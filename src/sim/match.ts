@@ -27,6 +27,8 @@ export interface MatchSetup {
   pairs: [SimPair, SimPair];
   conditions?: Conditions;
   serveOrder?: [number, number, number, number];
+  /** Tired legs from an earlier match on the same day, 0 to 1 per seat. */
+  fatigue?: [number, number, number, number];
 }
 
 export interface PointPlan {
@@ -112,6 +114,7 @@ export class Match {
     this.ctx = contextOf(setup.pairs, mindOf, this.conditions);
     this.model = new MatchModel(expectedPoint(setup.pairs));
     this.score = newScore(setup.serveOrder);
+    setup.fatigue?.forEach((f, i) => (this.fatigue[i] = f));
     if (state) this.restore(state);
     this.rally = new Rally(this.ctx);
     this.refresh(0);
