@@ -1,0 +1,107 @@
+import { describe, expect, test } from 'vitest';
+import { measure } from '../src/audio/measure.ts';
+import { MURMUR_TIME, PEOPLE_RATE, TALKERS, applause, chorus, footstep, glassHit, hallEcho, meshHit, netHit, racketHit, talker, turfBounce } from '../src/audio/recipes.ts';
+import { knee, nearness, panOf, powerOf } from '../src/audio/sound.ts';
+import { callFor } from '../src/match/call.ts';
+import { addPoint, newScore, type Score } from '../src/sim/score.ts';
+
+const RATE = 48000;
+
+describe('the sounds of the court', () => {
+  test('a racket is a short, dry pop, as measured on real padel hits', () => {
+    for (let seed = 0; seed < 12; seed++) {
+      for (const power of [0, 0.25, 0.5, 0.75, 1]) {
+        const m = measure(racketHit(RATE, power, 1, seed), RATE);
+        expect(m.ms).toBeLessThan(24);
+        expect(m.centre).toBeGreaterThan(300);
+        expect(m.centre).toBeLessThan(1500);
+      }
+    }
+  });
+
+  test('a harder hit is brighter', () => {
+    const centre = (p: number): number => [1, 2, 3, 4].reduce((n, s) => n + measure(racketHit(RATE, p, 1, s), RATE).centre / 4, 0);
+    expect(centre(0.5)).toBeGreaterThan(centre(0) * 1.2);
+    expect(centre(1)).toBeGreaterThan(centre(0.5) * 1.2);
+  });
+
+  test('glass and wire ring on, turf and net do not', () => {
+    const long = (s: Float32Array): number => measure(s, RATE).ms;
+    expect(long(glassHit(RATE, true, 1))).toBeGreaterThan(60);
+    expect(long(meshHit(RATE, 1))).toBeGreaterThan(60);
+    expect(long(turfBounce(RATE, 1))).toBeLessThan(35);
+    expect(long(netHit(RATE, 1))).toBeLessThan(60);
+  });
+
+  test('everything is clean: no broken numbers, no jump at the start or the end', () => {
+    const all = [racketHit(RATE, 1, 1, 1), turfBounce(RATE, 1), glassHit(RATE, true, 1), meshHit(RATE, 1), netHit(RATE, 1), footstep(RATE, 1), applause(1), chorus(true, 1), chorus(false, 1)];
+    for (const s of all) {
+      expect(s.every(Number.isFinite)).toBe(true);
+      expect(s.reduce((a, x) => Math.max(a, Math.abs(x)), 0)).toBeCloseTo(1, 5);
+      expect(Math.abs(s[0]!)).toBeLessThan(0.05);
+      expect(Math.abs(s.at(-1)!)).toBeLessThan(0.01);
+    }
+    expect(hallEcho(RATE, 0).every(Number.isFinite)).toBe(true);
+  });
+
+  test('people talking are voices, not hiss, and the loop has no seam', () => {
+    const hum = new Float32Array(MURMUR_TIME * PEOPLE_RATE);
+    for (let i = 0; i < TALKERS; i++) talker(hum, i);
+    let top = 0;
+    let jump = 0;
+    let power = 0;
+    let high = 0;
+    for (let i = 1; i < hum.length; i++) {
+      top = Math.max(top, Math.abs(hum[i]!));
+      jump = Math.max(jump, Math.abs(hum[i]! - hum[i - 1]!));
+      power += hum[i]! ** 2;
+      high += (hum[i]! - hum[i - 1]!) ** 2;
+    }
+    expect(Math.abs(hum[0]! - hum.at(-1)!)).toBeLessThanOrEqual(jump);
+    // White noise scores 2 here.
+    expect(high / power).toBeLessThan(0.25);
+    expect(top).toBeGreaterThan(0);
+  });
+
+  test('a ball far outside the court stays between left and right', () => {
+    for (const x of [-60, -9, 0, 9, 60]) expect(Math.abs(panOf(x))).toBeLessThanOrEqual(1);
+    for (const y of [-60, 60]) {
+      expect(nearness(y)).toBeGreaterThan(0);
+      expect(nearness(y)).toBeLessThanOrEqual(1);
+    }
+    expect(powerOf(0)).toBe(0);
+    expect(powerOf(99)).toBe(1);
+  });
+
+  test('the limiter leaves ordinary sounds alone and never goes over 1', () => {
+    expect(knee(0.5)).toBe(0.5);
+    let before = -1;
+    for (let x = -3; x <= 3; x += 0.01) {
+      expect(Math.abs(knee(x))).toBeLessThanOrEqual(1);
+      expect(knee(x)).toBeGreaterThanOrEqual(before);
+      before = knee(x);
+    }
+  });
+});
+
+describe('the score call', () => {
+  const after = (points: string): string => callFor([...points].reduce<Score>((s, p) => addPoint(s, p === 'a' ? 0 : 1), newScore()));
+
+  test('gives the server first', () => {
+    expect(after('')).toBe('');
+    expect(after('a')).toBe('Fifteen, love.');
+    expect(after('b')).toBe('Love, fifteen.');
+    expect(after('ab')).toBe('Fifteen all.');
+    expect(after('ababab')).toBe('Golden point.');
+    // The second game is served by the other pair.
+    expect(after('aaaab')).toBe('Fifteen, love.');
+  });
+
+  test('counts games and sets', () => {
+    expect(after('aaaa')).toBe('Game. One game to love.');
+    expect(after('aaaabbbb')).toBe('Game. One game all.');
+    expect(after('a'.repeat(24))).toBe('Game and set. One set to love.');
+    expect(after('a'.repeat(24) + 'b'.repeat(24))).toBe('Game and set. One set all. Super tiebreak.');
+    expect(after('a'.repeat(48))).toBe('Game, set and match.');
+  });
+});

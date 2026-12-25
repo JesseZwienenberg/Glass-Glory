@@ -25,6 +25,8 @@ export function Settings() {
         <header><h2>Settings</h2><button type="button" class="tool" aria-label="Close" onClick={close}><Close /></button></header>
         <Switch on={s.sound} set={(sound) => change({ sound })}>Sound</Switch>
         <Switch on={s.crowd} set={(crowd) => change({ crowd })}>Crowd</Switch>
+        <Switch on={s.umpire} set={(umpire) => change({ umpire })}>Score call</Switch>
+        <Switch on={s.music} set={(music) => change({ music })}>Music</Switch>
         <Switch on={s.haptics} set={(haptics) => change({ haptics })}>Vibration</Switch>
         <Switch on={isCalm()} set={(calm) => { change({ calm }); theDirector().still = calm; }}>Less movement</Switch>
         <div class="choice" role="group" aria-label="Picture quality">
