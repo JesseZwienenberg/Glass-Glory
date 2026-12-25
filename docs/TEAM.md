@@ -39,7 +39,7 @@ const rally = replayPoint(b.prepared, highlights[0]);                      // fi
 
 ## Between competitions
 
-`betweenCompetitions` (who improves, slips, leaves or gets an offer), `answerOffer`, `candidatesFor`, `picksFor` and `welcome`, in that order. Some people come with a trait (`content/traits.ts`): in demand, a headliner, or loud. Show it; it is the price of having them. A squad always ends up with six to nine people. Pass your own `Newcomer` to `candidatesFor` to give new people a name.
+`betweenCompetitions` (who improves, slips, leaves or gets an offer), `answerOffer`, `candidatesFor`, `picksFor` and `welcome`, in that order. Some people come with a trait (`content/traits.ts`): in demand, a headliner, or loud. Whoever loses with somebody loud gets the blame and stays sore (`Member.sore`): they ask for another partner and play a little worse with this one until the two win together. Show it; it is the price of having them. A squad always ends up with six to nine people. Pass your own `Newcomer` to `candidatesFor` to give new people a name.
 
 ## Rules that keep it honest
 

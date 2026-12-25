@@ -43,6 +43,17 @@ export const LINES = {
     worrier: ['With {partner}, please. Then somebody else shouts "mine".'],
     ambitious: ['Give me a match with {partner} and I will give you a point.'],
   },
+  'ask.apart': {
+    any: ['Anybody but {partner} today, please.', 'Not with {partner}. I still hear last time.', 'Can I skip {partner} this week? I would like to enjoy a mistake again.'],
+    calm: ['I would rather not play with {partner} for a while. I like quiet.'],
+    fiery: ['Me and {partner} on one court? Then bring a referee.'],
+    joker: ['Give me any partner but {partner}. The ball machine will do.'],
+    proud: ['Last time {partner} explained my backhand to me. In front of people. No.'],
+    grafter: ['I ran for {partner} for two hours and it was still my fault. Somebody else, please.'],
+    loyal: ['I play with everybody. But {partner}, not this week.'],
+    worrier: ['If I play with {partner} and we lose, it will be me again. Please, somebody else.'],
+    ambitious: ['I lose points when {partner} starts talking. Put me with somebody else.'],
+  },
   'ask.top': {
     any: ['Let me have a go at their best pair.'],
     fiery: ['Match 1. Their best pair. Me. Now.'],

@@ -16,6 +16,7 @@ export interface Comfort {
 export const FAVOURITE_SIDE = 0.8;
 export const WRONG_SIDE = 1.6;
 export const FAVOURITE_PARTNER = 1;
+export const SORE_PARTNER = 2;
 const FORM = 2;
 const MOOD = 1;
 /** Nerves are where a mood shows first. */
@@ -31,6 +32,7 @@ export function comfortOf(m: Member, side: Side, partner: string): Comfort[] {
   if (m.player.side === side) add('side', FAVOURITE_SIDE, `Likes the ${side} side`);
   else add('side', -WRONG_SIDE * m.oneSided, m.oneSided > 0.6 ? `Lost on the ${side} side` : `Prefers the ${m.player.side} side`);
   if (m.favourite === partner) add('partner', FAVOURITE_PARTNER, 'Playing with their favourite partner');
+  if (m.sore === partner) add('partner', -SORE_PARTNER, 'Still sore about the blame after the last defeat together');
   add('form', FORM * m.form, m.form > 0 ? 'In good form' : 'Out of form');
   add('mood', MOOD * m.mood, m.mood > 0 ? 'In a good mood' : 'In a bad mood');
   return out;
