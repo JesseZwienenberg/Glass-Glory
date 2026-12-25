@@ -51,6 +51,12 @@ class Try {
   get value(): number {
     return this.sum / Math.max(1, this.wins.length);
   }
+  /** Starts all over with other luck. */
+  again(r: Rally, seed: number, to: number): this {
+    this.wins.length = 0;
+    this.sum = 0;
+    return this.run(r, seed, to);
+  }
   run(r: Rally, seed: number, to: number): this {
     for (let k = this.wins.length; k < to; k++) {
       const w = rollOnce(r, this.choice, hash(seed, k, 0x5eed));
@@ -78,6 +84,7 @@ function lead(a: Try, b: Try): { mean: number; se: number } {
 const by = (a: Try, b: Try): number => b.value - a.value;
 const sameJob = (a: Choice, b: Choice): boolean => a.contact === b.contact && JOBS[a.shot] === JOBS[b.shot];
 const samePlace = (a: Choice, b: Choice): boolean => Math.hypot(a.tx - b.tx, a.ty - b.ty) < NEAR;
+const sameShot = (a: Choice, b: Choice): boolean => a.contact === b.contact && a.shot === b.shot;
 const sameIdea = (a: Choice, b: Choice): boolean => sameJob(a, b) && samePlace(a, b);
 
 /** Every shot, soft, normal and hard, to the usual targets and to where they are least at ease. */
@@ -107,6 +114,15 @@ function around(r: Rally, c: Choice): Choice[] {
   return out;
 }
 
+/** The same shot all over the court, soft, normal and hard. */
+function anywhere(r: Rally, c: Choice): Choice[] {
+  const dir = facing(teamOf(r.hitter));
+  return [-3.8, -1.3, 1.3, 3.8].flatMap((x) => [2.5, 4.3, 6.2].flatMap((y) => [-0.5, 0, 0.5].map((power) => {
+    const [tx, ty] = clampTarget(r, c.shot, x, y * dir);
+    return withSpot(r, withPower({ ...c, tx, ty }, power));
+  })));
+}
+
 /** The puzzle in this position, or null when there is none. */
 export function study(p: Position): Found | null {
   const r = rallyAt(p);
@@ -120,8 +136,19 @@ export function study(p: Position): Found | null {
   for (const t of field) t.run(r, seed, 120);
   field.sort(by);
   if (field[0]!.value - plain.value < CLEAR) return null;
-  const hill = around(r, field[0]!.choice).map((c) => new Try(c).run(r, seed, 120));
-  const best = [field[0]!, ...hill].map((t) => t.run(r, seed, 240)).sort(by)[0]!;
+  // The best two shots get a look at the whole court: their usual targets leave a lot of it out.
+  const shots = field.filter((t, i) => field.findIndex((x) => sameShot(x.choice, t.choice)) === i).slice(0, 2);
+  const wide = shots.flatMap((t) => anywhere(r, t.choice)).map((c) => new Try(c).run(r, seed, 40)).sort(by).slice(0, 8);
+  field.push(...wide.map((t) => t.run(r, seed, 120)));
+  field.sort(by);
+  // The three best ideas, each from the top of its own hill: which one is ahead may change on the way up.
+  const ideas = field.filter((t, i) => field.findIndex((x) => sameIdea(x.choice, t.choice)) === i).slice(0, 3);
+  const hills = ideas.map((t) => [t, ...around(r, t.choice).map((c) => new Try(c).run(r, seed, 120))].sort(by).slice(0, 3));
+  const top = hills.flat().map((t) => t.run(r, seed, 240)).sort(by).slice(0, 5);
+  if (top[0]!.value - plain.value < CLEAR) return null;
+  // The first of so many has been lucky as well as good, so the best few play once more, with new luck.
+  const best = top.map((t) => new Try(t.choice).run(r, hash(seed, 98), 1000)).sort(by)[0]!;
+  best.again(r, seed, 240);
 
   // Is it about the shot, about the spot, or only about the two together? The widest idea counts.
   const others = [...field, ...all.slice(16, 40)];

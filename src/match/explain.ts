@@ -155,6 +155,8 @@ export function flawOf(a: Weighed, b: Weighed, loss: number, n: Names): Flaw | n
   if (volley && x.volley > 0.5) return { kind: 'volley', text: `${who} is at the net and takes it out of the air` };
   if (covers(y.winner - x.winner)) {
     const [mine, best] = [x, y].map((w) => w.next[0] + w.next[1]) as [number, number];
+    // Mostly the same story, so it is told in the words that fit this ball.
+    if (x.glass > 0.5) return { kind: 'reach', text: `${who} can play it off the glass, and the better one is ${y.winner > 0.975 ? 'almost always a winner' : `a winner ${pct(y.winner)} of the time`}` };
     const often = mine > 0.975 ? 'almost every time' : `${pct(mine)} of the time`;
     return { kind: 'reach', text: `they reach it ${often}, ${best < 0.025 ? 'and the better one almost never' : `the better one only ${pct(best)}`}` };
   }
