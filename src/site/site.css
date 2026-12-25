@@ -32,6 +32,8 @@ h1 { font-size: clamp(4.4rem, 24vw, 8.5rem); line-height: 0.82; font-weight: 900
 .ball { fill: var(--ball); }
 .us circle { fill: var(--chalk); }
 .them circle { fill: var(--clay); }
+.choose { display: block; padding: 1rem 1.25rem; background: var(--ball); color: var(--night); font-size: 1.35rem; font-weight: 800; text-align: center; text-decoration: none; }
+.choose:focus-visible { outline: 3px solid var(--chalk); outline-offset: 3px; }
 h2 { font-size: 1.5rem; font-weight: 800; }
 ol { list-style: none; padding: 0; counter-reset: step; margin-top: 0.75rem; }
 li {

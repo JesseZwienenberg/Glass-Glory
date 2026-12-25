@@ -1,0 +1,27 @@
+/* Zilla Slab, SIL Open Font License 1.1 */
+@font-face { font-family: "Zilla Slab"; font-weight: 500; src: url("../fonts/zilla-slab-latin-500-normal.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: "Zilla Slab"; font-weight: 700; src: url("../fonts/zilla-slab-latin-700-normal.woff2") format("woff2"); font-display: swap; }
+:root { --ground: #191512; --ink: #1d2b2c; --card: #fbfaf6; --accent: #f2b430; --ball: #c8452d; --body: "Zilla Slab"; --lift: 0 2px 0 rgb(0 0 0 / .28), 0 6px 14px rgb(0 0 0 / .25); color-scheme: light; }
+body { font-feature-settings: "lnum"; font-weight: 500; font-size: 17px; }
+.score { background: var(--card); width: 256px; font-size: 17px; font-feature-settings: "lnum", "tnum"; line-height: 1; border-radius: 8px; box-shadow: var(--lift); overflow: hidden; }
+.score span { padding-block: 8px; }
+.score .us .who { box-shadow: inset 6px 0 #e9a820; padding-left: 15px; }
+.score .them .who { box-shadow: inset 6px 0 #a83c2a; padding-left: 15px; }
+.score .them span { border-top: 1px solid #d8d4c8; }
+.score .pts { font-weight: 700; background: #e7e3d8; }
+.moment { background: var(--accent); font-weight: 700; padding: 6px 12px; border-radius: 6px; box-shadow: var(--lift); }
+#ui .shots button { background: var(--card); border-radius: 10px; font-size: 19px; font-weight: 700; line-height: 1.1; box-shadow: var(--lift); padding: 8px 10px; }
+.shots small { font-weight: 500; font-size: 14px; color: #4b5a59; }
+#ui .shots button[aria-pressed="true"] { background: #1f5f66; color: #fff; transform: translateY(-4px); }
+#ui [aria-pressed="true"] small { color: #d5e8e6; }
+#ui .play { background: var(--accent); border-radius: 12px; font-weight: 700; font-size: 23px; box-shadow: var(--lift); }
+.hint { color: #fff; font-size: 16px; text-shadow: 0 1px 5px #000; }
+.lab > div { background: var(--card); border-radius: 10px; box-shadow: var(--lift); overflow: hidden; }
+#ui .views button[aria-pressed="true"] { background: #1f5f66; color: #fff; }
+.caption { color: #fff; font-weight: 700; font-size: 20px; text-shadow: 0 1px 8px #000, 0 0 3px #000; }
+.caption.big { font-size: min(66px, 16vw); line-height: .95; }
+.tag { background: var(--card); padding: 3px 8px; border-radius: 5px; font-weight: 700; font-size: 15px; line-height: 1.1; box-shadow: 0 2px 5px rgb(0 0 0 / .35); }
+.tag.us { background: #f2b430; }
+.tag.them { background: #a83c2a; color: #fff; }
+.tag.target { background: #fff; font-size: 17px; }
+.rate { color: #fff; }
