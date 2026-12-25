@@ -3,7 +3,7 @@ import { Kind } from '../sim/contact.ts';
 import { teamOf } from '../sim/court.ts';
 import { SERVE_TARGETS, SHOT_SPECS } from '../sim/shots.ts';
 import { POWER_TEXT, SHOT_TEXT } from '../data/shots.ts';
-import { describeContact } from '../match/options.ts';
+import { describeContact, powerOf } from '../match/options.ts';
 import type { Decision, Play } from '../app/play.ts';
 import { change, settings } from '../app/settings.ts';
 import { goHome, play, retry, settingsOpen, theDirector } from '../app/state.ts';
@@ -181,7 +181,7 @@ function Power({ p, d }: { p: Play; d: Decision }) {
   const { choice } = d;
   const lob = SHOT_SPECS[choice.shot].apex > 0;
   const power = p.power.value;
-  const say = POWER_TEXT.filter((t) => power >= t.from).at(-1)!;
+  const say = POWER_TEXT.filter((t) => powerOf(choice) >= t.from).at(-1)!;
   const amount = lob ? `${d.height.toFixed(1)} m high` : `${Math.round(d.speed * 3.6)} km/h`;
   return (
     <label class="power">

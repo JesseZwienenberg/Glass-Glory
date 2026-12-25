@@ -23,7 +23,7 @@ Each layer only knows the ones above it.
 2. `Session` (`src/match/session.ts`) plays the engine. `skip()` runs to the next key point and returns the points in between. `begin()` starts the key point. `moment()` says what is wanted: a `shot`, a `move`, or nothing any more (`done`). Answer with `play(choice)` or `move(spot)`, close with `finish()`.
 3. Every stroke is added to a `Film` (`src/match/film.ts`): exact flights, contacts and runs against a clock. `ballAt(film, t)` and `place(film, seat, t)` give any moment of it.
 4. `Play` (`src/app/play.ts`) leads: it hands films to the director, stops them at a decision, and keeps the signals the interface draws. Phases: `montage`, `stakes`, `live`, `shot`, `move`, `ending`.
-5. `Director` (`src/view/director.ts`) runs the clock and the picture. It reports through `director.on` (`freeze`, `over`, `end`, `hit`, `mark`, `drag`) and never decides anything about the match.
+5. `Director` (`src/view/director.ts`) runs the clock and the picture. It reports through `director.on` (`freeze`, `over`, `end`, `hit`, `next`, `mark`, `drag`) and never decides anything about the match.
 6. After a key point `lab` (`src/app/lab.ts`) sends its decisions to workers, so the analysis is mostly ready when the match ends.
 
 ## Data formats
@@ -47,10 +47,18 @@ A night match on glowing blue, like a sports broadcast that belongs to a club ba
 - **Colours**: court `#1452d8`, night `#050b16`, panels `rgb(6 14 30 / .9)`, text `#f3f6fb`, soft text `#a9b9d3`. Orange `#ff5a36` is us and the one main button. Blue `#5b8cff` is them. Yellow `#ffe14d` is the target and what is at stake. `#e6f23c` is the ball and a point won. All are variables at the top of `src/ui/style.css`.
 - **Type**: Barlow Condensed 600, 700 and 800, in the repository. Nothing below 13 px.
 - **Shape**: slanted ends on the score, the moment and the main button. No rounded cards, no shadows, no gradients except the fade behind text over the court.
-- **On court**: my zone is a plain tint with an orange edge, my partner's is hatched white, the gap is dark stripes, what they reach is hatched per player, and the part of my spread that is out is striped red. Everything reads without colour.
+- **On court**: my zone is a plain tint with an orange edge, my partner's is hatched white, and the weak spots are dark stripes. On their side the easy balls are hatched per player and the floor lights up where they hardly get to the ball. An orange ring marks where I play the ball, white dots the other ways. The part of my spread that is out is striped red. Everything reads without colour.
+- **Views**: time stands still in three views, from behind, from above and through my own eyes (`director.view`, remembered in the settings). `src/view/camera.ts` fits each of them to what the interface leaves free, and on a short screen the camera from behind comes down so the court keeps filling the width.
+- **Names** look for their own place (`src/view/tags.ts`): above, beside or below a player, and never over a player, the target or a button when it can be avoided.
 - **Time**: when it stops, the colour drains out of the world but not out of the players, and the camera glides up. On confirming it drops back and time picks up speed. The camera goes low behind one of us for a winner.
 - **Words**: short, dry, in full words. Numbers only when they help. No exclamation marks except when the crowd would use one.
 - **Touch**: controls in the lower part of the screen, at least 44 px high, and nothing that needs hovering.
+
+## What the zones mean
+
+`src/match/read.ts` asks the engine, for 13 by 13 targets on a half, what the engine asks itself during a rally: `findContacts` on the flight of that shot, for the bodies as they will stand. The answer is a comfort from 0 to 1. From 0.5 a ball is easy and the floor belongs to that player's zone; below 0.3 they hardly get there. For our half the shot is an ordinary answer of theirs, from the place where they get my ball. Each piece of floor belongs to the one who plays it best.
+
+Measured on the early engine (3,000 shots, 30 times each): from their easy zones 99.5% of the good balls come back, from bright floor 79%, and 59% where it is brightest. On our side we return 96% inside the zones and 58% on the stripes.
 
 ## Speed
 
