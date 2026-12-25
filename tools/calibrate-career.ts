@@ -11,6 +11,7 @@ import { botStep, type CareerBot } from '../src/career/bot.ts';
 import { meIn } from '../src/career/clubs.ts';
 import { newCareer } from '../src/career/create.ts';
 import { hash } from '../src/sim/rng.ts';
+import { liveStory } from '../src/story/bot.ts';
 import { STYLES } from '../src/sim/types.ts';
 import { trueLevel } from '../src/team/recruit.ts';
 import { parallel, serve } from './pool.ts';
@@ -37,6 +38,8 @@ interface Trace extends Job {
   /** Own matches played and won per year. */
   played: number[];
   won: number[];
+  /** Tournaments entered and won, and matches played in them. */
+  cups: { entered: number; won: number; matches: number };
   /** Years until level 1, or null. */
   top: number | null;
   clubs: number;
@@ -52,11 +55,11 @@ interface Trace extends Job {
 
 function run(job: Job): Trace {
   let c = newCareer(hash(job.seed, 17), { name: 'Bot', side: job.seed % 2 ? 'left' : 'right', style: STYLES[job.seed % STYLES.length]! });
-  const t: Trace = { ...job, rating: [], strength: [meIn(c).player].map(trueLevel), played: [], won: [], top: null, clubs: 0, promotions: 0, relegations: 0, offers: 0, stuck: 0, losses: 0, size: 0 };
+  const t: Trace = { ...job, rating: [], strength: [meIn(c).player].map(trueLevel), played: [], won: [], cups: { entered: 0, won: 0, matches: 0 }, top: null, clubs: 0, promotions: 0, relegations: 0, offers: 0, stuck: 0, losses: 0, size: 0 };
   let counted = 0;
   while (c.calendar.year <= job.years && t.top === null) {
     const { phase } = c;
-    c = botStep(c, BOTS[job.bot]);
+    c = botStep(liveStory(c), BOTS[job.bot]);
     if (c.phase === 'break') t.offers += c.break!.offers.length;
     if (c.bestLevel === 1 && t.top === null) t.top = c.calendar.year - 1 + c.calendar.week / 24 + ['winter', 'spring', 'summer', 'autumn'].indexOf(c.calendar.season) / 4;
     if (phase === 'break' && c.calendar.season === 'winter') {
@@ -71,6 +74,8 @@ function run(job: Job): Trace {
   t.clubs = new Set(c.seasons.map((s) => s.club)).size;
   t.promotions = c.seasons.filter((s) => s.outcome === 'promoted').length;
   t.relegations = c.seasons.filter((s) => s.outcome === 'relegated').length;
+  const cups = c.seasons.flatMap((s) => s.cup ?? []);
+  t.cups = { entered: cups.length, won: cups.filter((x) => x.reached === 'won').length, matches: c.matches.filter((m) => m.kind === 'tournament').length };
   let same = 0;
   c.seasons.forEach((s, i) => {
     same = i > 0 && c.seasons[i - 1]!.division === s.division ? same + 1 : 1;
@@ -118,6 +123,9 @@ function report(all: Trace[], quick: boolean): Row[] {
   }
   const average = of('average');
   inside('Own matches per year', mean(all.flatMap((t) => t.played)), 25, 30);
+  const cups = (k: keyof Trace['cups']): number => sum(average.map((t) => t.cups[k])) / sum(average.map((t) => t.cups.entered));
+  inside('Tournament matches per weekend, average player', cups('matches'), 1.6, 2.4, 2);
+  inside('Share of tournaments won, average player', cups('won'), 0.1, 0.35, 2);
   inside('Levels of strength per year, average player', mean(average.map(growth)), 0.7, 1, 2);
   rows.push({ what: 'Longest losing streak', target: 'at most 12 (typical career)', measured: `${median(average.map((t) => t.losses))} (worst ${Math.max(...all.map((t) => t.losses))})`, ok: median(average.map((t) => t.losses)) <= 12 });
   rows.push({ what: 'Longest time in one division', target: 'at most 8 competitions', measured: `${median(average.map((t) => t.stuck))} (worst ${Math.max(...average.map((t) => t.stuck))})`, ok: median(average.map((t) => t.stuck)) <= 8 });

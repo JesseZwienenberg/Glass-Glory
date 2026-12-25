@@ -37,7 +37,7 @@ All plain JSON. `NaN` (the engine's "go where you normally go") is stored as `nu
 - `PointLog`: one key point as the state before it plus a list of steps. `rewind(setup, me, log, i)` rebuilds the rally before step `i`. It throws when the engine has changed too much; callers must catch that.
 - `Judgement`: my choice and the best one, each with its value and what followed, the loss, its uncertainty, the label.
 
-Saved in IndexedDB by `src/app/store.ts` as `{ version, at, data }` under a key (`match`, `settings`, `career-1` to `career-3`). **To change a saved format, add a step in `src/app/migrate.ts`.** A new optional field needs no step. A `SessionSave` is in `match` and in a career's `day.live`, so changing it takes a step for both.
+Saved in IndexedDB by `src/app/store.ts` as `{ version, at, data }` under a key (`match`, `settings`, `career-1` to `career-3`). **To change a saved format, add a step in `src/app/migrate.ts`.** A new optional field needs no step. A `SessionSave` is in `match` and in a career's `day.live` and `tournament.live`, so changing it takes a step for both.
 
 ## Careers and files
 

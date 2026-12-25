@@ -40,6 +40,9 @@ export function rivalIn(c: Career, id: RivalId): Member | null {
 export const clubWith = (c: Career, id: string): Club | null =>
   Object.values(c.clubs).find((x) => x.squad.members.some((m) => m.player.id === id)) ?? null;
 
+/** Every rival who plays for a club that is around, for the draw of a tournament. */
+export const rivalsAround = (c: Career): RivalId[] => RIVAL_IDS.filter((id) => clubWith(c, id) !== null);
+
 export const regardOf = (c: Career, id: RivalId): number => c.story.rivals?.[id]?.regard ?? 0;
 
 /** Changes what we remember about a rival. Does nothing when they have not turned up yet. */
