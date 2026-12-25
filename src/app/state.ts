@@ -6,6 +6,8 @@ import { matchChance } from '../sim/markov.ts';
 import type { MatchSetup } from '../sim/match.ts';
 import type { SimPair, SimPlayer, Style, Tactic } from '../sim/types.ts';
 import { PARTNER, RIVALS, YOU, bodyOf, dress, type Body, type Person, type Rivals } from '../data/cast.ts';
+import { RACKET_OF } from '../data/rackets.ts';
+import { setRackets } from '../audio/sound.ts';
 import { mySteps, type Judgement } from '../match/review.ts';
 import { Session, newSave, unpackChoice, type SessionSave } from '../match/session.ts';
 import { Director } from '../view/director.ts';
@@ -93,6 +95,7 @@ function castFor(s: MatchSetup, me: number, look: Partial<Body> = {}): void {
   const names = namesOf(s, me);
   const looks = people.map((p, i) => dress(names[i]!, i === me ? { ...YOU, ...look } : bodyOf(p.id), i < 2));
   theDirector().cast(looks, people.map((p) => p.leftHanded));
+  setRackets(people.map((p) => RACKET_OF[p.style]));
 }
 
 const keep = (): void => {

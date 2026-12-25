@@ -1,58 +1,73 @@
 /**
- * What everything on and around the court is made of. The racket follows measurements of hundreds
- * of real padel hits: 20 dB down within about 10 ms, peaks near 310, 540, 735, 895, 1050, 1210 and
- * 1390 Hz, and hardly anything above 3 kHz. A phone cannot play much below 400 Hz, so everything
- * that is low by nature also says something above that. Every recipe returns samples with a peak of 1.
+ * What everything on and around the court is made of, apart from the rackets: those are recordings.
+ * A sound on a real court has three parts: a thump below 600 Hz, a crack of a few ms that reaches up
+ * to 9 kHz, and the glass walls that answer within a tenth of a second. Middle tones alone sound
+ * like table tennis. Every recipe returns samples with a peak of 1.
  */
 import { between, blank, brush, dice, filter, finish, strike, type Dice, type Mode } from './synth.ts';
 
 export type Sample = Float32Array<ArrayBuffer>;
 
-/** Foam, carbon and a soft ball: [Hz, strength, ms]. */
-const RACKET: readonly Mode[] = [
-  [196, 0.55, 7], [311, 0.8, 6.5], [540, 0.62, 5.5], [735, 0.6, 5], [895, 0.72, 5], [1052, 0.62, 4.5],
-  [1210, 0.72, 4.2], [1387, 0.5, 3.8], [1690, 0.34, 2.6], [2180, 0.22, 2], [2950, 0.1, 1.4],
-];
+/** When the walls of the court answer, in ms, and how strongly. Read off recordings on a real court. */
+const WALLS = [[12, 0.34], [21, 0.5], [29, 0.4], [38, 0.42], [49, 0.3], [61, 0.26], [76, 0.2], [96, 0.13], [122, 0.08]] as const;
 
-/** The ball on a racket. `power` 0 to 1; `tune` is how stiff this racket is, around 1. */
-export function racketHit(rate: number, power: number, tune: number, seed: number): Sample {
+/** Puts a dry sound between the glass walls. `size` says how much of it comes back. */
+function inCourt(dry: Float32Array, seconds: number, rate: number, d: Dice, size: number): Float32Array {
+  const out = blank(seconds, rate);
+  out.set(dry.subarray(0, out.length));
+  for (const [ms, g] of WALLS) {
+    const at = Math.round(ms * between(d, 0.94, 1.06) * 0.001 * rate);
+    const by = size * g * between(d, 0.75, 1.25) * (d() < 0.5 ? -1 : 1);
+    // Every wall keeps some of the crack for itself.
+    let last = 0;
+    for (let i = 0; i < dry.length && at + i < out.length; i++) {
+      last += 0.75 * (dry[i]! - last);
+      out[at + i]! += by * last;
+    }
+  }
+  return out;
+}
+
+const THUMP: readonly Mode[] = [[96, 0.42, 15], [152, 0.6, 13], [236, 0.66, 11], [372, 0.7, 8], [565, 0.5, 6], [830, 0.5, 4.5], [1180, 0.42, 3.5]];
+
+/** The ball on a racket, for as long as the recordings in `hits/` have not been read. */
+export function racketHit(rate: number, seed: number): Sample {
   const d = dice(seed);
-  const out = blank(0.09, rate);
-  // A harder hit is shorter and brings out the high modes, just like a real one.
-  const tilt = -0.75 + 1.3 * power;
-  const modes = RACKET.map(([f, g, ms]): Mode => [f * tune * between(d, 0.985, 1.015), g * (f / 900) ** tilt * between(d, 0.8, 1.2), ms * between(d, 0.9, 1.1)]);
-  strike(out, rate, modes, { attack: 1.7 - 1.1 * power, bend: 0.05 + 0.05 * power, dice: d });
-  brush(out, rate, d, { freq: 2300, q: 0.9, gain: 0.25 + 0.5 * power, rise: 0.3, ms: 1.3 });
-  return finish(out);
+  const dry = blank(0.08, rate);
+  strike(dry, rate, THUMP.map(([f, g, ms]): Mode => [f * between(d, 0.96, 1.04), g * between(d, 0.85, 1.15), ms]), { attack: 0.9, bend: 0.08, dice: d });
+  brush(dry, rate, d, { freq: 4300, q: 1.1, gain: 5.5, rise: 0.15, ms: 1.9 });
+  brush(dry, rate, d, { freq: 1700, q: 0.7, gain: 2.6, rise: 0.2, ms: 2.6 });
+  return finish(inCourt(dry, 0.3, rate, d, 1));
 }
 
 /** A bounce: a hollow rubber ball on sand and short grass. */
 export function turfBounce(rate: number, seed: number): Sample {
   const d = dice(seed);
-  const out = blank(0.1, rate);
+  const dry = blank(0.06, rate);
   const k = between(d, 0.95, 1.05);
-  strike(out, rate, [[128 * k, 0.6, 10], [214 * k, 0.85, 8], [346 * k, 0.8, 6], [520 * k, 0.7, 4.5], [770 * k, 0.45, 3.4], [1080 * k, 0.2, 2.2]], { attack: 1.6, bend: 0.12 });
-  brush(out, rate, d, { at: 0.001, freq: 1500, q: 0.7, gain: 0.2, rise: 1.5, ms: 5 });
-  return finish(out);
+  strike(dry, rate, [[128 * k, 0.6, 10], [214 * k, 0.85, 8], [346 * k, 0.8, 6], [520 * k, 0.7, 4.5], [770 * k, 0.45, 3.4], [1080 * k, 0.2, 2.2]], { attack: 1.6, bend: 0.12 });
+  brush(dry, rate, d, { freq: 2600, q: 0.6, gain: 1.5, rise: 0.4, ms: 2.4 });
+  return finish(inCourt(dry, 0.2, rate, d, 0.55));
 }
 
 /** A heavy pane in its frame: a deep knock that rings on briefly, with the fittings after it when hit hard. */
 export function glassHit(rate: number, hard: boolean, seed: number): Sample {
   const d = dice(seed);
-  const out = blank(0.5, rate);
+  const dry = blank(0.4, rate);
   const k = between(d, 0.96, 1.04);
   const bright = hard ? 1.25 : 0.8;
   const pane: Mode[] = [
     [92, 0.4, 70], [151, 0.6, 58], [226, 0.75, 48], [322, 0.8, 40], [441, 0.85, 32], [573, 0.75 * bright, 26],
     [748, 0.65 * bright, 19], [941, 0.52 * bright, 13], [1204, 0.4 * bright, 9], [1530, 0.24 * bright, 6],
   ];
-  strike(out, rate, pane.map(([f, g, ms]): Mode => [f * k * between(d, 0.99, 1.01), g * between(d, 0.85, 1.15), ms]), { attack: 1.1, bend: 0.02, dice: d });
+  strike(dry, rate, pane.map(([f, g, ms]): Mode => [f * k * between(d, 0.99, 1.01), g * between(d, 0.85, 1.15), ms]), { attack: 1.1, bend: 0.02, dice: d });
+  brush(dry, rate, d, { freq: 3400, q: 0.8, gain: hard ? 4 : 2, rise: 0.2, ms: 2 });
   if (hard) {
     [0.021, 0.037, 0.058, 0.086].forEach((at, i) => {
-      strike(out, rate, [[1730 + 90 * i, 1, 5], [2410 - 70 * i, 0.7, 4], [3180, 0.3, 3]], { at: at * between(d, 0.92, 1.08), gain: 0.11 * 0.72 ** i, attack: 0.4, dice: d });
+      strike(dry, rate, [[1730 + 90 * i, 1, 5], [2410 - 70 * i, 0.7, 4], [3180, 0.3, 3]], { at: at * between(d, 0.92, 1.08), gain: 0.11 * 0.72 ** i, attack: 0.4, dice: d });
     });
   }
-  return finish(out);
+  return finish(inCourt(dry, 0.5, rate, d, 0.6));
 }
 
 /** Welded wire: a thump and a loose, metal shiver that taps against the posts a few times. */

@@ -1,0 +1,5 @@
+Twelve ball hits, cut out of "padel bo / padel training" by MAPASONORALCOVER,
+a recording of a training on a real padel court: https://freesound.org/people/MAPASONORALCOVER/sounds/790875/
+Licence: Creative Commons 0 (public domain), https://creativecommons.org/publicdomain/zero/1.0/
+Changed: background removed, tail shortened, made equally loud. 0.3 s each, 32 kHz, mono.
+power = mostly crack, control = mostly thump, allround = both.

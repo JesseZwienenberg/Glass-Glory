@@ -31,7 +31,7 @@ function wav(s: Sample, rate: number): Buffer {
 }
 
 const all: [string, Sample, number][] = [
-  ...[0, 0.25, 0.5, 0.75, 1].map((p): [string, Sample, number] => [`racket-${p * 100}`, racketHit(RATE, p, 1, 1 + p * 40), RATE]),
+  ['racket', racketHit(RATE, 31), RATE],
   ['turf', turfBounce(RATE, 20), RATE], ['glass-soft', glassHit(RATE, false, 40), RATE], ['glass-hard', glassHit(RATE, true, 40), RATE],
   ['mesh', meshHit(RATE, 60), RATE], ['net', netHit(RATE, 80), RATE], ['step', footstep(RATE, 100), RATE],
   ['applause', applause(120), PEOPLE_RATE], ['yeah', chorus(true, 140), PEOPLE_RATE], ['ooh', chorus(false, 140), PEOPLE_RATE],
