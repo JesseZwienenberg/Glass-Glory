@@ -16,7 +16,7 @@ One line each: what was chosen, and why.
 - **After a serve that clips the net, touching the mesh is a fault, not a let**: that is the official rule.
 
 - **Side, partner, form and mood move attributes by a few points** instead of adding a team bonus: it works through the same rallies as everything else, and each part can be shown.
-- **Absences never leave a squad with fewer than six people**: a match day you cannot play is no puzzle.
+- **With five people left, somebody from the second team fills in for a day**: a small squad keeps its risk, and there is always a match day to play.
 - **You can shout only a tactic from the bench**, with a fact from the match next to each option: it works through the same AI as the line-up, and the list never says which one is best.
 - **Estimates use the opponents as we picture them**, average for their rating where nobody has looked: the range is honest, and scouting narrows it.
 - **Opinions come from feelings and habits, never from the simulation**: the team can be wrong, and nobody hands you the best line-up.
@@ -51,3 +51,6 @@ One line each: what was chosen, and why.
 - **The game says whose ball it is and which points it plays for you**: watching your own player move by itself was confusing.
 - **A second try starts from the better choice**: that is what you want to feel; your own idea is one tap away.
 - **The montage prefers something new**: a line about the same subject loses half its weight each time, and points the game played for you are never held against you.
+- **The best newcomers cost something every week**: one gets calls from other clubs, one wants match 1 or leaves, one blames the partner. A better player without a price is no choice.
+- **Estimates start from the strength of the four players and are corrected by simulations**: that takes far fewer matches for the same certainty than starting from nothing.
+- **People remember what they said**, line by line, and get tired of a subject: the team is on screen every week for eight years.

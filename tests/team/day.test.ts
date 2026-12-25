@@ -3,11 +3,11 @@ import { Match, autoMatch } from '../../src/sim/match.ts';
 import { NORMAL_CONDITIONS } from '../../src/sim/physics.ts';
 import { ratingChange } from '../../src/sim/rating.ts';
 import { comfortOf, fieldedPair, fieldedPlayer } from '../../src/team/comfort.ts';
-import { absentees, mySeat, playFixture, prepareMatch, resultOf, settleDay } from '../../src/team/day.ts';
+import { absentees, createMatchDay, mySeat, playFixture, prepareMatch, resultOf, settleDay } from '../../src/team/day.ts';
 import { benchOf, captainsLineUp, idsOf, naiveLineUp, pairRating, pairings, problemsWith } from '../../src/team/lineup.ts';
 import { granted } from '../../src/team/requests.ts';
 import { chemistryOf, pairKey, passWeek, practise } from '../../src/team/squad.ts';
-import type { LineUp, MatchDay, MatchResult, Request, Squad } from '../../src/team/types.ts';
+import type { LineUp, MatchDay, MatchResult, Request, Squad, Trait } from '../../src/team/types.ts';
 import { dayOf, squad } from './helpers.ts';
 
 const lost = (match: number, l: LineUp, day: MatchDay): MatchResult => ({
@@ -62,14 +62,50 @@ describe('the line-up', () => {
     }
   });
 
-  test('six people always turn up, and I am one of them', () => {
+  test('at least five of our own turn up, and I am one of them', () => {
     const s = squad('a', 9);
     for (const m of s.members) m.availability = 0.2;
     for (let seed = 0; seed < 50; seed++) {
       const away = absentees(s, seed, 'a2');
-      expect(away.length).toBeLessThanOrEqual(3);
+      expect(away.length).toBeLessThanOrEqual(4);
       expect(away).not.toContain('a2');
     }
+  });
+
+  test.each([6, 7, 8])('being away does not depend on the place in a squad of %i', (size) => {
+    for (const at of [0, size - 1]) {
+      const s = squad('a', size);
+      s.members.forEach((m, i) => (m.availability = i === at ? 0.66 : 0.84));
+      let n = 0;
+      for (let seed = 0; seed < 8000; seed++) if (absentees(s, seed, 'a2').includes(`a${at}`)) n++;
+      expect(Math.abs(n / 8000 - 0.34)).toBeLessThan(0.025);
+    }
+  });
+
+  test('somebody from the second team fills in for one day', () => {
+    const us = squad('a', 6);
+    us.members[4]!.availability = 0;
+    const day = createMatchDay({ seed: 1, me: 'a2', us, them: squad('b'), conditions: NORMAL_CONDITIONS });
+    expect(day.absent).toEqual(['a4']);
+    const guest = day.us.members.find((m) => m.guest)!;
+    expect(guest.player.rating).toBeGreaterThan(us.members[5]!.player.rating);
+    const l = naiveLineUp(day.us, 'a2', day.absent);
+    expect(problemsWith(day, l)).toEqual([]);
+    const { us: after, result } = settleDay(day, l, [won(0, l, day), won(1, l, day), won(2, l, day)]);
+    expect(after.members.map((m) => m.player.id)).toEqual(us.members.map((m) => m.player.id));
+    expect(Object.keys(after.chemistry).some((k) => k.includes('guest'))).toBe(false);
+    expect(result.chemistry.length).toBe(2);
+    expect(result.moods.some((m) => m.id === guest.player.id)).toBe(false);
+  });
+
+  test('opponents who were not there have not been benched', () => {
+    const them = squad('b');
+    for (const m of them.members) m.availability = 0.5;
+    const day = createMatchDay({ seed: 4, me: 'a2', us: squad('a'), them, conditions: NORMAL_CONDITIONS });
+    expect(day.theirAbsent!.length).toBeGreaterThan(0);
+    const l = naiveLineUp(day.us, 'a2', day.absent);
+    const after = settleDay(day, l, [won(0, l, day), won(1, l, day), won(2, l, day)]).them;
+    for (const id of day.theirAbsent!) expect(after.members.find((m) => m.player.id === id)).toMatchObject({ satOut: 0, benchRun: 0 });
   });
 });
 
@@ -179,6 +215,19 @@ describe('a match day', () => {
     expect(granted({ from: l[0].left, kind: 'partner', partner: l[0].right, line: '' }, base.us, l)).toBe(true);
     expect(granted({ from: l[0].left, kind: 'avoidTop', line: '' }, base.us, l)).toBe(false);
     expect(granted({ from: 'a7', kind: 'rest', line: '' }, base.us, l)).toBe(true);
+  });
+
+  test('a headliner wants match 1, and somebody loud blames the partner', () => {
+    const day = { ...dayOf(), absent: [], requests: [] };
+    const l = naiveLineUp(day.us, 'a2');
+    const other = l[1].left === 'a2' ? l[2] : l[1];
+    const mood = (id: string, traits?: Trait[]): number => {
+      const d = structuredClone(day);
+      if (traits) d.us.members.find((m) => m.player.id === other.left)!.traits = traits;
+      return settleDay(d, l, [won(0, l, d), lost(1, l, d), lost(2, l, d)]).us.members.find((m) => m.player.id === id)!.mood;
+    };
+    expect(mood(other.left, ['headliner'])).toBeLessThan(mood(other.left) - 0.1);
+    expect(mood(other.right, ['loud'])).toBeLessThan(mood(other.right) - 0.1);
   });
 
   test('refuses to settle a day that is not finished', () => {

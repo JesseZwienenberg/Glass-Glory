@@ -3,14 +3,16 @@
  * certain with more simulations and with more scouting. It judges the line-up you made and never
  * suggests another one.
  */
-import { MatchModel } from '../sim/markov.ts';
+import { MatchModel, pointChance } from '../sim/markov.ts';
 import { Match } from '../sim/match.ts';
 import { hash } from '../sim/rng.ts';
-import { currentServer, newScore } from '../sim/score.ts';
+import { newScore } from '../sim/score.ts';
 import { forecastText, type Names } from './content/stories.ts';
 import { prepareMatch } from './day.ts';
 import { distinct, factOf, findingsIn } from './facts.ts';
 import { picturedPair } from './scouting.ts';
+import { trueLevel } from './squad.ts';
+import type { SimPair } from '../sim/types.ts';
 import type { LineUp, MatchDay, PointFact } from './types.ts';
 
 export interface Estimate {
@@ -29,6 +31,21 @@ export interface Estimate {
  * opponents (one standard deviation). Measured by `tools/calibrate-team.ts`.
  */
 export const BLIND_SPOT = 0.12;
+/**
+ * Before the first simulation there is already something to go on: how strong the four look. This is
+ * how far the share of points typically lies from what strength alone says, because of styles, sides
+ * and tactics (one standard deviation). Measured by `tools/calibrate-team.ts`.
+ */
+export const FIT = 0.013;
+/** What that first idea is worth, counted in simulated points. */
+const HEAD_START = 0.25 / FIT ** 2;
+
+/** Share of the points for the first pair, from the strength of the four players alone. */
+export function firstIdea([ours, theirs]: readonly [SimPair, SimPair]): number {
+  const level = (p: SimPair): number => (trueLevel(p.players[0]) + trueLevel(p.players[1])) / 2;
+  return pointChance(level(theirs) - level(ours));
+}
+
 /** Simulated matches before a note is worth anything. */
 const NOTES_FROM = 6;
 
@@ -42,15 +59,13 @@ const LABELS: readonly [number, string][] = [
   [100, 'Clear favourites'],
 ];
 
-/** The range to show: at least five points wide, in steps of five. */
+/** The range to show, in steps of five and never narrower than ten points. */
 export function rangeFor(chance: number, sd: number): Pick<Estimate, 'low' | 'high' | 'label'> {
-  const half = Math.max(0.02, 1.2 * sd);
-  let low = Math.max(0, Math.floor((chance - half) * 20) * 5);
-  let high = Math.min(100, Math.ceil((chance + half) * 20) * 5);
-  if (high === low) {
-    if (high < 100) high += 5;
-    else low -= 5;
-  }
+  // About three in four real chances lie within 1.2 standard deviations.
+  const half = 120 * sd;
+  const width = Math.max(10, Math.round((2 * half) / 5) * 5);
+  const low = Math.max(0, Math.min(100 - width, Math.round((100 * chance - width / 2) / 5) * 5));
+  const high = low + width;
   const label = LABELS.find(([to]) => chance * 100 <= to)![1];
   return { low, high, label };
 }
@@ -61,15 +76,16 @@ export class Estimator {
   private readonly setup;
   private readonly names: Names;
   private readonly facts: PointFact[] = [];
-  /** Points played and won by us, when we serve and when they serve. */
-  private readonly played: [number, number] = [0, 0];
-  private readonly won: [number, number] = [0, 0];
+  private readonly idea: number;
+  private played = 0;
+  private won = 0;
   matches = 0;
 
   constructor(day: MatchDay, lineUp: LineUp, match: number) {
     const { setup, state } = prepareMatch(day, lineUp, match);
     this.known = state.known[0];
     this.setup = { ...setup, pairs: [setup.pairs[0], picturedPair(setup.pairs[1], this.known)] as typeof setup.pairs };
+    this.idea = firstIdea(this.setup.pairs);
     this.names = setup.pairs.flatMap((p) => p.players.map((x) => x.name)) as unknown as Names;
   }
 
@@ -84,34 +100,32 @@ export class Estimator {
       while (!m.over) {
         const plan = m.plan();
         plan.key = false;
-        const serving = currentServer(m.score) < 2 ? 0 : 1;
         const before = m.winChance;
         const r = m.autoPoint(plan);
-        this.played[serving]++;
-        if (r.winner === 0) this.won[serving]++;
+        this.played++;
+        if (r.winner === 0) this.won++;
         this.facts.push(factOf(r, plan.number, plan.leverage, before, m.winChance));
       }
     }
     return this;
   }
 
-  /** Our chance to win, from the share of points won. Steadier than counting won matches. */
+  /** Our share of the points: the first idea, corrected by what the simulations say. */
+  private get share(): number {
+    return (this.won + this.idea * HEAD_START) / (this.played + HEAD_START);
+  }
+
+  /** Our chance to win. It comes from points, which is far steadier than counting won matches. */
   get chance(): number {
-    // Two dozen points at 50% keep the first guess modest.
-    const share = (s: 0 | 1): number => (this.won[s] + 6) / (this.played[s] + 12);
-    return new MatchModel(share(0), share(1)).win(newScore());
+    return new MatchModel(this.share).win(newScore());
   }
 
   /** Uncertainty of `chance`, one standard deviation: too few simulations plus too little scouting. */
   get doubt(): number {
-    const n = this.played[0] + this.played[1] + 24;
     const c = this.chance;
-    const error = Math.sqrt(0.25 / n);
-    // One point more or less counts most in an even match. The truth may be more even than it looks.
-    const lead = (this.won[0] + this.won[1] + 12) / n - 0.5;
-    const p = 0.5 + Math.sign(lead) * Math.max(0, Math.abs(lead) - error);
+    const p = this.share;
     const slope = (new MatchModel(p + 0.01).win(newScore()) - new MatchModel(p - 0.01).win(newScore())) / 0.02;
-    const luck = slope * error;
+    const luck = slope * Math.sqrt(0.25 / (this.played + HEAD_START));
     // A match that is nearly decided leaves less room for surprises.
     const blind = BLIND_SPOT * (1 - (this.known[0] + this.known[1]) / 2) * 4 * c * (1 - c);
     return Math.hypot(luck, blind);

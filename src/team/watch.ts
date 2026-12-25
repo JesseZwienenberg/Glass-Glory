@@ -8,7 +8,7 @@ import { KEEP_GOING, MOMENT_LINES, SHOUT_REASONS } from './content/shouts.ts';
 import { headlineText, pointText, reasonText, type Names } from './content/stories.ts';
 import { TACTIC_SPECS } from './content/tactics.ts';
 import type { PreparedMatch } from './day.ts';
-import { WORTH_TELLING, distinct, factOf, findingsIn } from './facts.ts';
+import { WORTH_TELLING, distinct, factOf, findingsIn, surprise } from './facts.ts';
 import type { Call, Calls, Highlight, PointFact, Story } from './types.ts';
 
 export interface CallOption {
@@ -162,42 +162,53 @@ export function replayPoint({ setup }: PreparedMatch, h: Pick<Highlight, 'state'
 /** The order on screen. Fixed, so it says nothing about what is best. */
 const ORDER: readonly Tactic[] = ['netEarly', 'lobFirst', 'playMiddle', 'targetOne', 'slowDown', 'protectPartner', 'balanced'];
 
-/** Three things you could shout, each with something that really happened. Plus "keep going". */
+/**
+ * Three things you could shout, each with something that really happened. Plus "keep going".
+ * What stands out against the other side or the partner is mentioned first; a number that is
+ * always high, such as the mistakes in a long match, says nothing by itself.
+ */
 function optionsFor(facts: readonly PointFact[], names: Names, now: Call): CallOption[] {
   const count = (test: (f: PointFact) => boolean): number => facts.filter(test).length;
-  const mistakes = [0, 1, 2, 3].map((s) => count((f) => (f.how === 'mistake' || f.how === 'doubleFault') && f.by === s));
-  const lost = [0, 1].map((s) => count((f) => !f.won && f.victim === s));
-  const theirNet = count((f) => !f.won && f.how === 'winner' && f.atNet);
-  const ourNet = count((f) => f.won && f.how === 'winner' && f.atNet);
-  const ourLobs = count((f) => f.won && f.lobbed >= 0);
+  const isMistake = (f: PointFact): boolean => f.how === 'mistake' || f.how === 'doubleFault';
+  const mistakes = [0, 1, 2, 3].map((s) => count((f) => isMistake(f) && f.by === s)) as [number, number, number, number];
+  const lost = [0, 1].map((s) => count((f) => !f.won && f.victim === s)) as [number, number];
+  const net = (won: boolean): number => count((f) => f.won === won && f.how === 'winner' && f.atNet);
+  const [ourNet, theirNet] = [net(true), net(false)];
+  const back = (won: boolean): number => count((f) => f.won === won && f.how === 'winner' && !f.atNet);
+  const [ourLobs, theirLobs] = [true, false].map((won) => count((f) => f.won === won && f.lobbed >= 0)) as [number, number];
   const muddle = count((f) => f.won && f.how === 'confusion');
-  const weak = mistakes[2]! >= mistakes[3]! ? 2 : 3;
-  const chased = lost[0]! >= lost[1]! ? 0 : 1;
+  const [ours, theirs] = [mistakes[0] + mistakes[1], mistakes[2] + mistakes[3]];
+  const weak = mistakes[2] >= mistakes[3] ? 2 : 3;
+  const chased = lost[0] >= lost[1] ? 0 : 1;
+  const points = count((f) => f.won);
   const say = SHOUT_REASONS;
-  const n = Math.max(1, facts.length);
 
-  // How much each fact stands out decides which three are worth mentioning.
   const ideas: { call: Call; reason: string; weight: number }[] = [
-    { call: { tactic: 'netEarly' }, reason: say.netEarly(ourNet), weight: (3 * ourNet) / n },
-    ourLobs >= theirNet * 0.6
-      ? { call: { tactic: 'lobFirst' }, reason: say.lobFirstWorks(ourLobs), weight: (4 * ourLobs) / n }
-      : { call: { tactic: 'lobFirst' }, reason: say.lobFirst(theirNet), weight: (3 * theirNet) / n },
-    { call: { tactic: 'playMiddle' }, reason: say.playMiddle(muddle), weight: muddle > 0 ? (12 * muddle) / n : 0 },
+    { call: { tactic: 'netEarly' }, reason: say.netEarly(ourNet, back(true)), weight: surprise(ourNet, back(true)) - NET_IS_NORMAL },
+    ourLobs - theirLobs >= theirNet - ourNet
+      ? { call: { tactic: 'lobFirst' }, reason: say.lobFirstWorks(ourLobs, theirLobs), weight: surprise(ourLobs, theirLobs) }
+      : { call: { tactic: 'lobFirst' }, reason: say.lobFirst(theirNet, ourNet), weight: surprise(theirNet, ourNet) },
+    { call: { tactic: 'playMiddle' }, reason: say.playMiddle(muddle), weight: muddle > 0 ? surprise(2 * muddle, 1) : NEVER },
+    // One of two is always the worse one, so these two have to stand out more.
     {
       call: { tactic: 'targetOne', target: weak === 2 ? 0 : 1 },
-      reason: say.targetOne(mistakes[weak]!, names, weak),
-      weight: (3 * mistakes[weak]!) / n + (mistakes[weak]! - mistakes[weak ^ 1]!) / n,
+      reason: say.targetOne(mistakes[weak]!, mistakes[weak ^ 1]!, names, weak),
+      weight: surprise(mistakes[weak]!, mistakes[weak ^ 1]!) - ONE_OF_TWO,
     },
-    { call: { tactic: 'slowDown' }, reason: say.slowDown(mistakes[0]! + mistakes[1]!), weight: (2 * (mistakes[0]! + mistakes[1]!)) / n },
+    { call: { tactic: 'slowDown' }, reason: say.slowDown(ours, theirs), weight: surprise(ours, theirs) },
     {
       call: { tactic: 'protectPartner' },
-      reason: say.protectPartner(lost[chased]!, names, chased),
-      weight: (3 * (lost[chased]! - lost[1 - chased]!)) / n,
+      reason: say.protectPartner(lost[chased], lost[1 - chased]!, names, chased),
+      weight: surprise(lost[chased], lost[1 - chased]!) - ONE_OF_TWO,
     },
-    { call: { tactic: 'balanced' }, reason: say.balanced(), weight: now.tactic === 'balanced' ? 0 : 0.35 },
+    {
+      call: { tactic: 'balanced' },
+      reason: say.balanced(points, facts.length - points),
+      weight: now.tactic === 'balanced' ? NEVER : surprise(facts.length - points, points) + 0.3,
+    },
   ];
   const chosen = ideas
-    .filter((o) => o.weight > 0 && !(o.call.tactic === now.tactic && o.call.target === now.target))
+    .filter((o) => o.weight > NEVER && !(o.call.tactic === now.tactic && o.call.target === now.target))
     .sort((a, b) => b.weight - a.weight)
     .slice(0, 3)
     .sort((a, b) => ORDER.indexOf(a.call.tactic) - ORDER.indexOf(b.call.tactic));
@@ -206,3 +217,9 @@ function optionsFor(facts: readonly PointFact[], names: Names, now: Call): CallO
     { call: null, ...KEEP_GOING },
   ];
 }
+
+const NEVER = -99;
+/** Average surprise of the larger of two equal counts. */
+const ONE_OF_TWO = 0.8;
+/** Most winners come from the net, in any match. */
+const NET_IS_NORMAL = 1.5;

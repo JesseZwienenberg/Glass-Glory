@@ -95,7 +95,7 @@ const WEAPON: Record<string, NonNullable<Finding['weapon']>> = {
 };
 
 /** How surprising it is to count `a` where `b` would have been normal. */
-const surprise = (a: number, b: number): number => (a - b) / Math.sqrt(a + b + 1);
+export const surprise = (a: number, b: number): number => (a - b) / Math.sqrt(a + b + 1);
 
 /** Points that decide matches have at least this much leverage. */
 export const BIG_POINT = 0.12;
