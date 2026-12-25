@@ -612,7 +612,8 @@ export function championsOf(t: Tournament): CupPair | null {
 
 /** What a good weekend does besides the rating. */
 function spoils(t: Tournament, reached: CupResult, mate: boolean): Effect[] {
-  if (reached !== 'won' && reached !== 'final') return [];
+  // Nobody celebrates a final that was not played: a walkover has no sets.
+  if ((reached !== 'won' && reached !== 'final') || t.rounds[LAST_ROUND]![0]!.result!.sets.length === 0) return [];
   const won = reached === 'won';
   return [
     { kind: 'form', who: ME, by: won ? 0.4 : 0.2 },
