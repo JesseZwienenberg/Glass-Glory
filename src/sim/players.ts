@@ -18,10 +18,10 @@ interface StyleSpec {
 
 /** The characters you meet on court. Each one is strong somewhere and beatable somewhere else. */
 export const STYLE_SPECS: Record<Style, StyleSpec> = {
-  allRounder: { attributes: {}, talent: 1, taste: {}, bold: 0, rush: 0, netDepth: 3.2 },
+  allRounder: { attributes: {}, talent: 0.6, taste: {}, bold: 0, rush: 0, netDepth: 3.2 },
   wall: {
     attributes: { glass: 16, stamina: 10, composure: 7, lob: 6, smash: -16, overhead: -9, net: -10, speed: -6 },
-    talent: -2.5,
+    talent: -0.4,
     taste: { lob: 0.03, smash: -0.04, kick: -0.04, drop: -0.03 },
     bold: -0.01,
     rush: -0.015,
@@ -29,7 +29,7 @@ export const STYLE_SPECS: Record<Style, StyleSpec> = {
   },
   netHunter: {
     attributes: { net: 16, overhead: 8, anticipation: 5, speed: 3, glass: -16, lob: -6, ground: -6 },
-    talent: 2.8,
+    talent: 0.5,
     taste: { volley: 0.03, chiquita: 0.03, bandeja: 0.02 },
     bold: 0.01,
     rush: 0.04,
@@ -37,7 +37,7 @@ export const STYLE_SPECS: Record<Style, StyleSpec> = {
   },
   lobber: {
     attributes: { lob: 18, touch: 6, composure: 6, glass: 4, smash: -14, ground: -10, speed: -4 },
-    talent: -1.8,
+    talent: -1.3,
     taste: { lob: 0.045, smash: -0.03 },
     bold: -0.01,
     rush: -0.02,
@@ -45,7 +45,7 @@ export const STYLE_SPECS: Record<Style, StyleSpec> = {
   },
   bomber: {
     attributes: { smash: 22, ground: 8, serve: 4, glass: -12, touch: -10, composure: -6, speed: -4 },
-    talent: 0,
+    talent: 1.5,
     taste: { smash: 0.06, kick: 0.05, ground: 0.02, chiquita: -0.03 },
     bold: 0.03,
     rush: 0.02,
@@ -53,7 +53,7 @@ export const STYLE_SPECS: Record<Style, StyleSpec> = {
   },
   exTennis: {
     attributes: { ground: 18, serve: 10, speed: 4, smash: 4, glass: -22, lob: -6, touch: -6 },
-    talent: 1.8,
+    talent: 3.4,
     taste: { ground: 0.05, bajada: 0.02, lob: -0.04, bandeja: -0.02 },
     bold: 0.01,
     rush: 0.06,
@@ -61,7 +61,7 @@ export const STYLE_SPECS: Record<Style, StyleSpec> = {
   },
   counterpuncher: {
     attributes: { speed: 14, anticipation: 10, glass: 5, smash: -14, net: -8, serve: -8, overhead: -6 },
-    talent: -1.2,
+    talent: -0.8,
     taste: { block: 0.02, chiquita: 0.03, smash: -0.02 },
     bold: -0.01,
     rush: -0.01,
@@ -69,7 +69,7 @@ export const STYLE_SPECS: Record<Style, StyleSpec> = {
   },
   magician: {
     attributes: { touch: 20, overhead: 10, lob: 5, net: 3, stamina: -12, composure: -6, speed: -5, ground: -5 },
-    talent: 1.8,
+    talent: 0.7,
     taste: { drop: 0.035, vibora: 0.03, chiquita: 0.025 },
     bold: 0.01,
     rush: 0,
@@ -78,7 +78,7 @@ export const STYLE_SPECS: Record<Style, StyleSpec> = {
 };
 
 /** The average attribute of somebody with this rating. */
-export const attributeLevel = (rating: number): number => 78 - 5 * rating;
+export const attributeLevel = (rating: number): number => 76 - 4.55 * rating;
 
 /** 0 for a beginner, 1 for the best in the country. */
 export const wisdomOf = (rating: number): number => Math.max(0, Math.min(1, (8.6 - rating) / 7.6));
@@ -127,10 +127,10 @@ export function makePlayer(from: PlayerSeed): SimPlayer {
 }
 
 /** Somebody without any profile: every attribute at the level's average. */
-export function plainPlayer(id: string, rating: number): SimPlayer {
+export function plainPlayer(id: string, rating: number, side: Side = 'left'): SimPlayer {
   const v = attributeLevel(rating);
   const attributes = Object.fromEntries(ATTRIBUTES.map((k) => [k, v])) as Record<Attribute, number>;
-  return { id, name: id, rating, attributes, style: 'allRounder', side: 'left', leftHanded: false, backhandGap: 0.25 };
+  return { id, name: id, rating, attributes, style: 'allRounder', side, leftHanded: false, backhandGap: 0.25 };
 }
 
 /** The way a player thinks follows from level and style. */
@@ -143,7 +143,7 @@ export function mindOf(p: SimPlayer): Mind {
   taste.smash = (taste.smash ?? 0) + 0.07 * raw;
   taste.kick = (taste.kick ?? 0) + 0.05 * raw;
   return {
-    noise: 0.165 + 0.125 * raw,
+    noise: 0.18 + 0.1 * raw,
     sight: 0.65 - 0.25 * raw,
     taste,
     bold: spec.bold + 0.015 * raw,

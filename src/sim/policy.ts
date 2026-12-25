@@ -1,6 +1,6 @@
 import { zoneOf, type PointContext, type Seat } from './context.ts';
 import { Contact, KINDS, Kind, roomScore, rushOf, type ContactKind } from './contact.ts';
-import { HALF_LENGTH, HALF_WIDTH, facing, netHeight, partnerOf, teamOf } from './court.ts';
+import { HALF_LENGTH, HALF_WIDTH, facing, netHeight, teamOf } from './court.ts';
 import { bodyAt, type Body, type Spot } from './movement.ts';
 import { WEIGHTS } from './policyWeights.ts';
 import type { Choice, Rally } from './rally.ts';
@@ -217,27 +217,27 @@ const topX = new Float64Array(TOP);
 const topY = new Float64Array(TOP);
 
 /** How a team's plan for the match changes the appeal of an option. */
-function tacticBonus(ctx: PointContext, seat: Seat, team: 0 | 1, spec: ShotSpec, tx: number, ty: number, contactDepth: number): number {
+function tacticBonus(ctx: PointContext, team: 0 | 1, spec: ShotSpec, tx: number, contactDepth: number): number {
   const shot = spec.name;
   switch (ctx.tactic[team]) {
     case 'balanced':
       return 0;
     case 'netEarly':
-      return contactDepth > 5.5 && (shot === 'lob' || shot === 'chiquita') ? 0.045 : 0;
+      return contactDepth > 5.5 && (shot === 'lob' || shot === 'chiquita') ? 0.03 : 0;
     case 'lobFirst':
       return shot === 'lob' ? 0.09 : 0;
     case 'targetOne': {
       const i = ctx.target[team];
       if (i < 0) return 0;
-      return ctx.seats[i]!.homeX * tx > 0 && Math.abs(tx) > 1 ? 0.075 : 0;
+      return ctx.seats[i]!.homeX * tx > 0 && Math.abs(tx) > 1 ? 0.03 : 0;
     }
     case 'playMiddle':
-      return Math.abs(tx) < 1.3 ? 0.075 : 0;
+      return Math.abs(tx) < 1.3 ? 0.045 : 0;
     case 'slowDown':
       return shot === 'lob' || shot === 'block' || shot === 'bandeja' || shot === 'chiquita' ? 0.05 : -0.02;
     case 'protectPartner':
-      // Deep and across from the partner, so the reply comes back to the stronger half.
-      return ctx.seats[partnerOf(seat.index)]!.homeX * tx < 0 && Math.abs(ty) > 6.5 ? 0.05 : 0;
+      // This one is about who takes the ball, not about where it goes: see `guard`.
+      return 0;
   }
 }
 
@@ -297,7 +297,7 @@ export function decide(r: Rally, out: Choice, habit: Habit | null = null): Choic
           taste +
           noise * 0.45 * rng.tri() +
           memory.zones[zoneOf(team, tx, lob)]! +
-          execution * tacticBonus(ctx, seat, team, spec, tx, ty, depth);
+          execution * tacticBonus(ctx, team, spec, tx, depth);
         const v = judge(ctx, seat, team, c, spec, k as ContactKind, tx, ty) + own;
         if (v <= topValue[TOP - 1]!) continue;
         let at = TOP - 1;

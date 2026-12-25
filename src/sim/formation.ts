@@ -31,9 +31,10 @@ export function spotX(ctx: PointContext, seat: number, line: Line, ballX: number
   const home = ctx.seats[seat]!.homeX * (line === NET ? NET_WIDTH : 1);
   const slide = line === BACK ? 0.16 : 0.27;
   const x = home + slide * ballX;
-  const tactic = ctx.tactic[teamOf(seat)];
-  const squeeze = tactic === 'protectPartner' ? 0.88 : 1;
-  return Math.max(-3.9, Math.min(3.9, x * squeeze));
+  const guard = ctx.guard[teamOf(seat)]!;
+  // The stronger player covers more of the court, the partner guards the line.
+  const shift = guard < 0 ? 0 : seat === guard ? -0.2 : 0.15;
+  return Math.max(-3.9, Math.min(3.9, x + shift * Math.sign(home)));
 }
 
 /** The line a sensible pair moves to after its own shot. */
@@ -55,12 +56,12 @@ export function lineAfter(
       if (landDepth < 5.9) return BACK;
       return time > 1.45 && landDepth > 6.5 ? NET : fromDepth < 5 ? MID : BACK;
     case 'chiquita':
-      return tactic === 'netEarly' || !opponentsUp ? NET : MID;
+      return NET;
     case 'ground':
     case 'return':
     case 'bajada':
       if (!opponentsUp || fromDepth < 5.6) return NET;
-      return tactic === 'netEarly' && time > 0.95 ? MID : BACK;
+      return tactic === 'netEarly' && time > 0.95 ? NET : BACK;
     default:
       return fromDepth < 7.6 ? NET : MID;
   }

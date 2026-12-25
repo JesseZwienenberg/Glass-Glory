@@ -74,6 +74,20 @@ function copyBody(a: Body, b: Body): void {
   a.ty = b.ty;
 }
 
+/** How much the best way to take this ball is a middle ball: 1 on the centre line, 0 near a side. */
+function middleness(list: readonly Contact[]): number {
+  let best = 0;
+  let x = 5;
+  for (let k = 0; k < KINDS; k++) {
+    const o = list[k]!;
+    if (o.ok && o.comfort > best) {
+      best = o.comfort;
+      x = o.x;
+    }
+  }
+  return Math.max(0, 1 - Math.abs(x) / 2);
+}
+
 /** Moves a body along its way for `time` seconds. */
 export function advance(b: Body, legs: Legs, time: number): void {
   bodyAt(b, legs, time, spot);
@@ -89,7 +103,7 @@ export const readDelay = (b: Body, legs: Legs, read: number): number => Math.max
 /** Seconds before the hitter can move again. */
 export const recoverDelay = (spec: ShotSpec, c: Contact): number => spec.recovery + 0.22 * c.rush;
 /** Seconds before the partner moves along. Pairs who know each other need less. */
-export const followDelay = (b: Body, chemistry: number): number => Math.max(b.delay, 0.22 - 0.14 * chemistry);
+export const followDelay = (b: Body, chemistry: number): number => Math.max(b.delay, 0.27 - 0.2 * chemistry);
 
 const contactSet = (): Contact[] => Array.from({ length: KINDS + 1 }, () => new Contact());
 
@@ -403,11 +417,24 @@ export class Rally {
       return;
     }
 
+    // "Leave it, mine!" The stronger player takes whatever is within reach.
+    const guard = ctx.guard[team];
+    if (receiver < 0 && guard >= 0) {
+      if (guard === a) ua *= 1.12;
+      else ub *= 1.12;
+    }
+    let sameHabit = false;
+    if (receiver < 0 && ua > 0 && ub > 0) {
+      const middle = middleness(ua >= ub ? optionsA : optionsB);
+      ua *= 1 + 0.09 * seats[a]!.claim * middle;
+      ub *= 1 + 0.09 * seats[b]!.claim * middle;
+      sameHabit = middle > 0.3 && seats[a]!.claim === seats[b]!.claim;
+    }
     let taker = ua >= ub ? a : b;
     if (receiver < 0 && ua > 0.2 && ub > 0.2) {
       // "Yours or mine?" The closer the call, the longer the doubt. Pairs who know each other talk.
       const gap = (ua - ub) / 0.13;
-      const doubt = Math.exp(-gap * gap) * (0.62 - 0.52 * ctx.chemistry[team]);
+      const doubt = Math.exp(-gap * gap) * (0.75 - 0.65 * ctx.chemistry[team]) * (sameHabit ? 1.5 : 0.85);
       if (rng.next() < doubt) {
         const hold = 0.14 + 0.3 * rng.next();
         if (rng.next() < 0.3) taker = taker === a ? b : a;

@@ -17,7 +17,7 @@ import { decide } from '../src/sim/policy.ts';
 import { newChoice } from '../src/sim/rally.ts';
 import { Rng, hash } from '../src/sim/rng.ts';
 import { listOptions, search } from '../src/sim/rollout.ts';
-import { ATTRIBUTES, RISKS, SHOTS, STYLES, type Attribute, type SimPair, type Style } from '../src/sim/types.ts';
+import { ATTRIBUTES, RISKS, SHOTS, STYLES, type Attribute, type Side, type SimPair, type Style } from '../src/sim/types.ts';
 import { parallel, serve } from './pool.ts';
 
 type Job =
@@ -58,17 +58,18 @@ const newTally = (): Tally => ({
 /** Two invented players whose ratings average out exactly on `rating`. */
 function invented(rng: Rng, rating: number, style?: Style): SimPair {
   const split = rng.range(0, 0.5);
-  const one = (r: number): SimPair['players'][0] => makePlayer({ id: `cal${rng.int(1e9)}`, rating: r, ...(style ? { style } : {}) });
-  return { players: [one(rating - split), one(rating + split)], chemistry: 0.5, tactic: 'balanced' };
+  const gap = rng.next() < 0.5 ? split : -split;
+  const one = (r: number, side: Side): SimPair['players'][0] => makePlayer({ id: `cal${rng.int(1e9)}`, rating: r, side, ...(style ? { style } : {}) });
+  return { players: [one(rating - gap, 'left'), one(rating + gap, 'right')], chemistry: 0.5, tactic: 'balanced' };
 }
 
 const plain = (rating: number, boost?: Attribute): SimPair => {
-  const one = (id: string): SimPair['players'][0] => {
-    const p = plainPlayer(id, rating);
+  const one = (id: Side): SimPair['players'][0] => {
+    const p = plainPlayer(id, rating, id);
     if (boost) p.attributes[boost] += 20;
     return p;
   };
-  return { players: [one('a'), one('b')], chemistry: 0.5, tactic: 'balanced' };
+  return { players: [one('left'), one('right')], chemistry: 0.5, tactic: 'balanced' };
 };
 
 function run(job: Job): Tally {

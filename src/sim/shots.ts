@@ -41,7 +41,7 @@ export interface ShotSpec {
 type ShotData = Omit<ShotSpec, 'id' | 'name' | 'family' | 'apex' | 'absorb'> & { apex?: number; absorb?: number };
 
 const DATA: Record<Shot, ShotData> = {
-  serve: { pace: [12.5, 18.5], top: -60, side: 60, margin: 0.32, spread: 0.54, skill: [['serve', 1]], recovery: 0.12, read: 0.7, disguise: 0.1,
+  serve: { pace: [12, 19.5], top: -60, side: 60, margin: 0.32, spread: 0.54, skill: [['serve', 1]], recovery: 0.12, read: 0.7, disguise: 0.1,
     targets: [] },
   return: { pace: [12, 18], top: 30, side: 0, margin: 0.4, spread: 0.95, skill: [['serve', 0.7], ['ground', 0.3]], recovery: 0.18, read: 1, disguise: 0.1,
     targets: [[-3.4, 7.2], [3.4, 7.2], [0, 7], [-3.6, 4.6], [3.6, 4.6]] },
@@ -49,11 +49,11 @@ const DATA: Record<Shot, ShotData> = {
     targets: [[-3.6, 7.5], [3.6, 7.5], [0, 7.3], [-4, 5], [4, 5]] },
   chiquita: { pace: [9.5, 12.5], top: 50, side: 0, margin: 0.3, spread: 0.8, skill: [['touch', 0.5], ['ground', 0.5]], recovery: 0.14, read: 1.05, disguise: 0.4,
     targets: [[-3, 3.4], [3, 3.4], [0, 3.2]] },
-  lob: { pace: [0, 0], top: 20, side: 0, margin: 1.5, apex: 5.4, spread: 0.86, skill: [['lob', 1]], recovery: 0.16, read: 1, disguise: 0.9, absorb: 0.7,
+  lob: { pace: [0, 0], top: 20, side: 0, margin: 1.5, apex: 5.4, spread: 0.94, skill: [['lob', 1]], recovery: 0.16, read: 1, disguise: 0.9, absorb: 0.7,
     targets: [[-3.2, 8.3], [3.2, 8.3], [0, 8.2], [-2.8, 7.3], [2.8, 7.3]] },
   bajada: { pace: [17, 23.5], top: 20, side: 0, margin: 0.34, spread: 1.08, skill: [['ground', 0.5], ['glass', 0.5]], recovery: 0.26, read: 1.05, disguise: 0.2,
     targets: [[-3.6, 7.4], [3.6, 7.4], [0, 6.8], [-3.8, 4.8], [3.8, 4.8]] },
-  boast: { pace: [0, 0], top: 0, side: 0, margin: 1.2, apex: 4.6, spread: 1.05, skill: [['glass', 1]], recovery: 0.24, read: 0.9, disguise: 0.2,
+  boast: { pace: [0, 0], top: 0, side: 0, margin: 1.2, apex: 4.6, spread: 0.88, skill: [['glass', 1]], recovery: 0.24, read: 0.9, disguise: 0.2,
     targets: [[-2.4, 6.8], [2.4, 6.8], [0, 7]] },
   volley: { pace: [13, 17], top: -50, side: 0, margin: 0.3, spread: 0.84, skill: [['net', 1]], recovery: 0.14, read: 1, disguise: 0.2,
     targets: [[-3.8, 8], [3.8, 8], [0, 7.8], [-4.2, 4.6], [4.2, 4.6]] },
@@ -112,14 +112,14 @@ const SPIN_SIGMA = 0.12;
  * Shots that come up often need less, or groundstrokes would be the only thing worth training.
  */
 const SLOPES: Record<Attribute, number> = {
-  ground: 0.0048,
+  ground: 0.0072,
   net: 0.0025,
   touch: 0.0055,
   glass: 0.0095,
   lob: 0.0085,
-  overhead: 0.0062,
+  overhead: 0.0098,
   smash: 0.0095,
-  serve: 0.013,
+  serve: 0.021,
   speed: 0,
   anticipation: 0,
   stamina: 0,
@@ -186,7 +186,7 @@ export function gauge(p: SimPlayer, c: Contact): Contact {
   let m = 1 + 1.7 * c.rush;
   const over = c.speed - 9;
   if (over > 0) c.paceTrouble = c.kind === Kind.Volley ? 0.018 * over * (1.2 - 0.004 * a.net) : 0.05 * over * (1.35 - 0.007 * a.ground);
-  if (c.kind === Kind.Glass) m *= 1.62 - 0.0072 * a.glass;
+  if (c.kind === Kind.Glass) m *= 1.7 - 0.0088 * a.glass;
   // A ball that is still racing towards the glass is hard to time. Leaving it is a skill too.
   else if (c.kind === Kind.Ground && Math.abs(c.y) > 7.6) m *= 1.22;
   const z = c.z;
@@ -196,7 +196,7 @@ export function gauge(p: SimPlayer, c: Contact): Contact {
   else if (z > 1.55) m *= 1 + 0.3 * (z - 1.55);
   m *= 1 + 0.6 * c.halfVolley;
   const back = HALF_LENGTH - Math.abs(c.y);
-  if (back < 0.7) c.room = 1 + 0.7 * (0.7 - back);
+  if (back < 0.7) c.room = 1 + 1.5 * (0.7 - back);
   const side = HALF_WIDTH - Math.abs(c.x);
   if (side < 0.4) m *= 1 + 0.5 * (0.4 - side);
   if (!c.forehand) m *= 1 + p.backhandGap;

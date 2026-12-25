@@ -269,6 +269,62 @@ describe('a rally', () => {
   });
 });
 
+describe('playing together', () => {
+  /** Share of points won and lost to confusion by a pair against a natural pair, over many rallies. */
+  const results = (left: 'left' | 'right', right: 'left' | 'right', chemistry: number): { won: number; confusion: number } => {
+    const p = (id: string, side: 'left' | 'right'): SimPlayer => plainPlayer(id, 5, side);
+    const ctx = contextOf(
+      [
+        { players: [p('a', left), p('b', right)], chemistry, tactic: 'balanced' },
+        { players: [p('c', 'left'), p('d', 'right')], chemistry: 1, tactic: 'balanced' },
+      ],
+      mindOf,
+    );
+    const r = new Rally(ctx);
+    let won = 0;
+    let confusion = 0;
+    const N = 5000;
+    for (let i = 0; i < N; i++) {
+      r.start(i, i % 4, (i >> 2) % 2 === 0);
+      play(r);
+      if (r.winner === 0) won++;
+      else if (r.reason === 'confusion') confusion++;
+    }
+    return { won: won / N, confusion: confusion / N };
+  };
+
+  test('strangers get in each other\'s way, two of a kind even more', () => {
+    const settled = results('left', 'right', 1);
+    const strangers = results('left', 'right', 0);
+    const twoOfAKind = results('left', 'left', 0);
+    expect(strangers.confusion).toBeGreaterThan(settled.confusion);
+    expect(twoOfAKind.confusion).toBeGreaterThan(strangers.confusion);
+    expect(twoOfAKind.won).toBeLessThan(settled.won);
+  });
+
+  test('holding the net is worth more than defending at the back', () => {
+    // The same rallies, seen by who stands where when the ball is hit.
+    const count = { net: 0, netWon: 0, back: 0, backWon: 0 };
+    for (let seed = 1; seed <= 1500; seed++) {
+      const r = new Rally(contextAt(4.5, seed % 50)).start(seed, seed % 4, seed % 2 === 0);
+      const seen: { team: number; place: 'net' | 'back' }[] = [];
+      while (!r.over) {
+        const team = teamOf(r.hitter);
+        const depth = (t: number): number => (Math.abs(r.bodies[2 * t]!.y) + Math.abs(r.bodies[2 * t + 1]!.y)) / 2;
+        if (r.shots > 1 && depth(team) < 4.8 && depth(1 - team) > 7) seen.push({ team, place: 'net' });
+        if (r.shots > 1 && depth(team) > 7 && depth(1 - team) < 4.8) seen.push({ team, place: 'back' });
+        r.play(decide(r, newChoice()));
+      }
+      for (const s of seen) {
+        count[s.place]++;
+        if (r.winner === s.team) count[s.place === 'net' ? 'netWon' : 'backWon']++;
+      }
+    }
+    expect(count.net).toBeGreaterThan(500);
+    expect(count.netWon / count.net - count.backWon / count.back).toBeGreaterThan(0.02);
+  });
+});
+
 describe('looking ahead', () => {
   test('rollouts leave the real point alone and repeat exactly', () => {
     for (const r of positions(20)) {
