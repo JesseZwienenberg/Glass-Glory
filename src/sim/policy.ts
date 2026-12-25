@@ -327,6 +327,7 @@ export function decide(r: Rally, out: Choice, habit: Habit | null = null): Choic
       const lob = isLob(spec);
       const targets = spec.targets;
       for (let i = 0; i < targets.length; i++) {
+        if (rng.next() > mind.sight) continue;
         const tx = targets[i]![0] * facing(team);
         const ty = targets[i]![1] * facing(team);
         estimateIn(c, tx, ty, flightTime(c, spec, base, pace, tx, ty), spread);
@@ -358,8 +359,8 @@ export function decide(r: Rally, out: Choice, habit: Habit | null = null): Choic
   }
 
   let best = topValue[0]!;
-  // The habit does not fit this ball: play it like anybody else.
-  if (best <= -9) return decide(r, out);
+  // Nothing came to mind, or the habit does not fit this ball: take any sensible option.
+  if (best <= -9) return habit ? decide(r, out) : firstThought(r, out);
   out.contact = topKind[0]! as ContactKind;
   out.shot = topShot[0]!.name;
   out.risk = base.name;
@@ -391,6 +392,20 @@ export function decide(r: Rally, out: Choice, habit: Habit | null = null): Choic
       }
     }
   }
+  return out;
+}
+
+/** The safest version of the first shot in the book. Only when a player sees no option at all. */
+function firstThought(r: Rally, out: Choice): Choice {
+  const team = teamOf(r.hitter);
+  let k = 0;
+  while (!r.contacts[k]!.ok) k++;
+  const spec = legalShots(r.contacts[k]!, r.isReturn)[0]!;
+  out.contact = k as ContactKind;
+  out.shot = spec.name;
+  out.risk = 'safe';
+  out.tx = spec.targets[2]![0] * facing(team);
+  out.ty = spec.targets[2]![1] * facing(team);
   return out;
 }
 

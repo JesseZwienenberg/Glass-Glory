@@ -23,6 +23,7 @@ const PHYSICAL = FEATURE_COUNT * FAMILIES.length;
 const DIM = PHYSICAL + SHOTS.length + KINDS;
 const OPTIONS = 14;
 const ROLLOUTS = 14;
+const LEVEL = 0.3;
 
 interface Job {
   seed: number;
@@ -32,7 +33,6 @@ interface Job {
 interface Sums {
   xx: Float64Array;
   xy: Float64Array;
-  yy: number;
   n: number;
 }
 
@@ -42,7 +42,6 @@ function sample({ seed, states, weights }: Job): Sums {
   const rng = new Rng(seed);
   const xx = new Float64Array(DIM * DIM);
   const xy = new Float64Array(DIM);
-  let yy = 0;
   let n = 0;
   const ch = newChoice();
   let made = 0;
@@ -88,9 +87,14 @@ function sample({ seed, states, weights }: Job): Sums {
           }
           const mean = rows[0]!.map((_, j) => rows.reduce((s, r) => s + r[j]!, 0) / OPTIONS);
           const my = ys.reduce((s, y) => s + y, 0) / OPTIONS;
+          // The differences say nothing about the overall level, and without that level a miss would
+          // look too cheap. One light row with the plain averages pins it down.
+          for (let a = 0; a < DIM; a++) {
+            xy[a] = xy[a]! + LEVEL * mean[a]! * my;
+            for (let b = 0; b < DIM; b++) xx[a * DIM + b] = xx[a * DIM + b]! + LEVEL * mean[a]! * mean[b]!;
+          }
           rows.forEach((r, k) => {
             const y = ys[k]! - my;
-            yy += y * y;
             n++;
             for (let a = 0; a < DIM; a++) {
               const xa = r[a]! - mean[a]!;
@@ -104,7 +108,7 @@ function sample({ seed, states, weights }: Job): Sums {
       }
     }
   }
-  return { xx, xy, yy, n };
+  return { xx, xy, n };
 }
 
 /** Gaussian elimination with partial pivoting. */
@@ -139,10 +143,8 @@ if (!serve(sample)) {
     const parts = await parallel<Job, Sums>(file, jobs);
     const xx = Array.from({ length: DIM }, () => new Array<number>(DIM).fill(0));
     const xy = new Array<number>(DIM).fill(0);
-    let yy = 0;
     let n = 0;
     for (const p of parts) {
-      yy += p.yy;
       n += p.n;
       for (let a = 0; a < DIM; a++) {
         xy[a] = xy[a]! + p.xy[a]!;
@@ -152,15 +154,13 @@ if (!serve(sample)) {
     // The group terms (shot, moment) are shrunk harder, so the physical features do the explaining.
     for (let a = 0; a < DIM; a++) xx[a]![a] = xx[a]![a]! + (a < PHYSICAL ? 1e-4 : 1e-3) * n;
     const w = solve(xx.map((r) => [...r]), [...xy]);
-    let explained = 0;
-    for (let a = 0; a < DIM; a++) explained += w[a]! * xy[a]!;
     const round4 = (v: number): number => Math.round(v * 1e4) / 1e4;
     WEIGHTS.features = FAMILIES.map((_, f) => w.slice(f * FEATURE_COUNT, (f + 1) * FEATURE_COUNT).map(round4));
     SHOTS.forEach((s, i) => {
       WEIGHTS.shot[s] = round4(w[PHYSICAL + i]!);
     });
     WEIGHTS.kind = w.slice(PHYSICAL + SHOTS.length).map(round4);
-    console.log(`round ${round}: ${n} options, explains ${((100 * explained) / yy).toFixed(1)}% of the spread between options`);
+    console.log(`round ${round}: ${n} options`);
     console.log(`  ${'feature'.padEnd(16)}${FAMILIES.map((f) => f.padStart(10)).join('')}`);
     FEATURES.forEach((f, i) => console.log(`  ${f.padEnd(16)}${WEIGHTS.features.map((v) => v[i]!.toFixed(3).padStart(10)).join('')}`));
     console.log('  shots', JSON.stringify(WEIGHTS.shot), 'moments', JSON.stringify(WEIGHTS.kind));

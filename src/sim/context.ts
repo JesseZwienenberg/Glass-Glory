@@ -8,6 +8,8 @@ import { SHOTS, type Attributes, type Shot, type SimPair, type SimPlayer, type T
 export interface Mind {
   /** Size of the misjudgement on every option, in chance to win the point. */
   noise: number;
+  /** Share of the possible targets this player even thinks of. */
+  sight: number;
   /** Extra appetite per shot, in the same unit. */
   taste: Partial<Record<Shot, number>>;
   /** Appetite for bold shots. */

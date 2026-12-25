@@ -113,13 +113,13 @@ const SPIN_SIGMA = 0.12;
  */
 const SLOPES: Record<Attribute, number> = {
   ground: 0.0048,
-  net: 0.0055,
-  touch: 0.0062,
+  net: 0.0025,
+  touch: 0.0055,
   glass: 0.0065,
   lob: 0.0085,
-  overhead: 0.0105,
-  smash: 0.0085,
-  serve: 0.0065,
+  overhead: 0.0062,
+  smash: 0.0095,
+  serve: 0.0095,
   speed: 0,
   anticipation: 0,
   stamina: 0,
@@ -185,7 +185,7 @@ export function gauge(p: SimPlayer, c: Contact): Contact {
   c.rush = Math.exp(-c.slack / 0.22);
   let m = 1 + 1.7 * c.rush;
   const over = c.speed - 9;
-  if (over > 0) c.paceTrouble = c.kind === Kind.Volley ? 0.024 * over * (1.35 - 0.007 * a.net) : 0.032 * over * (1.35 - 0.007 * a.ground);
+  if (over > 0) c.paceTrouble = c.kind === Kind.Volley ? 0.024 * over * (1.2 - 0.004 * a.net) : 0.032 * over * (1.35 - 0.007 * a.ground);
   if (c.kind === Kind.Glass) m *= 1.48 - 0.0044 * a.glass;
   // A ball that is still racing towards the glass is hard to time. Leaving it is a skill too.
   else if (c.kind === Kind.Ground && Math.abs(c.y) > 7.6) m *= 1.22;
@@ -209,7 +209,7 @@ export const troubleFor = (c: Contact, spec: ShotSpec): number =>
 
 /** Nerves and tired legs. */
 export function strainFactor(a: Attributes, s: Strain): number {
-  return (1 + 0.4 * s.fatigue) * (1 + s.pressure * (0.55 - 0.0055 * a.composure));
+  return (1 + 0.36 * s.fatigue) * (1 + s.pressure * (0.4 - 0.004 * a.composure));
 }
 
 export interface Spread {
@@ -294,8 +294,9 @@ export function solveLaunch(ph: Physics, k: Skills, c: Contact, spec: ShotSpec, 
   l.vx = dx / time;
   l.vy = dy / time;
   l.vz = 0.5 * G * time - c.z / time;
+  // Rough steps first: only the last correction has to be exact.
   for (let i = 0; i < 3; i++) {
-    const e = freeFlight(ph, l, time);
+    const e = freeFlight(ph, l, time, false, i === 2 ? 0.05 : 0.1);
     l.vx += ((tx - e.x) / time) * 1.08;
     l.vy += ((ty - e.y) / time) * 1.08;
     l.vz += ((0.033 - e.z) / time) * 1.04;

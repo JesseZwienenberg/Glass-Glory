@@ -13,7 +13,7 @@ export type Bot = (typeof BOTS)[number];
 const rng = new Rng();
 
 /** Enough rollouts to find the best option most of the time, few enough to play whole matches. */
-export const BOT_SEARCH: SearchPlan = { rounds: [10, 16, 40], keep: [8, 4, 1], lines: true };
+export const BOT_SEARCH: SearchPlan = { rounds: [12, 20, 48], keep: [8, 5, 1], lines: true };
 
 /** The most promising options by the AI's own estimate, as a starting field for the search. */
 export function shortlist(r: Rally, size: number): Choice[] {
@@ -44,7 +44,7 @@ export function botChoice(bot: Bot, r: Rally, plan: SearchPlan = BOT_SEARCH): Ch
       const ctx = asKnownBy(r.ctx, teamOf(r.hitter));
       const seen = new Rally(ctx).copyFrom(r);
       seen.ctx = ctx;
-      return search(seen, shortlist(seen, 26), hash(r.seed, r.strokes, 9), plan)[0]!.choice;
+      return search(seen, shortlist(seen, 24), hash(r.seed, r.strokes, 9), plan)[0]!.choice;
     }
     default:
       // The same eyes and the same misjudgements as the average bot, but only one answer.

@@ -15,10 +15,10 @@ interface StyleSpec {
 export const STYLE_SPECS: Record<Style, StyleSpec> = {
   allRounder: { attributes: {}, taste: {}, bold: 0, rush: 0, netDepth: 3 },
   wall: {
-    attributes: { glass: 16, stamina: 10, composure: 8, lob: 6, smash: -16, overhead: -8, net: -8, touch: -6 },
-    taste: { lob: 0.03, smash: -0.05, kick: -0.05, drop: -0.03 },
-    bold: -0.03,
-    rush: -0.05,
+    attributes: { glass: 16, stamina: 10, composure: 7, lob: 6, smash: -16, overhead: -9, net: -10, speed: -6 },
+    taste: { lob: 0.03, smash: -0.04, kick: -0.04, drop: -0.03 },
+    bold: -0.02,
+    rush: -0.03,
     netDepth: 3.5,
   },
   netHunter: {
@@ -30,7 +30,7 @@ export const STYLE_SPECS: Record<Style, StyleSpec> = {
   },
   lobber: {
     attributes: { lob: 18, touch: 6, composure: 6, glass: 4, smash: -14, ground: -10, speed: -4 },
-    taste: { lob: 0.08, smash: -0.04 },
+    taste: { lob: 0.045, smash: -0.03 },
     bold: -0.01,
     rush: -0.02,
     netDepth: 3.2,
@@ -50,23 +50,23 @@ export const STYLE_SPECS: Record<Style, StyleSpec> = {
     netDepth: 3.2,
   },
   counterpuncher: {
-    attributes: { speed: 14, anticipation: 10, glass: 6, stamina: 4, smash: -14, net: -8, serve: -6 },
-    taste: { block: 0.02, chiquita: 0.03, smash: -0.03 },
-    bold: -0.02,
-    rush: -0.02,
+    attributes: { speed: 14, anticipation: 10, glass: 5, smash: -14, net: -8, serve: -8, overhead: -6 },
+    taste: { block: 0.02, chiquita: 0.03, smash: -0.02 },
+    bold: -0.01,
+    rush: -0.01,
     netDepth: 3.4,
   },
   magician: {
-    attributes: { touch: 20, overhead: 8, lob: 4, stamina: -12, composure: -6, speed: -5, ground: -4 },
-    taste: { drop: 0.06, vibora: 0.04, chiquita: 0.03 },
-    bold: 0.03,
+    attributes: { touch: 20, overhead: 10, lob: 5, net: 3, stamina: -12, composure: -6, speed: -5, ground: -5 },
+    taste: { drop: 0.035, vibora: 0.03, chiquita: 0.025 },
+    bold: 0.01,
     rush: 0,
     netDepth: 2.8,
   },
 };
 
 /** The average attribute of somebody with this rating. */
-export const attributeLevel = (rating: number): number => 91 - 8.6 * rating;
+export const attributeLevel = (rating: number): number => 88.5 - 7.3 * rating;
 
 /** 0 for a beginner, 1 for the best in the country. */
 export const wisdomOf = (rating: number): number => Math.max(0, Math.min(1, (8.6 - rating) / 7.6));
@@ -128,14 +128,15 @@ export function mindOf(p: SimPlayer): Mind {
   const raw = 1 - w;
   const taste: Partial<Record<Shot, number>> = { ...spec.taste };
   // An 8 smashes balls he shouldn't.
-  taste.smash = (taste.smash ?? 0) + 0.1 * raw;
+  taste.smash = (taste.smash ?? 0) + 0.07 * raw;
   taste.kick = (taste.kick ?? 0) + 0.05 * raw;
   return {
-    noise: 0.05 + 0.17 * raw,
+    noise: 0.1 + 0.11 * raw,
+    sight: 0.75 - 0.25 * raw,
     taste,
-    bold: spec.bold + 0.03 * raw,
-    rush: Math.max(-0.04, spec.rush + 0.08 * raw),
-    lost: 0.02 + 0.2 * raw,
+    bold: spec.bold + 0.015 * raw,
+    rush: Math.max(-0.04, spec.rush + 0.05 * raw),
+    lost: 0.03 + 0.13 * raw,
     netDepth: spec.netDepth,
   };
 }

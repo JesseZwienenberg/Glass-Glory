@@ -1,7 +1,7 @@
 import { KINDS, Kind, type ContactKind } from './contact.ts';
 import { facing, teamOf } from './court.ts';
 import { BACK, MID, NET, lineDepth, spotX, type Line } from './formation.ts';
-import { playOut } from './policy.ts';
+import { estimate, playOut } from './policy.ts';
 import { Rally, newChoice, type Choice } from './rally.ts';
 import { hash } from './rng.ts';
 import { SERVE_TARGETS, legalShots } from './shots.ts';
@@ -62,6 +62,8 @@ export function rollOnce(r: Rally, ch: Choice, seed: number): 0 | 1 {
 
 export interface Judged {
   choice: Choice;
+  /** The AI's own estimate, which is worth about as much as a few dozen rollouts. */
+  prior: number;
   n: number;
   wins: number;
   /** One result per seed, for paired comparisons. */
@@ -79,14 +81,19 @@ export interface SearchPlan {
 
 export const FULL_SEARCH: SearchPlan = { rounds: [16, 32, 96, 160], keep: [12, 6, 3, 1], lines: true };
 
+const PRIOR_WEIGHT = 24;
+
+/** Best guess for an option: what the rollouts say, leaning on the estimate while they are few. */
+export const verdict = (j: Judged): number => (j.wins + PRIOR_WEIGHT * j.prior) / (j.n + PRIOR_WEIGHT);
+
 /**
  * Compares options with common random numbers: every option meets the same luck.
- * Weak options drop out early, so the time goes to the close calls.
+ * Weak options drop out early, so the time goes to the close calls. The best option comes first.
  */
 export function search(r: Rally, options: Choice[], seed: number, plan: SearchPlan = FULL_SEARCH): Judged[] {
   const total = plan.rounds.reduce((a, b) => a + b, 0);
-  const fresh = (choice: Choice): Judged => ({ choice, n: 0, wins: 0, results: new Uint8Array(total) });
-  let field = options.map(fresh);
+  const fresh = (choice: Choice, prior: number): Judged => ({ choice, prior, n: 0, wins: 0, results: new Uint8Array(total) });
+  let field = options.map((o) => fresh(o, estimate(r, o)));
   const out: Judged[] = [];
   let from = 0;
   for (let i = 0; i < plan.rounds.length; i++) {
@@ -99,15 +106,19 @@ export function search(r: Rally, options: Choice[], seed: number, plan: SearchPl
       }
       j.n = to;
     }
-    field.sort((a, b) => b.wins - a.wins);
+    if (i === 0) {
+      // The estimate ranks options well but its level is off, so it is moved to the level found here.
+      const shift = field.reduce((s, j) => s + j.wins / j.n - j.prior, 0) / field.length;
+      for (const j of field) j.prior += shift;
+    }
+    field.sort((a, b) => verdict(b) - verdict(a));
     out.push(...field.splice(plan.keep[i]!));
-    if (i === 0 && plan.lines && field.length > 0) {
-      field = field.flatMap((j) => [j, ...LINES.map((line) => fresh(withLine(r, j.choice, line)))]);
-      // Three ways to stand per shot is a lot to try: only the best shots get them.
-      if (field.length > plan.keep[i]! * 2) field = field.slice(0, plan.keep[i]! * 2);
+    if (i === 0 && plan.lines) {
+      const best = field.splice(Math.max(1, Math.ceil(field.length / 2)));
+      field = [...field.flatMap((j) => [j, ...LINES.map((line) => fresh(withLine(r, j.choice, line), j.prior))]), ...best];
     }
     from = to;
   }
   out.push(...field);
-  return out.sort((a, b) => b.n - a.n || b.wins - a.wins);
+  return out.sort((a, b) => b.n - a.n || verdict(b) - verdict(a));
 }
