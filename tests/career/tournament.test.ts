@@ -323,6 +323,15 @@ describe('the end', () => {
     expect(() => withdraw(career)).toThrow('no more matches');
   });
 
+  test('a final you did not play is no reason for a party', () => {
+    const c = round(round(enter(weekend()), true).career, true).career;
+    const played = closeTournament(round(c, false).career);
+    const stopped = closeTournament(withdraw(c).career);
+    expect(stopped.seasons.at(-1)!.cup).toMatchObject({ reached: 'final' });
+    expect(stopped.bond).toBeLessThan(played.bond);
+    expect(meIn(stopped).form).toBeLessThan(meIn(played).form);
+  });
+
   test('the AI can play for you, also the rest of a match you have started', () => {
     const c = enter(weekend());
     const fresh = playForMe(c);
