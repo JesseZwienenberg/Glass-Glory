@@ -105,7 +105,7 @@ One line each: what was chosen, and why.
 - **The green light is blurred, and Anticipation sharpens it**: seen sharply it was the answer to every question, worth more than a strong bot. Now it gives a direction, and reading the game becomes something you can train.
 - **The analysis also tries every shot at the place where they are least at ease**: with only the usual targets it missed 9 points of chance per decision and praised choices that were not the best.
 - **A mistake now gives away a fifth of the point, a blunder a third**: against a better best choice the old margins called half of all ordinary shots a blunder.
-- **The chances on the start screen come from sixty matches played in the background**: the ratings alone were off by up to 17 points, because styles suit each other or don't.
+- **The chances on the start screen come from 200 matches played in the background**: the ratings alone were off by up to 17 points, because styles suit each other or don't. Against 1,200 matches for each of the 32 combinations, sixty matches held the real chance 70% of the time and 200 hold it 91%, with a range of the same ten points.
 - **You play your own match first, then watch the others from the bench**: you came to play, and the two other matches then decide a day in which you already did your part.
 - **The line-up starts from the last one, and the first time from the ratings**: a start that is not advice, so the puzzle stays yours.
 - **The screens keep what is still to be read in the career itself** (`desk`): a phone that rings halfway a report must not cost you the report.
