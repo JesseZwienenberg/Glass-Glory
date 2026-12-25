@@ -1,0 +1,308 @@
+import { describe, expect, test } from 'vitest';
+import { STRETCH } from '../src/sim/contact.ts';
+import { contextOf, type PointContext } from '../src/sim/context.ts';
+import { facing, teamOf } from '../src/sim/court.ts';
+import { bodyAt, legsOf, timeToReach, type Body } from '../src/sim/movement.ts';
+import { Flight, losesPoint, simulate } from '../src/sim/physics.ts';
+import { makePlayer, mindOf, plainPlayer } from '../src/sim/players.ts';
+import { decide } from '../src/sim/policy.ts';
+import { arrival, bodiesAfter, previewShot } from '../src/sim/preview.ts';
+import { Rally, newChoice, type Choice } from '../src/sim/rally.ts';
+import { Rng } from '../src/sim/rng.ts';
+import { listOptions, rollOnce, search } from '../src/sim/rollout.ts';
+import type { SimPair, SimPlayer } from '../src/sim/types.ts';
+
+const pairOf = (a: SimPlayer, b: SimPlayer): SimPair => ({ players: [a, b], chemistry: 0.5, tactic: 'balanced' });
+const contextAt = (rating: number, seed: number): PointContext => {
+  const p = (k: number): SimPlayer => makePlayer({ id: `t${seed}-${k}`, rating });
+  return contextOf([pairOf(p(0), p(1)), pairOf(p(2), p(3))], mindOf);
+};
+const play = (r: Rally): Choice[] => {
+  const list: Choice[] = [];
+  while (!r.over) {
+    const ch = decide(r, newChoice());
+    list.push(ch);
+    r.play(ch);
+  }
+  return list;
+};
+/** Positions from AI rallies in which somebody has to decide. */
+const positions = function* (n: number, rating = 4.5): Generator<Rally> {
+  for (let seed = 1; n > 0; seed++) {
+    const r = new Rally(contextAt(rating, seed)).start(seed, seed % 4, seed % 2 === 0);
+    while (!r.over && n > 0) {
+      if ((r.strokes + seed) % 3 === 0) {
+        n--;
+        yield r;
+      }
+      r.play(decide(r, newChoice()));
+    }
+  }
+};
+
+describe('reach', () => {
+  const legs = legsOf(plainPlayer('a', 4).attributes);
+  const body = (o: Partial<Body>): Body => ({ x: 0, y: -4, vx: 0, vy: 0, delay: 0.25, tx: 0, ty: 0, ...o });
+
+  test('a player is at the target exactly when the reach function says so', () => {
+    const rng = new Rng(9);
+    const spot = { x: 0, y: 0, vx: 0, vy: 0 };
+    for (let i = 0; i < 500; i++) {
+      const b = body({
+        x: rng.range(-4, 4),
+        y: rng.range(-9, -1),
+        vx: rng.range(-3, 3),
+        vy: rng.range(-3, 3),
+        delay: rng.range(0, 0.5),
+        tx: rng.range(-4.5, 4.5),
+        ty: rng.range(-9.5, -0.5),
+      });
+      const t = timeToReach(b, legs, b.tx, b.ty);
+      bodyAt(b, legs, t + 1e-6, spot);
+      expect(Math.hypot(spot.x - b.tx, spot.y - b.ty)).toBeLessThan(0.02);
+      if (t > b.delay + 0.2) {
+        bodyAt(b, legs, t - 0.1, spot);
+        expect(Math.hypot(spot.x - b.tx, spot.y - b.ty)).toBeGreaterThan(0.02);
+      }
+    }
+  });
+
+  test('grows with speed, anticipation and time, and shrinks with fatigue', () => {
+    const p = plainPlayer('a', 5).attributes;
+    const time = (a: typeof p, f = 0): number => {
+      const l = legsOf(a, f);
+      return timeToReach(body({ delay: l.reaction }), l, 3.5, -8);
+    };
+    const base = time(p);
+    expect(time({ ...p, speed: p.speed + 20 })).toBeLessThan(base);
+    expect(time({ ...p, anticipation: p.anticipation + 20 })).toBeLessThan(base);
+    expect(time(p, 0.6)).toBeGreaterThan(base);
+  });
+
+  test('running back takes longer than running in', () => {
+    expect(timeToReach(body({}), legs, 0, -7)).toBeGreaterThan(timeToReach(body({}), legs, 0, -1));
+  });
+
+  test('momentum helps in its own direction', () => {
+    expect(timeToReach(body({ vx: 2 }), legs, 3, -4)).toBeLessThan(timeToReach(body({ vx: -2 }), legs, 3, -4));
+  });
+
+  test('the engine only lets players hit balls that the reach map gives them', () => {
+    let checked = 0;
+    for (const r of positions(150)) {
+      if (r.shots === 0) continue;
+      // Play the ball, and compare the next contact with the map drawn before the stroke.
+      const ch = decide(r, newChoice());
+      const bodies = bodiesAfter(r, ch);
+      const next = new Rally(r.ctx).copyFrom(r);
+      const hitters = teamOf(r.hitter);
+      next.play(ch);
+      if (next.over || teamOf(next.hitter) === hitters) continue;
+      for (const c of next.contacts) {
+        if (!c.ok) continue;
+        checked++;
+        const t = arrival(r, bodies, next.hitter, c.x, c.y);
+        expect(t).toBeLessThanOrEqual(c.t + 1e-9);
+      }
+    }
+    expect(checked).toBeGreaterThan(80);
+  });
+});
+
+describe('the preview', () => {
+  test('shows the spread and the chance that the stroke really has', () => {
+    let gap = 0;
+    let n = 0;
+    for (const r of positions(40)) {
+      const ch = decide(r, newChoice());
+      const p = previewShot(r, ch);
+      if (r.hitter === -1 || ch.shot === 'serve') continue;
+      const N = 400;
+      let good = 0;
+      const xs: number[] = [];
+      for (let i = 0; i < N; i++) {
+        const trial = new Rally(r.ctx).copyFrom(r);
+        trial.history = [];
+        trial.seed = i * 7919 + 13;
+        trial.play(ch);
+        const s = trial.history[0]!;
+        if (!losesPoint(s.end)) good++;
+        const f = simulate(new Flight(), r.ctx.physics, teamOf(s.hitter), s.launch, new Rng(s.seed));
+        if (f.bounced) xs.push(f.bounceX);
+      }
+      expect(Math.abs(p.chanceIn - good / N)).toBeLessThan(0.1);
+      gap += p.chanceIn - good / N;
+      n++;
+    }
+    expect(n).toBeGreaterThan(25);
+    expect(Math.abs(gap / n)).toBeLessThan(0.02);
+  });
+
+  test('draws an ellipse that matches where balls land', () => {
+    for (const r of positions(30, 3)) {
+      const ch: Choice = { ...listOptions(r).find((o) => o.risk === 'safe')!, px: NaN, py: NaN };
+      if (ch.shot === 'serve') continue;
+      ch.tx = 0;
+      ch.ty = 5 * facing(teamOf(r.hitter));
+      const { ellipse: e } = previewShot(r, ch);
+      if (e.long > 1.6) continue;
+      let inside = 0;
+      let n = 0;
+      for (let i = 0; i < 300; i++) {
+        const trial = new Rally(r.ctx).copyFrom(r);
+        trial.history = [];
+        trial.seed = i * 31 + 5;
+        trial.play(ch);
+        const s = trial.history[0]!;
+        const f = simulate(new Flight(), r.ctx.physics, teamOf(s.hitter), s.launch, new Rng(s.seed));
+        if (!f.bounced) continue;
+        const dx = f.bounceX - e.x;
+        const dy = f.bounceY - e.y;
+        const a = dx * Math.cos(e.angle) + dy * Math.sin(e.angle);
+        const b = -dx * Math.sin(e.angle) + dy * Math.cos(e.angle);
+        n++;
+        if ((a / e.long) ** 2 + (b / e.short) ** 2 <= 4) inside++;
+      }
+      // Two standard deviations hold 86% of a flat bell curve.
+      if (n > 200) expect(inside / n).toBeGreaterThan(0.76);
+    }
+  });
+
+  test('bold is faster and less certain than safe', () => {
+    let slower = 0;
+    let n = 0;
+    for (const r of positions(40)) {
+      const ch = decide(r, newChoice());
+      const safe = previewShot(r, { ...ch, risk: 'safe' });
+      const bold = previewShot(r, { ...ch, risk: 'bold' });
+      expect(bold.ellipse.long).toBeGreaterThan(safe.ellipse.long * 0.95);
+      n++;
+      if (bold.time <= safe.time + 1e-6 && bold.chanceIn <= safe.chanceIn + 0.02) slower++;
+    }
+    expect(slower / n).toBeGreaterThan(0.85);
+  });
+});
+
+describe('a rally', () => {
+  test('is the same every time for the same seed and choices', () => {
+    for (let seed = 1; seed <= 25; seed++) {
+      const ctx = contextAt(4, seed);
+      const a = new Rally(ctx).start(seed, 0, true);
+      a.history = [];
+      const choices = play(a);
+      const b = new Rally(contextAt(4, seed)).start(seed, 0, true);
+      b.history = [];
+      for (const ch of choices) b.play(ch);
+      expect(b.winner).toBe(a.winner);
+      expect(b.reason).toBe(a.reason);
+      expect(b.history).toEqual(a.history);
+    }
+  });
+
+  test('is different with another seed', () => {
+    const ends = new Set(Array.from({ length: 30 }, (_, s) => { const r = new Rally(contextAt(4, 1)).start(s, 0, true); play(r); return `${r.winner}/${r.shots}`; }));
+    expect(ends.size).toBeGreaterThan(5);
+  });
+
+  test('alternates between the pairs and always ends', () => {
+    for (let seed = 1; seed <= 60; seed++) {
+      const r = new Rally(contextAt(1.5 + (seed % 7), seed)).start(seed, seed % 4, seed % 2 === 0);
+      let last = -1;
+      while (!r.over) {
+        if (r.shots > 0) expect(teamOf(r.hitter)).not.toBe(last);
+        const shots = r.shots;
+        last = teamOf(r.hitter);
+        r.play(decide(r, newChoice()));
+        if (r.shots === shots) last = -1;
+        expect(r.strokes).toBeLessThan(400);
+      }
+    }
+  });
+
+  test('the serve is returned by the player on the diagonal, after the bounce', () => {
+    for (let seed = 1; seed <= 60; seed++) {
+      const r = new Rally(contextAt(4, seed)).start(seed, seed % 4, seed % 2 === 0);
+      while (!r.over && r.shots === 0) r.play(decide(r, newChoice()));
+      if (r.over) continue;
+      expect(r.hitter).toBe(r.receiver);
+      expect(r.contacts[0]!.ok || r.contacts[1]!.ok).toBe(false);
+    }
+  });
+
+  test('two faults lose the point', () => {
+    const r = new Rally(contextAt(8, 3)).start(1, 0, true);
+    const wild: Choice = { ...listOptions(r)[0]!, tx: 4.9, ty: 9.5 };
+    r.play(wild);
+    expect(r.second).toBe(true);
+    expect(r.over).toBe(false);
+    r.play(wild);
+    expect(r.winner).toBe(1);
+    expect(r.reason).toBe('doubleFault');
+  });
+
+  test('a stroke can be replayed from its record', () => {
+    const r = new Rally(contextAt(3, 8)).start(8, 2, true);
+    r.history = [];
+    play(r);
+    for (const s of r.history) {
+      const f = simulate(new Flight(), r.ctx.physics, teamOf(s.hitter), s.launch, new Rng(s.seed), s.serveSide ? { side: s.serveSide } : null);
+      expect(f.end).toBe(s.end);
+    }
+  });
+
+  test('the hitter goes where they are told, and a partner can be sent somewhere too', () => {
+    let seen = 0;
+    for (const r of positions(60)) {
+      const ch = { ...decide(r, newChoice()), px: 1.5, py: -3 * facing(teamOf(r.hitter)) };
+      const next = new Rally(r.ctx).copyFrom(r);
+      const mate = r.hitter ^ 1;
+      next.wish[2 * mate] = -2;
+      next.wish[2 * mate + 1] = -5 * facing(teamOf(r.hitter));
+      next.play(ch);
+      if (next.over || next.shots === r.shots) continue;
+      seen++;
+      expect(next.bodies[mate]!.tx).toBe(-2);
+      expect(next.wish[2 * mate]).toBeNaN();
+      expect(next.bodies[r.hitter]!.tx === 1.5 || ch.shot === 'lob' || ch.shot === 'boast').toBe(true);
+    }
+    expect(seen).toBeGreaterThan(20);
+  });
+});
+
+describe('looking ahead', () => {
+  test('rollouts leave the real point alone and repeat exactly', () => {
+    for (const r of positions(20)) {
+      const before = JSON.stringify([r.bodies, r.contacts, r.seed, r.strokes, r.winner]);
+      const o = listOptions(r)[0]!;
+      const a = Array.from({ length: 20 }, (_, i) => rollOnce(r, o, i));
+      const b = Array.from({ length: 20 }, (_, i) => rollOnce(r, o, i));
+      expect(b).toEqual(a);
+      expect(JSON.stringify([r.bodies, r.contacts, r.seed, r.strokes, r.winner])).toBe(before);
+    }
+  });
+
+  test('a search is repeatable and puts the most tested option first', () => {
+    const [r] = [...positions(1)];
+    const plan = { rounds: [8, 16], keep: [4, 1], lines: true };
+    const one = search(r!, listOptions(r!), 5, plan);
+    const two = search(r!, listOptions(r!), 5, plan);
+    expect(two[0]!.choice).toEqual(one[0]!.choice);
+    expect(one[0]!.n).toBe(24);
+    expect(one[0]!.wins).toBe(one[0]!.results.reduce((a, b) => a + b, 0));
+  });
+
+  test('there is always something to play, and every option is on the other side', () => {
+    for (const r of positions(150)) {
+      const options = listOptions(r);
+      expect(options.length).toBeGreaterThan(2);
+      for (const o of options) expect(o.ty * facing(teamOf(r.hitter))).toBeGreaterThan(0);
+    }
+  });
+});
+
+test('stretch is the only extra reach a racket gives', () => {
+  const legs = legsOf(plainPlayer('a', 4).attributes);
+  const b: Body = { x: 0, y: -5, vx: 0, vy: 0, delay: 0.2, tx: 0, ty: -5 };
+  expect(timeToReach(b, legs, STRETCH * 0.9, -5, STRETCH)).toBeLessThanOrEqual(0.2);
+  expect(timeToReach(b, legs, STRETCH + 1, -5, STRETCH)).toBeCloseTo(timeToReach(b, legs, 1, -5), 1);
+});

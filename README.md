@@ -13,7 +13,17 @@ npm install
 npm run dev        # local server, also reachable from a phone on the same network
 npm test           # unit tests
 npm run check      # type check, tests and production build
+npm run calibrate  # plays thousands of matches and compares the balance with the targets (add -- --quick)
+npm run train      # refits what the AI expects from each shot, after a change to the engine
 ```
+
+## Where things are
+
+- `src/sim`: the rally engine, without any graphics. Start with [docs/ENGINE.md](docs/ENGINE.md).
+- `tools`: calibration and training, run directly by Node.
+- `tests`: unit tests for the engine and the site.
+- `styles`: the three looks to choose from. Floodlight was chosen.
+- `docs`: specification, progress, decisions.
 
 ## Deploy
 

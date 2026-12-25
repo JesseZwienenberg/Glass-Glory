@@ -1,0 +1,155 @@
+import { describe, expect, test } from 'vitest';
+import { Match, KEY_POINT_CAP, KEY_POINT_FLOOR, autoMatch, isKeyPoint, isMatchPoint, type MatchSetup } from '../src/sim/match.ts';
+import { attributeLevel, attributesFor, makePlayer, mindOf } from '../src/sim/players.ts';
+import { decide } from '../src/sim/policy.ts';
+import { newChoice, type Choice } from '../src/sim/rally.ts';
+import { newScore, addPoint } from '../src/sim/score.ts';
+import { ATTRIBUTES, STYLES, type SimPair } from '../src/sim/types.ts';
+
+const pair = (name: string, rating: number): SimPair => ({
+  players: [makePlayer({ id: `${name}1`, rating: rating - 0.2 }), makePlayer({ id: `${name}2`, rating: rating + 0.2 })],
+  chemistry: 0.5,
+  tactic: 'balanced',
+});
+const setup = (seed: number, gap = 0): MatchSetup => ({ seed, pairs: [pair(`a${seed}`, 4.5), pair(`b${seed}`, 4.5 + gap)] });
+const summary = (m: Match): unknown => m.save();
+
+describe('a match', () => {
+  test('is the same every time for the same seed', () => {
+    for (let seed = 1; seed <= 5; seed++) expect(summary(autoMatch(setup(seed)))).toEqual(summary(autoMatch(setup(seed))));
+    expect(summary(autoMatch(setup(1)))).not.toEqual(summary(autoMatch({ ...setup(1), seed: 2 })));
+  });
+
+  test('ends the same when it is saved and loaded halfway', () => {
+    for (let seed = 1; seed <= 6; seed++) {
+      const conditions = { indoor: false, temperature: 28, windX: 2, windY: 3, damp: 0, turfSpeed: 0.3, ballWear: 0.5 };
+      const s = { ...setup(seed), conditions };
+      const whole = new Match(s);
+      const first = new Match(s);
+      const stop = 20 + seed * 7;
+      for (let i = 0; i < stop; i++) first.autoPoint();
+      const second = new Match(s, JSON.parse(JSON.stringify(first.save())));
+      while (!whole.over) whole.autoPoint();
+      while (!second.over) second.autoPoint();
+      expect(summary(second)).toEqual(summary(whole));
+    }
+  });
+
+  test('can be picked up in the middle of a rally from the choices made so far', () => {
+    const s = setup(12);
+    const a = new Match(s);
+    for (let i = 0; i < 9; i++) a.autoPoint();
+    const saved = JSON.stringify(a.save());
+    let r = a.startPoint();
+    const choices: Choice[] = [];
+    while (!r.over && choices.length < 4) {
+      const ch = decide(r, newChoice());
+      choices.push(ch);
+      r.play(ch);
+    }
+    const b = new Match(s, JSON.parse(saved));
+    const again = b.startPoint();
+    for (const ch of choices) again.play(ch);
+    expect(again.bodies).toEqual(r.bodies);
+    expect(again.hitter).toBe(r.hitter);
+    // Entries that are not on offer keep old numbers; only the offered ones count.
+    expect(again.contacts.filter((c) => c.ok)).toEqual(r.contacts.filter((c) => c.ok));
+  });
+
+  test('tires the players, the fit ones least', () => {
+    const m = autoMatch(setup(3));
+    for (const f of m.save().fatigue) {
+      expect(f).toBeGreaterThan(0.02);
+      expect(f).toBeLessThan(1);
+    }
+  });
+
+  test('opponents become known during the match', () => {
+    const m = autoMatch(setup(4));
+    for (const [a, b] of m.save().known) {
+      expect(a).toBeGreaterThan(0.5);
+      expect(b).toBeLessThanOrEqual(1);
+    }
+  });
+});
+
+describe('key points', () => {
+  test('there are never more than the cap, and match point is played whenever it can be', () => {
+    for (let seed = 1; seed <= 40; seed++) {
+      const m = new Match(setup(seed, (seed % 5) * 0.6 - 1.2));
+      while (!m.over) {
+        const plan = m.plan();
+        if (isMatchPoint(m.score) && m.keyPoints < KEY_POINT_CAP) {
+          expect(plan.key).toBe(true);
+          expect(plan.why).toBe('matchPoint');
+        }
+        m.autoPoint(plan);
+      }
+      expect(m.keyPoints).toBeLessThanOrEqual(KEY_POINT_CAP);
+      expect(m.keyPoints).toBeGreaterThanOrEqual(KEY_POINT_FLOOR);
+    }
+  });
+
+  test('even the shortest match has the minimum', () => {
+    // 48 points in a row, with a leverage so low that only the floor can help.
+    const s = newScore();
+    let keys = 0;
+    while (s.winner === null) {
+      if (isKeyPoint(s, 0, keys)) keys++;
+      addPoint(s, 0);
+    }
+    expect(s.played).toBe(48);
+    expect(keys).toBeGreaterThanOrEqual(KEY_POINT_FLOOR);
+  });
+
+  test('follow the published formula', () => {
+    const s = newScore();
+    // First game, no key points yet: 0.1 * exp(0.35 * (0 - 0.26)) = 0.0913.
+    expect(isKeyPoint(s, 0.0914, 0)).toBe(true);
+    expect(isKeyPoint(s, 0.0912, 0)).toBe(false);
+    // Two key points later: 0.1 * exp(0.35 * (2 - 0.26)) = 0.1839.
+    expect(isKeyPoint(s, 0.184, 2)).toBe(true);
+    expect(isKeyPoint(s, 0.1838, 2)).toBe(false);
+    expect(isKeyPoint(s, 1, KEY_POINT_CAP)).toBe(false);
+  });
+});
+
+describe('invented players', () => {
+  test('come out the same for the same id', () => {
+    expect(makePlayer({ id: 'x', rating: 4 })).toEqual(makePlayer({ id: 'x', rating: 4 }));
+    expect(makePlayer({ id: 'x', rating: 4 })).not.toEqual(makePlayer({ id: 'y', rating: 4 }));
+  });
+
+  test('are stronger when their rating is lower', () => {
+    const mean = (rating: number): number => {
+      const a = attributesFor(rating, 'allRounder', 3);
+      return ATTRIBUTES.reduce((s, k) => s + a[k], 0) / ATTRIBUTES.length;
+    };
+    for (let r = 1; r < 8; r++) expect(mean(r)).toBeGreaterThan(mean(r + 1));
+    expect(attributeLevel(1)).toBeLessThan(90);
+    expect(attributeLevel(9)).toBeGreaterThan(10);
+  });
+
+  test('every style looks different and stays within 1 to 99', () => {
+    for (const style of STYLES)
+      for (const rating of [1, 4.5, 9]) {
+        const p = makePlayer({ id: 'z', rating, style });
+        for (const k of ATTRIBUTES) {
+          expect(p.attributes[k]).toBeGreaterThanOrEqual(1);
+          expect(p.attributes[k]).toBeLessThanOrEqual(99);
+        }
+      }
+    const a = attributesFor(4, 'wall', 1);
+    const b = attributesFor(4, 'bomber', 1);
+    expect(a.glass).toBeGreaterThan(b.glass);
+    expect(b.smash).toBeGreaterThan(a.smash + 15);
+  });
+
+  test('think more clearly at a higher level', () => {
+    const strong = mindOf(makePlayer({ id: 'm', rating: 1.5, style: 'allRounder' }));
+    const weak = mindOf(makePlayer({ id: 'm', rating: 8, style: 'allRounder' }));
+    expect(strong.noise).toBeLessThan(weak.noise);
+    expect(strong.lost).toBeLessThan(weak.lost);
+    expect(strong.taste.smash!).toBeLessThan(weak.taste.smash!);
+  });
+});

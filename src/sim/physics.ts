@@ -1,0 +1,515 @@
+import {
+  BACK_FENCE,
+  BACK_GLASS,
+  HALF_LENGTH,
+  HALF_WIDTH,
+  SERVICE_LINE,
+  facing,
+  netHeight,
+  sideFenceHeight,
+  sideGlassHeight,
+} from './court.ts';
+import type { Rng } from './rng.ts';
+
+export const BALL_RADIUS = 0.033;
+const BALL_MASS = 0.0577;
+const GRAVITY = 9.81;
+/** Moment of inertia of a hollow ball, as a share of m r^2. */
+const INERTIA = 0.55;
+/** Fraction of the slip that one bounce removes when the ball grips fully. */
+const GRIP = INERTIA / (1 + INERTIA);
+
+/** Integration step in seconds, and the time between two samples of a flight. */
+export const STEP = 1 / 60;
+const MAX_SAMPLES = 340;
+
+/** What the players find on court. Everything here works through the physics. */
+export interface Conditions {
+  indoor: boolean;
+  /** Degrees Celsius. */
+  temperature: number;
+  /** Metres per second, across and along the court. */
+  windX: number;
+  windY: number;
+  /** 0 is dry glass and turf, 1 is dripping wet. */
+  damp: number;
+  /** -1 is slow, sandy turf; +1 is fast and worn. */
+  turfSpeed: number;
+  /** 0 is a new can, 1 is a ball that should have been binned last month. */
+  ballWear: number;
+}
+
+export const NORMAL_CONDITIONS: Conditions = {
+  indoor: true,
+  temperature: 19,
+  windX: 0,
+  windY: 0,
+  damp: 0,
+  turfSpeed: 0,
+  ballWear: 0.25,
+};
+
+export interface Physics {
+  drag: number;
+  lift: number;
+  turfBounce: number;
+  turfGrip: number;
+  glassBounce: number;
+  glassGrip: number;
+  meshBounce: number;
+  windX: number;
+  windY: number;
+}
+
+export function physicsOf(c: Conditions): Physics {
+  const air = 1.2 * (293 / (273 + c.temperature));
+  const area = Math.PI * BALL_RADIUS * BALL_RADIUS;
+  // Cold rubber is dead rubber; so is an old ball.
+  const life = 1 + 0.0042 * (c.temperature - 19) - 0.075 * (c.ballWear - 0.25);
+  return {
+    drag: (0.5 * air * (0.56 - 0.05 * c.ballWear) * area) / BALL_MASS,
+    lift: (0.5 * air * area * BALL_RADIUS * 1.05) / BALL_MASS,
+    turfBounce: 0.77 * life * (1 + 0.03 * c.turfSpeed - 0.06 * c.damp),
+    turfGrip: 0.5 * (1 - 0.22 * c.turfSpeed) * (1 - 0.25 * c.damp),
+    glassBounce: 0.8 * life,
+    glassGrip: 0.22 * (1 - 0.65 * c.damp),
+    meshBounce: 0.5 * life,
+    windX: c.indoor ? 0 : c.windX,
+    windY: c.indoor ? 0 : c.windY,
+  };
+}
+
+export const Ev = {
+  Bounce: 0,
+  Glass: 1,
+  Mesh: 2,
+  NetCord: 3,
+} as const;
+export type EvKind = (typeof Ev)[keyof typeof Ev];
+
+/** Why a ball is dead when nobody touches it any more. */
+export const End = {
+  /** Still in play when the simulation stopped. Counts as a second bounce. */
+  Open: 0,
+  Net: 1,
+  /** Bounced on the hitter's own side before crossing. */
+  OwnFloor: 2,
+  /** Touched the hitter's own mesh. */
+  OwnMesh: 3,
+  /** Hit the opponents' glass or mesh, or left the court, before bouncing. */
+  Out: 4,
+  SecondBounce: 5,
+  /** Bounced in and then left over the side or the back. */
+  LeftCourt: 6,
+  /** Bounced in and then came all the way back over the net. */
+  CameBack: 7,
+  Fault: 8,
+  Let: 9,
+} as const;
+export type EndKind = (typeof End)[keyof typeof End];
+
+/** Ends that cost the hitter the point. */
+export const losesPoint = (end: EndKind): boolean =>
+  end === End.Net || end === End.OwnFloor || end === End.OwnMesh || end === End.Out || end === End.Fault;
+
+export interface Launch {
+  x: number;
+  y: number;
+  z: number;
+  vx: number;
+  vy: number;
+  vz: number;
+  /** Spin in rad/s. */
+  wx: number;
+  wy: number;
+  wz: number;
+}
+
+/** A full ball path, sampled at a fixed step. Reused to avoid garbage in rollouts. */
+export class Flight {
+  n = 0;
+  readonly t = new Float64Array(MAX_SAMPLES);
+  readonly x = new Float64Array(MAX_SAMPLES);
+  readonly y = new Float64Array(MAX_SAMPLES);
+  readonly z = new Float64Array(MAX_SAMPLES);
+  readonly vx = new Float64Array(MAX_SAMPLES);
+  readonly vy = new Float64Array(MAX_SAMPLES);
+  readonly vz = new Float64Array(MAX_SAMPLES);
+  /** 0 before the bounce, then 1 plus the number of walls touched since. */
+  readonly stage = new Uint8Array(MAX_SAMPLES);
+
+  events = 0;
+  readonly evKind = new Uint8Array(16);
+  readonly evT = new Float64Array(16);
+  readonly evX = new Float64Array(16);
+  readonly evY = new Float64Array(16);
+  readonly evZ = new Float64Array(16);
+
+  /** Spin after each stage change; index with the stage of a sample. */
+  readonly wx = new Float64Array(16);
+  readonly wy = new Float64Array(16);
+  readonly wz = new Float64Array(16);
+
+  end: EndKind = End.Open;
+  endT = 0;
+  /** First bounce on the opponents' side. */
+  bounced = false;
+  bounceT = 0;
+  bounceX = 0;
+  bounceY = 0;
+}
+
+/** Ball state handed to and from `bounce`: velocity and spin. */
+const B = new Float64Array(6);
+
+/** Bounces the ball in B on a plane with inward normal n. */
+function bounce(nx: number, ny: number, nz: number, e: number, mu: number): void {
+  let vx = B[0]!;
+  let vy = B[1]!;
+  let vz = B[2]!;
+  const wx = B[3]!;
+  const wy = B[4]!;
+  const wz = B[5]!;
+  const vn = vx * nx + vy * ny + vz * nz;
+  if (vn >= 0) return;
+  // Speed of the contact point along the surface: v_t + w x (-r n).
+  const r = BALL_RADIUS;
+  const sx = vx - vn * nx - r * (wy * nz - wz * ny);
+  const sy = vy - vn * ny - r * (wz * nx - wx * nz);
+  const sz = vz - vn * nz - r * (wx * ny - wy * nx);
+  const slip = Math.sqrt(sx * sx + sy * sy + sz * sz);
+  vx -= (1 + e) * vn * nx;
+  vy -= (1 + e) * vn * ny;
+  vz -= (1 + e) * vn * nz;
+  if (slip > 1e-9) {
+    const k = Math.min(GRIP, (mu * (1 + e) * -vn) / slip);
+    const dx = -k * sx;
+    const dy = -k * sy;
+    const dz = -k * sz;
+    vx += dx;
+    vy += dy;
+    vz += dz;
+    const q = -1 / (INERTIA * r);
+    B[3] = wx + q * (ny * dz - nz * dy);
+    B[4] = wy + q * (nz * dx - nx * dz);
+    B[5] = wz + q * (nx * dy - ny * dx);
+  }
+  B[0] = vx;
+  B[1] = vy;
+  B[2] = vz;
+}
+
+const turfBounceAt = (ph: Physics, vn: number): number => ph.turfBounce * (1 - 0.0125 * Math.min(20, Math.abs(vn)));
+const glassBounceAt = (ph: Physics, vn: number): number => ph.glassBounce * (1 - 0.0085 * Math.min(35, Math.abs(vn)));
+
+export interface ServeBox {
+  /** Sign of x of the box the serve has to land in. */
+  side: 1 | -1;
+}
+
+const WALL_X = HALF_WIDTH - BALL_RADIUS;
+const WALL_Y = HALF_LENGTH - BALL_RADIUS;
+
+const Hit = { None: 0, Floor: 1, Side: 2, Back: 3, NetPlane: 4 } as const;
+
+/** Flags that only matter when the ball touches something. */
+const flags = { stage: 0, crossed: false, cord: false, returned: false };
+
+function mark(out: Flight, kind: EvKind, t: number, x: number, y: number, z: number): void {
+  const i = out.events;
+  if (i >= 16) return;
+  out.evKind[i] = kind;
+  out.evT[i] = t;
+  out.evX[i] = x;
+  out.evY[i] = y;
+  out.evZ[i] = z;
+  out.events = i + 1;
+}
+
+function storeSpin(out: Flight): void {
+  out.wx[flags.stage] = B[3]!;
+  out.wy[flags.stage] = B[4]!;
+  out.wz[flags.stage] = B[5]!;
+}
+
+/** Position handed to and from `touch`. */
+const P = new Float64Array(3);
+
+/**
+ * The ball touches something: all court rules about where it may do so live here.
+ * Works on P (position) and B (velocity, spin). Returns how the ball died, or -1 to play on.
+ */
+function touch(out: Flight, ph: Physics, hit: number, dir: number, t: number, rng: Rng, serve: ServeBox | null): EndKind | -1 {
+  const x = P[0]!;
+  const y = P[1]!;
+  const z = P[2]!;
+  const stage = flags.stage;
+
+  if (hit === Hit.NetPlane) {
+    const over = z - BALL_RADIUS - netHeight(x);
+    if (over < -0.035) {
+      mark(out, Ev.NetCord, t, x, 0, z);
+      return stage > 0 ? End.SecondBounce : End.Net;
+    }
+    if (over < 0.012 && stage === 0) {
+      // The tape: the ball loses pace and drops on one side or the other.
+      mark(out, Ev.NetCord, t, x, 0, z);
+      flags.cord = true;
+      const keep = 0.35 + 0.35 * rng.next();
+      B[0] = B[0]! * keep;
+      B[1] = B[1]! * keep;
+      B[2] = Math.abs(B[2]!) * 0.25 + 0.6 + 1.2 * rng.next();
+      if (rng.next() > 0.5 + over * 14) {
+        B[1] = -B[1]! * 0.3;
+        P[1] = Math.sign(B[1]!) * 1e-6;
+        return -1;
+      }
+    }
+    P[1] = Math.sign(B[1]!) * 1e-6;
+    if (flags.crossed && stage > 0) flags.returned = true;
+    flags.crossed = true;
+    return -1;
+  }
+
+  const ownSide = y * dir < 0;
+  const depth = Math.abs(y);
+
+  if (hit === Hit.Floor) {
+    mark(out, Ev.Bounce, t, x, y, 0);
+    if (stage > 0) {
+      if (serve && flags.cord) return End.Let;
+      return flags.returned ? End.CameBack : End.SecondBounce;
+    }
+    if (ownSide) return serve ? End.Fault : End.OwnFloor;
+    out.bounced = true;
+    out.bounceT = t;
+    out.bounceX = x;
+    out.bounceY = y;
+    if (serve && (depth > SERVICE_LINE || x * serve.side < 0)) return End.Fault;
+    bounce(0, 0, 1, turfBounceAt(ph, B[2]!), ph.turfGrip);
+    P[2] = BALL_RADIUS + 1e-7;
+    flags.stage = 1;
+    storeSpin(out);
+    return -1;
+  }
+
+  // A wall. Decide between glass, mesh and over the top.
+  const side = hit === Hit.Side;
+  const top = side ? sideFenceHeight(depth) : BACK_FENCE;
+  const glass = side ? sideGlassHeight(depth) : BACK_GLASS;
+  if (z > top) {
+    if (stage === 0) return serve ? End.Fault : End.Out;
+    return serve && flags.cord ? End.Let : End.LeftCourt;
+  }
+  const onGlass = z <= glass;
+  mark(out, onGlass ? Ev.Glass : Ev.Mesh, t, x, y, z);
+  if (stage === 0) {
+    if (serve) return End.Fault;
+    if (!ownSide) return End.Out;
+    if (!onGlass) return End.OwnMesh;
+  }
+  const nx = side ? -Math.sign(x) : 0;
+  const ny = side ? 0 : -Math.sign(y);
+  const speedIn = side ? B[0]! : B[1]!;
+  if (onGlass) {
+    bounce(nx, ny, 0, glassBounceAt(ph, speedIn), ph.glassGrip);
+  } else {
+    // Also after a net cord: a let needs a second bounce before the ball meets the wire.
+    if (serve) return End.Fault;
+    // Wire is wire: it takes the pace off and sends the ball somewhere else.
+    bounce(nx, ny, 0, ph.meshBounce * (0.65 + 0.7 * rng.next()), 0.4);
+    const kick = Math.abs(speedIn) * 0.2;
+    B[2] = B[2]! + rng.tri() * kick;
+    const along = side ? 1 : 0;
+    B[along] = B[along]! + rng.tri() * kick;
+  }
+  if (side) P[0] = Math.sign(x) * (WALL_X - 1e-7);
+  else P[1] = Math.sign(y) * (WALL_Y - 1e-7);
+  if (stage > 0 && stage < 15) flags.stage = stage + 1;
+  storeSpin(out);
+  return -1;
+}
+
+/**
+ * Plays a ball struck by `team` until it is dead, as if nobody touches it.
+ * The flight formula is written out here and in `freeFlight`, because this is the hottest loop
+ * of the game: keep the two the same.
+ */
+export function simulate(out: Flight, ph: Physics, team: number, l: Launch, rng: Rng, serve: ServeBox | null = null): Flight {
+  let { x, y, z, vx, vy, vz, wx, wy, wz } = l;
+  const { drag, lift, windX, windY } = ph;
+  const dir = facing(team);
+  flags.stage = 0;
+  flags.crossed = false;
+  flags.cord = false;
+  flags.returned = false;
+  out.events = 0;
+  out.bounced = false;
+  B[3] = wx;
+  B[4] = wy;
+  B[5] = wz;
+  storeSpin(out);
+
+  let t = 0;
+  let n = 0;
+  let end: EndKind | -1 = -1;
+  for (;;) {
+    out.t[n] = t;
+    out.x[n] = x;
+    out.y[n] = y;
+    out.z[n] = z;
+    out.vx[n] = vx;
+    out.vy[n] = vy;
+    out.vz[n] = vz;
+    out.stage[n] = flags.stage;
+    n++;
+    if (end !== -1) break;
+    if (n >= MAX_SAMPLES) {
+      end = End.Open;
+      break;
+    }
+
+    let left = STEP;
+    // A step is cut at every surface it hits, so a fast ball never tunnels through a wall.
+    for (let guard = 0; guard < 6; guard++) {
+      let ax = vx - windX;
+      let ay = vy - windY;
+      let d = drag * Math.sqrt(ax * ax + ay * ay + vz * vz);
+      const h = left * 0.5;
+      const mx = vx + h * (lift * (wy * vz - wz * vy) - d * ax);
+      const my = vy + h * (lift * (wz * vx - wx * vz) - d * ay);
+      const mz = vz + h * (lift * (wx * vy - wy * vx) - d * vz - GRAVITY);
+      ax = mx - windX;
+      ay = my - windY;
+      d = drag * Math.sqrt(ax * ax + ay * ay + mz * mz);
+      const nvx = vx + left * (lift * (wy * mz - wz * my) - d * ax);
+      const nvy = vy + left * (lift * (wz * mx - wx * mz) - d * ay);
+      const nvz = vz + left * (lift * (wx * my - wy * mx) - d * mz - GRAVITY);
+      const nx = x + left * mx;
+      const ny = y + left * my;
+      const nz = z + left * mz;
+
+      // The first surface along this step, and how far along the step it is.
+      let f = 2;
+      let hit: number = Hit.None;
+      if (nz < BALL_RADIUS && z > nz) {
+        f = Math.max(0, (z - BALL_RADIUS) / (z - nz));
+        hit = Hit.Floor;
+      }
+      if (nx > WALL_X || nx < -WALL_X) {
+        const g = nx === x ? 0 : Math.max(0, ((nx > 0 ? WALL_X : -WALL_X) - x) / (nx - x));
+        if (g < f) {
+          f = g;
+          hit = Hit.Side;
+        }
+      }
+      if (ny > WALL_Y || ny < -WALL_Y) {
+        const g = ny === y ? 0 : Math.max(0, ((ny > 0 ? WALL_Y : -WALL_Y) - y) / (ny - y));
+        if (g < f) {
+          f = g;
+          hit = Hit.Back;
+        }
+      }
+      if (y > 0 !== ny > 0) {
+        const g = y / (y - ny);
+        if (g < f) {
+          f = g;
+          hit = Hit.NetPlane;
+        }
+      }
+      if (hit === Hit.None) {
+        x = nx;
+        y = ny;
+        z = nz;
+        vx = nvx;
+        vy = nvy;
+        vz = nvz;
+        t += left;
+        break;
+      }
+
+      t += left * f;
+      left *= 1 - f;
+      P[0] = x + (nx - x) * f;
+      P[1] = y + (ny - y) * f;
+      P[2] = z + (nz - z) * f;
+      B[0] = vx + (nvx - vx) * f;
+      B[1] = vy + (nvy - vy) * f;
+      B[2] = vz + (nvz - vz) * f;
+      B[3] = wx;
+      B[4] = wy;
+      B[5] = wz;
+      end = touch(out, ph, hit, dir, t, rng, serve);
+      x = P[0]!;
+      y = P[1]!;
+      z = P[2]!;
+      vx = B[0]!;
+      vy = B[1]!;
+      vz = B[2]!;
+      wx = B[3]!;
+      wy = B[4]!;
+      wz = B[5]!;
+      if (end !== -1 || left < 1e-9) break;
+    }
+  }
+  out.n = n;
+  out.end = end;
+  out.endT = t;
+  return out;
+}
+
+/** Result of `freeFlight`. `netZ` is the height over the net, or -1 if the ball never gets there. */
+export const free = { x: 0, y: 0, z: 0, netZ: 0 };
+
+/**
+ * Where a ball is after `time` seconds if it meets no floor or net. With `ownGlass` it bounces
+ * off the hitter's own back wall on the way. Used by the shot solver.
+ */
+export function freeFlight(ph: Physics, l: Launch, time: number, ownGlass = false, step = 0.05): typeof free {
+  let { x, y, z, vx, vy, vz, wx, wy, wz } = l;
+  const { drag, lift, windX, windY } = ph;
+  const n = Math.max(4, Math.ceil(time / step));
+  const dt = time / n;
+  const h = dt * 0.5;
+  free.netZ = -1;
+  for (let i = 0; i < n; i++) {
+    let ax = vx - windX;
+    let ay = vy - windY;
+    let d = drag * Math.sqrt(ax * ax + ay * ay + vz * vz);
+    const mx = vx + h * (lift * (wy * vz - wz * vy) - d * ax);
+    const my = vy + h * (lift * (wz * vx - wx * vz) - d * ay);
+    const mz = vz + h * (lift * (wx * vy - wy * vx) - d * vz - GRAVITY);
+    ax = mx - windX;
+    ay = my - windY;
+    d = drag * Math.sqrt(ax * ax + ay * ay + mz * mz);
+    vx += dt * (lift * (wy * mz - wz * my) - d * ax);
+    vy += dt * (lift * (wz * mx - wx * mz) - d * ay);
+    vz += dt * (lift * (wx * my - wy * mx) - d * mz - GRAVITY);
+    const ny = y + dt * my;
+    const nz = z + dt * mz;
+    if (y > 0 !== ny > 0) free.netZ = z + ((nz - z) * y) / (y - ny);
+    x += dt * mx;
+    y = ny;
+    z = nz;
+    if (ownGlass && Math.abs(y) > WALL_Y && y * vy > 0) {
+      B[0] = vx;
+      B[1] = vy;
+      B[2] = vz;
+      B[3] = wx;
+      B[4] = wy;
+      B[5] = wz;
+      bounce(0, -Math.sign(y), 0, glassBounceAt(ph, vy), ph.glassGrip);
+      vx = B[0]!;
+      vy = B[1]!;
+      vz = B[2]!;
+      wx = B[3]!;
+      wy = B[4]!;
+      wz = B[5]!;
+      y = Math.sign(y) * WALL_Y;
+    }
+  }
+  free.x = x;
+  free.y = y;
+  free.z = z;
+  return free;
+}

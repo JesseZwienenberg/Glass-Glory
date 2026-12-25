@@ -1,0 +1,226 @@
+import { HALF_LENGTH, HALF_WIDTH, facing } from './court.ts';
+import type { Body, Legs } from './movement.ts';
+import { timeToReach } from './movement.ts';
+import type { Flight } from './physics.ts';
+
+/** The moments at which a player can take a ball. */
+export const Kind = {
+  /** Out of the air above the head. */
+  Overhead: 0,
+  /** Out of the air, in front of the body. */
+  Volley: 1,
+  /** After the bounce, before any glass. */
+  Ground: 2,
+  /** After the bounce and at least one wall. */
+  Glass: 3,
+  /** After the bounce, but still high enough to smash. */
+  High: 4,
+  Serve: 5,
+} as const;
+export type ContactKind = (typeof Kind)[keyof typeof Kind];
+export const KINDS = 5;
+
+/** Balls above this height are played overhead. */
+export const OVERHEAD_FROM = 2.05;
+/** The highest and lowest ball a racket gets to. */
+export const MAX_HEIGHT = 3;
+const MIN_HEIGHT = 0.1;
+/** Distance from body to ball at full stretch, and where a player likes to have it. */
+export const STRETCH = 1.3;
+const COMFORT_REACH = 0.7;
+
+export class Contact {
+  ok = false;
+  kind: ContactKind = Kind.Ground;
+  /** Seconds after the opponents' hit. */
+  t = 0;
+  x = 0;
+  y = 0;
+  z = 0;
+  vx = 0;
+  vy = 0;
+  vz = 0;
+  wx = 0;
+  wy = 0;
+  wz = 0;
+  /** Walls touched since the bounce. */
+  walls = 0;
+  /** Time to spare on arrival, in seconds. */
+  slack = 0;
+  /** 0 is barely possible, 1 is a ball on a plate. */
+  comfort = 0;
+  forehand = true;
+  /** What makes this ball hard for this player; filled in by `gauge` in shots.ts. */
+  trouble = 1;
+  paceTrouble = 0;
+  room = 1;
+  /** 1 is no time to swing at all, 0 is all the time in the world. */
+  rush = 0;
+
+  copy(o: Contact): void {
+    this.ok = o.ok;
+    this.kind = o.kind;
+    this.t = o.t;
+    this.x = o.x;
+    this.y = o.y;
+    this.z = o.z;
+    this.vx = o.vx;
+    this.vy = o.vy;
+    this.vz = o.vz;
+    this.wx = o.wx;
+    this.wy = o.wy;
+    this.wz = o.wz;
+    this.walls = o.walls;
+    this.slack = o.slack;
+    this.comfort = o.comfort;
+    this.forehand = o.forehand;
+    this.trouble = o.trouble;
+    this.paceTrouble = o.paceTrouble;
+    this.room = o.room;
+    this.rush = o.rush;
+  }
+
+  get speed(): number {
+    return Math.sqrt(this.vx * this.vx + this.vy * this.vy + this.vz * this.vz);
+  }
+}
+
+/**
+ * How much time a player needs to feel comfortable, in seconds. A ball reached with this much to
+ * spare is still a hurried one, so being in the right place early pays off in every shot.
+ */
+export const HURRY = 0.34;
+
+export const spare = (slack: number): number => slack / (slack + HURRY);
+
+/** How well a ball at this height can be hit, for each way of taking it. */
+export function heightScore(kind: ContactKind, z: number): number {
+  switch (kind) {
+    case Kind.Overhead:
+    case Kind.High:
+      return z > 2.35 ? 1 : 0.75 + (0.25 * (z - OVERHEAD_FROM)) / 0.3;
+    case Kind.Volley:
+      return z >= 1 ? 1 - 0.18 * Math.max(0, z - 1.6) : 0.5 + 0.5 * z;
+    default:
+      return z >= 0.7 ? 1 - 0.22 * Math.max(0, z - 1.3) : 0.35 + 0.93 * z;
+  }
+}
+
+/** Balls that hug the glass leave no room to swing. */
+export function roomScore(x: number, y: number): number {
+  const back = (HALF_LENGTH - Math.abs(y)) / 0.75;
+  const side = (HALF_WIDTH - Math.abs(x)) / 0.45;
+  const a = back < 1 ? 0.25 + 0.75 * back : 1;
+  const b = side < 1 ? 0.45 + 0.55 * side : 1;
+  return a * b;
+}
+
+const bestIndex = new Int32Array(KINDS);
+const bestScore = new Float64Array(KINDS);
+const bestSlack = new Float64Array(KINDS);
+
+/**
+ * Finds the best moment to take the ball in each possible way.
+ * `hold` is extra hesitation in seconds, `fromStage` 1 forbids volleys (a serve has to bounce).
+ * Returns the best comfort found.
+ */
+export function findContacts(
+  f: Flight,
+  team: number,
+  body: Body,
+  legs: Legs,
+  leftHanded: boolean,
+  hold: number,
+  fromStage: number,
+  out: Contact[],
+): number {
+  bestScore.fill(0);
+  const own = -facing(team);
+  const n = f.n;
+  for (let i = 3; i < n; i += 2) {
+    const z = f.z[i]!;
+    if (z > MAX_HEIGHT || z < MIN_HEIGHT) continue;
+    const y = f.y[i]!;
+    const depth = y * own;
+    if (depth < 0.25) continue;
+    const stage = f.stage[i]!;
+    if (stage < fromStage) continue;
+    const kind: ContactKind =
+      stage === 0
+        ? z > OVERHEAD_FROM
+          ? Kind.Overhead
+          : Kind.Volley
+        : z > OVERHEAD_FROM
+          ? Kind.High
+          : stage === 1
+            ? Kind.Ground
+            : Kind.Glass;
+    const x = f.x[i]!;
+    const slack = f.t[i]! - timeToReach(body, legs, x, y, STRETCH) - hold;
+    if (slack <= 0) continue;
+    let score = spare(slack) * heightScore(kind, z);
+    if (stage > 0) score *= roomScore(x, y);
+    // Everybody prefers to take the ball a little earlier and further forward.
+    score *= 1 - 0.022 * depth;
+    if (score > bestScore[kind]!) {
+      bestScore[kind] = score;
+      bestIndex[kind] = i;
+      bestSlack[kind] = slack;
+    }
+  }
+
+  let best = 0;
+  const right = facing(team) * (leftHanded ? -1 : 1);
+  for (let k = 0; k < KINDS; k++) {
+    const c = out[k]!;
+    const score = bestScore[k]!;
+    c.ok = score > 0;
+    if (!c.ok) continue;
+    if (score > best) best = score;
+    const i = bestIndex[k]!;
+    const stage = f.stage[i]!;
+    c.kind = k as ContactKind;
+    c.t = f.t[i]!;
+    c.x = f.x[i]!;
+    c.y = f.y[i]!;
+    c.z = f.z[i]!;
+    c.vx = f.vx[i]!;
+    c.vy = f.vy[i]!;
+    c.vz = f.vz[i]!;
+    c.wx = f.wx[stage]!;
+    c.wy = f.wy[stage]!;
+    c.wz = f.wz[stage]!;
+    c.walls = stage > 1 ? stage - 1 : 0;
+    c.slack = bestSlack[k]!;
+    c.comfort = score;
+    // With time to spare a player steps around the ball to use the forehand.
+    const offset = (c.x - body.x - body.vx * body.delay) * right;
+    const step = 0.15 + 0.7 * Math.min(1, c.slack / 0.7);
+    c.forehand = offset > -step || k === Kind.Overhead || k === Kind.High;
+  }
+  return best;
+}
+
+/** Puts the body where it stands when it plays this contact. */
+export function standAt(body: Body, legs: Legs, c: Contact): void {
+  const dx = c.x - body.x;
+  const dy = c.y - body.y;
+  const dist = Math.sqrt(dx * dx + dy * dy);
+  // Late means stretched, and stretched means still falling forward after the hit.
+  const late = c.slack < 0.35 ? 1 - c.slack / 0.35 : 0;
+  const gap = COMFORT_REACH + (STRETCH - COMFORT_REACH) * late;
+  if (dist > gap) {
+    const k = (dist - gap) / dist;
+    body.x += dx * k;
+    body.y += dy * k;
+    const v = (late * legs.topSpeed * 0.8) / dist;
+    body.vx = dx * v;
+    body.vy = dy * v;
+  } else {
+    body.vx *= 0.2;
+    body.vy *= 0.2;
+  }
+  body.x = Math.max(-HALF_WIDTH + 0.3, Math.min(HALF_WIDTH - 0.3, body.x));
+  const m = HALF_LENGTH - 0.3;
+  body.y = Math.max(-m, Math.min(m, body.y));
+}

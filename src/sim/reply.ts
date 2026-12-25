@@ -1,0 +1,180 @@
+import { HURRY, Kind, MAX_HEIGHT, OVERHEAD_FROM, STRETCH, heightScore, roomScore, spare, type ContactKind } from './contact.ts';
+import type { Seat } from './context.ts';
+import { facing } from './court.ts';
+import { timeToReach, type Body } from './movement.ts';
+import { BALL_RADIUS } from './physics.ts';
+
+const G = 9.81;
+
+/** A shot on paper: a drag-free arc from contact to target. */
+export interface Arc {
+  time: number;
+  vx: number;
+  vy: number;
+  vz: number;
+  inChance: number;
+}
+
+/**
+ * The best answer the opponents have to a shot, worked out on paper. It asks the same questions as
+ * `findContacts` (can they get there, how high is the ball, is there room to swing), but at a
+ * handful of moments instead of along the whole flight, so a player can judge dozens of shots.
+ */
+export const reply = {
+  /** Chance that anybody gets a racket on it. */
+  reach: 0,
+  kind: Kind.Ground as ContactKind,
+  /** Seat of the player who takes it. */
+  who: 0,
+  slack: 0,
+  /** Height, distance from the net and place across the court. */
+  z: 0,
+  depth: 0,
+  x: 0,
+  speed: 0,
+  score: 0,
+};
+
+/** When the ball is looked at between its first and second bounce, as a share of that time. */
+const MOMENTS = [0.22, 0.48, 0.74, 0.93] as const;
+const bx = new Float64Array(4);
+const by = new Float64Array(4);
+const bz = new Float64Array(4);
+const bt = new Float64Array(4);
+const bs = new Float64Array(4);
+const bk = new Uint8Array(4);
+
+function offer(kind: ContactKind, who: number, slack: number, x: number, depth: number, z: number, speed: number, room: number): void {
+  const score = spare(slack) * heightScore(kind, z) * room * (1 - 0.022 * depth);
+  if (score <= reply.score) return;
+  reply.score = score;
+  reply.kind = kind;
+  reply.who = who;
+  reply.slack = slack;
+  reply.x = x;
+  reply.depth = depth;
+  reply.z = z;
+  reply.speed = speed;
+}
+
+/**
+ * Fills `reply` for a shot by `team` from (cx, cy, cz) along `arc` to a landing point at (tx, depth).
+ * `top` is topspin in rad/s, `foes` are the opponents at the moment of the hit.
+ */
+export function foreseeReply(
+  seats: readonly Seat[],
+  foes: readonly [Body, Body],
+  team: number,
+  cx: number,
+  cy: number,
+  cz: number,
+  arc: Arc,
+  tx: number,
+  depth: number,
+  top: number,
+): void {
+  const dir = facing(team);
+  const first = team === 0 ? 2 : 0;
+  const start = cy < 0 ? -cy : cy;
+  const { time, vx, vz } = arc;
+  const vd = arc.vy < 0 ? -arc.vy : arc.vy;
+  let most = -9;
+  reply.score = 0;
+
+  // The bounce: turf takes pace off a sliced ball and almost none off one with topspin.
+  const down = G * time - vz;
+  const flat = Math.sqrt(vx * vx + vd * vd);
+  const e = 0.77 * (1 - 0.0125 * (down < 20 ? down : 20));
+  const slip = flat * 0.92 - BALL_RADIUS * top;
+  const grip = Math.min(0.355, (0.5 * (1 + e) * down) / (Math.abs(slip) + 0.1));
+  const keep = 0.92 - (grip * slip) / flat;
+  const ux = vx * keep;
+  const ud = vd * keep;
+  const uz = e * down;
+  const hop = (2 * uz) / G;
+  for (let j = 0; j < 4; j++) {
+    const s = hop * MOMENTS[j]!;
+    let d = depth + ud * s;
+    let x = tx + ux * s;
+    let kind: ContactKind = Kind.Ground;
+    let speed = flat * keep;
+    if (d > 9.93) {
+      d = 9.93 - (d - 9.93) * 0.68;
+      kind = Kind.Glass;
+      speed *= 0.72;
+    }
+    if (x > 4.95 || x < -4.95) {
+      const wall = x > 0 ? 4.95 : -4.95;
+      // Glass from six metres back, wire closer to the net.
+      const back = d > 6 ? 0.72 : 0.4;
+      x = wall - (x - wall) * back;
+      kind = Kind.Glass;
+      speed *= 0.4 + 0.6 * back;
+    }
+    const z = uz * s - 0.5 * G * s * s + BALL_RADIUS;
+    bx[j] = x;
+    by[j] = d;
+    bz[j] = z;
+    bt[j] = time + s;
+    const rise = uz - G * s;
+    bs[j] = Math.sqrt(speed * speed + rise * rise);
+    bk[j] = z > OVERHEAD_FROM ? Kind.High : kind;
+  }
+
+  // Where a high ball comes down to racket height.
+  let dropT = 0;
+  let dropD = 0;
+  if (vz > 0 && cz + (vz * vz) / (2 * G) > 2.6) {
+    dropT = (vz + Math.sqrt(vz * vz + 2 * G * (cz - 2.5))) / G;
+    dropD = vd * dropT - start;
+  }
+
+  for (let k = 0; k < 2; k++) {
+    const i = first + k;
+    const b = foes[k as 0 | 1];
+    const legs = seats[i]!.legs;
+    const own = b.y < 0 ? -b.y : b.y;
+    if (own < depth - 0.3) {
+      const t = (start + own) / vd;
+      const z = cz + vz * t - 0.5 * G * t * t;
+      if (z < MAX_HEIGHT && z > 0.12) {
+        const x = cx + vx * t;
+        const slack = t - timeToReach(b, legs, x, b.y, STRETCH);
+        if (slack > most) most = slack;
+        const rise = vz - G * t;
+        if (slack > 0) offer(z > OVERHEAD_FROM ? Kind.Overhead : Kind.Volley, i, slack, x, own, z, Math.sqrt(flat * flat * 0.9 + rise * rise), 1);
+      }
+    }
+    if (dropD > 0.3) {
+      const x = cx + vx * dropT;
+      const slack = dropT - timeToReach(b, legs, x, dropD * dir, STRETCH);
+      if (slack > most) most = slack;
+      const rise = vz - G * dropT;
+      if (slack > 0) offer(Kind.Overhead, i, slack, x, dropD, 2.5, Math.sqrt(flat * flat * 0.9 + rise * rise), 1);
+    }
+    for (let j = 0; j < 4; j++) {
+      const z = bz[j]!;
+      const d = by[j]!;
+      if (z > MAX_HEIGHT || z < 0.1 || d < 0.25) continue;
+      const x = bx[j]!;
+      const slack = bt[j]! - timeToReach(b, legs, x, d * dir, STRETCH);
+      if (slack > most) most = slack;
+      if (slack > 0) offer(bk[j]! as ContactKind, i, slack, x, d, z, bs[j]!, roomScore(x, d));
+    }
+  }
+  // The landing point is never exact, so neither is the race to the ball.
+  const s = most / 0.12;
+  reply.reach = s <= -2 ? 0 : s >= 2 ? 1 : 0.5 + s * (0.375 - 0.03125 * s * s);
+  if (reply.score === 0) {
+    reply.kind = Kind.Ground;
+    reply.slack = 0;
+    reply.z = 0.4;
+    reply.depth = depth;
+    reply.x = tx;
+    reply.speed = flat * keep;
+    reply.who = first;
+  }
+}
+
+/** Shares `HURRY` with the real thing: 1 is no time at all. */
+export const rushOf = (slack: number): number => Math.exp(-slack / HURRY);

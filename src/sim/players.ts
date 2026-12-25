@@ -1,0 +1,154 @@
+import type { Mind } from './context.ts';
+import { Rng, hash, hashText } from './rng.ts';
+import { ATTRIBUTES, STYLES, type Attribute, type Attributes, type Shot, type SimPlayer, type Side, type Style } from './types.ts';
+
+interface StyleSpec {
+  /** Strengths and weaknesses around the level's average. */
+  attributes: Partial<Attributes>;
+  /**
+   * Added to every attribute. Some profiles fit together better than others, so the same rating
+   * takes a little more or less talent. Set from `npm run calibrate -- --only=styles`.
+   */
+  talent: number;
+  taste: Partial<Record<Shot, number>>;
+  bold: number;
+  rush: number;
+  netDepth: number;
+}
+
+/** The characters you meet on court. Each one is strong somewhere and beatable somewhere else. */
+export const STYLE_SPECS: Record<Style, StyleSpec> = {
+  allRounder: { attributes: {}, talent: 1, taste: {}, bold: 0, rush: 0, netDepth: 3.2 },
+  wall: {
+    attributes: { glass: 16, stamina: 10, composure: 7, lob: 6, smash: -16, overhead: -9, net: -10, speed: -6 },
+    talent: -2.5,
+    taste: { lob: 0.03, smash: -0.04, kick: -0.04, drop: -0.03 },
+    bold: -0.01,
+    rush: -0.015,
+    netDepth: 3.4,
+  },
+  netHunter: {
+    attributes: { net: 16, overhead: 8, anticipation: 5, speed: 3, glass: -16, lob: -6, ground: -6 },
+    talent: 2.8,
+    taste: { volley: 0.03, chiquita: 0.03, bandeja: 0.02 },
+    bold: 0.01,
+    rush: 0.04,
+    netDepth: 2.8,
+  },
+  lobber: {
+    attributes: { lob: 18, touch: 6, composure: 6, glass: 4, smash: -14, ground: -10, speed: -4 },
+    talent: -1.8,
+    taste: { lob: 0.045, smash: -0.03 },
+    bold: -0.01,
+    rush: -0.02,
+    netDepth: 3.3,
+  },
+  bomber: {
+    attributes: { smash: 22, ground: 8, serve: 4, glass: -12, touch: -10, composure: -6, speed: -4 },
+    talent: 0,
+    taste: { smash: 0.06, kick: 0.05, ground: 0.02, chiquita: -0.03 },
+    bold: 0.03,
+    rush: 0.02,
+    netDepth: 3.2,
+  },
+  exTennis: {
+    attributes: { ground: 18, serve: 10, speed: 4, smash: 4, glass: -22, lob: -6, touch: -6 },
+    talent: 1.8,
+    taste: { ground: 0.05, bajada: 0.02, lob: -0.04, bandeja: -0.02 },
+    bold: 0.01,
+    rush: 0.06,
+    netDepth: 3.3,
+  },
+  counterpuncher: {
+    attributes: { speed: 14, anticipation: 10, glass: 5, smash: -14, net: -8, serve: -8, overhead: -6 },
+    talent: -1.2,
+    taste: { block: 0.02, chiquita: 0.03, smash: -0.02 },
+    bold: -0.01,
+    rush: -0.01,
+    netDepth: 3.5,
+  },
+  magician: {
+    attributes: { touch: 20, overhead: 10, lob: 5, net: 3, stamina: -12, composure: -6, speed: -5, ground: -5 },
+    talent: 1.8,
+    taste: { drop: 0.035, vibora: 0.03, chiquita: 0.025 },
+    bold: 0.01,
+    rush: 0,
+    netDepth: 3,
+  },
+};
+
+/** The average attribute of somebody with this rating. */
+export const attributeLevel = (rating: number): number => 82 - 5.85 * rating;
+
+/** 0 for a beginner, 1 for the best in the country. */
+export const wisdomOf = (rating: number): number => Math.max(0, Math.min(1, (8.6 - rating) / 7.6));
+
+const clamp = (v: number): number => Math.max(1, Math.min(99, v));
+
+export function attributesFor(rating: number, style: Style, seed: number): Attributes {
+  const rng = new Rng(hash(seed, 11));
+  const spec = STYLE_SPECS[style];
+  const base = attributeLevel(rating) + spec.talent;
+  const raw = ATTRIBUTES.map((k) => (spec.attributes[k] ?? 0) + rng.tri() * 9);
+  // Luck moves talent from one place to another, but never makes the player better overall.
+  const mean = raw.reduce((s, v) => s + v, 0) / raw.length;
+  const out = {} as Attributes;
+  ATTRIBUTES.forEach((k, i) => {
+    out[k] = Math.round(clamp(base + raw[i]! - mean) * 10) / 10;
+  });
+  return out;
+}
+
+export interface PlayerSeed {
+  id: string;
+  name?: string;
+  rating: number;
+  style?: Style;
+  side?: Side;
+}
+
+/** Builds a player from an id and a rating. The same input always gives the same player. */
+export function makePlayer(from: PlayerSeed): SimPlayer {
+  const seed = hashText(from.id);
+  const rng = new Rng(seed);
+  const style = from.style ?? rng.pick(STYLES);
+  const side = from.side ?? (rng.next() < 0.5 ? 'left' : 'right');
+  const wisdom = wisdomOf(from.rating);
+  return {
+    id: from.id,
+    name: from.name ?? from.id,
+    rating: from.rating,
+    attributes: attributesFor(from.rating, style, seed),
+    style,
+    side,
+    leftHanded: rng.next() < 0.11,
+    backhandGap: Math.round((0.12 + 0.3 * rng.next() * (1.2 - 0.5 * wisdom)) * 100) / 100,
+  };
+}
+
+/** Somebody without any profile: every attribute at the level's average. */
+export function plainPlayer(id: string, rating: number): SimPlayer {
+  const v = attributeLevel(rating);
+  const attributes = Object.fromEntries(ATTRIBUTES.map((k) => [k, v])) as Record<Attribute, number>;
+  return { id, name: id, rating, attributes, style: 'allRounder', side: 'left', leftHanded: false, backhandGap: 0.25 };
+}
+
+/** The way a player thinks follows from level and style. */
+export function mindOf(p: SimPlayer): Mind {
+  const w = wisdomOf(p.rating);
+  const spec = STYLE_SPECS[p.style];
+  const raw = 1 - w;
+  const taste: Partial<Record<Shot, number>> = { ...spec.taste };
+  // An 8 smashes balls he shouldn't.
+  taste.smash = (taste.smash ?? 0) + 0.07 * raw;
+  taste.kick = (taste.kick ?? 0) + 0.05 * raw;
+  return {
+    noise: 0.165 + 0.125 * raw,
+    sight: 0.65 - 0.25 * raw,
+    taste,
+    bold: spec.bold + 0.015 * raw,
+    rush: Math.max(-0.04, spec.rush + 0.05 * raw),
+    lost: 0.03 + 0.13 * raw,
+    netDepth: spec.netDepth,
+  };
+}
