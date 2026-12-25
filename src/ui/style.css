@@ -38,9 +38,11 @@ body {
   -webkit-user-select: none;
 }
 
-#stage { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; display: block; }
-#tags { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
-#app { position: fixed; inset: 0; pointer-events: none; }
+#frame { position: fixed; inset: 0; max-width: max(420px, 62vh); margin-inline: auto; }
+#turn { display: none; position: fixed; inset: 0; place-items: center; font-size: 28px; font-weight: 700; }
+#stage { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; display: block; }
+#tags { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+#app { position: absolute; inset: 0; pointer-events: none; }
 .failed { padding: 40vh 24px; text-align: center; }
 
 button {
@@ -98,7 +100,7 @@ small { font-size: 15px; line-height: 1.2; }
 
 /* --- Scoreboard -------------------------------------------------------------------------------- */
 
-.score { display: grid; width: min(256px, calc(100vw - 132px)); background: var(--panel); font-size: 19px; font-weight: 700; line-height: 34px; clip-path: polygon(0 0, 100% 0, calc(100% - var(--slant)) 100%, 0 100%); }
+.score { display: grid; width: min(256px, calc(100vw - 132px));  background: var(--panel); font-size: 19px; font-weight: 700; line-height: 34px; clip-path: polygon(0 0, 100% 0, calc(100% - var(--slant)) 100%, 0 100%); }
 .score > div { display: contents; }
 .score span { min-width: 27px; text-align: center; }
 .score .who { min-width: 0; padding: 0 22px 0 10px; overflow: hidden; text-align: left; text-overflow: ellipsis; white-space: nowrap; border-left: 5px solid #5b8cff; position: relative; }
@@ -120,7 +122,7 @@ small { font-size: 15px; line-height: 1.2; }
 .skip { position: absolute; inset: 0; width: 100%; background: none; }
 .head .tool { position: relative; z-index: 1; }
 
-.stakes { position: absolute; left: 0; bottom: 24%; padding: 12px 40px 14px 20px; background: var(--accent); color: var(--on-accent); clip-path: polygon(0 0, 100% 0, calc(100% - 22px) 100%, 0 100%); animation: slide-in 0.35s cubic-bezier(0.2, 0.9, 0.3, 1); }
+.stakes { position: absolute; left: 0; bottom: calc(4% + var(--safe-bottom)); padding: 12px 40px 14px 20px; background: var(--accent); color: var(--on-accent); clip-path: polygon(0 0, 100% 0, calc(100% - 22px) 100%, 0 100%); animation: slide-in 0.35s cubic-bezier(0.2, 0.9, 0.3, 1); }
 .stakes strong { display: block; font-size: min(40px, 9.7vw); font-weight: 800; line-height: 1; }
 .stakes span { font-size: 21px; font-weight: 700; }
 @keyframes slide-in { from { transform: translateX(-100%); } }
@@ -150,7 +152,8 @@ small { font-size: 15px; line-height: 1.2; }
 .ways, .risks { display: flex; gap: 2px; }
 .ways button, .risks button { flex: 1; min-height: 46px; padding: 0 6px; font-size: 17px; font-weight: 700; line-height: 1.05; text-align: center; color: var(--soft); }
 .shots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
-.shots button, .blocked { min-height: 52px; padding: 4px 8px; line-height: 1.05; text-align: center; }
+.shots.four { grid-template-columns: repeat(4, 1fr); }
+.shots button, .blocked { min-height: 52px; padding: 4px; line-height: 1.05; text-align: center; }
 .shots strong { font-size: 20px; font-weight: 700; }
 .panel [aria-pressed='true'] { background: var(--text); color: #0b1a38; }
 .blocked { display: grid; align-content: center; background: repeating-linear-gradient(135deg, transparent 0 6px, rgb(255 255 255 / 0.05) 6px 8px); box-shadow: inset 0 0 0 1px var(--edge); color: #8494b1; }
@@ -282,10 +285,25 @@ th[scope='row'], th:first-child { padding-left: 0; text-align: left; color: var(
   *, *::after { animation: none !important; transition: none !important; }
 }
 
-/* Wide screens keep the thumb zone at a comfortable width. */
-@media (min-width: 640px) {
-  .panel, .card, .rows, .settings { width: 480px; margin-inline: auto; }
-  .review > * { max-width: 640px; margin-inline: auto; }
-  .home { padding-inline: max(20px, calc(50vw - 260px)); }
-  .overlay { justify-content: center; }
+/* Short phones: everything a little tighter, so the court keeps its share. */
+@media (max-height: 760px) {
+  .panel { gap: 5px; padding-block: 8px calc(8px + var(--safe-bottom)); }
+  .shots { grid-template-columns: repeat(4, 1fr); }
+  .serve .shots { grid-template-columns: repeat(3, 1fr); }
+  .shots button, .blocked { min-height: 46px; padding-inline: 3px; }
+  .shots strong { font-size: 18px; }
+  .blocked small { font-size: 13px; }
+  .ways button { min-height: 44px; }
+  .info { min-height: 44px; font-size: 16px; }
+  .go .play, .go .risks button { min-height: 50px; }
+  .hint { font-size: 17px; }
+  .rows { gap: 4px; }
+  .row { min-height: 80px; }
+  .home h1 { margin-bottom: 14px; }
+}
+
+/* The game is made for one hand on an upright phone; wide screens show the same picture in the middle. */
+@media (max-height: 480px) and (orientation: landscape) {
+  #frame { visibility: hidden; }
+  #turn { display: grid; }
 }

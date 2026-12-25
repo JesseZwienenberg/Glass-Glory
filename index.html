@@ -9,9 +9,12 @@
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%231452d8'/%3E%3Cpath d='M0 16h32M16 0v32' stroke='%23fff' stroke-width='1.5' opacity='.6'/%3E%3Ccircle cx='20' cy='12' r='6' fill='%23e6f23c'/%3E%3C/svg%3E" />
   </head>
   <body>
-    <canvas id="stage" aria-label="The court"></canvas>
-    <div id="tags" aria-hidden="true"></div>
-    <div id="app"></div>
+    <div id="frame">
+      <canvas id="stage" aria-label="The court"></canvas>
+      <div id="tags" aria-hidden="true"></div>
+      <div id="app"></div>
+    </div>
+    <p id="turn">Turn your phone upright</p>
     <script type="module" src="./src/main.tsx"></script>
   </body>
 </html>

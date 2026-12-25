@@ -9,6 +9,8 @@ let master: GainNode;
 let hush: GainNode;
 let noise: AudioBuffer;
 let murmur: GainNode | null = null;
+/** How loud the hall is when nothing happens. */
+const MURMUR = 0.09;
 const on = { sound: true, crowd: true };
 
 function setUp(): AudioContext {
@@ -16,9 +18,9 @@ function setUp(): AudioContext {
   ctx = new AudioContext();
   master = ctx.createGain();
   master.gain.value = 0.8;
-  const squash = ctx.createDynamicsCompressor();
-  squash.threshold.value = -14;
-  squash.ratio.value = 5;
+  // Rounds off peaks when sounds pile up. A compressor would swallow the crack of a racket.
+  const squash = ctx.createWaveShaper();
+  squash.curve = Float32Array.from({ length: 1025 }, (_, i) => Math.tanh((i / 512 - 1) * 1.6) / Math.tanh(1.6));
   master.connect(squash).connect(ctx.destination);
   hush = ctx.createGain();
   hush.connect(master);
@@ -45,7 +47,7 @@ export function setSound(sound: boolean, crowd: boolean): void {
   if (!ctx) return;
   if (sound && !document.hidden) void ctx.resume();
   else void ctx.suspend();
-  murmur?.gain.setTargetAtTime(crowd ? 0.05 : 0, ctx.currentTime, 0.2);
+  murmur?.gain.setTargetAtTime(crowd ? MURMUR : 0, ctx.currentTime, 0.2);
 }
 
 interface Burst { freq: number; q: number; gain: number; time: number; type?: BiquadFilterType; slow: boolean; pan: number; delay?: number }
@@ -117,8 +119,8 @@ export function touch(m: Mark, slow: boolean): void {
     burst({ freq: 1500, q: 2.5, gain: 0.32 * v, time: 0.09, slow, pan });
     for (let i = 1; i < 4; i++) burst({ freq: 2300 + i * 300, q: 6, gain: 0.1 * v / i, time: 0.03, slow, pan, delay: 0.035 * i });
   } else if (m.on === 'mesh') {
-    for (let i = 0; i < 6; i++) burst({ freq: 2600 + Math.random() * 2600, q: 9, gain: 0.34 * v * (1 - i / 7), time: 0.07, slow, pan, delay: i * 0.022 });
-  } else burst({ freq: 380, q: 0.9, gain: 0.5 * v, time: 0.1, slow, pan });
+    for (let i = 0; i < 6; i++) burst({ freq: 2600 + Math.random() * 2600, q: 9, gain: 1.7 * v * (1 - i / 7), time: 0.07, slow, pan, delay: i * 0.022 });
+  } else burst({ freq: 380, q: 0.9, gain: 2.2 * v, time: 0.1, slow, pan });
 }
 
 function startMurmur(): void {
@@ -137,7 +139,7 @@ function startMurmur(): void {
   depth.gain.value = 130;
   wave.connect(depth).connect(low.frequency);
   murmur = c.createGain();
-  murmur.gain.value = on.crowd ? 0.05 : 0;
+  murmur.gain.value = on.crowd ? MURMUR : 0;
   src.connect(low).connect(murmur).connect(master);
   src.start();
   wave.start();
@@ -147,21 +149,21 @@ function startMurmur(): void {
 export function crowd(good: boolean, size: number): void {
   if (!ready() || !on.crowd) return;
   if (!good) {
-    burst({ freq: 340, q: 1.4, gain: 0.16 * size, time: 0.9, slow: false, pan: 0 });
+    burst({ freq: 340, q: 1.4, gain: 0.8 * size, time: 0.9, slow: false, pan: 0 });
     return;
   }
-  burst({ freq: 700, q: 0.8, gain: 0.2 * size, time: 1.3, slow: false, pan: 0 });
+  burst({ freq: 700, q: 0.8, gain: 0.6 * size, time: 1.3, slow: false, pan: 0 });
   const claps = Math.round(70 * size);
   for (let i = 0; i < claps; i++) {
     const t = Math.random() ** 1.6 * 1.9;
-    burst({ freq: 1100 + Math.random() * 1300, q: 1.6, gain: 0.1 * (1 - t / 2.4), time: 0.025, slow: false, pan: Math.random() * 1.4 - 0.7, delay: t });
+    burst({ freq: 1100 + Math.random() * 1300, q: 1.6, gain: 0.5 * (1 - t / 2.4), time: 0.025, slow: false, pan: Math.random() * 1.4 - 0.7, delay: t });
   }
 }
 
 /** Frozen time: the hall goes quiet, as if under water. */
 export function hold(frozen: boolean): void {
   if (!ctx || !murmur) return;
-  murmur.gain.setTargetAtTime(on.crowd ? (frozen ? 0.015 : 0.05) : 0, ctx.currentTime, frozen ? 0.12 : 0.3);
+  murmur.gain.setTargetAtTime(on.crowd ? (frozen ? MURMUR * 0.25 : MURMUR) : 0, ctx.currentTime, frozen ? 0.12 : 0.3);
   if (ready() && frozen) ring(180, 0.12, 0.5, false, 0, 0.5);
   else if (ready()) ring(95, 0.14, 0.28, false, 0, 2.1);
 }

@@ -101,6 +101,7 @@ function Panel({ p, d }: { p: Play; d: Decision }) {
   const serve = choice.contact === Kind.Serve;
   const risk = RISK_TEXT[choice.risk];
   const coach = p.coach.value;
+  const blocked = way.blocked.slice(0, way.shots.length > 3 ? 1 : 2);
   return (
     <div class="panel">
       {p.hint.value && <p class="hint">{p.hint.value}</p>}
@@ -113,13 +114,13 @@ function Panel({ p, d }: { p: Play; d: Decision }) {
         </div>
       )}
       {serve ? <ServeRow p={p} d={d} /> : (
-        <div class="shots" role="group" aria-label="Shot">
+        <div class={way.shots.length + blocked.length === 4 ? 'shots four' : 'shots'} role="group" aria-label="Shot">
           {way.shots.map((s) => (
             <button type="button" key={s} aria-pressed={s === choice.shot} onClick={() => p.pickShot(s)}>
               <strong>{SHOT_TEXT[s].name}</strong>
             </button>
           ))}
-          {way.blocked.slice(0, way.shots.length > 3 ? 1 : 2).map((b) => (
+          {blocked.map((b) => (
             <div class="blocked" key={b.shot} aria-disabled="true">
               <strong>{SHOT_TEXT[b.shot].name}</strong>
               <small>{b.reason}</small>

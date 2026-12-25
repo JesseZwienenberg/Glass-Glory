@@ -84,7 +84,7 @@ describe('the decision screen', () => {
 
   test('never greys out a shot the engine allows', () => {
     for (const { r } of moments(match)) for (const w of waysOf(r)) {
-      const legal = legalShots(r.contacts[w.kind]!, r.shots === 1).map((s) => s.shot);
+      const legal = legalShots(r.contacts[w.kind]!, r.shots === 1).map((s) => s.name);
       for (const b of w.blocked) expect(legal).not.toContain(b.shot);
     }
   });

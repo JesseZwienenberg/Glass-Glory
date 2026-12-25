@@ -88,6 +88,10 @@ export class Director {
   private readonly ring: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   private readonly chaser = new Chaser();
   private readonly tagBox: HTMLElement;
+  private readonly canvas: HTMLCanvasElement;
+  /** Size of the picture in CSS pixels. */
+  private width = 1;
+  private height = 1;
   private tags: { tag: Tag; el: HTMLElement }[] = [];
   private rig: Rig;
   private film: Film | null = null;
@@ -109,8 +113,10 @@ export class Director {
 
   constructor(canvas: HTMLCanvasElement, tagBox: HTMLElement) {
     this.tagBox = tagBox;
+    this.canvas = canvas;
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, stencil: true, powerPreference: 'high-performance' });
     this.renderer.toneMapping = THREE.NoToneMapping;
+    this.renderer.info.autoReset = false;
     this.scene.background = new THREE.Color('#050b16');
     this.camera.layers.enable(1);
     this.hall = buildHall(this.scene, this.renderer);
@@ -125,7 +131,7 @@ export class Director {
     this.scene.add(this.hall.ball, this.trail.mesh, this.flash, this.ring, this.overlay.group);
     this.rig = rigFor(1, 2, 100, 300);
     this.resize();
-    window.addEventListener('resize', this.resize);
+    new ResizeObserver(this.resize).observe(canvas);
     this.listen(canvas);
   }
 
@@ -175,8 +181,8 @@ export class Director {
   private posing: { pair: 0 | 1; mood: number } = { pair: 1, mood: 0 };
 
   private offset(): void {
-    const w = window.innerWidth;
-    const h = window.innerHeight;
+    const w = this.width;
+    const h = this.height;
     if (this.lift) this.camera.setViewOffset(w, h, 0, this.lift * h, w, h);
     else this.camera.clearViewOffset();
   }
@@ -216,8 +222,8 @@ export class Director {
   }
 
   readonly resize = (): void => {
-    const w = window.innerWidth;
-    const h = window.innerHeight;
+    const w = (this.width = Math.max(1, this.canvas.clientWidth));
+    const h = (this.height = Math.max(1, this.canvas.clientHeight));
     const ratio = Math.min(window.devicePixelRatio, [1, 1.5, 2][this.level]!);
     this.renderer.setPixelRatio(ratio);
     this.renderer.setSize(w, h, false);
@@ -228,7 +234,7 @@ export class Director {
   };
 
   private fitCamera(): void {
-    this.rig = rigFor(window.innerWidth, window.innerHeight, this.insets.top, this.insets.bottom);
+    this.rig = rigFor(this.width, this.height, this.insets.top, this.insets.bottom);
     this.touched = performance.now();
   }
 
@@ -246,7 +252,7 @@ export class Director {
     const floor = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
     const hit = new THREE.Vector3();
     const ground = (e: PointerEvent): { x: number; y: number } | null => {
-      ray.setFromCamera(new THREE.Vector2((e.clientX / window.innerWidth) * 2 - 1, 1 - (e.clientY / window.innerHeight) * 2), this.camera);
+      ray.setFromCamera(new THREE.Vector2((e.offsetX / this.width) * 2 - 1, 1 - (e.offsetY / this.height) * 2), this.camera);
       const p = ray.ray.intersectPlane(floor, hit);
       return p ? { x: p.x, y: -p.z } : null;
     };
@@ -477,8 +483,8 @@ export class Director {
   }
 
   private placeTags(): void {
-    const w = window.innerWidth;
-    const h = window.innerHeight;
+    const w = this.width;
+    const h = this.height;
     const v = new THREE.Vector3();
     const placed: { x: number; y: number; w: number; h: number }[] = [];
     // The target goes first; names make room for it.
@@ -489,13 +495,12 @@ export class Director {
       const on = this.mode === 'parade' ? smooth(this.clock * 2 - 0.6) : this.show;
       const half = el.offsetWidth / 2 + 4;
       const x = clamp(((v.x + 1) / 2) * w, half, w - half);
-      let y = ((1 - v.y) / 2) * h + (tag.dy ?? 0);
-      const box = { x, y, w: el.offsetWidth + 4, h: el.offsetHeight + 2 };
-      for (const o of placed) {
-        if (Math.abs(o.x - x) > (o.w + box.w) / 2 || y - box.h >= o.y || y <= o.y - o.h) continue;
-        // Out of the way over the shortest distance, up or down.
-        y = y - box.h / 2 < o.y - o.h / 2 ? o.y - o.h : o.y + box.h;
-      }
+      const wish = ((1 - v.y) / 2) * h + (tag.dy ?? 0);
+      const box = { x, w: el.offsetWidth + 4, h: el.offsetHeight + 2 };
+      const near = placed.filter((o) => Math.abs(o.x - x) < (o.w + box.w) / 2);
+      const free = (at: number): boolean => near.every((o) => at - box.h >= o.y - 0.5 || at <= o.y - o.h + 0.5);
+      // Out of the way over the shortest distance, up or down.
+      const y = [wish, ...near.flatMap((o) => [o.y - o.h, o.y + box.h])].sort((a, b) => Math.abs(a - wish) - Math.abs(b - wish)).find(free) ?? wish;
       placed.push({ ...box, y });
       el.style.opacity = on.toFixed(2);
       el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`;
@@ -503,6 +508,7 @@ export class Director {
   }
 
   draw(): void {
+    this.renderer.info.reset();
     this.post.render(this.renderer, this.scene, this.camera, 0);
   }
 
@@ -557,6 +563,7 @@ export class Director {
     this.on.quality?.(this.level);
   }
 
+  /** What one whole picture costs, mirrors and glow included. */
   info(): { calls: number; triangles: number } {
     return { calls: this.renderer.info.render.calls, triangles: this.renderer.info.render.triangles };
   }

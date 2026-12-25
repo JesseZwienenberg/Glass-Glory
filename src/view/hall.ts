@@ -158,6 +158,13 @@ export function buildHall(scene: THREE.Scene, renderer: THREE.WebGLRenderer): Ha
   for (const wall of ['far', 'left', 'right'] as Wall[]) {
     const g = panes(glassRects(wall), 0.012);
     const m = onWall(new Reflector(g, { color: '#a9cbff', textureWidth: 384, textureHeight: 768, multisample: 0, shader: glassShader }), wall);
+    // Mirrors show the court and the players only: no crowd, and no mirrors in mirrors.
+    const reflected = m.getReflectionCamera.bind(m);
+    m.getReflectionCamera = (c) => {
+      const r = reflected(c);
+      r.layers.set(0);
+      return r;
+    };
     const mat = m.material as THREE.ShaderMaterial;
     mat.transparent = true;
     mat.depthWrite = false;
