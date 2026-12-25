@@ -3,6 +3,7 @@ import { effect } from '@preact/signals';
 import './ui/style.css';
 import { change, isCalm, loadSettings, settings } from './app/settings.ts';
 import { attract, begin, fresh, judgements, loadMatch, play, screen, setDirector, settingsOpen } from './app/state.ts';
+import { stayFresh } from './app/update.ts';
 import { crowd, mood, racket, scene, setSound, sleep, step, touch, wake } from './audio/sound.ts';
 import { hushVoice, say, warmUp } from './audio/voice.ts';
 import { callFor } from './match/call.ts';
@@ -97,4 +98,5 @@ async function boot(): Promise<void> {
   document.body.dataset.ready = '1';
 }
 
+stayFresh();
 void boot();

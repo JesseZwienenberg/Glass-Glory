@@ -1,0 +1,19 @@
+{
+  "id": "/Glass-Glory/",
+  "name": "Glass & Glory",
+  "short_name": "Glass & Glory",
+  "description": "A strategic padel RPG. Time freezes at every shot: you choose what to play, where, and where to stand.",
+  "lang": "en",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#050b16",
+  "theme_color": "#050b16",
+  "categories": ["games", "sports"],
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-mask-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

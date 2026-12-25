@@ -1,7 +1,10 @@
 import type { ComponentChildren } from 'preact';
 import { change, isCalm, settings } from '../app/settings.ts';
 import { screen, settingsOpen, theDirector } from '../app/state.ts';
+import { unsaved } from '../app/store.ts';
+import { offlineReady } from '../app/update.ts';
 import { leaveMatch } from './Match.tsx';
+import { Saves } from './Saves.tsx';
 import { Close } from './icons.tsx';
 
 function Switch({ on, set, children }: { on: boolean; set: (v: boolean) => void; children: ComponentChildren }) {
@@ -11,6 +14,9 @@ function Switch({ on, set, children }: { on: boolean; set: (v: boolean) => void;
     </button>
   );
 }
+
+/** The moment this version was put online: the server says so, and the offline copy remembers it. */
+const version = new Date(document.lastModified).toLocaleString('en-GB', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
 
 const LEVELS: [string, number | null][] = [['Auto', null], ['Best', 2], ['Lighter', 1], ['Lightest', 0]];
 
@@ -43,7 +49,10 @@ export function Settings() {
           </div>
         </div>
         {screen.value === 'match' && <button type="button" class="play" onClick={leaveMatch}>Leave the court</button>}
-        {screen.value === 'match' && <p class="note">Your match is saved after every shot.</p>}
+        {screen.value === 'match' && !unsaved.value && <p class="note">Your match is saved after every shot.</p>}
+        {unsaved.value && <p class="note bad">This phone refuses to save. If you close the game now, your match is gone.</p>}
+        {screen.value === 'home' && <Saves />}
+        {screen.value === 'home' && <p class="note">{offlineReady.value ? 'Also works without a connection. ' : ''}Version of {version}.</p>}
       </div>
     </div>
   );
