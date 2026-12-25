@@ -3,12 +3,13 @@ import { levelOf } from '../sim/levels.ts';
 import { ATTRIBUTES, type Attribute } from '../sim/types.ts';
 import { clubOf, meIn, mySquad } from '../career/clubs.ts';
 import { COACH_WORDS } from '../career/content/league.ts';
-import { opponentOf } from '../career/day.ts';
+import { conditionsOf, opponentOf } from '../career/day.ts';
 import { firstName } from '../career/people.ts';
 import { ME, type Career } from '../career/types.ts';
 import { SKILL_LABELS, SKILL_OBJECTS } from '../content/skills.ts';
 import { RIVALS } from '../content/rivals.ts';
-import { isRival, rivalIn, tallyWith } from './rivals.ts';
+import { inWords } from './numbers.ts';
+import { ageOf, isRival, rivalIn, tallyWith } from './rivals.ts';
 import { ROLES, type Cast, type Change, type Role, type StoryEffect } from './types.ts';
 
 const isRole = (who: string): who is Role => (ROLES as readonly string[]).includes(who);
@@ -36,12 +37,15 @@ export function told(c: Career, text: string, cast: Cast): string {
     coach: COACH_WORDS[clubOf(c).coach],
     best: SKILL_OBJECTS[bestOf(c)],
     worst: SKILL_OBJECTS[worstOf(c)],
+    degrees: inWords(conditionsOf(c)?.temperature ?? 19),
     level: `${levelOf(meIn(c).player.rating)}`,
   };
   for (const role of ROLES) if (cast[role]) words[role] = nameOf(c, cast[role]);
   if (cast.rival && isRival(cast.rival)) {
     Object.assign(words, PRONOUNS[RIVALS[cast.rival].pronoun]);
     const { won, lost } = tallyWith(c, cast.rival);
+    const age = ageOf(c, cast.rival);
+    if (age !== undefined) words.age = inWords(age);
     Object.assign(words, { won: `${won}`, lost: `${lost}` });
   }
   return text

@@ -12,10 +12,10 @@ import { liveStory } from '../../src/story/bot.ts';
 import { answerEvent, chanceOf, eventOf, remindersOf } from '../../src/story/events.ts';
 import { FACTS, followStory, readNews } from '../../src/story/follow.ts';
 import { finishShowdown, planShowdown, showdownMatch, showdownOf } from '../../src/story/mirror.ts';
-import { clubWith, greetingOf, isRival, regardOf, renameRival, rivalCard, rivalCards, rivalIn, rivalsAround, tallyWith } from '../../src/story/rivals.ts';
+import { ageOf, clubWith, greetingOf, isRival, regardOf, renameRival, rivalCard, rivalCards, rivalIn, rivalsAround, tallyWith, termsWith } from '../../src/story/rivals.ts';
 import { told } from '../../src/story/words.ts';
 import { RIVAL_IDS, type Cast, type RivalId } from '../../src/story/types.ts';
-import { trueLevel } from '../../src/team/squad.ts';
+import { shifted, trueLevel } from '../../src/team/squad.ts';
 import type { LineUp } from '../../src/team/types.ts';
 import { quickStep } from '../../tools/quick.ts';
 import { start, withResults } from '../career/helpers.ts';
@@ -52,6 +52,9 @@ const everybodyThere = (c: Career): Career => {
   return withSquad(c, { ...squad, members: squad.members.map((m) => ({ ...m, availability: 1 })) });
 };
 const moodOf = (c: Career, id: string): number => mySquad(c).members.find((m) => m.player.id === id)!.mood;
+
+/** Level 5 has just been reached: people start talking about The Mirror. */
+const at5 = followStory({ ...followStory(start()), bestLevel: 5, calendar: { year: 3, season: 'spring', week: 2, count: 118 } });
 
 describe('keeping up with the career', () => {
   test('changes nothing the second time, never the original, and stays plain data', () => {
@@ -149,6 +152,45 @@ describe('a promise', () => {
     expect(after(choose(c, 'crate', 0, { mate, foe: 'x' }), [0, 1, 2].filter((i) => i !== mine))).toContain('to your health');
     expect(after(choose(c, 'whistle', 1, { mate }), [0, 1])).toContain('serves breakfast');
     expect(after(choose(c, 'whistle', 1, { mate }), [2])).toContain('baker');
+  });
+});
+
+describe('a bet with a rival', () => {
+  const id = 'rival-merel';
+  let c = followStory(start());
+  while (!opponentOf(c)!.squad.members.some((m) => m.player.id === id)) c = matchDay(c, [0]);
+  const club = opponentOf(c)!.squad;
+  const withMerel = (availability: number): Career =>
+    choose(withSquad(c, { ...club, members: club.members.map((m) => (m.player.id === id ? { ...m, availability } : m)) }), 'rival.bet', 0, { rival: id });
+  /** Swaps pairs until I do, or do not, stand opposite her. */
+  const meeting = (yes: boolean, theirs: readonly { left: string; right: string }[]) => (l: LineUp): LineUp => {
+    const hers = theirs.findIndex((p) => p.left === id || p.right === id);
+    const mine = l.findIndex((p) => p.left === ME || p.right === ME);
+    const to = yes ? hers : (hers + 1) % 3;
+    const next = [...l];
+    [next[mine], next[to]] = [next[to]!, next[mine]!];
+    return next as unknown as LineUp;
+  };
+  const after = (bet: Career, wins: number[], meet?: boolean): { career: Career; lines: string[] } => {
+    const theirs = matchDayOf(spendWeek(bet, { kind: 'rest' }).career).theirLineUp;
+    const { career, news } = readNews(matchDay(bet, wins, meet === undefined ? undefined : meeting(meet, theirs)));
+    return { career, lines: news.map((n) => n.line) };
+  };
+
+  test('is off when the rival is not in their line-up', () => {
+    const bet = withMerel(0);
+    const { career, lines } = after(bet, [0]);
+    expect(lines.join()).toContain('not in their line-up');
+    expect(regardOf(career, id)).toBe(regardOf(bet, id));
+  });
+
+  test('is a promise when you could have met', () => {
+    const bet = withMerel(1);
+    expect(after(bet, [0, 1, 2], true).lines.join()).toContain('asks for the receipt');
+    expect(after(bet, [], true).lines.join()).toContain('You pay');
+    const avoided = after(bet, [0], false);
+    expect(avoided.lines.join()).toContain('empty chair');
+    expect(regardOf(avoided.career, id)).toBeLessThan(regardOf(bet, id));
   });
 });
 
@@ -274,6 +316,29 @@ describe('rivals', () => {
     expect(JSON.stringify(draw)).toContain('rival-merel');
   });
 
+  test('only think that it is long ago when they really have not seen you', () => {
+    const id = 'rival-merel';
+    const person = { id, name: 'Merel Drost', rating: 8.3 };
+    const match = { week: 0, kind: 'league', partner: { ...person, id: 'x' }, opponents: [person, { ...person, id: 'y' }], won: true, sets: [[6, 3], [6, 4]], rating: 8.4, change: 0 } as Career['matches'][number];
+    const later = (seen: number, before: number): Career => ({
+      ...c, matches: [match], calendar: { year: 4, season: 'winter', week: 2, count: 100 },
+      story: { ...c.story, rivals: { ...c.story.rivals, [id]: { ...c.story.rivals![id]!, seen, before } } },
+    });
+    expect(termsWith(later(98, 70), id)).toBe('passing');
+    expect(termsWith(later(98, 14), id)).toBe('longAgo');
+    expect(termsWith(later(70, 14), id)).toBe('passing');
+  });
+
+  test('get older: Bo does not stay at school', () => {
+    const met = { ...c, story: { ...c.story, rivals: { ...c.story.rivals, 'rival-bo': c.story.rivals!['rival-merel']! } } };
+    const after = (n: number): Career => ({ ...met, seasons: Array.from({ length: n }, () => ({}) as never) });
+    expect(ageOf(after(4), 'rival-bo')).toBe(17);
+    expect(rivalCard(after(4), 'rival-bo')!.about).toMatch(/^Seventeen, .*homework/);
+    expect(ageOf(after(13), 'rival-bo')).toBe(19);
+    expect(rivalCard(after(13), 'rival-bo')!.about).toMatch(/^Nineteen, .*[Ss]tudies/);
+    expect(ageOf(met, 'rival-merel')).toBeUndefined();
+  });
+
   test('keep a new name everywhere', () => {
     const next = renameRival(c, 'rival-merel', ' Somebody Else ');
     expect(rivalIn(next, 'rival-merel')!.player.name).toBe('Somebody Else');
@@ -283,7 +348,6 @@ describe('rivals', () => {
 });
 
 describe('The Mirror', () => {
-  const at5 = followStory({ ...followStory(start()), bestLevel: 5, calendar: { year: 3, season: 'spring', week: 2, count: 118 } });
 
   test('is talked about from level 5, and the match follows', () => {
     expect(eventOf(followStory(start()))?.id).not.toBe('mirror.rumour');
@@ -322,6 +386,30 @@ describe('The Mirror', () => {
     expect(showdownOf(career)).toBeNull();
     expect(line).not.toMatch(/[{}]/);
     expect(followStory(career).story.showdown).toBeNull();
+  });
+});
+
+describe('while the special match waits', () => {
+  const on = followStory({ ...at5, story: { ...at5.story, facts: { ...at5.story.facts, mirror: 2 } } });
+  const stronger = (c: Career): Career => withMe(c, (m) => ({ ...m, player: shifted(m.player, 6) }));
+
+  test('other things keep happening', () => {
+    let c = on;
+    let events = 0;
+    for (; c.calendar.count < on.calendar.count + 28; c = quickStep(c, 0.45, followStory)) if (c.phase === 'week' && eventOf(c)) c = followStory(answerEvent(c, events++ % 2).career);
+    expect(showdownOf(c)).not.toBeNull();
+    expect(events).toBeGreaterThan(6);
+  });
+
+  test('he keeps up with you, but not in the middle of the match', () => {
+    const mirrorOf = (c: Career): number => trueLevel(showdownOf(c)!.opponents[0]);
+    const week = matchDay(stronger(on), [0]);
+    expect(mirrorOf(on) - mirrorOf(week)).toBeGreaterThan(0.8);
+    expect(followStory(week)).toEqual(week);
+    const planned = planShowdown(on, { partner: showdownOf(on)!.partners[0]!.player.id, side: 'left', tactic: 'balanced' });
+    expect(matchDay(planned, [0]).story.showdown!.plan).toEqual(planned.story.showdown!.plan);
+    const busy = { ...planned, story: { ...planned.story, showdown: { ...planned.story.showdown!, live: {} as never } } };
+    expect(mirrorOf(matchDay(stronger(busy), [0]))).toBe(mirrorOf(on));
   });
 });
 

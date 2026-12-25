@@ -136,8 +136,8 @@ export const RIVAL_EVENTS: readonly EventSpec[] = [
 
   // ---- Truus ----
   {
-    id: 'truus.first', title: 'Sixty-seven', theme: 'rival', rival: 'rival-truus', needs: ['rivalNext'], first: true, once: true,
-    text: 'Truus Akkerman of {opponents} is sixty-seven, has a new hip, and has never run for a ball. "No, dear," she says. "That is what you are for."',
+    id: 'truus.first', title: '{age}', theme: 'rival', rival: 'rival-truus', needs: ['rivalNext'], first: true, once: true,
+    text: 'Truus Akkerman of {opponents} is {age}, has a new hip, and has never run for a ball. "No, dear," she says. "That is what you are for."',
     choices: [
       {
         label: 'Ask her about the lob', hint: 'She will tell you. While you talk she looks at your feet.',
@@ -264,7 +264,7 @@ export const RIVAL_EVENTS: readonly EventSpec[] = [
   // ---- Bo ----
   {
     id: 'bo.first', title: 'Homework', theme: 'rival', rival: 'rival-bo', needs: ['rivalNext'], first: true, once: true,
-    text: 'Bo Wijnands of {opponents} is seventeen and is doing maths on the bench. "I looked you up," she says politely. "You are the one with the experience."',
+    text: 'Bo Wijnands of {opponents} is {age} and is doing maths on the bench. "I looked you up," she says politely. "You are the one with the experience."',
     choices: [
       {
         label: 'Help with question 4', hint: 'Nice of you. It frees her head for the match.',
@@ -289,7 +289,7 @@ export const RIVAL_EVENTS: readonly EventSpec[] = [
     ],
   },
   {
-    id: 'bo.school', title: 'School or padel', theme: 'rival', rival: 'rival-bo', needs: ['metOnce'], weight: 2.2, once: true,
+    id: 'bo.school', title: 'School or padel', theme: 'rival', rival: 'rival-bo', needs: ['metOnce', { age: [17, 18] }], weight: 8, once: true,
     text: 'Bo wants to stop school and play all day. Her mother has asked you, as "somebody of a certain age", to talk to her.',
     choices: [
       {
@@ -307,6 +307,24 @@ export const RIVAL_EVENTS: readonly EventSpec[] = [
           good: { line: 'You win, just. She goes back to school with a sunburn and a new respect for certain ages.', effects: [regard(0.35), learn('speed', 0.5), tired(0.18)] },
           bad: { line: 'She wins. "But you were right about school," she says. It is unbearable.', effects: [regard(0.25), tired(0.2), mood('me', -0.15), learn('speed', 0.3)] },
         },
+      },
+    ],
+  },
+  {
+    id: 'bo.moves', title: 'Four floors up', theme: 'rival', rival: 'rival-bo', needs: ['metOnce', { age: [19, 99] }], weight: 2.2, once: true,
+    text: 'Bo has a room of her own now, on the fourth floor, without a lift. She asks very politely whether you happen to know somebody with a van. You have a van.',
+    choices: [
+      {
+        label: 'Carry the washing machine', hint: 'Good for her, good for your legs, and you will feel it.',
+        result: { line: 'Four floors. Bo carries the lamp and tells you that you are doing really well.', effects: [regard(0.35), learn('stamina', 0.8), tired(0.2)] },
+      },
+      {
+        label: 'Send your team', hint: 'They will do it for you, and they will not forget it.',
+        result: { line: 'They come back with blisters and a very high opinion of Bo.', effects: [regard(0.2), mood('everybody', -0.1), know('rival', 0.3)] },
+      },
+      {
+        label: '"One sofa, one volley lesson"', hint: 'A fair trade. She thinks so too.',
+        result: { line: 'You get the volley, she gets the sofa. Both take an hour and a lot of turning.', effects: [learn('net', 1), regard(0.1), tired(0.12)] },
       },
     ],
   },
