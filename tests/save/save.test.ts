@@ -97,6 +97,17 @@ describe('three careers', () => {
     expect(now).toMatchObject({ data: { save: { open: null, keys: save.keys } } });
   });
 
+  test('holes in the point that was being played cannot make the game hang', () => {
+    const save = copy(playMatch(4).save);
+    const log = save.keys.find((k) => k.steps.length > 1)!;
+    const step = log.steps[0]!;
+    for (const choice of [null, 'x', {}, { ...step.choice, tx: null }, { ...step.choice, px: 1, py: null }, { ...step.choice, power: null }]) {
+      const open = { ...log, winner: null, steps: [{ ...step, choice }] };
+      const now = renew('match', { version: 1, at: 1, data: { title: 'x', save: { ...save, state: log.before, open }, judgements: [] } });
+      expect(now).toMatchObject({ data: { save: { keys: save.keys } } });
+    }
+  });
+
   test('a career this version cannot open is shown as such, and can still be put in a file', async () => {
     await putEntry(slotKey(1), { version: CAREER_VERSION + 1, at: 1, data: start() });
     await putEntry(slotKey(2), { version: CAREER_VERSION, at: 1, data: { half: 'a career' } });
