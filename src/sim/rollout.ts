@@ -1,7 +1,7 @@
 import { KINDS, Kind, type ContactKind } from './contact.ts';
 import { facing, teamOf } from './court.ts';
 import { BACK, MID, NET, lineDepth, spotX, type Line } from './formation.ts';
-import { estimate, playOut } from './policy.ts';
+import { estimate, openTarget, playOut } from './policy.ts';
 import { Rally, newChoice, type Choice } from './rally.ts';
 import { hash } from './rng.ts';
 import { SERVE_TARGETS, legalShots } from './shots.ts';
@@ -22,10 +22,15 @@ export function listOptions(r: Rally): Choice[] {
   for (let k = 0; k < KINDS; k++) {
     const c = r.contacts[k]!;
     if (!c.ok) continue;
-    for (const { name: shot, targets } of legalShots(c, r.isReturn))
-      for (const [across, depth] of targets)
-        for (const risk of RISKS)
-          out.push({ contact: k as ContactKind, shot, risk, tx: across * dir, ty: depth * dir, px: NaN, py: NaN });
+    for (const spec of legalShots(c, r.isReturn)) {
+      const { name: shot, targets } = spec;
+      const add = (tx: number, ty: number): void => {
+        for (const risk of RISKS) out.push({ contact: k as ContactKind, shot, risk, tx, ty, px: NaN, py: NaN });
+      };
+      for (const [across, depth] of targets) add(across * dir, depth * dir);
+      const open = openTarget(r, k as ContactKind, spec);
+      if (open) add(open[0], open[1]);
+    }
   }
   return out;
 }

@@ -197,6 +197,56 @@ function foresee(r: Rally, team: number, t: number): void {
   }
 }
 
+/** Across the court, seen from the hitter: where a gap can be. */
+const ACROSS = [-3.9, -2.6, -1.3, 0, 1.3, 2.6, 3.9] as const;
+export const openFloor: [number, number] = [0, 0];
+
+/**
+ * The place for this shot that is furthest from both opponents, at one of the depths the shot is
+ * made for. Writes court coordinates to `openFloor`. False when it is a usual target anyway.
+ */
+function findOpenFloor(spec: ShotSpec, team: number): boolean {
+  const dir = facing(team);
+  let shallow = 10;
+  let deep = 0;
+  for (const [, depth] of spec.targets) {
+    if (depth < shallow) shallow = depth;
+    if (depth > deep) deep = depth;
+  }
+  let best = -1;
+  let across = 0;
+  let depth = 0;
+  for (let k = 0; k < 2; k++) {
+    const d = k === 0 ? deep : shallow;
+    if (k === 1 && deep - shallow < 1) break;
+    for (const a of ACROSS) {
+      let room = 99;
+      for (const f of foes) {
+        // Where they are heading counts, and a ball they have to go back for is as far as one to the side.
+        const dx = a * dir - f.x - 0.3 * f.vx;
+        const dy = d * dir - f.y - 0.3 * f.vy;
+        room = Math.min(room, dx * dx + 0.7 * dy * dy);
+      }
+      if (room > best) {
+        best = room;
+        across = a;
+        depth = d;
+      }
+    }
+  }
+  openFloor[0] = across * dir;
+  openFloor[1] = depth * dir;
+  for (const [a, d] of spec.targets) if (Math.abs(a - across) < 0.7 && Math.abs(d - depth) < 0.7) return false;
+  return true;
+}
+
+/** The open floor for a shot in the position of `r`, or null when a usual target covers it. */
+export function openTarget(r: Rally, kind: ContactKind, spec: ShotSpec): readonly [number, number] | null {
+  const team = teamOf(r.hitter);
+  foresee(r, team, r.contacts[kind]!.t);
+  return findOpenFloor(spec, team) ? openFloor : null;
+}
+
 /** The AI's own estimate for one option: the chance to win the point with it. */
 export function estimate(r: Rally, ch: Choice): number {
   const seat = r.ctx.seats[r.hitter]!;
@@ -295,10 +345,13 @@ export function decide(r: Rally, out: Choice, habit: Habit | null = null): Choic
       const taste = seat.taste[spec.id]! + shotNoise[spec.id]! + moment;
       const lob = isLob(spec);
       const targets = spec.targets;
-      for (let i = 0; i < targets.length; i++) {
+      const gap = findOpenFloor(spec, team);
+      for (let i = 0; i <= targets.length; i++) {
         if (rng.next() > mind.sight) continue;
-        const tx = targets[i]![0] * facing(team);
-        const ty = targets[i]![1] * facing(team);
+        const open = i === targets.length;
+        if (open && !gap) continue;
+        const tx = open ? openFloor[0] : targets[i]![0] * facing(team);
+        const ty = open ? openFloor[1] : targets[i]![1] * facing(team);
         estimateIn(c, tx, ty, flightTime(c, spec, base, pace, tx, ty), spread);
         let own =
           taste +

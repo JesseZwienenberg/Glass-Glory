@@ -9,20 +9,22 @@
  */
 import { writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { plainChoice } from '../src/match/options.ts';
+import { clampTarget, plainChoice, withSpot } from '../src/match/options.ts';
+import { newField, openSpot, theirReach } from '../src/match/read.ts';
 import { botChoice, type Bot } from '../src/sim/bots.ts';
 import { matchChance } from '../src/sim/markov.ts';
 import { Match, autoMatch, type MatchSetup } from '../src/sim/match.ts';
 import { attributeLevel, makePlayer, plainPlayer } from '../src/sim/players.ts';
 import { decide } from '../src/sim/policy.ts';
-import { newChoice } from '../src/sim/rally.ts';
+import { newChoice, type Choice, type Rally } from '../src/sim/rally.ts';
+import { facing, teamOf } from '../src/sim/court.ts';
 import { Rng, hash } from '../src/sim/rng.ts';
 import { listOptions, search } from '../src/sim/rollout.ts';
 import { ATTRIBUTES, RISKS, SHOTS, STYLES, TACTICS, type Attribute, type Side, type SimPair, type Style, type Tactic } from '../src/sim/types.ts';
 import { parallel, serve } from './pool.ts';
 
-/** The engine's bots, and somebody who presses Play on whatever the screen starts with. */
-type Hand = Bot | 'default';
+/** The engine's bots, somebody who presses Play on whatever the screen starts with, and somebody who drags that to the light. */
+type Hand = Bot | 'default' | 'light';
 
 type Job =
   | { kind: 'match'; seed: number; n: number; rating: number; gap: number; bot: Hand; every: boolean; style?: Style; boost?: Attribute; spot?: Spot }
@@ -131,6 +133,17 @@ function run(job: Job): Tally {
   return t;
 }
 
+/** The easiest ball and the plain shot, aimed at the biggest patch of floor they hardly reach. */
+function toTheLight(r: Rally): Choice {
+  const plain = plainChoice(r);
+  if (plain.shot === 'serve') return plain;
+  const [a, b] = theirReach(r, plain, [newField(), newField()]);
+  const at = openSpot(a, b, facing(teamOf(r.hitter)));
+  if (!at) return plain;
+  const [tx, ty] = clampTarget(r, plain.shot, at.x, at.y);
+  return withSpot(r, { ...plain, tx, ty });
+}
+
 function playMatch(setup: MatchSetup, bot: Hand, every: boolean, seat: number, t: Tally): void {
   const m = new Match({ ...setup, me: seat });
   let luck = 0;
@@ -141,7 +154,7 @@ function playMatch(setup: MatchSetup, bot: Hand, every: boolean, seat: number, t
     else {
       r = m.startPoint(plan);
       const ch = newChoice();
-      while (!r.over) r.play(r.hitter !== seat ? decide(r, ch) : bot === 'default' ? plainChoice(r) : botChoice(bot, r));
+      while (!r.over) r.play(r.hitter !== seat ? decide(r, ch) : bot === 'default' ? plainChoice(r) : bot === 'light' ? toTheLight(r) : botChoice(bot, r));
       m.finishPoint();
     }
     const won = r.winner === 0 ? 1 : 0;
