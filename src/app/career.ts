@@ -30,8 +30,8 @@ import { problemsWith } from '../team/lineup.ts';
 import type { Calls, LineUp, MatchDay } from '../team/types.ts';
 import { BenchMatch } from '../team/watch.ts';
 import { otherMatches, otherTies, restOfDraw, stopEstimating } from './backstage.ts';
-import { attract, begin, endMatch, judgements, notice, saved, screen, stuck, theDirector, type MatchFile } from './state.ts';
-import { settings } from './settings.ts';
+import { attract, begin, endMatch, judgements, notice, screen, theDirector, type MatchFile } from './state.ts';
+import { schooled, settings } from './settings.ts';
 import { settled, wentOnElsewhere } from './store.ts';
 
 export const slot = signal<Slot | null>(null);
@@ -114,9 +114,9 @@ export const newSeed = (): number => (Date.now() ^ (Math.random() * 0x7fffffff))
 
 export function startCareer(seed: number, who: NewPlayer): void {
   const c = newCareer(seed, who, newcomers(new InventedPlayerSource()));
-  // Somebody who never saw a week gets to know it bit by bit, and who never played a match starts with one.
+  // Somebody who never saw a week gets to know it bit by bit, and who has not learned to play a match starts with one.
   const first = !settings.value.seen.includes('career-week');
-  const fresh = first && !saved.value && !stuck.value && slots.value.every((x) => x.state === 'empty');
+  const fresh = first && !schooled() && slots.value.every((x) => x.state === 'empty');
   step(fresh ? { ...c, trial: { live: null } } : c, first ? { first } : {});
   show();
 }

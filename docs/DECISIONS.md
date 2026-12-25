@@ -130,4 +130,7 @@ One line each: what was chosen, and why.
 - **The screen starts almost empty and grows with every lesson**: a slider that nobody has explained is noise.
 - **The trial does not count and can be skipped at any moment**: nobody should start a career with a bad rating from a lesson.
 - **Scouting comes in week 2 and practising together in week 3 of your first career**: after a first line-up without knowing anybody, you know why you would.
-- **Whoever has played before is not taught again**, and can play the trial from the settings.
+- **Whoever has played before is not taught again**, and can play the trial from the settings. A lesson that is added later does come once, because it is about something nobody had explained.
+- **You are not asked to move before your run has been explained**: a second kind of decision, with red floor, was the most confusing screen of the first evening.
+- **The warning "Easy volley" comes with its own lesson**: it is the most useful sign on the court, and it was there without a word.
+- **Somebody who starts with a friendly gets the same growing screen**, and still the trial evening if that match ended before the basics were told.
