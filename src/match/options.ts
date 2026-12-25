@@ -4,7 +4,7 @@ import { SERVICE_LINE, facing, teamOf } from '../sim/court.ts';
 import { lineAfter, lineDepth, spotX } from '../sim/formation.ts';
 import type { Choice, Rally } from '../sim/rally.ts';
 import { RISK_SPECS, SERVE_TARGETS, SHOT_SPECS, flightTime, legalShots, paceOf } from '../sim/shots.ts';
-import type { Shot } from '../sim/types.ts';
+import type { Risk, Shot } from '../sim/types.ts';
 
 export interface Blocked {
   shot: Shot;
@@ -30,7 +30,7 @@ const WAY_NAMES: Record<ContactKind, string> = {
   [Kind.Serve]: 'Serve',
 };
 
-const height = (z: number): string => `${z.toFixed(1)} m`;
+const height = (z: number): string => `${z.toFixed(1)}\u00a0m`;
 
 function blockedFor(c: Contact, isReturn: boolean, legal: readonly Shot[]): Blocked[] {
   const out: Blocked[] = [];
@@ -107,6 +107,11 @@ export function withSpot(r: Rally, ch: Choice): Choice {
   const [px, py] = usualSpot(r, ch);
   return { ...ch, px, py };
 }
+
+/** How hard I hit: -1 is soft, 0 is my usual swing, 1 is everything I have. */
+const POWER_OF: Record<Risk, number> = { safe: -0.5, normal: 0, bold: 0.5 };
+export const powerOf = (c: Choice): number => POWER_OF[c.risk];
+export const withPower = (c: Choice, power: number): Choice => ({ ...c, risk: power < -0.25 ? 'safe' : power > 0.25 ? 'bold' : 'normal' });
 
 /** What the screen starts with: the comfortable ball, the plain shot, through the middle. */
 export function plainChoice(r: Rally): Choice {

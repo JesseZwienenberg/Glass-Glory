@@ -6,16 +6,20 @@ import * as THREE from 'three';
 import { Kind } from '../sim/contact.ts';
 import { teamOf } from '../sim/court.ts';
 import { ballAt, ballOn, finishOf, strokeAt, type Film, type Mark, type Stroke } from '../match/film.ts';
-import { Chaser, rigFor, type Rig } from './camera.ts';
+import { Chaser, FAR, eyesAt, rigFor, type Rig } from './camera.ts';
 import type { Look } from './figure.ts';
 import { glowTexture, Ribbon, shared } from './fx.ts';
 import { buildHall, type Hall } from './hall.ts';
 import { Overlay, type Layers } from './overlay.ts';
 import { Post } from './post.ts';
 import { clamp, smooth, toScene, type P3 } from './space.ts';
+import { arrange, type Placed, type Rect, type Side } from './tags.ts';
 import { Troupe } from './troupe.ts';
 
 export type Mode = 'parade' | 'film';
+/** Where I look from while time stands still. */
+export const VIEWS = ['behind', 'above', 'eyes'] as const;
+export type View = (typeof VIEWS)[number];
 
 export interface Tag {
   /** Follows a player, or a fixed place on court. */
@@ -23,9 +27,11 @@ export interface Tag {
   at?: P3;
   text: string;
   note?: string;
-  tone: 'us' | 'them' | 'target' | 'cut' | 'me';
-  /** Shift in pixels, to keep tags apart. */
-  dy?: number;
+  /** What this player is about to do to me. */
+  warning?: string;
+  tone: 'us' | 'them' | 'target' | 'note';
+  /** Room to keep free around a fixed place, in metres on the floor. */
+  size?: number;
 }
 
 export interface Events {
@@ -37,6 +43,8 @@ export interface Events {
   end?: () => void;
   hit?: (s: Stroke, slow: boolean) => void;
   mark?: (m: Mark, slow: boolean) => void;
+  /** The ball is on its way to this seat, or to nobody (-1). */
+  next?: (seat: number) => void;
   /** Dragging during a decision, in court coordinates. `done` is true on release. */
   drag?: (what: 'target' | 'spot', x: number, y: number, done: boolean) => void;
   rate?: (fps: number) => void;
@@ -65,12 +73,15 @@ const FLASH = '#fff6c8';
 export class Director {
   on: Events = {};
   mode: Mode = 'parade';
-  /** The flat view from above. */
-  flat = false;
+  view: View = 'behind';
+  /** The seat whose eyes the view 'eyes' uses. */
+  me = 0;
   /** Less movement: no shake, no gliding camera, no slow motion zoom. */
   still = false;
   /** Pixels that the interface covers at the top and bottom during a decision. */
-  insets = { top: 120, bottom: 300 };
+  insets = { top: 90, bottom: 240 };
+  /** What the interface shows over the court. */
+  taken: readonly Rect[] = [];
   t = 0;
   level = 2;
   /** Fixed quality from the settings, or null for automatic. */
@@ -80,7 +91,7 @@ export class Director {
 
   private readonly renderer: THREE.WebGLRenderer;
   private readonly scene = new THREE.Scene();
-  private readonly camera = new THREE.PerspectiveCamera(40, 1, 0.3, 160);
+  private readonly camera = new THREE.PerspectiveCamera(40, 1, 0.3, FAR);
   private readonly hall: Hall;
   private readonly post = new Post({ bloom: 0.55, threshold: 0.95, tilt: null, vignette: 0.55, grain: 0.02, exposure: 1.0, lift: '#0a1b44' });
   private readonly troupe = new Troupe();
@@ -95,7 +106,7 @@ export class Director {
   /** Size of the picture in CSS pixels. */
   private width = 1;
   private height = 1;
-  private tags: { tag: Tag; el: HTMLElement }[] = [];
+  private tags: { tag: Tag; el: HTMLElement; side: Side | null }[] = [];
   private rig: Rig;
   private film: Film | null = null;
   private play: Required<Omit<PlayOptions, 'lift'>> = { from: 0, freezeAt: null, speed: 1, drama: false, linger: 1.6 };
@@ -206,20 +217,22 @@ export class Director {
       this.tags = tags.map((tag) => {
         const el = document.createElement('div');
         el.className = `tag ${tag.tone}`;
-        el.append(document.createElement('span'), document.createElement('small'));
+        el.append(document.createElement('span'), document.createElement('small'), document.createElement('em'));
         this.tagBox.append(el);
-        return { tag, el };
+        return { tag, el, side: null };
       });
     }
     this.tags.forEach((x, i) => {
       x.tag = tags[i]!;
       x.el.children[0]!.textContent = x.tag.text;
       x.el.children[1]!.textContent = x.tag.note ?? '';
+      x.el.children[2]!.textContent = x.tag.warning ?? '';
     });
     this.touched = performance.now();
   }
 
-  setInsets(top: number, bottom: number): void {
+  setInsets(top: number, bottom: number, taken: readonly Rect[] = []): void {
+    this.taken = taken;
     if (Math.abs(top - this.insets.top) < 2 && Math.abs(bottom - this.insets.bottom) < 2) return;
     this.insets = { top, bottom };
     this.fitCamera();
@@ -260,10 +273,18 @@ export class Director {
       const p = ray.ray.intersectPlane(floor, hit);
       return p ? { x: p.x, y: -p.z } : null;
     };
+    // Seen from eye height a pixel up is metres away, so there the finger sets the pace.
+    let pressed = { x: 0, y: 0 };
+    const fromEyes = (e: PointerEvent, depth: number): { x: number; y: number } => {
+      const away = this.camera.position.z + depth;
+      const metre = (away * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)) * 2) / this.height;
+      return { x: grab!.at.x + (e.clientX - pressed.x) * metre, y: grab!.at.y - (e.clientY - pressed.y) * 0.06 };
+    };
     let grab: { what: 'target' | 'spot'; at: { x: number; y: number }; from: { x: number; y: number }; now: { x: number; y: number }; moved: boolean } | null = null;
     let swipe: { x: number; pan: number } | null = null;
     canvas.addEventListener('pointerdown', (e) => {
       canvas.setPointerCapture(e.pointerId);
+      pressed = { x: e.clientX, y: e.clientY };
       if (this.mode === 'parade') {
         swipe = { x: e.clientX, pan: this.pan };
         return;
@@ -271,14 +292,14 @@ export class Director {
       const l = this.overlayLayers;
       const p = this.frozen && l ? ground(e) : null;
       if (!p || !l) return;
-      const what = p.y > 0 && l.ellipse ? 'target' : 'spot';
+      const what = l.ellipse && (p.y > 0 || this.view === 'eyes') ? 'target' : 'spot';
       const from = what === 'target' ? { x: l.ellipse!.x, y: l.ellipse!.y } : { ...l.goal };
       grab = { what, at: p, from, now: from, moved: false };
     });
     canvas.addEventListener('pointermove', (e) => {
       if (swipe) this.pan = clamp(swipe.pan - (e.clientX - swipe.x) * 0.012, -2.4, 2.4);
       if (!grab || !this.frozen) return;
-      const p = ground(e);
+      const p = this.view === 'eyes' ? fromEyes(e, grab.from.y) : ground(e);
       if (!p) return;
       if (Math.hypot(p.x - grab.at.x, p.y - grab.at.y) > 0.2) grab.moved = true;
       if (!grab.moved) return;
@@ -350,6 +371,7 @@ export class Director {
       if (a < s.at && b >= s.at) {
         this.chaser.shake = Math.max(this.chaser.shake, clamp((s.speed - 17) / 16, 0, 1));
         this.on.hit?.(s, slow);
+        this.on.next?.(f.strokes[i + 1]?.hitter ?? f.pending?.hitter ?? -1);
       }
       const until = f.strokes[i + 1]?.at ?? Infinity;
       for (const m of s.path.marks) {
@@ -372,7 +394,7 @@ export class Director {
     const deciding = this.frozen && this.showing;
     this.calm = chase(this.calm, this.frozen ? 1 : 0, this.frozen ? 5 : 9);
     this.show = chase(this.show, deciding ? 1 : 0, deciding ? 3.6 : 14);
-    this.top = chase(this.top, this.flat && this.mode === 'film' ? 1 : 0, 6);
+    this.top = chase(this.top, this.view === 'above' && this.mode === 'film' ? 1 : 0, 6);
     shared.uCalm.value = this.calm;
     if (this.mode === 'parade') this.drawParade(dt);
     else if (this.film) this.drawFilm(this.film, dt);
@@ -401,6 +423,9 @@ export class Director {
     const [, bx, by, bz] = ballAt(f, t);
     const ball = toScene(bx, by, bz);
     this.troupe.update(f, t, dt, ball);
+    // Nobody sees their own back.
+    const self = this.troupe.actors[this.me];
+    if (self) self.entry.group.visible = !(this.view === 'eyes' && this.camera.position.distanceTo(this.troupe.at(this.me)) < 2.9);
     const i = strokeAt(f, t);
     const s = f.strokes[i];
     const age = s ? t - s.at : 9;
@@ -473,11 +498,14 @@ export class Director {
   private aim(f: Film, ball: P3): void {
     const { goal } = this.chaser;
     const { rig } = this;
-    const base = this.flat ? (this.frozen ? rig.top : rig.flat) : this.frozen ? rig.decide : rig.live;
+    const above = this.view === 'above';
+    const mine = this.overlayLayers?.contact;
+    const eyes = this.view === 'eyes' && this.frozen && mine;
+    const base = above ? (this.frozen ? rig.top : rig.flat) : eyes ? eyesAt(rig, mine.x, -mine.y) : this.frozen ? rig.decide : rig.live;
     goal.pos.copy(base.pos);
     goal.look.copy(base.look);
     goal.fov = base.fov;
-    if (this.flat || this.frozen) return;
+    if (above || this.frozen) return;
     goal.pos.x += clamp(ball.x, -5, 5) * 0.35;
     goal.look.x += clamp(ball.x, -5, 5) * 0.22;
     goal.look.y += 0.5;
@@ -485,39 +513,70 @@ export class Director {
     if (this.still || !last || this.climax === Infinity || teamOf(last.hitter) !== 0 || f.over?.winner !== 0) return;
     // Our own winner: the camera drops in behind the one who hits it.
     const c = this.t - last.at;
-    const above = last.contact.kind === Kind.Overhead || last.contact.kind === Kind.High;
-    const hero = smooth((c + 1.0) / 0.4) * (1 - smooth((c - (above ? 1.05 : 0.75)) / 0.6));
+    const high = last.contact.kind === Kind.Overhead || last.contact.kind === Kind.High;
+    const hero = smooth((c + 1.0) / 0.4) * (1 - smooth((c - (high ? 1.05 : 0.75)) / 0.6));
     if (hero <= 0) return;
     const z = -last.contact.y;
     const x = last.contact.x;
     goal.pos.lerp(new THREE.Vector3(x * 0.25, 1.5, Math.min(z + 6, 12.5)), hero);
-    goal.look.lerp(new THREE.Vector3(x * 0.7, above ? 2.1 : 1.1, z - 2.5), hero);
+    goal.look.lerp(new THREE.Vector3(x * 0.7, high ? 2.1 : 1.1, z - 2.5), hero);
     goal.fov += (47 - goal.fov) * hero;
   }
 
+  /** The names on court, each next to its player and out of the way of everything that matters. */
   private placeTags(): void {
+    if (!this.tags.length) return;
     const w = this.width;
     const h = this.height;
+    const on = this.mode === 'parade' ? smooth(this.clock * 2 - 0.6) : this.show;
     const v = new THREE.Vector3();
-    const placed: { x: number; y: number; w: number; h: number }[] = [];
+    const pixel = (x: number, y: number, z: number): { x: number; y: number; seen: boolean } => {
+      v.set(x, y, z).applyMatrix4(this.camera.matrixWorldInverse);
+      const seen = v.z < -0.2;
+      v.applyMatrix4(this.camera.projectionMatrix);
+      return { x: ((v.x + 1) / 2) * w, y: ((1 - v.y) / 2) * h, seen: seen && Math.abs(v.x) < 1.08 && Math.abs(v.y) < 1.08 };
+    };
+    const player = (seat: number): Rect & { seen: boolean } => {
+      const at = this.troupe.at(seat);
+      const head = pixel(at.x, this.troupe.top(seat), at.z);
+      const feet = pixel(at.x, 0, at.z);
+      const r = Math.max(9, Math.abs(feet.y - head.y) * 0.26);
+      return { x0: Math.min(head.x, feet.x) - r, x1: Math.max(head.x, feet.x) + r, y0: Math.min(head.y, feet.y - 2 * r), y1: Math.max(feet.y, head.y + 2 * r), seen: head.seen };
+    };
+    const place = (tag: Tag): Rect & { seen: boolean } => {
+      const { x, y, z } = tag.at!;
+      const c = pixel(x, y, z);
+      const r = tag.size ?? 0.3;
+      const side = Math.abs(pixel(x + r, y, z).x - c.x);
+      const far = pixel(x, y, z - r).y;
+      const near = pixel(x, y, z + r).y;
+      return { x0: c.x - side, x1: c.x + side, y0: Math.min(far, near), y1: Math.max(far, near), seen: c.seen };
+    };
+
+    const hidden = this.eyesOf;
+    const people = this.mode === 'film' ? this.troupe.actors.map((_, seat) => player(seat)).filter((p, seat) => p.seen && seat !== hidden) : [];
     // The target goes first; names make room for it.
-    for (const { tag, el } of [...this.tags].sort((a, b) => Number(b.tag.at !== undefined) - Number(a.tag.at !== undefined))) {
-      if (tag.seat !== undefined) v.copy(this.troupe.at(tag.seat)).setY(this.troupe.top(tag.seat));
-      else v.set(tag.at!.x, tag.at!.y, tag.at!.z);
-      v.project(this.camera);
-      const on = this.mode === 'parade' ? smooth(this.clock * 2 - 0.6) : this.show;
-      const half = el.offsetWidth / 2 + 4;
-      const x = clamp(((v.x + 1) / 2) * w, half, w - half);
-      const wish = ((1 - v.y) / 2) * h + (tag.dy ?? 0);
-      const box = { x, w: el.offsetWidth + 4, h: el.offsetHeight + 2 };
-      const near = placed.filter((o) => Math.abs(o.x - x) < (o.w + box.w) / 2);
-      const free = (at: number): boolean => near.every((o) => at - box.h >= o.y - 0.5 || at <= o.y - o.h + 0.5);
-      // Out of the way over the shortest distance, up or down.
-      const y = [wish, ...near.flatMap((o) => [o.y - o.h, o.y + box.h])].sort((a, b) => Math.abs(a - wish) - Math.abs(b - wish)).find(free) ?? wish;
-      placed.push({ ...box, y });
-      el.style.opacity = on.toFixed(2);
-      el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`;
+    const order = [...this.tags].sort((a, b) => Number(b.tag.tone === 'target') - Number(a.tag.tone === 'target') || Number(b.tag.at !== undefined) - Number(a.tag.at !== undefined));
+    const own = order.map(({ tag }) => (tag.seat !== undefined ? player(tag.seat) : place(tag)));
+    const shown = order.filter(({ tag }, i) => own[i]!.seen && tag.seat !== hidden);
+    const targets = order.flatMap(({ tag }, i) => (tag.tone === 'target' && own[i]!.seen ? [own[i]!] : []));
+    const room = { x0: 4, y0: this.frozen ? this.insets.top + 2 : 4, x1: w - 4, y1: this.frozen ? h - this.insets.bottom : h - 4 };
+    const spots: Placed[] = arrange(
+      shown.map((t) => ({ w: t.el.offsetWidth, h: t.el.offsetHeight, of: own[order.indexOf(t)]!, was: t.side })),
+      [...people, ...targets, ...(this.frozen ? this.taken : [])], room,
+    );
+    for (const t of this.tags) {
+      const k = shown.indexOf(t);
+      t.el.style.opacity = k < 0 ? '0' : on.toFixed(2);
+      if (k < 0) continue;
+      t.side = spots[k]!.side;
+      t.el.style.transform = `translate(${spots[k]!.x.toFixed(1)}px, ${spots[k]!.y.toFixed(1)}px)`;
     }
+  }
+
+  /** The seat we look out of, or -1. */
+  private get eyesOf(): number {
+    return this.view === 'eyes' && this.frozen && this.overlayLayers?.contact ? this.me : -1;
   }
 
   draw(): void {

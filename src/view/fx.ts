@@ -109,7 +109,8 @@ export class Ribbon {
       side.subVectors(eye, p).cross(dir);
       const s = i / (n - 1);
       if (side.lengthSq() < 1e-9) side.set(1, 0, 0);
-      side.normalize().multiplyScalar((width / 2) * (taper ? s : 1));
+      // Close to the eye a line would turn into a wall.
+      side.normalize().multiplyScalar((width / 2) * (taper ? s : 1) * Math.min(1, eye.distanceTo(p) / 9));
       this.pos.setXYZ(i * 2, p.x + side.x, p.y + side.y, p.z + side.z);
       this.pos.setXYZ(i * 2 + 1, p.x - side.x, p.y - side.y, p.z - side.z);
       this.info.setXYZ(i * 2, len, s, 1);

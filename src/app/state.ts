@@ -7,7 +7,7 @@ import type { MatchSetup } from '../sim/match.ts';
 import type { SimPair, SimPlayer, Style, Tactic } from '../sim/types.ts';
 import { PARTNER, RIVALS, YOU, bodyOf, dress, type Body, type Person, type Rivals } from '../data/cast.ts';
 import { mySteps, type Judgement } from '../match/review.ts';
-import { Session, newSave, type SessionSave } from '../match/session.ts';
+import { Session, newSave, unpackChoice, type SessionSave } from '../match/session.ts';
 import { Director } from '../view/director.ts';
 import { Play } from './play.ts';
 import { lab } from './lab.ts';
@@ -178,7 +178,7 @@ export function attract(): void {
   };
   d.on = { ...d.on, freeze: undefined, over: undefined, drag: undefined, end: next };
   d.setTags([]);
-  d.flat = false;
+  d.view = 'behind';
   next();
 }
 
@@ -222,7 +222,8 @@ export function tryAgain(index: number, after: (won: boolean) => void): void {
     ...structuredClone(f.save), state: log.before,
     open: { ...structuredClone(log), steps: structuredClone(log.steps.slice(0, j.step)), winner: null },
   };
-  const p = new Play(new Session(copy), namesOf(copy.setup, copy.me), theDirector(), { changed: () => {}, played: () => {}, done: after }, true);
+  const p = new Play(new Session(copy), namesOf(copy.setup, copy.me), theDirector(), { changed: () => {}, played: () => {}, done: after },
+    { better: unpackChoice(j.best.choice), fine: j.label === 'Best' || j.label === 'Brilliant' });
   play.value = p;
   retry.value = { index };
   p.start();

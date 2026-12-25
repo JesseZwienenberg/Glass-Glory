@@ -95,12 +95,13 @@ small { font-size: 15px; line-height: 1.2; }
 .tag.us { color: #ff9a80; }
 .tag.them { color: var(--them); }
 .tag.target { background: var(--target); color: #1d1800; font-size: 19px; font-weight: 800; }
-.tag.cut { background: var(--text); color: #10203f; }
-.tag.cut small { color: #a12304; font-weight: 700; }
+.tag.note { background: var(--text); color: #10203f; }
+.tag em { display: block; margin: 1px -7px -2px; padding: 1px 7px 2px; background: #ffd9d0; color: #8f1d02; font-size: 14px; font-style: normal; line-height: 1.15; }
+.tag em:empty { display: none; }
 
 /* --- Scoreboard -------------------------------------------------------------------------------- */
 
-.score { display: grid; width: min(256px, calc(100vw - 132px));  background: var(--panel); font-size: 19px; font-weight: 700; line-height: 34px; clip-path: polygon(0 0, 100% 0, calc(100% - var(--slant)) 100%, 0 100%); }
+.score { display: grid; width: min(272px, calc(100vw - 80px));  background: var(--panel); font-size: 19px; font-weight: 700; line-height: 34px; clip-path: polygon(0 0, 100% 0, calc(100% - var(--slant)) 100%, 0 100%); }
 .score > div { display: contents; }
 .score span { min-width: 27px; text-align: center; }
 .score .who { min-width: 0; padding: 0 22px 0 10px; overflow: hidden; text-align: left; text-overflow: ellipsis; white-space: nowrap; border-left: 5px solid #5b8cff; position: relative; }
@@ -116,7 +117,10 @@ small { font-size: 15px; line-height: 1.2; }
 
 .screen, .match { position: absolute; inset: 0; }
 .head { position: absolute; inset: calc(10px + var(--safe-top)) 10px auto; display: flex; justify-content: space-between; align-items: flex-start; }
-.tools { display: flex; gap: 6px; }
+.tools { display: grid; gap: 6px; justify-items: end; }
+.views { display: grid; gap: 2px; }
+.tool.coach { align-content: center; gap: 1px; min-height: 54px; }
+.tool.coach small { font-size: 14px; line-height: 1; }
 .moment { width: fit-content; margin-top: 4px; padding: 3px 18px 4px 10px; background: var(--panel); color: var(--soft); font-size: 17px; clip-path: polygon(0 0, 100% 0, calc(100% - var(--slant)) 100%, 0 100%); }
 .moment strong { color: var(--target); font-weight: 700; }
 .skip { position: absolute; inset: 0; width: 100%; background: none; }
@@ -149,25 +153,50 @@ small { font-size: 15px; line-height: 1.2; }
 .panel { display: grid; gap: 8px; padding: 10px 10px calc(12px + var(--safe-bottom)); background: linear-gradient(transparent, rgb(5 11 22 / 0.9) 14px); pointer-events: auto; animation: rise 0.3s cubic-bezier(0.2, 0.9, 0.3, 1); }
 @keyframes rise { from { transform: translateY(40px); opacity: 0; } }
 .panel .ask { padding: 0 6px; font-size: 20px; }
-.ways, .risks { display: flex; gap: 2px; }
-.ways button, .risks button { flex: 1; min-height: 46px; padding: 0 6px; font-size: 17px; font-weight: 700; line-height: 1.05; text-align: center; color: var(--soft); }
-.shots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
-.shots.four { grid-template-columns: repeat(4, 1fr); }
-.shots button, .blocked { min-height: 52px; padding: 4px; line-height: 1.05; text-align: center; }
-.shots strong { font-size: 20px; font-weight: 700; }
+.ways { display: flex; gap: 2px; }
+.ways button { flex: 1; min-height: 46px; padding: 0 4px; font-size: 17px; font-weight: 700; line-height: 1; text-align: center; color: var(--soft); }
+.shots { display: grid; grid-template-columns: repeat(var(--cells, 3), 1fr); gap: 3px; }
+.shots button, .blocked { min-height: 54px; padding: 3px 2px; line-height: 1; text-align: center; }
+.shots strong { font-size: 19px; font-weight: 700; }
 .panel [aria-pressed='true'] { background: var(--text); color: #0b1a38; }
 .blocked { display: grid; align-content: center; background: repeating-linear-gradient(135deg, transparent 0 6px, rgb(255 255 255 / 0.05) 6px 8px); box-shadow: inset 0 0 0 1px var(--edge); color: #8494b1; }
-.blocked strong { font-size: 17px; text-decoration: line-through; }
-.blocked small { font-size: 14px; }
-.serve { display: grid; gap: 8px; }
-.info { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 46px; padding-left: 4px; color: var(--soft); font-size: 17px; line-height: 1.15; }
-.coach { display: flex; align-items: center; gap: 6px; min-height: 46px; flex: none; background: none; box-shadow: inset 0 0 0 1px var(--edge); color: var(--text); font-size: 17px; }
-.go { display: flex; gap: 8px; }
-.go .risks { flex: 1.35; }
-.go .risks button { min-height: 60px; }
-.go .play { flex: 1; font-size: 30px; }
-.hint { margin: 0 6px 4px; padding-left: 12px; border-left: 4px solid var(--target); font-size: 19px; line-height: 1.2; }
-.advice { padding: 8px 12px; background: var(--text); color: #10203f; font-size: 18px; }
+.blocked strong { font-size: 16px; text-decoration: line-through; }
+.blocked small { font-size: 13px; line-height: 1.05; }
+.serve { display: grid; gap: 6px; }
+.info, .hint, .advice { min-height: 22px; font-size: 17px; line-height: 1.2; }
+.info { padding: 0 4px; color: var(--soft); }
+.hint { margin: 0 4px; padding-left: 10px; border-left: 4px solid var(--target); }
+.advice { padding: 5px 10px 6px; background: var(--text); color: #10203f; }
+.go { display: flex; gap: 12px; align-items: stretch; }
+.go .play { flex: 1; min-width: 112px; font-size: 30px; }
+
+/* The slider: a ramp that gets thicker with power. The whole strip can be touched. */
+.power { display: grid; flex: 1.7; min-width: 0; padding: 0 4px; pointer-events: auto; }
+.power .amount { display: flex; justify-content: space-between; font-size: 17px; line-height: 1; }
+.power output { color: var(--target); font-weight: 700; }
+.power input {
+  appearance: none; -webkit-appearance: none; width: 100%; height: 44px; margin: -6px 0; background: none; touch-action: none; cursor: pointer;
+}
+.power input:focus-visible { outline: 3px solid var(--target); outline-offset: -8px; }
+.power input::-webkit-slider-runnable-track {
+  height: 16px;
+  background: linear-gradient(90deg, var(--target) var(--at), var(--edge) var(--at));
+  clip-path: polygon(0 70%, 49.6% 35%, 49.6% 0, 50.4% 0, 50.4% 35%, 100% 0, 100% 100%, 0 100%);
+}
+.power input::-moz-range-track {
+  height: 16px;
+  background: linear-gradient(90deg, var(--target) var(--at), var(--edge) var(--at));
+  clip-path: polygon(0 70%, 49.6% 35%, 49.6% 0, 50.4% 0, 50.4% 35%, 100% 0, 100% 100%, 0 100%);
+}
+.power input::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 34px; margin-top: -9px; border: 0; border-radius: 0; background: var(--text); clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%); }
+.power input::-moz-range-thumb { width: 16px; height: 34px; border: 0; border-radius: 0; background: var(--text); clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%); }
+.power .effect { color: var(--soft); font-size: 15px; line-height: 1.1; min-height: 33px; }
+
+/* Whose ball it is, while the point runs. */
+.whose { position: absolute; left: 0; bottom: calc(24px + var(--safe-bottom)); padding: 6px 26px 7px 18px; background: var(--panel); color: var(--soft); font-size: 24px; font-weight: 700; clip-path: polygon(0 0, 100% 0, calc(100% - 14px) 100%, 0 100%); animation: slide-in 0.2s cubic-bezier(0.2, 0.9, 0.3, 1); }
+.whose.mine { background: var(--accent); color: var(--on-accent); font-weight: 800; }
+.auto { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; color: var(--soft); font-size: 18px; }
+.auto .icon { width: 20px; height: 20px; }
 
 /* --- Front page and match sheet ---------------------------------------------------------------- */
 
@@ -285,18 +314,19 @@ th[scope='row'], th:first-child { padding-left: 0; text-align: left; color: var(
   *, *::after { animation: none !important; transition: none !important; }
 }
 
-/* Short phones: everything a little tighter, so the court keeps its share. */
-@media (max-height: 760px) {
+/* Phones with the browser bar in view, and short ones: a little tighter, so the court keeps its share. */
+@media (max-height: 820px) {
   .panel { gap: 5px; padding-block: 8px calc(8px + var(--safe-bottom)); }
-  .shots { grid-template-columns: repeat(4, 1fr); }
-  .serve .shots { grid-template-columns: repeat(3, 1fr); }
-  .shots button, .blocked { min-height: 46px; padding-inline: 3px; }
-  .shots strong { font-size: 18px; }
-  .blocked small { font-size: 13px; }
+  .shots button, .blocked { min-height: 48px; }
   .ways button { min-height: 44px; }
-  .info { min-height: 44px; font-size: 16px; }
-  .go .play, .go .risks button { min-height: 50px; }
-  .hint { font-size: 17px; }
+  .go .play { min-height: 56px; }
+  .hint, .info, .advice { font-size: 16px; }
+  .tool { width: 44px; min-height: 44px; }
+}
+@media (max-height: 700px) {
+  .shots strong { font-size: 17px; }
+  .shots .blocked strong { font-size: 15px; }
+  .views { gap: 1px; }
   .rows { gap: 4px; }
   .row { min-height: 80px; }
   .home h1 { margin-bottom: 14px; }

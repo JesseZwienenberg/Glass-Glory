@@ -1,6 +1,9 @@
 /** Camera positions, fitted to the screen and to what the interface leaves free. */
 import * as THREE from 'three';
 
+/** How far the ordinary cameras look, in metres. */
+export const FAR = 160;
+
 export interface Shot { pos: THREE.Vector3; look: THREE.Vector3; fov: number }
 interface Box { x: number; z0: number; z1: number; top?: number }
 /** Parts of the screen that are covered, as a share of its height or width. */
@@ -9,7 +12,7 @@ interface Free { top: number; bottom: number; side: number }
 const newShot = (): Shot => ({ pos: new THREE.Vector3(), look: new THREE.Vector3(), fov: 40 });
 
 /** Finds the camera that fits a piece of court into the free part of the screen. */
-function fit(aspect: number, elevation: number, fov: number, box: Box, free: Free): Shot {
+function fit(aspect: number, elevation: number, fov: number, box: Box, free: Free): Shot & { wide: boolean } {
   const cam = new THREE.PerspectiveCamera(fov, aspect, 0.1, 500);
   const e = THREE.MathUtils.degToRad(elevation);
   const dir = new THREE.Vector3(0, Math.sin(e), Math.cos(e));
@@ -44,22 +47,62 @@ function fit(aspect: number, elevation: number, fov: number, box: Box, free: Fre
     const off = (now.hi + now.lo) / 2 - (top + bottom) / 2;
     look.z -= off * dist * Math.tan(THREE.MathUtils.degToRad(fov / 2)) * (0.6 / Math.max(0.35, Math.sin(e)));
   }
-  place();
-  return { pos: cam.position.clone(), look: look.clone(), fov };
+  const m = place();
+  return { pos: cam.position.clone(), look: look.clone(), fov, wide: m.w / (1 - 2 * free.side) >= ((m.hi - m.lo) / (top - bottom)) * 0.98 };
 }
 
-export interface Rig { live: Shot; decide: Shot; top: Shot; flat: Shot }
+export interface Rig {
+  live: Shot;
+  decide: Shot;
+  top: Shot;
+  flat: Shot;
+  /** For the view through my own eyes: width by height, and the middle of the free part from -1 to 1. */
+  aspect: number;
+  middle: number;
+}
+
+/** From steep to low: a short, wide screen gets a lower camera, so the court still fills it. */
+const STEEP = 54;
+const LOW = 40;
+
+function fitWide(aspect: number, box: Box, free: Free): Shot {
+  for (let e = STEEP; ; e -= 2) {
+    const s = fit(aspect, e, 38, box, free);
+    if (s.wide || e <= LOW) return s;
+  }
+}
 
 /** `head` and `foot` are the pixels the interface needs during a decision. */
 export function rigFor(w: number, h: number, head: number, foot: number): Rig {
   const aspect = w / h;
-  const free = { top: (head + 34) / h, bottom: (foot + 8) / h };
+  const free = { top: (head + 16) / h, bottom: (foot + 6) / h };
   return {
     live: fit(aspect, 40, 38, { x: 4.6, z0: -10, z1: 8.6, top: 2.5 }, { top: 0.2, bottom: 0.12, side: 0 }),
-    decide: fit(aspect, 54, 38, { x: 5.15, z0: -10, z1: 9.9, top: 1.8 }, { ...free, side: 0.025 }),
+    decide: fitWide(aspect, { x: 5.15, z0: -10, z1: 9.9, top: 1.8 }, { ...free, side: 0.025 }),
     top: fit(aspect, 89.4, 14, { x: 5.2, z0: -10, z1: 10 }, { ...free, side: 0.03 }),
     flat: fit(aspect, 89.4, 14, { x: 5.2, z0: -10, z1: 10 }, { top: 0.16, bottom: 0.1, side: 0.03 }),
+    aspect,
+    middle: free.bottom - free.top,
   };
+}
+
+/** A little above my real eyes, or the floor on their side would be a thin line. */
+const EYE = 1.95;
+
+/** Through my own eyes, at the ball I am about to play: `x` and `z` on the floor of the scene. */
+export function eyesAt(rig: Rig, x: number, z: number): Shot {
+  const pos = new THREE.Vector3(x * 0.94, EYE, Math.min(9.5, z + 0.6));
+  const to = new THREE.Vector3(x * 0.12, 0, -5);
+  const away = Math.hypot(to.x - pos.x, to.z - pos.z);
+  // Wide enough to see both of them, and the glass on either side.
+  const half = Math.atan(5.4 / away);
+  const fov = THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(half) / rig.aspect)), 56, 92);
+  // The middle of their half belongs in the middle of what the interface leaves free.
+  const shift = Math.atan((rig.middle - 0.12) * Math.tan(THREE.MathUtils.degToRad(fov / 2)));
+  const down = Math.atan(EYE / away) + shift;
+  const look = new THREE.Vector3(to.x - pos.x, 0, to.z - pos.z).normalize().multiplyScalar(4);
+  look.y = -Math.tan(down) * 4;
+  return { pos, look: look.add(pos), fov };
 }
 
 /** The camera that chases a goal, with a little shake on hard balls. */
@@ -89,6 +132,8 @@ export class Chaser {
     camera.fov = now.fov;
     // From straight above, the roof and its lights are in the way: cut them off.
     camera.near = steep > 0.5 ? Math.max(0.3, now.pos.y - 5.5) : 0.3;
+    // On a small screen it hangs hundreds of metres up, and still has to see the floor.
+    camera.far = steep > 0.5 ? now.pos.y + 12 : FAR;
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
   }
