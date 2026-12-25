@@ -44,23 +44,35 @@ export function meetMirror(c: Career): Career {
   return { ...c, story: { ...c.story, rivals: { ...c.story.rivals, [MIRROR]: state } } };
 }
 
-/** Sets the date. From here on the match waits until it is played. */
-export function openShowdown(c: Career): Career {
-  if (c.story.showdown) return c;
-  let next = meetMirror(c);
-  // Time has passed since the first rumours, and he has not been sitting still either.
-  const { name } = next.story.rivals![MIRROR]!.member.player;
+/** The two of them as strong as I am and as the people I could bring, this week. */
+function opposition(c: Career): { career: Career; second: SimPlayer } {
   const now = mirrorNow(c);
-  next = withRival(next, MIRROR, { member: { ...now, player: { ...now.player, name } } });
-  const seed = hash(c.seed, c.calendar.count, 541);
-  const rng = new Rng(seed);
-  // His partner is about as good as the best people you could bring.
+  const { name } = c.story.rivals![MIRROR]!.member.player;
+  const career = withRival(c, MIRROR, { member: { ...now, player: { ...now.player, name } } });
   const mates = strongest({ ...mySquad(c), members: mySquad(c).members.filter((m) => m.player.id !== ME) }, 3);
   const mean = (of: (m: Member) => number): number => mates.reduce((t, m) => t + of(m), 0) / mates.length;
   const made = makePlayer({ ...MIRROR_SECOND, rating: Math.round(mean((m) => m.player.rating) * 100) / 100 });
-  const second = shifted(made, (trueLevel(made) - mean((m) => trueLevel(m.player)) - SECOND_GAP) * POINTS_PER_LEVEL);
-  const showdown: Showdown = { rival: MIRROR, seed, second, form: round3(clamp(MOODY * rng.gauss(), -1, 1)), plan: null };
-  return { ...next, story: { ...next.story, showdown } };
+  return { career, second: shifted(made, (trueLevel(made) - mean((m) => trueLevel(m.player)) - SECOND_GAP) * POINTS_PER_LEVEL) };
+}
+
+/** Sets the date. From here on the match waits until it is played. */
+export function openShowdown(c: Career): Career {
+  if (c.story.showdown) return c;
+  // Time has passed since the first rumours, and he has not been sitting still either.
+  const { career, second } = opposition(meetMirror(c));
+  const seed = hash(c.seed, c.calendar.count, 541);
+  const showdown: Showdown = { rival: MIRROR, at: c.calendar.count, seed, second, form: round3(clamp(MOODY * new Rng(seed).gauss(), -1, 1)), plan: null };
+  return { ...career, story: { ...career.story, showdown } };
+}
+
+/** While the match waits he trains as hard as I do, so waiting does not make it easier. */
+export function keepUp(c: Career): Career {
+  const { showdown } = c.story;
+  // A match that has begun stays as it is.
+  if (!showdown || showdown.live || showdown.at === c.calendar.count) return c;
+  const { career, second } = opposition(c);
+  const here = mySquad(c).members.some((m) => m.player.id === showdown.plan?.partner);
+  return { ...career, story: { ...career.story, showdown: { ...showdown, at: c.calendar.count, second, plan: here ? showdown.plan : null } } };
 }
 
 export interface ShowdownView {

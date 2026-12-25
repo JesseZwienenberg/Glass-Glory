@@ -29,7 +29,7 @@ export const MATCH_EVENTS: readonly EventSpec[] = [
     ],
   },
   {
-    id: 'dinner', title: 'Dinner with another team', theme: 'match', needs: ['race'], weight: 4, rest: 40,
+    id: 'dinner', title: 'Dinner with another team', theme: 'match', needs: ['race', 'twoUp'], weight: 4, rest: 40,
     text: 'You play for promotion this week. A team from two divisions up invites you to dinner tonight. "Nothing official. The steak is good."',
     choices: [
       {
@@ -52,7 +52,7 @@ export const MATCH_EVENTS: readonly EventSpec[] = [
   },
   {
     id: 'crisis', title: 'A meeting about the table', theme: 'match', needs: ['drop'], weight: 4, rest: 40,
-    text: 'You are at the bottom. Somebody has put chairs in a circle, which is never a good sign.',
+    text: 'You read the table from the bottom up now. It is quicker. Somebody has put chairs in a circle, which is never a good sign.',
     choices: [
       {
         label: 'Speak first', hint: 'Good words can turn a season. Shaky words as well.',
@@ -73,8 +73,8 @@ export const MATCH_EVENTS: readonly EventSpec[] = [
     ],
   },
   {
-    id: 'thirdSet', title: 'That ball at 9-9', theme: 'match', needs: ['closeLast'], foe: 'anyone', weight: 1.6, rest: 60,
-    text: 'People still talk about the ball at 9-9 last week. You know exactly whether it was in. You are the only one who does.',
+    id: 'thirdSet', title: 'That one ball', theme: 'match', needs: ['closeLast'], foe: 'anyone', weight: 1.6, rest: 60,
+    text: 'People still talk about that one ball in the tiebreak. You know exactly whether it was in. You are the only one who does.',
     choices: [
       {
         label: 'Tell the truth', hint: 'You will sleep well. Your team would rather you slept badly.',
@@ -86,7 +86,7 @@ export const MATCH_EVENTS: readonly EventSpec[] = [
       },
       {
         label: 'Go and train that exact ball', hint: 'Next time you will not need to know.',
-        result: { line: 'Fifty times, 9-9, same corner. Forty-one in.', effects: [learn('glass', 0.5), learn('serve', 0.5), tired(0.12)] },
+        result: { line: 'Fifty times, same ball, same corner. Forty-one in.', effects: [learn('glass', 0.5), learn('serve', 0.5), tired(0.12)] },
       },
     ],
   },
@@ -156,7 +156,7 @@ export const MATCH_EVENTS: readonly EventSpec[] = [
     ],
   },
   {
-    id: 'heat', title: 'Thirty-one in the shade', theme: 'match', needs: ['matchDay', 'hot'], weight: 2.5, rest: 30,
+    id: 'heat', title: '{degrees} in the shade', theme: 'match', needs: ['matchDay', 'hot'], weight: 2.5, rest: 30,
     text: 'The turf is too hot to touch. The balls jump like popcorn. The bar has run out of ice, and of patience.',
     choices: [
       {
@@ -174,7 +174,7 @@ export const MATCH_EVENTS: readonly EventSpec[] = [
     ],
   },
   {
-    id: 'frozen', title: 'The lock is frozen', theme: 'match', needs: ['cold', 'home'], weight: 2, rest: 40,
+    id: 'frozen', title: 'The lock is frozen', theme: 'match', needs: ['frost', 'home'], weight: 8, rest: 40,
     text: 'The gate to the courts is frozen shut. Behind it lies a perfect white court that nobody has walked on.',
     choices: [
       {
@@ -188,6 +188,24 @@ export const MATCH_EVENTS: readonly EventSpec[] = [
       {
         label: 'Snowball fight', hint: 'It is not nothing. Overhead, with feeling.',
         result: { line: 'Best overheads of the year, and somebody lost a glove.', effects: [mood('everybody', 0.14), learn('overhead', 0.3), tired(0.08)] },
+      },
+    ],
+  },
+  {
+    id: 'coldBalls', title: 'Balls that think about it', theme: 'match', needs: ['matchDay', 'cold', 'outdoor'], weight: 2.5, rest: 40,
+    text: 'It is going to be {degrees} degrees, and the balls have stopped bouncing. They land, and then they think about it.',
+    choices: [
+      {
+        label: 'Keep a can under your jumper', hint: 'You will have the only warm balls on court. You will also be hugging a can all day.',
+        result: { line: 'For three games yours are the only balls that come up. You look as if you had a large lunch.', effects: [form('me', 0.25), tired(0.07)] },
+      },
+      {
+        label: 'Train on low balls', hint: 'Bend, bend, and bend again.',
+        result: { line: 'You find muscles that nobody had told you about.', effects: [learn('ground', 0.8), tired(0.14)] },
+      },
+      {
+        label: 'Pea soup for everybody', hint: 'Warm people play for each other. Nobody gets quicker from it.',
+        result: { line: 'The spoon stands up by itself, and after two bowls so does the team.', effects: [mood('everybody', 0.16), club(0.03), form('me', -0.12)] },
       },
     ],
   },

@@ -5,8 +5,8 @@ import type { Career, Effect } from '../career/types.ts';
 import { clamp, round3 } from '../team/squad.ts';
 import { mySquad } from '../career/clubs.ts';
 import { EVENTS } from '../content/events/index.ts';
-import { isRival, regardOf, withRival } from './rivals.ts';
-import { RIVAL_IDS, type Cast, type Change, type EventSpec, type Outcome, type OutcomeRef, type StoryEffect } from './types.ts';
+import { isRival, regardOf, rivalIn, withRival } from './rivals.ts';
+import { RIVAL_IDS, type Cast, type Change, type EventSpec, type Outcome, type OutcomeRef, type RivalId, type StoryEffect } from './types.ts';
 import { attributeOf, changeOf, whoIs } from './words.ts';
 
 /** Name of the fact that remembers how many divisions up a team is going to call from. */
@@ -62,8 +62,8 @@ export function carryOut(c: Career, ref: OutcomeRef, outcome: Outcome): Career {
   const { count, week } = c.calendar;
   let next = applyStory(c, outcome.effects, ref.cast);
   if (outcome.promise) {
-    const mate = ref.cast.mate ? mySquad(c).members.find((m) => m.player.id === ref.cast.mate) : undefined;
-    const open = { ...ref, due: count, round: week, played: mate?.played ?? 0, satOut: mate?.satOut ?? 0 };
+    const about = outcome.promise.check === 'beat' ? rivalIn(c, ref.cast.rival as RivalId) : mySquad(c).members.find((m) => m.player.id === ref.cast.mate);
+    const open = { ...ref, due: count, round: week, played: about?.played ?? 0, satOut: about?.satOut ?? 0 };
     next = { ...next, story: { ...next.story, promises: [...(next.story.promises ?? []), open] } };
   }
   if (outcome.lasting) {
