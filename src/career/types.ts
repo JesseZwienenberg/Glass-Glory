@@ -5,7 +5,7 @@
  */
 import type { Conditions } from '../sim/physics.ts';
 import type { SessionSave } from '../match/session.ts';
-import type { Attribute, Attributes, Style } from '../sim/types.ts';
+import type { Attribute, Attributes, Style, Tactic } from '../sim/types.ts';
 import type { Calls, Candidate, DayResult, Knowledge, LineUp, MatchResult, Side, Squad, SquadNews } from '../team/types.ts';
 
 /** Raise this when an existing field changes meaning. New fields only need a default in the migration. */
@@ -156,9 +156,51 @@ export interface SeasonRecord {
   /** At the end. */
   rating: number;
   attributes: Attributes;
+  /** The tournament at the end of it. Missing when the player did not enter, and in older careers. */
+  cup?: { name: string; partner: Person; reached: CupResult };
 }
 
 export type Outcome = 'promoted' | 'stayed' | 'relegated';
+
+/** The last round somebody played in a tournament, or `won`. */
+export type CupResult = 'quarter' | 'semi' | 'final' | 'won';
+
+/** Two people who entered a tournament together. */
+export interface CupPair {
+  /** Player ids, left and right. The player's own pair may change sides per match. */
+  players: [left: string, right: string];
+  tactic: Tactic;
+}
+
+export interface CupMatch {
+  /** Places in `Tournament.pairs`. */
+  pairs: [number, number];
+  /** Null until it has been played. `winner` is 0 or 1, and sets are in the order of `pairs`. */
+  result: { winner: 0 | 1; sets: [number, number][] } | null;
+}
+
+export const BREATHERS = ['rest', 'watch', 'talk'] as const;
+/** What to do with the hours between two rounds. */
+export type Breather = (typeof BREATHERS)[number];
+
+/** The knock-out weekend, from the draw to the final. */
+export interface Tournament {
+  /** `Calendar.count` of its week. A tournament of another week is over. */
+  week: number;
+  /** Eight pairs, in the order of the draw. */
+  pairs: CupPair[];
+  /** Place of the player's own pair. */
+  mine: number;
+  partner: string;
+  /** Quarter-finals, semi-finals, final. A round is added when the one before it is complete. */
+  rounds: CupMatch[][];
+  /** Tired legs per player id at the start of their next match, 0 to 1. Fresh when missing. */
+  legs: Record<string, number>;
+  /** What the player did before the semi-final and the final. Null when they did nothing. */
+  breathers: (Breather | null)[];
+  /** The player's own match while it is being played, like `DayProgress.live`. */
+  live: SessionSave | null;
+}
 
 /** A better team that wants the player. */
 export interface TeamOffer {
@@ -214,6 +256,8 @@ export interface Career {
   pool: Pool;
   /** Set during `matchDay`. */
   day: DayProgress | null;
+  /** The draw, from entering the tournament until the break. */
+  tournament?: Tournament | null;
   /** Set during `break`. */
   break: Break | null;
   /** 0 is fresh, 1 is empty. Starts the next match with tired legs and makes training less useful. */

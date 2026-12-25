@@ -36,7 +36,7 @@ function opens(key: string, data: unknown): boolean {
     }
     const c = data as Career;
     tableOf(c.pool);
-    if (c.day?.live) new Session(structuredClone(c.day.live));
+    for (const live of [c.day?.live, c.tournament?.live]) if (live) new Session(structuredClone(live));
     return typeof meIn(c).player.name === 'string' && isObject(c.calendar) && Array.isArray(c.matches) && Array.isArray(c.seasons);
   } catch {
     return false;
