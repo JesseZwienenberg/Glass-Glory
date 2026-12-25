@@ -1,14 +1,14 @@
 /** Says in one or two sentences why a choice was good or what it gave away. */
 import { SHOT_SPECS } from '../sim/shots.ts';
 import { facing, partnerOf, teamOf } from '../sim/court.ts';
-import type { Choice } from '../sim/rally.ts';
+import type { Choice, Rally } from '../sim/rally.ts';
 import type { Shot } from '../sim/types.ts';
 import type { PointContext } from '../sim/context.ts';
 import { SHOT_TEXT } from '../data/shots.ts';
 import type { Judgement, Weighed } from './review.ts';
 import type { Names } from './story.ts';
 import { powerOf } from './options.ts';
-import { traitsOf } from './read.ts';
+import { foresee, traitsOf } from './read.ts';
 
 const pct = (v: number): string => `${Math.round(v * 100)}%`;
 const lower = (c: Choice): string => SHOT_TEXT[c.shot].name.toLowerCase();
@@ -54,8 +54,9 @@ const inline = (c: Choice, team: number, n: Names): string => {
 /** Where I went to stand, as a line on the court. */
 const lineOf = (c: Choice): 'net' | 'middle' | 'back' => (Math.abs(c.py) < 4.6 ? 'net' : Math.abs(c.py) < 6.8 ? 'middle' : 'back');
 
-/** The reason behind a judgement. `ctx` is the point as my team knew it. */
-export function explain(j: Judgement, n: Names, ctx: PointContext): string {
+/** The reason behind a judgement. `r` is the moment as my team knew it. */
+export function explain(j: Judgement, n: Names, r: Rally): string {
+  const { ctx } = r;
   const team = teamOf(n.me);
   const a = j.mine;
   const b = j.best;
@@ -98,6 +99,7 @@ export function explain(j: Judgement, n: Names, ctx: PointContext): string {
   const say = (s: string): string => (intro ? intro + s : cap(s)) + end;
 
   if (miss > 0.09) return say(`${intro ? 'from there it' : `this ${lower(a.choice)}`} misses ${pct(a.after.miss)} of the time.`);
+  if (foresee(r, a.choice) === 'expected' && foresee(r, b.choice) !== 'expected' && a.after.comfort - b.after.comfort > 0.03) return say('they were waiting for it there, because you play it a lot.');
   if (a.after.overhead - b.after.overhead > 0.18) {
     const smash = traitsOf(ctx, team, who).find((t) => t.strong && (t.attribute === 'smash' || t.attribute === 'overhead'));
     const weak = a.choice.shot === 'lob' && Math.abs(a.choice.ty) < 7.4;

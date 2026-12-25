@@ -5,9 +5,10 @@ import { previewShot } from '../src/sim/preview.ts';
 import { clampSpot, clampTarget, plainChoice, plainTarget, waysOf, withSpot } from '../src/match/options.ts';
 import { bodiesAfter, perfectFlight } from '../src/sim/preview.ts';
 import { decide } from '../src/sim/policy.ts';
+import { sideOf } from '../src/sim/context.ts';
 import { Rally, newChoice } from '../src/sim/rally.ts';
 import { Contact, KINDS, findContacts } from '../src/sim/contact.ts';
-import { GRID_X, GRID_Y, HARD, coverage, dangerOf, gridDepth, gridX, newField, openSpot, takenBy, theirReach } from '../src/match/read.ts';
+import { GRID_X, GRID_Y, HARD, coverage, dangerOf, foresee, gridDepth, gridX, newField, openSpot, takenBy, theirReach } from '../src/match/read.ts';
 import { QUICK_REVIEW, accuracy, judge, labelFor, luckOf, mySteps } from '../src/match/review.ts';
 import { explain } from '../src/match/explain.ts';
 import { asSeen } from '../src/match/review.ts';
@@ -98,6 +99,30 @@ describe('the decision screen', () => {
     }
   });
 
+  test('says when they are waiting for the ball there', () => {
+    const { r } = [...moments(match)].find((m) => m.r.shots > 0)!;
+    const c = { ...plainChoice(r), tx: 4 };
+    const away = { ...c, tx: -4 };
+    r.aims.fill(1 / 3);
+    expect(foresee(r, c)).toBeNull();
+    // Nothing but this side so far.
+    const side = sideOf(0, c.tx);
+    for (let k = 0; k < 3; k++) r.aims[k] = k === side ? 1 : 0;
+    expect(foresee(r, c)).toBe('expected');
+    expect(foresee(r, away)).toBe('surprise');
+    expect(foresee(r, { ...c, shot: 'serve' })).toBeNull();
+    // It costs me open floor on that side.
+    const lit = (from: number, to: number): number => {
+      const [a, b] = theirReach(r, c, [newField(), newField()]);
+      let n = 0;
+      for (let k = 0; k < a.length; k++) if (gridX(k % GRID_X) > from && gridX(k % GRID_X) < to && Math.max(a[k]!, b[k]!) < 0) n++;
+      return n;
+    };
+    const known = lit(2, 5);
+    r.aims.fill(1 / 3);
+    expect(known).toBeLessThanOrEqual(lit(2, 5));
+  });
+
   test('their zones are the engine\'s own answer', () => {
     const list = Array.from({ length: KINDS + 1 }, () => new Contact());
     let sum = 0;
@@ -170,7 +195,7 @@ describe('the analysis', () => {
   });
 
   test('has something to say about every moment', () => {
-    const text = explain(j, names, asSeen(rewind(match.save.setup, 0, log, step).rally).ctx);
+    const text = explain(j, names, asSeen(rewind(match.save.setup, 0, log, step).rally));
     expect(text).toMatch(/^[A-Z].+\.$/);
     expect(text).not.toMatch(/undefined|NaN/);
     expect(j.mine.value).toBeGreaterThanOrEqual(0);
