@@ -3,7 +3,7 @@ import { Contact, KINDS, Kind, roomScore, rushOf, type ContactKind } from './con
 import { HALF_LENGTH, HALF_WIDTH, facing, netHeight, teamOf } from './court.ts';
 import { bodyAt, type Body, type Spot } from './movement.ts';
 import { WEIGHTS } from './policyWeights.ts';
-import { CAUGHT, type Choice, type Rally } from './rally.ts';
+import { CAUGHT, surpriseOf, type Choice, type Rally } from './rally.ts';
 import { foreseeReply, reply, type Arc } from './reply.ts';
 import { Rng, hash } from './rng.ts';
 import {
@@ -16,6 +16,7 @@ import {
   paceOf,
   spreadFactor,
   spreadOf,
+  swingOf,
   type RiskSpec,
   type ShotSpec,
   type Spread,
@@ -119,7 +120,7 @@ export function estimateIn(c: Contact, tx: number, ty: number, time: number, s: 
  */
 function judge(ctx: PointContext, seat: Seat, team: number, c: Contact, spec: ShotSpec, kind: ContactKind, tx: number, ty: number): number {
   const seats = ctx.seats;
-  const read = seat.skills.read[spec.id]!;
+  const read = seat.skills.read[spec.id]! * surpriseOf(aims, seat.index, tx);
   const first = team === 0 ? 2 : 0;
   foes[0].delay = seats[first]!.legs.reaction * read + CAUGHT * (Math.abs(foes[0].vx) + Math.abs(foes[0].vy));
   foes[1].delay = seats[first + 1]!.legs.reaction * read + CAUGHT * (Math.abs(foes[1].vx) + Math.abs(foes[1].vy));
@@ -177,9 +178,13 @@ function judge(ctx: PointContext, seat: Seat, team: number, c: Contact, spec: Sh
   return v;
 }
 
+/** What the opponents remember of the hitter, for `judge`. */
+let aims: ArrayLike<number> = new Float64Array(12);
+
 /** Puts the opponents where the hitter will see them at the moment of contact. */
 function foresee(r: Rally, team: number, t: number): void {
   const first = team === 0 ? 2 : 0;
+  aims = r.aims;
   for (let k = 0; k < 2; k++) {
     const i = first + k;
     const legs = r.ctx.seats[i]!.legs;
@@ -199,7 +204,7 @@ export function estimate(r: Rally, ch: Choice): number {
   const c = r.contacts[ch.contact]!;
   foresee(r, team, c.t);
   const spec = SHOT_SPECS[ch.shot];
-  const risk = RISK_SPECS[ch.risk];
+  const risk = swingOf(ch);
   const time = flightTime(c, spec, risk, paceOf(seat.skills, c, spec, risk), ch.tx, ch.ty);
   spreadOf(spreadFactor(seat.skills, c, spec, risk, seat.strain), spread);
   estimateIn(c, ch.tx, ch.ty, time, spread);
@@ -259,6 +264,7 @@ export function decide(r: Rally, out: Choice, habit: Habit | null = null): Choic
   const team = teamOf(r.hitter);
   out.px = NaN;
   out.py = NaN;
+  out.power = undefined;
   rng.reseed(hash(r.seed, r.strokes, 2));
   if (r.contacts[Kind.Serve]!.ok) return decideServe(r, seat, team, out, habit?.risk);
 

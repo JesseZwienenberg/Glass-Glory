@@ -3,7 +3,7 @@ import { Kind, OVERHEAD_FROM, type Contact, type ContactKind } from '../sim/cont
 import { SERVICE_LINE, facing, teamOf } from '../sim/court.ts';
 import { lineAfter, lineDepth, spotX } from '../sim/formation.ts';
 import type { Choice, Rally } from '../sim/rally.ts';
-import { RISK_SPECS, SERVE_TARGETS, SHOT_SPECS, flightTime, legalShots, paceOf } from '../sim/shots.ts';
+import { SERVE_TARGETS, SHOT_SPECS, flightTime, legalShots, paceOf, swingOf } from '../sim/shots.ts';
 import type { Shot } from '../sim/types.ts';
 
 export interface Blocked {
@@ -78,7 +78,7 @@ export function flightTimeOf(r: Rally, ch: Choice): number {
   const seat = r.ctx.seats[r.hitter]!;
   const c = r.contacts[ch.contact]!;
   const spec = SHOT_SPECS[ch.shot];
-  const risk = RISK_SPECS[ch.risk];
+  const risk = swingOf(ch);
   return flightTime(c, spec, risk, paceOf(seat.skills, c, spec, risk), ch.tx, ch.ty);
 }
 

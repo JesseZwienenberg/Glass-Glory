@@ -1,4 +1,4 @@
-import { zoneOf, type PointContext } from './context.ts';
+import { sideOf, zoneOf, type PointContext } from './context.ts';
 import { Contact, KINDS, Kind, findContacts, standAt, type ContactKind } from './contact.ts';
 import { facing, partnerOf, teamOf, type Team } from './court.ts';
 import { BACK, MID, NET, coverSpot, lineAfter, lineDepth, spotX } from './formation.ts';
@@ -6,7 +6,6 @@ import { bodyAt, type Body, type Legs, type Spot } from './movement.ts';
 import { End, Flight, losesPoint, simulate, type EndKind, type Launch } from './physics.ts';
 import { Rng, hash } from './rng.ts';
 import {
-  RISK_SPECS,
   SHOT_SPECS,
   flightTime,
   gauge,
@@ -16,6 +15,7 @@ import {
   solveLaunch,
   spreadFactor,
   spreadOf,
+  swingOf,
   type ShotSpec,
   type Spread,
 } from './shots.ts';
@@ -26,6 +26,8 @@ export interface Choice {
   contact: ContactKind;
   shot: Shot;
   risk: Risk;
+  /** How hard to swing, from -1 (soft) to 1 (full). Takes the place of `risk` when it is given. */
+  power?: number | undefined;
   tx: number;
   ty: number;
   /** Where the hitter recovers to. NaN lets the player use their own judgement. */
@@ -33,7 +35,7 @@ export interface Choice {
   py: number;
 }
 
-export const newChoice = (): Choice => ({ contact: 2, shot: 'ground', risk: 'normal', tx: 0, ty: 0, px: NaN, py: NaN });
+export const newChoice = (): Choice => ({ contact: 2, shot: 'ground', risk: 'normal', power: undefined, tx: 0, ty: 0, px: NaN, py: NaN });
 
 export type Reason =
   | 'net'
@@ -102,12 +104,20 @@ export function advance(b: Body, legs: Legs, time: number): void {
  * Seconds before player `i` can react to a shot by `hitter`. A smash is hard to read; a high lob
  * gives everybody time. A pair that sends every ball to one opponent knows whose answer to watch.
  */
-export function readDelay(ctx: PointContext, i: number, b: Body, hitter: number, spec: ShotSpec): number {
+export function readDelay(ctx: PointContext, i: number, b: Body, hitter: number, spec: ShotSpec, surprise = 1): number {
   const seat = ctx.seats[i]!;
   const watched = ctx.target[teamOf(i)] === hitter ? 0.92 : 1;
-  const react = seat.legs.reaction * ctx.seats[hitter]!.skills.read[spec.id]! * watched;
+  const react = seat.legs.reaction * ctx.seats[hitter]!.skills.read[spec.id]! * watched * surprise;
   return Math.max(b.delay, react) + CAUGHT * Math.hypot(b.vx, b.vy);
 }
+
+const EXPECT = 0.45;
+/**
+ * How a ball towards `tx` surprises the opponents: 1 is what they expect of a player who mixes it
+ * up, less is a ball where this player always goes. A quarter faster is about 6 hundredths.
+ */
+export const surpriseOf = (aims: ArrayLike<number>, hitter: number, tx: number): number =>
+  1 - EXPECT * (aims[3 * hitter + sideOf(teamOf(hitter), tx)]! - 1 / 3);
 
 /**
  * Extra seconds per m/s for somebody who is still running when the opponents hit. Players stop and
@@ -160,6 +170,13 @@ export class Rally {
   reason: Reason = 'winner';
   /** Metres run by each player in this point. */
   readonly run = new Float64Array(4);
+  /**
+   * Where each player's last balls went, as the opponents remember it: shares of left, middle and
+   * right, three numbers per player. A ball where they expect it is read early, a surprise late.
+   */
+  readonly aims = new Float64Array(12);
+  /** Strokes by each player in this point, faults included. */
+  readonly hits = new Int32Array(4);
   /** Per team: balls played from the back, and how many of those were lobs. */
   readonly fromBack = new Float64Array(2);
   readonly lobsFromBack = new Float64Array(2);
@@ -188,10 +205,12 @@ export class Rally {
     this.time = 0;
     this.winner = -1;
     this.run.fill(0);
+    this.hits.fill(0);
     this.fromBack.fill(0);
     this.lobsFromBack.fill(0);
     this.lastZone.fill(-1);
     this.wish.fill(NaN);
+    for (const team of [0, 1] as const) for (let k = 0; k < 6; k++) this.aims[6 * (1 - team) + k] = this.ctx.memory[team].aims[k]!;
     if (this.history) this.history = [];
     this.setUp();
     return this;
@@ -213,8 +232,10 @@ export class Rally {
     for (let i = 0; i < 4; i++) {
       copyBody(this.bodies[i]!, o.bodies[i]!);
       this.run[i] = o.run[i]!;
+      this.hits[i] = o.hits[i]!;
     }
     this.wish.set(o.wish);
+    this.aims.set(o.aims);
     for (let k = 0; k <= KINDS; k++) {
       if (o.contacts[k]!.ok) this.contacts[k]!.copy(o.contacts[k]!);
       else this.contacts[k]!.ok = false;
@@ -310,7 +331,7 @@ export class Rally {
     const strokeSeed = hash(this.seed, this.strokes, 1);
     rng.reseed(strokeSeed);
     const spec = SHOT_SPECS[ch.shot];
-    const risk = RISK_SPECS[ch.risk];
+    const risk = swingOf(ch);
     const time = flightTime(c, spec, risk, paceOf(seat.skills, c, spec, risk), ch.tx, ch.ty);
     solveLaunch(ctx.physics, seat.skills, c, spec, time, ch.tx, ch.ty, launch);
     spreadOf(spreadFactor(seat.skills, c, spec, risk, seat.strain), spread);
@@ -322,6 +343,7 @@ export class Rally {
     if (serving) serveBox.side = (-dir * (this.fromRight ? 1 : -1)) as 1 | -1;
     simulate(flight, ctx.physics, team, launch, rng, serving ? serveBox : null);
     this.strokes++;
+    this.hits[h]!++;
     if (this.history) this.remember(ch, c, flightSeed, serving ? serveBox.side : 0);
 
     if (serving) {
@@ -399,6 +421,18 @@ export class Rally {
     }
   }
 
+  /** The receiving pair remembers which side this ball went to. Sharp eyes need about four balls. */
+  private notice(team: Team, tx: number): void {
+    const { seats } = this.ctx;
+    const eye = (seats[team * 2]!.player.attributes.anticipation + seats[team * 2 + 1]!.player.attributes.anticipation) / 2;
+    const rate = 0.1 + 0.0014 * eye;
+    const side = sideOf(1 - team, tx);
+    for (let k = 0; k < 3; k++) {
+      const at = 3 * this.hitter + k;
+      this.aims[at] = this.aims[at]! + ((k === side ? 1 : 0) - this.aims[at]!) * rate;
+    }
+  }
+
   private receive(team: Team, ch: Choice): void {
     const { ctx, bodies } = this;
     const { seats } = ctx;
@@ -407,8 +441,9 @@ export class Rally {
     const serve = ch.shot === 'serve';
     for (const i of [a, b]) {
       const body = bodies[i]!;
-      body.delay = readDelay(ctx, i, body, this.hitter, SHOT_SPECS[ch.shot]);
+      body.delay = readDelay(ctx, i, body, this.hitter, SHOT_SPECS[ch.shot], serve ? 1 : surpriseOf(this.aims, this.hitter, ch.tx));
     }
+    if (!serve) this.notice(team, ch.tx);
 
     if (flight.end === End.Out) {
       // Heading for the glass without a bounce. Good readers let it go.

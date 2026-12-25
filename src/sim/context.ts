@@ -52,16 +52,21 @@ export interface Memory {
   zones: number[];
   /** 0 is a stranger, 1 is an open book. Per opponent. */
   known: [number, number];
+  /** Shares of left, middle and right in the last balls of each opponent, three numbers each. */
+  aims: number[];
 }
 
 export const ZONES = 6;
 /** Zone of a target: left, middle or right, first for drives and then for lobs. */
-export function zoneOf(team: number, tx: number, lob: boolean): number {
+export const zoneOf = (team: number, tx: number, lob: boolean): number => sideOf(team, tx) + (lob ? 3 : 0);
+
+/** Left (0), middle (1) or right (2) of the other half, seen by the team that hits. */
+export function sideOf(team: number, tx: number): 0 | 1 | 2 {
   const across = tx * facing(team);
-  return (across < -1.6 ? 0 : across > 1.6 ? 2 : 1) + (lob ? 3 : 0);
+  return across < -1.6 ? 0 : across > 1.6 ? 2 : 1;
 }
 
-export const newMemory = (): Memory => ({ lobRate: 0.35, zones: new Array<number>(ZONES).fill(0), known: [0, 0] });
+export const newMemory = (): Memory => ({ lobRate: 0.35, zones: new Array<number>(ZONES).fill(0), known: [0, 0], aims: new Array<number>(6).fill(1 / 3) });
 
 /** Everything that stays the same during one point. */
 export interface PointContext {

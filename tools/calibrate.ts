@@ -9,6 +9,7 @@
  */
 import { writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { plainChoice } from '../src/match/options.ts';
 import { botChoice, type Bot } from '../src/sim/bots.ts';
 import { matchChance } from '../src/sim/markov.ts';
 import { Match, autoMatch, type MatchSetup } from '../src/sim/match.ts';
@@ -20,8 +21,11 @@ import { listOptions, search } from '../src/sim/rollout.ts';
 import { ATTRIBUTES, RISKS, SHOTS, STYLES, TACTICS, type Attribute, type Side, type SimPair, type Style, type Tactic } from '../src/sim/types.ts';
 import { parallel, serve } from './pool.ts';
 
+/** The engine's bots, and somebody who presses Play on whatever the screen starts with. */
+type Hand = Bot | 'default';
+
 type Job =
-  | { kind: 'match'; seed: number; n: number; rating: number; gap: number; bot: Bot; every: boolean; style?: Style; boost?: Attribute; spot?: Spot }
+  | { kind: 'match'; seed: number; n: number; rating: number; gap: number; bot: Hand; every: boolean; style?: Style; boost?: Attribute; spot?: Spot }
   | { kind: 'best'; seed: number; n: number };
 
 /** A pair with a plan, in the kind of match the plan is or is not made for. */
@@ -64,6 +68,14 @@ const newTally = (): Tally => ({
   positions: 0,
   ms: 0,
 });
+
+const HABITS: readonly (readonly [Hand, string])[] = [
+  ['alwaysLob', 'Always lob'],
+  ['alwaysSmash', 'Always smash'],
+  ['alwaysBold', 'Always bold'],
+  ['alwaysSafe', 'Always safe'],
+  ['default', 'Always the choice the screen starts with'],
+];
 
 /** Two invented players whose ratings average out exactly on `rating`. */
 function invented(rng: Rng, rating: number, style?: Style): SimPair {
@@ -119,8 +131,8 @@ function run(job: Job): Tally {
   return t;
 }
 
-function playMatch(setup: MatchSetup, bot: Bot, every: boolean, seat: number, t: Tally): void {
-  const m = new Match(setup);
+function playMatch(setup: MatchSetup, bot: Hand, every: boolean, seat: number, t: Tally): void {
+  const m = new Match({ ...setup, me: seat });
   let luck = 0;
   while (!m.over) {
     const plan = m.plan();
@@ -129,7 +141,7 @@ function playMatch(setup: MatchSetup, bot: Bot, every: boolean, seat: number, t:
     else {
       r = m.startPoint(plan);
       const ch = newChoice();
-      while (!r.over) r.play(r.hitter === seat ? botChoice(bot, r) : decide(r, ch));
+      while (!r.over) r.play(r.hitter !== seat ? decide(r, ch) : bot === 'default' ? plainChoice(r) : botChoice(bot, r));
       m.finishPoint();
     }
     const won = r.winner === 0 ? 1 : 0;
@@ -310,18 +322,18 @@ const SECTIONS: Section[] = [
   {
     id: 'habits',
     title: 'One-trick players',
-    note: 'The same seat plays every point of the match with one habit. Winning more than 53% would mean the habit beats normal play.',
-    jobs: (['alwaysLob', 'alwaysSmash', 'alwaysBold', 'alwaysSafe'] as const).map((bot) => ({
+    note: 'The same seat plays every point of the match with one habit. Winning more than 53% would mean the habit beats normal play. The last row takes the easiest ball and plays the plain shot deep through the middle, every time.',
+    jobs: HABITS.map(([bot]) => ({
       label: bot,
       job: match({ bot, every: true }),
       n: 800,
       batch: 50,
     })),
     report: (get) =>
-      (['alwaysLob', 'alwaysSmash', 'alwaysBold', 'alwaysSafe'] as const).map((bot) => {
+      HABITS.map(([bot, what]) => {
         const t = get(bot);
         return {
-          what: { alwaysLob: 'Always lob', alwaysSmash: 'Always smash', alwaysBold: 'Always bold', alwaysSafe: 'Always safe' }[bot],
+          what,
           target: 'at most 53%',
           measured: `${pct(matchRate(t))} ± ${pct(matchError(t))}`,
           ok: matchRate(t) <= 0.53,
