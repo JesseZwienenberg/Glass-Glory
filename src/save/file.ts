@@ -7,6 +7,7 @@ import type { Entry } from '../app/store.ts';
 import { meIn } from '../career/clubs.ts';
 import { tableOf } from '../career/league.ts';
 import type { Career } from '../career/types.ts';
+import type { Book } from '../puzzles/types.ts';
 import { Session, type SessionSave } from '../match/session.ts';
 
 const GAME = 'glass-and-glory';
@@ -15,8 +16,8 @@ const FORMAT = 1;
 
 export type Saves = Record<string, Entry>;
 
-/** What a file may hold: the match on the front page and the three careers. All of them, or just one. */
-const KNOWN = /^(match|career-[1-3])$/;
+/** What a file may hold: the match on the front page, the puzzles and the three careers. All of them, or just one. */
+const KNOWN = /^(match|puzzles|career-[1-3])$/;
 
 export type Broken = 'newer' | 'damaged';
 export type Problem = Broken | 'notOurs';
@@ -43,11 +44,14 @@ function mended(m: SessionSave): SessionSave | null {
   return isObject(m) && m.open && runs(again) ? again : null;
 }
 
+type Place = (c: Career) => { live?: SessionSave | null } | null | undefined;
 /** Every place in a career that holds a running match. A new place has to be added here. */
-const LIVES: readonly ((c: Career) => { live?: SessionSave | null } | null | undefined)[] = [(c) => c.day, (c) => c.tournament, (c) => c.story?.showdown];
+const RUNNING: readonly Place[] = [(c) => c.day, (c) => c.tournament, (c) => c.story?.showdown];
+/** The same, and the last match, which is only kept to look at. */
+const LIVES: readonly Place[] = [...RUNNING, (c) => c.desk?.mine];
 
 /** How many matches of a career are being played now. */
-export const running = (c: Career): number => LIVES.filter((at) => at(c)?.live).length;
+export const running = (c: Career): number => RUNNING.filter((at) => at(c)?.live).length;
 
 /** The save with what is wrong in a running match taken out, or null when it cannot be used. Changes `data`. */
 function checked(key: string, data: unknown): unknown {
@@ -55,6 +59,10 @@ function checked(key: string, data: unknown): unknown {
     const f = data as { title: unknown; save: SessionSave; judgements: unknown };
     const save = mended(f.save);
     return save && typeof f.title === 'string' && Array.isArray(f.judgements) ? { ...f, save } : null;
+  }
+  if (kindOf(key) === 'puzzles') {
+    const b = data as Book;
+    return Number.isFinite(b.rating) && isObject(b.days) && isObject(b.done) && Array.isArray(b.mistakes) ? b : null;
   }
   const c = data as Career;
   tableOf(c.pool);

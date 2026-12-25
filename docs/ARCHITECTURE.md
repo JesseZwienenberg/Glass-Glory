@@ -15,6 +15,7 @@ Each layer only knows the ones above it.
 | `src/audio` | All sound, made with Web Audio | know why something sounds |
 | `src/app` | Which screen is open, leading a match, saving, settings, workers, new versions | draw |
 | `src/save` | The three careers, and saves as a file | know how a career works |
+| `src/puzzles` | Find the best shot: the set, the rating, the answers (`docs/PUZZLES.md`) | know about screens |
 | `src/players` | Where people come from (`docs/REAL_PLAYERS.md`) | decide who is needed |
 | `src/offline` | The offline copy, a script of its own | import anything |
 | `src/ui` | The interface, in Preact; the career in `src/ui/career` | calculate anything about padel |
@@ -49,6 +50,9 @@ Saved in IndexedDB by `src/app/store.ts` as `{ version, at, data }` under a key 
 - **`career.desk`** (`src/career/desk.ts`) is what the screens still have to show or finish: the page to read (`page`), the news of the week, the line-up being made, the study of the running match, how far you are in the break. It is saved, so the game opens where it was put away. The logic never looks at it. A new field is optional and needs no migration.
 - **`Career.tsx` picks the screen** from `desk.page`, then from the phase: `Week` and the tabs in `tabs.tsx`, `LineUp`, `Day` with `Bench`, `Cup`, `Break`. `Special.tsx` is the match against The Mirror, `Read.tsx` has all pages to read, `people.tsx` the slips about somebody, `parts.tsx` and `words.ts` what they share.
 - **Your own match** starts in `walkOn`: it is kept in the place that `LIVES` names, and the result is booked with "Go on" under the analysis.
+- **The last own match** stays in `desk.mine` with its analysis; `lookBack` opens it again and books nothing.
+- **First names** come from `shortIn` or `callNames`, with everybody who is on that screen, so two people with one name stay apart.
+- **A quick second tap** on a button that has just appeared is ignored (`src/app/taps.ts`). A script that taps has to wait half a second between two screens.
 - **A team-mate's match** is a `BenchMatch` (`src/team/watch.ts`) with only its shouts saved. `highlightsFrom` finds the points worth seeing, `filmOf` (`src/app/highlights.ts`) turns one into a `Film`.
 - **Engine work that takes a while** (other courts, estimates for the line-up) runs in a worker through `src/app/backstage.ts`.
 - **A place for rackets**: the choice belongs on the plan above the match, in `LineUp`, `Cup` and `Special`; what you own fits in the tab "You".

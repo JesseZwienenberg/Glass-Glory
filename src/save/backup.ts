@@ -1,11 +1,12 @@
 /** Everything on the phone in one file, and back again. */
 import { getEntry, putEntry } from '../app/store.ts';
 import type { MatchFile } from '../app/state.ts';
+import type { Book } from '../puzzles/types.ts';
 import { scoreText } from '../sim/score.ts';
 import { SLOTS, careersIn, slotKey } from './careers.ts';
 import { pack, renew, type Saves } from './file.ts';
 
-const KEYS = ['match', ...SLOTS.map(slotKey)];
+const KEYS = ['match', 'puzzles', ...SLOTS.map(slotKey)];
 
 /** All saves on this phone, or null when there are none. */
 export async function backup(): Promise<string | null> {
@@ -34,6 +35,7 @@ export function contents(saves: Saves): string[] {
     const games = score.winner === null ? `${score.games[0]}-${score.games[1]}` : '';
     out.push(`${f.title}, ${[scoreText(score), games].filter(Boolean).join(' ')}`);
   }
+  if (saves.puzzles) out.push(`Puzzle rating ${(saves.puzzles.data as Book).rating}`);
   for (const { card } of careersIn(saves)) out.push(`${card.name} at ${card.club}, year ${card.year}, rating ${card.rating.toFixed(2)}`);
   return out;
 }

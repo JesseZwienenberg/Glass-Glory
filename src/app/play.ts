@@ -47,8 +47,10 @@ export interface Hooks {
   changed: () => void;
   /** After a key point, so the analysis can start. */
   played: (key: number) => void;
-  /** The match, or the one point of a second try, is over. */
+  /** The match, or the one point of a second try or a puzzle, is over. */
   done: (won: boolean) => void;
+  /** The answer to a puzzle. */
+  answered?: (choice: Choice) => void;
 }
 
 const ours = [newField(), newField()] as const;
@@ -72,6 +74,13 @@ export interface Lesson {
   better: Choice;
   /** It was my own choice, and it was fine. */
   fine: boolean;
+}
+
+/** One ball to think about: after my answer the engine plays the point to its end. */
+export interface Quiz {
+  title: string;
+  /** What to know about myself before I choose. */
+  about: string;
 }
 
 export class Play {
@@ -99,8 +108,11 @@ export class Play {
   readonly session: Session;
   private readonly director: Director;
   private readonly hooks: Hooks;
-  /** A second try from the analysis: one point, nothing is saved. */
+  /** One point and nothing is saved: a second try from the analysis, or a puzzle. */
   readonly practice: boolean;
+  readonly quiz: Quiz | null;
+  /** The answer to a puzzle has been given, so the rest may be skipped. */
+  readonly given = signal(false);
   private movedTarget = false;
   private movedSpot = false;
   private spot: [number, number] = [0, 0];
@@ -116,16 +128,17 @@ export class Play {
   /** What the last montages were about, so they don't repeat themselves. */
   private readonly told: string[] = [];
 
-  constructor(session: Session, names: readonly string[], director: Director, hooks: Hooks, lesson: Lesson | null = null) {
+  constructor(session: Session, names: readonly string[], director: Director, hooks: Hooks, lesson: Lesson | null = null, quiz: Quiz | null = null) {
     this.session = session;
     this.director = director;
     this.hooks = hooks;
-    this.practice = lesson !== null;
+    this.practice = lesson !== null || quiz !== null;
+    this.quiz = quiz;
     this.lesson = lesson;
     this.names = { me: session.me, names };
     this.score.value = cloneScore(session.score);
     this.server.value = session.over ? 0 : currentServer(session.score);
-    this.coach.value = lesson || session.save.hintUsed ? 'used' : 'ready';
+    this.coach.value = this.practice || session.save.hintUsed ? 'used' : 'ready';
     this.bars.value = session.save.swings.map((s) => ({ ours: s.winner === teamOf(session.me), key: s.key }));
     director.on.freeze = () => this.decide();
     director.on.over = () => this.ending();
@@ -143,7 +156,8 @@ export class Play {
       this.announce();
       this.stakes.value = this.stakes.peek();
       const film = this.session.film!;
-      this.watch(film, Math.max(0, (film.strokes.at(-1)?.at ?? 0) - 0.4));
+      // Somebody who comes in halfway needs a ball more to see what is going on.
+      this.watch(film, Math.max(0, (film.strokes.at(this.quiz ? -2 : -1)?.at ?? 0) - 0.4));
     } else this.between();
   }
 
@@ -167,7 +181,7 @@ export class Play {
 
   /** A tap skips whatever is only there to look at, but never the point itself. */
   tap(): void {
-    if (this.phase.value === 'montage' || this.phase.value === 'ending') this.goOn();
+    if (this.phase.value === 'montage' || this.phase.value === 'ending' || this.given.value) this.goOn();
   }
 
   private goOn(): void {
@@ -342,7 +356,7 @@ export class Play {
       this.phase.value = 'shot';
       this.hint.value = lesson
         ? `${lesson.fine ? 'What you played' : 'The better choice'}: ${lower(describe(choice, teamOf(s.me), this.names))}. Play it, or try your own.`
-        : choice.shot === 'serve' || this.practice ? '' : this.teach();
+        : choice.shot === 'serve' || (this.practice && !this.quiz) ? '' : this.teach();
     });
     this.consider(choice);
   }
@@ -524,6 +538,11 @@ export class Play {
       const { choice } = this.decision.peek()!;
       this.director.target = { x: choice.tx, y: choice.ty, stroke: s.film!.strokes.length };
       s.play(choice, this.director.t);
+      if (this.quiz) {
+        s.rest();
+        this.given.value = true;
+        this.hooks.answered?.(choice);
+      }
     } else return;
     this.decision.value = null;
     this.hint.value = '';

@@ -109,10 +109,22 @@ One line each: what was chosen, and why.
 - **The green light is blurred, and Anticipation sharpens it**: seen sharply it was the answer to every question, worth more than a strong bot. Now it gives a direction, and reading the game becomes something you can train.
 - **The analysis also tries every shot at the place where they are least at ease**: with only the usual targets it missed 9 points of chance per decision and praised choices that were not the best.
 - **A mistake now gives away a fifth of the point, a blunder a third**: against a better best choice the old margins called half of all ordinary shots a blunder.
-- **The chances on the start screen come from sixty matches played in the background**: the ratings alone were off by up to 17 points, because styles suit each other or don't.
+- **The chances on the start screen come from 200 matches played in the background**: the ratings alone were off by up to 17 points, because styles suit each other or don't. Against 1,200 matches for each of the 32 combinations, sixty matches held the real chance 70% of the time and 200 hold it 91%, with a range of the same ten points.
 - **You play your own match first, then watch the others from the bench**: you came to play, and the two other matches then decide a day in which you already did your part.
 - **The line-up starts from the last one, and the first time from the ratings**: a start that is not advice, so the puzzle stays yours.
 - **The screens keep what is still to be read in the career itself** (`desk`): a phone that rings halfway a report must not cost you the report.
 - **A result counts when you leave the analysis with "Go on"**: closing the game right after the last point loses nothing, and nothing is booked twice.
 - **A career that went on in another window sends you to the front page**: the newest state is one tap away, and nothing is lost quietly.
 - **No tab bar on match day and in the tournament**: those have one next step, and nothing should lead away from it.
+- **A puzzle is solved on the decision screen of the match, not by picking one of four answers**: it trains exactly what a match asks, and nothing on the screen gives the answer away.
+- **The green light stays on in a puzzle, but a puzzle that it solves by itself is dropped**: without the light a puzzle would train another screen than the match.
+- **A reason has to explain at least half of what was lost**: with a loss of 44, "it misses 12% of the time" is true and still not why.
+- **A puzzle is about an idea, not about the exact spot**: a step to the side still counts, so a thumb never decides.
+- **In a puzzle everybody knows everybody, and you are somebody else every time**: the header says what you are good at, because that changes what is right.
+- **The puzzle rating starts at 1000 and goes up, unlike the padel rating**: two ratings that look alike would be mixed up.
+- **A wrong answer does not show the right one until you ask**: finding it the second time teaches more than reading it.
+- **Your own mistakes come back three per match at most, and leave when you put them right**: more would be homework.
+- **A quick second tap in the same place only counts on the same button** (`src/app/taps.ts`): the main button never moves, so a double tap would confirm a line-up or turn down an offer that nobody has seen.
+- **Scouting stands under their names in the line-up, at most two lines each**: that is where the puzzle is solved, and the rest is one tap away.
+- **A team that wants you lets you train with them once**: you see enough of the squad to choose, and still not everything.
+- **The last own match stays with its analysis until the next one**: older ones would make the save grow for years.

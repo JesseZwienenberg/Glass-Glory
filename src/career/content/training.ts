@@ -25,17 +25,17 @@ export const SESSION_SPECS: Record<Session, SessionSpec> = {
     after: ['Nobody missed. That was the problem.', 'You counted to fifty eleven times.'],
   },
   reading: {
-    label: 'Video evening', group: 'head', about: 'Watch, pause, guess where it goes. Anticipation.', load: 0.03,
+    label: 'Video evening', group: 'head', about: 'Watch, pause, guess where it goes. Reading: you see sharper where they are open.', load: 0.03,
     trains: [['anticipation', 1], ['touch', 0.15]],
     after: ['Pause. Guess. Wrong. Pause. Guess. Right.', 'You now see the lob coming on television too.'],
   },
   nerves: {
-    label: 'Pressure games', group: 'head', about: 'Every point is match point, and the loser buys drinks. Composure.', load: 0.08,
+    label: 'Pressure games', group: 'head', about: 'Every point is match point, and the loser buys drinks. Nerves.', load: 0.08,
     trains: [['composure', 1], ['serve', 0.2]],
     after: ['It cost you four drinks and taught you something.', 'Your hands stayed quiet at 9-9. Mostly.'],
   },
   volley: {
-    label: 'Volleys', group: 'net', about: 'Two metres from the net, no time to think. Net play.', load: 0.14,
+    label: 'Volleys', group: 'net', about: 'Two metres from the net, no time to think.', load: 0.14,
     trains: [['net', 1], ['anticipation', 0.2]],
     after: ['Three hundred volleys and one bruise.', 'You stopped swinging and started blocking.'],
   },
