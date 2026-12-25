@@ -37,14 +37,16 @@ All plain JSON. `NaN` (the engine's "go where you normally go") is stored as `nu
 - `PointLog`: one key point as the state before it plus a list of steps. `rewind(setup, me, log, i)` rebuilds the rally before step `i`. It throws when the engine has changed too much; callers must catch that.
 - `Judgement`: my choice and the best one, each with its value and what followed, the loss, its uncertainty, the label.
 
-Saved in IndexedDB by `src/app/store.ts` as `{ version, at, data }` under a key (`match`, `settings`, `career-1` to `career-3`). **To change a saved format, add a step in `src/app/migrate.ts`.** A new optional field needs no step. A `SessionSave` is in `match` and in a career's `day.live` and `tournament.live`, so changing it takes a step for both.
+Saved in IndexedDB by `src/app/store.ts` as `{ version, at, data }` under a key (`match`, `settings`, `career-1` to `career-3`). **To change a saved format, add a step in `src/app/migrate.ts`.** A new optional field needs no step. A `SessionSave` is in `match` and in every place of a career in `LIVES` (`src/save/file.ts`), so changing it takes a step for both.
+
+**The game can be open twice**, for example installed and in a tab. Every write looks first, in the same step, whether the entry is still the one this window last read or wrote. If not, `put` writes nothing and answers `elsewhere`: open it again and tell the player. `get` and `openCareer` make an entry yours, `getEntry` and `viewSlots` do not. `putEntry` writes over anything, so only after the player said so. When the game comes back into view, `lookAgain` in `state.ts` checks before the next decision; a career screen has to do the same with `wentOnElsewhere(slotKey(slot))`.
 
 ## Careers and files
 
-- `src/save/careers.ts` holds three careers. `viewSlots()` says what each slot shows: `empty`, `ready` with a card, or `newer` or `damaged`, which must never be overwritten without asking. `openCareer(slot)`, `keepCareer(slot, career)` after every step, `removeCareer(slot)`.
+- `src/save/careers.ts` holds three careers. `viewSlots()` says what each slot shows: `empty`, `ready` with a card, or `newer` or `damaged`, which must never be overwritten without asking. `openCareer(slot)`, `keepCareer(slot, career)` after every step (look at the answer, see above), `removeCareer(slot)`, also before another career goes into a slot that is in use. A running match that can no longer be opened starts again, and the rest of the career stays: the slot then says `restarted`.
 - A file is any selection of the entries on the phone as JSON (`src/save/file.ts`). `unpack` opens every save in it before it says yes, and an old file goes through the same migrations as an old save. `careerToFile(slot)` makes a file with one career; `careersIn(saves)` gives the careers in a file, for any slot.
 - The settings on the front page save and load everything at once (`src/save/backup.ts`). Settings stay out of the file: they belong to the phone.
-- `unsaved` in `store.ts` is true when the phone refuses to save. The settings say so.
+- `unsaved` in `store.ts` is true when the phone refuses to save. The front page, the match and the settings say so.
 
 ## Offline and new versions
 

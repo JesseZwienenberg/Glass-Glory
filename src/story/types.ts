@@ -222,7 +222,7 @@ export interface Showdown {
   /** Null until it is confirmed. */
   plan: { partner: string; side: Side; tactic: Tactic; target?: 0 | 1 } | null;
   /** The match while it is being played, written by the screen. */
-  live?: SessionSave;
+  live?: SessionSave | null;
 }
 
 /** Something to tell the player when they come back to the week screen. */

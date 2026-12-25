@@ -10,6 +10,8 @@ export interface Entry {
   /** When it was written, in milliseconds. */
   at: number;
   data: unknown;
+  /** Different for every write. Older saves do not have it. */
+  id?: string;
 }
 
 let db: Promise<IDBDatabase | null> | null = null;
@@ -44,15 +46,17 @@ function open(): Promise<IDBDatabase | null> {
 }
 
 type Outcome<T> = { ok: true; value: T } | { ok: false };
+/** Asks what it needs, and returns how to read the answer once everything is done. */
+type Work<T> = (s: IDBObjectStore) => () => T;
 
-async function once<T>(mode: IDBTransactionMode, work: (s: IDBObjectStore) => IDBRequest<T>): Promise<Outcome<T>> {
+async function once<T>(mode: IDBTransactionMode, work: Work<T>): Promise<Outcome<T>> {
   const d = await open();
   if (!d) return { ok: false };
   return new Promise((done) => {
     try {
       const tx = d.transaction(SHELF, mode);
-      const ask = work(tx.objectStore(SHELF));
-      tx.oncomplete = () => done({ ok: true, value: ask.result });
+      const answer = work(tx.objectStore(SHELF));
+      tx.oncomplete = () => done({ ok: true, value: answer() });
       tx.onerror = tx.onabort = () => done({ ok: false });
     } catch {
       done({ ok: false });
@@ -60,7 +64,7 @@ async function once<T>(mode: IDBTransactionMode, work: (s: IDBObjectStore) => ID
   });
 }
 
-async function run<T>(mode: IDBTransactionMode, work: (s: IDBObjectStore) => IDBRequest<T>): Promise<Outcome<T>> {
+async function run<T>(mode: IDBTransactionMode, work: Work<T>): Promise<Outcome<T>> {
   const first = await once(mode, work);
   if (first.ok) return first;
   // The connection may have died without saying so. A new one is worth a second try.
@@ -69,44 +73,99 @@ async function run<T>(mode: IDBTransactionMode, work: (s: IDBObjectStore) => IDB
   return once(mode, work);
 }
 
-/** Writes an entry as it is. `put` is what you normally want. */
-export function putEntry(key: string, entry: Entry): Promise<void> {
+/**
+ * - `kept`: it is on the phone.
+ * - `elsewhere`: something is there that this page has not seen, so nothing was written. The game is
+ *   open twice, or a newer version wrote it.
+ * - `refused`: the phone does not save. It stays in memory until the page closes.
+ */
+export type Kept = 'kept' | 'elsewhere' | 'refused';
+
+const markOf = (e: Entry): string => `${e.at} ${e.id ?? ''}`;
+/** For every key the save this page goes on from. */
+const holds = new Map<string, string>();
+
+/** This page goes on from this entry, and may replace it. `get` does this by itself. */
+export const claim = (key: string, entry: Entry): void => {
+  holds.set(key, markOf(entry));
+};
+
+function write(key: string, entry: Entry, always: boolean): Promise<Kept> {
   waiting.set(key, entry);
-  const job = line.then(async () => {
-    const { ok } = await run('readwrite', (s) => s.put(entry, key));
-    unsaved.value = !ok;
-    if (ok && waiting.get(key) === entry) waiting.delete(key);
+  const job = line.then(async (): Promise<Kept> => {
+    const result = await run('readwrite', (s) => {
+      let kept = true;
+      const ask = s.get(key) as IDBRequest<Entry | undefined>;
+      // Looking and writing are one step: no other page can come in between.
+      ask.onsuccess = () => {
+        const there = ask.result && markOf(ask.result);
+        kept = always || !there || there === holds.get(key) || there === markOf(entry);
+        try {
+          if (kept) s.put(entry, key);
+        } catch {
+          s.transaction.abort();
+        }
+      };
+      return () => kept;
+    });
+    unsaved.value = !result.ok;
+    if (!result.ok) return 'refused';
+    if (waiting.get(key) === entry) waiting.delete(key);
+    if (!result.value) return 'elsewhere';
+    claim(key, entry);
+    return 'kept';
   });
   line = job;
   return job;
 }
 
-export function put(key: string, data: unknown): Promise<void> {
+/** Writes an entry as it is, over whatever is there. Only after the player has said so. */
+export const putEntry = (key: string, entry: Entry): Promise<Kept> => write(key, entry, true);
+
+/** Saves, unless another page has written something in the meantime. */
+export function put(key: string, data: unknown): Promise<Kept> {
   if (!asked && key !== 'settings') {
     // Without this the browser may clear everything when the phone runs full.
     asked = true;
     if (typeof navigator !== 'undefined') void navigator.storage?.persist?.().catch(() => false);
   }
-  return putEntry(key, { version: newestVersion(key), at: Date.now(), data: structuredClone(data) });
+  const entry: Entry = { version: newestVersion(key), at: Date.now(), id: Math.random().toString(36).slice(2), data: structuredClone(data) };
+  return write(key, entry, key === 'settings');
 }
 
-/** What was stored, without bringing it up to date. */
+/** What was stored, without bringing it up to date. Looking does not make it ours: see `claim`. */
 export async function getEntry(key: string): Promise<Entry | null> {
   const held = waiting.get(key);
   if (held) return held;
-  const found = await run('readonly', (s) => s.get(key) as IDBRequest<Entry | undefined>);
+  const found = await run('readonly', (s) => {
+    const ask = s.get(key) as IDBRequest<Entry | undefined>;
+    return () => ask.result;
+  });
   return (found.ok && found.value) || null;
 }
 
 export async function get<T>(key: string): Promise<T | null> {
   const entry = await getEntry(key);
-  return entry && (upgrade(key, entry.version, entry.data) as T | null);
+  const data = entry && (upgrade(key, entry.version, entry.data) as T | null);
+  if (data) claim(key, entry);
+  return data;
+}
+
+/** Another page has gone on with something this page is busy with. */
+export async function wentOnElsewhere(key: string): Promise<boolean> {
+  if (waiting.has(key) || !holds.has(key)) return false;
+  const there = await getEntry(key);
+  return there !== null && !waiting.has(key) && markOf(there) !== holds.get(key);
 }
 
 export function drop(key: string): Promise<void> {
   waiting.delete(key);
   const job = line.then(async () => {
-    await run('readwrite', (s) => s.delete(key));
+    await run('readwrite', (s) => {
+      s.delete(key);
+      return () => null;
+    });
+    holds.delete(key);
   });
   line = job;
   return job;

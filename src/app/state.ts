@@ -1,5 +1,5 @@
 /** Where in the app we are, and the match that is being played. */
-import { signal } from '@preact/signals';
+import { batch, signal } from '@preact/signals';
 import { attributesFor, makePlayer, plainPlayer } from '../sim/players.ts';
 import { hashText } from '../sim/rng.ts';
 import { matchChance } from '../sim/markov.ts';
@@ -13,7 +13,8 @@ import { Session, newSave, unpackChoice, type SessionSave } from '../match/sessi
 import { Director } from '../view/director.ts';
 import { Play } from './play.ts';
 import { lab } from './lab.ts';
-import { drop, get, put } from './store.ts';
+import { renew, type Broken } from '../save/file.ts';
+import { claim, drop, getEntry, put, settled, wentOnElsewhere } from './store.ts';
 
 export type Screen = 'home' | 'sheet' | 'match' | 'review';
 
@@ -98,9 +99,46 @@ function castFor(s: MatchSetup, me: number, look: Partial<Body> = {}): void {
   setRackets(people.map((p) => RACKET_OF[p.style]));
 }
 
+/** The match this window has let go of, because it went on in another one. Never saved again. */
+let outdated: MatchFile | null = null;
+
+/** An analysis that came in while nobody was looking. */
+let late = false;
+
 const keep = (): void => {
-  if (file.value) void put('match', { ...file.value, judgements: judgements.value });
+  const f = file.value;
+  if (!f || f === outdated) return;
+  late = false;
+  void put('match', { ...f, judgements: judgements.value }).then((kept) => {
+    if (kept === 'elsewhere' && file.value === f) void catchUp(f);
+  });
 };
+
+/** Leaves an old version of the match for the one another window has written. */
+async function catchUp(f: MatchFile): Promise<void> {
+  if (f === outdated) return;
+  outdated = f;
+  play.value?.stop();
+  lab.clear();
+  await settled();
+  await loadMatch();
+  notice.value = 'This match went on in another window. From here you go on where that one is.';
+  letGo();
+}
+
+/** To the front page, with the match as it is on the phone and not as it was here. */
+const letGo = (): void => batch(() => {
+  file.value = null;
+  goHome();
+});
+
+/** When the game comes back into view, something may have happened in another window. */
+export async function lookAgain(): Promise<void> {
+  const f = file.value;
+  if (screen.value === 'home') await loadMatch();
+  else if (f && (await wentOnElsewhere('match'))) await catchUp(f);
+  else if (late) keep();
+}
 
 function lead(f: MatchFile): void {
   play.value?.stop();
@@ -128,7 +166,9 @@ function study(f: MatchFile, key: number): void {
         return;
       }
       judgements.value = [...judgements.value, j].sort((a, b) => a.key - b.key || a.step - b.step);
-      keep();
+      // A window in the background must not take the match away from the one that is being played in.
+      if (document.hidden) late = true;
+      else keep();
     });
   }
 }
@@ -142,6 +182,8 @@ export function newMatch(): void {
 export function begin(f: MatchFile): void {
   lab.clear();
   lost.value = 0;
+  notice.value = '';
+  stuck.value = null;
   file.value = f;
   judgements.value = f.judgements;
   castFor(f.save.setup, f.save.me, f.look);
@@ -156,15 +198,37 @@ export const fresh = (rivals: string, style: Style, tactic: Tactic, seed: number
 });
 
 export const saved = signal<MatchFile | null>(null);
+/** There is a match on the phone, but this version of the game cannot open it. */
+export const stuck = signal<Broken | null>(null);
+/** Something to say on the front page. */
+export const notice = signal('');
 
 export async function loadMatch(): Promise<void> {
-  saved.value = await get<MatchFile>('match');
+  const entry = await getEntry('match');
+  const now = entry && renew('match', entry);
+  const fine = now !== null && typeof now !== 'string';
+  if (fine) claim('match', entry!);
+  saved.value = fine ? (now.data as MatchFile) : null;
+  stuck.value = typeof now === 'string' ? now : null;
+}
+
+/** The player gives up a match that cannot be opened, so a new one may take its place. */
+export async function giveUp(): Promise<void> {
+  const entry = await getEntry('match');
+  if (entry) claim('match', entry);
 }
 
 export async function resume(): Promise<void> {
   // The match may have gone on in another tab, or in the installed game.
   await loadMatch();
-  if (saved.value) begin(structuredClone(saved.value));
+  if (!saved.value) return;
+  try {
+    begin(structuredClone(saved.value));
+  } catch {
+    saved.value = null;
+    stuck.value = 'damaged';
+    letGo();
+  }
 }
 
 /** Behind the front page two pairs just keep playing. */

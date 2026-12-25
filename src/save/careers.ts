@@ -3,11 +3,11 @@
  * milliseconds, and the phone may be put away at any moment.
  */
 import { newestVersion } from '../app/migrate.ts';
-import { drop, getEntry, put, putEntry } from '../app/store.ts';
+import { claim, drop, getEntry, put, putEntry, type Entry, type Kept } from '../app/store.ts';
 import { clubOf, meIn } from '../career/clubs.ts';
 import { divisionName } from '../career/league.ts';
 import type { Career, Season } from '../career/types.ts';
-import { pack, renew, type Broken, type Saves } from './file.ts';
+import { pack, renew, running, type Broken, type Saves } from './file.ts';
 
 export const SLOTS = [1, 2, 3] as const;
 export type Slot = (typeof SLOTS)[number];
@@ -30,7 +30,8 @@ export interface Card {
 
 export type SlotView =
   | { slot: Slot; state: 'empty' }
-  | { slot: Slot; state: 'ready'; card: Card }
+  /** `restarted`: the match that was being played cannot be opened any more, and starts again. */
+  | { slot: Slot; state: 'ready'; card: Card; restarted: boolean }
   /** Something is here that this version cannot open. Never write over it without asking. */
   | { slot: Slot; state: Broken };
 
@@ -40,26 +41,32 @@ export function cardOf(c: Career, at: number): Card {
   return { name: player.name, rating: player.rating, club: club.squad.name, division: divisionName(club.division), year: c.calendar.year, season: c.calendar.season, at };
 }
 
-async function look(slot: Slot): Promise<{ view: SlotView; career: Career | null }> {
+async function look(slot: Slot): Promise<{ view: SlotView; career: Career | null; entry?: Entry }> {
   const entry = await getEntry(slotKey(slot));
   if (!entry) return { view: { slot, state: 'empty' }, career: null };
   const now = renew(slotKey(slot), entry);
   if (typeof now === 'string') return { view: { slot, state: now }, career: null };
   const career = now.data as Career;
-  return { view: { slot, state: 'ready', card: cardOf(career, entry.at) }, career };
+  return { view: { slot, state: 'ready', card: cardOf(career, entry.at), restarted: running(entry.data as Career) > running(career) }, career, entry };
 }
 
 export const viewSlots = (): Promise<SlotView[]> => Promise.all(SLOTS.map(async (s) => (await look(s)).view));
 
 /** The career in a slot, up to date, or null when there is none that can be opened. */
 export async function openCareer(slot: Slot): Promise<Career | null> {
-  const { career } = await look(slot);
-  const entry = career && (await getEntry(slotKey(slot)));
-  if (entry && entry.version < newestVersion(slotKey(slot))) await putEntry(spareKey(slot), entry);
+  const { career, entry } = await look(slot);
+  if (!career || !entry) return null;
+  claim(slotKey(slot), entry);
+  if (entry.version < newestVersion(slotKey(slot))) await putEntry(spareKey(slot), entry);
   return career;
 }
 
-export const keepCareer = (slot: Slot, c: Career): Promise<void> => put(slotKey(slot), c);
+/**
+ * Saves a career in the slot it was opened from, or in an empty one. On `elsewhere` nothing was
+ * written, because the career went on in another window: open it again and tell the player. To use a
+ * slot for another career, ask the player and call `removeCareer` first.
+ */
+export const keepCareer = (slot: Slot, c: Career): Promise<Kept> => put(slotKey(slot), c);
 
 export async function removeCareer(slot: Slot): Promise<void> {
   await drop(slotKey(slot));
