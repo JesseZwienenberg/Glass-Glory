@@ -23,7 +23,7 @@ Each layer only knows the ones above it.
 2. `Session` (`src/match/session.ts`) plays the engine. `skip()` runs to the next key point and returns the points in between. `begin()` starts the key point. `moment()` says what is wanted: a `shot`, a `move`, or nothing any more (`done`). Answer with `play(choice)` or `move(spot)`, close with `finish()`.
 3. Every stroke is added to a `Film` (`src/match/film.ts`): exact flights, contacts and runs against a clock. `ballAt(film, t)` and `place(film, seat, t)` give any moment of it.
 4. `Play` (`src/app/play.ts`) leads: it hands films to the director, stops them at a decision, and keeps the signals the interface draws. Phases: `montage`, `stakes`, `live`, `shot`, `move`, `ending`.
-5. `Director` (`src/view/director.ts`) runs the clock and the picture. It reports through `director.on` (`freeze`, `over`, `end`, `hit`, `mark`, `drag`) and never decides anything about the match.
+5. `Director` (`src/view/director.ts`) runs the clock and the picture. It reports through `director.on` (`freeze`, `over`, `end`, `hit`, `mark`, `step`, `drag`) and never decides anything about the match.
 6. After a key point `lab` (`src/app/lab.ts`) sends its decisions to workers, so the analysis is mostly ready when the match ends.
 
 ## Data formats
@@ -55,6 +55,13 @@ A night match on glowing blue, like a sports broadcast that belongs to a club ba
 ## Speed
 
 Measured per picture, mirrors and glow included: about 130 draw calls and 100,000 triangles at the best quality, 95 and 77,000 at "Lighter", 72 and 65,000 at "Lightest". Keep new things within that. Below 46 frames per second for three seconds the director goes one level down, and the level is remembered. A frozen court is redrawn about eleven times a second.
+
+## Sound
+
+- `src/audio/recipes.ts` says what everything is made of and `synth.ts` turns that into samples. Both are plain arithmetic, so they can be measured without a browser. There are no sound files.
+- `sound.ts` plays the samples in the hall: `LOUD` holds all levels, `mood` and `scene` say what the match and the app are doing. `music.ts` is for the screens between matches. `voice.ts` lets the phone's own English voice say what `src/match/call.ts` writes.
+- The racket follows recordings of real padel hits: 20 dB down within about 10 ms, energy between 200 and 1,500 Hz, almost nothing above 3 kHz. Noise is only allowed as a pinch inside a hit.
+- A phone plays almost nothing below 450 Hz. `npm run listen -- <folder>` writes every sound to a WAV file and shows its length, its brightness and what a phone keeps of it.
 
 ## Looking at it without a phone
 

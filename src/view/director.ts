@@ -37,6 +37,8 @@ export interface Events {
   end?: () => void;
   hit?: (s: Stroke, slow: boolean) => void;
   mark?: (m: Mark, slow: boolean) => void;
+  /** A running foot lands, with the speed of its owner. */
+  step?: (x: number, y: number, speed: number, slow: boolean) => void;
   /** Dragging during a decision, in court coordinates. `done` is true on release. */
   drag?: (what: 'target' | 'spot', x: number, y: number, done: boolean) => void;
   rate?: (fps: number) => void;
@@ -400,7 +402,7 @@ export class Director {
     const { t } = this;
     const [, bx, by, bz] = ballAt(f, t);
     const ball = toScene(bx, by, bz);
-    this.troupe.update(f, t, dt, ball);
+    this.troupe.update(f, t, dt, ball, this.on.step);
     const i = strokeAt(f, t);
     const s = f.strokes[i];
     const age = s ? t - s.at : 9;

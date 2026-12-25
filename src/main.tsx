@@ -3,7 +3,9 @@ import { effect } from '@preact/signals';
 import './ui/style.css';
 import { change, isCalm, loadSettings, settings } from './app/settings.ts';
 import { attract, begin, fresh, judgements, loadMatch, play, screen, setDirector, settingsOpen } from './app/state.ts';
-import { crowd, hold, racket, setSound, sleep, touch, wake } from './audio/sound.ts';
+import { crowd, mood, racket, scene, setSound, sleep, step, touch, wake } from './audio/sound.ts';
+import { hushVoice, say, warmUp } from './audio/voice.ts';
+import { callFor } from './match/call.ts';
 import { Home } from './ui/Home.tsx';
 import { MatchScreen } from './ui/Match.tsx';
 import { Review } from './ui/Review.tsx';
@@ -46,18 +48,43 @@ async function boot(): Promise<void> {
   Object.assign(d.on, {
     hit: racket,
     mark: touch,
+    step: (x: number, y: number, speed: number, slow: boolean) => screen.peek() === 'match' && step(x, y, speed, slow),
     quality: (level: number) => change({ found: level }),
   });
-  effect(() => setSound(settings.value.sound, settings.value.crowd));
+  effect(() => setSound(settings.value.sound, settings.value.crowd, settings.value.music));
+  effect(() => scene(screen.value === 'match'));
+  // Every score is called once: after the point, or when a new key point starts.
+  let called = 0;
   effect(() => {
     const p = play.value;
-    if (!p) return;
+    if (!p) {
+      hushVoice();
+      return;
+    }
     const phase = p.phase.value;
-    hold(phase === 'shot' || phase === 'move');
-    if (phase === 'ending') crowd(p.shout.value?.good ?? false, 1);
+    mood(phase === 'shot' || phase === 'move' ? 'still' : phase === 'live' ? 'live' : 'between');
+    if (phase === 'ending') crowd(p.shout.peek()?.good ?? false, 1);
+    const score = p.score.peek();
+    const time = phase === 'ending' ? 1100 : phase === 'stakes' ? 150 : 0;
+    if (!time || p.practice || score.played === called) return;
+    const timer = setTimeout(() => {
+      called = score.played;
+      const { sound, umpire } = settings.peek();
+      const text = callFor(score);
+      if (text && sound && umpire) say(text);
+    }, time);
+    return () => clearTimeout(timer);
   });
-  addEventListener('pointerdown', wake);
-  document.addEventListener('visibilitychange', () => (document.hidden ? sleep() : wake()));
+  addEventListener('pointerdown', () => {
+    wake();
+    warmUp();
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      sleep();
+      hushVoice();
+    } else wake();
+  });
   await loadMatch();
   attract();
   render(<App />, document.querySelector('#app')!);

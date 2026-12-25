@@ -17,6 +17,7 @@
     "calibrate": "node tools/calibrate.ts",
     "calibrate:team": "node tools/calibrate-team.ts",
     "calibrate:career": "node tools/calibrate-career.ts",
+    "listen": "node tools/listen.ts",
     "train": "node tools/train.ts"
   },
   "devDependencies": {
