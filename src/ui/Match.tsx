@@ -7,11 +7,12 @@ import { describeContact, powerOf } from '../match/options.ts';
 import type { Decision, Play } from '../app/play.ts';
 import { change, settings } from '../app/settings.ts';
 import { goHome, host, play, retry, settingsOpen, theDirector } from '../app/state.ts';
+import { goPuzzles, weighing } from '../app/puzzles.ts';
 import { unsaved } from '../app/store.ts';
 import { Bars } from './Bars.tsx';
 import { ScoreBoard } from './Score.tsx';
 import { VIEWS, type View } from '../view/director.ts';
-import { Deep, Eye, Flat, Forward, Head, Menu, Whistle } from './icons.tsx';
+import { Close, Deep, Eye, Flat, Forward, Head, Menu, Whistle } from './icons.tsx';
 
 export function MatchScreen() {
   const p = play.value;
@@ -63,18 +64,22 @@ function Court({ p }: { p: Play }) {
     return () => watch.disconnect();
   }, [deciding, phase]);
 
-  const skippable = phase === 'montage' || phase === 'ending';
+  const skippable = phase === 'montage' || phase === 'ending' || p.given.value;
   return (
     <div class="match">
       <div class="head">
         <div>
-          <div ref={score}><ScoreBoard score={p.score.value} server={p.server.value} names={names} me={me} /></div>
-          {stakes && phase !== 'stakes' && phase !== 'montage' && (
+          <div ref={score}>
+            {p.quiz ? <p class="quiz"><strong>{p.quiz.title}</strong><span>{p.quiz.about}</span></p>
+              : <ScoreBoard score={p.score.value} server={p.server.value} names={names} me={me} />}
+          </div>
+          {stakes && !p.quiz && phase !== 'stakes' && phase !== 'montage' && (
             <p class="moment" ref={label}><strong>{stakes.title}</strong></p>
           )}
           {unsaved.value && !p.practice && <p class="moment bad" ref={warning} role="status">Not saved: this phone refuses</p>}
         </div>
         <div class="tools" ref={side}>
+          {p.quiz && <button type="button" class="tool" aria-label="Back to the puzzles" onClick={goPuzzles}><Close /></button>}
           <button type="button" class="tool" aria-label="Menu" onClick={() => { settingsOpen.value = true; }}><Menu /></button>
           {deciding && (
             <div class="views" role="group" aria-label="Where you look from">
@@ -132,6 +137,7 @@ function Court({ p }: { p: Play }) {
           </div>
         )}
       </div>
+      {p.quiz && weighing.value && <p class="again" role="status">Weighing your answer</p>}
       {p.practice && !deciding && phase !== 'ending' && retry.value && <p class="again">Second try</p>}
     </div>
   );

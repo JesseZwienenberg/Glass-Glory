@@ -112,6 +112,12 @@ One line each: what was chosen, and why.
 - **A result counts when you leave the analysis with "Go on"**: closing the game right after the last point loses nothing, and nothing is booked twice.
 - **A career that went on in another window sends you to the front page**: the newest state is one tap away, and nothing is lost quietly.
 - **No tab bar on match day and in the tournament**: those have one next step, and nothing should lead away from it.
+- **A puzzle is solved on the decision screen of the match, not by picking one of four answers**: it trains exactly what a match asks, and nothing on the screen gives the answer away.
+- **A puzzle is about an idea, not about the exact spot**: a step to the side still counts, so a thumb never decides.
+- **In a puzzle everybody knows everybody, and you are somebody else every time**: the header says what you are good at, because that changes what is right.
+- **The puzzle rating starts at 1000 and goes up, unlike the padel rating**: two ratings that look alike would be mixed up.
+- **A wrong answer does not show the right one until you ask**: finding it the second time teaches more than reading it.
+- **Your own mistakes come back three per match at most, and leave when you put them right**: more would be homework.
 - **A quick second tap in the same place only counts on the same button** (`src/app/taps.ts`): the main button never moves, so a double tap would confirm a line-up or turn down an offer that nobody has seen.
 - **Scouting stands under their names in the line-up, at most two lines each**: that is where the puzzle is solved, and the rest is one tap away.
 - **A team that wants you lets you train with them once**: you see enough of the squad to choose, and still not everything.

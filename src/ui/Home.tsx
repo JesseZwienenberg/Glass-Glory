@@ -1,5 +1,7 @@
 import { useState } from 'preact/hooks';
 import { goCareer, goCreate, goSlots, slots } from '../app/career.ts';
+import { book } from '../app/book.ts';
+import { goPuzzles, today } from '../app/puzzles.ts';
 import { giveUp, goSheet, notice, resume, saved, settingsOpen, stuck } from '../app/state.ts';
 import { unsaved } from '../app/store.ts';
 import { canInstall, install } from '../app/update.ts';
@@ -11,7 +13,7 @@ const STUCK = {
   damaged: 'The match on this phone cannot be opened any more.',
 };
 
-/** The career that was played last, or an empty place to start one. */
+/** The career that was played last, or an empty place to start one. Below it the way to the others, and the puzzles. */
 function CareerButton() {
   const all = slots.value;
   const last = all.flatMap((s) => (s.state === 'ready' ? [s] : [])).sort((a, b) => b.card.at - a.card.at)[0];
@@ -26,7 +28,13 @@ function CareerButton() {
       ) : (
         <button type="button" class="play" onClick={() => (none ? goCreate(1) : goSlots())}>Start a career</button>
       )}
-      {!none && <button type="button" class="quiet" onClick={goSlots}>All careers</button>}
+      <div class="friendly">
+        {!none && <button type="button" class="quiet" onClick={goSlots}>All careers</button>}
+        <button type="button" class="quiet" onClick={goPuzzles}>
+          Puzzles
+          <small>{book.value.days[today()] ? 'Today\'s is done, there are more' : 'Today\'s is waiting'}</small>
+        </button>
+      </div>
     </>
   );
 }
@@ -51,7 +59,7 @@ export function Home() {
           {m && (
             <button type="button" class="quiet" onClick={resume}>
               {over ? 'Last friendly' : 'Go on with the friendly'}
-              <small>{m.title}, {now}</small>
+              <small>{m.title}, <span class="nowrap">{now}</span></small>
             </button>
           )}
           {/* A running match is only replaced after a second tap. */}

@@ -1,0 +1,195 @@
+/**
+ * Looks for the right answer to a position, and decides whether there is a puzzle in it. Slow and
+ * thorough: this runs in `tools/puzzles.ts`, never on the phone.
+ */
+import { decide } from '../sim/policy.ts';
+import { newChoice, type Choice, type Rally } from '../sim/rally.ts';
+import { Rng, hash } from '../sim/rng.ts';
+import { rollOnce } from '../sim/rollout.ts';
+import { facing, teamOf } from '../sim/court.ts';
+import { legalShots } from '../sim/shots.ts';
+import type { Shot } from '../sim/types.ts';
+import type { ContactKind } from '../sim/contact.ts';
+import { clampTarget, plainChoice, powerOf, withPower, withSpot } from '../match/options.ts';
+import { blurOf, lightOf, newField, newLight, openOptions, theirReach } from '../match/read.ts';
+import { rewind } from '../match/session.ts';
+import { rallyAt } from './position.ts';
+import { markOf, roomFor, type Position } from './types.ts';
+
+/** How far ahead the answer has to be of every other idea, in chance to win the point. */
+export const CLEAR = 0.1;
+/** Two targets closer than this are the same idea. */
+const NEAR = 2;
+/** Shots that do the same job. */
+const JOBS: Record<Shot, number> = {
+  serve: 0, return: 1, ground: 1, bajada: 1, chiquita: 2, lob: 3, boast: 3, volley: 4, block: 4, drop: 5, bandeja: 6, vibora: 6, smash: 7, kick: 7,
+};
+
+export interface Found {
+  best: Choice;
+  value: number;
+  /** The best other idea. */
+  second: Choice;
+  /** How far the answer is ahead of it. */
+  gap: number;
+  room: number;
+  /** The wrong answer that ordinary players choose most. */
+  tempting: Choice;
+  /** What it gives away. */
+  cost: number;
+  /** Share of players around this level who find it by themselves. */
+  found: number;
+}
+
+class Try {
+  readonly choice: Choice;
+  readonly wins: number[] = [];
+  private sum = 0;
+  constructor(choice: Choice) {
+    this.choice = choice;
+  }
+  get value(): number {
+    return this.sum / Math.max(1, this.wins.length);
+  }
+  run(r: Rally, seed: number, to: number): this {
+    for (let k = this.wins.length; k < to; k++) {
+      const w = rollOnce(r, this.choice, hash(seed, k, 0x5eed));
+      this.wins.push(w);
+      this.sum += w;
+    }
+    return this;
+  }
+}
+
+/** By how much `a` beats `b` with the same luck, and the standard error of that. */
+function lead(a: Try, b: Try): { mean: number; se: number } {
+  const n = Math.min(a.wins.length, b.wins.length);
+  let s = 0;
+  let s2 = 0;
+  for (let i = 0; i < n; i++) {
+    const d = a.wins[i]! - b.wins[i]!;
+    s += d;
+    s2 += d * d;
+  }
+  const mean = s / n;
+  return { mean, se: Math.sqrt(Math.max(1 / n, s2 / n - mean * mean) / n) };
+}
+
+const by = (a: Try, b: Try): number => b.value - a.value;
+const sameJob = (a: Choice, b: Choice): boolean => a.contact === b.contact && JOBS[a.shot] === JOBS[b.shot];
+const samePlace = (a: Choice, b: Choice): boolean => Math.hypot(a.tx - b.tx, a.ty - b.ty) < NEAR;
+const sameIdea = (a: Choice, b: Choice): boolean => sameJob(a, b) && samePlace(a, b);
+
+/** Every shot, soft, normal and hard, to the usual targets and to where they are least at ease. */
+function everything(r: Rally): Choice[] {
+  const dir = facing(teamOf(r.hitter));
+  const out = openOptions(r);
+  r.contacts.forEach((c, kind) => {
+    if (!c.ok) return;
+    for (const { name: shot, targets } of legalShots(c, r.isReturn))
+      for (const power of [-0.5, 0, 0.5])
+        for (const [x, y] of targets) out.push({ contact: kind as ContactKind, shot, risk: 'normal', power, tx: x * dir, ty: y * dir, px: NaN, py: NaN });
+  });
+  // On the screen everybody runs to the usual spot unless they say otherwise, so here too.
+  return out.map((c) => withSpot(r, withPower(c, powerOf(c))));
+}
+
+/** Small changes to a choice, to end up on top of the hill and not on its side. */
+function around(r: Rally, c: Choice): Choice[] {
+  const out: Choice[] = [];
+  const add = (dx: number, dy: number, dp: number): void => {
+    const power = Math.round(Math.max(-1, Math.min(1, powerOf(c) + dp)) * 100) / 100;
+    const [tx, ty] = clampTarget(r, c.shot, c.tx + dx, c.ty + dy);
+    out.push(withSpot(r, withPower({ ...c, tx, ty }, power)));
+  };
+  for (const [dx, dy] of [[0.7, 0], [-0.7, 0], [0, 0.7], [0, -0.7]] as const) add(dx, dy, 0);
+  for (const dp of [-0.35, 0.35]) add(0, 0, dp);
+  return out;
+}
+
+/** The puzzle in this position, or null when there is none. */
+export function study(p: Position): Found | null {
+  const r = rallyAt(p);
+  const seed = hash(p.setup.seed, p.at, 3);
+  const all = everything(r).map((c) => new Try(c).run(r, seed, 10)).sort(by);
+  let field = all.slice(0, 40);
+  for (const t of field) t.run(r, seed, 40);
+  field.sort(by);
+  const plain = new Try(plainChoice(r)).run(r, seed, 200);
+  field = field.slice(0, 16);
+  for (const t of field) t.run(r, seed, 120);
+  field.sort(by);
+  if (field[0]!.value - plain.value < CLEAR) return null;
+  const hill = around(r, field[0]!.choice).map((c) => new Try(c).run(r, seed, 120));
+  const best = [field[0]!, ...hill].map((t) => t.run(r, seed, 240)).sort(by)[0]!;
+
+  // Is it about the shot, about the spot, or only about the two together? The widest idea counts.
+  const others = [...field, ...all.slice(16, 40)];
+  const rival = (same: (a: Choice, b: Choice) => boolean): Try | undefined => {
+    const list = others.filter((t) => !same(t.choice, best.choice)).sort(by).slice(0, 5);
+    return list.map((t) => t.run(r, seed, 240)).sort(by)[0];
+  };
+  const next = [rival(sameJob), rival(samePlace), rival(sameIdea)].find((t) => t && best.value - t.value >= CLEAR);
+  if (!next) return null;
+
+  // The winner of a selection has been lucky. From here on only new play-outs count.
+  const fresh = (c: Choice): Try => new Try(c).run(r, hash(seed, 99), 1000);
+  const answer = fresh(best.choice);
+  const second = fresh(next.choice);
+  const ahead = lead(answer, second);
+  if (ahead.mean < CLEAR || ahead.mean < 3.5 * ahead.se) return null;
+  if (lead(answer, fresh(plain.choice)).mean < CLEAR) return null;
+
+  const room = roomFor(ahead.mean);
+  if (!forgiving(r, answer, hash(seed, 99), room)) return null;
+  const crowd = ask(p, r, seed, answer, room);
+  if (!crowd) return null;
+  const cost = lead(answer, fresh(crowd.tempting)).mean;
+  if (cost < CLEAR) return null;
+  return { best: best.choice, value: answer.value, second: second.choice, gap: ahead.mean, room, tempting: crowd.tempting, cost, found: crowd.found };
+}
+
+/**
+ * Is the idea enough? Somebody who sees it but aims a step to the side, or hits a little harder, has
+ * to be right as well. A puzzle is not a test of a steady thumb.
+ */
+function forgiving(r: Rally, answer: Try, seed: number, room: number): boolean {
+  const near = around(r, answer.choice).map((c) => {
+    const { mean, se } = lead(answer, new Try(c).run(r, seed, 300));
+    return markOf(mean, se, room);
+  });
+  return near.filter((m) => m === 'solved').length >= 4 && near.filter((m) => m === 'missed').length <= 1;
+}
+
+/** How many people get an invented crowd of puzzlers. */
+const CROWD = 32;
+
+/**
+ * Puts the position to a crowd that plays like people with a screen in front of them: the shot that
+ * comes to mind, aimed at the light on the floor or at a usual target, never exactly.
+ */
+function ask(p: Position, r: Rally, seed: number, answer: Try, room: number): { tempting: Choice; found: number } | null {
+  const here = rewind(p.setup, p.me, p.log, p.at).rally;
+  const dir = facing(teamOf(r.hitter));
+  const rng = new Rng(hash(seed, 8));
+  const blur = blurOf(r.ctx.seats[p.me]!.player.attributes.anticipation);
+  const plain = plainChoice(r);
+  const fields = [newField(), newField()] as const;
+  const wrong: Try[] = [];
+  let found = 0;
+  for (let k = 0; k < CROWD; k++) {
+    here.seed = hash(seed, k, 8);
+    const c = rng.next() < 0.3 ? { ...plain } : { ...decide(here, newChoice()) };
+    const spot = rng.next() < 0.6 ? lightOf(...theirReach(r, c, fields), blur, dir, newLight()).spot : null;
+    const [tx, ty] = clampTarget(r, c.shot, (spot?.x ?? c.tx) + 0.7 * rng.gauss(), (spot?.y ?? c.ty) + 0.7 * rng.gauss());
+    const t = new Try(withSpot(r, withPower({ ...c, tx, ty }, powerOf(c)))).run(r, hash(seed, 99), 140);
+    const { mean, se } = lead(answer, t);
+    if (markOf(mean, se, room) === 'solved') found++;
+    else if (mean >= CLEAR && !sameIdea(t.choice, answer.choice)) wrong.push(t);
+  }
+  if (!wrong.length) return null;
+  // The mistake that most of them have in common, in its most popular form.
+  const alike = (t: Try): number => wrong.filter((x) => sameIdea(x.choice, t.choice)).length;
+  const tempting = wrong.reduce((a, t) => (alike(t) > alike(a) ? t : a)).choice;
+  return { tempting, found: found / CROWD };
+}
