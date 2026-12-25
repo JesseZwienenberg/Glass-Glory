@@ -6,7 +6,7 @@
 | 1. Rally engine | in progress: rules, physics, AI, matches and tools work; the balance is still being tuned |
 | 2. One complete match | playable from the first ball to the analysis; worst problems of the first test fixed, waits for the second test and the engine's balance |
 | 3. Team simulation | logic done (`docs/TEAM.md`), final calibration waits for the engine's balance; the screens follow after step 2 |
-| 4. Career | logic of the season done (`docs/CAREER.md`): calendar, league, training, conditions, offers, bot; events, tournaments, signatures and the screens follow |
+| 4. Career | logic of the season and the tournaments done (`docs/CAREER.md`): calendar, league, training, conditions, offers, knock-out weekends, bot; events, signatures and the screens follow |
 | 5. Polish | sound done (`docs/ARCHITECTURE.md`, "Sound"); rackets to unlock, upgrade and choose per match (power or control) are planned for after the final balance; the rest not started |
 
 ## Known to be weak
