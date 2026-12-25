@@ -2,7 +2,7 @@ import { zoneOf, type PointContext } from './context.ts';
 import { Contact, KINDS, Kind, findContacts, standAt, type ContactKind } from './contact.ts';
 import { facing, partnerOf, teamOf, type Team } from './court.ts';
 import { BACK, MID, NET, coverSpot, lineAfter, lineDepth, spotX } from './formation.ts';
-import { bodyAt, type Body, type Spot } from './movement.ts';
+import { bodyAt, type Body, type Legs, type Spot } from './movement.ts';
 import { End, Flight, losesPoint, simulate, type EndKind, type Launch } from './physics.ts';
 import { Rng, hash } from './rng.ts';
 import {
@@ -16,6 +16,7 @@ import {
   solveLaunch,
   spreadFactor,
   spreadOf,
+  type ShotSpec,
   type Spread,
 } from './shots.ts';
 import type { Risk, Shot } from './types.ts';
@@ -73,6 +74,23 @@ function copyBody(a: Body, b: Body): void {
   a.ty = b.ty;
 }
 
+/** Moves a body along its way for `time` seconds. */
+export function advance(b: Body, legs: Legs, time: number): void {
+  bodyAt(b, legs, time, spot);
+  b.x = spot.x;
+  b.y = spot.y;
+  b.vx = spot.vx;
+  b.vy = spot.vy;
+  b.delay = Math.max(0, b.delay - time);
+}
+
+/** Seconds before an opponent can react. A smash is hard to read; a high lob gives everybody time. */
+export const readDelay = (b: Body, legs: Legs, read: number): number => Math.max(b.delay, legs.reaction * read);
+/** Seconds before the hitter can move again. */
+export const recoverDelay = (spec: ShotSpec, c: Contact): number => spec.recovery + 0.22 * c.rush;
+/** Seconds before the partner moves along. Pairs who know each other need less. */
+export const followDelay = (b: Body, chemistry: number): number => Math.max(b.delay, 0.22 - 0.14 * chemistry);
+
 const contactSet = (): Contact[] => Array.from({ length: KINDS + 1 }, () => new Contact());
 
 // Scratch space shared by all rallies: nothing in here survives a call.
@@ -122,6 +140,11 @@ export class Rally {
   /** Shot that is on its way to the hitter. */
   incoming: Shot = 'serve';
   history: StrokeRecord[] | null = null;
+  /**
+   * Where a player goes after their partner's next stroke, as x and y per seat. NaN leaves it to
+   * their own judgement. Used when the same partner plays two balls in a row.
+   */
+  readonly wish = new Float64Array(8).fill(NaN);
 
   constructor(ctx: PointContext) {
     this.ctx = ctx;
@@ -140,6 +163,7 @@ export class Rally {
     this.fromBack.fill(0);
     this.lobsFromBack.fill(0);
     this.lastZone.fill(-1);
+    this.wish.fill(NaN);
     if (this.history) this.history = [];
     this.setUp();
     return this;
@@ -162,6 +186,7 @@ export class Rally {
       copyBody(this.bodies[i]!, o.bodies[i]!);
       this.run[i] = o.run[i]!;
     }
+    this.wish.set(o.wish);
     for (let k = 0; k <= KINDS; k++) {
       if (o.contacts[k]!.ok) this.contacts[k]!.copy(o.contacts[k]!);
       else this.contacts[k]!.ok = false;
@@ -247,16 +272,8 @@ export class Rally {
       const b = bodies[i]!;
       const ox = b.x;
       const oy = b.y;
-      if (i === h) {
-        if (!serving) standAt(b, seat.legs, c);
-      } else {
-        bodyAt(b, seats[i]!.legs, c.t, spot);
-        b.x = spot.x;
-        b.y = spot.y;
-        b.vx = spot.vx;
-        b.vy = spot.vy;
-        b.delay = Math.max(0, b.delay - c.t);
-      }
+      if (i !== h) advance(b, seats[i]!.legs, c.t);
+      else if (!serving) standAt(b, seat.legs, c);
       this.run[i] = this.run[i]! + Math.hypot(b.x - ox, b.y - oy);
     }
     this.time += c.t;
@@ -313,7 +330,7 @@ export class Rally {
 
     // 4. The hitting pair recovers.
     rng.reseed(hash(this.seed, this.strokes, 4));
-    bodies[h]!.delay = spec.recovery + 0.22 * c.rush;
+    bodies[h]!.delay = recoverDelay(spec, c);
     this.recoverTo(ch, c, team, dir, time);
 
     // 5. The other pair reads the ball and decides whose it is.
@@ -340,7 +357,14 @@ export class Rally {
         b.ty = ch.py;
         continue;
       }
-      if (i === mate) b.delay = Math.max(b.delay, 0.22 - 0.14 * ctx.chemistry[team]);
+      if (i === mate) b.delay = followDelay(b, ctx.chemistry[team]);
+      const wx = this.wish[2 * i]!;
+      if (i === mate && wx === wx) {
+        b.tx = wx;
+        b.ty = this.wish[2 * i + 1]!;
+        this.wish[2 * i] = NaN;
+        continue;
+      }
       const at = roll < mind.lost ? MID : line;
       b.tx = Math.max(-4.2, Math.min(4.2, spotX(ctx, i, at, landX) + wobble * (0.25 + mind.lost * 2)));
       b.ty = -dir * lineDepth(ctx, i, at);
@@ -356,9 +380,7 @@ export class Rally {
     const read = seats[this.hitter]!.skills.read[SHOT_SPECS[ch.shot].id]!;
     for (const i of [a, b]) {
       const body = bodies[i]!;
-      const legs = seats[i]!.legs;
-      // A smash is hard to read; a high lob gives everybody time.
-      body.delay = Math.max(body.delay, legs.reaction * read);
+      body.delay = readDelay(body, seats[i]!.legs, read);
     }
 
     if (flight.end === End.Out) {

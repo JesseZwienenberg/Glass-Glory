@@ -314,7 +314,8 @@ function touch(out: Flight, ph: Physics, hit: number, dir: number, t: number, rn
   if (onGlass) {
     bounce(nx, ny, 0, glassBounceAt(ph, speedIn), ph.glassGrip);
   } else {
-    if (serve && !flags.returned) return flags.cord ? End.Let : End.Fault;
+    // Also after a net cord: a let needs a second bounce before the ball meets the wire.
+    if (serve) return End.Fault;
     // Wire is wire: it takes the pace off and sends the ball somewhere else.
     bounce(nx, ny, 0, ph.meshBounce * (0.65 + 0.7 * rng.next()), 0.4);
     const kick = Math.abs(speedIn) * 0.2;

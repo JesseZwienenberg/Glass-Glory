@@ -166,9 +166,8 @@ export class Match {
       this.fatigue[i] = Math.min(1, this.fatigue[i]! + rally.run[i]! * 0.00025 * cost * heat);
     }
     this.learn();
-    const games = this.score.gameIndex;
     addPoint(this.score, rally.winner);
-    if (this.score.gameIndex !== games) this.updateBeliefs();
+    this.updateBeliefs();
   }
 
   /** Plays the next point with the AI in all four places. */

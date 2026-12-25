@@ -103,9 +103,9 @@ export const RISK_SPECS: Record<Risk, RiskSpec> = {
 };
 
 /** Standard deviation of one stroke at skill 50 on a comfortable ball. */
-const SPEED_SIGMA = 0.049;
-const LIFT_SIGMA = 1.9 * DEG;
-const AIM_SIGMA = 3.4 * DEG;
+const SPEED_SIGMA = 0.0465;
+const LIFT_SIGMA = 1.8 * DEG;
+const AIM_SIGMA = 3.25 * DEG;
 const SPIN_SIGMA = 0.12;
 /**
  * How quickly spread shrinks per point of each attribute: the dials for what training is worth.
