@@ -44,7 +44,8 @@ One line each: what was chosen, and why.
 - **Saves hold a seed and a list of choices, not positions.** If the engine has changed since, only the point you were in starts again.
 - **Mirrors show the court and the players only**: no crowd and no mirrors in mirrors, which made the best picture eight times lighter.
 - **No compressor on the sound**: it swallowed the crack of the racket. A limiter that only touches the highest peaks catches pile-ups.
-- **Hits are ringing tones that die fast, not filtered noise**: hundreds of recordings of real padel hits show exactly that, and noise is what made the first version sound like hiss.
+- **Racket hits are recordings, everything else is synthesised**: Jesse heard table tennis in every synthesised hit, and padel in the recordings. They are CC0, 230 kB together.
+- **A racket kind has its own sound**: power sharp, control deep, all-round in between, so the hit tells you what somebody plays with.
 - **The hall murmurs with synthesised voices and hushes during a rally**: a constant sound under everything tires the ears on a phone.
 - **The umpire is the phone's own English voice**: a voice made with Web Audio would sound like a robot. Without such a voice there is no umpire.
 - **Music only between matches**: during a match you listen to the ball.

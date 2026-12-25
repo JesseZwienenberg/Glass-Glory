@@ -1,7 +1,9 @@
 /**
  * Plays the match: the samples from `recipes.ts` at the right moment, place and loudness, in a hall.
- * Everything is worked out on the phone; there are no sound files. Slow motion lowers it a little.
+ * The rackets are recordings from a real court, everything else is worked out on the phone. Slow
+ * motion lowers it a little.
  */
+import { RACKET_KINDS, type RacketKind } from '../data/rackets.ts';
 import type { Mark, Stroke } from '../match/film.ts';
 import { Music } from './music.ts';
 import {
@@ -10,17 +12,19 @@ import {
 import { finish } from './synth.ts';
 
 /** Highest peaks, before `knee`. The racket is the loudest thing on court; all others are set against it. */
-export const LOUD = { racket: 1.1, turf: 0.5, glass: 0.88, mesh: 0.65, net: 0.75, step: 0.085, claps: 0.34, voices: 0.12, murmur: 0.035 };
+export const LOUD = { racket: 1.15, turf: 0.5, glass: 0.88, mesh: 0.65, net: 0.75, step: 0.085, claps: 0.34, voices: 0.12, murmur: 0.035 };
 
-/** How strong the hall answers. */
+/** How strong the hall answers. The recordings bring their own court along, so they need less. */
 const ECHO = 0.34;
-/** Everybody has another racket, so you hear who hits. */
-const TUNES = [1, 0.93, 1.07, 0.97];
-const POWERS = 5;
+const ECHO_HITS = 0.15;
+/** Two rackets of one kind still differ a little, so you hear who hits. */
+const TUNES = [1, 0.97, 1.03, 0.985];
+const TAKES = 4;
 const SLOW = 0.7;
 
 let ctx: AudioContext | null = null;
 let court: GainNode;
+let hits: GainNode;
 let stand: GainNode;
 let murmur: GainNode;
 let music: Music;
@@ -51,7 +55,9 @@ function setUp(): AudioContext {
   half.connect(limit).connect(c.destination);
   court = c.createGain();
   stand = c.createGain();
+  hits = c.createGain();
   court.connect(half);
+  hits.connect(half);
   stand.connect(half);
 
   const echo = c.createConvolver();
@@ -62,6 +68,9 @@ function setUp(): AudioContext {
   const wet = c.createGain();
   wet.gain.value = ECHO;
   court.connect(echo).connect(wet).connect(half);
+  const less = c.createGain();
+  less.gain.value = ECHO_HITS / ECHO;
+  hits.connect(less).connect(echo);
 
   murmur = c.createGain();
   murmur.gain.value = 0;
@@ -110,8 +119,21 @@ function take(key: string, make: (rate: number) => Sample, rate = ctx!.sampleRat
   return shelf.get(key) ?? store(key, make(rate), rate);
 }
 
-const racketOf = (seat: number, power: number, n: number): AudioBuffer =>
-  take(`racket${seat}.${power}.${n}`, (r) => racketHit(r, power / (POWERS - 1), TUNES[seat] ?? 1, seat * 100 + power * 10 + n));
+/** Where the recordings are, as `./hits/<kind>-<take>.wav`. */
+const FILES = import.meta.glob<string>('./hits/*.wav', { query: '?url', import: 'default', eager: true });
+
+/** Reads the recordings. One that fails is replaced by a hit from `recipes.ts`. */
+async function load(): Promise<void> {
+  await Promise.all(RACKET_KINDS.flatMap((kind) => Array.from({ length: TAKES }, async (_, n) => {
+    try {
+      const answer = await fetch(FILES[`./hits/${kind}-${n + 1}.wav`]!);
+      if (answer.ok) shelf.set(`${kind}${n}`, await ctx!.decodeAudioData(await answer.arrayBuffer()));
+    } catch {
+      // Then the hit from the recipe stays.
+    }
+  })));
+}
+const hitOf = (kind: RacketKind, n: number): AudioBuffer => shelf.get(`${kind}${n}`) ?? take(`racket${n}`, (r) => racketHit(r, n * 31));
 const turfOf = (n: number): AudioBuffer => take(`turf${n}`, (r) => turfBounce(r, 20 + n));
 const glassOf = (hard: boolean, n: number): AudioBuffer => take(`glass${hard}${n}`, (r) => glassHit(r, hard, 40 + n));
 const meshOf = (n: number): AudioBuffer => take(`mesh${n}`, (r) => meshHit(r, 60 + n));
@@ -123,7 +145,7 @@ const chorusOf = (good: boolean, n: number): AudioBuffer => take(`chorus${good}$
 /** Makes everything ahead of time in small bites, so no picture is late. */
 function prepare(): void {
   const jobs: (() => void)[] = [];
-  for (let p = POWERS - 1; p >= 0; p--) for (let seat = 0; seat < 4; seat++) for (const n of [0, 1]) jobs.push(() => racketOf(seat, p, n));
+  void load();
   for (const n of [0, 1, 2]) jobs.push(() => turfOf(n), () => meshOf(n), () => stepOf(n), () => stepOf(n + 3), () => glassOf(true, n), () => glassOf(false, n), () => netOf(n));
   for (const n of [0, 1]) jobs.push(() => clapsOf(n), () => chorusOf(true, n), () => chorusOf(false, n));
   const hum = new Float32Array(MURMUR_TIME * PEOPLE_RATE);
@@ -168,12 +190,28 @@ const loose = (): number => 0.98 + Math.random() * 0.04;
 
 // --- On court -----------------------------------------------------------------------------------
 
+let kinds: readonly RacketKind[] = [];
+
+/** Which racket everybody on court holds, by seat. This is all the sound has to know about rackets. */
+export function setRackets(bySeat: readonly RacketKind[]): void {
+  kinds = bySeat;
+}
+
+/** What a stroke does to the crack of a hit, in dB: a soft touch hardly has any. */
+export const crackOf = (power: number): number => -11 * (1 - Math.min(1, power / 0.6));
+
 export function racket(s: Stroke, slow: boolean): void {
   if (!ready()) return;
   const power = powerOf(s.speed);
-  put(racketOf(s.hitter, Math.round(power * (POWERS - 1)), turn('racket', 2)), {
-    gain: LOUD.racket * nearness(s.contact.y) * (0.38 + 0.62 * power), x: s.contact.x, slow, pitch: loose(),
-  });
+  const crack = ctx!.createBiquadFilter();
+  crack.type = 'highshelf';
+  crack.frequency.value = 2500;
+  crack.gain.value = crackOf(power);
+  crack.connect(hits);
+  put(hitOf(kinds[s.hitter] ?? 'allround', turn('racket', TAKES)), {
+    gain: LOUD.racket * nearness(s.contact.y) * (0.38 + 0.62 * power), x: s.contact.x, slow,
+    pitch: (TUNES[s.hitter] ?? 1) * (0.96 + 0.08 * power) * loose(),
+  }, crack);
 }
 
 export function touch(m: Mark, slow: boolean): void {
@@ -207,7 +245,7 @@ function settle(time: number): void {
   const talk = !on.crowd || !court || !matchOn ? 0 : frozen ? 0 : playing ? 0.25 : 1;
   murmur.gain.setTargetAtTime(LOUD.murmur * talk, ctx.currentTime, time);
   // Behind the front page the same rallies are only scenery.
-  court.gain.setTargetAtTime(matchOn ? 1 : 0.22, ctx.currentTime, time);
+  for (const g of [court, hits]) g.gain.setTargetAtTime(matchOn ? 1 : 0.22, ctx.currentTime, time);
   music.set(on.music && !matchOn, matchOn ? 0.4 : 1.2);
 }
 let matchOn = false;

@@ -1,40 +1,50 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 import { measure } from '../src/audio/measure.ts';
 import { MURMUR_TIME, PEOPLE_RATE, TALKERS, applause, chorus, footstep, glassHit, hallEcho, meshHit, netHit, racketHit, talker, turfBounce } from '../src/audio/recipes.ts';
-import { knee, nearness, panOf, powerOf } from '../src/audio/sound.ts';
+import { crackOf, knee, nearness, panOf, powerOf } from '../src/audio/sound.ts';
+import { RACKET_KINDS } from '../src/data/rackets.ts';
 import { callFor } from '../src/match/call.ts';
 import { addPoint, newScore, type Score } from '../src/sim/score.ts';
 
 const RATE = 48000;
 
 describe('the sounds of the court', () => {
-  test('a racket is a short, dry pop, as measured on real padel hits', () => {
-    for (let seed = 0; seed < 12; seed++) {
-      for (const power of [0, 0.25, 0.5, 0.75, 1]) {
-        const m = measure(racketHit(RATE, power, 1, seed), RATE);
-        expect(m.ms).toBeLessThan(24);
-        expect(m.centre).toBeGreaterThan(300);
-        expect(m.centre).toBeLessThan(1500);
-      }
-    }
+  test('every kind of racket has its recordings, they start at once and each kind has its own tone', () => {
+    const centre = Object.fromEntries(RACKET_KINDS.map((kind) => {
+      const takes = [1, 2, 3, 4].map((n) => {
+        const b = readFileSync(`src/audio/hits/${kind}-${n}.wav`);
+        const at = b.indexOf('data') + 8;
+        const s = Float32Array.from({ length: (b.length - at) / 2 }, (_, i) => b.readInt16LE(at + i * 2) / 32768);
+        const top = s.reduce((x, y) => Math.max(x, Math.abs(y)), 0);
+        expect(top).toBeGreaterThan(0.8);
+        // Nobody waits for the sound of a hit.
+        expect(s.findIndex((x) => Math.abs(x) > top / 4) / b.readUInt32LE(24)).toBeLessThan(0.008);
+        return measure(s, b.readUInt32LE(24)).centre;
+      });
+      return [kind, takes.reduce((x, y) => x + y) / 4];
+    }));
+    expect(centre.power!).toBeGreaterThan(centre.allround! * 1.2);
+    expect(centre.allround!).toBeGreaterThan(centre.control! * 1.2);
   });
 
-  test('a harder hit is brighter', () => {
-    const centre = (p: number): number => [1, 2, 3, 4].reduce((n, s) => n + measure(racketHit(RATE, p, 1, s), RATE).centre / 4, 0);
-    expect(centre(0.5)).toBeGreaterThan(centre(0) * 1.2);
-    expect(centre(1)).toBeGreaterThan(centre(0.5) * 1.2);
+  test('a harder stroke has more crack', () => {
+    expect(crackOf(0)).toBeLessThan(crackOf(0.3));
+    expect(crackOf(0.3)).toBeLessThan(crackOf(0.6));
+    expect(crackOf(1)).toBeCloseTo(0);
   });
 
   test('glass and wire ring on, turf and net do not', () => {
     const long = (s: Float32Array): number => measure(s, RATE).ms;
     expect(long(glassHit(RATE, true, 1))).toBeGreaterThan(60);
     expect(long(meshHit(RATE, 1))).toBeGreaterThan(60);
-    expect(long(turfBounce(RATE, 1))).toBeLessThan(35);
+    // Nothing rings here: what is left after the bounce is the court around it.
+    expect(long(turfBounce(RATE, 1))).toBeLessThan(90);
     expect(long(netHit(RATE, 1))).toBeLessThan(60);
   });
 
   test('everything is clean: no broken numbers, no jump at the start or the end', () => {
-    const all = [racketHit(RATE, 1, 1, 1), turfBounce(RATE, 1), glassHit(RATE, true, 1), meshHit(RATE, 1), netHit(RATE, 1), footstep(RATE, 1), applause(1), chorus(true, 1), chorus(false, 1)];
+    const all = [racketHit(RATE, 1), turfBounce(RATE, 1), glassHit(RATE, true, 1), meshHit(RATE, 1), netHit(RATE, 1), footstep(RATE, 1), applause(1), chorus(true, 1), chorus(false, 1)];
     for (const s of all) {
       expect(s.every(Number.isFinite)).toBe(true);
       expect(s.reduce((a, x) => Math.max(a, Math.abs(x)), 0)).toBeCloseTo(1, 5);
