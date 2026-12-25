@@ -283,7 +283,7 @@ const SECTIONS: Section[] = [
       const gap = r.map((x) => x[2]! - x[3]!);
       const fit = Math.sqrt(Math.max(0, mean(gap.map((v) => v * v)) - 0.25 / (80 * 120)));
       // Without the part that comes from too few simulations.
-      const off = r.map((x) => (x[20]! - x[0]!) ** 2 - (x[17]! - x[0]!) ** 2);
+      const off = r.map((x) => (x[20]! - x[0]!) ** 2 - (x[16]! - x[0]!) ** 2);
       const blind = Math.sqrt(Math.max(0, mean(off)));
       return [
         ...RANGES.map((_, i) => at(i)),

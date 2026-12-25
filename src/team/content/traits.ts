@@ -20,8 +20,8 @@ export interface TraitSpec {
 }
 
 export const TRAIT_SPECS: Record<Trait, TraitSpec> = {
-  courted: { label: 'In demand', about: 'The phone never stops. One day it will be answered.', offers: 0.45, deaf: 0.25, patience: 0, notTop: 0, blame: 0, distance: 0.3 },
-  headliner: { label: 'Headliner', about: 'Plays match 1, or plays somewhere else next season.', offers: 0.12, deaf: 0, patience: 0.35, notTop: -0.16, blame: 0, distance: 0.4 },
+  courted: { label: 'In demand', about: 'The phone never stops. One day it will be answered.', offers: 0.35, deaf: 0.25, patience: 0, notTop: 0, blame: 0, distance: 0.3 },
+  headliner: { label: 'Headliner', about: 'Plays match 1, or plays somewhere else next season.', offers: 0, deaf: 0, patience: 0.35, notTop: -0.16, blame: 0, distance: 0.4 },
   loud: { label: 'Loud', about: 'Every lost point is somebody’s fault. Guess whose.', offers: 0, deaf: 0, patience: 0, notTop: 0, blame: -0.16, distance: 0.5 },
 };
 

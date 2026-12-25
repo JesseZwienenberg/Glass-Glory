@@ -36,7 +36,7 @@ export const BLIND_SPOT = 0.12;
  * how far the share of points typically lies from what strength alone says, because of styles, sides
  * and tactics (one standard deviation). Measured by `tools/calibrate-team.ts`.
  */
-export const FIT = 0.013;
+export const FIT = 0.02;
 /** What that first idea is worth, counted in simulated points. */
 const HEAD_START = 0.25 / FIT ** 2;
 
