@@ -1,7 +1,7 @@
 /** What people ask for before the line-up is made, and whether they got it. */
 import { Rng, hash, hashText } from '../sim/rng.ts';
 import { PERSONALITY_SPECS } from './content/personalities.ts';
-import { say } from './content/lines.ts';
+import { speak } from './content/lines.ts';
 import { matchOf } from './lineup.ts';
 import { SQUAD_MIN, chemistryOf, memberOf } from './squad.ts';
 import type { LineUp, Request, Squad } from './types.ts';
@@ -15,7 +15,7 @@ export function makeRequests(squad: Squad, me: string, absent: readonly string[]
   const found: { request: Request; urge: number }[] = [];
   for (const m of here) {
     const id = m.player.id;
-    if (id === me) continue;
+    if (id === me || m.guest) continue;
     const rng = new Rng(hash(seed, hashText(id), 81));
     const { bench, top } = PERSONALITY_SPECS[m.personality];
     const urges: [Request['kind'], number][] = [];
@@ -30,11 +30,11 @@ export function makeRequests(squad: Squad, me: string, absent: readonly string[]
       const chance = urge * (0.4 + 1.2 * rng.next());
       if (chance < 0.25 || (best && best.urge >= chance)) continue;
       const partner = kind === 'partner' ? m.favourite! : undefined;
-      const line = say(`ask.${kind}`, m.personality, hash(seed, hashText(id), 82), {
+      const spoken = speak(`ask.${kind}`, m.personality, hash(seed, hashText(id), 82), {
         side: m.player.side,
         partner: partner === me ? 'you' : partner ? memberOf(squad, partner).player.name : '',
-      });
-      best = { request: { from: id, kind, ...(partner ? { partner } : {}), line }, urge: chance };
+      }, m.said);
+      best = { request: { from: id, kind, ...(partner ? { partner } : {}), ...spoken }, urge: chance };
     }
     if (best) found.push(best);
   }

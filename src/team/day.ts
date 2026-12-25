@@ -7,9 +7,13 @@ import type { Score } from '../sim/score.ts';
 import type { SimPair } from '../sim/types.ts';
 import { fieldedPair } from './comfort.ts';
 import { PERSONALITY_SPECS } from './content/personalities.ts';
+import { traitSum } from './content/traits.ts';
+import { makePlayer } from '../sim/players.ts';
 import { captainsLineUp, matchOf, pairRating, problemsWith } from './lineup.ts';
+import { opinionsOn } from './opinions.ts';
 import { granted, makeRequests } from './requests.ts';
-import { SQUAD_MIN, chemistryOf, clamp, grownChemistry, memberOf, pairKey, round3 } from './squad.ts';
+import type { Newcomer } from './recruit.ts';
+import { SQUAD_MIN, chemistryOf, clamp, grownChemistry, memberOf, newMember, pairKey, round3 } from './squad.ts';
 import type { DayResult, Knowledge, LineUp, MatchDay, MatchResult, Member, MoodChange, PairPlan, Squad } from './types.ts';
 
 export interface DayInput {
@@ -20,30 +24,54 @@ export interface DayInput {
   conditions: Conditions;
   knowledge?: Knowledge;
   fatigue?: Record<string, number>;
+  /** Where somebody comes from who fills in for a day. */
+  invent?: Newcomer;
 }
 
-/** Who cannot come today. There are always six people left, and you are one of them. */
+/** One person can be replaced for a day, so at least this many of our own have to turn up. */
+const OWN_LEAST = SQUAD_MIN - 1;
+
+/**
+ * Who cannot come today. At least five people do, and you are one of them. When too many are away
+ * at once, the ones who are away most often stay away: their excuses are better.
+ */
 export function absentees(squad: Squad, seed: number, me?: string): string[] {
-  const out: string[] = [];
-  for (const m of squad.members) {
-    if (m.player.id === me || squad.members.length - out.length <= SQUAD_MIN) continue;
-    if (new Rng(hash(seed, hashText(m.player.id), 61)).next() > m.availability) out.push(m.player.id);
-  }
-  return out;
+  return squad.members
+    .filter((m) => m.player.id !== me)
+    .map((m) => ({ m, roll: new Rng(hash(seed, hashText(m.player.id), 61)).next() }))
+    .filter(({ m, roll }) => roll > m.availability)
+    .sort((a, b) => a.m.availability - b.m.availability || b.roll - a.roll)
+    .slice(0, Math.max(0, squad.members.length - OWN_LEAST))
+    .map(({ m }) => m.player.id);
+}
+
+/** How much weaker than our weakest player somebody from the club's second team is. */
+const GUEST_GAP = 0.3;
+
+/** The squad for today. With five people left, somebody from the second team fills in. */
+function withGuest(squad: Squad, absent: readonly string[], seed: number, invent: Newcomer): Squad {
+  if (squad.members.length - absent.length >= SQUAD_MIN) return squad;
+  const weakest = Math.max(...squad.members.map((m) => m.player.rating));
+  const player = invent({ id: `${squad.id}-guest-${(seed >>> 0).toString(36)}`, rating: Math.min(8.95, weakest + GUEST_GAP) });
+  return { ...squad, members: [...squad.members, newMember(player, { guest: true, expects: 0 })] };
 }
 
 export function createMatchDay(o: DayInput): MatchDay {
-  const { seed, me, us, them, conditions, knowledge = {} } = o;
-  const absent = absentees(us, seed, me);
+  const { seed, me, conditions, knowledge = {}, invent = makePlayer } = o;
+  const absent = absentees(o.us, seed, me);
+  const theirAbsent = absentees(o.them, seed);
+  const us = withGuest(o.us, absent, seed, invent);
+  const them = withGuest(o.them, theirAbsent, seed, invent);
   return {
     seed,
     me,
     us,
     them,
-    theirLineUp: captainsLineUp(them, seed, absentees(them, seed)),
+    theirLineUp: captainsLineUp(them, seed, theirAbsent),
     conditions,
     knowledge,
     absent,
+    theirAbsent,
     requests: makeRequests(us, me, absent, seed),
     ...(o.fatigue ? { fatigue: o.fatigue } : {}),
   };
@@ -150,9 +178,10 @@ export function settleDay(
   }
 
   const moods = moodChanges(day, lineUp, matches, shouts);
-  const us = booked(day.us, lineUp, day.absent, ratings, moods);
-  const them = booked(day.them, day.theirLineUp, [], ratings, []);
-  const chemistry = lineUp.map((p) => ({
+  const us = remembering(day, lineUp, booked(day.us, lineUp, day.absent, ratings, moods));
+  const them = booked(day.them, day.theirLineUp, day.theirAbsent ?? [], ratings, []);
+  const guests = new Set(day.us.members.filter((m) => m.guest).map((m) => m.player.id));
+  const chemistry = lineUp.filter((p) => !guests.has(p.left) && !guests.has(p.right)).map((p) => ({
     pair: pairKey(p.left, p.right),
     from: chemistryOf(day.us, p.left, p.right),
     to: chemistryOf(us, p.left, p.right),
@@ -172,6 +201,19 @@ export function settleDay(
   };
 }
 
+/** How many of their own lines people remember. */
+const MEMORY = 14;
+
+/** Everybody remembers what they said today, so they say something else next time. */
+function remembering(day: MatchDay, lineUp: LineUp, squad: Squad): Squad {
+  const spoken = [...day.requests, ...opinionsOn(day, lineUp)];
+  const members = squad.members.map((m) => {
+    const keys = spoken.flatMap((s) => (s.from === m.player.id && s.key ? [s.key] : []));
+    return keys.length > 0 ? { ...m, said: [...(m.said ?? []), ...keys].slice(-MEMORY) } : m;
+  });
+  return { ...squad, members };
+}
+
 /** The squad after a match day. */
 function booked(
   squad: Squad,
@@ -181,8 +223,9 @@ function booked(
   moods: readonly MoodChange[],
 ): Squad {
   const chemistry = { ...squad.chemistry };
-  for (const p of lineUp) chemistry[pairKey(p.left, p.right)] = grownChemistry(squad, p.left, p.right);
-  const members = squad.members.map((m): Member => {
+  for (const p of lineUp)
+    if (!memberOf(squad, p.left).guest && !memberOf(squad, p.right).guest) chemistry[pairKey(p.left, p.right)] = grownChemistry(squad, p.left, p.right);
+  const members = squad.members.filter((m) => !m.guest).map((m): Member => {
     const id = m.player.id;
     const played = matchOf(lineUp, id) >= 0;
     // Staying at home is your own choice, so it does not count as sitting out.
@@ -210,7 +253,7 @@ function moodChanges(day: MatchDay, lineUp: LineUp, matches: DayResult['matches'
   const sacrificed = ratings[0]! > ratings[1]! && ratings[0]! > ratings[2]!;
   for (const m of day.us.members) {
     const id = m.player.id;
-    if (id === day.me || day.absent.includes(id)) continue;
+    if (id === day.me || m.guest || day.absent.includes(id)) continue;
     const spec = PERSONALITY_SPECS[m.personality];
     const add = (delta: number, why: string): void => {
       const d = round3(delta);
@@ -222,6 +265,7 @@ function moodChanges(day: MatchDay, lineUp: LineUp, matches: DayResult['matches'
       else add(-0.12 * spec.asks, 'Asked for something and did not get it');
     }
     const match = matchOf(lineUp, id);
+    if (match !== 0) add(traitSum(m, 'notTop'), 'Match 1 went to somebody else');
     if (match < 0) {
       const run = m.benchRun + 1;
       if (request?.kind !== 'rest')
@@ -235,7 +279,9 @@ function moodChanges(day: MatchDay, lineUp: LineUp, matches: DayResult['matches'
     if (dayWon) add(0.04, 'The team won');
     const side = plan.left === id ? 'left' : 'right';
     if (side !== m.player.side) add(-0.07 * m.oneSided, `Had to play on the ${side}`);
-    if (m.favourite === (side === 'left' ? plan.right : plan.left)) add(0.05, 'Played with their favourite partner');
+    const mate = memberOf(day.us, side === 'left' ? plan.right : plan.left);
+    if (m.favourite === mate.player.id) add(0.05, 'Played with their favourite partner');
+    if (!result.won) add(traitSum(mate, 'blame'), `Got the blame from ${mate.player.name}`);
     if (match === 0) {
       if (!sacrificed) add(spec.top, spec.top > 0 ? 'Trusted with match 1' : 'Match 1 was a bit much');
       else if (spec.top > 0) add(-spec.top, 'Felt like cannon fodder in match 1');
@@ -246,15 +292,10 @@ function moodChanges(day: MatchDay, lineUp: LineUp, matches: DayResult['matches'
 }
 
 /** A tie between two computer teams. `a` is the home team and comes back as `us`. */
-export function playFixture(a: Squad, b: Squad, seed: number, conditions: Conditions): Settled {
-  const away = absentees(a, seed);
-  const first = captainsLineUp(a, hash(seed, 1), away);
-  const day: MatchDay = {
-    ...createMatchDay({ seed, me: first[0].left, us: a, them: b, conditions }),
-    absent: away,
-    requests: [],
-  };
-  const lineUp = first.map((p, i) => aimed(p, day.theirLineUp[i]!, b)) as LineUp;
+export function playFixture(a: Squad, b: Squad, seed: number, conditions: Conditions, invent?: Newcomer): Settled {
+  const open = createMatchDay({ seed, me: '', us: a, them: b, conditions, ...(invent ? { invent } : {}) });
+  const lineUp = captainsLineUp(open.us, hash(seed, 1), open.absent).map((p, i) => aimed(p, open.theirLineUp[i]!, open.them)) as LineUp;
+  const day: MatchDay = { ...open, me: lineUp[0].left, requests: [] };
   const results = [0, 1, 2].map((i) => {
     const { setup } = prepareMatch(day, lineUp, i);
     return resultOf(day, lineUp, i, autoMatch(setup).score);

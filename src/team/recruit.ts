@@ -1,10 +1,11 @@
 /** Between two competitions: who gets better, who leaves, who would like to join. */
-import { ATTRIBUTES } from '../sim/types.ts';
-import { attributeLevel, makePlayer } from '../sim/players.ts';
+import { makePlayer } from '../sim/players.ts';
 import { Rng, hash, hashText } from '../sim/rng.ts';
 import { DEALS, NEWS_LINES, type Deal } from './content/candidates.ts';
 import { PERSONALITY_SPECS } from './content/personalities.ts';
-import { SQUAD_MAX, SQUAD_MIN, clamp, memberOf, newMember, pairKey, round3, shifted } from './squad.ts';
+import { traitSum } from './content/traits.ts';
+import { POINTS_PER_LEVEL, SQUAD_MAX, SQUAD_MIN, clamp, memberOf, newMember, pairKey, round3, shifted, trueLevel } from './squad.ts';
+import type { Attribute } from '../sim/types.ts';
 import type { Candidate, Member, Side, SimPlayer, Squad, SquadNews } from './types.ts';
 
 /**
@@ -13,15 +14,12 @@ import type { Candidate, Member, Side, SimPlayer, Squad, SquadNews } from './typ
  */
 export type Newcomer = (want: { id: string; rating: number; side?: Side; style?: SimPlayer['style'] }) => SimPlayer;
 
-const POINTS_PER_LEVEL = attributeLevel(0) - attributeLevel(1);
+export { trueLevel };
+
 /** At most two people can join, so the squad may never shrink below this. */
 const FEWEST_LEFT = SQUAD_MIN - 1;
 
 const fill = (text: string, words: Record<string, string>): string => text.replace(/\{(\w+)\}/g, (_, k: string) => words[k] ?? '');
-
-/** Level that goes with somebody's attributes. The rating follows from results and may lag behind. */
-export const trueLevel = (p: SimPlayer): number =>
-  (attributeLevel(0) - ATTRIBUTES.reduce((s, k) => s + p.attributes[k], 0) / ATTRIBUTES.length) / POINTS_PER_LEVEL;
 
 export interface Interval {
   squad: Squad;
@@ -33,28 +31,42 @@ export interface Interval {
  * and the good ones get offers. Offers wait for `answerOffer`.
  */
 export function betweenCompetitions(squad: Squad, me: string, seed: number): Interval {
-  const news: SquadNews[] = [];
   const average = squad.members.reduce((s, m) => s + m.player.rating, 0) / squad.members.length;
-  let left = squad.members.length;
-  let offers = 0;
-  const members: Member[] = [];
-  for (const m of squad.members) {
-    const id = m.player.id;
-    if (id === me) {
-      members.push({ ...m, played: 0, satOut: 0, benchRun: 0 });
-      continue;
-    }
-    const rng = new Rng(hash(seed, hashText(id), 111));
-    const tell = (kind: SquadNews['kind']): void => {
-      news.push({ id, kind, line: fill(rng.pick(NEWS_LINES[kind]), { name: m.player.name }) });
-    };
+  const people = squad.members
+    .filter((m) => m.player.id !== me)
+    .map((m) => ({ m, rng: new Rng(hash(seed, hashText(m.player.id), 111)) }));
+
+  // First who wants to go, and only then who may: the order in the squad says nothing about anybody.
+  const wishes = people.map(({ m, rng }) => {
     const spec = PERSONALITY_SPECS[m.personality];
     const share = m.satOut / Math.max(1, m.played + m.satOut);
     // Nobody packs their bags over one bad evening: it takes a bad mood and a cold seat.
-    const unhappy = -m.mood - 0.25 + 0.4 * Math.max(0, share - (1 - m.expects));
-    if (left > FEWEST_LEFT && rng.next() < clamp(unhappy * spec.leaves, 0, 0.85)) {
+    const unhappy = -m.mood - 0.25 + traitSum(m, 'patience') + 0.4 * Math.max(0, share - (1 - m.expects));
+    const wanted = (0.1 + 0.35 * (average - trueLevel(m.player))) * spec.leaves + traitSum(m, 'offers');
+    return {
+      id: m.player.id,
+      leaves: clamp(unhappy * spec.leaves, 0, 0.85) - rng.next(),
+      offer: clamp(wanted, 0, 0.9) - rng.next(),
+    };
+  });
+  const room = squad.members.length - FEWEST_LEFT;
+  const leavers = new Set(wishes.filter((w) => w.leaves > 0).sort((a, b) => b.leaves - a.leaves).slice(0, Math.max(0, room)).map((w) => w.id));
+  const called = room > leavers.size ? wishes.filter((w) => w.offer > 0 && !leavers.has(w.id)).sort((a, b) => b.offer - a.offer)[0]?.id : undefined;
+
+  const news: SquadNews[] = [];
+  const members: Member[] = [];
+  for (const m of squad.members) {
+    const id = m.player.id;
+    const rng = people.find((p) => p.m === m)?.rng;
+    if (!rng) {
+      members.push({ ...m, played: 0, satOut: 0, benchRun: 0 });
+      continue;
+    }
+    const tell = (kind: SquadNews['kind']): void => {
+      news.push({ id, kind, line: fill(rng.pick(NEWS_LINES[kind]), { name: m.player.name }) });
+    };
+    if (leavers.has(id)) {
       tell('leaves');
-      left--;
       continue;
     }
     const step = m.growth / 4 + 0.05 * rng.gauss();
@@ -70,11 +82,7 @@ export function betweenCompetitions(squad: Squad, me: string, seed: number): Int
       satOut: 0,
       benchRun: 0,
     });
-    const better = average - trueLevel(m.player);
-    if (offers === 0 && left > FEWEST_LEFT && rng.next() < clamp((0.1 + 0.35 * better) * spec.leaves, 0, 0.5)) {
-      offers++;
-      tell('offer');
-    }
+    if (id === called) tell('offer');
   }
   return { squad: withMembers(squad, members), news };
 }
@@ -96,7 +104,7 @@ export const release = (squad: Squad, id: string): Squad =>
 export function answerOffer(squad: Squad, id: string, ask: boolean, seed: number): { squad: Squad; stayed: boolean; line: string } {
   const m = memberOf(squad, id);
   const rng = new Rng(hash(seed, hashText(id), 121));
-  const stays = ask && rng.next() < clamp(0.65 + 0.7 * m.mood - 0.25 * (PERSONALITY_SPECS[m.personality].leaves - 1), 0.1, 0.95);
+  const stays = ask && rng.next() < clamp(0.65 + 0.7 * m.mood - 0.25 * (PERSONALITY_SPECS[m.personality].leaves - 1) - traitSum(m, 'deaf'), 0.1, 0.95);
   const line = fill(rng.pick(NEWS_LINES[stays ? 'stayed' : 'left']), { name: m.player.name });
   if (!stays) return { squad: release(squad, id), stayed: false, line };
   // Somebody who stays for you expects to see it in the line-up.
@@ -125,9 +133,13 @@ export function candidatesFor(squad: Squad, me: string, seed: number, invent: Ne
       rating: Math.round(rating * 100) / 100,
       ...(deal.styles ? { style: rng.pick(deal.styles) } : {}),
     });
-    const player = deal.hidden ? shifted(made, deal.hidden) : made;
+    const player = deal.hidden ? shifted(made, deal.hidden) : { ...made };
+    if (deal.attributes) {
+      player.attributes = { ...player.attributes };
+      for (const [k, by] of Object.entries(deal.attributes)) player.attributes[k as Attribute] = clamp(player.attributes[k as Attribute] + by, 1, 99);
+    }
     const friend = deal.friend ? rng.pick(friends) : null;
-    const member = newMember(player, { personality: rng.pick(deal.personalities), ...deal.member, ...(friend ? { favourite: friend.player.id } : {}) });
+    const member = newMember(player, { personality: rng.pick(deal.personalities), ...deal.member, ...(deal.traits ? { traits: [...deal.traits] } : {}), ...(friend ? { favourite: friend.player.id } : {}) });
     const words = { side: player.side, friend: friend?.player.name ?? '' };
     return {
       member,

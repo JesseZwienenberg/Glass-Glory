@@ -2,14 +2,14 @@
 import type { Names } from './stories.ts';
 
 export const SHOUT_REASONS = {
-  lobFirst: (n: number): string => `They hit ${n} winners from the net.`,
-  lobFirstWorks: (n: number): string => `Lobs over their heads won us ${n} points.`,
-  targetOne: (n: number, names: Names, seat: number): string => `${names[seat]!} has made ${n} mistakes so far.`,
+  lobFirst: (n: number, m: number): string => `They hit ${n} winners from the net, we hit ${m}.`,
+  lobFirstWorks: (n: number, m: number): string => `Lobs over the net players: ${n} points for us, ${m} for them.`,
+  targetOne: (n: number, m: number, names: Names, seat: number): string => `${names[seat]!} has made ${n} mistakes, ${names[seat ^ 1]!} ${m}.`,
   playMiddle: (n: number): string => (n === 1 ? 'They left a ball to each other once already.' : `They left ${n} balls to each other.`),
-  slowDown: (n: number): string => `Our pair has made ${n} mistakes so far.`,
-  netEarly: (n: number): string => `We won ${n} points with a shot from the net.`,
-  protectPartner: (n: number, names: Names, seat: number): string => `${n} of our lost points ended with ${names[seat]!}.`,
-  balanced: (): string => 'Drop the plan and just play.',
+  slowDown: (n: number, m: number): string => `Our pair has made ${n} mistakes, theirs ${m}.`,
+  netEarly: (n: number, m: number): string => `${n} of our winners came from the net, ${m} from the back.`,
+  protectPartner: (n: number, m: number, names: Names, seat: number): string => `${n} of our lost points ended with ${names[seat]!}, ${m} with ${names[seat ^ 1]!}.`,
+  balanced: (n: number, m: number): string => `${n} points for us, ${m} for them so far. Maybe it is the plan.`,
 } as const;
 
 export const KEEP_GOING = { shout: 'Keep going!', reason: 'No change. They know what they are doing.' } as const;
