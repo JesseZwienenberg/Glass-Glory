@@ -13,7 +13,7 @@ const STUCK = {
   damaged: 'The match on this phone cannot be opened any more.',
 };
 
-/** The career that was played last, or an empty place to start one. */
+/** The career that was played last, or an empty place to start one. Below it the way to the others, and the puzzles. */
 function CareerButton() {
   const all = slots.value;
   const last = all.flatMap((s) => (s.state === 'ready' ? [s] : [])).sort((a, b) => b.card.at - a.card.at)[0];
@@ -28,7 +28,13 @@ function CareerButton() {
       ) : (
         <button type="button" class="play" onClick={() => (none ? goCreate(1) : goSlots())}>Start a career</button>
       )}
-      {!none && <button type="button" class="quiet" onClick={goSlots}>All careers</button>}
+      <div class="friendly">
+        {!none && <button type="button" class="quiet" onClick={goSlots}>All careers</button>}
+        <button type="button" class="quiet" onClick={goPuzzles}>
+          Puzzles
+          <small>{book.value.days[today()] ? 'Today\'s is done, there are more' : 'Today\'s is waiting'}</small>
+        </button>
+      </div>
     </>
   );
 }
@@ -60,10 +66,6 @@ export function Home() {
           <button type="button" class="quiet" onClick={() => (running && !sure ? setSure(true) : bad ? void giveUp().then(goSheet) : goSheet())}>
             {sure ? (bad ? 'Throw that match away?' : 'Leave the running match behind?') : m ? 'New friendly' : 'Play a friendly'}
             {!m && !sure && <small>One match, no strings attached</small>}
-          </button>
-          <button type="button" class="quiet" onClick={goPuzzles}>
-            Puzzles
-            <small>{book.value.days[today()] ? 'Today\'s is done, there are more' : 'Today\'s is waiting'}</small>
           </button>
         </div>
         {canInstall() && <button type="button" class="quiet small" onClick={install}>Put the game on your home screen</button>}

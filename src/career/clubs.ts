@@ -49,11 +49,12 @@ export function makeClub(o: ClubWish, people: Newcomer = inventPerson): Club {
   const own = (hash(o.seed, hashText(o.id), 313) >>> 0).toString(36);
   const players = off.map((v, i) => {
     const rating = round2(clamp(middle + v - mean, 0.5, 8.95));
-    // Two people with the same first name in one team make every sentence a riddle.
+    // Two people with the same first name in one team make every sentence a riddle, and two with the same last name a family.
     for (let t = 0; ; t++) {
       const p = people({ id: `${o.id}-${own}-${i}${t ? `-${t}` : ''}`, rating });
-      if (heard.has(firstName(p.name)) && t < 20) continue;
-      heard.add(firstName(p.name));
+      const last = p.name.slice(firstName(p.name).length);
+      if ((heard.has(firstName(p.name)) || (last && heard.has(last))) && t < 20) continue;
+      heard.add(firstName(p.name)).add(last);
       return p;
     }
   });

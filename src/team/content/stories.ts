@@ -38,7 +38,7 @@ export function reasonText(f: Finding, names: Names): string {
   }
 }
 
-/** The same finding as something to expect, from simulated matches. Numbers are per match. */
+/** The same finding as something to expect, from simulated matches. Numbers are per match. The name "you" is me. */
 export function forecastText(f: Finding, names: Names): string | null {
   const us = f.helps === 0;
   const who = names[f.seat] ?? '';
@@ -46,7 +46,7 @@ export function forecastText(f: Finding, names: Names): string | null {
   const n = Math.round(f.n);
   switch (f.kind) {
     case 'mistakes':
-      return `${who} is likely to miss most: about ${times(n)} a match.`;
+      return `${who} ${who === 'you' ? 'are' : 'is'} likely to miss most: about ${times(n)} a match.`;
     case 'targeted':
       return us ? `Most of our points should come past ${who}, not ${mate}.` : `They will find ${who} more often than ${mate}.`;
     case 'lobbedOver':

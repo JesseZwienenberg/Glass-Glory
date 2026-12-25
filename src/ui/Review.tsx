@@ -122,7 +122,7 @@ function Overview({ save, names, open }: { save: SessionSave; names: Names; open
         <p class="none">You won {tally.points[us]} of {tally.points[0] + tally.points[1]} points. The longest rally had {tally.longest} shots.</p>
       </section>
 
-      <div class="actions">
+      <div class={host.value ? 'actions stay' : 'actions'}>
         {host.value ? <button type="button" class="play" onClick={host.value.next.go}>{host.value.next.label}</button> : (
           <>
             <button type="button" class="play" onClick={goSheet}>New match</button>

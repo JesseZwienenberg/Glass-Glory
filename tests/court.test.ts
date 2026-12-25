@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { HALF_LENGTH, HALF_WIDTH, netHeight, sideFenceHeight, sideGlassHeight } from '../src/sim/court.ts';
-import { End, Ev, Flight, NORMAL_CONDITIONS, losesPoint, physicsOf, simulate, type Launch, type Physics, type ServeBox } from '../src/sim/physics.ts';
+import { End, Ev, Flight, NORMAL_CONDITIONS, freeFlight, losesPoint, physicsOf, simulate, type Launch, type Physics, type ServeBox } from '../src/sim/physics.ts';
 import { Rng } from '../src/sim/rng.ts';
 
 const G = 9.81;
@@ -186,6 +186,11 @@ describe('flight', () => {
     const blown = physicsOf({ ...NORMAL_CONDITIONS, indoor: false, windX: 6 });
     expect(fly(blown).bounceX).toBeGreaterThan(0.1);
     expect(fly(physicsOf({ ...NORMAL_CONDITIONS, windX: 6 })).bounceX).toBeCloseTo(0, 6);
+  });
+
+  test('a flight without an end does not keep the game busy for ever', () => {
+    // A damaged save can lead to this. Without a limit this test never finishes.
+    expect(freeFlight(real, through([0, -8, 1], [1, 7, 0.033], 1.1), Infinity)).toBeDefined();
   });
 
   test('mesh bounces are irregular, glass bounces are not', () => {

@@ -118,3 +118,7 @@ One line each: what was chosen, and why.
 - **The puzzle rating starts at 1000 and goes up, unlike the padel rating**: two ratings that look alike would be mixed up.
 - **A wrong answer does not show the right one until you ask**: finding it the second time teaches more than reading it.
 - **Your own mistakes come back three per match at most, and leave when you put them right**: more would be homework.
+- **A quick second tap in the same place only counts on the same button** (`src/app/taps.ts`): the main button never moves, so a double tap would confirm a line-up or turn down an offer that nobody has seen.
+- **Scouting stands under their names in the line-up, at most two lines each**: that is where the puzzle is solved, and the rest is one tap away.
+- **A team that wants you lets you train with them once**: you see enough of the squad to choose, and still not everything.
+- **The last own match stays with its analysis until the next one**: older ones would make the save grow for years.

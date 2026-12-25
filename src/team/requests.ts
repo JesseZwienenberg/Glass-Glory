@@ -51,6 +51,7 @@ export function granted(r: Request, squad: Squad, lineUp: LineUp): boolean {
   const match = matchOf(lineUp, r.from);
   if (r.kind === 'apart') return match < 0 || (lineUp[match]!.left !== r.partner && lineUp[match]!.right !== r.partner);
   if (r.kind === 'rest') return match < 0;
+  if (r.kind === 'avoidTop') return match !== 0;
   if (match < 0) return false;
   const plan = lineUp[match]!;
   switch (r.kind) {
@@ -62,7 +63,5 @@ export function granted(r: Request, squad: Squad, lineUp: LineUp): boolean {
       return plan.left === r.partner || plan.right === r.partner;
     case 'top':
       return match === 0;
-    case 'avoidTop':
-      return match !== 0;
   }
 }

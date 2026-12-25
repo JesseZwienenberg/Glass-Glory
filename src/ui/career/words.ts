@@ -1,5 +1,5 @@
 /** Numbers of the career in words, the same on every screen. */
-import { firstName } from '../../career/people.ts';
+import { callNames, firstName } from '../../career/people.ts';
 import type { Career, Season } from '../../career/types.ts';
 import { ME } from '../../career/types.ts';
 import type { Attribute } from '../../sim/types.ts';
@@ -19,6 +19,12 @@ export const pairNames = (a: string, b: string): string => (b === 'You' ? `You a
 
 /** First name, and "You" for the player. */
 export const short = (m: Member): string => (m.player.id === ME ? 'You' : firstName(m.player.name));
+
+/** What to call people when several teams are on one screen, so that two with the same first name stay apart. */
+export function shortIn(...teams: readonly (readonly Member[])[]): (m: Member) => string {
+  const names = callNames(teams.flat().filter((m) => m.player.id !== ME).map((m) => m.player));
+  return (m) => (m.player.id === ME ? 'You' : (names[m.player.id] ?? firstName(m.player.name)));
+}
 
 export const legsWords = (fatigue: number): string =>
   fatigue < 0.12 ? 'Fresh' : fatigue < 0.3 ? 'Fine' : fatigue < 0.5 ? 'A bit heavy' : fatigue < 0.7 ? 'Heavy' : 'Empty';

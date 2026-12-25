@@ -44,11 +44,14 @@ function mended(m: SessionSave): SessionSave | null {
   return isObject(m) && m.open && runs(again) ? again : null;
 }
 
+type Place = (c: Career) => { live?: SessionSave | null } | null | undefined;
 /** Every place in a career that holds a running match. A new place has to be added here. */
-const LIVES: readonly ((c: Career) => { live?: SessionSave | null } | null | undefined)[] = [(c) => c.day, (c) => c.tournament, (c) => c.story?.showdown];
+const RUNNING: readonly Place[] = [(c) => c.day, (c) => c.tournament, (c) => c.story?.showdown];
+/** The same, and the last match, which is only kept to look at. */
+const LIVES: readonly Place[] = [...RUNNING, (c) => c.desk?.mine];
 
 /** How many matches of a career are being played now. */
-export const running = (c: Career): number => LIVES.filter((at) => at(c)?.live).length;
+export const running = (c: Career): number => RUNNING.filter((at) => at(c)?.live).length;
 
 /** The save with what is wrong in a running match taken out, or null when it cannot be used. Changes `data`. */
 function checked(key: string, data: unknown): unknown {
