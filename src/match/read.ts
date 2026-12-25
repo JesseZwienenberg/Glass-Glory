@@ -12,7 +12,7 @@ import { bodiesAfter, perfectFlight } from '../sim/preview.ts';
 import { advance, readDelay, surpriseOf, type Choice, type Rally } from '../sim/rally.ts';
 import { Rng } from '../sim/rng.ts';
 import { RISK_SPECS, flightTime, gauge, legalShots, paceOf, solveLaunch } from '../sim/shots.ts';
-import { ATTRIBUTES, type Attribute } from '../sim/types.ts';
+import { ATTRIBUTES, RISKS, type Attribute } from '../sim/types.ts';
 import { mateSpot } from './options.ts';
 
 /** Grid over one half of the court, for the zones that are drawn on it. */
@@ -140,26 +140,99 @@ export function foresee(r: Rally, ch: Choice): 'expected' | 'surprise' | null {
   return late < 0.85 ? 'expected' : late > 1.09 ? 'surprise' : null;
 }
 
-/** The middle of the biggest open patch on a half, or null when there is none worth naming. */
-export function openSpot(a: Field, b: Field, sign: number): { x: number; y: number } | null {
-  const R = 3;
-  let best = 0.045;
-  let at: { x: number; y: number } | null = null;
-  for (let j = R; j < GRID_Y - R; j++)
-    for (let i = R; i < GRID_X - R; i++) {
-      const middle = j * GRID_X + i;
-      if (Math.max(a[middle]!, b[middle]!) > HARD) continue;
+/**
+ * How far the light on their side is smeared out, in metres. A good reader of the game sees the
+ * gap itself; a beginner sees that there is something to win over there. Seen sharply, the light
+ * would be the answer: the plain shot at its brightest spot wins more points than a strong bot.
+ */
+export const blurOf = (anticipation: number): number => clamp(4.2 - 0.04 * anticipation, 0.8, 3);
+/** My own half, where I only have to look around me, and the analysis afterwards. */
+export const SHARP = 0.8;
+
+/** A metre inside the lines and not on top of the net: aiming any closer mostly misses. */
+function inside(k: number): boolean {
+  const y = gridDepth(Math.floor(k / GRID_X));
+  return Math.abs(gridX(k % GRID_X)) < HALF_WIDTH - 1 && y > 1.5 && y < HALF_LENGTH - 1;
+}
+
+export interface Light {
+  /** From 0 to 1, over the same grid as the fields. */
+  field: Field;
+  /** The brightest place that is not right against a line, or null when nothing is open. */
+  spot: { x: number; y: number } | null;
+}
+
+export const newLight = (): Light => ({ field: newField(), spot: null });
+
+const raw = newField();
+const halfway = newField();
+
+/** Turns what two players cover on one half into light where neither of them gets there well. */
+export function lightOf(a: Field, b: Field, blur: number, sign: number, out: Light): Light {
+  for (let k = 0; k < raw.length; k++) raw[k] = clamp((HARD + 0.1 - Math.max(a[k]!, b[k]!)) / 0.35, 0, 1);
+  const cell = (2 * HALF_WIDTH) / GRID_X;
+  const reach = Math.ceil((2.5 * blur) / cell);
+  const weights = Array.from({ length: reach + 1 }, (_, d) => Math.exp(-((d * cell) ** 2) / (2 * blur * blur)));
+  const smear = (from: Field, to: Field, step: number, along: number): void => {
+    for (let k = 0; k < from.length; k++) {
+      const at = Math.floor(k / step) % along;
       let sum = 0;
-      for (let v = -R; v <= R; v++) for (let u = -R; u <= R; u++) {
-        const k = (j + v) * GRID_X + i + u;
-        sum += Math.max(0, HARD + 0.03 - Math.max(a[k]!, b[k]!));
+      let weight = 0;
+      for (let d = -Math.min(reach, at); d <= Math.min(reach, along - 1 - at); d++) {
+        const w = weights[Math.abs(d)]!;
+        sum += w * from[k + d * step]!;
+        weight += w;
       }
-      const mean = sum / (2 * R + 1) ** 2;
-      if (mean <= best) continue;
-      best = mean;
-      at = { x: gridX(i), y: gridDepth(j) * sign };
+      to[k] = sum / weight;
     }
-  return at;
+  };
+  smear(raw, halfway, 1, GRID_X);
+  smear(halfway, out.field, GRID_X, GRID_Y);
+  let peak = 0;
+  let top = -1;
+  for (let k = 0; k < raw.length; k++) {
+    const v = out.field[k]!;
+    peak = Math.max(peak, v);
+    if (inside(k) && (top < 0 || v > out.field[top]!)) top = k;
+  }
+  if (peak < 0.05) {
+    out.field.fill(0);
+    out.spot = null;
+    return out;
+  }
+  // A pool of light with a soft edge. The more there is to win, the brighter it gets.
+  const power = 0.55 + 0.45 * clamp(peak / 0.6, 0, 1);
+  for (let k = 0; k < raw.length; k++) {
+    const u = clamp((out.field[k]! / peak - 0.35) / 0.6, 0, 1);
+    out.field[k] = u * u * (3 - 2 * u) * power;
+  }
+  out.spot = { x: gridX(top % GRID_X), y: gridDepth(Math.floor(top / GRID_X)) * sign };
+  return out;
+}
+
+/** Every shot I can play now, soft, normal and hard, each at the place where they are least at ease. */
+export function openOptions(r: Rally): Choice[] {
+  const sign = facing(teamOf(r.hitter));
+  const out: Choice[] = [];
+  const fields = [newField(), newField()] as const;
+  for (const c of r.contacts) {
+    if (!c.ok || c.kind === Kind.Serve) continue;
+    for (const { name: shot } of legalShots(c, r.isReturn))
+      for (const risk of RISKS) {
+        const ch: Choice = { contact: c.kind, shot, risk, tx: 0, ty: 7 * sign, px: NaN, py: NaN };
+        const [a, b] = theirReach(r, ch, fields);
+        let least = Infinity;
+        for (let k = 0; k < a.length; k++) {
+          const v = Math.max(a[k]!, b[k]!);
+          if (v >= least || !inside(k)) continue;
+          least = v;
+          ch.tx = gridX(k % GRID_X);
+          ch.ty = gridDepth(Math.floor(k / GRID_X)) * sign;
+        }
+        out.push(ch);
+      }
+  }
+  return out;
 }
 
 export interface Coverage {
