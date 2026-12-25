@@ -46,7 +46,7 @@ function mended(m: SessionSave): SessionSave | null {
 
 type Place = (c: Career) => { live?: SessionSave | null } | null | undefined;
 /** Every place in a career that holds a running match. A new place has to be added here. */
-const RUNNING: readonly Place[] = [(c) => c.day, (c) => c.tournament, (c) => c.story?.showdown];
+const RUNNING: readonly Place[] = [(c) => c.day, (c) => c.tournament, (c) => c.story?.showdown, (c) => c.trial];
 /** The same, and the last match, which is only kept to look at. */
 const LIVES: readonly Place[] = [...RUNNING, (c) => c.desk?.mine];
 

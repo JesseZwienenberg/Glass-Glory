@@ -130,3 +130,13 @@ One line each: what was chosen, and why.
 - **Scouting stands under their names in the line-up, at most two lines each**: that is where the puzzle is solved, and the rest is one tap away.
 - **A team that wants you lets you train with them once**: you see enough of the squad to choose, and still not everything.
 - **The last own match stays with its analysis until the next one**: older ones would make the save grow for years.
+- **The tutorial is a real match, not a set of prepared balls**: every lesson waits for a ball that suits it, so it teaches the game itself and survives changes to the engine.
+- **The first match is one tiebreak to ten**: about eighteen decisions, enough for every lesson, and short enough to finish on the first evening.
+- **You serve first in it**: the first decision then comes within two seconds, and it is the easiest one there is.
+- **The screen starts almost empty and grows with every lesson**: a slider that nobody has explained is noise.
+- **The trial does not count and can be skipped at any moment**: nobody should start a career with a bad rating from a lesson.
+- **Scouting comes in week 2 and practising together in week 3 of your first career**: after a first line-up without knowing anybody, you know why you would.
+- **Whoever has played before is not taught again**, and can play the trial from the settings. A lesson that is added later does come once, because it is about something nobody had explained.
+- **You are not asked to move before your run has been explained**: a second kind of decision, with red floor, was the most confusing screen of the first evening.
+- **The warning "Easy volley" comes with its own lesson**: it is the most useful sign on the court, and it was there without a word.
+- **Somebody who starts with a friendly gets the same growing screen**, and still the trial evening if that match ended before the basics were told.

@@ -6,17 +6,16 @@ import { accuracy, luckOf, mySteps, type Judgement, type Label } from '../match/
 import { unpackChoice, type SessionSave } from '../match/session.ts';
 import { whenOf, type Names } from '../match/story.ts';
 import { endRetry, file, goHome, goSheet, host, judgements, lost, namesOf, play, retry, theDirector, tryAgain } from '../app/state.ts';
+import { firstTime } from '../app/settings.ts';
+import { ELSEWHERE } from '../match/lessons.ts';
+import { Badge } from './Badge.tsx';
 import { Graph } from './Graph.tsx';
+import { HelpButton } from './Help.tsx';
 import { MatchScreen } from './Match.tsx';
 import { showMoment } from './moment.ts';
 import { Back, Close, Next } from './icons.tsx';
 
-/** Chess notation, so a label also reads without its colour. */
-const GLYPH: Record<Label, string> = { Brilliant: '!!', Best: '!', Good: '=', Inaccuracy: '?!', Mistake: '?', Blunder: '??' };
-
 const MANY: Partial<Record<Label, string>> = { Inaccuracy: 'inaccuracies', Mistake: 'mistakes', Blunder: 'blunders' };
-
-const Badge = ({ label }: { label: Label }) => <b class={`badge ${label.toLowerCase()}`} aria-hidden="true">{GLYPH[label]}</b>;
 
 export function Review() {
   const f = file.value!;
@@ -46,6 +45,7 @@ function Overview({ save, names, open }: { save: SessionSave; names: Names; open
   const total = save.keys.reduce((n, k) => n + mySteps(k, save.me).length, 0);
   const ready = all.length + lost.value >= total;
   const [every, setEvery] = useState(false);
+  const [fresh] = useState(() => firstTime('review'));
   const { tally } = save;
 
   useEffect(() => {
@@ -64,6 +64,7 @@ function Overview({ save, names, open }: { save: SessionSave; names: Names; open
   return (
     <div class="review">
       <header class={won ? 'won' : 'lost'}>
+        <HelpButton topic="review" />
         <h1>{won ? 'You win' : 'They win'}</h1>
         <p class="sets">{score.sets.map((s, i) => <span key={i} class={s[us]! > s[1 - us]! ? 'won' : ''}>{s[us]}-{s[1 - us]}</span>)}</p>
       </header>
@@ -86,6 +87,7 @@ function Overview({ save, names, open }: { save: SessionSave; names: Names; open
 
       <section>
         <h2>{every ? 'Every decision' : 'Worth another look'}</h2>
+        {fresh && <p class="hint">{ELSEWHERE.review}</p>}
         {ready && !worth.length && !every && <p class="none">Nothing to be ashamed of. Look through all of them below.</p>}
         <ol class="moments">
           {shown.map(({ j, index }) => {
@@ -167,6 +169,7 @@ function Moment({ index, j, count, save, names, outcome, go, again }: MomentProp
       <div class="top">
         <button type="button" class="tool" aria-label="Back to the overview" onClick={() => go(null)}><Close /></button>
         <p class="moment">{whenOf(log.plan, s, currentServer(s), save.me)}</p>
+        <HelpButton topic="review" />
       </div>
       <div class="card">
         <div class="title">

@@ -4,12 +4,14 @@ import { teamOf } from '../sim/court.ts';
 import { SERVE_TARGETS, SHOT_SPECS } from '../sim/shots.ts';
 import { POWER_TEXT, SHOT_TEXT } from '../data/shots.ts';
 import { describeContact, powerOf } from '../match/options.ts';
-import type { Decision, Play } from '../app/play.ts';
-import { change, settings } from '../app/settings.ts';
+import { SERVES } from '../content/help.ts';
+import type { Decision, Hint, Play } from '../app/play.ts';
+import { change } from '../app/settings.ts';
 import { goHome, host, play, retry, settingsOpen, theDirector } from '../app/state.ts';
 import { goPuzzles, weighing } from '../app/puzzles.ts';
 import { unsaved } from '../app/store.ts';
 import { Bars } from './Bars.tsx';
+import { HelpButton } from './Help.tsx';
 import { ScoreBoard } from './Score.tsx';
 import { VIEWS, type View } from '../view/director.ts';
 import { Close, Deep, Eye, Flat, Forward, Head, Menu, Whistle } from './icons.tsx';
@@ -34,7 +36,7 @@ function Court({ p }: { p: Play }) {
   const shout = p.shout.value;
   const next = p.next.value;
   const deciding = phase === 'shot' || phase === 'move';
-  const { view } = settings.value;
+  const view = p.view();
   const { me, names } = p.names;
 
   useEffect(() => {
@@ -66,7 +68,7 @@ function Court({ p }: { p: Play }) {
 
   const skippable = phase === 'montage' || phase === 'ending' || p.given.value;
   return (
-    <div class="match">
+    <div class="match" data-teach={p.hint.value?.at}>
       <div class="head">
         <div>
           <div ref={score}>
@@ -81,7 +83,7 @@ function Court({ p }: { p: Play }) {
         <div class="tools" ref={side}>
           {p.quiz && <button type="button" class="tool" aria-label="Back to the puzzles" onClick={goPuzzles}><Close /></button>}
           <button type="button" class="tool" aria-label="Menu" onClick={() => { settingsOpen.value = true; }}><Menu /></button>
-          {deciding && (
+          {deciding && p.shows('angle') && (
             <div class="views" role="group" aria-label="Where you look from">
               {VIEWS.map((v) => {
                 const Icon = VIEW_ICONS[v];
@@ -91,7 +93,7 @@ function Court({ p }: { p: Play }) {
               })}
             </div>
           )}
-          {phase === 'shot' && p.coach.value !== 'used' && (
+          {phase === 'shot' && p.coach.value !== 'used' && p.shows('coach') && (
             <button type="button" class="tool coach" disabled={p.coach.value === 'asking'} onClick={() => void p.askCoach()}>
               <Whistle /><small>{p.coach.value === 'ready' ? 'Coach' : 'Thinking'}</small>
             </button>
@@ -103,8 +105,8 @@ function Court({ p }: { p: Play }) {
 
       {phase === 'stakes' && stakes && (
         <div class="stakes" role="status">
-          <strong>{stakes.title}</strong>
-          <span>{p.lead.value || stakes.swing}</span>
+          <strong>{p.lead.value ? 'This one is yours' : stakes.title}</strong>
+          <span>{p.lead.value ? 'You play every ball that comes to you.' : stakes.swing}</span>
         </div>
       )}
 
@@ -116,6 +118,7 @@ function Court({ p }: { p: Play }) {
         <div class="lower montage" role="status">
           <p class="auto"><Forward />{p.skipped.value === 1 ? 'One point' : `${p.skipped.value} points`} played for you</p>
           <p class="line">{p.caption.value}</p>
+          {p.why.value && <p class="hint">{p.why.value}</p>}
           <Bars bars={p.bars.value} />
         </div>
       )}
@@ -132,7 +135,11 @@ function Court({ p }: { p: Play }) {
         {phase === 'shot' && p.decision.value && <Panel p={p} d={p.decision.value} />}
         {phase === 'move' && (
           <div class="panel">
-            <p class="ask">{names[p.session.mate]} takes this one too. Drag yourself to where you want to be.</p>
+            <div class="says">
+              {p.hint.value ? <Lesson hint={p.hint.value} />
+                : <p class="ask">{names[p.session.mate]} takes this one too. Drag yourself to where you want to be.</p>}
+              <HelpButton topic="match" />
+            </div>
             <button type="button" class="play" onClick={() => p.confirm()}>Play on</button>
           </div>
         )}
@@ -143,17 +150,22 @@ function Court({ p }: { p: Play }) {
   );
 }
 
+const Lesson = ({ hint }: { hint: Hint }) => (
+  <p class={hint.title ? 'hint lesson' : 'hint'} role="status">{hint.title && <strong>{hint.title}</strong>}{hint.text}</p>
+);
+
 function Panel({ p, d }: { p: Play; d: Decision }) {
   const { choice, ways } = d;
   const way = ways.find((w) => w.kind === choice.contact)!;
   const serve = choice.contact === Kind.Serve;
+  const hint = p.hint.value;
   // One row: what I can play first, then what is out of the question.
   const blocked = way.blocked.slice(0, Math.max(0, 5 - way.shots.length));
   const cells = way.shots.length + blocked.length;
   return (
     <div class="panel">
-      {ways.length > 1 && (
-        <div class="ways" role="group" aria-label="When to take the ball">
+      {ways.length > 1 && p.shows('glass') && (
+        <div class="ways when" role="group" aria-label="When to take the ball">
           {ways.map((w) => (
             <button type="button" key={w.kind} aria-pressed={w.kind === choice.contact} onClick={() => p.pickWay(w.kind)}>{w.name}</button>
           ))}
@@ -174,12 +186,15 @@ function Panel({ p, d }: { p: Play; d: Decision }) {
           ))}
         </div>
       )}
-      {d.advice ? <p class="advice">“{p.caption.value}”</p>
-        : p.hint.value ? <p class="hint">{p.hint.value}</p>
-          : d.foresee ? <p class={`info ${d.foresee}`}>{d.foresee === 'expected' ? 'They expect it there: you play it a lot.' : 'They don\'t expect it there.'}</p>
-            : !serve && <p class="info">{SHOT_TEXT[choice.shot].note}. {describeContact(way.contact)}.</p>}
+      <div class="says">
+        {d.advice ? <p class="advice">“{p.caption.value}”</p>
+          : hint ? <Lesson hint={hint} />
+            : d.foresee ? <p class={`info ${d.foresee}`}>{d.foresee === 'expected' ? 'They expect it there: you play it a lot.' : 'They don\'t expect it there.'}</p>
+              : <p class="info">{serve ? 'You serve.' : `${SHOT_TEXT[choice.shot].note}. ${describeContact(way.contact)}.`}</p>}
+        <HelpButton topic="match" />
+      </div>
       <div class="go">
-        <Power p={p} d={d} />
+        {p.shows('power') && <Power p={p} d={d} />}
         <button type="button" class="play" onClick={() => p.confirm()}>{serve ? 'Serve' : 'Play'}</button>
       </div>
     </div>
@@ -206,8 +221,6 @@ function Power({ p, d }: { p: Play; d: Decision }) {
   );
 }
 
-const DIRECTIONS = ['Middle', 'Body', 'Glass'];
-
 function ServeRow({ p, d }: { p: Play; d: Decision }) {
   const { choice } = d;
   const closest = SERVE_TARGETS.reduce((a, t, i) => (Math.abs(t[0] - Math.abs(choice.tx)) < Math.abs(SERVE_TARGETS[a]![0] - Math.abs(choice.tx)) ? i : a), 0);
@@ -216,13 +229,15 @@ function ServeRow({ p, d }: { p: Play; d: Decision }) {
     <div class="serve">
       <div class="shots" role="group" aria-label="Direction">
         {SERVE_TARGETS.map(([across, depth], i) => (
-          <button type="button" key={i} aria-pressed={i === closest} onClick={() => p.aimServe(across, depth)}><strong>{DIRECTIONS[i]}</strong></button>
+          <button type="button" key={i} aria-pressed={i === closest} onClick={() => p.aimServe(across, depth)}><strong>{SERVES[i]!.name}</strong></button>
         ))}
       </div>
-      <div class="ways" role="group" aria-label="After the serve">
-        <button type="button" aria-pressed={forward} onClick={() => p.followServe(true)}>Follow to the net</button>
-        <button type="button" aria-pressed={!forward} onClick={() => p.followServe(false)}>Stay back</button>
-      </div>
+      {p.shows('follow') && (
+        <div class="ways" role="group" aria-label="After the serve">
+          <button type="button" aria-pressed={forward} onClick={() => p.followServe(true)}>Follow to the net</button>
+          <button type="button" aria-pressed={!forward} onClick={() => p.followServe(false)}>Stay back</button>
+        </div>
+      )}
     </div>
   );
 }

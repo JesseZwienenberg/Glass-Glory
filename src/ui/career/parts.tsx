@@ -12,15 +12,18 @@ import type { OwnResult } from '../../career/day.ts';
 import type { Change } from '../../story/types.ts';
 import { unsaved } from '../../app/store.ts';
 import { Back, Close, Menu } from '../icons.tsx';
+import { HELP, PART_HINTS, type Topic } from '../../content/help.ts';
+import { HelpButton } from '../Help.tsx';
 import { SKILL_LABELS } from '../../content/skills.ts';
 import { SKILL_ORDER, changeWords, rated } from './words.ts';
 
 /** The strip at the top: where you are, a way back, and the settings. */
-export function Top({ title, sub, back, label = 'Back' }: { title: string; sub?: string | undefined; back?: (() => void) | undefined; label?: string }) {
+export function Top({ title, sub, back, label = 'Back', help }: { title: string; sub?: string | undefined; back?: (() => void) | undefined; label?: string; help?: Topic }) {
   return (
     <header class="strip">
       {back && <button type="button" class="tool" aria-label={label} onClick={back}><Back /></button>}
       <div><h1>{title}</h1>{sub && <p>{sub}</p>}</div>
+      {help && <HelpButton topic={help} />}
       <button type="button" class="tool" aria-label="Settings" onClick={() => { settingsOpen.value = true; }}><Menu /></button>
     </header>
   );
@@ -68,9 +71,9 @@ export function Slip({ title, close, children, base }: { title: string; close: (
 }
 
 /** Said once, the first time somebody gets here. */
-export function Hint({ id, children }: { id: string; children: ComponentChildren }) {
+export function Hint({ id }: { id: Topic | keyof typeof PART_HINTS }) {
   const [show] = useState(() => firstTime(`career-${id}`));
-  return show ? <p class="hint">{children}</p> : null;
+  return show ? <p class="hint">{id in HELP ? HELP[id as Topic].hint : PART_HINTS[id as keyof typeof PART_HINTS]}</p> : null;
 }
 
 /** A bar from 0 to 1, with a second value behind it. */

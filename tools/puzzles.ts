@@ -13,6 +13,7 @@ import { SET } from '../src/puzzles/set.ts';
 import { pointOf, positionOf, printOf, rallyAt } from '../src/puzzles/position.ts';
 import { CLEAR, study, type Found } from '../src/puzzles/study.ts';
 import { compare } from '../src/match/review.ts';
+import { flawOf, type Flaw } from '../src/match/explain.ts';
 import { withSpot } from '../src/match/options.ts';
 import type { Choice } from '../src/sim/rally.ts';
 import { hash } from '../src/sim/rng.ts';
@@ -24,6 +25,8 @@ interface Hit extends Found {
   seed: number;
   at: number;
   print: number;
+  /** Why the tempting ball is not the one. */
+  why: Flaw['kind'] | 'rest';
 }
 type Checked = 'fine' | 'moved' | 'unclear';
 
@@ -35,7 +38,11 @@ function search(seed: number): Hit[] {
   for (const at of mine.slice(0, 3)) {
     const position = { ...p, at, log: { ...p.log, steps: steps.slice(0, at) } };
     const found = study(position);
-    if (found) return [{ ...found, seed, at, print: printOf(rallyAt(position)) }];
+    if (!found) continue;
+    const r = rallyAt(position);
+    const { a, b, gain } = compare(r, found.best, found.tempting, hash(seed, 6), 400);
+    const why = flawOf(b, a, gain, { me: p.me, names: ['', '', '', ''] })?.kind ?? 'rest';
+    return [{ ...found, seed, at, print: printOf(r), why }];
   }
   return [];
 }
@@ -86,19 +93,21 @@ async function main(): Promise<void> {
 /** What makes two puzzles feel alike: the ball I get, and what I should do with it. */
 const kindOf = (h: Hit): string => `${h.best.contact} ${h.best.shot}`;
 
-/** The clearest ones, but never too many of a kind. */
+/** The clearest ones, but never too many of a kind or with the same explanation. */
 function pick(hits: Hit[], count: number): Hit[] {
   const left = [...hits];
   const out: Hit[] = [];
   const taken = new Map<string, number>();
   const shots = new Map<string, number>();
-  const cost = (h: Hit): number => (taken.get(kindOf(h)) ?? 0) + (shots.get(h.best.shot) ?? 0) * 0.5 - 12 * Math.min(0.3, h.gap);
+  const whys = new Map<string, number>();
+  const cost = (h: Hit): number => (whys.get(h.why) ?? 0) * 0.25 + (taken.get(kindOf(h)) ?? 0) + (shots.get(h.best.shot) ?? 0) * 0.5 - 12 * Math.min(0.3, h.gap);
   while (out.length < count && left.length) {
     const next = left.reduce((a, h) => (cost(h) < cost(a) ? h : a));
     left.splice(left.indexOf(next), 1);
     out.push(next);
     taken.set(kindOf(next), (taken.get(kindOf(next)) ?? 0) + 1);
     shots.set(next.best.shot, (shots.get(next.best.shot) ?? 0) + 1);
+    whys.set(next.why, (whys.get(next.why) ?? 0) + 1);
   }
   return out;
 }
@@ -155,6 +164,7 @@ function report(set: Hit[], found: number, looked: number): void {
   console.log(`${set.length} puzzles, from ${found} in ${looked} points. Every answer is at least ${CLEAR} ahead of every other idea.`);
   console.log(`Best shot: ${share((h) => h.best.shot)}`);
   console.log(`Tempting:  ${share((h) => h.tempting.shot)}`);
+  console.log(`Why not:   ${share((h) => h.why)}`);
   console.log(`Way:       ${share((h) => ['overhead', 'volley', 'bounce', 'glass', 'high'][h.best.contact]!)}`);
   console.log(`Chance with the answer (10% / 50% / 90%): ${middle((h) => h.value)}. Ahead by ${middle((h) => h.gap)}. The crowd scores ${middle((h) => h.found)}. Rating ${middle(rater(set))}.`);
 }

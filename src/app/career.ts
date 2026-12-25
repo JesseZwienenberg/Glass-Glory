@@ -11,7 +11,9 @@ import { acceptOffer, answerMate, chooseCandidates, letGo, startCompetition } fr
 import { firstDraft } from '../career/lineup.ts';
 import { bookRound, breathe, closeTournament, cupMatchOf, drawOf, enterTournament, fixtureOf, reachedIn, tournamentOf, withdraw, type CupPlan } from '../career/tournament.ts';
 import { spendWeek } from '../career/training.ts';
+import { careerTrial, finishTrial } from '../career/trial.ts';
 import { ME, type Breather, type Career, type NewPlayer, type WeekPlan } from '../career/types.ts';
+import { TRIAL_PAIR } from '../data/cast.ts';
 import { bodyFrom } from '../data/looks.ts';
 import { newSave, type SessionSave } from '../match/session.ts';
 import { InventedPlayerSource } from '../players/source.ts';
@@ -23,11 +25,13 @@ import { finishShowdown, planShowdown, showdownMatch } from '../story/mirror.ts'
 import { renameRival, rivalsAround } from '../story/rivals.ts';
 import type { RivalId, Showdown } from '../story/types.ts';
 import { mySeat, prepareMatch, resultOf, type PreparedMatch } from '../team/day.ts';
+import type { Score } from '../sim/score.ts';
 import { problemsWith } from '../team/lineup.ts';
 import type { Calls, LineUp, MatchDay } from '../team/types.ts';
 import { BenchMatch } from '../team/watch.ts';
 import { otherMatches, otherTies, restOfDraw, stopEstimating } from './backstage.ts';
 import { attract, begin, endMatch, judgements, notice, screen, theDirector, type MatchFile } from './state.ts';
+import { schooled, settings } from './settings.ts';
 import { settled, wentOnElsewhere } from './store.ts';
 
 export const slot = signal<Slot | null>(null);
@@ -109,8 +113,23 @@ export function goCreate(s: Slot): void {
 export const newSeed = (): number => (Date.now() ^ (Math.random() * 0x7fffffff)) | 0;
 
 export function startCareer(seed: number, who: NewPlayer): void {
-  step(newCareer(seed, who, newcomers(new InventedPlayerSource())));
+  const c = newCareer(seed, who, newcomers(new InventedPlayerSource()));
+  // Somebody who never saw a week gets to know it bit by bit, and who has not learned to play a match starts with one.
+  const first = !settings.value.seen.includes('career-week');
+  const fresh = first && !schooled() && slots.value.every((x) => x.state === 'empty');
+  step(fresh ? { ...c, trial: { live: null } } : c, first ? { first } : {});
   show();
+}
+
+/** The trial evening of somebody who is new to the game. */
+export const playTrial = (): void =>
+  walkOn(TRIAL_PAIR.title, now().trial!.live, () => careerTrial(now()), (c, live) => ({ ...c, trial: { live } }), (end) => closeTrial(end.state.score), true);
+
+/** Ends the trial, also for somebody who would rather not play it. */
+export function closeTrial(score: Score | null = null): void {
+  const { career: c, line } = finishTrial(now(), score);
+  const next = `At the end of the week we play ${opponentOf(c)!.squad.name}. Until then you have time to train one thing.`;
+  step(c, { mine: undefined, study: undefined, ...page({ kind: 'talk', title: 'Welcome', line, next }) });
 }
 
 export async function goCareer(s: Slot): Promise<void> {
@@ -182,14 +201,14 @@ export function confirm(lineUp: LineUp): void {
 type Place = (c: Career, live: SessionSave) => Career;
 
 /** Starts the player's own match, or goes on with it. */
-function walkOn(title: string, live: SessionSave | null | undefined, fresh: () => { made: PreparedMatch; seat: number }, place: Place, book: (end: SessionSave) => void): void {
+function walkOn(title: string, live: SessionSave | null | undefined, fresh: () => { made: PreparedMatch; seat: number }, place: Place, book: (end: SessionSave) => void, guided = false): void {
   let save = live;
   if (!save) {
     const { made, seat } = fresh();
     save = newSave(made.setup, seat, made.state);
     keep(place({ ...now(), desk: { ...now().desk, study: undefined } }, save));
   }
-  const f: MatchFile = { title, look: bodyFrom(now().look), save: structuredClone(save), judgements: now().desk?.study ?? [] };
+  const f: MatchFile = { title, look: bodyFrom(now().look), save: structuredClone(save), judgements: now().desk?.study ?? [], guided };
   // The match goes away and the career comes back in one step, so no screen is drawn without its match.
   const back = (): void => batch(() => {
     endMatch();

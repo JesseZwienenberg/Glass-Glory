@@ -175,6 +175,16 @@ small { font-size: 15px; line-height: 1.2; }
 .info { padding: 0 4px; color: var(--soft); }
 .info.expected { color: #ff9a80; font-weight: 700; }
 .info.surprise { color: #6dffb9; font-weight: 700; }
+.says { display: flex; align-items: center; gap: 6px; }
+.says p { flex: 1; min-width: 0; }
+/* The "?" is as big as a thumb, but takes no more height than the text next to it. */
+.says .ask-button { min-height: 44px; margin-block: -8px; background: none; color: var(--soft); }
+/* As high as the longest one, so nothing moves when the text changes under a thumb. */
+.hint.lesson { min-height: 63px; animation: rise 0.3s cubic-bezier(0.2, 0.9, 0.3, 1); }
+.hint.lesson strong { display: block; color: var(--target); font-size: 19px; font-weight: 800; line-height: 1.1; }
+/* What the lesson is about gets a bright edge, which also shows when a browser darkens the page. */
+[data-teach='shots'] .shots, [data-teach='when'] .when, [data-teach='follow'] .serve .ways, [data-teach='power'] .power, [data-teach='views'] .views, [data-teach='coach'] .tool.coach { outline: 3px solid var(--target); outline-offset: 1px; }
+.montage .hint { max-width: 36ch; margin: 8px 0 0; font-size: 18px; }
 .hint { margin: 0 4px; padding-left: 10px; border-left: 4px solid var(--target); }
 .advice { padding: 5px 10px 6px; background: var(--text); color: #10203f; }
 .go { display: flex; gap: 12px; align-items: stretch; }
@@ -236,6 +246,8 @@ small { font-size: 15px; line-height: 1.2; }
 .review { position: absolute; inset: 0; overflow-y: auto; overscroll-behavior: contain; padding-top: calc(34vh + var(--safe-top)); pointer-events: auto; touch-action: pan-y; scrollbar-width: none; }
 .review > * { padding-inline: 18px; background: var(--night); }
 .review header { padding-top: 60px; padding-bottom: 6px; background: linear-gradient(transparent, var(--night)); }
+.review header .ask-button { position: absolute; right: 10px; margin-top: 8px; }
+.moment-view .ask-button { margin-left: auto; }
 .review h1 { font-size: 68px; font-weight: 800; line-height: 0.9; }
 .review header.won h1 { color: var(--ball); }
 .review h2 { padding: 26px 0 8px; font-size: 25px; font-weight: 800; }
@@ -349,6 +361,7 @@ th[scope='row'], th:first-child { padding-left: 0; text-align: left; color: var(
 .settings .choice .ways { margin-top: 8px; }
 .settings [aria-pressed='true'] { background: var(--text); color: #0b1a38; }
 .settings .play { width: 100%; }
+.settings .learn { margin: 4px 0 8px; }
 .settings .note { padding-top: 8px; color: var(--soft); text-align: center; text-wrap: balance; }
 .settings .note:empty { display: none; }
 .settings .note.bad { color: #ffb3a1; }
@@ -370,6 +383,8 @@ th[scope='row'], th:first-child { padding-left: 0; text-align: left; color: var(
   .go .play { min-height: 56px; }
   .card .go .play { font-size: 25px; }
   .hint, .info, .advice { font-size: 16px; }
+  .hint.lesson { min-height: 58px; }
+  .hint.lesson strong { font-size: 18px; }
   .tool { width: 44px; min-height: 44px; }
 }
 @media (max-height: 700px) {
