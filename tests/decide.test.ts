@@ -3,7 +3,11 @@ import { Kind } from '../src/sim/contact.ts';
 import { legalShots } from '../src/sim/shots.ts';
 import { previewShot } from '../src/sim/preview.ts';
 import { clampSpot, clampTarget, plainChoice, plainTarget, waysOf, withSpot } from '../src/match/options.ts';
-import { coverage, cutOff, newField, theirReach } from '../src/match/read.ts';
+import { bodiesAfter, perfectFlight } from '../src/sim/preview.ts';
+import { decide } from '../src/sim/policy.ts';
+import { Rally, newChoice } from '../src/sim/rally.ts';
+import { Contact, KINDS, findContacts } from '../src/sim/contact.ts';
+import { GRID_X, GRID_Y, coverage, dangerOf, gridDepth, gridX, newField, takenBy, theirReach } from '../src/match/read.ts';
 import { QUICK_REVIEW, accuracy, judge, labelFor, luckOf, mySteps } from '../src/match/review.ts';
 import { explain } from '../src/match/explain.ts';
 import { asSeen } from '../src/match/review.ts';
@@ -77,9 +81,58 @@ describe('the decision screen', () => {
       for (const f of [cov.mine, cov.partner, ...theirReach(r, c, [newField(), newField()])]) expect(f.every(Number.isFinite)).toBe(true);
       // I always cover the place where I stand.
       expect(Math.max(...cov.mine)).toBeGreaterThan(0);
-      const cut = cutOff(r, c, previewShot(r, c).flight);
-      if (cut) expect(cut.who).toBeGreaterThan(1);
+      const take = takenBy(r, c, perfectFlight(r, c));
+      if (take) expect(take.seat).toBeGreaterThan(1);
+      if (dangerOf(take)) expect(take!.contact.walls).toBe(0);
     }
+  });
+
+  test('their zones are the engine\'s own answer', () => {
+    const list = Array.from({ length: KINDS + 1 }, () => new Contact());
+    let sum = 0;
+    let n = 0;
+    for (const { r } of moments(match)) {
+      const c = withSpot(r, plainChoice(r));
+      if (c.shot === 'serve') continue;
+      const fields = theirReach(r, c, [newField(), newField()]);
+      const bodies = bodiesAfter(r, c);
+      for (const [i, j] of [[4, 8], [14, 14], [22, 20], [9, 24]] as const) {
+        const f = perfectFlight(r, { ...c, tx: gridX(i), ty: gridDepth(j) });
+        for (const seat of [2, 3]) {
+          const { legs, player } = r.ctx.seats[seat]!;
+          const comfort = findContacts(f, 1, bodies[seat]!, legs, player.leftHanded, 0, 0, list);
+          sum += Math.abs(fields[seat - 2]![j * GRID_X + i]! + 0.5 - comfort);
+          n++;
+        }
+      }
+    }
+    // Between the targets that are asked, the picture is filled in.
+    expect(sum / n).toBeLessThan(0.05);
+  });
+
+  test('where the picture says they hardly get to it, fewer balls come back', () => {
+    const count = { easy: [0, 0], hard: [0, 0] };
+    for (const { r } of moments(match)) {
+      const c = withSpot(r, plainChoice(r));
+      if (c.shot === 'serve') continue;
+      const w = new Rally(r.ctx);
+      const [a, b] = theirReach(r, c, [newField(), newField()]);
+      const cells = Array.from({ length: GRID_X * GRID_Y }, (_, k) => k).filter((k) => gridDepth(Math.floor(k / GRID_X)) > 2 && Math.abs(gridX(k % GRID_X)) < 4);
+      const v = (k: number): number => Math.max(a[k]!, b[k]!);
+      cells.sort((x, y) => v(x) - v(y));
+      for (const [name, k] of [['hard', cells[0]!], ['easy', cells.at(-1)!]] as const) {
+        for (let seed = 0; seed < 25; seed++) {
+          w.copyFrom(r);
+          w.seed = seed * 7717 + 3;
+          w.play({ ...c, tx: gridX(k % GRID_X), ty: gridDepth(Math.floor(k / GRID_X)) });
+          if (w.winner === 1) continue;
+          count[name][0]!++;
+          if (w.winner === -1) w.play(decide(w, newChoice()));
+          if (w.winner !== 0) count[name][1]!++;
+        }
+      }
+    }
+    expect(count.hard[1]! / count.hard[0]!).toBeLessThan(count.easy[1]! / count.easy[0]! - 0.05);
   });
 
   test('never greys out a shot the engine allows', () => {

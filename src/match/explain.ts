@@ -2,10 +2,12 @@
 import { SHOT_SPECS } from '../sim/shots.ts';
 import { facing, partnerOf, teamOf } from '../sim/court.ts';
 import type { Choice } from '../sim/rally.ts';
+import type { Shot } from '../sim/types.ts';
 import type { PointContext } from '../sim/context.ts';
 import { SHOT_TEXT } from '../data/shots.ts';
 import type { Judgement, Weighed } from './review.ts';
 import type { Names } from './story.ts';
+import { powerOf } from './options.ts';
 import { traitsOf } from './read.ts';
 
 const pct = (v: number): string => `${Math.round(v * 100)}%`;
@@ -24,19 +26,26 @@ const depthOf = (c: Choice): string => (Math.abs(c.ty) > 6.6 ? 'deep' : Math.abs
 
 const WAYS = ['overhead', 'out of the air', 'after the bounce', 'off the glass', 'high after the bounce', ''];
 
-/** "Bold lob, deep on Ruben's side" */
+/** "Low lob, deep on Ruben's side" */
 export function describe(c: Choice, team: number, n: Names): string {
   if (c.shot === 'serve') {
     const x = Math.abs(c.tx);
-    return cap(`${risky(c)}serve ${x < 1.4 ? 'down the middle' : x > 3.2 ? 'to the glass' : 'at the body'}`);
+    return cap(`${force(c)}serve ${x < 1.4 ? 'down the middle' : x > 3.2 ? 'to the glass' : 'at the body'}`);
   }
   const d = depthOf(c);
   const spot = `${d ? `${d} ` : ''}${sideOf(c, team, n)}`;
-  return cap(`${risky(c)}${lower(c)}, ${spot}`);
+  return cap(`${force(c)}${lower(c)}, ${spot}`);
 }
 
-const risky = (c: Choice): string => (c.risk === 'normal' ? '' : `${c.risk} `);
-/** The same in the middle of a sentence: "a bold lob, deep on Ruben's side". */
+const TOUCH: readonly Shot[] = ['drop', 'chiquita', 'block'];
+/** The power in a word, for whatever is not my usual swing. */
+function force(c: Choice): string {
+  const p = powerOf(c);
+  if (Math.abs(p) < 0.25) return '';
+  const [less, more] = SHOT_SPECS[c.shot].apex > 0 ? ['high', 'low'] : TOUCH.includes(c.shot) ? ['soft', 'quick'] : ['soft', 'hard'];
+  return `${Math.abs(p) > 0.75 ? 'very ' : ''}${p < 0 ? less : more} `;
+}
+/** The same in the middle of a sentence: "a low lob, deep on Ruben's side". */
 const inline = (c: Choice, team: number, n: Names): string => {
   const s = describe(c, team, n);
   return `a ${s[0]!.toLowerCase()}${s.slice(1)}`;
@@ -63,7 +72,8 @@ export function explain(j: Judgement, n: Names, ctx: PointContext): string {
   const name = n.names[who]!;
   const share = Math.max(a.after.next[0], a.after.next[1]) / Math.max(0.01, a.after.next[0] + a.after.next[1]);
 
-  if (sameShot && near && a.choice.risk === b.choice.risk) {
+  const more = powerOf(b.choice) - powerOf(a.choice);
+  if (sameShot && near && Math.abs(more) < 0.2) {
     const mine = lineOf(a.choice);
     const best = lineOf(b.choice);
     if (mine !== best) {
@@ -76,9 +86,11 @@ export function explain(j: Judgement, n: Names, ctx: PointContext): string {
     return `The ${lower(a.choice)} was right, the place you went to left too much open.`;
   }
   if (sameShot && near) {
-    return b.choice.risk === 'bold'
-      ? `Right shot, too careful. ${cap(b.choice.risk)} gives them less time, and you had the ball for it.`
-      : `Right shot, too wild. It misses ${pct(a.after.miss)} of the time, ${b.choice.risk} only ${pct(b.after.miss)}.`;
+    const lob = SHOT_SPECS[a.choice.shot].apex > 0;
+    if (more > 0) return `Right shot, too careful. ${lob ? 'Lower' : 'Harder'} gives them less time, and you had the ball for it.`;
+    return miss > 0.02
+      ? `Right shot, too much power. It misses ${pct(a.after.miss)} of the time, ${lob ? 'higher' : 'softer'} only ${pct(b.after.miss)}.`
+      : `Right shot, too much power. ${lob ? 'Higher' : 'Softer'} gives you the time to get into place.`;
   }
 
   const intro = sameShot ? `Your ${lower(a.choice)} was fine, but the target was not: ` : '';

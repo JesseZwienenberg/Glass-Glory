@@ -8,12 +8,12 @@ import { SERVICE_LINE, facing, teamOf } from '../sim/court.ts';
 import { previewShot } from '../sim/preview.ts';
 import type { Choice } from '../sim/rally.ts';
 import { addPoint, cloneScore, currentServer, type Score } from '../sim/score.ts';
-import type { Risk, Shot } from '../sim/types.ts';
+import type { Shot } from '../sim/types.ts';
 import { TRAIT_TEXT } from '../data/shots.ts';
 import { trace, type Film } from '../match/film.ts';
-import { coachLine } from '../match/explain.ts';
-import { clampSpot, clampTarget, plainChoice, plainTarget, usualSpot, waysOf, withSpot, type Way } from '../match/options.ts';
-import { coverage, coverageStanding, cutOff, newField, theirReach, traitsOf, type Cut } from '../match/read.ts';
+import { coachLine, describe } from '../match/explain.ts';
+import { clampSpot, clampTarget, plainChoice, plainTarget, powerOf, usualSpot, waysOf, withPower, withSpot, type Way } from '../match/options.ts';
+import { coverage, dangerOf, newField, takenBy, theirReach, traitsOf, type Take } from '../match/read.ts';
 import { asSeen, type Weighed } from '../match/review.ts';
 import type { QuickPoint, Session } from '../match/session.ts';
 import { endingOf, montageOf, stakesOf, type Names } from '../match/story.ts';
@@ -28,7 +28,9 @@ export interface Decision {
   ways: Way[];
   choice: Choice;
   chance: number;
-  cut: Cut | null;
+  /** Speed at the racket in m/s, and for a lob the highest point in metres. */
+  speed: number;
+  height: number;
   /** The coach's answer, once it has been asked. */
   advice: Weighed | null;
 }
@@ -50,13 +52,23 @@ export interface Hooks {
 const fields = { mine: newField(), partner: newField() };
 const foes: [Float32Array, Float32Array] = [newField(), newField()];
 const TICK = 0.22;
+const lower = (s: string): string => s[0]!.toLowerCase() + s.slice(1);
 
 /** Shown one at a time, at the first few decisions ever. */
 const HINTS: [string, string][] = [
   ['aim', 'Drag the yellow target to aim. The bigger it is, the wilder the shot.'],
-  ['stand', 'Drag yourself to where you want to be after the shot. Nobody covers the dark stripes.'],
-  ['reach', 'The striped floor on their side is what they can reach. Look for the open part.'],
+  ['power', 'Slide the power up for a faster ball. Watch the target grow and their time shrink.'],
+  ['reach', 'On striped floor they play your ball with ease. On bright floor they hardly get to it.'],
+  ['stand', 'Drag yourself to where you want to be after the shot. The dark stripes are your weak spots.'],
+  ['view', 'The buttons on the right change where you look from: behind, above, or your own eyes.'],
 ];
+
+/** The ball I should have played, for a second try from the analysis. */
+export interface Lesson {
+  better: Choice;
+  /** It was my own choice, and it was fine. */
+  fine: boolean;
+}
 
 export class Play {
   readonly phase = signal<Phase>('wait');
@@ -70,6 +82,14 @@ export class Play {
   readonly hint = signal('');
   readonly bars = signal<Bar[]>([]);
   readonly coach = signal<'ready' | 'asking' | 'used'>('ready');
+  /** Seat the ball is flying to while a key point runs, or -1. */
+  readonly next = signal(-1);
+  /** How many points the montage shows. */
+  readonly skipped = signal(0);
+  /** How hard I hit, from -1 to 1. The slider stays where my thumb leaves it. */
+  readonly power = signal(0);
+  /** Said once, at the start of a key point: this one is mine. */
+  readonly lead = signal('');
   readonly names: Names;
 
   readonly session: Session;
@@ -81,23 +101,32 @@ export class Play {
   private movedSpot = false;
   private spot: [number, number] = [0, 0];
   private timers: number[] = [];
-  private next: (() => void) | null = null;
+  private then: (() => void) | null = null;
+  /** What a second try starts from, until it has been used. */
+  private lesson: Lesson | null;
   private stopped = false;
+  /** What the last montages were about, so they don't repeat themselves. */
+  private readonly told: string[] = [];
 
-  constructor(session: Session, names: readonly string[], director: Director, hooks: Hooks, practice = false) {
+  constructor(session: Session, names: readonly string[], director: Director, hooks: Hooks, lesson: Lesson | null = null) {
     this.session = session;
     this.director = director;
     this.hooks = hooks;
-    this.practice = practice;
+    this.practice = lesson !== null;
+    this.lesson = lesson;
     this.names = { me: session.me, names };
     this.score.value = cloneScore(session.score);
     this.server.value = session.over ? 0 : currentServer(session.score);
-    this.coach.value = practice || session.save.hintUsed ? 'used' : 'ready';
+    this.coach.value = lesson || session.save.hintUsed ? 'used' : 'ready';
     this.bars.value = session.save.swings.map((s) => ({ ours: s.winner === teamOf(session.me), key: s.key }));
     director.on.freeze = () => this.decide();
     director.on.over = () => this.ending();
     director.on.end = () => this.goOn();
     director.on.drag = (what, x, y, done) => this.drag(what, x, y, done);
+    director.on.next = (seat) => {
+      this.next.value = this.phase.peek() === 'live' ? seat : -1;
+    };
+    director.me = session.me;
   }
 
   /** Starts the match, or picks it up where it was left. */
@@ -113,7 +142,7 @@ export class Play {
   stop(): void {
     this.stopped = true;
     this.clearTimers();
-    this.director.on = { ...this.director.on, freeze: undefined, over: undefined, end: undefined, drag: undefined };
+    this.director.on = { ...this.director.on, freeze: undefined, over: undefined, end: undefined, drag: undefined, next: undefined };
     this.director.target = null;
     this.director.layers(null);
     this.director.setTags([]);
@@ -134,9 +163,9 @@ export class Play {
   }
 
   private goOn(): void {
-    const f = this.next;
+    const f = this.then;
     if (!f) return;
-    this.next = null;
+    this.then = null;
     this.clearTimers();
     f();
   }
@@ -152,7 +181,8 @@ export class Play {
   }
 
   private montage(points: QuickPoint[]): void {
-    const { line, show } = montageOf(points, this.names);
+    const { line, show, about } = montageOf(points, this.names, this.told);
+    this.told.push(about);
     const film = points[show]!.film;
     this.director.target = null;
     const over = this.session.over;
@@ -161,6 +191,7 @@ export class Play {
       this.stakes.value = null;
       this.shout.value = null;
       this.caption.value = line;
+      this.skipped.value = points.length;
       this.score.value = points[0]!.score;
       this.server.value = points[0]!.server;
     });
@@ -180,7 +211,7 @@ export class Play {
       book(i);
       done = i + 1;
     }));
-    this.next = () => {
+    this.then = () => {
       while (done < points.length) book(done++);
       if (over) this.finishMatch();
       else this.keyPoint();
@@ -201,6 +232,7 @@ export class Play {
 
   private keyPoint(): void {
     this.session.begin();
+    this.lead.value = firstTime('yours') ? 'This one is yours. Every shot that comes to you.' : '';
     this.director.target = null;
     this.hooks.changed();
     this.announce();
@@ -215,7 +247,8 @@ export class Play {
 
   /** Runs the film to my next decision, or to the end of the point. */
   private watch(film: Film, from?: number): void {
-    this.next = null;
+    this.then = null;
+    this.next.value = -1;
     const s = this.session;
     const m = s.moment();
     const last = film.strokes.at(-1);
@@ -229,7 +262,7 @@ export class Play {
     }
     this.phase.value = 'live';
     this.director.roll(film, { ...(from === undefined ? {} : { from }), freezeAt, drama: true, linger: 1.9 });
-    if (m.kind === 'done') this.next = () => this.finishPoint();
+    if (m.kind === 'done') this.then = () => this.finishPoint();
   }
 
   private ending(): void {
@@ -241,7 +274,7 @@ export class Play {
     batch(() => {
       this.phase.value = 'ending';
       this.shout.value = { text: shout, good: won };
-      this.caption.value = `${line}.`;
+      this.caption.value = `${line}.${film.strokes.some((x) => x.hitter === this.session.me) ? '' : ' The ball never came to you.'}`;
       if (!this.practice) {
         this.score.value = after;
         this.bars.value = [...this.bars.value, { ours: won, key: true }];
@@ -286,11 +319,20 @@ export class Play {
       this.showStanding();
       return;
     }
-    const choice = plainChoice(r);
+    const { lesson } = this;
+    this.lesson = null;
+    const choice = lesson && r.contacts[lesson.better.contact]!.ok ? lesson.better : plainChoice(r);
+    if (choice === lesson?.better) {
+      this.movedTarget = true;
+      this.movedSpot = !Number.isNaN(choice.px);
+    }
     batch(() => {
-      this.decision.value = { ways: waysOf(r), choice, chance: 0, cut: null, advice: null };
+      this.power.value = powerOf(choice);
+      this.decision.value = { ways: waysOf(r), choice, chance: 0, speed: 0, height: 0, advice: null };
       this.phase.value = 'shot';
-      this.hint.value = choice.shot === 'serve' ? '' : (HINTS.find(([id]) => firstTime(id))?.[1] ?? '');
+      this.hint.value = lesson
+        ? `${lesson.fine ? 'What you played' : 'The better choice'}: ${lower(describe(choice, teamOf(s.me), this.names))}. Play it, or try your own.`
+        : choice.shot === 'serve' || this.practice ? '' : (HINTS.find(([id]) => firstTime(id))?.[1] ?? '');
     });
     this.consider(choice);
   }
@@ -304,22 +346,31 @@ export class Play {
     const p = previewShot(r, choice);
     const path = trace(p.flight);
     const cov = coverage(r, choice, s.me, fields);
-    const cut = cutOff(r, choice, p.flight);
+    const take = takenBy(r, choice, p.flight);
+    const danger = dangerOf(take);
     const serve = choice.shot === 'serve';
     const dir = facing(teamOf(s.me));
     const side = Math.sign(choice.tx);
     const { freeze, incoming, contact } = this.arriving(choice.contact);
+    // What they reach does not depend on where I aim, so dragging the target leaves it alone.
+    const asked = [s.save.keys.length, r.shots, choice.contact, choice.shot, choice.risk].join();
+    if (!serve && asked !== this.asked) theirReach(r, choice, foes);
+    this.asked = asked;
     this.director.layers({
       ellipse: p.ellipse,
       box: serve ? { x0: Math.min(0, side * 5), x1: Math.max(0, side * 5), y0: 0, y1: SERVICE_LINE * dir } : { x0: -5, x1: 5, y0: 0, y1: 10 },
       mine: cov.mine, partner: cov.partner,
-      foes: serve ? null : theirReach(r, choice, foes),
-      me: cov.me, goal: { x: choice.px, y: choice.py }, mate: cov.mate,
-      path, landed: p.time, incoming, come: [freeze, contact], cut,
+      foes: serve ? null : foes,
+      me: cov.me, goal: { x: choice.px, y: choice.py },
+      path, landed: p.time, incoming, come: [freeze, contact],
+      contact: r.contacts[choice.contact]!, others: r.contacts.filter((c) => c.ok && c.kind !== choice.contact),
+      danger: danger ? take!.contact : null,
     });
-    this.decision.value = { ...d, choice, chance: p.chanceIn, cut };
-    this.showTags(choice, p.chanceIn, p.ellipse.short, cut);
+    const { flight } = p;
+    this.decision.value = { ...d, choice, chance: p.chanceIn, speed: p.speed, height: Math.max(...flight.z.subarray(0, flight.n)) };
+    this.showTags(choice, p.chanceIn, Math.max(p.ellipse.short, p.ellipse.long) * 1.6, take, danger);
   }
+  private asked = '';
 
   /** The ball that is on its way to me: its path, where it is now, and when I play it. */
   private arriving(kind: ContactKind): { incoming: Film['strokes'][number]['path'] | null; freeze: number; contact: number } {
@@ -328,7 +379,7 @@ export class Play {
     return { incoming: last.path, freeze: this.director.t - last.at, contact: this.session.rally!.contacts[kind]!.t };
   }
 
-  private playerTags(cut: Cut | null = null): Tag[] {
+  private playerTags(take: Take | null = null, danger = ''): Tag[] {
     const s = this.session;
     const { ctx } = this.session.match;
     const team = teamOf(s.me);
@@ -336,19 +387,16 @@ export class Play {
       if (seat === s.me) return { seat, text: 'You', tone: 'us' as const };
       if (teamOf(seat) === team) return { seat, text: this.names.names[seat]!, tone: 'us' as const };
       // What stands out about them, as far as we have found out.
-      if (cut?.who === seat) return { seat, text: this.names.names[seat]!, note: 'Can cut this off', tone: 'cut' as const };
       const t = traitsOf(ctx, team, seat, 6)[0];
-      return { seat, text: this.names.names[seat]!, tone: 'them' as const, ...(t ? { note: t.strong ? TRAIT_TEXT[t.attribute].strong : TRAIT_TEXT[t.attribute].weak } : {}) };
+      return { seat, text: this.names.names[seat]!, tone: 'them' as const, ...(t ? { note: t.strong ? TRAIT_TEXT[t.attribute].strong : TRAIT_TEXT[t.attribute].weak } : {}), ...(danger && take?.seat === seat ? { warning: danger } : {}) };
     });
   }
 
-  private showTags(ch: Choice, chance: number, short: number, cut: Cut | null): void {
-    const tags = this.playerTags(cut);
-    const at = toScene(ch.tx, ch.ty);
-    at.z -= Math.min(1.6, short * 2.1);
-    tags.push({ at, text: `In ${Math.round(chance * 100)}%`, tone: 'target', dy: -4 });
+  private showTags(ch: Choice, chance: number, size: number, take: Take | null, danger: string): void {
+    const tags = this.playerTags(take, danger);
+    tags.push({ at: toScene(ch.tx, ch.ty), text: `In ${Math.round(chance * 100)}%`, tone: 'target', size: Math.min(1.7, size) });
     const advice = this.decision.peek()?.advice;
-    if (advice) tags.push({ at: toScene(advice.choice.tx, advice.choice.ty), text: 'Coach', tone: 'cut' });
+    if (advice) tags.push({ at: toScene(advice.choice.tx, advice.choice.ty), text: 'Coach', tone: 'note' });
     this.director.setTags(tags);
   }
 
@@ -374,8 +422,10 @@ export class Play {
     this.update({ contact, shot, tx, ty });
   }
 
-  pickRisk(risk: Risk): void {
-    this.update({ risk });
+  /** How hard: -1 is soft, 1 is everything I have. */
+  setPower(power: number): void {
+    this.power.value = power;
+    this.consider(withPower(this.decision.peek()!.choice, power));
   }
 
   /** Serve directions as buttons; dragging works as well. */
@@ -420,13 +470,14 @@ export class Play {
   private showStanding(): void {
     const s = this.session;
     const [x, y] = this.spot;
-    const cov = coverageStanding(s.rally!, s.me, [x, y], fields);
+    // My partner decides for themselves; an ordinary ball of theirs is the best guess.
+    const cov = coverage(s.rally!, plainChoice(s.rally!), s.me, fields, [x, y]);
     const last = s.film!.strokes.at(-1)!;
     const contact = s.film!.pending!.contact;
     this.director.layers({
       ellipse: null, box: { x0: -5, x1: 5, y0: 0, y1: 10 }, mine: cov.mine, partner: cov.partner, foes: null,
-      me: { x, y }, goal: { x, y }, mate: cov.mate, path: null, landed: 0,
-      incoming: last.path, come: [this.director.t - last.at, contact.t], cut: null,
+      me: cov.me, goal: { x, y }, path: null, landed: 0,
+      incoming: last.path, come: [this.director.t - last.at, contact.t], contact: null, others: [], danger: null,
     });
     this.director.setTags(this.playerTags());
   }

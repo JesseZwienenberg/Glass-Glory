@@ -1,4 +1,4 @@
-import type { Attribute, Risk, Shot, Style, Tactic } from '../sim/types.ts';
+import type { Attribute, Shot, Style, Tactic } from '../sim/types.ts';
 
 /** Names and one-line purposes. The purpose says what a shot is for, never whether it is right. */
 export const SHOT_TEXT: Record<Shot, { name: string; note: string; verb: string }> = {
@@ -18,11 +18,14 @@ export const SHOT_TEXT: Record<Shot, { name: string; note: string; verb: string 
   drop: { name: 'Drop shot', note: 'Just over the net', verb: 'dropped it short' },
 };
 
-export const RISK_TEXT: Record<Risk, { name: string; note: string }> = {
-  safe: { name: 'Safe', note: 'Slower, higher over the net' },
-  normal: { name: 'Normal', note: 'Your usual pace' },
-  bold: { name: 'Bold', note: 'Faster, lower, wilder' },
-};
+/** What more or less power does, for a ball along the ground and for a lob. Soft first. */
+export const POWER_TEXT: readonly { from: number; drive: string; lob: string }[] = [
+  { from: -1, drive: 'Soft: easy to control, but it gives them all the time.', lob: 'Sky high: time to reach the net, and time for them.' },
+  { from: -0.7, drive: 'Easy: more control for you, more time for them.', lob: 'High: more time for you and for them.' },
+  { from: -0.15, drive: 'Your usual swing.', lob: 'Your usual height.' },
+  { from: 0.15, drive: 'Hard: less time for them, less control for you.', lob: 'Low: behind them sooner, if it gets over them.' },
+  { from: 0.7, drive: 'Full power: no time for them, hardly any control.', lob: 'Very low: it has to be perfect to get past them.' },
+];
 
 /** What somebody with a lot or very little of this is known for. Fits under a name on court. */
 export const TRAIT_TEXT: Record<Attribute, { strong: string; weak: string }> = {

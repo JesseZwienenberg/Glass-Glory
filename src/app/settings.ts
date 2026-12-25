@@ -1,4 +1,5 @@
 import { effect, signal } from '@preact/signals';
+import type { View } from '../view/director.ts';
 import { get, put } from './store.ts';
 
 export interface Settings {
@@ -15,11 +16,13 @@ export interface Settings {
   quality: number | null;
   /** The level the game settled on by itself. */
   found: number | null;
+  /** Where I look from while I choose. */
+  view: View;
   /** Things that have been explained once. */
   seen: string[];
 }
 
-const START: Settings = { sound: true, crowd: true, umpire: true, music: true, haptics: true, calm: null, quality: null, found: null, seen: [] };
+const START: Settings = { sound: true, crowd: true, umpire: true, music: true, haptics: true, calm: null, quality: null, found: null, view: 'behind', seen: [] };
 
 export const settings = signal<Settings>(START);
 
