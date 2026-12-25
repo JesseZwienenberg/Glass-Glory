@@ -160,9 +160,9 @@ export const HELP: Record<Topic, Help> = {
 
 /** Where a serve can go, in the order of the buttons. */
 export const SERVES: readonly Entry[] = [
-  { name: 'Middle', text: 'Close to the middle line. Out a little more often than at the body.' },
+  { name: 'Middle', text: 'Close to the middle line. Out more often than at the body.' },
   { name: 'Body', text: 'Straight at them. The safest of the three.' },
-  { name: 'Glass', text: 'Wide, so it can jump against the side glass. Out a little more often too.' },
+  { name: 'Glass', text: 'Wide, so it can jump against the side glass. Out more often too.' },
 ];
 
 /** What a shot is, and when it is worth a thought. */
