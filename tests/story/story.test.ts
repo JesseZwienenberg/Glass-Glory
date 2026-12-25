@@ -4,6 +4,7 @@ import { botLineUp } from '../../src/career/bot.ts';
 import { clubOf, meIn, mySquad, withMe, withSquad } from '../../src/career/clubs.ts';
 import { finishMatchDay, matchDayOf, opponentOf } from '../../src/career/day.ts';
 import { chooseCandidates, startBreak, startCompetition } from '../../src/career/market.ts';
+import { drawOf, enterTournament, partnersFor } from '../../src/career/tournament.ts';
 import { spendWeek } from '../../src/career/training.ts';
 import { ME, type Career } from '../../src/career/types.ts';
 import { carryOut, outcomeAt } from '../../src/story/apply.ts';
@@ -11,7 +12,8 @@ import { liveStory } from '../../src/story/bot.ts';
 import { answerEvent, chanceOf, eventOf, remindersOf } from '../../src/story/events.ts';
 import { FACTS, followStory, readNews } from '../../src/story/follow.ts';
 import { finishShowdown, planShowdown, showdownMatch, showdownOf } from '../../src/story/mirror.ts';
-import { clubWith, greetingOf, isRival, regardOf, renameRival, rivalCard, rivalCards, rivalIn, tallyWith } from '../../src/story/rivals.ts';
+import { clubWith, greetingOf, isRival, regardOf, renameRival, rivalCard, rivalCards, rivalIn, rivalsAround, tallyWith } from '../../src/story/rivals.ts';
+import { told } from '../../src/story/words.ts';
 import { RIVAL_IDS, type Cast, type RivalId } from '../../src/story/types.ts';
 import { trueLevel } from '../../src/team/squad.ts';
 import type { LineUp } from '../../src/team/types.ts';
@@ -99,6 +101,16 @@ describe('the event of the week', () => {
     const cool = (by: number): Career => withMe(c, (m) => ({ ...m, player: { ...m.player, attributes: { ...m.player.attributes, composure: m.player.attributes.composure + by } } }));
     expect(chanceOf(cool(15), gamble, {})).toBeGreaterThan(chanceOf(cool(0), gamble, {}) + 0.15);
     expect(chanceOf(cool(-15), gamble, {})).toBeLessThan(chanceOf(cool(0), gamble, {}) - 0.15);
+  });
+});
+
+describe('names in a text', () => {
+  test('start a sentence with a capital, but not what follows a quote', () => {
+    const c = followStory(start());
+    const say = (text: string): string => told(c, text, { rival: 'rival-merel' });
+    expect(say('{they} waits. {they} hates leek. Ask {them}.')).toBe('She waits. She hates leek. Ask her.');
+    expect(say('"Good." {they} nods.')).toBe('"Good." She nods.');
+    expect(say('"Is that it?" asks {rival}. "Really?" {they} asks.')).toBe('"Is that it?" asks Merel. "Really?" she asks.');
   });
 });
 
@@ -249,6 +261,17 @@ describe('rivals', () => {
 
     const passed = followStory(startCompetition(chosen({ ...open, break: { ...open.break!, candidates: open.break!.candidates!.filter((x) => x !== candidate) } })));
     expect(regardOf(passed, id)).toBeLessThan(regardOf(open, id) - 0.4);
+  });
+
+  test('turn up in the draw of a tournament', () => {
+    let next = c;
+    while (next.phase !== 'tournament') next = quickStep(next, 0.45, liveStory);
+    const around = rivalsAround(next);
+    expect(around).toContain('rival-merel');
+    const options = partnersFor(next, around);
+    const mate = options.find((p) => !isRival(p.member.player.id))!;
+    const draw = drawOf(enterTournament(next, mate.member.player.id, around))!;
+    expect(JSON.stringify(draw)).toContain('rival-merel');
   });
 
   test('keep a new name everywhere', () => {

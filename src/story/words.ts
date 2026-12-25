@@ -45,8 +45,11 @@ export function told(c: Career, text: string, cast: Cast): string {
     Object.assign(words, { won: `${won}`, lost: `${lost}` });
   }
   return text
-    .replace(/\{(\w+)\}/g, (_, k: string) => words[k] ?? '')
-    .replace(/(^|[.!?…]['"”’]? +['"“‘]?)([a-z])/g, (_, a: string, b: string) => a + b.toUpperCase());
+    // Not after `?"`: there the sentence goes on, as in "Really?" asks Bo.
+    .replace(/(^['"“‘]?|\.['"”’]? +['"“‘]?|[!?…] +['"“‘]?)?\{(\w+)\}/g, (_, start: string | undefined, k: string, at: number) => {
+      const word = words[k] ?? '';
+      return start === undefined && at > 0 ? word : (start ?? '') + word.charAt(0).toUpperCase() + word.slice(1);
+    });
 }
 
 const sorted = (c: Career): Attribute[] => {

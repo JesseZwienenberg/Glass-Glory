@@ -3,6 +3,7 @@
  * Everything under "In the save" is plain JSON. See `docs/STORY.md`.
  */
 import type { SimPlayer } from '../sim/types.ts';
+import type { SessionSave } from '../match/session.ts';
 import type { Attribute, Effect, Side } from '../career/types.ts';
 import type { Member, Personality, Tactic } from '../team/types.ts';
 
@@ -210,6 +211,8 @@ export interface Showdown {
   form: number;
   /** Null until it is confirmed. */
   plan: { partner: string; side: Side; tactic: Tactic; target?: 0 | 1 } | null;
+  /** The match while it is being played, written by the screen. */
+  live?: SessionSave;
 }
 
 /** Something to tell the player when they come back to the week screen. */
