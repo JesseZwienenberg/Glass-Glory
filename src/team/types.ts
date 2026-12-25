@@ -22,6 +22,8 @@ export interface Member {
   oneSided: number;
   /** Id of the team-mate they would pick themselves, or null. */
   favourite: string | null;
+  /** Id of the partner who blamed them for a defeat. Forgotten after a win together, or in the break. */
+  sore?: string;
   /** -1 wants to leave, 0 is fine, 1 would drive the team bus. */
   mood: number;
   /** -1 cannot hit a barn door, 1 cannot miss. Drifts back to 0. */
@@ -74,9 +76,9 @@ export type Knowledge = Record<string, number>;
 /** A team-mate who wants something before the line-up is made. */
 export interface Request {
   from: string;
-  /** 'top' wants match 1 and 'avoidTop' would rather not. */
-  kind: 'start' | 'rest' | 'side' | 'partner' | 'top' | 'avoidTop';
-  /** The partner, for 'partner'. */
+  /** 'top' wants match 1 and 'avoidTop' would rather not. 'apart' wants anybody but that partner. */
+  kind: 'start' | 'rest' | 'side' | 'partner' | 'apart' | 'top' | 'avoidTop';
+  /** The partner, for 'partner' and 'apart'. */
   partner?: string;
   line: string;
   /** Which line it is, for `Member.said`. */

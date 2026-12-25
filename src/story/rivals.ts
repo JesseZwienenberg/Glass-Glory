@@ -119,7 +119,9 @@ function grown(c: Career, id: RivalId, m: Member): { member: Member; works: Attr
   let player = shaped(shifted(m.player, Math.min(step, level - 0.5) * POINTS_PER_LEVEL), { [works]: FOCUS });
   // They have played elsewhere in the meantime, so the rating has moved towards what they can do.
   player = { ...player, rating: round2(clamp(m.player.rating + 0.6 * (rivalLevel(id, player) - m.player.rating), 0.5, 8.95)) };
-  return { member: { ...m, player, mood: 0.1, form: 0, benchRun: 0, played: 0, satOut: 0 }, works };
+  // New club, clean slate: whoever they were cross with plays somewhere else.
+  const { sore: _, ...calm } = m;
+  return { member: { ...calm, player, mood: 0.1, form: 0, benchRun: 0, played: 0, satOut: 0 }, works };
 }
 
 /** The Mirror only joins the league after the special match. */
