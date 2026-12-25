@@ -16,3 +16,9 @@ One line each: what was chosen, and why.
 - **Out balls can be left alone**: a player with good anticipation lets them go more often, so anticipation is worth something besides speed.
 - **After a serve that clips the net, touching the mesh is a fault, not a let**: that is the official rule.
 
+- **Side, partner, form and mood move attributes by a few points** instead of adding a team bonus: it works through the same rallies as everything else, and each part can be shown.
+- **Absences never leave a squad with fewer than six people**: a match day you cannot play is no puzzle.
+- **You can shout only a tactic from the bench**, with a fact from the match next to each option: it works through the same AI as the line-up, and the list never says which one is best.
+- **Estimates use the opponents as we picture them**, average for their rating where nobody has looked: the range is honest, and scouting narrows it.
+- **Opinions come from feelings and habits, never from the simulation**: the team can be wrong, and nobody hands you the best line-up.
+- **At most one offer from another club per break, and never so many leavers that you cannot field six**: losing people should hurt, not end the career.
