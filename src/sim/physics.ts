@@ -468,7 +468,8 @@ export const free = { x: 0, y: 0, z: 0, netZ: 0 };
 export function freeFlight(ph: Physics, l: Launch, time: number, ownGlass = false, step = 0.05): typeof free {
   let { x, y, z, vx, vy, vz, wx, wy, wz } = l;
   const { drag, lift, windX, windY } = ph;
-  const n = Math.max(4, Math.ceil(time / step));
+  // The limit is far above any real flight: without it a broken number would keep the game busy for ever.
+  const n = Math.min(1000, Math.max(4, Math.ceil(time / step)));
   const dt = time / n;
   const h = dt * 0.5;
   free.netZ = -1;
