@@ -8,6 +8,9 @@ export const MID = 1;
 export const BACK = 2;
 export type Line = typeof NET | typeof MID | typeof BACK;
 
+/** At the net a pair stands closer together: the side glass does not help the opponents there. */
+const NET_WIDTH = 0.8;
+
 export const MID_DEPTH = 5.4;
 export const BACK_DEPTH = 8.2;
 
@@ -25,7 +28,7 @@ export function lineDepth(ctx: PointContext, seat: number, line: Line): number {
  * The pair slides towards the ball together and closes the middle on the far side.
  */
 export function spotX(ctx: PointContext, seat: number, line: Line, ballX: number): number {
-  const home = ctx.seats[seat]!.homeX;
+  const home = ctx.seats[seat]!.homeX * (line === NET ? NET_WIDTH : 1);
   const slide = line === BACK ? 0.16 : 0.27;
   const x = home + slide * ballX;
   const tactic = ctx.tactic[teamOf(seat)];
@@ -70,8 +73,9 @@ export function coverSpot(ctx: PointContext, seat: number, cx: number, cy: numbe
   const depth = -cy * dir;
   const line: Line = depth > 6.6 ? BACK : depth > 5 ? MID : NET;
   // Slide in behind a team-mate who is pulled wide, or away from one who came across.
-  const mate = ctx.seats[partnerOf(seat)]!.homeX;
-  const home = ctx.seats[seat]!.homeX;
+  const width = line === NET ? NET_WIDTH : 1;
+  const mate = ctx.seats[partnerOf(seat)]!.homeX * width;
+  const home = ctx.seats[seat]!.homeX * width;
   const drift = cx - mate;
   out.x = Math.max(-3.9, Math.min(3.9, home + drift * 0.45));
   out.y = -dir * lineDepth(ctx, seat, line);

@@ -48,6 +48,7 @@ export const FEATURES = [
   'depth',
   'lobOverNet',
   'backhand',
+  'middle',
 ] as const;
 export const FEATURE_COUNT = FEATURES.length;
 
@@ -115,12 +116,13 @@ const spare = (slack: number): number => (slack <= 0 ? 0 : slack / (slack + 0.22
  * Judges the arc in `arc`: who can reach it, how, and how good that ball is for them.
  * Fills F and returns the expected chance to win the point.
  */
-function judge(ctx: PointContext, team: number, c: Contact, spec: ShotSpec, kind: ContactKind, tx: number, ty: number): number {
+function judge(ctx: PointContext, seat: Seat, team: number, c: Contact, spec: ShotSpec, kind: ContactKind, tx: number, ty: number): number {
   const seats = ctx.seats;
   const beliefs = ctx.beliefs[team as 0 | 1];
   const first = team === 0 ? 2 : 0;
   const { time, vx, vy, vz } = arc;
   const land = Math.abs(ty);
+  const read = seat.skills.read[spec.id]!;
   let volley = 0;
   let volleyHigh = 0;
   let volleySkill = 0;
@@ -152,7 +154,8 @@ function judge(ctx: PointContext, team: number, c: Contact, spec: ShotSpec, kind
   for (let k = 0; k < 2; k++) {
     const b = foes[k as 0 | 1];
     const i = first + k;
-    const seat = seats[i]!;
+    const legs = seats[i]!.legs;
+    b.delay = legs.reaction * read;
     const known = beliefs[i]!;
     const depth = Math.abs(b.y);
     if (depth < 5) up += 0.5;
@@ -162,7 +165,7 @@ function judge(ctx: PointContext, team: number, c: Contact, spec: ShotSpec, kind
       const t = (Math.abs(c.y) + depth) / Math.abs(vy);
       const z = c.z + vz * t - 0.5 * G * t * t;
       if (z < MAX_HEIGHT - 0.4 && z > 0.15) {
-        const s = spare(t - timeToReach(b, seat.legs, c.x + vx * t, b.y, STRETCH));
+        const s = spare(t - timeToReach(b, legs, c.x + vx * t, b.y, STRETCH));
         if (s > volley) {
           volley = s;
           volleyHigh = s * Math.max(-0.7, Math.min(1, (z - 1) / 0.8)) * (1.25 - 0.1 * depth);
@@ -173,7 +176,7 @@ function judge(ctx: PointContext, team: number, c: Contact, spec: ShotSpec, kind
     if (dropT > 0) {
       const y = Math.abs(vy) * dropT - Math.abs(c.y);
       if (y < 9.2) {
-        const s = spare(dropT - timeToReach(b, seat.legs, c.x + vx * dropT, y * sign, STRETCH));
+        const s = spare(dropT - timeToReach(b, legs, c.x + vx * dropT, y * sign, STRETCH));
         if (s > over) {
           over = s;
           overClose = s * Math.max(0, 1 - y / 7.5);
@@ -181,7 +184,7 @@ function judge(ctx: PointContext, team: number, c: Contact, spec: ShotSpec, kind
         }
       }
     }
-    const s = spare(later - timeToReach(b, seat.legs, gx, gy * sign, STRETCH));
+    const s = spare(later - timeToReach(b, legs, gx, gy * sign, STRETCH));
     if (s > ground) {
       ground = s;
       groundSkill = s * ((land > 6.3 ? known.glass : known.ground) - 50) * 0.02;
@@ -204,9 +207,10 @@ function judge(ctx: PointContext, team: number, c: Contact, spec: ShotSpec, kind
   F[11] = p * land * 0.1;
   F[12] = lob ? p * up : 0;
   F[13] = p * (c.forehand ? 0 : 1) * (lob || spec === CHIQUITA ? 0 : 1);
+  F[14] = p * Math.max(0, 1 - Math.abs(tx) * 0.7);
 
   let v = p * (shotWeights[spec.id]! + WEIGHTS.kind[kind]!);
-  const w = WEIGHTS.features;
+  const w = WEIGHTS.features[spec.family]!;
   for (let j = 0; j < FEATURE_COUNT; j++) v += w[j]! * F[j]!;
   return v;
 }
@@ -223,7 +227,6 @@ function foresee(r: Rally, team: number, t: number): void {
     f.y = spot.y;
     f.vx = spot.vx;
     f.vy = spot.vy;
-    f.delay = legs.reaction;
   }
 }
 
@@ -238,8 +241,10 @@ export function estimate(r: Rally, ch: Choice): number {
   const time = flightTime(c, spec, risk, paceOf(seat.skills, c, spec, risk), ch.tx, ch.ty);
   spreadOf(spreadFactor(seat.skills, c, spec, risk, seat.strain), spread);
   estimateIn(c, ch.tx, ch.ty, time, spread);
-  return judge(r.ctx, team, c, spec, ch.contact, ch.tx, ch.ty);
+  return judge(r.ctx, seat, team, c, spec, ch.contact, ch.tx, ch.ty);
 }
+
+const shotNoise = new Float64Array(SHOTS.length);
 
 const TOP = 3;
 const topValue = new Float64Array(TOP);
@@ -277,8 +282,14 @@ function tacticBonus(ctx: PointContext, seat: Seat, team: 0 | 1, spec: ShotSpec,
 const { safe: SAFE, normal: NORMAL, bold: BOLD } = RISK_SPECS;
 const SECOND_RISKS: readonly RiskSpec[] = [SAFE, BOLD];
 
+/** Limits a player to some shots or to one risk. Used by the bots that test for dominant habits. */
+export interface Habit {
+  shots?: readonly ShotSpec[];
+  risk?: RiskSpec;
+}
+
 /** Chooses the way a player of this skill, style and state of mind would. */
-export function decide(r: Rally, out: Choice): Choice {
+export function decide(r: Rally, out: Choice, habit: Habit | null = null): Choice {
   const { ctx } = r;
   const seat = ctx.seats[r.hitter]!;
   const { player, mind } = seat;
@@ -286,13 +297,17 @@ export function decide(r: Rally, out: Choice): Choice {
   out.px = NaN;
   out.py = NaN;
   rng.reseed(hash(r.seed, r.strokes, 2));
-  if (r.contacts[Kind.Serve]!.ok) return decideServe(r, seat, team, out);
+  if (r.contacts[Kind.Serve]!.ok) return decideServe(r, seat, team, out, habit?.risk);
 
   const memory = ctx.memory[team];
   const execution = 0.55 + 0.45 * ctx.chemistry[team];
   // Nerves blur the picture.
   const noise = mind.noise * (1 + ctx.pressure * (0.6 - 0.006 * player.attributes.composure));
+  // A misjudgement is about a shot, a moment or a spot. Drawing it per option would favour the
+  // shots with the most options.
+  for (let i = 0; i < shotNoise.length; i++) shotNoise[i] = noise * 0.9 * rng.tri();
   topValue.fill(-9);
+  const base = habit?.risk ?? NORMAL;
 
   for (let k = 0; k < KINDS; k++) {
     const c = r.contacts[k]!;
@@ -301,24 +316,26 @@ export function decide(r: Rally, out: Choice): Choice {
     const depth = Math.abs(c.y);
     // Beginners hit the ball as soon as they can, also when the glass would give them time.
     const rush = k === Kind.Ground && depth > 6.8 && r.contacts[Kind.Glass]!.ok ? mind.rush : 0;
+    const moment = rush + noise * 0.6 * rng.tri();
     const shots = legalShots(c, r.isReturn);
     for (let s = 0; s < shots.length; s++) {
       const spec = shots[s]!;
-      const pace = paceOf(seat.skills, c, spec, NORMAL);
-      spreadOf(spreadFactor(seat.skills, c, spec, NORMAL, seat.strain), spread);
-      const taste = seat.taste[spec.id]! + rush + noise * 0.6 * rng.tri();
+      if (habit?.shots && !habit.shots.includes(spec)) continue;
+      const pace = paceOf(seat.skills, c, spec, base);
+      spreadOf(spreadFactor(seat.skills, c, spec, base, seat.strain), spread);
+      const taste = seat.taste[spec.id]! + shotNoise[spec.id]! + moment;
       const lob = isLob(spec);
       const targets = spec.targets;
       for (let i = 0; i < targets.length; i++) {
         const tx = targets[i]![0] * facing(team);
         const ty = targets[i]![1] * facing(team);
-        estimateIn(c, tx, ty, flightTime(c, spec, NORMAL, pace, tx, ty), spread);
+        estimateIn(c, tx, ty, flightTime(c, spec, base, pace, tx, ty), spread);
         const own =
           taste +
-          noise * rng.tri() +
+          noise * 0.45 * rng.tri() +
           memory.zones[zoneOf(team, tx, lob)]! +
           execution * tacticBonus(ctx, seat, team, spec, tx, ty, depth);
-        const v = judge(ctx, team, c, spec, k as ContactKind, tx, ty) + own;
+        const v = judge(ctx, seat, team, c, spec, k as ContactKind, tx, ty) + own;
         if (v <= topValue[TOP - 1]!) continue;
         let at = TOP - 1;
         while (at > 0 && v > topValue[at - 1]!) {
@@ -341,11 +358,14 @@ export function decide(r: Rally, out: Choice): Choice {
   }
 
   let best = topValue[0]!;
+  // The habit does not fit this ball: play it like anybody else.
+  if (best <= -9) return decide(r, out);
   out.contact = topKind[0]! as ContactKind;
   out.shot = topShot[0]!.name;
-  out.risk = 'normal';
+  out.risk = base.name;
   out.tx = topX[0]!;
   out.ty = topY[0]!;
+  if (habit?.risk) return out;
   for (let i = 0; i < TOP && topValue[i]! > -9; i++) {
     const k = topKind[i]! as ContactKind;
     const c = r.contacts[k]!;
@@ -357,7 +377,7 @@ export function decide(r: Rally, out: Choice): Choice {
       spreadOf(spreadFactor(seat.skills, c, spec, risk, seat.strain), spread);
       estimateIn(c, tx, ty, flightTime(c, spec, risk, paceOf(seat.skills, c, spec, risk), tx, ty), spread);
       const v =
-        judge(ctx, team, c, spec, k, tx, ty) +
+        judge(ctx, seat, team, c, spec, k, tx, ty) +
         topNoise[i]! +
         (risk === BOLD ? mind.bold : -mind.bold * 0.5) +
         noise * 0.5 * rng.tri();
@@ -377,7 +397,7 @@ export function decide(r: Rally, out: Choice): Choice {
 const SERVE = SHOT_SPECS.serve;
 const SERVE_RISKS: readonly RiskSpec[] = [SAFE, NORMAL, BOLD];
 
-function decideServe(r: Rally, seat: Seat, team: number, out: Choice): Choice {
+function decideServe(r: Rally, seat: Seat, team: number, out: Choice, only?: RiskSpec): Choice {
   const { ctx } = r;
   const c = r.contacts[Kind.Serve]!;
   const receiver = ctx.seats[r.receiver]!;
@@ -388,6 +408,7 @@ function decideServe(r: Rally, seat: Seat, team: number, out: Choice): Choice {
   out.contact = Kind.Serve;
   out.shot = 'serve';
   for (const risk of SERVE_RISKS) {
+    if (only && risk !== only) continue;
     const pace = paceOf(seat.skills, c, SERVE, risk);
     spreadOf(spreadFactor(seat.skills, c, SERVE, risk, seat.strain), spread);
     for (let i = 0; i < SERVE_TARGETS.length; i++) {

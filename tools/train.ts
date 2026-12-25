@@ -15,10 +15,12 @@ import { WEIGHTS } from '../src/sim/policyWeights.ts';
 import { Rally, newChoice } from '../src/sim/rally.ts';
 import { Rng, hash } from '../src/sim/rng.ts';
 import { listOptions, rollOnce } from '../src/sim/rollout.ts';
+import { FAMILIES, SHOT_SPECS } from '../src/sim/shots.ts';
 import { SHOTS, type SimPair } from '../src/sim/types.ts';
 import { parallel, serve } from './pool.ts';
 
-const DIM = FEATURE_COUNT + SHOTS.length + KINDS;
+const PHYSICAL = FEATURE_COUNT * FAMILIES.length;
+const DIM = PHYSICAL + SHOTS.length + KINDS;
 const OPTIONS = 14;
 const ROLLOUTS = 14;
 
@@ -64,14 +66,21 @@ function sample({ seed, states, weights }: Job): Sums {
           const all = listOptions(rally);
           const rows: number[][] = [];
           const ys: number[] = [];
+          // Mostly options the AI is tempted by, because that is where its judgement has to be right.
+          const tempting = all
+            .map((o) => ({ o, v: estimate(rally, o) }))
+            .sort((a, b) => b.v - a.v)
+            .slice(0, 16)
+            .map((e) => e.o);
           for (let k = 0; k < OPTIONS; k++) {
-            const o = rng.pick(all);
+            const o = rng.pick(k < 10 ? tempting : all);
             estimate(rally, o);
             const row = new Array<number>(DIM).fill(0);
-            for (let j = 0; j < FEATURE_COUNT; j++) row[j] = F[j]!;
+            const at = SHOT_SPECS[o.shot].family * FEATURE_COUNT;
+            for (let j = 0; j < FEATURE_COUNT; j++) row[at + j] = F[j]!;
             const p = F[0]!;
-            row[FEATURE_COUNT + SHOTS.indexOf(o.shot)] = p;
-            row[FEATURE_COUNT + SHOTS.length + o.contact] = p;
+            row[PHYSICAL + SHOTS.indexOf(o.shot)] = p;
+            row[PHYSICAL + SHOTS.length + o.contact] = p;
             let wins = 0;
             for (let i = 0; i < ROLLOUTS; i++) wins += rollOnce(rally, o, hash(seed, made, i));
             rows.push(row);
@@ -141,18 +150,19 @@ if (!serve(sample)) {
       }
     }
     // The group terms (shot, moment) are shrunk harder, so the physical features do the explaining.
-    for (let a = 0; a < DIM; a++) xx[a]![a] = xx[a]![a]! + (a < FEATURE_COUNT ? 1e-4 : 2e-3) * n;
+    for (let a = 0; a < DIM; a++) xx[a]![a] = xx[a]![a]! + (a < PHYSICAL ? 1e-4 : 1e-3) * n;
     const w = solve(xx.map((r) => [...r]), [...xy]);
     let explained = 0;
     for (let a = 0; a < DIM; a++) explained += w[a]! * xy[a]!;
     const round4 = (v: number): number => Math.round(v * 1e4) / 1e4;
-    WEIGHTS.features = w.slice(0, FEATURE_COUNT).map(round4);
+    WEIGHTS.features = FAMILIES.map((_, f) => w.slice(f * FEATURE_COUNT, (f + 1) * FEATURE_COUNT).map(round4));
     SHOTS.forEach((s, i) => {
-      WEIGHTS.shot[s] = round4(w[FEATURE_COUNT + i]!);
+      WEIGHTS.shot[s] = round4(w[PHYSICAL + i]!);
     });
-    WEIGHTS.kind = w.slice(FEATURE_COUNT + SHOTS.length).map(round4);
+    WEIGHTS.kind = w.slice(PHYSICAL + SHOTS.length).map(round4);
     console.log(`round ${round}: ${n} options, explains ${((100 * explained) / yy).toFixed(1)}% of the spread between options`);
-    console.log(FEATURES.map((f, i) => `  ${f} ${WEIGHTS.features[i]}`).join('\n'));
+    console.log(`  ${'feature'.padEnd(16)}${FAMILIES.map((f) => f.padStart(10)).join('')}`);
+    FEATURES.forEach((f, i) => console.log(`  ${f.padEnd(16)}${WEIGHTS.features.map((v) => v[i]!.toFixed(3).padStart(10)).join('')}`));
     console.log('  shots', JSON.stringify(WEIGHTS.shot), 'moments', JSON.stringify(WEIGHTS.kind));
   }
   const target = new URL('../src/sim/policyWeights.ts', import.meta.url);
@@ -165,7 +175,8 @@ if (!serve(sample)) {
  * Fitted on rollouts by \`npm run train\`; do not edit by hand.
  */
 export const WEIGHTS: {
-  features: number[];
+  /** One list per family: drives, lobs and overheads. */
+  features: number[][];
   shot: Partial<Record<Shot, number>>;
   kind: number[];
 } = ${JSON.stringify(WEIGHTS, null, 2).replace(/"(\w+)":/g, '$1:')};

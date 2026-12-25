@@ -8,6 +8,8 @@ const DEG = Math.PI / 180;
 export interface ShotSpec {
   id: number;
   name: Shot;
+  /** Index in `FAMILIES`. */
+  family: Family;
   /** Average speed over the ground in m/s for skill 0 and skill 100. Zero for lobbed shots. */
   pace: readonly [number, number];
   /** Topspin in rad/s; negative is slice. */
@@ -26,51 +28,64 @@ export interface ShotSpec {
   skill: readonly (readonly [Attribute, number])[];
   /** Seconds the stroke takes the player out of the game. */
   recovery: number;
+  /**
+   * How long opponents need to read the shot, as a share of their reaction time, and how much
+   * a skilled hand adds to that by hiding it.
+   */
+  read: number;
+  disguise: number;
   /** Targets worth considering, as [across, depth] from the hitter's point of view. */
   targets: readonly (readonly [number, number])[];
 }
 
-type ShotData = Omit<ShotSpec, 'id' | 'name' | 'apex' | 'absorb'> & { apex?: number; absorb?: number };
+type ShotData = Omit<ShotSpec, 'id' | 'name' | 'family' | 'apex' | 'absorb'> & { apex?: number; absorb?: number };
 
 const DATA: Record<Shot, ShotData> = {
-  serve: { pace: [12.5, 18.5], top: -60, side: 60, margin: 0.32, spread: 0.54, skill: [['serve', 1]], recovery: 0.12,
+  serve: { pace: [12.5, 18.5], top: -60, side: 60, margin: 0.32, spread: 0.54, skill: [['serve', 1]], recovery: 0.12, read: 0.7, disguise: 0.1,
     targets: [] },
-  return: { pace: [12, 18], top: 30, side: 0, margin: 0.4, spread: 0.95, skill: [['serve', 0.7], ['ground', 0.3]], recovery: 0.18,
+  return: { pace: [12, 18], top: 30, side: 0, margin: 0.4, spread: 0.95, skill: [['serve', 0.7], ['ground', 0.3]], recovery: 0.18, read: 1, disguise: 0.1,
     targets: [[-3.4, 7.2], [3.4, 7.2], [0, 7], [-3.6, 4.6], [3.6, 4.6]] },
-  ground: { pace: [12.5, 20], top: 60, side: 0, margin: 0.42, spread: 1, skill: [['ground', 1]], recovery: 0.2,
+  ground: { pace: [12.5, 20], top: 60, side: 0, margin: 0.42, spread: 1, skill: [['ground', 1]], recovery: 0.2, read: 1, disguise: 0.15,
     targets: [[-3.6, 7.5], [3.6, 7.5], [0, 7.3], [-4, 5], [4, 5]] },
-  chiquita: { pace: [9.5, 12.5], top: 50, side: 0, margin: 0.3, spread: 0.8, skill: [['touch', 0.65], ['ground', 0.35]], recovery: 0.14,
+  chiquita: { pace: [9.5, 12.5], top: 50, side: 0, margin: 0.3, spread: 0.8, skill: [['touch', 0.5], ['ground', 0.5]], recovery: 0.14, read: 1.05, disguise: 0.4,
     targets: [[-3, 3.4], [3, 3.4], [0, 3.2]] },
-  lob: { pace: [0, 0], top: 20, side: 0, margin: 1.5, apex: 5.4, spread: 0.92, skill: [['lob', 1]], recovery: 0.16, absorb: 0.7,
-    targets: [[-3.2, 8.4], [3.2, 8.4], [0, 8.3], [-2.8, 7.2], [2.8, 7.2]] },
-  bajada: { pace: [15, 24], top: 20, side: 0, margin: 0.34, spread: 1.08, skill: [['ground', 0.5], ['glass', 0.5]], recovery: 0.26,
+  lob: { pace: [0, 0], top: 20, side: 0, margin: 1.5, apex: 5.4, spread: 0.76, skill: [['lob', 1]], recovery: 0.16, read: 1, disguise: 0.9, absorb: 0.7,
+    targets: [[-3.2, 8.3], [3.2, 8.3], [0, 8.2], [-2.8, 7.3], [2.8, 7.3]] },
+  bajada: { pace: [15, 24], top: 20, side: 0, margin: 0.34, spread: 1.08, skill: [['ground', 0.5], ['glass', 0.5]], recovery: 0.26, read: 1.05, disguise: 0.2,
     targets: [[-3.6, 7.4], [3.6, 7.4], [0, 6.8], [-3.8, 4.8], [3.8, 4.8]] },
-  boast: { pace: [0, 0], top: 0, side: 0, margin: 1.2, apex: 4.6, spread: 1.05, skill: [['glass', 1]], recovery: 0.24,
+  boast: { pace: [0, 0], top: 0, side: 0, margin: 1.2, apex: 4.6, spread: 1.05, skill: [['glass', 1]], recovery: 0.24, read: 0.9, disguise: 0.2,
     targets: [[-2.4, 6.8], [2.4, 6.8], [0, 7]] },
-  volley: { pace: [11.5, 17], top: -50, side: 0, margin: 0.3, spread: 0.84, skill: [['net', 1]], recovery: 0.14,
+  volley: { pace: [11.5, 17], top: -50, side: 0, margin: 0.3, spread: 0.84, skill: [['net', 1]], recovery: 0.14, read: 1, disguise: 0.2,
     targets: [[-3.8, 8], [3.8, 8], [0, 7.8], [-4.2, 4.6], [4.2, 4.6]] },
-  block: { pace: [8.5, 11], top: -25, side: 0, margin: 0.42, spread: 0.78, skill: [['net', 0.6], ['touch', 0.4]], recovery: 0.08, absorb: 0.35,
+  block: { pace: [8.5, 11], top: -25, side: 0, margin: 0.42, spread: 0.78, skill: [['net', 0.75], ['touch', 0.25]], recovery: 0.08, read: 0.95, disguise: 0.2, absorb: 0.35,
     targets: [[-3.2, 7], [3.2, 7], [0, 6.6], [-3.8, 3.6], [3.8, 3.6]] },
-  bandeja: { pace: [12.5, 17], top: -130, side: 40, margin: 0.42, spread: 0.72, skill: [['overhead', 1]], recovery: 0.2,
+  bandeja: { pace: [12.5, 17], top: -130, side: 40, margin: 0.42, spread: 0.72, skill: [['overhead', 1]], recovery: 0.2, read: 0.95, disguise: 0.3,
     targets: [[-3.8, 8], [3.8, 8], [0, 8], [-4.2, 6.2], [4.2, 6.2]] },
-  vibora: { pace: [15, 21], top: -110, side: 190, margin: 0.3, spread: 0.94, skill: [['overhead', 1]], recovery: 0.26,
+  vibora: { pace: [15, 21], top: -110, side: 190, margin: 0.3, spread: 0.94, skill: [['overhead', 1]], recovery: 0.26, read: 1.05, disguise: 0.4,
     targets: [[-4, 7.6], [4, 7.6], [0, 7.6], [-4.3, 6], [4.3, 6]] },
-  smash: { pace: [19, 32], top: 20, side: 0, margin: 0.28, spread: 1.05, skill: [['smash', 1]], recovery: 0.42,
+  smash: { pace: [18, 33], top: 20, side: 0, margin: 0.28, spread: 1.05, skill: [['smash', 1]], recovery: 0.42, read: 1.05, disguise: 0.3,
     targets: [[-2.8, 5.6], [2.8, 5.6], [0, 5.2], [-3.8, 7], [3.8, 7]] },
-  kick: { pace: [17, 31], top: 300, side: 0, margin: 0.38, spread: 1.15, skill: [['smash', 0.8], ['touch', 0.2]], recovery: 0.42,
+  kick: { pace: [16, 32], top: 300, side: 0, margin: 0.38, spread: 1.15, skill: [['smash', 0.8], ['touch', 0.2]], recovery: 0.42, read: 1.1, disguise: 0.4,
     targets: [[-3.8, 4.2], [3.8, 4.2], [-3.2, 5.6], [3.2, 5.6]] },
-  drop: { pace: [5.5, 6.5], top: -70, side: 0, margin: 0.24, spread: 0.85, skill: [['touch', 1]], recovery: 0.12,
+  drop: { pace: [5.5, 6.5], top: -70, side: 0, margin: 0.24, spread: 0.85, skill: [['touch', 1]], recovery: 0.12, read: 1.3, disguise: 0.6,
     targets: [[-3.8, 2.2], [3.8, 2.2], [0, 2.2]] },
 };
+
+const OVERHEADS: readonly Shot[] = ['bandeja', 'vibora', 'smash', 'kick'];
 
 export const SHOT_SPECS = Object.fromEntries(
   SHOTS.map((name, id): [Shot, ShotSpec] => {
     const d = DATA[name];
-    return [name, { ...d, id, name, apex: d.apex ?? 0, absorb: d.absorb ?? 1 }];
+    const family = d.apex ? 1 : OVERHEADS.includes(name) ? 2 : 0;
+    return [name, { ...d, id, name, family, apex: d.apex ?? 0, absorb: d.absorb ?? 1 }];
   }),
 ) as Record<Shot, ShotSpec>;
 
 export const isLob = (s: ShotSpec): boolean => s.apex > 0;
+
+/** Shots that ask for the same kind of judgement: along the ground, over their heads, from above. */
+export const FAMILIES = ['drive', 'lob', 'overhead'] as const;
+export type Family = 0 | 1 | 2;
 
 export interface RiskSpec {
   name: Risk;
@@ -88,12 +103,28 @@ export const RISK_SPECS: Record<Risk, RiskSpec> = {
 };
 
 /** Standard deviation of one stroke at skill 50 on a comfortable ball. */
-const SPEED_SIGMA = 0.054;
-const LIFT_SIGMA = 2.1 * DEG;
-const AIM_SIGMA = 3.6 * DEG;
+const SPEED_SIGMA = 0.049;
+const LIFT_SIGMA = 1.9 * DEG;
+const AIM_SIGMA = 3.4 * DEG;
 const SPIN_SIGMA = 0.12;
-/** How quickly spread shrinks as skill grows. The main dial for how much a level is worth. */
-export const SKILL_SLOPE = 0.0065;
+/**
+ * How quickly spread shrinks per point of each attribute: the dials for what training is worth.
+ * Shots that come up often need less, or groundstrokes would be the only thing worth training.
+ */
+const SLOPES: Record<Attribute, number> = {
+  ground: 0.0048,
+  net: 0.0055,
+  touch: 0.0062,
+  glass: 0.0065,
+  lob: 0.0085,
+  overhead: 0.0105,
+  smash: 0.0085,
+  serve: 0.0065,
+  speed: 0,
+  anticipation: 0,
+  stamina: 0,
+  composure: 0,
+};
 
 export function skillFor(a: Attributes, spec: ShotSpec): number {
   let v = 0;
@@ -101,18 +132,32 @@ export function skillFor(a: Attributes, spec: ShotSpec): number {
   return v;
 }
 
-/** Per shot id: how accurate and how hard this player hits it. Worked out once per player. */
+/** Per shot id: what this player makes of it. Worked out once per player. */
 export interface Skills {
   spread: Float64Array;
   pace: Float64Array;
+  /** Share of the full spin. Good hands put more work on the ball. */
+  spin: Float64Array;
+  /** Share of their reaction time that opponents need to read it. */
+  read: Float64Array;
 }
 
 export function skillsOf(a: Attributes): Skills {
-  const out: Skills = { spread: new Float64Array(SHOTS.length), pace: new Float64Array(SHOTS.length) };
+  const n = SHOTS.length;
+  const out: Skills = {
+    spread: new Float64Array(n),
+    pace: new Float64Array(n),
+    spin: new Float64Array(n),
+    read: new Float64Array(n),
+  };
   for (const name of SHOTS) {
     const spec = SHOT_SPECS[name];
     const skill = skillFor(a, spec);
-    out.spread[spec.id] = spec.spread * Math.exp(-SKILL_SLOPE * (skill - 50));
+    let gain = 0;
+    for (const [attribute, share] of spec.skill) gain += SLOPES[attribute] * share * (a[attribute] - 50);
+    out.spread[spec.id] = spec.spread * Math.exp(-gain);
+    out.spin[spec.id] = 0.55 + 0.009 * skill;
+    out.read[spec.id] = spec.read * (1 + (spec.disguise * (skill - 50)) / 100);
     out.pace[spec.id] = spec.pace[0] + ((spec.pace[1] - spec.pace[0]) * skill) / 100;
   }
   return out;
@@ -140,12 +185,13 @@ export function gauge(p: SimPlayer, c: Contact): Contact {
   c.rush = Math.exp(-c.slack / 0.22);
   let m = 1 + 1.7 * c.rush;
   const over = c.speed - 9;
-  if (over > 0) c.paceTrouble = 0.032 * over * (1.35 - 0.007 * (c.kind === Kind.Volley ? a.net : a.ground));
+  if (over > 0) c.paceTrouble = c.kind === Kind.Volley ? 0.024 * over * (1.35 - 0.007 * a.net) : 0.032 * over * (1.35 - 0.007 * a.ground);
   if (c.kind === Kind.Glass) m *= 1.48 - 0.0044 * a.glass;
   // A ball that is still racing towards the glass is hard to time. Leaving it is a skill too.
   else if (c.kind === Kind.Ground && Math.abs(c.y) > 7.6) m *= 1.22;
   const z = c.z;
-  if (c.kind === Kind.Overhead || c.kind === Kind.High) m *= 1 + 0.5 * Math.max(0, 2.35 - z);
+  // Overheads get harder with every step back from the net.
+  if (c.kind === Kind.Overhead || c.kind === Kind.High) m *= 1 + 0.5 * Math.max(0, 2.35 - z) + 0.07 * Math.max(0, Math.abs(c.y) - 4);
   else if (z < 0.55) m *= 1 + 0.9 * (0.55 - z);
   else if (z > 1.55) m *= 1 + 0.3 * (z - 1.55);
   const back = HALF_LENGTH - Math.abs(c.y);
@@ -163,7 +209,7 @@ export const troubleFor = (c: Contact, spec: ShotSpec): number =>
 
 /** Nerves and tired legs. */
 export function strainFactor(a: Attributes, s: Strain): number {
-  return (1 + 0.3 * s.fatigue) * (1 + s.pressure * (0.36 - 0.0036 * a.composure));
+  return (1 + 0.4 * s.fatigue) * (1 + s.pressure * (0.55 - 0.0055 * a.composure));
 }
 
 export interface Spread {
@@ -223,18 +269,18 @@ export function flightTime(c: Contact, spec: ShotSpec, r: RiskSpec, pace: number
 }
 
 /** Spin vector for a shot that travels in direction (dx, dy). */
-function setSpin(l: Launch, spec: ShotSpec, dx: number, dy: number): void {
+function setSpin(l: Launch, spec: ShotSpec, spin: number, dx: number, dy: number): void {
   const d = Math.sqrt(dx * dx + dy * dy);
-  const top = spec.top;
+  const top = spec.top * spin;
   // Topspin turns the front of the ball down: axis is (-dy, dx) for direction (dx, dy).
   l.wx = (-top * dy) / d;
   l.wy = (top * dx) / d;
   // Sidespin that carries the ball further into the corner it is heading for.
-  l.wz = spec.side * (dx >= 0 ? 1 : -1) * Math.sign(dy);
+  l.wz = spec.side * spin * (dx >= 0 ? 1 : -1) * Math.sign(dy);
 }
 
 /** Solves the launch that lands on the target in `time` seconds. Writes it to `l`. */
-export function solveLaunch(ph: Physics, c: Contact, spec: ShotSpec, time: number, tx: number, ty: number, l: Launch): void {
+export function solveLaunch(ph: Physics, k: Skills, c: Contact, spec: ShotSpec, time: number, tx: number, ty: number, l: Launch): void {
   l.x = c.x;
   l.y = c.y;
   l.z = c.z;
@@ -244,7 +290,7 @@ export function solveLaunch(ph: Physics, c: Contact, spec: ShotSpec, time: numbe
     solveBoast(ph, c, time, tx, ty, l);
     return;
   }
-  setSpin(l, spec, dx, dy);
+  setSpin(l, spec, k.spin[spec.id]!, dx, dy);
   l.vx = dx / time;
   l.vy = dy / time;
   l.vz = 0.5 * G * time - c.z / time;

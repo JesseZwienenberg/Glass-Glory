@@ -202,7 +202,7 @@ export class Rally {
     const x = dir * side * 1.15;
     this.place(server, x, -dir * SERVE_DEPTH);
     const mate = partnerOf(server);
-    this.place(mate, ctx.seats[mate]!.homeX * 0.95, -dir * lineDepth(ctx, mate, NET));
+    this.place(mate, spotX(ctx, mate, NET, 0), -dir * lineDepth(ctx, mate, NET));
     const receiver = this.receiver;
     this.place(receiver, ctx.seats[receiver]!.homeX * 1.12, dir * 8.4);
     const other = partnerOf(receiver);
@@ -267,7 +267,7 @@ export class Rally {
     const spec = SHOT_SPECS[ch.shot];
     const risk = RISK_SPECS[ch.risk];
     const time = flightTime(c, spec, risk, paceOf(seat.skills, c, spec, risk), ch.tx, ch.ty);
-    solveLaunch(ctx.physics, c, spec, time, ch.tx, ch.ty, launch);
+    solveLaunch(ctx.physics, seat.skills, c, spec, time, ch.tx, ch.ty, launch);
     spreadOf(spreadFactor(seat.skills, c, spec, risk, seat.strain), spread);
     perturb(launch, spread, rng.gauss(), rng.gauss(), rng.gauss(), rng.gauss());
 
@@ -353,11 +353,12 @@ export class Rally {
     const a = team * 2;
     const b = a + 1;
     const serve = ch.shot === 'serve';
+    const read = seats[this.hitter]!.skills.read[SHOT_SPECS[ch.shot].id]!;
     for (const i of [a, b]) {
       const body = bodies[i]!;
       const legs = seats[i]!.legs;
       // A smash is hard to read; a high lob gives everybody time.
-      body.delay = Math.max(body.delay, legs.reaction * READ[ch.shot]);
+      body.delay = Math.max(body.delay, legs.reaction * read);
     }
 
     if (flight.end === End.Out) {
@@ -444,21 +445,3 @@ export class Rally {
     });
   }
 }
-
-/** How long opponents need to read a shot, as a share of their reaction time. */
-const READ: Record<Shot, number> = {
-  serve: 0.7,
-  return: 1,
-  ground: 1,
-  chiquita: 1.05,
-  lob: 0.95,
-  bajada: 1.05,
-  boast: 0.9,
-  volley: 1,
-  block: 0.95,
-  bandeja: 0.95,
-  vibora: 1.05,
-  smash: 1.05,
-  kick: 1.1,
-  drop: 1.3,
-};

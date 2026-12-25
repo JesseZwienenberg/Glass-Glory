@@ -141,7 +141,7 @@ export class Match {
   /** Sets up the next point. Play it with `rally.play`, then call `finishPoint`. */
   startPoint(plan: PointPlan = this.plan()): Rally {
     if (plan.key) this.keyPoints++;
-    this.refresh(Math.min(1, plan.leverage / 0.3));
+    this.refresh(Math.min(1, plan.leverage / 0.25));
     const s = this.score;
     const server = currentServer(s);
     return this.rally.start(hash(this.setup.seed, s.played, 17), server, this.serveSide(server));
@@ -163,7 +163,7 @@ export class Match {
     const heat = 1 + 0.025 * Math.max(0, this.conditions.temperature - 22);
     for (let i = 0; i < 4; i++) {
       const cost = 1.45 - 0.011 * ctx.seats[i]!.player.attributes.stamina;
-      this.fatigue[i] = Math.min(1, this.fatigue[i]! + rally.run[i]! * 0.00019 * cost * heat);
+      this.fatigue[i] = Math.min(1, this.fatigue[i]! + rally.run[i]! * 0.00025 * cost * heat);
     }
     this.learn();
     const games = this.score.gameIndex;

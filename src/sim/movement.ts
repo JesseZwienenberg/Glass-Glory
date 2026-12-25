@@ -12,9 +12,9 @@ export interface Legs {
 
 export function legsOf(a: Attributes, fatigue = 0): Legs {
   return {
-    reaction: 0.36 - 0.0015 * a.anticipation + 0.05 * fatigue,
-    topSpeed: (3.55 + 0.013 * a.speed) * (1 - 0.16 * fatigue),
-    acceleration: (4.2 + 0.021 * a.speed) * (1 - 0.2 * fatigue),
+    reaction: 0.325 - 0.0008 * a.anticipation + 0.05 * fatigue,
+    topSpeed: (3.75 + 0.009 * a.speed) * (1 - 0.16 * fatigue),
+    acceleration: (4.6 + 0.013 * a.speed) * (1 - 0.2 * fatigue),
   };
 }
 
@@ -33,6 +33,13 @@ export interface Body {
 /** A player who is still moving glides on a little before turning. */
 const GLIDE = 0.7;
 const TURN = 0.1;
+
+/** Running back from the net is slower than running in: you turn, or you shuffle. */
+const RETREAT = 0.26;
+
+/** Share of the top speed for a run from depth `y` in direction (dx, dy). */
+const paceFor = (y: number, dy: number, dist: number): number =>
+  dy * y > 0 ? 1 - (RETREAT * Math.abs(dy)) / dist : 1;
 
 const legTime = (d: number, u0: number, top: number, acc: number): number => {
   const tAcc = (top - u0) / acc;
@@ -54,8 +61,10 @@ export function timeToReach(b: Body, legs: Legs, x: number, y: number, reach = 0
   // Within reach only the racket has to move, which is quicker than the feet.
   if (d <= 0) return b.delay * (0.55 + (0.45 * dist) / reach);
   const u = (b.vx * dx + b.vy * dy) / dist;
-  const u0 = u <= 0 ? 0 : u > legs.topSpeed ? legs.topSpeed : u;
-  return b.delay + legTime(d, u0, legs.topSpeed, legs.acceleration);
+  const k = paceFor(b.y, dy, dist);
+  const top = legs.topSpeed * k;
+  const u0 = u <= 0 ? 0 : u > top ? top : u;
+  return b.delay + legTime(d, u0, top, legs.acceleration * k);
 }
 
 export interface Spot {
@@ -93,12 +102,12 @@ export function bodyAt(b: Body, legs: Legs, time: number, out: Spot): Spot {
     return out;
   }
   const u = (b.vx * dx + b.vy * dy) / dist;
-  const u0 = u <= 0 ? 0 : u > legs.topSpeed ? legs.topSpeed : u;
-  const tAcc = (legs.topSpeed - u0) / legs.acceleration;
-  const s =
-    dt < tAcc
-      ? u0 * dt + 0.5 * legs.acceleration * dt * dt
-      : (u0 + legs.topSpeed) * 0.5 * tAcc + legs.topSpeed * (dt - tAcc);
+  const k = paceFor(b.y, dy, dist);
+  const top = legs.topSpeed * k;
+  const acc = legs.acceleration * k;
+  const u0 = u <= 0 ? 0 : u > top ? top : u;
+  const tAcc = (top - u0) / acc;
+  const s = dt < tAcc ? u0 * dt + 0.5 * acc * dt * dt : (u0 + top) * 0.5 * tAcc + top * (dt - tAcc);
   if (s >= dist) {
     out.x = b.tx;
     out.y = b.ty;
@@ -106,7 +115,7 @@ export function bodyAt(b: Body, legs: Legs, time: number, out: Spot): Spot {
     out.vy = 0;
     return out;
   }
-  const speed = dt < tAcc ? u0 + legs.acceleration * dt : legs.topSpeed;
+  const speed = dt < tAcc ? u0 + acc * dt : top;
   const nx = dx / dist;
   const ny = dy / dist;
   out.x = ox + nx * s;

@@ -1,8 +1,9 @@
 import { asKnownBy } from './match.ts';
 import { teamOf } from './court.ts';
-import { decide, estimate } from './policy.ts';
+import { decide, estimate, type Habit } from './policy.ts';
 import { Rally, newChoice, type Choice } from './rally.ts';
 import { Rng, hash } from './rng.ts';
+import { RISK_SPECS, SHOT_SPECS } from './shots.ts';
 import { LINES, listOptions, search, withLine, type SearchPlan } from './rollout.ts';
 
 /** Ways to play the key points, used to check that decisions matter as much as they should. */
@@ -23,19 +24,12 @@ export function shortlist(r: Rally, size: number): Choice[] {
     .map((x) => x.o);
 }
 
-function restricted(r: Rally, allowed: (o: Choice) => boolean): Choice {
-  let best: Choice | null = null;
-  let value = -Infinity;
-  for (const o of listOptions(r)) {
-    if (!allowed(o)) continue;
-    const v = estimate(r, o);
-    if (v > value) {
-      value = v;
-      best = o;
-    }
-  }
-  return best ?? decide(r, newChoice());
-}
+const HABITS: Partial<Record<Bot, Habit>> = {
+  alwaysLob: { shots: [SHOT_SPECS.lob, SHOT_SPECS.boast] },
+  alwaysSmash: { shots: [SHOT_SPECS.smash, SHOT_SPECS.kick] },
+  alwaysBold: { risk: RISK_SPECS.bold },
+  alwaysSafe: { risk: RISK_SPECS.safe },
+};
 
 export function botChoice(bot: Bot, r: Rally, plan: SearchPlan = BOT_SEARCH): Choice {
   switch (bot) {
@@ -52,13 +46,8 @@ export function botChoice(bot: Bot, r: Rally, plan: SearchPlan = BOT_SEARCH): Ch
       seen.ctx = ctx;
       return search(seen, shortlist(seen, 26), hash(r.seed, r.strokes, 9), plan)[0]!.choice;
     }
-    case 'alwaysLob':
-      return restricted(r, (o) => o.shot === 'lob' || o.shot === 'boast');
-    case 'alwaysSmash':
-      return restricted(r, (o) => o.shot === 'smash' || o.shot === 'kick');
-    case 'alwaysBold':
-      return restricted(r, (o) => o.risk === 'bold');
-    case 'alwaysSafe':
-      return restricted(r, (o) => o.risk === 'safe');
+    default:
+      // The same eyes and the same misjudgements as the average bot, but only one answer.
+      return decide(r, newChoice(), HABITS[bot]);
   }
 }
