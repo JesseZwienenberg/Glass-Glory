@@ -4,7 +4,8 @@ import { teamOf } from '../sim/court.ts';
 import { SERVE_TARGETS, SHOT_SPECS } from '../sim/shots.ts';
 import { POWER_TEXT, SHOT_TEXT } from '../data/shots.ts';
 import { describeContact, powerOf } from '../match/options.ts';
-import type { Decision, Play } from '../app/play.ts';
+import { SERVES } from '../content/help.ts';
+import type { Decision, Hint, Play } from '../app/play.ts';
 import { change } from '../app/settings.ts';
 import { goHome, host, play, retry, settingsOpen, theDirector } from '../app/state.ts';
 import { goPuzzles, weighing } from '../app/puzzles.ts';
@@ -104,8 +105,8 @@ function Court({ p }: { p: Play }) {
 
       {phase === 'stakes' && stakes && (
         <div class="stakes" role="status">
-          <strong>{stakes.title}</strong>
-          <span>{p.lead.value || stakes.swing}</span>
+          <strong>{p.lead.value ? 'This one is yours' : stakes.title}</strong>
+          <span>{p.lead.value ? 'You play every ball that comes to you.' : stakes.swing}</span>
         </div>
       )}
 
@@ -134,7 +135,11 @@ function Court({ p }: { p: Play }) {
         {phase === 'shot' && p.decision.value && <Panel p={p} d={p.decision.value} />}
         {phase === 'move' && (
           <div class="panel">
-            <p class="ask">{names[p.session.mate]} takes this one too. Drag yourself to where you want to be.</p>
+            <div class="says">
+              {p.hint.value ? <Lesson hint={p.hint.value} />
+                : <p class="ask">{names[p.session.mate]} takes this one too. Drag yourself to where you want to be.</p>}
+              <HelpButton topic="match" />
+            </div>
             <button type="button" class="play" onClick={() => p.confirm()}>Play on</button>
           </div>
         )}
@@ -144,6 +149,10 @@ function Court({ p }: { p: Play }) {
     </div>
   );
 }
+
+const Lesson = ({ hint }: { hint: Hint }) => (
+  <p class={hint.title ? 'hint lesson' : 'hint'} role="status">{hint.title && <strong>{hint.title}</strong>}{hint.text}</p>
+);
 
 function Panel({ p, d }: { p: Play; d: Decision }) {
   const { choice, ways } = d;
@@ -179,7 +188,7 @@ function Panel({ p, d }: { p: Play; d: Decision }) {
       )}
       <div class="says">
         {d.advice ? <p class="advice">“{p.caption.value}”</p>
-          : hint ? <p class={hint.title ? 'hint lesson' : 'hint'} role="status">{hint.title && <strong>{hint.title}</strong>}{hint.text}</p>
+          : hint ? <Lesson hint={hint} />
             : d.foresee ? <p class={`info ${d.foresee}`}>{d.foresee === 'expected' ? 'They expect it there: you play it a lot.' : 'They don\'t expect it there.'}</p>
               : <p class="info">{serve ? 'You serve.' : `${SHOT_TEXT[choice.shot].note}. ${describeContact(way.contact)}.`}</p>}
         <HelpButton topic="match" />
@@ -212,8 +221,6 @@ function Power({ p, d }: { p: Play; d: Decision }) {
   );
 }
 
-const DIRECTIONS = ['Middle', 'Body', 'Glass'];
-
 function ServeRow({ p, d }: { p: Play; d: Decision }) {
   const { choice } = d;
   const closest = SERVE_TARGETS.reduce((a, t, i) => (Math.abs(t[0] - Math.abs(choice.tx)) < Math.abs(SERVE_TARGETS[a]![0] - Math.abs(choice.tx)) ? i : a), 0);
@@ -222,7 +229,7 @@ function ServeRow({ p, d }: { p: Play; d: Decision }) {
     <div class="serve">
       <div class="shots" role="group" aria-label="Direction">
         {SERVE_TARGETS.map(([across, depth], i) => (
-          <button type="button" key={i} aria-pressed={i === closest} onClick={() => p.aimServe(across, depth)}><strong>{DIRECTIONS[i]}</strong></button>
+          <button type="button" key={i} aria-pressed={i === closest} onClick={() => p.aimServe(across, depth)}><strong>{SERVES[i]!.name}</strong></button>
         ))}
       </div>
       {p.shows('follow') && (

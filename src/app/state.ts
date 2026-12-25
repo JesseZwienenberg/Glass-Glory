@@ -15,7 +15,7 @@ import { Director } from '../view/director.ts';
 import { Play } from './play.ts';
 import { remember } from './book.ts';
 import { lab } from './lab.ts';
-import { forgetLessons } from './settings.ts';
+import { forgetLessons, schooled } from './settings.ts';
 import type { Topic } from '../content/help.ts';
 import { workOut } from './odds.ts';
 import { renew, type Broken } from '../save/file.ts';
@@ -202,7 +202,8 @@ function study(f: MatchFile, key: number): void {
 
 export function newMatch(): void {
   const { rivals, style, tactic } = pick.value;
-  begin(fresh(rivals, style, tactic, (Date.now() ^ (Math.random() * 0x7fffffff)) | 0));
+  const f = fresh(rivals, style, tactic, (Date.now() ^ (Math.random() * 0x7fffffff)) | 0);
+  begin(schooled() ? f : { ...f, guided: true });
 }
 
 /** The trial evening as a friendly, for who wants the explanation again. All lessons are told once more. */

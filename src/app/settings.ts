@@ -43,6 +43,9 @@ export function firstTime(what: string): boolean {
   return true;
 }
 
+/** Whether the first match has done its work: from here on nobody needs an empty screen. */
+export const schooled = (): boolean => ['aim', 'shot', 'power', 'open', 'run'].every((id) => settings.value.seen.includes(id));
+
 /** Everything about playing a match is told again. */
 export const forgetLessons = (): void => change({ seen: settings.value.seen.filter((x) => x !== 'yours' && !LESSON_IDS.includes(x)) });
 

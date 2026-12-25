@@ -246,6 +246,8 @@ small { font-size: 15px; line-height: 1.2; }
 .review { position: absolute; inset: 0; overflow-y: auto; overscroll-behavior: contain; padding-top: calc(34vh + var(--safe-top)); pointer-events: auto; touch-action: pan-y; scrollbar-width: none; }
 .review > * { padding-inline: 18px; background: var(--night); }
 .review header { padding-top: 60px; padding-bottom: 6px; background: linear-gradient(transparent, var(--night)); }
+.review header .ask-button { position: absolute; right: 10px; margin-top: 8px; }
+.moment-view .ask-button { margin-left: auto; }
 .review h1 { font-size: 68px; font-weight: 800; line-height: 0.9; }
 .review header.won h1 { color: var(--ball); }
 .review h2 { padding: 26px 0 8px; font-size: 25px; font-weight: 800; }

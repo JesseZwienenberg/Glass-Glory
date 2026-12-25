@@ -4,17 +4,22 @@
  */
 import { Kind } from '../sim/contact.ts';
 import { partnerOf, teamOf } from '../sim/court.ts';
+import { previewShot } from '../sim/preview.ts';
 import type { Choice, Rally } from '../sim/rally.ts';
-import type { Way } from './options.ts';
+import { withSpot, type Way } from './options.ts';
+import { dangerOf, takenBy, traitsOf } from './read.ts';
 
 /** The part of the screen a lesson points at. */
 export type Spot = 'shots' | 'when' | 'follow' | 'power' | 'views' | 'coach';
+
+/** What a guided match leaves out until the lesson with that name. */
+export type Extra = 'follow' | 'danger' | 'glass' | 'power' | 'open' | 'run' | 'them' | 'angle' | 'coach';
 
 export interface Lesson {
   /** Remembered in the settings, so never rename one. */
   id: string;
   title: string;
-  /** `{mate}` becomes the name of my partner. */
+  /** `{mate}` becomes the name of my partner, `{them}` that of the opponent who gets the ball. */
   text: string;
   /** What to say once it has been tried. */
   tried?: string;
@@ -37,6 +42,8 @@ const serving = (x: Situation): boolean => x.choice.shot === 'serve';
 const playing = (x: Situation): boolean => !serving(x);
 /** From here a pair owns the net. */
 const NET = 5;
+/** What somebody has to stand out by, in points, before it is written under their name. */
+export const STANDS_OUT = 6;
 
 const canPlay = (x: Situation, ...shots: Choice['shot'][]): boolean =>
   shots.every((s) => x.ways.find((w) => w.kind === x.choice.contact)!.shots.includes(s));
@@ -44,6 +51,18 @@ const canPlay = (x: Situation, ...shots: Choice['shot'][]): boolean =>
 function theyHoldTheNet({ rally: r }: Situation): boolean {
   const first = teamOf(r.hitter) === 0 ? 2 : 0;
   return [first, first + 1].every((i) => Math.abs(r.bodies[i]!.y) < NET);
+}
+
+/** They can put this one away before it bounces. */
+function easyForThem({ rally: r, choice }: Situation): boolean {
+  const c = withSpot(r, choice);
+  return dangerOf(takenBy(r, c, previewShot(r, c).flight)) !== '';
+}
+
+function someoneStandsOut({ rally: r }: Situation): boolean {
+  const team = teamOf(r.hitter);
+  const first = team === 0 ? 2 : 0;
+  return [first, first + 1].some((seat) => traitsOf(r.ctx, team, seat, STANDS_OUT).length > 0);
 }
 
 /** In order: the first one that fits and is new is told. */
@@ -63,8 +82,12 @@ export const LESSONS: readonly Lesson[] = [
   },
   {
     id: 'shot', title: 'Other shots', at: 'shots', fits: playing,
-    text: 'Tap another shot to see what it does. This ball is not right for the ones crossed out.',
-    tried: 'Every shot has its own path and its own ring.',
+    text: 'Tap one to see what it is for. Each has its own path and its own ring.',
+  },
+  {
+    id: 'danger', title: 'Too easy for them', fits: (x) => playing(x) && easyForThem(x),
+    text: '{them} gets this one out of the air, at ease. Try another spot, or another shot.',
+    tried: 'Better. Now nobody gets it that easily.',
   },
   {
     id: 'power', title: 'Power', at: 'power', fits: playing,
@@ -77,7 +100,8 @@ export const LESSONS: readonly Lesson[] = [
   },
   {
     id: 'glass', title: 'Let it pass', at: 'when', fits: (x) => x.choice.contact === Kind.Glass && x.ways.length > 1,
-    text: 'Off the glass the ball is slower, and easier to play. The top row is for when you hit it.',
+    text: 'The top row is for when you hit it. Off the glass the ball is slower. Compare the rings.',
+    tried: 'Earlier gives them less time. Later gives you more.',
   },
   {
     id: 'high', title: 'A high ball', at: 'shots', fits: (x) => canPlay(x, 'smash', 'bandeja'),
@@ -85,16 +109,20 @@ export const LESSONS: readonly Lesson[] = [
   },
   {
     id: 'mate', title: 'You are one of two', fits: (x) => playing(x) && !x.quiz && x.rally.hits[partnerOf(x.rally.hitter)]! > 0,
-    text: '{mate} plays the other balls, without asking. Time only stops when the ball is yours.',
+    text: '{mate} plays the other balls, without asking. Time stops when the ball is yours.',
   },
   {
     id: 'open', title: 'Green floor', fits: playing,
-    text: 'That is where they arrive late, as far as you can tell. Train Reading to see it sharper.',
+    text: 'That is where they arrive late, as far as you can tell. The brighter, the later.',
   },
   {
     id: 'run', title: 'Where you go next', fits: (x) => playing(x) && x.floor,
     text: 'The orange line is your run after this shot. Drag its end to stand somewhere else.',
     tried: 'Red is floor the two of you leave open. Some of it always is.',
+  },
+  {
+    id: 'them', title: 'What they are like', fits: (x) => playing(x) && !x.quiz && someoneStandsOut(x),
+    text: 'Under a name stands what that player is known for, good or bad. Use it.',
   },
   {
     id: 'angle', title: 'Look around', at: 'views', fits: playing,
@@ -106,8 +134,9 @@ export const LESSONS: readonly Lesson[] = [
   },
 ];
 
-/** Told outside a decision: the first time the match skips points, and the first analysis. */
+/** Told outside a decision: the first time I may only move, the match skips points, and the first analysis. */
 export const ELSEWHERE = {
+  stand: '{mate} plays again, so you can move. Drag the orange spot. Red is what you leave open.',
   skipped: 'The points in between play themselves, with you in them. You get the ones that matter most.',
   review: 'This judges what you chose, and not whether the ball went in. Tap a moment to see it on court.',
 };
