@@ -167,7 +167,8 @@ function Panel({ p, d }: { p: Play; d: Decision }) {
       )}
       {d.advice ? <p class="advice">“{p.caption.value}”</p>
         : p.hint.value ? <p class="hint">{p.hint.value}</p>
-          : !serve && <p class="info">{SHOT_TEXT[choice.shot].note}. {describeContact(way.contact)}.</p>}
+          : d.foresee ? <p class={`info ${d.foresee}`}>{d.foresee === 'expected' ? 'They expect it there: you play it a lot.' : 'They don\'t expect it there.'}</p>
+            : !serve && <p class="info">{SHOT_TEXT[choice.shot].note}. {describeContact(way.contact)}.</p>}
       <div class="go">
         <Power p={p} d={d} />
         <button type="button" class="play" onClick={() => p.confirm()}>{serve ? 'Serve' : 'Play'}</button>

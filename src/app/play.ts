@@ -13,7 +13,7 @@ import { TRAIT_TEXT } from '../data/shots.ts';
 import { trace, type Film } from '../match/film.ts';
 import { coachLine, describe } from '../match/explain.ts';
 import { clampSpot, clampTarget, plainChoice, plainTarget, powerOf, usualSpot, waysOf, withPower, withSpot, type Way } from '../match/options.ts';
-import { coverage, dangerOf, newField, openSpot, takenBy, theirReach, traitsOf, type Take } from '../match/read.ts';
+import { coverage, dangerOf, foresee, newField, openSpot, takenBy, theirReach, traitsOf, type Take } from '../match/read.ts';
 import { asSeen, type Weighed } from '../match/review.ts';
 import type { QuickPoint, Session } from '../match/session.ts';
 import { endingOf, montageOf, stakesOf, type Names } from '../match/story.ts';
@@ -31,6 +31,8 @@ export interface Decision {
   /** Speed at the racket in m/s, and for a lob the highest point in metres. */
   speed: number;
   height: number;
+  /** Are they waiting for a ball on that side? */
+  foresee: 'expected' | 'surprise' | null;
   /** The coach's answer, once it has been asked. */
   advice: Weighed | null;
 }
@@ -334,7 +336,7 @@ export class Play {
     }
     batch(() => {
       this.power.value = powerOf(choice);
-      this.decision.value = { ways: waysOf(r), choice, chance: 0, speed: 0, height: 0, advice: null };
+      this.decision.value = { ways: waysOf(r), choice, chance: 0, speed: 0, height: 0, foresee: null, advice: null };
       this.phase.value = 'shot';
       this.hint.value = lesson
         ? `${lesson.fine ? 'What you played' : 'The better choice'}: ${lower(describe(choice, teamOf(s.me), this.names))}. Play it, or try your own.`
@@ -380,7 +382,7 @@ export class Play {
       danger: danger ? take!.contact : null,
     });
     const { flight } = p;
-    this.decision.value = { ...d, choice, chance: p.chanceIn, speed: p.speed, height: Math.max(...flight.z.subarray(0, flight.n)) };
+    this.decision.value = { ...d, choice, chance: p.chanceIn, speed: p.speed, height: Math.max(...flight.z.subarray(0, flight.n)), foresee: foresee(r, choice) };
     this.showTags(choice, p.chanceIn, Math.max(p.ellipse.short, p.ellipse.long) * 1.6, take, danger);
   }
   private asked = '';

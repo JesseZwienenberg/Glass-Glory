@@ -77,6 +77,7 @@ One line each: what was chosen, and why.
 - **Every file is checked against its hash before a version is used**: GitHub Pages can hand out old and new files next to each other just after a release.
 - **A save file is refused as a whole when one save in it is bad**: half a backup that looks fine is worse than a clear no.
 - **A source of players answers at once and never reaches for a server itself**: the career stays playable without a connection, and stays the same when it is repeated.
+- **The game says when they expect your ball, and when they don't**: opponents adapt to where you aim, and that is only fair if you can see it. The line appears from about two balls out of three to the same side.
 - **A tournament has eight pairs**: three matches to win one fit in a weekend and in an evening, and you have a real chance at a cup now and then.
 - **The other matches of a tournament are played by the engine too**: who is tired in the semi-final follows from what happened in the quarter-final, for them and for you.
 - **Between two rounds you choose one thing**: rest, watch the next opponents, or talk with your partner. Fatigue becomes a decision, and with bots no choice wins clearly more.

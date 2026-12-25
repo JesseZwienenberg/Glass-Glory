@@ -171,6 +171,8 @@ small { font-size: 15px; line-height: 1.2; }
 .serve { display: grid; gap: 6px; }
 .info, .hint, .advice { min-height: 22px; font-size: 17px; line-height: 1.2; }
 .info { padding: 0 4px; color: var(--soft); }
+.info.expected { color: #ff9a80; font-weight: 700; }
+.info.surprise { color: #6dffb9; font-weight: 700; }
 .hint { margin: 0 4px; padding-left: 10px; border-left: 4px solid var(--target); }
 .advice { padding: 5px 10px 6px; background: var(--text); color: #10203f; }
 .go { display: flex; gap: 12px; align-items: stretch; }

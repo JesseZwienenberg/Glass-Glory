@@ -9,7 +9,7 @@ import type { Body } from '../sim/movement.ts';
 import { Flight, simulate, type Launch } from '../sim/physics.ts';
 import { attributeLevel } from '../sim/players.ts';
 import { bodiesAfter, perfectFlight } from '../sim/preview.ts';
-import { advance, readDelay, type Choice, type Rally } from '../sim/rally.ts';
+import { advance, readDelay, surpriseOf, type Choice, type Rally } from '../sim/rally.ts';
 import { Rng } from '../sim/rng.ts';
 import { RISK_SPECS, flightTime, gauge, legalShots, paceOf, solveLaunch } from '../sim/shots.ts';
 import { ATTRIBUTES, type Attribute } from '../sim/types.ts';
@@ -128,6 +128,16 @@ export function dangerOf(t: Take | null): string {
   if (!t || t.comfort < EASY) return '';
   if (t.contact.kind === Kind.Overhead) return 'Easy overhead';
   return t.contact.kind === Kind.Volley && t.contact.z > 1 ? 'Easy volley' : '';
+}
+
+/**
+ * Whether they are waiting for a ball on that side. They remember where I aim, so a side I choose
+ * two times out of three is no news to them, and one I hardly ever choose is.
+ */
+export function foresee(r: Rally, ch: Choice): 'expected' | 'surprise' | null {
+  if (ch.shot === 'serve') return null;
+  const late = surpriseOf(r.aims, r.hitter, ch.tx);
+  return late < 0.85 ? 'expected' : late > 1.09 ? 'surprise' : null;
 }
 
 /** The middle of the biggest open patch on a half, or null when there is none worth naming. */

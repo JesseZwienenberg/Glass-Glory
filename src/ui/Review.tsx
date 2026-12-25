@@ -165,7 +165,7 @@ function Moment({ index, j, count, save, names, outcome, go, again }: MomentProp
     }
     const { rally, film } = back;
     const seen = asSeen(rally);
-    setText(explain(j, names, seen.ctx));
+    setText(explain(j, names, seen));
     const mine = unpackChoice(j.mine.choice);
     const best = unpackChoice(j.best.choice);
     const contact = rally.contacts[best.contact]!;
