@@ -7,8 +7,8 @@ import { decide } from '../src/sim/policy.ts';
 import { perfectFlight } from '../src/sim/preview.ts';
 import { Rally, newChoice } from '../src/sim/rally.ts';
 import { listOptions } from '../src/sim/rollout.ts';
-import { SHOT_SPECS, legalShots, skillsOf, spreadFactor, strainFactor, troubleFor } from '../src/sim/shots.ts';
-import { ATTRIBUTES, SHOTS, type Shot } from '../src/sim/types.ts';
+import { POWER_OF, RISK_SPECS, SHOT_SPECS, legalShots, riskAt, skillsOf, spreadFactor, strainFactor, swingOf, troubleFor } from '../src/sim/shots.ts';
+import { ATTRIBUTES, RISKS, SHOTS, type Shot } from '../src/sim/types.ts';
 
 const context = (rating: number, seed: number): ReturnType<typeof contextOf> => {
   const p = (k: number): ReturnType<typeof makePlayer> => makePlayer({ id: `s${seed}-${k}`, rating });
@@ -94,6 +94,29 @@ describe('spread', () => {
     const f = (spread: number): number => spreadFactor(k, contact, SHOT_SPECS.ground, { name: 'normal', pace: 1, margin: 1, apex: 1, spread }, 1);
     expect(f(1.2)).toBeGreaterThan(f(0.9));
     expect(troubleFor(contact, SHOT_SPECS.ground)).toBeGreaterThan(0.9);
+  });
+});
+
+describe('power', () => {
+  test('the presets are points on the dial, and a choice without power uses its preset', () => {
+    for (const risk of RISKS) {
+      expect(swingOf({ risk })).toEqual(RISK_SPECS[risk]);
+      expect(swingOf({ risk: 'normal', power: POWER_OF[risk] })).toEqual(RISK_SPECS[risk]);
+      expect(riskAt(POWER_OF[risk])).toBe(risk);
+    }
+  });
+
+  test('runs smoothly from soft to full and stops at the ends', () => {
+    let last = swingOf({ risk: 'normal', power: -1 });
+    for (let p = -0.95; p <= 1.001; p += 0.05) {
+      const s = swingOf({ risk: 'normal', power: p });
+      expect(s.pace).toBeGreaterThan(last.pace);
+      expect(s.pace - last.pace).toBeLessThan(0.03);
+      expect(s.spread).toBeGreaterThan(last.spread);
+      expect(s.margin).toBeLessThan(last.margin);
+      last = s;
+    }
+    expect(swingOf({ risk: 'normal', power: 7 })).toEqual(swingOf({ risk: 'normal', power: 1 }));
   });
 });
 

@@ -45,6 +45,8 @@ export class Contact {
   wz = 0;
   /** Walls touched since the bounce. */
   walls = 0;
+  /** 1 is a half-volley right off the turf, 0 a ball that had time to come up. */
+  halfVolley = 0;
   /** Time to spare on arrival, in seconds. */
   slack = 0;
   /** 0 is barely possible, 1 is a ball on a plate. */
@@ -71,6 +73,7 @@ export class Contact {
     this.wy = o.wy;
     this.wz = o.wz;
     this.walls = o.walls;
+    this.halfVolley = o.halfVolley;
     this.slack = o.slack;
     this.comfort = o.comfort;
     this.forehand = o.forehand;
@@ -88,10 +91,19 @@ export class Contact {
 /**
  * How much time a player needs to feel comfortable, in seconds. A ball reached with this much to
  * spare is still a hurried one, so being in the right place early pays off in every shot.
+ * A volley is a short punch and needs less than a full swing. That is what makes the net strong.
  */
-export const HURRY = 0.34;
+const HURRY = 0.34;
+const HURRY_VOLLEY = 0.2;
 
-export const spare = (slack: number): number => slack / (slack + HURRY);
+export const hurryOf = (kind: ContactKind): number => (kind === Kind.Volley ? HURRY_VOLLEY : HURRY);
+/** Share of a comfortable swing that is left: 0 is none. */
+export const spare = (kind: ContactKind, slack: number): number => slack / (slack + hurryOf(kind));
+/** 1 is no time to swing at all, 0 is all the time in the world. */
+export const rushOf = (kind: ContactKind, slack: number): number => Math.exp(-slack / hurryOf(kind));
+
+/** A ball at the feet, right after the bounce, is the worst one in padel. `since` is in seconds. */
+export const halfVolleyOf = (since: number): number => (since >= 0.3 ? 0 : 1 - since / 0.3);
 
 /** How well a ball at this height can be hit, for each way of taking it. */
 export function heightScore(kind: ContactKind, z: number): number {
@@ -158,8 +170,8 @@ export function findContacts(
     const x = f.x[i]!;
     const slack = f.t[i]! - timeToReach(body, legs, x, y, STRETCH) - hold;
     if (slack <= 0) continue;
-    let score = spare(slack) * heightScore(kind, z);
-    if (stage > 0) score *= roomScore(x, y);
+    let score = spare(kind, slack) * heightScore(kind, z);
+    if (stage > 0) score *= roomScore(x, y) * (1 - 0.45 * halfVolleyOf(f.t[i]! - f.bounceT));
     // Everybody prefers to take the ball a little earlier and further forward.
     score *= 1 - 0.022 * depth;
     if (score > bestScore[kind]!) {
@@ -191,6 +203,7 @@ export function findContacts(
     c.wy = f.wy[stage]!;
     c.wz = f.wz[stage]!;
     c.walls = stage > 1 ? stage - 1 : 0;
+    c.halfVolley = stage > 0 ? halfVolleyOf(c.t - f.bounceT) : 0;
     c.slack = bestSlack[k]!;
     c.comfort = score;
     // With time to spare a player steps around the ball to use the forehand.

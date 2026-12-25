@@ -84,10 +84,12 @@ const comfort = (r: Rally, f: Flight, seat: number, b: Body, serve: boolean, lis
 export function theirReach(r: Rally, ch: Choice, out: readonly [Field, Field]): readonly [Field, Field] {
   const team = teamOf(r.hitter);
   const first = team === 0 ? 2 : 0;
-  const bodies = bodiesAfter(r, ch);
   const aim = { ...ch };
+  // They are quicker to a side where I always aim, so where they stand and start depends on the target.
+  const ready = Array.from({ length: ASK_X }, (_, i) => bodiesAfter(r, { ...ch, tx: askX(i) }));
   for (let j = 0; j < ASK_Y; j++)
     for (let i = 0; i < ASK_X; i++) {
+      const bodies = ready[i]!;
       aim.tx = askX(i);
       aim.ty = askDepth(j) * facing(team);
       const f = perfectFlight(r, aim, trial);
@@ -192,7 +194,7 @@ export function coverage(r: Rally, ch: Choice, me: number, fields: readonly [Fie
     const b = bodies[i]!;
     [b.tx, b.ty] = goals[i]! as [number, number];
     advance(b, seats[i]!.legs, c.t);
-    b.delay = readDelay(b, seats[i]!.legs, them.skills.read[spec.id]!);
+    b.delay = readDelay(r.ctx, i, b, take.seat, spec);
   }
   const mine = bodies[me]!;
   const his = bodies[mate]!;

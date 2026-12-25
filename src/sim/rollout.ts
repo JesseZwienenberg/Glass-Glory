@@ -93,7 +93,8 @@ export const verdict = (j: Judged): number => (j.wins + PRIOR_WEIGHT * j.prior) 
 export function search(r: Rally, options: Choice[], seed: number, plan: SearchPlan = FULL_SEARCH): Judged[] {
   const total = plan.rounds.reduce((a, b) => a + b, 0);
   const fresh = (choice: Choice, prior: number): Judged => ({ choice, prior, n: 0, wins: 0, results: new Uint8Array(total) });
-  let field = options.map((o) => fresh(o, estimate(r, o)));
+  // The estimate is about rallies. Serves start level and are judged by rollouts alone.
+  let field = options.map((o) => fresh(o, o.shot === 'serve' ? 0.5 : estimate(r, o)));
   const out: Judged[] = [];
   let from = 0;
   for (let i = 0; i < plan.rounds.length; i++) {

@@ -1,5 +1,6 @@
 import { useState } from 'preact/hooks';
 import { goSheet, resume, saved, settingsOpen } from '../app/state.ts';
+import { canInstall, install } from '../app/update.ts';
 import { scoreText } from '../sim/score.ts';
 import { Menu } from './icons.tsx';
 
@@ -24,6 +25,7 @@ export function Home() {
         <button type="button" class={m ? 'quiet' : 'play'} onClick={() => (m && !over && !sure ? setSure(true) : goSheet())}>
           {!m ? 'Play a match' : sure ? 'Leave the running match behind?' : 'New match'}
         </button>
+        {canInstall() && <button type="button" class="quiet small" onClick={install}>Put the game on your home screen</button>}
       </div>
     </div>
   );

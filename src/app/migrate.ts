@@ -1,6 +1,9 @@
 /**
  * Old saves, brought up to date one version at a time. To change the shape of a save: raise its
  * number by adding a step here. A step that returns null means the save cannot be used any more.
+ *
+ * A career holds a `SessionSave` in `day.live`, and so does a match: a change to that format needs
+ * a step in both lists. The number of a career is also `CAREER_VERSION`, and its steps set `version`.
  */
 type Step = (old: unknown) => unknown;
 
@@ -8,14 +11,22 @@ type Step = (old: unknown) => unknown;
 const STEPS: Record<string, readonly Step[]> = {
   match: [],
   settings: [],
+  career: [],
 };
 
-export const newestVersion = (key: string): number => (STEPS[key]?.length ?? 0) + 1;
+/** `career-2` is a save of the kind `career`. */
+export const kindOf = (key: string): string => key.split('-')[0]!;
+
+const stepsOf = (key: string): readonly Step[] => STEPS[kindOf(key)] ?? [];
+
+export const newestVersion = (key: string): number => stepsOf(key).length + 1;
+
+/** Written by a newer version of the game than this one. */
+export const isNewer = (key: string, version: number): boolean => version > newestVersion(key);
 
 export function upgrade(key: string, version: number, data: unknown): unknown {
-  const steps = STEPS[key] ?? [];
-  // Written by a newer version of the game than this one.
-  if (version > steps.length + 1) return null;
+  if (isNewer(key, version)) return null;
+  const steps = stepsOf(key);
   let now = data;
   for (let v = version; v <= steps.length && now !== null; v++) now = steps[v - 1]!(now);
   return now;

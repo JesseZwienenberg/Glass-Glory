@@ -367,7 +367,7 @@ export class Play {
     const side = Math.sign(choice.tx);
     const { freeze, incoming, contact } = this.arriving(choice.contact);
     // What they reach does not depend on where I aim, so dragging the target leaves it alone.
-    const asked = [s.save.keys.length, r.shots, choice.contact, choice.shot, choice.risk].join();
+    const asked = [s.save.keys.length, r.shots, choice.contact, choice.shot, powerOf(choice)].join();
     if (!serve && asked !== this.asked) theirReach(r, choice, foes);
     this.asked = asked;
     this.director.layers({

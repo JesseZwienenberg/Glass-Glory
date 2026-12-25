@@ -13,7 +13,10 @@ Each layer only knows the ones above it.
 | `src/data` | Names of shots, styles and tactics; the opponents and what people look like | contain logic |
 | `src/view` | The court, the players, the camera, the layers on the court | know the rules or the score |
 | `src/audio` | All sound, made with Web Audio | know why something sounds |
-| `src/app` | Which screen is open, leading a match, saving, settings, workers | draw |
+| `src/app` | Which screen is open, leading a match, saving, settings, workers, new versions | draw |
+| `src/save` | The three careers, and saves as a file | know how a career works |
+| `src/players` | Where people come from (`docs/REAL_PLAYERS.md`) | decide who is needed |
+| `src/offline` | The offline copy, a script of its own | import anything |
 | `src/ui` | The interface, in Preact | calculate anything about padel |
 | `src/team`, `src/career` | See their own pages | |
 
@@ -34,7 +37,22 @@ All plain JSON. `NaN` (the engine's "go where you normally go") is stored as `nu
 - `PointLog`: one key point as the state before it plus a list of steps. `rewind(setup, me, log, i)` rebuilds the rally before step `i`. It throws when the engine has changed too much; callers must catch that.
 - `Judgement`: my choice and the best one, each with its value and what followed, the loss, its uncertainty, the label.
 
-Saved in IndexedDB by `src/app/store.ts` as `{ version, at, data }` under a key (`match`, `settings`). **To change a saved format, add a step in `src/app/migrate.ts`.** A new optional field needs no step.
+Saved in IndexedDB by `src/app/store.ts` as `{ version, at, data }` under a key (`match`, `settings`, `career-1` to `career-3`). **To change a saved format, add a step in `src/app/migrate.ts`.** A new optional field needs no step. A `SessionSave` is in `match` and in a career's `day.live`, so changing it takes a step for both.
+
+## Careers and files
+
+- `src/save/careers.ts` holds three careers. `viewSlots()` says what each slot shows: `empty`, `ready` with a card, or `newer` or `damaged`, which must never be overwritten without asking. `openCareer(slot)`, `keepCareer(slot, career)` after every step, `removeCareer(slot)`.
+- A file is any selection of the entries on the phone as JSON (`src/save/file.ts`). `unpack` opens every save in it before it says yes, and an old file goes through the same migrations as an old save. `careerToFile(slot)` makes a file with one career; `careersIn(saves)` gives the careers in a file, for any slot.
+- The settings on the front page save and load everything at once (`src/save/backup.ts`). Settings stay out of the file: they belong to the phone.
+- `unsaved` in `store.ts` is true when the phone refuses to save. The settings say so.
+
+## Offline and new versions
+
+- The build ends by listing every file of the site with its hash in `sw.js` (`tools/offline.ts`), so a new kind of file is offline by itself. Each version is kept as one complete set, and is refused when a file is not exactly what the build made.
+- The game always starts from the copy on the phone. `src/app/update.ts` looks for a new version at the start, on the front page and when the game comes back into view. **It reloads the page only on the front page with the settings closed**, never during a match or an analysis. A new screen is safe by itself, because only `home` counts.
+- The previous version stays on the phone for a tab that is still open.
+- With `?lab` and with `npm run dev` there is no offline copy.
+- The version in the settings is the moment it was put online (`document.lastModified`).
 
 ## Coordinates
 

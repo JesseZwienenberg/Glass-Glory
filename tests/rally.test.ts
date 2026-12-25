@@ -7,7 +7,7 @@ import { Flight, losesPoint, simulate } from '../src/sim/physics.ts';
 import { makePlayer, mindOf, plainPlayer } from '../src/sim/players.ts';
 import { decide } from '../src/sim/policy.ts';
 import { arrival, bodiesAfter, previewShot } from '../src/sim/preview.ts';
-import { Rally, newChoice, type Choice } from '../src/sim/rally.ts';
+import { Rally, newChoice, surpriseOf, type Choice } from '../src/sim/rally.ts';
 import { Rng } from '../src/sim/rng.ts';
 import { listOptions, rollOnce, search } from '../src/sim/rollout.ts';
 import type { SimPair, SimPlayer } from '../src/sim/types.ts';
@@ -64,6 +64,24 @@ describe('reach', () => {
         bodyAt(b, legs, t - 0.1, spot);
         expect(Math.hypot(spot.x - b.tx, spot.y - b.ty)).toBeGreaterThan(0.02);
       }
+    }
+  });
+
+  test('nobody jumps, and standing on the spot takes no time', () => {
+    expect(timeToReach(body({ tx: 0, ty: -4, delay: 0 }), legs, 0, -4)).toBe(0);
+    const rng = new Rng(2);
+    const spot = { x: 0, y: 0, vx: 0, vy: 0 };
+    for (let i = 0; i < 300; i++) {
+      const b = body({ vx: rng.range(-4, 4), vy: rng.range(-4, 4), delay: rng.range(0, 0.4), tx: rng.range(-1, 1), ty: rng.range(-5, -3) });
+      let x = b.x;
+      let y = b.y;
+      for (let t = 0.01; t < 2.2; t += 0.01) {
+        bodyAt(b, legs, t, spot);
+        expect(Math.hypot(spot.x - x, spot.y - y)).toBeLessThan(0.12);
+        x = spot.x;
+        y = spot.y;
+      }
+      expect(Math.hypot(x - b.tx, y - b.ty)).toBeLessThan(0.02);
     }
   });
 
@@ -181,6 +199,26 @@ describe('the preview', () => {
     }
     expect(slower / n).toBeGreaterThan(0.85);
   });
+
+  test('every notch of power is faster and less accurate', () => {
+    const speed = [0, 0, 0, 0, 0];
+    const chance = [0, 0, 0, 0, 0];
+    const long = [0, 0, 0, 0, 0];
+    for (const r of positions(60)) {
+      const ch = decide(r, newChoice());
+      [-1, -0.5, 0, 0.5, 1].forEach((power, i) => {
+        const p = previewShot(r, { ...ch, power });
+        speed[i]! += p.time;
+        chance[i]! += p.chanceIn;
+        long[i]! += p.ellipse.long * p.ellipse.short;
+      });
+    }
+    for (let i = 1; i < 5; i++) {
+      expect(speed[i]!).toBeLessThan(speed[i - 1]!);
+      expect(chance[i]!).toBeLessThan(chance[i - 1]!);
+    }
+    expect(long[4]!).toBeGreaterThan(long[2]! * 1.5);
+  });
 });
 
 describe('a rally', () => {
@@ -266,6 +304,82 @@ describe('a rally', () => {
       expect(next.bodies[r.hitter]!.tx === 1.5 || ch.shot === 'lob' || ch.shot === 'boast').toBe(true);
     }
     expect(seen).toBeGreaterThan(20);
+  });
+});
+
+describe('playing together', () => {
+  /** Share of points won and lost to confusion by a pair against a natural pair, over many rallies. */
+  const results = (left: 'left' | 'right', right: 'left' | 'right', chemistry: number): { won: number; confusion: number } => {
+    const p = (id: string, side: 'left' | 'right'): SimPlayer => plainPlayer(id, 5, side);
+    const ctx = contextOf(
+      [
+        { players: [p('a', left), p('b', right)], chemistry, tactic: 'balanced' },
+        { players: [p('c', 'left'), p('d', 'right')], chemistry: 1, tactic: 'balanced' },
+      ],
+      mindOf,
+    );
+    const r = new Rally(ctx);
+    let won = 0;
+    let confusion = 0;
+    const N = 5000;
+    for (let i = 0; i < N; i++) {
+      r.start(i, i % 4, (i >> 2) % 2 === 0);
+      play(r);
+      if (r.winner === 0) won++;
+      else if (r.reason === 'confusion') confusion++;
+    }
+    return { won: won / N, confusion: confusion / N };
+  };
+
+  test('strangers get in each other\'s way, two of a kind even more', () => {
+    const settled = results('left', 'right', 1);
+    const strangers = results('left', 'right', 0);
+    const twoOfAKind = results('left', 'left', 0);
+    expect(strangers.confusion).toBeGreaterThan(settled.confusion);
+    expect(twoOfAKind.confusion).toBeGreaterThan(strangers.confusion);
+    expect(twoOfAKind.won).toBeLessThan(settled.won);
+  });
+
+  test('holding the net is worth more than defending at the back', () => {
+    // The same rallies, seen by who stands where when the ball is hit.
+    const count = { net: 0, netWon: 0, back: 0, backWon: 0 };
+    for (let seed = 1; seed <= 1500; seed++) {
+      const r = new Rally(contextAt(4.5, seed % 50)).start(seed, seed % 4, seed % 2 === 0);
+      const seen: { team: number; place: 'net' | 'back' }[] = [];
+      while (!r.over) {
+        const team = teamOf(r.hitter);
+        const depth = (t: number): number => (Math.abs(r.bodies[2 * t]!.y) + Math.abs(r.bodies[2 * t + 1]!.y)) / 2;
+        if (r.shots > 1 && depth(team) < 4.8 && depth(1 - team) > 7) seen.push({ team, place: 'net' });
+        if (r.shots > 1 && depth(team) > 7 && depth(1 - team) < 4.8) seen.push({ team, place: 'back' });
+        r.play(decide(r, newChoice()));
+      }
+      for (const s of seen) {
+        count[s.place]++;
+        if (r.winner === s.team) count[s.place === 'net' ? 'netWon' : 'backWon']++;
+      }
+    }
+    expect(count.net).toBeGreaterThan(500);
+    expect(count.netWon / count.net - count.backWon / count.back).toBeGreaterThan(0.02);
+  });
+});
+
+describe('reading each other', () => {
+  test('somebody who always aims at the same side is read, and a change of side surprises', () => {
+    const r = new Rally(contextAt(4, 3));
+    const quiet = r.start(0, 0, true).aims.slice();
+    for (const share of quiet) expect(share).toBeCloseTo(1 / 3);
+    for (let seed = 1; r.shots < 12; seed++) {
+      r.start(seed, 0, true);
+      while (!r.over) {
+        const ch = decide(r, newChoice());
+        r.play(ch.shot === 'serve' ? ch : { ...ch, tx: 0 });
+      }
+    }
+    const often = [0, 1, 2, 3].reduce((a, b) => (r.hits[b]! > r.hits[a]! ? b : a));
+    expect(surpriseOf(r.aims, often, 0)).toBeLessThan(surpriseOf(quiet, often, 0));
+    expect(surpriseOf(r.aims, often, 3)).toBeGreaterThan(1);
+    expect(surpriseOf(r.aims, often, -3)).toBeGreaterThan(1);
+    for (let p = 0; p < 4; p++) expect(r.aims[3 * p]! + r.aims[3 * p + 1]! + r.aims[3 * p + 2]!).toBeCloseTo(1);
   });
 });
 

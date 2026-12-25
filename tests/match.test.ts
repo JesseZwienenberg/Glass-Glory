@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
-import { Match, KEY_POINT_CAP, KEY_POINT_FLOOR, autoMatch, isKeyPoint, isMatchPoint, type MatchSetup } from '../src/sim/match.ts';
-import { attributeLevel, attributesFor, makePlayer, mindOf } from '../src/sim/players.ts';
+import { Match, KEY_POINT_CAP, KEY_POINT_FLOOR, KEY_POINT_RESERVE, autoMatch, isKeyPoint, isMatchPoint, type MatchSetup } from '../src/sim/match.ts';
+import { attributeLevel, attributesFor, levelOf, makePlayer, mindOf } from '../src/sim/players.ts';
 import { decide } from '../src/sim/policy.ts';
 import { newChoice, type Choice } from '../src/sim/rally.ts';
 import { newScore, addPoint } from '../src/sim/score.ts';
@@ -90,6 +90,35 @@ describe('key points', () => {
     }
   });
 
+  test('some are kept for the super tiebreak, and there the last two for match points', () => {
+    const s = newScore();
+    // A leverage that passes any threshold, so only the count decides.
+    expect(isKeyPoint(s, 99, KEY_POINT_CAP - KEY_POINT_RESERVE - 1)).toBe(true);
+    expect(isKeyPoint(s, 99, KEY_POINT_CAP - KEY_POINT_RESERVE)).toBe(false);
+    for (const winner of [0, 1] as const) for (let i = 0; i < 24; i++) addPoint(s, winner);
+    expect(s.mode).toBe('super');
+    expect(isKeyPoint(s, 99, KEY_POINT_CAP - 3)).toBe(true);
+    expect(isKeyPoint(s, 99, KEY_POINT_CAP - 2)).toBe(false);
+    for (let i = 0; i < 9; i++) addPoint(s, 0);
+    expect(isMatchPoint(s)).toBe(true);
+    expect(isKeyPoint(s, 0, KEY_POINT_CAP - 1)).toBe(true);
+  });
+
+  test('one without a stroke of mine does not count', () => {
+    let free = 0;
+    for (let seed = 1; seed <= 6; seed++) {
+      const m = new Match({ ...setup(seed), me: 1 });
+      while (!m.over) {
+        const plan = m.plan();
+        const before = m.keyPoints;
+        const mine = m.autoPoint(plan).hits[1]! > 0;
+        expect(m.keyPoints - before).toBe(plan.key && mine ? 1 : 0);
+        if (plan.key && !mine) free++;
+      }
+    }
+    expect(free).toBeGreaterThan(0);
+  });
+
   test('even the shortest match has the minimum', () => {
     // 48 points in a row, with a leverage so low that only the floor can help.
     const s = newScore();
@@ -143,6 +172,13 @@ describe('invented players', () => {
     const b = attributesFor(4, 'bomber', 1);
     expect(a.glass).toBeGreaterThan(b.glass);
     expect(b.smash).toBeGreaterThan(a.smash + 15);
+  });
+
+  test('judge by their true level when the rating lags behind', () => {
+    const p = makePlayer({ id: 'm', rating: 6, style: 'lobber' });
+    expect(levelOf(p.attributes, p.style)).toBeCloseTo(6, 1);
+    expect(mindOf({ ...p, level: 4 })).toEqual(mindOf({ ...p, rating: 4 }));
+    expect(mindOf({ ...p, level: 6 })).toEqual(mindOf(p));
   });
 
   test('think more clearly at a higher level', () => {

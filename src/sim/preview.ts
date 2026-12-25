@@ -2,9 +2,9 @@ import { STRETCH, standAt } from './contact.ts';
 import { facing, partnerOf, teamOf } from './court.ts';
 import { timeToReach, type Body } from './movement.ts';
 import { BALL_RADIUS, End, Flight, free, freeFlight, losesPoint, simulate, type Launch, type Physics, type ServeBox } from './physics.ts';
-import { advance, followDelay, readDelay, recoverDelay, type Choice, type Rally } from './rally.ts';
+import { advance, followDelay, readDelay, recoverDelay, surpriseOf, type Choice, type Rally } from './rally.ts';
 import { Rng } from './rng.ts';
-import { RISK_SPECS, SHOT_SPECS, flightTime, paceOf, perturb, solveLaunch, spreadFactor, spreadOf, type Spread } from './shots.ts';
+import { SHOT_SPECS, flightTime, paceOf, perturb, solveLaunch, spreadFactor, spreadOf, swingOf, type Spread } from './shots.ts';
 
 /**
  * What the player may see while choosing. Everything here comes from the functions that also
@@ -67,7 +67,7 @@ function plan(r: Rally, ch: Choice, l: Launch): number {
   const { skills } = r.ctx.seats[r.hitter]!;
   const c = r.contacts[ch.contact]!;
   const spec = SHOT_SPECS[ch.shot];
-  const risk = RISK_SPECS[ch.risk];
+  const risk = swingOf(ch);
   const time = flightTime(c, spec, risk, paceOf(skills, c, spec, risk), ch.tx, ch.ty);
   solveLaunch(r.ctx.physics, skills, c, spec, time, ch.tx, ch.ty, l);
   return time;
@@ -86,7 +86,7 @@ export function previewShot(r: Rally, ch: Choice, out: Flight = new Flight()): S
   const ph = r.ctx.physics;
   perfectFlight(r, ch, out);
   const time = plan(r, ch, nominal);
-  spreadOf(spreadFactor(seat.skills, r.contacts[ch.contact]!, SHOT_SPECS[ch.shot], RISK_SPECS[ch.risk], seat.strain), spread);
+  spreadOf(spreadFactor(seat.skills, r.contacts[ch.contact]!, SHOT_SPECS[ch.shot], swingOf(ch), seat.strain), spread);
   const serveBox = serveBoxOf(r, ch);
 
   let good = 0;
@@ -147,7 +147,6 @@ export function bodiesAfter(r: Rally, ch: Choice): Body[] {
   const team = teamOf(h);
   const c = r.contacts[ch.contact]!;
   const spec = SHOT_SPECS[ch.shot];
-  const read = seats[h]!.skills.read[spec.id]!;
   return r.bodies.map((from, i) => {
     const b = { ...from };
     const legs = seats[i]!.legs;
@@ -155,7 +154,7 @@ export function bodiesAfter(r: Rally, ch: Choice): Body[] {
     else if (ch.shot !== 'serve') standAt(b, legs, c);
     if (i === h) b.delay = recoverDelay(spec, c);
     else if (i === partnerOf(h)) b.delay = followDelay(b, chemistry[team]);
-    else b.delay = readDelay(b, legs, read);
+    else b.delay = readDelay(r.ctx, i, b, h, spec, ch.shot === 'serve' ? 1 : surpriseOf(r.aims, h, ch.tx));
     return b;
   });
 }
