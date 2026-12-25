@@ -139,9 +139,9 @@ export function swingOf(ch: { risk: Risk; power?: number | undefined }): RiskSpe
 }
 
 /** Standard deviation of one stroke at skill 50 on a comfortable ball. */
-const SPEED_SIGMA = 0.0355;
-const LIFT_SIGMA = 1.37 * DEG;
-const AIM_SIGMA = 3.2 * DEG;
+const SPEED_SIGMA = 0.033;
+const LIFT_SIGMA = 1.27 * DEG;
+const AIM_SIGMA = 3.0 * DEG;
 const SPIN_SIGMA = 0.12;
 /**
  * How quickly spread shrinks per point of each attribute: the dials for what training is worth.
