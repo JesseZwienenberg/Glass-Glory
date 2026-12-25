@@ -8,7 +8,7 @@ import { clamp, newMember, pairKey } from '../team/squad.ts';
 import { POOL_SIZE } from './content/league.ts';
 import { makeClub } from './clubs.ts';
 import { makePool } from './league.ts';
-import { inventPerson } from './people.ts';
+import { inventPerson, withoutDoubles } from './people.ts';
 import { CAREER_VERSION, ME, type Career, type Club, type NewPlayer } from './types.ts';
 
 /** Attribute points to spend on top of the archetype. */
@@ -28,7 +28,8 @@ export function firstPlayer(seed: number, who: NewPlayer): SimPlayer {
   return { ...base, attributes, leftHanded: who.leftHanded ?? false, backhandGap: 0.3 };
 }
 
-export function newCareer(seed: number, who: NewPlayer, people: Newcomer = inventPerson): Career {
+export function newCareer(seed: number, who: NewPlayer, source: Newcomer = inventPerson): Career {
+  const people = withoutDoubles(source, new Set([who.name]));
   const clubs: Record<string, Club> = {};
   const taken: string[] = [];
   for (let i = 0; i < POOL_SIZE; i++) {

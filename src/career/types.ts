@@ -4,8 +4,7 @@
  * See `docs/CAREER.md` for the order in which they are called.
  */
 import type { Conditions } from '../sim/physics.ts';
-import type { MatchState } from '../sim/match.ts';
-import type { Choice } from '../sim/rally.ts';
+import type { SessionSave } from '../match/session.ts';
 import type { Attribute, Attributes, Style } from '../sim/types.ts';
 import type { Calls, Candidate, DayResult, Knowledge, LineUp, MatchResult, Side, Squad, SquadNews } from '../team/types.ts';
 
@@ -61,6 +60,8 @@ export interface Club {
   /** What their trainer is best at. Training this goes a little faster. */
   coach: Attribute;
   court: HomeCourt;
+  /** `Calendar.count` of the last time they were in the player's pool, or 0. */
+  met: number;
 }
 
 /** One tie between two teams of the pool. */
@@ -90,19 +91,12 @@ export interface TableRow {
   games: number;
 }
 
-/** The player's own match, saved in the middle of a rally: replay `choices` from `state`. */
-export interface LiveMatch {
-  /** `match.save()` from before the point. */
-  state: MatchState;
-  /** All choices in this point so far. Write `NaN` positions as null when this goes to a JSON file. */
-  choices: Choice[];
-}
-
 /** What has been decided on this match day so far. */
 export interface DayProgress {
   /** Null until it is confirmed. */
   lineUp: LineUp | null;
-  live: LiveMatch | null;
+  /** The player's own match while it is being played. `src/match` makes it and reads it. */
+  live: SessionSave | null;
   /** Finished matches, by number. */
   results: [MatchResult | null, MatchResult | null, MatchResult | null];
   /** Instructions from the bench per match, for `new BenchMatch(prepared, calls)`. */

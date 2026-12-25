@@ -22,6 +22,13 @@ One line each: what was chosen, and why.
 - **Opinions come from feelings and habits, never from the simulation**: the team can be wrong, and nobody hands you the best line-up.
 - **At most one offer from another club per break, and never so many leavers that you cannot field six**: losing people should hurt, not end the career.
 
+- **Two divisions per level**: promotion is half a level, so a promoted team has a hard but possible season ahead.
+- **You learn less the further you are above your team**: that makes gains shrink, gives a reason to move up, and stops anybody from running away from the game.
+- **Only the pool and some old acquaintances are kept**, not the whole league: the save stays small, and the teams you do meet again remember their people.
+- **Computer teams that drift are corrected by transfers**, never by changing somebody's attributes: a division keeps its meaning and every player stays who they are.
+- **Fatigue from training enters the match as tired legs in the engine**: a heavy week has a price you can see on court.
+- **The conditions are known at the start of the week**: they can change the training, and not only the line-up.
+- **Offers never reveal what you are really worth**: teams only see your rating, results and side, like you do.
 - **Preact with signals for the interface**, plain CSS, no component library: a few kilobytes, and the match can change one number without touching the rest of the screen.
 - **The film replays the engine's own flights and runs** instead of animating towards them: what you see is exactly what was calculated, also after coming back.
 - **Time stops 0.45 s before you could hit the ball at the earliest**: late enough to see where it goes, early enough that every way to take it is still open.

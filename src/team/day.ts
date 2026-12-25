@@ -19,6 +19,7 @@ export interface DayInput {
   them: Squad;
   conditions: Conditions;
   knowledge?: Knowledge;
+  fatigue?: Record<string, number>;
 }
 
 /** Who cannot come today. There are always six people left, and you are one of them. */
@@ -44,6 +45,7 @@ export function createMatchDay(o: DayInput): MatchDay {
     knowledge,
     absent,
     requests: makeRequests(us, me, absent, seed),
+    ...(o.fatigue ? { fatigue: o.fatigue } : {}),
   };
 }
 
@@ -84,8 +86,10 @@ export function prepareMatch(day: MatchDay, lineUp: LineUp, match: number): Prep
     fieldedPair(day.them, aimed(theirs, lineUp[match]!, day.us)),
   ];
   const know = (id: string): number => day.knowledge[id] ?? 0;
+  const setup: MatchSetup = { seed, pairs, conditions: day.conditions, serveOrder: [...SERVE_ORDERS[seed & 1]!] };
+  if (day.fatigue) setup.fatigue = [lineUp[match]!.left, lineUp[match]!.right, theirs.left, theirs.right].map((id) => day.fatigue![id] ?? 0) as [number, number, number, number];
   return prepare(
-    { seed, pairs, conditions: day.conditions, serveOrder: [...SERVE_ORDERS[seed & 1]!] },
+    setup,
     [know(theirs.left), know(theirs.right)],
     [THEY_KNOW, THEY_KNOW],
   );
