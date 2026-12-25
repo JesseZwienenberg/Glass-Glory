@@ -5,6 +5,7 @@
  */
 import type { Conditions } from '../sim/physics.ts';
 import type { SessionSave } from '../match/session.ts';
+import type { StoryMemory } from '../story/types.ts';
 import type { Attribute, Attributes, Style } from '../sim/types.ts';
 import type { Calls, Candidate, DayResult, Knowledge, LineUp, MatchResult, Side, Squad, SquadNews } from '../team/types.ts';
 
@@ -193,7 +194,7 @@ export interface Break {
  * Memory of the events, the rivals and other things that are told. `src/story` owns what is in it;
  * the rest of the career only carries it along.
  */
-export interface StoryState {
+export interface StoryState extends StoryMemory {
   /** Week (`Calendar.count`) in which each event was last seen, by id. */
   seen: Record<string, number>;
   /** Small facts to remember, by name. */

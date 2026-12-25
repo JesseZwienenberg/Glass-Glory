@@ -1,0 +1,142 @@
+/**
+ * The Mirror: a player who is modelled on you. He starts as good as you are on the evening you
+ * meet, with a shape of his own, and it is one special match in the middle of a normal week.
+ */
+import { Rng, hash } from '../sim/rng.ts';
+import type { Conditions } from '../sim/physics.ts';
+import type { Score } from '../sim/score.ts';
+import type { SimPair, SimPlayer } from '../sim/types.ts';
+import { makePlayer } from '../sim/players.ts';
+import { Match, type MatchSetup, type MatchState } from '../sim/match.ts';
+import { meIn, mySquad, strongest } from '../career/clubs.ts';
+import { bookOwnMatch, startFatigue, type OwnResult } from '../career/day.ts';
+import { ME, type Career, type Side } from '../career/types.ts';
+import { fieldedPlayer } from '../team/comfort.ts';
+import { chemistryOf, clamp, memberOf, newMember, POINTS_PER_LEVEL, round3, shifted, trueLevel } from '../team/squad.ts';
+import type { Member, Tactic } from '../team/types.ts';
+import { AFTER_MIRROR, MIRROR_SECOND } from '../content/mirror.ts';
+import { applyStory, changesOf } from './apply.ts';
+import { makeRival, withRival } from './rivals.ts';
+import type { Change, Ending, Showdown } from './types.ts';
+import { told } from './words.ts';
+
+const MIRROR = 'rival-mirror';
+
+/** Centre court on a Friday: no wind, new balls, no excuses. */
+const FRIDAY: Conditions = { indoor: true, temperature: 19, windX: 0, windY: 0, damp: 0, turfSpeed: 0, ballWear: 0 };
+/** Good evenings and bad evenings lie far apart for him. */
+const MOODY = 0.6;
+
+/** The Mirror as strong as I am now. The rating is what people see, the rest is what he can do. */
+function mirrorNow(c: Career): Member {
+  const me = meIn(c).player;
+  const made = makeRival(MIRROR, me.rating, me.side);
+  return { ...made, player: shifted(made.player, (trueLevel(made.player) - trueLevel(me)) * POINTS_PER_LEVEL) };
+}
+
+/** He exists from the moment people start talking about him. */
+export function meetMirror(c: Career): Career {
+  if (c.story.rivals?.[MIRROR]) return c;
+  const state = { member: mirrorNow(c), regard: 0, known: 0, seen: -99 };
+  return { ...c, story: { ...c.story, rivals: { ...c.story.rivals, [MIRROR]: state } } };
+}
+
+/** Sets the date. From here on the match waits until it is played. */
+export function openShowdown(c: Career): Career {
+  if (c.story.showdown) return c;
+  let next = meetMirror(c);
+  // Time has passed since the first rumours, and he has not been sitting still either.
+  const { name } = next.story.rivals![MIRROR]!.member.player;
+  const now = mirrorNow(c);
+  next = withRival(next, MIRROR, { member: { ...now, player: { ...now.player, name } } });
+  const seed = hash(c.seed, c.calendar.count, 541);
+  const rng = new Rng(seed);
+  // His partner is about as good as the best people you could bring.
+  const mates = strongest({ ...mySquad(c), members: mySquad(c).members.filter((m) => m.player.id !== ME) }, 3);
+  const mean = (of: (m: Member) => number): number => mates.reduce((t, m) => t + of(m), 0) / mates.length;
+  const made = makePlayer({ ...MIRROR_SECOND, rating: Math.round(mean((m) => m.player.rating) * 100) / 100 });
+  const second = shifted(made, (trueLevel(made) - mean((m) => trueLevel(m.player))) * POINTS_PER_LEVEL);
+  const showdown: Showdown = { rival: MIRROR, seed, second, form: round3(clamp(MOODY * rng.gauss(), -1, 1)), plan: null };
+  return { ...next, story: { ...next.story, showdown } };
+}
+
+export interface ShowdownView {
+  opponents: [SimPlayer, SimPlayer];
+  conditions: Conditions;
+  /** Everybody you can bring. */
+  partners: Member[];
+  plan: Showdown['plan'];
+}
+
+/** The special match that is waiting, or null. It can be played in the phase `week`. */
+export function showdownOf(c: Career): ShowdownView | null {
+  const { showdown } = c.story;
+  if (!showdown) return null;
+  const mirror = c.story.rivals![showdown.rival]!.member;
+  return { opponents: [mirror.player, showdown.second], conditions: FRIDAY, partners: mySquad(c).members.filter((m) => m.player.id !== ME), plan: showdown.plan };
+}
+
+const waiting = (c: Career): Showdown => {
+  if (!c.story.showdown) throw new Error('There is no special match now');
+  return c.story.showdown;
+};
+
+/** Chooses who comes along, on which side I play, and how. */
+export function planShowdown(c: Career, plan: { partner: string; side: Side; tactic: Tactic; target?: 0 | 1 }): Career {
+  const showdown = waiting(c);
+  if (plan.partner === ME) throw new Error('Bring somebody else');
+  memberOf(mySquad(c), plan.partner);
+  if (plan.tactic === 'targetOne' && plan.target === undefined) throw new Error('Choose who to target');
+  return { ...c, story: { ...c.story, showdown: { ...showdown, plan } } };
+}
+
+/** The match for the engine: always the same for the same plan. We are team 0. */
+export function showdownMatch(c: Career): { setup: MatchSetup; state: MatchState; seat: 0 | 1 } {
+  const { plan, seed, second, form, rival } = waiting(c);
+  if (!plan) throw new Error('Choose a partner first');
+  const squad = mySquad(c);
+  const mate = memberOf(squad, plan.partner);
+  const seat = plan.side === 'left' ? 0 : 1;
+  const [left, right] = seat === 0 ? [meIn(c), mate] : [mate, meIn(c)];
+  const ours: SimPair = {
+    players: [fieldedPlayer(left, 'left', right.player.id), fieldedPlayer(right, 'right', left.player.id)],
+    chemistry: chemistryOf(squad, ME, plan.partner),
+    tactic: plan.tactic,
+    ...(plan.target === undefined ? {} : { target: plan.target }),
+  };
+  const mirror = { ...c.story.rivals![rival]!.member, form };
+  const theirs: SimPair = {
+    players: [fieldedPlayer(mirror, 'left', second.id), fieldedPlayer(newMember(second, { mood: 0 }), 'right', rival)],
+    chemistry: 0.45,
+    tactic: 'balanced',
+  };
+  const fatigue: [number, number, number, number] = [0, 0, 0, 0];
+  fatigue[seat] = startFatigue(c.fatigue);
+  const setup: MatchSetup = { seed, pairs: [ours, theirs], conditions: FRIDAY, fatigue, serveOrder: seed & 1 ? [2, 0, 3, 1] : [0, 2, 1, 3] };
+  const state = new Match(setup).save();
+  const know = c.knowledge[rival] ?? 0;
+  // He has watched you as well.
+  state.known = [[know, 0], seat === 0 ? [0.4, 0.15] : [0.15, 0.4]];
+  return { setup, state, seat };
+}
+
+/** Books the result and everything that comes with it. */
+export function finishShowdown(c: Career, score: Pick<Score, 'winner' | 'sets'>): { career: Career; mine: OwnResult; line: string; changes: Change[] } {
+  const { plan, second, rival } = waiting(c);
+  if (!plan || score.winner === null) throw new Error('This match has not been played yet');
+  const won = score.winner === 0;
+  const booked = bookOwnMatch(
+    { ...c, story: { ...c.story, showdown: null } },
+    {
+      kind: 'special',
+      partner: memberOf(mySquad(c), plan.partner).player,
+      opponents: [c.story.rivals![rival]!.member.player, second],
+      won,
+      sets: score.sets.map(([a, b]) => [a, b]),
+    },
+  );
+  const cast = { rival, mate: plan.partner };
+  const ending: Ending = AFTER_MIRROR[score.sets.length === 3 ? (won ? 'closeWin' : 'closeLoss') : won ? 'win' : 'loss'];
+  const career = applyStory(withRival(booked.career, rival, { seen: c.calendar.count }), ending.effects, cast);
+  return { career, mine: booked.mine, line: told(career, ending.line, cast), changes: changesOf(c, ending.effects, cast) };
+}
