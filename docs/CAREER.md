@@ -19,9 +19,9 @@ c = confirmLineUp(c, lineUp);
 c = bookResult(c, resultOf(day, lineUp, match, score));       // three times
 ({ career: c, report } = finishMatchDay(c, others));          // others = playOtherTies(c), in a worker
 
-// tournament
-({ career: c, mine } = bookOwnMatch(c, match));               // for every own match outside the league
-c = startBreak(c);                                            // when the weekend is over
+// tournament, see "The tournament" below
+c = enterTournament(c, partnerId);
+c = closeTournament(c);                                       // when the weekend is over
 
 // break
 c = acceptOffer(c, clubId);                                   // move, or stay and do the rest:
@@ -32,6 +32,31 @@ c = startCompetition(c);
 ```
 
 A function that is called at the wrong moment throws. In `day`, `live` is the `SessionSave` of the player's own match (`docs/ARCHITECTURE.md`) and `calls` what was shouted from the bench; the screens write them. Save after every call.
+
+`bookOwnMatch(c, match)` books any other own match outside the league, such as a special one.
+
+## The tournament
+
+A knock-out with eight pairs. `tournamentOf(c)` gives its name, its courts and the conditions, from the start of the week before it.
+
+```ts
+const options = partnersFor(c, wanted);                       // team-mates and people from other clubs, for and against
+c = enterTournament(c, options[0].member.player.id, wanted);  // makes the draw: drawOf(c)
+
+while (fixtureOf(c)) {                                        // opponents, legs, how they got here
+  if (fixtureOf(c).breather) ({ career: c, line } = breathe(c, 'rest')); // or 'watch', 'talk'
+  const { day, lineUp, match, seat } = cupMatchOf(c, { side, tactic });
+  const { setup, state } = prepareMatch(day, lineUp, match);  // from src/team/day.ts, then play it
+  ({ career: c, report } = bookRound(c, end, seat, others));  // end = match.save(), others = playOthers(c), in a worker
+}
+c = playOut(c);                                               // the rest of the draw, in a worker; championsOf(drawOf(c))
+c = closeTournament(c);
+```
+
+- `cupMatchOf` gives a match day with a single match, so `Estimator`, `coverageOf` and everything else in `src/team` works on it.
+- While you play, keep the `SessionSave` in `career.tournament.live`. `bookRound` clears it.
+- `wanted` is a list of player ids that belong in the draw, such as rivals. They have to be members of a club in `career.clubs`.
+- Whoever does not want to play calls `closeTournament` right away.
 
 ## Where things are
 
@@ -56,6 +81,9 @@ A function that is called at the wrong moment throws. In `day`, `live` is the `S
 - **Rating** changes come with a `RatingStory` that explains them, also when a win earns nothing.
 - **Clubs** have a spirit, a trainer and a home court. The spirit decides who plays there, never a bonus. The home team's court and the season decide the conditions, which are known from the start of the week.
 - **Offers** look at the rating, recent results and the side a team lacks. They never see the attributes, so you can be underrated. However far you are above your team, somebody at your own level is watching. `lacks` means fewer than three people for your side.
+- **The draw** has one pair from the best four of every team in the pool, one of your own team-mates, and one from a team you know, a division higher if possible. The best two pairs can only meet in the final.
+- **Legs** carry over from match to match, for everybody: `WEEKEND.carry` of the tiredness the engine measured at the end. A pair that needed three sets starts the next match tired.
+- **Partners**: a team-mate brings chemistry home, a stranger may be better but starts at zero. With people from other teams, chemistry follows from the matches you played together (`career.matches`). A team-mate who counted on you minds when you choose somebody else.
 - **Scouting** before the tournament shows the best four of every team in the pool, so the draw should mostly come from there.
 - **Candidates** come to every squad, also after a move. `letGo(c, id)` makes room, at a price in mood; `canLetGo(c)` says whether it is possible.
 - **Staying** builds `bond`: better training and happier team-mates. A promoted team also attracts better people.
@@ -76,7 +104,8 @@ A function that is called at the wrong moment throws. In `day`, `live` is the `S
 | `training` | A week: training, rest, scouting, practice, the tempting offer |
 | `conditions` | Weather and court, and what they mean in words |
 | `day` | Match days, own matches outside the league |
+| `tournament` | The knock-out weekend: partners, the draw, legs, the rest of the field |
 | `rating` | The rating change in words |
 | `market` | The break: promotion, leavers, offers, candidates, the next pool |
 | `bot` | Plays careers without a screen |
-| `content/` | Clubs, kinds of teams, names, sessions, offers and what is said |
+| `content/` | Tournaments, clubs, kinds of teams, names, sessions, offers and what is said |
