@@ -4,8 +4,7 @@ One line each: what was chosen, and why.
 
 - **Node runs the TypeScript directly** (type stripping, `erasableSyntaxOnly`): the headless tools need no extra build step, and the engine code is the same file in the browser, the worker and the calibration.
 - **Fixed base path `/Glass-Glory/`**: that is the GitHub Pages address, and local preview uses the same one so path mistakes show up before a merge.
-- **Three court styles as standalone pages in `styles/`**: same scripted point, players and decision layers in all three, so only the look differs. The rally there is a stand-in and shares nothing with `src/sim`. After the choice, step 2 takes over what it needs and the folder can go.
-- **The game looks like Floodlight** (Jesse's choice out of three): night match on glowing blue with real reflections in the glass. The details are in `styles/README.md`.
+- **The game looks like Floodlight** (Jesse's choice out of three): night match on glowing blue with real reflections in the glass. The other two and their test pages are gone from `main`; they are still in its history (pull request 2).
 - **The engine never changes ends**: team 0 always plays from the near side, and wind is turned around instead, so the camera and every formula keep one direction.
 - **One rally is a chain of decisions**: the engine only stops when somebody has to choose. That makes saving, replaying, rollouts and rendering the same thing: a seed and a list of choices.
 - **Every stroke has its own seed**: options can be compared with the same luck, and a changed choice does not reshuffle the rest of the point.
@@ -22,3 +21,16 @@ One line each: what was chosen, and why.
 - **Estimates use the opponents as we picture them**, average for their rating where nobody has looked: the range is honest, and scouting narrows it.
 - **Opinions come from feelings and habits, never from the simulation**: the team can be wrong, and nobody hands you the best line-up.
 - **At most one offer from another club per break, and never so many leavers that you cannot field six**: losing people should hurt, not end the career.
+
+- **Preact with signals for the interface**, plain CSS, no component library: a few kilobytes, and the match can change one number without touching the rest of the screen.
+- **The film replays the engine's own flights and runs** instead of animating towards them: what you see is exactly what was calculated, also after coming back.
+- **Time stops 0.45 s before you could hit the ball at the earliest**: late enough to see where it goes, early enough that every way to take it is still open.
+- **How you take the ball is a separate row** (volley, bounce, off the glass): in padel that is half of the decision, and it keeps the list of shots short.
+- **The default choice is the most comfortable contact with the plainest shot, deep through the middle**: two taps for a routine ball, and it never gives away what is best.
+- **An opponent who can reach the ball early is named on court**, but no win chances are shown while you play: you should read the court, not a number.
+- **A mistake needs a loss of at least 12% of the point, twice the uncertainty**, compared on runs that were not used to find the best option: otherwise luck in the search would accuse people.
+- **Luck uses your own choice as the yardstick**: the difference between what a choice was worth and what came out of it, so good luck never counts as good play.
+- **Saves hold a seed and a list of choices, not positions.** If the engine has changed since, only the point you were in starts again.
+- **Mirrors show the court and the players only**: no crowd and no mirrors in mirrors, which made the best picture eight times lighter.
+- **No compressor on the sound**: it swallowed the crack of the racket. A soft clip catches the peaks.
+- **On a wide screen the game stays an upright column**: it is made for one hand, and a second layout would get half the care.

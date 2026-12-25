@@ -1,0 +1,236 @@
+/** Where in the app we are, and the match that is being played. */
+import { signal } from '@preact/signals';
+import { attributesFor, makePlayer, plainPlayer } from '../sim/players.ts';
+import { hashText } from '../sim/rng.ts';
+import { matchChance } from '../sim/markov.ts';
+import type { MatchSetup } from '../sim/match.ts';
+import type { SimPair, SimPlayer, Style, Tactic } from '../sim/types.ts';
+import { PARTNER, RIVALS, YOU, bodyOf, dress, type Body, type Person, type Rivals } from '../data/cast.ts';
+import { mySteps, type Judgement } from '../match/review.ts';
+import { Session, newSave, type SessionSave } from '../match/session.ts';
+import { Director } from '../view/director.ts';
+import { Play } from './play.ts';
+import { lab } from './lab.ts';
+import { drop, get, put } from './store.ts';
+
+export type Screen = 'home' | 'sheet' | 'match' | 'review';
+
+/**
+ * Everything about one match: what has been played, and what the analysis found so far. Names and
+ * faces follow from the players in `save.setup`, so any `MatchSetup` can be played.
+ */
+export interface MatchFile {
+  /** What the front page calls it. */
+  title: string;
+  /** Changes to how I look. */
+  look?: Partial<Body>;
+  save: SessionSave;
+  judgements: Judgement[];
+}
+
+export const screen = signal<Screen>('home');
+export const settingsOpen = signal(false);
+export const play = signal<Play | null>(null);
+export const file = signal<MatchFile | null>(null);
+/** Finished analyses; grows while the match is still going on. */
+export const judgements = signal<Judgement[]>([]);
+/** Decisions that could not be analysed, because the engine was updated in between. */
+export const lost = signal(0);
+/** The second try that is going on, if any. */
+export const retry = signal<{ index: number } | null>(null);
+
+/** What was chosen last time on the match sheet. */
+export const pick = signal<{ rivals: string; style: Style; tactic: Tactic }>({ rivals: 'bar', style: 'counterpuncher', tactic: 'balanced' });
+
+export const MY_RATING = 7.6;
+export const ME = 0;
+
+let director: Director | null = null;
+export const theDirector = (): Director => director!;
+export const setDirector = (d: Director): void => {
+  director = d;
+};
+
+const simOf = (p: Person): SimPlayer => makePlayer({ id: p.id, name: p.name, rating: p.rating, side: p.side, style: p.style });
+
+/** Me: right-handed, on the left, and exactly what my style says, without the luck of the draw. */
+function mySelf(style: Style): SimPlayer {
+  const base = plainPlayer('you', MY_RATING);
+  return { ...base, name: 'You', style, attributes: attributesFor(MY_RATING, style, hashText('you')), backhandGap: 0.2 };
+}
+
+export const rivalsOf = (id: string): Rivals => RIVALS.find((r) => r.id === id) ?? RIVALS[0]!;
+
+export function showRivals(): void {
+  const r = rivalsOf(pick.value.rivals);
+  castFor(setupOf(r, pick.value.style, pick.value.tactic, 0), ME);
+  theDirector().parade(1, { lift: 0.2 });
+  theDirector().setTags(r.players.map((p, i) => ({ seat: 2 + i, text: p.name, tone: 'them' })));
+}
+
+const seats = (s: MatchSetup): SimPlayer[] => s.pairs.flatMap((p) => p.players);
+
+/** First names by seat; I am always "You". */
+export const namesOf = (s: MatchSetup, me: number): string[] => seats(s).map((p, i) => (i === me ? 'You' : p.name.split(' ')[0]!));
+
+/** Chance on paper, from the ratings alone. */
+export function oddsOf(r: Rivals): number {
+  const ours = (MY_RATING + PARTNER.rating) / 2;
+  const theirs = (r.players[0].rating + r.players[1].rating) / 2;
+  return matchChance(theirs - ours);
+}
+
+function setupOf(rivals: Rivals, style: Style, tactic: Tactic, seed: number): MatchSetup {
+  const ours: SimPair = { players: [mySelf(style), simOf(PARTNER)], chemistry: 0.45, tactic, target: 0 };
+  const theirs: SimPair = { players: [simOf(rivals.players[0]), simOf(rivals.players[1])], chemistry: rivals.chemistry, tactic: 'balanced' };
+  // A coin toss decides who serves first.
+  return { seed, pairs: [ours, theirs], serveOrder: seed % 2 ? [2, 0, 3, 1] : [0, 2, 1, 3] };
+}
+
+/** Puts the right people on court. */
+function castFor(s: MatchSetup, me: number, look: Partial<Body> = {}): void {
+  const people = seats(s);
+  const names = namesOf(s, me);
+  const looks = people.map((p, i) => dress(names[i]!, i === me ? { ...YOU, ...look } : bodyOf(p.id), i < 2));
+  theDirector().cast(looks, people.map((p) => p.leftHanded));
+}
+
+const keep = (): void => {
+  if (file.value) void put('match', { ...file.value, judgements: judgements.value });
+};
+
+function lead(f: MatchFile): void {
+  play.value?.stop();
+  const p = new Play(new Session(f.save), namesOf(f.save.setup, f.save.me), theDirector(), {
+    changed: keep,
+    played: (key) => study(f, key),
+    done: () => {
+      openReview();
+    },
+  });
+  play.value = p;
+  screen.value = 'match';
+  p.start();
+}
+
+/** Sends the decisions of one key point to the analysis. */
+function study(f: MatchFile, key: number): void {
+  const log = f.save.keys[key]!;
+  for (const step of mySteps(log, f.save.me)) {
+    if (judgements.value.some((j) => j.key === key && j.step === step)) continue;
+    void lab.judge(f.save.setup, f.save.me, structuredClone(log), key, step).then((j) => {
+      if (file.value !== f) return;
+      if (!j) {
+        lost.value++;
+        return;
+      }
+      judgements.value = [...judgements.value, j].sort((a, b) => a.key - b.key || a.step - b.step);
+      keep();
+    });
+  }
+}
+
+export function newMatch(): void {
+  const { rivals, style, tactic } = pick.value;
+  begin(fresh(rivals, style, tactic, (Date.now() ^ (Math.random() * 0x7fffffff)) | 0));
+}
+
+/** Starts a match, or goes on with one. This is the way in for every other part of the game. */
+export function begin(f: MatchFile): void {
+  lab.clear();
+  lost.value = 0;
+  file.value = f;
+  judgements.value = f.judgements;
+  castFor(f.save.setup, f.save.me, f.look);
+  // Whatever was played but not yet studied when the app was closed.
+  f.save.keys.forEach((_, key) => study(f, key));
+  if (f.save.state.score.winner !== null) openReview();
+  else lead(f);
+}
+
+export const fresh = (rivals: string, style: Style, tactic: Tactic, seed: number): MatchFile => ({
+  title: rivalsOf(rivals).title, save: newSave(setupOf(rivalsOf(rivals), style, tactic, seed), ME), judgements: [],
+});
+
+export const saved = signal<MatchFile | null>(null);
+
+export async function loadMatch(): Promise<void> {
+  saved.value = await get<MatchFile>('match');
+}
+
+export function resume(): void {
+  if (saved.value) begin(structuredClone(saved.value));
+}
+
+/** Behind the front page two pairs just keep playing. */
+export function attract(): void {
+  const d = theDirector();
+  const r = rivalsOf(pick.value.rivals);
+  const setup = setupOf(r, 'allRounder', 'balanced', (Date.now() / 1000) | 0);
+  castFor(setup, ME);
+  const s = new Session(newSave(setup, ME));
+  let films = s.watch();
+  const next = (): void => {
+    if (!films.length) films = s.watch();
+    const film = films.shift();
+    if (!film) return attract();
+    d.roll(film, { from: 0.4, speed: 0.9, linger: 1.4, lift: 0.13 });
+  };
+  d.on = { ...d.on, freeze: undefined, over: undefined, drag: undefined, end: next };
+  d.setTags([]);
+  d.flat = false;
+  next();
+}
+
+export function goHome(): void {
+  play.value?.stop();
+  play.value = null;
+  retry.value = null;
+  saved.value = file.value ? structuredClone({ ...file.value, judgements: judgements.value }) : saved.value;
+  screen.value = 'home';
+  attract();
+}
+
+export function goSheet(): void {
+  play.value?.stop();
+  play.value = null;
+  theDirector().on.end = undefined;
+  showRivals();
+  screen.value = 'sheet';
+}
+
+function openReview(): void {
+  play.value?.stop();
+  play.value = null;
+  retry.value = null;
+  screen.value = 'review';
+}
+
+/** Throws the saved match away. */
+export async function forget(): Promise<void> {
+  saved.value = null;
+  file.value = null;
+  await drop('match');
+}
+
+/** Plays the point again from one of my decisions. */
+export function tryAgain(index: number, after: (won: boolean) => void): void {
+  const f = file.value!;
+  const j = judgements.value[index]!;
+  const log = f.save.keys[j.key]!;
+  const copy: SessionSave = {
+    ...structuredClone(f.save), state: log.before,
+    open: { ...structuredClone(log), steps: structuredClone(log.steps.slice(0, j.step)), winner: null },
+  };
+  const p = new Play(new Session(copy), namesOf(copy.setup, copy.me), theDirector(), { changed: () => {}, played: () => {}, done: after }, true);
+  play.value = p;
+  retry.value = { index };
+  p.start();
+}
+
+export function endRetry(): void {
+  play.value?.stop();
+  play.value = null;
+  retry.value = null;
+}
+
