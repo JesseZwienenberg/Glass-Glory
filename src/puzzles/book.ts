@@ -32,7 +32,7 @@ const WORTH: Record<Mark, number> = { solved: 1, close: 0.5, missed: 0 };
 
 /** The rating after an answer. It moves fast at first and slowly once it knows me. */
 export function rate(b: Book, puzzle: number, mark: Mark): number {
-  const step = Math.max(16, 56 - 3 * b.counted);
+  const step = Math.max(16, 44 - 2 * b.counted);
   return Math.max(100, Math.round(b.rating + step * (WORTH[mark] - chanceFor(b.rating, puzzle))));
 }
 

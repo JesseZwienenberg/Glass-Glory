@@ -356,7 +356,7 @@ export class Play {
       this.phase.value = 'shot';
       this.hint.value = lesson
         ? `${lesson.fine ? 'What you played' : 'The better choice'}: ${lower(describe(choice, teamOf(s.me), this.names))}. Play it, or try your own.`
-        : choice.shot === 'serve' || this.practice ? '' : this.teach();
+        : choice.shot === 'serve' || (this.practice && !this.quiz) ? '' : this.teach();
     });
     this.consider(choice);
   }

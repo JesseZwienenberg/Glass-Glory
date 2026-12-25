@@ -15,6 +15,7 @@ Each layer only knows the ones above it.
 | `src/audio` | All sound, made with Web Audio | know why something sounds |
 | `src/app` | Which screen is open, leading a match, saving, settings, workers, new versions | draw |
 | `src/save` | The three careers, and saves as a file | know how a career works |
+| `src/puzzles` | Find the best shot: the set, the rating, the answers (`docs/PUZZLES.md`) | know about screens |
 | `src/players` | Where people come from (`docs/REAL_PLAYERS.md`) | decide who is needed |
 | `src/offline` | The offline copy, a script of its own | import anything |
 | `src/ui` | The interface, in Preact; the career in `src/ui/career` | calculate anything about padel |

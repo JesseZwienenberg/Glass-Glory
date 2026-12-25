@@ -119,19 +119,24 @@ function order(set: Hit[]): Hit[] {
   return out;
 }
 
-/** On the scale of chess ratings: somebody with this rating finds it half of the time. */
-const ratingOf = (found: number): number => {
-  const p = Math.max(0.03, Math.min(0.9, found));
-  return Math.round(1000 + 300 * Math.log10((1 - p) / p) - 100);
+const odds = (found: number): number => {
+  const p = Math.max(0.02, Math.min(0.9, found));
+  return 300 * Math.log10((1 - p) / p);
 };
+/** On the scale of chess ratings, with the middle one at 1000: where a new player starts. */
+function rater(set: Hit[]): (h: Hit) => number {
+  const all = set.map((h) => odds(h.found)).sort((a, b) => a - b);
+  const middle = all[all.length >> 1]!;
+  return (h) => Math.round(1000 + odds(h.found) - middle);
+}
 
 const n = (v: number, d = 2): string => String(Number(v.toFixed(d)));
 const choice = (c: Choice): string => `[${c.contact},'${c.shot}',${n(c.power ?? 0)},${n(c.tx)},${n(c.ty)}]`;
-const print = (set: Hit[]): string => `/** Made by \`npm run puzzles\`. Do not edit by hand. */
+const print = (set: Hit[], rate = rater(set)): string => `/** Made by \`npm run puzzles\`. Do not edit by hand. */
 import { unpack, type Packed } from './unpack.ts';
 
 const PACKED: readonly Packed[] = [
-${set.map((h) => `  [${h.seed},${h.at},${h.print},${choice(h.best)},${choice(h.tempting)},${n(h.room, 3)},${ratingOf(h.found)}],`).join('\n')}
+${set.map((h) => `  [${h.seed},${h.at},${h.print},${choice(h.best)},${choice(h.tempting)},${n(h.room, 3)},${rate(h)}],`).join('\n')}
 ];
 
 export const SET = PACKED.map(unpack);
@@ -151,7 +156,7 @@ function report(set: Hit[], found: number, looked: number): void {
   console.log(`Best shot: ${share((h) => h.best.shot)}`);
   console.log(`Tempting:  ${share((h) => h.tempting.shot)}`);
   console.log(`Way:       ${share((h) => ['overhead', 'volley', 'bounce', 'glass', 'high'][h.best.contact]!)}`);
-  console.log(`Chance with the answer (10% / 50% / 90%): ${middle((h) => h.value)}. Ahead by ${middle((h) => h.gap)}. Found by ${middle((h) => h.found)} of the crowd. Rating ${middle((h) => ratingOf(h.found))}.`);
+  console.log(`Chance with the answer (10% / 50% / 90%): ${middle((h) => h.value)}. Ahead by ${middle((h) => h.gap)}. Found by ${middle((h) => h.found)} of the crowd. Rating ${middle(rater(set))}.`);
 }
 
 if (!serve((j: Job) => (j.kind === 'search' ? search(j.seed) : check(j.puzzle)))) await main();

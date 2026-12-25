@@ -53,7 +53,7 @@ export function Home() {
           {m && (
             <button type="button" class="quiet" onClick={resume}>
               {over ? 'Last friendly' : 'Go on with the friendly'}
-              <small>{m.title}, {now}</small>
+              <small>{m.title}, <span class="nowrap">{now}</span></small>
             </button>
           )}
           {/* A running match is only replaced after a second tap. */}
@@ -61,11 +61,11 @@ export function Home() {
             {sure ? (bad ? 'Throw that match away?' : 'Leave the running match behind?') : m ? 'New friendly' : 'Play a friendly'}
             {!m && !sure && <small>One match, no strings attached</small>}
           </button>
+          <button type="button" class="quiet" onClick={goPuzzles}>
+            Puzzles
+            <small>{book.value.days[today()] ? 'Today\'s is done, there are more' : 'Today\'s is waiting'}</small>
+          </button>
         </div>
-        <button type="button" class="quiet" onClick={goPuzzles}>
-          Puzzles
-          <small>{book.value.days[today()] ? 'Today\'s is done, there are more' : 'Today\'s is waiting'}</small>
-        </button>
         {canInstall() && <button type="button" class="quiet small" onClick={install}>Put the game on your home screen</button>}
       </div>
     </div>

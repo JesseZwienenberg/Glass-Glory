@@ -26,9 +26,11 @@ const RUNS = 600;
 export function weighAnswer({ position, mine, best, tempting }: Ask): Weighing {
   const r = rallyAt(position);
   const seed = position.log.number * 31 + position.at + position.setup.seed;
-  const right = Number.isNaN(best.px) ? withSpot(r, best) : best;
+  // Without a place of its own, a choice comes with the usual run after it.
+  const spotted = (c: Choice): Choice => (Number.isNaN(c.px) ? withSpot(r, c) : c);
+  const right = spotted(best);
   const { a, b, gain, se } = compare(r, right, mine, seed, RUNS);
-  return { mine: b, best: a, tempting: tempting && compare(r, withSpot(r, tempting), tempting, seed, RUNS / 3).a, loss: gain, se };
+  return { mine: b, best: a, tempting: tempting && compare(r, spotted(tempting), right, seed, RUNS).a, loss: gain, se };
 }
 
 if (typeof self !== 'undefined' && typeof document === 'undefined')

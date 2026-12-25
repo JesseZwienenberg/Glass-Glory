@@ -12,6 +12,8 @@ import { unpackChoice } from '../match/session.ts';
 import type { Mark } from './types.ts';
 
 const pct = (v: number): string => `${Math.round(v * 100)}%`;
+/** Nothing in padel is certain, whatever 600 play-outs say. */
+const often = (v: number): string => (v > 0.975 ? 'almost every time' : `${pct(v)} of the time`);
 const small = (s: string): string => s[0]!.toLowerCase() + s.slice(1);
 
 export const MARK_TEXT: Record<Mark, string> = { solved: 'Solved', close: 'Close', missed: 'Not this one' };
@@ -35,7 +37,8 @@ export function whyRight(best: Weighed, n: Names): string {
   const { after, choice } = best;
   const lob = SHOT_SPECS[choice.shot].apex > 0;
   const { name, share } = answerer(best, n);
-  if (after.winner > 0.3) return `Nobody touches it ${pct(after.winner)} of the time.`;
+  if (after.winner > 0.9) return 'Nobody gets a racket on it.';
+  if (after.winner > 0.3) return `Nobody touches it ${often(after.winner)}.`;
   if (lob && after.overhead < 0.35) return `It gets over them, they turn around, and you and ${n.names[partnerOf(n.me)]} take the net.`;
   if (after.glass > 0.5) return `It makes ${share > 0.65 ? name : 'them'} play from the glass.`;
   if (after.comfort < 0.4) return `${share > 0.65 ? `${name} gets` : 'They get'} there late and can only just return it.`;
@@ -43,13 +46,13 @@ export function whyRight(best: Weighed, n: Names): string {
   return 'It gives them the hardest ball of all.';
 }
 
-/** Why the ball that most people play here is not the one. */
-export function whyNot(wrong: Weighed, best: Weighed, n: Names): string {
+/** Why the ball that most people play here is not the one. `mine` is when I played it myself, in the match. */
+export function whyNot(wrong: Weighed, best: Weighed, n: Names, mine = false): string {
   const a = wrong.after;
   const b = best.after;
   const { name, share } = answerer(wrong, n);
   const who = share > 0.65 ? name : 'one of them';
-  const intro = `Tempting: a ${small(describe(unpackChoice(wrong.choice), teamOf(n.me), n))}. `;
+  const intro = `${mine ? 'In the match you played' : 'Tempting:'} a ${small(describe(unpackChoice(wrong.choice), teamOf(n.me), n))}. `;
   if (a.miss - b.miss > 0.09) return `${intro}But it misses ${pct(a.miss)} of the time.`;
   if (a.overhead - b.overhead > 0.18) return `${intro}But ${who} gets it above the head.`;
   if (a.volley - b.volley > 0.15) return `${intro}But ${who} is at the net and takes it out of the air.`;
@@ -58,14 +61,15 @@ export function whyNot(wrong: Weighed, best: Weighed, n: Names): string {
   return `${intro}But it asks them nothing difficult.`;
 }
 
-const chances = (mine: Weighed, best: Weighed): string => `Yours wins the point ${pct(mine.value)} of the time, the best one ${pct(best.value)}.`;
+const chances = (mine: Weighed, best: Weighed): string => `Yours wins the point ${often(mine.value)}, the best one ${best.value > 0.975 ? 'almost always' : pct(best.value)}.`;
 
-/** The line under the verdict. */
-export function verdictLine(mark: Mark, mine: Weighed, best: Weighed, won: boolean): string {
+/** The line under the verdict. `shown` is when the answer is on court as well. */
+export function verdictLine(mark: Mark, mine: Weighed, best: Weighed, won: boolean, shown: boolean): string {
   if (mark === 'solved') {
-    const v = `It wins the point ${pct(mine.value)} of the time.`;
+    const v = `It wins the point ${often(mine.value)}.`;
     return won ? v : `${v} Not this time, but the choice was right.`;
   }
+  if (shown) return chances(mine, best);
   return mark === 'close' ? `The idea is close. ${chances(mine, best)}` : `${won ? 'You won the point, but there is something much better.' : 'There is something much better.'} ${chances(mine, best)}`;
 }
 

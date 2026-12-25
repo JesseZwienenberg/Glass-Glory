@@ -112,3 +112,9 @@ One line each: what was chosen, and why.
 - **A result counts when you leave the analysis with "Go on"**: closing the game right after the last point loses nothing, and nothing is booked twice.
 - **A career that went on in another window sends you to the front page**: the newest state is one tap away, and nothing is lost quietly.
 - **No tab bar on match day and in the tournament**: those have one next step, and nothing should lead away from it.
+- **A puzzle is solved on the decision screen of the match, not by picking one of four answers**: it trains exactly what a match asks, and nothing on the screen gives the answer away.
+- **A puzzle is about an idea, not about the exact spot**: a step to the side still counts, so a thumb never decides.
+- **In a puzzle everybody knows everybody, and you are somebody else every time**: the header says what you are good at, because that changes what is right.
+- **The puzzle rating starts at 1000 and goes up, unlike the padel rating**: two ratings that look alike would be mixed up.
+- **A wrong answer does not show the right one until you ask**: finding it the second time teaches more than reading it.
+- **Your own mistakes come back three per match at most, and leave when you put them right**: more would be homework.

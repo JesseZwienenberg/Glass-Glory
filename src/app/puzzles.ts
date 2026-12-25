@@ -2,7 +2,7 @@
 import { batch, signal } from '@preact/signals';
 import type { Choice } from '../sim/rally.ts';
 import { withSpot } from '../match/options.ts';
-import { unpackChoice, packChoice, Session, type SessionSave } from '../match/session.ts';
+import { Session, packChoice, rewind, unpackChoice, type SessionSave } from '../match/session.ts';
 import { answered, dayOf, forgetMistake, idOf, nextPuzzle, puzzleOn, tried } from '../puzzles/book.ts';
 import { positionOf, printOf, rallyAt } from '../puzzles/position.ts';
 import { SET } from '../puzzles/set.ts';
@@ -97,6 +97,25 @@ function placeOf(p: Puzzle): Position | null {
   }
 }
 
+/** Behind the list stands the puzzle of today, frozen just before the question. */
+export function showToday(): void {
+  const position = placeOf(puzzleOn(SET, today()));
+  const d = theDirector();
+  if (!position) return;
+  const { setup, me, log, at } = position;
+  castFor(setup, me);
+  const { rally, film } = rewind(setup, me, log, at, true);
+  const last = film!.strokes.at(-1)!;
+  const contact = rally.contacts.filter((c) => c.ok).reduce((a, c) => (c.t < a.t ? c : a));
+  film!.pending = { hitter: me, contact };
+  d.on = { ...d.on, freeze: undefined, over: undefined, end: undefined, drag: undefined };
+  d.target = null;
+  d.view = 'behind';
+  const freezeAt = last.at + Math.max(0.1, contact.t - 0.45);
+  d.roll(film!, { from: freezeAt - 0.02, freezeAt });
+  d.setTags([{ seat: me, text: 'You', tone: 'us' }]);
+}
+
 function open(p: Puzzle, kind: 'day' | 'more', day: string | null): boolean {
   const position = placeOf(p);
   if (!position) return false;
@@ -130,7 +149,7 @@ export function playOwn(): void {
     }
     if (same) {
       begin({
-        kind: 'own', title: 'Your own mistake', position: { setup: m.setup, me: m.me, log: m.log, at: m.at }, best: unpackChoice(m.best), tempting: null,
+        kind: 'own', title: 'Your own mistake', position: { setup: m.setup, me: m.me, log: m.log, at: m.at }, best: unpackChoice(m.best), tempting: unpackChoice(m.mine),
         room: roomFor(m.loss), puzzle: null, mistake: m, day: null, tries: 0,
       });
       return;
