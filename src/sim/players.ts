@@ -78,7 +78,7 @@ export const STYLE_SPECS: Record<Style, StyleSpec> = {
 };
 
 /** The average attribute of somebody with this rating. */
-export const attributeLevel = (rating: number): number => 73.9 - 4.25 * rating;
+export const attributeLevel = (rating: number): number => 72.6 - 3.95 * rating;
 
 /** What this style gets on top of the average attribute, so that a rating means the same for everybody. */
 export function talentOf(style: Style, rating: number): number {

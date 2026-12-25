@@ -19,7 +19,9 @@ One line each: what was chosen, and why.
 - **Opponents remember to which side you aim**, and are quicker there and slower on the other side: before this, always playing the suggested ball deep through the middle beat the AI in 78% of matches. Variation is now part of the game, and it is a mechanism on court, not a penalty.
 - **A pair leans towards the hole it leaves**: aiming at the most open floor every time was as good as the best play. Now the obvious ball is expected, and the best one is often somewhere else.
 - **Only the balls of your key points teach the opponents about you**: the points in between are played by the AI, and its habits are not yours.
-- **Everybody covers more court, and everybody sprays a little more**: reading the court alone wins less, thinking keeps its value, and rallies keep their length.
+- **The AI looks for a volley a few steps forward when it judges a shot** (`STEP_IN` in `reply.ts`): it took 5% of its options for winners that a net player simply cuts off, and choosing those cost it a whole level. Repairing that brought the strong bot down to its targets, where more or less noise in the judgement did nothing.
+- **Smarter opponents instead of a weaker strong bot**: when perfect play won too much, the question was what the AI overlooks, not how to measure it differently.
+- **Players react in a fifth of a second and cover more court than in the first version**: with better attackers the rallies would otherwise be over too soon.
 - **Power is one dial, and safe, normal and bold are points on it**: full power adds about a third to the pace and more than half to the spread, so it is right now and then and foolish as a habit.
 - **Four key points are kept for the super tiebreak, the last two of them for match points**: the published formula used them all up before the end, so most deciding tiebreaks were watched and not played.
 - **A key point without a stroke of mine is given back**: about one in six goes past you, and it should not cost you a decision.

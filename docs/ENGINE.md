@@ -69,7 +69,7 @@ After a change to physics, movement, shots or formation: `npm run train`, then `
 | To change | Turn |
 | --- | --- |
 | What a level is worth | The slope in `attributeLevel` (`players.ts`) |
-| What good choices are worth (the strong bot) | How much the AI misjudges (`mindOf`), and how much court players cover (`movement.ts`): the more they cover, the less there is to find |
+| What good choices are worth (the strong bot) | How well the AI foresees the answer (`reply.ts`): compare its forecast with `findContacts` before turning anything else. After that how much it misjudges (`mindOf`) and how much court players cover (`movement.ts`) |
 | Rally length | Reaction and running speed against the spread (`SPEED_SIGMA`, `LIFT_SIGMA`, `AIM_SIGMA`); a longer pace range per shot shortens the rallies of strong players |
 | What one attribute is worth | `SLOPES` in `shots.ts` |
 | A style that wins too much | Its `talent`: one number for the middle of the ladder and one per level, because a smash is worth more among beginners |
