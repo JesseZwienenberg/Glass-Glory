@@ -161,7 +161,9 @@ export async function loadMatch(): Promise<void> {
   saved.value = await get<MatchFile>('match');
 }
 
-export function resume(): void {
+export async function resume(): Promise<void> {
+  // The match may have gone on in another tab, or in the installed game.
+  await loadMatch();
   if (saved.value) begin(structuredClone(saved.value));
 }
 

@@ -43,7 +43,8 @@ A function that is called at the wrong moment throws. In `day`, `live` is the `S
 
 - **Something happens to the player or the team** (events, sponsors, rivals): make a list of `Effect`s and call `applyEffects(career, effects)`. It keeps everything within bounds and forgives people who have left. If an effect is missing, add a kind to `Effect` rather than changing the career by hand.
 - **Memory of a story**: `career.story`. `src/story` owns what is in it.
-- **Another source of people**: every function that needs new people takes a `Newcomer` as its last argument. `inventPerson` is the default.
+- **Another source of people**: every function that needs new people takes a `Newcomer` as its last argument. `inventPerson` is the default. Screens pass `peopleFor(career)` from `src/players/people.ts`, so another source can take over later.
+- **Saving**: `keepCareer(slot, career)` from `src/save/careers.ts` after every call.
 - **New fields** are fine if they are optional or have a default. Existing fields keep their meaning.
 
 ## How it works

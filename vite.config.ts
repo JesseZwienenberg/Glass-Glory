@@ -1,11 +1,20 @@
 import { defineConfig } from 'vitest/config';
+import { offlineCopy } from './tools/offline.ts';
 
 // The site is served from https://jessezwienenberg.github.io/Glass-Glory/
 const BASE = '/Glass-Glory/';
 
 export default defineConfig({
   base: BASE,
-  build: { target: 'es2022' },
+  plugins: [offlineCopy()],
+  build: {
+    target: 'es2022',
+    rolldownOptions: {
+      input: { index: 'index.html', sw: 'src/offline/sw.ts' },
+      // The browser looks for the offline copy at a fixed address, next to the page.
+      output: { entryFileNames: (chunk) => (chunk.name === 'sw' ? 'sw.js' : 'assets/[name]-[hash].js') },
+    },
+  },
   worker: { format: 'es' },
   test: { include: ['tests/**/*.test.ts'], testTimeout: 30_000 },
 });
