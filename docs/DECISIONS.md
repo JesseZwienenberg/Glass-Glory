@@ -94,3 +94,7 @@ One line each: what was chosen, and why.
 - **The Mirror is honest about his level and brings a slightly weaker partner**: with normal choices you win a bit less than half, and with good ones two out of three. A special match you always win is not special.
 - **The match against The Mirror can be put off once**: after that the poster stays up and you have to answer.
 - **A loud team-mate leaves a sore partner** (`Member.sore`): they ask for somebody else and play a little worse with this one until the two win together. A dent in the mood alone was a price nobody noticed.
+- **The Mirror trains on while his match waits**: otherwise the best plan is to let the poster hang for a year.
+- **A bet is off when the rival is not in their line-up**: you only pay for what you could have done.
+- **"Have we met?" is only for rivals who really were out of sight**: whoever is in your pool but on another court has a line for that.
+- **Bo leaves school at nineteen**: the career lasts eight years, and people notice when somebody stays seventeen.

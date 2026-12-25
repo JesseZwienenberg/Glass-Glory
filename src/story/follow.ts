@@ -11,7 +11,7 @@ import { RIVALS } from '../content/rivals.ts';
 import type { Newcomer } from '../team/recruit.ts';
 import { clamp, round3 } from '../team/squad.ts';
 import { JOINING, OFFER, applyStory, changesOf, outcomeAt, storySeed } from './apply.ts';
-import { meetMirror, openShowdown } from './mirror.ts';
+import { keepUp, meetMirror, openShowdown } from './mirror.ts';
 import { newPool, noted, regardOf, rivalIn, rivalMates, takeIn, vacated } from './rivals.ts';
 import { RIVAL_IDS, type Cast, type Check, type Ending, type OpenPromise, type RivalId } from './types.ts';
 import { told } from './words.ts';
@@ -40,6 +40,12 @@ const FORCED: Ending = { line: 'There was nobody else, so {mate} had to play aft
 
 const forced = (c: Career, check: Check, ok: boolean | null): boolean =>
   check === 'rests' && ok === false && !mySquad(c).members.some((m) => m.benchRun > 0);
+
+/** You cannot beat somebody who is not in their line-up. */
+const NOT_THERE: Ending = { line: '{rival} was not in their line-up this week. So nobody won, and nobody can say anything about it.', effects: [] };
+
+const notThere = (c: Career, p: OpenPromise, check: Check, ok: boolean | null): boolean =>
+  check === 'beat' && ok === null && (rivalIn(c, p.cast.rival as RivalId)?.played ?? 0) <= p.played;
 
 /** Whether a promise was kept. Null when it could not be. */
 function kept(c: Career, p: OpenPromise, check: Check): boolean | null {
@@ -79,7 +85,7 @@ function settlePromises(c: Career): Career {
     const promise = outcomeAt(p)?.promise;
     if (!promise) continue;
     const ok = kept(next, p, promise.check);
-    const ending = forced(next, promise.check, ok) ? FORCED : ok === null ? promise.void : ok ? promise.kept : promise.broken;
+    const ending = forced(next, promise.check, ok) ? FORCED : notThere(next, p, promise.check, ok) ? NOT_THERE : ok === null ? promise.void : ok ? promise.kept : promise.broken;
     if (ending) next = conclude(next, ending, p.cast);
   }
   return next;
@@ -166,6 +172,7 @@ export function followStory(c: Career, source: Newcomer = inventPerson): Career 
     const talk = next.story.facts[FACTS.mirror] ?? 0;
     if (talk === 0 && next.bestLevel <= 5) next = applyStory(meetMirror(next), [{ kind: 'fact', name: FACTS.mirror, value: 1 }], {});
     if (talk === 2) next = applyStory(openShowdown(next), [{ kind: 'fact', name: FACTS.mirror, value: 3 }], {});
+    next = keepUp(next);
   }
   if (next.phase === 'break') next = applyFor(call(next, source), source);
   return next;

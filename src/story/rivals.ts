@@ -15,7 +15,8 @@ import type { Newcomer } from '../team/recruit.ts';
 import { POINTS_PER_LEVEL, clamp, newMember, pairKey, round3, shifted, trueLevel } from '../team/squad.ts';
 import { SKILL_WORDS } from '../team/content/skills.ts';
 import type { Member, Squad } from '../team/types.ts';
-import { RIVAL_IDS, type RivalId, type RivalState, type Terms } from './types.ts';
+import { inWords } from './numbers.ts';
+import { RIVAL_IDS, type RivalId, type RivalSpec, type RivalState, type Terms } from './types.ts';
 
 /** At most this many in one pool, so that everybody is seen about once a year. */
 const PER_POOL = 2;
@@ -103,6 +104,22 @@ const leadOf = (id: RivalId, years: number): number => {
 /** Years since they turned up. */
 const yearsOf = (c: Career, id: RivalId): number => Math.max(0, c.seasons.length - RIVALS[id].from) / 4;
 
+/** How old they are by now, for whom it matters. */
+export const ageOf = (c: Career, id: RivalId): number | undefined => {
+  const { age } = RIVALS[id];
+  return age === undefined ? undefined : age + Math.floor(yearsOf(c, id));
+};
+
+/** What there is to say about a rival at the age they are now. */
+function voiceOf(c: Career, id: RivalId): Pick<RivalSpec, 'about' | 'words' | 'works'> {
+  const { about, words, works, older } = RIVALS[id];
+  const age = ageOf(c, id);
+  const now = older && age! >= older.age ? { about: older.about, words: { ...words, ...older.words }, works: older.works } : { about, words, works };
+  return age === undefined ? now : { ...now, about: capital(now.about.replace('{age}', inWords(age))) };
+}
+
+const capital = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
+
 /**
  * One competition further. Rivals have a pace of their own, and work harder when I leave them
  * behind. Who lost to me works on what went wrong, the others on what they like best.
@@ -175,7 +192,11 @@ export function newPool(c: Career, source: Newcomer = inventPerson): Career {
   const rivals = { ...next.story.rivals };
   for (const id of RIVAL_IDS) {
     const now = rivals[id];
-    if (mine.members.some((m) => m.player.id === id)) continue;
+    if (mine.members.some((m) => m.player.id === id)) {
+      // Whoever plays with you is no stranger when you meet again.
+      if (now) rivals[id] = { ...now, seen: c.calendar.count };
+      continue;
+    }
     if (!now) {
       if (id === 'rival-mirror' || c.seasons.length < RIVALS[id].from) continue;
       if (RIVALS[id].until && c.bestLevel <= RIVALS[id].until) continue;
@@ -222,7 +243,7 @@ export function newPool(c: Career, source: Newcomer = inventPerson): Career {
       next = withSquad(next, swapped(club.squad, out.player.id, member));
       homes.set(id, club.squad.id);
     }
-    next = withRival(next, id, { seen: c.calendar.count });
+    next = withRival(next, id, { before: state.seen, seen: c.calendar.count });
     const known = Math.max(next.knowledge[id] ?? 0, round3(state.known * 0.75));
     if (known > 0) next = { ...next, knowledge: { ...next.knowledge, [id]: known } };
   }
@@ -250,13 +271,21 @@ export function takeIn(c: Career): Career {
   return next;
 }
 
+/** Weeks after which somebody has to think about who you are. */
+const LONG = 60;
+
 /** How things stand between us, for what they say. */
 export function termsWith(c: Career, id: RivalId): Terms {
   const { won, lost, last } = tallyWith(c, id);
   if (!last) return 'first';
   const regard = regardOf(c, id);
   if (regard <= -0.25) return 'grudge';
-  if (c.calendar.count - last.week > 60) return 'longAgo';
+  if (c.calendar.count - last.week > LONG) {
+    // Played long ago, but were they really out of sight?
+    const { seen, before = -99 } = c.story.rivals![id]!;
+    const start = c.calendar.count - c.calendar.week;
+    return c.calendar.count - (seen < start ? seen : before) > LONG ? 'longAgo' : 'passing';
+  }
   if (last.sets.length === 3) return 'close';
   if (won >= lost + 3) return 'beatenOften';
   if (lost >= won + 3) return 'winsOften';
@@ -266,7 +295,7 @@ export function termsWith(c: Career, id: RivalId): Terms {
 
 /** What a rival says before a match against me, from what happened between us. */
 export function greetingOf(c: Career, id: RivalId): string {
-  const { words } = RIVALS[id];
+  const { words } = voiceOf(c, id);
   const { won, lost, last } = tallyWith(c, id);
   const terms = termsWith(c, id);
   const lines = words[terms] ?? (last ? (last.won ? words.lost : words.won) : words.first);
@@ -311,7 +340,7 @@ export function rivalCard(c: Career, id: RivalId): RivalCard | null {
     : where === 'here' ? `Plays for ${club!.squad.name}, in your pool.`
     : where === 'stopped' ? 'Has stopped playing.'
     : `Plays somewhere in ${divisionName(division)}.`;
-  const spec = RIVALS[id];
+  const spec = voiceOf(c, id);
   const works = state.works && where === 'here' ? spec.works[(hashText(`${id}${state.seen}`) >>> 0) % spec.works.length]!.replace('{what}', SKILL_WORDS[state.works]) : null;
   return { id, name: member.player.name, about: spec.about, rating, where, plays, tally: tallyWith(c, id), regard: REGARD.find(([from]) => state.regard >= from)![1], works };
 }

@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { EVENTS } from '../../src/content/events/index.ts';
 import { AFTER_MIRROR } from '../../src/content/mirror.ts';
 import { RIVALS } from '../../src/content/rivals.ts';
-import { RIVAL_IDS, ROLES, type Ending, type EventSpec, type Outcome, type Role } from '../../src/story/types.ts';
+import { RIVAL_IDS, ROLES, type Ending, type EventSpec, type Outcome, type RivalId, type Role } from '../../src/story/types.ts';
 
 const outcomesOf = (e: EventSpec): Outcome[] => e.choices.flatMap(({ result }) => ('good' in result ? [result.good, result.bad] : [result]));
 const endingsOf = (e: EventSpec): Ending[] =>
@@ -11,6 +11,7 @@ const textsOf = (e: EventSpec): string[] => [
   e.title, e.text, ...e.choices.flatMap((x) => [x.label, x.hint]), ...endingsOf(e).map((x) => x.line),
   ...outcomesOf(e).flatMap((o) => [...(o.promise ? [o.promise.reminder] : []), ...(o.lasting ? [o.lasting.end] : [])]),
 ];
+const ages = (id: EventSpec['rival']): boolean => RIVALS[id as RivalId]?.age !== undefined;
 /** Which parts are filled. An event that follows from another one gets the people of that one too. */
 const partsOf = (e: EventSpec): Role[] => {
   const own = ROLES.filter((r) => e[r]);
@@ -30,7 +31,7 @@ describe('the events', () => {
     const results = e.choices.map((x) => JSON.stringify('good' in x.result ? [x.result.good.effects, x.result.bad.effects] : [x.result.effects, x.result.promise, x.result.lasting]));
     expect(new Set(results).size).toBe(results.length);
     const parts: string[] = partsOf(e);
-    const words = [...parts, 'us', 'opponents', 'coach', 'best', 'worst', 'level', ...(e.rival ? ['they', 'them', 'their', 'won', 'lost'] : [])];
+    const words = [...parts, 'us', 'opponents', 'coach', 'best', 'worst', 'level', 'degrees', ...(e.rival ? ['they', 'them', 'their', 'won', 'lost'] : []), ...(ages(e.rival) ? ['age'] : [])];
     for (const text of textsOf(e)) for (const [, word] of text.matchAll(/\{(\w+)\}/g)) expect(words).toContain(word);
     for (const x of [...endingsOf(e), ...outcomesOf(e).flatMap((o) => (o.lasting ? [o.lasting] : []))])
       for (const f of x.effects) {
@@ -71,9 +72,10 @@ describe('the rivals', () => {
   test('have something to say and something that costs you', () => {
     expect(RIVAL_IDS.length).toBeGreaterThanOrEqual(4);
     for (const id of RIVAL_IDS) {
-      const { words, joins, works } = RIVALS[id];
-      for (const list of Object.values(words)) for (const line of list) for (const [, w] of line.matchAll(/\{(\w+)\}/g)) expect(['won', 'lost']).toContain(w);
-      for (const w of works) expect(w).toContain('{what}');
+      const { words, joins, works, older, age } = RIVALS[id];
+      if (older) expect(age).toBeLessThan(older.age);
+      for (const list of [...Object.values(words), ...Object.values(older?.words ?? {})]) for (const line of list) for (const [, w] of line.matchAll(/\{(\w+)\}/g)) expect(['won', 'lost']).toContain(w);
+      for (const w of [...works, ...(older?.works ?? [])]) expect(w).toContain('{what}');
       if (joins) expect(joins.catch.length).toBeGreaterThan(20);
     }
   });
