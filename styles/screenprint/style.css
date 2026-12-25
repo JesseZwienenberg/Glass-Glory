@@ -1,0 +1,28 @@
+/* Anton and Archivo Narrow, SIL Open Font License 1.1 */
+@font-face { font-family: "Anton"; font-weight: 400; src: url("../fonts/anton-latin-400-normal.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: "Archivo Narrow"; font-weight: 600; src: url("../fonts/archivo-narrow-latin-600-normal.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: "Archivo Narrow"; font-weight: 700; src: url("../fonts/archivo-narrow-latin-700-normal.woff2") format("woff2"); font-display: swap; }
+:root { --ground: #12304f; --ink: #10243d; --paper: #fff0d2; --accent: #ffc22e; --ball: #e5502c; --body: "Archivo Narrow"; color-scheme: light; }
+body { font-weight: 600; }
+.score { background: var(--paper); width: 250px; font-size: 17px; line-height: 1; }
+.score span { padding-block: 8px; }
+.score .who { font-weight: 700; }
+.score .them span { border-top: 3px solid var(--ink); }
+.score .pts { background: var(--ink); color: var(--paper); font-family: "Anton"; font-size: 18px; }
+.score .them .pts { border-color: var(--paper); }
+.moment { background: var(--accent); font-weight: 700; padding: 6px 11px; }
+#ui .shots button { background: var(--paper); font-family: "Anton"; font-size: 19px; line-height: 1.15; }
+.shots small { font-family: "Archivo Narrow"; font-size: 14px; font-weight: 600; }
+#ui .shots button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+#ui .play { background: var(--accent); font-family: "Anton"; font-size: 25px; }
+.hint { color: var(--paper); font-weight: 700; font-size: 15px; }
+.lab > div { background: var(--paper); }
+#ui .views button { font-weight: 700; font-size: 16px; }
+#ui .views button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.lab .count { font-weight: 700; }
+.caption { color: var(--paper); font-weight: 700; font-size: 19px; }
+.caption.big { font-family: "Anton"; font-weight: 400; font-size: min(78px, 18.5vw); line-height: .95; -webkit-text-stroke: 10px var(--ink); paint-order: stroke fill; }
+.tag { background: var(--ink); color: var(--paper); padding: 3px 7px; font-weight: 700; font-size: 15px; line-height: 1.1; }
+.tag.them { background: var(--paper); color: var(--ink); }
+.tag.target { background: var(--accent); color: var(--ink); font-family: "Anton"; font-weight: 400; font-size: 17px; }
+.rate { color: var(--paper); }

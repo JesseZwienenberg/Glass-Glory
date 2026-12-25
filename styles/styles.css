@@ -1,0 +1,14 @@
+/* The page to choose from. Deliberately plain, so the three styles speak for themselves. */
+@font-face { font-family: "Barlow Condensed"; font-weight: 700; src: url("./fonts/barlow-condensed-latin-700-normal.woff2") format("woff2"); font-display: swap; }
+* { box-sizing: border-box; }
+body { margin: 0; background: #0e1412; color: #eef2ec; font: 17px/1.45 system-ui, sans-serif; }
+main { max-width: 1080px; margin: 0 auto; padding: 28px max(16px, env(safe-area-inset-right)) 40px max(16px, env(safe-area-inset-left)); }
+h1, h2 { font-family: "Barlow Condensed", "Arial Narrow", sans-serif; font-weight: 700; line-height: 1.02; margin: 0; text-wrap: balance; }
+h1 { font-size: 42px; }
+h2 { font-size: 32px; margin-top: 12px; }
+p { margin: 8px 0 0; max-width: 60ch; }
+ul { list-style: none; margin: 26px 0 0; padding: 0; display: grid; gap: 34px 20px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); }
+a { color: inherit; text-decoration: none; display: block; }
+a:focus-visible { outline: 3px solid #d9f14a; outline-offset: 6px; }
+img { display: block; width: 100%; height: auto; aspect-ratio: 1; object-fit: cover; object-position: 50% 28%; }
+li p { margin-top: 4px; color: #b9c4bd; }
