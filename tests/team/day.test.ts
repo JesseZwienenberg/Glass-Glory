@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { Match, autoMatch } from '../../src/sim/match.ts';
 import { NORMAL_CONDITIONS } from '../../src/sim/physics.ts';
+import { attributeLevel, mindOf } from '../../src/sim/players.ts';
 import { ratingChange } from '../../src/sim/rating.ts';
 import { comfortOf, fieldedPair, fieldedPlayer } from '../../src/team/comfort.ts';
 import { absentees, createMatchDay, mySeat, playFixture, prepareMatch, resultOf, settleDay } from '../../src/team/day.ts';
@@ -98,6 +99,14 @@ describe('the line-up', () => {
     expect(result.moods.some((m) => m.id === guest.player.id)).toBe(false);
   });
 
+  test('a rating that lags behind does not change how somebody plays, and neither does a mood', () => {
+    const m = squad('a').members[0]!;
+    const usual = fieldedPlayer(m, 'left', 'a3');
+    const behind = { ...m, player: { ...m.player, rating: m.player.rating + 1.5 } };
+    expect(mindOf(fieldedPlayer(behind, 'left', 'a3'))).toEqual(mindOf(usual));
+    expect(fieldedPlayer({ ...m, mood: -1, form: -1 }, 'right', 'a3').level).toBe(usual.level);
+  });
+
   test('opponents who were not there have not been benched', () => {
     const them = squad('b');
     for (const m of them.members) m.availability = 0.5;
@@ -119,7 +128,7 @@ describe('preferences', () => {
     expect(net('left', 'a1')).toBeGreaterThan(net('left', 'a3'));
     expect(net('right', 'a3')).toBeLessThan(m.player.attributes.net);
     // Slightly: less than one level, all together.
-    expect(net('left', 'a1') - net('right', 'a3')).toBeLessThan(5.85);
+    expect(net('left', 'a1') - net('right', 'a3')).toBeLessThan(attributeLevel(0) - attributeLevel(1));
     expect(fieldedPlayer(m, 'right', 'a3').attributes.speed).toBe(m.player.attributes.speed);
     expect(comfortOf(m, 'right', 'a1').map((c) => c.what)).toEqual(['side', 'partner']);
   });

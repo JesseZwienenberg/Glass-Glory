@@ -1,5 +1,5 @@
 import { Rng, hash, hashText } from '../sim/rng.ts';
-import { STYLE_SPECS, attributeLevel } from '../sim/players.ts';
+import { attributeLevel, levelOf } from '../sim/players.ts';
 import { ATTRIBUTES, type Attributes, type SimPlayer } from '../sim/types.ts';
 import { PERSONALITY_SPECS } from './content/personalities.ts';
 import { traitSum } from './content/traits.ts';
@@ -103,10 +103,9 @@ export const POINTS_PER_LEVEL = attributeLevel(0) - attributeLevel(1);
 
 /**
  * How strong somebody really is, on the scale of the rating. The rating follows from results and
- * may lag behind. Some styles need a little more talent for the same results, which is taken out.
+ * may lag behind.
  */
-export const trueLevel = (p: SimPlayer): number =>
-  (attributeLevel(0) + STYLE_SPECS[p.style].talent - ATTRIBUTES.reduce((s, k) => s + p.attributes[k], 0) / ATTRIBUTES.length) / POINTS_PER_LEVEL;
+export const trueLevel = (p: SimPlayer): number => levelOf(p.attributes, p.style);
 
 /** The same player with every attribute moved by `points`. */
 export function shifted(p: SimPlayer, points: number, only: (k: keyof Attributes) => boolean = () => true): SimPlayer {
