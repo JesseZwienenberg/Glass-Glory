@@ -1,11 +1,12 @@
 import { describe, expect, test } from 'vitest';
 import { Match, autoMatch } from '../../src/sim/match.ts';
 import { NORMAL_CONDITIONS } from '../../src/sim/physics.ts';
+import { attributeLevel, mindOf } from '../../src/sim/players.ts';
 import { ratingChange } from '../../src/sim/rating.ts';
 import { comfortOf, fieldedPair, fieldedPlayer } from '../../src/team/comfort.ts';
 import { absentees, createMatchDay, mySeat, playFixture, prepareMatch, resultOf, settleDay } from '../../src/team/day.ts';
 import { benchOf, captainsLineUp, idsOf, naiveLineUp, pairRating, pairings, problemsWith } from '../../src/team/lineup.ts';
-import { granted } from '../../src/team/requests.ts';
+import { granted, makeRequests } from '../../src/team/requests.ts';
 import { chemistryOf, pairKey, passWeek, practise } from '../../src/team/squad.ts';
 import type { LineUp, MatchDay, MatchResult, Request, Squad, Trait } from '../../src/team/types.ts';
 import { dayOf, squad } from './helpers.ts';
@@ -98,6 +99,14 @@ describe('the line-up', () => {
     expect(result.moods.some((m) => m.id === guest.player.id)).toBe(false);
   });
 
+  test('a rating that lags behind does not change how somebody plays, and neither does a mood', () => {
+    const m = squad('a').members[0]!;
+    const usual = fieldedPlayer(m, 'left', 'a3');
+    const behind = { ...m, player: { ...m.player, rating: m.player.rating + 1.5 } };
+    expect(mindOf(fieldedPlayer(behind, 'left', 'a3'))).toEqual(mindOf(usual));
+    expect(fieldedPlayer({ ...m, mood: -1, form: -1 }, 'right', 'a3').level).toBe(usual.level);
+  });
+
   test('opponents who were not there have not been benched', () => {
     const them = squad('b');
     for (const m of them.members) m.availability = 0.5;
@@ -119,7 +128,7 @@ describe('preferences', () => {
     expect(net('left', 'a1')).toBeGreaterThan(net('left', 'a3'));
     expect(net('right', 'a3')).toBeLessThan(m.player.attributes.net);
     // Slightly: less than one level, all together.
-    expect(net('left', 'a1') - net('right', 'a3')).toBeLessThan(5.85);
+    expect(net('left', 'a1') - net('right', 'a3')).toBeLessThan(attributeLevel(0) - attributeLevel(1));
     expect(fieldedPlayer(m, 'right', 'a3').attributes.speed).toBe(m.player.attributes.speed);
     expect(comfortOf(m, 'right', 'a1').map((c) => c.what)).toEqual(['side', 'partner']);
   });
@@ -228,6 +237,32 @@ describe('a match day', () => {
     };
     expect(mood(other.left, ['headliner'])).toBeLessThan(mood(other.left) - 0.1);
     expect(mood(other.right, ['loud'])).toBeLessThan(mood(other.right) - 0.1);
+  });
+
+  test('whoever got the blame wants another partner, until the two win together', () => {
+    const day = { ...dayOf(), absent: [], requests: [] };
+    const l = naiveLineUp(day.us, 'a2');
+    const i = l[1].left === 'a2' || l[1].right === 'a2' ? 2 : 1;
+    const { left: loud, right: victim } = l[i]!;
+    day.us.members.find((m) => m.player.id === loud)!.traits = ['loud'];
+    const find = (s: Squad, id: string) => s.members.find((m) => m.player.id === id)!;
+    const all = (f: typeof won): MatchResult[] => [0, 1, 2].map((k) => f(k, l, day));
+
+    const after = settleDay(day, l, all(lost)).us;
+    expect(after.members.filter((m) => m.sore).map((m) => [m.player.id, m.sore])).toEqual([[victim, loud]]);
+    const m = { ...find(after, victim), mood: 0 };
+    expect(fieldedPlayer(m, 'right', loud).attributes.net).toBeLessThan(fieldedPlayer({ ...m, sore: 'nobody' }, 'right', loud).attributes.net);
+
+    const asked = Array.from({ length: 40 }, (_, seed) => makeRequests(after, 'a2', [], seed)).flat().filter((r) => r.kind === 'apart');
+    expect(asked.length).toBeGreaterThan(10);
+    expect(asked[0]).toMatchObject({ from: victim, partner: loud });
+    expect(granted(asked[0]!, after, l)).toBe(false);
+    const swapped = l.map((p) => ({ ...p })) as LineUp;
+    const j = 3 - i;
+    [swapped[i]!.right, swapped[j]!.right] = [swapped[j]!.right, swapped[i]!.right];
+    expect(granted(asked[0]!, after, swapped)).toBe(true);
+
+    expect(find(settleDay({ ...day, us: after }, l, all(won)).us, victim).sore).toBeUndefined();
   });
 
   test('refuses to settle a day that is not finished', () => {

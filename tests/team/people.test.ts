@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { attributeLevel, makePlayer } from '../../src/sim/players.ts';
+import { makePlayer } from '../../src/sim/players.ts';
 import { coverageOf } from '../../src/team/coverage.ts';
 import { DEALS } from '../../src/team/content/candidates.ts';
 import { LINES, speak, say, type Topic } from '../../src/team/content/lines.ts';
@@ -71,7 +71,11 @@ describe('scouting', () => {
     expect(notesOn(p, 1).length).toBe(4);
     expect(notesOn(p, 1)[0]).toEqual({ attribute: 'glass', strong: false });
     expect(pictured(p, 0)).toMatchObject({ style: 'allRounder', leftHanded: false });
-    expect(pictured(p, 0).attributes.glass).toBe(attributeLevel(5));
+    // As strong as the rating says, without a hint that somebody is better than that.
+    const secret = { ...shifted(p, 6), level: 4 };
+    expect(trueLevel(pictured(secret, 0))).toBeCloseTo(5, 5);
+    expect(pictured(secret, 0).level).toBe(5);
+    expect(pictured(secret, 0).attributes).toEqual(pictured(p, 0).attributes);
     const full = pictured(p, 1);
     expect(full.style).toBe('exTennis');
     expect(full.attributes.glass).toBeCloseTo(p.attributes.glass, 6);

@@ -71,8 +71,9 @@ export function betweenCompetitions(squad: Squad, me: string, seed: number): Int
     }
     const step = m.growth / 4 + 0.05 * rng.gauss();
     if (Math.abs(step) > 0.13) tell(step > 0 ? 'improved' : 'slipped');
+    const { sore: _, ...calm } = m;
     members.push({
-      ...m,
+      ...calm,
       player: shifted(m.player, step * POINTS_PER_LEVEL),
       mood: round3(m.mood * 0.5),
       form: 0,

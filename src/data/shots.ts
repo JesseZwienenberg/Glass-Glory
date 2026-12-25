@@ -24,7 +24,7 @@ export const POWER_TEXT: readonly { from: number; drive: string; lob: string }[]
   { from: -0.7, drive: 'Easy: more control for you, more time for them.', lob: 'High: more time for you and for them.' },
   { from: -0.15, drive: 'Your usual swing.', lob: 'Your usual height.' },
   { from: 0.15, drive: 'Hard: less time for them, less control for you.', lob: 'Low: behind them sooner, if it gets over them.' },
-  { from: 0.7, drive: 'Full power: no time for them, hardly any control.', lob: 'Very low: it has to be perfect to get past them.' },
+  { from: 0.7, drive: 'Full power: least time for them, least control for you.', lob: 'Very low: it has to be perfect to get past them.' },
 ];
 
 /** What somebody with a lot or very little of this is known for. Fits under a name on court. */
