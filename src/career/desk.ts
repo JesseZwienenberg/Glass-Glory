@@ -1,0 +1,41 @@
+/**
+ * What the screens still have to show or finish. It is saved with the career, so the game opens
+ * exactly where it was put away. The logic of the career never looks at it.
+ */
+import type { Judgement } from '../match/review.ts';
+import type { EventAnswer } from '../story/events.ts';
+import type { Change, News } from '../story/types.ts';
+import type { LineUp } from '../team/types.ts';
+import type { DayReport, OwnResult } from './day.ts';
+import type { RoundReport } from './tournament.ts';
+import type { WeekReport } from './training.ts';
+import type { WeekPlan } from './types.ts';
+
+/** Something to read before the career goes on. */
+export type Page =
+  | { kind: 'week'; report: WeekReport }
+  | { kind: 'event'; title: string; answer: EventAnswer }
+  /** People who only filled in for a day are gone by now, so their names come along. */
+  | { kind: 'day'; report: DayReport; them: string; names: Record<string, string> }
+  | { kind: 'round'; report: RoundReport }
+  | { kind: 'special'; mine: OwnResult; line: string; changes: Change[] }
+  /** What a team-mate with an offer from elsewhere decided. */
+  | { kind: 'talk'; title: string; line: string };
+
+export interface Desk {
+  page?: Page;
+  /** News of this week, until the week is spent. */
+  news?: News[];
+  /** The line-up that is being made, for the match day of week `draftFor`. */
+  draft?: LineUp;
+  draftFor?: number;
+  /** The last line-up that was played, to start the next one from. */
+  lineUp?: LineUp;
+  /** What the analysis has found so far about the player's own match. */
+  study?: Judgement[];
+  /** What was done with the last week, to start the next one from. */
+  plan?: WeekPlan;
+  /** How far the player is in the break: read how it went, turned down the offers. */
+  read?: boolean;
+  staying?: boolean;
+}

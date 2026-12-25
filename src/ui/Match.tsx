@@ -6,7 +6,7 @@ import { POWER_TEXT, SHOT_TEXT } from '../data/shots.ts';
 import { describeContact, powerOf } from '../match/options.ts';
 import type { Decision, Play } from '../app/play.ts';
 import { change, settings } from '../app/settings.ts';
-import { goHome, play, retry, settingsOpen, theDirector } from '../app/state.ts';
+import { goHome, host, play, retry, settingsOpen, theDirector } from '../app/state.ts';
 import { unsaved } from '../app/store.ts';
 import { Bars } from './Bars.tsx';
 import { ScoreBoard } from './Score.tsx';
@@ -223,5 +223,6 @@ function ServeRow({ p, d }: { p: Play; d: Decision }) {
 
 export const leaveMatch = (): void => {
   settingsOpen.value = false;
-  goHome();
+  if (host.value) host.value.leave();
+  else goHome();
 };

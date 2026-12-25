@@ -80,9 +80,10 @@ export type Moment =
 export const packChoice = (c: Choice): Choice => ({ ...c, px: Number.isNaN(c.px) ? null! : c.px, py: Number.isNaN(c.py) ? null! : c.py });
 export const unpackChoice = (c: Choice): Choice => ({ ...c, px: c.px ?? NaN, py: c.py ?? NaN });
 
-export function newSave(plain: MatchSetup, me: number): SessionSave {
+/** `state` is for a match that does not start blank, such as one against people we have scouted. */
+export function newSave(plain: MatchSetup, me: number, state?: MatchState): SessionSave {
   const setup: MatchSetup = { ...plain, me };
-  const m = new Match(setup);
+  const m = new Match(setup, state);
   return {
     setup, me, state: m.save(), open: null, keys: [], curve: [m.winChance], swings: [],
     tally: { points: [0, 0], winners: [0, 0, 0, 0], errors: [0, 0, 0, 0], metres: [0, 0, 0, 0], longest: 0 },

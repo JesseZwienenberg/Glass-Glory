@@ -9,7 +9,7 @@ import { coverage, newField, theirReach } from '../match/read.ts';
 import { accuracy, asSeen, luckOf, mySteps, type Judgement, type Label } from '../match/review.ts';
 import { rewind, unpackChoice, type SessionSave } from '../match/session.ts';
 import { whenOf, type Names } from '../match/story.ts';
-import { endRetry, file, goHome, goSheet, judgements, lost, namesOf, play, retry, theDirector, tryAgain } from '../app/state.ts';
+import { endRetry, file, goHome, goSheet, host, judgements, lost, namesOf, play, retry, theDirector, tryAgain } from '../app/state.ts';
 import type { Tag } from '../view/director.ts';
 import { toScene } from '../view/space.ts';
 import { Graph } from './Graph.tsx';
@@ -128,8 +128,12 @@ function Overview({ save, names, open }: { save: SessionSave; names: Names; open
       </section>
 
       <div class="actions">
-        <button type="button" class="play" onClick={goSheet}>New match</button>
-        <button type="button" class="quiet" onClick={goHome}>Front page</button>
+        {host.value ? <button type="button" class="play" onClick={host.value.next.go}>{host.value.next.label}</button> : (
+          <>
+            <button type="button" class="play" onClick={goSheet}>New match</button>
+            <button type="button" class="quiet" onClick={goHome}>Front page</button>
+          </>
+        )}
       </div>
     </div>
   );

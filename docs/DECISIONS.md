@@ -102,3 +102,9 @@ One line each: what was chosen, and why.
 - **A bet is off when the rival is not in their line-up**: you only pay for what you could have done.
 - **"Have we met?" is only for rivals who really were out of sight**: whoever is in your pool but on another court has a line for that.
 - **Bo leaves school at nineteen**: the career lasts eight years, and people notice when somebody stays seventeen.
+- **You play your own match first, then watch the others from the bench**: you came to play, and the two other matches then decide a day in which you already did your part.
+- **The line-up starts from the last one, and the first time from the ratings**: a start that is not advice, so the puzzle stays yours.
+- **The screens keep what is still to be read in the career itself** (`desk`): a phone that rings halfway a report must not cost you the report.
+- **A result counts when you leave the analysis with "Go on"**: closing the game right after the last point loses nothing, and nothing is booked twice.
+- **A career that went on in another window sends you to the front page**: the newest state is one tap away, and nothing is lost quietly.
+- **No tab bar on match day and in the tournament**: those have one next step, and nothing should lead away from it.

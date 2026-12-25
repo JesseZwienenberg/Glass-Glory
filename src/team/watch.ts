@@ -123,16 +123,23 @@ export class BenchMatch {
     return {
       headline: headlineText(won, s.sets, Math.abs(ours - theirs)),
       reasons,
-      highlights: this.highlights(),
+      highlights: this.highlightsFrom(0),
     };
   }
 
-  private highlights(): Highlight[] {
-    const last = this.facts.length - 1;
+  /** The score before point `i`. */
+  scoreBefore(i: number): Score {
+    return this.states[i]?.score ?? this.match.score;
+  }
+
+  /** The points that mattered most since point `from`, in the order they were played. Also works halfway. */
+  highlightsFrom(from: number, most = HIGHLIGHTS): Highlight[] {
+    const last = this.match.over ? this.facts.length - 1 : -1;
     return this.facts
       .map((f, i) => ({ i, swing: i === last ? Infinity : Math.abs(f.after - f.before) * (1 + 0.02 * Math.min(20, f.strokes)) }))
+      .filter(({ i }) => i >= from)
       .sort((a, b) => b.swing - a.swing)
-      .slice(0, HIGHLIGHTS)
+      .slice(0, most)
       .map(({ i }) => i)
       .sort((a, b) => a - b)
       .map((i) => ({
@@ -144,7 +151,8 @@ export class BenchMatch {
   }
 }
 
-function apply(m: Match, call: Call): void {
+/** The pair plays this from now on. */
+export function apply(m: Match, call: Call): void {
   m.ctx.tactic[0] = call.tactic;
   m.ctx.target[0] = call.tactic === 'targetOne' ? 2 + (call.target ?? 0) : -1;
 }
