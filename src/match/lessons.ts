@@ -87,7 +87,7 @@ export const LESSONS: readonly Lesson[] = [
   {
     id: 'danger', title: 'Too easy for them', fits: (x) => playing(x) && easyForThem(x),
     text: '{them} gets this one out of the air, at ease. Try another spot, or another shot.',
-    tried: 'Better. Now nobody gets it that easily.',
+    tried: 'Now nobody gets it that easily. Check the ring too: is it still mostly in?',
   },
   {
     id: 'power', title: 'Power', at: 'power', fits: playing,
