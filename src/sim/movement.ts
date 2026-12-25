@@ -13,8 +13,8 @@ export interface Legs {
 export function legsOf(a: Attributes, fatigue = 0): Legs {
   return {
     reaction: 0.31 - 0.00055 * a.anticipation + 0.05 * fatigue,
-    topSpeed: (3.75 + 0.009 * a.speed) * (1 - 0.16 * fatigue),
-    acceleration: (4.6 + 0.013 * a.speed) * (1 - 0.2 * fatigue),
+    topSpeed: (3.55 + 0.013 * a.speed) * (1 - 0.16 * fatigue),
+    acceleration: (4.3 + 0.019 * a.speed) * (1 - 0.2 * fatigue),
   };
 }
 

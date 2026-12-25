@@ -381,7 +381,7 @@ export function decide(r: Rally, out: Choice, habit: Habit | null = null): Choic
         judge(ctx, seat, team, c, spec, k, tx, ty) +
         topNoise[i]! +
         (risk === BOLD ? mind.bold : -mind.bold * 0.5) +
-        noise * 0.5 * rng.tri();
+        noise * 0.35 * rng.tri();
       if (v > best) {
         best = v;
         out.contact = k;

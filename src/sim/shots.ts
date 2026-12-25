@@ -97,9 +97,9 @@ export interface RiskSpec {
 
 /** Bold is faster and lower over the net, and it costs control. */
 export const RISK_SPECS: Record<Risk, RiskSpec> = {
-  safe: { name: 'safe', pace: 0.84, margin: 1.7, apex: 1.18, spread: 0.84 },
+  safe: { name: 'safe', pace: 0.84, margin: 1.7, apex: 1.18, spread: 0.89 },
   normal: { name: 'normal', pace: 1, margin: 1, apex: 1, spread: 1 },
-  bold: { name: 'bold', pace: 1.2, margin: 0.55, apex: 0.8, spread: 1.24 },
+  bold: { name: 'bold', pace: 1.2, margin: 0.55, apex: 0.8, spread: 1.19 },
 };
 
 /** Standard deviation of one stroke at skill 50 on a comfortable ball. */
@@ -115,11 +115,11 @@ const SLOPES: Record<Attribute, number> = {
   ground: 0.0048,
   net: 0.0025,
   touch: 0.0055,
-  glass: 0.0065,
+  glass: 0.0095,
   lob: 0.0085,
   overhead: 0.0062,
   smash: 0.0095,
-  serve: 0.0095,
+  serve: 0.013,
   speed: 0,
   anticipation: 0,
   stamina: 0,
@@ -186,7 +186,7 @@ export function gauge(p: SimPlayer, c: Contact): Contact {
   let m = 1 + 1.7 * c.rush;
   const over = c.speed - 9;
   if (over > 0) c.paceTrouble = c.kind === Kind.Volley ? 0.024 * over * (1.2 - 0.004 * a.net) : 0.032 * over * (1.35 - 0.007 * a.ground);
-  if (c.kind === Kind.Glass) m *= 1.48 - 0.0044 * a.glass;
+  if (c.kind === Kind.Glass) m *= 1.62 - 0.0072 * a.glass;
   // A ball that is still racing towards the glass is hard to time. Leaving it is a skill too.
   else if (c.kind === Kind.Ground && Math.abs(c.y) > 7.6) m *= 1.22;
   const z = c.z;
