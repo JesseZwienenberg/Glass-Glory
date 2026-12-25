@@ -113,10 +113,11 @@ export function readDelay(ctx: PointContext, i: number, b: Body, hitter: number,
 
 /** How comfortable a ball has to be before the stronger player takes it from the partner. */
 const MINE = 0.65;
+
 const EXPECT = 0.45;
 /**
- * How a ball towards `tx` surprises the opponents: 1 is what they expect of a player who mixes it
- * up, less is a ball where this player always goes. A quarter faster is about 6 hundredths.
+ * How a ball towards `tx` surprises the opponents, as a factor on their reaction time. 1 for a
+ * player who spreads the balls evenly. Always the same side: 0.7 there and 1.15 anywhere else.
  */
 export const surpriseOf = (aims: ArrayLike<number>, hitter: number, tx: number): number =>
   1 - EXPECT * (aims[3 * hitter + sideOf(teamOf(hitter), tx)]! - 1 / 3);
