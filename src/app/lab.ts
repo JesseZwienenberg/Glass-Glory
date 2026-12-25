@@ -3,6 +3,7 @@ import type { MatchSetup } from '../sim/match.ts';
 import type { Judgement, Weighed } from '../match/review.ts';
 import type { Answer, Ask } from '../match/review.worker.ts';
 import type { PointLog } from '../match/session.ts';
+import type { Tryout } from '../match/tryout.ts';
 
 type Job = { ask: Ask; done: (a: Answer) => void; urgent: boolean };
 
@@ -24,6 +25,13 @@ class Lab {
   advise(setup: MatchSetup, me: number, log: PointLog): Promise<Weighed | null> {
     return new Promise((done) => {
       this.add({ ask: { kind: 'advise', setup, me, log }, done: (a) => done(a as Weighed | null), urgent: true });
+    });
+  }
+
+  /** Plays a match `matches` times without anybody watching. */
+  tryOut(setup: MatchSetup, from: number, matches: number): Promise<Tryout | null> {
+    return new Promise((done) => {
+      this.add({ ask: { kind: 'tryOut', setup, from, matches }, done: (a) => done(a as Tryout | null), urgent: true });
     });
   }
 

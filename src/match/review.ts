@@ -11,13 +11,18 @@ import { Rally, newChoice, type Choice } from '../sim/rally.ts';
 import { hash } from '../sim/rng.ts';
 import { LINES, listOptions, withLine } from '../sim/rollout.ts';
 import { plainChoice, powerOf } from './options.ts';
+import { openOptions } from './read.ts';
 import { packChoice, rewind, unpackChoice, type PointLog } from './session.ts';
 
 export const LABELS = ['Brilliant', 'Best', 'Good', 'Inaccuracy', 'Mistake', 'Blunder'] as const;
 export type Label = (typeof LABELS)[number];
 
-/** Chance to win the point that a choice gave away, from which a label starts. */
-export const LOSS = { best: 0.025, inaccuracy: 0.06, mistake: 0.12, blunder: 0.2, brilliant: 0.08 } as const;
+/**
+ * Chance to win the point that a choice gave away, from which a label starts. The default choice
+ * gives away 0.2 on average and a strong bot 0.1, because the best choice is hard to find.
+ * `brilliant` is what a best choice has to win over the plain one.
+ */
+export const LOSS = { best: 0.04, inaccuracy: 0.1, mistake: 0.2, blunder: 0.33, brilliant: 0.2 } as const;
 
 /** What happened right after a choice, as shares of all the times it was played on. */
 export interface Aftermath {
@@ -163,10 +168,12 @@ export function asSeen(r: Rally): Rally {
 function sift(bench: Bench, plan: ReviewPlan, keep: Candidate[]): Candidate[] {
   const { r } = bench;
   const by = (a: Candidate, b: Candidate): number => b.value - a.value;
-  let field = listOptions(r)
+  const promising = (options: Choice[]): Candidate[] => options
     .map((o) => new Candidate(o, estimate(r, o)))
     .sort((a, b) => b.prior - a.prior)
     .slice(0, plan.field);
+  // The usual targets, and for each shot the place where they are least at ease.
+  let field = [...promising(listOptions(r)), ...promising(openOptions(r))];
   const all = [...field, ...keep];
   for (const c of all) bench.run(c, plan.rounds[0]);
   // The estimate ranks well, but its level is off.
@@ -245,6 +252,16 @@ export function judge(setup: MatchSetup, me: number, log: PointLog, key: number,
   };
 }
 
+/** Two choices from one position, played on with the same luck. `gain` is what `a` wins over `b`. */
+export function compare(r: Rally, a: Choice, b: Choice, seed: number, runs = 600): { a: Weighed; b: Weighed; gain: number; se: number } {
+  const bench = new Bench(r, seed);
+  const [x, y] = [a, b].map((c) => new Candidate(c, 0.5)) as [Candidate, Candidate];
+  bench.run(x, runs);
+  bench.run(y, runs);
+  const { mean, se } = gap(x, y, 0);
+  return { a: weigh(x), b: weigh(y), gain: mean, se };
+}
+
 /** The coach's one hint: the best option after a decent look. */
 export function advise(setup: MatchSetup, me: number, log: PointLog, plan: ReviewPlan = FULL_REVIEW): Weighed {
   const { rally } = rewind(setup, me, log, log.steps.length);
@@ -259,7 +276,7 @@ export const mySteps = (log: PointLog, me: number): number[] => log.steps.flatMa
 /** 0 to 100: how close my choices were to the best ones. Uncertain differences count for little. */
 export function accuracy(all: readonly Judgement[]): number {
   if (!all.length) return 100;
-  const one = (j: Judgement): number => Math.exp(-6 * Math.max(0, j.loss - j.se));
+  const one = (j: Judgement): number => Math.exp(-3.5 * Math.max(0, j.loss - j.se));
   return Math.round((100 * all.reduce((s, j) => s + one(j), 0)) / all.length);
 }
 

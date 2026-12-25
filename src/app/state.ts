@@ -2,7 +2,6 @@
 import { batch, signal } from '@preact/signals';
 import { attributesFor, makePlayer, plainPlayer } from '../sim/players.ts';
 import { hashText } from '../sim/rng.ts';
-import { matchChance } from '../sim/markov.ts';
 import type { MatchSetup } from '../sim/match.ts';
 import type { SimPair, SimPlayer, Style, Tactic } from '../sim/types.ts';
 import { PARTNER, RIVALS, YOU, bodyOf, dress, type Body, type Person, type Rivals } from '../data/cast.ts';
@@ -13,6 +12,7 @@ import { Session, newSave, unpackChoice, type SessionSave } from '../match/sessi
 import { Director } from '../view/director.ts';
 import { Play } from './play.ts';
 import { lab } from './lab.ts';
+import { workOut } from './odds.ts';
 import { renew, type Broken } from '../save/file.ts';
 import { claim, drop, getEntry, put, settled, wentOnElsewhere } from './store.ts';
 
@@ -88,11 +88,10 @@ const seats = (s: MatchSetup): SimPlayer[] => s.pairs.flatMap((p) => p.players);
 /** First names by seat; I am always "You". */
 export const namesOf = (s: MatchSetup, me: number): string[] => seats(s).map((p, i) => (i === me ? 'You' : p.name.split(' ')[0]!));
 
-/** Chance on paper, from the ratings alone. */
-export function oddsOf(r: Rivals): number {
-  const ours = (MY_RATING + PARTNER.rating) / 2;
-  const theirs = (r.players[0].rating + r.players[1].rating) / 2;
-  return matchChance(theirs - ours);
+/** Works out my chances against the pair on the sheet. The plan is left out: that is mine to find out. */
+export function askOdds(): void {
+  const { rivals, style } = pick.value;
+  void workOut(`${rivals} ${style}`, setupOf(rivalsOf(rivals), style, 'balanced', hashText(rivals)));
 }
 
 function setupOf(rivals: Rivals, style: Style, tactic: Tactic, seed: number): MatchSetup {

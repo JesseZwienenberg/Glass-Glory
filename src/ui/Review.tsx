@@ -5,7 +5,7 @@ import { perfectFlight, previewShot } from '../sim/preview.ts';
 import { currentServer } from '../sim/score.ts';
 import { trace } from '../match/film.ts';
 import { describe, explain } from '../match/explain.ts';
-import { coverage, newField, theirReach } from '../match/read.ts';
+import { SHARP, coverage, lightOf, newField, newLight, theirReach } from '../match/read.ts';
 import { accuracy, asSeen, luckOf, mySteps, type Judgement, type Label } from '../match/review.ts';
 import { rewind, unpackChoice, type SessionSave } from '../match/session.ts';
 import { whenOf, type Names } from '../match/story.ts';
@@ -193,7 +193,7 @@ function Moment({ index, j, count, save, names, outcome, go, again }: MomentProp
     d.layers({
       ellipse: p.ellipse,
       box: serve ? { x0: Math.min(0, side * 5), x1: Math.max(0, side * 5), y0: 0, y1: SERVICE_LINE * dir } : { x0: -5, x1: 5, y0: 0, y1: 10 },
-      focus: stand ? 'stand' : 'aim', ours: stand ? ours : null, foes: serve ? null : theirReach(rally, best, [newField(), newField()]),
+      focus: stand ? 'stand' : 'aim', ours: stand ? lightOf(ours[0], ours[1], SHARP, -dir, newLight()).field : null, foes: serve ? null : lightOf(...theirReach(rally, best, [newField(), newField()]), SHARP, dir, newLight()).field,
       from: contact, me: spot, goal: spot,
       path: trace(p.flight), landed: p.time, incoming: last?.path ?? null,
       come: last ? [at - last.at, contact.t] : [0, 0], contact, danger: null,
