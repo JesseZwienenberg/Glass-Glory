@@ -181,7 +181,8 @@ function Moment({ index, j, count, save, names, outcome, go, again }: MomentProp
     const dir = facing(team);
     const side = Math.sign(best.tx);
     const cov = Number.isNaN(best.px) ? null : coverage(rally, best, save.me, { mine: newField(), partner: newField() });
-    const empty = newField().fill(-1);
+    // Nothing to say about our side: neither easy nor weak.
+    const empty = newField().fill(-0.1);
     d.layers({
       ellipse: p.ellipse,
       box: serve ? { x0: Math.min(0, side * 5), x1: Math.max(0, side * 5), y0: 0, y1: SERVICE_LINE * dir } : { x0: -5, x1: 5, y0: 0, y1: 10 },
