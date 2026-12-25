@@ -31,6 +31,8 @@ export const play = signal<Play | null>(null);
 export const file = signal<MatchFile | null>(null);
 /** Finished analyses; grows while the match is still going on. */
 export const judgements = signal<Judgement[]>([]);
+/** Decisions that could not be analysed, because the engine was updated in between. */
+export const lost = signal(0);
 /** The second try that is going on, if any. */
 export const retry = signal<{ index: number } | null>(null);
 
@@ -56,9 +58,15 @@ function mySelf(style: Style): SimPlayer {
 
 export const rivalsOf = (id: string): Rivals => RIVALS.find((r) => r.id === id) ?? RIVALS[0]!;
 
-/** Names above the heads while everybody stands at the net. */
-export const nameTags = (): void => {
-  theDirector().setTags(namesOf(rivalsOf(pick.value.rivals)).map((text, seat) => ({ seat, text, tone: seat < 2 ? 'us' : 'them' })));
+export function showRivals(): void {
+  theDirector().parade(1, { lift: 0.2 });
+  nameTags();
+}
+
+/** Names above the heads of the pair on the match sheet. */
+const nameTags = (): void => {
+  const names = namesOf(rivalsOf(pick.value.rivals));
+  theDirector().setTags([2, 3].map((seat) => ({ seat, text: names[seat]!, tone: 'them' })));
 };
 
 export const namesOf = (r: Rivals): string[] => ['You', PARTNER.name, r.players[0].name, r.players[1].name];
@@ -110,6 +118,10 @@ function study(f: MatchFile, key: number): void {
     if (judgements.value.some((j) => j.key === key && j.step === step)) continue;
     void lab.judge(f.save.setup, f.save.me, structuredClone(log), key, step).then((j) => {
       if (file.value !== f) return;
+      if (!j) {
+        lost.value++;
+        return;
+      }
       judgements.value = [...judgements.value, j].sort((a, b) => a.key - b.key || a.step - b.step);
       keep();
     });
@@ -125,6 +137,7 @@ export function newMatch(): void {
 /** Also used by tests in the browser, which bring their own seed. */
 export function begin(f: MatchFile): void {
   lab.clear();
+  lost.value = 0;
   file.value = f;
   judgements.value = f.judgements;
   castFor(f.rivals);
@@ -159,7 +172,7 @@ export function attract(): void {
     if (!films.length) films = s.watch();
     const film = films.shift();
     if (!film) return attract();
-    d.roll(film, { from: 0.4, speed: 0.9, linger: 1.4 });
+    d.roll(film, { from: 0.4, speed: 0.9, linger: 1.4, lift: 0.13 });
   };
   d.on = { ...d.on, freeze: undefined, over: undefined, drag: undefined, end: next };
   d.setTags([]);
@@ -181,8 +194,7 @@ export function goSheet(): void {
   play.value = null;
   theDirector().on.end = undefined;
   castFor(pick.value.rivals);
-  theDirector().parade();
-  nameTags();
+  showRivals();
   screen.value = 'sheet';
 }
 

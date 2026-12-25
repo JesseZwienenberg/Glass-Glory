@@ -14,17 +14,16 @@ class Lab {
   private readonly busy = new Map<Worker, Job>();
   private queue: Job[] = [];
   private made = 0;
-  private next = 1;
 
-  judge(setup: MatchSetup, me: number, log: PointLog, key: number, step: number): Promise<Judgement> {
+  judge(setup: MatchSetup, me: number, log: PointLog, key: number, step: number): Promise<Judgement | null> {
     return new Promise((done) => {
-      this.add({ ask: { id: this.next++, kind: 'judge', setup, me, log, key, step }, done: (a) => done(a.result as Judgement), urgent: false });
+      this.add({ ask: { kind: 'judge', setup, me, log, key, step }, done: (a) => done(a as Judgement | null), urgent: false });
     });
   }
 
-  advise(setup: MatchSetup, me: number, log: PointLog): Promise<Weighed> {
+  advise(setup: MatchSetup, me: number, log: PointLog): Promise<Weighed | null> {
     return new Promise((done) => {
-      this.add({ ask: { id: this.next++, kind: 'advise', setup, me, log }, done: (a) => done(a.result as Weighed), urgent: true });
+      this.add({ ask: { kind: 'advise', setup, me, log }, done: (a) => done(a as Weighed | null), urgent: true });
     });
   }
 
@@ -56,9 +55,11 @@ class Lab {
         };
         worker.onerror = () => {
           // A broken job must not take the others with it.
+          const job = this.busy.get(worker);
           this.busy.delete(worker);
           worker.terminate();
           this.made--;
+          job?.done(null);
           this.feed();
         };
       }

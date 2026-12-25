@@ -18,10 +18,13 @@ export interface Frame {
   glass: { age: number; p: P3 };
 }
 
+/** A player in the scene, with shadows: `group.visible` hides everything at once. */
+export interface Entry { group: THREE.Group; leave: () => void }
+
 export interface Hall {
   ball: THREE.Mesh;
   /** Puts a player on court; the result takes them off again. */
-  player(f: Figure): () => void;
+  player(f: Figure): Entry;
   update(f: Frame): void;
   /** 2 is everything, 1 lighter, 0 lightest. */
   quality(level: number): void;
@@ -165,7 +168,10 @@ export function buildHall(scene: THREE.Scene, renderer: THREE.WebGLRenderer): Ha
     m.renderOrder = 5;
     m.layers.set(1);
     // The same pane without a mirror image, for slower phones.
+    const image = mat.uniforms.tDiffuse!.value as THREE.Texture;
+    mat.uniforms.tDiffuse!.value = null;
     const plainMat = mat.clone();
+    mat.uniforms.tDiffuse!.value = image;
     plainMat.uniforms.uCalm = shared.uCalm;
     plainMat.uniforms.mirror!.value = 0;
     const plain = onWall(new THREE.Mesh(g, plainMat), wall);
@@ -337,17 +343,20 @@ export function buildHall(scene: THREE.Scene, renderer: THREE.WebGLRenderer): Ha
       const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 1.15).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: blob, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 }));
       mesh.renderOrder = 1;
       parts.push(mesh);
-      scene.add(...parts);
+      const group = new THREE.Group();
+      group.add(...parts);
+      scene.add(group);
       const spot = { mesh, bone: f.bones[0]! };
       under.push(spot);
-      return () => {
-        scene.remove(...parts);
+      const leave = (): void => {
+        scene.remove(group);
         under.splice(under.indexOf(spot), 1);
         mesh.geometry.dispose();
         mesh.material.dispose();
         f.geometry.dispose();
         f.skeleton.dispose();
       };
+      return { group, leave };
     },
     update(f: Frame) {
       for (const u of under) {

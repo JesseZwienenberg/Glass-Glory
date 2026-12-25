@@ -53,10 +53,10 @@ export interface Rig { live: Shot; decide: Shot; top: Shot; flat: Shot }
 /** `head` and `foot` are the pixels the interface needs during a decision. */
 export function rigFor(w: number, h: number, head: number, foot: number): Rig {
   const aspect = w / h;
-  const free = { top: (head + 6) / h, bottom: (foot + 8) / h };
+  const free = { top: (head + 34) / h, bottom: (foot + 8) / h };
   return {
-    live: fit(aspect, 33, 38, { x: 5.1, z0: -10, z1: 9.2, top: 4 }, { top: 0.2, bottom: 0.12, side: 0 }),
-    decide: fit(aspect, 61, 38, { x: 5.15, z0: -10, z1: 9.9 }, { ...free, side: 0.025 }),
+    live: fit(aspect, 40, 38, { x: 4.6, z0: -10, z1: 8.6, top: 2.5 }, { top: 0.2, bottom: 0.12, side: 0 }),
+    decide: fit(aspect, 61, 38, { x: 5.15, z0: -10, z1: 9.9, top: 1.8 }, { ...free, side: 0.025 }),
     top: fit(aspect, 89.4, 14, { x: 5.2, z0: -10, z1: 10 }, { ...free, side: 0.03 }),
     flat: fit(aspect, 89.4, 14, { x: 5.2, z0: -10, z1: 10 }, { top: 0.16, bottom: 0.1, side: 0.03 }),
   };
@@ -87,6 +87,8 @@ export class Chaser {
     camera.up.set(0, 1 - steep, -steep).normalize();
     camera.lookAt(now.look);
     camera.fov = now.fov;
+    // From straight above, the roof and its lights are in the way: cut them off.
+    camera.near = steep > 0.5 ? Math.max(0.3, now.pos.y - 5.5) : 0.3;
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
   }

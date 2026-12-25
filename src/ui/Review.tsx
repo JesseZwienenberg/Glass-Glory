@@ -3,14 +3,13 @@ import { Kind } from '../sim/contact.ts';
 import { SERVICE_LINE, facing, teamOf } from '../sim/court.ts';
 import { perfectFlight, previewShot } from '../sim/preview.ts';
 import { currentServer } from '../sim/score.ts';
-import { pointsText } from '../sim/score.ts';
 import { trace } from '../match/film.ts';
 import { describe, explain } from '../match/explain.ts';
 import { coverage, newField, theirReach } from '../match/read.ts';
 import { accuracy, asSeen, luckOf, mySteps, type Judgement, type Label } from '../match/review.ts';
 import { rewind, unpackChoice, type SessionSave } from '../match/session.ts';
-import { stakesOf, type Names } from '../match/story.ts';
-import { endRetry, file, goHome, goSheet, judgements, namesOf, play, retry, rivalsOf, theDirector, tryAgain } from '../app/state.ts';
+import { whenOf, type Names } from '../match/story.ts';
+import { endRetry, file, goHome, goSheet, judgements, lost, namesOf, play, retry, rivalsOf, theDirector, tryAgain } from '../app/state.ts';
 import type { Tag } from '../view/director.ts';
 import { toScene } from '../view/space.ts';
 import { Graph } from './Graph.tsx';
@@ -19,6 +18,8 @@ import { Back, Close, Next } from './icons.tsx';
 
 /** Chess notation, so a label also reads without its colour. */
 const GLYPH: Record<Label, string> = { Brilliant: '!!', Best: '!', Good: '=', Inaccuracy: '?!', Mistake: '?', Blunder: '??' };
+
+const MANY: Partial<Record<Label, string>> = { Inaccuracy: 'inaccuracies', Mistake: 'mistakes', Blunder: 'blunders' };
 
 const Badge = ({ label }: { label: Label }) => <b class={`badge ${label.toLowerCase()}`} aria-hidden="true">{GLYPH[label]}</b>;
 
@@ -48,12 +49,13 @@ function Overview({ save, names, open }: { save: SessionSave; names: Names; open
   const { score } = save.state;
   const won = score.winner === us;
   const total = save.keys.reduce((n, k) => n + mySteps(k, save.me).length, 0);
-  const ready = all.length >= total;
+  const ready = all.length + lost.value >= total;
   const [every, setEvery] = useState(false);
   const { tally } = save;
 
   useEffect(() => {
-    theDirector().parade();
+    // The pair that won takes the applause.
+    theDirector().parade(won === (us === 0) ? 0 : 1, { mood: 1, lift: 0.25 });
   }, []);
 
   const luck = luckOf(save.swings, save.keys, all, save.me);
@@ -73,12 +75,12 @@ function Overview({ save, names, open }: { save: SessionSave; names: Names; open
 
       <div class="figures">
         <div>
-          <strong>{ready ? accuracy(all) : '…'}</strong>
+          <strong class={ready ? '' : 'busy-value'}>{all.length ? accuracy(all) : '-'}</strong>
           <span>Decisions</span>
           <small>How close you came to the best choice, out of 100</small>
         </div>
         <div>
-          <strong>{ready ? `${luck.points > 0 ? '+' : ''}${luck.points.toFixed(1)}` : '…'}</strong>
+          <strong class={ready ? '' : 'busy-value'}>{`${luck.points > 0 ? '+' : ''}${luck.points.toFixed(1)}`}</strong>
           <span>Luck</span>
           <small>{!ready ? 'Points above or below what the play deserved' : Math.abs(luck.points) < 1 ? 'The ball rolled both ways' : luck.points > 0 ? 'Points the ball gave you' : 'Points the ball took from you'}</small>
         </div>
@@ -94,15 +96,13 @@ function Overview({ save, names, open }: { save: SessionSave; names: Names; open
           {shown.map(({ j, index }) => {
             const log = save.keys[j.key]!;
             const s = log.before.score;
-            const stakes = stakesOf(log.plan, s, currentServer(s), save.me);
-            const [a, b] = pointsText(s);
             return (
               <li key={`${j.key}-${j.step}`}>
                 <button type="button" onClick={() => open(index)}>
                   <Badge label={j.label} />
                   <span class="what">
                     <strong>{describe(unpackChoice(j.mine.choice), us, names)}</strong>
-                    <small>{stakes.title}, {us === 0 ? `${a}-${b}` : `${b}-${a}`}</small>
+                    <small>{whenOf(log.plan, s, currentServer(s), save.me)}</small>
                   </span>
                   <span class="cost">{j.cost > 0.002 ? `−${(j.cost * 100).toFixed(1)}%` : j.label}</span>
                 </button>
@@ -123,7 +123,7 @@ function Overview({ save, names, open }: { save: SessionSave; names: Names; open
             <tr><th scope="row">Ran</th>{tally.metres.map((v, i) => <td key={i}>{(v / 1000).toFixed(1)} km</td>)}</tr>
           </tbody>
         </table>
-        <p class="counts">{counts.filter(([, n]) => n > 0).map(([label, n]) => <span key={label}><Badge label={label} /> {n} {label.toLowerCase()}</span>)}</p>
+        <p class="counts">{counts.filter(([, n]) => n > 0).map(([label, n]) => <span key={label}><Badge label={label} /> {n} {n === 1 || !MANY[label] ? label.toLowerCase() : MANY[label]}</span>)}</p>
         <p class="none">You won {tally.points[us]} of {tally.points[0] + tally.points[1]} points. The longest rally had {tally.longest} shots.</p>
       </section>
 
@@ -151,13 +151,19 @@ function Moment({ index, j, count, save, names, outcome, go, again }: MomentProp
   const team = teamOf(save.me) as 0 | 1;
   const log = save.keys[j.key]!;
   const s = log.before.score;
-  const stakes = stakesOf(log.plan, s, currentServer(s), save.me);
   const fine = j.label === 'Best' || j.label === 'Brilliant';
   const [text, setText] = useState('');
 
   useEffect(() => {
     const d = theDirector();
-    const { rally, film } = rewind(save.setup, save.me, log, j.step, true);
+    let back: ReturnType<typeof rewind>;
+    try {
+      back = rewind(save.setup, save.me, log, j.step, true);
+    } catch {
+      setText('The game was updated after this match, so this moment cannot be shown on court any more.');
+      return;
+    }
+    const { rally, film } = back;
     const seen = asSeen(rally);
     setText(explain(j, names, seen.ctx));
     const mine = unpackChoice(j.mine.choice);
@@ -192,6 +198,8 @@ function Moment({ index, j, count, save, names, outcome, go, again }: MomentProp
     d.setTags(tags);
     d.setInsets(84, 292);
     return () => {
+      // A second try has already taken over the court.
+      if (play.value) return;
       d.layers(null);
       d.setTags([]);
     };
@@ -201,7 +209,7 @@ function Moment({ index, j, count, save, names, outcome, go, again }: MomentProp
     <div class="moment-view">
       <div class="top">
         <button type="button" class="tool" aria-label="Back to the overview" onClick={() => go(null)}><Close /></button>
-        <p class="moment"><strong>{stakes.title}</strong> {pointsText(s).slice(team === 0 ? 0 : 1)[0]}-{pointsText(s)[team === 0 ? 1 : 0]}</p>
+        <p class="moment">{whenOf(log.plan, s, currentServer(s), save.me)}</p>
       </div>
       <div class="card">
         <div class="title">

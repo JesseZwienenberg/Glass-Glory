@@ -40,12 +40,12 @@ function Court({ p }: { p: Play }) {
 
   const skippable = phase === 'montage' || phase === 'ending';
   return (
-    <div class={`match ${phase}`}>
+    <div class="match">
       <div class="head">
         <div class="corner" ref={head}>
           <ScoreBoard score={p.score.value} server={p.server.value} names={p.names.names} me={p.names.me} />
           {stakes && phase !== 'stakes' && phase !== 'montage' && (
-            <p class="moment"><strong>{stakes.title}</strong> {stakes.swing}</p>
+            <p class="moment"><strong>{stakes.title}</strong></p>
           )}
         </div>
         <div class="tools">
@@ -103,6 +103,7 @@ function Panel({ p, d }: { p: Play; d: Decision }) {
   const coach = p.coach.value;
   return (
     <div class="panel">
+      {p.hint.value && <p class="hint">{p.hint.value}</p>}
       {d.advice && <p class="advice">“{p.caption.value}”</p>}
       {ways.length > 1 && (
         <div class="ways" role="group" aria-label="When to take the ball">

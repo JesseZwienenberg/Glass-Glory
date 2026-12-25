@@ -10,7 +10,7 @@ export const shared = {
 
 export const CALM_GLSL = /* glsl */ `
   float calmGrey = dot(gl_FragColor.rgb, vec3(0.3, 0.59, 0.11));
-  gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(calmGrey), 0.4 * uCalm) * (1.0 - 0.2 * uCalm);
+  gl_FragColor.rgb = mix(gl_FragColor.rgb, calmGrey * vec3(0.55, 0.85, 1.15), 0.62 * uCalm) * (1.0 - 0.28 * uCalm);
 `;
 
 /** Adds the shared effects to a built-in material. `still` keeps full colour when time freezes: for the players. */

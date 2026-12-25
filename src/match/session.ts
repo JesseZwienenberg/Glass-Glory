@@ -91,7 +91,7 @@ export function newSave(setup: MatchSetup, me: number): SessionSave {
 
 export class Session {
   readonly save: SessionSave;
-  readonly match: Match;
+  match: Match;
   /** The key point on court, or null between points. */
   rally: Rally | null = null;
   film: Film | null = null;
@@ -103,7 +103,17 @@ export class Session {
     if (save.open) {
       const { plan, steps } = save.open;
       this.open(plan);
-      for (const s of steps) this.stroke(unpackChoice(s.choice), s.wish ?? null, null, false);
+      const same = steps.every((s) => {
+        if (!fits(this.rally!, s)) return false;
+        this.stroke(unpackChoice(s.choice), s.wish ?? null, null, false);
+        return true;
+      });
+      if (!same) {
+        // The engine has changed since: this one point starts again.
+        this.match = new Match(save.setup, save.state);
+        save.open.steps = [];
+        this.open(plan);
+      }
       this.await();
     }
   }
@@ -268,6 +278,9 @@ export class Session {
   }
 }
 
+/** Can this step still be played? Saves outlive changes to the engine. */
+const fits = (r: Rally, s: Step): boolean => !r.over && r.hitter === s.hitter && r.contacts[s.choice.contact]!.ok;
+
 /** The rally of a key point as it stood before step `index`, in a match of its own. */
 export function rewind(setup: MatchSetup, me: number, log: PointLog, index: number, film = false): { rally: Rally; film: Film | null } {
   const m = new Match(setup, log.before);
@@ -275,6 +288,7 @@ export function rewind(setup: MatchSetup, me: number, log: PointLog, index: numb
   const r = m.startPoint(log.plan);
   const reel = film ? newFilm(r) : null;
   for (const s of log.steps.slice(0, index)) {
+    if (!fits(r, s)) throw new Error('This point was played with an older engine');
     if (s.wish) {
       r.wish[2 * me] = s.wish[0];
       r.wish[2 * me + 1] = s.wish[1];

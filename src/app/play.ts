@@ -20,7 +20,7 @@ import { endingOf, montageOf, stakesOf, type Names } from '../match/story.ts';
 import { toScene } from '../view/space.ts';
 import type { Director, Tag } from '../view/director.ts';
 import { lab } from './lab.ts';
-import { buzz } from './settings.ts';
+import { buzz, firstTime } from './settings.ts';
 
 export type Phase = 'wait' | 'montage' | 'stakes' | 'live' | 'shot' | 'move' | 'ending';
 
@@ -51,6 +51,13 @@ const fields = { mine: newField(), partner: newField() };
 const foes: [Float32Array, Float32Array] = [newField(), newField()];
 const TICK = 0.22;
 
+/** Shown one at a time, at the first few decisions ever. */
+const HINTS: [string, string][] = [
+  ['aim', 'Drag the yellow target to aim. The bigger it is, the wilder the shot.'],
+  ['stand', 'Drag yourself to where you want to be after the shot. Nobody covers the dark stripes.'],
+  ['reach', 'The striped floor on their side is what they can reach. Look for the open part.'],
+];
+
 export class Play {
   readonly phase = signal<Phase>('wait');
   readonly score = signal<Score>(null!);
@@ -59,6 +66,8 @@ export class Play {
   readonly caption = signal('');
   readonly shout = signal<{ text: string; good: boolean } | null>(null);
   readonly decision = signal<Decision | null>(null);
+  /** One thing to know, for somebody who is new here. */
+  readonly hint = signal('');
   readonly bars = signal<Bar[]>([]);
   readonly coach = signal<'ready' | 'asking' | 'used'>('ready');
   readonly names: Names;
@@ -270,6 +279,7 @@ export class Play {
       const b = r.bodies[s.me]!;
       this.spot = clampSpot(teamOf(s.me), b.tx, b.ty);
       this.phase.value = 'move';
+      this.hint.value = '';
       this.showStanding();
       return;
     }
@@ -277,6 +287,7 @@ export class Play {
     batch(() => {
       this.decision.value = { ways: waysOf(r), choice, chance: 0, cut: null, advice: null };
       this.phase.value = 'shot';
+      this.hint.value = choice.shot === 'serve' ? '' : (HINTS.find(([id]) => firstTime(id))?.[1] ?? '');
     });
     this.consider(choice);
   }
@@ -314,7 +325,7 @@ export class Play {
     return { incoming: last.path, freeze: this.director.t - last.at, contact: this.session.rally!.contacts[kind]!.t };
   }
 
-  private playerTags(): Tag[] {
+  private playerTags(cut: Cut | null = null): Tag[] {
     const s = this.session;
     const { ctx } = this.session.match;
     const team = teamOf(s.me);
@@ -322,17 +333,17 @@ export class Play {
       if (seat === s.me) return { seat, text: 'You', tone: 'us' as const };
       if (teamOf(seat) === team) return { seat, text: this.names.names[seat]!, tone: 'us' as const };
       // What stands out about them, as far as we have found out.
+      if (cut?.who === seat) return { seat, text: this.names.names[seat]!, note: 'Can cut this off', tone: 'cut' as const };
       const t = traitsOf(ctx, team, seat, 6)[0];
       return { seat, text: this.names.names[seat]!, tone: 'them' as const, ...(t ? { note: t.strong ? TRAIT_TEXT[t.attribute].strong : TRAIT_TEXT[t.attribute].weak } : {}) };
     });
   }
 
   private showTags(ch: Choice, chance: number, short: number, cut: Cut | null): void {
-    const tags = this.playerTags();
+    const tags = this.playerTags(cut);
     const at = toScene(ch.tx, ch.ty);
     at.z -= Math.min(1.6, short * 2.1);
     tags.push({ at, text: `In ${Math.round(chance * 100)}%`, tone: 'target', dy: -4 });
-    if (cut) tags.push({ at: toScene(cut.x, cut.y, cut.z), text: `${this.names.names[cut.who]} can reach this`, tone: 'cut', dy: -16 });
     const advice = this.decision.peek()?.advice;
     if (advice) tags.push({ at: toScene(advice.choice.tx, advice.choice.ty), text: 'Coach', tone: 'cut' });
     this.director.setTags(tags);
@@ -427,6 +438,7 @@ export class Play {
       s.play(choice, this.director.t);
     } else return;
     this.decision.value = null;
+    this.hint.value = '';
     this.director.setTags([]);
     if (!this.practice) this.hooks.changed();
     this.watch(s.film!);
@@ -443,7 +455,7 @@ export class Play {
     this.hooks.changed();
     const advice = await lab.advise(s.save.setup, s.me, structuredClone(log));
     this.coach.value = 'used';
-    if (this.stopped || this.phase.value !== 'shot' || s.save.open !== log || log.steps.length !== step) return;
+    if (!advice || this.stopped || this.phase.value !== 'shot' || s.save.open !== log || log.steps.length !== step) return;
     this.decision.value = { ...this.decision.peek()!, advice };
     this.caption.value = coachLine(advice, this.names, asSeen(s.rally!).ctx);
     this.consider(this.decision.peek()!.choice);

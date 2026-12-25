@@ -117,7 +117,7 @@ export class Overlay {
           if (foes > 0.0) {
             // Bright floor is open. What they reach is shaded and hatched, one direction per player.
             vec4 z = zone(vec2(vP.x / 10.0 + 0.5, -vP.y / 10.0));
-            float w = fwidth(z.x) + 1e-4;
+            float w = length(fwidth(vP)) * 0.75;
             float a = smoothstep(-w, w, z.x);
             float b = smoothstep(-w, w, z.y);
             float edge = max(1.0 - smoothstep(0.03 - w, 0.03 + w, abs(z.x)) , 1.0 - smoothstep(0.03 - w, 0.03 + w, abs(z.y)));
@@ -147,7 +147,7 @@ export class Overlay {
           // The part of the spread that is out: red stripes, so it also reads without colour.
           float good = step(box.x, vP.x) * step(vP.x, box.z) * step(box.y, vP.y) * step(vP.y, box.w);
           over(o, ink, halo * 0.75);
-          over(o, col, body * fill * (1.25 - 0.75 * k) * good);
+          over(o, col, body * fill * (0.75 - 0.4 * k) * good);
           over(o, bad, body * (1.0 - good) * (0.35 + 0.6 * stripes(vP.x + vP.y, 0.28, 0.5)));
           over(o, mix(bad, col, good), max(ring, inner));
           over(o, col, cross);
@@ -168,7 +168,7 @@ export class Overlay {
         float ringAt(vec2 c, float r, float t) { float d = abs(length(vP - c) - r); float w = fwidth(d) + 1e-4; return 1.0 - smoothstep(t - w, t + w, d); }
         void main() {
           vec4 z = zone(vec2(vP.x / 10.0 + 0.5, vP.y / 10.0));
-          float w = fwidth(z.x) + 1e-4;
+          float w = length(fwidth(vP)) * 0.75;
           float inA = smoothstep(-w, w, z.x);
           float inB = smoothstep(-w, w, z.y);
           float ringA = 1.0 - smoothstep(line * 0.5 - w, line * 0.5 + w, abs(z.x));

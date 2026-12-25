@@ -53,6 +53,8 @@ export interface PlayOptions {
   drama?: boolean;
   /** Seconds to stay after the ball is dead. */
   linger?: number;
+  /** See `raise`. */
+  lift?: number;
 }
 
 const BALL = 0.033;
@@ -89,7 +91,7 @@ export class Director {
   private tags: { tag: Tag; el: HTMLElement }[] = [];
   private rig: Rig;
   private film: Film | null = null;
-  private play: Required<PlayOptions> = { from: 0, freezeAt: null, speed: 1, drama: false, linger: 1.6 };
+  private play: Required<Omit<PlayOptions, 'lift'>> = { from: 0, freezeAt: null, speed: 1, drama: false, linger: 1.6 };
   private frozen = false;
   private told = { over: false, end: false };
   private since = 9;
@@ -138,6 +140,7 @@ export class Director {
     this.play = { from: o.from ?? this.t, freezeAt: o.freezeAt ?? null, speed: o.speed ?? 1, drama: o.drama ?? false, linger: o.linger ?? 1.6 };
     this.film = film;
     this.mode = 'film';
+    this.raise(o.lift ?? 0);
     this.told = { over: false, end: false };
     if (!same) {
       this.t = this.play.from;
@@ -148,9 +151,11 @@ export class Director {
     this.layers(null);
   }
 
-  /** The players at the net, facing the camera. */
-  parade(): void {
+  /** One pair at the net, facing the camera. */
+  parade(pair: 0 | 1, o: { mood?: number; lift?: number } = {}): void {
     this.mode = 'parade';
+    this.posing = { pair, mood: o.mood ?? 0 };
+    this.raise(o.lift ?? 0);
     this.film = null;
     this.frozen = false;
     this.clock = 0;
@@ -158,6 +163,22 @@ export class Director {
     this.cut = true;
     this.setTags([]);
     this.layers(null);
+  }
+
+  /** Moves the picture up by a share of the screen, away from what the interface covers. */
+  raise(lift: number): void {
+    if (lift === this.lift) return;
+    this.lift = lift;
+    this.offset();
+  }
+  private lift = 0;
+  private posing: { pair: 0 | 1; mood: number } = { pair: 1, mood: 0 };
+
+  private offset(): void {
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    if (this.lift) this.camera.setViewOffset(w, h, 0, this.lift * h, w, h);
+    else this.camera.clearViewOffset();
   }
 
   /** Decision layers, or null to take them off. */
@@ -202,6 +223,7 @@ export class Director {
     this.renderer.setSize(w, h, false);
     this.post.size(Math.round(w * ratio), Math.round(h * ratio));
     this.camera.aspect = w / h;
+    this.offset();
     this.fitCamera();
   };
 
@@ -352,12 +374,12 @@ export class Director {
     const { ball } = this.hall;
     ball.visible = this.trail.mesh.visible = this.flash.visible = this.ring.visible = false;
     shared.uCheer.value = 0;
-    const eye = { x: Math.sin(this.clock * 0.4) * 1.5 + this.pan, y: 1.7, z: 9 };
-    if (this.troupe.actors.length) this.troupe.parade(this.clock, dt, eye);
-    const pan = this.pan + (this.still ? 0 : Math.sin(this.clock * 0.35) * 0.9);
+    const eye = { x: Math.sin(this.clock * 0.4) * 1.5 + this.pan, y: 1.7, z: 10 };
+    if (this.troupe.actors.length) this.troupe.parade(this.posing.pair, this.posing.mood, this.clock, dt, eye);
+    const pan = this.pan + (this.still ? 0 : Math.sin(this.clock * 0.35) * 0.5);
     const { goal } = this.chaser;
-    goal.pos.set(pan * 1.05, 1.75, 9.4);
-    goal.look.set(pan * 0.72, 0.2, 1.4);
+    goal.pos.set(pan * 1.6, 1.5, 10.2);
+    goal.look.set(pan * 0.2, 1.05, 2.5);
     goal.fov = 40;
     this.chaser.update(this.camera, dt, 5, this.cut, this.still);
     this.overlay.update(0, this.camera.position, 0);
@@ -458,14 +480,23 @@ export class Director {
     const w = window.innerWidth;
     const h = window.innerHeight;
     const v = new THREE.Vector3();
-    for (const { tag, el } of this.tags) {
+    const placed: { x: number; y: number; w: number; h: number }[] = [];
+    // The target goes first; names make room for it.
+    for (const { tag, el } of [...this.tags].sort((a, b) => Number(b.tag.at !== undefined) - Number(a.tag.at !== undefined))) {
       if (tag.seat !== undefined) v.copy(this.troupe.at(tag.seat)).setY(this.troupe.top(tag.seat));
       else v.set(tag.at!.x, tag.at!.y, tag.at!.z);
       v.project(this.camera);
       const on = this.mode === 'parade' ? smooth(this.clock * 2 - 0.6) : this.show;
       const half = el.offsetWidth / 2 + 4;
       const x = clamp(((v.x + 1) / 2) * w, half, w - half);
-      const y = ((1 - v.y) / 2) * h + (tag.dy ?? 0);
+      let y = ((1 - v.y) / 2) * h + (tag.dy ?? 0);
+      const box = { x, y, w: el.offsetWidth + 4, h: el.offsetHeight + 2 };
+      for (const o of placed) {
+        if (Math.abs(o.x - x) > (o.w + box.w) / 2 || y - box.h >= o.y || y <= o.y - o.h) continue;
+        // Out of the way over the shortest distance, up or down.
+        y = y - box.h / 2 < o.y - o.h / 2 ? o.y - o.h : o.y + box.h;
+      }
+      placed.push({ ...box, y });
       el.style.opacity = on.toFixed(2);
       el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`;
     }

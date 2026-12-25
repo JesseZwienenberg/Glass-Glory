@@ -4,6 +4,7 @@ import { Kind } from '../sim/contact.ts';
 import { teamOf } from '../sim/court.ts';
 import { place, strokeAt, type Film } from '../match/film.ts';
 import { buildFigure, type Figure, type Look, type Proportions } from './figure.ts';
+import type { Entry } from './hall.ts';
 import { Puppet, poseFigure, stanceFor, swingOf, type Cue, type Swing } from './motion.ts';
 import { clamp, smooth, toScene, type P3 } from './space.ts';
 
@@ -13,7 +14,7 @@ interface Actor {
   figure: Figure;
   puppet: Puppet;
   cue: Cue;
-  leave: () => void;
+  entry: Entry;
 }
 
 const spot = { x: 0, y: 0, vx: 0, vy: 0 };
@@ -24,8 +25,8 @@ export class Troupe {
   private film: Film | null = null;
   private t = 0;
 
-  cast(looks: readonly Look[], left: readonly boolean[], enter: (f: Figure) => () => void): void {
-    for (const a of this.actors) a.leave();
+  cast(looks: readonly Look[], left: readonly boolean[], enter: (f: Figure) => Entry): void {
+    for (const a of this.actors) a.entry.leave();
     this.actors.length = 0;
     looks.forEach((look, seat) => {
       const figure = buildFigure(look, PROPORTIONS, left[seat]);
@@ -33,7 +34,7 @@ export class Troupe {
         figure,
         puppet: new Puppet(seat, left[seat] ?? false),
         cue: { t: 0, x: 0, z: 0, vx: 0, vz: 0, swings: [], splits: [], mood: 0, endAt: Infinity, ball: { x: 0, y: 1, z: 0 }, relaxed: false },
-        leave: enter(figure),
+        entry: enter(figure),
       });
     });
     this.film = null;
@@ -54,6 +55,7 @@ export class Troupe {
   update(film: Film, t: number, real: number, ball: P3): void {
     const dt = t - this.t;
     const cut = this.film !== film || dt < 0 || dt > 0.25;
+    if (cut) for (const a of this.actors) a.entry.group.visible = true;
     this.film = film;
     this.t = t;
     const near = strokesNear(film, t);
@@ -104,17 +106,18 @@ export class Troupe {
     });
   }
 
-  /** Lined up at the net for the introduction. */
-  parade(clock: number, real: number, eye: P3): void {
-    const spots: [number, number][] = [[-0.62, 2.7], [0.72, 2.35], [-2.15, 1.5], [2.3, 1.5]];
+  /** One pair at the net, facing the camera; the other pair is out of the picture. */
+  parade(pair: 0 | 1, mood: number, clock: number, real: number, eye: P3): void {
     this.film = null;
     this.actors.forEach((a, seat) => {
-      const [x, z] = spots[seat]!;
+      a.entry.group.visible = teamOf(seat) === pair;
+      if (!a.entry.group.visible) return;
+      const [x, z] = seat % 2 ? [0.56, 2.45] : [-0.54, 2.7];
       const c = a.cue;
-      Object.assign(c, { t: clock, x, z, vx: 0, vz: 0, splits: [], mood: 0, endAt: Infinity, ball: eye, relaxed: true, swings: [] });
+      Object.assign(c, { t: clock, x, z, vx: 0, vz: 0, splits: [], mood, endAt: 0.7 + (seat % 2) * 0.3, ball: eye, relaxed: true, swings: [] });
       // Now and then somebody loosens up with a practice swing.
       const k = Math.floor((clock - 2 - seat * 1.6) / 6.4);
-      if (k >= 0) {
+      if (k >= 0 && !mood) {
         const kind = (['overhead', 'fh', 'vibora', 'bh'] as const)[seat]!;
         const m = a.puppet.left ? -1 : 1;
         const side = kind === 'bh' ? 0.62 : kind === 'fh' ? -0.72 : -0.3;

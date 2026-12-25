@@ -15,7 +15,7 @@ function App() {
   const s = screen.value;
   return (
     <>
-      <main class={`screen ${s}`} key={s}>
+      <main class="screen" key={s}>
         {s === 'home' && <Home />}
         {s === 'sheet' && <Sheet />}
         {s === 'match' && <MatchScreen />}

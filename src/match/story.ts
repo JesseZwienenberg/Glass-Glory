@@ -2,7 +2,7 @@
 import { Kind } from '../sim/contact.ts';
 import { partnerOf, teamOf, type Team } from '../sim/court.ts';
 import type { PointPlan } from '../sim/match.ts';
-import { gamesTotal, setsWon, type Score } from '../sim/score.ts';
+import { gamesTotal, isGoldenPoint, pointsText, setsWon, type Score } from '../sim/score.ts';
 import { SHOT_TEXT } from '../data/shots.ts';
 import { finishOf, type Film, type Finish } from './film.ts';
 import type { QuickPoint } from './session.ts';
@@ -82,7 +82,7 @@ export function montageOf(points: readonly QuickPoint[], n: Names): Montage {
   if (doubt.length) add(doubt.length > 1 ? 'Yours, mine, nobody\'s. Again' : 'Yours? Mine? Nobody took it', 1.6 + doubt.length, doubt);
 
   const long = all.reduce((a, b) => (points[b]!.shots > points[a]!.shots ? b : a), 0);
-  if (points[long]!.shots >= 14) add(`One rally of ${points[long]!.shots} shots. ${points[long]!.winner === us ? 'Yours' : 'Theirs'}`, 1.2 + points[long]!.shots / 14, [long]);
+  if (points[long]!.shots >= 14) add(`A rally of ${points[long]!.shots} shots, and ${points[long]!.winner === us ? 'you' : 'they'} won it`, 1.2 + points[long]!.shots / 14, [long]);
 
   let run = 1;
   for (let i = points.length - 1; i > 0 && points[i]!.winner === points[i - 1]!.winner; i--) run++;
@@ -165,8 +165,29 @@ export function stakesOf(plan: PointPlan, score: Score, server: number, me: numb
     : plan.why === 'goldenPoint' ? 'Golden point'
     : plan.why === 'superTiebreak' ? 'Super tiebreak'
     : plan.why === 'tiebreak' ? 'Tiebreak'
-    : 'Key point';
-  return { title, swing: `Swings the match by ${Math.max(1, Math.round(plan.leverage * 100))}%` };
+    : standing(score, us, mine(teamOf(server) as Team));
+  const golden = isGoldenPoint(score) && score.mode === 'game' ? 'Golden point, s' : 'S';
+  return { title, swing: `${golden}wings the match by ${Math.max(1, Math.round(plan.leverage * 100))}%` };
+}
+
+/** A point without a name of its own: the score says why it matters. */
+function standing(s: Score, us: Team, serving: boolean): string {
+  const own = s.points[us];
+  const opp = s.points[(1 - us) as Team];
+  if (own === 3) return 'Game point';
+  if (opp === 3) return 'Game point against you';
+  const text = pointsText(s);
+  if (own + opp === 0) return serving ? 'Your service game' : 'Their service game';
+  return `${own === opp ? `${text[us]} all` : `${text[us]}-${text[1 - us]}`} on ${serving ? 'your' : 'their'} serve`;
+}
+
+/** When it happened, for looking back: "Break point, 3-4 in the first set". */
+export function whenOf(plan: PointPlan, s: Score, server: number, me: number): string {
+  const us = teamOf(me);
+  const them = (1 - us) as Team;
+  const { title } = stakesOf(plan, s, server, me);
+  if (s.mode === 'super') return `${title}, ${s.points[us]}-${s.points[them]}`;
+  return `${title}, ${s.games[us]}-${s.games[them]} in the ${s.sets.length ? 'second' : 'first'} set`;
 }
 
 /** Which team can close out the set or match with this point; null when both can. */

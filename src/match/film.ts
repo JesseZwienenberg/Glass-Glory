@@ -302,6 +302,8 @@ export function ballAt(film: Film, t: number): readonly [number, number, number,
   return ballOn(s.path, t - s.at);
 }
 
+/** Seconds in which a body turns into a new run, as in the engine's `bodyAt`. */
+const TURN = 0.1;
 const target: Body = { x: 0, y: 0, vx: 0, vy: 0, delay: 0, tx: 0, ty: 0 };
 
 /** A run that starts as the body moves now and arrives where the ball will be played. */
@@ -316,10 +318,13 @@ function approach(b: Body, legs: Legs, c: Contact, stand: Body | null, thaw: Tha
   let start: Spot = thaw && t >= thaw.t ? thaw.spot : b;
   if (from === 0 && b.delay > 0) {
     // Nobody runs before they have read the ball.
-    if (t <= Math.min(b.delay, c.t)) return bodyAt(b, legs, t, out);
-    from = Math.min(b.delay, c.t - 0.02);
+    // On a reflex they lunge while they read it.
+    from = Math.min(b.delay, Math.max(0, c.t - 0.26));
+    if (t <= from) return bodyAt(b, legs, t, out);
     start = bodyAt(b, legs, from, { x: 0, y: 0, vx: 0, vy: 0 });
   }
+  // Already there: the engine has no answer for a run of nothing.
+  if (Math.hypot(goal.x - start.x, goal.y - start.y) + Math.hypot(start.vx, start.vy) < 1e-3) return still(goal, out);
   const need = timeToReach({ ...start, delay: 0, tx: goal.x, ty: goal.y }, legs, goal.x, goal.y);
   const left = Math.max(0.02, c.t - from);
   // With time to spare they stroll a little, but are always early.
@@ -352,7 +357,7 @@ function approach(b: Body, legs: Legs, c: Contact, stand: Body | null, thaw: Tha
   return out;
 }
 
-const still = (b: Body, out: Spot): Spot => {
+const still = (b: { x: number; y: number }, out: Spot): Spot => {
   out.x = b.x;
   out.y = b.y;
   out.vx = 0;
@@ -375,7 +380,14 @@ export function place(film: Film, who: number, t: number, out: Spot): Spot {
     if (film.pending.contact.kind === Kind.Serve) return still(b, out);
     if (film.pending.hitter === who) return approach(b, legs, film.pending.contact, null, null, t - s.at, out);
   }
-  return bodyAt(b, legs, t - s.at, out);
+  bodyAt(b, legs, t - s.at, out);
+  // Very short runs end while the body is still turning; the engine then skips the last bit of the turn.
+  const turn = t - s.at - b.delay;
+  if (turn > 0 && turn < TURN && out.x === b.tx && out.y === b.ty) {
+    out.x -= b.vx * (TURN - turn);
+    out.y -= b.vy * (TURN - turn);
+  }
+  return out;
 }
 
 /** When a point is over, how the last ball ended, in words the audience would use. */

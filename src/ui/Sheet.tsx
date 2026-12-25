@@ -2,7 +2,7 @@ import type { ComponentChildren } from 'preact';
 import type { Style, Tactic } from '../sim/types.ts';
 import { STYLE_TEXT, TACTIC_TEXT } from '../data/shots.ts';
 import { RIVALS } from '../data/cast.ts';
-import { castFor, goHome, nameTags, newMatch, oddsOf, pick, rivalsOf, theDirector } from '../app/state.ts';
+import { castFor, goHome, newMatch, oddsOf, pick, rivalsOf, showRivals } from '../app/state.ts';
 import { Back, Next } from './icons.tsx';
 
 const MY_STYLES: Style[] = ['counterpuncher', 'wall', 'netHunter', 'lobber', 'bomber', 'magician', 'exTennis', 'allRounder'];
@@ -46,8 +46,7 @@ export function Sheet() {
     const next = step(RIVALS, r, by);
     pick.value = { ...p, rivals: next.id };
     castFor(next.id);
-    theDirector().parade();
-    nameTags();
+    showRivals();
   };
   return (
     <div class="sheet">
