@@ -114,6 +114,7 @@ export class Play {
     this.stopped = true;
     this.clearTimers();
     this.director.on = { ...this.director.on, freeze: undefined, over: undefined, end: undefined, drag: undefined };
+    this.director.target = null;
     this.director.layers(null);
     this.director.setTags([]);
   }
@@ -153,6 +154,7 @@ export class Play {
   private montage(points: QuickPoint[]): void {
     const { line, show } = montageOf(points, this.names);
     const film = points[show]!.film;
+    this.director.target = null;
     const over = this.session.over;
     batch(() => {
       this.phase.value = 'montage';
@@ -199,6 +201,7 @@ export class Play {
 
   private keyPoint(): void {
     this.session.begin();
+    this.director.target = null;
     this.hooks.changed();
     this.announce();
     buzz(18);
@@ -435,6 +438,7 @@ export class Play {
     if (this.phase.value === 'move') s.move(this.movedSpot ? this.spot : null);
     else if (this.phase.value === 'shot') {
       const { choice } = this.decision.peek()!;
+      this.director.target = { x: choice.tx, y: choice.ty, stroke: s.film!.strokes.length };
       s.play(choice, this.director.t);
     } else return;
     this.decision.value = null;

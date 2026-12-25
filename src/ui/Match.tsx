@@ -30,7 +30,11 @@ function Court({ p }: { p: Play }) {
   // The camera leaves room for exactly what the interface needs.
   useEffect(() => {
     if (!deciding || !head.current || !foot.current) return;
-    const measure = (): void => theDirector().setInsets(head.current!.getBoundingClientRect().bottom, window.innerHeight - foot.current!.getBoundingClientRect().top);
+    const measure = (): void => {
+      const f = foot.current!.getBoundingClientRect();
+      // Empty for a moment while one panel makes way for the next.
+      if (f.height > 60) theDirector().setInsets(head.current!.getBoundingClientRect().bottom, f.height);
+    };
     measure();
     const watch = new ResizeObserver(measure);
     watch.observe(head.current);

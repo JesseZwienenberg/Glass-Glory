@@ -75,6 +75,8 @@ export class Director {
   level = 2;
   /** Fixed quality from the settings, or null for automatic. */
   fixed: number | null = null;
+  /** Where I aimed with this stroke of the film: stays on the turf until the ball comes down. */
+  target: { x: number; y: number; stroke: number } | null = null;
 
   private readonly renderer: THREE.WebGLRenderer;
   private readonly scene = new THREE.Scene();
@@ -86,6 +88,7 @@ export class Director {
   private readonly trail = new Ribbon(TRAIL, '#e6f23c', { fade: true, additive: true, opacity: 0.85, depthTest: true });
   private readonly flash: THREE.Sprite;
   private readonly ring: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+  private readonly aimed = new THREE.Mesh(new THREE.RingGeometry(0.25, 0.37, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ffc21a', transparent: true, depthWrite: false }));
   private readonly chaser = new Chaser();
   private readonly tagBox: HTMLElement;
   private readonly canvas: HTMLCanvasElement;
@@ -128,7 +131,8 @@ export class Director {
     this.flash.renderOrder = 13;
     this.ring = new THREE.Mesh(new THREE.RingGeometry(0.8, 1, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: FLASH, transparent: true, depthWrite: false }));
     this.ring.renderOrder = 4;
-    this.scene.add(this.hall.ball, this.trail.mesh, this.flash, this.ring, this.overlay.group);
+    this.scene.add(this.hall.ball, this.trail.mesh, this.flash, this.ring, this.aimed, this.overlay.group);
+    this.aimed.renderOrder = 4;
     this.rig = rigFor(1, 2, 100, 300);
     this.resize();
     new ResizeObserver(this.resize).observe(canvas);
@@ -378,7 +382,7 @@ export class Director {
 
   private drawParade(dt: number): void {
     const { ball } = this.hall;
-    ball.visible = this.trail.mesh.visible = this.flash.visible = this.ring.visible = false;
+    ball.visible = this.trail.mesh.visible = this.flash.visible = this.ring.visible = this.aimed.visible = false;
     shared.uCheer.value = 0;
     const eye = { x: Math.sin(this.clock * 0.4) * 1.5 + this.pan, y: 1.7, z: 10 };
     if (this.troupe.actors.length) this.troupe.parade(this.posing.pair, this.posing.mood, this.clock, dt, eye);
@@ -430,6 +434,15 @@ export class Director {
       this.ring.position.set(turf.x, 0.03, -turf.y);
       this.ring.scale.setScalar(0.12 + 0.5 * Math.sqrt(q));
       this.ring.material.opacity = (1 - q) * 0.9;
+    }
+
+    const { target } = this;
+    const down = s?.path.marks[0]?.t ?? Infinity;
+    const fade = clamp(1 - (age - down) / 0.7, 0, 1);
+    this.aimed.visible = target !== null && target.stroke === i && !this.frozen && fade > 0;
+    if (target && this.aimed.visible) {
+      this.aimed.position.set(target.x, 0.028, -target.y);
+      this.aimed.material.opacity = 0.85 * fade;
     }
 
     const won = f.over ? t - f.over.at : -1;

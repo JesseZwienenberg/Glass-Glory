@@ -1,4 +1,4 @@
-import { goSheet, resume, rivalsOf, saved, settingsOpen } from '../app/state.ts';
+import { goSheet, resume, saved, settingsOpen } from '../app/state.ts';
 import { scoreText } from '../sim/score.ts';
 import { Menu } from './icons.tsx';
 
@@ -15,7 +15,7 @@ export function Home() {
         {m && (
           <button type="button" class="play" onClick={resume}>
             {over ? 'Last match' : 'Continue'}
-            <small>{rivalsOf(m.rivals).title}, {now}</small>
+            <small>{m.title}, {now}</small>
           </button>
         )}
         <button type="button" class={m ? 'quiet' : 'play'} onClick={goSheet}>{m ? 'New match' : 'Play a match'}</button>

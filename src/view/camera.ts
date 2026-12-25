@@ -56,7 +56,7 @@ export function rigFor(w: number, h: number, head: number, foot: number): Rig {
   const free = { top: (head + 34) / h, bottom: (foot + 8) / h };
   return {
     live: fit(aspect, 40, 38, { x: 4.6, z0: -10, z1: 8.6, top: 2.5 }, { top: 0.2, bottom: 0.12, side: 0 }),
-    decide: fit(aspect, 61, 38, { x: 5.15, z0: -10, z1: 9.9, top: 1.8 }, { ...free, side: 0.025 }),
+    decide: fit(aspect, 54, 38, { x: 5.15, z0: -10, z1: 9.9, top: 1.8 }, { ...free, side: 0.025 }),
     top: fit(aspect, 89.4, 14, { x: 5.2, z0: -10, z1: 10 }, { ...free, side: 0.03 }),
     flat: fit(aspect, 89.4, 14, { x: 5.2, z0: -10, z1: 10 }, { top: 0.16, bottom: 0.1, side: 0.03 }),
   };

@@ -1,10 +1,12 @@
 /**
  * Everybody you can meet in this version. All of them are invented: never put real people here.
  */
+import { Rng, hashText } from '../sim/rng.ts';
 import type { Side, Style } from '../sim/types.ts';
 import type { Look } from '../view/figure.ts';
 
-type Body = Omit<Look, 'name' | 'shirt' | 'trim' | 'shorts' | 'socks' | 'racket'>;
+/** What somebody looks like, whatever they wear. */
+export type Body = Omit<Look, 'name' | 'shirt' | 'trim' | 'shorts' | 'socks' | 'racket'>;
 
 export interface Person {
   id: string;
@@ -67,6 +69,30 @@ export const RIVALS: Rivals[] = [
     ],
   },
 ];
+
+const KNOWN = new Map<string, Body>([['you', YOU], ...[PARTNER, ...RIVALS.flatMap((r) => r.players)].map((p) => [p.id, p.body] as const)]);
+
+const SKINS = ['#f0c7a8', '#e3b291', '#d99f78', '#c98d66', '#a86f49', '#8a5638', '#6b4230'];
+const HAIRS = ['#1d1512', '#3b2417', '#6b4a2c', '#8a6a48', '#c9975a', '#e3bd6d', '#a34b22', '#9a9a9a'];
+const FACES = ['#f3f6fb', '#ff7a4f', '#59e0ff', '#e6f23c', '#ff9ac1', '#7fd4c1', '#2f6bff'];
+const HEADS = ['crop', 'crop', 'crop', 'ponytail', 'bald', 'curls', 'bun'] as const;
+
+/** The same id always gives the same person, also for people the career makes up. */
+export function bodyOf(id: string): Body {
+  const known = KNOWN.get(id);
+  if (known) return known;
+  const rng = new Rng(hashText(id));
+  const pick = <T,>(list: readonly T[]): T => list[rng.int(list.length)]!;
+  const hair = pick(HEADS);
+  const long = hair === 'ponytail' || hair === 'bun';
+  const heavy = rng.next() ** 2;
+  return body({
+    height: long ? rng.range(1.76, 1.92) : rng.range(1.84, 2.08), girth: rng.range(0.84, 1) + heavy * 0.32, shoulders: long ? rng.range(0.84, 0.98) : rng.range(0.96, 1.16),
+    belly: heavy, hair, hairColor: pick(HAIRS), skin: pick(SKINS), beard: !long && rng.next() < 0.3, skirt: long && rng.next() < 0.6,
+    ...(rng.next() < 0.18 ? { headband: '#ffffff' } : rng.next() < 0.12 ? { cap: '#f3f6fb' } : {}),
+    shoes: pick(['#ffffff', '#ffffff', '#ff5a36', '#e6f23c']), racketFace: pick(FACES), stoop: rng.range(0, 0.1), stance: rng.range(0.95, 1.3),
+  });
+}
 
 /** Kits: ours differ from theirs in brightness as well as in colour. */
 const US = { shirt: '#ff5a36', trim: '#ffd9c9', shorts: '#15213f', socks: '#ffffff', racket: '#10131b' };

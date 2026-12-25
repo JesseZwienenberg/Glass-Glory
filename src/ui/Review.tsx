@@ -9,7 +9,7 @@ import { coverage, newField, theirReach } from '../match/read.ts';
 import { accuracy, asSeen, luckOf, mySteps, type Judgement, type Label } from '../match/review.ts';
 import { rewind, unpackChoice, type SessionSave } from '../match/session.ts';
 import { whenOf, type Names } from '../match/story.ts';
-import { endRetry, file, goHome, goSheet, judgements, lost, namesOf, play, retry, rivalsOf, theDirector, tryAgain } from '../app/state.ts';
+import { endRetry, file, goHome, goSheet, judgements, lost, namesOf, play, retry, theDirector, tryAgain } from '../app/state.ts';
 import type { Tag } from '../view/director.ts';
 import { toScene } from '../view/space.ts';
 import { Graph } from './Graph.tsx';
@@ -27,7 +27,7 @@ export function Review() {
   const f = file.value!;
   const [open, setOpen] = useState<number | null>(null);
   const [outcome, setOutcome] = useState<boolean | null>(null);
-  const names: Names = useMemo(() => ({ me: f.save.me, names: namesOf(rivalsOf(f.rivals)) }), [f]);
+  const names: Names = useMemo(() => ({ me: f.save.me, names: namesOf(f.save.setup, f.save.me) }), [f]);
   const all = judgements.value;
 
   if (retry.value && play.value) return <MatchScreen />;
