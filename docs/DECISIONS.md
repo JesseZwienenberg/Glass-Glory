@@ -1,0 +1,6 @@
+# Decisions
+
+One line each: what was chosen, and why.
+
+- **Node runs the TypeScript directly** (type stripping, `erasableSyntaxOnly`): the headless tools need no extra build step, and the engine code is the same file in the browser, the worker and the calibration.
+- **Fixed base path `/Glass-Glory/`**: that is the GitHub Pages address, and local preview uses the same one so path mistakes show up before a merge.
