@@ -45,11 +45,13 @@ export function makeClub(o: ClubWish, people: Newcomer = inventPerson): Club {
   const off = Array.from({ length: size }, () => spec.spread * rng.tri() * 1.3);
   const mean = off.reduce((s, v) => s + v, 0) / size;
   const heard = new Set<string>();
+  // Who somebody is follows from their id, so the seed is part of it: every career has its own people.
+  const own = (hash(o.seed, hashText(o.id), 313) >>> 0).toString(36);
   const players = off.map((v, i) => {
     const rating = round2(clamp(middle + v - mean, 0.5, 8.95));
     // Two people with the same first name in one team make every sentence a riddle.
     for (let t = 0; ; t++) {
-      const p = people({ id: `${o.id}-${i}${t ? `-${t}` : ''}`, rating });
+      const p = people({ id: `${o.id}-${own}-${i}${t ? `-${t}` : ''}`, rating });
       if (heard.has(firstName(p.name)) && t < 20) continue;
       heard.add(firstName(p.name));
       return p;
