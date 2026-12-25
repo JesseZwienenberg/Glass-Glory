@@ -5,7 +5,7 @@
 | GitHub Pages workflow and front page | done |
 | 1. Rally engine | in progress: rules, physics, AI, matches and tools work; the balance is still being tuned |
 | 2. One complete match | not started |
-| 3. Team simulation | in progress: data formats, line-up rules and the match day work (`docs/TEAM.md`); the screens follow after step 2 |
+| 3. Team simulation | logic done (`docs/TEAM.md`), final calibration waits for the engine's balance; the screens follow after step 2 |
 | 4. Career | not started |
 | 5. Polish | not started |
 

@@ -4,7 +4,7 @@
  */
 import type { MatchState } from '../sim/match.ts';
 import type { Conditions } from '../sim/physics.ts';
-import type { Side, SimPlayer, Tactic } from '../sim/types.ts';
+import type { Shot, Side, SimPlayer, Tactic } from '../sim/types.ts';
 
 export const PERSONALITIES = ['calm', 'fiery', 'joker', 'proud', 'grafter', 'loyal', 'worrier', 'ambitious'] as const;
 export type Personality = (typeof PERSONALITIES)[number];
@@ -88,13 +88,17 @@ export interface MatchDay {
   requests: Request[];
 }
 
-/** An instruction from the bench: from this point on the pair plays another tactic. */
-export interface Shout {
-  /** Number of the first point played with it. */
-  at: number;
+/** An instruction from the bench: from now on the pair plays another tactic. */
+export interface Call {
   tactic: Tactic;
   target?: 0 | 1;
 }
+
+/**
+ * What you did at each live moment of a team-mate's match, in order; null is "carry on".
+ * Together with the match day this is enough to play the whole match back.
+ */
+export type Calls = (Call | null)[];
 
 /** One finished match, from our side. */
 export interface MatchResult {
@@ -127,38 +131,45 @@ export interface DayResult {
   chemistry: { pair: PairKey; from: number; to: number }[];
 }
 
-/** What a point was about, kept for the story afterwards. Players are seats: 0 and 1 ours, 2 and 3 theirs. */
+/** What a point was about, kept for the story. Players are seats: 0 and 1 are ours, 2 and 3 theirs. */
 export interface PointFact {
   number: number;
   won: boolean;
   how: 'winner' | 'mistake' | 'doubleFault' | 'confusion';
-  /** Who made the last stroke. */
+  /** Who made the last stroke, and which one. */
   by: number;
-  /** The last stroke. */
-  shot: string;
-  /** The player on the losing side the point was lost by or won past. */
-  victim: number;
-  /** Where the last ball was played from. */
+  shot: Shot;
+  /** That stroke was played from the net half of the court. */
   atNet: boolean;
+  /** Who lost the point: the one who missed, or the one the last ball went past. */
+  victim: number;
+  /** Somebody of the losing pair whose place at the net was taken away by a lob, or -1. */
+  lobbed: number;
+  /** The losing pair fed the winning shot with a lob that was too short. */
+  shortLob: boolean;
   strokes: number;
+  /** How much the point mattered for the match, 0 to 1. */
   leverage: number;
-  /** Our chance to win the match after this point, from the score alone. */
-  chance: number;
+  /** Our chance to win the match before and after, from the score alone. */
+  before: number;
+  after: number;
 }
 
 /** A point worth watching again. `replayPoint` plays it back exactly. */
 export interface Highlight {
-  point: number;
-  /** The state of the match just before it. */
-  before: MatchState;
-  shoutsBefore: number;
+  /** The state of the match just before the point. */
+  state: MatchState;
+  /** What our pair was trying to do at that moment. */
+  call: Call;
+  fact: PointFact;
   line: string;
 }
 
 export interface Story {
   headline: string;
-  /** Two or three reasons, the most important first. */
+  /** Up to three reasons, the most important first. */
   reasons: string[];
+  /** In the order they were played. */
   highlights: Highlight[];
 }
 

@@ -13,9 +13,9 @@ export interface Comfort {
   line: string;
 }
 
-export const FAVOURITE_SIDE = 1;
-export const WRONG_SIDE = 3;
-export const FAVOURITE_PARTNER = 1.2;
+export const FAVOURITE_SIDE = 0.8;
+export const WRONG_SIDE = 1.6;
+export const FAVOURITE_PARTNER = 1;
 const FORM = 2;
 const MOOD = 1;
 /** Nerves are where a mood shows first. */
