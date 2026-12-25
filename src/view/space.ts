@@ -1,0 +1,13 @@
+/** From court coordinates (x across, y along, z up) to the scene (x across, y up, z towards us). */
+export interface P2 { x: number; z: number }
+export interface P3 { x: number; y: number; z: number }
+
+export const toScene = (x: number, y: number, z = 0): P3 => ({ x, y: z, z: -y });
+/** Which way a seat looks along the scene's z axis: -1 for the near pair. */
+export const looks = (seat: number): 1 | -1 => (seat < 2 ? -1 : 1);
+export const clamp = (v: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, v));
+export const smooth = (s: number): number => {
+  const c = clamp(s, 0, 1);
+  return c * c * (3 - 2 * c);
+};
+export const mix = (a: number, b: number, s: number): number => a + (b - a) * s;

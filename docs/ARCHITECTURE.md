@@ -1,0 +1,61 @@
+# Architecture
+
+How the match you play is put together. The engine has its own page (`docs/ENGINE.md`), and so have the team and the career.
+
+## Layers
+
+Each layer only knows the ones above it.
+
+| Folder | Job | May not |
+| --- | --- | --- |
+| `src/sim` | The engine | know about anything else |
+| `src/match` | One match as a series of decisions, what can be read from the court, the analysis, the words | touch the DOM or Three.js |
+| `src/data` | Names of shots, styles and tactics; the opponents and what people look like | contain logic |
+| `src/view` | The court, the players, the camera, the layers on the court | know the rules or the score |
+| `src/audio` | All sound, made with Web Audio | know why something sounds |
+| `src/app` | Which screen is open, leading a match, saving, settings, workers | draw |
+| `src/ui` | The interface, in Preact | calculate anything about padel |
+| `src/team`, `src/career` | See their own pages | |
+
+## One match, step by step
+
+1. `begin(file)` in `src/app/state.ts` starts or resumes a match. **This is the way in for every other part of the game.** A `MatchFile` is a title, an optional `look` for me, a `SessionSave` and the finished judgements. `newSave(setup, me)` makes the save from any `MatchSetup`; names and faces follow from the players in it.
+2. `Session` (`src/match/session.ts`) plays the engine. `skip()` runs to the next key point and returns the points in between. `begin()` starts the key point. `moment()` says what is wanted: a `shot`, a `move`, or nothing any more (`done`). Answer with `play(choice)` or `move(spot)`, close with `finish()`.
+3. Every stroke is added to a `Film` (`src/match/film.ts`): exact flights, contacts and runs against a clock. `ballAt(film, t)` and `place(film, seat, t)` give any moment of it.
+4. `Play` (`src/app/play.ts`) leads: it hands films to the director, stops them at a decision, and keeps the signals the interface draws. Phases: `montage`, `stakes`, `live`, `shot`, `move`, `ending`.
+5. `Director` (`src/view/director.ts`) runs the clock and the picture. It reports through `director.on` (`freeze`, `over`, `end`, `hit`, `mark`, `drag`) and never decides anything about the match.
+6. After a key point `lab` (`src/app/lab.ts`) sends its decisions to workers, so the analysis is mostly ready when the match ends.
+
+## Data formats
+
+All plain JSON. `NaN` (the engine's "go where you normally go") is stored as `null`: use `packChoice` and `unpackChoice`.
+
+- `SessionSave`: the setup, my seat, the match state before the current point, the open point, all key points, the win chance after every point, the tally.
+- `PointLog`: one key point as the state before it plus a list of steps. `rewind(setup, me, log, i)` rebuilds the rally before step `i`. It throws when the engine has changed too much; callers must catch that.
+- `Judgement`: my choice and the best one, each with its value and what followed, the loss, its uncertainty, the label.
+
+Saved in IndexedDB by `src/app/store.ts` as `{ version, at, data }` under a key (`match`, `settings`). **To change a saved format, add a step in `src/app/migrate.ts`.** A new optional field needs no step.
+
+## Coordinates
+
+The engine: x across, y along with our side negative, z up. The scene: x the same, height is y, and our side is towards the camera (positive z). `toScene` in `src/view/space.ts` is the only place that converts. Seats 0 and 1 are us, 2 and 3 are them.
+
+## The look: Floodlight
+
+A night match on glowing blue, like a sports broadcast that belongs to a club bar.
+
+- **Colours**: court `#1452d8`, night `#050b16`, panels `rgb(6 14 30 / .9)`, text `#f3f6fb`, soft text `#a9b9d3`. Orange `#ff5a36` is us and the one main button. Blue `#5b8cff` is them. Yellow `#ffe14d` is the target and what is at stake. `#e6f23c` is the ball and a point won. All are variables at the top of `src/ui/style.css`.
+- **Type**: Barlow Condensed 600, 700 and 800, in the repository. Nothing below 13 px.
+- **Shape**: slanted ends on the score, the moment and the main button. No rounded cards, no shadows, no gradients except the fade behind text over the court.
+- **On court**: my zone is a plain tint with an orange edge, my partner's is hatched white, the gap is dark stripes, what they reach is hatched per player, and the part of my spread that is out is striped red. Everything reads without colour.
+- **Time**: when it stops, the colour drains out of the world but not out of the players, and the camera glides up. On confirming it drops back and time picks up speed. The camera goes low behind one of us for a winner.
+- **Words**: short, dry, in full words. Numbers only when they help. No exclamation marks except when the crowd would use one.
+- **Touch**: controls in the lower part of the screen, at least 44 px high, and nothing that needs hovering.
+
+## Speed
+
+Measured per picture, mirrors and glow included: about 130 draw calls and 100,000 triangles at the best quality, 95 and 77,000 at "Lighter", 72 and 65,000 at "Lightest". Keep new things within that. Below 46 frames per second for three seconds the director goes one level down, and the level is remembered. A frozen court is redrawn about eleven times a second.
+
+## Looking at it without a phone
+
+`npm run build && npm run preview`, then open the page with `?lab`: the loop stands still and `window.lab` has `director`, `play`, `begin` and `fresh(rivals, style, tactic, seed)`. Step with `lab.director.step(1 / 60)`, draw with `lab.director.draw()`. That gives the same picture every time, also on a machine without a graphics card. `&quality=0` to `2` sets the level.
