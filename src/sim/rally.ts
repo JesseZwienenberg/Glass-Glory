@@ -105,8 +105,15 @@ export function advance(b: Body, legs: Legs, time: number): void {
 export function readDelay(ctx: PointContext, i: number, b: Body, hitter: number, spec: ShotSpec): number {
   const seat = ctx.seats[i]!;
   const watched = ctx.target[teamOf(i)] === hitter ? 0.92 : 1;
-  return Math.max(b.delay, seat.legs.reaction * ctx.seats[hitter]!.skills.read[spec.id]! * watched);
+  const react = seat.legs.reaction * ctx.seats[hitter]!.skills.read[spec.id]! * watched;
+  return Math.max(b.delay, react) + CAUGHT * Math.hypot(b.vx, b.vy);
 }
+
+/**
+ * Extra seconds per m/s for somebody who is still running when the opponents hit. Players stop and
+ * hop just before that moment, so a place you reach in time beats a better one you don't.
+ */
+export const CAUGHT = 0.05;
 /** Seconds before the hitter can move again. */
 export const recoverDelay = (spec: ShotSpec, c: Contact): number => spec.recovery + 0.22 * c.rush;
 /** Seconds before the partner moves along. Pairs who know each other need less. */

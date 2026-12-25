@@ -67,6 +67,24 @@ describe('reach', () => {
     }
   });
 
+  test('nobody jumps, and standing on the spot takes no time', () => {
+    expect(timeToReach(body({ tx: 0, ty: -4, delay: 0 }), legs, 0, -4)).toBe(0);
+    const rng = new Rng(2);
+    const spot = { x: 0, y: 0, vx: 0, vy: 0 };
+    for (let i = 0; i < 300; i++) {
+      const b = body({ vx: rng.range(-4, 4), vy: rng.range(-4, 4), delay: rng.range(0, 0.4), tx: rng.range(-1, 1), ty: rng.range(-5, -3) });
+      let x = b.x;
+      let y = b.y;
+      for (let t = 0.01; t < 2.2; t += 0.01) {
+        bodyAt(b, legs, t, spot);
+        expect(Math.hypot(spot.x - x, spot.y - y)).toBeLessThan(0.12);
+        x = spot.x;
+        y = spot.y;
+      }
+      expect(Math.hypot(x - b.tx, y - b.ty)).toBeLessThan(0.02);
+    }
+  });
+
   test('grows with speed, anticipation and time, and shrinks with fatigue', () => {
     const p = plainPlayer('a', 5).attributes;
     const time = (a: typeof p, f = 0): number => {

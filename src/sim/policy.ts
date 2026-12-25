@@ -3,7 +3,7 @@ import { Contact, KINDS, Kind, roomScore, rushOf, type ContactKind } from './con
 import { HALF_LENGTH, HALF_WIDTH, facing, netHeight, teamOf } from './court.ts';
 import { bodyAt, type Body, type Spot } from './movement.ts';
 import { WEIGHTS } from './policyWeights.ts';
-import type { Choice, Rally } from './rally.ts';
+import { CAUGHT, type Choice, type Rally } from './rally.ts';
 import { foreseeReply, reply, type Arc } from './reply.ts';
 import { Rng, hash } from './rng.ts';
 import {
@@ -121,8 +121,8 @@ function judge(ctx: PointContext, seat: Seat, team: number, c: Contact, spec: Sh
   const seats = ctx.seats;
   const read = seat.skills.read[spec.id]!;
   const first = team === 0 ? 2 : 0;
-  foes[0].delay = seats[first]!.legs.reaction * read;
-  foes[1].delay = seats[first + 1]!.legs.reaction * read;
+  foes[0].delay = seats[first]!.legs.reaction * read + CAUGHT * (Math.abs(foes[0].vx) + Math.abs(foes[0].vy));
+  foes[1].delay = seats[first + 1]!.legs.reaction * read + CAUGHT * (Math.abs(foes[1].vx) + Math.abs(foes[1].vy));
   const land = Math.abs(ty);
   foreseeReply(seats, foes, team, c.x, c.y, c.z, arc, tx, land, spec.top * seat.skills.spin[spec.id]!);
 
