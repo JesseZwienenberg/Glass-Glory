@@ -94,7 +94,7 @@ function Learned({ c, ids }: { c: Career; ids: readonly string[] }) {
         {people.map(({ m, known }) => (
           <li key={m.player.id}>
             <strong>{m.player.name}</strong><b>{rated(m.player.rating)}</b>
-            <span>{[STYLE_TEXT[m.player.style].name, ...notesOn(m.player, known).map(noteWords)].join(', ')}</span>
+            <span>{[STYLE_TEXT[m.player.style].name, ...notesOn(m.player, known).map((n) => noteWords(n).toLowerCase())].join(', ')}</span>
           </li>
         ))}
       </ul>

@@ -108,3 +108,7 @@ One line each: what was chosen, and why.
 - **A result counts when you leave the analysis with "Go on"**: closing the game right after the last point loses nothing, and nothing is booked twice.
 - **A career that went on in another window sends you to the front page**: the newest state is one tap away, and nothing is lost quietly.
 - **No tab bar on match day and in the tournament**: those have one next step, and nothing should lead away from it.
+- **A quick second tap in the same place only counts on the same button** (`src/app/taps.ts`): the main button never moves, so a double tap would confirm a line-up or turn down an offer that nobody has seen.
+- **Scouting stands under their names in the line-up, at most two lines each**: that is where the puzzle is solved, and the rest is one tap away.
+- **A team that wants you lets you train with them once**: you see enough of the squad to choose, and still not everything.
+- **The last own match stays with its analysis until the next one**: older ones would make the save grow for years.
