@@ -7,7 +7,7 @@ import { Flight, losesPoint, simulate } from '../src/sim/physics.ts';
 import { makePlayer, mindOf, plainPlayer } from '../src/sim/players.ts';
 import { decide } from '../src/sim/policy.ts';
 import { arrival, bodiesAfter, previewShot } from '../src/sim/preview.ts';
-import { Rally, newChoice, type Choice } from '../src/sim/rally.ts';
+import { Rally, newChoice, surpriseOf, type Choice } from '../src/sim/rally.ts';
 import { Rng } from '../src/sim/rng.ts';
 import { listOptions, rollOnce, search } from '../src/sim/rollout.ts';
 import type { SimPair, SimPlayer } from '../src/sim/types.ts';
@@ -199,6 +199,26 @@ describe('the preview', () => {
     }
     expect(slower / n).toBeGreaterThan(0.85);
   });
+
+  test('every notch of power is faster and less accurate', () => {
+    const speed = [0, 0, 0, 0, 0];
+    const chance = [0, 0, 0, 0, 0];
+    const long = [0, 0, 0, 0, 0];
+    for (const r of positions(60)) {
+      const ch = decide(r, newChoice());
+      [-1, -0.5, 0, 0.5, 1].forEach((power, i) => {
+        const p = previewShot(r, { ...ch, power });
+        speed[i]! += p.time;
+        chance[i]! += p.chanceIn;
+        long[i]! += p.ellipse.long * p.ellipse.short;
+      });
+    }
+    for (let i = 1; i < 5; i++) {
+      expect(speed[i]!).toBeLessThan(speed[i - 1]!);
+      expect(chance[i]!).toBeLessThan(chance[i - 1]!);
+    }
+    expect(long[4]!).toBeGreaterThan(long[2]! * 1.5);
+  });
 });
 
 describe('a rally', () => {
@@ -340,6 +360,26 @@ describe('playing together', () => {
     }
     expect(count.net).toBeGreaterThan(500);
     expect(count.netWon / count.net - count.backWon / count.back).toBeGreaterThan(0.02);
+  });
+});
+
+describe('reading each other', () => {
+  test('somebody who always aims at the same side is read, and a change of side surprises', () => {
+    const r = new Rally(contextAt(4, 3));
+    const quiet = r.start(0, 0, true).aims.slice();
+    for (const share of quiet) expect(share).toBeCloseTo(1 / 3);
+    for (let seed = 1; r.shots < 12; seed++) {
+      r.start(seed, 0, true);
+      while (!r.over) {
+        const ch = decide(r, newChoice());
+        r.play(ch.shot === 'serve' ? ch : { ...ch, tx: 0 });
+      }
+    }
+    const often = [0, 1, 2, 3].reduce((a, b) => (r.hits[b]! > r.hits[a]! ? b : a));
+    expect(surpriseOf(r.aims, often, 0)).toBeLessThan(surpriseOf(quiet, often, 0));
+    expect(surpriseOf(r.aims, often, 3)).toBeGreaterThan(1);
+    expect(surpriseOf(r.aims, often, -3)).toBeGreaterThan(1);
+    for (let p = 0; p < 4; p++) expect(r.aims[3 * p]! + r.aims[3 * p + 1]! + r.aims[3 * p + 2]!).toBeCloseTo(1);
   });
 });
 

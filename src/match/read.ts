@@ -2,16 +2,18 @@
  * What I can see while time stands still: who covers which part of the court, who can cut the
  * ball off, and what I know about the other pair. Everything asks the engine's own functions.
  */
-import { MAX_HEIGHT, STRETCH } from '../sim/contact.ts';
-import { HALF_LENGTH, HALF_WIDTH, facing, partnerOf, teamOf } from '../sim/court.ts';
-import { bodyAt, timeToReach, type Body, type Legs } from '../sim/movement.ts';
-import { attributeLevel } from '../sim/players.ts';
-import type { Flight } from '../sim/physics.ts';
-import { bodiesAfter } from '../sim/preview.ts';
-import type { Choice, Rally } from '../sim/rally.ts';
-import { ATTRIBUTES, type Attribute } from '../sim/types.ts';
+import { Contact, KINDS, Kind, findContacts } from '../sim/contact.ts';
 import type { PointContext } from '../sim/context.ts';
-import { flightTimeOf, mateSpot } from './options.ts';
+import { HALF_LENGTH, HALF_WIDTH, facing, partnerOf, teamOf, type Team } from '../sim/court.ts';
+import type { Body } from '../sim/movement.ts';
+import { Flight, simulate, type Launch } from '../sim/physics.ts';
+import { attributeLevel } from '../sim/players.ts';
+import { bodiesAfter, perfectFlight } from '../sim/preview.ts';
+import { advance, readDelay, type Choice, type Rally } from '../sim/rally.ts';
+import { Rng } from '../sim/rng.ts';
+import { RISK_SPECS, flightTime, gauge, legalShots, paceOf, solveLaunch } from '../sim/shots.ts';
+import { ATTRIBUTES, type Attribute } from '../sim/types.ts';
+import { mateSpot } from './options.ts';
 
 /** Grid over one half of the court, for the zones that are drawn on it. */
 export const GRID_X = 28;
@@ -20,21 +22,112 @@ export const gridX = (i: number): number => ((i + 0.5) / GRID_X - 0.5) * 2 * HAL
 /** Distance from the net of a grid row. */
 export const gridDepth = (j: number): number => ((j + 0.5) / GRID_Y) * HALF_LENGTH;
 
-/** Seconds to spare per grid cell, positive when the player is there in time. */
+/**
+ * How well a player can play a ball that is meant for each part of the court: the comfort the
+ * engine gives it, counted from the edge of an easy ball. Positive is easy, negative is hurried,
+ * and below `HARD` they hardly get there.
+ */
 export type Field = Float32Array;
 export const newField = (): Field => new Float32Array(GRID_X * GRID_Y);
 
-/** A ball that comes back at a normal pace gives about this much time. */
-const REPLY_TIME = 0.95;
-/** Most balls are taken a little after they bounce. */
-const AFTER_BOUNCE = 0.38;
+/** From this comfort on, a ball is on a plate. Below it, the answer gets weaker and weaker. */
+const EASY = 0.5;
+/** Below this the player is stretched, and what comes back is weak if it comes back at all. */
+export const HARD = 0.3 - EASY;
 
-function fill(out: Field, sign: number, time: (x: number, y: number) => number): Field {
+/** The engine is asked for fewer targets than are drawn: in between, the answer hardly changes. */
+const ASK_X = 13;
+const ASK_Y = 13;
+const EDGE_X = 4.7;
+const NEAREST = 1.2;
+const FURTHEST = 9.6;
+const askX = (i: number): number => (i / (ASK_X - 1) - 0.5) * 2 * EDGE_X;
+const askDepth = (j: number): number => NEAREST + (j / (ASK_Y - 1)) * (FURTHEST - NEAREST);
+
+const clamp = (v: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, v));
+
+/** Fills in what lies between the targets that were asked. */
+function spreadOut(asked: Float32Array, out: Field): Field {
   for (let j = 0; j < GRID_Y; j++) {
-    const y = gridDepth(j) * sign;
-    for (let i = 0; i < GRID_X; i++) out[j * GRID_X + i] = time(gridX(i), y);
+    const v = clamp(((gridDepth(j) - NEAREST) / (FURTHEST - NEAREST)) * (ASK_Y - 1), 0, ASK_Y - 1);
+    const j0 = Math.min(ASK_Y - 2, Math.floor(v));
+    const fy = v - j0;
+    for (let i = 0; i < GRID_X; i++) {
+      const u = clamp((gridX(i) / EDGE_X / 2 + 0.5) * (ASK_X - 1), 0, ASK_X - 1);
+      const i0 = Math.min(ASK_X - 2, Math.floor(u));
+      const fx = u - i0;
+      const k = j0 * ASK_X + i0;
+      const near = asked[k]! * (1 - fx) + asked[k + 1]! * fx;
+      const far = asked[k + ASK_X]! * (1 - fx) + asked[k + ASK_X + 1]! * fx;
+      out[j * GRID_X + i] = near * (1 - fy) + far * fy;
+    }
   }
   return out;
+}
+
+const askedA = new Float32Array(ASK_X * ASK_Y);
+const askedB = new Float32Array(ASK_X * ASK_Y);
+const contacts = (): Contact[] => Array.from({ length: KINDS + 1 }, () => new Contact());
+const listA = contacts();
+const listB = contacts();
+const trial = new Flight();
+const launch: Launch = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, wx: 0, wy: 0, wz: 0 };
+const luck = new Rng();
+
+/** How well this player can play this flight, in the way that suits them best. */
+const comfort = (r: Rally, f: Flight, seat: number, b: Body, serve: boolean, list: Contact[]): number => {
+  const { legs, player } = r.ctx.seats[seat]!;
+  return findContacts(f, teamOf(seat), b, legs, player.leftHanded, 0, serve ? 1 : 0, list);
+};
+
+/** Per opponent: how well they can play this same shot if I aim it at each part of their half. */
+export function theirReach(r: Rally, ch: Choice, out: [Field, Field]): [Field, Field] {
+  const team = teamOf(r.hitter);
+  const first = team === 0 ? 2 : 0;
+  const aim = { ...ch };
+  // They are quicker to a side where I always aim, so where they stand and start depends on the target.
+  const ready = Array.from({ length: ASK_X }, (_, i) => bodiesAfter(r, { ...ch, tx: askX(i) }));
+  for (let j = 0; j < ASK_Y; j++)
+    for (let i = 0; i < ASK_X; i++) {
+      const bodies = ready[i]!;
+      aim.tx = askX(i);
+      aim.ty = askDepth(j) * facing(team);
+      const f = perfectFlight(r, aim, trial);
+      askedA[j * ASK_X + i] = comfort(r, f, first, bodies[first]!, false, listA) - EASY;
+      askedB[j * ASK_X + i] = comfort(r, f, first + 1, bodies[first + 1]!, false, listB) - EASY;
+    }
+  return [spreadOut(askedA, out[0]), spreadOut(askedB, out[1])];
+}
+
+/** The best way for them to take a ball: who, and where. */
+export interface Take {
+  seat: number;
+  comfort: number;
+  contact: Contact;
+}
+
+/** Who will play a perfect version of this shot, and how. Null when nobody gets there. */
+export function takenBy(r: Rally, ch: Choice, f: Flight): Take | null {
+  const them = (1 - teamOf(r.hitter)) as Team;
+  const serve = ch.shot === 'serve';
+  const bodies = bodiesAfter(r, ch);
+  let best: Take | null = null;
+  for (const seat of serve ? [r.receiver] : [them * 2, them * 2 + 1]) {
+    const list = seat % 2 ? listB : listA;
+    const u = comfort(r, f, seat, bodies[seat]!, serve, list);
+    if (u > (best?.comfort ?? 0)) best = { seat, comfort: u, contact: list.reduce((a, c) => (c.ok && (!a.ok || c.comfort > a.comfort) ? c : a)) };
+  }
+  if (!best) return null;
+  const contact = new Contact();
+  contact.copy(best.contact);
+  return { ...best, contact: gauge(r.ctx.seats[best.seat]!.player, contact) };
+}
+
+/** What to be warned of: a ball they can put away before it bounces. */
+export function dangerOf(t: Take | null): string {
+  if (!t || t.comfort < EASY) return '';
+  if (t.contact.kind === Kind.Overhead) return 'Easy overhead';
+  return t.contact.kind === Kind.Volley && t.contact.z > 1 ? 'Easy volley' : '';
 }
 
 export interface Coverage {
@@ -45,108 +138,62 @@ export interface Coverage {
   partner: Field;
 }
 
-/** Their contact, seconds after my hit: about when they will play the ball. */
-export const replyMoment = (r: Rally, ch: Choice): number => flightTimeOf(r, ch) + AFTER_BOUNCE;
+/** Somebody who is always there in time, for a ball nobody gets to. */
+function anyway(r: Rally, f: Flight, serve: boolean): Take {
+  const seat = serve ? r.receiver : (1 - teamOf(r.hitter)) * 2;
+  const b: Body = { x: f.bounceX, y: f.bounceY, vx: 0, vy: 0, delay: 0, tx: f.bounceX, ty: f.bounceY };
+  comfort(r, f, seat, b, true, listA);
+  const c = listA.find((x) => x.ok);
+  const contact = new Contact();
+  if (c) contact.copy(c);
+  else Object.assign(contact, { ok: true, kind: Kind.Ground, t: f.bounceT + 0.35, x: f.bounceX, y: f.bounceY * 1.08, z: 0.6, slack: 0.3 });
+  return { seat, comfort: 0, contact: gauge(r.ctx.seats[seat]!.player, contact) };
+}
 
-const cover = (at: { x: number; y: number }, legs: Legs, out: Field, sign: number): Field => {
-  const b: Body = { x: at.x, y: at.y, vx: 0, vy: 0, delay: legs.reaction, tx: at.x, ty: at.y };
-  return fill(out, sign, (x, y) => REPLY_TIME - timeToReach(b, legs, x, y, STRETCH));
-};
-
-/** What my pair covers after this choice, from where we get to in time. */
-export function coverage(r: Rally, ch: Choice, me: number, fields: { mine: Field; partner: Field }): Coverage {
-  const { seats } = r.ctx;
+/**
+ * What my pair covers after this choice: the easy balls for each of us if they play an ordinary
+ * shot from where they get my ball. `to` is where I want to be; without it I follow the choice.
+ */
+export function coverage(r: Rally, ch: Choice, me: number, fields: { mine: Field; partner: Field }, to: readonly [number, number] = [ch.px, ch.py]): Coverage {
+  const { seats, physics } = r.ctx;
   const mate = partnerOf(me);
-  const sign = -facing(teamOf(me));
+  const serve = ch.shot === 'serve';
+  const f = perfectFlight(r, ch, trial);
+  const take = takenBy(r, ch, f) ?? anyway(r, f, serve);
+  const c = take.contact;
+  const them = seats[take.seat]!;
+  const spec = legalShots(c, serve)[0]!;
+  const risk = RISK_SPECS.normal;
+  const pace = paceOf(them.skills, c, spec, risk);
+
+  // Everybody runs until they hit, and then has to read the ball.
   const bodies = bodiesAfter(r, ch);
-  const when = replyMoment(r, ch);
-  const spot = { x: 0, y: 0, vx: 0, vy: 0 };
-  const go = (i: number, to: [number, number]): { x: number; y: number } => {
+  const goals = { [me]: to, [mate]: me === r.hitter ? mateSpot(r, ch) : [ch.px, ch.py] } as Record<number, readonly [number, number]>;
+  for (const i of [me, mate]) {
     const b = bodies[i]!;
-    b.tx = to[0];
-    b.ty = to[1];
-    bodyAt(b, seats[i]!.legs, when, spot);
-    return { x: spot.x, y: spot.y };
-  };
-  const mine = go(me, [ch.px, ch.py]);
-  const his = go(mate, mateSpot(r, ch));
-  return {
-    me: { ...mine, late: Math.hypot(mine.x - ch.px, mine.y - ch.py) > 0.35 },
-    mate: his,
-    mine: cover(mine, seats[me]!.legs, fields.mine, sign),
-    partner: cover(his, seats[mate]!.legs, fields.partner, sign),
-  };
-}
-
-/** The same picture while my partner plays the ball and I only choose where to stand. */
-export function coverageStanding(r: Rally, me: number, to: [number, number], fields: { mine: Field; partner: Field }): Coverage {
-  const { seats } = r.ctx;
-  const mate = partnerOf(me);
-  const sign = -facing(teamOf(me));
-  const c = r.contacts.find((x) => x.ok)!;
-  const his = { x: c.x, y: c.y };
-  return {
-    me: { x: to[0], y: to[1], late: false },
-    mate: his,
-    mine: cover({ x: to[0], y: to[1] }, seats[me]!.legs, fields.mine, sign),
-    partner: cover(his, seats[mate]!.legs, fields.partner, sign),
-  };
-}
-
-/** Per opponent: seconds to spare if this same shot went to each part of their half. */
-export function theirReach(r: Rally, ch: Choice, out: [Field, Field]): [Field, Field] {
-  const team = teamOf(r.hitter);
-  const first = team === 0 ? 2 : 0;
-  const bodies = bodiesAfter(r, ch);
-  const sign = facing(team);
-  const aim = { ...ch };
-  const time = new Float32Array(GRID_X * GRID_Y);
-  fill(time, sign, (x, y) => {
-    aim.tx = x;
-    aim.ty = y;
-    return flightTimeOf(r, aim) + AFTER_BOUNCE;
-  });
-  for (const k of [0, 1] as const) {
-    const legs = r.ctx.seats[first + k]!.legs;
-    let n = 0;
-    fill(out[k], sign, (x, y) => time[n++]! - timeToReach(bodies[first + k]!, legs, x, y, STRETCH));
+    [b.tx, b.ty] = goals[i]! as [number, number];
+    advance(b, seats[i]!.legs, c.t);
+    b.delay = readDelay(r.ctx, i, b, take.seat, spec);
   }
-  return out;
-}
-
-export interface Cut {
-  /** Seat of the opponent who can take the ball out of the air. */
-  who: number;
-  t: number;
-  x: number;
-  y: number;
-  z: number;
-  high: boolean;
-}
-
-/** The first moment an opponent can take a perfect version of this shot out of the air. */
-export function cutOff(r: Rally, ch: Choice, f: Flight): Cut | null {
-  if (ch.shot === 'serve') return null;
-  const team = teamOf(r.hitter);
-  const first = team === 0 ? 2 : 0;
-  const dir = facing(team);
-  const bodies = bodiesAfter(r, ch);
-  let best: Cut | null = null;
-  let most = 0.06;
-  for (let i = 2; i < f.n; i++) {
-    if (f.stage[i] !== 0) break;
-    const depth = f.y[i]! * dir;
-    const z = f.z[i]!;
-    if (depth < 0.3 || z > MAX_HEIGHT || z < 0.25) continue;
-    for (const who of [first, first + 1]) {
-      const spare = f.t[i]! - timeToReach(bodies[who]!, r.ctx.seats[who]!.legs, f.x[i]!, f.y[i]!, STRETCH);
-      if (spare > most) {
-        most = spare;
-        best = { who, t: f.t[i]!, x: f.x[i]!, y: f.y[i]!, z, high: z > 2.05 };
-      }
+  const mine = bodies[me]!;
+  const his = bodies[mate]!;
+  const sign = facing(teamOf(take.seat));
+  for (let j = 0; j < ASK_Y; j++)
+    for (let i = 0; i < ASK_X; i++) {
+      const x = askX(i);
+      const y = askDepth(j) * sign;
+      solveLaunch(physics, them.skills, c, spec, flightTime(c, spec, risk, pace, x, y), x, y, launch);
+      luck.reseed(0);
+      simulate(trial, physics, teamOf(take.seat), launch, luck);
+      askedA[j * ASK_X + i] = comfort(r, trial, me, mine, false, listA) - EASY;
+      askedB[j * ASK_X + i] = comfort(r, trial, mate, his, false, listB) - EASY;
     }
-  }
-  return best;
+  return {
+    me: { x: mine.x, y: mine.y, late: Math.hypot(mine.x - to[0], mine.y - to[1]) > 0.35 },
+    mate: { x: his.x, y: his.y },
+    mine: spreadOut(askedA, fields.mine),
+    partner: spreadOut(askedB, fields.partner),
+  };
 }
 
 export interface Trait {

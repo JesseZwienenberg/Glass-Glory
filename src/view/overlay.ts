@@ -1,6 +1,6 @@
 /** The decision layers on the court: spread, open floor, both reach zones, the gap, the ball path. */
 import * as THREE from 'three';
-import { GRID_X, GRID_Y, type Cut, type Field } from '../match/read.ts';
+import { GRID_X, GRID_Y, HARD, type Field } from '../match/read.ts';
 import { ballOn, type Path } from '../match/film.ts';
 import { Ribbon } from './fx.ts';
 
@@ -15,14 +15,17 @@ export interface Layers {
   /** Where I will be when they hit, where I am heading, and where I am now. */
   me: { x: number; y: number };
   goal: { x: number; y: number };
-  mate: { x: number; y: number };
   path: Path | null;
   /** Seconds from the hit to the first bounce. */
   landed: number;
   incoming: Path | null;
   /** Part of the incoming flight that is still to come, in seconds after their hit. */
   come: [number, number];
-  cut: Cut | null;
+  /** Where I take the ball, and the other places where I could. */
+  contact: { x: number; y: number; z: number } | null;
+  others: readonly { x: number; y: number; z: number }[];
+  /** Where they put it away if it goes as planned. */
+  danger: { x: number; y: number; z: number } | null;
   /** A second choice to compare with: its path, and where I went afterwards. */
   other?: { path: Path; landed: number; spot: { x: number; y: number } } | null;
 }
@@ -30,10 +33,12 @@ export interface Layers {
 /** How many standard deviations the drawn ellipse holds: nine balls out of ten. */
 const NINE_OF_TEN = 2.15;
 const LINE = 0.09;
+/** There are never more ways to take a ball than this. */
+const MARKS = 5;
 const FILL = 0.34;
 /** Makes up for the film-like grading, which dulls pure colours. */
 const BOOST = 1.7;
-const COLORS = { target: '#ffe14d', ink: '#06102a', mine: '#ff6a3d', mineFill: '#cfe4ff', white: '#f3f6fb', dark: '#02081f', out: '#ff4a2a' };
+const COLORS = { target: '#ffe14d', ink: '#06102a', mine: '#ff6a3d', mineFill: '#cfe4ff', white: '#f3f6fb', dark: '#02081f', out: '#ff4a2a', open: '#8fe3ff' };
 
 const FLOOR = /* glsl */ `varying vec2 vP; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xz; gl_Position = projectionMatrix * viewMatrix * w; }`;
 
@@ -45,13 +50,17 @@ const COMMON = /* glsl */ `
     vec2 h = CELL * 0.5;
     return (texture2D(zones, uv + vec2(h.x, h.y)).rg + texture2D(zones, uv + vec2(-h.x, h.y)).rg + texture2D(zones, uv + vec2(h.x, -h.y)).rg + texture2D(zones, uv - h).rg) * 0.25;
   }
-  // Distance to the edge of a zone in metres, positive inside.
+  // The ball belongs to the one who plays it best, so two players never share a piece of floor.
+  vec2 own(vec2 v) { return min(v, vec2(v.x - v.y, v.y - v.x)); }
+  // Distance to the edge of a zone in metres, positive inside; then the plain numbers of both.
   vec4 zone(vec2 uv) {
     vec2 v = at(uv);
-    vec2 dx = (at(uv + vec2(CELL.x, 0.0)) - at(uv - vec2(CELL.x, 0.0))) / (2.0 * CELL.x * 10.0);
-    vec2 dy = (at(uv + vec2(0.0, CELL.y)) - at(uv - vec2(0.0, CELL.y))) / (2.0 * CELL.y * 10.0);
-    return vec4(v / max(sqrt(dx * dx + dy * dy), vec2(0.04)), v);
+    vec2 dx = (own(at(uv + vec2(CELL.x, 0.0))) - own(at(uv - vec2(CELL.x, 0.0)))) / (2.0 * CELL.x * 10.0);
+    vec2 dy = (own(at(uv + vec2(0.0, CELL.y))) - own(at(uv - vec2(0.0, CELL.y)))) / (2.0 * CELL.y * 10.0);
+    return vec4(own(v) / max(sqrt(dx * dx + dy * dy), vec2(0.02)), v);
   }
+  // 1 where nobody gets to the ball well.
+  float hole(vec4 z) { return 1.0 - smoothstep(${(HARD - 0.03).toFixed(3)}, ${(HARD + 0.03).toFixed(3)}, max(z.z, z.w)); }
   float stripes(float v, float gapw, float on) { float f = abs(fract(v / gapw) - 0.5) * 2.0; float w = fwidth(v / gapw) * 2.0; return 1.0 - smoothstep(on - w, on + w, f); }
   void over(inout vec4 o, vec3 c, float a) { float t = a + o.a * (1.0 - a); o = vec4(t > 0.0 ? (c * a + o.rgb * o.a * (1.0 - a)) / t : c, t); }
 `;
@@ -85,10 +94,12 @@ export class Overlay {
   private readonly path = new Ribbon(48, new THREE.Color(COLORS.target).multiplyScalar(BOOST), { casing: COLORS.dark });
   private readonly after = new Ribbon(48, new THREE.Color(COLORS.target).multiplyScalar(BOOST), { dash: 0.5, opacity: 0.9 });
   private readonly drop = new Ribbon(48, COLORS.dark, { opacity: 0.55, dash: 0.5 });
-  private readonly come = new Ribbon(32, new THREE.Color(COLORS.target).multiplyScalar(BOOST), { fade: true, opacity: 0.55 });
+  private readonly come = new Ribbon(32, new THREE.Color(COLORS.white).multiplyScalar(1.2), { casing: COLORS.dark });
   private readonly rival = new Ribbon(48, new THREE.Color(COLORS.white).multiplyScalar(1.3), { casing: COLORS.dark, dash: 0.45 });
   private readonly rings: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>[];
-  private readonly cut: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
+  private readonly danger: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
+  /** Where I take the ball: one big, the other ways small. */
+  private readonly marks: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>[];
   private readonly targetMesh: THREE.Mesh;
   private layers: Layers | null = null;
 
@@ -106,16 +117,17 @@ export class Overlay {
       uniforms: {
         ...common(this.farZones), c: { value: new THREE.Vector2() }, r: { value: new THREE.Vector2(1, 1) }, spin: { value: 0 }, foes: { value: 0 },
         box: { value: new THREE.Vector4(-5, -10, 5, 0) }, serve: { value: 0 },
-        col: color(COLORS.target), ink: color(COLORS.ink), white: color(COLORS.white, 1.2), dark: color(COLORS.dark, 1), bad: color(COLORS.out, 1.3),
+        col: color(COLORS.target), ink: color(COLORS.ink), white: color(COLORS.white, 1.2), dark: color(COLORS.dark, 1), bad: color(COLORS.out, 1.3), open: color(COLORS.open, 1.2),
       },
       fragmentShader: /* glsl */ `
         ${COMMON}
-        uniform vec2 c, r; uniform vec4 box; uniform float spin, foes, serve; uniform vec3 col, ink, white, dark, bad;
+        uniform vec2 c, r; uniform vec4 box; uniform float spin, foes, serve; uniform vec3 col, ink, white, dark, bad, open;
         void main() {
           vec4 o = vec4(0.0);
           float onCourt = step(abs(vP.x), 5.0) * step(-10.0, vP.y);
           if (foes > 0.0) {
-            // Bright floor is open. What they reach is shaded and hatched, one direction per player.
+            // What they play with ease is shaded and hatched, one direction per player. Where they
+            // hardly get to the ball, the floor lights up.
             vec4 z = zone(vec2(vP.x / 10.0 + 0.5, -vP.y / 10.0));
             float w = length(fwidth(vP)) * 0.75;
             float a = smoothstep(-w, w, z.x);
@@ -124,6 +136,7 @@ export class Overlay {
             over(o, dark, max(a, b) * 0.3 * onCourt * foes);
             over(o, white, max(a * stripes(vP.x + vP.y, 0.5, 0.1), b * stripes(vP.x - vP.y, 0.5, 0.1)) * 0.3 * onCourt * foes);
             over(o, white, edge * 0.62 * onCourt * foes);
+            over(o, open, hole(z) * 0.36 * onCourt * foes);
           }
           if (serve > 0.0) {
             vec2 lo = vP - box.xy; vec2 hi = box.zw - vP;
@@ -159,12 +172,12 @@ export class Overlay {
     this.near = new THREE.ShaderMaterial({
       ...base,
       uniforms: {
-        ...common(this.nearZones), me: { value: new THREE.Vector2() }, goal: { value: new THREE.Vector2() }, pa: { value: new THREE.Vector2() },
+        ...common(this.nearZones), me: { value: new THREE.Vector2() }, goal: { value: new THREE.Vector2() },
         mine: color(COLORS.mine), mineFill: color(COLORS.mineFill, 1), partner: color(COLORS.white), gap: color(COLORS.dark),
       },
       fragmentShader: /* glsl */ `
         ${COMMON}
-        uniform vec2 me, goal, pa; uniform vec3 mine, mineFill, partner, gap;
+        uniform vec2 me, goal; uniform vec3 mine, mineFill, partner, gap;
         float ringAt(vec2 c, float r, float t) { float d = abs(length(vP - c) - r); float w = fwidth(d) + 1e-4; return 1.0 - smoothstep(t - w, t + w, d); }
         void main() {
           vec4 z = zone(vec2(vP.x / 10.0 + 0.5, vP.y / 10.0));
@@ -175,12 +188,8 @@ export class Overlay {
           float ringB = (1.0 - smoothstep(line * 0.4 - w, line * 0.4 + w, abs(z.y))) * (1.0 - inA * 0.55);
           // My zone is a plain tint, my partner's is hatched: readable without colour.
           float hatchB = inB * stripes(vP.x + vP.y, 0.42, 0.24);
-          // The gap: between us, out of reach for both.
-          float lo = min(me.x, pa.x); float hi = max(me.x, pa.x);
-          float between = smoothstep(lo, lo + 0.3, vP.x) * (1.0 - smoothstep(hi - 0.3, hi, vP.x));
-          float deep = max(me.y, pa.y) + 2.5;
-          float hole = (1.0 - inA) * (1.0 - inB) * between * (1.0 - smoothstep(deep, deep + 0.1, vP.y)) * stripes(vP.x - vP.y, 0.3, 0.42);
-          vec4 o = vec4(gap, hole * 0.75);
+          // The gap: neither of us gets there well.
+          vec4 o = vec4(gap, hole(z) * stripes(vP.x - vP.y, 0.3, 0.42) * 0.75);
           over(o, mineFill, inA * fill * 0.5);
           over(o, partner, max(inB * fill * 0.25, hatchB * 0.45));
           over(o, partner, ringB * 0.9);
@@ -203,8 +212,8 @@ export class Overlay {
         }`,
     });
     floor(10, 0.05, 10, 0.02, this.near, 2);
-    // Somebody can take the ball out of the air here.
-    this.cut = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({
+    // They can put the ball away here.
+    this.danger = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, depthTest: false,
       uniforms: { show: { value: 0 }, white: color(COLORS.white), dark: color(COLORS.dark, 1) },
       vertexShader: /* glsl */ `varying vec2 vQ; void main() { vQ = uv * 2.0 - 1.0; vec4 p = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0); p.xy += position.xy * 0.95; gl_Position = projectionMatrix * p; }`,
@@ -220,9 +229,31 @@ export class Overlay {
           #include <colorspace_fragment>
         }`,
     }));
-    this.cut.renderOrder = 10;
-    this.cut.frustumCulled = false;
-    this.group.add(this.cut);
+    this.danger.renderOrder = 10;
+    this.danger.frustumCulled = false;
+    this.group.add(this.danger);
+    this.marks = Array.from({ length: MARKS }, (_, i) => {
+      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({
+        transparent: true, depthWrite: false, depthTest: false,
+        uniforms: { show: { value: 0 }, size: { value: i ? 0.34 : 0.62 }, white: color(i ? COLORS.white : COLORS.mine, 1.3), dark: color(COLORS.dark, 1), open: { value: i ? 0 : 1 } },
+        vertexShader: /* glsl */ `uniform float size; varying vec2 vQ; void main() { vQ = uv * 2.0 - 1.0; vec4 p = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0); p.xy += position.xy * size; gl_Position = projectionMatrix * p; }`,
+        // Mine is a ring that the ball flies into, the other ways are dots.
+        fragmentShader: /* glsl */ `uniform float show, open; uniform vec3 white, dark; varying vec2 vQ;
+          void main() {
+            float r = length(vQ); float w = fwidth(r) + 1e-4;
+            float ring = 1.0 - smoothstep(0.13 - w, 0.13 + w, abs(r - 0.62));
+            float dot0 = 1.0 - smoothstep(0.5 - w, 0.5 + w, r);
+            float a = mix(dot0, ring, open);
+            float halo = mix(1.0 - smoothstep(0.8 - w, 0.8 + w, r), 1.0 - smoothstep(0.26 - w, 0.26 + w, abs(r - 0.62)), open);
+            gl_FragColor = vec4(mix(dark, white, a), max(a, halo * 0.8) * show);
+            #include <colorspace_fragment>
+          }`,
+      }));
+      mesh.renderOrder = 10;
+      mesh.frustumCulled = false;
+      this.group.add(mesh);
+      return mesh;
+    });
     for (const [r, o] of [[this.drop, 4], [this.come, 8], [this.rival, 8], [this.after, 9], [this.path, 9]] as const) {
       r.mesh.renderOrder = o;
       this.group.add(r.mesh);
@@ -259,7 +290,6 @@ export class Overlay {
     this.near.uniforms.show!.value = show;
     v2(this.near, 'me').set(l.me.x, -l.me.y);
     v2(this.near, 'goal').set(l.goal.x, -l.goal.y);
-    v2(this.near, 'pa').set(l.mate.x, -l.mate.y);
     const e = l.ellipse;
     this.targetMesh.visible = e !== null;
     this.far.uniforms.foes!.value = l.foes ? 1 : 0;
@@ -287,7 +317,7 @@ export class Overlay {
     this.come.mesh.visible = l.incoming !== null;
     if (l.incoming) {
       this.come.set(along(l.incoming, l.come[0], l.come[1], 32), eye, 0.09);
-      this.come.mesh.material.uniforms.opacity!.value = show * 0.6;
+      this.come.mesh.material.uniforms.opacity!.value = show * 0.7;
     }
     const o = l.other ?? null;
     this.rival.mesh.visible = o !== null;
@@ -300,11 +330,18 @@ export class Overlay {
       this.rings[1]!.position.set(o.spot.x, 0.03, -o.spot.y);
       for (const r of this.rings) r.material.opacity = show;
     }
-    this.cut.visible = l.cut !== null;
-    if (l.cut) {
-      this.cut.position.set(l.cut.x, l.cut.z, -l.cut.y);
-      this.cut.material.uniforms.show!.value = Math.max(0, show - 0.4) * 1.66;
+    this.danger.visible = l.danger !== null;
+    if (l.danger) {
+      this.danger.position.set(l.danger.x, l.danger.z, -l.danger.y);
+      this.danger.material.uniforms.show!.value = Math.max(0, show - 0.4) * 1.66;
     }
+    this.marks.forEach((m, i) => {
+      const c = i ? l.others[i - 1] : l.contact;
+      m.visible = c !== undefined && c !== null;
+      if (!c) return;
+      m.position.set(c.x, c.z, -c.y);
+      m.material.uniforms.show!.value = show * (i ? 0.75 : 1);
+    });
   }
 }
 

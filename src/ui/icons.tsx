@@ -12,3 +12,7 @@ export const Flat = icon('M6 3h12v18H6zM6 12h12M6 7h12M6 17h12M12 7v10');
 /** The court in perspective. */
 export const Deep = icon('M8 5h8l5 14H3zM5.4 12h13.2');
 export const Whistle = icon('M3 9h11l7-3v5h-4a6 6 0 1 1-11-2M9 6V3');
+/** The court through my own eyes. */
+export const Eye = icon('M2 12c5-7 15-7 20 0-5 7-15 7-20 0zM12 9.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5z');
+/** Points that go by quickly. */
+export const Forward = icon('M4 6l7 6-7 6zM13 6l7 6-7 6z');

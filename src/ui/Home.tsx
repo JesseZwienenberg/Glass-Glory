@@ -1,9 +1,11 @@
+import { useState } from 'preact/hooks';
 import { goSheet, resume, saved, settingsOpen } from '../app/state.ts';
 import { scoreText } from '../sim/score.ts';
 import { Menu } from './icons.tsx';
 
 export function Home() {
   const m = saved.value;
+  const [sure, setSure] = useState(false);
   const s = m?.save.state.score;
   const over = s?.winner !== null && s?.winner !== undefined;
   const now = s ? [scoreText(s), over ? '' : `${s.games[0]}-${s.games[1]}`].filter(Boolean).join(' ') : '';
@@ -18,7 +20,10 @@ export function Home() {
             <small>{m.title}, {now}</small>
           </button>
         )}
-        <button type="button" class={m ? 'quiet' : 'play'} onClick={goSheet}>{m ? 'New match' : 'Play a match'}</button>
+        {/* A running match is only replaced after a second tap. */}
+        <button type="button" class={m ? 'quiet' : 'play'} onClick={() => (m && !over && !sure ? setSure(true) : goSheet())}>
+          {!m ? 'Play a match' : sure ? 'Leave the running match behind?' : 'New match'}
+        </button>
       </div>
     </div>
   );

@@ -34,10 +34,20 @@ One line each: what was chosen, and why.
 - **Time stops 0.45 s before you could hit the ball at the earliest**: late enough to see where it goes, early enough that every way to take it is still open.
 - **How you take the ball is a separate row** (volley, bounce, off the glass): in padel that is half of the decision, and it keeps the list of shots short.
 - **The default choice is the most comfortable contact with the plainest shot, deep through the middle**: two taps for a routine ball, and it never gives away what is best.
-- **An opponent who can reach the ball early is named on court**, but no win chances are shown while you play: you should read the court, not a number.
+- **A warning only when they get an easy ball before the bounce** (about one choice in five), and no win chances while you play: a warning that is always there is not read, and you should read the court, not a number.
 - **A mistake needs a loss of at least 12% of the point, twice the uncertainty**, compared on runs that were not used to find the best option: otherwise luck in the search would accuse people.
 - **Luck uses your own choice as the yardstick**: the difference between what a choice was worth and what came out of it, so good luck never counts as good play.
 - **Saves hold a seed and a list of choices, not positions.** If the engine has changed since, only the point you were in starts again.
 - **Mirrors show the court and the players only**: no crowd and no mirrors in mirrors, which made the best picture eight times lighter.
-- **No compressor on the sound**: it swallowed the crack of the racket. A soft clip catches the peaks.
+- **No compressor on the sound**: it swallowed the crack of the racket. A limiter that only touches the highest peaks catches pile-ups.
+- **Hits are ringing tones that die fast, not filtered noise**: hundreds of recordings of real padel hits show exactly that, and noise is what made the first version sound like hiss.
+- **The hall murmurs with synthesised voices and hushes during a rally**: a constant sound under everything tires the ears on a phone.
+- **The umpire is the phone's own English voice**: a voice made with Web Audio would sound like a robot. Without such a voice there is no umpire.
+- **Music only between matches**: during a match you listen to the ball.
 - **On a wide screen the game stays an upright column**: it is made for one hand, and a second layout would get half the care.
+- **The zones show comfort, not reach**: almost every ball can be reached somewhere, so "can they get there" says nothing. "Do they play it with ease" predicts what comes back.
+- **One dial for power instead of safe, normal and bold**: Jesse asked to choose the power. It is what risk already did (faster, lower, wilder), but now you see the speed, the target and their zones change while you slide. For a lob it is the height.
+- **Three views while time stands still**, from behind, from above and through your own eyes: aiming and choosing where to run ask for different views. Through your own eyes a finger moves the target slower, because one pixel up is metres away.
+- **The game says whose ball it is and which points it plays for you**: watching your own player move by itself was confusing.
+- **A second try starts from the better choice**: that is what you want to feel; your own idea is one tap away.
+- **The montage prefers something new**: a line about the same subject loses half its weight each time, and points the game played for you are never held against you.

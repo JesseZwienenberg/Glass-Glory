@@ -18,10 +18,10 @@ interface StyleSpec {
 
 /** The characters you meet on court. Each one is strong somewhere and beatable somewhere else. */
 export const STYLE_SPECS: Record<Style, StyleSpec> = {
-  allRounder: { attributes: {}, talent: 0.4, taste: {}, bold: 0, rush: 0, netDepth: 3.2 },
+  allRounder: { attributes: {}, talent: 1.0, taste: {}, bold: 0, rush: 0, netDepth: 3.2 },
   wall: {
     attributes: { glass: 16, stamina: 10, composure: 7, lob: 6, smash: -16, overhead: -9, net: -10, speed: -6 },
-    talent: 0.1,
+    talent: -0.1,
     taste: { lob: 0.03, smash: -0.04, kick: -0.04, drop: -0.03 },
     bold: -0.01,
     rush: -0.015,
@@ -29,7 +29,7 @@ export const STYLE_SPECS: Record<Style, StyleSpec> = {
   },
   netHunter: {
     attributes: { net: 16, overhead: 8, anticipation: 5, speed: 3, glass: -16, lob: -6, ground: -6 },
-    talent: 1.6,
+    talent: 2.3,
     taste: { volley: 0.03, chiquita: 0.03, bandeja: 0.02 },
     bold: 0.01,
     rush: 0.04,
@@ -37,7 +37,7 @@ export const STYLE_SPECS: Record<Style, StyleSpec> = {
   },
   lobber: {
     attributes: { lob: 18, touch: 6, composure: 6, glass: 4, smash: -14, ground: -10, speed: -4 },
-    talent: -0.4,
+    talent: -0.8,
     taste: { lob: 0.045, smash: -0.03 },
     bold: -0.01,
     rush: -0.02,
@@ -45,7 +45,7 @@ export const STYLE_SPECS: Record<Style, StyleSpec> = {
   },
   bomber: {
     attributes: { smash: 22, ground: 8, serve: 4, glass: -12, touch: -10, composure: -6, speed: -4 },
-    talent: 3.4,
+    talent: 3.8,
     taste: { smash: 0.06, kick: 0.05, ground: 0.02, chiquita: -0.03 },
     bold: 0.03,
     rush: 0.02,
@@ -53,7 +53,7 @@ export const STYLE_SPECS: Record<Style, StyleSpec> = {
   },
   exTennis: {
     attributes: { ground: 18, serve: 10, speed: 4, smash: 4, glass: -22, lob: -6, touch: -6 },
-    talent: 2.6,
+    talent: 2.9,
     taste: { ground: 0.05, bajada: 0.02, lob: -0.04, bandeja: -0.02 },
     bold: 0.01,
     rush: 0.06,
@@ -61,7 +61,7 @@ export const STYLE_SPECS: Record<Style, StyleSpec> = {
   },
   counterpuncher: {
     attributes: { speed: 14, anticipation: 10, glass: 5, smash: -14, net: -8, serve: -8, overhead: -6 },
-    talent: 0.2,
+    talent: 0.4,
     taste: { block: 0.02, chiquita: 0.03, smash: -0.02 },
     bold: -0.01,
     rush: -0.01,
@@ -69,7 +69,7 @@ export const STYLE_SPECS: Record<Style, StyleSpec> = {
   },
   magician: {
     attributes: { touch: 20, overhead: 10, lob: 5, net: 3, stamina: -12, composure: -6, speed: -5, ground: -5 },
-    talent: 1.7,
+    talent: 1.9,
     taste: { drop: 0.035, vibora: 0.03, chiquita: 0.025 },
     bold: 0.01,
     rush: 0,
@@ -79,6 +79,10 @@ export const STYLE_SPECS: Record<Style, StyleSpec> = {
 
 /** The average attribute of somebody with this rating. */
 export const attributeLevel = (rating: number): number => 76.7 - 4.9 * rating;
+
+/** The other way around: the level that belongs to these attributes, whatever the rating says. */
+export const levelOf = (attributes: Attributes, style: Style): number =>
+  (76.7 + STYLE_SPECS[style].talent - ATTRIBUTES.reduce((s, k) => s + attributes[k], 0) / ATTRIBUTES.length) / 4.9;
 
 /** 0 for a beginner, 1 for the best in the country. */
 export const wisdomOf = (rating: number): number => Math.max(0, Math.min(1, (8.6 - rating) / 7.6));
@@ -135,7 +139,7 @@ export function plainPlayer(id: string, rating: number, side: Side = 'left'): Si
 
 /** The way a player thinks follows from level and style. */
 export function mindOf(p: SimPlayer): Mind {
-  const w = wisdomOf(p.rating);
+  const w = wisdomOf(p.level ?? p.rating);
   const spec = STYLE_SPECS[p.style];
   const raw = 1 - w;
   const taste: Partial<Record<Shot, number>> = { ...spec.taste };
