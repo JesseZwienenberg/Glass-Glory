@@ -61,3 +61,8 @@ One line each: what was chosen, and why.
 - **People remember what they said**, line by line, and get tired of a subject: the team is on screen every week for eight years.
 - **The floor answers one question at a time**: with both reach zones, hatching and outlines of all four players nobody could read it. While you aim you only see where they are open, while you place yourself only where you are.
 - **Reach is shown by what is left open, not as a zone of my own**: the spec asks for the area I can reach. The same area is what the red light leaves dark, and "open" is what you act on.
+- **The offline copy is our own script of a hundred lines**, no library: it only has to keep one complete version, and the build knows all files.
+- **A new version loads by itself, but only on the front page**: nobody has to know what an update is, and nobody loses a rally to one.
+- **Every file is checked against its hash before a version is used**: GitHub Pages can hand out old and new files next to each other just after a release.
+- **A save file is refused as a whole when one save in it is bad**: half a backup that looks fine is worse than a clear no.
+- **A source of players answers at once and never reaches for a server itself**: the career stays playable without a connection, and stays the same when it is repeated.

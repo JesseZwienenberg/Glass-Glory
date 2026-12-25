@@ -21,6 +21,8 @@ npm run train      # refits what the AI expects from each shot, after a change t
 
 - `src/sim`: the rally engine, without any graphics. Start with [docs/ENGINE.md](docs/ENGINE.md).
 - `src/match`, `src/view`, `src/ui`, `src/app`, `src/audio`: the match you play. Start with [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+- `src/save`, `src/offline`: the three careers, saves as a file, playing without a connection ([docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)).
+- `src/players`: where people come from, and how real ones can be added later ([docs/REAL_PLAYERS.md](docs/REAL_PLAYERS.md)).
 - `src/team`, `src/career`: the squad and the years around it ([docs/TEAM.md](docs/TEAM.md), [docs/CAREER.md](docs/CAREER.md)).
 - `tools`: calibration and training, run directly by Node.
 - `tests`: unit tests for the engine, the match, the team, the career and the site.
