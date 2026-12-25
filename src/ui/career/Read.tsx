@@ -5,10 +5,10 @@ import type { Page as Sheet } from '../../career/desk.ts';
 import type { DayReport } from '../../career/day.ts';
 import type { RoundReport } from '../../career/tournament.ts';
 import type { Proof, WeekReport } from '../../career/training.ts';
-import { mySquad } from '../../career/clubs.ts';
+import { clubOf, mySquad } from '../../career/clubs.ts';
 import { callNames, firstName } from '../../career/people.ts';
 import { ROUND_NAMES } from '../../career/content/tournaments.ts';
-import { Changes, Meter, Page, RatingCard, Top } from './parts.tsx';
+import { Changes, Meter, Page, RatingCard, Top, useMe } from './parts.tsx';
 import { SKILL_LABELS } from '../../content/skills.ts';
 import { STYLE_TEXT } from '../../data/shots.ts';
 import { notesOn } from '../../team/scouting.ts';
@@ -33,6 +33,7 @@ export function Read({ page }: { page: Sheet }) {
         </Page>
       );
     case 'talk':
+      if (page.next) return <Welcome c={c} line={page.line} next={page.next} />;
       return <Page top={top(page.title)} base={go('Go on')}><div class="told"><p class="line">{page.line}</p></div></Page>;
     case 'special':
       return (
@@ -48,6 +49,17 @@ export function Read({ page }: { page: Sheet }) {
     case 'day':
       return <Page top={top(`Against ${page.them}`, false)} base={go(c.calendar.week === 5 ? 'To the last week' : 'Next week')}><Day report={page.report} names={page.names} first={c.calendar.week === 1} /></Page>;
   }
+}
+
+/** The start of a career, after the trial evening. */
+function Welcome({ c, line, next }: { c: Career; line: string; next: string }) {
+  useMe(c, 0.6);
+  return (
+    <Page open top={<Top title="You are in" sub={clubOf(c).squad.name} />} base={<button type="button" class="play" onClick={turnPage}>To the first week</button>}>
+      <div class="hole" />
+      <div class="over-court"><p class="line">{line}</p><p class="line">{next}</p></div>
+    </Page>
+  );
 }
 
 const Verdict = ({ won, sets }: { won: boolean; sets: readonly (readonly [number, number])[] }) => (

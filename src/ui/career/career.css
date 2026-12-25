@@ -21,6 +21,9 @@
 .career.open > .strip p { color: var(--text); }
 .strip > div { flex: 1; min-width: 0; }
 .strip h1 { display: -webkit-box; overflow: hidden; font-size: 27px; font-weight: 800; line-height: 1; text-wrap: balance; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.strip .ask-button { width: 44px; margin-right: -8px; }
+/* A long name of a cup still fits next to three buttons. */
+@media (max-width: 380px) { .strip h1 { font-size: 23px; } }
 .strip p { margin-top: 2px; color: var(--soft); font-size: 16px; line-height: 1.1; }
 
 .career h2 { padding-top: 8px; font-size: 22px; font-weight: 800; line-height: 1.1; }
@@ -367,3 +370,17 @@ button.pair { width: 100%; min-height: 44px; padding: 0; background: none; }
   .tile b { margin: 2px 0 3px; font-size: 20px; }
   .about-plan { min-height: 70px; font-size: 17px; }
 }
+
+/* --- The explanation of a screen ---------------------------------------------------------------- */
+
+.help { display: grid; gap: 14px; }
+.help li { display: flex; gap: 12px; }
+.help strong { display: block; font-size: 20px; font-weight: 800; line-height: 1.1; }
+.help p { margin-top: 2px; font-size: 18px; line-height: 1.22; }
+/* The marks as they lie on the court. */
+.sign { flex: none; width: 34px; height: 34px; background: #1452d8; }
+.sign.ring { background: radial-gradient(circle closest-side, rgb(255 225 77 / 0.35) 66%, #ffe14d 68% 82%, transparent 84%), #1452d8; }
+.sign.out { background: repeating-linear-gradient(45deg, #ff4a2a 0 4px, #1452d8 4px 8px); }
+.sign.open { background: radial-gradient(circle closest-side, #3dffa2 30%, transparent), #1452d8; }
+.sign.weak { background: radial-gradient(circle closest-side, #ff2d3f 30%, transparent), #1452d8; }
+.sign.run { background: linear-gradient(90deg, transparent 12%, #ff6a3d 12% 88%, transparent 88%) center / 100% 5px no-repeat, #1452d8; }

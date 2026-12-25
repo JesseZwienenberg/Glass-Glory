@@ -23,6 +23,10 @@ import { chemistryWords, legsWords, nth, rated, whenWords } from './words.ts';
 /** Rows of four: body and head, at the net, at the back. */
 const PLAN: readonly Session[] = ['legs', 'endurance', 'reading', 'nerves', 'volley', 'overhead', 'smash', 'touch', 'glass', 'lob', 'drive', 'serve'];
 
+/** What somebody new can do with a week already: the line-up shows why you would scout, and a match why you would practise. */
+export const inReach = (c: Career): { canScout: boolean; canPractise: boolean } =>
+  ({ canScout: !c.desk?.first || c.calendar.count > 0, canPractise: !c.desk?.first || c.calendar.count > 1 });
+
 /** Last week's plan again, as long as that is still possible. */
 function usualPlan(c: Career): WeekPlan {
   const p = c.desk?.plan;
@@ -40,6 +44,8 @@ export function Week({ c }: { c: Career }) {
   const them = opponentOf(c);
   const cup = tournamentOf(c);
   const news = c.desk?.news ?? [];
+  const first = !!c.desk?.first;
+  const { canScout, canPractise } = inReach(c);
 
   useMe(c, 0);
 
@@ -65,7 +71,7 @@ export function Week({ c }: { c: Career }) {
   const chosen = (k: WeekPlan['kind']): boolean => plan.kind === k;
 
   return (
-    <Page open top={<Top title={clubOf(c).squad.name} sub={whenWords(c)} back={leaveCareer} label="Front page" />}
+    <Page open top={<Top title={clubOf(c).squad.name} sub={whenWords(c)} back={leaveCareer} label="Front page" help="week" />}
       base={<><button type="button" class="play" onClick={() => spend(plan)}>{about.button}</button><TabBar /></>}>
       <div class="hole" />
       <div class="week">
@@ -83,7 +89,10 @@ export function Week({ c }: { c: Career }) {
           </button>
         )}
         {event && <button type="button" class="strip-button event" onClick={() => setOpen('event')}><span><strong>{event.title}</strong><small>Something for you to decide</small></span><Next /></button>}
-        <Hint id="week">One thing a week. Green is what you would learn. Tired legs learn less and play worse.</Hint>
+        {/* Somebody new gets one more thing to choose from every week. */}
+        <Hint id="week" />
+        {first && canScout && <Hint id="scout" />}
+        {first && canPractise && <Hint id="together" />}
         <div class="tiles" role="group" aria-label="Train">
           {PLAN.map((s) => {
             const [k, by] = gainsOf(c, SESSION_SPECS[s].trains)[0]!;
@@ -97,8 +106,8 @@ export function Week({ c }: { c: Career }) {
         </div>
         <div class="ways others" role="group" aria-label="Or something else">
           <button type="button" aria-pressed={chosen('rest')} onClick={() => setPlan({ kind: 'rest' })}>Rest</button>
-          <button type="button" aria-pressed={chosen('scout')} onClick={() => setPlan({ kind: 'scout' })}>Scout</button>
-          <button type="button" aria-pressed={chosen('practise')} onClick={() => setOpen('mates')}>Together</button>
+          {canScout && <button type="button" aria-pressed={chosen('scout')} onClick={() => setPlan({ kind: 'scout' })}>Scout</button>}
+          {canPractise && <button type="button" aria-pressed={chosen('practise')} onClick={() => setOpen('mates')}>Together</button>}
           {special && <button type="button" class="offer" aria-pressed={chosen('special')} onClick={() => setPlan({ kind: 'special' })}>Offer</button>}
         </div>
         <div class="about-plan">

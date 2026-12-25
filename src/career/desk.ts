@@ -20,8 +20,8 @@ export type Page =
   | { kind: 'day'; report: DayReport; them: string; names: Record<string, string> }
   | { kind: 'round'; report: RoundReport }
   | { kind: 'special'; mine: OwnResult; line: string; changes: Change[] }
-  /** What a team-mate with an offer from elsewhere decided. */
-  | { kind: 'talk'; title: string; line: string };
+  /** Somebody has something to say. With `next` it is the welcome after the trial, with me on court. */
+  | { kind: 'talk'; title: string; line: string; next?: string };
 
 export interface Desk {
   page?: Page;
@@ -40,5 +40,7 @@ export interface Desk {
   plan?: WeekPlan;
   /** How far the player is in the break: read how it went, turned down the offers. */
   read?: boolean;
+  /** The first career of somebody new: parts of the week are introduced one by one. */
+  first?: boolean;
   staying?: boolean;
 }

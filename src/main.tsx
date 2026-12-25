@@ -3,7 +3,7 @@ import { effect } from '@preact/signals';
 import './ui/style.css';
 import './ui/career/career.css';
 import { change, isCalm, loadSettings, settings } from './app/settings.ts';
-import { attract, begin, fresh, judgements, loadMatch, lookAgain, play, screen, setDirector, settingsOpen } from './app/state.ts';
+import { attract, begin, fresh, helpOpen, judgements, loadMatch, lookAgain, play, screen, setDirector, settingsOpen } from './app/state.ts';
 import { book, loadBook } from './app/book.ts';
 import { task } from './app/puzzles.ts';
 import { career, goCareer, loadSlots, lookAtCareer } from './app/career.ts';
@@ -15,6 +15,7 @@ import { callFor } from './match/call.ts';
 import { CareerScreen } from './ui/career/Career.tsx';
 import { Create } from './ui/career/Create.tsx';
 import { Slots } from './ui/career/Slots.tsx';
+import { Help } from './ui/Help.tsx';
 import { Home } from './ui/Home.tsx';
 import { Puzzles } from './ui/Puzzles.tsx';
 import { MatchScreen } from './ui/Match.tsx';
@@ -38,6 +39,7 @@ function App() {
         {s === 'puzzles' && <Puzzles />}
       </main>
       {settingsOpen.value && <Settings />}
+      {helpOpen.value && <Help />}
     </>
   );
 }

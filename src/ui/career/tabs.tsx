@@ -19,8 +19,8 @@ export function Team({ c }: { c: Career }) {
   const squad = mySquad(c);
   const club = clubOf(c);
   return (
-    <Page top={<Top title={squad.name} sub={`${SPIRIT_SPECS[club.spirit].label}, ${divisionName(club.division)}`} back={leaveCareer} label="Front page" />} base={<TabBar />}>
-      <Hint id="team">A lower rating is a stronger player. The bar shows how well you know each other.</Hint>
+    <Page top={<Top title={squad.name} sub={`${SPIRIT_SPECS[club.spirit].label}, ${divisionName(club.division)}`} back={leaveCareer} label="Front page" help="team" />} base={<TabBar />}>
+      <Hint id="team" />
       <ul class="people">
         {strongest(squad, 9).map((m) => {
           const me = m.player.id === ME;
@@ -71,7 +71,7 @@ export function League({ c }: { c: Career }) {
   const rivals = rivalCards(c);
   const mine = c.pool.rounds.map((r) => r.find((t) => t.home === c.club || t.away === c.club)).filter((t) => t !== undefined);
   return (
-    <Page top={<Top title={divisionName(division)} sub={whenWords(c)} back={leaveCareer} label="Front page" />} base={<TabBar />}>
+    <Page top={<Top title={divisionName(division)} sub={whenWords(c)} back={leaveCareer} label="Front page" help="league" />} base={<TabBar />}>
       <Table c={c} open={setClub} />
       <h2>Our match days</h2>
       <ol class="days">
@@ -144,7 +144,7 @@ export function Me({ c }: { c: Career }) {
   const recent = [...c.matches].reverse().slice(0, all ? 60 : 5);
   const last = c.seasons.at(-1);
   return (
-    <Page top={<Top title={player.name} sub={`${STYLE_TEXT[player.style].name}, ${player.side} side`} back={leaveCareer} label="Front page" />} base={<TabBar />}>
+    <Page top={<Top title={player.name} sub={`${STYLE_TEXT[player.style].name}, ${player.side} side`} back={leaveCareer} label="Front page" help="me" />} base={<TabBar />}>
       <div class="figures3">
         <div><strong>{rated(player.rating)}</strong><span>Rating</span></div>
         <div><strong>{won}–{c.matches.length - won}</strong><span>Won and lost</span></div>

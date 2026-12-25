@@ -70,6 +70,15 @@ export const RIVALS: Rivals[] = [
   },
 ];
 
+/** Whoever is new plays them first. */
+export const TRIAL_PAIR: Rivals = {
+  id: 'trial', title: 'The trial evening', line: 'Cor and Hennie: 131 years between them, one new hip and one egg cake.', chemistry: 0.8,
+  players: [
+    { id: 'trial-cor', name: 'Cor', rating: 9.4, side: 'left', style: 'bomber', body: body({ height: 1.98, girth: 1.3, shoulders: 1.12, belly: 1, hair: 'bald', skin: '#e8bb9a', headband: '#ff5a36', racketFace: '#e6f23c', stoop: 0.1, stance: 1.3 }) },
+    { id: 'trial-hennie', name: 'Hennie', rating: 9.4, side: 'right', style: 'lobber', body: body({ height: 1.72, girth: 1.14, shoulders: 0.88, belly: 0.5, hair: 'curls', hairColor: '#d6d6d6', skin: '#f0c7a8', skirt: true, racketFace: '#ff9ac1', stoop: 0.09, stance: 0.95 }) },
+  ],
+};
+
 /** The people of the story, see `src/content/rivals.ts`. */
 const STORY: [string, Body][] = [
   ['rival-merel', body({ height: 1.85, girth: 0.86, shoulders: 0.88, hair: 'ponytail', hairColor: '#a34b22', skin: '#f0c7a8', racketFace: '#7fd4c1', stoop: 0.04, stance: 1.15 })],
@@ -81,7 +90,7 @@ const STORY: [string, Body][] = [
   ['rival-mirror', { ...YOU, racketFace: '#59e0ff', headband: '#10131b' }],
 ];
 
-const KNOWN = new Map<string, Body>([['you', YOU], ...STORY, ...[PARTNER, ...RIVALS.flatMap((r) => r.players)].map((p) => [p.id, p.body] as const)]);
+const KNOWN = new Map<string, Body>([['you', YOU], ...STORY, ...[PARTNER, ...TRIAL_PAIR.players, ...RIVALS.flatMap((r) => r.players)].map((p) => [p.id, p.body] as const)]);
 
 const SKINS = ['#f0c7a8', '#e3b291', '#d99f78', '#c98d66', '#a86f49', '#8a5638', '#6b4230'];
 const HAIRS = ['#1d1512', '#3b2417', '#6b4a2c', '#8a6a48', '#c9975a', '#e3bd6d', '#a34b22', '#9a9a9a'];

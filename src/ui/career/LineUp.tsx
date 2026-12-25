@@ -53,14 +53,14 @@ export function LineUp({ c }: { c: Career }) {
   const bench = benchOf(day, l);
 
   return (
-    <Page top={<Top title={them.squad.name} sub={whenWords(c)} back={leaveCareer} label="Front page" />}
+    <Page top={<Top title={them.squad.name} sub={whenWords(c)} back={leaveCareer} label="Front page" help="lineup" />}
       base={<>
         {picked && <Picked m={memberOf(day.us, picked)} name={nameOf(picked)} wants={day.requests.filter((r) => r.from === picked).map((r) => r.line)} more={() => { setPerson(picked); setPicked(null); }} />}
         <button type="button" class="play" onClick={() => confirm(l)}>This is the team</button>
       </>}>
       <p class="weather"><b>{forecast.title}.</b> {forecast.notes[0]!.line}</p>
       {reminders.map((r) => <p class="hint" key={r}>{r}</p>)}
-      <Hint id="lineup">Tap one of ours, then another, and they change places. Match 1 is against their best pair.</Hint>
+      <Hint id="lineup" />
       {first && (
         <button type="button" class="voice" onClick={() => setOpen('team')}>
           {asks.has(first.from) && <i class="asks" aria-hidden="true">!</i>}<span><b>{nameOf(first.from)}:</b> “{first.line}”</span><Next />
