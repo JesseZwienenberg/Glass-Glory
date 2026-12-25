@@ -57,7 +57,7 @@ export const LINES = {
   },
 
   benched: {
-    any: ['So I am watching today. Fine. Which court has the heater?', 'Not in the team? I will keep the score, then.'],
+    any: ['I will hold the jackets.', 'Fine. Somebody has to shout "out".', 'My turn to watch? Then I am bringing a chair with a back.', 'So I am watching today. Fine. Which court has the heater?', 'Not in the team? I will keep the score, then.'],
     calm: ['I will bring the water.', 'No problem. I like watching too.'],
     fiery: ['On the bench? Me? Say that again slowly.', 'Fine. FINE. I am fine.'],
     joker: ['Excellent. I will play a deep role at the bar.', 'Then I will take charge of the bitterballen.'],
@@ -68,7 +68,7 @@ export const LINES = {
     ambitious: ['Nobody ever got better on a bench.', 'I will remember this when the phone rings.'],
   },
   benchedAgain: {
-    any: ['Again? I am starting to know that bench quite well.', 'Another week of clapping, then.'],
+    any: ['I could draw that bench from memory.', 'Shall I just leave my racket at home next week?', 'Again? I am starting to know that bench quite well.', 'Another week of clapping, then.'],
     calm: ['That is a few times in a row now. I did notice.'],
     fiery: ['Again! I might as well come in my slippers!'],
     joker: ['They have named a bar stool after me. It is not funny any more.'],
@@ -78,7 +78,7 @@ export const LINES = {
     ambitious: ['One more week like this and I start answering messages from other clubs.'],
   },
   wrongSide: {
-    any: ['On the {side}? I will need a map.', 'I do not really play on the {side}. Everything comes from the wrong way.'],
+    any: ['The {side}? Then my best shot stays in the bag.', 'I will do the {side}, but do not film it.', 'On the {side}? I will need a map.', 'I do not really play on the {side}. Everything comes from the wrong way.'],
     calm: ['The {side} is not my side, but we will manage.'],
     fiery: ['The {side}?! Why not put me in goal?'],
     joker: ['On the {side}? I will bring a compass.'],
@@ -87,7 +87,7 @@ export const LINES = {
     worrier: ['The {side} has a different corner. I do not trust that corner.'],
   },
   favourite: {
-    any: ['With {partner}? Now we are talking.', 'Good. I know exactly where to stand with {partner}.'],
+    any: ['I asked for {partner}, I got {partner}. No excuses today.', 'With {partner}? Now we are talking.', 'Good. I know exactly where to stand with {partner}.'],
     calm: ['Nice and quiet with {partner}. Just how I like it.'],
     joker: ['Me and {partner} again! Poor opponents. Poor umpire. Poor bar.'],
     proud: ['Finally somebody on my level: I like playing with {partner}.'],
@@ -95,7 +95,7 @@ export const LINES = {
     worrier: ['Oh, good. I sleep better before a match with {partner}.'],
   },
   stranger: {
-    any: ['I have never played with {partner}. Who takes the middle?', 'We should at least shake hands first, me and {partner}.'],
+    any: ['Can somebody introduce me to {partner}?', 'First time with {partner}. We need a word for "help".', 'I have never played with {partner}. Who takes the middle?', 'We should at least shake hands first, me and {partner}.'],
     calm: ['New partner. We will find out who takes what.'],
     joker: ['A blind date with {partner}. I should have shaved.'],
     worrier: ['I do not know how to play with {partner}. What if we both say "yours"?'],
@@ -103,18 +103,18 @@ export const LINES = {
     proud: ['Somebody should tell {partner} that the middle is mine.'],
   },
   settled: {
-    any: ['Playing with {partner} is like putting on old shoes.', 'We do not even call the middle any more, me and {partner}.'],
+    any: ['After all these matches I can hear what {partner} is thinking.', 'Playing with {partner} is like putting on old shoes.', 'We do not even call the middle any more, me and {partner}.'],
     joker: ['Playing with {partner} is like a marriage, but with fewer bandejas at home.'],
     grafter: ['Good. I know which balls to leave for {partner}.'],
   },
   sameSide: {
-    any: ['Two {side}-side players in one pair? That middle is going to be busy.', 'Me and {partner} both like the {side}. We will need traffic lights.'],
+    any: ['We both live on the {side}. Who is moving house?', 'Two {side}-side players in one pair? That middle is going to be busy.', 'Me and {partner} both like the {side}. We will need traffic lights.'],
     fiery: ['Two people on the {side} and nobody at home on the other. Great plan.'],
     joker: ['Two {side}-side players. Somebody is going home with a black eye, and we are on the same team.'],
     worrier: ['We both play on the {side}. Who apologises to whom?'],
   },
   cannonFodder: {
-    any: ['So we are the sacrifice. At least tell me the others will win.', 'Us against their best? I see what you are doing. I do not have to like it.'],
+    any: ['I have read the line-up twice. It still says match 1.', 'So we are the sacrifice. At least tell me the others will win.', 'Us against their best? I see what you are doing. I do not have to like it.'],
     calm: ['We will keep their best pair busy for you. Go and win the other two.'],
     fiery: ['You are feeding us to them! Then I will bite.'],
     joker: ['Cannon fodder reporting for duty. Do we get a medal or a beer?'],
@@ -125,7 +125,7 @@ export const LINES = {
     ambitious: ['Lose for the team? My rating is also part of the team.'],
   },
   matchOne: {
-    any: ['Match 1. Good. Let them come.'],
+    any: ['Match 1 it is. Better to lose to good players than to win ugly. Better still to win.', 'Match 1. Good. Let them come.'],
     fiery: ['YES. Match 1. Where are they?'],
     proud: ['Match 1. As it should be.', 'Good to see that somebody here has an eye for quality.'],
     ambitious: ['Match 1 is where you learn something. Thank you.'],
@@ -162,23 +162,98 @@ export const LINES = {
     worrier: ['They say {opponent} has trouble with {weak}. They say that about me too.'],
   },
   withYou: {
-    any: ['You and me, then. You talk, I run?', 'Good, I play with you. Do not tell the others I said that.'],
+    any: ['Fine by me. But you buy the balls.', 'Us two? I will take my side, you take the blame.', 'You and me, then. You talk, I run?', 'Good, I play with you. Do not tell the others I said that.'],
     calm: ['You and me. Nice.'],
     fiery: ['You and me! If I shout, it is not at you. Mostly.'],
     proud: ['You may play with me. Leave me the middle.'],
     worrier: ['With you? Good. You take the high ones, please.'],
     grafter: ['You and me. Leave the lines to me.'],
   },
+  guest: {
+    any: ['Hello, second team here. They said there would be beer.', 'I was on the sofa twenty minutes ago. Which one of you is my partner?', 'Just tell me where to stand and when to duck.'],
+  },
+  windy: {
+    any: ['With this wind every lob is a surprise. For us as well.', 'My lob went over the fence in the warm-up. And came back.', 'Keep it low tonight. The wind plays for whoever does.', 'I tied my cap on. That should tell you enough about the lobs.'],
+    joker: ['I hit one lob in the warm-up. It lives in the next village now.', 'In this wind I play doubles with the weather.'],
+    worrier: ['The nets are flapping. Are nets supposed to flap?'],
+    grafter: ['Wind is only running with extra steps. I can run.'],
+  },
+  cold: {
+    any: ['The balls are frozen. Do not expect anything to jump up.', 'Nobody smashes one out of the cage in this cold.', 'I can see my own breath. I cannot see my own fingers.', 'Low balls and stiff knees tonight.'],
+    joker: ['I am wearing everything I own. Do not ask me to turn my head.'],
+    fiery: ['Cold? I will be warm after one bad call.'],
+    loyal: ['We played here in the snow once. Good times. Blue toes.'],
+    proud: ['My touch does not depend on the temperature. My mood does.'],
+  },
+  hot: {
+    any: ['The ball flies tonight. Smash if you dare, duck if you must.', 'Bring water. Then bring more water.', 'In this heat a long rally costs you the next two.'],
+    joker: ['I am already sweating and I have only paid for parking.'],
+    worrier: ['Is there shade? Is there a doctor?'],
+    grafter: ['Heat is fine. They get tired too.'],
+  },
+  wet: {
+    any: ['The glass is wet. Whatever hits it stays down.', 'Do not wait for the glass tonight. It gives nothing back.', 'I nearly went through the side door in the warm-up. Careful with the turf.'],
+    joker: ['I brought goggles.'],
+    worrier: ['Wet glass, wet turf, wet shoes. I have read about ankles.'],
+    calm: ['Wet court. Short steps and patience.'],
+  },
+  tough: {
+    any: ['On paper they are better than us. Good thing we play on turf.', 'That is a strong pair. We will need a plan, or luck, or both.', 'If we steal this one, I am framing the ball.', 'Nobody expects anything from us there. I like that.'],
+    calm: ['They are better. We can still be annoying.'],
+    fiery: ['Better than us? We will see who is still smiling in an hour.'],
+    joker: ['I looked at their ratings. Then I looked for the exit.', 'We have one advantage: they have no idea what I am going to do. Neither have I.'],
+    worrier: ['Those two? They beat my cousin 6-0. My cousin is good.'],
+    grafter: ['We make them hit one more ball. Every time. That is the plan.'],
+    ambitious: ['Beat those two and people will notice.'],
+  },
+  easy: {
+    any: ['We should win that one. I said should.', 'That one is ours to lose. Let us not.', 'I would sign for that match now.'],
+    calm: ['Looks fine. No tricks, just play.'],
+    joker: ['Can I book the table for after already?'],
+    proud: ['I will try not to embarrass them.'],
+    worrier: ['Everybody says we will win. That is when it goes wrong.'],
+    ambitious: ['A win gives us nothing if it is close. So let it not be close.'],
+  },
+  inForm: {
+    any: ['Everything goes in at the moment. Do not wake me up.', 'I am hitting it well. Use it while it lasts.', 'I hit a víbora on Thursday that people still talk about.'],
+    calm: ['It is going rather well lately.'],
+    joker: ['I do not know what I am doing, but it works. Nobody touch anything.'],
+    proud: ['You may have noticed my week.'],
+    fiery: ['I am ON FIRE. Give me a racket. Give me two.'],
+  },
+  outOfForm: {
+    any: ['Do not look at me for miracles today.', 'My smash has left me. We are not on speaking terms.', 'I will keep it simple today. Simple is all I have.'],
+    joker: ['I hit the umpire twice this week. We do not even have an umpire.'],
+    worrier: ['I have forgotten how to hit a bandeja. Can you forget that? I have.'],
+    proud: ['There is something wrong with my racket. Clearly.'],
+    grafter: ['Nothing works, so I will run more.'],
+    fiery: ['One more ball in the net and I start playing with the frame.'],
+  },
 } as const satisfies Record<string, Lines>;
 
 export type Topic = keyof typeof LINES;
 
-/** Picks a line that fits the character. The same seed always gives the same line. */
-export function say(topic: Topic, who: Personality, seed: number, words: Record<string, string> = {}): string {
+/** A line, with the key to remember it by. */
+export interface Spoken {
+  key: string;
+  line: string;
+}
+
+/**
+ * Picks a line that fits the character. The same seed always gives the same line. Keys in `said`
+ * are lines this person used lately, the oldest first; those are kept for when nothing else is left.
+ */
+export function speak(topic: Topic, who: Personality, seed: number, words: Record<string, string> = {}, said: readonly string[] = []): Spoken {
   const lines: Lines = LINES[topic];
   const rng = new Rng(hash(seed, 91));
-  const own = lines[who];
-  const text = rng.pick(own && rng.next() < 0.8 ? own : lines.any);
+  const own = (lines[who] ?? []).map((text, i) => ({ text, key: `${topic}.${who}.${i}` }));
+  const any = lines.any.map((text, i) => ({ text, key: `${topic}.any.${i}` }));
+  const fresh = (list: typeof own): typeof own => list.filter((l) => !said.includes(l.key));
+  const characterFirst = rng.next() < 0.75;
+  const pool = [characterFirst ? own : any, characterFirst ? any : own].map(fresh).find((l) => l.length > 0);
+  const { text, key } = pool ? rng.pick(pool) : [...own, ...any].sort((a, b) => said.lastIndexOf(a.key) - said.lastIndexOf(b.key))[0]!;
   const filled = text.replace(/\{(\w+)\}/g, (_, k: string) => words[k] ?? '');
-  return filled.charAt(0).toUpperCase() + filled.slice(1);
+  return { key, line: filled.charAt(0).toUpperCase() + filled.slice(1) };
 }
+
+export const say = (topic: Topic, who: Personality, seed: number, words: Record<string, string> = {}): string => speak(topic, who, seed, words).line;

@@ -1,5 +1,5 @@
-import type { Style } from '../../sim/types.ts';
-import type { Member, Personality } from '../types.ts';
+import type { Attributes, Style } from '../../sim/types.ts';
+import type { Member, Personality, Trait } from '../types.ts';
 
 /** A trade-off: every candidate has something you want and something you will regret. */
 export interface Deal {
@@ -10,6 +10,9 @@ export interface Deal {
   rating: readonly [number, number];
   /** Attribute points on top of what the rating promises. */
   hidden?: number;
+  /** Something they are clearly worse at than the rest of their game. */
+  attributes?: Partial<Attributes>;
+  traits?: readonly Trait[];
   styles?: readonly Style[];
   personalities: readonly Personality[];
   member: Partial<Pick<Member, 'oneSided' | 'expects' | 'availability' | 'growth' | 'mood'>>;
@@ -29,15 +32,16 @@ export const DEALS: readonly Deal[] = [
   {
     id: 'star',
     pitch: ['The best player who ever wanted to join us.', 'Won the club championship twice. Will mention it.'],
-    catch: ['Expects to play every single match day, preferably match 1.', 'Does not do benches. At all.'],
-    rating: [-0.65, -0.45],
+    catch: ['Match 1, every match day, or there will be a conversation.', 'Plays the first match or sulks. Then leaves.'],
+    rating: [-0.55, -0.4],
     personalities: ['proud'],
+    traits: ['headliner'],
     member: { expects: 1, mood: 0.2 },
   },
   {
     id: 'talent',
     pitch: ['Nineteen years old and better every week.', 'Give it a year and nobody here wins a set off this one.'],
-    catch: ['Not good enough yet, and in a hurry to be somewhere else.', 'Loses matches now. And looks at bigger clubs already.'],
+    catch: ['Not good enough yet, and in a hurry to be somewhere else.', 'Loses matches now. And the bigger clubs are already watching.'],
     rating: [0.3, 0.5],
     personalities: ['ambitious', 'fiery'],
     member: { growth: 0.95, expects: 0.8 },
@@ -71,9 +75,11 @@ export const DEALS: readonly Deal[] = [
   {
     id: 'hidden',
     pitch: ['Just came over from tennis. The rating has not caught up yet.', 'Hardly played matches last year. Far better than the number says.'],
-    catch: ['Has never lost to a glass wall politely. Loud when it goes wrong.', 'Hits every ball as if it owes them money, and says so.'],
+    catch: ['Goes to pieces on big points, and then it is the partner’s fault.', 'Loses badly. Ask any former partner. There are several.'],
     rating: [0.1, 0.3],
     hidden: 3.5,
+    attributes: { composure: -16 },
+    traits: ['loud'],
     styles: ['exTennis', 'bomber'],
     personalities: ['fiery'],
     member: { expects: 0.8 },
@@ -91,6 +97,7 @@ export const DEALS: readonly Deal[] = [
     pitch: ['Strong, fit, and free to start tomorrow.', 'Ready to go, and a level up from what we have.'],
     catch: ['Fourth club in three years. Do not order the shirt with a name on it.', 'Leaves as soon as somebody better calls. Somebody always calls.'],
     rating: [-0.5, -0.3],
+    traits: ['courted'],
     personalities: ['ambitious'],
     member: { mood: -0.2, expects: 0.9 },
   },

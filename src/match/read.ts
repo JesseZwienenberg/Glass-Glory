@@ -81,7 +81,7 @@ const comfort = (r: Rally, f: Flight, seat: number, b: Body, serve: boolean, lis
 };
 
 /** Per opponent: how well they can play this same shot if I aim it at each part of their half. */
-export function theirReach(r: Rally, ch: Choice, out: [Field, Field]): [Field, Field] {
+export function theirReach(r: Rally, ch: Choice, out: readonly [Field, Field]): readonly [Field, Field] {
   const team = teamOf(r.hitter);
   const first = team === 0 ? 2 : 0;
   const aim = { ...ch };
@@ -130,12 +130,32 @@ export function dangerOf(t: Take | null): string {
   return t.contact.kind === Kind.Volley && t.contact.z > 1 ? 'Easy volley' : '';
 }
 
+/** The middle of the biggest open patch on a half, or null when there is none worth naming. */
+export function openSpot(a: Field, b: Field, sign: number): { x: number; y: number } | null {
+  const R = 3;
+  let best = 0.045;
+  let at: { x: number; y: number } | null = null;
+  for (let j = R; j < GRID_Y - R; j++)
+    for (let i = R; i < GRID_X - R; i++) {
+      const middle = j * GRID_X + i;
+      if (Math.max(a[middle]!, b[middle]!) > HARD) continue;
+      let sum = 0;
+      for (let v = -R; v <= R; v++) for (let u = -R; u <= R; u++) {
+        const k = (j + v) * GRID_X + i + u;
+        sum += Math.max(0, HARD + 0.03 - Math.max(a[k]!, b[k]!));
+      }
+      const mean = sum / (2 * R + 1) ** 2;
+      if (mean <= best) continue;
+      best = mean;
+      at = { x: gridX(i), y: gridDepth(j) * sign };
+    }
+  return at;
+}
+
 export interface Coverage {
   /** Where I will really be when they hit the ball, and where my partner will probably be. */
   me: { x: number; y: number; late: boolean };
   mate: { x: number; y: number };
-  mine: Field;
-  partner: Field;
 }
 
 /** Somebody who is always there in time, for a ball nobody gets to. */
@@ -151,10 +171,11 @@ function anyway(r: Rally, f: Flight, serve: boolean): Take {
 }
 
 /**
- * What my pair covers after this choice: the easy balls for each of us if they play an ordinary
- * shot from where they get my ball. `to` is where I want to be; without it I follow the choice.
+ * Where my pair is after this choice, when they get to my ball. `to` is where I want to be; without
+ * it I follow the choice. Pass `fields` to learn which balls are easy for me and for my partner if
+ * they play an ordinary shot from there: that takes a lot longer.
  */
-export function coverage(r: Rally, ch: Choice, me: number, fields: { mine: Field; partner: Field }, to: readonly [number, number] = [ch.px, ch.py]): Coverage {
+export function coverage(r: Rally, ch: Choice, me: number, fields: readonly [Field, Field] | null, to: readonly [number, number] = [ch.px, ch.py]): Coverage {
   const { seats, physics } = r.ctx;
   const mate = partnerOf(me);
   const serve = ch.shot === 'serve';
@@ -177,6 +198,8 @@ export function coverage(r: Rally, ch: Choice, me: number, fields: { mine: Field
   }
   const mine = bodies[me]!;
   const his = bodies[mate]!;
+  const where = { me: { x: mine.x, y: mine.y, late: Math.hypot(mine.x - to[0], mine.y - to[1]) > 0.35 }, mate: { x: his.x, y: his.y } };
+  if (!fields) return where;
   const sign = facing(teamOf(take.seat));
   for (let j = 0; j < ASK_Y; j++)
     for (let i = 0; i < ASK_X; i++) {
@@ -188,12 +211,9 @@ export function coverage(r: Rally, ch: Choice, me: number, fields: { mine: Field
       askedA[j * ASK_X + i] = comfort(r, trial, me, mine, false, listA) - EASY;
       askedB[j * ASK_X + i] = comfort(r, trial, mate, his, false, listB) - EASY;
     }
-  return {
-    me: { x: mine.x, y: mine.y, late: Math.hypot(mine.x - to[0], mine.y - to[1]) > 0.35 },
-    mate: { x: his.x, y: his.y },
-    mine: spreadOut(askedA, fields.mine),
-    partner: spreadOut(askedB, fields.partner),
-  };
+  spreadOut(askedA, fields[0]);
+  spreadOut(askedB, fields[1]);
+  return where;
 }
 
 export interface Trait {

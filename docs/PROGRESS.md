@@ -17,4 +17,4 @@
 - Offline play and installing on the home screen come with step 5. So does the tutorial: now there are five short hints at the first decisions.
 - Where you stand after a shot matters less than it should. This is being worked on now.
 - `docs/BALANCE.md` does not exist yet; it follows when the tuning is done.
-- The pace of a career is measured on the early engine: four careers of a strong player reached level 1 in 7.3 to 8.0 years (median 7.4), with 0.91 level of strength and 28 own matches per year. Run `npm run calibrate:career` again when the engine's balance is final; it takes about an hour and writes `docs/BALANCE_CAREER.md`.
+- The pace of a career has to be measured in full when the engine's balance is final: `npm run calibrate:career`, about an hour, writes `docs/BALANCE_CAREER.md`. For now: level 1 after about 7.6 years on the win curve of the spec, 80 careers. An earlier version took 7.3 to 8.0 years in four careers on the early engine.

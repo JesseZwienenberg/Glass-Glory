@@ -1,6 +1,6 @@
 /** Between two competitions: up or down, who leaves, who calls, and who joins. */
 import { Rng, hash, hashText } from '../sim/rng.ts';
-import { answerOffer, betweenCompetitions, candidatesFor, picksFor, release, welcome, type Newcomer } from '../team/recruit.ts';
+import { answerOffer, betweenCompetitions, candidatesFor, release, welcome, type Newcomer } from '../team/recruit.ts';
 import { SQUAD_MAX, SQUAD_MIN, clamp, newMember, round3 } from '../team/squad.ts';
 import type { Candidate, Member, Side, Squad } from '../team/types.ts';
 import { DIVISIONS, POOL_SIZE, SPIRIT_SPECS } from './content/league.ts';
@@ -9,7 +9,7 @@ import { bestSix, clubOf, makeClub, meIn, mySquad, namesIn, withSquad } from './
 import { applyEffects } from './effects.ts';
 import { divisionRating, makePool, outcomeOf, placeOf, tableOf } from './league.ts';
 import { firstName, inventPerson, withoutDoubles } from './people.ts';
-import { ME, SEASONS, type Career, type Club, type SeasonRecord, type TeamOffer } from './types.ts';
+import { ME, SEASONS, type Career, type Club, type Effect, type Outcome, type SeasonRecord, type TeamOffer } from './types.ts';
 
 /** Clubs outside the pool that are remembered. */
 const REMEMBERED = 14;
@@ -44,7 +44,8 @@ export function computerBreak(club: Club, seed: number, people: Newcomer = inven
     const strong = off < -DRIFT;
     const weak = off > DRIFT;
     if (!strong && !weak && squad.members.length >= size) break;
-    if (strong || (weak && squad.members.length >= SQUAD_MAX)) {
+    // A team that is short of people first finds somebody new.
+    if ((strong && squad.members.length >= size) || (weak && squad.members.length >= SQUAD_MAX)) {
       // The best one is picked up by a bigger club, or the weakest one stops.
       const order = [...squad.members].sort((a, b) => a.player.rating - b.player.rating);
       squad = release(squad, (strong ? order[0]! : order.at(-1)!).player.id);
@@ -55,7 +56,7 @@ export function computerBreak(club: Club, seed: number, people: Newcomer = inven
       squad = { ...squad, members: [...squad.members, { ...member, growth: member.growth + SPIRIT_SPECS[club.spirit].growth }] };
     }
   }
-  return { ...club, squad };
+  return { ...club, squad: topUp(squad, s, people) };
 }
 
 /** A squad that can still play after somebody left. */
@@ -67,12 +68,11 @@ function topUp(squad: Squad, seed: number, people: Newcomer): Squad {
 }
 
 /** Winning attracts better people than losing does. */
-const attraction = (outcome: 'promoted' | 'stayed' | 'relegated'): number => (outcome === 'promoted' ? -0.3 : outcome === 'relegated' ? 0.1 : -0.05);
+const attraction = (outcome: Outcome): number => (outcome === 'promoted' ? -0.3 : outcome === 'relegated' ? 0.1 : -0.05);
 
-function openCandidates(c: Career, people: Newcomer): Candidate[] {
+function openCandidates(c: Career, outcome: Outcome, people: Newcomer): Candidate[] {
   const squad = mySquad(c);
-  if (picksFor(squad).max === 0) return [];
-  const shift = attraction(c.break!.outcome);
+  const shift = attraction(outcome);
   const names = squad.members.map((m) => firstName(m.player.name));
   return candidatesFor(squad, ME, breakSeed(c, 363), (want) => {
     for (let t = 0; ; t++) {
@@ -126,9 +126,10 @@ function openOffers(c: Career, people: Newcomer): TeamOffer[] {
   const current = clubOf(c).division;
   const rating = meIn(c).player.rating;
   const out: TeamOffer[] = [];
-  for (let d = current + 1; d < Math.min(DIVISIONS, current + 5); d++) {
-    // Teams far below the player do not even dare to ask.
+  for (let d = current + 1; d < DIVISIONS; d++) {
+    // Teams far below the player do not even dare to ask. There is always somebody at the right level.
     if (divisionRating(d) - rating > 0.9 && d < DIVISIONS - 1) continue;
+    if (interest(c, d, true) <= 0) break;
     const known = Object.values(c.clubs).filter((x) => x.division === d && x.squad.id !== c.club);
     const club =
       known.length > 0 && rng.next() < 0.5
@@ -184,7 +185,7 @@ export function startBreak(c: Career, source: Newcomer = inventPerson): Career {
   const asking = news.filter((n) => n.kind === 'offer').map((n) => n.id);
   next = { ...next, break: { outcome, place, news, asking, offers: [], candidates: null } };
   next.break!.offers = openOffers(next, people);
-  if (asking.length === 0) next.break!.candidates = openCandidates(next, people);
+  if (asking.length === 0) next.break!.candidates = openCandidates(next, outcome, people);
   return next;
 }
 
@@ -209,7 +210,7 @@ export function answerMate(c: Career, id: string, ask: boolean, source: Newcomer
   const { squad, stayed, line } = answerOffer(mySquad(c), id, ask, breakSeed(c, 375));
   const asking = b.asking.filter((x) => x !== id);
   const next = { ...withSquad(c, squad), break: { ...b, asking } };
-  if (asking.length === 0) next.break.candidates = openCandidates(next, people);
+  if (asking.length === 0) next.break.candidates = openCandidates(next, b.outcome, people);
   return { career: next, stayed, line };
 }
 
@@ -217,12 +218,40 @@ export function answerMate(c: Career, id: string, ask: boolean, source: Newcomer
 export function chooseCandidates(c: Career, ids: readonly string[]): Career {
   const b = inBreak(c);
   if (!b.candidates) throw new Error('There is nobody to choose from now');
-  const chosen = ids.map((id) => {
+  const squad = mySquad(c);
+  const here = (id: string): boolean => squad.members.some((m) => m.player.id === id);
+  const chosen = ids.map((id): Candidate => {
     const found = b.candidates!.find((x) => x.member.player.id === id);
     if (!found) throw new Error(`${id} is not a candidate`);
-    return found;
+    // The friend they came for may have been sent away in the meantime.
+    const { member, knows } = found;
+    return {
+      ...found,
+      member: member.favourite && !here(member.favourite) ? { ...member, favourite: null } : member,
+      knows: Object.fromEntries(Object.entries(knows).filter(([k]) => here(k))),
+    };
   });
-  return { ...withSquad(c, welcome(mySquad(c), chosen)), break: { ...b, candidates: null } };
+  return { ...withSquad(c, welcome(squad, chosen)), break: { ...b, candidates: null } };
+}
+
+/** Whether somebody can be sent away now, with enough people left to play. */
+export function canLetGo(c: Career): boolean {
+  const b = c.break;
+  // As long as there are candidates, one of them can take the empty place.
+  return !!b && b.asking.length === 0 && mySquad(c).members.length > (b.candidates ? SQUAD_MIN - 1 : SQUAD_MIN);
+}
+
+/** Tells a team-mate that there is no place any more. The others will remember it for a while. */
+export function letGo(c: Career, id: string): Career {
+  inBreak(c);
+  const squad = mySquad(c);
+  if (id === ME || !squad.members.some((m) => m.player.id === id)) throw new Error(`${id} is not a team-mate`);
+  if (!canLetGo(c)) throw new Error('There would be too few people left');
+  const friends = squad.members.filter((m) => m.favourite === id).map((m) => m.player.id);
+  return applyEffects(withSquad(c, release(squad, id)), [
+    { kind: 'mood', who: 'everybody', by: -0.08 },
+    ...friends.map((who): Effect => ({ kind: 'mood', who, by: -0.25 })),
+  ]);
 }
 
 /** Leaves for another team. The old pairs, the chemistry and the bond stay behind. */
@@ -243,7 +272,7 @@ export function acceptOffer(c: Career, clubId: string, source: Newcomer = invent
   const knowledge = { ...c.knowledge };
   for (const m of old.squad.members) if (m.player.id !== ME) knowledge[m.player.id] = 0.9;
   squad = { ...squad, members: [...squad.members, { ...me, mood: 0.1, favourite: null, played: 0, satOut: 0, benchRun: 0 }] };
-  return {
+  const next: Career = {
     ...c,
     clubs: { ...c.clubs, [c.club]: { ...old, squad: left }, [clubId]: { ...offer.club, squad } },
     club: clubId,
@@ -251,6 +280,9 @@ export function acceptOffer(c: Career, clubId: string, source: Newcomer = invent
     bond: 0,
     break: { ...b, news: [], asking: [], offers: [], candidates: null },
   };
+  // The new team is looking for people as well, and from now on that is your decision.
+  next.break!.candidates = openCandidates(next, 'stayed', people);
+  return next;
 }
 
 /** Starts the next competition with a new pool. */

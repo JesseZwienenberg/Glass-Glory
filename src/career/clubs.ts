@@ -80,10 +80,13 @@ function shaped(m: Member, spec: (typeof SPIRIT_SPECS)[keyof typeof SPIRIT_SPECS
 
 export const averageRating = (s: Squad): number => s.members.reduce((t, m) => t + m.player.rating, 0) / s.members.length;
 
+/** The best `n` by rating, strongest first. */
+export const strongest = (s: Squad, n: number): Member[] => [...s.members].sort((a, b) => a.player.rating - b.player.rating).slice(0, n);
+
 /** Average rating of the six who usually play. */
 export function bestSix(s: Squad): number {
-  const r = s.members.map((m) => m.player.rating).sort((a, b) => a - b).slice(0, 6);
-  return r.reduce((t, v) => t + v, 0) / r.length;
+  const six = strongest(s, 6);
+  return six.reduce((t, m) => t + m.player.rating, 0) / six.length;
 }
 
 /** Full names of everybody around. */

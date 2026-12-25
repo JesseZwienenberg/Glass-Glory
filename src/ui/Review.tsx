@@ -180,20 +180,22 @@ function Moment({ index, j, count, save, names, outcome, go, again }: MomentProp
     const other = perfectFlight(rally, mine);
     const dir = facing(team);
     const side = Math.sign(best.tx);
-    const cov = Number.isNaN(best.px) ? null : coverage(rally, best, save.me, { mine: newField(), partner: newField() });
-    // Nothing to say about our side: neither easy nor weak.
-    const empty = newField().fill(-0.1);
+    const close = Math.hypot(mine.tx - best.tx, mine.ty - best.ty) < 1.2;
+    // The same ball from the same place in time: then it was about where I went afterwards.
+    const stand = !fine && close && mine.shot === best.shot && mine.contact === best.contact && !Number.isNaN(best.px);
+    const ours = [newField(), newField()] as const;
+    const spot = Number.isNaN(best.px) ? contact : { x: best.px, y: best.py };
+    if (stand) coverage(rally, best, save.me, ours);
     d.layers({
       ellipse: p.ellipse,
       box: serve ? { x0: Math.min(0, side * 5), x1: Math.max(0, side * 5), y0: 0, y1: SERVICE_LINE * dir } : { x0: -5, x1: 5, y0: 0, y1: 10 },
-      mine: cov?.mine ?? empty, partner: cov?.partner ?? empty, foes: serve ? null : theirReach(rally, best, [newField(), newField()]),
-      me: cov ? { x: best.px, y: best.py } : { x: contact.x, y: contact.y }, goal: cov ? { x: best.px, y: best.py } : { x: contact.x, y: contact.y },
+      focus: stand ? 'stand' : 'aim', ours: stand ? ours : null, foes: serve ? null : theirReach(rally, best, [newField(), newField()]),
+      from: contact, me: spot, goal: spot,
       path: trace(p.flight), landed: p.time, incoming: last?.path ?? null,
-      come: last ? [at - last.at, contact.t] : [0, 0], contact, others: [], danger: null,
+      come: last ? [at - last.at, contact.t] : [0, 0], contact, danger: null,
       other: fine ? null : { path: trace(other), landed: other.bounced ? other.bounceT : other.endT, spot: Number.isNaN(mine.px) ? { x: contact.x, y: contact.y } : { x: mine.px, y: mine.py } },
     });
     const tags: Tag[] = names.names.map((text, seat) => ({ seat, text, tone: teamOf(seat) === team ? 'us' : 'them' }));
-    const close = Math.hypot(mine.tx - best.tx, mine.ty - best.ty) < 1.2;
     tags.push({ at: toScene(best.tx, best.ty), text: fine ? 'Your choice' : 'Better', tone: 'target', size: 1 });
     if (!fine && !close) tags.push({ at: toScene(mine.tx, mine.ty), text: 'Your choice', tone: 'note', size: 0.4 });
     d.setTags(tags);

@@ -88,21 +88,37 @@ export function rigFor(w: number, h: number, head: number, foot: number): Rig {
 
 /** A little above my real eyes, or the floor on their side would be a thin line. */
 const EYE = 1.95;
+/** Behind the head: how high, how far back and how far to the side. */
+const HEAD = 2.45;
+const BACK = 2.1;
+const ASIDE = 0.42;
 
 /** Through my own eyes, at the ball I am about to play: `x` and `z` on the floor of the scene. */
 export function eyesAt(rig: Rig, x: number, z: number): Shot {
   const pos = new THREE.Vector3(x * 0.94, EYE, Math.min(9.5, z + 0.6));
-  const to = new THREE.Vector3(x * 0.12, 0, -5);
+  return towards(rig, pos, new THREE.Vector3(x * 0.12, 0, -5), rig.middle);
+}
+
+/** From low above our floor to the middle of their half, which ends up at `middle` of the screen. */
+function towards(rig: Rig, pos: THREE.Vector3, to: THREE.Vector3, middle: number): Shot {
   const away = Math.hypot(to.x - pos.x, to.z - pos.z);
   // Wide enough to see both of them, and the glass on either side.
   const half = Math.atan(5.4 / away);
   const fov = THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(half) / rig.aspect)), 56, 92);
-  // The middle of their half belongs in the middle of what the interface leaves free.
-  const shift = Math.atan((rig.middle - 0.12) * Math.tan(THREE.MathUtils.degToRad(fov / 2)));
-  const down = Math.atan(EYE / away) + shift;
+  const shift = Math.atan(middle * Math.tan(THREE.MathUtils.degToRad(fov / 2)));
+  const down = Math.atan(pos.y / away) + shift;
   const look = new THREE.Vector3(to.x - pos.x, 0, to.z - pos.z).normalize().multiplyScalar(4);
   look.y = -Math.tan(down) * 4;
   return { pos, look: look.add(pos), fov };
+}
+
+/** Just behind the head of somebody at `x` and `z`, on the side that leaves the middle in view. */
+export function headAt(rig: Rig, x: number, z: number, taken: boolean): Shot {
+  const to = new THREE.Vector3(x * 0.2, 0, -5);
+  const ahead = new THREE.Vector3(to.x - x, 0, to.z - z).normalize();
+  const side = x > 0 ? -1 : 1;
+  const pos = new THREE.Vector3(x - ahead.x * BACK - ahead.z * side * ASIDE, HEAD, z - ahead.z * BACK + ahead.x * side * ASIDE);
+  return towards(rig, pos, to, taken ? rig.middle : 0.1);
 }
 
 /** The camera that chases a goal, with a little shake on hard balls. */
