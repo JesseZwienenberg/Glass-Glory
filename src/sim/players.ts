@@ -9,7 +9,7 @@ interface StyleSpec {
    * Added to every attribute. Some profiles fit together better than others, so the same rating
    * takes a little more or less talent. Set from `npm run calibrate -- --only=styles`.
    */
-  talent: number;
+  talent: readonly [number, number];
   taste: Partial<Record<Shot, number>>;
   bold: number;
   rush: number;
@@ -18,10 +18,10 @@ interface StyleSpec {
 
 /** The characters you meet on court. Each one is strong somewhere and beatable somewhere else. */
 export const STYLE_SPECS: Record<Style, StyleSpec> = {
-  allRounder: { attributes: {}, talent: 1.0, taste: {}, bold: 0, rush: 0, netDepth: 3.2 },
+  allRounder: { attributes: {}, talent: [1.4, 0.17], taste: {}, bold: 0, rush: 0, netDepth: 3.2 },
   wall: {
     attributes: { glass: 16, stamina: 10, composure: 7, lob: 6, smash: -16, overhead: -9, net: -10, speed: -6 },
-    talent: -0.4,
+    talent: [0.7, -0.17],
     taste: { lob: 0.03, smash: -0.04, kick: -0.04, drop: -0.03 },
     bold: -0.01,
     rush: -0.015,
@@ -29,7 +29,7 @@ export const STYLE_SPECS: Record<Style, StyleSpec> = {
   },
   netHunter: {
     attributes: { net: 16, overhead: 8, anticipation: 5, speed: 3, glass: -16, lob: -6, ground: -6 },
-    talent: 2.1,
+    talent: [2.8, 0.05],
     taste: { volley: 0.03, chiquita: 0.03, bandeja: 0.02 },
     bold: 0.01,
     rush: 0.04,
@@ -37,7 +37,7 @@ export const STYLE_SPECS: Record<Style, StyleSpec> = {
   },
   lobber: {
     attributes: { lob: 18, touch: 6, composure: 6, glass: 4, smash: -14, ground: -10, speed: -4 },
-    talent: -0.6,
+    talent: [1.5, -0.2],
     taste: { lob: 0.045, smash: -0.03 },
     bold: -0.01,
     rush: -0.02,
@@ -45,7 +45,7 @@ export const STYLE_SPECS: Record<Style, StyleSpec> = {
   },
   bomber: {
     attributes: { smash: 22, ground: 8, serve: 4, glass: -12, touch: -10, composure: -6, speed: -4 },
-    talent: 3.5,
+    talent: [0.1, 0.55],
     taste: { smash: 0.06, kick: 0.05, ground: 0.02, chiquita: -0.03 },
     bold: 0.03,
     rush: 0.02,
@@ -53,7 +53,7 @@ export const STYLE_SPECS: Record<Style, StyleSpec> = {
   },
   exTennis: {
     attributes: { ground: 18, serve: 10, speed: 4, smash: 4, glass: -22, lob: -6, touch: -6 },
-    talent: 4.1,
+    talent: [1.7, -0.65],
     taste: { ground: 0.05, bajada: 0.02, lob: -0.04, bandeja: -0.02 },
     bold: 0.01,
     rush: 0.06,
@@ -61,7 +61,7 @@ export const STYLE_SPECS: Record<Style, StyleSpec> = {
   },
   counterpuncher: {
     attributes: { speed: 14, anticipation: 10, glass: 5, smash: -14, net: -8, serve: -8, overhead: -6 },
-    talent: 0.7,
+    talent: [2.5, -0.23],
     taste: { block: 0.02, chiquita: 0.03, smash: -0.02 },
     bold: -0.01,
     rush: -0.01,
@@ -69,7 +69,7 @@ export const STYLE_SPECS: Record<Style, StyleSpec> = {
   },
   magician: {
     attributes: { touch: 20, overhead: 10, lob: 5, net: 3, stamina: -12, composure: -6, speed: -5, ground: -5 },
-    talent: 2.2,
+    talent: [4.1, 0.06],
     taste: { drop: 0.035, vibora: 0.03, chiquita: 0.025 },
     bold: 0.01,
     rush: 0,
@@ -78,11 +78,21 @@ export const STYLE_SPECS: Record<Style, StyleSpec> = {
 };
 
 /** The average attribute of somebody with this rating. */
-export const attributeLevel = (rating: number): number => 76.7 - 4.9 * rating;
+export const attributeLevel = (rating: number): number => 74.6 - 4.4 * rating;
+
+/** What this style gets on top of the average attribute, so that a rating means the same for everybody. */
+export function talentOf(style: Style, rating: number): number {
+  const [middle, perLevel] = STYLE_SPECS[style].talent;
+  return middle + perLevel * (rating - 5);
+}
 
 /** The other way around: the level that belongs to these attributes, whatever the rating says. */
-export const levelOf = (attributes: Attributes, style: Style): number =>
-  (76.7 + STYLE_SPECS[style].talent - ATTRIBUTES.reduce((s, k) => s + attributes[k], 0) / ATTRIBUTES.length) / 4.9;
+export function levelOf(attributes: Attributes, style: Style): number {
+  const mean = ATTRIBUTES.reduce((s, k) => s + attributes[k], 0) / ATTRIBUTES.length;
+  // The average is a straight line in the level, so two points are enough to read it backwards.
+  const at = (level: number): number => attributeLevel(level) + talentOf(style, level);
+  return (at(0) - mean) / (at(0) - at(1));
+}
 
 /** 0 for a beginner, 1 for the best in the country. */
 export const wisdomOf = (rating: number): number => Math.max(0, Math.min(1, (8.6 - rating) / 7.6));
@@ -92,7 +102,7 @@ const clamp = (v: number): number => Math.max(1, Math.min(99, v));
 export function attributesFor(rating: number, style: Style, seed: number): Attributes {
   const rng = new Rng(hash(seed, 11));
   const spec = STYLE_SPECS[style];
-  const base = attributeLevel(rating) + spec.talent;
+  const base = attributeLevel(rating) + talentOf(style, rating);
   const raw = ATTRIBUTES.map((k) => (spec.attributes[k] ?? 0) + rng.tri() * 9);
   // Luck moves talent from one place to another, but never makes the player better overall.
   const mean = raw.reduce((s, v) => s + v, 0) / raw.length;

@@ -45,7 +45,7 @@ const DATA: Record<Shot, ShotData> = {
     targets: [] },
   return: { pace: [12, 18], top: 30, side: 0, margin: 0.4, spread: 0.84, skill: [['serve', 0.7], ['ground', 0.3]], recovery: 0.18, read: 1, disguise: 0.1,
     targets: [[-3.4, 7.2], [3.4, 7.2], [0, 7], [-3.6, 4.6], [3.6, 4.6]] },
-  ground: { pace: [13.5, 20], top: 60, side: 0, margin: 0.42, spread: 1, skill: [['ground', 1]], recovery: 0.2, read: 1, disguise: 0.15,
+  ground: { pace: [13.5, 20.6], top: 60, side: 0, margin: 0.42, spread: 1, skill: [['ground', 1]], recovery: 0.2, read: 1, disguise: 0.15,
     targets: [[-3.6, 7.5], [3.6, 7.5], [0, 7.3], [-4, 5], [4, 5]] },
   chiquita: { pace: [9.5, 12.5], top: 50, side: 0, margin: 0.3, spread: 0.8, skill: [['touch', 0.5], ['ground', 0.5]], recovery: 0.14, read: 1.05, disguise: 0.4,
     targets: [[-3, 3.4], [3, 3.4], [0, 3.2]] },
@@ -55,17 +55,17 @@ const DATA: Record<Shot, ShotData> = {
     targets: [[-3.6, 7.4], [3.6, 7.4], [0, 6.8], [-3.8, 4.8], [3.8, 4.8]] },
   boast: { pace: [0, 0], top: 0, side: 0, margin: 1.2, apex: 5.2, spread: 0.6, skill: [['glass', 1]], recovery: 0.24, read: 0.9, disguise: 0.2,
     targets: [[-2.4, 6.8], [2.4, 6.8], [0, 7]] },
-  volley: { pace: [13.6, 16.2], top: -50, side: 0, margin: 0.3, spread: 0.84, skill: [['net', 1]], recovery: 0.14, read: 1, disguise: 0.2,
+  volley: { pace: [14.8, 18.6], top: -50, side: 0, margin: 0.3, spread: 0.84, skill: [['net', 1]], recovery: 0.14, read: 1, disguise: 0.2,
     targets: [[-3.8, 8], [3.8, 8], [0, 7.8], [-4.2, 4.6], [4.2, 4.6]] },
   block: { pace: [8.5, 11], top: -25, side: 0, margin: 0.42, spread: 0.78, skill: [['net', 0.75], ['touch', 0.25]], recovery: 0.08, read: 0.95, disguise: 0.2, absorb: 0.35,
     targets: [[-3.2, 7], [3.2, 7], [0, 6.6], [-3.8, 3.6], [3.8, 3.6]] },
-  bandeja: { pace: [14.5, 17], top: -130, side: 40, margin: 0.42, spread: 0.72, skill: [['overhead', 1]], recovery: 0.2, read: 0.95, disguise: 0.3,
+  bandeja: { pace: [15.2, 18.6], top: -130, side: 40, margin: 0.42, spread: 0.72, skill: [['overhead', 1]], recovery: 0.2, read: 0.95, disguise: 0.3,
     targets: [[-3.8, 8], [3.8, 8], [0, 8], [-4.2, 6.2], [4.2, 6.2]] },
-  vibora: { pace: [18, 21], top: -110, side: 190, margin: 0.3, spread: 0.94, skill: [['overhead', 1]], recovery: 0.26, read: 1.05, disguise: 0.4,
+  vibora: { pace: [19.2, 23.4], top: -110, side: 190, margin: 0.3, spread: 0.94, skill: [['overhead', 1]], recovery: 0.26, read: 1.05, disguise: 0.4,
     targets: [[-4, 7.6], [4, 7.6], [0, 7.6], [-4.3, 6], [4.3, 6]] },
-  smash: { pace: [24.5, 30], top: 20, side: 0, margin: 0.28, spread: 1.05, skill: [['smash', 1]], recovery: 0.42, read: 1.05, disguise: 0.3,
+  smash: { pace: [25.5, 33.5], top: 20, side: 0, margin: 0.28, spread: 1.05, skill: [['smash', 1]], recovery: 0.42, read: 1.05, disguise: 0.3,
     targets: [[-2.8, 5.6], [2.8, 5.6], [0, 5.2], [-3.8, 7], [3.8, 7]] },
-  kick: { pace: [21, 27], top: 300, side: 0, margin: 0.38, spread: 1.15, skill: [['smash', 0.8], ['touch', 0.2]], recovery: 0.42, read: 1.1, disguise: 0.4,
+  kick: { pace: [20.5, 28.5], top: 300, side: 0, margin: 0.38, spread: 1.15, skill: [['smash', 0.8], ['touch', 0.2]], recovery: 0.42, read: 1.1, disguise: 0.4,
     targets: [[-3.8, 4.2], [3.8, 4.2], [-3.2, 5.6], [3.2, 5.6]] },
   drop: { pace: [5.5, 6.5], top: -70, side: 0, margin: 0.24, spread: 1.2, skill: [['touch', 1]], recovery: 0.12, read: 1.3, disguise: 0.6,
     targets: [[-3.8, 2.2], [3.8, 2.2], [0, 2.2]] },
@@ -139,9 +139,9 @@ export function swingOf(ch: { risk: Risk; power?: number | undefined }): RiskSpe
 }
 
 /** Standard deviation of one stroke at skill 50 on a comfortable ball. */
-const SPEED_SIGMA = 0.0284;
-const LIFT_SIGMA = 1.1 * DEG;
-const AIM_SIGMA = 1.99 * DEG;
+const SPEED_SIGMA = 0.0355;
+const LIFT_SIGMA = 1.37 * DEG;
+const AIM_SIGMA = 3.2 * DEG;
 const SPIN_SIGMA = 0.12;
 /**
  * How quickly spread shrinks per point of each attribute: the dials for what training is worth.

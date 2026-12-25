@@ -149,7 +149,7 @@ const HOLE = 2.4;
  * Extra seconds per m/s for somebody who is still running when the opponents hit. Players stop and
  * hop just before that moment, so a place you reach in time beats a better one you don't.
  */
-export const CAUGHT = 0.05;
+export const CAUGHT = 0.04;
 /** Seconds before the hitter can move again. */
 export const recoverDelay = (spec: ShotSpec, c: Contact): number => spec.recovery + 0.22 * c.rush;
 /** Seconds before the partner moves along. Pairs who know each other need less. */

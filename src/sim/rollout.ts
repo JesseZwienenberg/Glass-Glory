@@ -1,7 +1,9 @@
-import { KINDS, Kind, type ContactKind } from './contact.ts';
-import { facing, teamOf } from './court.ts';
+import { Contact, KINDS, Kind, findContacts, type ContactKind } from './contact.ts';
+import { facing, teamOf, type Team } from './court.ts';
 import { BACK, MID, NET, lineDepth, spotX, type Line } from './formation.ts';
-import { estimate, openTarget, playOut } from './policy.ts';
+import { estimate, playOut } from './policy.ts';
+import { Flight, losesPoint } from './physics.ts';
+import { bodiesAfter, perfectFlight } from './preview.ts';
 import { Rally, newChoice, type Choice } from './rally.ts';
 import { hash } from './rng.ts';
 import { SERVE_TARGETS, legalShots } from './shots.ts';
@@ -22,14 +24,59 @@ export function listOptions(r: Rally): Choice[] {
   for (let k = 0; k < KINDS; k++) {
     const c = r.contacts[k]!;
     if (!c.ok) continue;
-    for (const spec of legalShots(c, r.isReturn)) {
-      const { name: shot, targets } = spec;
-      const add = (tx: number, ty: number): void => {
-        for (const risk of RISKS) out.push({ contact: k as ContactKind, shot, risk, tx, ty, px: NaN, py: NaN });
-      };
-      for (const [across, depth] of targets) add(across * dir, depth * dir);
-      const open = openTarget(r, k as ContactKind, spec);
-      if (open) add(open[0], open[1]);
+    for (const { name: shot, targets } of legalShots(c, r.isReturn))
+      for (const [across, depth] of targets)
+        for (const risk of RISKS)
+          out.push({ contact: k as ContactKind, shot, risk, tx: across * dir, ty: depth * dir, px: NaN, py: NaN });
+  }
+  return out;
+}
+
+const reachable = Array.from({ length: KINDS + 1 }, () => new Contact());
+const trial = new Flight();
+const LANES = [-4, -2.7, -1.35, 0, 1.35, 2.7, 4] as const;
+
+/**
+ * For every shot and every preset of power: the place where the best answer is the least
+ * comfortable. The usual targets are where people aim by habit; these come from looking at who
+ * stands where. About 10 ms, so for searches and not for the AI on court.
+ */
+export function weakSpots(r: Rally): Choice[] {
+  const out: Choice[] = [];
+  if (r.contacts[Kind.Serve]!.ok) return out;
+  const team = teamOf(r.hitter);
+  const dir = facing(team);
+  const them = [2 * (1 - team), 2 * (1 - team) + 1];
+  for (let k = 0; k < KINDS; k++) {
+    const c = r.contacts[k]!;
+    if (!c.ok) continue;
+    for (const { name: shot, targets } of legalShots(c, r.isReturn)) {
+      const depths = targets.map(([, d]) => d);
+      const near = Math.min(...depths);
+      const far = Math.max(...depths);
+      for (const risk of RISKS) {
+        let least = 9;
+        const best: Choice = { contact: k as ContactKind, shot, risk, tx: 0, ty: far * dir, px: NaN, py: NaN };
+        for (const across of LANES) {
+          const aim: Choice = { ...best, tx: across * dir };
+          const bodies = bodiesAfter(r, aim);
+          for (const depth of far - near < 1 ? [far] : [near, (near + far) / 2, far]) {
+            aim.ty = depth * dir;
+            const f = perfectFlight(r, aim, trial);
+            if (losesPoint(f.end)) continue;
+            let ease = 0;
+            for (const i of them) {
+              const { legs, player } = r.ctx.seats[i]!;
+              ease = Math.max(ease, findContacts(f, (1 - team) as Team, bodies[i]!, legs, player.leftHanded, 0, 0, reachable));
+            }
+            if (ease >= least) continue;
+            least = ease;
+            best.tx = aim.tx;
+            best.ty = aim.ty;
+          }
+        }
+        if (least < 9) out.push(best);
+      }
     }
   }
   return out;
