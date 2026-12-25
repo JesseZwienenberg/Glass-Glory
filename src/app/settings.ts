@@ -40,6 +40,9 @@ export function firstTime(what: string): boolean {
   return true;
 }
 
+/** True the first few times. */
+export const early = (what: string, times: number): boolean => Array.from({ length: times }, (_, i) => `${what}${i + 1}`).some(firstTime);
+
 export async function loadSettings(): Promise<void> {
   const saved = await get<Partial<Settings>>('settings');
   if (saved) settings.value = { ...START, ...saved };

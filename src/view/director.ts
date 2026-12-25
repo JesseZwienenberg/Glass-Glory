@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { Kind } from '../sim/contact.ts';
 import { teamOf } from '../sim/court.ts';
 import { ballAt, ballOn, finishOf, strokeAt, type Film, type Mark, type Stroke } from '../match/film.ts';
-import { Chaser, FAR, eyesAt, rigFor, type Rig } from './camera.ts';
+import { Chaser, FAR, eyesAt, headAt, rigFor, type Rig, type Shot } from './camera.ts';
 import type { Look } from './figure.ts';
 import { glowTexture, Ribbon, shared } from './fx.ts';
 import { buildHall, type Hall } from './hall.ts';
@@ -18,7 +18,7 @@ import { Troupe } from './troupe.ts';
 
 export type Mode = 'parade' | 'film';
 /** Where I look from while time stands still. */
-export const VIEWS = ['behind', 'above', 'eyes'] as const;
+export const VIEWS = ['behind', 'head', 'above', 'eyes'] as const;
 export type View = (typeof VIEWS)[number];
 
 export interface Tag {
@@ -29,7 +29,7 @@ export interface Tag {
   note?: string;
   /** What this player is about to do to me. */
   warning?: string;
-  tone: 'us' | 'them' | 'target' | 'note';
+  tone: 'us' | 'them' | 'target' | 'note' | 'open' | 'weak';
   /** Room to keep free around a fixed place, in metres on the floor. */
   size?: number;
 }
@@ -76,7 +76,7 @@ export class Director {
   on: Events = {};
   mode: Mode = 'parade';
   view: View = 'behind';
-  /** The seat whose eyes the view 'eyes' uses. */
+  /** The seat that the views 'head' and 'eyes' belong to. */
   me = 0;
   /** Less movement: no shake, no gliding camera, no slow motion zoom. */
   still = false;
@@ -126,6 +126,8 @@ export class Director {
   private readonly fps = { frames: 0, since: 0, slow: 0 };
   private lastDraw = 0;
   private touched = 0;
+  /** A finger is moving the target. */
+  private dragging = false;
 
   constructor(canvas: HTMLCanvasElement, tagBox: HTMLElement) {
     this.tagBox = tagBox;
@@ -284,6 +286,11 @@ export class Director {
     };
     let grab: { what: 'target' | 'spot'; at: { x: number; y: number }; from: { x: number; y: number }; now: { x: number; y: number }; moved: boolean } | null = null;
     let swipe: { x: number; pan: number } | null = null;
+    const letGo = (): void => {
+      grab = null;
+      swipe = null;
+      this.dragging = false;
+    };
     canvas.addEventListener('pointerdown', (e) => {
       canvas.setPointerCapture(e.pointerId);
       pressed = { x: e.clientX, y: e.clientY };
@@ -294,17 +301,18 @@ export class Director {
       const l = this.overlayLayers;
       const p = this.frozen && l ? ground(e) : null;
       if (!p || !l) return;
-      const what = l.ellipse && (p.y > 0 || this.view === 'eyes') ? 'target' : 'spot';
+      const what = l.ellipse && (p.y > 0 || (this.low && l.contact)) ? 'target' : 'spot';
       const from = what === 'target' ? { x: l.ellipse!.x, y: l.ellipse!.y } : { ...l.goal };
       grab = { what, at: p, from, now: from, moved: false };
     });
     canvas.addEventListener('pointermove', (e) => {
       if (swipe) this.pan = clamp(swipe.pan - (e.clientX - swipe.x) * 0.012, -2.4, 2.4);
       if (!grab || !this.frozen) return;
-      const p = this.view === 'eyes' ? fromEyes(e, grab.from.y) : ground(e);
+      const p = this.low && grab.what === 'target' ? fromEyes(e, grab.from.y) : ground(e);
       if (!p) return;
       if (Math.hypot(p.x - grab.at.x, p.y - grab.at.y) > 0.2) grab.moved = true;
       if (!grab.moved) return;
+      this.dragging = grab.what === 'target';
       // The grab point does not matter, so a thumb never hides what it moves.
       grab.now = { x: grab.from.x + p.x - grab.at.x, y: grab.from.y + p.y - grab.at.y };
       this.touched = performance.now();
@@ -315,14 +323,10 @@ export class Director {
         const to = grab.moved ? grab.now : grab.at;
         this.on.drag?.(grab.what, to.x, to.y, true);
       }
-      grab = null;
-      swipe = null;
+      letGo();
     };
     canvas.addEventListener('pointerup', release);
-    canvas.addEventListener('pointercancel', () => {
-      grab = null;
-      swipe = null;
-    });
+    canvas.addEventListener('pointercancel', letGo);
   }
 
   private get overlayLayers(): Layers | null {
@@ -416,7 +420,7 @@ export class Director {
     goal.look.set(pan * 0.2, 1.05, 2.5);
     goal.fov = 40;
     this.chaser.update(this.camera, dt, 5, this.cut, this.still);
-    this.overlay.update(0, this.camera.position, 0);
+    this.overlay.update(0, this.camera.position);
     this.hall.update({ ball: eye, calm: 0, top: 0, camera: this.camera, glass: { age: 9, p: eye } });
   }
 
@@ -425,9 +429,9 @@ export class Director {
     const [, bx, by, bz] = ballAt(f, t);
     const ball = toScene(bx, by, bz);
     this.troupe.update(f, t, dt, ball, this.on.step);
-    // Nobody sees their own back.
+    // Nobody sees their own back through their own eyes, and nobody sees the inside of a head.
     const self = this.troupe.actors[this.me];
-    if (self) self.entry.group.visible = !(this.view === 'eyes' && this.camera.position.distanceTo(this.troupe.at(this.me)) < 2.9);
+    if (self) self.entry.group.visible = !(this.low && (this.eyesOf >= 0 || this.troupe.at(this.me).setY(1.7).distanceTo(this.camera.position) < 0.9));
     const i = strokeAt(f, t);
     const s = f.strokes[i];
     const age = s ? t - s.at : 9;
@@ -475,9 +479,11 @@ export class Director {
     const won = f.over ? t - f.over.at : -1;
     shared.uCheer.value = f.over ? clamp((won - 0.1) * 2.2, 0, 1) * clamp((3.2 - won) * 0.8, 0.15, 1) * (this.play.drama ? 1 : 0.5) : 0;
     this.aim(f, ball);
-    const k2 = this.frozen ? 3.4 : this.since < 1.2 ? 7 : 5.5;
+    const k2 = this.frozen ? 3.4 : this.since < 1.2 || (this.low && this.play.drama) ? 7 : 5.5;
     this.chaser.update(this.camera, dt, k2, this.cut, this.still);
-    this.overlay.update(this.show, this.camera.position, this.still ? 1 : 0.5 + 0.5 * Math.sin(this.clock * 3));
+    this.overlay.update(this.show, this.camera.position, {
+      pulse: this.still ? 1 : 0.5 + 0.5 * Math.sin(this.clock * 3), dragging: this.dragging, close: this.low && this.frozen, dt,
+    });
     this.hall.update({
       ball, calm: this.calm, top: this.top, camera: this.camera,
       glass: { age: glass ? age - glass.t : 9, p: glass ? toScene(glass.x, glass.y, glass.z) : ball },
@@ -502,15 +508,17 @@ export class Director {
     const { rig } = this;
     const above = this.view === 'above';
     const mine = this.overlayLayers?.contact;
-    const eyes = this.view === 'eyes' && this.frozen && mine;
-    const base = above ? (this.frozen ? rig.top : rig.flat) : eyes ? eyesAt(rig, mine.x, -mine.y) : this.frozen ? rig.decide : rig.live;
+    const near = this.low ? this.nearby(ball, mine ?? null) : null;
+    const base = near ?? (above ? (this.frozen ? rig.top : rig.flat) : this.frozen ? rig.decide : rig.live);
     goal.pos.copy(base.pos);
     goal.look.copy(base.look);
     goal.fov = base.fov;
     if (above || this.frozen) return;
-    goal.pos.x += clamp(ball.x, -5, 5) * 0.35;
-    goal.look.x += clamp(ball.x, -5, 5) * 0.22;
-    goal.look.y += 0.5;
+    if (!near) {
+      goal.pos.x += clamp(ball.x, -5, 5) * 0.35;
+      goal.look.x += clamp(ball.x, -5, 5) * 0.22;
+      goal.look.y += 0.5;
+    }
     const last = f.strokes.at(-1);
     if (this.still || !last || this.climax === Infinity || teamOf(last.hitter) !== 0 || f.over?.winner !== 0) return;
     // Our own winner: the camera drops in behind the one who hits it.
@@ -523,6 +531,24 @@ export class Director {
     goal.pos.lerp(new THREE.Vector3(x * 0.25, 1.5, Math.min(z + 6, 12.5)), hero);
     goal.look.lerp(new THREE.Vector3(x * 0.7, high ? 2.1 : 1.1, z - 2.5), hero);
     goal.fov += (47 - goal.fov) * hero;
+  }
+
+  /** A view that belongs to one player: my own eyes, or just behind my head. */
+  private get low(): boolean {
+    return this.view === 'eyes' || this.view === 'head';
+  }
+
+  /** The camera of those views, or null while the ordinary one tells the story. */
+  private nearby(ball: P3, contact: { x: number; y: number } | null): Shot | null {
+    const me = this.troupe.at(this.me);
+    if (this.frozen) return !contact ? null : this.view === 'eyes' ? eyesAt(this.rig, contact.x, -contact.y) : headAt(this.rig, me.x, me.z, true);
+    if (!this.play.drama || this.still) return null;
+    // A ball that comes off the glass behind me stays in the picture.
+    const shot = headAt(this.rig, me.x, me.z, false);
+    const back = Math.max(0, ball.z + 1.3 - shot.pos.z);
+    shot.pos.z += back;
+    shot.look.z += back;
+    return shot;
   }
 
   /** The names on court, each next to its player and out of the way of everything that matters. */
@@ -555,8 +581,10 @@ export class Director {
       return { x0: c.x - side, x1: c.x + side, y0: Math.min(far, near), y1: Math.max(far, near), seen: c.seen };
     };
 
-    const hidden = this.eyesOf;
-    const people = this.mode === 'film' ? this.troupe.actors.map((_, seat) => player(seat)).filter((p, seat) => p.seen && seat !== hidden) : [];
+    // I know who I am when I look over my own shoulder.
+    const hidden = this.low && this.frozen && this.overlayLayers?.contact ? this.me : -1;
+    const unseen = this.eyesOf;
+    const people = this.mode === 'film' ? this.troupe.actors.map((_, seat) => player(seat)).filter((p, seat) => p.seen && seat !== unseen) : [];
     // The target goes first; names make room for it.
     const order = [...this.tags].sort((a, b) => Number(b.tag.tone === 'target') - Number(a.tag.tone === 'target') || Number(b.tag.at !== undefined) - Number(a.tag.at !== undefined));
     const own = order.map(({ tag }) => (tag.seat !== undefined ? player(tag.seat) : place(tag)));
@@ -618,7 +646,8 @@ export class Director {
   /** Steps down when the phone cannot keep up. */
   private measure(now: number, resting: boolean): void {
     const f = this.fps;
-    if (resting) {
+    // Neither a resting picture nor one that waits for my finger says what the phone can do.
+    if (resting || (this.frozen && now - this.touched < 400)) {
       f.frames = 0;
       f.since = now;
       return;

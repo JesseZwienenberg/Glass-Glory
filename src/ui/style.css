@@ -21,7 +21,8 @@
   --slant: 10px;
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
-  color-scheme: dark;
+  /* `only`: without it, a browser that darkens pages recolours this one as well. */
+  color-scheme: only dark;
 }
 
 * { box-sizing: border-box; margin: 0; }
@@ -82,6 +83,8 @@ small { font-size: 15px; line-height: 1.2; }
 
 .tool { display: grid; place-items: center; width: 48px; min-height: 48px; padding: 0; flex: none; background: var(--panel); }
 .tool[aria-pressed='true'] { background: var(--text); color: var(--night); }
+/* Some browsers darken pages whatever we say: then the bar still shows what is chosen. */
+:is(.tool, .panel button, .settings button)[aria-pressed='true'] { box-shadow: inset 0 -4px var(--accent); }
 
 /* --- Names and notes on court ------------------------------------------------------------------ */
 
@@ -96,6 +99,8 @@ small { font-size: 15px; line-height: 1.2; }
 .tag.them { color: var(--them); }
 .tag.target { background: var(--target); color: #1d1800; font-size: 19px; font-weight: 800; }
 .tag.note { background: var(--text); color: #10203f; }
+.tag.open, .tag.weak { padding: 0 6px; background: none; color: #d6ffe9; font-size: 18px; font-weight: 800; text-shadow: 0 0 5px #02081f, 0 1px 3px #02081f; }
+.tag.weak { color: #ffd3d3; }
 .tag em { display: block; margin: 1px -7px -2px; padding: 1px 7px 2px; background: #ffd9d0; color: #8f1d02; font-size: 14px; font-style: normal; line-height: 1.15; }
 .tag em:empty { display: none; }
 
