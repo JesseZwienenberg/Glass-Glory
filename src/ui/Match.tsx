@@ -6,7 +6,8 @@ import { POWER_TEXT, SHOT_TEXT } from '../data/shots.ts';
 import { describeContact, powerOf } from '../match/options.ts';
 import type { Decision, Play } from '../app/play.ts';
 import { change, settings } from '../app/settings.ts';
-import { goHome, play, retry, settingsOpen, theDirector } from '../app/state.ts';
+import { goHome, host, play, retry, settingsOpen, theDirector } from '../app/state.ts';
+import { unsaved } from '../app/store.ts';
 import { Bars } from './Bars.tsx';
 import { ScoreBoard } from './Score.tsx';
 import { VIEWS, type View } from '../view/director.ts';
@@ -24,6 +25,7 @@ const VIEW_ICONS = { behind: Deep, head: Head, above: Flat, eyes: Eye };
 function Court({ p }: { p: Play }) {
   const score = useRef<HTMLDivElement>(null);
   const label = useRef<HTMLParagraphElement>(null);
+  const warning = useRef<HTMLParagraphElement>(null);
   const side = useRef<HTMLDivElement>(null);
   const foot = useRef<HTMLDivElement>(null);
   const phase = p.phase.value;
@@ -46,7 +48,7 @@ function Court({ p }: { p: Play }) {
       const f = foot.current!.getBoundingClientRect();
       // Empty for a moment while one panel makes way for the next.
       if (f.height <= 60) return;
-      const taken = [label.current, side.current].flatMap((el) => {
+      const taken = [label.current, warning.current, side.current].flatMap((el) => {
         if (!el) return [];
         const r = el.getBoundingClientRect();
         return [{ x0: r.left - frame.left, y0: r.top - frame.top, x1: r.right - frame.left, y1: r.bottom - frame.top }];
@@ -70,6 +72,7 @@ function Court({ p }: { p: Play }) {
           {stakes && phase !== 'stakes' && phase !== 'montage' && (
             <p class="moment" ref={label}><strong>{stakes.title}</strong></p>
           )}
+          {unsaved.value && !p.practice && <p class="moment bad" ref={warning} role="status">Not saved: this phone refuses</p>}
         </div>
         <div class="tools" ref={side}>
           <button type="button" class="tool" aria-label="Menu" onClick={() => { settingsOpen.value = true; }}><Menu /></button>
@@ -220,5 +223,6 @@ function ServeRow({ p, d }: { p: Play; d: Decision }) {
 
 export const leaveMatch = (): void => {
   settingsOpen.value = false;
-  goHome();
+  if (host.value) host.value.leave();
+  else goHome();
 };

@@ -13,7 +13,7 @@ import { TRAIT_TEXT } from '../data/shots.ts';
 import { trace, type Film } from '../match/film.ts';
 import { coachLine, describe } from '../match/explain.ts';
 import { clampSpot, clampTarget, plainChoice, plainTarget, powerOf, usualSpot, waysOf, withPower, withSpot, type Way } from '../match/options.ts';
-import { coverage, dangerOf, foresee, newField, openSpot, takenBy, theirReach, traitsOf, type Take } from '../match/read.ts';
+import { SHARP, blurOf, coverage, dangerOf, foresee, lightOf, newField, newLight, takenBy, theirReach, traitsOf, type Take } from '../match/read.ts';
 import { asSeen, type Weighed } from '../match/review.ts';
 import type { QuickPoint, Session } from '../match/session.ts';
 import { endingOf, montageOf, stakesOf, type Names } from '../match/story.ts';
@@ -53,6 +53,8 @@ export interface Hooks {
 
 const ours = [newField(), newField()] as const;
 const foes = [newField(), newField()] as const;
+const ourLight = newLight();
+const theirLight = newLight();
 const TICK = 0.22;
 const lower = (s: string): string => s[0]!.toLowerCase() + s.slice(1);
 
@@ -60,7 +62,7 @@ const lower = (s: string): string => s[0]!.toLowerCase() + s.slice(1);
 const HINTS: [string, string][] = [
   ['aim', 'Drag the yellow target to aim. The bigger it is, the wilder the shot.'],
   ['power', 'Slide the power up for a faster ball. Watch the target grow and their time shrink.'],
-  ['open', 'Green floor is open: they hardly get to a ball there.'],
+  ['open', 'Green light: that side looks open to you. Train Reading to see it sharper.'],
   ['run', 'The orange line is where you run after the shot. Drag its end to change it. Red floor is then open to them.'],
   ['angle', 'The buttons on the right change where you look from, such as just behind your head.'],
 ];
@@ -370,12 +372,17 @@ export class Play {
     const { freeze, incoming, contact } = this.arriving(choice.contact);
     // What they reach does not depend on where I aim, so dragging the target leaves it alone.
     const asked = [s.save.keys.length, r.shots, choice.contact, choice.shot, powerOf(choice)].join();
-    if (!serve && asked !== this.asked) theirReach(r, choice, foes);
+    if (!serve && asked !== this.asked) {
+      theirReach(r, choice, foes);
+      const { anticipation } = r.ctx.seats[s.me]!.player.attributes;
+      lightOf(foes[0], foes[1], blurOf(anticipation), dir, theirLight);
+    }
     this.asked = asked;
+    if (standing) lightOf(ours[0], ours[1], SHARP, -dir, ourLight);
     this.director.layers({
       ellipse: p.ellipse,
       box: serve ? { x0: Math.min(0, side * 5), x1: Math.max(0, side * 5), y0: 0, y1: SERVICE_LINE * dir } : { x0: -5, x1: 5, y0: 0, y1: 10 },
-      focus: this.focus, ours: standing ? ours : null, foes: serve ? null : foes,
+      focus: this.focus, ours: standing ? ourLight.field : null, foes: serve ? null : theirLight.field,
       from: r.contacts[choice.contact]!, me, goal: { x: choice.px, y: choice.py },
       path, landed: p.time, incoming, come: [freeze, contact],
       contact: r.contacts[choice.contact]!,
@@ -419,10 +426,8 @@ export class Play {
   /** The word on the biggest open patch, for somebody who is new here. */
   private floorTag(): Tag[] {
     if (!this.naming) return [];
-    const team = teamOf(this.session.me);
-    const [a, b] = this.focus === 'aim' ? foes : ours;
-    const at = openSpot(a, b, this.focus === 'aim' ? facing(team) : -facing(team));
-    return at ? [{ at: toScene(at.x, at.y), text: 'Open', tone: this.focus === 'aim' ? 'open' : 'weak', size: 0 }] : [];
+    const { spot } = this.focus === 'aim' ? theirLight : ourLight;
+    return spot ? [{ at: toScene(spot.x, spot.y), text: 'Open', tone: this.focus === 'aim' ? 'open' : 'weak', size: 0 }] : [];
   }
 
   private update(o: Partial<Choice>, focus: 'aim' | 'stand' = 'aim'): void {
@@ -499,10 +504,11 @@ export class Play {
     // My partner decides for themselves; an ordinary ball of theirs is the best guess.
     const { me } = coverage(s.rally!, plainChoice(s.rally!), s.me, ours, [x, y]);
     this.focus = 'stand';
+    lightOf(ours[0], ours[1], SHARP, -facing(teamOf(s.me)), ourLight);
     const last = s.film!.strokes.at(-1)!;
     const contact = s.film!.pending!.contact;
     this.director.layers({
-      ellipse: null, box: { x0: -5, x1: 5, y0: 0, y1: 10 }, focus: 'stand', ours, foes: null,
+      ellipse: null, box: { x0: -5, x1: 5, y0: 0, y1: 10 }, focus: 'stand', ours: ourLight.field, foes: null,
       from: s.rally!.bodies[s.me]!, me, goal: { x, y }, path: null, landed: 0,
       incoming: last.path, come: [this.director.t - last.at, contact.t], contact: null, danger: null,
     });

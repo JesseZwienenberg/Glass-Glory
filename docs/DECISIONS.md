@@ -80,7 +80,35 @@ One line each: what was chosen, and why.
 - **The game says when they expect your ball, and when they don't**: opponents adapt to where you aim, and that is only fair if you can see it. The line appears from about two balls out of three to the same side.
 - **A tournament has eight pairs**: three matches to win one fit in a weekend and in an evening, and you have a real chance at a cup now and then.
 - **The other matches of a tournament are played by the engine too**: who is tired in the semi-final follows from what happened in the quarter-final, for them and for you.
-- **Between two rounds you choose one thing**: rest, watch the next opponents, or talk with your partner. Fatigue becomes a decision, and with bots no choice wins clearly more.
+- **Between two rounds you choose one thing**: rest, watch the next opponents, or talk with your partner. Fatigue becomes a decision. For the AI a rest and a talk are worth about the same, and a look a little less, because a player gets more out of it than the AI does.
 - **Everybody in a tournament is somebody from a club you know**: scouting pays off, and you keep meeting the same people.
 - **A team-mate who hoped to be asked says so before you choose**: the price of a stronger stranger is visible.
+- **Rivals are ordinary members of ordinary clubs**: scouting, line-ups, tournaments and candidates work on them without a special case. The story only decides where they play next.
+- **One or two rivals in a pool, never more**: you should meet them often enough to remember, and miss them now and then.
+- **A rival works on what you beat them with**: that is how you notice that they remember.
+- **Truus never joins you, she stops**: not every story ends with a transfer, and an old hip is a good reason.
+- **An event almost every other week**: thirteen a year is enough to look forward to, and every event rests for at least 40 weeks, most for 85.
+- **Every choice has a price, and gambles show their odds in words**: there is something to weigh, and nobody can say that they were not warned.
+- **Promises are checked on the match day itself**: the line-up is where you find out what you said on Monday.
+- **The story makes you slightly stronger on average, about 0.15 level in eight years**: choosing well should pay, but training stays the way up.
+- **The Mirror is honest about his level and brings a slightly weaker partner**: with normal choices you win a bit less than half, and with good ones two out of three. A special match you always win is not special.
+- **The match against The Mirror can be put off once**: after that the poster stays up and you have to answer.
 - **A loud team-mate leaves a sore partner** (`Member.sore`): they ask for somebody else and play a little worse with this one until the two win together. A dent in the mood alone was a price nobody noticed.
+- **The first window to save wins, and the other one goes to the front page with the newest state**: merging two versions of one match is impossible, and asking which one to keep is a question nobody can answer.
+- **A running match that no longer opens is started again inside its career**: one match is worth less than the years around it.
+- **A partner from outside has something your team has not**, most of the time: stronger than everybody, or good on the side you need. Otherwise nobody would ever give up the chemistry of a team-mate.
+- **You can withdraw from a tournament between two matches, not during one**: otherwise walking off would be a way to save your rating.
+- **The Mirror trains on while his match waits**: otherwise the best plan is to let the poster hang for a year.
+- **A bet is off when the rival is not in their line-up**: you only pay for what you could have done.
+- **"Have we met?" is only for rivals who really were out of sight**: whoever is in your pool but on another court has a line for that.
+- **Bo leaves school at nineteen**: the career lasts eight years, and people notice when somebody stays seventeen.
+- **The green light is blurred, and Anticipation sharpens it**: seen sharply it was the answer to every question, worth more than a strong bot. Now it gives a direction, and reading the game becomes something you can train.
+- **The analysis also tries every shot at the place where they are least at ease**: with only the usual targets it missed 9 points of chance per decision and praised choices that were not the best.
+- **A mistake now gives away a fifth of the point, a blunder a third**: against a better best choice the old margins called half of all ordinary shots a blunder.
+- **The chances on the start screen come from sixty matches played in the background**: the ratings alone were off by up to 17 points, because styles suit each other or don't.
+- **You play your own match first, then watch the others from the bench**: you came to play, and the two other matches then decide a day in which you already did your part.
+- **The line-up starts from the last one, and the first time from the ratings**: a start that is not advice, so the puzzle stays yours.
+- **The screens keep what is still to be read in the career itself** (`desk`): a phone that rings halfway a report must not cost you the report.
+- **A result counts when you leave the analysis with "Go on"**: closing the game right after the last point loses nothing, and nothing is booked twice.
+- **A career that went on in another window sends you to the front page**: the newest state is one tap away, and nothing is lost quietly.
+- **No tab bar on match day and in the tournament**: those have one next step, and nothing should lead away from it.

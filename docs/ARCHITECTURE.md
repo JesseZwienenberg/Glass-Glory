@@ -17,12 +17,12 @@ Each layer only knows the ones above it.
 | `src/save` | The three careers, and saves as a file | know how a career works |
 | `src/players` | Where people come from (`docs/REAL_PLAYERS.md`) | decide who is needed |
 | `src/offline` | The offline copy, a script of its own | import anything |
-| `src/ui` | The interface, in Preact | calculate anything about padel |
+| `src/ui` | The interface, in Preact; the career in `src/ui/career` | calculate anything about padel |
 | `src/team`, `src/career` | See their own pages | |
 
 ## One match, step by step
 
-1. `begin(file)` in `src/app/state.ts` starts or resumes a match. **This is the way in for every other part of the game.** A `MatchFile` is a title, an optional `look` for me, a `SessionSave` and the finished judgements. `newSave(setup, me)` makes the save from any `MatchSetup`; names and faces follow from the players in it.
+1. `begin(file)` in `src/app/state.ts` starts or resumes a match. **This is the way in for every other part of the game.** A `MatchFile` is a title, an optional `look` for me, a `SessionSave` and the finished judgements. `newSave(setup, me)` makes the save from any `MatchSetup`; names and faces follow from the players in it. A match that belongs to something else takes a `Host` as second argument: it says where the match is kept, where leaving goes, and what the button under the analysis does. A match without a host is a friendly and lives under `match`.
 2. `Session` (`src/match/session.ts`) plays the engine. `skip()` runs to the next key point and returns the points in between. `begin()` starts the key point. `moment()` says what is wanted: a `shot`, a `move`, or nothing any more (`done`). Answer with `play(choice)` or `move(spot)`, close with `finish()`.
 3. Every stroke is added to a `Film` (`src/match/film.ts`): exact flights, contacts and runs against a clock. `ballAt(film, t)` and `place(film, seat, t)` give any moment of it.
 4. `Play` (`src/app/play.ts`) leads: it hands films to the director, stops them at a decision, and keeps the signals the interface draws. Phases: `montage`, `stakes`, `live`, `shot`, `move`, `ending`.
@@ -37,14 +37,30 @@ All plain JSON. `NaN` (the engine's "go where you normally go") is stored as `nu
 - `PointLog`: one key point as the state before it plus a list of steps. `rewind(setup, me, log, i)` rebuilds the rally before step `i`. It throws when the engine has changed too much; callers must catch that.
 - `Judgement`: my choice and the best one, each with its value and what followed, the loss, its uncertainty, the label.
 
-Saved in IndexedDB by `src/app/store.ts` as `{ version, at, data }` under a key (`match`, `settings`, `career-1` to `career-3`). **To change a saved format, add a step in `src/app/migrate.ts`.** A new optional field needs no step. A `SessionSave` is in `match` and in a career's `day.live` and `tournament.live`, so changing it takes a step for both.
+Saved in IndexedDB by `src/app/store.ts` as `{ version, at, data }` under a key (`match`, `settings`, `career-1` to `career-3`). **To change a saved format, add a step in `src/app/migrate.ts`.** A new optional field needs no step. A `SessionSave` is in `match` and in every place of a career in `LIVES` (`src/save/file.ts`), so changing it takes a step for both.
+
+**The game can be open twice**, for example installed and in a tab. Every write looks first, in the same step, whether the entry is still the one this window last read or wrote. If not, `put` writes nothing and answers `elsewhere`: open it again and tell the player. `get` and `openCareer` make an entry yours, `getEntry` and `viewSlots` do not. `putEntry` writes over anything, so only after the player said so. When the game comes back into view, `lookAgain` in `state.ts` checks before the next decision; `lookAtCareer` in `career.ts` does the same for a career, and goes to the front page.
+
+## The career on screen
+
+`src/app/career.ts` leads a career: it holds the open one, and has one function for every button. The screens in `src/ui/career` only read the career and call those functions.
+
+- **Every step goes through `step()`**: the story follows (`followStory`), the news is collected (`readNews`), and the career is saved. `note()` and `keep()` are for what is not a step: a draft, a running match, a shout.
+- **`career.desk`** (`src/career/desk.ts`) is what the screens still have to show or finish: the page to read (`page`), the news of the week, the line-up being made, the study of the running match, how far you are in the break. It is saved, so the game opens where it was put away. The logic never looks at it. A new field is optional and needs no migration.
+- **`Career.tsx` picks the screen** from `desk.page`, then from the phase: `Week` and the tabs in `tabs.tsx`, `LineUp`, `Day` with `Bench`, `Cup`, `Break`. `Special.tsx` is the match against The Mirror, `Read.tsx` has all pages to read, `people.tsx` the slips about somebody, `parts.tsx` and `words.ts` what they share.
+- **Your own match** starts in `walkOn`: it is kept in the place that `LIVES` names, and the result is booked with "Go on" under the analysis.
+- **A team-mate's match** is a `BenchMatch` (`src/team/watch.ts`) with only its shouts saved. `highlightsFrom` finds the points worth seeing, `filmOf` (`src/app/highlights.ts`) turns one into a `Film`.
+- **Engine work that takes a while** (other courts, estimates for the line-up) runs in a worker through `src/app/backstage.ts`.
+- **A place for rackets**: the choice belongs on the plan above the match, in `LineUp`, `Cup` and `Special`; what you own fits in the tab "You".
+
+Rules for the look: orange is us and the one main button of a screen, blue is them, yellow is something to decide, green and ball yellow are good. Nothing below 13 pixels, nothing to tap below 44.
 
 ## Careers and files
 
-- `src/save/careers.ts` holds three careers. `viewSlots()` says what each slot shows: `empty`, `ready` with a card, or `newer` or `damaged`, which must never be overwritten without asking. `openCareer(slot)`, `keepCareer(slot, career)` after every step, `removeCareer(slot)`.
+- `src/save/careers.ts` holds three careers. `viewSlots()` says what each slot shows: `empty`, `ready` with a card, or `newer` or `damaged`, which must never be overwritten without asking. `openCareer(slot)`, `keepCareer(slot, career)` after every step (look at the answer, see above), `removeCareer(slot)`, also before another career goes into a slot that is in use. A running match that can no longer be opened starts again, and the rest of the career stays: the slot then says `restarted`.
 - A file is any selection of the entries on the phone as JSON (`src/save/file.ts`). `unpack` opens every save in it before it says yes, and an old file goes through the same migrations as an old save. `careerToFile(slot)` makes a file with one career; `careersIn(saves)` gives the careers in a file, for any slot.
 - The settings on the front page save and load everything at once (`src/save/backup.ts`). Settings stay out of the file: they belong to the phone.
-- `unsaved` in `store.ts` is true when the phone refuses to save. The settings say so.
+- `unsaved` in `store.ts` is true when the phone refuses to save. The front page, the match and the settings say so.
 
 ## Offline and new versions
 
@@ -73,11 +89,23 @@ A night match on glowing blue, like a sports broadcast that belongs to a club ba
 - **Words**: short, dry, in full words. Numbers only when they help. No exclamation marks except when the crowd would use one.
 - **Touch**: controls in the lower part of the screen, at least 44 px high, and nothing that needs hovering.
 
-## What the zones mean
+## What the light means
 
-`src/match/read.ts` asks the engine, for 13 by 13 targets on a half, what the engine asks itself during a rally: `findContacts` on the flight of that shot, for the bodies as they will stand. The answer is a comfort from 0 to 1. From 0.5 a ball is easy; below 0.3 they hardly get there, and only that floor is lit. For our half the shot is an ordinary answer of theirs, from the place where they get my ball. Of the two players the one who plays the ball best counts. They also remember where I aim (`rally.aims`), so the light shrinks on a side I choose a lot, and `foresee` puts that in words under the shots.
+`src/match/read.ts` asks the engine, for 13 by 13 targets on a half, what the engine asks itself during a rally: `findContacts` on the flight of that shot, for the bodies as they will stand. The answer is a comfort from 0 to 1. From 0.5 a ball is easy; below 0.3 they hardly get there. For our half the shot is an ordinary answer of theirs, from the place where they get my ball. Of the two players the one who plays the ball best counts. They also remember where I aim (`rally.aims`), so the light shrinks on a side I choose a lot, and `foresee` puts that in words under the shots.
 
-Measured on the early engine (3,000 shots, 30 times each): from the floor they cover with ease 99.5% of the good balls come back, from lit floor 79%, and 59% where it is brightest. On our side we return 96% where we stand well and 58% on lit floor.
+`lightOf` turns that into light, smeared out over `blurOf(anticipation)` metres: about 2.5 at level 8, 1.3 at level 1. **Never draw it sharp while somebody chooses.** Measured in chance to win the point, on top of the default choice (on the engine of 7fbe3ba, thousands of decisions, same luck for every option):
+
+| Habit | Gain |
+|---|---|
+| Aim where nobody stands | -9 |
+| Default shot at the brightest spot, seen sharply | +12 |
+| The same with the eyes of level 8 | about +8 |
+| Strong bot | +10.5 |
+| The best shot, power and target together | +20 |
+
+So the light helps a beginner, and shot and power are worth finding out. The analysis shows it sharply (`SHARP`), and so does our own half.
+
+How true it is: from floor they cover with ease 96% or more of the good balls come back, from open floor 75%. On our side we return 92% where we stand well and 53% on open floor.
 
 ## Speed
 
@@ -93,4 +121,4 @@ Measured per picture, mirrors and glow included: about 130 draw calls and 100,00
 
 ## Looking at it without a phone
 
-`npm run build && npm run preview`, then open the page with `?lab`: the loop stands still and `window.lab` has `director`, `play`, `begin` and `fresh(rivals, style, tactic, seed)`. Step with `lab.director.step(1 / 60)`, draw with `lab.director.draw()`. That gives the same picture every time, also on a machine without a graphics card. `&quality=0` to `2` sets the level.
+`npm run build && npm run preview`, then open the page with `?lab`: the loop stands still and `window.lab` has `director`, `play`, `begin`, `fresh(rivals, style, tactic, seed)`, and the signals `career` and `screen`: put any career in the first and `'career'` in the second to see its screen. Step with `lab.director.step(1 / 60)`, draw with `lab.director.draw()`. That gives the same picture every time, also on a machine without a graphics card. `&quality=0` to `2` sets the level.

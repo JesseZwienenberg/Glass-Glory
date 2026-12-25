@@ -11,6 +11,7 @@ import { botStep, type CareerBot } from '../src/career/bot.ts';
 import { meIn } from '../src/career/clubs.ts';
 import { newCareer } from '../src/career/create.ts';
 import { hash } from '../src/sim/rng.ts';
+import { liveStory } from '../src/story/bot.ts';
 import { STYLES } from '../src/sim/types.ts';
 import { trueLevel } from '../src/team/recruit.ts';
 import { parallel, serve } from './pool.ts';
@@ -58,7 +59,7 @@ function run(job: Job): Trace {
   let counted = 0;
   while (c.calendar.year <= job.years && t.top === null) {
     const { phase } = c;
-    c = botStep(c, BOTS[job.bot]);
+    c = botStep(liveStory(c), BOTS[job.bot]);
     if (c.phase === 'break') t.offers += c.break!.offers.length;
     if (c.bestLevel === 1 && t.top === null) t.top = c.calendar.year - 1 + c.calendar.week / 24 + ['winter', 'spring', 'summer', 'autumn'].indexOf(c.calendar.season) / 4;
     if (phase === 'break' && c.calendar.season === 'winter') {

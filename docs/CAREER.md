@@ -56,7 +56,7 @@ c = closeTournament(c);
 - `cupMatchOf` gives a match day with a single match, so `Estimator`, `coverageOf` and everything else in `src/team` works on it.
 - While you play, keep the `SessionSave` in `career.tournament.live`. `bookRound` clears it.
 - `wanted` is a list of player ids that belong in the draw, such as rivals. They have to be members of a club in `career.clubs`.
-- Whoever does not want to play calls `closeTournament` right away.
+- Whoever does not want to play calls `closeTournament` right away. `withdraw(c)` stops before the next match, and `playForMe(c, plan)` lets the AI play it, or finish the one that is `live`: give its answer to `bookRound`.
 
 ## Where things are
 
@@ -67,7 +67,7 @@ c = closeTournament(c);
 ## Building on it
 
 - **Something happens to the player or the team** (events, sponsors, rivals): make a list of `Effect`s and call `applyEffects(career, effects)`. It keeps everything within bounds and forgives people who have left. If an effect is missing, add a kind to `Effect` rather than changing the career by hand.
-- **Memory of a story**: `career.story`. `src/story` owns what is in it.
+- **Memory of a story**: `career.story`. `src/story` owns what is in it: call `followStory` after every step, see `docs/STORY.md`.
 - **Another source of people**: every function that needs new people takes a `Newcomer` as its last argument. `inventPerson` is the default. Screens pass `peopleFor(career)` from `src/players/people.ts`, so another source can take over later.
 - **Saving**: `keepCareer(slot, career)` from `src/save/careers.ts` after every call.
 - **New fields** are fine if they are optional or have a default. Existing fields keep their meaning.
@@ -83,7 +83,9 @@ c = closeTournament(c);
 - **Offers** look at the rating, recent results and the side a team lacks. They never see the attributes, so you can be underrated. However far you are above your team, somebody at your own level is watching. `lacks` means fewer than three people for your side.
 - **The draw** has one pair from the best four of every team in the pool, one of your own team-mates, and one from a team you know, a division higher if possible. The best two pairs can only meet in the final.
 - **Legs** carry over from match to match, for everybody: `WEEKEND.carry` of the tiredness the engine measured at the end. A pair that needed three sets starts the next match tired.
-- **Partners**: a team-mate brings chemistry home, a stranger may be better but starts at zero. With people from other teams, chemistry follows from the matches you played together (`career.matches`). A team-mate who counted on you minds when you choose somebody else.
+- **Partners**: a team-mate brings chemistry home, a stranger starts at zero. In about seven weekends out of ten somebody from outside is stronger than all your free team-mates, or than those on the side you need (`WEEKEND.star`). With people from other teams, chemistry follows from the matches you played together (`career.matches`). A team-mate who counted on you minds when you choose somebody else.
+- **Between two rounds** a rest helps more the more tired you are, a talk the less you know your partner (for this weekend only), and a look tells you and the AI what they can do.
+- **What people say** about a tournament takes turns (`turn`), so a line comes back only when the others have been used.
 - **Scouting** before the tournament shows the best four of every team in the pool, so the draw should mostly come from there.
 - **Candidates** come to every squad, also after a move. `letGo(c, id)` makes room, at a price in mood; `canLetGo(c)` says whether it is possible.
 - **Staying** builds `bond`: better training and happier team-mates. A promoted team also attracts better people.

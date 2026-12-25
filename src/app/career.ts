@@ -1,0 +1,370 @@
+/**
+ * Leads a career: which one is open, every step in it, and saving. The rules are in `src/career`,
+ * `src/team` and `src/story`; the screens only call what is here.
+ */
+import { batch, signal } from '@preact/signals';
+import { meIn, mySquad } from '../career/clubs.ts';
+import { newCareer } from '../career/create.ts';
+import { bookResult, confirmLineUp, finishMatchDay, matchDayOf, opponentOf, type OtherTie } from '../career/day.ts';
+import type { Desk, Page } from '../career/desk.ts';
+import { acceptOffer, answerMate, chooseCandidates, letGo, startCompetition } from '../career/market.ts';
+import { firstDraft } from '../career/lineup.ts';
+import { bookRound, breathe, closeTournament, cupMatchOf, drawOf, enterTournament, fixtureOf, reachedIn, tournamentOf, withdraw, type CupPlan } from '../career/tournament.ts';
+import { spendWeek } from '../career/training.ts';
+import { ME, type Breather, type Career, type NewPlayer, type WeekPlan } from '../career/types.ts';
+import { bodyFrom } from '../data/looks.ts';
+import { newSave, type SessionSave } from '../match/session.ts';
+import { InventedPlayerSource } from '../players/source.ts';
+import { newcomers, peopleFor } from '../players/people.ts';
+import { cardOf, keepCareer, openCareer, slotKey, viewSlots, type Slot, type SlotView } from '../save/careers.ts';
+import { answerEvent, eventOf } from '../story/events.ts';
+import { followStory, readNews } from '../story/follow.ts';
+import { finishShowdown, planShowdown, showdownMatch } from '../story/mirror.ts';
+import { renameRival, rivalsAround } from '../story/rivals.ts';
+import type { RivalId, Showdown } from '../story/types.ts';
+import { mySeat, prepareMatch, resultOf, type PreparedMatch } from '../team/day.ts';
+import { problemsWith } from '../team/lineup.ts';
+import type { Calls, LineUp, MatchDay } from '../team/types.ts';
+import { BenchMatch } from '../team/watch.ts';
+import { otherMatches, otherTies, restOfDraw, stopEstimating } from './backstage.ts';
+import { attract, begin, endMatch, notice, screen, theDirector, type MatchFile } from './state.ts';
+import { settled, wentOnElsewhere } from './store.ts';
+
+export const slot = signal<Slot | null>(null);
+export const career = signal<Career | null>(null);
+export const slots = signal<SlotView[]>([]);
+export type Tab = 'week' | 'team' | 'league' | 'me';
+export const tab = signal<Tab>('week');
+/** The match of a team-mate that is on screen: 0, 1 or 2. */
+export const watching = signal<number | null>(null);
+/** Something is being worked out, and the button waits for it. */
+export const busy = signal(false);
+
+export const now = (): Career => career.value!;
+
+export async function loadSlots(): Promise<void> {
+  slots.value = await viewSlots();
+}
+
+function keep(c: Career): void {
+  const s = slot.value;
+  // This window has let go of the career, because it went on in another one.
+  if (s === null) return;
+  career.value = c;
+  void keepCareer(s, c).then((kept) => {
+    if (kept === 'elsewhere' && slot.value === s) void catchUp();
+  });
+  slots.value = slots.value.map((x) => (x.slot === s ? { slot: s, state: 'ready', card: cardOf(c, Date.now()), restarted: false } : x));
+}
+
+/** To the front page, with the career as it is on the phone and not as it was here. */
+async function catchUp(): Promise<void> {
+  slot.value = null;
+  notice.value = 'This career went on in another window. From here you go on where that one is.';
+  leaveCareer();
+  career.value = null;
+  await settled();
+  await loadSlots();
+}
+
+/** When the game comes back into view, the career may have gone on in another window. */
+export async function lookAtCareer(): Promise<void> {
+  const s = slot.value;
+  if (screen.value === 'home' || screen.value === 'slots') await loadSlots();
+  else if (s !== null && career.value && (await wentOnElsewhere(slotKey(s))) && slot.value === s) await catchUp();
+}
+
+/** Changes only what is on the desk. */
+export const note = (o: Partial<Desk>): void => keep({ ...now(), desk: { ...now().desk, ...o } });
+
+/** Every step of the career ends here: the story follows, the news is collected, and it is saved. */
+function step(c: Career, o: Partial<Desk> = {}): void {
+  const { career: next, news } = readNews(followStory(c, peopleFor(c)));
+  const desk = { ...next.desk, ...o };
+  if (news.length > 0) desk.news = [...(desk.news ?? []), ...news];
+  keep({ ...next, desk });
+}
+
+const page = (p: Page): Partial<Desk> => ({ page: p });
+/** The page has been read. */
+export const turnPage = (): void => note({ page: undefined });
+
+// ---- Coming and going ----------------------------------------------------------------------
+
+export function goSlots(): void {
+  endMatch();
+  theDirector().on.end = undefined;
+  screen.value = 'slots';
+}
+
+/** The slot that a new career goes into. */
+export function goCreate(s: Slot): void {
+  slot.value = s;
+  career.value = null;
+  theDirector().on.end = undefined;
+  screen.value = 'create';
+}
+
+export function startCareer(who: NewPlayer): void {
+  const seed = (Date.now() ^ (Math.random() * 0x7fffffff)) | 0;
+  step(newCareer(seed, who, newcomers(new InventedPlayerSource())));
+  show();
+}
+
+export async function goCareer(s: Slot): Promise<void> {
+  const c = await openCareer(s);
+  if (!c) {
+    await loadSlots();
+    goSlots();
+    return;
+  }
+  slot.value = s;
+  const restarted = slots.value.some((x) => x.slot === s && x.state === 'ready' && x.restarted);
+  // A story from an older version may still have to catch up.
+  step(c, restarted ? page({ kind: 'talk', title: 'The game was updated', line: 'The match you were playing does not fit the new version, so it starts again. Everything else is as you left it.' }) : {});
+  show();
+}
+
+function show(): void {
+  endMatch();
+  notice.value = '';
+  theDirector().on.end = undefined;
+  tab.value = 'week';
+  watching.value = null;
+  screen.value = 'career';
+}
+
+export function leaveCareer(): void {
+  stopEstimating();
+  watching.value = null;
+  endMatch();
+  theDirector().covered = false;
+  screen.value = 'home';
+  attract();
+}
+
+// ---- The week ------------------------------------------------------------------------------
+
+export function answer(choice: number): void {
+  const { title } = eventOf(now())!;
+  const { career: c, answer: a } = answerEvent(now(), choice);
+  step(c, page({ kind: 'event', title, answer: a }));
+}
+
+export function spend(plan: WeekPlan): void {
+  const { career: c, report } = spendWeek(now(), plan);
+  step(c, { news: undefined, plan, ...page({ kind: 'week', report }) });
+}
+
+export const rename = (id: RivalId, name: string): void => keep(renameRival(now(), id, name));
+
+// ---- Match day -----------------------------------------------------------------------------
+
+/** The line-up on the table: the one being made, or a first one. */
+export function draftOf(c: Career, day: MatchDay): LineUp {
+  const { draft, draftFor, lineUp } = c.desk ?? {};
+  if (draft && draftFor === c.calendar.count && problemsWith(day, draft).length === 0) return draft;
+  return firstDraft(day, lineUp);
+}
+
+export const keepDraft = (draft: LineUp): void => note({ draft, draftFor: now().calendar.count });
+
+export function confirm(lineUp: LineUp): void {
+  stopEstimating();
+  step(confirmLineUp(now(), lineUp), { lineUp, draft: undefined, draftFor: undefined, study: undefined });
+  // Six matches on other courts, ready by the time we need them.
+  void otherTies(now());
+}
+
+/** Where a match of the player is kept while it goes on. */
+type Place = (c: Career, live: SessionSave) => Career;
+
+/** Starts the player's own match, or goes on with it. */
+function walkOn(title: string, live: SessionSave | null | undefined, fresh: () => { made: PreparedMatch; seat: number }, place: Place, book: (end: SessionSave) => void): void {
+  let save = live;
+  if (!save) {
+    const { made, seat } = fresh();
+    save = newSave(made.setup, seat, made.state);
+    keep(place({ ...now(), desk: { ...now().desk, study: undefined } }, save));
+  }
+  const f: MatchFile = { title, look: bodyFrom(now().look), save: structuredClone(save), judgements: now().desk?.study ?? [] };
+  // The match goes away and the career comes back in one step, so no screen is drawn without its match.
+  const back = (): void => batch(() => {
+    endMatch();
+    screen.value = 'career';
+  });
+  begin(f, {
+    keep: (x) => keep(place({ ...now(), desk: { ...now().desk, study: x.judgements } }, x.save)),
+    leave: back,
+    next: {
+      label: 'Go on',
+      go: () => batch(() => {
+        book(f.save);
+        back();
+      }),
+    },
+  });
+}
+
+export function playMine(): void {
+  const c = now();
+  const day = matchDayOf(c);
+  const lineUp = c.day!.lineUp!;
+  const { match, seat } = mySeat(day, lineUp);
+  walkOn(
+    `Match ${match + 1} against ${day.them.name}`, c.day!.live,
+    () => ({ made: prepareMatch(day, lineUp, match), seat }),
+    (x, live) => ({ ...x, day: { ...x.day!, live } }),
+    (end) => step(bookResult(now(), resultOf(day, lineUp, match, end.state.score)), { study: undefined }),
+  );
+}
+
+/** A team-mate's match as far as it has been played. */
+export function benchOf(c: Career, match: number): BenchMatch {
+  const made = prepareMatch(matchDayOf(c), c.day!.lineUp!, match);
+  try {
+    return new BenchMatch(made, c.day!.calls[match]);
+  } catch {
+    // The engine has changed since, so this match is played again from the start.
+    return new BenchMatch(made);
+  }
+}
+
+export function keepCalls(match: number, calls: Calls): void {
+  const day = now().day!;
+  keep({ ...now(), day: { ...day, calls: day.calls.map((x, i) => (i === match ? [...calls] : x)) as typeof day.calls } });
+}
+
+export function bookMates(match: number, b: BenchMatch): void {
+  const c = now();
+  if (c.day!.results[match]) return;
+  keepCalls(match, b.calls);
+  step(bookResult(now(), resultOf(matchDayOf(c), c.day!.lineUp!, match, b.match.score)));
+}
+
+/** Plays a team-mate's match to the end without watching. */
+export function justTheResult(match: number): void {
+  const b = benchOf(now(), match);
+  while (b.play()) b.answer(null);
+  bookMates(match, b);
+}
+
+/** Does something that takes a helper a moment, once. */
+async function wait(work: () => Promise<void>): Promise<void> {
+  if (busy.value) return;
+  busy.value = true;
+  try {
+    await work();
+  } finally {
+    busy.value = false;
+  }
+}
+
+export const endDay = (): Promise<void> =>
+  wait(async () => {
+    const before = now();
+    const ties: OtherTie[] = await otherTies(before);
+    if (now() !== before) return;
+    const day = matchDayOf(before);
+    const names = Object.fromEntries([...day.us.members, ...day.them.members].map((m) => [m.player.id, m.player.name]));
+    const { career: c, report } = finishMatchDay(before, ties);
+    step(c, page({ kind: 'day', report, them: opponentOf(before)!.squad.name, names }));
+  });
+
+// ---- The tournament ------------------------------------------------------------------------
+
+export const enter = (partner: string): void => step(enterTournament(now(), partner, rivalsAround(now())));
+
+export function spendBreather(what: Breather): string {
+  const { career: c, line } = breathe(now(), what);
+  step(c);
+  return line;
+}
+
+export function playCup(plan: CupPlan): void {
+  stopEstimating();
+  const c = now();
+  // A match that is going on was started with the plan of that moment.
+  const seatOf = (live: SessionSave): 0 | 1 => live.me as 0 | 1;
+  walkOn(
+    `${fixtureOf(c)!.title}, ${tournamentOf(c)!.name}`, drawOf(c)!.live,
+    () => {
+      const { day, lineUp, match, seat } = cupMatchOf(c, plan);
+      return { made: prepareMatch(day, lineUp, match), seat };
+    },
+    (x, live) => ({ ...x, tournament: { ...x.tournament!, live } }),
+    (end) => void wait(async () => {
+      const before = now();
+      const others = await otherMatches(before);
+      if (now() !== before) return;
+      const { career: next, report } = bookRound(before, end.state, seatOf(end), others);
+      step(next, { study: undefined, ...page({ kind: 'round', report }) });
+    }),
+  );
+  void otherMatches(now());
+}
+
+/** Stops before the next match. */
+export function pullOut(): void {
+  const { career: c, line } = withdraw(now());
+  stopEstimating();
+  step(c, page({ kind: 'talk', title: 'You go home early', line }));
+}
+
+/** Ends the weekend, also for somebody who never entered. */
+export const endCup = (): Promise<void> =>
+  wait(async () => {
+    const before = now();
+    const t = drawOf(before);
+    const c = t && reachedIn(t) ? await restOfDraw(before) : before;
+    if (now() !== before) return;
+    step(closeTournament(c, peopleFor(c)), { read: undefined, staying: undefined });
+  });
+
+/** Plays the matches after the player went out, so there is a winner to look at. */
+export const seeTheRest = (): Promise<void> => wait(async () => {
+    const before = now();
+    const c = await restOfDraw(before);
+    if (now() === before) step(c);
+  });
+
+// ---- The special match ---------------------------------------------------------------------
+
+export function playSpecial(plan: NonNullable<Showdown['plan']>): void {
+  const live = now().story.showdown!.live;
+  if (!live) keep(planShowdown(now(), plan));
+  walkOn(
+    'Friday night, centre court', live,
+    () => {
+      const { setup, state, seat } = showdownMatch(now());
+      return { made: { setup, state }, seat };
+    },
+    (x, save) => ({ ...x, story: { ...x.story, showdown: { ...x.story.showdown!, live: save } } }),
+    (end) => {
+      const { career: c, mine, line, changes } = finishShowdown(now(), end.state.score);
+      step(c, { study: undefined, ...page({ kind: 'special', mine, line, changes }) });
+    },
+  );
+}
+
+// ---- Between two competitions --------------------------------------------------------------
+
+export const move = (club: string): void => step(acceptOffer(now(), club, peopleFor(now())), { staying: true, lineUp: undefined });
+
+export function talkTo(id: string, ask: boolean): void {
+  const name = mySquad(now()).members.find((m) => m.player.id === id)!.player.name;
+  const { career: c, line } = answerMate(now(), id, ask, peopleFor(now()));
+  step(c, page({ kind: 'talk', title: name, line }));
+}
+
+export const sendAway = (id: string): void => step(letGo(now(), id));
+export const choose = (ids: readonly string[]): void => step(chooseCandidates(now(), ids));
+
+export function nextCompetition(): void {
+  tab.value = 'week';
+  step(startCompetition(now(), peopleFor(now())), { read: undefined, staying: undefined, news: undefined });
+}
+
+/** My own rating, as the scoreboard writes it. */
+export const myRating = (c: Career): string => meIn(c).player.rating.toFixed(2);
+export { ME };

@@ -1,8 +1,7 @@
 /** Where in the app we are, and the match that is being played. */
-import { signal } from '@preact/signals';
+import { batch, signal } from '@preact/signals';
 import { attributesFor, makePlayer, plainPlayer } from '../sim/players.ts';
 import { hashText } from '../sim/rng.ts';
-import { matchChance } from '../sim/markov.ts';
 import type { MatchSetup } from '../sim/match.ts';
 import type { SimPair, SimPlayer, Style, Tactic } from '../sim/types.ts';
 import { PARTNER, RIVALS, YOU, bodyOf, dress, type Body, type Person, type Rivals } from '../data/cast.ts';
@@ -13,9 +12,11 @@ import { Session, newSave, unpackChoice, type SessionSave } from '../match/sessi
 import { Director } from '../view/director.ts';
 import { Play } from './play.ts';
 import { lab } from './lab.ts';
-import { drop, get, put } from './store.ts';
+import { workOut } from './odds.ts';
+import { renew, type Broken } from '../save/file.ts';
+import { claim, drop, getEntry, put, settled, wentOnElsewhere } from './store.ts';
 
-export type Screen = 'home' | 'sheet' | 'match' | 'review';
+export type Screen = 'home' | 'sheet' | 'match' | 'review' | 'slots' | 'create' | 'career';
 
 /**
  * Everything about one match: what has been played, and what the analysis found so far. Names and
@@ -30,7 +31,19 @@ export interface MatchFile {
   judgements: Judgement[];
 }
 
+/** What a match belongs to, for matches that are not a friendly from the front page. */
+export interface Host {
+  /** After every decision, and when the analysis has found something. */
+  keep: (f: MatchFile) => void;
+  /** Leaves a match that is still going on. */
+  leave: () => void;
+  /** The button under the analysis. */
+  next: { label: string; go: () => void };
+}
+
 export const screen = signal<Screen>('home');
+/** Null for a friendly. */
+export const host = signal<Host | null>(null);
 export const settingsOpen = signal(false);
 export const play = signal<Play | null>(null);
 export const file = signal<MatchFile | null>(null);
@@ -75,11 +88,10 @@ const seats = (s: MatchSetup): SimPlayer[] => s.pairs.flatMap((p) => p.players);
 /** First names by seat; I am always "You". */
 export const namesOf = (s: MatchSetup, me: number): string[] => seats(s).map((p, i) => (i === me ? 'You' : p.name.split(' ')[0]!));
 
-/** Chance on paper, from the ratings alone. */
-export function oddsOf(r: Rivals): number {
-  const ours = (MY_RATING + PARTNER.rating) / 2;
-  const theirs = (r.players[0].rating + r.players[1].rating) / 2;
-  return matchChance(theirs - ours);
+/** Works out my chances against the pair on the sheet. The plan is left out: that is mine to find out. */
+export function askOdds(): void {
+  const { rivals, style } = pick.value;
+  void workOut(`${rivals} ${style}`, setupOf(rivalsOf(rivals), style, 'balanced', hashText(rivals)));
 }
 
 function setupOf(rivals: Rivals, style: Style, tactic: Tactic, seed: number): MatchSetup {
@@ -90,7 +102,7 @@ function setupOf(rivals: Rivals, style: Style, tactic: Tactic, seed: number): Ma
 }
 
 /** Puts the right people on court. */
-function castFor(s: MatchSetup, me: number, look: Partial<Body> = {}): void {
+export function castFor(s: MatchSetup, me: number, look: Partial<Body> = {}): void {
   const people = seats(s);
   const names = namesOf(s, me);
   const looks = people.map((p, i) => dress(names[i]!, i === me ? { ...YOU, ...look } : bodyOf(p.id), i < 2));
@@ -98,9 +110,49 @@ function castFor(s: MatchSetup, me: number, look: Partial<Body> = {}): void {
   setRackets(people.map((p) => RACKET_OF[p.style]));
 }
 
+/** The match this window has let go of, because it went on in another one. Never saved again. */
+let outdated: MatchFile | null = null;
+
+/** An analysis that came in while nobody was looking. */
+let late = false;
+
 const keep = (): void => {
-  if (file.value) void put('match', { ...file.value, judgements: judgements.value });
+  const f = file.value;
+  if (!f || f === outdated) return;
+  late = false;
+  const now = { ...f, judgements: judgements.value };
+  if (host.value) host.value.keep(now);
+  else
+    void put('match', now).then((kept) => {
+      if (kept === 'elsewhere' && file.value === f) void catchUp(f);
+    });
 };
+
+/** Leaves an old version of the match for the one another window has written. */
+async function catchUp(f: MatchFile): Promise<void> {
+  if (f === outdated) return;
+  outdated = f;
+  play.value?.stop();
+  lab.clear();
+  await settled();
+  await loadMatch();
+  notice.value = 'This match went on in another window. From here you go on where that one is.';
+  letGo();
+}
+
+/** To the front page, with the match as it is on the phone and not as it was here. */
+const letGo = (): void => batch(() => {
+  file.value = null;
+  goHome();
+});
+
+/** When the game comes back into view, something may have happened in another window. */
+export async function lookAgain(): Promise<void> {
+  const f = file.value;
+  if (screen.value === 'home') await loadMatch();
+  else if (f && !host.value && (await wentOnElsewhere('match'))) await catchUp(f);
+  else if (late) keep();
+}
 
 function lead(f: MatchFile): void {
   play.value?.stop();
@@ -128,7 +180,9 @@ function study(f: MatchFile, key: number): void {
         return;
       }
       judgements.value = [...judgements.value, j].sort((a, b) => a.key - b.key || a.step - b.step);
-      keep();
+      // A window in the background must not take the match away from the one that is being played in.
+      if (document.hidden) late = true;
+      else keep();
     });
   }
 }
@@ -138,12 +192,19 @@ export function newMatch(): void {
   begin(fresh(rivals, style, tactic, (Date.now() ^ (Math.random() * 0x7fffffff)) | 0));
 }
 
-/** Starts a match, or goes on with one. This is the way in for every other part of the game. */
-export function begin(f: MatchFile): void {
+/**
+ * Starts a match, or goes on with one. This is the way in for every other part of the game. A
+ * match without a host is a friendly, and is kept for the front page.
+ */
+export function begin(f: MatchFile, owner: Host | null = null): void {
   lab.clear();
+  host.value = owner;
   lost.value = 0;
+  notice.value = '';
+  if (!owner) stuck.value = null;
   file.value = f;
   judgements.value = f.judgements;
+  theDirector().covered = false;
   castFor(f.save.setup, f.save.me, f.look);
   // Whatever was played but not yet studied when the app was closed.
   f.save.keys.forEach((_, key) => study(f, key));
@@ -156,15 +217,37 @@ export const fresh = (rivals: string, style: Style, tactic: Tactic, seed: number
 });
 
 export const saved = signal<MatchFile | null>(null);
+/** There is a match on the phone, but this version of the game cannot open it. */
+export const stuck = signal<Broken | null>(null);
+/** Something to say on the front page. */
+export const notice = signal('');
 
 export async function loadMatch(): Promise<void> {
-  saved.value = await get<MatchFile>('match');
+  const entry = await getEntry('match');
+  const now = entry && renew('match', entry);
+  const fine = now !== null && typeof now !== 'string';
+  if (fine) claim('match', entry!);
+  saved.value = fine ? (now.data as MatchFile) : null;
+  stuck.value = typeof now === 'string' ? now : null;
+}
+
+/** The player gives up a match that cannot be opened, so a new one may take its place. */
+export async function giveUp(): Promise<void> {
+  const entry = await getEntry('match');
+  if (entry) claim('match', entry);
 }
 
 export async function resume(): Promise<void> {
   // The match may have gone on in another tab, or in the installed game.
   await loadMatch();
-  if (saved.value) begin(structuredClone(saved.value));
+  if (!saved.value) return;
+  try {
+    begin(structuredClone(saved.value));
+  } catch {
+    saved.value = null;
+    stuck.value = 'damaged';
+    letGo();
+  }
 }
 
 /** Behind the front page two pairs just keep playing. */
@@ -187,11 +270,21 @@ export function attract(): void {
   next();
 }
 
-export function goHome(): void {
+/** Puts away the match of a host, which has its own copy. */
+export function endMatch(): void {
   play.value?.stop();
   play.value = null;
   retry.value = null;
+  if (!host.value) return;
+  lab.clear();
+  host.value = null;
+  file.value = null;
+}
+
+export function goHome(): void {
+  endMatch();
   saved.value = file.value ? structuredClone({ ...file.value, judgements: judgements.value }) : saved.value;
+  theDirector().covered = false;
   screen.value = 'home';
   attract();
 }
@@ -200,6 +293,7 @@ export function goSheet(): void {
   play.value?.stop();
   play.value = null;
   theDirector().on.end = undefined;
+  theDirector().covered = false;
   showRivals();
   screen.value = 'sheet';
 }

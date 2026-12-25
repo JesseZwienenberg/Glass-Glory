@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest';
+import { filmOf } from '../../src/app/highlights.ts';
 import { prepareMatch } from '../../src/team/day.ts';
 import { distinct, findingsIn } from '../../src/team/facts.ts';
 import { naiveLineUp } from '../../src/team/lineup.ts';
@@ -97,5 +98,24 @@ describe('what stands out', () => {
         : fact({ won: i % 2 === 0, by: i % 4, victim: i % 4, how: 'mistake' }));
     const over = findingsIn(facts).find((f) => f.kind === 'lobbedOver')!;
     expect(over).toMatchObject({ helps: 1, seat: 1, n: 10 });
+  });
+});
+
+describe('highlights on screen', () => {
+  test('shows exactly the point that was played, also halfway a match', () => {
+    const b = new BenchMatch(prepared[1]!);
+    b.play();
+    const from = b.facts.length;
+    const list = b.highlightsFrom(0, 3);
+    expect(list).toHaveLength(3);
+    for (const h of list) {
+      const film = filmOf(b.prepared, h);
+      expect(film.strokes).toHaveLength(replayPoint(b.prepared, h).history!.length);
+      expect(film.strokes.at(-1)!.hitter).toBe(h.fact.by);
+      expect(b.scoreBefore(b.facts.indexOf(h.fact))).toEqual(h.state.score);
+    }
+    if (b.moment) b.answer(null);
+    b.play();
+    expect(b.highlightsFrom(from).every((h) => b.facts.indexOf(h.fact) >= from)).toBe(true);
   });
 });

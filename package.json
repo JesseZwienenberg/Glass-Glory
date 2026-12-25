@@ -18,11 +18,13 @@
     "calibrate:team": "node tools/calibrate-team.ts",
     "calibrate:career": "node tools/calibrate-career.ts",
     "listen": "node tools/listen.ts",
+    "story": "node tools/story.ts",
     "train": "node tools/train.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
     "@types/three": "^0.188.0",
+    "fake-indexeddb": "^6.2.9",
     "typescript": "^7.1.2",
     "vite": "^8.4.6",
     "vitest": "^5.1.2"

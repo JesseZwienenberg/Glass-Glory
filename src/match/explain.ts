@@ -99,7 +99,6 @@ export function explain(j: Judgement, n: Names, r: Rally): string {
   const say = (s: string): string => (intro ? intro + s : cap(s)) + end;
 
   if (miss > 0.09) return say(`${intro ? 'from there it' : `this ${lower(a.choice)}`} misses ${pct(a.after.miss)} of the time.`);
-  if (foresee(r, a.choice) === 'expected' && foresee(r, b.choice) !== 'expected' && a.after.comfort - b.after.comfort > 0.03) return say('they were waiting for it there, because you play it a lot.');
   if (a.after.overhead - b.after.overhead > 0.18) {
     const smash = traitsOf(ctx, team, who).find((t) => t.strong && (t.attribute === 'smash' || t.attribute === 'overhead'));
     const weak = a.choice.shot === 'lob' && Math.abs(a.choice.ty) < 7.4;
@@ -116,6 +115,8 @@ export function explain(j: Judgement, n: Names, r: Rally): string {
   if (a.after.comfort - b.after.comfort > 0.06) return say('they have all the time they need for the answer.');
   if (b.after.winner - a.after.winner > 0.08) return say('it lets them stay in the point.');
   if (lineOf(a.choice) !== lineOf(b.choice) && lineOf(b.choice) === 'net') return say('it leaves the net to them.');
+  // It costs a little time, so it only explains what nothing else does.
+  if (foresee(r, a.choice) === 'expected' && foresee(r, b.choice) !== 'expected') return say('they were waiting for it there, because you play it a lot.');
   return say('it asks them nothing difficult.');
 }
 

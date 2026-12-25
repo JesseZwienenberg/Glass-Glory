@@ -4,7 +4,7 @@ import { clubOf, meIn, mySquad, strongest, withMe, withSquad } from '../../src/c
 import { spendWeek } from '../../src/career/training.ts';
 import {
   bookRound, breathe, championsOf, chemistryWith, closeTournament, cupMatchOf, drawOf, enterTournament, fixtureOf, partnersFor, playOthers,
-  playOut, reachedIn, tournamentOf, usualSide, WEEKEND, type CupPlan, type CupScore,
+  playForMe, playOut, reachedIn, tournamentOf, usualSide, WEEKEND, withdraw, type CupPlan, type CupScore,
 } from '../../src/career/tournament.ts';
 import { ME, type Career, type Tournament } from '../../src/career/types.ts';
 import { newSave } from '../../src/match/session.ts';
@@ -68,6 +68,31 @@ describe('a partner', () => {
         if (p.outside) expect(meIn(c).player.rating - p.member.player.rating).toBeLessThanOrEqual(WEEKEND.reach);
       }
     }
+  });
+
+  test('from another team is often better than your own people, or better on the side you need', () => {
+    let useful = 0;
+    for (let seed = 1; seed <= 60; seed++) {
+      const c = weekend(seed);
+      const { side } = meIn(c).player;
+      const all = partnersFor(c);
+      const best = (of: typeof all): number => Math.min(...of.map((p) => p.member.player.rating));
+      const mates = all.filter((p) => !p.outside);
+      const others = all.filter((p) => p.outside);
+      const across = (of: typeof all): typeof all => of.filter((p) => p.member.player.side !== side);
+      if (best(others) < best(mates) || best(across(others)) < best(across(mates))) useful++;
+    }
+    expect(useful).toBeGreaterThan(30);
+    expect(useful).toBeLessThan(60);
+  });
+
+  test('is described with other words than the one above them, and than last season', () => {
+    const c = weekend();
+    const lines = partnersFor(c).map((p) => p.catch);
+    expect(new Set(lines).size).toBeGreaterThanOrEqual(lines.length - 2);
+    const first = fixtureOf(enter(c))!.line;
+    const season = { ...c, seasons: [closeTournament(c).seasons[0]!] };
+    expect(fixtureOf(enter(season))!.line).not.toBe(first);
   });
 
   test('who counted on you minds when you choose somebody else', () => {
@@ -219,6 +244,8 @@ describe('between two rounds', () => {
     const talked = breathe(c, 'talk');
     expect(fixtureOf(talked.career)!.chemistry).toBeGreaterThan(f.chemistry);
     expect(talked.line.length).toBeGreaterThan(5);
+    // A plan for the weekend is not the same as a season together.
+    expect(mySquad(talked.career).chemistry).toEqual(mySquad(c).chemistry);
   });
 
   test('a talk also helps with somebody from another team', () => {
@@ -282,6 +309,46 @@ describe('the end', () => {
     expect(() => playOut(c)).toThrow();
   });
 
+  test('you can stop between two matches, and keep your rating', () => {
+    const c = round(enter(weekend()), true).career;
+    const { career, line } = withdraw(c);
+    expect(line.length).toBeGreaterThan(5);
+    expect(reachedIn(drawOf(career)!)).toBe('semi');
+    expect(fixtureOf(career)).toBeNull();
+    expect(meIn(career).player.rating).toBe(meIn(c).player.rating);
+    expect(career.matches).toEqual(c.matches);
+    const partner = (x: Career): number => mySquad(x).members.find((m) => m.player.id === drawOf(c)!.partner)!.mood;
+    expect(partner(career)).toBeLessThan(partner(c));
+    expect(closeTournament(career).seasons.at(-1)!.cup).toMatchObject({ reached: 'semi' });
+    expect(() => withdraw(career)).toThrow('no more matches');
+  });
+
+  test('a final you did not play is no reason for a party', () => {
+    const c = round(round(enter(weekend()), true).career, true).career;
+    const played = closeTournament(round(c, false).career);
+    const stopped = closeTournament(withdraw(c).career);
+    expect(stopped.seasons.at(-1)!.cup).toMatchObject({ reached: 'final' });
+    expect(stopped.bond).toBeLessThan(played.bond);
+    expect(meIn(stopped).form).toBeLessThan(meIn(played).form);
+  });
+
+  test('the AI can play for you, also the rest of a match you have started', () => {
+    const c = enter(weekend());
+    const fresh = playForMe(c);
+    expect(fresh.end.score.winner).not.toBeNull();
+    expect(playForMe(c)).toEqual(fresh);
+    const { day, lineUp, match, seat } = cupMatchOf(c, plan(c));
+    const live = newSave(prepareMatch(day, lineUp, match).setup, seat);
+    live.state.score.sets = [[6, 0]];
+    live.state.score.games = [5, 0];
+    const playing = { ...c, tournament: { ...c.tournament!, live } };
+    expect(() => withdraw(playing)).toThrow('Finish this match');
+    const { end } = playForMe(playing);
+    expect(end.score.sets[0]).toEqual([6, 0]);
+    expect(live.state.score.games).toEqual([5, 0]);
+    expect(drawOf(bookRound(playing, end, seat, quick(playing)).career)!.live).toBeNull();
+  });
+
   test('you may stay at home', () => {
     const done = closeTournament(weekend());
     expect(done.phase).toBe('break');
@@ -299,13 +366,13 @@ describe('saves', () => {
     expect(fixtureOf(enter(old))!.round).toBe(0);
   });
 
-  test('keep a match in the middle, and notice a broken one', () => {
+  test('keep a match in the middle, and start a broken one again', () => {
     const c = enter(weekend());
     const { day, lineUp, match, seat } = cupMatchOf(c, plan(c));
     const live = newSave(prepareMatch(day, lineUp, match).setup, seat);
     const playing = { ...c, tournament: { ...c.tournament!, live } };
     expect(opened(playing)).toMatchObject({ data: { tournament: { live: { me: seat } } } });
-    expect(opened({ ...c, tournament: { ...c.tournament!, live: {} as typeof live } })).toBe('damaged');
+    expect(opened({ ...c, tournament: { ...c.tournament!, live: {} as typeof live } })).toMatchObject({ data: { tournament: { live: null, partner: c.tournament!.partner } } });
     const m = new Match(live.setup, live.state);
     while (!m.over) m.autoPoint();
     const after = bookRound(playing, m.save(), seat, quick(playing)).career;

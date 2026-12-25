@@ -8,7 +8,7 @@ import { CAREER_VERSION } from '../../src/career/types.ts';
 import { newSave } from '../../src/match/session.ts';
 import { backup, contents, restore } from '../../src/save/backup.ts';
 import { SLOTS, careerToFile, careersIn, keepCareer, openCareer, removeCareer, slotKey, viewSlots } from '../../src/save/careers.ts';
-import { pack, unpack, type Saves } from '../../src/save/file.ts';
+import { pack, renew, unpack, type Saves } from '../../src/save/file.ts';
 import { start } from '../career/helpers.ts';
 import { playMatch, setupFor } from '../helpers.ts';
 
@@ -69,6 +69,32 @@ describe('three careers', () => {
     const back = (await openCareer(2))!;
     expect(back).toEqual(copy(c));
     expect(() => bookResult(back, { match: 0, ours: [lineUp[0].left, lineUp[0].right], theirs: [day.theirLineUp[0].left, day.theirLineUp[0].right], won: true, sets: [[6, 1], [6, 1]] })).not.toThrow();
+  });
+
+  test('a running match that cannot be opened does not take the career with it', async () => {
+    const live = copy(newSave(setupFor(2), 0));
+    const broken = { ...live, state: { ...live.state, fatigue: null, known: null } } as unknown as typeof live;
+    const c = spendWeek(start(2), { kind: 'rest' }).career;
+    const everywhere = {
+      ...c,
+      day: { ...c.day!, live: broken },
+      tournament: { live: broken } as unknown as NonNullable<typeof c.tournament>,
+      story: { ...c.story, showdown: { live: broken } as unknown as NonNullable<typeof c.story.showdown> },
+    };
+    await putEntry(slotKey(1), { version: CAREER_VERSION, at: 1, data: everywhere });
+    await putEntry(slotKey(2), { version: CAREER_VERSION, at: 1, data: { ...c, day: { ...c.day!, live } } });
+    expect((await viewSlots()).slice(0, 2)).toMatchObject([{ state: 'ready', restarted: true }, { state: 'ready', restarted: false }]);
+    const back = (await openCareer(1))!;
+    expect([back.day!.live, back.tournament!.live, back.story.showdown!.live]).toEqual([null, null, null]);
+    expect(back.clubs).toEqual(copy(c.clubs));
+  });
+
+  test('only the point that was being played starts again when that is enough', () => {
+    const save = copy(playMatch(4).save);
+    const log = save.keys[0]!;
+    const hurt = { ...save, state: log.before, open: { ...log, plan: null, steps: [], winner: null } } as unknown as typeof save;
+    const now = renew('match', { version: 1, at: 1, data: { title: 'x', save: hurt, judgements: [] } });
+    expect(now).toMatchObject({ data: { save: { open: null, keys: save.keys } } });
   });
 
   test('a career this version cannot open is shown as such, and can still be put in a file', async () => {
@@ -133,6 +159,13 @@ describe('a file', () => {
     expect(problem(pack({ 'career-1': entry }))).toBe('damaged');
     // One bad save spoils the file, also next to a good one.
     expect(problem(pack({ match: entry, 'career-1': { ...entry, data: null } }))).toBe('damaged');
+  });
+
+  test('leaves out a broken match when there are careers to save', async () => {
+    await putEntry('match', { version: 1, at: 1, data: { title: 'x' } });
+    expect(await backup()).toContain('"match"');
+    await keepCareer(1, start(1));
+    expect(Object.keys(open(await backup()))).toEqual(['career-1']);
   });
 
   test('can hold a match at any moment', () => {

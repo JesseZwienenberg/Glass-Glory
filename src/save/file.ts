@@ -26,35 +26,63 @@ export const pack = (saves: Saves): string => JSON.stringify({ game: GAME, forma
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
-/** The best proof that a save works is to open it. */
-function opens(key: string, data: unknown): boolean {
+/** The best proof that a match works is to open it. */
+function runs(m: SessionSave): boolean {
   try {
-    if (kindOf(key) === 'match') {
-      const f = data as { title: unknown; save: SessionSave; judgements: unknown };
-      new Session(structuredClone(f.save));
-      return typeof f.title === 'string' && Array.isArray(f.judgements);
-    }
-    const c = data as Career;
-    tableOf(c.pool);
-    for (const live of [c.day?.live, c.tournament?.live]) if (live) new Session(structuredClone(live));
-    return typeof meIn(c).player.name === 'string' && isObject(c.calendar) && Array.isArray(c.matches) && Array.isArray(c.seasons);
+    new Session(structuredClone(m));
+    return true;
   } catch {
     return false;
   }
+}
+
+/** A running match that can go on: as it is, else with the point that was being played started again, else null. */
+function mended(m: SessionSave): SessionSave | null {
+  if (runs(m)) return m;
+  const again = { ...m, open: null };
+  return isObject(m) && m.open && runs(again) ? again : null;
+}
+
+/** Every place in a career that holds a running match. A new place has to be added here. */
+const LIVES: readonly ((c: Career) => { live?: SessionSave | null } | null | undefined)[] = [(c) => c.day, (c) => c.tournament, (c) => c.story?.showdown];
+
+/** How many matches of a career are being played now. */
+export const running = (c: Career): number => LIVES.filter((at) => at(c)?.live).length;
+
+/** The save with what is wrong in a running match taken out, or null when it cannot be used. Changes `data`. */
+function checked(key: string, data: unknown): unknown {
+  if (kindOf(key) === 'match') {
+    const f = data as { title: unknown; save: SessionSave; judgements: unknown };
+    const save = mended(f.save);
+    return save && typeof f.title === 'string' && Array.isArray(f.judgements) ? { ...f, save } : null;
+  }
+  const c = data as Career;
+  tableOf(c.pool);
+  if (typeof meIn(c).player.name !== 'string' || !isObject(c.calendar) || !Array.isArray(c.matches) || !Array.isArray(c.seasons)) return null;
+  for (const at of LIVES) {
+    const place = at(c);
+    // One match that is lost must not take years with it: it can be played again.
+    if (place?.live) place.live = mended(place.live);
+  }
+  return c;
 }
 
 /** An entry as this version of the game writes it, or what is wrong with it. */
 export function renew(key: string, entry: Entry): Entry | Broken {
   if (isNewer(key, entry.version)) return 'newer';
   try {
-    const data = upgrade(key, entry.version, structuredClone(entry.data));
-    return data !== null && opens(key, data) ? { version: newestVersion(key), at: entry.at, data } : 'damaged';
+    const old = upgrade(key, entry.version, structuredClone(entry.data));
+    const data = old && checked(key, old);
+    return data ? { version: newestVersion(key), at: entry.at, data } : 'damaged';
   } catch {
     return 'damaged';
   }
 }
 
-/** Reads a file. One bad save makes the whole file bad: half a backup is worse than a clear no. */
+/**
+ * Reads a file. One bad save makes the whole file bad: half a backup is worse than a clear no. Only a
+ * running match inside a career is not worth that.
+ */
 export function unpack(text: string): Opened {
   let raw: unknown;
   try {
