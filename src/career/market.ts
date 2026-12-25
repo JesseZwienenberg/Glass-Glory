@@ -239,11 +239,15 @@ export function acceptOffer(c: Career, clubId: string, source: Newcomer = invent
     const last = squad.members.reduce((a, m) => (m.player.rating > a.player.rating ? m : a));
     squad = release(squad, last.player.id);
   }
+  // You know your old team-mates better than any scout does.
+  const knowledge = { ...c.knowledge };
+  for (const m of old.squad.members) if (m.player.id !== ME) knowledge[m.player.id] = 0.9;
   squad = { ...squad, members: [...squad.members, { ...me, mood: 0.1, favourite: null, played: 0, satOut: 0, benchRun: 0 }] };
   return {
     ...c,
     clubs: { ...c.clubs, [c.club]: { ...old, squad: left }, [clubId]: { ...offer.club, squad } },
     club: clubId,
+    knowledge,
     bond: 0,
     break: { ...b, news: [], asking: [], offers: [], candidates: null },
   };

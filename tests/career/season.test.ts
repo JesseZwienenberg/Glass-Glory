@@ -157,6 +157,7 @@ describe('between competitions', () => {
     const spring = startCompetition(next);
     expect(spring.pool.division).toBe(offer.club.division);
     expect(spring.clubs[old]).toBeDefined();
+    for (const m of mySquad(c).members) if (m.player.id !== ME && spring.clubs[old]!.squad.members.some((x) => x.player.id === m.player.id)) expect(spring.knowledge[m.player.id]).toBeGreaterThan(0.6);
   });
 
   test('computer teams stay near the strength of their division', () => {
