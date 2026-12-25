@@ -16,3 +16,5 @@ One line each: what was chosen, and why.
 - **Out balls can be left alone**: a player with good anticipation lets them go more often, so anticipation is worth something besides speed.
 - **After a serve that clips the net, touching the mesh is a fault, not a let**: that is the official rule.
 
+- **Side, partner, form and mood move attributes by a few points** instead of adding a team bonus: it works through the same rallies as everything else, and each part can be shown.
+- **Absences never leave a squad with fewer than six people**: a match day you cannot play is no puzzle.
