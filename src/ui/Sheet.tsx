@@ -20,7 +20,7 @@ interface RowProps {
   next: () => void;
 }
 
-function Row({ label, value, children, back, next }: RowProps) {
+export function Row({ label, value, children, back, next }: RowProps) {
   return (
     <div class="row" role="group" aria-label={label}>
       <button type="button" class="tool" aria-label={`Previous: ${label}`} onClick={back}><Back /></button>

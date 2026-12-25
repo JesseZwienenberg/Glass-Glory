@@ -16,7 +16,7 @@ import { workOut } from './odds.ts';
 import { renew, type Broken } from '../save/file.ts';
 import { claim, drop, getEntry, put, settled, wentOnElsewhere } from './store.ts';
 
-export type Screen = 'home' | 'sheet' | 'match' | 'review';
+export type Screen = 'home' | 'sheet' | 'match' | 'review' | 'slots' | 'create' | 'career';
 
 /**
  * Everything about one match: what has been played, and what the analysis found so far. Names and
@@ -31,7 +31,19 @@ export interface MatchFile {
   judgements: Judgement[];
 }
 
+/** What a match belongs to, for matches that are not a friendly from the front page. */
+export interface Host {
+  /** After every decision, and when the analysis has found something. */
+  keep: (f: MatchFile) => void;
+  /** Leaves a match that is still going on. */
+  leave: () => void;
+  /** The button under the analysis. */
+  next: { label: string; go: () => void };
+}
+
 export const screen = signal<Screen>('home');
+/** Null for a friendly. */
+export const host = signal<Host | null>(null);
 export const settingsOpen = signal(false);
 export const play = signal<Play | null>(null);
 export const file = signal<MatchFile | null>(null);
@@ -90,7 +102,7 @@ function setupOf(rivals: Rivals, style: Style, tactic: Tactic, seed: number): Ma
 }
 
 /** Puts the right people on court. */
-function castFor(s: MatchSetup, me: number, look: Partial<Body> = {}): void {
+export function castFor(s: MatchSetup, me: number, look: Partial<Body> = {}): void {
   const people = seats(s);
   const names = namesOf(s, me);
   const looks = people.map((p, i) => dress(names[i]!, i === me ? { ...YOU, ...look } : bodyOf(p.id), i < 2));
@@ -108,9 +120,12 @@ const keep = (): void => {
   const f = file.value;
   if (!f || f === outdated) return;
   late = false;
-  void put('match', { ...f, judgements: judgements.value }).then((kept) => {
-    if (kept === 'elsewhere' && file.value === f) void catchUp(f);
-  });
+  const now = { ...f, judgements: judgements.value };
+  if (host.value) host.value.keep(now);
+  else
+    void put('match', now).then((kept) => {
+      if (kept === 'elsewhere' && file.value === f) void catchUp(f);
+    });
 };
 
 /** Leaves an old version of the match for the one another window has written. */
@@ -135,7 +150,7 @@ const letGo = (): void => batch(() => {
 export async function lookAgain(): Promise<void> {
   const f = file.value;
   if (screen.value === 'home') await loadMatch();
-  else if (f && (await wentOnElsewhere('match'))) await catchUp(f);
+  else if (f && !host.value && (await wentOnElsewhere('match'))) await catchUp(f);
   else if (late) keep();
 }
 
@@ -177,14 +192,19 @@ export function newMatch(): void {
   begin(fresh(rivals, style, tactic, (Date.now() ^ (Math.random() * 0x7fffffff)) | 0));
 }
 
-/** Starts a match, or goes on with one. This is the way in for every other part of the game. */
-export function begin(f: MatchFile): void {
+/**
+ * Starts a match, or goes on with one. This is the way in for every other part of the game. A
+ * match without a host is a friendly, and is kept for the front page.
+ */
+export function begin(f: MatchFile, owner: Host | null = null): void {
   lab.clear();
+  host.value = owner;
   lost.value = 0;
   notice.value = '';
-  stuck.value = null;
+  if (!owner) stuck.value = null;
   file.value = f;
   judgements.value = f.judgements;
+  theDirector().covered = false;
   castFor(f.save.setup, f.save.me, f.look);
   // Whatever was played but not yet studied when the app was closed.
   f.save.keys.forEach((_, key) => study(f, key));
@@ -250,11 +270,21 @@ export function attract(): void {
   next();
 }
 
-export function goHome(): void {
+/** Puts away the match of a host, which has its own copy. */
+export function endMatch(): void {
   play.value?.stop();
   play.value = null;
   retry.value = null;
+  if (!host.value) return;
+  lab.clear();
+  host.value = null;
+  file.value = null;
+}
+
+export function goHome(): void {
+  endMatch();
   saved.value = file.value ? structuredClone({ ...file.value, judgements: judgements.value }) : saved.value;
+  theDirector().covered = false;
   screen.value = 'home';
   attract();
 }
@@ -263,6 +293,7 @@ export function goSheet(): void {
   play.value?.stop();
   play.value = null;
   theDirector().on.end = undefined;
+  theDirector().covered = false;
   showRivals();
   screen.value = 'sheet';
 }

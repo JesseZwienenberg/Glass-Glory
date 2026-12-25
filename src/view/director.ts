@@ -80,6 +80,8 @@ export class Director {
   me = 0;
   /** Less movement: no shake, no gliding camera, no slow motion zoom. */
   still = false;
+  /** Nothing of the court can be seen, so nothing is drawn. */
+  covered = false;
   /** Pixels that the interface covers at the top and bottom during a decision. */
   insets = { top: 90, bottom: 240 };
   /** What the interface shows over the court. */
@@ -177,9 +179,9 @@ export class Director {
   }
 
   /** One pair at the net, facing the camera. */
-  parade(pair: 0 | 1, o: { mood?: number; lift?: number } = {}): void {
+  parade(pair: 0 | 1, o: { mood?: number; lift?: number; solo?: boolean } = {}): void {
     this.mode = 'parade';
-    this.posing = { pair, mood: o.mood ?? 0 };
+    this.posing = { pair, mood: o.mood ?? 0, solo: o.solo ?? false };
     this.raise(o.lift ?? 0);
     this.film = null;
     this.frozen = false;
@@ -197,7 +199,7 @@ export class Director {
     this.offset();
   }
   private lift = 0;
-  private posing: { pair: 0 | 1; mood: number } = { pair: 1, mood: 0 };
+  private posing: { pair: 0 | 1; mood: number; solo: boolean } = { pair: 1, mood: 0, solo: false };
 
   private offset(): void {
     const w = this.width;
@@ -413,7 +415,7 @@ export class Director {
     ball.visible = this.trail.mesh.visible = this.flash.visible = this.ring.visible = this.aimed.visible = false;
     shared.uCheer.value = 0;
     const eye = { x: Math.sin(this.clock * 0.4) * 1.5 + this.pan, y: 1.7, z: 10 };
-    if (this.troupe.actors.length) this.troupe.parade(this.posing.pair, this.posing.mood, this.clock, dt, eye);
+    if (this.troupe.actors.length) this.troupe.parade(this.posing.pair, this.posing.mood, this.clock, dt, eye, this.posing.solo);
     const pan = this.pan + (this.still ? 0 : Math.sin(this.clock * 0.35) * 0.5);
     const { goal } = this.chaser;
     goal.pos.set(pan * 1.6, 1.5, 10.2);
@@ -636,13 +638,20 @@ export class Director {
   private readonly loop = (now: number): void => {
     if (!this.running) return;
     requestAnimationFrame(this.loop);
-    // A frozen court hardly changes: after a moment it is drawn less often, to save the battery.
-    const resting = this.frozen && now - this.touched > 1800;
-    if (resting && now - this.lastDraw < 90) return;
+    if (this.covered) {
+      this.previous = this.fps.since = now;
+      this.fps.frames = 0;
+      return;
+    }
+    // A frozen court hardly changes, and two people who stand and wait look the same at half the
+    // speed: after a moment they are drawn less often, to save the battery.
+    const posing = this.mode === 'parade';
+    const resting = posing || (this.frozen && now - this.touched > 1800);
+    if (resting && now - this.lastDraw < (posing ? 30 : 90)) return;
     const dt = Math.min(0.05, (now - this.previous) / 1000);
     this.previous = now;
     this.lastDraw = now;
-    this.step(resting ? Math.min(0.1, dt * 2) : dt);
+    this.step(resting && !posing ? Math.min(0.1, dt * 2) : dt);
     this.draw();
     this.measure(now, resting);
   };

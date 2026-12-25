@@ -1,12 +1,17 @@
 import { render } from 'preact';
 import { effect } from '@preact/signals';
 import './ui/style.css';
+import './ui/career/career.css';
 import { change, isCalm, loadSettings, settings } from './app/settings.ts';
 import { attract, begin, fresh, judgements, loadMatch, lookAgain, play, screen, setDirector, settingsOpen } from './app/state.ts';
+import { career, goCareer, loadSlots, lookAtCareer } from './app/career.ts';
 import { stayFresh } from './app/update.ts';
 import { crowd, mood, racket, scene, setSound, sleep, step, touch, wake } from './audio/sound.ts';
 import { hushVoice, say, warmUp } from './audio/voice.ts';
 import { callFor } from './match/call.ts';
+import { CareerScreen } from './ui/career/Career.tsx';
+import { Create } from './ui/career/Create.tsx';
+import { Slots } from './ui/career/Slots.tsx';
 import { Home } from './ui/Home.tsx';
 import { MatchScreen } from './ui/Match.tsx';
 import { Review } from './ui/Review.tsx';
@@ -23,6 +28,9 @@ function App() {
         {s === 'sheet' && <Sheet />}
         {s === 'match' && <MatchScreen />}
         {s === 'review' && <Review />}
+        {s === 'slots' && <Slots />}
+        {s === 'create' && <Create />}
+        {s === 'career' && <CareerScreen />}
       </main>
       {settingsOpen.value && <Settings />}
     </>
@@ -87,16 +95,17 @@ async function boot(): Promise<void> {
     } else {
       wake();
       void lookAgain();
+      void lookAtCareer();
     }
   });
-  await loadMatch();
+  await Promise.all([loadMatch(), loadSlots()]);
   attract();
   render(<App />, document.querySelector('#app')!);
   // Tests drive the picture themselves: ?lab gives them the handles and stops the loop.
   const ask = new URLSearchParams(location.search);
   if (ask.has('lab')) {
     d.setQuality(Number(ask.get('quality') ?? 2));
-    Object.assign(window, { lab: { director: d, play, begin, fresh, screen, judgements } });
+    Object.assign(window, { lab: { director: d, play, begin, fresh, screen, judgements, career, goCareer } });
   } else d.start();
   document.body.dataset.ready = '1';
 }

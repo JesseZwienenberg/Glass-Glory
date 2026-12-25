@@ -1,0 +1,31 @@
+/** Shows the career where it is. Every screen follows from the career itself, so nothing gets lost. */
+import { career, tab, watching } from '../../app/career.ts';
+import { Bench } from './Bench.tsx';
+import { Break } from './Break.tsx';
+import { Cup } from './Cup.tsx';
+import { Day } from './Day.tsx';
+import { LineUp } from './LineUp.tsx';
+import { Read } from './Read.tsx';
+import { Special, showing } from './Special.tsx';
+import { League, Me, Team } from './tabs.tsx';
+import { Week } from './Week.tsx';
+
+export function CareerScreen() {
+  const c = career.value;
+  if (!c) return null;
+  const page = c.desk?.page;
+  if (page) return <Read page={page} key={`read${c.calendar.count}${page.kind}`} />;
+  // A new screen starts at the top, not where the last one was scrolled to.
+  switch (c.phase) {
+    case 'week':
+      if (showing.value && c.story.showdown) return <Special c={c} key="special" />;
+      return tab.value === 'week' ? <Week c={c} key={`week${c.calendar.count}`} /> : tab.value === 'team' ? <Team c={c} key="team" /> : tab.value === 'league' ? <League c={c} key="league" /> : <Me c={c} key="me" />;
+    case 'matchDay':
+      if (!c.day!.lineUp) return <LineUp c={c} key="lineup" />;
+      return watching.value !== null ? <Bench match={watching.value} key={`bench${watching.value}`} /> : <Day c={c} key="day" />;
+    case 'tournament':
+      return <Cup c={c} key="cup" />;
+    case 'break':
+      return <Break c={c} key="break" />;
+  }
+}

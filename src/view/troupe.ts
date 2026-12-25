@@ -111,12 +111,12 @@ export class Troupe {
   }
 
   /** One pair at the net, facing the camera; the other pair is out of the picture. */
-  parade(pair: 0 | 1, mood: number, clock: number, real: number, eye: P3): void {
+  parade(pair: 0 | 1, mood: number, clock: number, real: number, eye: P3, solo = false): void {
     this.film = null;
     this.actors.forEach((a, seat) => {
-      a.entry.group.visible = teamOf(seat) === pair;
+      a.entry.group.visible = teamOf(seat) === pair && !(solo && seat % 2);
       if (!a.entry.group.visible) return;
-      const [x, z] = seat % 2 ? [0.56, 2.45] : [-0.54, 2.7];
+      const [x, z] = solo ? [0, 2.9] : seat % 2 ? [0.56, 2.45] : [-0.54, 2.7];
       const c = a.cue;
       Object.assign(c, { t: clock, x, z, vx: 0, vz: 0, splits: [], mood, endAt: 0.7 + (seat % 2) * 0.3, ball: eye, relaxed: true, swings: [] });
       // Now and then somebody loosens up with a practice swing.

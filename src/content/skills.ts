@@ -1,9 +1,9 @@
 import type { Attribute } from '../sim/types.ts';
 
-/** What an attribute is called on a label. */
+/** What an attribute is called on a label, on every screen and in every report. Short enough for a tile. */
 export const SKILL_LABELS: Record<Attribute, string> = {
-  speed: 'Speed', anticipation: 'Anticipation', stamina: 'Stamina', composure: 'Composure', net: 'Net play', lob: 'Lob',
-  glass: 'Back glass', ground: 'Groundstrokes', overhead: 'Bandeja and víbora', smash: 'Smash', serve: 'Serve and return', touch: 'Touch',
+  speed: 'Speed', anticipation: 'Reading', stamina: 'Stamina', composure: 'Nerves', net: 'Volleys', lob: 'Lob',
+  glass: 'Glass', ground: 'Drives', overhead: 'Bandeja', smash: 'Smash', serve: 'Serve', touch: 'Touch',
 };
 
 /** In a sentence, after "at" or "work on". */
