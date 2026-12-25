@@ -1,20 +1,14 @@
 import { describe, expect, test } from 'vitest';
 import { Match, autoMatch } from '../../src/sim/match.ts';
 import { NORMAL_CONDITIONS } from '../../src/sim/physics.ts';
-import { makePlayer } from '../../src/sim/players.ts';
 import { ratingChange } from '../../src/sim/rating.ts';
 import { comfortOf, fieldedPair, fieldedPlayer } from '../../src/team/comfort.ts';
-import { absentees, createMatchDay, mySeat, playFixture, prepareMatch, resultOf, settleDay } from '../../src/team/day.ts';
+import { absentees, mySeat, playFixture, prepareMatch, resultOf, settleDay } from '../../src/team/day.ts';
 import { benchOf, captainsLineUp, idsOf, naiveLineUp, pairRating, pairings, problemsWith } from '../../src/team/lineup.ts';
 import { granted } from '../../src/team/requests.ts';
-import { chemistryOf, newSquad, pairKey, passWeek, practise } from '../../src/team/squad.ts';
+import { chemistryOf, pairKey, passWeek, practise } from '../../src/team/squad.ts';
 import type { LineUp, MatchDay, MatchResult, Request, Squad } from '../../src/team/types.ts';
-
-const squad = (id: string, size = 8, level = 6): Squad =>
-  newSquad(id, id, Array.from({ length: size }, (_, i) => makePlayer({ id: `${id}${i}`, rating: level - 0.6 + 0.2 * i })));
-
-const dayOf = (seed = 1, size = 8): MatchDay =>
-  createMatchDay({ seed, me: 'a2', us: squad('a', size), them: squad('b'), conditions: NORMAL_CONDITIONS });
+import { dayOf, squad } from './helpers.ts';
 
 const lost = (match: number, l: LineUp, day: MatchDay): MatchResult => ({
   match,
@@ -164,6 +158,13 @@ describe('a match day', () => {
     expect([home.satOut, home.benchRun]).toEqual([0, 0]);
     expect(benched.mood).toBeLessThan(day.us.members[6]!.mood);
     expect(result.moods.some((m) => m.id === 'a2')).toBe(false);
+  });
+
+  test('nobody asks the same thing on the same day', () => {
+    for (let seed = 0; seed < 60; seed++) {
+      const kinds = dayOf(seed, 9).requests.map((r) => r.kind);
+      expect(new Set(kinds).size).toBe(kinds.length);
+    }
   });
 
   test('a request is worth something when granted and costs something when refused', () => {

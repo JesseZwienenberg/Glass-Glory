@@ -38,10 +38,11 @@ export function makeRequests(squad: Squad, me: string, absent: readonly string[]
     }
     if (best) found.push(best);
   }
-  return found
-    .sort((a, b) => b.urge - a.urge)
-    .slice(0, MOST)
-    .map((f) => f.request);
+  // Two people with the same question on one day sound like a script.
+  const out: Request[] = [];
+  for (const { request } of found.sort((a, b) => b.urge - a.urge))
+    if (out.length < MOST && !out.some((r) => r.kind === request.kind)) out.push(request);
+  return out;
 }
 
 /** Does this line-up give them what they asked for? */

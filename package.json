@@ -15,6 +15,7 @@
     "test": "vitest run",
     "check": "npm run typecheck && npm test && npm run build",
     "calibrate": "node tools/calibrate.ts",
+    "calibrate:team": "node tools/calibrate-team.ts",
     "train": "node tools/train.ts"
   },
   "devDependencies": {
