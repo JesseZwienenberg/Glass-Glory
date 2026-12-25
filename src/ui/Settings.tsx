@@ -1,0 +1,48 @@
+import type { ComponentChildren } from 'preact';
+import { change, isCalm, settings } from '../app/settings.ts';
+import { screen, settingsOpen, theDirector } from '../app/state.ts';
+import { leaveMatch } from './Match.tsx';
+import { Close } from './icons.tsx';
+
+function Switch({ on, set, children }: { on: boolean; set: (v: boolean) => void; children: ComponentChildren }) {
+  return (
+    <button type="button" role="switch" aria-checked={on} class="switch" onClick={() => set(!on)}>
+      <span>{children}</span><i />
+    </button>
+  );
+}
+
+const LEVELS: [string, number | null][] = [['Auto', null], ['Best', 2], ['Lighter', 1], ['Lightest', 0]];
+
+export function Settings() {
+  const s = settings.value;
+  const close = (): void => {
+    settingsOpen.value = false;
+  };
+  return (
+    <div class="overlay" onClick={(e) => e.target === e.currentTarget && close()}>
+      <div class="settings" role="dialog" aria-modal="true" aria-label="Settings">
+        <header><h2>Settings</h2><button type="button" class="tool" aria-label="Close" onClick={close}><Close /></button></header>
+        <Switch on={s.sound} set={(sound) => change({ sound })}>Sound</Switch>
+        <Switch on={s.crowd} set={(crowd) => change({ crowd })}>Crowd</Switch>
+        <Switch on={s.haptics} set={(haptics) => change({ haptics })}>Vibration</Switch>
+        <Switch on={isCalm()} set={(calm) => { change({ calm }); theDirector().still = calm; }}>Less movement</Switch>
+        <div class="choice" role="group" aria-label="Picture quality">
+          <span>Picture</span>
+          <div class="ways">
+            {LEVELS.map(([name, level]) => (
+              <button type="button" key={name} aria-pressed={s.quality === level} onClick={() => {
+                change({ quality: level });
+                const d = theDirector();
+                d.fixed = level;
+                d.setQuality(level ?? s.found ?? 2);
+              }}>{name}</button>
+            ))}
+          </div>
+        </div>
+        {screen.value === 'match' && <button type="button" class="play" onClick={leaveMatch}>Leave the court</button>}
+        {screen.value === 'match' && <p class="note">Your match is saved after every shot.</p>}
+      </div>
+    </div>
+  );
+}

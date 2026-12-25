@@ -150,6 +150,20 @@ export class Session {
     return out;
   }
 
+  /** For the front page: the next few points, played by the engine, key points included. */
+  watch(): Film[] {
+    const films = this.skip().map((p) => p.film);
+    if (films.length || this.over) return films;
+    const m = this.match;
+    const r = m.rally;
+    r.history = [];
+    m.startPoint();
+    const film = newFilm(r);
+    while (!r.over) shoot(film, r, decide(r, newChoice()));
+    m.finishPoint();
+    return [film];
+  }
+
   /** Starts the key point that `skip` stopped at. */
   begin(): PointPlan {
     const plan = this.match.plan();

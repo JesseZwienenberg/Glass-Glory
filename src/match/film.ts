@@ -4,7 +4,7 @@
  * two strokes. Times are seconds since the film started, places are court coordinates.
  */
 import { Kind, standAt, type Contact } from '../sim/contact.ts';
-import { BACK_FENCE, HALF_LENGTH, HALF_WIDTH, facing, netHeight, partnerOf, sideFenceHeight, teamOf, type Team } from '../sim/court.ts';
+import { BACK_FENCE, HALF_LENGTH, HALF_WIDTH, facing, netHeight, sideFenceHeight, teamOf, type Team } from '../sim/court.ts';
 import { bodyAt, timeToReach, type Body, type Legs, type Spot } from '../sim/movement.ts';
 import { BALL_RADIUS, End, Ev, Flight, STEP, simulate, type EndKind, type Physics } from '../sim/physics.ts';
 import type { Choice, Rally, Reason, StrokeRecord } from '../sim/rally.ts';
@@ -297,6 +297,8 @@ export function ballAt(film: Film, t: number): readonly [number, number, number,
     return c ? serving(c.x, c.y, c.z, 9) : point;
   }
   const s = film.strokes[i]!;
+  const c = !next && film.pending?.contact;
+  if (c && c.kind === Kind.Serve && t - s.at > REGROUP - 1) return serving(c.x, c.y, c.z, 9);
   return ballOn(s.path, t - s.at);
 }
 
@@ -398,5 +400,3 @@ export function finishOf(film: Film): Finish {
       return reason;
   }
 }
-
-export const mateOf = partnerOf;

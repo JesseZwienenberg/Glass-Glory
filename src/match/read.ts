@@ -14,8 +14,8 @@ import type { PointContext } from '../sim/context.ts';
 import { flightTimeOf, mateSpot } from './options.ts';
 
 /** Grid over one half of the court, for the zones that are drawn on it. */
-export const GRID_X = 22;
-export const GRID_Y = 22;
+export const GRID_X = 28;
+export const GRID_Y = 28;
 export const gridX = (i: number): number => ((i + 0.5) / GRID_X - 0.5) * 2 * HALF_WIDTH;
 /** Distance from the net of a grid row. */
 export const gridDepth = (j: number): number => ((j + 0.5) / GRID_Y) * HALF_LENGTH;
