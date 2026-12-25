@@ -1,0 +1,28 @@
+/* Barlow Condensed, SIL Open Font License 1.1 */
+@font-face { font-family: "Barlow Condensed"; font-weight: 600; src: url("../fonts/barlow-condensed-latin-600-normal.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: "Barlow Condensed"; font-weight: 700; src: url("../fonts/barlow-condensed-latin-700-normal.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: "Barlow Condensed"; font-weight: 800; src: url("../fonts/barlow-condensed-latin-800-normal.woff2") format("woff2"); font-display: swap; }
+:root { --ground: #050b16; --ink: #f3f6fb; --accent: #ff5a36; --ball: #e6f23c; --body: "Barlow Condensed"; --slab: rgb(6 14 30 / .88); color-scheme: dark; }
+body { font-weight: 600; font-size: 18px; }
+.score { width: 256px; background: var(--slab); font-size: 19px; line-height: 1; clip-path: polygon(0 0, 100% 0, calc(100% - 10px) 100%, 0 100%); padding-right: 10px; }
+.score span { padding-block: 7px; }
+.score .us .who { box-shadow: inset 5px 0 var(--accent); padding-left: 14px; }
+.score .them .who { box-shadow: inset 5px 0 #f3f6fb; padding-left: 14px; }
+.score .pts { background: #f3f6fb; color: #0a1730; font-weight: 800; }
+.moment { background: var(--accent); color: #180501; font-weight: 700; font-size: 17px; padding: 5px 12px; line-height: 1.1; clip-path: polygon(0 0, 100% 0, calc(100% - 7px) 100%, 0 100%); padding-right: 18px; }
+#ui .shots button { background: var(--slab); font-size: 20px; font-weight: 700; border-bottom: 4px solid rgb(255 255 255 / .18); }
+.shots small { font-weight: 600; font-size: 14px; color: #b9c6dd; }
+#ui .shots button[aria-pressed="true"] { background: #f3f6fb; color: #0a1730; border-color: var(--accent); }
+[aria-pressed="true"] small { color: #3c4b68; }
+#ui .play { background: var(--accent); color: #180501; font-weight: 800; font-size: 24px; clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%); }
+.hint { font-size: 16px; text-shadow: 0 1px 6px #000; }
+.lab > div { background: var(--slab); }
+#ui .views button { font-size: 17px; }
+.lab .count { font-size: 17px; }
+#ui .views button[aria-pressed="true"] { box-shadow: inset 0 -4px var(--accent); }
+.caption { font-weight: 700; font-size: 20px; text-shadow: 0 1px 8px #000, 0 0 2px #000; }
+.caption.big { font-weight: 800; font-size: min(68px, 17vw); line-height: .9; }
+.tag { background: var(--slab); padding: 3px 8px 4px; font-size: 16px; line-height: 1; }
+.tag.us { box-shadow: inset 0 -3px var(--accent); }
+.tag.them { box-shadow: inset 0 -3px #f3f6fb; }
+.tag.target { background: #ffe14d; color: #1a1500; font-weight: 800; font-size: 18px; }
