@@ -3,8 +3,8 @@ import { Kind, OVERHEAD_FROM, type Contact, type ContactKind } from '../sim/cont
 import { SERVICE_LINE, facing, teamOf } from '../sim/court.ts';
 import { lineAfter, lineDepth, spotX } from '../sim/formation.ts';
 import type { Choice, Rally } from '../sim/rally.ts';
-import { RISK_SPECS, SERVE_TARGETS, SHOT_SPECS, flightTime, legalShots, paceOf } from '../sim/shots.ts';
-import type { Risk, Shot } from '../sim/types.ts';
+import { POWER_OF, SERVE_TARGETS, SHOT_SPECS, flightTime, legalShots, paceOf, riskAt, swingOf } from '../sim/shots.ts';
+import type { Shot } from '../sim/types.ts';
 
 export interface Blocked {
   shot: Shot;
@@ -78,7 +78,7 @@ export function flightTimeOf(r: Rally, ch: Choice): number {
   const seat = r.ctx.seats[r.hitter]!;
   const c = r.contacts[ch.contact]!;
   const spec = SHOT_SPECS[ch.shot];
-  const risk = RISK_SPECS[ch.risk];
+  const risk = swingOf(ch);
   return flightTime(c, spec, risk, paceOf(seat.skills, c, spec, risk), ch.tx, ch.ty);
 }
 
@@ -109,9 +109,8 @@ export function withSpot(r: Rally, ch: Choice): Choice {
 }
 
 /** How hard I hit: -1 is soft, 0 is my usual swing, 1 is everything I have. */
-const POWER_OF: Record<Risk, number> = { safe: -0.5, normal: 0, bold: 0.5 };
-export const powerOf = (c: Choice): number => POWER_OF[c.risk];
-export const withPower = (c: Choice, power: number): Choice => ({ ...c, risk: power < -0.25 ? 'safe' : power > 0.25 ? 'bold' : 'normal' });
+export const powerOf = (c: Choice): number => c.power ?? POWER_OF[c.risk];
+export const withPower = (c: Choice, power: number): Choice => ({ ...c, risk: riskAt(power), power });
 
 /** What the screen starts with: the comfortable ball, the plain shot, through the middle. */
 export function plainChoice(r: Rally): Choice {

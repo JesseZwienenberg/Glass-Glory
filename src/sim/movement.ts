@@ -12,9 +12,9 @@ export interface Legs {
 
 export function legsOf(a: Attributes, fatigue = 0): Legs {
   return {
-    reaction: 0.32 - 0.0008 * a.anticipation + 0.05 * fatigue,
-    topSpeed: (2.9 + 0.019 * a.speed) * (1 - 0.16 * fatigue),
-    acceleration: (3 + 0.027 * a.speed) * (1 - 0.2 * fatigue),
+    reaction: 0.28 - 0.0006 * a.anticipation + 0.05 * fatigue,
+    topSpeed: (3.24 + 0.0222 * a.speed) * (1 - 0.16 * fatigue),
+    acceleration: (3.55 + 0.0315 * a.speed) * (1 - 0.2 * fatigue),
   };
 }
 
@@ -59,7 +59,7 @@ export function timeToReach(b: Body, legs: Legs, x: number, y: number, reach = 0
   const dist = Math.sqrt(dx * dx + dy * dy);
   const d = dist - reach;
   // Within reach only the racket has to move, which is quicker than the feet.
-  if (d <= 0) return b.delay * (0.55 + (0.45 * dist) / reach);
+  if (d <= 0) return b.delay * (reach > 0 ? 0.55 + (0.45 * dist) / reach : 1);
   const u = (b.vx * dx + b.vy * dy) / dist;
   const k = paceFor(b.y, dy, dist);
   const top = legs.topSpeed * k;
@@ -97,8 +97,8 @@ export function bodyAt(b: Body, legs: Legs, time: number, out: Spot): Spot {
   if (dist < 1e-6) {
     out.x = ox;
     out.y = oy;
-    out.vx = 0;
-    out.vy = 0;
+    out.vx = turn < TURN ? b.vx : 0;
+    out.vy = turn < TURN ? b.vy : 0;
     return out;
   }
   const u = (b.vx * dx + b.vy * dy) / dist;
@@ -109,10 +109,12 @@ export function bodyAt(b: Body, legs: Legs, time: number, out: Spot): Spot {
   const tAcc = (top - u0) / acc;
   const s = dt < tAcc ? u0 * dt + 0.5 * acc * dt * dt : (u0 + top) * 0.5 * tAcc + top * (dt - tAcc);
   if (s >= dist) {
-    out.x = b.tx;
-    out.y = b.ty;
-    out.vx = 0;
-    out.vy = 0;
+    // Already there, but a body that came in with speed still finishes its turn.
+    const left = TURN - turn;
+    out.x = b.tx - b.vx * left;
+    out.y = b.ty - b.vy * left;
+    out.vx = left > 0 ? b.vx : 0;
+    out.vy = left > 0 ? b.vy : 0;
     return out;
   }
   const speed = dt < tAcc ? u0 + acc * dt : top;

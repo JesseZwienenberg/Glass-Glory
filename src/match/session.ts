@@ -80,7 +80,8 @@ export type Moment =
 export const packChoice = (c: Choice): Choice => ({ ...c, px: Number.isNaN(c.px) ? null! : c.px, py: Number.isNaN(c.py) ? null! : c.py });
 export const unpackChoice = (c: Choice): Choice => ({ ...c, px: c.px ?? NaN, py: c.py ?? NaN });
 
-export function newSave(setup: MatchSetup, me: number): SessionSave {
+export function newSave(plain: MatchSetup, me: number): SessionSave {
+  const setup: MatchSetup = { ...plain, me };
   const m = new Match(setup);
   return {
     setup, me, state: m.save(), open: null, keys: [], curve: [m.winChance], swings: [],
