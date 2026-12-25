@@ -58,7 +58,7 @@ export function betweenCompetitions(squad: Squad, me: string, seed: number): Int
       continue;
     }
     const step = m.growth / 4 + 0.05 * rng.gauss();
-    if (Math.abs(step) > 0.1) tell(step > 0 ? 'improved' : 'slipped');
+    if (Math.abs(step) > 0.13) tell(step > 0 ? 'improved' : 'slipped');
     members.push({
       ...m,
       player: shifted(m.player, step * POINTS_PER_LEVEL),

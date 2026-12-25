@@ -94,6 +94,7 @@ export function opinionsOn(day: MatchDay, lineUp: LineUp, most = 4): Opinion[] {
   const out: Opinion[] = [];
   for (const { opinion } of loudest.sort((a, b) => b.weight - a.weight)) {
     if (out.length >= most) break;
+    if (out.some((o) => o.line === opinion.line)) continue;
     if (!out.some((o) => o.topic === opinion.topic) || opinion.topic === 'benched') out.push(opinion);
   }
   return out;

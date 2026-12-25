@@ -160,6 +160,13 @@ describe('a match day', () => {
     expect(result.moods.some((m) => m.id === 'a2')).toBe(false);
   });
 
+  test('nobody asks the same thing on the same day', () => {
+    for (let seed = 0; seed < 60; seed++) {
+      const kinds = dayOf(seed, 9).requests.map((r) => r.kind);
+      expect(new Set(kinds).size).toBe(kinds.length);
+    }
+  });
+
   test('a request is worth something when granted and costs something when refused', () => {
     const base = { ...dayOf(), absent: [] };
     const l = naiveLineUp(base.us, 'a2');
