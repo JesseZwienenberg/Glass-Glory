@@ -9,6 +9,10 @@ import type { Shot, Side, SimPlayer, Tactic } from '../sim/types.ts';
 export const PERSONALITIES = ['calm', 'fiery', 'joker', 'proud', 'grafter', 'loyal', 'worrier', 'ambitious'] as const;
 export type Personality = (typeof PERSONALITIES)[number];
 
+/** A side effect of having somebody in the team. What each one does is in `content/traits.ts`. */
+export const TRAITS = ['courted', 'headliner', 'loud'] as const;
+export type Trait = (typeof TRAITS)[number];
+
 /** Somebody in a squad: the player the engine knows, plus everything that only matters off court. */
 export interface Member {
   /** True attributes. Mood, form and preferences are added when a line-up is fielded, never here. */
@@ -33,6 +37,11 @@ export interface Member {
   satOut: number;
   /** Match days in a row on the bench. */
   benchRun: number;
+  traits?: Trait[];
+  /** The last things they said, so that nobody tells the same joke twice. */
+  said?: string[];
+  /** Somebody who fills in for one day because too many people are away. Leaves again afterwards. */
+  guest?: true;
 }
 
 /** Two player ids in alphabetical order, joined by '|'. Make one with `pairKey`. */
@@ -70,6 +79,8 @@ export interface Request {
   /** The partner, for 'partner'. */
   partner?: string;
   line: string;
+  /** Which line it is, for `Member.said`. */
+  key?: string;
 }
 
 /** Everything about a match day before the first ball. */
@@ -85,6 +96,8 @@ export interface MatchDay {
   knowledge: Knowledge;
   /** Ids of our people who cannot play today. */
   absent: string[];
+  /** Ids of their people who are not there. */
+  theirAbsent?: string[];
   requests: Request[];
   /** Tired legs at the start of the day per player id, 0 to 1. Nobody is tired when this is missing. */
   fatigue?: Record<string, number>;

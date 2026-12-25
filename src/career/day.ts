@@ -11,6 +11,7 @@ import type { DayResult, LineUp, MatchDay, MatchResult } from '../team/types.ts'
 import { clubOf, meIn, mySquad, withMe, withSquad } from './clubs.ts';
 import { conditionsOn } from './conditions.ts';
 import { applyEffects } from './effects.ts';
+import { inventPerson } from './people.ts';
 import { placeOf, tieResult, turned } from './league.ts';
 import { BEST_RATING, ratingStory, type RatingStory } from './rating.ts';
 import { learnFromMatch } from './training.ts';
@@ -56,6 +57,7 @@ export function matchDayOf(c: Career): MatchDay {
     conditions: conditionsOf(c)!,
     knowledge: c.knowledge,
     fatigue: { [ME]: startFatigue(c.fatigue) },
+    invent: inventPerson,
   });
 }
 
@@ -90,7 +92,7 @@ export function playOtherTies(c: Career): OtherTie[] {
     if (tie.home === c.club || tie.away === c.club) return [];
     const home = clubOf(c, tie.home);
     const s = hash(seed, index, 333);
-    const { us, them, result } = playFixture(home.squad, clubOf(c, tie.away).squad, s, conditionsOn(home.court, c.calendar.season, s));
+    const { us, them, result } = playFixture(home.squad, clubOf(c, tie.away).squad, s, conditionsOn(home.court, c.calendar.season, s), inventPerson);
     return [{ index, home: us, away: them, result: tieResult(result) }];
   });
 }

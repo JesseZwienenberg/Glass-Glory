@@ -13,14 +13,14 @@ import { TRAIT_TEXT } from '../data/shots.ts';
 import { trace, type Film } from '../match/film.ts';
 import { coachLine, describe } from '../match/explain.ts';
 import { clampSpot, clampTarget, plainChoice, plainTarget, powerOf, usualSpot, waysOf, withPower, withSpot, type Way } from '../match/options.ts';
-import { coverage, dangerOf, newField, takenBy, theirReach, traitsOf, type Take } from '../match/read.ts';
+import { coverage, dangerOf, newField, openSpot, takenBy, theirReach, traitsOf, type Take } from '../match/read.ts';
 import { asSeen, type Weighed } from '../match/review.ts';
 import type { QuickPoint, Session } from '../match/session.ts';
 import { endingOf, montageOf, stakesOf, type Names } from '../match/story.ts';
 import { toScene } from '../view/space.ts';
 import type { Director, Tag } from '../view/director.ts';
 import { lab } from './lab.ts';
-import { buzz, firstTime } from './settings.ts';
+import { buzz, early, firstTime, settings } from './settings.ts';
 
 export type Phase = 'wait' | 'montage' | 'stakes' | 'live' | 'shot' | 'move' | 'ending';
 
@@ -49,8 +49,8 @@ export interface Hooks {
   done: (won: boolean) => void;
 }
 
-const fields = { mine: newField(), partner: newField() };
-const foes: [Float32Array, Float32Array] = [newField(), newField()];
+const ours = [newField(), newField()] as const;
+const foes = [newField(), newField()] as const;
 const TICK = 0.22;
 const lower = (s: string): string => s[0]!.toLowerCase() + s.slice(1);
 
@@ -58,9 +58,9 @@ const lower = (s: string): string => s[0]!.toLowerCase() + s.slice(1);
 const HINTS: [string, string][] = [
   ['aim', 'Drag the yellow target to aim. The bigger it is, the wilder the shot.'],
   ['power', 'Slide the power up for a faster ball. Watch the target grow and their time shrink.'],
-  ['reach', 'On striped floor they play your ball with ease. On bright floor they hardly get to it.'],
-  ['stand', 'Drag yourself to where you want to be after the shot. The dark stripes are your weak spots.'],
-  ['view', 'The buttons on the right change where you look from: behind, above, or your own eyes.'],
+  ['open', 'Green floor is open: they hardly get to a ball there.'],
+  ['run', 'The orange line is where you run after the shot. Drag its end to change it. Red floor is then open to them.'],
+  ['angle', 'The buttons on the right change where you look from, such as just behind your head.'],
 ];
 
 /** The ball I should have played, for a second try from the analysis. */
@@ -100,6 +100,10 @@ export class Play {
   private movedTarget = false;
   private movedSpot = false;
   private spot: [number, number] = [0, 0];
+  /** What I am busy with: only that half of the court is explained. */
+  private focus: 'aim' | 'stand' = 'aim';
+  /** The first few times, the open floor also says so in words. */
+  private naming = false;
   private timers: number[] = [];
   private then: (() => void) | null = null;
   /** What a second try starts from, until it has been used. */
@@ -311,6 +315,8 @@ export class Play {
     const r = s.rally!;
     this.movedTarget = false;
     this.movedSpot = false;
+    this.naming = early('floor', 6);
+    this.focus = 'aim';
     if (s.moment().kind === 'move') {
       const b = r.bodies[s.me]!;
       this.spot = clampSpot(teamOf(s.me), b.tx, b.ty);
@@ -332,9 +338,16 @@ export class Play {
       this.phase.value = 'shot';
       this.hint.value = lesson
         ? `${lesson.fine ? 'What you played' : 'The better choice'}: ${lower(describe(choice, teamOf(s.me), this.names))}. Play it, or try your own.`
-        : choice.shot === 'serve' || this.practice ? '' : (HINTS.find(([id]) => firstTime(id))?.[1] ?? '');
+        : choice.shot === 'serve' || this.practice ? '' : this.teach();
     });
     this.consider(choice);
+  }
+
+  /** The next thing to know, if there is one. My run is only told where I can see and drag it. */
+  private teach(): string {
+    const { view } = settings.value;
+    const floor = view === 'behind' || view === 'above';
+    return HINTS.find(([id]) => (floor || id !== 'run') && firstTime(id))?.[1] ?? '';
   }
 
   /** Works out what a choice looks like and shows it. */
@@ -345,7 +358,8 @@ export class Play {
     const choice = this.movedSpot ? ch : withSpot(r, ch);
     const p = previewShot(r, choice);
     const path = trace(p.flight);
-    const cov = coverage(r, choice, s.me, fields);
+    const standing = this.focus === 'stand';
+    const { me } = coverage(r, choice, s.me, standing ? ours : null);
     const take = takenBy(r, choice, p.flight);
     const danger = dangerOf(take);
     const serve = choice.shot === 'serve';
@@ -359,11 +373,10 @@ export class Play {
     this.director.layers({
       ellipse: p.ellipse,
       box: serve ? { x0: Math.min(0, side * 5), x1: Math.max(0, side * 5), y0: 0, y1: SERVICE_LINE * dir } : { x0: -5, x1: 5, y0: 0, y1: 10 },
-      mine: cov.mine, partner: cov.partner,
-      foes: serve ? null : foes,
-      me: cov.me, goal: { x: choice.px, y: choice.py },
+      focus: this.focus, ours: standing ? ours : null, foes: serve ? null : foes,
+      from: r.contacts[choice.contact]!, me, goal: { x: choice.px, y: choice.py },
       path, landed: p.time, incoming, come: [freeze, contact],
-      contact: r.contacts[choice.contact]!, others: r.contacts.filter((c) => c.ok && c.kind !== choice.contact),
+      contact: r.contacts[choice.contact]!,
       danger: danger ? take!.contact : null,
     });
     const { flight } = p;
@@ -395,12 +408,23 @@ export class Play {
   private showTags(ch: Choice, chance: number, size: number, take: Take | null, danger: string): void {
     const tags = this.playerTags(take, danger);
     tags.push({ at: toScene(ch.tx, ch.ty), text: `In ${Math.round(chance * 100)}%`, tone: 'target', size: Math.min(1.7, size) });
+    if (ch.shot !== 'serve' || this.focus === 'stand') tags.push(...this.floorTag());
     const advice = this.decision.peek()?.advice;
     if (advice) tags.push({ at: toScene(advice.choice.tx, advice.choice.ty), text: 'Coach', tone: 'note' });
     this.director.setTags(tags);
   }
 
-  private update(o: Partial<Choice>): void {
+  /** The word on the biggest open patch, for somebody who is new here. */
+  private floorTag(): Tag[] {
+    if (!this.naming) return [];
+    const team = teamOf(this.session.me);
+    const [a, b] = this.focus === 'aim' ? foes : ours;
+    const at = openSpot(a, b, this.focus === 'aim' ? facing(team) : -facing(team));
+    return at ? [{ at: toScene(at.x, at.y), text: 'Open', tone: this.focus === 'aim' ? 'open' : 'weak', size: 0 }] : [];
+  }
+
+  private update(o: Partial<Choice>, focus: 'aim' | 'stand' = 'aim'): void {
+    this.focus = focus;
     this.consider({ ...this.decision.peek()!.choice, ...o });
   }
 
@@ -425,7 +449,7 @@ export class Play {
   /** How hard: -1 is soft, 1 is everything I have. */
   setPower(power: number): void {
     this.power.value = power;
-    this.consider(withPower(this.decision.peek()!.choice, power));
+    this.update(withPower(this.decision.peek()!.choice, power));
   }
 
   /** Serve directions as buttons; dragging works as well. */
@@ -443,7 +467,7 @@ export class Play {
     const b = r.bodies[this.session.me]!;
     this.movedSpot = true;
     const [px, py] = follow ? usualSpot(r, choice) : clampSpot(teamOf(this.session.me), b.x * 1.5, b.y - facing(teamOf(this.session.me)) * 1.1);
-    this.update({ px, py });
+    this.update({ px, py }, 'stand');
   }
 
   private drag(what: 'target' | 'spot', x: number, y: number, done: boolean): void {
@@ -463,7 +487,7 @@ export class Play {
     } else {
       this.movedSpot = true;
       const [px, py] = clampSpot(teamOf(this.session.me), x, y);
-      this.update({ px, py });
+      this.update({ px, py }, 'stand');
     }
   }
 
@@ -471,15 +495,16 @@ export class Play {
     const s = this.session;
     const [x, y] = this.spot;
     // My partner decides for themselves; an ordinary ball of theirs is the best guess.
-    const cov = coverage(s.rally!, plainChoice(s.rally!), s.me, fields, [x, y]);
+    const { me } = coverage(s.rally!, plainChoice(s.rally!), s.me, ours, [x, y]);
+    this.focus = 'stand';
     const last = s.film!.strokes.at(-1)!;
     const contact = s.film!.pending!.contact;
     this.director.layers({
-      ellipse: null, box: { x0: -5, x1: 5, y0: 0, y1: 10 }, mine: cov.mine, partner: cov.partner, foes: null,
-      me: cov.me, goal: { x, y }, path: null, landed: 0,
-      incoming: last.path, come: [this.director.t - last.at, contact.t], contact: null, others: [], danger: null,
+      ellipse: null, box: { x0: -5, x1: 5, y0: 0, y1: 10 }, focus: 'stand', ours, foes: null,
+      from: s.rally!.bodies[s.me]!, me, goal: { x, y }, path: null, landed: 0,
+      incoming: last.path, come: [this.director.t - last.at, contact.t], contact: null, danger: null,
     });
-    this.director.setTags(this.playerTags());
+    this.director.setTags([...this.playerTags(), ...this.floorTag()]);
   }
 
   /** Time starts again. */

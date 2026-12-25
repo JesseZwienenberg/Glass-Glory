@@ -30,8 +30,8 @@ describe('watching from the bench', () => {
       const target = m.options.find((o) => o.call?.tactic === 'targetOne');
       if (target) {
         const seat = 2 + target.call!.target!;
-        const n = b.facts.filter((f) => f.by === seat && (f.how === 'mistake' || f.how === 'doubleFault')).length;
-        expect(target.reason).toBe(`${b.names[seat]} has made ${n} mistakes so far.`);
+        const n = (by: number): number => b.facts.filter((f) => f.by === by && (f.how === 'mistake' || f.how === 'doubleFault')).length;
+        expect(target.reason).toBe(`${b.names[seat]} has made ${n(seat)} mistakes, ${b.names[seat ^ 1]} ${n(seat ^ 1)}.`);
       }
       b.answer(null);
     }

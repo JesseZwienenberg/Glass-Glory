@@ -19,11 +19,12 @@ const { us, them, result } = settleDay(day, lineUp, [mine, ...others]);    // po
 
 ## Before the line-up
 
+- Somebody can be away on any day. With fewer than six of our own left, one person from the second team fills in (`Member.guest`): they are in `day.us`, not in the squad of the career. Use `day.us` and `day.them` for everything about the day, and give `createMatchDay` an `invent` function so guests get a name.
 - `opinionsOn(day, lineUp)`: what people think of it, in their own words. `day.requests` holds what they asked for.
 - `comfortOf(member, side, partner)`: why somebody plays a bit better or worse here, with the points.
 - `coverageOf(pair, 'net' | 'back')`: the court coverage map, from the legs and places the engine uses.
 - `notesOn(player, knowledge)`: strengths and weaknesses scouted so far. `learned` adds knowledge.
-- `new Estimator(day, lineUp, match)`: call `step()` as long as there is time and read `estimate`: a range, a label and notes on what may decide it. One step is one simulated match, so run it in a worker. Show nothing before about six steps.
+- `new Estimator(day, lineUp, match)`: call `step()` as long as there is time and read `estimate`: a range, a label and notes on what may decide it. One step is one simulated match, so run it in a worker. It starts from how strong the four look and corrects that with every simulation, so the range is useful after about ten steps and close to its best after forty.
 
 ## Team-mates' matches
 
@@ -38,7 +39,7 @@ const rally = replayPoint(b.prepared, highlights[0]);                      // fi
 
 ## Between competitions
 
-`betweenCompetitions` (who improves, slips, leaves or gets an offer), `answerOffer`, `candidatesFor`, `picksFor` and `welcome`, in that order. A squad always ends up with six to nine people. Pass your own `Newcomer` to `candidatesFor` to give new people a name.
+`betweenCompetitions` (who improves, slips, leaves or gets an offer), `answerOffer`, `candidatesFor`, `picksFor` and `welcome`, in that order. Some people come with a trait (`content/traits.ts`): in demand, a headliner, or loud. Show it; it is the price of having them. A squad always ends up with six to nine people. Pass your own `Newcomer` to `candidatesFor` to give new people a name.
 
 ## Rules that keep it honest
 

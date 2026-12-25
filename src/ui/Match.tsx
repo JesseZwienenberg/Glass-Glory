@@ -10,7 +10,7 @@ import { goHome, play, retry, settingsOpen, theDirector } from '../app/state.ts'
 import { Bars } from './Bars.tsx';
 import { ScoreBoard } from './Score.tsx';
 import { VIEWS, type View } from '../view/director.ts';
-import { Deep, Eye, Flat, Forward, Menu, Whistle } from './icons.tsx';
+import { Deep, Eye, Flat, Forward, Head, Menu, Whistle } from './icons.tsx';
 
 export function MatchScreen() {
   const p = play.value;
@@ -18,8 +18,8 @@ export function MatchScreen() {
   return <Court p={p} />;
 }
 
-const VIEW_NAMES: Record<View, string> = { behind: 'From behind', above: 'From above', eyes: 'Through your own eyes' };
-const VIEW_ICONS = { behind: Deep, above: Flat, eyes: Eye };
+const VIEW_NAMES: Record<View, string> = { behind: 'From behind', head: 'Behind your head', above: 'From above', eyes: 'Through your own eyes' };
+const VIEW_ICONS = { behind: Deep, head: Head, above: Flat, eyes: Eye };
 
 function Court({ p }: { p: Play }) {
   const score = useRef<HTMLDivElement>(null);
@@ -77,8 +77,8 @@ function Court({ p }: { p: Play }) {
             <div class="views" role="group" aria-label="Where you look from">
               {VIEWS.map((v) => {
                 const Icon = VIEW_ICONS[v];
-                // While I only choose where to stand, my own eyes don't see the place.
-                if (v === 'eyes' && phase === 'move') return null;
+                // While I only choose where to stand, those two don't see the place.
+                if ((v === 'eyes' || v === 'head') && phase === 'move') return null;
                 return <button type="button" key={v} class="tool" aria-pressed={view === v} aria-label={VIEW_NAMES[v]} onClick={() => change({ view: v })}><Icon /></button>;
               })}
             </div>

@@ -1,6 +1,8 @@
 import { Rng, hash, hashText } from '../sim/rng.ts';
+import { STYLE_SPECS, attributeLevel } from '../sim/players.ts';
 import { ATTRIBUTES, type Attributes, type SimPlayer } from '../sim/types.ts';
 import { PERSONALITY_SPECS } from './content/personalities.ts';
+import { traitSum } from './content/traits.ts';
 import { PERSONALITIES, type Member, type PairKey, type Squad } from './types.ts';
 
 export const SQUAD_MIN = 6;
@@ -73,9 +75,8 @@ const GROWTH_PER_MATCH = 0.1;
  * About six matches make strangers a pair and a season makes them an old couple.
  */
 export function grownChemistry(squad: Squad, a: string, b: string, matches = 1): number {
-  const bond = Math.sqrt(
-    PERSONALITY_SPECS[memberOf(squad, a).personality].bond * PERSONALITY_SPECS[memberOf(squad, b).personality].bond,
-  );
+  const ease = (m: Member): number => PERSONALITY_SPECS[m.personality].bond * (1 - traitSum(m, 'distance'));
+  const bond = Math.sqrt(ease(memberOf(squad, a)) * ease(memberOf(squad, b)));
   const now = chemistryOf(squad, a, b);
   return round3(now + (1 - now) * (1 - (1 - GROWTH_PER_MATCH) ** (matches * bond)));
 }
@@ -97,6 +98,15 @@ export function passWeek(squad: Squad, seed: number): Squad {
   });
   return { ...squad, members };
 }
+
+export const POINTS_PER_LEVEL = attributeLevel(0) - attributeLevel(1);
+
+/**
+ * How strong somebody really is, on the scale of the rating. The rating follows from results and
+ * may lag behind. Some styles need a little more talent for the same results, which is taken out.
+ */
+export const trueLevel = (p: SimPlayer): number =>
+  (attributeLevel(0) + STYLE_SPECS[p.style].talent - ATTRIBUTES.reduce((s, k) => s + p.attributes[k], 0) / ATTRIBUTES.length) / POINTS_PER_LEVEL;
 
 /** The same player with every attribute moved by `points`. */
 export function shifted(p: SimPlayer, points: number, only: (k: keyof Attributes) => boolean = () => true): SimPlayer {

@@ -1,7 +1,7 @@
 /** What the team thinks of a line-up. Feelings and habits, not calculations: they can be wrong. */
 import { hash, hashText } from '../sim/rng.ts';
 import { ATTRIBUTES, type Attribute } from '../sim/types.ts';
-import { say, type Topic } from './content/lines.ts';
+import { speak, type Topic } from './content/lines.ts';
 import { PERSONALITY_SPECS } from './content/personalities.ts';
 import { SKILL_WORDS } from './content/skills.ts';
 import { STYLE_TACTICS, TACTIC_SPECS } from './content/tactics.ts';
@@ -16,8 +16,15 @@ export interface Opinion {
   /** -1 is furious, 1 is delighted. */
   tone: number;
   line: string;
+  /** Which line it is, for `Member.said`. */
+  key: string;
 }
 
+/** What somebody talked about lately is less on their mind now. */
+const TIRED = 0.5;
+const LATELY = 4;
+/** A gap between two pairs that everybody sees on paper. */
+const CLEAR_GAP = 0.35;
 const STRANGERS = 0.12;
 const SETTLED = 0.55;
 /** A skill this far below somebody's own average is something they know about themselves. */
@@ -38,14 +45,17 @@ export function opinionsOn(day: MatchDay, lineUp: LineUp, most = 4): Opinion[] {
     const id = m.player.id;
     if (id === me || day.absent.includes(id)) continue;
     const spec = PERSONALITY_SPECS[m.personality];
+    const lately = (m.said ?? []).slice(-LATELY).map((key) => key.split('.')[0]);
     let best: { topic: Topic; tone: number; weight: number; words: Record<string, string> } | null = null;
     const think = (topic: Topic, tone: number, words: Record<string, string> = {}, extra = 0): void => {
-      const weight = Math.abs(tone) + extra;
+      const weight = (Math.abs(tone) + extra) * (lately.includes(topic) ? TIRED : 1);
       if (weight > 0 && (!best || weight > best.weight)) best = { topic, tone: Math.max(-1, Math.min(1, tone)), weight, words };
     };
 
     const match = matchOf(lineUp, id);
-    if (match < 0) {
+    if (m.guest) {
+      if (match >= 0) think('guest', 0.6);
+    } else if (match < 0) {
       const asked = day.requests.some((r) => r.from === id && r.kind === 'rest');
       if (!asked) think(m.benchRun > 0 ? 'benchedAgain' : 'benched', -spec.bench * (0.3 + 0.4 * m.expects + 0.25 * m.benchRun));
     } else {
@@ -72,12 +82,18 @@ export function opinionsOn(day: MatchDay, lineUp: LineUp, most = 4): Opinion[] {
       }
       if (starsTogether && match !== starMatch) think('bestTogether', -0.3, { match: String(starMatch + 1) });
 
+      if (Math.abs(m.form) > 0.35) think(m.form > 0 ? 'inForm' : 'outOfForm', 0.55 * m.form);
+      const theirs = day.theirLineUp[match]!;
+      const gap = pairRating(day.them, theirs) - ratings[match]!;
+      if (Math.abs(gap) > CLEAR_GAP && !(match === 0 && weakest)) think(gap > 0 ? 'easy' : 'tough', Math.max(-0.5, Math.min(0.4, 0.6 * gap)));
+      const weather = weatherOf(day);
+      if (weather) think(weather, -0.2, {}, 0.12);
+
       const off = offsets(m);
       if (plan.tactic === 'lobFirst' && off.lob < KNOWN_WEAKNESS) think('noLob', -0.55);
       if (plan.tactic === 'netEarly' && off.net < KNOWN_WEAKNESS) think('noNet', -0.5);
       if (plan.tactic !== 'balanced' && STYLE_TACTICS[m.player.style].includes(plan.tactic)) think('planFits', 0.32, { tactic: TACTIC_SPECS[plan.tactic].label });
 
-      const theirs = day.theirLineUp[match]!;
       for (const o of [theirs.left, theirs.right]) {
         const player = memberOf(day.them, o).player;
         const weak = notesOn(player, day.knowledge[o] ?? 0).find((n) => !n.strong);
@@ -86,8 +102,8 @@ export function opinionsOn(day: MatchDay, lineUp: LineUp, most = 4): Opinion[] {
     }
     if (best === null) continue;
     const { topic, tone, weight, words } = best as { topic: Topic; tone: number; weight: number; words: Record<string, string> };
-    const line = say(topic, m.personality, hash(day.seed, hashText(id), hashText(topic)), words);
-    loudest.push({ opinion: { from: id, topic, tone, line }, weight });
+    const spoken = speak(topic, m.personality, hash(day.seed, hashText(id), hashText(topic)), words, m.said);
+    loudest.push({ opinion: { from: id, topic, tone, ...spoken }, weight });
   }
 
   // Four people saying the same thing is one opinion.
@@ -98,6 +114,14 @@ export function opinionsOn(day: MatchDay, lineUp: LineUp, most = 4): Opinion[] {
     if (!out.some((o) => o.topic === opinion.topic) || opinion.topic === 'benched') out.push(opinion);
   }
   return out;
+}
+
+/** The weather everybody is talking about, if there is any. */
+function weatherOf({ conditions: c }: MatchDay): 'windy' | 'wet' | 'cold' | 'hot' | null {
+  if (!c.indoor && Math.hypot(c.windX, c.windY) >= 3) return 'windy';
+  if (c.damp >= 0.35) return 'wet';
+  if (c.temperature <= 7) return 'cold';
+  return c.temperature >= 28 ? 'hot' : null;
 }
 
 function offsets(m: Member): Record<Attribute, number> {
