@@ -33,6 +33,8 @@ interface Job {
 interface Sums {
   xx: Float64Array;
   xy: Float64Array;
+  /** Sum of squares of the differences to explain. */
+  yy: number;
   n: number;
 }
 
@@ -43,6 +45,7 @@ function sample({ seed, states, weights }: Job): Sums {
   const xx = new Float64Array(DIM * DIM);
   const xy = new Float64Array(DIM);
   let n = 0;
+  let yy = 0;
   const ch = newChoice();
   let made = 0;
   while (made < states) {
@@ -96,6 +99,7 @@ function sample({ seed, states, weights }: Job): Sums {
           rows.forEach((r, k) => {
             const y = ys[k]! - my;
             n++;
+            yy += y * y;
             for (let a = 0; a < DIM; a++) {
               const xa = r[a]! - mean[a]!;
               if (xa === 0) continue;
@@ -108,7 +112,7 @@ function sample({ seed, states, weights }: Job): Sums {
       }
     }
   }
-  return { xx, xy, n };
+  return { xx, xy, yy, n };
 }
 
 /** Gaussian elimination with partial pivoting. */
@@ -144,8 +148,10 @@ if (!serve(sample)) {
     const xx = Array.from({ length: DIM }, () => new Array<number>(DIM).fill(0));
     const xy = new Array<number>(DIM).fill(0);
     let n = 0;
+    let yy = 0;
     for (const p of parts) {
       n += p.n;
+      yy += p.yy;
       for (let a = 0; a < DIM; a++) {
         xy[a] = xy[a]! + p.xy[a]!;
         for (let b = 0; b < DIM; b++) xx[a]![b] = xx[a]![b]! + p.xx[a * DIM + b]!;
@@ -153,7 +159,16 @@ if (!serve(sample)) {
     }
     // The group terms (shot, moment) are shrunk harder, so the physical features do the explaining.
     for (let a = 0; a < DIM; a++) xx[a]![a] = xx[a]![a]! + (a < PHYSICAL ? 1e-4 : 1e-3) * n;
+    const plainXX = xx.map((r) => [...r]);
+    for (let a = 0; a < DIM; a++) plainXX[a]![a] = plainXX[a]![a]! - (a < PHYSICAL ? 1e-4 : 1e-3) * n;
     const w = solve(xx.map((r) => [...r]), [...xy]);
+    let left = yy;
+    for (let a = 0; a < DIM; a++) {
+      left -= 2 * w[a]! * xy[a]!;
+      for (let b = 0; b < DIM; b++) left += w[a]! * plainXX[a]![b]! * w[b]!;
+    }
+    // Most of the rest is the luck of so few rollouts.
+    console.log(`explains ${((1 - left / yy) * 100).toFixed(1)}% of the differences between options (spread ${Math.sqrt(yy / n).toFixed(3)}, explained ${Math.sqrt((yy - left) / n).toFixed(3)})`);
     const round4 = (v: number): number => Math.round(v * 1e4) / 1e4;
     WEIGHTS.features = FAMILIES.map((_, f) => w.slice(f * FEATURE_COUNT, (f + 1) * FEATURE_COUNT).map(round4));
     SHOTS.forEach((s, i) => {

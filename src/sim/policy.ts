@@ -1,9 +1,10 @@
 import { zoneOf, type PointContext, type Seat } from './context.ts';
-import { Contact, HURRY, KINDS, Kind, MAX_HEIGHT, STRETCH, type ContactKind } from './contact.ts';
+import { Contact, KINDS, Kind, roomScore, type ContactKind } from './contact.ts';
 import { HALF_LENGTH, HALF_WIDTH, facing, netHeight, partnerOf, teamOf } from './court.ts';
-import { bodyAt, timeToReach, type Body, type Spot } from './movement.ts';
+import { bodyAt, type Body, type Spot } from './movement.ts';
 import { WEIGHTS } from './policyWeights.ts';
 import type { Choice, Rally } from './rally.ts';
+import { foreseeReply, reply, rushOf, type Arc } from './reply.ts';
 import { Rng, hash } from './rng.ts';
 import {
   RISK_SPECS,
@@ -35,19 +36,22 @@ function cdf(x: number): number {
 /** Names of the features behind every estimate, in the order of `WEIGHTS.features`. */
 export const FEATURES = [
   'landsIn',
-  'volleyTime',
+  'winner',
+  'hurried',
+  'volley',
   'volleyHigh',
-  'volleySkill',
-  'overheadTime',
+  'overhead',
   'overheadClose',
-  'overheadSkill',
-  'groundTime',
-  'groundSkill',
-  'unreachable',
-  'airTime',
-  'depth',
-  'lobOverNet',
+  'smashable',
+  'glass',
+  'skill',
   'backhand',
+  'pace',
+  'low',
+  'tight',
+  'depth',
+  'time',
+  'liftsThem',
   'middle',
 ] as const;
 export const FEATURE_COUNT = FEATURES.length;
@@ -63,7 +67,6 @@ const foes: [Body, Body] = [
   { x: 0, y: 0, vx: 0, vy: 0, delay: 0, tx: 0, ty: 0 },
 ];
 
-const CHIQUITA = SHOT_SPECS.chiquita;
 const shotWeights = new Float64Array(SHOTS.length);
 /** Call this after changing `WEIGHTS`. */
 export function loadWeights(): void {
@@ -72,7 +75,7 @@ export function loadWeights(): void {
 loadWeights();
 
 /** Shape of a shot on paper: a drag-free arc from contact to target. */
-const arc = { time: 0, vx: 0, vy: 0, vz: 0, inChance: 0 };
+const arc: Arc = { time: 0, vx: 0, vy: 0, vz: 0, inChance: 0 };
 
 /** Chance that a stroke clears the net and stays in, from the same spread the stroke will get. */
 export function estimateIn(c: Contact, tx: number, ty: number, time: number, s: Spread): number {
@@ -110,104 +113,63 @@ export function estimateIn(c: Contact, tx: number, ty: number, time: number, s: 
   return arc.inChance;
 }
 
-const spare = (slack: number): number => (slack <= 0 ? 0 : slack / (slack + HURRY));
-
 /**
  * Judges the arc in `arc`: who can reach it, how, and how good that ball is for them.
  * Fills F and returns the expected chance to win the point.
  */
 function judge(ctx: PointContext, seat: Seat, team: number, c: Contact, spec: ShotSpec, kind: ContactKind, tx: number, ty: number): number {
   const seats = ctx.seats;
-  const beliefs = ctx.beliefs[team as 0 | 1];
-  const first = team === 0 ? 2 : 0;
-  const { time, vx, vy, vz } = arc;
-  const land = Math.abs(ty);
   const read = seat.skills.read[spec.id]!;
-  let volley = 0;
-  let volleyHigh = 0;
-  let volleySkill = 0;
-  let over = 0;
-  let overClose = 0;
-  let overSkill = 0;
-  let ground = 0;
-  let groundSkill = 0;
-  let up = 0;
-
-  // Where the ball comes down to racket height, if it goes over their heads at all.
-  const peak = c.z + (vz > 0 ? (vz * vz) / (2 * G) : 0);
-  let dropT = -1;
-  if (peak > 2.6) {
-    dropT = (vz + Math.sqrt(vz * vz + 2 * G * (c.z - 2.55))) / G;
-    const y = Math.abs(c.y) - Math.abs(vy) * dropT;
-    if (y > -0.5) dropT = -1;
-  }
-
-  // After the bounce the ball runs on, or comes back off the glass.
-  const later = time + 0.5;
-  let gx = tx + vx * 0.33;
-  let gy = land + Math.abs(vy) * 0.33;
-  if (gy > 9.3) gy = 9.3 - Math.min(2.4, (gy - 9.3) * 0.75);
-  if (gx > 4.4) gx = 4.4 - (gx - 4.4) * 0.6;
-  else if (gx < -4.4) gx = -4.4 - (gx + 4.4) * 0.6;
-  const sign = facing(team);
-
-  for (let k = 0; k < 2; k++) {
-    const b = foes[k as 0 | 1];
-    const i = first + k;
-    const legs = seats[i]!.legs;
-    b.delay = legs.reaction * read;
-    const known = beliefs[i]!;
-    const depth = Math.abs(b.y);
-    if (depth < 5) up += 0.5;
-
-    // Out of the air, on the line where this player stands.
-    if (depth < land - 0.4) {
-      const t = (Math.abs(c.y) + depth) / Math.abs(vy);
-      const z = c.z + vz * t - 0.5 * G * t * t;
-      if (z < MAX_HEIGHT - 0.4 && z > 0.15) {
-        const s = spare(t - timeToReach(b, legs, c.x + vx * t, b.y, STRETCH));
-        if (s > volley) {
-          volley = s;
-          volleyHigh = s * Math.max(-0.7, Math.min(1, (z - 1) / 0.8)) * (1.25 - 0.1 * depth);
-          volleySkill = s * (known.net - 50) * 0.02;
-        }
-      }
-    }
-    if (dropT > 0) {
-      const y = Math.abs(vy) * dropT - Math.abs(c.y);
-      if (y < 9.2) {
-        const s = spare(dropT - timeToReach(b, legs, c.x + vx * dropT, y * sign, STRETCH));
-        if (s > over) {
-          over = s;
-          overClose = s * Math.max(0, 1 - y / 7.5);
-          overSkill = s * (known.smash * 0.5 + known.overhead * 0.5 - 50) * 0.02;
-        }
-      }
-    }
-    const s = spare(later - timeToReach(b, legs, gx, gy * sign, STRETCH));
-    if (s > ground) {
-      ground = s;
-      groundSkill = s * ((land > 6.3 ? known.glass : known.ground) - 50) * 0.02;
-    }
-  }
+  const first = team === 0 ? 2 : 0;
+  foes[0].delay = seats[first]!.legs.reaction * read;
+  foes[1].delay = seats[first + 1]!.legs.reaction * read;
+  const land = Math.abs(ty);
+  foreseeReply(seats, foes, team, c.x, c.y, c.z, arc, tx, land, spec.top * seat.skills.spin[spec.id]!);
 
   const p = arc.inChance;
-  const lob = isLob(spec);
+  const q = p * reply.reach;
+  const known = ctx.beliefs[team as 0 | 1][reply.who]!;
+  const them = foes[(reply.who - first) as 0 | 1];
+  const { z, depth } = reply;
+  F.fill(0);
   F[0] = p;
-  F[1] = p * volley;
-  F[2] = p * volleyHigh;
-  F[3] = p * volleySkill;
-  F[4] = p * over;
-  F[5] = p * overClose;
-  F[6] = p * overSkill;
-  F[7] = p * ground;
-  F[8] = p * groundSkill;
-  F[9] = p * (1 - volley) * (1 - over) * (1 - ground);
-  F[10] = p * Math.min(2, time) * (Math.abs(c.y) > 5.5 ? 1 : 0.3);
-  F[11] = p * land * 0.1;
-  F[12] = lob ? p * up : 0;
-  F[13] = p * (c.forehand ? 0 : 1) * (lob || spec === CHIQUITA ? 0 : 1);
-  F[14] = p * Math.max(0, 1 - Math.abs(tx) * 0.7);
+  F[1] = p - q;
+  F[2] = q * rushOf(reply.slack);
+  let skill: number;
+  switch (reply.kind) {
+    case Kind.Volley:
+      F[3] = q;
+      F[4] = q * Math.max(-1, Math.min(1, (z - 0.95) * 1.3));
+      skill = known.net;
+      break;
+    case Kind.Overhead:
+      F[5] = q;
+      F[6] = q * Math.max(0, 1 - depth / 7.5);
+      skill = (known.smash + known.overhead) * 0.5;
+      break;
+    case Kind.High:
+      F[7] = q * Math.max(0, 1 - depth / 9);
+      skill = known.smash;
+      break;
+    case Kind.Glass:
+      F[8] = q;
+      skill = known.glass;
+      break;
+    default:
+      skill = known.ground;
+  }
+  F[9] = q * (skill - 50) * 0.02;
+  // Seen from behind the player who has to answer: is the ball on the backhand side?
+  const right = facing(1 - team) * (seats[reply.who]!.player.leftHanded ? -1 : 1);
+  F[10] = (reply.x - them.x) * right < -0.5 && reply.kind !== Kind.Overhead && reply.kind !== Kind.High ? q : 0;
+  F[11] = reply.speed > 9 ? q * (reply.speed - 9) * 0.1 : 0;
+  F[12] = z < 0.7 ? q * (0.7 - z) : 0;
+  F[13] = reply.kind === Kind.Ground || reply.kind === Kind.Glass ? q * (1 - roomScore(reply.x, depth)) : 0;
+  F[14] = q * depth * 0.1;
+  F[15] = p * Math.min(2, arc.time) * (Math.abs(c.y) > 5.5 ? 1 : 0.3);
+  // A lob over somebody who holds the net takes the net away, whatever they do with the ball.
+  F[16] = isLob(spec) ? p * ((Math.abs(foes[0].y) < 5 ? 0.5 : 0) + (Math.abs(foes[1].y) < 5 ? 0.5 : 0)) : 0;
+  F[17] = p * Math.max(0, 1 - Math.abs(tx) * 0.7);
 
   let v = p * (shotWeights[spec.id]! + WEIGHTS.kind[kind]!);
   const w = WEIGHTS.features[spec.family]!;

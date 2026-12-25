@@ -26,7 +26,7 @@ export const OVERHEAD_FROM = 2.05;
 export const MAX_HEIGHT = 3;
 const MIN_HEIGHT = 0.1;
 /** Distance from body to ball at full stretch, and where a player likes to have it. */
-export const STRETCH = 1.12;
+export const STRETCH = 1.3;
 const COMFORT_REACH = 0.7;
 
 export class Contact {
@@ -91,10 +91,10 @@ export class Contact {
  */
 export const HURRY = 0.34;
 
-const spare = (slack: number): number => slack / (slack + HURRY);
+export const spare = (slack: number): number => slack / (slack + HURRY);
 
 /** How well a ball at this height can be hit, for each way of taking it. */
-function heightScore(kind: ContactKind, z: number): number {
+export function heightScore(kind: ContactKind, z: number): number {
   switch (kind) {
     case Kind.Overhead:
     case Kind.High:
@@ -107,7 +107,7 @@ function heightScore(kind: ContactKind, z: number): number {
 }
 
 /** Balls that hug the glass leave no room to swing. */
-function roomScore(x: number, y: number): number {
+export function roomScore(x: number, y: number): number {
   const back = (HALF_LENGTH - Math.abs(y)) / 0.75;
   const side = (HALF_WIDTH - Math.abs(x)) / 0.45;
   const a = back < 1 ? 0.25 + 0.75 * back : 1;
