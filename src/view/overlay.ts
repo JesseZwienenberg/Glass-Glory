@@ -3,7 +3,7 @@
  * aim, only their open floor shows; while I choose where to stand, only ours.
  */
 import * as THREE from 'three';
-import { GRID_X, GRID_Y, HARD, type Field } from '../match/read.ts';
+import { GRID_X, GRID_Y, type Field } from '../match/read.ts';
 import { ballOn, type Path } from '../match/film.ts';
 import { Ribbon } from './fx.ts';
 
@@ -14,8 +14,9 @@ export interface Layers {
   box: { x0: number; x1: number; y0: number; y1: number };
   /** Which half is explained: theirs while I aim, ours while I choose where to stand. */
   focus: 'aim' | 'stand';
-  ours: readonly [Field, Field] | null;
-  foes: readonly [Field, Field] | null;
+  /** Light on the open floor of each half. */
+  ours: Field | null;
+  foes: Field | null;
   /** Where I start to run, where I will be when they hit, and where I am heading. */
   from: { x: number; y: number };
   me: { x: number; y: number };
@@ -45,40 +46,22 @@ const COLORS = { target: '#ffe14d', ink: '#06102a', mine: '#ff6a3d', white: '#f3
 const FLOOR = /* glsl */ `varying vec2 vP; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xz; gl_Position = projectionMatrix * viewMatrix * w; }`;
 
 const COMMON = /* glsl */ `
-  uniform sampler2D zones; uniform float show, line; varying vec2 vP;
-  const vec2 CELL = vec2(${(1 / GRID_X).toFixed(5)}, ${(1 / GRID_Y).toFixed(5)});
-  // How well the best of the two plays a ball there. Nine taps round off the corners of the grid.
-  float best(vec2 uv) {
-    float s = 0.0;
-    for (int i = -1; i < 2; i++) for (int j = -1; j < 2; j++) {
-      vec2 v = texture2D(zones, uv + vec2(float(i), float(j)) * CELL * 1.2).rg;
-      s += max(v.x, v.y);
-    }
-    return s / 9.0;
-  }
-  // A pool of light where nobody gets to the ball well, brighter where they get there even worse.
-  float open(vec2 uv) {
-    float b = best(uv);
-    return (1.0 - smoothstep(${(HARD - 0.05).toFixed(3)}, ${(HARD + 0.05).toFixed(3)}, b)) * (0.65 + 0.35 * smoothstep(${(-HARD).toFixed(3)}, 0.5, -b));
-  }
+  uniform sampler2D light; uniform float show, line; varying vec2 vP;
   float stripes(float v, float gapw, float on) { float f = abs(fract(v / gapw) - 0.5) * 2.0; float w = fwidth(v / gapw) * 2.0; return 1.0 - smoothstep(on - w, on + w, f); }
   void over(inout vec4 o, vec3 c, float a) { float t = a + o.a * (1.0 - a); o = vec4(t > 0.0 ? (c * a + o.rgb * o.a * (1.0 - a)) / t : c, t); }
 `;
 
 const color = (c: string, boost = BOOST): THREE.IUniform<THREE.Color> => ({ value: new THREE.Color(c).multiplyScalar(boost) });
 
-class Zones {
+class Glow {
   readonly texture: THREE.DataTexture;
-  private readonly data = new Uint16Array(GRID_X * GRID_Y * 2);
+  private readonly data = new Uint16Array(GRID_X * GRID_Y);
   constructor() {
-    this.texture = new THREE.DataTexture(this.data, GRID_X, GRID_Y, THREE.RGFormat, THREE.HalfFloatType);
+    this.texture = new THREE.DataTexture(this.data, GRID_X, GRID_Y, THREE.RedFormat, THREE.HalfFloatType);
     this.texture.magFilter = this.texture.minFilter = THREE.LinearFilter;
   }
-  set(a: Field, b: Field): void {
-    for (let i = 0; i < a.length; i++) {
-      this.data[i * 2] = THREE.DataUtils.toHalfFloat(a[i]!);
-      this.data[i * 2 + 1] = THREE.DataUtils.toHalfFloat(b[i]!);
-    }
+  set(f: Field): void {
+    for (let i = 0; i < f.length; i++) this.data[i] = THREE.DataUtils.toHalfFloat(f[i]!);
     this.texture.needsUpdate = true;
   }
 }
@@ -89,8 +72,8 @@ export class Overlay {
   readonly group = new THREE.Group();
   private readonly far: THREE.ShaderMaterial;
   private readonly near: THREE.ShaderMaterial;
-  private readonly farZones = new Zones();
-  private readonly nearZones = new Zones();
+  private readonly farGlow = new Glow();
+  private readonly nearGlow = new Glow();
   private readonly path = new Ribbon(48, new THREE.Color(COLORS.target).multiplyScalar(BOOST), { casing: COLORS.dark });
   private readonly after = new Ribbon(48, new THREE.Color(COLORS.target).multiplyScalar(BOOST), { dash: 0.5, opacity: 0.9 });
   private readonly come = new Ribbon(32, new THREE.Color(COLORS.white).multiplyScalar(1.2), { casing: COLORS.dark });
@@ -104,7 +87,7 @@ export class Overlay {
 
   constructor() {
     const base = { transparent: true, depthWrite: false, vertexShader: FLOOR, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 } as const;
-    const common = (z: Zones): Record<string, THREE.IUniform> => ({ zones: { value: z.texture }, show: { value: 0 }, line: { value: LINE } });
+    const common = (g: Glow): Record<string, THREE.IUniform> => ({ light: { value: g.texture }, show: { value: 0 }, line: { value: LINE } });
     const floor = (w: number, z0: number, z1: number, y: number, m: THREE.ShaderMaterial, order: number): THREE.Mesh => {
       const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, z1 - z0).rotateX(-Math.PI / 2).translate(0, y, (z0 + z1) / 2), m);
       mesh.renderOrder = order;
@@ -114,7 +97,7 @@ export class Overlay {
     this.far = new THREE.ShaderMaterial({
       ...base,
       uniforms: {
-        ...common(this.farZones), c: { value: new THREE.Vector2() }, r: { value: new THREE.Vector2(1, 1) }, spin: { value: 0 }, foes: { value: 0 },
+        ...common(this.farGlow), c: { value: new THREE.Vector2() }, r: { value: new THREE.Vector2(1, 1) }, spin: { value: 0 }, foes: { value: 0 },
         box: { value: new THREE.Vector4(-5, -10, 5, 0) }, serve: { value: 0 },
         col: color(COLORS.target), ink: color(COLORS.ink), bad: color(COLORS.out, 1.3), free: color(COLORS.open, 1.1),
       },
@@ -124,7 +107,7 @@ export class Overlay {
         void main() {
           vec4 o = vec4(0.0);
           float onCourt = step(abs(vP.x), 5.0) * step(-10.0, vP.y);
-          if (foes > 0.0) over(o, free, open(vec2(vP.x / 10.0 + 0.5, -vP.y / 10.0)) * 0.56 * onCourt * foes);
+          if (foes > 0.0) over(o, free, texture2D(light, vec2(vP.x / 10.0 + 0.5, -vP.y / 10.0)).r * 0.6 * onCourt * foes);
           if (serve > 0.0) {
             vec2 lo = vP - box.xy; vec2 hi = box.zw - vP;
             float d = min(min(lo.x, lo.y), min(hi.x, hi.y));
@@ -157,7 +140,7 @@ export class Overlay {
     this.near = new THREE.ShaderMaterial({
       ...base,
       uniforms: {
-        ...common(this.nearZones), from: { value: new THREE.Vector2() }, me: { value: new THREE.Vector2() }, goal: { value: new THREE.Vector2() }, ours: { value: 0 },
+        ...common(this.nearGlow), from: { value: new THREE.Vector2() }, me: { value: new THREE.Vector2() }, goal: { value: new THREE.Vector2() }, ours: { value: 0 },
         mine: color(COLORS.mine), ink: color(COLORS.ink), weak: color(COLORS.weak, 1.1),
       },
       fragmentShader: /* glsl */ `
@@ -168,7 +151,7 @@ export class Overlay {
         float inside(float d, float r) { float w = fwidth(d) + 1e-4; return 1.0 - smoothstep(r - w, r + w, d); }
         void main() {
           vec4 o = vec4(0.0);
-          if (ours > 0.0) over(o, weak, open(vec2(vP.x / 10.0 + 0.5, vP.y / 10.0)) * 0.6 * ours);
+          if (ours > 0.0) over(o, weak, texture2D(light, vec2(vP.x / 10.0 + 0.5, vP.y / 10.0)).r * 0.66 * ours);
           // My run: a line to where I get in time, dashes for the part I don't make, a disc at the end.
           vec2 run = along(from, me);
           vec2 rest = along(me, goal);
@@ -246,8 +229,8 @@ export class Overlay {
   /** New numbers to draw. Call it when the choice changes, not every frame. */
   set(l: Layers | null): void {
     if (l) {
-      if (l.ours) this.nearZones.set(l.ours[0], l.ours[1]);
-      if (l.foes) this.farZones.set(l.foes[0], l.foes[1]);
+      if (l.ours) this.nearGlow.set(l.ours);
+      if (l.foes) this.farGlow.set(l.foes);
     }
     this.layers = l;
   }

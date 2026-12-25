@@ -102,3 +102,7 @@ One line each: what was chosen, and why.
 - **A bet is off when the rival is not in their line-up**: you only pay for what you could have done.
 - **"Have we met?" is only for rivals who really were out of sight**: whoever is in your pool but on another court has a line for that.
 - **Bo leaves school at nineteen**: the career lasts eight years, and people notice when somebody stays seventeen.
+- **The green light is blurred, and Anticipation sharpens it**: seen sharply it was the answer to every question, worth more than a strong bot. Now it gives a direction, and reading the game becomes something you can train.
+- **The analysis also tries every shot at the place where they are least at ease**: with only the usual targets it missed 9 points of chance per decision and praised choices that were not the best.
+- **A mistake now gives away a fifth of the point, a blunder a third**: against a better best choice the old margins called half of all ordinary shots a blunder.
+- **The chances on the start screen come from sixty matches played in the background**: the ratings alone were off by up to 17 points, because styles suit each other or don't.

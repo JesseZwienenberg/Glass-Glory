@@ -8,8 +8,8 @@ import { decide } from '../src/sim/policy.ts';
 import { sideOf } from '../src/sim/context.ts';
 import { Rally, newChoice } from '../src/sim/rally.ts';
 import { Contact, KINDS, findContacts } from '../src/sim/contact.ts';
-import { GRID_X, GRID_Y, HARD, coverage, dangerOf, foresee, gridDepth, gridX, newField, openSpot, takenBy, theirReach } from '../src/match/read.ts';
-import { QUICK_REVIEW, accuracy, judge, labelFor, luckOf, mySteps } from '../src/match/review.ts';
+import { GRID_X, GRID_Y, SHARP, blurOf, coverage, dangerOf, foresee, gridDepth, gridX, lightOf, newField, newLight, openOptions, takenBy, theirReach } from '../src/match/read.ts';
+import { QUICK_REVIEW, accuracy, compare, judge, labelFor, luckOf, mySteps } from '../src/match/review.ts';
 import { explain } from '../src/match/explain.ts';
 import { asSeen } from '../src/match/review.ts';
 import { rewind, type Session } from '../src/match/session.ts';
@@ -83,19 +83,49 @@ describe('the decision screen', () => {
       expect(coverage(r, c, 0, null)).toEqual(cov);
       const foes = theirReach(r, c, [newField(), newField()]);
       for (const f of [...ours, ...foes]) expect(f.every(Number.isFinite)).toBe(true);
-      for (const [[a, b], sign] of [[foes, 1], [ours, -1]] as const) {
-        const at = openSpot(a, b, sign);
-        if (!at) continue;
-        // The word stands on floor that nobody covers well, on the right half.
-        const k = a.findIndex((_, i) => gridX(i % GRID_X) === at.x && gridDepth(Math.floor(i / GRID_X)) === at.y * sign);
-        expect(Math.max(a[k]!, b[k]!)).toBeLessThanOrEqual(HARD);
-        expect(at.y * sign).toBeGreaterThan(0);
-      }
       // I always cover the place where I stand.
       expect(Math.max(...ours[0])).toBeGreaterThan(0);
       const take = takenBy(r, c, perfectFlight(r, c));
       if (take) expect(take.seat).toBeGreaterThan(1);
       if (dangerOf(take)) expect(take!.contact.walls).toBe(0);
+    }
+  });
+
+  test('lights up what is open, and sharper for who reads the game better', () => {
+    const wide = (f: Float32Array): number => f.reduce((n, v) => n + (v > 0.1 ? 1 : 0), 0);
+    let beginner = 0;
+    let expert = 0;
+    let seen = 0;
+    for (const { r } of moments(match)) {
+      const c = withSpot(r, plainChoice(r));
+      if (c.shot === 'serve') continue;
+      const [a, b] = theirReach(r, c, [newField(), newField()]);
+      const rough = lightOf(a, b, blurOf(30), 1, newLight());
+      const sharp = lightOf(a, b, blurOf(95), 1, newLight());
+      for (const l of [rough, sharp]) {
+        expect(l.field.every((v) => v >= 0 && v <= 1)).toBe(true);
+        if (!l.spot) continue;
+        expect(l.spot.y).toBeGreaterThan(0);
+        expect(Math.abs(l.spot.x)).toBeLessThanOrEqual(4);
+      }
+      if (!rough.spot || !sharp.spot) continue;
+      seen++;
+      beginner += wide(rough.field);
+      expert += wide(sharp.field);
+    }
+    expect(seen).toBeGreaterThan(0);
+    expect(beginner).toBeGreaterThan(expert);
+    // Two players who are everywhere leave nothing to light up.
+    expect(lightOf(newField().fill(0.4), newField(), SHARP, 1, newLight()).spot).toBeNull();
+  });
+
+  test('knows a target for every shot I can play', () => {
+    for (const { r } of moments(match)) {
+      const options = openOptions(r);
+      for (const w of waysOf(r)) {
+        if (w.kind === Kind.Serve) continue;
+        for (const s of w.shots) expect(options.some((o) => o.contact === w.kind && o.shot === s && o.ty > 1 && o.ty < 9.1)).toBe(true);
+      }
     }
   });
 
@@ -188,9 +218,20 @@ describe('the analysis', () => {
     expect(judge(match.save.setup, 0, log, 0, step, QUICK_REVIEW)).toEqual(j);
   });
 
+  test('compares two choices with the same luck', () => {
+    const r = asSeen(rewind(match.save.setup, 0, log, step).rally);
+    const c = plainChoice(r);
+    const same = compare(r, c, c, 5, 40);
+    expect(same.gain).toBe(0);
+    expect(same.a).toEqual(same.b);
+    const one = compare(r, c, { ...c, tx: 3.5, ty: 3 }, 5, 40);
+    const other = compare(r, { ...c, tx: 3.5, ty: 3 }, c, 5, 40);
+    expect(one.gain).toBeCloseTo(-other.gain, 10);
+  });
+
   test('calls nothing a mistake unless the difference is certain', () => {
     expect(labelFor(0.3, 0.2, false, 0, 1)).not.toMatch(/Mistake|Blunder|Inaccuracy/);
-    expect(labelFor(0.3, 0.02, false, 0, 1)).toBe('Blunder');
+    expect(labelFor(0.4, 0.02, false, 0, 1)).toBe('Blunder');
     expect(labelFor(0, 0.02, true, 0, 1)).toBe('Best');
   });
 
