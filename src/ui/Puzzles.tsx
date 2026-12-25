@@ -8,7 +8,7 @@ import { describe, explain } from '../match/explain.ts';
 import { unpackChoice } from '../match/session.ts';
 import type { Names } from '../match/story.ts';
 import { book } from '../app/book.ts';
-import { again, answer, answerOf, failed, goPuzzles, leavePuzzles, playDay, playMore, playOwn, revealed, showToday, task, today, type Answer, type Task } from '../app/puzzles.ts';
+import { again, answer, answerOf, failed, goPuzzles, leavePuzzles, playDay, playMore, playOwn, revealed, showMe, showToday, task, today, type Answer, type Task } from '../app/puzzles.ts';
 import { namesOf, play, theDirector } from '../app/state.ts';
 import { MatchScreen } from './Match.tsx';
 import { Page, Top } from './career/parts.tsx';
@@ -66,7 +66,7 @@ function List() {
         {own > 0 ? (
           <button type="button" class={done ? 'play' : ''} onClick={playOwn}>
             <strong>Your own mistakes</strong>
-            <small>{own === 1 ? 'One moment' : `${own} moments`} from your matches. Get it right and it is gone.</small>
+            <small>{own === 1 ? 'One moment' : `${own} moments`} from your matches. Find the answer yourself and it is gone.</small>
           </button>
         ) : (
           <p class="note">{b.repaired ? 'All your mistakes are put right. New ones come from your next match.' : 'Mistakes from your own matches turn up here, so you can put them right.'}</p>
@@ -112,7 +112,7 @@ function Verdict({ t, a }: { t: Task; a: Answer }) {
     return shown?.leave;
   }, [show]);
 
-  const next = t.kind === 'own' && book.value.mistakes.length > (solved ? 0 : 1)
+  const next = t.kind === 'own' && book.value.mistakes.some((m) => m.id !== t.mistake!.id)
     ? { text: 'Next mistake', go: playOwn } : { text: 'Next puzzle', go: playMore };
   return (
     <div class="moment-view">
@@ -137,7 +137,7 @@ function Verdict({ t, a }: { t: Task; a: Answer }) {
             </>
           ) : (
             <>
-              <button type="button" class="second" onClick={() => { revealed.value = true; }}>Show me</button>
+              <button type="button" class="second" onClick={showMe}>Show me</button>
               <button type="button" class="play" onClick={again}>Try again</button>
             </>
           )}

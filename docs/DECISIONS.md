@@ -113,6 +113,8 @@ One line each: what was chosen, and why.
 - **A career that went on in another window sends you to the front page**: the newest state is one tap away, and nothing is lost quietly.
 - **No tab bar on match day and in the tournament**: those have one next step, and nothing should lead away from it.
 - **A puzzle is solved on the decision screen of the match, not by picking one of four answers**: it trains exactly what a match asks, and nothing on the screen gives the answer away.
+- **The green light stays on in a puzzle, but a puzzle that it solves by itself is dropped**: without the light a puzzle would train another screen than the match.
+- **A reason has to explain at least half of what was lost**: with a loss of 44, "it misses 12% of the time" is true and still not why.
 - **A puzzle is about an idea, not about the exact spot**: a step to the side still counts, so a thumb never decides.
 - **In a puzzle everybody knows everybody, and you are somebody else every time**: the header says what you are good at, because that changes what is right.
 - **The puzzle rating starts at 1000 and goes up, unlike the padel rating**: two ratings that look alike would be mixed up.

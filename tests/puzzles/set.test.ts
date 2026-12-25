@@ -1,7 +1,10 @@
 import { describe, expect, test } from 'vitest';
 import { compare } from '../../src/match/review.ts';
-import { plainChoice, withSpot } from '../../src/match/options.ts';
+import { clampTarget, plainChoice, withSpot } from '../../src/match/options.ts';
+import { blurOf, lightOf, newField, newLight, theirReach } from '../../src/match/read.ts';
+import { facing, teamOf } from '../../src/sim/court.ts';
 import { pointOf, positionOf, printOf, rallyAt } from '../../src/puzzles/position.ts';
+import { NORMAL_CONDITIONS } from '../../src/sim/physics.ts';
 import { SET } from '../../src/puzzles/set.ts';
 import { weighAnswer } from '../../src/puzzles/worker.ts';
 import { markOf } from '../../src/puzzles/types.ts';
@@ -36,7 +39,13 @@ describe('the set', () => {
     }
   });
 
-  test('gives the answer full marks, and neither the tempting ball nor just pressing play', () => {
+  test('says what the weather was, because it changes what is right', () => {
+    const p = positionOf(SET[0]!.seed, SET[0]!.at);
+    const about = aboutMe(rallyAt(p), p.me, { ...NORMAL_CONDITIONS, indoor: false, temperature: 6, windX: 4, windY: 0, damp: 0 });
+    expect(about).toMatch(/ Outdoors, 6 degrees, windy\.$/);
+  });
+
+  test('gives the answer full marks, and not the tempting ball, just pressing play, or following the light', () => {
     for (const p of SET.filter((_, i) => i % Math.ceil(SET.length / 12) === 0)) {
       const position = positionOf(p.seed, p.at);
       const r = rallyAt(position);
@@ -46,10 +55,17 @@ describe('the set', () => {
       const names = { me: position.me, names: ['A', 'B', 'C', 'D'] };
       expect(whyRight(right.best, names)).toMatch(/\.$/);
       expect(whyNot(right.tempting!, right.best, names)).toMatch(/^Tempting: a /);
-      for (const wrong of [withSpot(r, p.tempting), plainChoice(r)]) {
+      const plain = plainChoice(r);
+      const blur = blurOf(r.ctx.seats[position.me]!.player.attributes.anticipation);
+      const { spot } = lightOf(...theirReach(r, plain, [newField(), newField()]), blur, facing(teamOf(position.me)), newLight());
+      const [tx, ty] = clampTarget(r, plain.shot, spot?.x ?? plain.tx, spot?.y ?? plain.ty);
+      for (const wrong of [withSpot(r, p.tempting), plain]) {
         const { gain, se } = compare(r, best, wrong, 3, 400);
         expect(markOf(gain, se, p.room)).not.toBe('solved');
       }
+      // This one may be close, so other luck may tip it over: it only must not be clearly right.
+      const light = compare(r, best, withSpot(r, { ...plain, tx, ty }), 3, 600);
+      expect(light.gain + 2 * light.se).toBeGreaterThan(p.room);
     }
   });
 });

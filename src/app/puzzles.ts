@@ -27,6 +27,8 @@ export interface Task {
   day: string | null;
   /** How often I have answered since it was opened. */
   tries: number;
+  /** The right answer has been on court, so finding it proves nothing any more. */
+  shown: boolean;
 }
 
 export interface Answer {
@@ -51,8 +53,16 @@ export const failed = signal(false);
 export const today = (): string => dayOf(new Date());
 
 let worker: Worker | null = null;
+let last: Promise<unknown> = Promise.resolve();
 
+/** One after the other, because an answer goes on being weighed when its puzzle is closed. */
 function weigh(ask: Ask): Promise<Weighing | null> {
+  const turn = last.then(() => askWorker(ask));
+  last = turn;
+  return turn;
+}
+
+function askWorker(ask: Ask): Promise<Weighing | null> {
   worker ??= new Worker(new URL('../puzzles/worker.ts', import.meta.url), { type: 'module' });
   const w = worker;
   return new Promise((done) => {
@@ -119,7 +129,7 @@ export function showToday(): void {
 function open(p: Puzzle, kind: 'day' | 'more', day: string | null): boolean {
   const position = placeOf(p);
   if (!position) return false;
-  begin({ kind, title: kind === 'day' ? 'Puzzle of the day' : 'Find the best shot', position, best: p.best, tempting: p.tempting, room: p.room, puzzle: p, mistake: null, day, tries: 0 });
+  begin({ kind, title: kind === 'day' ? 'Puzzle of the day' : 'Find the best shot', position, best: p.best, tempting: p.tempting, room: p.room, puzzle: p, mistake: null, day, tries: 0, shown: false });
   return true;
 }
 
@@ -150,7 +160,7 @@ export function playOwn(): void {
     if (same) {
       begin({
         kind: 'own', title: 'Your own mistake', position: { setup: m.setup, me: m.me, log: m.log, at: m.at }, best: unpackChoice(m.best), tempting: unpackChoice(m.mine),
-        room: roomFor(m.loss), puzzle: null, mistake: m, day: null, tries: 0,
+        room: roomFor(m.loss), puzzle: null, mistake: m, day: null, tries: 0, shown: false,
       });
       return;
     }
@@ -174,22 +184,23 @@ function start(t: Task): void {
     tally: { points: [0, 0], winners: [0, 0, 0, 0], errors: [0, 0, 0, 0], metres: [0, 0, 0, 0], longest: 0 }, hintUsed: true,
   };
   let mine: Choice;
-  let verdict: Promise<Weighing | null>;
+  let verdict: Promise<Verdict | null>;
   const here = (): boolean => task.value !== null && play.value === p;
   const p: Play = new Play(new Session(save), namesOf(setup, me), theDirector(), {
     changed: () => {}, played: () => {},
     answered: (choice) => {
       mine = choice;
-      verdict = weigh({ position: t.position, mine: choice, best: t.best, tempting: t.tempting });
+      // Booked as soon as it is known: whoever closes the puzzle after seeing the point has answered.
+      verdict = weigh({ position: t.position, mine: choice, best: t.best, tempting: t.tempting }).then((w) => w && enter(t, w));
     },
     done: (won) => {
       weighing.value = true;
-      void verdict.then((w) => {
+      void verdict.then((v) => {
         weighing.value = false;
-        if (here()) close(w, mine, won);
+        if (here()) close(v, mine, won);
       });
     },
-  }, null, { title: t.title, about: aboutMe(rallyAt(t.position), me) });
+  }, null, { title: t.title, about: aboutMe(rallyAt(t.position), me, setup.conditions) });
   batch(() => {
     task.value = t;
     answer.value = null;
@@ -203,31 +214,45 @@ function start(t: Task): void {
   p.start();
 }
 
-/** The verdict. Only the first answer counts, and only for a puzzle of the set. */
-function close(w: Weighing | null, mine: Choice, won: boolean): void {
+type Verdict = Pick<Answer, 'mark' | 'weighed' | 'rating'>;
+
+/**
+ * Puts an answer in the book. For a puzzle of the set only the first one counts. A mistake of my own
+ * may take as many tries as I like, as long as I find it myself.
+ */
+async function enter(t: Task, weighed: Weighing): Promise<Verdict> {
+  const mark = markOf(weighed.loss, weighed.se, t.room);
+  const { puzzle, mistake } = t;
+  let rating: Answer['rating'] = null;
+  if (puzzle && t.tries === 0)
+    await change((b) => {
+      const next = answered(b, puzzle, mark, t.day);
+      rating = next.rating === b.rating ? null : { before: b.rating, after: next.rating };
+      return next;
+    });
+  else if (mistake && (t.tries === 0 || (mark === 'solved' && !t.shown))) await change((b) => tried(b, mistake.id, mark));
+  return { mark, weighed, rating };
+}
+
+function close(v: Verdict | null, mine: Choice, won: boolean): void {
   const t = task.value!;
   play.value?.stop();
-  if (!w) {
-    batch(() => {
-      play.value = null;
-      failed.value = true;
-    });
-    return;
-  }
-  const mark = markOf(w.loss, w.se, t.room);
-  const before = book.value.rating;
-  const { puzzle, mistake } = t;
-  if (t.tries === 0) {
-    if (puzzle) void change((b) => answered(b, puzzle, mark, t.day));
-    else if (mistake) void change((b) => tried(b, mistake.id, mark));
-  }
-  const after = book.value.rating;
   batch(() => {
-    task.value = { ...t, tries: t.tries + 1 };
-    answer.value = { mark, weighed: w, mine: packChoice(mine), won, rating: before === after ? null : { before, after } };
-    revealed.value = mark === 'solved';
     play.value = null;
+    if (!v) {
+      failed.value = true;
+      return;
+    }
+    task.value = { ...t, tries: t.tries + 1 };
+    answer.value = { ...v, mine: packChoice(mine), won };
+    revealed.value = v.mark === 'solved';
   });
+}
+
+/** Shows the right answer to somebody who gives up. */
+export function showMe(): void {
+  task.value = { ...task.value!, shown: true };
+  revealed.value = true;
 }
 
 /** The answer as it is drawn, with the usual run after it. */
