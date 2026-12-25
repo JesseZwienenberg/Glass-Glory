@@ -1,6 +1,7 @@
 import type { ComponentChildren } from 'preact';
+import { useState } from 'preact/hooks';
 import { change, isCalm, settings } from '../app/settings.ts';
-import { screen, settingsOpen, theDirector } from '../app/state.ts';
+import { giveUp, helpOpen, playTrial, saved, screen, settingsOpen, stuck, theDirector } from '../app/state.ts';
 import { unsaved } from '../app/store.ts';
 import { offlineReady } from '../app/update.ts';
 import { leaveMatch } from './Match.tsx';
@@ -20,6 +21,26 @@ const version = new Date(document.lastModified).toLocaleString('en-GB', { day: '
 
 const LEVELS: [string, number | null][] = [['Auto', null], ['Best', 2], ['Lighter', 1], ['Lightest', 0]];
 
+/** The explanation and the first match, for who wants them again. */
+function Learn() {
+  const [sure, setSure] = useState(false);
+  const busy = stuck.value !== null || (saved.value !== null && saved.value.save.state.score.winner === null);
+  const go = (): void => {
+    if (busy && !sure) {
+      setSure(true);
+      return;
+    }
+    settingsOpen.value = false;
+    void (stuck.value ? giveUp() : Promise.resolve()).then(playTrial);
+  };
+  return (
+    <div class="ways learn">
+      <button type="button" onClick={() => { settingsOpen.value = false; helpOpen.value = 'match'; }}>How it works</button>
+      <button type="button" onClick={go}>{sure ? 'Leave the running match behind?' : 'Play the trial evening'}</button>
+    </div>
+  );
+}
+
 export function Settings() {
   const s = settings.value;
   const close = (): void => {
@@ -29,6 +50,7 @@ export function Settings() {
     <div class="overlay" onClick={(e) => e.target === e.currentTarget && close()}>
       <div class="settings" role="dialog" aria-modal="true" aria-label="Settings">
         <header><h2>Settings</h2><button type="button" class="tool" aria-label="Close" onClick={close}><Close /></button></header>
+        {screen.value === 'home' && <Learn />}
         <Switch on={s.sound} set={(sound) => change({ sound })}>Sound</Switch>
         <Switch on={s.crowd} set={(crowd) => change({ crowd })}>Crowd</Switch>
         <Switch on={s.umpire} set={(umpire) => change({ umpire })}>Score call</Switch>

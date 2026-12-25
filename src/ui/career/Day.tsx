@@ -43,11 +43,11 @@ export function Day({ c }: { c: Career }) {
     );
   };
   return (
-    <Page top={<Top title={opponentOf(c)!.squad.name} sub={whenWords(c)} back={leaveCareer} label="Front page" />}
+    <Page top={<Top title={opponentOf(c)!.squad.name} sub={whenWords(c)} back={leaveCareer} label="Front page" help="day" />}
       base={!results[mine] ? <button type="button" class="play" onClick={playMine}>{live && live.state.score.winner !== null ? 'Back to the analysis' : live ? 'Go on with your match' : 'Play your match'}</button>
         : all ? <button type="button" class="play" disabled={busy.value} onClick={() => void endDay()}>{busy.value ? 'The other courts are finishing' : 'To the bar'}</button> : undefined}>
       <p class="tally" role="status"><strong>{won}–{played.length - won}</strong><span>{all ? (won >= 2 ? 'The day is ours' : 'The day is theirs') : played.length ? 'in matches so far' : 'Three matches, two make a day'}</span></p>
-      {results[mine] && !all && <Hint id="bench">From the bench you see the points that matter, and once or twice they look at you for help.</Hint>}
+      {results[mine] && !all && <Hint id="bench" />}
       {card(mine)}
       {mates.map(card)}
     </Page>

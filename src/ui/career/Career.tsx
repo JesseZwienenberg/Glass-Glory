@@ -8,6 +8,7 @@ import { LineUp } from './LineUp.tsx';
 import { Read } from './Read.tsx';
 import { Special, showing } from './Special.tsx';
 import { League, Me, Team } from './tabs.tsx';
+import { Trial } from './Trial.tsx';
 import { Week } from './Week.tsx';
 
 export function CareerScreen() {
@@ -15,6 +16,7 @@ export function CareerScreen() {
   if (!c) return null;
   const page = c.desk?.page;
   if (page) return <Read page={page} key={`read${c.calendar.count}${page.kind}`} />;
+  if (c.trial) return <Trial c={c} key="trial" />;
   // A new screen starts at the top, not where the last one was scrolled to.
   switch (c.phase) {
     case 'week':
