@@ -147,7 +147,6 @@ export function bodiesAfter(r: Rally, ch: Choice): Body[] {
   const team = teamOf(h);
   const c = r.contacts[ch.contact]!;
   const spec = SHOT_SPECS[ch.shot];
-  const read = seats[h]!.skills.read[spec.id]!;
   return r.bodies.map((from, i) => {
     const b = { ...from };
     const legs = seats[i]!.legs;
@@ -155,7 +154,7 @@ export function bodiesAfter(r: Rally, ch: Choice): Body[] {
     else if (ch.shot !== 'serve') standAt(b, legs, c);
     if (i === h) b.delay = recoverDelay(spec, c);
     else if (i === partnerOf(h)) b.delay = followDelay(b, chemistry[team]);
-    else b.delay = readDelay(b, legs, read);
+    else b.delay = readDelay(r.ctx, i, b, h, spec);
     return b;
   });
 }

@@ -208,6 +208,9 @@ export function estimate(r: Rally, ch: Choice): number {
 
 const shotNoise = new Float64Array(SHOTS.length);
 
+/** No ball that lands in is worth more than this to the AI, not even one that nobody can reach. */
+const BEST_CASE = 0.78;
+
 const TOP = 3;
 const topValue = new Float64Array(TOP);
 const topNoise = new Float64Array(TOP);
@@ -216,7 +219,7 @@ const topShot: ShotSpec[] = [SHOT_SPECS.ground, SHOT_SPECS.ground, SHOT_SPECS.gr
 const topX = new Float64Array(TOP);
 const topY = new Float64Array(TOP);
 
-/** How a team's plan for the match changes the appeal of an option. */
+/** How a team's plan for the match changes the appeal of the option in `reply`. */
 function tacticBonus(ctx: PointContext, team: 0 | 1, spec: ShotSpec, tx: number, contactDepth: number): number {
   const shot = spec.name;
   switch (ctx.tactic[team]) {
@@ -226,13 +229,11 @@ function tacticBonus(ctx: PointContext, team: 0 | 1, spec: ShotSpec, tx: number,
       return contactDepth > 5.5 && (shot === 'lob' || shot === 'chiquita') ? 0.03 : 0;
     case 'lobFirst':
       return shot === 'lob' ? 0.09 : 0;
-    case 'targetOne': {
-      const i = ctx.target[team];
-      if (i < 0) return 0;
-      return ctx.seats[i]!.homeX * tx > 0 && Math.abs(tx) > 1 ? 0.03 : 0;
-    }
+    case 'targetOne':
+      // Not a side of the court but a person: the ball they will have to answer themselves.
+      return reply.who === ctx.target[team] ? 0.03 : 0;
     case 'playMiddle':
-      return Math.abs(tx) < 1.3 ? 0.045 : 0;
+      return Math.abs(tx) < 1.3 ? 0.03 : 0;
     case 'slowDown':
       return shot === 'lob' || shot === 'block' || shot === 'bandeja' || shot === 'chiquita' ? 0.05 : -0.02;
     case 'protectPartner':
@@ -293,12 +294,15 @@ export function decide(r: Rally, out: Choice, habit: Habit | null = null): Choic
         const tx = targets[i]![0] * facing(team);
         const ty = targets[i]![1] * facing(team);
         estimateIn(c, tx, ty, flightTime(c, spec, base, pace, tx, ty), spread);
-        const own =
+        let own =
           taste +
           noise * 0.45 * rng.tri() +
-          memory.zones[zoneOf(team, tx, lob)]! +
-          execution * tacticBonus(ctx, team, spec, tx, depth);
-        const v = judge(ctx, seat, team, c, spec, k as ContactKind, tx, ty) + own;
+          memory.zones[zoneOf(team, tx, lob)]!;
+        // Even a perfect answer to this ball would not make up for the chance to miss it.
+        if (arc.inChance * BEST_CASE + own <= topValue[TOP - 1]!) continue;
+        const worth = judge(ctx, seat, team, c, spec, k as ContactKind, tx, ty);
+        own += execution * tacticBonus(ctx, team, spec, tx, depth);
+        const v = worth + own;
         if (v <= topValue[TOP - 1]!) continue;
         let at = TOP - 1;
         while (at > 0 && v > topValue[at - 1]!) {

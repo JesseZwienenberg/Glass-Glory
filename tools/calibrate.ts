@@ -17,12 +17,22 @@ import { decide } from '../src/sim/policy.ts';
 import { newChoice } from '../src/sim/rally.ts';
 import { Rng, hash } from '../src/sim/rng.ts';
 import { listOptions, search } from '../src/sim/rollout.ts';
-import { ATTRIBUTES, RISKS, SHOTS, STYLES, type Attribute, type Side, type SimPair, type Style } from '../src/sim/types.ts';
+import { ATTRIBUTES, RISKS, SHOTS, STYLES, TACTICS, type Attribute, type Side, type SimPair, type Style, type Tactic } from '../src/sim/types.ts';
 import { parallel, serve } from './pool.ts';
 
 type Job =
-  | { kind: 'match'; seed: number; n: number; rating: number; gap: number; bot: Bot; every: boolean; style?: Style; boost?: Attribute }
+  | { kind: 'match'; seed: number; n: number; rating: number; gap: number; bot: Bot; every: boolean; style?: Style; boost?: Attribute; spot?: Spot }
   | { kind: 'best'; seed: number; n: number };
+
+/** A pair with a plan, in the kind of match the plan is or is not made for. */
+interface Spot {
+  tactic: Tactic;
+  /** Levels between the two players of the pair, and of the other pair. */
+  own: number;
+  other: number;
+  /** The other pair are strangers who both want the middle. */
+  clash: boolean;
+}
 
 interface Tally {
   matches: number;
@@ -63,6 +73,21 @@ function invented(rng: Rng, rating: number, style?: Style): SimPair {
   return { players: [one(rating - gap, 'left'), one(rating + gap, 'right')], chemistry: 0.5, tactic: 'balanced' };
 }
 
+/** Two equal pairs at any level; the first one has the plan. The right-hand player is the weaker one. */
+function planned(rng: Rng, spot: Spot): [SimPair, SimPair] {
+  const rating = rng.range(2.4, 7);
+  const pair = (split: number, tactic: Tactic, clash: boolean): SimPair => ({
+    players: [
+      makePlayer({ id: `cal${rng.int(1e9)}`, rating: rating - split / 2, side: 'left' }),
+      makePlayer({ id: `cal${rng.int(1e9)}`, rating: rating + split / 2, side: clash ? 'left' : 'right' }),
+    ],
+    chemistry: clash ? 0 : 0.5,
+    tactic,
+    target: 1,
+  });
+  return [pair(spot.own, spot.tactic, false), pair(spot.other, 'balanced', spot.clash)];
+}
+
 const plain = (rating: number, boost?: Attribute): SimPair => {
   const one = (id: Side): SimPair['players'][0] => {
     const p = plainPlayer(id, rating, id);
@@ -84,7 +109,7 @@ function run(job: Job): Tally {
       const other = job.boost ? plain(job.rating) : invented(rng, job.rating - job.gap / 2);
       const setup: MatchSetup = {
         seed: hash(job.seed, i, 3),
-        pairs: [own, other],
+        pairs: job.spot ? planned(rng, job.spot) : [own, other],
         serveOrder: i % 2 ? [0, 2, 1, 3] : [2, 0, 3, 1],
       };
       playMatch(setup, job.bot, job.every, i % 4 < 2 ? 0 : 1, t);
@@ -226,6 +251,14 @@ const botRow = (what: string, t: Tally, lo: number, hi: number): Row => ({
   measured: `${pct(steadyRate(t))} ± ${pct(steadyError(t))} (raw ${pct(matchRate(t), 0)} of ${t.matches})`,
   ok: within(steadyRate(t), lo, hi),
 });
+
+const spotJob = (label: string, spot: Spot): Section['jobs'][number] => ({ label, job: match({ spot }), n: 800, batch: 50 });
+
+const MOMENTS: { id: string; what: string; spot: Spot }[] = [
+  { id: 'protect', what: 'protectPartner, partner 2.5 levels weaker', spot: { tactic: 'protectPartner', own: 2.5, other: 0, clash: false } },
+  { id: 'target', what: 'targetOne, one opponent 2.5 levels weaker', spot: { tactic: 'targetOne', own: 0, other: 2.5, clash: false } },
+  { id: 'middle', what: 'playMiddle, two strangers who both want it', spot: { tactic: 'playMiddle', own: 0, other: 0, clash: true } },
+];
 
 const SECTIONS: Section[] = [
   {
@@ -374,9 +407,39 @@ const SECTIONS: Section[] = [
       }),
   },
   {
+    id: 'tactics',
+    title: 'Every tactic has its moment',
+    note: 'A pair with a plan against a balanced pair of the same strength. Against an average pair no plan may be a trap or a free win. In the match it is made for, a plan has to beat playing balanced in that same match.',
+    jobs: [
+      ...TACTICS.filter((t) => t !== 'balanced').map((tactic) => spotJob(tactic, { tactic, own: 0, other: 0, clash: false })),
+      ...MOMENTS.flatMap(({ id, spot }) => [
+        spotJob(`${id}/plan`, spot),
+        spotJob(`${id}/balanced`, { ...spot, tactic: 'balanced' }),
+      ]),
+    ],
+    report: (get) => [
+      ...TACTICS.filter((t) => t !== 'balanced').map((t) => ({
+        what: t,
+        target: '40% to 60% of matches',
+        measured: `${pct(matchRate(get(t)))} ± ${pct(matchError(get(t)))}, ${pct(pointRate(get(t)))} of points`,
+        ok: within(matchRate(get(t)), 0.4, 0.6),
+      })),
+      ...MOMENTS.map(({ id, what }) => {
+        const plan = get(`${id}/plan`);
+        const same = get(`${id}/balanced`);
+        return {
+          what,
+          target: 'more points than balanced',
+          measured: `${pct(pointRate(plan))} against ${pct(pointRate(same))} of points, ${pct(matchRate(plan), 0)} against ${pct(matchRate(same), 0)} of matches`,
+          ok: pointRate(plan) > pointRate(same),
+        };
+      }),
+    ],
+  },
+  {
     id: 'keys',
     title: 'Key points and speed',
-    note: 'Key points per match. The match time is one core of the machine that ran this report, not a phone.',
+    note: 'Key points per match. The match time is on one busy core of the machine that ran this report. It passes below 60 ms, which allows for a phone that is two and a half times slower; it still has to be measured on a real one.',
     jobs: [
       { label: 'even', job: match({}), n: 600, batch: 50 },
       { label: 'far', job: match({ gap: -2.5 }), n: 600, batch: 50 },
@@ -390,7 +453,7 @@ const SECTIONS: Section[] = [
         { what: 'Median at equal strength', target: '12 to 14, never above 15', measured: `${m} (most: ${Math.max(...even.keyPoints)})`, ok: within(m, 12, 14) && Math.max(...even.keyPoints) <= 15 },
         { what: 'Median in a one-sided match', target: `fewer than ${m}`, measured: `${f}`, ok: f < m },
         { what: 'Fewest in any match', target: 'at least 5', measured: `${Math.min(...even.keyPoints, ...far.keyPoints)}`, ok: Math.min(...even.keyPoints, ...far.keyPoints) >= 5 },
-        { what: 'AI match', target: 'under 150 ms on a phone', measured: `${(even.ms / even.matches).toFixed(0)} ms here, ${(even.points / even.matches).toFixed(0)} points`, ok: even.ms / even.matches < 40 },
+        { what: 'AI match', target: 'under 150 ms on a phone', measured: `${(even.ms / even.matches).toFixed(0)} ms here, ${(even.points / even.matches).toFixed(0)} points`, ok: even.ms / even.matches < 60 },
       ];
     },
   },

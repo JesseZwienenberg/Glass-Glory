@@ -38,13 +38,13 @@ export const reply = {
 };
 
 /** When the ball is looked at between its first and second bounce, as a share of that time. */
-const MOMENTS = [0.22, 0.48, 0.74, 0.93] as const;
-const bx = new Float64Array(4);
-const by = new Float64Array(4);
-const bz = new Float64Array(4);
-const bt = new Float64Array(4);
-const bs = new Float64Array(4);
-const bk = new Uint8Array(4);
+const MOMENTS = [0.35, 0.62, 0.9] as const;
+const bx = new Float64Array(3);
+const by = new Float64Array(3);
+const bz = new Float64Array(3);
+const bt = new Float64Array(3);
+const bs = new Float64Array(3);
+const bk = new Uint8Array(3);
 
 function offer(kind: ContactKind, who: number, slack: number, x: number, depth: number, z: number, speed: number, room: number, since: number): void {
   const half = halfVolleyOf(since);
@@ -96,7 +96,7 @@ export function foreseeReply(
   const ud = vd * keep;
   const uz = e * down;
   const hop = (2 * uz) / G;
-  for (let j = 0; j < 4; j++) {
+  for (let j = 0; j < 3; j++) {
     const s = hop * MOMENTS[j]!;
     let d = depth + ud * s;
     let x = tx + ux * s;
@@ -156,7 +156,7 @@ export function foreseeReply(
       const rise = vz - G * dropT;
       if (slack > 0) offer(Kind.Overhead, i, slack, x, dropD, 2.5, Math.sqrt(flat * flat * 0.9 + rise * rise), 1, 1);
     }
-    for (let j = 0; j < 4; j++) {
+    for (let j = 0; j < 3; j++) {
       const z = bz[j]!;
       const d = by[j]!;
       if (z > MAX_HEIGHT || z < 0.1 || d < 0.25) continue;

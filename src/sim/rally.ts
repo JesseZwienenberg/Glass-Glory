@@ -98,8 +98,15 @@ export function advance(b: Body, legs: Legs, time: number): void {
   b.delay = Math.max(0, b.delay - time);
 }
 
-/** Seconds before an opponent can react. A smash is hard to read; a high lob gives everybody time. */
-export const readDelay = (b: Body, legs: Legs, read: number): number => Math.max(b.delay, legs.reaction * read);
+/**
+ * Seconds before player `i` can react to a shot by `hitter`. A smash is hard to read; a high lob
+ * gives everybody time. A pair that sends every ball to one opponent knows whose answer to watch.
+ */
+export function readDelay(ctx: PointContext, i: number, b: Body, hitter: number, spec: ShotSpec): number {
+  const seat = ctx.seats[i]!;
+  const watched = ctx.target[teamOf(i)] === hitter ? 0.92 : 1;
+  return Math.max(b.delay, seat.legs.reaction * ctx.seats[hitter]!.skills.read[spec.id]! * watched);
+}
 /** Seconds before the hitter can move again. */
 export const recoverDelay = (spec: ShotSpec, c: Contact): number => spec.recovery + 0.22 * c.rush;
 /** Seconds before the partner moves along. Pairs who know each other need less. */
@@ -391,10 +398,9 @@ export class Rally {
     const a = team * 2;
     const b = a + 1;
     const serve = ch.shot === 'serve';
-    const read = seats[this.hitter]!.skills.read[SHOT_SPECS[ch.shot].id]!;
     for (const i of [a, b]) {
       const body = bodies[i]!;
-      body.delay = readDelay(body, seats[i]!.legs, read);
+      body.delay = readDelay(ctx, i, body, this.hitter, SHOT_SPECS[ch.shot]);
     }
 
     if (flight.end === End.Out) {
