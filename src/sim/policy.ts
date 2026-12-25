@@ -1,5 +1,5 @@
 import { zoneOf, type PointContext, type Seat } from './context.ts';
-import { Contact, KINDS, Kind, MAX_HEIGHT, STRETCH, type ContactKind } from './contact.ts';
+import { Contact, HURRY, KINDS, Kind, MAX_HEIGHT, STRETCH, type ContactKind } from './contact.ts';
 import { HALF_LENGTH, HALF_WIDTH, facing, netHeight, partnerOf, teamOf } from './court.ts';
 import { bodyAt, timeToReach, type Body, type Spot } from './movement.ts';
 import { WEIGHTS } from './policyWeights.ts';
@@ -110,7 +110,7 @@ export function estimateIn(c: Contact, tx: number, ty: number, time: number, s: 
   return arc.inChance;
 }
 
-const spare = (slack: number): number => (slack <= 0 ? 0 : slack / (slack + 0.22));
+const spare = (slack: number): number => (slack <= 0 ? 0 : slack / (slack + HURRY));
 
 /**
  * Judges the arc in `arc`: who can reach it, how, and how good that ball is for them.

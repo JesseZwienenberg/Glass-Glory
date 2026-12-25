@@ -85,7 +85,13 @@ export class Contact {
   }
 }
 
-const spare = (slack: number): number => slack / (slack + 0.22);
+/**
+ * How much time a player needs to feel comfortable, in seconds. A ball reached with this much to
+ * spare is still a hurried one, so being in the right place early pays off in every shot.
+ */
+export const HURRY = 0.34;
+
+const spare = (slack: number): number => slack / (slack + HURRY);
 
 /** How well a ball at this height can be hit, for each way of taking it. */
 function heightScore(kind: ContactKind, z: number): number {

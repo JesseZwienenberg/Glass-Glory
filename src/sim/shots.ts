@@ -1,5 +1,5 @@
 import { HALF_LENGTH, HALF_WIDTH, facing, netHeight } from './court.ts';
-import { Kind, type Contact } from './contact.ts';
+import { HURRY, Kind, type Contact } from './contact.ts';
 import { freeFlight, type Launch, type Physics } from './physics.ts';
 import { SHOTS, type Attribute, type Attributes, type Risk, type Shot, type SimPlayer } from './types.ts';
 
@@ -103,9 +103,9 @@ export const RISK_SPECS: Record<Risk, RiskSpec> = {
 };
 
 /** Standard deviation of one stroke at skill 50 on a comfortable ball. */
-const SPEED_SIGMA = 0.0465;
-const LIFT_SIGMA = 1.8 * DEG;
-const AIM_SIGMA = 3.25 * DEG;
+const SPEED_SIGMA = 0.041;
+const LIFT_SIGMA = 1.6 * DEG;
+const AIM_SIGMA = 2.9 * DEG;
 const SPIN_SIGMA = 0.12;
 /**
  * How quickly spread shrinks per point of each attribute: the dials for what training is worth.
@@ -182,7 +182,7 @@ export function gauge(p: SimPlayer, c: Contact): Contact {
   c.rush = 0;
   if (c.kind === Kind.Serve) return c;
   const a = p.attributes;
-  c.rush = Math.exp(-c.slack / 0.22);
+  c.rush = Math.exp(-c.slack / HURRY);
   let m = 1 + 1.7 * c.rush;
   const over = c.speed - 9;
   if (over > 0) c.paceTrouble = c.kind === Kind.Volley ? 0.024 * over * (1.2 - 0.004 * a.net) : 0.032 * over * (1.35 - 0.007 * a.ground);

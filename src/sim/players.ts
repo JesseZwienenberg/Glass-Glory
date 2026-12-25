@@ -143,8 +143,8 @@ export function mindOf(p: SimPlayer): Mind {
   taste.smash = (taste.smash ?? 0) + 0.07 * raw;
   taste.kick = (taste.kick ?? 0) + 0.05 * raw;
   return {
-    noise: 0.14 + 0.12 * raw,
-    sight: 0.7 - 0.25 * raw,
+    noise: 0.165 + 0.125 * raw,
+    sight: 0.65 - 0.25 * raw,
     taste,
     bold: spec.bold + 0.015 * raw,
     rush: Math.max(-0.04, spec.rush + 0.05 * raw),
