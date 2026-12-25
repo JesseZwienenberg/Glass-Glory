@@ -11,7 +11,7 @@ import { legalShots } from '../sim/shots.ts';
 import type { Shot } from '../sim/types.ts';
 import type { ContactKind } from '../sim/contact.ts';
 import { clampTarget, plainChoice, powerOf, withPower, withSpot } from '../match/options.ts';
-import { blurOf, lightOf, newField, newLight, openOptions, theirReach } from '../match/read.ts';
+import { blurOf, lightOf, newField, newLight, openOptions, theirReach, type Field } from '../match/read.ts';
 import { rewind } from '../match/session.ts';
 import { rallyAt } from './position.ts';
 import { markOf, roomFor, type Position } from './types.ts';
@@ -37,7 +37,7 @@ export interface Found {
   tempting: Choice;
   /** What it gives away. */
   cost: number;
-  /** Share of players around this level who find it by themselves. */
+  /** How well players around this level do by themselves, from 0 to 1. Almost right counts for a part. */
   found: number;
 }
 
@@ -141,6 +141,7 @@ export function study(p: Position): Found | null {
   if (lead(answer, fresh(plain.choice)).mean < CLEAR) return null;
 
   const room = roomFor(ahead.mean);
+  if (lightIsEnough(p, r, plain.choice, answer, hash(seed, 99), room)) return null;
   if (!forgiving(r, answer, hash(seed, 99), room)) return null;
   const crowd = ask(p, r, seed, answer, room);
   if (!crowd) return null;
@@ -161,6 +162,27 @@ function forgiving(r: Rally, answer: Try, seed: number, room: number): boolean {
   return near.filter((m) => m === 'solved').length >= 4 && near.filter((m) => m === 'missed').length <= 1;
 }
 
+/** Where the light on the floor is brightest for this choice, as I see it on my screen. */
+function brightest(p: Position, r: Rally, c: Choice, fields: readonly [Field, Field]): { x: number; y: number } | null {
+  const blur = blurOf(r.ctx.seats[p.me]!.player.attributes.anticipation);
+  return lightOf(...theirReach(r, c, fields), blur, facing(teamOf(r.hitter)), newLight()).spot;
+}
+
+/**
+ * Does it take no more than dragging the shot that the screen starts with onto the light? Then the
+ * screen gives the answer away. Tried with a steady thumb and with an unsteady one.
+ */
+function lightIsEnough(p: Position, r: Rally, plain: Choice, answer: Try, seed: number, room: number): boolean {
+  const spot = brightest(p, r, plain, [newField(), newField()]);
+  if (!spot) return false;
+  const solves = ([dx, dy]: readonly [number, number]): boolean => {
+    const [tx, ty] = clampTarget(r, plain.shot, spot.x + dx, spot.y + dy);
+    const { mean, se } = lead(answer, new Try(withSpot(r, withPower({ ...plain, tx, ty }, powerOf(plain)))).run(r, seed, 400));
+    return markOf(mean, se, room) === 'solved';
+  };
+  return solves([0, 0]) || ([[0.5, 0], [-0.5, 0], [0, 0.5], [0, -0.5]] as const).filter(solves).length > 1;
+}
+
 /** How many people get an invented crowd of puzzlers. */
 const CROWD = 32;
 
@@ -170,9 +192,7 @@ const CROWD = 32;
  */
 function ask(p: Position, r: Rally, seed: number, answer: Try, room: number): { tempting: Choice; found: number } | null {
   const here = rewind(p.setup, p.me, p.log, p.at).rally;
-  const dir = facing(teamOf(r.hitter));
   const rng = new Rng(hash(seed, 8));
-  const blur = blurOf(r.ctx.seats[p.me]!.player.attributes.anticipation);
   const plain = plainChoice(r);
   const fields = [newField(), newField()] as const;
   const wrong: Try[] = [];
@@ -180,12 +200,14 @@ function ask(p: Position, r: Rally, seed: number, answer: Try, room: number): { 
   for (let k = 0; k < CROWD; k++) {
     here.seed = hash(seed, k, 8);
     const c = rng.next() < 0.3 ? { ...plain } : { ...decide(here, newChoice()) };
-    const spot = rng.next() < 0.6 ? lightOf(...theirReach(r, c, fields), blur, dir, newLight()).spot : null;
+    const spot = rng.next() < 0.6 ? brightest(p, r, c, fields) : null;
     const [tx, ty] = clampTarget(r, c.shot, (spot?.x ?? c.tx) + 0.7 * rng.gauss(), (spot?.y ?? c.ty) + 0.7 * rng.gauss());
     const t = new Try(withSpot(r, withPower({ ...c, tx, ty }, powerOf(c)))).run(r, hash(seed, 99), 140);
     const { mean, se } = lead(answer, t);
-    if (markOf(mean, se, room) === 'solved') found++;
-    else if (mean >= CLEAR && !sameIdea(t.choice, answer.choice)) wrong.push(t);
+    const mark = markOf(mean, se, room);
+    const half = sameJob(t.choice, answer.choice) || samePlace(t.choice, answer.choice);
+    found += mark === 'solved' ? 1 : mark === 'close' ? 0.5 : half ? 0.2 : 0;
+    if (mark !== 'solved' && mean >= CLEAR && !sameIdea(t.choice, answer.choice)) wrong.push(t);
   }
   if (!wrong.length) return null;
   // The mistake that most of them have in common, in its most popular form.

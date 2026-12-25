@@ -60,21 +60,20 @@ export function explain(j: Judgement, n: Names, r: Rally): string {
   const team = teamOf(n.me);
   const a = j.mine;
   const b = j.best;
-  const first = team === 0 ? 2 : 0;
   if (j.label === 'Brilliant') return `Not the obvious ball, and the right one. The plain shot wins this point far less often.`;
-  if (j.label === 'Best') return praise(a, n, first);
+  if (j.label === 'Best') return praise(a, n);
   if (j.label === 'Good') return `Fine. ${cap(inline(b.choice, team, n))}, is about as good.`;
 
   const sameShot = a.choice.shot === b.choice.shot && a.choice.contact === b.choice.contact;
-  const near = Math.hypot(a.choice.tx - b.choice.tx, a.choice.ty - b.choice.ty) < 1.3;
+  const apart = Math.hypot(a.choice.tx - b.choice.tx, a.choice.ty - b.choice.ty);
+  const near = apart < 1.3;
+  const flaw = flawOf(a, b, j.loss, n);
   const better = `Better: ${inline(b.choice, team, n)}.`;
-  const miss = a.after.miss - b.after.miss;
-  const who = a.after.next[0] >= a.after.next[1] ? first : first + 1;
-  const name = n.names[who]!;
-  const share = Math.max(a.after.next[0], a.after.next[1]) / Math.max(0.01, a.after.next[0] + a.after.next[1]);
-
+  const lob = SHOT_SPECS[a.choice.shot].apex > 0;
   const more = powerOf(b.choice) - powerOf(a.choice);
   if (sameShot && near && Math.abs(more) < 0.2) {
+    // Half a metre is a lot when somebody stands next to it.
+    if (flaw && apart > 0.4) return `The ${lower(a.choice)} was right, but ${flaw.text}. ${spotOf(a.choice, b.choice, team, n)}`;
     const mine = lineOf(a.choice);
     const best = lineOf(b.choice);
     if (mine !== best) {
@@ -86,38 +85,95 @@ export function explain(j: Judgement, n: Names, r: Rally): string {
     }
     return `The ${lower(a.choice)} was right, the place you went to left too much open.`;
   }
+
   if (sameShot && near) {
-    const lob = SHOT_SPECS[a.choice.shot].apex > 0;
-    if (more > 0) return `Right shot, too careful. ${lob ? 'Lower' : 'Harder'} gives them less time, and you had the ball for it.`;
-    return miss > 0.02
-      ? `Right shot, too much power. It misses ${pct(a.after.miss)} of the time, ${lob ? 'higher' : 'softer'} only ${pct(b.after.miss)}.`
-      : `Right shot, too much power. ${lob ? 'Higher' : 'Softer'} gives you the time to get into place.`;
+    const verdict = `Right shot, too ${more > 0 ? 'careful' : 'much power'}. `;
+    const other = more > 0 ? (lob ? 'lower' : 'harder') : lob ? 'higher' : 'softer';
+    if (flaw?.kind === 'miss') return `${verdict}It misses ${pct(a.after.miss)} of the time, ${other} only ${pct(b.after.miss)}.`;
+    if (flaw) return `${verdict}${cap(flaw.text)}.`;
+    return `${verdict}${cap(other)} gives ${more > 0 ? 'them less time, and you had the ball for it' : 'you the time to get into place'}.`;
   }
 
   const intro = sameShot ? `Your ${lower(a.choice)} was fine, but the target was not: ` : '';
-  const end = sameShot ? ` ${cap(place(b.choice, team, n))} was the spot.` : ` ${better}`;
-  const say = (s: string): string => (intro ? intro + s : cap(s)) + end;
+  // The same shot can be there earlier and later, so then it says when.
+  const when = a.choice.contact !== b.choice.contact && b.choice.contact > 1 ? `, ${WAYS[b.choice.contact]}` : '';
+  const end = sameShot ? ` ${spotOf(a.choice, b.choice, team, n)}` : ` Better${when}: ${inline(b.choice, team, n)}.`;
+  const say = (s: string): string => `${intro ? intro + s : cap(s)}.${end}`;
 
-  if (miss > 0.09) return say(`${intro ? 'from there it' : `this ${lower(a.choice)}`} misses ${pct(a.after.miss)} of the time.`);
-  if (a.after.overhead - b.after.overhead > 0.18) {
-    const smash = traitsOf(ctx, team, who).find((t) => t.strong && (t.attribute === 'smash' || t.attribute === 'overhead'));
-    const weak = a.choice.shot === 'lob' && Math.abs(a.choice.ty) < 7.4;
-    if (smash) return say(`${name}'s ${smash.attribute === 'smash' ? 'smash' : 'overhead'} is their best shot and you fed it.`);
-    return say(weak ? `the lob was too short, and ${name} gets it above the head.` : `${name} gets it above the head.`);
+  if (flaw?.kind === 'miss') return say(`${intro ? 'from there it' : `this ${lower(a.choice)}`} misses ${pct(a.after.miss)} of the time`);
+  if (flaw?.kind === 'overhead') {
+    const { seat, name } = answerer(a, n);
+    const smash = name && traitsOf(ctx, team, seat).find((t) => t.strong && (t.attribute === 'smash' || t.attribute === 'overhead'));
+    if (smash) return say(`${name}'s ${smash.attribute === 'smash' ? 'smash' : 'overhead'} is their best shot and you fed it`);
+    if (a.choice.shot === 'lob' && Math.abs(a.choice.ty) < 7.4) return say(`the lob was too short, and ${flaw.text}`);
   }
-  if (a.after.volley - b.after.volley > 0.15) return say(`${name} is at the net and takes it out of the air.`);
+  if (flaw) return say(flaw.text);
   if (a.choice.contact !== b.choice.contact) {
-    return b.choice.contact === 3
-      ? `You hurried. Off the glass this ball gives you more time. ${better}`
+    const later = r.contacts[b.choice.contact]!.t > r.contacts[a.choice.contact]!.t;
+    return later
+      ? `You hurried. ${cap(WAYS[b.choice.contact]!)} this ball gives you more time. ${better}`
       : `You waited too long. Taken ${WAYS[b.choice.contact]}, it puts them in trouble. ${better}`;
   }
-  if (share > 0.68 && a.after.comfort - b.after.comfort > 0.06) return say(`it lands in ${name}'s hands with time to spare.`);
-  if (a.after.comfort - b.after.comfort > 0.06) return say('they have all the time they need for the answer.');
-  if (b.after.winner - a.after.winner > 0.08) return say('it lets them stay in the point.');
-  if (lineOf(a.choice) !== lineOf(b.choice) && lineOf(b.choice) === 'net') return say('it leaves the net to them.');
+  if (a.after.comfort - b.after.comfort > 0.06) {
+    const { name } = answerer(a, n);
+    return say(name ? `it lands in ${name}'s hands with time to spare` : 'they have all the time they need for the answer');
+  }
+  if (lineOf(a.choice) !== lineOf(b.choice) && lineOf(b.choice) === 'net') return say('it leaves the net to them');
   // It costs a little time, so it only explains what nothing else does.
-  if (foresee(r, a.choice) === 'expected' && foresee(r, b.choice) !== 'expected') return say('they were waiting for it there, because you play it a lot.');
-  return say('it asks them nothing difficult.');
+  if (foresee(r, a.choice) === 'expected' && foresee(r, b.choice) !== 'expected') return say('they were waiting for it there, because you play it a lot');
+  return say('it asks them nothing difficult');
+}
+
+/** Who plays most of the answers to this ball. No name when they share them. */
+export function answerer(w: Weighed, n: Names): { seat: number; name: string | null } {
+  const first = teamOf(n.me) === 0 ? 2 : 0;
+  const [left, right] = w.after.next;
+  const seat = left >= right ? first : first + 1;
+  return { seat, name: Math.max(left, right) > 0.65 * (left + right) ? n.names[seat]! : null };
+}
+
+export interface Flaw {
+  kind: 'miss' | 'overhead' | 'volley' | 'reach';
+  text: string;
+}
+
+/**
+ * What goes wrong with ball `a` that goes right with ball `b`, or null when no single thing does. Something
+ * that happens in so many more points out of a hundred can cost at most that many, so it is only the
+ * reason when that covers half of the loss.
+ */
+export function flawOf(a: Weighed, b: Weighed, loss: number, n: Names): Flaw | null {
+  const covers = (more: number): boolean => more > 0.02 && more >= loss / 2;
+  const x = a.after;
+  const y = b.after;
+  // A ball that misses would have been worth what the good one is worth when it goes in.
+  if (covers(((x.miss - y.miss) * b.value) / Math.max(0.01, 1 - y.miss))) return { kind: 'miss', text: `it misses ${pct(x.miss)} of the time` };
+  const who = answerer(a, n).name ?? 'one of them';
+  const over = x.overhead > 0.1 && covers(x.overhead - y.overhead);
+  const volley = x.volley > 0.1 && covers(x.volley - y.volley);
+  if (over && x.overhead > 0.5) return { kind: 'overhead', text: `${who} gets it above the head` };
+  if (volley && x.volley > 0.5) return { kind: 'volley', text: `${who} is at the net and takes it out of the air` };
+  if (covers(y.winner - x.winner)) {
+    const [mine, best] = [x, y].map((w) => w.next[0] + w.next[1]) as [number, number];
+    const often = mine > 0.975 ? 'almost every time' : `${pct(mine)} of the time`;
+    return { kind: 'reach', text: `they reach it ${often}, ${best < 0.025 ? 'and the better one almost never' : `the better one only ${pct(best)}`}` };
+  }
+  if (over) return { kind: 'reach', text: `${who} gets it above the head ${pct(x.overhead)} of the time` };
+  if (volley) return { kind: 'reach', text: `${who} takes it out of the air ${pct(x.volley)} of the time` };
+  return null;
+}
+
+/** Where the same shot should have gone, seen from where it went. */
+function spotOf(mine: Choice, best: Choice, team: number, n: Names): string {
+  const more = powerOf(best) - powerOf(mine);
+  const lob = SHOT_SPECS[best.shot].apex > 0;
+  const force = Math.abs(more) < 0.35 ? '' : more > 0 ? (lob ? 'lower' : 'harder') : lob ? 'higher' : 'softer';
+  if (sideOf(mine, team, n) !== sideOf(best, team, n)) return `${cap(place(best, team, n))}${force && `, and ${force},`} was the spot.`;
+  const deep = Math.abs(best.ty) - Math.abs(mine.ty);
+  const wide = Math.abs(best.tx) - Math.abs(mine.tx);
+  const move = Math.abs(deep) >= Math.abs(wide) || sideOf(best, team, n) === 'through the middle'
+    ? (deep > 0 ? 'deeper' : 'shorter') : wide > 0 ? 'closer to the side' : 'more to the middle';
+  return `${cap(move)}${force && ` and ${force}`} was better.`;
 }
 
 function place(c: Choice, team: number, n: Names): string {
@@ -126,13 +182,13 @@ function place(c: Choice, team: number, n: Names): string {
   return d ? `${d} ${side}` : side.replace(/^on /, '');
 }
 
-function praise(a: Weighed, n: Names, first: number): string {
+function praise(a: Weighed, n: Names): string {
   const { after, choice } = a;
   const shot = lower(choice);
   if (after.winner > 0.3) return `Nobody gets this ${shot} back ${pct(after.winner)} of the time.`;
   if (choice.shot === 'serve') return 'A good way to start the point.';
   if (SHOT_SPECS[choice.shot].apex > 0 && after.overhead < 0.3) return 'Over their heads, and they have to turn around.';
-  if (after.glass > 0.45) return `It makes ${n.names[after.next[0] > after.next[1] ? first : first + 1]} play from the glass.`;
+  if (after.glass > 0.45) return `It makes ${answerer(a, n).name ?? 'them'} play from the glass.`;
   if (after.miss < 0.08) return 'Solid. It keeps the point in your hands.';
   return 'Nothing better on offer here.';
 }
