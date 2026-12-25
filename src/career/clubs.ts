@@ -62,6 +62,7 @@ export function makeClub(o: ClubWish, people: Newcomer = inventPerson): Club {
     spirit,
     coach: rng.pick(ATTRIBUTES),
     court: homeCourt(rng),
+    met: 0,
   };
 }
 
@@ -84,6 +85,10 @@ export function bestSix(s: Squad): number {
   const r = s.members.map((m) => m.player.rating).sort((a, b) => a - b).slice(0, 6);
   return r.reduce((t, v) => t + v, 0) / r.length;
 }
+
+/** Full names of everybody around. */
+export const namesIn = (clubs: Record<string, Club>): Set<string> =>
+  new Set(Object.values(clubs).flatMap((x) => x.squad.members.map((m) => m.player.name)));
 
 export function clubOf(c: Career, id: string = c.club): Club {
   const club = c.clubs[id];

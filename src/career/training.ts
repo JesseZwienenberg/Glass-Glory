@@ -1,0 +1,208 @@
+/** One week: train, rest, scout or practise. This is where strength comes from. */
+import { legsOf } from '../sim/movement.ts';
+import { attributeLevel } from '../sim/players.ts';
+import { Rng, hash, hashText } from '../sim/rng.ts';
+import { SHOT_SPECS, skillsOf, strainFactor } from '../sim/shots.ts';
+import type { Attribute, Attributes, Shot } from '../sim/types.ts';
+import { learned } from '../team/scouting.ts';
+import { chemistryOf, clamp, memberOf, passWeek, practise, round3 } from '../team/squad.ts';
+import { PRACTISE_LINES, REST_LINES, SCOUT_LINES, SESSION_SPECS, SPECIALS, type Special } from './content/training.ts';
+import { bestSix, clubOf, meIn, mySquad, withMe, withSquad } from './clubs.ts';
+import { opponentOf } from './day.ts';
+import { applyEffects } from './effects.ts';
+import { ME, type Career, type WeekPlan } from './types.ts';
+
+/** The dials of a career's pace. Set with `npm run calibrate:career`. */
+export const TRAINING = {
+  /** Attribute points for a full training of something at the level of the team. */
+  gain: 2,
+  /** Points above the level of the team at which there is nothing left to learn there. */
+  ceiling: 32,
+  /** Points on every attribute for playing a match, before the same corrections. */
+  match: 0.05,
+  /** Share of the fatigue that is still there a week later, normally and after a week of rest. */
+  carry: 0.5,
+  rested: 0.2,
+  coach: 0.25,
+  bond: 0.15,
+} as const;
+
+/**
+ * How much of a training sticks. You learn from people who are better at something than you, so
+ * the same hour is worth less the further you are above your team, and more with a stronger one.
+ */
+export function receptive(c: Career, attribute: Attribute, me: Attributes = meIn(c).player.attributes): number {
+  const team = attributeLevel(bestSix(mySquad(c)));
+  const room = clamp(1 - (me[attribute] - team) / TRAINING.ceiling, 0.08, 1.4);
+  const coach = clubOf(c).coach === attribute ? 1 + TRAINING.coach : 1;
+  return room * coach * (1 + TRAINING.bond * c.bond) * (1 - 0.35 * c.fatigue) * (1 + 0.1 * meIn(c).form);
+}
+
+/** The tempting offer of this week, or null. */
+export function specialOf(c: Career): Special | null {
+  if (c.phase !== 'week') return null;
+  const rng = new Rng(hash(c.seed, c.calendar.count, 341));
+  if (c.calendar.count < 3 || rng.next() > 0.3) return null;
+  return rng.pick(SPECIALS);
+}
+
+export interface Gain {
+  attribute: Attribute;
+  from: number;
+  to: number;
+}
+
+/** Something to draw: the same number for the old and the new player, from the engine's own functions. */
+export interface Proof {
+  /** `reach`: metres covered in time for a ball. `spread`: width of the ellipse in metres. */
+  kind: 'reach' | 'spread';
+  /** For 'spread': the shot to draw. */
+  shot: Shot | null;
+  before: number;
+  after: number;
+  line: string;
+}
+
+export interface WeekReport {
+  title: string;
+  line: string;
+  gains: Gain[];
+  proof: Proof | null;
+  fatigue: { from: number; to: number };
+  /** Set after practising with somebody. */
+  chemistry: { with: string; from: number; to: number } | null;
+  /** Opponents we know better now. */
+  scouted: string[];
+}
+
+const PROOF_SHOT: Partial<Record<Attribute, Shot>> = {
+  net: 'volley', lob: 'lob', glass: 'bajada', ground: 'ground', overhead: 'vibora', smash: 'smash', serve: 'serve', touch: 'chiquita',
+};
+
+const PROOF_WORDS: Partial<Record<Shot, string>> = {
+  volley: 'volley', lob: 'lob', bajada: 'shot off the glass', ground: 'drive', vibora: 'víbora', smash: 'smash', serve: 'serve', chiquita: 'chiquita',
+};
+
+/** Metres somebody gets to in the time a normal ball leaves them. */
+function reachOf(a: Attributes, fatigue: number): number {
+  const legs = legsOf(a, fatigue);
+  const time = 1.3 - legs.reaction;
+  const speeding = legs.topSpeed / legs.acceleration;
+  if (time <= speeding) return 0.5 * legs.acceleration * time * time;
+  return legs.topSpeed * (time - 0.5 * speeding);
+}
+
+/** Width at ten metres of two standard deviations of the direction, as in the engine. */
+const widthOf = (a: Attributes, shot: Shot, strain = 1): number =>
+  2 * 2 * 10 * Math.tan((2.45 * Math.PI) / 180) * skillsOf(a).spread[SHOT_SPECS[shot].id]! * strain;
+
+export function proofOf(before: Attributes, after: Attributes, attribute: Attribute): Proof {
+  const cm = (a: number, b: number): string => `${Math.max(1, Math.round(100 * Math.abs(a - b)))} cm`;
+  if (attribute === 'speed' || attribute === 'anticipation' || attribute === 'stamina') {
+    // Stamina shows at the end of a match: tired legs follow the engine's own cost of running.
+    const tired = (a: Attributes): number => (attribute === 'stamina' ? 0.6 * (1.45 - 0.011 * a.stamina) : 0);
+    const from = reachOf(before, tired(before));
+    const to = reachOf(after, tired(after));
+    return { kind: 'reach', shot: null, before: from, after: to, line: `You get ${cm(from, to)} further${attribute === 'stamina' ? ' in the third set' : ''}` };
+  }
+  const shot = PROOF_SHOT[attribute] ?? 'volley';
+  const strain = (a: Attributes): number => (attribute === 'composure' ? strainFactor(a, { fatigue: 0, pressure: 1 }) : 1);
+  const from = widthOf(before, shot, strain(before));
+  const to = widthOf(after, shot, strain(after));
+  return { kind: 'spread', shot, before: from, after: to, line: `Your ${PROOF_WORDS[shot]} is ${cm(from, to)} more precise${attribute === 'composure' ? ' when it matters' : ''}` };
+}
+
+/** Attribute points this training would give now, for the screen and for `spendWeek`. */
+export const gainsOf = (c: Career, trains: readonly (readonly [Attribute, number])[]): [Attribute, number][] =>
+  trains.map(([k, share]) => [k, TRAINING.gain * share * receptive(c, k)]);
+
+/** Every part of the game gets a little better by playing matches. */
+export function learnFromMatch(c: Career, share = 1): Career {
+  const own = meIn(c).player.attributes;
+  const names = Object.keys(own) as Attribute[];
+  return applyEffects(c, names.map((k) => ({ kind: 'attribute', who: ME, attribute: k, by: TRAINING.match * share * receptive(c, k, own) })));
+}
+
+/** Spends the week before a match day or the tournament. */
+export function spendWeek(c: Career, plan: WeekPlan): { career: Career; report: WeekReport } {
+  if (c.phase !== 'week') throw new Error('There is nothing to train for now');
+  const special = specialOf(c);
+  if (plan.kind === 'special' && !special) throw new Error('There is no special training this week');
+  if (plan.kind === 'practise' && plan.with === ME) throw new Error('Practise with somebody else');
+  const rng = new Rng(hash(c.seed, c.calendar.count, 343));
+  const before = meIn(c).player.attributes;
+  const report: WeekReport = {
+    title: '', line: '', gains: [], proof: null, fatigue: { from: c.fatigue, to: 0 }, chemistry: null, scouted: [],
+  };
+  let load = 0;
+  let next = c;
+  const train = (trains: readonly (readonly [Attribute, number])[]): void => {
+    next = applyEffects(next, gainsOf(c, trains).map(([attribute, by]) => ({ kind: 'attribute', who: ME, attribute, by })));
+  };
+  switch (plan.kind) {
+    case 'train': {
+      const spec = SESSION_SPECS[plan.session];
+      train(spec.trains);
+      load = spec.load;
+      Object.assign(report, { title: spec.label, line: rng.pick(spec.after) });
+      break;
+    }
+    case 'special': {
+      train(special!.trains);
+      load = special!.load;
+      Object.assign(report, { title: special!.title, line: special!.catch });
+      break;
+    }
+    case 'rest':
+      next = applyEffects(next, [{ kind: 'form', who: ME, by: 0.15 }]);
+      Object.assign(report, { title: 'Rest', line: rng.pick(REST_LINES) });
+      break;
+    case 'scout': {
+      const them = opponentOf(c);
+      let knowledge = c.knowledge;
+      for (const m of them?.squad.members ?? []) {
+        knowledge = learned(knowledge, m.player.id, 0.5);
+        report.scouted.push(m.player.id);
+      }
+      next = { ...next, knowledge };
+      load = 0.02;
+      Object.assign(report, { title: them ? `Scouting ${them.squad.name}` : 'Scouting', line: rng.pick(SCOUT_LINES) });
+      break;
+    }
+    case 'practise': {
+      const squad = mySquad(c);
+      const mate = memberOf(squad, plan.with);
+      const better = practise(squad, ME, plan.with);
+      next = withSquad(next, better);
+      // Playing together is a light training as well.
+      train([['net', 0.15], ['ground', 0.15], ['lob', 0.15]]);
+      load = 0.08;
+      report.chemistry = { with: plan.with, from: chemistryOf(squad, ME, plan.with), to: chemistryOf(better, ME, plan.with) };
+      Object.assign(report, { title: `Practice with ${mate.player.name}`, line: rng.pick(PRACTISE_LINES).replace('{name}', mate.player.name) });
+      break;
+    }
+  }
+  const carried = c.fatigue * (plan.kind === 'rest' ? TRAINING.rested : TRAINING.carry);
+  next = { ...next, fatigue: round3(clamp(carried + load, 0, 1)), phase: c.calendar.week < 5 ? 'matchDay' : 'tournament' };
+  if (next.phase === 'matchDay') next.day = { lineUp: null, live: null, results: [null, null, null], calls: [[], [], []] };
+  // Every team has had a week, not only ours.
+  const clubs = Object.fromEntries(
+    Object.entries(next.clubs).map(([id, club]) => [
+      id,
+      c.pool.clubs.includes(id) ? { ...club, squad: passWeek(club.squad, hash(c.seed, c.calendar.count, hashText(id))) } : club,
+    ]),
+  );
+  next = { ...next, clubs };
+  // Tired people lose their shape. This comes after the week, so a special can cost form right away.
+  if (next.fatigue > 0.5) next = withMe(next, (m) => ({ ...m, form: round3(clamp(m.form - 0.4 * (next.fatigue - 0.5), -1, 1)) }));
+  if (plan.kind === 'special') next = applyEffects(next, special!.effects);
+
+  const after = meIn(next).player.attributes;
+  report.gains = (Object.keys(after) as Attribute[])
+    .filter((k) => Math.abs(after[k] - before[k]) >= 0.05)
+    .map((attribute) => ({ attribute, from: before[attribute], to: after[attribute] }))
+    .sort((a, b) => b.to - b.from - (a.to - a.from));
+  if (report.gains[0] && plan.kind !== 'practise') report.proof = proofOf(before, after, report.gains[0].attribute);
+  report.fatigue.to = next.fatigue;
+  return { career: next, report };
+}

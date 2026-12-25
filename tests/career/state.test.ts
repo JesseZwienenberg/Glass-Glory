@@ -32,6 +32,8 @@ describe('a new career', () => {
   test('has six clubs with their own name, and teams without two people of the same name', () => {
     const clubs = Object.values(c.clubs);
     expect(new Set(clubs.map((x) => x.squad.name)).size).toBe(6);
+    const everybody = clubs.flatMap((x) => x.squad.members.map((m) => m.player.name));
+    expect(new Set(everybody).size).toBe(everybody.length);
     for (const x of clubs) {
       const names = x.squad.members.filter((m) => m.player.id !== ME).map((m) => firstName(m.player.name));
       expect(new Set(names).size).toBe(names.length);

@@ -86,6 +86,8 @@ export interface MatchDay {
   /** Ids of our people who cannot play today. */
   absent: string[];
   requests: Request[];
+  /** Tired legs at the start of the day per player id, 0 to 1. Nobody is tired when this is missing. */
+  fatigue?: Record<string, number>;
 }
 
 /** An instruction from the bench: from now on the pair plays another tactic. */

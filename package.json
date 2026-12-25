@@ -16,6 +16,7 @@
     "check": "npm run typecheck && npm test && npm run build",
     "calibrate": "node tools/calibrate.ts",
     "calibrate:team": "node tools/calibrate-team.ts",
+    "calibrate:career": "node tools/calibrate-career.ts",
     "train": "node tools/train.ts"
   },
   "devDependencies": {

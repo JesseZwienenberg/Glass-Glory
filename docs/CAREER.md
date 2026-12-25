@@ -6,6 +6,32 @@ Everything in `src/career` is pure and seeded, like the engine and the team. The
 
 Four competitions a year. Each one goes `week`, `matchDay` five times, then `week`, `tournament`, `break`. `career.phase` says what the game is waiting for, `career.calendar` when it is. `calendar.count` only goes up, so use it to measure how long ago something was.
 
+```ts
+let c = newCareer(seed, { name, side, style, points });
+
+// week: at most one event, one plan
+conditionsOf(c); opponentOf(c); specialOf(c);                 // what is coming, for the screen
+({ career: c, report } = spendWeek(c, plan));                 // gains, proof, fatigue
+
+// matchDay: src/team does the work, the career keeps the progress
+const day = matchDayOf(c);                                    // always the same for the same career
+c = confirmLineUp(c, lineUp);
+c = bookResult(c, resultOf(day, lineUp, match, score));       // three times
+({ career: c, report } = finishMatchDay(c, others));          // others = playOtherTies(c), in a worker
+
+// tournament
+({ career: c, mine } = bookOwnMatch(c, match));               // for every own match outside the league
+c = startBreak(c);                                            // when the weekend is over
+
+// break
+c = acceptOffer(c, clubId);                                   // move, or stay and do the rest:
+({ career: c } = answerMate(c, id, ask));                     // for everybody in c.break.asking
+c = chooseCandidates(c, ids);                                 // picksFor(mySquad(c)) says how many
+c = startCompetition(c);
+```
+
+A function that is called at the wrong moment throws. In `day`, `live` is the player's own match in the middle of a rally and `calls` what was shouted from the bench; the screens write them. Save after every call.
+
 ## Where things are
 
 - The player's own character is an ordinary `Member` with id `ME` in the squad of `career.club`. Use `clubOf`, `mySquad`, `meIn` to read, `withSquad` and `withMe` to change.
@@ -19,6 +45,20 @@ Four competitions a year. Each one goes `week`, `matchDay` five times, then `wee
 - **Another source of people**: every function that needs new people takes a `Newcomer` as its last argument. `inventPerson` is the default.
 - **New fields** are fine if they are optional or have a default. Existing fields keep their meaning.
 
+## How it works
+
+- **Training** gives about two points on one attribute. It gives less the further you are above your team, so a stronger team is a better school. It also gives less when you are tired, and more with the right trainer, good form and a bond with the club. `TRAINING` in `training.ts` holds the dials.
+- **Proof** after a training is a number from the engine's own functions, before and after: metres reached, or the width of the spread. Draw the two on the court.
+- **Fatigue** halves in a week and nearly disappears with rest. What is left becomes tired legs at the start of the match, in the engine.
+- **Rating** changes come with a `RatingStory` that explains them, also when a win earns nothing.
+- **Clubs** have a spirit, a trainer and a home court. The spirit decides who plays there, never a bonus. The home team's court and the season decide the conditions, which are known from the start of the week.
+- **Offers** look at the rating, recent results and the side a team lacks. They never see the attributes, so you can be underrated.
+- **Staying** builds `bond`: better training and happier team-mates. A promoted team also attracts better people.
+- **Computer teams** play their own ties with the engine and change people too. The transfer market keeps them near the level of their division.
+- **A new level** is added to `signatures.toChoose`.
+
+`npm run calibrate:career` plays whole careers with bots (`-- --quick` for a first look). Run it after changing training, offers, fatigue or the engine's balance.
+
 ## Files
 
 | File | What it does |
@@ -28,4 +68,10 @@ Four competitions a year. Each one goes `week`, `matchDay` five times, then `wee
 | `clubs`, `people` | Making and finding clubs, inventing people |
 | `league` | Divisions, the pool, the table, promotion |
 | `effects` | Changes from outside |
-| `content/` | Clubs, kinds of teams, names |
+| `training` | A week: training, rest, scouting, practice, the tempting offer |
+| `conditions` | Weather and court, and what they mean in words |
+| `day` | Match days, own matches outside the league |
+| `rating` | The rating change in words |
+| `market` | The break: promotion, leavers, offers, candidates, the next pool |
+| `bot` | Plays careers without a screen |
+| `content/` | Clubs, kinds of teams, names, sessions, offers and what is said |

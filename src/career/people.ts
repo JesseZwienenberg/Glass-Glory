@@ -18,4 +18,16 @@ export function nameFor(id: string): string {
  */
 export const inventPerson: Newcomer = (want) => makePlayer({ ...want, name: nameFor(want.id) });
 
+/** The same source, but nobody gets a full name that is already taken. New names are added to `taken`. */
+export function withoutDoubles(people: Newcomer, taken: Set<string>): Newcomer {
+  return (want) => {
+    for (let t = 0; ; t++) {
+      const p = people(t ? { ...want, id: `${want.id}~${t}` } : want);
+      if (t < 20 && taken.has(p.name)) continue;
+      taken.add(p.name);
+      return p;
+    }
+  };
+}
+
 export const firstName = (name: string): string => name.split(' ')[0]!;

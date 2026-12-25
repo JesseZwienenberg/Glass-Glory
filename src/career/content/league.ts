@@ -45,7 +45,7 @@ export const SPIRIT_SPECS: Record<Spirit, SpiritSpec> = {
   academy: {
     label: 'Young team',
     pitch: 'Average age twenty-one. Next year they will be a lot better.',
-    catch: 'Next year. For now they hit the ball as hard as they think it needs.',
+    catch: 'For now they hit the ball as hard as they think it needs.',
     personalities: ['ambitious', 'fiery', 'worrier', 'joker'],
     size: [6, 7], spread: 0.45, growth: 0.3, availability: 0.96, expects: 0.8, mood: 0.1,
   },

@@ -61,6 +61,8 @@ export interface Club {
   /** What their trainer is best at. Training this goes a little faster. */
   coach: Attribute;
   court: HomeCourt;
+  /** `Calendar.count` of the last time they were in the player's pool, or 0. */
+  met: number;
 }
 
 /** One tie between two teams of the pool. */
