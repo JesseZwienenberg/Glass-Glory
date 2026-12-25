@@ -141,6 +141,11 @@
 .notes .strong::before { content: '+ '; color: #6dffb9; font-weight: 800; }
 .notes .weak::before { content: '− '; color: #ff9a80; font-weight: 800; }
 .two-up { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; }
+/* Two people side by side on a narrow phone: the longest last names need the room. */
+@media (max-width: 400px) {
+  .two-up .scouted { padding-inline: 8px; }
+  .two-up .who { gap: 6px; font-size: 17px; }
+}
 .versus { display: grid; gap: 4px; padding: 10px 12px; background: var(--raised); border-left: 5px solid #5b8cff; }
 .versus p { display: flex; align-items: center; gap: 10px; font-size: 22px; }
 .versus strong { flex: 1; }
