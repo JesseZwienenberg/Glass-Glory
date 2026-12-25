@@ -1,0 +1,402 @@
+/**
+ * A point as something you can watch: every stroke with its exact ball path, and where all four
+ * players are at any moment. The engine decided all of it; the film only fills in the time between
+ * two strokes. Times are seconds since the film started, places are court coordinates.
+ */
+import { Kind, standAt, type Contact } from '../sim/contact.ts';
+import { BACK_FENCE, HALF_LENGTH, HALF_WIDTH, facing, netHeight, partnerOf, sideFenceHeight, teamOf, type Team } from '../sim/court.ts';
+import { bodyAt, timeToReach, type Body, type Legs, type Spot } from '../sim/movement.ts';
+import { BALL_RADIUS, End, Ev, Flight, STEP, simulate, type EndKind, type Physics } from '../sim/physics.ts';
+import type { Choice, Rally, Reason, StrokeRecord } from '../sim/rally.ts';
+import { Rng } from '../sim/rng.ts';
+import type { Risk, Shot } from '../sim/types.ts';
+
+export type Surface = 'turf' | 'glass' | 'mesh' | 'net';
+export interface Mark {
+  /** Seconds after the hit. */
+  t: number;
+  on: Surface;
+  x: number;
+  y: number;
+  z: number;
+  /** Speed of the ball just before it touched, in m/s. */
+  speed: number;
+}
+
+/** A ball path as [t, x, y, z] quadruples, with an extra entry at every touch, so nothing is cut off. */
+export interface Path {
+  keys: Float32Array;
+  marks: Mark[];
+  /** When the ball was dead by the rules. The path runs on for a moment, because a real ball does. */
+  dead: number;
+}
+
+export interface Stroke {
+  /** When the ball is hit. */
+  at: number;
+  hitter: number;
+  shot: Shot;
+  risk: Risk;
+  contact: Contact;
+  path: Path;
+  end: EndKind;
+  /** Speed off the racket in m/s. */
+  speed: number;
+  /** Everybody at the moment of the hit. */
+  before: Body[];
+  /** The same moment, but now with where everybody goes next. */
+  after: Body[];
+  /** Where the hitter was when time froze, if it did: the run continues from there. */
+  thaw: Thaw | null;
+}
+
+interface Thaw {
+  /** Seconds after the previous hit. */
+  t: number;
+  spot: Spot;
+}
+
+/** The ball is on its way to somebody who has not decided yet. */
+export interface Pending {
+  hitter: number;
+  /** The contact the run is aimed at while nothing has been chosen. */
+  contact: Contact;
+}
+
+export interface Film {
+  start: Body[];
+  legs: Legs[];
+  /** Hitting hand per seat. */
+  left: boolean[];
+  strokes: Stroke[];
+  pending: Pending | null;
+  over: { winner: Team; reason: Reason; at: number } | null;
+}
+
+/** Time before the first serve: long enough to bounce the ball once. */
+export const TOSS = 1.25;
+/** Pause between a fault and the next serve. */
+export const REGROUP = 2.1;
+
+const copyBody = (b: Body): Body => ({ ...b });
+const flight = new Flight();
+const rng = new Rng();
+
+export function newFilm(r: Rally): Film {
+  return {
+    start: r.bodies.map(copyBody),
+    legs: r.ctx.seats.map((s) => ({ ...s.legs })),
+    left: r.ctx.seats.map((s) => s.player.leftHanded),
+    strokes: [],
+    pending: null,
+    over: null,
+  };
+}
+
+/** Plays a choice in the rally and adds the stroke to the film. The rally must keep its history. */
+export function shoot(film: Film, r: Rally, ch: Choice, freeze: number | null = null): Stroke {
+  if (!r.history) throw new Error('The rally has to keep its history to be filmed');
+  const last = film.strokes.at(-1);
+  const serve = ch.shot === 'serve';
+  const wait = r.contacts[ch.contact]!.t;
+  const at = last ? last.at + (serve ? REGROUP : wait) : TOSS;
+  let thaw: Thaw | null = null;
+  if (freeze !== null && last && !serve && film.pending) {
+    const t = Math.min(freeze - last.at, wait);
+    const spot = { x: 0, y: 0, vx: 0, vy: 0 };
+    place(film, r.hitter, last.at + t, spot);
+    thaw = { t, spot };
+  }
+  r.play(ch);
+  const rec = r.history.at(-1)!;
+  const stroke: Stroke = {
+    at,
+    hitter: rec.hitter,
+    shot: rec.choice.shot,
+    risk: rec.choice.risk,
+    contact: rec.contact,
+    path: pathOf(rec, r.ctx.physics),
+    end: rec.end,
+    speed: Math.hypot(rec.launch.vx, rec.launch.vy, rec.launch.vz),
+    before: rec.bodies,
+    after: r.bodies.map(copyBody),
+    thaw,
+  };
+  film.strokes.push(stroke);
+  film.pending = null;
+  if (r.over) finish(film, r, stroke);
+  return stroke;
+}
+
+/** Tells the film who has to decide now, so that player can already run. */
+export function expect(film: Film, r: Rally, contact: Contact): void {
+  film.pending = { hitter: r.hitter, contact };
+}
+
+/** The point is decided: nobody plays the ball any more, but they do try. */
+function finish(film: Film, r: Rally, s: Stroke): void {
+  const loser = (1 - r.winner) as Team;
+  const own = teamOf(s.hitter) === loser;
+  const at = s.at + (own ? Math.min(s.path.dead, 0.9) : s.path.dead);
+  film.over = { winner: r.winner as Team, reason: r.reason, at };
+  if (own || s.end === End.Out) return;
+  // Whoever is closest runs for it in vain.
+  const [, x, y] = ballOn(s.path, s.path.dead);
+  const first = loser * 2;
+  const near = [first, first + 1].sort((a, b) => {
+    const d = (i: number): number => Math.hypot(s.after[i]!.x - x, s.after[i]!.y - y);
+    return d(a) - d(b);
+  })[0]!;
+  const b = s.after[near]!;
+  b.tx = Math.max(-4.4, Math.min(4.4, x));
+  b.ty = -facing(loser) * Math.max(0.9, Math.min(9.3, Math.abs(y)));
+}
+
+const surface = (kind: number): Surface => (kind === Ev.Bounce ? 'turf' : kind === Ev.Glass ? 'glass' : kind === Ev.Mesh ? 'mesh' : 'net');
+
+function pathOf(rec: StrokeRecord, ph: Physics): Path {
+  rng.reseed(rec.seed);
+  const serve = rec.serveSide === 0 ? null : { side: rec.serveSide };
+  simulate(flight, ph, teamOf(rec.hitter), rec.launch, rng, serve);
+  return trace(flight);
+}
+
+/** Turns a flight into a path. */
+export function trace(f: Flight): Path {
+  const keys: number[] = [];
+  const marks: Mark[] = [];
+  let e = 0;
+  for (let i = 0; i < f.n; i++) {
+    while (e < f.events && f.evT[e]! <= f.t[i]!) {
+      const j = Math.max(0, i - 1);
+      marks.push({
+        t: f.evT[e]!, on: surface(f.evKind[e]!), x: f.evX[e]!, y: f.evY[e]!, z: Math.max(BALL_RADIUS, f.evZ[e]!),
+        speed: Math.hypot(f.vx[j]!, f.vy[j]!, f.vz[j]!),
+      });
+      keys.push(f.evT[e]!, f.evX[e]!, f.evY[e]!, Math.max(BALL_RADIUS, f.evZ[e]!));
+      e++;
+    }
+    keys.push(f.t[i]!, f.x[i]!, f.y[i]!, Math.max(BALL_RADIUS, f.z[i]!));
+  }
+  roll(f, keys, marks);
+  return { keys: Float32Array.from(keys), marks, dead: f.endT };
+}
+
+const TAIL = 2.6;
+
+/** What the ball does after it is dead. Only for the eye. */
+function roll(f: Flight, keys: number[], marks: Mark[]): void {
+  const n = f.n - 1;
+  let x = f.x[n]!;
+  let y = f.y[n]!;
+  let z = Math.max(BALL_RADIUS, f.z[n]!);
+  let vx = f.vx[n]!;
+  let vy = f.vy[n]!;
+  let vz = f.vz[n]!;
+  let outside = f.end === End.LeftCourt || (f.end === End.Out && z > sideFenceHeight(Math.abs(y)));
+  if (f.end === End.Net) {
+    vx *= 0.25;
+    vy *= -0.12;
+    vz *= 0.2;
+  }
+  for (let t = STEP; t < TAIL; t += STEP) {
+    vz -= 9.81 * STEP;
+    const px = x;
+    const py = y;
+    x += vx * STEP;
+    y += vy * STEP;
+    z += vz * STEP;
+    if (z < BALL_RADIUS) {
+      z = BALL_RADIUS;
+      if (vz < -1) marks.push({ t: f.endT + t, on: 'turf', x, y, z, speed: Math.hypot(vx, vy, vz) });
+      vz = vz < -0.6 ? -vz * 0.6 : 0;
+      vx *= 0.78;
+      vy *= 0.78;
+    }
+    if (!outside) {
+      if (Math.abs(x) > HALF_WIDTH - BALL_RADIUS) {
+        if (z > sideFenceHeight(Math.abs(y))) outside = true;
+        else {
+          x = px;
+          vx *= -0.55;
+        }
+      }
+      if (Math.abs(y) > HALF_LENGTH - BALL_RADIUS) {
+        if (z > BACK_FENCE) outside = true;
+        else {
+          y = py;
+          vy *= -0.55;
+        }
+      }
+      if (py > 0 !== y > 0 && z < netHeight(x)) {
+        y = py;
+        vy *= -0.15;
+      }
+    }
+    keys.push(f.endT + t, x, y, z);
+  }
+}
+
+const point: [number, number, number, number] = [0, 0, 0, 0];
+
+/** The ball `t` seconds after the hit, as [t, x, y, z]. The same array is reused. */
+export function ballOn(p: Path, t: number): readonly [number, number, number, number] {
+  const { keys } = p;
+  const n = keys.length / 4;
+  let lo = 0;
+  let hi = n - 1;
+  while (lo + 1 < hi) {
+    const mid = (lo + hi) >> 1;
+    if (keys[mid * 4]! <= t) lo = mid;
+    else hi = mid;
+  }
+  const a = lo * 4;
+  const b = hi * 4;
+  const span = keys[b]! - keys[a]!;
+  const s = span > 1e-9 ? Math.max(0, Math.min(1, (t - keys[a]!) / span)) : 1;
+  point[0] = t;
+  for (let k = 1; k < 4; k++) point[k] = keys[a + k]! + (keys[b + k]! - keys[a + k]!) * s;
+  return point;
+}
+
+/** Index of the last stroke hit at or before `t`, or -1. */
+export function strokeAt(film: Film, t: number): number {
+  let i = film.strokes.length - 1;
+  while (i >= 0 && film.strokes[i]!.at > t) i--;
+  return i;
+}
+
+/** Where the server holds the ball, and the one bounce before an underarm serve. */
+function serving(x: number, y: number, z: number, before: number): readonly [number, number, number, number] {
+  const hold = z + 0.18;
+  const fall = Math.sqrt((2 * (hold - BALL_RADIUS)) / 9.81);
+  const total = 0.66;
+  point[1] = x;
+  point[2] = y;
+  if (before >= total) point[3] = hold;
+  else {
+    const s = total - before;
+    if (s < fall) point[3] = hold - 0.5 * 9.81 * s * s;
+    else {
+      const u = s - fall;
+      const rest = total - fall;
+      const v = (z - BALL_RADIUS + 0.5 * 9.81 * rest * rest) / rest;
+      point[3] = BALL_RADIUS + v * u - 0.5 * 9.81 * u * u;
+    }
+  }
+  return point;
+}
+
+/** The ball at any moment of the film. */
+export function ballAt(film: Film, t: number): readonly [number, number, number, number] {
+  const i = strokeAt(film, t);
+  const next = film.strokes[i + 1];
+  if (next?.shot === 'serve' && next.at - t < 0.95) return serving(next.contact.x, next.contact.y, next.contact.z, next.at - t);
+  if (i < 0) {
+    const c = next?.contact ?? film.pending?.contact;
+    return c ? serving(c.x, c.y, c.z, 9) : point;
+  }
+  const s = film.strokes[i]!;
+  return ballOn(s.path, t - s.at);
+}
+
+const target: Body = { x: 0, y: 0, vx: 0, vy: 0, delay: 0, tx: 0, ty: 0 };
+
+/** A run that starts as the body moves now and arrives where the ball will be played. */
+function approach(b: Body, legs: Legs, c: Contact, stand: Body | null, thaw: Thaw | null, t: number, out: Spot): Spot {
+  let goal = stand;
+  if (!goal) {
+    Object.assign(target, b);
+    standAt(target, legs, c);
+    goal = target;
+  }
+  let from = thaw && t >= thaw.t ? thaw.t : 0;
+  let start: Spot = thaw && t >= thaw.t ? thaw.spot : b;
+  if (from === 0 && b.delay > 0) {
+    // Nobody runs before they have read the ball.
+    if (t <= Math.min(b.delay, c.t)) return bodyAt(b, legs, t, out);
+    from = Math.min(b.delay, c.t - 0.02);
+    start = bodyAt(b, legs, from, { x: 0, y: 0, vx: 0, vy: 0 });
+  }
+  const need = timeToReach({ ...start, delay: 0, tx: goal.x, ty: goal.y }, legs, goal.x, goal.y);
+  const left = Math.max(0.02, c.t - from);
+  // With time to spare they stroll a little, but are always early.
+  const run = Math.min(left, need * 1.05 + 0.25 * Math.max(0, left - need));
+  const s = (t - from) / run;
+  if (s >= 1) {
+    out.x = goal.x;
+    out.y = goal.y;
+    out.vx = goal.vx;
+    out.vy = goal.vy;
+    return out;
+  }
+  const s2 = s * s;
+  const s3 = s2 * s;
+  const h00 = 2 * s3 - 3 * s2 + 1;
+  const h10 = s3 - 2 * s2 + s;
+  const h01 = -2 * s3 + 3 * s2;
+  const h11 = s3 - s2;
+  const d00 = (6 * s2 - 6 * s) / run;
+  const d10 = 3 * s2 - 4 * s + 1;
+  const d11 = 3 * s2 - 2 * s;
+  // A late player is still moving at contact; an early one has stopped.
+  const late = run >= left - 0.05 ? 1 : 0;
+  const gx = goal.vx * late;
+  const gy = goal.vy * late;
+  out.x = h00 * start.x + h10 * run * start.vx + h01 * goal.x + h11 * run * gx;
+  out.y = h00 * start.y + h10 * run * start.vy + h01 * goal.y + h11 * run * gy;
+  out.vx = d00 * (start.x - goal.x) + d10 * start.vx + d11 * gx;
+  out.vy = d00 * (start.y - goal.y) + d10 * start.vy + d11 * gy;
+  return out;
+}
+
+const still = (b: Body, out: Spot): Spot => {
+  out.x = b.x;
+  out.y = b.y;
+  out.vx = 0;
+  out.vy = 0;
+  return out;
+};
+
+/** Where a player is at any moment of the film, and how fast they move. */
+export function place(film: Film, who: number, t: number, out: Spot): Spot {
+  const i = strokeAt(film, t);
+  if (i < 0) return still(film.start[who]!, out);
+  const s = film.strokes[i]!;
+  const next = film.strokes[i + 1];
+  const b = s.after[who]!;
+  const legs = film.legs[who]!;
+  if (next) {
+    if (next.shot === 'serve') return still(b, out);
+    if (next.hitter === who) return approach(b, legs, next.contact, next.before[who]!, next.thaw, t - s.at, out);
+  } else if (film.pending) {
+    if (film.pending.contact.kind === Kind.Serve) return still(b, out);
+    if (film.pending.hitter === who) return approach(b, legs, film.pending.contact, null, null, t - s.at, out);
+  }
+  return bodyAt(b, legs, t - s.at, out);
+}
+
+/** When a point is over, how the last ball ended, in words the audience would use. */
+export type Finish = 'net' | 'long' | 'wide' | 'doubleFault' | 'winner' | 'porTres' | 'porCuatro' | 'cameBack' | 'confusion' | 'cage';
+
+export function finishOf(film: Film): Finish {
+  const { reason } = film.over!;
+  const s = film.strokes.at(-1)!;
+  const wall = s.path.marks.find((m) => m.on !== 'net');
+  switch (reason) {
+    case 'net':
+      return 'net';
+    case 'out':
+      return wall && Math.abs(wall.x) > HALF_WIDTH - 0.1 ? 'wide' : 'long';
+    case 'ownMesh':
+      return 'cage';
+    case 'leftCourt': {
+      const [, x] = ballOn(s.path, s.path.dead);
+      return Math.abs(x) > HALF_WIDTH - 0.15 ? 'porTres' : 'porCuatro';
+    }
+    default:
+      return reason;
+  }
+}
+
+export const mateOf = partnerOf;
