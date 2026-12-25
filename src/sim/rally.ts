@@ -111,6 +111,8 @@ export function readDelay(ctx: PointContext, i: number, b: Body, hitter: number,
   return Math.max(b.delay, react) + CAUGHT * Math.hypot(b.vx, b.vy);
 }
 
+/** How comfortable a ball has to be before the stronger player takes it from the partner. */
+const MINE = 0.65;
 const EXPECT = 0.45;
 /**
  * How a ball towards `tx` surprises the opponents: 1 is what they expect of a player who mixes it
@@ -465,11 +467,12 @@ export class Rally {
       return;
     }
 
-    // "Leave it, mine!" The stronger player takes whatever is within reach.
+    // "Leave it, mine!" The stronger player takes every ball that comes comfortably, and because
+    // that was agreed beforehand there is less doubt.
     const guard = ctx.guard[team];
     if (receiver < 0 && guard >= 0) {
-      if (guard === a) ua *= 1.12;
-      else ub *= 1.12;
+      if (guard === a) ua *= ua > MINE ? 1.25 : 1;
+      else ub *= ub > MINE ? 1.25 : 1;
     }
     let sameHabit = false;
     if (receiver < 0 && ua > 0 && ub > 0) {
@@ -482,7 +485,7 @@ export class Rally {
     if (receiver < 0 && ua > 0.2 && ub > 0.2) {
       // "Yours or mine?" The closer the call, the longer the doubt. Pairs who know each other talk.
       const gap = (ua - ub) / 0.13;
-      const doubt = Math.exp(-gap * gap) * (0.75 - 0.65 * ctx.chemistry[team]) * (sameHabit ? 1.5 : 0.85);
+      const doubt = Math.exp(-gap * gap) * (0.75 - 0.65 * ctx.chemistry[team]) * (sameHabit ? 1.5 : 0.85) * (guard >= 0 ? 0.4 : 1);
       if (rng.next() < doubt) {
         const hold = 0.14 + 0.3 * rng.next();
         if (rng.next() < 0.3) taker = taker === a ? b : a;

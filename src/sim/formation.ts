@@ -30,11 +30,7 @@ export function lineDepth(ctx: PointContext, seat: number, line: Line): number {
 export function spotX(ctx: PointContext, seat: number, line: Line, ballX: number): number {
   const home = ctx.seats[seat]!.homeX * (line === NET ? NET_WIDTH : 1);
   const slide = line === BACK ? 0.16 : 0.27;
-  const x = home + slide * ballX;
-  const guard = ctx.guard[teamOf(seat)]!;
-  // The stronger player covers more of the court, the partner guards the line.
-  const shift = guard < 0 ? 0 : seat === guard ? -0.2 : 0.15;
-  return Math.max(-3.9, Math.min(3.9, x + shift * Math.sign(home)));
+  return Math.max(-3.9, Math.min(3.9, home + slide * ballX));
 }
 
 /** The line a sensible pair moves to after its own shot. */

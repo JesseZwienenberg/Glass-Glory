@@ -80,7 +80,7 @@ export function isKeyPoint(s: Score, leverage: number, keyPointsSoFar: number): 
   if (leverage >= threshold) return true;
   // In a walkover the last chances are used, so there are always a few points to play.
   const missing = KEY_POINT_FLOOR - keyPointsSoFar;
-  return missing > 0 && minPointsToEnd(s) <= missing * 3;
+  return missing > 0 && minPointsToEnd(s) <= missing * 4;
 }
 
 function reasonFor(s: Score, server: number): PointPlan['why'] {
@@ -176,7 +176,7 @@ export class Match {
     if (this.counted && me !== undefined && rally.hits[me] === 0) this.keyPoints--;
     const heat = 1 + 0.025 * Math.max(0, this.conditions.temperature - 22);
     for (let i = 0; i < 4; i++) {
-      const cost = 1.45 - 0.011 * ctx.seats[i]!.player.attributes.stamina;
+      const cost = 1.65 - 0.015 * ctx.seats[i]!.player.attributes.stamina;
       this.fatigue[i] = Math.min(1, this.fatigue[i]! + rally.run[i]! * 0.00025 * cost * heat);
     }
     this.learn();
