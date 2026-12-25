@@ -3,7 +3,7 @@
  * that carry over from one match to the next. Everybody in the draw is somebody from a club in the
  * career, and every match is played by the engine.
  */
-import { autoMatch, type MatchState } from '../sim/match.ts';
+import { Match, autoMatch, type MatchState } from '../sim/match.ts';
 import type { Conditions } from '../sim/physics.ts';
 import { ratingChange, type Pair } from '../sim/rating.ts';
 import { Rng, hash, hashText } from '../sim/rng.ts';
@@ -17,7 +17,7 @@ import type { LineUp, MatchDay, Member, PairPlan, Side, Squad } from '../team/ty
 import { clubOf, meIn, mySquad, strongest, withSquad } from './clubs.ts';
 import { conditionsOn } from './conditions.ts';
 import {
-  AFTER_LINES, BREATHER_SPECS, HOPES_LINES, OPPONENT_LINES, PARTNER_CATCH, PARTNER_PITCH, ROUND_NAMES, TOURNAMENT_NAMES,
+  AFTER_LINES, BREATHER_SPECS, HOPES_LINES, OPPONENT_LINES, PARTNER_CATCH, PARTNER_PITCH, ROUND_NAMES, TOURNAMENT_NAMES, WITHDRAWN_LINES,
 } from './content/tournaments.ts';
 import { bookOwnMatch, startFatigue, type OwnResult } from './day.ts';
 import { applyEffects } from './effects.ts';
@@ -33,17 +33,21 @@ export const WEEKEND = {
   /** Share of the tiredness at the end of a match that is still there at the start of the next one. */
   carry: 0.4,
   /** What lying down leaves of that. */
-  rested: 0.65,
+  rested: 0.8,
   /** What you learn from watching the next opponents, as in `learned`. */
-  watched: 0.4,
-  /** What a good talk is worth in matches together. */
-  talk: 3,
+  watched: 0.6,
+  /** What a good talk is worth in matches together, for this weekend only. */
+  talk: 5,
   /** People outside your team who are at most this much better than you say yes. */
-  reach: 0.7,
+  reach: 1,
   outsiders: 3,
+  /** Chance that somebody stronger than all your team-mates is looking for a partner, and how much stronger. */
+  star: { chance: 0.7, from: 0.1, to: 0.4 },
 } as const;
 
 const weekendSeed = (c: Career, tag: number): number => hash(c.seed, c.calendar.count, tag);
+/** Takes turns, so that a line comes back only when all others have been used. `n` counts the times. */
+const turn = <T>(c: Career, lines: readonly T[], n: number): T => lines[((hash(c.seed, lines.length, 439) >>> 0) + n) % lines.length]!;
 const fill = (line: string, words: Record<string, string | number>): string => line.replace(/\{(\w+)\}/g, (_, k: string) => String(words[k] ?? ''));
 
 /** The club somebody plays for, anywhere in the career. */
@@ -52,6 +56,7 @@ function homeOf(c: Career, id: string): Club {
   if (!club) throw new Error(`${id} is not around`);
   return club;
 }
+const isMate = (c: Career, id: string): boolean => mySquad(c).members.some((m) => m.player.id === id);
 const personIn = (c: Career, id: string): Member => homeOf(c, id).squad.members.find((m) => m.player.id === id)!;
 
 export interface Announcement {
@@ -80,13 +85,14 @@ const together = (c: Career, id: string): { n: number; w: number } => {
  * How well you play with somebody from any club. The team keeps count of its own pairs; with
  * others it follows from the matches you have played together.
  */
-export function chemistryWith(c: Career, id: string, extra = 0): number {
+export function chemistryWith(c: Career, id: string): number {
   const squad = mySquad(c);
-  if (squad.members.some((m) => m.player.id === id)) return chemistryOf(squad, ME, id);
-  const n = together(c, id).n + extra;
-  if (n === 0) return 0;
-  return grownChemistry({ id: '', name: '', members: [meIn(c), personIn(c, id)], chemistry: {} }, ME, id, n);
+  return squad.members.some((m) => m.player.id === id) ? chemistryOf(squad, ME, id) : grown(c, id, 0, together(c, id).n);
 }
+
+/** Chemistry that starts at `from` after this many more matches together. */
+const grown = (c: Career, id: string, from: number, matches: number): number =>
+  matches === 0 ? from : grownChemistry({ id: '', name: '', members: [meIn(c), personIn(c, id)], chemistry: { [pairKey(ME, id)]: from } }, ME, id, matches);
 
 /** Somebody who would play the tournament with you. */
 export interface Partner {
@@ -115,9 +121,18 @@ function matesOf(c: Career): Member[] {
   return squad.members.filter((m) => m.player.id !== ME && !away.includes(m.player.id));
 }
 
-function outsidersFor(c: Career, wanted: readonly string[]): Member[] {
+/** What an outsider has that your own team has not, compared with the team-mates who are free. */
+function edgeOver(mates: readonly Member[], mine: Side, p: Member['player']): 'star' | 'missing' | null {
+  const best = (of: readonly Member[]): number => Math.min(...of.map((m) => m.player.rating));
+  if (p.rating < best(mates) - 0.05) return 'star';
+  return p.side !== mine && p.rating < best(mates.filter((m) => m.player.side === p.side)) - 0.05 ? 'missing' : null;
+}
+
+/** People from other clubs who say yes: often a star, somebody for the side your team lacks, and old acquaintances. */
+function outsidersFor(c: Career, mates: readonly Member[], wanted: readonly string[]): Member[] {
   const me = meIn(c).player;
-  return Object.values(c.clubs)
+  const best = Math.min(...mates.map((m) => m.player.rating));
+  const all = Object.values(c.clubs)
     .filter((x) => x.squad.id !== c.club)
     .flatMap((x) => x.squad.members.filter((m) => wanted.includes(m.player.id) || strongest(x.squad, 4).includes(m)))
     .filter((m) => me.rating - m.player.rating <= WEEKEND.reach)
@@ -126,13 +141,19 @@ function outsidersFor(c: Career, wanted: readonly string[]): Member[] {
       const met = c.matches.some((x) => x.opponents.some((o) => o.id === id));
       const appeal =
         0.12 * Math.min(8, together(c, id).n) + (met ? 0.35 : 0) + (wanted.includes(id) ? 0.5 : 0) + (side === me.side ? 0 : 0.3) -
-        // People play with somebody of about their own level.
-        Math.abs(me.rating - rating - 0.15) + 0.35 * new Rng(hash(weekendSeed(c, 417), hashText(id))).next();
+        // Nobody asks somebody who is a lot weaker than their own team-mates.
+        Math.abs(best - rating) + 0.35 * new Rng(hash(weekendSeed(c, 417), hashText(id))).next();
       return { m, appeal };
     })
     .sort((a, b) => b.appeal - a.appeal)
-    .slice(0, WEEKEND.outsiders)
     .map(({ m }) => m);
+  const { chance, from, to } = WEEKEND.star;
+  const better = (m: Member): number => best - m.player.rating;
+  const stars = new Rng(weekendSeed(c, 441)).next() < chance ? all.filter((m) => better(m) >= from && better(m) <= to) : [];
+  const picked = [stars[0], all.find((m) => m !== stars[0] && edgeOver(mates, me.side, m.player) === 'missing')].filter((m) => m !== undefined);
+  // The other places are for people who are not stronger than everybody you have.
+  const others = all.filter((m) => !picked.includes(m)).sort((a, b) => Number(better(a) >= from) - Number(better(b) >= from));
+  return [...picked, ...others].slice(0, WEEKEND.outsiders);
 }
 
 /**
@@ -145,13 +166,12 @@ export function partnersFor(c: Career, wanted: readonly string[] = []): Partner[
   const mates = matesOf(c);
   const hoping = hopeful(c, mates);
   const said = new Set<string>();
-  return [...mates, ...outsidersFor(c, wanted)].map((member): Partner => {
+  return [...mates, ...outsidersFor(c, mates, wanted)].map((member): Partner => {
     const { player: p } = member;
-    const rng = new Rng(hash(weekendSeed(c, 419), hashText(p.id)));
-    // The whole list is on one screen, so a line comes back only when all others have been used.
+    // The whole list is on one screen, and next season there is another one.
     const say = (lines: readonly string[]): string => {
-      const fresh = lines.filter((l) => !said.has(l));
-      const line = rng.pick(fresh.length > 0 ? fresh : lines);
+      const at = Array.from(lines, (_, i) => turn(c, lines, 3 * c.seasons.length + i));
+      const line = at.find((l) => !said.has(l)) ?? at[said.size % at.length]!;
       said.add(line);
       return fill(line, { name: firstName(p.name), side: p.side, ...together(c, p.id) });
     };
@@ -160,9 +180,9 @@ export function partnersFor(c: Career, wanted: readonly string[] = []): Partner[
     const outside = !mates.includes(member);
     const better = me.rating - p.rating;
     const pitch =
-      better > 0.3 ? 'stronger' : together(c, p.id).n >= 3 ? 'together' : chemistry >= 0.5 ? 'settled' : outside && met ? (met.won ? 'lost' : 'won') : p.side !== me.side ? 'side' : 'keen';
+      (outside && edgeOver(mates, me.side, p)) || (better > 0.3 ? 'stronger' : together(c, p.id).n >= 3 ? 'together' : chemistry >= 0.5 ? 'settled' : outside && met ? (met.won ? 'lost' : 'won') : p.side !== me.side ? 'side' : 'keen');
     const flaw =
-      p.side === me.side ? 'sameSide' : chemistry < 0.12 ? 'stranger' : member.form < -0.4 ? 'form' : better < -0.3 ? 'weaker' : better > 0.3 ? 'rating' : 'none';
+      member.sore === ME ? 'sore' : p.side === me.side ? 'sameSide' : chemistry < 0.12 ? 'stranger' : member.form < -0.4 ? 'form' : better < -0.3 ? 'weaker' : better > 0.3 ? 'rating' : 'none';
     return {
       member, club: homeOf(c, p.id), outside, chemistry,
       pitch: say(PARTNER_PITCH[pitch]),
@@ -341,13 +361,13 @@ export function fixtureOf(c: Career): Fixture | null {
     club,
     chemistry: chemistryNow(c, t),
     legs: { me: legs(ME), partner: legs(t.partner), opponents: [legs(players[0]), legs(players[1])] },
-    line: new Rng(hash(weekendSeed(c, 431), round)).pick(OPPONENT_LINES[mood]),
+    line: turn(c, OPPONENT_LINES[mood], c.seasons.length + round),
     breather: round > t.breathers.length && !t.live,
   };
 }
 
 const talksIn = (t: Tournament): number => t.breathers.filter((b) => b === 'talk').length;
-const chemistryNow = (c: Career, t: Tournament): number => chemistryWith(c, t.partner, WEEKEND.talk * talksIn(t));
+const chemistryNow = (c: Career, t: Tournament): number => grown(c, t.partner, chemistryWith(c, t.partner), WEEKEND.talk * talksIn(t));
 
 /** Uses the time before the next round. Once per round, and not before the first one. */
 export function breathe(c: Career, what: Breather): { career: Career; line: string } {
@@ -356,7 +376,7 @@ export function breathe(c: Career, what: Breather): { career: Career; line: stri
   if (!next?.breather) throw new Error('There is no time for that now');
   // A round in which you did nothing stays empty, so that nobody saves up their breaks.
   const breathers = [...t.breathers, ...Array.from({ length: next.round - 1 - t.breathers.length }, () => null), what];
-  const line = new Rng(hash(weekendSeed(c, 433), next.round)).pick(BREATHER_SPECS[what].done);
+  const line = turn(c, BREATHER_SPECS[what].done, 2 * c.seasons.length + next.round);
   let career: Career = { ...c, tournament: { ...t, breathers } };
   if (what === 'rest') {
     const legs = { ...t.legs };
@@ -366,14 +386,14 @@ export function breathe(c: Career, what: Breather): { career: Career; line: stri
     let { knowledge } = c;
     for (const m of next.opponents) knowledge = learned(knowledge, m.player.id, WEEKEND.watched);
     career = { ...career, knowledge };
-  } else career = closer(career, t.partner, WEEKEND.talk);
+  }
   return { career, line };
 }
 
 /** Team-mates take what they learned about each other back to the team. */
 function closer(c: Career, partner: string, matches: number): Career {
   const squad = mySquad(c);
-  if (!squad.members.some((m) => m.player.id === partner)) return c;
+  if (!isMate(c, partner)) return c;
   return withSquad(c, { ...squad, chemistry: { ...squad.chemistry, [pairKey(ME, partner)]: grownChemistry(squad, ME, partner, matches) } });
 }
 
@@ -536,7 +556,7 @@ export function bookRound(c: Career, end: MatchState, seat: 0 | 1, others: reado
     fatigue: first ? [...ours, ...theirs] : [...theirs, ...ours],
   };
   let career = closer({ ...own.career, tournament: written({ ...t, live: null }, score) }, t.partner, 1);
-  career = applyEffects(career, won && career.club === homeOf(c, t.partner).squad.id ? [{ kind: 'mood', who: t.partner, by: 0.06 }] : []);
+  career = applyEffects(career, won && isMate(c, t.partner) ? [{ kind: 'mood', who: t.partner, by: 0.06 }] : []);
   career = bookOthers(career, others);
   const after = entered(career);
   const reached = won && round < LAST_ROUND ? null : reachedIn(after);
@@ -546,9 +566,34 @@ export function bookRound(c: Career, end: MatchState, seat: 0 | 1, others: reado
       round, won, reached,
       mine: own.mine,
       chemistry: { from, to: chemistryNow(career, after) },
-      line: new Rng(hash(weekendSeed(c, 437), round)).pick(AFTER_LINES[reached ?? 'through']),
+      line: turn(c, AFTER_LINES[reached ?? 'through'], (reached ? 1 : 2) * c.seasons.length + round),
     },
   };
+}
+
+/**
+ * Stops before your next match: the other pair goes through without playing, and your rating stays
+ * as it is. A match that has started has to be finished; `playForMe` can do that.
+ */
+export function withdraw(c: Career): { career: Career; line: string } {
+  const t = entered(c);
+  const place = myPlace(t);
+  if (!place) throw new Error('You have no more matches in this tournament');
+  if (t.live) throw new Error('Finish this match first');
+  const { round, index, seat } = place;
+  const tournament = written(t, { round, index, winner: seat === 0 ? 1 : 0, sets: [], fatigue: [0, 0, 0, 0] });
+  const line = turn(c, WITHDRAWN_LINES, c.seasons.length);
+  return { career: applyEffects({ ...c, tournament }, isMate(c, t.partner) ? [{ kind: 'mood', who: t.partner, by: -0.15 }] : []), line };
+}
+
+/** Lets the AI play your next match, or finish the one that is `live`. The result goes to `bookRound`. */
+export function playForMe(c: Career, plan: CupPlan = { side: usualSide(entered(c)), tactic: 'balanced' }): { end: MatchState; seat: 0 | 1 } {
+  const { live } = entered(c);
+  const { day, lineUp, match, seat } = cupMatchOf(c, plan);
+  const { setup, state } = live ?? prepareMatch(day, lineUp, match);
+  const m = new Match(setup, structuredClone(state));
+  while (!m.over) m.autoPoint();
+  return { end: m.save(), seat: live ? (live.me as 0 | 1) : seat };
 }
 
 /** Plays the rest of the draw after you are out, so there is a winner. At most three matches: use a worker. */
@@ -584,6 +629,6 @@ export function closeTournament(c: Career, source?: Newcomer): Career {
   const reached = reachedIn(t)!;
   const { id, name, rating } = personIn(done, t.partner).player;
   const cup = { name: tournamentOf(done)!.name, partner: { id, name, rating }, reached };
-  const next = startBreak(applyEffects(done, spoils(t, reached, homeOf(done, t.partner).squad.id === done.club)), source);
+  const next = startBreak(applyEffects(done, spoils(t, reached, isMate(done, t.partner))), source);
   return { ...next, tournament: null, seasons: next.seasons.map((s, i) => (i === next.seasons.length - 1 ? { ...s, cup } : s)) };
 }
