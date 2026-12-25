@@ -83,4 +83,14 @@ One line each: what was chosen, and why.
 - **Between two rounds you choose one thing**: rest, watch the next opponents, or talk with your partner. Fatigue becomes a decision, and with bots no choice wins clearly more.
 - **Everybody in a tournament is somebody from a club you know**: scouting pays off, and you keep meeting the same people.
 - **A team-mate who hoped to be asked says so before you choose**: the price of a stronger stranger is visible.
+- **Rivals are ordinary members of ordinary clubs**: scouting, line-ups, tournaments and candidates work on them without a special case. The story only decides where they play next.
+- **One or two rivals in a pool, never more**: you should meet them often enough to remember, and miss them now and then.
+- **A rival works on what you beat them with**: that is how you notice that they remember.
+- **Truus never joins you, she stops**: not every story ends with a transfer, and an old hip is a good reason.
+- **An event almost every other week**: thirteen a year is enough to look forward to, and every event rests for at least 40 weeks, most for 85.
+- **Every choice has a price, and gambles show their odds in words**: there is something to weigh, and nobody can say that they were not warned.
+- **Promises are checked on the match day itself**: the line-up is where you find out what you said on Monday.
+- **The story makes you slightly stronger on average, about 0.15 level in eight years**: choosing well should pay, but training stays the way up.
+- **The Mirror is honest about his level and brings a slightly weaker partner**: with normal choices you win a bit less than half, and with good ones two out of three. A special match you always win is not special.
+- **The match against The Mirror can be put off once**: after that the poster stays up and you have to answer.
 - **A loud team-mate leaves a sore partner** (`Member.sore`): they ask for somebody else and play a little worse with this one until the two win together. A dent in the mood alone was a price nobody noticed.

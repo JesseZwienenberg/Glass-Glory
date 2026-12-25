@@ -7,6 +7,7 @@ import { botChoice } from '../sim/bots.ts';
 import { decide } from '../sim/policy.ts';
 import { newChoice } from '../sim/rally.ts';
 import { Rng, hash } from '../sim/rng.ts';
+import { rivalsAround } from '../story/rivals.ts';
 import { mySeat, prepareMatch, resultOf, type PreparedMatch } from '../team/day.ts';
 import { captainsLineUp } from '../team/lineup.ts';
 import { picksFor } from '../team/recruit.ts';
@@ -100,9 +101,10 @@ function playWeekend(c: Career, bot: CareerBot): Career {
   const rng = new Rng(hash(c.seed, c.calendar.count, 403));
   const { side } = meIn(c).player;
   const worth = (p: Partner): number => -p.member.player.rating + 0.5 * p.chemistry + (p.member.player.side === side ? 0 : 0.2) - (p.hopes ? 0 : 0.1);
-  const options = partnersFor(c);
+  const rivals = rivalsAround(c);
+  const options = partnersFor(c, rivals);
   const partner = bot.training === 'random' ? rng.pick(options) : options.reduce((a, b) => (worth(b) > worth(a) ? b : a));
-  let next = enterTournament(c, partner.member.player.id);
+  let next = enterTournament(c, partner.member.player.id, rivals);
   for (let f = fixtureOf(next); f; f = fixtureOf(next)) {
     if (f.breather) next = breathe(next, f.legs.me + f.legs.partner > 0.2 ? 'rest' : 'watch').career;
     const { day, lineUp, match, seat } = cupMatchOf(next, { side: usualSide(drawOf(next)!), tactic: 'balanced' });

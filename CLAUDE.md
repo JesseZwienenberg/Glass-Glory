@@ -5,6 +5,7 @@ Read `docs/SPEC.md` first, then `docs/PROGRESS.md`. Log open choices in `docs/DE
 - Run `npm run check` (types, tests, build) before every pull request. `main` must always be playable.
 - `src/sim` is the engine: pure, seeded, no DOM. Read `docs/ENGINE.md` before using or changing it. After changing physics, movement, shots or formation: `npm run train`, then `npm run calibrate -- --quick`.
 - `src/career` is the career, explained in `docs/CAREER.md`. After changing training, offers or fatigue: `npm run calibrate:career -- --quick`.
+- `src/story` and `src/content` are the events, the rivals and The Mirror, explained in `docs/STORY.md`. After changing them: `npm run story`.
 - Everything in the game is in English.
 - One page: `index.html` starts `src/main.tsx`. Read `docs/ARCHITECTURE.md` before touching the screens, the 3D court, saves or the analysis: it says which file owns what.
 - **Real players:** never put real names, ratings or passwords in this repository. That includes tests, examples and commit messages.

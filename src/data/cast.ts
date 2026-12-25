@@ -70,7 +70,18 @@ export const RIVALS: Rivals[] = [
   },
 ];
 
-const KNOWN = new Map<string, Body>([['you', YOU], ...[PARTNER, ...RIVALS.flatMap((r) => r.players)].map((p) => [p.id, p.body] as const)]);
+/** The people of the story, see `src/content/rivals.ts`. */
+const STORY: [string, Body][] = [
+  ['rival-merel', body({ height: 1.85, girth: 0.86, shoulders: 0.88, hair: 'ponytail', hairColor: '#a34b22', skin: '#f0c7a8', racketFace: '#7fd4c1', stoop: 0.04, stance: 1.15 })],
+  ['rival-guus', body({ height: 2.08, girth: 1.18, shoulders: 1.2, belly: 0.45, hairColor: '#c9975a', skin: '#d99f78', cap: '#10131b', beard: true, racketFace: '#ff5a36', stoop: 0, stance: 1.2 })],
+  ['rival-truus', body({ height: 1.74, girth: 1.12, shoulders: 0.88, belly: 0.4, hair: 'bun', hairColor: '#d6d6d6', skin: '#e8bb9a', skirt: true, racketFace: '#ff9ac1', stoop: 0.1, stance: 0.95 })],
+  ['rival-evertjan', body({ height: 2.04, girth: 0.94, shoulders: 1.06, hairColor: '#9a9a9a', skin: '#e3b291', headband: '#ffffff', racketFace: '#e6f23c', stoop: 0, stance: 1 })],
+  ['rival-bo', body({ height: 1.8, girth: 0.8, shoulders: 0.84, hair: 'curls', hairColor: '#1d1512', skin: '#8a5638', racketFace: '#59e0ff', stoop: 0.02, stance: 1.05 })],
+  // The Mirror looks like the player, until you see the racket.
+  ['rival-mirror', { ...YOU, racketFace: '#59e0ff', headband: '#10131b' }],
+];
+
+const KNOWN = new Map<string, Body>([['you', YOU], ...STORY, ...[PARTNER, ...RIVALS.flatMap((r) => r.players)].map((p) => [p.id, p.body] as const)]);
 
 const SKINS = ['#f0c7a8', '#e3b291', '#d99f78', '#c98d66', '#a86f49', '#8a5638', '#6b4230'];
 const HAIRS = ['#1d1512', '#3b2417', '#6b4a2c', '#8a6a48', '#c9975a', '#e3bd6d', '#a34b22', '#9a9a9a'];

@@ -99,7 +99,7 @@ export function interest(c: Career, division: number, lacks: boolean): number {
 
 const fill = (line: string, words: Record<string, string>): string => line.replace(/\{(\w+)\}/g, (_, k: string) => words[k]!);
 
-function offerFrom(c: Career, club: Club, seed: number): TeamOffer {
+export function offerFrom(c: Career, club: Club, seed: number): TeamOffer {
   const rng = new Rng(hash(seed, hashText(club.squad.id), 365));
   const me = meIn(c).player;
   const { squad } = club;
