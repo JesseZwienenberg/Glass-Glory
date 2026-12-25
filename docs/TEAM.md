@@ -43,7 +43,7 @@ const rally = replayPoint(b.prepared, highlights[0]);                      // fi
 
 ## Rules that keep it honest
 
-- **No team bonus.** Side, partner, form and mood move the attributes the engine plays with, by a few points (`comfort.ts`). One level is about 6 points. Chemistry and tactics go to the engine as they are.
+- **No team bonus.** Side, partner, form and mood move the attributes the engine plays with, by a few points (`comfort.ts`). One level is about 5 points. The rating never decides how somebody plays: `fieldedPlayer` gives the engine their true `level`. Chemistry and tactics go to the engine as they are.
 - **No answers.** Nothing here ranks line-ups for the player.
 - `Member.player` holds the true strength. Read what a match will use with `fieldedPlayer`.
 - The rating in `Member.player.rating` follows results only; training changes attributes.

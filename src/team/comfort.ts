@@ -3,12 +3,12 @@
  * attributes that the engine plays with, and every part can be shown on screen.
  */
 import type { SimPair } from '../sim/types.ts';
-import { chemistryOf, clamp, memberOf, shifted } from './squad.ts';
+import { chemistryOf, clamp, memberOf, round3, shifted, trueLevel } from './squad.ts';
 import type { Member, PairPlan, Side, SimPlayer, Squad } from './types.ts';
 
 export interface Comfort {
   what: 'side' | 'partner' | 'form' | 'mood';
-  /** Attribute points. One level is about 6 points, so these are small. */
+  /** Attribute points. One level is about 5 points, so these are small. */
   points: number;
   line: string;
 }
@@ -36,11 +36,15 @@ export function comfortOf(m: Member, side: Side, partner: string): Comfort[] {
   return out;
 }
 
-/** The player the engine gets for this match. Legs do not care about sides or moods. */
+/**
+ * The player the engine gets for this match. Legs do not care about sides or moods. Judgement goes
+ * with true strength on a normal day, so neither a rating that lags behind nor a mood changes it.
+ */
 export function fieldedPlayer(m: Member, side: Side, partner: string): SimPlayer {
   const total = comfortOf(m, side, partner).reduce((s, c) => s + c.points, 0);
   const p = shifted(m.player, total, (k) => k !== 'speed' && k !== 'stamina');
   p.attributes.composure = Math.round(clamp(p.attributes.composure + MOOD_COMPOSURE * m.mood, 1, 99) * 10) / 10;
+  p.level = round3(trueLevel(m.player));
   return p;
 }
 
