@@ -1,8 +1,9 @@
 import { STRETCH, standAt } from './contact.ts';
+import { sideOf } from './context.ts';
 import { facing, partnerOf, teamOf } from './court.ts';
 import { timeToReach, type Body } from './movement.ts';
 import { BALL_RADIUS, End, Flight, free, freeFlight, losesPoint, simulate, type Launch, type Physics, type ServeBox } from './physics.ts';
-import { advance, followDelay, readDelay, recoverDelay, surpriseOf, type Choice, type Rally } from './rally.ts';
+import { advance, followDelay, readDelay, readiness, recoverDelay, type Choice, type Rally } from './rally.ts';
 import { Rng } from './rng.ts';
 import { SHOT_SPECS, flightTime, paceOf, perturb, solveLaunch, spreadFactor, spreadOf, swingOf, type Spread } from './shots.ts';
 
@@ -147,17 +148,31 @@ export function bodiesAfter(r: Rally, ch: Choice): Body[] {
   const team = teamOf(h);
   const c = r.contacts[ch.contact]!;
   const spec = SHOT_SPECS[ch.shot];
-  return r.bodies.map((from, i) => {
+  const bodies = r.bodies.map((from, i) => {
     const b = { ...from };
     const legs = seats[i]!.legs;
     if (i !== h) advance(b, legs, c.t);
     else if (ch.shot !== 'serve') standAt(b, legs, c);
-    if (i === h) b.delay = recoverDelay(spec, c);
-    else if (i === partnerOf(h)) b.delay = followDelay(b, chemistry[team]);
-    else b.delay = readDelay(r.ctx, i, b, h, spec, ch.shot === 'serve' ? 1 : surpriseOf(r.aims, h, ch.tx));
     return b;
   });
+  const surprise = ch.shot === 'serve' ? 1 : readyFor(r, bodies)[sideOf(team, ch.tx)]!;
+  bodies.forEach((b, i) => {
+    if (i === h) b.delay = recoverDelay(spec, c);
+    else if (i === partnerOf(h)) b.delay = followDelay(b, chemistry[team]);
+    else b.delay = readDelay(r.ctx, i, b, h, spec, surprise);
+  });
+  return bodies;
 }
+
+/** How ready the opponents are for a ball to my left, the middle and my right, with everybody at the moment I hit. */
+function readyFor(r: Rally, bodies: readonly Body[]): Float64Array {
+  const first = teamOf(r.hitter) === 0 ? 2 : 0;
+  return readiness(r.aims, r.hitter, bodies[first]!, bodies[first + 1]!, new Float64Array(3));
+}
+
+/** The factor on the opponents' reaction time for this choice: below 1 they were waiting for it. */
+export const surpriseOf = (r: Rally, ch: Choice): number =>
+  ch.shot === 'serve' ? 1 : readyFor(r, bodiesAfter(r, ch))[sideOf(teamOf(r.hitter), ch.tx)]!;
 
 /** Seconds after the hit until this player can play a ball at (x, y). The engine asks the same. */
 export const arrival = (r: Rally, bodies: readonly Body[], player: number, x: number, y: number): number =>

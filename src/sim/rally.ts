@@ -114,19 +114,42 @@ export function readDelay(ctx: PointContext, i: number, b: Body, hitter: number,
 /** How comfortable a ball has to be before the stronger player takes it from the partner. */
 const MINE = 0.65;
 
-const EXPECT = 0.45;
+const EXPECT = 0.6;
+const LEAN = 0.35;
+/** Across the court, seen by the hitter: the middle of the left side, the centre and the right side. */
+const LANES = [-3.3, 0, 3.3] as const;
+
 /**
- * How a ball towards `tx` surprises the opponents, as a factor on their reaction time. 1 for a
- * player who spreads the balls evenly. Always the same side: 0.7 there and 1.15 anywhere else.
+ * How ready a pair is for a ball to the left, the middle and the right (seen by the hitter), as
+ * factors on their reaction time: 1 is normal, less is a ball they were waiting for.
+ *
+ * They remember where this player aims: always the same side makes that side 0.6 and the others 1.2.
+ * And they know the hole they leave. Everybody leans towards it, so the ball behind them comes as
+ * a surprise.
  */
-export const surpriseOf = (aims: ArrayLike<number>, hitter: number, tx: number): number =>
-  1 - EXPECT * (aims[3 * hitter + sideOf(teamOf(hitter), tx)]! - 1 / 3);
+export function readiness(aims: ArrayLike<number>, hitter: number, a: Spot, b: Spot, out: Float64Array): Float64Array {
+  const dir = facing(teamOf(hitter));
+  let holes = 0;
+  for (let k = 0; k < 3; k++) {
+    const x = LANES[k]! * dir;
+    const free = Math.min(Math.abs(x - a.x - 0.2 * a.vx), Math.abs(x - b.x - 0.2 * b.vx));
+    out[k] = Math.max(0, Math.min(1, (free - HOLE) / 2));
+    holes += out[k]!;
+  }
+  for (let k = 0; k < 3; k++) {
+    const hole = out[k]!;
+    out[k] = 1 - EXPECT * (aims[3 * hitter + k]! - 1 / 3) - LEAN * (hole - 0.5 * (holes - hole));
+  }
+  return out;
+}
+/** Metres from the nearest player before a lane counts as a hole: a little more than when they stand in place. */
+const HOLE = 2.4;
 
 /**
  * Extra seconds per m/s for somebody who is still running when the opponents hit. Players stop and
  * hop just before that moment, so a place you reach in time beats a better one you don't.
  */
-export const CAUGHT = 0.05;
+export const CAUGHT = 0.04;
 /** Seconds before the hitter can move again. */
 export const recoverDelay = (spec: ShotSpec, c: Contact): number => spec.recovery + 0.22 * c.rush;
 /** Seconds before the partner moves along. Pairs who know each other need less. */
@@ -140,6 +163,7 @@ const launch: Launch = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, wx: 0, wy: 0, wz
 const spread: Spread = { speed: 0, lift: 0, aim: 0, spin: 0 };
 const spot: Spot = { x: 0, y: 0, vx: 0, vy: 0 };
 const cover = { x: 0, y: 0 };
+const ready = new Float64Array(3);
 const rng = new Rng();
 const optionsA = contactSet();
 const optionsB = contactSet();
@@ -442,9 +466,11 @@ export class Rally {
     const a = team * 2;
     const b = a + 1;
     const serve = ch.shot === 'serve';
+    readiness(this.aims, this.hitter, bodies[a]!, bodies[b]!, ready);
+    const surprise = serve ? 1 : ready[sideOf(1 - team, ch.tx)]!;
     for (const i of [a, b]) {
       const body = bodies[i]!;
-      body.delay = readDelay(ctx, i, body, this.hitter, SHOT_SPECS[ch.shot], serve ? 1 : surpriseOf(this.aims, this.hitter, ch.tx));
+      body.delay = readDelay(ctx, i, body, this.hitter, SHOT_SPECS[ch.shot], surprise);
     }
     if (!serve) this.notice(team, ch.tx);
 

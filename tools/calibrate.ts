@@ -9,20 +9,22 @@
  */
 import { writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { plainChoice } from '../src/match/options.ts';
+import { clampTarget, plainChoice, withSpot } from '../src/match/options.ts';
+import { blurOf, lightOf, newField, newLight, theirReach } from '../src/match/read.ts';
 import { botChoice, type Bot } from '../src/sim/bots.ts';
 import { matchChance } from '../src/sim/markov.ts';
 import { Match, autoMatch, type MatchSetup } from '../src/sim/match.ts';
 import { attributeLevel, makePlayer, plainPlayer } from '../src/sim/players.ts';
 import { decide } from '../src/sim/policy.ts';
-import { newChoice } from '../src/sim/rally.ts';
+import { newChoice, type Choice, type Rally } from '../src/sim/rally.ts';
+import { facing, teamOf } from '../src/sim/court.ts';
 import { Rng, hash } from '../src/sim/rng.ts';
-import { listOptions, search } from '../src/sim/rollout.ts';
+import { listOptions, search, weakSpots } from '../src/sim/rollout.ts';
 import { ATTRIBUTES, RISKS, SHOTS, STYLES, TACTICS, type Attribute, type Side, type SimPair, type Style, type Tactic } from '../src/sim/types.ts';
 import { parallel, serve } from './pool.ts';
 
-/** The engine's bots, and somebody who presses Play on whatever the screen starts with. */
-type Hand = Bot | 'default';
+/** The engine's bots, somebody who presses Play on whatever the screen starts with, and somebody who drags that to the light. */
+type Hand = Bot | 'default' | 'light';
 
 type Job =
   | { kind: 'match'; seed: number; n: number; rating: number; gap: number; bot: Hand; every: boolean; style?: Style; boost?: Attribute; spot?: Spot }
@@ -131,6 +133,18 @@ function run(job: Job): Tally {
   return t;
 }
 
+/** The easiest ball and the plain shot, aimed at the biggest patch of floor they hardly reach. */
+function toTheLight(r: Rally): Choice {
+  const plain = plainChoice(r);
+  if (plain.shot === 'serve') return plain;
+  const [a, b] = theirReach(r, plain, [newField(), newField()]);
+  // As blurred as this player sees it on the screen.
+  const at = lightOf(a, b, blurOf(r.ctx.seats[r.hitter]!.player.attributes.anticipation), facing(teamOf(r.hitter)), newLight()).spot;
+  if (!at) return plain;
+  const [tx, ty] = clampTarget(r, plain.shot, at.x, at.y);
+  return withSpot(r, { ...plain, tx, ty });
+}
+
 function playMatch(setup: MatchSetup, bot: Hand, every: boolean, seat: number, t: Tally): void {
   const m = new Match({ ...setup, me: seat });
   let luck = 0;
@@ -141,7 +155,7 @@ function playMatch(setup: MatchSetup, bot: Hand, every: boolean, seat: number, t
     else {
       r = m.startPoint(plan);
       const ch = newChoice();
-      while (!r.over) r.play(r.hitter !== seat ? decide(r, ch) : bot === 'default' ? plainChoice(r) : botChoice(bot, r));
+      while (!r.over) r.play(r.hitter !== seat ? decide(r, ch) : bot === 'default' ? plainChoice(r) : bot === 'light' ? toTheLight(r) : botChoice(bot, r));
       m.finishPoint();
     }
     const won = r.winner === 0 ? 1 : 0;
@@ -171,7 +185,7 @@ function bestShots(seed: number, n: number, rng: Rng, t: Tally): void {
         decide(r, ch);
         if (r.shots > 0 && rng.next() < 0.12 && t.positions < n) {
           t.positions++;
-          const best = search(r, listOptions(r), hash(seed, t.positions), {
+          const best = search(r, [...listOptions(r), ...weakSpots(r)], hash(seed, t.positions), {
             rounds: [8, 16, 40, 80],
             keep: [16, 6, 2, 1],
             lines: true,
@@ -305,17 +319,24 @@ const SECTIONS: Section[] = [
   {
     id: 'bots',
     title: 'What my choices are worth',
-    note: 'One player of team 0 is replaced at the key points only. The luck of the points the bot did not play is taken out as a control variate; the raw share of matches won is shown next to it.',
+    note: 'One player of team 0 is replaced at the key points only. The luck of the points the bot did not play is taken out as a control variate; the raw share of matches won is shown next to it. "Into the light" reads the court but does not think: the easiest ball, the plain shot, aimed at the middle of the biggest patch of floor they hardly reach. That should help, and choosing well should help clearly more.',
     jobs: [
       { label: 'strong0', job: match({ bot: 'strong', gap: 0 }), n: 320, batch: 8 },
       { label: 'strong5', job: match({ bot: 'strong', gap: 0.5 }), n: 320, batch: 8 },
       { label: 'strong10', job: match({ bot: 'strong', gap: 1 }), n: 320, batch: 8 },
+      { label: 'light0', job: match({ bot: 'light', gap: 0 }), n: 640, batch: 16 },
       { label: 'random0', job: match({ bot: 'random', gap: 0 }), n: 2000, batch: 100 },
     ],
     report: (get) => [
       botRow('Strong bot, equal strength', get('strong0'), 0.7, 0.8),
       botRow('Strong bot, half a level weaker', get('strong5'), 0.48, 0.6),
       botRow('Strong bot, one level weaker', get('strong10'), 0.28, 0.38),
+      {
+        what: 'Always into the light, equal strength',
+        target: 'more than a level opponent, at least 4 points below the strong bot',
+        measured: `${pct(steadyRate(get('light0')))} ± ${pct(steadyError(get('light0')))} (raw ${pct(matchRate(get('light0')), 0)} of ${get('light0').matches})`,
+        ok: within(steadyRate(get('light0')), 0.5, steadyRate(get('strong0')) - 0.04),
+      },
       botRow('Random bot, equal strength', get('random0'), 0.2, 0.35),
     ],
   },
@@ -405,16 +426,16 @@ const SECTIONS: Section[] = [
   {
     id: 'styles',
     title: 'Styles are different, not better',
-    note: 'A pair with one style against pairs of mixed styles with the same rating.',
-    jobs: STYLES.map((style) => ({ label: style, job: match({ style }), n: 700, batch: 50 })),
+    note: 'A pair with one style against pairs of mixed styles with the same rating, among strong players and among beginners.',
+    jobs: STYLES.flatMap((style) => [3, 7.4].map((rating) => ({ label: `${style}/${rating}`, job: match({ style, rating }), n: 500, batch: 50 }))),
     report: (get) =>
       STYLES.map((s) => {
-        const t = get(s);
+        const both = [3, 7.4].map((rating) => get(`${s}/${rating}`));
         return {
           what: s,
-          target: '42% to 58% of matches',
-          measured: `${pct(matchRate(t))} ± ${pct(matchError(t))}, ${pct(pointRate(t))} of points`,
-          ok: within(matchRate(t), 0.42, 0.58),
+          target: '42% to 58% of matches at both levels',
+          measured: both.map((t, i) => `level ${[3, 7.4][i]}: ${pct(matchRate(t))} ± ${pct(matchError(t))}, ${pct(pointRate(t))} of points`).join('; '),
+          ok: both.every((t) => within(matchRate(t), 0.42, 0.58)),
         };
       }),
   },

@@ -26,7 +26,7 @@ export const OVERHEAD_FROM = 2.05;
 export const MAX_HEIGHT = 3;
 const MIN_HEIGHT = 0.1;
 /** Distance from body to ball at full stretch, and where a player likes to have it. */
-export const STRETCH = 1.3;
+export const STRETCH = 1.45;
 const COMFORT_REACH = 0.7;
 
 export class Contact {

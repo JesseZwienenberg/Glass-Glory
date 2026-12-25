@@ -8,8 +8,8 @@ import { HALF_LENGTH, HALF_WIDTH, facing, partnerOf, teamOf, type Team } from '.
 import type { Body } from '../sim/movement.ts';
 import { Flight, simulate, type Launch } from '../sim/physics.ts';
 import { attributeLevel } from '../sim/players.ts';
-import { bodiesAfter, perfectFlight } from '../sim/preview.ts';
-import { advance, readDelay, surpriseOf, type Choice, type Rally } from '../sim/rally.ts';
+import { bodiesAfter, perfectFlight, surpriseOf } from '../sim/preview.ts';
+import { advance, readDelay, type Choice, type Rally } from '../sim/rally.ts';
 import { Rng } from '../sim/rng.ts';
 import { RISK_SPECS, flightTime, gauge, legalShots, paceOf, solveLaunch } from '../sim/shots.ts';
 import { ATTRIBUTES, RISKS, type Attribute } from '../sim/types.ts';
@@ -136,7 +136,7 @@ export function dangerOf(t: Take | null): string {
  */
 export function foresee(r: Rally, ch: Choice): 'expected' | 'surprise' | null {
   if (ch.shot === 'serve') return null;
-  const late = surpriseOf(r.aims, r.hitter, ch.tx);
+  const late = surpriseOf(r, ch);
   return late < 0.85 ? 'expected' : late > 1.09 ? 'surprise' : null;
 }
 

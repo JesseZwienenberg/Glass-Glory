@@ -1,5 +1,5 @@
 /** What we know about somebody, and what we have to guess. */
-import { STYLE_SPECS, attributeLevel } from '../sim/players.ts';
+import { attributeLevel, talentOf } from '../sim/players.ts';
 import { ATTRIBUTES, type Attribute, type Attributes, type SimPair } from '../sim/types.ts';
 import { clamp, round3 } from './squad.ts';
 import type { Knowledge, SimPlayer } from './types.ts';
@@ -35,7 +35,7 @@ export function notesOn(p: SimPlayer, known: number): ScoutNote[] {
  */
 export function pictured(p: SimPlayer, known: number): SimPlayer {
   const style = known >= KNOWS_STYLE ? p.style : 'allRounder';
-  const base = attributeLevel(p.rating) + STYLE_SPECS[style].talent;
+  const base = attributeLevel(p.rating) + talentOf(style, p.rating);
   const attributes = {} as Attributes;
   for (const k of ATTRIBUTES) attributes[k] = base + (p.attributes[k] - base) * known;
   return {

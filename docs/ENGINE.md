@@ -37,7 +37,7 @@ A `Choice` is `{ contact, shot, risk, power, tx, ty, px, py }`: how to take the 
 
 `play(choice)` does five things: everybody moves to the moment of contact, the launch gets this player's error, the ball flies until it is dead, the hitting pair recovers, and the other pair decides who takes it and how.
 
-What decides how soon somebody can move is all in `readDelay`, `followDelay` and `recoverDelay`: how readable the shot is, whether they were still running when the ball was hit (`CAUGHT`), and whether they expected it on that side. `r.aims` holds what the opponents remember of each player's last balls (shares of left, middle and right), and `surpriseOf` turns that into time. It lives on from point to point.
+What decides how soon somebody can move is all in `readDelay`, `followDelay` and `recoverDelay`: how readable the shot is, whether they were still running when the ball was hit (`CAUGHT`), and whether they expected it on that side. `readiness` in `rally.ts` decides the last one from two things: where this player usually aims (`r.aims`, shares of left, middle and right, which live on from point to point), and the hole the pair itself leaves at that moment, because everybody sees that one coming. `surpriseOf(r, choice)` in `preview.ts` gives the result for one choice: below 1 they expect it, above 1 it surprises them. Of `me`, only the balls in key points are remembered: nobody should be read for what the AI did with their racket.
 
 Set `r.history = []` before `start` to record every stroke (`StrokeRecord`): bodies with their targets, launch, seed and result. `simulate(new Flight(), physics, team, launch, new Rng(record.seed), serveBox)` gives the exact path again with all bounces, and `bodyAt(body, legs, t, out)` gives every body in between.
 
@@ -46,7 +46,7 @@ Set `r.history = []` before `start` to record every stroke (`StrokeRecord`): bod
 - `listOptions(r)` and `legalShots(contact, isReturn)`: the shots that make sense.
 - `previewShot(r, choice)`: path, spread ellipse and chance to land in, from the launch, error and flight code of the real stroke.
 - `bodiesAfter(r, choice)` and `arrival(r, bodies, player, x, y)`: who can be where, and when. This is the function that decides who reaches a ball.
-- `search(r, options, seed)`: rollouts with common random numbers, for the analysis afterwards. Run it in a worker. Use `asKnownBy(ctx, team)` so nobody is blamed for what they could not know.
+- `search(r, options, seed)`: rollouts with common random numbers, for the analysis afterwards. Run it in a worker. `weakSpots(r)` adds, for every shot and swing, the place where their best answer is least comfortable (about 10 ms). Use `asKnownBy(ctx, team)` so nobody is blamed for what they could not know.
 
 ## How it is built
 
@@ -62,4 +62,16 @@ Set `r.history = []` before `start` to record every stroke (`StrokeRecord`): bod
 | `score`, `markov`, `rating` | Scoring, exact win chance and leverage, the rating formula |
 | `match`, `rollout`, `bots`, `preview` | Whole matches, looking ahead, test players, and what the screen shows |
 
-After a change to physics, movement, shots or formation: `npm run train`, then `npm run calibrate`. The full run takes about 40 minutes and writes `docs/BALANCE.md`; `-- --quick` or `-- --only=gap,bots` prints a rough answer in minutes.
+After a change to physics, movement, shots or formation: `npm run train`, then `npm run calibrate`. The full run takes about an hour and writes `docs/BALANCE.md`; `-- --quick` or `-- --only=gap,bots` prints a rough answer in minutes.
+
+## What moves what
+
+| To change | Turn |
+| --- | --- |
+| What a level is worth | The slope in `attributeLevel` (`players.ts`) |
+| What good choices are worth (the strong bot) | How well the AI foresees the answer (`reply.ts`): compare its forecast with `findContacts` before turning anything else. After that how much it misjudges (`mindOf`) and how much court players cover (`movement.ts`) |
+| Rally length | Reaction and running speed against the spread (`SPEED_SIGMA`, `LIFT_SIGMA`, `AIM_SIGMA`); a longer pace range per shot shortens the rallies of strong players |
+| What one attribute is worth | `SLOPES` in `shots.ts` |
+| A style that wins too much | Its `talent`: one number for the middle of the ladder and one per level, because a smash is worth more among beginners |
+
+Weigh every change with a few thousand points per number: 1,600 matches still leave 1.3% of noise on a win rate, and the strong bot about 1.5%.

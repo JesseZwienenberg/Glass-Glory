@@ -1,9 +1,9 @@
-import { zoneOf, type PointContext, type Seat } from './context.ts';
+import { sideOf, zoneOf, type PointContext, type Seat } from './context.ts';
 import { Contact, KINDS, Kind, roomScore, rushOf, type ContactKind } from './contact.ts';
 import { HALF_LENGTH, HALF_WIDTH, facing, netHeight, teamOf } from './court.ts';
 import { bodyAt, type Body, type Spot } from './movement.ts';
 import { WEIGHTS } from './policyWeights.ts';
-import { CAUGHT, surpriseOf, type Choice, type Rally } from './rally.ts';
+import { CAUGHT, readiness, type Choice, type Rally } from './rally.ts';
 import { foreseeReply, reply, type Arc } from './reply.ts';
 import { Rng, hash } from './rng.ts';
 import {
@@ -120,7 +120,7 @@ export function estimateIn(c: Contact, tx: number, ty: number, time: number, s: 
  */
 function judge(ctx: PointContext, seat: Seat, team: number, c: Contact, spec: ShotSpec, kind: ContactKind, tx: number, ty: number): number {
   const seats = ctx.seats;
-  const read = seat.skills.read[spec.id]! * surpriseOf(aims, seat.index, tx);
+  const read = seat.skills.read[spec.id]! * ready[sideOf(team, tx)]!;
   const first = team === 0 ? 2 : 0;
   foes[0].delay = seats[first]!.legs.reaction * read + CAUGHT * (Math.abs(foes[0].vx) + Math.abs(foes[0].vy));
   foes[1].delay = seats[first + 1]!.legs.reaction * read + CAUGHT * (Math.abs(foes[1].vx) + Math.abs(foes[1].vy));
@@ -178,13 +178,12 @@ function judge(ctx: PointContext, seat: Seat, team: number, c: Contact, spec: Sh
   return v;
 }
 
-/** What the opponents remember of the hitter, for `judge`. */
-let aims: ArrayLike<number> = new Float64Array(12);
+/** How ready the opponents are per side, for `judge`. */
+const ready = new Float64Array(3);
 
 /** Puts the opponents where the hitter will see them at the moment of contact. */
 function foresee(r: Rally, team: number, t: number): void {
   const first = team === 0 ? 2 : 0;
-  aims = r.aims;
   for (let k = 0; k < 2; k++) {
     const i = first + k;
     const legs = r.ctx.seats[i]!.legs;
@@ -195,6 +194,7 @@ function foresee(r: Rally, team: number, t: number): void {
     f.vx = spot.vx;
     f.vy = spot.vy;
   }
+  readiness(r.aims, r.hitter, foes[0], foes[1], ready);
 }
 
 /** The AI's own estimate for one option: the chance to win the point with it. */
@@ -233,14 +233,14 @@ function tacticBonus(ctx: PointContext, team: 0 | 1, spec: ShotSpec, tx: number,
     case 'netEarly':
       return contactDepth > 5.5 && (shot === 'lob' || shot === 'chiquita') ? 0.03 : 0;
     case 'lobFirst':
-      return shot === 'lob' ? 0.09 : 0;
+      return shot === 'lob' ? 0.06 : 0;
     case 'targetOne':
       // Not a side of the court but a person: the ball they will have to answer themselves.
       return reply.who === ctx.target[team] ? 0.03 : 0;
     case 'playMiddle':
       return Math.abs(tx) < 1.3 ? 0.03 : 0;
     case 'slowDown':
-      return shot === 'lob' || shot === 'block' || shot === 'bandeja' || shot === 'chiquita' ? 0.05 : -0.02;
+      return shot === 'lob' || shot === 'block' || shot === 'bandeja' || shot === 'chiquita' ? 0.025 : -0.01;
     case 'protectPartner':
       // This one is about who takes the ball, not about where it goes: see `guard`.
       return 0;

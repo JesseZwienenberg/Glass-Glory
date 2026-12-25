@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { attributeLevel } from '../../src/sim/players.ts';
+import { attributeLevel, talentOf } from '../../src/sim/players.ts';
 import { ATTRIBUTES } from '../../src/sim/types.ts';
 import { bestSix, meIn, mySquad } from '../../src/career/clubs.ts';
 import { START_POINTS, newCareer } from '../../src/career/create.ts';
@@ -56,7 +56,7 @@ describe('a new career', () => {
     expect(() => newCareer(5, { ...WHO, points: { lob: 6, glass: 6, net: 1 } })).toThrow(`${START_POINTS}`);
     expect(() => newCareer(5, { ...WHO, points: { lob: 7 } })).toThrow();
     const mean = ATTRIBUTES.reduce((s, k) => s + meIn(c).player.attributes[k], 0) / ATTRIBUTES.length;
-    expect(Math.abs(mean - attributeLevel(8.4))).toBeLessThan(1.5);
+    expect(Math.abs(mean - attributeLevel(8.4) - talentOf(WHO.style, 8.4))).toBeLessThan(1.5);
   });
 });
 

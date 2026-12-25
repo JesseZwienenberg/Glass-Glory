@@ -2,12 +2,12 @@ import { describe, expect, test } from 'vitest';
 import { STRETCH } from '../src/sim/contact.ts';
 import { contextOf, type PointContext } from '../src/sim/context.ts';
 import { facing, teamOf } from '../src/sim/court.ts';
-import { bodyAt, legsOf, timeToReach, type Body } from '../src/sim/movement.ts';
+import { bodyAt, legsOf, timeToReach, type Body, type Spot } from '../src/sim/movement.ts';
 import { Flight, losesPoint, simulate } from '../src/sim/physics.ts';
 import { makePlayer, mindOf, plainPlayer } from '../src/sim/players.ts';
 import { decide } from '../src/sim/policy.ts';
 import { arrival, bodiesAfter, previewShot } from '../src/sim/preview.ts';
-import { Rally, newChoice, surpriseOf, type Choice } from '../src/sim/rally.ts';
+import { Rally, newChoice, readiness, type Choice } from '../src/sim/rally.ts';
 import { Rng } from '../src/sim/rng.ts';
 import { listOptions, rollOnce, search } from '../src/sim/rollout.ts';
 import type { SimPair, SimPlayer } from '../src/sim/types.ts';
@@ -343,7 +343,7 @@ describe('playing together', () => {
   test('holding the net is worth more than defending at the back', () => {
     // The same rallies, seen by who stands where when the ball is hit.
     const count = { net: 0, netWon: 0, back: 0, backWon: 0 };
-    for (let seed = 1; seed <= 1500; seed++) {
+    for (let seed = 1; seed <= 5000; seed++) {
       const r = new Rally(contextAt(4.5, seed % 50)).start(seed, seed % 4, seed % 2 === 0);
       const seen: { team: number; place: 'net' | 'back' }[] = [];
       while (!r.over) {
@@ -359,7 +359,7 @@ describe('playing together', () => {
       }
     }
     expect(count.net).toBeGreaterThan(500);
-    expect(count.netWon / count.net - count.backWon / count.back).toBeGreaterThan(0.02);
+    expect(count.netWon / count.net - count.backWon / count.back).toBeGreaterThan(0.03);
   });
 });
 
@@ -376,9 +376,17 @@ describe('reading each other', () => {
       }
     }
     const often = [0, 1, 2, 3].reduce((a, b) => (r.hits[b]! > r.hits[a]! ? b : a));
-    expect(surpriseOf(r.aims, often, 0)).toBeLessThan(surpriseOf(quiet, often, 0));
-    expect(surpriseOf(r.aims, often, 3)).toBeGreaterThan(1);
-    expect(surpriseOf(r.aims, often, -3)).toBeGreaterThan(1);
+    const at = (x: number, vx = 0): Spot => ({ x, y: 4, vx, vy: 0 });
+    const inPlace = (aims: Float64Array): Float64Array => readiness(aims, often, at(-2.4), at(2.4), new Float64Array(3));
+    expect([...inPlace(quiet)].every((f) => Math.abs(f - 1) < 0.01)).toBe(true);
+    const [left, middle, right] = inPlace(r.aims);
+    expect(middle!).toBeLessThan(0.85);
+    expect(left!).toBeGreaterThan(1);
+    expect(right!).toBeGreaterThan(1);
+    // A hole on one side: they start there early, and the ball behind them comes as a surprise.
+    const hole = readiness(quiet, 0, at(-2.4), at(-0.4), new Float64Array(3));
+    expect(hole[2]!).toBeLessThan(0.9);
+    expect(hole[0]!).toBeGreaterThan(1.03);
     for (let p = 0; p < 4; p++) expect(r.aims[3 * p]! + r.aims[3 * p + 1]! + r.aims[3 * p + 2]!).toBeCloseTo(1);
   });
 });

@@ -39,6 +39,8 @@ export const reply = {
 
 /** When the ball is looked at between its first and second bounce, as a share of that time. */
 const MOMENTS = [0.35, 0.62, 0.9] as const;
+/** How far a player steps in to volley a ball that passes by, as a share of the distance to the net. */
+const STEP_IN = 0.6;
 const bx = new Float64Array(3);
 const by = new Float64Array(3);
 const bz = new Float64Array(3);
@@ -138,16 +140,19 @@ export function foreseeReply(
     const b = foes[k as 0 | 1];
     const legs = seats[i]!.legs;
     const own = b.y < 0 ? -b.y : b.y;
-    if (own < depth - 0.3) {
-      const t = (start + own) / vd;
+    // Out of the air: where they stand, or a few steps closer to the net to cut off the angle.
+    for (let near = 0; near < 2; near++) {
+      const d = near ? own * STEP_IN : own;
+      if (d >= depth - 0.3 || d < 0.8) continue;
+      const t = (start + d) / vd;
       const z = cz + vz * t - 0.5 * G * t * t;
-      if (z < MAX_HEIGHT && z > 0.12) {
-        const x = cx + vx * t;
-        const slack = t - timeToReach(b, legs, x, b.y, STRETCH);
-        if (slack > most) most = slack;
-        const rise = vz - G * t;
-        if (slack > 0) offer(z > OVERHEAD_FROM ? Kind.Overhead : Kind.Volley, i, slack, x, own, z, Math.sqrt(flat * flat * 0.9 + rise * rise), 1, 1);
-      }
+      if (z >= MAX_HEIGHT || z <= 0.12) continue;
+      const x = cx + vx * t;
+      const slack = t - timeToReach(b, legs, x, d * dir, STRETCH);
+      if (slack > most) most = slack;
+      if (slack <= 0) continue;
+      const rise = vz - G * t;
+      offer(z > OVERHEAD_FROM ? Kind.Overhead : Kind.Volley, i, slack, x, d, z, Math.sqrt(flat * flat * 0.9 + rise * rise), 1, 1);
     }
     if (dropD > 0.3) {
       const x = cx + vx * dropT;

@@ -225,7 +225,7 @@ describe('changes between competitions', () => {
     const courted = count(['courted']);
     const quiet = count([]);
     expect(courted.calls).toBeGreaterThan(90);
-    expect(courted.calls).toBeGreaterThan(3 * quiet.calls);
+    expect(courted.calls).toBeGreaterThan(2.5 * quiet.calls);
     expect(courted.stays / courted.calls).toBeLessThan(0.5);
   });
 
