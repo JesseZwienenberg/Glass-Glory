@@ -75,7 +75,7 @@ A night match on glowing blue, like a sports broadcast that belongs to a club ba
 
 ## What the zones mean
 
-`src/match/read.ts` asks the engine, for 13 by 13 targets on a half, what the engine asks itself during a rally: `findContacts` on the flight of that shot, for the bodies as they will stand. The answer is a comfort from 0 to 1. From 0.5 a ball is easy; below 0.3 they hardly get there, and only that floor is lit. For our half the shot is an ordinary answer of theirs, from the place where they get my ball. Of the two players the one who plays the ball best counts.
+`src/match/read.ts` asks the engine, for 13 by 13 targets on a half, what the engine asks itself during a rally: `findContacts` on the flight of that shot, for the bodies as they will stand. The answer is a comfort from 0 to 1. From 0.5 a ball is easy; below 0.3 they hardly get there, and only that floor is lit. For our half the shot is an ordinary answer of theirs, from the place where they get my ball. Of the two players the one who plays the ball best counts. They also remember where I aim (`rally.aims`), so the light shrinks on a side I choose a lot, and `foresee` puts that in words under the shots.
 
 Measured on the early engine (3,000 shots, 30 times each): from the floor they cover with ease 99.5% of the good balls come back, from lit floor 79%, and 59% where it is brightest. On our side we return 96% where we stand well and 58% on lit floor.
 

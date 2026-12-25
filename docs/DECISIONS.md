@@ -77,3 +77,4 @@ One line each: what was chosen, and why.
 - **Every file is checked against its hash before a version is used**: GitHub Pages can hand out old and new files next to each other just after a release.
 - **A save file is refused as a whole when one save in it is bad**: half a backup that looks fine is worse than a clear no.
 - **A source of players answers at once and never reaches for a server itself**: the career stays playable without a connection, and stays the same when it is repeated.
+- **The game says when they expect your ball, and when they don't**: opponents adapt to where you aim, and that is only fair if you can see it. The line appears from about two balls out of three to the same side.
