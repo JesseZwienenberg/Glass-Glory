@@ -30,7 +30,7 @@ c = chooseCandidates(c, ids);                                 // picksFor(mySqua
 c = startCompetition(c);
 ```
 
-A function that is called at the wrong moment throws. In `day`, `live` is the player's own match in the middle of a rally and `calls` what was shouted from the bench; the screens write them. Save after every call.
+A function that is called at the wrong moment throws. In `day`, `live` is the `SessionSave` of the player's own match (`docs/ARCHITECTURE.md`) and `calls` what was shouted from the bench; the screens write them. Save after every call.
 
 ## Where things are
 

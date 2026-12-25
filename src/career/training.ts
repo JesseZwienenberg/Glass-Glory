@@ -4,6 +4,7 @@ import { attributeLevel } from '../sim/players.ts';
 import { Rng, hash, hashText } from '../sim/rng.ts';
 import { SHOT_SPECS, skillsOf, strainFactor } from '../sim/shots.ts';
 import type { Attribute, Attributes, Shot } from '../sim/types.ts';
+import { SHOT_TEXT } from '../data/shots.ts';
 import { learned } from '../team/scouting.ts';
 import { chemistryOf, clamp, memberOf, passWeek, practise, round3 } from '../team/squad.ts';
 import { PRACTISE_LINES, REST_LINES, SCOUT_LINES, SESSION_SPECS, SPECIALS, type Special } from './content/training.ts';
@@ -79,10 +80,6 @@ const PROOF_SHOT: Partial<Record<Attribute, Shot>> = {
   net: 'volley', lob: 'lob', glass: 'bajada', ground: 'ground', overhead: 'vibora', smash: 'smash', serve: 'serve', touch: 'chiquita',
 };
 
-const PROOF_WORDS: Partial<Record<Shot, string>> = {
-  volley: 'volley', lob: 'lob', bajada: 'shot off the glass', ground: 'drive', vibora: 'víbora', smash: 'smash', serve: 'serve', chiquita: 'chiquita',
-};
-
 /** Metres somebody gets to in the time a normal ball leaves them. */
 function reachOf(a: Attributes, fatigue: number): number {
   const legs = legsOf(a, fatigue);
@@ -109,7 +106,7 @@ export function proofOf(before: Attributes, after: Attributes, attribute: Attrib
   const strain = (a: Attributes): number => (attribute === 'composure' ? strainFactor(a, { fatigue: 0, pressure: 1 }) : 1);
   const from = widthOf(before, shot, strain(before));
   const to = widthOf(after, shot, strain(after));
-  return { kind: 'spread', shot, before: from, after: to, line: `Your ${PROOF_WORDS[shot]} is ${cm(from, to)} more precise${attribute === 'composure' ? ' when it matters' : ''}` };
+  return { kind: 'spread', shot, before: from, after: to, line: `Your ${SHOT_TEXT[shot].name.toLowerCase()} is ${cm(from, to)} more precise${attribute === 'composure' ? ' when it matters' : ''}` };
 }
 
 /** Attribute points this training would give now, for the screen and for `spendWeek`. */

@@ -1,0 +1,37 @@
+import type { Score } from '../sim/score.ts';
+import { pointsText } from '../sim/score.ts';
+import { teamOf } from '../sim/court.ts';
+
+interface Props {
+  score: Score;
+  server: number;
+  names: readonly string[];
+  me: number;
+}
+
+/** The scoreboard, as on television: us on top, sets, games, points. */
+export function ScoreBoard({ score, server, names, me }: Props) {
+  const us = teamOf(me);
+  const points = pointsText(score);
+  const live = score.winner === null;
+  const row = (team: 0 | 1) => {
+    const pair = names.slice(team * 2, team * 2 + 2);
+    return (
+      <div class={team === us ? 'us' : 'them'}>
+        <span class={`who${live && Math.floor(server / 2) === team ? ' serving' : ''}`}>{pair.join(' / ')}</span>
+        {score.sets.map((s, i) => (
+          <span key={i} class={s[team]! > s[1 - team]! ? 'set won' : 'set'}>{s[team]}</span>
+        ))}
+        {live && score.mode !== 'super' && <span class="games">{score.games[team]}</span>}
+        {live && <span class="pts" key={`${score.played}`}>{points[team]}</span>}
+      </div>
+    );
+  };
+  const columns = score.sets.length + (live ? (score.mode === 'super' ? 1 : 2) : 0);
+  return (
+    <div class="score" role="group" aria-label="Score" style={{ gridTemplateColumns: `minmax(0, 1fr) repeat(${columns}, auto)` }}>
+      {row(us)}
+      {row(us === 0 ? 1 : 0)}
+    </div>
+  );
+}

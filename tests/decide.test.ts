@@ -1,0 +1,127 @@
+import { describe, expect, test } from 'vitest';
+import { Kind } from '../src/sim/contact.ts';
+import { legalShots } from '../src/sim/shots.ts';
+import { previewShot } from '../src/sim/preview.ts';
+import { clampSpot, clampTarget, plainChoice, plainTarget, waysOf, withSpot } from '../src/match/options.ts';
+import { coverage, cutOff, newField, theirReach } from '../src/match/read.ts';
+import { QUICK_REVIEW, accuracy, judge, labelFor, luckOf, mySteps } from '../src/match/review.ts';
+import { explain } from '../src/match/explain.ts';
+import { asSeen } from '../src/match/review.ts';
+import { rewind, type Session } from '../src/match/session.ts';
+import { newestVersion, upgrade } from '../src/app/migrate.ts';
+import { playMatch } from './helpers.ts';
+
+const names = { me: 0, names: ['You', 'Bea', 'Cas', 'Dee'] };
+const match = playMatch(4);
+
+/** Every moment of the match at which I had to choose. */
+function* moments(s: Session) {
+  for (const log of s.save.keys) for (const i of mySteps(log, 0)) yield { log, i, r: rewind(s.save.setup, 0, log, i).rally };
+}
+
+describe('the decision screen', () => {
+  test('offers three to six shots, and what it greys out is really impossible', () => {
+    let blocked = 0;
+    for (const { r } of moments(match)) {
+      for (const w of waysOf(r)) {
+        if (w.kind === Kind.Serve) continue;
+        expect(w.shots.length).toBeGreaterThanOrEqual(3);
+        expect(w.shots.length).toBeLessThanOrEqual(6);
+        for (const b of w.blocked) {
+          blocked++;
+          expect(w.shots).not.toContain(b.shot);
+          expect(b.reason.length).toBeGreaterThan(4);
+        }
+      }
+    }
+    expect(blocked).toBeGreaterThan(0);
+  });
+
+  test('starts from a choice that is legal and usually good enough', () => {
+    let sum = 0;
+    let n = 0;
+    for (const { r } of moments(match)) {
+      const c = plainChoice(r);
+      const way = waysOf(r).find((w) => w.kind === c.contact)!;
+      expect(r.contacts[c.contact]!.ok).toBe(true);
+      expect(way.shots).toContain(c.shot);
+      const p = previewShot(r, c);
+      sum += p.chanceIn;
+      n++;
+    }
+    expect(sum / n).toBeGreaterThan(0.75);
+  });
+
+  test('keeps the target and me on court, wherever a finger goes', () => {
+    for (const { r } of moments(match)) {
+      const c = plainChoice(r);
+      for (const [x, y] of [[99, 99], [-99, 1], [0, 0.01], [4, 40]] as const) {
+        const [tx, ty] = clampTarget(r, c.shot, x, y);
+        expect(Math.abs(tx)).toBeLessThanOrEqual(5);
+        expect(ty).toBeGreaterThan(0);
+        expect(ty).toBeLessThanOrEqual(10);
+        const [px, py] = clampSpot(0, x, -y);
+        expect(Math.abs(px)).toBeLessThan(5);
+        expect(py).toBeLessThan(0);
+        expect(py).toBeGreaterThan(-10);
+      }
+      for (const w of waysOf(r)) for (const s of w.shots) for (const v of plainTarget(r, w.kind, s)) expect(Number.isFinite(v)).toBe(true);
+    }
+  });
+
+  test('draws finite zones', () => {
+    const zones = { mine: newField(), partner: newField() };
+    for (const { r } of moments(match)) {
+      const c = withSpot(r, plainChoice(r));
+      const cov = coverage(r, c, 0, zones);
+      for (const f of [cov.mine, cov.partner, ...theirReach(r, c, [newField(), newField()])]) expect(f.every(Number.isFinite)).toBe(true);
+      // I always cover the place where I stand.
+      expect(Math.max(...cov.mine)).toBeGreaterThan(0);
+      const cut = cutOff(r, c, previewShot(r, c).flight);
+      if (cut) expect(cut.who).toBeGreaterThan(1);
+    }
+  });
+
+  test('never greys out a shot the engine allows', () => {
+    for (const { r } of moments(match)) for (const w of waysOf(r)) {
+      const legal = legalShots(r.contacts[w.kind]!, r.shots === 1).map((s) => s.name);
+      for (const b of w.blocked) expect(legal).not.toContain(b.shot);
+    }
+  });
+});
+
+describe('the analysis', () => {
+  const log = match.save.keys.find((k) => mySteps(k, 0).length > 1)!;
+  const step = mySteps(log, 0).at(-1)!;
+  const j = judge(match.save.setup, 0, log, 0, step, QUICK_REVIEW);
+
+  test('gives the same answer twice', () => {
+    expect(judge(match.save.setup, 0, log, 0, step, QUICK_REVIEW)).toEqual(j);
+  });
+
+  test('calls nothing a mistake unless the difference is certain', () => {
+    expect(labelFor(0.3, 0.2, false, 0, 1)).not.toMatch(/Mistake|Blunder|Inaccuracy/);
+    expect(labelFor(0.3, 0.02, false, 0, 1)).toBe('Blunder');
+    expect(labelFor(0, 0.02, true, 0, 1)).toBe('Best');
+  });
+
+  test('has something to say about every moment', () => {
+    const text = explain(j, names, asSeen(rewind(match.save.setup, 0, log, step).rally).ctx);
+    expect(text).toMatch(/^[A-Z].+\.$/);
+    expect(text).not.toMatch(/undefined|NaN/);
+    expect(j.mine.value).toBeGreaterThanOrEqual(0);
+    expect(j.best.value).toBeLessThanOrEqual(1);
+  });
+
+  test('accuracy and luck stay within bounds', () => {
+    expect(accuracy([{ ...j, loss: 0 }])).toBe(100);
+    expect(accuracy([{ ...j, loss: 0.5 }])).toBeLessThan(30);
+    const luck = luckOf(match.save.swings, match.save.keys, [], 0);
+    expect(Math.abs(luck.points)).toBeLessThan(match.save.swings.length / 2);
+  });
+});
+
+test('saves from a newer version are left alone', () => {
+  expect(upgrade('match', newestVersion('match'), { a: 1 })).toEqual({ a: 1 });
+  expect(upgrade('match', newestVersion('match') + 1, { a: 1 })).toBeNull();
+});

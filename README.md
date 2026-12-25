@@ -20,9 +20,10 @@ npm run train      # refits what the AI expects from each shot, after a change t
 ## Where things are
 
 - `src/sim`: the rally engine, without any graphics. Start with [docs/ENGINE.md](docs/ENGINE.md).
+- `src/match`, `src/view`, `src/ui`, `src/app`, `src/audio`: the match you play. Start with [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+- `src/team`, `src/career`: the squad and the years around it ([docs/TEAM.md](docs/TEAM.md), [docs/CAREER.md](docs/CAREER.md)).
 - `tools`: calibration and training, run directly by Node.
-- `tests`: unit tests for the engine and the site.
-- `styles`: the three looks to choose from. Floodlight was chosen.
+- `tests`: unit tests for the engine, the match, the team, the career and the site.
 - `docs`: specification, progress, decisions.
 
 ## Deploy
