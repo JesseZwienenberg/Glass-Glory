@@ -49,7 +49,7 @@ const DATA: Record<Shot, ShotData> = {
     targets: [[-3.6, 7.5], [3.6, 7.5], [0, 7.3], [-4, 5], [4, 5]] },
   chiquita: { pace: [9.5, 12.5], top: 50, side: 0, margin: 0.3, spread: 0.8, skill: [['touch', 0.5], ['ground', 0.5]], recovery: 0.14, read: 1.05, disguise: 0.4,
     targets: [[-3, 3.4], [3, 3.4], [0, 3.2]] },
-  lob: { pace: [0, 0], top: 20, side: 0, margin: 1.5, apex: 5.4, spread: 1.02, skill: [['lob', 1]], recovery: 0.16, read: 1, disguise: 0.9, absorb: 0.85,
+  lob: { pace: [0, 0], top: 20, side: 0, margin: 1.5, apex: 5.4, spread: 1.07, skill: [['lob', 1]], recovery: 0.16, read: 1, disguise: 0.9, absorb: 1.4,
     targets: [[-3.2, 8.3], [3.2, 8.3], [0, 8.2], [-2.8, 7.3], [2.8, 7.3]] },
   bajada: { pace: [17, 23.5], top: 20, side: 0, margin: 0.34, spread: 1.08, skill: [['ground', 0.5], ['glass', 0.5]], recovery: 0.26, read: 1.05, disguise: 0.2,
     targets: [[-3.6, 7.4], [3.6, 7.4], [0, 6.8], [-3.8, 4.8], [3.8, 4.8]] },
@@ -139,22 +139,22 @@ export function swingOf(ch: { risk: Risk; power?: number | undefined }): RiskSpe
 }
 
 /** Standard deviation of one stroke at skill 50 on a comfortable ball. */
-const SPEED_SIGMA = 0.0296;
-const LIFT_SIGMA = 1.145 * DEG;
-const AIM_SIGMA = 2.07 * DEG;
+const SPEED_SIGMA = 0.0284;
+const LIFT_SIGMA = 1.1 * DEG;
+const AIM_SIGMA = 1.99 * DEG;
 const SPIN_SIGMA = 0.12;
 /**
  * How quickly spread shrinks per point of each attribute: the dials for what training is worth.
  * Shots that come up often need less, or groundstrokes would be the only thing worth training.
  */
 const SLOPES: Record<Attribute, number> = {
-  ground: 0.0105,
+  ground: 0.014,
   net: 0.0025,
   touch: 0.0055,
-  glass: 0.0118,
+  glass: 0.0132,
   lob: 0.0085,
-  overhead: 0.0088,
-  smash: 0.0108,
+  overhead: 0.0096,
+  smash: 0.0138,
   serve: 0.032,
   speed: 0,
   anticipation: 0,
@@ -221,7 +221,7 @@ export function gauge(p: SimPlayer, c: Contact): Contact {
   c.rush = rushOf(c.kind, c.slack);
   let m = 1 + 1.7 * c.rush;
   const over = c.speed - 9;
-  if (over > 0) c.paceTrouble = c.kind === Kind.Volley ? 0.018 * over * (1.2 - 0.004 * a.net) : 0.05 * over * (1.35 - 0.007 * a.ground);
+  if (over > 0) c.paceTrouble = c.kind === Kind.Volley ? 0.018 * over * (1.2 - 0.004 * a.net) : 0.05 * over * (1.6 - 0.012 * a.ground);
   if (c.kind === Kind.Glass) m *= 1.7 - 0.0088 * a.glass;
   // A ball that is still racing towards the glass is hard to time. Leaving it is a skill too.
   else if (c.kind === Kind.Ground && Math.abs(c.y) > 7.6) m *= 1.22;
@@ -242,7 +242,13 @@ export function gauge(p: SimPlayer, c: Contact): Contact {
 
 /** The trouble a ball gives for one particular shot. 1 is a training ball. */
 export const troubleFor = (c: Contact, spec: ShotSpec): number =>
-  c.trouble * (1 + c.paceTrouble * spec.absorb) * (spec.name === 'boast' ? 1 : c.room);
+  c.trouble *
+  (1 + c.paceTrouble * spec.absorb) *
+  (spec.name === 'boast' ? 1 : c.room) *
+  // Lifting a ball over them without a bounce is a matter of feeling.
+  (spec.name === 'lob' && c.kind === Kind.Volley ? LOB_VOLLEY : 1);
+
+const LOB_VOLLEY = 1.35;
 
 /** Nerves and tired legs. */
 export function strainFactor(a: Attributes, s: Strain): number {

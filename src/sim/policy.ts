@@ -233,14 +233,14 @@ function tacticBonus(ctx: PointContext, team: 0 | 1, spec: ShotSpec, tx: number,
     case 'netEarly':
       return contactDepth > 5.5 && (shot === 'lob' || shot === 'chiquita') ? 0.03 : 0;
     case 'lobFirst':
-      return shot === 'lob' ? 0.09 : 0;
+      return shot === 'lob' ? 0.06 : 0;
     case 'targetOne':
       // Not a side of the court but a person: the ball they will have to answer themselves.
       return reply.who === ctx.target[team] ? 0.03 : 0;
     case 'playMiddle':
       return Math.abs(tx) < 1.3 ? 0.03 : 0;
     case 'slowDown':
-      return shot === 'lob' || shot === 'block' || shot === 'bandeja' || shot === 'chiquita' ? 0.05 : -0.02;
+      return shot === 'lob' || shot === 'block' || shot === 'bandeja' || shot === 'chiquita' ? 0.025 : -0.01;
     case 'protectPartner':
       // This one is about who takes the ball, not about where it goes: see `guard`.
       return 0;
