@@ -6,6 +6,7 @@ import { PERSONALITY_SPECS } from './content/personalities.ts';
 import { SKILL_WORDS } from './content/skills.ts';
 import { STYLE_TACTICS, TACTIC_SPECS } from './content/tactics.ts';
 import { matchOf, pairRating } from './lineup.ts';
+import { granted } from './requests.ts';
 import { notesOn } from './scouting.ts';
 import { chemistryOf, memberOf } from './squad.ts';
 import type { LineUp, MatchDay, Member } from './types.ts';
@@ -53,11 +54,11 @@ export function opinionsOn(day: MatchDay, lineUp: LineUp, most = 4): Opinion[] {
     };
 
     const match = matchOf(lineUp, id);
+    const request = day.requests.find((r) => r.from === id);
     if (m.guest) {
       if (match >= 0) think('guest', 0.6);
     } else if (match < 0) {
-      const asked = day.requests.some((r) => r.from === id && r.kind === 'rest');
-      if (!asked) think(m.benchRun > 0 ? 'benchedAgain' : 'benched', -spec.bench * (0.3 + 0.4 * m.expects + 0.25 * m.benchRun));
+      if (request?.kind !== 'rest') think(m.benchRun > 0 ? 'benchedAgain' : 'benched', -spec.bench * (0.3 + 0.4 * m.expects + 0.25 * m.benchRun));
     } else {
       const plan = lineUp[match]!;
       const side = plan.left === id ? 'left' : 'right';
@@ -66,6 +67,7 @@ export function opinionsOn(day: MatchDay, lineUp: LineUp, most = 4): Opinion[] {
       const partner = mateId === me ? 'you' : mate.player.name;
       const chemistry = chemistryOf(us, id, mateId);
 
+      if (request && granted(request, us, lineUp)) think('granted', 0.5);
       if (side !== m.player.side) {
         think('wrongSide', -0.2 - 0.6 * m.oneSided, { side });
         if (mate.player.side === m.player.side && mateId !== me) think('sameSide', -0.35 - 0.3 * m.oneSided, { side: m.player.side, partner });
