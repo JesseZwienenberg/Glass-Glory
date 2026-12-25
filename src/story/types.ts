@@ -147,6 +147,8 @@ export interface RivalSpec {
   personality: Personality;
   /** Attribute points around their own average, instead of what the style says. */
   shape?: Partial<Record<Attribute, number>>;
+  /** Attribute points on top, when a shape wins less than its average promises. Measured with the engine. */
+  talent?: number;
   /** Number of finished competitions after which they turn up. The Mirror waits for level 5. */
   from: number;
   /** Their rating compared with mine: when they turn up, and after some years. Negative is stronger. */

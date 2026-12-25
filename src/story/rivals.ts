@@ -74,6 +74,9 @@ function shaped(p: SimPlayer, shape: Partial<Record<Attribute, number>>): SimPla
   return { ...p, attributes };
 }
 
+/** How strong a rival really is, on the scale of the rating. */
+export const rivalLevel = (id: RivalId, p: SimPlayer): number => trueLevel(p) + (RIVALS[id].talent ?? 0) / POINTS_PER_LEVEL;
+
 /** Somebody from the list, at this strength. */
 export function makeRival(id: RivalId, rating: number, mySide: 'left' | 'right'): Member {
   const spec = RIVALS[id];
@@ -85,7 +88,7 @@ export function makeRival(id: RivalId, rating: number, mySide: 'left' | 'right')
     player = shaped({ ...base, attributes: Object.fromEntries(ATTRIBUTES.map((k) => [k, flat])) as SimPlayer['attributes'] }, spec.shape);
   }
   // A style may need more or less talent for the same results; this makes the rating honest.
-  player = shifted(player, (trueLevel(player) - base.rating) * POINTS_PER_LEVEL);
+  player = shifted(player, (rivalLevel(id, player) - base.rating) * POINTS_PER_LEVEL);
   return newMember(player, { personality: spec.personality, expects: 1, availability: 1, growth: round2(spec.pace), oneSided: 0.6 });
 }
 
@@ -102,7 +105,7 @@ const yearsOf = (c: Career, id: RivalId): number => Math.max(0, c.seasons.length
  * behind. Who lost to me works on what went wrong, the others on what they like best.
  */
 function grown(c: Career, id: RivalId, m: Member): { member: Member; works: Attribute } {
-  const level = trueLevel(m.player);
+  const level = rivalLevel(id, m.player);
   const place = meIn(c).player.rating + leadOf(id, yearsOf(c, id));
   const step = clamp(RIVALS[id].pace / 4 + CATCHING_UP * (level - place), 0, FASTEST);
   const { last } = tallyWith(c, id);
@@ -112,7 +115,7 @@ function grown(c: Career, id: RivalId, m: Member): { member: Member; works: Attr
   const works = lostToMe ? order[0]! : order.filter((k) => a[k] < 92).at(-1)!;
   let player = shaped(shifted(m.player, Math.min(step, level - 0.5) * POINTS_PER_LEVEL), { [works]: FOCUS });
   // They have played elsewhere in the meantime, so the rating has moved towards what they can do.
-  player = { ...player, rating: round2(clamp(m.player.rating + 0.6 * (trueLevel(player) - m.player.rating), 0.5, 8.95)) };
+  player = { ...player, rating: round2(clamp(m.player.rating + 0.6 * (rivalLevel(id, player) - m.player.rating), 0.5, 8.95)) };
   return { member: { ...m, player, mood: 0.1, form: 0, benchRun: 0, played: 0, satOut: 0 }, works };
 }
 

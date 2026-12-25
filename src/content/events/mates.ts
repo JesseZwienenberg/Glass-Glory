@@ -184,7 +184,7 @@ export const MATE_EVENTS: readonly EventSpec[] = [
     ],
   },
   {
-    id: 'slumpMate', title: 'Everything in the net', theme: 'mates', mate: 'slump', weight: 2, rest: 45,
+    id: 'slumpMate', title: 'Everything in the net', theme: 'mates', mate: 'slump', needs: ['matchDay'], weight: 2, rest: 45,
     text: '{mate} has hit the net so often that it needs a new cord. "Say something," says {mate}. "Anything."',
     choices: [
       {

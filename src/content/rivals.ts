@@ -121,6 +121,7 @@ export const RIVALS: Record<RivalId, RivalSpec> = {
     about: 'Left side, very fast, gets everything back. A víbora that hisses and a smash that leaves the building. On a good day.',
     // Everything you can want from a left-side player, except peace of mind.
     shape: { speed: 15, anticipation: 6, glass: 11, stamina: 2, overhead: 12, smash: 10, composure: -22, touch: -8, serve: -8, net: -6, ground: -6, lob: -6 },
+    talent: 1.5,
     from: 0, lead: [0, 0], pace: 0.85,
     words: {
       first: ['"They say that you play like me. I say that you play like me a bit slower."'],

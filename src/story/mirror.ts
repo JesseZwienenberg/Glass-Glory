@@ -16,7 +16,7 @@ import { chemistryOf, clamp, memberOf, newMember, POINTS_PER_LEVEL, round3, shif
 import type { Member, Tactic } from '../team/types.ts';
 import { AFTER_MIRROR, MIRROR_SECOND } from '../content/mirror.ts';
 import { applyStory, changesOf } from './apply.ts';
-import { makeRival, withRival } from './rivals.ts';
+import { makeRival, rivalLevel, withRival } from './rivals.ts';
 import type { Change, Ending, Showdown } from './types.ts';
 import { told } from './words.ts';
 
@@ -27,11 +27,14 @@ const FRIDAY: Conditions = { indoor: true, temperature: 19, windX: 0, windY: 0, 
 /** Good evenings and bad evenings lie far apart for him. */
 const MOODY = 0.6;
 
+/** Levels his partner is behind yours. With this the standard AI wins a little less than half of the time. */
+const SECOND_GAP = 0.2;
+
 /** The Mirror as strong as I am now. The rating is what people see, the rest is what he can do. */
 function mirrorNow(c: Career): Member {
   const me = meIn(c).player;
   const made = makeRival(MIRROR, me.rating, me.side);
-  return { ...made, player: shifted(made.player, (trueLevel(made.player) - trueLevel(me)) * POINTS_PER_LEVEL) };
+  return { ...made, player: shifted(made.player, (rivalLevel(MIRROR, made.player) - trueLevel(me)) * POINTS_PER_LEVEL) };
 }
 
 /** He exists from the moment people start talking about him. */
@@ -55,7 +58,7 @@ export function openShowdown(c: Career): Career {
   const mates = strongest({ ...mySquad(c), members: mySquad(c).members.filter((m) => m.player.id !== ME) }, 3);
   const mean = (of: (m: Member) => number): number => mates.reduce((t, m) => t + of(m), 0) / mates.length;
   const made = makePlayer({ ...MIRROR_SECOND, rating: Math.round(mean((m) => m.player.rating) * 100) / 100 });
-  const second = shifted(made, (trueLevel(made) - mean((m) => trueLevel(m.player))) * POINTS_PER_LEVEL);
+  const second = shifted(made, (trueLevel(made) - mean((m) => trueLevel(m.player)) - SECOND_GAP) * POINTS_PER_LEVEL);
   const showdown: Showdown = { rival: MIRROR, seed, second, form: round3(clamp(MOODY * rng.gauss(), -1, 1)), plan: null };
   return { ...next, story: { ...next.story, showdown } };
 }
