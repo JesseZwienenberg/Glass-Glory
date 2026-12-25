@@ -8,6 +8,7 @@ import type { SessionSave } from '../match/session.ts';
 import type { StoryMemory } from '../story/types.ts';
 import type { Attribute, Attributes, Style, Tactic } from '../sim/types.ts';
 import type { Desk } from './desk.ts';
+import type { Trial } from './trial.ts';
 import type { Calls, Candidate, DayResult, Knowledge, LineUp, MatchResult, Side, Squad, SquadNews } from '../team/types.ts';
 
 /** Raise this when an existing field changes meaning. New fields only need a default in the migration. */
@@ -282,6 +283,8 @@ export interface Career {
     toChoose: number[];
   };
   story: StoryState;
+  /** The match before the career, for somebody who is new to the game. Gone once it is played or skipped. */
+  trial?: Trial;
   /** What is still open on the screens. The logic never reads it. */
   desk?: Desk;
   /** Oldest first. */

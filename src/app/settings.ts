@@ -1,4 +1,5 @@
 import { effect, signal } from '@preact/signals';
+import { LESSON_IDS } from '../match/lessons.ts';
 import type { View } from '../view/director.ts';
 import { get, put } from './store.ts';
 
@@ -20,9 +21,11 @@ export interface Settings {
   view: View;
   /** Things that have been explained once. */
   seen: string[];
+  /** Missing on phones where the game was played before there was a tutorial. */
+  school?: boolean;
 }
 
-const START: Settings = { sound: true, crowd: true, umpire: true, music: true, haptics: true, calm: null, quality: null, found: null, view: 'behind', seen: [] };
+const START: Settings = { sound: true, crowd: true, umpire: true, music: true, haptics: true, calm: null, quality: null, found: null, view: 'behind', seen: [], school: true };
 
 export const settings = signal<Settings>(START);
 
@@ -40,12 +43,20 @@ export function firstTime(what: string): boolean {
   return true;
 }
 
+/** Everything about playing a match is told again. */
+export const forgetLessons = (): void => change({ seen: settings.value.seen.filter((x) => x !== 'yours' && !LESSON_IDS.includes(x)) });
+
 /** True the first few times. */
 export const early = (what: string, times: number): boolean => Array.from({ length: times }, (_, i) => `${what}${i + 1}`).some(firstTime);
 
 export async function loadSettings(): Promise<void> {
   const saved = await get<Partial<Settings>>('settings');
-  if (saved) settings.value = { ...START, ...saved };
+  if (saved) {
+    const seen = saved.seen ?? [];
+    // Whoever played before the tutorial existed has found out by now.
+    const old = !saved.school && seen.includes('yours');
+    settings.value = { ...START, ...saved, school: true, seen: old ? [...new Set([...seen, ...LESSON_IDS])] : seen };
+  }
   let first = true;
   effect(() => {
     const now = settings.value;

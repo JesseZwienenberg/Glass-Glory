@@ -1,11 +1,12 @@
 /** Where in the app we are, and the match that is being played. */
 import { callNames } from '../career/people.ts';
+import { trialMatch } from '../career/trial.ts';
 import { batch, signal } from '@preact/signals';
 import { attributesFor, makePlayer, plainPlayer } from '../sim/players.ts';
 import { hashText } from '../sim/rng.ts';
 import type { MatchSetup } from '../sim/match.ts';
 import type { SimPair, SimPlayer, Style, Tactic } from '../sim/types.ts';
-import { PARTNER, RIVALS, YOU, bodyOf, dress, type Body, type Person, type Rivals } from '../data/cast.ts';
+import { PARTNER, RIVALS, TRIAL_PAIR, YOU, bodyOf, dress, type Body, type Person, type Rivals } from '../data/cast.ts';
 import { RACKET_OF } from '../data/rackets.ts';
 import { setRackets } from '../audio/sound.ts';
 import { mySteps, type Judgement } from '../match/review.ts';
@@ -14,6 +15,8 @@ import { Director } from '../view/director.ts';
 import { Play } from './play.ts';
 import { remember } from './book.ts';
 import { lab } from './lab.ts';
+import { forgetLessons } from './settings.ts';
+import type { Topic } from '../content/help.ts';
 import { workOut } from './odds.ts';
 import { renew, type Broken } from '../save/file.ts';
 import { claim, drop, getEntry, put, settled, wentOnElsewhere } from './store.ts';
@@ -31,6 +34,8 @@ export interface MatchFile {
   look?: Partial<Body>;
   save: SessionSave;
   judgements: Judgement[];
+  /** Somebody new plays it: the screen starts almost empty and explains itself, see `src/match/lessons.ts`. */
+  guided?: boolean;
 }
 
 /** What a match belongs to, for matches that are not a friendly from the front page. */
@@ -47,6 +52,8 @@ export const screen = signal<Screen>('home');
 /** Null for a friendly. */
 export const host = signal<Host | null>(null);
 export const settingsOpen = signal(false);
+/** The explanation on top of the screen, if any. */
+export const helpOpen = signal<Topic | null>(null);
 export const play = signal<Play | null>(null);
 export const file = signal<MatchFile | null>(null);
 /** Finished analyses; grows while the match is still going on. */
@@ -167,7 +174,7 @@ function lead(f: MatchFile): void {
     done: () => {
       openReview();
     },
-  });
+  }, null, null, f.guided);
   play.value = p;
   screen.value = 'match';
   p.start();
@@ -196,6 +203,14 @@ function study(f: MatchFile, key: number): void {
 export function newMatch(): void {
   const { rivals, style, tactic } = pick.value;
   begin(fresh(rivals, style, tactic, (Date.now() ^ (Math.random() * 0x7fffffff)) | 0));
+}
+
+/** The trial evening as a friendly, for who wants the explanation again. All lessons are told once more. */
+export function playTrial(): void {
+  forgetLessons();
+  const { style } = pick.value;
+  const { setup, state } = trialMatch({ players: [mySelf(style), simOf(PARTNER)], chemistry: 0.45, tactic: 'balanced' }, 0, (Date.now() ^ (Math.random() * 0x7fffffff)) | 0);
+  begin({ title: TRIAL_PAIR.title, save: newSave(setup, 0, state), judgements: [], guided: true });
 }
 
 /**

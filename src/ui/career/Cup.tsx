@@ -20,7 +20,7 @@ export function Cup({ c }: { c: Career }) {
   return reachedIn(t) ? <Over c={c} t={t} /> : <Fixture c={c} t={t} key={t.rounds.length} />;
 }
 
-const top = (c: Career) => <Top title={tournamentOf(c)!.name} sub={whenWords(c)} back={leaveCareer} label="Front page" />;
+const top = (c: Career) => <Top title={tournamentOf(c)!.name} sub={whenWords(c)} back={leaveCareer} label="Front page" help="cup" />;
 
 function Partners({ c }: { c: Career }) {
   const [picked, setPicked] = useState<string | null>(null);

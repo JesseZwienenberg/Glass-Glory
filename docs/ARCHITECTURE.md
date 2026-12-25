@@ -59,6 +59,16 @@ Saved in IndexedDB by `src/app/store.ts` as `{ version, at, data }` under a key 
 
 Rules for the look: orange is us and the one main button of a screen, blue is them, yellow is something to decide, green and ball yellow are good. Nothing below 13 pixels, nothing to tap below 44.
 
+## Learning the game
+
+- **The trial evening** (`src/career/trial.ts`) is the first match of somebody who has no career and never played a match: one super tiebreak against Cor and Hennie, my serve first. `career.trial` is there until it is played or skipped, `Trial.tsx` shows it, and nothing is booked. From the settings on the front page it can be played again as a friendly (`playTrial` in `state.ts`).
+- **Lessons** (`src/match/lessons.ts`) wait for a ball that shows what they are about. There are no prepared positions, so a change to the engine cannot break them. At most one lesson per decision, the first in the list that fits and is not in `settings.seen`. They are told in every match, not just in the trial. Add one by adding an entry; keep the ids.
+- **A guided match** (`MatchFile.guided`) starts with an almost empty screen. `play.shows(extra)` says whether a part is there yet: it comes with the lesson of the same name.
+- **Whoever played before there were lessons** gets them all marked as seen (`loadSettings`).
+- **The "?"** opens `src/content/help.ts` for that screen. The hint that shows by itself the first time stands there as well.
+- **The first career** (`desk.first`) gets Scout in week 2 and Together in week 3 (`inReach` in `Week.tsx`).
+- After a change to the engine: `tests/lessons.test.ts` plays forty trials, and says whether the lessons still come up and the match can still be won.
+
 ## Careers and files
 
 - `src/save/careers.ts` holds three careers. `viewSlots()` says what each slot shows: `empty`, `ready` with a card, or `newer` or `damaged`, which must never be overwritten without asking. `openCareer(slot)`, `keepCareer(slot, career)` after every step (look at the answer, see above), `removeCareer(slot)`, also before another career goes into a slot that is in use. A running match that can no longer be opened starts again, and the rest of the career stays: the slot then says `restarted`.

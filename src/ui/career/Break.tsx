@@ -16,7 +16,7 @@ import { Table } from './tabs.tsx';
 import { Changes, Meter, Page, SideMark, Top, useMe } from './parts.tsx';
 import { chemistryWords, nth, rated, whenWords } from './words.ts';
 
-const top = (c: Career, title: string) => <Top title={title} sub={whenWords(c)} back={leaveCareer} label="Front page" />;
+const top = (c: Career, title: string) => <Top title={title} sub={whenWords(c)} back={leaveCareer} label="Front page" help="break" />;
 
 export function Break({ c }: { c: Career }) {
   const b = c.break!;

@@ -6,6 +6,8 @@ import { accuracy, luckOf, mySteps, type Judgement, type Label } from '../match/
 import { unpackChoice, type SessionSave } from '../match/session.ts';
 import { whenOf, type Names } from '../match/story.ts';
 import { endRetry, file, goHome, goSheet, host, judgements, lost, namesOf, play, retry, theDirector, tryAgain } from '../app/state.ts';
+import { firstTime } from '../app/settings.ts';
+import { ELSEWHERE } from '../match/lessons.ts';
 import { Graph } from './Graph.tsx';
 import { MatchScreen } from './Match.tsx';
 import { showMoment } from './moment.ts';
@@ -46,6 +48,7 @@ function Overview({ save, names, open }: { save: SessionSave; names: Names; open
   const total = save.keys.reduce((n, k) => n + mySteps(k, save.me).length, 0);
   const ready = all.length + lost.value >= total;
   const [every, setEvery] = useState(false);
+  const [fresh] = useState(() => firstTime('review'));
   const { tally } = save;
 
   useEffect(() => {
@@ -86,6 +89,7 @@ function Overview({ save, names, open }: { save: SessionSave; names: Names; open
 
       <section>
         <h2>{every ? 'Every decision' : 'Worth another look'}</h2>
+        {fresh && <p class="hint">{ELSEWHERE.review}</p>}
         {ready && !worth.length && !every && <p class="none">Nothing to be ashamed of. Look through all of them below.</p>}
         <ol class="moments">
           {shown.map(({ j, index }) => {

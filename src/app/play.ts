@@ -14,11 +14,12 @@ import { trace, type Film } from '../match/film.ts';
 import { coachLine, describe } from '../match/explain.ts';
 import { clampSpot, clampTarget, plainChoice, plainTarget, powerOf, usualSpot, waysOf, withPower, withSpot, type Way } from '../match/options.ts';
 import { SHARP, blurOf, coverage, dangerOf, foresee, lightOf, newField, newLight, takenBy, theirReach, traitsOf, type Take } from '../match/read.ts';
+import { ELSEWHERE, lessonFor, type Lesson as Teaching, type Spot } from '../match/lessons.ts';
 import { asSeen, type Weighed } from '../match/review.ts';
 import type { QuickPoint, Session } from '../match/session.ts';
 import { endingOf, montageOf, stakesOf, type Names } from '../match/story.ts';
 import { toScene } from '../view/space.ts';
-import type { Director, Tag } from '../view/director.ts';
+import type { Director, Tag, View } from '../view/director.ts';
 import { lab } from './lab.ts';
 import { buzz, early, firstTime, settings } from './settings.ts';
 
@@ -58,16 +59,20 @@ const foes = [newField(), newField()] as const;
 const ourLight = newLight();
 const theirLight = newLight();
 const TICK = 0.22;
+/** Far from the court, for what is not drawn yet. */
+const AWAY = { x: 0, y: -99 };
 const lower = (s: string): string => s[0]!.toLowerCase() + s.slice(1);
 
-/** Shown one at a time, at the first few decisions ever. */
-const HINTS: [string, string][] = [
-  ['aim', 'Drag the yellow target to aim. The bigger it is, the wilder the shot.'],
-  ['power', 'Slide the power up for a faster ball. Watch the target grow and their time shrink.'],
-  ['open', 'Green light: that side looks open to you. Train Reading to see it sharper.'],
-  ['run', 'The orange line is where you run after the shot. Drag its end to change it. Red floor is then open to them.'],
-  ['angle', 'The buttons on the right change where you look from, such as just behind your head.'],
-];
+/** Something to know, above the button. */
+export interface Hint {
+  title?: string;
+  text: string;
+  /** The part of the screen it is about. */
+  at?: Spot | undefined;
+}
+
+/** What a guided match leaves out until the lesson with that name. */
+export type Extra = 'follow' | 'glass' | 'power' | 'open' | 'run' | 'angle' | 'coach';
 
 /** The ball I should have played, for a second try from the analysis. */
 export interface Lesson {
@@ -92,7 +97,9 @@ export class Play {
   readonly shout = signal<{ text: string; good: boolean } | null>(null);
   readonly decision = signal<Decision | null>(null);
   /** One thing to know, for somebody who is new here. */
-  readonly hint = signal('');
+  readonly hint = signal<Hint | null>(null);
+  /** This montage is the first one, and says why there are any. */
+  readonly why = signal('');
   readonly bars = signal<Bar[]>([]);
   readonly coach = signal<'ready' | 'asking' | 'used'>('ready');
   /** Seat the ball is flying to while a key point runs, or -1. */
@@ -125,15 +132,20 @@ export class Play {
   /** What a second try starts from, until it has been used. */
   private lesson: Lesson | null;
   private stopped = false;
+  /** The lesson on screen, until it has been tried. */
+  private lessonNow: Teaching | null = null;
+  /** The first match of somebody new: the screen starts almost empty, and grows with every lesson. */
+  readonly guided: boolean;
   /** What the last montages were about, so they don't repeat themselves. */
   private readonly told: string[] = [];
 
-  constructor(session: Session, names: readonly string[], director: Director, hooks: Hooks, lesson: Lesson | null = null, quiz: Quiz | null = null) {
+  constructor(session: Session, names: readonly string[], director: Director, hooks: Hooks, lesson: Lesson | null = null, quiz: Quiz | null = null, guided = false) {
     this.session = session;
     this.director = director;
     this.hooks = hooks;
     this.practice = lesson !== null || quiz !== null;
     this.quiz = quiz;
+    this.guided = guided;
     this.lesson = lesson;
     this.names = { me: session.me, names };
     this.score.value = cloneScore(session.score);
@@ -168,6 +180,11 @@ export class Play {
     this.director.target = null;
     this.director.layers(null);
     this.director.setTags([]);
+  }
+
+  /** Whether this part of the screen is there already. */
+  shows(extra: Extra): boolean {
+    return !this.guided || settings.value.seen.includes(extra);
   }
 
   private later(seconds: number, f: () => void): void {
@@ -205,6 +222,7 @@ export class Play {
   private montage(points: QuickPoint[]): void {
     const { line, show, about } = montageOf(points, this.names, this.told);
     this.told.push(about);
+    const why = firstTime('skipped') ? ELSEWHERE.skipped : '';
     const film = points[show]!.film;
     this.director.target = null;
     const over = this.session.over;
@@ -213,12 +231,13 @@ export class Play {
       this.stakes.value = null;
       this.shout.value = null;
       this.caption.value = line;
+      this.why.value = why;
       this.skipped.value = points.length;
       this.score.value = points[0]!.score;
       this.server.value = points[0]!.server;
     });
     const from = film.strokes.at(-4)?.at ?? 0;
-    this.director.roll(film, { from: Math.max(0, from - 0.3), speed: 1.25, linger: 1, drama: false });
+    this.director.roll(film, { from: Math.max(0, from - 0.3), speed: 1.25, linger: why ? 5 : 1, drama: false });
     const tick = Math.max(0.07, Math.min(TICK, 5 / points.length));
     const book = (i: number): void => {
       const after = points[i + 1]?.score ?? cloneScore(this.session.score);
@@ -247,6 +266,8 @@ export class Play {
       this.score.value = cloneScore(s.score);
       this.server.value = server;
       this.stakes.value = stakesOf(s.plan!, s.score, server, s.me);
+      // The name of the thing comes later, in a match that has one.
+      if (this.guided && s.plan!.why === 'superTiebreak') this.stakes.value = { ...this.stakes.value, title: 'First to ten' };
       this.caption.value = '';
       this.shout.value = null;
     });
@@ -333,13 +354,16 @@ export class Play {
     const r = s.rally!;
     this.movedTarget = false;
     this.movedSpot = false;
-    this.naming = early('floor', 6);
     this.focus = 'aim';
+    const name = (): void => {
+      this.naming = this.shows('open') && early('floor', 6);
+    };
     if (s.moment().kind === 'move') {
+      name();
       const b = r.bodies[s.me]!;
       this.spot = clampSpot(teamOf(s.me), b.tx, b.ty);
       this.phase.value = 'move';
-      this.hint.value = '';
+      this.hint.value = null;
       this.showStanding();
       return;
     }
@@ -350,22 +374,42 @@ export class Play {
       this.movedTarget = true;
       this.movedSpot = !Number.isNaN(choice.px);
     }
+    const ways = waysOf(r);
     batch(() => {
       this.power.value = powerOf(choice);
-      this.decision.value = { ways: waysOf(r), choice, chance: 0, speed: 0, height: 0, foresee: null, advice: null };
+      this.decision.value = { ways, choice, chance: 0, speed: 0, height: 0, foresee: null, advice: null };
       this.phase.value = 'shot';
       this.hint.value = lesson
-        ? `${lesson.fine ? 'What you played' : 'The better choice'}: ${lower(describe(choice, teamOf(s.me), this.names))}. Play it, or try your own.`
-        : choice.shot === 'serve' || (this.practice && !this.quiz) ? '' : this.teach();
+        ? { text: `${lesson.fine ? 'What you played' : 'The better choice'}: ${lower(describe(choice, teamOf(s.me), this.names))}. Play it, or try your own.` }
+        : this.practice && !this.quiz ? null : this.teach(ways, choice);
     });
+    // After the lesson, because that may be the one that brings the light.
+    name();
     this.consider(choice);
   }
 
-  /** The next thing to know, if there is one. My run is only told where I can see and drag it. */
-  private teach(): string {
-    const { view } = settings.value;
-    const floor = view === 'behind' || view === 'above';
-    return HINTS.find(([id]) => (floor || id !== 'run') && firstTime(id))?.[1] ?? '';
+  /** The next thing to know, if there is one that goes with this ball. */
+  private teach(ways: Way[], choice: Choice): Hint | null {
+    const { seen } = settings.value;
+    const view = this.view();
+    const l = lessonFor({ rally: this.session.rally!, ways, choice, floor: view === 'behind' || view === 'above', quiz: this.quiz !== null }, seen);
+    this.lessonNow = l ?? null;
+    if (!l) return null;
+    firstTime(l.id);
+    return { title: l.title, text: l.text.replace('{mate}', this.names.names[this.session.mate]!), at: l.at };
+  }
+
+  /** Where I look from. A guided match keeps to the clearest view until I can change it. */
+  view(): View {
+    return this.shows('angle') ? settings.value.view : 'behind';
+  }
+
+  /** I did what the lesson was about, so it says what to make of it. */
+  private tried(id: string): void {
+    const l = this.lessonNow;
+    if (l?.id !== id || !l.tried || !this.hint.peek()) return;
+    this.lessonNow = null;
+    this.hint.value = { title: l.title, text: l.tried };
   }
 
   /** Works out what a choice looks like and shows it. */
@@ -393,17 +437,20 @@ export class Play {
     }
     this.asked = asked;
     if (standing) lightOf(ours[0], ours[1], SHARP, -dir, ourLight);
+    const light = this.shows('open');
+    const start = r.contacts[choice.contact]!;
+    const run = this.shows('run');
     this.director.layers({
       ellipse: p.ellipse,
       box: serve ? { x0: Math.min(0, side * 5), x1: Math.max(0, side * 5), y0: 0, y1: SERVICE_LINE * dir } : { x0: -5, x1: 5, y0: 0, y1: 10 },
-      focus: this.focus, ours: standing ? ourLight.field : null, foes: serve ? null : theirLight.field,
-      from: r.contacts[choice.contact]!, me, goal: { x: choice.px, y: choice.py },
+      focus: this.focus, ours: standing ? ourLight.field : null, foes: serve || !light ? null : theirLight.field,
+      from: run ? start : AWAY, me: run ? me : AWAY, goal: run ? { x: choice.px, y: choice.py } : AWAY,
       path, landed: p.time, incoming, come: [freeze, contact],
-      contact: r.contacts[choice.contact]!,
+      contact: start,
       danger: danger ? take!.contact : null,
     });
     const { flight } = p;
-    this.decision.value = { ...d, choice, chance: p.chanceIn, speed: p.speed, height: Math.max(...flight.z.subarray(0, flight.n)), foresee: foresee(r, choice) };
+    this.decision.value = { ...d, choice, chance: p.chanceIn, speed: p.speed, height: Math.max(...flight.z.subarray(0, flight.n)), foresee: light ? foresee(r, choice) : null };
     this.showTags(choice, p.chanceIn, Math.max(p.ellipse.short, p.ellipse.long) * 1.6, take, danger);
   }
   private asked = '';
@@ -457,6 +504,7 @@ export class Play {
   }
 
   pickShot(shot: Shot): void {
+    this.tried('shot');
     this.pick(this.decision.peek()!.choice.contact, shot);
   }
 
@@ -469,6 +517,7 @@ export class Play {
 
   /** How hard: -1 is soft, 1 is everything I have. */
   setPower(power: number): void {
+    this.tried('power');
     this.power.value = power;
     this.update(withPower(this.decision.peek()!.choice, power));
   }
@@ -492,6 +541,7 @@ export class Play {
   }
 
   private drag(what: 'target' | 'spot', x: number, y: number, done: boolean): void {
+    if (what === 'spot' && this.phase.value === 'shot' && !this.shows('run')) return;
     if (done) buzz(6);
     if (this.phase.value === 'move') {
       this.spot = clampSpot(teamOf(this.session.me), x, y);
@@ -503,10 +553,12 @@ export class Play {
     const { choice } = this.decision.peek()!;
     if (what === 'target') {
       this.movedTarget = true;
+      if (done) this.tried('aim');
       const [tx, ty] = clampTarget(this.session.rally!, choice.shot, x, y);
       this.update({ tx, ty });
     } else {
       this.movedSpot = true;
+      if (done) this.tried('run');
       const [px, py] = clampSpot(teamOf(this.session.me), x, y);
       this.update({ px, py }, 'stand');
     }
@@ -545,7 +597,7 @@ export class Play {
       }
     } else return;
     this.decision.value = null;
-    this.hint.value = '';
+    this.hint.value = null;
     this.director.setTags([]);
     if (!this.practice) this.hooks.changed();
     this.watch(s.film!);
