@@ -4,7 +4,7 @@
 
 ## Where the answers come from
 
-`npm run puzzles` makes the set (`src/puzzles/set.ts`). It takes about 40 minutes for a year of days on four cores.
+`npm run puzzles` makes the set (`src/puzzles/set.ts`). It takes about an hour and a quarter for a year of days on four cores.
 
 1. `pointOf(seed)` (`src/puzzles/position.ts`) invents four players, a score and a point, and lets the engine play it. A puzzle is only a seed and the number of the stroke before which time stands still.
 2. `study` (`src/puzzles/study.ts`) tries every shot, soft, normal and hard, at the usual targets and at the place where they are least at ease, and plays them on with the same luck. It keeps a moment only when:
@@ -12,10 +12,10 @@
    - the choice that the screen starts with is wrong by as much, so pressing Play never solves a puzzle;
    - dragging that same shot onto the green light is not enough either (`lightIsEnough`), with a steady or an unsteady thumb;
    - it forgives: a step to the side or a little more power is still right.
-3. An invented crowd of 32 gives it a difficulty. They play the shot that comes to mind, aimed roughly at the light on the floor. What most of them get wrong becomes the tempting ball in the explanation.
+3. An invented crowd of 32 gives it a difficulty: right counts fully, close for half, and the right shot or the right spot for a little. They play the shot that comes to mind, aimed roughly at the light on the floor. What most of them get wrong becomes the tempting ball in the explanation.
 4. The tool picks a mix, so no shot is the answer too often, and puts days that feel alike far apart.
 
-**After a change to the engine** the invented points run differently, so the stored answers mean nothing. Every puzzle holds a fingerprint of its position. `tests/puzzles/set.test.ts` fails when they no longer match: run `npm run puzzles` again. `npm run puzzles -- --check` tells how many still hold, `-- --count=60` makes a small set in about seven minutes, and `-- --hits=file` can be stopped and goes on later.
+**After a change to the engine** the invented points run differently, so the stored answers mean nothing. Every puzzle holds a fingerprint of its position. `tests/puzzles/set.test.ts` fails when they no longer match: run `npm run puzzles` again. `npm run puzzles -- --check` tells how many still hold, `-- --count=60` makes a small set in about twelve minutes, and `-- --hits=file` can be stopped and goes on later.
 
 ## On the phone
 

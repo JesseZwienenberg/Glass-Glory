@@ -121,7 +121,7 @@ function order(set: Hit[]): Hit[] {
 
 const odds = (found: number): number => {
   const p = Math.max(0.02, Math.min(0.9, found));
-  return 300 * Math.log10((1 - p) / p);
+  return 400 * Math.log10((1 - p) / p);
 };
 /** On the scale of chess ratings, with the middle one at 1000: where a new player starts. */
 function rater(set: Hit[]): (h: Hit) => number {
@@ -156,7 +156,7 @@ function report(set: Hit[], found: number, looked: number): void {
   console.log(`Best shot: ${share((h) => h.best.shot)}`);
   console.log(`Tempting:  ${share((h) => h.tempting.shot)}`);
   console.log(`Way:       ${share((h) => ['overhead', 'volley', 'bounce', 'glass', 'high'][h.best.contact]!)}`);
-  console.log(`Chance with the answer (10% / 50% / 90%): ${middle((h) => h.value)}. Ahead by ${middle((h) => h.gap)}. Found by ${middle((h) => h.found)} of the crowd. Rating ${middle(rater(set))}.`);
+  console.log(`Chance with the answer (10% / 50% / 90%): ${middle((h) => h.value)}. Ahead by ${middle((h) => h.gap)}. The crowd scores ${middle((h) => h.found)}. Rating ${middle(rater(set))}.`);
 }
 
 if (!serve((j: Job) => (j.kind === 'search' ? search(j.seed) : check(j.puzzle)))) await main();

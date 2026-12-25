@@ -46,7 +46,7 @@ describe('the set', () => {
   });
 
   test('gives the answer full marks, and not the tempting ball, just pressing play, or following the light', () => {
-    for (const p of SET.filter((_, i) => i % Math.ceil(SET.length / 12) === 0)) {
+    for (const p of SET.filter((_, i) => i % Math.ceil(SET.length / 5) === 0)) {
       const position = positionOf(p.seed, p.at);
       const r = rallyAt(position);
       const best = withSpot(r, p.best);

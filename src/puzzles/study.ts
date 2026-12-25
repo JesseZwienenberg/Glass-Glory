@@ -37,7 +37,7 @@ export interface Found {
   tempting: Choice;
   /** What it gives away. */
   cost: number;
-  /** Share of players around this level who find it by themselves. */
+  /** How well players around this level do by themselves, from 0 to 1. Almost right counts for a part. */
   found: number;
 }
 
@@ -204,8 +204,10 @@ function ask(p: Position, r: Rally, seed: number, answer: Try, room: number): { 
     const [tx, ty] = clampTarget(r, c.shot, (spot?.x ?? c.tx) + 0.7 * rng.gauss(), (spot?.y ?? c.ty) + 0.7 * rng.gauss());
     const t = new Try(withSpot(r, withPower({ ...c, tx, ty }, powerOf(c)))).run(r, hash(seed, 99), 140);
     const { mean, se } = lead(answer, t);
-    if (markOf(mean, se, room) === 'solved') found++;
-    else if (mean >= CLEAR && !sameIdea(t.choice, answer.choice)) wrong.push(t);
+    const mark = markOf(mean, se, room);
+    const half = sameJob(t.choice, answer.choice) || samePlace(t.choice, answer.choice);
+    found += mark === 'solved' ? 1 : mark === 'close' ? 0.5 : half ? 0.2 : 0;
+    if (mark !== 'solved' && mean >= CLEAR && !sameIdea(t.choice, answer.choice)) wrong.push(t);
   }
   if (!wrong.length) return null;
   // The mistake that most of them have in common, in its most popular form.
