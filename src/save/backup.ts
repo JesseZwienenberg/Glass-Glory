@@ -3,7 +3,7 @@ import { getEntry, putEntry } from '../app/store.ts';
 import type { MatchFile } from '../app/state.ts';
 import { scoreText } from '../sim/score.ts';
 import { SLOTS, careersIn, slotKey } from './careers.ts';
-import { pack, type Saves } from './file.ts';
+import { pack, renew, type Saves } from './file.ts';
 
 const KEYS = ['match', ...SLOTS.map(slotKey)];
 
@@ -14,6 +14,9 @@ export async function backup(): Promise<string | null> {
     const e = await getEntry(key);
     if (e) saves[key] = e;
   }
+  // A match that is broken would make the file useless for the careers in it.
+  const { match, ...careers } = saves;
+  if (match && Object.keys(careers).length && renew('match', match) === 'damaged') return pack(careers);
   return Object.keys(saves).length ? pack(saves) : null;
 }
 

@@ -129,6 +129,7 @@ small { font-size: 15px; line-height: 1.2; }
 .tool.coach small { font-size: 14px; line-height: 1; }
 .moment { width: fit-content; margin-top: 4px; padding: 3px 18px 4px 10px; background: var(--panel); color: var(--soft); font-size: 17px; clip-path: polygon(0 0, 100% 0, calc(100% - var(--slant)) 100%, 0 100%); }
 .moment strong { color: var(--target); font-weight: 700; }
+.moment.bad { color: #ffb3a1; }
 .skip { position: absolute; inset: 0; width: 100%; background: none; }
 .head .tool { position: relative; z-index: 1; }
 
@@ -210,6 +211,8 @@ small { font-size: 15px; line-height: 1.2; }
 
 .home { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: flex-end; padding: 0 20px calc(28px + var(--safe-bottom)); background: linear-gradient(transparent 45%, rgb(5 11 22 / 0.94) 82%); }
 .corner-tool { position: absolute; top: calc(10px + var(--safe-top)); right: 10px; }
+.notice { margin-bottom: 14px; padding-left: 10px; border-left: 4px solid var(--target); font-size: 19px; line-height: 1.2; text-wrap: balance; }
+.notice.bad { border-left-color: var(--accent); }
 .home h1 { margin-bottom: 26px; font-size: min(27vw, 122px); font-weight: 800; line-height: 0.8; letter-spacing: -0.02em; }
 .home h1 span { display: block; }
 .home h1 span + span { color: var(--accent); }

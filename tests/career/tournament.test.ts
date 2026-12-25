@@ -299,13 +299,13 @@ describe('saves', () => {
     expect(fixtureOf(enter(old))!.round).toBe(0);
   });
 
-  test('keep a match in the middle, and notice a broken one', () => {
+  test('keep a match in the middle, and start a broken one again', () => {
     const c = enter(weekend());
     const { day, lineUp, match, seat } = cupMatchOf(c, plan(c));
     const live = newSave(prepareMatch(day, lineUp, match).setup, seat);
     const playing = { ...c, tournament: { ...c.tournament!, live } };
     expect(opened(playing)).toMatchObject({ data: { tournament: { live: { me: seat } } } });
-    expect(opened({ ...c, tournament: { ...c.tournament!, live: {} as typeof live } })).toBe('damaged');
+    expect(opened({ ...c, tournament: { ...c.tournament!, live: {} as typeof live } })).toMatchObject({ data: { tournament: { live: null, partner: c.tournament!.partner } } });
     const m = new Match(live.setup, live.state);
     while (!m.over) m.autoPoint();
     const after = bookRound(playing, m.save(), seat, quick(playing)).career;

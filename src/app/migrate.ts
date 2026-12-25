@@ -2,8 +2,8 @@
  * Old saves, brought up to date one version at a time. To change the shape of a save: raise its
  * number by adding a step here. A step that returns null means the save cannot be used any more.
  *
- * A career holds a `SessionSave` in `day.live` and in `tournament.live`, and so does a match: a change
- * to that format needs a step in both lists. The number of a career is also `CAREER_VERSION`, and its steps set `version`.
+ * A match holds a `SessionSave`, and so does a career in every place of `LIVES` in `src/save/file.ts`
+ * (`day`, `tournament`, `story.showdown`): a change to that format needs a step in both lists. The number of a career is also `CAREER_VERSION`, and its steps set `version`.
  */
 type Step = (old: unknown) => unknown;
 
