@@ -4,6 +4,7 @@ import './ui/style.css';
 import './ui/career/career.css';
 import { change, isCalm, loadSettings, settings } from './app/settings.ts';
 import { attract, begin, fresh, judgements, loadMatch, lookAgain, play, screen, setDirector, settingsOpen } from './app/state.ts';
+import { book, loadBook } from './app/book.ts';
 import { career, goCareer, loadSlots, lookAtCareer } from './app/career.ts';
 import { stayFresh } from './app/update.ts';
 import { crowd, mood, racket, scene, setSound, sleep, step, touch, wake } from './audio/sound.ts';
@@ -13,6 +14,7 @@ import { CareerScreen } from './ui/career/Career.tsx';
 import { Create } from './ui/career/Create.tsx';
 import { Slots } from './ui/career/Slots.tsx';
 import { Home } from './ui/Home.tsx';
+import { Puzzles } from './ui/Puzzles.tsx';
 import { MatchScreen } from './ui/Match.tsx';
 import { Review } from './ui/Review.tsx';
 import { Settings } from './ui/Settings.tsx';
@@ -31,6 +33,7 @@ function App() {
         {s === 'slots' && <Slots />}
         {s === 'create' && <Create />}
         {s === 'career' && <CareerScreen />}
+        {s === 'puzzles' && <Puzzles />}
       </main>
       {settingsOpen.value && <Settings />}
     </>
@@ -61,7 +64,7 @@ async function boot(): Promise<void> {
     quality: (level: number) => change({ found: level }),
   });
   effect(() => setSound(settings.value.sound, settings.value.crowd, settings.value.music));
-  effect(() => scene(screen.value === 'match'));
+  effect(() => scene(screen.value === 'match' || (screen.value === 'puzzles' && play.value !== null)));
   // Every score is called once: after the point, or when a new key point starts.
   let called = 0;
   effect(() => {
@@ -98,14 +101,14 @@ async function boot(): Promise<void> {
       void lookAtCareer();
     }
   });
-  await Promise.all([loadMatch(), loadSlots()]);
+  await Promise.all([loadMatch(), loadSlots(), loadBook()]);
   attract();
   render(<App />, document.querySelector('#app')!);
   // Tests drive the picture themselves: ?lab gives them the handles and stops the loop.
   const ask = new URLSearchParams(location.search);
   if (ask.has('lab')) {
     d.setQuality(Number(ask.get('quality') ?? 2));
-    Object.assign(window, { lab: { director: d, play, begin, fresh, screen, judgements, career, goCareer } });
+    Object.assign(window, { lab: { director: d, play, begin, fresh, screen, judgements, career, goCareer, book } });
   } else d.start();
   document.body.dataset.ready = '1';
 }

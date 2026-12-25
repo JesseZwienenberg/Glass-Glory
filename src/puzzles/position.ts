@@ -11,15 +11,10 @@ import { newChoice } from '../sim/rally.ts';
 import { Rng, hash } from '../sim/rng.ts';
 import { addPoint, newScore, type Score } from '../sim/score.ts';
 import { STYLES, type SimPair, type SimPlayer } from '../sim/types.ts';
-import { packChoice, type PointLog } from '../match/session.ts';
-
-/** A moment in a match: enough to rebuild the rally before step `at` of the log. */
-export interface Position {
-  setup: MatchSetup;
-  me: number;
-  log: PointLog;
-  at: number;
-}
+import { packChoice, rewind, type PointLog } from '../match/session.ts';
+import { asSeen } from '../match/review.ts';
+import type { Rally } from '../sim/rally.ts';
+import type { Position } from './types.ts';
 
 /** A score that a real match could have reached. */
 function scoreAfter(points: number, rng: Rng, order: [number, number, number, number]): Score {
@@ -76,4 +71,21 @@ export function pointOf(seed: number): Omit<Position, 'at'> {
 export function positionOf(seed: number, at: number): Position {
   const p = pointOf(seed);
   return { ...p, at, log: { ...p.log, steps: p.log.steps.slice(0, at) } };
+}
+
+/** The rally at that moment, as my team knows it. Throws when the engine has changed too much. */
+export const rallyAt = (p: Position): Rally => asSeen(rewind(p.setup, p.me, p.log, p.at).rally);
+
+/**
+ * A number for where everybody and the ball are, to the centimetre. The same position played by a
+ * changed engine gets another number, and then the stored answer means nothing any more.
+ */
+export function printOf(r: Rally): number {
+  let h = hash(r.hitter, r.shots);
+  const add = (v: number): void => {
+    h = hash(h, Math.round(v * 100));
+  };
+  for (const b of r.bodies) for (const v of [b.x, b.y, b.vx, b.vy]) add(v);
+  for (const c of r.contacts) for (const v of c.ok ? [c.t, c.x, c.y, c.z] : [-1]) add(v);
+  return h >>> 0;
 }

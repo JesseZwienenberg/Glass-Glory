@@ -1,5 +1,7 @@
 import { useState } from 'preact/hooks';
 import { goCareer, goCreate, goSlots, slots } from '../app/career.ts';
+import { book } from '../app/book.ts';
+import { goPuzzles, today } from '../app/puzzles.ts';
 import { giveUp, goSheet, notice, resume, saved, settingsOpen, stuck } from '../app/state.ts';
 import { unsaved } from '../app/store.ts';
 import { canInstall, install } from '../app/update.ts';
@@ -60,6 +62,10 @@ export function Home() {
             {!m && !sure && <small>One match, no strings attached</small>}
           </button>
         </div>
+        <button type="button" class="quiet" onClick={goPuzzles}>
+          Puzzles
+          <small>{book.value.days[today()] ? 'Today\'s is done, there are more' : 'Today\'s is waiting'}</small>
+        </button>
         {canInstall() && <button type="button" class="quiet small" onClick={install}>Put the game on your home screen</button>}
       </div>
     </div>

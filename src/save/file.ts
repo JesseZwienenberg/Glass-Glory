@@ -7,6 +7,7 @@ import type { Entry } from '../app/store.ts';
 import { meIn } from '../career/clubs.ts';
 import { tableOf } from '../career/league.ts';
 import type { Career } from '../career/types.ts';
+import type { Book } from '../puzzles/types.ts';
 import { Session, type SessionSave } from '../match/session.ts';
 
 const GAME = 'glass-and-glory';
@@ -15,8 +16,8 @@ const FORMAT = 1;
 
 export type Saves = Record<string, Entry>;
 
-/** What a file may hold: the match on the front page and the three careers. All of them, or just one. */
-const KNOWN = /^(match|career-[1-3])$/;
+/** What a file may hold: the match on the front page, the puzzles and the three careers. All of them, or just one. */
+const KNOWN = /^(match|puzzles|career-[1-3])$/;
 
 export type Broken = 'newer' | 'damaged';
 export type Problem = Broken | 'notOurs';
@@ -55,6 +56,10 @@ function checked(key: string, data: unknown): unknown {
     const f = data as { title: unknown; save: SessionSave; judgements: unknown };
     const save = mended(f.save);
     return save && typeof f.title === 'string' && Array.isArray(f.judgements) ? { ...f, save } : null;
+  }
+  if (kindOf(key) === 'puzzles') {
+    const b = data as Book;
+    return Number.isFinite(b.rating) && isObject(b.days) && isObject(b.done) && Array.isArray(b.mistakes) ? b : null;
   }
   const c = data as Career;
   tableOf(c.pool);

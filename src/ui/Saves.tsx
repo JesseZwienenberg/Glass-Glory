@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { loadBook } from '../app/book.ts';
 import { file, loadMatch } from '../app/state.ts';
 import { backup, contents, download, restore } from '../save/backup.ts';
 import { unpack, type Problem, type Saves as Found } from '../save/file.ts';
@@ -42,7 +43,7 @@ export function Saves() {
   const load = async (): Promise<void> => {
     await restore(found!);
     file.value = null;
-    await loadMatch();
+    await Promise.all([loadMatch(), loadBook()]);
     await refresh();
     setFound(null);
     setSaid('Loaded. You can go on where the file left off.');

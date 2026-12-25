@@ -11,12 +11,13 @@ import { mySteps, type Judgement } from '../match/review.ts';
 import { Session, newSave, unpackChoice, type SessionSave } from '../match/session.ts';
 import { Director } from '../view/director.ts';
 import { Play } from './play.ts';
+import { remember } from './book.ts';
 import { lab } from './lab.ts';
 import { workOut } from './odds.ts';
 import { renew, type Broken } from '../save/file.ts';
 import { claim, drop, getEntry, put, settled, wentOnElsewhere } from './store.ts';
 
-export type Screen = 'home' | 'sheet' | 'match' | 'review' | 'slots' | 'create' | 'career';
+export type Screen = 'home' | 'sheet' | 'match' | 'review' | 'slots' | 'create' | 'career' | 'puzzles';
 
 /**
  * Everything about one match: what has been played, and what the analysis found so far. Names and
@@ -174,6 +175,7 @@ function study(f: MatchFile, key: number): void {
   for (const step of mySteps(log, f.save.me)) {
     if (judgements.value.some((j) => j.key === key && j.step === step)) continue;
     void lab.judge(f.save.setup, f.save.me, structuredClone(log), key, step).then((j) => {
+      if (j) remember(f.title, f.save.setup, f.save.me, log, j);
       if (file.value !== f) return;
       if (!j) {
         lost.value++;

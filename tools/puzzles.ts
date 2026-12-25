@@ -1,0 +1,157 @@
+/**
+ * Makes the set of puzzles: npm run puzzles
+ *
+ * Plays invented points, keeps the moments with one clearly best idea, picks a varied set, and
+ * writes src/puzzles/set.ts. Run it again after every change to the engine.
+ *
+ *   -- --count=60    another number of puzzles
+ *   -- --hits=file   keeps what was found in a file, and goes on from there the next time
+ *   -- --check       only looks whether the answers of the present set still hold
+ */
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { SET } from '../src/puzzles/set.ts';
+import { pointOf, positionOf, printOf, rallyAt } from '../src/puzzles/position.ts';
+import { CLEAR, study, type Found } from '../src/puzzles/study.ts';
+import { compare } from '../src/match/review.ts';
+import { withSpot } from '../src/match/options.ts';
+import type { Choice } from '../src/sim/rally.ts';
+import { hash } from '../src/sim/rng.ts';
+import type { Puzzle } from '../src/puzzles/types.ts';
+import { parallel, serve } from './pool.ts';
+
+type Job = { kind: 'search'; seed: number } | { kind: 'check'; puzzle: Puzzle };
+interface Hit extends Found {
+  seed: number;
+  at: number;
+  print: number;
+}
+type Checked = 'fine' | 'moved' | 'unclear';
+
+function search(seed: number): Hit[] {
+  const p = pointOf(seed);
+  const { steps } = p.log;
+  const mine = steps.flatMap((s, i) => (s.hitter === p.me && s.choice.shot !== 'serve' ? [i] : []));
+  // One moment of a point is enough: the others look a lot like it.
+  for (const at of mine.slice(0, 3)) {
+    const position = { ...p, at, log: { ...p.log, steps: steps.slice(0, at) } };
+    const found = study(position);
+    if (found) return [{ ...found, seed, at, print: printOf(rallyAt(position)) }];
+  }
+  return [];
+}
+
+function check(p: Puzzle): Checked {
+  try {
+    const r = rallyAt(positionOf(p.seed, p.at));
+    if (printOf(r) !== p.print) return 'moved';
+    const { gain, se } = compare(r, withSpot(r, p.best), withSpot(r, p.tempting), hash(p.seed, 5), 800);
+    return gain - 2 * se > p.room ? 'fine' : 'unclear';
+  } catch {
+    return 'moved';
+  }
+}
+
+async function main(): Promise<void> {
+  const arg = (name: string): string | undefined => process.argv.find((a) => a.startsWith(`--${name}`))?.split('=')[1] ?? (process.argv.includes(`--${name}`) ? '' : undefined);
+  const file = import.meta.filename;
+  const start = Date.now();
+  const minutes = (): string => `${((Date.now() - start) / 60_000).toFixed(1)} min`;
+
+  if (arg('check') !== undefined) {
+    const all = await parallel<Job, Checked>(file, SET.map((puzzle) => ({ kind: 'check', puzzle })));
+    const count = (c: Checked): number => all.filter((x) => x === c).length;
+    console.log(`${count('fine')} of ${SET.length} answers hold, ${count('moved')} positions changed with the engine, ${count('unclear')} are no longer clear. ${minutes()}`);
+    process.exitCode = count('moved') ? 1 : 0;
+    return;
+  }
+
+  const count = Number(arg('count') ?? 365);
+  // Some are left over, so there is something to choose from.
+  const wanted = Math.ceil(count * 1.6);
+  const kept = arg('hits');
+  const hits: Hit[] = kept && existsSync(kept) ? (JSON.parse(readFileSync(kept, 'utf8')) as Hit[]) : [];
+  let looked = hits.at(-1)?.seed ?? 0;
+  while (hits.length < wanted) {
+    const jobs = Array.from({ length: 48 }, (): Job => ({ kind: 'search', seed: ++looked }));
+    hits.push(...(await parallel<Job, Hit[]>(file, jobs)).flat());
+    if (kept) writeFileSync(kept, JSON.stringify(hits));
+    console.log(`${hits.length} of ${wanted} after ${looked} points, ${minutes()}`);
+  }
+  const set = order(pick(hits, count));
+  writeFileSync(new URL('../src/puzzles/set.ts', import.meta.url), print(set));
+  report(set, hits.length, looked);
+  console.log(minutes());
+}
+
+/** What makes two puzzles feel alike: the ball I get, and what I should do with it. */
+const kindOf = (h: Hit): string => `${h.best.contact} ${h.best.shot}`;
+
+/** The clearest ones, but never too many of a kind. */
+function pick(hits: Hit[], count: number): Hit[] {
+  const left = [...hits];
+  const out: Hit[] = [];
+  const taken = new Map<string, number>();
+  const shots = new Map<string, number>();
+  const cost = (h: Hit): number => (taken.get(kindOf(h)) ?? 0) + (shots.get(h.best.shot) ?? 0) * 0.5 - 12 * Math.min(0.3, h.gap);
+  while (out.length < count && left.length) {
+    const next = left.reduce((a, h) => (cost(h) < cost(a) ? h : a));
+    left.splice(left.indexOf(next), 1);
+    out.push(next);
+    taken.set(kindOf(next), (taken.get(kindOf(next)) ?? 0) + 1);
+    shots.set(next.best.shot, (shots.get(next.best.shot) ?? 0) + 1);
+  }
+  return out;
+}
+
+/** The order of the days: something else than the last few days, whenever that is possible. */
+function order(set: Hit[]): Hit[] {
+  const left = [...set].sort((a, b) => hash(a.seed, 1) - hash(b.seed, 1));
+  const out: Hit[] = [];
+  while (left.length) {
+    const recent = out.slice(-6);
+    const alike = (h: Hit): number => recent.reduce((s, r, i) => s + (i + 1) * ((r.best.shot === h.best.shot ? 2 : 0) + (kindOf(r) === kindOf(h) ? 1 : 0) + (r.best.contact === h.best.contact ? 0.5 : 0)), 0);
+    // A kind that is still common has to go first, or the year ends with nothing else.
+    const common = (h: Hit): number => left.filter((x) => x.best.shot === h.best.shot).length / left.length;
+    const next = left.reduce((a, h) => (alike(h) - 14 * common(h) < alike(a) - 14 * common(a) ? h : a));
+    left.splice(left.indexOf(next), 1);
+    out.push(next);
+  }
+  return out;
+}
+
+/** On the scale of chess ratings: somebody with this rating finds it half of the time. */
+const ratingOf = (found: number): number => {
+  const p = Math.max(0.03, Math.min(0.9, found));
+  return Math.round(1000 + 300 * Math.log10((1 - p) / p) - 100);
+};
+
+const n = (v: number, d = 2): string => String(Number(v.toFixed(d)));
+const choice = (c: Choice): string => `[${c.contact},'${c.shot}',${n(c.power ?? 0)},${n(c.tx)},${n(c.ty)}]`;
+const print = (set: Hit[]): string => `/** Made by \`npm run puzzles\`. Do not edit by hand. */
+import { unpack, type Packed } from './unpack.ts';
+
+const PACKED: readonly Packed[] = [
+${set.map((h) => `  [${h.seed},${h.at},${h.print},${choice(h.best)},${choice(h.tempting)},${n(h.room, 3)},${ratingOf(h.found)}],`).join('\n')}
+];
+
+export const SET = PACKED.map(unpack);
+`;
+
+function report(set: Hit[], found: number, looked: number): void {
+  const share = (f: (h: Hit) => string): string => {
+    const m = new Map<string, number>();
+    for (const h of set) m.set(f(h), (m.get(f(h)) ?? 0) + 1);
+    return [...m].sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${Math.round((100 * v) / set.length)}%`).join(', ');
+  };
+  const middle = (f: (h: Hit) => number): string => {
+    const v = set.map(f).sort((a, b) => a - b);
+    return [0.1, 0.5, 0.9].map((q) => n(v[Math.floor(q * (v.length - 1))]!)).join(' / ');
+  };
+  console.log(`${set.length} puzzles, from ${found} in ${looked} points. Every answer is at least ${CLEAR} ahead of every other idea.`);
+  console.log(`Best shot: ${share((h) => h.best.shot)}`);
+  console.log(`Tempting:  ${share((h) => h.tempting.shot)}`);
+  console.log(`Way:       ${share((h) => ['overhead', 'volley', 'bounce', 'glass', 'high'][h.best.contact]!)}`);
+  console.log(`Chance with the answer (10% / 50% / 90%): ${middle((h) => h.value)}. Ahead by ${middle((h) => h.gap)}. Found by ${middle((h) => h.found)} of the crowd. Rating ${middle((h) => ratingOf(h.found))}.`);
+}
+
+if (!serve((j: Job) => (j.kind === 'search' ? search(j.seed) : check(j.puzzle)))) await main();

@@ -2,9 +2,6 @@ import type { MatchSetup } from '../sim/match.ts';
 import type { Choice } from '../sim/rally.ts';
 import type { PointLog } from '../match/session.ts';
 
-/** What the answer to a puzzle is about: which shot, which spot, or the two together. */
-export type Point = 'shot' | 'spot' | 'both';
-
 /** A moment in a match: enough to rebuild the rally before step `at` of the log. */
 export interface Position {
   setup: MatchSetup;
@@ -22,7 +19,8 @@ export interface Puzzle {
   best: Choice;
   /** The wrong answer that is chosen most. */
   tempting: Choice;
-  point: Point;
+  /** See `roomFor`. */
+  room: number;
   /** How hard it is, on the same scale as the player's puzzle rating. */
   rating: number;
 }
@@ -47,9 +45,17 @@ export interface Mistake extends Position {
 export const MARKS = ['solved', 'close', 'missed'] as const;
 export type Mark = (typeof MARKS)[number];
 
-/** Chance to win the point that may be given away in an answer that still counts as right, or as close. */
-export const SOLVED = 0.04;
-export const CLOSE = 0.1;
+/**
+ * How much chance to win the point an answer may give away and still be right. The further the idea
+ * is ahead of every other idea, the less it matters where exactly the ball goes.
+ */
+export const roomFor = (gap: number): number => Math.max(0.04, Math.min(0.1, 0.4 * gap));
+
+/** `loss` is what the answer gives away, `se` how sure that is. */
+export function markOf(loss: number, se: number, room: number): Mark {
+  const l = loss - 0.5 * se;
+  return l < room ? 'solved' : l < 2 * room ? 'close' : 'missed';
+}
 
 /** Everything the phone remembers about puzzles. Saved under the key `puzzles`. */
 export interface Book {

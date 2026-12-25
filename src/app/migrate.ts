@@ -12,6 +12,7 @@ const STEPS: Record<string, readonly Step[]> = {
   match: [],
   settings: [],
   career: [],
+  puzzles: [],
 };
 
 /** `career-2` is a save of the kind `career`. */

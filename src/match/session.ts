@@ -242,6 +242,12 @@ export class Session {
     this.await();
   }
 
+  /** Lets the engine play this point to its end, my seat included. For a puzzle, which is about one ball. */
+  rest(): void {
+    const r = this.rally!;
+    while (!r.over) this.stroke(decide(r, newChoice()), null, null, true);
+  }
+
   private stroke(ch: Choice, wish: [number, number] | null, freeze: number | null, log: boolean): void {
     const r = this.rally!;
     if (wish) {

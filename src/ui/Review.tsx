@@ -1,19 +1,14 @@
 import { useEffect, useMemo, useState } from 'preact/hooks';
-import { Kind } from '../sim/contact.ts';
-import { SERVICE_LINE, facing, teamOf } from '../sim/court.ts';
-import { perfectFlight, previewShot } from '../sim/preview.ts';
+import { teamOf } from '../sim/court.ts';
 import { currentServer } from '../sim/score.ts';
-import { trace } from '../match/film.ts';
 import { describe, explain } from '../match/explain.ts';
-import { SHARP, coverage, lightOf, newField, newLight, theirReach } from '../match/read.ts';
-import { accuracy, asSeen, luckOf, mySteps, type Judgement, type Label } from '../match/review.ts';
-import { rewind, unpackChoice, type SessionSave } from '../match/session.ts';
+import { accuracy, luckOf, mySteps, type Judgement, type Label } from '../match/review.ts';
+import { unpackChoice, type SessionSave } from '../match/session.ts';
 import { whenOf, type Names } from '../match/story.ts';
 import { endRetry, file, goHome, goSheet, host, judgements, lost, namesOf, play, retry, theDirector, tryAgain } from '../app/state.ts';
-import type { Tag } from '../view/director.ts';
-import { toScene } from '../view/space.ts';
 import { Graph } from './Graph.tsx';
 import { MatchScreen } from './Match.tsx';
+import { showMoment } from './moment.ts';
 import { Back, Close, Next } from './icons.tsx';
 
 /** Chess notation, so a label also reads without its colour. */
@@ -159,57 +154,12 @@ function Moment({ index, j, count, save, names, outcome, go, again }: MomentProp
   const [text, setText] = useState('');
 
   useEffect(() => {
-    const d = theDirector();
-    let back: ReturnType<typeof rewind>;
-    try {
-      back = rewind(save.setup, save.me, log, j.step, true);
-    } catch {
-      setText('The game was updated after this match, so this moment cannot be shown on court any more.');
-      return;
-    }
-    const { rally, film } = back;
-    const seen = asSeen(rally);
-    setText(explain(j, names, seen));
-    const mine = unpackChoice(j.mine.choice);
-    const best = unpackChoice(j.best.choice);
-    const contact = rally.contacts[best.contact]!;
-    film!.pending = { hitter: rally.hitter, contact };
-    const last = film!.strokes.at(-1);
-    const serve = contact.kind === Kind.Serve;
-    const at = !last ? 0.2 : serve ? last.at + 1.15 : last.at + Math.max(0.1, contact.t - 0.3);
-    d.on = { ...d.on, freeze: undefined, over: undefined, end: undefined, drag: undefined };
-    d.view = 'behind';
-    d.roll(film!, { from: at - 0.02, freezeAt: at });
-    const p = previewShot(rally, best);
-    const other = perfectFlight(rally, mine);
-    const dir = facing(team);
-    const side = Math.sign(best.tx);
-    const close = Math.hypot(mine.tx - best.tx, mine.ty - best.ty) < 1.2;
-    // The same ball from the same place in time: then it was about where I went afterwards.
-    const stand = !fine && close && mine.shot === best.shot && mine.contact === best.contact && !Number.isNaN(best.px);
-    const ours = [newField(), newField()] as const;
-    const spot = Number.isNaN(best.px) ? contact : { x: best.px, y: best.py };
-    if (stand) coverage(rally, best, save.me, ours);
-    d.layers({
-      ellipse: p.ellipse,
-      box: serve ? { x0: Math.min(0, side * 5), x1: Math.max(0, side * 5), y0: 0, y1: SERVICE_LINE * dir } : { x0: -5, x1: 5, y0: 0, y1: 10 },
-      focus: stand ? 'stand' : 'aim', ours: stand ? lightOf(ours[0], ours[1], SHARP, -dir, newLight()).field : null, foes: serve ? null : lightOf(...theirReach(rally, best, [newField(), newField()]), SHARP, dir, newLight()).field,
-      from: contact, me: spot, goal: spot,
-      path: trace(p.flight), landed: p.time, incoming: last?.path ?? null,
-      come: last ? [at - last.at, contact.t] : [0, 0], contact, danger: null,
-      other: fine ? null : { path: trace(other), landed: other.bounced ? other.bounceT : other.endT, spot: Number.isNaN(mine.px) ? { x: contact.x, y: contact.y } : { x: mine.px, y: mine.py } },
+    const shown = showMoment({
+      position: { setup: save.setup, me: save.me, log, at: j.step }, names, fine, light: true,
+      mine: unpackChoice(j.mine.choice), best: unpackChoice(j.best.choice),
     });
-    const tags: Tag[] = names.names.map((text, seat) => ({ seat, text, tone: teamOf(seat) === team ? 'us' : 'them' }));
-    tags.push({ at: toScene(best.tx, best.ty), text: fine ? 'Your choice' : 'Better', tone: 'target', size: 1 });
-    if (!fine && !close) tags.push({ at: toScene(mine.tx, mine.ty), text: 'Your choice', tone: 'note', size: 0.4 });
-    d.setTags(tags);
-    d.setInsets(84, 292);
-    return () => {
-      // A second try has already taken over the court.
-      if (play.value) return;
-      d.layers(null);
-      d.setTags([]);
-    };
+    setText(shown ? explain(j, names, shown.seen) : 'The game was updated after this match, so this moment cannot be shown on court any more.');
+    return shown?.leave;
   }, [index, j]);
 
   return (

@@ -83,10 +83,3 @@ export function tried(b: Book, id: string, mark: Mark): Book {
 
 /** Throws a mistake away that can no longer be shown. */
 export const forgetMistake = (b: Book, id: string): Book => ({ ...b, mistakes: b.mistakes.filter((m) => m.id !== id) });
-
-/** Days in a row with an answer, today or yesterday included. */
-export function streak(b: Book, today: string): number {
-  let n = 0;
-  for (let i = today in b.days ? 0 : 1; dayBefore(today, i) in b.days; i++) n++;
-  return n;
-}

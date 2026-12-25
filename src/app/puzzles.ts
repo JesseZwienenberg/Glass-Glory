@@ -1,0 +1,215 @@
+/** Leads the puzzles: which one is on court, what I answered, and what it is worth. */
+import { batch, signal } from '@preact/signals';
+import type { Choice } from '../sim/rally.ts';
+import { withSpot } from '../match/options.ts';
+import { unpackChoice, packChoice, Session, type SessionSave } from '../match/session.ts';
+import { answered, dayOf, forgetMistake, idOf, nextPuzzle, puzzleOn, tried } from '../puzzles/book.ts';
+import { positionOf, printOf, rallyAt } from '../puzzles/position.ts';
+import { SET } from '../puzzles/set.ts';
+import { markOf, roomFor, type Mark, type Mistake, type Position, type Puzzle } from '../puzzles/types.ts';
+import { aboutMe } from '../puzzles/words.ts';
+import type { Ask, Weighing } from '../puzzles/worker.ts';
+import { book, change, loadBook } from './book.ts';
+import { Play } from './play.ts';
+import { attract, castFor, endMatch, namesOf, play, screen, theDirector } from './state.ts';
+
+/** The puzzle on court. */
+export interface Task {
+  kind: 'day' | 'more' | 'own';
+  title: string;
+  position: Position;
+  best: Choice;
+  tempting: Choice | null;
+  room: number;
+  puzzle: Puzzle | null;
+  mistake: Mistake | null;
+  /** The date it belongs to, for the puzzle of the day. */
+  day: string | null;
+  /** How often I have answered since it was opened. */
+  tries: number;
+}
+
+export interface Answer {
+  mark: Mark;
+  weighed: Weighing;
+  mine: Choice;
+  /** Who won the point on court. */
+  won: boolean;
+  /** What it did to my rating, or null when it did not count. */
+  rating: { before: number; after: number } | null;
+}
+
+export const task = signal<Task | null>(null);
+export const answer = signal<Answer | null>(null);
+/** The point is over, but the answer has not been weighed yet. */
+export const weighing = signal(false);
+/** The answer may be seen: I found it, or I asked for it. */
+export const revealed = signal(false);
+/** The answer could not be weighed. */
+export const failed = signal(false);
+
+export const today = (): string => dayOf(new Date());
+
+let worker: Worker | null = null;
+
+function weigh(ask: Ask): Promise<Weighing | null> {
+  worker ??= new Worker(new URL('../puzzles/worker.ts', import.meta.url), { type: 'module' });
+  const w = worker;
+  return new Promise((done) => {
+    w.onmessage = (e: MessageEvent<Weighing | null>) => done(e.data);
+    w.onerror = () => {
+      w.terminate();
+      worker = null;
+      done(null);
+    };
+    w.postMessage(ask);
+  });
+}
+
+/** To the list of puzzles, from the front page or from a puzzle. */
+export function goPuzzles(): void {
+  endMatch();
+  theDirector().on.end = undefined;
+  batch(() => {
+    task.value = null;
+    answer.value = null;
+    screen.value = 'puzzles';
+  });
+  void loadBook();
+}
+
+export function leavePuzzles(): void {
+  endMatch();
+  task.value = null;
+  answer.value = null;
+  theDirector().covered = false;
+  screen.value = 'home';
+  attract();
+}
+
+/** The position of a puzzle of the set, or null when the engine has changed since the set was made. */
+function placeOf(p: Puzzle): Position | null {
+  try {
+    const position = positionOf(p.seed, p.at);
+    return printOf(rallyAt(position)) === p.print ? position : null;
+  } catch {
+    return null;
+  }
+}
+
+function open(p: Puzzle, kind: 'day' | 'more', day: string | null): boolean {
+  const position = placeOf(p);
+  if (!position) return false;
+  begin({ kind, title: kind === 'day' ? 'Puzzle of the day' : 'Find the best shot', position, best: p.best, tempting: p.tempting, room: p.room, puzzle: p, mistake: null, day, tries: 0 });
+  return true;
+}
+
+export function playDay(): void {
+  const day = today();
+  if (!open(puzzleOn(SET, day), 'day', day)) playMore();
+}
+
+export function playMore(): void {
+  let not: string | null = task.value?.puzzle ? idOf(task.value.puzzle) : null;
+  for (let i = 0; i < 20; i++) {
+    const p = nextPuzzle(book.value, SET, today(), not);
+    if (open(p, 'more', null)) return;
+    not = idOf(p);
+  }
+  goPuzzles();
+}
+
+/** The mistake that has waited longest. */
+export function playOwn(): void {
+  for (const m of book.value.mistakes) {
+    let same = false;
+    try {
+      same = printOf(rallyAt(m)) === m.print;
+    } catch {
+      // Played with an older engine: there is nothing left to try again.
+    }
+    if (same) {
+      begin({
+        kind: 'own', title: 'Your own mistake', position: { setup: m.setup, me: m.me, log: m.log, at: m.at }, best: unpackChoice(m.best), tempting: null,
+        room: roomFor(m.loss), puzzle: null, mistake: m, day: null, tries: 0,
+      });
+      return;
+    }
+    void change((b) => forgetMistake(b, m.id));
+  }
+  goPuzzles();
+}
+
+function begin(t: Task): void {
+  castFor(t.position.setup, t.position.me);
+  start(t);
+}
+
+export const again = (): void => start(task.value!);
+
+function start(t: Task): void {
+  play.value?.stop();
+  const { setup, me, log } = t.position;
+  const save: SessionSave = {
+    setup, me, state: log.before, open: structuredClone(log), keys: [], curve: [], swings: [],
+    tally: { points: [0, 0], winners: [0, 0, 0, 0], errors: [0, 0, 0, 0], metres: [0, 0, 0, 0], longest: 0 }, hintUsed: true,
+  };
+  let mine: Choice;
+  let verdict: Promise<Weighing | null>;
+  const here = (): boolean => task.value !== null && play.value === p;
+  const p: Play = new Play(new Session(save), namesOf(setup, me), theDirector(), {
+    changed: () => {}, played: () => {},
+    answered: (choice) => {
+      mine = choice;
+      verdict = weigh({ position: t.position, mine: choice, best: t.best, tempting: t.tempting });
+    },
+    done: (won) => {
+      weighing.value = true;
+      void verdict.then((w) => {
+        weighing.value = false;
+        if (here()) close(w, mine, won);
+      });
+    },
+  }, null, { title: t.title, about: aboutMe(rallyAt(t.position), me) });
+  batch(() => {
+    task.value = t;
+    answer.value = null;
+    revealed.value = false;
+    failed.value = false;
+    weighing.value = false;
+    play.value = p;
+    screen.value = 'puzzles';
+  });
+  theDirector().covered = false;
+  p.start();
+}
+
+/** The verdict. Only the first answer counts, and only for a puzzle of the set. */
+function close(w: Weighing | null, mine: Choice, won: boolean): void {
+  const t = task.value!;
+  play.value?.stop();
+  if (!w) {
+    batch(() => {
+      play.value = null;
+      failed.value = true;
+    });
+    return;
+  }
+  const mark = markOf(w.loss, w.se, t.room);
+  const before = book.value.rating;
+  const { puzzle, mistake } = t;
+  if (t.tries === 0) {
+    if (puzzle) void change((b) => answered(b, puzzle, mark, t.day));
+    else if (mistake) void change((b) => tried(b, mistake.id, mark));
+  }
+  const after = book.value.rating;
+  batch(() => {
+    task.value = { ...t, tries: t.tries + 1 };
+    answer.value = { mark, weighed: w, mine: packChoice(mine), won, rating: before === after ? null : { before, after } };
+    revealed.value = mark === 'solved';
+    play.value = null;
+  });
+}
+
+/** The answer as it is drawn, with the usual run after it. */
+export const answerOf = (t: Task): Choice => (Number.isNaN(t.best.px) ? withSpot(rallyAt(t.position), t.best) : t.best);
