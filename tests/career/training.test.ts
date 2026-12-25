@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { NORMAL_CONDITIONS, physicsOf } from '../../src/sim/physics.ts';
 import { ratingChange } from '../../src/sim/rating.ts';
-import { ATTRIBUTES } from '../../src/sim/types.ts';
+import { ATTRIBUTES, type Attributes } from '../../src/sim/types.ts';
 import { chemistryOf } from '../../src/team/squad.ts';
 import { clubOf, meIn, mySquad, withMe } from '../../src/career/clubs.ts';
 import { conditionsOn, forecastOf } from '../../src/career/conditions.ts';
@@ -9,7 +9,7 @@ import { SESSION_SPECS, SPECIALS } from '../../src/career/content/training.ts';
 import { opponentOf } from '../../src/career/day.ts';
 import { ratingStory } from '../../src/career/rating.ts';
 import { proofOf, receptive, specialOf, spendWeek } from '../../src/career/training.ts';
-import { SEASONS, SESSIONS, type Career } from '../../src/career/types.ts';
+import { SEASONS, SESSIONS, type Career, type Session, type WeekPlan } from '../../src/career/types.ts';
 import { start } from './helpers.ts';
 
 const lobOf = (c: Career): number => meIn(c).player.attributes.lob;
@@ -51,11 +51,19 @@ describe('a week', () => {
   test('gives less for what is already good, when tired, and among weaker players', () => {
     const set = (lob: number): Career => withMe(c, (m) => ({ ...m, player: { ...m.player, attributes: { ...m.player.attributes, lob } } }));
     const gain = (x: Career): number => lobOf(spendWeek(x, { kind: 'train', session: 'lob' }).career) - lobOf(x);
-    expect(gain(set(50))).toBeLessThan(gain(set(40)));
-    expect(gain(set(40))).toBeLessThan(gain(set(30)));
+    expect(gain(set(60))).toBeLessThan(gain(set(50)));
+    expect(gain(set(50))).toBeLessThan(gain(set(35)));
+    const all = (by: number): Career => withMe(c, (m) => ({ ...m, player: { ...m.player, attributes: Object.fromEntries(ATTRIBUTES.map((k) => [k, m.player.attributes[k] + by])) as Attributes } }));
+    expect(gain(all(20))).toBeLessThan(gain(all(0)));
     expect(gain({ ...set(40), fatigue: 0.8 })).toBeLessThan(gain(set(40)));
     const coach = { ...set(40), clubs: { ...c.clubs, [c.club]: { ...clubOf(c), coach: 'lob' as const } } };
     expect(receptive(coach, 'lob')).toBeGreaterThan(receptive({ ...coach, clubs: { ...c.clubs, [c.club]: { ...clubOf(c), coach: 'net' as const } } }, 'lob'));
+  });
+
+  test('before the tournament shows the best of the pool', () => {
+    const { career, report } = spendWeek({ ...c, calendar: { ...c.calendar, week: 5 } }, { kind: 'scout' });
+    expect(report.scouted).toHaveLength(20);
+    for (const id of report.scouted) expect(career.knowledge[id]).toBe(0.3);
   });
 
   test('sometimes brings a tempting offer with a price', () => {
@@ -87,6 +95,49 @@ describe('a week', () => {
   });
 });
 
+describe('a plan', () => {
+  /** Two years of weeks with nothing in between but the tiredness of a match. */
+  const after = (plan: (c: Career, week: number) => WeekPlan): { mean: number; spread: number } => {
+    let c = start();
+    for (let i = 0; i < 48; i++) {
+      c = spendWeek({ ...c, phase: 'week', day: null, calendar: { ...c.calendar, count: i } }, plan(c, i)).career;
+      c = { ...c, fatigue: Math.min(1, c.fatigue + 0.1) };
+    }
+    const v = ATTRIBUTES.map((k) => meIn(c).player.attributes[k]);
+    const mean = v.reduce((a, b) => a + b, 0) / v.length;
+    return { mean, spread: Math.sqrt(v.reduce((a, b) => a + (b - mean) ** 2, 0) / v.length) };
+  };
+  const main = (s: Session) => SESSION_SPECS[s].trains[0]![0];
+  const least = (list: readonly Session[]) => (c: Career): WeekPlan => {
+    const a = meIn(c).player.attributes;
+    return { kind: 'train', session: [...list].sort((x, y) => a[main(x)] - a[main(y)])[0]! };
+  };
+  const resting = (every: number, plan: (c: Career) => WeekPlan) => (c: Career, week: number): WeekPlan => (week % every === every - 1 ? { kind: 'rest' } : plan(c));
+  const begin = ATTRIBUTES.reduce((s, k) => s + meIn(start()).player.attributes[k], 0) / ATTRIBUTES.length;
+
+  test('with rest in it beats training every week', () => {
+    const never = after(least(SESSIONS)).mean - begin;
+    expect(after(resting(4, least(SESSIONS))).mean - begin).toBeGreaterThan(never * 1.05);
+    expect(after(resting(2, least(SESSIONS))).mean - begin).toBeLessThan(after(resting(4, least(SESSIONS))).mean - begin);
+  });
+
+  test('of a few favourites is about as good as patching the weakest, and makes another player', () => {
+    const patch = after(resting(4, least(SESSIONS)));
+    for (const list of [['smash', 'overhead', 'volley', 'legs', 'touch'], ['glass', 'lob', 'legs', 'reading', 'drive']] as const) {
+      const plan = after(resting(4, least(list)));
+      expect(plan.mean - begin).toBeGreaterThan(0.9 * (patch.mean - begin));
+      expect(plan.spread).toBeGreaterThan(patch.spread + 5);
+    }
+  });
+
+  test('never takes anybody past what is possible', () => {
+    const top = withMe(start(), (m) => ({ ...m, player: { ...m.player, attributes: Object.fromEntries(ATTRIBUTES.map((k) => [k, 97])) as Attributes } }));
+    const { report } = spendWeek(top, { kind: 'rest' });
+    expect(report.gains.every((g) => g.to < g.from)).toBe(true);
+    expect(report.proof).toBeNull();
+  });
+});
+
 describe('the rating story', () => {
   const story = (us: [number, number], them: [number, number], won: boolean, sets: [number, number][]) =>
     ratingStory(us[0], won ? ratingChange(us, them, sets) : ratingChange(them, us, sets), won);
@@ -97,8 +148,24 @@ describe('the rating story', () => {
     expect(s.lines.join(' ')).toContain('have to win by 6 games or more. You won by 3 games.');
   });
 
+  test('never asks for more games than were won when there is something to earn', () => {
+    for (let d = 0; d < 2; d += 0.01)
+      for (const games of [3, 5, 7]) {
+        const { change, lines } = story([5, 5], [5 + d, 5 + d], true, [[6, 0], [6, 12 - games]]);
+        const asked = /at least (\d+) games?/.exec(lines[0]!);
+        if (change < 0 && asked) expect(Number(asked[1])).toBeLessThanOrEqual(games);
+      }
+  });
+
+  test('stops where the scale ends', () => {
+    const s = story([0.52, 0.52], [0.52, 0.52], true, [[6, 0], [6, 0]]);
+    expect(s.after).toBe(0.5);
+    expect(s.change).toBeCloseTo(-0.02);
+    expect(s.lines.at(-1)).toContain('scale ends');
+  });
+
   test('has the right tone for other results', () => {
-    expect(story([6, 6], [7, 7], true, [[6, 1], [6, 2]]).lines[0]).toContain('had to win by more than 5.1 games');
+    expect(story([6, 6], [7, 7], true, [[6, 1], [6, 2]]).lines[0]).toContain('had to win by at least 6 games');
     expect(story([7, 7], [6, 6], true, [[6, 4], [6, 4]]).lines[0]).toContain('counts extra');
     expect(story([8, 8], [8, 8], true, [[6, 4], [6, 3]]).lines[0]).toContain('even match');
     expect(story([7, 7], [6, 6], false, [[6, 4], [7, 6]])).toMatchObject({ change: 0 });

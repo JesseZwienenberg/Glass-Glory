@@ -26,6 +26,7 @@ c = startBreak(c);                                            // when the weeken
 // break
 c = acceptOffer(c, clubId);                                   // move, or stay and do the rest:
 ({ career: c } = answerMate(c, id, ask));                     // for everybody in c.break.asking
+c = letGo(c, id);                                             // if you want to, when canLetGo(c)
 c = chooseCandidates(c, ids);                                 // picksFor(mySquad(c)) says how many
 c = startCompetition(c);
 ```
@@ -47,12 +48,15 @@ A function that is called at the wrong moment throws. In `day`, `live` is the `S
 
 ## How it works
 
-- **Training** gives about two points on one attribute. It gives less the further you are above your team, so a stronger team is a better school. It also gives less when you are tired, and more with the right trainer, good form and a bond with the club. `TRAINING` in `training.ts` holds the dials.
+- **Training** gives about two points on one attribute. It gives more for what you keep working on (`habits`), with the right trainer, good form and a bond with the club. It gives less for what already stands out, when your whole level is above that of your team, and close to the top. A plan therefore beats patching your weakest skill, and a stronger team is a better school.
+- **The top** is hard to reach and hard to keep: skills above 72 fade a little every week. The rating stops at 0.5, where level 1 ends. `TRAINING` in `training.ts` holds the dials.
 - **Proof** after a training is a number from the engine's own functions, before and after: metres reached, or the width of the spread. Draw the two on the court.
-- **Fatigue** halves in a week and nearly disappears with rest. What is left becomes tired legs at the start of the match, in the engine.
+- **Fatigue** mostly stays until you rest. Above 0.2 you learn less, and what is left on match day becomes tired legs in the engine. About one week of rest in three or four gives the most.
 - **Rating** changes come with a `RatingStory` that explains them, also when a win earns nothing.
 - **Clubs** have a spirit, a trainer and a home court. The spirit decides who plays there, never a bonus. The home team's court and the season decide the conditions, which are known from the start of the week.
-- **Offers** look at the rating, recent results and the side a team lacks. They never see the attributes, so you can be underrated.
+- **Offers** look at the rating, recent results and the side a team lacks. They never see the attributes, so you can be underrated. However far you are above your team, somebody at your own level is watching. `lacks` means fewer than three people for your side.
+- **Scouting** before the tournament shows the best four of every team in the pool, so the draw should mostly come from there.
+- **Candidates** come to every squad, also after a move. `letGo(c, id)` makes room, at a price in mood; `canLetGo(c)` says whether it is possible.
 - **Staying** builds `bond`: better training and happier team-mates. A promoted team also attracts better people.
 - **Computer teams** play their own ties with the engine and change people too. The transfer market keeps them near the level of their division.
 - **A new level** is added to `signatures.toChoose`.
