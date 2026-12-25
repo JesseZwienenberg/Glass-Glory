@@ -13,7 +13,7 @@ export interface TraitSpec {
   patience: number;
   /** Mood on a day outside match 1. */
   notTop: number;
-  /** Mood of the partner after losing together. */
+  /** Mood of the partner after losing together. The partner also stays sore about it (`Member.sore`). */
   blame: number;
   /** How much slower chemistry grows, as a share. */
   distance: number;

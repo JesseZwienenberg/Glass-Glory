@@ -88,6 +88,7 @@ export function captainsLineUp(squad: Squad, seed: number, absent: readonly stri
       if (a.player.side === b.player.side) score -= 0.15 + 0.3 * Math.min(a.oneSided, b.oneSided);
       if (a.favourite === b.player.id) score += 0.08;
       if (b.favourite === a.player.id) score += 0.08;
+      if (a.sore === b.player.id || b.sore === a.player.id) score -= 0.15;
       score -= 0.12 * Math.abs(a.player.rating - b.player.rating);
     }
     if (score > bestScore) {

@@ -83,3 +83,4 @@ One line each: what was chosen, and why.
 - **Between two rounds you choose one thing**: rest, watch the next opponents, or talk with your partner. Fatigue becomes a decision, and with bots no choice wins clearly more.
 - **Everybody in a tournament is somebody from a club you know**: scouting pays off, and you keep meeting the same people.
 - **A team-mate who hoped to be asked says so before you choose**: the price of a stronger stranger is visible.
+- **A loud team-mate leaves a sore partner** (`Member.sore`): they ask for somebody else and play a little worse with this one until the two win together. A dent in the mood alone was a price nobody noticed.

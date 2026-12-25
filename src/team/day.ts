@@ -178,7 +178,7 @@ export function settleDay(
   }
 
   const moods = moodChanges(day, lineUp, matches, shouts);
-  const us = remembering(day, lineUp, booked(day.us, lineUp, day.absent, ratings, moods));
+  const us = remembering(day, lineUp, blaming(day.me, lineUp, matches, booked(day.us, lineUp, day.absent, ratings, moods)));
   const them = booked(day.them, day.theirLineUp, day.theirAbsent ?? [], ratings, []);
   const guests = new Set(day.us.members.filter((m) => m.guest).map((m) => m.player.id));
   const chemistry = lineUp.filter((p) => !guests.has(p.left) && !guests.has(p.right)).map((p) => ({
@@ -210,6 +210,23 @@ function remembering(day: MatchDay, lineUp: LineUp, squad: Squad): Squad {
   const members = squad.members.map((m) => {
     const keys = spoken.flatMap((s) => (s.from === m.player.id && s.key ? [s.key] : []));
     return keys.length > 0 ? { ...m, said: [...(m.said ?? []), ...keys].slice(-MEMORY) } : m;
+  });
+  return { ...squad, members };
+}
+
+/** Whoever got the blame from a loud partner does not want that partner again, until the two win together. */
+function blaming(me: string, lineUp: LineUp, matches: DayResult['matches'], squad: Squad): Squad {
+  const members = squad.members.map((m) => {
+    const id = m.player.id;
+    const match = matchOf(lineUp, id);
+    if (id === me || match < 0) return m;
+    const plan = lineUp[match]!;
+    const mateId = plan.left === id ? plan.right : plan.left;
+    const mate = squad.members.find((x) => x.player.id === mateId);
+    if (!matches[match]!.won) return mate && traitSum(mate, 'blame') < 0 ? { ...m, sore: mateId } : m;
+    if (m.sore !== mateId) return m;
+    const { sore: _, ...healed } = m;
+    return healed;
   });
   return { ...squad, members };
 }

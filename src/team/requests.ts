@@ -22,14 +22,15 @@ export function makeRequests(squad: Squad, me: string, absent: readonly string[]
     if (choice && m.benchRun > 0) urges.push(['start', 0.5 * m.benchRun * bench * (0.4 + m.expects)]);
     if (choice && m.benchRun === 0 && m.form < -0.4) urges.push(['rest', 0.4 * -m.form]);
     if (m.oneSided > 0.6) urges.push(['side', 0.3 * m.oneSided]);
-    if (m.favourite && here.some((o) => o.player.id === m.favourite)) urges.push(['partner', 0.15 + 0.2 * chemistryOf(squad, id, m.favourite)]);
+    if (m.sore && here.some((o) => o.player.id === m.sore)) urges.push(['apart', 0.8]);
+    if (m.favourite && m.favourite !== m.sore && here.some((o) => o.player.id === m.favourite)) urges.push(['partner', 0.15 + 0.2 * chemistryOf(squad, id, m.favourite)]);
     if (top > 0 && m.form > -0.2) urges.push(['top', 4 * top]);
     if (top < 0 || m.form < -0.6) urges.push(['avoidTop', 0.3]);
     let best: { request: Request; urge: number } | null = null;
     for (const [kind, urge] of urges) {
       const chance = urge * (0.4 + 1.2 * rng.next());
       if (chance < 0.25 || (best && best.urge >= chance)) continue;
-      const partner = kind === 'partner' ? m.favourite! : undefined;
+      const partner = kind === 'partner' ? m.favourite! : kind === 'apart' ? m.sore! : undefined;
       const spoken = speak(`ask.${kind}`, m.personality, hash(seed, hashText(id), 82), {
         side: m.player.side,
         partner: partner === me ? 'you' : partner ? memberOf(squad, partner).player.name : '',
@@ -48,6 +49,7 @@ export function makeRequests(squad: Squad, me: string, absent: readonly string[]
 /** Does this line-up give them what they asked for? */
 export function granted(r: Request, squad: Squad, lineUp: LineUp): boolean {
   const match = matchOf(lineUp, r.from);
+  if (r.kind === 'apart') return match < 0 || (lineUp[match]!.left !== r.partner && lineUp[match]!.right !== r.partner);
   if (r.kind === 'rest') return match < 0;
   if (match < 0) return false;
   const plan = lineUp[match]!;
