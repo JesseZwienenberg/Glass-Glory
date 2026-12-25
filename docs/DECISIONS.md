@@ -6,3 +6,13 @@ One line each: what was chosen, and why.
 - **Fixed base path `/Glass-Glory/`**: that is the GitHub Pages address, and local preview uses the same one so path mistakes show up before a merge.
 - **Three court styles as standalone pages in `styles/`**: same scripted point, players and decision layers in all three, so only the look differs. The rally there is a stand-in and shares nothing with `src/sim`. After the choice, step 2 takes over what it needs and the folder can go.
 - **The game looks like Floodlight** (Jesse's choice out of three): night match on glowing blue with real reflections in the glass. The details are in `styles/README.md`.
+- **The engine never changes ends**: team 0 always plays from the near side, and wind is turned around instead, so the camera and every formula keep one direction.
+- **One rally is a chain of decisions**: the engine only stops when somebody has to choose. That makes saving, replaying, rollouts and rendering the same thing: a seed and a list of choices.
+- **Every stroke has its own seed**: options can be compared with the same luck, and a changed choice does not reshuffle the rest of the point.
+- **Error is on speed, height, direction and spin of the launch**, never on the landing point: long shots, low balls and tight targets become risky by themselves, and the ellipse on screen comes from the same numbers.
+- **The AI judges a shot by foreseeing the best reply on paper**, with weights fitted on rollouts (`npm run train`): fast enough for whole matches, and it values what really wins points in this engine instead of what we think should.
+- **Mistakes in judgement are per shot, moment and target**, not per option: otherwise the shot with the most targets would be overrated.
+- **A style may take a little more or less talent for the same rating**: some profiles fit together better than others, and a rating has to mean the same for everybody.
+- **Out balls can be left alone**: a player with good anticipation lets them go more often, so anticipation is worth something besides speed.
+- **After a serve that clips the net, touching the mesh is a fault, not a let**: that is the official rule.
+
