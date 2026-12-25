@@ -8,7 +8,7 @@
 | 3. Team simulation | logic done (`docs/TEAM.md`), final calibration waits for the engine's balance; playable on screen: line-up, bench, day report |
 | 4. Career | logic of the season and the tournaments done (`docs/CAREER.md`): calendar, league, training, conditions, offers, knock-out weekends, bot; 90 events, six rivals and The Mirror (`docs/STORY.md`). Playable on screen from the first week to the next competition (`docs/ARCHITECTURE.md`, "The career on screen"); waits for a test by somebody else. Signatures follow |
 | Puzzles | playable (`docs/PUZZLES.md`): one a day, more around your level, your own mistakes; a first set of 60, the full year follows with the engine's final balance; waits for a test by somebody else |
-| 5. Polish | tutorial done (`docs/ARCHITECTURE.md`, "Learning the game"): the first ball comes after four taps; tested by somebody else and repaired, waits for the second test; sound done (`docs/ARCHITECTURE.md`, "Sound"); rackets to unlock, upgrade and choose per match (power or control) are planned for after the final balance; the rest not started |
+| 5. Polish | tutorial done (`docs/ARCHITECTURE.md`, "Learning the game"): the first ball comes after four taps; passed its second test, one more check after the final balance; sound done (`docs/ARCHITECTURE.md`, "Sound"); rackets to unlock, upgrade and choose per match (power or control) are planned for after the final balance; the rest not started |
 
 ## Known to be weak
 
