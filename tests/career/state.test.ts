@@ -29,6 +29,14 @@ describe('a new career', () => {
     expect(newCareer(6, WHO)).not.toEqual(c);
   });
 
+  test('has its own people', () => {
+    const people = [1, 2, 3].map((seed) => Object.values(newCareer(seed, WHO).clubs).flatMap((x) => x.squad.members.map((m) => m.player)).filter((p) => p.id !== ME));
+    const ids = people.flat().map((p) => p.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    const names = people.map((x) => new Set(x.map((p) => p.name)));
+    for (const [a, b] of [[0, 1], [0, 2], [1, 2]] as const) expect([...names[a]!].filter((n) => names[b]!.has(n)).length).toBeLessThan(5);
+  });
+
   test('has six clubs with their own name, and teams without two people of the same name', () => {
     const clubs = Object.values(c.clubs);
     expect(new Set(clubs.map((x) => x.squad.name)).size).toBe(6);
