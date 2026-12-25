@@ -1,20 +1,16 @@
 import type { ComponentChildren } from 'preact';
+import { useEffect } from 'preact/hooks';
 import type { Style, Tactic } from '../sim/types.ts';
 import { STYLE_TEXT, TACTIC_TEXT } from '../data/shots.ts';
 import { RIVALS } from '../data/cast.ts';
-import { goHome, newMatch, oddsOf, pick, rivalsOf, showRivals } from '../app/state.ts';
+import { letGo, odds } from '../app/odds.ts';
+import { askOdds, goHome, newMatch, pick, rivalsOf, showRivals } from '../app/state.ts';
 import { Back, Next } from './icons.tsx';
 
 const MY_STYLES: Style[] = ['counterpuncher', 'wall', 'netHunter', 'lobber', 'bomber', 'magician', 'exTennis', 'allRounder'];
 const MY_TACTICS: Tactic[] = ['balanced', 'netEarly', 'lobFirst', 'playMiddle', 'slowDown', 'protectPartner'];
 
 const step = <T,>(list: readonly T[], now: T, by: number): T => list[(list.indexOf(now) + by + list.length) % list.length]!;
-
-function odds(p: number): string {
-  const r = Math.round((p * 100) / 5) * 5;
-  const who = r >= 58 ? 'You are favourites' : r <= 42 ? 'They are favourites' : 'An even match';
-  return `${who}, ${r}% on paper`;
-}
 
 interface RowProps {
   label: string;
@@ -42,6 +38,9 @@ export function Row({ label, value, children, back, next }: RowProps) {
 export function Sheet() {
   const p = pick.value;
   const r = rivalsOf(p.rivals);
+  const chance = odds.value;
+  useEffect(askOdds, [p.rivals, p.style]);
+  useEffect(() => letGo, []);
   const rival = (by: number): void => {
     const next = step(RIVALS, r, by);
     pick.value = { ...p, rivals: next.id };
@@ -52,7 +51,7 @@ export function Sheet() {
       <div class="top"><button type="button" class="tool" aria-label="Front page" onClick={goHome}><Back /></button></div>
       <div class="rows">
         <Row label="Against" value={r.title} back={() => rival(-1)} next={() => rival(1)}>
-          {r.line}<em>{odds(oddsOf(r))}</em>
+          {r.line}<em>{chance && `${chance.label}, ${chance.low} to ${chance.high}% to win`}</em>
         </Row>
         <Row label="You play as" value={STYLE_TEXT[p.style].name} back={() => { pick.value = { ...p, style: step(MY_STYLES, p.style, -1) }; }} next={() => { pick.value = { ...p, style: step(MY_STYLES, p.style, 1) }; }}>
           {STYLE_TEXT[p.style].line}

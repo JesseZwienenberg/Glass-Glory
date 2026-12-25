@@ -92,11 +92,23 @@ A night match on glowing blue, like a sports broadcast that belongs to a club ba
 - **Words**: short, dry, in full words. Numbers only when they help. No exclamation marks except when the crowd would use one.
 - **Touch**: controls in the lower part of the screen, at least 44 px high, and nothing that needs hovering.
 
-## What the zones mean
+## What the light means
 
-`src/match/read.ts` asks the engine, for 13 by 13 targets on a half, what the engine asks itself during a rally: `findContacts` on the flight of that shot, for the bodies as they will stand. The answer is a comfort from 0 to 1. From 0.5 a ball is easy; below 0.3 they hardly get there, and only that floor is lit. For our half the shot is an ordinary answer of theirs, from the place where they get my ball. Of the two players the one who plays the ball best counts. They also remember where I aim (`rally.aims`), so the light shrinks on a side I choose a lot, and `foresee` puts that in words under the shots.
+`src/match/read.ts` asks the engine, for 13 by 13 targets on a half, what the engine asks itself during a rally: `findContacts` on the flight of that shot, for the bodies as they will stand. The answer is a comfort from 0 to 1. From 0.5 a ball is easy; below 0.3 they hardly get there. For our half the shot is an ordinary answer of theirs, from the place where they get my ball. Of the two players the one who plays the ball best counts. They also remember where I aim (`rally.aims`), so the light shrinks on a side I choose a lot, and `foresee` puts that in words under the shots.
 
-Measured on the early engine (3,000 shots, 30 times each): from the floor they cover with ease 99.5% of the good balls come back, from lit floor 79%, and 59% where it is brightest. On our side we return 96% where we stand well and 58% on lit floor.
+`lightOf` turns that into light, smeared out over `blurOf(anticipation)` metres: about 2.5 at level 8, 1.3 at level 1. **Never draw it sharp while somebody chooses.** Measured in chance to win the point, on top of the default choice (on the engine of 7fbe3ba, thousands of decisions, same luck for every option):
+
+| Habit | Gain |
+|---|---|
+| Aim where nobody stands | -9 |
+| Default shot at the brightest spot, seen sharply | +12 |
+| The same with the eyes of level 8 | about +8 |
+| Strong bot | +10.5 |
+| The best shot, power and target together | +20 |
+
+So the light helps a beginner, and shot and power are worth finding out. The analysis shows it sharply (`SHARP`), and so does our own half.
+
+How true it is: from floor they cover with ease 96% or more of the good balls come back, from open floor 75%. On our side we return 92% where we stand well and 53% on open floor.
 
 ## Speed
 

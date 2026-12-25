@@ -600,8 +600,12 @@ export class Director {
       shown.map((t) => ({ w: t.el.offsetWidth, h: t.el.offsetHeight, of: own[order.indexOf(t)]!, was: t.side })),
       [...people, ...targets, ...(this.frozen ? this.taken : [])], room,
     );
+    // A word on the floor has nowhere else to go: under a button it is better left out.
+    const covered = (t: { tag: Tag; el: HTMLElement }, p: Placed): boolean =>
+      (t.tag.tone === 'open' || t.tag.tone === 'weak') && this.taken.some((r) => p.x < r.x1 && p.x + t.el.offsetWidth > r.x0 && p.y < r.y1 && p.y + t.el.offsetHeight > r.y0);
     for (const t of this.tags) {
-      const k = shown.indexOf(t);
+      let k = shown.indexOf(t);
+      if (k >= 0 && this.frozen && covered(t, spots[k]!)) k = -1;
       t.el.style.opacity = k < 0 ? '0' : on.toFixed(2);
       if (k < 0) continue;
       t.side = spots[k]!.side;
