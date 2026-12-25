@@ -1,4 +1,4 @@
-import { HURRY, Kind, MAX_HEIGHT, OVERHEAD_FROM, STRETCH, heightScore, roomScore, spare, type ContactKind } from './contact.ts';
+import { Kind, MAX_HEIGHT, OVERHEAD_FROM, STRETCH, halfVolleyOf, heightScore, roomScore, spare, type ContactKind } from './contact.ts';
 import type { Seat } from './context.ts';
 import { facing } from './court.ts';
 import { timeToReach, type Body } from './movement.ts';
@@ -32,6 +32,8 @@ export const reply = {
   depth: 0,
   x: 0,
   speed: 0,
+  /** Right off the turf, 0 to 1. */
+  halfVolley: 0,
   score: 0,
 };
 
@@ -44,8 +46,9 @@ const bt = new Float64Array(4);
 const bs = new Float64Array(4);
 const bk = new Uint8Array(4);
 
-function offer(kind: ContactKind, who: number, slack: number, x: number, depth: number, z: number, speed: number, room: number): void {
-  const score = spare(slack) * heightScore(kind, z) * room * (1 - 0.022 * depth);
+function offer(kind: ContactKind, who: number, slack: number, x: number, depth: number, z: number, speed: number, room: number, since: number): void {
+  const half = halfVolleyOf(since);
+  const score = spare(kind, slack) * heightScore(kind, z) * room * (1 - 0.45 * half) * (1 - 0.022 * depth);
   if (score <= reply.score) return;
   reply.score = score;
   reply.kind = kind;
@@ -55,6 +58,7 @@ function offer(kind: ContactKind, who: number, slack: number, x: number, depth: 
   reply.depth = depth;
   reply.z = z;
   reply.speed = speed;
+  reply.halfVolley = half;
 }
 
 /**
@@ -142,7 +146,7 @@ export function foreseeReply(
         const slack = t - timeToReach(b, legs, x, b.y, STRETCH);
         if (slack > most) most = slack;
         const rise = vz - G * t;
-        if (slack > 0) offer(z > OVERHEAD_FROM ? Kind.Overhead : Kind.Volley, i, slack, x, own, z, Math.sqrt(flat * flat * 0.9 + rise * rise), 1);
+        if (slack > 0) offer(z > OVERHEAD_FROM ? Kind.Overhead : Kind.Volley, i, slack, x, own, z, Math.sqrt(flat * flat * 0.9 + rise * rise), 1, 1);
       }
     }
     if (dropD > 0.3) {
@@ -150,7 +154,7 @@ export function foreseeReply(
       const slack = dropT - timeToReach(b, legs, x, dropD * dir, STRETCH);
       if (slack > most) most = slack;
       const rise = vz - G * dropT;
-      if (slack > 0) offer(Kind.Overhead, i, slack, x, dropD, 2.5, Math.sqrt(flat * flat * 0.9 + rise * rise), 1);
+      if (slack > 0) offer(Kind.Overhead, i, slack, x, dropD, 2.5, Math.sqrt(flat * flat * 0.9 + rise * rise), 1, 1);
     }
     for (let j = 0; j < 4; j++) {
       const z = bz[j]!;
@@ -159,7 +163,7 @@ export function foreseeReply(
       const x = bx[j]!;
       const slack = bt[j]! - timeToReach(b, legs, x, d * dir, STRETCH);
       if (slack > most) most = slack;
-      if (slack > 0) offer(bk[j]! as ContactKind, i, slack, x, d, z, bs[j]!, roomScore(x, d));
+      if (slack > 0) offer(bk[j]! as ContactKind, i, slack, x, d, z, bs[j]!, roomScore(x, d), bt[j]! - time);
     }
   }
   // The landing point is never exact, so neither is the race to the ball.
@@ -173,8 +177,6 @@ export function foreseeReply(
     reply.x = tx;
     reply.speed = flat * keep;
     reply.who = first;
+    reply.halfVolley = 0;
   }
 }
-
-/** Shares `HURRY` with the real thing: 1 is no time at all. */
-export const rushOf = (slack: number): number => Math.exp(-slack / HURRY);

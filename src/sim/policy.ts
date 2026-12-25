@@ -1,10 +1,10 @@
 import { zoneOf, type PointContext, type Seat } from './context.ts';
-import { Contact, KINDS, Kind, roomScore, type ContactKind } from './contact.ts';
+import { Contact, KINDS, Kind, roomScore, rushOf, type ContactKind } from './contact.ts';
 import { HALF_LENGTH, HALF_WIDTH, facing, netHeight, partnerOf, teamOf } from './court.ts';
 import { bodyAt, type Body, type Spot } from './movement.ts';
 import { WEIGHTS } from './policyWeights.ts';
 import type { Choice, Rally } from './rally.ts';
-import { foreseeReply, reply, rushOf, type Arc } from './reply.ts';
+import { foreseeReply, reply, type Arc } from './reply.ts';
 import { Rng, hash } from './rng.ts';
 import {
   RISK_SPECS,
@@ -134,7 +134,7 @@ function judge(ctx: PointContext, seat: Seat, team: number, c: Contact, spec: Sh
   F.fill(0);
   F[0] = p;
   F[1] = p - q;
-  F[2] = q * rushOf(reply.slack);
+  F[2] = q * rushOf(reply.kind, reply.slack);
   let skill: number;
   switch (reply.kind) {
     case Kind.Volley:
@@ -163,7 +163,7 @@ function judge(ctx: PointContext, seat: Seat, team: number, c: Contact, spec: Sh
   const right = facing(1 - team) * (seats[reply.who]!.player.leftHanded ? -1 : 1);
   F[10] = (reply.x - them.x) * right < -0.5 && reply.kind !== Kind.Overhead && reply.kind !== Kind.High ? q : 0;
   F[11] = reply.speed > 9 ? q * (reply.speed - 9) * 0.1 : 0;
-  F[12] = z < 0.7 ? q * (0.7 - z) : 0;
+  F[12] = q * ((z < 0.7 ? 0.7 - z : 0) + 0.5 * reply.halfVolley);
   F[13] = reply.kind === Kind.Ground || reply.kind === Kind.Glass ? q * (1 - roomScore(reply.x, depth)) : 0;
   F[14] = q * depth * 0.1;
   F[15] = p * Math.min(2, arc.time) * (Math.abs(c.y) > 5.5 ? 1 : 0.3);
