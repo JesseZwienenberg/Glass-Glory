@@ -43,13 +43,13 @@ type ShotData = Omit<ShotSpec, 'id' | 'name' | 'family' | 'apex' | 'absorb'> & {
 const DATA: Record<Shot, ShotData> = {
   serve: { pace: [12, 19.5], top: -60, side: 60, margin: 0.32, spread: 0.54, skill: [['serve', 1]], recovery: 0.12, read: 0.7, disguise: 0.1,
     targets: [] },
-  return: { pace: [12, 18], top: 30, side: 0, margin: 0.4, spread: 0.95, skill: [['serve', 0.7], ['ground', 0.3]], recovery: 0.18, read: 1, disguise: 0.1,
+  return: { pace: [12, 18], top: 30, side: 0, margin: 0.4, spread: 0.84, skill: [['serve', 0.7], ['ground', 0.3]], recovery: 0.18, read: 1, disguise: 0.1,
     targets: [[-3.4, 7.2], [3.4, 7.2], [0, 7], [-3.6, 4.6], [3.6, 4.6]] },
   ground: { pace: [13.5, 20], top: 60, side: 0, margin: 0.42, spread: 1, skill: [['ground', 1]], recovery: 0.2, read: 1, disguise: 0.15,
     targets: [[-3.6, 7.5], [3.6, 7.5], [0, 7.3], [-4, 5], [4, 5]] },
   chiquita: { pace: [9.5, 12.5], top: 50, side: 0, margin: 0.3, spread: 0.8, skill: [['touch', 0.5], ['ground', 0.5]], recovery: 0.14, read: 1.05, disguise: 0.4,
     targets: [[-3, 3.4], [3, 3.4], [0, 3.2]] },
-  lob: { pace: [0, 0], top: 20, side: 0, margin: 1.5, apex: 5.4, spread: 0.94, skill: [['lob', 1]], recovery: 0.16, read: 1, disguise: 0.9, absorb: 0.7,
+  lob: { pace: [0, 0], top: 20, side: 0, margin: 1.5, apex: 5.4, spread: 0.97, skill: [['lob', 1]], recovery: 0.16, read: 1, disguise: 0.9, absorb: 0.85,
     targets: [[-3.2, 8.3], [3.2, 8.3], [0, 8.2], [-2.8, 7.3], [2.8, 7.3]] },
   bajada: { pace: [17, 23.5], top: 20, side: 0, margin: 0.34, spread: 1.08, skill: [['ground', 0.5], ['glass', 0.5]], recovery: 0.26, read: 1.05, disguise: 0.2,
     targets: [[-3.6, 7.4], [3.6, 7.4], [0, 6.8], [-3.8, 4.8], [3.8, 4.8]] },
@@ -103,23 +103,23 @@ export const RISK_SPECS: Record<Risk, RiskSpec> = {
 };
 
 /** Standard deviation of one stroke at skill 50 on a comfortable ball. */
-const SPEED_SIGMA = 0.0292;
-const LIFT_SIGMA = 1.13 * DEG;
-const AIM_SIGMA = 2.04 * DEG;
+const SPEED_SIGMA = 0.0296;
+const LIFT_SIGMA = 1.145 * DEG;
+const AIM_SIGMA = 2.07 * DEG;
 const SPIN_SIGMA = 0.12;
 /**
  * How quickly spread shrinks per point of each attribute: the dials for what training is worth.
  * Shots that come up often need less, or groundstrokes would be the only thing worth training.
  */
 const SLOPES: Record<Attribute, number> = {
-  ground: 0.0072,
+  ground: 0.0105,
   net: 0.0025,
   touch: 0.0055,
-  glass: 0.0095,
+  glass: 0.0118,
   lob: 0.0085,
-  overhead: 0.0098,
-  smash: 0.0095,
-  serve: 0.021,
+  overhead: 0.0088,
+  smash: 0.0088,
+  serve: 0.023,
   speed: 0,
   anticipation: 0,
   stamina: 0,
