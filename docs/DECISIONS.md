@@ -23,7 +23,11 @@ One line each: what was chosen, and why.
 - **At most one offer from another club per break, and never so many leavers that you cannot field six**: losing people should hurt, not end the career.
 
 - **Two divisions per level**: promotion is half a level, so a promoted team has a hard but possible season ahead.
-- **You learn less the further you are above your team**: that makes gains shrink, gives a reason to move up, and stops anybody from running away from the game.
+- **You learn less when your level is above that of your team**: that gives a reason to move up, and stops anybody from running away from the game.
+- **What you keep working on grows faster**: otherwise training your weakest skill is always right, and every player ends up the same.
+- **Rest is an investment**: a tired player learns much less, so skipping rest costs more than the week it saves.
+- **Skills at the very top fade and the rating stops at 0.5**: a career can go on after level 1 without numbers that mean nothing.
+- **You can send a team-mate away**, and the others mind: without it a full squad was a dead end.
 - **Only the pool and some old acquaintances are kept**, not the whole league: the save stays small, and the teams you do meet again remember their people.
 - **Computer teams that drift are corrected by transfers**, never by changing somebody's attributes: a division keeps its meaning and every player stays who they are.
 - **Fatigue from training enters the match as tired legs in the engine**: a heavy week has a price you can see on court.

@@ -1,5 +1,9 @@
 /** The rating change of a match in words. */
+import { LEVELS } from '../sim/levels.ts';
 import type { RatingChange } from '../sim/rating.ts';
+
+/** The scale ends where level 1 ends. The formula knows no end, so a career has to. */
+export const BEST_RATING = LEVELS.top - LEVELS.halfWidth;
 
 export interface RatingStory {
   before: number;
@@ -23,26 +27,29 @@ export function ratingStory(before: number, r: RatingChange, won: boolean): Rati
   const favourites = marginNeeded >= 1;
   const underdogs = r.expected < 0.46;
   const by = margin === 0 ? 'without winning more games' : `by ${games(margin)}`;
+  const needed = games(atLeast(marginNeeded));
   if (won) {
     if (change === 0) {
       lines.push(
         favourites
-          ? `You were the favourites, and favourites have to win by ${games(atLeast(marginNeeded))} or more. You won ${by}.`
+          ? `You were the favourites, and favourites have to win by ${needed} or more. You won ${by}.`
           : 'You won, but not more games than they did.',
         'A win is a win, but it does not move your rating.',
       );
-    } else if (favourites) lines.push(`You were the favourites and had to win by more than ${marginNeeded.toFixed(1)} games. You won ${by}.`, 'Every game on top of that counted.');
+    } else if (favourites) lines.push(`You were the favourites and had to win by at least ${needed}. You won ${by}.`, margin === atLeast(marginNeeded) ? 'Just enough to earn a little.' : 'Every game on top of that counted.');
     else if (underdogs) lines.push('They were the favourites, so this win counts extra.', `You won ${by}.`);
     else lines.push(`An even match on paper, and you won ${by}.`);
   } else if (change === 0) {
     lines.push(
       favourites
-        ? `They were the favourites and had to win by ${games(atLeast(marginNeeded))} or more. They won ${by}.`
+        ? `They were the favourites and had to win by ${needed} or more. They won ${by}.`
         : 'They won, but not more games than you did.',
       'You made it close enough to keep your rating.',
     );
-  } else if (favourites) lines.push(`They were the favourites, but won by more than the ${marginNeeded.toFixed(1)} games that were expected.`);
+  } else if (favourites) lines.push(`They were the favourites and had to win by at least ${needed}. They won ${by}.`);
   else if (underdogs) lines.push('You were the favourites, so this one hurts a little more.', `They won ${by}.`);
   else lines.push(`An even match on paper, and they won ${by}.`);
-  return { before, after: before + change, change, lines };
+  const after = Math.max(BEST_RATING, before + change);
+  if (after > before + change) lines.push('The scale ends here. There is nobody left to be compared with.');
+  return { before, after, change: after - before, lines };
 }

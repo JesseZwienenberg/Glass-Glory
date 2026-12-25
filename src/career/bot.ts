@@ -15,11 +15,11 @@ import { captainsLineUp, sidesFor } from '../team/lineup.ts';
 import { picksFor } from '../team/recruit.ts';
 import { chemistryOf, memberOf } from '../team/squad.ts';
 import type { LineUp, MatchDay } from '../team/types.ts';
-import { clubOf, meIn, mySquad } from './clubs.ts';
+import { clubOf, meIn, mySquad, strongest } from './clubs.ts';
 import { conditionsOn } from './conditions.ts';
 import { SESSION_SPECS } from './content/training.ts';
 import { bookOwnMatch, bookResult, confirmLineUp, finishMatchDay, matchDayOf, playOtherTies, startFatigue } from './day.ts';
-import { acceptOffer, answerMate, chooseCandidates, startBreak, startCompetition } from './market.ts';
+import { acceptOffer, answerMate, chooseCandidates, letGo, startBreak, startCompetition } from './market.ts';
 import { gainsOf, specialOf, spendWeek } from './training.ts';
 import { ME, SESSIONS, type Career, type Session, type WeekPlan } from './types.ts';
 
@@ -58,7 +58,7 @@ export function botWeek(c: Career, bot: CareerBot): WeekPlan {
     if (specialOf(c)) plans.push({ kind: 'special' });
     return rng.next() < 0.6 ? { kind: 'train', session: rng.pick(SESSIONS) } : rng.pick(plans);
   }
-  if (c.fatigue > 0.5) return { kind: 'rest' };
+  if (c.fatigue > 0.55) return { kind: 'rest' };
   if (c.calendar.week === 0) {
     // The start of a competition is the time to find a partner.
     const squad = mySquad(c);
@@ -137,10 +137,13 @@ function playWeekend(c: Career, bot: CareerBot): Career {
 
 function playBreak(c: Career, bot: CareerBot): Career {
   const offer = c.break!.offers.filter((o) => o.role !== 'newcomer').at(-1) ?? c.break!.offers[0];
-  if (bot.moves && offer) return startCompetition(acceptOffer(c, offer.club.squad.id));
-  let next = c;
-  for (const id of c.break!.asking) next = answerMate(next, id, true).career;
+  let next = bot.moves && offer ? acceptOffer(c, offer.club.squad.id) : c;
+  for (const id of next.break!.asking) next = answerMate(next, id, true).career;
   if (next.break!.candidates) {
+    // A full squad makes room when somebody clearly better is at the door.
+    const last = strongest(mySquad(next), 9).filter((m) => m.player.id !== ME).at(-1)!;
+    const better = next.break!.candidates.some((x) => x.member.player.rating < last.player.rating - 0.4);
+    if (mySquad(next).members.length === 9 && better) next = letGo(next, last.player.id);
     const { min, max } = picksFor(mySquad(next));
     const wanted = Math.max(min, Math.min(max, 8 - mySquad(next).members.length));
     const best = [...next.break!.candidates].sort((a, b) => a.member.player.rating - b.member.player.rating).slice(0, wanted);

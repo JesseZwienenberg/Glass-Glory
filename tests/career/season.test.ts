@@ -6,7 +6,7 @@ import { bestSix, clubOf, meIn, mySquad, withMe } from '../../src/career/clubs.t
 import { botLineUp, botStep, GOOD_BOT } from '../../src/career/bot.ts';
 import { bookOwnMatch, confirmLineUp, finishMatchDay, matchDayOf, nextTie, opponentOf, conditionsOf, playOtherTies, type OtherTie } from '../../src/career/day.ts';
 import { divisionRating, tableOf } from '../../src/career/league.ts';
-import { acceptOffer, answerMate, chooseCandidates, computerBreak, interest, startBreak, startCompetition } from '../../src/career/market.ts';
+import { acceptOffer, answerMate, canLetGo, chooseCandidates, computerBreak, interest, letGo, startBreak, startCompetition } from '../../src/career/market.ts';
 import { spendWeek } from '../../src/career/training.ts';
 import { ME, type Career } from '../../src/career/types.ts';
 import { start, withResults } from './helpers.ts';
@@ -114,7 +114,7 @@ describe('between competitions', () => {
       let next = c;
       for (const id of c.break!.asking) next = answerMate(next, id, true).career;
       const { min, max } = picksFor(mySquad(next));
-      expect(next.break!.candidates!.length).toBeGreaterThanOrEqual(max > 0 ? 2 : 0);
+      expect(next.break!.candidates!.length).toBeGreaterThanOrEqual(2);
       const picked = next.break!.candidates!.slice(0, Math.max(min, 1)).map((x) => x.member.player.id);
       if (max > 0) next = chooseCandidates(next, picked);
       if (max > 0) for (const id of picked) expect(mySquad(next).members.some((m) => m.player.id === id)).toBe(true);
@@ -139,6 +139,42 @@ describe('between competitions', () => {
     expect(interest(won, 1, false)).toBeGreaterThan(interest({ ...won, matches: lost.matches }, 1, false));
   });
 
+  test('there are teams for everybody, however far above their own', () => {
+    for (const rating of [6.5, 5, 3.5, 2]) {
+      let calls = 0;
+      for (let seed = 1; seed <= 12; seed++) {
+        const c = { ...start(seed), phase: 'tournament' as const, calendar: { ...start(seed).calendar, week: 5, count: 5 } };
+        const { offers } = startBreak(withMe(c, (m) => ({ ...m, player: { ...m.player, rating } }))).break!;
+        calls += offers.length > 0 ? 1 : 0;
+        for (const o of offers) {
+          const count = (side: string): number => o.club.squad.members.filter((m) => m.player.side === side).length;
+          expect(o.lacks !== null).toBe(count('left') < 3);
+        }
+      }
+      expect(calls).toBeGreaterThanOrEqual(8);
+    }
+  });
+
+  test('somebody can be sent away, also when that leaves a place to fill', () => {
+    let c = won;
+    for (const id of c.break!.asking) c = answerMate(c, id, false).career;
+    const gone = mySquad(c).members.find((m) => m.player.id !== ME)!.player.id;
+    const next = letGo(c, gone);
+    expect(mySquad(next).members.some((m) => m.player.id === gone)).toBe(false);
+    for (const m of mySquad(next).members)
+      if (m.player.id !== ME) expect(m.mood).toBeLessThan(mySquad(c).members.find((x) => x.player.id === m.player.id)!.mood);
+    let few = next;
+    while (canLetGo(few)) few = letGo(few, mySquad(few).members.find((m) => m.player.id !== ME)!.player.id);
+    expect(() => letGo(few, mySquad(few).members.find((m) => m.player.id !== ME)!.player.id)).toThrow('too few');
+    expect(() => startCompetition(few)).toThrow('new players first');
+    const ids = few.break!.candidates!.slice(0, 1).map((x) => x.member.player.id);
+    const full = chooseCandidates(few, ids);
+    const here = mySquad(full).members.map((m) => m.player.id);
+    for (const k of Object.keys(mySquad(full).chemistry)) expect(k.split('|').every((id) => here.includes(id))).toBe(true);
+    expect(startCompetition(full).phase).toBe('week');
+    expect(() => letGo(c, ME)).toThrow();
+  });
+
   test('moving leaves friends, chemistry and bond behind', () => {
     let c = start();
     c = withMe(c, (m) => ({ ...m, player: { ...m.player, rating: 6.4 } }));
@@ -154,10 +190,19 @@ describe('between competitions', () => {
     for (const m of mySquad(next).members) expect(chemistryOf(mySquad(next), ME, m.player.id)).toBe(0);
     expect(clubOf(next, old).squad.members.some((m) => m.player.id === ME)).toBe(false);
     expect(clubOf(next, old).squad.members.length).toBeGreaterThanOrEqual(6);
+    expect(next.break!.candidates!.length).toBeGreaterThanOrEqual(2);
     const spring = startCompetition(next);
     expect(spring.pool.division).toBe(offer.club.division);
     expect(spring.clubs[old]).toBeDefined();
     for (const m of mySquad(c).members) if (m.player.id !== ME && spring.clubs[old]!.squad.members.some((x) => x.player.id === m.player.id)) expect(spring.knowledge[m.player.id]).toBeGreaterThan(0.6);
+  });
+
+  test('a computer team that is far too strong and loses people can still play', () => {
+    for (let seed = 0; seed < 60; seed++) {
+      const club = clubOf(start(seed), 'c0-1');
+      const members = club.squad.members.slice(0, 6).map((m) => ({ ...m, mood: -1, player: { ...m.player, rating: 6 } }));
+      expect(computerBreak({ ...club, squad: { ...club.squad, members } }, seed).squad.members.length).toBeGreaterThanOrEqual(6);
+    }
   });
 
   test('computer teams stay near the strength of their division', () => {

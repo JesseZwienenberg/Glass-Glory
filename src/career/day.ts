@@ -13,9 +13,9 @@ import { conditionsOn } from './conditions.ts';
 import { applyEffects } from './effects.ts';
 import { inventPerson } from './people.ts';
 import { placeOf, tieResult, turned } from './league.ts';
-import { ratingStory, type RatingStory } from './rating.ts';
+import { BEST_RATING, ratingStory, type RatingStory } from './rating.ts';
 import { learnFromMatch } from './training.ts';
-import { ME, type Career, type Club, type MatchRecord, type Person, type Tie } from './types.ts';
+import { ME, type Career, type Club, type MatchRecord, type Person, type Squad, type Tie } from './types.ts';
 
 /** Fatigue a match leaves behind for the next week. */
 const MATCH_LOAD = 0.1;
@@ -43,7 +43,7 @@ export function conditionsOf(c: Career): Conditions | null {
 }
 
 /** A heavy week makes for heavy legs, but nobody starts a match on their knees. */
-export const startFatigue = (fatigue: number): number => Math.round(Math.max(0, fatigue - 0.25) * 0.3 * 1000) / 1000;
+export const startFatigue = (fatigue: number): number => Math.round(Math.max(0, fatigue - 0.2) * 0.25 * 1000) / 1000;
 
 /** The match day for `src/team`: requests, their line-up, who is absent. Always the same for the same career. */
 export function matchDayOf(c: Career): MatchDay {
@@ -137,6 +137,12 @@ function afterOwnMatch(c: Career, o: Omit<MatchRecord, 'week' | 'rating' | 'chan
   return { career: applyEffects(next, [{ kind: 'fatigue', by: MATCH_LOAD }]), mine: { record, story, levels } };
 }
 
+/** Nobody goes past the end of the scale. */
+const onScale = (squad: Squad): Squad =>
+  squad.members.every((m) => m.player.rating >= BEST_RATING)
+    ? squad
+    : { ...squad, members: squad.members.map((m) => ({ ...m, player: { ...m.player, rating: Math.max(BEST_RATING, m.player.rating) } })) };
+
 /** Closes the match day: table, ratings, moods, chemistry. All three results must be booked. */
 export function finishMatchDay(c: Career, others: readonly OtherTie[] = playOtherTies(c)): { career: Career; report: DayReport } {
   const day = matchDayOf(c);
@@ -156,7 +162,7 @@ export function finishMatchDay(c: Career, others: readonly OtherTie[] = playOthe
     calendar: { ...c.calendar, week: c.calendar.week + 1, count: c.calendar.count + 1 },
     pool: { ...c.pool, rounds: c.pool.rounds.map((r, i) => (i === c.calendar.week ? round : r)) },
   };
-  for (const squad of [us, them, ...others.flatMap((o) => [o.home, o.away])]) next = withSquad(next, squad);
+  for (const squad of [us, them, ...others.flatMap((o) => [o.home, o.away])]) next = withSquad(next, onScale(squad));
 
   const { match, seat } = mySeat(day, lineUp);
   const played = result.matches[match]!;
@@ -191,12 +197,12 @@ export function bookOwnMatch(c: Career, o: OwnMatch): { career: Career; mine: Ow
   const before = meIn(c).player.rating;
   const change = changeOf([before, o.partner.rating], [o.opponents[0].rating, o.opponents[1].rating], o.won, o.sets);
   const mine = o.won ? change.winners : change.losers;
-  let next = withMe(c, (m) => ({ ...m, player: { ...m.player, rating: before + mine } }));
+  let next = withMe(c, (m) => ({ ...m, player: { ...m.player, rating: Math.max(BEST_RATING, before + mine) } }));
   // The other three may be people we know from the league. Their rating moves as well.
   for (const [p, delta] of [[o.partner, mine], [o.opponents[0], -mine], [o.opponents[1], -mine]] as const) {
     const club = Object.values(next.clubs).find((x) => x.squad.members.some((m) => m.player.id === p.id));
     if (!club) continue;
-    const members = club.squad.members.map((m) => (m.player.id === p.id ? { ...m, player: { ...m.player, rating: m.player.rating + delta } } : m));
+    const members = club.squad.members.map((m) => (m.player.id === p.id ? { ...m, player: { ...m.player, rating: Math.max(BEST_RATING, m.player.rating + delta) } } : m));
     next = withSquad(next, { ...club.squad, members });
   }
   const record = { kind: o.kind, partner: personOf(o.partner), opponents: o.opponents.map(personOf) as [Person, Person], won: o.won, sets: o.sets };

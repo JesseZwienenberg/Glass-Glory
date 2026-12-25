@@ -166,7 +166,7 @@ export interface TeamOffer {
   /** Where the player would rank in the new team by rating, from 1. */
   rank: number;
   role: 'leader' | 'regular' | 'newcomer';
-  /** They have nobody else for this side, or null. */
+  /** The player's side, when they have too few people for it. */
   lacks: Side | null;
   /** What is good about it, and what is not. */
   pitch: string;
@@ -182,7 +182,10 @@ export interface Break {
   asking: string[];
   /** Teams that want the player. Taking one ends the break for the old team. */
   offers: TeamOffer[];
-  /** People who want to join. Null once chosen, or while somebody is still asking. */
+  /**
+   * People who want to join. Null once chosen, or while somebody is still asking. A full squad sees
+   * them too: `letGo` makes room.
+   */
   candidates: Candidate[] | null;
 }
 
@@ -217,6 +220,11 @@ export interface Career {
   fatigue: number;
   /** 0 is new here, 1 is part of the furniture. Grows with every competition for the same team. */
   bond: number;
+  /**
+   * What the player has been working on: the share of recent trainings per attribute, 0 to 1.
+   * Missing in careers from before it existed, which is the same as empty.
+   */
+  habits?: Partial<Record<Attribute, number>>;
   knowledge: Knowledge;
   /** Best level ever reached: 8 at the start, 1 is the top. */
   bestLevel: number;
