@@ -28,9 +28,9 @@ export type RivalRole = RivalId | 'next' | 'around';
 
 /** What has to be true before an event can happen. */
 export type Need =
-  | 'matchDay' | 'tournament' | 'firstWeek' | 'lastDay' | 'home' | 'away' | 'indoor' | 'outdoor' | 'windy' | 'cold' | 'hot' | 'wet'
+  | 'matchDay' | 'tournament' | 'firstWeek' | 'lastDay' | 'home' | 'away' | 'indoor' | 'outdoor' | 'windy' | 'cold' | 'frost' | 'hot' | 'wet'
   | 'winter' | 'spring' | 'summer' | 'autumn'
-  | 'derby' | 'oldClub' | 'race' | 'drop' | 'wonLast' | 'lostLast' | 'closeLast' | 'streak' | 'slump'
+  | 'derby' | 'oldClub' | 'race' | 'drop' | 'twoUp' | 'wonLast' | 'lostLast' | 'closeLast' | 'streak' | 'slump'
   | 'tired' | 'fresh' | 'newHere' | 'settled' | 'deepSquad' | 'leftSide' | 'rightSide'
   /** How it stands between me and the rival of the event. */
   | 'rivalNext' | 'stopped' | 'metOnce' | 'metTwice' | 'metOften' | 'leads' | 'trails' | 'likes' | 'dislikes' | 'behindRival' | 'canJoin'
@@ -38,7 +38,9 @@ export type Need =
   | { fact: string; is: number }
   /** Best level ever reached, from the bottom (8) to the top (1): `[from, to]`. */
   | { level: readonly [from: number, to: number] }
-  | { year: number };
+  | { year: number }
+  /** How old the rival of the event is by now. */
+  | { age: readonly [from: number, to: number] };
 
 /** `Effect` from the career with roles for people, plus what only the story knows. */
 export type StoryEffect =
@@ -136,12 +138,14 @@ export const RIVAL_IDS = ['rival-merel', 'rival-guus', 'rival-truus', 'rival-eve
 export type RivalId = (typeof RIVAL_IDS)[number];
 
 /** How the last matches between us went, for what they say when we meet again. */
-export type Terms = 'first' | 'lost' | 'won' | 'close' | 'beatenOften' | 'winsOften' | 'longAgo' | 'friend' | 'grudge';
+export type Terms = 'first' | 'lost' | 'won' | 'close' | 'beatenOften' | 'winsOften' | 'longAgo' | 'passing' | 'friend' | 'grudge';
 
 export interface RivalSpec {
   name: string;
   pronoun: 'she' | 'he';
   about: string;
+  /** When they turn up, for whom it matters. `{age}` in a text is how old they are by now. */
+  age?: number;
   style: SimPlayer['style'];
   /** 'mine' and 'other' depend on the side of the player. */
   side: Side | 'other';
@@ -162,6 +166,8 @@ export interface RivalSpec {
   words: Readonly<Partial<Record<Terms, readonly string[]>>> & { first: readonly string[]; lost: readonly string[]; won: readonly string[] };
   /** What they have been working on since the last competition. `{what}` is the skill. */
   works: readonly string[];
+  /** What changes from this age on. Lines that are not here stay the same. */
+  older?: { age: number; about: string; words: Partial<Record<Terms, readonly string[]>>; works: readonly string[] };
   /** Why you want them in the team, and what it costs. Missing for somebody who will never join. */
   joins?: { pitch: string; catch: string; member: Partial<Pick<Member, 'expects' | 'oneSided' | 'availability' | 'traits'>> };
 }
@@ -177,6 +183,8 @@ export interface RivalState {
   known: number;
   /** `Calendar.count` of the last competition they played in our pool. */
   seen: number;
+  /** The same for the time before that. */
+  before?: number;
   /** What they have been training lately. */
   works?: Attribute;
   /** They have stopped playing. */
@@ -196,7 +204,7 @@ export interface OpenPromise extends OutcomeRef {
   /** `Calendar.count` of the match day it is about, and the number of that match day. */
   due: number;
   round: number;
-  /** Match days `mate` had played and sat out when it was made. */
+  /** Match days `mate`, or the rival to beat, had played and sat out when it was made. */
   played: number;
   satOut: number;
 }
@@ -204,6 +212,8 @@ export interface OpenPromise extends OutcomeRef {
 /** A special match that is waiting to be played. */
 export interface Showdown {
   rival: RivalId;
+  /** `Calendar.count` of the week in which the opponents were last brought up to my level. */
+  at?: number;
   seed: number;
   /** Who plays next to them. */
   second: SimPlayer;

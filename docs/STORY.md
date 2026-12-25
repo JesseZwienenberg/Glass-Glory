@@ -30,7 +30,7 @@ renameRival(c, 'rival-mirror', name);            // the placeholder name of The 
 
 ### The Mirror
 
-When you first reach level 5 people start to talk about somebody who plays like you. Two events lead to a match on Friday night. Nothing else waits for it: it can be played in any phase `week`.
+When you first reach level 5 people start to talk about somebody who plays like you. Two events lead to a match on Friday night. It can be played in any phase `week`. The career, the events and The Mirror's own training go on until then, so waiting does not make it easier.
 
 ```ts
 const view = showdownOf(c);                      // null, or opponents, conditions and the partners you can bring
@@ -39,7 +39,7 @@ const { setup, state, seat } = showdownMatch(c); // new Match(setup, state). Alw
 ({ career: c, line, changes, mine } = finishShowdown(c, match.score)); // rating, fatigue, and how the two of you go on
 ```
 
-While you play, keep the `SessionSave` in `c.story.showdown.live`. After the match he is a rival like the others.
+While you play, keep the `SessionSave` in `c.story.showdown.live`: from then on the opponents stay as they are. After the match he is a rival like the others.
 
 ## Rivals
 
@@ -54,6 +54,7 @@ While you play, keep the `SessionSave` in `c.story.showdown.live`. After the mat
 
 - One or two of them are in your pool each competition. In between they grow at their own `pace`, and they work on something: after a defeat against you on what went wrong.
 - They remember matches (`tallyWith`) and how you treated them (`regardOf`, -1 to 1). Both decide what they say, which events come, and whether they want to join you.
+- Bo and Truus get older: `{age}` in a text, and `older` in `RivalSpec` for what somebody says from a certain age on.
 - Somebody who asked to join is among the candidates of the next break, with a price like everybody else. If you choose others, they take it personally.
 
 ## Adding an event
@@ -62,7 +63,8 @@ Put it in the file of its subject in `src/content/events/`. The types in `src/st
 
 - Two or three choices. Each changes something, and none is simply the best: the tests compare them.
 - `needs` says when it fits, `mate`, `other`, `foe` and `rival` who is in it, `rest` how many weeks before it may come back (85 if left out).
-- A `promise` is checked on this week's match day, `lasting` comes back every week, `later` leads to another event, `good` and `bad` with a `chance` make a gamble.
+- The game has to agree with the text. Use `needs` for it, or `{degrees}`, `{age}` and `{level}` instead of a number.
+- A `promise` is checked on this week's match day (a bet with a rival who is not in their line-up is off), `lasting` comes back every week, `later` leads to another event, `good` and `bad` with a `chance` make a gamble.
 - Ids and the order of choices are in saves, so never change or reuse them.
 - Write around "he" and "she" for team-mates: nobody knows. Rivals have `{they}`, `{them}` and `{their}`.
 - Tone: a dry, warm Dutch padel club. Short, human, a bit funny. If it could be in a fantasy game, it is wrong.

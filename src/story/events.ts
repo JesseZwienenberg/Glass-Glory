@@ -77,7 +77,7 @@ const rested = (c: Career, spec: EventSpec): boolean => {
 
 function find(c: Career): Found | null {
   const { story, calendar } = c;
-  if (c.phase !== 'week' || story.answered === calendar.count || story.showdown) return null;
+  if (c.phase !== 'week' || story.answered === calendar.count) return null;
   const s = sceneOf(c);
   // What follows from an earlier choice comes first.
   for (const x of story.coming ?? []) {

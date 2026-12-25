@@ -4,12 +4,13 @@ import { levelOf } from '../sim/levels.ts';
 import type { Conditions } from '../sim/physics.ts';
 import { clubOf, meIn, mySquad, strongest } from '../career/clubs.ts';
 import { conditionsOf, nextTie, opponentOf } from '../career/day.ts';
+import { DIVISIONS } from '../career/content/league.ts';
 import { placeOf } from '../career/league.ts';
 import { ME, type Career, type Club, type MatchRecord } from '../career/types.ts';
 import { RIVALS } from '../content/rivals.ts';
 import { chemistryOf } from '../team/squad.ts';
 import type { Member, Squad } from '../team/types.ts';
-import { isRival, regardOf, rivalIn, tallyWith } from './rivals.ts';
+import { ageOf, isRival, regardOf, rivalIn, tallyWith } from './rivals.ts';
 import type { FoeRole, MateRole, Need, RivalId, RivalRole } from './types.ts';
 
 /** Share of the teams that come from around the corner. */
@@ -116,6 +117,10 @@ export function holds(s: Scene, need: Need, rival?: RivalId): boolean {
   if (typeof need === 'object') {
     if ('fact' in need) return (c.story.facts[need.fact] ?? 0) === need.is;
     if ('year' in need) return c.calendar.year >= need.year;
+    if ('age' in need) {
+      const age = rival && ageOf(c, rival);
+      return age !== undefined && age >= need.age[0] && age <= need.age[1];
+    }
     return c.bestLevel <= need.level[0] && c.bestLevel >= need.level[1];
   }
   const wind = weather && !weather.indoor ? Math.hypot(weather.windX, weather.windY) : 0;
@@ -141,6 +146,8 @@ export function holds(s: Scene, need: Need, rival?: RivalId): boolean {
       return wind >= 2.5;
     case 'cold':
       return weather !== null && weather.temperature <= 9;
+    case 'frost':
+      return weather !== null && weather.temperature <= 1;
     case 'hot':
       return weather !== null && weather.temperature >= 26;
     case 'wet':
@@ -158,6 +165,8 @@ export function holds(s: Scene, need: Need, rival?: RivalId): boolean {
       return s.them !== null && c.calendar.week >= 3 && s.place <= 2;
     case 'drop':
       return s.them !== null && c.calendar.week >= 2 && s.place >= 5 && c.pool.division > 0;
+    case 'twoUp':
+      return c.pool.division + 2 < DIVISIONS;
     case 'wonLast':
       return recent[0]?.won === true;
     case 'lostLast':
