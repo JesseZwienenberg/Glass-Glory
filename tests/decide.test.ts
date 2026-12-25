@@ -7,7 +7,7 @@ import { bodiesAfter, perfectFlight } from '../src/sim/preview.ts';
 import { decide } from '../src/sim/policy.ts';
 import { Rally, newChoice } from '../src/sim/rally.ts';
 import { Contact, KINDS, findContacts } from '../src/sim/contact.ts';
-import { GRID_X, GRID_Y, coverage, dangerOf, gridDepth, gridX, newField, takenBy, theirReach } from '../src/match/read.ts';
+import { GRID_X, GRID_Y, HARD, coverage, dangerOf, gridDepth, gridX, newField, openSpot, takenBy, theirReach } from '../src/match/read.ts';
 import { QUICK_REVIEW, accuracy, judge, labelFor, luckOf, mySteps } from '../src/match/review.ts';
 import { explain } from '../src/match/explain.ts';
 import { asSeen } from '../src/match/review.ts';
@@ -74,13 +74,24 @@ describe('the decision screen', () => {
   });
 
   test('draws finite zones', () => {
-    const zones = { mine: newField(), partner: newField() };
+    const ours = [newField(), newField()] as const;
     for (const { r } of moments(match)) {
       const c = withSpot(r, plainChoice(r));
-      const cov = coverage(r, c, 0, zones);
-      for (const f of [cov.mine, cov.partner, ...theirReach(r, c, [newField(), newField()])]) expect(f.every(Number.isFinite)).toBe(true);
+      const cov = coverage(r, c, 0, ours);
+      // The quick answer is the same answer.
+      expect(coverage(r, c, 0, null)).toEqual(cov);
+      const foes = theirReach(r, c, [newField(), newField()]);
+      for (const f of [...ours, ...foes]) expect(f.every(Number.isFinite)).toBe(true);
+      for (const [[a, b], sign] of [[foes, 1], [ours, -1]] as const) {
+        const at = openSpot(a, b, sign);
+        if (!at) continue;
+        // The word stands on floor that nobody covers well, on the right half.
+        const k = a.findIndex((_, i) => gridX(i % GRID_X) === at.x && gridDepth(Math.floor(i / GRID_X)) === at.y * sign);
+        expect(Math.max(a[k]!, b[k]!)).toBeLessThanOrEqual(HARD);
+        expect(at.y * sign).toBeGreaterThan(0);
+      }
       // I always cover the place where I stand.
-      expect(Math.max(...cov.mine)).toBeGreaterThan(0);
+      expect(Math.max(...ours[0])).toBeGreaterThan(0);
       const take = takenBy(r, c, perfectFlight(r, c));
       if (take) expect(take.seat).toBeGreaterThan(1);
       if (dangerOf(take)) expect(take!.contact.walls).toBe(0);
