@@ -45,6 +45,8 @@ export interface Events {
   mark?: (m: Mark, slow: boolean) => void;
   /** The ball is on its way to this seat, or to nobody (-1). */
   next?: (seat: number) => void;
+  /** A running foot lands, with the speed of its owner. */
+  step?: (x: number, y: number, speed: number, slow: boolean) => void;
   /** Dragging during a decision, in court coordinates. `done` is true on release. */
   drag?: (what: 'target' | 'spot', x: number, y: number, done: boolean) => void;
   rate?: (fps: number) => void;
@@ -422,7 +424,7 @@ export class Director {
     const { t } = this;
     const [, bx, by, bz] = ballAt(f, t);
     const ball = toScene(bx, by, bz);
-    this.troupe.update(f, t, dt, ball);
+    this.troupe.update(f, t, dt, ball, this.on.step);
     // Nobody sees their own back.
     const self = this.troupe.actors[this.me];
     if (self) self.entry.group.visible = !(this.view === 'eyes' && this.camera.position.distanceTo(this.troupe.at(this.me)) < 2.9);

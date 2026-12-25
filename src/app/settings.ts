@@ -5,6 +5,10 @@ import { get, put } from './store.ts';
 export interface Settings {
   sound: boolean;
   crowd: boolean;
+  /** The umpire calls the score. */
+  umpire: boolean;
+  /** Between matches only. */
+  music: boolean;
   haptics: boolean;
   /** Null follows the phone. */
   calm: boolean | null;
@@ -18,7 +22,7 @@ export interface Settings {
   seen: string[];
 }
 
-const START: Settings = { sound: true, crowd: true, haptics: true, calm: null, quality: null, found: null, view: 'behind', seen: [] };
+const START: Settings = { sound: true, crowd: true, umpire: true, music: true, haptics: true, calm: null, quality: null, found: null, view: 'behind', seen: [] };
 
 export const settings = signal<Settings>(START);
 

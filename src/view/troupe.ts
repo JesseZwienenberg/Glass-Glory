@@ -52,7 +52,7 @@ export class Troupe {
   }
 
   /** `real` is time on the clock, which goes on when the film stands still. */
-  update(film: Film, t: number, real: number, ball: P3): void {
+  update(film: Film, t: number, real: number, ball: P3, land?: (x: number, y: number, speed: number, slow: boolean) => void): void {
     const dt = t - this.t;
     const cut = this.film !== film || dt < 0 || dt > 0.25;
     if (cut) for (const a of this.actors) a.entry.group.visible = true;
@@ -101,7 +101,11 @@ export class Troupe {
       c.endAt = film.over ? film.over.at + 0.35 : Infinity;
       c.ball = ball;
       c.relaxed = false;
+      const foot = Math.floor(a.puppet.phase * 2);
       a.puppet.advance(c, cut ? 0 : dt, real);
+      // Each foot comes down once per stride. A walk makes no sound worth hearing.
+      const speed = Math.hypot(c.vx, c.vz);
+      if (!cut && speed > 1.8 && Math.floor(a.puppet.phase * 2) !== foot) land?.(x, -z, speed, dt < real * 0.7);
       poseFigure(a.figure, a.puppet, c);
     });
   }

@@ -39,7 +39,11 @@ One line each: what was chosen, and why.
 - **Luck uses your own choice as the yardstick**: the difference between what a choice was worth and what came out of it, so good luck never counts as good play.
 - **Saves hold a seed and a list of choices, not positions.** If the engine has changed since, only the point you were in starts again.
 - **Mirrors show the court and the players only**: no crowd and no mirrors in mirrors, which made the best picture eight times lighter.
-- **No compressor on the sound**: it swallowed the crack of the racket. A soft clip catches the peaks.
+- **No compressor on the sound**: it swallowed the crack of the racket. A limiter that only touches the highest peaks catches pile-ups.
+- **Hits are ringing tones that die fast, not filtered noise**: hundreds of recordings of real padel hits show exactly that, and noise is what made the first version sound like hiss.
+- **The hall murmurs with synthesised voices and hushes during a rally**: a constant sound under everything tires the ears on a phone.
+- **The umpire is the phone's own English voice**: a voice made with Web Audio would sound like a robot. Without such a voice there is no umpire.
+- **Music only between matches**: during a match you listen to the ball.
 - **On a wide screen the game stays an upright column**: it is made for one hand, and a second layout would get half the care.
 - **The zones show comfort, not reach**: almost every ball can be reached somewhere, so "can they get there" says nothing. "Do they play it with ease" predicts what comes back.
 - **One dial for power instead of safe, normal and bold**: Jesse asked to choose the power. It is what risk already did (faster, lower, wilder), but now you see the speed, the target and their zones change while you slide. For a lob it is the height.
