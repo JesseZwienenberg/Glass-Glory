@@ -47,7 +47,9 @@ One line each: what was chosen, and why.
 - **On a wide screen the game stays an upright column**: it is made for one hand, and a second layout would get half the care.
 - **The zones show comfort, not reach**: almost every ball can be reached somewhere, so "can they get there" says nothing. "Do they play it with ease" predicts what comes back.
 - **One dial for power instead of safe, normal and bold**: Jesse asked to choose the power. It is what risk already did (faster, lower, wilder), but now you see the speed, the target and their zones change while you slide. For a lob it is the height.
-- **Three views while time stands still**, from behind, from above and through your own eyes: aiming and choosing where to run ask for different views. Through your own eyes a finger moves the target slower, because one pixel up is metres away.
+- **Four views while time stands still**, from behind, just behind your head, from above and through your own eyes: aiming and choosing where to run ask for different views. In the two low views a finger moves the target slower, because one pixel up is metres away.
 - **The game says whose ball it is and which points it plays for you**: watching your own player move by itself was confusing.
 - **A second try starts from the better choice**: that is what you want to feel; your own idea is one tap away.
 - **The montage prefers something new**: a line about the same subject loses half its weight each time, and points the game played for you are never held against you.
+- **The floor answers one question at a time**: with both reach zones, hatching and outlines of all four players nobody could read it. While you aim you only see where they are open, while you place yourself only where you are.
+- **Reach is shown by what is left open, not as a zone of my own**: the spec asks for the area I can reach. The same area is what the red light leaves dark, and "open" is what you act on.
