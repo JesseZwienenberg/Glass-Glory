@@ -13,12 +13,13 @@ const say = (mine: Weighed): string | undefined => flawOf(mine, best, best.value
 test('a miss is only the reason when it costs at least half of what was lost', () => {
   expect(say(ball(0.4, { miss: 0.4, next: [0.3, 0.3] }))).toBe('it misses 40% of the time');
   expect(say(ball(0.3, { miss: 0.12, next: [0.44, 0.44] }))).toBe('they reach it 88% of the time, the better one only 28%');
+  expect(say(ball(0.3, { next: [0.5, 0.5] }))).toBe('they reach it almost every time, the better one only 28%');
 });
 
 test('a volley is only the reason when it happens in most points, and a name is only there when it is mostly them', () => {
   expect(say(ball(0.3, { next: [0.1, 0.9], volley: 0.8 }))).toBe('Dee is at the net and takes it out of the air');
   expect(say(ball(0.3, { next: [0.5, 0.5], volley: 0.8 }))).toBe('one of them is at the net and takes it out of the air');
-  expect(say(ball(0.3, { next: [0.1, 0.9], volley: 0.18, glass: 0.78 }))).toMatch(/^they reach it almost every time/);
+  expect(say(ball(0.3, { next: [0.1, 0.9], volley: 0.18, glass: 0.78 }))).toBe('Dee can play it off the glass, and the better one is a winner 70% of the time');
 });
 
 test('says nothing when no single thing explains the loss', () => {
