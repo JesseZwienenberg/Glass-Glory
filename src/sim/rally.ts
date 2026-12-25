@@ -1,0 +1,464 @@
+import { zoneOf, type PointContext } from './context.ts';
+import { Contact, KINDS, Kind, findContacts, standAt, type ContactKind } from './contact.ts';
+import { facing, partnerOf, teamOf, type Team } from './court.ts';
+import { BACK, MID, NET, coverSpot, lineAfter, lineDepth, spotX } from './formation.ts';
+import { bodyAt, type Body, type Spot } from './movement.ts';
+import { End, Flight, losesPoint, simulate, type EndKind, type Launch } from './physics.ts';
+import { Rng, hash } from './rng.ts';
+import {
+  RISK_SPECS,
+  SHOT_SPECS,
+  flightTime,
+  gauge,
+  isLob,
+  paceOf,
+  perturb,
+  solveLaunch,
+  spreadFactor,
+  spreadOf,
+  type Spread,
+} from './shots.ts';
+import type { Risk, Shot } from './types.ts';
+
+/** One decision: how to take the ball, what to play, where, how hard, and where to go next. */
+export interface Choice {
+  contact: ContactKind;
+  shot: Shot;
+  risk: Risk;
+  tx: number;
+  ty: number;
+  /** Where the hitter recovers to. NaN lets the player use their own judgement. */
+  px: number;
+  py: number;
+}
+
+export const newChoice = (): Choice => ({ contact: 2, shot: 'ground', risk: 'normal', tx: 0, ty: 0, px: NaN, py: NaN });
+
+export type Reason =
+  | 'net'
+  | 'out'
+  | 'ownMesh'
+  | 'doubleFault'
+  | 'winner'
+  | 'leftCourt'
+  | 'cameBack'
+  | 'confusion';
+
+/** Everything a renderer or a report needs to know about one stroke. */
+export interface StrokeRecord {
+  hitter: number;
+  /** Time of the hit since the start of the point. */
+  time: number;
+  choice: Choice;
+  contact: Contact;
+  /** The launch as it was played, error included. */
+  launch: Launch;
+  /** Seed for the mesh and the net cord, so the flight can be replayed exactly. */
+  seed: number;
+  serveSide: 1 | -1 | 0;
+  /** Everybody at the moment of the hit, with where they are going. */
+  bodies: Body[];
+  end: EndKind;
+}
+
+const newBody = (): Body => ({ x: 0, y: 0, vx: 0, vy: 0, delay: 0, tx: 0, ty: 0 });
+
+function copyBody(a: Body, b: Body): void {
+  a.x = b.x;
+  a.y = b.y;
+  a.vx = b.vx;
+  a.vy = b.vy;
+  a.delay = b.delay;
+  a.tx = b.tx;
+  a.ty = b.ty;
+}
+
+const contactSet = (): Contact[] => Array.from({ length: KINDS + 1 }, () => new Contact());
+
+// Scratch space shared by all rallies: nothing in here survives a call.
+const flight = new Flight();
+const launch: Launch = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, wx: 0, wy: 0, wz: 0 };
+const spread: Spread = { speed: 0, lift: 0, aim: 0, spin: 0 };
+const spot: Spot = { x: 0, y: 0, vx: 0, vy: 0 };
+const cover = { x: 0, y: 0 };
+const rng = new Rng();
+const optionsA = contactSet();
+const optionsB = contactSet();
+const serveBox: { side: 1 | -1 } = { side: 1 };
+
+const SERVE_DEPTH = 7.15;
+const SERVE_HEIGHT = 0.85;
+
+/**
+ * One point, from the serve until the ball is dead. Between two calls of `play` the rally always
+ * waits for a decision by `hitter`. The same seed and the same choices give the same point.
+ */
+export class Rally {
+  ctx: PointContext;
+  seed = 0;
+  server = 0;
+  /** +1 when the server stands on their own right. */
+  fromRight = true;
+  second = false;
+  hitter = 0;
+  /** Strokes in play, the serve included. */
+  shots = 0;
+  /** All strokes, faults included. Drives the randomness of each stroke. */
+  strokes = 0;
+  /** Time of the last hit since the start of the point. */
+  time = 0;
+  readonly bodies: Body[] = [newBody(), newBody(), newBody(), newBody()];
+  /** Ways the hitter can take the ball, indexed by kind. Entry `Kind.Serve` is for serves. */
+  readonly contacts: Contact[] = contactSet();
+  winner: Team | -1 = -1;
+  reason: Reason = 'winner';
+  /** Metres run by each player in this point. */
+  readonly run = new Float64Array(4);
+  /** Per team: balls played from the back, and how many of those were lobs. */
+  readonly fromBack = new Float64Array(2);
+  readonly lobsFromBack = new Float64Array(2);
+  /** Per team: the zone of its last shot, or -1 when that shot was a mistake. */
+  readonly lastZone = new Int32Array(2);
+  /** Shot that is on its way to the hitter. */
+  incoming: Shot = 'serve';
+  history: StrokeRecord[] | null = null;
+
+  constructor(ctx: PointContext) {
+    this.ctx = ctx;
+  }
+
+  start(seed: number, server: number, fromRight: boolean): this {
+    this.seed = seed | 0;
+    this.server = server;
+    this.fromRight = fromRight;
+    this.second = false;
+    this.shots = 0;
+    this.strokes = 0;
+    this.time = 0;
+    this.winner = -1;
+    this.run.fill(0);
+    this.fromBack.fill(0);
+    this.lobsFromBack.fill(0);
+    this.lastZone.fill(-1);
+    if (this.history) this.history = [];
+    this.setUp();
+    return this;
+  }
+
+  copyFrom(o: Rally): this {
+    this.ctx = o.ctx;
+    this.seed = o.seed;
+    this.server = o.server;
+    this.fromRight = o.fromRight;
+    this.second = o.second;
+    this.hitter = o.hitter;
+    this.shots = o.shots;
+    this.strokes = o.strokes;
+    this.time = o.time;
+    this.winner = o.winner;
+    this.reason = o.reason;
+    this.incoming = o.incoming;
+    for (let i = 0; i < 4; i++) {
+      copyBody(this.bodies[i]!, o.bodies[i]!);
+      this.run[i] = o.run[i]!;
+    }
+    for (let k = 0; k <= KINDS; k++) {
+      if (o.contacts[k]!.ok) this.contacts[k]!.copy(o.contacts[k]!);
+      else this.contacts[k]!.ok = false;
+    }
+    return this;
+  }
+
+  get over(): boolean {
+    return this.winner !== -1;
+  }
+
+  get isReturn(): boolean {
+    return this.shots === 1;
+  }
+
+  /** The player who has to return the serve. */
+  get receiver(): number {
+    // From the right you serve to the opponents' right.
+    return (teamOf(this.server) === 0 ? 2 : 0) + (this.fromRight ? 1 : 0);
+  }
+
+  private place(i: number, x: number, y: number): void {
+    const b = this.bodies[i]!;
+    b.x = x;
+    b.y = y;
+    b.vx = 0;
+    b.vy = 0;
+    b.delay = 0;
+    b.tx = x;
+    b.ty = y;
+  }
+
+  private setUp(): void {
+    const { ctx, server } = this;
+    const team = teamOf(server);
+    const dir = facing(team);
+    const side = this.fromRight ? 1 : -1;
+    const x = dir * side * 1.15;
+    this.place(server, x, -dir * SERVE_DEPTH);
+    const mate = partnerOf(server);
+    this.place(mate, ctx.seats[mate]!.homeX * 0.95, -dir * lineDepth(ctx, mate, NET));
+    const receiver = this.receiver;
+    this.place(receiver, ctx.seats[receiver]!.homeX * 1.12, dir * 8.4);
+    const other = partnerOf(receiver);
+    this.place(other, ctx.seats[other]!.homeX * 0.95, dir * 8);
+    this.hitter = server;
+    this.incoming = 'serve';
+    for (const c of this.contacts) c.ok = false;
+    const c = this.contacts[Kind.Serve]!;
+    c.ok = true;
+    c.kind = Kind.Serve;
+    c.t = 0;
+    c.x = x + dir * 0.3;
+    c.y = -dir * (SERVE_DEPTH - 0.1);
+    c.z = SERVE_HEIGHT;
+    c.vx = c.vy = c.vz = c.wx = c.wy = c.wz = 0;
+    c.walls = 0;
+    c.slack = 2;
+    c.comfort = 0.9;
+    c.forehand = true;
+    gauge(ctx.seats[server]!.player, c);
+  }
+
+  private finish(winner: Team, reason: Reason): void {
+    this.winner = winner;
+    this.reason = reason;
+  }
+
+  /** Plays the hitter's choice and runs the clock to the next decision or the end of the point. */
+  play(ch: Choice): void {
+    const { ctx, bodies } = this;
+    const { seats } = ctx;
+    const h = this.hitter;
+    const seat = seats[h]!;
+    const team = teamOf(h);
+    const other = (1 - team) as Team;
+    const dir = facing(team);
+    const c = this.contacts[ch.contact]!;
+    const serving = ch.shot === 'serve';
+
+    // 1. Everybody moves on to the moment of contact.
+    for (let i = 0; i < 4; i++) {
+      const b = bodies[i]!;
+      const ox = b.x;
+      const oy = b.y;
+      if (i === h) {
+        if (!serving) standAt(b, seat.legs, c);
+      } else {
+        bodyAt(b, seats[i]!.legs, c.t, spot);
+        b.x = spot.x;
+        b.y = spot.y;
+        b.vx = spot.vx;
+        b.vy = spot.vy;
+        b.delay = Math.max(0, b.delay - c.t);
+      }
+      this.run[i] = this.run[i]! + Math.hypot(b.x - ox, b.y - oy);
+    }
+    this.time += c.t;
+
+    // 2. The stroke, with the error this player makes on this ball.
+    const strokeSeed = hash(this.seed, this.strokes, 1);
+    rng.reseed(strokeSeed);
+    const spec = SHOT_SPECS[ch.shot];
+    const risk = RISK_SPECS[ch.risk];
+    const time = flightTime(c, spec, risk, paceOf(seat.skills, c, spec, risk), ch.tx, ch.ty);
+    solveLaunch(ctx.physics, c, spec, time, ch.tx, ch.ty, launch);
+    spreadOf(spreadFactor(seat.skills, c, spec, risk, seat.strain), spread);
+    perturb(launch, spread, rng.gauss(), rng.gauss(), rng.gauss(), rng.gauss());
+
+    // 3. The flight.
+    const flightSeed = hash(this.seed, this.strokes, 3);
+    rng.reseed(flightSeed);
+    if (serving) serveBox.side = (-dir * (this.fromRight ? 1 : -1)) as 1 | -1;
+    simulate(flight, ctx.physics, team, launch, rng, serving ? serveBox : null);
+    this.strokes++;
+    if (this.history) this.remember(ch, c, flightSeed, serving ? serveBox.side : 0);
+
+    if (serving) {
+      if (flight.end === End.Let) {
+        this.setUp();
+        return;
+      }
+      if (flight.end === End.Fault || flight.end === End.Net) {
+        if (this.second) {
+          this.finish(other, 'doubleFault');
+          return;
+        }
+        this.second = true;
+        this.setUp();
+        return;
+      }
+    }
+    this.shots++;
+    this.incoming = ch.shot;
+    const lob = isLob(spec);
+    if (Math.abs(c.y) > 6 && !serving) {
+      this.fromBack[team] = this.fromBack[team]! + 1;
+      if (lob) this.lobsFromBack[team] = this.lobsFromBack[team]! + 1;
+    }
+    this.lastZone[team] = losesPoint(flight.end) || serving ? -1 : zoneOf(team, ch.tx, lob);
+    if (flight.end === End.Net || flight.end === End.OwnFloor) {
+      this.finish(other, 'net');
+      return;
+    }
+    if (flight.end === End.OwnMesh) {
+      this.finish(other, 'ownMesh');
+      return;
+    }
+
+    // 4. The hitting pair recovers.
+    rng.reseed(hash(this.seed, this.strokes, 4));
+    bodies[h]!.delay = spec.recovery + 0.22 * c.rush;
+    this.recoverTo(ch, c, team, dir, time);
+
+    // 5. The other pair reads the ball and decides whose it is.
+    this.receive(other, ch);
+  }
+
+  private recoverTo(ch: Choice, c: Contact, team: Team, dir: number, time: number): void {
+    const { ctx, bodies, hitter: h } = this;
+    const mate = partnerOf(h);
+    const oa = bodies[team === 0 ? 2 : 0]!;
+    const ob = bodies[team === 0 ? 3 : 1]!;
+    const up = (Math.abs(oa.y) + Math.abs(ob.y)) / 2 < 5;
+    const landX = flight.bounced ? flight.bounceX : ch.tx;
+    const landDepth = flight.bounced ? flight.bounceY * dir : ch.ty * dir;
+    const line = lineAfter(ctx, team, ch.shot, Math.abs(c.y), landDepth, time, up);
+    for (const i of [h, mate]) {
+      const b = bodies[i]!;
+      const mind = ctx.seats[i]!.mind;
+      const roll = rng.next();
+      const wobble = rng.tri();
+      if (i === h && ch.px === ch.px && !(line === BACK && isLob(SHOT_SPECS[ch.shot]) && landDepth < 5.9)) {
+        // A chosen spot stands, unless the lob is so short that everybody can see the smash coming.
+        b.tx = ch.px;
+        b.ty = ch.py;
+        continue;
+      }
+      if (i === mate) b.delay = Math.max(b.delay, 0.22 - 0.14 * ctx.chemistry[team]);
+      const at = roll < mind.lost ? MID : line;
+      b.tx = Math.max(-4.2, Math.min(4.2, spotX(ctx, i, at, landX) + wobble * (0.25 + mind.lost * 2)));
+      b.ty = -dir * lineDepth(ctx, i, at);
+    }
+  }
+
+  private receive(team: Team, ch: Choice): void {
+    const { ctx, bodies } = this;
+    const { seats } = ctx;
+    const a = team * 2;
+    const b = a + 1;
+    const serve = ch.shot === 'serve';
+    for (const i of [a, b]) {
+      const body = bodies[i]!;
+      const legs = seats[i]!.legs;
+      // A smash is hard to read; a high lob gives everybody time.
+      body.delay = Math.max(body.delay, legs.reaction * READ[ch.shot]);
+    }
+
+    if (flight.end === End.Out) {
+      // Heading for the glass without a bounce. Good readers let it go.
+      const eye = (seats[a]!.player.attributes.anticipation + seats[b]!.player.attributes.anticipation) / 2;
+      if (rng.next() < 0.42 + 0.0055 * eye) {
+        this.finish(team, 'out');
+        return;
+      }
+    }
+
+    const from = serve ? 1 : 0;
+    const receiver = serve ? this.receiver : -1;
+    let ua = 0;
+    let ub = 0;
+    if (receiver !== b) ua = findContacts(flight, team, bodies[a]!, seats[a]!.legs, seats[a]!.player.leftHanded, 0, from, optionsA);
+    if (receiver !== a) ub = findContacts(flight, team, bodies[b]!, seats[b]!.legs, seats[b]!.player.leftHanded, 0, from, optionsB);
+    if (ua === 0 && ub === 0) {
+      this.miss(team);
+      return;
+    }
+
+    let taker = ua >= ub ? a : b;
+    if (receiver < 0 && ua > 0.2 && ub > 0.2) {
+      // "Yours or mine?" The closer the call, the longer the doubt. Pairs who know each other talk.
+      const gap = (ua - ub) / 0.13;
+      const doubt = Math.exp(-gap * gap) * (0.62 - 0.52 * ctx.chemistry[team]);
+      if (rng.next() < doubt) {
+        const hold = 0.14 + 0.3 * rng.next();
+        if (rng.next() < 0.3) taker = taker === a ? b : a;
+        const s = seats[taker]!;
+        const list = taker === a ? optionsA : optionsB;
+        if (findContacts(flight, team, bodies[taker]!, s.legs, s.player.leftHanded, hold, from, list) === 0) {
+          this.finish((1 - team) as Team, 'confusion');
+          return;
+        }
+      }
+    }
+
+    const list = taker === a ? optionsA : optionsB;
+    let best = -1;
+    let bestScore = 0;
+    for (let k = 0; k < KINDS; k++) {
+      const o = list[k]!;
+      if (o.ok) {
+        this.contacts[k]!.copy(gauge(seats[taker]!.player, o));
+        if (o.comfort > bestScore) {
+          bestScore = o.comfort;
+          best = k;
+        }
+      } else this.contacts[k]!.ok = false;
+    }
+    this.contacts[Kind.Serve]!.ok = false;
+    this.hitter = taker;
+    const mate = partnerOf(taker);
+    const o = this.contacts[best]!;
+    coverSpot(ctx, mate, o.x, o.y, cover);
+    bodies[mate]!.tx = cover.x;
+    bodies[mate]!.ty = cover.y;
+  }
+
+  /** Nobody gets there. */
+  private miss(team: Team): void {
+    const hitters = (1 - team) as Team;
+    if (flight.end === End.Out) this.finish(team, 'out');
+    else if (flight.end === End.LeftCourt) this.finish(hitters, 'leftCourt');
+    else if (flight.end === End.CameBack) this.finish(hitters, 'cameBack');
+    else this.finish(hitters, 'winner');
+  }
+
+  private remember(ch: Choice, c: Contact, seed: number, serveSide: 1 | -1 | 0): void {
+    const contact = new Contact();
+    contact.copy(c);
+    this.history!.push({
+      hitter: this.hitter,
+      time: this.time,
+      choice: { ...ch },
+      contact,
+      launch: { ...launch },
+      seed,
+      serveSide,
+      bodies: this.bodies.map((b) => ({ ...b })),
+      end: flight.end,
+    });
+  }
+}
+
+/** How long opponents need to read a shot, as a share of their reaction time. */
+const READ: Record<Shot, number> = {
+  serve: 0.7,
+  return: 1,
+  ground: 1,
+  chiquita: 1.05,
+  lob: 0.95,
+  bajada: 1.05,
+  boast: 0.9,
+  volley: 1,
+  block: 0.95,
+  bandeja: 0.95,
+  vibora: 1.05,
+  smash: 1.05,
+  kick: 1.1,
+  drop: 1.3,
+};

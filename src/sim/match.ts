@@ -1,0 +1,284 @@
+import { contextOf, refreshSeat, seatOf, ZONES, type PointContext } from './context.ts';
+import { teamOf, type Team } from './court.ts';
+import { MatchModel, pointChance } from './markov.ts';
+import { NORMAL_CONDITIONS, physicsOf, type Conditions } from './physics.ts';
+import { attributeLevel, mindOf } from './players.ts';
+import { decide } from './policy.ts';
+import { Rally, newChoice } from './rally.ts';
+import { hash } from './rng.ts';
+import {
+  addPoint,
+  cloneScore,
+  currentServer,
+  endsSwapped,
+  isGoldenPoint,
+  minPointsToEnd,
+  newScore,
+  servesFromRight,
+  type Score,
+} from './score.ts';
+import { ATTRIBUTES, type Attributes, type SimPair } from './types.ts';
+
+export const KEY_POINT_CAP = 15;
+export const KEY_POINT_FLOOR = 5;
+
+export interface MatchSetup {
+  seed: number;
+  pairs: [SimPair, SimPair];
+  conditions?: Conditions;
+  serveOrder?: [number, number, number, number];
+}
+
+export interface PointPlan {
+  /** Number of the point in the match, from 0. */
+  number: number;
+  key: boolean;
+  /** How much this point swings the chance to win the match. */
+  leverage: number;
+  why: 'matchPoint' | 'setPoint' | 'breakPoint' | 'goldenPoint' | 'superTiebreak' | 'tiebreak' | 'swing';
+}
+
+/** Everything needed to pick a match up again between two points. */
+export interface MatchState {
+  score: Score;
+  keyPoints: number;
+  fatigue: number[];
+  lobRate: [number, number];
+  zones: [number[], number[]];
+  known: [[number, number], [number, number]];
+}
+
+/** Chance per point for team 0 from the ratings. Only used to measure how much a point matters. */
+export function expectedPoint(pairs: readonly [SimPair, SimPair]): number {
+  const average = (p: SimPair): number => (p.players[0].rating + p.players[1].rating) / 2;
+  return pointChance(average(pairs[1]) - average(pairs[0]));
+}
+
+/** Would this point end the match for either side? */
+export function isMatchPoint(s: Score): boolean {
+  return ([0, 1] as const).some((t) => addPoint(cloneScore(s), t).winner !== null);
+}
+
+/** Games played for the key point formula. A point in the super tiebreak counts as a quarter. */
+const gamesForKeys = (s: Score): number =>
+  s.gameIndex + (s.mode === 'super' ? 0.25 * (s.points[0] + s.points[1]) : 0);
+
+/** Decides whether the player gets to play this point shot by shot. */
+export function isKeyPoint(s: Score, leverage: number, keyPointsSoFar: number): boolean {
+  if (keyPointsSoFar >= KEY_POINT_CAP) return false;
+  if (isMatchPoint(s)) return true;
+  const threshold = 0.1 * Math.exp(0.35 * (keyPointsSoFar - 0.52 * (gamesForKeys(s) + 0.5)));
+  if (leverage >= threshold) return true;
+  // In a walkover the last chances are used, so there are always a few points to play.
+  const missing = KEY_POINT_FLOOR - keyPointsSoFar;
+  return missing > 0 && minPointsToEnd(s) <= missing * 3;
+}
+
+function reasonFor(s: Score, server: number): PointPlan['why'] {
+  if (isMatchPoint(s)) return 'matchPoint';
+  const sets = s.sets.length;
+  if (([0, 1] as const).some((t) => addPoint(cloneScore(s), t).sets.length > sets)) return 'setPoint';
+  if (s.mode === 'super') return 'superTiebreak';
+  if (s.mode === 'tiebreak') return 'tiebreak';
+  const receiver = (1 - teamOf(server)) as Team;
+  if (s.points[receiver] === 3) return 'breakPoint';
+  return isGoldenPoint(s) ? 'goldenPoint' : 'swing';
+}
+
+/** What somebody expects from an opponent they know nothing about: average for the level. */
+function believed(truth: Attributes, rating: number, known: number): Attributes {
+  const base = attributeLevel(rating);
+  const out = {} as Attributes;
+  for (const k of ATTRIBUTES) out[k] = base + (truth[k] - base) * known;
+  return out;
+}
+
+/** A whole match. Between points it is plain data; during a point it hands out a `Rally`. */
+export class Match {
+  readonly setup: MatchSetup;
+  readonly ctx: PointContext;
+  readonly model: MatchModel;
+  score: Score;
+  keyPoints = 0;
+  readonly rally: Rally;
+  private readonly conditions: Conditions;
+  private readonly fatigue = [0, 0, 0, 0];
+  private readonly choice = newChoice();
+  private swapped = false;
+
+  constructor(setup: MatchSetup, state?: MatchState) {
+    this.setup = setup;
+    this.conditions = setup.conditions ?? NORMAL_CONDITIONS;
+    this.ctx = contextOf(setup.pairs, mindOf, this.conditions);
+    this.model = new MatchModel(expectedPoint(setup.pairs));
+    this.score = newScore(setup.serveOrder);
+    if (state) this.restore(state);
+    this.rally = new Rally(this.ctx);
+    this.refresh(0);
+    this.updateBeliefs();
+  }
+
+  get over(): boolean {
+    return this.score.winner !== null;
+  }
+
+  /** Team 0's chance to win the match at this score. */
+  get winChance(): number {
+    return this.model.win(this.score);
+  }
+
+  plan(): PointPlan {
+    const s = this.score;
+    const leverage = this.model.leverage(s);
+    return {
+      number: s.played,
+      key: isKeyPoint(s, leverage, this.keyPoints),
+      leverage,
+      why: reasonFor(s, currentServer(s)),
+    };
+  }
+
+  /** Sets up the next point. Play it with `rally.play`, then call `finishPoint`. */
+  startPoint(plan: PointPlan = this.plan()): Rally {
+    if (plan.key) this.keyPoints++;
+    this.refresh(Math.min(1, plan.leverage / 0.3));
+    const s = this.score;
+    const server = currentServer(s);
+    return this.rally.start(hash(this.setup.seed, s.played, 17), server, this.serveSide(server));
+  }
+
+  /** On a golden point the receivers choose who returns: the better returner. */
+  private serveSide(server: number): boolean {
+    if (!isGoldenPoint(this.score)) return servesFromRight(this.score);
+    const first = server < 2 ? 2 : 0;
+    const left = this.ctx.seats[first]!.player.attributes.serve;
+    const right = this.ctx.seats[first + 1]!.player.attributes.serve;
+    return right >= left;
+  }
+
+  /** Books the point that was just played in `rally`. */
+  finishPoint(): void {
+    const { rally, ctx } = this;
+    if (rally.winner === -1) throw new Error('The point is still being played');
+    const heat = 1 + 0.025 * Math.max(0, this.conditions.temperature - 22);
+    for (let i = 0; i < 4; i++) {
+      const cost = 1.45 - 0.011 * ctx.seats[i]!.player.attributes.stamina;
+      this.fatigue[i] = Math.min(1, this.fatigue[i]! + rally.run[i]! * 0.00019 * cost * heat);
+    }
+    this.learn();
+    const games = this.score.gameIndex;
+    addPoint(this.score, rally.winner);
+    if (this.score.gameIndex !== games) this.updateBeliefs();
+  }
+
+  /** Plays the next point with the AI in all four places. */
+  autoPoint(plan?: PointPlan): Rally {
+    const rally = this.startPoint(plan);
+    while (rally.winner === -1) {
+      decide(rally, this.choice);
+      rally.play(this.choice);
+    }
+    this.finishPoint();
+    return rally;
+  }
+
+  /**
+   * Both pairs notice patterns: who lobs a lot, and where shots keep working. A sharp pair needs
+   * two or three points for it, a beginner most of a set.
+   */
+  private learn(): void {
+    const { rally, ctx } = this;
+    for (const team of [0, 1] as const) {
+      const other = 1 - team;
+      const m = ctx.memory[team];
+      const a = ctx.seats[team * 2]!.player.attributes.anticipation;
+      const b = ctx.seats[team * 2 + 1]!.player.attributes.anticipation;
+      const sharp = 0.4 + 0.006 * (a + b);
+      const balls = rally.fromBack[other]!;
+      if (balls > 0) {
+        const share = rally.lobsFromBack[other]! / balls;
+        m.lobRate += (share - m.lobRate) * Math.min(0.3, 0.035 * balls * sharp);
+      }
+      for (let z = 0; z < ZONES; z++) m.zones[z] = m.zones[z]! * 0.94;
+      const zone = rally.lastZone[team]!;
+      if (zone >= 0) {
+        const step = (rally.winner === team ? 0.014 : -0.012) * sharp;
+        m.zones[zone] = Math.max(-0.05, Math.min(0.05, m.zones[zone]! + step));
+      }
+      for (const k of [0, 1] as const) m.known[k] += (1 - m.known[k]) * 0.03 * sharp;
+    }
+  }
+
+  private updateBeliefs(): void {
+    for (const team of [0, 1] as const) {
+      const first = team === 0 ? 2 : 0;
+      for (const k of [0, 1] as const) {
+        const p = this.ctx.seats[first + k]!.player;
+        this.ctx.beliefs[team][first + k] = believed(p.attributes, p.rating, this.ctx.memory[team].known[k]);
+      }
+    }
+  }
+
+  private refresh(pressure: number): void {
+    this.ctx.pressure = pressure;
+    this.ctx.seats.forEach((s, i) => refreshSeat(s, this.fatigue[i]!, pressure));
+    // The wind stays where it is while the players change ends.
+    const swapped = endsSwapped(this.score);
+    if (swapped !== this.swapped) {
+      this.swapped = swapped;
+      const c = this.conditions;
+      this.ctx.physics = physicsOf(swapped ? { ...c, windX: -c.windX, windY: -c.windY } : c);
+    }
+  }
+
+  save(): MatchState {
+    const { memory } = this.ctx;
+    return {
+      score: cloneScore(this.score),
+      keyPoints: this.keyPoints,
+      fatigue: [...this.fatigue],
+      lobRate: [memory[0].lobRate, memory[1].lobRate],
+      zones: [[...memory[0].zones], [...memory[1].zones]],
+      known: [[...memory[0].known], [...memory[1].known]],
+    };
+  }
+
+  private restore(s: MatchState): void {
+    this.score = cloneScore(s.score);
+    this.keyPoints = s.keyPoints;
+    s.fatigue.forEach((f, i) => (this.fatigue[i] = f));
+    for (const t of [0, 1] as const) {
+      const m = this.ctx.memory[t];
+      m.lobRate = s.lobRate[t];
+      m.zones = [...s.zones[t]];
+      m.known = [...s.known[t]];
+    }
+  }
+}
+
+/** Plays a match without anybody watching. */
+export function autoMatch(setup: MatchSetup): Match {
+  const m = new Match(setup);
+  const plan: PointPlan = { number: 0, key: false, leverage: 0, why: 'swing' };
+  while (!m.over) {
+    plan.leverage = m.model.leverage(m.score);
+    m.autoPoint(plan);
+  }
+  return m;
+}
+
+/**
+ * The same point as `team` understands it: the opponents have the attributes this team believes
+ * they have. Analysis uses this, so nobody is blamed for what they could not have known.
+ */
+export function asKnownBy(ctx: PointContext, team: Team): PointContext {
+  const first = team === 0 ? 2 : 0;
+  return {
+    ...ctx,
+    seats: ctx.seats.map((s, i) => {
+      if (i < first || i > first + 1) return s;
+      const player = { ...s.player, attributes: ctx.beliefs[team][i]! };
+      return seatOf(player, i, s.mind, s.fatigue, ctx.pressure);
+    }),
+  };
+}

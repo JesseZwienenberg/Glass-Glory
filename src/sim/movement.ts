@@ -1,0 +1,117 @@
+import type { Attributes } from './types.ts';
+
+/** What a player's legs can do right now. */
+export interface Legs {
+  /** Seconds before a player reacts to what the opponents just hit. */
+  reaction: number;
+  /** Metres per second. */
+  topSpeed: number;
+  /** Metres per second squared. */
+  acceleration: number;
+}
+
+export function legsOf(a: Attributes, fatigue = 0): Legs {
+  return {
+    reaction: 0.36 - 0.0015 * a.anticipation + 0.05 * fatigue,
+    topSpeed: (3.55 + 0.013 * a.speed) * (1 - 0.16 * fatigue),
+    acceleration: (4.2 + 0.021 * a.speed) * (1 - 0.2 * fatigue),
+  };
+}
+
+/** Where a body is, how it moves, and where it wants to go. Positions between hits follow from this. */
+export interface Body {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  /** Seconds until the player can start towards the target: reaction plus finishing the last stroke. */
+  delay: number;
+  tx: number;
+  ty: number;
+}
+
+/** A player who is still moving glides on a little before turning. */
+const GLIDE = 0.7;
+const TURN = 0.1;
+
+const legTime = (d: number, u0: number, top: number, acc: number): number => {
+  const tAcc = (top - u0) / acc;
+  const dAcc = (u0 + top) * 0.5 * tAcc;
+  if (d <= dAcc) return (Math.sqrt(u0 * u0 + 2 * acc * d) - u0) / acc;
+  return tAcc + (d - dAcc) / top;
+};
+
+/**
+ * Seconds this body needs to get within `reach` metres of a point.
+ * The reach map on screen and the engine both use this function.
+ */
+export function timeToReach(b: Body, legs: Legs, x: number, y: number, reach = 0): number {
+  const glide = b.delay * GLIDE + TURN;
+  const dx = x - b.x - b.vx * glide;
+  const dy = y - b.y - b.vy * glide;
+  const dist = Math.sqrt(dx * dx + dy * dy);
+  const d = dist - reach;
+  // Within reach only the racket has to move, which is quicker than the feet.
+  if (d <= 0) return b.delay * (0.55 + (0.45 * dist) / reach);
+  const u = (b.vx * dx + b.vy * dy) / dist;
+  const u0 = u <= 0 ? 0 : u > legs.topSpeed ? legs.topSpeed : u;
+  return b.delay + legTime(d, u0, legs.topSpeed, legs.acceleration);
+}
+
+export interface Spot {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+}
+
+/** Where a body is after `time` seconds on its way to its target. The inverse of `timeToReach`. */
+export function bodyAt(b: Body, legs: Legs, time: number, out: Spot): Spot {
+  if (time <= b.delay) {
+    const g = time * GLIDE;
+    out.x = b.x + b.vx * g;
+    out.y = b.y + b.vy * g;
+    const slow = b.delay > 0 ? 1 - 0.5 * (time / b.delay) : 1;
+    out.vx = b.vx * slow;
+    out.vy = b.vy * slow;
+    return out;
+  }
+  const dt = time - b.delay;
+  const glide = b.delay * GLIDE;
+  // The turn is spread over the first moments, so nobody jumps.
+  const turn = Math.min(TURN, dt);
+  const ox = b.x + b.vx * (glide + turn);
+  const oy = b.y + b.vy * (glide + turn);
+  const dx = b.tx - b.x - b.vx * (glide + TURN);
+  const dy = b.ty - b.y - b.vy * (glide + TURN);
+  const dist = Math.sqrt(dx * dx + dy * dy);
+  if (dist < 1e-6) {
+    out.x = ox;
+    out.y = oy;
+    out.vx = 0;
+    out.vy = 0;
+    return out;
+  }
+  const u = (b.vx * dx + b.vy * dy) / dist;
+  const u0 = u <= 0 ? 0 : u > legs.topSpeed ? legs.topSpeed : u;
+  const tAcc = (legs.topSpeed - u0) / legs.acceleration;
+  const s =
+    dt < tAcc
+      ? u0 * dt + 0.5 * legs.acceleration * dt * dt
+      : (u0 + legs.topSpeed) * 0.5 * tAcc + legs.topSpeed * (dt - tAcc);
+  if (s >= dist) {
+    out.x = b.tx;
+    out.y = b.ty;
+    out.vx = 0;
+    out.vy = 0;
+    return out;
+  }
+  const speed = dt < tAcc ? u0 + legs.acceleration * dt : legs.topSpeed;
+  const nx = dx / dist;
+  const ny = dy / dist;
+  out.x = ox + nx * s;
+  out.y = oy + ny * s;
+  out.vx = nx * speed;
+  out.vy = ny * speed;
+  return out;
+}
