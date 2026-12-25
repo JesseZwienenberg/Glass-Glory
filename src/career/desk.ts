@@ -3,6 +3,7 @@
  * exactly where it was put away. The logic of the career never looks at it.
  */
 import type { Judgement } from '../match/review.ts';
+import type { SessionSave } from '../match/session.ts';
 import type { EventAnswer } from '../story/events.ts';
 import type { Change, News } from '../story/types.ts';
 import type { LineUp } from '../team/types.ts';
@@ -33,6 +34,8 @@ export interface Desk {
   lineUp?: LineUp;
   /** What the analysis has found so far about the player's own match. */
   study?: Judgement[];
+  /** The player's last match with its analysis, to look at once more. */
+  mine?: { title: string; live: SessionSave | null; study: Judgement[] };
   /** What was done with the last week, to start the next one from. */
   plan?: WeekPlan;
   /** How far the player is in the break: read how it went, turned down the offers. */

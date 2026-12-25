@@ -1,4 +1,5 @@
 /** Where in the app we are, and the match that is being played. */
+import { callNames } from '../career/people.ts';
 import { batch, signal } from '@preact/signals';
 import { attributesFor, makePlayer, plainPlayer } from '../sim/players.ts';
 import { hashText } from '../sim/rng.ts';
@@ -85,8 +86,11 @@ export function showRivals(): void {
 
 const seats = (s: MatchSetup): SimPlayer[] => s.pairs.flatMap((p) => p.players);
 
-/** First names by seat; I am always "You". */
-export const namesOf = (s: MatchSetup, me: number): string[] => seats(s).map((p, i) => (i === me ? 'You' : p.name.split(' ')[0]!));
+/** First names by seat, with a letter when two of them are the same; I am always "You". */
+export const namesOf = (s: MatchSetup, me: number): string[] => {
+  const names = callNames(seats(s).filter((_, i) => i !== me));
+  return seats(s).map((p, i) => (i === me ? 'You' : names[p.id]!));
+};
 
 /** Chance on paper, from the ratings alone. */
 export function oddsOf(r: Rivals): number {

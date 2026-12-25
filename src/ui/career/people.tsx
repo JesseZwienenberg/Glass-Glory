@@ -23,12 +23,12 @@ export const Marks = ({ m, away = false }: { m: Member; away?: boolean }) => {
 };
 
 /** What we know of somebody from another team. */
-export function Scouted({ m, known }: { m: Member; known: number }) {
+export function Scouted({ m, known, who }: { m: Member; known: number; who?: string | undefined }) {
   const notes = notesOn(m.player, known);
   return (
     <div class="scouted">
       <p class="who"><SideMark side={m.player.side} /><strong>{m.player.name}</strong><b>{rated(m.player.rating)}</b></p>
-      {known >= KNOWS_STYLE && <p>{STYLE_TEXT[m.player.style].name}{m.player.leftHanded ? ', left-handed' : ''}</p>}
+      {known >= KNOWS_STYLE && <p>{STYLE_TEXT[m.player.style].name}{m.player.leftHanded ? ', left-handed' : ''}{who ? `. ${who}` : ''}</p>}
       {notes.length > 0 ? <ul class="notes">{notes.map((n) => <li key={n.attribute} class={n.strong ? 'strong' : 'weak'}>{noteWords(n)}</li>)}</ul> : <p class="soft">{knownWords(known)}</p>}
     </div>
   );
@@ -77,13 +77,18 @@ export function MemberSlip({ c, id, close }: { c: Career; id: string; close: () 
   );
 }
 
-export function ClubSlip({ c, club, close }: { c: Career; club: Club; close: () => void }) {
+/** `joining`: a team that wants you, and has let you train with them once. */
+export function ClubSlip({ c, club, joining = false, close }: { c: Career; club: Club; joining?: boolean; close: () => void }) {
   const { squad, spirit, court } = club;
   return (
     <Slip title={squad.name} close={close}>
       <p class="line"><b>{SPIRIT_SPECS[spirit].label}.</b> {SPIRIT_SPECS[spirit].pitch}</p>
       <p class="soft">{court.indoor ? 'Plays indoors' : court.exposed > 0.6 ? 'Plays outdoors, and it always blows there' : 'Plays outdoors'}, on {court.turfSpeed > 0.35 ? 'fast' : court.turfSpeed < -0.35 ? 'slow' : 'normal'} courts.</p>
-      {strongest(squad, squad.members.length).map((m) => <Scouted key={m.player.id} m={m} known={squad.id === c.club ? 1 : (c.knowledge[m.player.id] ?? 0)} />)}
+      {joining && <p class="soft">You trained with them once, so you know a little about everybody.</p>}
+      {strongest(squad, squad.members.length).map((m) => {
+        const known = squad.id === c.club ? 1 : (c.knowledge[m.player.id] ?? 0);
+        return <Scouted key={m.player.id} m={m} known={joining ? Math.max(0.55, known) : known} who={joining ? PERSONALITY_SPECS[m.personality].label : undefined} />;
+      })}
     </Slip>
   );
 }

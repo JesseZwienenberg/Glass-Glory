@@ -27,7 +27,7 @@ import { problemsWith } from '../team/lineup.ts';
 import type { Calls, LineUp, MatchDay } from '../team/types.ts';
 import { BenchMatch } from '../team/watch.ts';
 import { otherMatches, otherTies, restOfDraw, stopEstimating } from './backstage.ts';
-import { attract, begin, endMatch, notice, screen, theDirector, type MatchFile } from './state.ts';
+import { attract, begin, endMatch, judgements, notice, screen, theDirector, type MatchFile } from './state.ts';
 import { settled, wentOnElsewhere } from './store.ts';
 
 export const slot = signal<Slot | null>(null);
@@ -105,8 +105,10 @@ export function goCreate(s: Slot): void {
   screen.value = 'create';
 }
 
-export function startCareer(who: NewPlayer): void {
-  const seed = (Date.now() ^ (Math.random() * 0x7fffffff)) | 0;
+/** The seed of a new career. The player on the creation screen is made with it, so choose it before. */
+export const newSeed = (): number => (Date.now() ^ (Math.random() * 0x7fffffff)) | 0;
+
+export function startCareer(seed: number, who: NewPlayer): void {
   step(newCareer(seed, who, newcomers(new InventedPlayerSource())));
   show();
 }
@@ -199,10 +201,25 @@ function walkOn(title: string, live: SessionSave | null | undefined, fresh: () =
     next: {
       label: 'Go on',
       go: () => batch(() => {
+        note({ mine: { title, live: f.save, study: judgements.value } });
         book(f.save);
         back();
       }),
     },
+  });
+}
+
+/** The analysis of the last match once more. Nothing is booked, that has happened. */
+export function lookBack(): void {
+  const { title, live, study } = now().desk!.mine!;
+  const back = (): void => batch(() => {
+    endMatch();
+    screen.value = 'career';
+  });
+  begin({ title, look: bodyFrom(now().look), save: structuredClone(live!), judgements: study }, {
+    keep: (x) => note({ mine: { title, live: x.save, study: x.judgements } }),
+    leave: back,
+    next: { label: 'Back', go: back },
   });
 }
 

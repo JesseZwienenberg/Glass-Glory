@@ -20,7 +20,7 @@
 .career.open > .strip .tool { background: none; }
 .career.open > .strip p { color: var(--text); }
 .strip > div { flex: 1; min-width: 0; }
-.strip h1 { overflow: hidden; font-size: 27px; font-weight: 800; line-height: 1; text-overflow: ellipsis; white-space: nowrap; }
+.strip h1 { display: -webkit-box; overflow: hidden; font-size: 27px; font-weight: 800; line-height: 1; text-wrap: balance; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .strip p { margin-top: 2px; color: var(--soft); font-size: 16px; line-height: 1.1; }
 
 .career h2 { padding-top: 8px; font-size: 22px; font-weight: 800; line-height: 1.1; }
@@ -108,7 +108,6 @@
 
 /* --- A slip on top ----------------------------------------------------------------------------- */
 
-.career .overlay { z-index: 5; }
 .slip { display: flex; flex-direction: column; width: 100%; max-height: calc(100% - 40px - var(--safe-top)); background: #0a1730; animation: rise 0.25s cubic-bezier(0.2, 0.9, 0.3, 1); }
 .slip header { display: flex; align-items: center; justify-content: space-between; padding: 8px 8px 0 16px; }
 .slip header h2 { font-size: 28px; font-weight: 800; line-height: 1; }
@@ -144,6 +143,7 @@
 .versus strong { flex: 1; }
 
 .cards { display: grid; gap: 6px; }
+.cards .wide { margin-top: 2px; }
 .offer-card { display: grid; gap: 5px; width: 100%; padding: 10px 12px 12px; line-height: 1.2; }
 .offer-card .who { font-size: 22px; }
 .offer-card small { color: var(--soft); font-size: 16px; }
@@ -235,13 +235,21 @@ input::placeholder { color: var(--soft); opacity: 1; }
 .proof strong { font-size: 22px; line-height: 1.1; }
 .proof small { color: var(--soft); font-size: 16px; }
 
+.learned { display: grid; gap: 2px; font-size: 18px; line-height: 1.15; }
+.learned li { display: grid; grid-template-columns: 1fr auto; padding: 6px 10px 7px; background: var(--raised); }
+.learned span { grid-column: 1 / -1; color: var(--soft); font-size: 17px; }
+
 /* --- The line-up ------------------------------------------------------------------------------- */
 
 .weather { font-size: 18px; line-height: 1.2; color: var(--soft); }
 .weather b { color: var(--text); }
 .tie { display: grid; gap: 2px; }
-.tie header { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
-.tie h2 { padding: 0; font-size: 20px; white-space: nowrap; }
+.tie-head { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 0 2px 0 0; background: none; line-height: 1.05; }
+.tie-head > span:first-child { flex: 1; min-width: 0; }
+.tie-head strong { display: block; font-size: 20px; }
+.tie-head small { display: block; color: var(--soft); font-size: 16px; }
+.tie-head .track { width: 92px; }
+.tie-head .icon { width: 20px; flex: none; color: var(--soft); }
 .chance { display: flex; align-items: center; gap: 10px; }
 .chance .track { position: relative; width: 120px; height: 12px; background: linear-gradient(90deg, #22345a calc(50% - 1px), var(--soft) calc(50% - 1px) calc(50% + 1px), #22345a calc(50% + 1px)); }
 .chance .track i { position: absolute; inset: 0 auto 0 0; background: var(--target); transition: left 0.3s, width 0.3s; }
@@ -254,7 +262,10 @@ input::placeholder { color: var(--soft); opacity: 1; }
 .chance.full .label { grid-column: 1 / -1; font-size: 21px; font-weight: 700; }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; }
 button.pair { width: 100%; min-height: 44px; padding: 0; background: none; }
-.pair.them > span { display: flex; align-items: center; justify-content: space-between; padding: 0 10px; min-height: 44px; background: #14305f; }
+.pair.them > span { display: grid; grid-template-columns: 1fr auto; align-content: center; align-items: center; padding: 4px 10px 5px; min-height: 44px; background: #14305f; line-height: 1.1; }
+.pair.them small { grid-column: 1 / -1; font-size: 15px; }
+.pair.them .strong::before { content: '+ '; color: #6dffb9; font-weight: 800; }
+.pair.them .weak::before { content: '− '; color: #ff9a80; font-weight: 800; }
 .pair.them strong { color: var(--them); font-size: 19px; }
 .pair.them b { color: var(--them); }
 .slot-button { min-height: 52px; padding: 5px 10px 7px; line-height: 1.1; }
@@ -264,12 +275,14 @@ button.pair { width: 100%; min-height: 44px; padding: 0; background: none; }
 .slot-button small.off { color: #ff9a80; font-size: 15px; }
 .slot-button b { margin-left: auto; font-size: 18px; }
 .asks { display: grid; place-items: center; width: 20px; height: 20px; background: var(--target); color: #1d1800 !important; font-size: 16px; font-style: normal; font-weight: 800; line-height: 1; }
-.tie .plan { display: flex; align-items: center; justify-content: space-between; min-height: 44px; padding: 0 8px 0 10px; color: var(--soft); background: #0c1a34; font-size: 18px; }
-.tie .plan .icon { width: 20px; }
+.picked { display: flex; align-items: center; gap: 12px; padding: 2px 0 4px; font-size: 18px; line-height: 1.2; }
+.picked p { flex: 1; }
+.picked button { max-width: 45%; min-height: 48px; padding: 0 14px; font-size: 18px; font-weight: 700; }
 .chips { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; margin-top: 4px; }
 .bench .soft { margin-top: 4px; }
 .voice { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 56px; padding: 8px 8px 8px 12px; background: #0c1a34; border-left: 4px solid var(--edge); font-size: 18px; line-height: 1.2; }
 .voice span { flex: 1; }
+.voice .asks { flex: none; }
 
 .options { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; }
 .options button { padding: 0 10px; font-size: 18px; font-weight: 700; line-height: 1.05; }

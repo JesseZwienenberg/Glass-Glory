@@ -1,10 +1,10 @@
 /** The knock-out weekend: a partner, the draw, and up to three matches. */
 import { useEffect, useState } from 'preact/hooks';
-import { busy, endCup, enter, leaveCareer, playCup, pullOut, seeTheRest, spendBreather } from '../../app/career.ts';
+import { busy, endCup, enter, leaveCareer, lookBack, playCup, pullOut, seeTheRest, spendBreather } from '../../app/career.ts';
 import { estimate, estimates, keyFor } from '../../app/backstage.ts';
 import { forecastOf } from '../../career/conditions.ts';
 import { BREATHER_SPECS, ROUND_NAMES } from '../../career/content/tournaments.ts';
-import { firstName } from '../../career/people.ts';
+import { callNames, firstName } from '../../career/people.ts';
 import { championsOf, cupMatchOf, drawOf, fixtureOf, partnersFor, reachedIn, tournamentOf, usualSide, type CupPlan, type Partner } from '../../career/tournament.ts';
 import { BREATHERS, ME, type Career, type Side, type Tournament } from '../../career/types.ts';
 import { greetingOf, isRival, rivalsAround } from '../../story/rivals.ts';
@@ -54,16 +54,14 @@ function Partners({ c }: { c: Career }) {
   );
 }
 
-/** The names of a pair in the draw. */
-function pairName(c: Career, t: Tournament, i: number): string {
-  return t.pairs[i]!.players.map((id) => (id === ME ? 'You' : firstName(nameIn(c, id)))).join(' / ');
-}
 const nameIn = (c: Career, id: string): string => {
   for (const x of Object.values(c.clubs)) for (const m of x.squad.members) if (m.player.id === id) return m.player.name;
   return 'Somebody';
 };
 
 function Draw({ c, t }: { c: Career; t: Tournament }) {
+  const names = callNames(t.pairs.flatMap((p) => p.players).filter((id) => id !== ME).map((id) => ({ id, name: nameIn(c, id) })));
+  const pairName = (i: number): string => t.pairs[i]!.players.map((id) => (id === ME ? 'You' : names[id])).join(' / ');
   return (
     <div class="draw">
       {t.rounds.map((round, r) => (
@@ -71,7 +69,7 @@ function Draw({ c, t }: { c: Career; t: Tournament }) {
           <h3>{ROUND_NAMES[r]}</h3>
           {round.map((m, i) => (
             <div class={`bout${m.pairs.includes(t.mine) ? ' mine' : ''}`} key={i}>
-              {m.pairs.map((p, s) => <p key={p} class={`${p === t.mine ? 'us' : ''}${m.result ? (m.result.winner === s ? ' won' : ' lost') : ''}`}><span>{pairName(c, t, p)}</span><b>{m.result ? m.result.sets.map((x) => x[s]).join(' ') : ''}</b></p>)}
+              {m.pairs.map((p, s) => <p key={p} class={`${p === t.mine ? 'us' : ''}${m.result ? (m.result.winner === s ? ' won' : ' lost') : ''}`}><span>{pairName(p)}</span><b>{m.result ? m.result.sets.map((x) => x[s]).join(' ') : ''}</b></p>)}
             </div>
           ))}
         </section>
@@ -128,6 +126,7 @@ function Fixture({ c, t }: { c: Career; t: Tournament }) {
       )}
       <h2>The draw</h2>
       <Draw c={c} t={t} />
+      {!running && t.rounds.length > 1 && c.desk?.mine?.live && <button type="button" class="wide" onClick={lookBack}>Analysis of your last match</button>}
       {!running && !leaving && <button type="button" class="wide" onClick={() => setLeaving(true)}>Go home before this match</button>}
       {leaving && !running && (
         <>
@@ -156,6 +155,7 @@ function Over({ c, t }: { c: Career; t: Tournament }) {
       <p class={won ? 'verdict won' : 'verdict'}><strong>{last.result!.sets.length ? REACHED[reached] : 'You went home early'}</strong><span>{setsText(last.result!.sets.map((s): [number, number] => [s[seat]!, s[1 - seat]!]))}</span></p>
       {champions && !won && <p class="line">{champions.players.map((id) => nameIn(c, id)).join(' and ')} won it.</p>}
       {!champions && <button type="button" class="wide" disabled={busy.value} onClick={() => void seeTheRest()}>Stay and see who wins</button>}
+      {last.result!.sets.length > 0 && c.desk?.mine?.live && <button type="button" class="wide" onClick={lookBack}>Analysis of your last match</button>}
       <Draw c={c} t={t} />
       </div>
     </Page>

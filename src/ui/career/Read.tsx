@@ -6,11 +6,13 @@ import type { DayReport } from '../../career/day.ts';
 import type { RoundReport } from '../../career/tournament.ts';
 import type { Proof, WeekReport } from '../../career/training.ts';
 import { mySquad } from '../../career/clubs.ts';
-import { firstName } from '../../career/people.ts';
+import { callNames, firstName } from '../../career/people.ts';
 import { ROUND_NAMES } from '../../career/content/tournaments.ts';
 import { Changes, Meter, Page, RatingCard, Top } from './parts.tsx';
 import { SKILL_LABELS } from '../../content/skills.ts';
-import { chemistryWords, legsWords, nth, pairNames, setsText, short, whenWords } from './words.ts';
+import { STYLE_TEXT } from '../../data/shots.ts';
+import { notesOn } from '../../team/scouting.ts';
+import { chemistryWords, legsWords, noteWords, nth, pairNames, rated, setsText, short, whenWords } from './words.ts';
 
 export function Read({ page }: { page: Sheet }) {
   const c = career.value!;
@@ -75,9 +77,28 @@ function Week({ report, c }: { report: WeekReport; c: Career }) {
       {chemistry && mate && (
         <div class="fact"><span>You and {short(mate)}</span><Meter value={chemistry.from} then={chemistry.to} /><b>{chemistryWords(chemistry.to)}</b></div>
       )}
-      {scouted.length > 0 && <p class="line">{c.phase === 'matchDay' ? 'What you saw is next to their names when you make the line-up.' : 'You know the best four of every team in the pool a little better now.'}</p>}
+      {scouted.length > 0 && <Learned c={c} ids={scouted} />}
       <div class="fact"><span>Your legs</span><Meter value={1 - fatigue.to} tone="legs" /><b>{legsWords(fatigue.to)}</b></div>
     </div>
+  );
+}
+
+/** What a week of scouting has shown, the most telling first. */
+function Learned({ c, ids }: { c: Career; ids: readonly string[] }) {
+  const people = Object.values(c.clubs).flatMap((x) => x.squad.members).filter((m) => ids.includes(m.player.id))
+    .map((m) => ({ m, known: c.knowledge[m.player.id] ?? 0 })).sort((a, b) => a.m.player.rating - b.m.player.rating);
+  return (
+    <>
+      <p class="note">{c.phase === 'matchDay' ? 'You find this under their names when you make the line-up.' : 'The best four of every team in the pool. You find this again when you meet them.'}</p>
+      <ul class="learned">
+        {people.map(({ m, known }) => (
+          <li key={m.player.id}>
+            <strong>{m.player.name}</strong><b>{rated(m.player.rating)}</b>
+            <span>{[STYLE_TEXT[m.player.style].name, ...notesOn(m.player, known).map(noteWords)].join(', ')}</span>
+          </li>
+        ))}
+      </ul>
+    </>
   );
 }
 
@@ -118,7 +139,8 @@ function Drawing({ proof }: { proof: Proof }) {
 
 function Day({ report, names, first }: { report: DayReport; names: Record<string, string>; first: boolean }) {
   const { result, mine, place } = report;
-  const name = (id: string): string => (id === ME ? 'You' : firstName(names[id] ?? 'Somebody'));
+  const called = callNames(Object.entries(names).filter(([id]) => id !== ME).map(([id, name]) => ({ id, name })));
+  const name = (id: string): string => (id === ME ? 'You' : (called[id] ?? 'Somebody'));
   const moods = result.moods.filter((m) => m.id !== ME && Math.abs(m.delta) >= 0.04).sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta));
   // One line per person: the reason that weighed most.
   const told = moods.filter((m, i) => moods.findIndex((x) => x.id === m.id) === i).slice(0, 5);

@@ -86,7 +86,7 @@ export class Estimator {
     this.known = state.known[0];
     this.setup = { ...setup, pairs: [setup.pairs[0], picturedPair(setup.pairs[1], this.known)] as typeof setup.pairs };
     this.idea = firstIdea(this.setup.pairs);
-    this.names = setup.pairs.flatMap((p) => p.players.map((x) => x.name)) as unknown as Names;
+    this.names = setup.pairs.flatMap((p) => p.players.map((x) => (x.id === day.me ? 'you' : x.name))) as unknown as Names;
   }
 
   /** Plays `n` more matches in our head. */
@@ -141,6 +141,6 @@ export class Estimator {
     const found = findingsIn(this.facts)
       .map((f) => ({ ...f, n: f.n / per, other: f.other / per, z: f.z / Math.sqrt(per) }))
       .filter((f) => f.n >= (f.kind === 'confusion' ? 0.8 : 4) && forecastText(f, this.names) !== null);
-    return distinct(found, 0.6, 2).map((f) => forecastText(f, this.names)!);
+    return distinct(found, 0.6, 2).map((f) => forecastText(f, this.names)!).map((line) => line[0]!.toUpperCase() + line.slice(1));
   }
 }

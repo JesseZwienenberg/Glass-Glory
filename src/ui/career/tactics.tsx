@@ -31,7 +31,7 @@ export function Tactics({ value, foes, set, locked = false }: { value: Plan; foe
   );
 }
 
-export const planName = (p: Plan, foes: readonly [string, string]): string => (p.tactic === 'targetOne' ? `Target ${foes[p.target ?? 0]}` : TACTIC_SPECS[p.tactic].label);
+export const planName = (p: Plan, foes: readonly [string, string]): string => (p.tactic === 'balanced' ? 'No special plan' : p.tactic === 'targetOne' ? `Target ${foes[p.target ?? 0]}` : TACTIC_SPECS[p.tactic].label);
 
 /** Our chance to win: a bar from the lowest to the highest number we believe in. */
 export function Chance({ e, full = false }: { e: Estimate | undefined; full?: boolean }) {

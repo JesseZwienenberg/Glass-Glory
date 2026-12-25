@@ -80,12 +80,13 @@ describe('three careers', () => {
       day: { ...c.day!, live: broken },
       tournament: { live: broken } as unknown as NonNullable<typeof c.tournament>,
       story: { ...c.story, showdown: { live: broken } as unknown as NonNullable<typeof c.story.showdown> },
+      desk: { mine: { title: '', live: broken, study: [] } },
     };
     await putEntry(slotKey(1), { version: CAREER_VERSION, at: 1, data: everywhere });
     await putEntry(slotKey(2), { version: CAREER_VERSION, at: 1, data: { ...c, day: { ...c.day!, live } } });
     expect((await viewSlots()).slice(0, 2)).toMatchObject([{ state: 'ready', restarted: true }, { state: 'ready', restarted: false }]);
     const back = (await openCareer(1))!;
-    expect([back.day!.live, back.tournament!.live, back.story.showdown!.live]).toEqual([null, null, null]);
+    expect([back.day!.live, back.tournament!.live, back.story.showdown!.live, back.desk!.mine!.live]).toEqual([null, null, null, null]);
     expect(back.clubs).toEqual(copy(c.clubs));
   });
 

@@ -215,8 +215,11 @@ export class Director {
     this.touched = performance.now();
   }
   private showing = false;
+  private tagsStay = false;
 
-  setTags(tags: readonly Tag[]): void {
+  /** Tags show while time stands still. `always` is for who only watches. */
+  setTags(tags: readonly Tag[], always = false): void {
+    this.tagsStay = always;
     const same = tags.length === this.tags.length && tags.every((t, i) => t.tone === this.tags[i]!.tag.tone && t.seat === this.tags[i]!.tag.seat);
     if (!same) {
       this.tagBox.replaceChildren();
@@ -558,7 +561,7 @@ export class Director {
     if (!this.tags.length) return;
     const w = this.width;
     const h = this.height;
-    const on = this.mode === 'parade' ? smooth(this.clock * 2 - 0.6) : this.show;
+    const on = this.mode === 'parade' ? smooth(this.clock * 2 - 0.6) : this.tagsStay ? 1 : this.show;
     const v = new THREE.Vector3();
     const pixel = (x: number, y: number, z: number): { x: number; y: number; seen: boolean } => {
       v.set(x, y, z).applyMatrix4(this.camera.matrixWorldInverse);
