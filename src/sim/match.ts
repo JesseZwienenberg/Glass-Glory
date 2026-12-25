@@ -207,7 +207,8 @@ export class Match {
       const a = ctx.seats[team * 2]!.player.attributes.anticipation;
       const b = ctx.seats[team * 2 + 1]!.player.attributes.anticipation;
       const sharp = 0.4 + 0.006 * (a + b);
-      for (let k = 0; k < 6; k++) m.aims[k] = rally.aims[6 * other + k]!;
+      // They get to know a player who is played by hand from the points that are, not from the rest.
+      for (let k = 0; k < 6; k++) if (this.counted || this.setup.me !== 2 * other + (k < 3 ? 0 : 1)) m.aims[k] = rally.aims[6 * other + k]!;
       const balls = rally.fromBack[other]!;
       if (balls > 0) {
         const share = rally.lobsFromBack[other]! / balls;
