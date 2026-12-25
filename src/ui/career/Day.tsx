@@ -1,5 +1,5 @@
 /** The match day after the line-up: your own match, then the two others. */
-import { busy, endDay, justTheResult, leaveCareer, playMine, watching } from '../../app/career.ts';
+import { busy, endDay, justTheResult, lookBack, leaveCareer, playMine, watching } from '../../app/career.ts';
 import { matchDayOf, opponentOf } from '../../career/day.ts';
 import type { Career } from '../../career/types.ts';
 import { scoreText } from '../../sim/score.ts';
@@ -8,11 +8,12 @@ import { mySeat } from '../../team/day.ts';
 import { memberOf } from '../../team/squad.ts';
 import { Hint, Page, Top } from './parts.tsx';
 import { planName } from './tactics.tsx';
-import { pairNames, setsText, short, whenWords } from './words.ts';
+import { pairNames, setsText, shortIn, whenWords } from './words.ts';
 
 export function Day({ c }: { c: Career }) {
   const day = matchDayOf(c);
   const { lineUp, results, live } = c.day!;
+  const short = shortIn(day.us.members, day.them.members);
   const mine = mySeat(day, lineUp!).match;
   const mates = [0, 1, 2].filter((i) => i !== mine);
   const played = results.filter((r) => r !== null);
@@ -31,6 +32,7 @@ export function Day({ c }: { c: Career }) {
         <p class="names"><strong>{pairNames(short(memberOf(day.us, p.left)), short(memberOf(day.us, p.right)))}</strong><span>against {short(foes[0])} and {short(foes[1])}</span></p>
         {r ? <p class="sets2">{setsText(r.sets)}</p> : <small>{now ? `Now ${[scoreText(now), `${now.games[0]}–${now.games[1]}`].filter(Boolean).join(' ')}` : planName(p, [short(foes[0]), short(foes[1])])}</small>}
         {rival && <p class="quote"><b>{short(memberOf(day.them, rival))}</b> {greetingOf(c, rival)}</p>}
+        {i === mine && r && c.desk?.mine?.live && <div class="ways"><button type="button" onClick={lookBack}>Look at the analysis again</button></div>}
         {i !== mine && results[mine] && (
           <div class="ways">
             <button type="button" onClick={() => { watching.value = i; }}>{r ? 'Watch the story' : c.day!.calls[i]!.length ? 'Go on watching' : 'Watch from the bench'}</button>

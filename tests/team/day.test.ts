@@ -224,6 +224,8 @@ describe('a match day', () => {
     expect(granted({ from: l[0].left, kind: 'partner', partner: l[0].right, line: '' }, base.us, l)).toBe(true);
     expect(granted({ from: l[0].left, kind: 'avoidTop', line: '' }, base.us, l)).toBe(false);
     expect(granted({ from: 'a7', kind: 'rest', line: '' }, base.us, l)).toBe(true);
+    // Whoever sits out does not play match 1 either.
+    expect(granted({ from: 'a7', kind: 'avoidTop', line: '' }, base.us, l)).toBe(true);
   });
 
   test('a headliner wants match 1, and somebody loud blames the partner', () => {

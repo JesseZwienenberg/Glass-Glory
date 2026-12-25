@@ -5,6 +5,7 @@ import './ui/career/career.css';
 import { change, isCalm, loadSettings, settings } from './app/settings.ts';
 import { attract, begin, fresh, judgements, loadMatch, lookAgain, play, screen, setDirector, settingsOpen } from './app/state.ts';
 import { career, goCareer, loadSlots, lookAtCareer } from './app/career.ts';
+import { guardTaps } from './app/taps.ts';
 import { stayFresh } from './app/update.ts';
 import { crowd, mood, racket, scene, setSound, sleep, step, touch, wake } from './audio/sound.ts';
 import { hushVoice, say, warmUp } from './audio/voice.ts';
@@ -84,6 +85,7 @@ async function boot(): Promise<void> {
     }, time);
     return () => clearTimeout(timer);
   });
+  guardTaps();
   addEventListener('pointerdown', () => {
     wake();
     warmUp();

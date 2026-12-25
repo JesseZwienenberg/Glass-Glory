@@ -6,7 +6,7 @@ import { castFor, namesOf, settingsOpen, theDirector } from '../../app/state.ts'
 import { currentServer } from '../../sim/score.ts';
 import type { Call, Highlight } from '../../team/types.ts';
 import type { BenchMatch } from '../../team/watch.ts';
-import { Menu } from '../icons.tsx';
+import { Back, Menu } from '../icons.tsx';
 import { ScoreBoard } from '../Score.tsx';
 import { Page } from './parts.tsx';
 import { setsText } from './words.ts';
@@ -42,6 +42,8 @@ export function Bench({ match }: { match: number }) {
     if (b.match.over) bookMates(match, b);
     watching.value = null;
   };
+  /** Away from the court before the end. A match that is over still has a story to read. */
+  const away = (): void => (b.match.over ? setScene({ kind: 'story' }) : leave());
   const say = (call: Call | null): void => {
     b.answer(call);
     keepCalls(match, b.calls);
@@ -53,13 +55,13 @@ export function Bench({ match }: { match: number }) {
       if (scene.at + 1 < scene.list.length) setScene({ ...scene, at: scene.at + 1 });
       else setScene(b.moment && !scene.again ? { kind: 'moment' } : { kind: 'story' });
     };
-    return <Film b={b} h={scene.list[scene.at]!} names={names} key={`${scene.list[scene.at]!.fact.number}.${scene.at}`} next={next} left={scene.list.length - scene.at - 1} />;
+    return <Film away={away} b={b} h={scene.list[scene.at]!} names={names} key={`${scene.list[scene.at]!.fact.number}.${scene.at}`} next={next} left={scene.list.length - scene.at - 1} />;
   }
   if (scene.kind === 'moment') {
     const m = b.moment!;
     return (
       <Page open base={null}>
-        <Head b={b} names={names} score={m.score} />
+        <Head b={b} names={names} score={m.score} away={away} />
         <div class="hole" />
         <div class="shouting">
           <p class="line"><b>{m.line}</b></p>
@@ -97,26 +99,29 @@ function onwards(b: BenchMatch): Scene {
   return list.length > 0 ? { kind: 'film', list, at: 0, again: false } : b.moment ? { kind: 'moment' } : { kind: 'story' };
 }
 
-const Head = ({ b, names, score }: { b: BenchMatch; names: readonly string[]; score: BenchMatch['match']['score'] }) => (
+const Head = ({ b, names, score, away }: { b: BenchMatch; names: readonly string[]; score: BenchMatch['match']['score']; away: () => void }) => (
   <div class="head">
     <div><ScoreBoard score={score} server={currentServer(score)} names={names} me={0} /></div>
-    <button type="button" class="tool" aria-label="Settings" onClick={() => { settingsOpen.value = true; }}><Menu /></button>
+    <div class="tools">
+      <button type="button" class="tool" aria-label="Settings" onClick={() => { settingsOpen.value = true; }}><Menu /></button>
+      <button type="button" class="tool" aria-label="Leave the bench" onClick={away}><Back /></button>
+    </div>
     <span class="sr">{b.names.join(', ')}</span>
   </div>
 );
 
-function Film({ b, h, names, next, left }: { b: BenchMatch; h: Highlight; names: readonly string[]; next: () => void; left: number }) {
+function Film({ b, h, names, next, left, away }: { away: () => void; b: BenchMatch; h: Highlight; names: readonly string[]; next: () => void; left: number }) {
   const [over, setOver] = useState(false);
   const i = b.facts.indexOf(h.fact);
   useEffect(() => {
     const d = theDirector();
     d.on = { ...d.on, freeze: undefined, drag: undefined, next: undefined, over: () => setOver(true), end: next };
     d.roll(filmOf(b.prepared, h), { from: 0.5, linger: 2, lift: 0.06 });
-    d.setTags(names.map((text, seat) => ({ seat, text, tone: seat < 2 ? 'us' : 'them' })));
+    d.setTags(names.map((text, seat) => ({ seat, text, tone: seat < 2 ? 'us' : 'them' })), true);
   }, []);
   return (
     <Page open>
-      <Head b={b} names={names} score={b.scoreBefore(over ? i + 1 : i)} />
+      <Head b={b} names={names} score={b.scoreBefore(over ? i + 1 : i)} away={away} />
       <button type="button" class="skip" aria-label="Next" onClick={next} />
       <div class={`lower ${over ? (h.fact.won ? 'ending good' : 'ending') : ''}`} role="status">
         {over ? <><strong class="shout">{h.fact.won ? 'Our point' : 'Their point'}</strong><p class="line">{h.line}</p></> : <p class="line soft">{left > 0 ? `${left} more after this. Tap to go on.` : 'Tap to go on.'}</p>}

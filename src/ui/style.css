@@ -290,6 +290,8 @@ th[scope='row'], th:first-child { padding-left: 0; text-align: left; color: var(
 .counts { display: flex; flex-wrap: wrap; gap: 8px 16px; padding-top: 16px; }
 .counts span { display: inline-flex; align-items: center; gap: 7px; }
 .review .actions { padding-block: 24px calc(24px + var(--safe-bottom)); }
+/* In a career the way on is always in sight. */
+.review .actions.stay { position: sticky; bottom: 0; z-index: 1; padding: 8px 12px calc(12px + var(--safe-bottom)); }
 
 .moment-view { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: space-between; }
 .moment-view .moment { margin: 0; padding-block: 11px 13px; }
@@ -305,7 +307,7 @@ th[scope='row'], th:first-child { padding-left: 0; text-align: left; color: var(
 
 /* --- Settings ---------------------------------------------------------------------------------- */
 
-.overlay { position: absolute; inset: 0; display: flex; align-items: flex-end; background: rgb(3 7 15 / 0.6); pointer-events: auto; }
+.overlay { z-index: 5; position: absolute; inset: 0; display: flex; align-items: flex-end; background: rgb(3 7 15 / 0.6); pointer-events: auto; }
 .settings { width: 100%; max-height: 100%; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; padding: 12px 18px calc(18px + var(--safe-bottom)); background: #0a1730; animation: rise 0.25s cubic-bezier(0.2, 0.9, 0.3, 1); }
 .settings header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
 .settings h2 { font-size: 30px; font-weight: 800; }

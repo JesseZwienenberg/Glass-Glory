@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
-import { goSlots, startCareer } from '../../app/career.ts';
+import { goSlots, newSeed, startCareer } from '../../app/career.ts';
 import { theDirector } from '../../app/state.ts';
 import { START_POINTS, START_POINTS_EACH, firstPlayer } from '../../career/create.ts';
 import { FIRST_NAMES } from '../../career/content/names.ts';
@@ -7,7 +7,6 @@ import type { NewPlayer } from '../../career/types.ts';
 import { YOU, dress } from '../../data/cast.ts';
 import { LOOKS, bodyFrom, type Looks } from '../../data/looks.ts';
 import { STYLE_TEXT } from '../../data/shots.ts';
-import { attributesFor } from '../../sim/players.ts';
 import { ATTRIBUTES, type Attribute, type Attributes, type Side, type Style } from '../../sim/types.ts';
 import { Row } from '../Sheet.tsx';
 import { Meter, Page, Top } from './parts.tsx';
@@ -22,8 +21,8 @@ const any = <T,>(list: readonly T[]): T => list[Math.floor(Math.random() * list.
 const step = <T,>(list: readonly T[], at: T, by: number): T => list[(list.indexOf(at) + by + list.length) % list.length]!;
 
 /** A new player is good at two things. That is a start; change it as you like. */
-function usual(style: Style): Partial<Attributes> {
-  const a = attributesFor(8.4, style, 1);
+function usual(seed: number, style: Style): Partial<Attributes> {
+  const a = firstPlayer(seed, { name: '', side: 'left', style }).attributes;
   const [first, second] = [...ATTRIBUTES].sort((x, y) => a[y] - a[x]);
   return { [first!]: START_POINTS_EACH, [second!]: START_POINTS_EACH };
 }
@@ -32,12 +31,13 @@ function usual(style: Style): Partial<Attributes> {
 export function Create() {
   const [part, setPart] = useState<'who' | 'how'>('who');
   const [name, setName] = useState('');
+  const [seed] = useState(newSeed);
   const [idea] = useState(() => any(FIRST_NAMES));
   const [look, setLook] = useState<Looks>(() => Object.fromEntries(LOOKS.map((p) => [p.key, p.options[p.key === 'build' ? 1 : 0]!.id])));
   const [side, setSide] = useState<Side>('left');
   const [left, setLeft] = useState(false);
   const [style, setStyle] = useState<Style>('counterpuncher');
-  const [points, setPoints] = useState<Partial<Attributes>>(() => usual('counterpuncher'));
+  const [points, setPoints] = useState<Partial<Attributes>>(() => usual(seed, 'counterpuncher'));
 
   useEffect(() => {
     const d = theDirector();
@@ -48,7 +48,7 @@ export function Create() {
 
   const spent = Object.values(points).reduce((s, v) => s + v, 0);
   const who: NewPlayer = { name: name.trim() || idea, side, style, leftHanded: left, points, look };
-  const now = firstPlayer(1, { ...who, points: {} }).attributes;
+  const now = firstPlayer(seed, { ...who, points: {} }).attributes;
   const add = (k: Attribute): void => {
     const has = points[k] ?? 0;
     // Full, or nothing left to give: the tap takes the points back.
@@ -58,12 +58,12 @@ export function Create() {
   const pickStyle = (by: number): void => {
     const next = step(STYLES_HERE, style, by);
     setStyle(next);
-    setPoints(usual(next));
+    setPoints(usual(seed, next));
   };
 
   if (part === 'who')
     return (
-      <Page open top={<Top title="Who are you?" back={goSlots} />}
+      <Page key="who" open top={<Top title="Who are you?" back={goSlots} />}
         base={<button type="button" class="play" onClick={() => setPart('how')}>That is me</button>}>
         <div class="maker">
           <label class="name"><span>Name</span><input type="text" maxLength={16} value={name} placeholder={idea} autoComplete="off" spellcheck={false} onInput={(e) => setName(e.currentTarget.value)} /></label>
@@ -83,8 +83,8 @@ export function Create() {
       </Page>
     );
   return (
-    <Page open top={<Top title="How do you play?" back={() => setPart('who')} />}
-      base={<button type="button" class="play" disabled={spent < START_POINTS} onClick={() => startCareer(who)}>{spent < START_POINTS ? `${START_POINTS - spent} points left to spend` : 'Join the club'}</button>}>
+    <Page key="how" open top={<Top title="How do you play?" back={() => setPart('who')} />}
+      base={<button type="button" class="play" disabled={spent < START_POINTS} onClick={() => startCareer(seed, who)}>{spent < START_POINTS ? `${START_POINTS - spent} points left to spend` : 'Join the club'}</button>}>
       <div class="maker">
         <Row label="Style" value={STYLE_TEXT[style].name} back={() => pickStyle(-1)} next={() => pickStyle(1)}>{STYLE_TEXT[style].line}</Row>
         <div class="two">

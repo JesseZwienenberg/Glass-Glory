@@ -56,6 +56,7 @@ function HowItWent({ c, b }: { c: Career; b: Between }) {
 
 function Offers({ c, b }: { c: Career; b: Between }) {
   const [picked, setPicked] = useState<string | null>(null);
+  const [look, setLook] = useState<Career['clubs'][string] | null>(null);
   const chosen = b.offers.find((o) => o.club.squad.id === picked);
   const { squad, division } = clubOf(c);
   return (
@@ -75,10 +76,12 @@ function Offers({ c, b }: { c: Career; b: Between }) {
                 <small>{SPIRIT_SPECS[club.spirit].label}, {nth(o.rank)} of {members.length + 1} by rating. Their trainer is good at {COACH_WORDS[club.coach]}.</small>
                 <span class="plus">{o.pitch}</span><span class="minus">{o.catch}</span>
               </button>
+              <button type="button" class="wide" onClick={() => setLook(club)}>See who plays there</button>
             </li>
           );
         })}
       </ul>
+      {look && <ClubSlip c={c} club={look} joining close={() => setLook(null)} />}
     </Page>
   );
 }

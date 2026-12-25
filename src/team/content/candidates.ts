@@ -104,7 +104,7 @@ export const DEALS: readonly Deal[] = [
 ];
 
 export const NEWS_LINES = {
-  improved: ['{name} trained all summer. You can see it.', 'Something clicked for {name}. The ball sounds different now.'],
+  improved: ['{name} has been training in secret. You can see it.', 'Something clicked for {name}. The ball sounds different now.'],
   slipped: ['{name} has lost half a step and will not talk about it.', '{name} is not quite the player of last season.'],
   leaves: ['{name} is leaving. The locker is already empty.', '{name} has found another club. No hard feelings, mostly.'],
   offer: ['Another club has called {name}. They have not said no.', '{name} got an offer and wants to hear what you think.'],

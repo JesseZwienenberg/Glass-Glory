@@ -1,6 +1,6 @@
 /** The team, the league and you: what there is to look at between two weeks. */
 import { useState } from 'preact/hooks';
-import { leaveCareer, tab } from '../../app/career.ts';
+import { leaveCareer, lookBack, tab } from '../../app/career.ts';
 import { clubOf, meIn, mySquad, strongest } from '../../career/clubs.ts';
 import { DIVISIONS, SPIRIT_SPECS } from '../../career/content/league.ts';
 import { divisionName, tableOf } from '../../career/league.ts';
@@ -157,6 +157,7 @@ export function Me({ c }: { c: Career }) {
       {recent.length > 0 && (
         <>
           <h2>Matches</h2>
+          {c.desk?.mine?.live && <button type="button" class="wide" onClick={lookBack}>Analysis of your last match</button>}
           <ul class="results">
             {recent.map((m, i) => {
               const { text, good } = changeWords(m.change);
