@@ -36,6 +36,12 @@ export interface Seat {
   strain: number;
   /** Where this player belongs, across the court. */
   homeX: number;
+  /**
+   * +1 for a natural left-side player, who claims balls in the middle; -1 for a natural
+   * right-side player, who guards the line and leaves them. True on either side of
+   * the court, so two of a kind get in each other's way or leave a hole.
+   */
+  claim: 1 | -1;
 }
 
 /** What a team has noticed about the two opponents during this match. */
@@ -46,16 +52,21 @@ export interface Memory {
   zones: number[];
   /** 0 is a stranger, 1 is an open book. Per opponent. */
   known: [number, number];
+  /** Shares of left, middle and right in the last balls of each opponent, three numbers each. */
+  aims: number[];
 }
 
 export const ZONES = 6;
 /** Zone of a target: left, middle or right, first for drives and then for lobs. */
-export function zoneOf(team: number, tx: number, lob: boolean): number {
+export const zoneOf = (team: number, tx: number, lob: boolean): number => sideOf(team, tx) + (lob ? 3 : 0);
+
+/** Left (0), middle (1) or right (2) of the other half, seen by the team that hits. */
+export function sideOf(team: number, tx: number): 0 | 1 | 2 {
   const across = tx * facing(team);
-  return (across < -1.6 ? 0 : across > 1.6 ? 2 : 1) + (lob ? 3 : 0);
+  return across < -1.6 ? 0 : across > 1.6 ? 2 : 1;
 }
 
-export const newMemory = (): Memory => ({ lobRate: 0.35, zones: new Array<number>(ZONES).fill(0), known: [0, 0] });
+export const newMemory = (): Memory => ({ lobRate: 0.35, zones: new Array<number>(ZONES).fill(0), known: [0, 0], aims: new Array<number>(6).fill(1 / 3) });
 
 /** Everything that stays the same during one point. */
 export interface PointContext {
@@ -65,6 +76,8 @@ export interface PointContext {
   tactic: [Tactic, Tactic];
   /** Seat index that each team targets when its tactic is 'targetOne', or -1. */
   target: [number, number];
+  /** Seat of the stronger player who takes over when a team's tactic is 'protectPartner', or -1. */
+  guard: [number, number];
   memory: [Memory, Memory];
   /** What each team believes about each seat's attributes: beliefs[team][seat]. */
   beliefs: [Attributes[], Attributes[]];
@@ -75,16 +88,19 @@ export interface PointContext {
 export function seatOf(player: SimPlayer, index: number, mind: Mind, fatigue = 0, pressure = 0): Seat {
   const taste = new Float64Array(SHOTS.length);
   for (const name of SHOTS) taste[SHOT_SPECS[name].id] = mind.taste[name] ?? 0;
+  const claim = player.side === 'left' ? 1 : -1;
   return {
     index,
     player,
+    claim,
     mind,
     skills: skillsOf(player.attributes),
     taste,
     fatigue,
     legs: legsOf(player.attributes, fatigue),
     strain: strainFactor(player.attributes, { fatigue, pressure }),
-    homeX: facing(teamOf(index)) * (index % 2 === 0 ? -1 : 1) * 2.4,
+    // A step towards the backhand side, so more balls arrive on the forehand.
+    homeX: facing(teamOf(index)) * ((index % 2 === 0 ? -1 : 1) * (2.45 - 0.08 * claim) - (player.leftHanded ? -0.15 : 0.15)),
   };
 }
 
@@ -94,6 +110,10 @@ export function refreshSeat(s: Seat, fatigue: number, pressure: number): void {
   s.legs = legsOf(s.player.attributes, fatigue);
   s.strain = strainFactor(s.player.attributes, { fatigue, pressure });
 }
+
+/** A lower rating is a better player. */
+const guardOf = (p: SimPair, first: number): number =>
+  p.tactic === 'protectPartner' ? first + (p.players[1].rating < p.players[0].rating ? 1 : 0) : -1;
 
 export function contextOf(
   pairs: readonly [SimPair, SimPair],
@@ -111,6 +131,7 @@ export function contextOf(
       pairs[0].tactic === 'targetOne' ? 2 + (pairs[0].target ?? 0) : -1,
       pairs[1].tactic === 'targetOne' ? (pairs[1].target ?? 0) : -1,
     ],
+    guard: [guardOf(pairs[0], 0), guardOf(pairs[1], 2)],
     memory: [newMemory(), newMemory()],
     beliefs: [[...attributes], [...attributes]],
     pressure: 0,

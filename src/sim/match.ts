@@ -21,6 +21,8 @@ import { ATTRIBUTES, type Attributes, type SimPair } from './types.ts';
 
 export const KEY_POINT_CAP = 15;
 export const KEY_POINT_FLOOR = 5;
+/** Kept back until the super tiebreak, so the end of a close match is played and not watched. */
+export const KEY_POINT_RESERVE = 4;
 
 export interface MatchSetup {
   seed: number;
@@ -29,6 +31,8 @@ export interface MatchSetup {
   serveOrder?: [number, number, number, number];
   /** Tired legs from an earlier match on the same day, 0 to 1 per seat. */
   fatigue?: [number, number, number, number];
+  /** The seat that is played by hand. A key point without a stroke from this seat is not counted. */
+  me?: number;
 }
 
 export interface PointPlan {
@@ -48,6 +52,7 @@ export interface MatchState {
   lobRate: [number, number];
   zones: [number[], number[]];
   known: [[number, number], [number, number]];
+  aims?: [number[], number[]];
 }
 
 /** Chance per point for team 0 from the ratings. Only used to measure how much a point matters. */
@@ -69,11 +74,13 @@ const gamesForKeys = (s: Score): number =>
 export function isKeyPoint(s: Score, leverage: number, keyPointsSoFar: number): boolean {
   if (keyPointsSoFar >= KEY_POINT_CAP) return false;
   if (isMatchPoint(s)) return true;
+  // The last two in a super tiebreak are for match points.
+  if (keyPointsSoFar >= KEY_POINT_CAP - (s.mode === 'super' ? 2 : KEY_POINT_RESERVE)) return false;
   const threshold = 0.1 * Math.exp(0.35 * (keyPointsSoFar - 0.52 * (gamesForKeys(s) + 0.5)));
   if (leverage >= threshold) return true;
   // In a walkover the last chances are used, so there are always a few points to play.
   const missing = KEY_POINT_FLOOR - keyPointsSoFar;
-  return missing > 0 && minPointsToEnd(s) <= missing * 3;
+  return missing > 0 && minPointsToEnd(s) <= missing * 4;
 }
 
 function reasonFor(s: Score, server: number): PointPlan['why'] {
@@ -107,6 +114,7 @@ export class Match {
   private readonly fatigue = [0, 0, 0, 0];
   private readonly choice = newChoice();
   private swapped = false;
+  private counted = false;
 
   constructor(setup: MatchSetup, state?: MatchState) {
     this.setup = setup;
@@ -143,6 +151,7 @@ export class Match {
 
   /** Sets up the next point. Play it with `rally.play`, then call `finishPoint`. */
   startPoint(plan: PointPlan = this.plan()): Rally {
+    this.counted = plan.key;
     if (plan.key) this.keyPoints++;
     this.refresh(Math.min(1, plan.leverage / 0.25));
     const s = this.score;
@@ -163,9 +172,11 @@ export class Match {
   finishPoint(): void {
     const { rally, ctx } = this;
     if (rally.winner === -1) throw new Error('The point is still being played');
+    const { me } = this.setup;
+    if (this.counted && me !== undefined && rally.hits[me] === 0) this.keyPoints--;
     const heat = 1 + 0.025 * Math.max(0, this.conditions.temperature - 22);
     for (let i = 0; i < 4; i++) {
-      const cost = 1.45 - 0.011 * ctx.seats[i]!.player.attributes.stamina;
+      const cost = 1.65 - 0.015 * ctx.seats[i]!.player.attributes.stamina;
       this.fatigue[i] = Math.min(1, this.fatigue[i]! + rally.run[i]! * 0.00025 * cost * heat);
     }
     this.learn();
@@ -196,6 +207,7 @@ export class Match {
       const a = ctx.seats[team * 2]!.player.attributes.anticipation;
       const b = ctx.seats[team * 2 + 1]!.player.attributes.anticipation;
       const sharp = 0.4 + 0.006 * (a + b);
+      for (let k = 0; k < 6; k++) m.aims[k] = rally.aims[6 * other + k]!;
       const balls = rally.fromBack[other]!;
       if (balls > 0) {
         const share = rally.lobsFromBack[other]! / balls;
@@ -242,6 +254,7 @@ export class Match {
       lobRate: [memory[0].lobRate, memory[1].lobRate],
       zones: [[...memory[0].zones], [...memory[1].zones]],
       known: [[...memory[0].known], [...memory[1].known]],
+      aims: [[...memory[0].aims], [...memory[1].aims]],
     };
   }
 
@@ -254,6 +267,7 @@ export class Match {
       m.lobRate = s.lobRate[t];
       m.zones = [...s.zones[t]];
       m.known = [...s.known[t]];
+      if (s.aims) m.aims = [...s.aims[t]];
     }
   }
 }

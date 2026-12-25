@@ -1,4 +1,4 @@
-import { HURRY, Kind, MAX_HEIGHT, OVERHEAD_FROM, STRETCH, heightScore, roomScore, spare, type ContactKind } from './contact.ts';
+import { Kind, MAX_HEIGHT, OVERHEAD_FROM, STRETCH, halfVolleyOf, heightScore, roomScore, spare, type ContactKind } from './contact.ts';
 import type { Seat } from './context.ts';
 import { facing } from './court.ts';
 import { timeToReach, type Body } from './movement.ts';
@@ -32,20 +32,23 @@ export const reply = {
   depth: 0,
   x: 0,
   speed: 0,
+  /** Right off the turf, 0 to 1. */
+  halfVolley: 0,
   score: 0,
 };
 
 /** When the ball is looked at between its first and second bounce, as a share of that time. */
-const MOMENTS = [0.22, 0.48, 0.74, 0.93] as const;
-const bx = new Float64Array(4);
-const by = new Float64Array(4);
-const bz = new Float64Array(4);
-const bt = new Float64Array(4);
-const bs = new Float64Array(4);
-const bk = new Uint8Array(4);
+const MOMENTS = [0.35, 0.62, 0.9] as const;
+const bx = new Float64Array(3);
+const by = new Float64Array(3);
+const bz = new Float64Array(3);
+const bt = new Float64Array(3);
+const bs = new Float64Array(3);
+const bk = new Uint8Array(3);
 
-function offer(kind: ContactKind, who: number, slack: number, x: number, depth: number, z: number, speed: number, room: number): void {
-  const score = spare(slack) * heightScore(kind, z) * room * (1 - 0.022 * depth);
+function offer(kind: ContactKind, who: number, slack: number, x: number, depth: number, z: number, speed: number, room: number, since: number): void {
+  const half = halfVolleyOf(since);
+  const score = spare(kind, slack) * heightScore(kind, z) * room * (1 - 0.45 * half) * (1 - 0.022 * depth);
   if (score <= reply.score) return;
   reply.score = score;
   reply.kind = kind;
@@ -55,6 +58,7 @@ function offer(kind: ContactKind, who: number, slack: number, x: number, depth: 
   reply.depth = depth;
   reply.z = z;
   reply.speed = speed;
+  reply.halfVolley = half;
 }
 
 /**
@@ -92,7 +96,7 @@ export function foreseeReply(
   const ud = vd * keep;
   const uz = e * down;
   const hop = (2 * uz) / G;
-  for (let j = 0; j < 4; j++) {
+  for (let j = 0; j < 3; j++) {
     const s = hop * MOMENTS[j]!;
     let d = depth + ud * s;
     let x = tx + ux * s;
@@ -142,7 +146,7 @@ export function foreseeReply(
         const slack = t - timeToReach(b, legs, x, b.y, STRETCH);
         if (slack > most) most = slack;
         const rise = vz - G * t;
-        if (slack > 0) offer(z > OVERHEAD_FROM ? Kind.Overhead : Kind.Volley, i, slack, x, own, z, Math.sqrt(flat * flat * 0.9 + rise * rise), 1);
+        if (slack > 0) offer(z > OVERHEAD_FROM ? Kind.Overhead : Kind.Volley, i, slack, x, own, z, Math.sqrt(flat * flat * 0.9 + rise * rise), 1, 1);
       }
     }
     if (dropD > 0.3) {
@@ -150,16 +154,16 @@ export function foreseeReply(
       const slack = dropT - timeToReach(b, legs, x, dropD * dir, STRETCH);
       if (slack > most) most = slack;
       const rise = vz - G * dropT;
-      if (slack > 0) offer(Kind.Overhead, i, slack, x, dropD, 2.5, Math.sqrt(flat * flat * 0.9 + rise * rise), 1);
+      if (slack > 0) offer(Kind.Overhead, i, slack, x, dropD, 2.5, Math.sqrt(flat * flat * 0.9 + rise * rise), 1, 1);
     }
-    for (let j = 0; j < 4; j++) {
+    for (let j = 0; j < 3; j++) {
       const z = bz[j]!;
       const d = by[j]!;
       if (z > MAX_HEIGHT || z < 0.1 || d < 0.25) continue;
       const x = bx[j]!;
       const slack = bt[j]! - timeToReach(b, legs, x, d * dir, STRETCH);
       if (slack > most) most = slack;
-      if (slack > 0) offer(bk[j]! as ContactKind, i, slack, x, d, z, bs[j]!, roomScore(x, d));
+      if (slack > 0) offer(bk[j]! as ContactKind, i, slack, x, d, z, bs[j]!, roomScore(x, d), bt[j]! - time);
     }
   }
   // The landing point is never exact, so neither is the race to the ball.
@@ -173,8 +177,6 @@ export function foreseeReply(
     reply.x = tx;
     reply.speed = flat * keep;
     reply.who = first;
+    reply.halfVolley = 0;
   }
 }
-
-/** Shares `HURRY` with the real thing: 1 is no time at all. */
-export const rushOf = (slack: number): number => Math.exp(-slack / HURRY);

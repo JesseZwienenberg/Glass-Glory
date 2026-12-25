@@ -17,7 +17,9 @@ export const BOT_SEARCH: SearchPlan = { rounds: [12, 20, 48], keep: [8, 5, 1], l
 
 /** The most promising options by the AI's own estimate, as a starting field for the search. */
 export function shortlist(r: Rally, size: number): Choice[] {
-  return listOptions(r)
+  const all = listOptions(r);
+  if (all[0]!.shot === 'serve') return all;
+  return all
     .map((o) => ({ o, v: estimate(r, o) }))
     .sort((a, b) => b.v - a.v)
     .slice(0, size)

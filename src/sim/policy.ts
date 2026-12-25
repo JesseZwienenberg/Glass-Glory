@@ -1,10 +1,10 @@
 import { zoneOf, type PointContext, type Seat } from './context.ts';
-import { Contact, KINDS, Kind, roomScore, type ContactKind } from './contact.ts';
-import { HALF_LENGTH, HALF_WIDTH, facing, netHeight, partnerOf, teamOf } from './court.ts';
+import { Contact, KINDS, Kind, roomScore, rushOf, type ContactKind } from './contact.ts';
+import { HALF_LENGTH, HALF_WIDTH, facing, netHeight, teamOf } from './court.ts';
 import { bodyAt, type Body, type Spot } from './movement.ts';
 import { WEIGHTS } from './policyWeights.ts';
-import type { Choice, Rally } from './rally.ts';
-import { foreseeReply, reply, rushOf, type Arc } from './reply.ts';
+import { CAUGHT, surpriseOf, type Choice, type Rally } from './rally.ts';
+import { foreseeReply, reply, type Arc } from './reply.ts';
 import { Rng, hash } from './rng.ts';
 import {
   RISK_SPECS,
@@ -16,6 +16,7 @@ import {
   paceOf,
   spreadFactor,
   spreadOf,
+  swingOf,
   type RiskSpec,
   type ShotSpec,
   type Spread,
@@ -119,10 +120,10 @@ export function estimateIn(c: Contact, tx: number, ty: number, time: number, s: 
  */
 function judge(ctx: PointContext, seat: Seat, team: number, c: Contact, spec: ShotSpec, kind: ContactKind, tx: number, ty: number): number {
   const seats = ctx.seats;
-  const read = seat.skills.read[spec.id]!;
+  const read = seat.skills.read[spec.id]! * surpriseOf(aims, seat.index, tx);
   const first = team === 0 ? 2 : 0;
-  foes[0].delay = seats[first]!.legs.reaction * read;
-  foes[1].delay = seats[first + 1]!.legs.reaction * read;
+  foes[0].delay = seats[first]!.legs.reaction * read + CAUGHT * (Math.abs(foes[0].vx) + Math.abs(foes[0].vy));
+  foes[1].delay = seats[first + 1]!.legs.reaction * read + CAUGHT * (Math.abs(foes[1].vx) + Math.abs(foes[1].vy));
   const land = Math.abs(ty);
   foreseeReply(seats, foes, team, c.x, c.y, c.z, arc, tx, land, spec.top * seat.skills.spin[spec.id]!);
 
@@ -134,7 +135,7 @@ function judge(ctx: PointContext, seat: Seat, team: number, c: Contact, spec: Sh
   F.fill(0);
   F[0] = p;
   F[1] = p - q;
-  F[2] = q * rushOf(reply.slack);
+  F[2] = q * rushOf(reply.kind, reply.slack);
   let skill: number;
   switch (reply.kind) {
     case Kind.Volley:
@@ -163,7 +164,7 @@ function judge(ctx: PointContext, seat: Seat, team: number, c: Contact, spec: Sh
   const right = facing(1 - team) * (seats[reply.who]!.player.leftHanded ? -1 : 1);
   F[10] = (reply.x - them.x) * right < -0.5 && reply.kind !== Kind.Overhead && reply.kind !== Kind.High ? q : 0;
   F[11] = reply.speed > 9 ? q * (reply.speed - 9) * 0.1 : 0;
-  F[12] = z < 0.7 ? q * (0.7 - z) : 0;
+  F[12] = q * ((z < 0.7 ? 0.7 - z : 0) + 0.5 * reply.halfVolley);
   F[13] = reply.kind === Kind.Ground || reply.kind === Kind.Glass ? q * (1 - roomScore(reply.x, depth)) : 0;
   F[14] = q * depth * 0.1;
   F[15] = p * Math.min(2, arc.time) * (Math.abs(c.y) > 5.5 ? 1 : 0.3);
@@ -177,9 +178,13 @@ function judge(ctx: PointContext, seat: Seat, team: number, c: Contact, spec: Sh
   return v;
 }
 
+/** What the opponents remember of the hitter, for `judge`. */
+let aims: ArrayLike<number> = new Float64Array(12);
+
 /** Puts the opponents where the hitter will see them at the moment of contact. */
 function foresee(r: Rally, team: number, t: number): void {
   const first = team === 0 ? 2 : 0;
+  aims = r.aims;
   for (let k = 0; k < 2; k++) {
     const i = first + k;
     const legs = r.ctx.seats[i]!.legs;
@@ -199,7 +204,7 @@ export function estimate(r: Rally, ch: Choice): number {
   const c = r.contacts[ch.contact]!;
   foresee(r, team, c.t);
   const spec = SHOT_SPECS[ch.shot];
-  const risk = RISK_SPECS[ch.risk];
+  const risk = swingOf(ch);
   const time = flightTime(c, spec, risk, paceOf(seat.skills, c, spec, risk), ch.tx, ch.ty);
   spreadOf(spreadFactor(seat.skills, c, spec, risk, seat.strain), spread);
   estimateIn(c, ch.tx, ch.ty, time, spread);
@@ -207,6 +212,9 @@ export function estimate(r: Rally, ch: Choice): number {
 }
 
 const shotNoise = new Float64Array(SHOTS.length);
+
+/** No ball that lands in is worth more than this to the AI, not even one that nobody can reach. */
+const BEST_CASE = 0.78;
 
 const TOP = 3;
 const topValue = new Float64Array(TOP);
@@ -216,28 +224,26 @@ const topShot: ShotSpec[] = [SHOT_SPECS.ground, SHOT_SPECS.ground, SHOT_SPECS.gr
 const topX = new Float64Array(TOP);
 const topY = new Float64Array(TOP);
 
-/** How a team's plan for the match changes the appeal of an option. */
-function tacticBonus(ctx: PointContext, seat: Seat, team: 0 | 1, spec: ShotSpec, tx: number, ty: number, contactDepth: number): number {
+/** How a team's plan for the match changes the appeal of the option in `reply`. */
+function tacticBonus(ctx: PointContext, team: 0 | 1, spec: ShotSpec, tx: number, contactDepth: number): number {
   const shot = spec.name;
   switch (ctx.tactic[team]) {
     case 'balanced':
       return 0;
     case 'netEarly':
-      return contactDepth > 5.5 && (shot === 'lob' || shot === 'chiquita') ? 0.045 : 0;
+      return contactDepth > 5.5 && (shot === 'lob' || shot === 'chiquita') ? 0.03 : 0;
     case 'lobFirst':
       return shot === 'lob' ? 0.09 : 0;
-    case 'targetOne': {
-      const i = ctx.target[team];
-      if (i < 0) return 0;
-      return ctx.seats[i]!.homeX * tx > 0 && Math.abs(tx) > 1 ? 0.075 : 0;
-    }
+    case 'targetOne':
+      // Not a side of the court but a person: the ball they will have to answer themselves.
+      return reply.who === ctx.target[team] ? 0.03 : 0;
     case 'playMiddle':
-      return Math.abs(tx) < 1.3 ? 0.075 : 0;
+      return Math.abs(tx) < 1.3 ? 0.03 : 0;
     case 'slowDown':
       return shot === 'lob' || shot === 'block' || shot === 'bandeja' || shot === 'chiquita' ? 0.05 : -0.02;
     case 'protectPartner':
-      // Deep and across from the partner, so the reply comes back to the stronger half.
-      return ctx.seats[partnerOf(seat.index)]!.homeX * tx < 0 && Math.abs(ty) > 6.5 ? 0.05 : 0;
+      // This one is about who takes the ball, not about where it goes: see `guard`.
+      return 0;
   }
 }
 
@@ -258,6 +264,7 @@ export function decide(r: Rally, out: Choice, habit: Habit | null = null): Choic
   const team = teamOf(r.hitter);
   out.px = NaN;
   out.py = NaN;
+  out.power = undefined;
   rng.reseed(hash(r.seed, r.strokes, 2));
   if (r.contacts[Kind.Serve]!.ok) return decideServe(r, seat, team, out, habit?.risk);
 
@@ -293,12 +300,15 @@ export function decide(r: Rally, out: Choice, habit: Habit | null = null): Choic
         const tx = targets[i]![0] * facing(team);
         const ty = targets[i]![1] * facing(team);
         estimateIn(c, tx, ty, flightTime(c, spec, base, pace, tx, ty), spread);
-        const own =
+        let own =
           taste +
           noise * 0.45 * rng.tri() +
-          memory.zones[zoneOf(team, tx, lob)]! +
-          execution * tacticBonus(ctx, seat, team, spec, tx, ty, depth);
-        const v = judge(ctx, seat, team, c, spec, k as ContactKind, tx, ty) + own;
+          memory.zones[zoneOf(team, tx, lob)]!;
+        // Even a perfect answer to this ball would not make up for the chance to miss it.
+        if (arc.inChance * BEST_CASE + own <= topValue[TOP - 1]!) continue;
+        const worth = judge(ctx, seat, team, c, spec, k as ContactKind, tx, ty);
+        own += execution * tacticBonus(ctx, team, spec, tx, depth);
+        const v = worth + own;
         if (v <= topValue[TOP - 1]!) continue;
         let at = TOP - 1;
         while (at > 0 && v > topValue[at - 1]!) {

@@ -13,6 +13,17 @@ One line each: what was chosen, and why.
 - **Mistakes in judgement are per shot, moment and target**, not per option: otherwise the shot with the most targets would be overrated.
 - **A style may take a little more or less talent for the same rating**: some profiles fit together better than others, and a rating has to mean the same for everybody.
 - **Out balls can be left alone**: a player with good anticipation lets them go more often, so anticipation is worth something besides speed.
+- **Volleys need less time than groundstrokes, and a half-volley is the hardest ball there is**: that is what makes the net worth holding and a ball at the feet a real weapon.
+- **Whoever is still running when the opponents hit reacts later**: without it, running to the best place was free and the choice of position hardly mattered.
+- **Opponents remember to which side you aim**, and are quicker there and slower on the other side: before this, always playing the suggested ball deep through the middle beat the AI in 78% of matches. Variation is now part of the game, and it is a mechanism on court, not a penalty.
+- **Power is one dial, and safe, normal and bold are points on it**: full power adds about a third to the pace and more than half to the spread, so it is right now and then and foolish as a habit.
+- **Four key points are kept for the super tiebreak, the last two of them for match points**: the published formula used them all up before the end, so most deciding tiebreaks were watched and not played.
+- **A key point without a stroke of mine is given back**: about one in six goes past you, and it should not cost you a decision.
+- **Natural left players claim the middle, natural right players leave it**: two of a kind hesitate or leave a hole, without any bonus or penalty for a side.
+- **Protecting a partner means the stronger player takes the balls that come comfortably**, and it was agreed, so there is less doubt. Covering more court instead was a trap: it won 28% of matches.
+- **Targeting one opponent follows the person, not the side of the court**: the plan keeps working when they switch, and that person's shots are read a little better in return.
+- **Judgement follows the true level when a rating lags behind** (`SimPlayer.level`): a rating follows results and should not cause them.
+- **Bots in the calibration play the key points with the same rules as you**, and somebody who always presses Play on the first suggestion is one of them.
 - **After a serve that clips the net, touching the mesh is a fault, not a let**: that is the official rule.
 
 - **Side, partner, form and mood move attributes by a few points** instead of adding a team bonus: it works through the same rallies as everything else, and each part can be shown.

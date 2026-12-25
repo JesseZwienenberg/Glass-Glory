@@ -1,5 +1,5 @@
 import { HALF_LENGTH, HALF_WIDTH, facing, netHeight } from './court.ts';
-import { HURRY, Kind, type Contact } from './contact.ts';
+import { Kind, rushOf, type Contact } from './contact.ts';
 import { freeFlight, type Launch, type Physics } from './physics.ts';
 import { SHOTS, type Attribute, type Attributes, type Risk, type Shot, type SimPlayer } from './types.ts';
 
@@ -41,33 +41,33 @@ export interface ShotSpec {
 type ShotData = Omit<ShotSpec, 'id' | 'name' | 'family' | 'apex' | 'absorb'> & { apex?: number; absorb?: number };
 
 const DATA: Record<Shot, ShotData> = {
-  serve: { pace: [12.5, 18.5], top: -60, side: 60, margin: 0.32, spread: 0.54, skill: [['serve', 1]], recovery: 0.12, read: 0.7, disguise: 0.1,
+  serve: { pace: [12, 19.5], top: -60, side: 60, margin: 0.32, spread: 0.54, skill: [['serve', 1]], recovery: 0.12, read: 0.7, disguise: 0.1,
     targets: [] },
-  return: { pace: [12, 18], top: 30, side: 0, margin: 0.4, spread: 0.95, skill: [['serve', 0.7], ['ground', 0.3]], recovery: 0.18, read: 1, disguise: 0.1,
+  return: { pace: [12, 18], top: 30, side: 0, margin: 0.4, spread: 0.84, skill: [['serve', 0.7], ['ground', 0.3]], recovery: 0.18, read: 1, disguise: 0.1,
     targets: [[-3.4, 7.2], [3.4, 7.2], [0, 7], [-3.6, 4.6], [3.6, 4.6]] },
-  ground: { pace: [13, 21], top: 60, side: 0, margin: 0.42, spread: 1, skill: [['ground', 1]], recovery: 0.2, read: 1, disguise: 0.15,
+  ground: { pace: [13.5, 20], top: 60, side: 0, margin: 0.42, spread: 1, skill: [['ground', 1]], recovery: 0.2, read: 1, disguise: 0.15,
     targets: [[-3.6, 7.5], [3.6, 7.5], [0, 7.3], [-4, 5], [4, 5]] },
   chiquita: { pace: [9.5, 12.5], top: 50, side: 0, margin: 0.3, spread: 0.8, skill: [['touch', 0.5], ['ground', 0.5]], recovery: 0.14, read: 1.05, disguise: 0.4,
     targets: [[-3, 3.4], [3, 3.4], [0, 3.2]] },
-  lob: { pace: [0, 0], top: 20, side: 0, margin: 1.5, apex: 5.4, spread: 0.76, skill: [['lob', 1]], recovery: 0.16, read: 1, disguise: 0.9, absorb: 0.7,
+  lob: { pace: [0, 0], top: 20, side: 0, margin: 1.5, apex: 5.4, spread: 1.02, skill: [['lob', 1]], recovery: 0.16, read: 1, disguise: 0.9, absorb: 0.85,
     targets: [[-3.2, 8.3], [3.2, 8.3], [0, 8.2], [-2.8, 7.3], [2.8, 7.3]] },
-  bajada: { pace: [16, 25], top: 20, side: 0, margin: 0.34, spread: 1.08, skill: [['ground', 0.5], ['glass', 0.5]], recovery: 0.26, read: 1.05, disguise: 0.2,
+  bajada: { pace: [17, 23.5], top: 20, side: 0, margin: 0.34, spread: 1.08, skill: [['ground', 0.5], ['glass', 0.5]], recovery: 0.26, read: 1.05, disguise: 0.2,
     targets: [[-3.6, 7.4], [3.6, 7.4], [0, 6.8], [-3.8, 4.8], [3.8, 4.8]] },
-  boast: { pace: [0, 0], top: 0, side: 0, margin: 1.2, apex: 4.6, spread: 1.05, skill: [['glass', 1]], recovery: 0.24, read: 0.9, disguise: 0.2,
+  boast: { pace: [0, 0], top: 0, side: 0, margin: 1.2, apex: 5.2, spread: 0.6, skill: [['glass', 1]], recovery: 0.24, read: 0.9, disguise: 0.2,
     targets: [[-2.4, 6.8], [2.4, 6.8], [0, 7]] },
-  volley: { pace: [13.5, 21], top: -50, side: 0, margin: 0.3, spread: 0.84, skill: [['net', 1]], recovery: 0.14, read: 1, disguise: 0.2,
+  volley: { pace: [13.6, 16.2], top: -50, side: 0, margin: 0.3, spread: 0.84, skill: [['net', 1]], recovery: 0.14, read: 1, disguise: 0.2,
     targets: [[-3.8, 8], [3.8, 8], [0, 7.8], [-4.2, 4.6], [4.2, 4.6]] },
   block: { pace: [8.5, 11], top: -25, side: 0, margin: 0.42, spread: 0.78, skill: [['net', 0.75], ['touch', 0.25]], recovery: 0.08, read: 0.95, disguise: 0.2, absorb: 0.35,
     targets: [[-3.2, 7], [3.2, 7], [0, 6.6], [-3.8, 3.6], [3.8, 3.6]] },
-  bandeja: { pace: [13.5, 18], top: -130, side: 40, margin: 0.42, spread: 0.72, skill: [['overhead', 1]], recovery: 0.2, read: 0.95, disguise: 0.3,
+  bandeja: { pace: [14.5, 17], top: -130, side: 40, margin: 0.42, spread: 0.72, skill: [['overhead', 1]], recovery: 0.2, read: 0.95, disguise: 0.3,
     targets: [[-3.8, 8], [3.8, 8], [0, 8], [-4.2, 6.2], [4.2, 6.2]] },
-  vibora: { pace: [16.5, 23], top: -110, side: 190, margin: 0.3, spread: 0.94, skill: [['overhead', 1]], recovery: 0.26, read: 1.05, disguise: 0.4,
+  vibora: { pace: [18, 21], top: -110, side: 190, margin: 0.3, spread: 0.94, skill: [['overhead', 1]], recovery: 0.26, read: 1.05, disguise: 0.4,
     targets: [[-4, 7.6], [4, 7.6], [0, 7.6], [-4.3, 6], [4.3, 6]] },
-  smash: { pace: [21, 34], top: 20, side: 0, margin: 0.28, spread: 1.05, skill: [['smash', 1]], recovery: 0.42, read: 1.05, disguise: 0.3,
+  smash: { pace: [24.5, 30], top: 20, side: 0, margin: 0.28, spread: 1.05, skill: [['smash', 1]], recovery: 0.42, read: 1.05, disguise: 0.3,
     targets: [[-2.8, 5.6], [2.8, 5.6], [0, 5.2], [-3.8, 7], [3.8, 7]] },
-  kick: { pace: [18, 31], top: 300, side: 0, margin: 0.38, spread: 1.15, skill: [['smash', 0.8], ['touch', 0.2]], recovery: 0.42, read: 1.1, disguise: 0.4,
+  kick: { pace: [21, 27], top: 300, side: 0, margin: 0.38, spread: 1.15, skill: [['smash', 0.8], ['touch', 0.2]], recovery: 0.42, read: 1.1, disguise: 0.4,
     targets: [[-3.8, 4.2], [3.8, 4.2], [-3.2, 5.6], [3.2, 5.6]] },
-  drop: { pace: [5.5, 6.5], top: -70, side: 0, margin: 0.24, spread: 0.85, skill: [['touch', 1]], recovery: 0.12, read: 1.3, disguise: 0.6,
+  drop: { pace: [5.5, 6.5], top: -70, side: 0, margin: 0.24, spread: 1.2, skill: [['touch', 1]], recovery: 0.12, read: 1.3, disguise: 0.6,
     targets: [[-3.8, 2.2], [3.8, 2.2], [0, 2.2]] },
 };
 
@@ -95,31 +95,67 @@ export interface RiskSpec {
   spread: number;
 }
 
-/** Bold is faster and lower over the net, and it costs control. */
+/**
+ * How hard somebody swings. More power is faster and lower over the net, and it costs control,
+ * more and more towards full power. For a lob it is height: soft is high and slow, full low and fast.
+ */
 export const RISK_SPECS: Record<Risk, RiskSpec> = {
   safe: { name: 'safe', pace: 0.84, margin: 1.7, apex: 1.18, spread: 0.89 },
   normal: { name: 'normal', pace: 1, margin: 1, apex: 1, spread: 1 },
   bold: { name: 'bold', pace: 1.2, margin: 0.55, apex: 0.8, spread: 1.19 },
 };
 
+/** Where the three presets sit on the dial from -1 (soft) to 1 (full power). */
+export const POWER_OF: Record<Risk, number> = { safe: -0.5, normal: 0, bold: 0.5 };
+
+/** The whole dial, from soft to full in steps of a half. */
+const DIAL: readonly RiskSpec[] = [
+  { name: 'safe', pace: 0.72, margin: 2.2, apex: 1.34, spread: 0.84 },
+  RISK_SPECS.safe,
+  RISK_SPECS.normal,
+  RISK_SPECS.bold,
+  { name: 'bold', pace: 1.34, margin: 0.4, apex: 0.7, spread: 1.6 },
+];
+
+/** The preset closest to a point on the dial. */
+export const riskAt = (power: number): Risk => (power < -0.25 ? 'safe' : power > 0.25 ? 'bold' : 'normal');
+
+/** What a choice does to pace, net clearance and spread. */
+export function swingOf(ch: { risk: Risk; power?: number | undefined }): RiskSpec {
+  if (ch.power === undefined) return RISK_SPECS[ch.risk];
+  const at = 2 * (Math.max(-1, Math.min(1, ch.power)) + 1);
+  const i = Math.min(3, Math.floor(at));
+  const k = at - i;
+  const a = DIAL[i]!;
+  const b = DIAL[i + 1]!;
+  const mix = (x: number, y: number): number => x + (y - x) * k;
+  return {
+    name: riskAt(ch.power),
+    pace: mix(a.pace, b.pace),
+    margin: mix(a.margin, b.margin),
+    apex: mix(a.apex, b.apex),
+    spread: mix(a.spread, b.spread),
+  };
+}
+
 /** Standard deviation of one stroke at skill 50 on a comfortable ball. */
-const SPEED_SIGMA = 0.035;
-const LIFT_SIGMA = 1.36 * DEG;
-const AIM_SIGMA = 2.45 * DEG;
+const SPEED_SIGMA = 0.0296;
+const LIFT_SIGMA = 1.145 * DEG;
+const AIM_SIGMA = 2.07 * DEG;
 const SPIN_SIGMA = 0.12;
 /**
  * How quickly spread shrinks per point of each attribute: the dials for what training is worth.
  * Shots that come up often need less, or groundstrokes would be the only thing worth training.
  */
 const SLOPES: Record<Attribute, number> = {
-  ground: 0.0048,
+  ground: 0.0105,
   net: 0.0025,
   touch: 0.0055,
-  glass: 0.0095,
+  glass: 0.0118,
   lob: 0.0085,
-  overhead: 0.0062,
-  smash: 0.0095,
-  serve: 0.013,
+  overhead: 0.0088,
+  smash: 0.0108,
+  serve: 0.032,
   speed: 0,
   anticipation: 0,
   stamina: 0,
@@ -156,7 +192,7 @@ export function skillsOf(a: Attributes): Skills {
     let gain = 0;
     for (const [attribute, share] of spec.skill) gain += SLOPES[attribute] * share * (a[attribute] - 50);
     out.spread[spec.id] = spec.spread * Math.exp(-gain);
-    out.spin[spec.id] = 0.55 + 0.009 * skill;
+    out.spin[spec.id] = 0.7 + 0.006 * skill;
     out.read[spec.id] = spec.read * (1 + (spec.disguise * (skill - 50)) / 100);
     out.pace[spec.id] = spec.pace[0] + ((spec.pace[1] - spec.pace[0]) * skill) / 100;
   }
@@ -182,20 +218,21 @@ export function gauge(p: SimPlayer, c: Contact): Contact {
   c.rush = 0;
   if (c.kind === Kind.Serve) return c;
   const a = p.attributes;
-  c.rush = Math.exp(-c.slack / HURRY);
+  c.rush = rushOf(c.kind, c.slack);
   let m = 1 + 1.7 * c.rush;
   const over = c.speed - 9;
-  if (over > 0) c.paceTrouble = c.kind === Kind.Volley ? 0.024 * over * (1.2 - 0.004 * a.net) : 0.05 * over * (1.35 - 0.007 * a.ground);
-  if (c.kind === Kind.Glass) m *= 1.62 - 0.0072 * a.glass;
+  if (over > 0) c.paceTrouble = c.kind === Kind.Volley ? 0.018 * over * (1.2 - 0.004 * a.net) : 0.05 * over * (1.35 - 0.007 * a.ground);
+  if (c.kind === Kind.Glass) m *= 1.7 - 0.0088 * a.glass;
   // A ball that is still racing towards the glass is hard to time. Leaving it is a skill too.
   else if (c.kind === Kind.Ground && Math.abs(c.y) > 7.6) m *= 1.22;
   const z = c.z;
   // Overheads get harder with every step back from the net.
   if (c.kind === Kind.Overhead || c.kind === Kind.High) m *= 1 + 0.5 * Math.max(0, 2.35 - z) + 0.07 * Math.max(0, Math.abs(c.y) - 4);
-  else if (z < 0.55) m *= 1 + 0.9 * (0.55 - z);
+  else if (z < 0.55) m *= 1 + 1.3 * (0.55 - z);
   else if (z > 1.55) m *= 1 + 0.3 * (z - 1.55);
+  m *= 1 + 0.6 * c.halfVolley;
   const back = HALF_LENGTH - Math.abs(c.y);
-  if (back < 0.7) c.room = 1 + 0.7 * (0.7 - back);
+  if (back < 0.7) c.room = 1 + 2.6 * (0.7 - back);
   const side = HALF_WIDTH - Math.abs(c.x);
   if (side < 0.4) m *= 1 + 0.5 * (0.4 - side);
   if (!c.forehand) m *= 1 + p.backhandGap;

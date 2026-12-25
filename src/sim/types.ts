@@ -51,6 +51,8 @@ export interface SimPlayer {
   id: string;
   name: string;
   rating: number;
+  /** True strength on the rating scale, for somebody whose rating lags behind. Nobody else sees it. */
+  level?: number;
   attributes: Attributes;
   style: Style;
   side: Side;
