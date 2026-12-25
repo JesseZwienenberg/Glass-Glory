@@ -10,7 +10,7 @@
 import { writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { clampTarget, plainChoice, withSpot } from '../src/match/options.ts';
-import { newField, openSpot, theirReach } from '../src/match/read.ts';
+import { blurOf, lightOf, newField, newLight, theirReach } from '../src/match/read.ts';
 import { botChoice, type Bot } from '../src/sim/bots.ts';
 import { matchChance } from '../src/sim/markov.ts';
 import { Match, autoMatch, type MatchSetup } from '../src/sim/match.ts';
@@ -138,7 +138,8 @@ function toTheLight(r: Rally): Choice {
   const plain = plainChoice(r);
   if (plain.shot === 'serve') return plain;
   const [a, b] = theirReach(r, plain, [newField(), newField()]);
-  const at = openSpot(a, b, facing(teamOf(r.hitter)));
+  // As blurred as this player sees it on the screen.
+  const at = lightOf(a, b, blurOf(r.ctx.seats[r.hitter]!.player.attributes.anticipation), facing(teamOf(r.hitter)), newLight()).spot;
   if (!at) return plain;
   const [tx, ty] = clampTarget(r, plain.shot, at.x, at.y);
   return withSpot(r, { ...plain, tx, ty });

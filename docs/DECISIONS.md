@@ -12,10 +12,14 @@ One line each: what was chosen, and why.
 - **The AI judges a shot by foreseeing the best reply on paper**, with weights fitted on rollouts (`npm run train`): fast enough for whole matches, and it values what really wins points in this engine instead of what we think should.
 - **Mistakes in judgement are per shot, moment and target**, not per option: otherwise the shot with the most targets would be overrated.
 - **A style may take a little more or less talent for the same rating**: some profiles fit together better than others, and a rating has to mean the same for everybody.
+- **That talent differs per level**: hard hitters win too much among beginners and too little among good players (the ex-tennis player the other way around), and an average over all levels hid it.
 - **Out balls can be left alone**: a player with good anticipation lets them go more often, so anticipation is worth something besides speed.
 - **Volleys need less time than groundstrokes, and a half-volley is the hardest ball there is**: that is what makes the net worth holding and a ball at the feet a real weapon.
 - **Whoever is still running when the opponents hit reacts later**: without it, running to the best place was free and the choice of position hardly mattered.
 - **Opponents remember to which side you aim**, and are quicker there and slower on the other side: before this, always playing the suggested ball deep through the middle beat the AI in 78% of matches. Variation is now part of the game, and it is a mechanism on court, not a penalty.
+- **A pair leans towards the hole it leaves**: aiming at the most open floor every time was as good as the best play. Now the obvious ball is expected, and the best one is often somewhere else.
+- **Only the balls of your key points teach the opponents about you**: the points in between are played by the AI, and its habits are not yours.
+- **Everybody covers more court, and everybody sprays a little more**: reading the court alone wins less, thinking keeps its value, and rallies keep their length.
 - **Power is one dial, and safe, normal and bold are points on it**: full power adds about a third to the pace and more than half to the spread, so it is right now and then and foolish as a habit.
 - **Four key points are kept for the super tiebreak, the last two of them for match points**: the published formula used them all up before the end, so most deciding tiebreaks were watched and not played.
 - **A key point without a stroke of mine is given back**: about one in six goes past you, and it should not cost you a decision.
