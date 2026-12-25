@@ -343,7 +343,7 @@ describe('playing together', () => {
   test('holding the net is worth more than defending at the back', () => {
     // The same rallies, seen by who stands where when the ball is hit.
     const count = { net: 0, netWon: 0, back: 0, backWon: 0 };
-    for (let seed = 1; seed <= 1500; seed++) {
+    for (let seed = 1; seed <= 5000; seed++) {
       const r = new Rally(contextAt(4.5, seed % 50)).start(seed, seed % 4, seed % 2 === 0);
       const seen: { team: number; place: 'net' | 'back' }[] = [];
       while (!r.over) {
@@ -359,7 +359,7 @@ describe('playing together', () => {
       }
     }
     expect(count.net).toBeGreaterThan(500);
-    expect(count.netWon / count.net - count.backWon / count.back).toBeGreaterThan(0.02);
+    expect(count.netWon / count.net - count.backWon / count.back).toBeGreaterThan(0.03);
   });
 });
 
