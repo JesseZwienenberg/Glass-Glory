@@ -62,7 +62,7 @@ const lower = (s: string): string => s[0]!.toLowerCase() + s.slice(1);
 const HINTS: [string, string][] = [
   ['aim', 'Drag the yellow target to aim. The bigger it is, the wilder the shot.'],
   ['power', 'Slide the power up for a faster ball. Watch the target grow and their time shrink.'],
-  ['open', 'Green light: that side looks open to you. With more anticipation you see it sharper.'],
+  ['open', 'Green light: that side looks open to you. Train Reading to see it sharper.'],
   ['run', 'The orange line is where you run after the shot. Drag its end to change it. Red floor is then open to them.'],
   ['angle', 'The buttons on the right change where you look from, such as just behind your head.'],
 ];
