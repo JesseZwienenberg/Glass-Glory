@@ -4,7 +4,7 @@
 | --- | --- |
 | GitHub Pages workflow and front page | done |
 | 1. Rally engine | done and balanced: `docs/ENGINE.md` says how it works, `docs/BALANCE.md` how it measures |
-| 2. One complete match | playable from the first ball to the analysis; worst problems of the first test fixed, waits for the second test and the engine's balance |
+| 2. One complete match | playable from the first ball to the analysis; four rounds of testing done and their problems fixed; margins of the analysis checked with the final balance; waits for the final verdict of the test |
 | 3. Team simulation | logic done (`docs/TEAM.md`), final calibration waits for the engine's balance; playable on screen: line-up, bench, day report |
 | 4. Career | logic of the season and the tournaments done (`docs/CAREER.md`): calendar, league, training, conditions, offers, knock-out weekends, bot; 90 events, six rivals and The Mirror (`docs/STORY.md`). Playable on screen from the first week to the next competition (`docs/ARCHITECTURE.md`, "The career on screen"); waits for a test by somebody else. Signatures follow |
 | Puzzles | playable (`docs/PUZZLES.md`): one a day, more around your level, your own mistakes; a first set of 60, the full year follows with the engine's final balance; waits for a test by somebody else |
@@ -13,7 +13,6 @@
 ## Known to be weak
 
 - The time of an AI match has only been measured on a computer (about 45 ms on one busy core). The target of 150 ms on a phone is an estimate until somebody measures it on one.
-- The analysis calls a choice a mistake from fixed margins (`LOSS` in `src/match/review.ts`). Look at them again when the balance is final.
 - The frame rate on a real phone has not been measured. The game steps down by itself below 46 frames per second.
 - Signatures are not mentioned on any screen until they exist.
 - Offline play, installing, updates and saving to a file work (`docs/ARCHITECTURE.md`). The interface for real players is ready but has no screen yet. Installing has not been tried on a real phone.

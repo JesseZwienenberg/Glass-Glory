@@ -19,7 +19,8 @@ export type Label = (typeof LABELS)[number];
 
 /**
  * Chance to win the point that a choice gave away, from which a label starts. The default choice
- * gives away 0.2 on average and a strong bot 0.1, because the best choice is hard to find.
+ * and the AI give away 0.12 on average and a strong bot 0.06: of their shots after the serve, 23%,
+ * 23% and 5% are a mistake or a blunder.
  * `brilliant` is what a best choice has to win over the plain one.
  */
 export const LOSS = { best: 0.04, inaccuracy: 0.1, mistake: 0.2, blunder: 0.33, brilliant: 0.2 } as const;
@@ -273,10 +274,13 @@ export function advise(setup: MatchSetup, me: number, log: PointLog, plan: Revie
 /** My decisions in a key point, as step numbers. */
 export const mySteps = (log: PointLog, me: number): number[] => log.steps.flatMap((s, i) => (s.hitter === me ? [i] : []));
 
-/** 0 to 100: how close my choices were to the best ones. Uncertain differences count for little. */
+/**
+ * 0 to 100: how close my choices were to the best ones. Uncertain differences count for little.
+ * Always pressing Play gives 73, a strong bot 87.
+ */
 export function accuracy(all: readonly Judgement[]): number {
   if (!all.length) return 100;
-  const one = (j: Judgement): number => Math.exp(-3.5 * Math.max(0, j.loss - j.se));
+  const one = (j: Judgement): number => Math.exp(-4.5 * Math.max(0, j.loss - j.se));
   return Math.round((100 * all.reduce((s, j) => s + one(j), 0)) / all.length);
 }
 
