@@ -83,6 +83,9 @@ export interface Rig {
   middle: number;
 }
 
+/** While the rally runs a thumb rests at the bottom of the screen, as a share of its height. Nobody should have to run underneath it. */
+const THUMB = 0.3;
+
 /** From steep to low: a short, wide screen gets a lower camera, so the court still fills it. */
 const STEEP = 54;
 const LOW = 40;
@@ -100,11 +103,11 @@ export function rigFor(w: number, h: number, head: number, foot: number): Rig {
   const e = widest(aspect, whole, side);
   const flat = { x: 5.2, z0: -10, z1: 10 };
   const make = (turn: number): Shots => ({
-    live: fit(aspect, 40, 38, { x: 4.6, z0: -10, z1: 8.6, top: 2.5 }, { top: 0.2, bottom: 0.12, side: 0 }, turn),
+    live: fit(aspect, 42, 38, { x: 4.6, z0: -10, z1: 8.6, top: 2.5 }, { top: 0.12, bottom: THUMB, side: 0 }, turn),
     // From the side the court needs more room: its corners may just touch the edge.
     decide: fit(aspect, e, 38, whole, { ...side, side: side.side * (1 - 2 * Math.abs(turn)) }, turn),
     top: fit(aspect, 89.4, 14, flat, { ...free, side: 0.03 }, turn),
-    flat: fit(aspect, 89.4, 14, flat, { top: 0.16, bottom: 0.1, side: 0.03 }, turn),
+    flat: fit(aspect, 89.4, 14, flat, { top: 0.12, bottom: THUMB - 0.05, side: 0.03 }, turn),
   });
   let last = { turn: 0, shots: make(0) };
   return {
@@ -209,9 +212,10 @@ const LOB_BACK = 3.7;
 /** When a lob goes over my head, both low views step back until the place to hit it from lies between me and the camera. */
 export function lobAt(rig: Rig, me: { x: number; z: number }, stand: { x: number; z: number }, turn: number): Shot {
   // Far apart, both of them get half of the picture.
-  const mine = 0.2 + 0.3 * smooth((Math.abs(stand.x - me.x) - 1) / 1.5);
+  const apart = Math.abs(stand.x - me.x);
+  const mine = 0.2 + 0.3 * smooth((apart - 1) / 1.5);
   const x = stand.x * (1 - mine) + me.x * mine;
-  const pos = new THREE.Vector3(x, LOB, stand.z + LOB_BACK);
+  const pos = new THREE.Vector3(x, LOB, stand.z + LOB_BACK + Math.max(0, apart - 2));
   const shot = turned(towards(rig, pos, new THREE.Vector3(x * 0.3, 0, -4), RALLY), stand.x, stand.z, turn);
   shot.fov = Math.min(92, shot.fov + 10);
   return shot;

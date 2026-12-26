@@ -81,6 +81,9 @@ export const STYLE_TEXT: Record<Style, { name: string; line: string }> = {
   magician: { name: 'The magician', line: 'Soft hands, short breath, and fond of showing off.' },
 };
 
+/** The buttons to let the ball go by, by the moment that it is hit at instead. */
+export const LATER_TEXT: Record<'air' | 'bounce' | 'glass', string> = { air: '', bounce: 'Let it bounce', glass: 'Wait for the glass' };
+
 export const TACTIC_TEXT: Record<Tactic, { name: string; line: string }> = {
   balanced: { name: 'Play it as it comes', line: 'No plan is also a plan.' },
   netEarly: { name: 'Take the net early', line: 'Lobs and chiquitas to get forward at once.' },

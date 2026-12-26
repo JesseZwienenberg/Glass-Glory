@@ -211,6 +211,7 @@ One line each: what was chosen, and why.
 - **A yellow circle shows where to stand under a lob, with a ring that closes in** (Jesse's idea): one metre wide, because anywhere inside it an overhead is just as good. Only for balls that come to me, so it always means "here, now".
 - **Under a lob the overhead is ready, and not the volley**: whoever ran back to the circle came for that. It wins as often as before.
 - **All four views stay on screen during the rally, and the two near ones follow me** (Jesse asked where they had gone): for a lob over my head they step back until the circle is in the picture, because a place behind your back cannot be run to.
+- **The court leaves the bottom third of the screen free while the rally runs**: that is where a thumb rests, and nobody should run underneath it. What it costs is a strip of audience.
 - **A thumb that was running cannot press a button that has only just come up**: for 0.35 seconds, or a shot gets played that nobody chose.
 - **Every stop has a sensible shot selected and the same big button to go on**, so a ball that doesn't matter costs one tap.
 - **The shot that is ready never carries a warning when there is another way**: it used to be a gift to their volley in one ball out of five and three returns out of four. It wins as often as before (46 in 100, against 49 for the AI and 57 for the best shot), so it is a safe way to go on and not the answer. A puzzle that it solves is still dropped.

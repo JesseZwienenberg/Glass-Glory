@@ -21,13 +21,51 @@ export const rising = (): void => {
 };
 export const unseen = (at: number, since: number): boolean => at - since < RISING;
 
+/** Pixels that a finger may slip while it presses a button. */
+const SLIP = 24;
+
+/**
+ * A browser only makes a click for a finger that is alone on the screen. A thumb that is still steering should not keep the other one
+ * from pressing a button, so with two of them we make the click ourselves.
+ */
+function manyFingers(): void {
+  const down = new Map<number, { on: HTMLElement | null; x: number; y: number; alone: boolean }>();
+  addEventListener('pointerdown', (e) => {
+    if (e.pointerType !== 'touch') return;
+    if (e.isPrimary) down.clear();
+    for (const p of down.values()) p.alone = false;
+    const on = e.target instanceof Element ? e.target.closest<HTMLElement>('button, a, label') : null;
+    down.set(e.pointerId, { on, x: e.clientX, y: e.clientY, alone: down.size === 0 });
+  }, { capture: true });
+  addEventListener('pointerup', (e) => {
+    const p = down.get(e.pointerId);
+    down.delete(e.pointerId);
+    if (!p?.on || p.alone || p.on.matches(':disabled') || Math.hypot(e.clientX - p.x, e.clientY - p.y) > SLIP) return;
+    p.on.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, composed: true, detail: 1, view: window, clientX: e.clientX, clientY: e.clientY }));
+    made = { on: p.on, at: performance.now() };
+  }, { capture: true });
+  addEventListener('pointercancel', (e) => down.delete(e.pointerId), { capture: true });
+}
+/** The last click that we made. */
+let made: { on: HTMLElement; at: number } | null = null;
+/** The browser made one after all. */
+const twice = (e: MouseEvent): boolean => e.isTrusted && made !== null && e.timeStamp - made.at < 80 && made.on.contains(e.target as Node);
+
+let last: Tap | null = null;
+let echo = false;
+/** Whether the finger that came down last was the second half of a double tap on a button that has gone since. */
+export const echoed = (): boolean => echo;
+
 export function guardTaps(): void {
-  let last: Tap | null = null;
+  manyFingers();
+  addEventListener('pointerdown', (e) => {
+    echo = strayed(last, { at: e.timeStamp, x: e.clientX, y: e.clientY, on: e.target instanceof Element ? e.target.closest('button, a, label, input') ?? e.target : null });
+  }, { capture: true });
   addEventListener('click', (e) => {
     // Keys and screen readers have no place on the screen, and choose what they press.
     if (e.detail === 0 || !(e.target instanceof Element)) return;
     const now: Tap = { at: e.timeStamp, x: e.clientX, y: e.clientY, on: e.target.closest('button, a, label, input') ?? e.target };
-    if (strayed(last, now) || (unseen(now.at, risen) && e.target.closest('.panel'))) {
+    if (twice(e) || strayed(last, now) || (unseen(now.at, risen) && e.target.closest('.panel'))) {
       e.stopPropagation();
       e.preventDefault();
     } else last = now;

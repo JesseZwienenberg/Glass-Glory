@@ -3,11 +3,10 @@ import * as THREE from 'three';
 import { Kind } from '../sim/contact.ts';
 import { teamOf } from '../sim/court.ts';
 import { place, strokeAt, type Film } from '../match/film.ts';
-import type { Trick } from '../match/tricks.ts';
 import { buildFigure, type Figure, type Look, type Proportions } from './figure.ts';
 import type { Entry } from './hall.ts';
 import { Puppet, poseFigure, stanceFor, swingOf, type Cue, type Swing } from './motion.ts';
-import { clamp, smooth, toScene, type P3 } from './space.ts';
+import { clamp, smooth, toScene, type P2, type P3 } from './space.ts';
 
 const PROPORTIONS: Proportions = { leg: 1.02, torso: 1, head: 1.14, limb: 1.1, shoulder: 1.05, hand: 1.15, foot: 1.12, racket: 1.22, sides: 8, faceted: true };
 
@@ -17,8 +16,8 @@ interface Actor {
   cue: Cue;
   entry: Entry;
   /** Where the film had this player at the last step, and how far they still are from where it has them now. */
-  was: { x: number; y: number };
-  shift: { x: number; y: number };
+  was: P2;
+  shift: P2;
 }
 
 const spot = { x: 0, y: 0, vx: 0, vy: 0 };
@@ -41,7 +40,7 @@ export class Troupe {
         puppet: new Puppet(seat, left[seat] ?? false),
         cue: { t: 0, x: 0, z: 0, vx: 0, vz: 0, swings: [], splits: [], mood: 0, endAt: Infinity, ball: { x: 0, y: 1, z: 0 }, relaxed: false },
         entry: enter(figure),
-        was: { x: 0, y: 0 }, shift: { x: 0, y: 0 },
+        was: { x: 0, z: 0 }, shift: { x: 0, z: 0 },
       });
     });
     this.film = null;
@@ -67,39 +66,25 @@ export class Troupe {
     this.film = film;
     this.t = t;
     const near = strokesNear(film, t);
+    const early = cut ? near : strokesNear(film, before);
     this.actors.forEach((a, seat) => {
       const c = a.cue;
       const { left } = a.puppet;
       const { was, shift } = a;
-      if (cut) shift.x = shift.y = 0;
+      const swings = swingsOf(near, seat);
+      if (cut) shift.x = shift.z = 0;
       else {
-        // While I run, the others may decide something else for the moment we are in. Nobody jumps because of that.
-        const now = place(film, seat, before, spot);
+        // While I run, the film may change for the moment we are in. Nobody jumps because of that.
+        const now = standing(film, seat, left, swingsOf(early, seat), before);
         const still = Math.exp(-CATCH_UP * dt);
         shift.x = (shift.x + was.x - now.x) * still;
-        shift.y = (shift.y + was.y - now.y) * still;
+        shift.z = (shift.z + was.z - now.z) * still;
       }
-      place(film, seat, t, spot);
-      was.x = spot.x;
-      was.y = spot.y;
-      const p = toScene(spot.x + shift.x, spot.y + shift.y);
-      const swings: Swing[] = [];
-      for (const s of near) {
-        if (s.hitter !== seat) continue;
-        const swing: Swing = { t: s.at, kind: s.kind, at: s.ball, trick: s.trick, goes: s.goes };
-        swings.push(swing);
-        // The engine keeps the body near the ball; the swing decides on which side of it.
-        const u = t - s.at;
-        const w = s.serve && u < 0 ? 1 : u < 0 ? smooth((u + 0.6) / 0.52) : 1 - smooth(u / 0.7);
-        if (w <= 0) continue;
-        const to = stanceFor(seat, left, swing);
-        place(film, seat, s.at, spot);
-        const dx = to.x - spot.x - shift.x;
-        const dz = to.z + spot.y + shift.y;
-        const k = w * Math.min(1, 0.95 / Math.max(0.01, Math.hypot(dx, dz)));
-        p.x += dx * k;
-        p.z += dz * k;
-      }
+      const p = standing(film, seat, left, swings, t);
+      was.x = p.x;
+      was.z = p.z;
+      p.x += shift.x;
+      p.z += shift.z;
       const x = clamp(p.x, -4.75, 4.75);
       const z = Math.sign(p.z) * clamp(Math.abs(p.z), 0.35, 9.72);
       if (cut) {
@@ -115,7 +100,7 @@ export class Troupe {
       c.z = z;
       c.t = t;
       c.swings = swings;
-      c.splits = near.filter((s) => teamOf(s.hitter) !== teamOf(seat)).map((s) => s.at);
+      c.splits = near.filter((s) => teamOf(s.hitter) !== teamOf(seat)).map((s) => s.t);
       c.mood = film.over ? (film.over.winner === teamOf(seat) ? 1 : -1) : 0;
       c.endAt = film.over ? film.over.at + 0.35 : Infinity;
       c.ball = ball;
@@ -157,14 +142,30 @@ export class Troupe {
   }
 }
 
-interface Near {
+interface Near extends Swing {
   hitter: number;
-  at: number;
-  kind: Swing['kind'];
-  ball: P3;
   serve: boolean;
-  trick: Trick | null;
-  goes: number;
+}
+
+const swingsOf = (near: readonly Near[], seat: number): Near[] => near.filter((s) => s.hitter === seat);
+
+/** Where somebody stands on the floor. The engine keeps the body near the ball; the swing decides on which side of it. */
+function standing(film: Film, seat: number, left: boolean, swings: readonly Near[], t: number): P2 {
+  place(film, seat, t, spot);
+  const p = toScene(spot.x, spot.y);
+  for (const s of swings) {
+    const u = t - s.t;
+    const w = s.serve && u < 0 ? 1 : u < 0 ? smooth((u + 0.6) / 0.52) : 1 - smooth(u / 0.7);
+    if (w <= 0) continue;
+    const to = stanceFor(seat, left, s);
+    place(film, seat, s.t, spot);
+    const dx = to.x - spot.x;
+    const dz = to.z + spot.y;
+    const k = w * Math.min(1, 0.95 / Math.max(0.01, Math.hypot(dx, dz)));
+    p.x += dx * k;
+    p.z += dz * k;
+  }
+  return p;
 }
 
 /** Strokes around this moment, including the one that is still to be decided. */
@@ -177,7 +178,7 @@ function strokesNear(film: Film, t: number): Near[] {
     const c = s.contact;
     const down = s.path.marks[0];
     out.push({
-      hitter: s.hitter, at: s.at, kind: swingOf(s.shot, c, s.trick), ball: toScene(c.x, c.y, c.z), serve: s.shot === 'serve',
+      hitter: s.hitter, t: s.at, kind: swingOf(s.shot, c, s.trick), at: toScene(c.x, c.y, c.z), serve: s.shot === 'serve',
       trick: s.trick, goes: down && down.x < c.x ? -1 : 1,
     });
   }
@@ -188,7 +189,7 @@ function strokesNear(film: Film, t: number): Near[] {
     const serve = c.kind === Kind.Serve;
     const at = serve ? t + 9 : (last?.at ?? 0) + c.t;
     const kind = serve ? 'serve' : c.kind === Kind.Overhead || c.kind === Kind.High ? 'bandeja' : swingOf(c.kind === Kind.Volley ? 'volley' : 'ground', c);
-    out.push({ hitter: p.hitter, at, kind, ball: toScene(c.x, c.y, c.z), serve, trick: null, goes: 1 });
+    out.push({ hitter: p.hitter, t: at, kind, at: toScene(c.x, c.y, c.z), serve, trick: null, goes: 1 });
   }
   return out;
 }

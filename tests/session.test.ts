@@ -139,6 +139,13 @@ function restless(seed: number): Drive {
   };
 }
 
+/** Somebody who wants the ball of their partner. */
+const chase: Drive = (s) => {
+  if (s.taker !== s.mate || s.film!.strokes.at(-1)!.at === s.since) return null;
+  const { x, y } = s.film!.strokes.at(-1)!.contact;
+  return [x + 0.3, y - 0.2];
+};
+
 describe('running along', () => {
   test('time stands still once for every ball I hit, and never for anything else', () => {
     let stops = 0;
@@ -245,12 +252,37 @@ describe('running along', () => {
     expect(saved).toBeGreaterThan(3);
   });
 
+  test('what was on screen a moment ago does not change, whoever gets the ball', () => {
+    let furthest = 0;
+    let claims = 0;
+    for (const seed of [8, 9, 10]) for (const wild of [false, true]) {
+      const s = new Session(newSave(setupFor(seed), 0));
+      const drive = wild ? restless(seed) : chase;
+      for (;;) {
+        s.skip();
+        if (s.over) break;
+        s.begin();
+        let last: { t: number; at: { x: number; y: number }[] } | null = null;
+        const where = (t: number) => [0, 1, 2, 3].map((i) => ({ ...place(s.film!, i, t, spot) }));
+        const same = (): void => {
+          if (last) where(last.t).forEach((p, i) => (furthest = Math.max(furthest, Math.hypot(p.x - last!.at[i]!.x, p.y - last!.at[i]!.y))));
+        };
+        live(s, drive, (x) => {
+          same();
+          if (x.claimed) claims++;
+          return true;
+        }, (t) => {
+          same();
+          last = { t, at: where(t) };
+        });
+        s.finish();
+      }
+    }
+    expect(claims).toBeGreaterThan(2);
+    expect(furthest).toBeLessThan(0.1);
+  });
+
   test('running to the ball of my partner lets me hit it, or leave it to them after all', () => {
-    const chase = (s: Session): [number, number] | null => {
-      if (s.taker !== s.mate || s.film!.strokes.at(-1)!.at === s.since) return null;
-      const { x, y } = s.film!.strokes.at(-1)!.contact;
-      return [x + 0.3, y - 0.2];
-    };
     for (const leaves of [false, true]) {
       let offers = 0;
       let last = '';

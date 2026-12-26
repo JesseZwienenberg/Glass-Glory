@@ -11,11 +11,11 @@ import type { Choice } from '../sim/rally.ts';
 import { addPoint, cloneScore, currentServer, type Score } from '../sim/score.ts';
 import type { Shot } from '../sim/types.ts';
 import { shotLine } from '../content/help.ts';
-import { SHOT_TEXT, TRAIT_TEXT } from '../data/shots.ts';
+import { LATER_TEXT, SHOT_TEXT, TRAIT_TEXT } from '../data/shots.ts';
 import { place, riseOf, trace, type Film, type Rise } from '../match/film.ts';
 import { coachLine, describe } from '../match/explain.ts';
 import { Helm } from '../match/helm.ts';
-import { asPlayedNow, clampTarget, plainChoice, plainTarget, powerOf, spinOf, wayFor, waysOf, withPower, withSpin, type Way, type When } from '../match/options.ts';
+import { asPlayedNow, clampTarget, plainChoice, plainTarget, powerOf, spinOf, wayFor, waysOf, withPower, withSpin, type Chance, type Way, type When } from '../match/options.ts';
 import { under } from '../match/overhead.ts';
 import { blurFor, dangerOf, lightOf, newField, newLight, remark, startChoice, takenBy, theirReach, traitsOf, type Take } from '../match/read.ts';
 import { ELSEWHERE, STANDS_OUT, STOPS, lessonFor, type Extra, type Lesson as Teaching, type Spot, type Stop } from '../match/lessons.ts';
@@ -29,7 +29,7 @@ import type { Director, Live, Tag, View } from '../view/director.ts';
 import type { Stand } from '../view/guide.ts';
 import { lab } from './lab.ts';
 import { TEMPOS, buzz, early, firstTime, settings } from './settings.ts';
-import { rising } from './taps.ts';
+import { echoed, rising } from './taps.ts';
 
 /** The rally runs while it is `live`. Time only stands still for my `shot`, and to `tell` something new once. */
 export type Phase = 'wait' | 'montage' | 'stakes' | 'live' | 'tell' | 'shot' | 'ending';
@@ -186,7 +186,10 @@ export class Play {
     director.on.end = () => this.goOn();
     director.on.drag = (x, y, done) => this.drag(x, y, done);
     // A puzzle starts from where I stand.
-    director.on.steer = quiz ? undefined : (how) => this.helm.set(how);
+    director.on.steer = quiz ? undefined : (how) => {
+      // The second half of a double tap on "Play" is not a place to run to.
+      if (how.kind !== 'to' || !echoed()) this.helm.set(how);
+    };
     director.me = session.me;
     this.helm = new Helm(session.me);
     this.ease();
@@ -477,7 +480,19 @@ export class Play {
   private lessonHint(): Hint | null {
     const { lesson } = this;
     if (!lesson) return null;
-    return { text: `${lesson.fine ? 'What you played' : 'The better choice'}: ${lower(describe(lesson.better, teamOf(this.session.me), this.names))}. Play it, or try your own.` };
+    const { better, fine } = lesson;
+    const wait = this.waitFor(better.contact);
+    const what = `${fine ? 'What you played' : 'The better choice'}: ${lower(describe(better, teamOf(this.session.me), this.names))}.`;
+    return { text: wait ? `${wait} first. ${what}` : `${what} Play it, or try your own.` };
+  }
+
+  /** What to do first for a way to take the ball that only comes later, or null when it is there now. */
+  private waitFor(contact: ContactKind): string | null {
+    if (contact === Kind.Serve) return null;
+    const [now, ...rest] = this.session.chances();
+    const has = (c: Chance | undefined): boolean => c !== undefined && c.ways.some((w) => w.kind === contact);
+    const later = has(now) ? undefined : rest.find(has);
+    return later ? LATER_TEXT[later.when] : null;
   }
 
   /** I can hit the ball: what do I play? */
@@ -716,7 +731,8 @@ export class Play {
     this.coach.value = 'used';
     if (!advice || this.stopped || this.phase.value !== 'shot' || this.decision.peek()!.ways !== asked) return;
     this.advice = advice;
-    this.caption.value = coachLine(advice, this.names, asSeen(s.rally!).ctx);
+    const wait = this.waitFor(advice.choice.contact);
+    this.caption.value = `${wait ? `${wait}. ` : ''}${coachLine(advice, this.names, asSeen(s.rally!).ctx)}`;
     this.decision.value = { ...this.decision.peek()!, advice };
     this.consider(this.decision.peek()!.choice);
   }

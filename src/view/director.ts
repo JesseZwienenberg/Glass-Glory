@@ -382,6 +382,8 @@ export class Director {
     };
     // Seen from eye height a pixel up is metres away, so there the finger sets the pace.
     let pressed = { x: 0, y: 0 };
+    /** The finger that aims or turns the camera. It may be the second one, when a thumb is still steering. */
+    let finger = -1;
     const fromEyes = (e: PointerEvent, from: { x: number; y: number }): { x: number; y: number } => {
       const { elements: m } = this.camera.matrixWorld;
       const flat = Math.hypot(m[8]!, m[10]!);
@@ -408,6 +410,7 @@ export class Director {
     let grab: { target: boolean; tap: Spot | null; from: Spot; at: Spot; now: Spot; moved: boolean; turn: number } | null = null;
     let swipe: { x: number; pan: number } | null = null;
     const letGo = (): void => {
+      finger = -1;
       grab = null;
       swipe = null;
       this.dragging = this.turning = false;
@@ -442,12 +445,21 @@ export class Director {
       return true;
     };
     canvas.addEventListener('pointerdown', (e) => {
+      // The first finger on the screen: whatever we still think is there has gone without telling.
+      if (e.isPrimary) {
+        letGo();
+        if (this.stick) {
+          this.stick = null;
+          this.on.steer?.({ kind: 'off' });
+        }
+      }
       if (this.mode === 'film' && !this.frozen && this.on.steer && !this.stick) {
         canvas.setPointerCapture(e.pointerId);
         this.stick = { id: e.pointerId, x: e.offsetX, y: e.offsetY, dx: 0, dy: 0, since: this.clock, moved: false, held: false };
         return;
       }
-      if (!e.isPrimary) return;
+      if (finger >= 0) return;
+      finger = e.pointerId;
       canvas.setPointerCapture(e.pointerId);
       pressed = { x: e.clientX, y: e.clientY };
       if (this.mode === 'parade') {
@@ -461,7 +473,7 @@ export class Director {
       grab = { target, tap: l?.ellipse && p && (p.y > 0 || this.close) ? p : null, from, at: p ?? from, now: from, moved: false, turn: this.turns[this.shown] };
     });
     canvas.addEventListener('pointermove', (e) => {
-      if (steering(e) || !e.isPrimary) return;
+      if (steering(e) || e.pointerId !== finger) return;
       if (swipe) this.pan = clamp(swipe.pan - (e.clientX - swipe.x) * 0.012, -2.4, 2.4);
       if (!grab) return;
       this.touched = performance.now();
@@ -496,7 +508,7 @@ export class Director {
       return true;
     };
     canvas.addEventListener('pointerup', (e) => {
-      if (lift(e, true) || !e.isPrimary) return;
+      if (lift(e, true) || e.pointerId !== finger) return;
       if (grab && this.frozen) {
         if (!grab.moved) {
           if (grab.tap) this.on.drag?.(grab.tap.x, grab.tap.y, true);
@@ -505,7 +517,7 @@ export class Director {
       letGo();
     });
     canvas.addEventListener('pointercancel', (e) => {
-      if (!lift(e, false)) letGo();
+      if (!lift(e, false) && e.pointerId === finger) letGo();
     });
   }
 
@@ -809,12 +821,18 @@ export class Director {
     const stand = this.marks?.stand;
     if (stand && -stand.y > me.z - BEHIND_ME) return lobAt(this.rig, me, { x: stand.x, z: -stand.y }, this.turns[this.view]);
     const shot = eyes ? eyesAt(this.rig, me.x, me.z, false, this.turns.eyes) : headAt(this.rig, me.x, me.z, false, this.turns.head);
+    const most = eyes ? 24 : 16;
+    if (stand) {
+      // The ball is high in the air by now, and the place to run to is what I need to see.
+      lookAside(this.rig, shot, { x: stand.x, z: -stand.y }, 2 * most);
+      return shot;
+    }
     // A ball that comes off the glass behind me stays in the picture, and so does one that goes up, as long as I also see the floor ahead.
     const back = over ? 0 : Math.max(0, ball.z + (eyes ? 0.9 : 1.3) - shot.pos.z);
     shot.pos.z += back;
     shot.look.z += back;
     lookUp(shot, ball, eyes ? 34 : 42);
-    if (!over) lookAside(this.rig, shot, ball, eyes ? 24 : 16, eyes ? null : me);
+    if (!over) lookAside(this.rig, shot, ball, most, eyes ? null : me);
     return shot;
   }
 

@@ -50,9 +50,16 @@ export interface Stroke {
   /** Where the hitter was when time froze, if it did: the run continues from there. */
   thaw: Thaw | null;
   /** Who changed their mind while this ball was on its way: from `body.since` on they go somewhere else. */
-  turns: { seat: number; body: Body }[];
+  turns: Turn[];
   /** How the hitter shows off with it, or null for an ordinary stroke. */
   trick: Trick | null;
+}
+
+interface Turn {
+  seat: number;
+  body: Body;
+  /** Until then they were running for the ball, and not to where they were going after the last one. */
+  ran?: true;
 }
 
 interface Thaw {
@@ -198,7 +205,7 @@ export function steer(film: Film | null, r: Rally, seat: number, at: number, x: 
 export function claim(film: Film | null, r: Rally, seat: number, at: number, from: Spot): void {
   const mate = r.hitter;
   r.claim(seat, at, from);
-  film?.strokes.at(-1)!.turns.push({ seat: mate, body: copyBody(r.bodies[mate]!) });
+  film?.strokes.at(-1)!.turns.push({ seat: mate, body: copyBody(r.bodies[mate]!), ran: true });
 }
 
 /** Sends a player somewhere in the film only: when the engine doesn't care any more, or goes by the way to the ball. */
@@ -419,7 +426,13 @@ function approach(b: Body, legs: Legs, c: Contact, stand: Body | null, thaw: Tha
   const left = Math.max(0.02, c.t - from);
   // With time to spare they stroll a little, but are always early.
   const run = Math.min(left, need * 1.05 + 0.25 * Math.max(0, left - need));
-  const s = (t - from) / run;
+  // A late player is still moving at contact; an early one has stopped.
+  return curve(start, goal, run >= left - 0.05 ? 1 : 0, t - from, run, out);
+}
+
+/** The smooth way from one place to another in `run` seconds, starting with the speed of the first and ending with a share of that of the second. */
+function curve(start: Spot, goal: Spot, late: number, t: number, run: number, out: Spot): Spot {
+  const s = t / run;
   if (s >= 1) {
     out.x = goal.x;
     out.y = goal.y;
@@ -436,8 +449,6 @@ function approach(b: Body, legs: Legs, c: Contact, stand: Body | null, thaw: Tha
   const d00 = (6 * s2 - 6 * s) / run;
   const d10 = 3 * s2 - 4 * s + 1;
   const d11 = 3 * s2 - 2 * s;
-  // A late player is still moving at contact; an early one has stopped.
-  const late = run >= left - 0.05 ? 1 : 0;
   const gx = goal.vx * late;
   const gy = goal.vy * late;
   out.x = h00 * start.x + h10 * run * start.vx + h01 * goal.x + h11 * run * gx;
@@ -466,7 +477,7 @@ export function place(film: Film, who: number, t: number, out: Spot): Spot {
   for (const q of s.turns) {
     if (q.seat !== who) continue;
     // Until they turn they go where they were going.
-    if (t - s.at < q.body.since) return bodyAt(b, legs, t - s.at, out);
+    if (t - s.at < q.body.since) return q.ran ? curve(b, q.body, 1, t - s.at - b.since, q.body.since - b.since, out) : bodyAt(b, legs, t - s.at, out);
     b = q.body;
   }
   if (next) {
