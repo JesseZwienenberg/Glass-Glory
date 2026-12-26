@@ -1,7 +1,7 @@
 /** The right stick: the camera swings around me. */
 import * as THREE from 'three';
 import { describe, expect, test } from 'vitest';
-import { eyesAt, headAt, lookRound, rigFor, type Shot } from '../src/view/camera.ts';
+import { acrossOf, eyesAt, headAt, lookRound, rigFor, type Shot } from '../src/view/camera.ts';
 
 const rig = rigFor(412, 840, 90, 240);
 const me = { x: 1.5, z: 6 };
@@ -55,6 +55,19 @@ describe('the right stick', () => {
     lookRound(down, 'above', me, 0, -1);
     expect(up.pos.y).toBeLessThan(shots().above.pos.y * 0.9);
     expect(down.pos.distanceTo(shots().above.pos)).toBeLessThan(0.01);
+  });
+
+  test('has a right hand side of its own in every view, which is always the same from above', () => {
+    for (const view of ['behind', 'head', 'above', 'eyes'] as const) {
+      const right = acrossOf(shots()[view], view, new THREE.Vector3());
+      expect(right.length()).toBeCloseTo(1);
+      expect(right.y).toBe(0);
+      expect(right.x).toBeGreaterThan(0.9);
+    }
+    // Leaning over the side line is no other way to look.
+    const side = shots().above;
+    lookRound(side, 'above', me, 1, 0);
+    expect(acrossOf(side, 'above', new THREE.Vector3()).x).toBe(1);
   });
 
   test('that is let go changes nothing', () => {

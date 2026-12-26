@@ -187,10 +187,16 @@ function turned(shot: Shot, x: number, z: number, turn: number): Shot {
 /** How far the right stick turns each view, in degrees: sideways, up and down. Around me, except through my own eyes: then I turn my head. */
 const LOOK: Record<View, { side: number; up: number; down: number }> = {
   behind: { side: 55, up: 24, down: 22 },
-  head: { side: 150, up: 30, down: 34 },
+  head: { side: 130, up: 30, down: 34 },
   above: { side: 34, up: 46, down: 0 },
-  eyes: { side: 140, up: 36, down: 34 },
+  eyes: { side: 130, up: 36, down: 34 },
 };
+/** Which way is to the right on the floor for somebody who looks at it like this. From above that is always the same. */
+export function acrossOf({ pos, look }: Shot, view: View, out: THREE.Vector3): THREE.Vector3 {
+  if (view === 'above') return out.set(1, 0, 0);
+  return out.set(pos.z - look.z, 0, look.x - pos.x).normalize();
+}
+
 /** Nobody films from below the floor. */
 const LOWEST = 0.7;
 
@@ -213,8 +219,7 @@ export function lookRound(shot: Shot, view: View, me: { x: number; z: number }, 
     apply(new THREE.Vector3(0, 0, 1), rad(side * most.side));
     return;
   }
-  const right = new THREE.Vector3(-(look.z - pos.z), 0, look.x - pos.x).normalize();
-  apply(right, tilt);
+  apply(acrossOf(shot, view, new THREE.Vector3()), tilt);
   apply(new THREE.Vector3(0, 1, 0), rad(-side * most.side));
   if (view !== 'head') return;
   // It stays between the walls, and keeps looking the same way.

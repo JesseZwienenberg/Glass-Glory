@@ -154,7 +154,7 @@ small { font-size: 15px; line-height: 1.2; }
 .skip { position: absolute; inset: 0; width: 100%; background: none; }
 .head .tool { position: relative; z-index: 1; }
 
-.stakes { position: absolute; left: 0; bottom: calc(4% + var(--safe-bottom)); padding: 12px 40px 14px 20px; background: var(--accent); color: var(--on-accent); clip-path: polygon(0 0, 100% 0, calc(100% - 22px) 100%, 0 100%); animation: slide-in 0.35s cubic-bezier(0.2, 0.9, 0.3, 1); }
+.stakes { position: absolute; left: 0; bottom: calc(4% + var(--safe-bottom)); padding: 12px 40px 14px 20px; background: var(--accent); color: var(--on-accent); clip-path: polygon(0 0, 100% 0, calc(100% - 22px) 100%, 0 100%); animation: slide-in 0.35s cubic-bezier(0.2, 0.9, 0.3, 1); pointer-events: none; }
 .stakes strong { display: block; font-size: min(40px, 9.7vw); font-weight: 800; line-height: 1; }
 .stakes span { font-size: 21px; font-weight: 700; }
 @keyframes slide-in { from { transform: translateX(-100%); } }
@@ -259,7 +259,6 @@ small { font-size: 15px; line-height: 1.2; }
 /* Whose ball it is, while the point runs. */
 .whose { position: absolute; left: 0; bottom: calc(24px + var(--safe-bottom)); padding: 6px 26px 7px 18px; background: var(--panel); color: var(--soft); font-size: 24px; font-weight: 700; clip-path: polygon(0 0, 100% 0, calc(100% - 14px) 100%, 0 100%); animation: slide-in 0.2s cubic-bezier(0.2, 0.9, 0.3, 1); }
 [data-controls='sticks'] .whose { bottom: calc(164px + var(--safe-bottom)); }
-[data-controls='sticks'] .stakes { bottom: calc(164px + var(--safe-bottom)); }
 .whose.mine { background: var(--accent); color: var(--on-accent); font-weight: 800; }
 .auto { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; color: var(--soft); font-size: 18px; }
 .auto .icon { width: 20px; height: 20px; }
