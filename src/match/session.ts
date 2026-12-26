@@ -12,7 +12,7 @@ import { cloneScore, currentServer, type Score } from '../sim/score.ts';
 import type { Shot } from '../sim/types.ts';
 import { claim, expect, newFilm, place, shoot, shootAgain, steer, turn, wander, type Film, type Stroke } from './film.ts';
 import type { Way } from './helm.ts';
-import { chancesOf, clampSpot, usualLine, whenOf, worthWaiting, type Chance, type When } from './options.ts';
+import { WHENS, chancesOf, clampSpot, usualLine, whenOf, worthWaiting, type Chance, type When } from './options.ts';
 
 /** Somebody steered me: when, in seconds after the hit, the place I went to from then on, and the share of my speed if I didn't run. */
 type Steered = [at: number, x: number, y: number, pace?: number];
@@ -626,7 +626,8 @@ export class Session {
     const all = this.chances();
     if (!this.waiting || all.length < 2) return;
     const to = Math.max(1, all.findIndex((c) => c.when === until));
-    for (const c of all.slice(0, to)) this.gone.add(c.when);
+    // Also a moment that was not worth stopping for: it has gone by just the same.
+    for (const when of WHENS.slice(0, WHENS.indexOf(all[to]!.when))) this.gone.add(when);
     const now = this.stop;
     this.waiting = false;
     this.theirs = null;

@@ -62,6 +62,8 @@ export function waysOf(r: Rally): Way[] {
 
 /** When I can take a ball: out of the air, after the bounce, or off my own glass. */
 export type When = 'air' | 'bounce' | 'glass';
+/** In the order in which they come by. */
+export const WHENS: readonly When[] = ['air', 'bounce', 'glass'];
 export const whenOf = (c: Contact): When => (c.kind === Kind.Overhead || c.kind === Kind.Volley ? 'air' : c.walls > 0 ? 'glass' : 'bounce');
 
 /** Metres per second down: this fast, a ball has come from high above. */

@@ -211,7 +211,7 @@ describe('running along', () => {
   test('nobody jumps in the film, however wildly I am steered', () => {
     let jumps = 0;
     let frames = 0;
-    for (const seed of [2, 3, 4, 5]) {
+    for (const seed of [2, 3, 4, 5, 6, 7, 8]) {
       const s = new Session(newSave(setupFor(seed), 0));
       const drive = restless(seed);
       for (let points = 0; points < 6; points++) {
