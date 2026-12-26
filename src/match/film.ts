@@ -59,8 +59,8 @@ interface Thaw {
   /** Seconds after the previous hit. */
   t: number;
   spot: Spot;
-  /** The run until then: the ball it was aimed at, and where that one had begun. */
-  was: { contact: Contact; thaw: Thaw | null };
+  /** The run until then: the ball it was aimed at, and where that one had begun. Null for whoever ran where they were told. */
+  was: { contact: Contact; thaw: Thaw | null } | null;
 }
 
 /** The ball is on its way to somebody who has not decided yet. */
@@ -70,6 +70,8 @@ export interface Pending {
   contact: Contact;
   /** Where the run was when it got another aim. */
   thaw?: Thaw | null;
+  /** They go where they are told, and not by themselves to the ball. */
+  steered?: boolean;
 }
 
 export interface Film {
@@ -150,29 +152,61 @@ function showOff(film: Film, r: Rally, s: Stroke): Trick | null {
   return trickFor(film.flair[s.hitter]!, { contact: s.contact, shot: s.shot, back }, won);
 }
 
-/** Tells the film who has to decide now, so that player can already run. */
-export function expect(film: Film, r: Rally, contact: Contact): void {
-  film.pending = { hitter: r.hitter, contact };
+/** The last stroke once more, because somebody on the other side ran somewhere else. The ball itself does not change. */
+export function shootAgain(film: Film, r: Rally, ch: Choice): void {
+  const s = film.strokes.at(-1)!;
+  r.play(ch);
+  s.before = r.history!.at(-1)!.bodies;
+  s.after = r.bodies.map(copyBody);
+  s.turns = [];
+  film.over = null;
+  if (r.over) finish(film, r, s);
+}
+
+/** Tells the film who has to decide now, so that player can already run. `steered` is for whoever does not go there by themselves. */
+export function expect(film: Film, r: Rally, contact: Contact, steered = false): void {
+  // The rally uses its contacts again.
+  const c = new Contact();
+  c.copy(contact);
+  film.pending = { hitter: r.hitter, contact: c, steered };
 }
 
 function thawAt(film: Film, who: number, t: number): Thaw {
-  const { contact, thaw = null } = film.pending!;
-  // The rally uses its contacts again for the next ball.
-  const was = { contact: new Contact(), thaw };
-  was.contact.copy(contact);
+  const { contact, thaw = null, steered } = film.pending!;
+  const was = steered ? null : { contact, thaw };
   return { t, spot: place(film, who, film.strokes.at(-1)!.at + t, { x: 0, y: 0, vx: 0, vy: 0 }), was };
-}
-
-/** From film time `now` that player runs for another way to take the ball. */
-export function rather(film: Film, contact: Contact, now: number): void {
-  const { hitter } = film.pending!;
-  film.pending = { hitter, contact, thaw: thawAt(film, hitter, now - film.strokes.at(-1)!.at) };
 }
 
 /** Sends a player somewhere else, `at` seconds after the last hit: see `Rally.turn`. */
 export function turn(film: Film | null, r: Rally, seat: number, at: number, x: number, y: number): void {
   r.turn(seat, at, x, y);
   film?.strokes.at(-1)!.turns.push({ seat, body: copyBody(r.bodies[seat]!) });
+}
+
+/** Somebody steers a player: see `Rally.steer`. */
+export function steer(film: Film | null, r: Rally, seat: number, at: number, x: number, y: number): void {
+  const had = r.hitter;
+  r.steer(seat, at, x, y);
+  if (!film) return;
+  const s = film.strokes.at(-1)!;
+  s.turns.push({ seat, body: copyBody(r.bodies[seat]!) });
+  if (r.hitter !== had) s.turns.push({ seat: r.hitter, body: copyBody(r.bodies[r.hitter]!) });
+  if (r.over) film.over = { winner: r.winner as Team, reason: r.reason, at: s.at + s.path.dead };
+}
+
+/** Somebody who is steered takes the ball of their partner, who makes room from where they are by then: see `Rally.claim`. */
+export function claim(film: Film | null, r: Rally, seat: number, at: number, from: Spot): void {
+  const mate = r.hitter;
+  r.claim(seat, at, from);
+  film?.strokes.at(-1)!.turns.push({ seat: mate, body: copyBody(r.bodies[mate]!) });
+}
+
+/** Sends a player somewhere in the film only: when the engine doesn't care any more, or goes by the way to the ball. */
+export function wander(film: Film, seat: number, now: number, x: number, y: number): void {
+  const s = film.strokes.at(-1)!;
+  const at = now - s.at;
+  const { vx, vy, ...on } = place(film, seat, now, { x: 0, y: 0, vx: 0, vy: 0 });
+  s.turns.push({ seat, body: { ...on, vx, vy, delay: 0, tx: x, ty: y, since: at, steered: true } });
 }
 
 /** The point is decided: nobody plays the ball any more, but they do try. */
@@ -365,19 +399,19 @@ const target: Body = { x: 0, y: 0, vx: 0, vy: 0, delay: 0, tx: 0, ty: 0, since: 
 
 /** A run that starts as the body moves now and arrives where the ball will be played. */
 function approach(b: Body, legs: Legs, c: Contact, stand: Body | null, thaw: Thaw | null, t: number, out: Spot): Spot {
-  if (thaw && t < thaw.t) return approach(b, legs, thaw.was.contact, null, thaw.was.thaw, t, out);
+  if (thaw && t < thaw.t) return thaw.was ? approach(b, legs, thaw.was.contact, null, thaw.was.thaw, t, out) : bodyAt(b, legs, t, out);
   let goal = stand;
   if (!goal) {
     Object.assign(target, b);
     standAt(target, legs, c);
     goal = target;
   }
-  let from = thaw ? thaw.t : 0;
+  let from = thaw ? thaw.t : b.since;
   let start: Spot = thaw ? thaw.spot : b;
   if (!thaw && b.delay > 0) {
     // Nobody runs before they have read the ball.
     // On a reflex they lunge while they read it.
-    from = Math.min(b.delay, Math.max(0, c.t - 0.26));
+    from = b.since + Math.min(b.delay, Math.max(0, c.t - b.since - 0.26));
     if (t <= from) return bodyAt(b, legs, t, out);
     start = bodyAt(b, legs, from, { x: 0, y: 0, vx: 0, vy: 0 });
   }
@@ -428,14 +462,19 @@ export function place(film: Film, who: number, t: number, out: Spot): Spot {
   const s = film.strokes[i]!;
   const next = film.strokes[i + 1];
   let b = s.after[who]!;
-  for (const q of s.turns) if (q.seat === who && t - s.at >= q.body.since) b = q.body;
   const legs = film.legs[who]!;
+  for (const q of s.turns) {
+    if (q.seat !== who) continue;
+    // Until they turn they go where they were going.
+    if (t - s.at < q.body.since) return bodyAt(b, legs, t - s.at, out);
+    b = q.body;
+  }
   if (next) {
     if (next.shot === 'serve') return still(b, out);
     if (next.hitter === who) return approach(b, legs, next.contact, next.before[who]!, next.thaw, t - s.at, out);
   } else if (film.pending) {
     if (film.pending.contact.kind === Kind.Serve) return still(b, out);
-    if (film.pending.hitter === who) return approach(b, legs, film.pending.contact, null, film.pending.thaw ?? null, t - s.at, out);
+    if (film.pending.hitter === who && !film.pending.steered) return approach(b, legs, film.pending.contact, null, film.pending.thaw ?? null, t - s.at, out);
   }
   return bodyAt(b, legs, t - s.at, out);
 }

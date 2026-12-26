@@ -54,7 +54,7 @@ One line each: what was chosen, and why.
 - **Offers never reveal what you are really worth**: teams only see your rating, results and side, like you do.
 - **Preact with signals for the interface**, plain CSS, no component library: a few kilobytes, and the match can change one number without touching the rest of the screen.
 - **The film replays the engine's own flights and runs** instead of animating towards them: what you see is exactly what was calculated, also after coming back.
-- **Time stops 0.45 s before you could hit the ball at the earliest**: late enough to see where it goes, early enough that every way to take it is still open.
+- **Time stops 0.36 s before the first moment at which it makes sense to hit the ball**: late enough to see where it goes and to have run there, early enough to start the swing.
 - **How you take the ball is a separate row** (volley, bounce, off the glass): in padel that is half of the decision, and it keeps the list of shots short.
 - **The default choice is the most comfortable contact with the plainest shot, deep through the middle**: two taps for a routine ball, and it never gives away what is best.
 - **A warning only when they get an easy ball before the bounce** (about one choice in five), and no win chances while you play: a warning that is always there is not read, and you should read the court, not a number.
@@ -198,14 +198,24 @@ One line each: what was chosen, and why.
 - **The AI kept what it had learned before full power changed** (`policyWeights.ts` is not trained again): the retrained one wins exactly as often against it (49.9% of 64,000 points), but smashes twice as much, plays half the bandejas and makes rallies a shot shorter. Equal strength, and the old one looks more like padel.
 - **Points from before the spin dial replay without it, bit for bit**: an analysis or a half-played match should not change because the game was updated.
 - **The full balance of career, rackets and signatures waits until the controls are right** (Jesse, 26 December): the quick checks say matches are still healthy, with rallies about a shot and a half shorter.
-- **A rally stops at every small choice instead of once per ball** (Jesse, 26 December; replaces the one decision screen of the spec): where to go after our shot, where to go just before theirs, take the ball now or later, before or after the glass, and then the shot. All control is mine, and one thing at a time is easier than five.
-- **Every stop has a sensible answer selected and the same big button to go on**, so a choice that doesn't matter costs one tap. That is why no stop is skipped for having an obvious answer. That includes the second stop for moving when they hit very soon after us: left out at first, because it asks almost the same thing twice, but full control is what Jesse chose.
+- **A rally runs, and only stops when I can hit the ball** (Jesse, 26 December, after playing with a stop at every small choice, which was "too many pauses"): about 32 stops in a match instead of 180. Where to go is no longer a question on the screen but something my thumb does.
+- **Push anywhere to run that way, tap to run to a place**: a stick in a corner takes room and has to be found without looking, and the whole court is free while the ball flies.
+- **Whoever lets go stands still, unless the ball is theirs**: a place that I chose is mine until the next hit, but nobody lets go to watch their own ball go by.
+- **Without a finger on the screen my player finds their own way**: a rally never punishes somebody for looking, and the match is then exactly the one the engine plays.
+- **A rally runs at 0.7 of real time**, with "Slow" (0.5) and "Real time" in the settings: at full speed there is little time to see a lob and run back for it on a small screen.
+- **Time stops once for every ball, at the first moment that is worth it, and there I can let it go by**: a volley that I would hardly reach is not worth a stop when the ball off the glass is easy.
+- **I may take the ball of my partner by running to it, and leave it to them after all**: "pause when you are able to hit it" (Jesse) is also true for their ball. Doing it all the time wins as often as never doing it (48 against 46 in 100 points).
+- **When I run away from my ball my partner tries to get it, a moment late**: that is what happens on a real court.
+- **They look once more 0.35 seconds before they hit, and after that I can fool them**: so a late step to the side means something, and an early one gets punished.
+- **A steered player keeps no speed in a new direction**: otherwise a thumb that shakes would run faster than one that knows where to go.
+- **A yellow circle shows where to stand under a lob, with a ring that closes in** (Jesse's idea): one metre wide, because anywhere inside it an overhead is just as good. Only for balls that come to me, so it always means "here, now".
+- **Under a lob the overhead is ready, and not the volley**: whoever ran back to the circle came for that. It wins as often as before.
+- **All four views stay on screen during the rally, and the two near ones follow me** (Jesse asked where they had gone): for a lob over my head they step back until the circle is in the picture, because a place behind your back cannot be run to.
+- **A thumb that was running cannot press a button that has only just come up**: for 0.35 seconds, or a shot gets played that nobody chose.
+- **Every stop has a sensible shot selected and the same big button to go on**, so a ball that doesn't matter costs one tap.
 - **The shot that is ready never carries a warning when there is another way**: it used to be a gift to their volley in one ball out of five and three returns out of four. It wins as often as before (46 in 100, against 49 for the AI and 57 for the best shot), so it is a safe way to go on and not the answer. A puzzle that it solves is still dropped.
-- **Where I go after my shot is asked when the ball is on its way, not together with the shot**: also after my partner's shots and after a serve, where it used to be three choices in one.
-- **I choose again 0.4 seconds before they hit** (or, when they hit within 0.8 seconds, a third of the way from the first stop to their hit): late enough to know what kind of ball they get, early enough that stopping still helps. "Keep going" is selected. Stopping is worth 2 to 4 points of chance when I am within two metres of my place, and costs as much when it is further: something to find out, and no reason to change what is selected.
-- **Before the opponents serve I don't choose where to stand**: the place to return from is the same every time.
 - **The analysis judges the ball and the shot, not yet where I went**: first the controls have to be right (Jesse), then the rest follows.
-- **Somebody new gets the small choices one by one**, each with its own lesson: first only the shot, then where to go, then when to take the ball, then the second time for moving.
+- **Somebody new gets the rally one thing at a time**: first a ball of their own, then running, told once when a ball first goes to the others, then waiting for the bounce or the glass, and the circle at the first lob.
 - **A trick shot is only looks**: if showing off changed the ball, the best player would be the one who never does it, and nobody asked for that. The ball you chose is the ball you get, sometimes through the legs.
 - **Flair is for magicians and for hands far better than the rest of somebody's game**: it follows from who a player already is, so nobody needs a new number and scouting already tells it.
 - **At most three tricks in a match and never two close together**: the fourth tweener of an evening is no longer special.

@@ -3,7 +3,7 @@
  * director what to show, and keeps the numbers the interface draws.
  */
 import { batch, signal } from '@preact/signals';
-import { Kind, type Contact, type ContactKind } from '../sim/contact.ts';
+import { Kind, type ContactKind } from '../sim/contact.ts';
 import { SERVICE_LINE, facing, teamOf } from '../sim/court.ts';
 import { previewShot } from '../sim/preview.ts';
 import { SPINS } from '../sim/shots.ts';
@@ -12,48 +12,35 @@ import { addPoint, cloneScore, currentServer, type Score } from '../sim/score.ts
 import type { Shot } from '../sim/types.ts';
 import { shotLine } from '../content/help.ts';
 import { SHOT_TEXT, TRAIT_TEXT } from '../data/shots.ts';
-import { place, rather, riseOf, trace, type Film, type Rise } from '../match/film.ts';
+import { place, riseOf, trace, type Film, type Rise } from '../match/film.ts';
 import { coachLine, describe } from '../match/explain.ts';
-import { asPlayedNow, chancesOf, clampSpot, clampTarget, lastSteps, linesFor, plainChoice, plainTarget, powerOf, spinOf, wayFor, waysOf, whenOf, withPower, withSpin, type Chance, type Place, type Spot as Stand, type Way, type When } from '../match/options.ts';
-import { SHARP, blurFor, dangerOf, lightOf, newField, newLight, remark, standing, startChoice, takenBy, theirReach, traitsOf, type Take } from '../match/read.ts';
-import { ELSEWHERE, FIRST, STANDS_OUT, TITLES, lessonFor, type Extra, type Lesson as Teaching, type Spot, type Stop } from '../match/lessons.ts';
+import { Helm } from '../match/helm.ts';
+import { asPlayedNow, clampTarget, plainChoice, plainTarget, powerOf, spinOf, wayFor, waysOf, withPower, withSpin, type Way, type When } from '../match/options.ts';
+import { under } from '../match/overhead.ts';
+import { blurFor, dangerOf, lightOf, newField, newLight, remark, startChoice, takenBy, theirReach, traitsOf, type Take } from '../match/read.ts';
+import { ELSEWHERE, STANDS_OUT, STOPS, lessonFor, type Extra, type Lesson as Teaching, type Spot, type Stop } from '../match/lessons.ts';
 import { signsAtWork, type AtWork } from '../match/signs.ts';
 import { windOf, type Wind } from '../match/wind.ts';
 import { asSeen, type Weighed } from '../match/review.ts';
 import type { QuickPoint, Session } from '../match/session.ts';
 import { endingOf, montageOf, stakesOf, type Names } from '../match/story.ts';
 import { toScene } from '../view/space.ts';
-import type { Director, Tag, View } from '../view/director.ts';
+import type { Director, Live, Tag, View } from '../view/director.ts';
+import type { Stand } from '../view/guide.ts';
 import { lab } from './lab.ts';
-import { buzz, early, firstTime, settings } from './settings.ts';
+import { TEMPOS, buzz, early, firstTime, settings } from './settings.ts';
+import { rising } from './taps.ts';
 
-/** Time stands still three times for a ball: `when` to take it, the `shot`, and where to `move` after it (twice). */
-export type Phase = 'wait' | 'montage' | 'stakes' | 'live' | 'when' | 'shot' | 'move' | 'ending';
-
-/** The ball comes: take it now, or let it go by for later. */
-export interface Timing {
-  /** The first moment is now. */
-  chances: Chance[];
-  picked: When;
-  advice: Weighed | null;
-}
-
-/** Our ball is on its way to them, and I choose where to go. */
-export interface Going {
-  /** Just before they hit. */
-  last: boolean;
-  places: Stand[];
-  /** Null when I dragged myself somewhere else. */
-  picked: Place | null;
-  /** I am still running when they hit. */
-  late: boolean;
-}
+/** The rally runs while it is `live`. Time only stands still for my `shot`, and to `tell` something new once. */
+export type Phase = 'wait' | 'montage' | 'stakes' | 'live' | 'tell' | 'shot' | 'ending';
 
 export interface Decision {
   /** What I can do with the ball at this moment. */
   ways: Way[];
-  /** I can still let it go by. */
-  later: boolean;
+  /** When I can still take it if I let it go by now. */
+  later: When[];
+  /** The name of my partner, if it was their ball. */
+  mate: string | null;
   choice: Choice;
   chance: number;
   /** Speed at the racket in m/s, and for a lob the highest point in metres. */
@@ -85,13 +72,11 @@ export interface Hooks {
   answered?: (choice: Choice) => void;
 }
 
-const ours = [newField(), newField()] as const;
 const foes = [newField(), newField()] as const;
-const ourLight = newLight();
 const theirLight = newLight();
 const TICK = 0.22;
-/** Seconds before I can hit the ball that time stands still. */
-const LEAD = 0.42;
+/** Seconds after a hit that something new is told: long enough to see what it is about. */
+const SHOWN = 0.35;
 /** Far from the court, for what is not drawn yet. */
 const AWAY = { x: 0, y: -99 };
 const lower = (s: string): string => s[0]!.toLowerCase() + s.slice(1);
@@ -118,6 +103,8 @@ export interface Quiz {
   about: string;
 }
 
+const spot = { x: 0, y: 0, vx: 0, vy: 0 };
+
 export class Play {
   readonly phase = signal<Phase>('wait');
   readonly score = signal<Score>(null!);
@@ -128,8 +115,6 @@ export class Play {
   readonly caption = signal('');
   readonly shout = signal<{ text: string; good: boolean } | null>(null);
   readonly decision = signal<Decision | null>(null);
-  readonly timing = signal<Timing | null>(null);
-  readonly going = signal<Going | null>(null);
   /** One thing to know, for somebody who is new here. */
   readonly hint = signal<Hint | null>(null);
   /** This montage is the first one, and says why there are any. */
@@ -157,10 +142,14 @@ export class Play {
   /** The answer to a puzzle has been given, so the rest may be skipped. */
   readonly given = signal(false);
   private movedTarget = false;
-  /** Where I go. */
-  private spot: [number, number] = [0, 0];
-  /** The moments to take this ball that I let go by. */
-  private readonly gone = new Set<When>();
+  /** Where my finger sends me. */
+  private readonly helm: Helm;
+  /** The ball in the air that we have looked at, by the film time of its hit. */
+  private seen = NaN;
+  /** Where to stand for an overhead on it. */
+  private stand: Stand | null = null;
+  /** What there is to tell about it, and the film time for that. */
+  private news: { id: Stop; at: number } | null = null;
   /** What the coach said about this ball. */
   private advice: Weighed | null = null;
   /** The first few times, the open floor also says so in words. */
@@ -195,11 +184,12 @@ export class Play {
     director.on.freeze = () => this.decide();
     director.on.over = () => this.ending();
     director.on.end = () => this.goOn();
-    director.on.drag = (what, x, y, done) => this.drag(what, x, y, done);
-    director.on.next = (seat) => {
-      this.next.value = this.phase.peek() === 'live' ? seat : -1;
-    };
+    director.on.drag = (x, y, done) => this.drag(x, y, done);
+    // A puzzle starts from where I stand.
+    director.on.steer = quiz ? undefined : (how) => this.helm.set(how);
     director.me = session.me;
+    this.helm = new Helm(session.me);
+    this.ease();
   }
 
   /** Starts the match, or picks it up where it was left. */
@@ -216,8 +206,9 @@ export class Play {
   stop(): void {
     this.stopped = true;
     this.clearTimers();
-    this.director.on = { ...this.director.on, freeze: undefined, over: undefined, end: undefined, drag: undefined, next: undefined };
+    this.director.on = { ...this.director.on, freeze: undefined, over: undefined, end: undefined, drag: undefined, steer: undefined };
     this.director.target = null;
+    this.director.marks = null;
     this.director.layers(null);
     this.director.setTags([]);
   }
@@ -225,7 +216,7 @@ export class Play {
   /** Whether this part of the screen is there already. */
   shows(extra: Extra): boolean {
     const { seen } = settings.value;
-    return !this.guided || this.telling === extra || seen.includes(extra) || (extra in FIRST && FIRST[extra as Stop].every((id) => seen.includes(id)));
+    return !this.guided || this.telling === extra || seen.includes(extra);
   }
 
   private later(seconds: number, f: () => void): void {
@@ -266,6 +257,7 @@ export class Play {
     const why = settings.value.seen.includes('skipped') ? '' : ELSEWHERE.skipped;
     const film = points[show]!.film;
     this.director.target = null;
+    this.director.marks = null;
     const over = this.session.over;
     batch(() => {
       this.phase.value = 'montage';
@@ -333,32 +325,82 @@ export class Play {
     });
   }
 
-  /** Runs the film to my next decision, or to the end of the point. */
+  /** The rally runs, until I can hit the ball or the point is over. */
   private watch(film: Film, from?: number): void {
     this.then = null;
-    this.next.value = -1;
+    this.phase.value = 'live';
+    this.director.roll(film, { ...(from === undefined ? {} : { from }), live: this.clock, speed: this.quiz ? 1 : TEMPOS[settings.value.tempo].speed, drama: true, linger: 1.9 });
+    this.look();
+  }
+
+  // --- While it runs -----------------------------------------------------------------------------
+
+  /** What the director's clock has to know. */
+  private readonly clock: Live = ((play: Play): Live => ({
+    get due() {
+      return Math.min(play.session.due, play.news?.at ?? Infinity);
+    },
+    get pause() {
+      const { pause } = play.session;
+      return play.news ? Math.min(play.news.at, pause ?? Infinity) : pause;
+    },
+    tick: (t) => play.tick(t),
+    drive: (t) => play.drive(t),
+  }))(this);
+
+  private tick(t: number): boolean {
     const s = this.session;
-    // Somebody new gets their own balls first, and the smaller choices one by one.
-    for (let m = s.moment(); m.kind === 'move' && !this.shows(m.last ? 'ready' : 'go'); m = s.moment()) s.move(null);
-    const m = s.moment();
-    const last = film.strokes.at(-1);
-    let freezeAt: number | null = null;
-    if (m.kind === 'move') freezeAt = last!.at + m.at;
-    else if (m.kind === 'shot') {
-      if (s.rally!.contacts[Kind.Serve]!.ok) freezeAt = last ? last.at + 1.15 : 0.3;
-      else {
-        // Early enough to see the ball come, late enough to know where it goes.
-        const soonest = last!.at + Math.max(0.1, this.chances()[0]!.ways[0]!.contact.t - LEAD);
-        freezeAt = this.gone.size ? Math.max(soonest, this.director.t + 0.05) : soonest;
+    if (this.news && t >= this.news.at && t < s.due) return true;
+    const stop = s.tick(t);
+    this.look();
+    return stop;
+  }
+
+  /** My finger, on its way to my legs. */
+  private drive(t: number): void {
+    const s = this.session;
+    if (s.free && t >= s.since) {
+      const to = this.helm.next(t, s.since, place(s.film!, s.me, t, spot), this.helm.wish?.kind === 'off' ? s.place : null);
+      if (to) {
+        s.steer(t, ...to);
+        this.look();
       }
     }
-    this.phase.value = 'live';
-    this.director.roll(film, { ...(from === undefined ? {} : { from }), freezeAt, drama: true, linger: 1.9 });
-    if (m.kind === 'done') this.then = () => this.finishPoint();
+    if (this.stand && t > this.stand.at) this.look();
+    const { wish, goal } = this.helm;
+    this.director.marks = { push: wish?.kind === 'push' && s.free ? wish : null, goal, stand: this.stand };
+  }
+
+  /** Looks again at the ball that is in the air: whose it is, and whether it is one to run under. */
+  private look(): void {
+    const s = this.session;
+    const { taker } = s;
+    const now = this.phase.peek() === 'live' && this.director.t >= s.since && teamOf(taker) === teamOf(s.me) ? taker : -1;
+    if (this.next.peek() !== now) this.next.value = now;
+    if (s.moment().kind === 'done') this.then ??= () => this.finishPoint();
+    const stroke = s.film!.strokes.at(-1);
+    const mine = taker === s.me && stroke && !s.rally!.contacts[Kind.Serve]!.ok;
+    const spot = mine ? under(s.rally!, stroke, s.me, this.director.t - s.since) : null;
+    this.stand = spot && { ...spot, at: s.since + spot.t };
+    if (this.seen !== s.since) {
+      this.seen = s.since;
+      this.hooks.changed();
+      this.news = null;
+      const id = this.stand ? 'under' : s.free && taker >= 0 && teamOf(taker) !== teamOf(s.me) ? 'steer' : null;
+      if (id && !this.practice && !settings.value.seen.includes(id) && (!this.guided || STOPS[id].after.every((x) => settings.value.seen.includes(x)))) this.news = { id, at: s.since + SHOWN };
+      this.ease();
+    }
+    if (this.phase.peek() === 'live') this.nameStand();
+  }
+
+  /** The word next to the place to stand. */
+  private nameStand(): void {
+    this.director.setTags(this.stand ? [{ at: toScene(this.stand.x, this.stand.y), text: 'Overhead', tone: 'target', size: this.stand.r }] : [], true);
   }
 
   private ending(): void {
     if (this.phase.value !== 'live' && this.phase.value !== 'stakes') return;
+    this.next.value = -1;
     const film = this.session.film!;
     const { shout, line } = endingOf(film, this.names);
     const won = film.over!.winner === teamOf(this.session.me);
@@ -397,19 +439,6 @@ export class Play {
 
   // --- Deciding ----------------------------------------------------------------------------------
 
-  /** The moments to take this ball that are left. Somebody new only gets the most comfortable one. */
-  private chances(): Chance[] {
-    const r = this.session.rally!;
-    const all = chancesOf(r, this.gone);
-    if (all.length < 2 || this.shows('when')) return all;
-    const easy = this.easiest(all);
-    return all.filter((c) => c.when === easy);
-  }
-
-  private easiest(all: readonly Chance[]): When {
-    return all.reduce((a, b) => (b.best.comfort > a.best.comfort ? b : a)).when;
-  }
-
   /** The first few times, the open floor also says so in words. */
   private name(shows: boolean): void {
     this.naming = shows && early('floor', 6);
@@ -417,69 +446,30 @@ export class Play {
 
   /** Time stands still. */
   private decide(): void {
-    const s = this.session;
-    const m = s.moment();
-    if (m.kind === 'move') this.stand(m.at, m.last);
-    else if (s.rally!.contacts[Kind.Serve]!.ok) this.choose(waysOf(s.rally!), false);
-    else {
-      const chances = this.chances();
-      if (chances.length > 1) this.time(chances);
-      else this.choose(chances[0]!.ways, false);
-    }
+    rising();
+    if (this.session.moment().kind === 'shot') this.choose();
+    else if (this.news) this.tell(this.news.id);
   }
 
-  /** One of the smaller choices. It explains itself the first time. */
-  private ask(phase: 'when' | 'move', id: Stop, hint: Hint | null = null): void {
-    const told = this.practice || settings.value.seen.includes(id);
-    this.telling = told ? null : id;
-    this.hint.value = hint ?? (told ? null : { title: TITLES[id], text: ELSEWHERE[id] });
-    this.phase.value = phase;
-  }
-
-  // --- When to take the ball ---------------------------------------------------------------------
-
-  private time(chances: Chance[]): void {
-    const better = this.lesson && this.session.rally!.contacts[this.lesson.better.contact];
-    const picked = better?.ok && !this.gone.has(whenOf(better)) ? whenOf(better) : this.easiest(chances);
+  /** Something new, told once while the ball hangs in the air. */
+  private tell(id: Stop): void {
+    this.news = null;
     batch(() => {
-      this.timing.value = { chances, picked, advice: this.advice };
-      this.ask('when', 'when', this.lessonHint());
+      this.telling = id;
+      this.hint.value = { title: STOPS[id].title, text: STOPS[id].text };
+      this.phase.value = 'tell';
     });
-    this.showTiming();
   }
 
-  pickTime(now: boolean): void {
-    const t = this.timing.peek()!;
-    const later = t.chances.slice(1);
-    const when = now ? t.chances[0]!.when : t.picked === t.chances[0]!.when ? this.easiest(later) : t.picked;
-    this.timing.value = { ...t, picked: when };
-    this.showTiming();
-  }
-
-  private showTiming(): void {
-    const { chances, picked } = this.timing.peek()!;
-    const contact = chances.find((c) => c.when === picked)!.best;
-    const { incoming, freeze } = this.arriving(contact.kind);
-    this.director.layers({
-      ellipse: null, box: { x0: -5, x1: 5, y0: 0, y1: 10 }, focus: 'aim', ours: null, foes: null, from: AWAY, me: AWAY, goal: AWAY,
-      path: null, landed: 0, incoming, come: [freeze, contact.t], contact, whole: true, danger: null,
-    });
-    this.director.setTags(this.playerTags());
-  }
-
-  /** After all: let it go by. */
-  letGo(): void {
-    if (this.phase.value !== 'shot' || !this.decision.peek()!.later) return;
-    this.wait(chancesOf(this.session.rally!, this.gone)[0]!.when);
-  }
-
-  private wait(when: When): void {
-    this.gone.add(when);
-    const film = this.session.film!;
-    const rest = this.chances();
-    rather(film, rest.reduce((a, b) => (b.best.comfort > a.best.comfort ? b : a)).best, this.director.t);
+  /** I let the ball go by, for `when` or for my partner. */
+  letGo(when: When | null): void {
+    if (this.phase.value !== 'shot') return;
+    buzz(6);
+    this.learned();
+    if (when) this.session.letGo(when);
+    else this.session.leave();
     this.clear();
-    this.watch(film);
+    this.watch(this.session.film!);
   }
 
   // --- The shot ----------------------------------------------------------------------------------
@@ -490,27 +480,32 @@ export class Play {
     return { text: `${lesson.fine ? 'What you played' : 'The better choice'}: ${lower(describe(lesson.better, teamOf(this.session.me), this.names))}. Play it, or try your own.` };
   }
 
-  /** The shot, with these ways to take the ball. */
-  private choose(ways: Way[], later: boolean): void {
+  /** I can hit the ball: what do I play? */
+  private choose(): void {
     const s = this.session;
     const r = s.rally!;
+    const serve = r.contacts[Kind.Serve]!.ok;
+    const [now, ...rest] = serve ? [] : s.chances();
+    const ways = now ? now.ways.filter((w) => w.contact.t >= now.from) : waysOf(r);
     const hint = this.lessonHint();
     const better = this.lesson?.better;
-    this.lesson = null;
     const mine = better && ways.some((w) => w.kind === better.contact) ? asPlayedNow(better) : null;
     this.movedTarget = mine !== null;
     // Where I go afterwards is up to me when the ball is on its way.
     // Somebody new has to see once what an easy ball for them looks like: that lesson needs one.
     const start = this.guided && !settings.value.seen.includes('danger') ? plainChoice : startChoice;
     const choice = { ...(mine ?? start(r, ways.map((w) => w.contact))), px: NaN, py: NaN };
+    this.hooks.changed();
     batch(() => {
-      this.timing.value = null;
+      this.next.value = -1;
+      this.director.marks = null;
       this.power.value = powerOf(choice);
       this.spin.value = spinOf(choice);
-      this.decision.value = { ways, later, choice, chance: 0, speed: 0, height: 0, up: { at: 'bounce', z: 0 }, foresee: null, signs: [], advice: this.advice };
+      this.decision.value = { ways, later: [], mate: s.claimed ? this.names.names[s.mate]! : null, choice, chance: 0, speed: 0, height: 0, up: { at: 'bounce', z: 0 }, foresee: null, signs: [], advice: this.advice };
       this.phase.value = 'shot';
       this.telling = null;
-      this.hint.value = hint ?? (this.practice && !this.quiz ? null : this.teach(ways, choice));
+      this.hint.value = hint ?? (this.practice && !this.quiz ? null : this.teach(ways, choice, rest.length > 0));
+      if (this.shows('later')) this.decision.value = { ...this.decision.peek()!, later: rest.map((c) => c.when) };
     });
     // After the lesson, because that may be the one that brings the light.
     this.name(this.shows('open'));
@@ -518,9 +513,9 @@ export class Play {
   }
 
   /** The next thing to know, if there is one that goes with this ball. */
-  private teach(ways: Way[], choice: Choice): Hint | null {
+  private teach(ways: Way[], choice: Choice, later: boolean): Hint | null {
     const { seen } = settings.value;
-    const l = lessonFor({ rally: this.session.rally!, ways, choice, quiz: this.quiz !== null }, seen);
+    const l = lessonFor({ rally: this.session.rally!, ways, choice, later, quiz: this.quiz !== null }, seen);
     this.lessonNow = l ?? null;
     this.telling = l?.id ?? null;
     return l ? { title: l.title, text: this.fill(l.text), at: l.at } : null;
@@ -653,93 +648,49 @@ export class Play {
     this.update(withSpin(this.decision.peek()!.choice, spin));
   }
 
-  private drag(what: 'target' | 'spot', x: number, y: number, done: boolean): void {
-    const phase = this.phase.value;
-    if (phase === 'move' && what === 'spot') this.head(clampSpot(teamOf(this.session.me), x, y), null);
-    else if (phase === 'shot' && what === 'target') {
-      this.movedTarget = true;
-      const { shot } = this.decision.peek()!.choice;
-      if (done) this.tried(shot === 'serve' ? 'serve' : 'aim');
-      const [tx, ty] = clampTarget(this.session.rally!, shot, x, y);
-      this.update({ tx, ty });
-    } else return;
+  private drag(x: number, y: number, done: boolean): void {
+    if (this.phase.value !== 'shot') return;
+    this.movedTarget = true;
+    const { shot } = this.decision.peek()!.choice;
+    if (done) this.tried(shot === 'serve' ? 'serve' : 'aim');
+    const [tx, ty] = clampTarget(this.session.rally!, shot, x, y);
+    this.update({ tx, ty });
     if (done) buzz(6);
-  }
-
-  // --- Where to go -------------------------------------------------------------------------------
-
-  /** Our ball is on its way, `at` seconds after the hit. */
-  private stand(at: number, last: boolean): void {
-    const s = this.session;
-    const { heading } = s;
-    const places = last ? lastSteps(s.me, this.now(), heading) : linesFor(s.rally!, s.me);
-    this.at = at;
-    const near = (p: Stand): boolean => Math.hypot(p.at[0] - heading[0], p.at[1] - heading[1]) < 0.05;
-    batch(() => {
-      this.going.value = { last, places, picked: places.find(near)?.place ?? null, late: false };
-      this.ask('move', last ? 'ready' : 'go');
-    });
-    this.name(this.shows('open'));
-    this.head(heading, this.going.peek()!.picked);
-  }
-  /** Seconds after our hit that I choose where to go. */
-  private at = 0;
-
-  /** Where I am while time stands still. */
-  private readonly now = (): { x: number; y: number; vx: number; vy: number } => place(this.session.film!, this.session.me, this.director.t, { x: 0, y: 0, vx: 0, vy: 0 });
-
-  pickPlace(place: Place): void {
-    const p = this.going.peek()!.places.find((x) => x.place === place)!;
-    this.head(p.at, place);
-  }
-
-  private head(to: [number, number], picked: Place | null): void {
-    const s = this.session;
-    const r = s.rally!;
-    this.spot = to;
-    const contact: Contact = s.film!.pending!.contact;
-    const { me } = standing(r, s.me, this.at, to, contact, ours);
-    lightOf(ours[0], ours[1], SHARP, -facing(teamOf(s.me)), ourLight);
-    this.going.value = { ...this.going.peek()!, picked, late: me.late };
-    this.director.layers({
-      ellipse: null, box: { x0: -5, x1: 5, y0: 0, y1: 10 }, focus: 'stand', ours: ourLight.field, foes: null,
-      from: this.now(), me, goal: { x: to[0], y: to[1] }, path: null, landed: 0,
-      incoming: s.film!.strokes.at(-1)!.path, come: [this.at, contact.t], contact: null, theirs: contact, danger: null,
-    });
-    this.director.setTags([...this.playerTags(), ...this.floorTag(ourLight, 'weak')]);
   }
 
   /** Go on with what is chosen. */
   confirm(): void {
     const s = this.session;
     const phase = this.phase.value;
-    if (phase !== 'when' && phase !== 'shot' && phase !== 'move') return;
+    if (phase !== 'shot' && phase !== 'tell') return;
     buzz(12);
-    if (this.telling) firstTime(this.telling);
-    if (phase === 'when') {
-      const { chances, picked } = this.timing.peek()!;
-      const [first] = chances;
-      // Taking it now is the start of the next choice, so time doesn't move.
-      if (picked === first!.when) this.choose(first!.ways, true);
-      else this.wait(first!.when);
-      return;
-    }
-    if (phase === 'move') s.move(this.spot);
-    else {
+    this.learned();
+    if (phase === 'shot') {
       const { choice } = this.decision.peek()!;
       this.director.target = { x: choice.tx, y: choice.ty, stroke: s.film!.strokes.length };
-      s.play(choice, this.director.t);
-      this.gone.clear();
+      s.play(choice);
       this.advice = null;
+      this.lesson = null;
       if (this.quiz) {
         s.rest();
         this.given.value = true;
         this.hooks.answered?.(choice);
       }
+      if (!this.practice) this.hooks.changed();
     }
     this.clear();
-    if (!this.practice) this.hooks.changed();
     this.watch(s.film!);
+  }
+
+  /** What was being explained has been read. */
+  private learned(): void {
+    if (this.telling) firstTime(this.telling);
+    this.ease();
+  }
+
+  /** Until they know a little more, time only stands still for the easiest way to take a ball. */
+  private ease(): void {
+    this.session.simple = this.guided && !['power', 'under'].some((id) => settings.value.seen.includes(id) || this.news?.id === id);
   }
 
   /** Takes the questions off the screen. */
@@ -748,8 +699,6 @@ export class Play {
       this.telling = null;
       this.lessonNow = null;
       this.decision.value = null;
-      this.timing.value = null;
-      this.going.value = null;
       this.hint.value = null;
     });
     this.director.setTags([]);
@@ -757,27 +706,17 @@ export class Play {
 
   /** One hint per match. It takes a moment, because the coach thinks it through. */
   async askCoach(): Promise<void> {
-    const asking = (): boolean => this.phase.value === 'shot' || this.phase.value === 'when';
-    if (this.coach.value !== 'ready' || !asking()) return;
+    if (this.coach.value !== 'ready' || this.phase.value !== 'shot') return;
     const s = this.session;
-    const log = s.save.open!;
-    const step = log.steps.length;
-    const gone = waysOf(s.rally!).filter((w) => this.gone.has(whenOf(w.contact))).map((w) => w.kind);
+    const asked = this.decision.peek()!.ways;
     this.coach.value = 'asking';
     s.save.hintUsed = true;
     this.hooks.changed();
-    const advice = await lab.advise(s.save.setup, s.me, structuredClone(log), gone);
+    const advice = await lab.advise(s.save.setup, s.me, structuredClone(s.save.open!), s.passed);
     this.coach.value = 'used';
-    if (!advice || this.stopped || !asking() || s.save.open !== log || log.steps.length !== step) return;
+    if (!advice || this.stopped || this.phase.value !== 'shot' || this.decision.peek()!.ways !== asked) return;
     this.advice = advice;
     this.caption.value = coachLine(advice, this.names, asSeen(s.rally!).ctx);
-    if (this.phase.value === 'when') {
-      const t = this.timing.peek()!;
-      const when = whenOf(s.rally!.contacts[advice.choice.contact]!);
-      this.timing.value = { ...t, advice, picked: t.chances.some((c) => c.when === when) ? when : t.picked };
-      this.showTiming();
-      return;
-    }
     this.decision.value = { ...this.decision.peek()!, advice };
     this.consider(this.decision.peek()!.choice);
   }

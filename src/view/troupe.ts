@@ -16,9 +16,14 @@ interface Actor {
   puppet: Puppet;
   cue: Cue;
   entry: Entry;
+  /** Where the film had this player at the last step, and how far they still are from where it has them now. */
+  was: { x: number; y: number };
+  shift: { x: number; y: number };
 }
 
 const spot = { x: 0, y: 0, vx: 0, vy: 0 };
+/** How quickly somebody ends up where the film has them, after it was changed while it ran: per second of film. */
+const CATCH_UP = 7;
 
 export class Troupe {
   readonly actors: Actor[] = [];
@@ -36,6 +41,7 @@ export class Troupe {
         puppet: new Puppet(seat, left[seat] ?? false),
         cue: { t: 0, x: 0, z: 0, vx: 0, vz: 0, swings: [], splits: [], mood: 0, endAt: Infinity, ball: { x: 0, y: 1, z: 0 }, relaxed: false },
         entry: enter(figure),
+        was: { x: 0, y: 0 }, shift: { x: 0, y: 0 },
       });
     });
     this.film = null;
@@ -54,7 +60,8 @@ export class Troupe {
 
   /** `real` is time on the clock, which goes on when the film stands still. */
   update(film: Film, t: number, real: number, ball: P3, hero: { seat: number; at: number } | null, land?: (x: number, y: number, speed: number, slow: boolean) => void): void {
-    const dt = t - this.t;
+    const before = this.t;
+    const dt = t - before;
     const cut = this.film !== film || dt < 0 || dt > 0.25;
     if (cut) for (const a of this.actors) a.entry.group.visible = true;
     this.film = film;
@@ -63,8 +70,19 @@ export class Troupe {
     this.actors.forEach((a, seat) => {
       const c = a.cue;
       const { left } = a.puppet;
+      const { was, shift } = a;
+      if (cut) shift.x = shift.y = 0;
+      else {
+        // While I run, the others may decide something else for the moment we are in. Nobody jumps because of that.
+        const now = place(film, seat, before, spot);
+        const still = Math.exp(-CATCH_UP * dt);
+        shift.x = (shift.x + was.x - now.x) * still;
+        shift.y = (shift.y + was.y - now.y) * still;
+      }
       place(film, seat, t, spot);
-      const p = toScene(spot.x, spot.y);
+      was.x = spot.x;
+      was.y = spot.y;
+      const p = toScene(spot.x + shift.x, spot.y + shift.y);
       const swings: Swing[] = [];
       for (const s of near) {
         if (s.hitter !== seat) continue;
@@ -76,8 +94,8 @@ export class Troupe {
         if (w <= 0) continue;
         const to = stanceFor(seat, left, swing);
         place(film, seat, s.at, spot);
-        const dx = to.x - spot.x;
-        const dz = to.z + spot.y;
+        const dx = to.x - spot.x - shift.x;
+        const dz = to.z + spot.y + shift.y;
         const k = w * Math.min(1, 0.95 / Math.max(0.01, Math.hypot(dx, dz)));
         p.x += dx * k;
         p.z += dz * k;

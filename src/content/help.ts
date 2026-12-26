@@ -13,7 +13,7 @@ import type { Shot } from '../sim/types.ts';
 export type Topic = 'match' | 'review' | 'week' | 'team' | 'league' | 'me' | 'rackets' | 'signatures' | 'lineup' | 'day' | 'cup' | 'break' | 'special';
 
 /** How something looks on court, drawn small in front of its name. */
-export type Sign = 'ring' | 'out' | 'cut' | 'come' | 'open' | 'run' | 'weak';
+export type Sign = 'ring' | 'out' | 'cut' | 'come' | 'open' | 'me' | 'stand';
 
 /** The match has too much for one page. */
 export const PARTS = { ball: 'This ball', court: 'Court', buttons: 'Buttons', match: 'Match' } as const;
@@ -62,24 +62,24 @@ export const HELP: Record<Topic, Help> = {
       { part: 'buttons', needs: 'coach', name: 'Your signatures', text: 'Under the shots you read which ones matter for this ball: green helps, red is the price.' },
       { part: 'court', name: 'White line', sign: 'come', text: 'The ball on its way to you. The small yellow circle is where you hit it.' },
       { part: 'court', needs: 'open', name: 'Green floor', sign: 'open', text: 'They arrive late there, as far as you can tell. Your Reading decides how sharp you see it.' },
-      { part: 'court', needs: 'go', name: 'Orange line', sign: 'run', text: 'Where you run to. Dashed is the part you don\'t make before they hit. Drag its end to stand elsewhere.' },
-      { part: 'court', needs: 'go', name: 'Red floor', sign: 'weak', text: 'What you and your partner leave open. You see it while you choose where to stand.' },
+      { part: 'court', needs: 'steer', name: 'Orange ring', sign: 'me', text: 'You. The arrow shows where you push, and the orange dot is the place you tapped.' },
+      { part: 'court', needs: 'under', name: 'Yellow circle with a word', sign: 'stand', text: 'Stand there to hit their lob over your head. The ball is there when the outer ring meets the inner one.' },
       { part: 'court', needs: 'them', name: 'Under a name', text: 'What that player is known for, good or bad, as far as you know. Keep the ball away from a "Huge smash".' },
       { part: 'court', needs: 'open', name: 'They expect it', text: 'Opponents remember where you aim. The side you use least surprises them.' },
       { part: 'court', name: 'Wind', text: 'The arrow under the score shows where it blows to, seen from where you stand. Ring and paths already count with it. It turns when you change ends.' },
       { part: 'buttons', name: 'Struck through', text: 'Not with this ball. The reason stands below it.' },
-      { part: 'buttons', needs: 'when', name: 'Now or later', text: 'Out of the air, before the glass or after it. Later gives you more time, and them as well.' },
-      { part: 'buttons', needs: 'go', name: 'Where you go', text: 'You choose right after your own or your partner\'s shot. The net wins most points, the back gives you time.' },
-      { part: 'buttons', needs: 'ready', name: 'They are about to hit', text: 'Run on, stop, or take a step. Whoever still runs when they hit reacts later, and turns with difficulty.' },
+      { part: 'buttons', needs: 'later', name: 'Let it bounce', text: 'You let the ball go by and hit it after the bounce or the glass. It gives you more time, and them as well. Or you leave it to your partner.' },
       { part: 'buttons', needs: 'power', name: 'Power', text: 'Harder gives them less time, and you a bigger ring. For a lob it is the height. The small mark is your usual swing.' },
       { part: 'buttons', needs: 'spin', name: 'Spin', text: 'Slice stays low, topspin jumps, side spin turns off the glass to your racket side. More is harder to control, above all on a fast ball.' },
       { part: 'buttons', needs: 'spin', name: 'Safe or risky', text: 'Little power and spin nearly always goes in. The better you are at a shot, the less control a risky one costs.' },
-      { part: 'buttons', needs: 'angle', name: 'Where you look from', text: 'From behind, behind your head, from above, or through your own eyes. It changes nothing in the match.' },
-      { part: 'buttons', needs: 'angle', name: 'A little from the side', text: 'Swipe left or right over the court to turn the camera. Tap the button of that view to look straight again.' },
+      { part: 'buttons', needs: 'angle', name: 'Where you look from', text: 'From behind, behind your head, from above, or through your own eyes. You can change it at any time, also while you run.' },
+      { part: 'buttons', needs: 'angle', name: 'A little from the side', text: 'Swipe left or right while time stands still to turn the camera. Tap the button of that view to look straight again.' },
       { part: 'buttons', needs: 'coach', name: 'Coach', text: 'The whistle asks for the best shot. Once in every match.' },
-      { part: 'match', name: 'Your ball or not', text: 'Your partner plays their own balls. You choose where to go, and what to do with every ball that comes to you.' },
+      { part: 'match', needs: 'steer', name: 'Running', text: 'Put your thumb anywhere and push, or tap a place. Let go and you wait there for the next hit, but a ball that is yours you go and get.' },
+      { part: 'match', needs: 'steer', name: 'Where to run', text: 'The net wins most points, the back gives you time. Whoever still runs when they hit reacts later.' },
+      { part: 'match', name: 'When time stands still', text: 'Only when you can hit the ball, and when you serve. The rest of the rally runs on.' },
+      { part: 'match', name: 'Your ball or not', text: 'Your partner plays their own balls, unless you get to one first. Run away from yours, and they try to get it.' },
       { part: 'match', name: 'Showing off', text: 'Whoever has very soft hands sometimes plays one through the legs or behind the back, you too. It is only for show: the ball does what you chose.' },
-      { part: 'match', name: 'Go on', text: 'Something sensible is always picked already, so you can just go on.' },
       { part: 'match', name: 'Points you don\'t play', text: 'A match has far more points than you would want to play. You get the ones that matter most, and the rest play themselves with the same four people.' },
       { part: 'match', name: 'Afterwards', text: 'The analysis shows which choices were good and which were not, and lets you try them again.' },
     ],

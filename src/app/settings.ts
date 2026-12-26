@@ -1,7 +1,11 @@
 import { effect, signal } from '@preact/signals';
-import { LESSON_IDS } from '../match/lessons.ts';
+import { LESSON_IDS, STOPS } from '../match/lessons.ts';
 import type { View } from '../view/director.ts';
 import { get, put } from './store.ts';
+
+/** How fast a rally runs while I run along, as a share of real time. */
+export const TEMPOS = { slow: { name: 'Slow', speed: 0.5 }, normal: { name: 'Normal', speed: 0.7 }, real: { name: 'Real time', speed: 1 } } as const;
+export type Tempo = keyof typeof TEMPOS;
 
 export interface Settings {
   sound: boolean;
@@ -17,15 +21,16 @@ export interface Settings {
   quality: number | null;
   /** The level the game settled on by itself. */
   found: number | null;
-  /** Where I look from while I choose. */
+  /** Where I look from. */
   view: View;
+  tempo: Tempo;
   /** Things that have been explained once. */
   seen: string[];
   /** Missing on phones where the game was played before there was a tutorial. */
   school?: boolean;
 }
 
-const START: Settings = { sound: true, crowd: true, umpire: true, music: true, haptics: true, calm: null, quality: null, found: null, view: 'behind', seen: [], school: true };
+const START: Settings = { sound: true, crowd: true, umpire: true, music: true, haptics: true, calm: null, quality: null, found: null, view: 'behind', tempo: 'normal', seen: [], school: true };
 
 export const settings = signal<Settings>(START);
 
@@ -44,7 +49,7 @@ export function firstTime(what: string): boolean {
 }
 
 /** Whether the first match has done its work: from here on nobody needs an empty screen. */
-export const schooled = (): boolean => ['aim', 'shot', 'power', 'open'].every((id) => settings.value.seen.includes(id)) && ['go', 'run'].some((id) => settings.value.seen.includes(id));
+export const schooled = (): boolean => ['aim', 'shot', 'power', 'open'].every((id) => settings.value.seen.includes(id)) && ['steer', 'go', 'run'].some((id) => settings.value.seen.includes(id));
 
 /** Everything about playing a match is told again. */
 export const forgetLessons = (): void => change({ seen: settings.value.seen.filter((x) => x !== 'yours' && !LESSON_IDS.includes(x)) });
@@ -56,9 +61,9 @@ export async function loadSettings(): Promise<void> {
   const saved = await get<Partial<Settings>>('settings');
   if (saved) {
     const seen = saved.seen ?? [];
-    // Whoever played before the tutorial existed has found out by now.
+    // Whoever played before the tutorial existed has found out by now. Running came later.
     const old = !saved.school && seen.includes('yours');
-    settings.value = { ...START, ...saved, school: true, seen: old ? [...new Set([...seen, ...LESSON_IDS])] : seen };
+    settings.value = { ...START, ...saved, school: true, seen: old ? [...new Set([...seen, ...LESSON_IDS.filter((id) => !(id in STOPS))])] : seen };
   }
   let first = true;
   effect(() => {

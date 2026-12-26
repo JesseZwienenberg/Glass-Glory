@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { strayed, type Tap } from '../src/app/taps.ts';
+import { strayed, unseen, type Tap } from '../src/app/taps.ts';
 
 const tap = (at: number, on: string, y = 700): Tap => ({ at, x: 200, y, on });
 
@@ -10,4 +10,10 @@ test('the second half of a double tap does not press what has just appeared', ()
   expect(strayed(tap(0, 'Left'), tap(150, 'Play', 500))).toBe(false);
   expect(strayed(tap(0, 'To the match day'), tap(600, 'This is the team'))).toBe(false);
   expect(strayed(null, tap(0, 'Play'))).toBe(false);
+});
+
+test('a thumb that was running does not press a button that comes up under it', () => {
+  expect(unseen(1100, 1000)).toBe(true);
+  expect(unseen(1500, 1000)).toBe(false);
+  expect(unseen(1500, -Infinity)).toBe(false);
 });

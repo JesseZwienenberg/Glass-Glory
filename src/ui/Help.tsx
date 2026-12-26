@@ -56,7 +56,7 @@ function MatchHelp() {
   const entries = tonight ? [{ name: `Tonight: ${tonight.title.toLowerCase()}`, text: tonight.notes.map((n) => n.line).join(' ') }, ...listed] : listed;
   return (
     <Slip
-      title={HELP.match.title} close={() => { helpOpen.value = null; }}
+      title={HELP.match.title} part={part} close={() => { helpOpen.value = null; }}
       base={<div class="ways" role="group" aria-label="What about">{parts.map((x) => <button type="button" key={x} aria-pressed={x === part} onClick={() => setPart(x)}>{PARTS[x]}</button>)}</div>}
     >
       <List entries={part === 'ball' ? ball : entries} />

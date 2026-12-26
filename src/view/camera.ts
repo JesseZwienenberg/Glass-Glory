@@ -1,5 +1,6 @@
 /** Camera positions, fitted to the screen and to what the interface leaves free. */
 import * as THREE from 'three';
+import { smooth } from './space.ts';
 
 /** How far the ordinary cameras look, in metres. */
 export const FAR = 160;
@@ -123,10 +124,43 @@ const HEAD = 2.45;
 const BACK = 2.1;
 const ASIDE = 0.42;
 
-/** Through my own eyes, at the ball I am about to play: `x` and `z` on the floor of the scene. */
-export function eyesAt(rig: Rig, x: number, z: number, turn: number): Shot {
+/** In a rally the middle of their half is a little above the middle of the screen. */
+const RALLY = 0.1;
+
+/** Through my own eyes, from where I am or at the ball I am about to play: `x` and `z` on the floor of the scene. `taken`: the interface needs its room. */
+export function eyesAt(rig: Rig, x: number, z: number, taken: boolean, turn: number): Shot {
   const pos = new THREE.Vector3(x * 0.94, EYE, Math.min(9.5, z + 0.6));
-  return turned(towards(rig, pos, new THREE.Vector3(x * 0.12, 0, -5), rig.middle), pos.x, pos.z, turn);
+  return turned(towards(rig, pos, new THREE.Vector3(x * 0.12, 0, -5), taken ? rig.middle : RALLY), pos.x, pos.z, turn);
+}
+
+/** Tilts a low camera up for a ball that would leave the picture at the top, but keeps the floor in it from `down` degrees below the horizon. */
+export function lookUp(shot: Shot, ball: { x: number; y: number; z: number }, down: number): void {
+  const { pos, look, fov } = shot;
+  const half = rad(fov / 2);
+  const flat = Math.hypot(look.x - pos.x, look.z - pos.z);
+  const now = Math.atan2(look.y - pos.y, flat);
+  const up = Math.atan2(ball.y - pos.y, Math.max(1, Math.hypot(ball.x - pos.x, ball.z - pos.z)));
+  const want = Math.max(now, Math.min(up - half * 0.75, half - rad(down)));
+  look.y = pos.y + Math.tan(want) * flat;
+}
+
+/** Turns a low camera towards a ball that would leave the picture at the side, by `most` degrees at most, and as long as `me` stays in it. */
+export function lookAside(rig: Rig, shot: Shot, ball: { x: number; z: number }, most: number, me: { x: number; z: number } | null = null): void {
+  const { pos, look, fov } = shot;
+  const dx = look.x - pos.x;
+  const dz = look.z - pos.z;
+  const angle = (p: { x: number; z: number }, near: number): number =>
+    Math.atan2((p.z - pos.z) * dx - (p.x - pos.x) * dz, Math.max((p.x - pos.x) * dx + (p.z - pos.z) * dz, near));
+  const off = angle(ball, Math.hypot(dx, dz));
+  const room = Math.atan(Math.tan(rad(fov / 2)) * rig.aspect) * 0.8;
+  let by = Math.sign(off) * Math.min(rad(most), Math.max(0, Math.abs(off) - room));
+  if (me) {
+    const mine = angle(me, 0.1);
+    by = THREE.MathUtils.clamp(by, Math.min(0, mine - room), Math.max(0, mine + room));
+  }
+  const [sin, cos] = [Math.sin(by), Math.cos(by)];
+  look.x = pos.x + dx * cos - dz * sin;
+  look.z = pos.z + dz * cos + dx * sin;
 }
 
 /** Turns around somebody at `x` and `z`, and stays between the side walls. */
@@ -165,8 +199,26 @@ export function headAt(rig: Rig, x: number, z: number, taken: boolean, turn: num
   const ahead = new THREE.Vector3(to.x - x, 0, to.z - z).normalize();
   const side = x > 0 ? -1 : 1;
   const pos = new THREE.Vector3(x - ahead.x * BACK - ahead.z * side * ASIDE, HEAD, z - ahead.z * BACK + ahead.x * side * ASIDE);
-  return turned(towards(rig, pos, to, taken ? rig.middle : 0.1), x, z, turn);
+  return turned(towards(rig, pos, to, taken ? rig.middle : RALLY), x, z, turn);
 }
+
+/** Behind a place to run back to for a lob: how high, and how far back. */
+const LOB = 3.5;
+const LOB_BACK = 3.7;
+
+/** When a lob goes over my head, both low views step back until the place to hit it from lies between me and the camera. */
+export function lobAt(rig: Rig, me: { x: number; z: number }, stand: { x: number; z: number }, turn: number): Shot {
+  // Far apart, both of them get half of the picture.
+  const mine = 0.2 + 0.3 * smooth((Math.abs(stand.x - me.x) - 1) / 1.5);
+  const x = stand.x * (1 - mine) + me.x * mine;
+  const pos = new THREE.Vector3(x, LOB, stand.z + LOB_BACK);
+  const shot = turned(towards(rig, pos, new THREE.Vector3(x * 0.3, 0, -4), RALLY), stand.x, stand.z, turn);
+  shot.fov = Math.min(92, shot.fov + 10);
+  return shot;
+}
+
+/** Nobody stands further back than this. */
+const INSIDE = 9.8;
 
 /** The camera that chases a goal, with a little shake on hard balls. */
 export class Chaser {
@@ -197,7 +249,9 @@ export class Chaser {
     camera.lookAt(now.look);
     camera.fov = now.fov;
     // From straight above, the roof and its lights are in the way: cut them off.
-    camera.near = steep > 0.5 ? Math.max(0.3, away - 5.5) : 0.3;
+    // The same goes for the posts of our own back glass when a low camera stands just outside it.
+    const out = now.pos.z - INSIDE;
+    camera.near = steep > 0.5 ? Math.max(0.3, away - 5.5) : out > 0 && out < 4 ? 0.3 + out * (Math.hypot(from.x, from.z) / away) : 0.3;
     // On a small screen it hangs hundreds of metres up, and still has to see the floor.
     camera.far = steep > 0.5 ? away + 12 : FAR;
     camera.updateProjectionMatrix();

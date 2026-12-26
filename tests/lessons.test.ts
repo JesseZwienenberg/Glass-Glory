@@ -2,11 +2,12 @@ import { expect, test } from 'vitest';
 import { HELP, shotLine } from '../src/content/help.ts';
 import { newCareer } from '../src/career/create.ts';
 import { careerTrial, finishTrial, trialMate } from '../src/career/trial.ts';
-import { ELSEWHERE, LESSONS, lessonFor } from '../src/match/lessons.ts';
+import { ELSEWHERE, LESSONS, STOPS, lessonFor } from '../src/match/lessons.ts';
 import { plainChoice, waysOf } from '../src/match/options.ts';
 import { startChoice } from '../src/match/read.ts';
 import { Session, newSave } from '../src/match/session.ts';
 import { renew } from '../src/save/file.ts';
+import { Kind } from '../src/sim/contact.ts';
 import { SHOT_SPECS } from '../src/sim/shots.ts';
 import type { Shot, Side, Style } from '../src/sim/types.ts';
 
@@ -18,20 +19,24 @@ function evening(seed: number): { s: Session; told: string[] } {
   const { made, seat } = careerTrial(career(seed));
   const s = new Session(newSave(made.setup, seat, made.state));
   const told: string[] = [];
+  s.simple = true;
   for (;;) {
     s.skip();
     if (s.over) return { s, told };
     s.begin();
     for (let m = s.moment(); m.kind !== 'done'; m = s.moment()) {
-      if (m.kind === 'move') {
-        s.move(null);
+      if (m.kind === 'run') {
+        s.run();
         continue;
       }
       const rally = s.rally!;
-      const choice = (told.includes('danger') ? startChoice : plainChoice)(rally);
-      const l = lessonFor({ rally, ways: waysOf(rally), choice, quiz: false }, told);
+      const [now, ...later] = rally.contacts[Kind.Serve]!.ok ? [] : s.chances();
+      const ways = now?.ways ?? waysOf(rally);
+      const choice = (told.includes('danger') ? startChoice : plainChoice)(rally, ways.map((w) => w.contact));
+      const l = lessonFor({ rally, ways, choice, later: later.length > 0, quiz: false }, told);
       if (l) told.push(l.id);
-      s.play(choice, null);
+      s.simple = !told.includes('power');
+      s.play(choice);
     }
     s.finish();
   }
@@ -53,7 +58,7 @@ test('the first lessons always come first, whatever the engine does with the ral
 });
 
 test('almost everything is told in one evening, and it is winnable without knowing anything', () => {
-  for (const id of ['danger', 'mate', 'lob', 'open', 'them']) expect(evenings.filter((e) => e.told.includes(id)).length, id).toBeGreaterThan(50);
+  for (const id of ['danger', 'later', 'mate', 'lob', 'open', 'them']) expect(evenings.filter((e) => e.told.includes(id)).length, id).toBeGreaterThan(50);
   expect(evenings.filter((e) => e.s.score.winner === 0).length).toBeGreaterThan(44);
 });
 
@@ -75,6 +80,8 @@ test('a career with a running trial survives saving, and forgets it afterwards',
 test('a lesson fits on the screen, and help stays short', () => {
   expect(new Set(LESSONS.map((l) => l.id)).size).toBe(LESSONS.length);
   for (const l of LESSONS) expect(Math.max(l.text.length, l.tried?.length ?? 0), l.id).toBeLessThan(100);
+  // Time stands still for these, and nothing else is on the screen.
+  for (const { text } of Object.values(STOPS)) expect(text.length, text).toBeLessThan(125);
   for (const text of Object.values(ELSEWHERE)) expect(text.length, text).toBeLessThan(100);
   for (const s of Object.keys(SHOT_SPECS) as Shot[]) expect(shotLine(s).length, s).toBeLessThan(100);
   for (const [topic, h] of Object.entries(HELP)) for (const e of h.entries) expect(e.text.length, `${topic}, ${e.name}`).toBeLessThan(170);

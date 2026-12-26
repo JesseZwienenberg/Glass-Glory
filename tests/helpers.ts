@@ -19,8 +19,8 @@ export const setupFor = (seed: number): MatchSetup => ({
 /** One step of a key point with the choice the game puts ready. False when the point is over. */
 export function stepOn(s: Session): boolean {
   const { kind } = s.moment();
-  if (kind === 'shot') s.play({ ...plainChoice(s.rally!), px: NaN, py: NaN }, null);
-  else if (kind === 'move') s.move(null);
+  if (kind === 'shot') s.play({ ...plainChoice(s.rally!), px: NaN, py: NaN });
+  else s.run();
   return kind !== 'done';
 }
 

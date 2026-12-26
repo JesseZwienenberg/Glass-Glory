@@ -4,12 +4,14 @@
  */
 import * as THREE from 'three';
 import { teamOf } from '../sim/court.ts';
+import type { Steering } from '../match/helm.ts';
 import { ballAt, ballOn, finishOf, strokeAt, type Film, type Mark, type Stroke } from '../match/film.ts';
 import { Restraint, TRICK_TEXT } from '../match/tricks.ts';
-import { Chaser, FAR, eyesAt, headAt, rigFor, type Rig, type Shot } from './camera.ts';
-import { behind, heroOf, isHigh, paceOf, sceneAt, scenesOf, unseen, type Scene } from './cinema.ts';
+import { Chaser, FAR, eyesAt, headAt, lobAt, lookAside, lookUp, rigFor, type Rig, type Shot } from './camera.ts';
+import { behind, heroOf, isHigh, paceOf, sceneAt, scenesOf, type Scene } from './cinema.ts';
 import type { Look } from './figure.ts';
 import { glowTexture, Ribbon, shared } from './fx.ts';
+import { Guide, type Marks } from './guide.ts';
 import { buildHall, type Hall } from './hall.ts';
 import { Overlay, type Layers } from './overlay.ts';
 import { Post } from './post.ts';
@@ -19,7 +21,7 @@ import { Troupe } from './troupe.ts';
 import { INDOORS, type Evening } from './weather.ts';
 
 export type Mode = 'parade' | 'film';
-/** Where I look from while time stands still. */
+/** Where I look from. */
 export const VIEWS = ['behind', 'head', 'above', 'eyes'] as const;
 export type View = (typeof VIEWS)[number];
 
@@ -51,16 +53,32 @@ export interface Events {
   next?: (seat: number) => void;
   /** A running foot lands, with the speed of its owner. */
   step?: (x: number, y: number, speed: number, slow: boolean) => void;
-  /** Dragging during a decision, in court coordinates. `done` is true on release. */
-  drag?: (what: 'target' | 'spot', x: number, y: number, done: boolean) => void;
+  /** The target is dragged during a decision, in court coordinates. `done` is true on release. */
+  drag?: (x: number, y: number, done: boolean) => void;
+  /** A finger steers me while the film runs. */
+  steer?: (how: Steering) => void;
   rate?: (fps: number) => void;
   quality?: (level: number) => void;
 }
 
+/** A point that is still being played: it goes along with the clock, and says when that stops. */
+export interface Live {
+  /** Film time at which something happens next. */
+  readonly due: number;
+  /** Film time at which time is going to stand still, as far as is known now, or null. */
+  readonly pause: number | null;
+  /** The clock has come to `t`. True when it has to stand still. */
+  tick: (t: number) => boolean;
+  /** The clock is about to go on from `t`. */
+  drive: (t: number) => void;
+}
+
 export interface PlayOptions {
   from?: number;
-  /** Film time at which to stop for a decision, or null to run to the end. */
+  /** Film time at which to stop, or null to run to the end. */
   freezeAt?: number | null;
+  /** Instead of that: a point that is made while it is being watched. */
+  live?: Live | null;
   /** Playing speed; highlights run a little faster. */
   speed?: number;
   /** Slow motion and the low camera for the deciding ball. */
@@ -75,10 +93,17 @@ const BALL = 0.033;
 const BALL_SCALE = 1.9;
 const TRAIL = 26;
 const FLASH = '#fff6c8';
-/** Pixels around the target and the end of my run where a finger takes hold of them. */
+/** Pixels around the target where a finger takes hold of it. */
 const HOLD = 64;
 /** Seconds of film between two decisions below which the camera stays where it is, and time wastes none on stopping and starting. */
-const HOP = 2.4;
+const HOP = 1.2;
+/** Pixels that a finger has to move before it steers, and how far it pulls the middle of the stick along. */
+const DEAD = 9;
+const STICK = 52;
+/** Seconds: a shorter touch without a move is a tap, a longer one holds me where I am. */
+const TAP = 0.3;
+/** Metres in front of me from which a place to stand for a lob would leave the picture of a low camera at the bottom. */
+const BEHIND_ME = 1.6;
 /** Pixels to swipe from the middle to the furthest angle. */
 const SWIPE = 170;
 
@@ -125,7 +150,7 @@ export class Director {
   private tags: { tag: Tag; el: HTMLElement; side: Side | null }[] = [];
   private rig: Rig;
   private film: Film | null = null;
-  private play: Required<Omit<PlayOptions, 'lift'>> = { from: 0, freezeAt: null, speed: 1, drama: false, linger: 1.6 };
+  private play: Required<Omit<PlayOptions, 'lift'>> = { from: 0, freezeAt: null, live: null, speed: 1, drama: false, linger: 1.6 };
   private frozen = false;
   /** The last moment of this film at which time stood still. */
   private halted = -Infinity;
@@ -148,12 +173,20 @@ export class Director {
   private dragging = false;
   /** A finger is turning the camera. */
   private turning = false;
+  /** The finger that steers me: where it went down, or where it pulled the middle to, and where it is now. */
+  private stick: { id: number; x: number; y: number; dx: number; dy: number; since: number; moved: boolean; held: boolean } | null = null;
+  private readonly knob = document.createElement('div');
+  /** What lies on the floor while the film runs, or null. */
+  marks: Marks | null = null;
+  private readonly guide = new Guide();
+  private guiding = 0;
   /** How far each view is turned, from -1 (seen from the left) to 1. */
   private turns: Record<View, number> = straight();
   /** Moments of this film with a camera of their own, and the one that is on now. */
   private scenes: Scene[] = [];
   private filming: Scene | null = null;
-  private planned = -1;
+  /** The last stroke they know about, and whether the point was decided with it. */
+  private planned: { stroke: Stroke | undefined; over: boolean } | null = null;
   private readonly restraint = new Restraint();
   /** Says which trick it was. */
   private readonly banner = document.createElement('p');
@@ -162,7 +195,9 @@ export class Director {
     this.tagBox = tagBox;
     this.banner.className = 'flourish';
     this.banner.append(document.createElement('strong'), document.createElement('span'));
-    this.tagBox.append(this.banner);
+    this.knob.className = 'stick';
+    this.knob.append(document.createElement('i'));
+    this.tagBox.append(this.banner, this.knob);
     this.canvas = canvas;
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, stencil: true, powerPreference: 'high-performance' });
     this.renderer.toneMapping = THREE.NoToneMapping;
@@ -178,7 +213,7 @@ export class Director {
     this.flash.renderOrder = 13;
     this.ring = new THREE.Mesh(new THREE.RingGeometry(0.8, 1, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: FLASH, transparent: true, depthWrite: false }));
     this.ring.renderOrder = 4;
-    this.scene.add(this.hall.ball, this.trail.mesh, this.flash, this.ring, this.aimed, this.overlay.group);
+    this.scene.add(this.hall.ball, this.trail.mesh, this.flash, this.ring, this.aimed, this.overlay.group, this.guide.mesh);
     this.aimed.renderOrder = 4;
     this.rig = rigFor(1, 2, 100, 300);
     this.resize();
@@ -205,23 +240,30 @@ export class Director {
   roll(film: Film, o: PlayOptions = {}): void {
     const same = this.film === film && this.mode === 'film' && o.from === undefined;
     this.hall.weather.wind(film.wind.x, -film.wind.y);
-    this.play = { from: o.from ?? this.t, freezeAt: o.freezeAt ?? null, speed: o.speed ?? 1, drama: o.drama ?? false, linger: o.linger ?? 1.6 };
+    this.play = { from: o.from ?? this.t, freezeAt: o.freezeAt ?? null, live: o.live ?? null, speed: o.speed ?? 1, drama: o.drama ?? false, linger: o.linger ?? 1.6 };
     this.film = film;
     this.mode = 'film';
     this.restraint.hold(film, this.play.drama);
-    this.planned = -1;
+    this.planned = null;
     this.raise(o.lift ?? 0);
     this.told = { over: false, end: false };
     if (!same) {
+      this.scenes = [];
       this.t = this.play.from;
       this.halted = -Infinity;
       this.cut = true;
       this.since = 9;
     } else if (this.frozen) this.since = 0;
-    const next = this.play.freezeAt;
+    const next = this.pause;
     this.hop = same && next !== null && next - this.t < HOP;
     this.frozen = false;
     this.layers(null);
+  }
+
+  /** Film time at which time is going to stand still, or null. */
+  private get pause(): number | null {
+    const { live, freezeAt } = this.play;
+    return live ? live.pause : freezeAt;
   }
 
   /** One pair at the net, facing the camera. */
@@ -233,6 +275,7 @@ export class Director {
     this.filming = null;
     this.scenes = [];
     this.banner.classList.remove('on');
+    this.marks = null;
     this.frozen = false;
     this.clock = 0;
     this.pan = 0;
@@ -358,23 +401,52 @@ export class Director {
       const c = pixel(at.x);
       return !(c.z <= 1) ? Infinity : Math.hypot(e.offsetX - c.x, e.offsetY - c.y) / (HOLD + Math.abs(pixel(at.x + room).x - c.x));
     };
-    /** What a finger takes hold of: the target or the end of my run when it is close, and otherwise the camera. */
-    const held = (e: PointerEvent, l: Layers): 'target' | 'spot' | null => {
-      const target = l.ellipse ? reach(e, l.ellipse, Math.min(1, l.ellipse.long)) : Infinity;
-      const spot = this.close ? Infinity : reach(e, l.goal, 0);
-      if (Math.min(target, spot) > 1) return null;
-      return target <= spot ? 'target' : 'spot';
-    };
+    /** Whether a finger takes hold of the target. Anywhere else it turns the camera. */
+    const held = (e: PointerEvent, l: Layers): boolean => l.ellipse !== null && reach(e, l.ellipse, Math.min(1, l.ellipse.long)) <= 1;
     type Spot = { x: number; y: number };
-    /** `what` is what moves with the finger, and `tap` where a touch without a move puts something. */
-    let grab: { what: 'target' | 'spot' | null; tap: { what: 'target' | 'spot'; at: Spot } | null; from: Spot; at: Spot; now: Spot; moved: boolean; turn: number } | null = null;
+    /** `tap` is where a touch without a move puts the target. */
+    let grab: { target: boolean; tap: Spot | null; from: Spot; at: Spot; now: Spot; moved: boolean; turn: number } | null = null;
     let swipe: { x: number; pan: number } | null = null;
     const letGo = (): void => {
       grab = null;
       swipe = null;
       this.dragging = this.turning = false;
     };
+    /** Tells which way the finger pushes, on court: up is where I look. */
+    const push = (): void => {
+      const s = this.stick!;
+      const { elements: m } = this.camera.matrixWorld;
+      const flat = this.filming ? 0 : Math.hypot(m[0]!, m[2]!);
+      const [rx, rz] = flat > 0.1 ? [m[0]! / flat, m[2]! / flat] : [1, 0];
+      const long = Math.hypot(s.dx, s.dy);
+      const [side, up] = [s.dx / long, -s.dy / long];
+      this.on.steer?.({ kind: 'push', x: side * rx + up * rz, y: -(side * rz - up * rx) });
+    };
+    const steering = (e: PointerEvent): boolean => {
+      const s = this.stick;
+      if (!s || s.id !== e.pointerId) return false;
+      s.dx = e.offsetX - s.x;
+      s.dy = e.offsetY - s.y;
+      const long = Math.hypot(s.dx, s.dy);
+      // The middle comes along, so turning back is always a short way.
+      if (long > STICK) {
+        s.x += s.dx * (1 - STICK / long);
+        s.y += s.dy * (1 - STICK / long);
+        s.dx *= STICK / long;
+        s.dy *= STICK / long;
+      }
+      if (long > DEAD) s.moved = true;
+      if (!s.moved) return true;
+      if (long > DEAD) push();
+      else this.on.steer?.({ kind: 'stay' });
+      return true;
+    };
     canvas.addEventListener('pointerdown', (e) => {
+      if (this.mode === 'film' && !this.frozen && this.on.steer && !this.stick) {
+        canvas.setPointerCapture(e.pointerId);
+        this.stick = { id: e.pointerId, x: e.offsetX, y: e.offsetY, dx: 0, dy: 0, since: this.clock, moved: false, held: false };
+        return;
+      }
       if (!e.isPrimary) return;
       canvas.setPointerCapture(e.pointerId);
       pressed = { x: e.clientX, y: e.clientY };
@@ -384,17 +456,16 @@ export class Director {
       }
       const l = this.frozen && this.on.drag ? this.overlayLayers : null;
       const p = l ? ground(e) : null;
-      const what = l && p ? held(e, l) : null;
-      const from = what === 'target' ? { x: l!.ellipse!.x, y: l!.ellipse!.y } : what === 'spot' ? { ...l!.goal } : { x: 0, y: 0 };
-      const tap = l && p ? { what: l.ellipse && (p.y > 0 || this.close) ? 'target' as const : 'spot' as const, at: p } : null;
-      grab = { what, tap, from, at: p ?? from, now: from, moved: false, turn: this.turns[this.shown] };
+      const target = l !== null && p !== null && held(e, l);
+      const from = target ? { x: l!.ellipse!.x, y: l!.ellipse!.y } : { x: 0, y: 0 };
+      grab = { target, tap: l?.ellipse && p && (p.y > 0 || this.close) ? p : null, from, at: p ?? from, now: from, moved: false, turn: this.turns[this.shown] };
     });
     canvas.addEventListener('pointermove', (e) => {
-      if (!e.isPrimary) return;
+      if (steering(e) || !e.isPrimary) return;
       if (swipe) this.pan = clamp(swipe.pan - (e.clientX - swipe.x) * 0.012, -2.4, 2.4);
       if (!grab) return;
       this.touched = performance.now();
-      if (!grab.what) {
+      if (!grab.target) {
         const dx = e.clientX - pressed.x;
         if (Math.hypot(dx, e.clientY - pressed.y) > 8) grab.moved = true;
         if (!grab.moved) return;
@@ -407,25 +478,35 @@ export class Director {
       }
       if (!this.frozen) return;
       // The grab point does not matter, so a thumb never hides what it moves.
-      const p = this.low && grab.what === 'target' ? null : ground(e);
-      if (this.low && grab.what === 'target') grab.now = fromEyes(e, grab.from);
+      const p = this.low ? null : ground(e);
+      if (this.low) grab.now = fromEyes(e, grab.from);
       else if (p) grab.now = { x: grab.from.x + p.x - grab.at.x, y: grab.from.y + p.y - grab.at.y };
       if (Math.hypot(grab.now.x - grab.from.x, grab.now.y - grab.from.y) > 0.2) grab.moved = true;
       if (!grab.moved) return;
-      this.dragging = grab.what === 'target';
-      this.on.drag?.(grab.what, grab.now.x, grab.now.y, false);
+      this.dragging = true;
+      this.on.drag?.(grab.now.x, grab.now.y, false);
     });
-    const release = (e: PointerEvent): void => {
-      if (!e.isPrimary) return;
+    /** The finger that steered me is gone. A short touch sends me to that place. */
+    const lift = (e: PointerEvent, done: boolean): boolean => {
+      const s = this.stick;
+      if (!s || s.id !== e.pointerId) return false;
+      this.stick = null;
+      const p = done && !s.moved && !s.held && !this.frozen && !this.filming ? ground(e) : null;
+      this.on.steer?.(p ? { kind: 'to', ...p } : { kind: 'off' });
+      return true;
+    };
+    canvas.addEventListener('pointerup', (e) => {
+      if (lift(e, true) || !e.isPrimary) return;
       if (grab && this.frozen) {
         if (!grab.moved) {
-          if (grab.tap) this.on.drag?.(grab.tap.what, grab.tap.at.x, grab.tap.at.y, true);
-        } else if (grab.what) this.on.drag?.(grab.what, grab.now.x, grab.now.y, true);
+          if (grab.tap) this.on.drag?.(grab.tap.x, grab.tap.y, true);
+        } else if (grab.target) this.on.drag?.(grab.now.x, grab.now.y, true);
       }
       letGo();
-    };
-    canvas.addEventListener('pointerup', release);
-    canvas.addEventListener('pointercancel', letGo);
+    });
+    canvas.addEventListener('pointercancel', (e) => {
+      if (!lift(e, false)) letGo();
+    });
   }
 
   private get overlayLayers(): Layers | null {
@@ -445,10 +526,12 @@ export class Director {
   private advance(dt: number): void {
     const f = this.film;
     if (!f || this.frozen) return;
+    const { live, speed, linger } = this.play;
+    live?.drive(this.t);
     this.plan(f);
-    const { freezeAt, speed, linger } = this.play;
+    const freezeAt = this.pause;
     let rate = speed;
-    const [ease, slowest, start] = this.hop ? [0.16, 0.2, 0.3] : [0.4, 0.05, 0.55];
+    const [ease, slowest, start] = this.hop ? [0.16, 0.2, 0.3] : [0.2, 0.15, 0.45];
     if (freezeAt !== null) rate = Math.min(rate, clamp((freezeAt - this.t) / ease, slowest, 1));
     if (this.since < 1) rate = Math.min(rate, 0.06 + (this.since / start) ** 2);
     const c = this.t - this.climax;
@@ -456,12 +539,18 @@ export class Director {
     rate = Math.min(rate, paceOf(this.scenes, this.t));
     const before = this.t;
     this.t += dt * rate;
-    if (freezeAt !== null && this.t >= freezeAt) {
+    if (live) {
+      while (!this.frozen && live.due <= this.t) {
+        const at = Math.max(before, live.due);
+        this.frozen = live.tick(live.due);
+        if (this.frozen) this.t = at;
+      }
+    } else if (freezeAt !== null && this.t >= freezeAt) {
       this.t = freezeAt;
-      this.halted = freezeAt;
       this.frozen = true;
     }
-    this.report(f, before, this.t, rate < 0.7);
+    if (this.frozen) this.halted = this.t;
+    this.report(f, before, this.t, rate < 0.7 * speed);
     if (this.frozen) this.on.freeze?.();
     if (!f.over) return;
     if (!this.told.over && this.t >= f.over.at) {
@@ -476,10 +565,15 @@ export class Director {
 
   /** Sends the film crew out, again after every new stroke. Whoever wants less movement keeps the ordinary cameras. */
   private plan(f: Film): void {
-    if (this.planned === f.strokes.length) return;
-    this.planned = f.strokes.length;
+    const stroke = f.strokes.at(-1);
+    if (this.planned?.stroke === stroke && this.planned?.over === (f.over !== null)) return;
+    this.planned = { stroke, over: f.over !== null };
+    this.restraint.hold(f, this.play.drama);
     const { aspect } = this.camera;
-    this.scenes = this.play.drama && !this.still ? unseen(scenesOf(f, aspect), this.halted) : [];
+    // One that has started goes on, whatever has been added to the film since. One that we hear of too late is left out.
+    const had = this.scenes.filter((x) => x.from <= this.t);
+    this.scenes = !this.play.drama || this.still ? []
+      : scenesOf(f, aspect).map((x) => had.find((y) => y.from === x.from) ?? x).filter((x) => had.includes(x) || x.slowest[0] > Math.max(this.halted, this.t));
     if (f.over) this.hero = behind(f, f.strokes.at(-1)!, aspect);
   }
 
@@ -527,8 +621,27 @@ export class Director {
     this.hall.weather.update(dt, this.frozen ? 1 : 0, this.still);
     if (this.mode === 'parade') this.drawParade(dt);
     else if (this.film) this.drawFilm(this.film, dt);
+    this.drawGuide(chase);
     this.placeTags();
     this.cut = false;
+  }
+
+  /** The marks on the floor and the stick under my thumb, while the film runs. */
+  private drawGuide(chase: (a: number, b: number, k: number) => number): void {
+    const { stick, marks } = this;
+    const seen = this.mode === 'film' && !this.filming && marks !== null;
+    const running = seen && !this.frozen;
+    this.guiding = chase(this.guiding, seen ? 1 : 0, 10);
+    const me = seen ? this.troupe.at(this.me) : null;
+    this.guide.update(this.guiding, marks, { x: me?.x ?? 0, y: -(me?.z ?? 0) }, this.t, chase);
+    if (stick && running && !stick.moved && !stick.held && this.clock - stick.since > TAP) {
+      stick.held = true;
+      this.on.steer?.({ kind: 'stay' });
+    }
+    this.knob.classList.toggle('on', stick !== null && running && (stick.moved || stick.held));
+    if (!stick) return;
+    this.knob.style.transform = `translate(${stick.x.toFixed(1)}px, ${stick.y.toFixed(1)}px)`;
+    (this.knob.firstElementChild as HTMLElement).style.transform = `translate(${stick.dx.toFixed(1)}px, ${stick.dy.toFixed(1)}px)`;
   }
 
   private drawParade(dt: number): void {
@@ -560,7 +673,7 @@ export class Director {
     this.troupe.update(f, t, dt, ball, this.scenes.length ? heroOf(f) : null, this.on.step);
     // Nobody sees their own back through their own eyes, and nobody sees the inside of a head.
     const self = this.troupe.actors[this.me];
-    if (self) self.entry.group.visible = !(this.low && !scene && (this.eyesOf >= 0 || this.troupe.at(this.me).setY(1.7).distanceTo(this.camera.position) < 0.9));
+    if (self) self.entry.group.visible = !this.inMyHead();
     const i = strokeAt(f, t);
     const s = f.strokes[i];
     const age = s ? t - s.at : 9;
@@ -608,7 +721,7 @@ export class Director {
     const won = f.over ? t - f.over.at : -1;
     shared.uCheer.value = f.over ? clamp((won - 0.1) * 2.2, 0, 1) * clamp((3.2 - won) * 0.8, 0.15, 1) * (this.play.drama ? 1 : 0.5) : 0;
     this.aim(f, ball);
-    const k2 = this.turning ? 18 : this.frozen ? 3.4 : this.since < 1.2 || (this.low && this.play.drama) ? 7 : 5.5;
+    const k2 = this.turning ? 18 : this.frozen ? 3.4 : this.low && this.play.live ? (this.since < 0.6 ? 7 : 11) : this.since < 1.2 ? 7 : 5.5;
     this.chaser.update(this.camera, dt, k2, this.cut, this.still);
     this.overlay.update(this.show, this.camera.position, {
       pulse: this.still ? 1 : 0.5 + 0.5 * Math.sin(this.clock * 3), dragging: this.dragging, close: this.close, dt,
@@ -635,12 +748,12 @@ export class Director {
   private aim(f: Film, ball: P3): void {
     const { goal } = this.chaser;
     if (this.filming) {
-      this.filming.shoot(this.t, goal);
+      this.filming.shoot!(this.t, goal);
       return;
     }
     const rig = this.rig.at(this.turns[this.shown]);
     const above = this.view === 'above';
-    const near = this.low ? this.nearby(ball) : null;
+    const near = this.low ? this.nearby(ball, f.over !== null) : null;
     const still = this.frozen || this.hop;
     const base = near ?? (above ? (still ? rig.top : rig.flat) : still ? rig.decide : rig.live);
     goal.pos.copy(base.pos);
@@ -648,8 +761,10 @@ export class Director {
     goal.fov = base.fov;
     if (above || still) return;
     if (!near) {
-      goal.pos.x += clamp(ball.x, -5, 5) * 0.35;
-      goal.look.x += clamp(ball.x, -5, 5) * 0.22;
+      // Whoever steers has to see where they are, wherever the ball is.
+      const x = clamp(this.play.live ? ball.x * 0.45 + this.troupe.at(this.me).x * 0.55 : ball.x, -5, 5);
+      goal.pos.x += x * 0.35;
+      goal.look.x += x * 0.22;
       goal.look.y += 0.5;
     }
     const last = f.strokes.at(-1);
@@ -657,7 +772,7 @@ export class Director {
     // Our own winner: the camera drops in behind the one who hits it.
     const c = this.t - last.at;
     const high = isHigh(last);
-    const hero = smooth((c + 1.0) / 0.4) * (1 - smooth((c - (high ? 1.05 : 0.75)) / 0.6));
+    const hero = smooth((c + 0.55) / 0.4) * (1 - smooth((c - (high ? 1.05 : 0.75)) / 0.6));
     if (hero <= 0) return;
     goal.pos.lerp(this.hero.pos, hero);
     goal.look.lerp(this.hero.look, hero);
@@ -675,26 +790,31 @@ export class Director {
   /** Time stands still, I aim, and I do that in a low view. */
   private get close(): boolean {
     const l = this.overlayLayers;
-    return this.low && this.frozen && !!l?.contact && !l.whole;
+    return this.low && this.frozen && !!l?.contact;
   }
 
-  /** The view in the picture right now: the low ones leave the rest of the story to the camera from behind. */
+  /** The view in the picture right now: the low ones are only for somebody who plays. */
   private get shown(): View {
     if (!this.low) return this.view;
-    return (this.frozen ? this.close : this.play.drama && !this.still) ? this.view : 'behind';
+    return (this.frozen && this.showing ? this.close : this.play.live) ? this.view : 'behind';
   }
 
   /** The camera of the low views, or null while the ordinary one tells the story. */
-  private nearby(ball: P3): Shot | null {
+  private nearby(ball: P3, over: boolean): Shot | null {
     const me = this.troupe.at(this.me);
     const contact = this.overlayLayers?.contact;
-    if (this.frozen) return !contact || !this.close ? null : this.view === 'eyes' ? eyesAt(this.rig, contact.x, -contact.y, this.turns.eyes) : headAt(this.rig, me.x, me.z, true, this.turns.head);
-    if (!this.play.drama || this.still) return null;
-    // A ball that comes off the glass behind me stays in the picture.
-    const shot = headAt(this.rig, me.x, me.z, false, this.turns.head);
-    const back = Math.max(0, ball.z + 1.3 - shot.pos.z);
+    const eyes = this.view === 'eyes';
+    if (this.frozen && this.showing) return !contact || !this.close ? null : eyes ? eyesAt(this.rig, contact.x, -contact.y, true, this.turns.eyes) : headAt(this.rig, me.x, me.z, true, this.turns.head);
+    if (!this.play.live) return null;
+    const stand = this.marks?.stand;
+    if (stand && -stand.y > me.z - BEHIND_ME) return lobAt(this.rig, me, { x: stand.x, z: -stand.y }, this.turns[this.view]);
+    const shot = eyes ? eyesAt(this.rig, me.x, me.z, false, this.turns.eyes) : headAt(this.rig, me.x, me.z, false, this.turns.head);
+    // A ball that comes off the glass behind me stays in the picture, and so does one that goes up, as long as I also see the floor ahead.
+    const back = over ? 0 : Math.max(0, ball.z + (eyes ? 0.9 : 1.3) - shot.pos.z);
     shot.pos.z += back;
     shot.look.z += back;
+    lookUp(shot, ball, eyes ? 34 : 42);
+    if (!over) lookAside(this.rig, shot, ball, eyes ? 24 : 16, eyes ? null : me);
     return shot;
   }
 
@@ -766,6 +886,12 @@ export class Director {
   /** The seat we look out of, or -1. */
   private get eyesOf(): number {
     return this.view === 'eyes' && this.close ? this.me : -1;
+  }
+
+  /** Whether the camera is so close to me that I would only be in the way. */
+  private inMyHead(): boolean {
+    if (!this.low || this.filming) return false;
+    return this.eyesOf >= 0 || this.troupe.at(this.me).setY(1.7).distanceTo(this.camera.position) < (this.view === 'eyes' ? 1.5 : 0.9);
   }
 
   draw(): void {

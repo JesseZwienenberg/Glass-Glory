@@ -102,7 +102,7 @@ async function boot(): Promise<void> {
       return;
     }
     const phase = p.phase.value;
-    mood(phase === 'shot' || phase === 'move' ? 'still' : phase === 'live' ? 'live' : 'between');
+    mood(phase === 'shot' || phase === 'tell' ? 'still' : phase === 'live' ? 'live' : 'between');
     if (phase === 'ending') crowd(p.shout.peek()?.good ?? false, 1);
     const score = p.score.peek();
     const time = phase === 'ending' ? 1100 : phase === 'stakes' ? 150 : 0;

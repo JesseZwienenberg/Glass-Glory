@@ -71,7 +71,7 @@ describe('my own match in a career', () => {
     s.begin();
     // Playing teaches more, and never makes us forget.
     save.open!.before.known[0].forEach((k, i) => expect(k).toBeGreaterThanOrEqual(state.known[0][i]!));
-    if (s.moment().kind === 'shot') s.play(decide(s.rally!, newChoice()), null);
+    if (s.moment().kind === 'shot') s.play(decide(s.rally!, newChoice()));
     const later = new Session(JSON.parse(JSON.stringify(save)));
     expect(later.moment()).toEqual(s.moment());
     expect(later.score).toEqual(s.score);
