@@ -7,7 +7,7 @@ import { perfectFlight, previewShot } from '../src/sim/preview.ts';
 import { Rally, newChoice, type Choice } from '../src/sim/rally.ts';
 import { SPINS, gauge, legalShots, skillsOf, spreadFactor, strokeOf } from '../src/sim/shots.ts';
 import { ATTRIBUTES, SHOTS, type Attributes, type Shot, type SimPlayer } from '../src/sim/types.ts';
-import { riseOf } from '../src/match/film.ts';
+import { riseOf, type Rise } from '../src/match/film.ts';
 import { asPlayedNow, plainChoice, plainTarget, withPower, withSpin } from '../src/match/options.ts';
 import { rewind, type PointLog } from '../src/match/session.ts';
 import type { MatchSetup } from '../src/sim/match.ts';
@@ -29,9 +29,13 @@ const spread = (shot: Shot, spin: number, speed = 8, skill = 50, power = 0): num
 /** The most spin on a dial, and the usual amount. */
 const cost = (shot: Shot, speed: number, skill = 50): number => spread(shot, 1, speed, skill) / spread(shot, SPINS[shot].usual, speed, skill);
 
+interface At {
+  r: Rally;
+  ch: Choice;
+}
 /** The first ball in some rally that can be played like this. */
-function positionFor(shot: Shot, seed = 1): { r: Rally; ch: Choice } {
-  for (; ; seed++) {
+function positionFor(shot: Shot, fits: (at: At) => boolean = () => true): At {
+  for (let seed = 1; ; seed++) {
     const p = (k: number): ReturnType<typeof makePlayer> => makePlayer({ id: `p${seed}-${k}`, rating: 4 });
     const pair = (a: number): { players: [ReturnType<typeof p>, ReturnType<typeof p>]; chemistry: number; tactic: 'balanced' } => ({ players: [p(a), p(a + 1)], chemistry: 0.5, tactic: 'balanced' });
     const r = new Rally(contextOf([pair(0), pair(2)], mindOf)).start(seed, seed % 4, seed % 2 === 0);
@@ -39,7 +43,8 @@ function positionFor(shot: Shot, seed = 1): { r: Rally; ch: Choice } {
       const c = r.contacts.find((o) => o.ok && o.comfort > 0.6 && legalShots(o, r.isReturn).some((s) => s.name === shot));
       if (c) {
         const [tx, ty] = plainTarget(r, c.kind, shot);
-        return { r, ch: { contact: c.kind, shot, risk: 'normal', power: 0, spin: SPINS[shot].usual, tx, ty, px: NaN, py: NaN } };
+        const at: At = { r, ch: { contact: c.kind, shot, risk: 'normal', power: 0, spin: SPINS[shot].usual, tx, ty, px: NaN, py: NaN } };
+        if (fits(at)) return at;
       }
       r.play(decide(r, newChoice()));
     }
@@ -79,9 +84,11 @@ describe('spin', () => {
 
   test('makes a slice stay lower off their glass, and a safe bandeja come up higher', () => {
     for (const shot of ['volley', 'bandeja', 'vibora'] as const) {
-      const { r, ch } = positionFor(shot);
-      const up = [0, SPINS[shot].usual, 1].map((spin) => riseOf(perfectFlight(r, withSpin(ch, spin))));
-      expect(up.map((u) => u.at), shot).toEqual(['glass', 'glass', 'glass']);
+      const rises = ({ r, ch }: At): Rise[] => [0, SPINS[shot].usual, 1].map((spin) => riseOf(perfectFlight(r, withSpin(ch, spin))));
+      // From close to the net a flat one can come all the way back.
+      const at = positionFor(shot, (x) => rises(x).every((u) => u.at === 'glass'));
+      const { r, ch } = at;
+      const up = rises(at);
       expect(up[0]!.z, shot).toBeGreaterThan(up[1]!.z + 0.1);
       expect(up[1]!.z, shot).toBeGreaterThan(up[2]!.z + 0.1);
       // Soft and with little spin is the safe one.

@@ -36,7 +36,7 @@ function evening(seed: number): { s: Session; told: string[] } {
   }
 }
 
-const evenings = Array.from({ length: 40 }, (_, i) => evening(i + 1));
+const evenings = Array.from({ length: 80 }, (_, i) => evening(i + 1));
 
 test('the trial starts with my own serve, and is one tiebreak to ten', () => {
   for (const { s } of evenings) {
@@ -52,8 +52,8 @@ test('the first lessons always come first, whatever the engine does with the ral
 });
 
 test('almost everything is told in one evening, and it is winnable without knowing anything', () => {
-  for (const id of ['danger', 'mate', 'lob', 'open', 'run', 'them']) expect(evenings.filter((e) => e.told.includes(id)).length, id).toBeGreaterThan(25);
-  expect(evenings.filter((e) => e.s.score.winner === 0).length).toBeGreaterThan(22);
+  for (const id of ['danger', 'mate', 'lob', 'open', 'run', 'them']) expect(evenings.filter((e) => e.told.includes(id)).length, id).toBeGreaterThan(50);
+  expect(evenings.filter((e) => e.s.score.winner === 0).length).toBeGreaterThan(44);
 });
 
 test('a career with a running trial survives saving, and forgets it afterwards', () => {

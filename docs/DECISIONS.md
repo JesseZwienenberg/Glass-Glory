@@ -188,3 +188,11 @@ One line each: what was chosen, and why.
 - **The "!" in the line-up goes away as soon as somebody has what they asked for**, and comes back when a change takes it away.
 - **A swipe over the court turns the camera, and only close to the target it aims**: like a map with a pin on it. A button for turning would have cost room that a small phone doesn't have.
 - **The camera turns by 24 degrees at most, and the whole court stays in the picture**: enough for depth, and nobody gets lost.
+- **A serve is only aimed**: "Middle", "Body" and "Glass" were three places in one box, and the target already says where.
+- **The volley, the block and the drop volley are one volley with a dial for power**: they were the same stroke, played harder or softer. The drop shot after a bounce stays a shot of its own, and so do chiquita, bandeja, víbora and both smashes, because they are different swings and not only different numbers.
+- **Every shot has a dial for power and one for spin, with a mark at the usual swing**: whoever doesn't care leaves them, and a safe or a risky version of the same shot is one slide away.
+- **A drive, a chiquita, a lob and a bajada slice to one side of the dial and topspin to the other**: the other shots only have the spin that belongs to them, because a topspin bandeja doesn't exist.
+- **Spin costs control, a lot more against a fast ball, and makes their answer less accurate**: Jesse's idea, and without the second half more spin was hardly ever worth it, because opponents simply took the ball before the glass.
+- **A better player pays less for power and spin above usual, and not for the usual swing**: risk becomes something to grow into, and the balance of ordinary shots stays where it was.
+- **Points from before the spin dial replay without it, bit for bit**: an analysis or a half-played match should not change because the game was updated.
+- **The full balance of career, rackets and signatures waits until the controls are right** (Jesse, 26 December): the quick checks say matches are still healthy, with rallies about a shot and a half shorter.

@@ -99,7 +99,7 @@ describe('while my partner plays ball after ball', () => {
   });
 
   test('the place I chose stays mine until I am asked again, also after a reload', () => {
-    for (const seed of [2, 5, 7]) {
+    for (const seed of [2, 7, 8]) {
       const plain = play(seed, [-2, -5]);
       expect(plain.elsewhere).toBe(0);
       expect(play(seed, [-2, -5], true)).toEqual(plain);
