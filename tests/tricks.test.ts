@@ -49,7 +49,10 @@ describe('who shows off', () => {
   });
 
   test('players without flair never do it', () => {
-    expect(films(everybody(5, (p) => ({ ...p, attributes: { ...p.attributes, touch: 30 } }))).flatMap(tricksIn)).toEqual([]);
+    // One of the four is a magician by nature, and those keep some flair even with poor hands.
+    const plain = everybody(5, (p) => ({ ...p, style: 'allRounder', attributes: { ...p.attributes, touch: 30 } }));
+    for (const p of plain.pairs.flatMap((pair) => pair.players)) expect(flairIn(p)).toBe(0);
+    expect(films(plain).flatMap(tricksIn)).toEqual([]);
   });
 });
 
