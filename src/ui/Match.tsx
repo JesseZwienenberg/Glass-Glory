@@ -8,6 +8,7 @@ import { spinName, spinSays } from '../match/explain.ts';
 import type { Rise } from '../match/film.ts';
 import { describeContact, powerOf, shotsAt, usualSpin } from '../match/options.ts';
 import type { Decision, Hint, Play } from '../app/play.ts';
+import { playedFor } from '../match/story.ts';
 import { change, settings } from '../app/settings.ts';
 import { endRetry, goHome, host, play, retry, settingsOpen, theDirector } from '../app/state.ts';
 import { goPuzzles, weighing } from '../app/puzzles.ts';
@@ -129,9 +130,12 @@ function Court({ p }: { p: Play }) {
       {skippable && <button type="button" class="skip" aria-label="Go on" onClick={() => p.tap()} />}
 
       {phase === 'stakes' && stakes && (
-        <div class="stakes" role="status">
-          <strong>{p.lead.value ? 'This one is yours' : stakes.title}</strong>
-          <span>{p.lead.value ? 'You play every ball that comes to you.' : stakes.swing}</span>
+        <div class="opening" role="status">
+          {p.meanwhile.value && <p class="auto"><Forward />{p.meanwhile.value}</p>}
+          <div class="stakes">
+            <strong>{p.lead.value ? 'This one is yours' : stakes.title}</strong>
+            <span>{p.lead.value ? 'You play every ball that comes to you.' : stakes.swing}</span>
+          </div>
         </div>
       )}
 
@@ -141,7 +145,7 @@ function Court({ p }: { p: Play }) {
 
       {phase === 'montage' && (
         <div class="lower montage" role="status">
-          <p class="auto"><Forward />{p.skipped.value === 1 ? 'One point' : `${p.skipped.value} points`} played for you</p>
+          <p class="auto"><Forward />{playedFor(p.skipped.value)}</p>
           <p class="line">{p.caption.value}</p>
           {p.why.value && <p class="hint">{p.why.value}</p>}
           <Bars bars={p.bars.value} />

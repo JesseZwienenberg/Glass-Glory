@@ -80,6 +80,11 @@ export class Restraint {
   private film: unknown = null;
   private seen = 0;
 
+  /** There has not been one in this match. */
+  get none(): boolean {
+    return this.shown === 0;
+  }
+
   /** Another match. */
   reset(): void {
     this.shown = 0;
