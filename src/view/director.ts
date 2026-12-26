@@ -7,7 +7,7 @@ import { teamOf } from '../sim/court.ts';
 import { ballAt, ballOn, finishOf, strokeAt, type Film, type Mark, type Stroke } from '../match/film.ts';
 import { Restraint, TRICK_TEXT } from '../match/tricks.ts';
 import { Chaser, FAR, eyesAt, headAt, rigFor, type Rig, type Shot } from './camera.ts';
-import { behind, heroOf, isHigh, paceOf, sceneAt, scenesOf, type Scene } from './cinema.ts';
+import { behind, heroOf, isHigh, paceOf, sceneAt, scenesOf, unseen, type Scene } from './cinema.ts';
 import type { Look } from './figure.ts';
 import { glowTexture, Ribbon, shared } from './fx.ts';
 import { buildHall, type Hall } from './hall.ts';
@@ -127,6 +127,8 @@ export class Director {
   private film: Film | null = null;
   private play: Required<Omit<PlayOptions, 'lift'>> = { from: 0, freezeAt: null, speed: 1, drama: false, linger: 1.6 };
   private frozen = false;
+  /** The last moment of this film at which time stood still. */
+  private halted = -Infinity;
   /** On the way from one decision to the next. */
   private hop = false;
   private told = { over: false, end: false };
@@ -212,6 +214,7 @@ export class Director {
     this.told = { over: false, end: false };
     if (!same) {
       this.t = this.play.from;
+      this.halted = -Infinity;
       this.cut = true;
       this.since = 9;
     } else if (this.frozen) this.since = 0;
@@ -455,6 +458,7 @@ export class Director {
     this.t += dt * rate;
     if (freezeAt !== null && this.t >= freezeAt) {
       this.t = freezeAt;
+      this.halted = freezeAt;
       this.frozen = true;
     }
     this.report(f, before, this.t, rate < 0.7);
@@ -475,13 +479,13 @@ export class Director {
     if (this.planned === f.strokes.length) return;
     this.planned = f.strokes.length;
     const { aspect } = this.camera;
-    this.scenes = this.play.drama && !this.still ? scenesOf(f, aspect) : [];
+    this.scenes = this.play.drama && !this.still ? unseen(scenesOf(f, aspect), this.halted) : [];
     if (f.over) this.hero = behind(f, f.strokes.at(-1)!, aspect);
   }
 
   /** Names the trick that is being played, while it can be seen. */
   private announce(f: Film): void {
-    const s = this.play.drama && !this.frozen ? f.strokes.find((x) => x.trick && this.t > x.at - 0.05 && this.t < x.at + 0.75) : undefined;
+    const s = this.play.drama && !this.frozen ? f.strokes.find((x) => x.trick && x.at > this.halted && this.t > x.at - 0.05 && this.t < x.at + 0.75) : undefined;
     this.banner.classList.toggle('on', s !== undefined);
     if (!s) return;
     this.banner.firstElementChild!.textContent = TRICK_TEXT[s.trick!].name;

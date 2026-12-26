@@ -8,7 +8,7 @@ import { Kind } from '../src/sim/contact.ts';
 import type { MatchSetup } from '../src/sim/match.ts';
 import { makePlayer } from '../src/sim/players.ts';
 import { STYLES, type SimPlayer } from '../src/sim/types.ts';
-import { paceOf, sceneAt, scenesOf } from '../src/view/cinema.ts';
+import { paceOf, sceneAt, scenesOf, unseen } from '../src/view/cinema.ts';
 import type { Shot } from '../src/view/camera.ts';
 import { setupFor, stepOn } from './helpers.ts';
 
@@ -171,5 +171,23 @@ describe('the film crew', () => {
     expect(paceOf(scenes, s.at)).toBeLessThan(0.5);
     expect(sceneAt(scenes, s.at - 2)).toBeNull();
     expect(paceOf(scenes, s.at - 2)).toBe(1);
+  });
+
+  test('a trick is not picked up again after a stop, and one that is still to come is', () => {
+    const f = reel.find((x) => tricksIn(x).length)!;
+    const s = f.strokes.find((x) => x.trick)!;
+    const scenes = scenesOf(f, 0.45);
+    expect(sceneAt(unseen(scenes, s.at + 0.12), s.at + 0.2)).toBeNull();
+    expect(paceOf(unseen(scenes, s.at + 0.12), s.at + 0.2)).toBe(1);
+    // Time stands still 0.4 seconds before they hit, and only then we see what they do.
+    expect(sceneAt(unseen(scenes, s.at - 0.4), s.at)).not.toBeNull();
+  });
+
+  test('the ordinary camera never comes back for a blink between two scenes of theirs', () => {
+    for (const f of reel) {
+      if (f.over!.winner !== 1) continue;
+      const scenes = scenesOf(f, 0.45);
+      for (const [i, s] of scenes.entries()) if (i) expect(s.from - scenes[i - 1]!.to > 0.7 || s.from <= scenes[i - 1]!.to).toBe(true);
+    }
   });
 });
