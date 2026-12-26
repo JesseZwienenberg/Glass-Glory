@@ -34,7 +34,7 @@ const everybody = (seed: number, change: (p: SimPlayer) => SimPlayer): MatchSetu
   return { ...setup, pairs: [pair(a), pair(b)] };
 };
 const magician = (p: SimPlayer): SimPlayer => makePlayer({ id: p.id, name: p.name, rating: 6.5, side: p.side, style: 'magician' });
-const shows = [1, 2, 3, 4, 5, 6].map((seed) => films(everybody(seed, magician)));
+const shows = Array.from({ length: 12 }, (_, i) => i + 1).map((seed) => films(everybody(seed, magician)));
 const tricksIn = (f: Film): Trick[] => f.strokes.flatMap((s) => s.trick ?? []);
 
 describe('who shows off', () => {

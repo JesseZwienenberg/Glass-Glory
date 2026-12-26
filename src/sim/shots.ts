@@ -319,10 +319,12 @@ export function strokeOf(k: Skills, ch: Swing, out: Stroke = newStroke()): Strok
   else {
     const swing = swingOf(ch, k.rules);
     plainStroke(k, SHOT_SPECS[ch.shot], swing, out);
-    out.spread = k.spread[id]! * dearer(swing.spread, nerve);
     const pace = harder(swing.pace, k.stretch[id]!);
     out.pace = k.pace[id]! * pace;
-    if (k.rules >= Rules.Craft && (ch.shot === 'smash' || ch.shot === 'kick')) out.most = (SWEET * harder(DIALS[ch.shot].at(-1)!.pace, k.stretch[id]!)) / pace;
+    // The price of a hard smash is for how hard it is, so an arm that does not get that far pays less of it.
+    const hard = k.rules >= Rules.Craft && (ch.shot === 'smash' || ch.shot === 'kick');
+    out.spread = k.spread[id]! * dearer(swing.spread, hard ? nerve * k.stretch[id]! : nerve);
+    if (hard) out.most = (SWEET * harder(DIALS[ch.shot].at(-1)!.pace, k.stretch[id]!)) / pace;
   }
   const d = (k.rules < Rules.Fence ? SPINS_BEFORE : SPINS)[ch.shot];
   const spin = clampSpin(ch.shot, ch.spin);
@@ -489,7 +491,7 @@ export function skillsOf(a: Attributes, racket?: Racket, flair: Flair | null = n
       out.stretch[spec.id] = 1 - CRAFT.stretch * raw * Math.min(1, CRAFT.muscle[name] / SWUNG);
       out.pace[spec.id] = (spec.pace[0] + 0.75 * (spec.pace[1] - spec.pace[0])) * (1 - CRAFT.muscle[name] * green);
       out.spin[spec.id] = CRAFT.spin.most - CRAFT.spin.lacks * green;
-      out.spread[spec.id]! *= (1 + CRAFT.tricky[name] * raw * Math.sqrt(raw)) * Math.exp((CRAFT.hands[name] ?? 0) * (2 * green - 1) - CRAFT.quality.shot * good);
+      out.spread[spec.id]! *= (1 + CRAFT.tricky[name] * raw * Math.sqrt(raw)) * Math.exp((CRAFT.hands[name] ?? 0) * (2 * green - 1) - (name === 'serve' ? 0 : CRAFT.precise.plain) - CRAFT.precise.fine * Math.max(0, 1 - green) ** 2 - CRAFT.quality.shot * good);
       const { slope, one, most, least } = CRAFT.nerve;
       const mean = 72.6 - 31.6 * greenOf(a);
       out.nerve[spec.id] = Math.min(most, Math.max(least, Math.exp(-slope * (mean + CRAFT.ownNerve * (skill + good - mean) - one))));

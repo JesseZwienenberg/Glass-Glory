@@ -135,7 +135,8 @@ describe('on court', () => {
     expect(dead.after).toBeLessThan(0.8 * plain.after);
     expect(plain.net).toBeLessThan(plain.out);
     expect(dead.net).toBeGreaterThan(plain.net + 10);
-    expect(dead.net).toBeGreaterThan(dead.out);
+    const share = ({ net, out }: { net: number; out: number }): number => net / (net + out);
+    expect(share(dead)).toBeGreaterThan(2 * share(plain));
     // Another shot does not notice.
     expect(tries(having(sign('corner')), 'bandeja', HIGH, [4, 7.6])).toEqual(tries(me, 'bandeja', HIGH, [4, 7.6]));
   });

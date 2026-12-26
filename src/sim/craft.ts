@@ -25,7 +25,7 @@ export const CRAFT = {
   /** Share of the pace of a master that somebody of level 8 lacks. */
   muscle: {
     serve: 0.12, return: 0.15, ground: 0.15, chiquita: 0.05, lob: 0, bajada: 0.4, boast: 0, volley: 0.12, block: 0.08,
-    bandeja: 0.22, vibora: 0.4, smash: 0.55, kick: 0.55, drop: 0, rulo: 0.2,
+    bandeja: 0.22, vibora: 0.4, smash: 0.58, kick: 0.58, drop: 0, rulo: 0.2,
   } as Record<Shot, number>,
   /** Extra spread at level 8 for a shot that takes years to learn. It goes away quickly at first and slowly at the end. */
   tricky: {
@@ -35,9 +35,14 @@ export const CRAFT = {
   /** Share of the spin that a master puts on the ball, and what somebody of level 8 lacks of that. */
   spin: { most: 1.1, lacks: 0.95 },
   /** Share of `SLOPES` in shots.ts that counts for the level itself. For what somebody is better or worse at than their level all of it does. */
-  steady: 0.85,
+  steady: 0.5,
   /** Shots that hardly get better by the attribute they lean on: this much wider at level 8, and as much narrower at level 0. */
-  hands: { volley: 0.2, block: 0.2 } as Partial<Record<Shot, number>>,
+  hands: { volley: 0.1, block: 0.1 } as Partial<Record<Shot, number>>,
+  /**
+   * How precise everybody is, as powers of e. `plain` is for all alike: a miss should come from a hard ball or a hard swing,
+   * not from a plain one. `fine` is for the very best, and somebody halfway gets a quarter of it.
+   */
+  precise: { plain: 0.3, fine: 0.1 },
   /** How quickly the price of risk goes down per point. */
   nerve: { slope: 0.09, one: 50, most: 2.4, least: 0.12 },
   /** Share of the way from the usual swing to full power, and of what a level 0 gains there, that somebody of level 8 lacks. */

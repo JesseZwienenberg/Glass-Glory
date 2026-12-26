@@ -175,7 +175,7 @@ describe('the preview', () => {
   test('says why a serve can miss that lands in the box', () => {
     // Aimed near the side: the box holds nearly all of the spread, but the fence is right behind it.
     const r = new Rally(contextAt(8.5, 1)).start(5, 0, false);
-    const ch: Choice = { ...newChoice(), contact: 5, shot: 'serve', power: 0, spin: 0.4, tx: 3.4, ty: 4.6 };
+    const ch: Choice = { ...newChoice(), contact: 5, shot: 'serve', power: 0, spin: 0.4, tx: 3.7, ty: 4.6 };
     const p = previewShot(r, ch);
     const edge = fenceEdge(r, ch);
     const N = 6000;
@@ -202,7 +202,7 @@ describe('the preview', () => {
     expect(Math.abs(p.chanceIn - seen.good / N)).toBeLessThan(0.015);
     expect(Math.abs(p.net - seen.net / N)).toBeLessThan(0.015);
     expect(Math.abs(p.fence - seen.fence / N)).toBeLessThan(0.015);
-    expect(p.fence).toBeGreaterThan(0.025);
+    expect(p.fence).toBeGreaterThan(0.04);
     expect(red / N).toBeGreaterThan(0.85);
   });
 
