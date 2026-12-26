@@ -5,6 +5,7 @@ import { plainTarget } from '../src/match/options.ts';
 import { contextOf } from '../src/sim/context.ts';
 import { Contact, KINDS, findContacts } from '../src/sim/contact.ts';
 import { HALF_WIDTH, facing, teamOf } from '../src/sim/court.ts';
+import { NOW } from '../src/sim/craft.ts';
 import { Match, type PointPlan } from '../src/sim/match.ts';
 import { Flight, holdOf, losesPoint, simulate } from '../src/sim/physics.ts';
 import { makePlayer, mindOf } from '../src/sim/players.ts';
@@ -16,7 +17,7 @@ import { legalShots } from '../src/sim/shots.ts';
 import type { SimPlayer } from '../src/sim/types.ts';
 import { setupFor } from './helpers.ts';
 
-const context = (seed: number, rating = 4): ReturnType<typeof contextOf> => {
+const context = (seed: number, rating = 2): ReturnType<typeof contextOf> => {
   const p = (k: number): SimPlayer => makePlayer({ id: `f${seed}-${k}`, rating });
   return contextOf([{ players: [p(0), p(1)], chemistry: 0.5, tactic: 'balanced' }, { players: [p(2), p(3)], chemistry: 0.5, tactic: 'balanced' }], mindOf);
 };
@@ -128,8 +129,8 @@ describe('the side fence', () => {
 
   test('points from before it could hold a ball end the way they did', () => {
     const match = new Match(setupFor(3));
-    const { holds, ...old } = match.plan();
-    expect(holds).toBe(true);
+    const { rules, ...old } = match.plan();
+    expect(rules).toBe(NOW);
     match.startPoint(old as PointPlan);
     const { physics } = match.ctx;
     expect(physics.holds).toBe(false);

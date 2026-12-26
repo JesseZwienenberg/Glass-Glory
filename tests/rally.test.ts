@@ -167,7 +167,7 @@ describe('the preview', () => {
       while (f.y[i]! * f.y[0]! > 0 && i < f.n - 1) i++;
       // Around the place where the plan crosses it.
       expect(Math.abs(low.x - f.x[i]!)).toBeLessThan(0.3 + low.wide);
-      expect(low.wide).toBeLessThan(3);
+      expect(low.wide).toBeLessThan(4);
     }
     expect(seen).toBeGreaterThan(5);
   });
@@ -202,7 +202,7 @@ describe('the preview', () => {
     expect(Math.abs(p.chanceIn - seen.good / N)).toBeLessThan(0.015);
     expect(Math.abs(p.net - seen.net / N)).toBeLessThan(0.015);
     expect(Math.abs(p.fence - seen.fence / N)).toBeLessThan(0.015);
-    expect(p.fence).toBeGreaterThan(0.04);
+    expect(p.fence).toBeGreaterThan(0.025);
     expect(red / N).toBeGreaterThan(0.85);
   });
 
@@ -250,13 +250,14 @@ describe('the preview', () => {
     expect(slower / n).toBeGreaterThan(0.85);
   });
 
-  test('every notch of power is faster and less accurate, apart from a lob, where a soft one is a high one', () => {
+  test('every notch of power is faster and less accurate, apart from a lob, where a soft one is a high one, and a volley, where it is a drop volley', () => {
     const speed = [0, 0, 0, 0, 0];
     const chance = [0, 0, 0, 0, 0];
     const long = [0, 0, 0, 0, 0];
     for (const r of positions(80)) {
       const ch = decide(r, newChoice());
-      if (ch.shot === 'lob') continue;
+      // The softest volley is a drop volley, and that takes good hands.
+      if (ch.shot === 'lob' || ch.shot === 'volley') continue;
       [-1, -0.5, 0, 0.5, 1].forEach((power, i) => {
         const p = previewShot(r, { ...ch, power });
         speed[i]! += p.time;

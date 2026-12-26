@@ -53,7 +53,7 @@ const DATA: Record<Shot, ShotData> = {
   chiquita: { pace: [9.5, 12.5], top: 50, side: 0, margin: 0.3, spread: 0.8, skill: [['touch', 0.5], ['ground', 0.5]], recovery: 0.14, read: 1.05, disguise: 0.4,
     targets: [[-3, 3.4], [3, 3.4], [0, 3.2]] },
   lob: { pace: [0, 0], top: 20, side: 0, margin: 1.5, apex: 5.4, spread: 1.07, skill: [['lob', 1]], recovery: 0.16, read: 1, disguise: 0.9, absorb: 1.4,
-    targets: [[-3.2, 8.3], [3.2, 8.3], [0, 8.2], [-2.8, 7.3], [2.8, 7.3]] },
+    targets: [[-3.2, 8.3], [3.2, 8.3], [0, 8.2], [-2.8, 7.3], [2.8, 7.3], [0, 7.3]] },
   bajada: { pace: [17, 23.5], top: 20, side: 0, margin: 0.34, spread: 1.08, skill: [['ground', 0.5], ['glass', 0.5]], recovery: 0.26, read: 1.05, disguise: 0.2,
     targets: [[-3.6, 7.4], [3.6, 7.4], [0, 6.8], [-3.8, 4.8], [3.8, 4.8]] },
   boast: { pace: [0, 0], top: 0, side: 0, margin: 1.2, apex: 5.2, spread: 0.6, skill: [['glass', 1]], recovery: 0.24, read: 0.9, disguise: 0.2,
@@ -291,6 +291,8 @@ export interface Stroke {
   top: number;
   side: number;
   spin: number;
+  /** The topspin somebody counts on when they decide how high over the net it has to go, in rad/s. */
+  pull: number;
   /** Share of their reaction time that opponents need to read it. */
   read: number;
   recovery: number;
@@ -301,9 +303,11 @@ export interface Stroke {
   heavy: number;
   /** Which way the sidespin turns: 1 for a right hand, -1 for a left one, and 0 for the old rule in `setSpin`. */
   hand: number;
+  /** How many times faster than meant the ball can leave the racket at most: nobody hits harder by accident than they can. */
+  most: number;
 }
 
-export const newStroke = (): Stroke => ({ spec: SHOT_SPECS.ground, pace: 0, margin: 0, apex: 0, spread: 1, absorb: 1, top: 0, side: 0, spin: 1, read: 1, recovery: 0, dip: 0, wobble: 1, heavy: 0, hand: 0 });
+export const newStroke = (): Stroke => ({ spec: SHOT_SPECS.ground, pace: 0, margin: 0, apex: 0, spread: 1, absorb: 1, top: 0, side: 0, spin: 1, pull: 0, read: 1, recovery: 0, dip: 0, wobble: 1, heavy: 0, hand: 0, most: Infinity });
 
 /** What this swing becomes in these hands. */
 export function strokeOf(k: Skills, ch: Swing, out: Stroke = newStroke()): Stroke {
@@ -316,7 +320,9 @@ export function strokeOf(k: Skills, ch: Swing, out: Stroke = newStroke()): Strok
     const swing = swingOf(ch, k.rules);
     plainStroke(k, SHOT_SPECS[ch.shot], swing, out);
     out.spread = k.spread[id]! * dearer(swing.spread, nerve);
-    if (swing.pace > 1) out.pace = k.pace[id]! * (1 + (swing.pace - 1) * k.stretch[id]!);
+    const pace = harder(swing.pace, k.stretch[id]!);
+    out.pace = k.pace[id]! * pace;
+    if (k.rules >= Rules.Craft && (ch.shot === 'smash' || ch.shot === 'kick')) out.most = (SWEET * harder(DIALS[ch.shot].at(-1)!.pace, k.stretch[id]!)) / pace;
   }
   const d = (k.rules < Rules.Fence ? SPINS_BEFORE : SPINS)[ch.shot];
   const spin = clampSpin(ch.shot, ch.spin);
@@ -325,11 +331,19 @@ export function strokeOf(k: Skills, ch: Swing, out: Stroke = newStroke()): Strok
   out.absorb *= 1 + d.soak * more * (more > 0 ? nerve : 1);
   out.pace *= 1 - d.drain * more;
   out.top = topAt(d, spin);
+  // Whoever gets little spin on a ball knows that it will not dive for them.
+  out.pull = out.top * (k.rules < Rules.Craft ? 1 : k.spin[id]!);
   out.side = spin < 0 ? 0 : d.side * spin;
   out.hand = k.hand;
   out.heavy = Math.max(LIGHTEST, HEAVY * out.spin * (Math.hypot(out.top, out.side) - Math.hypot(d.top, d.side) * d.usual - d.least * (1 - d.usual)));
   return out;
 }
+
+/** A ball that is hit just right goes this much faster than the hardest swing somebody plans. */
+const SWEET = 1.04;
+
+/** How much faster than usual this swing is, for an arm that gets this far. */
+const harder = (pace: number, stretch: number): number => (pace > 1 && stretch < 1 ? 1 + (pace - 1) * stretch : pace);
 
 /** The part of a spread that comes from taking a risk, for this hand. */
 const dearer = (spread: number, nerve: number): number => (spread > 1 ? 1 + (spread - 1) * nerve : spread);
@@ -343,6 +357,7 @@ export function plainStroke(k: Skills, spec: ShotSpec, swing: RiskSpec, out: Str
   out.spread = k.spread[id]! * swing.spread;
   out.absorb = spec.absorb;
   out.top = spec.top;
+  out.pull = spec.top;
   out.side = spec.side;
   out.spin = k.spin[id]!;
   out.read = k.read[id]!;
@@ -351,6 +366,7 @@ export function plainStroke(k: Skills, spec: ShotSpec, swing: RiskSpec, out: Str
   out.wobble = 1;
   out.heavy = 0;
   out.hand = 0;
+  out.most = Infinity;
   return out;
 }
 
@@ -363,7 +379,7 @@ function punchOf(skills: Skills, power: number, nerve: number, out: Stroke): voi
   const q = SHOT_SPECS[b.as];
   const of = (list: Float64Array): number => mix(list[p.id]!, list[q.id]!, k);
   out.spec = SHOT_SPECS.volley;
-  out.pace = mix(skills.pace[p.id]! * a.pace, skills.pace[q.id]! * b.pace, k);
+  out.pace = mix(skills.pace[p.id]! * harder(a.pace, skills.stretch[p.id]!), skills.pace[q.id]! * harder(b.pace, skills.stretch[q.id]!), k);
   out.margin = mix(p.margin * a.margin, q.margin * b.margin, k);
   out.apex = 0;
   out.spread = mix(skills.spread[p.id]! * dearer(a.spread, nerve), skills.spread[q.id]! * dearer(b.spread, nerve), k);
@@ -373,6 +389,7 @@ function punchOf(skills: Skills, power: number, nerve: number, out: Stroke): voi
   out.recovery = of(skills.recovery);
   out.dip = of(skills.dip);
   out.wobble = STEADY;
+  out.most = Infinity;
 }
 
 /** Standard deviation of one stroke at skill 50 on a comfortable ball. */
@@ -436,6 +453,9 @@ const SWING: Record<Shot, number> = {
   chiquita: 0, lob: 0, boast: 0, drop: 0,
 };
 
+/** From this much in `CRAFT.muscle` a shot is a real swing. */
+const SWUNG = 0.12;
+
 export function skillsOf(a: Attributes, racket?: Racket, flair: Flair | null = null, leftHanded = false, rules: Rules = NOW, q: Qualities = NONE): Skills {
   const n = SHOTS.length;
   const out: Skills = {
@@ -465,10 +485,11 @@ export function skillsOf(a: Attributes, racket?: Racket, flair: Flair | null = n
       const good = qualityIn(q, name);
       const green = greenIn(a, skill + good);
       const raw = Math.max(0, green);
-      out.stretch[spec.id] = 1 - CRAFT.stretch * raw;
+      // Pushing a soft ball a little harder is not a matter of strength.
+      out.stretch[spec.id] = 1 - CRAFT.stretch * raw * Math.min(1, CRAFT.muscle[name] / SWUNG);
       out.pace[spec.id] = (spec.pace[0] + 0.75 * (spec.pace[1] - spec.pace[0])) * (1 - CRAFT.muscle[name] * green);
       out.spin[spec.id] = CRAFT.spin.most - CRAFT.spin.lacks * green;
-      out.spread[spec.id]! *= (1 + CRAFT.tricky[name] * raw * Math.sqrt(raw)) * Math.exp(CRAFT.spread * (2 * green - 1) - CRAFT.quality.shot * good);
+      out.spread[spec.id]! *= (1 + CRAFT.tricky[name] * raw * Math.sqrt(raw)) * Math.exp((CRAFT.hands[name] ?? 0) * (2 * green - 1) - CRAFT.quality.shot * good);
       const { slope, one, most, least } = CRAFT.nerve;
       const mean = 72.6 - 31.6 * greenOf(a);
       out.nerve[spec.id] = Math.min(most, Math.max(least, Math.exp(-slope * (mean + CRAFT.ownNerve * (skill + good - mean) - one))));
@@ -598,12 +619,14 @@ export interface Spread {
   spin: number;
   /** How far the average stroke is too low, in units of `lift`. */
   dip: number;
+  /** See `Stroke.most`. */
+  most: number;
 }
 
 /** Overall size of the error for a stroke, before it is split over speed, height and direction. */
 export const spreadFactor = (s: Stroke, c: Contact, strain: number): number => s.spread * troubleFor(c, s) * strain;
 
-export function spreadOf(factor: number, out: Spread, s: Pick<Stroke, 'dip' | 'wobble'> = PLAINLY): Spread {
+export function spreadOf(factor: number, out: Spread, s: Pick<Stroke, 'dip' | 'wobble' | 'most'> = PLAINLY): Spread {
   // Past a certain point a worse ball leads to a worse swing, not to a random one.
   const f = factor < 2.6 ? factor : 2.6 + (factor - 2.6) * 0.4;
   out.speed = SPEED_SIGMA * f;
@@ -611,9 +634,10 @@ export function spreadOf(factor: number, out: Spread, s: Pick<Stroke, 'dip' | 'w
   out.aim = AIM_SIGMA * f;
   out.spin = SPIN_SIGMA * f * s.wobble;
   out.dip = s.dip;
+  out.most = s.most;
   return out;
 }
-const PLAINLY = { dip: 0, wobble: 1 };
+const PLAINLY = { dip: 0, wobble: 1, most: Infinity };
 
 /** Speed over the ground this player gives the shot, in m/s. */
 export function paceOf({ spec, pace }: Stroke, c: Contact): number {
@@ -641,7 +665,7 @@ export function flightTime(c: Contact, s: Stroke, tx: number, ty: number): numbe
   const dx = tx - c.x;
   const dy = ty - c.y;
   const dist = Math.sqrt(dx * dx + dy * dy);
-  const g = G + LIFT * s.top;
+  const g = G + LIFT * s.pull;
   let time = dist / paceOf(s, c);
   // Slower than this takes a higher ball and a harder swing: that is a lob. `hand` is 0 in points from before there was a dial for spin.
   if (s.hand) time = Math.min(time, Math.sqrt((2 * Math.hypot(dist, c.z)) / Math.max(G, g)));
@@ -716,7 +740,7 @@ const STEP_BOAST = 0.02;
 /** Applies execution error: `e*` are standard normal draws. */
 export function perturb(l: Launch, s: Spread, eSpeed: number, eLift: number, eAim: number, eSpin: number): void {
   const flat = Math.sqrt(l.vx * l.vx + l.vy * l.vy);
-  const speed = Math.sqrt(flat * flat + l.vz * l.vz) * Math.max(0.35, 1 + s.speed * eSpeed);
+  const speed = Math.sqrt(flat * flat + l.vz * l.vz) * Math.min(s.most, Math.max(0.35, 1 + s.speed * eSpeed));
   const lift = Math.atan2(l.vz, flat) + s.lift * (eLift - s.dip);
   const aim = Math.atan2(l.vx, l.vy) + s.aim * eAim;
   const h = speed * Math.cos(lift);

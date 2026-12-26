@@ -33,7 +33,7 @@ const MOST = 24;
  * What 20 points of each are worth, in points won out of a hundred, for a pair that has them both. Measured with
  * `worth.ts`; what counts is how they compare.
  */
-const WORTH: Qualities = {
+export const WORTH: Qualities = {
   forehand: 3.5, backhand: 3.5, beforeGlass: 1.8, offGlass: 2.8, blocking: 0.8, legs: 1.8, position: 0.8,
   serve: 2.4, return: 0.5, chiquita: 0.4, lob: 1.8, volley: 4.6, bajada: 0.1, bandeja: 0.6, vibora: 0.3, rulo: 0.1, smash: 0.6, kick: 0.3, drop: 0.1,
 };
@@ -54,10 +54,14 @@ export const NONE: Qualities = Object.fromEntries(QUALITIES.map((k) => [k, 0])) 
 
 export function qualitiesFor(id: string, style: Style): Qualities {
   const rng = new Rng(hash(hashText(id), 13));
-  const raw = QUALITIES.map((k) => MOST * rng.tri() + (TENDS[style][k] ?? 0));
   const whole = QUALITIES.reduce((s, k) => s + WORTH[k], 0);
-  const luck = QUALITIES.reduce((s, k, i) => s + WORTH[k] * raw[i]!, 0) / whole;
-  return Object.fromEntries(QUALITIES.map((k, i) => [k, Math.round(10 * Math.max(-MOST, Math.min(MOST, raw[i]! - luck))) / 10])) as Record<Quality, number>;
+  let q = QUALITIES.map((k) => MOST * rng.tri() + (TENDS[style][k] ?? 0));
+  // Good at one thing is worse at another, so that a rating means the same for everybody. A few rounds, because nobody goes past `MOST`.
+  for (let round = 0; round < 4; round++) {
+    const luck = QUALITIES.reduce((s, k, i) => s + WORTH[k] * q[i]!, 0) / whole;
+    q = q.map((v) => Math.max(-MOST, Math.min(MOST, v - luck)));
+  }
+  return Object.fromEntries(QUALITIES.map((k, i) => [k, Math.round(10 * q[i]!) / 10])) as Record<Quality, number>;
 }
 
 /** Whoever is played by hand is what their training made of them. */

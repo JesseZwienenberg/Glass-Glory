@@ -3,12 +3,14 @@ import { Contact, Kind } from '../src/sim/contact.ts';
 import { Match, autoMatch } from '../src/sim/match.ts';
 import { NORMAL_CONDITIONS } from '../src/sim/physics.ts';
 import { makePlayer } from '../src/sim/players.ts';
+import { NONE } from '../src/sim/qualities.ts';
 import { racketOn } from '../src/sim/racket.ts';
 import { SHOT_SPECS, gauge, skillsOf } from '../src/sim/shots.ts';
-import type { Racket } from '../src/sim/types.ts';
+import type { Racket, SimPlayer } from '../src/sim/types.ts';
 import { setupFor } from './helpers.ts';
 
-const me = makePlayer({ id: 'racket', rating: 5, side: 'left' });
+/** Nothing they are better or worse at, so that an easy ball costs them exactly nothing. */
+const me: SimPlayer = { ...makePlayer({ id: 'racket', rating: 5, side: 'left' }), qualities: NONE, backhandGap: 0 };
 const racket = (o: Partial<Racket>): Racket => ({ id: 'test', power: 0, control: 0, sweet: 0, ...o });
 const paceOf = (r?: Racket) => skillsOf(me.attributes, r).pace;
 

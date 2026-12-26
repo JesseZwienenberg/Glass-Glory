@@ -43,7 +43,7 @@ const bombers = (seed: number): MatchSetup => {
   const [a, b] = setup.pairs;
   const pair = (p: typeof a): typeof a => ({ ...p, players: [0, 1].map((i) => {
     const q = p.players[i as 0 | 1];
-    return makePlayer({ id: q.id, name: q.name, rating: 6, side: q.side, style: 'bomber' });
+    return makePlayer({ id: q.id, name: q.name, rating: 3.5, side: q.side, style: 'bomber' });
   }) as unknown as typeof a.players });
   return { ...setup, pairs: [pair(a), pair(b)] };
 };

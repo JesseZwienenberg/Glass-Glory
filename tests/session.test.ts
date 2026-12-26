@@ -354,7 +354,7 @@ describe('running along', () => {
       let offers = 0;
       let last = '';
       let right = 0;
-      const claims = [8, 9, 10, 11, 12, 13].map((seed) => whole(seed, 0, chase, (x) => {
+      const claims = [8, 9, 10, 11, 12, 13, 14, 15].map((seed) => whole(seed, 0, chase, (x) => {
         if (!x.claimed) return true;
         offers++;
         last = `${x.save.open!.number}/${x.save.open!.steps.length}`;
@@ -379,7 +379,7 @@ describe('running along', () => {
   test('standing in the circle under a lob gives an overhead, and running away from it does not', () => {
     const seen = { there: [0, 0], away: [0, 0] };
     for (const where of ['there', 'away'] as const) {
-      for (const seed of [1, 2, 3, 4, 5]) {
+      for (const seed of [1, 2, 3, 4, 5, 6, 7]) {
         const s = new Session(newSave(setupFor(seed), 0));
         for (;;) {
           s.skip();

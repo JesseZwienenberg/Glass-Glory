@@ -36,10 +36,10 @@ export const CRAFT = {
   spin: { most: 1.1, lacks: 0.95 },
   /** Share of `SLOPES` in shots.ts that counts for the level itself. For what somebody is better or worse at than their level all of it does. */
   steady: 0.85,
-  /** Spread of every shot: this much wider at level 8 and as much narrower at level 0. */
-  spread: 0,
+  /** Shots that hardly get better by the attribute they lean on: this much wider at level 8, and as much narrower at level 0. */
+  hands: { volley: 0.2, block: 0.2 } as Partial<Record<Shot, number>>,
   /** How quickly the price of risk goes down per point. */
-  nerve: { slope: 0.09, one: 50, most: 2.4, least: 0.1 },
+  nerve: { slope: 0.09, one: 50, most: 2.4, least: 0.12 },
   /** Share of the way from the usual swing to full power, and of what a level 0 gains there, that somebody of level 8 lacks. */
   stretch: 0.6,
   /** How much of a strong point counts on top of the level in the arm of a master. At level 8 nothing does. */

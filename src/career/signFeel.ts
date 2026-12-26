@@ -57,7 +57,7 @@ const hit = (s: Seat, shot: Hit): Stroke =>
 function within(p: SimPlayer, shot: Hit, ball: Ball, m: Moment = {}): number {
   const s = seatFor(p, m);
   const rhythm = s.flair ? rhythmOf(s.flair, m.shots ?? 5, m.side ? 1 : -1, m.side === 'other' ? 0 : 1) : 1;
-  const { aim } = spreadOf(spreadFactor(hit(s, shot), ballFor(s, ball), s.strain * rhythm), { speed: 0, lift: 0, aim: 0, spin: 0, dip: 0 });
+  const { aim } = spreadOf(spreadFactor(hit(s, shot), ballFor(s, ball), s.strain * rhythm), { speed: 0, lift: 0, aim: 0, spin: 0, dip: 0, most: Infinity });
   return 4 * 10 * Math.tan(aim || AIM_SIGMA);
 }
 const speed = (p: SimPlayer, shot: Hit, ball: Ball): number => {
@@ -76,7 +76,7 @@ function flown(p: SimPlayer, shot: Hit, ball: Ball, to: readonly [number, number
   const stroke = hit(s, shot);
   const l = {} as Launch;
   solveLaunch(physics, stroke, c, flightTime(c, stroke, to[0], to[1]), to[0], to[1], l);
-  if (luck) perturb(l, spreadOf(spreadFactor(stroke, c, s.strain), { speed: 0, lift: 0, aim: 0, spin: 0, dip: 0 }, stroke), luck.gauss(), luck.gauss(), luck.gauss(), luck.gauss());
+  if (luck) perturb(l, spreadOf(spreadFactor(stroke, c, s.strain), { speed: 0, lift: 0, aim: 0, spin: 0, dip: 0, most: Infinity }, stroke), luck.gauss(), luck.gauss(), luck.gauss(), luck.gauss());
   return simulate(new Flight(), physics, 0, l, new Rng(1));
 }
 /** Centimetres above the floor that the ball still reaches: after the bounce, or after the glass. */
@@ -134,7 +134,8 @@ const LINES: Readonly<Record<string, readonly [Line, Line]>> = {
   corner: [['After the glass your víbora reaches', (p) => cm(top(flown(p, 'vibora', FAR, [4, 7.6]), 'glass'))], ['Into the net, of a hundred late ones:', (p) => `${netted(p, 'vibora', FAR, [4, 7.6])}`]],
   swing: [seen('a smash', 'smash'), goes('A smash', 'smash', HIGH)],
   still: [free('a bandeja', 'bandeja'), goes('A smash', 'smash', HIGH)],
-  fence: [['After the glass a kick smash reaches', (p) => metres(top(flown(p, 'kick', KICK, [3.8, 4.2]), 'glass') / 100)], free('a smash', 'smash')],
+  // How high it comes off the glass only starts to differ around level 6: a beginner hits it too softly for that.
+  fence: [goes('A kick smash', 'kick', KICK), free('a smash', 'smash')],
   heavy: [goes('A smash', 'smash', HIGH), lands('A soft volley', 'soft volley', VOLLEY)],
   first: [lands('As third stroke a drive', 'ground', DRIVE, { shots: 2 }), lands('After ten strokes it', 'ground', DRIVE, { shots: 10 })],
   arm: [['You reach', (p) => metres(seatFor(p).legs.stretch)], lands('A drive in a hurry', 'ground', { ...DRIVE, slack: 0.15 })],

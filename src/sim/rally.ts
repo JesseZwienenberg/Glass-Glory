@@ -197,7 +197,7 @@ const contactSet = (): Contact[] => Array.from({ length: KINDS + 1 }, () => new 
 // Scratch space shared by all rallies: nothing in here survives a call.
 const flight = new Flight();
 const launch: Launch = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, wx: 0, wy: 0, wz: 0 };
-const spread: Spread = { speed: 0, lift: 0, aim: 0, spin: 0, dip: 0 };
+const spread: Spread = { speed: 0, lift: 0, aim: 0, spin: 0, dip: 0, most: Infinity };
 const stroke = newStroke();
 const spot: Spot = { x: 0, y: 0, vx: 0, vy: 0 };
 const cover = { x: 0, y: 0 };

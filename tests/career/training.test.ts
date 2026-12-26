@@ -169,8 +169,8 @@ describe('the rating story', () => {
   });
 
   test('stops where the scale ends', () => {
-    const s = story([0.52, 0.52], [0.52, 0.52], true, [[6, 0], [6, 0]]);
-    expect(s.after).toBe(0.5);
+    const s = story([0.02, 0.02], [0.02, 0.02], true, [[6, 0], [6, 0]]);
+    expect(s.after).toBe(0);
     expect(s.change).toBeCloseTo(-0.02);
     expect(s.lines.at(-1)).toContain('scale ends');
   });
