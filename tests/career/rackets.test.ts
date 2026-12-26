@@ -5,13 +5,16 @@ import { bookOwnMatch, matchDayOf } from '../../src/career/day.ts';
 import { applyEffects } from '../../src/career/effects.ts';
 import { acceptOffer, startBreak } from '../../src/career/market.ts';
 import {
-  NAME_LENGTH, SAME_JOB, SHELVES, VOUCHERS, bagOf, buy, earned, improve, inHand, nameOf, ownedOf, paintOf, personalise, powerTonight, racketFrom, racketNote, racketsOf,
-  rearmed, shopOf, stepsOf, take, vouchersOf, weigh, workshopFor,
+  NAME_LENGTH, SAME_JOB, SHELVES, VOUCHERS, bagOf, buy, earned, improve, inHand, nameOf, ownedOf, paintOf, personalise, racketFrom, racketNote, racketsOf,
+  PRIZE_LEVEL, rearmed, shopOf, stepsOf, stepsOn, take, vouchersOf, weigh, workshopFor,
 } from '../../src/career/rackets.ts';
 import type { Career, CupResult, SeasonRecord } from '../../src/career/types.ts';
 import { LOANER, MODELS, STEP, TRAITS, WEIGHTS, WEIGHT_SPECS, levelsIn, modelOf } from '../../src/data/rackets.ts';
-import { NORMAL_CONDITIONS } from '../../src/sim/physics.ts';
+import { conditionsOn } from '../../src/career/conditions.ts';
+import { NORMAL_CONDITIONS, type Conditions } from '../../src/sim/physics.ts';
 import { makePlayer } from '../../src/sim/players.ts';
+import { tonight } from '../../src/sim/racket.ts';
+import { STYLES } from '../../src/sim/types.ts';
 import { prepareMatch, mySeat } from '../../src/team/day.ts';
 import { botLineUp } from '../../src/career/bot.ts';
 import { start } from './helpers.ts';
@@ -34,9 +37,7 @@ describe('the rackets', () => {
     for (const shelf of [1, 2, 3]) {
       expect(on(shelf).map((m) => m.kind).sort()).toEqual(['allround', 'control', 'power']);
       for (const m of on(shelf)) {
-        expect(sum(m.steps)).toBe(3 * shelf - 2);
-        const below = MODELS.find((x) => x.shelf === shelf - 1 && x.kind === m.kind && !x.prize);
-        if (below && shelf > 1) expect(sum(m.steps)).toBe(sum(below.steps) + 3);
+        expect(sum(m.steps)).toBe(2 * shelf + 1);
         for (const other of on(shelf)) if (other !== m) expect(TRAITS.some((t) => other.steps[t] > m.steps[t])).toBe(true);
       }
     }
@@ -77,10 +78,13 @@ describe('the rackets', () => {
     expect(shopOf(bought).some((o) => o.model.id === 'spine')).toBe(false);
   });
 
-  test('the prize is for who wins a tournament, and costs nothing', () => {
+  test('the prize is for who wins a tournament and is good enough for it, and costs nothing', () => {
     const c = start();
     expect(shopOf(rich(c)).find((o) => o.model.prize)!.locked).toBeTruthy();
-    const champion = { ...c, seasons: [cup('won')] };
+    const early = { ...c, seasons: [cup('won')] };
+    expect(shopOf(early).find((o) => o.model.prize)!.locked).toBe(`From level ${PRIZE_LEVEL}`);
+    expect(shopOf({ ...c, bestLevel: PRIZE_LEVEL }).find((o) => o.model.prize)!.locked).toBe('Win a tournament');
+    const champion = { ...early, bestLevel: PRIZE_LEVEL };
     const has = vouchersOf(champion);
     expect(vouchersOf(buy(champion, 'prize'))).toBe(has);
   });
@@ -88,7 +92,7 @@ describe('the rackets', () => {
   test('a new racket is in hand at once, and in the match', () => {
     let c = buy(rich(start()), 'brick');
     const racket = racketFrom(ownedOf(c, 'brick')!)!;
-    expect(racket.power).toBeCloseTo(6 * STEP.power);
+    expect(racket.power).toBeCloseTo(modelOf('brick').steps.power * STEP.power);
     expect(meIn(c).player.racket).toEqual(racket);
     c = { ...c, phase: 'matchDay' };
     const day = matchDayOf(c);
@@ -111,7 +115,7 @@ describe('the rackets', () => {
   test('the weights trade power for the rest, and every racket remembers its own', () => {
     let c = buy(buy(rich(start()), 'brick'), 'faithful');
     c = weigh(c, 'faithful', 'head');
-    expect(stepsOf(inHand(c)).power).toBe(modelOf('faithful').steps.power + 4);
+    expect(stepsOf(inHand(c)).power).toBe(modelOf('faithful').steps.power + WEIGHT_SPECS.head.steps.power);
     expect(meIn(c).player.racket).toEqual(racketFrom(inHand(c)));
     expect(ownedOf(take(c, 'brick'), 'brick')!.weight).toBe('even');
     expect(inHand(take(take(c, 'brick'), 'faithful')).weight).toBe('head');
@@ -126,7 +130,8 @@ describe('the rackets', () => {
       c = improve(c, 'brick', job);
     }
     expect(prices).toEqual([...SHELVES[1].jobs]);
-    expect(stepsOf(inHand(c))).toEqual({ power: 8, control: -2, sweet: -2 });
+    const { power, control, sweet } = modelOf('brick').steps;
+    expect(stepsOf(inHand(c))).toEqual({ power: power + 2, control: control + 1, sweet });
     expect(workshopFor(c, inHand(c))).toEqual({ price: null, affordable: false, open: [] });
     expect(() => improve(c, 'brick', 'sweet')).toThrow();
     let d = buy(rich(start()), 'brick');
@@ -153,22 +158,45 @@ describe('the rackets', () => {
     expect(rearmed(old)).toEqual(c);
   });
 
-  test('a cold wet evening takes the power out of a racket', () => {
-    const evening = (o: object) => ({ ...NORMAL_CONDITIONS, ...o });
-    expect(powerTonight(evening({}))).toBeGreaterThan(0.9);
-    expect(powerTonight(evening({ indoor: false, temperature: 3, damp: 0.8 }))).toBeLessThan(0.4);
-    expect(powerTonight(evening({ temperature: 32, ballWear: 0 }))).toBeGreaterThan(1.15);
-    expect(racketNote(evening({}))).toBeNull();
-    expect(racketNote(evening({ indoor: false, temperature: 3, damp: 0.8 }))).toMatch(/dead/);
+  const evening = (o: object) => ({ ...NORMAL_CONDITIONS, ...o });
+  const HOT = evening({ temperature: 32, ballWear: 0 });
+  const WET = evening({ indoor: false, temperature: 9, damp: 0.9 });
+  const WINDY = evening({ indoor: false, windX: 4, windY: 2, temperature: 7, damp: 0.3 });
+
+  test('the evening decides what a racket is worth', () => {
+    expect(tonight(HOT).power).toBeGreaterThan(1.2);
+    expect(tonight(WET).power).toBeLessThan(0.6);
+    expect(tonight(WET).control).toBe(0.2);
+    expect(tonight(WINDY).sweet).toBeGreaterThan(1.4);
+    expect(racketNote(HOT)).toMatch(/power pays/);
+    expect(racketNote(WET)).toMatch(/sweet spot.*dead/);
+    expect(racketNote(evening({}))).toMatch(/control/);
+    expect(stepsOn(modelOf('print').steps, WET).control).toBeLessThan(3);
   });
 
-  test('bots buy what suits them and leave it in the bag when it rains', () => {
-    const c = botShops(rich({ ...start(), bestLevel: 4 }));
+  test('everybody has a reason to own two of the best, whatever their style', () => {
+    const courts = Object.values(start().clubs).map((x) => x.court);
+    const seasons = ['winter', 'spring', 'summer', 'autumn'] as const;
+    const evenings = Array.from({ length: 400 }, (_, i) => tonight(conditionsOn(courts[i % courts.length]!, seasons[i % 4]!, i)));
+    for (const shelf of [1, 2, 3]) for (const style of STYLES) {
+      const models = MODELS.filter((m) => m.shelf === shelf && !m.prize);
+      const best = evenings.map((e) => models.reduce((a, b) => (levelsIn(b.steps, style, e) > levelsIn(a.steps, style, e) ? b : a)).kind);
+      const often = models.filter((m) => best.filter((k) => k === m.kind).length >= 0.2 * evenings.length);
+      expect(often.length, `${style}, shelf ${shelf}`).toBeGreaterThanOrEqual(2);
+      // And nobody pays for a racket that is worse than the loaner most of the time.
+      for (const m of models) expect(levelsIn(m.steps, style)).toBeGreaterThan(0);
+    }
+  });
+
+  test('bots buy what suits them, and take what suits the evening', () => {
+    const wall = withMe(start(), (m) => ({ ...m, player: { ...m.player, style: 'wall' } }));
+    const c = botShops(rich({ ...wall, bestLevel: 4 }));
     expect(new Set(racketsOf(c).filter((r) => modelOf(r.model).shelf === 3).map((r) => modelOf(r.model).kind)).size).toBe(3);
-    const evening = (o: object) => inHand(botPicks(c, { ...NORMAL_CONDITIONS, ...o }));
-    const wet = evening({ indoor: false, temperature: 4, damp: 1 });
-    expect(modelOf(wet.model).kind).not.toBe('power');
-    expect(modelOf(wet.model).shelf).toBe(3);
-    expect(levelsIn(racketFrom(wet))).toBeGreaterThan(0.45);
+    const kind = (o: Conditions) => modelOf(inHand(botPicks(c, o)).model).kind;
+    expect(kind(WET)).toBe('allround');
+    expect(kind(WINDY)).toBe('allround');
+    expect(kind(evening({}))).toBe('control');
+    const bomber = withMe(c, (m) => ({ ...m, player: { ...m.player, style: 'bomber' } }));
+    expect(modelOf(inHand(botPicks(bomber, HOT)).model).kind).toBe('power');
   });
 });

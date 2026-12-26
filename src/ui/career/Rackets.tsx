@@ -4,11 +4,12 @@ import { buyRacket, improveRacket, note, paintRacket, shopping, takeRacket, weig
 import { meIn } from '../../career/clubs.ts';
 import { feelLine } from '../../career/feel.ts';
 import {
-  NAME_LENGTH, inHand, nameOf, ownedOf, paintOf, racketFrom, racketNote, racketsOf, shopOf, stepsOf, vouchersOf, workshopFor, type Offer,
+  NAME_LENGTH, inHand, nameOf, ownedOf, paintOf, racketFrom, powerNote, racketNote, racketsOf, shopOf, stepsOf, stepsOn, vouchersOf, workshopFor, type Offer,
 } from '../../career/rackets.ts';
 import type { Career, Owned } from '../../career/types.ts';
 import { JOBS, LOANER, PAINTS, TRAITS, TRAIT_WORDS, WEIGHTS, WEIGHT_SPECS, modelOf, type RacketKind, type Steps, type Trait } from '../../data/rackets.ts';
 import type { Conditions } from '../../sim/physics.ts';
+import { racketOn } from '../../sim/racket.ts';
 import type { Estimate } from '../../team/estimate.ts';
 import { HEAD_MIDDLE, HOLE, HOLES, headOutline } from '../../view/racket.ts';
 import { Next } from '../icons.tsx';
@@ -117,7 +118,8 @@ function One({ c, id, close }: { c: Career; id: string; close: () => void }) {
   const offer = shopOf(c).find((o) => o.model.id === id);
   const using = inHand(c).model === id;
   const has = vouchersOf(c);
-  const { attributes } = meIn(c).player;
+  const { attributes, style } = meIn(c).player;
+  const hint = powerNote(style, stepsOf(r));
   const base = mine
     ? using ? undefined : <button type="button" class="play" onClick={() => takeRacket(id)}>Play with this one</button>
     : <button type="button" class="play" disabled={!within(offer!)} onClick={() => buyRacket(id)}>{offer!.locked ?? (offer!.affordable ? (offer!.price ? `Buy it for ${vouchers(offer!.price)}` : 'Take it home') : `${vouchers(offer!.price - has)} short`)}</button>;
@@ -131,6 +133,7 @@ function One({ c, id, close }: { c: Career; id: string; close: () => void }) {
         </div>
       </div>
       <Traits steps={stepsOf(r)} line={(t) => feelLine(t, attributes, racketFrom(r))} />
+      {hint && <p class="note">{hint}</p>}
       {mine && id !== LOANER && <>
         <Weights r={mine} />
         <Workshop c={c} r={mine} />
@@ -197,26 +200,31 @@ function Yours({ r }: { r: Owned }) {
 
 // ---- Before a match ------------------------------------------------------------------------
 
-/** The racket for the match that is coming. Not there as long as there is nothing to choose. */
+/** The racket for the match that is coming, with what the evening leaves of it. Not there as long as there is nothing to choose. */
 export function RacketPick({ c, evening, chance }: { c: Career; evening: Conditions; chance?: Estimate | undefined }) {
   const [open, setOpen] = useState(false);
   const r = inHand(c);
   const all = newestFirst(c);
   if (all.length === 1 && !shopOf(c).some(within)) return null;
-  const advice = racketNote(evening);
+  const left = stepsOn(stepsOf(r), evening);
+  const racket = racketFrom(r);
+  const { attributes, style } = meIn(c).player;
+  const hint = powerNote(style, stepsOf(r));
   return (
     <>
       <button type="button" class="strip-button racket-strip" onClick={() => setOpen(true)}>
-        <Picture r={r} /><span><strong>{nameOf(r)}</strong><small>{summary(r)}</small></span><Next />
+        <Picture r={r} /><span><strong>{nameOf(r)}</strong><small>{summary(r, left)}</small></span><Next />
       </button>
       {open && (
         <Slip title="Your racket" close={() => setOpen(false)} base={<button type="button" class="play" onClick={() => setOpen(false)}>Play with the {nameOf(r)}</button>}>
-          {advice && <p class="line">{advice}</p>}
+          <p class="line">{racketNote(evening)}</p>
           {chance && <Chance e={chance} full />}
           <div class="rack" role="group" aria-label="Your rackets">
             {all.map((x) => <button type="button" key={x.model} aria-pressed={x.model === r.model} onClick={() => takeRacket(x.model)}><Picture r={x} /><small>{nameOf(x)}</small></button>)}
           </div>
-          <Traits steps={stepsOf(r)} line={(t) => feelLine(t, meIn(c).player.attributes, racketFrom(r))} />
+          {r.model !== LOANER && <h3>What it does tonight</h3>}
+          <Traits steps={left} line={(t) => feelLine(t, attributes, racket && racketOn(racket, evening))} />
+          {hint && <p class="note">{hint}</p>}
           {r.model !== LOANER && <Weights r={r} />}
           <button type="button" class="wide" onClick={() => { shopping.value = true; }}>Club shop, {vouchers(vouchersOf(c))}</button>
         </Slip>
@@ -225,8 +233,7 @@ export function RacketPick({ c, evening, chance }: { c: Career; evening: Conditi
   );
 }
 
-const summary = (r: Owned): string =>
-  r.model === LOANER ? 'Your racket tonight' : `${words(stepsOf(r))}${r.weight === 'even' ? '' : `, weights ${WEIGHT_SPECS[r.weight].name.toLowerCase()}`}`;
+const summary = (r: Owned, left: Steps): string => (r.model === LOANER ? 'Your racket tonight' : `Tonight ${words(left) || 'like the loaner'}`);
 
 /** Something in the shop that you can have now and have not looked at yet. */
 export function ShopNews({ c }: { c: Career }) {

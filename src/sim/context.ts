@@ -1,6 +1,7 @@
 import { facing, teamOf } from './court.ts';
 import { legsOf, type Legs } from './movement.ts';
 import { NORMAL_CONDITIONS, physicsOf, type Conditions, type Physics } from './physics.ts';
+import { racketOn } from './racket.ts';
 import { SHOT_SPECS, skillsOf, strainFactor, type Skills } from './shots.ts';
 import { SHOTS, type Attributes, type Shot, type SimPair, type SimPlayer, type Tactic } from './types.ts';
 
@@ -120,7 +121,7 @@ export function contextOf(
   mindOf: (p: SimPlayer) => Mind,
   conditions: Conditions = NORMAL_CONDITIONS,
 ): PointContext {
-  const players = [...pairs[0].players, ...pairs[1].players];
+  const players = [...pairs[0].players, ...pairs[1].players].map((p) => (p.racket ? { ...p, racket: racketOn(p.racket, conditions) } : p));
   const attributes = players.map((p) => p.attributes);
   return {
     physics: physicsOf(conditions),

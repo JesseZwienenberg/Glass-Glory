@@ -2,9 +2,10 @@
  * Plays whole careers without a screen, to find dead ends and to measure how long the climb takes.
  * The bots only use what a player can see and do.
  */
-import { LOANER, WEIGHTS, modelOf, usualKind, type Steps } from '../data/rackets.ts';
+import { LOANER, WEIGHTS, levelsIn, modelOf, type Steps } from '../data/rackets.ts';
 import { Match, autoMatch } from '../sim/match.ts';
 import type { Conditions } from '../sim/physics.ts';
+import { tonight } from '../sim/racket.ts';
 import { botChoice } from '../sim/bots.ts';
 import { decide } from '../sim/policy.ts';
 import { newChoice } from '../sim/rally.ts';
@@ -20,7 +21,7 @@ import { SESSION_SPECS } from './content/training.ts';
 import { bookResult, conditionsOf, confirmLineUp, finishMatchDay, matchDayOf, playOtherTies } from './day.ts';
 import { acceptOffer, answerMate, chooseCandidates, letGo, startCompetition } from './market.ts';
 import { bookRound, breathe, closeTournament, cupMatchOf, drawOf, enterTournament, fixtureOf, partnersFor, tournamentOf, usualSide, type Partner } from './tournament.ts';
-import { buy, improve, powerTonight, racketsOf, shopOf, stepsOf, take, weigh, workshopFor } from './rackets.ts';
+import { buy, improve, racketsOf, shopOf, stepsOf, take, weigh, workshopFor } from './rackets.ts';
 import { gainsOf, specialOf, spendWeek } from './training.ts';
 import { ME, SESSIONS, type Career, type Session, type WeekPlan } from './types.ts';
 
@@ -73,28 +74,32 @@ export function botWeek(c: Career, bot: CareerBot): WeekPlan {
   return { kind: 'train', session: options.map((s) => ({ s, v: worth(s) })).sort((a, b) => b.v - a.v)[0]!.s };
 }
 
-/** Saves for the best racket of the kind that fits, then has it improved, then buys something for other evenings. */
+/** Saves for the racket of the best shelf that fits, then has it improved, then buys something for other evenings. */
 export function botShops(c: Career): Career {
-  const kind = usualKind(meIn(c).player.style);
+  const { style } = meIn(c).player;
+  const better = <T>(steps: (x: T) => Steps) => (a: T, b: T): T => (levelsIn(steps(b), style) > levelsIn(steps(a), style) ? b : a);
   let next = c;
   for (;;) {
     const open = shopOf(next).filter((o) => !o.locked);
-    const best = Math.max(0, ...racketsOf(next).filter((r) => modelOf(r.model).kind === kind).map((r) => modelOf(r.model).shelf));
-    const wish = open.find((o) => o.price === 0) ?? open.filter((o) => o.model.kind === kind && o.model.shelf > best).at(-1);
+    const mine = racketsOf(next);
+    const best = Math.max(...mine.map((r) => modelOf(r.model).shelf));
+    const above = open.filter((o) => o.price > 0 && o.model.shelf > best);
+    const top = above.filter((o) => o.model.shelf === Math.max(...above.map((x) => x.model.shelf)));
+    const wish = open.find((o) => o.price === 0) ?? (top.length ? top.reduce(better((o) => o.model.steps)) : undefined);
     if (wish) {
       if (!wish.affordable) return next;
       next = buy(next, wish.model.id);
       continue;
     }
-    const mine = racketsOf(next).filter((r) => modelOf(r.model).kind === kind).reduce((a, b) => (modelOf(b.model).shelf >= modelOf(a.model).shelf ? b : a));
-    const shop = workshopFor(next, mine);
+    const favourite = mine.reduce(better((r) => stepsOf(r, 'even')));
+    const shop = workshopFor(next, favourite);
     if (shop.price !== null) {
       if (!shop.affordable) return next;
-      const { steps } = modelOf(mine.model);
-      next = improve(next, mine.model, shop.open.reduce((a, b) => (steps[b] > steps[a] ? b : a)));
+      const { steps } = modelOf(favourite.model);
+      next = improve(next, favourite.model, shop.open.reduce((a, b) => (steps[b] > steps[a] ? b : a)));
       continue;
     }
-    const other = open.filter((o) => o.affordable && o.model.kind !== kind).at(-1);
+    const other = open.filter((o) => o.affordable && o.model.shelf === best).at(-1);
     if (!other) return next;
     next = buy(next, other.model.id);
   }
@@ -102,10 +107,11 @@ export function botShops(c: Career): Career {
 
 /** The racket for tonight, with the weights where they help most. */
 export function botPicks(c: Career, evening: Conditions): Career {
-  const hits = usualKind(meIn(c).player.style) === 'power';
-  const power = powerTonight(evening) * (hits ? 1.4 : 0.9);
-  const worth = ({ steps }: { steps: Steps }): number => steps.power * power + steps.control + steps.sweet;
-  const { r, w } = racketsOf(c).flatMap((r) => WEIGHTS.map((w) => ({ r, w, steps: stepsOf(r, w) }))).reduce((a, b) => (worth(b) > worth(a) ? b : a));
+  const { style } = meIn(c).player;
+  const counts = tonight(evening);
+  const { r, w } = racketsOf(c)
+    .flatMap((r) => WEIGHTS.map((w) => ({ r, w, levels: levelsIn(stepsOf(r, w), style, counts) })))
+    .reduce((a, b) => (b.levels > a.levels ? b : a));
   return r.model === LOANER ? take(c, LOANER) : weigh(take(c, r.model), r.model, w);
 }
 

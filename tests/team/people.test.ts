@@ -54,6 +54,17 @@ describe('estimates', () => {
     }
   });
 
+  test('another racket moves the estimate by what it is worth, not by luck', () => {
+    const e = new Estimator(day, naiveLineUp(day.us, day.me, day.absent), Math.max(0, lineUp.findIndex((p) => [p.left, p.right].includes(day.me)))).step(4);
+    const without = e.chance;
+    const good = e.bring({ id: 'print', power: 0, control: 0.09, sweet: 0.06 }).chance;
+    expect(good).toBeGreaterThan(without);
+    expect(good - without).toBeLessThan(0.25);
+    expect(e.bring({ id: 'bad', power: 0, control: -0.05, sweet: 0 }).chance).toBeLessThan(without);
+    expect(e.bring(undefined).chance).toBe(without);
+    expect(e.matches).toBe(4);
+  });
+
   test('the first idea follows strength, not the rating', () => {
     const [a, b] = prepareMatch(day, lineUp, 1).setup.pairs;
     const underrated = { ...a, players: a.players.map((p) => ({ ...p, rating: p.rating + 1 })) as typeof a.players };

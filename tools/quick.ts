@@ -11,7 +11,8 @@ import { acceptOffer, answerMate, chooseCandidates, letGo, startBreak, startComp
 import { spendWeek } from '../src/career/training.ts';
 import { ME, type Career, type LineUp, type Squad } from '../src/career/types.ts';
 import { Rng, hash } from '../src/sim/rng.ts';
-import { levelsIn } from '../src/data/rackets.ts';
+import { levelsOf } from '../src/data/rackets.ts';
+import type { Conditions } from '../src/sim/physics.ts';
 import type { SimPair, SimPlayer } from '../src/sim/types.ts';
 import { createMatchDay, mySeat, prepareMatch, settleDay } from '../src/team/day.ts';
 import { captainsLineUp } from '../src/team/lineup.ts';
@@ -46,10 +47,11 @@ export function setsFor(p: number, rng: Rng): Sets {
 }
 export const wonBy = (sets: Sets): boolean => 2 * sets.filter(([a, b]) => a > b).length > sets.length;
 
-const one = (p: SimPlayer): number => trueLevel(p) - levelsIn(p.racket);
-const strength = (p: SimPair): number => (one(p.players[0]) + one(p.players[1])) / 2 - 0.3 * (p.chemistry - 0.4);
+const one = (p: SimPlayer, evening?: Conditions): number => trueLevel(p) - levelsOf(p, evening);
+const strength = (p: SimPair, evening?: Conditions): number => (one(p.players[0], evening) + one(p.players[1], evening)) / 2 - 0.3 * (p.chemistry - 0.4);
 /** `edge` is what good choices on court are worth, in levels. */
-export const shareOf = (us: SimPair, them: SimPair, edge = 0): number => Math.max(0.2, Math.min(0.8, 0.5 + 0.05 * (strength(them) - strength(us) + edge)));
+export const shareOf = (us: SimPair, them: SimPair, edge = 0, evening?: Conditions): number =>
+  Math.max(0.2, Math.min(0.8, 0.5 + 0.05 * (strength(them, evening) - strength(us, evening) + edge)));
 
 function tie(home: Squad, away: Squad, seed: number, court: Parameters<typeof conditionsOn>[0], season: Parameters<typeof conditionsOn>[1]): ReturnType<typeof settleDay> {
   const open = createMatchDay({ seed, me: '', us: home, them: away, conditions: conditionsOn(court, season, seed) });
@@ -60,7 +62,7 @@ function tie(home: Squad, away: Squad, seed: number, court: Parameters<typeof co
 
 function played(day: ReturnType<typeof createMatchDay>, lineUp: LineUp, match: number, edge: number): { match: number; ours: [string, string]; theirs: [string, string]; won: boolean; sets: Sets } {
   const [us, them] = prepareMatch(day, lineUp, match).setup.pairs;
-  const sets = setsFor(shareOf(us, them, edge), new Rng(hash(day.seed, match, 77)));
+  const sets = setsFor(shareOf(us, them, edge, day.conditions), new Rng(hash(day.seed, match, 77)));
   const theirs = day.theirLineUp[match]!;
   return { match, ours: [lineUp[match]!.left, lineUp[match]!.right], theirs: [theirs.left, theirs.right], won: wonBy(sets), sets };
 }

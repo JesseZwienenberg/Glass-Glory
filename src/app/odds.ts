@@ -51,7 +51,7 @@ export async function workOut(key: string, setup: MatchSetup): Promise<void> {
   asked = key;
   const t = known.get(key) ?? { won: 0, played: 0, matchesWon: 0, done: 0, asked: 0 };
   known.set(key, t);
-  const idea = firstIdea(setup.pairs);
+  const idea = firstIdea(setup.pairs, setup.conditions);
   const show = (): void => {
     odds.value = chances(idea, t, t.done);
   };

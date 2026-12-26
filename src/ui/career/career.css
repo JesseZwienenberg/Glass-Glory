@@ -113,8 +113,8 @@
 
 .slip { display: flex; flex-direction: column; width: 100%; max-height: calc(100% - 40px - var(--safe-top)); background: #0a1730; animation: rise 0.25s cubic-bezier(0.2, 0.9, 0.3, 1); }
 .slip header { display: flex; align-items: center; justify-content: space-between; padding: 8px 8px 0 16px; }
-.slip header h2 { font-size: 28px; font-weight: 800; line-height: 1; }
-.slip header .tool { background: none; }
+.slip header h2 { min-width: 0; overflow-wrap: anywhere; font-size: 28px; font-weight: 800; line-height: 1; }
+.slip header .tool { flex: none; background: none; }
 .slip .inside { display: grid; gap: 12px; padding: 6px 16px calc(18px + var(--safe-bottom)); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; touch-action: pan-y; }
 .slip .inside > * { min-width: 0; }
 .slip .base { display: grid; padding: 8px 12px calc(12px + var(--safe-bottom)); }
@@ -429,7 +429,7 @@ button.pair { width: 100%; min-height: 44px; padding: 0; background: none; }
 .showcase .soft { margin-top: 6px; }
 :is(.weights, .workshop, .yours) { display: grid; gap: 6px; }
 .workshop .parts strong { font-size: 17px; }
-.paints { display: grid; grid-template-columns: repeat(9, 1fr); gap: 2px; }
+.paints { display: grid; grid-template-columns: repeat(5, 1fr); gap: 2px; }
 .paints button { display: grid; place-items: center; min-height: 48px; padding: 0; }
 .paints i { width: 26px; height: 26px; border-radius: 50%; box-shadow: 0 0 0 1px rgb(255 255 255 / 0.35); }
 .racket-strip { border-left-color: var(--accent); }

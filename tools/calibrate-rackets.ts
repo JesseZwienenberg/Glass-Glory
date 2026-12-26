@@ -11,30 +11,39 @@
  */
 import { writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { racketFrom, powerTonight } from '../src/career/rackets.ts';
-import { LOANER, MODELS, STEP, TRAITS, TRAIT_WORDS, WEIGHTS, WEIGHT_SPECS, modelOf, type Trait } from '../src/data/rackets.ts';
+import { conditionsOn } from '../src/career/conditions.ts';
+import { newCareer } from '../src/career/create.ts';
+import { racketFrom, stepsOf } from '../src/career/rackets.ts';
+import type { HomeCourt, Owned } from '../src/career/types.ts';
+import { LOANER, MODELS, STEP, TRAITS, TRAIT_WORDS, WEIGHTS, WEIGHT_SPECS, levelsIn, modelOf, type Steps, type Trait } from '../src/data/rackets.ts';
 import { Match } from '../src/sim/match.ts';
 import { NORMAL_CONDITIONS, type Conditions } from '../src/sim/physics.ts';
 import { makePlayer } from '../src/sim/players.ts';
+import { tonight } from '../src/sim/racket.ts';
 import { Rng, hash } from '../src/sim/rng.ts';
-import type { Racket, Side, SimPair, Style } from '../src/sim/types.ts';
+import { STYLES, type Racket, type Side, type SimPair, type Style } from '../src/sim/types.ts';
 import { parallel, serve } from './pool.ts';
 
+/** `any` is a different evening every match, as a career has them. */
 const EVENINGS = {
-  normal: {},
-  hot: { temperature: 32, ballWear: 0 },
-  cold: { temperature: 3, ballWear: 0.8 },
-  wet: { indoor: false, temperature: 9, damp: 0.9 },
-  windy: { indoor: false, windX: 5, windY: 3 },
-} as const satisfies Record<string, Partial<Conditions>>;
+  any: null,
+  'warm hall': { temperature: 32, ballWear: 0 },
+  hall: {},
+  wind: { indoor: false, windX: 4, windY: 2, damp: 0.05 },
+  cold: { indoor: false, temperature: 3, windX: 1.5, windY: 1, damp: 0.2, ballWear: 0.6 },
+  rain: { indoor: false, temperature: 9, damp: 0.9 },
+} as const satisfies Record<string, Partial<Conditions> | null>;
 type Evening = keyof typeof EVENINGS;
+
+/** What is in the bag. With more than one the best for the evening is taken, as the bots do. */
+type Bag = readonly Racket[] | 'finished';
 
 interface Job {
   seed: number;
   n: number;
   /** Every level is somewhere on the ladder. */
   rating: number;
-  racket: Racket | null;
+  bag: Bag;
   evening: Evening;
   style: Style | null;
 }
@@ -45,22 +54,39 @@ interface Tally {
   pointsWon: number;
 }
 
+const TOP = MODELS.filter((m) => m.shelf === 3).map((m) => m.id);
+const SEASONS = ['winter', 'spring', 'summer', 'autumn'] as const;
+let courts: HomeCourt[] | null = null;
+
+/** A finished racket: its own strong side twice, and the next one once. */
+function finished(model: string): Owned {
+  const by = [...TRAITS].sort((a, b) => modelOf(model).steps[b] - modelOf(model).steps[a]);
+  return { model, jobs: [by[0]!, by[0]!, by[1]!], weight: 'even' };
+}
+const bestOf = (style: Style, evening: Conditions): Racket =>
+  racketFrom(TOP.flatMap((m) => WEIGHTS.map((weight) => ({ ...finished(m), weight })))
+    .reduce((a, b) => (levelsIn(stepsOf(b), style, tonight(evening)) > levelsIn(stepsOf(a), style, tonight(evening)) ? b : a)))!;
+
 function run(job: Job): Tally {
+  courts ??= [1, 2, 3, 4].flatMap((s) => Object.values(newCareer(s, { name: 'Robin', side: 'left', style: 'wall' }).clubs).map((c) => c.court));
   const t: Tally = { matches: 0, won: 0, points: 0, pointsWon: 0 };
   const rng = new Rng(hash(job.seed, 5));
   const plan = { number: 0, key: false, leverage: 0, why: 'swing' as const };
   for (let i = 0; i < job.n; i++) {
+    const seed = hash(job.seed, i, 3);
+    const fixed = EVENINGS[job.evening];
+    const weather = new Rng(hash(seed, 8));
+    const conditions = fixed ? { ...NORMAL_CONDITIONS, ...fixed } : conditionsOn(weather.pick(courts), weather.pick(SEASONS), seed);
     const one = (side: Side, style?: Style | null) => makePlayer({ id: `racket-${rng.int(1e9)}`, rating: job.rating, side, ...(style ? { style } : {}) });
     const seat = i % 4 < 2 ? 0 : 1;
     const us = (['left', 'right'] as const).map((side, s) => {
       const p = one(side, s === seat ? job.style : null);
-      return s === seat && job.racket ? { ...p, racket: job.racket } : p;
+      if (s !== seat) return p;
+      const racket = job.bag === 'finished' ? bestOf(p.style, conditions) : job.bag[0];
+      return racket ? { ...p, racket } : p;
     }) as unknown as SimPair['players'];
     const pair = (players: SimPair['players']): SimPair => ({ players, chemistry: 0.5, tactic: 'balanced' });
-    const m = new Match({
-      seed: hash(job.seed, i, 3), pairs: [pair(us), pair([one('left'), one('right')])],
-      serveOrder: i % 2 ? [0, 2, 1, 3] : [2, 0, 3, 1], conditions: { ...NORMAL_CONDITIONS, ...EVENINGS[job.evening] },
-    });
+    const m = new Match({ seed, pairs: [pair(us), pair([one('left'), one('right')])], serveOrder: i % 2 ? [0, 2, 1, 3] : [2, 0, 3, 1], conditions });
     while (!m.over) {
       plan.leverage = m.model.leverage(m.score);
       t.points++;
@@ -73,69 +99,70 @@ function run(job: Job): Tally {
 }
 
 interface Row { what: string; target: string; measured: string; ok: boolean }
-interface Test { racket?: Racket | null; evening?: Evening; style?: Style }
+interface Test { bag?: Bag; evening?: Evening; style?: Style }
 interface Section { id: string; title: string; note: string; tests: Record<string, Test>; n: number; report: (gain: (label: string) => number, text: (label: string) => string, error: number) => Row[] }
 
-const only = (t: Trait, steps: number): Racket => ({ id: 'one', power: 0, control: 0, sweet: 0, [t]: steps * STEP[t] });
-const shop = (model: string, weight: (typeof WEIGHTS)[number] = 'even'): Racket | null => racketFrom({ model, jobs: [], weight }) ?? null;
+/** What a level is worth in points out of a hundred, when one of the pair has it. */
+const LEVEL = 2.4;
+const made = (steps: Steps): Bag => [{ id: 'made', power: steps.power * STEP.power, control: steps.control * STEP.control, sweet: steps.sweet * STEP.sweet }];
+const only = (t: Trait, steps: number): Bag => made({ power: 0, control: 0, sweet: 0, [t]: steps });
+const sold = (model: string): Bag => [racketFrom({ model, jobs: [], weight: 'even' })!];
 const nameIn = (id: string): string => modelOf(id).name;
-const TOP = MODELS.filter((m) => m.shelf === 3).map((m) => m.id);
-const POWER = TOP.find((id) => modelOf(id).kind === 'power')!;
-const OTHERS = TOP.filter((id) => id !== POWER);
 const SOLD = MODELS.filter((m) => m.shelf > 0);
-const LINE: readonly Evening[] = ['hot', 'normal', 'windy', 'cold', 'wet'];
+const NAMED = (Object.keys(EVENINGS) as Evening[]).filter((e) => e !== 'any');
+const MOVED = WEIGHTS.filter((w) => w !== 'even');
+/** What the game thinks a racket is worth to an all-rounder on this evening. */
+const promised = (id: string, e: Evening): number => LEVEL * levelsIn(modelOf(id).steps, 'allRounder', tonight({ ...NORMAL_CONDITIONS, ...EVENINGS[e] }));
 
 const SECTIONS: Section[] = [
   {
     id: 'steps', title: 'What a step is worth',
-    note: 'Ten steps of one thing and nothing else, on a normal evening. A step of each should win about as much, or the numbers on the screen lie. The weights in the frame move steps around, so they should change little on average.',
-    tests: { none: {}, ...Object.fromEntries(TRAITS.map((t) => [t, { racket: only(t, 10) }])), ...Object.fromEntries((['head', 'grip'] as const).map((w) => [w, { racket: { id: 'w', power: WEIGHT_SPECS[w].steps.power * STEP.power, control: WEIGHT_SPECS[w].steps.control * STEP.control, sweet: WEIGHT_SPECS[w].steps.sweet * STEP.sweet } }])) },
+    note: 'Ten steps of one thing and nothing else, for players of every style, on evenings as a career has them. A step of each should win about as much, or the numbers on the screen lie. The weights in the frame move steps around, so they should change little on average.',
+    tests: { none: {}, ...Object.fromEntries(TRAITS.map((t) => [t, { bag: only(t, 10) }])), ...Object.fromEntries(MOVED.map((w) => [w, { bag: made(WEIGHT_SPECS[w].steps) }])) },
     n: 3000,
     report: (gain, text) => [
-      ...TRAITS.map((t) => ({ what: `Ten steps of ${TRAIT_WORDS[t].name.toLowerCase()}`, target: '+1.2 to +2.3 points', measured: text(t), ok: gain(t) >= 1.2 && gain(t) <= 2.3 })),
-      ...(['head', 'grip'] as const).map((w) => ({ what: `Weights ${WEIGHT_SPECS[w].name.toLowerCase()}`, target: '−0.6 to +0.6 points', measured: text(w), ok: Math.abs(gain(w)) <= 0.6 })),
+      ...TRAITS.map((t) => ({ what: `Ten steps of ${TRAIT_WORDS[t].name.toLowerCase()}`, target: '+1.3 to +2.1 points', measured: text(t), ok: gain(t) >= 1.3 && gain(t) <= 2.1 })),
+      ...MOVED.map((w) => ({ what: `Weights: ${WEIGHT_SPECS[w].name.toLowerCase()}`, target: '−0.4 to +0.4 points', measured: text(w), ok: Math.abs(gain(w)) <= 0.4 })),
     ],
   },
   {
     id: 'rackets', title: 'Every racket',
-    note: 'As it comes from the shop, on a normal evening, for players of every style. A better shelf has to be worth more.',
-    tests: { [LOANER]: {}, ...Object.fromEntries(SOLD.map((m) => [m.id, { racket: shop(m.id) }])) },
+    note: 'As it comes from the shop, for players of every style, on evenings as a career has them. The first racket of your own has to be felt, and a better shelf has to be worth more.',
+    tests: { [LOANER]: {}, ...Object.fromEntries(SOLD.map((m) => [m.id, { bag: sold(m.id) }])) },
     n: 1800,
     report: (gain, text, error) => SOLD.map((m) => {
       const below = MODELS.find((x) => x.kind === m.kind && x.shelf === m.shelf - 1 && !x.prize && x.shelf > 0);
-      const least = below && !m.prize ? gain(below.id) - error : -0.3;
-      return { what: `${m.name} (${m.prize ? 'prize' : `shelf ${m.shelf}`}, ${m.kind})`, target: below && !m.prize ? `better than ${below.name}` : 'no worse than the loaner', measured: text(m.id), ok: gain(m.id) > least };
+      const least = below && !m.prize ? gain(below.id) : 0.35 - error;
+      return { what: `${m.name} (${m.prize ? 'prize' : `shelf ${m.shelf}`}, ${m.kind})`, target: below && !m.prize ? `better than ${below.name}` : 'at least +0.35 points', measured: text(m.id), ok: gain(m.id) > least };
     }),
   },
   {
     id: 'evenings', title: 'Which racket on which evening',
-    note: 'The three of the top shelf, compared with the loaner on the same evening. The power racket has to be the best on a lively evening and the worst when the ball is dead, or there would be nothing to choose. "Power tonight" is what the game tells the player about.',
-    tests: Object.fromEntries(LINE.flatMap((evening) => [[`${evening}/${LOANER}`, { evening }], ...TOP.map((id) => [`${evening}/${id}`, { evening, racket: shop(id) }])])),
+    note: 'The three of the top shelf, compared with the loaner on the same evening, for players of every style. What the game says above a match (`tonight`) has to be true: the racket it favours has to be the best, or as good as the best.',
+    tests: Object.fromEntries(NAMED.flatMap((evening) => [[`${evening}/${LOANER}`, { evening }], ...TOP.map((id) => [`${evening}/${id}`, { evening, bag: sold(id) }])])),
     n: 1800,
-    report: (gain, text) => LINE.map((e) => {
+    report: (gain, text, error) => NAMED.map((e) => {
       const over = (id: string): number => gain(`${e}/${id}`) - gain(`${e}/${LOANER}`);
-      const best = Math.max(...OTHERS.map(over));
-      const dead = powerTonight({ ...NORMAL_CONDITIONS, ...EVENINGS[e] }) < 0.6;
+      const favourite = TOP.reduce((a, b) => (promised(b, e) > promised(a, e) ? b : a));
       return {
-        what: `${e[0]!.toUpperCase()}${e.slice(1)} (power tonight ${powerTonight({ ...NORMAL_CONDITIONS, ...EVENINGS[e] }).toFixed(2)})`,
-        target: e === 'hot' ? `${nameIn(POWER)} is the best` : dead ? `${nameIn(POWER)} is the worst` : 'all better than the loaner',
-        measured: `${TOP.map((id) => `${nameIn(id)} ${signed(over(id))}`).join(', ')} (loaner ${text(`${e}/${LOANER}`)})`,
-        ok: e === 'hot' ? over(POWER) > best - 0.15 : dead ? over(POWER) < Math.min(...OTHERS.map(over)) : TOP.every((id) => over(id) > 0),
+        what: e[0]!.toUpperCase() + e.slice(1), target: `${nameIn(favourite)} is the best`,
+        measured: `${TOP.map((id) => `${nameIn(id)} ${signed(over(id))} (promised ${signed(promised(id, e))})`).join(', ')}, loaner ${text(`${e}/${LOANER}`)}`,
+        ok: over(favourite) >= Math.max(...TOP.map(over)) - 1.5 * error,
       };
     }),
   },
   {
     id: 'styles', title: 'Which racket for whom',
-    note: 'The same three on a normal evening. A racket should fit somebody better than somebody else.',
-    tests: Object.fromEntries((['bomber', 'netHunter', 'wall', 'magician'] as const).flatMap((style) => [[`${style}/${LOANER}`, { style }], ...TOP.map((id) => [`${style}/${id}`, { style, racket: shop(id) }])])),
+    note: 'The same three on evenings as a career has them, next to what the game promises (`POWER_FOR`). "Finished" is somebody who owns all three, had three jobs done to each, and takes the right one with the weights in the right place every evening: the most that rackets can ever do. It has to stay below what perfect decisions win (about 4 points).',
+    tests: Object.fromEntries(STYLES.flatMap((style) => [[`${style}/${LOANER}`, { style }], ...TOP.map((id) => [`${style}/${id}`, { style, bag: sold(id) }]), [`${style}/finished`, { style, bag: 'finished' as const }]])),
     n: 1800,
-    report: (gain) => (['bomber', 'netHunter', 'wall', 'magician'] as const).map((s) => {
+    report: (gain, _, error) => STYLES.map((s) => {
       const over = (id: string): number => gain(`${s}/${id}`) - gain(`${s}/${LOANER}`);
-      const best = Math.max(...OTHERS.map(over));
+      const expected = (id: string): number => LEVEL * levelsIn(modelOf(id).steps, s);
       return {
-        what: s, target: s === 'bomber' ? `${nameIn(POWER)} is the best` : s === 'wall' ? `${nameIn(POWER)} is the worst` : 'anything goes',
-        measured: TOP.map((id) => `${nameIn(id)} ${signed(over(id))}`).join(', '),
-        ok: s === 'bomber' ? over(POWER) > best : s === 'wall' ? over(POWER) < best : true,
+        what: s, target: 'as promised, finished below +3.6',
+        measured: `${TOP.map((id) => `${nameIn(id)} ${signed(over(id))} (promised ${signed(expected(id))})`).join(', ')}, finished ${signed(over('finished'))}`,
+        ok: over('finished') < 3.6 && TOP.every((id) => Math.abs(over(id) - expected(id)) < 0.2 + 2.5 * error),
       };
     }),
   },
@@ -158,9 +185,9 @@ if (!serve(run)) {
     const owner: string[] = [];
     // Every row plays the same matches with the same people, only the racket is another one.
     for (const label of labels) {
-      const { racket = null, evening = 'normal', style = null } = s.tests[label]!;
+      const { bag = [], evening = 'any', style = null } = s.tests[label]!;
       for (let i = 0; i < rounds; i++) for (const [k, rating] of levels.entries()) {
-        jobs.push({ seed: hash(i, k, 977), n: batch, rating, racket, evening, style });
+        jobs.push({ seed: hash(i, k, 977), n: batch, rating, bag, evening, style });
         owner.push(label);
       }
     }
