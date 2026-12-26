@@ -30,12 +30,18 @@ export function notesOn(p: SimPlayer, known: number): ScoutNote[] {
 }
 
 /**
+ * Attribute points that somebody on court typically gains from side and partner, because captains
+ * put people where they feel at home. Measured over eight competitions in 24 careers.
+ */
+export const AT_HOME = 0.9;
+
+/**
  * The player as we picture them: average for the rating where we have not looked yet.
  * Estimates are made with this picture, so they never give away a secret.
  */
 export function pictured(p: SimPlayer, known: number): SimPlayer {
   const style = known >= KNOWS_STYLE ? p.style : 'allRounder';
-  const base = attributeLevel(p.rating) + talentOf(style, p.rating);
+  const base = attributeLevel(p.rating) + talentOf(style, p.rating) + AT_HOME;
   const attributes = {} as Attributes;
   for (const k of ATTRIBUTES) attributes[k] = base + (p.attributes[k] - base) * known;
   return {

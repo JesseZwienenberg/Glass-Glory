@@ -134,7 +134,7 @@ export function candidatesFor(squad: Squad, me: string, seed: number, invent: Ne
       rating: Math.round(rating * 100) / 100,
       ...(deal.styles ? { style: rng.pick(deal.styles) } : {}),
     });
-    const player = deal.hidden ? shifted(made, deal.hidden) : { ...made };
+    const player = deal.hidden ? shifted(made, deal.hidden * POINTS_PER_LEVEL) : { ...made };
     if (deal.attributes) {
       player.attributes = { ...player.attributes };
       for (const [k, by] of Object.entries(deal.attributes)) player.attributes[k as Attribute] = clamp(player.attributes[k as Attribute] + by, 1, 99);

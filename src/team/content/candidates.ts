@@ -8,7 +8,7 @@ export interface Deal {
   catch: readonly string[];
   /** Rating compared with the average of the squad. Negative is stronger. */
   rating: readonly [number, number];
-  /** Attribute points on top of what the rating promises. */
+  /** Levels on top of what the rating promises. */
   hidden?: number;
   /** Something they are clearly worse at than the rest of their game. */
   attributes?: Partial<Attributes>;
@@ -77,7 +77,7 @@ export const DEALS: readonly Deal[] = [
     pitch: ['Just came over from tennis. The rating has not caught up yet.', 'Hardly played matches last year. Far better than the number says.'],
     catch: ['Goes to pieces on big points, and then it is the partner’s fault.', 'Loses badly. Ask any former partner. There are several.'],
     rating: [0.1, 0.3],
-    hidden: 5,
+    hidden: 0.9,
     attributes: { composure: -9 },
     traits: ['loud'],
     styles: ['exTennis', 'bomber'],

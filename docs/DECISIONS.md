@@ -140,3 +140,5 @@ One line each: what was chosen, and why.
 - **You are not asked to move before your run has been explained**: a second kind of decision, with red floor, was the most confusing screen of the first evening.
 - **The warning "Easy volley" comes with its own lesson**: it is the most useful sign on the court, and it was there without a word.
 - **Somebody who starts with a friendly gets the same growing screen**, and still the trial evening if that match ended before the basics were told.
+- **Unknown opponents are pictured a little above their rating** (`AT_HOME` in `src/team/scouting.ts`): captains put people on their own side and with a partner they like, which is worth 0.22 level in every year of a career. Without it, estimates were about 6 points too hopeful.
+- **The calibration ties have no absences**: who is away is luck, and the measurement is about choices.
