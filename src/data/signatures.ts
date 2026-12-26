@@ -65,7 +65,7 @@ export const SIGNS: readonly Sign[] = [
     about: 'You begin at the beginning, and nobody gets to leave.',
     icon: 'M3 9l3 6 3-6 3 6 3-6 3 6 3-6',
     leansOn: 'stamina',
-    gains: { rally: { late: 0.84 } },
+    gains: { rally: { late: 0.865 } },
     costs: { rally: { early: 1.09 } },
   },
   {
@@ -95,7 +95,7 @@ export const SIGNS: readonly Sign[] = [
     about: 'It lands, and that is about all it does.',
     icon: 'M3 12c4-6 10-6 14 0-4 6-10 6-14 0zM17 12l4-4v8zM7 10.5l2 2M9 10.5l-2 2',
     leansOn: 'net',
-    gains: { shots: { block: { pace: 1.1, spin: 3.5, spread: 0.74 } } },
+    gains: { shots: { block: { pace: 1.05, spin: 2.2, spread: 0.8 } } },
     costs: { shots: { volley: { pace: 0.91 } } },
   },
   {
@@ -125,7 +125,7 @@ export const SIGNS: readonly Sign[] = [
     about: 'They lob. You are still there. They lob again.',
     icon: 'M12 3a6 6 0 0 1 6 6c0 5-6 12-6 12S6 14 6 9a6 6 0 0 1 6-6zM12 7a2 2 0 1 1 0 4 2 2 0 0 1 0-4z',
     leansOn: 'overhead',
-    gains: { shots: { bandeja: { recovery: 0.15, spread: 0.55, spin: 1.5, pace: 1.05 } } },
+    gains: { shots: { bandeja: { recovery: 0.15, spread: 0.58, spin: 1.5, pace: 1.05 } } },
     costs: { shots: each(SMASHES, { pace: 0.97 }) },
   },
   {
@@ -215,8 +215,8 @@ export const SIGNS: readonly Sign[] = [
     about: 'Everything so far was preparation.',
     icon: 'M3 8c3-2 6-2 9 0 3-2 6-2 9 0 0 6-3 8-6 7l-3-2-3 2C6 16 3 14 3 8zM6.5 10.5h3M14.5 10.5h3',
     leansOn: 'touch',
-    gains: { read: 1.05 },
-    costs: { habits: 2.5 },
+    gains: { read: 1.065 },
+    costs: { habits: 3 },
   },
   {
     id: 'ice', name: 'Ice Cold', way: 'head',
@@ -235,7 +235,7 @@ export const SIGNS: readonly Sign[] = [
     about: 'You saw it coming. You are still looking at it.',
     icon: 'M2 13c5-8 15-8 20 0-5 6-15 6-20 0zM12 10a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM3 6l5-3M21 6l-5-3',
     leansOn: 'anticipation',
-    gains: { eye: { noise: 0.86, blur: 0.65, scout: 0.5 } },
+    gains: { eye: { noise: 0.89, blur: 0.65, scout: 0.5 } },
     costs: { recovery: 1.3 },
   },
   {
