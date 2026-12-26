@@ -4,7 +4,7 @@
 | --- | --- |
 | GitHub Pages workflow and front page | done |
 | 1. Rally engine | done and balanced: `docs/ENGINE.md` says how it works, `docs/BALANCE.md` how it measures |
-| 2. One complete match | playable from the first ball to the analysis; four rounds of testing done and their problems fixed; margins of the analysis checked with the final balance; waits for the final verdict of the test |
+| 2. One complete match | done: from the first ball to the analysis, tested five times by a fresh pair of eyes, the last time on the final balance: no serious problem left |
 | 3. Team simulation | logic done (`docs/TEAM.md`), final calibration waits for the engine's balance; playable on screen: line-up, bench, day report |
 | 4. Career | logic of the season and the tournaments done (`docs/CAREER.md`): calendar, league, training, conditions, offers, knock-out weekends, bot; 93 events, six rivals and The Mirror (`docs/STORY.md`). Playable on screen from the first week to the next competition (`docs/ARCHITECTURE.md`, "The career on screen"); waits for a test by somebody else. Signatures follow |
 | Puzzles | playable (`docs/PUZZLES.md`): one a day, more around your level, your own mistakes; a first set of 60, the full year follows with the engine's final balance; waits for a test by somebody else |

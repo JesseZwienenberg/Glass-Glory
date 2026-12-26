@@ -112,6 +112,8 @@ One line each: what was chosen, and why.
 - **The analysis also tries every shot at the place where they are least at ease**: with only the usual targets it missed 9 points of chance per decision and praised choices that were not the best.
 - **A mistake now gives away a fifth of the point, a blunder a third**: against a better best choice the old margins called half of all ordinary shots a blunder.
 - **The chances on the start screen come from 200 matches played in the background**: the ratings alone were off by up to 17 points, because styles suit each other or don't. Against 1,200 matches for each of the 32 combinations, sixty matches held the real chance 70% of the time and 200 hold it 91%, with a range of the same ten points. On the final balance, against 800 matches each: 84%, and 97% within two points.
+- **"They expect it there" only shows when the ball is not easy for them anyway**: said on nine balls out of ten it was true, cost next to nothing and hid the line that explains the shot.
+- **The win chance counts points and won matches, half and half**: points alone are steady, but were 3.5 points too kind for the tennis pair, who win more of the big ones; won matches alone are fair, but jump around.
 - **You play your own match first, then watch the others from the bench**: you came to play, and the two other matches then decide a day in which you already did your part.
 - **The line-up starts from the last one, and the first time from the ratings**: a start that is not advice, so the puzzle stays yours.
 - **The screens keep what is still to be read in the career itself** (`desk`): a phone that rings halfway a report must not cost you the report.
