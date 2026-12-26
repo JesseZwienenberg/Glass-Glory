@@ -103,6 +103,8 @@ const HOP = 1.2;
 /** Pixels that a finger has to move before it steers, and how far it pulls the middle of the stick along. */
 const DEAD = 9;
 const STICK = 52;
+/** Pixels that a thumb has to move on a stick before it means something else than before. */
+const LOOSE = 14;
 /** Seconds: a shorter touch without a move is a tap, a longer one holds me where I am. */
 const TAP = 0.3;
 /** Pixels from the edges of the screen to the middle of a stick that nobody touches. */
@@ -189,7 +191,13 @@ export class Director {
   /** A finger is turning the camera. */
   private turning = false;
   /** The finger that steers me: where it went down, or where it pulled the middle to, and where it is now. */
-  private stick: { id: number; x: number; y: number; dx: number; dy: number; since: number; moved: boolean; held: boolean } | null = null;
+  private stick: {
+    id: number; x: number; y: number; dx: number; dy: number; since: number; moved: boolean; held: boolean;
+    /** To the right on the floor for this thumb, while the camera looks aside after a ball: a push goes on the way it went. */
+    across?: THREE.Vector3 | undefined;
+    /** Where the thumb was when the camera had come back. As soon as it moves on, it goes by the picture again. */
+    back?: { x: number; y: number } | undefined;
+  } | null = null;
   private readonly knob = document.createElement('div');
   /** Two sticks at the bottom of the screen, one for me and one for the camera, instead of a thumb that may push anywhere. */
   sticks = false;
@@ -466,7 +474,8 @@ export class Director {
     /** Tells which way the finger pushes, on court: up is where I look by myself, so a glance with the right stick never bends my run. */
     const push = (): void => {
       const s = this.stick!;
-      const { x: rx, z: rz } = this.across;
+      if (s.back && Math.hypot(s.dx - s.back.x, s.dy - s.back.y) > LOOSE) s.across = s.back = undefined;
+      const { x: rx, z: rz } = s.across ?? this.across;
       const long = Math.hypot(s.dx, s.dy);
       const [side, up] = [s.dx / long, -s.dy / long];
       this.on.steer?.({ kind: 'push', x: side * rx + up * rz, y: -(side * rz - up * rx), ...(this.sticks ? { pace: paceOfPush(long) } : {}) });
@@ -662,6 +671,7 @@ export class Director {
   private announce(f: Film): void {
     const s = this.play.drama && !this.frozen ? f.strokes.find((x) => x.trick && x.at > this.halted && this.t > x.at - 0.05 && this.t < x.at + 0.75) : undefined;
     this.banner.classList.toggle('on', s !== undefined);
+    this.banner.classList.toggle('high', this.sticks);
     if (!s) return;
     this.banner.firstElementChild!.textContent = TRICK_TEXT[s.trick!].name;
     this.banner.lastElementChild!.textContent = this.names[s.hitter] ?? '';
@@ -876,8 +886,8 @@ export class Director {
     goal.look.copy(base.look);
     goal.fov = base.fov;
     const turned = (): void => {
-      // A look aside after the ball doesn't bend my run either.
-      if (this.swung === 0) acrossOf(goal, this.shown, this.across);
+      this.steady();
+      acrossOf(goal, this.shown, this.across);
       if (this.looking) lookRound(goal, this.shown, this.troupe.at(this.me), this.gaze.x, this.gaze.y);
     };
     if (above || still) {
@@ -932,6 +942,16 @@ export class Director {
   /** How far a low camera has swung aside after a ball into the side fence, in degrees. */
   private swung = 0;
 
+  /** A look aside after the ball doesn't bend a run that has already begun. A thumb that comes down during it goes by what it sees. */
+  private steady(): void {
+    const s = this.stick;
+    if (!s) return;
+    if (this.swung !== 0) {
+      s.across ??= this.across.clone();
+      s.back = undefined;
+    } else if (s.across) s.back ??= { x: s.dx, y: s.dy };
+  }
+
   /** The camera of the low views, or null while the ordinary one tells the story. */
   private nearby(f: Film, ball: P3, swung: number, dt: number): Shot | null {
     const me = this.troupe.at(this.me);
@@ -971,24 +991,24 @@ export class Director {
     // Never faster than a head turns, also when the ball flies past my ears.
     const by = fenced ? swingTo(this.rig, shot, fenced, eyes ? null : me) * free : 0;
     this.swung = this.cut ? by : swung + clamp(by - swung, -HEAD_SPEED * dt, HEAD_SPEED * dt);
-    if (this.swung !== 0) {
-      acrossOf(shot, this.view, this.across);
-      swing(shot, this.swung, eyes ? null : me);
-    }
-    return shot;
+    return swing(shot, this.swung, eyes ? null : me);
   }
 
   /**
    * Where to look when a ball of theirs goes into the side fence on our side: it passes me there, or it drops, and I want to see which.
-   * From the ball the eye goes ahead to the place on the fence. A ball that flies past my ears would spin me around.
+   * From the ball the eye goes ahead to the place on the fence. A ball that flies past my ears would spin me around. One that is hit
+   * before it gets there asks for nothing, except that I follow it with my own eyes once I have decided to hit it.
    */
   private intoFence(f: Film): { x: number; z: number } | null {
-    const s = f.strokes[strokeAt(f, this.t)];
+    const i = strokeAt(f, this.t);
+    const s = f.strokes[i];
     if (!s || s.hitter < 2 || (f.over && this.t > f.over.at + 0.4)) return null;
     const fence = s.path.marks.find((m) => m.on === 'mesh' && m.y < 0 && Math.abs(m.x) > HALF_WIDTH - 0.1);
     if (!fence) return null;
     const age = this.t - s.at;
     const [, x, y] = ballOn(s.path, Math.min(age + AHEAD, s.path.dead));
+    const next = f.strokes[i + 1];
+    if (Math.min(next?.at ?? Infinity, this.pause ?? Infinity) < s.at + fence.t) return next?.hitter === this.me && this.view === 'eyes' ? { x, z: -y } : null;
     const ahead = age < fence.t ? smooth(age / fence.t) : 0;
     return { x: x + (fence.x - x) * ahead, z: -(y + (fence.y - y) * ahead) };
   }
