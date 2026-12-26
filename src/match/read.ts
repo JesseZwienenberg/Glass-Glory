@@ -142,8 +142,9 @@ export function foresee(r: Rally, ch: Choice): 'expected' | 'surprise' | null {
 
 /**
  * How far the light on their side is smeared out, in metres. A good reader of the game sees the
- * gap itself; a beginner sees that there is something to win over there. Seen sharply, the light
- * would be the answer: the plain shot at its brightest spot wins more points than a strong bot.
+ * gap itself; a beginner sees that there is something to win over there, and part of what they see
+ * green is not open at all. The puzzles are chosen for this blur: with less of it, the light gives
+ * some of them away.
  */
 export const blurOf = (anticipation: number): number => clamp(4.2 - 0.04 * anticipation, 0.8, 3);
 /** My own half, where I only have to look around me, and the analysis afterwards. */
