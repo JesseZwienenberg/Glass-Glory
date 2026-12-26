@@ -197,6 +197,26 @@ describe('between competitions', () => {
     for (const m of mySquad(c).members) if (m.player.id !== ME && spring.clubs[old]!.squad.members.some((x) => x.player.id === m.player.id)) expect(spring.knowledge[m.player.id]).toBeGreaterThan(0.6);
   });
 
+  test('nobody is a stranger to somebody they played with', () => {
+    const partnered = (c: Career, p: { id: string; name: string; rating: number }): Career =>
+      ({ ...c, matches: [...c.matches, ...Array.from({ length: 6 }, () => ({ ...c.matches[0]!, partner: p }))] });
+    let c = start();
+    c = competition(withMe(c, (m) => ({ ...m, player: { ...m.player, rating: 6.4 } })), [0, 1, 2]);
+    // Moving to the club of an old partner.
+    const { club } = c.break!.offers.at(-1)!;
+    const old = club.squad.members.reduce((a, m) => (m.player.rating < a.player.rating ? m : a)).player;
+    const moved = mySquad(acceptOffer(partnered(c, old), club.squad.id));
+    expect(chemistryOf(moved, ME, old.id)).toBeGreaterThan(0.3);
+    for (const m of moved.members) if (m.player.id !== old.id) expect(chemistryOf(moved, ME, m.player.id)).toBe(0);
+    // An old partner who joins.
+    for (const id of c.break!.asking) c = answerMate(c, id, false).career;
+    while (picksFor(mySquad(c)).max < 1) c = letGo(c, mySquad(c).members.find((m) => m.player.id !== ME)!.player.id);
+    const joins = c.break!.candidates![0]!.member.player;
+    const { min } = picksFor(mySquad(c));
+    const ids = c.break!.candidates!.slice(0, Math.max(1, min)).map((x) => x.member.player.id);
+    expect(chemistryOf(mySquad(chooseCandidates(partnered(c, joins), ids)), ME, joins.id)).toBeGreaterThan(0.3);
+  });
+
   test('a computer team that is far too strong and loses people can still play', () => {
     for (let seed = 0; seed < 60; seed++) {
       const club = clubOf(start(seed), 'c0-1');

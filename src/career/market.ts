@@ -9,6 +9,7 @@ import { bestSix, clubOf, makeClub, meIn, mySquad, namesIn, withSquad } from './
 import { applyEffects } from './effects.ts';
 import { divisionRating, makePool, outcomeOf, placeOf, tableOf } from './league.ts';
 import { firstName, inventPerson, withoutDoubles } from './people.ts';
+import { reunited } from './together.ts';
 import { ME, SEASONS, type Career, type Club, type Effect, type Outcome, type SeasonRecord, type TeamOffer } from './types.ts';
 
 /** Clubs outside the pool that are remembered. */
@@ -231,7 +232,7 @@ export function chooseCandidates(c: Career, ids: readonly string[]): Career {
       knows: Object.fromEntries(Object.entries(knows).filter(([k]) => here(k))),
     };
   });
-  return { ...withSquad(c, welcome(squad, chosen)), break: { ...b, candidates: null } };
+  return { ...withSquad(c, reunited(c, welcome(squad, chosen))), break: { ...b, candidates: null } };
 }
 
 /** Whether somebody can be sent away now, with enough people left to play. */
@@ -254,7 +255,7 @@ export function letGo(c: Career, id: string): Career {
   ]);
 }
 
-/** Leaves for another team. The old pairs, the chemistry and the bond stay behind. */
+/** Leaves for another team. The old pairs, the bond and the chemistry stay behind, except with somebody there you have played with. */
 export function acceptOffer(c: Career, clubId: string, source: Newcomer = inventPerson): Career {
   const people = withoutDoubles(source, namesIn(c.clubs));
   const b = inBreak(c);
@@ -272,6 +273,7 @@ export function acceptOffer(c: Career, clubId: string, source: Newcomer = invent
   const knowledge = { ...c.knowledge };
   for (const m of old.squad.members) if (m.player.id !== ME) knowledge[m.player.id] = 0.9;
   squad = { ...squad, members: [...squad.members, { ...me, mood: 0.1, favourite: null, played: 0, satOut: 0, benchRun: 0 }] };
+  squad = reunited(c, squad);
   const next: Career = {
     ...c,
     clubs: { ...c.clubs, [c.club]: { ...old, squad: left }, [clubId]: { ...offer.club, squad } },

@@ -72,9 +72,12 @@ export interface SessionSave {
 export type Moment =
   /** I choose shot, target, risk and position. */
   | { kind: 'shot' }
-  /** My partner plays two balls in a row; I may only move. */
+  /** My partner plays two balls in a row; I may only move. After that only when the play has turned. */
   | { kind: 'move' }
   | { kind: 'done' };
+
+/** Metres that the other pair, or the place I am sent to, has to move before I am asked again. */
+const TURNED = 3;
 
 /** NaN does not survive JSON; null does. */
 export const packChoice = (c: Choice): Choice => ({ ...c, px: Number.isNaN(c.px) ? null! : c.px, py: Number.isNaN(c.py) ? null! : c.py });
@@ -97,6 +100,8 @@ export class Session {
   /** The key point on court, or null between points. */
   rally: Rally | null = null;
   film: Film | null = null;
+  /** Where I chose to stand while my partner plays ball after ball, and how far back they were. Null after a ball of mine. */
+  private stand: { wish: [number, number] | null; them: number } | null = null;
   plan: PointPlan | null = null;
 
   constructor(save: SessionSave) {
@@ -192,6 +197,7 @@ export class Session {
     this.match.startPoint(plan);
     this.rally = r;
     this.film = newFilm(r);
+    this.stand = null;
   }
 
   /** What the rally is waiting for. The others play by themselves until it is my turn. */
@@ -205,7 +211,7 @@ export class Session {
   /** Lets everybody else play until I have something to decide. */
   private await(): void {
     const r = this.rally!;
-    while (!r.over && r.hitter !== this.me && !this.canMove()) this.stroke(decide(r, newChoice()), null, null, true);
+    while (!r.over && r.hitter !== this.me && !this.asks()) this.stroke(decide(r, newChoice()), this.canMove() ? this.stand!.wish : null, null, true);
     if (r.over) return;
     if (r.hitter === this.me) expect(this.film!, r, this.easiest());
     else {
@@ -221,6 +227,21 @@ export class Session {
     const s = this.film!.strokes;
     const ours = s.filter((x) => teamOf(x.hitter) === teamOf(this.me));
     return ours.at(-1)?.hitter === this.mate;
+  }
+
+  /** How far the other pair stands from the net. */
+  private depthOfThem(): number {
+    const seats = [0, 1, 2, 3].filter((i) => teamOf(i) !== teamOf(this.me));
+    return seats.reduce((s, i) => s + Math.abs(this.rally!.bodies[i]!.y) / 2, 0);
+  }
+
+  /** Do I get to choose where to stand? Always at the first of these balls, and then when the choice may have changed. */
+  private asks(): boolean {
+    if (!this.canMove()) return false;
+    const { stand } = this;
+    if (!stand || Math.abs(this.depthOfThem() - stand.them) > TURNED) return true;
+    const b = this.rally!.bodies[this.me]!;
+    return stand.wish !== null && Math.hypot(b.tx - stand.wish[0], b.ty - stand.wish[1]) > TURNED;
   }
 
   /** The way of taking the ball that leaves me most comfortable. */
@@ -250,6 +271,9 @@ export class Session {
 
   private stroke(ch: Choice, wish: [number, number] | null, freeze: number | null, log: boolean): void {
     const r = this.rally!;
+    // Also when a saved point is played again, so that it goes on in the same way.
+    if (r.hitter === this.me) this.stand = null;
+    else if (this.asks()) this.stand = { wish, them: this.depthOfThem() };
     if (wish) {
       r.wish[2 * this.me] = wish[0];
       r.wish[2 * this.me + 1] = wish[1];

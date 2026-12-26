@@ -145,7 +145,7 @@ function Court({ p }: { p: Play }) {
           <div class="panel">
             <div class="says">
               {p.hint.value ? <Lesson hint={p.hint.value} />
-                : <p class="ask">{names[p.session.mate]} takes this one too. Drag yourself to where you want to be.</p>}
+                : <p class="ask">{names[p.session.mate]} takes this one too. Drag yourself to where you want to be. You stay there until the play turns.</p>}
               <HelpButton topic="match" />
             </div>
             <button type="button" class="play" onClick={() => p.confirm()}>Play on</button>
