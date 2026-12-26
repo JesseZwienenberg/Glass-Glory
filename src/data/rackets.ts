@@ -21,7 +21,7 @@ export const STEP: Steps = { power: 0.018, control: 0.009, sweet: 0.028 };
 
 /** What a step of power is worth to somebody, next to a step of control. Measured by `npm run calibrate:rackets`. */
 export const POWER_FOR: Record<Style, number> = {
-  bomber: 1.55, exTennis: 1.05, allRounder: 1, magician: 0.95, netHunter: 0.9, lobber: 0.75, wall: 0.7, counterpuncher: 0.7,
+  bomber: 1.65, exTennis: 1.2, allRounder: 1, magician: 0.95, netHunter: 0.9, lobber: 0.65, wall: 0.65, counterpuncher: 0.6,
 };
 
 const AVERAGE: Steps = { power: 1, control: 1, sweet: 1 };
