@@ -2,10 +2,10 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { Kind } from '../sim/contact.ts';
 import { teamOf } from '../sim/court.ts';
 import { SHOT_SPECS, SPINS } from '../sim/shots.ts';
-import { POWER_TEXT, SHOT_TEXT } from '../data/shots.ts';
+import { LATER_TEXT, POWER_TEXT, SHOT_TEXT } from '../data/shots.ts';
 import { spinName, spinSays } from '../match/explain.ts';
 import type { Rise } from '../match/film.ts';
-import { describeContact, powerOf, shotsAt, type When } from '../match/options.ts';
+import { describeContact, powerOf, shotsAt } from '../match/options.ts';
 import type { Decision, Hint, Play } from '../app/play.ts';
 import { change } from '../app/settings.ts';
 import { endRetry, goHome, host, play, retry, settingsOpen, theDirector } from '../app/state.ts';
@@ -152,9 +152,6 @@ const Lesson = ({ hint }: { hint: Hint }) => (
   <p class={hint.title ? 'hint lesson' : 'hint'} role="status">{hint.title && <strong>{hint.title}</strong>}{hint.text}</p>
 );
 
-/** Letting the ball go by. */
-const LATER: Record<When, string> = { air: '', bounce: 'Let it bounce', glass: 'Wait for the glass' };
-
 /** Something new about the rally, told once while the ball hangs in the air. */
 function Tell({ p, hint }: { p: Play; hint: Hint }) {
   return (
@@ -185,7 +182,7 @@ function Panel({ p, d }: { p: Play; d: Decision }) {
               <strong>{SHOT_TEXT[s].name}</strong>
             </button>
           ))}
-          {d.later.map((w) => <button type="button" key={w} class="later" onClick={() => p.letGo(w)}>{LATER[w]}</button>)}
+          {d.later.map((w) => <button type="button" key={w} class="later" onClick={() => p.letGo(w)}>{LATER_TEXT[w]}</button>)}
           {d.mate && <button type="button" class="later" onClick={() => p.letGo(null)}>Leave it to {d.mate}</button>}
           {blocked.map((b) => (
             <div class="blocked" key={b.shot} aria-disabled="true">
