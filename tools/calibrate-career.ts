@@ -5,6 +5,7 @@
  *   npm run calibrate:career -- --quick   shorter careers with the standard AI, prints only
  *   npm run calibrate:career -- --only=good,loyal --careers=4
  */
+import { execSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { botStep, type CareerBot } from '../src/career/bot.ts';
@@ -163,6 +164,8 @@ if (!serve(run)) {
   const only = process.argv.find((a) => a.startsWith('--only='))?.slice(7).split(',');
   const most = Number(process.argv.find((a) => a.startsWith('--careers='))?.slice(10) ?? 8);
   const started = performance.now();
+  // Read at the start: a full run takes long enough for the code to move on.
+  const commit = execSync('git rev-parse --short HEAD', { encoding: 'utf8' }).trim();
   const seeds = (bot: BotName, n: number, years: number): Job[] => Array.from({ length: Math.min(n, most) }, (_, i) => ({ bot, seed: i + 1, years }));
   const jobs: Job[] = (
     quick
@@ -186,7 +189,7 @@ if (!serve(run)) {
       [
         '# Balance of the career',
         '',
-        `Written by \`npm run calibrate:career\` on ${new Date().toISOString().slice(0, 10)}. ${rows.length - missed} of ${rows.length} targets met.`,
+        `Written by \`npm run calibrate:career\` on ${new Date().toISOString().slice(0, 10)}, commit ${commit}. ${rows.length - missed} of ${rows.length} targets met.`,
         '',
         'Bots play whole careers, and every match in them is played by the engine. The good player picks the best shot by rollouts at each key point; all others use the standard AI.',
         '',
