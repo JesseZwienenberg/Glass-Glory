@@ -43,7 +43,7 @@ function measure(setup: MatchSetup, state: ReturnType<Match['save']> | undefined
     if (state) m.score.serveOrder = i % 2 ? [0, 2, 1, 3] : [2, 0, 3, 1];
     while (!m.over) {
       const serving = currentServer(m.score) < 2 ? 0 : 1;
-      const r = m.autoPoint({ number: 0, key: false, leverage: m.model.leverage(m.score), why: 'swing' });
+      const r = m.autoPoint({ number: 0, key: false, leverage: m.model.leverage(m.score), why: 'swing', holds: true });
       played[serving]!++;
       if (r.winner === 0) won[serving]!++;
     }

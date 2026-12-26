@@ -69,7 +69,7 @@ describe('the decision screen', () => {
 
   test('puts slice ready off our own glass, and topspin before it', () => {
     const seen = { glass: 0, before: 0 };
-    for (const { r } of moments(match)) {
+    for (const { r } of [match, playMatch(5), playMatch(6)].flatMap((s) => [...moments(s)])) {
       const c = startChoice(r);
       const ball = r.contacts[c.contact]!;
       if (SPINS[c.shot].kind !== 'both' || c.shot === 'boast') continue;

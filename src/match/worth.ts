@@ -29,7 +29,7 @@ const EACH = 0.3;
 const MOST = 3.2;
 /** A point that somebody just gives away is only worth it for what came before. */
 const GIVEN = 0.7;
-const FINISH: Partial<Record<Finish, number>> = { porTres: 3.5, porCuatro: 4, cameBack: 3.5, winner: 1.5, confusion: 1 };
+const FINISH: Partial<Record<Finish, number>> = { porTres: 3.5, porCuatro: 4, cameBack: 3.5, dropped: 3, winner: 1.5, confusion: 1 };
 /** Strokes that are shown at the least and at the most, and seconds: nobody waits half a minute for a point that isn't theirs. */
 const LEAST = 4;
 const LAST = 8;

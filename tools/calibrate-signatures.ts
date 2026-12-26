@@ -98,7 +98,7 @@ const bestFour = (worth: Worth, fits: readonly number[]): number[] => {
 function run(job: Job): Row[] {
   courts ??= [1, 2, 3, 4].flatMap((s) => Object.values(newCareer(s, { name: 'Robin', side: 'left', style: 'wall' }).clubs).map((c) => c.court));
   const rng = new Rng(hash(job.seed, 5));
-  const plan: PointPlan = { number: 0, key: false, leverage: 0, why: 'swing' };
+  const plan: PointPlan = { number: 0, key: false, leverage: 0, why: 'swing', holds: true };
   const style = job.fixed?.style ?? rng.int(STYLES.length);
   const seat = rng.int(2);
   const years = climber(hash(job.seed, 6) % 1e6, STYLES[style]!, seat === 0 ? 'left' : 'right');

@@ -262,3 +262,15 @@ One line each: what was chosen, and why.
 - **A match in the open air is at TCH when a hall was chosen**: a wind arrow and rain in a hall with curtains would look like a mistake, and the career says beforehand that it is outdoors.
 - **No sponsors and nobody from the photos**: the game is on a public site. The names of the halls are on the wall in our own type, the people who watch are made up.
 - **The green court is a little darker than on the photo, and its tree shadows are faint**: the ball is yellow, and it has to be the easiest thing to see.
+- **The side fence holds a ball or springs it back, and nothing in between**: Jesse wants the fence to matter without being random. Before, the wire sent every ball anywhere; now what it does follows from spin, speed and angle, so a good hitter makes it happen.
+- **At most 85% of the best balls drop, and about half of all good rulos across the court**: enough to play for, and never certain.
+- **A ball that the wire doesn't hold comes further off the fence than before**: that is the price of a rulo that isn't good enough, and it makes the other balls into the fence playable.
+- **The rulo is a shot of its own and the kick smash stays**: the first wants the ball to die at the fence, the second wants it over the fence. A kick smash that is hit softly enough can drop as well.
+- **A rulo is easy to see coming and takes a little longer to recover from**: without that it won more often than any other overhead, even when the fence did nothing, because it is slow, short and precise.
+- **The chance that a ball drops is shown with arrows, not with a number**: Jesse finds percentages boring, and the ring can't show it.
+- **Points from before the new fence keep the old one**: a match that was saved halfway must not end differently. `PointPlan.holds` says which one counts.
+- **A smash with everything in it misses a lot more, and much less so for a better player**: the same hard kick smash through the middle on every high ball won two matches out of three, because it went in 97% of the time for everybody. Jesse's rule is that risk costs accuracy and that a better player can afford more of it. At level 6 a kick smash with full power and all the spin now goes in 67% of the time, at level 2 83%.
+- **A lob gets harder to place the higher it goes**: the softest place on that dial was the safest and the best at the same time, so there was nothing to choose.
+- **Opponents take a lob out of the air when they can**: they let two out of five bounce that they could have smashed, and whoever lobbed every ball to the middle won four matches out of five. The rule comes on top of what the training finds, because the fit does not see it.
+- **The same lob to the middle on every low ball still wins about 60%**: known and left for the full balance after the controls. More spread hardly changes it, and opponents who stand further back neither.
+- **`npm run train` is used again**: with the kick smash repaired, the AI no longer starts to smash everything after it, and it plays about one point in a hundred better.

@@ -88,7 +88,7 @@ test('every stretch between key points has a line and a point to show', () => {
 });
 
 test('the stakes say what is going on', () => {
-  const plan = { number: 0, key: true, leverage: 0.14, why: 'swing' as const };
+  const plan = { number: 0, key: true, leverage: 0.14, why: 'swing' as const, holds: true };
   const s = newScore([2, 0, 3, 1]);
   s.points = [2, 2];
   expect(stakesOf(plan, s, currentServer(s), 0)).toEqual({ title: '30 all on their serve', swing: 'Swings the match by 14%' });

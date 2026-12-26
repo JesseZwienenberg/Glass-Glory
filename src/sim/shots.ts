@@ -70,9 +70,13 @@ const DATA: Record<Shot, ShotData> = {
     targets: [[-3.8, 4.2], [3.8, 4.2], [-3.2, 5.6], [3.2, 5.6]] },
   drop: { pace: [6, 7.4], top: -70, side: 0, margin: 0.24, spread: 1.05, skill: [['touch', 1]], recovery: 0.12, read: 1.6, disguise: 0.6,
     targets: [[-3.8, 2.2], [3.8, 2.2], [0, 2.2]] },
+  // An easy swing with a lot of spin, that bounces right in front of the side fence. The rest is up to the wire: see `holdOf`.
+  // Everybody sees it coming, and nobody knows whether the ball will come back.
+  rulo: { pace: [13.5, 17], top: 275, side: 0, margin: 0.5, spread: 1.06, skill: [['overhead', 0.7], ['touch', 0.3]], recovery: 0.34, read: 0.9, disguise: 0.2,
+    targets: [[-4.1, 3.8], [4.1, 3.8], [-4, 4.7], [4, 4.7]] },
 };
 
-const OVERHEADS: readonly Shot[] = ['bandeja', 'vibora', 'smash', 'kick'];
+const OVERHEADS: readonly Shot[] = ['bandeja', 'vibora', 'rulo', 'smash', 'kick'];
 
 export const SHOT_SPECS = Object.fromEntries(
   SHOTS.map((name, id): [Shot, ShotSpec] => {
@@ -126,7 +130,24 @@ const DIAL: readonly RiskSpec[] = [
  */
 const FULL: RiskSpec = { name: 'bold', pace: 1.34, margin: 0.45, apex: 0.7, spread: 1.2 };
 const WILD: Partial<Record<Shot, number>> = { lob: 1.4, boast: 1.4, bandeja: 1.5, vibora: 1.5, smash: 1.7, kick: 1.7 };
-const DIALS = Object.fromEntries(SHOTS.map((s) => [s, [...DIAL.slice(0, 4), { ...FULL, spread: WILD[s] ?? FULL.spread }]])) as unknown as Record<Shot, readonly RiskSpec[]>;
+type Dials = Readonly<Record<Shot, readonly RiskSpec[]>>;
+const DIALS_BEFORE = Object.fromEntries(SHOTS.map((s) => [s, [...DIAL.slice(0, 4), { ...FULL, spread: WILD[s] ?? FULL.spread }]])) as unknown as Dials;
+/** The same dials with other prices, from soft to full. */
+const priced = (s: Shot, spread: readonly number[], pace: readonly number[] = []): readonly RiskSpec[] =>
+  DIALS_BEFORE[s].map((d, i) => ({ ...d, spread: spread[i]!, pace: pace[i] ?? d.pace }));
+/**
+ * What it costs to hit as hard as you can, where the dials above asked too little: with those, the same hard kick
+ * smash through the middle on every high ball won two matches out of three, and the same sky-high lob four out of
+ * five. Now a smash with everything in it is for an easy ball or for somebody very good, and a lob gets harder to
+ * place the higher it goes.
+ */
+const DIALS: Dials = {
+  ...DIALS_BEFORE,
+  kick: priced('kick', [0.84, 0.89, 1, 2.1, 4.5], [0.72, 0.84, 1, 1.13, 1.24]),
+  smash: priced('smash', [0.84, 0.89, 1, 1.45, 3.2]),
+  rulo: priced('rulo', [0.84, 0.89, 1, 1.3, 2]),
+  lob: priced('lob', [1.9, 1.4, 1, 1.19, 1.4]),
+};
 
 /** The preset closest to a point on the dial. */
 export const riskAt = (power: number): Risk => (power < -0.25 ? 'safe' : power > 0.25 ? 'bold' : 'normal');
@@ -151,11 +172,11 @@ function find(power: number): typeof place {
   return place;
 }
 
-/** What a choice does to pace, net clearance and spread. */
-export function swingOf(ch: Swing): RiskSpec {
+/** What a choice does to pace, net clearance and spread. `before`: see `Skills`. */
+export function swingOf(ch: Swing, before = false): RiskSpec {
   if (ch.power === undefined) return RISK_SPECS[ch.risk];
   const { i, k } = find(ch.power);
-  const steps = ch.spin === undefined ? DIAL : DIALS[ch.shot];
+  const steps = ch.spin === undefined ? DIAL : (before ? DIALS_BEFORE : DIALS)[ch.shot];
   const a = steps[i]!;
   const b = steps[i + 1]!;
   return {
@@ -195,8 +216,12 @@ export interface SpinDial {
   top: number;
   side: number;
   back: number;
-  /** What a full step more than usual adds to the spread, by itself and through the pace of the incoming ball. */
+  /** Topspin at 0, for a shot that is nothing without it. */
+  least: number;
+  /** What a full step away from the usual spin does to the spread: how much less saves, and how much more costs. */
   cost: number;
+  dear: number;
+  /** The same for more spin, through the pace of the incoming ball. */
   soak: number;
   /** Share of the pace that a full step more takes: work that goes into the spin does not go into the ball. */
   drain: number;
@@ -205,7 +230,7 @@ export interface SpinDial {
 }
 
 const dial = (kind: SpinDial['kind'], usual: number, top: number, o: Partial<SpinDial> = {}): SpinDial => ({
-  kind, usual, top, side: 0, back: 0, cost: 0.3, soak: 0.6, drain: 0.08, tries: kind === 'both' ? [-0.6, 0.85] : [0.1, 1], ...o,
+  kind, usual, top, side: 0, back: 0, least: 0, cost: 0.3, dear: o.cost ?? 0.3, soak: 0.6, drain: 0.08, tries: kind === 'both' ? [-0.6, 0.85] : [0.1, 1], ...o,
 });
 
 /** At the usual amount every shot has the spin that stands in `DATA`. */
@@ -214,20 +239,28 @@ export const SPINS: Record<Shot, SpinDial> = {
   return: dial('both', 0.25, 120, { back: -130, cost: 0.5 }),
   ground: dial('both', 0.35, 171.5, { back: -150, cost: 0.5 }),
   chiquita: dial('both', 0.35, 143, { back: -120, cost: 0.45 }),
-  lob: dial('both', 0.15, 133.5, { back: -130 }),
+  lob: dial('both', 0.15, 133.5, { back: -130, dear: 0.8 }),
   bajada: dial('both', 0.15, 133.5, { back: -150 }),
   boast: dial('both', 0, 90, { back: -90 }),
   volley: dial('slice', 0.25, -200, { cost: 0.04, soak: 3, drain: 0, tries: [0, 0.5, 1] }),
   block: dial('slice', 0.25, -100),
   bandeja: dial('slice', 0.5, -260, { side: 80, cost: 0.42 }),
   vibora: dial('side', 0.6, -183.5, { side: 316.5, cost: 0.48 }),
+  smash: dial('topspin', 0.1, 200, { cost: 0.45, dear: 0.7, drain: 0.24 }),
+  kick: dial('topspin', 0.75, 350, { cost: 0.4, dear: 3, drain: 0.15 }),
+  drop: dial('slice', 0.4, -175),
+  rulo: dial('topspin', 0.5, 400, { least: 150, dear: 0.6, tries: [0, 1] }),
+};
+/** The ones that used to be cheaper. */
+const SPINS_BEFORE: Readonly<Record<Shot, SpinDial>> = {
+  ...SPINS,
   smash: dial('topspin', 0.1, 200, { cost: 0.45, drain: 0.24 }),
   kick: dial('topspin', 0.75, 400),
-  drop: dial('slice', 0.4, -175),
+  lob: dial('both', 0.15, 133.5, { back: -130 }),
 };
 
 /** Topspin that goes with a place on a dial, in rad/s. */
-const topAt = (d: SpinDial, spin: number): number => (spin < 0 ? d.back * -spin : d.top * spin);
+const topAt = (d: SpinDial, spin: number): number => (spin < 0 ? d.back * -spin : d.least * (1 - spin) + d.top * spin);
 export const clampSpin = (shot: Shot, spin: number): number => Math.max(SPINS[shot].kind === 'both' ? -1 : 0, Math.min(1, spin));
 
 /** How much harder a ball is to return for every rad/s more than its usual spin, and how much an easy one can help. */
@@ -278,20 +311,20 @@ export function strokeOf(k: Skills, ch: Swing, out: Stroke = newStroke()): Strok
   const nerve = k.nerve[id]!;
   if (ch.shot === 'volley') punchOf(k, ch.power ?? POWER_OF[ch.risk], nerve, out);
   else {
-    const swing = swingOf(ch);
+    const swing = swingOf(ch, k.before);
     plainStroke(k, SHOT_SPECS[ch.shot], swing, out);
     out.spread = k.spread[id]! * dearer(swing.spread, nerve);
   }
-  const d = SPINS[ch.shot];
+  const d = (k.before ? SPINS_BEFORE : SPINS)[ch.shot];
   const spin = clampSpin(ch.shot, ch.spin);
   const more = Math.abs(spin) - d.usual;
-  out.spread *= 1 + d.cost * more * (more > 0 ? nerve : 1);
+  out.spread *= 1 + (more > 0 ? d.dear : d.cost) * more * (more > 0 ? nerve : 1);
   out.absorb *= 1 + d.soak * more * (more > 0 ? nerve : 1);
   out.pace *= 1 - d.drain * more;
   out.top = topAt(d, spin);
   out.side = spin < 0 ? 0 : d.side * spin;
   out.hand = k.hand;
-  out.heavy = Math.max(LIGHTEST, HEAVY * out.spin * (Math.hypot(out.top, out.side) - Math.hypot(d.top, d.side) * d.usual));
+  out.heavy = Math.max(LIGHTEST, HEAVY * out.spin * (Math.hypot(out.top, out.side) - Math.hypot(d.top, d.side) * d.usual - d.least * (1 - d.usual)));
   return out;
 }
 
@@ -385,6 +418,8 @@ export interface Skills {
   nerve: Float64Array;
   /** 1 for a right-hander, -1 for a left-hander. */
   hand: number;
+  /** Hitting as hard as you can still costs what it did before `DIALS`: for points from then, which have to end the way they did. */
+  before: boolean;
 }
 
 /**
@@ -392,7 +427,7 @@ export interface Skills {
  * all the work; in a smash the arm does a part. Shots that are about placing the ball take nothing.
  */
 const SWING: Record<Shot, number> = {
-  volley: 1, block: 1, smash: 0.75, kick: 0.75, bajada: 0.75, vibora: 0.75, serve: 0.7, ground: 0.7, return: 0.7, bandeja: 0.5,
+  volley: 1, block: 1, smash: 0.75, kick: 0.75, bajada: 0.75, vibora: 0.75, serve: 0.7, ground: 0.7, return: 0.7, bandeja: 0.5, rulo: 0.5,
   chiquita: 0, lob: 0, boast: 0, drop: 0,
 };
 
@@ -407,6 +442,7 @@ export function skillsOf(a: Attributes, racket?: Racket, flair: Flair | null = n
     dip: new Float64Array(n),
     nerve: new Float64Array(n),
     hand: leftHanded ? -1 : 1,
+    before: false,
   };
   for (const name of SHOTS) {
     const spec = SHOT_SPECS[name];
@@ -662,7 +698,7 @@ const specs = (names: Shot[]): readonly ShotSpec[] => names.map((n) => SHOT_SPEC
 
 const SERVE = specs(['serve']);
 const RETURN = specs(['return', 'chiquita', 'lob']);
-const HIGH = specs(['bandeja', 'vibora', 'smash', 'kick']);
+const HIGH = specs(['bandeja', 'vibora', 'rulo', 'smash', 'kick']);
 /** How hard and with how much spin is up to whoever hits it: a block and a drop volley are volleys too. */
 const VOLLEYS = specs(['volley', 'lob']);
 const GROUNDS = specs(['ground', 'chiquita', 'lob']);

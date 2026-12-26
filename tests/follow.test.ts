@@ -29,7 +29,7 @@ function finishes(setup: MatchSetup, enough: number): Film[] {
       const choice = { ...decide(r, newChoice()) };
       const high = waysOf(r).find((w) => w.shots.includes('kick'));
       n++;
-      s.play(high ? { ...choice, contact: high.kind, shot: n % 3 ? 'kick' : 'smash', power: (n % 5) / 4, spin: 0.6, tx: (n % 2 ? 1 : -1) * (3 + (n % 7) / 5), ty: 3.5 + (n % 4) } : choice);
+      s.play(high ? { ...choice, contact: high.kind, shot: (['smash', 'kick', 'rulo'] as const)[n % 3]!, power: (n % 5) / 4, spin: 0.6, tx: (n % 2 ? 1 : -1) * (3 + (n % 7) / 5), ty: 3.5 + (n % 4) } : choice);
     }
     const f = s.film!;
     if (['winner', 'porTres', 'porCuatro', 'cameBack'].includes(finishOf(f)) && f.strokes.at(-1)!.shot !== 'serve') out.push(f);
@@ -49,7 +49,7 @@ const bombers = (seed: number): MatchSetup => {
 };
 
 describe('the ball stays in the picture when a point is finished', () => {
-  const reel = [1, 2, 3, 4].flatMap((seed) => finishes(bombers(seed), 40));
+  const reel = Array.from({ length: 12 }, (_, i) => i + 1).flatMap((seed) => finishes(bombers(seed), 40));
   const shot: Shot = { pos: new THREE.Vector3(), look: new THREE.Vector3(), fov: 40 };
   /** Upright phones, short and tall, and a wide screen. */
   const screens = [0.45, 0.56, 1.7];

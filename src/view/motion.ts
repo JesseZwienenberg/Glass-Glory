@@ -140,7 +140,7 @@ export function swingOf(shot: Shot, c: Contact, trick: Trick | null = null): Swi
     case 'serve': return 'serve';
     case 'smash': case 'kick': return 'overhead';
     case 'bandeja': return 'bandeja';
-    case 'vibora': return 'vibora';
+    case 'vibora': case 'rulo': return 'vibora';
     case 'boast': return 'boast';
     case 'lob': return c.kind === Kind.Overhead ? 'bandeja' : c.forehand ? 'lob' : 'bhlob';
     case 'volley': case 'block': case 'drop':

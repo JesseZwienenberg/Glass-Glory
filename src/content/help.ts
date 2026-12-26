@@ -50,6 +50,7 @@ const WHEN: Partial<Record<Shot, string>> = {
   volley: 'Firm pushes them back, very soft drops it short.',
   bandeja: 'Against a lob, when you want to stay at the net.',
   vibora: 'Like the bandeja with more venom. Harder to control.',
+  rulo: 'Across the court, firm, with a lot of spin: the fence may let it drop.',
   smash: 'For a short, high ball. From far back it comes off their glass as a gift.',
   kick: 'For a short, high ball, when your smash can clear the fence.',
   drop: 'When they are both deep, and the ball is easy.',

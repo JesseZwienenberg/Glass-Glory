@@ -41,6 +41,8 @@ export interface Layers {
   danger: { x: number; y: number; z: number } | null;
   /** Where it may hit the net: the middle, half the width, and how often. */
   low?: { x: number; wide: number; often: number } | null;
+  /** Where the side fence may hold it, so that it drops: how many of the three arrows light up. */
+  drops?: { x: number; y: number; z: number; often: 1 | 2 | 3 } | null;
   /** A second choice to compare with: its path, and where I went afterwards. */
   other?: { path: Path; landed: number; spot: { x: number; y: number } } | null;
 }
@@ -95,6 +97,8 @@ export class Overlay {
   private readonly mark: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
   /** Red stripes on the net. */
   private readonly low: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
+  /** Arrows down along the fence. */
+  private readonly drops: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
   private readonly targetMesh: THREE.Mesh;
   private layers: Layers | null = null;
 
@@ -244,6 +248,30 @@ export class Overlay {
     this.low.renderOrder = 8;
     this.low.frustumCulled = false;
     this.group.add(this.low);
+    // It faces me, because along the fence I would hardly see it.
+    this.drops = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, depthTest: false,
+      uniforms: { show: { value: 0 }, often: { value: 0 }, ball: color(COLORS.target, 1.3), dark: color(COLORS.dark, 1) },
+      vertexShader: /* glsl */ `varying vec2 vQ; void main() { vQ = uv * 2.0 - 1.0; vec4 p = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0); p.xy += vec2(position.x * 0.8, (position.y - 0.28) * 1.6); gl_Position = projectionMatrix * p; }`,
+      fragmentShader: /* glsl */ `uniform float show, often; uniform vec3 ball, dark; varying vec2 vQ;
+        void main() {
+          vec4 o = vec4(0.0);
+          for (int i = 0; i < 3; i++) {
+            float lit = step(float(i) + 0.5, often);
+            float d = abs(vQ.y - (0.55 - 0.5 * float(i)) - abs(vQ.x) * 0.36);
+            float w = fwidth(d) + 1e-4;
+            float side = 1.0 - smoothstep(0.72, 0.76, abs(vQ.x));
+            float line = (1.0 - smoothstep(0.075 - w, 0.075 + w, d)) * side;
+            float halo = (1.0 - smoothstep(0.13 - w, 0.13 + w, d)) * (1.0 - smoothstep(0.8, 0.86, abs(vQ.x)));
+            o = mix(o, vec4(mix(dark, ball, line * lit), max(line, halo * 0.8) * mix(0.45, 1.0, lit)), max(line, halo));
+          }
+          gl_FragColor = vec4(o.rgb, o.a * show);
+          #include <colorspace_fragment>
+        }`,
+    }));
+    this.drops.renderOrder = 10;
+    this.drops.frustumCulled = false;
+    this.group.add(this.drops);
     for (const [r, o] of [[this.come, 8], [this.beyond, 8], [this.rival, 8], [this.after, 9], [this.path, 9]] as const) {
       r.mesh.renderOrder = o;
       this.group.add(r.mesh);
@@ -346,6 +374,12 @@ export class Overlay {
     if (l.danger) {
       this.danger.position.set(l.danger.x, l.danger.z, -l.danger.y);
       this.danger.material.uniforms.show!.value = Math.max(0, show - 0.4) * 1.66;
+    }
+    this.drops.visible = !!l.drops;
+    if (l.drops) {
+      this.drops.position.set(l.drops.x, Math.max(0.55, l.drops.z * 0.7), -l.drops.y);
+      this.drops.material.uniforms.often!.value = l.drops.often;
+      this.drops.material.uniforms.show!.value = shot;
     }
     this.low.visible = !!l.low;
     if (l.low) {

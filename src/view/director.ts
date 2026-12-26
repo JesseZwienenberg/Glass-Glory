@@ -4,7 +4,7 @@
  */
 import * as THREE from 'three';
 import { HOME_COURT, courtFor, type CourtId } from '../data/courts.ts';
-import { teamOf } from '../sim/court.ts';
+import { HALF_WIDTH, teamOf } from '../sim/court.ts';
 import type { Steering } from '../match/helm.ts';
 import { ballAt, ballOn, finishOf, strokeAt, type Film, type Mark, type Stroke } from '../match/film.ts';
 import { Restraint, TRICK_TEXT } from '../match/tricks.ts';
@@ -233,7 +233,7 @@ export class Director {
       transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending,
     }));
     this.flash.renderOrder = 13;
-    this.ring = new THREE.Mesh(new THREE.RingGeometry(0.8, 1, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: FLASH, transparent: true, depthWrite: false }));
+    this.ring = new THREE.Mesh(new THREE.RingGeometry(0.8, 1, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: FLASH, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
     this.ring.renderOrder = 4;
     this.scene.add(this.hall.ball, this.trail.mesh, this.flash, this.ring, this.aimed, this.overlay.group, this.guide.mesh);
     this.aimed.renderOrder = 4;
@@ -731,7 +731,7 @@ export class Director {
   /** The two sticks at the bottom, or the one that only shows under a thumb that pushes. */
   private drawSticks(): void {
     const { stick, peek, sticks } = this;
-    const running = this.steerable && !this.filming && !this.told.over;
+    const running = this.steerable && !this.filming && !this.told.over && this.t < this.climax;
     const put = (el: HTMLElement, s: { x: number; y: number; dx: number; dy: number } | null, on: boolean, home: number): void => {
       el.classList.toggle('on', on);
       el.classList.toggle('rest', on && s === null);
@@ -798,16 +798,20 @@ export class Director {
     }
     let turf: Mark | undefined;
     let glass: Mark | undefined;
+    let wire = false;
     for (const m of s?.path.marks ?? []) {
       if (m.t > age) break;
-      if (m.on === 'turf') turf = m;
+      // The ring also shows on the fence, when that holds the ball.
+      if (m.on === 'turf' || m.held) [turf, wire] = [m, m.on === 'mesh'];
       if (m.on === 'glass') glass = m;
     }
     const q = turf ? clamp((age - turf.t) / 0.5, 0, 1) : 1;
     this.ring.visible = q < 1;
     if (turf && q < 1) {
-      this.ring.position.set(turf.x, 0.03, -turf.y);
-      this.ring.scale.setScalar(0.12 + 0.5 * Math.sqrt(q));
+      this.ring.position.set(turf.x, wire ? turf.z : 0.03, -turf.y);
+      const side = Math.abs(turf.x) > HALF_WIDTH - 0.1;
+      this.ring.rotation.set(wire && !side ? Math.PI / 2 : 0, 0, wire && side ? Math.PI / 2 : 0);
+      this.ring.scale.setScalar((wire ? 2 : 1) * (0.12 + 0.5 * Math.sqrt(q)));
       this.ring.material.opacity = (1 - q) * 0.9;
     }
 
@@ -914,12 +918,23 @@ export class Director {
     return (this.frozen && this.showing ? this.close : this.play.live) ? this.view : 'behind';
   }
 
+  /** What a low view keeps in the picture while I aim. */
+  private aimedAt: { x: number; y: number } | null = null;
+
   /** The camera of the low views, or null while the ordinary one tells the story. */
   private nearby(ball: P3, over: boolean): Shot | null {
     const me = this.troupe.at(this.me);
-    const contact = this.overlayLayers?.contact;
+    const l = this.overlayLayers;
+    const contact = l?.contact;
     const eyes = this.view === 'eyes';
-    if (this.frozen && this.showing) return !contact || !this.close ? null : eyes ? eyesAt(this.rig, contact.x, -contact.y, true, this.turns.eyes) : headAt(this.rig, me.x, me.z, true, this.turns.head);
+    if (this.frozen && this.showing) {
+      if (!contact || !this.close) return null;
+      const shot = eyes ? eyesAt(this.rig, contact.x, -contact.y, true, this.turns.eyes) : headAt(this.rig, me.x, me.z, true, this.turns.head);
+      // Not while I drag it: the floor would run away under my finger.
+      if (!this.dragging) this.aimedAt = l.drops ?? l.ellipse;
+      if (this.aimedAt) lookAside(this.rig, shot, { x: this.aimedAt.x, z: -this.aimedAt.y }, 16, eyes ? null : me);
+      return shot;
+    }
     if (!this.play.live) return null;
     const stand = this.marks?.stand;
     if (stand && -stand.y > me.z - BEHIND_ME) return lobAt(this.rig, me, { x: stand.x, z: -stand.y }, this.turns[this.view]);

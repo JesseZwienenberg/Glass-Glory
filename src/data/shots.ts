@@ -17,11 +17,12 @@ export const SHOT_TEXT: Record<Shot, { name: string; note: string; verb: string 
   smash: { name: 'Smash', note: 'Flat, as hard as you can', verb: 'smashed' },
   kick: { name: 'Kick smash', note: 'Jumps for the side fence', verb: 'hit a kick smash' },
   drop: { name: 'Drop shot', note: 'Just over the net', verb: 'dropped it short' },
+  rulo: { name: 'Rulo', note: 'Spins into the side fence', verb: 'hit a rulo' },
 };
 
 /** What more or less power does, for a ball along the ground and for a lob. Soft first. */
 export const POWER_TEXT: readonly { from: number; drive: string; lob: string }[] = [
-  { from: -1, drive: 'Soft: easy to control, but it gives them all the time.', lob: 'Sky high: time to reach the net, and time for them.' },
+  { from: -1, drive: 'Soft: easy to control, but it gives them all the time.', lob: 'Sky high: time to reach the net, but hard to place.' },
   { from: -0.7, drive: 'Easy: more control for you, more time for them.', lob: 'High: more time for you and for them.' },
   { from: -0.15, drive: 'Your usual swing.', lob: 'Your usual height.' },
   { from: 0.15, drive: 'Hard: less time for them, less control for you.', lob: 'Low: behind them sooner, if it gets over them.' },

@@ -20,7 +20,7 @@ const who = (n: Names, i: number): string => (i === n.me ? 'You' : n.names[i]!);
 const whom = (n: Names, i: number): string => (i === n.me ? 'you' : n.names[i]!);
 const whose = (n: Names, i: number): string => (i === n.me ? 'Your' : `${n.names[i]}'s`);
 
-const PLURAL: Partial<Record<string, string>> = { smash: 'smashes', kick: 'kick smashes', vibora: 'víboras', chiquita: 'chiquitas', serve: 'serves', return: 'returns', ground: 'drives' };
+const PLURAL: Partial<Record<string, string>> = { smash: 'smashes', kick: 'kick smashes', vibora: 'víboras', rulo: 'rulos', chiquita: 'chiquitas', serve: 'serves', return: 'returns', ground: 'drives' };
 const plural = (shot: keyof typeof SHOT_TEXT): string => PLURAL[shot] ?? `${SHOT_TEXT[shot].name.toLowerCase()}s`;
 const NUMBER = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
 const count = (n: number): string => NUMBER[n] ?? String(n);
@@ -45,7 +45,7 @@ interface Idea {
   points: number[];
 }
 
-const NET_SHOTS: readonly Shot[] = ['volley', 'block', 'drop', 'bandeja', 'vibora', 'smash', 'kick'];
+const NET_SHOTS: readonly Shot[] = ['volley', 'block', 'drop', 'bandeja', 'vibora', 'rulo', 'smash', 'kick'];
 
 /**
  * What went on between two key points, in one line, and the best point of them if that is good enough to watch. `told`
@@ -216,6 +216,8 @@ export function endingOf(film: Film, n: Names): Ending {
       return { shout: 'Por cuatro!', line: `${whose(n, p)} ${shot} leaves over the back` };
     case 'cameBack':
       return { shout: 'Back over the net!', line: `${whose(n, p)} ${shot} comes home by itself` };
+    case 'dropped':
+      return { shout: 'Down the fence!', line: `${whose(n, p)} ${shot} drops straight down the wire` };
     case 'confusion':
       return { shout: 'Nobody\'s ball', line: teamOf(p) === teamOf(n.me) ? 'They both left it' : `You and ${n.names[partnerOf(n.me)]} both left it` };
     case 'winner': {

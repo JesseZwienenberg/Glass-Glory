@@ -21,7 +21,7 @@ const WORTH_SAYING = 0.02;
 
 /** What more spin does to the bounce, for each kind of shot. */
 const bounce = (ch: Choice): string =>
-  ch.shot === 'kick' ? 'jumps higher' : ch.shot === 'drop' || (ch.shot === 'volley' && powerOf(ch) <= -0.5) ? 'dies sooner' : SHOT_SPECS[ch.shot].top > 0 ? 'dips more' : 'stays low';
+  ch.shot === 'kick' ? 'jumps higher' : ch.shot === 'rulo' ? 'grips the fence' : ch.shot === 'drop' || (ch.shot === 'volley' && powerOf(ch) <= -0.5) ? 'dies sooner' : SHOT_SPECS[ch.shot].top > 0 ? 'dips more' : 'stays low';
 
 /** More than this about one signature is not read in the middle of a rally. The first ones explain the rest. */
 const MOST_SAID = 2;

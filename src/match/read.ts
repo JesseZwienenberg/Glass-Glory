@@ -94,8 +94,17 @@ export function theirReach(r: Rally, ch: Choice, out: readonly [Field, Field]): 
       aim.tx = askX(i);
       aim.ty = askDepth(j) * facing(team);
       const f = perfectFlight(r, aim, trial);
-      askedA[j * ASK_X + i] = comfort(r, f, first, bodies[first]!, false, listA) - EASY;
-      askedB[j * ASK_X + i] = comfort(r, f, first + 1, bodies[first + 1]!, false, listB) - EASY;
+      const { hold } = f;
+      let a = comfort(r, f, first, bodies[first]!, false, listA);
+      let b = comfort(r, f, first + 1, bodies[first + 1]!, false, listB);
+      if (hold > 0) {
+        // The wire may hold this one, and then it drops right there.
+        perfectFlight(r, aim, trial, true);
+        a += hold * (comfort(r, trial, first, bodies[first]!, false, listA) - a);
+        b += hold * (comfort(r, trial, first + 1, bodies[first + 1]!, false, listB) - b);
+      }
+      askedA[j * ASK_X + i] = a - EASY;
+      askedB[j * ASK_X + i] = b - EASY;
     }
   return [spreadOut(askedA, out[0]), spreadOut(askedB, out[1])];
 }

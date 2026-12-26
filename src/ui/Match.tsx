@@ -251,6 +251,7 @@ function Panel({ p, d, sticks }: { p: Play; d: Decision; sticks: boolean }) {
         {d.advice ? <p class="advice">“{p.caption.value}”</p>
           : hint ? <Lesson hint={hint} />
             : d.warning ? <p class="info expected">{d.warning}</p>
+            : d.fence ? <p class="info">{d.fence}</p>
             : d.foresee ? <p class={`info ${d.foresee}`}>{d.foresee === 'expected' ? 'They expect it there: you play it a lot.' : 'They don\'t expect it there.'}</p>
               : <p class="info">{serve ? (d.fenced ? 'From the red part it bounces into the side fence, and that is a fault.' : 'Drag the target to where you want it.') : `${SHOT_TEXT[choice.shot].note}. ${describeContact(way.contact)}.`}</p>}
         <HelpButton topic="match" />
@@ -265,7 +266,7 @@ function Panel({ p, d, sticks }: { p: Play; d: Decision; sticks: boolean }) {
 
 /** What a ball does after the bounce, in a few words. */
 const RISES: Record<Rise['at'], (z: string) => string> = {
-  glass: (z) => `${z} m off the glass`, bounce: (z) => `bounces ${z} m`, over: () => 'over the fence', back: () => 'back to your side',
+  glass: (z) => `${z} m off the glass`, fence: (z) => `${z} m off the fence`, bounce: (z) => `bounces ${z} m`, over: () => 'over the fence', back: () => 'back to your side',
 };
 
 /** How to hit it: the power and the spin. One line says what the last one I touched does. */

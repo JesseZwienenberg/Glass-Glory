@@ -143,10 +143,10 @@ function judge(ctx: PointContext, team: number, c: Contact, s: Stroke, kind: Con
   foes[0].delay = seats[first]!.legs.reaction * read + CAUGHT * (Math.abs(foes[0].vx) + Math.abs(foes[0].vy));
   foes[1].delay = seats[first + 1]!.legs.reaction * read + CAUGHT * (Math.abs(foes[1].vx) + Math.abs(foes[1].vy));
   const land = Math.abs(ty);
-  foreseeReply(seats, foes, team, c.x, c.y, c.z, arc, tx, land, s.top * s.spin);
+  foreseeReply(seats, foes, team, c.x, c.y, c.z, arc, tx, land, s.top * s.spin, ctx.physics.holds ? Math.hypot(s.top, s.side) * s.spin : 0);
 
   const p = arc.inChance;
-  const q = p * reply.reach;
+  const q = p * reply.reach * (1 - reply.dropped);
   const known = ctx.beliefs[team as 0 | 1][reply.who]!;
   const them = foes[(reply.who - first) as 0 | 1];
   const { z, depth } = reply;
@@ -191,11 +191,18 @@ function judge(ctx: PointContext, team: number, c: Contact, s: Stroke, kind: Con
   F[17] = p * Math.max(0, 1 - Math.abs(tx) * 0.7);
   F[18] = q * s.heavy;
 
-  let v = p * (shotWeights[spec.id]! + WEIGHTS.kind[kind]!);
+  let v = p * (shotWeights[spec.id]! + WEIGHTS.kind[kind]! + IN_THE_AIR[kind]!);
   const w = WEIGHTS.features[spec.family]!;
   for (let j = 0; j < FEATURE_COUNT; j++) v += w[j]! * F[j]!;
   return v;
 }
+
+/**
+ * What the fit on rollouts misses, per kind of contact: a lob that is let go looks almost as good as one that is taken
+ * out of the air, and it is worth about ten points in a hundred less. Without this they let two out of five bounce that
+ * they could have smashed, and lobbing every ball won three matches out of four.
+ */
+const IN_THE_AIR = [0.06, 0.04, -0.025, 0, -0.05];
 
 /** How ready the opponents are per side, for `judge`. */
 const ready = new Float64Array(3);

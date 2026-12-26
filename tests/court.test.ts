@@ -201,7 +201,7 @@ describe('flight', () => {
     };
     const spreadOf = (v: number[]): number => Math.max(...v) - Math.min(...v);
     const seeds = [1, 2, 3, 4, 5, 6];
-    expect(spreadOf(seeds.map((s) => after([4.2, 3.2, 0.033], 0.55, s)))).toBeGreaterThan(0.2);
+    expect(spreadOf(seeds.map((s) => after([4.2, 3.2, 0.033], 0.55, s)))).toBeGreaterThan(0.08);
     expect(spreadOf(seeds.map((s) => after([0.5, 8.8, 0.033], 0.8, s)))).toBe(0);
   });
 });

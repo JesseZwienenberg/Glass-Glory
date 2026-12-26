@@ -57,6 +57,8 @@ export interface Physics {
   glassBounce: number;
   glassGrip: number;
   meshBounce: number;
+  /** The wire can hold a ball, see `holdOf`. False for points from before it could, which have to end the way they did. */
+  holds: boolean;
   windX: number;
   windY: number;
 }
@@ -74,10 +76,25 @@ export function physicsOf(c: Conditions): Physics {
     glassBounce: 0.8 * life,
     glassGrip: 0.22 * (1 - 0.65 * c.damp),
     meshBounce: 0.5 * life,
+    holds: true,
     windX: c.indoor ? 0 : c.windX,
     windY: c.indoor ? 0 : c.windY,
   };
 }
+
+/**
+ * The chance that the wire of the fence holds a ball, so that it drops straight down instead of coming back into the
+ * court. It is all in how the ball gets there, and that is up to whoever hit it: the wire takes hold of `spin` (rad/s,
+ * as it left the racket: the turf gives every ball some), a ball that goes `into` it too softly rolls off and one that
+ * goes in too hard springs off, and one that mostly runs `along` it slides on. Speeds in m/s.
+ */
+export function holdOf(spin: number, into: number, along: number): number {
+  const straight = into / Math.sqrt(into * into + along * along);
+  return HOLD * ramp(spin, 100, 320) * ramp(into, 3.5, 8) * (1 - ramp(into, 11, 15)) * ramp(straight, 0.25, 0.55);
+}
+/** Even the best ball is not held more often than this. */
+const HOLD = 0.85;
+const ramp = (v: number, from: number, to: number): number => (v <= from ? 0 : v >= to ? 1 : (v - from) / (to - from));
 
 export const Ev = {
   Bounce: 0,
@@ -157,6 +174,11 @@ export class Flight {
   bounceT = 0;
   bounceX = 0;
   bounceY = 0;
+  /** When the ball got to the wire of the fence after its bounce, and the chance that the wire held it. */
+  wireT = Infinity;
+  hold = 0;
+  /** It did, so the ball dropped. */
+  held = false;
 }
 
 /** Ball state handed to and from `bounce`: velocity and spin. */
@@ -213,7 +235,7 @@ const WALL_Y = HALF_LENGTH - BALL_RADIUS;
 const Hit = { None: 0, Floor: 1, Side: 2, Back: 3, NetPlane: 4 } as const;
 
 /** Flags that only matter when the ball touches something. */
-const flags = { stage: 0, crossed: false, cord: false, returned: false };
+const flags = { stage: 0, crossed: false, cord: false, returned: false, spin: 0 };
 
 function mark(out: Flight, kind: EvKind, t: number, x: number, y: number, z: number): void {
   const i = out.events;
@@ -231,6 +253,38 @@ function storeSpin(out: Flight): void {
   out.wy[flags.stage] = B[4]!;
   out.wz[flags.stage] = B[5]!;
 }
+
+/** The ball in B gets to the wire of a side fence (`axis` 0) or a back one (1). It is held, or comes off it a lot slower. */
+function wire(out: Flight, ph: Physics, t: number, axis: 0 | 1, rng: Rng): void {
+  const other = 1 - axis;
+  const into = B[axis]!;
+  const first = out.wireT === Infinity;
+  const hold = first ? holdOf(flags.spin, Math.abs(into), Math.abs(B[other]!)) : 0;
+  const held = rng.next() < hold;
+  if (first) {
+    out.wireT = t;
+    out.hold = hold;
+    out.held = held;
+  }
+  if (held) {
+    // It hangs in the wire for a moment, and then there is only gravity.
+    B[axis] = -HELD.back * into;
+    B[other] = B[other]! * HELD.along;
+    B[2] = B[2]! * HELD_UP;
+    for (let i = 3; i < 6; i++) B[i] = B[i]! * HELD.spin;
+    return;
+  }
+  // Wire is not glass, so no two balls come off it the same way. But they come close.
+  bounce(axis ? 0 : -Math.sign(into), axis ? -Math.sign(into) : 0, 0, ph.meshBounce * SPRUNG * (1 + 0.1 * rng.tri()), 0.4);
+  const rattle = Math.abs(into) * 0.08;
+  B[2] = B[2]! + rng.tri() * rattle;
+  B[other] = B[other]! + rng.tri() * rattle;
+}
+/** What is left of a ball that the wire held: of its speed back into the court, along the fence and up, and of its spin. */
+const HELD = { back: 0.07, along: 0.12, spin: 0.2 };
+export const HELD_UP = 0.12;
+/** A ball that the wire lets go comes well off the fence, so that whoever waits for it can play it. */
+const SPRUNG = 1.3;
 
 /** Position handed to and from `touch`. */
 const P = new Float64Array(3);
@@ -316,12 +370,15 @@ function touch(out: Flight, ph: Physics, hit: number, dir: number, t: number, rn
   } else {
     // Also after a net cord: a let needs a second bounce before the ball meets the wire.
     if (serve) return End.Fault;
-    // Wire is wire: it takes the pace off and sends the ball somewhere else.
-    bounce(nx, ny, 0, ph.meshBounce * (0.65 + 0.7 * rng.next()), 0.4);
-    const kick = Math.abs(speedIn) * 0.2;
-    B[2] = B[2]! + rng.tri() * kick;
-    const along = side ? 1 : 0;
-    B[along] = B[along]! + rng.tri() * kick;
+    if (ph.holds) wire(out, ph, t, side ? 0 : 1, rng);
+    else {
+      // As it was until the end of 2026: the wire sends the ball anywhere.
+      bounce(nx, ny, 0, ph.meshBounce * (0.65 + 0.7 * rng.next()), 0.4);
+      const kick = Math.abs(speedIn) * 0.2;
+      B[2] = B[2]! + rng.tri() * kick;
+      const along = side ? 1 : 0;
+      B[along] = B[along]! + rng.tri() * kick;
+    }
   }
   if (side) P[0] = Math.sign(x) * (WALL_X - 1e-7);
   else P[1] = Math.sign(y) * (WALL_Y - 1e-7);
@@ -343,8 +400,12 @@ export function simulate(out: Flight, ph: Physics, team: number, l: Launch, rng:
   flags.crossed = false;
   flags.cord = false;
   flags.returned = false;
+  flags.spin = Math.sqrt(wx * wx + wy * wy + wz * wz);
   out.events = 0;
   out.bounced = false;
+  out.wireT = Infinity;
+  out.hold = 0;
+  out.held = false;
   B[3] = wx;
   B[4] = wy;
   B[5] = wz;

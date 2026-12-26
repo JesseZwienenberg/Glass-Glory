@@ -12,7 +12,7 @@ import { flightTime, newStroke, perturb, solveLaunch, spreadFactor, spreadOf, st
  * decide the real stroke, so the picture on screen is never kinder than the game.
  */
 export interface ShotPreview {
-  /** The path without any error. */
+  /** The path without any error. When the wire might hold the ball, it does whatever is more likely. */
   flight: Flight;
   /** Seconds from the hit to the first bounce. */
   time: number;
@@ -25,6 +25,8 @@ export interface ShotPreview {
   fence: number;
   /** Where along the net the ones that hit it end up: the middle, and half the width of most of them. */
   low: { x: number; wide: number };
+  /** Chance that it is good and the wire of the fence then holds it, so that it drops straight down. */
+  drops: number;
   /** Speed at the racket in m/s. */
   speed: number;
 }
@@ -83,18 +85,34 @@ function plan(r: Rally, ch: Choice, l: Launch): number {
   return time;
 }
 
-/** The path of a choice if the player hits it perfectly. */
-export function perfectFlight(r: Rally, ch: Choice, out: Flight = new Flight()): Flight {
+/** No luck at all: every draw is the average one, and the wire never holds a ball, or always when it might. */
+class Calm extends Rng {
+  private readonly draw: number;
+  constructor(draw: number) {
+    super();
+    this.draw = draw;
+  }
+  override next(): number {
+    return this.draw;
+  }
+  override tri(): number {
+    return 0;
+  }
+}
+const letsGo = new Calm(1 - 1e-9);
+const holds = new Calm(0);
+
+/** The path of a choice if the player hits it perfectly. When the wire might hold the ball, `held` says whether it does, and `out.hold` is the chance. */
+export function perfectFlight(r: Rally, ch: Choice, out: Flight = new Flight(), held = false): Flight {
   plan(r, ch, nominal);
-  rng.reseed(0);
-  return simulate(out, r.ctx.physics, teamOf(r.hitter), nominal, rng, serveBoxOf(r, ch));
+  return simulate(out, r.ctx.physics, teamOf(r.hitter), nominal, held ? holds : letsGo, serveBoxOf(r, ch));
 }
 
 export function previewShot(r: Rally, ch: Choice, out: Flight = new Flight()): ShotPreview {
   const seat = r.ctx.seats[r.hitter]!;
   const team = teamOf(r.hitter);
   const ph = r.ctx.physics;
-  perfectFlight(r, ch, out);
+  if (perfectFlight(r, ch, out).hold >= 0.5) perfectFlight(r, ch, out, true);
   const time = plan(r, ch, nominal);
   spreadOf(spreadFactor(stroke, r.contacts[ch.contact]!, strainOf(r, seat, ch.tx)), spread, stroke);
   const serveBox = serveBoxOf(r, ch);
@@ -104,6 +122,7 @@ export function previewShot(r: Rally, ch: Choice, out: Flight = new Flight()): S
   let fence = 0;
   let sum = 0;
   let squares = 0;
+  let drops = 0;
   let counted = 0;
   for (let i = 0; i < DRAWS; i++) {
     Object.assign(varied, nominal);
@@ -112,14 +131,15 @@ export function previewShot(r: Rally, ch: Choice, out: Flight = new Flight()): S
     simulate(trial, ph, team, varied, rng, serveBox);
     if (trial.end === End.Let) continue;
     counted++;
-    if (!losesPoint(trial.end)) good++;
-    else if (trial.end === End.Net) {
+    if (!losesPoint(trial.end)) {
+      good++;
+      drops += trial.hold;
+    } else if (trial.end === End.Net) {
       net++;
       const x = trial.evX[trial.events - 1]!;
       sum += x;
       squares += x * x;
-    }
-    else if (trial.events > 1 && trial.evKind[trial.events - 1] === Ev.Mesh && trial.bounced) fence++;
+    } else if (trial.events > 1 && trial.evKind[trial.events - 1] === Ev.Mesh && trial.bounced) fence++;
   }
 
   // The ellipse: how far one standard deviation of each error moves the landing point.
@@ -163,6 +183,7 @@ export function previewShot(r: Rally, ch: Choice, out: Flight = new Flight()): S
     net: counted ? net / counted : 0,
     fence: counted ? fence / counted : 0,
     low: { x: net ? sum / net : 0, wide: net ? 1.6 * Math.sqrt(Math.max(0, squares / net - (sum / net) ** 2)) : 0 },
+    drops: counted ? drops / counted : 0,
     speed: Math.hypot(nominal.vx, nominal.vy, nominal.vz),
   };
 }
@@ -179,8 +200,7 @@ export function fenceEdge(r: Rally, ch: Choice): number[] {
   const team = teamOf(r.hitter);
   const hits = (across: number, depth: number): boolean => {
     plan(r, { ...ch, tx: across * box.side, ty: depth * facing(team) }, nominal);
-    rng.reseed(0);
-    simulate(trial, r.ctx.physics, team, nominal, rng, box);
+    simulate(trial, r.ctx.physics, team, nominal, letsGo, box);
     return trial.bounced && trial.end === End.Fault && trial.evKind[trial.events - 1] === Ev.Mesh;
   };
   return Array.from({ length: FENCE_ROWS }, (_, i) => {
