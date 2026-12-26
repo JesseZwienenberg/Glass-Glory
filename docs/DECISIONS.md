@@ -186,3 +186,5 @@ One line each: what was chosen, and why.
 - **While my partner plays ball after ball, I choose a place at the first and again only when the play has turned** (the other pair, or the place I am sent to, moved more than 3 metres): the spec wants the choice at the second ball, but some matches stopped more than twenty times for the same answer. Until then I keep the place I chose.
 - **Somebody you have played with is not a stranger when you become team-mates**: chemistry then starts from the matches together, the same count as for a tournament partner from another club.
 - **The "!" in the line-up goes away as soon as somebody has what they asked for**, and comes back when a change takes it away.
+- **A swipe over the court turns the camera, and only close to the target it aims**: like a map with a pin on it. A button for turning would have cost room that a small phone doesn't have.
+- **The camera turns by 24 degrees at most, and the whole court stays in the picture**: enough for depth, and nobody gets lost.
