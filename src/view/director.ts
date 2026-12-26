@@ -811,7 +811,9 @@ export class Director {
       this.ring.position.set(turf.x, wire ? turf.z : 0.03, -turf.y);
       const side = Math.abs(turf.x) > HALF_WIDTH - 0.1;
       this.ring.rotation.set(wire && !side ? Math.PI / 2 : 0, 0, wire && side ? Math.PI / 2 : 0);
-      this.ring.scale.setScalar((wire ? 2 : 1) * (0.12 + 0.5 * Math.sqrt(q)));
+      // On the fence it is large enough to notice from far away, and doesn't fill the picture from close by.
+      const size = wire ? clamp(this.camera.position.distanceTo(this.ring.position) / 6, 0.6, 2) : 1;
+      this.ring.scale.setScalar(size * (0.12 + 0.5 * Math.sqrt(q)));
       this.ring.material.opacity = (1 - q) * 0.9;
     }
 

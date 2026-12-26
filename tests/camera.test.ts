@@ -1,7 +1,7 @@
 /** The right stick: the camera swings around me. */
 import * as THREE from 'three';
 import { describe, expect, test } from 'vitest';
-import { acrossOf, eyesAt, headAt, lookRound, rigFor, type Shot } from '../src/view/camera.ts';
+import { Chaser, acrossOf, eyesAt, headAt, lookRound, rigFor, type Shot } from '../src/view/camera.ts';
 
 const rig = rigFor(412, 840, 90, 240);
 const me = { x: 1.5, z: 6 };
@@ -78,5 +78,28 @@ describe('the right stick', () => {
       lookRound(s, view, me, 0, 0);
       expect(s.pos.distanceTo(shots()[view].pos)).toBeLessThan(1e-9);
     }
+  });
+});
+
+describe('the horizon', () => {
+  /** How far the picture tilts to a side: 0 is level. */
+  const tilt = (pos: readonly [number, number, number], look: readonly [number, number, number]): number => {
+    const camera = new THREE.PerspectiveCamera(40, 0.45, 0.3, 200);
+    const chaser = new Chaser();
+    chaser.goal.pos.set(...pos);
+    chaser.goal.look.set(...look);
+    chaser.update(camera, 1 / 60, 7, true, true);
+    return Math.abs(new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion).y);
+  };
+
+  test('is level for a low camera, also when it looks straight at the side fence', () => {
+    for (let a = 0; a < 360; a += 15) {
+      const [x, z] = [Math.sin((a * Math.PI) / 180), Math.cos((a * Math.PI) / 180)];
+      expect(tilt([0, 0.95, -4], [x * 4, 0.3, -4 - z * 4])).toBeLessThan(1e-6);
+    }
+  });
+
+  test('from above the far end is at the top', () => {
+    expect(tilt([0, 20, -0.01], [0, 0, 0])).toBeLessThan(1e-6);
   });
 });
