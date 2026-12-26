@@ -6,13 +6,14 @@
 import * as THREE from 'three';
 import { Kind } from '../sim/contact.ts';
 import { teamOf } from '../sim/court.ts';
-import { ballAt, finishOf, place, type Film, type Finish, type Stroke } from '../match/film.ts';
+import { finishOf, type Film, type Finish, type Stroke } from '../match/film.ts';
 import type { Trick } from '../match/tricks.ts';
 import type { Shot } from './camera.ts';
+import { aimAt, ballIn, bestOf, follow, holding, pointed, sees, spoilt, where } from './follow.ts';
 import { stanceFor, swingOf } from './motion.ts';
 import { clamp, looks, mix, smooth, toScene, type P2, type P3 } from './space.ts';
 
-type Camera = (t: number, out: Shot) => void;
+export type Camera = (t: number, out: Shot) => void;
 
 export interface Scene {
   /** Film time at which it starts and ends. */
@@ -56,12 +57,6 @@ function standing(film: Film, s: Stroke): P2 {
   const c = s.contact;
   return stanceFor(s.hitter, film.left[s.hitter] ?? false, { t: s.at, kind: swingOf(s.shot, c, s.trick), at: toScene(c.x, c.y, c.z) });
 }
-
-const spot = { x: 0, y: 0, vx: 0, vy: 0 };
-const where = (film: Film, seat: number, t: number): P2 => {
-  place(film, seat, t, spot);
-  return { x: spot.x, z: -spot.y };
-};
 
 /** How far the nearest of the others is from the line between the camera and somebody, when they hit the ball or at another moment. */
 function room(film: Film, s: Stroke, at: P2, eye: P2, t = s.at): number {
@@ -109,11 +104,6 @@ function around(film: Film, s: Stroke, start: number, end: number, aspect: numbe
   };
 }
 
-const ball = (film: Film, t: number): P3 => {
-  const [, x, y, z] = ballAt(film, t);
-  return toScene(x, y, z);
-};
-
 /** Low on our side of the net, looking up at the one who hits it. */
 function facing(film: Film, s: Stroke, aspect: number): Camera {
   const at = standing(film, s);
@@ -127,68 +117,73 @@ function facing(film: Film, s: Stroke, aspect: number): Camera {
   };
 }
 
-/** Outside the court, where the ball comes over the wall. */
-function outside(film: Film, leaves: number): Camera {
-  const e = ball(film, leaves);
-  const pos = new THREE.Vector3();
-  if (Math.abs(e.x) > 4.8) pos.set(Math.sign(e.x) * 11.5, 1.05, e.z + 5);
-  else if (e.z > 0) pos.set(e.x * 0.5, 1.05, 17);
-  else pos.set(e.x * 0.4, 1.05, -2.5);
-  return (t, out) => {
-    const b = ball(film, Math.min(t, leaves + 0.7));
-    out.pos.copy(pos);
-    // It watches the wall first, and then turns along with the ball, but never as fast.
-    const k = smooth((t - leaves + 0.5) / 0.6) * 0.6;
-    out.look.set(mix(e.x * 0.85, b.x, k), mix(2.7, clamp(b.y, 1.2, 5.5), k), mix(e.z, b.z, k));
-    out.fov = 46;
-  };
+/** A camera that stands in the best of these places and turns along with the ball. */
+function watching(film: Film, places: readonly P3[], from: number, to: number, aspect: number, across: number): Camera {
+  const eye = bestOf(places, { film, from, to });
+  const along = follow(eye, { film, from, to, aspect, fov: FOV + 6, across });
+  return (t, out) => pointed(out, eye, along(t).look);
 }
 
-/** Low behind the one who hits it. A narrow screen stands more behind them, or they are out of the picture. */
-export function behind(film: Film, s: Stroke, aspect: number): Shot {
-  const at = toScene(s.contact.x, s.contact.y);
-  const narrow = 1 - smooth((aspect - 0.6) / 0.6);
-  const z = Math.min(at.z + 6, 12.5);
-  const x = at.x * (0.25 + 0.45 * narrow);
-  const out = newShot();
-  out.pos.set(clearest([x, x - 1.3, x + 1.3, x - 2.4, x + 2.4], (o) => (Math.abs(o) > 4.6 ? 0 : room(film, s, at, { x: o, z }))), 1.5, z);
-  out.look.set(at.x * (0.7 + 0.15 * narrow), isHigh(s) ? 2.1 : 1.1, at.z - 2.5);
-  out.fov = 47;
-  return out;
+/** Every place on these lines. The first ones are the nicest. */
+const places = (xs: readonly number[], y: number, zs: readonly number[]): P3[] => zs.flatMap((z) => xs.map((x) => ({ x, y, z })));
+
+/** Outside the court, where the ball comes over the wall, or inside when that is their back wall. */
+function outside(film: Film, from: number, leaves: number, aspect: number): Camera {
+  const e = ballIn(film, leaves);
+  const side = Math.sign(e.x);
+  const spots = Math.abs(e.x) > 4.8 ? [5, 4, 6, 7, 3].flatMap((z) => places([side * 11.5, side * 10], 1.05, [e.z + z]))
+    : e.z > 0 ? places([e.x * 0.5, 0, e.x * 0.8, -2, 2, -4, 4], 1.05, [17, 15.5])
+    : places([e.x * 0.4, 0, -2, 2, -3.5, 3.5], 1.3, [-1.2, -2.5]);
+  return watching(film, spots, from, leaves + 0.5, aspect, 4);
 }
+
+/** Behind our own back glass: their smash comes at us, hits it, and is gone again. */
+const gone = (film: Film, from: number, end: number, aspect: number): Camera =>
+  watching(film, places([0, -1, 1, -2, 2, -3, 3, -4, 4], 2.4, [13.4]), from, end, aspect, 4);
 
 /** When a smash that comes back crosses the net again. */
 function crossing(film: Film, wall: number, end: number): number {
-  const side = Math.sign(ball(film, wall).z);
+  const side = Math.sign(ballIn(film, wall).z);
   let t = wall;
-  while (t < end && Math.sign(ball(film, t).z) === side) t += 0.02;
+  while (t < end && Math.sign(ballIn(film, t).z) === side) t += 0.02;
   return t;
 }
 
-/** Along with a smash that is on its way back over the net, from where the camera already is. */
-function home(film: Film, s: Stroke, start: number, end: number, aspect: number): Camera {
-  const { pos, look, fov } = behind(film, s, aspect);
-  return (t, out) => {
-    const b = ball(film, Math.min(t, end));
-    const k = smooth((t - start) / 0.4) * 0.7;
-    out.pos.copy(pos);
-    out.look.set(mix(look.x, b.x, k), mix(look.y, clamp(b.y, 0.8, 4.2), k), look.z);
-    out.fov = fov;
-  };
+/** When a ball that comes back to its own side is too close to the camera to follow. */
+const lost = (film: Film, s: Stroke, end: number): number => {
+  const wall = s.path.marks.find((m) => m.on !== 'turf' && m.on !== 'net');
+  return finishOf(film) === 'cameBack' && wall ? crossing(film, s.at + wall.t, end) : end;
+};
+
+export interface Hero {
+  shoot: Camera;
+  /** Film time until which there is something to see from there. */
+  until: number;
 }
 
-/** Their smash leaves our half again, seen over the shoulder of whoever can only watch it go. */
-function gone(film: Film, start: number, end: number): Camera {
-  const over = ball(film, (start + end) / 2);
-  const [a, b] = [where(film, 0, end), where(film, 1, end)];
-  const by = Math.abs(a.x - over.x) < Math.abs(b.x - over.x) ? a : b;
-  const side = by.x > over.x ? -1 : 1;
-  return (t, out) => {
-    const b = ball(film, t);
-    out.pos.set(clamp(by.x + side * 0.75, -4.6, 4.6), 1.75, by.z + 3.1);
-    out.look.set(mix(by.x, b.x, 0.5), clamp(1.4 + b.y * 0.25, 1.4, 2.6), Math.min(by.z - 3, -1));
-    out.fov = 50;
+/**
+ * Low behind the one of us who hits the last ball, and then along with that ball for as long as it matters. It stands
+ * where the hitter and the place the ball goes to are in one line, a little aside so that nobody is in front of it.
+ */
+export function behind(film: Film, s: Stroke, aspect: number): Hero {
+  const end = lost(film, s, film.over!.at);
+  const c = s.contact;
+  const at = toScene(c.x, c.y, c.z);
+  const xs = Array.from({ length: 19 }, (_, i) => -4.5 + i * 0.5).sort((a, b) => Math.abs(a - at.x) - Math.abs(b - at.x));
+  const eye = bestOf(places(xs, 1.5, [6, 5].map((d) => Math.min(at.z + d, 12.5))), { film, from: s.at + 0.1, to: end, who: { seat: s.hitter, at: s.at } });
+  const along = follow(eye, { film, from: s.at, to: end, aspect, fov: 47, across: 4 });
+  const stand = aimAt(eye, { x: at.x, y: isHigh(s) ? 2 : 1.25, z: at.z });
+  const shoot: Camera = (t, out) => {
+    const { look, ball } = along(t);
+    const k = smooth((t - s.at) / 0.5);
+    const now = { yaw: mix(stand.yaw, look.yaw, k), tilt: mix(stand.tilt, look.tilt, k), fov: mix(47, look.fov, k) };
+    pointed(out, eye, t < s.at ? now : holding(now, ball, aspect));
   };
+  // When the best of it has been seen and somebody walks into the picture, it is time for the ordinary camera.
+  const wall = s.path.marks.find((m) => m.on !== 'turf')?.t ?? s.path.marks[0]?.t ?? 0;
+  let until = s.at + wall + 0.3;
+  while (until < end && !spoilt(film, eye, until + 0.45)) until += 0.05;
+  return { shoot, until: Math.min(until, end) };
 }
 
 /** Whoever won the point turns around to the camera, with the stand behind them. */
@@ -235,26 +230,36 @@ export function scenesOf(film: Film, aspect: number): Scene[] {
     const { to } = out.findLast((x) => x.shoot) ?? { to: -Infinity };
     return from - to < 0.8 ? to : from;
   };
+  // Our ball touches the side fence only a tenth of a second after the floor, and that is what everybody wants to see.
+  const fence = last.path.marks.find((m) => m.on !== 'turf');
+  if (ours && fence && isHigh(last) && Math.abs(fence.x) > 4.8 && last.at + fence.t < end) {
+    const at = last.at + fence.t;
+    out.push({ from: at - 0.1, to: at + 0.2, cut: false, slow: 0.3, slowest: [at - 0.05, at + 0.15], shoot: null });
+  }
   if (BIG.has(finish)) {
+    // Just before it touches the floor: from here on every bounce has to be seen.
+    const comes = last.at + Math.max(0.14, (last.path.marks.find((m) => m.on === 'turf')?.t ?? 0.6) - 0.16);
     // Our own winners already have a camera low behind the one who hits them: that is how these start.
     if (!ours && !last.trick) {
       const shoot = facing(film, last, aspect);
       const eye = newShot();
-      const free = (t: number): boolean => {
+      // Until the ball flies past the camera or comes down on our side, or one of us runs into the picture.
+      const good = (t: number): boolean => {
         shoot(t, eye);
-        return room(film, last, eye.look, eye.pos, t) > 0.9;
+        return sees(eye, ballIn(film, t), aspect) && room(film, last, eye.look, eye.pos, t) > 0.9;
       };
-      // They land and look after it, until the ball is about to come by outside or one of us runs into the picture.
-      let to = Math.min(end - 0.6, last.at + 0.45);
-      while (to < last.at + 0.85 && to < end - 0.9 && free(to + 0.1)) to += 0.1;
+      let to = last.at + 0.08;
+      while (to + 0.01 < comes && good(to + 0.01)) to += 0.01;
       out.push({ from: after(last.at - 0.55), to, cut: true, slow: 0.3, slowest: [last.at - 0.12, last.at + 0.1], shoot });
     }
-    if (finish !== 'cameBack') out.push({ from: after(end - 0.6), to: end + 0.5, cut: true, slow: 0.4, slowest: [end - 0.3, end + 0.15], shoot: outside(film, end) });
+    const wall = last.at + (last.path.marks.find((m) => m.on !== 'turf')?.t ?? Infinity);
+    if (finish !== 'cameBack' && (ours || ballIn(film, end).z > 0)) {
+      const from = after(comes);
+      out.push({ from, to: end + 0.5, cut: true, slow: 0.4, slowest: [end - 0.3, end + 0.15], shoot: outside(film, from, end, aspect) });
+    } else if (ours) out.push({ from: last.at + 0.8, to: end, cut: false, slow: 0.6, slowest: [wall, wall + 0.4], shoot: null });
     else {
-      const wall = last.at + (last.path.marks.find((m) => Math.abs(m.y) > 9.8)?.t ?? Infinity);
-      const net = wall < end ? crossing(film, wall, end) : end;
-      if (ours) out.push({ from: last.at + 0.8, to: Math.max(net + 0.15, last.at + 1), cut: false, slow: 0.6, slowest: [wall, wall + 0.4], shoot: home(film, last, last.at + 0.8, net, aspect) });
-      else if (wall < end) out.push({ from: after(wall + 0.12), to: end + 0.4, cut: true, slow: 0.45, slowest: [wall + 0.1, wall + 0.6], shoot: gone(film, wall, end) });
+      const from = after(comes);
+      out.push({ from, to: end + 0.4, cut: true, slow: 0.45, slowest: [wall - 0.1, wall + 0.5], shoot: gone(film, from, end, aspect) });
     }
   }
   if (ours && (BIG.has(finish) || last.trick)) {

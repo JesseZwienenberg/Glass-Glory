@@ -245,3 +245,7 @@ One line each: what was chosen, and why.
 - **The game chooses the moment, there is no button for a trick**: it then stays a surprise, and the panel has enough on it.
 - **A trick is filmed once, in slow motion while it happens, without a replay**: a replay would have to be waited for every time.
 - **The winner turns to the camera after a big finish, only on our side**: it is our match, and their party can stay short.
+- **After our winner the camera follows the ball, not the player**: on an upright phone a smash to the side left the picture before it had bounced, and the fence is the best part of it.
+- **That camera stands still and only turns**: walking along with a ball at that speed makes people seasick, and a fixed place can be picked so that nobody stands in front of it.
+- **Slow motion for our smash into the side fence, also when it stays in the court**: the floor and the fence are a tenth of a second apart, too fast to enjoy.
+- **When they smash the ball out of the court, the picture jumps before the bounce**: the front camera shows who does it, but the ball flies past it.
