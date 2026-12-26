@@ -2,10 +2,12 @@ import { describe, expect, test } from 'vitest';
 import { Contact, Kind } from '../src/sim/contact.ts';
 import { contextOf } from '../src/sim/context.ts';
 import { makePlayer, mindOf, plainPlayer } from '../src/sim/players.ts';
+import { facing, teamOf } from '../src/sim/court.ts';
+import type { Launch } from '../src/sim/physics.ts';
 import { decide } from '../src/sim/policy.ts';
 import { perfectFlight, previewShot } from '../src/sim/preview.ts';
 import { Rally, newChoice, type Choice } from '../src/sim/rally.ts';
-import { SPINS, gauge, legalShots, skillsOf, spreadFactor, strokeOf } from '../src/sim/shots.ts';
+import { SPINS, gauge, legalShots, skillsOf, solveLaunch, spreadFactor, strokeOf } from '../src/sim/shots.ts';
 import { ATTRIBUTES, SHOTS, type Attributes, type Shot, type SimPlayer } from '../src/sim/types.ts';
 import { riseOf, type Rise } from '../src/match/film.ts';
 import { asPlayedNow, plainChoice, plainTarget, withPower, withSpin } from '../src/match/options.ts';
@@ -60,7 +62,7 @@ describe('spin', () => {
       for (const k of ['pace', 'spread', 'absorb', 'margin', 'apex', 'read', 'recovery', 'heavy'] as const) expect(now[k], `${shot} ${k}`).toBeCloseTo(before[k], 6);
       // The serve's sidespin and topspin share one dial, so they are close and not equal.
       expect(Math.abs(now.top - before.top), shot).toBeLessThan(12);
-      expect(Math.abs(now.side - before.side), shot).toBeLessThan(12);
+      expect(Math.abs(Math.abs(now.side) - before.side), shot).toBeLessThan(12);
     }
   });
 
@@ -74,11 +76,56 @@ describe('spin', () => {
     expect(cost('volley', 24)).toBeGreaterThan(1.25);
   });
 
-  test('and power cost a better player less', () => {
+  test('and power cost a better player a lot less, more so the more there is of it', () => {
     for (const shot of dials) {
-      expect(cost(shot, 12, 90) - 1, shot).toBeLessThan(0.75 * (cost(shot, 12, 20) - 1));
-      const harder = (skill: number): number => spread(shot, SPINS[shot].usual, 12, skill, 0.8) / spread(shot, SPINS[shot].usual, 12, skill, 0) - 1;
-      expect(harder(90), shot).toBeLessThan(0.75 * harder(20));
+      expect(cost(shot, 12, 80), shot).toBeLessThan(0.9 * cost(shot, 12, 20));
+      const harder = (skill: number, power: number): number => spread(shot, SPINS[shot].usual, 12, skill, power) / spread(shot, SPINS[shot].usual, 12, skill, 0);
+      expect(harder(80, 0.5), shot).toBeLessThan(0.8 * harder(20, 0.5));
+      expect(harder(80, 1), shot).toBeLessThan(0.65 * harder(20, 1));
+      // It is never free, not for the best either.
+      expect(harder(100, 1), shot).toBeGreaterThan(1.03);
+    }
+  });
+
+  test('turns with the arm: the same way wherever the ball goes, and the other way for a left-hander', () => {
+    const hand = (leftHanded: boolean): ReturnType<typeof skillsOf> => skillsOf(somebody(50).attributes, undefined, null, leftHanded);
+    const c = Object.assign(new Contact(), { ok: true, kind: Kind.Overhead, t: 0.7, x: 1, z: 2.4, slack: 1, comfort: 1, forehand: true });
+    const l: Launch = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, wx: 0, wy: 0, wz: 0 };
+    const { physics } = positionFor('vibora').r.ctx;
+    const turn = (shot: Shot, leftHanded: boolean, dir: number, tx: number): number => {
+      c.y = -4 * dir;
+      const s = strokeOf(hand(leftHanded), { shot, risk: 'normal', power: 0, spin: 1 });
+      solveLaunch(physics, s, c, 1, tx, 7 * dir, l);
+      return Math.sign(l.wz);
+    };
+    for (const dir of [1, -1])
+      for (const tx of [-4, 4]) {
+        // Seen from above a right-hander brushes the outside of an overhead against the clock, and cuts a serve with it.
+        for (const shot of ['vibora', 'bandeja'] as const) {
+          expect(turn(shot, false, dir, tx), shot).toBe(1);
+          expect(turn(shot, true, dir, tx), shot).toBe(-1);
+        }
+        expect(turn('serve', false, dir, tx)).toBe(-1);
+        expect(turn('serve', true, dir, tx)).toBe(1);
+      }
+  });
+
+  test('curls a víbora away from the arm that hit it, and sends it back to that side off their glass', () => {
+    for (let n = 0; n < 6; n++) {
+      const { r, ch } = positionFor('vibora', (x) => x.r.contacts[x.ch.contact]!.z > 1.8 + n / 10);
+      const { skills } = r.ctx.seats[r.hitter]!;
+      const right = facing(teamOf(r.hitter));
+      const path = (hand: number): { atGlass: number; after: number } => {
+        const was = skills.hand;
+        skills.hand = hand;
+        const f = perfectFlight(r, { ...ch, tx: 0, spin: 1 });
+        skills.hand = was;
+        const at = f.stage.findIndex((s, i) => i < f.n && s === 2);
+        const end = f.n - 1;
+        return { atGlass: f.x[at]! * right, after: ((f.x[end]! - f.x[at]!) / Math.abs(f.y[end]! - f.y[at]!)) * right };
+      };
+      expect(path(1).atGlass).toBeLessThan(path(-1).atGlass - 0.4);
+      expect(path(1).after).toBeGreaterThan(path(-1).after + 0.1);
     }
   });
 
@@ -109,10 +156,14 @@ describe('spin', () => {
   });
 
   test('makes their answer less accurate, so a risky víbora is worth it for who can control it', () => {
-    const { r, ch } = positionFor('vibora');
-    const answer = (spin: number): number => {
+    const after = (r: Rally, ch: Choice, spin: number): Rally => {
       const w = new Rally(r.ctx).copyFrom(r);
       w.play({ ...withSpin(ch, spin) });
+      return w;
+    };
+    const { r, ch } = positionFor('vibora', (x) => [0, SPINS.vibora.usual, 1].every((spin) => !after(x.r, x.ch, spin).over));
+    const answer = (spin: number): number => {
+      const w = after(r, ch, spin);
       return Math.max(...w.contacts.filter((c) => c.ok).map((c) => c.heavy));
     };
     expect(answer(1)).toBeGreaterThan(0.1);

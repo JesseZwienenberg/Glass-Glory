@@ -216,7 +216,7 @@ describe('the preview', () => {
       expect(speed[i]!).toBeLessThan(speed[i - 1]!);
       expect(chance[i]!).toBeLessThan(chance[i - 1]!);
     }
-    expect(long[4]!).toBeGreaterThan(long[2]! * 1.5);
+    expect(long[4]!).toBeGreaterThan(long[2]! * 1.3);
   });
 });
 

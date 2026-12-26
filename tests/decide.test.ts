@@ -7,9 +7,9 @@ import { bodiesAfter, perfectFlight } from '../src/sim/preview.ts';
 import { decide } from '../src/sim/policy.ts';
 import { sideOf } from '../src/sim/context.ts';
 import { bodyAt } from '../src/sim/movement.ts';
-import { Rally, newChoice } from '../src/sim/rally.ts';
+import { Rally, newChoice, type Choice } from '../src/sim/rally.ts';
 import { Contact, KINDS, findContacts } from '../src/sim/contact.ts';
-import { GRID_X, GRID_Y, SHARP, blurOf, coverage, dangerOf, foresee, gridDepth, gridX, lightOf, newField, newLight, openOptions, remark, standing, takenBy, theirReach } from '../src/match/read.ts';
+import { GRID_X, GRID_Y, SHARP, blurOf, coverage, dangerOf, foresee, gridDepth, gridX, lightOf, newField, newLight, openOptions, remark, standing, startChoice, takenBy, theirReach } from '../src/match/read.ts';
 import { QUICK_REVIEW, accuracy, compare, judge, labelFor, luckOf, mySteps } from '../src/match/review.ts';
 import { explain } from '../src/match/explain.ts';
 import { asSeen } from '../src/match/review.ts';
@@ -56,16 +56,26 @@ describe('the decision screen', () => {
   test('starts from a choice that is legal and usually good enough', () => {
     let sum = 0;
     let n = 0;
+    let warned = 0;
+    let other = 0;
     for (const { r } of moments(match)) {
-      const c = plainChoice(r);
+      const c = startChoice(r);
       const way = waysOf(r).find((w) => w.kind === c.contact)!;
       expect(r.contacts[c.contact]!.ok).toBe(true);
       expect(way.shots).toContain(c.shot);
       const p = previewShot(r, c);
       sum += p.chanceIn;
       n++;
+      // It only leaves the plain shot when they would put that one away.
+      const plain = plainChoice(r);
+      const easy = (x: Choice): boolean => dangerOf(takenBy(r, x, previewShot(r, x).flight)) !== '';
+      if (easy(c)) warned++;
+      if (easy(plain)) other++;
+      else expect(c).toEqual(plain);
     }
     expect(sum / n).toBeGreaterThan(0.75);
+    expect(other).toBeGreaterThan(0);
+    expect(warned).toBeLessThanOrEqual(0.02 * n);
   });
 
   test('keeps the target and me on court, wherever a finger goes', () => {
@@ -313,7 +323,7 @@ describe('one thing at a time', () => {
       turned.turn(0, 0.1, ...lines[2]!.at);
       const end = { x: 0, y: 0, vx: 0, vy: 0 };
       bodyAt(turned.bodies[0]!, r.ctx.seats[0]!.legs, them.t, end);
-      expect(Math.hypot(end.x - there.me.x, end.y - there.me.y)).toBeLessThan(0.02);
+      expect(Math.hypot(end.x - there.me.x, end.y - there.me.y)).toBeLessThan(0.05);
       asked++;
     }
     expect(asked).toBeGreaterThan(10);

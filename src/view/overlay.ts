@@ -33,6 +33,8 @@ export interface Layers {
   beyond?: number | null;
   /** Where I take the ball. */
   contact: { x: number; y: number; z: number } | null;
+  /** That place is what I choose, and it can be behind me: my own eyes would not see it. */
+  whole?: boolean;
   /** Where they are going to hit it, while I choose where to go. */
   theirs?: { x: number; y: number; z: number } | null;
   /** Where they put it away if it goes as planned. */

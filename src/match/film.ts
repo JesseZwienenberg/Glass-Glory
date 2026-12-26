@@ -3,7 +3,7 @@
  * players are at any moment. The engine decided all of it; the film only fills in the time between
  * two strokes. Times are seconds since the film started, places are court coordinates.
  */
-import { Kind, standAt, type Contact } from '../sim/contact.ts';
+import { Contact, Kind, standAt } from '../sim/contact.ts';
 import { BACK_FENCE, HALF_LENGTH, HALF_WIDTH, facing, netHeight, sideFenceHeight, teamOf, type Team } from '../sim/court.ts';
 import { bodyAt, timeToReach, type Body, type Legs, type Spot } from '../sim/movement.ts';
 import { BALL_RADIUS, End, Ev, Flight, STEP, simulate, type EndKind, type Physics } from '../sim/physics.ts';
@@ -59,6 +59,8 @@ interface Thaw {
   /** Seconds after the previous hit. */
   t: number;
   spot: Spot;
+  /** The run until then: the ball it was aimed at, and where that one had begun. */
+  was: { contact: Contact; thaw: Thaw | null };
 }
 
 /** The ball is on its way to somebody who has not decided yet. */
@@ -153,7 +155,13 @@ export function expect(film: Film, r: Rally, contact: Contact): void {
   film.pending = { hitter: r.hitter, contact };
 }
 
-const thawAt = (film: Film, who: number, t: number): Thaw => ({ t, spot: place(film, who, film.strokes.at(-1)!.at + t, { x: 0, y: 0, vx: 0, vy: 0 }) });
+function thawAt(film: Film, who: number, t: number): Thaw {
+  const { contact, thaw = null } = film.pending!;
+  // The rally uses its contacts again for the next ball.
+  const was = { contact: new Contact(), thaw };
+  was.contact.copy(contact);
+  return { t, spot: place(film, who, film.strokes.at(-1)!.at + t, { x: 0, y: 0, vx: 0, vy: 0 }), was };
+}
 
 /** From film time `now` that player runs for another way to take the ball. */
 export function rather(film: Film, contact: Contact, now: number): void {
@@ -357,15 +365,16 @@ const target: Body = { x: 0, y: 0, vx: 0, vy: 0, delay: 0, tx: 0, ty: 0, since: 
 
 /** A run that starts as the body moves now and arrives where the ball will be played. */
 function approach(b: Body, legs: Legs, c: Contact, stand: Body | null, thaw: Thaw | null, t: number, out: Spot): Spot {
+  if (thaw && t < thaw.t) return approach(b, legs, thaw.was.contact, null, thaw.was.thaw, t, out);
   let goal = stand;
   if (!goal) {
     Object.assign(target, b);
     standAt(target, legs, c);
     goal = target;
   }
-  let from = thaw && t >= thaw.t ? thaw.t : 0;
-  let start: Spot = thaw && t >= thaw.t ? thaw.spot : b;
-  if (from === 0 && b.delay > 0) {
+  let from = thaw ? thaw.t : 0;
+  let start: Spot = thaw ? thaw.spot : b;
+  if (!thaw && b.delay > 0) {
     // Nobody runs before they have read the ball.
     // On a reflex they lunge while they read it.
     from = Math.min(b.delay, Math.max(0, c.t - 0.26));

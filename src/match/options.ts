@@ -171,7 +171,7 @@ export function asPlayedNow(c: Choice): Choice {
   return withSpin(withPower(c, powerOf(c)), spinOf(c));
 }
 
-/** What the screen starts with: the comfortable ball, the plain shot, through the middle. `contacts` are the ones to choose from. */
+/** The first thing that comes to mind: the comfortable ball, the plain shot, through the middle. `contacts` are the ones to choose from. */
 export function plainChoice(r: Rally, contacts: readonly Contact[] = r.contacts): Choice {
   let best: Contact | null = null;
   for (const c of contacts) if (c.ok && (!best || c.comfort > best.comfort)) best = c;

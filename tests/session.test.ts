@@ -116,17 +116,23 @@ describe('where I go', () => {
 
   test('changes nothing when I go on to where I was going', () => {
     const s = new Session(newSave(setupFor(9), 0));
-    s.skip();
-    s.begin();
-    while (s.moment().kind === 'shot') stepOn(s);
-    const m = s.moment();
-    if (m.kind !== 'move') throw new Error('No ball of ours came back');
-    s.move(null);
-    const again = s.moment();
-    if (again.kind !== 'move' || !again.last) return;
-    const { moves } = s.save.open!.steps.at(-1)!;
-    s.move(null);
-    expect(s.save.open!.steps.findLast((x) => x.moves)?.moves).toEqual(moves);
+    let same = 0;
+    while (same < 5) {
+      s.skip();
+      s.begin();
+      for (let m = s.moment(); m.kind !== 'done'; m = s.moment()) {
+        if (m.kind === 'shot') {
+          stepOn(s);
+          continue;
+        }
+        const moves = copy(s.save.open!.steps.map((x) => x.moves));
+        s.move(null);
+        if (!m.last) continue;
+        expect(copy(s.save.open!.steps.slice(0, moves.length).map((x) => x.moves))).toEqual(moves);
+        same++;
+      }
+      s.finish();
+    }
   });
 
   test('is a run without jumps in the film, also when I change my mind about when to take the ball', () => {

@@ -361,7 +361,7 @@ export class Director {
     /** What a finger takes hold of: the target or the end of my run when it is close, and otherwise the camera. */
     const held = (e: PointerEvent, l: Layers): 'target' | 'spot' | null => {
       const target = l.ellipse ? reach(e, l.ellipse, Math.min(1, l.ellipse.long)) : Infinity;
-      const spot = this.low && l.contact ? Infinity : reach(e, l.goal, 0);
+      const spot = this.close ? Infinity : reach(e, l.goal, 0);
       if (Math.min(target, spot) > 1) return null;
       return target <= spot ? 'target' : 'spot';
     };
@@ -386,7 +386,7 @@ export class Director {
       const p = l ? ground(e) : null;
       const what = l && p ? held(e, l) : null;
       const from = what === 'target' ? { x: l!.ellipse!.x, y: l!.ellipse!.y } : what === 'spot' ? { ...l!.goal } : { x: 0, y: 0 };
-      const tap = l && p ? { what: l.ellipse && (p.y > 0 || (this.low && l.contact)) ? 'target' as const : 'spot' as const, at: p } : null;
+      const tap = l && p ? { what: l.ellipse && (p.y > 0 || this.close) ? 'target' as const : 'spot' as const, at: p } : null;
       grab = { what, tap, from, at: p ?? from, now: from, moved: false, turn: this.turns[this.shown] };
     });
     canvas.addEventListener('pointermove', (e) => {
@@ -611,7 +611,7 @@ export class Director {
     const k2 = this.turning ? 18 : this.frozen ? 3.4 : this.since < 1.2 || (this.low && this.play.drama) ? 7 : 5.5;
     this.chaser.update(this.camera, dt, k2, this.cut, this.still);
     this.overlay.update(this.show, this.camera.position, {
-      pulse: this.still ? 1 : 0.5 + 0.5 * Math.sin(this.clock * 3), dragging: this.dragging, close: this.low && this.frozen, dt,
+      pulse: this.still ? 1 : 0.5 + 0.5 * Math.sin(this.clock * 3), dragging: this.dragging, close: this.close, dt,
     });
     this.hall.update({
       ball, calm: this.calm, top: this.top, camera: this.camera,
@@ -640,8 +640,7 @@ export class Director {
     }
     const rig = this.rig.at(this.turns[this.shown]);
     const above = this.view === 'above';
-    const mine = this.overlayLayers?.contact;
-    const near = this.low ? this.nearby(ball, mine ?? null) : null;
+    const near = this.low ? this.nearby(ball) : null;
     const still = this.frozen || this.hop;
     const base = near ?? (above ? (still ? rig.top : rig.flat) : still ? rig.decide : rig.live);
     goal.pos.copy(base.pos);
@@ -673,16 +672,23 @@ export class Director {
     return this.view === 'eyes' || this.view === 'head';
   }
 
+  /** Time stands still, I aim, and I do that in a low view. */
+  private get close(): boolean {
+    const l = this.overlayLayers;
+    return this.low && this.frozen && !!l?.contact && !l.whole;
+  }
+
   /** The view in the picture right now: the low ones leave the rest of the story to the camera from behind. */
   private get shown(): View {
     if (!this.low) return this.view;
-    return (this.frozen ? this.overlayLayers?.contact : this.play.drama && !this.still) ? this.view : 'behind';
+    return (this.frozen ? this.close : this.play.drama && !this.still) ? this.view : 'behind';
   }
 
   /** The camera of the low views, or null while the ordinary one tells the story. */
-  private nearby(ball: P3, contact: { x: number; y: number } | null): Shot | null {
+  private nearby(ball: P3): Shot | null {
     const me = this.troupe.at(this.me);
-    if (this.frozen) return !contact ? null : this.view === 'eyes' ? eyesAt(this.rig, contact.x, -contact.y, this.turns.eyes) : headAt(this.rig, me.x, me.z, true, this.turns.head);
+    const contact = this.overlayLayers?.contact;
+    if (this.frozen) return !contact || !this.close ? null : this.view === 'eyes' ? eyesAt(this.rig, contact.x, -contact.y, this.turns.eyes) : headAt(this.rig, me.x, me.z, true, this.turns.head);
     if (!this.play.drama || this.still) return null;
     // A ball that comes off the glass behind me stays in the picture.
     const shot = headAt(this.rig, me.x, me.z, false, this.turns.head);
@@ -731,7 +737,7 @@ export class Director {
     };
 
     // I know who I am when I look over my own shoulder.
-    const hidden = this.low && this.frozen && this.overlayLayers?.contact ? this.me : -1;
+    const hidden = this.close ? this.me : -1;
     const unseen = this.eyesOf;
     const people = this.mode === 'film' ? this.troupe.actors.map((_, seat) => player(seat)).filter((p, seat) => p.seen && seat !== unseen) : [];
     // The target goes first; names make room for it.
@@ -759,7 +765,7 @@ export class Director {
 
   /** The seat we look out of, or -1. */
   private get eyesOf(): number {
-    return this.view === 'eyes' && this.frozen && this.overlayLayers?.contact ? this.me : -1;
+    return this.view === 'eyes' && this.close ? this.me : -1;
   }
 
   draw(): void {

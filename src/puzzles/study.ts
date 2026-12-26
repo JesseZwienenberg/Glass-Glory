@@ -10,8 +10,8 @@ import { facing, teamOf } from '../sim/court.ts';
 import { allIdeasFor, legalShots } from '../sim/shots.ts';
 import type { Shot } from '../sim/types.ts';
 import type { ContactKind } from '../sim/contact.ts';
-import { clampTarget, plainChoice, powerOf, spinOf, withPower, withSpin, withSpot } from '../match/options.ts';
-import { blurFor, lightOf, newField, newLight, openOptions, theirReach, type Field } from '../match/read.ts';
+import { clampTarget, powerOf, spinOf, withPower, withSpin, withSpot } from '../match/options.ts';
+import { blurFor, lightOf, newField, newLight, openOptions, startChoice, theirReach, type Field } from '../match/read.ts';
 import { rewind } from '../match/session.ts';
 import { rallyAt } from './position.ts';
 import { markOf, roomFor, type Position } from './types.ts';
@@ -89,7 +89,7 @@ const samePlace = (a: Choice, b: Choice): boolean => Math.hypot(a.tx - b.tx, a.t
 const sameShot = (a: Choice, b: Choice): boolean => a.contact === b.contact && a.shot === b.shot && jobOf(a) === jobOf(b);
 const sameIdea = (a: Choice, b: Choice): boolean => sameJob(a, b) && samePlace(a, b);
 
-/** Every shot, soft, normal and hard and with less and more spin, to the usual targets and to where they are least at ease. */
+/** Every shot, from soft to full power and with less and more spin, to the usual targets and to where they are least at ease. */
 function everything(r: Rally): Choice[] {
   const dir = facing(teamOf(r.hitter));
   const out = openOptions(r);
@@ -134,7 +134,7 @@ export function study(p: Position): Found | null {
   let field = all.slice(0, 40);
   for (const t of field) t.run(r, seed, 40);
   field.sort(by);
-  const plain = new Try(plainChoice(r)).run(r, seed, 200);
+  const plain = new Try(startChoice(r)).run(r, seed, 200);
   field = field.slice(0, 16);
   for (const t of field) t.run(r, seed, 120);
   field.sort(by);
@@ -224,7 +224,7 @@ const CROWD = 32;
 function ask(p: Position, r: Rally, seed: number, answer: Try, room: number): { tempting: Choice; found: number } | null {
   const here = rewind(p.setup, p.me, p.log, p.at).rally;
   const rng = new Rng(hash(seed, 8));
-  const plain = plainChoice(r);
+  const plain = startChoice(r);
   const fields = [newField(), newField()] as const;
   const wrong: Try[] = [];
   let found = 0;
