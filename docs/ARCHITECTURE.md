@@ -27,7 +27,7 @@ Each layer only knows the ones above it.
 2. `Session` (`src/match/session.ts`) plays the engine. `skip()` runs to the next key point and returns the points in between. `begin()` starts the key point. `moment()` says what is wanted: a `shot`, a `move`, or nothing any more (`done`). Answer with `play(choice)` or `move(spot)`, close with `finish()`. A `move` comes when my partner takes a second ball in a row, and in the same run again only when the play has turned (`asks`); until then I keep my place.
 3. Every stroke is added to a `Film` (`src/match/film.ts`): exact flights, contacts and runs against a clock. `ballAt(film, t)` and `place(film, seat, t)` give any moment of it.
 4. `Play` (`src/app/play.ts`) leads: it hands films to the director, stops them at a decision, and keeps the signals the interface draws. Phases: `montage`, `stakes`, `live`, `shot`, `move`, `ending`.
-5. `Director` (`src/view/director.ts`) runs the clock and the picture. It reports through `director.on` (`freeze`, `over`, `end`, `hit`, `next`, `mark`, `step`, `drag`) and never decides anything about the match.
+5. `Director` (`src/view/director.ts`) runs the clock and the picture. It reports through `director.on` (`freeze`, `over`, `end`, `hit`, `trick`, `next`, `mark`, `step`, `drag`) and never decides anything about the match.
 6. After a key point `lab` (`src/app/lab.ts`) sends its decisions to workers, so the analysis is mostly ready when the match ends.
 
 ## Data formats
@@ -106,7 +106,7 @@ A night match on glowing blue, like a sports broadcast that belongs to a club ba
 - **Views**: time stands still in four views, from behind, from just behind my head, from above and through my own eyes (`director.view`, remembered in the settings). `src/view/camera.ts` fits each of them to what the interface leaves free, and on a short screen the camera from behind comes down so the court keeps filling the width. The two low views also follow me while a key point runs, except with less movement. **A finger that starts near the target or the end of my run moves that; anywhere else it turns the camera** (`held` in `director.ts`), and a tap still puts the target or me there. Each view remembers its own angle for the length of a match, and its button puts it straight. From behind the camera walks 24 degrees around the court and fits it into the screen again, from above it leans over the side line, and in the low views I turn my head.
 - **Dark mode**: `color-scheme: only dark`, because some browsers recolour a page that only says `dark`. What is chosen also has an orange bar, for browsers that do it anyway.
 - **Names** look for their own place (`src/view/tags.ts`): above, beside or below a player, and never over a player, the target or a button when it can be avoided.
-- **Time**: when it stops, the colour drains out of the world but not out of the players, and the camera glides up. On confirming it drops back and time picks up speed. The camera goes low behind one of us for a winner.
+- **Time**: when it stops, the colour drains out of the world but not out of the players, and the camera glides up. On confirming it drops back and time picks up speed. The camera goes low behind one of us for a winner. A big finish or a trick gets a camera of its own ("Showing off").
 - **Words**: short, dry, in full words. Numbers only when they help. No exclamation marks except when the crowd would use one.
 - **Touch**: controls in the lower part of the screen, at least 44 px high, and nothing that needs hovering.
 
@@ -115,6 +115,17 @@ A night match on glowing blue, like a sports broadcast that belongs to a club ba
 `director.evening(conditions)` puts the weather of a match in the picture: `castFor` does it for a match, `useMe` for the week before it. Indoors there is a roof with lamps. Outdoors `src/view/weather.ts` has a sky (more clouds when it is damp), rain from a damp of 0.6, shinier turf when it is wet, leaves that blow over from 1 m/s, and two flags on the far corners. All of it is only a picture: the ball flies by `src/sim/physics.ts`. Weather is not seen in the mirrors, and leaves and rain stay away with less movement.
 
 **The wind** is in every film (`film.wind`), as it blows for that point, because it turns when the players change ends. `windOf` (`src/match/wind.ts`) makes the word and the arrow under the score out of it; below 1.2 m/s there is nothing to say, because even a high lob drifts less than half a metre. The path and the spread during a decision already count with the wind, so the arrow explains and does not have to be worked out.
+
+## Showing off
+
+Some strokes are played under a leg, through the legs, behind the back, without looking or after a full spin (`src/match/tricks.ts`). **A trick is only what a stroke looks like.** The engine, the panel, the light and the analysis never hear of it, and the ball does what it would have done anyway.
+
+- **Who**: `flairIn(player)`. Magicians have it, and so does anybody whose touch is far above the rest of their game, me included.
+- **When**: `tricksFor` says which tricks go with a ball (a tweener only while running back for a low one, a full spin only after the glass and with time to spare, nothing on a serve, a smash or a fast ball), and `DARE` how often each is tried. The answer hangs on the contact, so a film that is made again shows the same trick. At most one in a point, and never on a ball with which we lose the point ourselves.
+- **How rare**: `Restraint` in the director allows three in a match and never two within three key points; summaries have none. Measured over 1800 matches: 0.8 to 1 per match with one magician on court, 1.6 with two, none without flair. After changing `DARE`, count again.
+- **The swing** is in `src/view/motion.ts` like every other: `under`, `tweener` and `back` are swings of their own, `blind` and `spin` change the head and the feet of an ordinary one. A new trick needs an entry in `TRICKS`, `TRICK_TEXT`, `DARE`, `tricksFor`, `ANGLES` and a swing.
+
+**The film crew** (`src/view/cinema.ts`) takes over the camera for a moment. `scenesOf(film)` gives the scenes of a point: a walk around whoever shows off, a ball that is smashed out of the court or back over the net, and then the winner, who turns around to the camera. A scene says from when to when, how slow, and where the camera is. The director asks for them again after every stroke, and only in key points: not in summaries, on the bench or with less movement. **Cameras stand on our side of what they film**, because only the far half of the hall has a stand, and they look for a place where nobody is in the way. A scene never moves the moment at which time stops for a decision, and makes way for it.
 
 ## What the light means
 

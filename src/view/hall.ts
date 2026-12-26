@@ -400,7 +400,10 @@ export function buildHall(scene: THREE.Scene, renderer: THREE.WebGLRenderer): Ha
       fog.near = Math.max(30, f.camera.position.length() + 4);
       fog.far = fog.near + 32;
       const hide = Math.max(f.calm, f.top);
-      nearSteel.opacity = 0.7 - 0.5 * hide;
+      // From right behind the glass a post would stand in front of whoever is filmed.
+      const eye = f.camera.position;
+      const against = eye.y < 3 && eye.z > 10 && eye.z < 14;
+      nearSteel.opacity = against ? 0.12 : 0.7 - 0.5 * hide;
       nearWire.opacity = 0.16 * (1 - hide);
       nearGlass.material.uniforms.o!.value = 1 - 0.8 * hide;
       beamMat.uniforms.o!.value = 1 - 0.85 * hide;

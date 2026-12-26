@@ -188,3 +188,10 @@ One line each: what was chosen, and why.
 - **The "!" in the line-up goes away as soon as somebody has what they asked for**, and comes back when a change takes it away.
 - **A swipe over the court turns the camera, and only close to the target it aims**: like a map with a pin on it. A button for turning would have cost room that a small phone doesn't have.
 - **The camera turns by 24 degrees at most, and the whole court stays in the picture**: enough for depth, and nobody gets lost.
+- **A trick shot is only looks**: if showing off changed the ball, the best player would be the one who never does it, and nobody asked for that. The ball you chose is the ball you get, sometimes through the legs.
+- **Flair is for magicians and for hands far better than the rest of somebody's game**: it follows from who a player already is, so nobody needs a new number and scouting already tells it.
+- **At most three tricks in a match and never two close together**: the fourth tweener of an evening is no longer special.
+- **Our side never loses the point with a trick, they may**: a game that throws away your ball with a joke is not funny, an opponent who does it is.
+- **The game chooses the moment, there is no button for a trick**: it then stays a surprise, and the panel has enough on it.
+- **A trick is filmed once, in slow motion while it happens, without a replay**: a replay would have to be waited for every time.
+- **The winner turns to the camera after a big finish, only on our side**: it is our match, and their party can stay short.
