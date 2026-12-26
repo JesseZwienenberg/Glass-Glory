@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { Session, newSave, rewind, type SessionSave } from '../src/match/session.ts';
 import { place } from '../src/match/film.ts';
+import { Helm, WALK } from '../src/match/helm.ts';
 import { plainChoice, whenOf } from '../src/match/options.ts';
 import { under } from '../src/match/overhead.ts';
 import { Kind } from '../src/sim/contact.ts';
@@ -70,7 +71,7 @@ test('the books balance', () => {
 
 const FRAME = 1 / 60;
 const spot = { x: 0, y: 0, vx: 0, vy: 0 };
-type Drive = (s: Session, t: number) => readonly [number, number] | null;
+type Drive = (s: Session, t: number) => readonly [x: number, y: number, pace?: number] | null;
 /** Whether to play the ball at a stop, or to let it go by. Null when that has been taken care of. */
 type Answer = (s: Session) => boolean | null;
 
@@ -302,6 +303,36 @@ describe('running along', () => {
     });
     expect(by[0]).toBeGreaterThan(0);
     expect(by[1]).toBeGreaterThan(0);
+  });
+
+  test('whoever leaves the stick alone walks to where they belong, and still gets to nearly every ball', () => {
+    let mine = 0;
+    let hit = 0;
+    let fastest = 0;
+    for (const seed of [1, 2, 3, 4, 5, 6]) {
+      const helm = new Helm(0);
+      let ball = NaN;
+      let last = { t: NaN, x: 0, y: 0 };
+      const s = whole(seed, 0, (x, t) => {
+        if (x.since !== ball && x.taker === 0) mine++;
+        ball = x.since;
+        const here = place(x.film!, 0, t, spot);
+        // Once a ball flies nobody walks faster than that, apart from the lunge at the end.
+        if (t - x.since > 0.5 && t - last.t < 0.02) fastest = Math.max(fastest, Math.hypot(here.x - last.x, here.y - last.y) / (t - last.t));
+        last = { t, x: here.x, y: here.y };
+        return helm.stroll(t, x.since, here, () => x.place(t) ?? x.home);
+      }, () => true, (x) => {
+        hit += x.film!.strokes.filter((q) => q.hitter === 0 && q.contact.kind !== Kind.Serve).length;
+        helm.begin();
+        last = { t: NaN, x: 0, y: 0 };
+        const log = copy(x.save.open!);
+        expect(rewind(x.save.setup, 0, log, log.steps.length).rally.winner).toBe(x.rally!.winner);
+      });
+      expect(s.save.keys.flatMap((k) => k.steps.flatMap((x) => x.steer ?? [])).every((q) => q[3] === WALK || q[3] === undefined)).toBe(true);
+    }
+    expect(mine).toBeGreaterThan(40);
+    expect(hit / mine).toBeGreaterThan(0.85);
+    expect(fastest).toBeLessThan(WALK * 5.5);
   });
 
   test('running to the ball of my partner lets me hit it, or leave it to them after all', () => {

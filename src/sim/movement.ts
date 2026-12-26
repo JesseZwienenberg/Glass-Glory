@@ -54,6 +54,8 @@ export interface Body {
   since: number;
   /** Somebody steers them, see `Rally.steer`: they may turn as often as they like, so no turn is free. */
   steered?: boolean;
+  /** Share of their speed that they use, for somebody who is steered: a walk instead of a run. */
+  pace?: number;
 }
 
 /** A player who is still moving glides on a little before turning. */
@@ -130,7 +132,7 @@ export function bodyAt(b: Body, legs: Legs, after: number, out: Spot): Spot {
   }
   const u = (b.vx * dx + b.vy * dy) / dist;
   const k = paceFor(b.y, dy, dist, legs.retreat);
-  const top = legs.topSpeed * k;
+  const top = legs.topSpeed * k * (b.pace ?? 1);
   const acc = legs.acceleration * k;
   const u0 = u <= 0 ? 0 : u > top ? top : u;
   const tAcc = (top - u0) / acc;

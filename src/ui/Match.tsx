@@ -2,12 +2,13 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { Kind } from '../sim/contact.ts';
 import { teamOf } from '../sim/court.ts';
 import { SHOT_SPECS, SPINS } from '../sim/shots.ts';
-import { LATER_TEXT, POWER_TEXT, SHOT_TEXT } from '../data/shots.ts';
+import type { Shot } from '../sim/types.ts';
+import { LATER_NOTE, LATER_TEXT, POWER_TEXT, SHOT_TEXT } from '../data/shots.ts';
 import { spinName, spinSays } from '../match/explain.ts';
 import type { Rise } from '../match/film.ts';
 import { describeContact, powerOf, shotsAt, usualSpin } from '../match/options.ts';
 import type { Decision, Hint, Play } from '../app/play.ts';
-import { change } from '../app/settings.ts';
+import { change, settings } from '../app/settings.ts';
 import { endRetry, goHome, host, play, retry, settingsOpen, theDirector } from '../app/state.ts';
 import { goPuzzles, weighing } from '../app/puzzles.ts';
 import { unsaved } from '../app/store.ts';
@@ -17,7 +18,7 @@ import { Bars } from './Bars.tsx';
 import { HelpButton } from './Help.tsx';
 import { ScoreBoard } from './Score.tsx';
 import { VIEWS, type View } from '../view/director.ts';
-import { Arrow, Close, Deep, Eye, Flat, Forward, Head, Menu, Whistle } from './icons.tsx';
+import { Arrow, Back, Close, Deep, Eye, Flat, Forward, Head, Menu, Whistle } from './icons.tsx';
 
 export function MatchScreen() {
   const p = play.value;
@@ -35,6 +36,8 @@ function Court({ p }: { p: Play }) {
   const warning = useRef<HTMLParagraphElement>(null);
   const side = useRef<HTMLDivElement>(null);
   const foot = useRef<HTMLDivElement>(null);
+  /** Pixels that the last panel needed after a shot was picked. */
+  const panel = useRef(236);
   const phase = p.phase.value;
   const stakes = p.stakes.value;
   const shout = p.shout.value;
@@ -45,9 +48,18 @@ function Court({ p }: { p: Play }) {
   const { me, names } = p.names;
   useBack(p.quiz ? goPuzzles : retry.value ? endRetry : undefined, LAYER.page);
 
+  const sticks = settings.value.controls === 'sticks';
+  const { decision } = p;
+  const listed = phase === 'shot' && decision.value !== null && !decision.value.picked;
+
   useEffect(() => {
     theDirector().view = view;
   }, [view, p]);
+  useEffect(() => {
+    theDirector().sticks = sticks;
+    // Changed while the list was on screen: the other controls have none.
+    if (!sticks && listed) p.pickShot(decision.peek()!.choice.shot);
+  }, [sticks, listed, p]);
 
   // The camera leaves room for exactly what the interface needs.
   useEffect(() => {
@@ -62,7 +74,9 @@ function Court({ p }: { p: Play }) {
         const r = el.getBoundingClientRect();
         return [{ x0: r.left - frame.left, y0: r.top - frame.top, x1: r.right - frame.left, y1: r.bottom - frame.top }];
       });
-      theDirector().setInsets(score.current!.getBoundingClientRect().bottom - frame.top, f.height, taken);
+      // The list leaves as much room as what comes after it, so the court stays where it is when I pick a shot.
+      if (!listed) panel.current = f.height;
+      theDirector().setInsets(score.current!.getBoundingClientRect().bottom - frame.top, Math.max(f.height, panel.current), taken);
     };
     measure();
     const watch = new ResizeObserver(measure);
@@ -70,11 +84,11 @@ function Court({ p }: { p: Play }) {
     watch.observe(foot.current);
     if (side.current) watch.observe(side.current);
     return () => watch.disconnect();
-  }, [deciding, phase]);
+  }, [deciding, phase, listed]);
 
   const skippable = phase === 'montage' || phase === 'ending' || p.given.value;
   return (
-    <div class="match" data-teach={p.hint.value?.at}>
+    <div class="match" data-teach={p.hint.value?.at} data-controls={settings.value.controls}>
       <div class="head">
         <div>
           <div ref={score}>
@@ -139,7 +153,7 @@ function Court({ p }: { p: Play }) {
       )}
 
       <div class="foot" ref={foot}>
-        {phase === 'shot' && p.decision.value && <Panel p={p} d={p.decision.value} />}
+        {phase === 'shot' && decision.value && (listed && sticks ? <List p={p} d={decision.value} /> : <Panel p={p} d={decision.value} sticks={sticks} />)}
         {phase === 'tell' && p.hint.value && <Tell p={p} hint={p.hint.value} />}
       </div>
       {p.quiz && weighing.value && <p class="again" role="status">Weighing your answer</p>}
@@ -162,11 +176,34 @@ function Tell({ p, hint }: { p: Play; hint: Hint }) {
   );
 }
 
-function Panel({ p, d }: { p: Play; d: Decision }) {
+/** Time stands still, and first there is only this: what do I play? Where and how come after it. */
+function List({ p, d }: { p: Play; d: Decision }) {
+  const { shots } = shotsAt(d.ways);
+  const hint = p.hint.value;
+  const mark = (s: Shot): string => (d.advice?.choice.shot === s ? 'Coach' : !d.advice && d.safe === s ? 'Safe' : '');
+  return (
+    <div class="panel list">
+      {(d.advice || hint) && <div class="says">{d.advice ? <p class="advice">“{p.caption.value}”</p> : <Lesson hint={hint!} />}</div>}
+      <div class={`shotlist ${shots.length + d.later.length + (d.mate ? 1 : 0) > 3 ? 'many' : ''}`} role="group" aria-label="What do you play?">
+        {shots.map((s) => (
+          <button type="button" key={s} onClick={() => p.pickShot(s)}>
+            <strong>{SHOT_TEXT[s].name}{mark(s) && <em>{mark(s)}</em>}</strong><small>{SHOT_TEXT[s].note}</small>
+          </button>
+        ))}
+        {d.later.map((w) => <button type="button" key={w} class="later" onClick={() => p.letGo(w)}><strong>{LATER_TEXT[w]}</strong><small>{LATER_NOTE[w]}</small></button>)}
+        {d.mate && <button type="button" class="later" onClick={() => p.letGo(null)}><strong>Leave it to {d.mate}</strong><small>It was coming to them</small></button>}
+      </div>
+    </div>
+  );
+}
+
+function Panel({ p, d, sticks }: { p: Play; d: Decision; sticks: boolean }) {
   const { choice, ways } = d;
   const way = ways.find((w) => w.kind === choice.contact)!;
   const serve = choice.contact === Kind.Serve;
   const hint = p.hint.value;
+  const back = sticks && !serve;
+  useBack(back ? () => p.unpick() : undefined, LAYER.slip);
   // What I can play first, then the ball I can still let go, then what is out of the question. More than five stand in two rows.
   const { shots, blocked: no } = shotsAt(ways);
   const free = shots.length + d.later.length + (d.mate ? 1 : 0);
@@ -175,7 +212,12 @@ function Panel({ p, d }: { p: Play; d: Decision }) {
   const cells = free > 5 ? columns : free + blocked.length;
   return (
     <div class="panel">
-      {!serve && (
+      {back && (
+        <button type="button" class="unpick" aria-label={`${SHOT_TEXT[choice.shot].name}. Back to the list`} onClick={() => p.unpick()}>
+          <Back /><strong>{SHOT_TEXT[choice.shot].name}</strong><small>Other shot</small>
+        </button>
+      )}
+      {!serve && !sticks && (
         <div class="shots" style={{ '--cells': cells }} role="group" aria-label="Shot">
           {shots.map((s) => (
             <button type="button" key={s} aria-pressed={s === choice.shot} onClick={() => p.pickShot(s)}>

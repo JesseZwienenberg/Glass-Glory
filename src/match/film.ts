@@ -195,9 +195,9 @@ export function turn(film: Film | null, r: Rally, seat: number, at: number, x: n
 }
 
 /** Somebody steers a player: see `Rally.steer`. */
-export function steer(film: Film | null, r: Rally, seat: number, at: number, x: number, y: number): void {
+export function steer(film: Film | null, r: Rally, seat: number, at: number, x: number, y: number, pace = 1): void {
   const had = r.hitter;
-  r.steer(seat, at, x, y);
+  r.steer(seat, at, x, y, pace);
   if (!film) return;
   const s = film.strokes.at(-1)!;
   s.turns.push({ seat, body: copyBody(r.bodies[seat]!) });
@@ -220,12 +220,14 @@ export function claim(film: Film | null, r: Rally, seat: number, at: number, fro
 }
 
 /** Sends a player somewhere in the film only: when the engine doesn't care any more, or goes by the way to the ball. */
-export function wander(film: Film, seat: number, now: number, x: number, y: number): void {
+export function wander(film: Film, seat: number, now: number, x: number, y: number, pace = 1): void {
   const s = film.strokes.at(-1)!;
   const at = now - s.at;
   const { vx, vy, ...on } = place(film, seat, now, { x: 0, y: 0, vx: 0, vy: 0 });
   s.turns = s.turns.filter((q) => q.seat !== seat || q.body.since <= at);
-  s.turns.push({ seat, body: { ...on, vx, vy, delay: 0, tx: x, ty: y, since: at, steered: true } });
+  const b: Body = { ...on, vx, vy, delay: 0, tx: x, ty: y, since: at, steered: true, pace };
+  s.turns.push({ seat, body: b });
+  if (film.over && now < film.over.at) runOut(film, s, seat, b);
 }
 
 /** Metres from the glass or the fence at which somebody waits for a ball that comes off it. */
@@ -270,12 +272,17 @@ function chase(film: Film, r: Rally, s: Stroke, seats: readonly number[]): void 
       // Whoever comes across leaves half a court empty.
       [b.tx, b.ty] = [first.across ? first.homeX : cover.x, cover.y];
     }
-    const at = Math.max(b.since, dead + SINKS_IN);
-    const on = bodyAt(b, film.legs[seat]!, at, { x: 0, y: 0, vx: 0, vy: 0 });
-    s.turns.push({ seat, rest: true, body: { ...on, delay: 0, tx: on.x + (on.vx * REST) / 2.5, ty: on.y + (on.vy * REST) / 2.5, since: at } });
+    runOut(film, s, seat, b);
   }
 }
 const cover = { x: 0, y: 0 };
+
+/** Nobody goes on running after a dead ball. */
+function runOut(film: Film, s: Stroke, seat: number, b: Body): void {
+  const at = Math.max(b.since, s.path.dead + SINKS_IN);
+  const on = bodyAt(b, film.legs[seat]!, at, { x: 0, y: 0, vx: 0, vy: 0 });
+  s.turns.push({ seat, rest: true, body: { ...on, delay: 0, tx: on.x + (on.vx * REST) / 2.5, ty: on.y + (on.vy * REST) / 2.5, since: at } });
+}
 
 const surface = (kind: number): Surface => (kind === Ev.Bounce ? 'turf' : kind === Ev.Glass ? 'glass' : kind === Ev.Mesh ? 'mesh' : 'net');
 

@@ -5,9 +5,12 @@ import { clampSpot } from './options.ts';
 
 /**
  * Run in a direction on court for as long as it lasts (`push`), stand still while it is held (`stay`), or run to a place (`to`).
- * `off` when the finger has been lifted.
+ * `off` when the finger has been lifted. `pace` is the share of my speed: a stick that is pushed a little is for a small step.
  */
-export type Steering = { kind: 'push' | 'to'; x: number; y: number } | { kind: 'stay' | 'off' };
+export type Steering = { kind: 'push'; x: number; y: number; pace?: number } | { kind: 'to'; x: number; y: number } | { kind: 'stay' | 'off' };
+
+/** The share of my speed at which I go my own way while nobody touches the stick: it gets to 97 of the 100 balls that a run gets to. */
+export const WALK = 0.55;
 
 /** Metres that a goal has to move, and seconds that have to go by, before it is worth telling. */
 const WORTH = 0.25;
@@ -16,6 +19,9 @@ const PATIENCE = 0.05;
 const BRAKE = 0.12;
 /** Nobody can go on this close to where they may not go, so they go along it. */
 const AGAINST = 0.12;
+
+/** A place to go to, and the share of my speed for it. */
+export type Way = readonly [x: number, y: number, pace: number];
 
 /** The furthest place in this direction, along the edge of my half when I stand against it. */
 export function wayOut(seat: number, me: { x: number; y: number }, x: number, y: number): [number, number] {
@@ -37,7 +43,7 @@ export class Helm {
   private ball = NaN;
   /** Nobody has heard of this wish yet. */
   private fresh = false;
-  private told: { t: number; x: number; y: number } | null = null;
+  private told: { t: number; x: number; y: number; pace: number } | null = null;
   private readonly seat: number;
 
   constructor(seat: number) {
@@ -52,16 +58,39 @@ export class Helm {
     this.fresh = true;
   }
 
+  /** A new point: every point has its own clock, so a ball of the last one can be as old as this one. */
+  begin(): void {
+    this.ball = NaN;
+  }
+
   /** The place I was sent to with a tap, as long as it lasts. */
   get goal(): { x: number; y: number } | null {
     return this.wish?.kind === 'to' && this.told ? this.told : null;
+  }
+
+  /** Nobody touches the stick. */
+  get idle(): boolean {
+    return !this.wish || this.wish.kind === 'off';
+  }
+
+  /**
+   * With a stick on the screen: whoever doesn't touch it walks to `home`, which is asked for once for every ball and every time that the
+   * stick is let go.
+   */
+  stroll(t: number, hit: number, me: Spot, home: () => readonly [number, number]): Way | null {
+    if (!this.idle) return this.next(t, hit, me);
+    if (this.told && hit === this.ball) return null;
+    this.ball = hit;
+    const [x, y] = clampSpot(teamOf(this.seat), ...home());
+    this.told = { t, x, y, pace: WALK };
+    return [x, y, WALK];
   }
 
   /**
    * Where I am sent at this moment, or null when nothing changes. `hit` says which ball is in the air: the next one ends everything
    * but a finger that is still there. `ball` is where I have to be for it, if it is mine: whoever lets go still goes to get that one.
    */
-  next(t: number, hit: number, me: Spot, ball: readonly [number, number] | null = null): [number, number] | null {
+  next(t: number, hit: number, me: Spot, ball: readonly [number, number] | null = null): Way | null {
     if (hit !== this.ball) {
       this.ball = hit;
       this.told = null;
@@ -70,12 +99,13 @@ export class Helm {
     this.fresh = false;
     const { wish, told } = this;
     if (!wish || (told && (wish.kind !== 'push' || t - told.t < PATIENCE))) return null;
+    const pace = wish.kind === 'push' ? (wish.pace ?? 1) : 1;
     const [x, y] = wish.kind === 'off' && ball ? clampSpot(teamOf(this.seat), ball[0], ball[1])
       : wish.kind === 'push' ? wayOut(this.seat, me, wish.x, wish.y)
       : wish.kind === 'to' ? clampSpot(teamOf(this.seat), wish.x, wish.y)
         : clampSpot(teamOf(this.seat), me.x + me.vx * BRAKE, me.y + me.vy * BRAKE);
-    if (told && Math.hypot(x - told.x, y - told.y) < WORTH) return null;
-    this.told = { t, x, y };
-    return [x, y];
+    if (told && pace === told.pace && Math.hypot(x - told.x, y - told.y) < WORTH) return null;
+    this.told = { t, x, y, pace };
+    return [x, y, pace];
   }
 }

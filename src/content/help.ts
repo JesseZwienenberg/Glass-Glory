@@ -6,6 +6,7 @@ import { SHELVES } from '../career/rackets.ts';
 import { ON_COURT } from '../career/signatures.ts';
 import { TRAIT_WORDS } from '../data/rackets.ts';
 import { SHOT_TEXT } from '../data/shots.ts';
+import type { Controls } from '../app/settings.ts';
 import type { Extra } from '../match/lessons.ts';
 import type { Label } from '../match/review.ts';
 import type { Shot } from '../sim/types.ts';
@@ -28,6 +29,8 @@ export interface Entry {
   part?: Part;
   /** The lesson that brings it on screen, in the first match of somebody new. */
   needs?: Extra;
+  /** Only true with these controls. */
+  only?: Controls;
 }
 
 export interface Help {
@@ -62,12 +65,15 @@ export const HELP: Record<Topic, Help> = {
       { part: 'buttons', needs: 'coach', name: 'Your signatures', text: 'Under the shots you read which ones matter for this ball: green helps, red is the price.' },
       { part: 'court', name: 'White line', sign: 'come', text: 'The ball on its way to you. The small yellow circle is where you hit it.' },
       { part: 'court', needs: 'open', name: 'Green floor', sign: 'open', text: 'They arrive late there, as far as you can tell. Your Reading decides how sharp you see it.' },
-      { part: 'court', needs: 'steer', name: 'Orange ring', sign: 'me', text: 'You. The arrow shows where you push, and the orange dot is the place you tapped.' },
+      { part: 'court', needs: 'steer', only: 'touch', name: 'Orange ring', sign: 'me', text: 'You. The arrow shows where you push, and the orange dot is the place you tapped.' },
+      { part: 'court', needs: 'sticks', only: 'sticks', name: 'Orange ring', sign: 'me', text: 'You. The arrow shows where the left joystick sends you.' },
       { part: 'court', needs: 'under', name: 'Yellow circle with a word', sign: 'stand', text: 'Stand there to hit their lob over your head. The ball is there when the outer ring meets the inner one.' },
       { part: 'court', needs: 'them', name: 'Under a name', text: 'What that player is known for, good or bad, as far as you know. Keep the ball away from a "Huge smash".' },
       { part: 'court', needs: 'open', name: 'They expect it', text: 'Opponents remember where you aim. The side you use least surprises them.' },
       { part: 'court', name: 'Wind', text: 'The arrow under the score shows where it blows to, seen from where you stand. Ring and paths already count with it. It turns when you change ends.' },
-      { part: 'buttons', name: 'Struck through', text: 'Not with this ball. The reason stands below it.' },
+      { part: 'buttons', only: 'sticks', name: 'The list', text: 'What you can play from here. Pick one, then drag the target and set power and spin. The bar with its name takes you back.' },
+      { part: 'buttons', only: 'sticks', name: 'Safe', text: 'With this one they don\'t get an easy ball. It is seldom the best one.' },
+      { part: 'buttons', only: 'touch', name: 'Struck through', text: 'Not with this ball. The reason stands below it.' },
       { part: 'buttons', needs: 'later', name: 'Let it bounce', text: 'You let the ball go by and hit it after the bounce or the glass. It gives you more time, and them as well. Or you leave it to your partner.' },
       { part: 'buttons', needs: 'power', name: 'Power', text: 'Harder gives them less time, and you a bigger ring. For a lob it is the height. The small mark is your usual swing.' },
       { part: 'buttons', needs: 'spin', name: 'Spin', text: 'Slice stays low, topspin jumps, side spin turns off the glass to your racket side. More is harder to control, above all on a fast ball.' },
@@ -75,8 +81,16 @@ export const HELP: Record<Topic, Help> = {
       { part: 'buttons', needs: 'angle', name: 'Where you look from', text: 'From behind, behind your head, from above, or through your own eyes. You can change it at any time, also while you run.' },
       { part: 'buttons', needs: 'angle', name: 'A little from the side', text: 'Swipe left or right while time stands still to turn the camera. Tap the button of that view to look straight again.' },
       { part: 'buttons', needs: 'coach', name: 'Coach', text: 'The whistle asks for the best shot. Once in every match.' },
-      { part: 'match', needs: 'steer', name: 'Running', text: 'Put your thumb anywhere and push, or tap a place. Let go and you wait there for the next hit, but a ball that is yours you go and get.' },
-      { part: 'match', needs: 'steer', name: 'Where to run', text: 'The net wins most points, the back gives you time. Whoever still runs when they hit reacts later.' },
+      { part: 'match', needs: 'steer', only: 'touch', name: 'Running', text: 'Put your thumb anywhere and push, or tap a place. Let go and you wait there for the next hit, but a ball that is yours you go and get.' },
+      { part: 'match', needs: 'sticks', only: 'sticks', name: 'Left joystick', text: 'Runs, and with a small push you walk. Leave it alone and you walk by yourself to where you belong, but slowly. Hold it in the middle to stand still.' },
+      { part: 'match', needs: 'sticks', only: 'sticks', name: 'Right joystick', text: 'Looks around, in every view. Let go and the camera follows the ball again. Your thumbs may come down anywhere: left half and right half.' },
+      ...(['steer', 'sticks'] as const).flatMap((needs): Entry[] => {
+        const how = { part: 'match', needs, only: needs === 'steer' ? 'touch' : 'sticks' } as const;
+        return [
+          { ...how, name: 'Where to run', text: 'The net wins most points, the back gives you time. Whoever still runs when they hit reacts later.' },
+          { ...how, name: 'Other controls', text: 'In the settings you choose between two joysticks and a thumb that pushes anywhere, with all shots and sliders at once.' },
+        ];
+      }),
       { part: 'match', name: 'When time stands still', text: 'Only when you can hit the ball, and when you serve. The rest of the rally runs on.' },
       { part: 'match', name: 'Your ball or not', text: 'Your partner plays their own balls, unless you get to one first. Run away from yours, and they try to get it.' },
       { part: 'match', name: 'Showing off', text: 'Whoever has very soft hands sometimes plays one through the legs or behind the back, you too. It is only for show: the ball does what you chose.' },

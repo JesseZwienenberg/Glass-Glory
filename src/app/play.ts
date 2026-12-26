@@ -14,7 +14,7 @@ import { LATER_TEXT, SHOT_TEXT, TRAIT_TEXT } from '../data/shots.ts';
 import { place, riseOf, trace, type Film, type Rise } from '../match/film.ts';
 import { coachLine, describe } from '../match/explain.ts';
 import { Helm } from '../match/helm.ts';
-import { asPlayedNow, clampTarget, plainChoice, plainTarget, powerOf, spinOf, usualSpin, wayFor, waysOf, withPower, withSpin, type Chance, type Way, type When } from '../match/options.ts';
+import { asPlayedNow, clampTarget, plainChoice, plainTarget, powerOf, shotsAt, spinOf, usualSpin, wayFor, waysOf, withPower, withSpin, type Chance, type Way, type When } from '../match/options.ts';
 import { under } from '../match/overhead.ts';
 import { blurFor, dangerOf, lightOf, newField, newLight, remark, startChoice, takenBy, theirReach, traitsOf, type Take } from '../match/read.ts';
 import { ELSEWHERE, STANDS_OUT, STOPS, lessonFor, type Extra, type Lesson as Teaching, type Spot, type Stop } from '../match/lessons.ts';
@@ -26,6 +26,7 @@ import { endingOf, montageOf, stakesOf, type Names } from '../match/story.ts';
 import { toScene } from '../view/space.ts';
 import type { Director, Live, Tag, View } from '../view/director.ts';
 import type { Stand } from '../view/guide.ts';
+import type { Layers } from '../view/overlay.ts';
 import { lab } from './lab.ts';
 import { TEMPOS, buzz, early, firstTime, settings } from './settings.ts';
 import { echoed, rising } from './taps.ts';
@@ -36,6 +37,10 @@ export type Phase = 'wait' | 'montage' | 'stakes' | 'live' | 'tell' | 'shot' | '
 export interface Decision {
   /** What I can do with the ball at this moment. */
   ways: Way[];
+  /** I have picked a shot, so now it is about where and how. Without the two sticks one is always picked already. */
+  picked: boolean;
+  /** The shot that would be ready without the sticks: one that they don't put away, or null when that would say too much. */
+  safe: Shot | null;
   /** When I can still take it if I let it go by now. */
   later: When[];
   /** The name of my partner, if it was their ball. */
@@ -73,6 +78,9 @@ export interface Hooks {
   answered?: (choice: Choice) => void;
 }
 
+/** The lessons that make sense before a shot has been picked. */
+const BEFORE: ReadonlySet<string> = new Set(['shot', 'later', 'lob', 'high', 'mate', 'them', 'wind', 'angle', 'coach', 'turn']);
+
 const foes = [newField(), newField()] as const;
 const theirLight = newLight();
 const TICK = 0.22;
@@ -82,6 +90,11 @@ const UNSEEN = 0.03;
 const SHOWN = 0.35;
 /** Far from the court, for what is not drawn yet. */
 const AWAY = { x: 0, y: -99 };
+/** Nothing to aim yet. */
+const BLANK: Layers = {
+  ellipse: null, box: { x0: -5, x1: 5, y0: 0, y1: 10 }, focus: 'aim', ours: null, foes: null, from: AWAY, me: AWAY, goal: AWAY,
+  path: null, landed: 0, incoming: null, come: [0, 0], contact: null, danger: null,
+};
 const lower = (s: string): string => s[0]!.toLowerCase() + s.slice(1);
 
 /** Something to know, above the button. */
@@ -153,6 +166,10 @@ export class Play {
   private stand: Stand | null = null;
   /** What there is to tell about it, and the film time for that. */
   private news: { id: Stop; at: number } | null = null;
+  /** What there was to say at first about this ball. */
+  private first: Hint | null = null;
+  /** Told as soon as a shot has been picked. */
+  private held: Hint | null = null;
   /** What the coach said about this ball. */
   private advice: Weighed | null = null;
   /** The first few times, the open floor also says so in words. */
@@ -316,6 +333,7 @@ export class Play {
 
   private keyPoint(): void {
     this.session.begin();
+    this.helm.begin();
     this.lead.value = !settings.value.seen.includes('yours');
     this.director.target = null;
     this.hooks.changed();
@@ -337,6 +355,11 @@ export class Play {
     this.phase.value = 'live';
     this.director.roll(film, { ...(from === undefined ? {} : { from }), live: this.clock, speed: this.quiz ? 1 : TEMPOS[settings.value.tempo].speed, drama: true, linger: 1.9 });
     this.look();
+  }
+
+  /** Two sticks and first a list, or the whole court for my thumb and everything at once. */
+  private get twoSticks(): boolean {
+    return settings.peek().controls === 'sticks';
   }
 
   // --- While it runs -----------------------------------------------------------------------------
@@ -366,7 +389,9 @@ export class Play {
   private drive(t: number): void {
     const s = this.session;
     if (s.free && t >= s.since) {
-      const to = this.helm.next(t, s.since, place(s.film!, s.me, t, spot), this.helm.wish?.kind === 'off' ? s.place(t) : null);
+      const here = place(s.film!, s.me, t, spot);
+      const to = this.twoSticks ? this.helm.stroll(t, s.since, here, () => s.place(t) ?? s.home)
+        : this.helm.next(t, s.since, here, this.helm.wish?.kind === 'off' ? s.place(t) : null);
       if (to) {
         s.steer(t, ...to);
         this.look();
@@ -394,7 +419,7 @@ export class Play {
       this.seen = s.since;
       this.hooks.changed();
       this.news = null;
-      const id = this.stand ? 'under' : s.free && taker >= 0 && teamOf(taker) !== teamOf(s.me) ? 'steer' : null;
+      const id = this.stand ? 'under' : s.free && taker >= 0 && teamOf(taker) !== teamOf(s.me) ? (this.twoSticks ? 'sticks' : 'steer') : null;
       if (id && !this.practice && !settings.value.seen.includes(id) && (!this.guided || STOPS[id].after.every((x) => settings.value.seen.includes(x)))) this.news = { id, at: s.since + SHOWN };
       this.ease();
     }
@@ -521,11 +546,20 @@ export class Play {
       this.director.marks = null;
       this.power.value = powerOf(choice);
       this.spin.value = spinOf(choice);
-      this.decision.value = { ways, later: [], mate: s.claimed ? this.names.names[s.mate]! : null, choice, chance: 0, fenced: false, speed: 0, height: 0, up: { at: 'bounce', z: 0 }, foresee: null, signs: [], advice: this.advice };
+      this.decision.value = { ways, picked: false, safe: this.quiz || mine || start !== startChoice ? null : choice.shot, later: [], mate: s.claimed ? this.names.names[s.mate]! : null, choice, chance: 0, fenced: false, speed: 0, height: 0, up: { at: 'bounce', z: 0 }, foresee: null, signs: [], advice: this.advice };
       this.phase.value = 'shot';
       this.telling = null;
-      this.hint.value = hint ?? (this.practice && !this.quiz ? null : this.teach(ways, choice, rest.length > 0));
-      if (this.shows('later')) this.decision.value = { ...this.decision.peek()!, later: rest.map((c) => c.when) };
+      const lesson = this.practice && !this.quiz ? null : this.teach(ways, choice, rest.length > 0);
+      const later = this.shows('later') ? rest.map((c) => c.when) : [];
+      const only = shotsAt(ways).shots.length + later.length + (s.claimed ? 1 : 0) < 2;
+      // The very first ball is about aiming, and a second try starts from the better shot.
+      const picked = !this.twoSticks || serve || only || mine !== null || this.telling === 'aim';
+      this.held = null;
+      this.hint.value = hint ?? lesson;
+      // What is about aiming can wait until there is something to aim.
+      if (!picked && !hint && !BEFORE.has(this.telling ?? '')) [this.held, this.hint.value] = [lesson, null];
+      this.first = this.hint.peek();
+      this.decision.value = { ...this.decision.peek()!, picked, later };
     });
     // After the lesson, because that may be the one that brings the light.
     this.name(this.shows('open'));
@@ -569,7 +603,7 @@ export class Play {
     const take = takenBy(r, choice, p.flight);
     const danger = this.shows('danger') ? dangerOf(take) : '';
     const { lessonNow } = this;
-    if (lessonNow?.id === 'danger') this.hint.value = { title: lessonNow.title, text: danger ? this.fill(lessonNow.text, take!.seat) : lessonNow.tried! };
+    if (lessonNow?.id === 'danger' && d.picked) this.hint.value = { title: lessonNow.title, text: danger ? this.fill(lessonNow.text, take!.seat) : lessonNow.tried! };
     const serve = choice.shot === 'serve';
     const dir = facing(teamOf(s.me));
     const side = Math.sign(choice.tx);
@@ -582,7 +616,9 @@ export class Play {
     }
     this.asked = asked;
     const start = r.contacts[choice.contact]!;
-    this.director.layers({
+    this.director.layers(!d.picked ? {
+      ...BLANK, incoming, come: [freeze, contact], beyond: this.seesGlass() ? (incoming?.dead ?? null) : null, contact: start,
+    } : {
       ellipse: p.ellipse,
       box: serve ? { x0: Math.min(0, side * 5), x1: Math.max(0, side * 5), y0: 0, y1: SERVICE_LINE * dir } : { x0: -5, x1: 5, y0: 0, y1: 10 },
       fence: serve ? fenceEdge(r, choice) : null,
@@ -621,6 +657,10 @@ export class Play {
   }
 
   private showTags(ch: Choice, { chanceIn, net, fence }: ShotPreview, size: number, take: Take | null, danger: string): void {
+    if (!this.decision.peek()!.picked) {
+      this.director.setTags(this.playerTags());
+      return;
+    }
     const tags = this.playerTags(take, danger);
     // What the circle on the floor cannot show gets a number of its own.
     const why = [['fence', fence], ['net', net]] as const;
@@ -642,10 +682,26 @@ export class Play {
   }
 
   pickShot(shot: Shot): void {
-    const { ways, choice } = this.decision.peek()!;
-    this.pick(wayFor(ways, shot, choice.contact).kind, shot);
-    // Whatever was being explained: now I want to know about this shot.
-    if (this.telling) this.hint.value = { title: SHOT_TEXT[shot].name, text: shotLine(shot) };
+    const d = this.decision.peek()!;
+    const { ways, choice, picked } = d;
+    batch(() => {
+      if (!picked) this.decision.value = { ...d, picked: true };
+      this.pick(wayFor(ways, shot, choice.contact).kind, shot);
+      // Whatever was being explained: now I want to know about this shot. Unless it waited for me to pick one.
+      if (this.held) [this.hint.value, this.held] = [this.hint.peek() ?? this.held, null];
+      else if (this.telling) this.hint.value = { title: SHOT_TEXT[shot].name, text: shotLine(shot) };
+    });
+  }
+
+  /** Back to the list. */
+  unpick(): void {
+    const d = this.decision.peek();
+    if (!d?.picked) return;
+    batch(() => {
+      this.decision.value = { ...d, picked: false };
+      this.hint.value = this.first;
+      this.consider(d.choice);
+    });
   }
 
   private pick(contact: ContactKind, shot: Shot): void {
@@ -708,7 +764,7 @@ export class Play {
 
   /** What was being explained has been read. */
   private learned(): void {
-    if (this.telling) firstTime(this.telling);
+    if (this.telling && !this.held) firstTime(this.telling);
     this.ease();
   }
 

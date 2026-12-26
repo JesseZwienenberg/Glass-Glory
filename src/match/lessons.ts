@@ -16,10 +16,11 @@ export type Spot = 'shots' | 'later' | 'power' | 'spin' | 'views' | 'coach';
 export type Extra = 'danger' | 'power' | 'spin' | 'open' | 'them' | 'angle' | 'coach' | 'later' | Stop;
 
 /** What is told while the ball is in the air, once: time stands still for it. `after` is what somebody new has to know first. */
-export type Stop = 'steer' | 'under';
+export type Stop = 'steer' | 'sticks' | 'under';
 export const STOPS: Record<Stop, { title: string; text: string; after: readonly string[] }> = {
   steer: { title: 'Now you run', text: 'Put your thumb anywhere and push, and you run that way. Or tap a place. Do nothing, and you find your own way.', after: ['aim'] },
-  under: { title: 'A lob', text: 'Stand in the yellow circle for an overhead: push your thumb that way, or do nothing. The ball is there when the rings meet.', after: ['aim'] },
+  sticks: { title: 'Two joysticks', text: 'Left to run, right to look around. Leave the left one alone and you walk by yourself, but slowly.', after: ['aim'] },
+  under: { title: 'A lob', text: 'Stand in the yellow circle for an overhead: push that way, or do nothing. The ball is there when the rings meet.', after: ['aim'] },
 };
 
 export interface Lesson {
