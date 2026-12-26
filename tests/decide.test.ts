@@ -8,7 +8,7 @@ import { decide } from '../src/sim/policy.ts';
 import { sideOf } from '../src/sim/context.ts';
 import { Rally, newChoice } from '../src/sim/rally.ts';
 import { Contact, KINDS, findContacts } from '../src/sim/contact.ts';
-import { GRID_X, GRID_Y, SHARP, blurOf, coverage, dangerOf, foresee, gridDepth, gridX, lightOf, newField, newLight, openOptions, takenBy, theirReach } from '../src/match/read.ts';
+import { GRID_X, GRID_Y, SHARP, blurOf, coverage, dangerOf, foresee, gridDepth, gridX, lightOf, newField, newLight, openOptions, remark, takenBy, theirReach } from '../src/match/read.ts';
 import { QUICK_REVIEW, accuracy, compare, judge, labelFor, luckOf, mySteps } from '../src/match/review.ts';
 import { explain } from '../src/match/explain.ts';
 import { asSeen } from '../src/match/review.ts';
@@ -141,6 +141,12 @@ describe('the decision screen', () => {
     expect(foresee(r, c)).toBe('expected');
     expect(foresee(r, away)).toBe('surprise');
     expect(foresee(r, { ...c, shot: 'serve' })).toBeNull();
+    // Only worth saying when it makes a hard ball easier for them.
+    const take = { seat: 2, comfort: 0.4, contact: r.contacts[c.contact]! };
+    expect(remark(r, c, take)).toBe('expected');
+    expect(remark(r, c, { ...take, comfort: 0.8 })).toBeNull();
+    expect(remark(r, c, null)).toBeNull();
+    expect(remark(r, away, { ...take, comfort: 0.8 })).toBe('surprise');
     // It costs me open floor on that side.
     const lit = (from: number, to: number): number => {
       const [a, b] = theirReach(r, c, [newField(), newField()]);
