@@ -87,7 +87,7 @@ export function previewShot(r: Rally, ch: Choice, out: Flight = new Flight()): S
   const ph = r.ctx.physics;
   perfectFlight(r, ch, out);
   const time = plan(r, ch, nominal);
-  spreadOf(spreadFactor(stroke, r.contacts[ch.contact]!, strainOf(r, seat, ch.tx)), spread, stroke.dip);
+  spreadOf(spreadFactor(stroke, r.contacts[ch.contact]!, strainOf(r, seat, ch.tx)), spread, stroke);
   const serveBox = serveBoxOf(r, ch);
 
   let good = 0;

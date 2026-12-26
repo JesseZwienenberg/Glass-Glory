@@ -217,7 +217,7 @@ function foresee(r: Rally, team: number, t: number): void {
 
 /** Fills `arc` for a stroke, chance to land in included. */
 function weighArc(c: Contact, s: Stroke, tx: number, ty: number, strain: number): void {
-  spreadOf(spreadFactor(s, c, strain), spread, s.dip);
+  spreadOf(spreadFactor(s, c, strain), spread, s);
   estimateIn(c, tx, ty, flightTime(c, s, tx, ty), spread, s.top * s.spin);
 }
 

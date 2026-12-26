@@ -391,7 +391,7 @@ export class Rally {
     strokeOf(seat.skills, ch, stroke);
     const time = flightTime(c, stroke, ch.tx, ch.ty);
     solveLaunch(ctx.physics, stroke, c, time, ch.tx, ch.ty, launch);
-    spreadOf(spreadFactor(stroke, c, strainOf(this, seat, ch.tx)), spread, stroke.dip);
+    spreadOf(spreadFactor(stroke, c, strainOf(this, seat, ch.tx)), spread, stroke);
     perturb(launch, spread, rng.gauss(), rng.gauss(), rng.gauss(), rng.gauss());
 
     // 3. The flight.

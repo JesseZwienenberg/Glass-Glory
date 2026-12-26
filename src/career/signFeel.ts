@@ -76,7 +76,7 @@ function flown(p: SimPlayer, shot: Hit, ball: Ball, to: readonly [number, number
   const stroke = hit(s, shot);
   const l = {} as Launch;
   solveLaunch(physics, stroke, c, flightTime(c, stroke, to[0], to[1]), to[0], to[1], l);
-  if (luck) perturb(l, spreadOf(spreadFactor(stroke, c, s.strain), { speed: 0, lift: 0, aim: 0, spin: 0, dip: 0 }, stroke.dip), luck.gauss(), luck.gauss(), luck.gauss(), luck.gauss());
+  if (luck) perturb(l, spreadOf(spreadFactor(stroke, c, s.strain), { speed: 0, lift: 0, aim: 0, spin: 0, dip: 0 }, stroke), luck.gauss(), luck.gauss(), luck.gauss(), luck.gauss());
   return simulate(new Flight(), physics, 0, l, new Rng(1));
 }
 /** Centimetres above the floor that the ball still reaches: after the bounce, or after the glass. */

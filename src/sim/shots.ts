@@ -174,10 +174,12 @@ function take({ pace, margin, spread }: RiskSpec): { pace: number; margin: numbe
 
 /** Backspin of a volley with all the slice there is, in rad/s. */
 const FULL_SLICE = 200;
+/** A volley is a short cut under the ball, so its spin varies less than that of a full swing. */
+const STEADY = 0.4;
 /** What a volley gets when nobody thinks about it. */
 export const USUAL_SLICE = 0.25;
 /** What slice does to the spread: a little by itself, and a lot when the ball comes in hard. Both are 1 at `USUAL_SLICE`. */
-const sliceCost = (slice: number): number => 0.9625 + 0.15 * slice;
+const sliceCost = (slice: number): number => 0.99 + 0.04 * slice;
 const sliceAbsorb = (slice: number): number => 0.5 + 2 * slice;
 
 /** One stroke in the hands of one player, before the ball itself makes it harder. */
@@ -197,9 +199,11 @@ export interface Stroke {
   read: number;
   recovery: number;
   dip: number;
+  /** How much the spin varies from one try to the next, compared with a full swing. */
+  wobble: number;
 }
 
-export const newStroke = (): Stroke => ({ spec: SHOT_SPECS.ground, pace: 0, margin: 0, apex: 0, spread: 1, absorb: 1, top: 0, side: 0, spin: 1, read: 1, recovery: 0, dip: 0 });
+export const newStroke = (): Stroke => ({ spec: SHOT_SPECS.ground, pace: 0, margin: 0, apex: 0, spread: 1, absorb: 1, top: 0, side: 0, spin: 1, read: 1, recovery: 0, dip: 0, wobble: 1 });
 
 /** What this swing becomes in these hands. */
 export function strokeOf(k: Skills, ch: Swing, out: Stroke = newStroke()): Stroke {
@@ -221,6 +225,7 @@ export function plainStroke(k: Skills, spec: ShotSpec, swing: RiskSpec, out: Str
   out.read = k.read[id]!;
   out.recovery = k.recovery[id]!;
   out.dip = k.dip[id]!;
+  out.wobble = 1;
   return out;
 }
 
@@ -244,6 +249,7 @@ function punchOf(skills: Skills, power: number, slice: number, out: Stroke): Str
   out.read = of(skills.read);
   out.recovery = of(skills.recovery);
   out.dip = of(skills.dip);
+  out.wobble = STEADY;
   return out;
 }
 
@@ -431,16 +437,17 @@ export interface Spread {
 /** Overall size of the error for a stroke, before it is split over speed, height and direction. */
 export const spreadFactor = (s: Stroke, c: Contact, strain: number): number => s.spread * troubleFor(c, s) * strain;
 
-export function spreadOf(factor: number, out: Spread, dip = 0): Spread {
+export function spreadOf(factor: number, out: Spread, s: Pick<Stroke, 'dip' | 'wobble'> = PLAINLY): Spread {
   // Past a certain point a worse ball leads to a worse swing, not to a random one.
   const f = factor < 2.6 ? factor : 2.6 + (factor - 2.6) * 0.4;
   out.speed = SPEED_SIGMA * f;
   out.lift = LIFT_SIGMA * f;
   out.aim = AIM_SIGMA * f;
-  out.spin = SPIN_SIGMA * f;
-  out.dip = dip;
+  out.spin = SPIN_SIGMA * f * s.wobble;
+  out.dip = s.dip;
   return out;
 }
+const PLAINLY = { dip: 0, wobble: 1 };
 
 /** Speed over the ground this player gives the shot, in m/s. */
 export function paceOf({ spec, pace }: Stroke, c: Contact): number {
