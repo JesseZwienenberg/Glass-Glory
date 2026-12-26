@@ -13,9 +13,9 @@
    - dragging that same shot onto the green light is not enough either (`lightIsEnough`), with a steady or an unsteady thumb;
    - it forgives: a step to the side or a little more power is still right.
 3. An invented crowd of 32 gives it a difficulty: right counts fully, close for half, and the right shot or the right spot for a little. They play the shot that comes to mind, aimed roughly at the light on the floor. What most of them get wrong becomes the tempting ball in the explanation.
-4. The tool picks a mix, so no shot is the answer too often and the explanations differ (`why`), and puts days that feel alike far apart.
+4. The tool picks a mix, so no shot is the answer too often and the explanations differ (`why`), and puts the days in an order by lot, with two days between puzzles with the same shot: anything neater becomes a rhythm that gives the shot away. Balls from the bounce or the glass are looked for on purpose (`FROM_THE_BACK`): there two or three balls are usually about as good, so a clear answer is rare.
 
-**After a change to the engine** the invented points run differently, so the stored answers mean nothing. Every puzzle holds a fingerprint of its position. `tests/puzzles/set.test.ts` fails when they no longer match: run `npm run puzzles` again. `npm run puzzles -- --check` tells how many still hold, `-- --count=60` makes a small set in about twenty minutes, and `-- --hits=file` can be stopped and goes on later.
+**After a change to the engine** the invented points run differently, so the stored answers mean nothing. Every puzzle holds a fingerprint of its position. `tests/puzzles/set.test.ts` fails when they no longer match: run `npm run puzzles` again. `npm run puzzles -- --check` tells how many still hold, `-- --count=60` makes a small set in about half an hour, and `-- --hits=file` can be stopped and goes on later.
 
 ## On the phone
 

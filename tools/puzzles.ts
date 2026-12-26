@@ -17,10 +17,16 @@ import { flawOf, type Flaw } from '../src/match/explain.ts';
 import { withSpot } from '../src/match/options.ts';
 import type { Choice } from '../src/sim/rally.ts';
 import { hash } from '../src/sim/rng.ts';
+import { Kind, type ContactKind } from '../src/sim/contact.ts';
 import type { Puzzle } from '../src/puzzles/types.ts';
 import { parallel, serve } from './pool.ts';
 
-type Job = { kind: 'search'; seed: number } | { kind: 'check'; puzzle: Puzzle };
+type Job = { kind: 'search'; seed: number; back: boolean } | { kind: 'check'; puzzle: Puzzle };
+const HIGH: readonly ContactKind[] = [Kind.Overhead, Kind.High];
+const LOW: readonly ContactKind[] = [Kind.Ground, Kind.Glass];
+/** Share of the candidates that has to be played from the bounce or the glass. More takes hours: from there many balls are about as good. */
+const FROM_THE_BACK = 0.07;
+
 interface Hit extends Found {
   seed: number;
   at: number;
@@ -30,16 +36,18 @@ interface Hit extends Found {
 }
 type Checked = 'fine' | 'moved' | 'unclear';
 
-function search(seed: number): Hit[] {
+/** `back` only looks for balls to play from the bounce or the glass, and skips what I can smash. */
+function search(seed: number, back: boolean): Hit[] {
   const p = pointOf(seed);
   const { steps } = p.log;
   const mine = steps.flatMap((s, i) => (s.hitter === p.me && s.choice.shot !== 'serve' ? [i] : []));
   // One moment of a point is enough: the others look a lot like it.
   for (const at of mine.slice(0, 3)) {
     const position = { ...p, at, log: { ...p.log, steps: steps.slice(0, at) } };
-    const found = study(position);
-    if (!found) continue;
     const r = rallyAt(position);
+    if (back && (HIGH.some((k) => r.contacts[k]!.ok) || !LOW.some((k) => r.contacts[k]!.ok))) continue;
+    const found = study(position);
+    if (!found || (back && !LOW.includes(found.best.contact))) continue;
     const { a, b, gain } = compare(r, found.best, found.tempting, hash(seed, 6), 400);
     const why = flawOf(b, a, gain, { me: p.me, names: ['', '', '', ''] })?.kind ?? 'rest';
     return [{ ...found, seed, at, print: printOf(r), why }];
@@ -74,15 +82,18 @@ async function main(): Promise<void> {
 
   const count = Number(arg('count') ?? 365);
   // Some are left over, so there is something to choose from.
-  const wanted = Math.ceil(count * 1.6);
+  const wanted = Math.ceil(count * 1.25);
   const kept = arg('hits');
   const hits: Hit[] = kept && existsSync(kept) ? (JSON.parse(readFileSync(kept, 'utf8')) as Hit[]) : [];
   let looked = hits.at(-1)?.seed ?? 0;
+  // At the net one ball is often clearly the best, from the back hardly ever. Without help a year would be all smashes.
+  const fromTheBack = (): number => hits.filter((h) => LOW.includes(h.best.contact)).length;
   while (hits.length < wanted) {
-    const jobs = Array.from({ length: 48 }, (): Job => ({ kind: 'search', seed: ++looked }));
+    const back = fromTheBack() < hits.length * FROM_THE_BACK;
+    const jobs = Array.from({ length: back ? 192 : 48 }, (): Job => ({ kind: 'search', seed: ++looked, back }));
     hits.push(...(await parallel<Job, Hit[]>(file, jobs)).flat());
     if (kept) writeFileSync(kept, JSON.stringify(hits));
-    console.log(`${hits.length} of ${wanted} after ${looked} points, ${minutes()}`);
+    console.log(`${hits.length} of ${wanted}, ${fromTheBack()} from the back, after ${looked} points, ${minutes()}`);
   }
   const set = order(pick(hits, count));
   writeFileSync(new URL('../src/puzzles/set.ts', import.meta.url), print(set));
@@ -112,16 +123,15 @@ function pick(hits: Hit[], count: number): Hit[] {
   return out;
 }
 
-/** The order of the days: something else than the last few days, whenever that is possible. */
+/** The order of the days: by lot, so no rhythm gives the shot away, but not the same shot twice within three days. */
 function order(set: Hit[]): Hit[] {
-  const left = [...set].sort((a, b) => hash(a.seed, 1) - hash(b.seed, 1));
+  const left = [...set];
   const out: Hit[] = [];
   while (left.length) {
-    const recent = out.slice(-6);
-    const alike = (h: Hit): number => recent.reduce((s, r, i) => s + (i + 1) * ((r.best.shot === h.best.shot ? 2 : 0) + (kindOf(r) === kindOf(h) ? 1 : 0) + (r.best.contact === h.best.contact ? 0.5 : 0)), 0);
-    // A kind that is still common has to go first, or the year ends with nothing else.
-    const common = (h: Hit): number => left.filter((x) => x.best.shot === h.best.shot).length / left.length;
-    const next = left.reduce((a, h) => (alike(h) - 14 * common(h) < alike(a) - 14 * common(a) ? h : a));
+    const other = (days: number) => (h: Hit): boolean => out.slice(-days).every((r) => r.best.shot !== h.best.shot);
+    const lot = (h: Hit): number => hash(h.seed, out.length) >>> 0;
+    left.sort((a, b) => lot(a) - lot(b));
+    const next = left.find(other(2)) ?? left.find(other(1)) ?? left[0]!;
     left.splice(left.indexOf(next), 1);
     out.push(next);
   }
@@ -169,4 +179,4 @@ function report(set: Hit[], found: number, looked: number): void {
   console.log(`Chance with the answer (10% / 50% / 90%): ${middle((h) => h.value)}. Ahead by ${middle((h) => h.gap)}. The crowd scores ${middle((h) => h.found)}. Rating ${middle(rater(set))}.`);
 }
 
-if (!serve((j: Job) => (j.kind === 'search' ? search(j.seed) : check(j.puzzle)))) await main();
+if (!serve((j: Job) => (j.kind === 'search' ? search(j.seed, j.back) : check(j.puzzle)))) await main();
