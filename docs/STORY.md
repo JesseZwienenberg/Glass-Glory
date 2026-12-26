@@ -80,5 +80,6 @@ Put it in the file of its subject in `src/content/events/`. The types in `src/st
 | What | Where |
 | --- | --- |
 | How often something happens | `CHANCE`, `QUIET`, `REST` in `src/story/events.ts` |
+| What a lesson teaches you, next to a week of training | `LESSON` in `src/story/words.ts` |
 | How fast somebody grows | `pace` and `lead` in `src/content/rivals.ts` |
 | How hard The Mirror is | `shape` and `talent` there, and `SECOND_GAP` in `src/story/mirror.ts` |
