@@ -3,7 +3,7 @@
  * ball off, and what I know about the other pair. Everything asks the engine's own functions.
  */
 import { Contact, KINDS, Kind, findContacts } from '../sim/contact.ts';
-import type { PointContext } from '../sim/context.ts';
+import type { PointContext, Seat } from '../sim/context.ts';
 import { HALF_LENGTH, HALF_WIDTH, facing, partnerOf, teamOf, type Team } from '../sim/court.ts';
 import type { Body } from '../sim/movement.ts';
 import { Flight, simulate, type Launch } from '../sim/physics.ts';
@@ -156,6 +156,8 @@ export function remark(r: Rally, ch: Choice, take: Take | null): 'expected' | 's
  * some of them away.
  */
 export const blurOf = (anticipation: number): number => clamp(4.2 - 0.04 * anticipation, 0.8, 3);
+/** The same for somebody on court, who may have an eye for it. */
+export const blurFor = ({ player, flair }: Seat): number => Math.max(SHARP, blurOf(player.attributes.anticipation) * (flair ? flair.blur : 1));
 /** My own half, where I only have to look around me, and the analysis afterwards. */
 export const SHARP = 0.8;
 

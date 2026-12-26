@@ -14,8 +14,9 @@ import { SHOT_TEXT, TRAIT_TEXT } from '../data/shots.ts';
 import { trace, type Film } from '../match/film.ts';
 import { coachLine, describe } from '../match/explain.ts';
 import { clampSpot, clampTarget, plainChoice, plainTarget, powerOf, usualSpot, waysOf, withPower, withSpot, type Way } from '../match/options.ts';
-import { SHARP, blurOf, coverage, dangerOf, lightOf, newField, newLight, remark, takenBy, theirReach, traitsOf, type Take } from '../match/read.ts';
+import { SHARP, blurFor, coverage, dangerOf, lightOf, newField, newLight, remark, takenBy, theirReach, traitsOf, type Take } from '../match/read.ts';
 import { ELSEWHERE, STANDS_OUT, lessonFor, type Extra, type Lesson as Teaching, type Spot } from '../match/lessons.ts';
+import { signsAtWork, type AtWork } from '../match/signs.ts';
 import { asSeen, type Weighed } from '../match/review.ts';
 import type { QuickPoint, Session } from '../match/session.ts';
 import { endingOf, montageOf, stakesOf, type Names } from '../match/story.ts';
@@ -35,6 +36,8 @@ export interface Decision {
   height: number;
   /** Are they waiting for a ball on that side? */
   foresee: 'expected' | 'surprise' | null;
+  /** My signatures that matter for this ball. */
+  signs: AtWork[];
   /** The coach's answer, once it has been asked. */
   advice: Weighed | null;
 }
@@ -384,7 +387,7 @@ export class Play {
     const ways = waysOf(r);
     batch(() => {
       this.power.value = powerOf(choice);
-      this.decision.value = { ways, choice, chance: 0, speed: 0, height: 0, foresee: null, advice: null };
+      this.decision.value = { ways, choice, chance: 0, speed: 0, height: 0, foresee: null, signs: [], advice: null };
       this.phase.value = 'shot';
       this.hint.value = lesson
         ? { text: `${lesson.fine ? 'What you played' : 'The better choice'}: ${lower(describe(choice, teamOf(s.me), this.names))}. Play it, or try your own.` }
@@ -446,8 +449,7 @@ export class Play {
     const asked = [s.save.keys.length, r.shots, choice.contact, choice.shot, powerOf(choice)].join();
     if (!serve && asked !== this.asked) {
       theirReach(r, choice, foes);
-      const { anticipation } = r.ctx.seats[s.me]!.player.attributes;
-      lightOf(foes[0], foes[1], blurOf(anticipation), dir, theirLight);
+      lightOf(foes[0], foes[1], blurFor(r.ctx.seats[s.me]!), dir, theirLight);
     }
     this.asked = asked;
     if (standing) lightOf(ours[0], ours[1], SHARP, -dir, ourLight);
@@ -457,15 +459,18 @@ export class Play {
       box: serve ? { x0: Math.min(0, side * 5), x1: Math.max(0, side * 5), y0: 0, y1: SERVICE_LINE * dir } : { x0: -5, x1: 5, y0: 0, y1: 10 },
       focus: standing ? 'stand' : 'aim', ours: standing ? ourLight.field : null, foes: serve || !light ? null : theirLight.field,
       from: run ? start : AWAY, me: run ? me : AWAY, goal: run ? { x: choice.px, y: choice.py } : AWAY,
-      path, landed: p.time, incoming, come: [freeze, contact],
+      path, landed: p.time, incoming, come: [freeze, contact], beyond: this.seesGlass() ? (incoming?.dead ?? null) : null,
       contact: start,
       danger: danger ? take!.contact : null,
     });
     const { flight } = p;
-    this.decision.value = { ...d, choice, chance: p.chanceIn, speed: p.speed, height: Math.max(...flight.z.subarray(0, flight.n)), foresee: light ? remark(r, choice, take) : null };
+    this.decision.value = { ...d, choice, chance: p.chanceIn, speed: p.speed, height: Math.max(...flight.z.subarray(0, flight.n)), foresee: light ? remark(r, choice, take) : null, signs: signsAtWork(r, choice) };
     this.showTags(choice, p.chanceIn, Math.max(p.ellipse.short, p.ellipse.long) * 1.6, take, danger);
   }
   private asked = '';
+
+  /** Whether I see where the ball goes after the glass, also when I don't let it. */
+  private readonly seesGlass = (): boolean => this.session.rally!.ctx.seats[this.session.me]!.flair?.path ?? false;
 
   /** The ball that is on its way to me: its path, where it is now, and when I play it. */
   private arriving(kind: ContactKind): { incoming: Film['strokes'][number]['path'] | null; freeze: number; contact: number } {

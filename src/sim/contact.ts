@@ -1,7 +1,7 @@
 import { HALF_LENGTH, HALF_WIDTH, facing } from './court.ts';
-import type { Body, Legs } from './movement.ts';
-import { timeToReach } from './movement.ts';
+import { STRETCH, timeToReach, type Body, type Legs } from './movement.ts';
 import type { Flight } from './physics.ts';
+import type { Flair } from './signature.ts';
 
 /** The moments at which a player can take a ball. */
 export const Kind = {
@@ -25,8 +25,7 @@ export const OVERHEAD_FROM = 2.05;
 /** The highest and lowest ball a racket gets to. */
 export const MAX_HEIGHT = 3;
 const MIN_HEIGHT = 0.1;
-/** Distance from body to ball at full stretch, and where a player likes to have it. */
-export const STRETCH = 1.45;
+/** Where a player likes to have the ball. */
 const COMFORT_REACH = 0.7;
 
 export class Contact {
@@ -58,6 +57,8 @@ export class Contact {
   room = 1;
   /** 1 is no time to swing at all, 0 is all the time in the world. */
   rush = 0;
+  /** The signatures of whoever plays this ball; filled in by `gauge`. */
+  flair: Flair | null = null;
 
   copy(o: Contact): void {
     this.ok = o.ok;
@@ -81,6 +82,7 @@ export class Contact {
     this.paceTrouble = o.paceTrouble;
     this.room = o.room;
     this.rush = o.rush;
+    this.flair = o.flair;
   }
 
   get speed(): number {
@@ -168,7 +170,7 @@ export function findContacts(
             ? Kind.Ground
             : Kind.Glass;
     const x = f.x[i]!;
-    const slack = f.t[i]! - timeToReach(body, legs, x, y, STRETCH) - hold;
+    const slack = f.t[i]! - timeToReach(body, legs, x, y, legs.stretch) - hold;
     if (slack <= 0) continue;
     let score = spare(kind, slack) * heightScore(kind, z);
     if (stage > 0) score *= roomScore(x, y) * (1 - 0.45 * halfVolleyOf(f.t[i]! - f.bounceT));

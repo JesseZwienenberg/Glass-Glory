@@ -20,6 +20,7 @@ import { Next } from '../icons.tsx';
 import { MemberSlip, Scouted } from './people.tsx';
 import { Hint, Meter, Page, Slip, Top } from './parts.tsx';
 import { RacketPick } from './Rackets.tsx';
+import { SignPick } from './Signatures.tsx';
 import { Chance, Coverage, Tactics, planName } from './tactics.tsx';
 import { chemistryWords, pairNames, noteWords, rated, shortIn, whenWords } from './words.ts';
 
@@ -83,6 +84,7 @@ export function LineUp({ c }: { c: Career }) {
               {SIDES.map((s) => <Slot key={s} m={memberOf(day.us, idAt(p, s))} side={s} picked={picked} blocked={blocked(idAt(p, s))} asks={asks.has(idAt(p, s))} name={nameOf(idAt(p, s))} tap={tap} />)}
             </div>
             {i === mine && <RacketPick c={c} evening={day.conditions} chance={estimates.value[keyFor(day, l, i)]} />}
+            {i === mine && <SignPick c={c} />}
           </section>
         );
       })}

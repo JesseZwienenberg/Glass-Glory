@@ -121,6 +121,7 @@ export function RatingCard({ mine }: { mine: OwnResult }) {
       <p class="big"><span>{rated(story.before)}</span><i aria-label="becomes">→</i><strong class={good === null ? '' : good ? 'good' : 'bad'}>{rated(story.after)}</strong><small class={good === null ? '' : good ? 'good' : 'bad'}>{text}</small></p>
       <p class="note">{story.lines.join(' ')}</p>
       {levels.map((l) => <p class="reached" key={l}>Level {l} reached</p>)}
+      {levels.length > 0 && <p class="note">A new level is a new signature. You choose it next.</p>}
       {levels.some((l) => Object.values(SHELVES).some((s) => s.level === l)) && <p class="note">The club shop has better rackets for you now.</p>}
       <p class="note">{mine.record.won ? VOUCHERS.match + VOUCHERS.won : VOUCHERS.match} {mine.record.won ? 'vouchers' : 'voucher'} for the club shop.</p>
     </section>

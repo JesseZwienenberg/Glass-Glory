@@ -2,7 +2,7 @@
 import { legsOf } from '../sim/movement.ts';
 import { attributeLevel, levelOf, talentOf } from '../sim/players.ts';
 import { Rng, hash, hashText } from '../sim/rng.ts';
-import { SHOT_SPECS, skillsOf, strainFactor } from '../sim/shots.ts';
+import { AIM_SIGMA, SHOT_SPECS, skillsOf, strainFactor } from '../sim/shots.ts';
 import { ATTRIBUTES, type Attribute, type Attributes, type Racket, type Shot, type SimPlayer, type Style } from '../sim/types.ts';
 import { SHOT_TEXT } from '../data/shots.ts';
 import { learned } from '../team/scouting.ts';
@@ -126,7 +126,7 @@ function reachOf(a: Attributes, fatigue: number): number {
 
 /** Width at ten metres of two standard deviations of the direction, as in the engine. */
 export const widthOf = (a: Attributes, shot: Shot, strain = 1, racket?: Racket): number =>
-  2 * 2 * 10 * Math.tan((2.45 * Math.PI) / 180) * skillsOf(a, racket).spread[SHOT_SPECS[shot].id]! * strain;
+  2 * 2 * 10 * Math.tan(AIM_SIGMA) * skillsOf(a, racket).spread[SHOT_SPECS[shot].id]! * strain;
 
 export function proofOf(before: Attributes, after: Attributes, attribute: Attribute): Proof {
   const cm = (a: number, b: number): string => `${Math.max(1, Math.round(100 * Math.abs(a - b)))} cm`;

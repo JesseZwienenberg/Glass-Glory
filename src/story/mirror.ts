@@ -9,6 +9,7 @@ import type { SimPair, SimPlayer } from '../sim/types.ts';
 import { makePlayer } from '../sim/players.ts';
 import { Match, type MatchSetup, type MatchState } from '../sim/match.ts';
 import { meIn, mySquad, strongest } from '../career/clubs.ts';
+import { kitOf, withKit } from '../data/kit.ts';
 import { bookOwnMatch, startFatigue, type OwnResult } from '../career/day.ts';
 import { ME, type Career, type Side } from '../career/types.ts';
 import { fieldedPlayer } from '../team/comfort.ts';
@@ -119,10 +120,9 @@ export function showdownMatch(c: Career): { setup: MatchSetup; state: MatchState
     tactic: plan.tactic,
     ...(plan.target === undefined ? {} : { target: plan.target }),
   };
-  const { racket } = meIn(c).player;
   const him = c.story.rivals![rival]!.member;
-  // Whatever I bring, he has the same racket.
-  const mirror = { ...him, form, player: racket ? { ...him.player, racket } : him.player };
+  // Whatever I bring, he has the same racket and the same signatures.
+  const mirror = { ...him, form, player: withKit(him.player, kitOf(meIn(c).player)) };
   const theirs: SimPair = {
     players: [fieldedPlayer(mirror, 'left', second.id), fieldedPlayer(newMember(second, { mood: 0 }), 'right', rival)],
     chemistry: 0.45,

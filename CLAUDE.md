@@ -6,6 +6,7 @@ Read `docs/SPEC.md` first, then `docs/PROGRESS.md`. Log open choices in `docs/DE
 - `src/sim` is the engine: pure, seeded, no DOM. Read `docs/ENGINE.md` before using or changing it. After changing physics, movement, shots or formation: `npm run train`, then `npm run calibrate -- --quick`.
 - `src/career` is the career, explained in `docs/CAREER.md`. After changing training, offers or fatigue: `npm run calibrate:career -- --quick`.
 - The rackets are in `src/data/rackets.ts` and `src/career/rackets.ts`, explained in `docs/CAREER.md`. After changing what they do: `npm run calibrate:rackets -- --quick`.
+- The signatures are in `src/data/signatures.ts` and `src/career/signatures.ts`, explained in `docs/CAREER.md`. After changing what they do: `npm run calibrate:signatures` (it also writes what bots and estimates count with).
 - `src/story` and `src/content` are the events, the rivals and The Mirror, explained in `docs/STORY.md`. After changing them: `npm run story`.
 - `src/puzzles` is "find the best shot", explained in `docs/PUZZLES.md`. After every change to the engine: `npm run puzzles`.
 - Everything in the game is in English.

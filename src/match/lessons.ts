@@ -7,7 +7,7 @@ import { facing, partnerOf, teamOf } from '../sim/court.ts';
 import { previewShot } from '../sim/preview.ts';
 import type { Choice, Rally } from '../sim/rally.ts';
 import { withSpot, type Way } from './options.ts';
-import { blurOf, dangerOf, lightOf, newField, newLight, takenBy, theirReach, traitsOf } from './read.ts';
+import { blurFor, dangerOf, lightOf, newField, newLight, takenBy, theirReach, traitsOf } from './read.ts';
 
 /** The part of the screen a lesson points at. */
 export type Spot = 'shots' | 'when' | 'follow' | 'power' | 'views' | 'coach';
@@ -64,8 +64,7 @@ const light = newLight();
 /** There is green on their half: with some balls they get everywhere in time. */
 function somethingOpen({ rally: r, choice }: Situation): boolean {
   theirReach(r, withSpot(r, choice), reach);
-  const { anticipation } = r.ctx.seats[r.hitter]!.player.attributes;
-  return lightOf(reach[0], reach[1], blurOf(anticipation), facing(teamOf(r.hitter)), light).spot !== null;
+  return lightOf(reach[0], reach[1], blurFor(r.ctx.seats[r.hitter]!), facing(teamOf(r.hitter)), light).spot !== null;
 }
 
 /** Far enough to see it as a line. */

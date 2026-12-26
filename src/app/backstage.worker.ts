@@ -2,17 +2,17 @@
 import { playOtherTies, type OtherTie } from '../career/day.ts';
 import { playOthers, playOut, type CupScore } from '../career/tournament.ts';
 import type { Career } from '../career/types.ts';
-import type { Racket } from '../sim/types.ts';
+import type { Kit } from '../data/kit.ts';
 import { Estimator, type Estimate } from '../team/estimate.ts';
 import type { LineUp, MatchDay } from '../team/types.ts';
 
 export type Errand = { id: number; kind: 'ties' | 'others' | 'playOut'; career: Career };
-/** A match of the line-up. `tie` tells matches apart, `key` also tells my rackets apart. */
+/** A match of the line-up. `tie` tells matches apart, `key` also tells apart what I bring. */
 interface Look {
   match: number;
   key: string;
   tie: string;
-  racket: Racket | undefined;
+  kit: Kit | undefined;
 }
 /** Looks at these matches until the next question. */
 export type Question = { kind: 'estimate'; day: MatchDay; lineUp: LineUp; looks: Look[] };
@@ -53,7 +53,7 @@ function ask(q: Question): void {
     const e = known.get(look.tie) ?? new Estimator(q.day, q.lineUp, look.match);
     // Last used, last forgotten.
     known.delete(look.tie);
-    known.set(look.tie, e.bring(look.racket));
+    known.set(look.tie, e.bring(look.kit));
     tell(look);
   }
   for (const key of [...known.keys()].slice(0, Math.max(0, known.size - KEPT))) known.delete(key);

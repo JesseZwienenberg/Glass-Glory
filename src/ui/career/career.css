@@ -117,7 +117,7 @@
 .slip header .tool { flex: none; background: none; }
 .slip .inside { display: grid; gap: 12px; padding: 6px 16px calc(18px + var(--safe-bottom)); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; touch-action: pan-y; }
 .slip .inside > * { min-width: 0; }
-.slip .base { display: grid; padding: 8px 12px calc(12px + var(--safe-bottom)); }
+.slip .base { display: grid; gap: 8px; padding: 8px 12px calc(12px + var(--safe-bottom)); }
 
 /* --- People ------------------------------------------------------------------------------------ */
 
@@ -434,3 +434,24 @@ button.pair { width: 100%; min-height: 44px; padding: 0; background: none; }
 .paints i { width: 26px; height: 26px; border-radius: 50%; box-shadow: 0 0 0 1px rgb(255 255 255 / 0.35); }
 .racket-strip { border-left-color: var(--accent); }
 .racket-strip .racket { width: 30px; margin: -2px 2px -2px 0; }
+
+/* --- Signatures -------------------------------------------------------------------------------- */
+
+.emblem { width: 44px; height: 44px; padding: 8px; flex: none; background: #0b1a38; fill: none; stroke: var(--target); stroke-width: 1.7; stroke-linejoin: round; stroke-linecap: round; }
+.signs { display: grid; gap: 5px; }
+.signs button { display: flex; align-items: flex-start; gap: 12px; width: 100%; padding: 10px 12px 11px 10px; line-height: 1.15; }
+.signs .about { flex: 1; min-width: 0; display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 3px 8px; }
+.signs strong { font-size: 24px; font-weight: 800; line-height: 1; }
+.signs small { color: var(--soft); font-size: 16px; }
+.signs :is(.plus, .minus) { grid-column: 1 / -1; position: relative; padding-left: 18px; font-size: 17px; }
+.signs :is(.plus, .minus)::before { position: absolute; left: 0; font-weight: 800; }
+.signs .leans { grid-column: 1 / -1; font-size: 17px; }
+.signs .leans b { font-weight: 700; }
+.signs .plus::before { content: '+'; color: #6dffb9; }
+.signs .minus::before { content: '−'; color: #ff9a80; }
+.signs em { display: block; color: var(--soft); font-size: 16px; font-style: normal; }
+.signs .quote { grid-column: 1 / -1; padding-left: 18px; color: var(--soft); font-size: 16px; }
+.signs [aria-pressed='true'] :is(small, em, .quote) { color: #33456b; }
+.signs [aria-pressed='true'] .leans.good, .signs [aria-pressed='true'] .plus::before { color: #087a45; }
+.signs [aria-pressed='true'] .leans.bad, .signs [aria-pressed='true'] .minus::before { color: #c2321a; }
+.sign-strip { border-left-color: var(--accent); }

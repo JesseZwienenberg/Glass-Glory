@@ -1,4 +1,10 @@
+import type { Flair } from './signature.ts';
 import type { Attributes } from './types.ts';
+
+/** Distance from body to ball at full stretch. */
+export const STRETCH = 1.45;
+/** Running back from the net is slower than running in: you turn, or you shuffle. */
+const RETREAT = 0.26;
 
 /** What a player's legs can do right now. */
 export interface Legs {
@@ -8,14 +14,30 @@ export interface Legs {
   topSpeed: number;
   /** Metres per second squared. */
   acceleration: number;
+  /** Distance from body to ball at full stretch. */
+  stretch: number;
+  /** Share of the speed that is lost in running straight back. */
+  retreat: number;
 }
 
-export function legsOf(a: Attributes, fatigue = 0): Legs {
-  return {
-    reaction: 0.2 - 0.0006 * a.anticipation + 0.05 * fatigue,
-    topSpeed: (3.48 + 0.0198 * a.speed) * (1 - 0.16 * fatigue),
-    acceleration: (3.81 + 0.028 * a.speed) * (1 - 0.2 * fatigue),
+export function legsOf(a: Attributes, fatigue = 0, flair: Flair | null = null): Legs {
+  const own = flair?.legs;
+  const tired = own ? fatigue * own.tired : fatigue;
+  const legs = {
+    reaction: 0.2 - 0.0006 * a.anticipation + 0.05 * tired,
+    topSpeed: (3.48 + 0.0198 * a.speed) * (1 - 0.16 * tired),
+    acceleration: (3.81 + 0.028 * a.speed) * (1 - 0.2 * tired),
+    stretch: STRETCH,
+    retreat: RETREAT,
   };
+  if (own) {
+    legs.reaction *= own.reaction;
+    legs.topSpeed *= own.speed;
+    legs.acceleration *= own.speed;
+    legs.stretch += own.reach;
+    legs.retreat *= own.retreat;
+  }
+  return legs;
 }
 
 /** Where a body is, how it moves, and where it wants to go. Positions between hits follow from this. */
@@ -34,12 +56,9 @@ export interface Body {
 const GLIDE = 0.7;
 const TURN = 0.1;
 
-/** Running back from the net is slower than running in: you turn, or you shuffle. */
-const RETREAT = 0.26;
-
 /** Share of the top speed for a run from depth `y` in direction (dx, dy). */
-const paceFor = (y: number, dy: number, dist: number): number =>
-  dy * y > 0 ? 1 - (RETREAT * Math.abs(dy)) / dist : 1;
+const paceFor = (y: number, dy: number, dist: number, retreat: number): number =>
+  dy * y > 0 ? 1 - (retreat * Math.abs(dy)) / dist : 1;
 
 const legTime = (d: number, u0: number, top: number, acc: number): number => {
   const tAcc = (top - u0) / acc;
@@ -61,7 +80,7 @@ export function timeToReach(b: Body, legs: Legs, x: number, y: number, reach = 0
   // Within reach only the racket has to move, which is quicker than the feet.
   if (d <= 0) return b.delay * (reach > 0 ? 0.55 + (0.45 * dist) / reach : 1);
   const u = (b.vx * dx + b.vy * dy) / dist;
-  const k = paceFor(b.y, dy, dist);
+  const k = paceFor(b.y, dy, dist, legs.retreat);
   const top = legs.topSpeed * k;
   const u0 = u <= 0 ? 0 : u > top ? top : u;
   return b.delay + legTime(d, u0, top, legs.acceleration * k);
@@ -102,7 +121,7 @@ export function bodyAt(b: Body, legs: Legs, time: number, out: Spot): Spot {
     return out;
   }
   const u = (b.vx * dx + b.vy * dy) / dist;
-  const k = paceFor(b.y, dy, dist);
+  const k = paceFor(b.y, dy, dist, legs.retreat);
   const top = legs.topSpeed * k;
   const acc = legs.acceleration * k;
   const u0 = u <= 0 ? 0 : u > top ? top : u;

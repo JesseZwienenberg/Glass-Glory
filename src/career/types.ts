@@ -282,6 +282,10 @@ export interface Career {
     equipped: string[];
     /** Levels reached for which no signature has been chosen yet. */
     toChoose: number[];
+    /** Offered before and not taken. Missing until the first choice. */
+    seen?: string[];
+    /** The three on the table, for the first of `toChoose`. */
+    offer?: string[] | undefined;
   };
   /** Missing until the first racket is bought, and in careers from before there were rackets. */
   bag?: Bag;

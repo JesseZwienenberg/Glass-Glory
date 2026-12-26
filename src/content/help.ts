@@ -3,13 +3,14 @@
  * shown by itself the first time the screen opens.
  */
 import { SHELVES } from '../career/rackets.ts';
+import { ON_COURT } from '../career/signatures.ts';
 import { TRAIT_WORDS } from '../data/rackets.ts';
 import { SHOT_TEXT } from '../data/shots.ts';
 import type { Extra } from '../match/lessons.ts';
 import type { Label } from '../match/review.ts';
 import type { Shot } from '../sim/types.ts';
 
-export type Topic = 'match' | 'review' | 'week' | 'team' | 'league' | 'me' | 'rackets' | 'lineup' | 'day' | 'cup' | 'break' | 'special';
+export type Topic = 'match' | 'review' | 'week' | 'team' | 'league' | 'me' | 'rackets' | 'signatures' | 'lineup' | 'day' | 'cup' | 'break' | 'special';
 
 /** How something looks on court, drawn small in front of its name. */
 export type Sign = 'ring' | 'out' | 'cut' | 'come' | 'open' | 'run' | 'weak';
@@ -59,6 +60,7 @@ export const HELP: Record<Topic, Help> = {
       { part: 'court', name: 'Yellow ring', sign: 'ring', text: 'Nine out of ten balls land inside. It grows with power, a hard ball or tired legs.' },
       { part: 'court', name: 'Red stripes', sign: 'out', text: 'The part of the ring that is out. The label says how often you keep it in.' },
       { part: 'court', needs: 'danger', name: 'Easy volley, easy overhead', sign: 'cut', text: 'There they get your ball out of the air, at ease. Try another spot or another shot until it is gone.' },
+      { part: 'buttons', needs: 'coach', name: 'Your signatures', text: 'Under the shots you read which ones matter for this ball: green helps, red is the price.' },
       { part: 'court', name: 'White line', sign: 'come', text: 'The ball on its way to you. The small yellow circle is where you hit it.' },
       { part: 'court', needs: 'open', name: 'Green floor', sign: 'open', text: 'They arrive late there, as far as you can tell. Your Reading decides how sharp you see it.' },
       { part: 'court', needs: 'run', name: 'Orange line', sign: 'run', text: 'Your run after the shot. Dashed is where you come too late. Drag its end to stand elsewhere.' },
@@ -118,6 +120,7 @@ export const HELP: Record<Topic, Help> = {
   me: {
     title: 'You',
     entries: [
+      { name: 'Signatures', text: 'What makes you different from everybody else. One of three at every new level.' },
       { name: 'Rating', text: 'Lower is better. It only changes through results, and a narrow win against a weaker pair can earn nothing.' },
       { name: 'What you can do', text: 'This is your real strength. Training changes it, and your rating follows when you win.' },
     ],
@@ -136,6 +139,17 @@ export const HELP: Record<Topic, Help> = {
       { name: 'Workshop', text: 'Three jobs per racket, for good. The same job twice at most.' },
     ],
   },
+  signatures: {
+    title: 'Signatures',
+    hint: 'A signature changes how you play, and it always costs something. Take one that leans on what you do well.',
+    entries: [
+      { name: 'A new level', text: 'Every time you reach a new level you choose one of three. It is yours for good. What you leave may come back later, but not often.' },
+      { name: `${ON_COURT} on court`, text: `You can own more, but no more than ${ON_COURT} come along. Change them before any match, for free.` },
+      { name: 'Leans on', text: 'Every signature leans on one skill. The better that is, next to the rest of your game, the more it brings. The price stays the same.' },
+      { name: 'The numbers', text: 'Measured in your own hands: with this signature, and as you play now.' },
+      { name: 'In the match', text: 'When a signature matters for the ball in front of you, you read it under the shots.' },
+    ],
+  },
   lineup: {
     title: 'The line-up',
     hint: 'Tap one of ours, then another, and they change places. Match 1 is against their best pair.',
@@ -144,6 +158,7 @@ export const HELP: Record<Topic, Help> = {
       { name: 'The range', text: 'Where our chance to win probably is. Scouting makes it narrower.' },
       { name: 'Tap a match', text: 'For the plan, both pairs and what may decide it.' },
       { name: 'Your racket', text: 'Under your own match, once you have more than one. Choose it for the evening and for who you are.' },
+      { name: 'Your signatures', text: `Under your own match as well. Take the ${ON_COURT} that fit the evening and the pair on the other side.` },
       { name: 'Exclamation mark', text: 'Somebody wants something. You decide, and they remember.' },
     ],
   },

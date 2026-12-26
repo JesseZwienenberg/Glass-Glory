@@ -11,7 +11,7 @@ import { legalShots } from '../sim/shots.ts';
 import type { Shot } from '../sim/types.ts';
 import type { ContactKind } from '../sim/contact.ts';
 import { clampTarget, plainChoice, powerOf, withPower, withSpot } from '../match/options.ts';
-import { blurOf, lightOf, newField, newLight, openOptions, theirReach, type Field } from '../match/read.ts';
+import { blurFor, lightOf, newField, newLight, openOptions, theirReach, type Field } from '../match/read.ts';
 import { rewind } from '../match/session.ts';
 import { rallyAt } from './position.ts';
 import { markOf, roomFor, type Position } from './types.ts';
@@ -191,7 +191,7 @@ function forgiving(r: Rally, answer: Try, seed: number, room: number): boolean {
 
 /** Where the light on the floor is brightest for this choice, as I see it on my screen. */
 function brightest(p: Position, r: Rally, c: Choice, fields: readonly [Field, Field]): { x: number; y: number } | null {
-  const blur = blurOf(r.ctx.seats[p.me]!.player.attributes.anticipation);
+  const blur = blurFor(r.ctx.seats[p.me]!);
   return lightOf(...theirReach(r, c, fields), blur, facing(teamOf(r.hitter)), newLight()).spot;
 }
 

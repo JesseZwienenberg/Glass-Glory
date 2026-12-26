@@ -2,6 +2,7 @@ import { facing, teamOf } from './court.ts';
 import { legsOf, type Legs } from './movement.ts';
 import { NORMAL_CONDITIONS, physicsOf, type Conditions, type Physics } from './physics.ts';
 import { racketOn } from './racket.ts';
+import { flairOf, signaturesOn, type Flair } from './signature.ts';
 import { SHOT_SPECS, skillsOf, strainFactor, type Skills } from './shots.ts';
 import { SHOTS, type Attributes, type Shot, type SimPair, type SimPlayer, type Tactic } from './types.ts';
 
@@ -30,6 +31,8 @@ export interface Seat {
   legs: Legs;
   mind: Mind;
   skills: Skills;
+  /** What their signatures do, or null without any. */
+  flair: Flair | null;
   /** The appetites from `mind`, by shot id. */
   taste: Float64Array;
   fatigue: number;
@@ -90,43 +93,60 @@ export function seatOf(player: SimPlayer, index: number, mind: Mind, fatigue = 0
   const taste = new Float64Array(SHOTS.length);
   for (const name of SHOTS) taste[SHOT_SPECS[name].id] = mind.taste[name] ?? 0;
   const claim = player.side === 'left' ? 1 : -1;
+  const flair = flairOf(player);
   return {
     index,
     player,
+    flair,
     claim,
     mind,
-    skills: skillsOf(player.attributes, player.racket),
+    skills: skillsOf(player.attributes, player.racket, flair),
     taste,
     fatigue,
-    legs: legsOf(player.attributes, fatigue),
-    strain: strainFactor(player.attributes, { fatigue, pressure }),
+    legs: legsOf(player.attributes, fatigue, flair),
+    strain: strainWith(player.attributes, fatigue, pressure, flair),
     // A step towards the backhand side, so more balls arrive on the forehand.
     homeX: facing(teamOf(index)) * ((index % 2 === 0 ? -1 : 1) * (2.45 - 0.08 * claim) - (player.leftHanded ? -0.15 : 0.15)),
   };
 }
 
+/** Tired legs and nerves, for somebody who may have their own way with them. */
+const strainWith = (a: Attributes, fatigue: number, pressure: number, flair: Flair | null): number =>
+  flair
+    ? strainFactor(a, { fatigue: fatigue * flair.legs.tired, pressure }) * (flair.quiet + (flair.big - flair.quiet) * pressure)
+    : strainFactor(a, { fatigue, pressure });
+
 /** Updates what changes from point to point. */
 export function refreshSeat(s: Seat, fatigue: number, pressure: number): void {
   s.fatigue = fatigue;
-  s.legs = legsOf(s.player.attributes, fatigue);
-  s.strain = strainFactor(s.player.attributes, { fatigue, pressure });
+  s.legs = legsOf(s.player.attributes, fatigue, s.flair);
+  s.strain = strainWith(s.player.attributes, fatigue, pressure, s.flair);
 }
 
 /** A lower rating is a better player. */
 const guardOf = (p: SimPair, first: number): number =>
   p.tactic === 'protectPartner' ? first + (p.players[1].rating < p.players[0].rating ? 1 : 0) : -1;
 
+/** How well a pair plays together. Some people fit in with anybody. */
+const bondOf = (p: SimPair): number => Math.max(p.chemistry, ...p.players.map((x) => flairOf(x)?.bond ?? 0));
+
+/** A player with what they brought, as it is on this evening. */
+const tonight = (p: SimPlayer, c: Conditions): SimPlayer =>
+  p.racket || p.signatures
+    ? { ...p, ...(p.racket ? { racket: racketOn(p.racket, c) } : {}), ...(p.signatures ? { signatures: signaturesOn(p.signatures, c) } : {}) }
+    : p;
+
 export function contextOf(
   pairs: readonly [SimPair, SimPair],
   mindOf: (p: SimPlayer) => Mind,
   conditions: Conditions = NORMAL_CONDITIONS,
 ): PointContext {
-  const players = [...pairs[0].players, ...pairs[1].players].map((p) => (p.racket ? { ...p, racket: racketOn(p.racket, conditions) } : p));
+  const players = [...pairs[0].players, ...pairs[1].players].map((p) => tonight(p, conditions));
   const attributes = players.map((p) => p.attributes);
   return {
     physics: physicsOf(conditions),
     seats: players.map((p, i) => seatOf(p, i, mindOf(p))),
-    chemistry: [pairs[0].chemistry, pairs[1].chemistry],
+    chemistry: [bondOf(pairs[0]), bondOf(pairs[1])],
     tactic: [pairs[0].tactic, pairs[1].tactic],
     target: [
       pairs[0].tactic === 'targetOne' ? 2 + (pairs[0].target ?? 0) : -1,

@@ -3,7 +3,7 @@
  * whole career takes a second, which is enough to see what the story does over many years.
  */
 import { conditionsOn } from '../src/career/conditions.ts';
-import { botLineUp, botPicks, botShops, botWeek, GOOD_BOT } from '../src/career/bot.ts';
+import { botLearns, botLineUp, botPacks, botShops, botWeek, GOOD_BOT } from '../src/career/bot.ts';
 import { clubOf, meIn, mySquad, strongest } from '../src/career/clubs.ts';
 import { bookOwnMatch, bookResult, conditionsOf, confirmLineUp, finishMatchDay, matchDayOf, type OtherTie } from '../src/career/day.ts';
 import { tieResult } from '../src/career/league.ts';
@@ -11,7 +11,7 @@ import { acceptOffer, answerMate, chooseCandidates, letGo, startBreak, startComp
 import { spendWeek } from '../src/career/training.ts';
 import { ME, type Career, type LineUp, type Squad } from '../src/career/types.ts';
 import { Rng, hash } from '../src/sim/rng.ts';
-import { levelsOf } from '../src/data/rackets.ts';
+import { kitLevels } from '../src/data/kit.ts';
 import type { Conditions } from '../src/sim/physics.ts';
 import type { SimPair, SimPlayer } from '../src/sim/types.ts';
 import { createMatchDay, mySeat, prepareMatch, settleDay } from '../src/team/day.ts';
@@ -47,7 +47,7 @@ export function setsFor(p: number, rng: Rng): Sets {
 }
 export const wonBy = (sets: Sets): boolean => 2 * sets.filter(([a, b]) => a > b).length > sets.length;
 
-const one = (p: SimPlayer, evening?: Conditions): number => trueLevel(p) - levelsOf(p, evening);
+const one = (p: SimPlayer, evening?: Conditions): number => trueLevel(p) - kitLevels(p, evening);
 const strength = (p: SimPair, evening?: Conditions): number => (one(p.players[0], evening) + one(p.players[1], evening)) / 2 - 0.3 * (p.chemistry - 0.4);
 /** `edge` is what good choices on court are worth, in levels. */
 export const shareOf = (us: SimPair, them: SimPair, edge = 0, evening?: Conditions): number =>
@@ -101,9 +101,9 @@ function quickWeekend(c: Career, edge: number): Career {
 export function quickStep(c: Career, edge = 0.45, after: (c: Career) => Career = (x) => x): Career {
   switch (c.phase) {
     case 'week':
-      return after(spendWeek(botShops(c), botWeek(c, GOOD_BOT)).career);
+      return after(spendWeek(botShops(botLearns(c)), botWeek(c, GOOD_BOT)).career);
     case 'matchDay':
-      return after(quickDay(botPicks(c, conditionsOf(c)!), edge));
+      return after(quickDay(botPacks(c, conditionsOf(c)!), edge));
     case 'tournament':
       return after(startBreak(quickWeekend(c, edge)));
     case 'break': {

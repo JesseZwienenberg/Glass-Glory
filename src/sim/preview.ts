@@ -1,9 +1,9 @@
-import { STRETCH, standAt } from './contact.ts';
+import { standAt } from './contact.ts';
 import { sideOf } from './context.ts';
 import { facing, partnerOf, teamOf } from './court.ts';
 import { timeToReach, type Body } from './movement.ts';
 import { BALL_RADIUS, End, Flight, free, freeFlight, losesPoint, simulate, type Launch, type Physics, type ServeBox } from './physics.ts';
-import { advance, followDelay, readDelay, readiness, recoverDelay, type Choice, type Rally } from './rally.ts';
+import { advance, followDelay, readDelay, readiness, recoverDelay, strainOf, type Choice, type Rally } from './rally.ts';
 import { Rng } from './rng.ts';
 import { SHOT_SPECS, flightTime, paceOf, perturb, solveLaunch, spreadFactor, spreadOf, swingOf, type Spread } from './shots.ts';
 
@@ -39,7 +39,7 @@ const draws = new Float64Array(DRAWS * 4);
 const newLaunch = (): Launch => ({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, wx: 0, wy: 0, wz: 0 });
 const nominal = newLaunch();
 const varied = newLaunch();
-const spread: Spread = { speed: 0, lift: 0, aim: 0, spin: 0 };
+const spread: Spread = { speed: 0, lift: 0, aim: 0, spin: 0, dip: 0 };
 const trial = new Flight();
 const rng = new Rng();
 
@@ -87,7 +87,8 @@ export function previewShot(r: Rally, ch: Choice, out: Flight = new Flight()): S
   const ph = r.ctx.physics;
   perfectFlight(r, ch, out);
   const time = plan(r, ch, nominal);
-  spreadOf(spreadFactor(seat.skills, r.contacts[ch.contact]!, SHOT_SPECS[ch.shot], swingOf(ch), seat.strain), spread);
+  const spec = SHOT_SPECS[ch.shot];
+  spreadOf(spreadFactor(seat.skills, r.contacts[ch.contact]!, spec, swingOf(ch), strainOf(r, seat, ch.tx)), spread, seat.skills.dip[spec.id]);
   const serveBox = serveBoxOf(r, ch);
 
   let good = 0;
@@ -104,6 +105,13 @@ export function previewShot(r: Rally, ch: Choice, out: Flight = new Flight()): S
 
   // The ellipse: how far one standard deviation of each error moves the landing point.
   const own = ch.shot === 'boast';
+  const middle = { x: ch.tx, y: ch.ty };
+  if (spread.dip) {
+    // Whoever tends to miss low lands a little shorter on average.
+    Object.assign(varied, nominal);
+    perturb(varied, spread, 0, 0, 0, 0);
+    Object.assign(middle, landing(ph, varied, time, own));
+  }
   let xx = 0;
   let xy = 0;
   let yy = 0;
@@ -122,8 +130,7 @@ export function previewShot(r: Rally, ch: Choice, out: Flight = new Flight()): S
   const mid = (xx + yy) / 2;
   const off = Math.sqrt(((xx - yy) / 2) ** 2 + xy * xy);
   const ellipse = {
-    x: ch.tx,
-    y: ch.ty,
+    ...middle,
     long: Math.sqrt(mid + off),
     short: Math.sqrt(Math.max(0, mid - off)),
     angle: 0.5 * Math.atan2(2 * xy, xx - yy),
@@ -145,6 +152,7 @@ export function previewShot(r: Rally, ch: Choice, out: Flight = new Flight()): S
 export function bodiesAfter(r: Rally, ch: Choice): Body[] {
   const { seats, chemistry } = r.ctx;
   const h = r.hitter;
+  const { skills } = seats[h]!;
   const team = teamOf(h);
   const c = r.contacts[ch.contact]!;
   const spec = SHOT_SPECS[ch.shot];
@@ -157,7 +165,7 @@ export function bodiesAfter(r: Rally, ch: Choice): Body[] {
   });
   const surprise = ch.shot === 'serve' ? 1 : readyFor(r, bodies)[sideOf(team, ch.tx)]!;
   bodies.forEach((b, i) => {
-    if (i === h) b.delay = recoverDelay(spec, c);
+    if (i === h) b.delay = recoverDelay(skills, spec, c);
     else if (i === partnerOf(h)) b.delay = followDelay(b, chemistry[team]);
     else b.delay = readDelay(r.ctx, i, b, h, spec, surprise);
   });
@@ -167,7 +175,7 @@ export function bodiesAfter(r: Rally, ch: Choice): Body[] {
 /** How ready the opponents are for a ball to my left, the middle and my right, with everybody at the moment I hit. */
 function readyFor(r: Rally, bodies: readonly Body[]): Float64Array {
   const first = teamOf(r.hitter) === 0 ? 2 : 0;
-  return readiness(r.aims, r.hitter, bodies[first]!, bodies[first + 1]!, new Float64Array(3));
+  return readiness(r.aims, r.hitter, bodies[first]!, bodies[first + 1]!, new Float64Array(3), r.ctx.seats[r.hitter]!.flair?.habits);
 }
 
 /** The factor on the opponents' reaction time for this choice: below 1 they were waiting for it. */
@@ -176,4 +184,4 @@ export const surpriseOf = (r: Rally, ch: Choice): number =>
 
 /** Seconds after the hit until this player can play a ball at (x, y). The engine asks the same. */
 export const arrival = (r: Rally, bodies: readonly Body[], player: number, x: number, y: number): number =>
-  timeToReach(bodies[player]!, r.ctx.seats[player]!.legs, x, y, STRETCH);
+  timeToReach(bodies[player]!, r.ctx.seats[player]!.legs, x, y, r.ctx.seats[player]!.legs.stretch);

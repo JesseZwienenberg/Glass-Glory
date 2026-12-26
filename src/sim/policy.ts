@@ -3,7 +3,7 @@ import { Contact, KINDS, Kind, roomScore, rushOf, type ContactKind } from './con
 import { HALF_LENGTH, HALF_WIDTH, facing, netHeight, teamOf } from './court.ts';
 import { bodyAt, type Body, type Spot } from './movement.ts';
 import { WEIGHTS } from './policyWeights.ts';
-import { CAUGHT, readiness, type Choice, type Rally } from './rally.ts';
+import { CAUGHT, readiness, strainOf, type Choice, type Rally } from './rally.ts';
 import { foreseeReply, reply, type Arc } from './reply.ts';
 import { Rng, hash } from './rng.ts';
 import {
@@ -61,7 +61,7 @@ export const FEATURE_COUNT = FEATURES.length;
 export const F = new Float64Array(FEATURE_COUNT);
 
 const rng = new Rng();
-const spread: Spread = { speed: 0, lift: 0, aim: 0, spin: 0 };
+const spread: Spread = { speed: 0, lift: 0, aim: 0, spin: 0, dip: 0 };
 const spot: Spot = { x: 0, y: 0, vx: 0, vy: 0 };
 const foes: [Body, Body] = [
   { x: 0, y: 0, vx: 0, vy: 0, delay: 0, tx: 0, ty: 0 },
@@ -107,8 +107,9 @@ export function estimateIn(c: Contact, tx: number, ty: number, time: number, s: 
   const nLift = reach * s.lift * (1 + (up * up) / (flat * flat));
   const nSpeed = G * tn * tn * s.speed;
   const sn = Math.sqrt(nLift * nLift + nSpeed * nSpeed) + 0.03;
-  const over = cdf((height - netHeight(c.x + dx * share)) / sn);
-  const deep = cdf((HALF_LENGTH - Math.abs(ty)) / sy);
+  // Whoever tends to miss low hits the net more often, and the glass less.
+  const over = cdf((height - netHeight(c.x + dx * share) - s.dip * nLift) / sn);
+  const deep = cdf((HALF_LENGTH - Math.abs(ty) + s.dip * byLift * 0.86 * uy) / sy);
   const inside = cdf((HALF_WIDTH - tx) / sx) - cdf((-HALF_WIDTH - tx) / sx);
   arc.inChance = over * deep * inside;
   return arc.inChance;
@@ -194,7 +195,7 @@ function foresee(r: Rally, team: number, t: number): void {
     f.vx = spot.vx;
     f.vy = spot.vy;
   }
-  readiness(r.aims, r.hitter, foes[0], foes[1], ready);
+  readiness(r.aims, r.hitter, foes[0], foes[1], ready, r.ctx.seats[r.hitter]!.flair?.habits);
 }
 
 /** The AI's own estimate for one option: the chance to win the point with it. */
@@ -206,7 +207,7 @@ export function estimate(r: Rally, ch: Choice): number {
   const spec = SHOT_SPECS[ch.shot];
   const risk = swingOf(ch);
   const time = flightTime(c, spec, risk, paceOf(seat.skills, c, spec, risk), ch.tx, ch.ty);
-  spreadOf(spreadFactor(seat.skills, c, spec, risk, seat.strain), spread);
+  spreadOf(spreadFactor(seat.skills, c, spec, risk, strainOf(r, seat, ch.tx)), spread, seat.skills.dip[spec.id]);
   estimateIn(c, ch.tx, ch.ty, time, spread);
   return judge(r.ctx, seat, team, c, spec, ch.contact, ch.tx, ch.ty);
 }
@@ -277,6 +278,9 @@ export function decide(r: Rally, out: Choice, habit: Habit | null = null): Choic
   for (let i = 0; i < shotNoise.length; i++) shotNoise[i] = noise * 0.9 * rng.tri();
   topValue.fill(-9);
   const base = habit?.risk ?? NORMAL;
+  const { dip } = seat.skills;
+  // For somebody in a groove the side matters as well.
+  const groove = seat.flair !== null && seat.flair.same !== seat.flair.other;
 
   for (let k = 0; k < KINDS; k++) {
     const c = r.contacts[k]!;
@@ -291,7 +295,7 @@ export function decide(r: Rally, out: Choice, habit: Habit | null = null): Choic
       const spec = shots[s]!;
       if (habit?.shots && !habit.shots.includes(spec)) continue;
       const pace = paceOf(seat.skills, c, spec, base);
-      spreadOf(spreadFactor(seat.skills, c, spec, base, seat.strain), spread);
+      if (!groove) spreadOf(spreadFactor(seat.skills, c, spec, base, strainOf(r, seat, 0)), spread, dip[spec.id]);
       const taste = seat.taste[spec.id]! + shotNoise[spec.id]! + moment;
       const lob = isLob(spec);
       const targets = spec.targets;
@@ -299,6 +303,7 @@ export function decide(r: Rally, out: Choice, habit: Habit | null = null): Choic
         if (rng.next() > mind.sight) continue;
         const tx = targets[i]![0] * facing(team);
         const ty = targets[i]![1] * facing(team);
+        if (groove) spreadOf(spreadFactor(seat.skills, c, spec, base, strainOf(r, seat, tx)), spread, dip[spec.id]);
         estimateIn(c, tx, ty, flightTime(c, spec, base, pace, tx, ty), spread);
         let own =
           taste +
@@ -347,7 +352,7 @@ export function decide(r: Rally, out: Choice, habit: Habit | null = null): Choic
     const tx = topX[i]!;
     const ty = topY[i]!;
     for (const risk of SECOND_RISKS) {
-      spreadOf(spreadFactor(seat.skills, c, spec, risk, seat.strain), spread);
+      spreadOf(spreadFactor(seat.skills, c, spec, risk, strainOf(r, seat, tx)), spread, dip[spec.id]);
       estimateIn(c, tx, ty, flightTime(c, spec, risk, paceOf(seat.skills, c, spec, risk), tx, ty), spread);
       const v =
         judge(ctx, seat, team, c, spec, k, tx, ty) +
@@ -397,7 +402,7 @@ function decideServe(r: Rally, seat: Seat, team: number, out: Choice, only?: Ris
   for (const risk of SERVE_RISKS) {
     if (only && risk !== only) continue;
     const pace = paceOf(seat.skills, c, SERVE, risk);
-    spreadOf(spreadFactor(seat.skills, c, SERVE, risk, seat.strain), spread);
+    spreadOf(spreadFactor(seat.skills, c, SERVE, risk, strainOf(r, seat, 0)), spread, seat.skills.dip[SERVE.id]);
     for (let i = 0; i < SERVE_TARGETS.length; i++) {
       const tx = SERVE_TARGETS[i]![0] * side;
       const ty = SERVE_TARGETS[i]![1] * facing(team);

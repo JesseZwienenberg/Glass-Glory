@@ -12,6 +12,7 @@ import { Next } from '../icons.tsx';
 import { ClubSlip, Marks, MemberSlip, RivalSlip, coachLine, recordWith } from './people.tsx';
 import { Hint, Meter, Page, SideMark, Skills, Top } from './parts.tsx';
 import { MyRacket } from './Rackets.tsx';
+import { MySigns } from './Signatures.tsx';
 import { TabBar } from './TabBar.tsx';
 import { SEASON_WORDS, changeWords, nth, rated, setsText, whenWords } from './words.ts';
 
@@ -152,6 +153,8 @@ export function Me({ c }: { c: Career }) {
         <div><strong>{c.bestLevel}</strong><span>Best level</span></div>
       </div>
       <RatingLine c={c} />
+      <h2>Your signatures</h2>
+      <MySigns c={c} />
       <h2>Your racket</h2>
       <MyRacket c={c} />
       <h2>What you can do</h2>

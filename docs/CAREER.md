@@ -92,6 +92,22 @@ c = personalise(c, 'brick', { name, paint });
 - **Saving**: `keepCareer(slot, career)` from `src/save/careers.ts` after every call.
 - **New fields** are fine if they are optional or have a default. Existing fields keep their meaning.
 
+## Signatures
+
+```ts
+offerOf(c);                        // the three for a new level, or null: { level, signs }
+c = learn(c, 'corner');            // one of them, for good; on court at once if there is room
+c = wear(c, 'corner', false);      // free, before any match; four at most
+signFeel(sign, me);                // what it brings and costs in your own hands, in two numbers from the engine
+```
+
+- **Twenty-four** (`src/data/signatures.ts`), three for each of eight ways to play. Each has `gains`, `costs`, a line of text and an icon. To add one: write it there and run `npm run calibrate:signatures`.
+- **Each leans on one attribute** (`leansOn`). `fitOf` in `src/data/kit.ts` compares that with the rest of your game: a strong point makes the upside up to 1.7 times as strong, a weak spot leaves 0.3 of it, and the price stays the same. So who you are decides which one is right, and training changes it. `signatureFrom` does the sum; the engine gets plain numbers.
+- **The four on court are part of the player** (`meIn(c).player.signatures`), put there by `signed`. On screen every step of the career calls it (`step` in `src/app/career.ts`), so they follow your training, and new numbers in the file reach every career. Without a screen `learn`, `wear` and the bots do.
+- **The three cards** come from three different ways to play: one from the six that suit you best, one from the best twelve, one from all. What you already chose counts a little for its own way. Once dealt they stay on the table (`signatures.offer`), so waiting or loading does not bring others. What you left comes back only now and then.
+- **What they are worth** is measured, not written by hand: `src/data/signatureWorth.ts` comes out of `npm run calibrate:signatures` (a regression over 56,000 matches with random sets, about a quarter of an hour), with the report in `docs/BALANCE_SIGNATURES.md`. The bots, the cards and the estimate for the line-up use it (`signLevels`).
+- **Nobody else has any**: what is special about other people is already in what they can do. The Mirror gets yours.
+
 ## How it works
 
 - **Training** gives a bit more than one point on one attribute, and four points on all of them are a level. It gives more for what you keep working on (`habits`), with the right trainer, good form and a bond with the club. It gives less for what already stands out, when your whole level is above that of your team, and close to the top. A plan is therefore about as good as patching your weakest skill, and makes you a different player (a defender gains a little, a pure attacker pays about 0.1 level in four years). A stronger team is a better school.
@@ -110,7 +126,7 @@ c = personalise(c, 'brick', { name, paint });
 - **Candidates** come to every squad, also after a move. `letGo(c, id)` makes room, at a price in mood; `canLetGo(c)` says whether it is possible.
 - **Staying** builds `bond`: better training and happier team-mates. A promoted team also attracts better people.
 - **Computer teams** play their own ties with the engine and change people too. The transfer market keeps them near the level of their division.
-- **A new level** is added to `signatures.toChoose`.
+- **A new level** is added to `signatures.toChoose`, see below.
 
 `npm run calibrate:career` plays whole careers with bots (`-- --quick` for a first look). Run it after changing training, offers, fatigue, rackets or the engine's balance.
 
@@ -124,6 +140,7 @@ c = personalise(c, 'brick', { name, paint });
 | `league` | Divisions, the pool, the table, promotion |
 | `effects` | Changes from outside |
 | `rackets`, `feel` | The bag, the shop and the workshop; what a racket does in your own hands |
+| `signatures`, `signFeel` | Three cards for a new level, four on court; what a signature does in your own hands |
 | `training` | A week: training, rest, scouting, practice, the tempting offer |
 | `conditions` | Weather and court, and what they mean in words |
 | `day` | Match days, own matches outside the league |

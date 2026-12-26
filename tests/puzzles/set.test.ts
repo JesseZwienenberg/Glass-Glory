@@ -1,4 +1,6 @@
 import { describe, expect, test } from 'vitest';
+import { signatureFrom } from '../../src/data/kit.ts';
+import { signOf } from '../../src/data/signatures.ts';
 import { compare } from '../../src/match/review.ts';
 import { clampTarget, plainChoice, withSpot } from '../../src/match/options.ts';
 import { blurOf, lightOf, newField, newLight, theirReach } from '../../src/match/read.ts';
@@ -43,6 +45,15 @@ describe('the set', () => {
     const p = positionOf(SET[0]!.seed, SET[0]!.at);
     const about = aboutMe(rallyAt(p), p.me, { ...NORMAL_CONDITIONS, indoor: false, temperature: 6, windX: 4, windY: 0, damp: 0 });
     expect(about).toMatch(/ Outdoors, 6 degrees, windy\.$/);
+  });
+
+  test('names my signatures, because they change it as well', () => {
+    const p = positionOf(SET[0]!.seed, SET[0]!.at);
+    const r = rallyAt(p);
+    expect(aboutMe(r, p.me)).not.toContain('With ');
+    const { player } = r.ctx.seats[p.me]!;
+    r.ctx.seats[p.me]!.player = { ...player, signatures: ['corner', 'arm'].map((id) => signatureFrom(signOf(id)!, player)) };
+    expect(aboutMe(r, p.me)).toMatch(/\. With Dead Corner, Long Arm\.$/);
   });
 
   test('gives the answer full marks, and not the tempting ball, just pressing play, or following the light', () => {
