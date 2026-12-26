@@ -102,6 +102,9 @@ export function advance(b: Body, legs: Legs, time: number): void {
   b.delay = Math.max(0, b.delay - time);
 }
 
+/** How often two partners both wait for a ball that either could take. `gap`: how much better it is for one of them. */
+export const doubtOf = (gap: number, chemistry: number, sameHabit = false): number => Math.exp(-gap * gap) * (0.75 - 0.65 * chemistry) * (sameHabit ? 1.5 : 0.85);
+
 /**
  * Seconds before player `i` can react to a shot by `hitter`. A smash is hard to read; a high lob
  * gives everybody time. A pair that sends every ball to one opponent knows whose answer to watch.
@@ -522,21 +525,21 @@ export class Rally {
       else ub *= ub > MINE ? 1.25 : 1;
     }
     // Whoever calls every ball gets the ones in the middle, and nobody has to wonder.
-    const voice = [a, b].find((i) => seats[i]!.flair?.voice);
+    const voices = [a, b].map((i) => seats[i]!.flair?.voice ?? 0) as [number, number];
     let sameHabit = false;
     if (receiver < 0 && ua > 0 && ub > 0) {
       const middle = middleness(ua >= ub ? optionsA : optionsB);
       ua *= 1 + 0.09 * seats[a]!.claim * middle;
       ub *= 1 + 0.09 * seats[b]!.claim * middle;
       sameHabit = middle > 0.3 && seats[a]!.claim === seats[b]!.claim;
-      if (voice === a) ua *= 1 + CALLED * middle;
-      else if (voice === b) ub *= 1 + CALLED * middle;
+      ua *= 1 + CALLED * voices[0] * middle;
+      ub *= 1 + CALLED * voices[1] * middle;
     }
     let taker = ua >= ub ? a : b;
-    if (receiver < 0 && voice === undefined && ua > 0.2 && ub > 0.2) {
+    if (receiver < 0 && ua > 0.2 && ub > 0.2) {
       // "Yours or mine?" The closer the call, the longer the doubt. Pairs who know each other talk.
       const gap = (ua - ub) / 0.13;
-      const doubt = Math.exp(-gap * gap) * (0.75 - 0.65 * ctx.chemistry[team]) * (sameHabit ? 1.5 : 0.85) * (guard >= 0 ? 0.4 : 1);
+      const doubt = doubtOf(gap, ctx.chemistry[team], sameHabit) * (guard >= 0 ? 0.4 : 1) * (1 - Math.max(...voices));
       if (rng.next() < doubt) {
         const hold = 0.14 + 0.3 * rng.next();
         if (rng.next() < 0.3) taker = taker === a ? b : a;

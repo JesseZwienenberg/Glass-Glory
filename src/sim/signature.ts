@@ -33,7 +33,7 @@ export interface Flair {
   same: number;
   other: number;
   habits: number;
-  voice: boolean;
+  voice: number;
   bond: number;
   step: number;
   noise: number;
@@ -50,7 +50,7 @@ const plain = (): Flair => ({
   ball: { beforeGlass: 1, offGlass: 1, twoWalls: 1, fast: 1, hurried: 1, easy: 1, low: 1 },
   net: { pace: 1, spread: 1 },
   legs: { reaction: 1, speed: 1, reach: 0, retreat: 1, tired: 1 },
-  guess: 1, early: 1, late: 1, quiet: 1, big: 1, same: 1, other: 1, habits: 1, voice: false, bond: 0, step: 0, noise: 1, blur: 1, scout: 0, path: false,
+  guess: 1, early: 1, late: 1, quiet: 1, big: 1, same: 1, other: 1, habits: 1, voice: 0, bond: 0, step: 0, noise: 1, blur: 1, scout: 0, path: false,
 });
 
 function roll(list: readonly Signature[]): Flair {
@@ -83,7 +83,7 @@ function roll(list: readonly Signature[]): Flair {
     f.same *= s.groove?.same ?? 1;
     f.other *= s.groove?.other ?? 1;
     f.habits *= s.habits ?? 1;
-    f.voice ||= s.voice ?? false;
+    f.voice = Math.max(f.voice, s.voice ?? 0);
     f.bond = Math.max(f.bond, s.bond ?? 0);
     f.step += s.step ?? 0;
     f.noise *= s.eye?.noise ?? 1;
@@ -105,12 +105,12 @@ export function flairOf(p: Pick<SimPlayer, 'signatures'>): Flair | null {
   return f;
 }
 
-/** On the ordinary evening the ball strays this much (`strayOn`). In a hall it is less. */
-const ORDINARY = 0.85;
+/** On a quiet evening the ball strays this much (`strayOn`). */
+const QUIET = 0.5;
 
-/** Signatures on this evening: `weather` becomes a steadier or a wilder hand. */
+/** Signatures on this evening: `weather` becomes a steadier hand. */
 export const signaturesOn = (list: readonly Signature[], c: Conditions): Signature[] =>
-  list.map(({ weather, ...s }) => (weather ? { ...s, spread: (s.spread ?? 1) * Math.exp(-weather * (strayOn(c) - ORDINARY)) } : s));
+  list.map(({ weather, ...s }) => (weather ? { ...s, spread: (s.spread ?? 1) * Math.exp(-weather * Math.max(0, strayOn(c) - QUIET)) } : s));
 
 /** What the course of a rally does to the spread: how long it is, and whether the ball goes where the last one went. */
 export const rhythmOf = (f: Flair, shots: number, last: number, side: number): number =>

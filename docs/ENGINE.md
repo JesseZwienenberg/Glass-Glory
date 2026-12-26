@@ -43,6 +43,8 @@ Set `r.history = []` before `start` to record every stroke (`StrokeRecord`): bod
 
 **Rackets.** `SimPlayer.racket` changes three things and nothing else: the pace of every shot by its share of `SWING` and the spread of every shot (both in `skillsOf`), and how much a late, low or hard ball costs (at the end of `gauge`). The evening decides how much of it is left (`src/sim/racket.ts`): a wet face grips less, so control counts for less, and wind, wet, cold and fast turf make a big sweet spot count for more. Power needs no rule, because a dead ball takes the smash away by itself; `tonight` describes that for whoever has to choose. The AI, the ellipse on the screen and the analysis use the same numbers. Without a racket not a bit of the engine changes, so a new racket leaves the balance, the puzzles and the policy alone.
 
+**Signatures.** `SimPlayer.signatures` is a list of plain numbers (`Signature` in `types.ts`); the engine knows none of them by name. `flairOf` (`src/sim/signature.ts`) rolls them into one `Flair`, or into `null` without any, and then not a bit of the engine changes. What it touches: every shot's spread, pace, spin, reading and recovery (`skillsOf`), where a miss goes (`dip` in `perturb`), what a kind of ball costs (`gauge`), arms and legs (`legsOf`), the hand during a rally (`strainOf`: how long it is, how big the point, which side the last ball went to), how opponents lean (`readiness`), doubt with the partner (`doubtOf`) and what somebody knows and sees (`context.ts`, `blurFor` in `src/match/read.ts`). `signaturesOn` turns the weather into a steadier hand before the match. The preview, the analysis and the AI go through the same functions, so nothing has to be told twice. A new kind of effect is a field in `Signature`, a field in `Flair` and one line where it matters.
+
 ## What the screen may show
 
 - `listOptions(r)` and `legalShots(contact, isReturn)`: the shots that make sense.
@@ -75,6 +77,7 @@ After a change to physics, movement, shots or formation: `npm run train`, then `
 | Rally length | Reaction and running speed against the spread (`SPEED_SIGMA`, `LIFT_SIGMA`, `AIM_SIGMA`); a longer pace range per shot shortens the rallies of strong players |
 | What one attribute is worth | `SLOPES` in `shots.ts` |
 | What a racket is worth | `STEP` and `MODELS` in `src/data/rackets.ts`; which shots power helps: `SWING` in `shots.ts` (it pays through volleys and the ball that leaves the court); what the evening does to it: `gripOn` and `strayOn` in `racket.ts`. Then `npm run calibrate:rackets` |
+| What a signature is worth | Its `gains` and `costs` in `src/data/signatures.ts`, and `STRONG_BY` in `src/data/kit.ts` for how much a strong point matters. Then `npm run calibrate:signatures` |
 | A style that wins too much | Its `talent`: one number for the middle of the ladder and one per level, because a smash is worth more among beginners |
 
 Weigh every change with a few thousand points per number: 1,600 matches still leave 1.3% of noise on a win rate, and the strong bot about 1.5%.

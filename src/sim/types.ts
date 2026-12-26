@@ -124,13 +124,13 @@ export interface Signature {
   groove?: { same?: number; other?: number };
   /** How strongly opponents go by where this player usually aims. */
   habits?: number;
-  /** Calls the ball: no doubt with the partner, and the middle is theirs. */
-  voice?: true;
+  /** Calls the ball, 0 to 1: less doubt with the partner (none at 1), and more of the middle is theirs. */
+  voice?: number;
   /** Plays with anybody as with an old friend: the pair's chemistry is at least this, 0 to 1. */
   bond?: number;
   /** Metres closer to the net than usual, for the AI. */
   step?: number;
-  /** For a hand that gets steadier the worse the evening is, and a little wild in a quiet hall. */
+  /** For a hand that gets steadier the worse the evening is. */
   weather?: number;
   /**
    * `noise` is how much the AI misjudges, and `blur` how smeared the open floor looks to somebody who

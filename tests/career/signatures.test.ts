@@ -6,12 +6,12 @@ import { acceptOffer, startBreak } from '../../src/career/market.ts';
 import { ON_COURT, isOnCourt, learn, offerOf, signed, signsOf, signsOnCourt, wear } from '../../src/career/signatures.ts';
 import { signFeel } from '../../src/career/signFeel.ts';
 import type { Career } from '../../src/career/types.ts';
-import { SIGNS, signLevels, signatureFrom } from '../../src/data/signatures.ts';
+import { SIGNS } from '../../src/data/signatures.ts';
 import { IN_THE_WIND, WORTH } from '../../src/data/signatureWorth.ts';
-import { withKit } from '../../src/data/kit.ts';
+import { signLevels, signatureFrom, withKit } from '../../src/data/kit.ts';
 import { NORMAL_CONDITIONS } from '../../src/sim/physics.ts';
-import { makePlayer } from '../../src/sim/players.ts';
-import { STYLES } from '../../src/sim/types.ts';
+import { STYLE_SPECS, makePlayer } from '../../src/sim/players.ts';
+import { ATTRIBUTES, STYLES, type Attributes } from '../../src/sim/types.ts';
 import { Estimator } from '../../src/team/estimate.ts';
 import { mySeat, prepareMatch } from '../../src/team/day.ts';
 import { start } from './helpers.ts';
@@ -35,6 +35,14 @@ describe('a new level', () => {
       expect(new Set(o.signs.map((s) => s.way)).size).toBe(3);
       expect(offerOf(JSON.parse(JSON.stringify(c)) as Career)).toEqual(o);
     }
+  });
+
+  test('stays on the table when I wait and train something else', () => {
+    const c = signed(at(start(4), 7));
+    const o = offerOf(c)!;
+    const other = signed(withMe(c, (m) => ({ ...m, player: { ...m.player, attributes: { ...m.player.attributes, smash: 95, glass: 10 } } })));
+    expect(offerOf(other)).toEqual(o);
+    expect(offerOf(learn(at(other, 7, 6), o.signs[0]!.id))!.signs).not.toEqual(o.signs);
   });
 
   test('is one choice each, for good, and what I own is never offered again', () => {
@@ -71,7 +79,7 @@ describe('the four on court', () => {
     c = wear(wear(c, first, false), fifth, true);
     expect(isOnCourt(c, first)).toBe(false);
     expect(isOnCourt(c, fifth)).toBe(true);
-    expect(meIn(c).player.signatures).toEqual(signsOnCourt(c).map(signatureFrom));
+    expect(meIn(c).player.signatures).toEqual(signsOnCourt(c).map((s) => signatureFrom(s, meIn(c).player)));
     expect(() => wear(c, 'nothing', true)).toThrow();
     for (const s of signsOnCourt(c)) c = wear(c, s.id, false);
     expect('signatures' in meIn(c).player).toBe(false);
@@ -95,6 +103,14 @@ describe('the four on court', () => {
     expect(meIn(moved).player.signatures).toEqual(meIn(c).player.signatures);
   });
 
+  test('get stronger with what they lean on', () => {
+    const c = climbed();
+    const [s] = signsOnCourt(c) as [(typeof SIGNS)[number]];
+    const trained = signed(withMe(c, (m) => ({ ...m, player: { ...m.player, attributes: { ...m.player.attributes, [s.leansOn]: 99 } } })));
+    expect(meIn(trained).player.signatures![0]).toEqual(signatureFrom(s, meIn(trained).player));
+    expect(meIn(trained).player.signatures![0]).not.toEqual(meIn(c).player.signatures![0]);
+  });
+
   test('follow the game when a number changes, also in an older career', () => {
     const c = climbed();
     expect(signed(c)).toBe(c);
@@ -106,22 +122,25 @@ describe('the four on court', () => {
 });
 
 describe('what they are worth', () => {
-  test('has been measured for every signature and every style', () => {
+  test('has been measured for every signature', () => {
     expect(Object.keys(WORTH).sort()).toEqual(SIGNS.map((s) => s.id).sort());
     for (const s of SIGNS) {
-      expect(WORTH[s.id]).toHaveLength(STYLES.length);
-      const mean = WORTH[s.id]!.reduce((a, b) => a + b, 0) / STYLES.length;
-      expect(mean, s.name).toBeGreaterThan(0);
-      expect(mean, s.name).toBeLessThan(1.3);
+      const { usual, stronger } = WORTH[s.id]!;
+      expect(usual, s.name).toBeGreaterThan(0);
+      expect(usual, s.name).toBeLessThan(1);
+      expect(stronger, s.name).toBeGreaterThan(0.2);
     }
-    expect(Object.keys(IN_THE_WIND)).toEqual(SIGNS.filter((s) => s.does.weather).map((s) => s.id));
+    expect(Object.keys(IN_THE_WIND)).toEqual(SIGNS.filter((s) => s.gains.weather).map((s) => s.id));
   });
 
   test('is something else for somebody else, so there is no best four', () => {
-    const best = STYLES.map((style) => [...SIGNS].sort((a, b) => signLevels(b.id, style) - signLevels(a.id, style)).slice(0, ON_COURT).map((s) => s.id));
-    const always = SIGNS.filter((s) => best.every((b) => b.includes(s.id)));
-    expect(always.map((s) => s.name)).toEqual([]);
-    expect(new Set(best.flat()).size).toBeGreaterThanOrEqual(8);
+    const best = STYLES.map((style) => {
+      const attributes = Object.fromEntries(ATTRIBUTES.map((k) => [k, 50 + (STYLE_SPECS[style].attributes[k] ?? 0)])) as Attributes;
+      const worth = new Map(SIGNS.map((s) => [s, signLevels(s, { attributes })]));
+      return [...SIGNS].sort((a, b) => worth.get(b)! - worth.get(a)!).slice(0, ON_COURT);
+    });
+    for (const s of SIGNS) expect(best.filter((b) => b.includes(s)).length, s.name).toBeLessThanOrEqual(STYLES.length / 2);
+    expect(new Set(best.flat()).size).toBeGreaterThanOrEqual(14);
   });
 
   test('counts in the estimate', () => {
@@ -153,7 +172,7 @@ test('every signature is told in numbers that differ, in the hands of a beginner
         const { gain, price } = signFeel(s, p)!;
         for (const f of [gain, price]) expect(f.now, `${s.name}: ${f.label}, ${style} ${rating}`).not.toBe(f.was);
         // The same answer when it is already on court.
-        expect(signFeel(s, withKit(p, { signatures: [signatureFrom(s)] }))).toEqual({ gain, price });
+        expect(signFeel(s, withKit(p, { signatures: [signatureFrom(s, p)] }))).toEqual({ gain, price });
       }
     }
 });

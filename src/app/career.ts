@@ -95,12 +95,13 @@ export async function lookAtCareer(): Promise<void> {
 /** Changes only what is on the desk. */
 export const note = (o: Partial<Desk>): void => keep({ ...now(), desk: { ...now().desk, ...o } });
 
-/** Every step of the career ends here: the story follows, the news is collected, and it is saved. */
-function step(c: Career, o: Partial<Desk> = {}): void {
+/** Every step of the career ends here: my signatures follow what I can do now, the story follows, the news is collected, and it is saved. */
+function step(from: Career, o: Partial<Desk> = {}): void {
+  const c = signed(from);
   const { career: next, news } = readNews(followStory(c, peopleFor(c)));
   const desk = { ...next.desk, ...o };
   if (news.length > 0) desk.news = [...(desk.news ?? []), ...news];
-  keep({ ...next, desk });
+  keep(signed({ ...next, desk }));
 }
 
 const page = (p: Page): Partial<Desk> => ({ page: p });
@@ -156,7 +157,7 @@ export async function goCareer(s: Slot): Promise<void> {
   slot.value = s;
   const restarted = slots.value.some((x) => x.slot === s && x.state === 'ready' && x.restarted);
   // A story from an older version may still have to catch up, and rackets and signatures may have changed.
-  step(signed(rearmed(c)), restarted ? page({ kind: 'talk', title: 'The game was updated', line: 'The match you were playing does not fit the new version, so it starts again. Everything else is as you left it.' }) : {});
+  step(rearmed(c), restarted ? page({ kind: 'talk', title: 'The game was updated', line: 'The match you were playing does not fit the new version, so it starts again. Everything else is as you left it.' }) : {});
   show();
 }
 

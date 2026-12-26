@@ -2,14 +2,14 @@
  * What a signature does in your own hands, in numbers that mean something on court. Every number
  * comes out of the engine's own functions, once with and once without the signature.
  */
-import { withKit } from '../data/kit.ts';
-import { signatureFrom, type Sign } from '../data/signatures.ts';
+import { signatureFrom, withKit } from '../data/kit.ts';
+import { type Sign } from '../data/signatures.ts';
 import { Contact, Kind, type ContactKind } from '../sim/contact.ts';
 import { seatOf, type Seat } from '../sim/context.ts';
 import { timeToReach } from '../sim/movement.ts';
 import { NORMAL_CONDITIONS, End, Flight, physicsOf, simulate, type Conditions, type Launch } from '../sim/physics.ts';
 import { mindOf } from '../sim/players.ts';
-import { readiness } from '../sim/rally.ts';
+import { doubtOf, readiness } from '../sim/rally.ts';
 import { Rng } from '../sim/rng.ts';
 import { AIM_SIGMA, RISK_SPECS, SHOT_SPECS, flightTime, gauge, paceOf, perturb, solveLaunch, spreadFactor, spreadOf } from '../sim/shots.ts';
 import { rhythmOf, signaturesOn } from '../sim/signature.ts';
@@ -89,8 +89,8 @@ function netted(p: SimPlayer, shot: Shot, ball: Ball, to: readonly [number, numb
   return Math.round(net / 4);
 }
 /** Seconds to a ball this far away, straight ahead or straight back. */
-function run(p: SimPlayer, metres: number, back = false, fatigue = 0): number {
-  const s = seatFor(p, { fatigue });
+function run(p: SimPlayer, metres: number, back = false): number {
+  const s = seatFor(p);
   return timeToReach({ x: 0, y: back ? -2 : -8, vx: 0, vy: 0, delay: s.legs.reaction, tx: 0, ty: 0 }, s.legs, 0, back ? -2 - metres : -8 + metres);
 }
 /** Seconds before opponents move to my favourite side, or to the one I hardly use. */
@@ -127,7 +127,7 @@ const LINES: Readonly<Record<string, readonly [Line, Line]>> = {
   hands: [lands('A volley on a hard ball', 'volley', { ...VOLLEY, vx: 24 }), lands('An easy volley', 'volley', { ...VOLLEY, slack: 0.6 })],
   nose: [goes('A volley at the net', 'volley', { ...VOLLEY, y: -2 }), ['Six metres back for a lob', (p) => seconds(run(p, 6, true))]],
   fish: [['After the bounce your block reaches', (p) => cm(top(flown(p, 'block', { ...VOLLEY, x: -2, y: -3.2, z: 1 }, [3.8, 3.6]), 'bounce'))], goes('A volley', 'volley', VOLLEY)],
-  corner: [['After the glass your víbora reaches', (p) => cm(top(flown(p, 'vibora', FAR, [4, 7.6]), 'glass'))], ['Of a hundred late ones, in the net', (p) => `${netted(p, 'vibora', FAR, [4, 7.6])}`]],
+  corner: [['After the glass your víbora reaches', (p) => cm(top(flown(p, 'vibora', FAR, [4, 7.6]), 'glass'))], ['Into the net, of a hundred late ones:', (p) => `${netted(p, 'vibora', FAR, [4, 7.6])}`]],
   swing: [seen('a smash', 'smash'), goes('A smash', 'smash', HIGH)],
   still: [free('a bandeja', 'bandeja'), goes('A smash', 'smash', HIGH)],
   fence: [['After the glass a kick smash reaches', (p) => metres(top(flown(p, 'kick', KICK, [3.8, 4.2]), 'glass') / 100)], free('a smash', 'smash')],
@@ -135,14 +135,14 @@ const LINES: Readonly<Record<string, readonly [Line, Line]>> = {
   first: [lands('As third stroke a drive', 'ground', DRIVE, { shots: 2 }), lands('After ten strokes it', 'ground', DRIVE, { shots: 10 })],
   arm: [['You reach', (p) => metres(seatFor(p).legs.stretch)], lands('A drive in a hurry', 'ground', { ...DRIVE, slack: 0.15 })],
   start: [['You leave after', (p) => ms(seatFor(p).legs.reaction)], ['Wrong-footed, after', (p) => ms(seatFor(p).legs.reaction * (1 + 0.35 * (seatFor(p).flair?.guess ?? 1)))]],
-  diesel: [['Ten metres with tired legs', (p) => seconds(run(p, 10, false, 0.7))], ['Ten metres with fresh legs', (p) => seconds(run(p, 10))]],
+  diesel: [lands('After a long evening a drive', 'ground', DRIVE, { fatigue: 0.7 }), ['Ten metres with fresh legs', (p) => seconds(run(p, 10))]],
   vanish: [['A drop from up to', (p) => metres(Math.max(6, seatFor(p).flair?.dropFrom ?? 0))], seen('a drive', 'ground')],
   low: [goes('A chiquita', 'chiquita', { ...DRIVE, y: -8 }), lands('A drive', 'ground', DRIVE)],
   con: [['To the side you use least they leave after', (p) => ms(lean(p, 2))], ['To your favourite side, after', (p) => ms(lean(p, 0))]],
   ice: [lands('At match point a drive', 'ground', DRIVE, { pressure: 1 }), lands('With nothing at stake it', 'ground', DRIVE)],
   eye: [['The green light is smeared by', (p) => percent(100 * (seatFor(p).flair?.blur ?? 1))], free('a drive', 'ground')],
   record: [lands('To the same side again, a drive', 'ground', DRIVE, { side: 'same' }), lands('To another side it', 'ground', DRIVE, { side: 'other' })],
-  mouth: [['Doubt in the middle', (p) => (seatFor(p).flair?.voice ? 'None' : 'Now and then')], seen('a drive', 'ground')],
+  mouth: [['Both of you wait, of a hundred balls in between:', (p) => `${Math.round(100 * doubtOf(0, 0.5) * (1 - (seatFor(p).flair?.voice ?? 0)))}`], seen('a drive', 'ground')],
   shadow: [['Six metres back for a lob', (p) => seconds(run(p, 6, true))], ['You leave after', (p) => ms(seatFor(p).legs.reaction)]],
   foul: [lands('In wind and rain a drive', 'ground', DRIVE, { conditions: STORM }), lands('In a hall it', 'ground', DRIVE, { conditions: HALL })],
 };
@@ -153,7 +153,7 @@ export function signFeel(sign: Sign, me: SimPlayer): SignFeel | null {
   if (!lines) return null;
   const others = (me.signatures ?? []).filter((s) => s.id !== sign.id);
   const without = withKit(me, { racket: me.racket, signatures: others });
-  const having = withKit(me, { racket: me.racket, signatures: [...others, signatureFrom(sign)] });
+  const having = withKit(me, { racket: me.racket, signatures: [...others, signatureFrom(sign, me)] });
   const [gain, price] = lines.map(([label, value]): Feel => ({ label, was: value(without), now: value(having) }));
   return { gain: gain!, price: price! };
 }

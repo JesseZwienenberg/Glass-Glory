@@ -60,7 +60,7 @@ export const HELP: Record<Topic, Help> = {
       { part: 'court', name: 'Yellow ring', sign: 'ring', text: 'Nine out of ten balls land inside. It grows with power, a hard ball or tired legs.' },
       { part: 'court', name: 'Red stripes', sign: 'out', text: 'The part of the ring that is out. The label says how often you keep it in.' },
       { part: 'court', needs: 'danger', name: 'Easy volley, easy overhead', sign: 'cut', text: 'There they get your ball out of the air, at ease. Try another spot or another shot until it is gone.' },
-      { part: 'buttons', needs: 'coach', name: 'Your signatures', text: 'Above the shots you read which ones matter for this ball: green helps, red is the price.' },
+      { part: 'buttons', needs: 'coach', name: 'Your signatures', text: 'Under the shots you read which ones matter for this ball: green helps, red is the price.' },
       { part: 'court', name: 'White line', sign: 'come', text: 'The ball on its way to you. The small yellow circle is where you hit it.' },
       { part: 'court', needs: 'open', name: 'Green floor', sign: 'open', text: 'They arrive late there, as far as you can tell. Your Reading decides how sharp you see it.' },
       { part: 'court', needs: 'run', name: 'Orange line', sign: 'run', text: 'Your run after the shot. Dashed is where you come too late. Drag its end to stand elsewhere.' },
@@ -141,12 +141,13 @@ export const HELP: Record<Topic, Help> = {
   },
   signatures: {
     title: 'Signatures',
-    hint: 'A signature changes how you play, and it always costs something. Take what fits the balls you like to play.',
+    hint: 'A signature changes how you play, and it always costs something. Take one that leans on what you do well.',
     entries: [
       { name: 'A new level', text: 'Every time you reach a new level you choose one of three. It is yours for good. What you leave may come back later, but not often.' },
       { name: `${ON_COURT} on court`, text: `You can own more, but no more than ${ON_COURT} come along. Change them before any match, for free.` },
+      { name: 'Leans on', text: 'Every signature leans on one skill. The better that is, next to the rest of your game, the more the signature brings. The price stays the same. Training makes it stronger.' },
       { name: 'The numbers', text: 'Measured in your own hands: with this signature, and as you play now.' },
-      { name: 'In the match', text: 'When a signature matters for the ball in front of you, you read it above your choice.' },
+      { name: 'In the match', text: 'When a signature matters for the ball in front of you, you read it under the shots.' },
     ],
   },
   lineup: {

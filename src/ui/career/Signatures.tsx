@@ -6,23 +6,30 @@ import { meIn } from '../../career/clubs.ts';
 import { signFeel, type Feel } from '../../career/signFeel.ts';
 import { ON_COURT, isOnCourt, offerOf, signsOf, signsOnCourt, type SignOffer } from '../../career/signatures.ts';
 import type { Career } from '../../career/types.ts';
+import { SKILL_LABELS } from '../../content/skills.ts';
+import { fitOf } from '../../data/kit.ts';
 import { WAY_NAMES, type Sign } from '../../data/signatures.ts';
 import { Next } from '../icons.tsx';
 import { Hint, Page, Slip, Top } from './parts.tsx';
 
 export const Emblem = ({ s }: { s: Sign }) => <svg class="emblem" viewBox="0 0 24 24" aria-hidden="true"><path d={s.icon} /></svg>;
 
-const told = ({ label, was, now }: Feel): string => `${label} ${now}${was === now ? '' : `, was ${was}`}.`;
+/** Only breaks before a number, never between a number and its unit. */
+const whole = (text: string): string => text.replaceAll(' ', '\u00a0');
+const told = ({ label, was, now }: Feel): string => `${label} ${whole(now)}${was === now ? '' : `, ${whole(`was ${was}`)}`}.`;
 
 /** What it does and what it costs. With `me` also in numbers, for how I play now. */
 function Card({ s, c, numbers = false, under }: { s: Sign; c: Career; numbers?: boolean; under?: ComponentChildren }) {
-  const feel = numbers ? signFeel(s, meIn(c).player) : null;
+  const { player } = meIn(c);
+  const feel = numbers ? signFeel(s, player) : null;
+  const fit = fitOf(s, player);
   return (
     <>
       <Emblem s={s} />
       <span class="about">
         <strong>{s.name}</strong>
         <small>{WAY_NAMES[s.way]}</small>
+        <span class={`leans ${fit >= 1.15 ? 'good' : fit <= 0.85 ? 'bad' : ''}`}>Leans on {SKILL_LABELS[s.leansOn]} {Math.round(player.attributes[s.leansOn])}: <b>{Math.round(100 * fit)}% strength</b></span>
         <span class="plus">{s.gain}{feel && <em>{told(feel.gain)}</em>}</span>
         <span class="minus">{s.price}{feel && <em>{told(feel.price)}</em>}</span>
         {under}
@@ -63,8 +70,12 @@ function Mine({ c, close }: { c: Career; close: () => void }) {
     if (wearing || on < ON_COURT) wearSign(s.id, !wearing);
   };
   return (
-    <Slip title="Your signatures" close={close} base={<button type="button" class="play" onClick={close}>{on === 0 ? 'Play without' : `Play with ${on === 1 ? 'this one' : `these ${on}`}`}</button>}>
-      <p class={said ? 'hint' : 'note'} role="status">{said ? `${ON_COURT} is the most. Leave one at home first.` : `${on} of ${ON_COURT} on court. Tap to take one along or to leave it at home.`}</p>
+    <Slip title="Your signatures" close={close} base={(
+      <>
+        <p class={said ? 'hint' : 'note'} role="status">{said ? `${ON_COURT} is the most. Leave one at home first.` : `${on} of ${ON_COURT} on court. Tap to take one along or to leave it at home.`}</p>
+        <button type="button" class="play" onClick={close}>{on === 0 ? 'Play without' : `Play with ${on === 1 ? 'this one' : `these ${on}`}`}</button>
+      </>
+    )}>
       <div class="signs">
         {mine.map((s) => (
           <button type="button" key={s.id} aria-pressed={isOnCourt(c, s.id)} onClick={() => tap(s)}><Card s={s} c={c} numbers /></button>

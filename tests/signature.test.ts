@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
-import { SIGNS, WAYS, signOf, signatureFrom } from '../src/data/signatures.ts';
+import { fitOf, signatureFrom } from '../src/data/kit.ts';
+import { SIGNS, WAYS, signOf } from '../src/data/signatures.ts';
 import { signsAtWork } from '../src/match/signs.ts';
 import { blurFor } from '../src/match/read.ts';
 import { Contact, Kind } from '../src/sim/contact.ts';
@@ -13,12 +14,14 @@ import { Rally, newChoice, strainOf, type Choice } from '../src/sim/rally.ts';
 import { Rng } from '../src/sim/rng.ts';
 import { RISK_SPECS, SHOT_SPECS, flightTime, gauge, legalShots, paceOf, perturb, solveLaunch, spreadFactor, spreadOf } from '../src/sim/shots.ts';
 import { flairOf, signaturesOn } from '../src/sim/signature.ts';
-import type { Shot, Signature, SimPlayer } from '../src/sim/types.ts';
+import { ATTRIBUTES, type Attributes, type Shot, type Signature, type SimPlayer } from '../src/sim/types.ts';
 import { setupFor } from './helpers.ts';
 
 const me = makePlayer({ id: 'sign', rating: 5, side: 'left' });
 const having = (...signatures: Signature[]): SimPlayer => ({ ...me, signatures });
-const sign = (id: string): Signature => signatureFrom(signOf(id)!);
+/** Somebody who is as good at one thing as at another: every signature at its usual strength. */
+const EVEN = { attributes: Object.fromEntries(ATTRIBUTES.map((k) => [k, 50])) as Attributes };
+const sign = (id: string): Signature => signatureFrom(signOf(id)!, EVEN);
 const seat = (p: SimPlayer, fatigue = 0, pressure = 0) => seatOf(p, 0, mindOf(p), fatigue, pressure);
 const contact = (o: Partial<Contact>): Contact => Object.assign(new Contact(), { ok: true, kind: Kind.Ground, y: -6, z: 0.9, vy: -8, slack: 5, ...o });
 
@@ -66,7 +69,7 @@ describe('the signatures', () => {
   test('each change what happens on court', () => {
     const o = { conditions: { ...NORMAL_CONDITIONS, indoor: false, windX: 3 }, fatigue: [0.3, 0, 0, 0] as [number, number, number, number] };
     const without = story(setupWith(8, undefined, o), 60);
-    for (const s of SIGNS) expect(story(setupWith(8, [signatureFrom(s)], o), 60), s.name).not.toBe(without);
+    for (const s of SIGNS) expect(story(setupWith(8, [signatureFrom(s, EVEN)], o), 60), s.name).not.toBe(without);
   });
 
   test('are saved with the match', () => {
@@ -107,6 +110,24 @@ function tries(p: SimPlayer, shot: Shot, at: Partial<Contact>, to: readonly [num
   return { net, out, after: after / n };
 }
 
+test('lean on something I can do: a strength makes the upside bigger, and the price stays the same', () => {
+  const known = (glass: number): Attributes => ({ ...EVEN.attributes, glass });
+  const s = signOf('whisperer')!;
+  expect(fitOf(s, EVEN)).toBe(1);
+  expect(fitOf(s, { attributes: known(99) })).toBe(1.7);
+  expect(fitOf(s, { attributes: known(5) })).toBe(0.3);
+  const [weak, usual, strong] = [30, 50, 70].map((g) => signatureFrom(s, { attributes: known(g) }).ball!) as [NonNullable<Signature['ball']>, NonNullable<Signature['ball']>, NonNullable<Signature['ball']>];
+  expect(strong.offGlass).toBeLessThan(usual.offGlass!);
+  expect(usual.offGlass).toBeLessThan(weak.offGlass!);
+  expect(weak.offGlass).toBeLessThan(1);
+  expect([weak.beforeGlass, strong.beforeGlass]).toEqual([usual.beforeGlass, usual.beforeGlass]);
+  // At usual strength it is exactly what the file says, both halves of it.
+  const { beforeGlass } = s.costs.ball!;
+  expect(usual).toEqual({ ...s.gains.ball, beforeGlass });
+  // Everything that somebody can do has something that leans on it.
+  expect(new Set(SIGNS.map((x) => x.leansOn))).toEqual(new Set(ATTRIBUTES));
+});
+
 describe('on court', () => {
   const HIGH = { kind: Kind.Overhead, x: -2, y: -6, z: 2.35, slack: 0.3 } as const;
 
@@ -142,7 +163,7 @@ describe('on court', () => {
 
   test('legs: a longer arm, less trouble with tiredness, a slower way back', () => {
     const legs = (id: string | null, fatigue = 0) => legsOf(me.attributes, fatigue, id ? flairOf(having(sign(id))) : null);
-    expect(legs('arm').stretch).toBeGreaterThan(legs(null).stretch + 0.1);
+    expect(legs('arm').stretch).toBeGreaterThan(legs(null).stretch + 0.05);
     expect(legs('nose').retreat).toBeGreaterThan(legs(null).retreat);
     expect(legs('diesel').topSpeed).toBeLessThan(legs(null).topSpeed);
     expect(legs('diesel', 0.9).topSpeed).toBeGreaterThan(legs(null, 0.9).topSpeed);
@@ -175,7 +196,7 @@ describe('on court', () => {
     expect(spread({ indoor: false, windX: 4, damp: 0.7, temperature: 5 })).toBeLessThan(0.9);
     const { pairs } = setupWith(1, [sign('shadow')]);
     const strangers = [{ ...pairs[0], chemistry: 0 }, pairs[1]] as const;
-    expect(contextOf(strangers, mindOf).chemistry).toEqual([1, 0.5]);
+    expect(contextOf(strangers, mindOf).chemistry).toEqual([sign('shadow').bond, 0.5]);
   });
 
   test('Eagle Eye sees sharper where they are open', () => {

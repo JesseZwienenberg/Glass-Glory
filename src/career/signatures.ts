@@ -3,7 +3,8 @@
  * four are part of the player (`SimPlayer.signatures`), so every match and every estimate counts
  * with them. Nobody else has any: what is special about other people is already in what they can do.
  */
-import { SIGNS, signLevels, signOf, signatureFrom, type Sign, type Way } from '../data/signatures.ts';
+import { signLevels, signatureFrom } from '../data/kit.ts';
+import { SIGNS, signOf, type Sign, type Way } from '../data/signatures.ts';
 import type { Conditions } from '../sim/physics.ts';
 import { Rng, hash } from '../sim/rng.ts';
 import { meIn, withMe } from './clubs.ts';
@@ -11,9 +12,11 @@ import type { Career } from './types.ts';
 
 /** How many come along on court. */
 export const ON_COURT = 4;
-const CHOICES = 3;
-/** The first card is drawn from this many that suit how you play best. */
-const SUITING = 6;
+/**
+ * The three cards are drawn from this many that suit you best. So there are always two that make sense
+ * for who you are now, and one that would take you somewhere else.
+ */
+const SUITING = [6, 12, SIGNS.length];
 /** How often something you left on the table comes back, next to something new. */
 const AGAIN = 0.15;
 /** Something for a way you already chose counts as this much better, in levels: a style of your own has to be possible. */
@@ -32,31 +35,30 @@ export interface SignOffer {
 }
 
 /**
- * The three for the first level that still waits for a choice: one that suits how you play, and two
- * that would take you somewhere else, each from another way to play. The same career always gets the
- * same three, so closing the game changes nothing.
+ * The three for the first level that still waits for a choice, each from another way to play. Once
+ * they are on the table they stay the same (`signed`), so waiting changes nothing.
  */
 export function offerOf(c: Career): SignOffer | null {
   const [level] = c.signatures.toChoose;
   if (level === undefined) return null;
-  const { owned, seen = [] } = c.signatures;
-  const { style } = meIn(c).player;
+  const { owned, seen = [], offer = [] } = c.signatures;
+  const waiting = known(offer).filter((s) => !owned.includes(s.id));
+  if (waiting.length === SUITING.length) return { level, signs: waiting };
+  const { player } = meIn(c);
   const ways = signsOf(c).map((s) => s.way);
   const rng = new Rng(hash(c.seed, level, 607));
   const chance = (s: Sign): number => (seen.includes(s.id) ? AGAIN : 1);
-  const left = SIGNS.filter((s) => !owned.includes(s.id));
-  const suits = (s: Sign): number => signLevels(s.id, style) + SAME_WAY * ways.filter((w) => w === s.way).length;
+  const suits = (s: Sign): number => signLevels(s, player) + SAME_WAY * ways.filter((w) => w === s.way).length;
   const picked: Sign[] = [];
   const draw = (from: readonly Sign[]): void => {
     if (from.length === 0) return;
     let at = rng.next() * from.reduce((t, s) => t + chance(s), 0);
     picked.push(from.find((s) => (at -= chance(s)) < 0) ?? from.at(-1)!);
   };
-  draw([...left].sort((a, b) => suits(b) - suits(a)).slice(0, SUITING));
-  while (picked.length < Math.min(CHOICES, left.length)) {
+  const left = SIGNS.filter((s) => !owned.includes(s.id)).sort((a, b) => suits(b) - suits(a));
+  for (const n of SUITING) {
     const taken = new Set<Way>(picked.map((s) => s.way));
-    const other = left.filter((s) => !taken.has(s.way));
-    draw(other.length ? other : left.filter((s) => !picked.includes(s)));
+    draw(left.filter((s) => !taken.has(s.way)).slice(0, n));
   }
   // Which one suits you is for you to find out.
   for (let i = picked.length - 1; i > 0; i--) {
@@ -68,10 +70,21 @@ export function offerOf(c: Career): SignOffer | null {
 
 const withSigns = (c: Career, o: Partial<Career['signatures']>): Career => signed({ ...c, signatures: { ...c.signatures, ...o } });
 
-/** Puts the chosen four on the player. Also for a career from before a signature was changed. */
-export function signed(c: Career): Career {
-  const signatures = signsOnCourt(c).map(signatureFrom);
-  if (JSON.stringify(signatures) === JSON.stringify(meIn(c).player.signatures ?? [])) return c;
+/** The three for a new level go on the table, once. */
+function dealt(c: Career): Career {
+  const signs = offerOf(c)?.signs.map((s) => s.id);
+  return signs && signs.join() !== c.signatures.offer?.join() ? { ...c, signatures: { ...c.signatures, offer: signs } } : c;
+}
+
+/**
+ * Puts the chosen four on the player, as strong as they are now: after training, or in a career from
+ * before a signature was changed. And deals the cards for a new level.
+ */
+export function signed(career: Career): Career {
+  const c = dealt(career);
+  const { player: me } = meIn(c);
+  const signatures = signsOnCourt(c).map((s) => signatureFrom(s, me));
+  if (JSON.stringify(signatures) === JSON.stringify(me.signatures ?? [])) return c;
   return withMe(c, (m) => {
     const { signatures: _, ...player } = m.player;
     return { ...m, player: signatures.length ? { ...player, signatures } : player };
@@ -87,6 +100,7 @@ export function learn(c: Career, id: string): Career {
     owned: [...owned, id],
     equipped: signsOnCourt(c).length < ON_COURT ? [...equipped, id] : equipped,
     toChoose: toChoose.slice(1),
+    offer: undefined,
     seen: [...new Set([...seen, ...offer.signs.map((s) => s.id)])].filter((x) => x !== id),
   });
 }
@@ -101,7 +115,7 @@ export function wear(c: Career, id: string, on: boolean): Career {
 
 /** The four that are worth most on this evening, for the bots. */
 export function wearBest(c: Career, evening: Conditions): Career {
-  const { style } = meIn(c).player;
-  const worth = (s: Sign): number => signLevels(s.id, style, evening);
-  return withSigns(c, { equipped: signsOf(c).sort((a, b) => worth(b) - worth(a)).slice(0, ON_COURT).map((s) => s.id) });
+  const { player } = meIn(c);
+  const worth = (s: Sign): number => signLevels(s, player, evening);
+  return withSigns(c, { equipped: signsOf(c).filter((s) => worth(s) > 0).sort((a, b) => worth(b) - worth(a)).slice(0, ON_COURT).map((s) => s.id) });
 }

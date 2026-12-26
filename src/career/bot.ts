@@ -3,7 +3,7 @@
  * The bots only use what a player can see and do.
  */
 import { LOANER, WEIGHTS, levelsIn, modelOf, type Steps } from '../data/rackets.ts';
-import { signLevels } from '../data/signatures.ts';
+import { signLevels } from '../data/kit.ts';
 import { Match, autoMatch } from '../sim/match.ts';
 import type { Conditions } from '../sim/physics.ts';
 import { tonight } from '../sim/racket.ts';
@@ -119,9 +119,9 @@ export function botPicks(c: Career, evening: Conditions): Career {
 
 /** A signature for every new level: the one that suits them best. */
 export function botLearns(c: Career): Career {
-  const { style } = meIn(c).player;
+  const { player } = meIn(c);
   let next = c;
-  for (let o = offerOf(next); o; o = offerOf(next)) next = learn(next, o.signs.reduce((a, b) => (signLevels(b.id, style) > signLevels(a.id, style) ? b : a)).id);
+  for (let o = offerOf(next); o; o = offerOf(next)) next = learn(next, o.signs.reduce((a, b) => (signLevels(b, player) > signLevels(a, player) ? b : a)).id);
   return next;
 }
 

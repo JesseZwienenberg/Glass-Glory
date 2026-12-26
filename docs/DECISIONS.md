@@ -158,3 +158,15 @@ One line each: what was chosen, and why.
 - **The Mirror plays with your racket**: anything else would be an excuse.
 - **Unknown opponents are pictured a little above their rating** (`AT_HOME` in `src/team/scouting.ts`): captains put people on their own side and with a partner they like, which is worth 0.22 level in every year of a career. Without it, estimates were about 6 points too hopeful.
 - **The calibration ties have no absences**: who is away is luck, and the measurement is about choices.
+- **Twenty-four signatures, three for each of eight ways to play**: enough for the seven choices of a career to become a style of its own, and few enough to give each a clear face.
+- **Every signature leans on one skill, and only the upside grows with it**: with fixed numbers the same four were best for everybody (56,000 matches showed it). Now a wall and a bomber want different ones, and a price that stays the same makes a bad fit a bad choice.
+- **Strength is measured against the rest of your own game**, not against other players: a signature is about who you are, and it does not lose its value as you climb.
+- **The three cards come from three ways to play, two of them near who you are now**: there is always a real choice, and always a way to become somebody else.
+- **Dealt cards stay on the table**: waiting a week or loading a save should not bring better ones.
+- **The choice opens by itself but can be put off**: a new level deserves its moment, and nobody should be forced to decide in a hurry.
+- **A signature is yours for good, changing the four on court is free**: the first is who you are, the second is a plan for tonight, like the racket and its weights.
+- **Only you have signatures, and The Mirror copies them**: other people already have styles, strong points and habits, and the balance of the whole engine rests on those.
+- **The numbers on a card come from the engine, in your own hands**: metres, km/h and milliseconds, so nobody has to trust an adjective.
+- **During a decision only the signatures that change this ball are named, never which shot is best**: they explain, they don't choose.
+- **What a signature is worth is measured once and saved in a file**: bots and estimates need it in an instant, and the game itself never uses it on court.
+- **The spread on the training and racket screens uses the engine's own aim error** (`AIM_SIGMA`): it still had the number from before the final balance, so the metres shown were about a fifth too small.
