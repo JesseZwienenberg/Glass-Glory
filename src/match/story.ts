@@ -5,9 +5,10 @@ import type { PointPlan } from '../sim/match.ts';
 import { addPoint, cloneScore, gamesTotal, isGoldenPoint, pointsText, setsWon, type Score } from '../sim/score.ts';
 import type { Shot } from '../sim/types.ts';
 import { SHOT_TEXT } from '../data/shots.ts';
-import { finishOf, type Film, type Finish } from './film.ts';
+import { finishOf, type Film } from './film.ts';
 import { TRICK_TEXT } from './tricks.ts';
 import type { QuickPoint } from './session.ts';
+import { WATCH, worthOf, type Worth } from './worth.ts';
 
 export interface Names {
   /** Seat of the player with the phone, called "you". */
@@ -21,13 +22,18 @@ const whose = (n: Names, i: number): string => (i === n.me ? 'Your' : `${n.names
 
 const PLURAL: Partial<Record<string, string>> = { smash: 'smashes', kick: 'kick smashes', vibora: 'víboras', rulo: 'rulos', chiquita: 'chiquitas', serve: 'serves', return: 'returns', ground: 'drives' };
 const plural = (shot: keyof typeof SHOT_TEXT): string => PLURAL[shot] ?? `${SHOT_TEXT[shot].name.toLowerCase()}s`;
-const NUMBER = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
+const NUMBER = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
 const count = (n: number): string => NUMBER[n] ?? String(n);
 
+/** How many points went by without me choosing anything. */
+export const playedFor = (n: number): string => `${n === 1 ? 'One point' : `${n} points`} played for you`;
+
 export interface Montage {
+  /** Empty when there is nothing to say. */
   line: string;
-  /** Index of the point worth seeing, or -1. */
+  /** Index of the point that is worth seeing, and the stroke from which. -1 when none of them is: then the match goes straight on. */
   show: number;
+  from: number;
   /** What the line is about, so the next one can be about something else. */
   about: string;
 }
@@ -42,11 +48,12 @@ interface Idea {
 const NET_SHOTS: readonly Shot[] = ['volley', 'block', 'drop', 'bandeja', 'vibora', 'rulo', 'smash', 'kick'];
 
 /**
- * What went on between two key points, in one line, and the point that shows it. `told` is what
- * the earlier lines of this match were about: something new is worth more than the same again.
+ * What went on between two key points, in one line, and the best point of them if that is good enough to watch. `told`
+ * is what the earlier lines of this match were about: something new is worth more than the same again. `tricks`: whether
+ * a trick is going to be seen.
  */
-export function montageOf(points: readonly QuickPoint[], n: Names, told: readonly string[] = []): Montage {
-  if (!points.length) return { line: '', show: -1, about: '' };
+export function montageOf(points: readonly QuickPoint[], n: Names, told: readonly string[] = [], tricks = false): Montage {
+  if (!points.length) return { line: '', show: -1, from: 0, about: '' };
   const us = teamOf(n.me);
   const ideas: Idea[] = [];
   const add = (about: string, line: string, weight: number, list: number[]): void => {
@@ -114,8 +121,6 @@ export function montageOf(points: readonly QuickPoint[], n: Names, told: readonl
   const doubt = all.filter((i) => points[i]!.reason === 'confusion' && points[i]!.winner !== us);
   if (doubt.length) add('doubt', doubt.length > 1 ? 'Yours, mine, nobody\'s. Again' : 'Yours? Mine? Nobody took it', 1.6 + doubt.length, doubt);
 
-  const long = all.reduce((a, b) => (points[b]!.shots > points[a]!.shots ? b : a), 0);
-  if (points[long]!.shots >= 16) add('long rally', `A rally of ${points[long]!.shots} shots, and ${points[long]!.winner === us ? 'you' : 'they'} won it`, 1 + points[long]!.shots / 16, [long]);
   const mean = points.reduce((sum, p) => sum + p.shots, 0) / points.length;
   if (points.length >= 5 && mean < 4.2) add('short', 'Short points, nobody finds a rhythm', 2.2, all);
   if (points.length >= 5 && mean > 9.5) add('long', 'Long rallies, heavy legs on both sides', 2.2, all);
@@ -127,10 +132,30 @@ export function montageOf(points: readonly QuickPoint[], n: Names, told: readonl
   if (won.length >= lost.length * 2 && won.length > 2) add('on top', 'You are on top of them', 1.5, won);
   if (lost.length >= won.length * 2 && lost.length > 2) add('on top', 'They have the upper hand', 1.5, lost);
 
-  const best = ideas.sort((a, b) => b.weight - a.weight)[0];
-  const pool = best?.points ?? all;
-  const show = [...pool].sort((a, b) => appeal(points[b]!) - appeal(points[a]!))[0]!;
-  return { line: best?.line ?? plainLine(points[show]!, n), show, about: best?.about ?? '' };
+  const worth = points.map((p) => worthOf(p.film, tricks));
+  const top = all.reduce((a, b) => (worth[b]!.value > worth[a]!.value ? b : a), 0);
+  const shown = worth[top]!.value >= WATCH;
+  if (shown) {
+    const about = `see ${worth[top]!.about}`;
+    add(about, watchLine(worth[top]!, points[top]!, n, told.filter((t) => t === about).length), 1 + worth[top]!.value / 3, [top]);
+  }
+  // With a film the line is about what is on screen.
+  const best = ideas.filter((x) => !shown || x.points.includes(top)).sort((a, b) => b.weight - a.weight)[0];
+  return { line: best?.line ?? '', show: shown ? top : -1, from: shown ? worth[top]!.from : 0, about: best?.about ?? '' };
+}
+
+/** What to look for in a point, without telling how it ends. `again`: how often there was such a line before. */
+function watchLine({ about, seat, saves }: Worth, p: QuickPoint, n: Names, again: number): string {
+  const me = seat === n.me;
+  const [name, whom] = [who(n, seat), me ? 'yourself' : n.names[seat]!];
+  const lines = {
+    rally: [`${cap(count(p.shots))} shots in one rally`, 'A rally that will not end', `The end of a rally of ${p.shots} shots`],
+    save: saves > 1 ? ['Nobody gives up on a ball here', 'Everything comes back in this one', 'This ball refuses to die', 'Look at the ground they cover']
+      : [`${name} just ${me ? 'get' : 'gets'} to this one`, `Watch ${whom} run for this one`],
+    trick: [`${name} ${me ? 'show' : 'shows'} off`],
+    finish: [`Keep an eye on ${whom}`, `Watch how ${me ? 'you end' : `${name} ends`} this`, `${name} ${me ? 'have' : 'has'} seen enough of this rally`],
+  }[about];
+  return lines[again % lines.length]!;
 }
 
 interface GameWon {
@@ -159,18 +184,6 @@ function gamesIn(points: readonly QuickPoint[]): GameWon[] {
 
 const cap = (s: string): string => s[0]!.toUpperCase() + s.slice(1);
 
-/** How much a point is worth watching. */
-export function appeal(p: QuickPoint): number {
-  const finish = finishOf(p.film);
-  const bonus: Partial<Record<Finish, number>> = { porTres: 6, porCuatro: 7, cameBack: 7, dropped: 5, winner: 3, confusion: 3 };
-  return Math.min(12, p.shots) * 0.4 + (bonus[finish] ?? 0) + (p.last.shot === 'smash' || p.last.shot === 'kick' ? 1 : 0);
-}
-
-/** The end of one point as a sentence. */
-function plainLine(p: QuickPoint, n: Names): string {
-  return endingOf(p.film, n, false).line;
-}
-
 export interface Ending {
   /** Two or three words, shown big. */
   shout: string;
@@ -178,12 +191,12 @@ export interface Ending {
   line: string;
 }
 
-/** How a point ended. A summary leaves out how somebody showed off with the last ball, because that is not always on screen. */
-export function endingOf(film: Film, n: Names, tricks = true): Ending {
+/** How a point ended. */
+export function endingOf(film: Film, n: Names): Ending {
   const s = film.strokes.at(-1)!;
   const p = s.hitter;
   const finish = finishOf(film);
-  const trick = tricks ? s.trick : null;
+  const { trick } = s;
   const shot = SHOT_TEXT[s.shot].name.toLowerCase() + (trick ? ` ${TRICK_TEXT[trick].how}` : '');
   const you = p === n.me;
   switch (finish) {

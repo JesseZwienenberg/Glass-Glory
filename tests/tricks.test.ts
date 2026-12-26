@@ -131,7 +131,8 @@ describe('how it is told', () => {
       const was = s.trick;
       s.trick = 'tweener';
       const told = endingOf(f, names);
-      const plain = endingOf(f, names, false);
+      s.trick = null;
+      const plain = endingOf(f, names);
       s.trick = was;
       expect(plain.line).not.toContain(TRICK_TEXT.tweener.how);
       expect(told).toMatchObject({ shout: 'Magic!', line: expect.stringContaining(TRICK_TEXT.tweener.how) });
