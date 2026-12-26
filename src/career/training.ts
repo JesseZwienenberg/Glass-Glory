@@ -1,12 +1,12 @@
 /** One week: train, rest, scout or practise. This is where strength comes from. */
 import { legsOf } from '../sim/movement.ts';
-import { attributeLevel } from '../sim/players.ts';
+import { attributeLevel, levelOf, talentOf } from '../sim/players.ts';
 import { Rng, hash, hashText } from '../sim/rng.ts';
 import { SHOT_SPECS, skillsOf, strainFactor } from '../sim/shots.ts';
-import { ATTRIBUTES, type Attribute, type Attributes, type Racket, type Shot } from '../sim/types.ts';
+import { ATTRIBUTES, type Attribute, type Attributes, type Racket, type Shot, type SimPlayer, type Style } from '../sim/types.ts';
 import { SHOT_TEXT } from '../data/shots.ts';
 import { learned } from '../team/scouting.ts';
-import { chemistryOf, clamp, memberOf, passWeek, practise, round3 } from '../team/squad.ts';
+import { POINTS_PER_LEVEL, chemistryOf, clamp, memberOf, passWeek, practise, round3 } from '../team/squad.ts';
 import { PRACTISE_LINES, REST_LINES, SCOUT_LINES, SESSION_SPECS, SPECIALS, type Special } from './content/training.ts';
 import { bestSix, clubOf, meIn, mySquad, strongest, withMe, withSquad } from './clubs.ts';
 import { opponentOf } from './day.ts';
@@ -16,29 +16,38 @@ import { ME, type Career, type Effect, type WeekPlan } from './types.ts';
 /** The dials of a career's pace. Set with `npm run calibrate:career`. */
 export const TRAINING = {
   /** Attribute points for a full training when fresh, before all corrections. */
-  gain: 2.3,
+  gain: 1.35,
   /** Your best things: up to `free` points above your own average they grow as quickly as the rest, then slower, to nothing after `fades` more. */
   free: 6,
   fades: 36,
   /** The same for your average against that of the team: a team far below you has little left to teach. */
-  school: { free: 2, fades: 36, least: 0.15 },
-  /** From this attribute on every point is harder than the last, and at `limit` nobody gets any further. */
-  hard: 68,
+  school: { free: 1.4, fades: 24, least: 0.15 },
+  /** From this attribute on every point is harder than the last, and at `limit` nobody gets any further. For a style of average talent, like `upkeep`. */
+  hard: 63,
   limit: 98,
   /** Extra for what you keep working on: this much per share of recent trainings, at most `most`. */
   habit: { per: 1.2, most: 0.3, memory: 0.88 },
   /** Share of the points above `from` that is lost in a week. The top is hard to reach and hard to keep. */
-  upkeep: { from: 72, share: 0.02 },
+  upkeep: { from: 66, share: 0.02 },
   /** Up to `fresh` fatigue costs nothing. Above it every point takes away `slope` of what you learn, so a week of rest pays for itself. */
   tired: { fresh: 0.2, slope: 1.5, least: 0.1 },
   /** Points on every attribute for playing a match, before the same corrections. */
-  match: 0.05,
+  match: 0.034,
   /** Share of the fatigue that is still there a week later, normally and after a week of rest. */
   carry: 0.7,
   rested: 0.2,
   coach: 0.25,
   bond: 0.15,
 } as const;
+
+/**
+ * Some styles need more attribute points than others to play at the same level, and at the top even
+ * more. Without this an ex-tennis player would need years longer than a lobber for the same climb.
+ */
+const styleOf = (style: Style): { pace: number; crest: number } => ({
+  pace: 1 + (talentOf(style, 0) - talentOf(style, 1)) / POINTS_PER_LEVEL,
+  crest: talentOf(style, 2),
+});
 
 const averageOf = (a: Attributes): number => ATTRIBUTES.reduce((s, k) => s + a[k], 0) / ATTRIBUTES.length;
 
@@ -49,17 +58,19 @@ const averageOf = (a: Attributes): number => ATTRIBUTES.reduce((s, k) => s + a[k
  */
 export function receptive(c: Career, attribute: Attribute, me: Attributes = meIn(c).player.attributes): number {
   const { school } = TRAINING;
+  const { style } = meIn(c).player;
+  const { pace, crest } = styleOf(style);
   const mean = averageOf(me);
-  const ahead = mean - attributeLevel(bestSix(mySquad(c)));
+  const ahead = attributeLevel(levelOf(me, style)) - attributeLevel(bestSix(mySquad(c)));
   const teaches = clamp(1 - (ahead - school.free) / school.fades, school.least, 1);
   const now = me[attribute];
   const room = clamp(1 - (now - mean - TRAINING.free) / TRAINING.fades, 0.08, 1);
-  const top = clamp((TRAINING.limit - now) / (TRAINING.limit - TRAINING.hard), 0, 1);
+  const top = clamp((TRAINING.limit + crest - now) / (TRAINING.limit - TRAINING.hard), 0, 1);
   const habit = 1 + Math.min(TRAINING.habit.most, TRAINING.habit.per * (c.habits?.[attribute] ?? 0));
   const { fresh, slope, least } = TRAINING.tired;
   const sharp = clamp(1 - slope * (c.fatigue - fresh), least, 1);
   const coach = clubOf(c).coach === attribute ? 1 + TRAINING.coach : 1;
-  return teaches * room * top * habit * coach * (1 + TRAINING.bond * c.bond) * sharp * (1 + 0.1 * meIn(c).form);
+  return pace * teaches * room * top * habit * coach * (1 + TRAINING.bond * c.bond) * sharp * (1 + 0.1 * meIn(c).form);
 }
 
 /** The tempting offer of this week, or null. */
@@ -154,10 +165,10 @@ function practised(c: Career, attribute: Attribute): NonNullable<Career['habits'
 }
 
 /** What a week does to somebody at the top who does not practise it. */
-const fading = (a: Attributes): Effect[] =>
-  (Object.keys(a) as Attribute[])
-    .filter((k) => a[k] > TRAINING.upkeep.from)
-    .map((attribute) => ({ kind: 'attribute', who: ME, attribute, by: -TRAINING.upkeep.share * (a[attribute] - TRAINING.upkeep.from) }));
+function fading({ attributes: a, style }: SimPlayer): Effect[] {
+  const from = TRAINING.upkeep.from + styleOf(style).crest;
+  return (Object.keys(a) as Attribute[]).filter((k) => a[k] > from).map((attribute) => ({ kind: 'attribute', who: ME, attribute, by: -TRAINING.upkeep.share * (a[attribute] - from) }));
+}
 
 /** Spends the week before a match day or the tournament. */
 export function spendWeek(c: Career, plan: WeekPlan): { career: Career; report: WeekReport } {
@@ -171,7 +182,7 @@ export function spendWeek(c: Career, plan: WeekPlan): { career: Career; report: 
     title: '', line: '', gains: [], proof: null, fatigue: { from: c.fatigue, to: 0 }, chemistry: null, scouted: [],
   };
   let load = 0;
-  let next = applyEffects(c, fading(before));
+  let next = applyEffects(c, fading(meIn(c).player));
   const train = (trains: readonly (readonly [Attribute, number])[]): void => {
     next = applyEffects(next, gainsOf(c, trains).map(([attribute, by]) => ({ kind: 'attribute', who: ME, attribute, by })));
   };

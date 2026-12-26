@@ -1,15 +1,16 @@
 import { describe, expect, test } from 'vitest';
 import { NORMAL_CONDITIONS, physicsOf } from '../../src/sim/physics.ts';
 import { ratingChange } from '../../src/sim/rating.ts';
-import { ATTRIBUTES, type Attributes } from '../../src/sim/types.ts';
-import { chemistryOf } from '../../src/team/squad.ts';
+import { makePlayer } from '../../src/sim/players.ts';
+import { ATTRIBUTES, STYLES, type Attributes } from '../../src/sim/types.ts';
+import { POINTS_PER_LEVEL, chemistryOf, trueLevel } from '../../src/team/squad.ts';
 import { clubOf, meIn, mySquad, withMe } from '../../src/career/clubs.ts';
 import { conditionsOn, forecastOf } from '../../src/career/conditions.ts';
 import { SESSION_SPECS, SPECIALS } from '../../src/career/content/training.ts';
 import { opponentOf } from '../../src/career/day.ts';
 import { ratingStory } from '../../src/career/rating.ts';
 import { proofOf, receptive, specialOf, spendWeek } from '../../src/career/training.ts';
-import { SEASONS, SESSIONS, type Career, type Session, type WeekPlan } from '../../src/career/types.ts';
+import { ME, SEASONS, SESSIONS, type Career, type Session, type WeekPlan } from '../../src/career/types.ts';
 import { start } from './helpers.ts';
 
 const lobOf = (c: Career): number => meIn(c).player.attributes.lob;
@@ -126,8 +127,18 @@ describe('a plan', () => {
     for (const list of [['smash', 'overhead', 'volley', 'legs', 'touch'], ['glass', 'lob', 'legs', 'reading', 'drive']] as const) {
       const plan = after(resting(4, least(list)));
       expect(plan.mean - begin).toBeGreaterThan(0.9 * (patch.mean - begin));
-      expect(plan.spread).toBeGreaterThan(patch.spread + 5);
+      expect(plan.spread).toBeGreaterThan(patch.spread + 0.7 * POINTS_PER_LEVEL);
     }
+  });
+
+  test('takes every style equally far, also those that need more points for a level', () => {
+    const climb = STYLES.map((style) => {
+      let c = withMe(start(), (m) => ({ ...m, player: makePlayer({ id: ME, rating: 5, style }) }));
+      const from = trueLevel(meIn(c).player);
+      for (let i = 0; i < 48; i++) c = { ...spendWeek({ ...c, phase: 'week', day: null, fatigue: 0, calendar: { ...c.calendar, count: i } }, least(SESSIONS)(c)).career };
+      return from - trueLevel(meIn(c).player);
+    });
+    expect(Math.min(...climb)).toBeGreaterThan(0.85 * Math.max(...climb));
   });
 
   test('never takes anybody past what is possible', () => {
