@@ -96,7 +96,7 @@ export const SIGNS: readonly Sign[] = [
     icon: 'M3 12c4-6 10-6 14 0-4 6-10 6-14 0zM17 12l4-4v8zM7 10.5l2 2M9 10.5l-2 2',
     leansOn: 'net',
     gains: { shots: { block: { pace: 1.05, spin: 2.2, spread: 0.8 } } },
-    costs: { shots: { volley: { pace: 0.91 } } },
+    costs: { shots: { volley: { pace: 0.89 } } },
   },
   {
     id: 'corner', name: 'Dead Corner', way: 'above',
@@ -186,7 +186,7 @@ export const SIGNS: readonly Sign[] = [
     icon: 'M4 21V5h9v16M3 21h11M6 8h5v4H6zM13 11h3v6a2 2 0 0 0 4 0V8l-3-3',
     leansOn: 'stamina',
     gains: { legs: { tired: 0.7 } },
-    costs: { legs: { speed: 0.95 } },
+    costs: { legs: { speed: 0.943 } },
   },
   {
     id: 'vanish', name: 'Vanishing Act', way: 'touch',

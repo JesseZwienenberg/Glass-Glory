@@ -170,3 +170,4 @@ One line each: what was chosen, and why.
 - **During a decision only the signatures that change this ball are named, never which shot is best**: they explain, they don't choose.
 - **What a signature is worth is measured once and saved in a file**: bots and estimates need it in an instant, and the game itself never uses it on court.
 - **The spread on the training and racket screens uses the engine's own aim error** (`AIM_SIGMA`): it still had the number from before the final balance, so the metres shown were about a fifth too small.
+- **The best four signatures together are worth a bit more than a level** (2 to 4 points in 100): choosing them well has to matter, and it stays below what perfect decisions win. For a bot that plays the key points as well as possible they add 4.6 points there and 3.3 in all others, so no signature hides a trick.
