@@ -1,6 +1,7 @@
 /** Where and in what weather a match is played. */
 import type { Conditions } from '../sim/physics.ts';
 import { Rng, hash } from '../sim/rng.ts';
+import { HARD_WIND, WINDY } from '../match/wind.ts';
 import { clamp } from '../team/squad.ts';
 import { CONDITION_NOTES, HALL, WEATHER, type ConditionNote } from './content/conditions.ts';
 import type { HomeCourt, Season } from './types.ts';
@@ -40,7 +41,7 @@ export interface Forecast {
 export function forecastOf(c: Conditions): Forecast {
   const wind = c.indoor ? 0 : Math.hypot(c.windX, c.windY);
   const weights: [ConditionNote, number][] = [
-    ['wind', wind / 2.5],
+    ['wind', wind / WINDY],
     ['cold', (14 - c.temperature) / 5],
     ['hot', (c.temperature - 23) / 4],
     ['damp', c.damp / 0.3],
@@ -54,8 +55,8 @@ export function forecastOf(c: Conditions): Forecast {
     .sort((a, b) => b[1] - a[1])
     .slice(0, 3)
     .map(([id]) => ({ id, line: CONDITION_NOTES[id] }));
-  const words = [c.indoor ? 'Indoors' : 'Outdoors', `${c.temperature} degrees`];
-  if (wind >= 2.5) words.push(wind >= 5 ? 'hard wind' : 'windy');
+  const words = [c.indoor ? 'Indoors' : 'Outdoors', `${c.temperature} ${c.temperature === 1 ? 'degree' : 'degrees'}`];
+  if (wind >= WINDY) words.push(wind >= HARD_WIND ? 'hard wind' : 'windy');
   if (c.damp >= 0.3) words.push(c.damp >= 0.6 ? 'wet' : 'damp');
   return { title: words.join(', '), notes: notes.length > 0 ? notes : [{ id: 'normal', line: CONDITION_NOTES.normal }] };
 }

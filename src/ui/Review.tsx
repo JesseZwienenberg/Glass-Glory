@@ -8,6 +8,8 @@ import { whenOf, type Names } from '../match/story.ts';
 import { endRetry, file, goHome, goSheet, host, judgements, lost, namesOf, play, retry, theDirector, tryAgain } from '../app/state.ts';
 import { firstTime } from '../app/settings.ts';
 import { ELSEWHERE } from '../match/lessons.ts';
+import { LAYER } from '../app/back.ts';
+import { useBack } from './back.ts';
 import { Badge } from './Badge.tsx';
 import { Graph } from './Graph.tsx';
 import { HelpButton } from './Help.tsx';
@@ -154,6 +156,7 @@ function Moment({ index, j, count, save, names, outcome, go, again }: MomentProp
   const s = log.before.score;
   const fine = j.label === 'Best' || j.label === 'Brilliant';
   const [text, setText] = useState('');
+  useBack(() => go(null), LAYER.page);
 
   useEffect(() => {
     const shown = showMoment({

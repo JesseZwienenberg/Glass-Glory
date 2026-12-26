@@ -67,6 +67,7 @@ export const HELP: Record<Topic, Help> = {
       { part: 'court', needs: 'run', name: 'Red floor', sign: 'weak', text: 'What you and your partner leave open. You see it while you choose where to stand.' },
       { part: 'court', needs: 'them', name: 'Under a name', text: 'What that player is known for, good or bad, as far as you know. Keep the ball away from a "Huge smash".' },
       { part: 'court', needs: 'open', name: 'They expect it', text: 'Opponents remember where you aim. The side you use least surprises them.' },
+      { part: 'court', name: 'Wind', text: 'The arrow under the score shows where it blows to, seen from where you stand. Ring and paths already count with it. It turns when you change ends.' },
       { part: 'buttons', name: 'Struck through', text: 'Not with this ball. The reason stands below it.' },
       { part: 'buttons', needs: 'glass', name: 'Overhead, Volley, Bounce, Glass', text: 'When you hit it: out of the air, after the floor, or off your own glass. Later gives you more time, and them as well.' },
       { part: 'buttons', needs: 'power', name: 'Power', text: 'Harder gives them less time and you a bigger ring. For a lob it is the height. The small mark is your usual swing.' },

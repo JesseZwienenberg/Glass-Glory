@@ -142,12 +142,13 @@ export class BenchMatch {
       .slice(0, most)
       .map(({ i }) => i)
       .sort((a, b) => a - b)
-      .map((i) => ({
-        state: this.states[i]!,
-        call: this.plans[i]!,
-        fact: this.facts[i]!,
-        line: pointText(this.facts[i]!, this.names),
-      }));
+      .map((i) => this.point(i));
+  }
+
+  /** Point `i`, to play it again. */
+  point(i: number): Highlight {
+    const fact = this.facts[i]!;
+    return { state: this.states[i]!, call: this.plans[i]!, fact, line: pointText(fact, this.names) };
   }
 }
 

@@ -7,6 +7,7 @@ import { facing, partnerOf, teamOf } from '../sim/court.ts';
 import { previewShot } from '../sim/preview.ts';
 import type { Choice, Rally } from '../sim/rally.ts';
 import { withSpot, type Way } from './options.ts';
+import { WINDY, windOf } from './wind.ts';
 import { blurFor, dangerOf, lightOf, newField, newLight, takenBy, theirReach, traitsOf } from './read.ts';
 
 /** The part of the screen a lesson points at. */
@@ -74,6 +75,12 @@ function runsSomewhere({ rally: r, choice }: Situation): boolean {
   return Math.hypot(px - x, py - y) > 1;
 }
 
+/** Enough to be called wind in the forecast. */
+function blowing({ rally: r }: Situation): boolean {
+  const { windX: x, windY: y } = r.ctx.physics;
+  return (windOf({ x, y }, facing(teamOf(r.hitter)))?.speed ?? 0) >= WINDY;
+}
+
 function someoneStandsOut({ rally: r }: Situation): boolean {
   const team = teamOf(r.hitter);
   const first = team === 0 ? 2 : 0;
@@ -138,6 +145,10 @@ export const LESSONS: readonly Lesson[] = [
   {
     id: 'them', title: 'What they are like', fits: (x) => playing(x) && !x.quiz && someoneStandsOut(x),
     text: 'Under a name stands what that player is known for, good or bad. Use it.',
+  },
+  {
+    id: 'wind', title: 'It blows', fits: (x) => playing(x) && blowing(x),
+    text: 'The arrow at the top shows where to. Ring and paths count with it. High balls drift most.',
   },
   {
     id: 'angle', title: 'Look around', at: 'views', fits: playing,

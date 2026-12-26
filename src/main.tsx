@@ -1,17 +1,20 @@
 import { render } from 'preact';
-import { effect } from '@preact/signals';
+import { computed, effect } from '@preact/signals';
 import './ui/style.css';
 import './ui/career/career.css';
 import { change, isCalm, loadSettings, settings } from './app/settings.ts';
-import { attract, begin, fresh, helpOpen, judgements, loadMatch, lookAgain, play, screen, setDirector, settingsOpen } from './app/state.ts';
+import { attract, begin, fresh, goHome, helpOpen, host, judgements, loadMatch, lookAgain, play, screen, setDirector, settingsOpen, type Screen } from './app/state.ts';
 import { book, loadBook } from './app/book.ts';
-import { task } from './app/puzzles.ts';
-import { career, goCareer, loadSlots, lookAtCareer } from './app/career.ts';
+import { leavePuzzles, task } from './app/puzzles.ts';
+import { career, goCareer, goSlots, leaveCareer, loadSlots, lookAtCareer, bench } from './app/career.ts';
+import { stayAwake } from './app/awake.ts';
+import { LAYER, watchBack } from './app/back.ts';
 import { guardTaps } from './app/taps.ts';
 import { stayFresh } from './app/update.ts';
 import { crowd, mood, racket, scene, setSound, sleep, step, touch, wake } from './audio/sound.ts';
 import { hushVoice, say, warmUp } from './audio/voice.ts';
 import { callFor } from './match/call.ts';
+import { useBack } from './ui/back.ts';
 import { CareerScreen } from './ui/career/Career.tsx';
 import { Create } from './ui/career/Create.tsx';
 import { Slots } from './ui/career/Slots.tsx';
@@ -24,8 +27,23 @@ import { Settings } from './ui/Settings.tsx';
 import { Sheet } from './ui/Sheet.tsx';
 import { Director } from './view/director.ts';
 
+/** What the back button of the phone does when nothing lies on top. On the front page it closes the game. */
+const UP: Record<Exclude<Screen, 'home'>, () => void> = {
+  sheet: goHome,
+  match: () => { settingsOpen.value = true; },
+  review: () => (host.value ? host.value.leave() : goHome()),
+  slots: leaveCareer,
+  create: goSlots,
+  career: leaveCareer,
+  puzzles: leavePuzzles,
+};
+
+/** A match is on court that I play or watch. */
+const onCourt = computed(() => play.value !== null || bench.value !== null);
+
 function App() {
   const s = screen.value;
+  useBack(s === 'home' ? undefined : UP[s], LAYER.screen);
   return (
     <>
       <main class="screen" key={s}>
@@ -64,11 +82,16 @@ async function boot(): Promise<void> {
   Object.assign(d.on, {
     hit: racket,
     mark: touch,
-    step: (x: number, y: number, speed: number, slow: boolean) => screen.peek() === 'match' && step(x, y, speed, slow),
+    step: (x: number, y: number, speed: number, slow: boolean) => onCourt.peek() && step(x, y, speed, slow),
     quality: (level: number) => change({ found: level }),
   });
   effect(() => setSound(settings.value.sound, settings.value.crowd, settings.value.music));
-  effect(() => scene(screen.value === 'match' || (screen.value === 'puzzles' && play.value !== null)));
+  effect(() => scene(screen.value === 'match' || onCourt.value));
+  effect(() => {
+    if (!bench.value) return;
+    mood(bench.value.mood);
+    if (bench.value.cheer !== undefined) crowd(bench.value.cheer, 1);
+  });
   // Every score is called once: after the point, or when a new key point starts.
   let called = 0;
   effect(() => {
@@ -92,6 +115,8 @@ async function boot(): Promise<void> {
     return () => clearTimeout(timer);
   });
   guardTaps();
+  watchBack();
+  stayAwake(onCourt);
   addEventListener('pointerdown', () => {
     wake();
     warmUp();

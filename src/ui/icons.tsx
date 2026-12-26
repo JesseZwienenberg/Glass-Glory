@@ -8,6 +8,8 @@ export const Next = icon('M9 5l7 7-7 7');
 export const Menu = icon('M5 7h14M5 12h14M5 17h9');
 export const Close = icon('M6 6l12 12M18 6L6 18');
 export const Question = icon('M8 9c0-5.5 8-5.5 8 0 0 3-4 3-4 6.5M12 18.5v1.5');
+/** Straight up: turn it to where the wind blows. */
+export const Arrow = icon('M12 21V4M5 11l7-7 7 7');
 /** The court from above. */
 export const Flat = icon('M6 3h12v18H6zM6 12h12M6 7h12M6 17h12M12 7v10');
 /** The court in perspective. */

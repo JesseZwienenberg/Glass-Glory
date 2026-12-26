@@ -10,6 +10,8 @@ import type { Names } from '../match/story.ts';
 import { book } from '../app/book.ts';
 import { again, answer, answerOf, failed, goPuzzles, leavePuzzles, playDay, playMore, playOwn, revealed, showMe, showToday, task, today, type Answer, type Task } from '../app/puzzles.ts';
 import { namesOf, play, theDirector } from '../app/state.ts';
+import { LAYER } from '../app/back.ts';
+import { useBack } from './back.ts';
 import { MatchScreen } from './Match.tsx';
 import { Page, Top } from './career/parts.tsx';
 import { showMoment } from './moment.ts';
@@ -100,6 +102,7 @@ function Verdict({ t, a }: { t: Task; a: Answer }) {
   const show = revealed.value;
   const [why, setWhy] = useState('');
   const { weighed } = a;
+  useBack(goPuzzles, LAYER.page);
 
   useEffect(() => {
     const mine = unpackChoice(a.mine);

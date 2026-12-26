@@ -9,17 +9,22 @@ import { meIn } from '../../career/clubs.ts';
 import { SHELVES, VOUCHERS } from '../../career/rackets.ts';
 import type { Career } from '../../career/types.ts';
 import { YOU, dress } from '../../data/cast.ts';
-import type { OwnResult } from '../../career/day.ts';
+import { conditionsOf, type OwnResult } from '../../career/day.ts';
+import { tournamentOf } from '../../career/tournament.ts';
 import type { Change } from '../../story/types.ts';
 import { unsaved } from '../../app/store.ts';
 import { Back, Close, Menu } from '../icons.tsx';
 import { HELP, PART_HINTS, type Topic } from '../../content/help.ts';
+import { LAYER } from '../../app/back.ts';
+import { useBack } from '../back.ts';
 import { HelpButton } from '../Help.tsx';
 import { SKILL_LABELS } from '../../content/skills.ts';
 import { SKILL_ORDER, changeWords, rated } from './words.ts';
 
 /** The strip at the top: where you are, a way back, and the settings. */
 export function Top({ title, sub, back, label = 'Back', help }: { title: string; sub?: string | undefined; back?: (() => void) | undefined; label?: string; help?: Topic }) {
+  // The way to the front page belongs to the whole screen, see `UP` in `src/main.tsx`.
+  useBack(label === 'Front page' ? undefined : back, LAYER.page);
   return (
     <header class="strip">
       {back && <button type="button" class="tool" aria-label={label} onClick={back}><Back /></button>}
@@ -54,12 +59,15 @@ export function useMe(c: Career, mood: number | null, lift = 0.27): void {
     const { name, leftHanded } = meIn(c).player;
     const mine = dress(name, { ...YOU, ...bodyIn(c) }, true);
     d.cast([mine, mine, mine, mine], [leftHanded, false, false, false]);
+    // In the week you already stand in the weather of the coming match.
+    d.evening((c.phase === 'week' && (conditionsOf(c) ?? tournamentOf(c)?.conditions)) || undefined);
     d.parade(0, { solo: true, mood, lift });
   }, []);
 }
 
 /** Something on top of the screen, closed by tapping next to it. */
 export function Slip({ title, close, children, base }: { title: string; close: () => void; children: ComponentChildren; base?: ComponentChildren }) {
+  useBack(close, LAYER.slip);
   return (
     <div class="overlay" onClick={(e) => e.target === e.currentTarget && close()}>
       <div class="slip" role="dialog" aria-modal="true" aria-label={title}>

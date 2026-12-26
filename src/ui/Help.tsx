@@ -1,5 +1,6 @@
 import { useState } from 'preact/hooks';
 import { career } from '../app/career.ts';
+import { forecastOf } from '../career/conditions.ts';
 import { helpOpen, play } from '../app/state.ts';
 import { HELP, PARTS, SERVES, shotHelp, type Entry, type Part } from '../content/help.ts';
 import { Badge } from './Badge.tsx';
@@ -48,7 +49,11 @@ function MatchHelp() {
   const ball = !way ? [] : d!.choice.shot === 'serve' ? SERVES : shotHelp(way.shots);
   const parts = (Object.keys(PARTS) as Part[]).filter((x) => x !== 'ball' || ball.length > 0);
   const [part, setPart] = useState(parts[0]!);
-  const entries = HELP.match.entries.filter((e) => e.part === part && (!e.needs || !p || p.shows(e.needs)));
+  const listed = HELP.match.entries.filter((e) => e.part === part && (!e.needs || !p || p.shows(e.needs)));
+  // The evening itself: what it was called before the match, and what it does to the ball.
+  const weather = p && p.session.save.setup.conditions;
+  const tonight = weather && part === 'match' ? forecastOf(weather) : null;
+  const entries = tonight ? [{ name: `Tonight: ${tonight.title.toLowerCase()}`, text: tonight.notes.map((n) => n.line).join(' ') }, ...listed] : listed;
   return (
     <Slip
       title={HELP.match.title} close={() => { helpOpen.value = null; }}

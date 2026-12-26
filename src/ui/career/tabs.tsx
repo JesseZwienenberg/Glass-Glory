@@ -116,7 +116,7 @@ const W = 380;
 const H = 150;
 
 /** My rating after every match. Better is higher, although the number goes down. */
-function RatingLine({ c }: { c: Career }) {
+export function RatingLine({ c }: { c: Career }) {
   const list = c.matches.length ? [c.matches[0]!.rating, ...c.matches.map((m) => m.rating + m.change)] : [];
   if (list.length < 3) return <p class="soft">After a few matches this is where you see your rating move.</p>;
   const best = Math.floor((Math.min(...list) - 0.1) * 2) / 2;

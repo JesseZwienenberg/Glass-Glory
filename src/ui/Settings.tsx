@@ -5,6 +5,8 @@ import { giveUp, helpOpen, playTrial, saved, screen, settingsOpen, stuck, theDir
 import { unsaved } from '../app/store.ts';
 import { offlineReady } from '../app/update.ts';
 import { leaveMatch } from './Match.tsx';
+import { LAYER } from '../app/back.ts';
+import { useBack } from './back.ts';
 import { Saves } from './Saves.tsx';
 import { Close } from './icons.tsx';
 
@@ -46,6 +48,7 @@ export function Settings() {
   const close = (): void => {
     settingsOpen.value = false;
   };
+  useBack(close, LAYER.menu);
   return (
     <div class="overlay" onClick={(e) => e.target === e.currentTarget && close()}>
       <div class="settings" role="dialog" aria-modal="true" aria-label="Settings">

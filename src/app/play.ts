@@ -17,6 +17,7 @@ import { clampSpot, clampTarget, plainChoice, plainTarget, powerOf, usualSpot, w
 import { SHARP, blurFor, coverage, dangerOf, lightOf, newField, newLight, remark, takenBy, theirReach, traitsOf, type Take } from '../match/read.ts';
 import { ELSEWHERE, STANDS_OUT, lessonFor, type Extra, type Lesson as Teaching, type Spot } from '../match/lessons.ts';
 import { signsAtWork, type AtWork } from '../match/signs.ts';
+import { windOf, type Wind } from '../match/wind.ts';
 import { asSeen, type Weighed } from '../match/review.ts';
 import type { QuickPoint, Session } from '../match/session.ts';
 import { endingOf, montageOf, stakesOf, type Names } from '../match/story.ts';
@@ -94,6 +95,8 @@ export class Play {
   readonly score = signal<Score>(null!);
   readonly server = signal(0);
   readonly stakes = signal<{ title: string; swing: string } | null>(null);
+  /** Null when there is none worth a word. It turns around when the ends change. */
+  readonly wind = signal<Wind | null>(null);
   readonly caption = signal('');
   readonly shout = signal<{ text: string; good: boolean } | null>(null);
   readonly decision = signal<Decision | null>(null);
@@ -272,6 +275,7 @@ export class Play {
       this.stakes.value = stakesOf(s.plan!, s.score, server, s.me);
       // The name of the thing comes later, in a match that has one.
       if (this.guided && s.plan!.why === 'superTiebreak') this.stakes.value = { ...this.stakes.value, title: 'First to ten' };
+      this.wind.value = windOf(s.film!.wind, facing(teamOf(s.me)));
       this.caption.value = '';
       this.shout.value = null;
     });

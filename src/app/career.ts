@@ -12,6 +12,7 @@ import { firstDraft } from '../career/lineup.ts';
 import { buy, improve, ownedOf, paintOf, personalise, rearmed, take, weigh } from '../career/rackets.ts';
 import { bookRound, breathe, closeTournament, cupMatchOf, drawOf, enterTournament, fixtureOf, reachedIn, tournamentOf, withdraw, type CupPlan } from '../career/tournament.ts';
 import { learn, signed, wear } from '../career/signatures.ts';
+import { reachedTop } from '../career/summit.ts';
 import { spendWeek } from '../career/training.ts';
 import { careerTrial, finishTrial } from '../career/trial.ts';
 import { ME, type Breather, type Career, type NewPlayer, type WeekPlan } from '../career/types.ts';
@@ -47,6 +48,8 @@ export const tab = signal<Tab>('week');
 export const shopping = signal(false);
 /** The match of a team-mate that is on screen: 0, 1 or 2. */
 export const watching = signal<number | null>(null);
+/** What there is to hear on the bench: null while there is no court to see. */
+export const bench = signal<{ mood: 'live' | 'between'; cheer?: boolean } | null>(null);
 /** Something is being worked out, and the button waits for it. */
 export const busy = signal(false);
 
@@ -105,8 +108,8 @@ function step(from: Career, o: Partial<Desk> = {}): void {
 }
 
 const page = (p: Page): Partial<Desk> => ({ page: p });
-/** The page has been read. */
-export const turnPage = (): void => note({ page: undefined });
+/** The page has been read. The match that brought level 1 is followed by a page of its own. */
+export const turnPage = (): void => note({ page: reachedTop(now().desk?.page) ? { kind: 'top' } : undefined });
 
 // ---- Coming and going ----------------------------------------------------------------------
 

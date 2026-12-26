@@ -20,6 +20,8 @@ export type Page =
   | { kind: 'day'; report: DayReport; them: string; names: Record<string, string> }
   | { kind: 'round'; report: RoundReport }
   | { kind: 'special'; mine: OwnResult; line: string; changes: Change[] }
+  /** Level 1, right after the match that did it. */
+  | { kind: 'top' }
   /** Somebody has something to say. With `next` it is the welcome after the trial, with me on court. */
   | { kind: 'talk'; title: string; line: string; next?: string };
 

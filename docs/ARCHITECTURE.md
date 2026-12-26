@@ -19,7 +19,7 @@ Each layer only knows the ones above it.
 | `src/players` | Where people come from (`docs/REAL_PLAYERS.md`) | decide who is needed |
 | `src/offline` | The offline copy, a script of its own | import anything |
 | `src/ui` | The interface, in Preact; the career in `src/ui/career` | calculate anything about padel |
-| `src/team`, `src/career` | See their own pages | |
+| `src/team`, `src/career`, `src/story` with `src/content` | See their own pages (`docs/TEAM.md`, `docs/CAREER.md`, `docs/STORY.md`) | |
 
 ## One match, step by step
 
@@ -53,12 +53,18 @@ Saved in IndexedDB by `src/app/store.ts` as `{ version, at, data }` under a key 
 - **The last own match** stays in `desk.mine` with its analysis; `lookBack` opens it again and books nothing.
 - **First names** come from `shortIn` or `callNames`, with everybody who is on that screen, so two people with one name stay apart.
 - **A quick second tap** on a button that has just appeared is ignored (`src/app/taps.ts`). A script that taps has to wait half a second between two screens.
-- **A team-mate's match** is a `BenchMatch` (`src/team/watch.ts`) with only its shouts saved. `highlightsFrom` finds the points worth seeing, `filmOf` (`src/app/highlights.ts`) turns one into a `Film`.
+- **A team-mate's match** is a `BenchMatch` (`src/team/watch.ts`) with only its shouts saved. `highlightsFrom` finds the points worth seeing, `filmOf` (`src/app/highlights.ts`) turns one into a `Film`, and `stakesFor` says what it is about. In `Bench.tsx` a scene of the kind `run` lies between two of them (`upTo`): the score and the run of play go by, so nothing jumps. The signal `bench` in `src/app/career.ts` tells the sound that there is a match to watch, what it is doing, and whether to cheer. The story afterwards has the same graph as your own analysis (`Chances` in `Graph.tsx`).
+- **Reaching level 1** has a page of its own (`{ kind: 'top' }` on the desk). `turnPage` puts it after the report of the match that did it, and `src/career/summit.ts` looks back on the career. The choice of a signature comes after it, and the career goes on.
 - **Engine work that takes a while** (other courts, estimates for the line-up) runs in a worker through `src/app/backstage.ts`.
 - **Rackets** (`Rackets.tsx`): `RacketPick` is the choice above a match, in `LineUp`, `Cup` and `Special`; it is not there as long as you only have the loaner. The bag, the shop and the workshop are one page that can lie on top of any phase (`shopping` in `src/app/career.ts`), from the tab "You" or from that choice. `ShopNews` is the notice in the week, once for everything you can have and have not looked at (`desk.offers`). A racket has the shape of its kind and its own colours, in the shop and on court: both use `headOutline` (`src/view/racket.ts`), and `bodyIn` puts it in my hand.
 - **Signatures** (`Signatures.tsx`): `Choose` opens by itself when a new level has been reached and can be put off (`desk.later`); then `SignNews` waits in the week, in the break, above every match and on the tab "You", and it says which one you just took. `SignPick` is the choice above a match, next to the racket. During a decision `signsAtWork` (`src/match/signs.ts`) plays the same ball with and without each signature, with the legs that belong to it, and names only those that change something (a price that is the same on every ball only next to what it buys); `Decision.signs` puts them under the shots.
 
 Rules for the look: orange is us and the one main button of a screen, blue is them, yellow is something to decide, green and ball yellow are good. Nothing below 13 pixels, nothing to tap below 44.
+
+## The phone around the game
+
+- **The back button** (`src/app/back.ts`): everything that can be left puts its way out on a pile with `useBack(go, layer)` (`src/ui/back.ts`), and the history of the browser gets as many steps as the pile is high. Back leaves the topmost thing; on the front page it closes the game. `Top` and `Slip` do this by themselves, and `UP` in `src/main.tsx` says it for each screen, so **a new screen needs a line in `UP`** and something new on top of a screen needs `useBack`. In a match back opens the menu, because a match is not left by accident. Chrome skips steps that were added without a touch in between, so pressing back many times in a row can close the game. Nothing gets lost by that.
+- **The screen stays on** (`src/app/awake.ts`) while a match is on court, until nobody has touched the phone for four minutes.
 
 ## Learning the game
 
@@ -103,6 +109,12 @@ A night match on glowing blue, like a sports broadcast that belongs to a club ba
 - **Time**: when it stops, the colour drains out of the world but not out of the players, and the camera glides up. On confirming it drops back and time picks up speed. The camera goes low behind one of us for a winner.
 - **Words**: short, dry, in full words. Numbers only when they help. No exclamation marks except when the crowd would use one.
 - **Touch**: controls in the lower part of the screen, at least 44 px high, and nothing that needs hovering.
+
+## The evening
+
+`director.evening(conditions)` puts the weather of a match in the picture: `castFor` does it for a match, `useMe` for the week before it. Indoors there is a roof with lamps. Outdoors `src/view/weather.ts` has a sky (more clouds when it is damp), rain from a damp of 0.6, shinier turf when it is wet, leaves that blow over from 1 m/s, and two flags on the far corners. All of it is only a picture: the ball flies by `src/sim/physics.ts`. Weather is not seen in the mirrors, and leaves and rain stay away with less movement.
+
+**The wind** is in every film (`film.wind`), as it blows for that point, because it turns when the players change ends. `windOf` (`src/match/wind.ts`) makes the word and the arrow under the score out of it; below 1.2 m/s there is nothing to say, because even a high lob drifts less than half a metre. The path and the spread during a decision already count with the wind, so the arrow explains and does not have to be worked out.
 
 ## What the light means
 

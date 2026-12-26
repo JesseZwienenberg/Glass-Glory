@@ -4,10 +4,14 @@ import type { SessionSave } from '../match/session.ts';
 import { teamOf } from '../sim/court.ts';
 
 interface Props {
-  save: SessionSave;
-  judgements: readonly Judgement[];
-  open: (index: number) => void;
+  /** Our chance before the first point and after every point. */
+  curve: readonly number[];
+  marks: readonly Mark[];
+  open: (id: number) => void;
 }
+
+/** Something to tap, after point `i`. */
+interface Mark { i: number; tone: string; id: number }
 
 const W = 380;
 const H = 132;
@@ -15,23 +19,25 @@ const PAD = { left: 0, right: 34, top: 8, bottom: 8 };
 
 const WORST = ['Blunder', 'Mistake', 'Inaccuracy', 'Brilliant'];
 
-/** Chance to win the match after every point. Slide a finger over it to read it. */
-export function Graph({ save, judgements, open }: Props) {
-  const [at, setAt] = useState<number | null>(null);
+/** My own match, with one mark per key point: the decision that mattered most. */
+export function Graph({ save, judgements, open }: { save: SessionSave; judgements: readonly Judgement[]; open: (index: number) => void }) {
   const us = teamOf(save.me);
-  const curve = save.curve.map((v) => (us === 0 ? v : 1 - v));
+  const marks = save.keys.flatMap((k, key) => {
+    const mine = judgements.map((j, index) => ({ j, index })).filter((q) => q.j.key === key && WORST.includes(q.j.label));
+    const worst = mine.sort((a, b) => WORST.indexOf(a.j.label) - WORST.indexOf(b.j.label))[0];
+    return worst ? [{ i: k.number + 1, tone: worst.j.label.toLowerCase(), id: worst.index }] : [];
+  });
+  return <Chances curve={save.curve.map((v) => (us === 0 ? v : 1 - v))} marks={marks} open={open} />;
+}
+
+/** Chance to win a match after every point. Slide a finger over it to read it. */
+export function Chances({ curve, marks, open }: Props) {
+  const [at, setAt] = useState<number | null>(null);
   const n = curve.length - 1;
   const x = (i: number): number => PAD.left + (i / Math.max(1, n)) * (W - PAD.left - PAD.right);
   const y = (v: number): number => PAD.top + (1 - v) * (H - PAD.top - PAD.bottom);
   const line = curve.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join('');
   const area = `${line}L${x(n)} ${y(0.5)}L${x(0)} ${y(0.5)}Z`;
-
-  // One mark per key point: the decision that mattered most.
-  const marks = save.keys.flatMap((k, key) => {
-    const mine = judgements.map((j, index) => ({ j, index })).filter((q) => q.j.key === key && WORST.includes(q.j.label));
-    const worst = mine.sort((a, b) => WORST.indexOf(a.j.label) - WORST.indexOf(b.j.label))[0];
-    return worst ? [{ i: k.number + 1, label: worst.j.label, index: worst.index }] : [];
-  });
   const slide = (e: PointerEvent): void => {
     const r = (e.currentTarget as SVGElement).getBoundingClientRect();
     const px = ((e.clientX - r.left) / r.width) * W;
@@ -60,12 +66,12 @@ export function Graph({ save, judgements, open }: Props) {
         ))}
         <path class="line" d={line} />
         {marks.map((m) => (
-          <circle key={m.index} class={`mark ${m.label.toLowerCase()}`} cx={x(m.i)} cy={y(curve[m.i] ?? 0.5)} r="5" />
+          <circle key={m.id} class={`mark ${m.tone}`} cx={x(m.i)} cy={y(curve[m.i] ?? 0.5)} r="5" />
         ))}
         {at !== null && <path class="cursor" d={`M${x(at)} ${PAD.top}V${H - PAD.bottom}`} />}
         {at !== null && <circle class="now" cx={x(at)} cy={y(curve[at]!)} r="4" />}
         {marks.map((m) => (
-          <circle key={`hit${m.index}`} class="hit" cx={x(m.i)} cy={y(curve[m.i] ?? 0.5)} r="16" onClick={() => open(m.index)} />
+          <circle key={`hit${m.id}`} class="hit" cx={x(m.i)} cy={y(curve[m.i] ?? 0.5)} r="16" onClick={() => open(m.id)} />
         ))}
       </svg>
     </figure>
