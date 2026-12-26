@@ -77,7 +77,7 @@ After a change to physics, movement, shots or formation: `npm run train`, then `
 | Rally length | Reaction and running speed against the spread (`SPEED_SIGMA`, `LIFT_SIGMA`, `AIM_SIGMA`); a longer pace range per shot shortens the rallies of strong players |
 | What one attribute is worth | `SLOPES` in `shots.ts` |
 | What a racket is worth | `STEP` and `MODELS` in `src/data/rackets.ts`; which shots power helps: `SWING` in `shots.ts` (it pays through volleys and the ball that leaves the court); what the evening does to it: `gripOn` and `strayOn` in `racket.ts`. Then `npm run calibrate:rackets` |
-| What a signature is worth | Its `gains` and `costs` in `src/data/signatures.ts`, and `STRONG_BY` in `src/data/kit.ts` for how much a strong point matters. Then `npm run calibrate:signatures` |
+| What a signature is worth | Its `gains` and `costs` in `src/data/signatures.ts` (the report tells them apart, and an effect grows about in proportion), and `STRONG_BY` in `src/data/kit.ts` for how much a strong point matters. Then `npm run calibrate:signatures` |
 | A style that wins too much | Its `talent`: one number for the middle of the ladder and one per level, because a smash is worth more among beginners |
 
 Weigh every change with a few thousand points per number: 1,600 matches still leave 1.3% of noise on a win rate, and the strong bot about 1.5%.

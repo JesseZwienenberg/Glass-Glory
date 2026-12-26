@@ -231,6 +231,9 @@ export class Rally {
   readonly lastSide = new Int8Array(4).fill(-1);
   /** Shot that is on its way to the hitter. */
   incoming: Shot = 'serve';
+  /** How that ball came, for whoever explains it: the factor on the reaction time, and from 0 to 1 how much it was between the two partners. */
+  surprise = 1;
+  between = 0;
   history: StrokeRecord[] | null = null;
   /**
    * Where a player goes after their partner's next stroke, as x and y per seat. NaN leaves it to
@@ -257,6 +260,8 @@ export class Rally {
     this.lobsFromBack.fill(0);
     this.lastZone.fill(-1);
     this.lastSide.fill(-1);
+    this.surprise = 1;
+    this.between = 0;
     this.wish.fill(NaN);
     for (const team of [0, 1] as const) for (let k = 0; k < 6; k++) this.aims[6 * (1 - team) + k] = this.ctx.memory[team].aims[k]!;
     if (this.history) this.history = [];
@@ -277,6 +282,8 @@ export class Rally {
     this.winner = o.winner;
     this.reason = o.reason;
     this.incoming = o.incoming;
+    this.surprise = o.surprise;
+    this.between = o.between;
     for (let i = 0; i < 4; i++) {
       copyBody(this.bodies[i]!, o.bodies[i]!);
       this.run[i] = o.run[i]!;
@@ -491,6 +498,8 @@ export class Rally {
     const serve = ch.shot === 'serve';
     readiness(this.aims, this.hitter, bodies[a]!, bodies[b]!, ready, seats[this.hitter]!.flair?.habits);
     const surprise = serve ? 1 : ready[sideOf(1 - team, ch.tx)]!;
+    this.surprise = surprise;
+    this.between = 0;
     for (const i of [a, b]) {
       const body = bodies[i]!;
       body.delay = readDelay(ctx, i, body, this.hitter, SHOT_SPECS[ch.shot], surprise);
@@ -539,6 +548,7 @@ export class Rally {
     if (receiver < 0 && ua > 0.2 && ub > 0.2) {
       // "Yours or mine?" The closer the call, the longer the doubt. Pairs who know each other talk.
       const gap = (ua - ub) / 0.13;
+      this.between = Math.exp(-gap * gap);
       const doubt = doubtOf(gap, ctx.chemistry[team], sameHabit) * (guard >= 0 ? 0.4 : 1) * (1 - Math.max(...voices));
       if (rng.next() < doubt) {
         const hold = 0.14 + 0.3 * rng.next();

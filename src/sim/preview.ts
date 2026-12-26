@@ -173,14 +173,14 @@ export function bodiesAfter(r: Rally, ch: Choice): Body[] {
 }
 
 /** How ready the opponents are for a ball to my left, the middle and my right, with everybody at the moment I hit. */
-function readyFor(r: Rally, bodies: readonly Body[]): Float64Array {
+function readyFor(r: Rally, bodies: readonly Body[], habits = r.ctx.seats[r.hitter]!.flair?.habits): Float64Array {
   const first = teamOf(r.hitter) === 0 ? 2 : 0;
-  return readiness(r.aims, r.hitter, bodies[first]!, bodies[first + 1]!, new Float64Array(3), r.ctx.seats[r.hitter]!.flair?.habits);
+  return readiness(r.aims, r.hitter, bodies[first]!, bodies[first + 1]!, new Float64Array(3), habits);
 }
 
-/** The factor on the opponents' reaction time for this choice: below 1 they were waiting for it. */
-export const surpriseOf = (r: Rally, ch: Choice): number =>
-  ch.shot === 'serve' ? 1 : readyFor(r, bodiesAfter(r, ch))[sideOf(teamOf(r.hitter), ch.tx)]!;
+/** The factor on the opponents' reaction time for this choice: below 1 they were waiting for it. `habits` is how strongly they go by where I aim. */
+export const surpriseOf = (r: Rally, ch: Choice, habits?: number): number =>
+  ch.shot === 'serve' ? 1 : readyFor(r, bodiesAfter(r, ch), habits)[sideOf(teamOf(r.hitter), ch.tx)]!;
 
 /** Seconds after the hit until this player can play a ball at (x, y). The engine asks the same. */
 export const arrival = (r: Rally, bodies: readonly Body[], player: number, x: number, y: number): number =>
