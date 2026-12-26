@@ -1,7 +1,8 @@
-/** The evening outside: an open sky, drizzle, flags and leaves in the wind. Indoors there is none of it. */
+/** The weather outside: an open sky by night or by day, drizzle, flags and leaves in the wind. Under a roof there is none of it. */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { box } from './court.ts';
+import { CALM_GLSL, shared } from './fx.ts';
 import { clamp } from './space.ts';
 
 /** What can be seen of the conditions. */
@@ -21,8 +22,11 @@ const LEAVES = 34;
 /** The space they fall and fly through: half its width, its height, and its length. */
 const ROOM = { x: 9, y: 9, z: 27 };
 
+/** What is overhead: nothing to see, or the sky. */
+export type Sky = 'roof' | 'night' | 'day';
+
 export interface Weather {
-  set(e: Evening): void;
+  set(e: Evening, sky: Sky): void;
   /** In the scene, in m/s. It turns around when the players change ends. */
   wind(x: number, z: number): void;
   /** `calm` is 1 when time stands still: then the drops hang in the air. */
@@ -38,6 +42,7 @@ export function buildWeather(scene: THREE.Scene): Weather {
   const uT = { value: 0 };
   const uWind = { value: new THREE.Vector2() };
   const uDamp = { value: 0 };
+  const uDay = { value: 0 };
   /** From 1 while the ball flies to 0.35 while I aim: the court comes first then. Leaves are gone. */
   const uShow = { value: 1 };
   const group = new THREE.Group();
@@ -51,10 +56,10 @@ export function buildWeather(scene: THREE.Scene): Weather {
 
   // Sky: stars and a moon, or clouds, above the trees behind the club.
   add(new THREE.Mesh(new THREE.SphereGeometry(75, 24, 16), new THREE.ShaderMaterial({
-    side: THREE.BackSide, depthWrite: false, uniforms: { uDamp },
+    side: THREE.BackSide, depthWrite: false, uniforms: { uDamp, uDay, uCalm: shared.uCalm, uChill: shared.uChill },
     vertexShader: 'varying vec3 vD; void main() { vD = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: /* glsl */ `
-      uniform float uDamp; varying vec3 vD;
+      uniform float uDamp, uDay, uCalm; uniform vec3 uChill; varying vec3 vD;
       float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float soft(vec2 p) {
         vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -74,8 +79,16 @@ export function buildWeather(scene: THREE.Scene): Weather {
         c += (vec3(0.95, 0.93, 0.82) * smoothstep(0.047, 0.042, moon) * smoothstep(0.036, 0.046, shade) + vec3(0.10, 0.14, 0.24) * exp(-moon * 7.0)) * (1.0 - 0.9 * clouds);
         c = mix(c, vec3(0.030, 0.052, 0.098), clouds * 0.75);
         float trees = 0.12 + 0.05 * soft(vec2(a * 9.0, 0.0)) + 0.025 * soft(vec2(a * 34.0, 3.0));
-        c = mix(vec3(0.004, 0.010, 0.020), c, smoothstep(trees, trees + 0.006, d.y));
+        if (uDay > 0.5) {
+          c = mix(vec3(0.62, 0.74, 0.84), vec3(0.16, 0.36, 0.72), smoothstep(0.05, 0.75, d.y));
+          c = mix(c, mix(vec3(0.86, 0.88, 0.90), vec3(0.42, 0.46, 0.50), uDamp), clouds * 0.85);
+          c *= 1.0 - 0.3 * uDamp;
+        }
+        // Far trees: black at night, all colours of autumn by day.
+        vec3 wood = mix(vec3(0.075, 0.100, 0.030), vec3(0.230, 0.150, 0.040), soft(vec2(a * 14.0, d.y * 40.0))) * (0.7 + 2.0 * d.y) * (1.0 - 0.35 * uDamp);
+        c = mix(uDay > 0.5 ? wood : vec3(0.004, 0.010, 0.020), c, smoothstep(trees, trees + 0.006, d.y));
         gl_FragColor = vec4(c, 1.0);
+        ${CALM_GLSL}
       }`,
   })), -10);
 
@@ -142,7 +155,8 @@ export function buildWeather(scene: THREE.Scene): Weather {
 
   // Two flags on the far corners of the cage: they say which way it blows, and how hard.
   const POLES = [-5.25, 5.25];
-  add(new THREE.Mesh(mergeGeometries(POLES.map((x) => box(x, 4.9, -10.4, 0.05, 2.1, 0.05))), new THREE.MeshBasicMaterial({ color: '#7f92b5' })), 6);
+  const poles = new THREE.Mesh(mergeGeometries(POLES.map((x) => box(x, 4.9, -10.4, 0.05, 2.1, 0.05))), new THREE.MeshBasicMaterial({ color: '#7f92b5' }));
+  add(poles, 6);
   const cloth = mergeGeometries(POLES.map((x) => {
     const g = new THREE.PlaneGeometry(1, 0.62, 10, 1).translate(0.5, 0, 0);
     g.setAttribute('foot', new THREE.BufferAttribute(new Float32Array(g.attributes.position!.count * 3).map((_, i) => [x, 5.62, -10.4][i % 3]!), 3));
@@ -170,20 +184,24 @@ export function buildWeather(scene: THREE.Scene): Weather {
   scene.add(group);
 
   let now: Evening = INDOORS;
+  let above: Sky = 'roof';
   let still = false;
   const show = (): void => {
     const v = uWind.value.length();
-    group.visible = !now.indoor;
+    group.visible = above !== 'roof';
+    poles.visible = flags.visible = !now.indoor;
     // Whoever wants less movement keeps the sky and the flags.
-    rain.visible = now.damp >= RAIN && !still;
+    rain.visible = !now.indoor && now.damp >= RAIN && !still;
     leaves.visible = v >= STILL && !still;
     uBlow.value.set(v > 0 ? uWind.value.x / v : 1, v > 0 ? uWind.value.y / v : 0, clamp((v - 0.6) / 5, 0, 1), 0);
   };
   show();
   return {
-    set(e) {
+    set(e, sky) {
       now = e;
-      uDamp.value = e.damp;
+      above = sky;
+      uDamp.value = e.indoor ? 0 : e.damp;
+      uDay.value = sky === 'day' ? 1 : 0;
       show();
     },
     wind(x, z) {

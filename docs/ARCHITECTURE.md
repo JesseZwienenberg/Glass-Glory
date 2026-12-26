@@ -124,6 +124,18 @@ A night match on glowing blue, like a sports broadcast that belongs to a club ba
 - **Words**: short, dry, in full words. Numbers only when they help. No exclamation marks except when the crowd would use one.
 - **Touch**: controls in the lower part of the screen, at least 44 px high, and nothing that needs hovering.
 
+## The courts
+
+There are four places to play (`src/data/courts.ts`): **Padelcasa** (grey, the one you start with), **Plaza Padel** (blue), **TCH** (green, in the open air) and **Floodlight**, the look described above. The first three are real places, made after photos from Jesse, without sponsors and without the people in them. **A place is only what it looks like**: size, bounce, glass and wire are the same everywhere, and the engine never hears of it.
+
+- **Choosing** is in the settings, also during a match, and at the top of the match sheet (`settings.court`). `director.place(id)` puts another one around the players, `director.evening(conditions)` says what weather it is.
+- **`courtFor` decides where a match really is.** There is no wind or rain in a hall, so a match in the open air is at TCH when a hall was chosen. Floodlight has a roof that can go.
+- **`hall.ts` owns the court**: glass, wire, net, lines, shadows, the four lights. A `Venue` (`src/view/venues`) says which colours those have and builds everything around them. Only the one you play at exists, and `discard` in `hall.ts` cleans up the others.
+- **`kit.ts` has the furniture.** `Props` collects coloured shapes into one mesh that catches light and one that shines, so a full hall costs about ten draw calls. All of it lies on layer 1, or it shows in the mirrors.
+- **Keep clear**: nothing between the court and x = 11.5 that is thicker than a post or higher than a bench, and nothing in front of z = 10, because the film crew stands there. No yellow, green or red light near the court: those have a meaning.
+- **By day** (`day`) the floor is light. The trail of the ball then covers instead of adding light (`Ribbon.solid`), and clouds take the sun and its shadows away. `chill` is the colour that the world drains to when time stands still.
+- A new place needs an entry in `COURTS`, a builder in `VENUES`, and a colour for its button in `style.css`.
+
 ## The evening
 
 `director.evening(conditions)` puts the weather of a match in the picture: `castFor` does it for a match, `useMe` for the week before it. Indoors there is a roof with lamps. Outdoors `src/view/weather.ts` has a sky (more clouds when it is damp), rain from a damp of 0.6, shinier turf when it is wet, leaves that blow over from 1 m/s, and two flags on the far corners. All of it is only a picture: the ball flies by `src/sim/physics.ts`. Weather is not seen in the mirrors, and leaves and rain stay away with less movement.

@@ -1,0 +1,40 @@
+/** What a place to play has to say about itself. The court, the glass and the net are the same everywhere, see `hall.ts`. */
+import type * as THREE from 'three';
+import type { Grade } from '../post.ts';
+import type { Evening } from '../weather.ts';
+
+type Spot = readonly [number, number, number];
+
+export interface Venue {
+  /** Everything around the court. Belongs on layer 1, or it shows in the mirrors too. */
+  group: THREE.Group;
+  turf: THREE.Texture;
+  /** `glow` keeps the lines white where the light is weak. */
+  line: { color: string; emissive: string; glow: number };
+  /** Posts and rails, the wire between them, and the tint of the glass. */
+  steel: { color: string; metalness: number; roughness: number };
+  wire: { color: string; opacity: number; near: number };
+  glass: string;
+  tape: { emissive: string; glow: number };
+  background: string;
+  fog: string;
+  /** Three lamps, brightest first, and the light from all around: from above, from below, how much. */
+  lamps: readonly [Lamp, Lamp, Lamp];
+  around: readonly [string, string, number];
+  /** What shines in steel, rackets and glass: lamps in a room with a floor. */
+  room: { walls: string; floor: string; lamp: readonly [number, number, number]; at: readonly Spot[]; strength: number };
+  /** Every light that gives the players a shadow, four at most, and how dark those are. */
+  shadows: { from: readonly Spot[]; color: string; dark: number };
+  grade: Grade;
+  /** The colour that the world drains to when time stands still. */
+  chill: readonly [number, number, number];
+  /** The open air: a sky by day, and the first lamp is the sun. */
+  day?: boolean;
+  /** Shadows that lie on the court as long as the sun shines. */
+  shade?: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+  /** `hide` is 1 when nothing may stand in the way of the court. */
+  update?(hide: number): void;
+  evening?(e: Evening): void;
+}
+
+export interface Lamp { at: Spot; color: string; strength: number }

@@ -254,3 +254,8 @@ One line each: what was chosen, and why.
 - **That camera stands still and only turns**: walking along with a ball at that speed makes people seasick, and a fixed place can be picked so that nobody stands in front of it.
 - **Slow motion for our smash into the side fence, also when it stays in the court**: the floor and the fence are a tenth of a second apart, too fast to enjoy.
 - **When they smash the ball out of the court, the picture jumps before the bounce**: the front camera shows who does it, but the ball flies past it.
+- **Three real courts, only as looks**: Jesse asked for Padelcasa (grey, the default), Plaza Padel (blue) and TCH (green) after photos. The engine is the same everywhere, so no balance or puzzle depends on where you play.
+- **Floodlight stays as the fourth court**: Jesse asked to add three, not to take one away.
+- **A match in the open air is at TCH when a hall was chosen**: a wind arrow and rain in a hall with curtains would look like a mistake, and the career says beforehand that it is outdoors.
+- **No sponsors and nobody from the photos**: the game is on a public site. The names of the halls are on the wall in our own type, the people who watch are made up.
+- **The green court is a little darker than on the photo, and its tree shadows are faint**: the ball is yellow, and it has to be the easiest thing to see.

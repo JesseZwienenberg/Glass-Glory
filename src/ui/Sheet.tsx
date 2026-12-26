@@ -2,6 +2,8 @@ import type { ComponentChildren } from 'preact';
 import { useEffect } from 'preact/hooks';
 import type { Style, Tactic } from '../sim/types.ts';
 import { STYLE_TEXT, TACTIC_TEXT } from '../data/shots.ts';
+import { COURTS, courtOf } from '../data/courts.ts';
+import { change, settings } from '../app/settings.ts';
 import { RIVALS } from '../data/cast.ts';
 import { letGo, odds } from '../app/odds.ts';
 import { askOdds, goHome, newMatch, pick, rivalsOf, showRivals } from '../app/state.ts';
@@ -39,6 +41,7 @@ export function Sheet() {
   const p = pick.value;
   const r = rivalsOf(p.rivals);
   const chance = odds.value;
+  const court = courtOf(settings.value.court);
   useEffect(askOdds, [p.rivals, p.style]);
   useEffect(() => letGo, []);
   const rival = (by: number): void => {
@@ -48,7 +51,9 @@ export function Sheet() {
   };
   return (
     <div class="sheet">
-      <div class="top"><button type="button" class="tool" aria-label="Front page" onClick={goHome}><Back /></button></div>
+      <div class="top"><button type="button" class="tool" aria-label="Front page" onClick={goHome}><Back /></button>
+        <button type="button" class="where" onClick={() => change({ court: step(COURTS, court, 1).id })}><span><small>Court</small>{court.name}</span><Next /></button>
+      </div>
       <div class="rows">
         <Row label="Against" value={r.title} back={() => rival(-1)} next={() => rival(1)}>
           {r.line}<em>{chance && `${chance.label}, ${chance.low} to ${chance.high}% to win`}</em>

@@ -6,18 +6,20 @@ export const shared = {
   /** 0 = live, 1 = time is frozen: colours calm down so the decision layers stand out. */
   uCalm: { value: 0 },
   uCheer: { value: 0 },
+  /** The colour of frozen time. */
+  uChill: { value: new THREE.Color(0.55, 0.85, 1.15) },
 };
 
 export const CALM_GLSL = /* glsl */ `
   float calmGrey = dot(gl_FragColor.rgb, vec3(0.3, 0.59, 0.11));
-  gl_FragColor.rgb = mix(gl_FragColor.rgb, calmGrey * vec3(0.55, 0.85, 1.15), 0.62 * uCalm) * (1.0 - 0.28 * uCalm);
+  gl_FragColor.rgb = mix(gl_FragColor.rgb, calmGrey * uChill, 0.62 * uCalm) * (1.0 - 0.28 * uCalm);
 `;
 
 /** Adds the shared effects to a built-in material. `still` keeps full colour when time freezes: for the players. */
 export function world<T extends THREE.Material>(m: T, o: { crowd?: number; still?: boolean } = {}): T {
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, shared);
-    s.fragmentShader = `uniform float uCalm;\n${s.fragmentShader}`
+    s.fragmentShader = `uniform float uCalm;\nuniform vec3 uChill;\n${s.fragmentShader}`
       .replace('#include <dithering_fragment>', `#include <dithering_fragment>\n${o.still ? '' : CALM_GLSL}`);
     if (o.crowd) {
       s.vertexShader = `uniform float uTime;\nuniform float uCheer;\n${s.vertexShader}`.replace(
@@ -57,9 +59,11 @@ export class Ribbon {
   private readonly pos: THREE.BufferAttribute;
   private readonly info: THREE.BufferAttribute;
   private readonly n: number;
+  private readonly color: THREE.Color;
 
   constructor(n: number, color: THREE.ColorRepresentation, o: { dash?: number; fade?: boolean; opacity?: number; additive?: boolean; depthTest?: boolean; casing?: THREE.ColorRepresentation } = {}) {
     this.n = n;
+    this.color = new THREE.Color(color);
     const g = new THREE.BufferGeometry();
     this.pos = new THREE.BufferAttribute(new Float32Array(n * 6), 3);
     this.info = new THREE.BufferAttribute(new Float32Array(n * 6), 3);
@@ -93,6 +97,12 @@ export class Ribbon {
     });
     this.mesh = new THREE.Mesh(g, m);
     this.mesh.frustumCulled = false;
+  }
+
+  /** Lies over what is behind it, instead of adding light to it: on a light floor that would hardly show. */
+  solid(on: boolean): void {
+    this.mesh.material.blending = on ? THREE.NormalBlending : THREE.AdditiveBlending;
+    this.mesh.material.uniforms.color!.value.copy(this.color).multiplyScalar(on ? 1.9 : 1);
   }
 
   set(points: THREE.Vector3[], eye: THREE.Vector3, width: number, taper = false): void {

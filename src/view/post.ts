@@ -1,12 +1,14 @@
 /** One small post chain: bloom from bright parts, or a tilt-shift blur, plus grading. */
 import * as THREE from 'three';
 
-export interface PostOptions {
-  bloom: number; threshold: number;
+/** What makes a place look like itself. */
+export interface Grade { bloom: number; vignette: number; exposure: number; lift: THREE.ColorRepresentation }
+
+export interface PostOptions extends Grade {
+  threshold: number;
   /** Blur above and below these heights of the screen (0 bottom, 1 top); null switches it off. */
   tilt: { low: number; high: number; soft: number } | null;
-  vignette: number; grain: number; exposure: number;
-  lift: THREE.ColorRepresentation;
+  grain: number;
 }
 
 const VERT = /* glsl */ `varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
@@ -72,6 +74,14 @@ export class Post {
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.mix);
     this.quad.frustumCulled = false;
     this.scene.add(this.quad);
+  }
+
+  grade(g: Grade): void {
+    const u = this.mix.uniforms;
+    u.bloom!.value = g.bloom;
+    u.vignette!.value = g.vignette;
+    u.exposure!.value = g.exposure;
+    (u.lift!.value as THREE.Color).set(g.lift);
   }
 
   size(w: number, h: number): void {

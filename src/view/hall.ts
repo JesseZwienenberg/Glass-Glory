@@ -1,12 +1,15 @@
-/** The club at night: a glowing blue court, true reflections in the glass, a dark hall around it. */
+/** The court itself: glass with true reflections, steel, wire, net and lines, and the light on it. What stands around it is a `Venue`. */
 import * as THREE from 'three';
 import { Reflector } from 'three/addons/objects/Reflector.js';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { box, canvasTexture, glassRects, lines, meshRects, netPosts, netSheet, netTape, onWall, panes, seats, steel, wireTexture, type Wall } from './court.ts';
+import { glassRects, lines, meshRects, netPosts, netSheet, netTape, onWall, panes, steel, wireTexture, type Wall } from './court.ts';
+import type { CourtId } from '../data/courts.ts';
 import { figureMesh, type Figure } from './figure.ts';
 import { CALM_GLSL, flatten, glowTexture, shadowMaterial, shared, world } from './fx.ts';
-import { INDOORS, buildWeather, type Evening, type Weather } from './weather.ts';
-import type { P3 } from './space.ts';
+import type { Grade } from './post.ts';
+import { buildWeather, type Evening, type Weather } from './weather.ts';
+import { smooth, type P3 } from './space.ts';
+import { VENUES } from './venues/index.ts';
+import type { Venue } from './venues/venue.ts';
 
 export interface Frame {
   ball: P3;
@@ -27,89 +30,81 @@ export interface Hall {
   /** Puts a player on court; the result takes them off again. */
   player(f: Figure): Entry;
   update(f: Frame): void;
-  /** The sky or the roof, and how wet it is. */
-  evening(e: Evening): void;
+  /** Where it is, the sky or the roof, and how wet it is. */
+  evening(e: Evening, at: CourtId): void;
+  /** How the picture of this place is finished. */
+  readonly grade: Grade;
+  /** By day the floor is light, and what shines needs more than its shine. */
+  readonly day: boolean;
   readonly weather: Pick<Weather, 'wind' | 'update'>;
   /** 2 is everything, 1 lighter, 0 lightest. */
   quality(level: number): void;
 }
 
-const LAMPS: [number, number][] = [[-6.1, -6.4], [6.1, -6.4], [-6.1, 6.4], [6.1, 6.4]];
+/** The most shadows that a player has, one for every lamp. */
+const SHADOWS = 4;
+
+/** Everything a venue has made for itself goes with it. */
+function discard(o: THREE.Object3D): void {
+  o.traverse((x) => {
+    if (x instanceof THREE.InstancedMesh) x.dispose();
+    if (!(x instanceof THREE.Mesh || x instanceof THREE.Sprite)) return;
+    // All sprites share one geometry that belongs to Three.js.
+    if (x instanceof THREE.Mesh) x.geometry.dispose();
+    const m = x.material as THREE.Material & { map?: THREE.Texture | null };
+    m.map?.dispose();
+    m.dispose();
+  });
+}
 
 export function buildHall(scene: THREE.Scene, renderer: THREE.WebGLRenderer): Hall {
-  const fog = new THREE.Fog('#071226', 30, 62);
+  const fog = new THREE.Fog('#000000', 30, 62);
   scene.fog = fog;
+  const background = new THREE.Color();
+  scene.background = background;
+
+  // The lights are always the same four, so no material has to be made again for another place.
+  const lamps = [0, 1, 2].map(() => {
+    const l = new THREE.DirectionalLight();
+    scene.add(l);
+    return l;
+  });
+  const around = new THREE.HemisphereLight();
+  scene.add(around);
 
   // A simple room of light strips, for highlights on racket, ball and steel.
-  const room = new THREE.Scene();
-  room.background = new THREE.Color('#0a1730');
-  for (const [x, z] of LAMPS) {
-    const lamp = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.4, 1.4), new THREE.MeshBasicMaterial({ color: new THREE.Color(18, 19, 22) }));
-    lamp.position.set(x, 6, z);
-    room.add(lamp);
-  }
-  const floorGlow = new THREE.Mesh(new THREE.PlaneGeometry(20, 30).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#1a56c8' }));
-  floorGlow.position.y = -2;
-  room.add(floorGlow);
   const pmrem = new THREE.PMREMGenerator(renderer);
-  scene.environment = pmrem.fromScene(room, 0.03).texture;
-  scene.environmentIntensity = 0.55;
-
-  const sun = (x: number, y: number, z: number, c: string, i: number): void => {
-    const l = new THREE.DirectionalLight(c, i);
-    l.position.set(x, y, z);
-    scene.add(l);
+  let mirrored: THREE.WebGLRenderTarget | null = null;
+  const reflect = ({ room }: Venue): void => {
+    const box = new THREE.Scene();
+    box.background = new THREE.Color(room.walls);
+    const strip = new THREE.BoxGeometry(2.4, 0.4, 1.4);
+    const bright = new THREE.MeshBasicMaterial({ color: new THREE.Color(...room.lamp) });
+    for (const at of room.at) {
+      const lamp = new THREE.Mesh(strip, bright);
+      lamp.position.set(...at);
+      box.add(lamp);
+    }
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(20, 30).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: room.floor }));
+    floor.position.y = -2;
+    box.add(floor);
+    const old = mirrored;
+    mirrored = pmrem.fromScene(box, 0.03);
+    scene.environment = mirrored.texture;
+    scene.environmentIntensity = room.strength;
+    old?.dispose();
+    discard(box);
   };
-  sun(-6, 8, -7, '#dfeaff', 1.9);
-  sun(6, 8, 7, '#fff3df', 2.1);
-  sun(6, 7, -8, '#9fc2ff', 1.2);
-  scene.add(new THREE.HemisphereLight('#bcd3ff', '#1b56d6', 0.75));
 
-  // Turf: sand-dressed blue, lit in pools by the four masts.
-  const turfMap = canvasTexture(512, 1024, (c) => {
-    c.fillStyle = '#1452d8';
-    c.fillRect(0, 0, 512, 1024);
-    for (const [x, y, r, a] of [[90, 200, 330, 0.5], [422, 200, 330, 0.5], [90, 824, 330, 0.5], [422, 824, 330, 0.5], [256, 512, 420, 0.28]] as const) {
-      const g = c.createRadialGradient(x, y, 0, x, y, r);
-      g.addColorStop(0, `rgba(84,150,255,${a})`);
-      g.addColorStop(1, 'rgba(84,150,255,0)');
-      c.fillStyle = g;
-      c.fillRect(0, 0, 512, 1024);
-    }
-    const edge = c.createLinearGradient(0, 0, 512, 0);
-    edge.addColorStop(0, 'rgba(3,14,60,.5)'); edge.addColorStop(0.09, 'rgba(3,14,60,0)');
-    edge.addColorStop(0.91, 'rgba(3,14,60,0)'); edge.addColorStop(1, 'rgba(3,14,60,.5)');
-    c.fillStyle = edge;
-    c.fillRect(0, 0, 512, 1024);
-    for (let i = 0; i < 26000; i++) {
-      c.fillStyle = i % 3 ? 'rgba(4,20,90,.10)' : 'rgba(214,226,255,.13)';
-      c.fillRect((i * 97.13) % 512, (i * 61.7 + (i % 512) * 1.9) % 1024, 1.4, 1.4);
-    }
-  });
-  const turf = new THREE.Mesh(new THREE.PlaneGeometry(10, 20).rotateX(-Math.PI / 2), world(new THREE.MeshStandardMaterial({ map: turfMap, roughness: 0.95, envMapIntensity: 0.3 })));
+  const turf = new THREE.Mesh(new THREE.PlaneGeometry(10, 20).rotateX(-Math.PI / 2), world(new THREE.MeshStandardMaterial({ roughness: 0.95, envMapIntensity: 0.3 })));
   scene.add(turf);
   const wet = turf.material;
-  const line = new THREE.Mesh(lines(0.075), world(new THREE.MeshStandardMaterial({ color: '#ffffff', emissive: '#c9dcff', emissiveIntensity: 0.32, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -1 })));
+  const line = new THREE.Mesh(lines(0.075), world(new THREE.MeshStandardMaterial({ roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -1 })));
   scene.add(line);
 
-  // The dark hall around it.
-  const hallMap = canvasTexture(512, 512, (c) => {
-    c.fillStyle = '#060d1c';
-    c.fillRect(0, 0, 512, 512);
-    const g = c.createRadialGradient(256, 256, 70, 256, 256, 250);
-    g.addColorStop(0, '#1b3f8f');
-    g.addColorStop(0.45, '#0d1f47');
-    g.addColorStop(1, 'rgba(6,13,28,0)');
-    c.fillStyle = g;
-    c.fillRect(0, 0, 512, 512);
-  });
-  const hall = new THREE.Mesh(new THREE.PlaneGeometry(64, 72).rotateX(-Math.PI / 2), world(new THREE.MeshStandardMaterial({ map: hallMap, roughness: 0.55, metalness: 0.1 })));
-  hall.position.set(0, -0.03, -4);
-  scene.add(hall);
-
-  const steelMat = world(new THREE.MeshStandardMaterial({ color: '#1a2436', metalness: 0.75, roughness: 0.38 }));
+  const steelMat = world(new THREE.MeshStandardMaterial());
   scene.add(new THREE.Mesh(steel('rest'), steelMat));
-  const nearSteel = world(new THREE.MeshStandardMaterial({ color: '#1a2436', metalness: 0.7, roughness: 0.4, transparent: true }));
+  const nearSteel = world(new THREE.MeshStandardMaterial({ transparent: true }));
   const nearFrame = new THREE.Mesh(steel('near', 0.055), nearSteel);
   nearFrame.renderOrder = 20;
   nearFrame.layers.set(1);
@@ -117,9 +112,9 @@ export function buildHall(scene: THREE.Scene, renderer: THREE.WebGLRenderer): Ha
 
   // Wire mesh.
   const wire = wireTexture(0.16, 0.075);
-  const wireMat = (opacity: number): THREE.MeshStandardMaterial => world(new THREE.MeshStandardMaterial({ color: '#7f92b5', alphaMap: null, map: wire, transparent: true, opacity, side: THREE.DoubleSide, depthWrite: false, metalness: 0.4, roughness: 0.6 }));
-  const farWire = wireMat(0.62);
-  const nearWire = wireMat(0.16);
+  const wireMat = (): THREE.MeshStandardMaterial => world(new THREE.MeshStandardMaterial({ map: wire, transparent: true, side: THREE.DoubleSide, depthWrite: false, metalness: 0.4, roughness: 0.6 }));
+  const farWire = wireMat();
+  const nearWire = wireMat();
   for (const wall of ['far', 'left', 'right', 'near'] as Wall[]) {
     const m = onWall(new THREE.Mesh(panes(meshRects(wall)), wall === 'near' ? nearWire : farWire), wall);
     m.renderOrder = wall === 'near' ? 21 : 6;
@@ -130,7 +125,7 @@ export function buildHall(scene: THREE.Scene, renderer: THREE.WebGLRenderer): Ha
   // Glass: a real mirror image of the court, stronger at a glancing angle, plus a sheen and polished edges.
   const glassShader = {
     name: 'glass',
-    uniforms: { color: { value: null }, tDiffuse: { value: null }, textureMatrix: { value: null }, uCalm: shared.uCalm, uHit: { value: new THREE.Vector3() }, uAge: { value: 9 }, mirror: { value: 1 } },
+    uniforms: { color: { value: null }, tDiffuse: { value: null }, textureMatrix: { value: null }, uCalm: shared.uCalm, uChill: shared.uChill, uHit: { value: new THREE.Vector3() }, uAge: { value: 9 }, mirror: { value: 1 } },
     vertexShader: /* glsl */ `
       uniform mat4 textureMatrix; attribute vec2 pane; varying vec4 vR; varying vec2 vPane; varying vec2 vM; varying vec3 vW; varying vec3 vN;
       void main() {
@@ -139,7 +134,7 @@ export function buildHall(scene: THREE.Scene, renderer: THREE.WebGLRenderer): Ha
         gl_Position = projectionMatrix * viewMatrix * w;
       }`,
     fragmentShader: /* glsl */ `
-      uniform vec3 color, uHit; uniform sampler2D tDiffuse; uniform float uCalm, uAge, mirror; varying vec4 vR; varying vec2 vPane, vM; varying vec3 vW, vN;
+      uniform vec3 color, uHit; uniform sampler2D tDiffuse; uniform float uCalm, uAge, mirror; uniform vec3 uChill; varying vec4 vR; varying vec2 vPane, vM; varying vec3 vW, vN;
       void main() {
         vec3 v = normalize(cameraPosition - vW);
         float f = 0.12 + 0.88 * pow(1.0 - abs(dot(v, vN)), 3.0);
@@ -151,8 +146,8 @@ export function buildHall(scene: THREE.Scene, renderer: THREE.WebGLRenderer): Ha
         vec2 e = min(vPane, 1.0 - vPane);
         float edge = 1.0 - smoothstep(0.0, 0.022, min(e.x, e.y * 1.4));
         float sheen = smoothstep(0.0, 0.5, sin((vM.x * 0.55 + vM.y) * 1.5 + dot(v, vec3(3.0, 0.0, 1.0)))) * 0.035 * (0.4 + vPane.y);
-        vec3 c = r * f * 0.85 + color * (0.022 + sheen) + vec3(0.5, 0.78, 1.0) * edge * 0.32;
-        c += vec3(0.7, 0.85, 1.0) * max(0.0, ripple) * 0.45;
+        vec3 c = r * f * 0.85 + color * (0.022 + sheen) + color * vec3(1.26, 1.3, 1.0) * edge * 0.32;
+        c += color * vec3(1.76, 1.42, 1.0) * max(0.0, ripple) * 0.45;
         gl_FragColor = vec4(c, 0.1 + 0.25 * f);
         ${CALM_GLSL}
       }`,
@@ -177,6 +172,7 @@ export function buildHall(scene: THREE.Scene, renderer: THREE.WebGLRenderer): Ha
     mat.blendSrc = THREE.OneFactor;
     mat.blendDst = THREE.OneMinusSrcAlphaFactor;
     mat.uniforms.uCalm = shared.uCalm;
+    mat.uniforms.uChill = shared.uChill;
     m.renderOrder = 5;
     m.layers.set(1);
     // The same pane without a mirror image, for slower phones.
@@ -185,6 +181,7 @@ export function buildHall(scene: THREE.Scene, renderer: THREE.WebGLRenderer): Ha
     const plainMat = mat.clone();
     mat.uniforms.tDiffuse!.value = image;
     plainMat.uniforms.uCalm = shared.uCalm;
+    plainMat.uniforms.uChill = shared.uChill;
     plainMat.uniforms.mirror!.value = 0;
     const plain = onWall(new THREE.Mesh(g, plainMat), wall);
     plain.renderOrder = 5;
@@ -197,142 +194,29 @@ export function buildHall(scene: THREE.Scene, renderer: THREE.WebGLRenderer): Ha
   }
   const nearGlass = onWall(new THREE.Mesh(panes(glassRects('near'), 0.012), new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
-    uniforms: { o: { value: 1 } },
+    uniforms: { o: { value: 1 }, color: { value: new THREE.Color() } },
     vertexShader: 'attribute vec2 pane; varying vec2 vP; varying vec2 vM; void main() { vP = pane; vM = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: /* glsl */ `uniform float o; varying vec2 vP, vM; void main() {
+    fragmentShader: /* glsl */ `uniform float o; uniform vec3 color; varying vec2 vP, vM; void main() {
       vec2 e = min(vP, 1.0 - vP); float edge = 1.0 - smoothstep(0.0, 0.015, min(e.x, e.y));
       float s = smoothstep(0.75, 0.95, sin((vM.x * 0.8 + vM.y) * 1.25 + 0.6));
-      gl_FragColor = vec4(vec3(0.55, 0.75, 1.0) * (edge * 0.16 + s * 0.02), 1.0) * o; }`,
+      gl_FragColor = vec4(color * vec3(1.4, 1.25, 1.0) * (edge * 0.16 + s * 0.02), 1.0) * o; }`,
   })), 'near');
   nearGlass.renderOrder = 20;
   nearGlass.layers.set(1);
   scene.add(nearGlass);
 
   // Net.
+  const tape = world(new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.7 }));
   const net = new THREE.Mesh(netSheet(), world(new THREE.MeshStandardMaterial({ map: wireTexture(0.09, 0.13), color: '#0b1326', transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false })));
   net.renderOrder = 7;
-  scene.add(net, new THREE.Mesh(netTape(), world(new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.7, emissive: '#9db4e0', emissiveIntensity: 0.25 }))));
+  scene.add(net, new THREE.Mesh(netTape(), world(tape)));
   scene.add(new THREE.Mesh(netPosts(), steelMat));
 
-  // Floodlights.
-  const masts = mergeGeometries(LAMPS.flatMap(([x, z]) => [box(x, 3.2, z, 0.12, 6.4, 0.12), box(x * 0.965, 6.4, z, 0.5, 0.16, 1.3)]));
-  scene.add(new THREE.Mesh(masts, steelMat));
-  const bulbs = mergeGeometries(LAMPS.map(([x, z]) => box(x * 0.955, 6.29, z, 0.4, 0.06, 1.16)));
-  const bulbMesh = new THREE.Mesh(bulbs, new THREE.MeshBasicMaterial({ color: new THREE.Color(7, 7.6, 9), fog: false }));
-  scene.add(bulbMesh);
-  const glow = glowTexture([[0, 'rgba(225,236,255,.9)'], [0.12, 'rgba(170,200,255,.42)'], [0.45, 'rgba(90,140,255,.1)'], [1, 'rgba(60,100,255,0)']]);
-  const halos: THREE.Sprite[] = [];
-  const beamMat = new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, uniforms: { o: { value: 1 } },
-    vertexShader: 'varying float vY; varying vec3 vN, vV; void main() { vY = uv.y; vec4 p = modelViewMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vV = normalize(-p.xyz); gl_Position = projectionMatrix * p; }',
-    fragmentShader: 'uniform float o; varying float vY; varying vec3 vN, vV; void main() { float a = pow(abs(dot(vN, vV)), 2.2) * vY * vY * 0.075 * o; gl_FragColor = vec4(vec3(0.6, 0.76, 1.0) * a, 1.0); }',
-  });
-  for (const [x, z] of LAMPS) {
-    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false }));
-    s.position.set(x * 0.95, 6.25, z);
-    s.scale.setScalar(z < 0 ? 5.5 : 3);
-    s.layers.set(1);
-    s.renderOrder = 11;
-    halos.push(s);
-    const cone = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 3.4, 6.2, 28, 1, true).translate(0, -3.1, 0), beamMat);
-    cone.position.set(x * 0.95, 6.3, z);
-    cone.rotation.z = Math.sign(x) * -0.5;
-    cone.layers.set(1);
-    cone.renderOrder = 10;
-    scene.add(s, cone);
-  }
-
-  // Stand, crowd, boards and the lit bar behind them.
-  const stepMat = world(new THREE.MeshStandardMaterial({ color: '#0e1930', roughness: 0.9 }));
-  scene.add(new THREE.Mesh(mergeGeometries([0, 1, 2, 3].map((r) => box(0, 0.12 + r * 0.25, -13.2 - r * 0.95, 19, 0.25 + r * 0.5, 0.95))), stepMat));
-  const crowd = seats();
-  const body = mergeGeometries([new THREE.CylinderGeometry(0.17, 0.25, 0.62, 7).translate(0, 0.32, 0), new THREE.SphereGeometry(0.2, 7, 4).scale(1.15, 0.6, 0.8).translate(0, 0.62, 0)]);
-  const head = new THREE.IcosahedronGeometry(0.145, 1).translate(0, 0.9, 0);
-  const bodies = new THREE.InstancedMesh(body, world(new THREE.MeshStandardMaterial({ roughness: 0.9, flatShading: true }), { crowd: 0.3 }), crowd.length);
-  const heads = new THREE.InstancedMesh(head, world(new THREE.MeshStandardMaterial({ roughness: 0.85, flatShading: true }), { crowd: 0.3 }), crowd.length);
-  const dummy = new THREE.Object3D();
-  const coats = ['#24385f', '#1b2a4a', '#3a4d78', '#5b2b2b', '#6f7f9f', '#2c4a63', '#a34a34', '#cfd7e6'];
-  const skins = ['#d9a27e', '#b87a55', '#8a5638', '#e2b592', '#6b4029'];
-  crowd.forEach((s, i) => {
-    dummy.position.set(s.x, s.y, s.z);
-    dummy.rotation.y = s.turn;
-    dummy.updateMatrix();
-    bodies.setMatrixAt(i, dummy.matrix);
-    heads.setMatrixAt(i, dummy.matrix);
-    bodies.setColorAt(i, new THREE.Color(coats[(i * 5) % coats.length]));
-    heads.setColorAt(i, new THREE.Color(skins[(i * 3) % skins.length]));
-  });
-  bodies.layers.set(1);
-  heads.layers.set(1);
-  scene.add(bodies, heads);
-
-  const board = canvasTexture(2048, 128, (c) => {
-    c.fillStyle = '#0c1c3e';
-    c.fillRect(0, 0, 2048, 128);
-    c.textBaseline = 'middle';
-    c.font = '800 88px "Barlow Condensed", "Arial Narrow", sans-serif';
-    ['Glass & Glory', 'Club night', 'Glass & Glory', 'Bar open'].forEach((w, i) => {
-      c.fillStyle = i % 2 ? '#ff5a36' : '#f3f6fb';
-      c.fillText(w, 40 + i * 520, 70);
-    });
-  });
-  const boards = new THREE.Mesh(new THREE.PlaneGeometry(15, 0.92), world(new THREE.MeshBasicMaterial({ map: board })));
-  boards.position.set(0, 0.46, -12.3);
-  boards.layers.set(1);
-  scene.add(boards);
-
-  const club = canvasTexture(1024, 256, (c) => {
-    c.fillStyle = '#081226';
-    c.fillRect(0, 0, 1024, 256);
-    for (let i = 0; i < 9; i++) {
-      const x = 22 + i * 111;
-      const g = c.createLinearGradient(0, 40, 0, 190);
-      g.addColorStop(0, '#ffcf8a');
-      g.addColorStop(1, '#a4582c');
-      c.fillStyle = i === 2 || i === 7 ? '#13233f' : g;
-      c.fillRect(x, 56, 92, 130);
-      c.fillStyle = '#081226';
-      c.fillRect(x + 44, 56, 4, 130);
-      if (i % 3 !== 2) {
-        c.fillStyle = 'rgba(30,14,8,.85)';
-        c.beginPath();
-        c.arc(x + 26, 128, 13, 0, 7);
-        c.arc(x + 70, 134, 12, 0, 7);
-        c.fill();
-        c.fillRect(x + 10, 140, 32, 46);
-        c.fillRect(x + 55, 145, 30, 41);
-      }
-    }
-  });
-  const bar = new THREE.Mesh(new THREE.PlaneGeometry(30, 7.5), world(new THREE.MeshBasicMaterial({ map: club, color: '#b9b2ad', fog: false })));
-  bar.position.set(0, 5.4, -20);
-  bar.layers.set(1);
-  scene.add(bar);
-  // Roof trusses with small warm lamps, so the hall has a ceiling.
-  const beams: THREE.BufferGeometry[] = [];
-  const pins: THREE.BufferGeometry[] = [];
-  for (const [i, z] of [-18, -13.5, -9].entries()) {
-    beams.push(box(0, 10.2 + i * 0.3, z, 34, 0.14, 0.14), box(0, 9.3 + i * 0.3, z, 34, 0.1, 0.1));
-    for (let x = -15; x <= 15; x += 1.5) beams.push(new THREE.BoxGeometry(0.06, 1.7, 0.06).rotateZ((x / 1.5) % 2 ? 0.98 : -0.98).translate(x, 9.75 + i * 0.3, z));
-    for (let x = -12; x <= 12; x += 4) pins.push(new THREE.SphereGeometry(0.11, 8, 6).translate(x, 9.05 + i * 0.3, z));
-  }
-  const truss = new THREE.Mesh(mergeGeometries(beams), world(new THREE.MeshBasicMaterial({ color: '#142444', fog: false })));
-  const lamps = new THREE.Mesh(mergeGeometries(pins), world(new THREE.MeshBasicMaterial({ color: new THREE.Color(3.2, 2.0, 0.95), fog: false })));
-  truss.layers.set(1);
-  lamps.layers.set(1);
-  scene.add(truss, lamps);
   const weather = buildWeather(scene);
-  // Neighbouring courts, glowing further off.
-  for (const x of [-17, 17]) {
-    const other = new THREE.Mesh(new THREE.PlaneGeometry(10, 20).rotateX(-Math.PI / 2), world(new THREE.MeshBasicMaterial({ color: '#10378f' })));
-    other.position.set(x, -0.01, -3);
-    other.layers.set(1);
-    scene.add(other);
-  }
-
-  // Players: matte clothes, faceted, with four soft floodlight shadows each.
+  // Players: matte clothes, faceted, with a soft shadow for every lamp.
   const skinMat = world(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.72, metalness: 0, envMapIntensity: 0.9 }), { still: true });
-  const shadows = LAMPS.map(([x, z], i) => ({ m: flatten(new THREE.Vector3(x * 0.8, 6.3, z * 0.8), 0.012), mat: shadowMaterial('#020a2c', 0.24, i + 1) }));
+  const shadows = Array.from({ length: SHADOWS }, (_, i) => ({ m: new THREE.Matrix4(), mat: shadowMaterial('#000000', 0, i + 1) }));
+  const cast = new Set<{ mesh: THREE.Mesh; m: THREE.Matrix4 }>();
   const blob = glowTexture([[0, 'rgba(0,4,24,.75)'], [0.5, 'rgba(0,4,24,.32)'], [1, 'rgba(0,4,24,0)']]);
   const under: { mesh: THREE.Mesh; bone: THREE.Bone }[] = [];
   const ballGeo = new THREE.IcosahedronGeometry(0.033, 2);
@@ -341,26 +225,95 @@ export function buildHall(scene: THREE.Scene, renderer: THREE.WebGLRenderer): Ha
   ballShadow.renderOrder = 4;
   scene.add(ballShadow);
 
-  const evening = (e: Evening): void => {
-    truss.visible = lamps.visible = e.indoor;
-    // A wet floor holds the light of the masts.
+  let venue: Venue | null = null;
+  let here: CourtId | null = null;
+  /** Puts another place around the court. */
+  const move = (at: CourtId): void => {
+    if (venue) {
+      scene.remove(venue.group);
+      discard(venue.group);
+      venue.turf.dispose();
+    }
+    const v = VENUES[at]();
+    venue = v;
+    here = at;
+    scene.add(v.group);
+    wet.map = v.turf;
+    wet.needsUpdate = true;
+    line.material.color.set(v.line.color);
+    line.material.emissive.set(v.line.emissive);
+    line.material.emissiveIntensity = v.line.glow;
+    for (const m of [steelMat, nearSteel]) {
+      m.color.set(v.steel.color);
+      m.metalness = v.steel.metalness;
+      m.roughness = v.steel.roughness;
+    }
+    farWire.color.set(v.wire.color);
+    nearWire.color.set(v.wire.color);
+    farWire.opacity = v.wire.opacity;
+    for (const m of mirrorMats) (m.uniforms.color!.value as THREE.Color).set(v.glass);
+    (nearGlass.material.uniforms.color!.value as THREE.Color).set(v.glass);
+    tape.emissive.set(v.tape.emissive);
+    tape.emissiveIntensity = v.tape.glow;
+    background.set(v.background);
+    fog.color.set(v.fog);
+    lamps.forEach((l, i) => {
+      l.position.set(...v.lamps[i]!.at);
+      l.color.set(v.lamps[i]!.color);
+    });
+    around.color.set(v.around[0]);
+    around.groundColor.set(v.around[1]);
+    around.intensity = v.around[2];
+    shared.uChill.value.setRGB(...v.chill);
+    reflect(v);
+    shadows.forEach((s, i) => {
+      const from = v.shadows.from[i];
+      s.mat.visible = from !== undefined;
+      if (from) s.m.copy(flatten(new THREE.Vector3(...from), 0.012));
+      s.mat.color.set(v.shadows.color);
+    });
+    for (const { mesh, m } of cast) {
+      mesh.matrix.copy(m);
+      mesh.matrixWorldNeedsUpdate = true;
+    }
+  };
+
+  const evening = (e: Evening, at: CourtId): void => {
+    if (at !== here) move(at);
+    const v = venue!;
+    v.evening?.(e);
+    // A wet floor holds the light of the lamps.
     const shine = e.indoor ? 0 : Math.min(1, e.damp * 1.3);
     wet.roughness = 0.95 - 0.55 * shine;
     wet.envMapIntensity = 0.3 + 0.5 * shine;
-    weather.set(e);
+    // Clouds take the sun away, and with it the shadows.
+    const sun = v.day && !e.indoor ? 1 - 0.8 * smooth((e.damp - 0.1) / 0.5) : 1;
+    lamps.forEach((l, i) => { l.intensity = v.lamps[i]!.strength * (i === 0 ? sun : 1); });
+    for (const s of shadows) s.mat.opacity = v.shadows.dark * sun;
+    if (v.shade) v.shade.material.opacity = sun;
+    weather.set(e, v.day ? 'day' : e.indoor ? 'roof' : 'night');
   };
-  evening(INDOORS);
 
   return {
     ball,
     evening,
+    get grade() {
+      return venue!.grade;
+    },
+    get day() {
+      return venue!.day ?? false;
+    },
     weather,
     player(f) {
       const parts: THREE.Mesh[] = [figureMesh(f, skinMat)];
+      const mine: { mesh: THREE.Mesh; m: THREE.Matrix4 }[] = [];
       for (const s of shadows) {
         const mesh = figureMesh(f, s.mat);
         mesh.matrixAutoUpdate = false;
         mesh.matrix.copy(s.m);
+        const one = { mesh, m: s.m };
+        cast.add(one);
+        mine.push(one);
         mesh.layers.set(1);
         mesh.renderOrder = 1;
         parts.push(mesh);
@@ -375,6 +328,7 @@ export function buildHall(scene: THREE.Scene, renderer: THREE.WebGLRenderer): Ha
       under.push(spot);
       const leave = (): void => {
         scene.remove(group);
+        for (const one of mine) cast.delete(one);
         under.splice(under.indexOf(spot), 1);
         mesh.geometry.dispose();
         mesh.material.dispose();
@@ -404,10 +358,9 @@ export function buildHall(scene: THREE.Scene, renderer: THREE.WebGLRenderer): Ha
       const eye = f.camera.position;
       const against = eye.y < 3 && eye.z > 10 && eye.z < 14;
       nearSteel.opacity = against ? 0.12 : 0.7 - 0.5 * hide;
-      nearWire.opacity = 0.16 * (1 - hide);
+      nearWire.opacity = venue!.wire.near * (1 - hide);
       nearGlass.material.uniforms.o!.value = 1 - 0.8 * hide;
-      beamMat.uniforms.o!.value = 1 - 0.85 * hide;
-      halos.forEach((h) => { h.material.opacity = 1 - 0.8 * hide; });
+      venue!.update?.(hide);
     },
     quality(level) {
       mirrors.forEach((m, i) => {
