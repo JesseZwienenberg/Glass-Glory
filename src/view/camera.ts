@@ -184,12 +184,15 @@ function turned(shot: Shot, x: number, z: number, turn: number): Shot {
   return shot;
 }
 
-/** How far the right stick turns each view, in degrees: sideways, up and down. Around me, except through my own eyes: then I turn my head. */
+/**
+ * How far the right stick turns each view, in degrees: sideways, up and down. Around me, except through my own eyes: then I turn my
+ * head. Not much: it is there to see some depth, and the ball stays in the picture.
+ */
 const LOOK: Record<View, { side: number; up: number; down: number }> = {
-  behind: { side: 55, up: 24, down: 22 },
-  head: { side: 130, up: 30, down: 34 },
-  above: { side: 34, up: 46, down: 0 },
-  eyes: { side: 130, up: 36, down: 34 },
+  behind: { side: 16, up: 8, down: 7 },
+  head: { side: 26, up: 9, down: 8 },
+  above: { side: 12, up: 22, down: 0 },
+  eyes: { side: 32, up: 11, down: 10 },
 };
 /** Which way is to the right on the floor for somebody who looks at it like this. From above that is always the same. */
 export function acrossOf({ pos, look }: Shot, view: View, out: THREE.Vector3): THREE.Vector3 {

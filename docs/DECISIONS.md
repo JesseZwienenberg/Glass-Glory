@@ -238,6 +238,11 @@ One line each: what was chosen, and why.
 - **Waiting for the bounce or the glass and leaving it to a partner are in the same list as the shots**: it is one question, what do I do with this ball.
 - **One shot in the list is marked "Safe"**: it was the one that was ready before, so whoever doesn't know what to pick still has something sensible. It is not the best one, that would give the answer away.
 - **After picking a shot everything is already set**: a ball takes two taps for whoever is happy with it.
+- **The right stick turns the camera 12 to 32 degrees and takes its time** (Jesse, 26 December: "I just want to move it slightly to have some depth perception"): it was up to 130 degrees, enough to look behind you, but the camera already follows the ball by itself.
+- **No names or strengths on court during a point, and a score of one line** (Jesse: "doing more harm in obstructing some of the view"): what somebody is good at is something to read once, so it moved to the menu.
+- **The four views are one button that unfolds**: whoever has found their view hardly ever needs the other three, and they covered the far corner of the court.
+- **No percentages at a shot, only the ring** (Jesse: "it would be better if you just judge it by the circle"): they stay behind a switch in the settings, because they are useful for testing.
+- **The net gets red stripes where a ball may hit it**: that was the one thing the number said and the ring didn't. Brighter is more often, and from one in ten the panel says so in words.
 - **A trick shot is only looks**: if showing off changed the ball, the best player would be the one who never does it, and nobody asked for that. The ball you chose is the ball you get, sometimes through the legs.
 - **Flair is for magicians and for hands far better than the rest of somebody's game**: it follows from who a player already is, so nobody needs a new number and scouting already tells it.
 - **At most three tricks in a match and never two close together**: the fourth tweener of an evening is no longer special.

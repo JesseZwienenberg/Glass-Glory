@@ -41,11 +41,13 @@ describe('the right stick', () => {
       const ahead = (s: Shot): THREE.Vector3 => s.look.clone().sub(s.pos).normalize();
       const plain = ahead(shots()[view]);
       const right = shots()[view];
-      lookRound(right, view, me, 0.5, 0);
+      lookRound(right, view, me, 1, 0);
       expect(ahead(right).x).toBeGreaterThan(plain.x + 0.2);
+      // Only a little: it is there to see some depth.
+      expect(ahead(right).x).toBeLessThan(plain.x + 0.6);
       const up = shots()[view];
-      lookRound(up, view, me, 0, 0.7);
-      expect(ahead(up).y).toBeGreaterThan(plain.y + 0.1);
+      lookRound(up, view, me, 0, 1);
+      expect(ahead(up).y).toBeGreaterThan(plain.y + 0.08);
     }
   });
 
@@ -53,7 +55,7 @@ describe('the right stick', () => {
     const [up, down] = [shots().above, shots().above];
     lookRound(up, 'above', me, 0, 1);
     lookRound(down, 'above', me, 0, -1);
-    expect(up.pos.y).toBeLessThan(shots().above.pos.y * 0.9);
+    expect(up.pos.y).toBeLessThan(shots().above.pos.y * 0.95);
     expect(down.pos.distanceTo(shots().above.pos)).toBeLessThan(0.01);
   });
 

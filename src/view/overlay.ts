@@ -39,6 +39,8 @@ export interface Layers {
   contact: { x: number; y: number; z: number } | null;
   /** Where they put it away if it goes as planned. */
   danger: { x: number; y: number; z: number } | null;
+  /** Where it may hit the net: the middle, half the width, and how often. */
+  low?: { x: number; wide: number; often: number } | null;
   /** A second choice to compare with: its path, and where I went afterwards. */
   other?: { path: Path; landed: number; spot: { x: number; y: number } } | null;
 }
@@ -91,6 +93,8 @@ export class Overlay {
   private readonly danger: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
   /** Where I take the ball. */
   private readonly mark: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
+  /** Red stripes on the net. */
+  private readonly low: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
   private readonly targetMesh: THREE.Mesh;
   private layers: Layers | null = null;
 
@@ -218,6 +222,28 @@ export class Overlay {
     this.mark.renderOrder = 10;
     this.mark.frustumCulled = false;
     this.group.add(this.mark);
+    // On my side of the net, and on top of it for whoever looks from above.
+    const sheet = new THREE.BufferGeometry();
+    sheet.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0.94, 0.05, 1, 0.94, 0.05, -1, 0.42, 0.05, 1, 0.42, 0.05, -1, 0.95, -0.1, 1, 0.95, -0.1, -1, 0.95, 0.1, 1, 0.95, 0.1], 3));
+    sheet.setIndex([0, 2, 1, 1, 2, 3, 4, 6, 5, 5, 6, 7]);
+    this.low = new THREE.Mesh(sheet, new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, side: THREE.DoubleSide,
+      uniforms: { show: { value: 0 }, at: { value: new THREE.Vector2() }, bad: color(COLORS.out, 1.3) },
+      vertexShader: /* glsl */ `uniform vec2 at; varying vec3 vN; varying vec2 vQ; void main() { vec3 p = position; p.x = at.x + p.x * at.y; vN = p; vQ = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0); }`,
+      fragmentShader: /* glsl */ `uniform float show; uniform vec3 bad; varying vec3 vN; varying vec2 vQ;
+        void main() {
+          float v = (vN.x + vN.y - vN.z) / 0.2;
+          float w = fwidth(v) * 2.0;
+          float stripe = 1.0 - smoothstep(0.55 - w, 0.55 + w, abs(fract(v) - 0.5) * 2.0);
+          float edge = 1.0 - smoothstep(0.75, 1.0, abs(vQ.x));
+          float down = smoothstep(0.42, 0.72, vQ.y);
+          gl_FragColor = vec4(bad, (0.45 + 0.55 * stripe) * edge * down * show);
+          #include <colorspace_fragment>
+        }`,
+    }));
+    this.low.renderOrder = 8;
+    this.low.frustumCulled = false;
+    this.group.add(this.low);
     for (const [r, o] of [[this.come, 8], [this.beyond, 8], [this.rival, 8], [this.after, 9], [this.path, 9]] as const) {
       r.mesh.renderOrder = o;
       this.group.add(r.mesh);
@@ -320,6 +346,11 @@ export class Overlay {
     if (l.danger) {
       this.danger.position.set(l.danger.x, l.danger.z, -l.danger.y);
       this.danger.material.uniforms.show!.value = Math.max(0, show - 0.4) * 1.66;
+    }
+    this.low.visible = !!l.low;
+    if (l.low) {
+      v2(this.low.material, 'at').set(l.low.x, Math.max(0.3, l.low.wide));
+      this.low.material.uniforms.show!.value = shot * Math.min(1, 0.35 + 2.6 * l.low.often);
     }
     const hit = l.contact;
     this.mark.visible = hit !== null && !close;

@@ -10,7 +10,7 @@ import { WINDY, windOf } from './wind.ts';
 import { blurFor, dangerOf, lightOf, newField, newLight, takenBy, theirReach, traitsOf } from './read.ts';
 
 /** The part of the screen a lesson points at. */
-export type Spot = 'shots' | 'later' | 'power' | 'spin' | 'views' | 'coach';
+export type Spot = 'shots' | 'later' | 'power' | 'spin' | 'views' | 'coach' | 'menu';
 
 /** What a guided match leaves out until the lesson with that name. */
 export type Extra = 'danger' | 'power' | 'spin' | 'open' | 'them' | 'angle' | 'coach' | 'later' | Stop;
@@ -19,7 +19,7 @@ export type Extra = 'danger' | 'power' | 'spin' | 'open' | 'them' | 'angle' | 'c
 export type Stop = 'steer' | 'sticks' | 'under';
 export const STOPS: Record<Stop, { title: string; text: string; after: readonly string[] }> = {
   steer: { title: 'Now you run', text: 'Put your thumb anywhere and push, and you run that way. Or tap a place. Do nothing, and you find your own way.', after: ['aim'] },
-  sticks: { title: 'Two joysticks', text: 'Left to run, right to look around. Leave the left one alone and you walk by yourself, but slowly.', after: ['aim'] },
+  sticks: { title: 'Two joysticks', text: 'Left to run, right to turn the camera a little. Leave the left one alone and you walk by yourself, but slowly.', after: ['aim'] },
   under: { title: 'A lob', text: 'Stand in the yellow circle for an overhead: push that way, or do nothing. The ball is there when the rings meet.', after: ['aim'] },
 };
 
@@ -50,7 +50,7 @@ const serving = (x: Situation): boolean => x.choice.shot === 'serve';
 const playing = (x: Situation): boolean => !serving(x);
 /** From here a pair owns the net. */
 const NET = 5;
-/** What somebody has to stand out by, in points, before it is written under their name. */
+/** What somebody has to stand out by, in points, before the menu says so. */
 export const STANDS_OUT = 6;
 
 const canPlay = (x: Situation, ...shots: Choice['shot'][]): boolean =>
@@ -92,12 +92,12 @@ export const LESSONS: readonly Lesson[] = [
   {
     id: 'serve', title: 'You serve', fits: serving,
     text: 'Drag the yellow target to where you want it. The ball lands somewhere in the ring.',
-    tried: 'Like that. The label says how often it is in: less often close to a line.',
+    tried: 'Like that. Nine out of ten land in the ring, and what is striped red is out.',
   },
   {
     id: 'aim', title: 'This ball is yours', fits: playing,
     text: 'Time waits for you. Drag the yellow target to where you want it, then press Play.',
-    tried: 'Like that. The bigger the ring, the wilder the shot.',
+    tried: 'Like that. Nine out of ten land in the ring. Striped red is out, and on the net it is in the net.',
   },
   {
     id: 'shot', title: 'Other shots', at: 'shots', fits: playing,
@@ -139,8 +139,8 @@ export const LESSONS: readonly Lesson[] = [
     text: 'That is where they arrive late, as far as you can tell. The brighter, the later.',
   },
   {
-    id: 'them', title: 'What they are like', fits: (x) => playing(x) && !x.quiz && someoneStandsOut(x),
-    text: 'Under a name stands what that player is known for, good or bad. Use it.',
+    id: 'them', title: 'What they are like', at: 'menu', fits: (x) => playing(x) && !x.quiz && someoneStandsOut(x),
+    text: 'In the menu you read what the others are known for, good or bad. Use it.',
   },
   {
     id: 'wind', title: 'It blows', fits: (x) => playing(x) && blowing(x),
@@ -148,7 +148,7 @@ export const LESSONS: readonly Lesson[] = [
   },
   {
     id: 'angle', title: 'Look around', at: 'views', fits: playing,
-    text: 'These buttons change where you look from, such as from above or behind your head.',
+    text: 'This button changes where you look from, such as from above or behind your head.',
   },
   {
     id: 'coach', title: 'Your coach', at: 'coach', fits: (x) => playing(x) && !x.quiz,
@@ -156,7 +156,7 @@ export const LESSONS: readonly Lesson[] = [
   },
   {
     id: 'turn', title: 'See more depth', at: 'views', fits: playing,
-    text: 'Swipe left or right over the court to turn the camera. Tap its button again to look straight.',
+    text: 'Swipe left or right over the court to turn the camera. Tap the view you are in to look straight.',
   },
 ];
 
