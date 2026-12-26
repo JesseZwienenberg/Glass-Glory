@@ -8,7 +8,7 @@ import type { Steering } from '../match/helm.ts';
 import { ballAt, ballOn, finishOf, strokeAt, type Film, type Mark, type Stroke } from '../match/film.ts';
 import { Restraint, TRICK_TEXT } from '../match/tricks.ts';
 import { Chaser, FAR, acrossOf, eyesAt, headAt, lobAt, lookAside, lookRound, lookUp, rigFor, type Rig, type Shot } from './camera.ts';
-import { behind, heroOf, isHigh, paceOf, sceneAt, scenesOf, type Scene } from './cinema.ts';
+import { behind, heroOf, paceOf, sceneAt, scenesOf, type Hero, type Scene } from './cinema.ts';
 import type { Look } from './figure.ts';
 import { glowTexture, Ribbon, shared } from './fx.ts';
 import { Guide, type Marks } from './guide.ts';
@@ -625,7 +625,7 @@ export class Director {
     const had = this.scenes.filter((x) => x.from <= this.t);
     this.scenes = !this.play.drama || this.still ? []
       : scenesOf(f, aspect).map((x) => had.find((y) => y.from === x.from) ?? x).filter((x) => had.includes(x) || x.slowest[0] > Math.max(this.halted, this.t));
-    if (f.over) this.hero = behind(f, f.strokes.at(-1)!, aspect);
+    this.hero = this.climax < Infinity ? behind(f, stroke!, aspect) : null;
   }
 
   /** Names the trick that is being played, while it can be seen. */
@@ -797,7 +797,7 @@ export class Director {
     const won = f.over ? t - f.over.at : -1;
     shared.uCheer.value = f.over ? clamp((won - 0.1) * 2.2, 0, 1) * clamp((3.2 - won) * 0.8, 0.15, 1) * (this.play.drama ? 1 : 0.5) : 0;
     this.aim(f, ball);
-    const k2 = this.turning ? 18 : this.looking && !this.frozen ? 14 : this.frozen ? 3.4 : this.low && this.play.live ? (this.since < 0.6 ? 7 : 11) : this.since < 1.2 ? 7 : 5.5;
+    const k2 = this.firm > 0 ? 7 + 23 * this.firm : this.turning ? 18 : this.looking && !this.frozen ? 14 : this.frozen ? 3.4 : this.low && this.play.live ? (this.since < 0.6 ? 7 : 11) : this.since < 1.2 ? 7 : 5.5;
     this.chaser.update(this.camera, dt, k2, this.cut, this.still);
     this.overlay.update(this.show, this.camera.position, {
       pulse: this.still ? 1 : 0.5 + 0.5 * Math.sin(this.clock * 3), dragging: this.dragging, close: this.close, dt,
@@ -823,6 +823,7 @@ export class Director {
   /** Points the camera: behind our side, higher when time stands still, low for a winner. */
   private aim(f: Film, ball: P3): void {
     const { goal } = this.chaser;
+    this.firm = this.filming?.cut ? 1 : 0;
     if (this.filming) {
       this.across.set(1, 0, 0);
       this.filming.shoot!(this.t, goal);
@@ -852,20 +853,23 @@ export class Director {
       goal.look.y += 0.5;
     }
     turned();
-    const last = f.strokes.at(-1);
-    if (this.still || !last || this.climax === Infinity) return;
-    // Our own winner: the camera drops in behind the one who hits it.
-    const c = this.t - last.at;
-    const high = isHigh(last);
-    const hero = smooth((c + 0.55) / 0.4) * (1 - smooth((c - (high ? 1.05 : 0.75)) / 0.6));
-    if (hero <= 0) return;
-    goal.pos.lerp(this.hero.pos, hero);
-    goal.look.lerp(this.hero.look, hero);
-    goal.fov += (this.hero.fov - goal.fov) * hero;
+    if (this.still || !this.hero) return;
+    // Our own winner: the camera drops in behind the one who hits it, and then stays with the ball until it is dead.
+    const c = this.t - this.climax;
+    const k = smooth((c + 0.55) / 0.4) * (1 - smooth((this.t - this.hero.until - 0.15) / 0.6));
+    if (k <= 0) return;
+    this.firm = smooth(c / 0.2);
+    this.hero.shoot(this.t, this.seen);
+    goal.pos.lerp(this.seen.pos, k);
+    goal.look.lerp(this.seen.look, k);
+    goal.fov += (this.seen.fov - goal.fov) * k;
   }
 
-  /** Low behind whoever hits the last ball. */
-  private hero: Shot = { pos: new THREE.Vector3(), look: new THREE.Vector3(), fov: 40 };
+  /** Low behind whoever hits the ball that wins us the point. */
+  private hero: Hero | null = null;
+  private readonly seen: Shot = { pos: new THREE.Vector3(), look: new THREE.Vector3(), fov: 40 };
+  /** From 0 to 1: the camera follows a ball, which is calm enough already, and may not lag behind it. */
+  private firm = 0;
 
   /** A view that belongs to one player: my own eyes, or just behind my head. */
   private get low(): boolean {
