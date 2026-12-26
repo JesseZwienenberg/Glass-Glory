@@ -83,19 +83,25 @@ describe('where I go', () => {
     }
   }
 
-  test('is asked after every ball of ours that they have to play, and again just before they hit when there is time', () => {
-    const seen: { hit: number; last: boolean }[] = [];
+  test('is asked after every ball of ours that they have to play, and again just before they hit, however soon that is', () => {
+    const seen: { hit: number; last: boolean; at: number; left: number }[] = [];
     const s = play(4, (x, m) => {
       const r = x.rally!;
       expect(r.hitter).toBeGreaterThan(1);
       expect(m.at).toBeLessThan(Math.max(...r.contacts.filter((c) => c.ok).map((c) => c.t)));
-      seen.push({ hit: x.film!.strokes.length, last: m.last });
+      seen.push({ hit: x.film!.strokes.length, last: m.last, at: m.at, left: x.film!.pending!.contact.t - m.at });
       return null;
     });
     const balls = s.save.keys.flatMap((k) => k.steps.filter((x, i) => x.hitter < 2 && k.steps[i + 1] && k.steps[i + 1]!.hitter > 1));
     expect(seen.filter((x) => !x.last)).toHaveLength(balls.length);
-    expect(seen.filter((x) => x.last).length).toBeGreaterThan(0.6 * balls.length);
-    seen.forEach((x, i) => x.last && expect(seen[i - 1]).toEqual({ hit: x.hit, last: false }));
+    expect(seen.filter((x) => x.last)).toHaveLength(balls.length);
+    seen.forEach((x, i) => {
+      if (!x.last) return;
+      expect(seen[i - 1]).toMatchObject({ hit: x.hit, last: false });
+      // Time moves on between the two, and a little is left before they hit.
+      expect(x.at).toBeGreaterThan(seen[i - 1]!.at + 0.03);
+      expect(x.left).toBeGreaterThan(0.06);
+    });
   });
 
   test('is up to me, both times, and survives a reload', () => {
