@@ -71,7 +71,7 @@ export const STYLE_SPECS: Record<Style, StyleSpec> = {
   magician: {
     attributes: { touch: 20, overhead: 10, lob: 5, net: 3, stamina: -12, composure: -6, speed: -5, ground: -5 },
     talent: [3.25, 0.19],
-    taste: { drop: 0.035, vibora: 0.03, chiquita: 0.025 },
+    taste: { drop: 0.035, vibora: 0.03, rulo: 0.03, chiquita: 0.025 },
     bold: 0.01,
     rush: 0,
     netDepth: 3,

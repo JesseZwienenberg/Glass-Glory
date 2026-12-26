@@ -71,7 +71,7 @@ function run(job: Job): Tally {
   courts ??= [1, 2, 3, 4].flatMap((s) => Object.values(newCareer(s, { name: 'Robin', side: 'left', style: 'wall' }).clubs).map((c) => c.court));
   const t: Tally = { matches: 0, won: 0, points: 0, pointsWon: 0 };
   const rng = new Rng(hash(job.seed, 5));
-  const plan = { number: 0, key: false, leverage: 0, why: 'swing' as const };
+  const plan = { number: 0, key: false, leverage: 0, why: 'swing' as const, holds: true };
   for (let i = 0; i < job.n; i++) {
     const seed = hash(job.seed, i, 3);
     const fixed = EVENINGS[job.evening];

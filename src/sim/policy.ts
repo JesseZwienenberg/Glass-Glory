@@ -143,10 +143,10 @@ function judge(ctx: PointContext, team: number, c: Contact, s: Stroke, kind: Con
   foes[0].delay = seats[first]!.legs.reaction * read + CAUGHT * (Math.abs(foes[0].vx) + Math.abs(foes[0].vy));
   foes[1].delay = seats[first + 1]!.legs.reaction * read + CAUGHT * (Math.abs(foes[1].vx) + Math.abs(foes[1].vy));
   const land = Math.abs(ty);
-  foreseeReply(seats, foes, team, c.x, c.y, c.z, arc, tx, land, s.top * s.spin);
+  foreseeReply(seats, foes, team, c.x, c.y, c.z, arc, tx, land, s.top * s.spin, ctx.physics.holds ? Math.hypot(s.top, s.side) * s.spin : 0);
 
   const p = arc.inChance;
-  const q = p * reply.reach;
+  const q = p * reply.reach * (1 - reply.dropped);
   const known = ctx.beliefs[team as 0 | 1][reply.who]!;
   const them = foes[(reply.who - first) as 0 | 1];
   const { z, depth } = reply;

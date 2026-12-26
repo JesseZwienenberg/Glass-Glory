@@ -220,7 +220,8 @@ export function touch(m: Mark, slow: boolean): void {
   const at = { x: m.x, slow, pitch: loose() };
   if (m.on === 'turf') put(turfOf(turn('turf', 3)), { ...at, gain: LOUD.turf * v });
   else if (m.on === 'glass') put(glassOf(m.speed > 13, turn('glass', 3)), { ...at, gain: LOUD.glass * v });
-  else if (m.on === 'mesh') put(meshOf(turn('mesh', 3)), { ...at, gain: LOUD.mesh * v });
+  // A ball that the wire holds sounds deeper: it gives, and doesn't spring back.
+  else if (m.on === 'mesh') put(meshOf(turn('mesh', 3)), { ...at, pitch: at.pitch * (m.held ? 0.72 : 1), gain: LOUD.mesh * v * (m.held ? 1.35 : 1) });
   else put(netOf(turn('net', 3)), { ...at, gain: LOUD.net * v });
 }
 

@@ -55,11 +55,11 @@ function cut(c: Choice): string {
   const { spin } = c;
   const more = Math.abs(spin) - usual;
   if (kind === 'both' && spin <= -0.2) return spin < -0.8 ? 'heavily sliced ' : 'sliced ';
-  if (Math.abs(spin) < 0.1 && usual >= 0.2) return 'flat ';
+  if (Math.abs(spin) < 0.1 && usual >= 0.2 && !SPINS[c.shot].least) return 'flat ';
   if (Math.abs(more) < 0.2) return '';
   if (kind === 'slice') return more < 0 ? 'light ' : spin > 0.8 ? 'heavily sliced ' : 'sliced ';
   if (kind === 'side') return more < 0 ? 'light ' : 'heavy ';
-  return more < 0 ? 'flatter ' : c.shot === 'kick' ? 'heavy ' : 'topspin ';
+  return more < 0 ? 'flatter ' : c.shot === 'kick' || c.shot === 'rulo' ? 'heavy ' : 'topspin ';
 }
 /** What the dial of spin is called for this choice. */
 export function spinName(c: Choice): 'Slice' | 'Side spin' | 'Topspin' | 'Flat' {

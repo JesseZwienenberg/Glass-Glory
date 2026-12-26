@@ -20,6 +20,7 @@ import { blurFor, dangerOf, isSafe, lightOf, newField, newLight, remark, startCh
 import { ELSEWHERE, STANDS_OUT, STOPS, lessonFor, type Extra, type Lesson as Teaching, type Spot, type Stop } from '../match/lessons.ts';
 import { signsAtWork, type AtWork } from '../match/signs.ts';
 import { windOf, type Wind } from '../match/wind.ts';
+import { dropsOf, fenceSays, wireSpot } from '../match/wire.ts';
 import { asSeen, type Weighed } from '../match/review.ts';
 import type { QuickPoint, Session } from '../match/session.ts';
 import { endingOf, montageOf, stakesOf, type Names } from '../match/story.ts';
@@ -51,6 +52,8 @@ export interface Decision {
   fenced: boolean;
   /** What is wrong with it that the ring doesn't show, or an empty string. */
   warning: string;
+  /** What the side fence may do with it, or an empty string. */
+  fence: string;
   /** Speed at the racket in m/s, and for a lob the highest point in metres. */
   speed: number;
   height: number;
@@ -564,7 +567,7 @@ export class Play {
       this.director.marks = { push: null, goal: null, stand: null };
       this.power.value = powerOf(choice);
       this.spin.value = spinOf(choice);
-      this.decision.value = { ways, picked: false, safe: this.quiz || mine || start !== startChoice || !isSafe(r, choice) ? null : choice.shot, later: [], mate: s.claimed ? this.names.names[s.mate]! : null, choice, chance: 0, fenced: false, warning: '', speed: 0, height: 0, up: { at: 'bounce', z: 0 }, foresee: null, signs: [], advice: this.advice };
+      this.decision.value = { ways, picked: false, safe: this.quiz || mine || start !== startChoice || !isSafe(r, choice) ? null : choice.shot, later: [], mate: s.claimed ? this.names.names[s.mate]! : null, choice, chance: 0, fenced: false, warning: '', fence: '', speed: 0, height: 0, up: { at: 'bounce', z: 0 }, foresee: null, signs: [], advice: this.advice };
       this.phase.value = 'shot';
       this.telling = null;
       const lesson = this.practice && !this.quiz ? null : this.teach(ways, choice, rest.length > 0);
@@ -634,6 +637,7 @@ export class Play {
     }
     this.asked = asked;
     const start = r.contacts[choice.contact]!;
+    const [wire, drops] = [wireSpot(p.flight), dropsOf(p)];
     this.director.layers(!d.picked ? {
       ...BLANK, incoming, come: [freeze, contact], beyond: this.seesGlass() ? (incoming?.dead ?? null) : null, contact: start,
     } : {
@@ -645,9 +649,10 @@ export class Play {
       contact: start,
       danger: danger ? take!.contact : null,
       low: p.net >= UNSEEN ? { ...p.low, often: p.net } : null,
+      drops: wire && drops ? { ...wire, often: drops } : null,
     });
     const { flight } = p;
-    this.decision.value = { ...d, choice, chance: p.chanceIn, fenced: p.fence >= UNSEEN, warning: danger ? `${this.names.names[take!.seat]} gets this one out of the air, at ease.` : (LOW.find(([from]) => p.net >= from)?.[1] ?? ''), speed: p.speed, height: Math.max(...flight.z.subarray(0, flight.n)), up: riseOf(flight), foresee: light ? remark(r, choice, take) : null, signs: signsAtWork(r, choice) };
+    this.decision.value = { ...d, choice, chance: p.chanceIn, fenced: p.fence >= UNSEEN, warning: danger ? `${this.names.names[take!.seat]} gets this one out of the air, at ease.` : (LOW.find(([from]) => p.net >= from)?.[1] ?? ''), fence: fenceSays(r, choice, p), speed: p.speed, height: Math.max(...flight.z.subarray(0, flight.n)), up: riseOf(flight), foresee: light ? remark(r, choice, take) : null, signs: signsAtWork(r, choice) };
     this.showTags(choice, p);
   }
   private asked = '';

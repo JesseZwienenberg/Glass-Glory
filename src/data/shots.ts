@@ -17,6 +17,7 @@ export const SHOT_TEXT: Record<Shot, { name: string; note: string; verb: string 
   smash: { name: 'Smash', note: 'Flat, as hard as you can', verb: 'smashed' },
   kick: { name: 'Kick smash', note: 'Jumps for the side fence', verb: 'hit a kick smash' },
   drop: { name: 'Drop shot', note: 'Just over the net', verb: 'dropped it short' },
+  rulo: { name: 'Rulo', note: 'Spins into the side fence', verb: 'hit a rulo' },
 };
 
 /** What more or less power does, for a ball along the ground and for a lob. Soft first. */

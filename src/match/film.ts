@@ -23,6 +23,8 @@ export interface Mark {
   z: number;
   /** Speed of the ball just before it touched, in m/s. */
   speed: number;
+  /** The wire of the fence held it, so from here it drops. */
+  held?: true;
 }
 
 /** A ball path as [t, x, y, z] quadruples, with an extra entry at every touch, so nothing is cut off. */
@@ -303,7 +305,7 @@ export function trace(f: Flight): Path {
       const j = Math.max(0, i - 1);
       marks.push({
         t: f.evT[e]!, on: surface(f.evKind[e]!), x: f.evX[e]!, y: f.evY[e]!, z: Math.max(BALL_RADIUS, f.evZ[e]!),
-        speed: Math.hypot(f.vx[j]!, f.vy[j]!, f.vz[j]!),
+        speed: Math.hypot(f.vx[j]!, f.vy[j]!, f.vz[j]!), ...(f.held && f.evT[e] === f.wireT ? { held: true as const } : {}),
       });
       keys.push(f.evT[e]!, f.evX[e]!, f.evY[e]!, Math.max(BALL_RADIUS, f.evZ[e]!));
       e++;
@@ -314,9 +316,9 @@ export function trace(f: Flight): Path {
   return { keys: Float32Array.from(keys), marks, dead: f.endT };
 }
 
-/** What a ball does after the bounce: how high it still comes, off their glass if it gets that far, or how it leaves them. */
+/** What a ball does after the bounce: how high it still comes, off their glass or their fence if it gets that far, or how it leaves them. */
 export interface Rise {
-  at: 'glass' | 'bounce' | 'over' | 'back';
+  at: 'glass' | 'fence' | 'bounce' | 'over' | 'back';
   z: number;
 }
 export function riseOf(f: Flight): Rise {
@@ -328,7 +330,9 @@ export function riseOf(f: Flight): Rise {
   }
   if (f.end === End.LeftCourt) return { at: 'over', z: glass };
   if (f.end === End.CameBack) return { at: 'back', z: glass };
-  return glass > 0 ? { at: 'glass', z: glass } : { at: 'bounce', z: bounce };
+  // Whatever it gets to first.
+  if (glass > 0) return { at: f.evKind.subarray(0, f.events).find((k) => k === Ev.Glass || k === Ev.Mesh) === Ev.Mesh ? 'fence' : 'glass', z: glass };
+  return { at: 'bounce', z: bounce };
 }
 
 const TAIL = 2.6;
@@ -543,7 +547,7 @@ export function place(film: Film, who: number, t: number, out: Spot): Spot {
 }
 
 /** When a point is over, how the last ball ended, in words the audience would use. */
-export type Finish = 'net' | 'long' | 'wide' | 'doubleFault' | 'winner' | 'porTres' | 'porCuatro' | 'cameBack' | 'confusion' | 'cage';
+export type Finish = 'net' | 'long' | 'wide' | 'doubleFault' | 'winner' | 'dropped' | 'porTres' | 'porCuatro' | 'cameBack' | 'confusion' | 'cage';
 
 export function finishOf(film: Film): Finish {
   const { reason } = film.over!;
@@ -560,6 +564,8 @@ export function finishOf(film: Film): Finish {
       const [, x] = ballOn(s.path, s.path.dead);
       return Math.abs(x) > HALF_WIDTH - 0.15 ? 'porTres' : 'porCuatro';
     }
+    case 'winner':
+      return s.path.marks.some((m) => m.held && m.t < s.path.dead) ? 'dropped' : reason;
     default:
       return reason;
   }

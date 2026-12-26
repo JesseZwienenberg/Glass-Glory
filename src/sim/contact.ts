@@ -180,7 +180,10 @@ export function findContacts(
     const x = f.x[i]!;
     // What has gone by has gone by.
     if (trail && f.t[i]! < body.since + SWING) continue;
-    const slack = f.t[i]! - (trail ? reachedAt(trail, body, legs, x, y) : timeToReach(body, legs, x, y, legs.stretch)) - hold;
+    let slack = f.t[i]! - (trail ? reachedAt(trail, body, legs, x, y) : timeToReach(body, legs, x, y, legs.stretch)) - hold;
+    // Everybody waits for a ball that comes off the wire. When it drops instead, nobody knows until it does.
+    const since = f.held ? f.t[i]! - f.wireT : -1;
+    if (since >= 0 && slack > since - legs.reaction) slack = since - legs.reaction;
     if (slack <= 0) continue;
     let score = spare(kind, slack) * heightScore(kind, z);
     if (stage > 0) score *= roomScore(x, y) * (1 - 0.45 * halfVolleyOf(f.t[i]! - f.bounceT));

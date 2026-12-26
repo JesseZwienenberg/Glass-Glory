@@ -89,7 +89,8 @@ export const WEIGHTS: {
     vibora: 0.0531,
     smash: -0.0704,
     kick: -0.0501,
-    drop: 0.0091
+    drop: 0.0091,
+    rulo: 0.05
   },
   kind: [
     0.009,

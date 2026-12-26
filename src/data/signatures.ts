@@ -31,7 +31,7 @@ export type Does = Omit<Signature, 'id'>;
 const each = (shots: readonly Shot[], t: Twist): Partial<Record<Shot, Twist>> => Object.fromEntries(shots.map((s) => [s, t]));
 const DRIVES = ['ground', 'return', 'bajada'] as const;
 const SMASHES = ['smash', 'kick'] as const;
-const OVERHEADS = ['bandeja', 'vibora', ...SMASHES] as const;
+const OVERHEADS = ['bandeja', 'vibora', 'rulo', ...SMASHES] as const;
 
 /**
  * The numbers are chosen so that every signature wins a little on average, clearly more for whoever it

@@ -42,6 +42,8 @@ export interface PointPlan {
   /** How much this point swings the chance to win the match. */
   leverage: number;
   why: 'matchPoint' | 'setPoint' | 'breakPoint' | 'goldenPoint' | 'superTiebreak' | 'tiebreak' | 'swing';
+  /** The wire of the fence can hold a ball in this point. Missing in saved points from before it could: they still end the way they did. */
+  holds: boolean;
 }
 
 /** Everything needed to pick a match up again between two points. */
@@ -146,6 +148,7 @@ export class Match {
       key: isKeyPoint(s, leverage, this.keyPoints),
       leverage,
       why: reasonFor(s, currentServer(s)),
+      holds: true,
     };
   }
 
@@ -154,6 +157,7 @@ export class Match {
     this.counted = plan.key;
     if (plan.key) this.keyPoints++;
     this.refresh(Math.min(1, plan.leverage / 0.25));
+    this.ctx.physics.holds = plan.holds === true;
     const s = this.score;
     const server = currentServer(s);
     return this.rally.start(hash(this.setup.seed, s.played, 17), server, this.serveSide(server));
@@ -278,7 +282,7 @@ export class Match {
 /** Plays a match without anybody watching. */
 export function autoMatch(setup: MatchSetup): Match {
   const m = new Match(setup);
-  const plan: PointPlan = { number: 0, key: false, leverage: 0, why: 'swing' };
+  const plan: PointPlan = { number: 0, key: false, leverage: 0, why: 'swing', holds: true };
   while (!m.over) {
     plan.leverage = m.model.leverage(m.score);
     m.autoPoint(plan);

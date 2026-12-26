@@ -1,8 +1,8 @@
 import { Kind, MAX_HEIGHT, OVERHEAD_FROM, halfVolleyOf, heightScore, roomScore, spare, type ContactKind } from './contact.ts';
 import type { Seat } from './context.ts';
-import { facing } from './court.ts';
+import { facing, sideFenceHeight, sideGlassHeight } from './court.ts';
 import { timeToReach, type Body } from './movement.ts';
-import { BALL_RADIUS } from './physics.ts';
+import { BALL_RADIUS, HELD_UP, holdOf } from './physics.ts';
 
 const G = 9.81;
 
@@ -37,6 +37,8 @@ export const reply = {
   /** Right off the turf, 0 to 1. */
   halfVolley: 0,
   score: 0,
+  /** Chance that the wire holds the ball and that nobody gets to it before it is on the ground. */
+  dropped: 0,
 };
 
 /** When the ball is looked at between its first and second bounce, as a share of that time. */
@@ -53,6 +55,12 @@ const bz = new Float64Array(3);
 const bt = new Float64Array(3);
 const bs = new Float64Array(3);
 const bk = new Uint8Array(3);
+
+/** Chance to get there with this much time to spare: the landing point is never exact, so neither is the race to the ball. */
+function soft(slack: number): number {
+  const s = slack / 0.12;
+  return s <= -2 ? 0 : s >= 2 ? 1 : 0.5 + s * (0.375 - 0.03125 * s * s);
+}
 
 function offer(kind: ContactKind, who: number, slack: number, x: number, depth: number, z: number, speed: number, room: number, since: number): void {
   const half = halfVolleyOf(since);
@@ -71,7 +79,7 @@ function offer(kind: ContactKind, who: number, slack: number, x: number, depth: 
 
 /**
  * Fills `reply` for a shot by `team` from (cx, cy, cz) along `arc` to a landing point at (tx, depth).
- * `top` is topspin in rad/s, `foes` are the opponents at the moment of the hit.
+ * `top` is topspin in rad/s and `spin` all of it, `foes` are the opponents at the moment of the hit.
  */
 export function foreseeReply(
   seats: readonly Seat[],
@@ -84,6 +92,7 @@ export function foreseeReply(
   tx: number,
   depth: number,
   top: number,
+  spin: number,
 ): void {
   const dir = facing(team);
   const first = team === 0 ? 2 : 0;
@@ -142,6 +151,26 @@ export function foreseeReply(
     bk[j] = z > OVERHEAD_FROM ? Kind.High : kind;
   }
 
+  // Does it get to the wire of a side fence, and might that hold it? Then it falls straight down from there.
+  reply.dropped = 0;
+  const toSide = ux === 0 ? Infinity : ((ux > 0 ? 4.95 : -4.95) - tx) / ux;
+  if (spin > 0 && toSide > 0 && toSide < hop && toSide < toGlass) {
+    const wireD = depth + ud * toSide;
+    const wireZ = uz * toSide - 0.5 * G * toSide * toSide + BALL_RADIUS;
+    if (wireZ > sideGlassHeight(wireD) && wireZ < sideFenceHeight(wireD)) {
+      const up = (uz - G * toSide) * HELD_UP;
+      const fall = 0.9 * ((up + Math.sqrt(up * up + 2 * G * wireZ)) / G);
+      const at = time + toSide + fall;
+      let close = -9;
+      for (let k = 0; k < 2; k++) {
+        const { legs } = seats[first + k]!;
+        const slack = Math.min(at - timeToReach(foes[k as 0 | 1], legs, ux > 0 ? 4.9 : -4.9, wireD * dir, legs.stretch), fall - legs.reaction);
+        if (slack > close) close = slack;
+      }
+      reply.dropped = holdOf(spin, Math.abs(ux), ud) * (1 - soft(close));
+    }
+  }
+
   // Where a high ball comes down to racket height.
   let dropT = 0;
   let dropD = 0;
@@ -186,9 +215,7 @@ export function foreseeReply(
       if (slack > 0) offer(bk[j]! as ContactKind, i, slack, x, d, z, bs[j]!, roomScore(x, d), bt[j]! - time);
     }
   }
-  // The landing point is never exact, so neither is the race to the ball.
-  const s = most / 0.12;
-  reply.reach = s <= -2 ? 0 : s >= 2 ? 1 : 0.5 + s * (0.375 - 0.03125 * s * s);
+  reply.reach = soft(most);
   if (reply.score === 0) {
     reply.kind = Kind.Ground;
     reply.slack = 0;

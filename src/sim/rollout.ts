@@ -68,10 +68,16 @@ export function weakSpots(r: Rally): Choice[] {
             aim.ty = depth * dir;
             const f = perfectFlight(r, aim, trial);
             if (losesPoint(f.end)) continue;
-            let ease = 0;
-            for (const i of them) {
+            const easeOf = (): number => Math.max(...them.map((i) => {
               const { legs, player } = r.ctx.seats[i]!;
-              ease = Math.max(ease, findContacts(f, (1 - team) as Team, bodies[i]!, legs, player.leftHanded, 0, 0, reachable));
+              return findContacts(f, (1 - team) as Team, bodies[i]!, legs, player.leftHanded, 0, 0, reachable);
+            }));
+            const { hold } = f;
+            let ease = easeOf();
+            if (hold > 0) {
+              // The wire may hold this one, and then it drops right there.
+              perfectFlight(r, aim, trial, true);
+              ease += hold * (easeOf() - ease);
             }
             if (ease >= least) continue;
             least = ease;

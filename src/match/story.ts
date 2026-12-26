@@ -19,7 +19,7 @@ const who = (n: Names, i: number): string => (i === n.me ? 'You' : n.names[i]!);
 const whom = (n: Names, i: number): string => (i === n.me ? 'you' : n.names[i]!);
 const whose = (n: Names, i: number): string => (i === n.me ? 'Your' : `${n.names[i]}'s`);
 
-const PLURAL: Partial<Record<string, string>> = { smash: 'smashes', kick: 'kick smashes', vibora: 'víboras', chiquita: 'chiquitas', serve: 'serves', return: 'returns', ground: 'drives' };
+const PLURAL: Partial<Record<string, string>> = { smash: 'smashes', kick: 'kick smashes', vibora: 'víboras', rulo: 'rulos', chiquita: 'chiquitas', serve: 'serves', return: 'returns', ground: 'drives' };
 const plural = (shot: keyof typeof SHOT_TEXT): string => PLURAL[shot] ?? `${SHOT_TEXT[shot].name.toLowerCase()}s`;
 const NUMBER = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
 const count = (n: number): string => NUMBER[n] ?? String(n);
@@ -39,7 +39,7 @@ interface Idea {
   points: number[];
 }
 
-const NET_SHOTS: readonly Shot[] = ['volley', 'block', 'drop', 'bandeja', 'vibora', 'smash', 'kick'];
+const NET_SHOTS: readonly Shot[] = ['volley', 'block', 'drop', 'bandeja', 'vibora', 'rulo', 'smash', 'kick'];
 
 /**
  * What went on between two key points, in one line, and the point that shows it. `told` is what
@@ -162,7 +162,7 @@ const cap = (s: string): string => s[0]!.toUpperCase() + s.slice(1);
 /** How much a point is worth watching. */
 export function appeal(p: QuickPoint): number {
   const finish = finishOf(p.film);
-  const bonus: Partial<Record<Finish, number>> = { porTres: 6, porCuatro: 7, cameBack: 7, winner: 3, confusion: 3 };
+  const bonus: Partial<Record<Finish, number>> = { porTres: 6, porCuatro: 7, cameBack: 7, dropped: 5, winner: 3, confusion: 3 };
   return Math.min(12, p.shots) * 0.4 + (bonus[finish] ?? 0) + (p.last.shot === 'smash' || p.last.shot === 'kick' ? 1 : 0);
 }
 
@@ -203,6 +203,8 @@ export function endingOf(film: Film, n: Names, tricks = true): Ending {
       return { shout: 'Por cuatro!', line: `${whose(n, p)} ${shot} leaves over the back` };
     case 'cameBack':
       return { shout: 'Back over the net!', line: `${whose(n, p)} ${shot} comes home by itself` };
+    case 'dropped':
+      return { shout: 'Down the fence!', line: `${whose(n, p)} ${shot} drops straight down the wire` };
     case 'confusion':
       return { shout: 'Nobody\'s ball', line: teamOf(p) === teamOf(n.me) ? 'They both left it' : `You and ${n.names[partnerOf(n.me)]} both left it` };
     case 'winner': {
