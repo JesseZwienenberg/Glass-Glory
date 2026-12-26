@@ -45,7 +45,7 @@ export const SIGNS: readonly Sign[] = [
     about: 'You and the glass have an understanding.',
     icon: 'M20 3v18M4 6l16 6-13 6M7 18l1-4M7 18l4 1',
     leansOn: 'glass',
-    gains: { ball: { offGlass: 0.905, twoWalls: 0.865 }, eye: { path: true } },
+    gains: { ball: { offGlass: 0.914, twoWalls: 0.877 }, eye: { path: true } },
     costs: { ball: { beforeGlass: 1.35, hurried: 1.055 } },
   },
   {
@@ -66,7 +66,7 @@ export const SIGNS: readonly Sign[] = [
     icon: 'M3 9l3 6 3-6 3 6 3-6 3 6 3-6',
     leansOn: 'stamina',
     gains: { rally: { late: 0.918 } },
-    costs: { rally: { early: 1.047 } },
+    costs: { rally: { early: 1.061 } },
   },
   {
     id: 'hands', name: 'Fast Hands', way: 'net',
@@ -75,8 +75,8 @@ export const SIGNS: readonly Sign[] = [
     about: 'Quick as long as you don\'t think about it.',
     icon: 'M13 2L5 13h6l-1 9 9-12h-6z',
     leansOn: 'net',
-    gains: { ball: { fast: 0.37, hurried: 0.845 } },
-    costs: { ball: { easy: 1.1 } },
+    gains: { ball: { fast: 0.4, hurried: 0.857 } },
+    costs: { ball: { easy: 1.11 } },
   },
   {
     id: 'nose', name: 'Nose to the Net', way: 'net',
@@ -95,7 +95,7 @@ export const SIGNS: readonly Sign[] = [
     about: 'It lands, and that is about all it does.',
     icon: 'M3 12c4-6 10-6 14 0-4 6-10 6-14 0zM17 12l4-4v8zM7 10.5l2 2M9 10.5l-2 2',
     leansOn: 'net',
-    gains: { shots: { block: { pace: 1.04, spin: 2, spread: 0.82 } } },
+    gains: { shots: { block: { pace: 1.035, spin: 1.87, spread: 0.836 } } },
     costs: { shots: { volley: { pace: 0.8, spread: 1.07 } } },
   },
   {
@@ -105,8 +105,8 @@ export const SIGNS: readonly Sign[] = [
     about: 'It goes into the corner and stays there.',
     icon: 'M4 3v17h17M20 4C14 5 9 10 7 17M7 17l-1-4M7 17l4-2',
     leansOn: 'overhead',
-    gains: { shots: { vibora: { spin: 1.6, read: 1.55, spread: 0.82 } } },
-    costs: { shots: { vibora: { dip: 1.4, spread: 1.55 } } },
+    gains: { shots: { vibora: { spin: 1.6, read: 1.5, spread: 0.85 } } },
+    costs: { shots: { vibora: { dip: 1.4, spread: 1.62 } } },
   },
   {
     id: 'swing', name: 'Same Old Swing', way: 'above',
@@ -135,8 +135,8 @@ export const SIGNS: readonly Sign[] = [
     about: 'The car park has asked you to stop.',
     icon: 'M12 9v12M12 9h9M12 15h9M18 9v12M3 20l5-4C9 8 13 4 20 4M20 4l-4-2M20 4l-3 3',
     leansOn: 'smash',
-    gains: { shots: { kick: { spin: 1.28, pace: 1.13 } } },
-    costs: { shots: each(SMASHES, { recovery: 2 }) },
+    gains: { shots: { kick: { spin: 1.22, pace: 1.1 } } },
+    costs: { shots: each(SMASHES, { recovery: 2.1 }) },
   },
   {
     id: 'heavy', name: 'Heavy Hand', way: 'power',
@@ -155,7 +155,7 @@ export const SIGNS: readonly Sign[] = [
     about: 'You would like to be home before eight.',
     icon: 'M12 5a8 8 0 1 1 0 16 8 8 0 0 1 0-16zM12 13V8M12 13l3 2M9 2h6',
     leansOn: 'serve',
-    gains: { rally: { early: 0.935 } },
+    gains: { rally: { early: 0.94 } },
     costs: { rally: { late: 1.07 } },
   },
   {
@@ -216,7 +216,7 @@ export const SIGNS: readonly Sign[] = [
     icon: 'M3 8c3-2 6-2 9 0 3-2 6-2 9 0 0 6-3 8-6 7l-3-2-3 2C6 16 3 14 3 8zM6.5 10.5h3M14.5 10.5h3',
     leansOn: 'touch',
     gains: { read: 1.03, habits: 3.4 },
-    costs: { spread: 1.027 },
+    costs: { spread: 1.021 },
   },
   {
     id: 'ice', name: 'Ice Cold', way: 'head',
@@ -276,7 +276,7 @@ export const SIGNS: readonly Sign[] = [
     icon: 'M7 13a4 4 0 0 1 .5-8 5.5 5.5 0 0 1 10.3 1.5A3.4 3.4 0 0 1 17.500 13zM8 16l-1.500 4M12.500 16L11 20M17 16l-1.500 4',
     leansOn: 'composure',
     gains: { weather: 0.07 },
-    costs: { spread: 1.034 },
+    costs: { spread: 1.031 },
   },
 ];
 

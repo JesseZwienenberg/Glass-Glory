@@ -145,7 +145,7 @@ export const HELP: Record<Topic, Help> = {
     entries: [
       { name: 'A new level', text: 'Every time you reach a new level you choose one of three. It is yours for good. What you leave may come back later, but not often.' },
       { name: `${ON_COURT} on court`, text: `You can own more, but no more than ${ON_COURT} come along. Change them before any match, for free.` },
-      { name: 'Leans on', text: 'Every signature leans on one skill. It brings more if that stands out in your game, more than it does with most players, and less if it is a weak spot. The price stays the same.' },
+      { name: 'Leans on', text: 'Every signature leans on one skill. It brings more if that stands out in your game more than in most, and less if it is a weak spot. The price stays the same.' },
       { name: 'The numbers', text: 'Measured in your own hands: with this signature, and as you play now.' },
       { name: 'In the match', text: 'When a signature matters for the ball in front of you, you read it under the shots.' },
     ],

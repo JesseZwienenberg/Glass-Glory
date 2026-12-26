@@ -260,6 +260,8 @@ export class Rally {
     this.lobsFromBack.fill(0);
     this.lastZone.fill(-1);
     this.lastSide.fill(-1);
+    this.surprise = 1;
+    this.between = 0;
     this.wish.fill(NaN);
     for (const team of [0, 1] as const) for (let k = 0; k < 6; k++) this.aims[6 * (1 - team) + k] = this.ctx.memory[team].aims[k]!;
     if (this.history) this.history = [];

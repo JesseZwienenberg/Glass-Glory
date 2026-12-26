@@ -245,6 +245,7 @@ test('what a signature brings is named as well when it is not in the stroke: in 
         const ch = decide(r, newChoice());
         if (r.hitter === 0)
           for (const s of signsAtWork(r, ch)) {
+            if (ch.shot === 'serve') expect(s.gains).not.toContain('you called it');
             if (s.gains.length > 0) good.add(s.id);
             // A price that is the same on every ball is never named on its own.
             else expect(['eye', 'mouth']).not.toContain(s.id);
