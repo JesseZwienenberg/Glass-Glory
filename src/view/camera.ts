@@ -1,7 +1,7 @@
 /** Camera positions, fitted to the screen and to what the interface leaves free. */
 import * as THREE from 'three';
 import type { View } from './director.ts';
-import { smooth } from './space.ts';
+import { clamp, smooth } from './space.ts';
 
 /** How far the ordinary cameras look, in metres. */
 export const FAR = 160;
@@ -296,7 +296,8 @@ export class Chaser {
     // Leaning over the side line doesn't count: the far end stays at the top.
     const from = now.pos.clone().sub(now.look);
     const away = from.length();
-    const steep = Math.max(0, Math.min(1, (from.y / Math.hypot(from.y, from.z) - 0.94) / 0.055));
+    // Nor does a low camera that looks straight at the side fence, because that isn't looking down at all.
+    const steep = clamp((from.y / Math.hypot(from.y, from.z) - 0.94) / 0.055, 0, 1) * smooth((from.y / away - 0.5) / 0.2);
     camera.up.set(0, 1 - steep, -steep).normalize();
     camera.lookAt(now.look);
     camera.fov = now.fov;
