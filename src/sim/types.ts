@@ -61,6 +61,81 @@ export interface Racket {
   sweet: number;
 }
 
+/** What a signature does to one shot, as factors: 1.1 is ten per cent more, 1 changes nothing. */
+export interface Twist {
+  spread?: number;
+  pace?: number;
+  /** All spin, forward, backward and sideways. */
+  spin?: number;
+  /** How long opponents need to read it. */
+  read?: number;
+  /** How long the stroke keeps the player busy. */
+  recovery?: number;
+  /** Misses tend to be too low: how much, in standard deviations of the usual error. */
+  dip?: number;
+}
+
+/** Kinds of balls that a signature can make easier or harder. */
+export type BallMoment =
+  /** Deep in the court, and taken before it gets to the glass. */
+  | 'beforeGlass'
+  | 'offGlass'
+  /** After two walls or more. */
+  | 'twoWalls'
+  /** What a hard ball adds, for a volley. */
+  | 'fast'
+  /** What a lack of time adds. */
+  | 'hurried'
+  /** A volley with all the time in the world. */
+  | 'easy'
+  /** What a ball at the feet adds. */
+  | 'low';
+
+/**
+ * A signature: something that is typical of one player, with an upside and a price. All of it is
+ * data, so the engine knows nothing about any particular one (`src/data/signatures.ts` does).
+ * Factors change nothing when they are 1 or missing.
+ */
+export interface Signature {
+  /** Which one it is, for whoever shows it. The engine does not look at it. */
+  id: string;
+  shots?: Partial<Record<Shot, Twist>>;
+  /** The same for every shot. */
+  spread?: number;
+  read?: number;
+  recovery?: number;
+  /** Height of lobs. */
+  loft?: number;
+  /** Drop shots from up to this far from the net, in metres, instead of only from close by. */
+  dropFrom?: number;
+  /** What each kind of ball adds to the trouble. */
+  ball?: Partial<Record<BallMoment, number>>;
+  /** Volleys from right at the net. */
+  net?: { pace?: number; spread?: number };
+  /** `reach` is in metres, `tired` is how much tired legs matter, `retreat` how much slower running back is. */
+  legs?: { reaction?: number; speed?: number; reach?: number; retreat?: number; tired?: number };
+  /** What a ball on the other side than expected adds to the reaction time. */
+  guess?: number;
+  /** Spread in the first strokes of a rally, and in a long one. */
+  rally?: { early?: number; late?: number };
+  /** Spread when nothing is at stake, and when everything is. */
+  nerves?: { quiet?: number; big?: number };
+  /** Spread to the side of the last ball in this rally, and to another side. */
+  groove?: { same?: number; other?: number };
+  /** How strongly opponents go by where this player usually aims. */
+  habits?: number;
+  /** Calls the ball: no doubt with the partner, and the middle is theirs. */
+  voice?: true;
+  /** Plays with anybody as with an old friend: the pair's chemistry is at least this, 0 to 1. */
+  bond?: number;
+  /** Metres closer to the net than usual, for the AI. */
+  step?: number;
+  /** For a hand that gets steadier the worse the evening is, and a little wild in a quiet hall. */
+  weather?: number;
+  /** `noise` is how much the AI misjudges; `scout` is how well opponents are known from the start, 0 to 1. */
+  eye?: { noise?: number; scout?: number };
+}
+
 /** A player as the engine sees them. */
 export interface SimPlayer {
   id: string;
@@ -76,6 +151,7 @@ export interface SimPlayer {
   backhandGap: number;
   /** An ordinary club racket when it is missing. */
   racket?: Racket;
+  signatures?: readonly Signature[];
 }
 
 /** Two players on court together. The first plays on the left, the second on the right. */

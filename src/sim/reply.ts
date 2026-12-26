@@ -1,4 +1,4 @@
-import { Kind, MAX_HEIGHT, OVERHEAD_FROM, STRETCH, halfVolleyOf, heightScore, roomScore, spare, type ContactKind } from './contact.ts';
+import { Kind, MAX_HEIGHT, OVERHEAD_FROM, halfVolleyOf, heightScore, roomScore, spare, type ContactKind } from './contact.ts';
 import type { Seat } from './context.ts';
 import { facing } from './court.ts';
 import { timeToReach, type Body } from './movement.ts';
@@ -148,7 +148,7 @@ export function foreseeReply(
       const z = cz + vz * t - 0.5 * G * t * t;
       if (z >= MAX_HEIGHT || z <= 0.12) continue;
       const x = cx + vx * t;
-      const slack = t - timeToReach(b, legs, x, d * dir, STRETCH);
+      const slack = t - timeToReach(b, legs, x, d * dir, legs.stretch);
       if (slack > most) most = slack;
       if (slack <= 0) continue;
       const rise = vz - G * t;
@@ -156,7 +156,7 @@ export function foreseeReply(
     }
     if (dropD > 0.3) {
       const x = cx + vx * dropT;
-      const slack = dropT - timeToReach(b, legs, x, dropD * dir, STRETCH);
+      const slack = dropT - timeToReach(b, legs, x, dropD * dir, legs.stretch);
       if (slack > most) most = slack;
       const rise = vz - G * dropT;
       if (slack > 0) offer(Kind.Overhead, i, slack, x, dropD, 2.5, Math.sqrt(flat * flat * 0.9 + rise * rise), 1, 1);
@@ -166,7 +166,7 @@ export function foreseeReply(
       const d = by[j]!;
       if (z > MAX_HEIGHT || z < 0.1 || d < 0.25) continue;
       const x = bx[j]!;
-      const slack = bt[j]! - timeToReach(b, legs, x, d * dir, STRETCH);
+      const slack = bt[j]! - timeToReach(b, legs, x, d * dir, legs.stretch);
       if (slack > most) most = slack;
       if (slack > 0) offer(bk[j]! as ContactKind, i, slack, x, d, z, bs[j]!, roomScore(x, d), bt[j]! - time);
     }

@@ -227,9 +227,11 @@ export class Match {
   private updateBeliefs(): void {
     for (const team of [0, 1] as const) {
       const first = team === 0 ? 2 : 0;
+      // A good eye in the pair knows them from the warm-up.
+      const sees = Math.max(...[2 * team, 2 * team + 1].map((i) => this.ctx.seats[i]!.flair?.scout ?? 0));
       for (const k of [0, 1] as const) {
         const p = this.ctx.seats[first + k]!.player;
-        this.ctx.beliefs[team][first + k] = believed(p.attributes, p.rating, this.ctx.memory[team].known[k]);
+        this.ctx.beliefs[team][first + k] = believed(p.attributes, p.rating, Math.max(sees, this.ctx.memory[team].known[k]));
       }
     }
   }

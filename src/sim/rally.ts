@@ -1,10 +1,11 @@
-import { sideOf, zoneOf, type PointContext } from './context.ts';
+import { sideOf, zoneOf, type PointContext, type Seat } from './context.ts';
 import { Contact, KINDS, Kind, findContacts, standAt, type ContactKind } from './contact.ts';
 import { facing, partnerOf, teamOf, type Team } from './court.ts';
 import { BACK, MID, NET, coverSpot, lineAfter, lineDepth, spotX } from './formation.ts';
 import { bodyAt, type Body, type Legs, type Spot } from './movement.ts';
 import { End, Flight, losesPoint, simulate, type EndKind, type Launch } from './physics.ts';
 import { Rng, hash } from './rng.ts';
+import { lengthOf } from './signature.ts';
 import {
   SHOT_SPECS,
   flightTime,
@@ -17,6 +18,7 @@ import {
   spreadOf,
   swingOf,
   type ShotSpec,
+  type Skills,
   type Spread,
 } from './shots.ts';
 import type { Risk, Shot } from './types.ts';
@@ -107,14 +109,20 @@ export function advance(b: Body, legs: Legs, time: number): void {
 export function readDelay(ctx: PointContext, i: number, b: Body, hitter: number, spec: ShotSpec, surprise = 1): number {
   const seat = ctx.seats[i]!;
   const watched = ctx.target[teamOf(i)] === hitter ? 0.92 : 1;
+  // Whoever starts running before they hit has to turn around when the ball goes the other way.
+  if (seat.flair && surprise > 1) surprise = 1 + (surprise - 1) * seat.flair.guess;
   const react = seat.legs.reaction * ctx.seats[hitter]!.skills.read[spec.id]! * watched * surprise;
   return Math.max(b.delay, react) + CAUGHT * Math.hypot(b.vx, b.vy);
 }
 
+/** How much more of the middle belongs to somebody who calls every ball. */
+const CALLED = 0.12;
 /** How comfortable a ball has to be before the stronger player takes it from the partner. */
 const MINE = 0.65;
 
 const EXPECT = 0.6;
+/** However sure they are, this share of the reaction time is always left. */
+const SOONEST = 0.2;
 const LEAN = 0.35;
 /** Across the court, seen by the hitter: the middle of the left side, the centre and the right side. */
 const LANES = [-3.3, 0, 3.3] as const;
@@ -125,9 +133,9 @@ const LANES = [-3.3, 0, 3.3] as const;
  *
  * They remember where this player aims: always the same side makes that side 0.6 and the others 1.2.
  * And they know the hole they leave. Everybody leans towards it, so the ball behind them comes as
- * a surprise.
+ * a surprise. `habits` is how strongly they go by where this player aims.
  */
-export function readiness(aims: ArrayLike<number>, hitter: number, a: Spot, b: Spot, out: Float64Array): Float64Array {
+export function readiness(aims: ArrayLike<number>, hitter: number, a: Spot, b: Spot, out: Float64Array, habits = 1): Float64Array {
   const dir = facing(teamOf(hitter));
   let holes = 0;
   for (let k = 0; k < 3; k++) {
@@ -138,7 +146,7 @@ export function readiness(aims: ArrayLike<number>, hitter: number, a: Spot, b: S
   }
   for (let k = 0; k < 3; k++) {
     const hole = out[k]!;
-    out[k] = 1 - EXPECT * (aims[3 * hitter + k]! - 1 / 3) - LEAN * (hole - 0.5 * (holes - hole));
+    out[k] = Math.max(SOONEST, 1 - EXPECT * habits * (aims[3 * hitter + k]! - 1 / 3) - LEAN * (hole - 0.5 * (holes - hole)));
   }
   return out;
 }
@@ -151,16 +159,25 @@ const HOLE = 2.4;
  */
 export const CAUGHT = 0.04;
 /** Seconds before the hitter can move again. */
-export const recoverDelay = (spec: ShotSpec, c: Contact): number => spec.recovery + 0.22 * c.rush;
+export const recoverDelay = (k: Skills, spec: ShotSpec, c: Contact): number => k.recovery[spec.id]! + 0.22 * c.rush;
 /** Seconds before the partner moves along. Pairs who know each other need less. */
 export const followDelay = (b: Body, chemistry: number): number => Math.max(b.delay, 0.27 - 0.2 * chemistry);
+
+/** Tired legs and nerves, and for a player with signatures also how the rally went so far. */
+export function strainOf(r: Rally, s: Seat, tx: number): number {
+  const f = s.flair;
+  if (!f) return s.strain;
+  const last = r.lastSide[s.index]!;
+  const groove = last < 0 ? 1 : last === sideOf(teamOf(s.index), tx) ? f.same : f.other;
+  return s.strain * (f.early + (f.late - f.early) * lengthOf(r.shots)) * groove;
+}
 
 const contactSet = (): Contact[] => Array.from({ length: KINDS + 1 }, () => new Contact());
 
 // Scratch space shared by all rallies: nothing in here survives a call.
 const flight = new Flight();
 const launch: Launch = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, wx: 0, wy: 0, wz: 0 };
-const spread: Spread = { speed: 0, lift: 0, aim: 0, spin: 0 };
+const spread: Spread = { speed: 0, lift: 0, aim: 0, spin: 0, dip: 0 };
 const spot: Spot = { x: 0, y: 0, vx: 0, vy: 0 };
 const cover = { x: 0, y: 0 };
 const ready = new Float64Array(3);
@@ -209,6 +226,8 @@ export class Rally {
   readonly lobsFromBack = new Float64Array(2);
   /** Per team: the zone of its last shot, or -1 when that shot was a mistake. */
   readonly lastZone = new Int32Array(2);
+  /** Side that each player aimed at with their last ball in this rally, or -1. Serves don't count. */
+  readonly lastSide = new Int8Array(4).fill(-1);
   /** Shot that is on its way to the hitter. */
   incoming: Shot = 'serve';
   history: StrokeRecord[] | null = null;
@@ -236,6 +255,7 @@ export class Rally {
     this.fromBack.fill(0);
     this.lobsFromBack.fill(0);
     this.lastZone.fill(-1);
+    this.lastSide.fill(-1);
     this.wish.fill(NaN);
     for (const team of [0, 1] as const) for (let k = 0; k < 6; k++) this.aims[6 * (1 - team) + k] = this.ctx.memory[team].aims[k]!;
     if (this.history) this.history = [];
@@ -263,6 +283,7 @@ export class Rally {
     }
     this.wish.set(o.wish);
     this.aims.set(o.aims);
+    this.lastSide.set(o.lastSide);
     for (let k = 0; k <= KINDS; k++) {
       if (o.contacts[k]!.ok) this.contacts[k]!.copy(o.contacts[k]!);
       else this.contacts[k]!.ok = false;
@@ -361,7 +382,7 @@ export class Rally {
     const risk = swingOf(ch);
     const time = flightTime(c, spec, risk, paceOf(seat.skills, c, spec, risk), ch.tx, ch.ty);
     solveLaunch(ctx.physics, seat.skills, c, spec, time, ch.tx, ch.ty, launch);
-    spreadOf(spreadFactor(seat.skills, c, spec, risk, seat.strain), spread);
+    spreadOf(spreadFactor(seat.skills, c, spec, risk, strainOf(this, seat, ch.tx)), spread, seat.skills.dip[spec.id]);
     perturb(launch, spread, rng.gauss(), rng.gauss(), rng.gauss(), rng.gauss());
 
     // 3. The flight.
@@ -389,6 +410,7 @@ export class Rally {
       }
     }
     this.shots++;
+    if (!serving) this.lastSide[h] = sideOf(team, ch.tx);
     this.incoming = ch.shot;
     const lob = isLob(spec);
     if (Math.abs(c.y) > 6 && !serving) {
@@ -407,7 +429,7 @@ export class Rally {
 
     // 4. The hitting pair recovers.
     rng.reseed(hash(this.seed, this.strokes, 4));
-    bodies[h]!.delay = recoverDelay(spec, c);
+    bodies[h]!.delay = recoverDelay(seat.skills, spec, c);
     this.recoverTo(ch, c, team, dir, time);
 
     // 5. The other pair reads the ball and decides whose it is.
@@ -466,7 +488,7 @@ export class Rally {
     const a = team * 2;
     const b = a + 1;
     const serve = ch.shot === 'serve';
-    readiness(this.aims, this.hitter, bodies[a]!, bodies[b]!, ready);
+    readiness(this.aims, this.hitter, bodies[a]!, bodies[b]!, ready, seats[this.hitter]!.flair?.habits);
     const surprise = serve ? 1 : ready[sideOf(1 - team, ch.tx)]!;
     for (const i of [a, b]) {
       const body = bodies[i]!;
@@ -501,15 +523,19 @@ export class Rally {
       if (guard === a) ua *= ua > MINE ? 1.25 : 1;
       else ub *= ub > MINE ? 1.25 : 1;
     }
+    // Whoever calls every ball gets the ones in the middle, and nobody has to wonder.
+    const voice = [a, b].find((i) => seats[i]!.flair?.voice);
     let sameHabit = false;
     if (receiver < 0 && ua > 0 && ub > 0) {
       const middle = middleness(ua >= ub ? optionsA : optionsB);
       ua *= 1 + 0.09 * seats[a]!.claim * middle;
       ub *= 1 + 0.09 * seats[b]!.claim * middle;
       sameHabit = middle > 0.3 && seats[a]!.claim === seats[b]!.claim;
+      if (voice === a) ua *= 1 + CALLED * middle;
+      else if (voice === b) ub *= 1 + CALLED * middle;
     }
     let taker = ua >= ub ? a : b;
-    if (receiver < 0 && ua > 0.2 && ub > 0.2) {
+    if (receiver < 0 && voice === undefined && ua > 0.2 && ub > 0.2) {
       // "Yours or mine?" The closer the call, the longer the doubt. Pairs who know each other talk.
       const gap = (ua - ub) / 0.13;
       const doubt = Math.exp(-gap * gap) * (0.75 - 0.65 * ctx.chemistry[team]) * (sameHabit ? 1.5 : 0.85) * (guard >= 0 ? 0.4 : 1);

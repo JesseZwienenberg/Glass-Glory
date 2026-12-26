@@ -1,6 +1,7 @@
 import { HALF_LENGTH, HALF_WIDTH, facing, netHeight } from './court.ts';
 import { Kind, rushOf, type Contact } from './contact.ts';
 import { freeFlight, type Launch, type Physics } from './physics.ts';
+import { flairOf, type Flair } from './signature.ts';
 import { SHOTS, type Attribute, type Attributes, type Racket, type Risk, type Shot, type SimPlayer } from './types.ts';
 
 const DEG = Math.PI / 180;
@@ -176,6 +177,10 @@ export interface Skills {
   spin: Float64Array;
   /** Share of their reaction time that opponents need to read it. */
   read: Float64Array;
+  /** Seconds the stroke takes the player out of the game. */
+  recovery: Float64Array;
+  /** How far the average miss is too low, in standard deviations. */
+  dip: Float64Array;
 }
 
 /**
@@ -187,13 +192,15 @@ const SWING: Record<Shot, number> = {
   chiquita: 0, lob: 0, boast: 0, drop: 0,
 };
 
-export function skillsOf(a: Attributes, racket?: Racket): Skills {
+export function skillsOf(a: Attributes, racket?: Racket, flair: Flair | null = null): Skills {
   const n = SHOTS.length;
   const out: Skills = {
     spread: new Float64Array(n),
     pace: new Float64Array(n),
     spin: new Float64Array(n),
     read: new Float64Array(n),
+    recovery: new Float64Array(n),
+    dip: new Float64Array(n),
   };
   for (const name of SHOTS) {
     const spec = SHOT_SPECS[name];
@@ -204,9 +211,14 @@ export function skillsOf(a: Attributes, racket?: Racket): Skills {
     out.spin[spec.id] = 0.7 + 0.006 * skill;
     out.read[spec.id] = spec.read * (1 + (spec.disguise * (skill - 50)) / 100);
     out.pace[spec.id] = spec.pace[0] + ((spec.pace[1] - spec.pace[0]) * skill) / 100;
-    if (!racket) continue;
-    out.spread[spec.id]! *= 1 - racket.control;
-    out.pace[spec.id]! *= 1 + SWING[name] * racket.power;
+    out.recovery[spec.id] = spec.recovery;
+    if (racket) {
+      out.spread[spec.id]! *= 1 - racket.control;
+      out.pace[spec.id]! *= 1 + SWING[name] * racket.power;
+    }
+    if (!flair) continue;
+    for (const k of ['spread', 'pace', 'spin', 'read', 'recovery'] as const) out[k][spec.id]! *= flair[k][spec.id]!;
+    out.dip[spec.id] = flair.dip[spec.id]!;
   }
   return out;
 }
@@ -228,21 +240,24 @@ export function gauge(p: SimPlayer, c: Contact): Contact {
   c.paceTrouble = 0;
   c.room = 1;
   c.rush = 0;
+  c.flair = flairOf(p);
   if (c.kind === Kind.Serve) return c;
   const a = p.attributes;
+  const own = c.flair?.ball;
   c.rush = rushOf(c.kind, c.slack);
-  let m = 1 + 1.7 * c.rush;
+  let m = 1 + 1.7 * c.rush * (own ? own.hurried : 1);
   const over = c.speed - 9;
-  if (over > 0) c.paceTrouble = c.kind === Kind.Volley ? 0.018 * over * (1.2 - 0.004 * a.net) : 0.05 * over * (1.6 - 0.012 * a.ground);
+  if (over > 0) c.paceTrouble = c.kind === Kind.Volley ? 0.018 * over * (1.2 - 0.004 * a.net) * (own ? own.fast : 1) : 0.05 * over * (1.6 - 0.012 * a.ground);
   if (c.kind === Kind.Glass) m *= 1.7 - 0.0088 * a.glass;
   // A ball that is still racing towards the glass is hard to time. Leaving it is a skill too.
   else if (c.kind === Kind.Ground && Math.abs(c.y) > 7.6) m *= 1.22;
+  if (c.flair) m *= signed(c, c.flair);
   const z = c.z;
   // Overheads get harder with every step back from the net.
   if (c.kind === Kind.Overhead || c.kind === Kind.High) m *= 1 + 0.5 * Math.max(0, 2.35 - z) + 0.07 * Math.max(0, Math.abs(c.y) - 4);
-  else if (z < 0.55) m *= 1 + 1.3 * (0.55 - z);
+  else if (z < 0.55) m *= 1 + 1.3 * (0.55 - z) * (own ? own.low : 1);
   else if (z > 1.55) m *= 1 + 0.3 * (z - 1.55);
-  m *= 1 + 0.6 * c.halfVolley;
+  m *= 1 + 0.6 * c.halfVolley * (own ? own.low : 1);
   const back = HALF_LENGTH - Math.abs(c.y);
   if (back < 0.7) c.room = 1 + 2.6 * (0.7 - back);
   const side = HALF_WIDTH - Math.abs(c.x);
@@ -257,6 +272,28 @@ export function gauge(p: SimPlayer, c: Contact): Contact {
     c.room = 1 + (c.room - 1) * left;
   }
   return c;
+}
+
+/** From this deep, a ball that is taken before the glass counts as one that could have been left. */
+export const LEAVE_FROM = 6.8;
+/** Metres from the net within which a volley is one from right at the net. */
+export const AT_NET = 2.7;
+/** Time to spare from which a volley is an easy one. */
+export const EASY_FROM = 0.3;
+
+/** What signatures make of this kind of ball. */
+function signed(c: Contact, { ball, net }: Flair): number {
+  const depth = Math.abs(c.y);
+  switch (c.kind) {
+    case Kind.Glass:
+      return ball.offGlass * (c.walls > 1 ? ball.twoWalls : 1);
+    case Kind.Ground:
+      return depth > LEAVE_FROM ? ball.beforeGlass : 1;
+    case Kind.Volley:
+      return (c.slack > EASY_FROM ? ball.easy : 1) * (depth < AT_NET ? net.spread : 1);
+    default:
+      return 1;
+  }
 }
 
 /** The trouble a ball gives for one particular shot. 1 is a training ball. */
@@ -279,19 +316,22 @@ export interface Spread {
   lift: number;
   aim: number;
   spin: number;
+  /** How far the average stroke is too low, in units of `lift`. */
+  dip: number;
 }
 
 /** Overall size of the error for a stroke, before it is split over speed, height and direction. */
 export const spreadFactor = (k: Skills, c: Contact, spec: ShotSpec, risk: RiskSpec, strain: number): number =>
   k.spread[spec.id]! * risk.spread * troubleFor(c, spec) * strain;
 
-export function spreadOf(factor: number, out: Spread): Spread {
+export function spreadOf(factor: number, out: Spread, dip = 0): Spread {
   // Past a certain point a worse ball leads to a worse swing, not to a random one.
   const f = factor < 2.6 ? factor : 2.6 + (factor - 2.6) * 0.4;
   out.speed = SPEED_SIGMA * f;
   out.lift = LIFT_SIGMA * f;
   out.aim = AIM_SIGMA * f;
   out.spin = SPIN_SIGMA * f;
+  out.dip = dip;
   return out;
 }
 
@@ -300,6 +340,7 @@ export function paceOf(k: Skills, c: Contact, spec: ShotSpec, risk: RiskSpec): n
   // No time means no swing.
   let v = k.pace[spec.id]! * risk.pace * (1 - 0.35 * c.rush);
   if (c.z < 2.5 && (spec.name === 'smash' || spec.name === 'kick')) v *= 1 - 0.35 * (2.5 - c.z);
+  if (c.flair && c.kind === Kind.Volley && Math.abs(c.y) < AT_NET) v *= c.flair.net.pace;
   return v;
 }
 
@@ -312,7 +353,7 @@ const G = 9.81;
 export function flightTime(c: Contact, spec: ShotSpec, r: RiskSpec, pace: number, tx: number, ty: number): number {
   if (spec.apex > 0) {
     // A better lobber can afford a lower, faster lob. Never below racket height.
-    const top = Math.max(c.z + 1, spec.apex * r.apex);
+    const top = Math.max(c.z + 1, spec.apex * r.apex * (c.flair && spec.name === 'lob' ? c.flair.loft : 1));
     return Math.sqrt((2 * (top - c.z)) / G) + Math.sqrt((2 * top) / G);
   }
   const dx = tx - c.x;
@@ -390,7 +431,7 @@ const STEP_BOAST = 0.02;
 export function perturb(l: Launch, s: Spread, eSpeed: number, eLift: number, eAim: number, eSpin: number): void {
   const flat = Math.sqrt(l.vx * l.vx + l.vy * l.vy);
   const speed = Math.sqrt(flat * flat + l.vz * l.vz) * Math.max(0.35, 1 + s.speed * eSpeed);
-  const lift = Math.atan2(l.vz, flat) + s.lift * eLift;
+  const lift = Math.atan2(l.vz, flat) + s.lift * (eLift - s.dip);
   const aim = Math.atan2(l.vx, l.vy) + s.aim * eAim;
   const h = speed * Math.cos(lift);
   l.vx = h * Math.sin(aim);
@@ -415,8 +456,15 @@ const SHORT_GROUNDS = specs(['ground', 'chiquita', 'drop', 'lob']);
 const GLASS = specs(['ground', 'chiquita', 'lob']);
 const GLASS_HIGH = specs(['bajada', 'chiquita', 'lob']);
 const GLASS_TIGHT = specs(['ground', 'chiquita', 'lob', 'boast']);
+/** For whoever can play a drop shot from the back. */
+const DROPS = new Map([GROUNDS, GLASS, GLASS_HIGH, GLASS_TIGHT].map((list) => [list, [...list.slice(0, 2), SHOT_SPECS.drop, ...list.slice(2)] as readonly ShotSpec[]]));
 
 export function legalShots(c: Contact, isReturn: boolean): readonly ShotSpec[] {
+  const list = usualShots(c, isReturn);
+  return c.flair && !isReturn && Math.abs(c.y) < c.flair.dropFrom ? (DROPS.get(list) ?? list) : list;
+}
+
+function usualShots(c: Contact, isReturn: boolean): readonly ShotSpec[] {
   const depth = Math.abs(c.y);
   switch (c.kind) {
     case Kind.Serve:

@@ -1,8 +1,7 @@
 import { describe, expect, test } from 'vitest';
-import { STRETCH } from '../src/sim/contact.ts';
 import { contextOf, type PointContext } from '../src/sim/context.ts';
 import { facing, teamOf } from '../src/sim/court.ts';
-import { bodyAt, legsOf, timeToReach, type Body, type Spot } from '../src/sim/movement.ts';
+import { STRETCH, bodyAt, legsOf, timeToReach, type Body, type Spot } from '../src/sim/movement.ts';
 import { Flight, losesPoint, simulate } from '../src/sim/physics.ts';
 import { makePlayer, mindOf, plainPlayer } from '../src/sim/players.ts';
 import { decide } from '../src/sim/policy.ts';

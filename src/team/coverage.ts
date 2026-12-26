@@ -1,5 +1,4 @@
 /** Which part of our own half a pair covers. Uses the legs and places of the engine. */
-import { STRETCH } from '../sim/contact.ts';
 import { contextOf } from '../sim/context.ts';
 import { HALF_LENGTH, HALF_WIDTH } from '../sim/court.ts';
 import { BACK, NET, lineDepth, spotX } from '../sim/formation.ts';
@@ -69,7 +68,7 @@ export function coverageOf(pair: SimPair, line: 'net' | 'back'): Coverage {
     for (let c = 0; c < columns; c++) {
       const x = -HALF_WIDTH + (c + 0.5) * CELL;
       const depth = (r + 0.5) * CELL;
-      const [a, b] = [0, 1].map((i) => timeToReach(bodies[i]!, ctx.seats[i]!.legs, x, -depth, STRETCH)) as [number, number];
+      const [a, b] = [0, 1].map((i) => timeToReach(bodies[i]!, ctx.seats[i]!.legs, x, -depth, ctx.seats[i]!.legs.stretch)) as [number, number];
       const cell: CoverageCell = { x, depth, time: Math.min(a, b), by: a <= b ? 0 : 1, gap: Math.abs(a - b), open: Math.min(a, b) > timeAllowed(line, depth) };
       cells.push(cell);
       if (cell.by === 0) left++;

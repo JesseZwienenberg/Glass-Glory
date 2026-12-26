@@ -1,5 +1,6 @@
 import type { Mind } from './context.ts';
 import { Rng, hash, hashText } from './rng.ts';
+import { flairOf } from './signature.ts';
 import { ATTRIBUTES, STYLES, type Attribute, type Attributes, type Shot, type SimPlayer, type Side, type Style } from './types.ts';
 
 interface StyleSpec {
@@ -156,13 +157,14 @@ export function mindOf(p: SimPlayer): Mind {
   // An 8 smashes balls he shouldn't.
   taste.smash = (taste.smash ?? 0) + 0.07 * raw;
   taste.kick = (taste.kick ?? 0) + 0.05 * raw;
+  const flair = flairOf(p);
   return {
-    noise: 0.1 + 0.065 * raw,
+    noise: (0.1 + 0.065 * raw) * (flair ? flair.noise : 1),
     sight: 0.65 - 0.25 * raw,
     taste,
     bold: spec.bold + 0.015 * raw,
     rush: Math.max(-0.04, spec.rush + 0.05 * raw),
     lost: 0.03 + 0.13 * raw,
-    netDepth: spec.netDepth,
+    netDepth: spec.netDepth - (flair ? flair.step : 0),
   };
 }
