@@ -250,12 +250,13 @@ describe('the preview', () => {
     expect(slower / n).toBeGreaterThan(0.85);
   });
 
-  test('every notch of power is faster and less accurate', () => {
+  test('every notch of power is faster and less accurate, apart from a lob, where a soft one is a high one', () => {
     const speed = [0, 0, 0, 0, 0];
     const chance = [0, 0, 0, 0, 0];
     const long = [0, 0, 0, 0, 0];
-    for (const r of positions(60)) {
+    for (const r of positions(80)) {
       const ch = decide(r, newChoice());
+      if (ch.shot === 'lob') continue;
       [-1, -0.5, 0, 0.5, 1].forEach((power, i) => {
         const p = previewShot(r, { ...ch, power });
         speed[i]! += p.time;

@@ -191,11 +191,18 @@ function judge(ctx: PointContext, team: number, c: Contact, s: Stroke, kind: Con
   F[17] = p * Math.max(0, 1 - Math.abs(tx) * 0.7);
   F[18] = q * s.heavy;
 
-  let v = p * (shotWeights[spec.id]! + WEIGHTS.kind[kind]!);
+  let v = p * (shotWeights[spec.id]! + WEIGHTS.kind[kind]! + IN_THE_AIR[kind]!);
   const w = WEIGHTS.features[spec.family]!;
   for (let j = 0; j < FEATURE_COUNT; j++) v += w[j]! * F[j]!;
   return v;
 }
+
+/**
+ * What the fit on rollouts misses, per kind of contact: a lob that is let go looks almost as good as one that is taken
+ * out of the air, and it is worth about ten points in a hundred less. Without this they let two out of five bounce that
+ * they could have smashed, and lobbing every ball won three matches out of four.
+ */
+const IN_THE_AIR = [0.06, 0.04, -0.025, 0, -0.05];
 
 /** How ready the opponents are per side, for `judge`. */
 const ready = new Float64Array(3);

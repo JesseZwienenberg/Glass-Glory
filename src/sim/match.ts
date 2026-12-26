@@ -1,4 +1,4 @@
-import { contextOf, refreshSeat, seatOf, ZONES, type PointContext } from './context.ts';
+import { contextOf, playAs, refreshSeat, seatOf, ZONES, type PointContext } from './context.ts';
 import { teamOf, type Team } from './court.ts';
 import { MatchModel, pointChance } from './markov.ts';
 import { NORMAL_CONDITIONS, physicsOf, type Conditions } from './physics.ts';
@@ -42,7 +42,10 @@ export interface PointPlan {
   /** How much this point swings the chance to win the match. */
   leverage: number;
   why: 'matchPoint' | 'setPoint' | 'breakPoint' | 'goldenPoint' | 'superTiebreak' | 'tiebreak' | 'swing';
-  /** The wire of the fence can hold a ball in this point. Missing in saved points from before it could: they still end the way they did. */
+  /**
+   * The wire of the fence can hold a ball in this point, and a smash with everything in it costs what it should. Missing in
+   * saved points from before that: they still end the way they did.
+   */
   holds: boolean;
 }
 
@@ -157,7 +160,7 @@ export class Match {
     this.counted = plan.key;
     if (plan.key) this.keyPoints++;
     this.refresh(Math.min(1, plan.leverage / 0.25));
-    this.ctx.physics.holds = plan.holds === true;
+    playAs(this.ctx, plan.holds === true);
     const s = this.score;
     const server = currentServer(s);
     return this.rally.start(hash(this.setup.seed, s.played, 17), server, this.serveSide(server));
@@ -301,7 +304,9 @@ export function asKnownBy(ctx: PointContext, team: Team): PointContext {
     seats: ctx.seats.map((s, i) => {
       if (i < first || i > first + 1) return s;
       const player = { ...s.player, attributes: ctx.beliefs[team][i]! };
-      return seatOf(player, i, s.mind, s.fatigue, ctx.pressure);
+      const seat = seatOf(player, i, s.mind, s.fatigue, ctx.pressure);
+      seat.skills.before = s.skills.before;
+      return seat;
     }),
   };
 }

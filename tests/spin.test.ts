@@ -103,6 +103,46 @@ describe('more power', () => {
   });
 });
 
+describe('everything I have', () => {
+  /** How often a kick smash and a smash go in at this level, over the same kind of balls. */
+  const goodAt = (shot: Shot, rating: number, power: number, spin: number): number => {
+    let sum = 0;
+    let n = 0;
+    for (let seed = 1; n < 40; seed++) {
+      const r = new Rally(contextFor(rating, seed)).start(seed, seed % 4, seed % 2 === 0);
+      while (!r.over && n < 40) {
+        const c = r.contacts[Kind.Overhead]!;
+        if (c.ok && Math.abs(c.y) < 6) {
+          const [tx, ty] = plainTarget(r, c.kind, shot);
+          sum += previewShot(r, { contact: c.kind, shot, risk: 'normal', power, spin, tx, ty, px: NaN, py: NaN }).chanceIn;
+          n++;
+        }
+        r.play(decide(r, newChoice()));
+      }
+    }
+    return sum / n;
+  };
+  test('misses a lot with a smash, and less the better I get', () => {
+    for (const shot of ['kick', 'smash'] as const) {
+      const all = [7.5, 5, 2.5].map((rating) => goodAt(shot, rating, 1, 1));
+      const usual = goodAt(shot, 5, 0, SPINS[shot].usual);
+      expect(usual, shot).toBeGreaterThan(0.85);
+      expect(all[1], shot).toBeLessThan(usual - 0.1);
+      expect(all[1]! - all[0]!, shot).toBeGreaterThan(0.05);
+      expect(all[2]! - all[1]!, shot).toBeGreaterThan(0.05);
+    }
+  });
+
+  test('a sky-high lob is harder to place than my usual one', () => {
+    const at = (power: number, skill: number): number => spread('lob', SPINS.lob.usual, 8, skill, power);
+    for (const skill of [20, 50, 80]) {
+      expect(at(-1, skill)).toBeGreaterThan(1.05 * at(0, skill));
+      expect(at(-1, skill)).toBeGreaterThan(at(-0.5, skill));
+    }
+    expect(at(-1, 80) / at(0, 80)).toBeLessThan(at(-1, 20) / at(0, 20));
+  });
+});
+
 describe('spin', () => {
   test('that is usual gives the stroke every shot always had, apart from the volley', () => {
     for (const shot of dials) {
@@ -110,8 +150,9 @@ describe('spin', () => {
       const before = strokeOf(averageHands, { shot, risk: 'normal' });
       const now = strokeOf(averageHands, { shot, risk: 'normal', power: 0, spin: SPINS[shot].usual });
       for (const k of ['pace', 'spread', 'absorb', 'margin', 'apex', 'read', 'recovery', 'heavy'] as const) expect(now[k], `${shot} ${k}`).toBeCloseTo(before[k], 6);
-      // The serve's sidespin and topspin share one dial, so they are close and not equal.
-      expect(Math.abs(now.top - before.top), shot).toBeLessThan(12);
+      // The serve's sidespin and topspin share one dial, so they are close and not equal. A kick smash has less of it
+      // on purpose since it won by itself: the same one every time took two matches out of three.
+      expect(Math.abs(now.top - before.top), shot).toBeLessThan(shot === 'kick' ? 40 : 12);
       expect(Math.abs(Math.abs(now.side) - before.side), shot).toBeLessThan(12);
     }
   });

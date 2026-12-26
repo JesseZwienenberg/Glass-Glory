@@ -231,7 +231,7 @@ export class Director {
       transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending,
     }));
     this.flash.renderOrder = 13;
-    this.ring = new THREE.Mesh(new THREE.RingGeometry(0.8, 1, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: FLASH, transparent: true, depthWrite: false }));
+    this.ring = new THREE.Mesh(new THREE.RingGeometry(0.8, 1, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: FLASH, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
     this.ring.renderOrder = 4;
     this.scene.add(this.hall.ball, this.trail.mesh, this.flash, this.ring, this.aimed, this.overlay.group, this.guide.mesh);
     this.aimed.renderOrder = 4;

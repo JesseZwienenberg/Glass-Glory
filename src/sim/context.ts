@@ -136,6 +136,12 @@ const tonight = (p: SimPlayer, c: Conditions): SimPlayer =>
     ? { ...p, ...(p.racket ? { racket: racketOn(p.racket, c) } : {}), ...(p.signatures ? { signatures: signaturesOn(p.signatures, c) } : {}) }
     : p;
 
+/** Whether a point is played as they are now, or as they were before the fence could hold a ball: see `PointPlan.holds`. */
+export function playAs(ctx: PointContext, now: boolean): void {
+  ctx.physics.holds = now;
+  for (const s of ctx.seats) s.skills.before = !now;
+}
+
 export function contextOf(
   pairs: readonly [SimPair, SimPair],
   mindOf: (p: SimPlayer) => Mind,

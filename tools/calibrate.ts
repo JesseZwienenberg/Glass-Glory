@@ -12,6 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { clampTarget, withSpot } from '../src/match/options.ts';
 import { blurOf, lightOf, newField, newLight, startChoice, theirReach } from '../src/match/read.ts';
 import { botChoice, type Bot } from '../src/sim/bots.ts';
+import { Kind } from '../src/sim/contact.ts';
 import { matchChance } from '../src/sim/markov.ts';
 import { Match, autoMatch, type MatchSetup } from '../src/sim/match.ts';
 import { attributeLevel, makePlayer, plainPlayer } from '../src/sim/players.ts';
@@ -24,7 +25,7 @@ import { ATTRIBUTES, RISKS, SHOTS, STYLES, TACTICS, type Attribute, type Side, t
 import { parallel, serve } from './pool.ts';
 
 /** The engine's bots, somebody who presses Play on whatever the screen starts with, and somebody who drags that to the light. */
-type Hand = Bot | 'default' | 'light';
+type Hand = Bot | 'default' | 'light' | keyof typeof SAME;
 
 type Job =
   | { kind: 'match'; seed: number; n: number; rating: number; gap: number; bot: Hand; every: boolean; style?: Style; boost?: Attribute; spot?: Spot }
@@ -77,7 +78,21 @@ const HABITS: readonly (readonly [Hand, string])[] = [
   ['alwaysBold', 'Always bold'],
   ['alwaysSafe', 'Always safe'],
   ['default', 'Always the choice the screen starts with'],
+  ['sameKick', 'The same hard kick smash through the middle on every high ball'],
+  ['sameRulo', 'The same rulo across the court on every high ball'],
+  ['sameLob', 'The same lob to the middle on every low ball'],
 ];
+
+/**
+ * One way to play a kind of ball, without looking, for the rest of the match. These win most of all the places on the
+ * dials; the bots only know the usual ones, so without these rows nobody sees what a stubborn player can do. `across`
+ * is how far from the middle, on the other side of the court.
+ */
+const SAME = {
+  sameKick: { high: true, shot: 'kick', power: 0.5, spin: 0.75, across: 0, deep: 6 },
+  sameRulo: { high: true, shot: 'rulo', power: 0.4, spin: 0.5, across: 4.1, deep: 3.6 },
+  sameLob: { high: false, shot: 'lob', power: 0, spin: 0.35, across: 0, deep: 7.3 },
+} as const;
 
 /** Two invented players whose ratings average out exactly on `rating`. */
 function invented(rng: Rng, rating: number, style?: Style): SimPair {
@@ -145,6 +160,15 @@ function toTheLight(r: Rally): Choice {
   return withSpot(r, { ...plain, tx, ty });
 }
 
+function stubborn(r: Rally, same: (typeof SAME)[keyof typeof SAME]): Choice {
+  const plain = decide(r, newChoice());
+  if (plain.shot === 'serve') return plain;
+  const kind = same.high ? Kind.Overhead : plain.contact;
+  if (!r.contacts[kind]!.ok || (!same.high && kind !== Kind.Ground && kind !== Kind.Glass)) return plain;
+  const tx = -Math.sign(r.contacts[kind]!.x) * same.across;
+  return { ...plain, contact: kind, shot: same.shot, power: same.power, spin: same.spin, tx, ty: same.deep * facing(teamOf(r.hitter)) };
+}
+
 function playMatch(setup: MatchSetup, bot: Hand, every: boolean, seat: number, t: Tally): void {
   const m = new Match({ ...setup, me: seat });
   let luck = 0;
@@ -155,7 +179,7 @@ function playMatch(setup: MatchSetup, bot: Hand, every: boolean, seat: number, t
     else {
       r = m.startPoint(plan);
       const ch = newChoice();
-      while (!r.over) r.play(r.hitter !== seat ? decide(r, ch) : bot === 'default' ? startChoice(r) : bot === 'light' ? toTheLight(r) : botChoice(bot, r));
+      while (!r.over) r.play(r.hitter !== seat ? decide(r, ch) : bot === 'default' ? startChoice(r) : bot === 'light' ? toTheLight(r) : bot in SAME ? stubborn(r, SAME[bot as keyof typeof SAME]) : botChoice(bot as Bot, r));
       m.finishPoint();
     }
     const won = r.winner === 0 ? 1 : 0;
@@ -343,7 +367,7 @@ const SECTIONS: Section[] = [
   {
     id: 'habits',
     title: 'One-trick players',
-    note: 'The same seat plays every point of the match with one habit. Winning more than 53% would mean the habit beats normal play. The last row takes the easiest ball and plays the plain shot deep through the middle, every time.',
+    note: 'The same seat plays every point of the match with one habit. Winning more than 53% would mean the habit beats normal play. The screen starts with the easiest ball and the plain shot deep through the middle. The last three play one ball in one way without looking, the ways that win most of all there are.',
     jobs: HABITS.map(([bot]) => ({
       label: bot,
       job: match({ bot, every: true }),

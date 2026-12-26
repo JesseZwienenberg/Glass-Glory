@@ -90,7 +90,8 @@ describe('the side fence', () => {
     let dropped = 0;
     let gone = 0;
     let n = 0;
-    for (const at of rulos(10, 2)) {
+    const list = rulos(24, 2);
+    for (const at of list) {
       said += previewShot(at.r, at.ch).drops;
       for (const { f, after } of tries(at, 150)) {
         n++;
@@ -101,7 +102,7 @@ describe('the side fence', () => {
     }
     expect(dropped / n).toBeGreaterThan(0.25);
     expect(dropped / n).toBeLessThan(0.7);
-    expect(Math.abs(dropped / n - said / 10)).toBeLessThan(0.04);
+    expect(Math.abs(dropped / n - said / list.length)).toBeLessThan(0.04);
     expect(gone / dropped).toBeGreaterThan(0.4);
   });
 
@@ -144,8 +145,8 @@ describe('the side fence', () => {
     let helped = 0;
     let often = 0;
     for (const { r, ch } of rulos(30, 0.3))
-      for (const power of [-0.8, 0, 0.6]) {
-        const mine = { ...ch, power, spin: 0.2 };
+      for (const [power, spin] of [[-0.8, 0.2], [0, 0.2], [0.6, 0.2], [0.4, 0.8]] as const) {
+        const mine = { ...ch, power, spin };
         const p = previewShot(r, mine);
         const says = fenceSays(r, mine, p);
         expect(says.length, says).toBeLessThan(100);
@@ -153,7 +154,7 @@ describe('the side fence', () => {
           often++;
           expect(p.drops).toBeGreaterThan(0.35);
         }
-        const change = /More power/.test(says) ? { power: Math.min(1, power + 0.5) } : /Less power/.test(says) ? { power: power - 0.5 } : /topspin/.test(says) ? { spin: 0.7 } : null;
+        const change = /More power/.test(says) ? { power: Math.min(1, power + 0.5) } : /Less power/.test(says) ? { power: power - 0.5 } : /topspin/.test(says) ? { spin: Math.min(1, spin + 0.5) } : null;
         if (!change) continue;
         helped++;
         expect(perfectFlight(r, { ...mine, ...change }).hold, says).toBeGreaterThan(p.flight.hold);

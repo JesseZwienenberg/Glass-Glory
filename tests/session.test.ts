@@ -211,7 +211,7 @@ describe('running along', () => {
   test('nobody jumps in the film, however wildly I am steered', () => {
     let jumps = 0;
     let frames = 0;
-    for (const seed of [2, 3]) {
+    for (const seed of [2, 3, 4, 5]) {
       const s = new Session(newSave(setupFor(seed), 0));
       const drive = restless(seed);
       for (let points = 0; points < 6; points++) {
@@ -354,7 +354,7 @@ describe('running along', () => {
       let offers = 0;
       let last = '';
       let right = 0;
-      const claims = [8, 9, 10].map((seed) => whole(seed, 0, chase, (x) => {
+      const claims = [8, 9, 10, 11, 12, 13].map((seed) => whole(seed, 0, chase, (x) => {
         if (!x.claimed) return true;
         offers++;
         last = `${x.save.open!.number}/${x.save.open!.steps.length}`;
