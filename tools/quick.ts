@@ -3,7 +3,7 @@
  * whole career takes a second, which is enough to see what the story does over many years.
  */
 import { conditionsOn } from '../src/career/conditions.ts';
-import { botLearns, botLineUp, botPacks, botShops, botWeek, GOOD_BOT } from '../src/career/bot.ts';
+import { botLearns, botLineUp, botPacks, botShops, botWeek, GOOD_BOT, type CareerBot } from '../src/career/bot.ts';
 import { clubOf, meIn, mySquad, strongest } from '../src/career/clubs.ts';
 import { bookOwnMatch, bookResult, conditionsOf, confirmLineUp, finishMatchDay, matchDayOf, type OtherTie } from '../src/career/day.ts';
 import { tieResult } from '../src/career/league.ts';
@@ -98,10 +98,10 @@ function quickWeekend(c: Career, edge: number): Career {
 }
 
 /** One step of a career. `after` is called on every state in between, for the story. */
-export function quickStep(c: Career, edge = 0.45, after: (c: Career) => Career = (x) => x): Career {
+export function quickStep(c: Career, edge = 0.45, after: (c: Career) => Career = (x) => x, bot: CareerBot = GOOD_BOT): Career {
   switch (c.phase) {
     case 'week':
-      return after(spendWeek(botShops(botLearns(c)), botWeek(c, GOOD_BOT)).career);
+      return after(spendWeek(botShops(botLearns(c)), botWeek(c, bot)).career);
     case 'matchDay':
       return after(quickDay(botPacks(c, conditionsOf(c)!), edge));
     case 'tournament':

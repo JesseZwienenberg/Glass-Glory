@@ -44,6 +44,8 @@ export interface Desk {
   offers?: string[];
   /** The level whose signature the player wants to choose later. */
   later?: number | undefined;
+  /** The signature I just made mine, and when: said once. */
+  learned?: { id: string; count: number } | undefined;
   /** The first career of somebody new: parts of the week are introduced one by one. */
   first?: boolean;
   staying?: boolean;

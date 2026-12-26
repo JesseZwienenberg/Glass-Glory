@@ -1,9 +1,10 @@
 /** Which of my signatures matter for the ball in front of me, and how. */
 import { signOf } from '../data/signatures.ts';
 import { withKit } from '../data/kit.ts';
-import { Contact } from '../sim/contact.ts';
+import { Contact, spare } from '../sim/contact.ts';
 import { seatOf, type Seat } from '../sim/context.ts';
 import { timeToReach } from '../sim/movement.ts';
+import { surpriseOf } from '../sim/preview.ts';
 import { strainOf, type Choice, type Rally } from '../sim/rally.ts';
 import { SHOT_SPECS, gauge, legalShots, paceOf, spreadFactor, swingOf, type ShotSpec } from '../sim/shots.ts';
 
@@ -20,19 +21,46 @@ const WORTH_SAYING = 0.02;
 /** What more spin does to the bounce, for each kind of shot. */
 const bounce = (s: ShotSpec): string => (s.name === 'kick' ? 'jumps higher' : s.name === 'drop' || s.name === 'block' ? 'dies sooner' : s.top > 0 ? 'dips more' : 'stays low');
 
-/** Everything about this stroke that a signature can touch. */
-function strokeOf(r: Rally, s: Seat, ch: Choice): Record<'spread' | 'pace' | 'spin' | 'read' | 'recovery' | 'dip' | 'loft', number> & { possible: boolean } {
+/** More than this about one signature is not read in the middle of a rally. The first ones explain the rest. */
+const MOST_SAID = 2;
+/** A ball this much between the two of us could be anybody's. */
+const BETWEEN = 0.3;
+
+interface Stroke {
+  spread: number;
+  pace: number;
+  spin: number;
+  read: number;
+  recovery: number;
+  loft: number;
+  /** How much of the time I would like to have there is. */
+  time: number;
+  dip: number;
+  possible: boolean;
+}
+
+/** Everything about this stroke that a signature can touch, with the ball and the legs of `me` as they are now. */
+function strokeOf(r: Rally, s: Seat, ch: Choice, me: Seat): Stroke {
   const c = new Contact();
   c.copy(r.contacts[ch.contact]!);
+  const serve = ch.shot === 'serve';
+  const needs = (who: Seat): number => {
+    const b = r.bodies[me.index]!;
+    // The delay that is left was my own. Other legs would have left sooner or later.
+    const starts = ({ legs, flair }: Seat): number => legs.reaction * (r.surprise > 1 ? 1 + (r.surprise - 1) * (flair?.guess ?? 1) : 1);
+    return timeToReach({ ...b, delay: (b.delay * starts(who)) / starts(me) }, who.legs, c.x, c.y, who.legs.stretch);
+  };
+  const time = serve ? 1 : c.slack + needs(me) - needs(s);
+  c.slack = Math.max(0, time);
   gauge(s.player, c);
   const spec = SHOT_SPECS[ch.shot];
   const swing = swingOf(ch);
   const { skills } = s;
   const { id } = spec;
   return {
-    spread: spreadFactor(skills, c, spec, swing, strainOf(r, s, ch.tx)), pace: paceOf(skills, c, spec, swing), spin: skills.spin[id]!, read: skills.read[id]!, recovery: skills.recovery[id]!,
-    dip: skills.dip[id]!, loft: ch.shot === 'lob' ? (s.flair?.loft ?? 1) : 1,
-    possible: legalShots(c, r.isReturn).includes(spec) && (ch.shot === 'serve' || timeToReach(r.bodies[s.index]!, s.legs, c.x, c.y, s.legs.stretch) < c.t),
+    spread: spreadFactor(skills, c, spec, swing, strainOf(r, s, ch.tx)), pace: paceOf(skills, c, spec, swing), spin: skills.spin[id]!,
+    read: skills.read[id]! * surpriseOf(r, ch, s.flair?.habits ?? 1), recovery: skills.recovery[id]!, loft: ch.shot === 'lob' ? (s.flair?.loft ?? 1) : 1,
+    time: spare(ch.contact, c.slack), dip: skills.dip[id]!, possible: serve || (legalShots(c, r.isReturn).includes(spec) && time > 0),
   };
 }
 
@@ -41,17 +69,23 @@ export function signsAtWork(r: Rally, ch: Choice): AtWork[] {
   const me = r.ctx.seats[r.hitter]!;
   const list = me.player.signatures ?? [];
   if (list.length === 0) return [];
-  const now = strokeOf(r, me, ch);
+  const now = strokeOf(r, me, ch, me);
   return list.flatMap((sign): AtWork[] => {
     const player = withKit(me.player, { racket: me.player.racket, signatures: list.filter((x) => x !== sign) });
-    const without = strokeOf(r, seatOf(player, me.index, me.mind, me.fatigue, r.ctx.pressure), ch);
+    const without = strokeOf(r, seatOf(player, me.index, me.mind, me.fatigue, r.ctx.pressure), ch, me);
     const gains: string[] = [];
     const costs: string[] = [];
-    const note = (k: 'spread' | 'pace' | 'spin' | 'read' | 'recovery' | 'loft', more: string, less: string, moreIsBetter: boolean): void => {
+    const note = (k: Exclude<keyof Stroke, 'dip' | 'possible'>, more: string, less: string, moreIsBetter: boolean): void => {
       const by = now[k] / without[k] - 1;
       if (Math.abs(by) > WORTH_SAYING) (by > 0 === moreIsBetter ? gains : costs).push(by > 0 ? more : less);
     };
-    if (now.possible && !without.possible) gains.push(ch.shot === 'drop' ? 'from this far' : 'you get there');
+    // What it did before the stroke: whose ball it is, and how it was reached.
+    if (sign.voice && r.between > BETWEEN) gains.push('you called it');
+    if (sign.bond && r.between > BETWEEN) gains.push('no doubt whose it is');
+    if (sign.eye?.blur && ch.shot !== 'serve') gains.push('you see them sharper');
+    if (!now.possible) return [];
+    if (!without.possible) gains.push(ch.shot === 'drop' ? 'from this far' : 'you get there');
+    else note('time', 'more time', 'less time', true);
     note('spread', 'less precise', 'more precise', false);
     note('loft', 'higher', 'lower', true);
     if (ch.shot !== 'lob') note('pace', 'faster', 'slower', true);
@@ -59,6 +93,8 @@ export function signsAtWork(r: Rally, ch: Choice): AtWork[] {
     note('read', 'harder to read', 'easier to read', true);
     note('recovery', 'ready later', 'ready sooner', false);
     if (now.dip > without.dip) costs.push('misses go into the net');
-    return gains.length + costs.length ? [{ id: sign.id, name: signOf(sign.id)?.name ?? '', gains, costs }] : [];
+    // A price that is the same on every ball says nothing about this one, unless there is something in return.
+    if (gains.length === 0 && (sign.read || sign.recovery || sign.spread)) return [];
+    return gains.length + costs.length ? [{ id: sign.id, name: signOf(sign.id)?.name ?? '', gains: gains.slice(0, MOST_SAID), costs: costs.slice(0, MOST_SAID) }] : [];
   });
 }

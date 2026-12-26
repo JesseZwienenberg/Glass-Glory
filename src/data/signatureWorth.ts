@@ -1,34 +1,34 @@
 /** Written by `npm run calibrate:signatures`. Do not change it by hand. */
 
-/** Points out of a hundred that a signature wins: at usual strength, and what every whole signature on top of that adds (`fitOf`). */
-export const WORTH: Readonly<Record<string, { usual: number; stronger: number }>> = {
-  whisperer: { usual: 0.41, stronger: 0.51 },
-  moonball: { usual: 0.42, stronger: 1.18 },
-  story: { usual: 0.31, stronger: 1.64 },
-  hands: { usual: 0.36, stronger: 0.65 },
-  nose: { usual: 0.54, stronger: 0.97 },
-  fish: { usual: 0.56, stronger: 0.83 },
-  corner: { usual: 0.45, stronger: 0.41 },
-  swing: { usual: 0.29, stronger: 0.68 },
-  still: { usual: 0.51, stronger: 1.07 },
-  fence: { usual: 0.34, stronger: 0.77 },
-  heavy: { usual: 0.12, stronger: 0.8 },
-  first: { usual: 0.4, stronger: 1.48 },
-  arm: { usual: 0.25, stronger: 1.01 },
-  start: { usual: 0.42, stronger: 0.5 },
-  diesel: { usual: 0.47, stronger: 0.74 },
-  vanish: { usual: 0.47, stronger: 0.87 },
-  low: { usual: 0.49, stronger: 0.63 },
-  con: { usual: 0.53, stronger: 0.48 },
-  ice: { usual: 0.48, stronger: 0.91 },
-  eye: { usual: 0.5, stronger: 0.56 },
-  record: { usual: 0.19, stronger: 0.76 },
-  mouth: { usual: 0.39, stronger: 0.74 },
-  shadow: { usual: 0.36, stronger: 1.03 },
-  foul: { usual: 0.23, stronger: 0.88 },
+/** Points out of a hundred: what the upside of a signature brings at usual strength (`fitOf` is 1), and what its price costs. */
+export const WORTH: Readonly<Record<string, { upside: number; price: number }>> = {
+  whisperer: { upside: 0.46, price: 0.49 },
+  moonball: { upside: 0.61, price: 0.48 },
+  story: { upside: 0.54, price: 0.42 },
+  hands: { upside: 0.48, price: 0.35 },
+  nose: { upside: 0.48, price: 0.39 },
+  fish: { upside: 0.52, price: 0.39 },
+  corner: { upside: 0.26, price: 0.09 },
+  swing: { upside: 0.62, price: 0.26 },
+  still: { upside: 0.29, price: 0.02 },
+  fence: { upside: 0.37, price: 0.17 },
+  heavy: { upside: 0.48, price: 0.44 },
+  first: { upside: 0.71, price: 0.49 },
+  arm: { upside: 0.81, price: 0.54 },
+  start: { upside: 0.67, price: 0.31 },
+  diesel: { upside: 0.48, price: 0.29 },
+  vanish: { upside: 0.79, price: 0.58 },
+  low: { upside: 0.71, price: 0.55 },
+  con: { upside: 0.98, price: 0.74 },
+  ice: { upside: 0.79, price: 0.59 },
+  eye: { upside: 0.65, price: 0.45 },
+  record: { upside: 0.75, price: 0.54 },
+  mouth: { upside: 0.61, price: 0.41 },
+  shadow: { upside: 0.48, price: 0.33 },
+  foul: { upside: 0.62, price: 0.22 },
 };
 
 /** For a signature that is about the weather: points on top of that, per unit of `strayOn` above an average evening. */
 export const IN_THE_WIND: Readonly<Record<string, number>> = {
-  foul: 2.29,
+  foul: 1.31,
 };

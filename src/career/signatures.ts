@@ -4,7 +4,7 @@
  * with them. Nobody else has any: what is special about other people is already in what they can do.
  */
 import { signLevels, signatureFrom } from '../data/kit.ts';
-import { SIGNS, signOf, type Sign, type Way } from '../data/signatures.ts';
+import { SIGNS, signOf, type Sign } from '../data/signatures.ts';
 import type { Conditions } from '../sim/physics.ts';
 import { Rng, hash } from '../sim/rng.ts';
 import { meIn, withMe } from './clubs.ts';
@@ -12,15 +12,15 @@ import type { Career } from './types.ts';
 
 /** How many come along on court. */
 export const ON_COURT = 4;
-/**
- * The three cards are drawn from this many that suit you best. So there are always two that make sense
- * for who you are now, and one that would take you somewhere else.
- */
-const SUITING = [6, 12, SIGNS.length];
+const CARDS = 3;
+/** The cards come from this many that suit you best, so none of them is a dud. */
+const SUITING = 12;
+/** The second and the third are drawn from this many that are worth about as much to you as the first: how you want to play decides. */
+const ALIKE = 5;
 /** How often something you left on the table comes back, next to something new. */
 const AGAIN = 0.15;
 /** Something for a way you already chose counts as this much better, in levels: a style of your own has to be possible. */
-const SAME_WAY = 0.12;
+const SAME_WAY = 0.06;
 
 const known = (ids: readonly string[]): Sign[] => ids.map(signOf).filter((s) => s !== undefined);
 export const signsOf = (c: Career): Sign[] => known(c.signatures.owned);
@@ -43,29 +43,23 @@ export function offerOf(c: Career): SignOffer | null {
   if (level === undefined) return null;
   const { owned, seen = [], offer = [] } = c.signatures;
   const waiting = known(offer).filter((s) => !owned.includes(s.id));
-  if (waiting.length === SUITING.length) return { level, signs: waiting };
+  if (waiting.length === CARDS) return { level, signs: waiting };
   const { player } = meIn(c);
   const ways = signsOf(c).map((s) => s.way);
   const rng = new Rng(hash(c.seed, level, 607));
   const chance = (s: Sign): number => (seen.includes(s.id) ? AGAIN : 1);
-  const suits = (s: Sign): number => signLevels(s, player) + SAME_WAY * ways.filter((w) => w === s.way).length;
-  const picked: Sign[] = [];
-  const draw = (from: readonly Sign[]): void => {
-    if (from.length === 0) return;
+  const suits = new Map(SIGNS.map((s) => [s, signLevels(s, player) + SAME_WAY * ways.filter((w) => w === s.way).length]));
+  const draw = (from: readonly Sign[]): Sign => {
     let at = rng.next() * from.reduce((t, s) => t + chance(s), 0);
-    picked.push(from.find((s) => (at -= chance(s)) < 0) ?? from.at(-1)!);
+    return from.find((s) => (at -= chance(s)) < 0) ?? from.at(-1)!;
   };
-  const left = SIGNS.filter((s) => !owned.includes(s.id)).sort((a, b) => suits(b) - suits(a));
-  for (const n of SUITING) {
-    const taken = new Set<Way>(picked.map((s) => s.way));
-    draw(left.filter((s) => !taken.has(s.way)).slice(0, n));
-  }
-  // Which one suits you is for you to find out.
-  for (let i = picked.length - 1; i > 0; i--) {
-    const k = rng.int(i + 1);
-    [picked[i], picked[k]] = [picked[k]!, picked[i]!];
-  }
-  return { level, signs: picked };
+  const good = SIGNS.filter((s) => !owned.includes(s.id)).sort((a, b) => suits.get(b)! - suits.get(a)!).slice(0, SUITING);
+  const first = draw(good);
+  const apart = (s: Sign): number => Math.abs(suits.get(s)! - suits.get(first)!);
+  const alike = good.filter((s) => s !== first).sort((a, b) => apart(a) - apart(b));
+  const picked = [first];
+  while (picked.length < CARDS) picked.push(draw(alike.filter((s) => !picked.some((p) => p.way === s.way)).slice(0, ALIKE)));
+  return { level, signs: picked.sort((a, b) => SIGNS.indexOf(a) - SIGNS.indexOf(b)) };
 }
 
 const withSigns = (c: Career, o: Partial<Career['signatures']>): Career => signed({ ...c, signatures: { ...c.signatures, ...o } });

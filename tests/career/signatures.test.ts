@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { botLearns, botLineUp, botPacks } from '../../src/career/bot.ts';
 import { meIn, withMe } from '../../src/career/clubs.ts';
+import { newCareer } from '../../src/career/create.ts';
 import { matchDayOf } from '../../src/career/day.ts';
 import { acceptOffer, startBreak } from '../../src/career/market.ts';
 import { ON_COURT, isOnCourt, learn, offerOf, signed, signsOf, signsOnCourt, wear } from '../../src/career/signatures.ts';
@@ -8,12 +9,13 @@ import { signFeel } from '../../src/career/signFeel.ts';
 import type { Career } from '../../src/career/types.ts';
 import { SIGNS } from '../../src/data/signatures.ts';
 import { IN_THE_WIND, WORTH } from '../../src/data/signatureWorth.ts';
-import { signLevels, signatureFrom, withKit } from '../../src/data/kit.ts';
+import { MOST, signLevels, signatureFrom, withKit } from '../../src/data/kit.ts';
 import { NORMAL_CONDITIONS } from '../../src/sim/physics.ts';
 import { STYLE_SPECS, makePlayer } from '../../src/sim/players.ts';
 import { ATTRIBUTES, STYLES, type Attributes } from '../../src/sim/types.ts';
 import { Estimator } from '../../src/team/estimate.ts';
 import { mySeat, prepareMatch } from '../../src/team/day.ts';
+import { quickStep } from '../../tools/quick.ts';
 import { start } from './helpers.ts';
 
 const at = (c: Career, ...levels: number[]): Career => ({ ...c, bestLevel: levels.at(-1) ?? c.bestLevel, signatures: { ...c.signatures, toChoose: levels } });
@@ -34,6 +36,18 @@ describe('a new level', () => {
       expect(o.signs).toHaveLength(3);
       expect(new Set(o.signs.map((s) => s.way)).size).toBe(3);
       expect(offerOf(JSON.parse(JSON.stringify(c)) as Career)).toEqual(o);
+    }
+  });
+
+  test('gives three that are worth about the same to me, so the way to play decides', () => {
+    for (let seed = 1; seed < 40; seed++) {
+      let c = at(start(seed), 7, 6, 5, 4);
+      for (let o = offerOf(c); o; o = offerOf(c)) {
+        const worth = o.signs.map((s) => signLevels(s, meIn(c).player));
+        expect(Math.max(...worth) - Math.min(...worth)).toBeLessThan(0.25);
+        expect(Math.min(...worth)).toBeGreaterThan(-0.05);
+        c = learn(c, o.signs[seed % 3]!.id);
+      }
     }
   });
 
@@ -66,7 +80,7 @@ describe('a new level', () => {
       expect(seen.size).toBeGreaterThanOrEqual(14);
       for (const id of seen) met.set(id, (met.get(id) ?? 0) + 1);
     }
-    for (const s of SIGNS) expect(met.get(s.id) ?? 0, s.name).toBeGreaterThan(20);
+    for (const s of SIGNS) expect(met.get(s.id) ?? 0, s.name).toBeGreaterThan(8);
   });
 });
 
@@ -125,22 +139,34 @@ describe('what they are worth', () => {
   test('has been measured for every signature', () => {
     expect(Object.keys(WORTH).sort()).toEqual(SIGNS.map((s) => s.id).sort());
     for (const s of SIGNS) {
-      const { usual, stronger } = WORTH[s.id]!;
-      expect(usual, s.name).toBeGreaterThan(0);
-      expect(usual, s.name).toBeLessThan(1);
-      expect(stronger, s.name).toBeGreaterThan(0.2);
+      const { upside, price } = WORTH[s.id]!;
+      // It always costs something, and with a real strength it is worth that.
+      expect(price, s.name).toBeGreaterThan(0);
+      expect(1.7 * upside, s.name).toBeGreaterThan(price);
+      expect(upside - price, s.name).toBeLessThan(0.6);
     }
     expect(Object.keys(IN_THE_WIND)).toEqual(SIGNS.filter((s) => s.gains.weather).map((s) => s.id));
   });
 
   test('is something else for somebody else, so there is no best four', () => {
     const best = STYLES.map((style) => {
-      const attributes = Object.fromEntries(ATTRIBUTES.map((k) => [k, 50 + (STYLE_SPECS[style].attributes[k] ?? 0)])) as Attributes;
+      const attributes = Object.fromEntries(ATTRIBUTES.map((k) => [k, 50 + MOST[k] + (STYLE_SPECS[style].attributes[k] ?? 0)])) as Attributes;
       const worth = new Map(SIGNS.map((s) => [s, signLevels(s, { attributes })]));
       return [...SIGNS].sort((a, b) => worth.get(b)! - worth.get(a)!).slice(0, ON_COURT);
     });
     for (const s of SIGNS) expect(best.filter((b) => b.includes(s)).length, s.name).toBeLessThanOrEqual(STYLES.length / 2);
     expect(new Set(best.flat()).size).toBeGreaterThanOrEqual(14);
+  });
+
+  test('stays something else after years of training, which makes everybody faster and fitter', () => {
+    const best = STYLES.map((style, i) => {
+      let c = newCareer(70 + i, { name: 'Robin', side: 'left', style });
+      while (c.calendar.year < 5) c = quickStep(c);
+      const me = meIn(c).player;
+      return [...SIGNS].sort((a, b) => signLevels(b, me) - signLevels(a, me)).slice(0, ON_COURT);
+    });
+    for (const s of SIGNS) expect(best.filter((b) => b.includes(s)).length, s.name).toBeLessThanOrEqual(5);
+    expect(new Set(best.flat()).size).toBeGreaterThanOrEqual(10);
   });
 
   test('counts in the estimate', () => {

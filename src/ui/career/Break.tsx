@@ -12,6 +12,7 @@ import { chemistryOf } from '../../team/squad.ts';
 import { TRAIT_SPECS } from '../../team/content/traits.ts';
 import { PERSONALITY_SPECS } from '../../team/content/personalities.ts';
 import { ClubSlip, Marks, MemberSlip } from './people.tsx';
+import { SignNews } from './Signatures.tsx';
 import { Table } from './tabs.tsx';
 import { Changes, Meter, Page, SideMark, Top, useMe } from './parts.tsx';
 import { chemistryWords, nth, rated, whenWords } from './words.ts';
@@ -39,6 +40,7 @@ function HowItWent({ c, b }: { c: Career; b: Between }) {
     <Page open={up} top={top(c, s.clubName)} base={<button type="button" class="play" onClick={() => note({ read: true })}>{b.offers.length ? 'Your phone rings' : 'Go on'}</button>}>
       {up && <div class="hole stage" />}
       <div class={up ? 'over-court' : 'plain'}>
+      <SignNews c={c} />
       <p class={up ? 'verdict won' : 'verdict'}><strong>{VERDICT[b.outcome]}</strong><span>{nth(b.place)} in {divisionName(s.division)}{b.outcome === 'stayed' ? '' : `, next: ${divisionName(clubOf(c).division)}`}</span></p>
       <div class="figures3">
         <div><strong>{s.won}–{s.lost}</strong><span>Your league matches</span></div>
@@ -64,6 +66,7 @@ function Offers({ c, b }: { c: Career; b: Between }) {
       {chosen && <button type="button" class="play" onClick={() => move(chosen.club.squad.id)}>Move to {chosen.club.squad.name}</button>}
       <button type="button" class={chosen ? 'quiet' : 'play'} onClick={() => note({ staying: true })}>Stay with {squad.name}</button>
     </>}>
+      <SignNews c={c} />
       <p class="line">You play in {divisionName(division)}. Staying makes your team-mates happier and your training better.</p>
       <ul class="cards">
         {b.offers.map((o) => {
@@ -93,6 +96,7 @@ function Asking({ c, id }: { c: Career; id: string }) {
   const k = chemistryOf(squad, ME, id);
   return (
     <Page top={top(c, `${name} has an offer`)}>
+      <SignNews c={c} />
       <div class="told">
         <p class="who big"><SideMark side={m.player.side} /><strong>{m.player.name}</strong><b>{rated(m.player.rating)}</b></p>
         <Marks m={m} />
@@ -119,6 +123,7 @@ function Candidates({ c, b }: { c: Career; b: Between }) {
   const room = max === 0 ? 'The team is full. Somebody has to go first.' : `You are with ${squad.members.length}. ${min > 0 ? `You need at least ${min} more.` : `There is room for ${max}.`}`;
   return (
     <Page top={top(c, 'Who wants to join')} base={<button type="button" class="play" disabled={picked.length < min} onClick={() => choose(picked)}>{names.length ? `Welcome ${names.join(' and ')}` : min > 0 ? `Choose ${min === 1 ? 'one' : 'two'}` : 'Nobody this time'}</button>}>
+      <SignNews c={c} />
       <p class="line">{room} More people means more help when somebody is away, and more people on the bench.</p>
       <ul class="cards">
         {b.candidates!.map(({ member: m, pitch, catch: less, knows }) => {
@@ -157,6 +162,7 @@ function Ready({ c }: { c: Career }) {
   const { squad, division } = clubOf(c);
   return (
     <Page top={top(c, squad.name)} base={<button type="button" class="play" onClick={nextCompetition}>Start in {divisionName(division)}</button>}>
+      <SignNews c={c} />
       <p class="line">This is the team for the next competition.</p>
       <Squad c={c} open={setOpen} />
       {open && <MemberSlip c={c} id={open} close={() => setOpen(null)} />}

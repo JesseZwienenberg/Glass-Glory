@@ -160,8 +160,8 @@ One line each: what was chosen, and why.
 - **The calibration ties have no absences**: who is away is luck, and the measurement is about choices.
 - **Twenty-four signatures, three for each of eight ways to play**: enough for the seven choices of a career to become a style of its own, and few enough to give each a clear face.
 - **Every signature leans on one skill, and only the upside grows with it**: with fixed numbers the same four were best for everybody (56,000 matches showed it). Now a wall and a bomber want different ones, and a price that stays the same makes a bad fit a bad choice.
-- **Strength is measured against the rest of your own game**, not against other players: a signature is about who you are, and it does not lose its value as you climb.
-- **The three cards come from three ways to play, two of them near who you are now**: there is always a real choice, and always a way to become somebody else.
+- **Strength is measured against the rest of your own game, and against what a career makes of most people**: a signature is about who you are, and it does not lose its value as you climb. Without the second part Long Story was among the best four of 91% of all players after a few years, because nearly every training is good for the legs.
+- **The three cards are worth about the same to you, and come from three ways to play**: when they were further apart, the card that leaned on your best skill was the right one in 82% of the choices, and a percentage on it said so. Now how you want to play decides, and a card says "a strong point" or "a weak spot" in words.
 - **Dealt cards stay on the table**: waiting a week or loading a save should not bring better ones.
 - **The choice opens by itself but can be put off**: a new level deserves its moment, and nobody should be forced to decide in a hurry.
 - **A signature is yours for good, changing the four on court is free**: the first is who you are, the second is a plan for tonight, like the racket and its weights.
@@ -170,4 +170,6 @@ One line each: what was chosen, and why.
 - **During a decision only the signatures that change this ball are named, never which shot is best**: they explain, they don't choose.
 - **What a signature is worth is measured once and saved in a file**: bots and estimates need it in an instant, and the game itself never uses it on court.
 - **The spread on the training and racket screens uses the engine's own aim error** (`AIM_SIGMA`): it still had the number from before the final balance, so the metres shown were about a fifth too small.
-- **The best four signatures together are worth a bit more than a level** (2 to 4 points in 100): choosing them well has to matter, and it stays below what perfect decisions win. For a bot that plays the key points as well as possible they add 4.6 points there and 3.3 in all others, so no signature hides a trick.
+- **The best four signatures together are worth about two thirds of a level** (1 to 2 points in 100): with twice that a good player was at level 1 after five years instead of seven or more. Choosing them well has to matter, but how you play the ball matters more (about 4 points).
+- **A price has to be one that you can't walk around**: slower or wilder drives cost the AI nothing, because it simply played something else. Seven signatures were a gift that way, and got a price that shows in every rally.
+- **During a decision a price that is the same on every ball is only named next to what it buys**: a red line on every ball says nothing about this one.

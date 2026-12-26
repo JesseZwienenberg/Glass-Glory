@@ -8,7 +8,7 @@ import { ON_COURT, isOnCourt, offerOf, signsOf, signsOnCourt, type SignOffer } f
 import type { Career } from '../../career/types.ts';
 import { SKILL_LABELS } from '../../content/skills.ts';
 import { fitOf } from '../../data/kit.ts';
-import { WAY_NAMES, type Sign } from '../../data/signatures.ts';
+import { WAY_NAMES, signOf, type Sign } from '../../data/signatures.ts';
 import { Next } from '../icons.tsx';
 import { Hint, Page, Slip, Top } from './parts.tsx';
 
@@ -23,13 +23,14 @@ function Card({ s, c, under }: { s: Sign; c: Career; under?: ComponentChildren }
   const { player } = meIn(c);
   const feel = signFeel(s, player);
   const fit = fitOf(s, player);
+  const [tone, point] = fit >= 1.2 ? ['good', 'a strong point'] : fit <= 0.8 ? ['bad', 'a weak spot'] : ['', ''];
   return (
     <>
       <Emblem s={s} />
       <span class="about">
         <strong>{s.name}</strong>
         <small>{WAY_NAMES[s.way]}</small>
-        <span class={`leans ${fit >= 1.15 ? 'good' : fit <= 0.85 ? 'bad' : ''}`}>Leans on {SKILL_LABELS[s.leansOn]} {Math.round(player.attributes[s.leansOn])}: <b>{Math.round(100 * fit)}% strength</b></span>
+        <span class={`leans ${tone}`}>Leans on {SKILL_LABELS[s.leansOn]} {Math.round(player.attributes[s.leansOn])}{point && <>, <b>{point}</b></>}</span>
         <span class="plus">{s.gain}{feel && <em>{told(feel.gain)}</em>}</span>
         <span class="minus">{s.price}{feel && <em>{told(feel.price)}</em>}</span>
         {under}
@@ -44,7 +45,7 @@ export function Choose({ c, offer }: { c: Career; offer: SignOffer }) {
   const picked = offer.signs.find((s) => s.id === id);
   const full = signsOnCourt(c).length >= ON_COURT;
   return (
-    <Page top={<Top title={`Level ${offer.level}`} sub="Choose your signature" back={() => note({ later: offer.level })} label="Decide later" help="signatures" />}
+    <Page top={<Top title={`Level ${offer.level}`} sub="One of these three, for good" back={() => note({ later: offer.level })} label="Decide later" help="signatures" />}
       base={<button type="button" class="play" disabled={!picked} onClick={() => learnSign(picked!.id)}>{picked ? `Make it yours: ${picked.name}` : 'Choose one of the three'}</button>}>
       <Hint id="signatures" />
       <div class="signs">
@@ -92,25 +93,33 @@ export function SignPick({ c }: { c: Career }) {
   const [open, setOpen] = useState(false);
   const mine = signsOf(c);
   const on = signsOnCourt(c);
-  if (mine.length === 0) return null;
   return (
     <>
-      <button type="button" class="strip-button sign-strip" onClick={() => setOpen(true)}>
-        <span><strong>{names(on) || 'No signature'}</strong><small>{on.length < mine.length ? `${on.length} of your ${mine.length} signatures` : mine.length === 1 ? 'Your signature' : 'Your signatures'}</small></span><Next />
-      </button>
+      <SignNews c={c} />
+      {mine.length > 0 && (
+        <button type="button" class="strip-button sign-strip" onClick={() => setOpen(true)}>
+          <span><strong>{names(on) || 'No signature'}</strong><small>{on.length < mine.length ? `${on.length} of your ${mine.length} signatures` : mine.length === 1 ? 'Your signature' : 'Your signatures'}</small></span><Next />
+        </button>
+      )}
       {open && <Mine c={c} close={() => setOpen(false)} />}
     </>
   );
 }
 
-/** A choice that was put off. */
+/** A choice that was put off, or the one I just made. */
 export function SignNews({ c }: { c: Career }) {
   const offer = offerOf(c);
-  if (!offer) return null;
+  const { learned } = c.desk ?? {};
+  const yours = learned?.count === c.calendar.count ? signOf(learned.id) : undefined;
   return (
-    <button type="button" class="strip-button event" onClick={() => note({ later: undefined })}>
-      <span><strong>Choose a signature</strong><small>You reached level {offer.level}. Three are waiting for you.</small></span><Next />
-    </button>
+    <>
+      {yours && <div class="news" role="status"><p><b>{yours.name}</b> is yours. {isOnCourt(c, yours.id) ? 'It comes along to your next match.' : `You have ${ON_COURT} on court already, so it waits at home.`}</p></div>}
+      {offer && (
+        <button type="button" class="strip-button event" onClick={() => note({ later: undefined })}>
+          <span><strong>Choose a signature</strong><small>You reached level {offer.level}. Three are waiting for you.</small></span><Next />
+        </button>
+      )}
+    </>
   );
 }
 
@@ -118,7 +127,6 @@ export function SignNews({ c }: { c: Career }) {
 export function MySigns({ c }: { c: Career }) {
   return (
     <>
-      <SignNews c={c} />
       <SignPick c={c} />
       {signsOf(c).length === 0 && !offerOf(c) && <p class="soft">At every new level you choose one of three, for good. {c.bestLevel > 1 ? `The next one is at level ${c.bestLevel - 1}.` : ''}</p>}
     </>

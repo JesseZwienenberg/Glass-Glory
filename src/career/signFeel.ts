@@ -122,7 +122,7 @@ const FAR: Ball = { ...HIGH, y: -6, z: 2.35, slack: 0.3 };
 /** What to look at for each signature: first what it brings, then what it costs. */
 const LINES: Readonly<Record<string, readonly [Line, Line]>> = {
   whisperer: [lands('Off the glass, a drive', 'ground', { ...DRIVE, kind: Kind.Glass, y: -8, walls: 1 }), lands('Before the glass it', 'ground', { ...DRIVE, y: -8 })],
-  moonball: [['Highest point of a lob', (p) => metres(SHOT_SPECS.lob.apex * (seatFor(p).flair?.loft ?? 1))], goes('A drive', 'ground', DRIVE)],
+  moonball: [['Highest point of a lob', (p) => metres(SHOT_SPECS.lob.apex * (seatFor(p).flair?.loft ?? 1))], lands('A drive', 'ground', DRIVE)],
   story: [lands('After ten strokes a drive', 'ground', DRIVE, { shots: 10 }), lands('As third stroke it', 'ground', DRIVE, { shots: 2 })],
   hands: [lands('A volley on a hard ball', 'volley', { ...VOLLEY, vx: 24 }), lands('An easy volley', 'volley', { ...VOLLEY, slack: 0.6 })],
   nose: [goes('A volley at the net', 'volley', { ...VOLLEY, y: -2 }), ['Six metres back for a lob', (p) => seconds(run(p, 6, true))]],
@@ -137,8 +137,8 @@ const LINES: Readonly<Record<string, readonly [Line, Line]>> = {
   start: [['You leave after', (p) => ms(seatFor(p).legs.reaction)], ['Wrong-footed, after', (p) => ms(seatFor(p).legs.reaction * (1 + 0.35 * (seatFor(p).flair?.guess ?? 1)))]],
   diesel: [lands('After a long evening a drive', 'ground', DRIVE, { fatigue: 0.7 }), ['Ten metres', (p) => seconds(run(p, 10))]],
   vanish: [['A drop from up to', (p) => metres(Math.max(6, seatFor(p).flair?.dropFrom ?? 0))], seen('a drive', 'ground')],
-  low: [goes('A chiquita', 'chiquita', { ...DRIVE, y: -8 }), lands('A drive', 'ground', DRIVE)],
-  con: [['To the side you use least they leave after', (p) => ms(lean(p, 2))], ['To your favourite side, after', (p) => ms(lean(p, 0))]],
+  low: [goes('A chiquita', 'chiquita', { ...DRIVE, y: -8 }), lands('A lob', 'lob', DRIVE)],
+  con: [['To the side you use least they leave after', (p) => ms(lean(p, 2))], lands('A drive', 'ground', DRIVE)],
   ice: [lands('At match point a drive', 'ground', DRIVE, { pressure: 1 }), lands('With nothing at stake it', 'ground', DRIVE)],
   eye: [['The green light is smeared by', (p) => percent(100 * (seatFor(p).flair?.blur ?? 1))], free('a drive', 'ground')],
   record: [lands('To the same side again, a drive', 'ground', DRIVE, { side: 'same' }), lands('To another side it', 'ground', DRIVE, { side: 'other' })],

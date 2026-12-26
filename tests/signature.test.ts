@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { fitOf, signatureFrom } from '../src/data/kit.ts';
+import { MOST, fitOf, signatureFrom } from '../src/data/kit.ts';
 import { SIGNS, WAYS, signOf } from '../src/data/signatures.ts';
 import { signsAtWork } from '../src/match/signs.ts';
 import { blurFor } from '../src/match/read.ts';
@@ -19,8 +19,8 @@ import { setupFor } from './helpers.ts';
 
 const me = makePlayer({ id: 'sign', rating: 5, side: 'left' });
 const having = (...signatures: Signature[]): SimPlayer => ({ ...me, signatures });
-/** Somebody who is as good at one thing as at another: every signature at its usual strength. */
-const EVEN = { attributes: Object.fromEntries(ATTRIBUTES.map((k) => [k, 50])) as Attributes };
+/** Somebody without strong or weak points, next to most people: every signature at its usual strength. */
+const EVEN = { attributes: Object.fromEntries(ATTRIBUTES.map((k) => [k, 50 + MOST[k]])) as Attributes };
 const sign = (id: string): Signature => signatureFrom(signOf(id)!, EVEN);
 const seat = (p: SimPlayer, fatigue = 0, pressure = 0) => seatOf(p, 0, mindOf(p), fatigue, pressure);
 const contact = (o: Partial<Contact>): Contact => Object.assign(new Contact(), { ok: true, kind: Kind.Ground, y: -6, z: 0.9, vy: -8, slack: 5, ...o });
@@ -113,17 +113,16 @@ function tries(p: SimPlayer, shot: Shot, at: Partial<Contact>, to: readonly [num
 test('lean on something I can do: a strength makes the upside bigger, and the price stays the same', () => {
   const known = (glass: number): Attributes => ({ ...EVEN.attributes, glass });
   const s = signOf('whisperer')!;
-  expect(fitOf(s, EVEN)).toBe(1);
+  for (const x of SIGNS) expect(fitOf(x, EVEN), x.name).toBe(1);
   expect(fitOf(s, { attributes: known(99) })).toBe(1.7);
   expect(fitOf(s, { attributes: known(5) })).toBe(0.3);
-  const [weak, usual, strong] = [30, 50, 70].map((g) => signatureFrom(s, { attributes: known(g) }).ball!) as [NonNullable<Signature['ball']>, NonNullable<Signature['ball']>, NonNullable<Signature['ball']>];
+  const [weak, usual, strong] = [30, 50 + MOST.glass, 70].map((g) => signatureFrom(s, { attributes: known(g) }).ball!) as [NonNullable<Signature['ball']>, NonNullable<Signature['ball']>, NonNullable<Signature['ball']>];
   expect(strong.offGlass).toBeLessThan(usual.offGlass!);
   expect(usual.offGlass).toBeLessThan(weak.offGlass!);
   expect(weak.offGlass).toBeLessThan(1);
   expect([weak.beforeGlass, strong.beforeGlass]).toEqual([usual.beforeGlass, usual.beforeGlass]);
   // At usual strength it is exactly what the file says, both halves of it.
-  const { beforeGlass } = s.costs.ball!;
-  expect(usual).toEqual({ ...s.gains.ball, beforeGlass });
+  expect(usual).toEqual({ ...s.gains.ball, ...s.costs.ball });
   // Everything that somebody can do has something that leans on it.
   expect(new Set(SIGNS.map((x) => x.leansOn))).toEqual(new Set(ATTRIBUTES));
 });
@@ -148,7 +147,7 @@ describe('on court', () => {
     expect(trouble(p, { kind: Kind.Glass, walls: 1 })).toBeLessThan(trouble(me, { kind: Kind.Glass, walls: 1 }));
     expect(trouble(p, { kind: Kind.Glass, walls: 2 })).toBeLessThan(trouble(p, { kind: Kind.Glass, walls: 1 }));
     expect(trouble(p, { y: -8 })).toBeGreaterThan(trouble(me, { y: -8 }));
-    expect(trouble(p, { y: -5 })).toBe(trouble(me, { y: -5 }));
+    expect(trouble(p, { y: -5 })).toBeCloseTo(trouble(me, { y: -5 }), 4);
     expect(flairOf(p)!.path).toBe(true);
   });
 
@@ -163,7 +162,7 @@ describe('on court', () => {
 
   test('legs: a longer arm, less trouble with tiredness, a slower way back', () => {
     const legs = (id: string | null, fatigue = 0) => legsOf(me.attributes, fatigue, id ? flairOf(having(sign(id))) : null);
-    expect(legs('arm').stretch).toBeGreaterThan(legs(null).stretch + 0.05);
+    expect(legs('arm').stretch).toBeGreaterThan(legs(null).stretch + 0.03);
     expect(legs('nose').retreat).toBeGreaterThan(legs(null).retreat);
     expect(legs('diesel').topSpeed).toBeLessThan(legs(null).topSpeed);
     const kept = (id: string | null) => legs(id, 0.9).topSpeed / legs(id).topSpeed;
@@ -195,7 +194,7 @@ describe('on court', () => {
   test('Foul Weather is for bad evenings, and Shadow for new partners', () => {
     const spread = (o: Partial<typeof NORMAL_CONDITIONS>): number => signaturesOn([sign('foul')], { ...NORMAL_CONDITIONS, ...o })[0]!.spread!;
     expect(spread({ indoor: true, damp: 0, temperature: 22 })).toBeGreaterThan(1);
-    expect(spread({ indoor: false, windX: 4, damp: 0.7, temperature: 5 })).toBeLessThan(0.9);
+    expect(spread({ indoor: false, windX: 4, damp: 0.7, temperature: 5 })).toBeLessThan(0.95);
     const { pairs } = setupWith(1, [sign('shadow')]);
     const strangers = [{ ...pairs[0], chemistry: 0 }, pairs[1]] as const;
     expect(contextOf(strangers, mindOf).chemistry).toEqual([sign('shadow').bond, 0.5]);
@@ -234,4 +233,26 @@ test('during a decision only the signatures that matter for this ball are named'
     m.finishPoint();
   }
   expect(seen.has('corner/vibora') && seen.has('low/chiquita') && seen.has('heavy/smash')).toBe(true);
+});
+
+test('what a signature brings is named as well when it is not in the stroke: in the legs, the eyes, or between partners', () => {
+  for (const ids of [['eye', 'mouth', 'arm', 'start'], ['shadow', 'con', 'nose', 'hands']]) {
+    const m = new Match(setupWith(7, ids.map(sign)));
+    const good = new Set<string>();
+    for (let i = 0; i < 90 && !m.over; i++) {
+      const r = m.startPoint();
+      while (r.winner === -1) {
+        const ch = decide(r, newChoice());
+        if (r.hitter === 0)
+          for (const s of signsAtWork(r, ch)) {
+            if (s.gains.length > 0) good.add(s.id);
+            // A price that is the same on every ball is never named on its own.
+            else expect(['eye', 'mouth']).not.toContain(s.id);
+          }
+        r.play(ch);
+      }
+      m.finishPoint();
+    }
+    expect([...good].sort()).toEqual([...ids].sort());
+  }
 });

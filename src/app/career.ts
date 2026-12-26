@@ -206,7 +206,10 @@ export const paintRacket = (model: string, o: { name?: string; paint?: string })
 
 // ---- Signatures ----------------------------------------------------------------------------
 
-export const learnSign = (id: string): void => keep(learn(now(), id));
+export function learnSign(id: string): void {
+  const c = learn(now(), id);
+  keep({ ...c, desk: { ...c.desk, learned: { id, count: c.calendar.count } } });
+}
 export const wearSign = (id: string, on: boolean): void => keep(wear(now(), id, on));
 
 // ---- Match day -----------------------------------------------------------------------------
