@@ -78,6 +78,7 @@ export const HELP: Record<Topic, Help> = {
       { part: 'buttons', needs: 'angle', name: 'A little from the side', text: 'Swipe left or right over the court to turn the camera. Tap the button of that view to look straight again.' },
       { part: 'buttons', needs: 'coach', name: 'Coach', text: 'The whistle asks for the best shot. Once in every match.' },
       { part: 'match', name: 'Your ball or not', text: 'Your partner plays their own balls. You choose where to go, and what to do with every ball that comes to you.' },
+      { part: 'match', name: 'Showing off', text: 'Whoever has very soft hands sometimes plays one through the legs or behind the back, you too. It is only for show: the ball does what you chose.' },
       { part: 'match', name: 'Go on', text: 'Something sensible is always picked already, so you can just go on.' },
       { part: 'match', name: 'Points you don\'t play', text: 'A match has far more points than you would want to play. You get the ones that matter most, and the rest play themselves with the same four people.' },
       { part: 'match', name: 'Afterwards', text: 'The analysis shows which choices were good and which were not, and lets you try them again.' },
