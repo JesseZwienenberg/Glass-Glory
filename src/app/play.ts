@@ -366,7 +366,7 @@ export class Play {
   private drive(t: number): void {
     const s = this.session;
     if (s.free && t >= s.since) {
-      const to = this.helm.next(t, s.since, place(s.film!, s.me, t, spot), this.helm.wish?.kind === 'off' ? s.place : null);
+      const to = this.helm.next(t, s.since, place(s.film!, s.me, t, spot), this.helm.wish?.kind === 'off' ? s.place(t) : null);
       if (to) {
         s.steer(t, ...to);
         this.look();
@@ -381,7 +381,9 @@ export class Play {
   private look(): void {
     const s = this.session;
     const { taker } = s;
-    const now = this.phase.peek() === 'live' && this.director.t >= s.since && teamOf(taker) === teamOf(s.me) ? taker : -1;
+    // Whose ball it is, also when it is going out: the word on screen should not be the first to know.
+    const whose = Math.max(taker, s.chaser(this.director.t));
+    const now = this.phase.peek() === 'live' && this.director.t >= s.since && teamOf(whose) === teamOf(s.me) ? whose : -1;
     if (this.next.peek() !== now) this.next.value = now;
     if (s.moment().kind === 'done') this.then ??= () => this.finishPoint();
     const stroke = s.film!.strokes.at(-1);

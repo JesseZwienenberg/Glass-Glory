@@ -194,6 +194,8 @@ export interface Cue {
   mood: number;
   endAt: number;
   ball: P3;
+  /** A ball that comes by and that somebody else will play, or nobody: where it is nearest, and from 0 to 1 how much they try for it. */
+  grab?: { at: P3; much: number } | null;
   /** Racket low and to the side, so the face shows. */
   relaxed: boolean;
   /** Turns around, away from the net. */
@@ -206,6 +208,12 @@ export class Puppet {
   readonly left: boolean;
   phase = 0;
   turn = 0;
+  /** Where the body wants to turn to, and where the head looks, both seen from what is under it. */
+  private want = 0;
+  gaze = 0;
+  /** How far the racket is stretched out for a ball that comes by, and to where. */
+  stretch = 0;
+  readonly to: P3 = { x: 0, y: 1, z: 0 };
   /** Swing the pose was heading for, so a change of plan blends instead of jumping. */
   heading = '';
   from: Key | null = null;
@@ -225,32 +233,68 @@ export class Puppet {
     this.from = null;
     this.last = null;
     this.settle = 0;
+    this.want = 0;
+    this.stretch = 0;
+    this.fresh = true;
   }
+  private fresh = true;
 
   /** Steps and turns follow from how the body moves. `dt` in film time, `real` on the clock. */
   advance(c: Cue, dt: number, real: number): void {
     const v = Math.hypot(c.vx, c.vz);
     this.phase += (v * dt) / strideFor(v);
-    const swing = c.swings.find((s) => c.t > s.t - 0.75 && c.t < s.t + 0.35);
-    let want = 0;
-    if (c.around || (swing && AWAY.has(swing.kind))) want = this.left ? -Math.PI : Math.PI;
-    else if (!swing && v > 0.8) {
-      const a = Math.atan2(c.vx, c.vz) - baseYaw(this.seat);
-      want = Math.atan2(Math.sin(a), Math.cos(a));
-      // Small steps back stay facing the net; a real retreat turns the shoulders.
-      want = Math.max(-2.1, Math.min(2.1, want)) * Math.min(1, (v - 0.8) / 1.6);
+    const swing = c.swings.find((s) => c.t > s.t - (AWAY.has(s.kind) ? 0.75 : SQUARE) && c.t < s.t + 0.35);
+    const racket = this.left ? 1 : -1;
+    const base = baseYaw(this.seat);
+    const bx = c.ball.x - c.x;
+    const bz = c.ball.z - c.z;
+    const far = Math.hypot(bx, bz);
+    const away = c.around || (swing !== undefined && AWAY.has(swing.kind));
+    if (away) this.want = -racket * Math.PI;
+    else if (swing || (c.mood > 0 && c.t > c.endAt)) this.want = 0;
+    else if (far > CLOSE) {
+      // They keep the ball in front of them, also when it goes past them to the glass. Whoever runs turns the hips that way, and looks over the shoulder.
+      const ball = Math.atan2(bx, bz) - base;
+      const run = v > 0.8 ? wrap(Math.atan2(c.vx, c.vz) - base - ball) : 0;
+      const side = Math.abs(run) > 2.6 ? (Math.abs(this.turn) > 0.3 ? Math.sign(this.turn) : racket) * Math.abs(run) : run;
+      this.want = ball + clamp(side, -HIPS, HIPS) * clamp((v - 0.8) / 2.4, 0, 1);
     }
-    this.turn += (want - this.turn) * (1 - Math.exp(-(swing ? 13 : 8.5) * dt));
+    // The short way around, or the way of the racket when both are as long.
+    let turn = wrap(this.want - this.turn);
+    if (Math.abs(turn) > 2.9) turn = Math.abs(turn) * (away ? -racket : racket);
+    if (this.fresh) this.turn = this.want;
+    else this.turn += clamp(turn * (1 - Math.exp(-(swing ? 13 : 9) * dt)), -SPINS_AT * dt, SPINS_AT * dt);
+    const look = wrap(Math.atan2(bx, bz) - base - this.turn);
+    // A ball right behind them: they keep looking over the shoulder they were looking over.
+    const seen = far < 0.3 ? 0 : clamp(Math.abs(look) > 2.6 ? Math.sign(this.gaze || look) * NECK : look, -NECK, NECK);
+    this.gaze += (seen - this.gaze) * (this.fresh ? 1 : 1 - Math.exp(-16 * real));
+    this.fresh = false;
+    const much = c.grab?.much ?? 0;
+    if (c.grab) Object.assign(this.to, c.grab.at);
+    this.stretch += (much - this.stretch) * (1 - Math.exp(-(much > this.stretch ? 16 : 6) * dt));
     this.settle = Math.max(0, this.settle - real / 0.22);
     this.clock += real;
   }
 }
+
+/** Seconds before the hit that a body starts to turn to the net. Until then it follows the ball, also around the back. */
+const SQUARE = 0.42;
+/** Metres. A ball that is nearer has no direction to turn to. */
+const CLOSE = 0.8;
+/** How far the hips turn away from the ball in a sprint, how far a neck turns, and how fast a body can. */
+const HIPS = 1.15;
+const NECK = 1.35;
+const SPINS_AT = 11;
+const wrap = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
 
 /** The full turn before a stroke: how long before the ball it starts, and how long it takes. */
 const SPIN = { from: 1.02, time: 0.62 };
 
 /** Metres covered by one full cycle (two steps) at speed v. */
 const strideFor = (v: number): number => 0.75 + 0.3 * v;
+
+/** Metres between the racket and a ball that somebody doesn't get. */
+const SHORT = 0.25;
 
 const ABOVE: ReadonlySet<SwingKind> = new Set<SwingKind>(['overhead', 'bandeja', 'vibora']);
 const V = (): THREE.Vector3 => new THREE.Vector3();
@@ -416,6 +460,19 @@ export function poseFigure(f: Figure, p: Puppet, a: Cue): void {
   }
   if (slump > 0) key = mixKey(key, { u: 0, r: [-0.26, 0.82, 0.16], d: [-0.1, -0.9, 0.35], l: [0.2, 0.95, 0.06], twist: 0, pitch: 0.34, low: 0.03 }, slump);
 
+  // Somebody who is not swinging turns the shoulders along with the head.
+  const relative = wrap(p.gaze + spin * Math.PI * 2 * hand);
+  const eyes = clamp(relative, -NECK, NECK) * hand;
+  key.twist += clamp(eyes * 0.35, -0.45, 0.45) * (1 - inSwing) * (1 - after);
+  // A ball that comes by: they stretch, lean and jump for it, and fall just short.
+  const grab = p.stretch * (1 - inSwing) * (1 - after);
+  const [gx, gz] = grab > 0.01 ? toLocal(p.to.x - now.x, p.to.z - now.z) : [0, 0];
+  if (grab > 0.01) {
+    key.twist += clamp(Math.atan2(gx, Math.max(0.1, gz)), -1, 1) * 0.5 * grab;
+    key.low += (clamp(0.42 - p.to.y * 0.3, 0.06, 0.34) - key.low) * grab;
+    hop += clamp(p.to.y - 2.1, 0, 0.6) * 0.55 * grab;
+  }
+
   // Running arms.
   const ph = now.phase * Math.PI * 2;
   const armSwing = Math.sin(ph) * run * (1 - inSwing) * (1 - after);
@@ -425,8 +482,8 @@ export function poseFigure(f: Figure, p: Puppet, a: Cue): void {
   const [lvx, lvz] = toLocal(now.vx, now.vz);
   const bob = run * 0.035 * D.s * Math.abs(Math.cos(ph));
   const low = (key.low + 0.07 * split + extraLow + 0.02 * run) * D.s - breathe * 0.004;
-  const lean = clamp(lvx * 0.035, -0.16, 0.16);
-  const pitch = key.pitch + D.stoop * (1 - inSwing) + clamp(lvz * 0.03, -0.08, 0.14);
+  const lean = clamp(lvx * 0.035, -0.16, 0.16) + clamp(gx * 0.28, -0.4, 0.4) * grab;
+  const pitch = key.pitch + D.stoop * (1 - inSwing) + clamp(lvz * 0.03, -0.08, 0.14) + clamp(gz * 0.15, -0.1, 0.25) * grab;
 
   rootM.makeRotationY(yaw).setPosition(now.x, 0, now.z);
   j.pelvis.set(lvx * 0.012, D.hipY - low + hop + bob, -0.05 * pitch);
@@ -449,11 +506,9 @@ export function poseFigure(f: Figure, p: Puppet, a: Cue): void {
   j.shL.set(D.shoulderX, D.shoulderY - D.waistY, 0).applyMatrix4(chestR).add(j.waist);
   j.shR.set(-D.shoulderX, D.shoulderY - D.waistY, 0).applyMatrix4(chestR).add(j.waist);
 
-  // Head follows the ball, within what a neck can do.
-  const [bx, bz] = toLocal(ball.x - now.x, ball.z - now.z);
-  let ly = Math.atan2(bx, Math.max(0.15, bz));
-  let lp = -Math.atan2(ball.y - D.neckY, Math.max(0.6, Math.hypot(bx, bz)));
-  ly = clamp(ly, key.twist * 0.6 - 1.2, key.twist * 0.6 + 1.2) * (1 - after);
+  // The head follows the ball, also when the point is lost.
+  let ly = eyes * (1 - party);
+  let lp = -Math.atan2(ball.y - D.neckY, Math.max(0.6, Math.hypot(ball.x - now.x, ball.z - now.z)));
   for (const s of a.swings) {
     if (s.trick !== 'blind') continue;
     // Away from where the ball goes, a moment before it is hit and for a while after.
@@ -469,6 +524,14 @@ export function poseFigure(f: Figure, p: Puppet, a: Cue): void {
   const ys = (y: number): number => (y * hs) - low + hop + (key.low * D.s);
   j.handR.set(key.r[0] * D.s, inSwing > 0 ? key.r[1] * hs + hop * (key.r[1] > 1.4 ? 0 : 1) : ys(key.r[1]) - key.low * D.s * 0.6, key.r[2] * D.s);
   j.handL.set(key.l[0] * D.s, (inSwing > 0 ? key.l[1] * hs + hop * 0.6 : ys(key.l[1]) - key.low * D.s * 0.6), key.l[2] * D.s);
+  if (grab > 0.01) {
+    const d = tmp.c.set(gx, p.to.y, gz).sub(j.shR);
+    const far = d.length();
+    d.divideScalar(Math.max(far, 1e-3));
+    j.grip.copy(j.shR).addScaledVector(d, clamp(far - D.sweet - SHORT, 0.25, (D.upper + D.fore) * 0.98));
+    j.handR.lerp(j.grip, smooth(grab));
+    key.d = [key.d[0] + (d.x - key.d[0]) * grab, key.d[1] + (d.y - key.d[1]) * grab, key.d[2] + (d.z - key.d[2]) * grab];
+  }
   // Contact is an exact point, so it must not scale with the body.
   for (const s of a.swings) {
     const u = Math.abs(t - s.t);

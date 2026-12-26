@@ -282,6 +282,28 @@ describe('running along', () => {
     expect(furthest).toBeLessThan(0.1);
   });
 
+  test('a ball that is going out is somebody\'s, until it can be seen that it is out', () => {
+    const by = [0, 0, 0, 0];
+    for (const seed of [1, 2, 3, 4]) whole(seed, 0, () => null, undefined, (s) => {
+      const { over } = s.film!;
+      const last = s.film!.strokes.at(-1)!;
+      expect(s.chaser(over!.at + 0.01)).toBe(-1);
+      if (over!.reason !== 'out') return;
+      const seat = s.chaser(over!.at - 0.05);
+      by[seat]!++;
+      expect(seat >> 1).toBe(1 - (last.hitter >> 1));
+      // And when it is mine, that is where I run when I let go of the controls.
+      const to = s.place(over!.at - 0.05);
+      expect(to !== null).toBe(seat === 0);
+      if (!to) return;
+      const at = place(s.film!, 0, over!.at, spot);
+      const from = last.after[0]!;
+      expect(Math.hypot(at.x - to[0], at.y - to[1])).toBeLessThanOrEqual(Math.hypot(from.x - to[0], from.y - to[1]) + 0.01);
+    });
+    expect(by[0]).toBeGreaterThan(0);
+    expect(by[1]).toBeGreaterThan(0);
+  });
+
   test('running to the ball of my partner lets me hit it, or leave it to them after all', () => {
     for (const leaves of [false, true]) {
       let offers = 0;

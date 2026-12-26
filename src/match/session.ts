@@ -286,6 +286,12 @@ export class Session {
     return r.over || this.swinging ? -1 : r.hitter;
   }
 
+  /** Who runs for a ball that is on its way out or that nobody gets, as long as that cannot be seen at film time `t`, or -1. */
+  chaser(t: number): number {
+    const { over } = this.film!;
+    return over && this.moment().kind === 'done' && t < over.at ? over.chaser : -1;
+  }
+
   /** The ways to take this ball that I let go by. */
   get passed(): ContactKind[] {
     return this.rally!.contacts.filter((c) => c.ok && this.gone.has(whenOf(c))).map((c) => c.kind);
@@ -512,8 +518,12 @@ export class Session {
     return [all.reduce((a, b) => (b.best.comfort > a.best.comfort ? b : a))];
   }
 
-  /** Where I have to be for the ball that is coming to me, or null when none is. */
-  get place(): [number, number] | null {
+  /** Where I have to be at film time `t` for the ball that is coming to me, or null when none is. */
+  place(t: number): [number, number] | null {
+    if (this.chaser(t) === this.me) {
+      const { tx, ty } = this.film!.strokes.at(-1)!.after[this.me]!;
+      return [tx, ty];
+    }
     if (this.ahead || this.moment().kind !== 'run' || this.rally!.hitter !== this.me) return null;
     const [first] = this.chances();
     return first ? this.toTake(first) : null;
