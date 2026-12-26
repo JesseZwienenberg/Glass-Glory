@@ -215,7 +215,7 @@ function Panel({ p, d }: { p: Play; d: Decision }) {
   const cells = shots.length > 5 ? columns : shots.length + blocked.length;
   return (
     <div class="panel">
-      {d.later && <button type="button" class="later" onClick={() => p.letGo()}>{LATER[whenOf(way.contact)]} after all</button>}
+      {d.later && <button type="button" class="later" onClick={() => p.letGo()}>{whenOf(way.contact) === 'air' ? 'Let it bounce' : 'Wait for the glass'} after all</button>}
       {!serve && (
         <div class="shots" style={{ '--cells': cells }} role="group" aria-label="Shot">
           {shots.map((s) => (
