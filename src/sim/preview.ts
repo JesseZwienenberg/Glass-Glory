@@ -23,6 +23,8 @@ export interface ShotPreview {
   /** The part that goes wrong where the ellipse doesn't show it: in the net, or in the box and then into the side fence. */
   net: number;
   fence: number;
+  /** Where along the net the ones that hit it end up: the middle, and half the width of most of them. */
+  low: { x: number; wide: number };
   /** Speed at the racket in m/s. */
   speed: number;
 }
@@ -100,6 +102,8 @@ export function previewShot(r: Rally, ch: Choice, out: Flight = new Flight()): S
   let good = 0;
   let net = 0;
   let fence = 0;
+  let sum = 0;
+  let squares = 0;
   let counted = 0;
   for (let i = 0; i < DRAWS; i++) {
     Object.assign(varied, nominal);
@@ -109,7 +113,12 @@ export function previewShot(r: Rally, ch: Choice, out: Flight = new Flight()): S
     if (trial.end === End.Let) continue;
     counted++;
     if (!losesPoint(trial.end)) good++;
-    else if (trial.end === End.Net) net++;
+    else if (trial.end === End.Net) {
+      net++;
+      const x = trial.evX[trial.events - 1]!;
+      sum += x;
+      squares += x * x;
+    }
     else if (trial.events > 1 && trial.evKind[trial.events - 1] === Ev.Mesh && trial.bounced) fence++;
   }
 
@@ -153,6 +162,7 @@ export function previewShot(r: Rally, ch: Choice, out: Flight = new Flight()): S
     chanceIn: counted ? good / counted : 0,
     net: counted ? net / counted : 0,
     fence: counted ? fence / counted : 0,
+    low: { x: net ? sum / net : 0, wide: net ? 1.6 * Math.sqrt(Math.max(0, squares / net - (sum / net) ** 2)) : 0 },
     speed: Math.hypot(nominal.vx, nominal.vy, nominal.vz),
   };
 }

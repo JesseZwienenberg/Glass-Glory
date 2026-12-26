@@ -16,7 +16,7 @@ import { coachLine, describe } from '../match/explain.ts';
 import { Helm, WALK } from '../match/helm.ts';
 import { asPlayedNow, clampTarget, plainChoice, plainTarget, powerOf, shotsAt, spinOf, usualSpin, wayFor, waysOf, withPower, withSpin, type Chance, type Way, type When } from '../match/options.ts';
 import { under } from '../match/overhead.ts';
-import { blurFor, dangerOf, isSafe, lightOf, newField, newLight, remark, startChoice, takenBy, theirReach, traitsOf, type Take } from '../match/read.ts';
+import { blurFor, dangerOf, isSafe, lightOf, newField, newLight, remark, startChoice, takenBy, theirReach, traitsOf } from '../match/read.ts';
 import { ELSEWHERE, STANDS_OUT, STOPS, lessonFor, type Extra, type Lesson as Teaching, type Spot, type Stop } from '../match/lessons.ts';
 import { signsAtWork, type AtWork } from '../match/signs.ts';
 import { windOf, type Wind } from '../match/wind.ts';
@@ -49,6 +49,8 @@ export interface Decision {
   chance: number;
   /** Whether that is less because of the side fence, behind the box. */
   fenced: boolean;
+  /** What is wrong with it that the ring doesn't show, or an empty string. */
+  warning: string;
   /** Speed at the racket in m/s, and for a lob the highest point in metres. */
   speed: number;
   height: number;
@@ -86,6 +88,8 @@ const theirLight = newLight();
 const TICK = 0.22;
 /** From this chance on, a way to miss that the circle on the floor doesn't show is worth telling. */
 const UNSEEN = 0.03;
+/** From here on the red on the net is put in words as well. */
+const LOW = [[0.25, 'Low over the net: it often hits the tape.'], [0.1, 'Low over the net: now and then it hits the tape.']] as const;
 /** Seconds after a hit that something new is told: long enough to see what it is about. */
 const SHOWN = 0.35;
 /** Far from the court, for what is not drawn yet. */
@@ -174,8 +178,11 @@ export class Play {
   private held: Hint | null = null;
   /** What the coach said about this ball. */
   private advice: Weighed | null = null;
-  /** The first few times, the open floor also says so in words. */
+  /** The first few times, the open floor also says so in words, and so does the place to stand for an overhead. */
   private naming = false;
+  private calling = false;
+  /** The last ball that went to my partner, by the film time of its hit, and whether that is said. */
+  private spared = { at: NaN, say: false };
   private timers: number[] = [];
   private then: (() => void) | null = null;
   /** What a second try starts from, until it has been used. */
@@ -410,12 +417,19 @@ export class Play {
     const { taker } = s;
     // Whose ball it is, also when it is going out: the word on screen should not be the first to know.
     const whose = Math.max(taker, s.chaser(this.director.t));
-    const now = this.phase.peek() === 'live' && this.director.t >= s.since && teamOf(whose) === teamOf(s.me) ? whose : -1;
+    let now = this.phase.peek() === 'live' && this.director.t >= s.since && teamOf(whose) === teamOf(s.me) ? whose : -1;
+    // That one is for my partner is only news at first.
+    if (now === s.mate) {
+      if (this.spared.at !== s.since) this.spared = { at: s.since, say: early('mates', 4) };
+      if (!this.spared.say) now = -1;
+    }
     if (this.next.peek() !== now) this.next.value = now;
     if (s.moment().kind === 'done') this.then ??= () => this.finishPoint();
     const stroke = s.film!.strokes.at(-1);
     const mine = taker === s.me && stroke && !s.rally!.contacts[Kind.Serve]!.ok;
     const spot = mine ? under(s.rally!, stroke, s.me, this.director.t - s.since) : null;
+    if (this.seen !== s.since) this.calling = false;
+    if (spot && !this.stand && !this.calling) this.calling = early('stand', 6);
     this.stand = spot && { ...spot, at: s.since + spot.t };
     if (this.seen !== s.since) {
       this.seen = s.since;
@@ -430,7 +444,7 @@ export class Play {
 
   /** The word next to the place to stand. */
   private nameStand(): void {
-    this.director.setTags(this.stand ? [{ at: toScene(this.stand.x, this.stand.y), text: 'Overhead', tone: 'target', size: this.stand.r }] : [], true);
+    this.director.setTags(this.stand && this.calling ? [{ at: toScene(this.stand.x, this.stand.y), text: 'Overhead', tone: 'target', size: this.stand.r }] : [], true);
   }
 
   private ending(): void {
@@ -546,10 +560,11 @@ export class Play {
     this.hooks.changed();
     batch(() => {
       this.next.value = -1;
-      this.director.marks = null;
+      // Only the ring around my feet: that says which one I am.
+      this.director.marks = { push: null, goal: null, stand: null };
       this.power.value = powerOf(choice);
       this.spin.value = spinOf(choice);
-      this.decision.value = { ways, picked: false, safe: this.quiz || mine || start !== startChoice || !isSafe(r, choice) ? null : choice.shot, later: [], mate: s.claimed ? this.names.names[s.mate]! : null, choice, chance: 0, fenced: false, speed: 0, height: 0, up: { at: 'bounce', z: 0 }, foresee: null, signs: [], advice: this.advice };
+      this.decision.value = { ways, picked: false, safe: this.quiz || mine || start !== startChoice || !isSafe(r, choice) ? null : choice.shot, later: [], mate: s.claimed ? this.names.names[s.mate]! : null, choice, chance: 0, fenced: false, warning: '', speed: 0, height: 0, up: { at: 'bounce', z: 0 }, foresee: null, signs: [], advice: this.advice };
       this.phase.value = 'shot';
       this.telling = null;
       const lesson = this.practice && !this.quiz ? null : this.teach(ways, choice, rest.length > 0);
@@ -629,12 +644,18 @@ export class Play {
       path, landed: p.time, onward: !serve && this.shows('spin'), incoming, come: [freeze, contact], beyond: this.seesGlass() ? (incoming?.dead ?? null) : null,
       contact: start,
       danger: danger ? take!.contact : null,
+      low: p.net >= UNSEEN ? { ...p.low, often: p.net } : null,
     });
     const { flight } = p;
-    this.decision.value = { ...d, choice, chance: p.chanceIn, fenced: p.fence >= UNSEEN, speed: p.speed, height: Math.max(...flight.z.subarray(0, flight.n)), up: riseOf(flight), foresee: light ? remark(r, choice, take) : null, signs: signsAtWork(r, choice) };
-    this.showTags(choice, p, Math.max(p.ellipse.short, p.ellipse.long) * 1.6, take, danger);
+    this.decision.value = { ...d, choice, chance: p.chanceIn, fenced: p.fence >= UNSEEN, warning: danger ? `${this.names.names[take!.seat]} gets this one out of the air, at ease.` : (LOW.find(([from]) => p.net >= from)?.[1] ?? ''), speed: p.speed, height: Math.max(...flight.z.subarray(0, flight.n)), up: riseOf(flight), foresee: light ? remark(r, choice, take) : null, signs: signsAtWork(r, choice) };
+    this.showTags(choice, p);
   }
   private asked = '';
+
+  /** Shows the same choice again: something in the settings changed. */
+  refresh(): void {
+    if (this.phase.peek() === 'shot') this.consider(this.decision.peek()!.choice);
+  }
 
   /** Whether I see where the ball goes after the glass, also when I don't let it. */
   private readonly seesGlass = (): boolean => this.session.rally!.ctx.seats[this.session.me]!.flair?.path ?? false;
@@ -646,29 +667,28 @@ export class Play {
     return { incoming: last.path, freeze: this.director.t - last.at, contact: this.session.rally!.contacts[kind]!.t };
   }
 
-  private playerTags(take: Take | null = null, danger = ''): Tag[] {
+  /** The other three, and what stands out about them as far as we have found out. It stands in the menu, because names on court are in the way. */
+  others(): { seat: number; name: string; us: boolean; traits: string[] }[] {
     const s = this.session;
-    const { ctx } = this.session.match;
     const team = teamOf(s.me);
-    return [0, 1, 2, 3].map((seat) => {
-      if (seat === s.me) return { seat, text: 'You', tone: 'us' as const };
-      if (teamOf(seat) === team) return { seat, text: this.names.names[seat]!, tone: 'us' as const };
-      // What stands out about them, as far as we have found out.
-      const t = this.shows('them') ? traitsOf(ctx, team, seat, STANDS_OUT)[0] : undefined;
-      return { seat, text: this.names.names[seat]!, tone: 'them' as const, ...(t ? { note: t.strong ? TRAIT_TEXT[t.attribute].strong : TRAIT_TEXT[t.attribute].weak } : {}), ...(danger && take?.seat === seat ? { warning: danger } : {}) };
-    });
+    return [s.mate, ...[0, 1, 2, 3].filter((seat) => teamOf(seat) !== team)].map((seat) => ({
+      seat, name: this.names.names[seat]!, us: teamOf(seat) === team,
+      traits: traitsOf(s.match.ctx, team, seat, STANDS_OUT).slice(0, 3).map((t) => TRAIT_TEXT[t.attribute][t.strong ? 'strong' : 'weak']),
+    }));
   }
 
-  private showTags(ch: Choice, { chanceIn, net, fence }: ShotPreview, size: number, take: Take | null, danger: string): void {
+  /** Words on the court. As few as possible: the ring, the lines and the light have to tell it. */
+  private showTags(ch: Choice, { chanceIn, net, fence, ellipse }: ShotPreview): void {
+    const tags: Tag[] = [];
     if (!this.decision.peek()!.picked) {
-      this.director.setTags(this.playerTags());
+      this.director.setTags(tags);
       return;
     }
-    const tags = this.playerTags(take, danger);
-    // What the circle on the floor cannot show gets a number of its own.
-    const why = [['fence', fence], ['net', net]] as const;
-    const note = why.filter(([, p]) => p >= UNSEEN).sort((a, b) => b[1] - a[1]).map(([name, p]) => `${name} ${Math.round(p * 100)}%`).join(', ');
-    tags.push({ at: toScene(ch.tx, ch.ty), text: `In ${Math.round(chanceIn * 100)}%`, note, tone: 'target', size: Math.min(1.7, size) });
+    if (settings.peek().numbers) {
+      const why = [['fence', fence], ['net', net]] as const;
+      const note = why.filter(([, p]) => p >= UNSEEN).sort((a, b) => b[1] - a[1]).map(([name, p]) => `${name} ${Math.round(p * 100)}%`).join(', ');
+      tags.push({ at: toScene(ch.tx, ch.ty), text: `In ${Math.round(chanceIn * 100)}%`, note, tone: 'target', size: Math.min(1.7, Math.max(ellipse.short, ellipse.long) * 1.6) });
+    }
     if (ch.shot !== 'serve') tags.push(...this.floorTag(theirLight, 'open'));
     const advice = this.decision.peek()?.advice;
     if (advice) tags.push({ at: toScene(advice.choice.tx, advice.choice.ty), text: 'Coach', tone: 'note' });

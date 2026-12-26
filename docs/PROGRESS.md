@@ -5,7 +5,7 @@
 | GitHub Pages workflow and front page | done |
 | 1. Rally engine | done and balanced: `docs/ENGINE.md` says how it works, `docs/BALANCE.md` how it measures |
 | 2. One complete match | done: from the first ball to the analysis, tested five times by a fresh pair of eyes, the last time on the final balance: no serious problem left |
-| Controls | new since 26 December (Jesse): the rally runs while a thumb steers my player, and time only stops when I can hit the ball; power and spin on every shot; a circle for the overhead (`docs/DECISIONS.md`, the last lines). **Everything below was balanced and tested for the controls before that**, and follows when Jesse is happy with these |
+| Controls | new since 26 December (Jesse): the rally runs while a thumb steers my player, and time only stops when I can hit the ball; power and spin on every shot; a circle for the overhead; no names or percentages in the picture (`docs/DECISIONS.md`, the last lines). **Everything below was balanced and tested for the controls before that**, and follows when Jesse is happy with these |
 | 3. Team simulation | logic done and balanced: `docs/TEAM.md` says how it works, `docs/BALANCE_TEAM.md` how it measures; playable on screen: line-up, bench, day report |
 | 4. Career | logic of the season and the tournaments done (`docs/CAREER.md`): calendar, league, training, conditions, offers, knock-out weekends, bot; 93 events, six rivals and The Mirror (`docs/STORY.md`). Playable on screen from the first week to the next competition (`docs/ARCHITECTURE.md`, "The career on screen"); waits for a test by somebody else |
 | Puzzles | playable (`docs/PUZZLES.md`): one a day, more around your level, your own mistakes; a year of 365 for the final engine; tested, meets the spec |

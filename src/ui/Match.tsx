@@ -31,7 +31,6 @@ const VIEW_ICONS = { behind: Deep, head: Head, above: Flat, eyes: Eye };
 
 function Court({ p }: { p: Play }) {
   const score = useRef<HTMLDivElement>(null);
-  const label = useRef<HTMLParagraphElement>(null);
   const breeze = useRef<HTMLParagraphElement>(null);
   const warning = useRef<HTMLParagraphElement>(null);
   const side = useRef<HTMLDivElement>(null);
@@ -44,7 +43,12 @@ function Court({ p }: { p: Play }) {
   const next = p.next.value;
   const wind = p.wind.value;
   const deciding = phase === 'shot' || phase === 'tell';
+  const running = deciding || phase === 'live';
   const view = p.view();
+  /** All four views next to each other, or only the one I look from. */
+  const [unfolded, unfold] = useState(false);
+  const views = unfolded || p.hint.value?.at === 'views';
+  useEffect(() => unfold(false), [phase, view]);
   const { me, names } = p.names;
   useBack(p.quiz ? goPuzzles : retry.value ? endRetry : undefined, LAYER.page);
 
@@ -55,6 +59,8 @@ function Court({ p }: { p: Play }) {
   useEffect(() => {
     theDirector().view = view;
   }, [view, p]);
+  const { numbers } = settings.value;
+  useEffect(() => p.refresh(), [numbers, p]);
   useEffect(() => {
     theDirector().sticks = sticks;
     // Changed while the list was on screen: the other controls have none.
@@ -69,7 +75,7 @@ function Court({ p }: { p: Play }) {
       const f = foot.current!.getBoundingClientRect();
       // Empty for a moment while one panel makes way for the next.
       if (f.height <= 60) return;
-      const taken = [label.current, breeze.current, warning.current, side.current].flatMap((el) => {
+      const taken = [breeze.current, warning.current, side.current].flatMap((el) => {
         if (!el) return [];
         const r = el.getBoundingClientRect();
         return [{ x0: r.left - frame.left, y0: r.top - frame.top, x1: r.right - frame.left, y1: r.bottom - frame.top }];
@@ -88,29 +94,27 @@ function Court({ p }: { p: Play }) {
 
   const skippable = phase === 'montage' || phase === 'ending' || p.given.value;
   return (
-    <div class="match" data-teach={p.hint.value?.at} data-controls={settings.value.controls}>
+    <div class={running ? 'match running' : 'match'} data-teach={p.hint.value?.at} data-controls={settings.value.controls}>
       <div class="head">
-        <div>
+        <div class="corner">
           <div ref={score}>
             {p.quiz ? <p class="quiz"><strong>{p.quiz.title}</strong><span>{p.quiz.about}</span></p>
-              : <ScoreBoard score={p.score.value} server={p.server.value} names={names} me={me} />}
+              : <ScoreBoard score={p.score.value} server={p.server.value} names={names} me={me} slim={running} />}
           </div>
-          {stakes && !p.quiz && phase !== 'stakes' && phase !== 'montage' && (
-            <p class="moment" ref={label}><strong>{stakes.title}</strong></p>
-          )}
-          {wind && phase !== 'montage' && phase !== 'ending' && (
-            <p class="moment wind" ref={breeze} aria-label={`${wind.word}, ${wind.to}`}><span style={{ transform: `rotate(${Math.round(wind.angle)}deg)` }}><Arrow /></span>{wind.word}</p>
+          {wind && (deciding || phase === 'stakes') && (
+            <p class="moment wind" ref={breeze} aria-label={`${wind.word}, ${wind.to}`}><span style={{ transform: `rotate(${Math.round(wind.angle)}deg)` }}><Arrow /></span>{phase === 'stakes' && wind.word}</p>
           )}
           {unsaved.value && !p.practice && <p class="moment bad" ref={warning} role="status">Not saved: this phone refuses</p>}
         </div>
         <div class="tools" ref={side}>
           {p.quiz && <button type="button" class="tool" aria-label="Back to the puzzles" onClick={goPuzzles}><Close /></button>}
-          <button type="button" class="tool" aria-label="Menu" onClick={() => { settingsOpen.value = true; }}><Menu /></button>
+          <button type="button" class="tool menu" aria-label="Menu" onClick={() => { settingsOpen.value = true; }}><Menu /></button>
           {(deciding || phase === 'live' || phase === 'stakes') && p.shows('angle') && (
             <div class="views" role="group" aria-label="Where you look from">
-              {VIEWS.map((v) => {
+              {(views ? VIEWS : [view]).map((v) => {
                 const Icon = VIEW_ICONS[v];
-                return <button type="button" key={v} class="tool" aria-pressed={v === view} aria-label={VIEW_NAMES[v]} onClick={() => (v === view ? theDirector().straighten() : change({ view: v }))}><Icon /></button>;
+                if (!views) return <button type="button" key="fold" class="tool" aria-expanded={false} aria-label={`${VIEW_NAMES[v]}. Change the view`} onClick={() => unfold(true)}><Icon /></button>;
+                return <button type="button" key={v} class="tool" aria-pressed={v === view} aria-label={VIEW_NAMES[v]} onClick={() => { unfold(false); if (v === view) theDirector().straighten(); else change({ view: v }); }}><Icon /></button>;
               })}
             </div>
           )}
@@ -242,6 +246,7 @@ function Panel({ p, d, sticks }: { p: Play; d: Decision; sticks: boolean }) {
       <div class="says">
         {d.advice ? <p class="advice">“{p.caption.value}”</p>
           : hint ? <Lesson hint={hint} />
+            : d.warning ? <p class="info expected">{d.warning}</p>
             : d.foresee ? <p class={`info ${d.foresee}`}>{d.foresee === 'expected' ? 'They expect it there: you play it a lot.' : 'They don\'t expect it there.'}</p>
               : <p class="info">{serve ? (d.fenced ? 'From the red part it bounces into the side fence, and that is a fault.' : 'Drag the target to where you want it.') : `${SHOT_TEXT[choice.shot].note}. ${describeContact(way.contact)}.`}</p>}
         <HelpButton topic="match" />
