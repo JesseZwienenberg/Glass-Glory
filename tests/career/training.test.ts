@@ -127,7 +127,7 @@ describe('a plan', () => {
     for (const list of [['smash', 'overhead', 'volley', 'legs', 'touch'], ['glass', 'lob', 'legs', 'reading', 'drive']] as const) {
       const plan = after(resting(4, least(list)));
       expect(plan.mean - begin).toBeGreaterThan(0.9 * (patch.mean - begin));
-      expect(plan.spread).toBeGreaterThan(patch.spread + 0.8 * POINTS_PER_LEVEL);
+      expect(plan.spread).toBeGreaterThan(patch.spread + 0.7 * POINTS_PER_LEVEL);
     }
   });
 

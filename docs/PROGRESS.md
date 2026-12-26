@@ -18,4 +18,4 @@
 - Signatures are not mentioned on any screen until they exist.
 - Offline play, installing, updates and saving to a file work (`docs/ARCHITECTURE.md`). The interface for real players is ready but has no screen yet. Installing has not been tried on a real phone.
 - `docs/BALANCE.md` has one miss out of 69: the best possible play wins 39% against a pair one level better, where 28 to 38% was the goal. That is within the noise of the measurement.
-- The pace of a career has to be measured in full when the engine's balance is final: `npm run calibrate:career`, about an hour, writes `docs/BALANCE_CAREER.md`. For now: level 1 after about 7.6 years on the win curve of the spec, 80 careers. An earlier version took 7.3 to 8.0 years in four careers on the early engine.
+- The pace of a career is set for the final engine: 10 of 10 targets in the short check, and level 1 after about 7.6 years in the quick simulation. The full measurement (`npm run calibrate:career`, about an hour and a half, writes `docs/BALANCE_CAREER.md`) follows when the balance of the rackets is final.

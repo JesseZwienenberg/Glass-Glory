@@ -16,7 +16,7 @@ import { ME, type Career, type Effect, type WeekPlan } from './types.ts';
 /** The dials of a career's pace. Set with `npm run calibrate:career`. */
 export const TRAINING = {
   /** Attribute points for a full training when fresh, before all corrections. */
-  gain: 1.5,
+  gain: 1.35,
   /** Your best things: up to `free` points above your own average they grow as quickly as the rest, then slower, to nothing after `fades` more. */
   free: 6,
   fades: 36,
