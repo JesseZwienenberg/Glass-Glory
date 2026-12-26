@@ -18,4 +18,4 @@
 - Signatures are not mentioned on any screen until they exist.
 - Offline play, installing, updates and saving to a file work (`docs/ARCHITECTURE.md`). The interface for real players is ready but has no screen yet. Installing has not been tried on a real phone.
 - `docs/BALANCE.md` has one miss out of 69: the best possible play wins 39% against a pair one level better, where 28 to 38% was the goal. That is within the noise of the measurement.
-- The pace of a career is set for the final engine: 10 of 10 targets in the short check, and level 1 after about 7.6 years in the quick simulation. The full measurement (`npm run calibrate:career`, about an hour and a half, writes `docs/BALANCE_CAREER.md`) follows when the balance of the rackets is final.
+- The pace of a career is measured in full on the final engine with rackets (`docs/BALANCE_CAREER.md`, 16 of 16 targets), but at the fast end: the best bot reaches level 1 after a median of 7.0 years, where 7 to 9 is the goal. Whatever makes the player stronger, such as signatures, makes that shorter. Measure again after those (`npm run calibrate:career`, about 80 minutes) and lower `TRAINING.gain` if needed.
