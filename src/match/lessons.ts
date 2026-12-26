@@ -19,7 +19,7 @@ export type Extra = 'danger' | 'power' | 'spin' | 'open' | 'them' | 'angle' | 'c
 export type Stop = 'steer' | 'under';
 export const STOPS: Record<Stop, { title: string; text: string; after: readonly string[] }> = {
   steer: { title: 'Now you run', text: 'Put your thumb anywhere and push, and you run that way. Or tap a place. Do nothing, and you find your own way.', after: ['aim'] },
-  under: { title: 'A lob', text: 'Stand in the yellow circle to hit it over your head. The ball is there when the rings meet.', after: ['steer'] },
+  under: { title: 'A lob', text: 'Stand in the yellow circle for an overhead: push your thumb that way, or do nothing. The ball is there when the rings meet.', after: ['aim'] },
 };
 
 export interface Lesson {

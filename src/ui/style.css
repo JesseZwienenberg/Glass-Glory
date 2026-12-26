@@ -97,6 +97,7 @@ small { font-size: 15px; line-height: 1.2; }
 }
 .tag small { display: block; color: var(--soft); font-size: 13px; line-height: 1.1; }
 .tag small:empty { display: none; }
+.tag.target small { color: inherit; font-weight: 700; }
 .tag.us { color: #ff9a80; }
 .tag.them { color: var(--them); }
 .tag.target { background: var(--target); color: #1d1800; font-size: 19px; font-weight: 800; }
@@ -231,6 +232,10 @@ small { font-size: 15px; line-height: 1.2; }
 .dial input::-moz-range-track { height: 16px; background: var(--fill); clip-path: var(--ramp); }
 .dial input::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 34px; margin-top: -9px; border: 0; border-radius: 0; background: var(--text); clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%); }
 .dial input::-moz-range-thumb { width: 16px; height: 34px; border: 0; border-radius: 0; background: var(--text); clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%); }
+/* Which way is which, under the ends of the ramp. */
+.dial.spin .track { margin-bottom: 2px; }
+.ends { position: absolute; right: 0; bottom: 0; left: 0; display: flex; justify-content: space-between; color: var(--soft); font-size: 13px; line-height: 1; pointer-events: none; }
+.ends .on { color: var(--target); }
 .dials .effect { color: var(--soft); font-size: 15px; line-height: 1.1; min-height: 33px; }
 
 /* Whose ball it is, while the point runs. */

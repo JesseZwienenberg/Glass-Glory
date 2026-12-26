@@ -5,6 +5,8 @@
 import * as THREE from 'three';
 import { GRID_X, GRID_Y, type Field } from '../match/read.ts';
 import { ballOn, type Path } from '../match/film.ts';
+import { SERVICE_LINE } from '../sim/court.ts';
+import { FENCE_ROWS } from '../sim/preview.ts';
 import { Ribbon } from './fx.ts';
 
 export interface Layers {
@@ -12,6 +14,8 @@ export interface Layers {
   ellipse: { x: number; y: number; long: number; short: number; angle: number } | null;
   /** Where the ball has to land: the far half, or a service box. */
   box: { x0: number; x1: number; y0: number; y1: number };
+  /** For a serve: how far from the middle it may land before it bounces on into the side fence, see `fenceEdge`. */
+  fence?: number[] | null;
   /** Which half is explained: theirs while I aim, ours while I choose where to stand. */
   focus: 'aim' | 'stand';
   /** Light on the open floor of each half. */
@@ -103,12 +107,12 @@ export class Overlay {
       ...base,
       uniforms: {
         ...common(this.farGlow), c: { value: new THREE.Vector2() }, r: { value: new THREE.Vector2(1, 1) }, spin: { value: 0 }, foes: { value: 0 },
-        box: { value: new THREE.Vector4(-5, -10, 5, 0) }, serve: { value: 0 },
+        box: { value: new THREE.Vector4(-5, -10, 5, 0) }, serve: { value: 0 }, fence: { value: new Array<number>(FENCE_ROWS).fill(5) },
         col: color(COLORS.target), ink: color(COLORS.ink), bad: color(COLORS.out, 1.3), free: color(COLORS.open, 1.1),
       },
       fragmentShader: /* glsl */ `
         ${COMMON}
-        uniform vec2 c, r; uniform vec4 box; uniform float spin, foes, serve; uniform vec3 col, ink, bad, free;
+        uniform vec2 c, r; uniform vec4 box; uniform float spin, foes, serve, fence[${FENCE_ROWS}]; uniform vec3 col, ink, bad, free;
         void main() {
           vec4 o = vec4(0.0);
           float onCourt = step(abs(vP.x), 5.0) * step(-10.0, vP.y);
@@ -132,6 +136,11 @@ export class Overlay {
           float cross = max(step(q.x, line * 0.4) * step(q.y, 0.24), step(q.y, line * 0.4) * step(q.x, 0.24));
           // The part of the spread that is out: red stripes, so it also reads without colour.
           float good = step(box.x, vP.x) * step(vP.x, box.z) * step(box.y, vP.y) * step(vP.y, box.w);
+          if (serve > 0.0) {
+            float row = clamp(-vP.y / ${SERVICE_LINE.toFixed(2)}, 0.0, 1.0) * ${(FENCE_ROWS - 1).toFixed(1)};
+            int i = int(min(row, ${(FENCE_ROWS - 2).toFixed(1)}));
+            good *= step(abs(vP.x), mix(fence[i], fence[i + 1], row - float(i)));
+          }
           over(o, ink, halo * 0.75);
           over(o, col, body * ${FILL} * (0.8 - 0.4 * k) * good);
           over(o, bad, body * (1.0 - good) * (0.35 + 0.6 * stripes(vP.x + vP.y, 0.28, 0.5)));
@@ -270,6 +279,7 @@ export class Overlay {
       this.far.uniforms.show!.value = shot * (0.93 + 0.07 * pulse);
       const whole = l.box.y1 > 9;
       this.far.uniforms.serve!.value = whole ? 0 : 1;
+      if (l.fence) this.far.uniforms.fence!.value = l.fence;
       (this.far.uniforms.box!.value as THREE.Vector4).set(l.box.x0, -l.box.y1, l.box.x1, -l.box.y0);
     }
     const p = l.path;

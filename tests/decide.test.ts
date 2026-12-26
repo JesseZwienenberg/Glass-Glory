@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'vitest';
 import { Kind } from '../src/sim/contact.ts';
-import { legalShots } from '../src/sim/shots.ts';
+import { SPINS, legalShots } from '../src/sim/shots.ts';
 import { previewShot } from '../src/sim/preview.ts';
-import { chancesOf, clampSpot, clampTarget, plainChoice, plainTarget, shotsAt, wayFor, waysOf, withSpot } from '../src/match/options.ts';
+import { chancesOf, clampSpot, clampTarget, plainChoice, plainTarget, shotsAt, usualSpin, wayFor, waysOf, withSpot } from '../src/match/options.ts';
 import { bodiesAfter, perfectFlight } from '../src/sim/preview.ts';
 import { decide } from '../src/sim/policy.ts';
 import { sideOf } from '../src/sim/context.ts';
@@ -10,7 +10,7 @@ import { Rally, newChoice, type Choice } from '../src/sim/rally.ts';
 import { Contact, KINDS, findContacts } from '../src/sim/contact.ts';
 import { GRID_X, GRID_Y, SHARP, blurOf, coverage, dangerOf, foresee, gridDepth, gridX, lightOf, newField, newLight, openOptions, remark, startChoice, takenBy, theirReach } from '../src/match/read.ts';
 import { QUICK_REVIEW, accuracy, compare, judge, labelFor, luckOf, mySteps } from '../src/match/review.ts';
-import { explain } from '../src/match/explain.ts';
+import { explain, spinName, spinSays } from '../src/match/explain.ts';
 import { asSeen } from '../src/match/review.ts';
 import { rewind, type Session } from '../src/match/session.ts';
 import { newestVersion, upgrade } from '../src/app/migrate.ts';
@@ -65,6 +65,21 @@ describe('the decision screen', () => {
     expect(sum / n).toBeGreaterThan(0.75);
     expect(other).toBeGreaterThan(0);
     expect(warned).toBeLessThanOrEqual(0.02 * n);
+  });
+
+  test('puts slice ready off our own glass, and topspin before it', () => {
+    const seen = { glass: 0, before: 0 };
+    for (const { r } of moments(match)) {
+      const c = startChoice(r);
+      const ball = r.contacts[c.contact]!;
+      if (SPINS[c.shot].kind !== 'both' || c.shot === 'boast') continue;
+      const off = ball.walls > 0;
+      expect(Math.sign(c.spin!)).toBe(off ? -1 : 1);
+      expect(spinName(c)).toBe(off ? 'Slice' : 'Topspin');
+      expect(spinSays(c, usualSpin(c.shot, ball), 10)).toMatch(off ? /usual slice/ : /usual topspin/);
+      seen[off ? 'glass' : 'before']++;
+    }
+    expect(Math.min(seen.glass, seen.before)).toBeGreaterThan(5);
   });
 
   test('keeps the target and me on court, wherever a finger goes', () => {

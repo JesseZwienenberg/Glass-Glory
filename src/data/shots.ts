@@ -44,13 +44,15 @@ export const SPIN_TEXT: Record<SpinDial['kind'], { less: string; usual: string; 
   },
   // From usual towards flat and slice, and from usual towards more topspin.
   both: {
-    less: 'Slice: lower and slower after the bounce.', usual: 'Your usual spin.',
+    less: 'Slice: lower and slower after the bounce.', usual: 'Your usual topspin.',
     more: 'More topspin: dips in and jumps up, less control.', all: 'All your topspin: jumps up high, hard to control.',
   },
 };
 /** Exceptions: no spin at all, and all of the slice on a dial that has both. */
 export const SPIN_FLAT = 'Flat: no tricks, and the most control.';
 export const SPIN_CUT = 'All your slice: stays low and slow, hard to control.';
+/** Topspin on a ball that most people slice. */
+export const SPIN_UP = 'Topspin: dips in, and comes up higher after the bounce.';
 /** With a hard ball coming in, that is what counts. */
 export const SPIN_FAST = 'This ball comes in fast: more spin costs a lot of control.';
 

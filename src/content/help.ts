@@ -57,7 +57,7 @@ export const HELP: Record<Topic, Help> = {
     title: 'How it works',
     entries: [
       { part: 'court', name: 'Yellow ring', sign: 'ring', text: 'Nine out of ten balls land inside. It grows with power, a hard ball or tired legs.' },
-      { part: 'court', name: 'Red stripes', sign: 'out', text: 'The part of the ring that is out. The label says how often you keep it in.' },
+      { part: 'court', name: 'Red stripes', sign: 'out', text: 'The part of the ring that is out. For a serve also where it bounces on into the side fence. The label says how often it is in, and how often it hits net or fence.' },
       { part: 'court', needs: 'danger', name: 'Easy volley, easy overhead', sign: 'cut', text: 'There they get your ball out of the air, at ease. Try another spot or another shot until it is gone.' },
       { part: 'buttons', needs: 'coach', name: 'Your signatures', text: 'Under the shots you read which ones matter for this ball: green helps, red is the price.' },
       { part: 'court', name: 'White line', sign: 'come', text: 'The ball on its way to you. The small yellow circle is where you hit it.' },

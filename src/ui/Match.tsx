@@ -5,7 +5,7 @@ import { SHOT_SPECS, SPINS } from '../sim/shots.ts';
 import { LATER_TEXT, POWER_TEXT, SHOT_TEXT } from '../data/shots.ts';
 import { spinName, spinSays } from '../match/explain.ts';
 import type { Rise } from '../match/film.ts';
-import { describeContact, powerOf, shotsAt } from '../match/options.ts';
+import { describeContact, powerOf, shotsAt, usualSpin } from '../match/options.ts';
 import type { Decision, Hint, Play } from '../app/play.ts';
 import { change } from '../app/settings.ts';
 import { endRetry, goHome, host, play, retry, settingsOpen, theDirector } from '../app/state.ts';
@@ -201,7 +201,7 @@ function Panel({ p, d }: { p: Play; d: Decision }) {
         {d.advice ? <p class="advice">“{p.caption.value}”</p>
           : hint ? <Lesson hint={hint} />
             : d.foresee ? <p class={`info ${d.foresee}`}>{d.foresee === 'expected' ? 'They expect it there: you play it a lot.' : 'They don\'t expect it there.'}</p>
-              : <p class="info">{serve ? 'Drag the target to where you want it.' : `${SHOT_TEXT[choice.shot].note}. ${describeContact(way.contact)}.`}</p>}
+              : <p class="info">{serve ? (d.fenced ? 'From the red part it bounces into the side fence, and that is a fault.' : 'Drag the target to where you want it.') : `${SHOT_TEXT[choice.shot].note}. ${describeContact(way.contact)}.`}</p>}
         <HelpButton topic="match" />
       </div>
       <div class="go">
@@ -223,9 +223,10 @@ function Dials({ p, d }: { p: Play; d: Decision }) {
   const [last, touch] = useState<'power' | 'spin'>('power');
   const lob = SHOT_SPECS[choice.shot].apex > 0;
   const power = POWER_TEXT.filter((t) => powerOf(choice) >= t.from).at(-1)!;
-  const incoming = d.ways.find((w) => w.kind === choice.contact)!.contact.speed;
-  const { kind, usual } = SPINS[choice.shot];
-  const says = { power: lob ? power.lob : power.drive, spin: spinSays(choice, incoming) };
+  const { contact } = d.ways.find((w) => w.kind === choice.contact)!;
+  const { kind } = SPINS[choice.shot];
+  const usual = usualSpin(choice.shot, contact);
+  const says = { power: lob ? power.lob : power.drive, spin: spinSays(choice, usual, contact.speed) };
   return (
     <div class="dials">
       <Dial
@@ -255,6 +256,7 @@ function Dial({ id, name, value, both, usual, amount, says, set }: { id: 'power'
       <span class="amount"><b>{name}</b><output>{amount}</output></span>
       <span class="track" style={{ '--lo': Math.min(middle, at(value)), '--hi': Math.max(middle, at(value)), '--usual': at(usual) }}>
         <i />
+        {middle > 0 && <span class="ends" aria-hidden="true"><small class={value < 0 ? 'on' : ''}>Slice</small><small class={value > 0 ? 'on' : ''}>Topspin</small></span>}
         <input
           type="range" min={both ? -100 : 0} max={100} step={5} value={Math.round(value * 100)} aria-label={id === 'power' ? 'Power' : 'Spin'} aria-valuetext={`${name}, ${amount}. ${says}`}
           onInput={(e) => set(Number(e.currentTarget.value) / 100)}

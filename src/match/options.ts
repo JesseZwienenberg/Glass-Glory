@@ -177,6 +177,10 @@ export const withPower = (c: Choice, power: number): Choice => ({ ...c, risk: ri
 
 /** How much spin, on the dial of this shot. A choice from before there was one has the usual spin. */
 export const spinOf = (c: Choice): number => c.spin ?? SPINS[c.shot].usual;
+/** Slice off our own glass, on the dial of spin. */
+const SLICED = -0.2;
+/** What most people do with this ball. Off our own glass it already turns the way slice does, so there a shot that is usually hit with topspin is sliced. */
+export const usualSpin = (shot: Shot, c: Contact): number => (SPINS[shot].kind === 'both' && SPINS[shot].usual > 0 && c.walls > 0 ? SLICED : SPINS[shot].usual);
 export const withSpin = (c: Choice, spin: number): Choice => ({ ...c, spin: clampSpin(c.shot, spin) });
 
 /**
@@ -198,7 +202,7 @@ export function plainChoice(r: Rally, contacts: readonly Contact[] = r.contacts)
   const contact = best!.kind;
   const shot = legalShots(best!, r.isReturn)[0]!.name;
   const [tx, ty] = plainTarget(r, contact, shot);
-  return withSpot(r, { contact, shot, risk: 'normal', power: 0, spin: SPINS[shot].usual, tx, ty, px: NaN, py: NaN });
+  return withSpot(r, { contact, shot, risk: 'normal', power: 0, spin: usualSpin(shot, best!), tx, ty, px: NaN, py: NaN });
 }
 
 /** Keeps a target inside what a shot can sensibly aim for. */

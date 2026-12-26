@@ -1,8 +1,8 @@
 import { standAt } from './contact.ts';
 import { sideOf } from './context.ts';
-import { facing, partnerOf, teamOf } from './court.ts';
+import { HALF_WIDTH, SERVICE_LINE, facing, partnerOf, teamOf } from './court.ts';
 import { timeToReach, type Body } from './movement.ts';
-import { BALL_RADIUS, End, Flight, free, freeFlight, losesPoint, simulate, type Launch, type Physics, type ServeBox } from './physics.ts';
+import { BALL_RADIUS, End, Ev, Flight, free, freeFlight, losesPoint, simulate, type Launch, type Physics, type ServeBox } from './physics.ts';
 import { advance, followDelay, readDelay, readiness, recoverDelay, strainOf, type Choice, type Rally } from './rally.ts';
 import { Rng } from './rng.ts';
 import { flightTime, newStroke, perturb, solveLaunch, spreadFactor, spreadOf, strokeOf, type Spread } from './shots.ts';
@@ -20,19 +20,26 @@ export interface ShotPreview {
   ellipse: { x: number; y: number; long: number; short: number; angle: number };
   /** Chance that the ball is good: over the net, bounced on their side before any wall. */
   chanceIn: number;
+  /** The part that goes wrong where the ellipse doesn't show it: in the net, or in the box and then into the side fence. */
+  net: number;
+  fence: number;
   /** Speed at the racket in m/s. */
   speed: number;
 }
 
-const DRAWS = 256;
+const BITS = 9;
+const DRAWS = 2 ** BITS;
 const draws = new Float64Array(DRAWS * 4);
 {
-  const rng = new Rng(20);
-  // Every draw comes with its mirror image, so the average error is exactly zero.
-  for (let i = 0; i < DRAWS * 4; i += 8)
-    for (let k = 0; k < 4; k++) {
-      draws[i + k] = rng.gauss();
-      draws[i + 4 + k] = -draws[i + k]!;
+  // Sobol's points fill four dimensions so evenly that 512 of them say as much as thousands of random tries.
+  const odd = [new Array<number>(BITS).fill(1), [1, 3, 5, 15, 17, 51, 85, 255, 257], [1, 3, 3, 9, 29, 23, 71, 197, 209], [1, 3, 1, 5, 31, 29, 81, 147, 433]];
+  const at = (i: number, k: number): number => (odd[k]!.reduce((x, m, b) => ((i >> b) & 1 ? x ^ (m << (BITS - 1 - b)) : x), 0) + 0.5) / DRAWS;
+  for (let i = 0; i < DRAWS; i++)
+    for (const k of [0, 2]) {
+      const far = Math.sqrt(-2 * Math.log(at(i, k)));
+      const angle = 2 * Math.PI * at(i, k + 1);
+      draws[4 * i + k] = far * Math.cos(angle);
+      draws[4 * i + k + 1] = far * Math.sin(angle);
     }
 }
 
@@ -91,6 +98,8 @@ export function previewShot(r: Rally, ch: Choice, out: Flight = new Flight()): S
   const serveBox = serveBoxOf(r, ch);
 
   let good = 0;
+  let net = 0;
+  let fence = 0;
   let counted = 0;
   for (let i = 0; i < DRAWS; i++) {
     Object.assign(varied, nominal);
@@ -100,6 +109,8 @@ export function previewShot(r: Rally, ch: Choice, out: Flight = new Flight()): S
     if (trial.end === End.Let) continue;
     counted++;
     if (!losesPoint(trial.end)) good++;
+    else if (trial.end === End.Net) net++;
+    else if (trial.events > 1 && trial.evKind[trial.events - 1] === Ev.Mesh && trial.bounced) fence++;
   }
 
   // The ellipse: how far one standard deviation of each error moves the landing point.
@@ -140,8 +151,40 @@ export function previewShot(r: Rally, ch: Choice, out: Flight = new Flight()): S
     time: out.bounced ? out.bounceT : time,
     ellipse,
     chanceIn: counted ? good / counted : 0,
+    net: counted ? net / counted : 0,
+    fence: counted ? fence / counted : 0,
     speed: Math.hypot(nominal.vx, nominal.vy, nominal.vz),
   };
+}
+
+/** Rows of the service box, from the net to its line, for which `fenceEdge` has an answer. */
+export const FENCE_ROWS = 8;
+
+/**
+ * How far from the middle a serve like this may land, in metres, for every row of the box: any further and it
+ * bounces on into the side fence, which is a fault.
+ */
+export function fenceEdge(r: Rally, ch: Choice): number[] {
+  const box = serveBoxOf(r, ch)!;
+  const team = teamOf(r.hitter);
+  const hits = (across: number, depth: number): boolean => {
+    plan(r, { ...ch, tx: across * box.side, ty: depth * facing(team) }, nominal);
+    rng.reseed(0);
+    simulate(trial, r.ctx.physics, team, nominal, rng, box);
+    return trial.bounced && trial.end === End.Fault && trial.evKind[trial.events - 1] === Ev.Mesh;
+  };
+  return Array.from({ length: FENCE_ROWS }, (_, i) => {
+    const depth = Math.max(1, (i / (FENCE_ROWS - 1)) * (SERVICE_LINE - 0.05));
+    let lo = 0;
+    let hi = HALF_WIDTH - 0.05;
+    if (!hits(hi, depth)) return HALF_WIDTH;
+    while (hi - lo > 0.05) {
+      const half = (lo + hi) / 2;
+      if (hits(half, depth)) hi = half;
+      else lo = half;
+    }
+    return hi;
+  });
 }
 
 /**
