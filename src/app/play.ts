@@ -15,7 +15,7 @@ import { SHOT_TEXT, TRAIT_TEXT } from '../data/shots.ts';
 import { place, rather, riseOf, trace, type Film, type Rise } from '../match/film.ts';
 import { coachLine, describe } from '../match/explain.ts';
 import { asPlayedNow, chancesOf, clampSpot, clampTarget, lastSteps, linesFor, plainChoice, plainTarget, powerOf, spinOf, wayFor, waysOf, whenOf, withPower, withSpin, type Chance, type Place, type Spot as Stand, type Way, type When } from '../match/options.ts';
-import { SHARP, blurFor, dangerOf, lightOf, newField, newLight, remark, standing, takenBy, theirReach, traitsOf, type Take } from '../match/read.ts';
+import { SHARP, blurFor, dangerOf, lightOf, newField, newLight, remark, standing, startChoice, takenBy, theirReach, traitsOf, type Take } from '../match/read.ts';
 import { ELSEWHERE, FIRST, STANDS_OUT, TITLES, lessonFor, type Extra, type Lesson as Teaching, type Spot, type Stop } from '../match/lessons.ts';
 import { signsAtWork, type AtWork } from '../match/signs.ts';
 import { windOf, type Wind } from '../match/wind.ts';
@@ -462,7 +462,7 @@ export class Play {
     const { incoming, freeze } = this.arriving(contact.kind);
     this.director.layers({
       ellipse: null, box: { x0: -5, x1: 5, y0: 0, y1: 10 }, focus: 'aim', ours: null, foes: null, from: AWAY, me: AWAY, goal: AWAY,
-      path: null, landed: 0, incoming, come: [freeze, contact.t], contact, danger: null,
+      path: null, landed: 0, incoming, come: [freeze, contact.t], contact, whole: true, danger: null,
     });
     this.director.setTags(this.playerTags());
   }
@@ -500,7 +500,9 @@ export class Play {
     const mine = better && ways.some((w) => w.kind === better.contact) ? asPlayedNow(better) : null;
     this.movedTarget = mine !== null;
     // Where I go afterwards is up to me when the ball is on its way.
-    const choice = { ...(mine ?? plainChoice(r, ways.map((w) => w.contact))), px: NaN, py: NaN };
+    // Somebody new has to see once what an easy ball for them looks like: that lesson needs one.
+    const start = this.guided && !settings.value.seen.includes('danger') ? plainChoice : startChoice;
+    const choice = { ...(mine ?? start(r, ways.map((w) => w.contact))), px: NaN, py: NaN };
     batch(() => {
       this.timing.value = null;
       this.power.value = powerOf(choice);

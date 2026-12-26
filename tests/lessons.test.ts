@@ -4,6 +4,7 @@ import { newCareer } from '../src/career/create.ts';
 import { careerTrial, finishTrial, trialMate } from '../src/career/trial.ts';
 import { ELSEWHERE, LESSONS, lessonFor } from '../src/match/lessons.ts';
 import { plainChoice, waysOf } from '../src/match/options.ts';
+import { startChoice } from '../src/match/read.ts';
 import { Session, newSave } from '../src/match/session.ts';
 import { renew } from '../src/save/file.ts';
 import { SHOT_SPECS } from '../src/sim/shots.ts';
@@ -12,7 +13,7 @@ import type { Shot, Side, Style } from '../src/sim/types.ts';
 const styles: Style[] = ['counterpuncher', 'wall', 'netHunter', 'lobber', 'bomber', 'magician', 'exTennis', 'allRounder'];
 const career = (seed: number) => newCareer(seed, { name: 'Robin', side: (seed % 2 ? 'left' : 'right') as Side, style: styles[seed % 8]! });
 
-/** Plays the trial with what the screen starts with, and notes at which decision every lesson came. */
+/** Plays the trial with what the screen starts with (somebody new gets a ball that is too easy for them, until they have been told), and notes at which decision every lesson came. */
 function evening(seed: number): { s: Session; told: string[] } {
   const { made, seat } = careerTrial(career(seed));
   const s = new Session(newSave(made.setup, seat, made.state));
@@ -27,7 +28,7 @@ function evening(seed: number): { s: Session; told: string[] } {
         continue;
       }
       const rally = s.rally!;
-      const choice = plainChoice(rally);
+      const choice = (told.includes('danger') ? startChoice : plainChoice)(rally);
       const l = lessonFor({ rally, ways: waysOf(rally), choice, quiz: false }, told);
       if (l) told.push(l.id);
       s.play(choice, null);

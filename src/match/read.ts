@@ -8,13 +8,13 @@ import { HALF_LENGTH, HALF_WIDTH, facing, partnerOf, teamOf, type Team } from '.
 import type { Body } from '../sim/movement.ts';
 import { Flight, simulate, type Launch } from '../sim/physics.ts';
 import { attributeLevel } from '../sim/players.ts';
-import { bodiesAfter, perfectFlight, surpriseOf } from '../sim/preview.ts';
+import { bodiesAfter, perfectFlight, previewShot, surpriseOf } from '../sim/preview.ts';
 import { advance, readDelay, type Choice, type Rally } from '../sim/rally.ts';
 import { Rng } from '../sim/rng.ts';
 import { aimed } from '../sim/rollout.ts';
-import { SPINS, allIdeasFor, flightTime, gauge, legalShots, solveLaunch, strokeOf } from '../sim/shots.ts';
+import { SHOT_SPECS, SPINS, allIdeasFor, flightTime, gauge, legalShots, solveLaunch, strokeOf } from '../sim/shots.ts';
 import { ATTRIBUTES, type Attribute } from '../sim/types.ts';
-import { mateSpot } from './options.ts';
+import { mateSpot, plainChoice, plainTarget, withSpot } from './options.ts';
 
 /** Grid over one half of the court, for the zones that are drawn on it. */
 export const GRID_X = 28;
@@ -129,6 +129,35 @@ export function dangerOf(t: Take | null): string {
   if (!t || t.comfort < EASY) return '';
   if (t.contact.kind === Kind.Overhead) return 'Easy overhead';
   return t.contact.kind === Kind.Volley && t.contact.z > 1 ? 'Easy volley' : '';
+}
+
+/** How often a shot has to land in before the game puts it ready. */
+const FAIRLY_SURE = 0.7;
+
+/**
+ * What the screen starts with, so that one tap is always a sensible way to go on: the plain choice,
+ * unless they would get that one out of the air at ease. Then it is the first ball that they don't,
+ * at another usual target or with another shot. Never silly and seldom the best: that part is mine.
+ */
+export function startChoice(r: Rally, contacts: readonly Contact[] = r.contacts): Choice {
+  const plain = plainChoice(r, contacts);
+  if (plain.shot === 'serve') return plain;
+  const c = r.contacts[plain.contact]!;
+  const dir = facing(teamOf(r.hitter));
+  let safest: Choice | null = null;
+  let most = 0;
+  for (const { name: shot } of legalShots(c, r.isReturn)) {
+    const first = plainTarget(r, c.kind, shot);
+    const others = SHOT_SPECS[shot].targets.map(([x, y]): [number, number] => [x * dir, y * dir]).filter(([x, y]) => x !== first[0] || y !== first[1]);
+    for (const [tx, ty] of [first, ...others]) {
+      const ch = withSpot(r, { ...plain, shot, spin: SPINS[shot].usual, tx, ty });
+      const { flight, chanceIn } = previewShot(r, ch);
+      if (chanceIn <= most || dangerOf(takenBy(r, ch, flight))) continue;
+      if (chanceIn >= FAIRLY_SURE) return ch;
+      [safest, most] = [ch, chanceIn];
+    }
+  }
+  return safest ?? plain;
 }
 
 /**

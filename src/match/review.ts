@@ -10,8 +10,8 @@ import { estimate, playOut } from '../sim/policy.ts';
 import { Rally, newChoice, type Choice } from '../sim/rally.ts';
 import { hash } from '../sim/rng.ts';
 import { LINES, listOptions, withLine } from '../sim/rollout.ts';
-import { plainChoice, powerOf, spinOf } from './options.ts';
-import { openOptions } from './read.ts';
+import { powerOf, spinOf } from './options.ts';
+import { openOptions, startChoice } from './read.ts';
 import { packChoice, rewind, unpackChoice, type PointLog } from './session.ts';
 
 export const LABELS = ['Brilliant', 'Best', 'Good', 'Inaccuracy', 'Mistake', 'Blunder'] as const;
@@ -222,7 +222,8 @@ export function judge(setup: MatchSetup, me: number, log: PointLog, key: number,
   const choice = unpackChoice(log.steps[step]!.choice);
   const bench = new Bench(r, hash(setup.seed, log.number, step));
   const mine = new Candidate(choice, estimate(r, choice));
-  const plainOne = Number.isNaN(choice.px) ? { ...plainChoice(r), px: NaN, py: NaN } : plainChoice(r);
+  const ready = startChoice(r);
+  const plainOne = Number.isNaN(choice.px) ? { ...ready, px: NaN, py: NaN } : ready;
   const plain = same(plainOne, choice) ? mine : new Candidate(plainOne, estimate(r, plainOne));
   const ranked = sift(bench, plan, plain === mine ? [mine] : [mine, plain]);
   const best = ranked[0]!;

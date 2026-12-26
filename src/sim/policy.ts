@@ -270,8 +270,6 @@ function tacticBonus(ctx: PointContext, team: 0 | 1, idea: Idea, tx: number, con
 }
 
 const { safe: SAFE, normal: NORMAL, bold: BOLD } = RISK_SPECS;
-/** The hardest swing that comes to mind. Full power is for whoever wants to take the risk. */
-const HARDEST = POWER_OF.bold;
 
 /** Limits a player to some shots or to one risk. Used by the bots that test for dominant habits. */
 export interface Habit {
@@ -396,9 +394,10 @@ export function decide(r: Rally, out: Choice, habit: Habit | null = null): Choic
     let own = topValue[i]!;
     let power = from!;
     let spin = usual!;
-    for (const step of [-0.5, 0.5]) {
+    for (const step of [-0.5, 0.5, 1]) {
       const p = from! + step;
-      if (p < -1 || p > HARDEST) continue;
+      // Full power only comes to mind when a hard swing already looked good.
+      if (p < -1 || (step === 1 && power <= from!)) continue;
       const v = weigh(p, spin);
       if (v <= own) continue;
       own = v;

@@ -100,23 +100,23 @@ describe('spread', () => {
 describe('power', () => {
   test('the presets are points on the dial, and a choice without power uses its preset', () => {
     for (const risk of RISKS) {
-      expect(swingOf({ risk })).toEqual(RISK_SPECS[risk]);
-      expect(swingOf({ risk: 'normal', power: POWER_OF[risk] })).toEqual(RISK_SPECS[risk]);
+      expect(swingOf({ shot: 'ground', risk })).toEqual(RISK_SPECS[risk]);
+      expect(swingOf({ shot: 'ground', risk: 'normal', power: POWER_OF[risk] })).toEqual(RISK_SPECS[risk]);
       expect(riskAt(POWER_OF[risk])).toBe(risk);
     }
   });
 
   test('runs smoothly from soft to full and stops at the ends', () => {
-    let last = swingOf({ risk: 'normal', power: -1 });
+    let last = swingOf({ shot: 'ground', risk: 'normal', power: -1 });
     for (let p = -0.95; p <= 1.001; p += 0.05) {
-      const s = swingOf({ risk: 'normal', power: p });
+      const s = swingOf({ shot: 'ground', risk: 'normal', power: p });
       expect(s.pace).toBeGreaterThan(last.pace);
       expect(s.pace - last.pace).toBeLessThan(0.03);
       expect(s.spread).toBeGreaterThan(last.spread);
       expect(s.margin).toBeLessThan(last.margin);
       last = s;
     }
-    expect(swingOf({ risk: 'normal', power: 7 })).toEqual(swingOf({ risk: 'normal', power: 1 }));
+    expect(swingOf({ shot: 'ground', risk: 'normal', power: 7 })).toEqual(swingOf({ shot: 'ground', risk: 'normal', power: 1 }));
   });
 });
 

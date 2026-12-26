@@ -9,8 +9,8 @@
  */
 import { writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { clampTarget, plainChoice, withSpot } from '../src/match/options.ts';
-import { blurOf, lightOf, newField, newLight, theirReach } from '../src/match/read.ts';
+import { clampTarget, withSpot } from '../src/match/options.ts';
+import { blurOf, lightOf, newField, newLight, startChoice, theirReach } from '../src/match/read.ts';
 import { botChoice, type Bot } from '../src/sim/bots.ts';
 import { matchChance } from '../src/sim/markov.ts';
 import { Match, autoMatch, type MatchSetup } from '../src/sim/match.ts';
@@ -133,9 +133,9 @@ function run(job: Job): Tally {
   return t;
 }
 
-/** The easiest ball and the plain shot, aimed at the biggest patch of floor they hardly reach. */
+/** The easiest ball and the shot that is ready, aimed at the biggest patch of floor they hardly reach. */
 function toTheLight(r: Rally): Choice {
-  const plain = plainChoice(r);
+  const plain = startChoice(r);
   if (plain.shot === 'serve') return plain;
   const [a, b] = theirReach(r, plain, [newField(), newField()]);
   // As blurred as this player sees it on the screen.
@@ -155,7 +155,7 @@ function playMatch(setup: MatchSetup, bot: Hand, every: boolean, seat: number, t
     else {
       r = m.startPoint(plan);
       const ch = newChoice();
-      while (!r.over) r.play(r.hitter !== seat ? decide(r, ch) : bot === 'default' ? plainChoice(r) : bot === 'light' ? toTheLight(r) : botChoice(bot, r));
+      while (!r.over) r.play(r.hitter !== seat ? decide(r, ch) : bot === 'default' ? startChoice(r) : bot === 'light' ? toTheLight(r) : botChoice(bot, r));
       m.finishPoint();
     }
     const won = r.winner === 0 ? 1 : 0;

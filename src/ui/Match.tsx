@@ -43,6 +43,10 @@ function Court({ p }: { p: Play }) {
   const wind = p.wind.value;
   const deciding = phase === 'when' || phase === 'shot' || phase === 'move';
   const view = p.view();
+  // The two low views are for aiming. Where I stand and where I take the ball can be behind them.
+  const low = (v: View): boolean => v === 'eyes' || v === 'head';
+  const aside = phase !== 'shot';
+  const from = aside && low(view) ? 'behind' : view;
   const { me, names } = p.names;
   useBack(p.quiz ? goPuzzles : retry.value ? endRetry : undefined, LAYER.page);
 
@@ -97,9 +101,8 @@ function Court({ p }: { p: Play }) {
             <div class="views" role="group" aria-label="Where you look from">
               {VIEWS.map((v) => {
                 const Icon = VIEW_ICONS[v];
-                // While I only choose where to stand, those two don't see the place.
-                if ((v === 'eyes' || v === 'head') && phase === 'move') return null;
-                return <button type="button" key={v} class="tool" aria-pressed={view === v} aria-label={VIEW_NAMES[v]} onClick={() => (v === view ? theDirector().straighten() : change({ view: v }))}><Icon /></button>;
+                if (aside && low(v)) return null;
+                return <button type="button" key={v} class="tool" aria-pressed={v === from} aria-label={VIEW_NAMES[v]} onClick={() => (v === from ? theDirector().straighten() : change({ view: v }))}><Icon /></button>;
               })}
             </div>
           )}
@@ -208,14 +211,14 @@ function Panel({ p, d }: { p: Play; d: Decision }) {
   const way = ways.find((w) => w.kind === choice.contact)!;
   const serve = choice.contact === Kind.Serve;
   const hint = p.hint.value;
-  // What I can play first, then what is out of the question. More than five stand in two rows.
+  // What I can play first, then the ball I can still let go, then what is out of the question. More than five stand in two rows.
   const { shots, blocked: no } = shotsAt(ways);
-  const columns = shots.length > 5 ? Math.ceil(shots.length / 2) : 5;
-  const blocked = no.slice(0, Math.max(0, (shots.length > 5 ? 2 * columns : 5) - shots.length));
-  const cells = shots.length > 5 ? columns : shots.length + blocked.length;
+  const free = shots.length + (d.later ? 1 : 0);
+  const columns = free > 5 ? Math.ceil(free / 2) : 5;
+  const blocked = no.slice(0, Math.max(0, (free > 5 ? 2 * columns : 5) - free));
+  const cells = free > 5 ? columns : free + blocked.length;
   return (
     <div class="panel">
-      {d.later && <button type="button" class="later" onClick={() => p.letGo()}>{whenOf(way.contact) === 'air' ? 'Let it bounce' : 'Wait for the glass'} after all</button>}
       {!serve && (
         <div class="shots" style={{ '--cells': cells }} role="group" aria-label="Shot">
           {shots.map((s) => (
@@ -223,6 +226,7 @@ function Panel({ p, d }: { p: Play; d: Decision }) {
               <strong>{SHOT_TEXT[s].name}</strong>
             </button>
           ))}
+          {d.later && <button type="button" class="later" onClick={() => p.letGo()}>{whenOf(way.contact) === 'air' ? 'Let it bounce' : 'Wait for the glass'}</button>}
           {blocked.map((b) => (
             <div class="blocked" key={b.shot} aria-disabled="true">
               <strong>{SHOT_TEXT[b.shot].name}</strong>

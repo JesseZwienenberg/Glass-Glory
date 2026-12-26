@@ -13,7 +13,7 @@ export const SHOT_TEXT: Record<Shot, { name: string; note: string; verb: string 
   volley: { name: 'Volley', note: 'Out of the air, soft or firm', verb: 'volleyed' },
   block: { name: 'Block', note: 'Takes the pace off', verb: 'blocked' },
   bandeja: { name: 'Bandeja', note: 'Sliced, keeps the net', verb: 'hit a bandeja' },
-  vibora: { name: 'Víbora', note: 'Sidespin into the corner', verb: 'hit a víbora' },
+  vibora: { name: 'Víbora', note: 'Side spin, turns off the glass', verb: 'hit a víbora' },
   smash: { name: 'Smash', note: 'Flat, as hard as you can', verb: 'smashed' },
   kick: { name: 'Kick smash', note: 'Jumps for the side fence', verb: 'hit a kick smash' },
   drop: { name: 'Drop shot', note: 'Just over the net', verb: 'dropped it short' },
@@ -36,7 +36,7 @@ export const SPIN_TEXT: Record<SpinDial['kind'], { less: string; usual: string; 
   },
   side: {
     less: 'Little side spin: safer, and easier for them.', usual: 'Your usual side spin.',
-    more: 'More side spin: it breaks away, less control.', all: 'All your side spin: a mean ball, if you keep it in.',
+    more: 'More side spin: off the glass it turns to your racket side.', all: 'All your side spin: turns a lot off the glass, hard to control.',
   },
   topspin: {
     less: 'Flatter: faster, and it jumps less.', usual: 'Your usual topspin.',
@@ -45,7 +45,7 @@ export const SPIN_TEXT: Record<SpinDial['kind'], { less: string; usual: string; 
   // From usual towards flat and slice, and from usual towards more topspin.
   both: {
     less: 'Slice: lower and slower after the bounce.', usual: 'Your usual spin.',
-    more: 'More topspin: dips in and jumps up, less control.', all: 'All your topspin: hard to return, hard to control.',
+    more: 'More topspin: dips in and jumps up, less control.', all: 'All your topspin: jumps up high, hard to control.',
   },
 };
 /** Exceptions: no spin at all, and all of the slice on a dial that has both. */
