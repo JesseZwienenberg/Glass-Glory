@@ -202,12 +202,13 @@ function brightest(p: Position, r: Rally, c: Choice, fields: readonly [Field, Fi
 function lightIsEnough(p: Position, r: Rally, plain: Choice, answer: Try, seed: number, room: number): boolean {
   const spot = brightest(p, r, plain, [newField(), newField()]);
   if (!spot) return false;
-  const solves = ([dx, dy]: readonly [number, number]): boolean => {
+  const solves = ([dx, dy]: readonly [number, number], runs = 400, doubt = 0): boolean => {
     const [tx, ty] = clampTarget(r, plain.shot, spot.x + dx, spot.y + dy);
-    const { mean, se } = lead(answer, new Try(withSpot(r, withPower({ ...plain, tx, ty }, powerOf(plain)))).run(r, seed, 400));
-    return markOf(mean, se, room) === 'solved';
+    const { mean, se } = lead(answer, new Try(withSpot(r, withPower({ ...plain, tx, ty }, powerOf(plain)))).run(r, seed, runs));
+    return markOf(mean - doubt * se, se, room) === 'solved';
   };
-  return solves([0, 0]) || ([[0.5, 0], [-0.5, 0], [0, 0.5], [0, -0.5]] as const).filter(solves).length > 1;
+  // Exactly on the light it must not even be nearly right, or other luck on the phone calls it solved.
+  return solves([0, 0], 1000, 1.5) || ([[0.5, 0], [-0.5, 0], [0, 0.5], [0, -0.5]] as const).filter((d) => solves(d)).length > 1;
 }
 
 /** How many people get an invented crowd of puzzlers. */
