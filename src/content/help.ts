@@ -82,8 +82,8 @@ export const HELP: Record<Topic, Help> = {
       { part: 'buttons', needs: 'angle', name: 'A little from the side', text: 'Swipe left or right while time stands still to turn the camera. Tap the button of that view to look straight again.' },
       { part: 'buttons', needs: 'coach', name: 'Coach', text: 'The whistle asks for the best shot. Once in every match.' },
       { part: 'match', needs: 'steer', only: 'touch', name: 'Running', text: 'Put your thumb anywhere and push, or tap a place. Let go and you wait there for the next hit, but a ball that is yours you go and get.' },
-      { part: 'match', needs: 'sticks', only: 'sticks', name: 'Left joystick', text: 'Runs, and with a small push you walk. Leave it alone and you walk by yourself to where you belong, but slowly. Hold it in the middle to stand still.' },
-      { part: 'match', needs: 'sticks', only: 'sticks', name: 'Right joystick', text: 'Looks around, in every view. Let go and the camera follows the ball again. Your thumbs may come down anywhere: left half and right half.' },
+      { part: 'match', needs: 'sticks', only: 'sticks', name: 'Left joystick', text: 'Runs, and with a small push you walk. Leave it alone and you walk by yourself, and only hurry for your own ball. Hold it in the middle to stand still.' },
+      { part: 'match', needs: 'sticks', only: 'sticks', name: 'Right joystick', text: 'Looks around in every view, while you run on the same way. Let go and the camera follows the ball. Your thumbs may come down anywhere: left half and right half.' },
       ...(['steer', 'sticks'] as const).flatMap((needs): Entry[] => {
         const how = { part: 'match', needs, only: needs === 'steer' ? 'touch' : 'sticks' } as const;
         return [

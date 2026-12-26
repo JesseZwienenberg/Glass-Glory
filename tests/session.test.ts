@@ -305,34 +305,48 @@ describe('running along', () => {
     expect(by[1]).toBeGreaterThan(0);
   });
 
-  test('whoever leaves the stick alone walks to where they belong, and still gets to nearly every ball', () => {
-    let mine = 0;
-    let hit = 0;
-    let fastest = 0;
+  /** Plays matches with a stick that is pushed to the net while `pushes`, and else left alone. Says how often my ball was hit and how I went. */
+  const strolling = (pushes: (s: Session, t: number) => boolean): { mine: number; hit: number; walks: number; runs: number; rushed: number } => {
+    const n = { mine: 0, hit: 0, walks: 0, runs: 0, rushed: 0 };
     for (const seed of [1, 2, 3, 4, 5, 6]) {
       const helm = new Helm(0);
       let ball = NaN;
-      let last = { t: NaN, x: 0, y: 0 };
-      const s = whole(seed, 0, (x, t) => {
-        if (x.since !== ball && x.taker === 0) mine++;
+      whole(seed, 0, (x, t) => {
+        if (x.since !== ball && x.taker === 0) n.mine++;
         ball = x.since;
-        const here = place(x.film!, 0, t, spot);
-        // Once a ball flies nobody walks faster than that, apart from the lunge at the end.
-        if (t - x.since > 0.5 && t - last.t < 0.02) fastest = Math.max(fastest, Math.hypot(here.x - last.x, here.y - last.y) / (t - last.t));
-        last = { t, x: here.x, y: here.y };
-        return helm.stroll(t, x.since, here, () => x.place(t) ?? x.home);
+        if (pushes(x, t)) helm.set({ kind: 'push', x: 0, y: 1 });
+        else if (!helm.idle) helm.set({ kind: 'off' });
+        const way = helm.stroll(t, x.since, place(x.film!, 0, t, spot), () => x.way(t, WALK));
+        if (way && helm.idle) {
+          if (way[2] === WALK) n.walks++;
+          else if (x.taker === 0 || x.chaser(t) === 0) n.runs++;
+          else n.rushed++;
+        }
+        return way;
       }, () => true, (x) => {
-        hit += x.film!.strokes.filter((q) => q.hitter === 0 && q.contact.kind !== Kind.Serve).length;
+        n.hit += x.film!.strokes.filter((q) => q.hitter === 0 && q.contact.kind !== Kind.Serve).length;
         helm.begin();
-        last = { t: NaN, x: 0, y: 0 };
         const log = copy(x.save.open!);
         expect(rewind(x.save.setup, 0, log, log.steps.length).rally.winner).toBe(x.rally!.winner);
       });
-      expect(s.save.keys.flatMap((k) => k.steps.flatMap((x) => x.steer ?? [])).every((q) => q[3] === WALK || q[3] === undefined)).toBe(true);
     }
+    return n;
+  };
+
+  test('whoever leaves the stick alone walks to where they belong, and only hurries for a ball of their own', () => {
+    const { mine, hit, walks, runs, rushed } = strolling(() => false);
     expect(mine).toBeGreaterThan(40);
-    expect(hit / mine).toBeGreaterThan(0.85);
-    expect(fastest).toBeLessThan(WALK * 5.5);
+    expect(hit / mine).toBeGreaterThan(0.95);
+    expect(runs).toBeGreaterThan(0);
+    expect(walks).toBeGreaterThan(8 * runs);
+    expect(rushed).toBe(0);
+  });
+
+  test('whoever has run to the net and lets go still gets to their ball', () => {
+    const { mine, hit, runs } = strolling((s, t) => s.taker !== 0 || t - s.since < 0.25);
+    expect(mine).toBeGreaterThan(40);
+    expect(hit / mine).toBeGreaterThan(0.95);
+    expect(runs).toBeGreaterThan(5);
   });
 
   test('running to the ball of my partner lets me hit it, or leave it to them after all', () => {

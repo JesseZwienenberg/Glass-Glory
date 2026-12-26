@@ -53,6 +53,8 @@ const twice = (e: MouseEvent): boolean => e.isTrusted && made !== null && e.time
 
 let last: Tap | null = null;
 let echo = false;
+/** A slider moves as soon as it is touched, so there is no click to stop. */
+const slides = (e: Event): boolean => e.target instanceof HTMLInputElement && e.target.type === 'range';
 /** Whether the finger that came down last was the second half of a double tap on a button that has gone since. */
 export const echoed = (): boolean => echo;
 
@@ -61,6 +63,11 @@ export function guardTaps(): void {
   addEventListener('pointerdown', (e) => {
     echo = strayed(last, { at: e.timeStamp, x: e.clientX, y: e.clientY, on: e.target instanceof Element ? e.target.closest('button, a, label, input') ?? e.target : null });
   }, { capture: true });
+  for (const kind of ['touchstart', 'mousedown'] as const) {
+    addEventListener(kind, (e) => {
+      if (slides(e) && (echo || unseen(e.timeStamp, risen))) e.preventDefault();
+    }, { capture: true, passive: false });
+  }
   addEventListener('click', (e) => {
     // Keys and screen readers have no place on the screen, and choose what they press.
     if (e.detail === 0 || !(e.target instanceof Element)) return;

@@ -9,7 +9,7 @@ import { clampSpot } from './options.ts';
  */
 export type Steering = { kind: 'push'; x: number; y: number; pace?: number } | { kind: 'to'; x: number; y: number } | { kind: 'stay' | 'off' };
 
-/** The share of my speed at which I go my own way while nobody touches the stick: it gets to 97 of the 100 balls that a run gets to. */
+/** The share of my speed at which I go my own way while nobody touches the stick. My own ball may ask for more: see `Session.way`. */
 export const WALK = 0.55;
 
 /** Metres that a goal has to move, and seconds that have to go by, before it is worth telling. */
@@ -74,16 +74,17 @@ export class Helm {
   }
 
   /**
-   * With a stick on the screen: whoever doesn't touch it walks to `home`, which is asked for once for every ball and every time that the
-   * stick is let go.
+   * With a stick on the screen: whoever doesn't touch it goes their own way, which is asked for once for every ball and every time that
+   * the stick is let go. See `Session.way`.
    */
-  stroll(t: number, hit: number, me: Spot, home: () => readonly [number, number]): Way | null {
+  stroll(t: number, hit: number, me: Spot, own: () => Way): Way | null {
     if (!this.idle) return this.next(t, hit, me);
     if (this.told && hit === this.ball) return null;
     this.ball = hit;
-    const [x, y] = clampSpot(teamOf(this.seat), ...home());
-    this.told = { t, x, y, pace: WALK };
-    return [x, y, WALK];
+    const [wx, wy, pace] = own();
+    const [x, y] = clampSpot(teamOf(this.seat), wx, wy);
+    this.told = { t, x, y, pace };
+    return [x, y, pace];
   }
 
   /**

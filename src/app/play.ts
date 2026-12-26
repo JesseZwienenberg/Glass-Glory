@@ -13,10 +13,10 @@ import { shotLine } from '../content/help.ts';
 import { LATER_TEXT, SHOT_TEXT, TRAIT_TEXT } from '../data/shots.ts';
 import { place, riseOf, trace, type Film, type Rise } from '../match/film.ts';
 import { coachLine, describe } from '../match/explain.ts';
-import { Helm } from '../match/helm.ts';
+import { Helm, WALK } from '../match/helm.ts';
 import { asPlayedNow, clampTarget, plainChoice, plainTarget, powerOf, shotsAt, spinOf, usualSpin, wayFor, waysOf, withPower, withSpin, type Chance, type Way, type When } from '../match/options.ts';
 import { under } from '../match/overhead.ts';
-import { blurFor, dangerOf, lightOf, newField, newLight, remark, startChoice, takenBy, theirReach, traitsOf, type Take } from '../match/read.ts';
+import { blurFor, dangerOf, isSafe, lightOf, newField, newLight, remark, startChoice, takenBy, theirReach, traitsOf, type Take } from '../match/read.ts';
 import { ELSEWHERE, STANDS_OUT, STOPS, lessonFor, type Extra, type Lesson as Teaching, type Spot, type Stop } from '../match/lessons.ts';
 import { signsAtWork, type AtWork } from '../match/signs.ts';
 import { windOf, type Wind } from '../match/wind.ts';
@@ -158,6 +158,8 @@ export class Play {
   /** The answer to a puzzle has been given, so the rest may be skipped. */
   readonly given = signal(false);
   private movedTarget = false;
+  /** What the game put ready for this ball. */
+  private ready: Choice | null = null;
   /** Where my finger sends me. */
   private readonly helm: Helm;
   /** The ball in the air that we have looked at, by the film time of its hit. */
@@ -390,7 +392,7 @@ export class Play {
     const s = this.session;
     if (s.free && t >= s.since) {
       const here = place(s.film!, s.me, t, spot);
-      const to = this.twoSticks ? this.helm.stroll(t, s.since, here, () => s.place(t) ?? s.home)
+      const to = this.twoSticks ? this.helm.stroll(t, s.since, here, () => s.way(t, WALK))
         : this.helm.next(t, s.since, here, this.helm.wish?.kind === 'off' ? s.place(t) : null);
       if (to) {
         s.steer(t, ...to);
@@ -540,13 +542,14 @@ export class Play {
     // Somebody new has to see once what an easy ball for them looks like: that lesson needs one.
     const start = this.guided && !settings.value.seen.includes('danger') ? plainChoice : startChoice;
     const choice = { ...(mine ?? start(r, ways.map((w) => w.contact))), px: NaN, py: NaN };
+    this.ready = choice;
     this.hooks.changed();
     batch(() => {
       this.next.value = -1;
       this.director.marks = null;
       this.power.value = powerOf(choice);
       this.spin.value = spinOf(choice);
-      this.decision.value = { ways, picked: false, safe: this.quiz || mine || start !== startChoice ? null : choice.shot, later: [], mate: s.claimed ? this.names.names[s.mate]! : null, choice, chance: 0, fenced: false, speed: 0, height: 0, up: { at: 'bounce', z: 0 }, foresee: null, signs: [], advice: this.advice };
+      this.decision.value = { ways, picked: false, safe: this.quiz || mine || start !== startChoice || !isSafe(r, choice) ? null : choice.shot, later: [], mate: s.claimed ? this.names.names[s.mate]! : null, choice, chance: 0, fenced: false, speed: 0, height: 0, up: { at: 'bounce', z: 0 }, foresee: null, signs: [], advice: this.advice };
       this.phase.value = 'shot';
       this.telling = null;
       const lesson = this.practice && !this.quiz ? null : this.teach(ways, choice, rest.length > 0);
@@ -686,7 +689,7 @@ export class Play {
     const { ways, choice, picked } = d;
     batch(() => {
       if (!picked) this.decision.value = { ...d, picked: true };
-      this.pick(wayFor(ways, shot, choice.contact).kind, shot);
+      this.pick(shot === this.ready?.shot ? this.ready.contact : wayFor(ways, shot, choice.contact).kind, shot);
       // Whatever was being explained: now I want to know about this shot. Unless it waited for me to pick one.
       if (this.held) [this.hint.value, this.held] = [this.hint.peek() ?? this.held, null];
       else if (this.telling) this.hint.value = { title: SHOT_TEXT[shot].name, text: shotLine(shot) };
@@ -707,7 +710,10 @@ export class Play {
   private pick(contact: ContactKind, shot: Shot): void {
     const r = this.session.rally!;
     const { choice } = this.decision.peek()!;
-    const [tx, ty] = this.movedTarget ? clampTarget(r, shot, choice.tx, choice.ty) : plainTarget(r, contact, shot);
+    const { ready } = this;
+    // The shot that was ready comes with its own target: in the middle it may be a gift to them.
+    const [tx, ty] = this.movedTarget ? clampTarget(r, shot, choice.tx, choice.ty)
+      : ready?.shot === shot && ready.contact === contact ? [ready.tx, ready.ty] : plainTarget(r, contact, shot);
     // Every shot has its own dial, so this one starts where that shot usually is.
     const spin = shot === choice.shot ? spinOf(choice) : usualSpin(shot, r.contacts[contact]!);
     this.spin.value = spin;

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { Helm, WALK, wayOut } from '../src/match/helm.ts';
+import { Helm, WALK, type Way, wayOut } from '../src/match/helm.ts';
 
 const at = (x: number, y: number, vx = 0, vy = 0) => ({ x, y, vx, vy });
 
@@ -91,18 +91,18 @@ describe('my finger', () => {
   test('that leaves the stick alone lets me walk where I belong, once for every ball', () => {
     const helm = new Helm(0);
     let asked = 0;
-    const home = (): [number, number] => [++asked, -7];
-    expect(helm.stroll(1, 0.5, at(0, -5), home)).toEqual([1, -7, WALK]);
-    expect(helm.stroll(1.1, 0.5, at(0, -5), home)).toBeNull();
+    const own = (): Way => [++asked, -7, WALK];
+    expect(helm.stroll(1, 0.5, at(0, -5), own)).toEqual([1, -7, WALK]);
+    expect(helm.stroll(1.1, 0.5, at(0, -5), own)).toBeNull();
     helm.set({ kind: 'push', x: 0, y: 1 });
-    expect(helm.stroll(1.2, 0.5, at(0, -5), home)![2]).toBe(1);
+    expect(helm.stroll(1.2, 0.5, at(0, -5), own)![2]).toBe(1);
     helm.set({ kind: 'stay' });
-    expect(helm.stroll(1.3, 0.5, at(0, -4), home)).toEqual([0, -4, 1]);
+    expect(helm.stroll(1.3, 0.5, at(0, -4), own)).toEqual([0, -4, 1]);
     // Let go, and I walk on. A new ball is a new place.
     helm.set({ kind: 'off' });
-    expect(helm.stroll(1.4, 0.5, at(0, -4), home)).toEqual([2, -7, WALK]);
-    expect(helm.stroll(1.5, 0.5, at(0, -4), home)).toBeNull();
-    expect(helm.stroll(2, 1.9, at(0, -4), home)).toEqual([3, -7, WALK]);
+    expect(helm.stroll(1.4, 0.5, at(0, -4), own)).toEqual([2, -7, WALK]);
+    expect(helm.stroll(1.5, 0.5, at(0, -4), own)).toBeNull();
+    expect(helm.stroll(2, 1.9, at(0, -4), own)).toEqual([3, -7, WALK]);
     expect(asked).toBe(3);
   });
 });

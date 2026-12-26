@@ -11,6 +11,7 @@ import { Rally, newChoice, type Choice, type Reason } from '../sim/rally.ts';
 import { cloneScore, currentServer, type Score } from '../sim/score.ts';
 import type { Shot } from '../sim/types.ts';
 import { claim, expect, newFilm, place, shoot, shootAgain, steer, turn, wander, type Film, type Stroke } from './film.ts';
+import type { Way } from './helm.ts';
 import { chancesOf, clampSpot, usualLine, whenOf, worthWaiting, type Chance, type When } from './options.ts';
 
 /** Somebody steered me: when, in seconds after the hit, the place I went to from then on, and the share of my speed if I didn't run. */
@@ -105,6 +106,9 @@ const TEMPTING = 0.4;
 const NEAR = 1.7;
 /** Metres. Closer than this is the same place. */
 const SAME = 0.05;
+/** Going my own way I hurry when a stroll is too slow to take my ball at least `NEARLY` as well as when I ran: first at `BRISK` of my speed. */
+const BRISK = 0.75;
+const NEARLY = 0.85;
 
 const spot = { x: 0, y: 0, vx: 0, vy: 0 };
 
@@ -515,8 +519,8 @@ export class Session {
   }
 
   /** The moments to take the ball that are left, and worth stopping for. */
-  chances(): Chance[] {
-    const all = worthWaiting(chancesOf(this.rally!, this.gone));
+  chances(r: Rally = this.rally!): Chance[] {
+    const all = worthWaiting(chancesOf(r, this.gone));
     if (!this.easiest || all.length < 2) return all;
     return [all.reduce((a, b) => (b.best.comfort > a.best.comfort ? b : a))];
   }
@@ -536,6 +540,41 @@ export class Session {
   get home(): [number, number] {
     const { tx, ty } = this.film!.strokes.at(this.ahead ? -2 : -1)!.after[this.me]!;
     return [tx, ty];
+  }
+
+  /**
+   * Where I go by myself from film time `t`, and at which share of my speed: at `slow`, or as much faster as my own ball asks for.
+   * Whoever strolls past a ball that is theirs loses it, because their partner has already made room.
+   */
+  way(t: number, slow: number): Way {
+    const mine = this.place(t);
+    if (!mine) return [...this.home, slow];
+    if (this.chaser(t) === this.me) return [...mine, this.strolls(t, mine, slow) ? slow : 1];
+    const at = this.clock(t);
+    const best = this.meet(at, mine, 1);
+    return [...mine, [slow, BRISK].find((pace) => best > 0 && this.meet(at, mine, pace) >= best * NEARLY) ?? 1];
+  }
+
+  /** Whether a ball that nobody gets can be chased at this pace: strolling to one that asks for a run gives away that it is out. */
+  private strolls(t: number, [x, y]: readonly [number, number], pace: number): boolean {
+    const film = this.film!;
+    const from = { ...place(film, this.me, t, spot), delay: 0, tx: x, ty: y, since: 0, pace };
+    const b = bodyAt(from, film.legs[this.me]!, film.over!.at - t, spot);
+    return Math.hypot(b.x - x, b.y - y) < 0.5;
+  }
+
+  /** How well I can take my ball by the time that I get to it, if I go there from now on. */
+  private meet(from: number, [x, y]: readonly [number, number], pace: number): number {
+    const r = this.other.copyFrom(this.rally!);
+    for (let at = from; ; ) {
+      r.steer(this.me, at, x, y, pace);
+      if (r.over || r.hitter !== this.me) return 0;
+      const all = this.chances(r);
+      if (!all.length) return 0;
+      const stop = Math.max(SEE, all[0]!.from - LEAD);
+      if (stop <= at + BLINK) return Math.max(...all.map((c) => c.best.comfort));
+      at = stop;
+    }
   }
 
   private toTake(c: Chance): [number, number] {

@@ -160,6 +160,12 @@ export function startChoice(r: Rally, contacts: readonly Contact[] = r.contacts)
   return safest ?? plain;
 }
 
+/** Whether a shot lands in often enough and is no gift to them. */
+export function isSafe(r: Rally, ch: Choice): boolean {
+  const { flight, chanceIn } = previewShot(r, ch);
+  return chanceIn >= FAIRLY_SURE && !dangerOf(takenBy(r, ch, flight));
+}
+
 /**
  * Whether they are waiting for a ball on that side. They remember where I aim, so a side I choose
  * two times out of three is no news to them, and one I hardly ever choose is.
