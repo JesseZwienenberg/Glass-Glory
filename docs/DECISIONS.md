@@ -152,3 +152,5 @@ One line each: what was chosen, and why.
 - **Moving the weights is free, a job in the workshop is for good**: the first is a choice for tonight, the second a choice for your career.
 - **The rackets have invented names, and you can give them your own**: the code is public, and whoever wants to play with a real one can write it on the frame.
 - **The Mirror plays with your racket**: anything else would be an excuse.
+- **Unknown opponents are pictured a little above their rating** (`AT_HOME` in `src/team/scouting.ts`): captains put people on their own side and with a partner they like, which is worth 0.22 level in every year of a career. Without it, estimates were about 6 points too hopeful.
+- **The calibration ties have no absences**: who is away is luck, and the measurement is about choices.

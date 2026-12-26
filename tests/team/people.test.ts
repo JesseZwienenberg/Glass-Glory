@@ -8,8 +8,8 @@ import { Estimator, firstIdea, rangeFor } from '../../src/team/estimate.ts';
 import { matchOf, naiveLineUp } from '../../src/team/lineup.ts';
 import { opinionsOn } from '../../src/team/opinions.ts';
 import { answerOffer, betweenCompetitions, candidatesFor, picksFor, welcome } from '../../src/team/recruit.ts';
-import { learned, notesOn, pictured } from '../../src/team/scouting.ts';
-import { SQUAD_MAX, SQUAD_MIN, chemistryOf, shifted, trueLevel } from '../../src/team/squad.ts';
+import { AT_HOME, learned, notesOn, pictured } from '../../src/team/scouting.ts';
+import { POINTS_PER_LEVEL, SQUAD_MAX, SQUAD_MIN, chemistryOf, shifted, trueLevel } from '../../src/team/squad.ts';
 import { PERSONALITIES, type Squad } from '../../src/team/types.ts';
 import { dayOf, squad } from './helpers.ts';
 
@@ -73,7 +73,7 @@ describe('scouting', () => {
     expect(pictured(p, 0)).toMatchObject({ style: 'allRounder', leftHanded: false });
     // As strong as the rating says, without a hint that somebody is better than that.
     const secret = { ...shifted(p, 6), level: 4 };
-    expect(trueLevel(pictured(secret, 0))).toBeCloseTo(5, 5);
+    expect(trueLevel(pictured(secret, 0))).toBeCloseTo(5 - AT_HOME / POINTS_PER_LEVEL, 1);
     expect(pictured(secret, 0).level).toBe(5);
     expect(pictured(secret, 0).attributes).toEqual(pictured(p, 0).attributes);
     const full = pictured(p, 1);

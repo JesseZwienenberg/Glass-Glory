@@ -8,7 +8,7 @@ import type { Member, PairPlan, Side, SimPlayer, Squad } from './types.ts';
 
 export interface Comfort {
   what: 'side' | 'partner' | 'form' | 'mood';
-  /** Attribute points. One level is about 5 points, so these are small. */
+  /** Attribute points. One level is about 4 points, so these are small. */
   points: number;
   line: string;
 }

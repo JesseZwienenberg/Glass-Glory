@@ -31,13 +31,13 @@ export interface Estimate {
  * How far the real chance typically lies from the estimate when we know nothing about the two
  * opponents (one standard deviation). Measured by `tools/calibrate-team.ts`.
  */
-export const BLIND_SPOT = 0.14;
+export const BLIND_SPOT = 0.1;
 /**
  * Before the first simulation there is already something to go on: how strong the four look. This is
  * how far the share of points typically lies from what strength alone says, because of styles, sides
  * and tactics (one standard deviation). Measured by `tools/calibrate-team.ts`.
  */
-export const FIT = 0.02;
+export const FIT = 0.017;
 /** What that first idea is worth, counted in simulated points. */
 const HEAD_START = 0.25 / FIT ** 2;
 

@@ -61,9 +61,15 @@ function tie(seed: number): MatchDay {
   const make = (id: string): Squad => newSquad(id, id, ratings.map((rating, i) => makePlayer({ id: `${id}-${i}`, rating })));
   const us = make(`us${seed}`);
   const them = make(`them${seed}`);
+  // Halfway a career, pairs know each other a little better than in a new squad.
+  for (const s of [us, them]) {
+    for (const k of Object.keys(s.chemistry)) s.chemistry[k] = Math.min(1, s.chemistry[k]! + 0.1);
+    // Everybody is there: absence is luck, and this measures choices.
+    for (const m of s.members) m.availability = 1;
+  }
   const knowledge = Object.fromEntries(them.members.map((m) => [m.player.id, 0.7]));
   const day = createMatchDay({ seed, me: `us${seed}-2`, us, them, conditions: NORMAL_CONDITIONS, knowledge });
-  return { ...day, absent: [], requests: [] };
+  return { ...day, requests: [] };
 }
 
 const dayChance = ([a, b, c]: readonly number[]): number => a! * b! + a! * c! + b! * c! - 2 * a! * b! * c!;
@@ -284,9 +290,11 @@ const SECTIONS: Section[] = [
       const fit = Math.sqrt(Math.max(0, mean(gap.map((v) => v * v)) - 0.25 / (80 * 120)));
       // Without the part that comes from too few simulations.
       const off = r.map((x) => (x[20]! - x[0]!) ** 2 - (x[16]! - x[0]!) ** 2);
+      const hopeful = mean(r.map((x) => x[20]! - x[0]!));
       const blind = Math.sqrt(Math.max(0, mean(off)));
       return [
         ...RANGES.map((_, i) => at(i)),
+        { what: 'Too hopeful without scouting', target: 'less than 4 points', measured: `${pct(hopeful)} ± ${pct(error(r.map((x) => x[20]! - x[0]!)))}`, ok: Math.abs(hopeful) < 0.04 },
         { what: 'Points that strength alone cannot explain', target: `${pct(FIT)} ± 0.4`, measured: pct(fit, 2), ok: Math.abs(fit - FIT) <= 0.004 },
         { what: 'Surprise without scouting', target: `${pct(BLIND_SPOT, 0)} ± 3`, measured: pct(blind), ok: Math.abs(blind - BLIND_SPOT) <= 0.03 },
         { what: 'Chance from points against matches won', target: 'the same within 3 points', measured: `${pct(mean(r.map((x) => x[0]!)))} and ${pct(mean(r.map((x) => x[1]!)))}`, ok: Math.abs(mean(r.map((x) => x[0]! - x[1]!))) <= 0.03 },
