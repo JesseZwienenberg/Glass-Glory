@@ -179,12 +179,12 @@ export interface Skills {
 }
 
 /**
- * How much of a racket's power ends up in each shot. A smash uses all of it, a volley half. Shots
- * that are about placing the ball are played with the hand, not with the frame.
+ * How much of a racket's power ends up in each shot. In a volley there is no swing, so the racket does
+ * all the work; in a smash the arm does a part. Shots that are about placing the ball take nothing.
  */
 const SWING: Record<Shot, number> = {
-  smash: 1, kick: 1, bajada: 1, vibora: 0.8, serve: 0.8, ground: 0.7, return: 0.6, bandeja: 0.5, volley: 0.5,
-  block: 0, chiquita: 0, lob: 0, boast: 0, drop: 0,
+  volley: 1, block: 1, smash: 0.75, kick: 0.75, bajada: 0.75, vibora: 0.75, serve: 0.7, ground: 0.7, return: 0.7, bandeja: 0.5,
+  chiquita: 0, lob: 0, boast: 0, drop: 0,
 };
 
 export function skillsOf(a: Attributes, racket?: Racket): Skills {

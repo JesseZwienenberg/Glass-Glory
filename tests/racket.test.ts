@@ -1,7 +1,9 @@
 import { describe, expect, test } from 'vitest';
 import { Contact, Kind } from '../src/sim/contact.ts';
-import { autoMatch } from '../src/sim/match.ts';
+import { Match, autoMatch } from '../src/sim/match.ts';
+import { NORMAL_CONDITIONS } from '../src/sim/physics.ts';
 import { makePlayer } from '../src/sim/players.ts';
+import { racketOn } from '../src/sim/racket.ts';
 import { SHOT_SPECS, gauge, skillsOf } from '../src/sim/shots.ts';
 import type { Racket } from '../src/sim/types.ts';
 import { setupFor } from './helpers.ts';
@@ -22,12 +24,27 @@ describe('a racket', () => {
     expect(autoMatch(same).score).toEqual(autoMatch(setup).score);
   });
 
-  test('with power is felt in a smash, less in a volley, and not in a drop shot', () => {
+  test('with power is felt most in a volley, also in a smash, and not in a drop shot', () => {
     const gain = (shot: 'smash' | 'volley' | 'drop') => paceOf(racket({ power: 0.2 }))[SHOT_SPECS[shot].id]! / paceOf()[SHOT_SPECS[shot].id]!;
-    expect(gain('smash')).toBeCloseTo(1.2);
-    expect(gain('volley')).toBeCloseTo(1.1);
+    expect(gain('volley')).toBeCloseTo(1.2);
+    expect(gain('smash')).toBeCloseTo(1.15);
     expect(gain('drop')).toBe(1);
     expect(skillsOf(me.attributes, racket({ power: 0.2 })).spread).toEqual(skillsOf(me.attributes).spread);
+  });
+
+  test('loses its grip on a wet evening, and its sweet spot is worth most in wind and cold', () => {
+    const r = racket({ power: 0.2, control: 0.1, sweet: 0.1 });
+    const wet = racketOn(r, { ...NORMAL_CONDITIONS, indoor: false, damp: 0.8 });
+    expect(wet.power).toBe(r.power);
+    expect(wet.control).toBeLessThan(0.03);
+    expect(racketOn(r, NORMAL_CONDITIONS).control).toBeGreaterThan(r.control);
+    const rough = racketOn(r, { ...NORMAL_CONDITIONS, indoor: false, windX: 3, windY: -3, temperature: 4 });
+    expect(rough.sweet).toBeGreaterThan(1.5 * r.sweet);
+    // The match really counts with it.
+    const setup = setupFor(4);
+    const [ours, theirs] = setup.pairs;
+    const m = new Match({ ...setup, conditions: { ...NORMAL_CONDITIONS, damp: 0.8 }, pairs: [{ ...ours, players: [{ ...ours.players[0], racket: r }, ours.players[1]] }, theirs] });
+    expect(m.ctx.seats[0]!.player.racket).toEqual(wet);
   });
 
   test('with control makes every shot land closer, and less control makes it spray', () => {

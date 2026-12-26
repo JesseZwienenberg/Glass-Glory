@@ -24,7 +24,7 @@ const { us, them, result } = settleDay(day, lineUp, [mine, ...others]);    // po
 - `comfortOf(member, side, partner)`: why somebody plays a bit better or worse here, with the points.
 - `coverageOf(pair, 'net' | 'back')`: the court coverage map, from the legs and places the engine uses.
 - `notesOn(player, knowledge)`: strengths and weaknesses scouted so far. `learned` adds knowledge.
-- `new Estimator(day, lineUp, match)`: call `step()` as long as there is time and read `estimate`: a range, a label and notes on what may decide it. One step is one simulated match, so run it in a worker. It starts from how strong the four look and corrects that with every simulation, so the range is useful after about ten steps and close to its best after forty.
+- `new Estimator(day, lineUp, match)`: call `step()` as long as there is time and read `estimate`: a range, a label and notes on what may decide it. One step is one simulated match, so run it in a worker. It starts from how strong the four look and corrects that with every simulation, so the range is useful after about ten steps and close to its best after forty. `bring(racket)` changes what I play with and keeps the simulations.
 
 ## Team-mates' matches
 

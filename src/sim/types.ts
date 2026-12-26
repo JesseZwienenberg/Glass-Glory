@@ -47,13 +47,13 @@ export const TACTICS = ['balanced', 'netEarly', 'lobFirst', 'targetOne', 'playMi
 export type Tactic = (typeof TACTICS)[number];
 
 /**
- * What a racket does compared with an ordinary club racket. Every number is a share: 0.1 is ten
- * per cent more or less, 0 changes nothing.
+ * What a racket does compared with an ordinary club racket, on an average evening (`racketOn` in
+ * `racket.ts`). Every number is a share: 0.1 is ten per cent more or less, 0 changes nothing.
  */
 export interface Racket {
   /** Which one it is, for whoever draws it or lets it be heard. The engine does not look at it. */
   id: string;
-  /** Extra pace on a full swing. Soft shots take little of it. */
+  /** Extra pace: all of it in a volley, most of it in a smash, nothing in a soft shot. */
   power: number;
   /** Spread taken away from every shot. Negative is a racket that sprays. */
   control: number;

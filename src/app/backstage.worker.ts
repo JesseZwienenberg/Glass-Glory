@@ -2,12 +2,20 @@
 import { playOtherTies, type OtherTie } from '../career/day.ts';
 import { playOthers, playOut, type CupScore } from '../career/tournament.ts';
 import type { Career } from '../career/types.ts';
+import type { Racket } from '../sim/types.ts';
 import { Estimator, type Estimate } from '../team/estimate.ts';
 import type { LineUp, MatchDay } from '../team/types.ts';
 
 export type Errand = { id: number; kind: 'ties' | 'others' | 'playOut'; career: Career };
-/** Looks at these matches of the line-up, until the next question. `keys` tell them apart. */
-export type Question = { kind: 'estimate'; day: MatchDay; lineUp: LineUp; matches: number[]; keys: string[] };
+/** A match of the line-up. `tie` tells matches apart, `key` also tells my rackets apart. */
+interface Look {
+  match: number;
+  key: string;
+  tie: string;
+  racket: Racket | undefined;
+}
+/** Looks at these matches until the next question. */
+export type Question = { kind: 'estimate'; day: MatchDay; lineUp: LineUp; looks: Look[] };
 export type Done = { id: number; result: OtherTie[] | CupScore[] | Career };
 export type Guess = { key: string; estimate: Estimate };
 
@@ -17,16 +25,16 @@ const ENOUGH = 40;
 const KEPT = 30;
 
 const known = new Map<string, Estimator>();
-let current: string[] = [];
+let current: Look[] = [];
 let busy = false;
 
 function think(): void {
   busy = false;
   // The one we know least about goes first, so all three become useful together.
-  const next = current.map((key) => ({ key, e: known.get(key)! })).filter(({ e }) => e.matches < ENOUGH).sort((a, b) => a.e.matches - b.e.matches)[0];
+  const next = current.map((look) => ({ look, e: known.get(look.tie)! })).filter(({ e }) => e.matches < ENOUGH).sort((a, b) => a.e.matches - b.e.matches)[0];
   if (!next) return;
   next.e.step();
-  if (next.e.matches % 2 === 0) tell(next.key);
+  if (next.e.matches % 2 === 0) tell(next.look);
   go();
 }
 
@@ -37,18 +45,17 @@ function go(): void {
   setTimeout(think, 0);
 }
 
-const tell = (key: string): void => self.postMessage({ key, estimate: known.get(key)!.estimate } satisfies Guess);
+const tell = ({ key, tie }: Look): void => self.postMessage({ key, estimate: known.get(tie)!.estimate } satisfies Guess);
 
 function ask(q: Question): void {
-  current = q.keys;
-  q.matches.forEach((match, i) => {
-    const key = q.keys[i]!;
-    const e = known.get(key) ?? new Estimator(q.day, q.lineUp, match);
+  current = q.looks;
+  for (const look of q.looks) {
+    const e = known.get(look.tie) ?? new Estimator(q.day, q.lineUp, look.match);
     // Last used, last forgotten.
-    known.delete(key);
-    known.set(key, e);
-    tell(key);
-  });
+    known.delete(look.tie);
+    known.set(look.tie, e.bring(look.racket));
+    tell(look);
+  }
   for (const key of [...known.keys()].slice(0, Math.max(0, known.size - KEPT))) known.delete(key);
   go();
 }

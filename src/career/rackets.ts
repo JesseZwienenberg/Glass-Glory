@@ -5,11 +5,11 @@
  * already in what they can do.
  */
 import {
-  LOANER, MODELS, STEP, TRAITS, WEIGHT_SPECS, modelOf, type Model, type Shelf, type Steps, type Trait, type Weight,
+  LOANER, MODELS, POWER_FOR, STEP, TRAITS, WEIGHT_SPECS, modelOf, type Model, type Shelf, type Steps, type Trait, type Weight,
 } from '../data/rackets.ts';
 import type { Conditions } from '../sim/physics.ts';
-import type { Racket } from '../sim/types.ts';
-import { clamp } from '../team/squad.ts';
+import { tonight } from '../sim/racket.ts';
+import type { Racket, Style } from '../sim/types.ts';
 import { meIn, withMe } from './clubs.ts';
 import type { Bag, Career, CupResult, Owned } from './types.ts';
 
@@ -20,6 +20,9 @@ export const VOUCHERS = {
   cup: { quarter: 0, semi: 2, final: 4, won: 8 } satisfies Record<CupResult, number>,
   promoted: 6,
 } as const;
+
+/** Level from which a winner may take the prize home: it is as good as the second shelf. */
+export const PRIZE_LEVEL = 6;
 
 /** A better level opens a better shelf. Every job in the workshop costs more than the one before. */
 export const SHELVES: Record<Exclude<Shelf, 0>, { level: number; price: number; jobs: readonly number[] }> = {
@@ -108,19 +111,32 @@ export function personalise(c: Career, model: string, o: { name?: string; paint?
   });
 }
 
-/**
- * What power is worth on an evening like this, next to 1 for control and a sweet spot: a dead ball
- * takes the smash away, a lively one makes it. Follows the measurements in the balance report.
- */
-export const powerTonight = (o: Conditions): number =>
-  clamp(1 + 0.025 * (o.temperature - 19) - 0.6 * o.damp - 0.2 * (o.ballWear - 0.3), 0.15, 1.3);
+/** What the evening leaves of a racket. */
+export function stepsOn(steps: Steps, o: Conditions): Steps {
+  const e = tonight(o);
+  return { power: Math.round(steps.power * e.power), control: Math.round(steps.control * e.control), sweet: Math.round(steps.sweet * e.sweet) };
+}
 
-/** What the evening means for the choice of a racket. Null when it does not matter much. */
-export function racketNote(o: Conditions): string | null {
-  const power = powerTonight(o);
-  if (power < 0.6) return 'The ball is dead tonight. A power racket hardly helps.';
-  if (power > 1.15) return 'Lively balls tonight. Power pays.';
-  return !o.indoor && Math.hypot(o.windX, o.windY) >= 4 ? 'With this wind you want control, and a big sweet spot.' : null;
+/** Whether power suits somebody, for a racket that is about power. */
+export function powerNote(style: Style, steps: Steps): string | null {
+  if (steps.power < 5) return null;
+  if (POWER_FOR[style] >= 1.15) return 'You live from your smash, so power counts for more with you.';
+  return POWER_FOR[style] <= 0.85 ? 'You win your points with patience, so power counts for less with you.' : null;
+}
+
+/** What the evening means for the choice of a racket: one or two short sentences. */
+export function racketNote(o: Conditions): string {
+  const e = tonight(o);
+  const wind = !o.indoor && Math.hypot(o.windX, o.windY) >= 2.5;
+  // What helps comes first, then what does not.
+  const lines = [
+    e.power >= 1.15 ? 'Lively balls tonight: power pays.' : null,
+    e.sweet >= 1.15 ? `${wind ? 'The wind moves every ball' : o.damp >= 0.4 ? 'Wet balls skid' : 'Cold rackets are hard'}: a big sweet spot saves you.` : null,
+    e.control >= 1.1 && e.sweet <= 0.9 ? 'Dry and calm: control counts.' : null,
+    e.power <= 0.75 ? 'The ball is dead, so power counts for less.' : null,
+    e.control <= 0.75 ? 'A wet face does not grip, so control counts for little.' : null,
+  ].filter((l) => l !== null);
+  return lines.slice(0, 2).join(' ') || 'An evening like most others: play what suits you.';
 }
 
 export interface Offer {
@@ -133,12 +149,17 @@ export interface Offer {
 
 export const cupsWon = (c: Career): number => c.seasons.filter((s) => s.cup?.reached === 'won').length;
 
+const sentence = (parts: string[]): string | null => (parts.length ? parts.join(', ').replace(/^./, (x) => x.toUpperCase()) : null);
+
 /** What the club shop has that is not in the bag yet: first what can be had, the best last. */
 export function shopOf(c: Career): Offer[] {
   const has = vouchersOf(c);
   return MODELS.filter((m) => m.shelf > 0 && !ownedOf(c, m.id)).map((model) => {
     const { level, price } = SHELVES[model.shelf as Exclude<Shelf, 0>];
-    if (model.prize) return { model, price: 0, locked: cupsWon(c) > 0 ? null : 'Win a tournament', affordable: true };
+    if (model.prize) {
+      const wait = c.bestLevel <= PRIZE_LEVEL ? [] : [`from level ${PRIZE_LEVEL}`];
+      return { model, price: 0, locked: sentence([...(cupsWon(c) > 0 ? [] : ['win a tournament']), ...wait]), affordable: true };
+    }
     return { model, price, locked: c.bestLevel <= level ? null : `From level ${level}`, affordable: has >= price };
   }).sort((a, b) => Number(!!a.locked) - Number(!!b.locked) || a.model.shelf - b.model.shelf || Number(!!a.model.prize) - Number(!!b.model.prize));
 }

@@ -6,6 +6,7 @@ import type { Career } from '../career/types.ts';
 import type { Estimate } from '../team/estimate.ts';
 import { memberOf } from '../team/squad.ts';
 import type { LineUp, MatchDay } from '../team/types.ts';
+import type { Racket } from '../sim/types.ts';
 import type { Done, Errand, Guess, Question } from './backstage.worker.ts';
 
 const hire = (): Worker => new Worker(new URL('./backstage.worker.ts', import.meta.url), { type: 'module' });
@@ -64,15 +65,16 @@ let thinker: Worker | null = null;
 /** What we expect of each match, by key. Grows more certain while you look at it. */
 export const estimates = signal<Readonly<Record<string, Estimate>>>({});
 
-/** Two line-ups with the same pair in the same match have the same key, as long as I bring the same racket. */
-export const keyFor = (day: MatchDay, lineUp: LineUp, match: number): string => {
-  const { left, right } = lineUp[match]!;
-  const racket = [left, right].includes(day.me) ? memberOf(day.us, day.me).player.racket : undefined;
-  return [
-    day.seed, match, JSON.stringify(lineUp[match]), JSON.stringify(day.theirLineUp[match]), JSON.stringify(day.fatigue ?? null),
-    JSON.stringify(day.theirLineUp[match] && [day.theirLineUp[match]!.left, day.theirLineUp[match]!.right].map((id) => day.knowledge[id] ?? 0)), JSON.stringify(racket ?? null),
-  ].join('/');
-};
+/** Two line-ups with the same pair in the same match are the same match, whatever racket I bring. */
+const tieFor = (day: MatchDay, lineUp: LineUp, match: number): string =>
+  [day.seed, match, JSON.stringify(lineUp[match]), JSON.stringify(day.theirLineUp[match]), JSON.stringify(day.fatigue ?? null), JSON.stringify(day.theirLineUp[match] && [day.theirLineUp[match]!.left, day.theirLineUp[match]!.right].map((id) => day.knowledge[id] ?? 0))].join('/');
+
+const racketIn = (day: MatchDay, { left, right }: LineUp[number]): Racket | undefined =>
+  [left, right].includes(day.me) ? memberOf(day.us, day.me).player.racket : undefined;
+
+/** The estimate does depend on my racket. */
+export const keyFor = (day: MatchDay, lineUp: LineUp, match: number): string =>
+  `${tieFor(day, lineUp, match)}/${JSON.stringify(racketIn(day, lineUp[match]!) ?? null)}`;
 
 export function estimate(day: MatchDay, lineUp: LineUp, matches: number[]): void {
   if (!thinker) {
@@ -88,10 +90,11 @@ export function estimate(day: MatchDay, lineUp: LineUp, matches: number[]): void
   const keys = matches.map((m) => keyFor(day, lineUp, m));
   // What nobody looks at any more is forgotten, except for what was seen a moment ago.
   if (Object.keys(estimates.peek()).length > 60) estimates.value = Object.fromEntries(Object.entries(estimates.peek()).filter(([k]) => keys.includes(k)));
-  thinker.postMessage({ kind: 'estimate', day, lineUp, matches, keys } satisfies Question);
+  const looks = matches.map((match, i) => ({ match, key: keys[i]!, tie: tieFor(day, lineUp, match), racket: racketIn(day, lineUp[match]!) }));
+  thinker.postMessage({ kind: 'estimate', day, lineUp, looks } satisfies Question);
 }
 
 /** Nobody is looking at the line-up any more. */
 export const stopEstimating = (): void => {
-  thinker?.postMessage({ kind: 'estimate', matches: [], keys: [], day: null!, lineUp: null! } satisfies Question);
+  thinker?.postMessage({ kind: 'estimate', looks: [], day: null!, lineUp: null! } satisfies Question);
 };

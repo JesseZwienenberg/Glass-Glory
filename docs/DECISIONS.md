@@ -146,7 +146,10 @@ One line each: what was chosen, and why.
 - **Only you have a racket, and an ordinary one counts as none**: the others already play with what suits them, so the balance of the engine, the puzzles and running matches stay exactly as they were.
 - **A racket does three things: power, control and sweet spot**: each one can be seen on court. Extra spin was tried and won nothing, so it is left out.
 - **Every strong racket has a weak side**: one that is better at everything would leave nothing to choose before a match.
-- **Power depends on the evening**: that follows from the physics, not from a rule. The game says so in words before you choose, because nobody can guess it.
+- **The evening decides which racket is right**: for power that follows from the physics; for control and the sweet spot it is a small rule (a wet face slides, wind and cold punish a miss of the middle), because without it a wall, a lobber and a counterpuncher had one best racket for every match of their career. The game says so in words and in steps before you choose, because nobody can guess it.
+- **The prize racket waits for level 6**: most careers win a tournament in their first year (20 of 32 in the test), and then the first shelf had nothing left to offer.
+- **The weights move steps, they add none**: head, sides or grip, two steps to one thing and one away from the others, so they are a choice and not an upgrade.
+- **The chance above a match counts your racket at what it is worth**, not by playing the matches again with it: luck is bigger than the difference, so it often pointed at the wrong one.
 - **You get rackets with vouchers, and a level opens the shelf**: a good level alone would hand out everything, vouchers alone would let you buy the best racket in year two.
 - **Vouchers also for losing, and also for matches of long ago**: playing should always bring you closer to something, and nobody has to start again because rackets came later.
 - **Everybody starts with the loaner**: the first racket of your own, after about seven matches, should be felt.
