@@ -1,7 +1,7 @@
 import { HALF_LENGTH, HALF_WIDTH, facing, netHeight } from './court.ts';
 import { Kind, rushOf, type Contact } from './contact.ts';
 import { freeFlight, type Launch, type Physics } from './physics.ts';
-import { SHOTS, type Attribute, type Attributes, type Risk, type Shot, type SimPlayer } from './types.ts';
+import { SHOTS, type Attribute, type Attributes, type Racket, type Risk, type Shot, type SimPlayer } from './types.ts';
 
 const DEG = Math.PI / 180;
 
@@ -178,7 +178,16 @@ export interface Skills {
   read: Float64Array;
 }
 
-export function skillsOf(a: Attributes): Skills {
+/**
+ * How much of a racket's power ends up in each shot. A smash uses all of it, a volley half. Shots
+ * that are about placing the ball are played with the hand, not with the frame.
+ */
+const SWING: Record<Shot, number> = {
+  smash: 1, kick: 1, bajada: 1, vibora: 0.8, serve: 0.8, ground: 0.7, return: 0.6, bandeja: 0.5, volley: 0.5,
+  block: 0, chiquita: 0, lob: 0, boast: 0, drop: 0,
+};
+
+export function skillsOf(a: Attributes, racket?: Racket): Skills {
   const n = SHOTS.length;
   const out: Skills = {
     spread: new Float64Array(n),
@@ -195,6 +204,9 @@ export function skillsOf(a: Attributes): Skills {
     out.spin[spec.id] = 0.7 + 0.006 * skill;
     out.read[spec.id] = spec.read * (1 + (spec.disguise * (skill - 50)) / 100);
     out.pace[spec.id] = spec.pace[0] + ((spec.pace[1] - spec.pace[0]) * skill) / 100;
+    if (!racket) continue;
+    out.spread[spec.id]! *= 1 - racket.control;
+    out.pace[spec.id]! *= 1 + SWING[name] * racket.power;
   }
   return out;
 }
@@ -237,6 +249,13 @@ export function gauge(p: SimPlayer, c: Contact): Contact {
   if (side < 0.4) m *= 1 + 0.5 * (0.4 - side);
   if (!c.forehand) m *= 1 + p.backhandGap;
   c.trouble = m;
+  if (p.racket) {
+    // A big sweet spot forgives. It cannot make an easy ball easier.
+    const left = 1 - p.racket.sweet;
+    if (m > 1) c.trouble = 1 + (m - 1) * left;
+    c.paceTrouble *= left;
+    c.room = 1 + (c.room - 1) * left;
+  }
   return c;
 }
 

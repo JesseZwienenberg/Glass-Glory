@@ -2,12 +2,14 @@
  * What the "?" on a screen says. Short, and only what somebody would ask there. The hint is also
  * shown by itself the first time the screen opens.
  */
+import { SHELVES } from '../career/rackets.ts';
+import { TRAIT_WORDS } from '../data/rackets.ts';
 import { SHOT_TEXT } from '../data/shots.ts';
 import type { Extra } from '../match/lessons.ts';
 import type { Label } from '../match/review.ts';
 import type { Shot } from '../sim/types.ts';
 
-export type Topic = 'match' | 'review' | 'week' | 'team' | 'league' | 'me' | 'lineup' | 'day' | 'cup' | 'break' | 'special';
+export type Topic = 'match' | 'review' | 'week' | 'team' | 'league' | 'me' | 'rackets' | 'lineup' | 'day' | 'cup' | 'break' | 'special';
 
 /** How something looks on court, drawn small in front of its name. */
 export type Sign = 'ring' | 'out' | 'cut' | 'come' | 'open' | 'run' | 'weak';
@@ -120,6 +122,20 @@ export const HELP: Record<Topic, Help> = {
       { name: 'What you can do', text: 'This is your real strength. Training changes it, and your rating follows when you win.' },
     ],
   },
+  rackets: {
+    title: 'Rackets',
+    hint: 'Every match earns a voucher, and a win earns two. The club shop turns them into rackets.',
+    entries: [
+      { name: 'Vouchers', text: 'One for every match, one more for a win. Going up and doing well in a tournament earn extra.' },
+      { name: 'Power', text: `${TRAIT_WORDS.power.about} Worth most with lively balls, hardly anything when it is cold or wet.` },
+      { name: 'Control', text: TRAIT_WORDS.control.about },
+      { name: 'Sweet spot', text: TRAIT_WORDS.sweet.about },
+      { name: 'The numbers', text: 'Compared with the loaner, which is zero on everything. One step of each is worth about the same.' },
+      { name: 'Better rackets', text: `The shop has better ones from level ${SHELVES[2].level}, and the best from level ${SHELVES[3].level}.` },
+      { name: 'Weights', text: 'They cost nothing. In the head for more power, in the grip for more control. Move them before any match.' },
+      { name: 'Workshop', text: 'Three jobs per racket, for good. The same job twice at most.' },
+    ],
+  },
   lineup: {
     title: 'The line-up',
     hint: 'Tap one of ours, then another, and they change places. Match 1 is against their best pair.',
@@ -127,6 +143,7 @@ export const HELP: Record<Topic, Help> = {
       { name: 'The day', text: 'Three matches, and two win the day. You may give one away to win the other two.' },
       { name: 'The range', text: 'Where our chance to win probably is. Scouting makes it narrower.' },
       { name: 'Tap a match', text: 'For the plan, both pairs and what may decide it.' },
+      { name: 'Your racket', text: 'Under your own match, once you have more than one. Choose it for the evening and for who you are.' },
       { name: 'Exclamation mark', text: 'Somebody wants something. You decide, and they remember.' },
     ],
   },

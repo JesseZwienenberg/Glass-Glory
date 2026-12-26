@@ -100,6 +100,8 @@ export function changeOf(c: Career, e: StoryEffect, cast: Cast): Change | null {
       return say(up, `You know ${up ? 'more' : 'less'} about ${name(e.who)}`);
     case 'expects':
       return say(!up, `${name(e.who)} expects to play ${up ? 'more' : 'less'}`);
+    case 'vouchers':
+      return say(up, `${a} ${a === 1 ? 'voucher' : 'vouchers'} ${up ? 'for' : 'gone at'} the club shop`);
     case 'regard':
       return say(up, `${name('rival')} thinks ${up ? 'better' : 'less'} of you`);
     case 'offer':

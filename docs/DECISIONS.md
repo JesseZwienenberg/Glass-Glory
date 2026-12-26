@@ -140,3 +140,13 @@ One line each: what was chosen, and why.
 - **You are not asked to move before your run has been explained**: a second kind of decision, with red floor, was the most confusing screen of the first evening.
 - **The warning "Easy volley" comes with its own lesson**: it is the most useful sign on the court, and it was there without a word.
 - **Somebody who starts with a friendly gets the same growing screen**, and still the trial evening if that match ended before the basics were told.
+- **Only you have a racket, and an ordinary one counts as none**: the others already play with what suits them, so the balance of the engine, the puzzles and running matches stay exactly as they were.
+- **A racket does three things: power, control and sweet spot**: each one can be seen on court. Extra spin was tried and won nothing, so it is left out.
+- **Every strong racket has a weak side**: one that is better at everything would leave nothing to choose before a match.
+- **Power depends on the evening**: that follows from the physics, not from a rule. The game says so in words before you choose, because nobody can guess it.
+- **You get rackets with vouchers, and a level opens the shelf**: a good level alone would hand out everything, vouchers alone would let you buy the best racket in year two.
+- **Vouchers also for losing, and also for matches of long ago**: playing should always bring you closer to something, and nobody has to start again because rackets came later.
+- **Everybody starts with the loaner**: the first racket of your own, after about seven matches, should be felt.
+- **Moving the weights is free, a job in the workshop is for good**: the first is a choice for tonight, the second a choice for your career.
+- **The rackets have invented names, and you can give them your own**: the code is public, and whoever wants to play with a real one can write it on the frame.
+- **The Mirror plays with your racket**: anything else would be an excuse.

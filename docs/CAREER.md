@@ -58,6 +58,25 @@ c = closeTournament(c);
 - `wanted` is a list of player ids that belong in the draw, such as rivals. They have to be members of a club in `career.clubs`.
 - Whoever does not want to play calls `closeTournament` right away. `withdraw(c)` stops before the next match, and `playForMe(c, plan)` lets the AI play it, or finish the one that is `live`: give its answer to `bookRound`.
 
+## Rackets
+
+```ts
+vouchersOf(c);                                                // earned with matches, cups and promotion, minus what was spent
+shopOf(c);                                                    // what is not in the bag yet: price, why it is locked, affordable
+c = buy(c, 'brick');                                          // takes it in hand as well
+c = improve(c, 'brick', 'power');                             // a job in the workshop, for good; workshopFor(c, r) says what it costs
+c = take(c, 'brick'); c = weigh(c, 'brick', 'head');          // free, before any match
+c = personalise(c, 'brick', { name, paint });
+```
+
+- **What a racket does** are three shares in `SimPlayer.racket`: more pace on a full swing (`power`), less spread (`control`), less trouble with late and low balls (`sweet`). The engine does the rest (`docs/ENGINE.md`). Nobody else on court has one: what they play with is already in what they can do. The Mirror gets yours.
+- **The racket in hand is part of the player** (`meIn(c).player.racket`), put there by `rearmed` after every change to the bag. So line-up, estimates, match, analysis and bots all count with it, and a match that is running keeps the racket it began with. `goCareer` calls `rearmed` too, so new numbers in `src/data/rackets.ts` reach old careers.
+- **Steps**: the shop and the screens count in steps, `STEP` says what one is for the engine, and a step of each is worth about as much. The loaner is zero on everything and is no racket at all for the engine.
+- **Which racket is right** depends on the evening (a dead ball takes the power away: `powerTonight`) and on who you are (a bomber gets twice as much out of power as a wall). `npm run calibrate:rackets` measures both and writes `docs/BALANCE_RACKETS.md`.
+- **Vouchers are worked out from `matches` and `seasons`**, so a career from before the rackets has earned them too. Only what was spent or given (`Effect` of kind `vouchers`) is stored, in `career.bag`.
+- **Shelves** open at a level (`bestLevel`), so a bad month never closes one. Prices and levels are in `SHELVES`.
+- **A new racket** is a line in `MODELS`. Never change or reuse an id.
+
 ## Where things are
 
 - The player's own character is an ordinary `Member` with id `ME` in the squad of `career.club`. Use `clubOf`, `mySquad`, `meIn` to read, `withSquad` and `withMe` to change.
@@ -92,7 +111,7 @@ c = closeTournament(c);
 - **Computer teams** play their own ties with the engine and change people too. The transfer market keeps them near the level of their division.
 - **A new level** is added to `signatures.toChoose`.
 
-`npm run calibrate:career` plays whole careers with bots (`-- --quick` for a first look). Run it after changing training, offers, fatigue or the engine's balance.
+`npm run calibrate:career` plays whole careers with bots (`-- --quick` for a first look). Run it after changing training, offers, fatigue, rackets or the engine's balance.
 
 ## Files
 
@@ -103,6 +122,7 @@ c = closeTournament(c);
 | `clubs`, `people` | Making and finding clubs, inventing people |
 | `league` | Divisions, the pool, the table, promotion |
 | `effects` | Changes from outside |
+| `rackets`, `feel` | The bag, the shop and the workshop; what a racket does in your own hands |
 | `training` | A week: training, rest, scouting, practice, the tempting offer |
 | `conditions` | Weather and court, and what they mean in words |
 | `day` | Match days, own matches outside the league |

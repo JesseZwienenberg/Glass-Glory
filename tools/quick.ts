@@ -3,15 +3,16 @@
  * whole career takes a second, which is enough to see what the story does over many years.
  */
 import { conditionsOn } from '../src/career/conditions.ts';
-import { botLineUp, botWeek, GOOD_BOT } from '../src/career/bot.ts';
+import { botLineUp, botPicks, botShops, botWeek, GOOD_BOT } from '../src/career/bot.ts';
 import { clubOf, meIn, mySquad, strongest } from '../src/career/clubs.ts';
-import { bookOwnMatch, bookResult, confirmLineUp, finishMatchDay, matchDayOf, type OtherTie } from '../src/career/day.ts';
+import { bookOwnMatch, bookResult, conditionsOf, confirmLineUp, finishMatchDay, matchDayOf, type OtherTie } from '../src/career/day.ts';
 import { tieResult } from '../src/career/league.ts';
 import { acceptOffer, answerMate, chooseCandidates, letGo, startBreak, startCompetition } from '../src/career/market.ts';
 import { spendWeek } from '../src/career/training.ts';
 import { ME, type Career, type LineUp, type Squad } from '../src/career/types.ts';
 import { Rng, hash } from '../src/sim/rng.ts';
-import type { SimPair } from '../src/sim/types.ts';
+import { levelsIn } from '../src/data/rackets.ts';
+import type { SimPair, SimPlayer } from '../src/sim/types.ts';
 import { createMatchDay, mySeat, prepareMatch, settleDay } from '../src/team/day.ts';
 import { captainsLineUp } from '../src/team/lineup.ts';
 import { picksFor } from '../src/team/recruit.ts';
@@ -45,7 +46,8 @@ export function setsFor(p: number, rng: Rng): Sets {
 }
 export const wonBy = (sets: Sets): boolean => 2 * sets.filter(([a, b]) => a > b).length > sets.length;
 
-const strength = (p: SimPair): number => (trueLevel(p.players[0]) + trueLevel(p.players[1])) / 2 - 0.3 * (p.chemistry - 0.4);
+const one = (p: SimPlayer): number => trueLevel(p) - levelsIn(p.racket);
+const strength = (p: SimPair): number => (one(p.players[0]) + one(p.players[1])) / 2 - 0.3 * (p.chemistry - 0.4);
 /** `edge` is what good choices on court are worth, in levels. */
 export const shareOf = (us: SimPair, them: SimPair, edge = 0): number => Math.max(0.2, Math.min(0.8, 0.5 + 0.05 * (strength(them) - strength(us) + edge)));
 
@@ -97,9 +99,9 @@ function quickWeekend(c: Career, edge: number): Career {
 export function quickStep(c: Career, edge = 0.45, after: (c: Career) => Career = (x) => x): Career {
   switch (c.phase) {
     case 'week':
-      return after(spendWeek(c, botWeek(c, GOOD_BOT)).career);
+      return after(spendWeek(botShops(c), botWeek(c, GOOD_BOT)).career);
     case 'matchDay':
-      return after(quickDay(c, edge));
+      return after(quickDay(botPicks(c, conditionsOf(c)!), edge));
     case 'tournament':
       return after(startBreak(quickWeekend(c, edge)));
     case 'break': {

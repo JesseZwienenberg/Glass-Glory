@@ -11,6 +11,7 @@ import { remindersOf } from '../../story/events.ts';
 import { comfortOf, fieldedPair } from '../../team/comfort.ts';
 import { STYLE_TEXT } from '../../data/shots.ts';
 import { benchOf, matchOf } from '../../team/lineup.ts';
+import { mySeat } from '../../team/day.ts';
 import { opinionsOn } from '../../team/opinions.ts';
 import { chemistryOf, memberOf } from '../../team/squad.ts';
 import { KNOWS_STYLE, notesOn } from '../../team/scouting.ts';
@@ -18,6 +19,7 @@ import type { LineUp as Three, MatchDay, Member, Side } from '../../team/types.t
 import { Next } from '../icons.tsx';
 import { MemberSlip, Scouted } from './people.tsx';
 import { Hint, Meter, Page, Slip, Top } from './parts.tsx';
+import { RacketPick } from './Rackets.tsx';
 import { Chance, Coverage, Tactics, planName } from './tactics.tsx';
 import { chemistryWords, pairNames, noteWords, rated, shortIn, whenWords } from './words.ts';
 
@@ -33,7 +35,9 @@ export function LineUp({ c }: { c: Career }) {
   const them = opponentOf(c)!;
   const forecast = forecastOf(day.conditions);
   const reminders = remindersOf(c);
-  const key = JSON.stringify(l);
+  const mine = mySeat(day, l).match;
+  // The racket is part of the key of my own match.
+  const key = [0, 1, 2].map((i) => keyFor(day, l, i)).join();
   useEffect(() => estimate(day, l, [0, 1, 2]), [key]);
 
   const tap = (id: string): void => {
@@ -78,6 +82,7 @@ export function LineUp({ c }: { c: Career }) {
             <div class="pair us">
               {SIDES.map((s) => <Slot key={s} m={memberOf(day.us, idAt(p, s))} side={s} picked={picked} blocked={blocked(idAt(p, s))} asks={asks.has(idAt(p, s))} name={nameOf(idAt(p, s))} tap={tap} />)}
             </div>
+            {i === mine && <RacketPick c={c} evening={day.conditions} chance={estimates.value[keyFor(day, l, i)]} />}
           </section>
         );
       })}

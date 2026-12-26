@@ -9,12 +9,14 @@ import { bookResult, confirmLineUp, finishMatchDay, matchDayOf, opponentOf, type
 import type { Desk, Page } from '../career/desk.ts';
 import { acceptOffer, answerMate, chooseCandidates, letGo, startCompetition } from '../career/market.ts';
 import { firstDraft } from '../career/lineup.ts';
+import { buy, improve, ownedOf, paintOf, personalise, rearmed, take, weigh } from '../career/rackets.ts';
 import { bookRound, breathe, closeTournament, cupMatchOf, drawOf, enterTournament, fixtureOf, reachedIn, tournamentOf, withdraw, type CupPlan } from '../career/tournament.ts';
 import { spendWeek } from '../career/training.ts';
 import { careerTrial, finishTrial } from '../career/trial.ts';
 import { ME, type Breather, type Career, type NewPlayer, type WeekPlan } from '../career/types.ts';
-import { TRIAL_PAIR } from '../data/cast.ts';
+import { TRIAL_PAIR, type Body } from '../data/cast.ts';
 import { bodyFrom } from '../data/looks.ts';
+import { LOANER, modelOf, type Trait, type Weight } from '../data/rackets.ts';
 import { newSave, type SessionSave } from '../match/session.ts';
 import { InventedPlayerSource } from '../players/source.ts';
 import { newcomers, peopleFor } from '../players/people.ts';
@@ -26,6 +28,7 @@ import { renameRival, rivalsAround } from '../story/rivals.ts';
 import type { RivalId, Showdown } from '../story/types.ts';
 import { mySeat, prepareMatch, resultOf, type PreparedMatch } from '../team/day.ts';
 import type { Score } from '../sim/score.ts';
+import type { SimPlayer } from '../sim/types.ts';
 import { problemsWith } from '../team/lineup.ts';
 import type { Calls, LineUp, MatchDay } from '../team/types.ts';
 import { BenchMatch } from '../team/watch.ts';
@@ -39,12 +42,22 @@ export const career = signal<Career | null>(null);
 export const slots = signal<SlotView[]>([]);
 export type Tab = 'week' | 'team' | 'league' | 'me';
 export const tab = signal<Tab>('week');
+/** The page with the rackets lies on top of whatever the career is doing. */
+export const shopping = signal(false);
 /** The match of a team-mate that is on screen: 0, 1 or 2. */
 export const watching = signal<number | null>(null);
 /** Something is being worked out, and the button waits for it. */
 export const busy = signal(false);
 
 export const now = (): Career => career.value!;
+
+/** How I look on court, with the racket I play with. For a match that is me as the match knows me. */
+export function bodyIn(c: Career, me: SimPlayer = meIn(c).player): Partial<Body> {
+  const racket = ownedOf(c, me.racket?.id ?? LOANER)!;
+  const { frame, kind } = modelOf(racket.model);
+  return { ...bodyFrom(c.look), frame, shape: kind, racketFace: paintOf(racket) };
+}
+const bodyAt = (c: Career, live: SessionSave): Partial<Body> => bodyIn(c, live.setup.pairs.flatMap((p) => p.players)[live.me]);
 
 export async function loadSlots(): Promise<void> {
   slots.value = await viewSlots();
@@ -141,8 +154,8 @@ export async function goCareer(s: Slot): Promise<void> {
   }
   slot.value = s;
   const restarted = slots.value.some((x) => x.slot === s && x.state === 'ready' && x.restarted);
-  // A story from an older version may still have to catch up.
-  step(c, restarted ? page({ kind: 'talk', title: 'The game was updated', line: 'The match you were playing does not fit the new version, so it starts again. Everything else is as you left it.' }) : {});
+  // A story from an older version may still have to catch up, and rackets may have changed.
+  step(rearmed(c), restarted ? page({ kind: 'talk', title: 'The game was updated', line: 'The match you were playing does not fit the new version, so it starts again. Everything else is as you left it.' }) : {});
   show();
 }
 
@@ -152,12 +165,14 @@ function show(): void {
   theDirector().on.end = undefined;
   tab.value = 'week';
   watching.value = null;
+  shopping.value = false;
   screen.value = 'career';
 }
 
 export function leaveCareer(): void {
   stopEstimating();
   watching.value = null;
+  shopping.value = false;
   endMatch();
   theDirector().covered = false;
   screen.value = 'home';
@@ -178,6 +193,14 @@ export function spend(plan: WeekPlan): void {
 }
 
 export const rename = (id: RivalId, name: string): void => keep(renameRival(now(), id, name));
+
+// ---- Rackets -------------------------------------------------------------------------------
+
+export const buyRacket = (model: string): void => keep(buy(now(), model));
+export const takeRacket = (model: string): void => keep(take(now(), model));
+export const weighRacket = (model: string, weight: Weight): void => keep(weigh(now(), model, weight));
+export const improveRacket = (model: string, job: Trait): void => keep(improve(now(), model, job));
+export const paintRacket = (model: string, o: { name?: string; paint?: string }): void => keep(personalise(now(), model, o));
 
 // ---- Match day -----------------------------------------------------------------------------
 
@@ -208,7 +231,7 @@ function walkOn(title: string, live: SessionSave | null | undefined, fresh: () =
     save = newSave(made.setup, seat, made.state);
     keep(place({ ...now(), desk: { ...now().desk, study: undefined } }, save));
   }
-  const f: MatchFile = { title, look: bodyFrom(now().look), save: structuredClone(save), judgements: now().desk?.study ?? [], guided };
+  const f: MatchFile = { title, look: bodyAt(now(), save), save: structuredClone(save), judgements: now().desk?.study ?? [], guided };
   // The match goes away and the career comes back in one step, so no screen is drawn without its match.
   const back = (): void => batch(() => {
     endMatch();
@@ -235,7 +258,7 @@ export function lookBack(): void {
     endMatch();
     screen.value = 'career';
   });
-  begin({ title, look: bodyFrom(now().look), save: structuredClone(live!), judgements: study }, {
+  begin({ title, look: bodyAt(now(), live!), save: structuredClone(live!), judgements: study }, {
     keep: (x) => note({ mine: { title, live: x.save, study: x.judgements } }),
     leave: back,
     next: { label: 'Back', go: back },

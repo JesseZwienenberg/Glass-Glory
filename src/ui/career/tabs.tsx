@@ -11,6 +11,7 @@ import { chemistryOf } from '../../team/squad.ts';
 import { Next } from '../icons.tsx';
 import { ClubSlip, Marks, MemberSlip, RivalSlip, coachLine, recordWith } from './people.tsx';
 import { Hint, Meter, Page, SideMark, Skills, Top } from './parts.tsx';
+import { MyRacket } from './Rackets.tsx';
 import { TabBar } from './TabBar.tsx';
 import { SEASON_WORDS, changeWords, nth, rated, setsText, whenWords } from './words.ts';
 
@@ -151,6 +152,8 @@ export function Me({ c }: { c: Career }) {
         <div><strong>{c.bestLevel}</strong><span>Best level</span></div>
       </div>
       <RatingLine c={c} />
+      <h2>Your racket</h2>
+      <MyRacket c={c} />
       <h2>What you can do</h2>
       {last && <p class="soft">The yellow part is new since {SEASON_WORDS[last.season]}.</p>}
       <Skills now={player.attributes} before={last?.attributes} />

@@ -6,9 +6,10 @@
 | 1. Rally engine | done and balanced: `docs/ENGINE.md` says how it works, `docs/BALANCE.md` how it measures |
 | 2. One complete match | playable from the first ball to the analysis; worst problems of the first test fixed, waits for the second test and the engine's balance |
 | 3. Team simulation | logic done (`docs/TEAM.md`), final calibration waits for the engine's balance; playable on screen: line-up, bench, day report |
-| 4. Career | logic of the season and the tournaments done (`docs/CAREER.md`): calendar, league, training, conditions, offers, knock-out weekends, bot; 90 events, six rivals and The Mirror (`docs/STORY.md`). Playable on screen from the first week to the next competition (`docs/ARCHITECTURE.md`, "The career on screen"); waits for a test by somebody else. Signatures follow |
+| 4. Career | logic of the season and the tournaments done (`docs/CAREER.md`): calendar, league, training, conditions, offers, knock-out weekends, bot; 93 events, six rivals and The Mirror (`docs/STORY.md`). Playable on screen from the first week to the next competition (`docs/ARCHITECTURE.md`, "The career on screen"); waits for a test by somebody else. Signatures follow |
 | Puzzles | playable (`docs/PUZZLES.md`): one a day, more around your level, your own mistakes; a first set of 60, the full year follows with the engine's final balance; waits for a test by somebody else |
-| 5. Polish | tutorial done (`docs/ARCHITECTURE.md`, "Learning the game"): the first ball comes after four taps; passed its second test, one more check after the final balance; sound done (`docs/ARCHITECTURE.md`, "Sound"); rackets to unlock, upgrade and choose per match (power or control) are planned for after the final balance; the rest not started |
+| Rackets | playable (`docs/CAREER.md`, "Rackets"): ten to earn on three shelves, a workshop, weights, your own name and colour, and one to choose before every match; the sound and the shape follow the racket; `docs/BALANCE_RACKETS.md` says what each is worth; waits for a test by somebody else |
+| 5. Polish | tutorial done (`docs/ARCHITECTURE.md`, "Learning the game"): the first ball comes after four taps; passed its second test, one more check after the final balance; sound done (`docs/ARCHITECTURE.md`, "Sound"); the rest not started |
 
 ## Known to be weak
 

@@ -7,6 +7,7 @@ import type { Conditions } from '../sim/physics.ts';
 import type { SessionSave } from '../match/session.ts';
 import type { StoryMemory } from '../story/types.ts';
 import type { Attribute, Attributes, Style, Tactic } from '../sim/types.ts';
+import type { Trait, Weight } from '../data/rackets.ts';
 import type { Desk } from './desk.ts';
 import type { Trial } from './trial.ts';
 import type { Calls, Candidate, DayResult, Knowledge, LineUp, MatchResult, Side, Squad, SquadNews } from '../team/types.ts';
@@ -282,6 +283,8 @@ export interface Career {
     /** Levels reached for which no signature has been chosen yet. */
     toChoose: number[];
   };
+  /** Missing until the first racket is bought, and in careers from before there were rackets. */
+  bag?: Bag;
   story: StoryState;
   /** The match before the career, for somebody who is new to the game. Gone once it is played or skipped. */
   trial?: Trial;
@@ -290,6 +293,30 @@ export interface Career {
   /** Oldest first. */
   matches: MatchRecord[];
   seasons: SeasonRecord[];
+}
+
+/** A racket of the player's own. What it is like stands in `src/data/rackets.ts`. */
+export interface Owned {
+  /** Id of the model. Nobody has the same one twice. */
+  model: string;
+  /** What the workshop did to it, in order. */
+  jobs: Trait[];
+  /** Where the weights sat last time. */
+  weight: Weight;
+  /** What the player calls it, and the colour they gave it. */
+  name?: string;
+  paint?: string;
+}
+
+/** See `src/career/rackets.ts`. */
+export interface Bag {
+  /** The loaner is not in it: that one is always there. */
+  rackets: Owned[];
+  /** Model of the racket the player plays with. */
+  inHand: string;
+  /** Vouchers for the club shop. What matches and competitions earn is worked out from the career itself. */
+  spent: number;
+  given: number;
 }
 
 /**
@@ -309,6 +336,8 @@ export type Effect =
   | { kind: 'knowledge'; who: string; by: number }
   /** How much of the match days somebody expects to play. */
   | { kind: 'expects'; who: string; by: number }
+  /** For the club shop. */
+  | { kind: 'vouchers'; by: number }
   | { kind: 'fact'; name: string; value: number };
 
 /** The first choices of a new player. */
