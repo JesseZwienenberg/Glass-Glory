@@ -276,3 +276,6 @@ One line each: what was chosen, and why.
 - **Opponents take a lob out of the air when they can**: they let two out of five bounce that they could have smashed, and whoever lobbed every ball to the middle won four matches out of five. The rule comes on top of what the training finds, because the fit does not see it.
 - **The same lob to the middle on every low ball still wins about 60%**: known and left for the full balance after the controls. More spread hardly changes it, and opponents who stand further back neither.
 - **`npm run train` is used again**: with the kick smash repaired, the AI no longer starts to smash everything after it, and it plays about one point in a hundred better.
+- **The low cameras turn as far as it takes after a ball into the side fence, and only after that one**: such a ball passes beside me, and whether it drops is what decides the point. After every ball it would be a restless picture.
+- **That turn doesn't change what "up" is on the left joystick**: whoever is already running keeps running the same way.
+- **The line about the fence says "drops down the fence" and not "holds"**: nobody knows what it means that a fence holds a ball.

@@ -154,13 +154,44 @@ describe('the side fence', () => {
           often++;
           expect(p.drops).toBeGreaterThan(0.35);
         }
-        const change = /More power/.test(says) ? { power: Math.min(1, power + 0.5) } : /Less power/.test(says) ? { power: power - 0.5 } : /topspin/.test(says) ? { spin: Math.min(1, spin + 0.5) } : null;
+        const change = /More power/.test(says) ? { power: Math.min(1, power + 0.5) } : /Less power/.test(says) ? { power: power - 0.5 } : /More topspin/.test(says) ? { spin: Math.min(1, spin + 0.5) } : null;
         if (!change) continue;
         helped++;
         expect(perfectFlight(r, { ...mine, ...change }).hold, says).toBeGreaterThan(p.flight.hold);
       }
     expect(helped).toBeGreaterThan(10);
     expect(often).toBeGreaterThan(3);
+  });
+
+  test('it knows a better place to aim at when I aim at the wrong one', () => {
+    const said = { here: 0, there: 0, none: 0 };
+    for (const { r, ch } of rulos(16, 0.6))
+      for (const side of [1, -1])
+        for (const [tx, ty] of [[1, 3.4], [2.5, 7.5], [4.2, 6]] as const) {
+          const mine = { ...ch, power: 0, spin: 0.6, tx: side * tx, ty: ty * facing(teamOf(r.hitter)) };
+          const p = previewShot(r, mine);
+          const says = fenceSays(r, mine, p);
+          expect(says.length, says).toBeLessThan(110);
+          /** The best of a few places near the net, on this side or on the other, with the swing it talks about. */
+          const best = (where: number, swing: Partial<Choice>): number =>
+            Math.max(...[3.3, 3.9, 4.5].flatMap((x) => [2.6, 3.4, 4.4].map((y) => {
+              const f = perfectFlight(r, { ...mine, ...swing, tx: where * side * x, ty: y * facing(teamOf(r.hitter)) });
+              return losesPoint(f.end) ? 0 : f.hold;
+            })));
+          const swing = /more power/.test(says) ? { power: 0.5, spin: 1 } : /more topspin/.test(says) ? { spin: 1 } : {};
+          if (/short and wide/.test(says)) {
+            said.here++;
+            expect(best(1, swing), says).toBeGreaterThan(p.flight.hold + 0.1);
+          } else if (/other fence/.test(says)) {
+            said.there++;
+            expect(best(-1, swing), says).toBeGreaterThan(p.flight.hold + 0.1);
+          } else if (/wider angle/.test(says)) {
+            said.none++;
+            for (const where of [1, -1]) for (const s of [{}, { power: 0.5, spin: 1 }]) expect(best(where, s)).toBeLessThan(0.36);
+          }
+        }
+    expect(said.here).toBeGreaterThan(5);
+    expect(said.there).toBeGreaterThan(5);
   });
 
   test('says nothing about a shot that has no business there', () => {

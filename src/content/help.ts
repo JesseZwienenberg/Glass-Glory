@@ -14,7 +14,7 @@ import type { Shot } from '../sim/types.ts';
 export type Topic = 'match' | 'review' | 'week' | 'team' | 'league' | 'me' | 'rackets' | 'signatures' | 'lineup' | 'day' | 'cup' | 'break' | 'special';
 
 /** How something looks on court, drawn small in front of its name. */
-export type Sign = 'ring' | 'out' | 'cut' | 'come' | 'open' | 'me' | 'stand';
+export type Sign = 'ring' | 'out' | 'cut' | 'come' | 'open' | 'me' | 'stand' | 'drop';
 
 /** The match has too much for one page. */
 export const PARTS = { ball: 'This ball', court: 'Court', buttons: 'Buttons', match: 'Match' } as const;
@@ -62,6 +62,7 @@ export const HELP: Record<Topic, Help> = {
     entries: [
       { part: 'court', name: 'Yellow ring', sign: 'ring', text: 'Nine out of ten balls land inside. It grows with power, a hard ball or tired legs.' },
       { part: 'court', name: 'Red stripes', sign: 'out', text: 'What is out. In the ring: too far, or for a serve on into the side fence. On the net: there it may stay in the net, and the brighter, the more often.' },
+      { part: 'court', name: 'Yellow arrows on the fence', sign: 'drop', text: 'There the fence may stop your ball, and then it drops straight down. One arrow is seldom, three is about half the time.' },
       { part: 'court', needs: 'danger', name: 'Crossed circle', sign: 'cut', text: 'There they get your ball out of the air, at ease. Try another spot or another shot until it is gone.' },
       { part: 'buttons', needs: 'coach', name: 'Your signatures', text: 'Under the shots you read which ones matter for this ball: green helps, red is the price.' },
       { part: 'court', name: 'White line', sign: 'come', text: 'The ball on its way to you. The small yellow circle is where you hit it.' },

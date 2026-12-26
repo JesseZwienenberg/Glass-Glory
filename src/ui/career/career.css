@@ -391,6 +391,7 @@ button.pair { width: 100%; min-height: 44px; padding: 0; background: none; }
 .sign.me { background: radial-gradient(circle at 50% 60%, transparent 7px, #ff6a3d 8px 11px, transparent 12px), linear-gradient(45deg, transparent 50%, #ff6a3d 0) 50% 2px / 7px 7px no-repeat, #1452d8; }
 .sign.stand { background: radial-gradient(circle closest-side, rgb(255 225 77 / 0.4) 48%, #ffe14d 50% 62%, transparent 64% 82%, #ffe14d 84% 92%, transparent 94%), #1452d8; }
 .sign.cut { background: linear-gradient(45deg, transparent 44%, #fff 44% 56%, transparent 56%) center / 20px 20px no-repeat, radial-gradient(circle closest-side, transparent 58%, #fff 60% 78%, transparent 80%), #1452d8; }
+.sign.drop { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 34' fill='none' stroke='%23ffe14d' stroke-width='3'%3E%3Cpath d='M9 6l8 4 8-4M9 14l8 4 8-4M9 22l8 4 8-4'/%3E%3C/svg%3E"), #1452d8; }
 .sign.come { background: linear-gradient(115deg, transparent 47%, #fff 47% 53%, transparent 53%), #1452d8; }
 .help .marks { display: flex; gap: 2px; margin-bottom: 3px; }
 .help .badge { color: #08101f; }

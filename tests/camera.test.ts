@@ -1,7 +1,7 @@
 /** The right stick: the camera swings around me. */
 import * as THREE from 'three';
 import { describe, expect, test } from 'vitest';
-import { Chaser, acrossOf, eyesAt, headAt, lookRound, rigFor, type Shot } from '../src/view/camera.ts';
+import { Chaser, acrossOf, eyesAt, headAt, lookRound, rigFor, swing, swingTo, type Shot } from '../src/view/camera.ts';
 
 const rig = rigFor(412, 840, 90, 240);
 const me = { x: 1.5, z: 6 };
@@ -78,6 +78,36 @@ describe('the right stick', () => {
       lookRound(s, view, me, 0, 0);
       expect(s.pos.distanceTo(shots()[view].pos)).toBeLessThan(1e-9);
     }
+  });
+});
+
+describe('a ball into the side fence next to me', () => {
+  const low = [['head', me], ['eyes', null]] as const;
+
+  test('comes into the picture, and from behind my head I stay in it', () => {
+    for (const [view, around] of low)
+      for (const x of [-5, 5])
+        for (const z of [2.5, 4, 5.5, 6.5]) {
+          const s = shots()[view];
+          swing(s, swingTo(rig, s, { x, z }, around), around);
+          const at = seen(s, x, 0.6, z);
+          expect(at.z).toBeLessThan(1);
+          expect(Math.abs(at.x), `${view} ${x} ${z}`).toBeLessThan(0.95);
+          expect(Math.abs(s.pos.x)).toBeLessThan(5);
+          if (around) expect(Math.abs(seen(s, me.x, 1.4, me.z).x)).toBeLessThan(1);
+        }
+  });
+
+  test('asks nothing of a camera that already sees it', () => {
+    for (const [view, around] of low) expect(swingTo(rig, shots()[view], { x: 0, z: -3 }, around)).toBeCloseTo(0);
+  });
+
+  test('never turns the camera all the way around', () => {
+    for (const [view, around] of low)
+      for (let a = 0; a < 360; a += 10) {
+        const by = swingTo(rig, shots()[view], { x: me.x + 3 * Math.sin((a * Math.PI) / 180), z: me.z + 3 * Math.cos((a * Math.PI) / 180) }, around);
+        expect(Math.abs(by)).toBeLessThanOrEqual(100);
+      }
   });
 });
 
