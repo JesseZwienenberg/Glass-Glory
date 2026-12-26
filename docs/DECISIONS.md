@@ -226,6 +226,16 @@ One line each: what was chosen, and why.
 - **Chasing a dead ball is only looks**: the point was decided by the ball itself, so the match and the balance stay as they were.
 - **Everybody faces the ball all the time, also when it is behind them** (Jesse): it is what you do on a real court, and it shows where the ball is without looking for it. Only a swing turns them to the net.
 - **Whoever a ball passes makes a try for it, and always falls a little short**: a full lunge when nobody gets it, only a hand out when it is their partner's, and nothing when they let it go by themselves for the glass.
+- **Two joysticks are the usual controls, and "Push anywhere" stays in the settings** (Jesse, 26 December: "maybe I want a redesign"): it is a first version to try, so going back has to take two taps.
+- **Without a thumb on the left stick my player walks at 0.55 of their speed to where they belong** (Jesse: "moves slowly in a logical direction"): measured over 3,800 points each, that still hits 97 of the 100 balls to me and wins 47 points in a hundred against 48 when running. At 0.4 it wins 45, and standing still only 40, so a lazy thumb costs a little and never the match.
+- **A small push is a walk, a big one a sprint, in three steps and not in between**: every change is kept with the match, and a thumb can't hold more than three apart.
+- **The camera follows by itself again when the right stick is let go**: most of the time both thumbs are busy or resting, and a camera left behind would hide the ball.
+- **A stick comes to where the thumb lands, in its own half of the screen**: nobody looks at their thumbs during a rally.
+- **The sticks go away when time stands still**: then that corner is for the list, and the thumb for the target.
+- **The list shows only what can be played**: it is there to choose from. Why a smash is not possible only shows in the row of the other controls.
+- **Waiting for the bounce or the glass and leaving it to a partner are in the same list as the shots**: it is one question, what do I do with this ball.
+- **One shot in the list is marked "Safe"**: it was the one that was ready before, so whoever doesn't know what to pick still has something sensible. It is not the best one, that would give the answer away.
+- **After picking a shot everything is already set**: a ball takes two taps for whoever is happy with it.
 - **A trick shot is only looks**: if showing off changed the ball, the best player would be the one who never does it, and nobody asked for that. The ball you chose is the ball you get, sometimes through the legs.
 - **Flair is for magicians and for hands far better than the rest of somebody's game**: it follows from who a player already is, so nobody needs a new number and scouting already tells it.
 - **At most three tricks in a match and never two close together**: the fourth tweener of an evening is no longer special.

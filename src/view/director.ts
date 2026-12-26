@@ -7,7 +7,7 @@ import { teamOf } from '../sim/court.ts';
 import type { Steering } from '../match/helm.ts';
 import { ballAt, ballOn, finishOf, strokeAt, type Film, type Mark, type Stroke } from '../match/film.ts';
 import { Restraint, TRICK_TEXT } from '../match/tricks.ts';
-import { Chaser, FAR, eyesAt, headAt, lobAt, lookAside, lookUp, rigFor, type Rig, type Shot } from './camera.ts';
+import { Chaser, FAR, eyesAt, headAt, lobAt, lookAside, lookRound, lookUp, rigFor, type Rig, type Shot } from './camera.ts';
 import { behind, heroOf, isHigh, paceOf, sceneAt, scenesOf, type Scene } from './cinema.ts';
 import type { Look } from './figure.ts';
 import { glowTexture, Ribbon, shared } from './fx.ts';
@@ -102,6 +102,12 @@ const DEAD = 9;
 const STICK = 52;
 /** Seconds: a shorter touch without a move is a tap, a longer one holds me where I am. */
 const TAP = 0.3;
+/** Pixels from the edges of the screen to the middle of a stick that nobody touches. */
+const STICK_HOME = { x: 78, y: 92 };
+/** A stick that is pushed a little is for a small step: the share of my speed, in a few clear steps. */
+const paceOfPush = (long: number): number => (long > STICK * 0.75 ? 1 : long > STICK * 0.5 ? 0.7 : 0.4);
+/** How far the right stick is tilted, from -1 to 1, with some rest in the middle. */
+const tilted = (d: number): number => Math.sign(d) * clamp((Math.abs(d) - DEAD) / (STICK - DEAD), 0, 1);
 /** Metres in front of me from which a place to stand for a lob would leave the picture of a low camera at the bottom. */
 const BEHIND_ME = 1.6;
 /** Pixels to swipe from the middle to the furthest angle. */
@@ -176,6 +182,12 @@ export class Director {
   /** The finger that steers me: where it went down, or where it pulled the middle to, and where it is now. */
   private stick: { id: number; x: number; y: number; dx: number; dy: number; since: number; moved: boolean; held: boolean } | null = null;
   private readonly knob = document.createElement('div');
+  /** Two sticks at the bottom of the screen, one for me and one for the camera, instead of a thumb that may push anywhere. */
+  sticks = false;
+  /** The finger on the right one, as above, and how far that has turned the camera by now: to the right and up, from -1 to 1. */
+  private peek: { id: number; x: number; y: number; dx: number; dy: number } | null = null;
+  private readonly eye = document.createElement('div');
+  private readonly gaze = { x: 0, y: 0 };
   /** What lies on the floor while the film runs, or null. */
   marks: Marks | null = null;
   private readonly guide = new Guide();
@@ -197,7 +209,9 @@ export class Director {
     this.banner.append(document.createElement('strong'), document.createElement('span'));
     this.knob.className = 'stick';
     this.knob.append(document.createElement('i'));
-    this.tagBox.append(this.banner, this.knob);
+    this.eye.className = 'stick look';
+    this.eye.append(document.createElement('i'));
+    this.tagBox.append(this.banner, this.knob, this.eye);
     this.canvas = canvas;
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, stencil: true, powerPreference: 'high-performance' });
     this.renderer.toneMapping = THREE.NoToneMapping;
@@ -423,11 +437,11 @@ export class Director {
       const [rx, rz] = flat > 0.1 ? [m[0]! / flat, m[2]! / flat] : [1, 0];
       const long = Math.hypot(s.dx, s.dy);
       const [side, up] = [s.dx / long, -s.dy / long];
-      this.on.steer?.({ kind: 'push', x: side * rx + up * rz, y: -(side * rz - up * rx) });
+      this.on.steer?.({ kind: 'push', x: side * rx + up * rz, y: -(side * rz - up * rx), ...(this.sticks ? { pace: paceOfPush(long) } : {}) });
     };
-    const steering = (e: PointerEvent): boolean => {
-      const s = this.stick;
-      if (!s || s.id !== e.pointerId) return false;
+    this.push = push;
+    /** The thumb on a stick has moved. Returns how far it is from the middle, in pixels. */
+    const drag = (s: { x: number; y: number; dx: number; dy: number }, e: PointerEvent): number => {
       s.dx = e.offsetX - s.x;
       s.dy = e.offsetY - s.y;
       const long = Math.hypot(s.dx, s.dy);
@@ -438,6 +452,16 @@ export class Director {
         s.dx *= STICK / long;
         s.dy *= STICK / long;
       }
+      return long;
+    };
+    const steering = (e: PointerEvent): boolean => {
+      if (this.peek?.id === e.pointerId) {
+        drag(this.peek, e);
+        return true;
+      }
+      const s = this.stick;
+      if (!s || s.id !== e.pointerId) return false;
+      const long = drag(s, e);
       if (long > DEAD) s.moved = true;
       if (!s.moved) return true;
       if (long > DEAD) push();
@@ -448,14 +472,19 @@ export class Director {
       // The first finger on the screen: whatever we still think is there has gone without telling.
       if (e.isPrimary) {
         letGo();
+        this.peek = null;
         if (this.stick) {
           this.stick = null;
           this.on.steer?.({ kind: 'off' });
         }
       }
-      if (this.mode === 'film' && !this.frozen && this.on.steer && !this.stick) {
+      if (this.steerable && (this.sticks || !this.stick)) {
+        // Each half of the screen has a stick, which comes to where the thumb is.
+        const right = this.sticks && e.offsetX > this.width / 2;
+        if (right ? this.peek : this.stick) return;
         canvas.setPointerCapture(e.pointerId);
-        this.stick = { id: e.pointerId, x: e.offsetX, y: e.offsetY, dx: 0, dy: 0, since: this.clock, moved: false, held: false };
+        if (right) this.peek = { id: e.pointerId, x: e.offsetX, y: e.offsetY, dx: 0, dy: 0 };
+        else this.stick = { id: e.pointerId, x: e.offsetX, y: e.offsetY, dx: 0, dy: 0, since: this.clock, moved: false, held: false };
         return;
       }
       if (finger >= 0) return;
@@ -500,10 +529,14 @@ export class Director {
     });
     /** The finger that steered me is gone. A short touch sends me to that place. */
     const lift = (e: PointerEvent, done: boolean): boolean => {
+      if (this.peek?.id === e.pointerId) {
+        this.peek = null;
+        return true;
+      }
       const s = this.stick;
       if (!s || s.id !== e.pointerId) return false;
       this.stick = null;
-      const p = done && !s.moved && !s.held && !this.frozen && !this.filming ? ground(e) : null;
+      const p = done && !this.sticks && !s.moved && !s.held && !this.frozen && !this.filming ? ground(e) : null;
       this.on.steer?.(p ? { kind: 'to', ...p } : { kind: 'off' });
       return true;
     };
@@ -519,6 +552,14 @@ export class Director {
     canvas.addEventListener('pointercancel', (e) => {
       if (!lift(e, false) && e.pointerId === finger) letGo();
     });
+  }
+
+  /** Tells again which way my thumb pushes, because the camera has turned since. */
+  private push = (): void => {};
+
+  /** A rally runs, and I can be told where to go. */
+  private get steerable(): boolean {
+    return this.mode === 'film' && !this.frozen && this.on.steer !== undefined;
   }
 
   private get overlayLayers(): Layers | null {
@@ -629,11 +670,16 @@ export class Director {
     this.calm = chase(this.calm, this.frozen ? 1 : 0, this.frozen ? 5 : 9);
     this.show = chase(this.show, deciding ? 1 : 0, deciding ? 3.6 : 14);
     this.top = chase(this.top, this.view === 'above' && this.mode === 'film' ? 1 : 0, 6);
+    const { gaze } = this;
+    const peek = this.steerable ? this.peek : null;
+    gaze.x = chase(gaze.x, peek ? tilted(peek.dx) : 0, peek ? 10 : 6);
+    gaze.y = chase(gaze.y, peek ? tilted(-peek.dy) : 0, peek ? 10 : 6);
     shared.uCalm.value = this.calm;
     this.hall.weather.update(dt, this.frozen ? 1 : 0, this.still);
     if (this.mode === 'parade') this.drawParade(dt);
     else if (this.film) this.drawFilm(this.film, dt);
     this.drawGuide(chase);
+    this.drawSticks();
     this.placeTags();
     this.cut = false;
   }
@@ -650,10 +696,28 @@ export class Director {
       stick.held = true;
       this.on.steer?.({ kind: 'stay' });
     }
-    this.knob.classList.toggle('on', stick !== null && running && (stick.moved || stick.held));
-    if (!stick) return;
-    this.knob.style.transform = `translate(${stick.x.toFixed(1)}px, ${stick.y.toFixed(1)}px)`;
-    (this.knob.firstElementChild as HTMLElement).style.transform = `translate(${stick.dx.toFixed(1)}px, ${stick.dy.toFixed(1)}px)`;
+    if (stick?.moved && running && this.looking && Math.hypot(stick.dx, stick.dy) > DEAD) this.push();
+  }
+
+  /** The camera is turned with the right stick, or on its way back. */
+  private get looking(): boolean {
+    return Math.abs(this.gaze.x) + Math.abs(this.gaze.y) > 0.01;
+  }
+
+  /** The two sticks at the bottom, or the one that only shows under a thumb that pushes. */
+  private drawSticks(): void {
+    const { stick, peek, sticks } = this;
+    const running = this.steerable && !this.filming && !this.told.over;
+    const put = (el: HTMLElement, s: { x: number; y: number; dx: number; dy: number } | null, on: boolean, home: number): void => {
+      el.classList.toggle('on', on);
+      el.classList.toggle('rest', on && s === null);
+      if (!on) return;
+      const { x, y, dx, dy } = s ?? { x: home, y: this.height - STICK_HOME.y, dx: 0, dy: 0 };
+      el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
+      (el.firstElementChild as HTMLElement).style.transform = `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px)`;
+    };
+    put(this.knob, stick, running && (sticks || (stick !== null && (stick.moved || stick.held))), STICK_HOME.x);
+    put(this.eye, peek, running && sticks, this.width - STICK_HOME.x);
   }
 
   private drawParade(dt: number): void {
@@ -733,7 +797,7 @@ export class Director {
     const won = f.over ? t - f.over.at : -1;
     shared.uCheer.value = f.over ? clamp((won - 0.1) * 2.2, 0, 1) * clamp((3.2 - won) * 0.8, 0.15, 1) * (this.play.drama ? 1 : 0.5) : 0;
     this.aim(f, ball);
-    const k2 = this.turning ? 18 : this.frozen ? 3.4 : this.low && this.play.live ? (this.since < 0.6 ? 7 : 11) : this.since < 1.2 ? 7 : 5.5;
+    const k2 = this.turning ? 18 : this.looking && !this.frozen ? 14 : this.frozen ? 3.4 : this.low && this.play.live ? (this.since < 0.6 ? 7 : 11) : this.since < 1.2 ? 7 : 5.5;
     this.chaser.update(this.camera, dt, k2, this.cut, this.still);
     this.overlay.update(this.show, this.camera.position, {
       pulse: this.still ? 1 : 0.5 + 0.5 * Math.sin(this.clock * 3), dragging: this.dragging, close: this.close, dt,
@@ -771,7 +835,13 @@ export class Director {
     goal.pos.copy(base.pos);
     goal.look.copy(base.look);
     goal.fov = base.fov;
-    if (above || still) return;
+    const turned = (): void => {
+      if (this.looking) lookRound(goal, this.shown, this.troupe.at(this.me), this.gaze.x, this.gaze.y);
+    };
+    if (above || still) {
+      turned();
+      return;
+    }
     if (!near) {
       // Whoever steers has to see where they are, wherever the ball is.
       const x = clamp(this.play.live ? ball.x * 0.45 + this.troupe.at(this.me).x * 0.55 : ball.x, -5, 5);
@@ -779,6 +849,7 @@ export class Director {
       goal.look.x += x * 0.22;
       goal.look.y += 0.5;
     }
+    turned();
     const last = f.strokes.at(-1);
     if (this.still || !last || this.climax === Infinity) return;
     // Our own winner: the camera drops in behind the one who hits it.
@@ -831,8 +902,12 @@ export class Director {
     const back = over ? 0 : Math.max(0, ball.z + (eyes ? 0.9 : 1.3) - shot.pos.z);
     shot.pos.z += back;
     shot.look.z += back;
+    // Whoever turns the camera wants to see something else.
+    const free = 1 - clamp(2 * (Math.abs(this.gaze.x) + Math.abs(this.gaze.y)), 0, 1);
+    const level = shot.look.y;
     lookUp(shot, ball, eyes ? 34 : 42);
-    if (!over) lookAside(this.rig, shot, ball, most, eyes ? null : me);
+    shot.look.y = level + (shot.look.y - level) * free;
+    if (!over) lookAside(this.rig, shot, ball, most * free, eyes ? null : me);
     return shot;
   }
 

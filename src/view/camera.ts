@@ -1,5 +1,6 @@
 /** Camera positions, fitted to the screen and to what the interface leaves free. */
 import * as THREE from 'three';
+import type { View } from './director.ts';
 import { smooth } from './space.ts';
 
 /** How far the ordinary cameras look, in metres. */
@@ -181,6 +182,45 @@ function turned(shot: Shot, x: number, z: number, turn: number): Shot {
   shot.pos.x -= over;
   shot.look.x -= over;
   return shot;
+}
+
+/** How far the right stick turns each view, in degrees: sideways, up and down. Around me, except through my own eyes: then I turn my head. */
+const LOOK: Record<View, { side: number; up: number; down: number }> = {
+  behind: { side: 55, up: 24, down: 22 },
+  head: { side: 150, up: 30, down: 34 },
+  above: { side: 34, up: 46, down: 0 },
+  eyes: { side: 140, up: 36, down: 34 },
+};
+/** Nobody films from below the floor. */
+const LOWEST = 0.7;
+
+/**
+ * Looks around with the right stick, `side` and `up` from -1 to 1: to the right is to see more of what is on the right, and up is to see
+ * more of the sky. The whole camera swings around me, so I stay in the same place on the screen.
+ */
+export function lookRound(shot: Shot, view: View, me: { x: number; z: number }, side: number, up: number): void {
+  const { pos, look } = shot;
+  const most = LOOK[view];
+  const c = view === 'eyes' ? pos.clone() : new THREE.Vector3(me.x, view === 'head' ? 1.4 : 0.8, me.z);
+  const tilt = rad(up > 0 ? up * most.up : up * most.down);
+  const q = new THREE.Quaternion();
+  const apply = (axis: THREE.Vector3, angle: number): void => {
+    q.setFromAxisAngle(axis, angle);
+    for (const v of [pos, look]) v.sub(c).applyQuaternion(q).add(c);
+  };
+  if (view === 'above') {
+    apply(new THREE.Vector3(1, 0, 0), tilt);
+    apply(new THREE.Vector3(0, 0, 1), rad(side * most.side));
+    return;
+  }
+  const right = new THREE.Vector3(-(look.z - pos.z), 0, look.x - pos.x).normalize();
+  apply(right, tilt);
+  apply(new THREE.Vector3(0, 1, 0), rad(-side * most.side));
+  if (view !== 'head') return;
+  // It stays between the walls, and keeps looking the same way.
+  const by = new THREE.Vector3(THREE.MathUtils.clamp(pos.x, -4.7, 4.7) - pos.x, Math.max(pos.y, LOWEST) - pos.y, 0);
+  pos.add(by);
+  look.add(by);
 }
 
 /** From low above our floor to the middle of their half, which ends up at `middle` of the screen. */

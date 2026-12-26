@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { Helm, wayOut } from '../src/match/helm.ts';
+import { Helm, WALK, wayOut } from '../src/match/helm.ts';
 
 const at = (x: number, y: number, vx = 0, vy = 0) => ({ x, y, vx, vy });
 
@@ -51,7 +51,7 @@ describe('my finger', () => {
     helm.set({ kind: 'push', x: 1, y: 0 });
     helm.next(1, 0.5, at(0, -5), [-2, -7]);
     helm.set({ kind: 'off' });
-    expect(helm.next(1.2, 0.5, at(0.5, -5, 4, 0), [-2, -7])).toEqual([-2, -7]);
+    expect(helm.next(1.2, 0.5, at(0.5, -5, 4, 0), [-2, -7])).toEqual([-2, -7, 1]);
   });
 
   test('that is still there goes on steering during the next ball', () => {
@@ -64,10 +64,10 @@ describe('my finger', () => {
   test('sends me to a place with a tap, until the next ball', () => {
     const helm = new Helm(0);
     helm.set({ kind: 'to', x: 2, y: -12 });
-    expect(helm.next(1, 0.5, at(0, -5))).toEqual([2, -9.4]);
+    expect(helm.next(1, 0.5, at(0, -5))).toEqual([2, -9.4, 1]);
     expect(helm.goal).toMatchObject({ x: 2, y: -9.4 });
     helm.set({ kind: 'to', x: -1, y: -4 });
-    expect(helm.next(1.1, 0.5, at(0, -5))).toEqual([-1, -4]);
+    expect(helm.next(1.1, 0.5, at(0, -5))).toEqual([-1, -4, 1]);
     expect(helm.next(2, 1.9, at(0, -5))).toBeNull();
     expect(helm.goal).toBeNull();
   });
@@ -76,5 +76,33 @@ describe('my finger', () => {
     const helm = new Helm(0);
     helm.set({ kind: 'off' });
     expect(helm.next(1, 0.5, at(0, -5))).toBeNull();
+  });
+
+  test('that pushes a stick a little is for a small step', () => {
+    const helm = new Helm(0);
+    helm.set({ kind: 'push', x: 1, y: 0, pace: 0.4 });
+    expect(helm.next(1, 0.5, at(0, -5))![2]).toBe(0.4);
+    helm.set({ kind: 'push', x: 1, y: 0, pace: 0.4 });
+    expect(helm.next(1.1, 0.5, at(0.2, -5))).toBeNull();
+    helm.set({ kind: 'push', x: 1, y: 0, pace: 1 });
+    expect(helm.next(1.2, 0.5, at(0.4, -5))![2]).toBe(1);
+  });
+
+  test('that leaves the stick alone lets me walk where I belong, once for every ball', () => {
+    const helm = new Helm(0);
+    let asked = 0;
+    const home = (): [number, number] => [++asked, -7];
+    expect(helm.stroll(1, 0.5, at(0, -5), home)).toEqual([1, -7, WALK]);
+    expect(helm.stroll(1.1, 0.5, at(0, -5), home)).toBeNull();
+    helm.set({ kind: 'push', x: 0, y: 1 });
+    expect(helm.stroll(1.2, 0.5, at(0, -5), home)![2]).toBe(1);
+    helm.set({ kind: 'stay' });
+    expect(helm.stroll(1.3, 0.5, at(0, -4), home)).toEqual([0, -4, 1]);
+    // Let go, and I walk on. A new ball is a new place.
+    helm.set({ kind: 'off' });
+    expect(helm.stroll(1.4, 0.5, at(0, -4), home)).toEqual([2, -7, WALK]);
+    expect(helm.stroll(1.5, 0.5, at(0, -4), home)).toBeNull();
+    expect(helm.stroll(2, 1.9, at(0, -4), home)).toEqual([3, -7, WALK]);
+    expect(asked).toBe(3);
   });
 });

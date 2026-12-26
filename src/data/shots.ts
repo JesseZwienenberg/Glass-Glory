@@ -85,6 +85,7 @@ export const STYLE_TEXT: Record<Style, { name: string; line: string }> = {
 
 /** The buttons to let the ball go by, by the moment that it is hit at instead. */
 export const LATER_TEXT: Record<'air' | 'bounce' | 'glass', string> = { air: '', bounce: 'Let it bounce', glass: 'Wait for the glass' };
+export const LATER_NOTE: typeof LATER_TEXT = { air: '', bounce: 'More time, for them as well', glass: 'It comes back to you, slower' };
 
 export const TACTIC_TEXT: Record<Tactic, { name: string; line: string }> = {
   balanced: { name: 'Play it as it comes', line: 'No plan is also a plan.' },

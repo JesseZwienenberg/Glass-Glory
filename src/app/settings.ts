@@ -7,6 +7,9 @@ import { get, put } from './store.ts';
 export const TEMPOS = { slow: { name: 'Slow', speed: 0.5 }, normal: { name: 'Normal', speed: 0.7 }, real: { name: 'Real time', speed: 1 } } as const;
 export type Tempo = keyof typeof TEMPOS;
 
+/** Two sticks at the bottom, one for me and one for the camera, or the whole court for a thumb that pushes or taps. */
+export type Controls = 'sticks' | 'touch';
+
 export interface Settings {
   sound: boolean;
   crowd: boolean;
@@ -24,13 +27,14 @@ export interface Settings {
   /** Where I look from. */
   view: View;
   tempo: Tempo;
+  controls: Controls;
   /** Things that have been explained once. */
   seen: string[];
   /** Missing on phones where the game was played before there was a tutorial. */
   school?: boolean;
 }
 
-const START: Settings = { sound: true, crowd: true, umpire: true, music: true, haptics: true, calm: null, quality: null, found: null, view: 'behind', tempo: 'normal', seen: [], school: true };
+const START: Settings = { sound: true, crowd: true, umpire: true, music: true, haptics: true, calm: null, quality: null, found: null, view: 'behind', tempo: 'normal', controls: 'sticks', seen: [], school: true };
 
 export const settings = signal<Settings>(START);
 
@@ -49,7 +53,7 @@ export function firstTime(what: string): boolean {
 }
 
 /** Whether the first match has done its work: from here on nobody needs an empty screen. */
-export const schooled = (): boolean => ['aim', 'shot', 'power', 'open'].every((id) => settings.value.seen.includes(id)) && ['steer', 'go', 'run'].some((id) => settings.value.seen.includes(id));
+export const schooled = (): boolean => ['aim', 'shot', 'power', 'open'].every((id) => settings.value.seen.includes(id)) && ['steer', 'sticks', 'go', 'run'].some((id) => settings.value.seen.includes(id));
 
 /** Everything about playing a match is told again. */
 export const forgetLessons = (): void => change({ seen: settings.value.seen.filter((x) => x !== 'yours' && !LESSON_IDS.includes(x)) });

@@ -76,7 +76,7 @@ interface InAir {
   heavy: number;
 }
 
-const newBody = (): Body => ({ x: 0, y: 0, vx: 0, vy: 0, delay: 0, tx: 0, ty: 0, since: 0, steered: false });
+const newBody = (): Body => ({ x: 0, y: 0, vx: 0, vy: 0, delay: 0, tx: 0, ty: 0, since: 0, steered: false, pace: 1 });
 
 function copyBody(a: Body, b: Body): void {
   a.x = b.x;
@@ -88,6 +88,7 @@ function copyBody(a: Body, b: Body): void {
   a.ty = b.ty;
   a.since = b.since;
   a.steered = b.steered ?? false;
+  a.pace = b.pace ?? 1;
 }
 
 /** How much the best way to take this ball is a middle ball: 1 on the centre line, 0 near a side. */
@@ -422,6 +423,7 @@ export class Rally {
         b.since = 0;
       }
       b.steered = false;
+      b.pace = 1;
       this.run[i] = this.run[i]! + Math.hypot(b.x - ox, b.y - oy);
     }
     this.time += c.t;
@@ -506,8 +508,9 @@ export class Rally {
    * Somebody steers player `i`: from `at` seconds after the last hit they run to (x, y). It may be asked many times for one ball, so unlike
    * after a `turn` they only keep the speed they already had in that direction. When the ball comes to them, it decides what they can
    * still do with it: from where they are now, and with the time they have already spent there. When nothing is left their partner tries.
+   * `pace` is the share of their speed that they use.
    */
-  steer(i: number, at: number, x: number, y: number): void {
+  steer(i: number, at: number, x: number, y: number, pace = 1): void {
     const b = this.bodies[i]!;
     this.trail.push({ ...b });
     const { x: ox, y: oy } = b;
@@ -515,6 +518,7 @@ export class Rally {
     this.run[i] = this.run[i]! + Math.hypot(b.x - ox, b.y - oy);
     b.since = at;
     b.steered = true;
+    b.pace = pace;
     b.tx = x;
     b.ty = y;
     if (teamOf(i) !== teamOf(this.hitter)) {

@@ -13,14 +13,17 @@ import type { Shot } from '../sim/types.ts';
 import { claim, expect, newFilm, place, shoot, shootAgain, steer, turn, wander, type Film, type Stroke } from './film.ts';
 import { chancesOf, clampSpot, usualLine, whenOf, worthWaiting, type Chance, type When } from './options.ts';
 
+/** Somebody steered me: when, in seconds after the hit, the place I went to from then on, and the share of my speed if I didn't run. */
+type Steered = [at: number, x: number, y: number, pace?: number];
+
 /** One entry per stroke of a key point, enough to play the point again. */
 export interface Step {
   hitter: number;
   choice: Choice;
   /** Where I ran by myself from the moment this ball was hit, if that is not where the engine would send me. */
   lead?: [number, number];
-  /** Where I was steered while this ball flew: seconds after the hit, and the place I ran to from then on. */
-  steer?: [number, number, number][];
+  /** Where I was steered while this ball flew. */
+  steer?: Steered[];
   /** I took this ball, which was my partner's: after how many of those, and where they were by then and how they moved. */
   claim?: [number, number, number, number, number];
   /** From before I could be steered: where I decided to go at the two moments that time stood still for that. */
@@ -152,7 +155,7 @@ export class Session {
   /** The moments to take this ball that I let go by. */
   private readonly gone = new Set<When>();
   /** Where I went by myself during this ball. It only counts from the moment that somebody steers me. */
-  private drift: [number, number, number][] = [];
+  private drift: Steered[] = [];
 
   constructor(save: SessionSave) {
     this.save = save;
@@ -424,17 +427,17 @@ export class Session {
     return !(this.ahead ? this.before : r).contacts[Kind.Serve]!.ok;
   }
 
-  /** From film time `t` I run to (x, y). */
-  steer(t: number, x: number, y: number): void {
+  /** From film time `t` I go to (x, y), at a share `pace` of my speed. */
+  steer(t: number, x: number, y: number, pace = 1): void {
     if (!this.free || t < this.hit) return;
     const film = this.film!;
     const [tx, ty] = clampSpot(teamOf(this.me), x, y).map((v) => round(v, 100)) as [number, number];
     if (this.moment().kind === 'done') {
       // The ball is dead, but my legs are not.
-      wander(film, this.me, t, tx, ty);
+      wander(film, this.me, t, tx, ty, pace);
       return;
     }
-    this.turnTo(t, tx, ty);
+    this.turnTo(t, tx, ty, pace);
     if (!this.ahead && this.rally!.hitter === this.me) this.prepare();
   }
 
@@ -443,7 +446,7 @@ export class Session {
     return Math.floor((t - this.hit) * 1000) / 1000;
   }
 
-  private turnTo(t: number, x: number, y: number): void {
+  private turnTo(t: number, x: number, y: number, pace = 1): void {
     const film = this.film!;
     const r = this.rally!;
     const step = this.step!;
@@ -456,8 +459,8 @@ export class Session {
       for (const q of this.drift) steer(film, r, this.me, ...q);
     }
     const at = Math.max(this.clock(t), step.steer.at(-1)?.[0] ?? 0);
-    step.steer.push([at, x, y]);
-    steer(film, r, this.me, at, x, y);
+    step.steer.push(pace === 1 ? [at, x, y] : [at, x, y, pace]);
+    steer(film, r, this.me, at, x, y, pace);
     if (next) {
       film.strokes.push(next);
       this.before.copyFrom(r);
@@ -529,6 +532,12 @@ export class Session {
     return first ? this.toTake(first) : null;
   }
 
+  /** Where I would go by myself while this ball is in the air. */
+  get home(): [number, number] {
+    const { tx, ty } = this.film!.strokes.at(this.ahead ? -2 : -1)!.after[this.me]!;
+    return [tx, ty];
+  }
+
   private toTake(c: Chance): [number, number] {
     const r = this.rally!;
     return placeFor(r.bodies[this.me]!, r.ctx.seats[this.me]!.legs, c.best);
@@ -549,8 +558,9 @@ export class Session {
   private arrive(): void {
     const at = this.stop;
     if (this.step?.steer) {
-      const { tx, ty } = this.rally!.bodies[this.me]!;
-      this.turnTo(at, tx, ty);
+      // Where I am going now, and not where I go once my partner has hit it.
+      const { tx, ty, pace } = (this.ahead ? this.before : this.rally!).bodies[this.me]!;
+      this.turnTo(at, tx, ty, pace);
       if (this.ahead && this.stop <= at + BLINK) this.take();
       if (this.ahead || this.rally!.over) return;
       this.prepare();
