@@ -3,7 +3,7 @@ import { Kind, OVERHEAD_FROM, type Contact, type ContactKind } from '../sim/cont
 import { SERVICE_LINE, facing, teamOf } from '../sim/court.ts';
 import { lineAfter, lineDepth, spotX } from '../sim/formation.ts';
 import type { Choice, Rally } from '../sim/rally.ts';
-import { POWER_OF, SERVE_TARGETS, SHOT_SPECS, flightTime, legalShots, paceOf, riskAt, swingOf } from '../sim/shots.ts';
+import { POWER_OF, SERVE_TARGETS, SHOT_SPECS, flightTime, legalShots, riskAt, strokeOf } from '../sim/shots.ts';
 import type { Shot } from '../sim/types.ts';
 
 export interface Blocked {
@@ -76,10 +76,7 @@ export function plainTarget(r: Rally, contact: ContactKind, shot: Shot): [number
 
 export function flightTimeOf(r: Rally, ch: Choice): number {
   const seat = r.ctx.seats[r.hitter]!;
-  const c = r.contacts[ch.contact]!;
-  const spec = SHOT_SPECS[ch.shot];
-  const risk = swingOf(ch);
-  return flightTime(c, spec, risk, paceOf(seat.skills, c, spec, risk), ch.tx, ch.ty);
+  return flightTime(r.contacts[ch.contact]!, strokeOf(seat.skills, ch), ch.tx, ch.ty);
 }
 
 /** Where most players would go after this shot. */

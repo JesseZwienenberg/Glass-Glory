@@ -7,7 +7,7 @@ import { decide } from '../src/sim/policy.ts';
 import { perfectFlight } from '../src/sim/preview.ts';
 import { Rally, newChoice } from '../src/sim/rally.ts';
 import { listOptions } from '../src/sim/rollout.ts';
-import { POWER_OF, RISK_SPECS, SHOT_SPECS, legalShots, riskAt, skillsOf, spreadFactor, strainFactor, swingOf, troubleFor } from '../src/sim/shots.ts';
+import { POWER_OF, RISK_SPECS, SHOT_SPECS, legalShots, riskAt, skillsOf, spreadFactor, strainFactor, strokeOf, swingOf, troubleFor } from '../src/sim/shots.ts';
 import { ATTRIBUTES, RISKS, SHOTS, type Shot } from '../src/sim/types.ts';
 
 const context = (rating: number, seed: number): ReturnType<typeof contextOf> => {
@@ -91,9 +91,9 @@ describe('spread', () => {
     expect(strainFactor(a, { fatigue: 0, pressure: 1 })).toBeGreaterThan(1);
     expect(strainFactor({ ...a, composure: 90 }, { fatigue: 0, pressure: 1 })).toBeLessThan(strainFactor(a, { fatigue: 0, pressure: 1 }));
     const k = skillsOf(a);
-    const f = (spread: number): number => spreadFactor(k, contact, SHOT_SPECS.ground, { name: 'normal', pace: 1, margin: 1, apex: 1, spread }, 1);
-    expect(f(1.2)).toBeGreaterThan(f(0.9));
-    expect(troubleFor(contact, SHOT_SPECS.ground)).toBeGreaterThan(0.9);
+    const f = (power: number): number => spreadFactor(strokeOf(k, { shot: 'ground', risk: 'normal', power }), contact, 1);
+    expect(f(0.5)).toBeGreaterThan(f(-0.5));
+    expect(troubleFor(contact, strokeOf(k, { shot: 'ground', risk: 'normal' }))).toBeGreaterThan(0.9);
   });
 });
 

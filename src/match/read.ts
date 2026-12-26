@@ -11,8 +11,9 @@ import { attributeLevel } from '../sim/players.ts';
 import { bodiesAfter, perfectFlight, surpriseOf } from '../sim/preview.ts';
 import { advance, readDelay, type Choice, type Rally } from '../sim/rally.ts';
 import { Rng } from '../sim/rng.ts';
-import { RISK_SPECS, flightTime, gauge, legalShots, paceOf, solveLaunch } from '../sim/shots.ts';
-import { ATTRIBUTES, RISKS, type Attribute } from '../sim/types.ts';
+import { aimed } from '../sim/rollout.ts';
+import { USUAL_SLICE, allIdeasFor, flightTime, gauge, legalShots, solveLaunch, strokeOf } from '../sim/shots.ts';
+import { ATTRIBUTES, type Attribute } from '../sim/types.ts';
 import { mateSpot } from './options.ts';
 
 /** Grid over one half of the court, for the zones that are drawn on it. */
@@ -222,16 +223,16 @@ export function lightOf(a: Field, b: Field, blur: number, sign: number, out: Lig
   return out;
 }
 
-/** Every shot I can play now, soft, normal and hard, each at the place where they are least at ease. */
+/** Every shot I can play now and every way to hit it, each at the place where they are least at ease. */
 export function openOptions(r: Rally): Choice[] {
   const sign = facing(teamOf(r.hitter));
   const out: Choice[] = [];
   const fields = [newField(), newField()] as const;
   for (const c of r.contacts) {
     if (!c.ok || c.kind === Kind.Serve) continue;
-    for (const { name: shot } of legalShots(c, r.isReturn))
-      for (const risk of RISKS) {
-        const ch: Choice = { contact: c.kind, shot, risk, tx: 0, ty: 7 * sign, px: NaN, py: NaN };
+    for (const spec of legalShots(c, r.isReturn))
+      for (const idea of allIdeasFor(spec, c)) {
+        const ch = aimed(idea, c.kind, 0, 7 * sign);
         const [a, b] = theirReach(r, ch, fields);
         let least = Infinity;
         for (let k = 0; k < a.length; k++) {
@@ -278,9 +279,8 @@ export function coverage(r: Rally, ch: Choice, me: number, fields: readonly [Fie
   const take = takenBy(r, ch, f) ?? anyway(r, f, serve);
   const c = take.contact;
   const them = seats[take.seat]!;
-  const spec = legalShots(c, serve)[0]!;
-  const risk = RISK_SPECS.normal;
-  const pace = paceOf(them.skills, c, spec, risk);
+  const { name: shot } = legalShots(c, serve)[0]!;
+  const stroke = strokeOf(them.skills, { shot, risk: 'normal', slice: shot === 'volley' ? USUAL_SLICE : undefined });
 
   // Everybody runs until they hit, and then has to read the ball.
   const bodies = bodiesAfter(r, ch);
@@ -289,7 +289,7 @@ export function coverage(r: Rally, ch: Choice, me: number, fields: readonly [Fie
     const b = bodies[i]!;
     [b.tx, b.ty] = goals[i]! as [number, number];
     advance(b, seats[i]!.legs, c.t);
-    b.delay = readDelay(r.ctx, i, b, take.seat, spec);
+    b.delay = readDelay(r.ctx, i, b, take.seat, stroke.read);
   }
   const mine = bodies[me]!;
   const his = bodies[mate]!;
@@ -300,7 +300,7 @@ export function coverage(r: Rally, ch: Choice, me: number, fields: readonly [Fie
     for (let i = 0; i < ASK_X; i++) {
       const x = askX(i);
       const y = askDepth(j) * sign;
-      solveLaunch(physics, them.skills, c, spec, flightTime(c, spec, risk, pace, x, y), x, y, launch);
+      solveLaunch(physics, stroke, c, flightTime(c, stroke, x, y), x, y, launch);
       luck.reseed(0);
       simulate(trial, physics, teamOf(take.seat), launch, luck);
       askedA[j * ASK_X + i] = comfort(r, trial, me, mine, false, listA) - EASY;

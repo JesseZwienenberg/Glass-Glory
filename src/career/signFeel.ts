@@ -11,7 +11,7 @@ import { NORMAL_CONDITIONS, End, Flight, physicsOf, simulate, type Conditions, t
 import { mindOf } from '../sim/players.ts';
 import { doubtOf, readiness } from '../sim/rally.ts';
 import { Rng } from '../sim/rng.ts';
-import { AIM_SIGMA, RISK_SPECS, SHOT_SPECS, flightTime, gauge, paceOf, perturb, solveLaunch, spreadFactor, spreadOf } from '../sim/shots.ts';
+import { AIM_SIGMA, SHOT_SPECS, USUAL_SLICE, flightTime, gauge, paceOf, perturb, solveLaunch, spreadFactor, spreadOf, strokeOf, type Stroke } from '../sim/shots.ts';
 import { rhythmOf, signaturesOn } from '../sim/signature.ts';
 import type { Shot, SimPlayer } from '../sim/types.ts';
 
@@ -48,16 +48,21 @@ function seatFor(p: SimPlayer, { fatigue = 0, pressure = 0, conditions = NORMAL_
 }
 const ballFor = (s: Seat, b: Ball): Contact => gauge(s.player, Object.assign(new Contact(), { ok: true, ...b }));
 
+/** The usual way to hit a shot, or a volley with only half the power. */
+type Hit = Shot | 'soft volley';
+const hit = (s: Seat, shot: Hit): Stroke =>
+  strokeOf(s.skills, shot === 'soft volley' ? { shot: 'volley', risk: 'safe', slice: USUAL_SLICE } : { shot, risk: 'normal', slice: shot === 'volley' ? USUAL_SLICE : undefined });
+
 /** Metres across in which nineteen of twenty balls land, ten metres away. */
-function within(p: SimPlayer, shot: Shot, ball: Ball, m: Moment = {}): number {
+function within(p: SimPlayer, shot: Hit, ball: Ball, m: Moment = {}): number {
   const s = seatFor(p, m);
   const rhythm = s.flair ? rhythmOf(s.flair, m.shots ?? 5, m.side ? 1 : -1, m.side === 'other' ? 0 : 1) : 1;
-  const { aim } = spreadOf(spreadFactor(s.skills, ballFor(s, ball), SHOT_SPECS[shot], RISK_SPECS.normal, s.strain * rhythm), { speed: 0, lift: 0, aim: 0, spin: 0, dip: 0 });
+  const { aim } = spreadOf(spreadFactor(hit(s, shot), ballFor(s, ball), s.strain * rhythm), { speed: 0, lift: 0, aim: 0, spin: 0, dip: 0 });
   return 4 * 10 * Math.tan(aim || AIM_SIGMA);
 }
-const speed = (p: SimPlayer, shot: Shot, ball: Ball): number => {
+const speed = (p: SimPlayer, shot: Hit, ball: Ball): number => {
   const s = seatFor(p);
-  return 3.6 * paceOf(s.skills, ballFor(s, ball), SHOT_SPECS[shot], RISK_SPECS.normal);
+  return 3.6 * paceOf(hit(s, shot), ballFor(s, ball));
 };
 /** Seconds that opponents like me need before they move. */
 const read = (p: SimPlayer, shot: Shot): number => seatFor(withKit(p)).legs.reaction * seatFor(p).skills.read[SHOT_SPECS[shot].id]!;
@@ -65,14 +70,13 @@ const busy = (p: SimPlayer, shot: Shot): number => seatFor(p).skills.recovery[SH
 
 const physics = physicsOf(NORMAL_CONDITIONS);
 /** Plays the shot and returns the flight. `luck` adds an ordinary error. */
-function flown(p: SimPlayer, shot: Shot, ball: Ball, to: readonly [number, number], luck: Rng | null = null): Flight {
+function flown(p: SimPlayer, shot: Hit, ball: Ball, to: readonly [number, number], luck: Rng | null = null): Flight {
   const s = seatFor(p);
   const c = ballFor(s, ball);
-  const spec = SHOT_SPECS[shot];
+  const stroke = hit(s, shot);
   const l = {} as Launch;
-  const time = flightTime(c, spec, RISK_SPECS.normal, paceOf(s.skills, c, spec, RISK_SPECS.normal), to[0], to[1]);
-  solveLaunch(physics, s.skills, c, spec, time, to[0], to[1], l);
-  if (luck) perturb(l, spreadOf(spreadFactor(s.skills, c, spec, RISK_SPECS.normal, s.strain), { speed: 0, lift: 0, aim: 0, spin: 0, dip: 0 }, s.skills.dip[spec.id]), luck.gauss(), luck.gauss(), luck.gauss(), luck.gauss());
+  solveLaunch(physics, stroke, c, flightTime(c, stroke, to[0], to[1]), to[0], to[1], l);
+  if (luck) perturb(l, spreadOf(spreadFactor(stroke, c, s.strain), { speed: 0, lift: 0, aim: 0, spin: 0, dip: 0 }, stroke.dip), luck.gauss(), luck.gauss(), luck.gauss(), luck.gauss());
   return simulate(new Flight(), physics, 0, l, new Rng(1));
 }
 /** Centimetres above the floor that the ball still reaches: after the bounce, or after the glass. */

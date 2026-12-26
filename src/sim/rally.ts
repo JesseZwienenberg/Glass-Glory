@@ -11,15 +11,14 @@ import {
   flightTime,
   gauge,
   isLob,
-  paceOf,
+  newStroke,
   perturb,
   solveLaunch,
   spreadFactor,
   spreadOf,
-  swingOf,
-  type ShotSpec,
-  type Skills,
+  strokeOf,
   type Spread,
+  type Stroke,
 } from './shots.ts';
 import type { Risk, Shot } from './types.ts';
 
@@ -30,6 +29,8 @@ export interface Choice {
   risk: Risk;
   /** How hard to swing, from -1 (soft) to 1 (full). Takes the place of `risk` when it is given. */
   power?: number | undefined;
+  /** For a volley: 0 is flat, 1 all the slice there is. Without it, it is a volley from before there was a choice. */
+  slice?: number | undefined;
   tx: number;
   ty: number;
   /** Where the hitter recovers to. NaN lets the player use their own judgement. */
@@ -37,7 +38,7 @@ export interface Choice {
   py: number;
 }
 
-export const newChoice = (): Choice => ({ contact: 2, shot: 'ground', risk: 'normal', power: undefined, tx: 0, ty: 0, px: NaN, py: NaN });
+export const newChoice = (): Choice => ({ contact: 2, shot: 'ground', risk: 'normal', power: undefined, slice: undefined, tx: 0, ty: 0, px: NaN, py: NaN });
 
 export type Reason =
   | 'net'
@@ -107,14 +108,14 @@ export const doubtOf = (gap: number, chemistry: number, sameHabit = false): numb
 
 /**
  * Seconds before player `i` can react to a shot by `hitter`. A smash is hard to read; a high lob
- * gives everybody time. A pair that sends every ball to one opponent knows whose answer to watch.
+ * gives everybody time: `read` is from the stroke. A pair that sends every ball to one opponent knows whose answer to watch.
  */
-export function readDelay(ctx: PointContext, i: number, b: Body, hitter: number, spec: ShotSpec, surprise = 1): number {
+export function readDelay(ctx: PointContext, i: number, b: Body, hitter: number, read: number, surprise = 1): number {
   const seat = ctx.seats[i]!;
   const watched = ctx.target[teamOf(i)] === hitter ? 0.92 : 1;
   // Whoever starts running before they hit has to turn around when the ball goes the other way.
   if (seat.flair && surprise > 1) surprise = 1 + (surprise - 1) * seat.flair.guess;
-  const react = seat.legs.reaction * ctx.seats[hitter]!.skills.read[spec.id]! * watched * surprise;
+  const react = seat.legs.reaction * read * watched * surprise;
   return Math.max(b.delay, react) + CAUGHT * Math.hypot(b.vx, b.vy);
 }
 
@@ -162,7 +163,7 @@ const HOLE = 2.4;
  */
 export const CAUGHT = 0.04;
 /** Seconds before the hitter can move again. */
-export const recoverDelay = (k: Skills, spec: ShotSpec, c: Contact): number => k.recovery[spec.id]! + 0.22 * c.rush;
+export const recoverDelay = (s: Stroke, c: Contact): number => s.recovery + 0.22 * c.rush;
 /** Seconds before the partner moves along. Pairs who know each other need less. */
 export const followDelay = (b: Body, chemistry: number): number => Math.max(b.delay, 0.27 - 0.2 * chemistry);
 
@@ -179,6 +180,7 @@ const contactSet = (): Contact[] => Array.from({ length: KINDS + 1 }, () => new 
 const flight = new Flight();
 const launch: Launch = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, wx: 0, wy: 0, wz: 0 };
 const spread: Spread = { speed: 0, lift: 0, aim: 0, spin: 0, dip: 0 };
+const stroke = newStroke();
 const spot: Spot = { x: 0, y: 0, vx: 0, vy: 0 };
 const cover = { x: 0, y: 0 };
 const ready = new Float64Array(3);
@@ -386,11 +388,10 @@ export class Rally {
     // 2. The stroke, with the error this player makes on this ball.
     const strokeSeed = hash(this.seed, this.strokes, 1);
     rng.reseed(strokeSeed);
-    const spec = SHOT_SPECS[ch.shot];
-    const risk = swingOf(ch);
-    const time = flightTime(c, spec, risk, paceOf(seat.skills, c, spec, risk), ch.tx, ch.ty);
-    solveLaunch(ctx.physics, seat.skills, c, spec, time, ch.tx, ch.ty, launch);
-    spreadOf(spreadFactor(seat.skills, c, spec, risk, strainOf(this, seat, ch.tx)), spread, seat.skills.dip[spec.id]);
+    strokeOf(seat.skills, ch, stroke);
+    const time = flightTime(c, stroke, ch.tx, ch.ty);
+    solveLaunch(ctx.physics, stroke, c, time, ch.tx, ch.ty, launch);
+    spreadOf(spreadFactor(stroke, c, strainOf(this, seat, ch.tx)), spread, stroke.dip);
     perturb(launch, spread, rng.gauss(), rng.gauss(), rng.gauss(), rng.gauss());
 
     // 3. The flight.
@@ -420,7 +421,7 @@ export class Rally {
     this.shots++;
     if (!serving) this.lastSide[h] = sideOf(team, ch.tx);
     this.incoming = ch.shot;
-    const lob = isLob(spec);
+    const lob = isLob(stroke.spec);
     if (Math.abs(c.y) > 6 && !serving) {
       this.fromBack[team] = this.fromBack[team]! + 1;
       if (lob) this.lobsFromBack[team] = this.lobsFromBack[team]! + 1;
@@ -437,7 +438,7 @@ export class Rally {
 
     // 4. The hitting pair recovers.
     rng.reseed(hash(this.seed, this.strokes, 4));
-    bodies[h]!.delay = recoverDelay(seat.skills, spec, c);
+    bodies[h]!.delay = recoverDelay(stroke, c);
     this.recoverTo(ch, c, team, dir, time);
 
     // 5. The other pair reads the ball and decides whose it is.
@@ -502,7 +503,7 @@ export class Rally {
     this.between = 0;
     for (const i of [a, b]) {
       const body = bodies[i]!;
-      body.delay = readDelay(ctx, i, body, this.hitter, SHOT_SPECS[ch.shot], surprise);
+      body.delay = readDelay(ctx, i, body, this.hitter, stroke.read, surprise);
     }
     if (!serve) this.notice(team, ch.tx);
 

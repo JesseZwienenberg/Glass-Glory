@@ -12,6 +12,8 @@ export interface Arc {
   vx: number;
   vy: number;
   vz: number;
+  /** What pulls it down: gravity, with the bend that spin gives the ball. */
+  g: number;
   inChance: number;
 }
 
@@ -41,6 +43,10 @@ export const reply = {
 const MOMENTS = [0.35, 0.62, 0.9] as const;
 /** How far a player steps in to volley a ball that passes by, as a share of the distance to the net. */
 const STEP_IN = 0.6;
+/** Radius times the moment of inertia of a hollow ball: how fast a slip on the turf becomes spin. */
+const ROLLS = 0.55 * BALL_RADIUS;
+/** Grip of the glass on a ball that hits it straight on. */
+const GLASS_GRIP = 0.22 * 1.72;
 const bx = new Float64Array(3);
 const by = new Float64Array(3);
 const bz = new Float64Array(3);
@@ -82,13 +88,13 @@ export function foreseeReply(
   const dir = facing(team);
   const first = team === 0 ? 2 : 0;
   const start = cy < 0 ? -cy : cy;
-  const { time, vx, vz } = arc;
+  const { time, vx, vz, g } = arc;
   const vd = arc.vy < 0 ? -arc.vy : arc.vy;
   let most = -9;
   reply.score = 0;
 
   // The bounce: turf takes pace off a sliced ball and almost none off one with topspin.
-  const down = G * time - vz;
+  const down = g * time - vz;
   const flat = Math.sqrt(vx * vx + vd * vd);
   const e = 0.77 * (1 - 0.0125 * (down < 20 ? down : 20));
   const slip = flat * 0.92 - BALL_RADIUS * top;
@@ -98,6 +104,14 @@ export function foreseeReply(
   const ud = vd * keep;
   const uz = e * down;
   const hop = (2 * uz) / G;
+  // The turf gives the ball topspin, and with that it climbs off the glass. Slice takes that away.
+  const roll = top + (grip * slip) / ROLLS;
+  const toGlass = (9.93 - depth) / ud;
+  let climb = 0;
+  if (toGlass < hop) {
+    const slide = uz - G * toGlass - BALL_RADIUS * roll;
+    climb = -Math.min(0.355, (GLASS_GRIP * ud) / (Math.abs(slide) + 0.1)) * slide;
+  }
   for (let j = 0; j < 3; j++) {
     const s = hop * MOMENTS[j]!;
     let d = depth + ud * s;
@@ -117,12 +131,13 @@ export function foreseeReply(
       kind = Kind.Glass;
       speed *= 0.4 + 0.6 * back;
     }
-    const z = uz * s - 0.5 * G * s * s + BALL_RADIUS;
+    const after = s > toGlass ? s - toGlass : 0;
+    const z = uz * s - 0.5 * G * s * s + BALL_RADIUS + climb * after;
     bx[j] = x;
     by[j] = d;
     bz[j] = z;
     bt[j] = time + s;
-    const rise = uz - G * s;
+    const rise = uz - G * s + (after > 0 ? climb : 0);
     bs[j] = Math.sqrt(speed * speed + rise * rise);
     bk[j] = z > OVERHEAD_FROM ? Kind.High : kind;
   }
@@ -130,8 +145,8 @@ export function foreseeReply(
   // Where a high ball comes down to racket height.
   let dropT = 0;
   let dropD = 0;
-  if (vz > 0 && cz + (vz * vz) / (2 * G) > 2.6) {
-    dropT = (vz + Math.sqrt(vz * vz + 2 * G * (cz - 2.5))) / G;
+  if (vz > 0 && cz + (vz * vz) / (2 * g) > 2.6) {
+    dropT = (vz + Math.sqrt(vz * vz + 2 * g * (cz - 2.5))) / g;
     dropD = vd * dropT - start;
   }
 
@@ -145,20 +160,20 @@ export function foreseeReply(
       const d = near ? own * STEP_IN : own;
       if (d >= depth - 0.3 || d < 0.8) continue;
       const t = (start + d) / vd;
-      const z = cz + vz * t - 0.5 * G * t * t;
+      const z = cz + vz * t - 0.5 * g * t * t;
       if (z >= MAX_HEIGHT || z <= 0.12) continue;
       const x = cx + vx * t;
       const slack = t - timeToReach(b, legs, x, d * dir, legs.stretch);
       if (slack > most) most = slack;
       if (slack <= 0) continue;
-      const rise = vz - G * t;
+      const rise = vz - g * t;
       offer(z > OVERHEAD_FROM ? Kind.Overhead : Kind.Volley, i, slack, x, d, z, Math.sqrt(flat * flat * 0.9 + rise * rise), 1, 1);
     }
     if (dropD > 0.3) {
       const x = cx + vx * dropT;
       const slack = dropT - timeToReach(b, legs, x, dropD * dir, legs.stretch);
       if (slack > most) most = slack;
-      const rise = vz - G * dropT;
+      const rise = vz - g * dropT;
       if (slack > 0) offer(Kind.Overhead, i, slack, x, dropD, 2.5, Math.sqrt(flat * flat * 0.9 + rise * rise), 1, 1);
     }
     for (let j = 0; j < 3; j++) {
