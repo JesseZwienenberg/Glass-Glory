@@ -14,7 +14,7 @@ import { SHOT_TEXT, TRAIT_TEXT } from '../data/shots.ts';
 import { trace, type Film } from '../match/film.ts';
 import { coachLine, describe } from '../match/explain.ts';
 import { clampSpot, clampTarget, plainChoice, plainTarget, powerOf, usualSpot, waysOf, withPower, withSpot, type Way } from '../match/options.ts';
-import { SHARP, blurOf, coverage, dangerOf, foresee, lightOf, newField, newLight, takenBy, theirReach, traitsOf, type Take } from '../match/read.ts';
+import { SHARP, blurOf, coverage, dangerOf, lightOf, newField, newLight, remark, takenBy, theirReach, traitsOf, type Take } from '../match/read.ts';
 import { ELSEWHERE, STANDS_OUT, lessonFor, type Extra, type Lesson as Teaching, type Spot } from '../match/lessons.ts';
 import { asSeen, type Weighed } from '../match/review.ts';
 import type { QuickPoint, Session } from '../match/session.ts';
@@ -462,7 +462,7 @@ export class Play {
       danger: danger ? take!.contact : null,
     });
     const { flight } = p;
-    this.decision.value = { ...d, choice, chance: p.chanceIn, speed: p.speed, height: Math.max(...flight.z.subarray(0, flight.n)), foresee: light ? foresee(r, choice) : null };
+    this.decision.value = { ...d, choice, chance: p.chanceIn, speed: p.speed, height: Math.max(...flight.z.subarray(0, flight.n)), foresee: light ? remark(r, choice, take) : null };
     this.showTags(choice, p.chanceIn, Math.max(p.ellipse.short, p.ellipse.long) * 1.6, take, danger);
   }
   private asked = '';
