@@ -82,6 +82,7 @@ async function boot(): Promise<void> {
   Object.assign(d.on, {
     hit: racket,
     mark: touch,
+    trick: () => onCourt.peek() && crowd(true, 0.6),
     step: (x: number, y: number, speed: number, slow: boolean) => onCourt.peek() && step(x, y, speed, slow),
     quality: (level: number) => change({ found: level }),
   });

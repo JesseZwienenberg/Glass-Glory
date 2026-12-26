@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { Kind } from '../sim/contact.ts';
 import { teamOf } from '../sim/court.ts';
 import { place, strokeAt, type Film } from '../match/film.ts';
+import type { Trick } from '../match/tricks.ts';
 import { buildFigure, type Figure, type Look, type Proportions } from './figure.ts';
 import type { Entry } from './hall.ts';
 import { Puppet, poseFigure, stanceFor, swingOf, type Cue, type Swing } from './motion.ts';
@@ -52,7 +53,7 @@ export class Troupe {
   }
 
   /** `real` is time on the clock, which goes on when the film stands still. */
-  update(film: Film, t: number, real: number, ball: P3, land?: (x: number, y: number, speed: number, slow: boolean) => void): void {
+  update(film: Film, t: number, real: number, ball: P3, hero: { seat: number; at: number } | null, land?: (x: number, y: number, speed: number, slow: boolean) => void): void {
     const dt = t - this.t;
     const cut = this.film !== film || dt < 0 || dt > 0.25;
     if (cut) for (const a of this.actors) a.entry.group.visible = true;
@@ -67,7 +68,7 @@ export class Troupe {
       const swings: Swing[] = [];
       for (const s of near) {
         if (s.hitter !== seat) continue;
-        const swing: Swing = { t: s.at, kind: s.kind, at: s.ball };
+        const swing: Swing = { t: s.at, kind: s.kind, at: s.ball, trick: s.trick, goes: s.goes };
         swings.push(swing);
         // The engine keeps the body near the ball; the swing decides on which side of it.
         const u = t - s.at;
@@ -101,6 +102,7 @@ export class Troupe {
       c.endAt = film.over ? film.over.at + 0.35 : Infinity;
       c.ball = ball;
       c.relaxed = false;
+      c.around = hero !== null && hero.seat === seat && t > hero.at;
       const foot = Math.floor(a.puppet.phase * 2);
       a.puppet.advance(c, cut ? 0 : dt, real);
       // Each foot comes down once per stride. A walk makes no sound worth hearing.
@@ -118,7 +120,7 @@ export class Troupe {
       if (!a.entry.group.visible) return;
       const [x, z] = solo ? [0, 2.9] : seat % 2 ? [0.56, 2.45] : [-0.54, 2.7];
       const c = a.cue;
-      Object.assign(c, { t: clock, x, z, vx: 0, vz: 0, splits: [], mood, endAt: 0.7 + (seat % 2) * 0.3, ball: eye, relaxed: true, swings: [] });
+      Object.assign(c, { t: clock, x, z, vx: 0, vz: 0, splits: [], mood, endAt: 0.7 + (seat % 2) * 0.3, ball: eye, relaxed: true, around: false, swings: [] });
       // Now and then somebody loosens up with a practice swing.
       const k = Math.floor((clock - 2 - seat * 1.6) / 6.4);
       if (k >= 0 && !mood) {
@@ -143,6 +145,8 @@ interface Near {
   kind: Swing['kind'];
   ball: P3;
   serve: boolean;
+  trick: Trick | null;
+  goes: number;
 }
 
 /** Strokes around this moment, including the one that is still to be decided. */
@@ -153,7 +157,11 @@ function strokesNear(film: Film, t: number): Near[] {
     const s = film.strokes[k]!;
     if (t - s.at > 1.2) continue;
     const c = s.contact;
-    out.push({ hitter: s.hitter, at: s.at, kind: swingOf(s.shot, c), ball: toScene(c.x, c.y, c.z), serve: s.shot === 'serve' });
+    const down = s.path.marks[0];
+    out.push({
+      hitter: s.hitter, at: s.at, kind: swingOf(s.shot, c, s.trick), ball: toScene(c.x, c.y, c.z), serve: s.shot === 'serve',
+      trick: s.trick, goes: down && down.x < c.x ? -1 : 1,
+    });
   }
   const p = film.pending;
   if (p) {
@@ -162,7 +170,7 @@ function strokesNear(film: Film, t: number): Near[] {
     const serve = c.kind === Kind.Serve;
     const at = serve ? t + 9 : (last?.at ?? 0) + c.t;
     const kind = serve ? 'serve' : c.kind === Kind.Overhead || c.kind === Kind.High ? 'bandeja' : swingOf(c.kind === Kind.Volley ? 'volley' : 'ground', c);
-    out.push({ hitter: p.hitter, at, kind, ball: toScene(c.x, c.y, c.z), serve });
+    out.push({ hitter: p.hitter, at, kind, ball: toScene(c.x, c.y, c.z), serve, trick: null, goes: 1 });
   }
   return out;
 }

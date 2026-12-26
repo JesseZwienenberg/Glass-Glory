@@ -3,10 +3,11 @@
  * the ball. It draws what it is given and reports back; it never decides anything about the match.
  */
 import * as THREE from 'three';
-import { Kind } from '../sim/contact.ts';
 import { teamOf } from '../sim/court.ts';
 import { ballAt, ballOn, finishOf, strokeAt, type Film, type Mark, type Stroke } from '../match/film.ts';
+import { Restraint, TRICK_TEXT } from '../match/tricks.ts';
 import { Chaser, FAR, eyesAt, headAt, rigFor, type Rig, type Shot } from './camera.ts';
+import { behind, heroOf, isHigh, paceOf, sceneAt, scenesOf, type Scene } from './cinema.ts';
 import type { Look } from './figure.ts';
 import { glowTexture, Ribbon, shared } from './fx.ts';
 import { buildHall, type Hall } from './hall.ts';
@@ -44,6 +45,8 @@ export interface Events {
   end?: () => void;
   hit?: (s: Stroke, slow: boolean) => void;
   mark?: (m: Mark, slow: boolean) => void;
+  /** Somebody hits a trick shot in a point that matters. */
+  trick?: (s: Stroke) => void;
   /** The ball is on its way to this seat, or to nobody (-1). */
   next?: (seat: number) => void;
   /** A running foot lands, with the speed of its owner. */
@@ -141,9 +144,19 @@ export class Director {
   private turning = false;
   /** How far each view is turned, from -1 (seen from the left) to 1. */
   private turns: Record<View, number> = straight();
+  /** Moments of this film with a camera of their own, and the one that is on now. */
+  private scenes: Scene[] = [];
+  private filming: Scene | null = null;
+  private planned = -1;
+  private readonly restraint = new Restraint();
+  /** Says which trick it was. */
+  private readonly banner = document.createElement('p');
 
   constructor(canvas: HTMLCanvasElement, tagBox: HTMLElement) {
     this.tagBox = tagBox;
+    this.banner.className = 'flourish';
+    this.banner.append(document.createElement('strong'), document.createElement('span'));
+    this.tagBox.append(this.banner);
     this.canvas = canvas;
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, stencil: true, powerPreference: 'high-performance' });
     this.renderer.toneMapping = THREE.NoToneMapping;
@@ -170,8 +183,11 @@ export class Director {
   cast(looks: readonly Look[], left: readonly boolean[]): void {
     this.troupe.cast(looks, left, (f) => this.hall.player(f));
     this.turns = straight();
+    this.restraint.reset();
+    this.names = looks.map((l) => l.name);
     this.cut = true;
   }
+  private names: string[] = [];
 
   /** Where and in what weather it is played. The wind on court comes with every film. */
   evening(e: Evening & { windX: number; windY: number } = { ...INDOORS, windX: 0, windY: 0 }): void {
@@ -186,6 +202,8 @@ export class Director {
     this.play = { from: o.from ?? this.t, freezeAt: o.freezeAt ?? null, speed: o.speed ?? 1, drama: o.drama ?? false, linger: o.linger ?? 1.6 };
     this.film = film;
     this.mode = 'film';
+    this.restraint.hold(film, this.play.drama);
+    this.planned = -1;
     this.raise(o.lift ?? 0);
     this.told = { over: false, end: false };
     if (!same) {
@@ -203,6 +221,9 @@ export class Director {
     this.posing = { pair, mood: o.mood ?? 0, solo: o.solo ?? false };
     this.raise(o.lift ?? 0);
     this.film = null;
+    this.filming = null;
+    this.scenes = [];
+    this.banner.classList.remove('on');
     this.frozen = false;
     this.clock = 0;
     this.pan = 0;
@@ -241,7 +262,7 @@ export class Director {
     this.tagsStay = always;
     const same = tags.length === this.tags.length && tags.every((t, i) => t.tone === this.tags[i]!.tag.tone && t.seat === this.tags[i]!.tag.seat);
     if (!same) {
-      this.tagBox.replaceChildren();
+      for (const x of this.tags) x.el.remove();
       this.tags = tags.map((tag) => {
         const el = document.createElement('div');
         el.className = `tag ${tag.tone}`;
@@ -415,12 +436,14 @@ export class Director {
   private advance(dt: number): void {
     const f = this.film;
     if (!f || this.frozen) return;
+    this.plan(f);
     const { freezeAt, speed, linger } = this.play;
     let rate = speed;
     if (freezeAt !== null) rate = Math.min(rate, clamp((freezeAt - this.t) / 0.4, 0.05, 1));
     if (this.since < 1) rate = Math.min(rate, 0.06 + (this.since / 0.55) ** 2);
     const c = this.t - this.climax;
     if (!this.still && c > -0.4 && c < 1) rate = Math.min(rate, 0.3 + 0.7 * smooth(Math.abs(c - 0.1) / 0.85 - 0.2));
+    rate = Math.min(rate, paceOf(this.scenes, this.t));
     const before = this.t;
     this.t += dt * rate;
     if (freezeAt !== null && this.t >= freezeAt) {
@@ -434,10 +457,28 @@ export class Director {
       this.told.over = true;
       this.on.over?.();
     }
-    if (!this.told.end && this.t >= f.over.at + linger) {
+    if (!this.told.end && this.t >= f.over.at + linger + (this.scenes.at(-1)?.glory ? 0.8 : 0)) {
       this.told.end = true;
       this.on.end?.();
     }
+  }
+
+  /** Sends the film crew out, again after every new stroke. Whoever wants less movement keeps the ordinary cameras. */
+  private plan(f: Film): void {
+    if (this.planned === f.strokes.length) return;
+    this.planned = f.strokes.length;
+    const { aspect } = this.camera;
+    this.scenes = this.play.drama && !this.still ? scenesOf(f, aspect) : [];
+    if (f.over) this.hero = behind(f, f.strokes.at(-1)!, aspect);
+  }
+
+  /** Names the trick that is being played, while it can be seen. */
+  private announce(f: Film): void {
+    const s = this.play.drama && !this.frozen ? f.strokes.find((x) => x.trick && this.t > x.at - 0.05 && this.t < x.at + 0.75) : undefined;
+    this.banner.classList.toggle('on', s !== undefined);
+    if (!s) return;
+    this.banner.firstElementChild!.textContent = TRICK_TEXT[s.trick!].name;
+    this.banner.lastElementChild!.textContent = this.names[s.hitter] ?? '';
   }
 
   /** Tells the sound what was touched between two moments. */
@@ -446,6 +487,7 @@ export class Director {
       if (a < s.at && b >= s.at) {
         this.chaser.shake = Math.max(this.chaser.shake, clamp((s.speed - 17) / 16, 0, 1));
         this.on.hit?.(s, slow);
+        if (s.trick && this.play.drama) this.on.trick?.(s);
         this.on.next?.(f.strokes[i + 1]?.hitter ?? f.pending?.hitter ?? -1);
       }
       const until = f.strokes[i + 1]?.at ?? Infinity;
@@ -496,21 +538,27 @@ export class Director {
 
   private drawFilm(f: Film, dt: number): void {
     const { t } = this;
+    const scene = this.frozen ? null : sceneAt(this.scenes, t);
+    if (scene !== this.filming) {
+      if ((scene ?? this.filming)!.cut) this.cut = true;
+      this.filming = scene;
+    }
+    this.announce(f);
     const [, bx, by, bz] = ballAt(f, t);
     const ball = toScene(bx, by, bz);
-    this.troupe.update(f, t, dt, ball, this.on.step);
+    this.troupe.update(f, t, dt, ball, this.scenes.length ? heroOf(f) : null, this.on.step);
     // Nobody sees their own back through their own eyes, and nobody sees the inside of a head.
     const self = this.troupe.actors[this.me];
-    if (self) self.entry.group.visible = !(this.low && (this.eyesOf >= 0 || this.troupe.at(this.me).setY(1.7).distanceTo(this.camera.position) < 0.9));
+    if (self) self.entry.group.visible = !(this.low && !scene && (this.eyesOf >= 0 || this.troupe.at(this.me).setY(1.7).distanceTo(this.camera.position) < 0.9));
     const i = strokeAt(f, t);
     const s = f.strokes[i];
     const age = s ? t - s.at : 9;
 
-    // The ball grows a little in the high camera, so it never gets lost.
+    // The ball grows a little in the high camera, so it never gets lost. From close by it doesn't need to.
     const { ball: mesh } = this.hall;
     mesh.visible = true;
     mesh.position.set(ball.x, Math.max(ball.y, BALL * BALL_SCALE), ball.z);
-    mesh.scale.setScalar(BALL_SCALE * (1 + 0.5 * this.calm + 0.4 * this.top));
+    mesh.scale.setScalar(BALL_SCALE * (scene ? 0.8 : 1 + 0.5 * this.calm + 0.4 * this.top));
     this.drawTrail(s ?? null, age);
 
     // Flashes where the ball touches racket, turf and glass.
@@ -519,7 +567,7 @@ export class Director {
     if (s && k > 0) {
       const p = toScene(s.contact.x, s.contact.y, s.contact.z);
       this.flash.position.set(p.x, p.y, p.z);
-      this.flash.scale.setScalar(0.35 + (1 - k) * (0.6 + s.speed * 0.025));
+      this.flash.scale.setScalar((0.35 + (1 - k) * (0.6 + s.speed * 0.025)) * (scene ? 0.5 : 1));
       this.flash.material.opacity = k * 0.9;
     }
     let turf: Mark | undefined;
@@ -575,6 +623,10 @@ export class Director {
   /** Points the camera: behind our side, higher when time stands still, low for a winner. */
   private aim(f: Film, ball: P3): void {
     const { goal } = this.chaser;
+    if (this.filming) {
+      this.filming.shoot(this.t, goal);
+      return;
+    }
     const rig = this.rig.at(this.turns[this.shown]);
     const above = this.view === 'above';
     const mine = this.overlayLayers?.contact;
@@ -593,15 +645,16 @@ export class Director {
     if (this.still || !last || this.climax === Infinity || teamOf(last.hitter) !== 0 || f.over?.winner !== 0) return;
     // Our own winner: the camera drops in behind the one who hits it.
     const c = this.t - last.at;
-    const high = last.contact.kind === Kind.Overhead || last.contact.kind === Kind.High;
+    const high = isHigh(last);
     const hero = smooth((c + 1.0) / 0.4) * (1 - smooth((c - (high ? 1.05 : 0.75)) / 0.6));
     if (hero <= 0) return;
-    const z = -last.contact.y;
-    const x = last.contact.x;
-    goal.pos.lerp(new THREE.Vector3(x * 0.25, 1.5, Math.min(z + 6, 12.5)), hero);
-    goal.look.lerp(new THREE.Vector3(x * 0.7, high ? 2.1 : 1.1, z - 2.5), hero);
-    goal.fov += (47 - goal.fov) * hero;
+    goal.pos.lerp(this.hero.pos, hero);
+    goal.look.lerp(this.hero.look, hero);
+    goal.fov += (this.hero.fov - goal.fov) * hero;
   }
+
+  /** Low behind whoever hits the last ball. */
+  private hero: Shot = { pos: new THREE.Vector3(), look: new THREE.Vector3(), fov: 40 };
 
   /** A view that belongs to one player: my own eyes, or just behind my head. */
   private get low(): boolean {

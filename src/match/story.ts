@@ -6,6 +6,7 @@ import { addPoint, cloneScore, gamesTotal, isGoldenPoint, pointsText, setsWon, t
 import type { Shot } from '../sim/types.ts';
 import { SHOT_TEXT } from '../data/shots.ts';
 import { finishOf, type Film, type Finish } from './film.ts';
+import { TRICK_TEXT } from './tricks.ts';
 import type { QuickPoint } from './session.ts';
 
 export interface Names {
@@ -167,7 +168,7 @@ export function appeal(p: QuickPoint): number {
 
 /** The end of one point as a sentence. */
 function plainLine(p: QuickPoint, n: Names): string {
-  return endingOf(p.film, n).line;
+  return endingOf(p.film, n, false).line;
 }
 
 export interface Ending {
@@ -177,12 +178,13 @@ export interface Ending {
   line: string;
 }
 
-/** How a point ended. */
-export function endingOf(film: Film, n: Names): Ending {
+/** How a point ended. A summary leaves out how somebody showed off with the last ball, because that is not always on screen. */
+export function endingOf(film: Film, n: Names, tricks = true): Ending {
   const s = film.strokes.at(-1)!;
   const p = s.hitter;
   const finish = finishOf(film);
-  const shot = SHOT_TEXT[s.shot].name.toLowerCase();
+  const trick = tricks ? s.trick : null;
+  const shot = SHOT_TEXT[s.shot].name.toLowerCase() + (trick ? ` ${TRICK_TEXT[trick].how}` : '');
   const you = p === n.me;
   switch (finish) {
     case 'net':
@@ -206,7 +208,7 @@ export function endingOf(film: Film, n: Names): Ending {
     case 'winner': {
       const c = s.contact;
       const over = c.kind === Kind.Overhead || c.kind === Kind.High;
-      return { shout: teamOf(p) === teamOf(n.me) ? 'Winner' : 'Too good', line: `${whose(n, p)} ${shot} ${over ? 'does not come back' : 'finds the gap'}` };
+      return { shout: teamOf(p) === teamOf(n.me) ? (trick ? 'Magic!' : 'Winner') : 'Too good', line: `${whose(n, p)} ${shot} ${over ? 'does not come back' : 'finds the gap'}` };
     }
   }
 }
