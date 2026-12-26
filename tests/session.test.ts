@@ -62,3 +62,47 @@ test('the books balance', () => {
   expect(save.curve.at(-1)).toBe(save.state.score.winner === 0 ? 1 : 0);
   expect(save.swings.filter((x) => x.key)).toHaveLength(save.keys.length);
 });
+
+describe('while my partner plays ball after ball', () => {
+  /** Plays a match in which I always go to `spot`, and counts my partner's balls in a row, the runs they came in, and how often I was asked. */
+  function play(seed: number, spot: [number, number] | null, reload = false) {
+    const n = { asked: 0, balls: 0, runs: 0, elsewhere: 0 };
+    let s = new Session(newSave(setupFor(seed), 0));
+    for (;;) {
+      s.skip();
+      if (s.over) return { ...n, save: copy(s.save) };
+      s.begin();
+      for (let m = s.moment(); m.kind !== 'done'; m = s.moment()) {
+        if (m.kind === 'move') {
+          n.asked++;
+          s.move(spot);
+        } else stepOn(s);
+        if (reload) s = new Session(copy(s.save));
+      }
+      const { steps } = s.save.open!;
+      const again = (i: number): boolean => i >= 3 && steps[i]!.hitter === 1 && steps[i - 2]!.hitter === 1;
+      steps.forEach((step, i) => {
+        if (!again(i)) return;
+        n.balls++;
+        if (!again(i - 2)) n.runs++;
+        if (spot && !step.wish) n.elsewhere++;
+      });
+      s.finish();
+    }
+  }
+
+  test('I am asked at the first one, and not every time after that', () => {
+    const all = Array.from({ length: 12 }, (_, i) => play(i + 1, null));
+    const sum = (k: 'asked' | 'balls' | 'runs'): number => all.reduce((t, x) => t + x[k], 0);
+    expect(sum('asked')).toBeGreaterThanOrEqual(sum('runs'));
+    expect(sum('asked') - sum('runs')).toBeLessThan(0.6 * (sum('balls') - sum('runs')));
+  });
+
+  test('the place I chose stays mine until I am asked again, also after a reload', () => {
+    for (const seed of [2, 5, 7]) {
+      const plain = play(seed, [-2, -5]);
+      expect(plain.elsewhere).toBe(0);
+      expect(play(seed, [-2, -5], true)).toEqual(plain);
+    }
+  });
+});

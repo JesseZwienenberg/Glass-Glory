@@ -313,8 +313,8 @@ th[scope='row'], th:first-child { padding-left: 0; text-align: left; color: var(
 .counts { display: flex; flex-wrap: wrap; gap: 8px 16px; padding-top: 16px; }
 .counts span { display: inline-flex; align-items: center; gap: 7px; }
 .review .actions { padding-block: 24px calc(24px + var(--safe-bottom)); }
-/* In a career the way on is always in sight. */
-.review .actions.stay { position: sticky; bottom: 0; z-index: 1; padding: 8px 12px calc(12px + var(--safe-bottom)); }
+/* In a career the way on is always in sight. Not opaque: Chrome then leaves out a strip of the court, and at the wrong end. */
+.review .actions.stay { position: sticky; bottom: 0; z-index: 1; background: rgb(5 11 22 / 0.98); padding: 8px 12px calc(12px + var(--safe-bottom)); }
 
 .moment-view { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: space-between; }
 .moment-view .moment { margin: 0; padding-block: 11px 13px; }

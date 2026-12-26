@@ -23,6 +23,7 @@ import { bookOwnMatch, startFatigue, type OwnResult } from './day.ts';
 import { applyEffects } from './effects.ts';
 import { startBreak } from './market.ts';
 import { firstName } from './people.ts';
+import { grown, together } from './together.ts';
 import { BEST_RATING } from './rating.ts';
 import { ME, type Breather, type Career, type Club, type CupMatch, type CupPair, type CupResult, type Effect, type Tournament } from './types.ts';
 
@@ -75,24 +76,14 @@ export function tournamentOf(c: Career): Announcement | null {
   return { name: rng.pick(TOURNAMENT_NAMES[season]), host, conditions: conditionsOn(host.court, season, weekendSeed(c, 413)) };
 }
 
-/** Matches together, as far as the career remembers. */
-const together = (c: Career, id: string): { n: number; w: number } => {
-  const all = c.matches.filter((m) => m.partner.id === id);
-  return { n: all.length, w: all.filter((m) => m.won).length };
-};
-
 /**
  * How well you play with somebody from any club. The team keeps count of its own pairs; with
  * others it follows from the matches you have played together.
  */
 export function chemistryWith(c: Career, id: string): number {
   const squad = mySquad(c);
-  return squad.members.some((m) => m.player.id === id) ? chemistryOf(squad, ME, id) : grown(c, id, 0, together(c, id).n);
+  return squad.members.some((m) => m.player.id === id) ? chemistryOf(squad, ME, id) : grown(meIn(c), personIn(c, id), 0, together(c, id).n);
 }
-
-/** Chemistry that starts at `from` after this many more matches together. */
-const grown = (c: Career, id: string, from: number, matches: number): number =>
-  matches === 0 ? from : grownChemistry({ id: '', name: '', members: [meIn(c), personIn(c, id)], chemistry: { [pairKey(ME, id)]: from } }, ME, id, matches);
 
 /** Somebody who would play the tournament with you. */
 export interface Partner {
@@ -367,7 +358,7 @@ export function fixtureOf(c: Career): Fixture | null {
 }
 
 const talksIn = (t: Tournament): number => t.breathers.filter((b) => b === 'talk').length;
-const chemistryNow = (c: Career, t: Tournament): number => grown(c, t.partner, chemistryWith(c, t.partner), WEEKEND.talk * talksIn(t));
+const chemistryNow = (c: Career, t: Tournament): number => grown(meIn(c), personIn(c, t.partner), chemistryWith(c, t.partner), WEEKEND.talk * talksIn(t));
 
 /** Uses the time before the next round. Once per round, and not before the first one. */
 export function breathe(c: Career, what: Breather): { career: Career; line: string } {

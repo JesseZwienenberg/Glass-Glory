@@ -12,6 +12,7 @@ import { comfortOf, fieldedPair } from '../../team/comfort.ts';
 import { STYLE_TEXT } from '../../data/shots.ts';
 import { benchOf, matchOf } from '../../team/lineup.ts';
 import { mySeat } from '../../team/day.ts';
+import { granted } from '../../team/requests.ts';
 import { opinionsOn } from '../../team/opinions.ts';
 import { chemistryOf, memberOf } from '../../team/squad.ts';
 import { KNOWS_STYLE, notesOn } from '../../team/scouting.ts';
@@ -50,9 +51,11 @@ export function LineUp({ c }: { c: Career }) {
   };
   // You always play, so the bench cannot take your place.
   const blocked = (id: string): boolean => !!picked && picked !== id && ((picked === ME && matchOf(l, id) < 0) || (id === ME && matchOf(l, picked) < 0));
-  const asks = new Set(day.requests.map((r) => r.from));
+  // Whoever has what they asked for keeps quiet.
+  const wants = day.requests.filter((r) => !granted(r, day.us, l));
+  const asks = new Set(wants.map((r) => r.from));
   const voices = opinionsOn(day, l);
-  const first = day.requests[0] ? { from: day.requests[0].from, line: day.requests[0].line } : voices[0];
+  const first = wants[0] ?? voices[0];
   const short = shortIn(day.us.members, day.them.members);
   const nameOf = (id: string): string => short(memberOf(day.us, id));
   const bench = benchOf(day, l);
@@ -60,7 +63,7 @@ export function LineUp({ c }: { c: Career }) {
   return (
     <Page top={<Top title={them.squad.name} sub={whenWords(c)} back={leaveCareer} label="Front page" help="lineup" />}
       base={<>
-        {picked && <Picked m={memberOf(day.us, picked)} name={nameOf(picked)} wants={day.requests.filter((r) => r.from === picked).map((r) => r.line)} more={() => { setPerson(picked); setPicked(null); }} />}
+        {picked && <Picked m={memberOf(day.us, picked)} name={nameOf(picked)} wants={wants.filter((r) => r.from === picked).map((r) => r.line)} more={() => { setPerson(picked); setPicked(null); }} />}
         <button type="button" class="play" onClick={() => confirm(l)}>This is the team</button>
       </>}>
       <p class="weather"><b>{forecast.title}.</b> {forecast.notes[0]!.line}</p>
@@ -105,8 +108,8 @@ export function LineUp({ c }: { c: Career }) {
       {person && <MemberSlip c={c} id={person} close={() => setPerson(null)} />}
       {open === 'team' && (
         <Slip title="What the team says" close={() => setOpen(null)}>
-          {day.requests.length > 0 && <h3>Before you decide</h3>}
-          {day.requests.map((r) => <p class="quote" key={r.from + r.kind}><b>{nameOf(r.from)}</b> “{r.line}”</p>)}
+          {day.requests.length > 0 && <h3>What they asked for</h3>}
+          {day.requests.map((r) => <p class={wants.includes(r) ? 'quote' : 'quote good'} key={r.from + r.kind}><b>{nameOf(r.from)}</b> “{r.line}”</p>)}
           {voices.length > 0 && <h3>About this line-up</h3>}
           {voices.map((v) => <p class={`quote ${v.tone > 0.15 ? 'good' : v.tone < -0.15 ? 'bad' : ''}`} key={v.from + v.key}><b>{nameOf(v.from)}</b> “{v.line}”</p>)}
         </Slip>

@@ -183,3 +183,6 @@ One line each: what was chosen, and why.
 - **The screen stays on for four minutes after the last touch**: long enough to think about any ball, short enough for a phone that was put down.
 - **Level 1 gets a page that looks back, and no ending**: the spec lets the career go on, so it is a moment and not the credits.
 - **Between two highlights on the bench the score runs on**: a score that jumps makes three rallies out of a match.
+- **While my partner plays ball after ball, I choose a place at the first and again only when the play has turned** (the other pair, or the place I am sent to, moved more than 3 metres): the spec wants the choice at the second ball, but some matches stopped more than twenty times for the same answer. Until then I keep the place I chose.
+- **Somebody you have played with is not a stranger when you become team-mates**: chemistry then starts from the matches together, the same count as for a tournament partner from another club.
+- **The "!" in the line-up goes away as soon as somebody has what they asked for**, and comes back when a change takes it away.
