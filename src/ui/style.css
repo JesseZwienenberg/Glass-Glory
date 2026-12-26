@@ -169,7 +169,6 @@ small { font-size: 15px; line-height: 1.2; }
 .foot { position: absolute; inset: auto 0 0; }
 .panel { display: grid; gap: 8px; padding: 10px 10px calc(12px + var(--safe-bottom)); background: linear-gradient(transparent, rgb(5 11 22 / 0.9) 14px); pointer-events: auto; animation: rise 0.3s cubic-bezier(0.2, 0.9, 0.3, 1); }
 @keyframes rise { from { transform: translateY(40px); opacity: 0; } }
-.panel .ask { padding: 0 6px; font-size: 20px; }
 .ways { display: flex; gap: 2px; }
 .ways button { flex: 1; min-height: 46px; padding: 0 4px; font-size: 17px; font-weight: 700; line-height: 1; text-align: center; color: var(--soft); }
 .shots { display: grid; grid-template-columns: repeat(var(--cells, 3), 1fr); gap: 3px; }
@@ -179,7 +178,6 @@ small { font-size: 15px; line-height: 1.2; }
 .blocked { display: grid; align-content: center; background: repeating-linear-gradient(135deg, transparent 0 6px, rgb(255 255 255 / 0.05) 6px 8px); box-shadow: inset 0 0 0 1px var(--edge); color: #8494b1; }
 .blocked strong { font-size: 16px; text-decoration: line-through; }
 .blocked small { font-size: 13px; line-height: 1.05; }
-.serve { display: grid; gap: 6px; }
 .info, .hint, .advice { min-height: 22px; font-size: 17px; line-height: 1.2; }
 .at-work { display: grid; gap: 1px; margin: 0 4px; padding: 0; list-style: none; font-size: 16px; line-height: 1.15; }
 .at-work b { margin-right: 6px; color: var(--target); }
@@ -197,34 +195,38 @@ small { font-size: 15px; line-height: 1.2; }
 .hint.lesson { min-height: 63px; animation: rise 0.3s cubic-bezier(0.2, 0.9, 0.3, 1); }
 .hint.lesson strong { display: block; color: var(--target); font-size: 19px; font-weight: 800; line-height: 1.1; }
 /* What the lesson is about gets a bright edge, which also shows when a browser darkens the page. */
-[data-teach='shots'] .shots, [data-teach='when'] .when, [data-teach='follow'] .serve .ways, [data-teach='power'] .power, [data-teach='views'] .views, [data-teach='coach'] .tool.coach { outline: 3px solid var(--target); outline-offset: 1px; }
+[data-teach='shots'] .shots, [data-teach='when'] .when, [data-teach='power'] .dial.power, [data-teach='spin'] .dial.spin, [data-teach='views'] .views, [data-teach='coach'] .tool.coach { outline: 3px solid var(--target); outline-offset: 1px; }
 .montage .hint { max-width: 36ch; margin: 8px 0 0; font-size: 18px; }
 .hint { margin: 0 4px; padding-left: 10px; border-left: 4px solid var(--target); }
 .advice { padding: 5px 10px 6px; background: var(--text); color: #10203f; }
 .go { display: flex; gap: 12px; align-items: stretch; }
 .go .play { flex: 1; min-width: 112px; font-size: 30px; }
+.go.on { min-height: 78px; }
+.go .says { flex: 2.3; gap: 0; }
+.go.on .ask-button { width: 40px; }
+.go .info { text-wrap: pretty; }
+.go .info strong { display: block; color: var(--text); font-size: 19px; }
+/* A way back to the choice before this one. */
+.panel .later { justify-self: start; min-height: 44px; margin-block: -4px; padding: 0 12px 0 28px; position: relative; font-size: 17px; font-weight: 700; color: var(--soft); background: none; }
+.panel .later::before { content: ''; position: absolute; left: 10px; top: 50%; width: 9px; height: 9px; border: solid currentColor; border-width: 0 0 3px 3px; transform: translateY(-50%) rotate(45deg); }
 
-/* The slider: a ramp that gets thicker with power. The whole strip can be touched. */
-.power { display: grid; flex: 1.7; min-width: 0; padding: 0 4px; pointer-events: auto; }
-.power .amount { display: flex; justify-content: space-between; font-size: 17px; line-height: 1; }
-.power output { color: var(--target); font-weight: 700; }
-.power input {
-  appearance: none; -webkit-appearance: none; width: 100%; height: 44px; margin: -6px 0; background: none; touch-action: none; cursor: pointer;
-}
-.power input:focus-visible { outline: 3px solid var(--target); outline-offset: -8px; }
-.power input::-webkit-slider-runnable-track {
-  height: 16px;
-  background: linear-gradient(90deg, var(--target) var(--at), var(--edge) var(--at));
-  clip-path: polygon(0 70%, 49.6% 35%, 49.6% 0, 50.4% 0, 50.4% 35%, 100% 0, 100% 100%, 0 100%);
-}
-.power input::-moz-range-track {
-  height: 16px;
-  background: linear-gradient(90deg, var(--target) var(--at), var(--edge) var(--at));
-  clip-path: polygon(0 70%, 49.6% 35%, 49.6% 0, 50.4% 0, 50.4% 35%, 100% 0, 100% 100%, 0 100%);
-}
-.power input::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 34px; margin-top: -9px; border: 0; border-radius: 0; background: var(--text); clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%); }
-.power input::-moz-range-thumb { width: 16px; height: 34px; border: 0; border-radius: 0; background: var(--text); clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%); }
-.power .effect { color: var(--soft); font-size: 15px; line-height: 1.1; min-height: 33px; }
+/* How to hit it: a ramp for the power and one for the spin, thicker towards more. The whole strip can be touched. */
+.dials { display: grid; flex: 1.7; min-width: 0; padding: 0 4px; pointer-events: auto; }
+.dial { display: grid; min-width: 0; }
+.dial .amount { display: flex; justify-content: space-between; gap: 6px; font-size: 17px; line-height: 1; white-space: nowrap; }
+.dial output { color: var(--target); font-weight: 700; }
+/* The middle of the thumb runs from 8px to 8px before the end, and so do the ramp and the mark. */
+.track { position: relative; display: block; margin: -6px 0; }
+.track i { position: absolute; top: 12px; left: calc(7px + var(--usual) * (100% - 16px)); width: 2px; height: 10px; background: var(--soft); pointer-events: none; }
+.dial input { --ramp: polygon(0 70%, 100% 0, 100% 100%, 0 100%); display: block; appearance: none; -webkit-appearance: none; width: 100%; height: 44px; margin: 0; background: none; touch-action: none; cursor: pointer; }
+.dial.both input { --ramp: polygon(0 0, 50% 70%, 100% 0, 100% 100%, 0 100%); }
+.dial input:focus-visible { outline: 3px solid var(--target); outline-offset: -8px; }
+.dial input { --fill: linear-gradient(90deg, var(--edge) calc(8px + var(--lo) * (100% - 16px)), var(--target) calc(8px + var(--lo) * (100% - 16px)) calc(8px + var(--hi) * (100% - 16px)), var(--edge) calc(8px + var(--hi) * (100% - 16px))); }
+.dial input::-webkit-slider-runnable-track { height: 16px; background: var(--fill); clip-path: var(--ramp); }
+.dial input::-moz-range-track { height: 16px; background: var(--fill); clip-path: var(--ramp); }
+.dial input::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 34px; margin-top: -9px; border: 0; border-radius: 0; background: var(--text); clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%); }
+.dial input::-moz-range-thumb { width: 16px; height: 34px; border: 0; border-radius: 0; background: var(--text); clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%); }
+.dials .effect { color: var(--soft); font-size: 15px; line-height: 1.1; min-height: 33px; }
 
 /* Whose ball it is, while the point runs. */
 .whose { position: absolute; left: 0; bottom: calc(24px + var(--safe-bottom)); padding: 6px 26px 7px 18px; background: var(--panel); color: var(--soft); font-size: 24px; font-weight: 700; clip-path: polygon(0 0, 100% 0, calc(100% - 14px) 100%, 0 100%); animation: slide-in 0.2s cubic-bezier(0.2, 0.9, 0.3, 1); }

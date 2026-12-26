@@ -5,6 +5,7 @@
 | GitHub Pages workflow and front page | done |
 | 1. Rally engine | done and balanced: `docs/ENGINE.md` says how it works, `docs/BALANCE.md` how it measures |
 | 2. One complete match | done: from the first ball to the analysis, tested five times by a fresh pair of eyes, the last time on the final balance: no serious problem left |
+| Controls | new since 26 December (Jesse): a rally in small choices with a stop at every one, and power and spin on every shot (`docs/DECISIONS.md`, the last lines). **Everything below was balanced and tested for the controls before that**, and follows when Jesse is happy with these |
 | 3. Team simulation | logic done and balanced: `docs/TEAM.md` says how it works, `docs/BALANCE_TEAM.md` how it measures; playable on screen: line-up, bench, day report |
 | 4. Career | logic of the season and the tournaments done (`docs/CAREER.md`): calendar, league, training, conditions, offers, knock-out weekends, bot; 93 events, six rivals and The Mirror (`docs/STORY.md`). Playable on screen from the first week to the next competition (`docs/ARCHITECTURE.md`, "The career on screen"); waits for a test by somebody else |
 | Puzzles | playable (`docs/PUZZLES.md`): one a day, more around your level, your own mistakes; a year of 365 for the final engine; tested, meets the spec |
@@ -19,3 +20,4 @@
 - Offline play, installing, updates and saving to a file work (`docs/ARCHITECTURE.md`). The interface for real players is ready but has no screen yet. Installing has not been tried on a real phone.
 - `docs/BALANCE.md` has one miss out of 69: the best possible play wins 39% against a pair one level better, where 28 to 38% was the goal. That is within the noise of the measurement.
 - The pace of a career is measured in full with rackets and signatures (`docs/BALANCE_CAREER.md`, 16 of 16 targets): the best bot reaches level 1 after a median of 7.5 years. It varies: one of the eight careers took 5.5 years, the slowest 8.7. That is with the best choice at every key point; the quick simulation says about 8.7 years for somebody who plays well but not perfectly.
+- **Owed since the new controls** (26 December), to do when they are final: the full balance (`npm run calibrate`, the table of best shots in `tools/calibrate.ts` still counts the parts of the volley apart), career, rackets and signatures (their calibrations), a year of puzzles instead of 60, the measures of the tutorial, the tables under "What the light means" in `docs/ARCHITECTURE.md`, and an analysis that also judges where I went.

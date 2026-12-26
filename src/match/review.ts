@@ -3,14 +3,14 @@
  * with the same luck for each. It only knows what I could have known, and it separates the
  * choice from the result.
  */
-import { Kind } from '../sim/contact.ts';
+import { Kind, type ContactKind } from '../sim/contact.ts';
 import { teamOf } from '../sim/court.ts';
 import { asKnownBy, type MatchSetup } from '../sim/match.ts';
 import { estimate, playOut } from '../sim/policy.ts';
 import { Rally, newChoice, type Choice } from '../sim/rally.ts';
 import { hash } from '../sim/rng.ts';
 import { LINES, listOptions, withLine } from '../sim/rollout.ts';
-import { plainChoice, powerOf } from './options.ts';
+import { plainChoice, powerOf, spinOf } from './options.ts';
 import { openOptions } from './read.ts';
 import { packChoice, rewind, unpackChoice, type PointLog } from './session.ts';
 
@@ -127,7 +127,7 @@ class Bench {
 }
 
 const same = (a: Choice, b: Choice): boolean =>
-  a.contact === b.contact && a.shot === b.shot && Math.abs(powerOf(a) - powerOf(b)) < 0.01 && Math.hypot(a.tx - b.tx, a.ty - b.ty) < 0.05 &&
+  a.contact === b.contact && a.shot === b.shot && Math.abs(powerOf(a) - powerOf(b)) < 0.01 && Math.abs(spinOf(a) - spinOf(b)) < 0.01 && Math.hypot(a.tx - b.tx, a.ty - b.ty) < 0.05 &&
   (Object.is(a.px, b.px) || Math.hypot(a.px - b.px, a.py - b.py) < 0.05);
 
 /** Difference between two candidates over the runs from `from` on, with its standard error. */
@@ -181,8 +181,9 @@ function sift(bench: Bench, plan: ReviewPlan, keep: Candidate[]): Candidate[] {
   const shift = all.reduce((s, c) => s + c.sum / c.n - c.prior, 0) / all.length;
   for (const c of all) c.prior += shift;
   field = field.sort(by).slice(0, 6);
-  // Where to go afterwards is part of the decision, for the best shots and for mine.
-  const spots = [...field.slice(0, 3), ...keep.slice(0, 1)].flatMap((c) =>
+  // In matches from before I could choose that later, where to go afterwards is part of the decision.
+  const placed = keep.length > 0 && !Number.isNaN(keep[0]!.choice.px);
+  const spots = !placed ? [] : [...field.slice(0, 3), ...keep.slice(0, 1)].flatMap((c) =>
     c.choice.shot === 'serve' && field.length === 0 ? [] : LINES.map((line) => new Candidate(withLine(r, c.choice, line), c.prior)),
   );
   for (const c of spots) bench.run(c, plan.rounds[0]);
@@ -221,7 +222,7 @@ export function judge(setup: MatchSetup, me: number, log: PointLog, key: number,
   const choice = unpackChoice(log.steps[step]!.choice);
   const bench = new Bench(r, hash(setup.seed, log.number, step));
   const mine = new Candidate(choice, estimate(r, choice));
-  const plainOne = plainChoice(r);
+  const plainOne = Number.isNaN(choice.px) ? { ...plainChoice(r), px: NaN, py: NaN } : plainChoice(r);
   const plain = same(plainOne, choice) ? mine : new Candidate(plainOne, estimate(r, plainOne));
   const ranked = sift(bench, plan, plain === mine ? [mine] : [mine, plain]);
   const best = ranked[0]!;
@@ -263,9 +264,10 @@ export function compare(r: Rally, a: Choice, b: Choice, seed: number, runs = 600
   return { a: weigh(x), b: weigh(y), gain: mean, se };
 }
 
-/** The coach's one hint: the best option after a decent look. */
-export function advise(setup: MatchSetup, me: number, log: PointLog, plan: ReviewPlan = FULL_REVIEW): Weighed {
+/** The coach's one hint: the best option after a decent look. `gone` are the ways to take the ball that have gone by. */
+export function advise(setup: MatchSetup, me: number, log: PointLog, gone: readonly ContactKind[] = [], plan: ReviewPlan = FULL_REVIEW): Weighed {
   const { rally } = rewind(setup, me, log, log.steps.length);
+  for (const k of gone) rally.contacts[k]!.ok = false;
   const r = asSeen(rally);
   const bench = new Bench(r, hash(setup.seed, log.number, log.steps.length));
   return weigh(sift(bench, plan, [])[0]!);

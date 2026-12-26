@@ -24,6 +24,8 @@ export interface Layers {
   path: Path | null;
   /** Seconds from the hit to the first bounce. */
   landed: number;
+  /** Show where it goes after the bounce all the time, and not only while the target moves. */
+  onward?: boolean;
   incoming: Path | null;
   /** Part of the incoming flight that is still to come, in seconds after their hit. */
   come: [number, number];
@@ -31,6 +33,8 @@ export interface Layers {
   beyond?: number | null;
   /** Where I take the ball. */
   contact: { x: number; y: number; z: number } | null;
+  /** Where they are going to hit it, while I choose where to go. */
+  theirs?: { x: number; y: number; z: number } | null;
   /** Where they put it away if it goes as planned. */
   danger: { x: number; y: number; z: number } | null;
   /** A second choice to compare with: its path, and where I went afterwards. */
@@ -77,7 +81,7 @@ export class Overlay {
   private readonly farGlow = new Glow();
   private readonly nearGlow = new Glow();
   private readonly path = new Ribbon(48, new THREE.Color(COLORS.target).multiplyScalar(BOOST), { casing: COLORS.dark });
-  private readonly after = new Ribbon(48, new THREE.Color(COLORS.target).multiplyScalar(BOOST), { dash: 0.5, opacity: 0.9 });
+  private readonly after = new Ribbon(48, new THREE.Color(COLORS.target).multiplyScalar(BOOST), { casing: COLORS.dark, dash: 0.42, opacity: 0.9 });
   private readonly come = new Ribbon(32, new THREE.Color(COLORS.white).multiplyScalar(1.2), { casing: COLORS.dark });
   private readonly beyond = new Ribbon(48, new THREE.Color(COLORS.white).multiplyScalar(1.2), { casing: COLORS.dark, dash: 0.35 });
   private readonly rival = new Ribbon(48, new THREE.Color(COLORS.white).multiplyScalar(1.3), { casing: COLORS.dark, dash: 0.45 });
@@ -272,13 +276,13 @@ export class Overlay {
     }
     const p = l.path;
     // After the bounce only while the target moves: that is when the glass matters.
-    this.touch += ((dragging ? 1 : 0) - this.touch) * (1 - Math.exp(-12 * dt));
+    this.touch += ((dragging || l.onward ? 1 : 0) - this.touch) * (1 - Math.exp(-12 * dt));
     this.path.mesh.visible = p !== null;
     this.after.mesh.visible = p !== null && this.touch > 0.02;
     if (p) {
       const reach = l.landed * Math.min(1, show * 1.15);
       this.path.set(along(p, 0, reach, 48), eye, 0.17);
-      this.after.set(along(p, l.landed, l.landed + (p.dead - l.landed) * 0.95, 48), eye, 0.09);
+      this.after.set(along(p, l.landed, l.landed + (p.dead - l.landed) * 0.95, 48), eye, l.onward ? 0.15 : 0.11);
       this.path.mesh.material.uniforms.opacity!.value = shot;
       this.after.mesh.material.uniforms.opacity!.value = Math.max(0, show - 0.5) * 1.8 * this.touch;
     }
@@ -309,9 +313,10 @@ export class Overlay {
       this.danger.position.set(l.danger.x, l.danger.z, -l.danger.y);
       this.danger.material.uniforms.show!.value = Math.max(0, show - 0.4) * 1.66;
     }
-    this.mark.visible = l.contact !== null && !close;
-    if (l.contact) {
-      this.mark.position.set(l.contact.x, l.contact.z, -l.contact.y);
+    const hit = l.contact ?? l.theirs ?? null;
+    this.mark.visible = hit !== null && !(close && l.contact);
+    if (hit) {
+      this.mark.position.set(hit.x, hit.z, -hit.y);
       this.mark.material.uniforms.show!.value = show;
     }
   }

@@ -6,10 +6,15 @@ import { Flight, losesPoint } from './physics.ts';
 import { bodiesAfter, perfectFlight } from './preview.ts';
 import { Rally, newChoice, type Choice } from './rally.ts';
 import { hash } from './rng.ts';
-import { SERVE_TARGETS, legalShots } from './shots.ts';
+import { SERVE_TARGETS, allIdeasFor, legalShots, type Idea } from './shots.ts';
 import { RISKS } from './types.ts';
 
-/** Every shot, target and risk that makes sense for the ball in front of the hitter. */
+/** An idea, aimed at a place on the court. */
+export const aimed = (i: Idea, contact: ContactKind, tx: number, ty: number): Choice => ({
+  contact, shot: i.shot, risk: i.risk, power: i.power, spin: i.spin, tx, ty, px: NaN, py: NaN,
+});
+
+/** Every shot, target and way to hit it that makes sense for the ball in front of the hitter. */
 export function listOptions(r: Rally): Choice[] {
   const out: Choice[] = [];
   const dir = facing(teamOf(r.hitter));
@@ -24,10 +29,9 @@ export function listOptions(r: Rally): Choice[] {
   for (let k = 0; k < KINDS; k++) {
     const c = r.contacts[k]!;
     if (!c.ok) continue;
-    for (const { name: shot, targets } of legalShots(c, r.isReturn))
-      for (const [across, depth] of targets)
-        for (const risk of RISKS)
-          out.push({ contact: k as ContactKind, shot, risk, tx: across * dir, ty: depth * dir, px: NaN, py: NaN });
+    for (const spec of legalShots(c, r.isReturn))
+      for (const idea of allIdeasFor(spec, c))
+        for (const [across, depth] of idea.targets) out.push(aimed(idea, k as ContactKind, across * dir, depth * dir));
   }
   return out;
 }
@@ -37,7 +41,7 @@ const trial = new Flight();
 const LANES = [-4, -2.7, -1.35, 0, 1.35, 2.7, 4] as const;
 
 /**
- * For every shot and every preset of power: the place where the best answer is the least
+ * For every shot and every way to hit it: the place where the best answer is the least
  * comfortable. The usual targets are where people aim by habit; these come from looking at who
  * stands where. About 10 ms, so for searches and not for the AI on court.
  */
@@ -50,13 +54,13 @@ export function weakSpots(r: Rally): Choice[] {
   for (let k = 0; k < KINDS; k++) {
     const c = r.contacts[k]!;
     if (!c.ok) continue;
-    for (const { name: shot, targets } of legalShots(c, r.isReturn)) {
-      const depths = targets.map(([, d]) => d);
-      const near = Math.min(...depths);
-      const far = Math.max(...depths);
-      for (const risk of RISKS) {
+    for (const spec of legalShots(c, r.isReturn)) {
+      for (const idea of allIdeasFor(spec, c)) {
+        const depths = idea.targets.map(([, d]) => d);
+        const near = Math.min(...depths);
+        const far = Math.max(...depths);
         let least = 9;
-        const best: Choice = { contact: k as ContactKind, shot, risk, tx: 0, ty: far * dir, px: NaN, py: NaN };
+        const best = aimed(idea, k as ContactKind, 0, far * dir);
         for (const across of LANES) {
           const aim: Choice = { ...best, tx: across * dir };
           const bodies = bodiesAfter(r, aim);

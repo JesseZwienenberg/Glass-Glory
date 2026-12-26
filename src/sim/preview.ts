@@ -5,7 +5,7 @@ import { timeToReach, type Body } from './movement.ts';
 import { BALL_RADIUS, End, Flight, free, freeFlight, losesPoint, simulate, type Launch, type Physics, type ServeBox } from './physics.ts';
 import { advance, followDelay, readDelay, readiness, recoverDelay, strainOf, type Choice, type Rally } from './rally.ts';
 import { Rng } from './rng.ts';
-import { SHOT_SPECS, flightTime, paceOf, perturb, solveLaunch, spreadFactor, spreadOf, swingOf, type Spread } from './shots.ts';
+import { flightTime, newStroke, perturb, solveLaunch, spreadFactor, spreadOf, strokeOf, type Spread } from './shots.ts';
 
 /**
  * What the player may see while choosing. Everything here comes from the functions that also
@@ -41,6 +41,7 @@ const nominal = newLaunch();
 const varied = newLaunch();
 const spread: Spread = { speed: 0, lift: 0, aim: 0, spin: 0, dip: 0 };
 const trial = new Flight();
+const stroke = newStroke();
 const rng = new Rng();
 
 /** Where a ball would land without a net or walls in the way. */
@@ -63,14 +64,13 @@ function landing(ph: Physics, l: Launch, guess: number, ownGlass: boolean): { x:
 const serveBoxOf = (r: Rally, ch: Choice): ServeBox | null =>
   ch.shot === 'serve' ? { side: (-facing(teamOf(r.hitter)) * (r.fromRight ? 1 : -1)) as 1 | -1 } : null;
 
-/** The launch this player is trying to produce. Returns the planned time to the target. */
+/** The launch this player is trying to produce, and `stroke`. Returns the planned time to the target. */
 function plan(r: Rally, ch: Choice, l: Launch): number {
   const { skills } = r.ctx.seats[r.hitter]!;
   const c = r.contacts[ch.contact]!;
-  const spec = SHOT_SPECS[ch.shot];
-  const risk = swingOf(ch);
-  const time = flightTime(c, spec, risk, paceOf(skills, c, spec, risk), ch.tx, ch.ty);
-  solveLaunch(r.ctx.physics, skills, c, spec, time, ch.tx, ch.ty, l);
+  strokeOf(skills, ch, stroke);
+  const time = flightTime(c, stroke, ch.tx, ch.ty);
+  solveLaunch(r.ctx.physics, stroke, c, time, ch.tx, ch.ty, l);
   return time;
 }
 
@@ -87,8 +87,7 @@ export function previewShot(r: Rally, ch: Choice, out: Flight = new Flight()): S
   const ph = r.ctx.physics;
   perfectFlight(r, ch, out);
   const time = plan(r, ch, nominal);
-  const spec = SHOT_SPECS[ch.shot];
-  spreadOf(spreadFactor(seat.skills, r.contacts[ch.contact]!, spec, swingOf(ch), strainOf(r, seat, ch.tx)), spread, seat.skills.dip[spec.id]);
+  spreadOf(spreadFactor(stroke, r.contacts[ch.contact]!, strainOf(r, seat, ch.tx)), spread, stroke);
   const serveBox = serveBoxOf(r, ch);
 
   let good = 0;
@@ -155,7 +154,7 @@ export function bodiesAfter(r: Rally, ch: Choice): Body[] {
   const { skills } = seats[h]!;
   const team = teamOf(h);
   const c = r.contacts[ch.contact]!;
-  const spec = SHOT_SPECS[ch.shot];
+  const { read } = strokeOf(skills, ch, stroke);
   const bodies = r.bodies.map((from, i) => {
     const b = { ...from };
     const legs = seats[i]!.legs;
@@ -165,9 +164,9 @@ export function bodiesAfter(r: Rally, ch: Choice): Body[] {
   });
   const surprise = ch.shot === 'serve' ? 1 : readyFor(r, bodies)[sideOf(team, ch.tx)]!;
   bodies.forEach((b, i) => {
-    if (i === h) b.delay = recoverDelay(skills, spec, c);
+    if (i === h) b.delay = recoverDelay(stroke, c);
     else if (i === partnerOf(h)) b.delay = followDelay(b, chemistry[team]);
-    else b.delay = readDelay(r.ctx, i, b, h, spec, surprise);
+    else b.delay = readDelay(r.ctx, i, b, h, read, surprise);
   });
   return bodies;
 }

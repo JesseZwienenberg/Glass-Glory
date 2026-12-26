@@ -10,16 +10,24 @@ import {
   RISK_SPECS,
   SERVE_TARGETS,
   SHOT_SPECS,
+  POWER_OF,
+  SPINS,
   flightTime,
+  ideasFor,
   isLob,
   legalShots,
-  paceOf,
+  newStroke,
+  plainStroke,
+  riskAt,
   spreadFactor,
   spreadOf,
-  swingOf,
+  strokeOf,
+  type Idea,
   type RiskSpec,
   type ShotSpec,
   type Spread,
+  type Stroke,
+  type Swing,
 } from './shots.ts';
 import { SHOTS } from './types.ts';
 
@@ -54,6 +62,7 @@ export const FEATURES = [
   'time',
   'liftsThem',
   'middle',
+  'heavy',
 ] as const;
 export const FEATURE_COUNT = FEATURES.length;
 
@@ -62,10 +71,11 @@ export const F = new Float64Array(FEATURE_COUNT);
 
 const rng = new Rng();
 const spread: Spread = { speed: 0, lift: 0, aim: 0, spin: 0, dip: 0 };
+const stroke = newStroke();
 const spot: Spot = { x: 0, y: 0, vx: 0, vy: 0 };
 const foes: [Body, Body] = [
-  { x: 0, y: 0, vx: 0, vy: 0, delay: 0, tx: 0, ty: 0 },
-  { x: 0, y: 0, vx: 0, vy: 0, delay: 0, tx: 0, ty: 0 },
+  { x: 0, y: 0, vx: 0, vy: 0, delay: 0, tx: 0, ty: 0, since: 0 },
+  { x: 0, y: 0, vx: 0, vy: 0, delay: 0, tx: 0, ty: 0, since: 0 },
 ];
 
 const shotWeights = new Float64Array(SHOTS.length);
@@ -76,16 +86,22 @@ export function loadWeights(): void {
 loadWeights();
 
 /** Shape of a shot on paper: a drag-free arc from contact to target. */
-const arc: Arc = { time: 0, vx: 0, vy: 0, vz: 0, inChance: 0 };
+const arc: Arc = { time: 0, vx: 0, vy: 0, vz: 0, g: G, inChance: 0 };
 
-/** Chance that a stroke clears the net and stays in, from the same spread the stroke will get. */
-export function estimateIn(c: Contact, tx: number, ty: number, time: number, s: Spread): number {
+/** How spin bends the ball on paper, in m/s2 per rad/s of topspin and m/s. */
+const BEND = 0.0012;
+
+/** Chance that a stroke clears the net and stays in, from the same spread the stroke will get. `top` is topspin in rad/s. */
+export function estimateIn(c: Contact, tx: number, ty: number, time: number, s: Spread, top = 0): number {
   const dx = tx - c.x;
   const dy = ty - c.y;
   const dist = Math.sqrt(dx * dx + dy * dy);
   const flat = dist / time;
-  const up = 0.5 * G * time - c.z / time;
-  const fall = Math.sqrt(up * up + 2 * G * c.z);
+  // Topspin pulls the ball down and slice holds it up.
+  const g = G + BEND * top * flat;
+  const up = 0.5 * g * time - c.z / time;
+  const fall = Math.sqrt(up * up + 2 * g * c.z);
+  arc.g = g;
   arc.time = time;
   arc.vx = dx / time;
   arc.vy = dy / time;
@@ -102,10 +118,10 @@ export function estimateIn(c: Contact, tx: number, ty: number, time: number, s: 
 
   const share = Math.abs(c.y) / Math.abs(dy);
   const tn = share * time;
-  const height = c.z + up * tn - 0.5 * G * tn * tn;
+  const height = c.z + up * tn - 0.5 * g * tn * tn;
   const reach = share * dist;
   const nLift = reach * s.lift * (1 + (up * up) / (flat * flat));
-  const nSpeed = G * tn * tn * s.speed;
+  const nSpeed = g * tn * tn * s.speed;
   const sn = Math.sqrt(nLift * nLift + nSpeed * nSpeed) + 0.03;
   // Whoever tends to miss low hits the net more often, and the glass less.
   const over = cdf((height - netHeight(c.x + dx * share) - s.dip * nLift) / sn);
@@ -119,14 +135,15 @@ export function estimateIn(c: Contact, tx: number, ty: number, time: number, s: 
  * Judges the arc in `arc`: who can reach it, how, and how good that ball is for them.
  * Fills F and returns the expected chance to win the point.
  */
-function judge(ctx: PointContext, seat: Seat, team: number, c: Contact, spec: ShotSpec, kind: ContactKind, tx: number, ty: number): number {
+function judge(ctx: PointContext, team: number, c: Contact, s: Stroke, kind: ContactKind, tx: number, ty: number): number {
   const seats = ctx.seats;
-  const read = seat.skills.read[spec.id]! * ready[sideOf(team, tx)]!;
+  const { spec } = s;
+  const read = s.read * ready[sideOf(team, tx)]!;
   const first = team === 0 ? 2 : 0;
   foes[0].delay = seats[first]!.legs.reaction * read + CAUGHT * (Math.abs(foes[0].vx) + Math.abs(foes[0].vy));
   foes[1].delay = seats[first + 1]!.legs.reaction * read + CAUGHT * (Math.abs(foes[1].vx) + Math.abs(foes[1].vy));
   const land = Math.abs(ty);
-  foreseeReply(seats, foes, team, c.x, c.y, c.z, arc, tx, land, spec.top * seat.skills.spin[spec.id]!);
+  foreseeReply(seats, foes, team, c.x, c.y, c.z, arc, tx, land, s.top * s.spin);
 
   const p = arc.inChance;
   const q = p * reply.reach;
@@ -172,6 +189,7 @@ function judge(ctx: PointContext, seat: Seat, team: number, c: Contact, spec: Sh
   // A lob over somebody who holds the net takes the net away, whatever they do with the ball.
   F[16] = isLob(spec) ? p * ((Math.abs(foes[0].y) < 5 ? 0.5 : 0) + (Math.abs(foes[1].y) < 5 ? 0.5 : 0)) : 0;
   F[17] = p * Math.max(0, 1 - Math.abs(tx) * 0.7);
+  F[18] = q * s.heavy;
 
   let v = p * (shotWeights[spec.id]! + WEIGHTS.kind[kind]!);
   const w = WEIGHTS.features[spec.family]!;
@@ -198,18 +216,21 @@ function foresee(r: Rally, team: number, t: number): void {
   readiness(r.aims, r.hitter, foes[0], foes[1], ready, r.ctx.seats[r.hitter]!.flair?.habits);
 }
 
+/** Fills `arc` for a stroke, chance to land in included. */
+function weighArc(c: Contact, s: Stroke, tx: number, ty: number, strain: number): void {
+  spreadOf(spreadFactor(s, c, strain), spread, s);
+  estimateIn(c, tx, ty, flightTime(c, s, tx, ty), spread, s.top * s.spin);
+}
+
 /** The AI's own estimate for one option: the chance to win the point with it. */
 export function estimate(r: Rally, ch: Choice): number {
   const seat = r.ctx.seats[r.hitter]!;
   const team = teamOf(r.hitter);
   const c = r.contacts[ch.contact]!;
   foresee(r, team, c.t);
-  const spec = SHOT_SPECS[ch.shot];
-  const risk = swingOf(ch);
-  const time = flightTime(c, spec, risk, paceOf(seat.skills, c, spec, risk), ch.tx, ch.ty);
-  spreadOf(spreadFactor(seat.skills, c, spec, risk, strainOf(r, seat, ch.tx)), spread, seat.skills.dip[spec.id]);
-  estimateIn(c, ch.tx, ch.ty, time, spread);
-  return judge(r.ctx, seat, team, c, spec, ch.contact, ch.tx, ch.ty);
+  strokeOf(seat.skills, ch, stroke);
+  weighArc(c, stroke, ch.tx, ch.ty, strainOf(r, seat, ch.tx));
+  return judge(r.ctx, team, c, stroke, ch.contact, ch.tx, ch.ty);
 }
 
 const shotNoise = new Float64Array(SHOTS.length);
@@ -221,13 +242,13 @@ const TOP = 3;
 const topValue = new Float64Array(TOP);
 const topNoise = new Float64Array(TOP);
 const topKind = new Int32Array(TOP);
-const topShot: ShotSpec[] = [SHOT_SPECS.ground, SHOT_SPECS.ground, SHOT_SPECS.ground];
+const topIdea: (Idea | null)[] = [null, null, null];
 const topX = new Float64Array(TOP);
 const topY = new Float64Array(TOP);
 
 /** How a team's plan for the match changes the appeal of the option in `reply`. */
-function tacticBonus(ctx: PointContext, team: 0 | 1, spec: ShotSpec, tx: number, contactDepth: number): number {
-  const shot = spec.name;
+function tacticBonus(ctx: PointContext, team: 0 | 1, idea: Idea, tx: number, contactDepth: number): number {
+  const shot = idea.as.name;
   switch (ctx.tactic[team]) {
     case 'balanced':
       return 0;
@@ -249,7 +270,8 @@ function tacticBonus(ctx: PointContext, team: 0 | 1, spec: ShotSpec, tx: number,
 }
 
 const { safe: SAFE, normal: NORMAL, bold: BOLD } = RISK_SPECS;
-const SECOND_RISKS: readonly RiskSpec[] = [SAFE, BOLD];
+/** The hardest swing that comes to mind. Full power is for whoever wants to take the risk. */
+const HARDEST = POWER_OF.bold;
 
 /** Limits a player to some shots or to one risk. Used by the bots that test for dominant habits. */
 export interface Habit {
@@ -266,6 +288,7 @@ export function decide(r: Rally, out: Choice, habit: Habit | null = null): Choic
   out.px = NaN;
   out.py = NaN;
   out.power = undefined;
+  out.spin = undefined;
   rng.reseed(hash(r.seed, r.strokes, 2));
   if (r.contacts[Kind.Serve]!.ok) return decideServe(r, seat, team, out, habit?.risk);
 
@@ -277,8 +300,7 @@ export function decide(r: Rally, out: Choice, habit: Habit | null = null): Choic
   // shots with the most options.
   for (let i = 0; i < shotNoise.length; i++) shotNoise[i] = noise * 0.9 * rng.tri();
   topValue.fill(-9);
-  const base = habit?.risk ?? NORMAL;
-  const { dip } = seat.skills;
+  const only = habit?.risk && POWER_OF[habit.risk.name];
   // For somebody in a groove the side matters as well.
   const groove = seat.flair !== null && seat.flair.same !== seat.flair.other;
 
@@ -294,43 +316,48 @@ export function decide(r: Rally, out: Choice, habit: Habit | null = null): Choic
     for (let s = 0; s < shots.length; s++) {
       const spec = shots[s]!;
       if (habit?.shots && !habit.shots.includes(spec)) continue;
-      const pace = paceOf(seat.skills, c, spec, base);
-      if (!groove) spreadOf(spreadFactor(seat.skills, c, spec, base, strainOf(r, seat, 0)), spread, dip[spec.id]);
-      const taste = seat.taste[spec.id]! + shotNoise[spec.id]! + moment;
+      const ideas = ideasFor(spec, c);
       const lob = isLob(spec);
-      const targets = spec.targets;
-      for (let i = 0; i < targets.length; i++) {
-        if (rng.next() > mind.sight) continue;
-        const tx = targets[i]![0] * facing(team);
-        const ty = targets[i]![1] * facing(team);
-        if (groove) spreadOf(spreadFactor(seat.skills, c, spec, base, strainOf(r, seat, tx)), spread, dip[spec.id]);
-        estimateIn(c, tx, ty, flightTime(c, spec, base, pace, tx, ty), spread);
-        let own =
-          taste +
-          noise * 0.45 * rng.tri() +
-          memory.zones[zoneOf(team, tx, lob)]!;
-        // Even a perfect answer to this ball would not make up for the chance to miss it.
-        if (arc.inChance * BEST_CASE + own <= topValue[TOP - 1]!) continue;
-        const worth = judge(ctx, seat, team, c, spec, k as ContactKind, tx, ty);
-        own += execution * tacticBonus(ctx, team, spec, tx, depth);
-        const v = worth + own;
-        if (v <= topValue[TOP - 1]!) continue;
-        let at = TOP - 1;
-        while (at > 0 && v > topValue[at - 1]!) {
-          topValue[at] = topValue[at - 1]!;
-          topNoise[at] = topNoise[at - 1]!;
-          topKind[at] = topKind[at - 1]!;
-          topShot[at] = topShot[at - 1]!;
-          topX[at] = topX[at - 1]!;
-          topY[at] = topY[at - 1]!;
-          at--;
+      for (let n = 0; n < ideas.length; n++) {
+        const idea = ideas[n]!;
+        // Whoever knows only one way to hit has one kind of volley.
+        if (only !== undefined && n > 0) break;
+        strokeOf(seat.skills, only === undefined ? idea : { ...idea, power: only }, stroke);
+        const strain = strainOf(r, seat, 0);
+        const taste = seat.taste[idea.as.id]! + shotNoise[idea.as.id]! + moment;
+        const { targets } = idea;
+        for (let i = 0; i < targets.length; i++) {
+          if (rng.next() > mind.sight) continue;
+          const tx = targets[i]![0] * facing(team);
+          const ty = targets[i]![1] * facing(team);
+          weighArc(c, stroke, tx, ty, groove ? strainOf(r, seat, tx) : strain);
+          let own =
+            taste +
+            noise * 0.45 * rng.tri() +
+            memory.zones[zoneOf(team, tx, lob)]!;
+          // Even a perfect answer to this ball would not make up for the chance to miss it.
+          if (arc.inChance * BEST_CASE + own <= topValue[TOP - 1]!) continue;
+          const worth = judge(ctx, team, c, stroke, k as ContactKind, tx, ty);
+          own += execution * tacticBonus(ctx, team, idea, tx, depth);
+          const v = worth + own;
+          if (v <= topValue[TOP - 1]!) continue;
+          let at = TOP - 1;
+          while (at > 0 && v > topValue[at - 1]!) {
+            topValue[at] = topValue[at - 1]!;
+            topNoise[at] = topNoise[at - 1]!;
+            topKind[at] = topKind[at - 1]!;
+            topIdea[at] = topIdea[at - 1]!;
+            topX[at] = topX[at - 1]!;
+            topY[at] = topY[at - 1]!;
+            at--;
+          }
+          topValue[at] = v;
+          topNoise[at] = own;
+          topKind[at] = k;
+          topIdea[at] = idea;
+          topX[at] = tx;
+          topY[at] = ty;
         }
-        topValue[at] = v;
-        topNoise[at] = own;
-        topKind[at] = k;
-        topShot[at] = spec;
-        topX[at] = tx;
-        topY[at] = ty;
       }
     }
   }
@@ -338,39 +365,64 @@ export function decide(r: Rally, out: Choice, habit: Habit | null = null): Choic
   let best = topValue[0]!;
   // Nothing came to mind, or the habit does not fit this ball: take any sensible option.
   if (best <= -9) return habit ? decide(r, out) : firstThought(r, out);
+  const first = topIdea[0]!;
   out.contact = topKind[0]! as ContactKind;
-  out.shot = topShot[0]!.name;
-  out.risk = base.name;
+  out.shot = first.shot;
+  out.power = only ?? first.power;
+  out.risk = riskAt(out.power!);
+  out.spin = first.spin;
   out.tx = topX[0]!;
   out.ty = topY[0]!;
-  if (habit?.risk) return out;
+  if (only !== undefined) return out;
+  // The best few thoughts once more: harder and softer, and then with less and more spin.
   for (let i = 0; i < TOP && topValue[i]! > -9; i++) {
     const k = topKind[i]! as ContactKind;
     const c = r.contacts[k]!;
     foresee(r, team, c.t);
-    const spec = topShot[i]!;
+    const { shot, power: from, spin: usual } = topIdea[i]!;
     const tx = topX[i]!;
     const ty = topY[i]!;
-    for (const risk of SECOND_RISKS) {
-      spreadOf(spreadFactor(seat.skills, c, spec, risk, strainOf(r, seat, tx)), spread, dip[spec.id]);
-      estimateIn(c, tx, ty, flightTime(c, spec, risk, paceOf(seat.skills, c, spec, risk), tx, ty), spread);
-      const v =
-        judge(ctx, seat, team, c, spec, k, tx, ty) +
-        topNoise[i]! +
-        (risk === BOLD ? mind.bold : -mind.bold * 0.5) +
-        noise * 0.35 * rng.tri();
-      if (v > best) {
-        best = v;
-        out.contact = k;
-        out.shot = spec.name;
-        out.risk = risk.name;
-        out.tx = tx;
-        out.ty = ty;
-      }
+    const strain = strainOf(r, seat, tx);
+    const swing = again;
+    swing.shot = shot;
+    const weigh = (power: number, spin: number): number => {
+      swing.power = power;
+      swing.spin = spin;
+      strokeOf(seat.skills, swing, stroke);
+      weighArc(c, stroke, tx, ty, strain);
+      const daring = power > from! ? mind.bold : power < from! ? -mind.bold * 0.5 : 0;
+      return judge(ctx, team, c, stroke, k, tx, ty) + topNoise[i]! + daring + noise * 0.35 * rng.tri();
+    };
+    let own = topValue[i]!;
+    let power = from!;
+    let spin = usual!;
+    for (const step of [-0.5, 0.5]) {
+      const p = from! + step;
+      if (p < -1 || p > HARDEST) continue;
+      const v = weigh(p, spin);
+      if (v <= own) continue;
+      own = v;
+      power = p;
     }
+    for (const s of SPINS[shot].tries) {
+      const v = weigh(power, s);
+      if (v <= own) continue;
+      own = v;
+      spin = s;
+    }
+    if (own <= best) continue;
+    best = own;
+    out.contact = k;
+    out.shot = shot;
+    out.risk = riskAt(power);
+    out.power = power;
+    out.spin = spin;
+    out.tx = tx;
+    out.ty = ty;
   }
   return out;
 }
+const again: Swing = { shot: 'volley', risk: 'normal', power: 0, spin: 0 };
 
 /** The safest version of the first shot in the book. Only when a player sees no option at all. */
 function firstThought(r: Rally, out: Choice): Choice {
@@ -381,6 +433,8 @@ function firstThought(r: Rally, out: Choice): Choice {
   out.contact = k as ContactKind;
   out.shot = spec.name;
   out.risk = 'safe';
+  out.power = POWER_OF.safe;
+  out.spin = SPINS[spec.name].usual;
   out.tx = spec.targets[2]![0] * facing(team);
   out.ty = spec.targets[2]![1] * facing(team);
   return out;
@@ -401,13 +455,12 @@ function decideServe(r: Rally, seat: Seat, team: number, out: Choice, only?: Ris
   out.shot = 'serve';
   for (const risk of SERVE_RISKS) {
     if (only && risk !== only) continue;
-    const pace = paceOf(seat.skills, c, SERVE, risk);
-    spreadOf(spreadFactor(seat.skills, c, SERVE, risk, strainOf(r, seat, 0)), spread, seat.skills.dip[SERVE.id]);
+    plainStroke(seat.skills, SERVE, risk, stroke);
+    const strain = strainOf(r, seat, 0);
     for (let i = 0; i < SERVE_TARGETS.length; i++) {
       const tx = SERVE_TARGETS[i]![0] * side;
       const ty = SERVE_TARGETS[i]![1] * facing(team);
-      const time = flightTime(c, SERVE, risk, pace, tx, ty);
-      estimateIn(c, tx, ty, time, spread);
+      weighArc(c, stroke, tx, ty, strain);
       // The box ends at the service line and at the centre line, not at the glass.
       const p =
         arc.inChance *

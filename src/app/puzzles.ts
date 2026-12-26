@@ -1,7 +1,7 @@
 /** Leads the puzzles: which one is on court, what I answered, and what it is worth. */
 import { batch, signal } from '@preact/signals';
 import type { Choice } from '../sim/rally.ts';
-import { withSpot } from '../match/options.ts';
+import { asPlayedNow, withSpot } from '../match/options.ts';
 import { Session, packChoice, rewind, unpackChoice, type SessionSave } from '../match/session.ts';
 import { answered, dayOf, forgetMistake, idOf, nextPuzzle, puzzleOn, tried } from '../puzzles/book.ts';
 import { positionOf, printOf, rallyAt } from '../puzzles/position.ts';
@@ -159,7 +159,7 @@ export function playOwn(): void {
     }
     if (same) {
       begin({
-        kind: 'own', title: 'Your own mistake', position: { setup: m.setup, me: m.me, log: m.log, at: m.at }, best: unpackChoice(m.best), tempting: unpackChoice(m.mine),
+        kind: 'own', title: 'Your own mistake', position: { setup: m.setup, me: m.me, log: m.log, at: m.at }, best: asPlayedNow(unpackChoice(m.best)), tempting: unpackChoice(m.mine),
         room: roomFor(m.loss), puzzle: null, mistake: m, day: null, tries: 0, shown: false,
       });
       return;

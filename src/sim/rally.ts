@@ -1,7 +1,7 @@
 import { sideOf, zoneOf, type PointContext, type Seat } from './context.ts';
 import { Contact, KINDS, Kind, findContacts, standAt, type ContactKind } from './contact.ts';
 import { facing, partnerOf, teamOf, type Team } from './court.ts';
-import { BACK, MID, NET, coverSpot, lineAfter, lineDepth, spotX } from './formation.ts';
+import { BACK, MID, NET, coverSpot, lineAfter, lineDepth, spotX, type Line } from './formation.ts';
 import { bodyAt, type Body, type Legs, type Spot } from './movement.ts';
 import { End, Flight, losesPoint, simulate, type EndKind, type Launch } from './physics.ts';
 import { Rng, hash } from './rng.ts';
@@ -11,15 +11,14 @@ import {
   flightTime,
   gauge,
   isLob,
-  paceOf,
+  newStroke,
   perturb,
   solveLaunch,
   spreadFactor,
   spreadOf,
-  swingOf,
-  type ShotSpec,
-  type Skills,
+  strokeOf,
   type Spread,
+  type Stroke,
 } from './shots.ts';
 import type { Risk, Shot } from './types.ts';
 
@@ -30,6 +29,8 @@ export interface Choice {
   risk: Risk;
   /** How hard to swing, from -1 (soft) to 1 (full). Takes the place of `risk` when it is given. */
   power?: number | undefined;
+  /** How much spin, on the dial of this shot: see `SPINS`. Without it, it is a stroke from before there was a choice. */
+  spin?: number | undefined;
   tx: number;
   ty: number;
   /** Where the hitter recovers to. NaN lets the player use their own judgement. */
@@ -37,7 +38,7 @@ export interface Choice {
   py: number;
 }
 
-export const newChoice = (): Choice => ({ contact: 2, shot: 'ground', risk: 'normal', power: undefined, tx: 0, ty: 0, px: NaN, py: NaN });
+export const newChoice = (): Choice => ({ contact: 2, shot: 'ground', risk: 'normal', power: undefined, spin: undefined, tx: 0, ty: 0, px: NaN, py: NaN });
 
 export type Reason =
   | 'net'
@@ -66,7 +67,7 @@ export interface StrokeRecord {
   end: EndKind;
 }
 
-const newBody = (): Body => ({ x: 0, y: 0, vx: 0, vy: 0, delay: 0, tx: 0, ty: 0 });
+const newBody = (): Body => ({ x: 0, y: 0, vx: 0, vy: 0, delay: 0, tx: 0, ty: 0, since: 0 });
 
 function copyBody(a: Body, b: Body): void {
   a.x = b.x;
@@ -76,6 +77,7 @@ function copyBody(a: Body, b: Body): void {
   a.delay = b.delay;
   a.tx = b.tx;
   a.ty = b.ty;
+  a.since = b.since;
 }
 
 /** How much the best way to take this ball is a middle ball: 1 on the centre line, 0 near a side. */
@@ -92,14 +94,15 @@ function middleness(list: readonly Contact[]): number {
   return Math.max(0, 1 - Math.abs(x) / 2);
 }
 
-/** Moves a body along its way for `time` seconds. */
+/** Moves a body along its way, to `time` seconds after the last hit. */
 export function advance(b: Body, legs: Legs, time: number): void {
   bodyAt(b, legs, time, spot);
   b.x = spot.x;
   b.y = spot.y;
   b.vx = spot.vx;
   b.vy = spot.vy;
-  b.delay = Math.max(0, b.delay - time);
+  b.delay = Math.max(0, b.delay - (time - b.since));
+  b.since = 0;
 }
 
 /** How often two partners both wait for a ball that either could take. `gap`: how much better it is for one of them. */
@@ -107,14 +110,14 @@ export const doubtOf = (gap: number, chemistry: number, sameHabit = false): numb
 
 /**
  * Seconds before player `i` can react to a shot by `hitter`. A smash is hard to read; a high lob
- * gives everybody time. A pair that sends every ball to one opponent knows whose answer to watch.
+ * gives everybody time: `read` is from the stroke. A pair that sends every ball to one opponent knows whose answer to watch.
  */
-export function readDelay(ctx: PointContext, i: number, b: Body, hitter: number, spec: ShotSpec, surprise = 1): number {
+export function readDelay(ctx: PointContext, i: number, b: Body, hitter: number, read: number, surprise = 1): number {
   const seat = ctx.seats[i]!;
   const watched = ctx.target[teamOf(i)] === hitter ? 0.92 : 1;
   // Whoever starts running before they hit has to turn around when the ball goes the other way.
   if (seat.flair && surprise > 1) surprise = 1 + (surprise - 1) * seat.flair.guess;
-  const react = seat.legs.reaction * ctx.seats[hitter]!.skills.read[spec.id]! * watched * surprise;
+  const react = seat.legs.reaction * read * watched * surprise;
   return Math.max(b.delay, react) + CAUGHT * Math.hypot(b.vx, b.vy);
 }
 
@@ -162,7 +165,7 @@ const HOLE = 2.4;
  */
 export const CAUGHT = 0.04;
 /** Seconds before the hitter can move again. */
-export const recoverDelay = (k: Skills, spec: ShotSpec, c: Contact): number => k.recovery[spec.id]! + 0.22 * c.rush;
+export const recoverDelay = (s: Stroke, c: Contact): number => s.recovery + 0.22 * c.rush;
 /** Seconds before the partner moves along. Pairs who know each other need less. */
 export const followDelay = (b: Body, chemistry: number): number => Math.max(b.delay, 0.27 - 0.2 * chemistry);
 
@@ -179,6 +182,7 @@ const contactSet = (): Contact[] => Array.from({ length: KINDS + 1 }, () => new 
 const flight = new Flight();
 const launch: Launch = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, wx: 0, wy: 0, wz: 0 };
 const spread: Spread = { speed: 0, lift: 0, aim: 0, spin: 0, dip: 0 };
+const stroke = newStroke();
 const spot: Spot = { x: 0, y: 0, vx: 0, vy: 0 };
 const cover = { x: 0, y: 0 };
 const ready = new Float64Array(3);
@@ -240,6 +244,9 @@ export class Rally {
    * their own judgement. Used when the same partner plays two balls in a row.
    */
   readonly wish = new Float64Array(8).fill(NaN);
+  /** The line on which the pair that hit last wants to be, and where their ball lands across the court. */
+  line: Line = NET;
+  landX = 0;
 
   constructor(ctx: PointContext) {
     this.ctx = ctx;
@@ -284,6 +291,8 @@ export class Rally {
     this.incoming = o.incoming;
     this.surprise = o.surprise;
     this.between = o.between;
+    this.line = o.line;
+    this.landX = o.landX;
     for (let i = 0; i < 4; i++) {
       copyBody(this.bodies[i]!, o.bodies[i]!);
       this.run[i] = o.run[i]!;
@@ -322,6 +331,7 @@ export class Rally {
     b.delay = 0;
     b.tx = x;
     b.ty = y;
+    b.since = 0;
   }
 
   private setUp(): void {
@@ -386,11 +396,10 @@ export class Rally {
     // 2. The stroke, with the error this player makes on this ball.
     const strokeSeed = hash(this.seed, this.strokes, 1);
     rng.reseed(strokeSeed);
-    const spec = SHOT_SPECS[ch.shot];
-    const risk = swingOf(ch);
-    const time = flightTime(c, spec, risk, paceOf(seat.skills, c, spec, risk), ch.tx, ch.ty);
-    solveLaunch(ctx.physics, seat.skills, c, spec, time, ch.tx, ch.ty, launch);
-    spreadOf(spreadFactor(seat.skills, c, spec, risk, strainOf(this, seat, ch.tx)), spread, seat.skills.dip[spec.id]);
+    strokeOf(seat.skills, ch, stroke);
+    const time = flightTime(c, stroke, ch.tx, ch.ty);
+    solveLaunch(ctx.physics, stroke, c, time, ch.tx, ch.ty, launch);
+    spreadOf(spreadFactor(stroke, c, strainOf(this, seat, ch.tx)), spread, stroke);
     perturb(launch, spread, rng.gauss(), rng.gauss(), rng.gauss(), rng.gauss());
 
     // 3. The flight.
@@ -420,7 +429,7 @@ export class Rally {
     this.shots++;
     if (!serving) this.lastSide[h] = sideOf(team, ch.tx);
     this.incoming = ch.shot;
-    const lob = isLob(spec);
+    const lob = isLob(stroke.spec);
     if (Math.abs(c.y) > 6 && !serving) {
       this.fromBack[team] = this.fromBack[team]! + 1;
       if (lob) this.lobsFromBack[team] = this.lobsFromBack[team]! + 1;
@@ -437,11 +446,26 @@ export class Rally {
 
     // 4. The hitting pair recovers.
     rng.reseed(hash(this.seed, this.strokes, 4));
-    bodies[h]!.delay = recoverDelay(seat.skills, spec, c);
+    bodies[h]!.delay = recoverDelay(stroke, c);
     this.recoverTo(ch, c, team, dir, time);
 
     // 5. The other pair reads the ball and decides whose it is.
     this.receive(other, ch);
+  }
+
+  /**
+   * Player `i` changes their mind: from `at` seconds after the last hit they go to (x, y). Only for a player whose
+   * pair does not have the ball. Whoever plays it sees that, so ways to take it that have gone by are gone.
+   */
+  turn(i: number, at: number, x: number, y: number): void {
+    const b = this.bodies[i]!;
+    const { x: ox, y: oy } = b;
+    advance(b, this.ctx.seats[i]!.legs, at);
+    this.run[i] = this.run[i]! + Math.hypot(b.x - ox, b.y - oy);
+    b.since = at;
+    b.tx = x;
+    b.ty = y;
+    for (const c of this.contacts) if (c.t < at) c.ok = false;
   }
 
   private recoverTo(ch: Choice, c: Contact, team: Team, dir: number, time: number): void {
@@ -453,6 +477,8 @@ export class Rally {
     const landX = flight.bounced ? flight.bounceX : ch.tx;
     const landDepth = flight.bounced ? flight.bounceY * dir : ch.ty * dir;
     const line = lineAfter(ctx, team, ch.shot, Math.abs(c.y), landDepth, time, up);
+    this.line = line;
+    this.landX = landX;
     for (const i of [h, mate]) {
       const b = bodies[i]!;
       const mind = ctx.seats[i]!.mind;
@@ -502,7 +528,7 @@ export class Rally {
     this.between = 0;
     for (const i of [a, b]) {
       const body = bodies[i]!;
-      body.delay = readDelay(ctx, i, body, this.hitter, SHOT_SPECS[ch.shot], surprise);
+      body.delay = readDelay(ctx, i, body, this.hitter, stroke.read, surprise);
     }
     if (!serve) this.notice(team, ch.tx);
 
@@ -568,6 +594,7 @@ export class Rally {
     for (let k = 0; k < KINDS; k++) {
       const o = list[k]!;
       if (o.ok) {
+        o.heavy = stroke.heavy;
         this.contacts[k]!.copy(gauge(seats[taker]!.player, o));
         if (o.comfort > bestScore) {
           bestScore = o.comfort;

@@ -2,7 +2,7 @@ import { useState } from 'preact/hooks';
 import { career } from '../app/career.ts';
 import { forecastOf } from '../career/conditions.ts';
 import { helpOpen, play } from '../app/state.ts';
-import { HELP, PARTS, SERVES, shotHelp, type Entry, type Part } from '../content/help.ts';
+import { HELP, PARTS, SERVE_HELP, shotHelp, type Entry, type Part } from '../content/help.ts';
 import { Badge } from './Badge.tsx';
 import { Slip } from './career/parts.tsx';
 import { inReach } from './career/Week.tsx';
@@ -46,7 +46,7 @@ function MatchHelp() {
   const p = play.value;
   const d = p?.decision.value;
   const way = d?.ways.find((w) => w.kind === d.choice.contact);
-  const ball = !way ? [] : d!.choice.shot === 'serve' ? SERVES : shotHelp(way.shots);
+  const ball = !way ? [] : d!.choice.shot === 'serve' ? SERVE_HELP : shotHelp(way.shots);
   const parts = (Object.keys(PARTS) as Part[]).filter((x) => x !== 'ball' || ball.length > 0);
   const [part, setPart] = useState(parts[0]!);
   const listed = HELP.match.entries.filter((e) => e.part === part && (!e.needs || !p || p.shows(e.needs)));

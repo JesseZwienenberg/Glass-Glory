@@ -2,7 +2,6 @@
  * What there is to learn about a match, one thing at a time. A lesson waits for a ball that shows
  * what it is about, so it works in every match and with every version of the engine.
  */
-import { Kind } from '../sim/contact.ts';
 import { facing, partnerOf, teamOf } from '../sim/court.ts';
 import { previewShot } from '../sim/preview.ts';
 import type { Choice, Rally } from '../sim/rally.ts';
@@ -11,10 +10,14 @@ import { WINDY, windOf } from './wind.ts';
 import { blurFor, dangerOf, lightOf, newField, newLight, takenBy, theirReach, traitsOf } from './read.ts';
 
 /** The part of the screen a lesson points at. */
-export type Spot = 'shots' | 'when' | 'follow' | 'power' | 'views' | 'coach';
+export type Spot = 'shots' | 'when' | 'power' | 'spin' | 'views' | 'coach';
 
 /** What a guided match leaves out until the lesson with that name. */
-export type Extra = 'follow' | 'danger' | 'glass' | 'power' | 'open' | 'run' | 'them' | 'angle' | 'coach';
+export type Extra = 'danger' | 'power' | 'spin' | 'open' | 'them' | 'angle' | 'coach' | Stop;
+/** The other moments that time stands still: where to go, once more just before they hit, and when to take the ball. */
+export type Stop = 'go' | 'ready' | 'when';
+/** What somebody new has to know before the match stops for these as well. */
+export const FIRST: Record<Stop, readonly string[]> = { go: ['shot'], when: ['power'], ready: ['go', 'spin'] };
 
 export interface Lesson {
   /** Remembered in the settings, so never rename one. */
@@ -33,8 +36,6 @@ export interface Situation {
   ways: readonly Way[];
   /** What the screen starts with. */
   choice: Choice;
-  /** The view shows my own half, so my run can be seen and dragged. */
-  floor: boolean;
   /** A puzzle: one ball, no coach and no partner to get to know. */
   quiz: boolean;
 }
@@ -68,13 +69,6 @@ function somethingOpen({ rally: r, choice }: Situation): boolean {
   return lightOf(reach[0], reach[1], blurFor(r.ctx.seats[r.hitter]!), facing(teamOf(r.hitter)), light).spot !== null;
 }
 
-/** Far enough to see it as a line. */
-function runsSomewhere({ rally: r, choice }: Situation): boolean {
-  const { x, y } = r.contacts[choice.contact]!;
-  const { px, py } = withSpot(r, choice);
-  return Math.hypot(px - x, py - y) > 1;
-}
-
 /** Enough to be called wind in the forecast. */
 function blowing({ rally: r }: Situation): boolean {
   const { windX: x, windY: y } = r.ctx.physics;
@@ -90,12 +84,9 @@ function someoneStandsOut({ rally: r }: Situation): boolean {
 /** In order: the first one that fits and is new is told. */
 export const LESSONS: readonly Lesson[] = [
   {
-    id: 'serve', title: 'You serve', at: 'shots', fits: serving,
-    text: 'Choose where it goes and press Serve. The ball lands somewhere in the yellow ring.',
-  },
-  {
-    id: 'follow', title: 'After the serve', at: 'follow', fits: serving,
-    text: 'You can run to the net or stay back. Most points are won at the net.',
+    id: 'serve', title: 'You serve', fits: serving,
+    text: 'Drag the yellow target to where you want it. The ball lands somewhere in the ring.',
+    tried: 'Like that. The label says how often it is in: less often close to a line.',
   },
   {
     id: 'aim', title: 'This ball is yours', fits: playing,
@@ -117,13 +108,13 @@ export const LESSONS: readonly Lesson[] = [
     tried: 'You see it in the ring. In the middle is your usual swing.',
   },
   {
-    id: 'lob', title: 'Both at the net', at: 'shots', fits: (x) => playing(x) && canPlay(x, 'lob') && theyHoldTheNet(x),
-    text: 'So nobody is behind them. A lob goes over their heads and gives you time to come forward.',
+    id: 'spin', title: 'Spin', at: 'spin', fits: playing,
+    text: 'Slice stays low, topspin jumps. More spin is harder to return, and harder to control.',
+    tried: 'See the line after the bounce, and the ring. The small mark is your usual spin.',
   },
   {
-    id: 'glass', title: 'Let it pass', at: 'when', fits: (x) => x.choice.contact === Kind.Glass && x.ways.length > 1,
-    text: 'The top row is for when you hit it. Off the glass the ball is slower. Compare the rings.',
-    tried: 'Earlier gives them less time. Later gives you more.',
+    id: 'lob', title: 'Both at the net', at: 'shots', fits: (x) => playing(x) && canPlay(x, 'lob') && theyHoldTheNet(x),
+    text: 'So nobody is behind them. A lob goes over their heads and gives you time to come forward.',
   },
   {
     id: 'high', title: 'A high ball', at: 'shots', fits: (x) => canPlay(x, 'smash', 'bandeja'),
@@ -136,11 +127,6 @@ export const LESSONS: readonly Lesson[] = [
   {
     id: 'open', title: 'Green floor', fits: (x) => playing(x) && somethingOpen(x),
     text: 'That is where they arrive late, as far as you can tell. The brighter, the later.',
-  },
-  {
-    id: 'run', title: 'Where you go next', fits: (x) => playing(x) && x.floor && runsSomewhere(x),
-    text: 'The orange line is your run after this shot. Drag its end to stand somewhere else.',
-    tried: 'Red is floor the two of you leave open. Some of it always is.',
   },
   {
     id: 'them', title: 'What they are like', fits: (x) => playing(x) && !x.quiz && someoneStandsOut(x),
@@ -164,12 +150,15 @@ export const LESSONS: readonly Lesson[] = [
   },
 ];
 
-/** Told outside a decision: the first time I may only move, the match skips points, and the first analysis. */
+/** Told outside a shot: the first time that time stops for something else, the match skips points, and the first analysis. */
 export const ELSEWHERE = {
-  stand: '{mate} plays again, so you can move. Drag the orange spot. Red is what you leave open.',
+  go: 'Our ball is on its way, so you can move. Take this place, tap another, or drag yourself.',
+  ready: 'Stand still when they hit and you react sooner. Or run on, if you want to be somewhere else.',
+  when: 'Early gives them less time, later gives you more. The yellow circle is where you hit it.',
   skipped: 'The points in between play themselves, with you in them. You get the ones that matter most.',
   review: 'This judges what you chose, and not whether the ball went in. Tap a moment to see it on court.',
 };
+export const TITLES: Record<Stop, string> = { go: 'Where do you go?', ready: 'They are about to hit', when: 'Now or later' };
 
 export const LESSON_IDS: readonly string[] = [...LESSONS.map((l) => l.id), ...Object.keys(ELSEWHERE)];
 

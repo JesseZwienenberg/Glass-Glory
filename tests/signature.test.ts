@@ -12,7 +12,7 @@ import { makePlayer, mindOf } from '../src/sim/players.ts';
 import { decide } from '../src/sim/policy.ts';
 import { Rally, newChoice, strainOf, type Choice } from '../src/sim/rally.ts';
 import { Rng } from '../src/sim/rng.ts';
-import { RISK_SPECS, SHOT_SPECS, flightTime, gauge, legalShots, paceOf, perturb, solveLaunch, spreadFactor, spreadOf } from '../src/sim/shots.ts';
+import { flightTime, gauge, legalShots, perturb, solveLaunch, spreadFactor, spreadOf, strokeOf } from '../src/sim/shots.ts';
 import { flairOf, signaturesOn } from '../src/sim/signature.ts';
 import { ATTRIBUTES, type Attributes, type Shot, type Signature, type SimPlayer } from '../src/sim/types.ts';
 import { setupFor } from './helpers.ts';
@@ -87,11 +87,10 @@ function tries(p: SimPlayer, shot: Shot, at: Partial<Contact>, to: readonly [num
   const physics = physicsOf(NORMAL_CONDITIONS);
   const s = seat(p);
   const c = gauge(p, contact(at));
-  const spec = SHOT_SPECS[shot];
-  const swing = RISK_SPECS.normal;
+  const stroke = strokeOf(s.skills, { shot, risk: 'normal' });
   const l = {} as Launch;
-  solveLaunch(physics, s.skills, c, spec, flightTime(c, spec, swing, paceOf(s.skills, c, spec, swing), ...to), ...to, l);
-  const spread = spreadOf(spreadFactor(s.skills, c, spec, swing, s.strain), { speed: 0, lift: 0, aim: 0, spin: 0, dip: 0 }, s.skills.dip[spec.id]);
+  solveLaunch(physics, stroke, c, flightTime(c, stroke, ...to), ...to, l);
+  const spread = spreadOf(spreadFactor(stroke, c, s.strain), { speed: 0, lift: 0, aim: 0, spin: 0, dip: 0 }, stroke);
   const luck = new Rng(4);
   let [net, out, after, n] = [0, 0, 0, 0];
   for (let i = 0; i < 600; i++) {

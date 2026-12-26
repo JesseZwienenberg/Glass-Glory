@@ -41,7 +41,7 @@ const positions = function* (n: number, rating = 4.5): Generator<Rally> {
 
 describe('reach', () => {
   const legs = legsOf(plainPlayer('a', 4).attributes);
-  const body = (o: Partial<Body>): Body => ({ x: 0, y: -4, vx: 0, vy: 0, delay: 0.25, tx: 0, ty: 0, ...o });
+  const body = (o: Partial<Body>): Body => ({ x: 0, y: -4, vx: 0, vy: 0, delay: 0.25, tx: 0, ty: 0, since: 0, ...o });
 
   test('a player is at the target exactly when the reach function says so', () => {
     const rng = new Rng(9);
@@ -423,7 +423,7 @@ describe('looking ahead', () => {
 
 test('stretch is the only extra reach a racket gives', () => {
   const legs = legsOf(plainPlayer('a', 4).attributes);
-  const b: Body = { x: 0, y: -5, vx: 0, vy: 0, delay: 0.2, tx: 0, ty: -5 };
+  const b: Body = { x: 0, y: -5, vx: 0, vy: 0, delay: 0.2, tx: 0, ty: -5, since: 0 };
   expect(timeToReach(b, legs, STRETCH * 0.9, -5, STRETCH)).toBeLessThanOrEqual(0.2);
   expect(timeToReach(b, legs, STRETCH + 1, -5, STRETCH)).toBeCloseTo(timeToReach(b, legs, 1, -5), 1);
 });

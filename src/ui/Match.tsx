@@ -1,11 +1,13 @@
-import { useEffect, useRef } from 'preact/hooks';
+import type { ComponentChildren } from 'preact';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { Kind } from '../sim/contact.ts';
 import { teamOf } from '../sim/court.ts';
-import { SERVE_TARGETS, SHOT_SPECS } from '../sim/shots.ts';
+import { SHOT_SPECS, SPINS } from '../sim/shots.ts';
 import { POWER_TEXT, SHOT_TEXT } from '../data/shots.ts';
-import { describeContact, powerOf } from '../match/options.ts';
-import { SERVES } from '../content/help.ts';
-import type { Decision, Hint, Play } from '../app/play.ts';
+import { spinName, spinSays } from '../match/explain.ts';
+import type { Rise } from '../match/film.ts';
+import { describeContact, powerOf, shotsAt, whenOf, type When as Moment } from '../match/options.ts';
+import type { Decision, Going, Hint, Play, Timing } from '../app/play.ts';
 import { change } from '../app/settings.ts';
 import { endRetry, goHome, host, play, retry, settingsOpen, theDirector } from '../app/state.ts';
 import { goPuzzles, weighing } from '../app/puzzles.ts';
@@ -39,7 +41,7 @@ function Court({ p }: { p: Play }) {
   const shout = p.shout.value;
   const next = p.next.value;
   const wind = p.wind.value;
-  const deciding = phase === 'shot' || phase === 'move';
+  const deciding = phase === 'when' || phase === 'shot' || phase === 'move';
   const view = p.view();
   const { me, names } = p.names;
   useBack(p.quiz ? goPuzzles : retry.value ? endRetry : undefined, LAYER.page);
@@ -101,7 +103,7 @@ function Court({ p }: { p: Play }) {
               })}
             </div>
           )}
-          {phase === 'shot' && p.coach.value !== 'used' && p.shows('coach') && (
+          {(phase === 'shot' || phase === 'when') && p.coach.value !== 'used' && p.shows('coach') && (
             <button type="button" class="tool coach" disabled={p.coach.value === 'asking'} onClick={() => void p.askCoach()}>
               <Whistle /><small>{p.coach.value === 'ready' ? 'Coach' : 'Thinking'}</small>
             </button>
@@ -141,16 +143,8 @@ function Court({ p }: { p: Play }) {
 
       <div class="foot" ref={foot}>
         {phase === 'shot' && p.decision.value && <Panel p={p} d={p.decision.value} />}
-        {phase === 'move' && (
-          <div class="panel">
-            <div class="says">
-              {p.hint.value ? <Lesson hint={p.hint.value} />
-                : <p class="ask">{names[p.session.mate]} takes this one too. Drag yourself to where you want to be. You stay there until the play turns.</p>}
-              <HelpButton topic="match" />
-            </div>
-            <button type="button" class="play" onClick={() => p.confirm()}>Play on</button>
-          </div>
-        )}
+        {phase === 'when' && p.timing.value && <When p={p} t={p.timing.value} />}
+        {phase === 'move' && p.going.value && <Where p={p} g={p.going.value} />}
       </div>
       {p.quiz && weighing.value && <p class="again" role="status">Weighing your answer</p>}
       {p.practice && !deciding && phase !== 'ending' && retry.value && <p class="again">Second try</p>}
@@ -162,26 +156,69 @@ const Lesson = ({ hint }: { hint: Hint }) => (
   <p class={hint.title ? 'hint lesson' : 'hint'} role="status">{hint.title && <strong>{hint.title}</strong>}{hint.text}</p>
 );
 
+/** Taking the ball at this moment, and letting it go by. */
+const NOW: Record<Moment, string> = { air: 'Out of the air', bounce: 'Before the glass', glass: 'After the glass' };
+const LATER: Record<Moment, string> = { air: 'Let it bounce', bounce: 'After the glass', glass: '' };
+
+/** What was picked, in a line, and the button to go on. It is always in the same corner. */
+function GoOn({ p, title, children }: { p: Play; title: string; children: ComponentChildren }) {
+  const hint = p.hint.value;
+  return (
+    <>
+      {hint && <Lesson hint={hint} />}
+      <div class="go on">
+        <div class="says"><p class="info">{!hint?.title && <strong>{title}</strong>}{children}</p><HelpButton topic="match" /></div>
+        <button type="button" class="play" onClick={() => p.confirm()}>Go on</button>
+      </div>
+    </>
+  );
+}
+
+function When({ p, t }: { p: Play; t: Timing }) {
+  const [first] = t.chances;
+  const now = t.picked === first!.when;
+  const { best } = t.chances.find((c) => c.when === t.picked)!;
+  return (
+    <div class="panel">
+      <div class="ways when" role="group" aria-label="When to take the ball">
+        <button type="button" aria-pressed={now} onClick={() => p.pickTime(true)}>{NOW[first!.when]}</button>
+        <button type="button" aria-pressed={!now} onClick={() => p.pickTime(false)}>{LATER[first!.when]}</button>
+      </div>
+      {t.advice && <p class="advice">“{p.caption.value}”</p>}
+      <GoOn p={p} title={NOW[t.picked]}>{describeContact(best)}.</GoOn>
+    </div>
+  );
+}
+
+function Where({ p, g }: { p: Play; g: Going }) {
+  return (
+    <div class="panel">
+      <div class="ways" role="group" aria-label="Where you go">
+        {g.places.map((x) => <button type="button" key={x.place} aria-pressed={x.place === g.picked} onClick={() => p.pickPlace(x.place)}>{x.name}</button>)}
+      </div>
+      <GoOn p={p} title={g.last ? 'They are about to hit' : 'Where do you go?'}>
+        {g.late ? 'You still run when they hit, so you react later.' : g.last ? 'You stand still when they hit, so you react sooner.' : 'You are there before they hit.'}
+      </GoOn>
+    </div>
+  );
+}
+
 function Panel({ p, d }: { p: Play; d: Decision }) {
   const { choice, ways } = d;
   const way = ways.find((w) => w.kind === choice.contact)!;
   const serve = choice.contact === Kind.Serve;
   const hint = p.hint.value;
-  // One row: what I can play first, then what is out of the question.
-  const blocked = way.blocked.slice(0, Math.max(0, 5 - way.shots.length));
-  const cells = way.shots.length + blocked.length;
+  // What I can play first, then what is out of the question. More than five stand in two rows.
+  const { shots, blocked: no } = shotsAt(ways);
+  const columns = shots.length > 5 ? Math.ceil(shots.length / 2) : 5;
+  const blocked = no.slice(0, Math.max(0, (shots.length > 5 ? 2 * columns : 5) - shots.length));
+  const cells = shots.length > 5 ? columns : shots.length + blocked.length;
   return (
     <div class="panel">
-      {ways.length > 1 && p.shows('glass') && (
-        <div class="ways when" role="group" aria-label="When to take the ball">
-          {ways.map((w) => (
-            <button type="button" key={w.kind} aria-pressed={w.kind === choice.contact} onClick={() => p.pickWay(w.kind)}>{w.name}</button>
-          ))}
-        </div>
-      )}
-      {serve ? <ServeRow p={p} d={d} /> : (
+      {d.later && <button type="button" class="later" onClick={() => p.letGo()}>{LATER[whenOf(way.contact)]} after all</button>}
+      {!serve && (
         <div class="shots" style={{ '--cells': cells }} role="group" aria-label="Shot">
-          {way.shots.map((s) => (
+          {shots.map((s) => (
             <button type="button" key={s} aria-pressed={s === choice.shot} onClick={() => p.pickShot(s)}>
               <strong>{SHOT_TEXT[s].name}</strong>
             </button>
@@ -203,55 +240,66 @@ function Panel({ p, d }: { p: Play; d: Decision }) {
         {d.advice ? <p class="advice">“{p.caption.value}”</p>
           : hint ? <Lesson hint={hint} />
             : d.foresee ? <p class={`info ${d.foresee}`}>{d.foresee === 'expected' ? 'They expect it there: you play it a lot.' : 'They don\'t expect it there.'}</p>
-              : <p class="info">{serve ? 'You serve.' : `${SHOT_TEXT[choice.shot].note}. ${describeContact(way.contact)}.`}</p>}
+              : <p class="info">{serve ? 'Drag the target to where you want it.' : `${SHOT_TEXT[choice.shot].note}. ${describeContact(way.contact)}.`}</p>}
         <HelpButton topic="match" />
       </div>
       <div class="go">
-        {p.shows('power') && <Power p={p} d={d} />}
+        {p.shows('power') && <Dials p={p} d={d} />}
         <button type="button" class="play" onClick={() => p.confirm()}>{serve ? 'Serve' : 'Play'}</button>
       </div>
     </div>
   );
 }
 
-/** How hard I hit. For a lob it is how high. */
-function Power({ p, d }: { p: Play; d: Decision }) {
-  const { choice } = d;
+/** What a ball does after the bounce, in a few words. */
+const RISES: Record<Rise['at'], (z: string) => string> = {
+  glass: (z) => `${z} m off the glass`, bounce: (z) => `bounces ${z} m`, over: () => 'over the fence', back: () => 'back to your side',
+};
+
+/** How to hit it: the power and the spin. One line says what the last one I touched does. */
+function Dials({ p, d }: { p: Play; d: Decision }) {
+  const { choice, up } = d;
+  const [last, touch] = useState<'power' | 'spin'>('power');
   const lob = SHOT_SPECS[choice.shot].apex > 0;
-  const power = p.power.value;
-  const say = POWER_TEXT.filter((t) => powerOf(choice) >= t.from).at(-1)!;
-  const amount = lob ? `${d.height.toFixed(1)} m high` : `${Math.round(d.speed * 3.6)} km/h`;
+  const power = POWER_TEXT.filter((t) => powerOf(choice) >= t.from).at(-1)!;
+  const incoming = d.ways.find((w) => w.kind === choice.contact)!.contact.speed;
+  const { kind, usual } = SPINS[choice.shot];
+  const says = { power: lob ? power.lob : power.drive, spin: spinSays(choice, incoming) };
   return (
-    <label class="power">
-      <span class="amount"><b>Power</b><output>{amount}</output></span>
-      <input
-        type="range" min={-100} max={100} step={5} value={Math.round(power * 100)} aria-valuetext={`${amount}. ${lob ? say.lob : say.drive}`}
-        style={{ '--at': `${(power + 1) * 50}%` }}
-        onInput={(e) => p.setPower(Number(e.currentTarget.value) / 100)}
+    <div class="dials">
+      <Dial
+        id="power" name="Power" value={p.power.value} usual={0} both says={says.power}
+        amount={lob ? `${d.height.toFixed(1)} m high` : `${Math.round(d.speed * 3.6)} km/h`}
+        set={(v) => { touch('power'); p.setPower(v); }}
       />
-      <span class="effect">{lob ? say.lob : say.drive}</span>
-    </label>
+      {p.shows('spin') && (
+        <Dial
+          id="spin" name={spinName(choice)} value={p.spin.value} usual={usual} both={kind === 'both'} says={says.spin}
+          amount={RISES[up.at](up.z.toFixed(1))}
+          set={(v) => { touch('spin'); p.setSpin(v); }}
+        />
+      )}
+      <span class="effect">{says[last]}</span>
+    </div>
   );
 }
 
-function ServeRow({ p, d }: { p: Play; d: Decision }) {
-  const { choice } = d;
-  const closest = SERVE_TARGETS.reduce((a, t, i) => (Math.abs(t[0] - Math.abs(choice.tx)) < Math.abs(SERVE_TARGETS[a]![0] - Math.abs(choice.tx)) ? i : a), 0);
-  const forward = Math.abs(choice.py) < 5.2;
+/** A slider to 1, from 0 or for `both` from -1, with a small mark at what is usual. */
+function Dial({ id, name, value, both, usual, amount, says, set }: { id: 'power' | 'spin'; name: string; value: number; both: boolean; usual: number; amount: string; says: string; set: (v: number) => void }) {
+  const at = (v: number): number => (both ? (v + 1) / 2 : v);
+  // Spin to both sides fills up from the middle: left of it is slice, right of it topspin.
+  const middle = id === 'spin' && both ? 0.5 : 0;
   return (
-    <div class="serve">
-      <div class="shots" role="group" aria-label="Direction">
-        {SERVE_TARGETS.map(([across, depth], i) => (
-          <button type="button" key={i} aria-pressed={i === closest} onClick={() => p.aimServe(across, depth)}><strong>{SERVES[i]!.name}</strong></button>
-        ))}
-      </div>
-      {p.shows('follow') && (
-        <div class="ways" role="group" aria-label="After the serve">
-          <button type="button" aria-pressed={forward} onClick={() => p.followServe(true)}>Follow to the net</button>
-          <button type="button" aria-pressed={!forward} onClick={() => p.followServe(false)}>Stay back</button>
-        </div>
-      )}
-    </div>
+    <label class={`dial ${id} ${middle ? 'both' : ''}`}>
+      <span class="amount"><b>{name}</b><output>{amount}</output></span>
+      <span class="track" style={{ '--lo': Math.min(middle, at(value)), '--hi': Math.max(middle, at(value)), '--usual': at(usual) }}>
+        <i />
+        <input
+          type="range" min={both ? -100 : 0} max={100} step={5} value={Math.round(value * 100)} aria-label={id === 'power' ? 'Power' : 'Spin'} aria-valuetext={`${name}, ${amount}. ${says}`}
+          onInput={(e) => set(Number(e.currentTarget.value) / 100)}
+        />
+      </span>
+    </label>
   );
 }
 

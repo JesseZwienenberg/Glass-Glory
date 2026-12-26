@@ -57,6 +57,8 @@ export class Contact {
   room = 1;
   /** 1 is no time to swing at all, 0 is all the time in the world. */
   rush = 0;
+  /** How much harder than usual the spin of this ball makes it, as a share. */
+  heavy = 0;
   /** The signatures of whoever plays this ball; filled in by `gauge`. */
   flair: Flair | null = null;
 
@@ -82,6 +84,7 @@ export class Contact {
     this.paceTrouble = o.paceTrouble;
     this.room = o.room;
     this.rush = o.rush;
+    this.heavy = o.heavy;
     this.flair = o.flair;
   }
 

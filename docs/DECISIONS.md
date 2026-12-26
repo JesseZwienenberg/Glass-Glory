@@ -142,7 +142,6 @@ One line each: what was chosen, and why.
 - **The trial does not count and can be skipped at any moment**: nobody should start a career with a bad rating from a lesson.
 - **Scouting comes in week 2 and practising together in week 3 of your first career**: after a first line-up without knowing anybody, you know why you would.
 - **Whoever has played before is not taught again**, and can play the trial from the settings. A lesson that is added later does come once, because it is about something nobody had explained.
-- **You are not asked to move before your run has been explained**: a second kind of decision, with red floor, was the most confusing screen of the first evening.
 - **The warning "Easy volley" comes with its own lesson**: it is the most useful sign on the court, and it was there without a word.
 - **Somebody who starts with a friendly gets the same growing screen**, and still the trial evening if that match ended before the basics were told.
 - **Only you have a racket, and an ordinary one counts as none**: the others already play with what suits them, so the balance of the engine, the puzzles and running matches stay exactly as they were.
@@ -183,11 +182,25 @@ One line each: what was chosen, and why.
 - **The screen stays on for four minutes after the last touch**: long enough to think about any ball, short enough for a phone that was put down.
 - **Level 1 gets a page that looks back, and no ending**: the spec lets the career go on, so it is a moment and not the credits.
 - **Between two highlights on the bench the score runs on**: a score that jumps makes three rallies out of a match.
-- **While my partner plays ball after ball, I choose a place at the first and again only when the play has turned** (the other pair, or the place I am sent to, moved more than 3 metres): the spec wants the choice at the second ball, but some matches stopped more than twenty times for the same answer. Until then I keep the place I chose.
 - **Somebody you have played with is not a stranger when you become team-mates**: chemistry then starts from the matches together, the same count as for a tournament partner from another club.
 - **The "!" in the line-up goes away as soon as somebody has what they asked for**, and comes back when a change takes it away.
 - **A swipe over the court turns the camera, and only close to the target it aims**: like a map with a pin on it. A button for turning would have cost room that a small phone doesn't have.
 - **The camera turns by 24 degrees at most, and the whole court stays in the picture**: enough for depth, and nobody gets lost.
+- **A serve is only aimed**: "Middle", "Body" and "Glass" were three places in one box, and the target already says where.
+- **The volley, the block and the drop volley are one volley with a dial for power**: they were the same stroke, played harder or softer. The drop shot after a bounce stays a shot of its own, and so do chiquita, bandeja, víbora and both smashes, because they are different swings and not only different numbers.
+- **Every shot has a dial for power and one for spin, with a mark at the usual swing**: whoever doesn't care leaves them, and a safe or a risky version of the same shot is one slide away.
+- **A drive, a chiquita, a lob and a bajada slice to one side of the dial and topspin to the other**: the other shots only have the spin that belongs to them, because a topspin bandeja doesn't exist.
+- **Spin costs control, a lot more against a fast ball, and makes their answer less accurate**: Jesse's idea, and without the second half more spin was hardly ever worth it, because opponents simply took the ball before the glass.
+- **A better player pays less for power and spin above usual, and not for the usual swing**: risk becomes something to grow into, and the balance of ordinary shots stays where it was.
+- **Points from before the spin dial replay without it, bit for bit**: an analysis or a half-played match should not change because the game was updated.
+- **The full balance of career, rackets and signatures waits until the controls are right** (Jesse, 26 December): the quick checks say matches are still healthy, with rallies about a shot and a half shorter.
+- **A rally stops at every small choice instead of once per ball** (Jesse, 26 December; replaces the one decision screen of the spec): where to go after our shot, where to go just before theirs, take the ball now or later, before or after the glass, and then the shot. All control is mine, and one thing at a time is easier than five.
+- **Every stop has a sensible answer selected and the same big button to go on**, so a choice that doesn't matter costs one tap. That is why no stop is skipped for having an obvious answer. Only the second stop for moving is left out, when they hit less than 0.2 seconds after the first.
+- **Where I go after my shot is asked when the ball is on its way, not together with the shot**: also after my partner's shots and after a serve, where it used to be three choices in one.
+- **I choose again 0.4 seconds before they hit**: late enough to know what kind of ball they get, early enough that stopping still helps. "Keep going" is selected. Stopping is worth 2 to 4 points of chance when I am within two metres of my place, and costs as much when it is further: something to find out, and no reason to change what is selected.
+- **Before the opponents serve I don't choose where to stand**: the place to return from is the same every time.
+- **The analysis judges the ball and the shot, not yet where I went**: first the controls have to be right (Jesse), then the rest follows.
+- **Somebody new gets the small choices one by one**, each with its own lesson: first only the shot, then where to go, then when to take the ball, then the second time for moving.
 - **A trick shot is only looks**: if showing off changed the ball, the best player would be the one who never does it, and nobody asked for that. The ball you chose is the ball you get, sometimes through the legs.
 - **Flair is for magicians and for hands far better than the rest of somebody's game**: it follows from who a player already is, so nobody needs a new number and scouting already tells it.
 - **At most three tricks in a match and never two close together**: the fourth tweener of an evening is no longer special.

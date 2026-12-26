@@ -1,4 +1,5 @@
 /** Hands the heavy thinking to a few workers and keeps the answers. */
+import type { ContactKind } from '../sim/contact.ts';
 import type { MatchSetup } from '../sim/match.ts';
 import type { Judgement, Weighed } from '../match/review.ts';
 import type { Answer, Ask } from '../match/review.worker.ts';
@@ -22,9 +23,9 @@ class Lab {
     });
   }
 
-  advise(setup: MatchSetup, me: number, log: PointLog): Promise<Weighed | null> {
+  advise(setup: MatchSetup, me: number, log: PointLog, gone: ContactKind[]): Promise<Weighed | null> {
     return new Promise((done) => {
-      this.add({ ask: { kind: 'advise', setup, me, log }, done: (a) => done(a as Weighed | null), urgent: true });
+      this.add({ ask: { kind: 'advise', setup, me, log, gone }, done: (a) => done(a as Weighed | null), urgent: true });
     });
   }
 

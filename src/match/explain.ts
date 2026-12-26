@@ -1,17 +1,19 @@
 /** Says in one or two sentences why a choice was good or what it gave away. */
-import { SHOT_SPECS } from '../sim/shots.ts';
+import { SHOT_SPECS, SPINS } from '../sim/shots.ts';
 import { facing, partnerOf, teamOf } from '../sim/court.ts';
 import type { Choice, Rally } from '../sim/rally.ts';
 import type { Shot } from '../sim/types.ts';
 import type { PointContext } from '../sim/context.ts';
-import { SHOT_TEXT } from '../data/shots.ts';
+import { SHOT_TEXT, SPIN_CUT, SPIN_FAST, SPIN_FLAT, SPIN_TEXT } from '../data/shots.ts';
 import type { Judgement, Weighed } from './review.ts';
 import type { Names } from './story.ts';
-import { powerOf } from './options.ts';
+import { powerOf, spinOf } from './options.ts';
 import { foresee, traitsOf } from './read.ts';
 
 const pct = (v: number): string => `${Math.round(v * 100)}%`;
-const lower = (c: Choice): string => SHOT_TEXT[c.shot].name.toLowerCase();
+const lower = (c: Choice): string => (isDrop(c) ? 'drop volley' : SHOT_TEXT[c.shot].name.toLowerCase());
+/** A volley with hardly any power, just over the net. */
+const isDrop = (c: Choice): boolean => c.shot === 'volley' && powerOf(c) <= -0.75 && Math.abs(c.ty) < 3.8;
 
 /** Which opponent a target belongs to, or the middle between them. */
 export function sideOf(c: Choice, team: number, n: Names): string {
@@ -40,16 +42,54 @@ export function describe(c: Choice, team: number, n: Names): string {
 const TOUCH: readonly Shot[] = ['drop', 'chiquita', 'block'];
 /** The power in a word, for whatever is not my usual swing. */
 function force(c: Choice): string {
+  if (isDrop(c)) return '';
   const p = powerOf(c);
-  if (Math.abs(p) < 0.25) return '';
+  if (Math.abs(p) < 0.25) return cut(c);
   const [less, more] = SHOT_SPECS[c.shot].apex > 0 ? ['high', 'low'] : TOUCH.includes(c.shot) ? ['soft', 'quick'] : ['soft', 'hard'];
-  return `${Math.abs(p) > 0.75 ? 'very ' : ''}${p < 0 ? less : more} `;
+  return `${Math.abs(p) > 0.75 ? 'very ' : ''}${p < 0 ? less : more} ${cut(c)}`;
+}
+/** The spin in a word, when it is clearly more or less than usual. */
+function cut(c: Choice): string {
+  if (c.spin === undefined) return '';
+  const { kind, usual } = SPINS[c.shot];
+  const { spin } = c;
+  const more = Math.abs(spin) - usual;
+  if (kind === 'both' && spin <= -0.2) return spin < -0.8 ? 'heavily sliced ' : 'sliced ';
+  if (Math.abs(spin) < 0.1 && usual >= 0.2) return 'flat ';
+  if (Math.abs(more) < 0.2) return '';
+  if (kind === 'slice') return more < 0 ? 'light ' : spin > 0.8 ? 'heavily sliced ' : 'sliced ';
+  if (kind === 'side') return more < 0 ? 'light ' : 'heavy ';
+  return more < 0 ? 'flatter ' : c.shot === 'kick' ? 'heavy ' : 'topspin ';
+}
+/** What the dial of spin is called for this choice. */
+export function spinName(c: Choice): 'Slice' | 'Side spin' | 'Topspin' | 'Flat' {
+  const { kind } = SPINS[c.shot];
+  if (kind === 'side') return 'Side spin';
+  if (kind !== 'both') return kind === 'slice' ? 'Slice' : 'Topspin';
+  const spin = spinOf(c);
+  return spin < -0.04 ? 'Slice' : spin > 0.04 ? 'Topspin' : 'Flat';
+}
+/** What this much spin does, in one line. `speed` is that of the incoming ball. */
+export function spinSays(c: Choice, speed: number): string {
+  const { kind, usual } = SPINS[c.shot];
+  const spin = spinOf(c);
+  const text = SPIN_TEXT[kind];
+  if (Math.abs(spin - usual) < 0.12) return Math.abs(spin) < 0.05 ? SPIN_FLAT : text.usual;
+  if (Math.abs(spin) > usual + 0.1 && speed > FAST) return SPIN_FAST;
+  if (kind === 'both') {
+    if (spin <= -0.85) return SPIN_CUT;
+    if (Math.abs(spin) < 0.1) return SPIN_FLAT;
+  }
+  return spin < usual ? text.less : spin >= 0.9 ? text.all : text.more;
 }
 /** The same in the middle of a sentence: "a low lob, deep on Ruben's side". */
 const inline = (c: Choice, team: number, n: Names): string => {
   const s = describe(c, team, n);
   return `a ${s[0]!.toLowerCase()}${s.slice(1)}`;
 };
+
+/** Speed of an incoming ball in m/s from which spin costs a lot. */
+const FAST = 15;
 
 /** Where I went to stand, as a line on the court. */
 const lineOf = (c: Choice): 'net' | 'middle' | 'back' => (Math.abs(c.py) < 4.6 ? 'net' : Math.abs(c.py) < 6.8 ? 'middle' : 'back');
@@ -71,19 +111,32 @@ export function explain(j: Judgement, n: Names, r: Rally): string {
   const better = `Better: ${inline(b.choice, team, n)}.`;
   const lob = SHOT_SPECS[a.choice.shot].apex > 0;
   const more = powerOf(b.choice) - powerOf(a.choice);
+  const [mySpin, itsSpin] = [spinOf(a.choice), spinOf(b.choice)];
+  if (sameShot && near && Math.abs(itsSpin - mySpin) >= 0.3 && Math.abs(itsSpin - mySpin) > Math.abs(more)) {
+    const turned = mySpin * itsSpin < 0;
+    const extra = Math.abs(itsSpin) > Math.abs(mySpin);
+    const name = spinName(extra || turned ? b.choice : a.choice).toLowerCase();
+    const verdict = turned ? `Right shot, better with ${name}. ` : `Right shot, too ${extra ? 'little' : 'much'} ${name}. `;
+    if (flaw?.kind === 'miss') return `${verdict}It misses ${pct(a.after.miss)} of the time, ${turned ? 'that way' : extra ? 'with more' : 'with less'} only ${pct(b.after.miss)}.`;
+    if (extra) return `${verdict}${name === 'slice' ? 'It stays lower that way, and lower still off the glass' : 'That makes it a lot harder to return'}.`;
+    return `${verdict}${r.contacts[a.choice.contact]!.speed > FAST ? 'On a ball this fast that costs too much control' : 'It does more for your control than it takes from the ball'}.`;
+  }
   if (sameShot && near && Math.abs(more) < 0.2) {
     // Half a metre is a lot when somebody stands next to it.
     if (flaw && apart > 0.4) return `The ${lower(a.choice)} was right, but ${flaw.text}. ${spotOf(a.choice, b.choice, team, n)}`;
-    const mine = lineOf(a.choice);
-    const best = lineOf(b.choice);
-    if (mine !== best) {
-      return best === 'net'
-        ? `The ${lower(a.choice)} was right, but you stayed away from the net. It was there to be taken.`
-        : best === 'back'
-          ? `The ${lower(a.choice)} was right, but you ran in behind a ball that gave you no time.`
-          : `The ${lower(a.choice)} was right. Halfway was the place to wait for the answer.`;
+    // In matches from before I chose that later, the place I went to is part of it.
+    if (!Number.isNaN(b.choice.px) && !Number.isNaN(a.choice.px)) {
+      const mine = lineOf(a.choice);
+      const best = lineOf(b.choice);
+      if (mine !== best) {
+        return best === 'net'
+          ? `The ${lower(a.choice)} was right, but you stayed away from the net. It was there to be taken.`
+          : best === 'back'
+            ? `The ${lower(a.choice)} was right, but you ran in behind a ball that gave you no time.`
+            : `The ${lower(a.choice)} was right. Halfway was the place to wait for the answer.`;
+      }
+      return `The ${lower(a.choice)} was right, the place you went to left too much open.`;
     }
-    return `The ${lower(a.choice)} was right, the place you went to left too much open.`;
   }
 
   if (sameShot && near) {
@@ -118,7 +171,7 @@ export function explain(j: Judgement, n: Names, r: Rally): string {
     const { name } = answerer(a, n);
     return say(name ? `it lands in ${name}'s hands with time to spare` : 'they have all the time they need for the answer');
   }
-  if (lineOf(a.choice) !== lineOf(b.choice) && lineOf(b.choice) === 'net') return say('it leaves the net to them');
+  if (!Number.isNaN(b.choice.px) && lineOf(a.choice) !== lineOf(b.choice) && lineOf(b.choice) === 'net') return say('it leaves the net to them');
   // It costs a little time, so it only explains what nothing else does.
   if (foresee(r, a.choice) === 'expected' && foresee(r, b.choice) !== 'expected') return say('they were waiting for it there, because you play it a lot');
   return say('it asks them nothing difficult');
