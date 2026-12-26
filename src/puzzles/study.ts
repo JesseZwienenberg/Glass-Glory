@@ -89,7 +89,7 @@ const samePlace = (a: Choice, b: Choice): boolean => Math.hypot(a.tx - b.tx, a.t
 const sameShot = (a: Choice, b: Choice): boolean => a.contact === b.contact && a.shot === b.shot && jobOf(a) === jobOf(b);
 const sameIdea = (a: Choice, b: Choice): boolean => sameJob(a, b) && samePlace(a, b);
 
-/** Every shot, soft, normal and hard and with less and more spin, to the usual targets and to where they are least at ease. */
+/** Every shot, from soft to full power and with less and more spin, to the usual targets and to where they are least at ease. */
 function everything(r: Rally): Choice[] {
   const dir = facing(teamOf(r.hitter));
   const out = openOptions(r);

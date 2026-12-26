@@ -7,7 +7,7 @@
 `npm run puzzles` makes the set (`src/puzzles/set.ts`). It takes about two hours for a year of days on four cores, or longer in parts with `--hits`.
 
 1. `pointOf(seed)` (`src/puzzles/position.ts`) invents four players, a score and a point, and lets the engine play it. A puzzle is only a seed and the number of the stroke before which time stands still.
-2. `study` (`src/puzzles/study.ts`) tries every shot, soft, normal and hard, at the usual targets and at the place where they are least at ease, and plays them on with the same luck. The two best shots are then tried all over the court, the three best ideas are improved step by step, and the last five play once more with new luck: what wins that is the answer. It keeps a moment only when:
+2. `study` (`src/puzzles/study.ts`) tries every shot, from soft to full power, at the usual targets and at the place where they are least at ease, and plays them on with the same luck. The two best shots are then tried all over the court, the three best ideas are improved step by step, and the last five play once more with new luck: what wins that is the answer. It keeps a moment only when:
    - the best idea wins at least `CLEAR` (10 points of chance) more than every other idea, measured with new play-outs after the choice was made. Another idea is another kind of shot, another way to take the ball, or another spot;
    - the choice that the screen starts with is wrong by as much, so pressing Play never solves a puzzle;
    - dragging that same shot onto the green light is not enough either (`lightIsEnough`), with a steady or an unsteady thumb;
