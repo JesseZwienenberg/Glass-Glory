@@ -10,14 +10,17 @@ import { WINDY, windOf } from './wind.ts';
 import { blurFor, dangerOf, lightOf, newField, newLight, takenBy, theirReach, traitsOf } from './read.ts';
 
 /** The part of the screen a lesson points at. */
-export type Spot = 'shots' | 'when' | 'power' | 'spin' | 'views' | 'coach';
+export type Spot = 'shots' | 'later' | 'power' | 'spin' | 'views' | 'coach';
 
 /** What a guided match leaves out until the lesson with that name. */
-export type Extra = 'danger' | 'power' | 'spin' | 'open' | 'them' | 'angle' | 'coach' | Stop;
-/** The other moments that time stands still: where to go, once more just before they hit, and when to take the ball. */
-export type Stop = 'go' | 'ready' | 'when';
-/** What somebody new has to know before the match stops for these as well. */
-export const FIRST: Record<Stop, readonly string[]> = { go: ['shot'], when: ['power'], ready: ['go', 'spin'] };
+export type Extra = 'danger' | 'power' | 'spin' | 'open' | 'them' | 'angle' | 'coach' | 'later' | Stop;
+
+/** What is told while the ball is in the air, once: time stands still for it. `after` is what somebody new has to know first. */
+export type Stop = 'steer' | 'under';
+export const STOPS: Record<Stop, { title: string; text: string; after: readonly string[] }> = {
+  steer: { title: 'Now you run', text: 'Put your thumb anywhere and push, and you run that way. Or tap a place. Do nothing, and you find your own way.', after: ['aim'] },
+  under: { title: 'A lob', text: 'Stand in the yellow circle to hit it over your head. The ball is there when the rings meet.', after: ['steer'] },
+};
 
 export interface Lesson {
   /** Remembered in the settings, so never rename one. */
@@ -36,6 +39,8 @@ export interface Situation {
   ways: readonly Way[];
   /** What the screen starts with. */
   choice: Choice;
+  /** I may also let the ball go by and take it later. */
+  later: boolean;
   /** A puzzle: one ball, no coach and no partner to get to know. */
   quiz: boolean;
 }
@@ -108,6 +113,10 @@ export const LESSONS: readonly Lesson[] = [
     tried: 'You see it in the ring. In the middle is your usual swing.',
   },
   {
+    id: 'later', title: 'You can wait', at: 'later', fits: (x) => playing(x) && x.later,
+    text: 'Let it go by, and you hit it after the bounce or the glass. More time for you, and for them.',
+  },
+  {
     id: 'spin', title: 'Spin', at: 'spin', fits: playing,
     text: 'Slice stays low, topspin jumps. More spin is harder to return, and harder to control.',
     tried: 'See the line after the bounce, and the ring. The small mark is your usual spin.',
@@ -122,7 +131,7 @@ export const LESSONS: readonly Lesson[] = [
   },
   {
     id: 'mate', title: 'You are one of two', fits: (x) => playing(x) && !x.quiz && x.rally.hits[partnerOf(x.rally.hitter)]! > 0,
-    text: '{mate} plays the other balls, without asking. Time stops when the ball is yours.',
+    text: '{mate} plays the other balls, without asking. Time waits for you when you can hit one.',
   },
   {
     id: 'open', title: 'Green floor', fits: (x) => playing(x) && somethingOpen(x),
@@ -150,17 +159,13 @@ export const LESSONS: readonly Lesson[] = [
   },
 ];
 
-/** Told outside a shot: the first time that time stops for something else, the match skips points, and the first analysis. */
+/** Told outside a rally: the first time the match skips points, and the first analysis. */
 export const ELSEWHERE = {
-  go: 'Our ball is on its way, so you can move. Take this place, tap another, or drag yourself.',
-  ready: 'Stand still when they hit and you react sooner. Or run on, if you want to be somewhere else.',
-  when: 'Early gives them less time, later gives you more. The yellow circle is where you hit it.',
   skipped: 'The points in between play themselves, with you in them. You get the ones that matter most.',
   review: 'This judges what you chose, and not whether the ball went in. Tap a moment to see it on court.',
 };
-export const TITLES: Record<Stop, string> = { go: 'Where do you go?', ready: 'They are about to hit', when: 'Now or later' };
 
-export const LESSON_IDS: readonly string[] = [...LESSONS.map((l) => l.id), ...Object.keys(ELSEWHERE)];
+export const LESSON_IDS: readonly string[] = [...LESSONS.map((l) => l.id), ...Object.keys(STOPS), ...Object.keys(ELSEWHERE)];
 
 export const lessonFor = (x: Situation, seen: readonly string[]): Lesson | undefined =>
   LESSONS.find((l) => !seen.includes(l.id) && l.fits(x));

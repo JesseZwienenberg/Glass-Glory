@@ -1,13 +1,15 @@
 import { describe, expect, test } from 'vitest';
 import { Session, newSave, rewind, type SessionSave } from '../src/match/session.ts';
-import { place, rather } from '../src/match/film.ts';
-import { chancesOf, plainChoice } from '../src/match/options.ts';
+import { place } from '../src/match/film.ts';
+import { plainChoice, whenOf } from '../src/match/options.ts';
+import { under } from '../src/match/overhead.ts';
+import { Kind } from '../src/sim/contact.ts';
 import { playMatch, setupFor, stepOn } from './helpers.ts';
 
 const copy = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 
 describe('leaving and coming back', () => {
-  test('a match that is reloaded before every single step ends exactly the same', () => {
+  test('a match that is reloaded before every single shot ends exactly the same', () => {
     const plain = playMatch(5);
     let save: SessionSave = newSave(setupFor(5), 0);
     for (let guard = 0; guard < 2000; guard++) {
@@ -16,7 +18,8 @@ describe('leaving and coming back', () => {
       if (!s.rally) {
         s.skip();
         if (!s.over) s.begin();
-      } else if (!stepOn(s)) s.finish();
+      } else if (s.run().kind === 'done') s.finish();
+      else stepOn(s);
       save = s.save;
     }
     expect(copy(save)).toEqual(copy(plain.save));
@@ -65,123 +68,245 @@ test('the books balance', () => {
   expect(save.swings.filter((x) => x.key)).toHaveLength(save.keys.length);
 });
 
-describe('where I go', () => {
-  type Spot = [number, number];
-  /** Plays a match in which `go` says where I go. Saves and loads before every step when asked to. */
-  function play(seed: number, go: (s: Session, m: { at: number; last: boolean }) => Spot | null, reload = false): Session {
-    let s = new Session(newSave(setupFor(seed), 0));
-    for (;;) {
-      s.skip();
-      if (s.over) return s;
-      s.begin();
-      for (let m = s.moment(); m.kind !== 'done'; m = s.moment()) {
-        if (m.kind === 'move') s.move(go(s, m));
-        else stepOn(s);
-        if (reload) s = new Session(copy(s.save));
+const FRAME = 1 / 60;
+const spot = { x: 0, y: 0, vx: 0, vy: 0 };
+type Drive = (s: Session, t: number) => readonly [number, number] | null;
+/** Whether to play the ball at a stop, or to let it go by. Null when that has been taken care of. */
+type Answer = (s: Session) => boolean | null;
+
+/** Plays the point that has just begun against a clock, as the screen does. `drive` says at every frame where I run to. */
+function live(s: Session, drive: Drive, plays: Answer = () => true, frame: (t: number) => void = () => {}): number {
+  let stops = 0;
+  let t = 0;
+  for (let guard = 0; s.moment().kind !== 'done'; guard++) {
+    if (guard > 20000) throw new Error('Nothing happens any more');
+    if (s.moment().kind === 'shot') {
+      stops++;
+      const r = s.rally!;
+      expect(r.hitter).toBe(s.me);
+      if (r.contacts[Kind.Serve]!.ok) stepOn(s);
+      else {
+        const [now, ...later] = s.chances();
+        // Time only stands still for a ball that I can hit, and just before I do.
+        expect(now!.best.ok).toBe(true);
+        expect(s.since + now!.best.t).toBeGreaterThan(t);
+        const answer = !(later.length || s.claimed) || plays(s);
+        if (answer === null) continue;
+        if (!answer && later.length) s.letGo(later.at(-1)!.when);
+        else s.play({ ...plainChoice(r, now!.ways.map((w) => w.contact)), px: NaN, py: NaN });
       }
-      s.finish();
+      continue;
     }
+    const next = t + FRAME;
+    if (s.due <= next) {
+      t = Math.max(t, s.due);
+      s.tick(s.due);
+    } else t = next;
+    if (s.moment().kind === 'shot') continue;
+    const to = s.free ? drive(s, t) : null;
+    if (to) s.steer(t, ...to);
+    frame(t);
   }
+  return stops;
+}
 
-  test('is asked after every ball of ours that they have to play, and again just before they hit, however soon that is', () => {
-    const seen: { hit: number; last: boolean; at: number; left: number }[] = [];
-    const s = play(4, (x, m) => {
-      const r = x.rally!;
-      expect(r.hitter).toBeGreaterThan(1);
-      expect(m.at).toBeLessThan(Math.max(...r.contacts.filter((c) => c.ok).map((c) => c.t)));
-      seen.push({ hit: x.film!.strokes.length, last: m.last, at: m.at, left: x.film!.pending!.contact.t - m.at });
-      return null;
-    });
-    const balls = s.save.keys.flatMap((k) => k.steps.filter((x, i) => x.hitter < 2 && k.steps[i + 1] && k.steps[i + 1]!.hitter > 1));
-    expect(seen.filter((x) => !x.last)).toHaveLength(balls.length);
-    expect(seen.filter((x) => x.last)).toHaveLength(balls.length);
-    seen.forEach((x, i) => {
-      if (!x.last) return;
-      expect(seen[i - 1]).toMatchObject({ hit: x.hit, last: false });
-      // Time moves on between the two, and a little is left before they hit.
-      expect(x.at).toBeGreaterThan(seen[i - 1]!.at + 0.03);
-      expect(x.left).toBeGreaterThan(0.06);
-    });
+/** A match against the clock. */
+function whole(seed: number, me: number, drive: Drive, plays?: Answer, each: (s: Session, stops: number) => void = () => {}): Session {
+  const s = new Session(newSave(setupFor(seed), me));
+  for (;;) {
+    s.skip();
+    if (s.over) return s;
+    s.begin();
+    const stops = live(s, drive, plays);
+    each(s, stops);
+    s.finish();
+  }
+}
+
+/** Somebody who changes their mind three times a second. */
+function restless(seed: number): Drive {
+  let n = seed;
+  const next = (): number => (n = (n * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+  let until = 0;
+  let to: [number, number] = [0, 0];
+  return (s, t) => {
+    if (t > until || t < until - 1) {
+      until = t + 0.33;
+      place(s.film!, s.me, t, spot);
+      to = [spot.x + 8 * (next() - 0.5), spot.y + 8 * (next() - 0.5)];
+    }
+    return to;
+  };
+}
+
+describe('running along', () => {
+  test('time stands still once for every ball I hit, and never for anything else', () => {
+    let stops = 0;
+    const s = whole(4, 0, () => null, undefined, (_, n) => (stops += n));
+    const mine = s.save.keys.flatMap((k) => k.steps.filter((x) => x.hitter === 0));
+    expect(stops).toBe(mine.length);
+    // Without a finger on the screen it is the match as the game plays it.
+    expect(copy(s.save)).toEqual(copy(whole(4, 0, () => null).save));
+    expect(mine.every((x) => !x.steer)).toBe(true);
   });
 
-  test('is up to me, both times, and survives a reload', () => {
-    const go = (_: Session, m: { last: boolean }): Spot => (m.last ? [-1, -4] : [-3, -7]);
-    const s = play(6, go);
-    const moves = s.save.keys.flatMap((k) => k.steps.flatMap((x) => x.moves ?? []));
-    expect(moves.length).toBeGreaterThan(20);
-    for (const [at, x, y] of moves) {
-      expect(at).toBeGreaterThan(0);
-      expect([[-1, -4], [-3, -7]]).toContainEqual([x, y]);
-    }
-    expect(copy(play(6, go, true).save)).toEqual(copy(s.save));
-    for (const log of s.save.keys) {
-      log.steps.forEach((x, i) => expect(rewind(s.save.setup, 0, log, i).rally.hitter).toBe(x.hitter));
-      expect(rewind(s.save.setup, 0, log, log.steps.length).rally.winner).toBe(log.winner);
+  test('a ball that I let go by comes back, until I hit it', () => {
+    let let_ = 0;
+    let stops = 0;
+    const s = whole(4, 0, () => null, () => {
+      let_++;
+      return false;
+    }, (_, n) => (stops += n));
+    const mine = s.save.keys.flatMap((k) => k.steps.filter((x) => x.hitter === 0));
+    expect(let_).toBeGreaterThan(5);
+    expect(stops).toBe(mine.length + let_);
+  });
+
+  test('every step I take is kept, and the point can be played again from it', () => {
+    for (const me of [0, 1]) {
+      const s = whole(6 + me, me, restless(5 + me), undefined, (x) => {
+        const log = copy(x.save.open!);
+        const { rally } = rewind(x.save.setup, me, log, log.steps.length);
+        expect(rally.winner).toBe(x.rally!.winner);
+        log.steps.forEach((step, i) => expect(rewind(x.save.setup, me, log, i).rally.hitter).toBe(step.hitter));
+      });
+      expect(s.save.keys.flatMap((k) => k.steps.filter((x) => x.steer)).length).toBeGreaterThan(20);
     }
   });
 
-  test('changes nothing when I go on to where I was going', () => {
-    const s = new Session(newSave(setupFor(9), 0));
-    let same = 0;
-    while (same < 5) {
+  test('the game closed halfway goes on with the ball that was in the air', () => {
+    const drive = restless(3);
+    const s = new Session(newSave(setupFor(2), 0));
+    let again = 0;
+    for (let points = 0; points < 8; points++) {
       s.skip();
+      if (s.over) break;
       s.begin();
-      for (let m = s.moment(); m.kind !== 'done'; m = s.moment()) {
-        if (m.kind === 'shot') {
-          stepOn(s);
-          continue;
+      live(s, (x, t) => {
+        if (again < 40 && x.moment().kind === 'run' && x.save.open!.steps.length > 1) {
+          again++;
+          const back = new Session(copy(x.save));
+          // As many balls have been hit, but the last one is on its way once more.
+          expect(back.save.open!.steps).toHaveLength(x.save.open!.steps.length);
+          expect(back.since).toBeCloseTo(x.since, 6);
+          expect(back.taker).toBeGreaterThanOrEqual(0);
+          live(back, () => null);
+          expect(back.moment().kind).toBe('done');
         }
-        const moves = copy(s.save.open!.steps.map((x) => x.moves));
-        s.move(null);
-        if (!m.last) continue;
-        expect(copy(s.save.open!.steps.slice(0, moves.length).map((x) => x.moves))).toEqual(moves);
-        same++;
-      }
+        return drive(x, t);
+      });
       s.finish();
     }
+    expect(again).toBeGreaterThan(20);
   });
 
-  test('is a run without jumps in the film, also when I change my mind about when to take the ball', () => {
-    const spot = { x: 0, y: 0, vx: 0, vy: 0 };
-    let checked = 0;
+  test('nobody jumps in the film, however wildly I am steered', () => {
+    let jumps = 0;
+    let frames = 0;
     for (const seed of [2, 3]) {
       const s = new Session(newSave(setupFor(seed), 0));
-      let k = 0;
+      const drive = restless(seed);
       for (let points = 0; points < 6; points++) {
         s.skip();
         if (s.over) break;
         s.begin();
-        for (let m = s.moment(); m.kind !== 'done'; m = s.moment()) {
-          k++;
-          if (m.kind === 'move') s.move(m.last ? null : [k % 2 ? -3 : 2, k % 3 ? -3 : -8]);
-          else {
-            const film = s.film!;
-            const r = s.rally!;
-            const chances = chancesOf(r);
-            let now: number | null = null;
-            if (chances.length > 1) {
-              now = film.strokes.at(-1)!.at + Math.max(0.1, chances[0]!.best.t - 0.42);
-              rather(film, chances[1]!.best, now);
-            }
-            s.play(plainChoice(r, chances.at(-1)!.ways.map((w) => w.contact)), now);
+        let last: { x: number; y: number }[] = [];
+        live(s, drive, undefined, (t) => {
+          const film = s.film!;
+          const now = [0, 1, 2, 3].map((i) => ({ ...place(film, i, t, spot) }));
+          // The lunge of the last moment is quicker than a run, and a server walks to their place.
+          const lunge = film.strokes.some((x) => Math.abs(x.at - t) < 0.06 || (x.shot === 'serve' && Math.abs(x.at - t) < 2.3));
+          if (last.length && !lunge) {
+            frames++;
+            if (now.some((p, i) => Math.hypot(p.x - last[i]!.x, p.y - last[i]!.y) / FRAME > 13)) jumps++;
           }
-        }
-        const film = s.film!;
-        for (let who = 0; who < 4; who++) {
-          let last = { ...place(film, who, 0, spot) };
-          for (let t = 0.02; t < film.over!.at; t += 0.02) {
-            const next = { ...place(film, who, t, spot) };
-            // Nobody runs at 11 metres per second. The lunge of the last moment is quicker than a run.
-            if (!film.strokes.some((x) => Math.abs(x.at - t) < 0.05 || (x.shot === 'serve' && Math.abs(x.at - t) < 2.2))) {
-              expect(Math.hypot(next.x - last.x, next.y - last.y) / 0.02, `${seed} ${points} ${who} ${t.toFixed(2)}`).toBeLessThan(11);
-              checked++;
-            }
-            last = next;
-          }
-        }
+          last = now;
+        });
         s.finish();
       }
     }
-    expect(checked).toBeGreaterThan(2000);
+    expect(frames).toBeGreaterThan(1500);
+    expect(jumps).toBe(0);
+  });
+
+  test('running away from my ball leaves it to my partner, who sometimes gets there', () => {
+    let left = 0;
+    let saved = 0;
+    for (const seed of [1, 2, 3, 4]) whole(seed, 0, (s) => (s.taker === 0 ? [s.rally!.landX > 0 ? -4.4 : 4.4, -1] : null), undefined, (s) => {
+      const steps = s.save.open!.steps;
+      steps.forEach((x, i) => {
+        if (!x.steer) return;
+        const next = steps[i + 1];
+        if (!next) left++;
+        else if (next.hitter === 1) saved++;
+      });
+    });
+    expect(left).toBeGreaterThan(3);
+    expect(saved).toBeGreaterThan(3);
+  });
+
+  test('running to the ball of my partner lets me hit it, or leave it to them after all', () => {
+    const chase = (s: Session): [number, number] | null => {
+      if (s.taker !== s.mate || s.film!.strokes.at(-1)!.at === s.since) return null;
+      const { x, y } = s.film!.strokes.at(-1)!.contact;
+      return [x + 0.3, y - 0.2];
+    };
+    for (const leaves of [false, true]) {
+      let offers = 0;
+      let last = '';
+      let right = 0;
+      const claims = [8, 9, 10].map((seed) => whole(seed, 0, chase, (x) => {
+        if (!x.claimed) return true;
+        offers++;
+        last = `${x.save.open!.number}/${x.save.open!.steps.length}`;
+        if (!leaves) return true;
+        x.leave();
+        expect(x.taker).toBe(1);
+        expect(x.moment().kind).toBe('run');
+        return null;
+      }, (x) => {
+        const log = copy(x.save.open!);
+        expect(rewind(x.save.setup, 0, log, log.steps.length).rally.winner).toBe(x.rally!.winner);
+        log.steps.forEach((step, i) => {
+          if (last === `${log.number}/${i}`) right += Number(step.hitter === (leaves ? 1 : 0));
+        });
+      }).save.keys.flatMap((k) => k.steps).filter((x) => x.claim).length);
+      expect(offers).toBeGreaterThan(3);
+      expect(right).toBeGreaterThan(0);
+      expect(claims.reduce((a, b) => a + b)).toBe(leaves ? 0 : offers);
+    }
+  });
+
+  test('standing in the circle under a lob gives an overhead, and running away from it does not', () => {
+    const seen = { there: [0, 0], away: [0, 0] };
+    for (const where of ['there', 'away'] as const) {
+      for (const seed of [1, 2, 3, 4, 5]) {
+        const s = new Session(newSave(setupFor(seed), 0));
+        for (;;) {
+          s.skip();
+          if (s.over) break;
+          s.begin();
+          let ball = -1;
+          let at: [number, number] | null = null;
+          live(s, (x, t) => {
+            if (x.taker !== 0) return null;
+            if (ball !== x.since) {
+              ball = x.since;
+              const u = under(x.rally!, x.film!.strokes.at(-1)!, 0, t - x.since);
+              at = u && (where === 'there' ? [u.x, u.y] : [u.x > 0 ? -4 : 4, u.y]);
+              if (u) seen[where][1]!++;
+            }
+            return at;
+          }, (x) => {
+            if (at && ball === x.since && whenOf(x.chances()[0]!.best) === 'air' && x.rally!.contacts[Kind.Overhead]!.ok) seen[where][0]!++;
+            return true;
+          });
+          s.finish();
+        }
+      }
+    }
+    expect(seen.there[1]).toBeGreaterThan(20);
+    expect(seen.there[0]! / seen.there[1]!).toBeGreaterThan(0.6);
+    expect(seen.away[0]! / seen.away[1]!).toBeLessThan(0.3);
   });
 });

@@ -8,7 +8,7 @@ import { Kind } from '../src/sim/contact.ts';
 import type { MatchSetup } from '../src/sim/match.ts';
 import { makePlayer } from '../src/sim/players.ts';
 import { STYLES, type SimPlayer } from '../src/sim/types.ts';
-import { paceOf, sceneAt, scenesOf, unseen } from '../src/view/cinema.ts';
+import { paceOf, sceneAt, scenesOf } from '../src/view/cinema.ts';
 import type { Shot } from '../src/view/camera.ts';
 import { setupFor, stepOn } from './helpers.ts';
 
@@ -153,6 +153,7 @@ describe('the film crew', () => {
           expect(s.to).toBeGreaterThan(s.from);
           if (i) expect(s.from).toBeGreaterThanOrEqual(scenes[i - 1]!.from);
           for (let t = s.from; t < s.to; t += 0.05) {
+            if (!s.shoot) continue;
             s.shoot(t, shot);
             expect([...shot.pos.toArray(), ...shot.look.toArray(), shot.fov].every(Number.isFinite)).toBe(true);
             expect(shot.pos.y).toBeGreaterThan(0.5);
@@ -167,29 +168,32 @@ describe('the film crew', () => {
   });
 
   test('time slows down for a trick, and runs on as usual afterwards', () => {
-    const f = reel.find((x) => tricksIn(x).length && x.strokes.at(-1)!.trick === null)!;
+    const f = reel.find((x) => x.strokes.at(-1)!.trick === null && x.strokes.some((s) => s.trick && s.hitter < 2))!;
     const scenes = scenesOf(f, 0.45);
-    const s = f.strokes.find((x) => x.trick)!;
+    const s = f.strokes.find((x) => x.trick && x.hitter < 2)!;
     expect(sceneAt(scenes, s.at)).not.toBeNull();
     expect(paceOf(scenes, s.at)).toBeLessThan(0.5);
     expect(sceneAt(scenes, s.at - 2)).toBeNull();
     expect(paceOf(scenes, s.at - 2)).toBe(1);
   });
 
-  test('a trick is not picked up again after a stop, and one that is still to come is', () => {
-    const f = reel.find((x) => tricksIn(x).length)!;
-    const s = f.strokes.find((x) => x.trick)!;
-    const scenes = scenesOf(f, 0.45);
-    expect(sceneAt(unseen(scenes, s.at + 0.12), s.at + 0.2)).toBeNull();
-    expect(paceOf(unseen(scenes, s.at + 0.12), s.at + 0.2)).toBe(1);
-    // Time stands still 0.4 seconds before they hit, and only then we see what they do.
-    expect(sceneAt(unseen(scenes, s.at - 0.4), s.at)).not.toBeNull();
+  test('in the middle of a rally their trick is only slow, because I am running for the next ball', () => {
+    let seen = 0;
+    for (const f of reel) {
+      f.strokes.forEach((s, i) => {
+        if (!s.trick || s.hitter < 2 || i === f.strokes.length - 1) return;
+        seen++;
+        expect(paceOf(scenesOf(f, 0.45), s.at)).toBeLessThan(0.5);
+        expect(sceneAt(scenesOf(f, 0.45), s.at)).toBeNull();
+      });
+    }
+    expect(seen).toBeGreaterThan(0);
   });
 
   test('the ordinary camera never comes back for a blink between two scenes of theirs', () => {
     for (const f of reel) {
       if (f.over!.winner !== 1) continue;
-      const scenes = scenesOf(f, 0.45);
+      const scenes = scenesOf(f, 0.45).filter((x) => x.shoot);
       for (const [i, s] of scenes.entries()) if (i) expect(s.from - scenes[i - 1]!.to > 0.7 || s.from <= scenes[i - 1]!.to).toBe(true);
     }
   });

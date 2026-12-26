@@ -296,12 +296,12 @@ function anyway(r: Rally, f: Flight, serve: boolean): Take {
 }
 
 /**
- * Where my pair is after this choice, when they get to my ball. `to` is where I want to be; without
- * it I follow the choice. Pass `fields` to learn which balls are easy for me and for my partner if
- * they play an ordinary shot from there: that takes a lot longer.
+ * Where my pair is after this choice, when they get to my ball. Pass `fields` to learn which balls are easy for me and for
+ * my partner if they play an ordinary shot from there: that takes a lot longer.
  */
-export function coverage(r: Rally, ch: Choice, me: number, fields: readonly [Field, Field] | null, to: readonly [number, number] = [ch.px, ch.py]): Coverage {
+export function coverage(r: Rally, ch: Choice, me: number, fields: readonly [Field, Field] | null): Coverage {
   const mate = partnerOf(me);
+  const to: readonly [number, number] = [ch.px, ch.py];
   const serve = ch.shot === 'serve';
   const f = perfectFlight(r, ch, trial);
   const take = takenBy(r, ch, f) ?? anyway(r, f, serve);
@@ -311,30 +311,9 @@ export function coverage(r: Rally, ch: Choice, me: number, fields: readonly [Fie
     const b = bodies[i]!;
     [b.tx, b.ty] = goals[i]! as [number, number];
   }
-  return leftOpen(r, bodies, take.seat, take.contact, serve, me, to, fields);
-}
-
-/**
- * The same while our ball is on its way to them, and I choose from `at` seconds after our hit to go to `to`.
- * `them` is how they are going to take it.
- */
-export function standing(r: Rally, me: number, at: number, to: readonly [number, number], them: Contact, fields: readonly [Field, Field] | null): Coverage {
-  const bodies = r.bodies.map((b) => ({ ...b }));
-  const b = bodies[me]!;
-  // On my way there already, I run on as I do.
-  if (Math.hypot(b.tx - to[0], b.ty - to[1]) > 0.05) {
-    advance(b, r.ctx.seats[me]!.legs, at);
-    [b.tx, b.ty] = to as [number, number];
-    b.since = at;
-  }
-  return leftOpen(r, bodies, r.hitter, them, r.isReturn, me, to, fields);
-}
-
-/** Everybody runs until `seat` plays `c`, and then has to read the ball. Changes the bodies. */
-function leftOpen(r: Rally, bodies: readonly Body[], seat: number, c: Contact, isReturn: boolean, me: number, to: readonly [number, number], fields: readonly [Field, Field] | null): Coverage {
+  const { seat, contact: c } = take;
   const { seats, physics } = r.ctx;
-  const mate = partnerOf(me);
-  const { name: shot } = legalShots(c, isReturn)[0]!;
+  const { name: shot } = legalShots(c, serve)[0]!;
   const stroke = strokeOf(seats[seat]!.skills, { shot, risk: 'normal', spin: SPINS[shot].usual });
   for (const i of [me, mate]) {
     const b = bodies[i]!;

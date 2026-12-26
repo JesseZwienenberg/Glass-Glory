@@ -33,10 +33,6 @@ export interface Layers {
   beyond?: number | null;
   /** Where I take the ball. */
   contact: { x: number; y: number; z: number } | null;
-  /** That place is what I choose, and it can be behind me: my own eyes would not see it. */
-  whole?: boolean;
-  /** Where they are going to hit it, while I choose where to go. */
-  theirs?: { x: number; y: number; z: number } | null;
   /** Where they put it away if it goes as planned. */
   danger: { x: number; y: number; z: number } | null;
   /** A second choice to compare with: its path, and where I went afterwards. */
@@ -315,8 +311,8 @@ export class Overlay {
       this.danger.position.set(l.danger.x, l.danger.z, -l.danger.y);
       this.danger.material.uniforms.show!.value = Math.max(0, show - 0.4) * 1.66;
     }
-    const hit = l.contact ?? l.theirs ?? null;
-    this.mark.visible = hit !== null && !(close && l.contact);
+    const hit = l.contact;
+    this.mark.visible = hit !== null && !close;
     if (hit) {
       this.mark.position.set(hit.x, hit.z, -hit.y);
       this.mark.material.uniforms.show!.value = show;

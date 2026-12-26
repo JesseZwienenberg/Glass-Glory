@@ -112,6 +112,11 @@ small { font-size: 15px; line-height: 1.2; }
 .flourish span { display: block; font-size: 19px; font-weight: 700; }
 @keyframes flourish { from { transform: translateX(-100%); } }
 
+/* The stick under the thumb that steers me: its middle, and where the thumb is. */
+.stick { position: absolute; top: -56px; left: -56px; width: 112px; height: 112px; border: 3px solid rgb(255 255 255 / 0.5); border-radius: 50%; background: rgb(5 11 22 / 0.25); pointer-events: none; visibility: hidden; }
+.stick.on { visibility: visible; }
+.stick i { position: absolute; top: 25px; left: 25px; width: 56px; height: 56px; border-radius: 50%; background: var(--accent); opacity: 0.85; }
+
 /* --- Scoreboard -------------------------------------------------------------------------------- */
 
 .score { display: grid; width: min(272px, calc(100vw - 80px));  background: var(--panel); font-size: 19px; font-weight: 700; line-height: 34px; clip-path: polygon(0 0, 100% 0, calc(100% - var(--slant)) 100%, 0 100%); }
@@ -195,18 +200,18 @@ small { font-size: 15px; line-height: 1.2; }
 .hint.lesson { min-height: 63px; animation: rise 0.3s cubic-bezier(0.2, 0.9, 0.3, 1); }
 .hint.lesson strong { display: block; color: var(--target); font-size: 19px; font-weight: 800; line-height: 1.1; }
 /* What the lesson is about gets a bright edge, which also shows when a browser darkens the page. */
-[data-teach='shots'] .shots, [data-teach='when'] .when, [data-teach='power'] .dial.power, [data-teach='spin'] .dial.spin, [data-teach='views'] .views, [data-teach='coach'] .tool.coach { outline: 3px solid var(--target); outline-offset: 1px; }
+[data-teach='shots'] .shots, [data-teach='later'] .later, [data-teach='power'] .dial.power, [data-teach='spin'] .dial.spin, [data-teach='views'] .views, [data-teach='coach'] .tool.coach { outline: 3px solid var(--target); outline-offset: 1px; }
 .montage .hint { max-width: 36ch; margin: 8px 0 0; font-size: 18px; }
 .hint { margin: 0 4px; padding-left: 10px; border-left: 4px solid var(--target); }
 .advice { padding: 5px 10px 6px; background: var(--text); color: #10203f; }
 .go { display: flex; gap: 12px; align-items: stretch; }
 .go .play { flex: 1; min-width: 112px; font-size: 30px; }
-.go.on { min-height: 78px; }
-.go .says { flex: 2.3; gap: 0; }
-.go.on .ask-button { width: 40px; }
-.go .info { text-wrap: pretty; }
-.go .info strong { display: block; color: var(--text); font-size: 19px; }
-/* A way back to the choice before this one. */
+/* Told once while the ball hangs in the air. */
+.panel.tell { gap: 12px; padding-top: 18px; }
+.tell .hint { max-width: 40ch; min-height: 0; font-size: 19px; }
+.tell .hint strong { margin-bottom: 2px; font-size: 24px; }
+.tell .play { min-height: 56px; font-size: 26px; }
+/* Not now: wait for a later moment. */
 .shots .later { position: relative; padding-left: 16px; font-size: 15px; font-weight: 700; line-height: 1.05; color: var(--soft); background: none; box-shadow: inset 0 0 0 1px var(--edge); }
 .shots .later::before { content: ''; position: absolute; left: 8px; top: 50%; width: 7px; height: 7px; border: solid currentColor; border-width: 0 0 3px 3px; transform: translateY(-50%) rotate(45deg); }
 

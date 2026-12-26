@@ -1,4 +1,3 @@
-import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { Kind } from '../sim/contact.ts';
 import { teamOf } from '../sim/court.ts';
@@ -6,8 +5,8 @@ import { SHOT_SPECS, SPINS } from '../sim/shots.ts';
 import { POWER_TEXT, SHOT_TEXT } from '../data/shots.ts';
 import { spinName, spinSays } from '../match/explain.ts';
 import type { Rise } from '../match/film.ts';
-import { describeContact, powerOf, shotsAt, whenOf, type When as Moment } from '../match/options.ts';
-import type { Decision, Going, Hint, Play, Timing } from '../app/play.ts';
+import { describeContact, powerOf, shotsAt, type When } from '../match/options.ts';
+import type { Decision, Hint, Play } from '../app/play.ts';
 import { change } from '../app/settings.ts';
 import { endRetry, goHome, host, play, retry, settingsOpen, theDirector } from '../app/state.ts';
 import { goPuzzles, weighing } from '../app/puzzles.ts';
@@ -41,12 +40,8 @@ function Court({ p }: { p: Play }) {
   const shout = p.shout.value;
   const next = p.next.value;
   const wind = p.wind.value;
-  const deciding = phase === 'when' || phase === 'shot' || phase === 'move';
+  const deciding = phase === 'shot' || phase === 'tell';
   const view = p.view();
-  // The two low views are for aiming. Where I stand and where I take the ball can be behind them.
-  const low = (v: View): boolean => v === 'eyes' || v === 'head';
-  const aside = phase !== 'shot';
-  const from = aside && low(view) ? 'behind' : view;
   const { me, names } = p.names;
   useBack(p.quiz ? goPuzzles : retry.value ? endRetry : undefined, LAYER.page);
 
@@ -97,16 +92,15 @@ function Court({ p }: { p: Play }) {
         <div class="tools" ref={side}>
           {p.quiz && <button type="button" class="tool" aria-label="Back to the puzzles" onClick={goPuzzles}><Close /></button>}
           <button type="button" class="tool" aria-label="Menu" onClick={() => { settingsOpen.value = true; }}><Menu /></button>
-          {deciding && p.shows('angle') && (
+          {(deciding || phase === 'live' || phase === 'stakes') && p.shows('angle') && (
             <div class="views" role="group" aria-label="Where you look from">
               {VIEWS.map((v) => {
                 const Icon = VIEW_ICONS[v];
-                if (aside && low(v)) return null;
-                return <button type="button" key={v} class="tool" aria-pressed={v === from} aria-label={VIEW_NAMES[v]} onClick={() => (v === from ? theDirector().straighten() : change({ view: v }))}><Icon /></button>;
+                return <button type="button" key={v} class="tool" aria-pressed={v === view} aria-label={VIEW_NAMES[v]} onClick={() => (v === view ? theDirector().straighten() : change({ view: v }))}><Icon /></button>;
               })}
             </div>
           )}
-          {(phase === 'shot' || phase === 'when') && p.coach.value !== 'used' && p.shows('coach') && (
+          {phase === 'shot' && p.coach.value !== 'used' && p.shows('coach') && (
             <button type="button" class="tool coach" disabled={p.coach.value === 'asking'} onClick={() => void p.askCoach()}>
               <Whistle /><small>{p.coach.value === 'ready' ? 'Coach' : 'Thinking'}</small>
             </button>
@@ -146,8 +140,7 @@ function Court({ p }: { p: Play }) {
 
       <div class="foot" ref={foot}>
         {phase === 'shot' && p.decision.value && <Panel p={p} d={p.decision.value} />}
-        {phase === 'when' && p.timing.value && <When p={p} t={p.timing.value} />}
-        {phase === 'move' && p.going.value && <Where p={p} g={p.going.value} />}
+        {phase === 'tell' && p.hint.value && <Tell p={p} hint={p.hint.value} />}
       </div>
       {p.quiz && weighing.value && <p class="again" role="status">Weighing your answer</p>}
       {p.practice && !deciding && phase !== 'ending' && retry.value && <p class="again">Second try</p>}
@@ -159,49 +152,15 @@ const Lesson = ({ hint }: { hint: Hint }) => (
   <p class={hint.title ? 'hint lesson' : 'hint'} role="status">{hint.title && <strong>{hint.title}</strong>}{hint.text}</p>
 );
 
-/** Taking the ball at this moment, and letting it go by. */
-const NOW: Record<Moment, string> = { air: 'Out of the air', bounce: 'Before the glass', glass: 'After the glass' };
-const LATER: Record<Moment, string> = { air: 'Let it bounce', bounce: 'After the glass', glass: '' };
+/** Letting the ball go by. */
+const LATER: Record<When, string> = { air: '', bounce: 'Let it bounce', glass: 'Wait for the glass' };
 
-/** What was picked, in a line, and the button to go on. It is always in the same corner. */
-function GoOn({ p, title, children }: { p: Play; title: string; children: ComponentChildren }) {
-  const hint = p.hint.value;
+/** Something new about the rally, told once while the ball hangs in the air. */
+function Tell({ p, hint }: { p: Play; hint: Hint }) {
   return (
-    <>
-      {hint && <Lesson hint={hint} />}
-      <div class="go on">
-        <div class="says"><p class="info">{!hint?.title && <strong>{title}</strong>}{children}</p><HelpButton topic="match" /></div>
-        <button type="button" class="play" onClick={() => p.confirm()}>Go on</button>
-      </div>
-    </>
-  );
-}
-
-function When({ p, t }: { p: Play; t: Timing }) {
-  const [first] = t.chances;
-  const now = t.picked === first!.when;
-  const { best } = t.chances.find((c) => c.when === t.picked)!;
-  return (
-    <div class="panel">
-      <div class="ways when" role="group" aria-label="When to take the ball">
-        <button type="button" aria-pressed={now} onClick={() => p.pickTime(true)}>{NOW[first!.when]}</button>
-        <button type="button" aria-pressed={!now} onClick={() => p.pickTime(false)}>{LATER[first!.when]}</button>
-      </div>
-      {t.advice && <p class="advice">“{p.caption.value}”</p>}
-      <GoOn p={p} title={NOW[t.picked]}>{describeContact(best)}.</GoOn>
-    </div>
-  );
-}
-
-function Where({ p, g }: { p: Play; g: Going }) {
-  return (
-    <div class="panel">
-      <div class="ways" role="group" aria-label="Where you go">
-        {g.places.map((x) => <button type="button" key={x.place} aria-pressed={x.place === g.picked} onClick={() => p.pickPlace(x.place)}>{x.name}</button>)}
-      </div>
-      <GoOn p={p} title={g.last ? 'They are about to hit' : 'Where do you go?'}>
-        {g.late ? 'You still run when they hit, so you react later.' : g.last ? 'You stand still when they hit, so you react sooner.' : 'You are there before they hit.'}
-      </GoOn>
+    <div class="panel tell">
+      <Lesson hint={hint} />
+      <button type="button" class="play" onClick={() => p.confirm()}>Go on</button>
     </div>
   );
 }
@@ -213,7 +172,7 @@ function Panel({ p, d }: { p: Play; d: Decision }) {
   const hint = p.hint.value;
   // What I can play first, then the ball I can still let go, then what is out of the question. More than five stand in two rows.
   const { shots, blocked: no } = shotsAt(ways);
-  const free = shots.length + (d.later ? 1 : 0);
+  const free = shots.length + d.later.length + (d.mate ? 1 : 0);
   const columns = free > 5 ? Math.ceil(free / 2) : 5;
   const blocked = no.slice(0, Math.max(0, (free > 5 ? 2 * columns : 5) - free));
   const cells = free > 5 ? columns : free + blocked.length;
@@ -226,7 +185,8 @@ function Panel({ p, d }: { p: Play; d: Decision }) {
               <strong>{SHOT_TEXT[s].name}</strong>
             </button>
           ))}
-          {d.later && <button type="button" class="later" onClick={() => p.letGo()}>{whenOf(way.contact) === 'air' ? 'Let it bounce' : 'Wait for the glass'}</button>}
+          {d.later.map((w) => <button type="button" key={w} class="later" onClick={() => p.letGo(w)}>{LATER[w]}</button>)}
+          {d.mate && <button type="button" class="later" onClick={() => p.letGo(null)}>Leave it to {d.mate}</button>}
           {blocked.map((b) => (
             <div class="blocked" key={b.shot} aria-disabled="true">
               <strong>{SHOT_TEXT[b.shot].name}</strong>

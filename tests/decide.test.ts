@@ -2,14 +2,13 @@ import { describe, expect, test } from 'vitest';
 import { Kind } from '../src/sim/contact.ts';
 import { legalShots } from '../src/sim/shots.ts';
 import { previewShot } from '../src/sim/preview.ts';
-import { chancesOf, clampSpot, clampTarget, lastSteps, linesFor, plainChoice, plainTarget, shotsAt, usualLine, wayFor, waysOf, withSpot } from '../src/match/options.ts';
+import { chancesOf, clampSpot, clampTarget, plainChoice, plainTarget, shotsAt, wayFor, waysOf, withSpot } from '../src/match/options.ts';
 import { bodiesAfter, perfectFlight } from '../src/sim/preview.ts';
 import { decide } from '../src/sim/policy.ts';
 import { sideOf } from '../src/sim/context.ts';
-import { bodyAt } from '../src/sim/movement.ts';
 import { Rally, newChoice, type Choice } from '../src/sim/rally.ts';
 import { Contact, KINDS, findContacts } from '../src/sim/contact.ts';
-import { GRID_X, GRID_Y, SHARP, blurOf, coverage, dangerOf, foresee, gridDepth, gridX, lightOf, newField, newLight, openOptions, remark, standing, startChoice, takenBy, theirReach } from '../src/match/read.ts';
+import { GRID_X, GRID_Y, SHARP, blurOf, coverage, dangerOf, foresee, gridDepth, gridX, lightOf, newField, newLight, openOptions, remark, startChoice, takenBy, theirReach } from '../src/match/read.ts';
 import { QUICK_REVIEW, accuracy, compare, judge, labelFor, luckOf, mySteps } from '../src/match/review.ts';
 import { explain } from '../src/match/explain.ts';
 import { asSeen } from '../src/match/review.ts';
@@ -23,16 +22,6 @@ const match = playMatch(4);
 /** Every moment of the match at which I had to choose. */
 function* moments(s: Session) {
   for (const log of s.save.keys) for (const i of mySteps(log, 0)) yield { log, i, r: rewind(s.save.setup, 0, log, i).rally };
-}
-
-/** Every ball of ours on its way to them. */
-function* flights(s: Session) {
-  for (const log of s.save.keys)
-    for (let i = 1; i < log.steps.length; i++) {
-      if (log.steps[i]!.hitter < 2 || log.steps[i]!.choice.shot === 'serve' || log.steps[i - 1]!.hitter > 1) continue;
-      const steps = log.steps.map((x, k) => (k === i - 1 ? { hitter: x.hitter, choice: x.choice } : x));
-      yield { r: rewind(s.save.setup, 0, { ...log, steps }, i).rally };
-    }
 }
 
 describe('the decision screen', () => {
@@ -66,12 +55,12 @@ describe('the decision screen', () => {
       const p = previewShot(r, c);
       sum += p.chanceIn;
       n++;
-      // It only leaves the plain shot when they would put that one away.
+      // It only leaves the plain shot when they would put that one away, or when it is out too often.
       const plain = plainChoice(r);
       const easy = (x: Choice): boolean => dangerOf(takenBy(r, x, previewShot(r, x).flight)) !== '';
       if (easy(c)) warned++;
       if (easy(plain)) other++;
-      else expect(c).toEqual(plain);
+      else if (previewShot(r, plain).chanceIn >= 0.7) expect(c).toEqual(plain);
     }
     expect(sum / n).toBeGreaterThan(0.75);
     expect(other).toBeGreaterThan(0);
@@ -304,36 +293,5 @@ describe('one thing at a time', () => {
       }
     }
     expect(several).toBeGreaterThan(5);
-  });
-
-  test('the places to go to are on my own half, and one of them is where I was going', () => {
-    let asked = 0;
-    for (const { r } of flights(match)) {
-      const lines = linesFor(r, 0);
-      expect(lines.map((l) => l.place)).toEqual(['net', 'middle', 'back']);
-      expect(lines.map((l) => l.at)).toContainEqual(usualLine(r, 0));
-      expect(-lines[0]!.at[1]).toBeLessThan(-lines[2]!.at[1]);
-      const them = r.contacts.find((c) => c.ok)!;
-      const ours = [newField(), newField()] as const;
-      const there = standing(r, 0, 0.1, lines[2]!.at, them, ours);
-      expect(there.me.y).toBeLessThan(0);
-      expect(ours[0].every(Number.isFinite)).toBe(true);
-      // Whoever turns around ends up closer to the new place than whoever runs on.
-      const turned = new Rally(r.ctx).copyFrom(r);
-      turned.turn(0, 0.1, ...lines[2]!.at);
-      const end = { x: 0, y: 0, vx: 0, vy: 0 };
-      bodyAt(turned.bodies[0]!, r.ctx.seats[0]!.legs, them.t, end);
-      expect(Math.hypot(end.x - there.me.x, end.y - there.me.y)).toBeLessThan(0.05);
-      asked++;
-    }
-    expect(asked).toBeGreaterThan(10);
-  });
-
-  test('standing still, I can step in or back; running, I can go on or stop', () => {
-    expect(lastSteps(0, { x: 0, y: -4, vx: 0, vy: 0 }, [0, -4]).map((p) => p.place)).toEqual(['stay', 'forward', 'back']);
-    const [on, stop] = lastSteps(0, { x: 0, y: -8, vx: 0, vy: 4 }, [0, -3]);
-    expect(on!.at).toEqual([0, -3]);
-    expect(stop!.at[1]).toBeGreaterThan(-8);
-    expect(stop!.at[1]).toBeLessThan(-7);
   });
 });

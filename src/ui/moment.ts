@@ -41,7 +41,7 @@ export function showMoment({ position, names, mine, best, fine, light }: Shown):
   const last = film!.strokes.at(-1);
   const serve = contact.kind === Kind.Serve;
   const at = !last ? 0.2 : serve ? last.at + 1.15 : last.at + Math.max(0.1, contact.t - 0.3);
-  d.on = { ...d.on, freeze: undefined, over: undefined, end: undefined, drag: undefined };
+  d.on = { ...d.on, freeze: undefined, over: undefined, end: undefined, drag: undefined, steer: undefined };
   d.view = 'behind';
   d.roll(film!, { from: at - 0.02, freezeAt: at });
   const p = previewShot(rally, best);

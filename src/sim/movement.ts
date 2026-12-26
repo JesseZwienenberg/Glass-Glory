@@ -52,11 +52,15 @@ export interface Body {
   ty: number;
   /** Seconds after the last hit that all of this is about. Zero, unless they changed their mind since: see `Rally.turn`. */
   since: number;
+  /** Somebody steers them, see `Rally.steer`: they may turn as often as they like, so no turn is free. */
+  steered?: boolean;
 }
 
 /** A player who is still moving glides on a little before turning. */
 const GLIDE = 0.7;
 const TURN = 0.1;
+/** Whoever is steered only takes along the speed they already have in the new direction: gliding on at every turn would make zigzagging the fastest way to run. */
+const turnOf = (b: Body): number => (b.steered ? 0 : TURN);
 
 /** Share of the top speed for a run from depth `y` in direction (dx, dy). */
 const paceFor = (y: number, dy: number, dist: number, retreat: number): number =>
@@ -74,7 +78,7 @@ const legTime = (d: number, u0: number, top: number, acc: number): number => {
  * The reach map on screen and the engine both use this function.
  */
 export function timeToReach(b: Body, legs: Legs, x: number, y: number, reach = 0): number {
-  const glide = b.delay * GLIDE + TURN;
+  const glide = b.delay * GLIDE + turnOf(b);
   const dx = x - b.x - b.vx * glide;
   const dy = y - b.y - b.vy * glide;
   const dist = Math.sqrt(dx * dx + dy * dy);
@@ -110,17 +114,18 @@ export function bodyAt(b: Body, legs: Legs, after: number, out: Spot): Spot {
   const dt = time - b.delay;
   const glide = b.delay * GLIDE;
   // The turn is spread over the first moments, so nobody jumps.
-  const turn = Math.min(TURN, dt);
+  const whole = turnOf(b);
+  const turn = Math.min(whole, dt);
   const ox = b.x + b.vx * (glide + turn);
   const oy = b.y + b.vy * (glide + turn);
-  const dx = b.tx - b.x - b.vx * (glide + TURN);
-  const dy = b.ty - b.y - b.vy * (glide + TURN);
+  const dx = b.tx - b.x - b.vx * (glide + whole);
+  const dy = b.ty - b.y - b.vy * (glide + whole);
   const dist = Math.sqrt(dx * dx + dy * dy);
   if (dist < 1e-6) {
     out.x = ox;
     out.y = oy;
-    out.vx = turn < TURN ? b.vx : 0;
-    out.vy = turn < TURN ? b.vy : 0;
+    out.vx = turn < whole ? b.vx : 0;
+    out.vy = turn < whole ? b.vy : 0;
     return out;
   }
   const u = (b.vx * dx + b.vy * dy) / dist;
@@ -132,7 +137,7 @@ export function bodyAt(b: Body, legs: Legs, after: number, out: Spot): Spot {
   const s = dt < tAcc ? u0 * dt + 0.5 * acc * dt * dt : (u0 + top) * 0.5 * tAcc + top * (dt - tAcc);
   if (s >= dist) {
     // Already there, but a body that came in with speed still finishes its turn.
-    const left = TURN - turn;
+    const left = whole - turn;
     out.x = b.tx - b.vx * left;
     out.y = b.ty - b.vy * left;
     out.vx = left > 0 ? b.vx : 0;
@@ -147,4 +152,36 @@ export function bodyAt(b: Body, legs: Legs, after: number, out: Spot): Spot {
   out.vx = nx * speed;
   out.vy = ny * speed;
   return out;
+}
+
+const stop: Spot = { x: 0, y: 0, vx: 0, vy: 0 };
+
+/**
+ * Since when somebody who is steered has had a place within reach, or from when they can, in seconds after the last hit. `now` is the
+ * stretch they are on and `trail` the ones before it, the first of which starts at the hit. Whoever has been there for a while has
+ * had that time to get ready.
+ */
+export function reachedAt(trail: readonly Body[], now: Body, legs: Legs, x: number, y: number): number {
+  const reach = legs.stretch;
+  const near = (s: { x: number; y: number }): boolean => Math.hypot(x - s.x, y - s.y) <= reach;
+  if (!near(now)) return now.since + timeToReach(now, legs, x, y, reach);
+  let end = now.since;
+  for (let k = trail.length - 1; k >= 0; k--) {
+    const b = trail[k]!;
+    if (near(b)) {
+      end = b.since;
+      continue;
+    }
+    // They came within reach somewhere on this stretch.
+    let from = b.since;
+    for (let i = 0; i < 12; i++) {
+      const half = (from + end) / 2;
+      if (near(bodyAt(b, legs, half, stop))) end = half;
+      else from = half;
+    }
+    return end;
+  }
+  // From the start: then it only takes as long as reading the ball.
+  const first = trail[0] ?? now;
+  return first.since + timeToReach(first, legs, x, y, reach);
 }

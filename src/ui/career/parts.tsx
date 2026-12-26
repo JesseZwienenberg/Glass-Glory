@@ -65,14 +65,14 @@ export function useMe(c: Career, mood: number | null, lift = 0.27): void {
   }, []);
 }
 
-/** Something on top of the screen, closed by tapping next to it. */
-export function Slip({ title, close, children, base }: { title: string; close: () => void; children: ComponentChildren; base?: ComponentChildren }) {
+/** Something on top of the screen, closed by tapping next to it. `part` is for one that shows several things in turn: each of them starts at its top. */
+export function Slip({ title, close, children, base, part }: { title: string; close: () => void; children: ComponentChildren; base?: ComponentChildren; part?: string }) {
   useBack(close, LAYER.slip);
   return (
     <div class="overlay" onClick={(e) => e.target === e.currentTarget && close()}>
       <div class="slip" role="dialog" aria-modal="true" aria-label={title}>
         <header><h2>{title}</h2><button type="button" class="tool" aria-label="Close" onClick={close}><Close /></button></header>
-        <div class="inside">{children}</div>
+        <div class="inside" key={part}>{children}</div>
         {base && <div class="base">{base}</div>}
       </div>
     </div>

@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { signatureFrom } from '../../src/data/kit.ts';
 import { signOf } from '../../src/data/signatures.ts';
 import { compare } from '../../src/match/review.ts';
-import { clampTarget, withSpot } from '../../src/match/options.ts';
+import { chancesOf, clampTarget, withSpot, worthWaiting } from '../../src/match/options.ts';
 import { blurOf, lightOf, newField, newLight, startChoice, theirReach } from '../../src/match/read.ts';
 import { facing, teamOf } from '../../src/sim/court.ts';
 import { pointOf, positionOf, printOf, rallyAt } from '../../src/puzzles/position.ts';
@@ -37,6 +37,8 @@ describe('the set', () => {
       const r = rallyAt(position);
       expect(r.hitter).toBe(position.me);
       expect(r.contacts[p.best.contact]!.ok).toBe(true);
+      // Time stands still for it, sooner or later.
+      if (p.best.shot !== 'serve') expect(worthWaiting(chancesOf(r)).some((c) => c.ways.some((w) => w.kind === p.best.contact && w.contact.t >= c.from))).toBe(true);
       expect(aboutMe(r, position.me)).toMatch(/^Level \d\. You: /);
     }
   });

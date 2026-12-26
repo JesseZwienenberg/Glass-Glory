@@ -1,5 +1,5 @@
 import { HALF_LENGTH, HALF_WIDTH, facing } from './court.ts';
-import { STRETCH, timeToReach, type Body, type Legs } from './movement.ts';
+import { STRETCH, reachedAt, timeToReach, type Body, type Legs } from './movement.ts';
 import type { Flight } from './physics.ts';
 import type { Flair } from './signature.ts';
 
@@ -110,6 +110,9 @@ export const rushOf = (kind: ContactKind, slack: number): number => Math.exp(-sl
 /** A ball at the feet, right after the bounce, is the worst one in padel. `since` is in seconds. */
 export const halfVolleyOf = (since: number): number => (since >= 0.3 ? 0 : 1 - since / 0.3);
 
+/** Somebody who is steered needs this many seconds to get the racket to a ball that is already within reach. */
+const SWING = 0.05;
+
 /** How well a ball at this height can be hit, for each way of taking it. */
 export function heightScore(kind: ContactKind, z: number): number {
   switch (kind) {
@@ -139,6 +142,7 @@ const bestSlack = new Float64Array(KINDS);
 /**
  * Finds the best moment to take the ball in each possible way.
  * `hold` is extra hesitation in seconds, `fromStage` 1 forbids volleys (a serve has to bounce).
+ * `trail` is for somebody who is steered: what they ran before `body`, see `reachedAt`.
  * Returns the best comfort found.
  */
 export function findContacts(
@@ -150,6 +154,7 @@ export function findContacts(
   hold: number,
   fromStage: number,
   out: Contact[],
+  trail: readonly Body[] | null = null,
 ): number {
   bestScore.fill(0);
   const own = -facing(team);
@@ -173,7 +178,9 @@ export function findContacts(
             ? Kind.Ground
             : Kind.Glass;
     const x = f.x[i]!;
-    const slack = f.t[i]! - timeToReach(body, legs, x, y, legs.stretch) - hold;
+    // What has gone by has gone by.
+    if (trail && f.t[i]! < body.since + SWING) continue;
+    const slack = f.t[i]! - (trail ? reachedAt(trail, body, legs, x, y) : timeToReach(body, legs, x, y, legs.stretch)) - hold;
     if (slack <= 0) continue;
     let score = spare(kind, slack) * heightScore(kind, z);
     if (stage > 0) score *= roomScore(x, y) * (1 - 0.45 * halfVolleyOf(f.t[i]! - f.bounceT));
@@ -241,4 +248,11 @@ export function standAt(body: Body, legs: Legs, c: Contact): void {
   body.x = Math.max(-HALF_WIDTH + 0.3, Math.min(HALF_WIDTH - 0.3, body.x));
   const m = HALF_LENGTH - 0.3;
   body.y = Math.max(-m, Math.min(m, body.y));
+}
+
+/** The place where this body would stand to play this contact. */
+export function placeFor(body: Body, legs: Legs, c: Contact): [number, number] {
+  const b = { ...body };
+  standAt(b, legs, c);
+  return [b.x, b.y];
 }

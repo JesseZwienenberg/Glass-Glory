@@ -67,7 +67,16 @@ export interface StrokeRecord {
   end: EndKind;
 }
 
-const newBody = (): Body => ({ x: 0, y: 0, vx: 0, vy: 0, delay: 0, tx: 0, ty: 0, since: 0 });
+/** The ball that is in the air, enough to let it fly again. */
+interface InAir {
+  launch: Launch;
+  seed: number;
+  /** The service box of a serve. */
+  side: 1 | -1 | 0;
+  heavy: number;
+}
+
+const newBody = (): Body => ({ x: 0, y: 0, vx: 0, vy: 0, delay: 0, tx: 0, ty: 0, since: 0, steered: false });
 
 function copyBody(a: Body, b: Body): void {
   a.x = b.x;
@@ -78,6 +87,7 @@ function copyBody(a: Body, b: Body): void {
   a.tx = b.tx;
   a.ty = b.ty;
   a.since = b.since;
+  a.steered = b.steered ?? false;
 }
 
 /** How much the best way to take this ball is a middle ball: 1 on the centre line, 0 near a side. */
@@ -164,6 +174,8 @@ const HOLE = 2.4;
  * hop just before that moment, so a place you reach in time beats a better one you don't.
  */
 export const CAUGHT = 0.04;
+/** Seconds that somebody needs to see that their partner will not get to the ball after all. */
+const RESCUE = 0.15;
 /** Seconds before the hitter can move again. */
 export const recoverDelay = (s: Stroke, c: Contact): number => s.recovery + 0.22 * c.rush;
 /** Seconds before the partner moves along. Pairs who know each other need less. */
@@ -239,6 +251,11 @@ export class Rally {
   surprise = 1;
   between = 0;
   history: StrokeRecord[] | null = null;
+  /** One of the players may be steered in this point, see `steer`. */
+  steerable = false;
+  private ball: InAir | null = null;
+  /** The stretches that the one who is steered has run since the last hit, before the one they are on. */
+  private readonly trail: Body[] = [];
   /**
    * Where a player goes after their partner's next stroke, as x and y per seat. NaN leaves it to
    * their own judgement. Used when the same partner plays two balls in a row.
@@ -270,6 +287,8 @@ export class Rally {
     this.surprise = 1;
     this.between = 0;
     this.wish.fill(NaN);
+    this.ball = null;
+    this.trail.length = 0;
     for (const team of [0, 1] as const) for (let k = 0; k < 6; k++) this.aims[6 * (1 - team) + k] = this.ctx.memory[team].aims[k]!;
     if (this.history) this.history = [];
     this.setUp();
@@ -301,6 +320,15 @@ export class Rally {
     this.wish.set(o.wish);
     this.aims.set(o.aims);
     this.lastSide.set(o.lastSide);
+    for (let k = 0; k < 2; k++) {
+      this.fromBack[k] = o.fromBack[k]!;
+      this.lobsFromBack[k] = o.lobsFromBack[k]!;
+      this.lastZone[k] = o.lastZone[k]!;
+    }
+    this.steerable = o.steerable;
+    this.ball = o.ball;
+    this.trail.length = 0;
+    for (const b of o.trail) this.trail.push({ ...b });
     for (let k = 0; k <= KINDS; k++) {
       if (o.contacts[k]!.ok) this.contacts[k]!.copy(o.contacts[k]!);
       else this.contacts[k]!.ok = false;
@@ -383,12 +411,17 @@ export class Rally {
     const serving = ch.shot === 'serve';
 
     // 1. Everybody moves on to the moment of contact.
+    this.trail.length = 0;
     for (let i = 0; i < 4; i++) {
       const b = bodies[i]!;
       const ox = b.x;
       const oy = b.y;
       if (i !== h) advance(b, seats[i]!.legs, c.t);
-      else if (!serving) standAt(b, seat.legs, c);
+      else if (!serving) {
+        standAt(b, seat.legs, c);
+        b.since = 0;
+      }
+      b.steered = false;
       this.run[i] = this.run[i]! + Math.hypot(b.x - ox, b.y - oy);
     }
     this.time += c.t;
@@ -410,6 +443,7 @@ export class Rally {
     this.strokes++;
     this.hits[h]!++;
     if (this.history) this.remember(ch, c, flightSeed, serving ? serveBox.side : 0);
+    this.ball = this.steerable ? { launch: { ...launch }, seed: flightSeed, side: serving ? serveBox.side : 0, heavy: stroke.heavy } : null;
 
     if (serving) {
       if (flight.end === End.Let) {
@@ -466,6 +500,92 @@ export class Rally {
     b.tx = x;
     b.ty = y;
     for (const c of this.contacts) if (c.t < at) c.ok = false;
+  }
+
+  /**
+   * Somebody steers player `i`: from `at` seconds after the last hit they run to (x, y). It may be asked many times for one ball, so unlike
+   * after a `turn` they only keep the speed they already had in that direction. When the ball comes to them, it decides what they can
+   * still do with it: from where they are now, and with the time they have already spent there. When nothing is left their partner tries.
+   */
+  steer(i: number, at: number, x: number, y: number): void {
+    const b = this.bodies[i]!;
+    this.trail.push({ ...b });
+    const { x: ox, y: oy } = b;
+    advance(b, this.ctx.seats[i]!.legs, at);
+    this.run[i] = this.run[i]! + Math.hypot(b.x - ox, b.y - oy);
+    b.since = at;
+    b.steered = true;
+    b.tx = x;
+    b.ty = y;
+    if (teamOf(i) !== teamOf(this.hitter)) {
+      for (const c of this.contacts) if (c.t < at) c.ok = false;
+    } else if (i === this.hitter && this.chances(i, this.contacts) === 0) this.rescue(at);
+  }
+
+  /** What somebody who is steered can do with the ball that is on its way to their pair, as they run now. Returns the best comfort. */
+  chances(i: number, out: Contact[]): number {
+    const { seats } = this.ctx;
+    const { legs, player } = seats[i]!;
+    const { heavy, side } = this.flyAgain();
+    const best = findContacts(flight, teamOf(i), this.bodies[i]!, legs, player.leftHanded, 0, side ? 1 : 0, out, this.trail);
+    for (const c of out) {
+      if (!c.ok) continue;
+      c.heavy = heavy;
+      gauge(player, c);
+    }
+    return best;
+  }
+
+  /** Puts the ball that is in the air back in `flight`. */
+  private flyAgain(): InAir {
+    const ball = this.ball!;
+    rng.reseed(ball.seed);
+    if (ball.side) serveBox.side = ball.side;
+    simulate(flight, this.ctx.physics, 1 - teamOf(this.hitter), ball.launch, rng, ball.side ? serveBox : null);
+    return ball;
+  }
+
+  /** The one who had the ball cannot get there any more: their partner tries. */
+  private rescue(at: number): void {
+    const { hitter, contacts } = this;
+    const { side, heavy } = this.ball!;
+    const team = teamOf(hitter);
+    const mate = partnerOf(hitter);
+    const { legs, player } = this.ctx.seats[mate]!;
+    const b = { ...this.bodies[mate]! };
+    advance(b, legs, at);
+    b.since = at;
+    // Nobody returns a serve that was not for them.
+    if (side !== 0 || findContacts(flight, team, b, legs, player.leftHanded, at + RESCUE, 0, contacts) === 0) {
+      this.miss(team);
+      return;
+    }
+    for (const c of contacts) {
+      if (!c.ok) continue;
+      c.heavy = heavy;
+      gauge(player, c);
+    }
+    this.move(mate, b);
+    this.hitter = mate;
+  }
+
+  /** The one who is steered takes a ball that was their partner's, who makes room from `at` seconds after the last hit: until then they were on their way to it, `from` there. */
+  claim(i: number, at: number, from: Spot): void {
+    const { contacts, ctx } = this;
+    const mate = partnerOf(i);
+    this.chances(i, contacts);
+    this.hitter = i;
+    const o = contacts.reduce((best, c) => (c.ok && (!best.ok || c.comfort > best.comfort) ? c : best));
+    coverSpot(ctx, mate, o.x, o.y, cover);
+    const { x, y, vx, vy } = from;
+    const b: Body = { x, y, vx, vy, delay: 0, tx: cover.x, ty: cover.y, since: at };
+    this.move(mate, b);
+  }
+
+  private move(i: number, to: Body): void {
+    const b = this.bodies[i]!;
+    this.run[i] = this.run[i]! + Math.hypot(to.x - b.x, to.y - b.y);
+    copyBody(b, to);
   }
 
   private recoverTo(ch: Choice, c: Contact, team: Team, dir: number, time: number): void {
