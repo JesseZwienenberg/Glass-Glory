@@ -119,11 +119,13 @@ const DIAL: readonly RiskSpec[] = [
 ];
 
 /**
- * The same dial for every choice since then, with a full power that pays off now and then. An overhead
- * already is a big swing, so there it takes more to keep it under control.
+ * Full power for every choice since then. The ball keeps getting lower over the net: from below the tape that
+ * decides how fast it can go at all, so with more room it would be slower than at half power. What it costs is
+ * mostly that room; the spread only adds a little. An overhead comes from above and has room enough, and a lob
+ * goes over everything, so there the price is spread.
  */
-const FULL: RiskSpec = { name: 'bold', pace: 1.34, margin: 0.6, apex: 0.7, spread: 1.4 };
-const WILD: Partial<Record<Shot, number>> = { bandeja: 1.5, vibora: 1.5, smash: 1.7, kick: 1.7 };
+const FULL: RiskSpec = { name: 'bold', pace: 1.34, margin: 0.45, apex: 0.7, spread: 1.2 };
+const WILD: Partial<Record<Shot, number>> = { lob: 1.4, boast: 1.4, bandeja: 1.5, vibora: 1.5, smash: 1.7, kick: 1.7 };
 const DIALS = Object.fromEntries(SHOTS.map((s) => [s, [...DIAL.slice(0, 4), { ...FULL, spread: WILD[s] ?? FULL.spread }]])) as unknown as Record<Shot, readonly RiskSpec[]>;
 
 /** The preset closest to a point on the dial. */
@@ -171,12 +173,12 @@ export function swingOf(ch: Swing): RiskSpec {
  * `as` says whose numbers count at that point, so soft hands decide the soft half.
  */
 const PUNCH: readonly { as: Shot; pace: number; margin: number; spread: number }[] = [
-  { as: 'drop', pace: 1, margin: 1, spread: 0.85 },
+  { as: 'drop', pace: 1, margin: 1.75, spread: 0.85 },
   { as: 'block', pace: 1, margin: 1, spread: 1 },
   { as: 'volley', pace: 1, margin: 1, spread: 1 },
   // From this close a lower ball mostly means one more in the net, so a hard volley stays higher than a hard drive.
-  { as: 'volley', pace: RISK_SPECS.bold.pace, margin: 0.9, spread: 1.25 },
-  { as: 'volley', pace: 1.42, margin: 1, spread: 1.7 },
+  { as: 'volley', pace: RISK_SPECS.bold.pace, margin: 0.85, spread: 1.25 },
+  { as: 'volley', pace: 1.42, margin: 0.65, spread: 1.35 },
 ];
 
 /** The spin of a shot as something to choose. Rad/s at the ends of the dial. */
@@ -567,12 +569,14 @@ export function flightTime(c: Contact, s: Stroke, tx: number, ty: number): numbe
   const dx = tx - c.x;
   const dy = ty - c.y;
   const dist = Math.sqrt(dx * dx + dy * dy);
+  const g = G + LIFT * s.top;
   let time = dist / paceOf(s, c);
+  // Slower than this takes a higher ball and a harder swing: that is a lob. `hand` is 0 in points from before there was a dial for spin.
+  if (s.hand) time = Math.min(time, Math.sqrt((2 * Math.hypot(dist, c.z)) / Math.max(G, g)));
   // Clearing the net: solve z_net >= height + margin for the flight time.
   const share = Math.abs(c.y) / Math.abs(dy);
   const need = netHeight(c.x + dx * share) + s.margin - c.z * (1 - share);
   if (need > 0) {
-    const g = G + LIFT * s.top;
     const min = Math.sqrt((2 * need) / (g * share * (1 - share)));
     if (min > time) time = min;
   }

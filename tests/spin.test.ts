@@ -7,7 +7,7 @@ import type { Launch } from '../src/sim/physics.ts';
 import { decide } from '../src/sim/policy.ts';
 import { perfectFlight, previewShot } from '../src/sim/preview.ts';
 import { Rally, newChoice, type Choice } from '../src/sim/rally.ts';
-import { SPINS, gauge, legalShots, skillsOf, solveLaunch, spreadFactor, strokeOf } from '../src/sim/shots.ts';
+import { SHOT_SPECS, SPINS, flightTime, gauge, legalShots, skillsOf, solveLaunch, spreadFactor, strokeOf } from '../src/sim/shots.ts';
 import { ATTRIBUTES, SHOTS, type Attributes, type Shot, type SimPlayer } from '../src/sim/types.ts';
 import { riseOf, type Rise } from '../src/match/film.ts';
 import { asPlayedNow, plainChoice, plainTarget, withPower, withSpin } from '../src/match/options.ts';
@@ -31,27 +31,77 @@ const spread = (shot: Shot, spin: number, speed = 8, skill = 50, power = 0): num
 /** The most spin on a dial, and the usual amount. */
 const cost = (shot: Shot, speed: number, skill = 50): number => spread(shot, 1, speed, skill) / spread(shot, SPINS[shot].usual, speed, skill);
 
+const still = (): Launch => ({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, wx: 0, wy: 0, wz: 0 });
+
 interface At {
   r: Rally;
   ch: Choice;
 }
-/** The first ball in some rally that can be played like this. */
-function positionFor(shot: Shot, fits: (at: At) => boolean = () => true): At {
+const contextFor = (rating: number, seed: number): ReturnType<typeof contextOf> => {
+  const p = (k: number): SimPlayer => makePlayer({ id: `p${seed}-${k}`, rating });
+  return contextOf([{ players: [p(0), p(1)], chemistry: 0.5, tactic: 'balanced' }, { players: [p(2), p(3)], chemistry: 0.5, tactic: 'balanced' }], mindOf);
+};
+/** Balls in made-up rallies that can be played like this, each with the usual swing. Going on spoils the last one. */
+function* positions(shot: Shot): Generator<At, never> {
   for (let seed = 1; ; seed++) {
-    const p = (k: number): ReturnType<typeof makePlayer> => makePlayer({ id: `p${seed}-${k}`, rating: 4 });
-    const pair = (a: number): { players: [ReturnType<typeof p>, ReturnType<typeof p>]; chemistry: number; tactic: 'balanced' } => ({ players: [p(a), p(a + 1)], chemistry: 0.5, tactic: 'balanced' });
-    const r = new Rally(contextOf([pair(0), pair(2)], mindOf)).start(seed, seed % 4, seed % 2 === 0);
+    const r = new Rally(contextFor(4, seed)).start(seed, seed % 4, seed % 2 === 0);
     while (!r.over) {
       const c = r.contacts.find((o) => o.ok && o.comfort > 0.6 && legalShots(o, r.isReturn).some((s) => s.name === shot));
       if (c) {
         const [tx, ty] = plainTarget(r, c.kind, shot);
-        const at: At = { r, ch: { contact: c.kind, shot, risk: 'normal', power: 0, spin: SPINS[shot].usual, tx, ty, px: NaN, py: NaN } };
-        if (fits(at)) return at;
+        yield { r, ch: { contact: c.kind, shot, risk: 'normal', power: 0, spin: SPINS[shot].usual, tx, ty, px: NaN, py: NaN } };
       }
       r.play(decide(r, newChoice()));
     }
   }
 }
+function positionFor(shot: Shot, fits: (at: At) => boolean = () => true): At {
+  for (const at of positions(shot)) if (fits(at)) return at;
+  throw new Error('never');
+}
+
+describe('more power', () => {
+  test('is a faster ball that arrives sooner, all along the dial and for every shot', () => {
+    const l = still();
+    const seen = new Set<Shot>();
+    /** Goes along the whole dial for one ball, one target and one amount of spin. */
+    const check = (r: Rally, c: Contact, shot: Shot, spin: number, tx: number, ty: number): void => {
+      const name = `${shot} with spin ${spin} from ${c.y.toFixed(1)} to ${tx}, ${ty}`;
+      const at = (power: number): { time: number; kmh: number } => {
+        const s = strokeOf(r.ctx.seats[r.hitter]!.skills, { shot, risk: 'normal', power, spin });
+        const time = flightTime(c, s, tx, ty);
+        solveLaunch(r.ctx.physics, s, c, time, tx, ty, l);
+        return { time, kmh: 3.6 * Math.hypot(l.vx, l.vy, l.vz) };
+      };
+      const dial = [-1, -0.75, -0.5, -0.25, 0, 0.25, 0.5, 0.75, 1].map(at);
+      for (let i = 1; i < dial.length; i++) {
+        expect(dial[i]!.time, name).toBeLessThanOrEqual(dial[i - 1]!.time + 1e-9);
+        expect(dial[i]!.kmh, name).toBeGreaterThan(dial[i - 1]!.kmh - 0.5);
+      }
+      // The last part of the dial is there for a reason, for whoever has the time to swing.
+      if (c.rush < 0.5) expect(dial[8]!.time, name).toBeLessThan(0.995 * dial[6]!.time);
+    };
+    for (let seed = 1; seed <= 40; seed++) {
+      const r = new Rally(contextFor([8, 6, 4, 2][seed % 4]!, seed)).start(seed, seed % 4, seed % 2 === 0);
+      while (!r.over) {
+        const own = decide(r, newChoice());
+        for (const c of r.contacts) {
+          // From right behind the net the ball goes steeply up, and then a lower one is slower.
+          if (!c.ok || Math.abs(c.y) < 1.5) continue;
+          for (const { name, apex, targets } of own.shot === 'serve' ? [SHOT_SPECS.serve] : legalShots(c, r.isReturn)) {
+            if (apex > 0) continue;
+            seen.add(name);
+            const dir = facing(teamOf(r.hitter));
+            for (const [tx, ty] of name === 'serve' ? [[own.tx, own.ty] as const] : targets.map(([x, y]) => [x * dir, y * dir] as const))
+              for (const spin of [SPINS[name].usual, 1, SPINS[name].kind === 'both' ? -1 : 0]) check(r, c, name, spin, tx, ty);
+          }
+        }
+        r.play(own);
+      }
+    }
+    expect(seen).toEqual(new Set(dials.filter((s) => SHOT_SPECS[s].apex === 0)));
+  });
+});
 
 describe('spin', () => {
   test('that is usual gives the stroke every shot always had, apart from the volley', () => {
@@ -81,16 +131,37 @@ describe('spin', () => {
       expect(cost(shot, 12, 80), shot).toBeLessThan(0.9 * cost(shot, 12, 20));
       const harder = (skill: number, power: number): number => spread(shot, SPINS[shot].usual, 12, skill, power) / spread(shot, SPINS[shot].usual, 12, skill, 0);
       expect(harder(80, 0.5), shot).toBeLessThan(0.8 * harder(20, 0.5));
-      expect(harder(80, 1), shot).toBeLessThan(0.65 * harder(20, 1));
+      expect(harder(80, 1), shot).toBeLessThan(0.8 * harder(20, 1));
       // It is never free, not for the best either.
-      expect(harder(100, 1), shot).toBeGreaterThan(1.03);
+      expect(harder(100, 1), shot).toBeGreaterThan(1.02);
+    }
+  });
+
+  test('and everything together too: the same ball at full power goes in more often in better hands', () => {
+    // How much of the chance to land in full power takes away, over a number of balls.
+    const lost = (shot: Shot, rating: number): number => {
+      const ctx = contextFor(rating, 0);
+      let sum = 0;
+      let left = 12;
+      for (const { r, ch } of positions(shot)) {
+        const mine = new Rally(ctx).copyFrom(r);
+        mine.ctx = ctx;
+        for (const c of mine.contacts) if (c.ok) gauge(ctx.seats[r.hitter]!.player, c);
+        sum += previewShot(mine, ch).chanceIn - previewShot(mine, withPower(ch, 1)).chanceIn;
+        if (--left === 0) break;
+      }
+      return sum / 12;
+    };
+    for (const shot of ['volley', 'ground', 'bandeja', 'vibora', 'smash'] as const) {
+      expect(lost(shot, 2), shot).toBeLessThan(0.75 * lost(shot, 8));
+      expect(lost(shot, 2), shot).toBeGreaterThan(0.01);
     }
   });
 
   test('turns with the arm: the same way wherever the ball goes, and the other way for a left-hander', () => {
     const hand = (leftHanded: boolean): ReturnType<typeof skillsOf> => skillsOf(somebody(50).attributes, undefined, null, leftHanded);
     const c = Object.assign(new Contact(), { ok: true, kind: Kind.Overhead, t: 0.7, x: 1, z: 2.4, slack: 1, comfort: 1, forehand: true });
-    const l: Launch = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, wx: 0, wy: 0, wz: 0 };
+    const l = still();
     const { physics } = positionFor('vibora').r.ctx;
     const turn = (shot: Shot, leftHanded: boolean, dir: number, tx: number): number => {
       c.y = -4 * dir;
