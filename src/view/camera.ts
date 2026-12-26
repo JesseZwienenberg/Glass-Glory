@@ -1,7 +1,7 @@
 /** Camera positions, fitted to the screen and to what the interface leaves free. */
 import * as THREE from 'three';
 import type { View } from './director.ts';
-import { smooth } from './space.ts';
+import { clamp, smooth } from './space.ts';
 
 /** How far the ordinary cameras look, in metres. */
 export const FAR = 160;
@@ -167,6 +167,26 @@ export function lookAside(rig: Rig, shot: Shot, ball: { x: number; z: number }, 
   look.z = pos.z + dz * cos + dx * sin;
 }
 
+/** The most that a low camera turns after a ball that goes past me into the side fence, in degrees. */
+const AFTER = 100;
+
+/** How far a low camera has to swing before a place beside me is in the picture, in degrees: see `swing`. */
+export function swingTo(rig: Rig, shot: Shot, to: { x: number; z: number }, me: { x: number; z: number } | null = null): number {
+  const room = THREE.MathUtils.radToDeg(Math.atan(Math.tan(rad(shot.fov / 2)) * rig.aspect)) * 0.65;
+  let by = 0;
+  // Swinging around me moves the camera too, so what is left to turn has to be looked at again.
+  for (let k = 0; k < (me ? 6 : 1); k++) {
+    const { pos, look } = swing({ pos: shot.pos.clone(), look: shot.look.clone(), fov: shot.fov }, by, me);
+    const [ax, az, bx, bz] = [look.x - pos.x, look.z - pos.z, to.x - pos.x, to.z - pos.z];
+    const off = THREE.MathUtils.radToDeg(Math.atan2(bx * az - bz * ax, bx * ax + bz * az));
+    by = THREE.MathUtils.clamp(by + Math.sign(off) * Math.max(0, Math.abs(off) - room), -AFTER, AFTER);
+  }
+  return by;
+}
+
+/** Swings a low camera: through my own eyes it turns where it stands, and from behind my head it goes around `me`, so that I stay in the picture. */
+export const swing = (shot: Shot, by: number, me: { x: number; z: number } | null): Shot => turned(shot, me ? me.x : shot.pos.x, me ? me.z : shot.pos.z, by / HEAD_TURN);
+
 /** Turns around somebody at `x` and `z`, and stays between the side walls. */
 function turned(shot: Shot, x: number, z: number, turn: number): Shot {
   if (turn === 0) return shot;
@@ -296,7 +316,8 @@ export class Chaser {
     // Leaning over the side line doesn't count: the far end stays at the top.
     const from = now.pos.clone().sub(now.look);
     const away = from.length();
-    const steep = Math.max(0, Math.min(1, (from.y / Math.hypot(from.y, from.z) - 0.94) / 0.055));
+    // Nor does a low camera that looks straight at the side fence, because that isn't looking down at all.
+    const steep = clamp((from.y / Math.hypot(from.y, from.z) - 0.94) / 0.055, 0, 1) * smooth((from.y / away - 0.5) / 0.2);
     camera.up.set(0, 1 - steep, -steep).normalize();
     camera.lookAt(now.look);
     camera.fov = now.fov;

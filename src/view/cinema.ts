@@ -161,6 +161,22 @@ export interface Hero {
   until: number;
 }
 
+/** From close by and low over their floor: the wire holds our ball at a moment, and it drops. */
+function dropping(film: Film, wire: P3, from: number, at: number, end: number, aspect: number): Hero & { from: number } {
+  const side = Math.sign(wire.x);
+  // At the side fence it looks along the wire, from the net. At the back one it stands in front of it.
+  const spots = Math.abs(wire.x) > 4.8 ? [3.4, 4.2, 2.7, 5].flatMap((d) => [45, 35, 55, 25, 65, 80].map((a) => ({
+    x: wire.x - side * Math.sin(rad(a)) * d, y: 0.95, z: Math.min(-0.6, wire.z + Math.cos(rad(a)) * d),
+  }))) : places([wire.x, wire.x - 1.5, wire.x + 1.5], 0.95, [wire.z + 4, wire.z + 5]);
+  const eye = bestOf(spots, { film, from, to: end + 0.2 });
+  // Whoever jumps for the ball or comes to fetch it doesn't have to be seen from this close.
+  let start = Math.max(from, at - 0.06);
+  while (start - 0.02 > from && !spoilt(film, eye, start - 0.02)) start -= 0.02;
+  let until = end + 0.2;
+  while (until < end + 0.6 && !spoilt(film, eye, until + 0.1)) until += 0.05;
+  return { shoot: watching(film, [eye], start, end + 0.3, aspect, 2.6), from: start, until };
+}
+
 /**
  * Low behind the one of us who hits the last ball, and then along with that ball for as long as it matters. It stands
  * where the hitter and the place the ball goes to are in one line, a little aside so that nobody is in front of it.
@@ -230,9 +246,15 @@ export function scenesOf(film: Film, aspect: number): Scene[] {
     const { to } = out.findLast((x) => x.shoot) ?? { to: -Infinity };
     return from - to < 0.8 ? to : from;
   };
-  // Our ball touches the side fence only a tenth of a second after the floor, and that is what everybody wants to see.
   const fence = last.path.marks.find((m) => m.on !== 'turf');
-  if (ours && fence && isHigh(last) && Math.abs(fence.x) > 4.8 && last.at + fence.t < end) {
+  const held = last.path.marks.find((m) => m.held);
+  if (ours && held && finish === 'dropped') {
+    // The ball that everybody plays a rulo for: from just before the floor until it is dead. A drop from high up takes long enough by itself.
+    const at = last.at + held.t;
+    const { shoot, from, until } = dropping(film, toScene(held.x, held.y, held.z), Math.max(last.at + last.path.marks[0]!.t - 0.16, last.at + 0.2), at, end, aspect);
+    out.push({ from, to: until, cut: true, slow: clamp((end - at) / 1.5, 0.22, 0.7), slowest: [at - 0.04, end], shoot });
+  } else if (ours && fence && isHigh(last) && Math.abs(fence.x) > 4.8 && last.at + fence.t < end) {
+    // Our ball touches the side fence only a tenth of a second after the floor, and that is what everybody wants to see.
     const at = last.at + fence.t;
     out.push({ from: at - 0.1, to: at + 0.2, cut: false, slow: 0.3, slowest: [at - 0.05, at + 0.15], shoot: null });
   }

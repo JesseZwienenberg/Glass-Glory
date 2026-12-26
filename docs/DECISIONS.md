@@ -257,6 +257,8 @@ One line each: what was chosen, and why.
 - **That camera stands still and only turns**: walking along with a ball at that speed makes people seasick, and a fixed place can be picked so that nobody stands in front of it.
 - **Slow motion for our smash into the side fence, also when it stays in the court**: the floor and the fence are a tenth of a second apart, too fast to enjoy.
 - **When they smash the ball out of the court, the picture jumps before the bounce**: the front camera shows who does it, but the ball flies past it.
+- **A ball that drops from the fence gets a camera close to it, but no winner who turns to us**: it happens more often than a smash out of the court, and the drop itself is what you want to see.
+- **When they drop one on us, the ordinary camera stays**: until it lies still I am running for it.
 - **Three real courts, only as looks**: Jesse asked for Padelcasa (grey, the default), Plaza Padel (blue) and TCH (green) after photos. The engine is the same everywhere, so no balance or puzzle depends on where you play.
 - **Floodlight stays as the fourth court**: Jesse asked to add three, not to take one away.
 - **A match in the open air is at TCH when a hall was chosen**: a wind arrow and rain in a hall with curtains would look like a mistake, and the career says beforehand that it is outdoors.
@@ -274,6 +276,9 @@ One line each: what was chosen, and why.
 - **Opponents take a lob out of the air when they can**: they let two out of five bounce that they could have smashed, and whoever lobbed every ball to the middle won four matches out of five. The rule comes on top of what the training finds, because the fit does not see it.
 - **The same lob to the middle on every low ball still wins about 60%**: known and left for the full balance after the controls (since then the AI thinks of that lob too, see below). More spread hardly changes it, and opponents who stand further back neither.
 - **`npm run train` is used again**: with the kick smash repaired, the AI no longer starts to smash everything after it, and it plays about one point in a hundred better.
+- **The low cameras turn as far as it takes after a ball into the side fence, and only after that one**: such a ball passes beside me, and whether it drops is what decides the point. After every ball it would be a restless picture.
+- **That turn doesn't change what "up" is on the left joystick**: whoever is already running keeps running the same way.
+- **The line about the fence says "drops down the fence" and not "holds"**: nobody knows what it means that a fence holds a ball.
 - **What a level means follows from somebody's whole game and not from one attribute**: Jesse's rule is that a 7 doesn't smash a ball back to their own side, however much smash they have trained. One strong point counts more the better the rest is.
 - **A weak player has less power and spin, and not slower legs**: a level has to stay worth about 84% of matches, and reaction and speed cost far more points than anything else. So a 7 still gets to most balls, and misses more of them.
 - **A mishit never goes faster than the hardest swing somebody has**: without it one in ten full smashes of a 7 from close to the net came back over it by accident, and Jesse wants that never to happen.
