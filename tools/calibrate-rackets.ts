@@ -129,7 +129,7 @@ const SECTIONS: Section[] = [
     id: 'rackets', title: 'Every racket',
     note: 'As it comes from the shop, for players of every style, on evenings as a career has them. The first racket of your own has to be felt, and a better shelf has to be worth more.',
     tests: { [LOANER]: {}, ...Object.fromEntries(SOLD.map((m) => [m.id, { bag: sold(m.id) }])) },
-    n: 1800,
+    n: 4000,
     report: (gain, text, error) => SOLD.map((m) => {
       const below = MODELS.find((x) => x.kind === m.kind && x.shelf === m.shelf - 1 && !x.prize && x.shelf > 0);
       const least = below && !m.prize ? gain(below.id) : 0.35 - error;
@@ -153,7 +153,7 @@ const SECTIONS: Section[] = [
   },
   {
     id: 'styles', title: 'Which racket for whom',
-    note: 'The same three on evenings as a career has them, next to what the game promises (`POWER_FOR`). "Finished" is somebody who owns all three, had three jobs done to each, and takes the right one with the weights in the right place every evening: the most that rackets can ever do. It has to stay below what perfect decisions win (about 4 points).',
+    note: 'The same three on evenings as a career has them, next to what the game promises (`POWER_FOR`). "Finished" is somebody who owns all three, had three jobs done to each, and takes the right one with the weights in the right place every evening: the most that rackets can ever do. It should stay below what perfect decisions win (about 4 points); only the bomber may come close, because a lot of power late in a career is what rackets are for.',
     tests: Object.fromEntries(STYLES.flatMap((style) => [[`${style}/${LOANER}`, { style }], ...TOP.map((id) => [`${style}/${id}`, { style, bag: sold(id) }]), [`${style}/finished`, { style, bag: 'finished' as const }]])),
     n: 1800,
     report: (gain, _, error) => STYLES.map((s) => {
