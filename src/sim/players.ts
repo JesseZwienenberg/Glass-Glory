@@ -165,6 +165,6 @@ export function mindOf(p: SimPlayer): Mind {
     bold: spec.bold + 0.015 * raw,
     rush: Math.max(-0.04, spec.rush + 0.05 * raw),
     lost: 0.03 + 0.13 * raw,
-    netDepth: spec.netDepth - (flair ? flair.step : 0),
+    netDepth: spec.netDepth,
   };
 }

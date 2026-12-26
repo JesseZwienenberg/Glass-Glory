@@ -35,7 +35,6 @@ export interface Flair {
   habits: number;
   voice: number;
   bond: number;
-  step: number;
   noise: number;
   blur: number;
   scout: number;
@@ -50,7 +49,7 @@ const plain = (): Flair => ({
   ball: { beforeGlass: 1, offGlass: 1, twoWalls: 1, fast: 1, hurried: 1, easy: 1 },
   net: { pace: 1, spread: 1 },
   legs: { reaction: 1, speed: 1, reach: 0, retreat: 1, tired: 1 },
-  guess: 1, early: 1, late: 1, quiet: 1, big: 1, same: 1, other: 1, habits: 1, voice: 0, bond: 0, step: 0, noise: 1, blur: 1, scout: 0, path: false,
+  guess: 1, early: 1, late: 1, quiet: 1, big: 1, same: 1, other: 1, habits: 1, voice: 0, bond: 0, noise: 1, blur: 1, scout: 0, path: false,
 });
 
 function roll(list: readonly Signature[]): Flair {
@@ -85,7 +84,6 @@ function roll(list: readonly Signature[]): Flair {
     f.habits *= s.habits ?? 1;
     f.voice = Math.max(f.voice, s.voice ?? 0);
     f.bond = Math.max(f.bond, s.bond ?? 0);
-    f.step += s.step ?? 0;
     f.noise *= s.eye?.noise ?? 1;
     f.blur *= s.eye?.blur ?? 1;
     f.scout = Math.max(f.scout, s.eye?.scout ?? 0);

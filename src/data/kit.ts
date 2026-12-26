@@ -40,7 +40,7 @@ const powered = <T extends object>(factors: T | undefined, k: number): T | undef
 const DROP_FROM = 6;
 
 /** The same upside, `k` times as strong. */
-function grown({ shots, legs, eye, dropFrom, step, bond, voice, weather, ball, net, rally, nerves, groove, ...factors }: Does, k: number): Does {
+function grown({ shots, legs, eye, dropFrom, bond, voice, weather, ball, net, rally, nerves, groove, ...factors }: Does, k: number): Does {
   const all: { [P in keyof Does]: Does[P] | undefined } = {
     ...powered(factors, k),
     shots: shots && Object.fromEntries(Object.entries(shots).map(([shot, t]) => [shot, powered(t, k)])),
@@ -48,7 +48,6 @@ function grown({ shots, legs, eye, dropFrom, step, bond, voice, weather, ball, n
     legs: legs && { ...powered(legs, k), ...(legs.reach ? { reach: round(legs.reach * k, 3) } : {}) },
     eye: eye && { ...powered(eye, k), ...(eye.scout ? { scout: Math.min(1, round(eye.scout * k, 3)) } : {}) },
     dropFrom: dropFrom && round(DROP_FROM + (dropFrom - DROP_FROM) * k, 2),
-    step: step && round(step * k, 2),
     bond: bond && Math.min(1, round(bond * k, 3)),
     voice: voice && Math.min(1, round(voice * k, 3)),
     weather: weather && round(weather * k, 3),

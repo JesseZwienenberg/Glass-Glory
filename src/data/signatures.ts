@@ -85,7 +85,7 @@ export const SIGNS: readonly Sign[] = [
     about: 'You know every knot in that net.',
     icon: 'M3 9h18M3 9v12M21 9v12M9 9v12M15 9v12M3 15h18M12 2v4M10 4l2 2 2-2',
     leansOn: 'net',
-    gains: { net: { pace: 1.18, spread: 0.68 }, step: 0.5 },
+    gains: { net: { pace: 1.12, spread: 0.66 } },
     costs: { legs: { retreat: 1.33 } },
   },
   {

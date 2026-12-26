@@ -126,8 +126,6 @@ export interface Signature {
   voice?: number;
   /** Plays with anybody as with an old friend: the pair's chemistry is at least this, 0 to 1. */
   bond?: number;
-  /** Metres closer to the net than usual, for the AI. */
-  step?: number;
   /** For a hand that gets steadier the worse the evening is. */
   weather?: number;
   /**

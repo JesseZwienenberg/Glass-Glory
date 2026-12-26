@@ -201,17 +201,19 @@ if (!serve(run)) {
     // The best four for every style, played for real: adding them up has to be allowed.
     const n = quick ? 4 : 24;
     const fours = await play(STYLES.flatMap((_, style) => [best[style]!, []].flatMap((set, k) => Array.from({ length: n }, (_, i): Job => ({ seed: hash(i, k, 978), n: 50, strong, fixed: { style, set } })))));
-    const share = (from: number): { points: number; matches: number } => {
+    const share = (from: number): { played: number; points: number; matches: number } => {
       const r = fours.slice(from, from + n).flat();
-      return { points: (100 * r.reduce((t, x) => t + x.won, 0)) / r.reduce((t, x) => t + x.points, 0), matches: (100 * r.filter((x) => x.match).length) / r.length };
+      const played = r.reduce((t, x) => t + x.points, 0);
+      return { played, points: (100 * r.reduce((t, x) => t + x.won, 0)) / played, matches: (100 * r.filter((x) => x.match).length) / r.length };
     };
     const sets = STYLES.map((style, k) => {
       const [withFour, without] = [share(2 * k * n), share((2 * k + 1) * n)];
       const promised = best[k]!.reduce((t, i) => t + worth[k]![i]!, 0);
       const gain = withFour.points - without.points;
-      return { style, names: best[k]!.map((i) => SIGNS[i]!.name).join(', '), gain, promised, matches: `${without.matches.toFixed(0)}% to ${withFour.matches.toFixed(0)}%`, ok: gain >= FOUR.from && gain <= FOUR.to };
+      const error = 50 * Math.sqrt(1 / withFour.played + 1 / without.played);
+      return { style, names: best[k]!.map((i) => SIGNS[i]!.name).join(', '), gain, error, promised, matches: `${without.matches.toFixed(0)}% to ${withFour.matches.toFixed(0)}%`, ok: gain + error >= FOUR.from && gain - error <= FOUR.to };
     });
-    for (const s of sets) console.log(`${s.ok ? '    ' : 'MISS'} ${s.style.padEnd(15)} ${signed(s.gain)} (added up ${signed(s.promised)}), matches ${s.matches}: ${s.names}`);
+    for (const s of sets) console.log(`${s.ok ? '    ' : 'MISS'} ${s.style.padEnd(15)} ${signed(s.gain)} ± ${s.error.toFixed(2)} (added up ${signed(s.promised)}), matches ${s.matches}: ${s.names}`);
     if (!quick) {
       const file = (name: string): URL => new URL(name, import.meta.url);
       writeFileSync(file('../src/data/signatureWorth.ts'), `/** Written by \`npm run calibrate:signatures\`. Do not change it by hand. */
@@ -235,8 +237,8 @@ ${Object.entries(wind).map(([id, v]) => `  ${id}: ${v},`).join('\n')}
         '## Every signature', '', `From ${rows.length} matches with a random set of four, on evenings as a career has them. Every signature leans on something you can do. "Usual" is for somebody who is as good at that as at the rest of their game, target ${range(USUAL)}. "Stronger" is what a whole signature on top of that adds (a real strength gets 0.7 of it, a weak spot loses as much), target ${range(STRONGER)}. Then what it is worth with the strong and weak points of each style, and for how many styles it is one of the best four: at most ${FOR_MOST}.`, '',
         ...table(['', 'Usual', 'Stronger', '', ...STYLES.map((s) => STYLE_TEXT[s].name), 'Best four'], single.map(({ i, styles, ok }) => [SIGNS[i]!.name, told(usual, i), told(stronger, i), verdict(ok), ...worth.map((w) => signed(w[i]!, 1)), String(styles)])),
         '## What the weather adds', '', ...OUTSIDE.map((x) => `- ${x.name}: ${signed(wind[x.id]! * 0.6)} points on a windy, wet evening, and ${signed(wind[x.id]! * -0.34)} in a hall.`), '',
-        '## The best four', '', `The four that suit each style best, played for real: ${n * 50} matches with them and as many without. Target: ${range(FOUR)} points.`, '',
-        ...table(['', 'Points', 'Added up', '', 'Matches won', 'Which'], sets.map((s) => [STYLE_TEXT[s.style].name, signed(s.gain), signed(s.promised), verdict(s.ok), s.matches, s.names])),
+        '## The best four', '', `The four that suit each style best, played for real: ${n * 50} matches with them and as many without. Target: ${range(FOUR)} points, within the error.`, '',
+        ...table(['', 'Points', 'Added up', '', 'Matches won', 'Which'], sets.map((s) => [STYLE_TEXT[s.style].name, `${signed(s.gain)} ± ${s.error.toFixed(2)}`, signed(s.promised), verdict(s.ok), s.matches, s.names])),
       ].join('\n'));
     }
   }
