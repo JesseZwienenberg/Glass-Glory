@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { Kind } from '../sim/contact.ts';
 import { teamOf } from '../sim/court.ts';
-import { place, strokeAt, type Film } from '../match/film.ts';
+import { ballOn, place, strokeAt, type Film } from '../match/film.ts';
 import { buildFigure, type Figure, type Look, type Proportions } from './figure.ts';
 import type { Entry } from './hall.ts';
 import { Puppet, poseFigure, stanceFor, swingOf, type Cue, type Swing } from './motion.ts';
@@ -18,6 +18,8 @@ interface Actor {
   /** Where the film had this player at the last step, and how far they still are from where it has them now. */
   was: P2;
   shift: P2;
+  /** The step they take towards a ball that comes by. */
+  lunge: P2;
 }
 
 const spot = { x: 0, y: 0, vx: 0, vy: 0 };
@@ -40,7 +42,7 @@ export class Troupe {
         puppet: new Puppet(seat, left[seat] ?? false),
         cue: { t: 0, x: 0, z: 0, vx: 0, vz: 0, swings: [], splits: [], mood: 0, endAt: Infinity, ball: { x: 0, y: 1, z: 0 }, relaxed: false },
         entry: enter(figure),
-        was: { x: 0, z: 0 }, shift: { x: 0, z: 0 },
+        was: { x: 0, z: 0 }, shift: { x: 0, z: 0 }, lunge: { x: 0, z: 0 },
       });
     });
     this.film = null;
@@ -72,7 +74,7 @@ export class Troupe {
       const { left } = a.puppet;
       const { was, shift } = a;
       const swings = swingsOf(near, seat);
-      if (cut) shift.x = shift.z = 0;
+      if (cut) shift.x = shift.z = a.lunge.x = a.lunge.z = 0;
       else {
         // While I run, the film may change for the moment we are in. Nobody jumps because of that.
         const now = standing(film, seat, left, swingsOf(early, seat), before);
@@ -85,6 +87,14 @@ export class Troupe {
       was.z = p.z;
       p.x += shift.x;
       p.z += shift.z;
+      const by = passing(film, seat, t, p);
+      const { lunge } = a;
+      const step = by ? by.step / Math.max(0.01, Math.hypot(by.at.x - p.x, by.at.z - p.z)) : 0;
+      const k = 1 - Math.exp(-(by ? 9 : 3.5) * (cut ? 0 : dt));
+      lunge.x += ((by ? by.at.x - p.x : 0) * step - lunge.x) * k;
+      lunge.z += ((by ? by.at.z - p.z : 0) * step - lunge.z) * k;
+      p.x += lunge.x;
+      p.z += lunge.z;
       const x = clamp(p.x, -4.75, 4.75);
       const z = Math.sign(p.z) * clamp(Math.abs(p.z), 0.35, 9.72);
       if (cut) {
@@ -104,6 +114,7 @@ export class Troupe {
       c.mood = film.over ? (film.over.winner === teamOf(seat) ? 1 : -1) : 0;
       c.endAt = film.over ? film.over.at + 0.35 : Infinity;
       c.ball = ball;
+      c.grab = by;
       c.relaxed = false;
       c.around = hero !== null && hero.seat === seat && t > hero.at;
       const foot = Math.floor(a.puppet.phase * 2);
@@ -123,7 +134,8 @@ export class Troupe {
       if (!a.entry.group.visible) return;
       const [x, z] = solo ? [0, 2.9] : seat % 2 ? [0.56, 2.45] : [-0.54, 2.7];
       const c = a.cue;
-      Object.assign(c, { t: clock, x, z, vx: 0, vz: 0, splits: [], mood, endAt: 0.7 + (seat % 2) * 0.3, ball: eye, relaxed: true, around: false, swings: [] });
+      Object.assign(c, { t: clock, x, z, vx: 0, vz: 0, splits: [], mood, endAt: 0.7 + (seat % 2) * 0.3, ball: eye, grab: null, relaxed: true, around: false, swings: [] });
+      a.puppet.stretch = 0;
       // Now and then somebody loosens up with a practice swing.
       const k = Math.floor((clock - 2 - seat * 1.6) / 6.4);
       if (k >= 0 && !mood) {
@@ -148,6 +160,42 @@ interface Near extends Swing {
 }
 
 const swingsOf = (near: readonly Near[], seat: number): Near[] => near.filter((s) => s.hitter === seat);
+
+/** Metres from which somebody makes a try for a ball that comes by, and how long before it does, in seconds. */
+const TRIES = 2.9;
+const COMING = 0.35;
+/** Seconds that everybody needs to see a ball at all. */
+const SEEN = 0.15;
+
+/**
+ * A ball of the other pair that comes past somebody who is not the one to play it: where it is nearest, how much they try for it, and how
+ * far they step out. A ball that nobody gets is worth a lunge. One for their partner only gets a hand out, and one that they let go
+ * by themselves nothing at all.
+ */
+function passing(film: Film, seat: number, t: number, me: P2): { at: P3; much: number; step: number } | null {
+  const i = strokeAt(film, t);
+  const s = film.strokes[i];
+  if (!s || teamOf(s.hitter) === teamOf(seat)) return null;
+  const next = film.strokes[i + 1];
+  const taker = next ? (next.shot === 'serve' ? -1 : next.hitter) : film.pending && film.pending.contact.kind !== Kind.Serve ? film.pending.hitter : -1;
+  const age = t - s.at;
+  if (taker === seat || age < SEEN) return null;
+  const end = taker < 0 ? s.path.dead : next ? next.at - s.at : film.pending!.contact.t;
+  let near = TRIES;
+  let when = 0;
+  let at: P3 | null = null;
+  for (let u = 0; u <= COMING && age + u <= end; u += COMING / 7) {
+    const [, x, y, z] = ballOn(s.path, age + u);
+    const d = Math.hypot(x - me.x, -y - me.z);
+    if (d >= near) continue;
+    near = d;
+    when = u;
+    at = toScene(x, y, z);
+  }
+  if (!at) return null;
+  const much = smooth((TRIES - near) / 0.9) * smooth(1.2 - when / COMING) * smooth((3.7 - at.y) / 0.5) * (taker < 0 ? 1 : 0.6);
+  return { at, much, step: taker < 0 ? clamp(near - 0.8, 0, 0.7) * much : 0 };
+}
 
 /** Where somebody stands on the floor. The engine keeps the body near the ball; the swing decides on which side of it. */
 function standing(film: Film, seat: number, left: boolean, swings: readonly Near[], t: number): P2 {

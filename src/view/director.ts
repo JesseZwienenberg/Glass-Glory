@@ -527,12 +527,12 @@ export class Director {
 
   // --- The clock -------------------------------------------------------------------------------
 
-  /** Film time at which the deciding ball is hit, or infinity. */
+  /** Film time at which we hit the ball that wins the point, or infinity. Any other last ball looks like the ones before it: whether it is out is for me to see. */
   private get climax(): number {
     const f = this.film;
-    if (!f?.over || !this.play.drama) return Infinity;
-    const finish = finishOf(f);
-    return finish === 'doubleFault' || finish === 'confusion' ? Infinity : f.strokes.at(-1)!.at;
+    const last = f?.strokes.at(-1);
+    if (!f?.over || !last || !this.play.drama || f.over.winner !== 0 || teamOf(last.hitter) !== 0 || finishOf(f) === 'confusion') return Infinity;
+    return last.at;
   }
 
   private advance(dt: number): void {
@@ -765,7 +765,7 @@ export class Director {
     }
     const rig = this.rig.at(this.turns[this.shown]);
     const above = this.view === 'above';
-    const near = this.low ? this.nearby(ball, f.over !== null) : null;
+    const near = this.low ? this.nearby(ball, f.over !== null && this.t >= f.over.at) : null;
     const still = this.frozen || this.hop;
     const base = near ?? (above ? (still ? rig.top : rig.flat) : still ? rig.decide : rig.live);
     goal.pos.copy(base.pos);
@@ -780,7 +780,7 @@ export class Director {
       goal.look.y += 0.5;
     }
     const last = f.strokes.at(-1);
-    if (this.still || !last || this.climax === Infinity || teamOf(last.hitter) !== 0 || f.over?.winner !== 0) return;
+    if (this.still || !last || this.climax === Infinity) return;
     // Our own winner: the camera drops in behind the one who hits it.
     const c = this.t - last.at;
     const high = isHigh(last);

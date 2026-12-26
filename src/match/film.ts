@@ -4,9 +4,10 @@
  * two strokes. Times are seconds since the film started, places are court coordinates.
  */
 import { Contact, Kind, standAt } from '../sim/contact.ts';
+import { coverSpot } from '../sim/formation.ts';
 import { BACK_FENCE, HALF_LENGTH, HALF_WIDTH, facing, netHeight, sideFenceHeight, teamOf, type Team } from '../sim/court.ts';
 import { bodyAt, timeToReach, type Body, type Legs, type Spot } from '../sim/movement.ts';
-import { BALL_RADIUS, End, Ev, Flight, STEP, simulate, type EndKind, type Physics } from '../sim/physics.ts';
+import { BALL_RADIUS, End, Ev, Flight, STEP, losesPoint, simulate, type EndKind, type Physics } from '../sim/physics.ts';
 import type { Choice, Rally, Reason, StrokeRecord } from '../sim/rally.ts';
 import { Rng } from '../sim/rng.ts';
 import type { Risk, Shot } from '../sim/types.ts';
@@ -60,6 +61,8 @@ interface Turn {
   body: Body;
   /** Until then they were running for the ball, and not to where they were going after the last one. */
   ran?: true;
+  /** They see that the ball is dead, and run out. */
+  rest?: true;
 }
 
 interface Thaw {
@@ -92,7 +95,8 @@ export interface Film {
   flair: number[];
   strokes: Stroke[];
   pending: Pending | null;
-  over: { winner: Team; reason: Reason; at: number } | null;
+  /** `at` is when everybody can see it, and until then `chaser` runs for a ball that nobody will get. */
+  over: { winner: Team; reason: Reason; at: number; chaser: number } | null;
 }
 
 /** Time before the first serve: long enough to bounce the ball once. */
@@ -198,7 +202,14 @@ export function steer(film: Film | null, r: Rally, seat: number, at: number, x: 
   const s = film.strokes.at(-1)!;
   s.turns.push({ seat, body: copyBody(r.bodies[seat]!) });
   if (r.hitter !== had) s.turns.push({ seat: r.hitter, body: copyBody(r.bodies[r.hitter]!) });
-  if (r.over) film.over = { winner: r.winner as Team, reason: r.reason, at: s.at + s.path.dead };
+  if (r.over) {
+    // Their partner still goes for it, from where they are by now.
+    const mate = seat ^ 1;
+    s.turns.push({ seat: mate, body: { ...place(film, mate, s.at + at, { x: 0, y: 0, vx: 0, vy: 0 }), delay: 0, tx: 0, ty: 0, since: at } });
+    film.pending = null;
+    film.over = { winner: r.winner as Team, reason: r.reason, at: s.at + s.path.dead, chaser: mate };
+    chase(film, r, s, [mate]);
+  }
 }
 
 /** Somebody who is steered takes the ball of their partner, who makes room from where they are by then: see `Rally.claim`. */
@@ -213,27 +224,58 @@ export function wander(film: Film, seat: number, now: number, x: number, y: numb
   const s = film.strokes.at(-1)!;
   const at = now - s.at;
   const { vx, vy, ...on } = place(film, seat, now, { x: 0, y: 0, vx: 0, vy: 0 });
+  s.turns = s.turns.filter((q) => q.seat !== seat || q.body.since <= at);
   s.turns.push({ seat, body: { ...on, vx, vy, delay: 0, tx: x, ty: y, since: at, steered: true } });
 }
 
-/** The point is decided: nobody plays the ball any more, but they do try. */
+/** Metres from the glass or the fence at which somebody waits for a ball that comes off it. */
+const OFF_WALL = 1.5;
+/** Seconds that somebody has to be earlier to take a ball on the side of their partner. */
+const THEIRS = 0.5;
+/** Seconds after the ball is dead before that sinks in, and to run out. */
+const SINKS_IN = 0.08;
+const REST = 0.6;
+
+/** The point is decided, but that takes a while to show: until then the other pair goes for the ball as for any other. */
 function finish(film: Film, r: Rally, s: Stroke): void {
-  const loser = (1 - r.winner) as Team;
-  const own = teamOf(s.hitter) === loser;
-  const at = s.at + (own ? Math.min(s.path.dead, 0.9) : s.path.dead);
-  film.over = { winner: r.winner as Team, reason: r.reason, at };
-  if (own || s.end === End.Out) return;
-  // Whoever is closest runs for it in vain.
-  const [, x, y] = ballOn(s.path, s.path.dead);
-  const first = loser * 2;
-  const near = [first, first + 1].sort((a, b) => {
-    const d = (i: number): number => Math.hypot(s.after[i]!.x - x, s.after[i]!.y - y);
-    return d(a) - d(b);
-  })[0]!;
-  const b = s.after[near]!;
-  b.tx = Math.max(-4.4, Math.min(4.4, x));
-  b.ty = -facing(loser) * Math.max(0.9, Math.min(9.3, Math.abs(y)));
+  const { dead } = s.path;
+  // A ball in the net or in their own cage stops right there.
+  const short = losesPoint(s.end) && s.end !== End.Out;
+  const other = (1 - teamOf(s.hitter)) as Team;
+  film.over = { winner: r.winner as Team, reason: r.reason, at: s.at + (short ? Math.min(dead, 0.9) : dead), chaser: -1 };
+  if (!short) chase(film, r, s, s.shot === 'serve' ? [r.receiver] : [other * 2, other * 2 + 1]);
 }
+
+/** Whoever of these gets there first runs for it in vain, and the other one covers. When the ball is dead they both run out. */
+function chase(film: Film, r: Rally, s: Stroke, seats: readonly number[]): void {
+  const { dead } = s.path;
+  const [, dx, dy] = ballOn(s.path, dead);
+  const back = -facing(teamOf(seats[0]!));
+  // A ball that is on its way out may still drop in, and then it comes off the glass.
+  const off = s.end === End.Out ? OFF_WALL : 0;
+  const x = Math.sign(dx) * Math.min(4.4, Math.abs(dx), HALF_WIDTH - off);
+  const y = back * Math.max(0.9, Math.min(9.3, Math.abs(dy), HALF_LENGTH - off));
+  const runs = seats.map((seat) => {
+    const b = s.turns.findLast((q) => q.seat === seat)?.body ?? s.after[seat]!;
+    const { homeX } = r.ctx.seats[seat]!;
+    const across = homeX * x < 0;
+    return { seat, b, homeX, across, time: timeToReach(b, film.legs[seat]!, x, y) + (across ? THEIRS : 0) };
+  });
+  const first = runs.reduce((p, q) => (q.time < p.time ? q : p));
+  film.over!.chaser = first.seat;
+  for (const { seat, b } of runs) {
+    if (seat === first.seat) [b.tx, b.ty] = [x, y];
+    else {
+      coverSpot(r.ctx, seat, x, y, cover);
+      // Whoever comes across leaves half a court empty.
+      [b.tx, b.ty] = [first.across ? first.homeX : cover.x, cover.y];
+    }
+    const at = Math.max(b.since, dead + SINKS_IN);
+    const on = bodyAt(b, film.legs[seat]!, at, { x: 0, y: 0, vx: 0, vy: 0 });
+    s.turns.push({ seat, rest: true, body: { ...on, delay: 0, tx: on.x + (on.vx * REST) / 2.5, ty: on.y + (on.vy * REST) / 2.5, since: at } });
+  }
+}
+const cover = { x: 0, y: 0 };
 
 const surface = (kind: number): Surface => (kind === Ev.Bounce ? 'turf' : kind === Ev.Glass ? 'glass' : kind === Ev.Mesh ? 'mesh' : 'net');
 
@@ -473,13 +515,16 @@ export function place(film: Film, who: number, t: number, out: Spot): Spot {
   const s = film.strokes[i]!;
   const next = film.strokes[i + 1];
   let b = s.after[who]!;
+  let rest = false;
   const legs = film.legs[who]!;
   for (const q of s.turns) {
     if (q.seat !== who) continue;
     // Until they turn they go where they were going.
     if (t - s.at < q.body.since) return q.ran ? curve(b, q.body, 1, t - s.at - b.since, q.body.since - b.since, out) : bodyAt(b, legs, t - s.at, out);
     b = q.body;
+    rest = q.rest ?? false;
   }
+  if (rest) return curve(b, { x: b.tx, y: b.ty, vx: 0, vy: 0 }, 0, t - s.at - b.since, REST, out);
   if (next) {
     if (next.shot === 'serve') return still(b, out);
     if (next.hitter === who) return approach(b, legs, next.contact, next.before[who]!, next.thaw, t - s.at, out);

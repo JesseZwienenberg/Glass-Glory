@@ -222,6 +222,10 @@ One line each: what was chosen, and why.
 - **The shot that is ready never carries a warning when there is another way**: it used to be a gift to their volley in one ball out of five and three returns out of four. It wins as often as before (46 in 100, against 49 for the AI and 57 for the best shot), so it is a safe way to go on and not the answer. A puzzle that it solves is still dropped.
 - **The analysis judges the ball and the shot, not yet where I went**: first the controls have to be right (Jesse), then the rest follows.
 - **Somebody new gets the rally one thing at a time**: first a ball of their own, then running, told once when a ball first goes to the others, then waiting for the bounce or the glass, and the circle at the first lob.
+- **A ball that goes out is chased until it lands on the glass or the fence** (Jesse, 26 December): the bodies used to tell you it was out long before you could see it. No label, slow motion or low camera gives it away either, and only our own winner still gets that.
+- **Chasing a dead ball is only looks**: the point was decided by the ball itself, so the match and the balance stay as they were.
+- **Everybody faces the ball all the time, also when it is behind them** (Jesse): it is what you do on a real court, and it shows where the ball is without looking for it. Only a swing turns them to the net.
+- **Whoever a ball passes makes a try for it, and always falls a little short**: a full lunge when nobody gets it, only a hand out when it is their partner's, and nothing when they let it go by themselves for the glass.
 - **A trick shot is only looks**: if showing off changed the ball, the best player would be the one who never does it, and nobody asked for that. The ball you chose is the ball you get, sometimes through the legs.
 - **Flair is for magicians and for hands far better than the rest of somebody's game**: it follows from who a player already is, so nobody needs a new number and scouting already tells it.
 - **At most three tricks in a match and never two close together**: the fourth tweener of an evening is no longer special.
