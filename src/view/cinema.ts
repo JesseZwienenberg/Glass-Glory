@@ -61,12 +61,12 @@ const where = (film: Film, seat: number, t: number): P2 => {
   return { x: spot.x, z: -spot.y };
 };
 
-/** How far the nearest of the others is from the line between the camera and somebody. */
-function room(film: Film, s: Stroke, at: P2, eye: P2): number {
+/** How far the nearest of the others is from the line between the camera and somebody, when they hit the ball or at another moment. */
+function room(film: Film, s: Stroke, at: P2, eye: P2, t = s.at): number {
   const [dx, dz] = [eye.x - at.x, eye.z - at.z];
   const long = dx * dx + dz * dz;
   return Math.min(...[0, 1, 2, 3].filter((i) => i !== s.hitter).map((i) => {
-    const p = where(film, i, s.at);
+    const p = where(film, i, t);
     const k = clamp(((p.x - at.x) * dx + (p.z - at.z) * dz) / long, 0, 1.1);
     // Whoever stands behind them is no trouble.
     return k <= 0 ? 9 : Math.hypot(p.x - at.x - dx * k, p.z - at.z - dz * k);
@@ -226,15 +226,31 @@ export function scenesOf(film: Film, aspect: number): Scene[] {
   const { at: end, winner } = film.over;
   const ours = teamOf(last.hitter) === 0;
   if (winner !== teamOf(last.hitter)) return out;
+  // The ordinary camera doesn't come back for a blink between two scenes: the second starts where the first ends.
+  const after = (from: number): number => {
+    const { to } = out.at(-1) ?? { to: -Infinity };
+    return from - to < 0.8 ? to : from;
+  };
   if (BIG.has(finish)) {
     // Our own winners already have a camera low behind the one who hits them: that is how these start.
-    if (!ours && !last.trick) out.push({ from: last.at - 0.55, to: Math.min(last.at + 0.45, end - 0.6), cut: true, slow: 0.3, slowest: [last.at - 0.12, last.at + 0.1], shoot: facing(film, last, aspect) });
-    if (finish !== 'cameBack') out.push({ from: end - 0.6, to: end + 0.5, cut: true, slow: 0.4, slowest: [end - 0.3, end + 0.15], shoot: outside(film, end) });
+    if (!ours && !last.trick) {
+      const shoot = facing(film, last, aspect);
+      const eye = newShot();
+      const free = (t: number): boolean => {
+        shoot(t, eye);
+        return room(film, last, eye.look, eye.pos, t) > 0.9;
+      };
+      // They land and look after it, until the ball is about to come by outside or one of us runs into the picture.
+      let to = Math.min(end - 0.6, last.at + 0.45);
+      while (to < last.at + 0.85 && to < end - 0.9 && free(to + 0.1)) to += 0.1;
+      out.push({ from: last.at - 0.55, to, cut: true, slow: 0.3, slowest: [last.at - 0.12, last.at + 0.1], shoot });
+    }
+    if (finish !== 'cameBack') out.push({ from: after(end - 0.6), to: end + 0.5, cut: true, slow: 0.4, slowest: [end - 0.3, end + 0.15], shoot: outside(film, end) });
     else {
       const wall = last.at + (last.path.marks.find((m) => Math.abs(m.y) > 9.8)?.t ?? Infinity);
       const net = wall < end ? crossing(film, wall, end) : end;
       if (ours) out.push({ from: last.at + 0.8, to: Math.max(net + 0.15, last.at + 1), cut: false, slow: 0.6, slowest: [wall, wall + 0.4], shoot: home(film, last, last.at + 0.8, net, aspect) });
-      else if (wall < end) out.push({ from: wall + 0.12, to: end + 0.4, cut: true, slow: 0.45, slowest: [wall + 0.1, wall + 0.6], shoot: gone(film, wall, end) });
+      else if (wall < end) out.push({ from: after(wall + 0.12), to: end + 0.4, cut: true, slow: 0.45, slowest: [wall + 0.1, wall + 0.6], shoot: gone(film, wall, end) });
     }
   }
   if (ours && (BIG.has(finish) || last.trick)) {
@@ -243,6 +259,9 @@ export function scenesOf(film: Film, aspect: number): Scene[] {
   }
   return out;
 }
+
+/** The scenes that are still worth showing when time stood still at `stop`: whoever has seen the best of one doesn't go back to it. */
+export const unseen = (scenes: readonly Scene[], stop: number): Scene[] => scenes.filter((s) => s.slowest[0] > stop);
 
 /** The scene at a moment of the film: the last one that has started and is not over. */
 export const sceneAt = (scenes: readonly Scene[], t: number): Scene | null => scenes.findLast((s) => t >= s.from && t < s.to) ?? null;
