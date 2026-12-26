@@ -2,6 +2,7 @@
 import { chemistryOf, clamp, pairKey, round3 } from '../team/squad.ts';
 import type { Member } from '../team/types.ts';
 import { mySquad, withSquad } from './clubs.ts';
+import { bagOf, vouchersOf } from './rackets.ts';
 import { ME, type Career, type Effect } from './types.ts';
 
 const round2 = (v: number): number => Math.round(v * 100) / 100;
@@ -40,6 +41,9 @@ function apply(c: Career, e: Effect): Career {
     }
     case 'knowledge':
       return { ...c, knowledge: { ...c.knowledge, [e.who]: round3(clamp((c.knowledge[e.who] ?? 0) + e.by, 0, 1)) } };
+    case 'vouchers':
+      // What is not there cannot be taken away.
+      return { ...c, bag: { ...bagOf(c), given: bagOf(c).given + Math.max(e.by, -vouchersOf(c)) } };
     case 'fact':
       return { ...c, story: { ...c.story, facts: { ...c.story.facts, [e.name]: e.value } } };
   }

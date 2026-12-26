@@ -7,7 +7,7 @@ import { hashText } from '../sim/rng.ts';
 import type { MatchSetup } from '../sim/match.ts';
 import type { SimPair, SimPlayer, Style, Tactic } from '../sim/types.ts';
 import { PARTNER, RIVALS, TRIAL_PAIR, YOU, bodyOf, dress, type Body, type Person, type Rivals } from '../data/cast.ts';
-import { RACKET_OF } from '../data/rackets.ts';
+import { kindOf, modelOf } from '../data/rackets.ts';
 import { setRackets } from '../audio/sound.ts';
 import { mySteps, type Judgement } from '../match/review.ts';
 import { Session, newSave, unpackChoice, type SessionSave } from '../match/session.ts';
@@ -117,9 +117,13 @@ function setupOf(rivals: Rivals, style: Style, tactic: Tactic, seed: number): Ma
 export function castFor(s: MatchSetup, me: number, look: Partial<Body> = {}): void {
   const people = seats(s);
   const names = namesOf(s, me);
-  const looks = people.map((p, i) => dress(names[i]!, i === me ? { ...YOU, ...look } : bodyOf(p.id), i < 2));
+  const looks = people.map((p, i) => {
+    const model = p.racket && modelOf(p.racket.id);
+    const racket = { shape: kindOf(p), ...(model ? { frame: model.frame } : {}) };
+    return dress(names[i]!, i === me ? { ...YOU, ...racket, ...(model ? { racketFace: model.face } : {}), ...look } : { ...bodyOf(p.id), ...racket }, i < 2);
+  });
   theDirector().cast(looks, people.map((p) => p.leftHanded));
-  setRackets(people.map((p) => RACKET_OF[p.style]));
+  setRackets(looks.map((x) => x.shape!));
 }
 
 /** The match this window has let go of, because it went on in another one. Never saved again. */

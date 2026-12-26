@@ -119,7 +119,10 @@ export function showdownMatch(c: Career): { setup: MatchSetup; state: MatchState
     tactic: plan.tactic,
     ...(plan.target === undefined ? {} : { target: plan.target }),
   };
-  const mirror = { ...c.story.rivals![rival]!.member, form };
+  const { racket } = meIn(c).player;
+  const him = c.story.rivals![rival]!.member;
+  // Whatever I bring, he has the same racket.
+  const mirror = { ...him, form, player: racket ? { ...him.player, racket } : him.player };
   const theirs: SimPair = {
     players: [fieldedPlayer(mirror, 'left', second.id), fieldedPlayer(newMember(second, { mood: 0 }), 'right', rival)],
     chemistry: 0.45,

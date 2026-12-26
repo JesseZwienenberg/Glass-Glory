@@ -40,6 +40,8 @@ export interface Desk {
   plan?: WeekPlan;
   /** How far the player is in the break: read how it went, turned down the offers. */
   read?: boolean;
+  /** Rackets the player could buy when they last looked in the shop. */
+  offers?: string[];
   /** The first career of somebody new: parts of the week are introduced one by one. */
   first?: boolean;
   staying?: boolean;

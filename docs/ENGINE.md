@@ -41,6 +41,8 @@ What decides how soon somebody can move is all in `readDelay`, `followDelay` and
 
 Set `r.history = []` before `start` to record every stroke (`StrokeRecord`): bodies with their targets, launch, seed and result. `simulate(new Flight(), physics, team, launch, new Rng(record.seed), serveBox)` gives the exact path again with all bounces, and `bodyAt(body, legs, t, out)` gives every body in between.
 
+**Rackets.** `SimPlayer.racket` changes three things and nothing else: the pace of every shot by its share of `SWING` and the spread of every shot (both in `skillsOf`), and how much a late, low or hard ball costs (at the end of `gauge`). The AI, the ellipse on the screen and the analysis use the same numbers. Without a racket not a bit of the engine changes, so a new racket leaves the balance, the puzzles and the policy alone.
+
 ## What the screen may show
 
 - `listOptions(r)` and `legalShots(contact, isReturn)`: the shots that make sense.
@@ -72,6 +74,7 @@ After a change to physics, movement, shots or formation: `npm run train`, then `
 | What good choices are worth (the strong bot) | How well the AI foresees the answer (`reply.ts`): compare its forecast with `findContacts` before turning anything else. After that how much it misjudges (`mindOf`) and how much court players cover (`movement.ts`) |
 | Rally length | Reaction and running speed against the spread (`SPEED_SIGMA`, `LIFT_SIGMA`, `AIM_SIGMA`); a longer pace range per shot shortens the rallies of strong players |
 | What one attribute is worth | `SLOPES` in `shots.ts` |
+| What a racket is worth | `STEP` and `MODELS` in `src/data/rackets.ts`; which shots power helps: `SWING` in `shots.ts`. Then `npm run calibrate:rackets` |
 | A style that wins too much | Its `talent`: one number for the middle of the ladder and one per level, because a smash is worth more among beginners |
 
 Weigh every change with a few thousand points per number: 1,600 matches still leave 1.3% of noise on a win rate, and the strong bot about 1.5%.

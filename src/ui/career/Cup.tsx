@@ -10,6 +10,7 @@ import { BREATHERS, ME, type Career, type Side, type Tournament } from '../../ca
 import { greetingOf, isRival, rivalsAround } from '../../story/rivals.ts';
 import { Scouted } from './people.tsx';
 import { Meter, Page, SideMark, Top, useMe } from './parts.tsx';
+import { RacketPick } from './Rackets.tsx';
 import { Sides } from './Special.tsx';
 import { Chance, Tactics, type Plan } from './tactics.tsx';
 import { chemistryWords, legsWords, rated, setsText, short, whenWords } from './words.ts';
@@ -118,6 +119,7 @@ function Fixture({ c, t }: { c: Career; t: Tournament }) {
       {tired && legs.map(([who, v]) => <div class="fact" key={who}><span>{who}</span><Meter value={1 - v} tone={v > 0.45 ? 'legs heavy' : 'legs'} /><b>{legsWords(v)}</b></div>)}
       {!running && (
         <>
+          <RacketPick c={c} evening={day.conditions} chance={e} />
           <h2>Your side</h2>
           <Sides side={side} set={setSide} />
           <h2>The plan</h2>

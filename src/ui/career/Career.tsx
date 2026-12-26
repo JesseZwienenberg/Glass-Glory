@@ -1,10 +1,11 @@
 /** Shows the career where it is. Every screen follows from the career itself, so nothing gets lost. */
-import { career, tab, watching } from '../../app/career.ts';
+import { career, shopping, tab, watching } from '../../app/career.ts';
 import { Bench } from './Bench.tsx';
 import { Break } from './Break.tsx';
 import { Cup } from './Cup.tsx';
 import { Day } from './Day.tsx';
 import { LineUp } from './LineUp.tsx';
+import { Rackets } from './Rackets.tsx';
 import { Read } from './Read.tsx';
 import { Special, showing } from './Special.tsx';
 import { League, Me, Team } from './tabs.tsx';
@@ -17,6 +18,7 @@ export function CareerScreen() {
   const page = c.desk?.page;
   if (page) return <Read page={page} key={`read${c.calendar.count}${page.kind}`} />;
   if (c.trial) return <Trial c={c} key="trial" />;
+  if (shopping.value) return <Rackets c={c} key="rackets" />;
   // A new screen starts at the top, not where the last one was scrolled to.
   switch (c.phase) {
     case 'week':

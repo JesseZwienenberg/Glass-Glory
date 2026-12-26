@@ -4,6 +4,7 @@ import { playOtherTies, type OtherTie } from '../career/day.ts';
 import { playOthers, playOut, type CupScore } from '../career/tournament.ts';
 import type { Career } from '../career/types.ts';
 import type { Estimate } from '../team/estimate.ts';
+import { memberOf } from '../team/squad.ts';
 import type { LineUp, MatchDay } from '../team/types.ts';
 import type { Done, Errand, Guess, Question } from './backstage.worker.ts';
 
@@ -63,9 +64,15 @@ let thinker: Worker | null = null;
 /** What we expect of each match, by key. Grows more certain while you look at it. */
 export const estimates = signal<Readonly<Record<string, Estimate>>>({});
 
-/** Two line-ups with the same pair in the same match have the same key. */
-export const keyFor = (day: MatchDay, lineUp: LineUp, match: number): string =>
-  [day.seed, match, JSON.stringify(lineUp[match]), JSON.stringify(day.theirLineUp[match]), JSON.stringify(day.fatigue ?? null), JSON.stringify(day.theirLineUp[match] && [day.theirLineUp[match]!.left, day.theirLineUp[match]!.right].map((id) => day.knowledge[id] ?? 0))].join('/');
+/** Two line-ups with the same pair in the same match have the same key, as long as I bring the same racket. */
+export const keyFor = (day: MatchDay, lineUp: LineUp, match: number): string => {
+  const { left, right } = lineUp[match]!;
+  const racket = [left, right].includes(day.me) ? memberOf(day.us, day.me).player.racket : undefined;
+  return [
+    day.seed, match, JSON.stringify(lineUp[match]), JSON.stringify(day.theirLineUp[match]), JSON.stringify(day.fatigue ?? null),
+    JSON.stringify(day.theirLineUp[match] && [day.theirLineUp[match]!.left, day.theirLineUp[match]!.right].map((id) => day.knowledge[id] ?? 0)), JSON.stringify(racket ?? null),
+  ].join('/');
+};
 
 export function estimate(day: MatchDay, lineUp: LineUp, matches: number[]): void {
   if (!thinker) {

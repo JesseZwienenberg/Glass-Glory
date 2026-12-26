@@ -55,7 +55,7 @@ Saved in IndexedDB by `src/app/store.ts` as `{ version, at, data }` under a key 
 - **A quick second tap** on a button that has just appeared is ignored (`src/app/taps.ts`). A script that taps has to wait half a second between two screens.
 - **A team-mate's match** is a `BenchMatch` (`src/team/watch.ts`) with only its shouts saved. `highlightsFrom` finds the points worth seeing, `filmOf` (`src/app/highlights.ts`) turns one into a `Film`.
 - **Engine work that takes a while** (other courts, estimates for the line-up) runs in a worker through `src/app/backstage.ts`.
-- **A place for rackets**: the choice belongs on the plan above the match, in `LineUp`, `Cup` and `Special`; what you own fits in the tab "You".
+- **Rackets** (`Rackets.tsx`): `RacketPick` is the choice above a match, in `LineUp`, `Cup` and `Special`; it is not there as long as you only have the loaner. The bag, the shop and the workshop are one page that can lie on top of any phase (`shopping` in `src/app/career.ts`), from the tab "You" or from that choice. `ShopNews` is the notice in the week, once for everything you can have and have not looked at (`desk.offers`). A racket has the shape of its kind and its own colours, in the shop and on court: both use `headOutline` (`src/view/racket.ts`), and `bodyIn` puts it in my hand.
 
 Rules for the look: orange is us and the one main button of a screen, blue is them, yellow is something to decide, green and ball yellow are good. Nothing below 13 pixels, nothing to tap below 44.
 
@@ -140,7 +140,7 @@ Measured per picture, mirrors and glow included: about 130 draw calls and 100,00
 
 - `src/audio/recipes.ts` says what everything is made of and `synth.ts` turns that into samples. Both are plain arithmetic, so they can be measured without a browser.
 - `sound.ts` plays the samples in the hall: `LOUD` holds all levels, `mood` and `scene` say what the match and the app are doing. `music.ts` is for the screens between matches. `voice.ts` lets the phone's own English voice say what `src/match/call.ts` writes.
-- The rackets are recordings from a real court (CC0, see `src/audio/hits/SOURCE.txt`), four takes for each kind of racket: `power` is sharp, `control` deep, `allround` in between. `setRackets` tells the sound who holds what. `RACKET_OF` in `src/data/rackets.ts` picks a kind by style until rackets can be chosen; whoever builds that only replaces the call in `castFor` (`src/app/state.ts`).
+- The rackets are recordings from a real court (CC0, see `src/audio/hits/SOURCE.txt`), four takes for each kind of racket: `power` is sharp, `control` deep, `allround` in between. `setRackets` tells the sound who holds what, from `castFor` (`src/app/state.ts`): my own racket, and for everybody else the kind that goes with their style (`kindOf` in `src/data/rackets.ts`).
 - A sound on a real court is a thump below 600 Hz, a crack of a few ms up to 9 kHz, and the answer of the glass within a tenth of a second. Middle tones alone sound like table tennis.
 - A phone plays almost nothing below 450 Hz. `npm run listen -- <folder>` writes every sound to a WAV file and shows its length, its brightness and what a phone keeps of it.
 
