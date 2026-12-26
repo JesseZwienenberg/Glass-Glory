@@ -97,7 +97,7 @@ function Court({ p }: { p: Play }) {
                 const Icon = VIEW_ICONS[v];
                 // While I only choose where to stand, those two don't see the place.
                 if ((v === 'eyes' || v === 'head') && phase === 'move') return null;
-                return <button type="button" key={v} class="tool" aria-pressed={view === v} aria-label={VIEW_NAMES[v]} onClick={() => change({ view: v })}><Icon /></button>;
+                return <button type="button" key={v} class="tool" aria-pressed={view === v} aria-label={VIEW_NAMES[v]} onClick={() => (v === view ? theDirector().straighten() : change({ view: v }))}><Icon /></button>;
               })}
             </div>
           )}

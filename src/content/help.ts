@@ -73,6 +73,7 @@ export const HELP: Record<Topic, Help> = {
       { part: 'buttons', needs: 'power', name: 'Power', text: 'Harder gives them less time and you a bigger ring. For a lob it is the height. The small mark is your usual swing.' },
       { part: 'buttons', needs: 'follow', name: 'After your serve', text: 'Follow it to the net, where most points are won, or stay back and wait for a better moment.' },
       { part: 'buttons', needs: 'angle', name: 'Where you look from', text: 'From behind, behind your head, from above, or through your own eyes. It changes nothing in the match.' },
+      { part: 'buttons', needs: 'angle', name: 'A little from the side', text: 'Swipe left or right over the court to turn the camera. Tap the button of that view to look straight again.' },
       { part: 'buttons', needs: 'coach', name: 'Coach', text: 'The whistle asks for the best shot. Once in every match.' },
       { part: 'match', name: 'Your ball or not', text: 'Your partner plays their own balls. Time stops when the ball comes to you.' },
       { part: 'match', needs: 'run', name: 'Your partner\'s ball', text: 'When your partner plays twice in a row, time stops as well, so you can move.' },
