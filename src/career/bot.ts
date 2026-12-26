@@ -3,6 +3,7 @@
  * The bots only use what a player can see and do.
  */
 import { LOANER, WEIGHTS, levelsIn, modelOf, type Steps } from '../data/rackets.ts';
+import { signLevels } from '../data/signatures.ts';
 import { Match, autoMatch } from '../sim/match.ts';
 import type { Conditions } from '../sim/physics.ts';
 import { tonight } from '../sim/racket.ts';
@@ -22,6 +23,7 @@ import { bookResult, conditionsOf, confirmLineUp, finishMatchDay, matchDayOf, pl
 import { acceptOffer, answerMate, chooseCandidates, letGo, startCompetition } from './market.ts';
 import { bookRound, breathe, closeTournament, cupMatchOf, drawOf, enterTournament, fixtureOf, partnersFor, tournamentOf, usualSide, type Partner } from './tournament.ts';
 import { buy, improve, racketsOf, shopOf, stepsOf, take, weigh, workshopFor } from './rackets.ts';
+import { learn, offerOf, wearBest } from './signatures.ts';
 import { gainsOf, specialOf, spendWeek } from './training.ts';
 import { ME, SESSIONS, type Career, type Session, type WeekPlan } from './types.ts';
 
@@ -115,6 +117,17 @@ export function botPicks(c: Career, evening: Conditions): Career {
   return r.model === LOANER ? take(c, LOANER) : weigh(take(c, r.model), r.model, w);
 }
 
+/** A signature for every new level: the one that suits them best. */
+export function botLearns(c: Career): Career {
+  const { style } = meIn(c).player;
+  let next = c;
+  for (let o = offerOf(next); o; o = offerOf(next)) next = learn(next, o.signs.reduce((a, b) => (signLevels(b.id, style) > signLevels(a.id, style) ? b : a)).id);
+  return next;
+}
+
+/** Everything somebody can choose for this evening: the racket and the signatures. */
+export const botPacks = (c: Career, conditions: Conditions): Career => wearBest(botPicks(c, conditions), conditions);
+
 /** A sensible line-up: pairs that fit, strongest first, and always with the player in it. */
 export function botLineUp(day: MatchDay): LineUp {
   // A captain gives everybody a turn after long enough, so this puts the player in.
@@ -129,7 +142,7 @@ const worse = (day: MatchDay, match: number): 0 | 1 => {
 };
 
 function playDay(from: Career, bot: CareerBot): Career {
-  const c = botPicks(from, conditionsOf(from)!);
+  const c = botPacks(from, conditionsOf(from)!);
   const day = matchDayOf(c);
   const lineUp = botLineUp(day);
   let next = confirmLineUp(c, lineUp);
@@ -150,7 +163,7 @@ function playWeekend(c: Career, bot: CareerBot): Career {
   const rivals = rivalsAround(c);
   const options = partnersFor(c, rivals);
   const partner = bot.training === 'random' ? rng.pick(options) : options.reduce((a, b) => (worth(b) > worth(a) ? b : a));
-  let next = enterTournament(botPicks(c, tournamentOf(c)!.conditions), partner.member.player.id, rivals);
+  let next = enterTournament(botPacks(c, tournamentOf(c)!.conditions), partner.member.player.id, rivals);
   for (let f = fixtureOf(next); f; f = fixtureOf(next)) {
     if (f.breather) next = breathe(next, f.legs.me + f.legs.partner > 0.2 ? 'rest' : 'watch').career;
     const { day, lineUp, match, seat } = cupMatchOf(next, { side: usualSide(drawOf(next)!), tactic: 'balanced' });
@@ -180,7 +193,7 @@ function playBreak(c: Career, bot: CareerBot): Career {
 export function botStep(c: Career, bot: CareerBot = GOOD_BOT): Career {
   switch (c.phase) {
     case 'week':
-      return spendWeek(botShops(c), botWeek(c, bot)).career;
+      return spendWeek(botShops(botLearns(c)), botWeek(c, bot)).career;
     case 'matchDay':
       return playDay(c, bot);
     case 'tournament':

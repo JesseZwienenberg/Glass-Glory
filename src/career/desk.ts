@@ -42,6 +42,8 @@ export interface Desk {
   read?: boolean;
   /** Rackets the player could buy when they last looked in the shop. */
   offers?: string[];
+  /** The level whose signature the player wants to choose later. */
+  later?: number | undefined;
   /** The first career of somebody new: parts of the week are introduced one by one. */
   first?: boolean;
   staying?: boolean;

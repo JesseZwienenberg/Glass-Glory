@@ -5,7 +5,7 @@ import { BACK, MID, NET, coverSpot, lineAfter, lineDepth, spotX } from './format
 import { bodyAt, type Body, type Legs, type Spot } from './movement.ts';
 import { End, Flight, losesPoint, simulate, type EndKind, type Launch } from './physics.ts';
 import { Rng, hash } from './rng.ts';
-import { lengthOf } from './signature.ts';
+import { rhythmOf } from './signature.ts';
 import {
   SHOT_SPECS,
   flightTime,
@@ -167,9 +167,7 @@ export const followDelay = (b: Body, chemistry: number): number => Math.max(b.de
 export function strainOf(r: Rally, s: Seat, tx: number): number {
   const f = s.flair;
   if (!f) return s.strain;
-  const last = r.lastSide[s.index]!;
-  const groove = last < 0 ? 1 : last === sideOf(teamOf(s.index), tx) ? f.same : f.other;
-  return s.strain * (f.early + (f.late - f.early) * lengthOf(r.shots)) * groove;
+  return s.strain * rhythmOf(f, r.shots, r.lastSide[s.index]!, sideOf(teamOf(s.index), tx));
 }
 
 const contactSet = (): Contact[] => Array.from({ length: KINDS + 1 }, () => new Contact());

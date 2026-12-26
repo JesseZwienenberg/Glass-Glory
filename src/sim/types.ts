@@ -132,8 +132,12 @@ export interface Signature {
   step?: number;
   /** For a hand that gets steadier the worse the evening is, and a little wild in a quiet hall. */
   weather?: number;
-  /** `noise` is how much the AI misjudges; `scout` is how well opponents are known from the start, 0 to 1. */
-  eye?: { noise?: number; scout?: number };
+  /**
+   * `noise` is how much the AI misjudges, and `blur` how smeared the open floor looks to somebody who
+   * chooses themselves. `scout` is how well opponents are known from the start, 0 to 1. With `path`
+   * the ball's whole way is on screen, also after the glass.
+   */
+  eye?: { noise?: number; blur?: number; scout?: number; path?: true };
 }
 
 /** A player as the engine sees them. */

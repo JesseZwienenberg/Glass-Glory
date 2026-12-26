@@ -136,19 +136,16 @@ function regress(rows: readonly Row[], columns: (r: Row) => number[]): Fit {
 }
 
 const mean = (list: readonly number[]): number => list.reduce((a, b) => a + b, 0) / list.length;
-/** The ones that an evening can make or break, and by what. */
-const SWINGS = { foul: 'stray', diesel: 'fatigue' } as const;
-const at = (id: string): number => SIGNS.findIndex((s) => s.id === id);
+/** The ones that are about the weather. */
+const OUTSIDE = SIGNS.filter((s) => s.does.weather);
 
-/** What an evening adds, from all matches together: per unit of wind and wet, or of tiredness. */
-function swingsIn(rows: readonly Row[]): Record<string, { by: 'stray' | 'fatigue'; usual: number; worth: number }> {
-  const list = Object.entries(SWINGS);
-  const usual = Object.fromEntries(list.map(([id, by]) => [id, mean(rows.map((r) => r[by]))]));
+/** What wind and wet add to those, from all matches together: points per unit of `strayOn`. */
+function inTheWind(rows: readonly Row[]): Record<string, number> {
   const fit = regress(rows, (r) => [
-    ...STYLES.map((_, k) => Number(r.style === k)), ...SIGNS.map((_, k) => Number(r.set.includes(k))), r.fatigue - TIRED / 2,
-    ...list.map(([id, by]) => (r.set.includes(at(id)) ? r[by] - usual[id]! : 0)),
+    ...signs(r), ...STYLES.map((_, k) => Number(r.style === k)), r.fatigue - TIRED / 2,
+    ...OUTSIDE.map((s) => (r.set.includes(SIGNS.indexOf(s)) ? r.stray - 1 : 0)),
   ]);
-  return Object.fromEntries(list.map(([id, by], i) => [id, { by, usual: round(usual[id]!), worth: round(Math.max(0, fit.value.at(i - list.length)!)) }]));
+  return Object.fromEntries(OUTSIDE.map((s, i) => [s.id, round(fit.value.at(i - OUTSIDE.length)!)]));
 }
 const round = (v: number): number => Math.round(v * 100) / 100;
 
@@ -195,8 +192,8 @@ if (!serve(run)) {
     console.log(`${ok ? '    ' : 'MISS'} ${SIGNS[i]!.name.padEnd(18)} ${signed(all.value[i]!)} ± ${all.error[i]!.toFixed(2)} | ${worth[i]!.map((v) => signed(v, 1)).join(' ')}`);
   }
   if (!strong) {
-    const extra = swingsIn(rows);
-    console.log(JSON.stringify(extra));
+    const wind = inTheWind(rows);
+    console.log('In the wind:', wind);
     // The best four for every style, played for real: adding them up has to be allowed.
     const best = STYLES.map((_, k) => SIGNS.map((_, i) => i).sort((a, b) => worth[b]![k]! - worth[a]![k]!).slice(0, 4));
     const n = quick ? 4 : 24;
@@ -222,9 +219,9 @@ export const WORTH: Readonly<Record<string, readonly number[]>> = {
 ${SIGNS.map(line).join('\n')}
 };
 
-/** What an evening adds to that: per unit of \`strayOn\`, or of tiredness at the start. \`usual\` is the average. */
-export const EXTRA: Readonly<Record<string, { by: 'stray' | 'fatigue'; usual: number; worth: number }>> = {
-${Object.entries(extra).map(([id, e]) => `  ${id}: { by: '${e.by}', usual: ${e.usual}, worth: ${e.worth} },`).join('\n')}
+/** For a signature that is about the weather: points on top of that, per unit of \`strayOn\` above an average evening. */
+export const IN_THE_WIND: Readonly<Record<string, number>> = {
+${Object.entries(wind).map(([id, v]) => `  ${id}: ${v},`).join('\n')}
 };
 `);
       const verdict = (ok: boolean): string => (ok ? 'pass' : '**miss**');
@@ -235,7 +232,7 @@ ${Object.entries(extra).map(([id, e]) => `  ${id}: { by: '${e.by}', usual: ${e.u
         'One of four equally strong players has signatures, and the standard AI plays everybody. "Points" is what their pair wins more out of a hundred. For comparison: a player who is one level better wins 2.4 more, and playing the key points as well as possible is worth about 4.', '',
         '## Every signature', '', `From ${rows.length} matches with a random set of four, on evenings as a career has them. Target: between ${signed(RANGE.from, 1)} and ${signed(RANGE.to, 1)}, within the error. The columns per style are pulled towards the average as far as luck could explain the difference.`, '',
         ...table(['', 'Points', '', ...STYLES.map((s) => STYLE_TEXT[s].name)], single.map(({ i, ok }) => [SIGNS[i]!.name, `${signed(all.value[i]!)} ± ${all.error[i]!.toFixed(2)}`, verdict(ok), ...worth[i]!.map((v) => signed(v, 1))])),
-        '## What the evening adds', '', ...Object.entries(extra).map(([id, e]) => `- ${SIGNS[at(id)]!.name}: ${e.by === 'stray' ? `${signed(e.worth * (1.6 - e.usual))} points on a windy, wet evening and ${signed(e.worth * (0.66 - e.usual))} in a hall` : `${signed(e.worth * (0.25 - e.usual))} points for somebody who starts tired and ${signed(-e.worth * e.usual)} for somebody who starts fresh`}.`), '',
+        '## What the weather adds', '', ...OUTSIDE.map((x) => `- ${x.name}: ${signed(wind[x.id]! * 0.6)} points on a windy, wet evening, and ${signed(wind[x.id]! * -0.34)} in a hall.`), '',
         '## The best four', '', `The four that measured best for each style, played for real: ${n * 50} matches with them and as many without. Target: between ${signed(FOUR.from, 1)} and ${signed(FOUR.to, 1)} points.`, '',
         ...table(['', 'Points', 'Added up', '', 'Matches won', 'Which'], sets.map((s) => [STYLE_TEXT[s.style].name, signed(s.gain), signed(s.promised), verdict(s.ok), s.matches, s.names])),
       ].join('\n'));

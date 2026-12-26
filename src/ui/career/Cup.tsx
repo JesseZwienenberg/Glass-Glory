@@ -11,6 +11,7 @@ import { greetingOf, isRival, rivalsAround } from '../../story/rivals.ts';
 import { Scouted } from './people.tsx';
 import { Meter, Page, SideMark, Top, useMe } from './parts.tsx';
 import { RacketPick } from './Rackets.tsx';
+import { SignPick } from './Signatures.tsx';
 import { Sides } from './Special.tsx';
 import { Chance, Tactics, type Plan } from './tactics.tsx';
 import { chemistryWords, legsWords, rated, setsText, short, whenWords } from './words.ts';
@@ -120,6 +121,7 @@ function Fixture({ c, t }: { c: Career; t: Tournament }) {
       {!running && (
         <>
           <RacketPick c={c} evening={day.conditions} chance={e} />
+          <SignPick c={c} />
           <h2>Your side</h2>
           <Sides side={side} set={setSide} />
           <h2>The plan</h2>

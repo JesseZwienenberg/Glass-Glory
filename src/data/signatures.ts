@@ -2,7 +2,7 @@
 import { strayOn } from '../sim/racket.ts';
 import type { Conditions } from '../sim/physics.ts';
 import { STYLES, type Shot, type Signature, type SimPlayer, type Style, type Twist } from '../sim/types.ts';
-import { EXTRA, WORTH } from './signatureWorth.ts';
+import { IN_THE_WIND, WORTH } from './signatureWorth.ts';
 
 /** Ways to play. Three signatures each, so a career can go somewhere. */
 export const WAYS = ['back', 'net', 'above', 'power', 'legs', 'touch', 'head', 'team'] as const;
@@ -41,7 +41,7 @@ export const SIGNS: readonly Sign[] = [
     price: 'A deep ball that you take before the glass goes wilder.',
     about: 'You and the glass have an understanding.',
     icon: 'M20 3v18M4 6l16 6-13 6M7 18l1-4M7 18l4 1',
-    does: { ball: { offGlass: 0.84, twoWalls: 0.8, beforeGlass: 1.25 } },
+    does: { ball: { offGlass: 0.84, twoWalls: 0.8, beforeGlass: 1.25 }, eye: { path: true } },
   },
   {
     id: 'moonball', name: 'Moonball', way: 'back',
@@ -77,19 +77,19 @@ export const SIGNS: readonly Sign[] = [
   },
   {
     id: 'fish', name: 'Dead Fish', way: 'net',
-    gain: 'Your block lands where you want it and hardly comes up again.',
+    gain: 'Your block lands where you want it and stays low.',
     price: 'Your normal volley is softer.',
-    about: 'It lands, and that is the last thing it does.',
+    about: 'It lands, and that is about all it does.',
     icon: 'M3 12c4-6 10-6 14 0-4 6-10 6-14 0zM17 12l4-4v8zM7 10.5l2 2M9 10.5l-2 2',
-    does: { shots: { block: { pace: 0.94, spin: 2.6, spread: 0.72 }, volley: { pace: 0.98 } } },
+    does: { shots: { block: { pace: 1.1, spin: 3.5, spread: 0.78 }, volley: { pace: 0.97 } } },
   },
   {
     id: 'corner', name: 'Dead Corner', way: 'above',
-    gain: 'Your víbora is precise, hard to read, and stays low after the glass.',
+    gain: 'Your víbora is hard to read and stays low after the glass.',
     price: 'When it goes wrong, it goes into the net.',
     about: 'It goes into the corner and stays there.',
     icon: 'M4 3v17h17M20 4C14 5 9 10 7 17M7 17l-1-4M7 17l4-2',
-    does: { shots: { vibora: { spin: 2, pace: 1.05, read: 1.25, spread: 0.8, dip: 0.35 } } },
+    does: { shots: { vibora: { spin: 2, pace: 1.06, read: 1.4, spread: 0.92, dip: 1.4 } } },
   },
   {
     id: 'swing', name: 'Same Old Swing', way: 'above',
@@ -145,7 +145,7 @@ export const SIGNS: readonly Sign[] = [
     price: 'A ball to the side you did not expect hurts more.',
     about: 'Usually right. When you are wrong, everybody sees it.',
     icon: 'M4 4v17M8 21l4-6 4 2 2 4M12 15l1-5 4 1 3-2M13 6a2 2 0 1 1 4 0 2 2 0 0 1-4 0z',
-    does: { legs: { reaction: 0.86 }, guess: 3.5 },
+    does: { legs: { reaction: 0.86 }, guess: 3 },
   },
   {
     id: 'diesel', name: 'Diesel', way: 'legs',
@@ -185,7 +185,7 @@ export const SIGNS: readonly Sign[] = [
     price: 'When little is at stake you get careless.',
     about: 'Your pulse is fine. Theirs is visible from here.',
     icon: 'M12 2v20M3.5 7l17 10M20.5 7l-17 10M9.5 3.5L12 6l2.5-2.5M9.5 20.5L12 18l2.5 2.5',
-    does: { nerves: { quiet: 1.06, big: 0.75 } },
+    does: { nerves: { quiet: 1.06, big: 0.73 } },
   },
   {
     id: 'eye', name: 'Eagle Eye', way: 'head',
@@ -193,7 +193,7 @@ export const SIGNS: readonly Sign[] = [
     price: 'After every stroke you stand and look a moment longer.',
     about: 'You saw it coming. You are still looking at it.',
     icon: 'M2 13c5-8 15-8 20 0-5 6-15 6-20 0zM12 10a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM3 6l5-3M21 6l-5-3',
-    does: { eye: { noise: 0.82, scout: 0.8 }, recovery: 1.5 },
+    does: { eye: { noise: 0.82, blur: 0.6, scout: 0.8 }, recovery: 1.5 },
   },
   {
     id: 'record', name: 'Broken Record', way: 'head',
@@ -225,7 +225,7 @@ export const SIGNS: readonly Sign[] = [
     price: 'In a quiet, warm hall you are a little wild.',
     about: 'You look at the forecast and smile.',
     icon: 'M7 13a4 4 0 0 1 .5-8 5.5 5.5 0 0 1 10.3 1.5A3.4 3.4 0 0 1 17.500 13zM8 16l-1.500 4M12.500 16L11 20M17 16l-1.500 4',
-    does: { weather: 0.3 },
+    does: { weather: 0.2 },
   },
 ];
 
@@ -235,25 +235,17 @@ export const signOf = (id: string): Sign | undefined => BY_ID.get(id);
 /** The signature as the engine wants it. */
 export const signatureFrom = (s: Sign): Signature => ({ id: s.id, ...s.does });
 
+/** `strayOn` on an average evening. */
+const USUAL = 1;
 /** What one level is worth in points out of a hundred, when one of a pair has it. */
 const LEVEL = 2.4;
-
-/** What an evening asks of somebody, as far as signatures care. */
-export interface Evening {
-  conditions?: Conditions | undefined;
-  /** How tired they start, 0 to 1. */
-  fatigue?: number | undefined;
-}
 
 /**
  * What a signature is worth to somebody with this style, in levels. Measured with thousands of
  * matches by the standard AI, so it is a rule of thumb: how you play decides the rest.
  */
-export function signLevels(id: string, style: Style, { conditions, fatigue }: Evening = {}): number {
-  const extra = EXTRA[id];
-  const now = extra && (extra.by === 'stray' ? conditions && strayOn(conditions) : fatigue);
-  return ((WORTH[id]?.[STYLES.indexOf(style)] ?? 0) + (extra && now !== undefined ? extra.worth * (now - extra.usual) : 0)) / LEVEL;
-}
+export const signLevels = (id: string, style: Style, conditions?: Conditions): number =>
+  ((WORTH[id]?.[STYLES.indexOf(style)] ?? 0) + (conditions && IN_THE_WIND[id] ? IN_THE_WIND[id] * (strayOn(conditions) - USUAL) : 0)) / LEVEL;
 /** All signatures somebody takes on court together. */
-export const signaturesWorth = (p: SimPlayer, evening?: Evening): number =>
-  (p.signatures ?? []).reduce((t, s) => t + signLevels(s.id, p.style, evening), 0);
+export const signaturesWorth = (p: SimPlayer, conditions?: Conditions): number =>
+  (p.signatures ?? []).reduce((t, s) => t + signLevels(s.id, p.style, conditions), 0);

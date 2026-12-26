@@ -37,7 +37,9 @@ export interface Flair {
   bond: number;
   step: number;
   noise: number;
+  blur: number;
   scout: number;
+  path: boolean;
 }
 
 const ones = (): Float64Array => new Float64Array(SHOTS.length).fill(1);
@@ -48,7 +50,7 @@ const plain = (): Flair => ({
   ball: { beforeGlass: 1, offGlass: 1, twoWalls: 1, fast: 1, hurried: 1, easy: 1, low: 1 },
   net: { pace: 1, spread: 1 },
   legs: { reaction: 1, speed: 1, reach: 0, retreat: 1, tired: 1 },
-  guess: 1, early: 1, late: 1, quiet: 1, big: 1, same: 1, other: 1, habits: 1, voice: false, bond: 0, step: 0, noise: 1, scout: 0,
+  guess: 1, early: 1, late: 1, quiet: 1, big: 1, same: 1, other: 1, habits: 1, voice: false, bond: 0, step: 0, noise: 1, blur: 1, scout: 0, path: false,
 });
 
 function roll(list: readonly Signature[]): Flair {
@@ -85,7 +87,9 @@ function roll(list: readonly Signature[]): Flair {
     f.bond = Math.max(f.bond, s.bond ?? 0);
     f.step += s.step ?? 0;
     f.noise *= s.eye?.noise ?? 1;
+    f.blur *= s.eye?.blur ?? 1;
     f.scout = Math.max(f.scout, s.eye?.scout ?? 0);
+    f.path ||= s.eye?.path ?? false;
   }
   return f;
 }
@@ -108,5 +112,9 @@ const ORDINARY = 0.85;
 export const signaturesOn = (list: readonly Signature[], c: Conditions): Signature[] =>
   list.map(({ weather, ...s }) => (weather ? { ...s, spread: (s.spread ?? 1) * Math.exp(-weather * (strayOn(c) - ORDINARY)) } : s));
 
+/** What the course of a rally does to the spread: how long it is, and whether the ball goes where the last one went. */
+export const rhythmOf = (f: Flair, shots: number, last: number, side: number): number =>
+  (f.early + (f.late - f.early) * lengthOf(shots)) * (last < 0 ? 1 : last === side ? f.same : f.other);
+
 /** How far the rally is from its start to being a long one, 0 to 1. */
-export const lengthOf = (shots: number): number => Math.max(0, Math.min(1, (shots - EARLY) / (LATE - EARLY)));
+const lengthOf = (shots: number): number => Math.max(0, Math.min(1, (shots - EARLY) / (LATE - EARLY)));

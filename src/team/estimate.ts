@@ -12,9 +12,9 @@ import { prepareMatch } from './day.ts';
 import { distinct, factOf, findingsIn } from './facts.ts';
 import { picturedPair } from './scouting.ts';
 import { trueLevel } from './squad.ts';
-import { levelsOf } from '../data/rackets.ts';
+import { kitLevels, kitOf, withKit, type Kit } from '../data/kit.ts';
 import type { Conditions } from '../sim/physics.ts';
-import type { Racket, SimPair, SimPlayer } from '../sim/types.ts';
+import type { SimPair, SimPlayer } from '../sim/types.ts';
 import type { LineUp, MatchDay, PointFact } from './types.ts';
 
 export interface Estimate {
@@ -42,9 +42,9 @@ export const FIT = 0.017;
 /** What that first idea is worth, counted in simulated points. */
 const HEAD_START = 0.25 / FIT ** 2;
 
-/** Share of the points for the first pair, from the strength of the four players and what they play with. */
+/** Share of the points for the first pair, from the strength of the four players and what they bring. */
 export function firstIdea([ours, theirs]: readonly [SimPair, SimPair], conditions?: Conditions): number {
-  const one = (p: SimPlayer): number => trueLevel(p) - levelsOf(p, conditions);
+  const one = (p: SimPlayer): number => trueLevel(p) - kitLevels(p, conditions);
   const level = (p: SimPair): number => (one(p.players[0]) + one(p.players[1])) / 2;
   return pointChance(level(theirs) - level(ours));
 }
@@ -73,10 +73,10 @@ export function rangeFor(chance: number, sd: number): Pick<Estimate, 'low' | 'hi
   return { low, high, label };
 }
 
-/** The same pair, with this racket for one of them and none for the other. */
-const armed = (p: SimPair, id: string, racket?: Racket): SimPair => ({
+/** The same pair, with this racket and these signatures for one of them and nothing for the other. */
+const armed = (p: SimPair, id: string, kit?: Kit): SimPair => ({
   ...p,
-  players: p.players.map(({ racket: _, ...x }) => (racket && x.id === id ? { ...x, racket } : x)) as unknown as SimPair['players'],
+  players: p.players.map((x) => withKit(x, x.id === id ? kit : undefined)) as SimPair['players'],
 });
 
 /** Works on one match of the line-up. Call `step` as long as there is time; read `estimate` whenever. */
@@ -87,7 +87,7 @@ export class Estimator {
   private readonly facts: PointFact[] = [];
   private readonly idea: number;
   private readonly me: string;
-  /** What my racket adds to our share of the points. */
+  /** What my racket and my signatures add to our share of the points. */
   private extra = 0;
   private played = 0;
   private won = 0;
@@ -99,17 +99,18 @@ export class Estimator {
     this.setup = { ...setup, pairs: [armed(setup.pairs[0], day.me), picturedPair(setup.pairs[1], this.known)] as typeof setup.pairs };
     this.idea = firstIdea(this.setup.pairs, setup.conditions);
     this.me = day.me;
-    this.bring(setup.pairs[0].players.find((p) => p.id === day.me)?.racket);
+    const mine = setup.pairs[0].players.find((p) => p.id === day.me);
+    this.bring(mine && kitOf(mine));
     this.names = setup.pairs.flatMap((p) => p.players.map((x) => (x.id === day.me ? 'you' : x.name))) as unknown as Names;
   }
 
   /**
-   * With this racket. The matches in our head are played without one, and what it is worth is added:
-   * the difference between two rackets is smaller than the luck in these few matches, so playing them
-   * again for each racket would often point at the wrong one.
+   * With this racket and these signatures. The matches in our head are played without, and what they
+   * are worth is added: the difference between two rackets is smaller than the luck in these few
+   * matches, so playing them again for each one would often point at the wrong one.
    */
-  bring(racket: Racket | undefined): this {
-    this.extra = firstIdea([armed(this.setup.pairs[0], this.me, racket), this.setup.pairs[1]], this.setup.conditions) - this.idea;
+  bring(kit: Kit | undefined): this {
+    this.extra = firstIdea([armed(this.setup.pairs[0], this.me, kit), this.setup.pairs[1]], this.setup.conditions) - this.idea;
     return this;
   }
 

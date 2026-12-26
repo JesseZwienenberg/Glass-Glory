@@ -27,6 +27,8 @@ export interface Layers {
   incoming: Path | null;
   /** Part of the incoming flight that is still to come, in seconds after their hit. */
   come: [number, number];
+  /** Where it would go if I let it, for somebody who reads the glass: seconds after their hit when it is dead. */
+  beyond?: number | null;
   /** Where I take the ball. */
   contact: { x: number; y: number; z: number } | null;
   /** Where they put it away if it goes as planned. */
@@ -77,6 +79,7 @@ export class Overlay {
   private readonly path = new Ribbon(48, new THREE.Color(COLORS.target).multiplyScalar(BOOST), { casing: COLORS.dark });
   private readonly after = new Ribbon(48, new THREE.Color(COLORS.target).multiplyScalar(BOOST), { dash: 0.5, opacity: 0.9 });
   private readonly come = new Ribbon(32, new THREE.Color(COLORS.white).multiplyScalar(1.2), { casing: COLORS.dark });
+  private readonly beyond = new Ribbon(48, new THREE.Color(COLORS.white).multiplyScalar(1.2), { casing: COLORS.dark, dash: 0.35 });
   private readonly rival = new Ribbon(48, new THREE.Color(COLORS.white).multiplyScalar(1.3), { casing: COLORS.dark, dash: 0.45 });
   private readonly rings: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>[];
   private readonly danger: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
@@ -204,7 +207,7 @@ export class Overlay {
     this.mark.renderOrder = 10;
     this.mark.frustumCulled = false;
     this.group.add(this.mark);
-    for (const [r, o] of [[this.come, 8], [this.rival, 8], [this.after, 9], [this.path, 9]] as const) {
+    for (const [r, o] of [[this.come, 8], [this.beyond, 8], [this.rival, 8], [this.after, 9], [this.path, 9]] as const) {
       r.mesh.renderOrder = o;
       this.group.add(r.mesh);
     }
@@ -283,6 +286,12 @@ export class Overlay {
     if (l.incoming) {
       this.come.set(along(l.incoming, l.come[0], l.come[1], 32), eye, 0.09);
       this.come.mesh.material.uniforms.opacity!.value = show * (close ? 0.4 : 0.7);
+    }
+    const far = l.incoming && l.beyond && l.beyond > l.come[1] + 0.05 ? l.beyond : 0;
+    this.beyond.mesh.visible = far > 0;
+    if (far) {
+      this.beyond.set(along(l.incoming!, l.come[1], far, 48), eye, 0.08);
+      this.beyond.mesh.material.uniforms.opacity!.value = show * (close ? 0.4 : 0.75) * this.aim;
     }
     const o = l.other ?? null;
     this.rival.mesh.visible = o !== null;

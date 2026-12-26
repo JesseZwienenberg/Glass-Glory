@@ -186,6 +186,11 @@ function Panel({ p, d }: { p: Play; d: Decision }) {
           ))}
         </div>
       )}
+      {d.signs.length > 0 && (
+        <ul class="at-work" aria-label="Your signatures">
+          {d.signs.map((s) => <li key={s.id}><b>{s.name}</b>{s.gains.length > 0 && <span class="good">{s.gains.join(', ')}</span>}{s.costs.length > 0 && <span class="bad">{s.costs.join(', ')}</span>}</li>)}
+        </ul>
+      )}
       <div class="says">
         {d.advice ? <p class="advice">“{p.caption.value}”</p>
           : hint ? <Lesson hint={hint} />

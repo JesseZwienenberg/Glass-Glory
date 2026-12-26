@@ -11,6 +11,7 @@ import { acceptOffer, answerMate, chooseCandidates, letGo, startCompetition } fr
 import { firstDraft } from '../career/lineup.ts';
 import { buy, improve, ownedOf, paintOf, personalise, rearmed, take, weigh } from '../career/rackets.ts';
 import { bookRound, breathe, closeTournament, cupMatchOf, drawOf, enterTournament, fixtureOf, reachedIn, tournamentOf, withdraw, type CupPlan } from '../career/tournament.ts';
+import { learn, signed, wear } from '../career/signatures.ts';
 import { spendWeek } from '../career/training.ts';
 import { careerTrial, finishTrial } from '../career/trial.ts';
 import { ME, type Breather, type Career, type NewPlayer, type WeekPlan } from '../career/types.ts';
@@ -154,8 +155,8 @@ export async function goCareer(s: Slot): Promise<void> {
   }
   slot.value = s;
   const restarted = slots.value.some((x) => x.slot === s && x.state === 'ready' && x.restarted);
-  // A story from an older version may still have to catch up, and rackets may have changed.
-  step(rearmed(c), restarted ? page({ kind: 'talk', title: 'The game was updated', line: 'The match you were playing does not fit the new version, so it starts again. Everything else is as you left it.' }) : {});
+  // A story from an older version may still have to catch up, and rackets and signatures may have changed.
+  step(signed(rearmed(c)), restarted ? page({ kind: 'talk', title: 'The game was updated', line: 'The match you were playing does not fit the new version, so it starts again. Everything else is as you left it.' }) : {});
   show();
 }
 
@@ -201,6 +202,11 @@ export const takeRacket = (model: string): void => keep(take(now(), model));
 export const weighRacket = (model: string, weight: Weight): void => keep(weigh(now(), model, weight));
 export const improveRacket = (model: string, job: Trait): void => keep(improve(now(), model, job));
 export const paintRacket = (model: string, o: { name?: string; paint?: string }): void => keep(personalise(now(), model, o));
+
+// ---- Signatures ----------------------------------------------------------------------------
+
+export const learnSign = (id: string): void => keep(learn(now(), id));
+export const wearSign = (id: string, on: boolean): void => keep(wear(now(), id, on));
 
 // ---- Match day -----------------------------------------------------------------------------
 

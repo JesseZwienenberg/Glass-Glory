@@ -172,6 +172,11 @@ small { font-size: 15px; line-height: 1.2; }
 .blocked small { font-size: 13px; line-height: 1.05; }
 .serve { display: grid; gap: 6px; }
 .info, .hint, .advice { min-height: 22px; font-size: 17px; line-height: 1.2; }
+.at-work { display: grid; gap: 1px; margin: 0 4px; padding: 0; list-style: none; font-size: 16px; line-height: 1.15; }
+.at-work b { margin-right: 6px; color: var(--target); }
+.at-work .good { color: #6dffb9; }
+.at-work .bad { color: #ff9a80; }
+.at-work .good + .bad::before { content: ', '; color: var(--soft); }
 .info { padding: 0 4px; color: var(--soft); }
 .info.expected { color: #ff9a80; font-weight: 700; }
 .info.surprise { color: #6dffb9; font-weight: 700; }
