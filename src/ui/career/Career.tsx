@@ -1,6 +1,8 @@
 /** Shows the career where it is. Every screen follows from the career itself, so nothing gets lost. */
 import { offerOf } from '../../career/signatures.ts';
 import { career, shopping, tab, watching } from '../../app/career.ts';
+import { LAYER } from '../../app/back.ts';
+import { useBack } from '../back.ts';
 import { Bench } from './Bench.tsx';
 import { Break } from './Break.tsx';
 import { Cup } from './Cup.tsx';
@@ -16,6 +18,9 @@ import { Week } from './Week.tsx';
 
 export function CareerScreen() {
   const c = career.value;
+  // From another tab the week comes first.
+  const onTab = c?.phase === 'week' && tab.value !== 'week' && !c.desk?.page && !shopping.value;
+  useBack(onTab ? () => { tab.value = 'week'; } : undefined, LAYER.tab);
   if (!c) return null;
   const page = c.desk?.page;
   if (page) return <Read page={page} key={`read${c.calendar.count}${page.kind}`} />;

@@ -27,6 +27,7 @@
 .strip p { margin-top: 2px; color: var(--soft); font-size: 16px; line-height: 1.1; }
 
 .career h2 { padding-top: 8px; font-size: 22px; font-weight: 800; line-height: 1.1; }
+.career section > h2 + :is(.changes, .choices) { margin-top: 8px; }
 .career h3, .slip h3 { padding-top: 6px; font-size: 19px; font-weight: 700; color: var(--soft); }
 .career ul, .career ol, .slip ul { padding: 0; list-style: none; }
 .career .good, .slip .good { color: #6dffb9; }

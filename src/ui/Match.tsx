@@ -7,14 +7,16 @@ import { describeContact, powerOf } from '../match/options.ts';
 import { SERVES } from '../content/help.ts';
 import type { Decision, Hint, Play } from '../app/play.ts';
 import { change } from '../app/settings.ts';
-import { goHome, host, play, retry, settingsOpen, theDirector } from '../app/state.ts';
+import { endRetry, goHome, host, play, retry, settingsOpen, theDirector } from '../app/state.ts';
 import { goPuzzles, weighing } from '../app/puzzles.ts';
 import { unsaved } from '../app/store.ts';
+import { LAYER } from '../app/back.ts';
+import { useBack } from './back.ts';
 import { Bars } from './Bars.tsx';
 import { HelpButton } from './Help.tsx';
 import { ScoreBoard } from './Score.tsx';
 import { VIEWS, type View } from '../view/director.ts';
-import { Close, Deep, Eye, Flat, Forward, Head, Menu, Whistle } from './icons.tsx';
+import { Arrow, Close, Deep, Eye, Flat, Forward, Head, Menu, Whistle } from './icons.tsx';
 
 export function MatchScreen() {
   const p = play.value;
@@ -28,6 +30,7 @@ const VIEW_ICONS = { behind: Deep, head: Head, above: Flat, eyes: Eye };
 function Court({ p }: { p: Play }) {
   const score = useRef<HTMLDivElement>(null);
   const label = useRef<HTMLParagraphElement>(null);
+  const breeze = useRef<HTMLParagraphElement>(null);
   const warning = useRef<HTMLParagraphElement>(null);
   const side = useRef<HTMLDivElement>(null);
   const foot = useRef<HTMLDivElement>(null);
@@ -35,9 +38,11 @@ function Court({ p }: { p: Play }) {
   const stakes = p.stakes.value;
   const shout = p.shout.value;
   const next = p.next.value;
+  const wind = p.wind.value;
   const deciding = phase === 'shot' || phase === 'move';
   const view = p.view();
   const { me, names } = p.names;
+  useBack(p.quiz ? goPuzzles : retry.value ? endRetry : undefined, LAYER.page);
 
   useEffect(() => {
     theDirector().view = view;
@@ -51,7 +56,7 @@ function Court({ p }: { p: Play }) {
       const f = foot.current!.getBoundingClientRect();
       // Empty for a moment while one panel makes way for the next.
       if (f.height <= 60) return;
-      const taken = [label.current, warning.current, side.current].flatMap((el) => {
+      const taken = [label.current, breeze.current, warning.current, side.current].flatMap((el) => {
         if (!el) return [];
         const r = el.getBoundingClientRect();
         return [{ x0: r.left - frame.left, y0: r.top - frame.top, x1: r.right - frame.left, y1: r.bottom - frame.top }];
@@ -77,6 +82,9 @@ function Court({ p }: { p: Play }) {
           </div>
           {stakes && !p.quiz && phase !== 'stakes' && phase !== 'montage' && (
             <p class="moment" ref={label}><strong>{stakes.title}</strong></p>
+          )}
+          {wind && phase !== 'montage' && phase !== 'ending' && (
+            <p class="moment wind" ref={breeze} aria-label={`${wind.word}, ${wind.to}`}><span style={{ transform: `rotate(${Math.round(wind.angle)}deg)` }}><Arrow /></span>{wind.word}</p>
           )}
           {unsaved.value && !p.practice && <p class="moment bad" ref={warning} role="status">Not saved: this phone refuses</p>}
         </div>

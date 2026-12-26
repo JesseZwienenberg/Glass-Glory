@@ -123,6 +123,7 @@ export function castFor(s: MatchSetup, me: number, look: Partial<Body> = {}): vo
     return dress(names[i]!, i === me ? { ...YOU, ...racket, ...(model ? { racketFace: model.face } : {}), ...look } : { ...bodyOf(p.id), ...racket }, i < 2);
   });
   theDirector().cast(looks, people.map((p) => p.leftHanded));
+  theDirector().evening(s.conditions);
   setRackets(looks.map((x) => x.shape!));
 }
 

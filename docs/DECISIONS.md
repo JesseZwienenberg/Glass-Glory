@@ -175,3 +175,10 @@ One line each: what was chosen, and why.
 - **The perfect four of the bomber, the magician and the counterpuncher stay above the aim of 2.3 points** (3.1, 2.6 and 2.5): some signatures help each other, like more pace and a harder kick smash, and that is what a build is for. A career deals three cards at a time, so few people ever get there.
 - **A price has to be one that you can't walk around**: slower or wilder drives cost the AI nothing, because it simply played something else. Seven signatures were a gift that way, and got a price that shows in every rally.
 - **During a decision a price that is the same on every ball is only named next to what it buys**: a red line on every ball says nothing about this one.
+- **The weather is a picture, and the wind is also a word with an arrow**: wind changes where a lob lands, so it has to be read at a glance, also by who has the leaves and the rain switched off.
+- **The arrow shows where the wind blows to, as you look**: that is the way the ball drifts, and it turns when you change ends.
+- **No wind is mentioned below 1.2 m/s**: a high lob drifts less than half a metre then, and a sign that never matters is noise.
+- **Back in a match opens the menu and does not leave**: the gesture is easy to make by accident, and everywhere else back leaves the topmost thing.
+- **The screen stays on for four minutes after the last touch**: long enough to think about any ball, short enough for a phone that was put down.
+- **Level 1 gets a page that looks back, and no ending**: the spec lets the career go on, so it is a moment and not the credits.
+- **Between two highlights on the bench the score runs on**: a score that jumps makes three rallies out of a match.

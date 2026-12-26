@@ -15,6 +15,7 @@ import { Post } from './post.ts';
 import { clamp, smooth, toScene, type P3 } from './space.ts';
 import { arrange, type Placed, type Rect, type Side } from './tags.ts';
 import { Troupe } from './troupe.ts';
+import { INDOORS, type Evening } from './weather.ts';
 
 export type Mode = 'parade' | 'film';
 /** Where I look from while time stands still. */
@@ -161,9 +162,16 @@ export class Director {
     this.cut = true;
   }
 
+  /** Where and in what weather it is played. The wind on court comes with every film. */
+  evening(e: Evening & { windX: number; windY: number } = { ...INDOORS, windX: 0, windY: 0 }): void {
+    this.hall.evening(e);
+    this.hall.weather.wind(e.windX, -e.windY);
+  }
+
   /** Starts a film, or goes on with the same one after a decision. */
   roll(film: Film, o: PlayOptions = {}): void {
     const same = this.film === film && this.mode === 'film' && o.from === undefined;
+    this.hall.weather.wind(film.wind.x, -film.wind.y);
     this.play = { from: o.from ?? this.t, freezeAt: o.freezeAt ?? null, speed: o.speed ?? 1, drama: o.drama ?? false, linger: o.linger ?? 1.6 };
     this.film = film;
     this.mode = 'film';
@@ -407,6 +415,7 @@ export class Director {
     this.show = chase(this.show, deciding ? 1 : 0, deciding ? 3.6 : 14);
     this.top = chase(this.top, this.view === 'above' && this.mode === 'film' ? 1 : 0, 6);
     shared.uCalm.value = this.calm;
+    this.hall.weather.update(dt, this.frozen ? 1 : 0, this.still);
     if (this.mode === 'parade') this.drawParade(dt);
     else if (this.film) this.drawFilm(this.film, dt);
     this.placeTags();

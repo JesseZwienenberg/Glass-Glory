@@ -19,7 +19,7 @@ vi.mock('../src/audio/sound.ts', () => ({ setRackets: (kinds: readonly string[])
 
 test('the racket in my bag is the one you see and hear on court', () => {
   let seen: readonly Look[] = [];
-  setDirector({ on: {}, cast: (looks: readonly Look[]) => { seen = looks; } } as unknown as Director);
+  setDirector({ on: {}, evening: () => {}, cast: (looks: readonly Look[]) => { seen = looks; } } as unknown as Director);
   for (const [model, kind] of [['brick', 'power'], ['faithful', 'control'], ['bread', 'allround']] as const) {
     let c = buy(applyEffects(start(), [{ kind: 'vouchers', by: 100 }]), model);
     c = { ...personalise(c, model, { paint: '#59e0ff' }), phase: 'matchDay' };

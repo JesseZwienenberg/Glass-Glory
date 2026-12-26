@@ -6,13 +6,15 @@ import type { DayReport } from '../../career/day.ts';
 import type { RoundReport } from '../../career/tournament.ts';
 import type { Proof, WeekReport } from '../../career/training.ts';
 import { clubOf, mySquad } from '../../career/clubs.ts';
+import { summitOf } from '../../career/summit.ts';
 import { callNames, firstName } from '../../career/people.ts';
 import { ROUND_NAMES } from '../../career/content/tournaments.ts';
 import { Changes, Meter, Page, RatingCard, Top, useMe } from './parts.tsx';
+import { RatingLine } from './tabs.tsx';
 import { SKILL_LABELS } from '../../content/skills.ts';
 import { STYLE_TEXT } from '../../data/shots.ts';
 import { notesOn } from '../../team/scouting.ts';
-import { chemistryWords, legsWords, noteWords, nth, pairNames, rated, setsText, short, whenWords } from './words.ts';
+import { SEASON_WORDS, chemistryWords, legsWords, noteWords, nth, pairNames, rated, setsText, short, whenWords } from './words.ts';
 
 export function Read({ page }: { page: Sheet }) {
   const c = career.value!;
@@ -35,6 +37,8 @@ export function Read({ page }: { page: Sheet }) {
     case 'talk':
       if (page.next) return <Welcome c={c} line={page.line} next={page.next} />;
       return <Page top={top(page.title)} base={go('Go on')}><div class="told"><p class="line">{page.line}</p></div></Page>;
+    case 'top':
+      return <AtTheTop c={c} />;
     case 'special':
       return (
         <Page top={top('Friday night')} base={go('Go on')}>
@@ -58,6 +62,30 @@ function Welcome({ c, line, next }: { c: Career; line: string; next: string }) {
     <Page open top={<Top title="You are in" sub={clubOf(c).squad.name} />} base={<button type="button" class="play" onClick={turnPage}>To the first week</button>}>
       <div class="hole" />
       <div class="over-court"><p class="line">{line}</p><p class="line">{next}</p></div>
+    </Page>
+  );
+}
+
+/** Level 1. The career goes on after this, so it looks back and not ahead. */
+function AtTheTop({ c }: { c: Career }) {
+  useMe(c, 1);
+  const { won, lost, cups, promotions, lines } = summitOf(c);
+  const { year } = c.calendar;
+  return (
+    <Page open top={<Top title="Level 1" sub={`Year ${year}, ${SEASON_WORDS[c.calendar.season]}`} />} base={<button type="button" class="play" onClick={turnPage}>Go on</button>}>
+      <div class="hole stage" />
+      <div class="over-court">
+        <p class="verdict won"><strong>This is the top</strong></p>
+        <p class="line">There is no level after this one. You looked it up.</p>
+        <div class="figures3">
+          <div><strong>{won}–{lost}</strong><span>Won and lost</span></div>
+          <div><strong>{promotions}</strong><span>{promotions === 1 ? 'Promotion' : 'Promotions'}</span></div>
+          <div><strong>{cups}</strong><span>{cups === 1 ? 'Tournament' : 'Tournaments'} won</span></div>
+        </div>
+        <RatingLine c={c} />
+        {lines.map((x) => <p class="line" key={x}>{x}</p>)}
+        <p class="note">Nobody is going to stop you from playing on. There is a match next week, and somebody has to bring the balls.</p>
+      </div>
     </Page>
   );
 }

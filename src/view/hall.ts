@@ -5,6 +5,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { box, canvasTexture, glassRects, lines, meshRects, netPosts, netSheet, netTape, onWall, panes, seats, steel, wireTexture, type Wall } from './court.ts';
 import { figureMesh, type Figure } from './figure.ts';
 import { CALM_GLSL, flatten, glowTexture, shadowMaterial, shared, world } from './fx.ts';
+import { INDOORS, buildWeather, type Evening, type Weather } from './weather.ts';
 import type { P3 } from './space.ts';
 
 export interface Frame {
@@ -26,6 +27,9 @@ export interface Hall {
   /** Puts a player on court; the result takes them off again. */
   player(f: Figure): Entry;
   update(f: Frame): void;
+  /** The sky or the roof, and how wet it is. */
+  evening(e: Evening): void;
+  readonly weather: Pick<Weather, 'wind' | 'update'>;
   /** 2 is everything, 1 lighter, 0 lightest. */
   quality(level: number): void;
 }
@@ -84,6 +88,7 @@ export function buildHall(scene: THREE.Scene, renderer: THREE.WebGLRenderer): Ha
   });
   const turf = new THREE.Mesh(new THREE.PlaneGeometry(10, 20).rotateX(-Math.PI / 2), world(new THREE.MeshStandardMaterial({ map: turfMap, roughness: 0.95, envMapIntensity: 0.3 })));
   scene.add(turf);
+  const wet = turf.material;
   const line = new THREE.Mesh(lines(0.075), world(new THREE.MeshStandardMaterial({ color: '#ffffff', emissive: '#c9dcff', emissiveIntensity: 0.32, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -1 })));
   scene.add(line);
 
@@ -316,6 +321,7 @@ export function buildHall(scene: THREE.Scene, renderer: THREE.WebGLRenderer): Ha
   truss.layers.set(1);
   lamps.layers.set(1);
   scene.add(truss, lamps);
+  const weather = buildWeather(scene);
   // Neighbouring courts, glowing further off.
   for (const x of [-17, 17]) {
     const other = new THREE.Mesh(new THREE.PlaneGeometry(10, 20).rotateX(-Math.PI / 2), world(new THREE.MeshBasicMaterial({ color: '#10378f' })));
@@ -335,8 +341,20 @@ export function buildHall(scene: THREE.Scene, renderer: THREE.WebGLRenderer): Ha
   ballShadow.renderOrder = 4;
   scene.add(ballShadow);
 
+  const evening = (e: Evening): void => {
+    truss.visible = lamps.visible = e.indoor;
+    // A wet floor holds the light of the masts.
+    const shine = e.indoor ? 0 : Math.min(1, e.damp * 1.3);
+    wet.roughness = 0.95 - 0.55 * shine;
+    wet.envMapIntensity = 0.3 + 0.5 * shine;
+    weather.set(e);
+  };
+  evening(INDOORS);
+
   return {
     ball,
+    evening,
+    weather,
     player(f) {
       const parts: THREE.Mesh[] = [figureMesh(f, skinMat)];
       for (const s of shadows) {

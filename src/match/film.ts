@@ -65,6 +65,8 @@ export interface Pending {
 
 export interface Film {
   start: Body[];
+  /** Where it blows to, in m/s, seen from our side of the net: it turns around when the ends change. */
+  wind: { x: number; y: number };
   legs: Legs[];
   /** Hitting hand per seat. */
   left: boolean[];
@@ -85,6 +87,7 @@ const rng = new Rng();
 export function newFilm(r: Rally): Film {
   return {
     start: r.bodies.map(copyBody),
+    wind: { x: r.ctx.physics.windX, y: r.ctx.physics.windY },
     legs: r.ctx.seats.map((s) => ({ ...s.legs })),
     left: r.ctx.seats.map((s) => s.player.leftHanded),
     strokes: [],
