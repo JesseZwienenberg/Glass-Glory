@@ -18,10 +18,10 @@ export const Emblem = ({ s }: { s: Sign }) => <svg class="emblem" viewBox="0 0 2
 const whole = (text: string): string => text.replaceAll(' ', '\u00a0');
 const told = ({ label, was, now }: Feel): string => `${label} ${whole(now)}${was === now ? '' : `, ${whole(`was ${was}`)}`}.`;
 
-/** What it does and what it costs. With `me` also in numbers, for how I play now. */
-function Card({ s, c, numbers = false, under }: { s: Sign; c: Career; numbers?: boolean; under?: ComponentChildren }) {
+/** What it does and what it costs, also in numbers for how I play now. */
+function Card({ s, c, under }: { s: Sign; c: Career; under?: ComponentChildren }) {
   const { player } = meIn(c);
-  const feel = numbers ? signFeel(s, player) : null;
+  const feel = signFeel(s, player);
   const fit = fitOf(s, player);
   return (
     <>
@@ -50,7 +50,7 @@ export function Choose({ c, offer }: { c: Career; offer: SignOffer }) {
       <div class="signs">
         {offer.signs.map((s) => (
           <button type="button" key={s.id} aria-pressed={id === s.id} onClick={() => setId(s.id)}>
-            <Card s={s} c={c} numbers under={<i class="quote">{s.about}</i>} />
+            <Card s={s} c={c} under={<i class="quote">{s.about}</i>} />
           </button>
         ))}
       </div>
@@ -78,7 +78,7 @@ function Mine({ c, close }: { c: Career; close: () => void }) {
     )}>
       <div class="signs">
         {mine.map((s) => (
-          <button type="button" key={s.id} aria-pressed={isOnCourt(c, s.id)} onClick={() => tap(s)}><Card s={s} c={c} numbers /></button>
+          <button type="button" key={s.id} aria-pressed={isOnCourt(c, s.id)} onClick={() => tap(s)}><Card s={s} c={c} /></button>
         ))}
       </div>
     </Slip>

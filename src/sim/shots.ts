@@ -255,9 +255,9 @@ export function gauge(p: SimPlayer, c: Contact): Contact {
   const z = c.z;
   // Overheads get harder with every step back from the net.
   if (c.kind === Kind.Overhead || c.kind === Kind.High) m *= 1 + 0.5 * Math.max(0, 2.35 - z) + 0.07 * Math.max(0, Math.abs(c.y) - 4);
-  else if (z < 0.55) m *= 1 + 1.3 * (0.55 - z) * (own ? own.low : 1);
+  else if (z < 0.55) m *= 1 + 1.3 * (0.55 - z);
   else if (z > 1.55) m *= 1 + 0.3 * (z - 1.55);
-  m *= 1 + 0.6 * c.halfVolley * (own ? own.low : 1);
+  m *= 1 + 0.6 * c.halfVolley;
   const back = HALF_LENGTH - Math.abs(c.y);
   if (back < 0.7) c.room = 1 + 2.6 * (0.7 - back);
   const side = HALF_WIDTH - Math.abs(c.x);

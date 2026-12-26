@@ -87,9 +87,7 @@ export type BallMoment =
   /** What a lack of time adds. */
   | 'hurried'
   /** A volley with all the time in the world. */
-  | 'easy'
-  /** What a ball at the feet adds. */
-  | 'low';
+  | 'easy';
 
 /**
  * A signature: something that is typical of one player, with an upside and a price. All of it is

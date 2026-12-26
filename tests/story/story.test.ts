@@ -368,8 +368,10 @@ describe('The Mirror', () => {
     const mine: Career = { ...at5, signatures: { owned: ['corner', 'arm'], equipped: ['corner'], toChoose: [] } };
     const on = followStory(signed({ ...mine, story: { ...mine.story, facts: { ...mine.story.facts, mirror: 2 } } }));
     expect(meIn(on).player.signatures).toHaveLength(1);
-    expect(showdownOf(on)!.opponents[0].signatures).toEqual(meIn(on).player.signatures);
-    expect(showdownOf(on)!.opponents[1].signatures).toBeUndefined();
+    const { setup } = showdownMatch(planShowdown(on, { partner: showdownOf(on)!.partners[0]!.player.id, side: 'left', tactic: 'balanced' }));
+    const [mirror, second] = setup.pairs[1].players;
+    expect(mirror.signatures).toEqual(meIn(on).player.signatures);
+    expect(second.signatures).toBeUndefined();
   });
 
   test('is as good as you are, and it is one match that counts', () => {

@@ -166,7 +166,9 @@ describe('on court', () => {
     expect(legs('arm').stretch).toBeGreaterThan(legs(null).stretch + 0.05);
     expect(legs('nose').retreat).toBeGreaterThan(legs(null).retreat);
     expect(legs('diesel').topSpeed).toBeLessThan(legs(null).topSpeed);
-    expect(legs('diesel', 0.9).topSpeed).toBeGreaterThan(legs(null, 0.9).topSpeed);
+    const kept = (id: string | null) => legs(id, 0.9).topSpeed / legs(id).topSpeed;
+    expect(kept('diesel')).toBeGreaterThan(kept(null));
+    expect(seat(having(sign('diesel')), 0.9).strain).toBeLessThan(seat(me, 0.9).strain);
   });
 
   test('nerves, the length of a rally and the last side change the hand', () => {

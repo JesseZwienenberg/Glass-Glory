@@ -5,6 +5,7 @@ import { playSpecial } from '../../app/career.ts';
 import { meIn, mySquad, strongest } from '../../career/clubs.ts';
 import { forecastOf } from '../../career/conditions.ts';
 import { firstName } from '../../career/people.ts';
+import { signsOnCourt } from '../../career/signatures.ts';
 import { ME, type Career, type Side } from '../../career/types.ts';
 import { showdownOf } from '../../story/mirror.ts';
 import { chemistryOf } from '../../team/squad.ts';
@@ -30,7 +31,7 @@ export function Special({ c }: { c: Career }) {
     <Page top={<Top title="Friday night" sub={whenWords(c)} back={back} help="special" />}
       base={<button type="button" class="play" disabled={!partner} onClick={() => playSpecial({ partner: partner!, side, tactic: plan.tactic, ...(plan.tactic === 'targetOne' ? { target: plan.target ?? 0 } : {}) })}>{running ? 'Go on with the match' : partner ? 'Walk on court' : 'Choose your partner'}</button>}>
       <div class="versus them"><p><SideMark side="left" /><strong>{mirror.name}</strong><b>{rated(mirror.rating)}</b></p><p><SideMark side="right" /><strong>{second.name}</strong><b>{rated(second.rating)}</b></p></div>
-      <p class="line">{mirror.name} plays the way you do, with your racket and your signatures. {forecast.title}.</p>
+      <p class="line">{mirror.name} plays the way you do, with your racket{signsOnCourt(c).length > 0 && ' and your signatures'}. {forecast.title}.</p>
       <h2>Who comes along?</h2>
       <ul class="people">
         {strongest(squad, 9).filter((m) => m.player.id !== ME).map((m) => {

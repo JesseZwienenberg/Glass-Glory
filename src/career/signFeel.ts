@@ -135,7 +135,7 @@ const LINES: Readonly<Record<string, readonly [Line, Line]>> = {
   first: [lands('As third stroke a drive', 'ground', DRIVE, { shots: 2 }), lands('After ten strokes it', 'ground', DRIVE, { shots: 10 })],
   arm: [['You reach', (p) => metres(seatFor(p).legs.stretch)], lands('A drive in a hurry', 'ground', { ...DRIVE, slack: 0.15 })],
   start: [['You leave after', (p) => ms(seatFor(p).legs.reaction)], ['Wrong-footed, after', (p) => ms(seatFor(p).legs.reaction * (1 + 0.35 * (seatFor(p).flair?.guess ?? 1)))]],
-  diesel: [lands('After a long evening a drive', 'ground', DRIVE, { fatigue: 0.7 }), ['Ten metres with fresh legs', (p) => seconds(run(p, 10))]],
+  diesel: [lands('After a long evening a drive', 'ground', DRIVE, { fatigue: 0.7 }), ['Ten metres', (p) => seconds(run(p, 10))]],
   vanish: [['A drop from up to', (p) => metres(Math.max(6, seatFor(p).flair?.dropFrom ?? 0))], seen('a drive', 'ground')],
   low: [goes('A chiquita', 'chiquita', { ...DRIVE, y: -8 }), lands('A drive', 'ground', DRIVE)],
   con: [['To the side you use least they leave after', (p) => ms(lean(p, 2))], ['To your favourite side, after', (p) => ms(lean(p, 0))]],

@@ -5,7 +5,7 @@ import type { Attribute, Shot, Signature, Twist } from '../sim/types.ts';
 export const WAYS = ['back', 'net', 'above', 'power', 'legs', 'touch', 'head', 'team'] as const;
 export type Way = (typeof WAYS)[number];
 export const WAY_NAMES: Record<Way, string> = {
-  back: 'From the back', net: 'At the net', above: 'From above', power: 'Power', legs: 'Legs', touch: 'Touch', head: 'Head', team: 'Together',
+  back: 'From the back', net: 'At the net', above: 'From above', power: 'Power', legs: 'Legs', touch: 'Touch', head: 'Head', team: 'Around you',
 };
 
 export interface Sign {
@@ -180,8 +180,8 @@ export const SIGNS: readonly Sign[] = [
   },
   {
     id: 'diesel', name: 'Diesel', way: 'legs',
-    gain: 'Being tired costs you much less, in your legs and in your hand.',
-    price: 'With fresh legs you are a little slower than you could be.',
+    gain: 'Tired legs hardly get into your hand, and you lose less speed.',
+    price: 'You run a little slower than you could.',
     about: 'Slow to start. Nobody has ever seen it stop.',
     icon: 'M4 21V5h9v16M3 21h11M6 8h5v4H6zM13 11h3v6a2 2 0 0 0 4 0V8l-3-3',
     leansOn: 'stamina',

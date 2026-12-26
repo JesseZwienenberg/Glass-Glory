@@ -47,7 +47,7 @@ const ones = (): Float64Array => new Float64Array(SHOTS.length).fill(1);
 const plain = (): Flair => ({
   spread: ones(), pace: ones(), spin: ones(), read: ones(), recovery: ones(), dip: new Float64Array(SHOTS.length),
   loft: 1, dropFrom: 0,
-  ball: { beforeGlass: 1, offGlass: 1, twoWalls: 1, fast: 1, hurried: 1, easy: 1, low: 1 },
+  ball: { beforeGlass: 1, offGlass: 1, twoWalls: 1, fast: 1, hurried: 1, easy: 1 },
   net: { pace: 1, spread: 1 },
   legs: { reaction: 1, speed: 1, reach: 0, retreat: 1, tired: 1 },
   guess: 1, early: 1, late: 1, quiet: 1, big: 1, same: 1, other: 1, habits: 1, voice: 0, bond: 0, step: 0, noise: 1, blur: 1, scout: 0, path: false,
