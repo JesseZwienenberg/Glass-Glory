@@ -3,7 +3,7 @@ import { Kind, OVERHEAD_FROM, type Contact, type ContactKind } from '../sim/cont
 import { SERVICE_LINE, facing, teamOf } from '../sim/court.ts';
 import { lineAfter, lineDepth, spotX } from '../sim/formation.ts';
 import type { Choice, Rally } from '../sim/rally.ts';
-import { POWER_OF, SERVE_TARGETS, SHOT_SPECS, USUAL_SLICE, flightTime, legalShots, riskAt, strokeOf } from '../sim/shots.ts';
+import { POWER_OF, SERVE_TARGETS, SHOT_SPECS, SPINS, clampSpin, flightTime, legalShots, riskAt, strokeOf } from '../sim/shots.ts';
 import type { Shot } from '../sim/types.ts';
 
 export interface Blocked {
@@ -109,22 +109,20 @@ export function withSpot(r: Rally, ch: Choice): Choice {
 export const powerOf = (c: Choice): number => c.power ?? POWER_OF[c.risk];
 export const withPower = (c: Choice, power: number): Choice => ({ ...c, risk: riskAt(power), power });
 
-/** How much slice a volley gets, from 0 (flat) to 1. Other shots have their own spin. */
-export const sliceOf = (c: Choice): number => c.slice ?? USUAL_SLICE;
-/** The slice that goes with a shot: a choice for anything but a volley has none. */
-export const sliceFor = (shot: Shot, slice: number): Partial<Choice> => (shot === 'volley' ? { slice } : { slice: undefined });
+/** How much spin, on the dial of this shot. A choice from before there was one has the usual spin. */
+export const spinOf = (c: Choice): number => c.spin ?? SPINS[c.shot].usual;
+export const withSpin = (c: Choice, spin: number): Choice => ({ ...c, spin: clampSpin(c.shot, spin) });
 
 /**
- * A choice from a match before volleys had slice, in the words of now: a block was a volley at half
- * power and a drop out of the air one with hardly any. Only for showing it as an option to play. What
- * has been played stays as it was, and still ends the same way.
+ * A choice from a match before there was a dial for spin, in the words of now: a block was a volley at
+ * half power and a drop out of the air one with hardly any. Only for showing it as an option to play.
+ * What has been played stays as it was, and still ends the same way.
  */
 export function asPlayedNow(c: Choice): Choice {
-  if (c.contact !== Kind.Volley || c.slice !== undefined) return c;
-  if (c.shot === 'volley') return { ...withPower(c, powerOf(c)), slice: USUAL_SLICE };
-  if (c.shot === 'block') return { ...withPower(c, -0.5 + 0.25 * powerOf(c)), shot: 'volley', slice: USUAL_SLICE };
-  if (c.shot === 'drop') return { ...withPower(c, -1 + 0.25 * Math.max(0, powerOf(c))), shot: 'volley', slice: 0.4 };
-  return c;
+  if (c.spin !== undefined) return c;
+  if (c.contact === Kind.Volley && c.shot === 'block') return withSpin({ ...withPower(c, -0.5 + 0.25 * powerOf(c)), shot: 'volley' }, SPINS.volley.usual);
+  if (c.contact === Kind.Volley && c.shot === 'drop') return withSpin({ ...withPower(c, -1 + 0.25 * Math.max(0, powerOf(c))), shot: 'volley' }, 0.4);
+  return withSpin(withPower(c, powerOf(c)), spinOf(c));
 }
 
 /** What the screen starts with: the comfortable ball, the plain shot, through the middle. */
@@ -134,7 +132,7 @@ export function plainChoice(r: Rally): Choice {
   const contact = best!.kind;
   const shot = legalShots(best!, r.isReturn)[0]!.name;
   const [tx, ty] = plainTarget(r, contact, shot);
-  return withSpot(r, { contact, shot, risk: 'normal', ...(shot === 'volley' ? { slice: USUAL_SLICE } : {}), tx, ty, px: NaN, py: NaN });
+  return withSpot(r, { contact, shot, risk: 'normal', power: 0, spin: SPINS[shot].usual, tx, ty, px: NaN, py: NaN });
 }
 
 /** Keeps a target inside what a shot can sensibly aim for. */

@@ -11,7 +11,7 @@ import { RISKS } from './types.ts';
 
 /** An idea, aimed at a place on the court. */
 export const aimed = (i: Idea, contact: ContactKind, tx: number, ty: number): Choice => ({
-  contact, shot: i.shot, risk: i.risk, ...(i.slice === undefined ? {} : { power: i.power, slice: i.slice }), tx, ty, px: NaN, py: NaN,
+  contact, shot: i.shot, risk: i.risk, power: i.power, spin: i.spin, tx, ty, px: NaN, py: NaN,
 });
 
 /** Every shot, target and way to hit it that makes sense for the ball in front of the hitter. */

@@ -1,0 +1,26 @@
+{
+  "setup": {"seed": 12, "pairs": [{"players": [{"id": "old12-0", "name": "old12-0", "rating": 2, "attributes": {"speed": 80.5, "anticipation": 75.4, "stamina": 79.3, "composure": 72.3, "net": 72.4, "lob": 67.9, "glass": 53.8, "ground": 93.7, "overhead": 72.1, "smash": 78.3, "serve": 81.5, "touch": 61.2}, "style": "exTennis", "side": "right", "leftHanded": false, "backhandGap": 0.29}, {"id": "old12-1", "name": "old12-1", "rating": 2.1, "attributes": {"speed": 74.9, "anticipation": 76.5, "stamina": 71.8, "composure": 77.5, "net": 67.1, "lob": 65.1, "glass": 45.5, "ground": 88.6, "overhead": 80, "smash": 75.8, "serve": 90.5, "touch": 69}, "style": "exTennis", "side": "right", "leftHanded": false, "backhandGap": 0.22}], "chemistry": 0.5, "tactic": "balanced"}, {"players": [{"id": "old12-2", "name": "old12-2", "rating": 2.2, "attributes": {"speed": 51.8, "anticipation": 60.3, "stamina": 61.3, "composure": 68.5, "net": 58.8, "lob": 78.2, "glass": 67.8, "ground": 53.5, "overhead": 62.2, "smash": 40.4, "serve": 66.6, "touch": 69}, "style": "lobber", "side": "left", "leftHanded": false, "backhandGap": 0.23}, {"id": "old12-3", "name": "old12-3", "rating": 2.3, "attributes": {"speed": 54.5, "anticipation": 59.6, "stamina": 70.1, "composure": 72.2, "net": 53.6, "lob": 69.8, "glass": 80.6, "ground": 59.3, "overhead": 52.4, "smash": 44.6, "serve": 64.1, "touch": 57.9}, "style": "wall", "side": "right", "leftHanded": false, "backhandGap": 0.27}], "chemistry": 0.5, "tactic": "balanced"}], "me": 0},
+  "me": 0,
+  "hits": [[0, 0], [0, 3], [1.25, 1], [2.2, 3], [3.583333333, 1], [5.0, 3], [5.55, 0], [6.933333333, 3], [9.85, 0], [13.333333333, 3], [14.316666667, 1], [15.6, 3], [16.383333333, 1]],
+  "key": {
+    "number": 49,
+    "before": {"score": {"sets": [], "games": [4, 4], "points": [1, 1], "mode": "game", "gameIndex": 8, "serveOrder": [0, 2, 1, 3], "winner": null, "played": 49}, "keyPoints": 4, "fatigue": [0.10281908896274485, 0.13467319286105944, 0.14530991063981918, 0.1157187079436667], "lobRate": [0.7266264851358399, 0.053622995395089856], "zones": [[0.018417584828526755, 0.019027562647791013, 0.010698751565859806, 0, 0, 0.003051904709550528], [0.05, 0.013089634678647535, 0.008740388773146208, -0.000829697842169725, -0.00933074604633933, 0.004788653612990091]], "known": [[0.860082710405972, 0.860082710405972], [0.8124636304061222, 0.8124636304061222]], "aims": [[0.42040271253415445, 0.1522535133929308, 0.4273437740729148, 0.4796981813774428, 0.14956651833166146, 0.37073530029089574], [0.8030875309269813, 0.09845623453650933, 0.09845623453650933, 0.29812740861014414, 0.28281936216352566, 0.41905322922633026]]},
+    "plan": {"number": 49, "key": true, "leverage": 0.09247595828265243, "why": "swing"},
+    "winner": 1,
+    "steps": [
+      {"hitter": 0, "choice": {"contact": 5, "shot": "serve", "risk": "normal", "tx": -0.75, "ty": 5.7, "px": -2.3465000000000003, "py": -4.279228861353184, "power": -0.25}},
+      {"hitter": 3, "choice": {"contact": 2, "shot": "return", "risk": "safe", "tx": 0, "ty": -7, "px": null, "py": null}},
+      {"hitter": 1, "choice": {"contact": 1, "shot": "block", "risk": "bold", "tx": -3.2, "ty": 7, "px": null, "py": null}},
+      {"hitter": 3, "choice": {"contact": 2, "shot": "drop", "risk": "safe", "tx": 0, "ty": -2.2, "px": null, "py": null}},
+      {"hitter": 1, "choice": {"contact": 1, "shot": "volley", "risk": "normal", "tx": 0, "ty": 7.8, "px": null, "py": null}, "wish": [1.51354456320405, -5.048722867388278]},
+      {"hitter": 3, "choice": {"contact": 1, "shot": "volley", "risk": "normal", "tx": 4.2, "ty": -4.6, "px": null, "py": null}},
+      {"hitter": 0, "choice": {"contact": 3, "shot": "lob", "risk": "bold", "tx": -2.8, "ty": 7.3, "px": -2.9000000000000004, "py": -4.279228861353184, "power": 0.75}},
+      {"hitter": 3, "choice": {"contact": 3, "shot": "lob", "risk": "safe", "tx": 0, "ty": -8.2, "px": null, "py": null}},
+      {"hitter": 0, "choice": {"contact": 3, "shot": "chiquita", "risk": "safe", "tx": -3, "ty": 3.4, "px": -2.954, "py": -4.279228861353184, "power": -0.7}},
+      {"hitter": 3, "choice": {"contact": 1, "shot": "volley", "risk": "normal", "tx": 4.2, "ty": -4.6, "px": null, "py": null}},
+      {"hitter": 1, "choice": {"contact": 3, "shot": "ground", "risk": "normal", "tx": 0, "ty": 7.3, "px": null, "py": null}},
+      {"hitter": 3, "choice": {"contact": 1, "shot": "drop", "risk": "bold", "tx": 3.8, "ty": -2.2, "px": null, "py": null}},
+      {"hitter": 1, "choice": {"contact": 3, "shot": "ground", "risk": "safe", "tx": 4, "ty": 5, "px": null, "py": null}}
+    ]
+  }
+}

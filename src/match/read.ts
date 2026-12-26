@@ -12,7 +12,7 @@ import { bodiesAfter, perfectFlight, surpriseOf } from '../sim/preview.ts';
 import { advance, readDelay, type Choice, type Rally } from '../sim/rally.ts';
 import { Rng } from '../sim/rng.ts';
 import { aimed } from '../sim/rollout.ts';
-import { USUAL_SLICE, allIdeasFor, flightTime, gauge, legalShots, solveLaunch, strokeOf } from '../sim/shots.ts';
+import { SPINS, allIdeasFor, flightTime, gauge, legalShots, solveLaunch, strokeOf } from '../sim/shots.ts';
 import { ATTRIBUTES, type Attribute } from '../sim/types.ts';
 import { mateSpot } from './options.ts';
 
@@ -280,7 +280,7 @@ export function coverage(r: Rally, ch: Choice, me: number, fields: readonly [Fie
   const c = take.contact;
   const them = seats[take.seat]!;
   const { name: shot } = legalShots(c, serve)[0]!;
-  const stroke = strokeOf(them.skills, { shot, risk: 'normal', slice: shot === 'volley' ? USUAL_SLICE : undefined });
+  const stroke = strokeOf(them.skills, { shot, risk: 'normal', spin: SPINS[shot].usual });
 
   // Everybody runs until they hit, and then has to read the ball.
   const bodies = bodiesAfter(r, ch);

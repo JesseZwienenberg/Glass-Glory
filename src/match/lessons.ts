@@ -11,10 +11,10 @@ import { WINDY, windOf } from './wind.ts';
 import { blurFor, dangerOf, lightOf, newField, newLight, takenBy, theirReach, traitsOf } from './read.ts';
 
 /** The part of the screen a lesson points at. */
-export type Spot = 'shots' | 'when' | 'follow' | 'power' | 'slice' | 'views' | 'coach';
+export type Spot = 'shots' | 'when' | 'follow' | 'power' | 'spin' | 'views' | 'coach';
 
 /** What a guided match leaves out until the lesson with that name. */
-export type Extra = 'follow' | 'danger' | 'glass' | 'power' | 'slice' | 'open' | 'run' | 'them' | 'angle' | 'coach';
+export type Extra = 'follow' | 'danger' | 'glass' | 'power' | 'spin' | 'open' | 'run' | 'them' | 'angle' | 'coach';
 
 export interface Lesson {
   /** Remembered in the settings, so never rename one. */
@@ -118,9 +118,9 @@ export const LESSONS: readonly Lesson[] = [
     tried: 'You see it in the ring. In the middle is your usual swing.',
   },
   {
-    id: 'slice', title: 'Slice', at: 'slice', fits: (x) => x.choice.shot === 'volley',
-    text: 'It keeps your volley low off their glass, but costs control. Most of all against a fast ball.',
-    tried: 'See the line after the bounce, and the ring. The small mark is your usual slice.',
+    id: 'spin', title: 'Spin', at: 'spin', fits: playing,
+    text: 'Slice stays low, topspin jumps. More spin is harder to return, and harder to control.',
+    tried: 'See the line after the bounce, and the ring. The small mark is your usual spin.',
   },
   {
     id: 'lob', title: 'Both at the net', at: 'shots', fits: (x) => playing(x) && canPlay(x, 'lob') && theyHoldTheNet(x),

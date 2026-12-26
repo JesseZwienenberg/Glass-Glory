@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { Kind } from '../sim/contact.ts';
 import { teamOf } from '../sim/court.ts';
-import { SHOT_SPECS, USUAL_SLICE } from '../sim/shots.ts';
-import { POWER_TEXT, SHOT_TEXT, SLICE_FAST, SLICE_TEXT } from '../data/shots.ts';
-import { FAST } from '../match/explain.ts';
-import { describeContact, powerOf, sliceOf } from '../match/options.ts';
+import { SHOT_SPECS, SPINS } from '../sim/shots.ts';
+import { POWER_TEXT, SHOT_TEXT } from '../data/shots.ts';
+import { spinName, spinSays } from '../match/explain.ts';
+import type { Rise } from '../match/film.ts';
+import { describeContact, powerOf } from '../match/options.ts';
 import type { Decision, Hint, Play } from '../app/play.ts';
 import { change } from '../app/settings.ts';
 import { endRetry, goHome, host, play, retry, settingsOpen, theDirector } from '../app/state.ts';
@@ -214,46 +215,54 @@ function Panel({ p, d }: { p: Play; d: Decision }) {
   );
 }
 
-/** How to hit it: the power, and for a volley the slice as well. One line says what the last one I touched does. */
+/** What a ball does after the bounce, in a few words. */
+const RISES: Record<Rise['at'], (z: string) => string> = {
+  glass: (z) => `${z} m off the glass`, bounce: (z) => `bounces ${z} m`, over: () => 'over the fence', back: () => 'back to your side',
+};
+
+/** How to hit it: the power and the spin. One line says what the last one I touched does. */
 function Dials({ p, d }: { p: Play; d: Decision }) {
   const { choice, up } = d;
-  const slicing = choice.shot === 'volley' && p.shows('slice');
-  const [last, touch] = useState<'power' | 'slice'>('power');
+  const [last, touch] = useState<'power' | 'spin'>('power');
   const lob = SHOT_SPECS[choice.shot].apex > 0;
   const power = POWER_TEXT.filter((t) => powerOf(choice) >= t.from).at(-1)!;
-  const slice = SLICE_TEXT.filter((t) => sliceOf(choice) >= t.from).at(-1)!;
   const incoming = d.ways.find((w) => w.kind === choice.contact)!.contact.speed;
-  const say = slicing && last === 'slice' ? (sliceOf(choice) > USUAL_SLICE + 0.1 && incoming > FAST ? SLICE_FAST : slice.text) : lob ? power.lob : power.drive;
+  const { kind, usual } = SPINS[choice.shot];
+  const says = { power: lob ? power.lob : power.drive, spin: spinSays(choice, incoming) };
   return (
     <div class="dials">
       <Dial
-        name="Power" value={p.power.value} from={-1} usual={0} says={say}
+        id="power" name="Power" value={p.power.value} usual={0} both says={says.power}
         amount={lob ? `${d.height.toFixed(1)} m high` : `${Math.round(d.speed * 3.6)} km/h`}
         set={(v) => { touch('power'); p.setPower(v); }}
       />
-      {slicing && (
+      {p.shows('spin') && (
         <Dial
-          name="Slice" value={p.slice.value} from={0} usual={USUAL_SLICE} says={say}
-          amount={`${up.z.toFixed(1)} m ${up.at === 'glass' ? 'off the glass' : 'bounce'}`}
-          set={(v) => { touch('slice'); p.setSlice(v); }}
+          id="spin" name={spinName(choice)} value={p.spin.value} usual={usual} both={kind === 'both'} says={says.spin}
+          amount={RISES[up.at](up.z.toFixed(1))}
+          set={(v) => { touch('spin'); p.setSpin(v); }}
         />
       )}
-      <span class="effect">{say}</span>
+      <span class="effect">{says[last]}</span>
     </div>
   );
 }
 
-/** A slider from `from` to 1, with a small mark at what is usual. */
-function Dial({ name, value, from, usual, amount, says, set }: { name: 'Power' | 'Slice'; value: number; from: number; usual: number; amount: string; says: string; set: (v: number) => void }) {
-  const at = (v: number): number => (v - from) / (1 - from);
+/** A slider to 1, from 0 or for `both` from -1, with a small mark at what is usual. */
+function Dial({ id, name, value, both, usual, amount, says, set }: { id: 'power' | 'spin'; name: string; value: number; both: boolean; usual: number; amount: string; says: string; set: (v: number) => void }) {
+  const at = (v: number): number => (both ? (v + 1) / 2 : v);
+  // Spin to both sides fills up from the middle: left of it is slice, right of it topspin.
+  const middle = id === 'spin' && both ? 0.5 : 0;
   return (
-    <label class={`dial ${name.toLowerCase()}`}>
+    <label class={`dial ${id} ${middle ? 'both' : ''}`}>
       <span class="amount"><b>{name}</b><output>{amount}</output></span>
-      <input
-        type="range" min={from * 100} max={100} step={5} value={Math.round(value * 100)} aria-valuetext={`${amount}. ${says}`}
-        style={{ '--at': `${at(value) * 100}%`, '--usual': at(usual) }}
-        onInput={(e) => set(Number(e.currentTarget.value) / 100)}
-      />
+      <span class="track" style={{ '--lo': Math.min(middle, at(value)), '--hi': Math.max(middle, at(value)), '--usual': at(usual) }}>
+        <i />
+        <input
+          type="range" min={both ? -100 : 0} max={100} step={5} value={Math.round(value * 100)} aria-label={id === 'power' ? 'Power' : 'Spin'} aria-valuetext={`${name}, ${amount}. ${says}`}
+          onInput={(e) => set(Number(e.currentTarget.value) / 100)}
+        />
+      </span>
     </label>
   );
 }

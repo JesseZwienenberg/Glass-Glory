@@ -11,7 +11,7 @@ import { NORMAL_CONDITIONS, End, Flight, physicsOf, simulate, type Conditions, t
 import { mindOf } from '../sim/players.ts';
 import { doubtOf, readiness } from '../sim/rally.ts';
 import { Rng } from '../sim/rng.ts';
-import { AIM_SIGMA, SHOT_SPECS, USUAL_SLICE, flightTime, gauge, paceOf, perturb, solveLaunch, spreadFactor, spreadOf, strokeOf, type Stroke } from '../sim/shots.ts';
+import { AIM_SIGMA, SHOT_SPECS, SPINS, flightTime, gauge, paceOf, perturb, solveLaunch, spreadFactor, spreadOf, strokeOf, type Stroke } from '../sim/shots.ts';
 import { rhythmOf, signaturesOn } from '../sim/signature.ts';
 import type { Shot, SimPlayer } from '../sim/types.ts';
 
@@ -51,7 +51,7 @@ const ballFor = (s: Seat, b: Ball): Contact => gauge(s.player, Object.assign(new
 /** The usual way to hit a shot, or a volley with only half the power. */
 type Hit = Shot | 'soft volley';
 const hit = (s: Seat, shot: Hit): Stroke =>
-  strokeOf(s.skills, shot === 'soft volley' ? { shot: 'volley', risk: 'safe', slice: USUAL_SLICE } : { shot, risk: 'normal', slice: shot === 'volley' ? USUAL_SLICE : undefined });
+  strokeOf(s.skills, shot === 'soft volley' ? { shot: 'volley', risk: 'safe', spin: SPINS.volley.usual } : { shot, risk: 'normal', spin: SPINS[shot].usual });
 
 /** Metres across in which nineteen of twenty balls land, ten metres away. */
 function within(p: SimPlayer, shot: Hit, ball: Ball, m: Moment = {}): number {
@@ -112,7 +112,7 @@ const cm = (v: number): string => `${Math.round(v)} cm`;
 const percent = (v: number): string => `${Math.round(v)}%`;
 
 type Line = [label: string, value: (p: SimPlayer) => string];
-const lands = (label: string, shot: Shot, ball: Ball, m?: Moment): Line => [`${label} lands within`, (p) => metres(within(p, shot, ball, m))];
+const lands = (label: string, shot: Hit, ball: Ball, m?: Moment): Line => [`${label} lands within`, (p) => metres(within(p, shot, ball, m))];
 const goes = (label: string, shot: Shot, ball: Ball): Line => [`${label} goes`, (p) => kmh(speed(p, shot, ball))];
 const seen = (label: string, shot: Shot): Line => [`They read ${label} in`, (p) => ms(read(p, shot))];
 const free = (label: string, shot: Shot): Line => [`Ready again after ${label}`, (p) => seconds(busy(p, shot))];

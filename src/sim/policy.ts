@@ -11,8 +11,7 @@ import {
   SERVE_TARGETS,
   SHOT_SPECS,
   POWER_OF,
-  SLICES,
-  USUAL_SLICE,
+  SPINS,
   flightTime,
   ideasFor,
   isLob,
@@ -63,6 +62,7 @@ export const FEATURES = [
   'time',
   'liftsThem',
   'middle',
+  'heavy',
 ] as const;
 export const FEATURE_COUNT = FEATURES.length;
 
@@ -189,6 +189,7 @@ function judge(ctx: PointContext, team: number, c: Contact, s: Stroke, kind: Con
   // A lob over somebody who holds the net takes the net away, whatever they do with the ball.
   F[16] = isLob(spec) ? p * ((Math.abs(foes[0].y) < 5 ? 0.5 : 0) + (Math.abs(foes[1].y) < 5 ? 0.5 : 0)) : 0;
   F[17] = p * Math.max(0, 1 - Math.abs(tx) * 0.7);
+  F[18] = q * s.heavy;
 
   let v = p * (shotWeights[spec.id]! + WEIGHTS.kind[kind]!);
   const w = WEIGHTS.features[spec.family]!;
@@ -269,9 +270,8 @@ function tacticBonus(ctx: PointContext, team: 0 | 1, idea: Idea, tx: number, con
 }
 
 const { safe: SAFE, normal: NORMAL, bold: BOLD } = RISK_SPECS;
-const SECOND_RISKS: readonly RiskSpec[] = [SAFE, BOLD];
-/** The most that comes to mind for a volley: three quarters of the way to full power is a swing, and that is for other balls. */
-const HARDEST_PUNCH = POWER_OF.bold;
+/** The hardest swing that comes to mind. Full power is for whoever wants to take the risk. */
+const HARDEST = POWER_OF.bold;
 
 /** Limits a player to some shots or to one risk. Used by the bots that test for dominant habits. */
 export interface Habit {
@@ -288,7 +288,7 @@ export function decide(r: Rally, out: Choice, habit: Habit | null = null): Choic
   out.px = NaN;
   out.py = NaN;
   out.power = undefined;
-  out.slice = undefined;
+  out.spin = undefined;
   rng.reseed(hash(r.seed, r.strokes, 2));
   if (r.contacts[Kind.Serve]!.ok) return decideServe(r, seat, team, out, habit?.risk);
 
@@ -300,7 +300,7 @@ export function decide(r: Rally, out: Choice, habit: Habit | null = null): Choic
   // shots with the most options.
   for (let i = 0; i < shotNoise.length; i++) shotNoise[i] = noise * 0.9 * rng.tri();
   topValue.fill(-9);
-  const base = habit?.risk ?? NORMAL;
+  const only = habit?.risk && POWER_OF[habit.risk.name];
   // For somebody in a groove the side matters as well.
   const groove = seat.flair !== null && seat.flair.same !== seat.flair.other;
 
@@ -320,11 +320,9 @@ export function decide(r: Rally, out: Choice, habit: Habit | null = null): Choic
       const lob = isLob(spec);
       for (let n = 0; n < ideas.length; n++) {
         const idea = ideas[n]!;
-        const punch = idea.slice !== undefined;
         // Whoever knows only one way to hit has one kind of volley.
-        if (punch && habit?.risk && n > 0) break;
-        if (punch) strokeOf(seat.skills, habit?.risk ? { ...idea, power: POWER_OF[base.name] } : idea, stroke);
-        else plainStroke(seat.skills, spec, base, stroke);
+        if (only !== undefined && n > 0) break;
+        strokeOf(seat.skills, only === undefined ? idea : { ...idea, power: only }, stroke);
         const strain = strainOf(r, seat, 0);
         const taste = seat.taste[idea.as.id]! + shotNoise[idea.as.id]! + moment;
         const { targets } = idea;
@@ -370,75 +368,61 @@ export function decide(r: Rally, out: Choice, habit: Habit | null = null): Choic
   const first = topIdea[0]!;
   out.contact = topKind[0]! as ContactKind;
   out.shot = first.shot;
-  out.risk = first.slice === undefined ? base.name : first.risk;
-  out.power = first.power;
-  out.slice = first.slice;
+  out.power = only ?? first.power;
+  out.risk = riskAt(out.power!);
+  out.spin = first.spin;
   out.tx = topX[0]!;
   out.ty = topY[0]!;
-  if (habit?.risk) {
-    if (first.slice !== undefined) {
-      out.risk = base.name;
-      out.power = POWER_OF[base.name];
-    }
-    return out;
-  }
-  // The best few thoughts once more, harder and softer, and a volley also flatter and with more slice.
+  if (only !== undefined) return out;
+  // The best few thoughts once more: harder and softer, and then with less and more spin.
   for (let i = 0; i < TOP && topValue[i]! > -9; i++) {
     const k = topKind[i]! as ContactKind;
     const c = r.contacts[k]!;
     foresee(r, team, c.t);
-    const idea = topIdea[i]!;
+    const { shot, power: from, spin: usual } = topIdea[i]!;
     const tx = topX[i]!;
     const ty = topY[i]!;
     const strain = strainOf(r, seat, tx);
-    const again = (extra: number): number => {
+    const swing = again;
+    swing.shot = shot;
+    const weigh = (power: number, spin: number): number => {
+      swing.power = power;
+      swing.spin = spin;
+      strokeOf(seat.skills, swing, stroke);
       weighArc(c, stroke, tx, ty, strain);
-      return judge(ctx, team, c, stroke, k, tx, ty) + topNoise[i]! + extra + noise * 0.35 * rng.tri();
+      const daring = power > from! ? mind.bold : power < from! ? -mind.bold * 0.5 : 0;
+      return judge(ctx, team, c, stroke, k, tx, ty) + topNoise[i]! + daring + noise * 0.35 * rng.tri();
     };
-    const keep = (v: number, power: number | undefined, slice: number | undefined, risk: RiskSpec['name']): void => {
-      best = v;
-      out.contact = k;
-      out.shot = idea.shot;
-      out.risk = risk;
-      out.power = power;
-      out.slice = slice;
-      out.tx = tx;
-      out.ty = ty;
-    };
-    if (idea.slice === undefined) {
-      for (const risk of SECOND_RISKS) {
-        plainStroke(seat.skills, idea.spec, risk, stroke);
-        const v = again(risk === BOLD ? mind.bold : -mind.bold * 0.5);
-        if (v > best) keep(v, undefined, undefined, risk.name);
-      }
-      continue;
-    }
-    // First how hard, and then how much slice.
     let own = topValue[i]!;
-    let power = idea.power!;
+    let power = from!;
+    let spin = usual!;
     for (const step of [-0.5, 0.5]) {
-      const p = idea.power! + step;
-      if (p < -1 || p > HARDEST_PUNCH) continue;
-      punch.power = p;
-      punch.slice = idea.slice;
-      strokeOf(seat.skills, punch, stroke);
-      const v = again(step > 0 ? mind.bold : -mind.bold * 0.5);
+      const p = from! + step;
+      if (p < -1 || p > HARDEST) continue;
+      const v = weigh(p, spin);
       if (v <= own) continue;
       own = v;
       power = p;
     }
-    if (own > best) keep(own, power, idea.slice, riskAt(power));
-    for (const slice of SLICES) {
-      punch.power = power;
-      punch.slice = slice;
-      strokeOf(seat.skills, punch, stroke);
-      const v = again(power > idea.power! ? mind.bold : power < idea.power! ? -mind.bold * 0.5 : 0);
-      if (v > best) keep(v, power, slice, riskAt(power));
+    for (const s of SPINS[shot].tries) {
+      const v = weigh(power, s);
+      if (v <= own) continue;
+      own = v;
+      spin = s;
     }
+    if (own <= best) continue;
+    best = own;
+    out.contact = k;
+    out.shot = shot;
+    out.risk = riskAt(power);
+    out.power = power;
+    out.spin = spin;
+    out.tx = tx;
+    out.ty = ty;
   }
   return out;
 }
-const punch: Swing = { shot: 'volley', risk: 'normal', power: 0, slice: 0 };
+const again: Swing = { shot: 'volley', risk: 'normal', power: 0, spin: 0 };
 
 /** The safest version of the first shot in the book. Only when a player sees no option at all. */
 function firstThought(r: Rally, out: Choice): Choice {
@@ -449,10 +433,8 @@ function firstThought(r: Rally, out: Choice): Choice {
   out.contact = k as ContactKind;
   out.shot = spec.name;
   out.risk = 'safe';
-  if (spec.name === 'volley') {
-    out.power = POWER_OF.safe;
-    out.slice = USUAL_SLICE;
-  }
+  out.power = POWER_OF.safe;
+  out.spin = SPINS[spec.name].usual;
   out.tx = spec.targets[2]![0] * facing(team);
   out.ty = spec.targets[2]![1] * facing(team);
   return out;

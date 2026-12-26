@@ -1,3 +1,4 @@
+import type { SpinDial } from '../sim/shots.ts';
 import type { Attribute, Shot, Style, Tactic } from '../sim/types.ts';
 
 /** Names and one-line purposes. The purpose says what a shot is for, never whether it is right. */
@@ -27,15 +28,31 @@ export const POWER_TEXT: readonly { from: number; drive: string; lob: string }[]
   { from: 0.7, drive: 'Full power: least time for them, least control for you.', lob: 'Very low: it has to be perfect to get past them.' },
 ];
 
-/** What the slice of a volley does, from none to all of it. */
-export const SLICE_TEXT: readonly { from: number; text: string }[] = [
-  { from: 0, text: 'Flat: most control, but it comes up off the glass.' },
-  { from: 0.1, text: 'Your usual slice.' },
-  { from: 0.45, text: 'Sliced: lower off the glass, less control.' },
-  { from: 0.8, text: 'All slice: it dies at the glass. Hard to control.' },
-];
-/** The same with a hard ball coming in. */
-export const SLICE_FAST = 'This ball comes in fast: slice costs a lot of control.';
+/** What less and more spin than usual does, for every kind of dial. Each fits on two short lines. */
+export const SPIN_TEXT: Record<SpinDial['kind'], { less: string; usual: string; more: string; all: string }> = {
+  slice: {
+    less: 'Little slice: safer, but it comes up off the glass.', usual: 'Your usual slice.',
+    more: 'More slice: lower off the glass, less control.', all: 'All your slice: it dies at the glass, if you keep it in.',
+  },
+  side: {
+    less: 'Little side spin: safer, and easier for them.', usual: 'Your usual side spin.',
+    more: 'More side spin: it breaks away, less control.', all: 'All your side spin: a mean ball, if you keep it in.',
+  },
+  topspin: {
+    less: 'Flatter: faster, and it jumps less.', usual: 'Your usual topspin.',
+    more: 'More topspin: it jumps higher, less control.', all: 'All your topspin: it jumps the highest, if you keep it in.',
+  },
+  // From usual towards flat and slice, and from usual towards more topspin.
+  both: {
+    less: 'Slice: lower and slower after the bounce.', usual: 'Your usual spin.',
+    more: 'More topspin: dips in and jumps up, less control.', all: 'All your topspin: hard to return, hard to control.',
+  },
+};
+/** Exceptions: no spin at all, and all of the slice on a dial that has both. */
+export const SPIN_FLAT = 'Flat: no tricks, and the most control.';
+export const SPIN_CUT = 'All your slice: stays low and slow, hard to control.';
+/** With a hard ball coming in, that is what counts. */
+export const SPIN_FAST = 'This ball comes in fast: more spin costs a lot of control.';
 
 /** What somebody with a lot or very little of this is known for. Fits under a name on court. */
 export const TRAIT_TEXT: Record<Attribute, { strong: string; weak: string }> = {

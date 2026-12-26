@@ -6,14 +6,15 @@ import { batch, signal } from '@preact/signals';
 import { Kind, type ContactKind } from '../sim/contact.ts';
 import { SERVICE_LINE, facing, teamOf } from '../sim/court.ts';
 import { previewShot } from '../sim/preview.ts';
+import { SPINS } from '../sim/shots.ts';
 import type { Choice } from '../sim/rally.ts';
 import { addPoint, cloneScore, currentServer, type Score } from '../sim/score.ts';
 import type { Shot } from '../sim/types.ts';
 import { shotLine } from '../content/help.ts';
 import { SHOT_TEXT, TRAIT_TEXT } from '../data/shots.ts';
-import { comesUp, trace, type Film } from '../match/film.ts';
+import { riseOf, trace, type Film, type Rise } from '../match/film.ts';
 import { coachLine, describe } from '../match/explain.ts';
-import { clampSpot, asPlayedNow, clampTarget, plainChoice, plainTarget, powerOf, sliceFor, sliceOf, usualSpot, waysOf, withPower, withSpot, type Way } from '../match/options.ts';
+import { clampSpot, asPlayedNow, clampTarget, plainChoice, plainTarget, powerOf, spinOf, usualSpot, waysOf, withPower, withSpin, withSpot, type Way } from '../match/options.ts';
 import { SHARP, blurFor, coverage, dangerOf, lightOf, newField, newLight, remark, takenBy, theirReach, traitsOf, type Take } from '../match/read.ts';
 import { ELSEWHERE, STANDS_OUT, lessonFor, type Extra, type Lesson as Teaching, type Spot } from '../match/lessons.ts';
 import { signsAtWork, type AtWork } from '../match/signs.ts';
@@ -35,8 +36,8 @@ export interface Decision {
   /** Speed at the racket in m/s, and for a lob the highest point in metres. */
   speed: number;
   height: number;
-  /** How high it still comes up after their glass, or after the bounce when it does not get that far. */
-  up: { at: 'glass' | 'bounce'; z: number };
+  /** What it does after the bounce, if it goes as planned. */
+  up: Rise;
   /** Are they waiting for a ball on that side? */
   foresee: 'expected' | 'surprise' | null;
   /** My signatures that matter for this ball. */
@@ -114,8 +115,8 @@ export class Play {
   readonly skipped = signal(0);
   /** How hard I hit, from -1 to 1. The slider stays where my thumb leaves it. */
   readonly power = signal(0);
-  /** How much slice a volley gets, from 0 to 1. */
-  readonly slice = signal(0);
+  /** How much spin, on the dial of the shot. */
+  readonly spin = signal(0);
   /** Shown once, at the start of my first point: this one is mine. */
   readonly lead = signal(false);
   readonly names: Names;
@@ -395,7 +396,7 @@ export class Play {
     const ways = waysOf(r);
     batch(() => {
       this.power.value = powerOf(choice);
-      this.slice.value = sliceOf(choice);
+      this.spin.value = spinOf(choice);
       this.decision.value = { ways, choice, chance: 0, speed: 0, height: 0, up: { at: 'bounce', z: 0 }, foresee: null, signs: [], advice: null };
       this.phase.value = 'shot';
       this.hint.value = lesson
@@ -455,7 +456,7 @@ export class Play {
     const side = Math.sign(choice.tx);
     const { freeze, incoming, contact } = this.arriving(choice.contact);
     // What they reach does not depend on where I aim, so dragging the target leaves it alone.
-    const asked = [s.save.keys.length, r.shots, choice.contact, choice.shot, powerOf(choice), choice.slice].join();
+    const asked = [s.save.keys.length, r.shots, choice.contact, choice.shot, powerOf(choice), choice.spin].join();
     if (!serve && asked !== this.asked) {
       theirReach(r, choice, foes);
       lightOf(foes[0], foes[1], blurFor(r.ctx.seats[s.me]!), dir, theirLight);
@@ -468,12 +469,12 @@ export class Play {
       box: serve ? { x0: Math.min(0, side * 5), x1: Math.max(0, side * 5), y0: 0, y1: SERVICE_LINE * dir } : { x0: -5, x1: 5, y0: 0, y1: 10 },
       focus: standing ? 'stand' : 'aim', ours: standing ? ourLight.field : null, foes: serve || !light ? null : theirLight.field,
       from: run ? start : AWAY, me: run ? me : AWAY, goal: run ? { x: choice.px, y: choice.py } : AWAY,
-      path, landed: p.time, onward: choice.shot === 'volley' && this.shows('slice'), incoming, come: [freeze, contact], beyond: this.seesGlass() ? (incoming?.dead ?? null) : null,
+      path, landed: p.time, onward: !serve && this.shows('spin'), incoming, come: [freeze, contact], beyond: this.seesGlass() ? (incoming?.dead ?? null) : null,
       contact: start,
       danger: danger ? take!.contact : null,
     });
     const { flight } = p;
-    this.decision.value = { ...d, choice, chance: p.chanceIn, speed: p.speed, height: Math.max(...flight.z.subarray(0, flight.n)), up: comesUp(flight), foresee: light ? remark(r, choice, take) : null, signs: signsAtWork(r, choice) };
+    this.decision.value = { ...d, choice, chance: p.chanceIn, speed: p.speed, height: Math.max(...flight.z.subarray(0, flight.n)), up: riseOf(flight), foresee: light ? remark(r, choice, take) : null, signs: signsAtWork(r, choice) };
     this.showTags(choice, p.chanceIn, Math.max(p.ellipse.short, p.ellipse.long) * 1.6, take, danger);
   }
   private asked = '';
@@ -540,7 +541,10 @@ export class Play {
     const r = this.session.rally!;
     const { choice } = this.decision.peek()!;
     const [tx, ty] = this.movedTarget ? clampTarget(r, shot, choice.tx, choice.ty) : plainTarget(r, contact, shot);
-    this.update({ contact, shot, ...sliceFor(shot, this.slice.peek()), tx, ty });
+    // Every shot has its own dial, so this one starts where that shot usually is.
+    const spin = shot === choice.shot ? spinOf(choice) : SPINS[shot].usual;
+    this.spin.value = spin;
+    this.update({ contact, shot, spin, tx, ty });
   }
 
   /** How hard: -1 is soft, 1 is everything I have. */
@@ -550,11 +554,11 @@ export class Play {
     this.update(withPower(this.decision.peek()!.choice, power));
   }
 
-  /** How much slice: 0 is flat, 1 is all of it. */
-  setSlice(slice: number): void {
-    this.tried('slice');
-    this.slice.value = slice;
-    this.update({ slice });
+  /** How much spin, on the dial of this shot. */
+  setSpin(spin: number): void {
+    this.tried('spin');
+    this.spin.value = spin;
+    this.update(withSpin(this.decision.peek()!.choice, spin));
   }
 
   /** After the serve: up to the net, or stay where I am. */

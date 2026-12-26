@@ -10,7 +10,7 @@ import { estimate, playOut } from '../sim/policy.ts';
 import { Rally, newChoice, type Choice } from '../sim/rally.ts';
 import { hash } from '../sim/rng.ts';
 import { LINES, listOptions, withLine } from '../sim/rollout.ts';
-import { plainChoice, powerOf, sliceOf } from './options.ts';
+import { plainChoice, powerOf, spinOf } from './options.ts';
 import { openOptions } from './read.ts';
 import { packChoice, rewind, unpackChoice, type PointLog } from './session.ts';
 
@@ -127,7 +127,7 @@ class Bench {
 }
 
 const same = (a: Choice, b: Choice): boolean =>
-  a.contact === b.contact && a.shot === b.shot && Math.abs(powerOf(a) - powerOf(b)) < 0.01 && Math.abs(sliceOf(a) - sliceOf(b)) < 0.01 && Math.hypot(a.tx - b.tx, a.ty - b.ty) < 0.05 &&
+  a.contact === b.contact && a.shot === b.shot && Math.abs(powerOf(a) - powerOf(b)) < 0.01 && Math.abs(spinOf(a) - spinOf(b)) < 0.01 && Math.hypot(a.tx - b.tx, a.ty - b.ty) < 0.05 &&
   (Object.is(a.px, b.px) || Math.hypot(a.px - b.px, a.py - b.py) < 0.05);
 
 /** Difference between two candidates over the runs from `from` on, with its standard error. */

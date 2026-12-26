@@ -1,13 +1,13 @@
 /** Says in one or two sentences why a choice was good or what it gave away. */
-import { SHOT_SPECS } from '../sim/shots.ts';
+import { SHOT_SPECS, SPINS } from '../sim/shots.ts';
 import { facing, partnerOf, teamOf } from '../sim/court.ts';
 import type { Choice, Rally } from '../sim/rally.ts';
 import type { Shot } from '../sim/types.ts';
 import type { PointContext } from '../sim/context.ts';
-import { SHOT_TEXT } from '../data/shots.ts';
+import { SHOT_TEXT, SPIN_CUT, SPIN_FAST, SPIN_FLAT, SPIN_TEXT } from '../data/shots.ts';
 import type { Judgement, Weighed } from './review.ts';
 import type { Names } from './story.ts';
-import { powerOf, sliceOf } from './options.ts';
+import { powerOf, spinOf } from './options.ts';
 import { foresee, traitsOf } from './read.ts';
 
 const pct = (v: number): string => `${Math.round(v * 100)}%`;
@@ -48,10 +48,39 @@ function force(c: Choice): string {
   const [less, more] = SHOT_SPECS[c.shot].apex > 0 ? ['high', 'low'] : TOUCH.includes(c.shot) ? ['soft', 'quick'] : ['soft', 'hard'];
   return `${Math.abs(p) > 0.75 ? 'very ' : ''}${p < 0 ? less : more} ${cut(c)}`;
 }
-/** The slice in a word, for a volley with clearly more or less of it than usual. */
+/** The spin in a word, when it is clearly more or less than usual. */
 function cut(c: Choice): string {
-  if (c.slice === undefined) return '';
-  return c.slice < 0.1 ? 'flat ' : c.slice < 0.45 ? '' : c.slice < 0.8 ? 'sliced ' : 'heavily sliced ';
+  if (c.spin === undefined) return '';
+  const { kind, usual } = SPINS[c.shot];
+  const { spin } = c;
+  const more = Math.abs(spin) - usual;
+  if (kind === 'both' && spin <= -0.2) return spin < -0.8 ? 'heavily sliced ' : 'sliced ';
+  if (Math.abs(spin) < 0.1 && usual >= 0.2) return 'flat ';
+  if (Math.abs(more) < 0.2) return '';
+  if (kind === 'slice') return more < 0 ? 'light ' : spin > 0.8 ? 'heavily sliced ' : 'sliced ';
+  if (kind === 'side') return more < 0 ? 'light ' : 'heavy ';
+  return more < 0 ? 'flatter ' : c.shot === 'kick' ? 'heavy ' : 'topspin ';
+}
+/** What the dial of spin is called for this choice. */
+export function spinName(c: Choice): 'Slice' | 'Side spin' | 'Topspin' | 'Flat' {
+  const { kind } = SPINS[c.shot];
+  if (kind === 'side') return 'Side spin';
+  if (kind !== 'both') return kind === 'slice' ? 'Slice' : 'Topspin';
+  const spin = spinOf(c);
+  return spin < -0.04 ? 'Slice' : spin > 0.04 ? 'Topspin' : 'Flat';
+}
+/** What this much spin does, in one line. `speed` is that of the incoming ball. */
+export function spinSays(c: Choice, speed: number): string {
+  const { kind, usual } = SPINS[c.shot];
+  const spin = spinOf(c);
+  const text = SPIN_TEXT[kind];
+  if (Math.abs(spin - usual) < 0.12) return Math.abs(spin) < 0.05 ? SPIN_FLAT : text.usual;
+  if (Math.abs(spin) > usual + 0.1 && speed > FAST) return SPIN_FAST;
+  if (kind === 'both') {
+    if (spin <= -0.85) return SPIN_CUT;
+    if (Math.abs(spin) < 0.1) return SPIN_FLAT;
+  }
+  return spin < usual ? text.less : spin >= 0.9 ? text.all : text.more;
 }
 /** The same in the middle of a sentence: "a low lob, deep on Ruben's side". */
 const inline = (c: Choice, team: number, n: Names): string => {
@@ -59,8 +88,8 @@ const inline = (c: Choice, team: number, n: Names): string => {
   return `a ${s[0]!.toLowerCase()}${s.slice(1)}`;
 };
 
-/** Speed of an incoming ball in m/s from which slice costs a lot. */
-export const FAST = 15;
+/** Speed of an incoming ball in m/s from which spin costs a lot. */
+const FAST = 15;
 
 /** Where I went to stand, as a line on the court. */
 const lineOf = (c: Choice): 'net' | 'middle' | 'back' => (Math.abs(c.py) < 4.6 ? 'net' : Math.abs(c.py) < 6.8 ? 'middle' : 'back');
@@ -82,12 +111,15 @@ export function explain(j: Judgement, n: Names, r: Rally): string {
   const better = `Better: ${inline(b.choice, team, n)}.`;
   const lob = SHOT_SPECS[a.choice.shot].apex > 0;
   const more = powerOf(b.choice) - powerOf(a.choice);
-  const slice = a.choice.shot === 'volley' ? sliceOf(b.choice) - sliceOf(a.choice) : 0;
-  if (sameShot && near && Math.abs(slice) >= 0.3 && Math.abs(slice) > Math.abs(more)) {
-    const verdict = `Right shot, too ${slice > 0 ? 'little' : 'much'} slice. `;
-    if (flaw?.kind === 'miss') return `${verdict}It misses ${pct(a.after.miss)} of the time, with ${slice > 0 ? 'more' : 'less'} only ${pct(b.after.miss)}.`;
-    if (slice > 0) return `${verdict}With more it stays lower, and lower still off the glass.`;
-    return `${verdict}${r.contacts[a.choice.contact]!.speed > FAST ? 'On a ball this fast that costs too much control' : 'Flatter gives them less time'}.`;
+  const [mySpin, itsSpin] = [spinOf(a.choice), spinOf(b.choice)];
+  if (sameShot && near && Math.abs(itsSpin - mySpin) >= 0.3 && Math.abs(itsSpin - mySpin) > Math.abs(more)) {
+    const turned = mySpin * itsSpin < 0;
+    const extra = Math.abs(itsSpin) > Math.abs(mySpin);
+    const name = spinName(extra || turned ? b.choice : a.choice).toLowerCase();
+    const verdict = turned ? `Right shot, better with ${name}. ` : `Right shot, too ${extra ? 'little' : 'much'} ${name}. `;
+    if (flaw?.kind === 'miss') return `${verdict}It misses ${pct(a.after.miss)} of the time, ${turned ? 'that way' : extra ? 'with more' : 'with less'} only ${pct(b.after.miss)}.`;
+    if (extra) return `${verdict}${name === 'slice' ? 'It stays lower that way, and lower still off the glass' : 'That makes it a lot harder to return'}.`;
+    return `${verdict}${r.contacts[a.choice.contact]!.speed > FAST ? 'On a ball this fast that costs too much control' : 'It does more for your control than it takes from the ball'}.`;
   }
   if (sameShot && near && Math.abs(more) < 0.2) {
     // Half a metre is a lot when somebody stands next to it.

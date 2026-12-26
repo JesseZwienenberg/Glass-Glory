@@ -29,8 +29,8 @@ export interface Choice {
   risk: Risk;
   /** How hard to swing, from -1 (soft) to 1 (full). Takes the place of `risk` when it is given. */
   power?: number | undefined;
-  /** For a volley: 0 is flat, 1 all the slice there is. Without it, it is a volley from before there was a choice. */
-  slice?: number | undefined;
+  /** How much spin, on the dial of this shot: see `SPINS`. Without it, it is a stroke from before there was a choice. */
+  spin?: number | undefined;
   tx: number;
   ty: number;
   /** Where the hitter recovers to. NaN lets the player use their own judgement. */
@@ -38,7 +38,7 @@ export interface Choice {
   py: number;
 }
 
-export const newChoice = (): Choice => ({ contact: 2, shot: 'ground', risk: 'normal', power: undefined, slice: undefined, tx: 0, ty: 0, px: NaN, py: NaN });
+export const newChoice = (): Choice => ({ contact: 2, shot: 'ground', risk: 'normal', power: undefined, spin: undefined, tx: 0, ty: 0, px: NaN, py: NaN });
 
 export type Reason =
   | 'net'
@@ -569,6 +569,7 @@ export class Rally {
     for (let k = 0; k < KINDS; k++) {
       const o = list[k]!;
       if (o.ok) {
+        o.heavy = stroke.heavy;
         this.contacts[k]!.copy(gauge(seats[taker]!.player, o));
         if (o.comfort > bestScore) {
           bestScore = o.comfort;

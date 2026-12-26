@@ -10,7 +10,7 @@ import { facing, teamOf } from '../sim/court.ts';
 import { allIdeasFor, legalShots } from '../sim/shots.ts';
 import type { Shot } from '../sim/types.ts';
 import type { ContactKind } from '../sim/contact.ts';
-import { clampTarget, plainChoice, powerOf, withPower, withSpot } from '../match/options.ts';
+import { clampTarget, plainChoice, powerOf, spinOf, withPower, withSpin, withSpot } from '../match/options.ts';
 import { blurFor, lightOf, newField, newLight, openOptions, theirReach, type Field } from '../match/read.ts';
 import { rewind } from '../match/session.ts';
 import { rallyAt } from './position.ts';
@@ -89,7 +89,7 @@ const samePlace = (a: Choice, b: Choice): boolean => Math.hypot(a.tx - b.tx, a.t
 const sameShot = (a: Choice, b: Choice): boolean => a.contact === b.contact && a.shot === b.shot && jobOf(a) === jobOf(b);
 const sameIdea = (a: Choice, b: Choice): boolean => sameJob(a, b) && samePlace(a, b);
 
-/** Every shot, soft, normal and hard and with less and more slice, to the usual targets and to where they are least at ease. */
+/** Every shot, soft, normal and hard and with less and more spin, to the usual targets and to where they are least at ease. */
 function everything(r: Rally): Choice[] {
   const dir = facing(teamOf(r.hitter));
   const out = openOptions(r);
@@ -109,12 +109,11 @@ function around(r: Rally, c: Choice): Choice[] {
   const add = (dx: number, dy: number, dp: number, ds = 0): void => {
     const power = Math.round(Math.max(-1, Math.min(1, powerOf(c) + dp)) * 100) / 100;
     const [tx, ty] = clampTarget(r, c.shot, c.tx + dx, c.ty + dy);
-    const slice = c.slice === undefined ? {} : { slice: Math.max(0, Math.min(1, c.slice + ds)) };
-    out.push(withSpot(r, withPower({ ...c, ...slice, tx, ty }, power)));
+    out.push(withSpot(r, withSpin(withPower({ ...c, tx, ty }, power), Math.round((spinOf(c) + ds) * 100) / 100)));
   };
   for (const [dx, dy] of [[0.7, 0], [-0.7, 0], [0, 0.7], [0, -0.7]] as const) add(dx, dy, 0);
   for (const dp of [-0.35, 0.35]) add(0, 0, dp);
-  if (c.slice !== undefined) for (const ds of [-0.3, 0.3]) add(0, 0, 0, ds);
+  for (const ds of [-0.3, 0.3]) add(0, 0, 0, ds);
   return out;
 }
 

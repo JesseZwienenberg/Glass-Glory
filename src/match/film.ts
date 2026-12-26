@@ -185,14 +185,20 @@ export function trace(f: Flight): Path {
   return { keys: Float32Array.from(keys), marks, dead: f.endT };
 }
 
-/** How high a ball still comes up after their glass, or after the bounce when it does not get that far. */
-export function comesUp(f: Flight): { at: 'glass' | 'bounce'; z: number } {
+/** What a ball does after the bounce: how high it still comes, off their glass if it gets that far, or how it leaves them. */
+export interface Rise {
+  at: 'glass' | 'bounce' | 'over' | 'back';
+  z: number;
+}
+export function riseOf(f: Flight): Rise {
   let bounce = 0;
   let glass = 0;
   for (let i = 0; i < f.n; i++) {
     if (f.stage[i]! === 1) bounce = Math.max(bounce, f.z[i]!);
     else if (f.stage[i]! > 1) glass = Math.max(glass, f.z[i]!);
   }
+  if (f.end === End.LeftCourt) return { at: 'over', z: glass };
+  if (f.end === End.CameBack) return { at: 'back', z: glass };
   return glass > 0 ? { at: 'glass', z: glass } : { at: 'bounce', z: bounce };
 }
 
