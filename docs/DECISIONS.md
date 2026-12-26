@@ -201,3 +201,10 @@ One line each: what was chosen, and why.
 - **Before the opponents serve I don't choose where to stand**: the place to return from is the same every time.
 - **The analysis judges the ball and the shot, not yet where I went**: first the controls have to be right (Jesse), then the rest follows.
 - **Somebody new gets the small choices one by one**, each with its own lesson: first only the shot, then where to go, then when to take the ball, then the second time for moving.
+- **A trick shot is only looks**: if showing off changed the ball, the best player would be the one who never does it, and nobody asked for that. The ball you chose is the ball you get, sometimes through the legs.
+- **Flair is for magicians and for hands far better than the rest of somebody's game**: it follows from who a player already is, so nobody needs a new number and scouting already tells it.
+- **At most three tricks in a match and never two close together**: the fourth tweener of an evening is no longer special.
+- **Our side never loses the point with a trick, they may**: a game that throws away your ball with a joke is not funny, an opponent who does it is.
+- **The game chooses the moment, there is no button for a trick**: it then stays a surprise, and the panel has enough on it.
+- **A trick is filmed once, in slow motion while it happens, without a replay**: a replay would have to be waited for every time.
+- **The winner turns to the camera after a big finish, only on our side**: it is our match, and their party can stay short.

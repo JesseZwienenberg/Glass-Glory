@@ -10,6 +10,7 @@ import { BALL_RADIUS, End, Ev, Flight, STEP, simulate, type EndKind, type Physic
 import type { Choice, Rally, Reason, StrokeRecord } from '../sim/rally.ts';
 import { Rng } from '../sim/rng.ts';
 import type { Risk, Shot } from '../sim/types.ts';
+import { flairIn, trickFor, type Trick } from './tricks.ts';
 
 export type Surface = 'turf' | 'glass' | 'mesh' | 'net';
 export interface Mark {
@@ -50,6 +51,8 @@ export interface Stroke {
   thaw: Thaw | null;
   /** Who changed their mind while this ball was on its way: from `body.since` on they go somewhere else. */
   turns: { seat: number; body: Body }[];
+  /** How the hitter shows off with it, or null for an ordinary stroke. */
+  trick: Trick | null;
 }
 
 interface Thaw {
@@ -74,6 +77,8 @@ export interface Film {
   legs: Legs[];
   /** Hitting hand per seat. */
   left: boolean[];
+  /** How much each of them likes to show off, 0 to 1. */
+  flair: number[];
   strokes: Stroke[];
   pending: Pending | null;
   over: { winner: Team; reason: Reason; at: number } | null;
@@ -94,6 +99,7 @@ export function newFilm(r: Rally): Film {
     wind: { x: r.ctx.physics.windX, y: r.ctx.physics.windY },
     legs: r.ctx.seats.map((s) => ({ ...s.legs })),
     left: r.ctx.seats.map((s) => s.player.leftHanded),
+    flair: r.ctx.seats.map((s) => flairIn(s.player)),
     strokes: [],
     pending: null,
     over: null,
@@ -124,11 +130,22 @@ export function shoot(film: Film, r: Rally, ch: Choice, freeze: number | null = 
     after: r.bodies.map(copyBody),
     thaw,
     turns: [],
+    trick: null,
   };
+  if (!film.strokes.some((s) => s.trick)) stroke.trick = showOff(film, r, stroke);
   film.strokes.push(stroke);
   film.pending = null;
   if (r.over) finish(film, r, stroke);
   return stroke;
+}
+
+/** Once in a point, somebody with flair may feel like it. A mistake with a trick is only funny on the other side. */
+function showOff(film: Film, r: Rally, s: Stroke): Trick | null {
+  const won = r.over && r.winner === teamOf(s.hitter);
+  if (r.over && !won && teamOf(s.hitter) === 0) return null;
+  const was = film.strokes.at(-1)?.after[s.hitter];
+  const back = was ? Math.abs(s.contact.y) - Math.abs(was.y) : 0;
+  return trickFor(film.flair[s.hitter]!, { contact: s.contact, shot: s.shot, back }, won);
 }
 
 /** Tells the film who has to decide now, so that player can already run. */

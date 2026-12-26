@@ -78,7 +78,7 @@ export const STYLE_TEXT: Record<Style, { name: string; line: string }> = {
   bomber: { name: 'The bomber', line: 'Sees a smash in every ball.' },
   exTennis: { name: 'Ex-tennis player', line: 'Heavy drives, and a deep mistrust of glass.' },
   counterpuncher: { name: 'Counterpuncher', line: 'Runs everything down and sends it back.' },
-  magician: { name: 'The magician', line: 'Soft hands, sharp angles, short breath.' },
+  magician: { name: 'The magician', line: 'Soft hands, short breath, and fond of showing off.' },
 };
 
 export const TACTIC_TEXT: Record<Tactic, { name: string; line: string }> = {
