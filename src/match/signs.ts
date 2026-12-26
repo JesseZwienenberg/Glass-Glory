@@ -54,7 +54,7 @@ function effectOf(r: Rally, s: Seat, ch: Choice, me: Seat): Effect {
   };
   const time = serve ? 1 : c.slack + needs(me) - needs(s);
   c.slack = Math.max(0, time);
-  gauge(s.player, c);
+  gauge(s.player, c, r.ctx.rules);
   const stroke = strokeOf(s.skills, ch);
   return {
     spread: spreadFactor(stroke, c, strainOf(r, s, ch.tx)), pace: paceOf(stroke, c), spin: stroke.top || stroke.side ? stroke.spin : 1,
@@ -71,7 +71,7 @@ export function signsAtWork(r: Rally, ch: Choice): AtWork[] {
   const now = effectOf(r, me, ch, me);
   return list.flatMap((sign): AtWork[] => {
     const player = withKit(me.player, { racket: me.player.racket, signatures: list.filter((x) => x !== sign) });
-    const without = effectOf(r, seatOf(player, me.index, me.mind, me.fatigue, r.ctx.pressure), ch, me);
+    const without = effectOf(r, seatOf(player, me.index, me.mind, me.fatigue, r.ctx.pressure, r.ctx.rules), ch, me);
     const gains: string[] = [];
     const costs: string[] = [];
     const note = (k: Exclude<keyof Effect, 'dip' | 'possible'>, more: string, less: string, moreIsBetter: boolean): void => {

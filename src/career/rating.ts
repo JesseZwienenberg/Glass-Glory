@@ -2,8 +2,8 @@
 import { LEVELS } from '../sim/levels.ts';
 import type { RatingChange } from '../sim/rating.ts';
 
-/** The scale ends where level 1 ends. The formula knows no end, so a career has to. */
-export const BEST_RATING = LEVELS.top - LEVELS.halfWidth;
+/** The scale ends at 0.0. The formula knows no end, so a career has to. */
+export const BEST_RATING = LEVELS.best;
 
 export interface RatingStory {
   before: number;

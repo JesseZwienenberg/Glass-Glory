@@ -1,4 +1,5 @@
 /** Making and finding clubs. */
+import { LEVELS } from '../sim/levels.ts';
 import { Rng, hash, hashText } from '../sim/rng.ts';
 import { ATTRIBUTES } from '../sim/types.ts';
 import type { Newcomer } from '../team/recruit.ts';
@@ -48,7 +49,7 @@ export function makeClub(o: ClubWish, people: Newcomer = inventPerson): Club {
   // Who somebody is follows from their id, so the seed is part of it: every career has its own people.
   const own = (hash(o.seed, hashText(o.id), 313) >>> 0).toString(36);
   const players = off.map((v, i) => {
-    const rating = round2(clamp(middle + v - mean, 0.5, 8.95));
+    const rating = round2(clamp(middle + v - mean, LEVELS.best, LEVELS.worst));
     // Two people with the same first name in one team make every sentence a riddle, and two with the same last name a family.
     for (let t = 0; ; t++) {
       const p = people({ id: `${o.id}-${own}-${i}${t ? `-${t}` : ''}`, rating });

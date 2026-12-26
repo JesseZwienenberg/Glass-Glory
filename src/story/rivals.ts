@@ -2,6 +2,7 @@
  * The rivals: people with a career of their own who keep turning up in our pool. They are ordinary
  * members of ordinary clubs, so the engine plays them like everybody else.
  */
+import { LEVELS } from '../sim/levels.ts';
 import { Rng, hash, hashText } from '../sim/rng.ts';
 import { attributeLevel, makePlayer } from '../sim/players.ts';
 import { ATTRIBUTES, type SimPlayer } from '../sim/types.ts';
@@ -85,7 +86,7 @@ export const rivalLevel = (id: RivalId, p: SimPlayer): number => trueLevel(p) + 
 export function makeRival(id: RivalId, rating: number, mySide: 'left' | 'right'): Member {
   const spec = RIVALS[id];
   const side = spec.side === 'other' ? (mySide === 'left' ? 'right' : 'left') : spec.side;
-  const base = makePlayer({ id, name: spec.name, rating: round2(clamp(rating, 0.5, 8.95)), style: spec.style, side });
+  const base = makePlayer({ id, name: spec.name, rating: round2(clamp(rating, LEVELS.best, LEVELS.worst)), style: spec.style, side });
   let player = base;
   if (spec.shape) {
     const flat = attributeLevel(base.rating);
@@ -135,7 +136,7 @@ function grown(c: Career, id: RivalId, m: Member): { member: Member; works: Attr
   const works = lostToMe ? order[0]! : order.filter((k) => a[k] < 92).at(-1)!;
   let player = shaped(shifted(m.player, Math.min(step, level - 0.5) * POINTS_PER_LEVEL), { [works]: FOCUS });
   // They have played elsewhere in the meantime, so the rating has moved towards what they can do.
-  player = { ...player, rating: round2(clamp(m.player.rating + 0.6 * (rivalLevel(id, player) - m.player.rating), 0.5, 8.95)) };
+  player = { ...player, rating: round2(clamp(m.player.rating + 0.6 * (rivalLevel(id, player) - m.player.rating), LEVELS.best, LEVELS.worst)) };
   // New club, clean slate: whoever they were cross with plays somewhere else.
   const { sore: _, ...calm } = m;
   return { member: { ...calm, player, mood: 0.1, form: 0, benchRun: 0, played: 0, satOut: 0 }, works };

@@ -1,6 +1,8 @@
 import { HALF_LENGTH, HALF_WIDTH, facing, netHeight } from './court.ts';
 import { Kind, rushOf, type Contact } from './contact.ts';
+import { CRAFT, NOW, Rules, averageOf, besides, greenIn, greenOf } from './craft.ts';
 import { freeFlight, type Launch, type Physics } from './physics.ts';
+import { NONE, qualitiesOf, qualityIn, type Qualities } from './qualities.ts';
 import { flairOf, type Flair } from './signature.ts';
 import { SHOTS, type Attribute, type Attributes, type Racket, type Risk, type Shot, type SimPlayer } from './types.ts';
 
@@ -172,11 +174,11 @@ function find(power: number): typeof place {
   return place;
 }
 
-/** What a choice does to pace, net clearance and spread. `before`: see `Skills`. */
-export function swingOf(ch: Swing, before = false): RiskSpec {
+/** What a choice does to pace, net clearance and spread. */
+export function swingOf(ch: Swing, rules: Rules = NOW): RiskSpec {
   if (ch.power === undefined) return RISK_SPECS[ch.risk];
   const { i, k } = find(ch.power);
-  const steps = ch.spin === undefined ? DIAL : (before ? DIALS_BEFORE : DIALS)[ch.shot];
+  const steps = ch.spin === undefined ? DIAL : (rules < Rules.Fence ? DIALS_BEFORE : DIALS)[ch.shot];
   const a = steps[i]!;
   const b = steps[i + 1]!;
   return {
@@ -311,11 +313,12 @@ export function strokeOf(k: Skills, ch: Swing, out: Stroke = newStroke()): Strok
   const nerve = k.nerve[id]!;
   if (ch.shot === 'volley') punchOf(k, ch.power ?? POWER_OF[ch.risk], nerve, out);
   else {
-    const swing = swingOf(ch, k.before);
+    const swing = swingOf(ch, k.rules);
     plainStroke(k, SHOT_SPECS[ch.shot], swing, out);
     out.spread = k.spread[id]! * dearer(swing.spread, nerve);
+    if (swing.pace > 1) out.pace = k.pace[id]! * (1 + (swing.pace - 1) * k.stretch[id]!);
   }
-  const d = (k.before ? SPINS_BEFORE : SPINS)[ch.shot];
+  const d = (k.rules < Rules.Fence ? SPINS_BEFORE : SPINS)[ch.shot];
   const spin = clampSpin(ch.shot, ch.spin);
   const more = Math.abs(spin) - d.usual;
   out.spread *= 1 + (more > 0 ? d.dear : d.cost) * more * (more > 0 ? nerve : 1);
@@ -416,10 +419,12 @@ export interface Skills {
   dip: Float64Array;
   /** What more power and more spin than usual cost: see `nerveOf`. */
   nerve: Float64Array;
+  /** How far the arm gets from the usual swing to the hardest one there is, 0 to 1. */
+  stretch: Float64Array;
   /** 1 for a right-hander, -1 for a left-hander. */
   hand: number;
-  /** Hitting as hard as you can still costs what it did before `DIALS`: for points from then, which have to end the way they did. */
-  before: boolean;
+  /** What these were worked out for. */
+  rules: Rules;
 }
 
 /**
@@ -431,7 +436,7 @@ const SWING: Record<Shot, number> = {
   chiquita: 0, lob: 0, boast: 0, drop: 0,
 };
 
-export function skillsOf(a: Attributes, racket?: Racket, flair: Flair | null = null, leftHanded = false): Skills {
+export function skillsOf(a: Attributes, racket?: Racket, flair: Flair | null = null, leftHanded = false, rules: Rules = NOW, q: Qualities = NONE): Skills {
   const n = SHOTS.length;
   const out: Skills = {
     spread: new Float64Array(n),
@@ -441,20 +446,33 @@ export function skillsOf(a: Attributes, racket?: Racket, flair: Flair | null = n
     recovery: new Float64Array(n),
     dip: new Float64Array(n),
     nerve: new Float64Array(n),
+    stretch: new Float64Array(n).fill(1),
     hand: leftHanded ? -1 : 1,
-    before: false,
+    rules,
   };
   for (const name of SHOTS) {
     const spec = SHOT_SPECS[name];
     const skill = skillFor(a, spec);
     let gain = 0;
-    for (const [attribute, share] of spec.skill) gain += SLOPES[attribute] * share * (a[attribute] - 50);
+    for (const [attribute, share] of spec.skill) gain += SLOPES[attribute] * share * (a[attribute] - 50 - (rules >= Rules.Craft ? (1 - CRAFT.steady) * (averageOf(a) - 50) : 0));
     out.spread[spec.id] = spec.spread * Math.exp(-gain);
     out.spin[spec.id] = 0.7 + 0.006 * skill;
     out.read[spec.id] = spec.read * (1 + (spec.disguise * (skill - 50)) / 100);
     out.pace[spec.id] = spec.pace[0] + ((spec.pace[1] - spec.pace[0]) * skill) / 100;
     out.recovery[spec.id] = spec.recovery;
     out.nerve[spec.id] = nerveOf(skill);
+    if (rules >= Rules.Craft) {
+      const good = qualityIn(q, name);
+      const green = greenIn(a, skill + good);
+      const raw = Math.max(0, green);
+      out.stretch[spec.id] = 1 - CRAFT.stretch * raw;
+      out.pace[spec.id] = (spec.pace[0] + 0.75 * (spec.pace[1] - spec.pace[0])) * (1 - CRAFT.muscle[name] * green);
+      out.spin[spec.id] = CRAFT.spin.most - CRAFT.spin.lacks * green;
+      out.spread[spec.id]! *= (1 + CRAFT.tricky[name] * raw * Math.sqrt(raw)) * Math.exp(CRAFT.spread * (2 * green - 1) - CRAFT.quality.shot * good);
+      const { slope, one, most, least } = CRAFT.nerve;
+      const mean = 72.6 - 31.6 * greenOf(a);
+      out.nerve[spec.id] = Math.min(most, Math.max(least, Math.exp(-slope * (mean + CRAFT.ownNerve * (skill + good - mean) - one))));
+    }
     if (racket) {
       out.spread[spec.id]! *= 1 - racket.control;
       out.pace[spec.id]! *= 1 + SWING[name] * racket.power;
@@ -478,7 +496,7 @@ export interface Strain {
  * Works out how much this ball itself widens the spread for this player: time, balance, height,
  * pace and glass. The same numbers are used by the AI, the ellipse on screen and the stroke.
  */
-export function gauge(p: SimPlayer, c: Contact): Contact {
+export function gauge(p: SimPlayer, c: Contact, rules: Rules = NOW): Contact {
   c.trouble = 1;
   c.paceTrouble = 0;
   c.room = 1;
@@ -488,12 +506,16 @@ export function gauge(p: SimPlayer, c: Contact): Contact {
   const a = p.attributes;
   const own = c.flair?.ball;
   c.rush = rushOf(c.kind, c.slack);
-  let m = 1 + 1.7 * c.rush * (own ? own.hurried : 1);
+  const now = rules >= Rules.Craft;
+  const green = now ? greenOf(a) : 0;
+  let m = 1 + 1.7 * (1 + CRAFT.ball.rush * green) * c.rush * (own ? own.hurried : 1);
   const over = c.speed - 9;
   if (over > 0) c.paceTrouble = c.kind === Kind.Volley ? 0.018 * over * (1.2 - 0.004 * a.net) * (own ? own.fast : 1) : 0.05 * over * (1.6 - 0.012 * a.ground);
-  if (c.kind === Kind.Glass) m *= 1.7 - 0.0088 * a.glass;
+  c.paceTrouble *= 1 + CRAFT.ball.fast * green;
+  if (c.kind === Kind.Glass) m *= 1.7 - 0.0088 * a.glass + CRAFT.ball.glass * green;
   // A ball that is still racing towards the glass is hard to time. Leaving it is a skill too.
   else if (c.kind === Kind.Ground && Math.abs(c.y) > 7.6) m *= 1.22;
+  if (now) m *= suits(p, c);
   if (c.flair) m *= signed(c, c.flair);
   if (c.heavy !== 0) m *= 1 + c.heavy;
   const z = c.z;
@@ -506,7 +528,7 @@ export function gauge(p: SimPlayer, c: Contact): Contact {
   if (back < 0.7) c.room = 1 + 2.6 * (0.7 - back);
   const side = HALF_WIDTH - Math.abs(c.x);
   if (side < 0.4) m *= 1 + 0.5 * (0.4 - side);
-  if (!c.forehand) m *= 1 + p.backhandGap;
+  if (!c.forehand && !now) m *= 1 + p.backhandGap;
   c.trouble = m;
   if (p.racket) {
     // A big sweet spot forgives. It cannot make an easy ball easier.
@@ -517,6 +539,20 @@ export function gauge(p: SimPlayer, c: Contact): Contact {
   }
   return c;
 }
+
+/** What this player's own qualities make of a ball like this. */
+function suits(p: SimPlayer, c: Contact): number {
+  const q = qualitiesOf(p);
+  const by = CRAFT.quality;
+  if (c.kind === Kind.Volley) c.paceTrouble *= Math.exp(-by.blocking * q.blocking);
+  const side = c.forehand ? Math.exp(-by.forehand * q.forehand) : 1 + gapOf(p, q);
+  if (c.kind === Kind.Overhead || c.kind === Kind.High) return 1;
+  return side * (c.kind === Kind.Glass ? Math.exp(-by.offGlass * q.offGlass) : c.kind === Kind.Ground ? Math.exp(-by.beforeGlass * q.beforeGlass) : 1);
+}
+
+/** Extra spread on the backhand. Some people have none, and with others you wait for it. */
+export const gapOf = (p: SimPlayer, q: Qualities = qualitiesOf(p)): number => Math.max(NO_GAP, p.backhandGap - CRAFT.quality.backhand * q.backhand);
+const NO_GAP = -0.08;
 
 /** From this deep, a ball that is taken before the glass counts as one that could have been left. */
 export const LEAVE_FROM = 6.8;
@@ -551,8 +587,8 @@ export const troubleFor = (c: Contact, { spec, absorb }: Pick<Stroke, 'spec' | '
 const LOB_VOLLEY = 1.35;
 
 /** Nerves and tired legs. */
-export function strainFactor(a: Attributes, s: Strain): number {
-  return (1 + 0.36 * s.fatigue) * (1 + s.pressure * (0.4 - 0.004 * a.composure));
+export function strainFactor(a: Attributes, s: Strain, rules: Rules = NOW): number {
+  return (1 + 0.36 * s.fatigue) * (1 + s.pressure * (0.4 - 0.004 * (rules >= Rules.Craft ? besides(a, 'composure') : a.composure)));
 }
 
 export interface Spread {

@@ -1,4 +1,5 @@
 /** Between two competitions: up or down, who leaves, who calls, and who joins. */
+import { LEVELS } from '../sim/levels.ts';
 import { Rng, hash, hashText } from '../sim/rng.ts';
 import { answerOffer, betweenCompetitions, candidatesFor, release, welcome, type Newcomer } from '../team/recruit.ts';
 import { SQUAD_MAX, SQUAD_MIN, clamp, newMember, round3 } from '../team/squad.ts';
@@ -27,7 +28,7 @@ const sidesOf = (s: Squad, side: Side): number => s.members.filter((m) => m.play
 function newPerson(s: Squad, id: string, rating: number, people: Newcomer, side?: Side): Member {
   const names = s.members.map((m) => firstName(m.player.name));
   for (let t = 0; ; t++) {
-    const p = people({ id: t ? `${id}-${t}` : id, rating: Math.round(clamp(rating, 0.5, 8.95) * 100) / 100, ...(side ? { side } : {}) });
+    const p = people({ id: t ? `${id}-${t}` : id, rating: Math.round(clamp(rating, LEVELS.best, LEVELS.worst) * 100) / 100, ...(side ? { side } : {}) });
     if (t > 20 || !names.includes(firstName(p.name))) return newMember(p);
   }
 }
@@ -77,7 +78,7 @@ function openCandidates(c: Career, outcome: Outcome, people: Newcomer): Candidat
   const names = squad.members.map((m) => firstName(m.player.name));
   return candidatesFor(squad, ME, breakSeed(c, 363), (want) => {
     for (let t = 0; ; t++) {
-      const p = people({ ...want, id: t ? `${want.id}-${t}` : want.id, rating: Math.round(clamp(want.rating + shift, 0.5, 8.95) * 100) / 100 });
+      const p = people({ ...want, id: t ? `${want.id}-${t}` : want.id, rating: Math.round(clamp(want.rating + shift, LEVELS.best, LEVELS.worst) * 100) / 100 });
       if (t < 20 && names.includes(firstName(p.name))) continue;
       names.push(firstName(p.name));
       return p;

@@ -238,7 +238,7 @@ export function bodiesAfter(r: Rally, ch: Choice): Body[] {
   const surprise = ch.shot === 'serve' ? 1 : readyFor(r, bodies)[sideOf(team, ch.tx)]!;
   bodies.forEach((b, i) => {
     if (i === h) b.delay = recoverDelay(stroke, c);
-    else if (i === partnerOf(h)) b.delay = followDelay(b, chemistry[team]);
+    else if (i === partnerOf(h)) b.delay = followDelay(b, chemistry[team], r.ctx.seats[i]!.sense);
     else b.delay = readDelay(r.ctx, i, b, h, read, surprise);
   });
   return bodies;

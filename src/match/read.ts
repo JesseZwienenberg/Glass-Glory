@@ -130,7 +130,7 @@ export function takenBy(r: Rally, ch: Choice, f: Flight): Take | null {
   if (!best) return null;
   const contact = new Contact();
   contact.copy(best.contact);
-  return { ...best, contact: gauge(r.ctx.seats[best.seat]!.player, contact) };
+  return { ...best, contact: gauge(r.ctx.seats[best.seat]!.player, contact, r.ctx.rules) };
 }
 
 /** What to be warned of: a ball they can put away before it bounces. */
@@ -307,7 +307,7 @@ function anyway(r: Rally, f: Flight, serve: boolean): Take {
   const contact = new Contact();
   if (c) contact.copy(c);
   else Object.assign(contact, { ok: true, kind: Kind.Ground, t: f.bounceT + 0.35, x: f.bounceX, y: f.bounceY * 1.08, z: 0.6, slack: 0.3 });
-  return { seat, comfort: 0, contact: gauge(r.ctx.seats[seat]!.player, contact) };
+  return { seat, comfort: 0, contact: gauge(r.ctx.seats[seat]!.player, contact, r.ctx.rules) };
 }
 
 /**

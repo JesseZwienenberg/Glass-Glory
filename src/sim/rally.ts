@@ -1,6 +1,7 @@
 import { sideOf, zoneOf, type PointContext, type Seat } from './context.ts';
 import { Contact, KINDS, Kind, findContacts, standAt, type ContactKind } from './contact.ts';
 import { facing, partnerOf, teamOf, type Team } from './court.ts';
+import { CRAFT } from './craft.ts';
 import { BACK, MID, NET, coverSpot, lineAfter, lineDepth, spotX, type Line } from './formation.ts';
 import { bodyAt, type Body, type Legs, type Spot } from './movement.ts';
 import { End, Flight, losesPoint, simulate, type EndKind, type Launch } from './physics.ts';
@@ -180,7 +181,9 @@ const RESCUE = 0.15;
 /** Seconds before the hitter can move again. */
 export const recoverDelay = (s: Stroke, c: Contact): number => s.recovery + 0.22 * c.rush;
 /** Seconds before the partner moves along. Pairs who know each other need less. */
-export const followDelay = (b: Body, chemistry: number): number => Math.max(b.delay, 0.27 - 0.2 * chemistry);
+export const followDelay = (b: Body, chemistry: number, sense = 0): number => Math.max(b.delay, 0.27 - 0.2 * chemistry - CRAFT.sense.late * sense);
+/** Metres that somebody without much sense of position is off the right spot. Nobody is better than right. */
+const offOf = (sense: number): number => Math.max(-0.2, -CRAFT.sense.off * sense);
 
 /** Tired legs and nerves, and for a player with signatures also how the rally went so far. */
 export function strainOf(r: Rally, s: Seat, tx: number): number {
@@ -391,7 +394,7 @@ export class Rally {
     c.slack = 2;
     c.comfort = 0.9;
     c.forehand = true;
-    gauge(ctx.seats[server]!.player, c);
+    gauge(ctx.seats[server]!.player, c, ctx.rules);
   }
 
   private finish(winner: Team, reason: Reason): void {
@@ -535,7 +538,7 @@ export class Rally {
     for (const c of out) {
       if (!c.ok) continue;
       c.heavy = heavy;
-      gauge(player, c);
+      gauge(player, c, this.ctx.rules);
     }
     return best;
   }
@@ -567,7 +570,7 @@ export class Rally {
     for (const c of contacts) {
       if (!c.ok) continue;
       c.heavy = heavy;
-      gauge(player, c);
+      gauge(player, c, this.ctx.rules);
     }
     this.move(mate, b);
     this.hitter = mate;
@@ -614,7 +617,8 @@ export class Rally {
         b.ty = ch.py;
         continue;
       }
-      if (i === mate) b.delay = followDelay(b, ctx.chemistry[team]);
+      const { sense } = ctx.seats[i]!;
+      if (i === mate) b.delay = followDelay(b, ctx.chemistry[team], sense);
       const wx = this.wish[2 * i]!;
       if (i === mate && wx === wx) {
         b.tx = wx;
@@ -622,8 +626,9 @@ export class Rally {
         this.wish[2 * i] = NaN;
         continue;
       }
-      const at = roll < mind.lost ? MID : line;
-      b.tx = Math.max(-4.2, Math.min(4.2, spotX(ctx, i, at, landX) + wobble * (0.25 + mind.lost * 2)));
+      const lost = Math.max(0, mind.lost - CRAFT.sense.lost * sense);
+      const at = roll < lost ? MID : line;
+      b.tx = Math.max(-4.2, Math.min(4.2, spotX(ctx, i, at, landX) + wobble * (0.25 + lost * 2 + offOf(sense))));
       b.ty = -dir * lineDepth(ctx, i, at);
     }
   }
@@ -719,7 +724,7 @@ export class Rally {
       const o = list[k]!;
       if (o.ok) {
         o.heavy = stroke.heavy;
-        this.contacts[k]!.copy(gauge(seats[taker]!.player, o));
+        this.contacts[k]!.copy(gauge(seats[taker]!.player, o, ctx.rules));
         if (o.comfort > bestScore) {
           bestScore = o.comfort;
           best = k;

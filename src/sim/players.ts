@@ -1,4 +1,5 @@
 import type { Mind } from './context.ts';
+import { LEVELS } from './levels.ts';
 import { Rng, hash, hashText } from './rng.ts';
 import { flairOf } from './signature.ts';
 import { ATTRIBUTES, STYLES, type Attribute, type Attributes, type Shot, type SimPlayer, type Side, type Style } from './types.ts';
@@ -95,8 +96,8 @@ export function levelOf(attributes: Attributes, style: Style): number {
   return (at(0) - mean) / (at(0) - at(1));
 }
 
-/** 0 for a beginner, 1 for the best in the country. */
-export const wisdomOf = (rating: number): number => Math.max(0, Math.min(1, (8.6 - rating) / 7.6));
+/** 0 for a beginner, 1 for a level 1, and a little more for the few above that. */
+export const wisdomOf = (rating: number): number => Math.max(0, (8.6 - Math.max(LEVELS.best, rating)) / 7.6);
 
 const clamp = (v: number): number => Math.max(1, Math.min(99, v));
 
@@ -164,7 +165,7 @@ export function mindOf(p: SimPlayer): Mind {
     taste,
     bold: spec.bold + 0.015 * raw,
     rush: Math.max(-0.04, spec.rush + 0.05 * raw),
-    lost: 0.03 + 0.13 * raw,
+    lost: 0.03 + 0.13 * Math.max(0, raw),
     netDepth: spec.netDepth,
   };
 }

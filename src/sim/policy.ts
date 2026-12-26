@@ -4,6 +4,8 @@ import { HALF_LENGTH, HALF_WIDTH, facing, netHeight, teamOf } from './court.ts';
 import { bodyAt, type Body, type Spot } from './movement.ts';
 import { WEIGHTS } from './policyWeights.ts';
 import { CAUGHT, readiness, strainOf, type Choice, type Rally } from './rally.ts';
+import { CRAFT } from './craft.ts';
+import { qualitiesOf } from './qualities.ts';
 import { foreseeReply, reply, type Arc } from './reply.ts';
 import { Rng, hash } from './rng.ts';
 import {
@@ -13,6 +15,7 @@ import {
   POWER_OF,
   SPINS,
   flightTime,
+  gapOf,
   ideasFor,
   isLob,
   legalShots,
@@ -148,6 +151,10 @@ function judge(ctx: PointContext, team: number, c: Contact, s: Stroke, kind: Con
   const p = arc.inChance;
   const q = p * reply.reach * (1 - reply.dropped);
   const known = ctx.beliefs[team as 0 | 1][reply.who]!;
+  const who = seats[reply.who]!.player;
+  const q1 = qualitiesOf(who);
+  // What they do not show in a warm-up only comes out during the match.
+  const eye = ctx.memory[team as 0 | 1].known[(reply.who - first) as 0 | 1];
   const them = foes[(reply.who - first) as 0 | 1];
   const { z, depth } = reply;
   F.fill(0);
@@ -159,29 +166,29 @@ function judge(ctx: PointContext, team: number, c: Contact, s: Stroke, kind: Con
     case Kind.Volley:
       F[3] = q;
       F[4] = q * Math.max(-1, Math.min(1, (z - 0.95) * 1.3));
-      skill = known.net;
+      skill = known.net + eye * q1.volley;
       break;
     case Kind.Overhead:
       F[5] = q;
       F[6] = q * Math.max(0, 1 - depth / 7.5);
-      skill = (known.smash + known.overhead) * 0.5;
+      skill = (known.smash + known.overhead + eye * (q1.smash + q1.bandeja)) * 0.5;
       break;
     case Kind.High:
       F[7] = q * Math.max(0, 1 - depth / 9);
-      skill = known.smash;
+      skill = known.smash + eye * q1.smash;
       break;
     case Kind.Glass:
       F[8] = q;
-      skill = known.glass;
+      skill = known.glass + eye * q1.offGlass;
       break;
     default:
-      skill = known.ground;
+      skill = known.ground + eye * q1.beforeGlass;
   }
   F[9] = q * (skill - 50) * 0.02;
   // Seen from behind the player who has to answer: is the ball on the backhand side?
-  const right = facing(1 - team) * (seats[reply.who]!.player.leftHanded ? -1 : 1);
-  F[10] = (reply.x - them.x) * right < -0.5 && reply.kind !== Kind.Overhead && reply.kind !== Kind.High ? q : 0;
-  F[11] = reply.speed > 9 ? q * (reply.speed - 9) * 0.1 : 0;
+  const right = facing(1 - team) * (who.leftHanded ? -1 : 1);
+  F[10] = (reply.x - them.x) * right < -0.5 && reply.kind !== Kind.Overhead && reply.kind !== Kind.High ? q * (1 + eye * (gapOf(who, q1) / USUAL_GAP - 1)) : 0;
+  F[11] = reply.speed > 9 ? q * (reply.speed - 9) * 0.1 * (reply.kind === Kind.Volley ? Math.exp(-0.5 * CRAFT.quality.blocking * eye * q1.blocking) : 1) : 0;
   F[12] = q * ((z < 0.7 ? 0.7 - z : 0) + 0.5 * reply.halfVolley);
   F[13] = reply.kind === Kind.Ground || reply.kind === Kind.Glass ? q * (1 - roomScore(reply.x, depth)) : 0;
   F[14] = q * depth * 0.1;
@@ -203,6 +210,9 @@ function judge(ctx: PointContext, team: number, c: Contact, s: Stroke, kind: Con
  * they could have smashed, and lobbing every ball won three matches out of four.
  */
 const IN_THE_AIR = [0.06, 0.04, -0.025, 0, -0.05];
+
+/** The backhand of an average player: see `gapOf`. */
+const USUAL_GAP = 0.27;
 
 /** How ready the opponents are per side, for `judge`. */
 const ready = new Float64Array(3);

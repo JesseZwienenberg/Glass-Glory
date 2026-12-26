@@ -49,7 +49,7 @@ function sample({ seed, states, weights }: Job): Sums {
   const ch = newChoice();
   let made = 0;
   while (made < states) {
-    const rating = rng.range(1, 8.4);
+    const rating = rng.range(0.2, 8.6);
     const pair = (tag: string): SimPair => ({
       players: [
         makePlayer({ id: `${tag}${rng.int(1e9)}`, rating: rating + rng.range(-0.6, 0.6) }),
