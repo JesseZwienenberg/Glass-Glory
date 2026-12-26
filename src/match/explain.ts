@@ -124,16 +124,19 @@ export function explain(j: Judgement, n: Names, r: Rally): string {
   if (sameShot && near && Math.abs(more) < 0.2) {
     // Half a metre is a lot when somebody stands next to it.
     if (flaw && apart > 0.4) return `The ${lower(a.choice)} was right, but ${flaw.text}. ${spotOf(a.choice, b.choice, team, n)}`;
-    const mine = lineOf(a.choice);
-    const best = lineOf(b.choice);
-    if (mine !== best) {
-      return best === 'net'
-        ? `The ${lower(a.choice)} was right, but you stayed away from the net. It was there to be taken.`
-        : best === 'back'
-          ? `The ${lower(a.choice)} was right, but you ran in behind a ball that gave you no time.`
-          : `The ${lower(a.choice)} was right. Halfway was the place to wait for the answer.`;
+    // In matches from before I chose that later, the place I went to is part of it.
+    if (!Number.isNaN(b.choice.px) && !Number.isNaN(a.choice.px)) {
+      const mine = lineOf(a.choice);
+      const best = lineOf(b.choice);
+      if (mine !== best) {
+        return best === 'net'
+          ? `The ${lower(a.choice)} was right, but you stayed away from the net. It was there to be taken.`
+          : best === 'back'
+            ? `The ${lower(a.choice)} was right, but you ran in behind a ball that gave you no time.`
+            : `The ${lower(a.choice)} was right. Halfway was the place to wait for the answer.`;
+      }
+      return `The ${lower(a.choice)} was right, the place you went to left too much open.`;
     }
-    return `The ${lower(a.choice)} was right, the place you went to left too much open.`;
   }
 
   if (sameShot && near) {
@@ -168,7 +171,7 @@ export function explain(j: Judgement, n: Names, r: Rally): string {
     const { name } = answerer(a, n);
     return say(name ? `it lands in ${name}'s hands with time to spare` : 'they have all the time they need for the answer');
   }
-  if (lineOf(a.choice) !== lineOf(b.choice) && lineOf(b.choice) === 'net') return say('it leaves the net to them');
+  if (!Number.isNaN(b.choice.px) && lineOf(a.choice) !== lineOf(b.choice) && lineOf(b.choice) === 'net') return say('it leaves the net to them');
   // It costs a little time, so it only explains what nothing else does.
   if (foresee(r, a.choice) === 'expected' && foresee(r, b.choice) !== 'expected') return say('they were waiting for it there, because you play it a lot');
   return say('it asks them nothing difficult');

@@ -74,6 +74,8 @@ const TRAIL = 26;
 const FLASH = '#fff6c8';
 /** Pixels around the target and the end of my run where a finger takes hold of them. */
 const HOLD = 64;
+/** Seconds of film between two decisions below which the camera stays where it is, and time wastes none on stopping and starting. */
+const HOP = 2.4;
 /** Pixels to swipe from the middle to the furthest angle. */
 const SWIPE = 170;
 
@@ -122,6 +124,8 @@ export class Director {
   private film: Film | null = null;
   private play: Required<Omit<PlayOptions, 'lift'>> = { from: 0, freezeAt: null, speed: 1, drama: false, linger: 1.6 };
   private frozen = false;
+  /** On the way from one decision to the next. */
+  private hop = false;
   private told = { over: false, end: false };
   private since = 9;
   private clock = 0;
@@ -193,6 +197,8 @@ export class Director {
       this.cut = true;
       this.since = 9;
     } else if (this.frozen) this.since = 0;
+    const next = this.play.freezeAt;
+    this.hop = same && next !== null && next - this.t < HOP;
     this.frozen = false;
     this.layers(null);
   }
@@ -417,8 +423,9 @@ export class Director {
     if (!f || this.frozen) return;
     const { freezeAt, speed, linger } = this.play;
     let rate = speed;
-    if (freezeAt !== null) rate = Math.min(rate, clamp((freezeAt - this.t) / 0.4, 0.05, 1));
-    if (this.since < 1) rate = Math.min(rate, 0.06 + (this.since / 0.55) ** 2);
+    const [ease, slowest, start] = this.hop ? [0.16, 0.2, 0.3] : [0.4, 0.05, 0.55];
+    if (freezeAt !== null) rate = Math.min(rate, clamp((freezeAt - this.t) / ease, slowest, 1));
+    if (this.since < 1) rate = Math.min(rate, 0.06 + (this.since / start) ** 2);
     const c = this.t - this.climax;
     if (!this.still && c > -0.4 && c < 1) rate = Math.min(rate, 0.3 + 0.7 * smooth(Math.abs(c - 0.1) / 0.85 - 0.2));
     const before = this.t;
@@ -579,11 +586,12 @@ export class Director {
     const above = this.view === 'above';
     const mine = this.overlayLayers?.contact;
     const near = this.low ? this.nearby(ball, mine ?? null) : null;
-    const base = near ?? (above ? (this.frozen ? rig.top : rig.flat) : this.frozen ? rig.decide : rig.live);
+    const still = this.frozen || this.hop;
+    const base = near ?? (above ? (still ? rig.top : rig.flat) : still ? rig.decide : rig.live);
     goal.pos.copy(base.pos);
     goal.look.copy(base.look);
     goal.fov = base.fov;
-    if (above || this.frozen) return;
+    if (above || still) return;
     if (!near) {
       goal.pos.x += clamp(ball.x, -5, 5) * 0.35;
       goal.look.x += clamp(ball.x, -5, 5) * 0.22;

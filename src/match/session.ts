@@ -9,14 +9,17 @@ import { decide } from '../sim/policy.ts';
 import { newChoice, type Choice, type Rally, type Reason } from '../sim/rally.ts';
 import { cloneScore, currentServer, type Score } from '../sim/score.ts';
 import type { Shot } from '../sim/types.ts';
-import { expect, newFilm, shoot, type Film } from './film.ts';
+import { expect, newFilm, shoot, turn, type Film } from './film.ts';
+import { usualLine } from './options.ts';
 
 /** One entry per stroke of a key point, enough to play the point again. */
 export interface Step {
   hitter: number;
   choice: Choice;
-  /** Where I went while my partner played this ball, when I chose to move. */
+  /** From before I could move at any time: where I went while my partner played this ball. */
   wish?: [number, number];
+  /** Where I decided to go while this ball was on its way to them: seconds after the hit, and the place. */
+  moves?: [number, number, number][];
 }
 
 /** A key point as it was played. */
@@ -28,6 +31,8 @@ export interface PointLog {
   steps: Step[];
   /** Null while the point is still being played. */
   winner: Team | null;
+  /** While it is being played: when I have already been asked where to go during the ball that is in the air. */
+  asked?: number[];
 }
 
 /** A point the engine played by itself. */
@@ -70,14 +75,23 @@ export interface SessionSave {
 }
 
 export type Moment =
-  /** I choose shot, target, risk and position. */
+  /** The ball comes to me: I choose how to take it, the shot, the target and how hard. */
   | { kind: 'shot' }
-  /** My partner plays two balls in a row; I may only move. After that only when the play has turned. */
-  | { kind: 'move' }
+  /**
+   * The ball is on its way to them, and I choose where to go: right after our hit, and once more just before
+   * they hit (`last`). `at` is in seconds after our hit.
+   */
+  | { kind: 'move'; at: number; last: boolean }
   | { kind: 'done' };
 
-/** Metres that the other pair, or the place I am sent to, has to move before I am asked again. */
-const TURNED = 3;
+/** Seconds after our hit that I choose where to go: you see where the ball goes, and nobody has moved yet. */
+const AFTER = 0.2;
+/** Seconds before their hit that I choose again: enough to stop, or to start for somewhere. */
+const BEFORE = 0.4;
+/** Less than this between the two is no news, so then there is only the first. */
+const APART = 0.2;
+/** Metres. Closer than this is the same place. */
+const SAME = 0.05;
 
 /** NaN does not survive JSON; null does. */
 export const packChoice = (c: Choice): Choice => ({ ...c, px: Number.isNaN(c.px) ? null! : c.px, py: Number.isNaN(c.py) ? null! : c.py });
@@ -100,8 +114,8 @@ export class Session {
   /** The key point on court, or null between points. */
   rally: Rally | null = null;
   film: Film | null = null;
-  /** Where I chose to stand while my partner plays ball after ball, and how far back they were. Null after a ball of mine. */
-  private stand: { wish: [number, number] | null; them: number } | null = null;
+  /** The next moment that I choose where to go, while the ball is on its way to them. */
+  private next: { at: number; last: boolean } | null = null;
   plan: PointPlan | null = null;
 
   constructor(save: SessionSave) {
@@ -112,13 +126,15 @@ export class Session {
       this.open(plan);
       const same = steps.every((s) => {
         if (!fits(this.rally!, s)) return false;
-        this.stroke(unpackChoice(s.choice), s.wish ?? null, null, false);
+        this.stroke(unpackChoice(s.choice), false, s.wish);
+        for (const m of s.moves ?? []) turn(this.film, this.rally!, this.me, ...m);
         return true;
       });
       if (!same) {
         // The engine has changed since: this one point starts again.
         this.match = new Match(save.setup, save.state);
         save.open.steps = [];
+        delete save.open.asked;
         this.open(plan);
       }
       this.await();
@@ -197,51 +213,49 @@ export class Session {
     this.match.startPoint(plan);
     this.rally = r;
     this.film = newFilm(r);
-    this.stand = null;
   }
 
   /** What the rally is waiting for. The others play by themselves until it is my turn. */
   moment(): Moment {
     const r = this.rally;
     if (!r || r.over) return { kind: 'done' };
-    if (r.hitter === this.me) return { kind: 'shot' };
-    return { kind: 'move' };
+    return r.hitter === this.me ? { kind: 'shot' } : { kind: 'move', ...this.next! };
   }
 
   /** Lets everybody else play until I have something to decide. */
   private await(): void {
     const r = this.rally!;
-    while (!r.over && r.hitter !== this.me && !this.asks()) this.stroke(decide(r, newChoice()), this.canMove() ? this.stand!.wish : null, null, true);
-    if (r.over) return;
-    if (r.hitter === this.me) expect(this.film!, r, this.easiest());
-    else {
-      // My partner already knows what to do; the run can be shown.
-      expect(this.film!, r, r.contacts[decide(r, newChoice()).contact]!);
+    while (!r.over && r.hitter !== this.me) {
+      const theirs = decide(r, newChoice());
+      this.next = this.pause(r.contacts[theirs.contact]!.t);
+      if (this.next) {
+        // They already know how they will take it, so their run can be shown.
+        expect(this.film!, r, r.contacts[theirs.contact]!);
+        return;
+      }
+      this.stroke(theirs, true);
     }
+    if (!r.over) expect(this.film!, r, this.easiest());
   }
 
-  /** True when my partner takes a second ball in a row and I am free to move. */
-  private canMove(): boolean {
+  /** When I may choose where to go before they hit the ball, `hit` seconds after ours. Null when that has been done. */
+  private pause(hit: number): { at: number; last: boolean } | null {
     const r = this.rally!;
-    if (r.hitter !== this.mate || r.shots < 3) return false;
-    const s = this.film!.strokes;
-    const ours = s.filter((x) => teamOf(x.hitter) === teamOf(this.me));
-    return ours.at(-1)?.hitter === this.mate;
+    if (teamOf(r.hitter) === teamOf(this.me) || r.contacts[Kind.Serve]!.ok) return null;
+    const { asked = [] } = this.save.open!;
+    if (!asked.length) return { at: Math.min(AFTER, 0.4 * hit), last: false };
+    const at = hit - BEFORE;
+    return asked.length === 1 && at - asked[0]! >= APART ? { at, last: true } : null;
   }
 
-  /** How far the other pair stands from the net. */
-  private depthOfThem(): number {
-    const seats = [0, 1, 2, 3].filter((i) => teamOf(i) !== teamOf(this.me));
-    return seats.reduce((s, i) => s + Math.abs(this.rally!.bodies[i]!.y) / 2, 0);
-  }
-
-  /** Do I get to choose where to stand? Always at the first of these balls, and then when the choice may have changed. */
-  private asks(): boolean {
-    if (!this.canMove()) return false;
-    const { stand } = this;
-    if (!stand || Math.abs(this.depthOfThem() - stand.them) > TURNED) return true;
-    const b = this.rally!.bodies[this.me]!;
-    return stand.wish !== null && Math.hypot(b.tx - stand.wish[0], b.ty - stand.wish[1]) > TURNED;
+  /**
+   * Where I go when I just go on. After our own shot that is where a sensible pair goes, now that I see where
+   * the ball lands; after that, wherever I was going.
+   */
+  get heading(): [number, number] {
+    const r = this.rally!;
+    const b = r.bodies[this.me]!;
+    return this.next?.last ? [b.tx, b.ty] : usualLine(r, this.me);
   }
 
   /** The way of taking the ball that leaves me most comfortable. */
@@ -253,32 +267,45 @@ export class Session {
 
   /** My shot. `freeze` is the film time at which time stood still. */
   play(choice: Choice, freeze: number | null): void {
-    this.stroke({ ...choice }, null, choice.contact === Kind.Serve ? null : freeze, true);
+    this.stroke({ ...choice }, true, undefined, choice.contact === Kind.Serve ? null : freeze);
     this.await();
   }
 
-  /** My partner plays; I go to `to`, or where I would go by myself. */
+  /** The ball flies on to them, and I go to `to`, or just on. */
   move(to: [number, number] | null): void {
-    this.stroke(decide(this.rally!, newChoice()), to, null, true);
+    const r = this.rally!;
+    const { at } = this.next!;
+    const open = this.save.open!;
+    const [x, y] = to ?? this.heading;
+    const b = r.bodies[this.me]!;
+    if (Math.hypot(x - b.tx, y - b.ty) > SAME) {
+      turn(this.film, r, this.me, at, x, y);
+      (open.steps.at(-1)!.moves ??= []).push([at, x, y]);
+    }
+    (open.asked ??= []).push(at);
     this.await();
   }
 
   /** Lets the engine play this point to its end, my seat included. For a puzzle, which is about one ball. */
   rest(): void {
     const r = this.rally!;
-    while (!r.over) this.stroke(decide(r, newChoice()), null, null, true);
+    while (!r.over) this.stroke(decide(r, newChoice()), true);
   }
 
-  private stroke(ch: Choice, wish: [number, number] | null, freeze: number | null, log: boolean): void {
+  private stroke(ch: Choice, log: boolean, wish?: [number, number], freeze: number | null = null): void {
     const r = this.rally!;
-    // Also when a saved point is played again, so that it goes on in the same way.
-    if (r.hitter === this.me) this.stand = null;
-    else if (this.asks()) this.stand = { wish, them: this.depthOfThem() };
+    const open = this.save.open!;
     if (wish) {
       r.wish[2 * this.me] = wish[0];
       r.wish[2 * this.me + 1] = wish[1];
     }
-    if (log) this.save.open!.steps.push({ hitter: r.hitter, choice: packChoice(ch), ...(wish ? { wish } : {}) });
+    // They may have thought of another way to take it since time stood still, and then turn from where they were.
+    const since = log && r.hitter !== this.me ? open.asked?.at(-1) : undefined;
+    if (since !== undefined) freeze = this.film!.strokes.at(-1)!.at + since;
+    if (log) {
+      open.steps.push({ hitter: r.hitter, choice: packChoice(ch) });
+      delete open.asked;
+    }
     shoot(this.film!, r, ch, freeze);
   }
 
@@ -287,6 +314,7 @@ export class Session {
     const r = this.rally!;
     const open = this.save.open!;
     open.winner = r.winner as Team;
+    delete open.asked;
     this.save.keys.push(open);
     this.save.open = null;
     this.book(this.plan!, r);
@@ -327,6 +355,7 @@ export function rewind(setup: MatchSetup, me: number, log: PointLog, index: numb
     }
     if (reel) shoot(reel, r, unpackChoice(s.choice));
     else r.play(unpackChoice(s.choice));
+    for (const m of s.moves ?? []) turn(reel, r, me, ...m);
   }
   return { rally: r, film: reel };
 }

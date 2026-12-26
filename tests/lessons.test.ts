@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import { HELP, shotLine } from '../src/content/help.ts';
 import { newCareer } from '../src/career/create.ts';
 import { careerTrial, finishTrial, trialMate } from '../src/career/trial.ts';
-import { LESSONS, lessonFor } from '../src/match/lessons.ts';
+import { ELSEWHERE, LESSONS, lessonFor } from '../src/match/lessons.ts';
 import { plainChoice, waysOf } from '../src/match/options.ts';
 import { Session, newSave } from '../src/match/session.ts';
 import { renew } from '../src/save/file.ts';
@@ -28,7 +28,7 @@ function evening(seed: number): { s: Session; told: string[] } {
       }
       const rally = s.rally!;
       const choice = plainChoice(rally);
-      const l = lessonFor({ rally, ways: waysOf(rally), choice, floor: true, quiz: false }, told);
+      const l = lessonFor({ rally, ways: waysOf(rally), choice, quiz: false }, told);
       if (l) told.push(l.id);
       s.play(choice, null);
     }
@@ -48,11 +48,11 @@ test('the trial starts with my own serve, and is one tiebreak to ten', () => {
 });
 
 test('the first lessons always come first, whatever the engine does with the rally', () => {
-  for (const { told } of evenings) expect(told.filter((id) => id !== 'follow' && id !== 'danger').slice(0, 4)).toEqual(['serve', 'aim', 'shot', 'power']);
+  for (const { told } of evenings) expect(told.filter((id) => id !== 'danger').slice(0, 4)).toEqual(['serve', 'aim', 'shot', 'power']);
 });
 
 test('almost everything is told in one evening, and it is winnable without knowing anything', () => {
-  for (const id of ['danger', 'mate', 'lob', 'open', 'run', 'them']) expect(evenings.filter((e) => e.told.includes(id)).length, id).toBeGreaterThan(50);
+  for (const id of ['danger', 'mate', 'lob', 'open', 'them']) expect(evenings.filter((e) => e.told.includes(id)).length, id).toBeGreaterThan(50);
   expect(evenings.filter((e) => e.s.score.winner === 0).length).toBeGreaterThan(44);
 });
 
@@ -74,6 +74,7 @@ test('a career with a running trial survives saving, and forgets it afterwards',
 test('a lesson fits on the screen, and help stays short', () => {
   expect(new Set(LESSONS.map((l) => l.id)).size).toBe(LESSONS.length);
   for (const l of LESSONS) expect(Math.max(l.text.length, l.tried?.length ?? 0), l.id).toBeLessThan(100);
+  for (const text of Object.values(ELSEWHERE)) expect(text.length, text).toBeLessThan(100);
   for (const s of Object.keys(SHOT_SPECS) as Shot[]) expect(shotLine(s).length, s).toBeLessThan(100);
   for (const [topic, h] of Object.entries(HELP)) for (const e of h.entries) expect(e.text.length, `${topic}, ${e.name}`).toBeLessThan(170);
 });

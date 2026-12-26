@@ -95,7 +95,7 @@ function netted(p: SimPlayer, shot: Shot, ball: Ball, to: readonly [number, numb
 /** Seconds to a ball this far away, straight ahead or straight back. */
 function run(p: SimPlayer, metres: number, back = false): number {
   const s = seatFor(p);
-  return timeToReach({ x: 0, y: back ? -2 : -8, vx: 0, vy: 0, delay: s.legs.reaction, tx: 0, ty: 0 }, s.legs, 0, back ? -2 - metres : -8 + metres);
+  return timeToReach({ x: 0, y: back ? -2 : -8, vx: 0, vy: 0, delay: s.legs.reaction, tx: 0, ty: 0, since: 0 }, s.legs, 0, back ? -2 - metres : -8 + metres);
 }
 /** Seconds before opponents move to my favourite side, or to the one I hardly use. */
 function lean(p: SimPlayer, side: 0 | 2): number {

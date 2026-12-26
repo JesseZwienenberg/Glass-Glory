@@ -1,7 +1,7 @@
 import { sideOf, zoneOf, type PointContext, type Seat } from './context.ts';
 import { Contact, KINDS, Kind, findContacts, standAt, type ContactKind } from './contact.ts';
 import { facing, partnerOf, teamOf, type Team } from './court.ts';
-import { BACK, MID, NET, coverSpot, lineAfter, lineDepth, spotX } from './formation.ts';
+import { BACK, MID, NET, coverSpot, lineAfter, lineDepth, spotX, type Line } from './formation.ts';
 import { bodyAt, type Body, type Legs, type Spot } from './movement.ts';
 import { End, Flight, losesPoint, simulate, type EndKind, type Launch } from './physics.ts';
 import { Rng, hash } from './rng.ts';
@@ -67,7 +67,7 @@ export interface StrokeRecord {
   end: EndKind;
 }
 
-const newBody = (): Body => ({ x: 0, y: 0, vx: 0, vy: 0, delay: 0, tx: 0, ty: 0 });
+const newBody = (): Body => ({ x: 0, y: 0, vx: 0, vy: 0, delay: 0, tx: 0, ty: 0, since: 0 });
 
 function copyBody(a: Body, b: Body): void {
   a.x = b.x;
@@ -77,6 +77,7 @@ function copyBody(a: Body, b: Body): void {
   a.delay = b.delay;
   a.tx = b.tx;
   a.ty = b.ty;
+  a.since = b.since;
 }
 
 /** How much the best way to take this ball is a middle ball: 1 on the centre line, 0 near a side. */
@@ -93,14 +94,15 @@ function middleness(list: readonly Contact[]): number {
   return Math.max(0, 1 - Math.abs(x) / 2);
 }
 
-/** Moves a body along its way for `time` seconds. */
+/** Moves a body along its way, to `time` seconds after the last hit. */
 export function advance(b: Body, legs: Legs, time: number): void {
   bodyAt(b, legs, time, spot);
   b.x = spot.x;
   b.y = spot.y;
   b.vx = spot.vx;
   b.vy = spot.vy;
-  b.delay = Math.max(0, b.delay - time);
+  b.delay = Math.max(0, b.delay - (time - b.since));
+  b.since = 0;
 }
 
 /** How often two partners both wait for a ball that either could take. `gap`: how much better it is for one of them. */
@@ -242,6 +244,9 @@ export class Rally {
    * their own judgement. Used when the same partner plays two balls in a row.
    */
   readonly wish = new Float64Array(8).fill(NaN);
+  /** The line on which the pair that hit last wants to be, and where their ball lands across the court. */
+  line: Line = NET;
+  landX = 0;
 
   constructor(ctx: PointContext) {
     this.ctx = ctx;
@@ -286,6 +291,8 @@ export class Rally {
     this.incoming = o.incoming;
     this.surprise = o.surprise;
     this.between = o.between;
+    this.line = o.line;
+    this.landX = o.landX;
     for (let i = 0; i < 4; i++) {
       copyBody(this.bodies[i]!, o.bodies[i]!);
       this.run[i] = o.run[i]!;
@@ -324,6 +331,7 @@ export class Rally {
     b.delay = 0;
     b.tx = x;
     b.ty = y;
+    b.since = 0;
   }
 
   private setUp(): void {
@@ -445,6 +453,21 @@ export class Rally {
     this.receive(other, ch);
   }
 
+  /**
+   * Player `i` changes their mind: from `at` seconds after the last hit they go to (x, y). Only for a player whose
+   * pair does not have the ball. Whoever plays it sees that, so ways to take it that have gone by are gone.
+   */
+  turn(i: number, at: number, x: number, y: number): void {
+    const b = this.bodies[i]!;
+    const { x: ox, y: oy } = b;
+    advance(b, this.ctx.seats[i]!.legs, at);
+    this.run[i] = this.run[i]! + Math.hypot(b.x - ox, b.y - oy);
+    b.since = at;
+    b.tx = x;
+    b.ty = y;
+    for (const c of this.contacts) if (c.t < at) c.ok = false;
+  }
+
   private recoverTo(ch: Choice, c: Contact, team: Team, dir: number, time: number): void {
     const { ctx, bodies, hitter: h } = this;
     const mate = partnerOf(h);
@@ -454,6 +477,8 @@ export class Rally {
     const landX = flight.bounced ? flight.bounceX : ch.tx;
     const landDepth = flight.bounced ? flight.bounceY * dir : ch.ty * dir;
     const line = lineAfter(ctx, team, ch.shot, Math.abs(c.y), landDepth, time, up);
+    this.line = line;
+    this.landX = landX;
     for (const i of [h, mate]) {
       const b = bodies[i]!;
       const mind = ctx.seats[i]!.mind;

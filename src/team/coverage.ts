@@ -56,7 +56,7 @@ export function coverageOf(pair: SimPair, line: 'net' | 'back'): Coverage {
   const bodies = [0, 1].map((i): Body => {
     const x = spotX(ctx, i, at, 0);
     const y = -lineDepth(ctx, i, at);
-    return { x, y, vx: 0, vy: 0, delay: ctx.seats[i]!.legs.reaction, tx: x, ty: y };
+    return { x, y, vx: 0, vy: 0, delay: ctx.seats[i]!.legs.reaction, tx: x, ty: y, since: 0 };
   });
   const columns = (2 * HALF_WIDTH) / CELL;
   const rows = HALF_LENGTH / CELL;

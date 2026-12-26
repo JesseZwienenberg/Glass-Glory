@@ -1,5 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { Session, newSave, rewind, type SessionSave } from '../src/match/session.ts';
+import { place, rather } from '../src/match/film.ts';
+import { chancesOf, plainChoice } from '../src/match/options.ts';
 import { playMatch, setupFor, stepOn } from './helpers.ts';
 
 const copy = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
@@ -63,46 +65,111 @@ test('the books balance', () => {
   expect(save.swings.filter((x) => x.key)).toHaveLength(save.keys.length);
 });
 
-describe('while my partner plays ball after ball', () => {
-  /** Plays a match in which I always go to `spot`, and counts my partner's balls in a row, the runs they came in, and how often I was asked. */
-  function play(seed: number, spot: [number, number] | null, reload = false) {
-    const n = { asked: 0, balls: 0, runs: 0, elsewhere: 0 };
+describe('where I go', () => {
+  type Spot = [number, number];
+  /** Plays a match in which `go` says where I go. Saves and loads before every step when asked to. */
+  function play(seed: number, go: (s: Session, m: { at: number; last: boolean }) => Spot | null, reload = false): Session {
     let s = new Session(newSave(setupFor(seed), 0));
     for (;;) {
       s.skip();
-      if (s.over) return { ...n, save: copy(s.save) };
+      if (s.over) return s;
       s.begin();
       for (let m = s.moment(); m.kind !== 'done'; m = s.moment()) {
-        if (m.kind === 'move') {
-          n.asked++;
-          s.move(spot);
-        } else stepOn(s);
+        if (m.kind === 'move') s.move(go(s, m));
+        else stepOn(s);
         if (reload) s = new Session(copy(s.save));
       }
-      const { steps } = s.save.open!;
-      const again = (i: number): boolean => i >= 3 && steps[i]!.hitter === 1 && steps[i - 2]!.hitter === 1;
-      steps.forEach((step, i) => {
-        if (!again(i)) return;
-        n.balls++;
-        if (!again(i - 2)) n.runs++;
-        if (spot && !step.wish) n.elsewhere++;
-      });
       s.finish();
     }
   }
 
-  test('I am asked at the first one, and not every time after that', () => {
-    const all = Array.from({ length: 12 }, (_, i) => play(i + 1, null));
-    const sum = (k: 'asked' | 'balls' | 'runs'): number => all.reduce((t, x) => t + x[k], 0);
-    expect(sum('asked')).toBeGreaterThanOrEqual(sum('runs'));
-    expect(sum('asked') - sum('runs')).toBeLessThan(0.6 * (sum('balls') - sum('runs')));
+  test('is asked after every ball of ours that they have to play, and again just before they hit when there is time', () => {
+    const seen: { hit: number; last: boolean }[] = [];
+    const s = play(4, (x, m) => {
+      const r = x.rally!;
+      expect(r.hitter).toBeGreaterThan(1);
+      expect(m.at).toBeLessThan(Math.max(...r.contacts.filter((c) => c.ok).map((c) => c.t)));
+      seen.push({ hit: x.film!.strokes.length, last: m.last });
+      return null;
+    });
+    const balls = s.save.keys.flatMap((k) => k.steps.filter((x, i) => x.hitter < 2 && k.steps[i + 1] && k.steps[i + 1]!.hitter > 1));
+    expect(seen.filter((x) => !x.last)).toHaveLength(balls.length);
+    expect(seen.filter((x) => x.last).length).toBeGreaterThan(0.6 * balls.length);
+    seen.forEach((x, i) => x.last && expect(seen[i - 1]).toEqual({ hit: x.hit, last: false }));
   });
 
-  test('the place I chose stays mine until I am asked again, also after a reload', () => {
-    for (const seed of [2, 7, 8]) {
-      const plain = play(seed, [-2, -5]);
-      expect(plain.elsewhere).toBe(0);
-      expect(play(seed, [-2, -5], true)).toEqual(plain);
+  test('is up to me, both times, and survives a reload', () => {
+    const go = (_: Session, m: { last: boolean }): Spot => (m.last ? [-1, -4] : [-3, -7]);
+    const s = play(6, go);
+    const moves = s.save.keys.flatMap((k) => k.steps.flatMap((x) => x.moves ?? []));
+    expect(moves.length).toBeGreaterThan(20);
+    for (const [at, x, y] of moves) {
+      expect(at).toBeGreaterThan(0);
+      expect([[-1, -4], [-3, -7]]).toContainEqual([x, y]);
     }
+    expect(copy(play(6, go, true).save)).toEqual(copy(s.save));
+    for (const log of s.save.keys) {
+      log.steps.forEach((x, i) => expect(rewind(s.save.setup, 0, log, i).rally.hitter).toBe(x.hitter));
+      expect(rewind(s.save.setup, 0, log, log.steps.length).rally.winner).toBe(log.winner);
+    }
+  });
+
+  test('changes nothing when I go on to where I was going', () => {
+    const s = new Session(newSave(setupFor(9), 0));
+    s.skip();
+    s.begin();
+    while (s.moment().kind === 'shot') stepOn(s);
+    const m = s.moment();
+    if (m.kind !== 'move') throw new Error('No ball of ours came back');
+    s.move(null);
+    const again = s.moment();
+    if (again.kind !== 'move' || !again.last) return;
+    const { moves } = s.save.open!.steps.at(-1)!;
+    s.move(null);
+    expect(s.save.open!.steps.findLast((x) => x.moves)?.moves).toEqual(moves);
+  });
+
+  test('is a run without jumps in the film, also when I change my mind about when to take the ball', () => {
+    const spot = { x: 0, y: 0, vx: 0, vy: 0 };
+    let checked = 0;
+    for (const seed of [2, 3]) {
+      const s = new Session(newSave(setupFor(seed), 0));
+      let k = 0;
+      for (let points = 0; points < 6; points++) {
+        s.skip();
+        if (s.over) break;
+        s.begin();
+        for (let m = s.moment(); m.kind !== 'done'; m = s.moment()) {
+          k++;
+          if (m.kind === 'move') s.move(m.last ? null : [k % 2 ? -3 : 2, k % 3 ? -3 : -8]);
+          else {
+            const film = s.film!;
+            const r = s.rally!;
+            const chances = chancesOf(r);
+            let now: number | null = null;
+            if (chances.length > 1) {
+              now = film.strokes.at(-1)!.at + Math.max(0.1, chances[0]!.best.t - 0.42);
+              rather(film, chances[1]!.best, now);
+            }
+            s.play(plainChoice(r, chances.at(-1)!.ways.map((w) => w.contact)), now);
+          }
+        }
+        const film = s.film!;
+        for (let who = 0; who < 4; who++) {
+          let last = { ...place(film, who, 0, spot) };
+          for (let t = 0.02; t < film.over!.at; t += 0.02) {
+            const next = { ...place(film, who, t, spot) };
+            // Nobody runs at 11 metres per second. The lunge of the last moment is quicker than a run.
+            if (!film.strokes.some((x) => Math.abs(x.at - t) < 0.05 || (x.shot === 'serve' && Math.abs(x.at - t) < 2.2))) {
+              expect(Math.hypot(next.x - last.x, next.y - last.y) / 0.02, `${seed} ${points} ${who} ${t.toFixed(2)}`).toBeLessThan(11);
+              checked++;
+            }
+            last = next;
+          }
+        }
+        s.finish();
+      }
+    }
+    expect(checked).toBeGreaterThan(2000);
   });
 });

@@ -50,6 +50,8 @@ export interface Body {
   delay: number;
   tx: number;
   ty: number;
+  /** Seconds after the last hit that all of this is about. Zero, unless they changed their mind since: see `Rally.turn`. */
+  since: number;
 }
 
 /** A player who is still moving glides on a little before turning. */
@@ -93,8 +95,9 @@ export interface Spot {
   vy: number;
 }
 
-/** Where a body is after `time` seconds on its way to its target. The inverse of `timeToReach`. */
-export function bodyAt(b: Body, legs: Legs, time: number, out: Spot): Spot {
+/** Where a body is `after` seconds after the last hit, on its way to its target. The inverse of `timeToReach`. */
+export function bodyAt(b: Body, legs: Legs, after: number, out: Spot): Spot {
+  const time = after - b.since;
   if (time <= b.delay) {
     const g = time * GLIDE;
     out.x = b.x + b.vx * g;

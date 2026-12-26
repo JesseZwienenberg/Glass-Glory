@@ -74,8 +74,8 @@ const spread: Spread = { speed: 0, lift: 0, aim: 0, spin: 0, dip: 0 };
 const stroke = newStroke();
 const spot: Spot = { x: 0, y: 0, vx: 0, vy: 0 };
 const foes: [Body, Body] = [
-  { x: 0, y: 0, vx: 0, vy: 0, delay: 0, tx: 0, ty: 0 },
-  { x: 0, y: 0, vx: 0, vy: 0, delay: 0, tx: 0, ty: 0 },
+  { x: 0, y: 0, vx: 0, vy: 0, delay: 0, tx: 0, ty: 0, since: 0 },
+  { x: 0, y: 0, vx: 0, vy: 0, delay: 0, tx: 0, ty: 0, since: 0 },
 ];
 
 const shotWeights = new Float64Array(SHOTS.length);

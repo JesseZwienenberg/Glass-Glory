@@ -257,7 +257,7 @@ export interface Coverage {
 /** Somebody who is always there in time, for a ball nobody gets to. */
 function anyway(r: Rally, f: Flight, serve: boolean): Take {
   const seat = serve ? r.receiver : (1 - teamOf(r.hitter)) * 2;
-  const b: Body = { x: f.bounceX, y: f.bounceY, vx: 0, vy: 0, delay: 0, tx: f.bounceX, ty: f.bounceY };
+  const b: Body = { x: f.bounceX, y: f.bounceY, vx: 0, vy: 0, delay: 0, tx: f.bounceX, ty: f.bounceY, since: 0 };
   comfort(r, f, seat, b, true, listA);
   const c = listA.find((x) => x.ok);
   const contact = new Contact();
@@ -272,37 +272,58 @@ function anyway(r: Rally, f: Flight, serve: boolean): Take {
  * they play an ordinary shot from there: that takes a lot longer.
  */
 export function coverage(r: Rally, ch: Choice, me: number, fields: readonly [Field, Field] | null, to: readonly [number, number] = [ch.px, ch.py]): Coverage {
-  const { seats, physics } = r.ctx;
   const mate = partnerOf(me);
   const serve = ch.shot === 'serve';
   const f = perfectFlight(r, ch, trial);
   const take = takenBy(r, ch, f) ?? anyway(r, f, serve);
-  const c = take.contact;
-  const them = seats[take.seat]!;
-  const { name: shot } = legalShots(c, serve)[0]!;
-  const stroke = strokeOf(them.skills, { shot, risk: 'normal', spin: SPINS[shot].usual });
-
-  // Everybody runs until they hit, and then has to read the ball.
   const bodies = bodiesAfter(r, ch);
   const goals = { [me]: to, [mate]: me === r.hitter ? mateSpot(r, ch) : [ch.px, ch.py] } as Record<number, readonly [number, number]>;
   for (const i of [me, mate]) {
     const b = bodies[i]!;
     [b.tx, b.ty] = goals[i]! as [number, number];
+  }
+  return leftOpen(r, bodies, take.seat, take.contact, serve, me, to, fields);
+}
+
+/**
+ * The same while our ball is on its way to them, and I choose from `at` seconds after our hit to go to `to`.
+ * `them` is how they are going to take it.
+ */
+export function standing(r: Rally, me: number, at: number, to: readonly [number, number], them: Contact, fields: readonly [Field, Field] | null): Coverage {
+  const bodies = r.bodies.map((b) => ({ ...b }));
+  const b = bodies[me]!;
+  // On my way there already, I run on as I do.
+  if (Math.hypot(b.tx - to[0], b.ty - to[1]) > 0.05) {
+    advance(b, r.ctx.seats[me]!.legs, at);
+    [b.tx, b.ty] = to as [number, number];
+    b.since = at;
+  }
+  return leftOpen(r, bodies, r.hitter, them, r.isReturn, me, to, fields);
+}
+
+/** Everybody runs until `seat` plays `c`, and then has to read the ball. Changes the bodies. */
+function leftOpen(r: Rally, bodies: readonly Body[], seat: number, c: Contact, isReturn: boolean, me: number, to: readonly [number, number], fields: readonly [Field, Field] | null): Coverage {
+  const { seats, physics } = r.ctx;
+  const mate = partnerOf(me);
+  const { name: shot } = legalShots(c, isReturn)[0]!;
+  const stroke = strokeOf(seats[seat]!.skills, { shot, risk: 'normal', spin: SPINS[shot].usual });
+  for (const i of [me, mate]) {
+    const b = bodies[i]!;
     advance(b, seats[i]!.legs, c.t);
-    b.delay = readDelay(r.ctx, i, b, take.seat, stroke.read);
+    b.delay = readDelay(r.ctx, i, b, seat, stroke.read);
   }
   const mine = bodies[me]!;
   const his = bodies[mate]!;
   const where = { me: { x: mine.x, y: mine.y, late: Math.hypot(mine.x - to[0], mine.y - to[1]) > 0.35 }, mate: { x: his.x, y: his.y } };
   if (!fields) return where;
-  const sign = facing(teamOf(take.seat));
+  const sign = facing(teamOf(seat));
   for (let j = 0; j < ASK_Y; j++)
     for (let i = 0; i < ASK_X; i++) {
       const x = askX(i);
       const y = askDepth(j) * sign;
       solveLaunch(physics, stroke, c, flightTime(c, stroke, x, y), x, y, launch);
       luck.reseed(0);
-      simulate(trial, physics, teamOf(take.seat), launch, luck);
+      simulate(trial, physics, teamOf(seat), launch, luck);
       askedA[j * ASK_X + i] = comfort(r, trial, me, mine, false, listA) - EASY;
       askedB[j * ASK_X + i] = comfort(r, trial, mate, his, false, listB) - EASY;
     }
