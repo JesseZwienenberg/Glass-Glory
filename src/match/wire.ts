@@ -22,8 +22,8 @@ export function wireSpot(f: Flight): { x: number; y: number; z: number } | null 
 const FOR_THE_FENCE: readonly Shot[] = ['rulo'];
 
 const SAYS: Record<Drops, string> = {
-  0: 'The fence hardly ever holds this one.', 1: 'The fence seldom holds this one.', 2: 'The fence may hold this one.',
-  3: 'The fence often holds this one, and then it drops straight down.',
+  0: 'This one hardly ever drops down the fence.', 1: 'This one seldom drops down the fence.', 2: 'This one may drop straight down the fence.',
+  3: 'This one often drops straight down the fence.',
 };
 /** What I could change, and how. In the order of what is easiest to understand. */
 const HELPS: readonly (readonly [says: string, change: (c: Choice) => Choice])[] = [
@@ -33,22 +33,48 @@ const HELPS: readonly (readonly [says: string, change: (c: Choice) => Choice])[]
   ['Aim closer to the net.', (c) => ({ ...c, ty: c.ty * 0.75 })],
   ['Aim closer to the side line.', (c) => ({ ...c, tx: Math.sign(c.tx) * Math.min(4.5, Math.abs(c.tx) + 0.6) })],
 ];
+/** Where a ball into the fence usually goes: metres from the middle and from the net. */
+const ACROSS = [4.5, 3.9, 3.3];
+const DEEP = [2.6, 3.4, 4.4];
+/** Below this the best there is from here is not worth a word either. */
+const WORTH = 0.35;
 /** A smaller gain is not worth a word. */
 const CLEARLY = 0.1;
 const trial = new Flight();
+
+/** When no small step helps: another place to aim at, on either fence, first with this swing and then with a firm one full of spin. */
+function elsewhere(r: Rally, ch: Choice, most: number): string {
+  const [side, dir] = [Math.sign(ch.tx) || 1, Math.sign(ch.ty)];
+  const firm = withSpin(withPower(ch, Math.max(0.5, powerOf(ch))), 1);
+  const more = [...(powerOf(firm) > powerOf(ch) ? ['power'] : []), ...(spinOf(firm) > spinOf(ch) ? ['topspin'] : [])].join(' and ');
+  for (const [c, how] of [[ch, ''], [firm, `, with more ${more}`]] as const) {
+    let best = Math.max(WORTH, most);
+    let help = '';
+    for (const [s, where] of [[side, 'Aim short and wide'], [-side, 'Aim short at the other fence']] as const)
+      for (const x of ACROSS) for (const y of DEEP) {
+        const f = perfectFlight(r, { ...c, tx: s * x, ty: dir * y }, trial);
+        if (losesPoint(f.end) || f.hold <= best) continue;
+        best = f.hold;
+        help = `${where}${how}.`;
+      }
+    if (help) return help;
+  }
+  return 'It needs a wider angle than you have here.';
+}
 
 /** One line about the fence, or nothing when the shot has no business there. What it advises is tried first, so it is true. */
 export function fenceSays(r: Rally, ch: Choice, p: ShotPreview): string {
   const drops = dropsOf(p);
   if (drops === 3) return SAYS[3];
-  if (!FOR_THE_FENCE.includes(ch.shot)) return drops === 2 ? `${SAYS[2]} Then it drops straight down.` : '';
+  if (!FOR_THE_FENCE.includes(ch.shot)) return drops === 2 ? SAYS[2] : '';
   let most = p.flight.hold + CLEARLY;
-  let help = drops === 2 ? 'Then it drops straight down.' : 'It needs a wider angle than you have here.';
+  let help = '';
   for (const [says, change] of HELPS) {
     const f = perfectFlight(r, change(ch), trial);
     if (losesPoint(f.end) || f.hold < most) continue;
     most = f.hold + CLEARLY / 2;
     help = says;
   }
-  return `${p.flight.wireT === Infinity ? 'This one doesn\'t get to the fence.' : SAYS[drops]} ${help}`;
+  help ||= drops === 2 ? '' : elsewhere(r, ch, most);
+  return `${p.flight.wireT === Infinity ? 'This one doesn\'t get to the fence.' : SAYS[drops]} ${help}`.trimEnd();
 }

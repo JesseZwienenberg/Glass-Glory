@@ -8,7 +8,7 @@ import { HALF_WIDTH, teamOf } from '../sim/court.ts';
 import type { Steering } from '../match/helm.ts';
 import { ballAt, ballOn, finishOf, strokeAt, type Film, type Mark, type Stroke } from '../match/film.ts';
 import { Restraint, TRICK_TEXT } from '../match/tricks.ts';
-import { Chaser, FAR, acrossOf, eyesAt, headAt, lobAt, lookAside, lookRound, lookUp, rigFor, type Rig, type Shot } from './camera.ts';
+import { Chaser, FAR, acrossOf, eyesAt, headAt, lobAt, lookAside, lookRound, lookUp, rigFor, swing, swingTo, type Rig, type Shot } from './camera.ts';
 import { behind, heroOf, paceOf, sceneAt, scenesOf, type Hero, type Scene } from './cinema.ts';
 import type { Look } from './figure.ts';
 import { glowTexture, Ribbon, shared } from './fx.ts';
@@ -115,6 +115,10 @@ const tilted = (d: number): number => Math.sign(d) * clamp((Math.abs(d) - DEAD) 
 const TURNING = 3.2;
 /** Metres in front of me from which a place to stand for a lob would leave the picture of a low camera at the bottom. */
 const BEHIND_ME = 1.6;
+/** Degrees per second: how fast a low camera swings after a ball into the side fence, at most. */
+const HEAD_SPEED = 220;
+/** Seconds that a low camera looks ahead of a ball into the side fence, because it is always a little late. */
+const AHEAD = 0.12;
 /** Pixels to swipe from the middle to the furthest angle: slowly, because it takes only a few degrees to see depth. */
 const SWIPE = 300;
 
@@ -828,7 +832,7 @@ export class Director {
 
     const won = f.over ? t - f.over.at : -1;
     shared.uCheer.value = f.over ? clamp((won - 0.1) * 2.2, 0, 1) * clamp((3.2 - won) * 0.8, 0.15, 1) * (this.play.drama ? 1 : 0.5) : 0;
-    this.aim(f, ball);
+    this.aim(f, ball, dt);
     const k2 = this.firm > 0 ? 7 + 23 * this.firm : this.turning ? 18 : this.looking && !this.frozen ? 14 : this.frozen ? 3.4 : this.low && this.play.live ? (this.since < 0.6 ? 7 : 11) : this.since < 1.2 ? 7 : 5.5;
     this.chaser.update(this.camera, dt, k2, this.cut, this.still);
     this.overlay.update(this.show, this.camera.position, {
@@ -853,8 +857,10 @@ export class Director {
   }
 
   /** Points the camera: behind our side, higher when time stands still, low for a winner. */
-  private aim(f: Film, ball: P3): void {
+  private aim(f: Film, ball: P3, dt: number): void {
     const { goal } = this.chaser;
+    const { swung } = this;
+    this.swung = 0;
     this.firm = this.filming?.cut ? 1 : 0;
     if (this.filming) {
       this.across.set(1, 0, 0);
@@ -863,14 +869,15 @@ export class Director {
     }
     const rig = this.rig.at(this.turns[this.shown]);
     const above = this.view === 'above';
-    const near = this.low ? this.nearby(ball, f.over !== null && this.t >= f.over.at) : null;
+    const near = this.low ? this.nearby(f, ball, swung, dt) : null;
     const still = this.frozen || this.hop;
     const base = near ?? (above ? (still ? rig.top : rig.flat) : still ? rig.decide : rig.live);
     goal.pos.copy(base.pos);
     goal.look.copy(base.look);
     goal.fov = base.fov;
     const turned = (): void => {
-      acrossOf(goal, this.shown, this.across);
+      // A look aside after the ball doesn't bend my run either.
+      if (this.swung === 0) acrossOf(goal, this.shown, this.across);
       if (this.looking) lookRound(goal, this.shown, this.troupe.at(this.me), this.gaze.x, this.gaze.y);
     };
     if (above || still) {
@@ -922,9 +929,11 @@ export class Director {
 
   /** What a low view keeps in the picture while I aim. */
   private aimedAt: { x: number; y: number } | null = null;
+  /** How far a low camera has swung aside after a ball into the side fence, in degrees. */
+  private swung = 0;
 
   /** The camera of the low views, or null while the ordinary one tells the story. */
-  private nearby(ball: P3, over: boolean): Shot | null {
+  private nearby(f: Film, ball: P3, swung: number, dt: number): Shot | null {
     const me = this.troupe.at(this.me);
     const l = this.overlayLayers;
     const contact = l?.contact;
@@ -947,6 +956,8 @@ export class Director {
       lookAside(this.rig, shot, { x: stand.x, z: -stand.y }, 2 * most);
       return shot;
     }
+    const fenced = this.intoFence(f);
+    const over = !fenced && f.over !== null && this.t >= f.over.at;
     // A ball that comes off the glass behind me stays in the picture, and so does one that goes up, as long as I also see the floor ahead.
     const back = over ? 0 : Math.max(0, ball.z + (eyes ? 0.9 : 1.3) - shot.pos.z);
     shot.pos.z += back;
@@ -956,8 +967,30 @@ export class Director {
     const level = shot.look.y;
     lookUp(shot, ball, eyes ? 34 : 42);
     shot.look.y = level + (shot.look.y - level) * free;
-    if (!over) lookAside(this.rig, shot, ball, most * free, eyes ? null : me);
+    if (!over && !fenced) lookAside(this.rig, shot, ball, most * free, eyes ? null : me);
+    // Never faster than a head turns, also when the ball flies past my ears.
+    const by = fenced ? swingTo(this.rig, shot, fenced, eyes ? null : me) * free : 0;
+    this.swung = this.cut ? by : swung + clamp(by - swung, -HEAD_SPEED * dt, HEAD_SPEED * dt);
+    if (this.swung !== 0) {
+      acrossOf(shot, this.view, this.across);
+      swing(shot, this.swung, eyes ? null : me);
+    }
     return shot;
+  }
+
+  /**
+   * Where to look when a ball of theirs goes into the side fence on our side: it passes me there, or it drops, and I want to see which.
+   * From the ball the eye goes ahead to the place on the fence. A ball that flies past my ears would spin me around.
+   */
+  private intoFence(f: Film): { x: number; z: number } | null {
+    const s = f.strokes[strokeAt(f, this.t)];
+    if (!s || s.hitter < 2 || (f.over && this.t > f.over.at + 0.4)) return null;
+    const fence = s.path.marks.find((m) => m.on === 'mesh' && m.y < 0 && Math.abs(m.x) > HALF_WIDTH - 0.1);
+    if (!fence) return null;
+    const age = this.t - s.at;
+    const [, x, y] = ballOn(s.path, Math.min(age + AHEAD, s.path.dead));
+    const ahead = age < fence.t ? smooth(age / fence.t) : 0;
+    return { x: x + (fence.x - x) * ahead, z: -(y + (fence.y - y) * ahead) };
   }
 
   /** The names on court, each next to its player and out of the way of everything that matters. */
