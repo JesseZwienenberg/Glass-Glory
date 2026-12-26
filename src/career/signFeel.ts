@@ -131,7 +131,7 @@ const LINES: Readonly<Record<string, readonly [Line, Line]>> = {
   swing: [seen('a smash', 'smash'), goes('A smash', 'smash', HIGH)],
   still: [free('a bandeja', 'bandeja'), goes('A smash', 'smash', HIGH)],
   fence: [['After the glass a kick smash reaches', (p) => metres(top(flown(p, 'kick', KICK, [3.8, 4.2]), 'glass') / 100)], free('a smash', 'smash')],
-  heavy: [goes('A drive', 'ground', DRIVE), lands('A block', 'block', VOLLEY)],
+  heavy: [goes('A smash', 'smash', HIGH), lands('A block', 'block', VOLLEY)],
   first: [lands('As third stroke a drive', 'ground', DRIVE, { shots: 2 }), lands('After ten strokes it', 'ground', DRIVE, { shots: 10 })],
   arm: [['You reach', (p) => metres(seatFor(p).legs.stretch)], lands('A drive in a hurry', 'ground', { ...DRIVE, slack: 0.15 })],
   start: [['You leave after', (p) => ms(seatFor(p).legs.reaction)], ['Wrong-footed, after', (p) => ms(seatFor(p).legs.reaction * (1 + 0.35 * (seatFor(p).flair?.guess ?? 1)))]],

@@ -120,7 +120,7 @@ export function stepsOn(steps: Steps, o: Conditions): Steps {
 /** Whether power suits somebody, for a racket that is about power. */
 export function powerNote(style: Style, steps: Steps): string | null {
   if (steps.power < 5) return null;
-  if (POWER_FOR[style] >= 1.15) return 'You live from your smash, so power counts for more with you.';
+  if (POWER_FOR[style] >= 1.15) return 'You live from hitting hard, so power counts for more with you.';
   return POWER_FOR[style] <= 0.85 ? 'You win your points with patience, so power counts for less with you.' : null;
 }
 

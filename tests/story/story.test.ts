@@ -8,6 +8,7 @@ import { drawOf, enterTournament, partnersFor } from '../../src/career/tournamen
 import { spendWeek } from '../../src/career/training.ts';
 import { ME, type Career } from '../../src/career/types.ts';
 import { carryOut, outcomeAt } from '../../src/story/apply.ts';
+import { signed } from '../../src/career/signatures.ts';
 import { liveStory } from '../../src/story/bot.ts';
 import { answerEvent, chanceOf, eventOf, remindersOf } from '../../src/story/events.ts';
 import { FACTS, followStory, readNews } from '../../src/story/follow.ts';
@@ -361,6 +362,14 @@ describe('The Mirror', () => {
     const yes = followStory(answerEvent(week, 0).career);
     expect(showdownOf(yes)).not.toBeNull();
     expect(eventOf(yes)).toBeNull();
+  });
+
+  test('has everything you have, your racket and your signatures too', () => {
+    const mine: Career = { ...at5, signatures: { owned: ['corner', 'arm'], equipped: ['corner'], toChoose: [] } };
+    const on = followStory(signed({ ...mine, story: { ...mine.story, facts: { ...mine.story.facts, mirror: 2 } } }));
+    expect(meIn(on).player.signatures).toHaveLength(1);
+    expect(showdownOf(on)!.opponents[0].signatures).toEqual(meIn(on).player.signatures);
+    expect(showdownOf(on)!.opponents[1].signatures).toBeUndefined();
   });
 
   test('is as good as you are, and it is one match that counts', () => {
