@@ -3,6 +3,8 @@
  * The rig is posed directly in world space (see motion.ts), so bones have no hierarchy.
  */
 import * as THREE from 'three';
+import type { RacketKind } from '../data/rackets.ts';
+import { HEAD_MIDDLE, HOLE, HOLES, headOutline } from './racket.ts';
 
 export const B = {
   pelvis: 0, chest: 1, head: 2,
@@ -25,7 +27,7 @@ export interface Look {
   hair: Hair; hairColor: string; skin: string;
   beard?: boolean; headband?: string; cap?: string; skirt?: boolean;
   shirt: string; trim: string; shorts: string; socks: string; shoes: string;
-  racket: string; racketFace: string;
+  racket: string; racketFace: string; shape?: RacketKind;
   /** Standing habit: how upright, how wide. */
   stoop: number; stance: number;
 }
@@ -102,7 +104,7 @@ class Builder {
   }
 
   /** Padel racket in its own space: grip at the origin, head along +y, face along z. */
-  racket(k: number, frame: string, face: string, grip: string): void {
+  racket(k: number, frame: string, face: string, grip: string, kind: RacketKind): void {
     const w: W = [B.racket, 1];
     this.loft([
       { y: -0.07 * k, rx: 0.019 * k, rz: 0.019 * k, w },
@@ -110,12 +112,7 @@ class Builder {
     ], grip, 6);
     const n = 20;
     const half = 0.021 * k;
-    const outline = (s: number): [number, number][] => Array.from({ length: n }, (_, i) => {
-      const a = (i / n) * Math.PI * 2 - Math.PI / 2;
-      const low = Math.max(0, -Math.sin(a));
-      const rx = 0.128 * (1 - 0.42 * low ** 1.6);
-      return [Math.cos(a) * rx * s * k, (0.245 + Math.sin(a) * (0.15 + 0.03 * low) * s) * k];
-    });
+    const outline = (s: number): [number, number][] => headOutline(kind, n, s).map(([x, y]) => [x * k, y * k]);
     // Two struts of the throat.
     for (const side of [-1, 1]) {
       this.loft([
@@ -135,7 +132,7 @@ class Builder {
       const edge = row(outer, sign * half * 0.7, cf);
       const lip = row(inner, sign * half, cf);
       const flat = row(inner, sign * half, cc);
-      const mid = this.vert(0, 0.245 * k, sign * half, cc, w);
+      const mid = this.vert(0, HEAD_MIDDLE * k, sign * half, cc, w);
       for (let i = 0; i < n; i++) {
         const j = (i + 1) % n;
         const tri = (a: number, b: number, c: number): void => { if (sign > 0) this.idx.push(a, b, c); else this.idx.push(a, c, b); };
@@ -144,11 +141,11 @@ class Builder {
         tri(flat[i]!, flat[j]!, mid);
       }
       // The holes.
-      for (const [hx, hy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1], [0, 2], [0, -2]] as const) {
-        const cx = hx * 0.037 * k;
-        const cy = (0.25 + hy * 0.037) * k;
+      for (const [hx, hy] of HOLES) {
+        const cx = hx * HOLE.gap * k;
+        const cy = (HOLE.middle + hy * HOLE.gap) * k;
         const m = this.vert(cx, cy, sign * half * 1.06, dark, w);
-        const ring = Array.from({ length: 6 }, (_, i) => this.vert(cx + Math.cos((i * Math.PI) / 3) * 0.0095 * k, cy + Math.sin((i * Math.PI) / 3) * 0.0095 * k, sign * half * 1.06, dark, w));
+        const ring = Array.from({ length: 6 }, (_, i) => this.vert(cx + Math.cos((i * Math.PI) / 3) * HOLE.radius * k, cy + Math.sin((i * Math.PI) / 3) * HOLE.radius * k, sign * half * 1.06, dark, w));
         for (let i = 0; i < 6; i++) {
           if (sign > 0) this.idx.push(m, ring[i]!, ring[(i + 1) % 6]!);
           else this.idx.push(m, ring[(i + 1) % 6]!, ring[i]!);
@@ -393,7 +390,7 @@ export function buildFigure(look: Look, p: Proportions, left = false): Figure {
       { y: hy + r * 0.46, z: r * 0.9, rx: r * 0.7, rz: r * 0.72, w: H },
     ], look.cap, 10);
   }
-  b.racket(racketScale, look.racket, look.racketFace, '#1b1d22');
+  b.racket(racketScale, look.racket, look.racketFace, '#1b1d22', look.shape ?? 'allround');
 
   // Bind pose: every bone sits at its joint with no rotation.
   const at: [number, number, number][] = [];

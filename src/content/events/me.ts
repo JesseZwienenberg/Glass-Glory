@@ -1,8 +1,44 @@
 /** Events about the player: the body, the head and the shots. */
 import type { EventSpec } from '../../story/types.ts';
-import { club, form, fresher, know, learn, mood, tired, together } from '../effects.ts';
+import { club, form, fresher, know, learn, mood, tired, together, vouchers } from '../effects.ts';
 
 export const MY_EVENTS: readonly EventSpec[] = [
+  {
+    id: 'foundRacket', title: 'Somebody else\'s racket', theme: 'club', rest: 120,
+    text: 'Behind court 4 you find a racket in the bushes. Expensive, hardly used, and wet on one side.',
+    choices: [
+      {
+        label: 'Hand it in at the bar', hint: 'Honest. Sometimes that pays.',
+        result: { line: 'It belongs to the chairman, who had told everybody it was stolen. You get vouchers, and a request to forget this.', effects: [vouchers(5)] },
+      },
+      {
+        label: 'Put it in the group chat', hint: 'Good for a laugh with the team.',
+        result: { line: 'Eleven people say that it is theirs. One of them knows what colour it is.', effects: [mood('everybody', 0.1)] },
+      },
+      {
+        label: 'Hit a few balls with it first', hint: 'It would do your arm good. Somebody may recognise it.',
+        result: { line: 'It plays beautifully. The owner, who is standing behind you, agrees.', effects: [form('me', 0.3), club(-0.03)] },
+      },
+    ],
+  },
+  {
+    id: 'cardboard', title: 'You, in cardboard', theme: 'club', needs: [{ level: [6, 1] }], rest: 160,
+    text: 'The club shop wants a life-size photo of you between the shoes and the grips. "People trust somebody who sweats," says the man behind the counter.',
+    choices: [
+      {
+        label: 'Pose for it', hint: 'Vouchers for you. The others will have something to say about it.',
+        result: { line: 'You stand next to the till. By Sunday you have a moustache.', effects: [vouchers(9), mood('everybody', -0.1)] },
+      },
+      {
+        label: 'Only with the whole team', hint: 'Less for you, and a very wide piece of cardboard.',
+        result: { line: 'It does not fit through the door, so you all stand in the car park.', effects: [vouchers(3), mood('everybody', 0.12)] },
+      },
+      {
+        label: 'Say that you would rather train', hint: 'You mean it, and you had better show it.',
+        result: { line: 'You train. The cardboard has become somebody from the second team, who has never sold so many socks.', effects: [learn('best', 0.6), tired(0.05)] },
+      },
+    ],
+  },
   {
     id: 'niggle', title: 'The elbow makes a sound', theme: 'body', needs: ['tired'], weight: 3, rest: 60,
     text: 'When you bend your arm, your elbow sounds like a bag of crisps. It does not hurt. It is only trying to tell you something.',

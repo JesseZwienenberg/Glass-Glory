@@ -5,6 +5,7 @@ import type { Conditions } from '../sim/physics.ts';
 import type { Rally } from '../sim/rally.ts';
 import { SHOT_SPECS } from '../sim/shots.ts';
 import { levelOf } from '../sim/levels.ts';
+import { modelOf, type RacketKind } from '../data/rackets.ts';
 import { TRAIT_TEXT } from '../data/shots.ts';
 import { answerer, describe, flawOf } from '../match/explain.ts';
 import { traitsOf } from '../match/read.ts';
@@ -12,6 +13,8 @@ import type { Weighed } from '../match/review.ts';
 import type { Names } from '../match/story.ts';
 import { unpackChoice } from '../match/session.ts';
 import type { Mark } from './types.ts';
+
+const RACKET_WORDS: Record<RacketKind, string> = { power: 'power', allround: 'forgiving', control: 'control' };
 
 const pct = (v: number): string => `${Math.round(v * 100)}%`;
 /** Nothing in padel is certain, whatever 600 play-outs say. */
@@ -24,6 +27,8 @@ export const MARK_TEXT: Record<Mark, string> = { solved: 'Solved', close: 'Close
 export function aboutMe(r: Rally, me: number, weather?: Conditions): string {
   const traits = traitsOf(r.ctx, teamOf(me) as 0 | 1, me, 5);
   const said = [traits.find((t) => t.strong), traits.find((t) => !t.strong)].flatMap((t) => (t ? [small(TRAIT_TEXT[t.attribute][t.strong ? 'strong' : 'weak'])] : []));
+  const { racket } = r.ctx.seats[me]!.player;
+  if (racket) said.push(`${RACKET_WORDS[modelOf(racket.id).kind]} racket`);
   return `Level ${levelOf(r.ctx.seats[me]!.player.rating)}. You: ${said.length ? said.join(', ') : 'a bit of everything'}.${weather ? ` ${forecastOf(weather).title}.` : ''}`;
 }
 

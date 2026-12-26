@@ -5,8 +5,8 @@ import { Rng, hashText } from '../sim/rng.ts';
 import type { Side, Style } from '../sim/types.ts';
 import type { Look } from '../view/figure.ts';
 
-/** What somebody looks like, whatever they wear. */
-export type Body = Omit<Look, 'name' | 'shirt' | 'trim' | 'shorts' | 'socks' | 'racket'>;
+/** What somebody looks like, whatever they wear. A racket of their own has its own frame. */
+export type Body = Omit<Look, 'name' | 'shirt' | 'trim' | 'shorts' | 'socks' | 'racket'> & { frame?: string };
 
 export interface Person {
   id: string;
@@ -118,4 +118,7 @@ export function bodyOf(id: string): Body {
 const US = { shirt: '#ff5a36', trim: '#ffd9c9', shorts: '#15213f', socks: '#ffffff', racket: '#10131b' };
 const THEM = { shirt: '#eef2f8', trim: '#0f1c3a', shorts: '#0f1c3a', socks: '#0f1c3a', racket: '#d7dde8' };
 
-export const dress = (name: string, b: Body, ours: boolean): Look => ({ ...b, ...(ours ? US : THEM), name });
+export const dress = (name: string, { frame, ...b }: Body, ours: boolean): Look => {
+  const kit = ours ? US : THEM;
+  return { ...b, ...kit, racket: frame ?? kit.racket, name };
+};

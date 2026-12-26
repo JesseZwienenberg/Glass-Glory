@@ -12,6 +12,8 @@ export const together = (a: string, by: number, b = 'me'): StoryEffect => ({ kin
 export const club = (by: number): StoryEffect => ({ kind: 'bond', by });
 export const know = (who: string, by: number): StoryEffect => ({ kind: 'knowledge', who, by });
 export const expects = (who: string, by: number): StoryEffect => ({ kind: 'expects', who, by });
+/** For the club shop: rackets, and what the workshop does to them. */
+export const vouchers = (by: number): StoryEffect => ({ kind: 'vouchers', by });
 export const regard = (by: number): StoryEffect => ({ kind: 'regard', by });
 export const offer = (up: number): StoryEffect => ({ kind: 'offer', up });
 export const fact = (name: string, value: number): StoryEffect => ({ kind: 'fact', name, value });

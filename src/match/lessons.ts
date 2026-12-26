@@ -3,11 +3,11 @@
  * what it is about, so it works in every match and with every version of the engine.
  */
 import { Kind } from '../sim/contact.ts';
-import { partnerOf, teamOf } from '../sim/court.ts';
+import { facing, partnerOf, teamOf } from '../sim/court.ts';
 import { previewShot } from '../sim/preview.ts';
 import type { Choice, Rally } from '../sim/rally.ts';
 import { withSpot, type Way } from './options.ts';
-import { dangerOf, takenBy, traitsOf } from './read.ts';
+import { blurOf, dangerOf, lightOf, newField, newLight, takenBy, theirReach, traitsOf } from './read.ts';
 
 /** The part of the screen a lesson points at. */
 export type Spot = 'shots' | 'when' | 'follow' | 'power' | 'views' | 'coach';
@@ -57,6 +57,22 @@ function theyHoldTheNet({ rally: r }: Situation): boolean {
 function easyForThem({ rally: r, choice }: Situation): boolean {
   const c = withSpot(r, choice);
   return dangerOf(takenBy(r, c, previewShot(r, c).flight)) !== '';
+}
+
+const reach = [newField(), newField()] as const;
+const light = newLight();
+/** There is green on their half: with some balls they get everywhere in time. */
+function somethingOpen({ rally: r, choice }: Situation): boolean {
+  theirReach(r, withSpot(r, choice), reach);
+  const { anticipation } = r.ctx.seats[r.hitter]!.player.attributes;
+  return lightOf(reach[0], reach[1], blurOf(anticipation), facing(teamOf(r.hitter)), light).spot !== null;
+}
+
+/** Far enough to see it as a line. */
+function runsSomewhere({ rally: r, choice }: Situation): boolean {
+  const { x, y } = r.contacts[choice.contact]!;
+  const { px, py } = withSpot(r, choice);
+  return Math.hypot(px - x, py - y) > 1;
 }
 
 function someoneStandsOut({ rally: r }: Situation): boolean {
@@ -112,11 +128,11 @@ export const LESSONS: readonly Lesson[] = [
     text: '{mate} plays the other balls, without asking. Time stops when the ball is yours.',
   },
   {
-    id: 'open', title: 'Green floor', fits: playing,
+    id: 'open', title: 'Green floor', fits: (x) => playing(x) && somethingOpen(x),
     text: 'That is where they arrive late, as far as you can tell. The brighter, the later.',
   },
   {
-    id: 'run', title: 'Where you go next', fits: (x) => playing(x) && x.floor,
+    id: 'run', title: 'Where you go next', fits: (x) => playing(x) && x.floor && runsSomewhere(x),
     text: 'The orange line is your run after this shot. Drag its end to stand somewhere else.',
     tried: 'Red is floor the two of you leave open. Some of it always is.',
   },

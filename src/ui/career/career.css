@@ -393,3 +393,44 @@ button.pair { width: 100%; min-height: 44px; padding: 0; background: none; }
 .sign.come { background: linear-gradient(115deg, transparent 47%, #fff 47% 53%, transparent 53%), #1452d8; }
 .help .marks { display: flex; gap: 2px; margin-bottom: 3px; }
 .help .badge { color: #08101f; }
+
+/* --- Rackets ----------------------------------------------------------------------------------- */
+
+.racket { display: block; width: 74px; flex: none; fill: none; stroke-width: 24; transform: rotate(9deg); }
+.racket circle { fill: #0c0f16; }
+.racket .edge { stroke: rgb(255 255 255 / 0.28); stroke-width: 4; }
+.racket .grip { fill: #3a3f4c; }
+.racket .shine { fill: rgb(255 255 255 / 0.18); }
+.bag { display: grid; gap: 4px; }
+.bag button { display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px 12px 10px 10px; background: var(--raised); }
+.bag .mine { box-shadow: inset 5px 0 var(--accent); padding-left: 15px; }
+.bag .about { flex: 1; min-width: 0; }
+.bag strong { display: block; font-size: 23px; font-weight: 800; line-height: 1.1; }
+.bag small { display: block; color: var(--soft); font-size: 16px; }
+.bag small.can { color: var(--target); }
+.bag .locked .racket { opacity: 0.55; }
+.traits { display: grid; gap: 2px; margin-top: 4px; font-size: 16px; line-height: 1.15; }
+.traits li { display: grid; grid-template-columns: 78px 1fr 30px; align-items: center; gap: 8px; }
+.traits b { text-align: right; font-size: 18px; }
+.traits .scale { position: relative; height: 9px; background: #0b1a38; }
+.traits .scale i { position: absolute; top: 0; bottom: 0; }
+.traits .gain { background: #6dffb9; }
+.traits .loss { background: #ff9a80; }
+.traits .zero { width: 2px; background: var(--text); }
+.slip .inside > .traits { gap: 8px; font-size: 18px; }
+.slip .inside > .traits .scale { height: 12px; }
+.slip .inside > .traits small { grid-column: 1 / -1; margin-top: -3px; color: var(--soft); font-size: 16px; }
+.rack { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; }
+.rack button { display: grid; justify-items: center; align-content: start; gap: 4px; padding: 8px 2px 9px; }
+.rack .racket { width: 46px; }
+.rack small { font-size: 15px; line-height: 1; text-align: center; }
+.showcase { display: grid; grid-template-columns: 116px 1fr; align-items: center; gap: 16px; }
+.showcase .racket { width: 112px; }
+.showcase .soft { margin-top: 6px; }
+:is(.weights, .workshop, .yours) { display: grid; gap: 6px; }
+.workshop .parts strong { font-size: 17px; }
+.paints { display: grid; grid-template-columns: repeat(9, 1fr); gap: 2px; }
+.paints button { display: grid; place-items: center; min-height: 48px; padding: 0; }
+.paints i { width: 26px; height: 26px; border-radius: 50%; box-shadow: 0 0 0 1px rgb(255 255 255 / 0.35); }
+.racket-strip { border-left-color: var(--accent); }
+.racket-strip .racket { width: 30px; margin: -2px 2px -2px 0; }

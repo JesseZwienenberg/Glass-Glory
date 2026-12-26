@@ -12,7 +12,8 @@ import { prepareMatch } from './day.ts';
 import { distinct, factOf, findingsIn } from './facts.ts';
 import { picturedPair } from './scouting.ts';
 import { trueLevel } from './squad.ts';
-import type { SimPair } from '../sim/types.ts';
+import { levelsIn } from '../data/rackets.ts';
+import type { SimPair, SimPlayer } from '../sim/types.ts';
 import type { LineUp, MatchDay, PointFact } from './types.ts';
 
 export interface Estimate {
@@ -40,9 +41,10 @@ export const FIT = 0.017;
 /** What that first idea is worth, counted in simulated points. */
 const HEAD_START = 0.25 / FIT ** 2;
 
-/** Share of the points for the first pair, from the strength of the four players alone. */
+/** Share of the points for the first pair, from the strength of the four players and what they play with. */
 export function firstIdea([ours, theirs]: readonly [SimPair, SimPair]): number {
-  const level = (p: SimPair): number => (trueLevel(p.players[0]) + trueLevel(p.players[1])) / 2;
+  const one = (p: SimPlayer): number => trueLevel(p) - levelsIn(p.racket);
+  const level = (p: SimPair): number => (one(p.players[0]) + one(p.players[1])) / 2;
   return pointChance(level(theirs) - level(ours));
 }
 

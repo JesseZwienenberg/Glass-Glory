@@ -108,10 +108,12 @@ One line each: what was chosen, and why.
 - **A bet is off when the rival is not in their line-up**: you only pay for what you could have done.
 - **"Have we met?" is only for rivals who really were out of sight**: whoever is in your pool but on another court has a line for that.
 - **Bo leaves school at nineteen**: the career lasts eight years, and people notice when somebody stays seventeen.
-- **The green light is blurred, and Anticipation sharpens it**: seen sharply it was the answer to every question, worth more than a strong bot. Now it gives a direction, and reading the game becomes something you can train.
+- **The green light is blurred, and Reading sharpens it**: seen sharply it was the answer to every question, worth more than a strong bot. Now it gives a direction, and reading the game becomes something you can train. Since the final balance opponents guard the hole themselves, so a sharp light would give away much less. The blur stays: it is what Reading shows you, and the puzzles are made for it.
 - **The analysis also tries every shot at the place where they are least at ease**: with only the usual targets it missed 9 points of chance per decision and praised choices that were not the best.
 - **A mistake now gives away a fifth of the point, a blunder a third**: against a better best choice the old margins called half of all ordinary shots a blunder.
-- **The chances on the start screen come from 200 matches played in the background**: the ratings alone were off by up to 17 points, because styles suit each other or don't. Against 1,200 matches for each of the 32 combinations, sixty matches held the real chance 70% of the time and 200 hold it 91%, with a range of the same ten points.
+- **The chances on the start screen come from 200 matches played in the background**: the ratings alone were off by up to 17 points, because styles suit each other or don't. Against 1,200 matches for each of the 32 combinations, sixty matches held the real chance 70% of the time and 200 hold it 91%, with a range of the same ten points. On the final balance, against 800 matches each: 84%, and 97% within two points.
+- **"They expect it there" only shows when the ball is not easy for them anyway**: said on nine balls out of ten it was true, cost next to nothing and hid the line that explains the shot.
+- **The win chance counts points and won matches, half and half**: points alone are steady, but were 3.5 points too kind for the tennis pair, who win more of the big ones; won matches alone are fair, but jump around.
 - **You play your own match first, then watch the others from the bench**: you came to play, and the two other matches then decide a day in which you already did your part.
 - **The line-up starts from the last one, and the first time from the ratings**: a start that is not advice, so the puzzle stays yours.
 - **The screens keep what is still to be read in the career itself** (`desk`): a phone that rings halfway a report must not cost you the report.
@@ -140,5 +142,15 @@ One line each: what was chosen, and why.
 - **You are not asked to move before your run has been explained**: a second kind of decision, with red floor, was the most confusing screen of the first evening.
 - **The warning "Easy volley" comes with its own lesson**: it is the most useful sign on the court, and it was there without a word.
 - **Somebody who starts with a friendly gets the same growing screen**, and still the trial evening if that match ended before the basics were told.
+- **Only you have a racket, and an ordinary one counts as none**: the others already play with what suits them, so the balance of the engine, the puzzles and running matches stay exactly as they were.
+- **A racket does three things: power, control and sweet spot**: each one can be seen on court. Extra spin was tried and won nothing, so it is left out.
+- **Every strong racket has a weak side**: one that is better at everything would leave nothing to choose before a match.
+- **Power depends on the evening**: that follows from the physics, not from a rule. The game says so in words before you choose, because nobody can guess it.
+- **You get rackets with vouchers, and a level opens the shelf**: a good level alone would hand out everything, vouchers alone would let you buy the best racket in year two.
+- **Vouchers also for losing, and also for matches of long ago**: playing should always bring you closer to something, and nobody has to start again because rackets came later.
+- **Everybody starts with the loaner**: the first racket of your own, after about seven matches, should be felt.
+- **Moving the weights is free, a job in the workshop is for good**: the first is a choice for tonight, the second a choice for your career.
+- **The rackets have invented names, and you can give them your own**: the code is public, and whoever wants to play with a real one can write it on the frame.
+- **The Mirror plays with your racket**: anything else would be an excuse.
 - **Unknown opponents are pictured a little above their rating** (`AT_HOME` in `src/team/scouting.ts`): captains put people on their own side and with a partner they like, which is worth 0.22 level in every year of a career. Without it, estimates were about 6 points too hopeful.
 - **The calibration ties have no absences**: who is away is luck, and the measurement is about choices.

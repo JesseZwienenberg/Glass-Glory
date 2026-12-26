@@ -1,6 +1,6 @@
 /** Events about the club: sponsors, committees, and things that need sweeping. */
 import type { EventSpec } from '../../story/types.ts';
-import { club, fact, form, fresher, learn, mood, tired, together } from '../effects.ts';
+import { club, fact, form, fresher, learn, mood, tired, together, vouchers } from '../effects.ts';
 
 export const CLUB_EVENTS: readonly EventSpec[] = [
   {
@@ -44,6 +44,24 @@ export const CLUB_EVENTS: readonly EventSpec[] = [
       {
         label: 'Stay at home', hint: 'Fresh for the match. A man alone with a big pair of scissors.',
         result: { line: 'He says that it does not matter. He says it four times.', effects: [fresher(0.08), mood('everybody', -0.12), club(-0.03)] },
+      },
+    ],
+  },
+  {
+    id: 'demoDay', title: 'The man with the van', theme: 'club', rest: 90,
+    text: 'A man with forty rackets in a van has parked in front of the entrance. He needs somebody who hits the ball while he does the talking.',
+    choices: [
+      {
+        label: 'Hit the ball for him', hint: 'An afternoon of smashing on command. He pays in vouchers.',
+        result: { line: 'You smash for three hours. Forty people now own a racket that is too good for them.', effects: [vouchers(8), tired(0.16)] },
+      },
+      {
+        label: 'Ask for something for the whole team', hint: 'A little for you, a little for everybody.',
+        result: { line: '"For the whole team," he repeats, and looks in his van for the smallest box.', effects: [vouchers(3), mood('everybody', 0.08)] },
+      },
+      {
+        label: 'Tell people to take a lesson first', hint: 'The trainer will hear about it. So will the man.',
+        result: { line: 'He sells two headbands. Your trainer buys you a coffee and explains your grip.', effects: [learn('coach', 0.5), club(0.03)] },
       },
     ],
   },

@@ -94,7 +94,7 @@ export function seatOf(player: SimPlayer, index: number, mind: Mind, fatigue = 0
     player,
     claim,
     mind,
-    skills: skillsOf(player.attributes),
+    skills: skillsOf(player.attributes, player.racket),
     taste,
     fatigue,
     legs: legsOf(player.attributes, fatigue),

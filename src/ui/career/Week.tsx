@@ -15,6 +15,7 @@ import { clamp, chemistryOf } from '../../team/squad.ts';
 import { Next } from '../icons.tsx';
 import { ClubSlip } from './people.tsx';
 import { Changes, Hint, Meter, Page, SideMark, Slip, Top, useMe } from './parts.tsx';
+import { ShopNews } from './Rackets.tsx';
 import { TabBar } from './TabBar.tsx';
 import { showing } from './Special.tsx';
 import { SKILL_LABELS } from '../../content/skills.ts';
@@ -88,6 +89,7 @@ export function Week({ c }: { c: Career }) {
             <span><strong>Friday night, centre court</strong><small>You against {friday.opponents[0].name}. {c.story.showdown?.live ? 'The match is still going on.' : 'Whenever you are ready.'}</small></span><Next />
           </button>
         )}
+        <ShopNews c={c} />
         {event && <button type="button" class="strip-button event" onClick={() => setOpen('event')}><span><strong>{event.title}</strong><small>Something for you to decide</small></span><Next /></button>}
         {/* Somebody new gets one more thing to choose from every week. */}
         <Hint id="week" />

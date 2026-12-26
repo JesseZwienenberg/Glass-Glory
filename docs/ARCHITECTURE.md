@@ -55,7 +55,7 @@ Saved in IndexedDB by `src/app/store.ts` as `{ version, at, data }` under a key 
 - **A quick second tap** on a button that has just appeared is ignored (`src/app/taps.ts`). A script that taps has to wait half a second between two screens.
 - **A team-mate's match** is a `BenchMatch` (`src/team/watch.ts`) with only its shouts saved. `highlightsFrom` finds the points worth seeing, `filmOf` (`src/app/highlights.ts`) turns one into a `Film`.
 - **Engine work that takes a while** (other courts, estimates for the line-up) runs in a worker through `src/app/backstage.ts`.
-- **A place for rackets**: the choice belongs on the plan above the match, in `LineUp`, `Cup` and `Special`; what you own fits in the tab "You".
+- **Rackets** (`Rackets.tsx`): `RacketPick` is the choice above a match, in `LineUp`, `Cup` and `Special`; it is not there as long as you only have the loaner. The bag, the shop and the workshop are one page that can lie on top of any phase (`shopping` in `src/app/career.ts`), from the tab "You" or from that choice. `ShopNews` is the notice in the week, once for everything you can have and have not looked at (`desk.offers`). A racket has the shape of its kind and its own colours, in the shop and on court: both use `headOutline` (`src/view/racket.ts`), and `bodyIn` puts it in my hand.
 
 Rules for the look: orange is us and the one main button of a screen, blue is them, yellow is something to decide, green and ball yellow are good. Nothing below 13 pixels, nothing to tap below 44.
 
@@ -105,21 +105,32 @@ A night match on glowing blue, like a sports broadcast that belongs to a club ba
 
 ## What the light means
 
-`src/match/read.ts` asks the engine, for 13 by 13 targets on a half, what the engine asks itself during a rally: `findContacts` on the flight of that shot, for the bodies as they will stand. The answer is a comfort from 0 to 1. From 0.5 a ball is easy; below 0.3 they hardly get there. For our half the shot is an ordinary answer of theirs, from the place where they get my ball. Of the two players the one who plays the ball best counts. They also remember where I aim (`rally.aims`), so the light shrinks on a side I choose a lot, and `foresee` puts that in words under the shots.
+`src/match/read.ts` asks the engine, for 13 by 13 targets on a half, what the engine asks itself during a rally: `findContacts` on the flight of that shot, for the bodies as they will stand. The answer is a comfort from 0 to 1. From 0.5 a ball is easy; below 0.3 they hardly get there. For our half the shot is an ordinary answer of theirs, from the place where they get my ball. Of the two players the one who plays the ball best counts. They also remember where I aim (`rally.aims`) and lean towards the hole they leave (`readiness` in `src/sim/rally.ts`), so the light shrinks on a side I choose a lot, and `foresee` puts that in words under the shots. The screen only says "They expect it there" when the ball is not easy for them anyway (`remark`): there it costs 2 points of chance, elsewhere next to nothing, and somebody who always presses Play read it on nine balls out of ten.
 
-`lightOf` turns that into light, smeared out over `blurOf(anticipation)` metres: about 2.5 at level 8, 1.3 at level 1. **Never draw it sharp while somebody chooses.** Measured in chance to win the point, on top of the default choice (on the engine of 7fbe3ba, thousands of decisions, same luck for every option):
+`lightOf` turns that into light, smeared out over `blurOf(anticipation)` metres: about 2.5 at level 8, 1.5 at level 1. Measured in chance to win the point, on top of the default choice (final balance, 800 decisions and more, same luck for every option):
 
 | Habit | Gain |
 |---|---|
-| Aim where nobody stands | -9 |
-| Default shot at the brightest spot, seen sharply | +12 |
-| The same with the eyes of level 8 | about +8 |
-| Strong bot | +10.5 |
-| The best shot, power and target together | +20 |
+| Aim where nobody stands | -8 |
+| What the AI plays | 0 |
+| Default shot at the brightest spot, with a Reading of 56 | +3 |
+| The same, seen sharply | +4 |
+| Strong bot | +8.5 |
+| The best choice of the analysis | +12.5 |
 
-So the light helps a beginner, and shot and power are worth finding out. The analysis shows it sharply (`SHARP`), and so does our own half.
+So the light helps, and shot and power are worth more. Reading makes it truer: of the floor that lights up, 29% is easy for them at level 8, 15% with a Reading of 56, and nothing when it is sharp. **Don't blur it less without making new puzzles**: 5 of the 60 would then be solved by the light alone. The analysis shows it sharply (`SHARP`), and so does our own half.
 
-How true it is: from floor they cover with ease 96% or more of the good balls come back, from open floor 75%. On our side we return 92% where we stand well and 53% on open floor.
+What the analysis makes of this, in the first three key points of a match (the labels are for shots after the serve, the score counts serves too):
+
+| Player | Best or Good | Inaccuracy | Mistake | Blunder | Score |
+|---|---|---|---|---|---|
+| Always presses Play | 49% | 27% | 18% | 5% | 73 |
+| The AI | 50% | 27% | 13% | 10% | 74 |
+| Default shot at the light | 53% | 31% | 12% | 4% | 78 |
+| Tries any shot | 37% | 26% | 19% | 18% | 67 |
+| Strong bot | 73% | 22% | 5% | 0% | 87 |
+
+How true it is: from floor they cover with ease 93% of the good balls come back, from open floor 76%, and the hitter wins 62% of those points instead of 49%. On our side we reach 98% where we stand well and 78% on open floor, and win 37% of those points instead of 49%.
 
 ## Speed
 
@@ -129,7 +140,7 @@ Measured per picture, mirrors and glow included: about 130 draw calls and 100,00
 
 - `src/audio/recipes.ts` says what everything is made of and `synth.ts` turns that into samples. Both are plain arithmetic, so they can be measured without a browser.
 - `sound.ts` plays the samples in the hall: `LOUD` holds all levels, `mood` and `scene` say what the match and the app are doing. `music.ts` is for the screens between matches. `voice.ts` lets the phone's own English voice say what `src/match/call.ts` writes.
-- The rackets are recordings from a real court (CC0, see `src/audio/hits/SOURCE.txt`), four takes for each kind of racket: `power` is sharp, `control` deep, `allround` in between. `setRackets` tells the sound who holds what. `RACKET_OF` in `src/data/rackets.ts` picks a kind by style until rackets can be chosen; whoever builds that only replaces the call in `castFor` (`src/app/state.ts`).
+- The rackets are recordings from a real court (CC0, see `src/audio/hits/SOURCE.txt`), four takes for each kind of racket: `power` is sharp, `control` deep, `allround` in between. `setRackets` tells the sound who holds what, from `castFor` (`src/app/state.ts`): my own racket, and for everybody else the kind that goes with their style (`kindOf` in `src/data/rackets.ts`).
 - A sound on a real court is a thump below 600 Hz, a crack of a few ms up to 9 kHz, and the answer of the glass within a tenth of a second. Middle tones alone sound like table tennis.
 - A phone plays almost nothing below 450 Hz. `npm run listen -- <folder>` writes every sound to a WAV file and shows its length, its brightness and what a phone keeps of it.
 
