@@ -22,7 +22,7 @@ import { signsAtWork, type AtWork } from '../match/signs.ts';
 import { windOf, type Wind } from '../match/wind.ts';
 import { asSeen, type Weighed } from '../match/review.ts';
 import type { QuickPoint, Session } from '../match/session.ts';
-import { endingOf, montageOf, stakesOf, type Names } from '../match/story.ts';
+import { endingOf, montageOf, playedFor, stakesOf, type Names } from '../match/story.ts';
 import { toScene } from '../view/space.ts';
 import type { Director, Live, Tag, View } from '../view/director.ts';
 import type { Stand } from '../view/guide.ts';
@@ -143,8 +143,12 @@ export class Play {
   readonly coach = signal<'ready' | 'asking' | 'used'>('ready');
   /** Seat the ball is flying to while a key point runs, or -1. */
   readonly next = signal(-1);
-  /** How many points the montage shows. */
+  /** How many points the montage is about. */
   readonly skipped = signal(0);
+  /** What went on before this point, when there was nothing to see. */
+  readonly meanwhile = signal('');
+  /** The point that the montage shows. */
+  private reel: Film | null = null;
   /** How hard I hit, from -1 to 1. The slider stays where my thumb leaves it. */
   readonly power = signal(0);
   /** How much spin, on the dial of the shot. */
@@ -278,19 +282,38 @@ export class Play {
   private between(): void {
     const s = this.session;
     const quick = s.skip();
+    this.meanwhile.value = '';
     this.hooks.changed();
     if (quick.length) this.montage(quick);
     else this.keyPoint();
   }
 
+  /** The points that played themselves. The best of them comes by when it is worth watching, and otherwise the match goes straight on. */
   private montage(points: QuickPoint[]): void {
-    const { line, show, about } = montageOf(points, this.names, this.told);
+    const tricks = this.director.untricked;
+    const { line, show, from, about } = montageOf(points, this.names, this.told, tricks);
     this.told.push(about);
+    const over = this.session.over;
+    const book = (i: number): void => {
+      const after = points[i + 1]?.score ?? cloneScore(this.session.score);
+      batch(() => {
+        this.score.value = after;
+        this.server.value = over && i === points.length - 1 ? this.server.value : currentServer(after);
+        this.bars.value = [...this.bars.value, { ours: points[i]!.winner === teamOf(this.session.me), key: false }];
+      });
+    };
+    const goOn = (): void => (over ? this.finishMatch() : this.keyPoint());
+    if (show < 0) {
+      points.forEach((_, i) => book(i));
+      this.meanwhile.value = `${playedFor(points.length)}${line && `. ${line}`}`;
+      goOn();
+      return;
+    }
     const why = settings.value.seen.includes('skipped') ? '' : ELSEWHERE.skipped;
     const film = points[show]!.film;
+    this.reel = film;
     this.director.target = null;
     this.director.marks = null;
-    const over = this.session.over;
     batch(() => {
       this.phase.value = 'montage';
       this.stakes.value = null;
@@ -301,17 +324,8 @@ export class Play {
       this.score.value = points[0]!.score;
       this.server.value = points[0]!.server;
     });
-    const from = film.strokes.at(-4)?.at ?? 0;
-    this.director.roll(film, { from: Math.max(0, from - 0.3), speed: 1.25, linger: why ? 5 : 1, drama: false });
+    this.director.roll(film, { from: Math.max(0, film.strokes[from]!.at - 0.3), speed: 1.15, linger: why ? 5 : 1.5, drama: true, tricks });
     const tick = Math.max(0.07, Math.min(TICK, 5 / points.length));
-    const book = (i: number): void => {
-      const after = points[i + 1]?.score ?? cloneScore(this.session.score);
-      batch(() => {
-        this.score.value = after;
-        this.server.value = this.session.over && i === points.length - 1 ? this.server.value : currentServer(after);
-        this.bars.value = [...this.bars.value, { ours: points[i]!.winner === teamOf(this.session.me), key: false }];
-      });
-    };
     let done = 0;
     points.forEach((_, i) => this.later(0.35 + i * tick, () => {
       book(i);
@@ -320,8 +334,7 @@ export class Play {
     this.then = () => {
       while (done < points.length) book(done++);
       if (why) firstTime('skipped');
-      if (over) this.finishMatch();
-      else this.keyPoint();
+      goOn();
     };
   }
 
@@ -349,7 +362,7 @@ export class Play {
     this.announce();
     buzz(18);
     // The server takes a breath, long enough to read what is at stake.
-    const breath = this.lead.value ? 3.4 : 1.15;
+    const breath = this.lead.value ? 3.4 : this.meanwhile.value ? 2 : 1.15;
     this.watch(this.session.film!, -breath);
     this.phase.value = 'stakes';
     this.later(breath + 0.2, () => {
@@ -448,6 +461,7 @@ export class Play {
   }
 
   private ending(): void {
+    if (this.phase.value === 'montage') this.caption.value = endingOf(this.reel!, this.names).line;
     if (this.phase.value !== 'live' && this.phase.value !== 'stakes') return;
     this.next.value = -1;
     const film = this.session.film!;

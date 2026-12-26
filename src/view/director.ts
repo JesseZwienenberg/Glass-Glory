@@ -80,10 +80,12 @@ export interface PlayOptions {
   freezeAt?: number | null;
   /** Instead of that: a point that is made while it is being watched. */
   live?: Live | null;
-  /** Playing speed; highlights run a little faster. */
+  /** Playing speed. */
   speed?: number;
   /** Slow motion and the low camera for the deciding ball. */
   drama?: boolean;
+  /** With drama: whether somebody may show off in it. */
+  tricks?: boolean;
   /** Seconds to stay after the ball is dead. */
   linger?: number;
   /** See `raise`. */
@@ -159,7 +161,7 @@ export class Director {
   private tags: { tag: Tag; el: HTMLElement; side: Side | null }[] = [];
   private rig: Rig;
   private film: Film | null = null;
-  private play: Required<Omit<PlayOptions, 'lift'>> = { from: 0, freezeAt: null, live: null, speed: 1, drama: false, linger: 1.6 };
+  private play: Required<Omit<PlayOptions, 'lift'>> = { from: 0, freezeAt: null, live: null, speed: 1, drama: false, tricks: true, linger: 1.6 };
   private frozen = false;
   /** The last moment of this film at which time stood still. */
   private halted = -Infinity;
@@ -277,10 +279,10 @@ export class Director {
   roll(film: Film, o: PlayOptions = {}): void {
     const same = this.film === film && this.mode === 'film' && o.from === undefined;
     this.hall.weather.wind(film.wind.x, -film.wind.y);
-    this.play = { from: o.from ?? this.t, freezeAt: o.freezeAt ?? null, live: o.live ?? null, speed: o.speed ?? 1, drama: o.drama ?? false, linger: o.linger ?? 1.6 };
+    this.play = { from: o.from ?? this.t, freezeAt: o.freezeAt ?? null, live: o.live ?? null, speed: o.speed ?? 1, drama: o.drama ?? false, tricks: o.tricks ?? true, linger: o.linger ?? 1.6 };
     this.film = film;
     this.mode = 'film';
-    this.restraint.hold(film, this.play.drama);
+    this.restraint.hold(film, this.play.drama && this.play.tricks);
     this.planned = null;
     this.raise(o.lift ?? 0);
     this.told = { over: false, end: false };
@@ -295,6 +297,11 @@ export class Director {
     this.hop = same && next !== null && next - this.t < HOP;
     this.frozen = false;
     this.layers(null);
+  }
+
+  /** Nobody has shown off in this match yet. */
+  get untricked(): boolean {
+    return this.restraint.none;
   }
 
   /** Film time at which time is going to stand still, or null. */
@@ -638,7 +645,7 @@ export class Director {
     const stroke = f.strokes.at(-1);
     if (this.planned?.stroke === stroke && this.planned?.over === (f.over !== null)) return;
     this.planned = { stroke, over: f.over !== null };
-    this.restraint.hold(f, this.play.drama);
+    this.restraint.hold(f, this.play.drama && this.play.tricks);
     const { aspect } = this.camera;
     // One that has started goes on, whatever has been added to the film since. One that we hear of too late is left out.
     const had = this.scenes.filter((x) => x.from <= this.t);

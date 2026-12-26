@@ -164,7 +164,9 @@ small { font-size: 15px; line-height: 1.2; }
 .skip { position: absolute; inset: 0; width: 100%; background: none; }
 .head .tool { position: relative; z-index: 1; }
 
-.stakes { position: absolute; left: 0; bottom: calc(4% + var(--safe-bottom)); padding: 12px 40px 14px 20px; background: var(--accent); color: var(--on-accent); clip-path: polygon(0 0, 100% 0, calc(100% - 22px) 100%, 0 100%); animation: slide-in 0.35s cubic-bezier(0.2, 0.9, 0.3, 1); pointer-events: none; }
+.opening { position: absolute; inset-inline: 0; bottom: calc(4% + var(--safe-bottom)); display: grid; justify-items: start; gap: 10px; pointer-events: none; }
+.opening .auto { max-width: calc(100% - 40px); margin: 0; padding: 6px 16px 6px 20px; background: var(--panel); color: var(--text); }
+.stakes { padding: 12px 40px 14px 20px; background: var(--accent); color: var(--on-accent); clip-path: polygon(0 0, 100% 0, calc(100% - 22px) 100%, 0 100%); animation: slide-in 0.35s cubic-bezier(0.2, 0.9, 0.3, 1); }
 .stakes strong { display: block; font-size: min(40px, 9.7vw); font-weight: 800; line-height: 1; }
 .stakes span { font-size: 21px; font-weight: 700; }
 @keyframes slide-in { from { transform: translateX(-100%); } }
