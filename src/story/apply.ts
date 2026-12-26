@@ -7,7 +7,7 @@ import { mySquad } from '../career/clubs.ts';
 import { EVENTS } from '../content/events/index.ts';
 import { isRival, regardOf, rivalIn, withRival } from './rivals.ts';
 import { RIVAL_IDS, type Cast, type Change, type EventSpec, type Outcome, type OutcomeRef, type RivalId, type StoryEffect } from './types.ts';
-import { attributeOf, changeOf, whoIs } from './words.ts';
+import { attributeOf, changeOf, lessonOf, whoIs } from './words.ts';
 
 /** Name of the fact that remembers how many divisions up a team is going to call from. */
 export const OFFER = 'offerUp';
@@ -35,7 +35,7 @@ export function applyStory(c: Career, effects: readonly StoryEffect[], cast: Cas
 function plain(c: Career, e: Exclude<StoryEffect, { kind: 'regard' | 'offer' | 'join' }>, cast: Cast): Effect {
   switch (e.kind) {
     case 'learn':
-      return { kind: 'attribute', who: whoIs(e.who, cast), attribute: attributeOf(c, e.what), by: e.by };
+      return { kind: 'attribute', who: whoIs(e.who, cast), attribute: attributeOf(c, e.what), by: lessonOf(e, cast) };
     case 'chemistry':
       return { ...e, a: whoIs(e.a, cast), b: whoIs(e.b, cast) };
     case 'mood':

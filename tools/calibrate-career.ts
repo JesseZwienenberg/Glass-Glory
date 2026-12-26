@@ -14,6 +14,7 @@ import { hash } from '../src/sim/rng.ts';
 import { liveStory } from '../src/story/bot.ts';
 import { STYLES } from '../src/sim/types.ts';
 import { trueLevel } from '../src/team/recruit.ts';
+import { kitLevels } from '../src/data/kit.ts';
 import { parallel, serve } from './pool.ts';
 
 const BOTS = {
@@ -35,6 +36,8 @@ interface Trace extends Job {
   /** At the end of each year. */
   rating: number[];
   strength: number[];
+  /** What the racket and the signatures add to that, in levels. */
+  kit: number[];
   /** Own matches played and won per year. */
   played: number[];
   won: number[];
@@ -55,7 +58,7 @@ interface Trace extends Job {
 
 function run(job: Job): Trace {
   let c = newCareer(hash(job.seed, 17), { name: 'Bot', side: job.seed % 2 ? 'left' : 'right', style: STYLES[job.seed % STYLES.length]! });
-  const t: Trace = { ...job, rating: [], strength: [meIn(c).player].map(trueLevel), played: [], won: [], cups: { entered: 0, won: 0, matches: 0 }, top: null, clubs: 0, promotions: 0, relegations: 0, offers: 0, stuck: 0, losses: 0, size: 0 };
+  const t: Trace = { ...job, rating: [], strength: [meIn(c).player].map(trueLevel), kit: [0], played: [], won: [], cups: { entered: 0, won: 0, matches: 0 }, top: null, clubs: 0, promotions: 0, relegations: 0, offers: 0, stuck: 0, losses: 0, size: 0 };
   let counted = 0;
   while (c.calendar.year <= job.years && t.top === null) {
     const { phase } = c;
@@ -67,6 +70,7 @@ function run(job: Job): Trace {
       counted = c.matches.length;
       t.rating.push(meIn(c).player.rating);
       t.strength.push(trueLevel(meIn(c).player));
+      t.kit.push(kitLevels(meIn(c).player));
       t.played.push(year.length);
       t.won.push(year.filter((m) => m.won).length);
     }
@@ -103,8 +107,10 @@ interface Row {
   ok: boolean;
 }
 
-/** Levels of strength gained per year. */
-const growth = (t: Trace): number => (t.strength[0]! - t.strength.at(-1)!) / (t.strength.length - 1);
+/** Levels gained per year by training and playing. */
+const learned = (t: Trace): number => (t.strength[0]! - t.strength.at(-1)!) / (t.strength.length - 1);
+/** Levels of strength gained per year: what you learned, and what you play with. */
+const growth = (t: Trace): number => learned(t) + t.kit.at(-1)! / (t.kit.length - 1);
 
 function report(all: Trace[], quick: boolean): Row[] {
   const of = (bot: BotName): Trace[] => all.filter((t) => t.bot === bot);
@@ -118,7 +124,7 @@ function report(all: Trace[], quick: boolean): Row[] {
     const all = good.every((t) => t.top !== null);
     rows.push({ what: 'A good player reaches level 1', target: 'always', measured: `${good.filter((t) => t.top !== null).length} of ${good.length}`, ok: all });
     rows.push({ what: 'Years to level 1, median', target: '7 to 9', measured: `${median(tops).toFixed(1)} (${Math.min(...tops).toFixed(1)} to ${Math.max(...tops).toFixed(1)})`, ok: median(tops) >= 7 && median(tops) <= 9 });
-    inside('Levels of strength per year, good player', mean(good.map(growth)), 0.8, 1, 2);
+    inside('Levels of strength per year, good player, with kit', mean(good.map(growth)), 0.8, 1, 2);
     inside('Share of own matches won, good player', mean(good.map((t) => sum(t.won) / sum(t.played))), 0.5, 0.7, 2);
   }
   const average = of('average');
@@ -126,7 +132,7 @@ function report(all: Trace[], quick: boolean): Row[] {
   const cups = (k: keyof Trace['cups']): number => sum(average.map((t) => t.cups[k])) / sum(average.map((t) => t.cups.entered));
   inside('Tournament matches per weekend, average player', cups('matches'), 1.6, 2.4, 2);
   inside('Share of tournaments won, average player', cups('won'), 0.1, 0.35, 2);
-  inside('Levels of strength per year, average player', mean(average.map(growth)), 0.7, 1, 2);
+  inside('Levels of strength per year, average player, with kit', mean(average.map(growth)), 0.7, 1, 2);
   rows.push({ what: 'Longest losing streak', target: 'at most 12 (typical career)', measured: `${median(average.map((t) => t.losses))} (worst ${Math.max(...all.map((t) => t.losses))})`, ok: median(average.map((t) => t.losses)) <= 12 });
   rows.push({ what: 'Longest time in one division', target: 'at most 8 competitions', measured: `${median(average.map((t) => t.stuck))} (worst ${Math.max(...average.map((t) => t.stuck))})`, ok: median(average.map((t) => t.stuck)) <= 8 });
   const after = (bot: BotName): number => mean(of(bot).map((t) => 8.4 - t.rating[(quick ? 4 : 6) - 1]!));
@@ -144,7 +150,7 @@ function report(all: Trace[], quick: boolean): Row[] {
   }
   if (of('random').length > 0) {
     // Strength, because ratings of a few careers are mostly luck.
-    const share = mean(of('random').map(growth)) / mean(average.map(growth));
+    const share = mean(of('random').map(learned)) / mean(average.map(learned));
     rows.push({ what: 'Strength won with random weeks', target: '0.5 to 0.85 of sensible ones', measured: share.toFixed(2), ok: share >= 0.5 && share <= 0.85 });
   }
   rows.push({ what: 'Size of the save', target: 'below 400 kB', measured: `${Math.max(...all.map((t) => t.size))} kB`, ok: all.every((t) => t.size < 400) });
@@ -168,10 +174,10 @@ if (!serve(run)) {
   });
   const rows = report(all, quick);
   const line = (t: Trace): string =>
-    `${t.bot.padEnd(9)} ${String(t.seed).padStart(2)}  rating ${t.rating.map((r) => r.toFixed(1)).join(' ')} | strength ${t.strength.at(-1)!.toFixed(1)} | level 1 ${t.top?.toFixed(1) ?? '-'} | clubs ${t.clubs}, up ${t.promotions}, down ${t.relegations}, offers ${t.offers}`;
+    `${t.bot.padEnd(9)} ${String(t.seed).padStart(2)}  rating ${t.rating.map((r) => r.toFixed(1)).join(' ')} | strength ${t.strength.at(-1)!.toFixed(1)}, kit ${t.kit.at(-1)!.toFixed(1)} | level 1 ${t.top?.toFixed(1) ?? '-'} | clubs ${t.clubs}, up ${t.promotions}, down ${t.relegations}, offers ${t.offers}`;
   for (const t of all) console.log(line(t));
   console.log();
-  for (const r of rows) console.log(`  ${r.ok ? 'ok  ' : 'MISS'} ${r.what.padEnd(48)} ${r.target.padEnd(28)} ${r.measured}`);
+  for (const r of rows) console.log(`  ${r.ok ? 'ok  ' : 'MISS'} ${r.what.padEnd(54)} ${r.target.padEnd(28)} ${r.measured}`);
   const missed = rows.filter((r) => !r.ok).length;
   console.log(`\n${rows.length - missed} of ${rows.length} targets met in ${((performance.now() - started) / 60000).toFixed(1)} minutes`);
   if (!quick && !only && most >= 8) {

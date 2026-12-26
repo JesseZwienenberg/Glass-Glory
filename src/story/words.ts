@@ -64,6 +64,15 @@ const sorted = (c: Career): Attribute[] => {
 export const bestOf = (c: Career): Attribute => sorted(c)[0]!;
 export const worstOf = (c: Career): Attribute => sorted(c).at(-1)!;
 
+/**
+ * What a lesson in the story is worth to me. The events were written when a week of training gave
+ * about two points; now it gives less than one, and an evening of advice should not beat it.
+ */
+const LESSON = 0.5;
+
+/** Points somebody learns from an effect: mine follow the pace of training. */
+export const lessonOf = (e: Extract<StoryEffect, { kind: 'learn' }>, cast: Cast): number => (whoIs(e.who, cast) === ME ? Math.round(100 * LESSON * e.by) / 100 : e.by);
+
 /** What an effect does, for the player to read. Null for things that are only remembered. */
 export function changeOf(c: Career, e: StoryEffect, cast: Cast): Change | null {
   const up = 'by' in e ? e.by > 0 : true;
@@ -88,8 +97,7 @@ export function changeOf(c: Career, e: StoryEffect, cast: Cast): Change | null {
       return say(up === (e.who !== 'foe' && e.who !== 'rival'), `${name(e.who)} is ${up ? 'playing better' : 'out of rhythm'}`);
     case 'learn': {
       const what = attributeOf(c, e.what);
-      const amount = a >= 0.95 ? `${Math.round(a)}` : 'a little';
-      if (whoIs(e.who, cast) === ME) return say(up, `${SKILL_LABELS[what]} ${up ? '+' : '−'}${amount === 'a little' ? a.toFixed(1) : a % 1 ? a.toFixed(1) : amount}`);
+      if (whoIs(e.who, cast) === ME) return say(up, `${SKILL_LABELS[what]} ${up ? '+' : '−'}${Math.max(0.1, Math.abs(lessonOf(e, cast))).toFixed(1)}`);
       return say(up === (e.who !== 'foe' && e.who !== 'rival'), `${name(e.who)} gets ${up ? 'better' : 'worse'} at ${SKILL_OBJECTS[what]}`);
     }
     case 'chemistry': {

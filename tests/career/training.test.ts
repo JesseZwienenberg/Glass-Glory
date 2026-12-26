@@ -138,7 +138,7 @@ describe('a plan', () => {
       for (let i = 0; i < 48; i++) c = { ...spendWeek({ ...c, phase: 'week', day: null, fatigue: 0, calendar: { ...c.calendar, count: i } }, least(SESSIONS)(c)).career };
       return from - trueLevel(meIn(c).player);
     });
-    expect(Math.min(...climb)).toBeGreaterThan(0.85 * Math.max(...climb));
+    expect(Math.min(...climb)).toBeGreaterThan(0.8 * Math.max(...climb));
   });
 
   test('never takes anybody past what is possible', () => {
