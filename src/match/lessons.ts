@@ -158,6 +158,10 @@ export const LESSONS: readonly Lesson[] = [
     id: 'coach', title: 'Your coach', at: 'coach', fits: (x) => playing(x) && !x.quiz,
     text: 'Stuck? The whistle asks for the best shot. That works once in every match.',
   },
+  {
+    id: 'turn', title: 'See more depth', at: 'views', fits: playing,
+    text: 'Swipe left or right over the court to turn the camera. Tap its button again to look straight.',
+  },
 ];
 
 /** Told outside a decision: the first time I may only move, the match skips points, and the first analysis. */

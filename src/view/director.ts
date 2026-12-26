@@ -72,6 +72,12 @@ const BALL = 0.033;
 const BALL_SCALE = 1.9;
 const TRAIL = 26;
 const FLASH = '#fff6c8';
+/** Pixels around the target and the end of my run where a finger takes hold of them. */
+const HOLD = 64;
+/** Pixels to swipe from the middle to the furthest angle. */
+const SWIPE = 170;
+
+const straight = (): Record<View, number> => ({ behind: 0, head: 0, above: 0, eyes: 0 });
 
 export class Director {
   on: Events = {};
@@ -131,6 +137,10 @@ export class Director {
   private touched = 0;
   /** A finger is moving the target. */
   private dragging = false;
+  /** A finger is turning the camera. */
+  private turning = false;
+  /** How far each view is turned, from -1 (seen from the left) to 1. */
+  private turns: Record<View, number> = straight();
 
   constructor(canvas: HTMLCanvasElement, tagBox: HTMLElement) {
     this.tagBox = tagBox;
@@ -159,6 +169,7 @@ export class Director {
 
   cast(looks: readonly Look[], left: readonly boolean[]): void {
     this.troupe.cast(looks, left, (f) => this.hall.player(f));
+    this.turns = straight();
     this.cut = true;
   }
 
@@ -248,6 +259,12 @@ export class Director {
     this.touched = performance.now();
   }
 
+  /** Turns this view back to where it looks straight ahead. */
+  straighten(): void {
+    this.turns[this.shown] = 0;
+    this.touched = performance.now();
+  }
+
   setInsets(top: number, bottom: number, taken: readonly Rect[] = []): void {
     this.taken = taken;
     if (Math.abs(top - this.insets.top) < 2 && Math.abs(bottom - this.insets.bottom) < 2) return;
@@ -292,49 +309,88 @@ export class Director {
     };
     // Seen from eye height a pixel up is metres away, so there the finger sets the pace.
     let pressed = { x: 0, y: 0 };
-    const fromEyes = (e: PointerEvent, depth: number): { x: number; y: number } => {
-      const away = this.camera.position.z + depth;
-      const metre = (away * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)) * 2) / this.height;
-      return { x: grab!.at.x + (e.clientX - pressed.x) * metre, y: grab!.at.y - (e.clientY - pressed.y) * 0.06 };
+    const fromEyes = (e: PointerEvent, from: { x: number; y: number }): { x: number; y: number } => {
+      const { elements: m } = this.camera.matrixWorld;
+      const flat = Math.hypot(m[8]!, m[10]!);
+      const ahead = { x: -m[8]! / flat, z: -m[10]! / flat };
+      const away = (from.x - m[12]!) * ahead.x + (-from.y - m[14]!) * ahead.z;
+      const metre = (Math.max(1, away) * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)) * 2) / this.height;
+      const side = (e.clientX - pressed.x) * metre;
+      const up = (pressed.y - e.clientY) * 0.06;
+      return { x: from.x + side * m[0]! + up * ahead.x, y: from.y - side * m[2]! - up * ahead.z };
     };
-    let grab: { what: 'target' | 'spot'; at: { x: number; y: number }; from: { x: number; y: number }; now: { x: number; y: number }; moved: boolean } | null = null;
+    /** How far a finger is from a place on the floor, as a share of the room it gets. */
+    const reach = (e: PointerEvent, at: { x: number; y: number }, room: number): number => {
+      const pixel = (x: number): THREE.Vector3 => {
+        const p = new THREE.Vector3(x, 0, -at.y).project(this.camera);
+        return p.set(((p.x + 1) / 2) * this.width, ((1 - p.y) / 2) * this.height, p.z);
+      };
+      const c = pixel(at.x);
+      return !(c.z <= 1) ? Infinity : Math.hypot(e.offsetX - c.x, e.offsetY - c.y) / (HOLD + Math.abs(pixel(at.x + room).x - c.x));
+    };
+    /** What a finger takes hold of: the target or the end of my run when it is close, and otherwise the camera. */
+    const held = (e: PointerEvent, l: Layers): 'target' | 'spot' | null => {
+      const target = l.ellipse ? reach(e, l.ellipse, Math.min(1, l.ellipse.long)) : Infinity;
+      const spot = this.low && l.contact ? Infinity : reach(e, l.goal, 0);
+      if (Math.min(target, spot) > 1) return null;
+      return target <= spot ? 'target' : 'spot';
+    };
+    type Spot = { x: number; y: number };
+    /** `what` is what moves with the finger, and `tap` where a touch without a move puts something. */
+    let grab: { what: 'target' | 'spot' | null; tap: { what: 'target' | 'spot'; at: Spot } | null; from: Spot; at: Spot; now: Spot; moved: boolean; turn: number } | null = null;
     let swipe: { x: number; pan: number } | null = null;
     const letGo = (): void => {
       grab = null;
       swipe = null;
-      this.dragging = false;
+      this.dragging = this.turning = false;
     };
     canvas.addEventListener('pointerdown', (e) => {
+      if (!e.isPrimary) return;
       canvas.setPointerCapture(e.pointerId);
       pressed = { x: e.clientX, y: e.clientY };
       if (this.mode === 'parade') {
         swipe = { x: e.clientX, pan: this.pan };
         return;
       }
-      const l = this.overlayLayers;
-      const p = this.frozen && l ? ground(e) : null;
-      if (!p || !l) return;
-      const what = l.ellipse && (p.y > 0 || (this.low && l.contact)) ? 'target' : 'spot';
-      const from = what === 'target' ? { x: l.ellipse!.x, y: l.ellipse!.y } : { ...l.goal };
-      grab = { what, at: p, from, now: from, moved: false };
+      const l = this.frozen && this.on.drag ? this.overlayLayers : null;
+      const p = l ? ground(e) : null;
+      const what = l && p ? held(e, l) : null;
+      const from = what === 'target' ? { x: l!.ellipse!.x, y: l!.ellipse!.y } : what === 'spot' ? { ...l!.goal } : { x: 0, y: 0 };
+      const tap = l && p ? { what: l.ellipse && (p.y > 0 || (this.low && l.contact)) ? 'target' as const : 'spot' as const, at: p } : null;
+      grab = { what, tap, from, at: p ?? from, now: from, moved: false, turn: this.turns[this.shown] };
     });
     canvas.addEventListener('pointermove', (e) => {
+      if (!e.isPrimary) return;
       if (swipe) this.pan = clamp(swipe.pan - (e.clientX - swipe.x) * 0.012, -2.4, 2.4);
-      if (!grab || !this.frozen) return;
-      const p = this.low && grab.what === 'target' ? fromEyes(e, grab.from.y) : ground(e);
-      if (!p) return;
-      if (Math.hypot(p.x - grab.at.x, p.y - grab.at.y) > 0.2) grab.moved = true;
+      if (!grab) return;
+      this.touched = performance.now();
+      if (!grab.what) {
+        const dx = e.clientX - pressed.x;
+        if (Math.hypot(dx, e.clientY - pressed.y) > 8) grab.moved = true;
+        if (!grab.moved) return;
+        this.turning = true;
+        // What the finger is on comes along: around the court the near side does, from my own place all of it.
+        const { shown } = this;
+        const turn = clamp(grab.turn + ((shown === 'head' || shown === 'eyes' ? 1 : -1) * dx) / SWIPE, -1, 1);
+        this.turns[shown] = Math.abs(turn) < 0.06 ? 0 : turn;
+        return;
+      }
+      if (!this.frozen) return;
+      // The grab point does not matter, so a thumb never hides what it moves.
+      const p = this.low && grab.what === 'target' ? null : ground(e);
+      if (this.low && grab.what === 'target') grab.now = fromEyes(e, grab.from);
+      else if (p) grab.now = { x: grab.from.x + p.x - grab.at.x, y: grab.from.y + p.y - grab.at.y };
+      if (Math.hypot(grab.now.x - grab.from.x, grab.now.y - grab.from.y) > 0.2) grab.moved = true;
       if (!grab.moved) return;
       this.dragging = grab.what === 'target';
-      // The grab point does not matter, so a thumb never hides what it moves.
-      grab.now = { x: grab.from.x + p.x - grab.at.x, y: grab.from.y + p.y - grab.at.y };
-      this.touched = performance.now();
       this.on.drag?.(grab.what, grab.now.x, grab.now.y, false);
     });
-    const release = (): void => {
+    const release = (e: PointerEvent): void => {
+      if (!e.isPrimary) return;
       if (grab && this.frozen) {
-        const to = grab.moved ? grab.now : grab.at;
-        this.on.drag?.(grab.what, to.x, to.y, true);
+        if (!grab.moved) {
+          if (grab.tap) this.on.drag?.(grab.tap.what, grab.tap.at.x, grab.tap.at.y, true);
+        } else if (grab.what) this.on.drag?.(grab.what, grab.now.x, grab.now.y, true);
       }
       letGo();
     };
@@ -493,7 +549,7 @@ export class Director {
     const won = f.over ? t - f.over.at : -1;
     shared.uCheer.value = f.over ? clamp((won - 0.1) * 2.2, 0, 1) * clamp((3.2 - won) * 0.8, 0.15, 1) * (this.play.drama ? 1 : 0.5) : 0;
     this.aim(f, ball);
-    const k2 = this.frozen ? 3.4 : this.since < 1.2 || (this.low && this.play.drama) ? 7 : 5.5;
+    const k2 = this.turning ? 18 : this.frozen ? 3.4 : this.since < 1.2 || (this.low && this.play.drama) ? 7 : 5.5;
     this.chaser.update(this.camera, dt, k2, this.cut, this.still);
     this.overlay.update(this.show, this.camera.position, {
       pulse: this.still ? 1 : 0.5 + 0.5 * Math.sin(this.clock * 3), dragging: this.dragging, close: this.low && this.frozen, dt,
@@ -519,7 +575,7 @@ export class Director {
   /** Points the camera: behind our side, higher when time stands still, low for a winner. */
   private aim(f: Film, ball: P3): void {
     const { goal } = this.chaser;
-    const { rig } = this;
+    const rig = this.rig.at(this.turns[this.shown]);
     const above = this.view === 'above';
     const mine = this.overlayLayers?.contact;
     const near = this.low ? this.nearby(ball, mine ?? null) : null;
@@ -552,13 +608,19 @@ export class Director {
     return this.view === 'eyes' || this.view === 'head';
   }
 
-  /** The camera of those views, or null while the ordinary one tells the story. */
+  /** The view in the picture right now: the low ones leave the rest of the story to the camera from behind. */
+  private get shown(): View {
+    if (!this.low) return this.view;
+    return (this.frozen ? this.overlayLayers?.contact : this.play.drama && !this.still) ? this.view : 'behind';
+  }
+
+  /** The camera of the low views, or null while the ordinary one tells the story. */
   private nearby(ball: P3, contact: { x: number; y: number } | null): Shot | null {
     const me = this.troupe.at(this.me);
-    if (this.frozen) return !contact ? null : this.view === 'eyes' ? eyesAt(this.rig, contact.x, -contact.y) : headAt(this.rig, me.x, me.z, true);
+    if (this.frozen) return !contact ? null : this.view === 'eyes' ? eyesAt(this.rig, contact.x, -contact.y, this.turns.eyes) : headAt(this.rig, me.x, me.z, true, this.turns.head);
     if (!this.play.drama || this.still) return null;
     // A ball that comes off the glass behind me stays in the picture.
-    const shot = headAt(this.rig, me.x, me.z, false);
+    const shot = headAt(this.rig, me.x, me.z, false, this.turns.head);
     const back = Math.max(0, ball.z + 1.3 - shot.pos.z);
     shot.pos.z += back;
     shot.look.z += back;
