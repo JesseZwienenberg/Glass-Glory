@@ -70,7 +70,7 @@ async function boot(): Promise<void> {
   await Promise.race([document.fonts.load('800 88px "Barlow Condensed"'), new Promise((r) => setTimeout(r, 1200))]);
   let d: Director;
   try {
-    d = new Director(canvas, tags);
+    d = new Director(canvas, tags, settings.value.court);
   } catch {
     document.body.innerHTML = '<p class="failed">Glass &amp; Glory draws in 3D, and this browser has WebGL switched off.</p>';
     return;
@@ -86,6 +86,8 @@ async function boot(): Promise<void> {
     step: (x: number, y: number, speed: number, slow: boolean) => onCourt.peek() && step(x, y, speed, slow),
     quality: (level: number) => change({ found: level }),
   });
+  const court = computed(() => settings.value.court);
+  effect(() => d.place(court.value));
   effect(() => setSound(settings.value.sound, settings.value.crowd, settings.value.music));
   effect(() => scene(screen.value === 'match' || onCourt.value));
   effect(() => {

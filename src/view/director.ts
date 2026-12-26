@@ -3,6 +3,7 @@
  * the ball. It draws what it is given and reports back; it never decides anything about the match.
  */
 import * as THREE from 'three';
+import { HOME_COURT, courtFor, type CourtId } from '../data/courts.ts';
 import { teamOf } from '../sim/court.ts';
 import type { Steering } from '../match/helm.ts';
 import { ballAt, ballOn, finishOf, strokeAt, type Film, type Mark, type Stroke } from '../match/film.ts';
@@ -207,7 +208,8 @@ export class Director {
   /** Says which trick it was. */
   private readonly banner = document.createElement('p');
 
-  constructor(canvas: HTMLCanvasElement, tagBox: HTMLElement) {
+  constructor(canvas: HTMLCanvasElement, tagBox: HTMLElement, court: CourtId = HOME_COURT) {
+    this.court = court;
     this.tagBox = tagBox;
     this.banner.className = 'flourish';
     this.banner.append(document.createElement('strong'), document.createElement('span'));
@@ -220,9 +222,9 @@ export class Director {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, stencil: true, powerPreference: 'high-performance' });
     this.renderer.toneMapping = THREE.NoToneMapping;
     this.renderer.info.autoReset = false;
-    this.scene.background = new THREE.Color('#050b16');
     this.camera.layers.enable(1);
     this.hall = buildHall(this.scene, this.renderer);
+    this.evening();
     this.trail.mesh.renderOrder = 12;
     this.flash = new THREE.Sprite(new THREE.SpriteMaterial({
       map: glowTexture([[0, 'rgba(255,255,255,1)'], [0.25, 'rgba(255,255,255,.65)'], [1, 'rgba(255,255,255,0)']]), color: FLASH,
@@ -248,10 +250,27 @@ export class Director {
   }
   private names: string[] = [];
 
-  /** Where and in what weather it is played. The wind on court comes with every film. */
+  /** In what weather it is played, and with that also where. The wind on court comes with every film. */
   evening(e: Evening & { windX: number; windY: number } = { ...INDOORS, windX: 0, windY: 0 }): void {
-    this.hall.evening(e);
+    this.sky = e;
+    this.settle();
     this.hall.weather.wind(e.windX, -e.windY);
+  }
+
+  /** The court I like to play on. */
+  place(court: CourtId): void {
+    if (court === this.court) return;
+    this.court = court;
+    this.settle();
+    this.touched = performance.now();
+  }
+  private court: CourtId;
+  private sky: Evening = INDOORS;
+
+  private settle(): void {
+    this.hall.evening(this.sky, courtFor(this.court, this.sky.indoor));
+    this.post.grade(this.hall.grade);
+    this.trail.solid(this.hall.day);
   }
 
   /** Starts a film, or goes on with the same one after a decision. */

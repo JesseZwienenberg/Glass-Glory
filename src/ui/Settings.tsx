@@ -1,5 +1,6 @@
 import type { ComponentChildren } from 'preact';
 import { useState } from 'preact/hooks';
+import { COURTS, courtOf } from '../data/courts.ts';
 import { TEMPOS, change, isCalm, settings, type Controls, type Tempo } from '../app/settings.ts';
 import type { Play } from '../app/play.ts';
 import { giveUp, helpOpen, play, playTrial, saved, screen, settingsOpen, stuck, theDirector } from '../app/state.ts';
@@ -68,6 +69,17 @@ export function Settings() {
         <header><h2>Settings</h2><button type="button" class="tool" aria-label="Close" onClick={close}><Close /></button></header>
         {screen.value === 'home' && <Learn />}
         {screen.value === 'match' && play.value && <Known p={play.value} />}
+        <div class="choice" role="group" aria-label="Court">
+          <span>Court</span>
+          <div class="courts">
+            {COURTS.map((c) => (
+              <button type="button" key={c.id} aria-pressed={s.court === c.id} onClick={() => change({ court: c.id })}>
+                <i class={c.id} aria-hidden="true" />{c.name}
+              </button>
+            ))}
+          </div>
+          <p class="note">{courtOf(s.court).line}.{courtOf(s.court).roof === 'always' && ' Career matches in the open air are at TCH.'}</p>
+        </div>
         <Switch on={s.sound} set={(sound) => change({ sound })}>Sound</Switch>
         <Switch on={s.crowd} set={(crowd) => change({ crowd })}>Crowd</Switch>
         <Switch on={s.umpire} set={(umpire) => change({ umpire })}>Score call</Switch>

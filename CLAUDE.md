@@ -9,6 +9,7 @@ Read `docs/SPEC.md` first, then `docs/PROGRESS.md`. Log open choices in `docs/DE
 - The signatures are in `src/data/signatures.ts` and `src/career/signatures.ts`, explained in `docs/CAREER.md`. After changing what they do: `npm run calibrate:signatures` (it also writes what bots and estimates count with).
 - `src/story` and `src/content` are the events, the rivals and The Mirror, explained in `docs/STORY.md`. After changing them: `npm run story`.
 - `src/puzzles` is "find the best shot", explained in `docs/PUZZLES.md`. After every change to the engine: `npm run puzzles`.
+- The places to play are in `src/view/venues`, explained in `docs/ARCHITECTURE.md` under "The courts". They are only looks.
 - Everything in the game is in English.
 - One page: `index.html` starts `src/main.tsx`. Read `docs/ARCHITECTURE.md` before touching the screens, the 3D court, saves or the analysis: it says which file owns what.
 - **Real players:** never put real names, ratings or passwords in this repository. That includes tests, examples and commit messages.
