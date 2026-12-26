@@ -5,8 +5,7 @@
 import { batch, signal } from '@preact/signals';
 import { Kind, type ContactKind } from '../sim/contact.ts';
 import { SERVICE_LINE, facing, teamOf } from '../sim/court.ts';
-import { previewShot } from '../sim/preview.ts';
-import { SPINS } from '../sim/shots.ts';
+import { fenceEdge, previewShot, type ShotPreview } from '../sim/preview.ts';
 import type { Choice } from '../sim/rally.ts';
 import { addPoint, cloneScore, currentServer, type Score } from '../sim/score.ts';
 import type { Shot } from '../sim/types.ts';
@@ -15,7 +14,7 @@ import { LATER_TEXT, SHOT_TEXT, TRAIT_TEXT } from '../data/shots.ts';
 import { place, riseOf, trace, type Film, type Rise } from '../match/film.ts';
 import { coachLine, describe } from '../match/explain.ts';
 import { Helm } from '../match/helm.ts';
-import { asPlayedNow, clampTarget, plainChoice, plainTarget, powerOf, spinOf, wayFor, waysOf, withPower, withSpin, type Chance, type Way, type When } from '../match/options.ts';
+import { asPlayedNow, clampTarget, plainChoice, plainTarget, powerOf, spinOf, usualSpin, wayFor, waysOf, withPower, withSpin, type Chance, type Way, type When } from '../match/options.ts';
 import { under } from '../match/overhead.ts';
 import { blurFor, dangerOf, lightOf, newField, newLight, remark, startChoice, takenBy, theirReach, traitsOf, type Take } from '../match/read.ts';
 import { ELSEWHERE, STANDS_OUT, STOPS, lessonFor, type Extra, type Lesson as Teaching, type Spot, type Stop } from '../match/lessons.ts';
@@ -43,6 +42,8 @@ export interface Decision {
   mate: string | null;
   choice: Choice;
   chance: number;
+  /** Whether that is less because of the side fence, behind the box. */
+  fenced: boolean;
   /** Speed at the racket in m/s, and for a lob the highest point in metres. */
   speed: number;
   height: number;
@@ -75,6 +76,8 @@ export interface Hooks {
 const foes = [newField(), newField()] as const;
 const theirLight = newLight();
 const TICK = 0.22;
+/** From this chance on, a way to miss that the circle on the floor doesn't show is worth telling. */
+const UNSEEN = 0.03;
 /** Seconds after a hit that something new is told: long enough to see what it is about. */
 const SHOWN = 0.35;
 /** Far from the court, for what is not drawn yet. */
@@ -516,7 +519,7 @@ export class Play {
       this.director.marks = null;
       this.power.value = powerOf(choice);
       this.spin.value = spinOf(choice);
-      this.decision.value = { ways, later: [], mate: s.claimed ? this.names.names[s.mate]! : null, choice, chance: 0, speed: 0, height: 0, up: { at: 'bounce', z: 0 }, foresee: null, signs: [], advice: this.advice };
+      this.decision.value = { ways, later: [], mate: s.claimed ? this.names.names[s.mate]! : null, choice, chance: 0, fenced: false, speed: 0, height: 0, up: { at: 'bounce', z: 0 }, foresee: null, signs: [], advice: this.advice };
       this.phase.value = 'shot';
       this.telling = null;
       this.hint.value = hint ?? (this.practice && !this.quiz ? null : this.teach(ways, choice, rest.length > 0));
@@ -580,14 +583,15 @@ export class Play {
     this.director.layers({
       ellipse: p.ellipse,
       box: serve ? { x0: Math.min(0, side * 5), x1: Math.max(0, side * 5), y0: 0, y1: SERVICE_LINE * dir } : { x0: -5, x1: 5, y0: 0, y1: 10 },
+      fence: serve ? fenceEdge(r, choice) : null,
       focus: 'aim', ours: null, foes: serve || !light ? null : theirLight.field, from: AWAY, me: AWAY, goal: AWAY,
       path, landed: p.time, onward: !serve && this.shows('spin'), incoming, come: [freeze, contact], beyond: this.seesGlass() ? (incoming?.dead ?? null) : null,
       contact: start,
       danger: danger ? take!.contact : null,
     });
     const { flight } = p;
-    this.decision.value = { ...d, choice, chance: p.chanceIn, speed: p.speed, height: Math.max(...flight.z.subarray(0, flight.n)), up: riseOf(flight), foresee: light ? remark(r, choice, take) : null, signs: signsAtWork(r, choice) };
-    this.showTags(choice, p.chanceIn, Math.max(p.ellipse.short, p.ellipse.long) * 1.6, take, danger);
+    this.decision.value = { ...d, choice, chance: p.chanceIn, fenced: p.fence >= UNSEEN, speed: p.speed, height: Math.max(...flight.z.subarray(0, flight.n)), up: riseOf(flight), foresee: light ? remark(r, choice, take) : null, signs: signsAtWork(r, choice) };
+    this.showTags(choice, p, Math.max(p.ellipse.short, p.ellipse.long) * 1.6, take, danger);
   }
   private asked = '';
 
@@ -614,9 +618,12 @@ export class Play {
     });
   }
 
-  private showTags(ch: Choice, chance: number, size: number, take: Take | null, danger: string): void {
+  private showTags(ch: Choice, { chanceIn, net, fence }: ShotPreview, size: number, take: Take | null, danger: string): void {
     const tags = this.playerTags(take, danger);
-    tags.push({ at: toScene(ch.tx, ch.ty), text: `In ${Math.round(chance * 100)}%`, tone: 'target', size: Math.min(1.7, size) });
+    // What the circle on the floor cannot show gets a number of its own.
+    const why = [['fence', fence], ['net', net]] as const;
+    const note = why.filter(([, p]) => p >= UNSEEN).sort((a, b) => b[1] - a[1]).map(([name, p]) => `${name} ${Math.round(p * 100)}%`).join(', ');
+    tags.push({ at: toScene(ch.tx, ch.ty), text: `In ${Math.round(chanceIn * 100)}%`, note, tone: 'target', size: Math.min(1.7, size) });
     if (ch.shot !== 'serve') tags.push(...this.floorTag(theirLight, 'open'));
     const advice = this.decision.peek()?.advice;
     if (advice) tags.push({ at: toScene(advice.choice.tx, advice.choice.ty), text: 'Coach', tone: 'note' });
@@ -644,7 +651,7 @@ export class Play {
     const { choice } = this.decision.peek()!;
     const [tx, ty] = this.movedTarget ? clampTarget(r, shot, choice.tx, choice.ty) : plainTarget(r, contact, shot);
     // Every shot has its own dial, so this one starts where that shot usually is.
-    const spin = shot === choice.shot ? spinOf(choice) : SPINS[shot].usual;
+    const spin = shot === choice.shot ? spinOf(choice) : usualSpin(shot, r.contacts[contact]!);
     this.spin.value = spin;
     this.update({ contact, shot, spin, tx, ty });
   }
@@ -703,9 +710,9 @@ export class Play {
     this.ease();
   }
 
-  /** Until they know a little more, time only stands still for the easiest way to take a ball. */
+  /** Until they know a little more, time only stands still for the easiest way to take a ball, but always where the floor says that it will. */
   private ease(): void {
-    this.session.simple = this.guided && !['power', 'under'].some((id) => settings.value.seen.includes(id) || this.news?.id === id);
+    this.session.simple = this.guided && !this.stand && !['power', 'under'].some((id) => settings.value.seen.includes(id) || this.news?.id === id);
   }
 
   /** Takes the questions off the screen. */

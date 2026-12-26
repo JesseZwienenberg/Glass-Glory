@@ -1,11 +1,11 @@
 import { describe, expect, test } from 'vitest';
 import { contextOf, type PointContext } from '../src/sim/context.ts';
-import { facing, teamOf } from '../src/sim/court.ts';
+import { SERVICE_LINE, facing, teamOf } from '../src/sim/court.ts';
 import { STRETCH, bodyAt, legsOf, timeToReach, type Body, type Spot } from '../src/sim/movement.ts';
-import { Flight, losesPoint, simulate } from '../src/sim/physics.ts';
+import { End, Ev, Flight, losesPoint, simulate } from '../src/sim/physics.ts';
 import { makePlayer, mindOf, plainPlayer } from '../src/sim/players.ts';
 import { decide } from '../src/sim/policy.ts';
-import { arrival, bodiesAfter, previewShot } from '../src/sim/preview.ts';
+import { FENCE_ROWS, arrival, bodiesAfter, fenceEdge, previewShot } from '../src/sim/preview.ts';
 import { Rally, newChoice, readiness, type Choice } from '../src/sim/rally.ts';
 import { Rng } from '../src/sim/rng.ts';
 import { listOptions, rollOnce, search } from '../src/sim/rollout.ts';
@@ -153,6 +153,40 @@ describe('the preview', () => {
     }
     expect(n).toBeGreaterThan(25);
     expect(Math.abs(gap / n)).toBeLessThan(0.02);
+  });
+
+  test('says why a serve can miss that lands in the box', () => {
+    // Aimed near the side: the box holds nearly all of the spread, but the fence is right behind it.
+    const r = new Rally(contextAt(8.5, 1)).start(5, 0, false);
+    const ch: Choice = { ...newChoice(), contact: 5, shot: 'serve', power: 0, spin: 0.4, tx: 3.4, ty: 4.6 };
+    const p = previewShot(r, ch);
+    const edge = fenceEdge(r, ch);
+    const N = 6000;
+    const seen = { good: 0, net: 0, fence: 0 };
+    let red = 0;
+    for (let i = 0; i < N; i++) {
+      const trial = new Rally(r.ctx).copyFrom(r);
+      trial.history = [];
+      trial.seed = i * 7919 + 13;
+      trial.play(ch);
+      const s = trial.history[0]!;
+      const f = simulate(new Flight(), r.ctx.physics, 0, s.launch, new Rng(s.seed), { side: 1 });
+      if (!losesPoint(f.end)) seen.good++;
+      else if (f.end === End.Net) seen.net++;
+      const fenced = f.end === End.Fault && f.bounced && f.evKind[f.events - 1] === Ev.Mesh;
+      if (fenced) seen.fence++;
+      // What is drawn red is what goes wrong.
+      if (!f.bounced || f.bounceY > SERVICE_LINE || f.bounceX > 5) continue;
+      const row = (f.bounceY / SERVICE_LINE) * (FENCE_ROWS - 1);
+      const k = Math.min(FENCE_ROWS - 2, Math.floor(row));
+      if (f.bounceX > edge[k]! + (edge[k + 1]! - edge[k]!) * (row - k) === fenced) red++;
+      else red--;
+    }
+    expect(Math.abs(p.chanceIn - seen.good / N)).toBeLessThan(0.015);
+    expect(Math.abs(p.net - seen.net / N)).toBeLessThan(0.015);
+    expect(Math.abs(p.fence - seen.fence / N)).toBeLessThan(0.015);
+    expect(p.fence).toBeGreaterThan(0.04);
+    expect(red / N).toBeGreaterThan(0.85);
   });
 
   test('draws an ellipse that matches where balls land', () => {

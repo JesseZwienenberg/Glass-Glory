@@ -64,7 +64,7 @@ Set `r.history = []` before `start` to record every stroke (`StrokeRecord`): bod
 ## What the screen may show
 
 - `listOptions(r)` and `legalShots(contact, isReturn)`: the shots that make sense.
-- `previewShot(r, choice)`: path, spread ellipse and chance to land in, from the launch, error and flight code of the real stroke.
+- `previewShot(r, choice)`: path, spread ellipse and chance to land in, from the launch, error and flight code of the real stroke, and how much of the rest is for the net and for the fence behind the service box. `fenceEdge(r, serve)`: from where in the box a serve bounces on into that fence.
 - `bodiesAfter(r, choice)` and `arrival(r, bodies, player, x, y)`: who can be where, and when. This is the function that decides who reaches a ball.
 - `search(r, options, seed)`: rollouts with common random numbers, for the analysis afterwards. Run it in a worker. `weakSpots(r)` adds, for every shot and swing, the place where their best answer is least comfortable (about 10 ms). Use `asKnownBy(ctx, team)` so nobody is blamed for what they could not know.
 

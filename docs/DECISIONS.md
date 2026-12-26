@@ -184,6 +184,9 @@ One line each: what was chosen, and why.
 - **Between two highlights on the bench the score runs on**: a score that jumps makes three rallies out of a match.
 - **Somebody you have played with is not a stranger when you become team-mates**: chemistry then starts from the matches together, the same count as for a tournament partner from another club.
 - **The "!" in the line-up goes away as soon as somebody has what they asked for**, and comes back when a change takes it away.
+- **What the circle cannot show gets a number under the percentage, from 3 in 100**: the net, and for a serve the side fence. A circle that lies in the box and yet "In 78%" looked like a mistake (Jesse).
+- **The strip from which a serve jumps into the side fence is red, like everything that is out**: it is the biggest risk of a serve to the side, and it lies inside the box.
+- **The percentage comes from 512 evenly spread tries instead of 256 random ones**: it was up to 5 in 100 off, always the same way for the same shot, and now less than 2.
 - **A swipe over the court turns the camera, and only close to the target it aims**: like a map with a pin on it. A button for turning would have cost room that a small phone doesn't have.
 - **The camera turns by 24 degrees at most, and the whole court stays in the picture**: enough for depth, and nobody gets lost.
 - **A serve is only aimed**: "Middle", "Body" and "Glass" were three places in one box, and the target already says where.
@@ -191,6 +194,8 @@ One line each: what was chosen, and why.
 - **Every shot has a dial for power and one for spin, with a mark at the usual swing**: whoever doesn't care leaves them, and a safe or a risky version of the same shot is one slide away.
 - **A drive, a chiquita, a lob and a bajada slice to one side of the dial and topspin to the other**: the other shots only have the spin that belongs to them, because a topspin bandeja doesn't exist.
 - **Spin costs control, a lot more against a fast ball, and makes their answer less accurate**: Jesse's idea, and without the second half more spin was hardly ever worth it, because opponents simply took the ball before the glass.
+- **Off your own glass slice is ready, not topspin**: that is what people play there (Jesse), because the ball already turns that way. It is a fifth of the dial: as safe as the topspin was (77 against 79 in 100) and a good 30 cm lower off their glass. The engine itself has not changed, so for now the opponents still like topspin there.
+- **Both ends of a dial with two spins have their name under it**: with only the word for the side it was on, nobody could know that there was another side.
 - **A better player pays a lot less for power and spin above usual, and not for the usual swing**: risk becomes something to grow into, and the balance of ordinary shots stays where it was. The first version (1.35 to 0.65 times the cost) was too little to notice; now it is 1.1 at level 8 and a quarter at level 2, and never nothing.
 - **Full power pays off now and then**: for a smash often, for an easy volley on one ball in four, for a drive on one in seven. A dial with an end that is never right would be decoration.
 - **At full power the price is mostly a lower ball over the net, not a wider spread**: only a lower ball can go faster from below the tape. The first version kept it higher to spare the player, and then full power was slower than half.

@@ -4,7 +4,7 @@ import { facing, partnerOf, teamOf } from '../sim/court.ts';
 import type { Choice, Rally } from '../sim/rally.ts';
 import type { Shot } from '../sim/types.ts';
 import type { PointContext } from '../sim/context.ts';
-import { SHOT_TEXT, SPIN_CUT, SPIN_FAST, SPIN_FLAT, SPIN_TEXT } from '../data/shots.ts';
+import { SHOT_TEXT, SPIN_CUT, SPIN_FAST, SPIN_FLAT, SPIN_TEXT, SPIN_UP } from '../data/shots.ts';
 import type { Judgement, Weighed } from './review.ts';
 import type { Names } from './story.ts';
 import { powerOf, spinOf } from './options.ts';
@@ -69,17 +69,18 @@ export function spinName(c: Choice): 'Slice' | 'Side spin' | 'Topspin' | 'Flat' 
   const spin = spinOf(c);
   return spin < -0.04 ? 'Slice' : spin > 0.04 ? 'Topspin' : 'Flat';
 }
-/** What this much spin does, in one line. `speed` is that of the incoming ball. */
-export function spinSays(c: Choice, speed: number): string {
-  const { kind, usual } = SPINS[c.shot];
+/** What this much spin does, in one line. `usual` is what goes with this ball, `speed` that of the incoming ball. */
+export function spinSays(c: Choice, usual: number, speed: number): string {
+  const { kind } = SPINS[c.shot];
   const spin = spinOf(c);
   const text = SPIN_TEXT[kind];
-  if (Math.abs(spin - usual) < 0.12) return Math.abs(spin) < 0.05 ? SPIN_FLAT : text.usual;
-  if (Math.abs(spin) > usual + 0.1 && speed > FAST) return SPIN_FAST;
+  if (Math.abs(spin - usual) < 0.12) return Math.abs(spin) < 0.05 ? SPIN_FLAT : usual < 0 ? SPIN_TEXT.slice.usual : text.usual;
+  if (Math.abs(spin) > Math.abs(usual) + 0.1 && speed > FAST) return SPIN_FAST;
   if (kind === 'both') {
     if (spin <= -0.85) return SPIN_CUT;
     if (Math.abs(spin) < 0.1) return SPIN_FLAT;
   }
+  if (kind === 'both' && spin > 0 && spin <= SPINS[c.shot].usual) return SPIN_UP;
   return spin < usual ? text.less : spin >= 0.9 ? text.all : text.more;
 }
 /** The same in the middle of a sentence: "a low lob, deep on Ruben's side". */

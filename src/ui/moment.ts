@@ -1,7 +1,7 @@
 /** One decision, back on court with time standing still: what was chosen, and what was better. */
 import { Kind } from '../sim/contact.ts';
 import { SERVICE_LINE, facing, teamOf } from '../sim/court.ts';
-import { perfectFlight, previewShot } from '../sim/preview.ts';
+import { fenceEdge, perfectFlight, previewShot } from '../sim/preview.ts';
 import type { Choice, Rally } from '../sim/rally.ts';
 import { trace } from '../match/film.ts';
 import { SHARP, coverage, lightOf, newField, newLight, theirReach } from '../match/read.ts';
@@ -57,6 +57,7 @@ export function showMoment({ position, names, mine, best, fine, light }: Shown):
   d.layers({
     ellipse: p.ellipse,
     box: serve ? { x0: Math.min(0, side * 5), x1: Math.max(0, side * 5), y0: 0, y1: SERVICE_LINE * dir } : { x0: -5, x1: 5, y0: 0, y1: 10 },
+    fence: serve ? fenceEdge(rally, best) : null,
     focus: stand ? 'stand' : 'aim', ours: stand ? lightOf(ours[0], ours[1], SHARP, -dir, newLight()).field : null, foes: serve || !light ? null : lightOf(...theirReach(rally, best, [newField(), newField()]), SHARP, dir, newLight()).field,
     from: contact, me: spot, goal: spot,
     path: trace(p.flight), landed: p.time, incoming: last?.path ?? null,

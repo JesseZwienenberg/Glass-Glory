@@ -14,7 +14,7 @@ import { Rng } from '../sim/rng.ts';
 import { aimed } from '../sim/rollout.ts';
 import { SHOT_SPECS, SPINS, allIdeasFor, flightTime, gauge, legalShots, solveLaunch, strokeOf } from '../sim/shots.ts';
 import { ATTRIBUTES, type Attribute } from '../sim/types.ts';
-import { mateSpot, plainChoice, plainTarget, withSpot } from './options.ts';
+import { mateSpot, plainChoice, plainTarget, usualSpin, withSpot } from './options.ts';
 
 /** Grid over one half of the court, for the zones that are drawn on it. */
 export const GRID_X = 28;
@@ -150,7 +150,7 @@ export function startChoice(r: Rally, contacts: readonly Contact[] = r.contacts)
     const first = plainTarget(r, c.kind, shot);
     const others = SHOT_SPECS[shot].targets.map(([x, y]): [number, number] => [x * dir, y * dir]).filter(([x, y]) => x !== first[0] || y !== first[1]);
     for (const [tx, ty] of [first, ...others]) {
-      const ch = withSpot(r, { ...plain, shot, spin: SPINS[shot].usual, tx, ty });
+      const ch = withSpot(r, { ...plain, shot, spin: usualSpin(shot, c), tx, ty });
       const { flight, chanceIn } = previewShot(r, ch);
       if (chanceIn <= most || dangerOf(takenBy(r, ch, flight))) continue;
       if (chanceIn >= FAIRLY_SURE) return ch;
