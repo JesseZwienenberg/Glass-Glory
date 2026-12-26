@@ -107,11 +107,13 @@ const STICK_HOME = { x: 78, y: 92 };
 /** A stick that is pushed a little is for a small step: the share of my speed, in a few clear steps. */
 const paceOfPush = (long: number): number => (long > STICK * 0.75 ? 1 : long > STICK * 0.5 ? 0.7 : 0.4);
 /** How far the right stick is tilted, from -1 to 1: with some rest in the middle, and gentle around it, so a thumb can also look a little aside. */
-const tilted = (d: number): number => Math.sign(d) * clamp((Math.abs(d) - DEAD) / (STICK - DEAD), 0, 1) ** 1.8;
+const tilted = (d: number): number => Math.sign(d) * clamp((Math.abs(d) - DEAD) / (STICK - DEAD), 0, 1) ** 1.4;
+/** How quickly the camera goes along with it, and comes back when it is let go. */
+const TURNING = 3.2;
 /** Metres in front of me from which a place to stand for a lob would leave the picture of a low camera at the bottom. */
 const BEHIND_ME = 1.6;
-/** Pixels to swipe from the middle to the furthest angle. */
-const SWIPE = 170;
+/** Pixels to swipe from the middle to the furthest angle: slowly, because it takes only a few degrees to see depth. */
+const SWIPE = 300;
 
 const straight = (): Record<View, number> => ({ behind: 0, head: 0, above: 0, eyes: 0 });
 
@@ -555,7 +557,7 @@ export class Director {
 
   /** A rally runs, and I can be told where to go. */
   private get steerable(): boolean {
-    return this.mode === 'film' && !this.frozen && this.on.steer !== undefined;
+    return this.mode === 'film' && !this.frozen && this.play.live !== null && this.on.steer !== undefined;
   }
 
   private get overlayLayers(): Layers | null {
@@ -668,8 +670,8 @@ export class Director {
     this.top = chase(this.top, this.view === 'above' && this.mode === 'film' ? 1 : 0, 6);
     const { gaze } = this;
     const peek = this.steerable ? this.peek : null;
-    gaze.x = chase(gaze.x, peek ? tilted(peek.dx) : 0, peek ? 10 : 6);
-    gaze.y = chase(gaze.y, peek ? tilted(-peek.dy) : 0, peek ? 10 : 6);
+    gaze.x = chase(gaze.x, peek ? tilted(peek.dx) : 0, TURNING);
+    gaze.y = chase(gaze.y, peek ? tilted(-peek.dy) : 0, TURNING);
     shared.uCalm.value = this.calm;
     this.hall.weather.update(dt, this.frozen ? 1 : 0, this.still);
     if (this.mode === 'parade') this.drawParade(dt);
@@ -683,7 +685,8 @@ export class Director {
   /** The marks on the floor and the stick under my thumb, while the film runs. */
   private drawGuide(chase: (a: number, b: number, k: number) => number): void {
     const { stick, marks } = this;
-    const seen = this.mode === 'film' && !this.filming && marks !== null;
+    // While time stands still the ring only says which one I am. From my own place I know that.
+    const seen = this.mode === 'film' && !this.filming && marks !== null && !(this.frozen && this.close);
     const running = seen && !this.frozen;
     this.guiding = chase(this.guiding, seen ? 1 : 0, 10);
     const me = seen ? this.troupe.at(this.me) : null;

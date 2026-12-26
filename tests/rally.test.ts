@@ -155,6 +155,23 @@ describe('the preview', () => {
     expect(Math.abs(gap / n)).toBeLessThan(0.02);
   });
 
+  test('says where on the net a low ball gets stuck', () => {
+    let seen = 0;
+    for (const r of positions(60)) {
+      const ch = { ...decide(r, newChoice()), power: 1 };
+      if (ch.shot === 'serve' || ch.shot === 'boast') continue;
+      const { flight: f, net, low } = previewShot(r, ch);
+      if (net < 0.1) continue;
+      seen++;
+      let i = 0;
+      while (f.y[i]! * f.y[0]! > 0 && i < f.n - 1) i++;
+      // Around the place where the plan crosses it.
+      expect(Math.abs(low.x - f.x[i]!)).toBeLessThan(0.3 + low.wide);
+      expect(low.wide).toBeLessThan(3);
+    }
+    expect(seen).toBeGreaterThan(5);
+  });
+
   test('says why a serve can miss that lands in the box', () => {
     // Aimed near the side: the box holds nearly all of the spread, but the fence is right behind it.
     const r = new Rally(contextAt(8.5, 1)).start(5, 0, false);

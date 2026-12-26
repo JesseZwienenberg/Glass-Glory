@@ -28,13 +28,15 @@ export interface Settings {
   view: View;
   tempo: Tempo;
   controls: Controls;
+  /** Say how often a shot is in as a number too. Without it the ring tells. */
+  numbers: boolean;
   /** Things that have been explained once. */
   seen: string[];
   /** Missing on phones where the game was played before there was a tutorial. */
   school?: boolean;
 }
 
-const START: Settings = { sound: true, crowd: true, umpire: true, music: true, haptics: true, calm: null, quality: null, found: null, view: 'behind', tempo: 'normal', controls: 'sticks', seen: [], school: true };
+const START: Settings = { sound: true, crowd: true, umpire: true, music: true, haptics: true, calm: null, quality: null, found: null, view: 'behind', tempo: 'normal', controls: 'sticks', numbers: false, seen: [], school: true };
 
 export const settings = signal<Settings>(START);
 

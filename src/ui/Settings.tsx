@@ -1,7 +1,8 @@
 import type { ComponentChildren } from 'preact';
 import { useState } from 'preact/hooks';
 import { TEMPOS, change, isCalm, settings, type Controls, type Tempo } from '../app/settings.ts';
-import { giveUp, helpOpen, playTrial, saved, screen, settingsOpen, stuck, theDirector } from '../app/state.ts';
+import type { Play } from '../app/play.ts';
+import { giveUp, helpOpen, play, playTrial, saved, screen, settingsOpen, stuck, theDirector } from '../app/state.ts';
 import { unsaved } from '../app/store.ts';
 import { offlineReady } from '../app/update.ts';
 import { leaveMatch } from './Match.tsx';
@@ -44,6 +45,17 @@ function Learn() {
   );
 }
 
+/** The others on court, and what they are known for. During a point there are no names in the picture. */
+function Known({ p }: { p: Play }) {
+  return (
+    <dl class="known">
+      {p.others().map(({ seat, name, us, traits }) => (
+        <div key={seat} class={us ? 'us' : 'them'}><dt>{name}</dt><dd>{traits.length ? traits.join(', ') : us ? 'Your partner' : 'Nothing stands out yet'}</dd></div>
+      ))}
+    </dl>
+  );
+}
+
 export function Settings() {
   const s = settings.value;
   const close = (): void => {
@@ -55,6 +67,7 @@ export function Settings() {
       <div class="settings" role="dialog" aria-modal="true" aria-label="Settings">
         <header><h2>Settings</h2><button type="button" class="tool" aria-label="Close" onClick={close}><Close /></button></header>
         {screen.value === 'home' && <Learn />}
+        {screen.value === 'match' && play.value && <Known p={play.value} />}
         <Switch on={s.sound} set={(sound) => change({ sound })}>Sound</Switch>
         <Switch on={s.crowd} set={(crowd) => change({ crowd })}>Crowd</Switch>
         <Switch on={s.umpire} set={(umpire) => change({ umpire })}>Score call</Switch>
@@ -67,6 +80,7 @@ export function Settings() {
             {CONTROLS.map(([name, controls]) => <button type="button" key={controls} aria-pressed={s.controls === controls} onClick={() => change({ controls })}>{name}</button>)}
           </div>
         </div>
+        <Switch on={s.numbers} set={(numbers) => change({ numbers })}>Chances in numbers</Switch>
         <div class="choice" role="group" aria-label="Speed of a rally">
           <span>Speed of a rally</span>
           <div class="ways">
