@@ -161,12 +161,13 @@ const NOW: Record<Moment, string> = { air: 'Out of the air', bounce: 'Before the
 const LATER: Record<Moment, string> = { air: 'Let it bounce', bounce: 'After the glass', glass: '' };
 
 /** What was picked, in a line, and the button to go on. It is always in the same corner. */
-function GoOn({ p, children }: { p: Play; children: ComponentChildren }) {
+function GoOn({ p, title, children }: { p: Play; title: string; children: ComponentChildren }) {
+  const hint = p.hint.value;
   return (
     <>
-      {p.hint.value && <Lesson hint={p.hint.value} />}
+      {hint && <Lesson hint={hint} />}
       <div class="go on">
-        <div class="says">{children}<HelpButton topic="match" /></div>
+        <div class="says"><p class="info">{!hint?.title && <strong>{title}</strong>}{children}</p><HelpButton topic="match" /></div>
         <button type="button" class="play" onClick={() => p.confirm()}>Go on</button>
       </div>
     </>
@@ -183,10 +184,8 @@ function When({ p, t }: { p: Play; t: Timing }) {
         <button type="button" aria-pressed={now} onClick={() => p.pickTime(true)}>{NOW[first!.when]}</button>
         <button type="button" aria-pressed={!now} onClick={() => p.pickTime(false)}>{LATER[first!.when]}</button>
       </div>
-      <GoOn p={p}>
-        {t.advice ? <p class="advice">“{p.caption.value}”</p>
-          : <p class="info"><strong>{NOW[t.picked]}?</strong> {describeContact(best)}.</p>}
-      </GoOn>
+      {t.advice && <p class="advice">“{p.caption.value}”</p>}
+      <GoOn p={p} title={NOW[t.picked]}>{describeContact(best)}.</GoOn>
     </div>
   );
 }
@@ -197,11 +196,8 @@ function Where({ p, g }: { p: Play; g: Going }) {
       <div class="ways" role="group" aria-label="Where you go">
         {g.places.map((x) => <button type="button" key={x.place} aria-pressed={x.place === g.picked} onClick={() => p.pickPlace(x.place)}>{x.name}</button>)}
       </div>
-      <GoOn p={p}>
-        <p class="info">
-          {g.last ? <strong>They are about to hit.</strong> : <strong>Where do you go?</strong>}{' '}
-          {g.late ? 'You are still running then, so you react later.' : g.last ? 'You stand still by then, so you react sooner.' : 'You are there in time.'}
-        </p>
+      <GoOn p={p} title={g.last ? 'They are about to hit' : 'Where do you go?'}>
+        {g.late ? 'You still run when they hit, so you react later.' : g.last ? 'You stand still when they hit, so you react sooner.' : 'You are there before they hit.'}
       </GoOn>
     </div>
   );

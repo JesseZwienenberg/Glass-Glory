@@ -195,8 +195,10 @@ small { font-size: 15px; line-height: 1.2; }
 .advice { padding: 5px 10px 6px; background: var(--text); color: #10203f; }
 .go { display: flex; gap: 12px; align-items: stretch; }
 .go .play { flex: 1; min-width: 112px; font-size: 30px; }
-.go.on { min-height: 104px; }
-.go .says { flex: 1.7; }
+.go.on { min-height: 78px; }
+.go .says { flex: 2.3; gap: 0; }
+.go.on .ask-button { width: 40px; }
+.go .info { text-wrap: pretty; }
 .go .info strong { display: block; color: var(--text); font-size: 19px; }
 /* A way back to the choice before this one. */
 .panel .later { justify-self: start; min-height: 44px; margin-block: -4px; padding: 0 12px 0 28px; position: relative; font-size: 17px; font-weight: 700; color: var(--soft); background: none; }
