@@ -88,8 +88,8 @@ export type Moment =
 const AFTER = 0.2;
 /** Seconds before their hit that I choose again: enough to stop, or to start for somewhere. */
 const BEFORE = 0.4;
-/** Less than this between the two is no news, so then there is only the first. */
-const APART = 0.2;
+/** When they hit so soon that this would be before the first stop or right on it: this part of the way from there to their hit. */
+const SOON = 1 / 3;
 /** Metres. Closer than this is the same place. */
 const SAME = 0.05;
 
@@ -243,9 +243,9 @@ export class Session {
     const r = this.rally!;
     if (teamOf(r.hitter) === teamOf(this.me) || r.contacts[Kind.Serve]!.ok) return null;
     const { asked = [] } = this.save.open!;
-    if (!asked.length) return { at: Math.min(AFTER, 0.4 * hit), last: false };
-    const at = hit - BEFORE;
-    return asked.length === 1 && at - asked[0]! >= APART ? { at, last: true } : null;
+    const [first] = asked;
+    if (first === undefined) return { at: Math.min(AFTER, 0.4 * hit), last: false };
+    return asked.length === 1 ? { at: Math.max(hit - BEFORE, first + SOON * (hit - first)), last: true } : null;
   }
 
   /**
