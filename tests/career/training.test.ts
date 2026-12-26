@@ -3,7 +3,7 @@ import { NORMAL_CONDITIONS, physicsOf } from '../../src/sim/physics.ts';
 import { ratingChange } from '../../src/sim/rating.ts';
 import { makePlayer } from '../../src/sim/players.ts';
 import { ATTRIBUTES, STYLES, type Attributes } from '../../src/sim/types.ts';
-import { POINTS_PER_LEVEL, chemistryOf, trueLevel } from '../../src/team/squad.ts';
+import { chemistryOf, trueLevel } from '../../src/team/squad.ts';
 import { clubOf, meIn, mySquad, withMe } from '../../src/career/clubs.ts';
 import { conditionsOn, forecastOf } from '../../src/career/conditions.ts';
 import { SESSION_SPECS, SPECIALS } from '../../src/career/content/training.ts';
@@ -52,8 +52,8 @@ describe('a week', () => {
   test('gives less for what is already good, when tired, and among weaker players', () => {
     const set = (lob: number): Career => withMe(c, (m) => ({ ...m, player: { ...m.player, attributes: { ...m.player.attributes, lob } } }));
     const gain = (x: Career): number => lobOf(spendWeek(x, { kind: 'train', session: 'lob' }).career) - lobOf(x);
-    expect(gain(set(60))).toBeLessThan(gain(set(50)));
-    expect(gain(set(50))).toBeLessThan(gain(set(35)));
+    expect(gain(set(60))).toBeLessThan(gain(set(55)));
+    expect(gain(set(55))).toBeLessThan(gain(set(35)));
     const all = (by: number): Career => withMe(c, (m) => ({ ...m, player: { ...m.player, attributes: Object.fromEntries(ATTRIBUTES.map((k) => [k, m.player.attributes[k] + by])) as Attributes } }));
     expect(gain(all(20))).toBeLessThan(gain(all(0)));
     expect(gain({ ...set(40), fatigue: 0.8 })).toBeLessThan(gain(set(40)));
@@ -127,7 +127,7 @@ describe('a plan', () => {
     for (const list of [['smash', 'overhead', 'volley', 'legs', 'touch'], ['glass', 'lob', 'legs', 'reading', 'drive']] as const) {
       const plan = after(resting(4, least(list)));
       expect(plan.mean - begin).toBeGreaterThan(0.9 * (patch.mean - begin));
-      expect(plan.spread).toBeGreaterThan(patch.spread + 0.7 * POINTS_PER_LEVEL);
+      expect(plan.spread - patch.spread).toBeGreaterThan(0.5 * (plan.mean - begin));
     }
   });
 
