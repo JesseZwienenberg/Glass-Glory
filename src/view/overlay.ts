@@ -79,7 +79,7 @@ export class Overlay {
   private readonly farGlow = new Glow();
   private readonly nearGlow = new Glow();
   private readonly path = new Ribbon(48, new THREE.Color(COLORS.target).multiplyScalar(BOOST), { casing: COLORS.dark });
-  private readonly after = new Ribbon(48, new THREE.Color(COLORS.target).multiplyScalar(BOOST), { dash: 0.5, opacity: 0.9 });
+  private readonly after = new Ribbon(48, new THREE.Color(COLORS.target).multiplyScalar(BOOST), { casing: COLORS.dark, dash: 0.42, opacity: 0.9 });
   private readonly come = new Ribbon(32, new THREE.Color(COLORS.white).multiplyScalar(1.2), { casing: COLORS.dark });
   private readonly beyond = new Ribbon(48, new THREE.Color(COLORS.white).multiplyScalar(1.2), { casing: COLORS.dark, dash: 0.35 });
   private readonly rival = new Ribbon(48, new THREE.Color(COLORS.white).multiplyScalar(1.3), { casing: COLORS.dark, dash: 0.45 });
@@ -280,7 +280,7 @@ export class Overlay {
     if (p) {
       const reach = l.landed * Math.min(1, show * 1.15);
       this.path.set(along(p, 0, reach, 48), eye, 0.17);
-      this.after.set(along(p, l.landed, l.landed + (p.dead - l.landed) * 0.95, 48), eye, 0.09);
+      this.after.set(along(p, l.landed, l.landed + (p.dead - l.landed) * 0.95, 48), eye, l.onward ? 0.15 : 0.11);
       this.path.mesh.material.uniforms.opacity!.value = shot;
       this.after.mesh.material.uniforms.opacity!.value = Math.max(0, show - 0.5) * 1.8 * this.touch;
     }

@@ -25,12 +25,12 @@ function* moments(s: Session) {
 }
 
 describe('the decision screen', () => {
-  test('offers three to six shots, and what it greys out is really impossible', () => {
+  test('offers two to six shots, and what it greys out is really impossible', () => {
     let blocked = 0;
     for (const { r } of moments(match)) {
       for (const w of waysOf(r)) {
         if (w.kind === Kind.Serve) continue;
-        expect(w.shots.length).toBeGreaterThanOrEqual(3);
+        expect(w.shots.length).toBeGreaterThanOrEqual(2);
         expect(w.shots.length).toBeLessThanOrEqual(6);
         for (const b of w.blocked) {
           blocked++;

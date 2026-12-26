@@ -47,8 +47,8 @@ const mean = (v: number[]): number => v.reduce((a, b) => a + b, 0) / v.length;
 const time = (s: Shot): number => mean(seen.get(s)!.time);
 
 describe('every shot', () => {
-  test('comes up in play', () => {
-    expect([...seen.keys()].sort()).toEqual([...SHOTS].sort());
+  test('comes up in play, but for the block: that is a volley with half the power now', () => {
+    expect([...seen.keys()].sort()).toEqual(SHOTS.filter((s) => s !== 'block').sort());
   });
 
   test('lands on its target when there is no error', () => {

@@ -90,8 +90,8 @@ export const SIGNS: readonly Sign[] = [
   },
   {
     id: 'fish', name: 'Dead Fish', way: 'net',
-    gain: 'Your block lands where you want it and stays low.',
-    price: 'Your normal volley is softer and a little wilder.',
+    gain: 'Your soft volley lands where you want it and stays low.',
+    price: 'Your firm volley is slower and a little wilder.',
     about: 'It lands, and that is about all it does.',
     icon: 'M3 12c4-6 10-6 14 0-4 6-10 6-14 0zM17 12l4-4v8zM7 10.5l2 2M9 10.5l-2 2',
     leansOn: 'net',

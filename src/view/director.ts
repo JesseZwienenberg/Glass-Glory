@@ -654,7 +654,15 @@ export class Director {
       const side = Math.abs(pixel(x + r, y, z).x - c.x);
       const far = pixel(x, y, z - r).y;
       const near = pixel(x, y, z + r).y;
-      return { x0: c.x - side, x1: c.x + side, y0: Math.min(far, near), y1: Math.max(far, near), seen: c.seen };
+      const box = { x0: c.x - side, x1: c.x + side, y0: Math.min(far, near), y1: Math.max(far, near), seen: c.seen };
+      // The label must not hide what the ball does after the bounce, when that is what I look at.
+      const l = tag.tone === 'target' ? this.overlayLayers : null;
+      if (l?.onward && l.path) for (let k = 0; k <= 8; k++) {
+        const [, bx, by, bz] = ballOn(l.path, l.landed + ((l.path.dead - l.landed) * k) / 8);
+        const p = pixel(bx, bz, -by);
+        box.y0 = Math.min(box.y0, p.y - 4);
+      }
+      return box;
     };
 
     // I know who I am when I look over my own shoulder.

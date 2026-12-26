@@ -91,8 +91,8 @@ function someoneStandsOut({ rally: r }: Situation): boolean {
 export const LESSONS: readonly Lesson[] = [
   {
     id: 'serve', title: 'You serve', fits: serving,
-    text: 'Drag the yellow target to where you want it, then press Serve. The ball lands somewhere in the ring.',
-    tried: 'Like that. Close to a line it goes out more often: the label says how often it is in.',
+    text: 'Drag the yellow target to where you want it. The ball lands somewhere in the ring.',
+    tried: 'Like that. The label says how often it is in: less often close to a line.',
   },
   {
     id: 'follow', title: 'After the serve', at: 'follow', fits: serving,
@@ -119,8 +119,8 @@ export const LESSONS: readonly Lesson[] = [
   },
   {
     id: 'slice', title: 'Slice', at: 'slice', fits: (x) => x.choice.shot === 'volley',
-    text: 'More slice keeps your volley low off their glass. It costs control, most of all against a fast ball.',
-    tried: 'Look at the line after the bounce, and at the ring. The small mark is your usual slice.',
+    text: 'It keeps your volley low off their glass, but costs control. Most of all against a fast ball.',
+    tried: 'See the line after the bounce, and the ring. The small mark is your usual slice.',
   },
   {
     id: 'lob', title: 'Both at the net', at: 'shots', fits: (x) => playing(x) && canPlay(x, 'lob') && theyHoldTheNet(x),
