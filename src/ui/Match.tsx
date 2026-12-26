@@ -1,10 +1,10 @@
-import { useEffect, useRef } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { Kind } from '../sim/contact.ts';
 import { teamOf } from '../sim/court.ts';
-import { SERVE_TARGETS, SHOT_SPECS } from '../sim/shots.ts';
-import { POWER_TEXT, SHOT_TEXT } from '../data/shots.ts';
-import { describeContact, powerOf } from '../match/options.ts';
-import { SERVES } from '../content/help.ts';
+import { SHOT_SPECS, USUAL_SLICE } from '../sim/shots.ts';
+import { POWER_TEXT, SHOT_TEXT, SLICE_FAST, SLICE_TEXT } from '../data/shots.ts';
+import { FAST } from '../match/explain.ts';
+import { describeContact, powerOf, sliceOf } from '../match/options.ts';
 import type { Decision, Hint, Play } from '../app/play.ts';
 import { change } from '../app/settings.ts';
 import { endRetry, goHome, host, play, retry, settingsOpen, theDirector } from '../app/state.ts';
@@ -179,7 +179,7 @@ function Panel({ p, d }: { p: Play; d: Decision }) {
           ))}
         </div>
       )}
-      {serve ? <ServeRow p={p} d={d} /> : (
+      {serve ? p.shows('follow') && <AfterServe p={p} d={d} /> : (
         <div class="shots" style={{ '--cells': cells }} role="group" aria-label="Shot">
           {way.shots.map((s) => (
             <button type="button" key={s} aria-pressed={s === choice.shot} onClick={() => p.pickShot(s)}>
@@ -203,54 +203,68 @@ function Panel({ p, d }: { p: Play; d: Decision }) {
         {d.advice ? <p class="advice">“{p.caption.value}”</p>
           : hint ? <Lesson hint={hint} />
             : d.foresee ? <p class={`info ${d.foresee}`}>{d.foresee === 'expected' ? 'They expect it there: you play it a lot.' : 'They don\'t expect it there.'}</p>
-              : <p class="info">{serve ? 'You serve.' : `${SHOT_TEXT[choice.shot].note}. ${describeContact(way.contact)}.`}</p>}
+              : <p class="info">{serve ? 'Drag the target to where you want it.' : `${SHOT_TEXT[choice.shot].note}. ${describeContact(way.contact)}.`}</p>}
         <HelpButton topic="match" />
       </div>
       <div class="go">
-        {p.shows('power') && <Power p={p} d={d} />}
+        {p.shows('power') && <Dials p={p} d={d} />}
         <button type="button" class="play" onClick={() => p.confirm()}>{serve ? 'Serve' : 'Play'}</button>
       </div>
     </div>
   );
 }
 
-/** How hard I hit. For a lob it is how high. */
-function Power({ p, d }: { p: Play; d: Decision }) {
-  const { choice } = d;
+/** How to hit it: the power, and for a volley the slice as well. One line says what the last one I touched does. */
+function Dials({ p, d }: { p: Play; d: Decision }) {
+  const { choice, up } = d;
+  const slicing = choice.shot === 'volley' && p.shows('slice');
+  const [last, touch] = useState<'power' | 'slice'>('power');
   const lob = SHOT_SPECS[choice.shot].apex > 0;
-  const power = p.power.value;
-  const say = POWER_TEXT.filter((t) => powerOf(choice) >= t.from).at(-1)!;
-  const amount = lob ? `${d.height.toFixed(1)} m high` : `${Math.round(d.speed * 3.6)} km/h`;
+  const power = POWER_TEXT.filter((t) => powerOf(choice) >= t.from).at(-1)!;
+  const slice = SLICE_TEXT.filter((t) => sliceOf(choice) >= t.from).at(-1)!;
+  const incoming = d.ways.find((w) => w.kind === choice.contact)!.contact.speed;
+  const say = slicing && last === 'slice' ? (sliceOf(choice) > USUAL_SLICE + 0.1 && incoming > FAST ? SLICE_FAST : slice.text) : lob ? power.lob : power.drive;
   return (
-    <label class="power">
-      <span class="amount"><b>Power</b><output>{amount}</output></span>
-      <input
-        type="range" min={-100} max={100} step={5} value={Math.round(power * 100)} aria-valuetext={`${amount}. ${lob ? say.lob : say.drive}`}
-        style={{ '--at': `${(power + 1) * 50}%` }}
-        onInput={(e) => p.setPower(Number(e.currentTarget.value) / 100)}
+    <div class="dials">
+      <Dial
+        name="Power" value={p.power.value} from={-1} usual={0} says={say}
+        amount={lob ? `${d.height.toFixed(1)} m high` : `${Math.round(d.speed * 3.6)} km/h`}
+        set={(v) => { touch('power'); p.setPower(v); }}
       />
-      <span class="effect">{lob ? say.lob : say.drive}</span>
+      {slicing && (
+        <Dial
+          name="Slice" value={p.slice.value} from={0} usual={USUAL_SLICE} says={say}
+          amount={`${up.z.toFixed(1)} m ${up.at === 'glass' ? 'off the glass' : 'bounce'}`}
+          set={(v) => { touch('slice'); p.setSlice(v); }}
+        />
+      )}
+      <span class="effect">{say}</span>
+    </div>
+  );
+}
+
+/** A slider from `from` to 1, with a small mark at what is usual. */
+function Dial({ name, value, from, usual, amount, says, set }: { name: 'Power' | 'Slice'; value: number; from: number; usual: number; amount: string; says: string; set: (v: number) => void }) {
+  const at = (v: number): number => (v - from) / (1 - from);
+  return (
+    <label class={`dial ${name.toLowerCase()}`}>
+      <span class="amount"><b>{name}</b><output>{amount}</output></span>
+      <input
+        type="range" min={from * 100} max={100} step={5} value={Math.round(value * 100)} aria-valuetext={`${amount}. ${says}`}
+        style={{ '--at': `${at(value) * 100}%`, '--usual': at(usual) }}
+        onInput={(e) => set(Number(e.currentTarget.value) / 100)}
+      />
     </label>
   );
 }
 
-function ServeRow({ p, d }: { p: Play; d: Decision }) {
-  const { choice } = d;
-  const closest = SERVE_TARGETS.reduce((a, t, i) => (Math.abs(t[0] - Math.abs(choice.tx)) < Math.abs(SERVE_TARGETS[a]![0] - Math.abs(choice.tx)) ? i : a), 0);
-  const forward = Math.abs(choice.py) < 5.2;
+/** Where a serve goes is up to the target on court. What is left to choose is what I do after it. */
+function AfterServe({ p, d }: { p: Play; d: Decision }) {
+  const forward = Math.abs(d.choice.py) < 5.2;
   return (
-    <div class="serve">
-      <div class="shots" role="group" aria-label="Direction">
-        {SERVE_TARGETS.map(([across, depth], i) => (
-          <button type="button" key={i} aria-pressed={i === closest} onClick={() => p.aimServe(across, depth)}><strong>{SERVES[i]!.name}</strong></button>
-        ))}
-      </div>
-      {p.shows('follow') && (
-        <div class="ways" role="group" aria-label="After the serve">
-          <button type="button" aria-pressed={forward} onClick={() => p.followServe(true)}>Follow to the net</button>
-          <button type="button" aria-pressed={!forward} onClick={() => p.followServe(false)}>Stay back</button>
-        </div>
-      )}
+    <div class="ways follow" role="group" aria-label="After the serve">
+      <button type="button" aria-pressed={forward} onClick={() => p.followServe(true)}>Follow to the net</button>
+      <button type="button" aria-pressed={!forward} onClick={() => p.followServe(false)}>Stay back</button>
     </div>
   );
 }

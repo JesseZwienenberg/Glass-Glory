@@ -11,10 +11,10 @@ import { WINDY, windOf } from './wind.ts';
 import { blurFor, dangerOf, lightOf, newField, newLight, takenBy, theirReach, traitsOf } from './read.ts';
 
 /** The part of the screen a lesson points at. */
-export type Spot = 'shots' | 'when' | 'follow' | 'power' | 'views' | 'coach';
+export type Spot = 'shots' | 'when' | 'follow' | 'power' | 'slice' | 'views' | 'coach';
 
 /** What a guided match leaves out until the lesson with that name. */
-export type Extra = 'follow' | 'danger' | 'glass' | 'power' | 'open' | 'run' | 'them' | 'angle' | 'coach';
+export type Extra = 'follow' | 'danger' | 'glass' | 'power' | 'slice' | 'open' | 'run' | 'them' | 'angle' | 'coach';
 
 export interface Lesson {
   /** Remembered in the settings, so never rename one. */
@@ -90,8 +90,9 @@ function someoneStandsOut({ rally: r }: Situation): boolean {
 /** In order: the first one that fits and is new is told. */
 export const LESSONS: readonly Lesson[] = [
   {
-    id: 'serve', title: 'You serve', at: 'shots', fits: serving,
-    text: 'Choose where it goes and press Serve. The ball lands somewhere in the yellow ring.',
+    id: 'serve', title: 'You serve', fits: serving,
+    text: 'Drag the yellow target to where you want it, then press Serve. The ball lands somewhere in the ring.',
+    tried: 'Like that. Close to a line it goes out more often: the label says how often it is in.',
   },
   {
     id: 'follow', title: 'After the serve', at: 'follow', fits: serving,
@@ -115,6 +116,11 @@ export const LESSONS: readonly Lesson[] = [
     id: 'power', title: 'Power', at: 'power', fits: playing,
     text: 'Slide it up for a faster ball. They get less time, and you get a bigger ring.',
     tried: 'You see it in the ring. In the middle is your usual swing.',
+  },
+  {
+    id: 'slice', title: 'Slice', at: 'slice', fits: (x) => x.choice.shot === 'volley',
+    text: 'More slice keeps your volley low off their glass. It costs control, most of all against a fast ball.',
+    tried: 'Look at the line after the bounce, and at the ring. The small mark is your usual slice.',
   },
   {
     id: 'lob', title: 'Both at the net', at: 'shots', fits: (x) => playing(x) && canPlay(x, 'lob') && theyHoldTheNet(x),

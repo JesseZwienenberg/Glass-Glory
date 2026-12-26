@@ -9,7 +9,7 @@ export const SHOT_TEXT: Record<Shot, { name: string; note: string; verb: string 
   lob: { name: 'Lob', note: 'Over them, up to the net', verb: 'lobbed' },
   bajada: { name: 'Bajada', note: 'Attack it off the glass', verb: 'hit a bajada' },
   boast: { name: 'Boast', note: 'Rescue off your own glass', verb: 'played it off the back glass' },
-  volley: { name: 'Volley', note: 'Firm and deep', verb: 'volleyed' },
+  volley: { name: 'Volley', note: 'Out of the air, soft or firm', verb: 'volleyed' },
   block: { name: 'Block', note: 'Takes the pace off', verb: 'blocked' },
   bandeja: { name: 'Bandeja', note: 'Sliced, keeps the net', verb: 'hit a bandeja' },
   vibora: { name: 'Víbora', note: 'Sidespin into the corner', verb: 'hit a víbora' },
@@ -26,6 +26,16 @@ export const POWER_TEXT: readonly { from: number; drive: string; lob: string }[]
   { from: 0.15, drive: 'Hard: less time for them, less control for you.', lob: 'Low: behind them sooner, if it gets over them.' },
   { from: 0.7, drive: 'Full power: least time for them, least control for you.', lob: 'Very low: it has to be perfect to get past them.' },
 ];
+
+/** What the slice of a volley does, from none to all of it. */
+export const SLICE_TEXT: readonly { from: number; text: string }[] = [
+  { from: 0, text: 'Flat: most control, but it comes up off the glass.' },
+  { from: 0.1, text: 'Your usual slice.' },
+  { from: 0.45, text: 'Sliced: lower off the glass, less control.' },
+  { from: 0.8, text: 'All slice: it dies at the glass. Hard to control.' },
+];
+/** The same with a hard ball coming in. */
+export const SLICE_FAST = 'This ball comes in fast: slice costs a lot of control.';
 
 /** What somebody with a lot or very little of this is known for. Fits under a name on court. */
 export const TRAIT_TEXT: Record<Attribute, { strong: string; weak: string }> = {

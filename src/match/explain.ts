@@ -7,11 +7,13 @@ import type { PointContext } from '../sim/context.ts';
 import { SHOT_TEXT } from '../data/shots.ts';
 import type { Judgement, Weighed } from './review.ts';
 import type { Names } from './story.ts';
-import { powerOf } from './options.ts';
+import { powerOf, sliceOf } from './options.ts';
 import { foresee, traitsOf } from './read.ts';
 
 const pct = (v: number): string => `${Math.round(v * 100)}%`;
-const lower = (c: Choice): string => SHOT_TEXT[c.shot].name.toLowerCase();
+const lower = (c: Choice): string => (isDrop(c) ? 'drop volley' : SHOT_TEXT[c.shot].name.toLowerCase());
+/** A volley with hardly any power, just over the net. */
+const isDrop = (c: Choice): boolean => c.shot === 'volley' && powerOf(c) <= -0.75 && Math.abs(c.ty) < 3.8;
 
 /** Which opponent a target belongs to, or the middle between them. */
 export function sideOf(c: Choice, team: number, n: Names): string {
@@ -40,16 +42,25 @@ export function describe(c: Choice, team: number, n: Names): string {
 const TOUCH: readonly Shot[] = ['drop', 'chiquita', 'block'];
 /** The power in a word, for whatever is not my usual swing. */
 function force(c: Choice): string {
+  if (isDrop(c)) return '';
   const p = powerOf(c);
-  if (Math.abs(p) < 0.25) return '';
+  if (Math.abs(p) < 0.25) return cut(c);
   const [less, more] = SHOT_SPECS[c.shot].apex > 0 ? ['high', 'low'] : TOUCH.includes(c.shot) ? ['soft', 'quick'] : ['soft', 'hard'];
-  return `${Math.abs(p) > 0.75 ? 'very ' : ''}${p < 0 ? less : more} `;
+  return `${Math.abs(p) > 0.75 ? 'very ' : ''}${p < 0 ? less : more} ${cut(c)}`;
+}
+/** The slice in a word, for a volley with clearly more or less of it than usual. */
+function cut(c: Choice): string {
+  if (c.slice === undefined) return '';
+  return c.slice < 0.1 ? 'flat ' : c.slice < 0.45 ? '' : c.slice < 0.8 ? 'sliced ' : 'heavily sliced ';
 }
 /** The same in the middle of a sentence: "a low lob, deep on Ruben's side". */
 const inline = (c: Choice, team: number, n: Names): string => {
   const s = describe(c, team, n);
   return `a ${s[0]!.toLowerCase()}${s.slice(1)}`;
 };
+
+/** Speed of an incoming ball in m/s from which slice costs a lot. */
+export const FAST = 15;
 
 /** Where I went to stand, as a line on the court. */
 const lineOf = (c: Choice): 'net' | 'middle' | 'back' => (Math.abs(c.py) < 4.6 ? 'net' : Math.abs(c.py) < 6.8 ? 'middle' : 'back');
@@ -71,6 +82,13 @@ export function explain(j: Judgement, n: Names, r: Rally): string {
   const better = `Better: ${inline(b.choice, team, n)}.`;
   const lob = SHOT_SPECS[a.choice.shot].apex > 0;
   const more = powerOf(b.choice) - powerOf(a.choice);
+  const slice = a.choice.shot === 'volley' ? sliceOf(b.choice) - sliceOf(a.choice) : 0;
+  if (sameShot && near && Math.abs(slice) >= 0.3 && Math.abs(slice) > Math.abs(more)) {
+    const verdict = `Right shot, too ${slice > 0 ? 'little' : 'much'} slice. `;
+    if (flaw?.kind === 'miss') return `${verdict}It misses ${pct(a.after.miss)} of the time, with ${slice > 0 ? 'more' : 'less'} only ${pct(b.after.miss)}.`;
+    if (slice > 0) return `${verdict}With more it stays lower, and lower still off the glass.`;
+    return `${verdict}${r.contacts[a.choice.contact]!.speed > FAST ? 'On a ball this fast that costs too much control' : 'Flatter gives them less time'}.`;
+  }
   if (sameShot && near && Math.abs(more) < 0.2) {
     // Half a metre is a lot when somebody stands next to it.
     if (flaw && apart > 0.4) return `The ${lower(a.choice)} was right, but ${flaw.text}. ${spotOf(a.choice, b.choice, team, n)}`;

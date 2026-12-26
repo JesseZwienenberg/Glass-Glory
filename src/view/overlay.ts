@@ -24,6 +24,8 @@ export interface Layers {
   path: Path | null;
   /** Seconds from the hit to the first bounce. */
   landed: number;
+  /** Show where it goes after the bounce all the time, and not only while the target moves. */
+  onward?: boolean;
   incoming: Path | null;
   /** Part of the incoming flight that is still to come, in seconds after their hit. */
   come: [number, number];
@@ -272,7 +274,7 @@ export class Overlay {
     }
     const p = l.path;
     // After the bounce only while the target moves: that is when the glass matters.
-    this.touch += ((dragging ? 1 : 0) - this.touch) * (1 - Math.exp(-12 * dt));
+    this.touch += ((dragging || l.onward ? 1 : 0) - this.touch) * (1 - Math.exp(-12 * dt));
     this.path.mesh.visible = p !== null;
     this.after.mesh.visible = p !== null && this.touch > 0.02;
     if (p) {

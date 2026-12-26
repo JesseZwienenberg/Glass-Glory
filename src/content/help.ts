@@ -44,8 +44,7 @@ const WHEN: Partial<Record<Shot, string>> = {
   lob: 'Against two people at the net. Too short and they smash it.',
   bajada: 'When their lob comes high off your back glass.',
   boast: 'When the ball is already behind you.',
-  volley: 'At the net, when the ball is not too low.',
-  block: 'At the net, against a ball that comes in hard.',
+  volley: 'Firm to push them back, soft against a hard ball, very soft and short when they are both deep.',
   bandeja: 'Against a lob, when you want to stay at the net.',
   vibora: 'Like the bandeja with more venom. Harder to control.',
   smash: 'For a short, high ball. From far back it comes off their glass as a gift.',
@@ -71,6 +70,7 @@ export const HELP: Record<Topic, Help> = {
       { part: 'buttons', name: 'Struck through', text: 'Not with this ball. The reason stands below it.' },
       { part: 'buttons', needs: 'glass', name: 'Overhead, Volley, Bounce, Glass', text: 'When you hit it: out of the air, after the floor, or off your own glass. Later gives you more time, and them as well.' },
       { part: 'buttons', needs: 'power', name: 'Power', text: 'Harder gives them less time and you a bigger ring. For a lob it is the height. The small mark is your usual swing.' },
+      { part: 'buttons', needs: 'slice', name: 'Slice', text: 'For a volley. More slice keeps the ball low off their glass, and makes your ring bigger. The faster the ball comes to you, the more it costs. The small mark is your usual slice.' },
       { part: 'buttons', needs: 'follow', name: 'After your serve', text: 'Follow it to the net, where most points are won, or stay back and wait for a better moment.' },
       { part: 'buttons', needs: 'angle', name: 'Where you look from', text: 'From behind, behind your head, from above, or through your own eyes. It changes nothing in the match.' },
       { part: 'buttons', needs: 'angle', name: 'A little from the side', text: 'Swipe left or right over the court to turn the camera. Tap the button of that view to look straight again.' },
@@ -192,11 +192,10 @@ export const HELP: Record<Topic, Help> = {
   },
 };
 
-/** Where a serve can go, in the order of the buttons. */
-export const SERVES: readonly Entry[] = [
-  { name: 'Middle', text: 'Close to the middle line. Out more often than at the body.' },
-  { name: 'Body', text: 'Straight at them. The safest of the three.' },
-  { name: 'Glass', text: 'Wide, so it can jump against the side glass. Out more often too.' },
+/** What there is to know about a serve. */
+export const SERVE_HELP: readonly Entry[] = [
+  { name: 'Aim', text: 'Drag the target anywhere in the box. At their body is safest. Close to the middle line, or wide against the side glass, is harder to return and out more often.' },
+  { name: 'Second serve', text: 'The first may miss. If the second one misses as well, the point is gone.' },
 ];
 
 /** What a shot is, and when it is worth a thought. */

@@ -150,7 +150,7 @@ function rater(set: Hit[]): (h: Hit) => number {
 }
 
 const n = (v: number, d = 2): string => String(Number(v.toFixed(d)));
-const choice = (c: Choice): string => `[${c.contact},'${c.shot}',${n(c.power ?? 0)},${n(c.tx)},${n(c.ty)}]`;
+const choice = (c: Choice): string => `[${c.contact},'${c.shot}',${n(c.power ?? 0)},${n(c.tx)},${n(c.ty)}${c.slice === undefined ? '' : `,${n(c.slice)}`}]`;
 const print = (set: Hit[], rate = rater(set)): string => `/** Made by \`npm run puzzles\`. Do not edit by hand. */
 import { unpack, type Packed } from './unpack.ts';
 

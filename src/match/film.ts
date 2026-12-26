@@ -185,6 +185,17 @@ export function trace(f: Flight): Path {
   return { keys: Float32Array.from(keys), marks, dead: f.endT };
 }
 
+/** How high a ball still comes up after their glass, or after the bounce when it does not get that far. */
+export function comesUp(f: Flight): { at: 'glass' | 'bounce'; z: number } {
+  let bounce = 0;
+  let glass = 0;
+  for (let i = 0; i < f.n; i++) {
+    if (f.stage[i]! === 1) bounce = Math.max(bounce, f.z[i]!);
+    else if (f.stage[i]! > 1) glass = Math.max(glass, f.z[i]!);
+  }
+  return glass > 0 ? { at: 'glass', z: glass } : { at: 'bounce', z: bounce };
+}
+
 const TAIL = 2.6;
 
 /** What the ball does after it is dead. Only for the eye. */
