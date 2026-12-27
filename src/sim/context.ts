@@ -95,7 +95,7 @@ export interface PointContext {
 }
 
 export function seatOf(player: SimPlayer, index: number, mind: Mind, fatigue = 0, pressure = 0, rules: Rules = NOW): Seat {
-  const q = qualitiesOf(player);
+  const q = qualitiesOf(player, rules);
   const taste = new Float64Array(SHOTS.length);
   for (const name of SHOTS) taste[SHOT_SPECS[name].id] = (mind.taste[name] ?? 0) + CRAFT.taste * qualityIn(q, name);
   const claim = player.side === 'left' ? 1 : -1;
@@ -126,7 +126,7 @@ const strainWith = (a: Attributes, fatigue: number, pressure: number, flair: Fla
 /** Updates what changes from point to point. */
 export function refreshSeat(s: Seat, fatigue: number, pressure: number): void {
   s.fatigue = fatigue;
-  s.legs = legsOf(s.player.attributes, fatigue, s.flair, s.skills.rules, qualitiesOf(s.player).legs);
+  s.legs = legsOf(s.player.attributes, fatigue, s.flair, s.skills.rules, qualitiesOf(s.player, s.skills.rules).legs);
   s.strain = strainWith(s.player.attributes, fatigue, pressure, s.flair, s.skills.rules);
 }
 
@@ -150,7 +150,7 @@ export function playBy(ctx: PointContext, rules: Rules): void {
   for (const s of ctx.seats) {
     if (s.skills.rules === rules) continue;
     const { player } = s;
-    const q = qualitiesOf(player);
+    const q = qualitiesOf(player, rules);
     s.skills = skillsOf(player.attributes, player.racket, s.flair, player.leftHanded, rules, q);
     s.sense = rules >= Rules.Craft ? q.position : 0;
     refreshSeat(s, s.fatigue, ctx.pressure);

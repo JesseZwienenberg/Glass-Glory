@@ -160,8 +160,8 @@ export function mindOf(p: SimPlayer): Mind {
   taste.kick = (taste.kick ?? 0) + 0.05 * raw;
   const flair = flairOf(p);
   return {
-    noise: (0.1 + 0.065 * raw) * (flair ? flair.noise : 1),
-    sight: 0.65 - 0.25 * raw,
+    noise: (0.116 + 0.033 * raw) * (flair ? flair.noise : 1),
+    sight: 0.59 - 0.13 * raw,
     taste,
     bold: spec.bold + 0.015 * raw,
     rush: Math.max(-0.04, spec.rush + 0.05 * raw),

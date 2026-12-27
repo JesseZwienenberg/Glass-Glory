@@ -1,6 +1,6 @@
 import { HALF_LENGTH, HALF_WIDTH, facing, netHeight } from './court.ts';
 import { Kind, rushOf, type Contact } from './contact.ts';
-import { CRAFT, NOW, Rules, averageOf, besides, greenIn, greenOf } from './craft.ts';
+import { CRAFT, NOW, Rules, averageOf, besides, dialsOf, greenIn, greenOf } from './craft.ts';
 import { freeFlight, type Launch, type Physics } from './physics.ts';
 import { NONE, qualitiesOf, qualityIn, type Qualities } from './qualities.ts';
 import { flairOf, type Flair } from './signature.ts';
@@ -353,7 +353,7 @@ const dearer = (spread: number, nerve: number): number => (spread > 1 ? 1 + (spr
 export function plainStroke(k: Skills, spec: ShotSpec, swing: RiskSpec, out: Stroke): Stroke {
   const { id } = spec;
   out.spec = spec;
-  out.pace = k.pace[id]! * swing.pace;
+  out.pace = k.pace[id]! * (k.rules < Rules.Reach ? swing.pace : harder(swing.pace, k.stretch[id]!));
   out.margin = spec.margin * swing.margin;
   out.apex = spec.apex * swing.apex;
   out.spread = k.spread[id]! * swing.spread;
@@ -458,8 +458,14 @@ const SWING: Record<Shot, number> = {
 /** From this much in `CRAFT.muscle` a shot is a real swing. */
 const SWUNG = 0.12;
 
+/** The pace of a level 0. */
+const masterly = (spec: ShotSpec): number => spec.pace[0] + 0.75 * (spec.pace[1] - spec.pace[0]);
+/** How far somebody is past the knee of a shot, see `CRAFT.knee`: 0 before it. */
+const past = (green: number, knee: { from: number } | undefined): number => (knee ? Math.max(0, green - knee.from) : 0);
+
 export function skillsOf(a: Attributes, racket?: Racket, flair: Flair | null = null, leftHanded = false, rules: Rules = NOW, q: Qualities = NONE): Skills {
   const n = SHOTS.length;
+  const dials = dialsOf(rules);
   const out: Skills = {
     spread: new Float64Array(n),
     pace: new Float64Array(n),
@@ -476,7 +482,7 @@ export function skillsOf(a: Attributes, racket?: Racket, flair: Flair | null = n
     const spec = SHOT_SPECS[name];
     const skill = skillFor(a, spec);
     let gain = 0;
-    for (const [attribute, share] of spec.skill) gain += SLOPES[attribute] * share * (a[attribute] - 50 - (rules >= Rules.Craft ? (1 - CRAFT.steady) * (averageOf(a) - 50) : 0));
+    for (const [attribute, share] of spec.skill) gain += SLOPES[attribute] * share * (a[attribute] - 50 - (rules >= Rules.Craft ? (1 - dials.steady) * (averageOf(a) - 50) : 0));
     out.spread[spec.id] = spec.spread * Math.exp(-gain);
     out.spin[spec.id] = 0.7 + 0.006 * skill;
     out.read[spec.id] = spec.read * (1 + (spec.disguise * (skill - 50)) / 100);
@@ -487,22 +493,27 @@ export function skillsOf(a: Attributes, racket?: Racket, flair: Flair | null = n
       const good = qualityIn(q, name);
       const green = greenIn(a, skill + good);
       const raw = Math.max(0, green);
+      const knee = dials.knee[name];
+      const over = past(green, knee);
       // Pushing a soft ball a little harder is not a matter of strength.
-      out.stretch[spec.id] = 1 - CRAFT.stretch * raw * Math.min(1, CRAFT.muscle[name] / SWUNG);
-      out.pace[spec.id] = (spec.pace[0] + 0.75 * (spec.pace[1] - spec.pace[0])) * (1 - CRAFT.muscle[name] * green);
-      out.spin[spec.id] = CRAFT.spin.most - CRAFT.spin.lacks * green;
-      out.spread[spec.id]! *= (1 + CRAFT.tricky[name] * raw * Math.sqrt(raw)) * Math.exp((CRAFT.hands[name] ?? 0) * (2 * green - 1) - (name === 'serve' ? 0 : CRAFT.precise.plain) - CRAFT.precise.fine * Math.max(0, 1 - green) ** 2 - CRAFT.quality.shot * good);
-      const { slope, one, most, least } = CRAFT.nerve;
+      out.stretch[spec.id] = 1 - dials.stretch * raw * Math.min(1, dials.muscle[name] / SWUNG);
+      out.pace[spec.id] = masterly(spec) * (1 - dials.muscle[name] * (green - (1 - (knee?.rest ?? 1)) * over));
+      out.spin[spec.id] = dials.spin.most - dials.spin.lacks * green;
+      out.spread[spec.id]! *= (1 + dials.tricky[name] * raw * Math.sqrt(raw) + (knee ? (knee.wild * over) / (1 - knee.from) : 0)) * Math.exp((dials.hands[name] ?? 0) * (2 * green - 1) - (name === 'serve' ? 0 : dials.precise.plain) - dials.precise.fine * Math.max(0, 1 - green) ** 2 - dials.quality.shot * good);
+      const { slope, one, most, least } = dials.nerve;
       const mean = 72.6 - 31.6 * greenOf(a);
-      out.nerve[spec.id] = Math.min(most, Math.max(least, Math.exp(-slope * (mean + CRAFT.ownNerve * (skill + good - mean) - one))));
+      out.nerve[spec.id] = Math.min(most, Math.max(least, Math.exp(-slope * (mean + dials.ownNerve * (skill + good - mean) - one))));
     }
     if (racket) {
       out.spread[spec.id]! *= 1 - racket.control;
       out.pace[spec.id]! *= 1 + SWING[name] * racket.power;
     }
-    if (!flair) continue;
-    for (const k of ['spread', 'pace', 'spin', 'read', 'recovery'] as const) out[k][spec.id]! *= flair[k][spec.id]!;
-    out.dip[spec.id] = flair.dip[spec.id]!;
+    if (flair) {
+      for (const k of ['spread', 'pace', 'spin', 'read', 'recovery'] as const) out[k][spec.id]! *= flair[k][spec.id]!;
+      out.dip[spec.id] = flair.dip[spec.id]!;
+    }
+    const { roof } = dials;
+    if (rules >= Rules.Craft && roof.shots.includes(name)) out.pace[spec.id] = Math.min(out.pace[spec.id]!, masterly(spec) * (roof.share + roof.more * Math.max(0, roof.from - greenOf(a))));
   }
   return out;
 }
@@ -527,18 +538,19 @@ export function gauge(p: SimPlayer, c: Contact, rules: Rules = NOW): Contact {
   c.flair = flairOf(p);
   if (c.kind === Kind.Serve) return c;
   const a = p.attributes;
+  const dials = dialsOf(rules);
   const own = c.flair?.ball;
   c.rush = rushOf(c.kind, c.slack);
   const now = rules >= Rules.Craft;
   const green = now ? greenOf(a) : 0;
-  let m = 1 + 1.7 * (1 + CRAFT.ball.rush * green) * c.rush * (own ? own.hurried : 1);
+  let m = 1 + 1.7 * (1 + dials.ball.rush * green) * c.rush * (own ? own.hurried : 1);
   const over = c.speed - 9;
   if (over > 0) c.paceTrouble = c.kind === Kind.Volley ? 0.018 * over * (1.2 - 0.004 * a.net) * (own ? own.fast : 1) : 0.05 * over * (1.6 - 0.012 * a.ground);
-  c.paceTrouble *= 1 + CRAFT.ball.fast * green;
-  if (c.kind === Kind.Glass) m *= 1.7 - 0.0088 * a.glass + CRAFT.ball.glass * green;
+  c.paceTrouble *= 1 + dials.ball.fast * green;
+  if (c.kind === Kind.Glass) m *= 1.7 - 0.0088 * a.glass + dials.ball.glass * green;
   // A ball that is still racing towards the glass is hard to time. Leaving it is a skill too.
   else if (c.kind === Kind.Ground && Math.abs(c.y) > 7.6) m *= 1.22;
-  if (now) m *= suits(p, c);
+  if (now) m *= suits(p, c, qualitiesOf(p, rules), dials.quality);
   if (c.flair) m *= signed(c, c.flair);
   if (c.heavy !== 0) m *= 1 + c.heavy;
   const z = c.z;
@@ -564,17 +576,24 @@ export function gauge(p: SimPlayer, c: Contact, rules: Rules = NOW): Contact {
 }
 
 /** What this player's own qualities make of a ball like this. */
-function suits(p: SimPlayer, c: Contact): number {
-  const q = qualitiesOf(p);
-  const by = CRAFT.quality;
-  if (c.kind === Kind.Volley) c.paceTrouble *= Math.exp(-by.blocking * q.blocking);
+function suits(p: SimPlayer, c: Contact, q: Qualities, by: (typeof CRAFT)['quality']): number {
+  let hands = 1;
+  if (c.kind === Kind.Volley) {
+    c.paceTrouble *= Math.exp(-by.blocking * q.blocking);
+    // Soft hands take the pace off a ball, but not the fright.
+    hands = Math.exp(-by.hard * q.blocking * Math.min(1, Math.max(0, (c.speed - SOON) / (HARD - SOON))));
+  }
   const side = c.forehand ? Math.exp(-by.forehand * q.forehand) : 1 + gapOf(p, q);
   if (c.kind === Kind.Overhead || c.kind === Kind.High) return 1;
-  return side * (c.kind === Kind.Glass ? Math.exp(-by.offGlass * q.offGlass) : c.kind === Kind.Ground ? Math.exp(-by.beforeGlass * q.beforeGlass) : 1);
+  return side * (c.kind === Kind.Glass ? Math.exp(-by.offGlass * q.offGlass) : c.kind === Kind.Ground ? Math.exp(-by.beforeGlass * q.beforeGlass) : hands);
 }
 
+/** Metres per second at the racket from which blocking counts, and from which it counts for all it is worth: the hardest ball in five. */
+const SOON = 9;
+const HARD = 15;
+
 /** Extra spread on the backhand. Some people have none, and with others you wait for it. */
-export const gapOf = (p: SimPlayer, q: Qualities = qualitiesOf(p)): number => Math.max(NO_GAP, p.backhandGap - CRAFT.quality.backhand * q.backhand);
+export const gapOf = (p: SimPlayer, q: Qualities): number => Math.max(NO_GAP, p.backhandGap - CRAFT.quality.backhand * q.backhand);
 const NO_GAP = -0.08;
 
 /** From this deep, a ball that is taken before the glass counts as one that could have been left. */

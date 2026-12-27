@@ -1,4 +1,4 @@
-import { CRAFT, NOW, Rules, averageOf, greenOf } from './craft.ts';
+import { NOW, Rules, averageOf, dialsOf, greenOf } from './craft.ts';
 import type { Flair } from './signature.ts';
 import type { Attributes } from './types.ts';
 
@@ -33,14 +33,16 @@ export function legsOf(a: Attributes, fatigue = 0, flair: Flair | null = null, r
     retreat: RETREAT,
   };
   if (rules >= Rules.Craft) {
+    const dials = dialsOf(rules);
     const green = greenOf(a);
     const raw = Math.max(0, green);
-    legs.reaction += CRAFT.legs.read * raw * Math.sqrt(raw);
+    const slow = dials.legs;
+    legs.reaction += slow.all.read + slow.read * raw * Math.sqrt(raw);
     const quick = a.speed - averageOf(a);
-    const { speed, legs: own, start } = CRAFT.quick;
+    const { speed, legs: own, start } = dials.quick;
     const fresh = 1 - 0.16 * tired;
-    legs.topSpeed = (legs.topSpeed + ((speed - 0.0198) * quick + own * by) * fresh) * (1 - CRAFT.legs.speed * green);
-    legs.acceleration = (legs.acceleration + ((start - 0.028) * quick + (own * start * by) / speed) * fresh) * (1 - CRAFT.legs.start * green);
+    legs.topSpeed = (legs.topSpeed + ((speed - 0.0198) * quick + own * by) * fresh) * (1 - slow.all.speed - slow.speed * green);
+    legs.acceleration = (legs.acceleration + ((start - 0.028) * quick + (own * start * by) / speed) * fresh) * (1 - slow.all.start - slow.start * green);
   }
   if (own) {
     legs.reaction *= own.reaction;
