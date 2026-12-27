@@ -10,6 +10,7 @@ import { ballAt, ballOn, finishOf, strokeAt, type Film, type Mark, type Stroke }
 import { Restraint, TRICK_TEXT } from '../match/tricks.ts';
 import { Chaser, FAR, acrossOf, eyesAt, headAt, lobAt, lookAside, lookRound, lookUp, pairAt, rigFor, swing, swingTo, type Rig, type Shot } from './camera.ts';
 import { behind, paceOf, sceneAt, scenesOf, type Hero, type Scene } from './cinema.ts';
+import { doesFinger, overNet, pointed, type Spot } from './finger.ts';
 import { fiveOf } from './five.ts';
 import type { Look } from './figure.ts';
 import { glowTexture, Ribbon, shared } from './fx.ts';
@@ -99,8 +100,6 @@ const BALL = 0.033;
 const BALL_SCALE = 1.9;
 const TRAIL = 26;
 const FLASH = '#fff6c8';
-/** Pixels around the target where a finger takes hold of it. */
-const HOLD = 64;
 /** Seconds of film between two decisions below which the camera stays where it is, and time wastes none on stopping and starting. */
 const HOP = 1.2;
 /** Pixels that a finger has to move before it steers, and how far it pulls the middle of the stick along. */
@@ -128,6 +127,10 @@ const LOOK_SPEED = 100;
 const AHEAD = 0.12;
 /** Pixels to swipe from the middle to the furthest angle: slowly, because it takes only a few degrees to see depth. */
 const SWIPE = 300;
+/** How far the sign that shows it goes along, in pixels. */
+const SLIDE = 38;
+/** Milliseconds after time has stopped in which a finger was still busy with the rally. */
+const BUSY = 350;
 
 const straight = (): Record<View, number> => ({ behind: 0, head: 0, above: 0, eyes: 0 });
 
@@ -195,6 +198,12 @@ export class Director {
   private dragging = false;
   /** A finger is turning the camera. */
   private turning = false;
+  /** Whether a finger at the bottom of the picture may do that. */
+  turnable = true;
+  /** The sign that shows where. */
+  private readonly turner = document.createElement('div');
+  /** When a rally stopped for me, on the clock of the browser. */
+  private stopped = -Infinity;
   /** The finger that steers me: where it went down, or where it pulled the middle to, and where it is now. */
   private stick: {
     id: number; x: number; y: number; dx: number; dy: number; since: number; moved: boolean; held: boolean;
@@ -234,7 +243,9 @@ export class Director {
     this.knob.append(document.createElement('i'));
     this.eye.className = 'stick look';
     this.eye.append(document.createElement('i'));
-    this.tagBox.append(this.banner, this.knob, this.eye);
+    this.turner.className = 'turner';
+    this.turner.append(document.createElement('i'));
+    this.tagBox.append(this.banner, this.turner, this.knob, this.eye);
     this.canvas = canvas;
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, stencil: true, powerPreference: 'high-performance' });
     this.renderer.toneMapping = THREE.NoToneMapping;
@@ -434,8 +445,9 @@ export class Director {
     const ray = new THREE.Raycaster();
     const floor = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
     const hit = new THREE.Vector3();
-    const ground = (e: PointerEvent): { x: number; y: number } | null => {
-      ray.setFromCamera(new THREE.Vector2((e.offsetX / this.width) * 2 - 1, 1 - (e.offsetY / this.height) * 2), this.camera);
+    const under = (e: PointerEvent): [number, number] => [(e.offsetX / this.width) * 2 - 1, 1 - (e.offsetY / this.height) * 2];
+    const ground = (e: PointerEvent): Spot | null => {
+      ray.setFromCamera(new THREE.Vector2(...under(e)), this.camera);
       const p = ray.ray.intersectPlane(floor, hit);
       return p ? { x: p.x, y: -p.z } : null;
     };
@@ -443,7 +455,7 @@ export class Director {
     let pressed = { x: 0, y: 0 };
     /** The finger that aims or turns the camera. It may be the second one, when a thumb is still steering. */
     let finger = -1;
-    const fromEyes = (e: PointerEvent, from: { x: number; y: number }): { x: number; y: number } => {
+    const fromEyes = (e: PointerEvent, from: Spot): Spot => {
       const { elements: m } = this.camera.matrixWorld;
       const flat = Math.hypot(m[8]!, m[10]!);
       const ahead = { x: -m[8]! / flat, z: -m[10]! / flat };
@@ -453,20 +465,17 @@ export class Director {
       const up = (pressed.y - e.clientY) * 0.06;
       return { x: from.x + side * m[0]! + up * ahead.x, y: from.y - side * m[2]! - up * ahead.z };
     };
-    /** How far a finger is from a place on the floor, as a share of the room it gets. */
-    const reach = (e: PointerEvent, at: { x: number; y: number }, room: number): number => {
+    /** How many pixels a finger is away from a circle on the floor. */
+    const offBy = (e: PointerEvent, at: Spot, radius: number): number => {
       const pixel = (x: number): THREE.Vector3 => {
         const p = new THREE.Vector3(x, 0, -at.y).project(this.camera);
         return p.set(((p.x + 1) / 2) * this.width, ((1 - p.y) / 2) * this.height, p.z);
       };
       const c = pixel(at.x);
-      return !(c.z <= 1) ? Infinity : Math.hypot(e.offsetX - c.x, e.offsetY - c.y) / (HOLD + Math.abs(pixel(at.x + room).x - c.x));
+      return !(c.z <= 1) ? Infinity : Math.hypot(e.offsetX - c.x, e.offsetY - c.y) - Math.abs(pixel(at.x + radius).x - c.x);
     };
-    /** Whether a finger takes hold of the target. Anywhere else it turns the camera. */
-    const held = (e: PointerEvent, l: Layers): boolean => l.ellipse !== null && reach(e, l.ellipse, Math.min(1, l.ellipse.long)) <= 1;
-    type Spot = { x: number; y: number };
-    /** `tap` is where a touch without a move puts the target. */
-    let grab: { target: boolean; tap: Spot | null; from: Spot; at: Spot; now: Spot; moved: boolean; turn: number } | null = null;
+    /** `tap` is where a touch without a move puts the target, and `was` where it goes back to when the browser takes the finger away. */
+    let grab: { turns: boolean; tap: Spot | null; was: Spot; from: Spot; at: Spot | null; now: Spot; moved: boolean; turn: number } | null = null;
     let swipe: { x: number; pan: number } | null = null;
     const letGo = (): void => {
       finger = -1;
@@ -531,7 +540,7 @@ export class Director {
         else this.stick = { id: e.pointerId, x: e.offsetX, y: e.offsetY, dx: 0, dy: 0, since: this.clock, moved: false, held: false };
         return;
       }
-      if (finger >= 0) return;
+      if (finger >= 0 || (this.frozen && performance.now() - this.stopped < BUSY)) return;
       finger = e.pointerId;
       canvas.setPointerCapture(e.pointerId);
       pressed = { x: e.clientX, y: e.clientY };
@@ -539,33 +548,38 @@ export class Director {
         swipe = { x: e.clientX, pan: this.pan };
         return;
       }
-      const l = this.frozen && this.on.drag ? this.overlayLayers : null;
-      const p = l ? ground(e) : null;
-      const target = l !== null && p !== null && held(e, l);
-      const from = target ? { x: l!.ellipse!.x, y: l!.ellipse!.y } : { x: 0, y: 0 };
-      grab = { target, tap: l?.ellipse && p && (p.y > 0 || this.close) ? p : null, from, at: p ?? from, now: from, moved: false, turn: this.turns[this.shown] };
+      const target = (this.frozen && this.on.drag && this.overlayLayers?.ellipse) || null;
+      const at = target && pointed(this.camera, ...under(e));
+      const does = doesFinger(target && offBy(e, target, Math.min(1, target.long)), at, e.offsetY, this.height, this.insets.bottom);
+      if (does === 'nothing' || (does === 'turn' && !this.turnable)) return;
+      const tap = does !== 'turn' && overNet(at) ? at : null;
+      const was = target ? { x: target.x, y: target.y } : { x: 0, y: 0 };
+      const from = does === 'bring' ? at! : was;
+      grab = { turns: does === 'turn', tap, was, from, at, now: from, moved: does === 'bring', turn: this.turns[this.shown] };
+      if (does !== 'bring') return;
+      this.dragging = true;
+      this.on.drag!(from.x, from.y, false);
     });
     canvas.addEventListener('pointermove', (e) => {
       if (steering(e) || e.pointerId !== finger) return;
       if (swipe) this.pan = clamp(swipe.pan - (e.clientX - swipe.x) * 0.012, -2.4, 2.4);
       if (!grab) return;
       this.touched = performance.now();
-      if (!grab.target) {
+      if (grab.turns) {
         const dx = e.clientX - pressed.x;
         if (Math.hypot(dx, e.clientY - pressed.y) > 8) grab.moved = true;
         if (!grab.moved) return;
         this.turning = true;
-        // What the finger is on comes along: around the court the near side does, from my own place all of it.
         const { shown } = this;
-        const turn = clamp(grab.turn + ((shown === 'head' || shown === 'eyes' ? 1 : -1) * dx) / SWIPE, -1, 1);
+        const turn = clamp(grab.turn + (this.way * dx) / SWIPE, -1, 1);
         this.turns[shown] = Math.abs(turn) < 0.06 ? 0 : turn;
         return;
       }
       if (!this.frozen) return;
       // The grab point does not matter, so a thumb never hides what it moves.
-      const p = this.low ? null : ground(e);
+      const p = this.low ? null : pointed(this.camera, ...under(e));
       if (this.low) grab.now = fromEyes(e, grab.from);
-      else if (p) grab.now = { x: grab.from.x + p.x - grab.at.x, y: grab.from.y + p.y - grab.at.y };
+      else if (p && grab.at) grab.now = { x: grab.from.x + p.x - grab.at.x, y: grab.from.y + p.y - grab.at.y };
       if (Math.hypot(grab.now.x - grab.from.x, grab.now.y - grab.from.y) > 0.2) grab.moved = true;
       if (!grab.moved) return;
       this.dragging = true;
@@ -589,12 +603,14 @@ export class Director {
       if (grab && this.frozen) {
         if (!grab.moved) {
           if (grab.tap) this.on.drag?.(grab.tap.x, grab.tap.y, true);
-        } else if (grab.target) this.on.drag?.(grab.now.x, grab.now.y, true);
+        } else if (!grab.turns) this.on.drag?.(grab.now.x, grab.now.y, true);
       }
       letGo();
     });
     canvas.addEventListener('pointercancel', (e) => {
-      if (!lift(e, false) && e.pointerId === finger) letGo();
+      if (lift(e, false) || e.pointerId !== finger) return;
+      if (grab?.moved && !grab.turns && this.frozen) this.on.drag?.(grab.was.x, grab.was.y, false);
+      letGo();
     });
   }
 
@@ -637,7 +653,10 @@ export class Director {
       while (!this.frozen && live.due <= this.t) {
         const at = Math.max(before, live.due);
         this.frozen = live.tick(live.due);
-        if (this.frozen) this.t = at;
+        if (this.frozen) {
+          this.t = at;
+          this.stopped = performance.now();
+        }
       }
     } else if (freezeAt !== null && this.t >= freezeAt) {
       this.t = freezeAt;
@@ -725,6 +744,7 @@ export class Director {
     else if (this.film) this.drawFilm(this.film, dt);
     this.drawGuide(chase);
     this.drawSticks();
+    this.drawTurner();
     this.placeTags();
     this.cut = false;
   }
@@ -765,6 +785,21 @@ export class Director {
     const resting = sticks && this.t >= 0;
     put(this.knob, stick, running && (stick ? sticks || stick.moved || stick.held : resting), STICK_HOME.x);
     put(this.eye, peek, running && (peek !== null || resting), this.width - STICK_HOME.x);
+  }
+
+  /** What the finger is on comes along when it turns the camera: around the court the near side does, from my own place all of it. */
+  private get way(): 1 | -1 {
+    return this.shown === 'head' || this.shown === 'eyes' ? 1 : -1;
+  }
+
+  /** The sign at the bottom of the picture: here a finger turns the camera. */
+  private drawTurner(): void {
+    const on = this.mode === 'film' && this.frozen && this.showing && this.turnable;
+    this.turner.classList.toggle('on', on);
+    if (!on) return;
+    this.turner.classList.toggle('held', this.turning);
+    this.turner.style.transform = `translateY(${(this.height - this.insets.bottom).toFixed(1)}px)`;
+    (this.turner.firstElementChild as HTMLElement).style.transform = `translateX(${(this.way * this.turns[this.shown] * SLIDE).toFixed(1)}px)`;
   }
 
   private drawParade(dt: number): void {
