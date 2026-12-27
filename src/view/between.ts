@@ -32,6 +32,8 @@ const BRAKES = 5;
 /** Metres from which two people make room for each other, and between which they would touch. */
 const ROOM = 1.3;
 const TOUCH = 0.75;
+/** Nobody steps closer to somebody else than this. */
+const BODY = 0.45;
 /** Metres from a corner of the way at which the next part begins. */
 const CORNER = 0.4;
 /** A shorter way than this is a step back or aside, with the eyes on the net. */
@@ -157,6 +159,12 @@ function stride(p: Step & { at: number }, w: Way, mate: Step): void {
   p.vz += (vz - p.vz) * k;
   p.x += p.vx * TICK;
   p.z += p.vz * TICK;
+  const near = Math.max(0.05, Math.hypot(p.x - mate.x, p.z - mate.z));
+  const least = Math.min(BODY, off);
+  if (near < least) {
+    p.x = mate.x + ((p.x - mate.x) * least) / near;
+    p.z = mate.z + ((p.z - mate.z) * least) / near;
+  }
   // Only on the way out: somebody who stands against the fence at the start is nowhere near the opening.
   const side = Math.abs(p.x);
   if (p.at === 1 && side > FENCE[0] && side < FENCE[1]) p.z = clamp(p.z, -OPENING, OPENING);

@@ -302,6 +302,9 @@ One line each: what was chosen, and why.
 - **Blocking counts by how hard the ball comes, also with soft hands**: a block takes most of the pace out, and in the first version it took the difference between a good and a bad blocker out with it. It counts for all it is worth from 15 m/s, the hardest ball in five or so, because harder ones hardly come by at 7.
 - **Weak and strong players differ less in how well they choose**: their arms and legs now differ more, and one level had to stay worth about what it was.
 - **The first hours of the new levels have rules of their own** (`Rules.Craft`): the game was online, so there may be a match saved with them.
+- **The very best are a lot more accurate still, and it is gone by level 6** (Jesse, 28 December, after friendlies at level 0: "the circles are a bit too big"): the balls really land closer, not only the drawing. It fades out quickly, because the wide spread at 7 and 8 is what Jesse wants.
+- **At level 0 hardly anybody misses a plain ball now, and points are won**: 94 out of 100 end with a ball that does not come back. Making them miss on purpose would take the small circles away again. No shot that is repeated wins there, so choosing well still decides.
+- **The card of Dead Corner tells about a later ball than before**: a level 2 with a good víbora no longer put the old one in the net, so the price read "0" twice.
 - **"What they are like" is told before the green floor in the first match**: rallies are shorter, so there are fewer moments to tell something, and both have to fit in one evening.
 - **An outfit is one setting for the whole game, not one per career**: a friendly has no career to keep it in, and the court works the same way.
 - **In the league everybody in the team wears its kit, me too**: Jesse named the black shirt as the kit of the team that plays in the grey hall, and a team in one kit is what a kit is for. Elsewhere I wear what I chose.

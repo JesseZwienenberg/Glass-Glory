@@ -17,9 +17,11 @@ export const Rules = {
   Reach: 3,
   /** Pairs change ends after the odd games of every set, and no longer after those of the match, so after some sets the wind blows from the other side. */
   Ends: 4,
+  /** The very best put the ball where they want it. */
+  Master: 5,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
-export const NOW: Rules = Rules.Ends;
+export const NOW: Rules = Rules.Master;
 
 /** The average attribute of a level 8 and of the very best, a level 0. */
 const NOVICE = 41;
@@ -61,9 +63,10 @@ export const CRAFT = {
   hands: { volley: 0.1, block: 0.1 } as Partial<Record<Shot, number>>,
   /**
    * How precise everybody is, as powers of e. `plain` is for all alike: a miss should come from a hard ball or a hard swing,
-   * not from a plain one. `fine` is for the very best, and somebody halfway gets a quarter of it.
+   * not from a plain one. `fine` is for the very best, and somebody halfway gets a quarter of it. `master` is for them alone:
+   * a level 1 gets a bit more than half of it, a level 2 a third, a level 4 next to nothing.
    */
-  precise: { plain: 0.3, fine: 0.25 },
+  precise: { plain: 0.3, fine: 0.25, master: 0.55 },
   /** How quickly the price of risk goes down per point. */
   nerve: { slope: 0.11, one: 50, most: 3, least: 0.12 },
   /** Share of the way from the usual swing to full power, and of what a level 0 gains there, that somebody of level 8 lacks. */
@@ -95,12 +98,14 @@ const FIRST: typeof CRAFT = {
   knee: {},
   roof: { ...CRAFT.roof, share: {} },
   steady: 0.5,
-  precise: { plain: 0.3, fine: 0.1 },
+  precise: { plain: 0.3, fine: 0.1, master: 0 },
   nerve: { slope: 0.09, one: 50, most: 2.4, least: 0.12 },
   legs: { read: 0, speed: 0, start: 0, all: { read: 0, speed: 0, start: 0 } },
   quality: { ...CRAFT.quality, hard: 0 },
 };
-export const dialsOf = (rules: Rules): typeof CRAFT => (rules === Rules.Craft ? FIRST : CRAFT);
+/** What counted from then until `Rules.Master`. */
+const SECOND: typeof CRAFT = { ...CRAFT, precise: { plain: 0.3, fine: 0.25, master: 0 } };
+export const dialsOf = (rules: Rules): typeof CRAFT => (rules === Rules.Craft ? FIRST : rules < Rules.Master ? SECOND : CRAFT);
 
 export const averageOf = (a: Attributes): number => {
   let sum = 0;

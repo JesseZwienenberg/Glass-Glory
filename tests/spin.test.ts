@@ -180,17 +180,19 @@ describe('spin', () => {
   });
 
   test('and everything together too: the same ball at full power goes in more often in better hands', () => {
-    // Over a number of balls: how often it lands in, with the usual swing and with everything.
-    const lands = (shot: Shot, rating: number): [usual: number, full: number] => {
+    // Over a number of balls: how often it lands in, with the usual swing and with everything, and how much wider the circle gets.
+    const lands = (shot: Shot, rating: number): [usual: number, full: number, wider: number] => {
       const ctx = contextFor(rating, 0);
-      const sum: [number, number] = [0, 0];
+      const sum: [number, number, number] = [0, 0, 0];
       let left = 30;
       for (const { r, ch } of positions(shot)) {
         const mine = new Rally(ctx).copyFrom(r);
         mine.ctx = ctx;
         for (const c of mine.contacts) if (c.ok) gauge(ctx.seats[r.hitter]!.player, c);
-        sum[0] += previewShot(mine, ch).chanceIn / 30;
-        sum[1] += previewShot(mine, withPower(ch, 1)).chanceIn / 30;
+        const [usual, full] = [previewShot(mine, ch), previewShot(mine, withPower(ch, 1))];
+        sum[0] += usual.chanceIn / 30;
+        sum[1] += full.chanceIn / 30;
+        sum[2] += Math.sqrt((full.ellipse.long * full.ellipse.short) / (usual.ellipse.long * usual.ellipse.short)) / 30;
         if (--left === 0) break;
       }
       return sum;
@@ -199,7 +201,9 @@ describe('spin', () => {
       const [weak, strong] = [lands(shot, 8), lands(shot, 2)];
       // A weak arm gets less out of it as well, so the difference is in what goes wrong and not in what it costs.
       expect(1 - strong[1], shot).toBeLessThan(0.8 * (1 - weak[1]));
-      expect(strong[0] - strong[1], shot).toBeGreaterThan(0.003);
+      // Aimed at the middle of the box a small circle stays in anyway: the best pay for power in how close to a line they can aim.
+      expect(strong[0], shot).toBeGreaterThan(strong[1]);
+      expect(strong[2], shot).toBeGreaterThan(1.1);
     }
   });
 
