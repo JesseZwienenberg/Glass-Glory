@@ -1,0 +1,109 @@
+/** How good players hit the ball: like professionals. And how others do: as they always did. */
+import * as THREE from 'three';
+import { describe, expect, test } from 'vitest';
+import { bodyOf, dress } from '../src/data/cast.ts';
+import { ballAt, type Film, type Stroke } from '../src/match/film.ts';
+import { Session, newSave } from '../src/match/session.ts';
+import { B } from '../src/view/figure.ts';
+import { meets, swingOf, type SwingKind } from '../src/view/motion.ts';
+import { looks } from '../src/view/space.ts';
+import { PRO, techniqueOf } from '../src/view/strokes.ts';
+import { skillIn, Troupe } from '../src/view/troupe.ts';
+import { setupFor, stepOn } from './helpers.ts';
+import './on-disk.ts';
+
+function films(seed: number, rating: number): Film[] {
+  const out: Film[] = [];
+  const s = new Session(newSave(setupFor(seed, rating), 0));
+  for (;;) {
+    out.push(...s.skip().map((p) => p.film));
+    if (s.over) return out;
+    s.begin();
+    while (stepOn(s));
+    out.push(s.film!);
+    s.finish();
+  }
+}
+
+const OVERHEADS: readonly SwingKind[] = ['bandeja', 'vibora', 'overhead', 'kick', 'rulo'];
+const troupe = new Troupe();
+troupe.cast(['a', 'b', 'c', 'd'].map((id, i) => dress(id, bodyOf(id), i < 2)), [false, true, false, true], () => ({ group: new THREE.Group(), leave: () => {} }));
+
+interface Moment { kind: SwingKind; s: Stroke; f: Film; ball: THREE.Vector3; bone: (b: number) => THREE.Vector3; free: 'L' | 'R'; sweet: THREE.Vector3; dir: number }
+/** Stops at every stroke of these kinds, `before` seconds ahead of the ball. */
+function stopAt(list: readonly Film[], kinds: readonly SwingKind[], before: number, each: (m: Moment) => void): void {
+  for (const f of list) {
+    f.strokes.forEach((s, i) => {
+      const kind = swingOf(s.shot, s.contact, s.trick);
+      // Somebody who had to hurry is allowed to look like it.
+      if (s.trick || !kinds.includes(kind) || (i > 0 && s.at - f.strokes[i - 1]!.at < 1)) return;
+      const until = s.at - before;
+      for (let k = 60; k >= 0; k--) {
+        const t = until - k / 60;
+        const [, x, y, z] = ballAt(f, t);
+        troupe.update(f, t, 1 / 60, { x, y: z, z: -y });
+      }
+      const { figure: { bones, dims }, puppet } = troupe.actors[s.hitter]!;
+      const [, x, y, z] = ballAt(f, until);
+      each({
+        kind, s, f, ball: new THREE.Vector3(x, z, -y), free: puppet.left ? 'R' : 'L', dir: looks(s.hitter),
+        bone: (b) => new THREE.Vector3().setFromMatrixPosition(bones[b]!.matrixWorld),
+        sweet: new THREE.Vector3(0, dims.sweet, 0).applyMatrix4(bones[B.racket]!.matrixWorld),
+      });
+    });
+  }
+}
+const mean = (list: readonly number[]): number => list.reduce((a, b) => a + b, 0) / list.length;
+
+describe('the strokes of good players', () => {
+  const best = [1, 2, 3].flatMap((seed) => films(seed, 0.5));
+
+  test('come with the rating: all of it at the top, nothing of it for people who play for fun', () => {
+    const at = (rating: number): number => mean([0, 1, 2, 3].map((seat) => skillIn(films(1, rating)[0]!, seat)));
+    expect(at(8)).toBe(0);
+    expect(at(7.5)).toBeLessThan(0.02);
+    expect(at(0.5)).toBe(1);
+    const steps = [7, 5.5, 4, 2.5].map(at);
+    for (let i = 1; i < steps.length; i++) expect(steps[i]).toBeGreaterThan(steps[i - 1]! + 0.1);
+    expect(techniqueOf(1)).toBe(0);
+    for (const kind of Object.keys(PRO) as SwingKind[]) expect(meets(kind, 2.5, 0)).toEqual(meets(kind, 1, 0));
+  });
+
+  test('put the racket on the ball, a low one too', () => {
+    const off: number[] = [];
+    stopAt(best, Object.keys(PRO) as SwingKind[], 0, ({ sweet, ball }) => off.push(sweet.distanceTo(ball)));
+    off.sort((a, b) => a - b);
+    expect(off.length).toBeGreaterThan(300);
+    expect(off[Math.floor(off.length * 0.95)]).toBeLessThan(0.05);
+    expect(off.at(-1)).toBeLessThan(0.4);
+  });
+
+  test('point at a high ball with the free hand while it comes down, side-on', () => {
+    const wrong: number[] = [];
+    const side: number[] = [];
+    stopAt(best, OVERHEADS, 0.3, ({ ball, bone, free, dir }) => {
+      const shoulder = bone(free === 'L' ? B.armAL : B.armAR);
+      // One that comes back off the glass is behind them.
+      if ((ball.z - shoulder.z) * dir < 0) return;
+      const hand = bone(free === 'L' ? B.handL : B.handR);
+      wrong.push(hand.clone().sub(shoulder).angleTo(ball.clone().sub(shoulder)));
+      expect(hand.y).toBeGreaterThan(shoulder.y + 0.2);
+      const across = bone(B.armAL).sub(bone(B.armAR));
+      side.push(Math.abs(across.z) / Math.hypot(across.x, across.z));
+    });
+    expect(wrong.length).toBeGreaterThan(40);
+    expect(mean(wrong)).toBeLessThan(0.15);
+    // The line through the shoulders goes to the net, and not along it.
+    expect(mean(side)).toBeGreaterThan(0.8);
+  });
+
+  test('meet a kick smash and a rulo behind the head, and the others in front of it', () => {
+    const ahead = new Map<SwingKind, number[]>(OVERHEADS.map((k) => [k, []]));
+    stopAt(best, OVERHEADS, 0, ({ kind, ball, bone, dir }) => ahead.get(kind)!.push((ball.z - bone(B.head).z) * dir));
+    for (const [kind, list] of ahead) {
+      expect(list.length, kind).toBeGreaterThan(2);
+      if (kind === 'kick' || kind === 'rulo') expect(mean(list), kind).toBeLessThan(-0.05);
+      else expect(mean(list), kind).toBeGreaterThan(0.1);
+    }
+  });
+});

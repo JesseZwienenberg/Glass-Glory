@@ -5,16 +5,17 @@ import type { SimPlayer } from '../src/sim/types.ts';
 import { plainChoice } from '../src/match/options.ts';
 import { Session, newSave } from '../src/match/session.ts';
 
-const player = (id: string, side: 'left' | 'right'): SimPlayer => makePlayer({ id, name: id.toUpperCase(), rating: 7.5, side });
-
-export const setupFor = (seed: number): MatchSetup => ({
-  seed,
-  pairs: [
-    { players: [player('a', 'left'), player('b', 'right')], chemistry: 0.5, tactic: 'balanced' },
-    { players: [player('c', 'left'), player('d', 'right')], chemistry: 0.5, tactic: 'balanced' },
-  ],
-  serveOrder: seed % 2 ? [2, 0, 3, 1] : [0, 2, 1, 3],
-});
+export const setupFor = (seed: number, rating = 7.5): MatchSetup => {
+  const player = (id: string, side: 'left' | 'right'): SimPlayer => makePlayer({ id, name: id.toUpperCase(), rating, side });
+  return {
+    seed,
+    pairs: [
+      { players: [player('a', 'left'), player('b', 'right')], chemistry: 0.5, tactic: 'balanced' },
+      { players: [player('c', 'left'), player('d', 'right')], chemistry: 0.5, tactic: 'balanced' },
+    ],
+    serveOrder: seed % 2 ? [2, 0, 3, 1] : [0, 2, 1, 3],
+  };
+};
 
 /** One step of a key point with the choice the game puts ready. False when the point is over. */
 export function stepOn(s: Session): boolean {

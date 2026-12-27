@@ -9,6 +9,7 @@ import { walkAfter, type Step, type Walk } from './between.ts';
 import { fiveOf, meet, walked } from './five.ts';
 import { Puppet, stanceFor, swingOf, type Cue, type Swing } from './motion.ts';
 import { poseFigure } from './pose.ts';
+import { techniqueOf } from './strokes.ts';
 import { clamp, mix, smooth, toScene, type P2, type P3 } from './space.ts';
 
 interface Actor {
@@ -22,6 +23,9 @@ interface Actor {
   /** The step they take towards a ball that comes by. */
   lunge: P2;
 }
+
+/** How much of a professional there is in the strokes of somebody. */
+export const skillIn = (film: Film, seat: number): number => techniqueOf(film.green[seat] ?? 1);
 
 const spot = { x: 0, y: 0, vx: 0, vy: 0 };
 /** How quickly somebody ends up where the film has them, after it was changed while it ran: per second of film. */
@@ -46,7 +50,7 @@ export class Troupe {
       this.actors.push({
         figure,
         puppet: new Puppet(seat, left[seat] ?? false),
-        cue: { t: 0, x: 0, z: 0, vx: 0, vz: 0, swings: [], splits: [], mood: 0, endAt: Infinity, ball: { x: 0, y: 1, z: 0 }, keen: false, them: { x: 0, z: 0 }, relaxed: false },
+        cue: { t: 0, x: 0, z: 0, vx: 0, vz: 0, swings: [], splits: [], mood: 0, endAt: Infinity, ball: { x: 0, y: 1, z: 0 }, keen: false, them: { x: 0, z: 0 }, relaxed: false, skill: 0 },
         entry: enter(figure),
         was: { x: 0, z: 0 }, shift: { x: 0, z: 0 }, lunge: { x: 0, z: 0 },
       });
@@ -170,6 +174,7 @@ export class Troupe {
       c.z = z;
       c.t = t;
       c.swings = swings;
+      c.skill = skillIn(film, seat);
       c.splits = near.filter((s) => teamOf(s.hitter) !== teamOf(seat)).map((s) => s.t);
       // Whoever lost the point has forgotten it when they walk.
       c.mood = film.over && !mine ? (after ? smooth((t - after.begins(seat)) / 0.9) : 0) - 1 : 0;
@@ -217,7 +222,7 @@ export class Troupe {
       const moving = !starts && real > 0;
       Object.assign(c, {
         t: clock, x, z, vx: moving ? (x - c.x) / real : 0, vz: moving ? (z - c.z) / real : 0, splits: [], mood: glad ? 0 : mood, endAt: 0.7,
-        ball: eye, keen: true, grab: null, strolls: false, carry: 0, relaxed: true, front: seat < 2 ? Math.PI : 0, swings: [],
+        ball: eye, keen: true, grab: null, strolls: false, carry: 0, relaxed: true, skill: 0, front: seat < 2 ? Math.PI : 0, swings: [],
         five: five && stop ? { from: at - 0.7, at, turn: stop.turn, ...this.partners(seat, five.hands) } : null,
       });
       if (starts) a.puppet.reset();
@@ -339,7 +344,7 @@ function standing(film: Film, seat: number, left: boolean, swings: readonly Near
     // For a serve they are already in their place; for a second one they step back into it.
     const w = s.serve && u < 0 ? (s.again ? smooth((u + AHEAD) / 0.7) : 1) : u < 0 ? smooth((u + 0.6) / 0.52) : 1 - smooth(u / 0.7);
     if (w <= 0) continue;
-    const to = stanceFor(seat, left, s);
+    const to = stanceFor(seat, left, s, skillIn(film, seat));
     place(film, seat, s.t, spot);
     const dx = to.x - spot.x;
     const dz = to.z + spot.y;
