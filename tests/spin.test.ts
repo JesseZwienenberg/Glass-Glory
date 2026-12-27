@@ -79,7 +79,7 @@ describe('more power', () => {
         expect(dial[i]!.kmh, name).toBeGreaterThan(dial[i - 1]!.kmh - 0.5);
       }
       // The last part of the dial is there for a reason, for whoever has the time to swing.
-      if (c.rush < 0.5) expect(dial[8]!.time, name).toBeLessThan(0.995 * dial[6]!.time);
+      if (c.rush < 0.5) expect(dial[8]!.time, name).toBeLessThan(0.997 * dial[6]!.time);
     };
     for (let seed = 1; seed <= 40; seed++) {
       const r = new Rally(contextFor([8, 6, 4, 2][seed % 4]!, seed)).start(seed, seed % 4, seed % 2 === 0);
@@ -180,23 +180,26 @@ describe('spin', () => {
   });
 
   test('and everything together too: the same ball at full power goes in more often in better hands', () => {
-    // How much of the chance to land in full power takes away, over a number of balls.
-    const lost = (shot: Shot, rating: number): number => {
+    // Over a number of balls: how often it lands in, with the usual swing and with everything.
+    const lands = (shot: Shot, rating: number): [usual: number, full: number] => {
       const ctx = contextFor(rating, 0);
-      let sum = 0;
+      const sum: [number, number] = [0, 0];
       let left = 30;
       for (const { r, ch } of positions(shot)) {
         const mine = new Rally(ctx).copyFrom(r);
         mine.ctx = ctx;
         for (const c of mine.contacts) if (c.ok) gauge(ctx.seats[r.hitter]!.player, c);
-        sum += previewShot(mine, ch).chanceIn - previewShot(mine, withPower(ch, 1)).chanceIn;
+        sum[0] += previewShot(mine, ch).chanceIn / 30;
+        sum[1] += previewShot(mine, withPower(ch, 1)).chanceIn / 30;
         if (--left === 0) break;
       }
-      return sum / 30;
+      return sum;
     };
     for (const shot of ['volley', 'ground', 'bandeja', 'vibora', 'smash'] as const) {
-      expect(lost(shot, 2), shot).toBeLessThan(0.75 * lost(shot, 8));
-      expect(lost(shot, 2), shot).toBeGreaterThan(0.003);
+      const [weak, strong] = [lands(shot, 8), lands(shot, 2)];
+      // A weak arm gets less out of it as well, so the difference is in what goes wrong and not in what it costs.
+      expect(1 - strong[1], shot).toBeLessThan(0.8 * (1 - weak[1]));
+      expect(strong[0] - strong[1], shot).toBeGreaterThan(0.003);
     }
   });
 

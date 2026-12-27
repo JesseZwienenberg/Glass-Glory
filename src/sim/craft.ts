@@ -39,12 +39,13 @@ export const CRAFT = {
    * From this green on a smash hardly gets softer, but wilder: it stays the hardest ball that somebody has. `rest` is the share
    * of `muscle` that still counts, `wild` the extra spread at level 8.
    */
-  knee: { smash: { from: 0.75, rest: 0.5, wild: 2 }, kick: { from: 0.75, rest: 0.5, wild: 1 } } as Partial<Record<Shot, Knee>>,
+  knee: { smash: { from: 0.75, rest: 0.6, wild: 2 }, kick: { from: 0.75, rest: 0.5, wild: 1 } } as Partial<Record<Shot, Knee>>,
   /**
-   * The share of a master's smash that nobody of level 7 or weaker gets past, whatever the racket, the evening or the training:
-   * with more a ball comes back over the net. `more` is what every bit less green adds to it.
+   * The share of a master's smash that hardly anybody of level 7 or weaker gets past, whatever the racket or the training: with
+   * more a ball can come back over the net. `left` is what still counts of the rest, `more` what every bit less green than
+   * `from` adds to the share.
    */
-  roof: { shots: ['smash', 'kick'] as readonly Shot[], from: 0.83, share: 0.535, more: 3.5 },
+  roof: { share: { smash: 0.525, kick: 0.65 } as Partial<Record<Shot, number>>, from: 0.83, more: 3.5, left: 0.25 },
   /** Extra spread at level 8 for a shot that takes years to learn. It goes away quickly at first and slowly at the end. */
   tricky: {
     serve: 0, return: 0, ground: 0, chiquita: 0.15, lob: 0.1, bajada: 0.4, boast: 0.3, volley: 0, block: 0,
@@ -62,7 +63,7 @@ export const CRAFT = {
    */
   precise: { plain: 0.3, fine: 0.25 },
   /** How quickly the price of risk goes down per point. */
-  nerve: { slope: 0.09, one: 50, most: 2.4, least: 0.12 },
+  nerve: { slope: 0.11, one: 50, most: 3, least: 0.12 },
   /** Share of the way from the usual swing to full power, and of what a level 0 gains there, that somebody of level 8 lacks. */
   stretch: 0.6,
   /** How much of a strong point counts on top of the level in the arm of a master. At level 8 nothing does. */
@@ -90,9 +91,10 @@ const FIRST: typeof CRAFT = {
     bandeja: 0.22, vibora: 0.4, smash: 0.58, kick: 0.58, drop: 0, rulo: 0.2,
   },
   knee: {},
-  roof: { ...CRAFT.roof, shots: [] },
+  roof: { ...CRAFT.roof, share: {} },
   steady: 0.5,
   precise: { plain: 0.3, fine: 0.1 },
+  nerve: { slope: 0.09, one: 50, most: 2.4, least: 0.12 },
   legs: { read: 0, speed: 0, start: 0, all: { read: 0, speed: 0, start: 0 } },
   quality: { ...CRAFT.quality, hard: 0 },
 };

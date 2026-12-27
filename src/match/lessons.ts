@@ -135,12 +135,12 @@ export const LESSONS: readonly Lesson[] = [
     text: '{mate} plays the other balls, without asking. Time waits for you when you can hit one.',
   },
   {
-    id: 'open', title: 'Green floor', fits: (x) => playing(x) && somethingOpen(x),
-    text: 'That is where they arrive late, as far as you can tell. The brighter, the later.',
-  },
-  {
     id: 'them', title: 'What they are like', at: 'menu', fits: (x) => playing(x) && !x.quiz && someoneStandsOut(x),
     text: 'In the menu you read what the others are known for, good or bad. Use it.',
+  },
+  {
+    id: 'open', title: 'Green floor', fits: (x) => playing(x) && somethingOpen(x),
+    text: 'That is where they arrive late, as far as you can tell. The brighter, the later.',
   },
   {
     id: 'wind', title: 'It blows', fits: (x) => playing(x) && blowing(x),

@@ -512,8 +512,11 @@ export function skillsOf(a: Attributes, racket?: Racket, flair: Flair | null = n
       for (const k of ['spread', 'pace', 'spin', 'read', 'recovery'] as const) out[k][spec.id]! *= flair[k][spec.id]!;
       out.dip[spec.id] = flair.dip[spec.id]!;
     }
-    const { roof } = dials;
-    if (rules >= Rules.Craft && roof.shots.includes(name)) out.pace[spec.id] = Math.min(out.pace[spec.id]!, masterly(spec) * (roof.share + roof.more * Math.max(0, roof.from - greenOf(a))));
+    const { from, more, share, left } = dials.roof;
+    if (rules >= Rules.Craft && share[name]) {
+      const roof = masterly(spec) * (share[name] + more * Math.max(0, from - greenOf(a)));
+      if (out.pace[spec.id]! > roof) out.pace[spec.id] = roof + left * (out.pace[spec.id]! - roof);
+    }
   }
   return out;
 }
