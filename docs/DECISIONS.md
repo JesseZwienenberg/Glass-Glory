@@ -217,7 +217,7 @@ One line each: what was chosen, and why.
 - **Push anywhere to run that way, tap to run to a place**: a stick in a corner takes room and has to be found without looking, and the whole court is free while the ball flies.
 - **Whoever lets go stands still, unless the ball is theirs**: a place that I chose is mine until the next hit, but nobody lets go to watch their own ball go by.
 - **Without a finger on the screen my player finds their own way**: a rally never punishes somebody for looking, and the match is then exactly the one the engine plays.
-- **A rally runs at 0.7 of real time**, with "Slow" (0.5) and "Real time" in the settings: at full speed there is little time to see a lob and run back for it on a small screen.
+- **A rally runs slower than real time**, with "Slow" and "Real time" in the settings: at full speed there is little time to see a lob and run back for it on a small screen. It was 0.7 and is 0.85 since 27 December, see below.
 - **Time stops once for every ball, at the first moment that is worth it, and there I can let it go by**: a volley that I would hardly reach is not worth a stop when the ball off the glass is easy.
 - **I may take the ball of my partner by running to it, and leave it to them after all**: "pause when you are able to hit it" (Jesse) is also true for their ball. Doing it all the time wins as often as never doing it (48 against 46 in 100 points).
 - **When I run away from my ball my partner tries to get it, a moment late**: that is what happens on a real court.
@@ -232,7 +232,7 @@ One line each: what was chosen, and why.
 - **The shot that is ready never carries a warning when there is another way**: it used to be a gift to their volley in one ball out of five and three returns out of four. It wins as often as before (46 in 100, against 49 for the AI and 57 for the best shot), so it is a safe way to go on and not the answer. A puzzle that it solves is still dropped.
 - **The analysis judges the ball and the shot, not yet where I went**: first the controls have to be right (Jesse), then the rest follows.
 - **Somebody new gets the rally one thing at a time**: first a ball of their own, then running, told once when a ball first goes to the others, then waiting for the bounce or the glass, and the circle at the first lob.
-- **A ball that goes out is chased until it lands on the glass or the fence** (Jesse, 26 December): the bodies used to tell you it was out long before you could see it. No label, slow motion or low camera gives it away either, and only our own winner still gets that.
+- **A ball that goes out is chased until it lands on the glass or the fence** (Jesse, 26 December): the bodies used to tell you it was out long before you could see it. No label, slow motion or low camera gives it away either.
 - **Chasing a dead ball is only looks**: the point was decided by the ball itself, so the match and the balance stay as they were.
 - **Only somebody who may well hit the ball turns to it, and everybody else looks over at the other pair** (Jesse, 27 December, instead of everybody facing the ball all the time): a partner who stares at the server looks strange, and at the net you watch the ones who are going to hit the next ball. A ball that comes by within 2.3 metres still turns them around.
 - **A high five instead of jumping and cheering** (Jesse, 27 December): also for the other pair, because a point against you should look the same. They walk, so a point ends about a quarter of a second later than before, and a tap still skips it.
@@ -261,13 +261,6 @@ One line each: what was chosen, and why.
 - **Our side never loses the point with a trick, they may**: a game that throws away your ball with a joke is not funny, an opponent who does it is.
 - **The game chooses the moment, there is no button for a trick**: it then stays a surprise, and the panel has enough on it.
 - **A trick is filmed once, in slow motion while it happens, without a replay**: a replay would have to be waited for every time.
-- **The winner turns to the camera after a big finish, only on our side**: it is our match, and their party can stay short.
-- **After our winner the camera follows the ball, not the player**: on an upright phone a smash to the side left the picture before it had bounced, and the fence is the best part of it.
-- **That camera stands still and only turns**: walking along with a ball at that speed makes people seasick, and a fixed place can be picked so that nobody stands in front of it.
-- **Slow motion for our smash into the side fence, also when it stays in the court**: the floor and the fence are a tenth of a second apart, too fast to enjoy.
-- **When they smash the ball out of the court, the picture jumps before the bounce**: the front camera shows who does it, but the ball flies past it.
-- **A ball that drops from the fence gets a camera close to it, but no winner who turns to us**: it happens more often than a smash out of the court, and the drop itself is what you want to see.
-- **When they drop one on us, the ordinary camera stays**: until it lies still I am running for it.
 - **Three real courts, only as looks**: Jesse asked for Padelcasa (grey, the default), Plaza Padel (blue) and TCH (green) after photos. The engine is the same everywhere, so no balance or puzzle depends on where you play.
 - **Floodlight stays as the fourth court**: Jesse asked to add three, not to take one away.
 - **A match in the open air is at TCH when a hall was chosen**: a wind arrow and rain in a hall with curtains would look like a mistake, and the career says beforehand that it is outdoors.
@@ -329,7 +322,7 @@ One line each: what was chosen, and why.
 - **The place around the court turns when the pairs change ends, and I stay on the near side** (Jesse, 27 December, asked for the change; how is ours): a camera on the other side would turn left and right around under my thumb after every second game.
 - **Ends are counted per set, and every six points of a tiebreak**: that is the official rule. The engine counted the games of the whole match, which went wrong after a set with an odd number of games. Saved points keep their old wind.
 - **They walk to the bench after the first game of a set too**, although the rules give no rest there: Jesse asked for it.
-- **Before a change of ends the picture goes dark when most of them are off the court**: sitting down and coming back would hold up the match for half a minute. It takes about six seconds after the ball is dead, and a tap skips it.
+- **Before a change of ends the picture goes dark when most of them are off the court**: sitting down and coming back would hold up the match for half a minute. It takes a good four seconds after the ball is dead, and a tap skips it.
 - **What happens between two points runs at real speed**, also when a rally is slowed down: a slow walk at 0.7 looked like slow motion.
 - **Better players get better technique, and people around 7 and 8 keep theirs** (Jesse, 27 December: overheads like professionals, with the free hand up to aim, and the ball a bit behind them for a rulo and a kick smash). It grows evenly from level 6.5 to 1.5, so a career shows it bit by bit; at level 4 it is about halfway.
 - **The technique comes from what coaches and studies of movement write, not from memory**: side-on, elbow at shoulder height, free hand at the ball and the same start for every overhead; a flat smash just in front of the racket shoulder; a kick smash above and behind the head with a bent back; a rulo over the other shoulder.
@@ -340,5 +333,10 @@ One line each: what was chosen, and why.
 - **Whoever watches is bent once and then only turns the head, claps or gets up**: 67 people with bones of their own would cost more than the match.
 - **They clap, and don't jump or wave flags**: this is a club, and Jesse wants the players calm after a point too.
 - **Finer turf and net, and less glow and dark corners**: a real net has holes of about four centimetres, and a television picture is sharp up to its edges. The colours of the courts are as they were, after Jesse's photos.
+- **No cameras and no slow motion for winners any more** (Jesse, 27 December: "not really it", they make the game feel slow). All of them went, also for a smash out of the court and a ball that drops from the fence: one exception would be the same interruption, only less often. The stroke, the sound and the crowd make the winner special now.
+- **A trick shot keeps its camera, but shorter**: Jesse asked for that one, it comes about once in a match, and without it you miss what somebody does with the racket. It takes about a second.
+- **The whole match about a fifth shorter, and not half** (Jesse: "a bit faster"): a rally at 0.85 instead of 0.7, a shorter high five and walk, points in between at 1.25 and at most about seven seconds long. "Slow" in the settings is the old normal speed, so whoever liked that can have it back.
+- **A short dark moment wherever the match skips ahead**: a hard cut looked as if everybody jumped, and Jesse saw players teleport. Half a second of dark reads as "a little later".
+- **I can't steer any more once the ball is dead**: my player then has somewhere to go, and a thumb that is still on the stick pulled the body to and fro.
 - **Both ends of Padelcasa come from photos now**: Jesse saw that the end we had made up was not like the real hall. The curtain hangs close behind the glass, with the white wall, the fire hoses and the wooden stairs to the balcony. The balcony, the white wall with the navy letters and the roof belong to both ends, so they changed for both. The people on the balcony are made up.
 - **Nobody stands behind the glass by the stairs of Padelcasa, and its two blue courts lie across**: Jesse, 28 December. Their cages are open in the corner by our net, because the cameras for the side fence stand there. The real hall also has a rusty column beside the net; we leave it out for the same reason.

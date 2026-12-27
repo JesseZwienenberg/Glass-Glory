@@ -244,7 +244,10 @@ export function claim(film: Film | null, r: Rally, seat: number, at: number, fro
   film?.strokes.at(-1)!.turns.push({ seat: mate, body: copyBody(r.bodies[mate]!), ran: true });
 }
 
-/** Sends a player somewhere in the film only: when the engine doesn't care any more, or goes by the way to the ball. */
+/**
+ * Sends a player somewhere in the film only: when the engine doesn't care any more, or goes by the way to the ball. How the point ended
+ * stays the same, but gets a new object: whoever worked out from the old one where this player would walk next, has to do that again.
+ */
 export function wander(film: Film, seat: number, now: number, x: number, y: number, pace = 1): void {
   const s = film.strokes.at(-1)!;
   const at = now - s.at;
@@ -252,7 +255,10 @@ export function wander(film: Film, seat: number, now: number, x: number, y: numb
   s.turns = s.turns.filter((q) => q.seat !== seat || q.body.since <= at);
   const b: Body = { ...on, vx, vy, delay: 0, tx: x, ty: y, since: at, steered: true, pace };
   s.turns.push({ seat, body: b });
-  if (film.over && now < film.over.at) runOut(film, s, seat, b);
+  if (!film.over) return;
+  if (now < film.over.at) runOut(film, s, seat, b);
+  film.over = { ...film.over };
+  if (film.next) film.next = { ...film.next };
 }
 
 /** Metres from the glass or the fence at which somebody waits for a ball that comes off it. */

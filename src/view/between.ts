@@ -20,10 +20,10 @@ interface Way {
 }
 
 /** Nobody hurries: the slowest and the fastest pace, and the seconds in which somebody likes to be there. */
-const PACE = [1.15, 1.9] as const;
-const EASY = 3.2;
+const PACE = [1.3, 2.1] as const;
+const EASY = 2.4;
 /** The same for the way out when they change ends: a rest is waiting there. */
-const OUT = 2.5;
+const OUT = 1.9;
 /** How quickly a walk gets going, and how gently it stops, in m/s². */
 const STARTS = 2.6;
 const STOPS = 1.3;
@@ -157,13 +157,14 @@ function stride(p: Step & { at: number }, w: Way, mate: Step): void {
   p.vz += (vz - p.vz) * k;
   p.x += p.vx * TICK;
   p.z += p.vz * TICK;
+  // Only on the way out: somebody who stands against the fence at the start is nowhere near the opening.
   const side = Math.abs(p.x);
-  if (side > FENCE[0] && side < FENCE[1]) p.z = clamp(p.z, -OPENING, OPENING);
+  if (p.at === 1 && side > FENCE[0] && side < FENCE[1]) p.z = clamp(p.z, -OPENING, OPENING);
 }
 
 /** Seconds after the hands have met, and after the end of the point for the pair that lost it, before somebody walks off. */
-const PARTS = 0.4;
-const LOST = 1.05;
+const PARTS = 0.3;
+const LOST = 0.75;
 
 /** The way out: through the opening beside the net, on the side where the benches are, and to a place in front of the bench. */
 const EXIT = [{ x: 4.1, z: 0.8 }, { x: 5.4, z: 0.6 }] as const;
@@ -213,20 +214,20 @@ export function walkAfter(film: Film): Walk | null {
   return walk;
 }
 
-/** Film time at which a point has been shown: everybody has seen how it ended, and where they are going. */
-export function closes(film: Film, linger: number, glad: number): number {
+/** Film time at which a point has been shown: everybody has seen how it ended, and where they are going. The next one picks them up on the way. */
+export function closes(film: Film, linger: number): number {
   const { over, next } = film;
   const five = fiveOf(film)!;
   const walk = walkAfter(film);
-  if (!walk) return Math.max(over!.at + linger, five.at + glad);
-  if (!next!.change) return Math.max(over!.at + linger, five.at + PARTS + 1.1);
-  // Until most of them are off the court.
-  const out = [0, 1, 2, 3].map((seat) => walk.passes(seat, 5.05)).sort((a, b) => a - b)[2]!;
-  return clamp(out + 0.3, five.at + 2, five.at + 4.2);
+  if (!walk) return Math.max(over!.at + linger, five.at + 0.6);
+  if (!next!.change) return Math.max(over!.at + linger, five.at + PARTS + 0.3);
+  // Until the first two are off the court: where the others are going is clear by then.
+  const out = [0, 1, 2, 3].map((seat) => walk.passes(seat, 5.05)).sort((a, b) => a - b)[1]!;
+  return clamp(out + 0.3, five.at + 1.4, five.at + 3);
 }
 
 /** Metres of the way that are left when the picture comes back, and nobody saw them walk the rest. */
-const IN_VIEW = 3.1;
+const IN_VIEW = 2.3;
 
 /**
  * The walk to the places where a point starts. `now` is where everybody is, or null when we come back to them later: then they are on
