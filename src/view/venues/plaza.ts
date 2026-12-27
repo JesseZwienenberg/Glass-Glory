@@ -1,7 +1,8 @@
 /** Plaza Padel: deep blue courts side by side in a big dark hall, black cages, a wall of light metal, and a terrace with parasols behind the glass, and the desk where everybody comes in at the other end. */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { bench, fairyLights, floor, folds, halos, lettering, nextDoor, palm, people, Place, Props, sign, steps, turfTexture, type Seated } from './kit.ts';
+import { bench, fairyLights, floor, folds, halos, lettering, nextDoor, palm, people, Place, Props, sign, steps, turfTexture } from './kit.ts';
+import type { Watcher } from '../watchers.ts';
 import type { Venue } from './venue.ts';
 
 const CORNERS: [number, number][] = [[-1, -7.5], [1, -7.5], [-1, 7.5], [1, 7.5]];
@@ -138,14 +139,16 @@ export function plaza(): Venue {
   banner(-5.6, 7.9, 23.6, 4.8);
   banner(7.6, 7.9, 23.6, 4.8);
 
-  const at = (x: number, z: number, turn: number, y = 0.42): Seated => ({ x, y, z, turn });
+  const at = (x: number, y: number, z: number, turn: number, seat?: number): Watcher => ({ x, y, z, turn, ...(seat !== undefined && { seat }) });
+  /** On the terrace: on a bench, on the sofa, in a wicker chair, or on their feet. */
+  const out = (x: number, z: number, turn: number, seat?: number): Watcher => at(x, 0.11, z, turn, seat);
   people(place, [
-    at(-5.4, -12.65, 0.1, 0.5), at(-4.2, -12.65, -0.1, 0.5), at(-3.4, -14.15, 0, 0.5), at(-5.1, -14.15, 0.2, 0.5), at(0.5, -12.85, 0, 0.45), at(-0.7, -12.85, 0.2, 0.45),
-    at(2.6, -15.15, -0.1, 0.5), at(4.2, -15.15, 0.1, 0.5), at(5.9, -12.95, -0.3), at(6.7, -14.15, -0.4), at(2.2, -12.2, 0.1, 0.62), at(2.9, -12.25, -0.2, 0.62),
-    at(-5.2, 13.35, 3.2, 0.45), at(-4, 13.35, 3, 0.45),
-    ...([[1.6, 0], [2.5, 0], [4.8, 0], [6.9, 0], [3.4, 1], [4.2, 1], [6.1, 1]] as const).map(([x, r]) => at(x, 12.65 + r * 0.9, Math.PI + 0.12 * Math.sin(x * 5), 0.42 * (r + 1))),
-    ...[-6.4, -2.2, -1.3, 3.8, 7.7].map((x) => at(x, 18.7, Math.PI + 0.2 * Math.sin(x), 4.1)),
-  ], ['#1e222b', '#c65a34', '#39507a', '#d3d2cd', '#6c2f3e', '#2f4a44', '#8b8f99'], { jump: 0.24, seed: 2 });
+    out(-5.4, -12.65, 0.1, 0.48), out(-4.2, -12.65, -0.1, 0.48), out(-3.4, -14.15, 0, 0.48), out(-5.1, -14.15, 0.2, 0.48), out(0.5, -12.98, 0, 0.43), out(-0.7, -12.98, 0.2, 0.43),
+    out(2.6, -15.15, -0.1, 0.48), out(4.2, -15.15, 0.1, 0.48), out(5.9, -12.95, -0.3, 0.4), out(6.7, -14.15, -0.4, 0.4), out(2.2, -12.2, 0.1), out(2.9, -12.25, -0.2),
+    at(-5.2, 0, 13.45, 3.2, 0.54), at(-4, 0, 13.45, 3, 0.54),
+    ...([[1.6, 0], [2.5, 0], [4.8, 0], [6.9, 0], [3.4, 1], [4.2, 1], [6.1, 1]] as const).map(([x, r]) => at(x, 0.42 * r, 12.55 + r * 0.9, Math.PI + 0.12 * Math.sin(x * 5), 0.42)),
+    ...[-6.4, -2.2, -1.3, 3.8, 7.7].map((x) => at(x, 3.72, 18.45, Math.PI + 0.2 * Math.sin(x))),
+  ], ['#1e222b', '#c65a34', '#39507a', '#d3d2cd', '#6c2f3e', '#2f4a44', '#8b8f99'], { seed: 2 });
 
   const shine = halos(place, [...lamps, ...others], [[0, 'rgba(255,248,232,.85)'], [0.12, 'rgba(255,240,210,.32)'], [0.45, 'rgba(210,205,190,.06)'], [1, 'rgba(180,180,180,0)']], (z) => (z < 0 ? 4.4 : 2.8));
   // A strip of light at the foot of the metal wall.
@@ -167,8 +170,8 @@ export function plaza(): Venue {
     lamps: [{ at: [6, 8, 7], color: '#fff2dc', strength: 2.2 }, { at: [-6, 8, -7], color: '#fff6e6', strength: 1.8 }, { at: [6, 7, -8], color: '#e6ecff', strength: 1.1 }],
     around: ['#d5dcea', '#1c4fa8', 0.7],
     room: { walls: '#111318', floor: '#1b54bd', lamp: [20, 19, 16], at: CORNERS.map(([s, z]) => [s * 6, 6, z] as const), strength: 0.55 },
-    shadows: { from: CORNERS.map(([s, z]) => [s * 4.4, 6.9, z * 0.8] as const), color: '#030819', dark: 0.24 },
-    grade: { bloom: 0.5, vignette: 0.55, exposure: 1, lift: '#10131c' },
+    shadows: { from: CORNERS.map(([s, z]) => [s * 4.4, 6.9, z * 0.8] as const), color: '#030819', dark: 0.75 },
+    grade: { bloom: 0.32, vignette: 0.3, exposure: 1, lift: '#10131c' },
     chill: [0.5, 0.82, 1.2],
     update: shine.fade,
     turn: shine.turn,

@@ -127,8 +127,8 @@ export const netPosts = (k = 0.09): THREE.BufferGeometry =>
   mergeGeometries([box(-5, 0.48, 0, k, 0.96, k), box(5, 0.48, 0, k, 0.96, k)]);
 
 /** Seats around the far half: position, and how far back. */
-export function seats(seed = 7): { x: number; y: number; z: number; turn: number; row: number }[] {
-  const out: { x: number; y: number; z: number; turn: number; row: number }[] = [];
+export function seats(seed = 7): { x: number; row: number; turn: number }[] {
+  const out: { x: number; row: number; turn: number }[] = [];
   let s = seed;
   const rnd = (): number => {
     s = (s * 16807) % 2147483647;
@@ -137,7 +137,7 @@ export function seats(seed = 7): { x: number; y: number; z: number; turn: number
   for (let row = 0; row < 4; row++) {
     for (let x = -8.4; x <= 8.4; x += 0.82) {
       if (rnd() < 0.2) continue;
-      out.push({ x: x + (rnd() - 0.5) * 0.25, y: 0.45 + row * 0.5, z: -13.1 - row * 0.95, turn: -x * 0.03, row });
+      out.push({ x: x + (rnd() - 0.5) * 0.25, row, turn: -x * 0.03 });
     }
   }
   return out;

@@ -1,11 +1,14 @@
-/** Uniforms every world material shares, and small effects: calm (frozen time), crowd bounce, flat shadows. */
+/** Uniforms every world material shares, and small effects: calm (frozen time), ribbons, glows. */
 import * as THREE from 'three';
 
 export const shared = {
   uTime: { value: 0 },
   /** 0 = live, 1 = time is frozen: colours calm down so the decision layers stand out. */
   uCalm: { value: 0 },
+  /** How glad everybody who watches is, from 0 to 1. */
   uCheer: { value: 0 },
+  /** What they look at, in the measures of the place around the court: that turns when the pairs change ends. */
+  uBall: { value: new THREE.Vector3() },
   /** The colour of frozen time. */
   uChill: { value: new THREE.Color(0.55, 0.85, 1.15) },
 };
@@ -16,41 +19,14 @@ export const CALM_GLSL = /* glsl */ `
 `;
 
 /** Adds the shared effects to a built-in material. `still` keeps full colour when time freezes: for the players. */
-export function world<T extends THREE.Material>(m: T, o: { crowd?: number; still?: boolean } = {}): T {
+export function world<T extends THREE.Material>(m: T, o: { still?: boolean } = {}): T {
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, shared);
     s.fragmentShader = `uniform float uCalm;\nuniform vec3 uChill;\n${s.fragmentShader}`
       .replace('#include <dithering_fragment>', `#include <dithering_fragment>\n${o.still ? '' : CALM_GLSL}`);
-    if (o.crowd) {
-      s.vertexShader = `uniform float uTime;\nuniform float uCheer;\n${s.vertexShader}`.replace(
-        '#include <begin_vertex>',
-        `#include <begin_vertex>
-        #ifdef USE_INSTANCING
-          float seat = instanceMatrix[3].x * 3.7 + instanceMatrix[3].z * 1.9;
-          transformed.y += ${o.crowd.toFixed(3)} * (uCheer * abs(sin(uTime * 7.0 + seat)) + 0.06 * sin(uTime * 1.3 + seat));
-          transformed.x += 0.05 * sin(uTime * 0.9 + seat) * (transformed.y + 0.2);
-        #endif`,
-      );
-    }
   };
-  m.customProgramCacheKey = () => `world${o.crowd ?? 0}${o.still ? 's' : ''}`;
+  m.customProgramCacheKey = () => `world${o.still ? 's' : ''}`;
   return m;
-}
-
-/** Matrix that flattens the world onto y = h along a light direction (pointing to the light). */
-export function flatten(l: THREE.Vector3, h: number): THREE.Matrix4 {
-  const kx = l.x / l.y;
-  const kz = l.z / l.y;
-  return new THREE.Matrix4().set(1, -kx, 0, kx * h, 0, 0, 0, h, 0, -kz, 1, kz * h, 0, 0, 0, 1);
-}
-
-/** Shadow material that never darkens the same spot twice. */
-export function shadowMaterial(color: THREE.ColorRepresentation, opacity: number, ref: number): THREE.MeshBasicMaterial {
-  return new THREE.MeshBasicMaterial({
-    color, opacity, transparent: true, depthWrite: false,
-    polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
-    stencilWrite: true, stencilRef: ref, stencilFunc: THREE.NotEqualStencilFunc, stencilZPass: THREE.ReplaceStencilOp,
-  });
 }
 
 /** A strip that faces the camera and follows a list of points: ball trail and planned path. */

@@ -505,6 +505,11 @@ SIZE = {
     'head': (2600, 260), 'arms': (1500, 260), 'legs': (520, 120), 'eyes': (90, 0), 'shirt': (2300, 260), 'shorts': (620, 90), 'under': (260, 0), 'skirt': (1100, 120),
     'shoes': (1100, 90), 'socks': (240, 40), 'hair-crop': (1900, 120), 'hair-short': (1900, 120), 'hair-ponytail': (2100, 160), 'hair-bun': (2100, 160), 'hair-curls': (2100, 140),
 }
+"""Triangles of whoever watches from the side."""
+CROWD = {
+    'head': 200, 'arms': 90, 'hands': 60, 'legs': 80, 'eyes': 16, 'shirt': 180, 'under': 60, 'shoes': 44, 'socks': 40,
+    'hair-crop': 90, 'hair-short': 90, 'hair-ponytail': 90, 'hair-bun': 90, 'hair-curls': 90,
+}
 
 
 def shade(parts, wear):
@@ -563,22 +568,29 @@ def main(assets):
         dressed = shade(parts, ['head', 'arms', 'legs', 'shirt', 'shorts', 'shoes', 'socks', 'eyes'])
         # What is dark under an arm that hangs down comes into the light when it goes up.
         light = {k: (shade(parts, ['head', k]) if p.stuff == 'hair' else dressed)(p) for k, p in parts.items()}
-        rows, idx, small, ranges, n = [], [], [], {}, 0
+        rows, idx, small, watch, ranges, n = [], [], [], [], {}, 0
         for part_name, part in parts.items():
             many, few = SIZE[part_name]
+            crowd = CROWD.get(part_name, 0)
             part.light = 0.5 + 0.5 * light[part_name] if part.stuff == 'shirt' else light[part_name]
             t = part.simplify(many, edges=part.stuff in ('shirt', 'shorts', 'sock')) if len(part.tri) > many else part.tri
             used, back = np.unique(t, return_inverse=True)
-            tiny = np.zeros((0, 3), int)
-            if few:
-                s = Part(part_name, part.stuff, part.pos[:, used], part.uv[used], part.w[used], back.reshape(-1, 3)).simplify(few, 1.0, part.stuff == 'hair')
-                tiny = s + n
+            whole = Part(part_name, part.stuff, part.pos[:, used], part.uv[used], part.w[used], back.reshape(-1, 3))
+            less = lambda to: whole.simplify(to, 1.0, part.stuff == 'hair') + n if to else np.zeros((0, 3), int)
+            tiny, least = less(few), less(crowd)
+            if part_name == 'arms':
+                # A sleeve ends at the wrist, so nothing goes from the arm to the hand.
+                hand = whole.w[:, [BONES.index('handL'), BONES.index('handR')]].sum(1)[whole.tri].min(1) > 0.5
+                cut = lambda t, to: Part(part_name, part.stuff, whole.pos, whole.uv, whole.w, t).simplify(to, 1.0, edges=True)
+                least = np.concatenate([cut(whole.tri[~hand], crowd), cut(whole.tri[hand], CROWD['hands'])]) + n
             rows.append({k: getattr(part, k)[:, used] if k == 'pos' else getattr(part, k)[used] for k in ('pos', 'uv', 'bump', 'w', 'band', 'light')})
-            ranges[part_name] = {'stuff': STUFF.index(part.stuff), 'at': n, 'n': len(used), 'tri': [sum(map(len, idx)) * 3, len(t) * 3], 'few': [sum(map(len, small)) * 3, len(tiny) * 3]}
+            ranges[part_name] = {'stuff': STUFF.index(part.stuff), 'at': n, 'n': len(used), 'tri': [sum(map(len, idx)) * 3, len(t) * 3], 'few': [sum(map(len, small)) * 3, len(tiny) * 3],
+                                 'crowd': [sum(map(len, watch)) * 3, len(least) * 3]}
             idx.append(back.reshape(-1, 3) + n)
             small.append(tiny)
+            watch.append(least)
             n += len(used)
-            print(name, part_name, len(t), len(tiny), len(used))
+            print(name, part_name, len(t), len(tiny), len(least), len(used))
         cat = lambda k, axis=0: np.concatenate([r[k] for r in rows], axis)
         pos = cat('pos', 1)
         w = cat('w')
@@ -614,6 +626,7 @@ def main(assets):
         body['weld'] = put(weld, '<u2')
         body['tri'] = put(np.concatenate(idx), '<u2')
         body['few'] = put(np.concatenate(small), '<u2')
+        body['crowd'] = put(np.concatenate(watch), '<u2')
         head['bodies'][name] = body
         print(name, n, 'corners', at, 'bytes')
     text = json.dumps(head, separators=(',', ':')).encode()

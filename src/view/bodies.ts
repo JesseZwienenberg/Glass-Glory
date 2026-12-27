@@ -15,8 +15,8 @@ export interface Part {
   stuff: number;
   /** Its corners. */
   at: number; n: number;
-  /** Its triangles in `tri`, and the few of them for mirrors and shadows in `few`: where they start and how many corners. */
-  tri: [number, number]; few: [number, number];
+  /** Its triangles in `tri`, the few of them for mirrors and shadows in `few`, and the fewest for whoever watches in `crowd`: where they start and how many corners. */
+  tri: [number, number]; few: [number, number]; crowd: [number, number];
 }
 export interface Baked {
   n: number;
@@ -32,15 +32,15 @@ export interface Baked {
   light: Uint8Array;
   /** Corners in the same place have the same number. */
   weld: Uint16Array;
-  tri: Uint16Array; few: Uint16Array;
+  tri: Uint16Array; few: Uint16Array; crowd: Uint16Array;
 }
 export interface Bodies { bones: string[]; man: Baked; woman: Baked }
 
 export const STUFF = { skin: 0, sock: 1, shirt: 2, shorts: 3, shoe: 4, eye: 5, hair: 6 } as const;
 
-type Raw = Omit<Baked, 'shapes' | 'pos' | 'size' | 'uv' | 'bump' | 'bone' | 'weight' | 'band' | 'light' | 'weld' | 'tri' | 'few'> & {
+type Raw = Omit<Baked, 'shapes' | 'pos' | 'size' | 'uv' | 'bump' | 'bone' | 'weight' | 'band' | 'light' | 'weld' | 'tri' | 'few' | 'crowd'> & {
   shapes: { name: string; from: number; n: number; at: number; size: number }[];
-  pos: [number, number]; uv: number; bump: number; bone: number; weight: number; band: number; light: number; weld: number; tri: number; few: number;
+  pos: [number, number]; uv: number; bump: number; bone: number; weight: number; band: number; light: number; weld: number; tri: number; few: number; crowd: number;
 };
 
 function read(file: ArrayBuffer): Bodies {
@@ -49,7 +49,7 @@ function read(file: ArrayBuffer): Bodies {
   const start = 4 + long;
   const baked = (r: Raw): Baked => {
     const parts = Object.values(r.parts);
-    const count = (k: 'tri' | 'few'): number => Math.max(...parts.map((p) => p[k][0] + p[k][1]));
+    const count = (k: 'tri' | 'few' | 'crowd'): number => Math.max(...parts.map((p) => p[k][0] + p[k][1]));
     return {
       n: r.n, parts: r.parts, joints: r.joints,
       shapes: r.shapes.map((s) => ({ ...s, at: new Int8Array(file, start + s.at, 3 * s.n) })),
@@ -58,7 +58,7 @@ function read(file: ArrayBuffer): Bodies {
       bone: new Uint8Array(file, start + r.bone, 4 * r.n), weight: new Uint8Array(file, start + r.weight, 4 * r.n),
       band: new Uint8Array(file, start + r.band, r.n), light: new Uint8Array(file, start + r.light, r.n),
       weld: new Uint16Array(file, start + r.weld, r.n),
-      tri: new Uint16Array(file, start + r.tri, count('tri')), few: new Uint16Array(file, start + r.few, count('few')),
+      tri: new Uint16Array(file, start + r.tri, count('tri')), few: new Uint16Array(file, start + r.few, count('few')), crowd: new Uint16Array(file, start + r.crowd, count('crowd')),
     };
   };
   return { bones: head.bones, man: baked(head.bodies.man), woman: baked(head.bodies.woman) };

@@ -36,6 +36,9 @@ export interface Look {
   stoop: number; stance: number;
 }
 
+/** What of it says how somebody's body is made. */
+export type Build = Pick<Look, 'height' | 'girth' | 'shoulders' | 'belly' | 'hair' | 'hairColor' | 'skin' | 'woman' | 'beard' | 'skirt' | 'stance'>;
+
 /** Where the joints are when somebody stands with the arms a little out, in metres. Left ones end in L, right ones in R. */
 export type Joints = Record<string, THREE.Vector3>;
 
@@ -77,7 +80,7 @@ export const real = (hex: string, less: number): THREE.Color => {
 };
 
 /** How much of every shape goes into somebody. Their face comes from the rest of their look, so it is always the same. */
-function mixOf(l: Look, left: boolean): Record<string, number> {
+function mixOf(l: Build, grip: 'gripL' | 'gripR' | null): Record<string, number> {
   const { h, s } = new THREE.Color(l.hairColor).getHSL({ h: 0, s: 0, l: 0 }, THREE.SRGBColorSpace);
   const grey = s < 0.06 || (h === 0 && s === 0);
   const tone = new THREE.Color(l.skin).getHSL({ h: 0, s: 0, l: 0 }, THREE.SRGBColorSpace).l;
@@ -98,7 +101,7 @@ function mixOf(l: Look, left: boolean): Record<string, number> {
     long: chance(2) * 1.3 - 0.5,
     nose: woman ? chance(3) * 0.6 - 0.4 : chance(3) * 1.2 - 0.4,
     soft: woman ? 0.3 + 0.5 * chance(2) : chance(1) < 0.4 ? chance(2) * 0.9 : -0.2,
-    [left ? 'gripL' : 'gripR']: 1,
+    ...(grip && { [grip]: 1 }),
   };
 }
 
@@ -111,6 +114,8 @@ class Builder {
   si: number[] = [];
   sw: number[] = [];
   idx: number[] = [];
+  /** The same with few triangles, for mirrors and shadows: every other corner of only a few rows. */
+  few: number[] = [];
 
   vert(x: number, y: number, z: number, c: THREE.Color, bone: number, rough: number): number {
     this.pos.push(x, y, z);
@@ -121,15 +126,20 @@ class Builder {
     return this.pos.length / 3 - 1;
   }
 
-  /** Joins rows with as many corners each. */
-  skin(rows: readonly number[][], closed = true): void {
-    for (let k = 0; k + 1 < rows.length; k++) {
-      const [a, b] = [rows[k]!, rows[k + 1]!];
-      for (let i = 0; i < a.length - (closed ? 0 : 1); i++) {
-        const j = (i + 1) % a.length;
-        this.idx.push(a[i]!, a[j]!, b[i]!, a[j]!, b[j]!, b[i]!);
+  /** Joins rows with as many corners each, on the body with few triangles too. */
+  skin(rows: readonly number[][], closed = true, few = true): void {
+    const join = (to: number[], from: readonly number[][], step: number): void => {
+      for (let k = 0; k + 1 < from.length; k++) {
+        const [a, b] = [from[k]!, from[k + 1]!];
+        for (let i = 0; i < a.length - (closed ? 0 : 1); i += step) {
+          const j = (i + step) % a.length;
+          to.push(a[i]!, a[j]!, b[i]!, a[j]!, b[j]!, b[i]!);
+        }
       }
-    }
+    };
+    join(this.idx, rows, 1);
+    const half = rows.length >> 1;
+    if (few) join(this.few, rows.length < 4 ? rows : [rows[0]!, rows[half]!, rows.at(-1)!], 2);
   }
 
   /** Padel racket in its own space: grip at the origin, head along +y, face along z. */
@@ -157,11 +167,14 @@ class Builder {
       const inner = headOutline(kind, n, 0.45).map(([x, y]) => this.vert(x * k, y * k, sign * half, tone(y), w, 0.4));
       const mid = this.vert(0, HEAD_MIDDLE * k, sign * half, tone(HEAD_MIDDLE), w, 0.4);
       this.skin(sign > 0 ? [edge, lip] : [lip, edge]);
-      this.skin(sign > 0 ? [flat, inner] : [inner, flat]);
+      this.skin(sign > 0 ? [flat, inner] : [inner, flat], true, false);
       for (let i = 0; i < n; i++) {
         const j = (i + 1) % n;
         if (sign > 0) this.idx.push(inner[i]!, inner[j]!, mid);
         else this.idx.push(inner[j]!, inner[i]!, mid);
+        if (i % 2) continue;
+        const next = (i + 2) % n;
+        this.few.push(flat[sign > 0 ? i : next]!, flat[sign > 0 ? next : i]!, mid);
       }
       for (let hy = -4; hy <= 4; hy++) {
         for (let hx = -3; hx <= 3; hx++) {
@@ -295,15 +308,25 @@ function wears(l: Look): string[] {
 
 const ROUGH: Record<number, number> = { [STUFF.skin]: 0.56, [STUFF.sock]: 0.95, [STUFF.shirt]: 0.86, [STUFF.shorts]: 0.8, [STUFF.shoe]: 0.6, [STUFF.eye]: 0.16, [STUFF.hair]: 0.78 };
 /** The pictures of skin and hair are darker than what they show: see SKIN_IS and HAIR_IS in tools/bodies/pictures.py. */
-const GAIN: Record<number, number> = { [STUFF.skin]: 1 / 0.5, [STUFF.hair]: 0.85 / 0.3 };
+export const SKIN = 0.5;
+const GAIN: Record<number, number> = { [STUFF.skin]: 1 / SKIN, [STUFF.hair]: 0.85 / 0.3 };
 
 /** Metres on the shirt from the middle to the edge of what is printed on it. */
 const PRINT = 0.19;
 
-export function buildFigure(look: Look, left = false): Figure {
+/** Somebody's body in the build that they have, before it is bent. */
+export interface Grown {
+  from: Baked;
+  rest: Joints;
+  /** Where these corners of the body are, three numbers each. */
+  corners(src: ArrayLike<number>): Float32Array;
+}
+
+/** `grip` is the hand that is closed around a racket. */
+export function grow(look: Build, grip: 'gripL' | 'gripR' | null = null): Grown {
   const all = bodies();
   const from: Baked = isWoman(look) ? all.woman : all.man;
-  const mix = mixOf(look, left);
+  const mix = mixOf(look, grip);
   const joint = (name: string): THREE.Vector3 => {
     const v = from.joints[name]!;
     const p = V(...v[0]!);
@@ -314,6 +337,28 @@ export function buildFigure(look: Look, left = false): Figure {
   const k = (look.height * 0.955) / joint('crown').y;
   const rest: Joints = {};
   for (const name of Object.keys(from.joints)) rest[name] = joint(name).multiplyScalar(k);
+  return {
+    from, rest,
+    corners(src) {
+      const p3 = new Float32Array(3 * src.length);
+      for (let i = 0; i < src.length; i++) for (let c = 0; c < 3; c++) p3[3 * i + c] = (from.pos[3 * src[i]! + c]! * from.size * k) / 32767;
+      for (const s of from.shapes) {
+        const w = mix[s.name];
+        if (!w) continue;
+        const m = (w * s.size * k) / 127;
+        for (let i = 0; i < src.length; i++) {
+          const j = src[i]! - s.from;
+          if (j < 0 || j >= s.n) continue;
+          for (let c = 0; c < 3; c++) p3[3 * i + c] = p3[3 * i + c]! + s.at[3 * j + c]! * m;
+        }
+      }
+      return p3;
+    },
+  };
+}
+
+export function buildFigure(look: Look, left = false): Figure {
+  const { from, rest, corners } = grow(look, left ? 'gripL' : 'gripR');
 
   // The corners of what they wear, one part after the other.
   const names = wears(look);
@@ -326,18 +371,7 @@ export function buildFigure(look: Look, left = false): Figure {
     at.set(name, n);
     for (let i = 0; i < part.n; i++) src[n++] = part.at + i;
   }
-  const p3 = new Float32Array(3 * total);
-  for (let i = 0; i < total; i++) for (let c = 0; c < 3; c++) p3[3 * i + c] = (from.pos[3 * src[i]! + c]! * from.size * k) / 32767;
-  for (const s of from.shapes) {
-    const w = mix[s.name];
-    if (!w) continue;
-    const m = (w * s.size * k) / 127;
-    for (let i = 0; i < total; i++) {
-      const j = src[i]! - s.from;
-      if (j < 0 || j >= s.n) continue;
-      for (let c = 0; c < 3; c++) p3[3 * i + c] = p3[3 * i + c]! + s.at[3 * j + c]! * m;
-    }
-  }
+  const p3 = corners(src);
   const range = (name: string): [number, number] => [at.get(name)!, at.get(name)! + from.parts[name]!.n];
   const points = (name: string): THREE.Vector3[] => { const [a, b] = range(name); return Array.from({ length: b - a }, (_, i) => V(p3[3 * (a + i)], p3[3 * (a + i) + 1], p3[3 * (a + i) + 2])); };
 
@@ -442,7 +476,8 @@ export function buildFigure(look: Look, left = false): Figure {
     for (let i = 0; i < part.few[1]; i++) small.push(from.few[part.few[0] + i]! + shift);
   };
   for (const name of names) if (name !== hair) take(name);
-  for (const i of extra.idx) { index.push(total + i); small.push(total + i); }
+  for (const i of extra.idx) index.push(total + i);
+  for (const i of extra.few) small.push(total + i);
   const solid = index.length;
   if (hair) take(hair);
 
@@ -492,10 +527,10 @@ export function buildFigure(look: Look, left = false): Figure {
 /** How much larger than a real one the racket is, so that it shows from the other side of the court. */
 const RACKET = 1.1;
 /** A white spot on the picture with the skin, and one without folds on the picture with the folds: see tools/bodies/pictures.py. */
-const WHITE = [1698 / 2048, 1470 / 1536];
+export const WHITE = [1698 / 2048, 1470 / 1536];
 const PLAIN = [0.47, 0.985];
 
-function normals(pos: Float32Array, index: readonly number[], weld: Uint32Array): Float32Array {
+export function normals(pos: Float32Array, index: readonly number[], weld: Uint32Array): Float32Array {
   const sum = new Map<number, THREE.Vector3>();
   const [a, b, c] = [V(), V(), V()];
   for (let t = 0; t < index.length; t += 3) {
@@ -544,7 +579,7 @@ export function inside(shoulder: THREE.Vector3, elbow: THREE.Vector3, wrist: THR
 }
 
 /** Where every bone is in the body as it was made. The same rules put them in place on court. */
-function restFrames(r: Joints, left: boolean): THREE.Matrix4[] {
+export function restFrames(r: Joints, left: boolean): THREE.Matrix4[] {
   const m = Array.from({ length: BONES }, () => new THREE.Matrix4());
   m[B.pelvis]!.setPosition(r.pelvis!);
   m[B.spine]!.setPosition(r.spine!);

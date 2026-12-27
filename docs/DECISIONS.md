@@ -330,3 +330,8 @@ One line each: what was chosen, and why.
 - **The technique comes from what coaches and studies of movement write, not from memory**: side-on, elbow at shoulder height, free hand at the ball and the same start for every overhead; a flat smash just in front of the racket shoulder; a kick smash above and behind the head with a bent back; a rulo over the other shoulder.
 - **The other strokes got it too**: a professional overhead between beginner's volleys would look odd.
 - **The rating decides, and not the quality of that one stroke**: a smash that looks worse than the bandeja of the same player would look like a mistake of the picture.
+- **After the players came the light and the people who watch** (27 December, our own second step towards Jesse's "almost like watching padel on TV"): next to real players the dolls on the stand and the hard black shadows were what looked least like television.
+- **Shadows on a small picture of the floor, and not the shadow maps of three.js**: four lamps would need four of those, for every material in the hall. Here only the floor asks, which is where people look for a shadow. Nobody has a shadow on somebody else, and there are none on the glass.
+- **Whoever watches is bent once and then only turns the head, claps or gets up**: 67 people with bones of their own would cost more than the match.
+- **They clap, and don't jump or wave flags**: this is a club, and Jesse wants the players calm after a point too.
+- **Finer turf and net, and less glow and dark corners**: a real net has holes of about four centimetres, and a television picture is sharp up to its edges. The colours of the courts are as they were, after Jesse's photos.

@@ -1210,6 +1210,7 @@ export class Director {
 
   draw(): void {
     this.renderer.info.reset();
+    this.hall.light();
     this.post.render(this.renderer, this.scene, this.camera, 0);
   }
 
