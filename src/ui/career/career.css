@@ -189,6 +189,9 @@ input::placeholder { color: var(--soft); opacity: 1; }
 .parts button { min-height: 58px; padding: 4px 6px; line-height: 1.05; text-align: center; }
 .parts small { display: block; color: var(--soft); }
 .parts strong { font-size: 19px; }
+.maker .outfit { display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 58px; padding: 3px 8px; line-height: 1.05; text-align: left; }
+.maker .outfit small { display: block; color: var(--soft); }
+.maker .outfit strong { font-size: 19px; }
 .two { display: grid; gap: 4px; grid-template-columns: 1fr 1fr; }
 .maker .row { min-height: 84px; }
 .rename { display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 6px; }

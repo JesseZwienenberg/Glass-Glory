@@ -1,5 +1,5 @@
 /** Where in the app we are, and the match that is being played. */
-import { callNames } from '../career/people.ts';
+import { callNames, firstName } from '../career/people.ts';
 import { trialMatch } from '../career/trial.ts';
 import { batch, signal } from '@preact/signals';
 import { attributesFor, makePlayer, plainPlayer } from '../sim/players.ts';
@@ -7,15 +7,17 @@ import { hashText } from '../sim/rng.ts';
 import type { MatchSetup } from '../sim/match.ts';
 import type { SimPair, SimPlayer, Style, Tactic } from '../sim/types.ts';
 import { PARTNER, RIVALS, TRIAL_PAIR, YOU, bodyOf, dress, type Body, type Person, type Rivals } from '../data/cast.ts';
+import { THEIRS, THEIRS_DARK, outfitOf, type OutfitId } from '../data/outfits.ts';
 import { kindOf, modelOf } from '../data/rackets.ts';
 import { setRackets } from '../audio/sound.ts';
 import { mySteps, type Judgement } from '../match/review.ts';
 import { Session, newSave, unpackChoice, type SessionSave } from '../match/session.ts';
 import { Director } from '../view/director.ts';
+import type { Look } from '../view/figure.ts';
 import { Play } from './play.ts';
 import { remember } from './book.ts';
 import { lab } from './lab.ts';
-import { forgetLessons, schooled } from './settings.ts';
+import { forgetLessons, schooled, settings } from './settings.ts';
 import type { Topic } from '../content/help.ts';
 import { workOut } from './odds.ts';
 import { renew, type Broken } from '../save/file.ts';
@@ -32,6 +34,8 @@ export interface MatchFile {
   title: string;
   /** Changes to how I look. */
   look?: Partial<Body>;
+  /** What our whole pair wears. Without it I wear what I chose. */
+  kit?: OutfitId | undefined;
   save: SessionSave;
   judgements: Judgement[];
   /** Somebody new plays it: the screen starts almost empty and explains itself, see `src/match/lessons.ts`. */
@@ -113,17 +117,42 @@ function setupOf(rivals: Rivals, style: Style, tactic: Tactic, seed: number): Ma
   return { seed, pairs: [ours, theirs], serveOrder: seed % 2 ? [2, 0, 3, 1] : [0, 2, 1, 3] };
 }
 
+/** Me, in what I chose or in the kit of my team. My name is on the shirt, if I have one. */
+export const dressMe = (name: string, body: Partial<Body>, kit?: OutfitId | null, own = name): Look => ({
+  ...dress(name, { ...YOU, ...body }, true, outfitOf(kit ?? settings.value.outfit)), wearer: own === 'You' ? '' : firstName(own),
+});
+
+/** Puts the people on court that are there now once more, for when I put on something else. */
+let again: () => void = () => {};
+export const recast = (): void => again();
+
+/** Only me, for a page where I stand alone. */
+export function castMe(name: string, body: Partial<Body>, leftHanded: boolean, kit?: OutfitId | null): void {
+  again = () => {
+    const me = dressMe(name, body, kit);
+    theDirector().cast([me, me, me, me], [leftHanded, leftHanded, leftHanded, leftHanded]);
+  };
+  again();
+}
+
 /** Puts the right people on court. */
-export function castFor(s: MatchSetup, me: number, look: Partial<Body> = {}): void {
+export function castFor(s: MatchSetup, me: number, look: Partial<Body> = {}, kit?: OutfitId | null): void {
+  again = () => enter(s, me, look, kit);
+  again();
+  theDirector().evening(s.conditions);
+}
+
+function enter(s: MatchSetup, me: number, look: Partial<Body>, kit?: OutfitId | null): void {
   const people = seats(s);
+  const theirs = me >= 0 && outfitOf(kit ?? settings.value.outfit).light ? THEIRS_DARK : THEIRS;
   const names = namesOf(s, me);
   const looks = people.map((p, i) => {
     const model = p.racket && modelOf(p.racket.id);
     const racket = { shape: kindOf(p), ...(model ? { frame: model.frame } : {}) };
-    return dress(names[i]!, i === me ? { ...YOU, ...racket, ...(model ? { racketFace: model.face } : {}), ...look } : { ...bodyOf(p.id), ...racket }, i < 2);
+    if (i === me) return dressMe(names[i]!, { ...racket, ...(model ? { racketFace: model.face } : {}), ...look }, kit, p.name);
+    return dress(names[i]!, { ...bodyOf(p.id), ...racket }, i < 2, i < 2 ? outfitOf(kit ?? 'club') : theirs);
   });
   theDirector().cast(looks, people.map((p) => p.leftHanded));
-  theDirector().evening(s.conditions);
   setRackets(looks.map((x) => x.shape!));
 }
 
@@ -232,7 +261,7 @@ export function begin(f: MatchFile, owner: Host | null = null): void {
   file.value = f;
   judgements.value = f.judgements;
   theDirector().covered = false;
-  castFor(f.save.setup, f.save.me, f.look);
+  castFor(f.save.setup, f.save.me, f.look, f.kit);
   // Whatever was played but not yet studied when the app was closed.
   f.save.keys.forEach((_, key) => study(f, key));
   if (f.save.state.score.winner !== null) openReview();

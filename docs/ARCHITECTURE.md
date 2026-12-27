@@ -52,6 +52,15 @@ Saved in IndexedDB by `src/app/store.ts` as `{ version, at, data }` under a key 
 
 **The game can be open twice**, for example installed and in a tab. Every write looks first, in the same step, whether the entry is still the one this window last read or wrote. If not, `put` writes nothing and answers `elsewhere`: open it again and tell the player. `get` and `openCareer` make an entry yours, `getEntry` and `viewSlots` do not. `putEntry` writes over anything, so only after the player said so. When the game comes back into view, `lookAgain` in `state.ts` checks before the next decision; `lookAtCareer` in `career.ts` does the same for a career, and goes to the front page.
 
+## Outfits
+
+`src/data/outfits.ts` has everything I can wear: colours, and what is printed on the front and the back. It is only looks. A new outfit is one entry in `OUTFITS`; an id is kept in the settings, so never change or reuse one.
+
+- **What I wear** is `settings.outfit`, one choice for the whole game: in the settings (also during a match), on the match sheet, when making a new player and on the page about me. `recast` in `src/app/state.ts` puts it on at once.
+- **The kit of a team** is worn by the whole team in league matches, whatever I chose: `kitAt` says which hall has one, `teamKit` in `src/app/career.ts` whether that hall is our home, and `MatchFile.kit` brings it to court. Now only the Padelcasa team has one. Tournaments and friendlies are in my own outfit, next to a partner in the club shirt.
+- **The others wear white**, and dark blue when I am in white (`light`).
+- **A print** is a list of paths and lines of text in a square of 100 by 100, drawn the same way on the shirt (`src/view/print.ts`) and on the buttons (`src/ui/Outfits.tsx`). `buildFigure` gives the front and back of the shirt once more as `printed`, corner by corner on the shirt itself, so it moves along. `NAME` in a text is the first name of my own player. Never put the name of a real player on a shirt.
+
 ## The career on screen
 
 `src/app/career.ts` leads a career: it holds the open one, and has one function for every button. The screens in `src/ui/career` only read the career and call those functions.

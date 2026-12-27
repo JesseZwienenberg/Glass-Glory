@@ -4,6 +4,7 @@ import { Reflector } from 'three/addons/objects/Reflector.js';
 import { glassRects, lines, meshRects, netPosts, netSheet, netTape, onWall, panes, steel, wireTexture, type Wall } from './court.ts';
 import type { CourtId } from '../data/courts.ts';
 import { figureMesh, type Figure } from './figure.ts';
+import { printTexture } from './print.ts';
 import { CALM_GLSL, flatten, glowTexture, shadowMaterial, shared, world } from './fx.ts';
 import type { Grade } from './post.ts';
 import { buildWeather, type Evening, type Weather } from './weather.ts';
@@ -214,7 +215,8 @@ export function buildHall(scene: THREE.Scene, renderer: THREE.WebGLRenderer): Ha
 
   const weather = buildWeather(scene);
   // Players: matte clothes, faceted, with a soft shadow for every lamp.
-  const skinMat = world(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.72, metalness: 0, envMapIntensity: 0.9 }), { still: true });
+  const cloth = { roughness: 0.72, metalness: 0, envMapIntensity: 0.9 };
+  const skinMat = world(new THREE.MeshStandardMaterial({ vertexColors: true, ...cloth }), { still: true });
   const shadows = Array.from({ length: SHADOWS }, (_, i) => ({ m: new THREE.Matrix4(), mat: shadowMaterial('#000000', 0, i + 1) }));
   const cast = new Set<{ mesh: THREE.Mesh; m: THREE.Matrix4 }>();
   const blob = glowTexture([[0, 'rgba(0,4,24,.75)'], [0.5, 'rgba(0,4,24,.32)'], [1, 'rgba(0,4,24,0)']]);
@@ -306,6 +308,9 @@ export function buildHall(scene: THREE.Scene, renderer: THREE.WebGLRenderer): Ha
     weather,
     player(f) {
       const parts: THREE.Mesh[] = [figureMesh(f, skinMat)];
+      // The print lies exactly on the shirt.
+      const print = f.printed && world(new THREE.MeshStandardMaterial({ map: printTexture(f.look), ...cloth, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }), { still: true });
+      if (print) parts.push(figureMesh(f, print, f.printed!));
       const mine: { mesh: THREE.Mesh; m: THREE.Matrix4 }[] = [];
       for (const s of shadows) {
         const mesh = figureMesh(f, s.mat);
@@ -333,6 +338,9 @@ export function buildHall(scene: THREE.Scene, renderer: THREE.WebGLRenderer): Ha
         mesh.geometry.dispose();
         mesh.material.dispose();
         f.geometry.dispose();
+        f.printed?.dispose();
+        print?.map!.dispose();
+        print?.dispose();
         f.skeleton.dispose();
       };
       return { group, leave };

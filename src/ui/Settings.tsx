@@ -3,7 +3,7 @@ import { useState } from 'preact/hooks';
 import { COURTS, courtOf } from '../data/courts.ts';
 import { TEMPOS, change, isCalm, settings, type Controls, type Tempo } from '../app/settings.ts';
 import type { Play } from '../app/play.ts';
-import { giveUp, helpOpen, play, playTrial, saved, screen, settingsOpen, stuck, theDirector } from '../app/state.ts';
+import { file, giveUp, helpOpen, play, playTrial, saved, screen, settingsOpen, stuck, theDirector } from '../app/state.ts';
 import { unsaved } from '../app/store.ts';
 import { offlineReady } from '../app/update.ts';
 import { leaveMatch } from './Match.tsx';
@@ -11,6 +11,7 @@ import { LAYER } from '../app/back.ts';
 import { useBack } from './back.ts';
 import { Saves } from './Saves.tsx';
 import { Close } from './icons.tsx';
+import { Outfits } from './Outfits.tsx';
 
 function Switch({ on, set, children }: { on: boolean; set: (v: boolean) => void; children: ComponentChildren }) {
   return (
@@ -79,6 +80,11 @@ export function Settings() {
             ))}
           </div>
           <p class="note">{courtOf(s.court).line}.{courtOf(s.court).roof === 'always' && ' Career matches in the open air are at TCH.'}</p>
+        </div>
+        <div class="choice">
+          <span>Your outfit</span>
+          <Outfits />
+          {screen.value === 'match' && file.value?.kit && <p class="note">In this match you wear the kit of your team.</p>}
         </div>
         <Switch on={s.sound} set={(sound) => change({ sound })}>Sound</Switch>
         <Switch on={s.crowd} set={(crowd) => change({ crowd })}>Crowd</Switch>

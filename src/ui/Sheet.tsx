@@ -8,6 +8,7 @@ import { RIVALS } from '../data/cast.ts';
 import { letGo, odds } from '../app/odds.ts';
 import { askOdds, goHome, newMatch, pick, rivalsOf, showRivals } from '../app/state.ts';
 import { Back, Next } from './icons.tsx';
+import { NextOutfit } from './Outfits.tsx';
 
 const MY_STYLES: Style[] = ['counterpuncher', 'wall', 'netHunter', 'lobber', 'bomber', 'magician', 'exTennis', 'allRounder'];
 const MY_TACTICS: Tactic[] = ['balanced', 'netEarly', 'lobFirst', 'playMiddle', 'slowDown', 'protectPartner'];
@@ -52,6 +53,7 @@ export function Sheet() {
   return (
     <div class="sheet">
       <div class="top"><button type="button" class="tool" aria-label="Front page" onClick={goHome}><Back /></button>
+        <NextOutfit class="where" />
         <button type="button" class="where" onClick={() => change({ court: step(COURTS, court, 1).id })}><span><small>Court</small>{court.name}</span><Next /></button>
       </div>
       <div class="rows">

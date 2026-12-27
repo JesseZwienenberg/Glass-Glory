@@ -1,14 +1,16 @@
 /** The team, the league and you: what there is to look at between two weeks. */
 import { useState } from 'preact/hooks';
-import { leaveCareer, lookBack, tab } from '../../app/career.ts';
+import { leaveCareer, lookBack, tab, teamKit } from '../../app/career.ts';
 import { clubOf, meIn, mySquad, strongest } from '../../career/clubs.ts';
 import { DIVISIONS, SPIRIT_SPECS } from '../../career/content/league.ts';
 import { divisionName, tableOf } from '../../career/league.ts';
 import { ME, type Career } from '../../career/types.ts';
+import { outfitOf } from '../../data/outfits.ts';
 import { STYLE_TEXT } from '../../data/shots.ts';
 import { rivalCards } from '../../story/rivals.ts';
 import { chemistryOf } from '../../team/squad.ts';
 import { Next } from '../icons.tsx';
+import { Outfits } from '../Outfits.tsx';
 import { ClubSlip, Marks, MemberSlip, RivalSlip, coachLine, recordWith } from './people.tsx';
 import { Hint, Meter, Page, SideMark, Skills, Top } from './parts.tsx';
 import { MyRacket } from './Rackets.tsx';
@@ -145,6 +147,7 @@ export function Me({ c }: { c: Career }) {
   const won = c.matches.filter((m) => m.won).length;
   const recent = [...c.matches].reverse().slice(0, all ? 60 : 5);
   const last = c.seasons.at(-1);
+  const kit = teamKit(c);
   return (
     <Page top={<Top title={player.name} sub={`${STYLE_TEXT[player.style].name}, ${player.side} side`} back={leaveCareer} label="Front page" help="me" />} base={<TabBar />}>
       <div class="figures3">
@@ -157,6 +160,9 @@ export function Me({ c }: { c: Career }) {
       <MySigns c={c} />
       <h2>Your racket</h2>
       <MyRacket c={c} />
+      <h2>Your outfit</h2>
+      <Outfits />
+      {kit && <p class="note">In the league your whole team wears the {outfitOf(kit).name} kit. Everywhere else you wear what you choose here.</p>}
       <h2>What you can do</h2>
       {last && <p class="soft">The yellow part is new since {SEASON_WORDS[last.season]}.</p>}
       <Skills now={player.attributes} before={last?.attributes} />

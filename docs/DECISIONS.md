@@ -304,3 +304,7 @@ One line each: what was chosen, and why.
 - **Weak and strong players differ less in how well they choose**: their arms and legs now differ more, and one level had to stay worth about what it was.
 - **The first hours of the new levels have rules of their own** (`Rules.Craft`): the game was online, so there may be a match saved with them.
 - **"What they are like" is told before the green floor in the first match**: rallies are shorter, so there are fewer moments to tell something, and both have to fit in one evening.
+- **An outfit is one setting for the whole game, not one per career**: a friendly has no career to keep it in, and the court works the same way.
+- **In the league everybody in the team wears its kit, me too**: Jesse named the black shirt as the kit of the team that plays in the grey hall, and a team in one kit is what a kit is for. Elsewhere I wear what I chose.
+- **The kit goes with the hall we call home, not with where a match is**: a team also wears it away. A team that plays at home in the open air is at TCH, so it stays in the club shirt.
+- **The prints are our own and not the logos on the shirts in the photos**: the game is on a public site. Whether the real ones may be on them is Jesse's choice; it is only a change of `print` in `src/data/outfits.ts`.
