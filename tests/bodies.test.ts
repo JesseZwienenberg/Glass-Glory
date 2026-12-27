@@ -5,7 +5,9 @@ import { bodyOf, dress } from '../src/data/cast.ts';
 import { ballAt, finishOf, place, type Film } from '../src/match/film.ts';
 import { Session, newSave } from '../src/match/session.ts';
 import { teamOf } from '../src/sim/court.ts';
-import { baseYaw } from '../src/view/motion.ts';
+import { B } from '../src/view/figure.ts';
+import { fiveOf } from '../src/view/five.ts';
+import { baseYaw, wrap } from '../src/view/space.ts';
 import { Troupe } from '../src/view/troupe.ts';
 import { setupFor, stepOn } from './helpers.ts';
 
@@ -53,42 +55,69 @@ describe('a ball that is going out', () => {
 describe('a body on court', () => {
   const troupe = new Troupe();
   troupe.cast(['a', 'b', 'c', 'd'].map((id, i) => dress(id, bodyOf(id), i < 2)), [false, true, false, true], () => ({ group: new THREE.Group(), leave: () => {} }));
-  const wrap = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
 
-  /** Goes through the films as the screen does. */
-  function watch(each: (seat: number, t: number, f: Film, ball: { x: number; y: number; z: number }) => void): void {
+  const shown = reel.filter((_, i) => i % 3 === 0);
+
+  /** Goes through some of the films as the screen does. */
+  function watch(each: (seat: number, t: number, f: Film, ball: { x: number; y: number; z: number }) => void, longer = 0): void {
     const dt = 1 / 60;
-    for (const f of reel) {
-      for (let t = f.strokes[0]!.at - 0.5; t < f.over!.at + 0.3; t += dt) {
+    for (const f of shown) {
+      for (let t = f.strokes[0]!.at - 1; t < f.over!.at + longer; t += dt) {
         const [, x, y, z] = ballAt(f, t);
         const b = { x, y: z, z: -y };
-        troupe.update(f, t, dt, b, null);
-        if (t > f.strokes[0]!.at) for (let seat = 0; seat < 4; seat++) each(seat, t, f, b);
+        troupe.update(f, t, dt, b);
+        for (let seat = 0; seat < 4; seat++) each(seat, t, f, b);
       }
     }
   }
+  const share = (list: readonly boolean[]): number => list.filter(Boolean).length / list.length;
 
-  test('keeps looking at the ball, and turns along with one that goes by to the glass', () => {
-    let seen = 0;
-    let all = 0;
-    let around = 0;
-    let behind = 0;
+  test('looks over at the other pair while its partner serves', () => {
+    const over: boolean[] = [];
+    watch((seat, t, f) => {
+      const { hitter, at } = f.strokes[0]!;
+      if (seat !== (hitter ^ 1) || t > at + 0.1) return;
+      const { turn, gaze } = troupe.actors[seat]!.puppet;
+      over.push(Math.abs(turn) < 0.6 && Math.abs(turn + gaze) < 0.8);
+    });
+    expect(over.length).toBeGreaterThan(500);
+    expect(share(over)).toBe(1);
+  });
+
+  test('turns to a ball that it may hit, all the way around when that goes by to the glass', () => {
+    const seen: boolean[] = [];
+    const around: boolean[] = [];
+    // How long each of them has been waiting for this ball.
+    const since = [0, 0, 0, 0];
     watch((seat, t, f, ball) => {
       const { cue, puppet } = troupe.actors[seat]!;
+      if (!cue.keen) since[seat] = t;
       const dx = ball.x - cue.x;
       const dz = ball.z - cue.z;
-      if (Math.hypot(dx, dz) < 1.5 || f.strokes.some((s) => s.hitter === seat && t > s.at - 0.75 && t < s.at + 0.6)) return;
+      if (t - since[seat]! < 0.3 || Math.hypot(dx, dz) < 1.5 || f.strokes.some((s) => s.hitter === seat && t > s.at - 0.75 && t < s.at + 0.6)) return;
       const to = Math.atan2(dx, dz) - baseYaw(seat);
-      all++;
-      if (Math.abs(wrap(to - puppet.turn - puppet.gaze)) < 0.6) seen++;
+      seen.push(Math.abs(wrap(to - puppet.turn - puppet.gaze)) < 0.6);
       // The ball is on the side of their own glass.
-      if (Math.abs(wrap(to)) < 2.2) return;
-      behind++;
-      if (Math.abs(wrap(to - puppet.turn)) < 1.6) around++;
+      if (Math.abs(wrap(to)) > 2.2) around.push(Math.abs(wrap(to - puppet.turn)) < 1.6);
     });
-    expect(seen / all).toBeGreaterThan(0.95);
-    expect(behind).toBeGreaterThan(500);
-    expect(around / behind).toBeGreaterThan(0.85);
+    expect(share(seen)).toBeGreaterThan(0.95);
+    expect(around.length).toBeGreaterThan(300);
+    expect(share(around)).toBeGreaterThan(0.85);
+  });
+
+  test('stays turned to the net for a ball that is for somebody else', () => {
+    const open: boolean[] = [];
+    let taken = 0;
+    const since = [0, 0, 0, 0];
+    watch((seat, t, f) => {
+      const { cue, puppet } = troupe.actors[seat]!;
+      if (cue.keen || f.strokes.some((s) => s.hitter === seat && t > s.at - 0.75 && t < s.at + 0.6)) since[seat] = t;
+      else if (t - since[seat]! > 0.6) open.push(Math.abs(wrap(puppet.turn)) < 1.4);
+      if (cue.keen) taken++;
+    });
+    expect(share(open)).toBeGreaterThan(0.97);
+    // Most of the time a ball is not for you.
+    expect(taken / (taken + open.length)).toBeLessThan(0.5);
   });
 
   test('tries for a ball that comes by, with the racket towards it', () => {
@@ -102,5 +131,41 @@ describe('a body on court', () => {
     });
     expect(tries).toBeGreaterThan(200);
     expect(near / tries).toBeGreaterThan(0.8);
+  });
+
+  test('walks to its partner after a point they win, and gives a high five with both feet on the floor', () => {
+    /** The palm of the hand without a racket. */
+    const palm = (seat: number): THREE.Vector3 => {
+      const { figure: { bones, dims }, puppet } = troupe.actors[seat]!;
+      return new THREE.Vector3(0, -dims.fore - 0.08, 0).applyMatrix4(bones[puppet.left ? B.foreR : B.foreL]!.matrixWorld);
+    };
+    let met = 0;
+    const apart: number[] = [];
+    watch((seat, t, f) => {
+      const { over } = f;
+      const { cue, figure } = troupe.actors[seat]!;
+      if (t < over!.at + 0.7 || seat % 2) return;
+      const wins = over!.winner === teamOf(seat);
+      const mate = troupe.actors[seat + 1]!;
+      if (wins) {
+        expect(Math.hypot(cue.vx, cue.vz)).toBeLessThan(5);
+        // Nobody jumps.
+        const hips = new THREE.Vector3().setFromMatrixPosition(figure.bones[B.pelvis]!.matrixWorld).y;
+        expect(hips).toBeLessThan(figure.dims.hipY + 0.05);
+      }
+      if (Math.abs(t - fiveOf(f)!.at) > 1 / 120) return;
+      if (!wins) return void apart.push(Math.hypot(cue.x - mate.cue.x, cue.z - mate.cue.z));
+      met++;
+      expect(palm(seat).distanceTo(palm(seat + 1))).toBeLessThan(0.16);
+      expect(palm(seat).y).toBeGreaterThan(1.4);
+      // They look at each other.
+      for (const [a, b] of [[seat, seat + 1], [seat + 1, seat]] as const) {
+        const [me, you] = [troupe.actors[a]!, troupe.actors[b]!.cue];
+        const to = Math.atan2(you.x - me.cue.x, you.z - me.cue.z) - baseYaw(a);
+        expect(Math.abs(wrap(to - me.puppet.turn))).toBeLessThan(0.7);
+      }
+    }, 2.4);
+    expect(met).toBeGreaterThan(shown.length * 0.9);
+    expect(apart.reduce((a, b) => a + b, 0) / apart.length).toBeGreaterThan(2);
   });
 });

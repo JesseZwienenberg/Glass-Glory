@@ -308,7 +308,12 @@ export function buildFigure(look: Look, p: Proportions, left = false): Figure {
       ], look.trim);
     }
     const h = p.hand * s;
-    b.blob(x, wristY - 0.045 * h, 0.004, 0.036 * h, 0.056 * h, 0.042 * h, look.skin, F, 4, 7);
+    if (side < 0 !== left) b.blob(x, wristY - 0.045 * h, 0.004, 0.036 * h, 0.056 * h, 0.042 * h, look.skin, F, 4, 7);
+    else {
+      // The free hand is open, with the thumb in front.
+      b.blob(x, wristY - 0.07 * h, 0, 0.02 * h, 0.086 * h, 0.042 * h, look.skin, F, 4, 7);
+      b.blob(x, wristY - 0.045 * h, 0.044 * h, 0.015 * h, 0.042 * h, 0.018 * h, look.skin, F, 3, 5);
+    }
   }
 
   // Neck and head.

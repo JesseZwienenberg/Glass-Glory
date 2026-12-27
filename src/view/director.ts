@@ -8,8 +8,9 @@ import { HALF_WIDTH, teamOf } from '../sim/court.ts';
 import type { Steering } from '../match/helm.ts';
 import { ballAt, ballOn, finishOf, strokeAt, type Film, type Mark, type Stroke } from '../match/film.ts';
 import { Restraint, TRICK_TEXT } from '../match/tricks.ts';
-import { Chaser, FAR, acrossOf, eyesAt, headAt, lobAt, lookAside, lookRound, lookUp, rigFor, swing, swingTo, type Rig, type Shot } from './camera.ts';
-import { behind, heroOf, paceOf, sceneAt, scenesOf, type Hero, type Scene } from './cinema.ts';
+import { Chaser, FAR, acrossOf, eyesAt, headAt, lobAt, lookAside, lookRound, lookUp, pairAt, rigFor, swing, swingTo, type Rig, type Shot } from './camera.ts';
+import { behind, paceOf, sceneAt, scenesOf, type Hero, type Scene } from './cinema.ts';
+import { fiveOf } from './five.ts';
 import type { Look } from './figure.ts';
 import { glowTexture, Ribbon, shared } from './fx.ts';
 import { Guide, type Marks } from './guide.ts';
@@ -54,6 +55,8 @@ export interface Events {
   next?: (seat: number) => void;
   /** A running foot lands, with the speed of its owner. */
   step?: (x: number, y: number, speed: number, slow: boolean) => void;
+  /** The hands of two partners meet, in court coordinates. */
+  clap?: (x: number, y: number) => void;
   /** The target is dragged during a decision, in court coordinates. `done` is true on release. */
   drag?: (x: number, y: number, done: boolean) => void;
   /** A finger steers me while the film runs. */
@@ -119,6 +122,8 @@ const TURNING = 3.2;
 const BEHIND_ME = 1.6;
 /** Degrees per second: how fast a low camera swings after a ball into the side fence, at most. */
 const HEAD_SPEED = 220;
+/** And how fast it turns to my partner after a point. */
+const LOOK_SPEED = 100;
 /** Seconds that a low camera looks ahead of a ball into the side fence, because it is always a little late. */
 const AHEAD = 0.12;
 /** Pixels to swipe from the middle to the furthest angle: slowly, because it takes only a few degrees to see depth. */
@@ -646,7 +651,8 @@ export class Director {
       this.told.over = true;
       this.on.over?.();
     }
-    if (!this.told.end && this.t >= f.over.at + linger + (this.scenes.at(-1)?.glory ? 0.8 : 0)) {
+    // Nobody is cut off halfway a high five.
+    if (!this.told.end && this.t >= Math.max(f.over.at + linger, fiveOf(f)!.at + (this.scenes.at(-1)?.glory ? 0.9 : 0.6))) {
       this.told.end = true;
       this.on.end?.();
     }
@@ -691,6 +697,8 @@ export class Director {
         if (a < t && b >= t && t < until) this.on.mark?.(m, slow);
       }
     });
+    const five = fiveOf(f);
+    if (five && a < five.at && b >= five.at) this.on.clap?.(five.hands.x, -five.hands.z);
   }
 
   // --- The picture -----------------------------------------------------------------------------
@@ -785,7 +793,7 @@ export class Director {
     this.announce(f);
     const [, bx, by, bz] = ballAt(f, t);
     const ball = toScene(bx, by, bz);
-    this.troupe.update(f, t, dt, ball, this.scenes.length ? heroOf(f) : null, this.on.step);
+    this.troupe.update(f, t, dt, ball, this.on.step);
     // Nobody sees their own back through their own eyes, and nobody sees the inside of a head.
     const self = this.troupe.actors[this.me];
     if (self) self.entry.group.visible = !this.inMyHead();
@@ -983,9 +991,24 @@ export class Director {
     lookUp(shot, ball, eyes ? 34 : 42);
     shot.look.y = level + (shot.look.y - level) * free;
     if (!over && !fenced) lookAside(this.rig, shot, ball, most * free, eyes ? null : me);
+    const five = fiveOf(f);
+    let fastest = HEAD_SPEED;
+    let by = fenced ? swingTo(this.rig, shot, fenced, eyes ? null : me) * free : 0;
+    if (five && f.over!.winner === teamOf(this.me) && this.t > five.from) {
+      // On the way to my partner for a high five I look at them, or the camera comes to stand behind the two of us.
+      const mine = five.pair[this.me % 2]!;
+      by = eyes ? swingTo(this.rig, eyesAt(this.rig, mine.x, mine.z, false, this.turns.eyes), five.pair[1 - (this.me % 2)]!) * free : 0;
+      fastest = LOOK_SPEED;
+      if (!eyes) {
+        const both = pairAt(this.rig, five.hands.x, five.hands.z, this.turns.head);
+        const k = smooth((this.t - five.from) / (five.at - five.from));
+        shot.pos.lerp(both.pos, k);
+        shot.look.lerp(both.look, k);
+        shot.fov += (both.fov - shot.fov) * k;
+      }
+    }
     // Never faster than a head turns, also when the ball flies past my ears.
-    const by = fenced ? swingTo(this.rig, shot, fenced, eyes ? null : me) * free : 0;
-    this.swung = this.cut ? by : swung + clamp(by - swung, -HEAD_SPEED * dt, HEAD_SPEED * dt);
+    this.swung = this.cut ? by : swung + clamp(by - swung, -fastest * dt, fastest * dt);
     return swing(shot, this.swung, eyes ? null : me);
   }
 

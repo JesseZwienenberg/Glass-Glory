@@ -104,6 +104,16 @@ export function footstep(rate: number, seed: number): Sample {
   return finish(out);
 }
 
+/** Two hands that meet: one short, hollow clap. */
+export function highFive(rate: number, seed: number): Sample {
+  const d = dice(seed);
+  const dry = blank(0.06, rate);
+  const k = between(d, 0.94, 1.06);
+  strike(dry, rate, [[410 * k, 0.5, 6], [760 * k, 0.9, 5], [1240 * k, 1, 3.6], [1980 * k, 0.5, 2.4]], { attack: 0.7, bend: 0.05, dice: d });
+  brush(dry, rate, d, { freq: 1900, q: 0.7, gain: 2.2, rise: 0.3, ms: 3 });
+  return finish(inCourt(dry, 0.2, rate, d, 0.5));
+}
+
 /** How the hall answers: glass close by, then a short dark tail. Two sides, for left and right. */
 export function hallEcho(rate: number, side: number): Sample {
   const d = dice(71 + side * 13);

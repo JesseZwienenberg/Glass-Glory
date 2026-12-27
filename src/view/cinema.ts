@@ -1,7 +1,7 @@
 /**
  * The film crew: picks the moments of a point that deserve a camera of their own, and says where it
  * stands. Trick shots are filmed from close by, a ball that leaves the court is caught outside, and
- * whoever did it gets a moment afterwards. Every other ball belongs to the ordinary cameras.
+ * the pair that did it gets a moment afterwards. Every other ball belongs to the ordinary cameras.
  */
 import * as THREE from 'three';
 import { Kind } from '../sim/contact.ts';
@@ -9,6 +9,7 @@ import { teamOf } from '../sim/court.ts';
 import { finishOf, type Film, type Finish, type Stroke } from '../match/film.ts';
 import type { Trick } from '../match/tricks.ts';
 import type { Shot } from './camera.ts';
+import { fiveOf } from './five.ts';
 import { aimAt, ballIn, bestOf, follow, holding, pointed, sees, spoilt, where } from './follow.ts';
 import { stanceFor, swingOf } from './motion.ts';
 import { clamp, looks, mix, smooth, toScene, type P2, type P3 } from './space.ts';
@@ -26,7 +27,7 @@ export interface Scene {
   slowest: readonly [number, number];
   /** Where the camera is at a moment of the film. Null for the ordinary one: then it is only slow. */
   shoot: Camera | null;
-  /** The winner gets a moment, so the film goes on a little longer. */
+  /** The winners get a moment, so the film goes on a little longer. */
   glory?: true;
 }
 
@@ -202,24 +203,19 @@ export function behind(film: Film, s: Stroke, aspect: number): Hero {
   return { shoot, until: Math.min(until, end) };
 }
 
-/** Whoever won the point turns around to the camera, with the stand behind them. */
-function glory(film: Film, s: Stroke, start: number, end: number, aspect: number): Camera {
-  const away = awayFor(2.1, aspect);
+/** The two who won the point walk into the picture, and give each other a high five with the stand behind them. */
+function glory(film: Film, start: number, end: number, aspect: number): Camera {
+  const { hands, pair: [a, b] } = fiveOf(film)!;
+  // Straight across from the line between them, on the side of our own glass.
+  const side = Math.sign(b.x - a.x) || 1;
+  const across = Math.atan2(side * (a.z - b.z), Math.abs(b.x - a.x));
+  const drift = hands.x > 0 ? -1 : 1;
   return (t, out) => {
-    // Somebody may have steered them away from where they were going.
-    const at = where(film, s.hitter, start);
-    const side = at.x > 0 ? -1 : 1;
-    from(out, at, side * mix(0.42, 0.12, (t - start) / (end - start)), away, 0.8);
-    out.look.set(at.x, 1.4, at.z);
+    const k = smooth((t - start) / (end - start));
+    from(out, hands, across + drift * mix(0.4, 0.14, k), awayFor(mix(3, 2.2, k), aspect), 1.1);
+    out.look.set(hands.x, 1.25, hands.z);
     out.fov = FOV;
   };
-}
-
-/** The one of us who turns to the camera when the point is over, and when, or null. */
-export function heroOf(film: Film): { seat: number; at: number } | null {
-  const last = film.strokes.at(-1);
-  if (!film.over || !last || film.over.winner !== 0 || teamOf(last.hitter) !== 0) return null;
-  return last.trick || BIG.has(finishOf(film)) ? { seat: last.hitter, at: film.over.at + 0.35 } : null;
 }
 
 /** The scenes of a point as far as it has been played, in order. `aspect` is width by height of the screen. */
@@ -286,7 +282,7 @@ export function scenesOf(film: Film, aspect: number): Scene[] {
   }
   if (ours && (BIG.has(finish) || last.trick)) {
     const start = Math.max(end + 0.5, out.at(-1)?.to ?? 0);
-    out.push({ from: start, to: start + 3, cut: true, slow: 1, slowest: [start, start], shoot: glory(film, last, start, start + 1.4, aspect), glory: true });
+    out.push({ from: start, to: start + 3, cut: true, slow: 1, slowest: [start, start], shoot: glory(film, start, fiveOf(film)!.at, aspect), glory: true });
   }
   return out;
 }
