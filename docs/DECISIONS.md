@@ -307,4 +307,5 @@ One line each: what was chosen, and why.
 - **An outfit is one setting for the whole game, not one per career**: a friendly has no career to keep it in, and the court works the same way.
 - **In the league everybody in the team wears its kit, me too**: Jesse named the black shirt as the kit of the team that plays in the grey hall, and a team in one kit is what a kit is for. Elsewhere I wear what I chose.
 - **The kit goes with the hall we call home, not with where a match is**: a team also wears it away. A team that plays at home in the open air is at TCH, so it stays in the club shirt.
-- **The prints are our own and not the logos on the shirts in the photos**: the game is on a public site. Whether the real ones may be on them is Jesse's choice; it is only a change of `print` in `src/data/outfits.ts`.
+- **Padelcasa has its real logo on the shirt, the other shirts have prints of our own**: Jesse said that the Padelcasa logo is fine. The game is on a public site, so the brands and sponsors on the other photos stay off.
+- **All shorts are black, and white under the white shirt**: Jesse's choice.
