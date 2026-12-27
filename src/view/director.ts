@@ -8,7 +8,7 @@ import { HALF_WIDTH, teamOf } from '../sim/court.ts';
 import type { Steering } from '../match/helm.ts';
 import { ballAt, ballOn, finishOf, strokeAt, type Film, type Mark, type Stroke } from '../match/film.ts';
 import { Restraint, TRICK_TEXT } from '../match/tricks.ts';
-import { Chaser, FAR, acrossOf, eyesAt, headAt, lobAt, lookAside, lookRound, lookUp, pairAt, rigFor, swing, swingTo, type Rig, type Shot } from './camera.ts';
+import { Chaser, FAR, acrossOf, eyesAt, headAt, inSight, lobAt, lookAside, lookRound, lookUp, pairAt, rigFor, swing, swingTo, type Rig, type Shot } from './camera.ts';
 import { closes, outOf, walkTo } from './between.ts';
 import { behind, paceOf, sceneAt, scenesOf, type Hero, type Scene } from './cinema.ts';
 import { doesFinger, overNet, pointed, type Spot } from './finger.ts';
@@ -61,6 +61,8 @@ export interface Events {
   clap?: (x: number, y: number) => void;
   /** The target is dragged during a decision, in court coordinates. `done` is true on release. */
   drag?: (x: number, y: number, done: boolean) => void;
+  /** The browser has taken a finger away that had put down a target where there was none. */
+  undrag?: () => void;
   /** A finger steers me while the film runs. */
   steer?: (how: Steering) => void;
   rate?: (fps: number) => void;
@@ -132,7 +134,9 @@ const DIP = [0.35, 0.6] as const;
 const APPROACH = 4;
 /** Pixels to swipe from the middle to the furthest angle: slowly, because it takes only a few degrees to see depth. */
 const SWIPE = 300;
-/** How far the sign that shows it goes along, in pixels. */
+/** How much bigger the ring for my target is while there is no shot that goes with it. */
+const WISH = 1.8;
+/** How far the sign for turning goes along, in pixels. */
 const SLIDE = 38;
 /** Milliseconds after time has stopped in which a finger was still busy with the rally. */
 const BUSY = 350;
@@ -513,7 +517,7 @@ export class Director {
       return !(c.z <= 1) ? Infinity : Math.hypot(e.offsetX - c.x, e.offsetY - c.y) - Math.abs(pixel(at.x + radius).x - c.x);
     };
     /** `tap` is where a touch without a move puts the target, and `was` where it goes back to when the browser takes the finger away. */
-    let grab: { turns: boolean; tap: Spot | null; was: Spot; from: Spot; at: Spot | null; now: Spot; moved: boolean; turn: number } | null = null;
+    let grab: { turns: boolean; tap: Spot | null; was: Spot | null; from: Spot; at: Spot | null; now: Spot; moved: boolean; turn: number } | null = null;
     let swipe: { x: number; pan: number } | null = null;
     const letGo = (): void => {
       finger = -1;
@@ -586,13 +590,16 @@ export class Director {
         swipe = { x: e.clientX, pan: this.pan };
         return;
       }
-      const target = (this.frozen && this.on.drag && this.overlayLayers?.ellipse) || null;
-      const at = target && pointed(this.camera, ...under(e));
-      const does = doesFinger(target && offBy(e, target, Math.min(1, target.long)), at, e.offsetY, this.height, this.insets.bottom);
+      const l = this.frozen && this.on.drag ? this.overlayLayers : null;
+      const target = l?.ellipse ?? l?.wish ?? null;
+      const aims = target !== null || l?.wish === null;
+      const at = aims ? pointed(this.camera, ...under(e)) : null;
+      const off = target ? offBy(e, target, Math.min(1, l!.ellipse?.long ?? 0)) : aims ? Infinity : null;
+      const does = doesFinger(off, at, e.offsetY, this.height, this.insets.bottom);
       if (does === 'nothing' || (does === 'turn' && !this.turnable)) return;
       const tap = does !== 'turn' && overNet(at) ? at : null;
-      const was = target ? { x: target.x, y: target.y } : { x: 0, y: 0 };
-      const from = does === 'bring' ? at! : was;
+      const was = target && { x: target.x, y: target.y };
+      const from = does === 'bring' ? at! : was ?? { x: 0, y: 0 };
       grab = { turns: does === 'turn', tap, was, from, at, now: from, moved: does === 'bring', turn: this.turns[this.shown] };
       if (does !== 'bring') return;
       this.dragging = true;
@@ -649,7 +656,10 @@ export class Director {
     });
     canvas.addEventListener('pointercancel', (e) => {
       if (lift(e, false) || e.pointerId !== finger) return;
-      if (grab?.moved && !grab.turns && this.frozen) this.on.drag?.(grab.was.x, grab.was.y, false);
+      if (grab?.moved && !grab.turns && this.frozen) {
+        if (grab.was) this.on.drag?.(grab.was.x, grab.was.y, false);
+        else this.on.undrag?.();
+      }
       letGo();
     });
   }
@@ -927,10 +937,13 @@ export class Director {
 
     const { target } = this;
     const down = s?.path.marks[0]?.t ?? Infinity;
-    const fade = clamp(1 - (age - down) / 0.7, 0, 1);
-    this.aimed.visible = target !== null && target.stroke === i && !this.frozen && fade > 0;
-    if (target && this.aimed.visible) {
-      this.aimed.position.set(target.x, 0.028, -target.y);
+    const wish = this.frozen ? this.overlayLayers?.wish : null;
+    const fade = wish ? 1 : target?.stroke === i && !this.frozen ? clamp(1 - (age - down) / 0.7, 0, 1) : 0;
+    const spot = wish ?? target;
+    this.aimed.visible = spot !== null && fade > 0;
+    if (spot && fade > 0) {
+      this.aimed.position.set(spot.x, 0.028, -spot.y);
+      this.aimed.scale.setScalar(wish ? WISH : 1);
       this.aimed.material.opacity = 0.85 * fade;
     }
 
@@ -1060,12 +1073,19 @@ export class Director {
     if (this.frozen && this.showing) {
       if (!contact || !this.close) return null;
       const shot = eyes ? eyesAt(this.rig, contact.x, -contact.y, true, this.turns.eyes) : headAt(this.rig, me.x, me.z, true, this.turns.head);
-      // Not while I drag it: the floor would run away under my finger.
-      if (!this.dragging) this.aimedAt = l.drops ?? l.ellipse;
-      if (this.aimedAt) lookAside(this.rig, shot, { x: this.aimedAt.x, z: -this.aimedAt.y }, 16, eyes ? null : me);
-      return shot;
+      const turned = (to: Spot | null): Shot => {
+        const s = { ...shot, look: shot.look.clone() };
+        if (to) lookAside(this.rig, s, { x: to.x, z: -to.y }, 16, eyes ? null : me);
+        return s;
+      };
+      const target = l.drops ?? l.ellipse ?? l.wish ?? null;
+      // Not while I drag it: the floor would run away under my finger. And where I have put it myself I can see it, as a rule.
+      const stays = this.dragging || (l.mine && target && inSight(this.rig, turned(this.aimedAt), { x: target.x, z: -target.y }));
+      if (!stays) this.aimedAt = target;
+      return turned(this.aimedAt);
     }
     if (!this.play.live) return null;
+    this.aimedAt = null;
     const stand = this.marks?.stand;
     if (stand && -stand.y > me.z - BEHIND_ME) return lobAt(this.rig, me, { x: stand.x, z: -stand.y }, this.turns[this.view]);
     const shot = eyes ? eyesAt(this.rig, me.x, me.z, false, this.turns.eyes) : headAt(this.rig, me.x, me.z, false, this.turns.head);

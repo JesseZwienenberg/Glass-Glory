@@ -85,6 +85,12 @@ test('a finger close to the target takes it along, and does not put it under its
   expect(doesFinger(200, { x: 1, y: -4 }, 400, 840, 288)).toBe('move');
 });
 
+test('before there is a target, a finger puts one down on their half, and does nothing on mine', () => {
+  expect(doesFinger(Infinity, { x: 1, y: 4 }, 200, 840, 288)).toBe('bring');
+  expect(doesFinger(Infinity, { x: 1, y: -4 }, 400, 840, 288)).toBe('nothing');
+  expect(doesFinger(Infinity, { x: 1, y: -8 }, 520, 840, 288)).toBe('turn');
+});
+
 test('a target that is all the way at the bottom can still be taken along, by a finger that is on it', () => {
   expect(doesFinger(5, { x: 1, y: -0.2 }, 500, 840, 288)).toBe('move');
   expect(doesFinger(40, { x: 1, y: -0.9 }, 500, 840, 288)).toBe('turn');

@@ -148,6 +148,15 @@ export function lookUp(shot: Shot, ball: { x: number; y: number; z: number }, do
   look.y = pos.y + Math.tan(want) * flat;
 }
 
+/** Whether a place on the floor is between the left and the right side of the picture, and not right on the edge. */
+export function inSight(rig: Rig, { pos, look, fov }: Shot, p: { x: number; z: number }): boolean {
+  const ahead = look.clone().sub(pos).normalize();
+  const to = new THREE.Vector3(p.x, 0, p.z).sub(pos);
+  const deep = to.dot(ahead);
+  const aside = Math.abs(to.z * ahead.x - to.x * ahead.z) / Math.hypot(ahead.x, ahead.z);
+  return deep > 0 && aside < deep * Math.tan(rad(fov / 2)) * rig.aspect * 0.95;
+}
+
 /** Turns a low camera towards a ball that would leave the picture at the side, by `most` degrees at most, and as long as `me` stays in it. */
 export function lookAside(rig: Rig, shot: Shot, ball: { x: number; z: number }, most: number, me: { x: number; z: number } | null = null): void {
   const { pos, look, fov } = shot;
