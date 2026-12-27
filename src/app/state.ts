@@ -309,7 +309,7 @@ export function attract(): void {
     if (!films.length) films = s.watch();
     const film = films.shift();
     if (!film) return attract();
-    d.roll(film, { from: 0.4, speed: 0.9, linger: 1.4, lift: 0.13 });
+    d.roll(film, { from: -d.approach(film, 0, true), speed: 0.9, linger: 1.4, lift: 0.13 });
   };
   d.on = { ...d.on, freeze: undefined, over: undefined, drag: undefined, end: next };
   d.setTags([]);

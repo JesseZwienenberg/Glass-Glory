@@ -29,7 +29,7 @@ describe('a point that plays itself', () => {
       const on: Events = {};
       const director = {
         on, untricked: false, me: 0, t: 0, target: null, marks: null, view: 'behind',
-        roll: (f: Film, _: PlayOptions) => { film = f; }, layers: () => {}, setTags: () => {},
+        roll: (f: Film, _: PlayOptions) => { film = f; }, approach: (_: Film, least: number) => least, layers: () => {}, setTags: () => {},
       } as unknown as Director;
       const s = new Session(newSave(setupFor(seed), 0));
       const p = new Play(s, names, director, { changed: () => {}, played: () => {}, done: () => {} });
@@ -49,7 +49,7 @@ describe('a point that plays itself', () => {
           director.on.over!();
           expect(p.score.value.played).toBe(played + 1);
           expect(p.bars.value.at(-1)!.ours).toBe(f.over!.winner === 0);
-          expect(p.caption.value).toBe(endingOf(f, p.names).line);
+          expect(p.caption.value).toBe(`${endingOf(f, p.names).line}${f.next?.change ? '. You change ends' : ''}`);
           const skipped = p.skipped.value;
           director.on.end!();
           // The rest of the points follows, and the next one starts at the right score.

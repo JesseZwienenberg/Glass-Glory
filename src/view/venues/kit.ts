@@ -15,6 +15,27 @@ export const dice = (seed: number): (() => number) => {
   };
 };
 
+/** Metres from the net beyond which something belongs to an end of the place, and not to what stands around the court. */
+const END = 8.5;
+
+/**
+ * Everything around a court, in three parts: beside it, behind the far glass and behind our own. What is put in goes to the right part
+ * by itself. Of the ends only the one that we look at is drawn, because behind us the cameras need the room, see `Venue.ends`.
+ */
+export class Place {
+  readonly group = new THREE.Group();
+  readonly ends = [new THREE.Group(), new THREE.Group()] as const;
+
+  constructor() {
+    this.group.add(...this.ends);
+  }
+
+  /** Something that reaches from `z0` to `z1`. */
+  put(o: THREE.Object3D, z0 = o.position.z, z1 = z0): void {
+    (z1 < -END ? this.ends[0] : z0 > END ? this.ends[1] : this.group).add(o);
+  }
+}
+
 /** Collects coloured shapes. `lit` ones catch the light of the lamps, the others shine by themselves. */
 export class Props {
   private readonly parts: THREE.BufferGeometry[] = [];
@@ -43,12 +64,23 @@ export class Props {
     return this.add(barBetween(a, b, thick), color);
   }
 
-  lit(): THREE.Mesh {
-    return onlyDirect(new THREE.Mesh(mergeGeometries(this.parts), world(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88, metalness: 0, flatShading: true, side: THREE.DoubleSide, envMapIntensity: 0.5 }))));
+  lit(to: Place): void {
+    this.build(to, world(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88, metalness: 0, flatShading: true, side: THREE.DoubleSide, envMapIntensity: 0.5 })));
   }
 
-  bright(fog = true): THREE.Mesh {
-    return onlyDirect(new THREE.Mesh(mergeGeometries(this.parts), world(new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, fog }))));
+  bright(to: Place): void {
+    this.build(to, world(new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })));
+  }
+
+  private build(to: Place, material: THREE.Material): void {
+    const parts = new Map<number, THREE.BufferGeometry[]>();
+    for (const g of this.parts) {
+      g.computeBoundingBox();
+      const { min, max } = g.boundingBox!;
+      const at = max.z < -END ? -1 : min.z > END ? 1 : 0;
+      parts.set(at, [...(parts.get(at) ?? []), g]);
+    }
+    for (const [at, all] of parts) to.put(onlyDirect(new THREE.Mesh(mergeGeometries(all), material)), at * 2 * END);
   }
 }
 
@@ -100,6 +132,20 @@ export function palm(lit: Props, x: number, z: number, tall: number, seed = 5): 
   }
 }
 
+/** A place to sit beside the court, for two: a plank on two blocks, along the cage. */
+export function bench(lit: Props, x: number, z: number, long: number, plank: string, blocks: string): void {
+  lit.box(x, 0.47, z, 0.48, 0.07, long, plank);
+  for (const s of [-1, 1]) lit.box(x, 0.22, z + s * (long / 2 - 0.2), 0.46, 0.44, 0.36, blocks);
+}
+
+/** Wide steps to sit on, `rows` of them, with the lowest in front. They look at negative z. */
+export function steps(lit: Props, x: number, z: number, wide: number, rows: number, color: string, edge: string): void {
+  for (let r = 0; r < rows; r++) {
+    const h = 0.42 * (r + 1);
+    lit.box(x, h / 2, z + 0.45 + r * 0.9, wide, h, 0.9, color).box(x, h - 0.03, z + 0.03 + r * 0.9, wide + 0.02, 0.07, 0.06, edge);
+  }
+}
+
 /** Little lamps on a wire that sags between two places. */
 export function fairyLights(glow: Props, lit: Props, a: readonly [number, number, number], b: readonly [number, number, number], sag: number, every = 0.45): void {
   const n = Math.round(Math.hypot(b[0] - a[0], b[2] - a[2]) / every);
@@ -140,7 +186,14 @@ export function nextDoor(lit: Props, glow: Props, x: number, z: number, turf: st
 export interface Seated { x: number; y: number; z: number; turn: number }
 
 /** People who watch: made up, faceted, and on their feet for a good point. `y` is the seat. */
-export function people(spots: readonly Seated[], coats: readonly string[], o: { jump?: number; seed?: number } = {}): THREE.Group {
+export function people(to: Place, spots: readonly Seated[], coats: readonly string[], o: { jump?: number; seed?: number } = {}): void {
+  for (const side of [-1, 0, 1]) {
+    const here = spots.filter(({ z }) => (z < -END ? -1 : z > END ? 1 : 0) === side);
+    if (here.length) to.put(crowd(here, coats, o), side * 2 * END);
+  }
+}
+
+function crowd(spots: readonly Seated[], coats: readonly string[], o: { jump?: number; seed?: number }): THREE.Group {
   const body = mergeGeometries([new THREE.CylinderGeometry(0.17, 0.25, 0.62, 7).translate(0, 0.32, 0), new THREE.SphereGeometry(0.2, 7, 4).scale(1.15, 0.6, 0.8).translate(0, 0.62, 0)]);
   const head = new THREE.IcosahedronGeometry(0.145, 1).translate(0, 0.9, 0);
   const jump = o.jump ?? 0.3;
@@ -163,19 +216,21 @@ export function people(spots: readonly Seated[], coats: readonly string[], o: { 
   return group;
 }
 
-/** A soft glow around lamps, which makes way when the court has to be clear. */
-export function halos(at: readonly (readonly [number, number, number])[], stops: [number, string][], size: (z: number) => number): { group: THREE.Group; fade: (hide: number) => void } {
-  const group = new THREE.Group();
+/** A soft glow around lamps, which makes way when the court has to be clear. `size` is for a lamp that far away from us, less is further. */
+export function halos(to: Place, at: readonly (readonly [number, number, number])[], stops: [number, string][], size: (z: number) => number): { fade: (hide: number) => void; turn: (swapped: boolean) => void } {
   const map = glowTexture(stops);
   const material = new THREE.SpriteMaterial({ map, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false });
-  for (const [x, y, z] of at) {
+  const all = at.map(([x, y, z]) => {
     const s = onlyDirect(new THREE.Sprite(material));
     s.position.set(x, y, z);
-    s.scale.setScalar(size(z));
     s.renderOrder = 11;
-    group.add(s);
-  }
-  return { group, fade: (hide) => { material.opacity = 1 - 0.8 * hide; } };
+    to.put(s);
+    return s;
+  });
+  return {
+    fade: (hide) => { material.opacity = 1 - 0.8 * hide; },
+    turn: (swapped) => { for (const s of all) s.scale.setScalar(size(swapped ? -s.position.z : s.position.z)); },
+  };
 }
 
 export interface Turf {
@@ -216,7 +271,7 @@ export const turfTexture = (t: Turf): THREE.CanvasTexture => canvasTexture(512, 
   }
 });
 
-/** The floor around the court, 64 by 72 metres: light near the court, dark further off. */
+/** The floor around the court, 64 by 80 metres: light near the court, dark further off. */
 export function floor(dark: string, glow: readonly [string, string], o: { roughness?: number; metalness?: number; speckle?: string } = {}): THREE.Mesh {
   const map = canvasTexture(512, 512, (c) => {
     c.fillStyle = dark;
@@ -231,8 +286,8 @@ export function floor(dark: string, glow: readonly [string, string], o: { roughn
     c.fillStyle = o.speckle;
     for (let i = 0; i < 9000; i++) c.fillRect((i * 97.13) % 512, (i * 61.7 + (i % 512) * 1.9) % 512, 1, 1);
   });
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(64, 72).rotateX(-Math.PI / 2), world(new THREE.MeshStandardMaterial({ map, roughness: o.roughness ?? 0.55, metalness: o.metalness ?? 0.1 })));
-  m.position.set(0, -0.03, -4);
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(64, 80).rotateX(-Math.PI / 2), world(new THREE.MeshStandardMaterial({ map, roughness: o.roughness ?? 0.55, metalness: o.metalness ?? 0.1 })));
+  m.position.y = -0.03;
   return m;
 }
 

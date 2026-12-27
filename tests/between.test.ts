@@ -1,0 +1,156 @@
+/** What the four on court do between two points: the walk to their places, or off the court to change ends. */
+import * as THREE from 'three';
+import { describe, expect, test } from 'vitest';
+import { bodyOf, dress } from '../src/data/cast.ts';
+import { place, type Film } from '../src/match/film.ts';
+import { Session, newSave } from '../src/match/session.ts';
+import { HALF_WIDTH, teamOf } from '../src/sim/court.ts';
+import { endsSwapped } from '../src/sim/score.ts';
+import { closes, outOf, walkAfter, walkTo, type Step } from '../src/view/between.ts';
+import { fiveOf } from '../src/view/five.ts';
+import { looks } from '../src/view/space.ts';
+import { Troupe } from '../src/view/troupe.ts';
+import { setupFor, stepOn } from './helpers.ts';
+import './on-disk.ts';
+
+const SEATS = [0, 1, 2, 3];
+/** Every point of a match, in order. */
+function films(seed: number): Film[] {
+  const out: Film[] = [];
+  const s = new Session(newSave(setupFor(seed), 0));
+  for (;;) {
+    out.push(...s.skip().map((p) => p.film));
+    if (s.over) return out;
+    s.begin();
+    expect(s.film!.swapped).toBe(endsSwapped(s.score));
+    while (stepOn(s));
+    s.settle();
+    out.push(s.film!);
+    s.finish();
+  }
+}
+const matches = [3, 4].map(films);
+const pairs = matches.flatMap((m) => m.slice(1).map((f, i) => [m[i]!, f] as const));
+const spot = { x: 0, y: 0, vx: 0, vy: 0 };
+const step = (): Step => ({ x: 0, z: 0, vx: 0, vz: 0 });
+
+describe('what a film knows about the next point', () => {
+  test('is where everybody is going to stand, and whether the pairs change ends', () => {
+    let changes = 0;
+    for (const [f, g] of pairs) {
+      expect(f.next!.change).toBe(f.swapped !== g.swapped);
+      if (f.next!.change) changes++;
+      f.next!.places.forEach((p, seat) => {
+        // What a pair has learned from that point may still move them half a step.
+        expect(Math.hypot(p.x - g.start[seat]!.x, p.y - g.start[seat]!.y)).toBeLessThan(0.4);
+      });
+    }
+    expect(changes).toBeGreaterThan(6);
+  });
+
+  test('is nothing after the last one', () => {
+    for (const m of matches) {
+      expect(m.at(-1)!.next).toBe(null);
+      expect(walkAfter(m.at(-1)!)).toBe(null);
+    }
+  });
+});
+
+describe('the walk after a point', () => {
+  const walks = pairs.map(([f]) => ({ f, walk: walkAfter(f)!, five: fiveOf(f)! }));
+
+  test('starts after the high five, or when the pair that lost has seen it', () => {
+    for (const { f, walk, five } of walks) for (const seat of SEATS) {
+      expect(walk.begins(seat)).toBeGreaterThan(teamOf(seat) === f.over!.winner ? five.at + 0.3 : f.over!.at + 0.8);
+    }
+  });
+
+  test('is a walk: nobody hurries, and nobody walks through a partner', () => {
+    const [a, b] = [step(), step()];
+    for (const { walk } of walks) {
+      const from = Math.min(...SEATS.map((s) => walk.begins(s)));
+      const until = Math.max(...SEATS.map((s) => walk.ends(s)));
+      for (const pair of [0, 2]) {
+        const near = Math.hypot(walk.at(pair, from, a).x - walk.at(pair + 1, from, b).x, a.z - b.z);
+        for (let t = from; t < until; t += 0.1) {
+          walk.at(pair, t, a);
+          walk.at(pair + 1, t, b);
+          expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeGreaterThan(Math.min(near - 0.05, 0.42));
+          // Whoever was still running has a moment to slow down.
+          if (t > from + 1.5) for (const p of [a, b]) expect(Math.hypot(p.vx, p.vz)).toBeLessThan(2.3);
+        }
+      }
+    }
+  });
+
+  test('goes to the next places, or through the opening beside the net to the benches', () => {
+    const p = step();
+    for (const { f, walk } of walks) for (const seat of SEATS) {
+      walk.at(seat, walk.ends(seat) + 1, p);
+      if (!f.next!.change) {
+        expect(Math.hypot(p.x - f.next!.places[seat]!.x, p.z + f.next!.places[seat]!.y)).toBeLessThan(0.08);
+        continue;
+      }
+      expect(p.x * outOf(f)).toBeGreaterThan(HALF_WIDTH + 0.4);
+      const out = walk.passes(seat, HALF_WIDTH);
+      expect(Math.abs(walk.at(seat, out, p).z)).toBeLessThan(0.95);
+      expect(Math.sign(p.z)).toBe(-looks(seat));
+    }
+  });
+
+  test('is seen for a while, but does not hold up the match', () => {
+    for (const { f, five } of walks) {
+      const end = closes(f, 1.9, 0.6);
+      expect(end).toBeGreaterThan(five.at + 1.4);
+      expect(end - f.over!.at).toBeLessThan(f.next!.change ? 6.5 : 3.6);
+    }
+  });
+});
+
+describe('from one point to the next', () => {
+  const troupe = new Troupe();
+  troupe.cast(['a', 'b', 'c', 'd'].map((id, i) => dress(id, bodyOf(id), i < 2)), [false, true, false, true], () => ({ group: new THREE.Group(), leave: () => {} }));
+  const ball = { x: 0, y: 1, z: 0 };
+  const dt = 1 / 60;
+
+  test('nobody jumps, and everybody is in place for the serve', () => {
+    for (const [f, g] of pairs.filter(([f], i) => i % 4 === 0 && !f.next!.change)) {
+      let t = f.over!.at - 0.5;
+      for (; t < closes(f, 1.9, 0.6); t += dt) troupe.update(f, t, dt, ball);
+      let was = troupe.steps();
+      const walk = walkTo(troupe.places(g), was, g);
+      const takes = troupe.needs(g, walk);
+      expect(takes).toBeLessThan(5.2);
+      walk.starting(-takes);
+      troupe.enter(g, walk, -takes, true);
+      const serve = g.strokes[0]!;
+      for (t = -takes + dt; t < serve.at; t += dt) {
+        troupe.update(g, t, dt, ball);
+        const now = troupe.steps();
+        now.forEach((p, seat) => expect(Math.hypot(p.x - was[seat]!.x, p.z - was[seat]!.z) / dt, `seat ${seat} at ${t}`).toBeLessThan(2.6));
+        was = now;
+        // The ball is not in play yet, so whoever walks stands still in time for it.
+        if (t > 1.2) for (const p of now) expect(Math.hypot(p.vx, p.vz)).toBeLessThan(0.9);
+      }
+      was.forEach((p, seat) => {
+        if (seat === serve.hitter) return;
+        place(g, seat, serve.at, spot);
+        expect(Math.hypot(p.x - spot.x, p.z + spot.y)).toBeLessThan(0.1);
+      });
+    }
+  });
+
+  test('after a cut they are nearly there, at both ends', () => {
+    for (const [, g] of pairs.filter((_, i) => i % 9 === 0)) {
+      const places = troupe.places(g);
+      const walk = walkTo(places, null, g);
+      const p = step();
+      for (const seat of SEATS) {
+        walk.at(seat, walk.begins(seat), p);
+        expect(Math.hypot(p.x - places[seat]!.x, p.z - places[seat]!.z)).toBeLessThan(3.2);
+        expect(Math.abs(p.z)).toBeGreaterThan(0.5);
+      }
+      expect(troupe.needs(g, walk)).toBeLessThan(3.6);
+    }
+  });
+});

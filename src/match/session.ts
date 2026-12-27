@@ -8,9 +8,9 @@ import { bodyAt } from '../sim/movement.ts';
 import { Match, type MatchSetup, type MatchState, type PointPlan } from '../sim/match.ts';
 import { decide } from '../sim/policy.ts';
 import { Rally, newChoice, type Choice, type Reason } from '../sim/rally.ts';
-import { cloneScore, currentServer, type Score } from '../sim/score.ts';
+import { addPoint, cloneScore, currentServer, type Score } from '../sim/score.ts';
 import type { Shot } from '../sim/types.ts';
-import { claim, expect, newFilm, place, shoot, shootAgain, steer, turn, wander, type Film, type Stroke } from './film.ts';
+import { claim, comingUp, expect, newFilm, place, shoot, shootAgain, steer, turn, wander, type Film, type Stroke } from './film.ts';
 import type { Way } from './helm.ts';
 import { WHENS, chancesOf, clampSpot, usualLine, whenOf, worthWaiting, type Chance, type When } from './options.ts';
 
@@ -216,7 +216,7 @@ export class Session {
       const r = m.rally;
       r.history = [];
       m.startPoint(plan);
-      const film = newFilm(r);
+      const film = newFilm(r, m.turned);
       const ch = newChoice();
       while (!r.over) shoot(film, r, decide(r, ch));
       const last = film.strokes.at(-1)!;
@@ -225,6 +225,7 @@ export class Session {
         last: { hitter: last.hitter, shot: last.shot }, chance: 0, film, lobs: [r.lobsFromBack[0]!, r.lobsFromBack[1]!],
       });
       this.book(plan, r);
+      film.next = comingUp(m, film, m.score);
       out.at(-1)!.chance = m.winChance;
     }
     this.save.state = m.save();
@@ -239,9 +240,10 @@ export class Session {
     const r = m.rally;
     r.history = [];
     m.startPoint();
-    const film = newFilm(r);
+    const film = newFilm(r, m.turned);
     while (!r.over) shoot(film, r, decide(r, newChoice()));
     m.finishPoint();
+    film.next = comingUp(m, film, m.score);
     return [film];
   }
 
@@ -261,7 +263,13 @@ export class Session {
     this.plan = plan;
     this.match.startPoint(plan);
     this.rally = r;
-    this.film = newFilm(r);
+    this.film = newFilm(r, this.match.turned);
+  }
+
+  /** The point is decided, so the film can tell what they do next. The score follows with `finish`. */
+  settle(): void {
+    const film = this.film!;
+    film.next ??= comingUp(this.match, film, addPoint(cloneScore(this.score), film.over!.winner));
   }
 
   moment(): Moment {
@@ -731,7 +739,7 @@ export function rewind(setup: MatchSetup, me: number, log: PointLog, index: numb
   const m = new Match(setup, log.before);
   if (film) m.rally.history = [];
   const r = m.startPoint(log.plan);
-  const reel = film ? newFilm(r) : null;
+  const reel = film ? newFilm(r, m.turned) : null;
   if (!replay(reel, r, me, log.steps.slice(0, index))) throw new Error('This point was played with an older engine');
   return { rally: r, film: reel };
 }

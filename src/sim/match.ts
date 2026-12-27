@@ -12,6 +12,7 @@ import {
   addPoint,
   cloneScore,
   currentServer,
+  endsBefore,
   endsSwapped,
   isGoldenPoint,
   minPointsToEnd,
@@ -162,16 +163,28 @@ export class Match {
   startPoint(plan: PointPlan = this.plan()): Rally {
     this.counted = plan.key;
     if (plan.key) this.keyPoints++;
-    this.refresh(Math.min(1, plan.leverage / 0.25));
-    playBy(this.ctx, rulesOf(plan));
+    const rules = rulesOf(plan);
+    this.refresh(Math.min(1, plan.leverage / 0.25), rules);
+    playBy(this.ctx, rules);
     const s = this.score;
     const server = currentServer(s);
-    return this.rally.start(hash(this.setup.seed, s.played, 17), server, this.serveSide(server));
+    return this.rally.start(hash(this.setup.seed, s.played, 17), server, this.serveSide(s, server));
+  }
+
+  /** Where everybody stands when a point starts at this score. */
+  lineUp(score: Score): { x: number; y: number }[] {
+    const server = currentServer(score);
+    return new Rally(this.ctx).start(0, server, this.serveSide(score, server)).bodies.map(({ x, y }) => ({ x, y }));
+  }
+
+  /** Whether the pairs stand at the other end than at the start, for the point that was started last. */
+  get turned(): boolean {
+    return this.swapped;
   }
 
   /** On a golden point the receivers choose who returns: the better returner. */
-  private serveSide(server: number): boolean {
-    if (!isGoldenPoint(this.score)) return servesFromRight(this.score);
+  private serveSide(score: Score, server: number): boolean {
+    if (!isGoldenPoint(score)) return servesFromRight(score);
     const first = server < 2 ? 2 : 0;
     const left = this.ctx.seats[first]!.player.attributes.serve;
     const right = this.ctx.seats[first + 1]!.player.attributes.serve;
@@ -246,11 +259,11 @@ export class Match {
     }
   }
 
-  private refresh(pressure: number): void {
+  private refresh(pressure: number, rules: Rules = NOW): void {
     this.ctx.pressure = pressure;
     this.ctx.seats.forEach((s, i) => refreshSeat(s, this.fatigue[i]!, pressure));
     // The wind stays where it is while the players change ends.
-    const swapped = endsSwapped(this.score);
+    const swapped = (rules < Rules.Ends ? endsBefore : endsSwapped)(this.score);
     if (swapped !== this.swapped) {
       this.swapped = swapped;
       const c = this.conditions;

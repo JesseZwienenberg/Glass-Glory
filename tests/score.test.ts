@@ -95,11 +95,51 @@ describe('serving', () => {
     expect(servesFromRight(s)).toBe(false);
   });
 
-  test('ends change after odd games', () => {
-    const s = newScore();
-    const seen = [endsSwapped(s)];
-    for (const g of 'abab') seen.push(endsSwapped(games(s, g)));
-    expect(seen).toEqual([false, true, true, false, false]);
+  /** After which games of a set the pairs change ends. */
+  function changes(s: Score, list: string): number[] {
+    const out: number[] = [];
+    [...list].forEach((g, i) => {
+      const was = endsSwapped(s);
+      if (endsSwapped(games(s, g)) !== was) out.push(i + 1);
+    });
+    return out;
+  }
+
+  test('ends change after every odd game of a set, and the next set starts counting again', () => {
+    const even = newScore();
+    expect(changes(even, 'ababaaaa')).toEqual([1, 3, 5, 7]);
+    expect(even.sets).toEqual([[6, 2]]);
+    // After a set of eight games they stay, and change after the first game of the next one.
+    expect(changes(even, 'babb')).toEqual([1, 3]);
+    // After a set of nine they change, and again one game later.
+    const odd = newScore();
+    expect(changes(odd, 'abababaaa')).toEqual([1, 3, 5, 7, 9]);
+    expect(odd.sets).toEqual([[6, 3]]);
+    expect(changes(odd, 'babb')).toEqual([1, 3]);
+  });
+
+  test('ends change every six points of a tiebreak, and once after it', () => {
+    /** Points of a tiebreak after which they change ends, for the winner of every point. */
+    const during = (s: Score, list: string): number[] => {
+      const out: number[] = [];
+      [...list].forEach((c, i) => {
+        const was = endsSwapped(s);
+        play(s, c);
+        if (endsSwapped(s) !== was) out.push(i + 1);
+      });
+      return out;
+    };
+    for (const [list, at] of [['aaaaaaa', [6, 7]], ['ababababaaa', [6, 11]], ['ababababababaa', [6, 12, 14]], ['abababababaa', [6, 12]]] as const) {
+      const s = games(newScore(), 'abababababab');
+      expect(s.mode).toBe('tiebreak');
+      expect(during(s, list)).toEqual(at);
+      expect(s.sets.length).toBe(1);
+      // The next set starts like every other.
+      expect(changes(s, 'aba')).toEqual([1, 3]);
+    }
+    const s = games(newScore(), 'aaaaaabbbbbb');
+    expect(s.mode).toBe('super');
+    expect(during(s, 'abababababababab')).toEqual([6, 12]);
   });
 });
 

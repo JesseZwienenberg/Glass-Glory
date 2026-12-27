@@ -18,6 +18,8 @@ export interface Score {
   winner: Team | null;
   /** Points played so far. */
   played: number;
+  /** How often the ends changed within the tiebreaks of finished sets. Missing when there was none. */
+  turns?: number;
 }
 
 export function newScore(serveOrder: [number, number, number, number] = [0, 2, 1, 3]): Score {
@@ -57,12 +59,19 @@ export const isGoldenPoint = (s: Score): boolean =>
 /** True when the server stands on the right (the "deuce" side). */
 export const servesFromRight = (s: Score): boolean => (s.points[0] + s.points[1]) % 2 === 0;
 
-/** Players change ends after odd games and every six points of a tiebreak. */
+/** Six points are played in a tiebreak between two changes of ends. */
+const turnsIn = (points: number): number => Math.floor(points / 6);
+
+/** Whether the pairs stand at the other end than at the start. They change after the first, third, fifth game of every set, and so on, and every six points of a tiebreak. */
 export function endsSwapped(s: Score): boolean {
+  const turns = [...s.sets, s.games].reduce((n, [a, b]) => n + Math.ceil((a + b) / 2), s.turns ?? 0);
+  return (turns + (s.mode === 'game' ? 0 : turnsIn(s.points[0] + s.points[1]))) % 2 === 1;
+}
+
+/** How that was counted until `Rules.Ends`: the games of the whole match in one row. */
+export function endsBefore(s: Score): boolean {
   const total = s.sets.reduce((n, x) => n + x[0] + x[1], 0) + s.games[0] + s.games[1];
-  const byGames = Math.floor((total + 1) / 2);
-  const inBreak = s.mode === 'game' ? 0 : Math.floor((s.points[0] + s.points[1]) / 6);
-  return (byGames + inBreak) % 2 === 1;
+  return (Math.ceil(total / 2) + (s.mode === 'game' ? 0 : turnsIn(s.points[0] + s.points[1]))) % 2 === 1;
 }
 
 export function setsWon(s: Score, team: Team): number {
@@ -92,6 +101,8 @@ export function addPoint(s: Score, team: Team): Score {
   if (!gameWon) return s;
 
   const wasTiebreak = s.mode === 'tiebreak';
+  // The change after the last point is the one after the set.
+  if (wasTiebreak) s.turns = (s.turns ?? 0) + turnsIn(own + opp - 1);
   s.games[team]++;
   s.points = [0, 0];
   s.gameIndex++;

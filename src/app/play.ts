@@ -287,7 +287,7 @@ export class Play {
     this.meanwhile.value = '';
     this.hooks.changed();
     if (quick.length) this.montage(quick);
-    else this.keyPoint();
+    else this.keyPoint(true);
   }
 
   /** The points that played themselves. The best of them comes by when it is worth watching, and otherwise the match goes straight on. */
@@ -309,7 +309,7 @@ export class Play {
     const goOn = (): void => {
       book(points.length);
       if (over) this.finishMatch();
-      else this.keyPoint();
+      else this.keyPoint(show === points.length - 1);
     };
     if (show < 0) {
       this.meanwhile.value = `${playedFor(points.length)}${line && `. ${line}`}`;
@@ -334,7 +334,7 @@ export class Play {
     });
     this.director.roll(film, { from: Math.max(0, film.strokes[from]!.at - 0.3), speed: 1.15, linger: why ? 5 : 1.9, drama: true, tricks });
     this.reveal = () => {
-      this.caption.value = endingOf(film, this.names).line;
+      this.caption.value = `${endingOf(film, this.names).line}${film.next?.change ? '. You change ends' : ''}`;
       book(show + 1);
     };
     this.then = () => {
@@ -359,7 +359,8 @@ export class Play {
     });
   }
 
-  private keyPoint(): void {
+  /** `follows`: the point before this one has just been in the picture. */
+  private keyPoint(follows: boolean): void {
     this.session.begin();
     this.helm.begin();
     this.lead.value = !settings.value.seen.includes('yours');
@@ -367,9 +368,10 @@ export class Play {
     this.hooks.changed();
     this.announce();
     buzz(18);
-    // The server takes a breath, long enough to read what is at stake.
-    const breath = this.lead.value ? 3.4 : this.meanwhile.value ? 2 : 1.15;
-    this.watch(this.session.film!, -breath);
+    // Everybody walks to their places, and the server takes a breath: long enough to read what is at stake.
+    const film = this.session.film!;
+    const breath = this.director.approach(film, this.lead.value ? 3.6 : this.meanwhile.value ? 2.4 : 1.6, follows);
+    this.watch(film, -breath);
     this.phase.value = 'stakes';
     this.later(breath + 0.2, () => {
       firstTime('yours');
@@ -443,7 +445,10 @@ export class Play {
       if (!this.spared.say) now = -1;
     }
     if (this.next.peek() !== now) this.next.value = now;
-    if (s.moment().kind === 'done') this.then ??= () => this.finishPoint();
+    if (s.moment().kind === 'done') {
+      if (!this.practice) s.settle();
+      this.then ??= () => this.finishPoint();
+    }
     const stroke = s.film!.strokes.at(-1);
     const mine = taker === s.me && stroke && !s.rally!.contacts[Kind.Serve]!.ok;
     const spot = mine ? under(s.rally!, stroke, s.me, this.director.t - s.since) : null;
@@ -477,7 +482,7 @@ export class Play {
     batch(() => {
       this.phase.value = 'ending';
       this.shout.value = { text: shout, good: won };
-      this.caption.value = `${line}.${film.strokes.some((x) => x.hitter === this.session.me) ? '' : ' The ball never came to you.'}`;
+      this.caption.value = `${line}.${film.strokes.some((x) => x.hitter === this.session.me) ? '' : ' The ball never came to you.'}${film.next?.change ? ' You change ends.' : ''}`;
       if (!this.practice) {
         this.score.value = after;
         this.bars.value = [...this.bars.value, { ours: won, key: true }];

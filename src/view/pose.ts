@@ -118,7 +118,7 @@ export function poseFigure(f: Figure, p: Puppet, a: Cue): void {
 
   // Which swing, if any.
   const usual = a.relaxed ? RELAXED : READY;
-  const carry = five ? smooth((t - five.from) / 0.5) * (a.relaxed ? smooth((five.at + TOGETHER + 0.5 - t) / 0.5) : 1) : 0;
+  const carry = Math.max(a.carry ?? 0, five ? smooth((t - five.from) / 0.5) * (a.relaxed ? smooth((five.at + TOGETHER + 0.5 - t) / 0.5) : 1) : 0);
   const ready = carry > 0 ? mixKey({ u: 0, ...usual }, { u: 0, ...CARRY }, carry) : usual;
   let key: Key = { ...ready, u: 0 };
   /** The hips and the chest are a little ahead of the arm: that is where a stroke comes from. */
