@@ -168,6 +168,8 @@ export class Play {
   /** The answer to a puzzle has been given, so the rest may be skipped. */
   readonly given = signal(false);
   private movedTarget = false;
+  /** Where I wanted this ball to go when I let it come on, for the next time that I can hit it. */
+  private meant: { ball: string; x: number; y: number } | null = null;
   /** What the game put ready for this ball. */
   private ready: Choice | null = null;
   /** Where my finger sends me. */
@@ -541,6 +543,8 @@ export class Play {
     if (this.phase.value !== 'shot') return;
     buzz(6);
     this.learned();
+    const { tx, ty } = this.decision.peek()!.choice;
+    this.meant = when && this.movedTarget ? { ball: this.ball, x: tx, y: ty } : null;
     if (when) this.session.letGo(when);
     else this.session.leave();
     this.clear();
@@ -608,6 +612,14 @@ export class Play {
     // After the lesson, because that may be the one that brings the light.
     this.name(this.shows('open'));
     this.consider(choice);
+    const { meant } = this;
+    this.meant = null;
+    if (meant?.ball === this.ball && !mine) this.drag(meant.x, meant.y, false);
+  }
+
+  /** Which ball of the match this is. */
+  private get ball(): string {
+    return `${this.session.save.keys.length} ${this.session.rally!.shots}`;
   }
 
   /** The next thing to know, if there is one that goes with this ball. */
