@@ -104,7 +104,7 @@ const HOP = 1.2;
 const DEAD = 9;
 const STICK = 52;
 /** Pixels that a thumb has to move on a stick before it means something else than before. */
-const LOOSE = 14;
+const LOOSE = 20;
 /** Seconds: a shorter touch without a move is a tap, a longer one holds me where I am. */
 const TAP = 0.3;
 /** Pixels from the edges of the screen to the middle of a stick that nobody touches. */
@@ -193,10 +193,8 @@ export class Director {
   /** The finger that steers me: where it went down, or where it pulled the middle to, and where it is now. */
   private stick: {
     id: number; x: number; y: number; dx: number; dy: number; since: number; moved: boolean; held: boolean;
-    /** To the right on the floor for this thumb, while the camera looks aside after a ball: a push goes on the way it went. */
-    across?: THREE.Vector3 | undefined;
-    /** Where the thumb was when the camera had come back. As soon as it moves on, it goes by the picture again. */
-    back?: { x: number; y: number } | undefined;
+    /** While the camera looks aside after a ball, a push goes on the way it went: where the thumb is, and what was to the right then. */
+    keeps?: { x: number; y: number; across: THREE.Vector3 } | undefined;
   } | null = null;
   private readonly knob = document.createElement('div');
   /** Two sticks at the bottom of the screen, one for me and one for the camera, instead of a thumb that may push anywhere. */
@@ -474,8 +472,9 @@ export class Director {
     /** Tells which way the finger pushes, on court: up is where I look by myself, so a glance with the right stick never bends my run. */
     const push = (): void => {
       const s = this.stick!;
-      if (s.back && Math.hypot(s.dx - s.back.x, s.dy - s.back.y) > LOOSE) s.across = s.back = undefined;
-      const { x: rx, z: rz } = s.across ?? this.across;
+      // As soon as the thumb moves on, it goes by the picture again.
+      if (s.keeps && Math.hypot(s.dx - s.keeps.x, s.dy - s.keeps.y) > LOOSE) s.keeps = undefined;
+      const { x: rx, z: rz } = s.keeps?.across ?? this.across;
       const long = Math.hypot(s.dx, s.dy);
       const [side, up] = [s.dx / long, -s.dy / long];
       this.on.steer?.({ kind: 'push', x: side * rx + up * rz, y: -(side * rz - up * rx), ...(this.sticks ? { pace: paceOfPush(long) } : {}) });
@@ -942,14 +941,10 @@ export class Director {
   /** How far a low camera has swung aside after a ball into the side fence, in degrees. */
   private swung = 0;
 
-  /** A look aside after the ball doesn't bend a run that has already begun. A thumb that comes down during it goes by what it sees. */
+  /** A look aside after the ball doesn't bend a run that has already begun. */
   private steady(): void {
     const s = this.stick;
-    if (!s) return;
-    if (this.swung !== 0) {
-      s.across ??= this.across.clone();
-      s.back = undefined;
-    } else if (s.across) s.back ??= { x: s.dx, y: s.dy };
+    if (s && this.swung !== 0) s.keeps ??= { x: s.dx, y: s.dy, across: this.across.clone() };
   }
 
   /** The camera of the low views, or null while the ordinary one tells the story. */
