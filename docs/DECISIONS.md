@@ -309,3 +309,8 @@ One line each: what was chosen, and why.
 - **The kit goes with the hall we call home, not with where a match is**: a team also wears it away. A team that plays at home in the open air is at TCH, so it stays in the club shirt.
 - **Padelcasa has its real logo on the shirt, the other shirts have prints of our own**: Jesse said that the Padelcasa logo is fine. The game is on a public site, so the brands and sponsors on the other photos stay off.
 - **All shorts are black, and white under the white shirt**: Jesse's choice.
+- **The players come from free human models, no longer from code** (Jesse, 27 December: it should almost feel like watching padel on TV): the faceted figures were the first thing that gave away that it is drawn. This replaces "stylised low-poly, built in code" of the spec; the licence is clear (CC0).
+- **Only the players and how they move, in this first round**: Jesse asked for a small step. Courts, light and cameras are the next ones.
+- **No recorded movements**: the free ones have no padel in them, and a stroke has to meet the ball of the engine exactly. The strokes stay our own poses, with more weight and timing in between.
+- **"Man or woman" is a choice when you make a player**: with real bodies it shows. Careers from before go by their hair and what they wear.
+- **Colours of hair and skin are toned down for the light** (`real` in `figure.ts`): they were picked for a cartoon, and careers keep them.

@@ -11,6 +11,14 @@ const plain = { cap: undefined, headband: undefined };
 
 export const LOOKS: readonly LookPart[] = [
   {
+    // Careers from before this choice have none, and go by their hair and what they wear: see `isWoman` in `figure.ts`.
+    key: 'figure', label: 'Body',
+    options: [
+      { id: 'man', name: 'Man', body: { woman: false } },
+      { id: 'woman', name: 'Woman', body: { woman: true } },
+    ],
+  },
+  {
     key: 'build', label: 'Build',
     options: [
       { id: 'light', name: 'Light', body: { height: 1.88, girth: 0.84, shoulders: 0.9, belly: 0 } },

@@ -25,6 +25,7 @@ import { MatchScreen } from './ui/Match.tsx';
 import { Review } from './ui/Review.tsx';
 import { Settings } from './ui/Settings.tsx';
 import { Sheet } from './ui/Sheet.tsx';
+import { loadBodies } from './view/bodies.ts';
 import { Director } from './view/director.ts';
 
 /** What the back button of the phone does when nothing lies on top. On the front page it closes the game. */
@@ -65,9 +66,18 @@ function App() {
 async function boot(): Promise<void> {
   const canvas = document.querySelector<HTMLCanvasElement>('#stage')!;
   const tags = document.querySelector<HTMLElement>('#tags')!;
+  // Twice, because one lost file would mean no game at all.
+  const people = loadBodies().catch(loadBodies);
   await loadSettings();
   // The boards around the court use the same type as the interface.
   await Promise.race([document.fonts.load('800 88px "Barlow Condensed"'), new Promise((r) => setTimeout(r, 1200))]);
+  try {
+    await people;
+  } catch {
+    // A phone that has just lost its connection, mostly.
+    document.body.innerHTML = '<p class="failed">The players could not be loaded. Check your connection and <a href="">try again</a>.</p>';
+    return;
+  }
   let d: Director;
   try {
     d = new Director(canvas, tags, settings.value.court);

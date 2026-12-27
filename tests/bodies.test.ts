@@ -10,6 +10,7 @@ import { fiveOf } from '../src/view/five.ts';
 import { baseYaw, wrap } from '../src/view/space.ts';
 import { Troupe } from '../src/view/troupe.ts';
 import { setupFor, stepOn } from './helpers.ts';
+import './on-disk.ts';
 
 function films(seed: number): Film[] {
   const out: Film[] = [];
@@ -133,11 +134,59 @@ describe('a body on court', () => {
     expect(near / tries).toBeGreaterThan(0.8);
   });
 
+  const placeOf = (seat: number, bone: number): THREE.Vector3 => new THREE.Vector3().setFromMatrixPosition(troupe.actors[seat]!.figure.bones[bone]!.matrixWorld);
+
+  test('keeps a foot where it is until it makes a step, also in a run', () => {
+    const before = new Map<string, { x: number; z: number; k: number; t: number }>();
+    let stood = 0;
+    let slid = 0;
+    let stepped = 0;
+    watch((seat, t) => {
+      const { puppet } = troupe.actors[seat]!;
+      puppet.feet!.forEach((f, i) => {
+        const key = `${seat}${i}`;
+        const was = before.get(key);
+        // The left foot of a left-hander is the right one in the mirror.
+        const ball = placeOf(seat, (i === 0) === !puppet.left ? B.toeL : B.toeR);
+        if (was && t > was.t && t - was.t < 0.02) {
+          if (was.k < 0 && f.k < 0 && ball.y < 0.06) {
+            stood++;
+            if (Math.hypot(ball.x - was.x, ball.z - was.z) > 0.012) slid++;
+          } else if (was.k < 0 && f.k >= 0) stepped++;
+        }
+        before.set(key, { x: ball.x, z: ball.z, k: f.k, t });
+      });
+    }, 1);
+    expect(stepped).toBeGreaterThan(300);
+    expect(slid / stood).toBeLessThan(0.03);
+  });
+
+  test('has the ball in the middle of the racket when it is hit, and never moves faster than an arm can', () => {
+    const off: number[] = [];
+    const last = new Map<number, { hand: THREE.Vector3; t: number; f: Film }>();
+    let fastest = 0;
+    watch((seat, t, f, ball) => {
+      const hand = placeOf(seat, B.racket);
+      const was = last.get(seat);
+      if (was && was.f === f && t > was.t) fastest = Math.max(fastest, hand.distanceTo(was.hand) / (t - was.t));
+      last.set(seat, { hand, t, f });
+      const s = f.strokes.find((x) => x.hitter === seat && Math.abs(x.at - t) < 1 / 120);
+      if (!s || s.trick) return;
+      const { figure: { bones, dims } } = troupe.actors[seat]!;
+      off.push(new THREE.Vector3(0, dims.sweet, 0).applyMatrix4(bones[B.racket]!.matrixWorld).distanceTo(new THREE.Vector3(ball.x, ball.y, ball.z)));
+    });
+    off.sort((a, b) => a - b);
+    expect(off.length).toBeGreaterThan(60);
+    expect(off[Math.floor(off.length * 0.9)]).toBeLessThan(0.05);
+    expect(off.at(-1)).toBeLessThan(0.35);
+    expect(fastest).toBeLessThan(28);
+  });
+
   test('walks to its partner after a point they win, and gives a high five with both feet on the floor', () => {
     /** The palm of the hand without a racket. */
     const palm = (seat: number): THREE.Vector3 => {
       const { figure: { bones, dims }, puppet } = troupe.actors[seat]!;
-      return new THREE.Vector3(0, -dims.fore - 0.08, 0).applyMatrix4(bones[puppet.left ? B.foreR : B.foreL]!.matrixWorld);
+      return new THREE.Vector3(0, -dims.palm, 0).applyMatrix4(bones[puppet.left ? B.handR : B.handL]!.matrixWorld);
     };
     let met = 0;
     const apart: number[] = [];

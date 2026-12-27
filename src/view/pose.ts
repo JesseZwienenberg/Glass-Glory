@@ -1,0 +1,478 @@
+/**
+ * Bends a body into shape for one moment: from what it is doing (`motion.ts`) and where its feet are (`feet.ts`) to the
+ * place of every bone. Everything is worked out for a right-hander; for a left-hander the world is mirrored on the way in
+ * and the bones on the way out.
+ */
+import * as THREE from 'three';
+import { moveFeet, type Place } from './feet.ts';
+import { B, holds, inside, orient, other, type Dims, type Figure, type Joints } from './figure.ts';
+import { ABOVE, CARRY, NECK, OFFSET, RAISED, READY, RELAXED, SHORT, SLUMP, SPIN, SWINGS, TOGETHER, type Cue, type Key, type N3, type Puppet } from './motion.ts';
+import { baseYaw, smooth, wrap } from './space.ts';
+
+const V = (x = 0, y = 0, z = 0): THREE.Vector3 => new THREE.Vector3(x, y, z);
+const M = (): THREE.Matrix4 => new THREE.Matrix4();
+const Q = (): THREE.Quaternion => new THREE.Quaternion();
+const clamp = THREE.MathUtils.clamp;
+
+/** Two-bone reach: returns the middle joint; pulls `end` in when it is too far. */
+function reach(root: THREE.Vector3, end: THREE.Vector3, l1: number, l2: number, pole: THREE.Vector3, mid: THREE.Vector3): void {
+  const dir = tmp.a.subVectors(end, root);
+  let d = dir.length();
+  const max = (l1 + l2) * 0.998;
+  if (d > max) {
+    dir.multiplyScalar(max / d);
+    end.addVectors(root, dir);
+    d = max;
+  }
+  d = Math.max(d, Math.abs(l1 - l2) + 0.02);
+  dir.normalize();
+  const a = (l1 * l1 - l2 * l2 + d * d) / (2 * d);
+  const h = Math.sqrt(Math.max(0, l1 * l1 - a * a));
+  const side = tmp.b.copy(pole).addScaledVector(dir, -pole.dot(dir));
+  if (side.lengthSq() < 1e-6) side.set(0, 0, 1);
+  side.normalize();
+  mid.copy(root).addScaledVector(dir, a).addScaledVector(side, h);
+}
+
+/** The middle of the chest, for a body of 1.8 m: hands go around it, and not through it. */
+const HEART: N3 = [-0.04, 1.3, -0.04];
+
+/** From one direction to another along the shortest arc, with its length in between. */
+function arc(a: N3, b: N3, s: number, about: N3, up = 1): N3 {
+  const p = tmp.a.set(a[0] - about[0], (a[1] - about[1]) * up, a[2] - about[2]);
+  const q = tmp.b.set(b[0] - about[0], (b[1] - about[1]) * up, b[2] - about[2]);
+  const [lp, lq] = [p.length(), q.length()];
+  const long = lp + (lq - lp) * s;
+  p.divideScalar(lp || 1);
+  q.divideScalar(lq || 1);
+  const angle = Math.acos(clamp(p.dot(q), -1, 1));
+  if (angle > 0.02 && angle < 3) p.multiplyScalar(Math.sin((1 - s) * angle) / Math.sin(angle)).addScaledVector(q, Math.sin(s * angle) / Math.sin(angle));
+  else p.lerp(q, s).normalize();
+  return [about[0] + p.x * long, about[1] + (p.y * long) / up, about[2] + p.z * long];
+}
+
+const ZERO: N3 = [0, 0, 0];
+/** `s` for the hands, `d` for the racket, which follows later. */
+const mixKey = (a: Key, b: Key, s: number, d = s): Key => {
+  const m = (p: number, q: number): number => p + (q - p) * s;
+  return {
+    u: 0, r: arc(a.r, b.r, s, HEART), d: arc(a.d, b.d, d, ZERO), l: arc(a.l, b.l, s, HEART), twist: m(a.twist, b.twist), pitch: m(a.pitch, b.pitch), low: m(a.low, b.low),
+    kick: m(a.kick ?? 0, b.kick ?? 0), wide: m(a.wide ?? 0, b.wide ?? 0), hold: m(a.hold ?? 0, b.hold ?? 0),
+  };
+};
+
+const tmp = { a: V(), b: V(), c: V(), m: M(), q: Q(), r: Q() };
+const j = {
+  hips: V(), waist: V(), chest: V(), neck: V(), head: V(), shL: V(), shR: V(), hip: V(), handL: V(), handR: V(), elL: V(), elR: V(), knee: V(), ankle: V(), ball: V(),
+  dir: V(), front: V(), up: V(), pole: V(), grip: V(), clav: V(), fist: V(),
+};
+const rot = { root: M(), pelvis: M(), spine: M(), chest: M(), head: M(), neck: M(), clav: M() };
+const euler = new THREE.Euler();
+
+/** What never changes about somebody: how their hands lie on their arms when they hang loose. */
+interface Loose { hand: THREE.Quaternion; arm: THREE.Quaternion }
+const loose = new WeakMap<Joints, [Loose, Loose]>();
+function looseOf(r: Joints, left: boolean): [Loose, Loose] {
+  const had = loose.get(r);
+  if (had) return had;
+  const of = (side: 'L' | 'R'): Loose => {
+    const p = (name: string): THREE.Vector3 => mirrored(r[name + side]!, left);
+    const front = inside(p('shoulder'), p('elbow'), p('wrist'), V());
+    const arm = Q().setFromRotationMatrix(orient(M(), V(), p('shoulder').sub(p('elbow')), front));
+    const fore = Q().setFromRotationMatrix(orient(M(), V(), p('elbow').sub(p('wrist')), front));
+    const free = (side === 'L') === !left;
+    const hand = Q().setFromRotationMatrix(orient(M(), V(), p('wrist').sub(free ? p('middle') : mirrored(holds(r, side), left)), p('index').sub(p('pinky'))));
+    return { hand: fore.invert().multiply(hand), arm };
+  };
+  // The free arm first, as if it were the left one.
+  const both: [Loose, Loose] = left ? [of('R'), of('L')] : [of('L'), of('R')];
+  loose.set(r, both);
+  return both;
+}
+const mirrored = (p: THREE.Vector3, left: boolean): THREE.Vector3 => V(left ? -p.x : p.x, p.y, p.z);
+
+/** Mirrors a bone's place and rotation left to right. */
+function flip(m: THREE.Matrix4): void {
+  const e = m.elements;
+  for (const i of [1, 2, 4, 8, 12]) e[i] = -e[i]!;
+}
+
+/** How far `q` turns around its own y axis. */
+const twistOf = (q: THREE.Quaternion): number => wrap(2 * Math.atan2(q.y, q.w));
+const TURN = V(0, 1, 0);
+
+export function poseFigure(f: Figure, p: Puppet, a: Cue): void {
+  const D: Dims = f.dims;
+  const { rest } = D;
+  const { t, five } = a;
+  const hand = p.left ? -1 : 1;
+  const speed = Math.hypot(a.vx, a.vz);
+  const spin = a.swings.reduce((sum, s) => sum + (s.trick === 'spin' ? smooth(clamp((t - s.t + SPIN.from) / SPIN.time, 0, 1)) : 0), 0);
+  const yaw = baseYaw(p.seat) + p.turn - spin * Math.PI * 2 * hand;
+  const cos = Math.cos(yaw);
+  const sin = Math.sin(yaw);
+  // World to body: x = left, z = forward.
+  const toLocal = (wx: number, wz: number): [number, number] => [(wx * cos - wz * sin) * hand, wx * sin + wz * cos];
+  const toWorld = (x: number, z: number): [number, number] => [x * hand * cos + z * sin, -x * hand * sin + z * cos];
+  const hs = D.shoulderY / 1.42;
+
+  // Which swing, if any.
+  const usual = a.relaxed ? RELAXED : READY;
+  const carry = five ? smooth((t - five.from) / 0.5) * (a.relaxed ? smooth((five.at + TOGETHER + 0.5 - t) / 0.5) : 1) : 0;
+  const ready = carry > 0 ? mixKey({ u: 0, ...usual }, { u: 0, ...CARRY }, carry) : usual;
+  let key: Key = { ...ready, u: 0 };
+  /** The hips and the chest are a little ahead of the arm: that is where a stroke comes from. */
+  let hipTwist = key.twist;
+  let chestTwist = key.twist;
+  let inSwing = 0;
+  let hop = 0;
+  let extraLow = 0;
+  let bend = 0;
+  let tall = 0;
+  let tilt = 0;
+  let overhead = 0;
+  let near = 0;
+  let heading = '';
+  /** How far the ball is from where this swing would meet it by itself, and how near that moment is. */
+  const missed = { much: 0, x: 0, z: 0 };
+  for (const s of a.swings) {
+    const u = t - s.t;
+    const spec = SWINGS[s.kind];
+    const first = spec.prep[0]!.u - 0.34;
+    const last = spec.after[0]!.u + 0.5;
+    if (u < first || u > last) continue;
+    // The hand must put the sweet spot on the ball at contact.
+    const off = OFFSET[s.kind];
+    const d = tmp.c.set(...spec.hit.d).normalize().clone();
+    const armLen = (D.upper + D.fore) * 0.985 + D.fist * 0.7;
+    const grip: N3 = [off.x - d.x * D.sweet, s.at.y - d.y * D.sweet, off.z - d.z * D.sweet];
+    const close = smooth(1 - Math.abs(u) / 0.16);
+    if (close > missed.much) {
+      const [x, z] = toLocal(s.at.x - a.x + a.vx * u, s.at.z - a.z + a.vz * u);
+      Object.assign(missed, { much: close, x: x - off.x, z: z - off.z });
+    }
+    const above = ABOVE.has(s.kind);
+    // For a high ball the body leans over and the shoulder goes up.
+    const shoulder: N3 = [-D.shoulderX, D.shoulderY - spec.hit.low + (above ? 0.1 : 0), 0.06];
+    // For a trick the body twists and bends far enough to matter: down to a ball that is out of reach.
+    let { pitch } = spec.hit;
+    if (s.kind === s.trick) {
+      const chest = D.shoulderY - D.waistY;
+      const [sinT, cosT] = [Math.sin(spec.hit.twist), Math.cos(spec.hit.twist)];
+      const far = (): number => {
+        const ahead = chest * Math.sin(pitch);
+        shoulder[0] = ahead * sinT - D.shoulderX * cosT;
+        shoulder[1] = D.waistY - spec.hit.low + chest * Math.cos(pitch);
+        shoulder[2] = ahead * cosT + D.shoulderX * sinT;
+        return Math.hypot(grip[0] - shoulder[0], grip[1] - shoulder[1], grip[2] - shoulder[2]);
+      };
+      while (far() > armLen && s.kind !== 'back' && pitch < 1.15) pitch += 0.05;
+    }
+    const flat = (grip[0] - shoulder[0]) ** 2 + (grip[2] - shoulder[2]) ** 2;
+    const room = Math.sqrt(Math.max(0.0025, armLen * armLen - flat));
+    const lift = Math.max(0, grip[1] - shoulder[1] - room);
+    const drop = Math.max(0, shoulder[1] - grip[1] - room);
+    // First on the toes. What is still missing is a jump, that takes as long as gravity makes it.
+    const toes = Math.min(lift, 0.09 * D.s);
+    tall += toes * smooth(1.6 - Math.abs(u) / 0.16);
+    if (lift > toes) hop += (lift - toes) * Math.max(0, 1 - u ** 2 / Math.max(0.026, (lift - toes) / 4.9));
+    if (above) tilt += 0.24 * smooth(1.5 - Math.abs(u + 0.02) / 0.2);
+    const deep = Math.max(0, 1 - (u / 0.42) ** 2);
+    extraLow += Math.min(drop, 0.36 * D.s) * deep;
+    bend += clamp((drop - 0.3 * D.s) * 2, 0, 0.4) * deep;
+    const contact: Key = { ...spec.hit, u: 0, pitch, r: [grip[0] / D.s, grip[1] / hs, grip[2] / D.s] };
+    const keys: Key[] = [{ ...ready, u: first }, ...spec.prep, contact, ...spec.after, { ...ready, u: last }];
+    const at = (when: number): Key => {
+      let i = 0;
+      while (i + 2 < keys.length && keys[i + 1]!.u <= when) i++;
+      const [k0, k1] = [keys[i]!, keys[i + 1]!];
+      const q = clamp((when - k0.u) / (k1.u - k0.u), 0, 1);
+      // Into the ball the hand speeds up and the racket whips through after it; then both run out.
+      if (k1.u === 0) return mixKey(k0, k1, q ** 2, q ** 3);
+      if (k0.u === 0) return mixKey(k0, k1, 1 - (1 - q) ** 1.8, 1 - (1 - q) ** 2.2);
+      return mixKey(k0, k1, smooth(q));
+    };
+    key = at(u);
+    const calm = Math.min(1, Math.min(u - first, last - u) / 0.2);
+    hipTwist = at(u + 0.075).twist;
+    chestTwist = at(u + 0.03).twist;
+    inSwing = calm;
+    near = Math.max(near, Math.min(1, Math.max(0, 1.4 - Math.abs(u + 0.04) / 0.13)));
+    if (above) overhead = inSwing;
+    heading = `${s.kind}${s.t.toFixed(2)}`;
+  }
+  // A new plan halfway through a swing flows out of the old one.
+  if (p.last && p.heading && heading && heading !== p.heading) {
+    p.from = p.last;
+    p.settle = 1;
+  }
+  p.heading = heading;
+  if (p.from && p.settle > 0) {
+    const k = p.settle * p.settle * (3 - 2 * p.settle) * (1 - missed.much);
+    key = mixKey(key, p.from, k);
+    hipTwist += (p.from.twist - hipTwist) * k;
+    chestTwist += (p.from.twist - chestTwist) * k;
+  }
+  p.last = key;
+  hipTwist -= key.twist;
+  chestTwist -= key.twist;
+
+  // Split step when the other pair hits.
+  let split = 0;
+  for (const s of a.splits) {
+    const u = t - s;
+    if (u > -0.2 && u < 0.36) {
+      if (u < 0.08) hop += 0.08 * D.s * Math.max(0, 1 - ((u + 0.06) / 0.14) ** 2);
+      split = Math.max(split, Math.sin(clamp((u + 0.2) / 0.56, 0, 1) * Math.PI));
+    }
+  }
+
+  const run = clamp((speed - 0.35) / 1.4, 0, 1);
+  const still = (1 - run) * (1 - inSwing);
+  const breathe = Math.sin(p.clock * 2.1 + p.seat * 1.7);
+  /** Nobody stands like a statue: the weight goes from one foot to the other. */
+  const sway = Math.sin(p.clock * 1.15 + p.seat * 2.3) * 0.7 + Math.sin(p.clock * 2.7 + p.seat) * 0.3;
+  const after = smooth((t - a.endAt) / 0.5);
+  const slump = after * Math.max(0, -a.mood);
+  if (slump > 0) key = mixKey(key, { u: 0, ...SLUMP }, slump);
+  if (a.mood > 0 && after > 0) {
+    // Not all the time: an arm gets tired.
+    const now = (t - a.endAt) % 7.5;
+    key = mixKey(key, { u: 0, ...RAISED }, a.mood * smooth(now / 0.6) * smooth((3.2 - now) / 0.8));
+  }
+  // The free hand for the high five goes up on the way, back a little, and forward.
+  const u = five ? t - five.at : -9;
+  const clap = smooth((u + 0.55) / 0.34) * (1 - smooth((u - 0.14) / 0.42));
+  const back = u < 0 ? smooth(-u / 0.17) : 0;
+  key.twist += (0.3 * back - 0.25) * clap;
+
+  // Somebody who is not swinging turns the shoulders along with the head.
+  const relative = wrap(p.gaze + spin * Math.PI * 2 * hand);
+  const eyes = clamp(relative, -NECK, NECK) * hand;
+  key.twist += clamp(eyes * 0.35, -0.45, 0.45) * (1 - inSwing) * (1 - slump);
+  // A ball that comes by: they stretch, lean and jump for it, and fall just short.
+  const grab = p.stretch * (1 - inSwing) * (1 - slump);
+  const [gx, gz] = grab > 0.01 ? toLocal(p.to.x - a.x, p.to.z - a.z) : [0, 0];
+  if (grab > 0.01) {
+    key.twist += clamp(Math.atan2(gx, Math.max(0.1, gz)), -1, 1) * 0.5 * grab;
+    key.low += (clamp(0.42 - p.to.y * 0.3, 0.06, 0.34) - key.low) * grab;
+    hop += clamp(p.to.y - 2.1, 0, 0.6) * 0.55 * grab;
+  }
+
+  // Running arms: against the legs, elbows bent.
+  const ph = p.phase * Math.PI * 2;
+  const free = run * (1 - inSwing) * (1 - slump);
+  const armSwing = Math.sin(ph) * free;
+  const hold = clamp((key.hold ?? 0) * (1 - clap) * (1 - grab) * (1 - 0.9 * free), 0, 1);
+  key.r = [key.r[0] - 0.12 * free, key.r[1] + 0.04 * Math.abs(armSwing), key.r[2] - 0.14 * free + 0.17 * armSwing];
+  key.l = [key.l[0] + 0.12 * free, key.l[1] + 0.06 * Math.max(0, -armSwing) - 0.02 * free, key.l[2] - 0.16 * free - 0.26 * armSwing];
+
+  const [lvx, lvz] = toLocal(a.vx, a.vz);
+  const bob = run * 0.03 * D.s * Math.abs(Math.cos(ph));
+  const low = (key.low + 0.07 * split + extraLow + 0.035 * run) * D.s - breathe * 0.003 * (1 - run);
+  const lean = tilt + clamp(lvx * 0.035, -0.16, 0.16) + clamp(gx * 0.28, -0.4, 0.4) * grab;
+  const pitch = key.pitch + bend + D.stoop * (1 - inSwing) + clamp(lvz * 0.035, -0.08, 0.16) + clamp(gz * 0.15, -0.1, 0.25) * grab + breathe * 0.008;
+
+  rot.root.makeRotationY(yaw).setPosition(a.x, 0, a.z);
+  j.hips.set(lvx * 0.012 + sway * 0.022 * still * D.s, D.hipY - low + hop + tall + bob, -0.12 * pitch - 0.1 * low);
+  // In a run the hips turn along with the leg that goes forward, and the shoulders against it.
+  const stride = Math.sin(ph) * free * Math.max(0, lvz / Math.max(0.1, speed));
+  rot.pelvis.makeRotationFromEuler(euler.set(pitch * 0.45, (key.twist + hipTwist) * 0.5 - 0.16 * stride, -lean * 0.5 + sway * 0.025 * still, 'YXZ'));
+  rot.chest.makeRotationFromEuler(euler.set(pitch, key.twist + chestTwist + 0.12 * stride, -lean - sway * 0.02 * still, 'YXZ'));
+  rot.spine.makeRotationFromQuaternion(tmp.q.setFromRotationMatrix(rot.pelvis).slerp(tmp.r.setFromRotationMatrix(rot.chest), 0.5));
+
+  const set = (bone: number, m: THREE.Matrix4): void => {
+    if (p.left) flip(m);
+    f.bones[p.left ? other(bone) : bone]!.matrixWorld.multiplyMatrices(rot.root, m);
+  };
+  const put = (bone: number, origin: THREE.Vector3, r: THREE.Matrix4): void => set(bone, tmp.m.copy(r).setPosition(origin));
+  /** A joint of somebody who holds the racket in the right hand. */
+  const joint = (name: string, out: THREE.Vector3): THREE.Vector3 => {
+    const side = name.at(-1);
+    const v = rest[!p.left ? name : side === 'L' ? `${name.slice(0, -1)}R` : side === 'R' ? `${name.slice(0, -1)}L` : name]!;
+    return out.set(p.left ? -v.x : v.x, v.y, v.z);
+  };
+  const { chest: chestAt, waist, neck, hips, head } = j;
+  /** `to` is as far from `from` as in the body as it was made, turned by `r`. */
+  const next = (to: string, from: string, r: THREE.Matrix4, origin: THREE.Vector3, out: THREE.Vector3): THREE.Vector3 =>
+    joint(to, out).sub(joint(from, tmp.c)).applyMatrix4(r).add(origin);
+  const middle = tmp.c.set(0, D.hipY, 0).clone();
+  put(B.pelvis, joint('pelvis', j.up).sub(middle).applyMatrix4(rot.pelvis).add(hips), rot.pelvis);
+  joint('spine', waist).sub(middle).applyMatrix4(rot.pelvis).add(hips);
+  put(B.spine, waist, rot.spine);
+  next('chest', 'spine', rot.spine, waist, chestAt);
+  put(B.chest, chestAt, rot.chest);
+  next('neck', 'chest', rot.chest, chestAt, neck);
+
+  let ly = eyes;
+  for (const s of a.swings) {
+    if (s.trick !== 'blind') continue;
+    // Away from where the ball goes, a moment before it is hit and for a while after.
+    const away = smooth(clamp((t - s.t + 0.34) / 0.2, 0, 1)) * (1 - smooth(clamp((t - s.t - 0.55) / 0.3, 0, 1)));
+    const [side] = toLocal(s.goes ?? 1, 0);
+    ly += ((side > 0 ? -1.15 : 1.15) - ly) * away;
+  }
+  rot.head.makeRotationFromEuler(euler.set(p.nod * (1 - slump) + slump * 0.5, ly, 0, 'YXZ'));
+  rot.neck.makeRotationFromQuaternion(tmp.q.setFromRotationMatrix(rot.chest).slerp(tmp.r.setFromRotationMatrix(rot.head), 0.5));
+  put(B.neck, neck, rot.neck);
+  put(B.head, next('head', 'neck', rot.neck, neck, head), rot.head);
+
+  // Hands. The one with the racket is where the handle is.
+  const ys = (y: number): number => y * hs - low + hop + key.low * D.s;
+  j.handR.set(key.r[0] * D.s, inSwing > 0 ? key.r[1] * hs + hop * (key.r[1] > 1.4 ? 0 : 1 - missed.much) : ys(key.r[1]) - key.low * D.s * 0.6, key.r[2] * D.s);
+  j.handL.set(key.l[0] * D.s, inSwing > 0 ? key.l[1] * hs + hop * 0.6 : ys(key.l[1]) - key.low * D.s * 0.6, key.l[2] * D.s);
+  j.dir.set(...key.d).normalize();
+  if (five && clap > 0) {
+    const [hx, hz] = toLocal(five.hands.x - a.x, five.hands.z - a.z);
+    // The palm is a bit further than the wrist.
+    j.grip.set(hx + 0.05 * back, five.hands.y - D.palm + 0.05 * back, hz - 0.03 - 0.2 * back);
+    j.handL.lerp(j.grip, clap);
+  }
+  // An arm that goes up or across takes its shoulder along.
+  const shoulderOf = (side: 1 | -1, to: THREE.Vector3, out: THREE.Vector3): void => {
+    const [bone, C, S] = side > 0 ? [B.clavL, 'clavL', 'shoulderL'] : [B.clavR, 'clavR', 'shoulderR'];
+    next(C, 'chest', rot.chest, chestAt, j.clav);
+    tmp.m.copy(rot.chest).transpose();
+    const d = tmp.a.copy(to).sub(next(S, C, rot.chest, j.clav, out)).applyMatrix4(tmp.m);
+    const long = Math.max(0.2, d.length());
+    const up = clamp(d.y / long, -0.6, 1);
+    const rise = up > 0 ? up * 0.42 : up * 0.06;
+    const round = clamp(d.z / long, -0.7, 1) * 0.24 + clamp((-side * d.x) / long, 0, 1) * 0.2;
+    rot.clav.makeRotationFromEuler(euler.set(0, -side * round, side * rise, 'YXZ')).premultiply(rot.chest);
+    put(bone, j.clav, rot.clav);
+    next(S, C, rot.clav, j.clav, out);
+  };
+  shoulderOf(-1, j.handR, j.shR);
+  if (grab > 0.01) {
+    const d = tmp.c.set(gx, p.to.y, gz).sub(j.shR);
+    const far = d.length();
+    d.divideScalar(Math.max(far, 1e-3));
+    j.grip.copy(j.shR).addScaledVector(d, clamp(far - D.sweet - SHORT, 0.25, D.upper + D.fore + D.fist * 0.7));
+    j.handR.lerp(j.grip, smooth(grab));
+    j.dir.lerp(d, grab).normalize();
+  }
+  // The hand makes up for that on the way there and back, and doesn't wait for the ball.
+  j.handR.x += missed.x * missed.much;
+  j.handR.z += missed.z * missed.much;
+
+  const [looseL, looseR] = looseOf(rest, p.left);
+  /** From the hand around a handle that points to `dir` back to the wrist: as much towards the elbow as a wrist allows. */
+  const wristOf = (at: THREE.Vector3, shoulder: THREE.Vector3, pole: THREE.Vector3, long: number, out: THREE.Vector3, bend: readonly [number, number]): void => {
+    const to = tmp.a.copy(shoulder).addScaledVector(pole, 0.28).sub(at).normalize();
+    const angle = clamp(Math.acos(clamp(to.dot(j.dir), -1, 1)), bend[0], bend[1]);
+    const side = tmp.b.copy(to).addScaledVector(j.dir, -to.dot(j.dir));
+    if (side.lengthSq() < 1e-5) side.set(0, -1, 0).addScaledVector(j.dir, j.dir.y);
+    side.normalize();
+    out.copy(at).addScaledVector(j.dir, Math.cos(angle) * long).addScaledVector(side, Math.sin(angle) * long);
+  };
+  const Qs = { fore: Q(), hand: Q(), arm: Q(), d: Q() };
+  /** Puts an arm and its hand in place. A turn of the hand is spread over the forearm, and one of the elbow over the upper arm. */
+  const arm = (side: 1 | -1, shoulder: THREE.Vector3, elbow: THREE.Vector3, wrist: THREE.Vector3, l: Loose, turned: THREE.Matrix4 | null, much: number): void => {
+    const [A, A2, F, F2, H] = side > 0 ? [B.armAL, B.armBL, B.foreAL, B.foreBL, B.handL] : [B.armAR, B.armBR, B.foreAR, B.foreBR, B.handR];
+    const front = inside(shoulder, elbow, wrist, tmp.c);
+    if (front.lengthSq() < 1e-7) front.copy(j.pole).negate();
+    const m = orient(tmp.m, shoulder, j.up.subVectors(shoulder, elbow), front);
+    Qs.arm.setFromRotationMatrix(m);
+    const clav = tmp.q.setFromRotationMatrix(rot.chest);
+    Qs.d.copy(l.arm).invert().multiply(clav.invert()).multiply(Qs.arm);
+    const roll = twistOf(Qs.d);
+    set(A2, orient(tmp.m, shoulder, j.up, front));
+    orient(tmp.m, shoulder, j.up, front);
+    set(A, tmp.m.makeRotationFromQuaternion(Qs.arm.multiply(tmp.r.setFromAxisAngle(TURN, -roll * 0.6))).setPosition(shoulder));
+    orient(tmp.m, elbow, j.up.subVectors(elbow, wrist), front);
+    Qs.fore.setFromRotationMatrix(tmp.m);
+    Qs.hand.copy(Qs.fore).multiply(l.hand);
+    if (turned) Qs.hand.slerp(tmp.q.setFromRotationMatrix(turned), much);
+    Qs.d.copy(Qs.fore).invert().multiply(Qs.hand).multiply(tmp.q.copy(l.hand).invert());
+    const wind = twistOf(Qs.d);
+    set(F, tmp.m.makeRotationFromQuaternion(tmp.q.copy(Qs.fore).multiply(tmp.r.setFromAxisAngle(TURN, wind * 0.2))).setPosition(elbow));
+    set(F2, tmp.m.makeRotationFromQuaternion(tmp.q.copy(Qs.fore).multiply(tmp.r.setFromAxisAngle(TURN, wind * 0.7))).setPosition(elbow));
+    set(H, tmp.m.makeRotationFromQuaternion(Qs.hand).setPosition(wrist));
+  };
+
+  if (heading.startsWith('back')) j.pole.set(-0.5, -0.35, -0.9);
+  else j.pole.set(-0.6, -0.8 + overhead * 0.75, -0.45 - 0.2 * overhead).applyMatrix4(tmp.m.copy(rot.chest));
+  j.fist.copy(j.handR);
+  wristOf(j.fist, j.shR, j.pole, D.fist, j.handR, [1.75, 2.75]);
+  const wanted = tmp.c.copy(j.handR).sub(j.fist).clone();
+  reach(j.shR, j.handR, D.upper, D.fore, j.pole, j.elR);
+  j.fist.copy(j.handR).sub(wanted);
+  const handle = orient(M(), j.handR, wanted, j.dir);
+  arm(-1, j.shR, j.elR, j.handR, looseR, handle, 1);
+  put(B.racket, j.fist, orient(M(), j.fist, j.dir, j.front.set(0.15, 0.1, 1)));
+
+  // The free hand, on the throat of the racket when it helps to carry it.
+  let palm: THREE.Matrix4 | null = null;
+  let much = 0;
+  shoulderOf(1, j.handL, j.shL);
+  j.pole.set(0.6, -0.8, -0.45).applyMatrix4(tmp.m.copy(rot.chest));
+  if (hold > 0.01) {
+    const throat = j.grip.copy(j.fist).addScaledVector(j.dir, 0.125 * D.s);
+    wristOf(throat, j.shL, j.pole, D.palm, j.ankle, [1.5, 2.1]);
+    palm = orient(M(), j.ankle, tmp.a.copy(j.ankle).sub(throat), j.dir);
+    much = smooth(hold);
+    j.handL.lerp(j.ankle, much);
+  } else if (clap > 0.01) {
+    // For a high five the palm turns to the front.
+    palm = orient(M(), j.handL, tmp.a.set(0, -1, 0.12 - 0.3 * back), tmp.b.set(-1, 0, 0));
+    much = clap;
+  }
+  reach(j.shL, j.handL, D.upper, D.fore, j.pole, j.elL);
+  arm(1, j.shL, j.elL, j.handL, looseL, palm, much);
+
+  // Legs, from where the feet are.
+  const turned = key.twist * 0.42 * inSwing;
+  const width = (0.17 + 0.05 * split + 0.05 * (key.low / 0.2)) * D.stance * D.s;
+  const place = (side: 1 | -1): Place => {
+    const x = side * (width + (key.wide ?? 0) * D.s);
+    // In a side-on stance the feet line up with the shoulders.
+    const [wx, wz] = toWorld(x * Math.cos(turned), -x * Math.sin(turned) * 1.25 + 0.02);
+    return { x: a.x + wx, z: a.z + wz, yaw: yaw + hand * (side * 0.26 + turned * 0.9) };
+  };
+  const [ex, ez] = toWorld(1, 0);
+  const air = hop > 0.028 * D.s;
+  const feet = moveFeet(p, { x: a.x, z: a.z, vx: a.vx, vz: a.vz, left: { x: ex, z: ez }, places: [place(1), place(-1)], s: D.s, air, busy: near > 0.3 || a.keen });
+  feet.forEach((foot, i) => {
+    const side = i ? -1 : 1;
+    const [hipN, ankleN, ballN] = i ? ['hipR', 'ankleR', 'ballR'] : ['hipL', 'ankleL', 'ballL'];
+    const [thigh, shin, sole, toe] = i ? [B.thighR, B.shinR, B.footR, B.toeR] : [B.thighL, B.shinL, B.footL, B.toeL];
+    const [x, z] = toLocal(foot.x - a.x, foot.z - a.z);
+    const way = wrap(foot.yaw - yaw) * hand;
+    const [fs, fc] = [Math.sin(way), Math.cos(way)];
+    const hip = joint(hipN, j.hip).sub(middle).applyMatrix4(rot.pelvis).add(hips);
+    // From the ankle to the ball of the foot.
+    const [heel, bend] = [joint(ankleN, tmp.a).clone(), joint(ballN, tmp.b).clone()];
+    const long = Math.hypot(bend.x - heel.x, bend.z - heel.z);
+    const high = heel.y - bend.y;
+    const kick = side < 0 ? (key.kick ?? 0) : 0;
+    const flying = air ? Math.min(0.75, hop * 2.6) : 0;
+    /** How far the heel is up: the foot rolls off over its ball at the end of a step, and comes down on the heel. */
+    let roll = flying + 0.1 * inSwing * (1 - run) + 0.07 * split;
+    if (foot.k >= 0) roll += p.running ? run * (0.95 * Math.sin(Math.PI * Math.min(1, foot.k * 1.25 + 0.2)) - 0.3 * smooth((foot.k - 0.72) / 0.2) * (1 - smooth((foot.k - 0.96) / 0.04))) : 0.35 * Math.sin(Math.PI * Math.min(1, foot.k * 1.4));
+    const ankleFor = (h: number): THREE.Vector3 => {
+      const f = long * (1 - Math.cos(h)) + high * Math.sin(h);
+      return j.ankle.set(x + fs * f, bend.y + long * Math.sin(Math.max(0, h)) + high * Math.cos(h) + foot.up + hop * 0.96, z + fc * f);
+    };
+    ankleFor(roll);
+    const reachable = (D.thigh + D.shin) * 0.992;
+    for (let k = 0; k < 9 && roll < 1 && j.ankle.distanceTo(hip) > reachable; k++) ankleFor(roll += 0.1);
+    j.pole.set(fs * 0.8 + side * 0.12, 0.1, fc);
+    if (kick > 0) {
+      j.ankle.lerp(tmp.c.set(-0.16 * D.s, 0.5 * D.s, 0.5 * D.s), kick);
+      j.pole.lerp(tmp.c.set(-0.15, 1, 0.5), kick);
+    }
+    reach(hip, j.ankle, D.thigh, D.shin, j.pole, j.knee);
+    j.front.set(j.pole.x, 0, j.pole.z);
+    set(thigh, orient(tmp.m, hip, j.up.subVectors(hip, j.knee), j.front));
+    set(shin, orient(tmp.m, j.knee, j.up.subVectors(j.knee, j.ankle), j.front));
+    const [rs, rc] = [Math.sin(roll), Math.cos(roll)];
+    j.front.set(fs * rc, -rs, fc * rc);
+    j.up.set(fs * rs, rc, fc * rs);
+    set(sole, orient(tmp.m, j.ankle, j.up, j.front));
+    j.ball.copy(j.ankle).addScaledVector(j.up, -high).addScaledVector(j.front.normalize(), long);
+    // On the floor the toes stay flat while the heel comes up.
+    const flat = clamp(roll, 0, 0.8) * (foot.k < 0 && !air ? 1 : 0.35);
+    const [ts, tc] = [Math.sin(roll - flat), Math.cos(roll - flat)];
+    set(toe, orient(tmp.m, j.ball, j.up.set(fs * ts, tc, fc * ts), j.front.set(fs * tc, -ts, fc * tc)));
+  });
+}
