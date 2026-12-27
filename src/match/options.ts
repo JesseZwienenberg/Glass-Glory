@@ -110,6 +110,10 @@ const CLEARLY = 0.15;
 export const worthWaiting = (all: readonly Chance[]): Chance[] =>
   all.filter((c, i) => c.best.comfort >= HARDLY || !all.slice(i + 1).some((x) => x.best.comfort > c.best.comfort + CLEARLY));
 
+/** Whether I am asked about a ball taken this way: what I am never offered cannot be the answer to a puzzle. */
+export const offered = (r: Rally, kind: ContactKind): boolean =>
+  worthWaiting(chancesOf(r)).some((c) => c.ways.some((w) => w.kind === kind && w.contact.t >= c.from));
+
 /** The way to take the ball for this shot: as it was chosen if that can be, and otherwise the most comfortable one. */
 export function wayFor(ways: readonly Way[], shot: Shot, now: ContactKind): Way {
   const can = ways.filter((w) => w.shots.includes(shot));

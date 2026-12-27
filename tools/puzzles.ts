@@ -14,7 +14,7 @@ import { pointOf, positionOf, printOf, rallyAt } from '../src/puzzles/position.t
 import { CLEAR, study, type Found } from '../src/puzzles/study.ts';
 import { compare } from '../src/match/review.ts';
 import { flawOf, type Flaw } from '../src/match/explain.ts';
-import { withSpot } from '../src/match/options.ts';
+import { offered, withSpot } from '../src/match/options.ts';
 import type { Choice } from '../src/sim/rally.ts';
 import { hash } from '../src/sim/rng.ts';
 import { Kind, type ContactKind } from '../src/sim/contact.ts';
@@ -47,7 +47,7 @@ function search(seed: number, back: boolean): Hit[] {
     const r = rallyAt(position);
     if (back && (HIGH.some((k) => r.contacts[k]!.ok) || !LOW.some((k) => r.contacts[k]!.ok))) continue;
     const found = study(position);
-    if (!found || (back && !LOW.includes(found.best.contact))) continue;
+    if (!found || !offered(r, found.best.contact) || (back && !LOW.includes(found.best.contact))) continue;
     const { a, b, gain } = compare(r, found.best, found.tempting, hash(seed, 6), 400);
     const why = flawOf(b, a, gain, { me: p.me, names: ['', '', '', ''] })?.kind ?? 'rest';
     return [{ ...found, seed, at, print: printOf(r), why }];
