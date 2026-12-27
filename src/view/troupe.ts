@@ -110,7 +110,7 @@ export class Troupe {
     const early = cut ? near : strokesNear(film, before);
     const five = fiveOf(film);
     const after = walkAfter(film);
-    const come = this.coming?.film === film && !film.over ? this.coming.walk : null;
+    const come = this.coming?.film === film ? this.coming.walk : null;
     this.actors.forEach((a, seat) => {
       const c = a.cue;
       const { left } = a.puppet;

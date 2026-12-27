@@ -5,7 +5,7 @@
  * with everybody in place.
  */
 import { place, type Film, type Next } from '../match/film.ts';
-import { teamOf } from '../sim/court.ts';
+import { HALF_WIDTH, teamOf } from '../sim/court.ts';
 import { fiveOf } from './five.ts';
 import { clamp, looks, smooth, type P2 } from './space.ts';
 
@@ -22,9 +22,13 @@ interface Way {
 /** Nobody hurries: the slowest and the fastest pace, and the seconds in which somebody likes to be there. */
 const PACE = [1.15, 1.9] as const;
 const EASY = 3.2;
+/** The same for the way out when they change ends: a rest is waiting there. */
+const OUT = 2.5;
 /** How quickly a walk gets going, and how gently it stops, in m/s². */
 const STARTS = 2.6;
 const STOPS = 1.3;
+/** Somebody who was still running after the ball brakes harder than that. */
+const BRAKES = 5;
 /** Metres from which two people make room for each other, and between which they would touch. */
 const ROOM = 1.3;
 const TOUCH = 0.75;
@@ -122,7 +126,7 @@ export class Walk {
 }
 
 /** One step on the way, around `mate`. */
-function stride(p: Step & { at: number }, w: Way, mate: P2): void {
+function stride(p: Step & { at: number }, w: Way, mate: Step): void {
   let to = w.via[p.at]!;
   let left = Math.hypot(to.x - p.x, to.z - p.z);
   if (left < CORNER && p.at < w.via.length - 1) {
@@ -138,19 +142,23 @@ function stride(p: Step & { at: number }, w: Way, mate: P2): void {
   const dz = p.z - mate.z;
   const off = Math.max(0.05, Math.hypot(dx, dz));
   if (off < ROOM && left > 0.3) {
-    // Everybody keeps to the right, so two who meet go around each other.
     const meets = clamp(-(vx * dx + vz * dz) / (off * Math.max(0.1, pace)), 0, 1);
-    const aside = meets * smooth((ROOM - off) / (ROOM - TOUCH)) * 1.1;
-    const apart = clamp((TOUCH - off) / TOUCH, 0, 1) * 1.6;
-    [vx, vz] = [vx - vz * aside + (dx / off) * apart, vz + vx * aside + (dz / off) * apart];
+    // Whoever goes the same way lets the one in front go first. Everybody else keeps to the right, so two who meet go around each other.
+    const behind = vx * mate.vx + vz * mate.vz > 0.4;
+    const aside = behind ? 0 : meets * smooth((ROOM - off) / (ROOM - TOUCH)) * 1.3;
+    const long = behind ? 1 + 2.5 * meets * smooth((1.05 - off) / 0.4) : Math.hypot(1, aside);
+    const apart = clamp((TOUCH - off) / 0.3, 0, 1) * 0.9;
+    [vx, vz] = [(vx - vz * aside) / long + (dx / off) * apart, (vz + vx * aside) / long + (dz / off) * apart];
   }
   const by = Math.hypot(vx - p.vx, vz - p.vz);
-  const most = STARTS * TICK;
+  const most = (Math.hypot(p.vx, p.vz) > w.pace + 0.2 ? BRAKES : STARTS) * TICK;
   const k = by > most ? most / by : 1;
   p.vx += (vx - p.vx) * k;
   p.vz += (vz - p.vz) * k;
   p.x += p.vx * TICK;
   p.z += p.vz * TICK;
+  const side = Math.abs(p.x);
+  if (side > FENCE[0] && side < FENCE[1]) p.z = clamp(p.z, -OPENING, OPENING);
 }
 
 /** Seconds after the hands have met, and after the end of the point for the pair that lost it, before somebody walks off. */
@@ -158,7 +166,10 @@ const PARTS = 0.4;
 const LOST = 1.05;
 
 /** The way out: through the opening beside the net, on the side where the benches are, and to a place in front of the bench. */
-const EXIT = [{ x: 4.1, z: 0.85 }, { x: 5.35, z: 0.6 }] as const;
+const EXIT = [{ x: 4.1, z: 0.8 }, { x: 5.4, z: 0.6 }] as const;
+/** Between these the fence is beside them, and this far from the net there is an opening in it. */
+const FENCE = [HALF_WIDTH - 0.35, HALF_WIDTH + 0.35] as const;
+const OPENING = 0.9;
 const BENCH = [{ x: 5.75, z: 2.1 }, { x: 5.75, z: 3.3 }] as const;
 /** Which side that is, for whoever looks from behind us: the benches stay where they are when the pairs change ends. */
 export const outOf = ({ swapped }: Pick<Film, 'swapped'>): 1 | -1 => (swapped ? -1 : 1);
@@ -189,7 +200,7 @@ export function walkAfter(film: Film): Walk | null {
     const start = mine ? { x: mine.x, z: mine.z, vx: 0, vz: 0 } : { x: spot.x, z: -spot.y, vx: spot.vx, vz: -spot.vy };
     const to = next.places[seat]!;
     const via = next.change ? [...EXIT, BENCH[first ? 1 : 0]!].map((p) => onSide(seat, side, p)) : [{ x: to.x, z: -to.y }];
-    return { start, from, via, pace: clamp(wayOf(start, next.change ? via.slice(0, 2) : via) / EASY, ...PACE) };
+    return { start, from, via, pace: next.change ? clamp(wayOf(start, via.slice(0, 2)) / OUT, ...PACE) : paceFor(wayOf(start, via)) };
   }));
   known.set(next, walk);
   return walk;
@@ -204,7 +215,7 @@ export function closes(film: Film, linger: number, glad: number): number {
   if (!next!.change) return Math.max(over!.at + linger, five.at + PARTS + 1.1);
   // Until most of them are off the court.
   const out = [0, 1, 2, 3].map((seat) => walk.passes(seat, 5.05)).sort((a, b) => a - b)[2]!;
-  return clamp(out + 0.4, five.at + 2, five.at + 3.7);
+  return clamp(out + 0.3, five.at + 2, five.at + 4.2);
 }
 
 /** Metres of the way that are left when the picture comes back, and nobody saw them walk the rest. */

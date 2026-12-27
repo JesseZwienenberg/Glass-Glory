@@ -315,3 +315,8 @@ One line each: what was chosen, and why.
 - **No recorded movements**: the free ones have no padel in them, and a stroke has to meet the ball of the engine exactly. The strokes stay our own poses, with more weight and timing in between.
 - **"Man or woman" is a choice when you make a player**: with real bodies it shows. Careers from before go by their hair and what they wear.
 - **Colours of hair and skin are toned down for the light** (`real` in `figure.ts`): they were picked for a cartoon, and careers keep them.
+- **The place around the court turns when the pairs change ends, and I stay on the near side** (Jesse, 27 December, asked for the change; how is ours): a camera on the other side would turn left and right around under my thumb after every second game.
+- **Ends are counted per set, and every six points of a tiebreak**: that is the official rule. The engine counted the games of the whole match, which went wrong after a set with an odd number of games. Saved points keep their old wind.
+- **They walk to the bench after the first game of a set too**, although the rules give no rest there: Jesse asked for it.
+- **Before a change of ends the picture goes dark when most of them are off the court**: sitting down and coming back would hold up the match for half a minute. It takes about six seconds after the ball is dead, and a tap skips it.
+- **What happens between two points runs at real speed**, also when a rally is slowed down: a slow walk at 0.7 looked like slow motion.

@@ -663,7 +663,7 @@ export class Director {
     this.plan(f);
     const freezeAt = this.pause;
     // The speed of a rally is for the ball. What they do before and after it is as quick as in real life.
-    let rate = mix(speed, 1, f.over ? smooth((this.t - f.over.at - 0.2) / 0.6) : smooth(-this.t / 0.3));
+    let rate = mix(speed, 1, smooth(Math.max(-this.t / 0.3, f.over ? (this.t - f.over.at - 0.2) / 0.6 : 0)));
     const [ease, slowest, start] = this.hop ? [0.16, 0.2, 0.3] : [0.2, 0.15, 0.45];
     if (freezeAt !== null) rate = Math.min(rate, clamp((freezeAt - this.t) / ease, slowest, 1));
     if (this.since < 1) rate = Math.min(rate, 0.06 + (this.since / start) ** 2);
@@ -853,7 +853,7 @@ export class Director {
     const { ball: mesh } = this.hall;
     mesh.position.set(ball.x, Math.max(ball.y, BALL * BALL_SCALE), ball.z);
     // Between two points nobody needs it: the old one is left behind, and the server takes the next one out of a pocket.
-    const pocket = f.over ? smooth((t - fiveOf(f)!.at - 0.3) / 0.5) * (f.next ? 1 : 0) : this.troupe.pocketed(f, t);
+    const pocket = Math.max(this.troupe.pocketed(f, t), f.next ? smooth((t - fiveOf(f)!.at - 0.3) / 0.5) : 0);
     mesh.visible = pocket < 1;
     mesh.scale.setScalar(BALL_SCALE * (scene ? 0.8 : 1 + 0.5 * this.calm + 0.4 * this.top) * (1 - pocket));
     this.drawTrail(s ?? null, age);
