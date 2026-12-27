@@ -122,6 +122,8 @@ const STORM: Conditions = { ...NORMAL_CONDITIONS, indoor: false, temperature: 6,
 const KICK: Ball = { ...HIGH, y: -5, z: 2.7 };
 /** Far from the net and a little late: where a víbora goes wrong. */
 const FAR: Ball = { ...HIGH, y: -6, z: 2.35, slack: 0.3 };
+/** Later still and lower: the ball that even the best can put in the net. */
+const LATE: Ball = { ...HIGH, y: -7, z: 2.2, slack: 0.15 };
 
 /** What to look at for each signature: first what it brings, then what it costs. */
 const LINES: Readonly<Record<string, readonly [Line, Line]>> = {
@@ -131,7 +133,7 @@ const LINES: Readonly<Record<string, readonly [Line, Line]>> = {
   hands: [lands('A volley on a hard ball', 'volley', { ...VOLLEY, vx: 24 }), lands('An easy volley', 'volley', { ...VOLLEY, slack: 0.6 })],
   nose: [goes('A volley at the net', 'volley', { ...VOLLEY, y: -2 }), ['Six metres back for a lob', (p) => seconds(run(p, 6, true))]],
   fish: [['After the bounce your soft volley reaches', (p) => cm(top(flown(p, 'soft volley', { ...VOLLEY, x: -2, y: -3.2, z: 1 }, [3.8, 3.6]), 'bounce'))], goes('A volley', 'volley', VOLLEY)],
-  corner: [['After the glass your víbora reaches', (p) => cm(top(flown(p, 'vibora', FAR, [4, 7.6]), 'glass'))], ['Into the net, of a hundred late ones:', (p) => `${netted(p, 'vibora', FAR, [4, 7.6])}`]],
+  corner: [['After the glass your víbora reaches', (p) => cm(top(flown(p, 'vibora', FAR, [4, 7.6]), 'glass'))], ['Into the net, of a hundred late ones:', (p) => `${netted(p, 'vibora', LATE, [4, 7.6])}`]],
   swing: [seen('a smash', 'smash'), goes('A smash', 'smash', HIGH)],
   still: [free('a bandeja', 'bandeja'), goes('A smash', 'smash', HIGH)],
   // How high it comes off the glass only starts to differ around level 6: a beginner hits it too softly for that.

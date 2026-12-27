@@ -188,12 +188,16 @@ export function walkAfter(film: Film): Walk | null {
   const side = outOf(film);
   // Whoever stands nearest to the way out goes first, and to the end of the bench.
   const nearest = [0, 2].map((a) => {
-    const x = (seat: number): number => place(film, seat, over.at + 0.6, spot).x * side;
-    return x(a) > x(a + 1) ? a : a + 1;
+    const far = (seat: number): number => {
+      place(film, seat, over.at + 0.6, spot);
+      const door = onSide(seat, side, EXIT[0]);
+      return Math.hypot(door.x - spot.x, door.z + spot.y);
+    };
+    return far(a) < far(a + 1) ? a : a + 1;
   });
-  const walk = new Walk([0, 1, 2, 3].map((seat): Way => {
+  const goes = (ahead: readonly number[]): Walk => new Walk([0, 1, 2, 3].map((seat): Way => {
     const mine = over.winner === teamOf(seat) ? five.pair[seat % 2]! : null;
-    const first = nearest.includes(seat);
+    const first = ahead.includes(seat);
     const late = first ? 0 : 0.25;
     const from = (mine ? five.at + PARTS : over.at + LOST) + late;
     place(film, seat, from, spot);
@@ -202,6 +206,9 @@ export function walkAfter(film: Film): Walk | null {
     const via = next.change ? [...EXIT, BENCH[first ? 1 : 0]!].map((p) => onSide(seat, side, p)) : [{ x: to.x, z: -to.y }];
     return { start, from, via, pace: next.change ? clamp(wayOf(start, via.slice(0, 2)) / OUT, ...PACE) : paceFor(wayOf(start, via)) };
   }));
+  let walk = goes(nearest);
+  // Now and then the other one gets there first after all, and sits in the way.
+  if (walk.takes.some((t) => t >= LONGEST)) walk = goes(nearest.map((seat) => (Math.max(walk.takes[seat]!, walk.takes[seat ^ 1]!) >= LONGEST ? seat ^ 1 : seat)));
   known.set(next, walk);
   return walk;
 }

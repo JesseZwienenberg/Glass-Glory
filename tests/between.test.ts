@@ -83,6 +83,14 @@ describe('the walk after a point', () => {
     }
   });
 
+  test('gets everybody there, also when the partner is on the bench first', () => {
+    // Matches in which somebody once stood behind their partner until the picture went dark.
+    for (const f of [25, 35, 39].flatMap(films)) {
+      const walk = f.next && walkAfter(f);
+      if (walk) for (const seat of SEATS) expect(walk.takes[seat]!).toBeLessThan(11);
+    }
+  });
+
   test('goes to the next places, or through the opening beside the net to the benches', () => {
     const p = step();
     for (const { f, walk } of walks) for (const seat of SEATS) {
