@@ -256,7 +256,7 @@ describe('running along', () => {
   test('what was on screen a moment ago does not change, whoever gets the ball', () => {
     let furthest = 0;
     let claims = 0;
-    for (const seed of [8, 9, 10]) for (const wild of [false, true]) {
+    for (const seed of [8, 9, 10, 11, 12, 13, 14]) for (const wild of [false, true]) {
       const s = new Session(newSave(setupFor(seed), 0));
       const drive = wild ? restless(seed) : chase;
       for (;;) {

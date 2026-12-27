@@ -68,8 +68,10 @@ describe('the signatures', () => {
 
   test('each change what happens on court', () => {
     const o = { conditions: { ...NORMAL_CONDITIONS, indoor: false, windX: 3 }, fatigue: [0.3, 0, 0, 0] as [number, number, number, number] };
-    const without = story(setupWith(8, undefined, o), 60);
-    for (const s of SIGNS) expect(story(setupWith(8, [signatureFrom(s, EVEN)], o), 60), s.name).not.toBe(without);
+    // Some of them are for a ball that does not come by in every match.
+    const seeds = [8, 9, 10];
+    const without = seeds.map((seed) => story(setupWith(seed, undefined, o), 60));
+    for (const s of SIGNS) expect(seeds.some((seed, i) => story(setupWith(seed, [signatureFrom(s, EVEN)], o), 60) !== without[i]), s.name).toBe(true);
   });
 
   test('are saved with the match', () => {

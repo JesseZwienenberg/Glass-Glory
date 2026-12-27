@@ -13,20 +13,39 @@ export const Rules = {
   Fence: 1,
   /** What somebody can do with a ball grows with their level. */
   Craft: 2,
+  /** A 7 or 8 does not get to every ball, their smash is their hardest ball and a wild one, and hard balls tell blockers apart. */
+  Reach: 3,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
-export const NOW: Rules = Rules.Craft;
+export const NOW: Rules = Rules.Reach;
 
 /** The average attribute of a level 8 and of the very best, a level 0. */
 const NOVICE = 41;
 const MASTER = 72.6;
 
+interface Knee {
+  from: number;
+  rest: number;
+  wild: number;
+}
+
 export const CRAFT = {
   /** Share of the pace of a master that somebody of level 8 lacks. */
   muscle: {
-    serve: 0.12, return: 0.15, ground: 0.15, chiquita: 0.05, lob: 0, bajada: 0.4, boast: 0, volley: 0.12, block: 0.08,
-    bandeja: 0.22, vibora: 0.4, smash: 0.58, kick: 0.58, drop: 0, rulo: 0.2,
+    serve: 0.26, return: 0.26, ground: 0.36, chiquita: 0.14, lob: 0, bajada: 0.45, boast: 0, volley: 0.26, block: 0.13,
+    bandeja: 0.3, vibora: 0.45, smash: 0.58, kick: 0.58, drop: 0, rulo: 0.2,
   } as Record<Shot, number>,
+  /**
+   * From this green on a smash hardly gets softer, but wilder: it stays the hardest ball that somebody has. `rest` is the share
+   * of `muscle` that still counts, `wild` the extra spread at level 8.
+   */
+  knee: { smash: { from: 0.75, rest: 0.6, wild: 2 }, kick: { from: 0.75, rest: 0.5, wild: 1 } } as Partial<Record<Shot, Knee>>,
+  /**
+   * The share of a master's smash that hardly anybody of level 7 or weaker gets past, whatever the racket or the training: with
+   * more a ball can come back over the net. `left` is what still counts of the rest, `more` what every bit less green than
+   * `from` adds to the share.
+   */
+  roof: { share: { smash: 0.525, kick: 0.65 } as Partial<Record<Shot, number>>, from: 0.83, more: 3.5, left: 0.25 },
   /** Extra spread at level 8 for a shot that takes years to learn. It goes away quickly at first and slowly at the end. */
   tricky: {
     serve: 0, return: 0, ground: 0, chiquita: 0.15, lob: 0.1, bajada: 0.4, boast: 0.3, volley: 0, block: 0,
@@ -35,25 +54,25 @@ export const CRAFT = {
   /** Share of the spin that a master puts on the ball, and what somebody of level 8 lacks of that. */
   spin: { most: 1.1, lacks: 0.95 },
   /** Share of `SLOPES` in shots.ts that counts for the level itself. For what somebody is better or worse at than their level all of it does. */
-  steady: 0.5,
+  steady: 0.25,
   /** Shots that hardly get better by the attribute they lean on: this much wider at level 8, and as much narrower at level 0. */
   hands: { volley: 0.1, block: 0.1 } as Partial<Record<Shot, number>>,
   /**
    * How precise everybody is, as powers of e. `plain` is for all alike: a miss should come from a hard ball or a hard swing,
    * not from a plain one. `fine` is for the very best, and somebody halfway gets a quarter of it.
    */
-  precise: { plain: 0.3, fine: 0.1 },
+  precise: { plain: 0.3, fine: 0.25 },
   /** How quickly the price of risk goes down per point. */
-  nerve: { slope: 0.09, one: 50, most: 2.4, least: 0.12 },
+  nerve: { slope: 0.11, one: 50, most: 3, least: 0.12 },
   /** Share of the way from the usual swing to full power, and of what a level 0 gains there, that somebody of level 8 lacks. */
   stretch: 0.6,
   /** How much of a strong point counts on top of the level in the arm of a master. At level 8 nothing does. */
   own: 0.3,
   ownNerve: 0.5,
   /** Seconds more to read a ball at level 8, and the share of speed and acceleration that is missing. */
-  legs: { read: 0, speed: 0, start: 0 },
-  /** What one point of a quality does: to the spread, and to what a ball costs. */
-  quality: { shot: 0.013, forehand: 0.01, backhand: 0.02, beforeGlass: 0.013, offGlass: 0.016, blocking: 0.045 },
+  legs: { read: 0.1, speed: 0.09, start: 0.12, all: { read: 0.01, speed: 0.01, start: 0.02 } },
+  /** What one point of a quality does: to the spread, and to what a ball costs. `hard` is for blocking a ball at full speed, however soft the hands. */
+  quality: { shot: 0.013, forehand: 0.01, backhand: 0.02, beforeGlass: 0.013, offGlass: 0.016, blocking: 0.045, hard: 0.016 },
   /** What the AI likes a shot more for every point that it is better at it: people play what they are known for. */
   taste: 0.0008,
   /** Metres per second for every point that somebody is quicker than the rest of their game, from training and by nature. */
@@ -63,6 +82,23 @@ export const CRAFT = {
   /** How much more a ball costs at level 8: one that hurries them, one that comes hard, and one off the glass. */
   ball: { rush: 1.8, fast: 3, glass: 1.1 },
 };
+
+/** What counted in the first hours of `Rules.Craft`, for points that were saved then. */
+const FIRST: typeof CRAFT = {
+  ...CRAFT,
+  muscle: {
+    serve: 0.12, return: 0.15, ground: 0.15, chiquita: 0.05, lob: 0, bajada: 0.4, boast: 0, volley: 0.12, block: 0.08,
+    bandeja: 0.22, vibora: 0.4, smash: 0.58, kick: 0.58, drop: 0, rulo: 0.2,
+  },
+  knee: {},
+  roof: { ...CRAFT.roof, share: {} },
+  steady: 0.5,
+  precise: { plain: 0.3, fine: 0.1 },
+  nerve: { slope: 0.09, one: 50, most: 2.4, least: 0.12 },
+  legs: { read: 0, speed: 0, start: 0, all: { read: 0, speed: 0, start: 0 } },
+  quality: { ...CRAFT.quality, hard: 0 },
+};
+export const dialsOf = (rules: Rules): typeof CRAFT => (rules === Rules.Craft ? FIRST : CRAFT);
 
 export const averageOf = (a: Attributes): number => {
   let sum = 0;

@@ -49,7 +49,7 @@ const bombers = (seed: number): MatchSetup => {
 };
 
 describe('the ball stays in the picture when a point is finished', () => {
-  const reel = Array.from({ length: 12 }, (_, i) => i + 1).flatMap((seed) => finishes(bombers(seed), 40));
+  const reel = Array.from({ length: 24 }, (_, i) => i + 1).flatMap((seed) => finishes(bombers(seed), 40));
   const shot: Shot = { pos: new THREE.Vector3(), look: new THREE.Vector3(), fov: 40 };
   /** Upright phones, short and tall, and a wide screen. */
   const screens = [0.45, 0.56, 1.7];

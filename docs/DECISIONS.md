@@ -283,7 +283,7 @@ One line each: what was chosen, and why.
 - **No turn for a ball that is hit before it gets to the fence**: time stops in between, so the camera went to the fence and back twice for a ball that never got there.
 - **The line about the fence says "drops down the fence" and not "holds"**: nobody knows what it means that a fence holds a ball.
 - **What a level means follows from somebody's whole game and not from one attribute**: Jesse's rule is that a 7 doesn't smash a ball back to their own side, however much smash they have trained. One strong point counts more the better the rest is.
-- **A weak player has less power and spin, and not slower legs**: a level has to stay worth about 84% of matches, and reaction and speed cost far more points than anything else. So a 7 still gets to most balls, and misses more of them.
+- **A weak player has less power and spin, and is slower to see and to run as well**: the first version left the legs alone, because they cost the most points per level. But then a 7 still touched 94% of all balls, and Jesse's complaint was that they get to every one. The price is a rally of 5 strokes instead of 6 below level 4.
 - **A mishit never goes faster than the hardest swing somebody has**: without it one in ten full smashes of a 7 from close to the net came back over it by accident, and Jesse wants that never to happen.
 - **The sliders for power and spin keep their full length at every level, and do less for a weaker player**: that was asked, and it keeps the screen the same for everybody. What the ring shows is the truth.
 - **A softer swing is what a beginner has to win accuracy with**: a usual drive off the glass covers most of the court at 7.6, and half power brings the ring back. The large spread stays, as Jesse wants.
@@ -295,3 +295,10 @@ One line each: what was chosen, and why.
 - **The AI thinks of a lob to the middle that is not quite so deep**: it is the best answer to many low balls, it never came to mind, and with it the AI wins 51 to 52 points of a hundred against itself without. Rallies went from 5 to 6 strokes.
 - **Lobbing every low ball still pays at 5 and 7**: that is how it goes at those levels, and it stops paying around level 2. Standing further back or reading a habitual lob sooner did not help the opponents.
 - **Everybody lands a quarter closer to where they aim on a plain ball, and pays more for a hard one**: with everything above the usual circle had become so wide that aiming made no difference.
+- **Below level 6 a smash gets wilder and hardly softer**: with less and less power it ended up slower than their own underarm serve. Now it is the hardest ball that everybody has, and full power at 8 goes wrong one time in four.
+- **No racket, evening or training gets a 7 much past the smash of an average 7**: Jesse wants that ball never to come back at 7. A quarter of the extra still counts, so a power racket is worth something from the start.
+- **Serve, drive and volley of a 7 or 8 are slower too**: with only the overheads softer, "a lot less power" was half true.
+- **Blocking counts by how hard the ball comes, also with soft hands**: a block takes most of the pace out, and in the first version it took the difference between a good and a bad blocker out with it. It counts for all it is worth from 15 m/s, the hardest ball in five or so, because harder ones hardly come by at 7.
+- **Weak and strong players differ less in how well they choose**: their arms and legs now differ more, and one level had to stay worth about what it was.
+- **The first hours of the new levels have rules of their own** (`Rules.Craft`): the game was online, so there may be a match saved with them.
+- **"What they are like" is told before the green floor in the first match**: rallies are shorter, so there are fewer moments to tell something, and both have to fit in one evening.
