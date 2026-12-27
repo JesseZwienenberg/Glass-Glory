@@ -39,7 +39,7 @@ const FINISH: Partial<Record<Finish, number>> = { porTres: 3.5, porCuatro: 4, ca
 /** Strokes that are shown at the least and at the most, and seconds: nobody waits half a minute for a point that isn't theirs. */
 const LEAST = 4;
 const LAST = 8;
-const SECONDS = 9;
+const SECONDS = 7;
 
 const spot: Spot = { x: 0, y: 0, vx: 0, vy: 0 };
 

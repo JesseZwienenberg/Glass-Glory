@@ -6,7 +6,7 @@ import type { View } from '../view/director.ts';
 import { get, put } from './store.ts';
 
 /** How fast a rally runs while I run along, as a share of real time. */
-export const TEMPOS = { slow: { name: 'Slow', speed: 0.5 }, normal: { name: 'Normal', speed: 0.7 }, real: { name: 'Real time', speed: 1 } } as const;
+export const TEMPOS = { slow: { name: 'Slow', speed: 0.7 }, normal: { name: 'Normal', speed: 0.85 }, real: { name: 'Real time', speed: 1 } } as const;
 export type Tempo = keyof typeof TEMPOS;
 
 /** Two sticks at the bottom, one for me and one for the camera, or the whole court for a thumb that pushes or taps. */
