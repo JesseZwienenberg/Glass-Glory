@@ -159,14 +159,15 @@ export function fairyLights(glow: Props, lit: Props, a: readonly [number, number
   }
 }
 
-/** Leaves out the side of a cage that stands towards us, except for its corners: cameras outside our court look past it. */
-function without(cage: THREE.BufferGeometry, side: number): THREE.BufferGeometry {
+/** Leaves out the parts of a cage that would stand in front of a camera beside our court. */
+function without(cage: THREE.BufferGeometry, gone: (x: number, z: number) => boolean): THREE.BufferGeometry {
   const g = cage.toNonIndexed();
   const at = g.getAttribute('position');
   const keep: number[] = [];
   for (let i = 0; i < at.count; i += 3) {
+    const x = (at.getX(i) + at.getX(i + 1) + at.getX(i + 2)) / 3;
     const z = (at.getZ(i) + at.getZ(i + 1) + at.getZ(i + 2)) / 3;
-    if (side === 0 || at.getX(i) * side < 4.9 || Math.abs(z) > 9.9) for (let j = i; j < i + 3; j++) keep.push(at.getX(j), at.getY(j), at.getZ(j));
+    if (!gone(x, z)) for (let j = i; j < i + 3; j++) keep.push(at.getX(j), at.getY(j), at.getZ(j));
   }
   const out = new THREE.BufferGeometry();
   out.setAttribute('position', new THREE.Float32BufferAttribute(keep, 3));
@@ -174,15 +175,22 @@ function without(cage: THREE.BufferGeometry, side: number): THREE.BufferGeometry
   return out;
 }
 
-/** Another court next door: turf, lines, cage and net, without the glass. `open` is the side towards us, -1 or 1. */
-export function nextDoor(lit: Props, glow: Props, x: number, z: number, turf: string, o: { steel?: string; strength?: number; open?: number } = {}): void {
+/** The side of a cage around `x` that stands towards us, except for its corners. `side` is -1 or 1. */
+export const sideOf = (x: number, z: number, side: number) => (px: number, pz: number): boolean => (px - x) * side > 4.9 && Math.abs(pz - z) < 9.9;
+
+/** Another court next door: turf, lines, cage and net, without the glass. A `turned` one lies across, and `gone` says which parts of its cage are left out. */
+export function nextDoor(lit: Props, glow: Props, x: number, z: number, turf: string, o: { steel?: string; strength?: number; turned?: boolean; gone?: (x: number, z: number) => boolean } = {}): void {
   const k = o.strength ?? 0.8;
-  const pool: Shade = (px, _y, pz) => k * (0.72 + 0.28 * Math.max(0, 1 - Math.hypot(px - x, (Math.abs(pz - z) - 5) * 0.8) / 6));
-  glow.add(new THREE.PlaneGeometry(10, 20, 6, 12).rotateX(-Math.PI / 2).translate(x, -0.012, z), turf, pool);
-  glow.add(lines(0.09, 0).translate(x, 0, z), '#dfe8f5', undefined, 0.75);
-  for (const part of ['rest', 'near'] as const) lit.add(without(steel(part, 0.08), o.open ?? 0).translate(x, 0, z), o.steel ?? '#12151b');
-  lit.box(x, 0.45, z, 10, 0.84, 0.02, '#1b2436');
-  glow.add(netTape(0.08, 0.04).translate(x, 0, z), '#e8edf5', undefined, 0.8);
+  const pool: Shade = (px, _y, pz) => {
+    const [across, along] = o.turned ? [pz - z, px - x] : [px - x, pz - z];
+    return k * (0.72 + 0.28 * Math.max(0, 1 - Math.hypot(across, (Math.abs(along) - 5) * 0.8) / 6));
+  };
+  const there = (g: THREE.BufferGeometry, y = 0): THREE.BufferGeometry => (o.turned ? g.rotateY(Math.PI / 2) : g).translate(x, y, z);
+  glow.add(there(new THREE.PlaneGeometry(10, 20, 6, 12).rotateX(-Math.PI / 2), -0.012), turf, pool);
+  glow.add(there(lines(0.09, 0)), '#dfe8f5', undefined, 0.75);
+  for (const part of ['rest', 'near'] as const) lit.add(without(there(steel(part, 0.08)), o.gone ?? (() => false)), o.steel ?? '#12151b');
+  lit.add(there(new THREE.BoxGeometry(10, 0.84, 0.02), 0.45), '#1b2436');
+  glow.add(there(netTape(0.08, 0.04)), '#e8edf5', undefined, 0.8);
 }
 
 /** People who watch, all of them made up. */
