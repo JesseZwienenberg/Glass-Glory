@@ -1,6 +1,7 @@
 /**
  * Which of the points that the game plays by itself are worth watching. Looks at what happened in the point and
- * never at how it was hit: beginners have rallies and saves as well, but hardly any smashes that leave the court.
+ * never at how hard anything was hit. What is special depends on who plays: among beginners a ball that a master
+ * fetches with their eyes closed is a great save, and most points end with a mistake.
  */
 import { teamOf } from '../sim/court.ts';
 import type { Spot } from '../sim/movement.ts';
@@ -19,17 +20,23 @@ export interface Worth {
 
 export const WATCH = 3;
 
-/** Comfort of a ball under which it is a small wonder that it comes back at all, and metres to run for it. One in eight strokes is one or the other. */
-const HARD = 0.2;
-const FAR = 4.8;
+/** For a master, and for somebody of level 8. In between it goes from one to the other. */
+type Range = readonly [number, number];
+const among = ([master, novice]: Range, green: number): number => master + (novice - master) * green;
+
+/** Comfort of a ball under which it is a small wonder that it comes back at all, and metres to run for it. Nearly one in five strokes is one or the other, and those go wrong three times as often as the rest. */
+const HARD: Range = [0.2, 0.28];
+const FAR: Range = [4.8, 4];
 /** Strokes from which a rally counts as long, and what every one after that adds. */
-const LONG = 8;
+const LONG: Range = [8, 6];
 const EACH = 0.3;
+/** A ball that nobody gets to. Masters end more than half of their points that way, a level 8 one in four. */
+const WINNER: Range = [1.5, 2.2];
 /** Not more than this from the length alone, and from the saves together: a point needs a bit of everything. */
 const MOST = 3.2;
-/** A point that somebody just gives away is only worth it for what came before. */
-const GIVEN = 0.7;
-const FINISH: Partial<Record<Finish, number>> = { porTres: 3.5, porCuatro: 4, cameBack: 3.5, dropped: 3, winner: 1.5, confusion: 1 };
+/** A point that somebody just gives away is only worth it for what came before: a long rally with one save after the other. */
+const GIVEN = 0.55;
+const FINISH: Partial<Record<Finish, number>> = { porTres: 3.5, porCuatro: 4, cameBack: 3.5, dropped: 3, confusion: 1 };
 /** Strokes that are shown at the least and at the most, and seconds: nobody waits half a minute for a point that isn't theirs. */
 const LEAST = 4;
 const LAST = 8;
@@ -44,9 +51,10 @@ export function isSave(film: Film, i: number): boolean {
   // Everybody expects a return and a first volley to come back.
   if (i < 2 || !was) return false;
   if (i === film.strokes.length - 1 && film.over?.winner !== teamOf(s.hitter)) return false;
-  if (s.contact.comfort < HARD) return true;
+  const green = film.green[s.hitter]!;
+  if (s.contact.comfort < among(HARD, green)) return true;
   place(film, s.hitter, was.at, spot);
-  return Math.hypot(s.contact.x - spot.x, s.contact.y - spot.y) > FAR;
+  return Math.hypot(s.contact.x - spot.x, s.contact.y - spot.y) > among(FAR, green);
 }
 
 /** `tricks`: whether a trick in it is going to be seen. */
@@ -54,19 +62,22 @@ export function worthOf(film: Film, tricks: boolean): Worth {
   const { strokes, over } = film;
   const n = strokes.length;
   const last = strokes[n - 1]!;
-  const saves = strokes.flatMap((_, i) => (isSave(film, i) ? [i] : []));
-  const trick = tricks ? strokes.findIndex((s) => s.trick) : -1;
+  // Only what is going to be shown counts, except that a rally is long because of everything before it.
+  const first = Math.max(0, n - LAST);
+  const saves = strokes.flatMap((_, i) => (i > first && isSave(film, i) ? [i] : []));
+  const trick = tricks ? strokes.findLastIndex((s) => s.trick) : -1;
+  const green = film.green.reduce((a, b) => a + b, 0) / film.green.length;
+  const end = finishOf(film);
   const parts = {
-    rally: Math.min(MOST, Math.max(0, n - LONG) * EACH),
+    rally: Math.min(MOST, Math.max(0, n - among(LONG, green)) * EACH),
     save: Math.min(MOST, saves.length * 1.1),
-    trick: trick < 0 ? 0 : 2.5,
-    finish: FINISH[finishOf(film)] ?? 0,
+    trick: trick > first ? 2.5 : 0,
+    finish: end === 'winner' ? among(WINNER, green) : FINISH[end] ?? 0,
   };
   const total = parts.rally + parts.save + parts.trick + parts.finish;
   const about = (['finish', 'save', 'rally', 'trick'] as const).reduce((a, b) => (parts[b] > parts[a] ? b : a));
 
-  const first = Math.max(0, n - LAST);
-  const best = [...saves, ...(trick < 0 ? [] : [trick])].filter((i) => i > first);
+  const best = [...saves, ...(trick > first ? [trick] : [])];
   let from = Math.max(first, Math.min(n - LEAST, ...best.map((i) => i - 1)));
   while (from < n - LEAST && over!.at - strokes[from]!.at > SECONDS) from++;
   return {

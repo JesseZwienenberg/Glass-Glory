@@ -4,6 +4,7 @@
  * two strokes. Times are seconds since the film started, places are court coordinates.
  */
 import { Contact, Kind, standAt } from '../sim/contact.ts';
+import { greenOf } from '../sim/craft.ts';
 import { coverSpot } from '../sim/formation.ts';
 import { BACK_FENCE, HALF_LENGTH, HALF_WIDTH, facing, netHeight, sideFenceHeight, teamOf, type Team } from '../sim/court.ts';
 import { bodyAt, timeToReach, type Body, type Legs, type Spot } from '../sim/movement.ts';
@@ -95,6 +96,8 @@ export interface Film {
   left: boolean[];
   /** How much each of them likes to show off, 0 to 1. */
   flair: number[];
+  /** How far each of them still has to go: 0 for a master, 1 for a level 8. */
+  green: number[];
   strokes: Stroke[];
   pending: Pending | null;
   /** `at` is when everybody can see it, and until then `chaser` runs for a ball that nobody will get. */
@@ -117,6 +120,7 @@ export function newFilm(r: Rally): Film {
     legs: r.ctx.seats.map((s) => ({ ...s.legs })),
     left: r.ctx.seats.map((s) => s.player.leftHanded),
     flair: r.ctx.seats.map((s) => flairIn(s.player)),
+    green: r.ctx.seats.map((s) => Math.max(0, Math.min(1, greenOf(s.player.attributes)))),
     strokes: [],
     pending: null,
     over: null,

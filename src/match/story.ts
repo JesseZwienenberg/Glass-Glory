@@ -122,8 +122,8 @@ export function montageOf(points: readonly QuickPoint[], n: Names, told: readonl
   if (doubt.length) add('doubt', doubt.length > 1 ? 'Yours, mine, nobody\'s. Again' : 'Yours? Mine? Nobody took it', 1.6 + doubt.length, doubt);
 
   const mean = points.reduce((sum, p) => sum + p.shots, 0) / points.length;
-  if (points.length >= 5 && mean < 4.2) add('short', 'Short points, nobody finds a rhythm', 2.2, all);
-  if (points.length >= 5 && mean > 9.5) add('long', 'Long rallies, heavy legs on both sides', 2.2, all);
+  if (points.length >= 5 && mean < 4.2) add('short', 'Short points, nobody finds a rhythm', 2.2, all.filter((i) => points[i]!.shots < 6));
+  if (points.length >= 5 && mean > 9.5) add('long', 'Long rallies, heavy legs on both sides', 2.2, all.filter((i) => points[i]!.shots > 8));
 
   let run = 1;
   for (let i = points.length - 1; i > 0 && points[i]!.winner === points[i - 1]!.winner; i--) run++;
@@ -153,7 +153,7 @@ function watchLine({ about, seat, saves }: Worth, p: QuickPoint, n: Names, again
     save: saves > 1 ? ['Nobody gives up on a ball here', 'Everything comes back in this one', 'This ball refuses to die', 'Look at the ground they cover']
       : [`${name} just ${me ? 'get' : 'gets'} to this one`, `Watch ${whom} run for this one`],
     trick: [`${name} ${me ? 'show' : 'shows'} off`],
-    finish: [`Keep an eye on ${whom}`, `Watch how ${me ? 'you end' : `${name} ends`} this`, `${name} ${me ? 'have' : 'has'} seen enough of this rally`],
+    finish: [`Keep an eye on ${whom}`, `Watch how ${me ? 'you end' : `${name} ends`} this`, ...(p.shots > 7 ? [`${name} ${me ? 'have' : 'has'} seen enough of this rally`] : [])],
   }[about];
   return lines[again % lines.length]!;
 }
