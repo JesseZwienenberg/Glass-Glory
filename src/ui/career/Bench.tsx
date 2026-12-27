@@ -1,6 +1,6 @@
 /** A match of two team-mates, seen from the bench: the points that matter, and one or two moments to shout something. */
 import { useEffect, useMemo, useState } from 'preact/hooks';
-import { bench, benchOf, bookMates, keepCalls, now, watching } from '../../app/career.ts';
+import { bench, benchOf, bookMates, keepCalls, now, teamKit, watching } from '../../app/career.ts';
 import { filmOf, stakesFor } from '../../app/highlights.ts';
 import { castFor, namesOf, settingsOpen, theDirector } from '../../app/state.ts';
 import { currentServer } from '../../sim/score.ts';
@@ -38,7 +38,7 @@ export function Bench({ match }: { match: number }) {
   const names = namesOf(b.prepared.setup, -1);
 
   useEffect(() => {
-    castFor(b.prepared.setup, -1);
+    castFor(b.prepared.setup, -1, {}, teamKit(now()));
     const d = theDirector();
     d.view = 'behind';
     return () => {

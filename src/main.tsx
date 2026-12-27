@@ -3,7 +3,7 @@ import { computed, effect } from '@preact/signals';
 import './ui/style.css';
 import './ui/career/career.css';
 import { change, isCalm, loadSettings, settings } from './app/settings.ts';
-import { attract, begin, fresh, goHome, helpOpen, host, judgements, loadMatch, lookAgain, play, screen, setDirector, settingsOpen, type Screen } from './app/state.ts';
+import { attract, begin, fresh, goHome, helpOpen, host, judgements, loadMatch, lookAgain, play, recast, screen, setDirector, settingsOpen, type Screen } from './app/state.ts';
 import { book, loadBook } from './app/book.ts';
 import { leavePuzzles, task } from './app/puzzles.ts';
 import { career, goCareer, goSlots, leaveCareer, loadSlots, lookAtCareer, bench } from './app/career.ts';
@@ -89,6 +89,10 @@ async function boot(): Promise<void> {
   });
   const court = computed(() => settings.value.court);
   effect(() => d.place(court.value));
+  const outfit = computed(() => settings.value.outfit);
+  effect(() => {
+    if (outfit.value) recast();
+  });
   effect(() => setSound(settings.value.sound, settings.value.crowd, settings.value.music));
   effect(() => scene(screen.value === 'match' || onCourt.value));
   effect(() => {

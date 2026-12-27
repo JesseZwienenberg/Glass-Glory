@@ -4,9 +4,10 @@
 import { Rng, hashText } from '../sim/rng.ts';
 import type { Side, Style } from '../sim/types.ts';
 import type { Look } from '../view/figure.ts';
+import { OUTFITS, THEIRS, type Clothes } from './outfits.ts';
 
 /** What somebody looks like, whatever they wear. A racket of their own has its own frame. */
-export type Body = Omit<Look, 'name' | 'shirt' | 'trim' | 'shorts' | 'socks' | 'racket'> & { frame?: string };
+export type Body = Omit<Look, 'name' | keyof Clothes | 'racket'> & { frame?: string };
 
 export interface Person {
   id: string;
@@ -115,10 +116,6 @@ export function bodyOf(id: string): Body {
 }
 
 /** Kits: ours differ from theirs in brightness as well as in colour. */
-const US = { shirt: '#ff5a36', trim: '#ffd9c9', shorts: '#15213f', socks: '#ffffff', racket: '#10131b' };
-const THEM = { shirt: '#eef2f8', trim: '#0f1c3a', shorts: '#0f1c3a', socks: '#0f1c3a', racket: '#d7dde8' };
-
-export const dress = (name: string, { frame, ...b }: Body, ours: boolean): Look => {
-  const kit = ours ? US : THEM;
-  return { ...b, ...kit, racket: frame ?? kit.racket, name };
-};
+export const dress = (name: string, { frame, ...b }: Body, ours: boolean, { shirt, trim, shorts, socks, collar, print }: Clothes = ours ? OUTFITS[0]! : THEIRS): Look => ({
+  ...b, shirt, trim, shorts, socks, ...(collar ? { collar } : {}), ...(print ? { print } : {}), racket: frame ?? (ours ? '#10131b' : '#d7dde8'), name,
+});

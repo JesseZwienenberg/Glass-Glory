@@ -1,5 +1,6 @@
 import { effect, signal } from '@preact/signals';
 import { HOME_COURT, courtOf, type CourtId } from '../data/courts.ts';
+import { outfitOf, type OutfitId } from '../data/outfits.ts';
 import { LESSON_IDS, STOPS } from '../match/lessons.ts';
 import type { View } from '../view/director.ts';
 import { get, put } from './store.ts';
@@ -31,6 +32,8 @@ export interface Settings {
   controls: Controls;
   /** Where I like to play. */
   court: CourtId;
+  /** What I wear, except when my team has a kit. */
+  outfit: OutfitId;
   /** Say how often a shot is in as a number too. Without it the ring tells. */
   numbers: boolean;
   /** Things that have been explained once. */
@@ -39,7 +42,7 @@ export interface Settings {
   school?: boolean;
 }
 
-const START: Settings = { sound: true, crowd: true, umpire: true, music: true, haptics: true, calm: null, quality: null, found: null, view: 'behind', tempo: 'normal', controls: 'sticks', court: HOME_COURT, numbers: false, seen: [], school: true };
+const START: Settings = { sound: true, crowd: true, umpire: true, music: true, haptics: true, calm: null, quality: null, found: null, view: 'behind', tempo: 'normal', controls: 'sticks', court: HOME_COURT, outfit: 'club', numbers: false, seen: [], school: true };
 
 export const settings = signal<Settings>(START);
 
@@ -72,7 +75,7 @@ export async function loadSettings(): Promise<void> {
     const seen = saved.seen ?? [];
     // Whoever played before the tutorial existed has found out by now. Running came later.
     const old = !saved.school && seen.includes('yours');
-    settings.value = { ...START, ...saved, court: courtOf(saved.court ?? HOME_COURT).id, school: true, seen: old ? [...new Set([...seen, ...LESSON_IDS.filter((id) => !(id in STOPS))])] : seen };
+    settings.value = { ...START, ...saved, court: courtOf(saved.court ?? HOME_COURT).id, outfit: outfitOf(saved.outfit ?? 'club').id, school: true, seen: old ? [...new Set([...seen, ...LESSON_IDS.filter((id) => !(id in STOPS))])] : seen };
   }
   let first = true;
   effect(() => {

@@ -1,14 +1,14 @@
 import { useEffect, useState } from 'preact/hooks';
 import { goSlots, newSeed, startCareer } from '../../app/career.ts';
-import { theDirector } from '../../app/state.ts';
+import { castMe, theDirector } from '../../app/state.ts';
 import { START_POINTS, START_POINTS_EACH, firstPlayer } from '../../career/create.ts';
 import { FIRST_NAMES } from '../../career/content/names.ts';
 import type { NewPlayer } from '../../career/types.ts';
-import { YOU, dress } from '../../data/cast.ts';
 import { LOOKS, bodyFrom, type Looks } from '../../data/looks.ts';
 import { STYLE_TEXT } from '../../data/shots.ts';
 import { ATTRIBUTES, type Attribute, type Attributes, type Side, type Style } from '../../sim/types.ts';
 import { Row } from '../Sheet.tsx';
+import { NextOutfit } from '../Outfits.tsx';
 import { Meter, Page, Top } from './parts.tsx';
 import { SKILL_LABELS } from '../../content/skills.ts';
 import { SKILL_ORDER } from './words.ts';
@@ -32,6 +32,8 @@ export function Create() {
   const [part, setPart] = useState<'who' | 'how'>('who');
   const [name, setName] = useState('');
   const [seed] = useState(newSeed);
+  /** The name on the shirt. It changes when the name is done, not with every letter. */
+  const [printed, setPrinted] = useState('');
   const [idea] = useState(() => any(FIRST_NAMES));
   const [look, setLook] = useState<Looks>(() => Object.fromEntries(LOOKS.map((p) => [p.key, p.options[p.key === 'build' ? 1 : 0]!.id])));
   const [side, setSide] = useState<Side>('left');
@@ -41,10 +43,9 @@ export function Create() {
 
   useEffect(() => {
     const d = theDirector();
-    const me = dress('You', { ...YOU, ...bodyFrom(look) }, true);
-    d.cast([me, me, me, me], [left, left, left, left]);
+    castMe(printed || idea, bodyFrom(look), left);
     d.parade(0, { solo: true, lift: part === 'who' ? 0.19 : 0.29 });
-  }, [look, left, part]);
+  }, [look, left, part, printed]);
 
   const spent = Object.values(points).reduce((s, v) => s + v, 0);
   const who: NewPlayer = { name: name.trim() || idea, side, style, leftHanded: left, points, look };
@@ -66,7 +67,7 @@ export function Create() {
       <Page key="who" open top={<Top title="Who are you?" back={goSlots} />}
         base={<button type="button" class="play" onClick={() => setPart('how')}>That is me</button>}>
         <div class="maker">
-          <label class="name"><span>Name</span><input type="text" maxLength={16} value={name} placeholder={idea} autoComplete="off" spellcheck={false} onInput={(e) => setName(e.currentTarget.value)} /></label>
+          <label class="name"><span>Name</span><input type="text" maxLength={16} value={name} placeholder={idea} autoComplete="off" spellcheck={false} onInput={(e) => setName(e.currentTarget.value)} onBlur={() => setPrinted(name.trim())} /></label>
           <div class="parts">
             {LOOKS.map((p) => {
               const ids = p.options.map((o) => o.id);
@@ -78,6 +79,7 @@ export function Create() {
               );
             })}
           </div>
+          <NextOutfit class="outfit" />
           <button type="button" class="quiet small" onClick={() => setLook(Object.fromEntries(LOOKS.map((p) => [p.key, any(p.options).id])))}>Surprise me</button>
         </div>
       </Page>

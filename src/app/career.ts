@@ -3,7 +3,7 @@
  * `src/team` and `src/story`; the screens only call what is here.
  */
 import { batch, signal } from '@preact/signals';
-import { meIn, mySquad } from '../career/clubs.ts';
+import { clubOf, meIn, mySquad } from '../career/clubs.ts';
 import { newCareer } from '../career/create.ts';
 import { bookResult, confirmLineUp, finishMatchDay, matchDayOf, opponentOf, type OtherTie } from '../career/day.ts';
 import type { Desk, Page } from '../career/desk.ts';
@@ -17,7 +17,9 @@ import { spendWeek } from '../career/training.ts';
 import { careerTrial, finishTrial } from '../career/trial.ts';
 import { ME, type Breather, type Career, type NewPlayer, type WeekPlan } from '../career/types.ts';
 import { TRIAL_PAIR, type Body } from '../data/cast.ts';
+import { courtFor } from '../data/courts.ts';
 import { bodyFrom } from '../data/looks.ts';
+import { kitAt, type OutfitId } from '../data/outfits.ts';
 import { LOANER, modelOf, type Trait, type Weight } from '../data/rackets.ts';
 import { newSave, type SessionSave } from '../match/session.ts';
 import { InventedPlayerSource } from '../players/source.ts';
@@ -62,6 +64,9 @@ export function bodyIn(c: Career, me: SimPlayer = meIn(c).player): Partial<Body>
   return { ...bodyFrom(c.look), frame, shape: kind, racketFace: paintOf(racket) };
 }
 const bodyAt = (c: Career, live: SessionSave): Partial<Body> => bodyIn(c, live.setup.pairs.flatMap((p) => p.players)[live.me]);
+
+/** What my team wears in the league, at home and away. It goes with the hall we call home. */
+export const teamKit = (c: Career): OutfitId | undefined => kitAt(courtFor(settings.value.court, clubOf(c).court.indoor)) ?? undefined;
 
 export async function loadSlots(): Promise<void> {
   slots.value = await viewSlots();
@@ -141,7 +146,7 @@ export function startCareer(seed: number, who: NewPlayer): void {
 
 /** The trial evening of somebody who is new to the game. */
 export const playTrial = (): void =>
-  walkOn(TRIAL_PAIR.title, now().trial!.live, () => careerTrial(now()), (c, live) => ({ ...c, trial: { live } }), (end) => closeTrial(end.state.score), true);
+  walkOn(TRIAL_PAIR.title, now().trial!.live, () => careerTrial(now()), (c, live) => ({ ...c, trial: { live } }), (end) => closeTrial(end.state.score), { guided: true });
 
 /** Ends the trial, also for somebody who would rather not play it. */
 export function closeTrial(score: Score | null = null): void {
@@ -237,14 +242,14 @@ export function confirm(lineUp: LineUp): void {
 type Place = (c: Career, live: SessionSave) => Career;
 
 /** Starts the player's own match, or goes on with it. */
-function walkOn(title: string, live: SessionSave | null | undefined, fresh: () => { made: PreparedMatch; seat: number }, place: Place, book: (end: SessionSave) => void, guided = false): void {
+function walkOn(title: string, live: SessionSave | null | undefined, fresh: () => { made: PreparedMatch; seat: number }, place: Place, book: (end: SessionSave) => void, { guided = false, kit }: Pick<MatchFile, 'guided' | 'kit'> = {}): void {
   let save = live;
   if (!save) {
     const { made, seat } = fresh();
     save = newSave(made.setup, seat, made.state);
     keep(place({ ...now(), desk: { ...now().desk, study: undefined } }, save));
   }
-  const f: MatchFile = { title, look: bodyAt(now(), save), save: structuredClone(save), judgements: now().desk?.study ?? [], guided };
+  const f: MatchFile = { title, look: bodyAt(now(), save), kit, save: structuredClone(save), judgements: now().desk?.study ?? [], guided };
   // The match goes away and the career comes back in one step, so no screen is drawn without its match.
   const back = (): void => batch(() => {
     endMatch();
@@ -256,7 +261,7 @@ function walkOn(title: string, live: SessionSave | null | undefined, fresh: () =
     next: {
       label: 'Go on',
       go: () => batch(() => {
-        note({ mine: { title, live: f.save, study: judgements.value } });
+        note({ mine: { title, live: f.save, study: judgements.value, kit } });
         book(f.save);
         back();
       }),
@@ -266,13 +271,13 @@ function walkOn(title: string, live: SessionSave | null | undefined, fresh: () =
 
 /** The analysis of the last match once more. Nothing is booked, that has happened. */
 export function lookBack(): void {
-  const { title, live, study } = now().desk!.mine!;
+  const { title, live, study, kit } = now().desk!.mine!;
   const back = (): void => batch(() => {
     endMatch();
     screen.value = 'career';
   });
-  begin({ title, look: bodyAt(now(), live!), save: structuredClone(live!), judgements: study }, {
-    keep: (x) => note({ mine: { title, live: x.save, study: x.judgements } }),
+  begin({ title, look: bodyAt(now(), live!), kit, save: structuredClone(live!), judgements: study }, {
+    keep: (x) => note({ mine: { title, live: x.save, study: x.judgements, kit } }),
     leave: back,
     next: { label: 'Back', go: back },
   });
@@ -288,6 +293,7 @@ export function playMine(): void {
     () => ({ made: prepareMatch(day, lineUp, match), seat }),
     (x, live) => ({ ...x, day: { ...x.day!, live } }),
     (end) => step(bookResult(now(), resultOf(day, lineUp, match, end.state.score)), { study: undefined }),
+    { kit: teamKit(c) },
   );
 }
 

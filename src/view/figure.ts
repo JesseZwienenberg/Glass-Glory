@@ -3,6 +3,7 @@
  * The rig is posed directly in world space (see motion.ts), so bones have no hierarchy.
  */
 import * as THREE from 'three';
+import type { Print } from '../data/outfits.ts';
 import type { RacketKind } from '../data/rackets.ts';
 import { HEAD_MIDDLE, HOLE, HOLES, headOutline } from './racket.ts';
 
@@ -26,7 +27,9 @@ export interface Look {
   height: number; girth: number; shoulders: number; belly: number;
   hair: Hair; hairColor: string; skin: string;
   beard?: boolean; headband?: string; cap?: string; skirt?: boolean;
-  shirt: string; trim: string; shorts: string; socks: string; shoes: string;
+  shirt: string; trim: string; shorts: string; socks: string; shoes: string; collar?: string;
+  /** What is on the shirt. The name on it is `wearer`, or nothing. */
+  print?: Print; wearer?: string;
   racket: string; racketFace: string; shape?: RacketKind;
   /** Standing habit: how upright, how wide. */
   stoop: number; stance: number;
@@ -175,8 +178,51 @@ export interface Figure {
   look: Look;
   dims: Dims;
   geometry: THREE.BufferGeometry;
+  /** The part of the shirt with something on it, with a place on the print for every corner. */
+  printed: THREE.BufferGeometry | null;
   skeleton: THREE.Skeleton;
   bones: THREE.Bone[];
+}
+
+/**
+ * The front and the back of a shirt between these rings, as wide as `half` to both sides of the middle. The print has
+ * the front on its left half and the back on its right, each seen by whoever stands in front of it.
+ */
+function printOn(rings: readonly Ring[], sides: number, half: number): THREE.BufferGeometry {
+  const pos: number[] = [];
+  const uv: number[] = [];
+  const si: number[] = [];
+  const sw: number[] = [];
+  const top = rings.at(-1)!.y;
+  const corner = (r: Ring, i: number, face: 1 | -1): void => {
+    const a = ((i + 0.5) / sides) * Math.PI * 2;
+    const x = Math.cos(a) * r.rx;
+    pos.push(x, r.y, (r.z ?? 0) + Math.sin(a) * r.rz);
+    // Nothing is printed near the edge, so what lies beyond it takes the colour of the edge.
+    const across = Math.min(1, Math.max(0, 0.5 + (face * x) / (2 * half)));
+    uv.push((face > 0 ? 0 : 0.5) + 0.5 * Math.min(0.995, Math.max(0.005, across)), Math.max(0.005, 1 - (top - r.y) / (2 * half)));
+    si.push(r.w[0], r.w[2] ?? 0, 0, 0);
+    sw.push(r.w[2] === undefined ? 1 : r.w[1], r.w[2] === undefined ? 0 : 1 - r.w[1], 0, 0);
+  };
+  for (let k = 0; k + 1 < rings.length; k++) {
+    const a = rings[k]!;
+    const b = rings[k + 1]!;
+    for (let i = 0; i < sides; i++) {
+      // The two panels at the sides belong to neither.
+      const z = Math.sin(((i + 1) / sides) * Math.PI * 2);
+      if (Math.abs(z) < 0.1) continue;
+      const face = z > 0 ? 1 : -1;
+      corner(a, i, face); corner(b, i, face); corner(a, i + 1, face);
+      corner(a, i + 1, face); corner(b, i, face); corner(b, i + 1, face);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4));
+  g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4));
+  g.computeVertexNormals();
+  return g;
 }
 
 export function buildFigure(look: Look, p: Proportions, left = false): Figure {
@@ -268,7 +314,8 @@ export function buildFigure(look: Look, p: Proportions, left = false): Figure {
   // Shirt.
   const sx = shoulderX;
   const belly = look.belly;
-  b.loft([
+  const collarY = hipY + torso * 0.985;
+  const shirt: Ring[] = [
     { y: hipY + 0.015 * s, z: belly * 0.02, rx: 0.196 * W1, rz: 0.15 * W1 + belly * 0.03, w: [B.pelvis, 0.85, B.chest] },
     { y: hipY + 0.035 * s, z: belly * 0.025, rx: 0.196 * W1, rz: 0.15 * W1 + belly * 0.035, w: [B.pelvis, 0.8, B.chest], c: look.trim },
     { y: hipY + 0.045 * s, z: belly * 0.03, rx: 0.194 * W1, rz: 0.148 * W1 + belly * 0.04, w: [B.pelvis, 0.75, B.chest] },
@@ -276,8 +323,13 @@ export function buildFigure(look: Look, p: Proportions, left = false): Figure {
     { y: hipY + torso * 0.58, z: 0.008 + belly * 0.02, rx: sx * 0.93, rz: 0.128 * W1 + belly * 0.02, w: [B.chest, 1] },
     { y: hipY + torso * 0.78, z: 0.004, rx: sx * 1.02, rz: 0.126 * W1, w: [B.chest, 1] },
     { y: hipY + torso * 0.92, rx: sx * 0.92, rz: 0.098 * W1, w: [B.chest, 1] },
-    { y: hipY + torso * 0.985, rx: sx * 0.42, rz: 0.072 * W1, w: [B.chest, 1] },
-  ], look.shirt, Math.max(p.sides, 10), Math.PI / Math.max(p.sides, 10));
+    ...(look.collar ? [{ y: collarY - 0.013 * s, rx: sx * 0.6, rz: 0.081 * W1, w: [B.chest, 1] as W }, { y: collarY - 0.012 * s, rx: sx * 0.59, rz: 0.08 * W1, w: [B.chest, 1] as W, c: look.collar }] : []),
+    { y: collarY, rx: sx * 0.42, rz: 0.072 * W1, w: [B.chest, 1], ...(look.collar ? { c: look.collar } : {}) },
+  ];
+  const round = Math.max(p.sides, 10);
+  b.loft(shirt, look.shirt, round, Math.PI / round);
+  // From the waist to the shoulders: the same corners once more, so the print follows every fold.
+  const printed = look.print ? printOn(shirt.slice(3, 7), round, 0.19 * s) : null;
 
   // Arms and sleeves.
   for (const side of [1, -1] as const) {
@@ -423,12 +475,12 @@ export function buildFigure(look: Look, p: Proportions, left = false): Figure {
     const [x, y, z] = at[i]!;
     inverses.push(new THREE.Matrix4().makeTranslation(-x, -y, -z));
   }
-  return { look, dims, geometry: b.geometry(p.faceted), skeleton: new THREE.Skeleton(bones, inverses), bones };
+  return { look, dims, geometry: b.geometry(p.faceted), printed, skeleton: new THREE.Skeleton(bones, inverses), bones };
 }
 
 /** A mesh of this figure with any material. Detached, so its own matrix can flatten it into a shadow. */
-export function figureMesh(f: Figure, material: THREE.Material): THREE.SkinnedMesh {
-  const mesh = new THREE.SkinnedMesh(f.geometry, material);
+export function figureMesh(f: Figure, material: THREE.Material, geometry = f.geometry): THREE.SkinnedMesh {
+  const mesh = new THREE.SkinnedMesh(geometry, material);
   mesh.bindMode = THREE.DetachedBindMode;
   mesh.bind(f.skeleton, new THREE.Matrix4());
   mesh.frustumCulled = false;

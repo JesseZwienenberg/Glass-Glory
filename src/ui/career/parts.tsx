@@ -3,12 +3,11 @@ import type { ComponentChildren } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { bodyIn } from '../../app/career.ts';
 import { firstTime } from '../../app/settings.ts';
-import { settingsOpen, theDirector } from '../../app/state.ts';
+import { castMe, settingsOpen, theDirector } from '../../app/state.ts';
 import type { Attributes } from '../../sim/types.ts';
 import { meIn } from '../../career/clubs.ts';
 import { SHELVES, VOUCHERS } from '../../career/rackets.ts';
 import type { Career } from '../../career/types.ts';
-import { YOU, dress } from '../../data/cast.ts';
 import { conditionsOf, type OwnResult } from '../../career/day.ts';
 import { tournamentOf } from '../../career/tournament.ts';
 import type { Change } from '../../story/types.ts';
@@ -57,8 +56,7 @@ export function useMe(c: Career, mood: number | null, lift = 0.27): void {
     if (mood === null) return;
     const d = theDirector();
     const { name, leftHanded } = meIn(c).player;
-    const mine = dress(name, { ...YOU, ...bodyIn(c) }, true);
-    d.cast([mine, mine, mine, mine], [leftHanded, false, false, false]);
+    castMe(name, bodyIn(c), leftHanded);
     // In the week you already stand in the weather of the coming match.
     d.evening((c.phase === 'week' && (conditionsOf(c) ?? tournamentOf(c)?.conditions)) || undefined);
     d.parade(0, { solo: true, mood, lift });
