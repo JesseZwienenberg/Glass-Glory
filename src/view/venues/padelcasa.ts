@@ -191,7 +191,7 @@ export function padelcasa(): Venue {
     around: ['#d9dde6', '#66676c', 0.8],
     room: { walls: '#25262b', floor: '#6a6b70', lamp: [18, 18, 19], at: ARMS.map(([s, z]) => [s * 6, 6, z] as const), strength: 0.55 },
     shadows: { from: ARMS.map(([s, z]) => [s * 4.6, 6.7, z * 0.85] as const), color: '#07080c', dark: 0.75 },
-    grade: { bloom: 0.42, vignette: 0.5, exposure: 1, lift: '#1a1b22' },
+    grade: { bloom: 0.28, vignette: 0.28, exposure: 1, lift: '#1a1b22' },
     chill: [0.82, 0.86, 0.95],
     update: shine.fade,
     turn: shine.turn,

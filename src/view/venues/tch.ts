@@ -209,7 +209,7 @@ export function tch(): Venue {
     around: ['#d3e4fa', '#6f8a45', 1.05],
     room: { walls: '#9db7cf', floor: '#5f7f38', lamp: [16, 15, 12], at: [[-6, 7, -5]], strength: 0.5 },
     shadows: { from: [[SUN[0] * 100, SUN[1] * 100, SUN[2] * 100]], color: '#0b1a12', dark: 0.5 },
-    grade: { bloom: 0.22, vignette: 0.32, exposure: 0.92, lift: '#1c2420' },
+    grade: { bloom: 0.15, vignette: 0.2, exposure: 0.92, lift: '#1c2420' },
     chill: [0.68, 0.88, 0.9],
     day: true,
     shade,

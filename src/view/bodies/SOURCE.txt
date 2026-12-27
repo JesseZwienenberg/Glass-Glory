@@ -5,7 +5,8 @@ Released under it in September 2020 by Data Collection AB, Joel Palmius and Jona
 community, among others by culturalibre and RehmanPolanski, also CC0.
 Used: the base body with its body shapes, the skins of a young man and woman, shoes05, male_casualsuit06 and five hairstyles. Not the animations.
 Changed: the suit became a wide shirt, shorts and tight shorts; the skirt is our own; fewer triangles; beard and scalp hair in the see-through part
-of the skin; everything without its own colour, so that the game can give it one; hands closed around a racket.
+of the skin; everything without its own colour, so that the game can give it one; hands closed around a racket; the same bodies again with
+fewer than 1,000 triangles, for the people who watch.
 
 Make the four files again, with Python 3, numpy, Pillow and meshoptimizer:
   mkdir /tmp/bodies && cd /tmp/bodies && npm pack ara3d-data@1.4.0 && tar xf ara3d-data-1.4.0.tgz

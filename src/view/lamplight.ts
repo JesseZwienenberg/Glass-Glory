@@ -37,6 +37,9 @@ const LOOK_UP = /* glsl */ `
   float shadowAt(vec2 p) {
     vec2 at = p / vec2(${WIDE}.0, ${LONG}.0) + 0.5;
     if (at.x < 0.0 || at.x > 1.0 || at.y < 0.0 || at.y > 1.0) return 0.0;
+    // Most of the floor has no shadow, and is done here. The soft picture reaches a little further than the sharp one.
+    vec4 soft = texture2D(uSoft, at), still = texture2D(uStill, at);
+    if (dot(soft + still, vec4(1.0)) < 0.01) return 0.0;
     // Who is nearest, and how high above the floor the part of them is that keeps the light away from here.
     vec4 dx = p.x - uWhoX, dz = p.y - uWhoZ, far = dx * dx + dz * dz;
     vec4 near = step(far, vec4(min(min(far.x, far.y), min(far.z, far.w))));
@@ -44,7 +47,7 @@ const LOOK_UP = /* glsl */ `
     vec4 ax = feet.x - uLampX, az = feet.y - uLampZ, away = sqrt(ax * ax + az * az + 1e-4);
     vec4 along = max(vec4(0.0), ((p.x - feet.x) * ax + (p.y - feet.y) * az) / away);
     vec4 high = uLampY * along / (away + along);
-    vec4 shade = max(mix(texture2D(uSharp, at), texture2D(uSoft, at), smoothstep(0.0, uCrisp, high)), texture2D(uStill, at));
+    vec4 shade = max(mix(texture2D(uSharp, at), soft, smoothstep(0.0, uCrisp, high)), still);
     // How much of the light here comes from each of the lamps: they are turned towards the court, so the ones further off count too.
     vec4 lx = p.x - uLampX, lz = p.y - uLampZ;
     vec4 light = step(0.1, uLampY) / (lx * lx + lz * lz + uLampY * uLampY + 1e-4);
@@ -212,7 +215,7 @@ export function buildLamplight(renderer: THREE.WebGLRenderer, scene: THREE.Scene
     set(from, night) {
       uniforms.uNight.value.set(night);
       count = from.length;
-      uniforms.uCrisp.value = from[0]![1] > 100 ? 9 : 2.1;
+      uniforms.uCrisp.value = from[0]![1] > 100 ? 20 : 3.2;
       for (let i = 0; i < 4; i++) {
         const [x, y, z] = from[i] ?? [0, 0, 0];
         uniforms.uLampX.value.setComponent(i, x);

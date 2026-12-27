@@ -163,7 +163,7 @@ export function floodlight(): Venue {
     around: ['#bcd3ff', '#1b56d6', 0.75],
     room: { walls: '#0a1730', floor: '#1a56c8', lamp: [18, 19, 22], at: MASTS.map(([x, z]) => [x, 6, z] as const), strength: 0.55 },
     shadows: { from: MASTS.map(([x, z]) => [x * 0.8, 6.3, z * 0.8] as const), color: '#020a2c', dark: 0.75 },
-    grade: { bloom: 0.55, vignette: 0.55, exposure: 1, lift: '#0a1b44' },
+    grade: { bloom: 0.36, vignette: 0.3, exposure: 1, lift: '#0a1b44' },
     chill: [0.55, 0.85, 1.15],
     update(hide) {
       beamMat.uniforms.o!.value = 1 - 0.85 * hide;

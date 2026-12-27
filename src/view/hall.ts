@@ -10,6 +10,7 @@ import type { Grade } from './post.ts';
 import { buildWeather, type Evening, type Weather } from './weather.ts';
 import { skinPicture, wardrobe } from './skin.ts';
 import { smooth, type P3 } from './space.ts';
+import { threaded } from './turf.ts';
 import { VENUES } from './venues/index.ts';
 import type { Venue } from './venues/venue.ts';
 
@@ -102,9 +103,11 @@ export function buildHall(scene: THREE.Scene, renderer: THREE.WebGLRenderer): Ha
     discard(box);
   };
 
-  const turf = new THREE.Mesh(new THREE.PlaneGeometry(10, 20).rotateX(-Math.PI / 2), shaded(world(new THREE.MeshStandardMaterial({ roughness: 0.95, envMapIntensity: 0.3 }))));
+  // Dry turf hardly shines, and what little it does is the same everywhere. That is a lot cheaper to draw, for something that fills half of the picture.
+  const dry = threaded(shaded(world(new THREE.MeshLambertMaterial({ emissive: new THREE.Color(0.026, 0.026, 0.026) }))));
+  const wet = threaded(shaded(world(new THREE.MeshStandardMaterial())));
+  const turf = new THREE.Mesh<THREE.PlaneGeometry, THREE.Material>(new THREE.PlaneGeometry(10, 20).rotateX(-Math.PI / 2), dry);
   scene.add(turf);
-  const wet = turf.material;
   const line = new THREE.Mesh(lines(0.075), shaded(world(new THREE.MeshStandardMaterial({ roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -1 }))));
   scene.add(line);
 
@@ -117,7 +120,7 @@ export function buildHall(scene: THREE.Scene, renderer: THREE.WebGLRenderer): Ha
   scene.add(nearFrame);
 
   // Wire mesh.
-  const wire = wireTexture(0.16, 0.075);
+  const wire = wireTexture(0.08, 0.075);
   const wireMat = (): THREE.MeshStandardMaterial => world(new THREE.MeshStandardMaterial({ map: wire, transparent: true, side: THREE.DoubleSide, depthWrite: false, metalness: 0.4, roughness: 0.6 }));
   const farWire = wireMat();
   const nearWire = wireMat();
@@ -214,7 +217,7 @@ export function buildHall(scene: THREE.Scene, renderer: THREE.WebGLRenderer): Ha
 
   // Net.
   const tape = world(new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.7 }));
-  const net = new THREE.Mesh(netSheet(), world(new THREE.MeshStandardMaterial({ map: wireTexture(0.09, 0.13), color: '#0b1326', transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false })));
+  const net = new THREE.Mesh(netSheet(), world(new THREE.MeshStandardMaterial({ map: wireTexture(0.045, 0.1), color: '#0b1326', transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false })));
   net.renderOrder = 7;
   scene.add(net, new THREE.Mesh(netTape(), world(tape)));
   scene.add(new THREE.Mesh(netPosts(), steelMat));
@@ -245,8 +248,10 @@ export function buildHall(scene: THREE.Scene, renderer: THREE.WebGLRenderer): Ha
     venue = v;
     here = at;
     scene.add(v.group);
-    wet.map = v.turf;
-    wet.needsUpdate = true;
+    for (const m of [dry, wet]) {
+      m.map = v.turf;
+      m.needsUpdate = true;
+    }
     line.material.color.set(v.line.color);
     line.material.emissive.set(v.line.emissive);
     line.material.emissiveIntensity = v.line.glow;
@@ -294,6 +299,7 @@ export function buildHall(scene: THREE.Scene, renderer: THREE.WebGLRenderer): Ha
     v.evening?.(e);
     // A wet floor holds the light of the lamps.
     const shine = e.indoor ? 0 : Math.min(1, e.damp * 1.3);
+    turf.material = shine > 0 ? wet : dry;
     wet.roughness = 0.95 - 0.55 * shine;
     wet.envMapIntensity = 0.3 + 0.5 * shine;
     // Clouds take the sun away, and with it the shadows.

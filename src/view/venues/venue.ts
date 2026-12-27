@@ -28,7 +28,7 @@ export interface Venue {
   around: readonly [string, string, number];
   /** What shines in steel, rackets and glass: lamps in a room with a floor. */
   room: { walls: string; floor: string; lamp: readonly [number, number, number]; at: readonly Spot[]; strength: number };
-  /** Every light that gives the players a shadow, four at most, and how dark those are. */
+  /** Every light that gives a shadow, four at most, the colour of the floor where none of them shines, and how far a shadow goes towards that, from 0 to 1. */
   shadows: { from: readonly Spot[]; color: string; dark: number };
   grade: Grade;
   /** The colour that the world drains to when time stands still. */

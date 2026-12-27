@@ -300,8 +300,8 @@ function material(): THREE.MeshStandardMaterial {
   return m;
 }
 
-/** Everybody at these places, in one mesh. `coats` are the colours to choose from, and `long` is how many of them wear long sleeves. */
-export function watchers(spots: readonly Watcher[], coats: readonly string[], rnd: () => number, long = 0.6): THREE.Mesh {
+/** Everybody at these places. `coats` are the colours to choose from, and `long` is how many of them wear long sleeves. */
+export function crowdOf(spots: readonly Watcher[], coats: readonly string[], rnd: () => number, long = 0.6): THREE.BufferGeometry {
   const to = new Rows();
   for (const w of spots) add(to, w, somebody(rnd, coats, long), rnd);
   const g = new THREE.BufferGeometry();
@@ -314,5 +314,8 @@ export function watchers(spots: readonly Watcher[], coats: readonly string[], rn
   g.setAttribute('rise', new THREE.Float32BufferAttribute(to.rise, 2));
   g.setAttribute('part', new THREE.Float32BufferAttribute(to.part, 4));
   g.setIndex(to.idx);
-  return new THREE.Mesh(g, material());
+  return g;
 }
+
+/** The same people in one mesh, moving. */
+export const watchers = (...who: Parameters<typeof crowdOf>): THREE.Mesh => new THREE.Mesh(crowdOf(...who), material());
