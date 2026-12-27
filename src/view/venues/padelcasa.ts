@@ -1,15 +1,25 @@
-/** Padelcasa: a grey court in an old hall. Long curtains, rusty columns, blue courts on the left, a bar with a balcony on the right, and old windows at the other end. */
+/** Padelcasa: a grey court in an old hall. Long curtains, rusty columns, blue courts on the left, a bar with a balcony on the right. One end has a yellow cabin, the other a curtain close behind the glass and the stairs to the balcony. */
 import * as THREE from 'three';
-import { bench, dice, fairyLights, floor, folds, halos, lettering, nextDoor, palm, people, Place, Props, sign, steps, turfTexture } from './kit.ts';
+import { canvasTexture } from '../court.ts';
+import { world } from '../fx.ts';
+import { bench, dice, floor, folds, halos, lettering, nextDoor, onlyDirect, palm, people, Place, Props, sign, turfTexture } from './kit.ts';
 import type { Watcher } from '../watchers.ts';
 import type { Venue } from './venue.ts';
 
 /** The lamps hang on bent arms at the posts of the cage. */
 const ARMS: [number, number][] = [[-1, -6], [1, -6], [-1, 6], [1, 6]];
 const FAR = -17;
-const NEAR = 17;
+/** This end is much closer: a few steps behind the glass. */
+const NEAR = 13.4;
 const RIGHT = 17;
 const LEFT = -31;
+/** Where the rusty beams cross the hall. */
+const BEAMS = [FAR + 0.8, -9.4, -3.4, 2.6, 9.4];
+/** How high the dark cord runs along the near curtain. */
+const SEAM = 2.45;
+const ROOF = 12.3;
+/** The floor of the balcony. */
+const DECK = 4.67;
 
 /** Sand that has been swept together by a thousand feet: light along the net and the lines, dark where everybody stands. */
 function wear(c: CanvasRenderingContext2D): void {
@@ -46,28 +56,113 @@ function wear(c: CanvasRenderingContext2D): void {
   }
 }
 
+/** The roof from below: grey insulation between dark purlins, rusty beams, strip lights, and a strip of old skylight over the walkway. */
+function roof(): THREE.Mesh {
+  const [wide, deep] = [RIGHT - LEFT, NEAR - FAR];
+  const map = canvasTexture(1024, 640, (c) => {
+    const rnd = dice(23);
+    const x = (m: number): number => ((m - LEFT) / wide) * 1024;
+    const y = (m: number): number => ((m - FAR) / deep) * 640;
+    const patch = (x0: number, x1: number, z0: number, z1: number, color: string): void => {
+      c.fillStyle = color;
+      c.fillRect(x(x0), y(z0), x(x1) - x(x0), y(z1) - y(z0));
+    };
+    patch(LEFT, RIGHT, FAR, NEAR, '#55555a');
+    for (let i = 0; i < 5000; i++) {
+      c.fillStyle = i % 2 ? 'rgba(20,20,22,.1)' : 'rgba(200,195,185,.06)';
+      c.fillRect(rnd() * 1024, rnd() * 640, 4 + 16 * rnd(), 1.5);
+    }
+    for (let z = FAR + 1.6; z < NEAR; z += 1.6) patch(LEFT, RIGHT, z, z + 0.05, 'rgba(24,24,28,.5)');
+    patch(6.6, 9, -12.6, 5, '#8a5f33');
+    for (let z = -12.6; z < 5; z += 0.8) patch(6.6, 9, z, z + 0.12, '#4d321c');
+    for (let m = LEFT + 1.5; m < RIGHT; m += 2.4) patch(m, m + 0.24, FAR, NEAR, '#17181d');
+    for (const z of BEAMS) patch(LEFT, RIGHT, z - 0.2, z + 0.2, '#3b1f1b');
+    for (const m of [-26, -18, -10.4, 11.6]) for (const z of [-11, -5, 1, 7]) patch(m, m + 0.16, z, z + 1.5, '#e6e9f2');
+  });
+  // It only looks down: a camera above it sees the court.
+  const o = onlyDirect(new THREE.Mesh(new THREE.PlaneGeometry(wide, deep).rotateX(Math.PI / 2).scale(1, 1, -1), world(new THREE.MeshBasicMaterial({ map, side: THREE.BackSide }))));
+  o.position.set((LEFT + RIGHT) / 2, ROOF, (FAR + NEAR) / 2);
+  return o;
+}
+
+/**
+ * The curtain behind the near glass, from `x0` to `x1`: fine folds with black gaps between the lengths of cloth, light where the lamps
+ * reach it. The lower half hangs on a cord of its own, and that dark wavy seam runs along the whole wall.
+ */
+function drape(lit: Props, x0: number, x1: number): void {
+  const [wide, mid] = [x1 - x0, (x0 + x1) / 2];
+  const cloth = (x: number, y: number): number => {
+    const gap = Math.sin(x * 2.3 + 0.7) + Math.sin(x * 5.9) + 0.6 * Math.sin(x * 0.83);
+    return (gap > 1.3 || Math.sin(x * 3.7 + 1) + Math.sin(x * 9.1) > 1.75 ? 0.14 : 0.84 + 0.16 * Math.sin(x * 11)) * (1 - 0.66 * Math.min(1, Math.max(0, (y - 3) / 7)));
+  };
+  lit.add(folds(wide, ROOF - SEAM, 0.17, 0.12, 1, 4).rotateY(Math.PI).translate(mid, SEAM, NEAR), '#9c9994', cloth);
+  lit.add(folds(wide, SEAM - 0.05, 0.17, 0.12, 1, 1).rotateY(Math.PI).translate(mid, 0.05, NEAR - 0.1), '#aaa7a1', (x, y) => cloth(x + 0.4, y) * (0.82 + 0.18 * Math.min(1, y)));
+  const cord = new THREE.PlaneGeometry(wide, 0.075, Math.round(wide / 0.09), 1).rotateY(Math.PI).translate(mid, SEAM, NEAR - 0.26);
+  const at = cord.getAttribute('position');
+  for (let i = 0; i < at.count; i++) at.setY(i, at.getY(i) + 0.03 * Math.sin(at.getX(i) * 7.3) + 0.025 * Math.sin(at.getX(i) * 17));
+  lit.add(cord, '#34343a');
+}
+
+/** A red wheel with a fire hose on the wall, with its grey boxes and pipes. */
+function hose(lit: Props, x: number): void {
+  const wheel = (r: number, thick: number, z: number, color: string): void => { lit.add(new THREE.CylinderGeometry(r, r, thick, 20).rotateX(Math.PI / 2).translate(x, 1.1, z), color); };
+  wheel(0.37, 0.16, NEAR + 0.12, '#17181b');
+  wheel(0.38, 0.05, NEAR + 0.02, '#b3261d');
+  wheel(0.15, 0.04, NEAR - 0.02, '#8a1d17');
+  wheel(0.05, 0.05, NEAR - 0.04, '#b9bab8');
+  lit.box(x - 0.02, 1.32, NEAR - 0.02, 0.16, 0.07, 0.03, '#c9a53f');
+  lit.box(x - 0.1, 2.2, NEAR + 0.2, 0.36, 0.42, 0.2, '#b9bab8').box(x + 0.24, 2.32, NEAR + 0.2, 0.2, 0.14, 0.18, '#8f9191');
+  lit.box(x + 0.12, 1.75, NEAR + 0.24, 0.04, 0.9, 0.04, '#3a3b40').box(x + 0.02, 4.2, NEAR + 0.24, 0.05, 3.6, 0.05, '#77787a');
+}
+
+/** The wooden stairs to the balcony: up along the curtain, a landing, and a turn to the right wall. */
+function stairs(lit: Props): void {
+  const [x0, x1, z0, z1, half] = [7.05, 8.35, 10.2, 12.3, 2.1];
+  const [wood, dark, rail] = ['#6f4029', '#40241a', '#83502f'];
+  const post = (x: number, y: number, z: number): void => { lit.box(x, y + 0.5, z, 0.1, 1.05, 0.1, rail); };
+  /** A flight between two places, with a rail on both sides. `across` is half its width. */
+  const flight = (a: [number, number], b: [number, number], y0: number, y1: number, across: [number, number]): void => {
+    const n = Math.round((y1 - y0) / 0.19);
+    const [sx, sz] = [(b[0] - a[0]) / n, (b[1] - a[1]) / n];
+    const [w, d] = [2 * across[0] + Math.abs(sx), 2 * across[1] + Math.abs(sz)];
+    for (let i = 0; i < n; i++) {
+      const [x, y, z] = [a[0] + sx * (i + 0.5), y0 + ((y1 - y0) * (i + 1)) / n, a[1] + sz * (i + 0.5)];
+      lit.box(x, y - 0.03, z, w + (sx ? 0.03 : 0), 0.06, d + (sz ? 0.03 : 0), wood).box(x + sx * 0.45, y - 0.12, z + sz * 0.45, sx ? 0.02 : w, 0.14, sz ? 0.02 : d, dark);
+    }
+    for (const s of [-1, 1]) {
+      const [dx, dz] = [across[0] * s, across[1] * s];
+      lit.bar([a[0] + dx, y0 + 0.06, a[1] + dz], [b[0] + dx, y1 - 0.06, b[1] + dz], 0.14, wood).bar([a[0] + dx, y0 + 1, a[1] + dz], [b[0] + dx, y1 + 1, b[1] + dz], 0.09, rail);
+      for (let i = 1; i < n; i++) lit.box(a[0] + sx * i + dx, y0 + ((y1 - y0) * i) / n + 0.5, a[1] + sz * i + dz, 0.025, 0.95, 0.025, '#17181b');
+      post(a[0] + dx, y0, a[1] + dz);
+      post(b[0] + dx, y1, b[1] + dz);
+    }
+  };
+  const mid = (x0 + x1) / 2;
+  flight([mid, z0], [mid, z1], 0, half, [(x1 - x0) / 2, 0]);
+  lit.box(mid, half - 0.08, z1 + 0.45, x1 - x0 + 0.1, 0.16, 0.95, wood);
+  lit.box(x0, half + 1, z1 + 0.45, 0.09, 0.09, 0.95, rail);
+  for (const [x, z] of [[x0, z1 + 0.85], [x1, z1 + 0.85]] as const) lit.box(x, half / 2, z, 0.12, half, 0.12, dark);
+  flight([x1, z1 + 0.45], [RIGHT - 3.4, z1 + 0.45], half, DECK, [0, 0.45]);
+}
+
 export function padelcasa(): Venue {
   const place = new Place();
   const lit = new Props();
   const glow = new Props();
   place.put(floor('#16171b', ['#3d3f45', '#26282d'], { roughness: 0.8, metalness: 0, speckle: 'rgba(255,255,255,.05)' }));
 
-  // The curtain behind the court, light at eye level and lost in the dark above, with the dark wall over it.
+  // The curtain behind the court, light at eye level and lost in the dark above, up to the roof.
   const up = (y: number): number => 1 - 0.62 * Math.min(1, Math.max(0, (y - 2.5) / 6));
-  lit.add(folds(46, 9, 0.34, 0.26, 1, 6).translate(-8, 0, FAR), '#a39c92', (_x, y) => up(y) * (0.8 + 0.2 * Math.min(1, y)));
-  lit.box(-8, 11.5, FAR - 0.3, 56, 5.4, 0.2, '#1c1d22');
-  // Left: the same curtain further off, and dark boards above it.
-  lit.add(folds(34, 6, 0.5, 0.3, 1, 4).rotateY(Math.PI / 2).translate(LEFT, 0, 0), '#80796f', (_x, y) => up(y));
-  lit.box(LEFT - 0.2, 10, 0, 0.2, 8, 36, '#17181d');
+  lit.add(folds(46, ROOF, 0.34, 0.26, 1, 6).translate(-8, 0, FAR), '#a39c92', (_x, y) => up(y) * (0.8 + 0.2 * Math.min(1, y)));
+  // Left: the same curtain further off.
+  lit.add(folds(34, ROOF, 0.5, 0.3, 1, 4).rotateY(Math.PI / 2).translate(LEFT, 0, 0), '#80796f', (_x, y) => up(y));
   // Rusty columns, and beams that carry the roof.
-  for (const z of [-14.2, -8.6, 5, 13.6]) {
+  for (const z of [-14.2, -8.6, 5]) {
     lit.box(-7, 6, z, 0.36, 12, 0.36, '#6e3b2a', (_x, y) => 1 - 0.55 * Math.min(1, y / 11));
     lit.box(-7, 0.12, z, 0.62, 0.24, 0.62, '#4b4a4c');
   }
-  for (const z of [FAR + 0.8, -13, -9.4, 9.4, 13, NEAR - 0.8]) lit.box(-7, 11.8, z, 52, 0.4, 0.3, '#2a1d1a');
-  for (const x of [-26, -20, -14, -7, -1.5, 5, 11]) lit.box(x, 12.2, -13, 0.16, 0.3, 8, '#22232a').box(x, 12.2, 13, 0.16, 0.3, 8, '#22232a');
-  // Daylight that never made it through the roof: planks between the beams on the left.
-  for (let i = 0; i < 9; i++) lit.box(-25 + i * 1.6, 12.6, -13, 1.1, 0.06, 7, i % 2 ? '#5d5348' : '#443d37');
+  for (const z of BEAMS) if (Math.abs(z) > 8.5) lit.box(-7, ROOF - 0.35, z, 48, 0.5, 0.3, '#4a241d');
+  place.put(roof(), FAR, NEAR);
 
   // Blue courts next door, behind each other.
   nextDoor(lit, glow, -12.5, -5.5, '#1f5fe0', { strength: 0.66, open: 1 });
@@ -97,13 +192,13 @@ export function padelcasa(): Venue {
   palm(lit, -5.6, -13.2, 2.1, 9);
   palm(lit, -6.3, -8.9, 1.7, 17);
 
-  // Right: the wall, a balcony with a slatted rail, and the bar under it.
-  const wall = (_x: number, y: number): number => 0.55 + 0.45 * Math.min(1, Math.max(0, (y - 5) / 3));
-  lit.box(RIGHT, 6.5, 0, 0.2, 13, 36, '#55565c', wall);
-  lit.box(RIGHT - 1.7, 4.55, -1.5, 3.4, 0.24, 26, '#26272b');
-  for (let z = -14.4; z <= 11.4; z += 0.3) lit.box(RIGHT - 3.4, 5.3, z, 0.05, 1.25, 0.2, '#8a857d');
-  lit.box(RIGHT - 3.4, 5.98, -1.5, 0.12, 0.08, 26, '#6d675f');
-  for (const [a, b] of [[-14, -5.5], [-5.5, 3], [3, 11]] as const) fairyLights(glow, lit, [RIGHT - 3.45, 6.15, a], [RIGHT - 3.45, 6.15, b], 0.12, 0.34);
+  // Right: a white wall above, a balcony with a wooden rail along it, and the bar under that.
+  lit.box(RIGHT, ROOF / 2, (FAR + NEAR) / 2, 0.2, ROOF, NEAR - FAR, '#b9b8b4', (_x, y) => (y < 5 ? 0.3 : 0.92 - 0.4 * Math.max(0, (y - 7) / 5)));
+  const [from, to] = [-14.5, NEAR - 0.1];
+  lit.box(RIGHT - 1.7, DECK - 0.12, (from + to) / 2, 3.4, 0.24, to - from, '#26272b').box(RIGHT - 3.42, DECK - 0.42, (from + to) / 2, 0.08, 0.95, to - from, '#2b2a2c');
+  for (let z = from; z < 12.3; z += 0.17) lit.box(RIGHT - 3.4, DECK + 0.5, z, 0.03, 0.9, 0.03, '#d3d0c9');
+  for (let z = from; z < 12.3; z += 2.4) lit.box(RIGHT - 3.4, DECK + 0.5, z, 0.13, 1.15, 0.13, '#6d3a27');
+  lit.box(RIGHT - 3.4, DECK + 1.02, (from + 12.2) / 2, 0.14, 0.08, 12.2 - from, '#7d4630');
   lit.box(RIGHT - 0.3, 2.2, -1, 0.3, 4.3, 19, '#2b2422');
   for (let y = 0.5; y < 4.2; y += 0.42) lit.box(RIGHT - 0.5, y, 1.5, 0.08, 0.3, 11, y % 0.84 < 0.42 ? '#7a4a2b' : '#653b22');
   for (const [z, w, c, k] of [[-7.6, 1.8, '#ffc27a', 1.5], [-5.2, 1.4, '#ff9b57', 1.2], [-0.8, 2.2, '#ffcf96', 1.5], [2.4, 1.4, '#ff7a3c', 1.2], [5.6, 2, '#ffc27a', 1.4]] as const) {
@@ -113,7 +208,7 @@ export function padelcasa(): Venue {
   for (const z of [-2.6, -0.6, 1.4, 3.4]) lit.add(new THREE.CylinderGeometry(0.19, 0.19, 0.06, 8).translate(RIGHT - 3.2, 0.78, z), '#c08a4e').box(RIGHT - 3.2, 0.38, z, 0.07, 0.76, 0.07, '#17181b');
   for (const [z, x] of [[-5.4, 12.6], [-2, 11.9], [5.4, 12.2]] as const) {
     lit.add(new THREE.CylinderGeometry(0.5, 0.5, 0.05, 12).translate(x, 0.74, z), '#8a5a33').box(x, 0.36, z, 0.08, 0.72, 0.08, '#17181b');
-    for (const s of [-1, 1]) lit.box(x, 0.44, z + s * 0.85, 0.44, 0.06, 0.42, '#d9dade').box(x, 0.72, z + s * 1.05, 0.42, 0.5, 0.05, '#d9dade').box(x, 0.2, z + s * 0.85, 0.3, 0.4, 0.3, '#33343a');
+    for (const s of [-1, 1]) lit.box(x, 0.44, z + s * 0.85, 0.44, 0.06, 0.42, '#5c3d2c').box(x, 0.72, z + s * 1.05, 0.42, 0.5, 0.05, '#5c3d2c').box(x, 0.2, z + s * 0.85, 0.3, 0.4, 0.3, '#33343a');
   }
 
   // Benches along the cage: black boxes with a plank on top. A bag was left behind.
@@ -121,39 +216,25 @@ export function padelcasa(): Venue {
   lit.box(6.25, 0.66, -3.6, 0.34, 0.3, 0.7, '#1b1c20').box(6.25, 0.83, -3.6, 0.24, 0.06, 0.6, '#b5352a');
   lit.add(new THREE.CylinderGeometry(0.24, 0.2, 0.8, 10).translate(-6.9, 0.4, 5.9), '#1a1b1f').add(new THREE.CylinderGeometry(0.24, 0.2, 0.8, 10).translate(6.6, 0.4, -6.4), '#1a1b1f');
 
-  // The other end: bricks with tall old windows in them, and the last daylight behind those.
-  const bricks = new THREE.PlaneGeometry(50, 13, 125, 40).rotateY(Math.PI).translate(-8, 6.5, NEAR);
-  lit.add(bricks, '#7a4a3b', (x, y) => up(y) * (0.82 + 0.3 * Math.abs(Math.sin(x * 12.9 + y * 78.2))));
-  for (const x of [-25.5, -19.5, -13.8, -9.3, -4.8, 4.8, 9.3, 13.8]) {
-    glow.add(new THREE.PlaneGeometry(3, 5.2, 1, 5).rotateY(Math.PI).translate(x, 7, NEAR - 0.06), '#86a0dc', (_x, y) => 0.5 + 0.5 * Math.min(1, Math.max(0, (y - 4.4) / 5)), 0.62);
-    lit.box(x, 4.3, NEAR - 0.18, 3.5, 0.2, 0.36, '#6f6c68').box(x, 9.72, NEAR - 0.12, 3.5, 0.28, 0.22, '#4b2d25');
-    for (const dx of [-1.5, -0.5, 0.5, 1.5]) lit.box(x + dx, 7, NEAR - 0.1, 0.09, 5.2, 0.08, '#17181b');
-    for (let y = 5.3; y < 9.4; y += 1.04) lit.box(x, y, NEAR - 0.1, 3, 0.07, 0.07, '#17181b');
-  }
-  // Wooden steps to sit on, and the little shop with rackets on its wall.
-  steps(lit, -2, 12.4, 8.4, 3, '#7d5535', '#a87446');
-  lit.box(7.6, 1.75, 16, 6, 3.5, 0.3, '#2c211b').box(7.6, 3.6, 15.4, 6.4, 0.16, 1.5, '#1a1512').box(4.55, 1.75, 15.6, 0.16, 3.5, 1, '#2c211b').box(10.65, 1.75, 15.6, 0.16, 3.5, 1, '#2c211b');
-  glow.add(new THREE.BoxGeometry(5.8, 0.05, 0.08).translate(7.6, 3.44, 15.3), '#ffc27a', undefined, 3);
-  for (const [r, y] of [2.75, 1.95].entries()) {
-    lit.box(7.6, y - 0.42, 15.78, 5.6, 0.04, 0.12, '#8a5a33');
-    for (let i = 0; i < 9; i++) {
-      const x = 5.1 + i * 0.62;
-      lit.add(new THREE.CylinderGeometry(0.16, 0.16, 0.05, 12).rotateX(Math.PI / 2).translate(x, y, 15.76), ['#d8472f', '#2a57c9', '#e3e4e8', '#e0a011', '#1f8f63', '#22242a', '#8a4bc0'][(i * 3 + r * 2) % 7]!).box(x, y - 0.26, 15.76, 0.05, 0.22, 0.04, '#17181b');
-    }
-  }
-  lit.box(7.6, 0.52, 14.1, 4.2, 1.04, 0.6, '#6b4227').box(7.6, 1.07, 14.1, 4.4, 0.07, 0.8, '#a5713f');
-  // A basket full of balls, for a lesson.
-  lit.box(4, 0.55, 11.6, 0.5, 0.36, 0.5, '#3a3c43').box(4, 0.2, 11.6, 0.06, 0.4, 0.06, '#17181b');
-  for (let i = 0; i < 12; i++) lit.add(new THREE.IcosahedronGeometry(0.06, 1).translate(3.83 + (i % 4) * 0.115, 0.76 + 0.03 * (i % 3), 11.45 + Math.floor(i / 4) * 0.13), '#dbe43a');
-  palm(lit, -6.9, 12.4, 2.1, 7);
-  palm(lit, 3.4, 13.6, 1.9, 13);
-  palm(lit, 11.3, 13.4, 2, 3);
-  for (const [a, b] of [[-6.8, -2], [-2, 3.2]] as const) fairyLights(glow, lit, [a, 3.7, 12.1], [b, 3.7, 12.1], 0.3, 0.45);
-  for (const x of [-6.8, 3.2]) lit.box(x, 1.85, 12.1, 0.08, 3.7, 0.08, '#17181b');
+  // The other end: the curtain hangs close behind the glass, and where it is open there is a white wall with a fire hose on it.
+  for (const [a, b] of [[LEFT, 3.6], [4.6, 6.3], [7.6, RIGHT]] as const) drape(lit, a, b);
+  const blocks = (_x: number, y: number): number => 1 - 0.6 * Math.min(1, Math.max(0, (y - 3) / 7));
+  lit.add(new THREE.PlaneGeometry(5.6, ROOF, 1, 8).rotateY(Math.PI).translate(5.8, ROOF / 2, NEAR + 0.32), '#c4c3ba', blocks);
+  for (let y = 0.4; y < ROOF; y += 0.4) lit.box(5.8, y, NEAR + 0.31, 5.6, 0.02, 0.02, '#8f8e86', blocks);
+  lit.box(3.78, ROOF / 2, NEAR + 0.2, 0.2, ROOF, 0.2, '#8a3b2b', blocks).box(3.8, 3, NEAR + 0.06, 0.26, 0.22, 0.05, '#c23a30');
+  hose(lit, 4.22);
+  hose(lit, 6.95);
+  // The black screen that hangs in the middle.
+  lit.box(0.2, 2.95, NEAR - 0.4, 0.95, 0.75, 0.08, '#0f1013').bar([-0.2, 3.3, NEAR - 0.4], [-0.2, ROOF, NEAR - 0.4], 0.02, '#17181b').bar([0.6, 3.3, NEAR - 0.4], [0.6, ROOF, NEAR - 0.4], 0.02, '#17181b');
+  stairs(lit);
+  palm(lit, -4.9, 12.2, 1.6, 7, 0.42);
+  palm(lit, 6.2, 11.2, 1.3, 13, 0.3);
+  // What people took off before they played, in a box beside the cage.
+  lit.box(6.2, 0.22, 6.2, 0.5, 0.44, 0.7, '#17181b').box(6.2, 0.5, 6.05, 0.52, 0.16, 0.42, '#7f9a7c').box(6.24, 0.5, 6.42, 0.42, 0.14, 0.26, '#a8a394').box(5.94, 0.3, 6.3, 0.06, 0.3, 0.3, '#9c2f33');
 
   lit.lit(place);
   glow.bright(place);
-  const name = sign(13, 2.6, (c, w, h) => lettering(c, 'PADELCASA', w / 2, h * 0.54, w * 0.94, '#2a2b31'));
+  const name = sign(13, 2.6, (c, w, h) => lettering(c, 'PADELCASA', w / 2, h * 0.54, w * 0.94, '#171a3a'));
   name.position.set(RIGHT - 0.15, 8.3, -3.5);
   name.rotation.y = -Math.PI / 2;
   const low = sign(5.4, 1.1, (c, w, h) => {
@@ -162,17 +243,14 @@ export function padelcasa(): Venue {
     lettering(c, 'PADELCASA', w / 2, h * 0.55, w * 0.7, '#e9eaee');
   }, 0.85);
   low.position.set(0, 5.75, FAR + 0.95);
-  const board = low.clone();
-  board.position.set(0, 6.6, NEAR - 0.2);
-  board.rotation.y = Math.PI;
-  for (const o of [name, low, board]) place.put(o);
+  for (const o of [name, low]) place.put(o);
 
   const at = (x: number, z: number, turn: number, seat?: number, y = 0): Watcher => ({ x, y, z, turn, ...(seat !== undefined && { seat }) });
   people(place, [
     at(-2.9, -13, 0.15), at(-2.1, -13.2, -0.1), at(1.5, -13.1, 0.1), at(12.6, -6.25, -0.6, 0.47), at(12.6, -4.55, -2.4, 0.47), at(11.9, -2.85, -0.9, 0.47), at(12.2, 4.55, -1.2, 0.47),
     at(RIGHT - 3.2, -0.6, -1.3, 0.51, 0.3), at(RIGHT - 3.2, 1.4, -1.8, 0.51, 0.3),
-    ...([[-5.2, 0], [-4.3, 0], [-1.6, 0], [0.6, 0], [-3.4, 1], [-2.5, 1], [1.2, 1], [-4.9, 2], [-0.6, 2], [0.3, 2]] as const).map(([x, r]) => at(x, 12.65 + r * 0.9, Math.PI + 0.1 * Math.sin(x * 7), 0.42, 0.42 * r)),
-    at(7.2, 14.9, Math.PI + 0.2),
+    at(-2.6, 12.5, Math.PI + 0.1), at(-1.8, 12.4, Math.PI - 0.15), at(2.4, 12.5, Math.PI + 0.1),
+    at(RIGHT - 3, 9.4, -1.9, undefined, DECK), at(RIGHT - 3, 10.3, -2.2, undefined, DECK), at(RIGHT - 3, -6, -1.4, undefined, DECK),
   ], ['#24262d', '#c8c9ce', '#3c4a63', '#7a2f28', '#5c5f68', '#2f5147'], { long: 0.65 });
   const shine = halos(place, [...lamps, ...cool], [[0, 'rgba(240,243,255,.8)'], [0.1, 'rgba(205,215,255,.34)'], [0.4, 'rgba(150,170,235,.07)'], [1, 'rgba(120,140,220,0)']], (z) => (z < 0 ? 4 : 2.6));
 
