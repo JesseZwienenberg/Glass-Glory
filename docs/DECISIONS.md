@@ -326,3 +326,7 @@ One line each: what was chosen, and why.
 - **They walk to the bench after the first game of a set too**, although the rules give no rest there: Jesse asked for it.
 - **Before a change of ends the picture goes dark when most of them are off the court**: sitting down and coming back would hold up the match for half a minute. It takes about six seconds after the ball is dead, and a tap skips it.
 - **What happens between two points runs at real speed**, also when a rally is slowed down: a slow walk at 0.7 looked like slow motion.
+- **Better players get better technique, and people around 7 and 8 keep theirs** (Jesse, 27 December: overheads like professionals, with the free hand up to aim, and the ball a bit behind them for a rulo and a kick smash). It grows evenly from level 6.5 to 1.5, so a career shows it bit by bit; at level 4 it is about halfway.
+- **The technique comes from what coaches and studies of movement write, not from memory**: side-on, elbow at shoulder height, free hand at the ball and the same start for every overhead; a flat smash just in front of the racket shoulder; a kick smash above and behind the head with a bent back; a rulo over the other shoulder.
+- **The other strokes got it too**: a professional overhead between beginner's volleys would look odd.
+- **The rating decides, and not the quality of that one stroke**: a smash that looks worse than the bandeja of the same player would look like a mistake of the picture.

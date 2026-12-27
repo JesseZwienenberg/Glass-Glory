@@ -12,6 +12,7 @@ import type { Shot } from './camera.ts';
 import { fiveOf } from './five.ts';
 import { aimAt, ballIn, bestOf, follow, holding, pointed, sees, spoilt, where } from './follow.ts';
 import { stanceFor, swingOf } from './motion.ts';
+import { techniqueOf } from './strokes.ts';
 import { clamp, looks, mix, smooth, toScene, type P2, type P3 } from './space.ts';
 
 export type Camera = (t: number, out: Shot) => void;
@@ -56,7 +57,7 @@ const awayFor = (across: number, aspect: number): number => Math.max(3.4, across
 /** Where somebody stands while they hit this ball. */
 function standing(film: Film, s: Stroke): P2 {
   const c = s.contact;
-  return stanceFor(s.hitter, film.left[s.hitter] ?? false, { t: s.at, kind: swingOf(s.shot, c, s.trick), at: toScene(c.x, c.y, c.z) });
+  return stanceFor(s.hitter, film.left[s.hitter] ?? false, { t: s.at, kind: swingOf(s.shot, c, s.trick), at: toScene(c.x, c.y, c.z) }, techniqueOf(film.green[s.hitter] ?? 1));
 }
 
 /** How far the nearest of the others is from the line between the camera and somebody, when they hit the ball or at another moment. */
