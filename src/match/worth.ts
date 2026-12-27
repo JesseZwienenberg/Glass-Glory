@@ -12,9 +12,8 @@ export interface Worth {
   value: number;
   /** Where to come in: the stroke with which the best of it starts. */
   from: number;
-  /** What it is mostly about, for the line that goes with it, and whose doing that is. */
+  /** What it is mostly about, for the line that goes with it. */
   about: 'rally' | 'save' | 'trick' | 'finish';
-  seat: number;
   saves: number;
 }
 
@@ -61,7 +60,6 @@ export function isSave(film: Film, i: number): boolean {
 export function worthOf(film: Film, tricks: boolean): Worth {
   const { strokes, over } = film;
   const n = strokes.length;
-  const last = strokes[n - 1]!;
   // Only what is going to be shown counts, except that a rally is long because of everything before it.
   const first = Math.max(0, n - LAST);
   const saves = strokes.flatMap((_, i) => (i > first && isSave(film, i) ? [i] : []));
@@ -80,8 +78,5 @@ export function worthOf(film: Film, tricks: boolean): Worth {
   const best = [...saves, ...(trick > first ? [trick] : [])];
   let from = Math.max(first, Math.min(n - LEAST, ...best.map((i) => i - 1)));
   while (from < n - LEAST && over!.at - strokes[from]!.at > SECONDS) from++;
-  return {
-    value: parts.finish ? total : total * GIVEN, from: Math.max(0, from), about, saves: saves.length,
-    seat: about === 'save' ? strokes[saves.at(-1)!]!.hitter : about === 'trick' ? strokes[trick]!.hitter : last.hitter,
-  };
+  return { value: parts.finish ? total : total * GIVEN, from: Math.max(0, from), about, saves: saves.length };
 }

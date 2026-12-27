@@ -141,22 +141,24 @@ const Head = ({ b, names, score, away, about }: { b: BenchMatch; names: readonly
   </div>
 );
 
-/** The points in between: the score and the run of play go by, behind it the end of the last of them. */
+/** The points in between: the score and the run of play go by, behind it the end of the last of them. That one only counts once it is over. */
 function Run({ b, at, to, names, away, next }: { b: BenchMatch; at: number; to: number; names: readonly string[]; away: () => void; next: () => void }) {
   const [now, setNow] = useState(at);
+  const [over, setOver] = useState(false);
   useEffect(() => {
     const d = theDirector();
-    d.on = { ...d.on, freeze: undefined, drag: undefined, next: undefined, over: undefined, end: undefined };
+    d.on = { ...d.on, freeze: undefined, drag: undefined, next: undefined, over: () => setOver(true), end: undefined };
     const film = filmOf(b.prepared, b.point(to - 1));
     d.roll(film, { from: Math.max(0, (film.strokes.at(-4)?.at ?? 0) - 0.3), speed: 1.25, linger: 9, lift: 0.06 });
     d.setTags([]);
     bench.value = { mood: 'between' };
   }, []);
   useEffect(() => {
-    const step = Math.min(TICK, RUN / (to - at));
-    const timer = setTimeout(() => (now < to ? setNow(now + 1) : next()), now === to ? 900 : 1000 * (now === at ? 0.35 : step));
+    if (now === to - 1 && !over) return;
+    const step = now === to - 1 ? 0 : Math.min(TICK, RUN / (to - at));
+    const timer = setTimeout(() => (now < to ? setNow(now + 1) : next()), now === to ? 1300 : 1000 * (now === at && step ? 0.35 : step));
     return () => clearTimeout(timer);
-  }, [now]);
+  }, [now, over]);
   return (
     <Page open>
       <Head b={b} names={names} score={b.scoreBefore(now)} away={away} />
