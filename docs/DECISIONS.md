@@ -315,6 +315,9 @@ One line each: what was chosen, and why.
 - **No recorded movements**: the free ones have no padel in them, and a stroke has to meet the ball of the engine exactly. The strokes stay our own poses, with more weight and timing in between.
 - **"Man or woman" is a choice when you make a player**: with real bodies it shows. Careers from before go by their hair and what they wear.
 - **Colours of hair and skin are toned down for the light** (`real` in `figure.ts`): they were picked for a cartoon, and careers keep them.
+- **The level of a friendly moves all four players, me too, and keeps the gaps between them** (Jesse, 27 December: to feel what a 4 or a 0 is like): only better rivals would make a match I can't win, and the pairs keep their character. Nobody goes past 0.0.
+- **Without a choice a friendly is still at 7.6**: the first match and its lessons were made for that. The level of the last friendly is ready the next time.
+- **Mistakes from a friendly at another level don't go to the puzzles**: it is for trying things out, and there is only room for 30, which belong to the career.
 - **The place around the court turns when the pairs change ends, and I stay on the near side** (Jesse, 27 December, asked for the change; how is ours): a camera on the other side would turn left and right around under my thumb after every second game.
 - **Ends are counted per set, and every six points of a tiebreak**: that is the official rule. The engine counted the games of the whole match, which went wrong after a set with an odd number of games. Saved points keep their old wind.
 - **They walk to the bench after the first game of a set too**, although the rules give no rest there: Jesse asked for it.
