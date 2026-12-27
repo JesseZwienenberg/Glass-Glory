@@ -50,6 +50,19 @@ describe('what a level does', () => {
     expect(weak!.topSpeed).toBeLessThan(0.85 * strong!.topSpeed);
   });
 
+  test('to accuracy: more with every level, and small circles for the very best alone', () => {
+    const wide = (level: number, shot: Shot, rules?: Rules): number => skillsOf(average(level).attributes, undefined, null, false, rules).spread[SHOT_SPECS[shot].id]!;
+    for (const shot of ['serve', 'ground', 'lob', 'volley', 'bandeja', 'smash'] as const) {
+      for (let i = 1; i < LEVELS.length; i++) expect(wide(LEVELS[i]!, shot), `${shot} ${LEVELS[i]}`).toBeLessThan(wide(LEVELS[i - 1]!, shot));
+      expect(wide(0, shot), shot).toBeLessThan(0.45 * wide(7, shot));
+      // Against how it was before: a lot at 0, nothing to see at 6 and weaker.
+      const less = (level: number): number => wide(level, shot) / wide(level, shot, Rules.Ends);
+      expect(less(0)).toBeLessThan(0.65);
+      expect(less(1)).toBeLessThan(0.8);
+      for (const level of [8, 7, 6]) expect(less(level)).toBeGreaterThan(0.99);
+    }
+  });
+
   test('to spin: hardly any at 7 and 8, and asking for more costs them a lot of accuracy', () => {
     const spin = LEVELS.map((level) => hands(average(level)).spin[SHOT_SPECS.kick.id]!);
     for (let i = 1; i < spin.length; i++) expect(spin[i]!).toBeGreaterThan(spin[i - 1]!);
