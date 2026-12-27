@@ -5,6 +5,7 @@ import { teamOf } from '../sim/court.ts';
 import { ballOn, place, strokeAt, type Film } from '../match/film.ts';
 import { buildFigure, type Figure, type Look, type Proportions } from './figure.ts';
 import type { Entry } from './hall.ts';
+import { walkAfter, type Step, type Walk } from './between.ts';
 import { fiveOf, meet, walked } from './five.ts';
 import { Puppet, poseFigure, stanceFor, swingOf, type Cue, type Swing } from './motion.ts';
 import { clamp, mix, smooth, toScene, type P2, type P3 } from './space.ts';
@@ -26,12 +27,17 @@ interface Actor {
 const spot = { x: 0, y: 0, vx: 0, vy: 0 };
 /** How quickly somebody ends up where the film has them, after it was changed while it ran: per second of film. */
 const CATCH_UP = 7;
+/** Film time by which everybody has to stand where a point starts: the server bounces the ball by then. */
+const IN_PLACE = { server: 0.35, others: 1.15 } as const;
+const onWay: Step = { x: 0, z: 0, vx: 0, vz: 0 };
 
 export class Troupe {
   readonly actors: Actor[] = [];
   /** Film the bodies were last posed for; another film means a cut. */
   private film: Film | null = null;
   private t = 0;
+  /** The walk that leads into a film. */
+  private coming: { film: Film; walk: Walk } | null = null;
 
   cast(looks: readonly Look[], left: readonly boolean[], enter: (f: Figure) => Entry): void {
     for (const a of this.actors) a.entry.leave();
@@ -60,6 +66,41 @@ export class Troupe {
     return new THREE.Vector3(cue.x, 0, cue.z);
   }
 
+  /** Where everybody stands when this film starts, seat by seat. The server stands where the ball is going to be hit. */
+  places(film: Film): P2[] {
+    return this.actors.map((a, seat) => standing(film, seat, a.puppet.left, swingsOf(strokesNear(film, 0), seat), 0));
+  }
+
+  /** Where everybody is now, and how fast they move. */
+  steps(): Step[] {
+    return this.actors.map(({ cue: { x, z, vx, vz } }) => ({ x, z, vx, vz }));
+  }
+
+  /** Everybody walks to their places in this film. `on`: from where they are now, so nothing in the picture jumps when it starts at `t`. */
+  enter(film: Film, walk: Walk, t: number, on: boolean): void {
+    this.coming = { film, walk };
+    if (!on) return;
+    this.film = film;
+    this.t = t;
+    this.actors.forEach((a, seat) => {
+      a.shift.x = a.shift.z = a.lunge.x = a.lunge.z = 0;
+      const { x, z } = standing(film, seat, a.puppet.left, swingsOf(strokesNear(film, t), seat), t);
+      Object.assign(a.was, { x, z });
+    });
+  }
+
+  /** Seconds that this walk has to start before the film does. */
+  needs(film: Film, walk: Walk): number {
+    const server = serverOf(film);
+    return Math.max(...walk.takes.map((s, seat) => s - (seat === server ? 0 : IN_PLACE.others)));
+  }
+
+  /** From 1 to 0: the server is on the way, with the ball in a pocket, until just before it is bounced. */
+  arriving(film: Film, t: number): number {
+    const { coming } = this;
+    return coming?.film === film ? 1 - smooth((t - Math.min(coming.walk.ends(serverOf(film)) - 0.5, 0) + 0.15) / 0.15) : 0;
+  }
+
   /** `real` is time on the clock, which goes on when the film stands still. */
   update(film: Film, t: number, real: number, ball: P3, land?: (x: number, y: number, speed: number, slow: boolean) => void): void {
     const before = this.t;
@@ -71,6 +112,8 @@ export class Troupe {
     const near = strokesNear(film, t);
     const early = cut ? near : strokesNear(film, before);
     const five = fiveOf(film);
+    const after = walkAfter(film);
+    const come = this.coming?.film === film && !film.over ? this.coming.walk : null;
     this.actors.forEach((a, seat) => {
       const c = a.cue;
       const { left } = a.puppet;
@@ -104,11 +147,22 @@ export class Troupe {
         p.x = mix(p.x, mine.x, k);
         p.z = mix(p.z, mine.z, k);
       }
-      const x = clamp(p.x, -4.75, 4.75);
-      const z = Math.sign(p.z) * clamp(Math.abs(p.z), 0.35, 9.72);
+      let x = clamp(p.x, -4.75, 4.75);
+      let z = Math.sign(p.z) * clamp(Math.abs(p.z), 0.35, 9.72);
+      // Between two points they walk, and nothing else counts.
+      const until = seat === serverOf(film) ? IN_PLACE.server : IN_PLACE.others;
+      const walk = after && t > after.begins(seat) ? after : come && t < until ? come : null;
+      if (walk) {
+        walk.at(seat, t, onWay);
+        const k = smooth(walk === after ? (t - after.begins(seat)) / 0.35 : (until - t) / 0.4);
+        x = mix(x, onWay.x, k);
+        z = mix(z, onWay.z, k);
+      }
+      c.strolls = walk !== null && walk.turned(seat, t);
+      c.carry = walk === null ? 0 : walk === after ? smooth((t - after.begins(seat)) / 0.6) : 1 - smooth((t - walk.ends(seat) + 0.7) / 0.7);
       if (cut) {
-        c.vx = 0;
-        c.vz = 0;
+        c.vx = walk ? onWay.vx : 0;
+        c.vz = walk ? onWay.vz : 0;
         a.puppet.reset();
       } else if (dt > 1e-5) {
         const k = 1 - Math.exp(-28 * dt);
@@ -120,7 +174,8 @@ export class Troupe {
       c.t = t;
       c.swings = swings;
       c.splits = near.filter((s) => teamOf(s.hitter) !== teamOf(seat)).map((s) => s.t);
-      c.mood = film.over && !mine ? -1 : 0;
+      // Whoever lost the point has forgotten it when they walk.
+      c.mood = film.over && !mine ? (after ? smooth((t - after.begins(seat)) / 0.9) : 0) - 1 : 0;
       c.endAt = film.over ? film.over.at + 0.35 : Infinity;
       c.ball = ball;
       c.grab = by;
@@ -165,7 +220,7 @@ export class Troupe {
       const moving = !starts && real > 0;
       Object.assign(c, {
         t: clock, x, z, vx: moving ? (x - c.x) / real : 0, vz: moving ? (z - c.z) / real : 0, splits: [], mood: glad ? 0 : mood, endAt: 0.7,
-        ball: eye, keen: true, grab: null, relaxed: true, front: seat < 2 ? Math.PI : 0, swings: [],
+        ball: eye, keen: true, grab: null, strolls: false, carry: 0, relaxed: true, front: seat < 2 ? Math.PI : 0, swings: [],
         five: five && stop ? { from: at - 0.7, at, turn: stop.turn, ...this.partners(seat, five.hands) } : null,
       });
       if (starts) a.puppet.reset();
@@ -190,6 +245,9 @@ interface Near extends Swing {
   hitter: number;
   serve: boolean;
 }
+
+/** Who serves in the first point of a film. */
+const serverOf = (film: Film): number => film.strokes[0]?.hitter ?? film.pending?.hitter ?? -1;
 
 const swingsOf = (near: readonly Near[], seat: number): Near[] => near.filter((s) => s.hitter === seat);
 

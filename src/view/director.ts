@@ -9,6 +9,7 @@ import type { Steering } from '../match/helm.ts';
 import { ballAt, ballOn, finishOf, strokeAt, type Film, type Mark, type Stroke } from '../match/film.ts';
 import { Restraint, TRICK_TEXT } from '../match/tricks.ts';
 import { Chaser, FAR, acrossOf, eyesAt, headAt, lobAt, lookAside, lookRound, lookUp, pairAt, rigFor, swing, swingTo, type Rig, type Shot } from './camera.ts';
+import { closes, walkTo } from './between.ts';
 import { behind, paceOf, sceneAt, scenesOf, type Hero, type Scene } from './cinema.ts';
 import { fiveOf } from './five.ts';
 import type { Look } from './figure.ts';
@@ -17,7 +18,7 @@ import { Guide, type Marks } from './guide.ts';
 import { buildHall, type Hall } from './hall.ts';
 import { Overlay, type Layers } from './overlay.ts';
 import { Post } from './post.ts';
-import { clamp, smooth, toScene, type P3 } from './space.ts';
+import { clamp, mix, smooth, toScene, type P3 } from './space.ts';
 import { arrange, type Placed, type Rect, type Side } from './tags.ts';
 import { Troupe } from './troupe.ts';
 import { INDOORS, type Evening } from './weather.ts';
@@ -126,6 +127,10 @@ const HEAD_SPEED = 220;
 const LOOK_SPEED = 100;
 /** Seconds that a low camera looks ahead of a ball into the side fence, because it is always a little late. */
 const AHEAD = 0.12;
+/** Seconds in which the picture goes dark before the pairs change ends, and comes back at the other end. */
+const DIP = [0.35, 0.6] as const;
+/** Seconds that a walk to the next point may take at most. Whoever has further to go walks faster. */
+const APPROACH = 4;
 /** Pixels to swipe from the middle to the furthest angle: slowly, because it takes only a few degrees to see depth. */
 const SWIPE = 300;
 
@@ -222,6 +227,11 @@ export class Director {
   /** The last stroke they know about, and whether the point was decided with it. */
   private planned: { stroke: Stroke | undefined; over: boolean } | null = null;
   private readonly restraint = new Restraint();
+  /** The film that they walk to from where they are now, without a cut. */
+  private onward: Film | null = null;
+  /** How dark the picture is, from 0 to 1, while the pairs change ends. */
+  private dark = 0;
+  private readonly veil = document.createElement('div');
   /** Says which trick it was. */
   private readonly banner = document.createElement('p');
 
@@ -234,7 +244,8 @@ export class Director {
     this.knob.append(document.createElement('i'));
     this.eye.className = 'stick look';
     this.eye.append(document.createElement('i'));
-    this.tagBox.append(this.banner, this.knob, this.eye);
+    this.veil.className = 'veil';
+    this.tagBox.append(this.veil, this.banner, this.knob, this.eye);
     this.canvas = canvas;
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, stencil: true, powerPreference: 'high-performance' });
     this.renderer.toneMapping = THREE.NoToneMapping;
@@ -290,6 +301,28 @@ export class Director {
     this.trail.solid(this.hall.day);
   }
 
+  /**
+   * Lets everybody walk to where this film starts, and says how many seconds before it that takes: at least `least`. When the point before
+   * it has just been in the picture, they come from where they are now. Otherwise the picture comes back when they are nearly there.
+   */
+  approach(film: Film, least: number, follows: boolean): number {
+    const { film: last, troupe } = this;
+    const on = follows && this.mode === 'film' && !!last?.next && !last.next.change && last.swapped === film.swapped && this.t > fiveOf(last)!.at;
+    const now = on ? troupe.steps() : null;
+    const places = troupe.places(film);
+    let walk = walkTo(places, now, film.swapped);
+    let needs = troupe.needs(film, walk);
+    if (needs > APPROACH) {
+      walk = walkTo(places, now, film.swapped, needs / APPROACH);
+      needs = troupe.needs(film, walk);
+    }
+    const takes = Math.max(least, needs);
+    walk.starting(-takes);
+    troupe.enter(film, walk, -takes, on);
+    this.onward = on ? film : null;
+    return takes;
+  }
+
   /** Starts a film, or goes on with the same one after a decision. */
   roll(film: Film, o: PlayOptions = {}): void {
     const same = this.film === film && this.mode === 'film' && o.from === undefined;
@@ -305,8 +338,10 @@ export class Director {
       this.scenes = [];
       this.t = this.play.from;
       this.halted = -Infinity;
-      this.cut = true;
+      this.cut = this.onward !== film;
       this.since = 9;
+      this.onward = null;
+      if (this.hall.turn(film.swapped)) this.dark = 1;
     } else if (this.frozen) this.since = 0;
     const next = this.pause;
     this.hop = same && next !== null && next - this.t < HOP;
@@ -329,6 +364,9 @@ export class Director {
   parade(pair: 0 | 1, o: { mood?: number; lift?: number; solo?: boolean } = {}): void {
     this.mode = 'parade';
     this.posing = { pair, mood: o.mood ?? 0, solo: o.solo ?? false };
+    this.hall.turn(false);
+    this.onward = null;
+    this.dark = 0;
     this.raise(o.lift ?? 0);
     this.film = null;
     this.filming = null;
@@ -624,7 +662,8 @@ export class Director {
     live?.drive(this.t);
     this.plan(f);
     const freezeAt = this.pause;
-    let rate = speed;
+    // The speed of a rally is for the ball. What they do before and after it is as quick as in real life.
+    let rate = mix(speed, 1, f.over ? smooth((this.t - f.over.at - 0.2) / 0.6) : smooth(-this.t / 0.3));
     const [ease, slowest, start] = this.hop ? [0.16, 0.2, 0.3] : [0.2, 0.15, 0.45];
     if (freezeAt !== null) rate = Math.min(rate, clamp((freezeAt - this.t) / ease, slowest, 1));
     if (this.since < 1) rate = Math.min(rate, 0.06 + (this.since / start) ** 2);
@@ -652,7 +691,7 @@ export class Director {
       this.on.over?.();
     }
     // Nobody is cut off halfway a high five.
-    if (!this.told.end && this.t >= Math.max(f.over.at + linger, fiveOf(f)!.at + (this.scenes.at(-1)?.glory ? 0.9 : 0.6))) {
+    if (!this.told.end && this.t >= closes(f, linger, this.scenes.at(-1)?.glory ? 0.9 : 0.6)) {
       this.told.end = true;
       this.on.end?.();
     }
@@ -709,6 +748,7 @@ export class Director {
     this.since += dt;
     shared.uTime.value += dt;
     this.advance(dt);
+    this.dim(dt);
     const quick = this.cut || this.still;
     const chase = (a: number, b: number, k: number): number => (quick ? b : a + (b - a) * (1 - Math.exp(-k * dt)));
     const deciding = this.frozen && this.showing;
@@ -727,6 +767,14 @@ export class Director {
     this.drawSticks();
     this.placeTags();
     this.cut = false;
+  }
+
+  /** Goes dark when they have left the court to change ends, and comes back when they are at the other end. */
+  private dim(dt: number): void {
+    const f = this.mode === 'film' ? this.film : null;
+    const leaves = f?.next?.change ? smooth((this.t - closes(f, this.play.linger, 0) + DIP[0]) / DIP[0]) : 0;
+    this.dark = Math.max(leaves, this.dark - dt / DIP[1]);
+    this.veil.style.opacity = smooth(this.dark).toFixed(2);
   }
 
   /** The marks on the floor and the stick under my thumb, while the film runs. */
@@ -803,9 +851,11 @@ export class Director {
 
     // The ball grows a little in the high camera, so it never gets lost. From close by it doesn't need to.
     const { ball: mesh } = this.hall;
-    mesh.visible = true;
     mesh.position.set(ball.x, Math.max(ball.y, BALL * BALL_SCALE), ball.z);
-    mesh.scale.setScalar(BALL_SCALE * (scene ? 0.8 : 1 + 0.5 * this.calm + 0.4 * this.top));
+    // Between two points nobody needs it: the old one is left behind, and the server takes the next one out of a pocket.
+    const pocket = f.over ? smooth((t - fiveOf(f)!.at - 0.3) / 0.5) * (f.next ? 1 : 0) : this.troupe.arriving(f, t);
+    mesh.visible = pocket < 1;
+    mesh.scale.setScalar(BALL_SCALE * (scene ? 0.8 : 1 + 0.5 * this.calm + 0.4 * this.top) * (1 - pocket));
     this.drawTrail(s ?? null, age);
 
     // Flashes where the ball touches racket, turf and glass.

@@ -108,6 +108,7 @@ small { font-size: 15px; line-height: 1.2; }
 .tag em:empty { display: none; }
 
 /* A trick shot says what it was, for as long as it lasts. */
+.veil { position: absolute; inset: 0; background: #04070d; opacity: 0; pointer-events: none; }
 .flourish { position: absolute; left: 0; bottom: calc(15% + var(--safe-bottom)); margin: 0; padding: 5px 30px 7px 20px; background: var(--ball); color: #101a05; font-size: 34px; font-weight: 800; line-height: 1; clip-path: polygon(0 0, 100% 0, calc(100% - 16px) 100%, 0 100%); pointer-events: none; visibility: hidden; }
 /* With the sticks there is no room at the bottom: it would cover whoever stands there. Under the score nobody plays. */
 .flourish.high { bottom: auto; top: calc(44px + var(--safe-top)); }

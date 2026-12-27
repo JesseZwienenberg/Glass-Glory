@@ -9,8 +9,10 @@ import { coverSpot } from '../sim/formation.ts';
 import { BACK_FENCE, HALF_LENGTH, HALF_WIDTH, facing, netHeight, sideFenceHeight, teamOf, type Team } from '../sim/court.ts';
 import { bodyAt, timeToReach, type Body, type Legs, type Spot } from '../sim/movement.ts';
 import { BALL_RADIUS, End, Ev, Flight, STEP, losesPoint, simulate, type EndKind, type Physics } from '../sim/physics.ts';
+import type { Match } from '../sim/match.ts';
 import type { Choice, Rally, Reason, StrokeRecord } from '../sim/rally.ts';
 import { Rng } from '../sim/rng.ts';
+import { endsSwapped, type Score } from '../sim/score.ts';
 import type { Risk, Shot } from '../sim/types.ts';
 import { flairIn, trickFor, type Trick } from './tricks.ts';
 
@@ -102,6 +104,16 @@ export interface Film {
   pending: Pending | null;
   /** `at` is when everybody can see it, and until then `chaser` runs for a ball that nobody will get. */
   over: { winner: Team; reason: Reason; at: number; chaser: number } | null;
+  /** They play at the other end than at the start of the match. We always stay on the near side: the place around the court turns. */
+  swapped: boolean;
+  /** What comes after this point, as soon as that is known. Null when it was the last one, or a point by itself. */
+  next: Next | null;
+}
+
+/** The next point: where everybody stands at the start of it, seat by seat, and whether the pairs change ends first. */
+export interface Next {
+  places: { x: number; y: number }[];
+  change: boolean;
 }
 
 /** Time before the first serve: long enough to bounce the ball once. */
@@ -113,7 +125,7 @@ const copyBody = (b: Body): Body => ({ ...b });
 const flight = new Flight();
 const rng = new Rng();
 
-export function newFilm(r: Rally): Film {
+export function newFilm(r: Rally, swapped = false): Film {
   return {
     start: r.bodies.map(copyBody),
     wind: { x: r.ctx.physics.windX, y: r.ctx.physics.windY },
@@ -124,7 +136,14 @@ export function newFilm(r: Rally): Film {
     strokes: [],
     pending: null,
     over: null,
+    swapped,
+    next: null,
   };
+}
+
+/** What comes after a point of this match that brings the score to `score`. */
+export function comingUp(m: Match, film: Film, score: Score): Next | null {
+  return score.winner === null ? { places: m.lineUp(score), change: endsSwapped(score) !== film.swapped } : null;
 }
 
 /** Plays a choice in the rally and adds the stroke to the film. The rally must keep its history. */

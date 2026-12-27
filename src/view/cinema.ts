@@ -282,7 +282,9 @@ export function scenesOf(film: Film, aspect: number): Scene[] {
   }
   if (ours && (BIG.has(finish) || last.trick)) {
     const start = Math.max(end + 0.5, out.at(-1)?.to ?? 0);
-    out.push({ from: start, to: start + 3, cut: true, slow: 1, slowest: [start, start], shoot: glory(film, start, fiveOf(film)!.at, aspect), glory: true });
+    const { at } = fiveOf(film)!;
+    // When they walk on to the next point, the ordinary camera goes with them.
+    out.push({ from: start, to: film.next ? at + 0.75 : start + 3, cut: true, slow: 1, slowest: [start, start], shoot: glory(film, start, at, aspect), glory: true });
   }
   return out;
 }

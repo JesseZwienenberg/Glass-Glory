@@ -208,6 +208,10 @@ export interface Cue {
   five?: { from: number; at: number; hands: P3; turn: number; mate: P3 } | null;
   /** A ball that comes by and that somebody else will play, or nobody: where it is nearest, and from 0 to 1 how much they try for it. */
   grab?: { at: P3; much: number } | null;
+  /** They walk from one place to another between two points: then they look where they go. */
+  strolls?: boolean;
+  /** From 0 to 1: the racket hangs down along the leg. */
+  carry?: number;
   /** Racket low and to the side, so the face shows. */
   relaxed: boolean;
   /** Which way the body is turned, whatever it looks at. */
@@ -277,6 +281,7 @@ export class Puppet {
     if (away) this.want = -racket * Math.PI;
     else if (swing) this.want = 0;
     else if (five) this.want = v > 0.7 && c.t < five.at - 0.4 ? wrap(Math.atan2(c.vx, c.vz) - base) : five.turn;
+    else if (c.strolls) this.want = v > 0.3 ? wrap(Math.atan2(c.vx, c.vz) - base) : this.want;
     else if (c.front !== undefined) this.want = c.front;
     // They keep a ball that they may hit in front of them, also when it goes past them to the glass.
     else if (c.keen) this.want = far > CLOSE ? hips(ball) : this.want;
@@ -287,7 +292,7 @@ export class Puppet {
     if (Math.abs(turn) > 2.9) turn = Math.abs(turn) * (away ? -racket : racket);
     if (this.fresh) this.turn = this.want;
     else this.turn += clamp(turn * (1 - Math.exp(-(swing ? 13 : 9) * dt)), -SPINS_AT * dt, SPINS_AT * dt);
-    const eyes = five ? five.mate : swing || c.keen || this.ahead ? c.ball : { ...c.them, y: 1.3 };
+    const eyes = five ? five.mate : c.strolls ? { x: c.x + c.vx * 9, y: 1.2, z: c.z + c.vz * 9 } : swing || c.keen || this.ahead ? c.ball : { ...c.them, y: 1.3 };
     const off = Math.hypot(eyes.x - c.x, eyes.z - c.z);
     const look = wrap(to(eyes) - this.turn);
     // A ball right behind them: they keep looking over the shoulder they were looking over.
@@ -311,7 +316,7 @@ const CLOSE = 0.8;
 /** How far a body turns from the net to a ball that is for somebody else, and to the other pair. */
 const OPEN = 0.5;
 /** Seconds that two partners stay with each other after their hands have met. */
-const TOGETHER = 0.7;
+const TOGETHER = 0.5;
 /** How far the hips turn away from the ball in a sprint, how far a neck turns, and how fast a body can. */
 const HIPS = 1.15;
 const NECK = 1.35;
@@ -406,7 +411,7 @@ export function poseFigure(f: Figure, p: Puppet, a: Cue): void {
 
   // Which swing, if any.
   const usual = a.relaxed ? RELAXED : READY;
-  const carry = five ? smooth((t - five.from) / 0.5) * (a.relaxed ? smooth((five.at + TOGETHER + 0.5 - t) / 0.5) : 1) : 0;
+  const carry = Math.max(a.carry ?? 0, five ? smooth((t - five.from) / 0.5) * (a.relaxed ? smooth((five.at + TOGETHER + 0.5 - t) / 0.5) : 1) : 0);
   const ready = carry > 0 ? mixKey({ u: 0, ...usual }, { u: 0, ...CARRY }, carry) : usual;
   let key: Key = { ...ready, u: 0 };
   let inSwing = 0;

@@ -15,9 +15,11 @@ export const Rules = {
   Craft: 2,
   /** A 7 or 8 does not get to every ball, their smash is their hardest ball and a wild one, and hard balls tell blockers apart. */
   Reach: 3,
+  /** Pairs change ends after the odd games of every set, and no longer after those of the match, so after some sets the wind blows from the other side. */
+  Ends: 4,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
-export const NOW: Rules = Rules.Reach;
+export const NOW: Rules = Rules.Ends;
 
 /** The average attribute of a level 8 and of the very best, a level 0. */
 const NOVICE = 41;

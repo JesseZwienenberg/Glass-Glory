@@ -33,6 +33,8 @@ export interface Hall {
   update(f: Frame): void;
   /** Where it is, the sky or the roof, and how wet it is. */
   evening(e: Evening, at: CourtId): void;
+  /** Turns everything around the court by half a turn, for when the pairs have changed ends: we stay on the near side. True when that is new. */
+  turn(swapped: boolean): boolean;
   /** How the picture of this place is finished. */
   readonly grade: Grade;
   /** By day the floor is light, and what shines needs more than its shine. */
@@ -259,25 +261,37 @@ export function buildHall(scene: THREE.Scene, renderer: THREE.WebGLRenderer): Ha
     tape.emissiveIntensity = v.tape.glow;
     background.set(v.background);
     fog.color.set(v.fog);
-    lamps.forEach((l, i) => {
-      l.position.set(...v.lamps[i]!.at);
-      l.color.set(v.lamps[i]!.color);
-    });
+    lamps.forEach((l, i) => l.color.set(v.lamps[i]!.color));
     around.color.set(v.around[0]);
     around.groundColor.set(v.around[1]);
     around.intensity = v.around[2];
     shared.uChill.value.setRGB(...v.chill);
     reflect(v);
+    for (const s of shadows) s.mat.color.set(v.shadows.color);
+    face();
+  };
+  /** Which end of the place is behind them, and from where the light falls. */
+  let swapped = false;
+  const face = (): void => {
+    const v = venue!;
+    const k = swapped ? -1 : 1;
+    const yaw = swapped ? Math.PI : 0;
+    v.group.rotation.y = turf.rotation.y = scene.environmentRotation.y = yaw;
+    v.turn?.(swapped);
+    lamps.forEach((l, i) => {
+      const [x, y, z] = v.lamps[i]!.at;
+      l.position.set(k * x, y, k * z);
+    });
     shadows.forEach((s, i) => {
       const from = v.shadows.from[i];
       s.mat.visible = from !== undefined;
-      if (from) s.m.copy(flatten(new THREE.Vector3(...from), 0.012));
-      s.mat.color.set(v.shadows.color);
+      if (from) s.m.copy(flatten(new THREE.Vector3(k * from[0], from[1], k * from[2]), 0.012));
     });
     for (const { mesh, m } of cast) {
       mesh.matrix.copy(m);
       mesh.matrixWorldNeedsUpdate = true;
     }
+    weather.turn(swapped);
   };
 
   const evening = (e: Evening, at: CourtId): void => {
@@ -299,6 +313,12 @@ export function buildHall(scene: THREE.Scene, renderer: THREE.WebGLRenderer): Ha
   return {
     ball,
     evening,
+    turn(now) {
+      if (now === swapped) return false;
+      swapped = now;
+      face();
+      return true;
+    },
     get grade() {
       return venue!.grade;
     },
@@ -369,6 +389,8 @@ export function buildHall(scene: THREE.Scene, renderer: THREE.WebGLRenderer): Ha
       nearWire.opacity = venue!.wire.near * (1 - hide);
       nearGlass.material.uniforms.o!.value = 1 - 0.8 * hide;
       venue!.update?.(hide);
+      // From inside the court the end behind us can be looked at, and stands in nobody's way.
+      venue!.ends.forEach((end, i) => { end.visible = (i === 1) === swapped || eye.z < 9.5; });
     },
     quality(level) {
       mirrors.forEach((m, i) => {
