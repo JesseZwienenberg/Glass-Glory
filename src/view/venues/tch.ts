@@ -1,8 +1,8 @@
-/** TCH: a green court in the open air on a bright day in autumn, with a hedge, old trees and a terrace along the side. */
+/** TCH: a green court in the open air on a bright day in autumn, with a hedge, old trees a terrace along the side, and the club house at the other end. */
 import * as THREE from 'three';
 import { box, canvasTexture } from '../court.ts';
 import { world } from '../fx.ts';
-import { dice, onlyDirect, people, Props, turfTexture, type Seated } from './kit.ts';
+import { bench, dice, lettering, onlyDirect, people, Place, Props, sign, turfTexture, type Seated } from './kit.ts';
 import type { Venue } from './venue.ts';
 
 /** Low, over the trees on the left. */
@@ -65,8 +65,10 @@ function shadeOf(): NonNullable<Venue['shade']> {
 }
 
 export function tch(): Venue {
-  const group = new THREE.Group();
+  const place = new Place();
+  const { group } = place;
   const lit = new Props();
+  const glow = new Props();
   const rnd = dice(41);
 
   // Grass all around, with leaves on it.
@@ -82,8 +84,8 @@ export function tch(): Venue {
       c.fillRect(rnd() * 1024, rnd() * 1024, 1.2, 1);
     }
   });
-  const field = new THREE.Mesh(new THREE.PlaneGeometry(90, 90).rotateX(-Math.PI / 2), world(new THREE.MeshStandardMaterial({ map: grass, roughness: 1, envMapIntensity: 0.2 })));
-  field.position.set(0, -0.03, -14);
+  const field = new THREE.Mesh(new THREE.PlaneGeometry(110, 110).rotateX(-Math.PI / 2), world(new THREE.MeshStandardMaterial({ map: grass, roughness: 1, envMapIntensity: 0.2 })));
+  field.position.y = -0.03;
   group.add(field);
 
   // A strip of red gravel on the side of the terrace, a white kerb, and the terrace of grey stones.
@@ -115,6 +117,32 @@ export function tch(): Venue {
     [-11.5, -32, 12], [2.2, -38, 10], [6.8, -35, 9], [13.4, -33, 12], [21, -28, 11], [-19, -28, 12], [-26, -20, 12], [27, -18, 12],
   ] as const) tree(lit, x, z, tall, rnd);
 
+  // The other end: the white club house under a red roof, with an awning over its terrace, in the full light of the sun.
+  const HOUSE = 19;
+  lit.box(1, 2, HOUSE + 3, 19, 4, 6, '#e6e1d3', (_x, y) => 0.82 + 0.05 * y);
+  lit.add(new THREE.CylinderGeometry(0.02, 4.9, 2.7, 4, 1).rotateY(Math.PI / 4).scale(3, 1, 1.12).translate(1, 5.3, HOUSE + 3), '#9c4a33', (_x, y) => 0.75 + 0.09 * (y - 4));
+  lit.box(1, 3.98, HOUSE - 0.12, 20, 0.2, 0.4, '#f2efe6').box(6.4, 6.4, HOUSE + 2, 0.8, 1.8, 0.8, '#a2553d').box(1, 0.3, HOUSE - 0.04, 19.1, 0.6, 0.1, '#8d8a82');
+  for (const x of [-6.6, -4, -1.4, 3.4, 6, 8.6]) {
+    glow.add(new THREE.PlaneGeometry(1.7, 1.7).rotateY(Math.PI).translate(x, 1.9, HOUSE - 0.03), '#4c5f6c', (_x, y) => 0.7 + 0.35 * (y - 1));
+    lit.box(x, 1.9, HOUSE - 0.07, 0.07, 1.7, 0.05, '#f4f2ea').box(x, 1.02, HOUSE - 0.1, 2, 0.1, 0.16, '#f4f2ea');
+    for (const s of [-1, 1]) lit.box(x + s * 1.12, 1.9, HOUSE - 0.06, 0.44, 1.8, 0.07, '#2f5a43');
+  }
+  lit.box(1, 1.25, HOUSE - 0.05, 1.5, 2.5, 0.08, '#2f5a43');
+  // Stripes of the awning, and white tables under it.
+  for (let i = 0; i < 18; i++) lit.add(new THREE.BoxGeometry(0.5, 0.04, 2.7).rotateX(-0.24).translate(-3.25 + i * 0.5, 3.15, HOUSE - 1.35), i % 2 ? '#f3efe4' : '#b8402f');
+  for (const x of [-3.4, 1, 5.4]) lit.box(x, 1.42, HOUSE - 2.6, 0.07, 2.84, 0.07, '#e9e7df');
+  lit.box(1, 0.02, HOUSE - 2, 17, 0.08, 4, '#a39d90');
+  // A low hedge with a gap in it, the trees behind the house, and a flag.
+  hedge(lit, -8.6, 13.6, 9.4, 1.2, 1.1, 2);
+  hedge(lit, 8.8, 13.6, 8.2, 1.2, 1.1, 9);
+  hedge(lit, 14.2, 16, 1.5, 1.9, 14, 12);
+  const more = dice(77);
+  for (const [x, z, tall] of [[-12.5, 19, 12], [-16, 27, 13], [-8, 29, 11], [-1.5, 31, 13], [5, 29.5, 12], [12.5, 28, 13], [16.5, 19.5, 11], [22, 26, 12], [-22, 17, 12], [-26, 28, 12], [28, 14, 12]] as const) tree(lit, x, z, tall, more);
+  lit.box(-6.3, 3.6, 15.4, 0.08, 7.2, 0.08, '#eceae4').box(-5.6, 6.55, 15.4, 1.4, 0.3, 0.03, '#b8402f').box(-5.6, 6.25, 15.4, 1.4, 0.3, 0.03, '#f3efe4').box(-5.6, 5.95, 15.4, 1.4, 0.3, 0.03, '#2a4f8f');
+  // Benches for the players, where the net is.
+  for (const z of [-2.7, 2.7]) bench(lit, 6.3, z, 2.6, '#8a6a48', '#2a2b2d');
+  bench(lit, -6.75, 5.6, 2.4, '#8a6a48', '#2a2b2d');
+
   // A light mast, two globes on poles, and the goal on the field next door.
   lit.box(7.2, 4.6, -11.6, 0.16, 9.2, 0.16, '#b9bcbd').box(7.2, 9.1, -11.4, 1.5, 0.22, 0.5, '#8d9192');
   for (const [x, z] of [[-8, -12.2], [10.5, -12.4]] as const) lit.box(x, 1.6, z, 0.09, 3.2, 0.09, '#7f8784').add(new THREE.CylinderGeometry(0.3, 0.16, 0.34, 9).translate(x, 3.35, z), '#e8e9e2').add(new THREE.CylinderGeometry(0.36, 0.36, 0.05, 9).translate(x, 3.55, z), '#5d6663');
@@ -132,12 +160,30 @@ export function tch(): Venue {
   seat(2, -12.6, 0);
   for (const [x, z] of [[-8.6, -4.8], [-8.7, -0.7], [-2, -12.9]] as const) lit.add(new THREE.CylinderGeometry(0.36, 0.36, 0.04, 10).translate(x, 0.7, z), '#d8d6cf').box(x, 0.35, z, 0.06, 0.7, 0.06, '#2a2b2d').add(new THREE.CylinderGeometry(0.04, 0.035, 0.15, 6).translate(x + 0.1, 0.8, z), '#d9a02c');
 
-  group.add(lit.lit(), people(watching, ['#8c6a70', '#c9a89c', '#2c3340', '#4d5b3a', '#93432f', '#d5d3cb'], { jump: 0.24, seed: 1 }));
+  for (const [x, z] of [[-1.6, 17], [3.4, 16.8], [6.9, 17.1], [-1.9, 13.4], [3.1, 13.2]] as const) {
+    lit.add(new THREE.CylinderGeometry(0.42, 0.42, 0.04, 10).translate(x, 0.72, z), '#efede6').box(x, 0.36, z, 0.06, 0.72, 0.06, '#2a2b2d');
+    watching.push(seat(x - 0.75, z + 0.1, Math.PI - 0.5), seat(x + 0.75, z + 0.15, Math.PI + 0.4));
+  }
+
+  lit.lit(place);
+  glow.bright(place);
+  people(place, watching, ['#8c6a70', '#c9a89c', '#2c3340', '#4d5b3a', '#93432f', '#d5d3cb'], { jump: 0.24, seed: 1 });
+  const name = sign(3.2, 1.1, (c, w, h) => {
+    c.fillStyle = '#23402f';
+    c.fillRect(0, 0, w, h);
+    c.fillStyle = '#f3efe4';
+    c.fillRect(w * 0.02, h * 0.06, w * 0.96, h * 0.88);
+    lettering(c, 'TCH', w / 2, h * 0.55, w * 0.46, '#23402f');
+  });
+  name.position.set(1, 4.6, HOUSE - 1);
+  name.rotation.y = Math.PI;
+  place.put(name);
   const shade = shadeOf();
   group.add(shade);
 
   return {
     group,
+    ends: place.ends,
     turf: turfTexture({ base: '#4f7038', pool: '176,192,110', bright: 0.08, edge: '30,52,18', wear: (c) => {
       for (let i = 0; i < 9000; i++) {
         c.fillStyle = ['rgba(54,78,34,.28)', 'rgba(146,166,92,.2)', 'rgba(196,190,140,.16)'][i % 3]!;

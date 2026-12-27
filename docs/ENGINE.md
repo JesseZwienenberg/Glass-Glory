@@ -6,7 +6,7 @@ Everything in `src/sim` is pure and deterministic: no DOM, no Three.js, no `Math
 
 - Metres, seconds, radians. `x` runs across the court (-5 to 5), `y` along it (-10 to 10), `z` up. The net is at `y = 0`.
 - Team 0 plays from `y < 0` and hits towards `+y`. Players 0 and 1 are team 0 (left, right), 2 and 3 are team 1. `facing(team)` gives the direction, `teamOf(seat)` the team. A match may put you in seat 0 or 1.
-- The engine never changes ends. Conditions such as wind are turned around instead.
+- The engine never changes ends. Conditions such as wind are turned around instead, by the official rule: after the first, third and every odd game of a set, and after every six points of a tiebreak (`endsSwapped` in `score.ts`). Points from before `Rules.Ends` counted the games of the whole match, and keep their wind (`endsBefore`).
 
 ## Playing a match
 

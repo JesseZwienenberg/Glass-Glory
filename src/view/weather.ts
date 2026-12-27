@@ -29,6 +29,8 @@ export interface Weather {
   set(e: Evening, sky: Sky): void;
   /** In the scene, in m/s. It turns around when the players change ends. */
   wind(x: number, z: number): void;
+  /** The players have changed ends, so we look at the other half of the sky. */
+  turn(swapped: boolean): void;
   /** `calm` is 1 when time stands still: then the drops hang in the air. */
   update(dt: number, calm: number, still: boolean): void;
 }
@@ -55,7 +57,7 @@ export function buildWeather(scene: THREE.Scene): Weather {
   };
 
   // Sky: stars and a moon, or clouds, above the trees behind the club.
-  add(new THREE.Mesh(new THREE.SphereGeometry(75, 24, 16), new THREE.ShaderMaterial({
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(75, 24, 16), new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, uniforms: { uDamp, uDay, uCalm: shared.uCalm, uChill: shared.uChill },
     vertexShader: 'varying vec3 vD; void main() { vD = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: /* glsl */ `
@@ -90,7 +92,8 @@ export function buildWeather(scene: THREE.Scene): Weather {
         gl_FragColor = vec4(c, 1.0);
         ${CALM_GLSL}
       }`,
-  })), -10);
+  }));
+  add(sky, -10);
 
   // Drizzle: short streaks that lean with the wind.
   const at = new Float32Array(DROPS * 6);
@@ -197,16 +200,19 @@ export function buildWeather(scene: THREE.Scene): Weather {
   };
   show();
   return {
-    set(e, sky) {
+    set(e, kind) {
       now = e;
-      above = sky;
+      above = kind;
       uDamp.value = e.indoor ? 0 : e.damp;
-      uDay.value = sky === 'day' ? 1 : 0;
+      uDay.value = kind === 'day' ? 1 : 0;
       show();
     },
     wind(x, z) {
       uWind.value.set(x, z);
       show();
+    },
+    turn(swapped) {
+      sky.rotation.y = swapped ? Math.PI : 0;
     },
     update(dt, calm, quiet) {
       if (!group.visible) return;

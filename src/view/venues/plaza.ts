@@ -1,12 +1,16 @@
-/** Plaza Padel: deep blue courts side by side in a big dark hall, black cages, a wall of light metal, and a terrace with parasols behind the glass. */
+/** Plaza Padel: deep blue courts side by side in a big dark hall, black cages, a wall of light metal, and a terrace with parasols behind the glass, and the desk where everybody comes in at the other end. */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { fairyLights, floor, folds, halos, lettering, nextDoor, palm, people, Props, sign, turfTexture, type Seated } from './kit.ts';
+import { bench, fairyLights, floor, folds, halos, lettering, nextDoor, palm, people, Place, Props, sign, steps, turfTexture, type Seated } from './kit.ts';
 import type { Venue } from './venue.ts';
 
 const CORNERS: [number, number][] = [[-1, -7.5], [1, -7.5], [-1, 7.5], [1, 7.5]];
 /** The metal wall behind everything, and the dark one on the left. */
 const FAR = -34;
+const NEAR = 25;
+/** The middle and the length of the walls beside the court. */
+const SIDE = (FAR + NEAR) / 2;
+const LONG = NEAR - FAR;
 const LEFT = -21;
 const RIGHT = 24;
 const BLUE = '#1757c4';
@@ -27,25 +31,26 @@ function parasol(lit: Props, x: number, z: number, wide: number, turn: number): 
 }
 
 export function plaza(): Venue {
-  const group = new THREE.Group();
+  const place = new Place();
   const lit = new Props();
   const glow = new Props();
-  group.add(floor('#0b0c0f', ['#2b2d33', '#191b20'], { roughness: 0.75, metalness: 0.05, speckle: 'rgba(255,255,255,.04)' }));
+  place.put(floor('#0b0c0f', ['#2b2d33', '#191b20'], { roughness: 0.75, metalness: 0.05, speckle: 'rgba(255,255,255,.04)' }));
 
   // The wall of light corrugated metal, with dark columns and a dark skirting. Lamps shine up against it.
   const lift = (_x: number, y: number): number => (0.55 + 0.45 * Math.min(1, y / 4)) * (1 - 0.45 * Math.min(1, Math.max(0, (y - 7) / 6)));
   lit.add(folds(46, 13, 0.3, 0.07, 0, 6).translate(1.5, 0, FAR), '#b8b6ae', lift);
-  lit.add(folds(44, 13, 0.4, 0.09, 0, 6).rotateY(-Math.PI / 2).translate(RIGHT, 0, -12), '#b8b6ae', lift);
-  lit.box(1.5, 1, FAR + 0.16, 46, 2, 0.12, '#17191d').box(RIGHT - 0.16, 1, -12, 0.12, 2, 44, '#17191d');
-  for (let x = -18; x <= 21; x += 5.6) lit.box(x, 6.5, FAR + 0.3, 0.42, 13, 0.4, '#25272c');
-  for (let z = -30; z <= 9; z += 5.6) lit.box(RIGHT - 0.3, 6.5, z, 0.4, 13, 0.42, '#25272c');
-  for (const y of [5.2, 9.4]) lit.box(1.5, y, FAR + 0.14, 46, 0.12, 0.12, '#8c8a84').box(RIGHT - 0.14, y, -12, 0.12, 0.12, 44, '#8c8a84');
+  lit.add(folds(LONG, 13, 0.4, 0.09, 0, 6).rotateY(-Math.PI / 2).translate(RIGHT, 0, SIDE), '#b8b6ae', lift);
+  lit.add(folds(46, 13, 0.3, 0.07, 0, 6).rotateY(Math.PI).translate(1.5, 0, NEAR), '#b8b6ae', lift);
+  lit.box(1.5, 1, FAR + 0.16, 46, 2, 0.12, '#17191d').box(RIGHT - 0.16, 1, SIDE, 0.12, 2, LONG, '#17191d').box(1.5, 1, NEAR - 0.16, 46, 2, 0.12, '#17191d');
+  for (let x = -18; x <= 21; x += 5.6) lit.box(x, 6.5, FAR + 0.3, 0.42, 13, 0.4, '#25272c').box(x, 6.5, NEAR - 0.3, 0.42, 13, 0.4, '#25272c');
+  for (let z = -30; z <= NEAR; z += 5.6) lit.box(RIGHT - 0.3, 6.5, z, 0.4, 13, 0.42, '#25272c');
+  for (const y of [5.2, 9.4]) lit.box(1.5, y, FAR + 0.14, 46, 0.12, 0.12, '#8c8a84').box(RIGHT - 0.14, y, SIDE, 0.12, 0.12, LONG, '#8c8a84').box(1.5, y, NEAR - 0.14, 46, 0.12, 0.12, '#8c8a84');
   // Left: a black wall with a walkway along it.
-  lit.box(LEFT, 7, -12, 0.2, 14, 46, '#17181c').box(LEFT + 0.7, 4.4, -12, 1.4, 0.16, 44, '#22242a');
-  for (let z = -33; z <= 9; z += 1.4) lit.box(LEFT + 1.4, 5, z, 0.06, 1.1, 0.06, '#2c2f36');
-  for (const y of [5.05, 5.55]) lit.box(LEFT + 1.4, y, -12, 0.06, 0.06, 44, '#2c2f36');
+  lit.box(LEFT, 7, SIDE, 0.2, 14, LONG, '#17181c').box(LEFT + 0.7, 4.4, SIDE, 1.4, 0.16, LONG, '#22242a');
+  for (let z = -33; z <= NEAR; z += 1.4) lit.box(LEFT + 1.4, 5, z, 0.06, 1.1, 0.06, '#2c2f36');
+  for (const y of [5.05, 5.55]) lit.box(LEFT + 1.4, y, SIDE, 0.06, 0.06, LONG, '#2c2f36');
   // Beams under the roof.
-  for (const z of [-31, -24, -17, -11]) lit.box(1.5, 12.4, z, 46, 0.5, 0.3, '#1a1c21');
+  for (const z of [-31, -24, -17, -11, 11, 17, 23]) lit.box(1.5, 12.4, z, 46, 0.5, 0.3, '#1a1c21');
 
   // Courts on both sides, and two more behind the terrace.
   const lamps: [number, number, number][] = [];
@@ -83,7 +88,33 @@ export function plaza(): Venue {
   for (const [a, b] of [[-7.6, -2.2], [-2.2, 1.6], [1.6, 7.6]] as const) fairyLights(glow, lit, [a, 2.75, -12.3], [b, 2.75, -12.3], 0.28, 0.5);
   for (const x of [-7.6, 7.6]) lit.box(x, 1.4, -12.3, 0.07, 2.8, 0.07, '#17181b');
 
-  group.add(lit.lit(), glow.bright());
+  // The other end: a house of light wood in the hall, with the desk and the bar behind large windows, and a roof to look out from.
+  const DESK = 18;
+  lit.box(1, 3.6, DESK + 2.6, 19, 0.24, 5.4, '#2a2620').box(1, 1.8, DESK + 5, 19, 3.6, 0.2, '#5a4128');
+  for (let x = -8.4; x <= 10.4; x += 0.26) lit.box(x, 3.18, DESK, 0.17, 0.62, 0.08, Math.round(x * 100) % 3 ? '#a67c4d' : '#8f683f');
+  for (const x of [-8.4, -4.6, -0.9, 2.9, 6.6, 10.4]) lit.box(x, 1.8, DESK, 0.16, 3.6, 0.2, '#17181b');
+  for (const x of [-6.5, -2.75, 1, 4.75, 8.5]) {
+    glow.add(new THREE.PlaneGeometry(3.5, 2.7, 1, 4).rotateY(Math.PI).translate(x, 1.45, DESK + 0.5), '#ffcf93', (_x, y) => 0.24 + 0.2 * y, 0.9);
+    lit.box(x, 0.14, DESK, 3.6, 0.28, 0.12, '#17181b');
+  }
+  // What stands behind those windows: the desk, shelves with bottles, and lamps over the bar.
+  lit.box(-2.75, 0.75, DESK + 0.3, 3, 1, 0.2, '#5c3d24').box(4.75, 0.75, DESK + 0.3, 3.2, 1, 0.2, '#4a3220');
+  for (const x of [3.6, 4.75, 5.9, -3.6, -1.9]) glow.add(new THREE.SphereGeometry(0.13, 8, 6).translate(x, 2.35, DESK + 0.3), '#fff0cf', undefined, 3);
+  for (let i = 0; i < 12; i++) lit.box(7.3 + i * 0.22, 1.75 + (i % 2) * 0.5, DESK + 0.35, 0.1, 0.32, 0.08, ['#3f7a4a', '#b7472f', '#2a57a9', '#d8d6cf'][i % 4]!);
+  for (let x = -8.2; x <= 10.2; x += 0.92) lit.box(x, 4.3, DESK + 0.1, 0.05, 1.1, 0.05, '#1c1e23');
+  lit.box(1, 4.86, DESK + 0.1, 19, 0.07, 0.07, '#1c1e23');
+  // Steps of wood to watch from, and somewhere to sit between the plants.
+  steps(lit, 4.4, 12.3, 7.2, 2, '#8d6d44', '#b99763');
+  lit.box(-4.6, 0.36, 13.4, 3, 0.36, 0.9, '#2b2e35').box(-4.6, 0.72, 13.8, 3, 0.5, 0.22, '#2b2e35').box(-5.3, 0.68, 13.6, 0.42, 0.36, 0.14, '#b7472f').box(-3.9, 0.68, 13.6, 0.42, 0.36, 0.14, '#4f8a86');
+  lit.add(new THREE.CylinderGeometry(0.5, 0.5, 0.06, 12).translate(-4.6, 0.42, 12.3), '#a67c4d').box(-4.6, 0.2, 12.3, 0.1, 0.4, 0.1, '#17181b');
+  palm(lit, -7.2, 13.1, 2.3, 4);
+  palm(lit, -1.6, 13.4, 2.2, 12);
+  palm(lit, 8.9, 12.9, 2.1, 6);
+  // Benches for the players, where the net is.
+  for (const s of [-1, 1]) for (const z of [-2.7, 2.7]) bench(lit, s * 6.3, z, 2.6, '#8d6d44', '#0f1013');
+
+  lit.lit(place);
+  glow.bright(place);
 
   // Banners from red to violet, as in the hall.
   const banner = (x: number, y: number, z: number, tall: number): void => {
@@ -99,26 +130,32 @@ export function plaza(): Venue {
       lettering(c, 'PLAZA PADEL', 0, 4, h * 0.82, '#fdeee8');
     }, 0.95);
     m.position.set(x, y, z);
-    group.add(m);
+    if (z > 0) m.rotation.y = Math.PI;
+    place.put(m);
   };
   banner(4.4, 7.6, -17.2, 4.6);
   banner(-9.6, 8, -21, 4.2);
+  banner(-5.6, 7.9, 23.6, 4.8);
+  banner(7.6, 7.9, 23.6, 4.8);
 
   const at = (x: number, z: number, turn: number, y = 0.42): Seated => ({ x, y, z, turn });
-  group.add(people([
+  people(place, [
     at(-5.4, -12.65, 0.1, 0.5), at(-4.2, -12.65, -0.1, 0.5), at(-3.4, -14.15, 0, 0.5), at(-5.1, -14.15, 0.2, 0.5), at(0.5, -12.85, 0, 0.45), at(-0.7, -12.85, 0.2, 0.45),
     at(2.6, -15.15, -0.1, 0.5), at(4.2, -15.15, 0.1, 0.5), at(5.9, -12.95, -0.3), at(6.7, -14.15, -0.4), at(2.2, -12.2, 0.1, 0.62), at(2.9, -12.25, -0.2, 0.62),
-  ], ['#1e222b', '#c65a34', '#39507a', '#d3d2cd', '#6c2f3e', '#2f4a44', '#8b8f99'], { jump: 0.24, seed: 2 }));
+    at(-5.2, 13.35, 3.2, 0.45), at(-4, 13.35, 3, 0.45),
+    ...([[1.6, 0], [2.5, 0], [4.8, 0], [6.9, 0], [3.4, 1], [4.2, 1], [6.1, 1]] as const).map(([x, r]) => at(x, 12.65 + r * 0.9, Math.PI + 0.12 * Math.sin(x * 5), 0.42 * (r + 1))),
+    ...[-6.4, -2.2, -1.3, 3.8, 7.7].map((x) => at(x, 18.7, Math.PI + 0.2 * Math.sin(x), 4.1)),
+  ], ['#1e222b', '#c65a34', '#39507a', '#d3d2cd', '#6c2f3e', '#2f4a44', '#8b8f99'], { jump: 0.24, seed: 2 });
 
-  const shine = halos([...lamps, ...others], [[0, 'rgba(255,248,232,.85)'], [0.12, 'rgba(255,240,210,.32)'], [0.45, 'rgba(210,205,190,.06)'], [1, 'rgba(180,180,180,0)']], (z) => (z < 0 ? 4.4 : 2.8));
-  group.add(shine.group);
+  const shine = halos(place, [...lamps, ...others], [[0, 'rgba(255,248,232,.85)'], [0.12, 'rgba(255,240,210,.32)'], [0.45, 'rgba(210,205,190,.06)'], [1, 'rgba(180,180,180,0)']], (z) => (z < 0 ? 4.4 : 2.8));
   // A strip of light at the foot of the metal wall.
   const wash = new THREE.Mesh(mergeGeometries([new THREE.PlaneGeometry(46, 0.05).translate(1.5, 2.05, FAR + 0.25)]), new THREE.MeshBasicMaterial({ color: '#d8d4c8' }));
   wash.layers.set(1);
-  group.add(wash);
+  place.put(wash, FAR);
 
   return {
-    group,
+    group: place.group,
+    ends: place.ends,
     turf: turfTexture({ base: '#1450b8', pool: '96,160,240', bright: 0.36, edge: '4,12,44', grain: ['rgba(4,16,70,.12)', 'rgba(220,232,255,.11)'] }),
     line: { color: '#ffffff', emissive: '#dfe6f2', glow: 0.32 },
     steel: { color: '#0c0d10', metalness: 0.55, roughness: 0.45 },
@@ -134,5 +171,6 @@ export function plaza(): Venue {
     grade: { bloom: 0.5, vignette: 0.55, exposure: 1, lift: '#10131c' },
     chill: [0.5, 0.82, 1.2],
     update: shine.fade,
+    turn: shine.turn,
   };
 }

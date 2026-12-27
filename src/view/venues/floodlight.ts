@@ -1,24 +1,24 @@
-/** The club at night: a glowing blue court under four masts, a stand and a lit bar. Under a roof or in the open air. */
+/** The club at night: a glowing blue court under four masts, a stand and a lit bar, and a terrace with a scoreboard at the other end. Under a roof or in the open air. */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { box, canvasTexture, seats } from '../court.ts';
 import { world } from '../fx.ts';
-import { floor, halos, onlyDirect, people, turfTexture } from './kit.ts';
+import { bench, fairyLights, floor, halos, lettering, onlyDirect, palm, people, Place, Props, sign, steps, turfTexture, type Seated } from './kit.ts';
 import type { Venue } from './venue.ts';
 
 const MASTS: [number, number][] = [[-6.1, -6.4], [6.1, -6.4], [-6.1, 6.4], [6.1, 6.4]];
 
 export function floodlight(): Venue {
-  const group = new THREE.Group();
-  group.add(floor('#060d1c', ['#1b3f8f', '#0d1f47']));
+  const place = new Place();
+  const { group } = place;
+  place.put(floor('#060d1c', ['#1b3f8f', '#0d1f47']));
 
   // Floodlights.
   const steelMat = world(new THREE.MeshStandardMaterial({ color: '#1a2436', metalness: 0.75, roughness: 0.38 }));
   group.add(new THREE.Mesh(mergeGeometries(MASTS.flatMap(([x, z]) => [box(x, 3.2, z, 0.12, 6.4, 0.12), box(x * 0.965, 6.4, z, 0.5, 0.16, 1.3)])), steelMat));
   const bulbs = mergeGeometries(MASTS.map(([x, z]) => box(x * 0.955, 6.29, z, 0.4, 0.06, 1.16)));
   group.add(new THREE.Mesh(bulbs, new THREE.MeshBasicMaterial({ color: new THREE.Color(7, 7.6, 9), fog: false })));
-  const glow = halos(MASTS.map(([x, z]) => [x * 0.95, 6.25, z] as const), [[0, 'rgba(225,236,255,.9)'], [0.12, 'rgba(170,200,255,.42)'], [0.45, 'rgba(90,140,255,.1)'], [1, 'rgba(60,100,255,0)']], (z) => (z < 0 ? 5.5 : 3));
-  group.add(glow.group);
+  const shine = halos(place, MASTS.map(([x, z]) => [x * 0.95, 6.25, z] as const), [[0, 'rgba(225,236,255,.9)'], [0.12, 'rgba(170,200,255,.42)'], [0.45, 'rgba(90,140,255,.1)'], [1, 'rgba(60,100,255,0)']], (z) => (z < 0 ? 5.5 : 3));
   const beamMat = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, uniforms: { o: { value: 1 } },
     vertexShader: 'varying float vY; varying vec3 vN, vV; void main() { vY = uv.y; vec4 p = modelViewMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vV = normalize(-p.xyz); gl_Position = projectionMatrix * p; }',
@@ -34,8 +34,9 @@ export function floodlight(): Venue {
 
   // Stand, crowd, boards and the lit bar behind them.
   const stepMat = world(new THREE.MeshStandardMaterial({ color: '#0e1930', roughness: 0.9 }));
-  group.add(new THREE.Mesh(mergeGeometries([0, 1, 2, 3].map((r) => box(0, 0.12 + r * 0.25, -13.2 - r * 0.95, 19, 0.25 + r * 0.5, 0.95))), stepMat));
-  group.add(people(seats(), ['#24385f', '#1b2a4a', '#3a4d78', '#5b2b2b', '#6f7f9f', '#2c4a63', '#a34a34', '#cfd7e6']));
+  place.put(new THREE.Mesh(mergeGeometries([0, 1, 2, 3].map((r) => box(0, 0.12 + r * 0.25, -13.2 - r * 0.95, 19, 0.25 + r * 0.5, 0.95))), stepMat), -13);
+  const coats = ['#24385f', '#1b2a4a', '#3a4d78', '#5b2b2b', '#6f7f9f', '#2c4a63', '#a34a34', '#cfd7e6'];
+  people(place, seats(), coats);
   const board = canvasTexture(2048, 128, (c) => {
     c.fillStyle = '#0c1c3e';
     c.fillRect(0, 0, 2048, 128);
@@ -48,7 +49,7 @@ export function floodlight(): Venue {
   });
   const boards = onlyDirect(new THREE.Mesh(new THREE.PlaneGeometry(15, 0.92), world(new THREE.MeshBasicMaterial({ map: board }))));
   boards.position.set(0, 0.46, -12.3);
-  group.add(boards);
+  place.put(boards);
 
   const club = canvasTexture(1024, 256, (c) => {
     c.fillStyle = '#081226';
@@ -75,7 +76,7 @@ export function floodlight(): Venue {
   });
   const bar = onlyDirect(new THREE.Mesh(new THREE.PlaneGeometry(30, 7.5), world(new THREE.MeshBasicMaterial({ map: club, color: '#b9b2ad', fog: false }))));
   bar.position.set(0, 5.4, -20);
-  group.add(bar);
+  place.put(bar);
   // Roof trusses with small warm lamps, so the hall has a ceiling.
   const beams: THREE.BufferGeometry[] = [];
   const pins: THREE.BufferGeometry[] = [];
@@ -86,7 +87,58 @@ export function floodlight(): Venue {
   }
   const truss = onlyDirect(new THREE.Mesh(mergeGeometries(beams), world(new THREE.MeshBasicMaterial({ color: '#142444', fog: false }))));
   const lamps = onlyDirect(new THREE.Mesh(mergeGeometries(pins), world(new THREE.MeshBasicMaterial({ color: new THREE.Color(3.2, 2.0, 0.95), fog: false }))));
-  group.add(truss, lamps);
+  const roof = [truss, lamps, ...[truss, lamps].map((m) => {
+    const other = m.clone();
+    other.rotation.y = Math.PI;
+    return other;
+  })];
+  roof.forEach((m, i) => place.put(m, i < 2 ? -9 : 9));
+
+  // The other end: a terrace with high tables and a few steps to sit on, under the scoreboard on the wall of the changing rooms.
+  const lit = new Props();
+  const glow = new Props();
+  lit.box(0, 4, 19, 34, 8, 0.3, '#0f1d38', (_x, y) => 1.25 - 0.09 * y).box(0, 8.1, 18.9, 34.4, 0.24, 0.7, '#1b2f57');
+  for (const x of [-13.5, -10.5, 10.5, 13.5]) {
+    glow.add(new THREE.PlaneGeometry(1.7, 2.7).rotateY(Math.PI).translate(x, 1.36, 18.82), '#ffbf74', (_x, y) => 0.45 + 0.2 * y, 0.95);
+    lit.box(x, 1.36, 18.8, 0.07, 2.7, 0.05, '#0a1326').box(x, 2.8, 18.75, 2, 0.14, 0.24, '#22386a');
+  }
+  for (let x = -7.2; x <= 7.2; x += 2.4) glow.add(new THREE.PlaneGeometry(1.9, 1.05).rotateY(Math.PI).translate(x, 2.25, 18.82), '#7fb0ff', undefined, 0.4);
+  for (const x of [-15, -12, -9, 9, 12, 15]) glow.add(new THREE.SphereGeometry(0.1, 8, 6).translate(x, 3.5, 18.6), '#ffd9a0', undefined, 3);
+  steps(lit, -4.6, 13.2, 8.6, 3, '#132342', '#2c4a86');
+  lit.box(4.7, 0.09, 14.6, 8.4, 0.18, 4, '#33261f').box(4.7, 0.14, 12.58, 8.5, 0.12, 0.08, '#6b4a30');
+  const drinks: Seated[] = [];
+  for (const [x, z] of [[2, 13.6], [4.9, 15.1], [7.6, 13.7]] as const) {
+    lit.add(new THREE.CylinderGeometry(0.42, 0.42, 0.06, 12).translate(x, 1.24, z), '#8a5f3a').box(x, 0.7, z, 0.08, 1.06, 0.08, '#141d30');
+    glow.add(new THREE.CylinderGeometry(0.05, 0.05, 0.13, 6).translate(x + 0.12, 1.34, z), '#ffb861', undefined, 2.2);
+    for (const [dx, dz, turn] of [[-0.72, 0.15, 2.2], [0.7, 0.3, -2.4]] as const) {
+      lit.box(x + dx, 0.6, z + dz, 0.36, 0.84, 0.28, '#141c2e');
+      drinks.push({ x: x + dx, y: 0.92, z: z + dz, turn });
+    }
+  }
+  for (const [a, b] of [[0.6, 4.8], [4.8, 9]] as const) fairyLights(glow, lit, [a, 3.5, 12.7], [b, 3.5, 12.7], 0.32, 0.42);
+  for (const x of [0.6, 4.8, 9]) lit.box(x, 1.75, 12.7, 0.07, 3.5, 0.07, '#1a2a4c');
+  palm(lit, 9.4, 13.2, 2.1, 5);
+  palm(lit, 0.3, 14.6, 2, 9);
+  palm(lit, -9.6, 13, 2.2, 15);
+  // Benches for the players, where the net is.
+  for (const s of [-1, 1]) for (const z of [-2.7, 2.7]) bench(lit, s * 6.3, z, 2.6, '#2a4377', '#0d1830');
+  lit.lit(place);
+  glow.bright(place);
+  const score = sign(8.4, 2.5, (c, w, h) => {
+    c.fillStyle = '#0a1732';
+    c.fillRect(0, 0, w, h);
+    c.fillStyle = '#ff5a36';
+    c.fillRect(0, 0, w * 0.018, h);
+    lettering(c, 'GLASS & GLORY', w / 2, h * 0.4, w * 0.84, '#f3f6fb');
+    lettering(c, 'CLUB NIGHT', w / 2, h * 0.8, w * 0.34, '#e6f23c');
+  }, 1.1);
+  score.position.set(0, 5.9, 18.7);
+  score.rotation.y = Math.PI;
+  place.put(score);
+  people(place, [
+    ...drinks,
+    ...([[-7.9, 0], [-7, 0], [-4.9, 0], [-2.7, 0], [-1.8, 0], [-6.2, 1], [-5.3, 1], [-3.4, 1], [-1.4, 1], [-7.4, 2], [-4.4, 2], [-3.6, 2], [-2.2, 2]] as const).map(([x, r]) => ({ x, y: 0.42 * (r + 1), z: 13.55 + r * 0.9, turn: Math.PI + 0.12 * Math.sin(x * 5) })),
+  ], coats, { seed: 4 });
   // Neighbouring courts, glowing further off.
   for (const x of [-17, 17]) {
     const other = onlyDirect(new THREE.Mesh(new THREE.PlaneGeometry(10, 20).rotateX(-Math.PI / 2), world(new THREE.MeshBasicMaterial({ color: '#10378f' }))));
@@ -96,6 +148,7 @@ export function floodlight(): Venue {
 
   return {
     group,
+    ends: place.ends,
     turf: turfTexture({ base: '#1452d8', pool: '84,150,255', bright: 0.5, edge: '3,14,60', grain: ['rgba(4,20,90,.10)', 'rgba(214,226,255,.13)'] }),
     line: { color: '#ffffff', emissive: '#c9dcff', glow: 0.32 },
     steel: { color: '#1a2436', metalness: 0.75, roughness: 0.38 },
@@ -112,10 +165,11 @@ export function floodlight(): Venue {
     chill: [0.55, 0.85, 1.15],
     update(hide) {
       beamMat.uniforms.o!.value = 1 - 0.85 * hide;
-      glow.fade(hide);
+      shine.fade(hide);
     },
+    turn: shine.turn,
     evening(e) {
-      truss.visible = lamps.visible = e.indoor;
+      for (const m of roof) m.visible = e.indoor;
     },
   };
 }
