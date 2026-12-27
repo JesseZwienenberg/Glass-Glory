@@ -192,7 +192,10 @@ One line each: what was chosen, and why.
 - **What the circle cannot show gets a number under the percentage, from 3 in 100**: the net, and for a serve the side fence. A circle that lies in the box and yet "In 78%" looked like a mistake (Jesse).
 - **The strip from which a serve jumps into the side fence is red, like everything that is out**: it is the biggest risk of a serve to the side, and it lies inside the box.
 - **The percentage comes from 512 evenly spread tries instead of 256 random ones**: it was up to 5 in 100 off, always the same way for the same shot, and now less than 2.
-- **A swipe over the court turns the camera, and only close to the target it aims**: like a map with a pin on it. A button for turning would have cost room that a small phone doesn't have.
+- **A drag on the court aims, wherever it starts, and only one along the bottom of the picture turns the camera** (Jesse, 27 December). First any swipe turned it unless it began close to the target, and then a finger that was put on the spot to aim at turned the camera instead.
+- **A finger on their half brings the target to that spot, close to the target or on my own half it takes the target along from where it is**: the first is what a tap does as well, the second keeps the thumb off the circle.
+- **A small sign at the bottom shows where to turn the camera and how far it is turned**: without it nobody finds the strip. It is only there while time stands still, and for somebody new only from the lesson that tells about it.
+- **In the first 0.35 seconds after time has stopped a finger on the court does nothing**: it was still busy with the rally, and the buttons already worked like that.
 - **The camera turns by 24 degrees at most, and the whole court stays in the picture**: enough for depth, and nobody gets lost.
 - **A serve is only aimed**: "Middle", "Body" and "Glass" were three places in one box, and the target already says where.
 - **The volley, the block and the drop volley are one volley with a dial for power**: they were the same stroke, played harder or softer. The drop shot after a bounce stays a shot of its own, and so do chiquita, bandeja, víbora and both smashes, because they are different swings and not only different numbers.

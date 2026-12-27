@@ -126,6 +126,13 @@ small { font-size: 15px; line-height: 1.2; }
 .stick.rest i::after { content: 'Run'; }
 .stick.look.rest i::after { content: 'Look'; }
 
+/* At the bottom of the court while time stands still: here a finger turns the camera, and this is how far it is turned. */
+.turner { position: absolute; top: -27px; left: calc(50% - 62px); width: 124px; height: 20px; border-radius: 10px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 124 20' fill='none' stroke='%23fff' stroke-width='2'%3E%3Cpath d='M12 5l-5 5 5 5M112 5l5 5-5 5'/%3E%3Cpath d='M20 10h84' opacity='.45'/%3E%3C/svg%3E"), rgb(5 11 22 / 0.45); pointer-events: none; visibility: hidden; opacity: 0.8; }
+.turner.on { visibility: visible; }
+.turner.held { opacity: 1; }
+.turner i { position: absolute; top: 4px; left: 56px; width: 12px; height: 12px; background: var(--text); border-radius: 50%; }
+#frame:has([data-teach='turn']) .turner { opacity: 1; outline: 3px solid var(--target); outline-offset: 2px; }
+
 /* --- Scoreboard -------------------------------------------------------------------------------- */
 
 .score { display: grid; width: min(272px, calc(100vw - 80px));  background: var(--panel); font-size: 19px; font-weight: 700; line-height: 34px; clip-path: polygon(0 0, 100% 0, calc(100% - var(--slant)) 100%, 0 100%); }

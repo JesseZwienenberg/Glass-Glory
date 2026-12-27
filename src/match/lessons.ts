@@ -10,10 +10,10 @@ import { WINDY, windOf } from './wind.ts';
 import { blurFor, dangerOf, lightOf, newField, newLight, takenBy, theirReach, traitsOf } from './read.ts';
 
 /** The part of the screen a lesson points at. */
-export type Spot = 'shots' | 'later' | 'power' | 'spin' | 'views' | 'coach' | 'menu';
+export type Spot = 'shots' | 'later' | 'power' | 'spin' | 'views' | 'turn' | 'coach' | 'menu';
 
 /** What a guided match leaves out until the lesson with that name. */
-export type Extra = 'danger' | 'power' | 'spin' | 'open' | 'them' | 'angle' | 'coach' | 'later' | Stop;
+export type Extra = 'danger' | 'power' | 'spin' | 'open' | 'them' | 'angle' | 'turn' | 'coach' | 'later' | Stop;
 
 /** What is told while the ball is in the air, once: time stands still for it. `after` is what somebody new has to know first. */
 export type Stop = 'steer' | 'sticks' | 'under';
@@ -155,8 +155,8 @@ export const LESSONS: readonly Lesson[] = [
     text: 'Stuck? The whistle asks for the best shot. That works once in every match.',
   },
   {
-    id: 'turn', title: 'See more depth', at: 'views', fits: playing,
-    text: 'Swipe left or right over the court to turn the camera. Tap the view you are in to look straight.',
+    id: 'turn', title: 'See more depth', at: 'turn', fits: playing,
+    text: 'Drag left or right along the bottom of the court to turn the camera. Anywhere else you aim.',
   },
 ];
 

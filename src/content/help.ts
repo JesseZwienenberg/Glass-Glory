@@ -14,7 +14,7 @@ import type { Shot } from '../sim/types.ts';
 export type Topic = 'match' | 'review' | 'week' | 'team' | 'league' | 'me' | 'rackets' | 'signatures' | 'lineup' | 'day' | 'cup' | 'break' | 'special';
 
 /** How something looks on court, drawn small in front of its name. */
-export type Sign = 'ring' | 'out' | 'cut' | 'come' | 'open' | 'me' | 'stand' | 'drop';
+export type Sign = 'ring' | 'out' | 'cut' | 'come' | 'open' | 'me' | 'stand' | 'drop' | 'turn';
 
 /** The match has too much for one page. */
 export const PARTS = { ball: 'This ball', court: 'Court', buttons: 'Buttons', match: 'Match' } as const;
@@ -80,7 +80,7 @@ export const HELP: Record<Topic, Help> = {
       { part: 'buttons', needs: 'spin', name: 'Spin', text: 'Slice stays low, topspin jumps, side spin turns off the glass to your racket side. More is harder to control, above all on a fast ball.' },
       { part: 'buttons', needs: 'spin', name: 'Safe or risky', text: 'Little power and spin nearly always goes in. The better you are at a shot, the less control a risky one costs.' },
       { part: 'buttons', needs: 'angle', name: 'Where you look from', text: 'From behind, behind your head, from above, or through your own eyes. Tap the button below the menu. That works at any time, also while you run.' },
-      { part: 'buttons', needs: 'angle', name: 'A little from the side', text: 'Swipe left or right while time stands still to turn the camera. Pick the same view again to look straight.' },
+      { part: 'buttons', needs: 'turn', name: 'A little from the side', sign: 'turn', text: 'While time stands still, drag left or right along the bottom of the court to turn the camera. Pick the same view again to look straight.' },
       { part: 'buttons', needs: 'coach', name: 'Coach', text: 'The whistle asks for the best shot. Once in every match.' },
       { part: 'match', needs: 'steer', only: 'touch', name: 'Running', text: 'Put your thumb anywhere and push, or tap a place. Let go and you wait there for the next hit, but a ball that is yours you go and get.' },
       { part: 'match', needs: 'sticks', only: 'sticks', name: 'Left joystick', text: 'Runs, and with a small push you walk. Leave it alone and you walk by yourself, and only hurry for your own ball. Hold it in the middle to stand still.' },

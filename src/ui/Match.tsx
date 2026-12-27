@@ -60,6 +60,11 @@ function Court({ p }: { p: Play }) {
   useEffect(() => {
     theDirector().view = view;
   }, [view, p]);
+  const turnable = p.shows('turn');
+  useEffect(() => {
+    theDirector().turnable = turnable;
+    return () => { theDirector().turnable = true; };
+  }, [turnable]);
   const { numbers } = settings.value;
   useEffect(() => p.refresh(), [numbers, p]);
   useEffect(() => {
