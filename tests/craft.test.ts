@@ -32,6 +32,24 @@ describe('what a level does', () => {
     expect(left(4)).toBeLessThan(left(0) - 0.05);
   });
 
+  test('to nobody\'s smash that it is not their hardest ball, and at 8 a wild one', () => {
+    const wide = (level: number, shot: Shot, power: number): number => {
+      const p = average(level);
+      return spreadFactor(strokeOf(hands(p), { shot, risk: 'normal', power, spin: SPINS[shot].usual }), ball(p), 1);
+    };
+    for (const level of LEVELS)
+      for (const shot of ['serve', 'return', 'ground', 'volley', 'bandeja', 'kick'] as const) expect(speed(average(level), 'smash'), `${shot} ${level}`).toBeGreaterThan(speed(average(level), shot));
+    for (const power of [0, 1]) expect(wide(8, 'smash', power)).toBeGreaterThan(1.8 * wide(6, 'smash', power));
+    // And the rest of what they hit is slower as well.
+    for (const shot of ['serve', 'ground', 'volley'] as const) expect(speed(average(8), shot), shot).toBeLessThan(0.82 * speed(average(0), shot));
+  });
+
+  test('to legs and eyes: an 8 is slower to see where a ball goes, and to get there', () => {
+    const [weak, strong] = [8, 0].map((level) => legsOf(average(level).attributes));
+    expect(weak!.reaction).toBeGreaterThan(1.5 * strong!.reaction);
+    expect(weak!.topSpeed).toBeLessThan(0.85 * strong!.topSpeed);
+  });
+
   test('to spin: hardly any at 7 and 8, and asking for more costs them a lot of accuracy', () => {
     const spin = LEVELS.map((level) => hands(average(level)).spin[SHOT_SPECS.kick.id]!);
     for (let i = 1; i < spin.length; i++) expect(spin[i]!).toBeGreaterThan(spin[i - 1]!);
@@ -106,6 +124,13 @@ describe('a smash back to your own side', () => {
     for (const level of [8, 7.5, 7]) for (const [far, high] of [GIFT, EASY, DEEPER]) expect(back(average(level), far, high), `${level}`).toBeLessThan(0.02);
   });
 
+  test('does not happen at 7 with the best racket and a trained smash either', () => {
+    const plain = average(7);
+    const p: SimPlayer = { ...plain, attributes: { ...plain.attributes, smash: plain.attributes.smash + 15 }, racket: { id: 'much', power: 0.12, control: 0, sweet: 0 } };
+    expect(speed(p, 'smash', 1)).toBeGreaterThan(speed(plain, 'smash', 1));
+    for (const [far, high] of [GIFT, EASY, DEEPER]) expect(back(p, far, high)).toBeLessThan(0.08);
+  });
+
   test('is for a 6 only there on a gift, and now and then for somebody who is really good at it', () => {
     expect(back(average(6), ...GIFT)).toBeGreaterThan(0.1);
     expect(back(average(6), ...EASY)).toBeLessThan(0.2);
@@ -141,12 +166,19 @@ describe('qualities', () => {
   });
 
   test('decide what somebody does best: a good blocker stays accurate against a hard ball, and another does not', () => {
-    const hard = { kind: Kind.Volley, y: -2.5, z: 1.1, vy: -24, slack: 0.4 };
-    const [good, bad] = [18, -18].map((blocking) => {
-      const p = { ...average(5), qualities: { ...average(5).qualities, blocking } } as SimPlayer;
-      return spreadFactor(strokeOf(hands(p), { shot: 'volley', risk: 'normal', power: -0.5, spin: 0.25 }), ball(p, hard), 1);
-    });
-    expect(bad!).toBeGreaterThan(1.4 * good!);
+    /** How much wider a bad blocker's block is than a good one's, for a ball that comes this hard. */
+    const apart = (level: number, vy: number): number => {
+      const [good, bad] = [18, -18].map((blocking) => {
+        const p = { ...average(level), qualities: { ...average(level).qualities, blocking } } as SimPlayer;
+        return spreadFactor(strokeOf(hands(p), { shot: 'volley', risk: 'normal', power: -0.5, spin: 0.25 }), ball(p, { kind: Kind.Volley, y: -2.5, z: 1.1, vy, slack: 0.4 }), 1);
+      });
+      return bad! / good!;
+    };
+    // From 14 m/s is the hardest ball in ten at the net: harder ones hardly come by.
+    for (const level of [7.5, 5, 2]) {
+      expect(apart(level, -15), `${level}`).toBeGreaterThan(1.7);
+      expect(apart(level, -8), `${level}`).toBeLessThan(1.05);
+    }
     const side = (forehand: boolean, by: Partial<Record<'forehand' | 'backhand' | 'offGlass', number>>, kind: ContactKind = Kind.Ground): number => {
       const p = { ...average(5), qualities: { ...average(5).qualities, ...by } } as SimPlayer;
       return ball(p, { kind, forehand, z: 0.9, y: -6.5 }).trouble;
@@ -171,6 +203,7 @@ test('a point from before all this is played by its own rules', () => {
     expect(match.ctx.rules).toBe(rules ?? Rules.Before);
     return [...match.ctx.seats[0]!.skills.pace, match.ctx.seats[0]!.legs.topSpeed, r.winner].join();
   };
+  expect(play(Rules.Reach)).not.toBe(play(Rules.Craft));
   expect(play(Rules.Craft)).not.toBe(play(Rules.Fence));
   expect(play(undefined).split(',')[0]).toBe(play(Rules.Fence).split(',')[0]);
 });
