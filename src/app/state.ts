@@ -2,14 +2,14 @@
 import { callNames, firstName } from '../career/people.ts';
 import { trialMatch } from '../career/trial.ts';
 import { batch, signal } from '@preact/signals';
-import { attributesFor, makePlayer, plainPlayer } from '../sim/players.ts';
 import { hashText } from '../sim/rng.ts';
 import type { MatchSetup } from '../sim/match.ts';
-import type { SimPair, SimPlayer, Style, Tactic } from '../sim/types.ts';
-import { PARTNER, RIVALS, TRIAL_PAIR, YOU, bodyOf, dress, type Body, type Person, type Rivals } from '../data/cast.ts';
+import type { SimPlayer, Style, Tactic } from '../sim/types.ts';
+import { RIVALS, TRIAL_PAIR, YOU, bodyOf, dress, type Body, type Rivals } from '../data/cast.ts';
 import { THEIRS, THEIRS_DARK, outfitOf, type OutfitId } from '../data/outfits.ts';
 import { kindOf, modelOf } from '../data/rackets.ts';
 import { setRackets } from '../audio/sound.ts';
+import { USUAL, friendly, ourPair } from '../match/friendly.ts';
 import { mySteps, type Judgement } from '../match/review.ts';
 import { Session, newSave, unpackChoice, type SessionSave } from '../match/session.ts';
 import { Director } from '../view/director.ts';
@@ -38,6 +38,8 @@ export interface MatchFile {
   kit?: OutfitId | undefined;
   save: SessionSave;
   judgements: Judgement[];
+  /** The level that was chosen for a friendly. Without it, it is a match like any other. */
+  level?: number;
   /** Somebody new plays it: the screen starts almost empty and explains itself, see `src/match/lessons.ts`. */
   guided?: boolean;
 }
@@ -68,9 +70,8 @@ export const lost = signal(0);
 export const retry = signal<{ index: number } | null>(null);
 
 /** What was chosen last time on the match sheet. */
-export const pick = signal<{ rivals: string; style: Style; tactic: Tactic }>({ rivals: 'bar', style: 'counterpuncher', tactic: 'balanced' });
+export const pick = signal<{ rivals: string; style: Style; tactic: Tactic; level: number | null }>({ rivals: 'bar', style: 'counterpuncher', tactic: 'balanced', level: null });
 
-export const MY_RATING = 7.6;
 export const ME = 0;
 
 let director: Director | null = null;
@@ -79,19 +80,11 @@ export const setDirector = (d: Director): void => {
   director = d;
 };
 
-const simOf = (p: Person): SimPlayer => makePlayer({ id: p.id, name: p.name, rating: p.rating, side: p.side, style: p.style });
-
-/** Me: right-handed, on the left, and exactly what my style says, without the luck of the draw. */
-function mySelf(style: Style): SimPlayer {
-  const base = plainPlayer('you', MY_RATING);
-  return { ...base, name: 'You', style, attributes: attributesFor(MY_RATING, style, hashText('you')), backhandGap: 0.2 };
-}
-
 export const rivalsOf = (id: string): Rivals => RIVALS.find((r) => r.id === id) ?? RIVALS[0]!;
 
 export function showRivals(): void {
   const r = rivalsOf(pick.value.rivals);
-  castFor(setupOf(r, pick.value.style, pick.value.tactic, 0), ME);
+  castFor(friendly(r, pick.value.style, pick.value.tactic, 0), ME);
   theDirector().parade(1, { lift: 0.2 });
   theDirector().setTags(r.players.map((p, i) => ({ seat: 2 + i, text: p.name, tone: 'them' })));
 }
@@ -107,14 +100,8 @@ export const namesOf = (s: MatchSetup, me: number): string[] => {
 /** Works out my chances against the pair on the sheet. The plan is left out: that is mine to find out. */
 export function askOdds(): void {
   const { rivals, style } = pick.value;
-  void workOut(`${rivals} ${style}`, setupOf(rivalsOf(rivals), style, 'balanced', hashText(rivals)));
-}
-
-function setupOf(rivals: Rivals, style: Style, tactic: Tactic, seed: number): MatchSetup {
-  const ours: SimPair = { players: [mySelf(style), simOf(PARTNER)], chemistry: 0.45, tactic, target: 0 };
-  const theirs: SimPair = { players: [simOf(rivals.players[0]), simOf(rivals.players[1])], chemistry: rivals.chemistry, tactic: 'balanced' };
-  // A coin toss decides who serves first.
-  return { seed, pairs: [ours, theirs], serveOrder: seed % 2 ? [2, 0, 3, 1] : [0, 2, 1, 3] };
+  const level = friendlyLevel();
+  void workOut(`${rivals} ${style} ${level}`, friendly(rivalsOf(rivals), style, 'balanced', hashText(rivals), level));
 }
 
 /** Me, in what I chose or in the kit of my team. My name is on the shirt, if I have one. */
@@ -220,7 +207,8 @@ function study(f: MatchFile, key: number): void {
   for (const step of mySteps(log, f.save.me)) {
     if (judgements.value.some((j) => j.key === key && j.step === step)) continue;
     void lab.judge(f.save.setup, f.save.me, structuredClone(log), key, step).then((j) => {
-      if (j) remember(f.title, f.save.setup, f.save.me, log, j);
+      // A match at another level is for trying things out, and there is only room for so many mistakes.
+      if (j && f.level === undefined) remember(f.title, f.save.setup, f.save.me, log, j);
       if (file.value !== f) return;
       if (!j) {
         lost.value++;
@@ -236,7 +224,7 @@ function study(f: MatchFile, key: number): void {
 
 export function newMatch(): void {
   const { rivals, style, tactic } = pick.value;
-  const f = fresh(rivals, style, tactic, (Date.now() ^ (Math.random() * 0x7fffffff)) | 0);
+  const f = fresh(rivals, style, tactic, (Date.now() ^ (Math.random() * 0x7fffffff)) | 0, friendlyLevel());
   begin(schooled() ? f : { ...f, guided: true });
 }
 
@@ -244,7 +232,7 @@ export function newMatch(): void {
 export function playTrial(): void {
   forgetLessons();
   const { style } = pick.value;
-  const { setup, state } = trialMatch({ players: [mySelf(style), simOf(PARTNER)], chemistry: 0.45, tactic: 'balanced' }, 0, (Date.now() ^ (Math.random() * 0x7fffffff)) | 0);
+  const { setup, state } = trialMatch(ourPair(style, 'balanced'), 0, (Date.now() ^ (Math.random() * 0x7fffffff)) | 0);
   begin({ title: TRIAL_PAIR.title, save: newSave(setup, 0, state), judgements: [], guided: true });
 }
 
@@ -268,11 +256,14 @@ export function begin(f: MatchFile, owner: Host | null = null): void {
   else lead(f);
 }
 
-export const fresh = (rivals: string, style: Style, tactic: Tactic, seed: number): MatchFile => ({
-  title: rivalsOf(rivals).title, save: newSave(setupOf(rivalsOf(rivals), style, tactic, seed), ME), judgements: [],
+export const fresh = (rivals: string, style: Style, tactic: Tactic, seed: number, level = USUAL): MatchFile => ({
+  title: rivalsOf(rivals).title + (level === USUAL ? '' : `, level ${level}`), ...(level === USUAL ? {} : { level }),
+  save: newSave(friendly(rivalsOf(rivals), style, tactic, seed, level), ME), judgements: [],
 });
 
 export const saved = signal<MatchFile | null>(null);
+/** The level of the next friendly: what was chosen, or else that of the last one. */
+export const friendlyLevel = (): number => pick.value.level ?? saved.value?.level ?? USUAL;
 /** There is a match on the phone, but this version of the game cannot open it. */
 export const stuck = signal<Broken | null>(null);
 /** Something to say on the front page. */
@@ -310,7 +301,7 @@ export async function resume(): Promise<void> {
 export function attract(): void {
   const d = theDirector();
   const r = rivalsOf(pick.value.rivals);
-  const setup = setupOf(r, 'allRounder', 'balanced', (Date.now() / 1000) | 0);
+  const setup = friendly(r, 'allRounder', 'balanced', (Date.now() / 1000) | 0);
   castFor(setup, ME);
   const s = new Session(newSave(setup, ME));
   let films = s.watch();
@@ -318,7 +309,7 @@ export function attract(): void {
     if (!films.length) films = s.watch();
     const film = films.shift();
     if (!film) return attract();
-    d.roll(film, { from: 0.4, speed: 0.9, linger: 1.4, lift: 0.13 });
+    d.roll(film, { from: -d.approach(film, 0, true), speed: 0.9, linger: 1.4, lift: 0.13 });
   };
   d.on = { ...d.on, freeze: undefined, over: undefined, drag: undefined, end: next };
   d.setTags([]);

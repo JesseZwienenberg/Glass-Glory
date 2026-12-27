@@ -1,11 +1,12 @@
-/** Padelcasa: a grey court in an old hall. Long curtains, rusty columns, blue courts on the left, a bar with a balcony on the right. */
+/** Padelcasa: a grey court in an old hall. Long curtains, rusty columns, blue courts on the left, a bar with a balcony on the right, and old windows at the other end. */
 import * as THREE from 'three';
-import { dice, fairyLights, floor, folds, halos, lettering, nextDoor, palm, people, Props, sign, turfTexture, type Seated } from './kit.ts';
+import { bench, dice, fairyLights, floor, folds, halos, lettering, nextDoor, palm, people, Place, Props, sign, steps, turfTexture, type Seated } from './kit.ts';
 import type { Venue } from './venue.ts';
 
 /** The lamps hang on bent arms at the posts of the cage. */
 const ARMS: [number, number][] = [[-1, -6], [1, -6], [-1, 6], [1, 6]];
 const FAR = -17;
+const NEAR = 17;
 const RIGHT = 17;
 const LEFT = -31;
 
@@ -45,10 +46,10 @@ function wear(c: CanvasRenderingContext2D): void {
 }
 
 export function padelcasa(): Venue {
-  const group = new THREE.Group();
+  const place = new Place();
   const lit = new Props();
   const glow = new Props();
-  group.add(floor('#16171b', ['#3d3f45', '#26282d'], { roughness: 0.8, metalness: 0, speckle: 'rgba(255,255,255,.05)' }));
+  place.put(floor('#16171b', ['#3d3f45', '#26282d'], { roughness: 0.8, metalness: 0, speckle: 'rgba(255,255,255,.05)' }));
 
   // The curtain behind the court, light at eye level and lost in the dark above, with the dark wall over it.
   const up = (y: number): number => 1 - 0.62 * Math.min(1, Math.max(0, (y - 2.5) / 6));
@@ -58,12 +59,12 @@ export function padelcasa(): Venue {
   lit.add(folds(34, 6, 0.5, 0.3, 1, 4).rotateY(Math.PI / 2).translate(LEFT, 0, 0), '#80796f', (_x, y) => up(y));
   lit.box(LEFT - 0.2, 10, 0, 0.2, 8, 36, '#17181d');
   // Rusty columns, and beams that carry the roof.
-  for (const z of [-14.2, -8.6, 5]) {
+  for (const z of [-14.2, -8.6, 5, 13.6]) {
     lit.box(-7, 6, z, 0.36, 12, 0.36, '#6e3b2a', (_x, y) => 1 - 0.55 * Math.min(1, y / 11));
     lit.box(-7, 0.12, z, 0.62, 0.24, 0.62, '#4b4a4c');
   }
-  for (const z of [FAR + 0.8, -13, -9.4]) lit.box(-7, 11.8, z, 52, 0.4, 0.3, '#2a1d1a');
-  for (const x of [-26, -20, -14, -7, -1.5, 5, 11]) lit.box(x, 12.2, -13, 0.16, 0.3, 8, '#22232a');
+  for (const z of [FAR + 0.8, -13, -9.4, 9.4, 13, NEAR - 0.8]) lit.box(-7, 11.8, z, 52, 0.4, 0.3, '#2a1d1a');
+  for (const x of [-26, -20, -14, -7, -1.5, 5, 11]) lit.box(x, 12.2, -13, 0.16, 0.3, 8, '#22232a').box(x, 12.2, 13, 0.16, 0.3, 8, '#22232a');
   // Daylight that never made it through the roof: planks between the beams on the left.
   for (let i = 0; i < 9; i++) lit.box(-25 + i * 1.6, 12.6, -13, 1.1, 0.06, 7, i % 2 ? '#5d5348' : '#443d37');
 
@@ -97,7 +98,7 @@ export function padelcasa(): Venue {
 
   // Right: the wall, a balcony with a slatted rail, and the bar under it.
   const wall = (_x: number, y: number): number => 0.55 + 0.45 * Math.min(1, Math.max(0, (y - 5) / 3));
-  lit.box(RIGHT, 6.5, -2, 0.2, 13, 32, '#55565c', wall);
+  lit.box(RIGHT, 6.5, 0, 0.2, 13, 36, '#55565c', wall);
   lit.box(RIGHT - 1.7, 4.55, -1.5, 3.4, 0.24, 26, '#26272b');
   for (let z = -14.4; z <= 11.4; z += 0.3) lit.box(RIGHT - 3.4, 5.3, z, 0.05, 1.25, 0.2, '#8a857d');
   lit.box(RIGHT - 3.4, 5.98, -1.5, 0.12, 0.08, 26, '#6d675f');
@@ -115,14 +116,42 @@ export function padelcasa(): Venue {
   }
 
   // Benches along the cage: black boxes with a plank on top. A bag was left behind.
-  for (const [x, z, long] of [[6.15, -2.9, 2.4], [6.15, 2.7, 2.6], [-6.2, 2.4, 2.6], [-6.2, -4, 2.4]] as const) {
-    lit.box(x, 0.47, z, 0.48, 0.07, long, '#2b2c31');
-    for (const s of [-1, 1]) lit.box(x, 0.22, z + s * (long / 2 - 0.2), 0.46, 0.44, 0.36, '#101114');
-  }
-  lit.box(6.15, 0.66, -3.3, 0.34, 0.3, 0.7, '#1b1c20').box(6.15, 0.83, -3.3, 0.24, 0.06, 0.6, '#b5352a');
+  for (const [x, z, long] of [[6.25, -2.7, 2.6], [6.25, 2.7, 2.6], [-6.2, 2.4, 2.6], [-6.2, -4, 2.4]] as const) bench(lit, x, z, long, '#2b2c31', '#101114');
+  lit.box(6.25, 0.66, -3.6, 0.34, 0.3, 0.7, '#1b1c20').box(6.25, 0.83, -3.6, 0.24, 0.06, 0.6, '#b5352a');
   lit.add(new THREE.CylinderGeometry(0.24, 0.2, 0.8, 10).translate(-6.9, 0.4, 5.9), '#1a1b1f').add(new THREE.CylinderGeometry(0.24, 0.2, 0.8, 10).translate(6.6, 0.4, -6.4), '#1a1b1f');
 
-  group.add(lit.lit(), glow.bright());
+  // The other end: bricks with tall old windows in them, and the last daylight behind those.
+  const bricks = new THREE.PlaneGeometry(50, 13, 125, 40).rotateY(Math.PI).translate(-8, 6.5, NEAR);
+  lit.add(bricks, '#7a4a3b', (x, y) => up(y) * (0.82 + 0.3 * Math.abs(Math.sin(x * 12.9 + y * 78.2))));
+  for (const x of [-25.5, -19.5, -13.8, -9.3, -4.8, 4.8, 9.3, 13.8]) {
+    glow.add(new THREE.PlaneGeometry(3, 5.2, 1, 5).rotateY(Math.PI).translate(x, 7, NEAR - 0.06), '#86a0dc', (_x, y) => 0.5 + 0.5 * Math.min(1, Math.max(0, (y - 4.4) / 5)), 0.62);
+    lit.box(x, 4.3, NEAR - 0.18, 3.5, 0.2, 0.36, '#6f6c68').box(x, 9.72, NEAR - 0.12, 3.5, 0.28, 0.22, '#4b2d25');
+    for (const dx of [-1.5, -0.5, 0.5, 1.5]) lit.box(x + dx, 7, NEAR - 0.1, 0.09, 5.2, 0.08, '#17181b');
+    for (let y = 5.3; y < 9.4; y += 1.04) lit.box(x, y, NEAR - 0.1, 3, 0.07, 0.07, '#17181b');
+  }
+  // Wooden steps to sit on, and the little shop with rackets on its wall.
+  steps(lit, -2, 12.4, 8.4, 3, '#7d5535', '#a87446');
+  lit.box(7.6, 1.75, 16, 6, 3.5, 0.3, '#2c211b').box(7.6, 3.6, 15.4, 6.4, 0.16, 1.5, '#1a1512').box(4.55, 1.75, 15.6, 0.16, 3.5, 1, '#2c211b').box(10.65, 1.75, 15.6, 0.16, 3.5, 1, '#2c211b');
+  glow.add(new THREE.BoxGeometry(5.8, 0.05, 0.08).translate(7.6, 3.44, 15.3), '#ffc27a', undefined, 3);
+  for (const [r, y] of [2.75, 1.95].entries()) {
+    lit.box(7.6, y - 0.42, 15.78, 5.6, 0.04, 0.12, '#8a5a33');
+    for (let i = 0; i < 9; i++) {
+      const x = 5.1 + i * 0.62;
+      lit.add(new THREE.CylinderGeometry(0.16, 0.16, 0.05, 12).rotateX(Math.PI / 2).translate(x, y, 15.76), ['#d8472f', '#2a57c9', '#e3e4e8', '#e0a011', '#1f8f63', '#22242a', '#8a4bc0'][(i * 3 + r * 2) % 7]!).box(x, y - 0.26, 15.76, 0.05, 0.22, 0.04, '#17181b');
+    }
+  }
+  lit.box(7.6, 0.52, 14.1, 4.2, 1.04, 0.6, '#6b4227').box(7.6, 1.07, 14.1, 4.4, 0.07, 0.8, '#a5713f');
+  // A basket full of balls, for a lesson.
+  lit.box(4, 0.55, 11.6, 0.5, 0.36, 0.5, '#3a3c43').box(4, 0.2, 11.6, 0.06, 0.4, 0.06, '#17181b');
+  for (let i = 0; i < 12; i++) lit.add(new THREE.IcosahedronGeometry(0.06, 1).translate(3.83 + (i % 4) * 0.115, 0.76 + 0.03 * (i % 3), 11.45 + Math.floor(i / 4) * 0.13), '#dbe43a');
+  palm(lit, -6.9, 12.4, 2.1, 7);
+  palm(lit, 3.4, 13.6, 1.9, 13);
+  palm(lit, 11.3, 13.4, 2, 3);
+  for (const [a, b] of [[-6.8, -2], [-2, 3.2]] as const) fairyLights(glow, lit, [a, 3.7, 12.1], [b, 3.7, 12.1], 0.3, 0.45);
+  for (const x of [-6.8, 3.2]) lit.box(x, 1.85, 12.1, 0.08, 3.7, 0.08, '#17181b');
+
+  lit.lit(place);
+  glow.bright(place);
   const name = sign(13, 2.6, (c, w, h) => lettering(c, 'PADELCASA', w / 2, h * 0.54, w * 0.94, '#2a2b31'));
   name.position.set(RIGHT - 0.15, 8.3, -3.5);
   name.rotation.y = -Math.PI / 2;
@@ -132,18 +161,23 @@ export function padelcasa(): Venue {
     lettering(c, 'PADELCASA', w / 2, h * 0.55, w * 0.7, '#e9eaee');
   }, 0.85);
   low.position.set(0, 5.75, FAR + 0.95);
-  group.add(name, low);
+  const board = low.clone();
+  board.position.set(0, 6.6, NEAR - 0.2);
+  board.rotation.y = Math.PI;
+  for (const o of [name, low, board]) place.put(o);
 
   const at = (x: number, z: number, turn: number, y = 0.12): Seated => ({ x, y, z, turn });
-  group.add(people([
+  people(place, [
     at(-2.9, -13, 0.15, 0.55), at(-2.1, -13.2, -0.1, 0.55), at(1.5, -13.1, 0.1, 0.55), at(12.6, -6.25, -0.6), at(12.6, -4.55, -2.4), at(11.9, -2.85, -0.9), at(12.2, 4.55, -1.2),
     at(RIGHT - 3.2, -0.6, -1.3, 0.55), at(RIGHT - 3.2, 1.4, -1.8, 0.55),
-  ], ['#24262d', '#c8c9ce', '#3c4a63', '#7a2f28', '#5c5f68', '#2f5147'], { jump: 0.22 }));
-  const shine = halos([...lamps, ...cool], [[0, 'rgba(240,243,255,.8)'], [0.1, 'rgba(205,215,255,.34)'], [0.4, 'rgba(150,170,235,.07)'], [1, 'rgba(120,140,220,0)']], (z) => (z < 0 ? 4 : 2.6));
-  group.add(shine.group);
+    ...([[-5.2, 0], [-4.3, 0], [-1.6, 0], [0.6, 0], [-3.4, 1], [-2.5, 1], [1.2, 1], [-4.9, 2], [-0.6, 2], [0.3, 2]] as const).map(([x, r]) => at(x, 12.75 + r * 0.9, Math.PI + 0.1 * Math.sin(x * 7), 0.42 * (r + 1))),
+    at(7.2, 14.9, Math.PI + 0.2, 0.6),
+  ], ['#24262d', '#c8c9ce', '#3c4a63', '#7a2f28', '#5c5f68', '#2f5147'], { jump: 0.22 });
+  const shine = halos(place, [...lamps, ...cool], [[0, 'rgba(240,243,255,.8)'], [0.1, 'rgba(205,215,255,.34)'], [0.4, 'rgba(150,170,235,.07)'], [1, 'rgba(120,140,220,0)']], (z) => (z < 0 ? 4 : 2.6));
 
   return {
-    group,
+    group: place.group,
+    ends: place.ends,
     turf: turfTexture({ base: '#5a5b60', pool: '186,188,196', bright: 0.12, edge: '20,21,26', wear, grain: ['rgba(20,21,26,.16)', 'rgba(240,238,230,.13)'] }),
     line: { color: '#f4f1e2', emissive: '#e8e4d2', glow: 0.3 },
     steel: { color: '#15161a', metalness: 0.5, roughness: 0.5 },
@@ -159,5 +193,6 @@ export function padelcasa(): Venue {
     grade: { bloom: 0.42, vignette: 0.5, exposure: 1, lift: '#1a1b22' },
     chill: [0.82, 0.86, 0.95],
     update: shine.fade,
+    turn: shine.turn,
   };
 }

@@ -8,6 +8,11 @@ type Spot = readonly [number, number, number];
 export interface Venue {
   /** Everything around the court. Belongs on layer 1, or it shows in the mirrors too. */
   group: THREE.Group;
+  /**
+   * What stands behind the far glass, and what stands behind our own: both part of `group`, and only the one we look at is drawn. When
+   * the pairs change ends the whole place turns around, and then the second one is what we see. Behind us the cameras need the room.
+   */
+  ends: readonly [THREE.Object3D, THREE.Object3D];
   turf: THREE.Texture;
   /** `glow` keeps the lines white where the light is weak. */
   line: { color: string; emissive: string; glow: number };
@@ -34,6 +39,8 @@ export interface Venue {
   shade?: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   /** `hide` is 1 when nothing may stand in the way of the court. */
   update?(hide: number): void;
+  /** We look at the other end from now on, or at the first one again. */
+  turn?(swapped: boolean): void;
   evening?(e: Evening): void;
 }
 

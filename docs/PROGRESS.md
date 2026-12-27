@@ -6,7 +6,8 @@
 | 1. Rally engine | done and balanced: `docs/ENGINE.md` says how it works, `docs/BALANCE.md` how it measures |
 | 2. One complete match | done: from the first ball to the analysis, tested five times by a fresh pair of eyes, the last time on the final balance: no serious problem left |
 | Controls | new since 26 December (Jesse): the rally runs while a thumb steers my player, and time only stops when I can hit the ball; power and spin on every shot; a circle for the overhead; the rulo as a shot of its own, and a side fence that can hold a ball; no names or percentages in the picture (`docs/DECISIONS.md`, the last lines). **Everything below was balanced and tested for the controls before that**, and follows when Jesse is happy with these |
-| Courts | four to choose from, in the settings and on the match sheet: Padelcasa (the default), Plaza Padel, TCH and Floodlight (`docs/ARCHITECTURE.md`, "The courts"); not yet judged by Jesse on a phone |
+| Level of a friendly | new (Jesse, 27 December): 8 to 0, chosen on the match sheet, for all four players |
+| Courts | four to choose from, in the settings and on the match sheet: Padelcasa (the default), Plaza Padel, TCH and Floodlight (`docs/ARCHITECTURE.md`, "The courts"), each with two ends since the pairs change ends (27 December); Jesse likes the first ends, the second ones are new |
 | Outfits | six for my own player, five of them after Jesse's photos; the black one is also the kit of the team at home in Padelcasa (`docs/ARCHITECTURE.md`, "Outfits"); not yet judged by Jesse |
 | Looks like TV | first round (Jesse, 27 December): realistic bodies, faces, clothes and hair, and strokes and steps with more weight (`docs/ARCHITECTURE.md`, "The look"); not yet judged by Jesse. Next could be the light, the courts and the cameras |
 | 3. Team simulation | logic done and balanced: `docs/TEAM.md` says how it works, `docs/BALANCE_TEAM.md` how it measures; playable on screen: line-up, bench, day report |
