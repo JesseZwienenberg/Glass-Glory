@@ -21,7 +21,7 @@ interface Way {
 
 /** Nobody hurries: the slowest and the fastest pace, and the seconds in which somebody likes to be there. */
 const PACE = [1.15, 1.9] as const;
-const EASY = 3.4;
+const EASY = 3.2;
 /** How quickly a walk gets going, and how gently it stops, in m/s². */
 const STARTS = 2.6;
 const STOPS = 1.3;
@@ -161,7 +161,7 @@ const LOST = 1.05;
 const EXIT = [{ x: 4.1, z: 0.85 }, { x: 5.35, z: 0.6 }] as const;
 const BENCH = [{ x: 5.75, z: 2.1 }, { x: 5.75, z: 3.3 }] as const;
 /** Which side that is, for whoever looks from behind us: the benches stay where they are when the pairs change ends. */
-const benchSide = (swapped: boolean): 1 | -1 => (swapped ? -1 : 1);
+export const outOf = ({ swapped }: Pick<Film, 'swapped'>): 1 | -1 => (swapped ? -1 : 1);
 const onSide = (seat: number, side: 1 | -1, p: P2): P2 => ({ x: p.x * side, z: -p.z * looks(seat) });
 
 const spot = { x: 0, y: 0, vx: 0, vy: 0 };
@@ -174,7 +174,7 @@ export function walkAfter(film: Film): Walk | null {
   const had = known.get(next);
   if (had) return had;
   const five = fiveOf(film)!;
-  const side = benchSide(film.swapped);
+  const side = outOf(film);
   // Whoever stands nearest to the way out goes first, and to the end of the bench.
   const nearest = [0, 2].map((a) => {
     const x = (seat: number): number => place(film, seat, over.at + 0.6, spot).x * side;
@@ -204,20 +204,18 @@ export function closes(film: Film, linger: number, glad: number): number {
   if (!next!.change) return Math.max(over!.at + linger, five.at + PARTS + 1.1);
   // Until most of them are off the court.
   const out = [0, 1, 2, 3].map((seat) => walk.passes(seat, 5.05)).sort((a, b) => a - b)[2]!;
-  return clamp(out + 0.4, five.at + 2, five.at + 3.4);
+  return clamp(out + 0.4, five.at + 2, five.at + 3.7);
 }
 
-/** The latest that they can be there: the server has to bounce the ball, the others only have to be ready for it. */
-export const READY = { server: 0.2, others: 1 } as const;
 /** Metres of the way that are left when the picture comes back, and nobody saw them walk the rest. */
 const IN_VIEW = 3.1;
 
 /**
  * The walk to the places where a point starts. `now` is where everybody is, or null when we come back to them later: then they are on
- * the last part of the way from the bench. Ends at film time 0, as `starting` says when it begins.
+ * the last part of the way from the bench.
  */
-export function walkTo(places: readonly P2[], now: readonly Step[] | null, swapped: boolean, hurry = 1): Walk {
-  const side = benchSide(swapped);
+export function walkTo(places: readonly P2[], now: readonly Step[] | null, film: Pick<Film, 'swapped'>, hurry = 1): Walk {
+  const side = outOf(film);
   return new Walk(places.map((to, seat): Way => {
     let start = now?.[seat];
     if (!start) {

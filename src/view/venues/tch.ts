@@ -168,8 +168,14 @@ export function tch(): Venue {
   lit.lit(place);
   glow.bright(place);
   people(place, watching, ['#8c6a70', '#c9a89c', '#2c3340', '#4d5b3a', '#93432f', '#d5d3cb'], { jump: 0.24, seed: 1 });
-  const name = sign(3.4, 0.9, (c, w, h) => lettering(c, 'TCH', w / 2, h * 0.55, w * 0.42, '#23402f'));
-  name.position.set(1, 3.52, HOUSE - 0.12);
+  const name = sign(3.2, 1.1, (c, w, h) => {
+    c.fillStyle = '#23402f';
+    c.fillRect(0, 0, w, h);
+    c.fillStyle = '#f3efe4';
+    c.fillRect(w * 0.02, h * 0.06, w * 0.96, h * 0.88);
+    lettering(c, 'TCH', w / 2, h * 0.55, w * 0.46, '#23402f');
+  });
+  name.position.set(1, 4.6, HOUSE - 1);
   name.rotation.y = Math.PI;
   place.put(name);
   const shade = shadeOf();

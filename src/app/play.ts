@@ -334,7 +334,7 @@ export class Play {
     });
     this.director.roll(film, { from: Math.max(0, film.strokes[from]!.at - 0.3), speed: 1.15, linger: why ? 5 : 1.9, drama: true, tricks });
     this.reveal = () => {
-      this.caption.value = endingOf(film, this.names).line;
+      this.caption.value = `${endingOf(film, this.names).line}${film.next?.change ? '. You change ends' : ''}`;
       book(show + 1);
     };
     this.then = () => {
@@ -482,7 +482,7 @@ export class Play {
     batch(() => {
       this.phase.value = 'ending';
       this.shout.value = { text: shout, good: won };
-      this.caption.value = `${line}.${film.strokes.some((x) => x.hitter === this.session.me) ? '' : ' The ball never came to you.'}`;
+      this.caption.value = `${line}.${film.strokes.some((x) => x.hitter === this.session.me) ? '' : ' The ball never came to you.'}${film.next?.change ? ' You change ends.' : ''}`;
       if (!this.practice) {
         this.score.value = after;
         this.bars.value = [...this.bars.value, { ours: won, key: true }];

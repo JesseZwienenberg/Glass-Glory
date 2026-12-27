@@ -132,7 +132,7 @@ export function floodlight(): Venue {
     lettering(c, 'GLASS & GLORY', w / 2, h * 0.4, w * 0.84, '#f3f6fb');
     lettering(c, 'CLUB NIGHT', w / 2, h * 0.8, w * 0.34, '#e6f23c');
   }, 1.1);
-  score.position.set(0, 5.4, 18.7);
+  score.position.set(0, 5.9, 18.7);
   score.rotation.y = Math.PI;
   place.put(score);
   people(place, [

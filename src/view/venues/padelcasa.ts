@@ -123,7 +123,7 @@ export function padelcasa(): Venue {
   // The other end: bricks with tall old windows in them, and the last daylight behind those.
   const bricks = new THREE.PlaneGeometry(50, 13, 125, 40).rotateY(Math.PI).translate(-8, 6.5, NEAR);
   lit.add(bricks, '#7a4a3b', (x, y) => up(y) * (0.82 + 0.3 * Math.abs(Math.sin(x * 12.9 + y * 78.2))));
-  for (const x of [-25.5, -19.5, -13.5, -3.8, 1.4, 6.6, 12]) {
+  for (const x of [-25.5, -19.5, -13.8, -9.3, -4.8, 4.8, 9.3, 13.8]) {
     glow.add(new THREE.PlaneGeometry(3, 5.2, 1, 5).rotateY(Math.PI).translate(x, 7, NEAR - 0.06), '#86a0dc', (_x, y) => 0.5 + 0.5 * Math.min(1, Math.max(0, (y - 4.4) / 5)), 0.62);
     lit.box(x, 4.3, NEAR - 0.18, 3.5, 0.2, 0.36, '#6f6c68').box(x, 9.72, NEAR - 0.12, 3.5, 0.28, 0.22, '#4b2d25');
     for (const dx of [-1.5, -0.5, 0.5, 1.5]) lit.box(x + dx, 7, NEAR - 0.1, 0.09, 5.2, 0.08, '#17181b');
@@ -162,7 +162,7 @@ export function padelcasa(): Venue {
   }, 0.85);
   low.position.set(0, 5.75, FAR + 0.95);
   const board = low.clone();
-  board.position.set(-1.9, 4.35, NEAR - 0.35);
+  board.position.set(0, 6.6, NEAR - 0.2);
   board.rotation.y = Math.PI;
   for (const o of [name, low, board]) place.put(o);
 

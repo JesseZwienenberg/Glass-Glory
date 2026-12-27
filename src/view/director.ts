@@ -9,7 +9,7 @@ import type { Steering } from '../match/helm.ts';
 import { ballAt, ballOn, finishOf, strokeAt, type Film, type Mark, type Stroke } from '../match/film.ts';
 import { Restraint, TRICK_TEXT } from '../match/tricks.ts';
 import { Chaser, FAR, acrossOf, eyesAt, headAt, lobAt, lookAside, lookRound, lookUp, pairAt, rigFor, swing, swingTo, type Rig, type Shot } from './camera.ts';
-import { closes, walkTo } from './between.ts';
+import { closes, outOf, walkTo } from './between.ts';
 import { behind, paceOf, sceneAt, scenesOf, type Hero, type Scene } from './cinema.ts';
 import { fiveOf } from './five.ts';
 import type { Look } from './figure.ts';
@@ -310,10 +310,10 @@ export class Director {
     const on = follows && this.mode === 'film' && !!last?.next && !last.next.change && last.swapped === film.swapped && this.t > fiveOf(last)!.at;
     const now = on ? troupe.steps() : null;
     const places = troupe.places(film);
-    let walk = walkTo(places, now, film.swapped);
+    let walk = walkTo(places, now, film);
     let needs = troupe.needs(film, walk);
     if (needs > APPROACH) {
-      walk = walkTo(places, now, film.swapped, needs / APPROACH);
+      walk = walkTo(places, now, film, needs / APPROACH);
       needs = troupe.needs(film, walk);
     }
     const takes = Math.max(least, needs);
@@ -853,7 +853,7 @@ export class Director {
     const { ball: mesh } = this.hall;
     mesh.position.set(ball.x, Math.max(ball.y, BALL * BALL_SCALE), ball.z);
     // Between two points nobody needs it: the old one is left behind, and the server takes the next one out of a pocket.
-    const pocket = f.over ? smooth((t - fiveOf(f)!.at - 0.3) / 0.5) * (f.next ? 1 : 0) : this.troupe.arriving(f, t);
+    const pocket = f.over ? smooth((t - fiveOf(f)!.at - 0.3) / 0.5) * (f.next ? 1 : 0) : this.troupe.pocketed(f, t);
     mesh.visible = pocket < 1;
     mesh.scale.setScalar(BALL_SCALE * (scene ? 0.8 : 1 + 0.5 * this.calm + 0.4 * this.top) * (1 - pocket));
     this.drawTrail(s ?? null, age);
@@ -952,8 +952,10 @@ export class Director {
       return;
     }
     if (!near) {
-      // Whoever steers has to see where they are, wherever the ball is.
-      const x = clamp(this.play.live ? ball.x * 0.45 + this.troupe.at(this.me).x * 0.55 : ball.x, -5, 5);
+      // Whoever steers has to see where they are, wherever the ball is. When they walk to the next point, all four count.
+      const walk = this.parting(f);
+      const middle = walk > 0 ? this.troupe.steps().reduce((sum, p) => sum + p.x / 4, 0) : 0;
+      const x = mix(clamp(this.play.live ? ball.x * 0.45 + this.troupe.at(this.me).x * 0.55 : ball.x, -5, 5), clamp(middle, -5, 5), walk);
       goal.pos.x += x * 0.35;
       goal.look.x += x * 0.22;
       goal.look.y += 0.5;
@@ -1005,9 +1007,16 @@ export class Director {
     if (s && this.swung !== 0) s.keeps ??= { x: s.dx, y: s.dy, across: this.across.clone() };
   }
 
+  /** From 0 to 1: the high five is over, and they are walking to the next point or to the bench. */
+  private parting(f: Film): number {
+    return f.next ? smooth((this.t - fiveOf(f)!.at - 0.35) / 0.9) : 0;
+  }
+
   /** The camera of the low views, or null while the ordinary one tells the story. */
   private nearby(f: Film, ball: P3, swung: number, dt: number): Shot | null {
     const me = this.troupe.at(this.me);
+    // I walk off the court to change ends, but a camera behind my head stays inside the cage.
+    if (f.next?.change && this.view === 'head') me.x = clamp(me.x, -4.1, 4.1);
     const l = this.overlayLayers;
     const contact = l?.contact;
     const eyes = this.view === 'eyes';
@@ -1044,18 +1053,23 @@ export class Director {
     const five = fiveOf(f);
     let fastest = HEAD_SPEED;
     let by = fenced ? swingTo(this.rig, shot, fenced, eyes ? null : me) * free : 0;
+    const walk = this.parting(f);
     if (five && f.over!.winner === teamOf(this.me) && this.t > five.from) {
       // On the way to my partner for a high five I look at them, or the camera comes to stand behind the two of us.
       const mine = five.pair[this.me % 2]!;
-      by = eyes ? swingTo(this.rig, eyesAt(this.rig, mine.x, mine.z, false, this.turns.eyes), five.pair[1 - (this.me % 2)]!) * free : 0;
+      by = eyes && walk < 0.5 ? swingTo(this.rig, eyesAt(this.rig, mine.x, mine.z, false, this.turns.eyes), five.pair[1 - (this.me % 2)]!) * free : 0;
       fastest = LOOK_SPEED;
       if (!eyes) {
         const both = pairAt(this.rig, five.hands.x, five.hands.z, this.turns.head);
-        const k = smooth((this.t - five.from) / (five.at - five.from));
+        const k = smooth((this.t - five.from) / (five.at - five.from)) * (1 - walk);
         shot.pos.lerp(both.pos, k);
         shot.look.lerp(both.look, k);
         shot.fov += (both.fov - shot.fov) * k;
       }
+    }
+    if (walk > 0.5 && f.next!.change) {
+      by = swingTo(this.rig, shot, { x: 5.2 * outOf(f), z: 0.4 }, eyes ? null : me) * free;
+      fastest = LOOK_SPEED;
     }
     // Never faster than a head turns, also when the ball flies past my ears.
     this.swung = this.cut ? by : swung + clamp(by - swung, -fastest * dt, fastest * dt);

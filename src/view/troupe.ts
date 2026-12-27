@@ -94,9 +94,8 @@ export class Troupe {
   }
 
   /** From 1 to 0: the server is on the way, with the ball in a pocket, until just before it is bounced. */
-  arriving(film: Film, t: number): number {
-    const { coming } = this;
-    return coming?.film === film ? 1 - smooth((t - Math.min(coming.walk.ends(serverOf(film)) - 0.5, 0) + 0.15) / 0.15) : 0;
+  pocketed(film: Film, t: number): number {
+    return this.coming?.film === film ? 1 - smooth((t + 0.15) / 0.15) : 0;
   }
 
   /** `real` is time on the clock, which goes on when the film stands still. */
