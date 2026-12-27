@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 import { measure } from '../src/audio/measure.ts';
-import { MURMUR_TIME, PEOPLE_RATE, TALKERS, applause, chorus, footstep, glassHit, hallEcho, meshHit, netHit, racketHit, talker, turfBounce } from '../src/audio/recipes.ts';
+import { MURMUR_TIME, PEOPLE_RATE, TALKERS, applause, chorus, footstep, glassHit, hallEcho, highFive, meshHit, netHit, racketHit, talker, turfBounce } from '../src/audio/recipes.ts';
 import { crackOf, knee, nearness, panOf, powerOf } from '../src/audio/sound.ts';
 import { RACKET_KINDS } from '../src/data/rackets.ts';
 import { callFor } from '../src/match/call.ts';
@@ -44,7 +44,7 @@ describe('the sounds of the court', () => {
   });
 
   test('everything is clean: no broken numbers, no jump at the start or the end', () => {
-    const all = [racketHit(RATE, 1), turfBounce(RATE, 1), glassHit(RATE, true, 1), meshHit(RATE, 1), netHit(RATE, 1), footstep(RATE, 1), applause(1), chorus(true, 1), chorus(false, 1)];
+    const all = [racketHit(RATE, 1), turfBounce(RATE, 1), glassHit(RATE, true, 1), meshHit(RATE, 1), netHit(RATE, 1), footstep(RATE, 1), highFive(RATE, 1), applause(1), chorus(true, 1), chorus(false, 1)];
     for (const s of all) {
       expect(s.every(Number.isFinite)).toBe(true);
       expect(s.reduce((a, x) => Math.max(a, Math.abs(x)), 0)).toBeCloseTo(1, 5);

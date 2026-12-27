@@ -5,6 +5,10 @@ export interface P3 { x: number; y: number; z: number }
 export const toScene = (x: number, y: number, z = 0): P3 => ({ x, y: z, z: -y });
 /** Which way a seat looks along the scene's z axis: -1 for the near pair. */
 export const looks = (seat: number): 1 | -1 => (seat < 2 ? -1 : 1);
+/** A body that looks at the net is turned like this. */
+export const baseYaw = (seat: number): number => (looks(seat) > 0 ? 0 : Math.PI);
+/** The same angle, between half a turn to the left and half a turn to the right. */
+export const wrap = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
 export const clamp = (v: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, v));
 export const smooth = (s: number): number => {
   const c = clamp(s, 0, 1);

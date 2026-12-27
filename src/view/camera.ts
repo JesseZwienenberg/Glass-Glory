@@ -273,6 +273,12 @@ export function headAt(rig: Rig, x: number, z: number, taken: boolean, turn: num
   return turned(towards(rig, pos, to, taken ? rig.middle : RALLY), x, z, turn);
 }
 
+/** Straight behind two people who stand next to each other around `x` and `z`. */
+export function pairAt(rig: Rig, x: number, z: number, turn: number): Shot {
+  const pos = new THREE.Vector3(x, HEAD, z + BACK + 0.7);
+  return turned(towards(rig, pos, new THREE.Vector3(x * 0.6, 0, -5), RALLY), x, z, turn);
+}
+
 /** Behind a place to run back to for a lob: how high, and how far back. */
 const LOB = 3.5;
 const LOB_BACK = 3.7;
