@@ -164,14 +164,16 @@ export function padelcasa(): Venue {
   for (const z of BEAMS) if (Math.abs(z) > 8.5) lit.box(-7, ROOF - 0.35, z, 48, 0.5, 0.3, '#4a241d');
   place.put(roof(), FAR, NEAR);
 
-  // Blue courts next door, behind each other.
-  nextDoor(lit, glow, -12.5, -5.5, '#1f5fe0', { strength: 0.66, open: 1 });
-  nextDoor(lit, glow, -24, -5.5, '#1f5fe0', { strength: 0.5 });
+  // Two blue courts next door, side by side. They lie across: their short ends look at our long side. Cameras stand in the corner of
+  // them that is closest to our net, so the cage is open there.
+  const gone = (x: number, z: number): boolean => x > -12.8 && Math.abs(z + 0.8) < 10.3;
+  nextDoor(lit, glow, -17.5, 5.1, '#1f5fe0', { strength: 0.62, turned: true, gone });
+  nextDoor(lit, glow, -17.5, -6.7, '#1f5fe0', { strength: 0.62, turned: true, gone });
   const cool: [number, number, number][] = [];
-  for (const [x, z] of [[-17.5, -11.5], [-7.45, -11.5], [-19, -11.5], [-19, 0.5]] as const) {
-    lit.bar([x, 3, z], [x - 0.5, 4.6, z], 0.1, '#c9ccd2').bar([x - 0.5, 4.6, z], [x + 0.1, 5.9, z], 0.08, '#c9ccd2');
-    glow.add(new THREE.BoxGeometry(0.95, 0.1, 0.4).rotateZ(0.2).translate(x + 0.2, 5.95, z), '#8fa6ff', undefined, 3.2);
-    cool.push([x + 0.2, 5.9, z]);
+  for (const [x, z, out] of [[-12.5, -11.7, -1], [-22.5, -11.7, -1], [-12.5, 10.1, 1], [-22.5, 10.1, 1]] as const) {
+    lit.bar([x, 3, z], [x, 4.7, z + out * 0.7], 0.1, '#c9ccd2').bar([x, 4.7, z + out * 0.7], [x, 5.9, z + out * 0.2], 0.08, '#c9ccd2');
+    glow.add(new THREE.BoxGeometry(0.4, 0.1, 0.95).rotateX(out * 0.2).translate(x, 5.95, z), '#8fa6ff', undefined, 3.2);
+    cool.push([x, 5.9, z]);
   }
 
   // The lamps over this court: white arms that lean out and come back over the side.
@@ -249,7 +251,7 @@ export function padelcasa(): Venue {
   people(place, [
     at(-2.9, -13, 0.15), at(-2.1, -13.2, -0.1), at(1.5, -13.1, 0.1), at(12.6, -6.25, -0.6, 0.47), at(12.6, -4.55, -2.4, 0.47), at(11.9, -2.85, -0.9, 0.47), at(12.2, 4.55, -1.2, 0.47),
     at(RIGHT - 3.2, -0.6, -1.3, 0.51, 0.3), at(RIGHT - 3.2, 1.4, -1.8, 0.51, 0.3),
-    at(-2.6, 12.5, Math.PI + 0.1), at(-1.8, 12.4, Math.PI - 0.15), at(2.4, 12.5, Math.PI + 0.1),
+    // Nobody behind the near glass: between it and the curtain there is hardly room to stand.
     at(RIGHT - 3, 9.4, -1.9, undefined, DECK), at(RIGHT - 3, 10.3, -2.2, undefined, DECK), at(RIGHT - 3, -6, -1.4, undefined, DECK),
   ], ['#24262d', '#c8c9ce', '#3c4a63', '#7a2f28', '#5c5f68', '#2f5147'], { long: 0.65 });
   const shine = halos(place, [...lamps, ...cool], [[0, 'rgba(240,243,255,.8)'], [0.1, 'rgba(205,215,255,.34)'], [0.4, 'rgba(150,170,235,.07)'], [1, 'rgba(120,140,220,0)']], (z) => (z < 0 ? 4 : 2.6));

@@ -1,7 +1,7 @@
 /** Plaza Padel: deep blue courts side by side in a big dark hall, black cages, a wall of light metal, and a terrace with parasols behind the glass, and the desk where everybody comes in at the other end. */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { bench, fairyLights, floor, folds, halos, lettering, nextDoor, palm, people, Place, Props, sign, steps, turfTexture } from './kit.ts';
+import { bench, fairyLights, floor, folds, halos, lettering, nextDoor, palm, people, Place, Props, sideOf, sign, steps, turfTexture } from './kit.ts';
 import type { Watcher } from '../watchers.ts';
 import type { Venue } from './venue.ts';
 
@@ -58,7 +58,7 @@ export function plaza(): Venue {
   const others: [number, number, number][] = [];
   for (const [s, z] of CORNERS) lamps.push(lamp(lit, glow, s * 5.06, z, -s, 6));
   for (const [x, z] of [[-13.2, -3], [13.2, -3], [-13.4, -25], [-1.6, -26], [10.4, -26]] as const) {
-    nextDoor(lit, glow, x, z, BLUE, { steel: '#0e1013', strength: 0.82, open: z > -10 ? -Math.sign(x) : 0 });
+    nextDoor(lit, glow, x, z, BLUE, { steel: '#0e1013', strength: 0.82, ...(z > -10 && { gone: sideOf(x, z, -Math.sign(x)) }) });
     for (const [s, dz] of [[-1, -7.5], [1, 7.5]] as const) others.push(lamp(lit, glow, x + s * 5.06, z + dz, -s, 4.5));
   }
 
