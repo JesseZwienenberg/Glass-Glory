@@ -623,6 +623,8 @@ export class Director {
       this.dragging = true;
       this.on.drag?.(grab.now.x, grab.now.y, false);
     });
+    // Otherwise the browser takes a quick drag for a throw, and the tap that follows only stops that: "Play" would do nothing.
+    canvas.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
     /** The finger that steered me is gone. A short touch sends me to that place. */
     const lift = (e: PointerEvent, done: boolean): boolean => {
       if (this.peek?.id === e.pointerId) {
