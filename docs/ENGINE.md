@@ -47,7 +47,7 @@ A `Choice` is `{ contact, shot, risk, power, spin, tx, ty, px, py }`: how to tak
 - *Spin* (`spin`): a level 8 gets a sixth of it on the ball, a level 5 half. They know that, so they aim higher over the net (`Stroke.pull`). The dial still works for them, but asking for more costs a lot of accuracy.
 - *Tricky shots* (`tricky`): extra spread for what takes years to learn: a víbora, a kick smash, a rulo, a drop shot.
 - *Defence* (`ball`): what a ball costs that hurries them, comes hard, or comes off the glass. An 8 misses 28% of the balls off their own glass, a level 3 10% and a level 0 3%.
-- *Legs and eyes* (`legs`): a level 8 needs a tenth of a second more to see where a ball goes, and is a tenth slower on top of what their attributes say. After a smash there is a place that nobody of theirs reaches on three balls out of four.
+- *Legs and eyes* (`legs`): a level 8 needs a tenth of a second more to see where a ball goes, and is a tenth slower on top of what their attributes say. After a smash by hand there is a place that nobody of theirs reaches on two balls out of three, after a drive on one in seven.
 - *Accuracy* (`precise`, `hands`): near level 0 everything lands in a clearly smaller circle.
 - *Risk* (`nerve`), see above.
 
