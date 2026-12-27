@@ -4,7 +4,8 @@ import { Reflector } from 'three/addons/objects/Reflector.js';
 import { glassRects, lines, meshRects, netPosts, netSheet, netTape, onWall, panes, steel, wireTexture, type Wall } from './court.ts';
 import type { CourtId } from '../data/courts.ts';
 import { figureMesh, type Figure } from './figure.ts';
-import { CALM_GLSL, flatten, glowTexture, shadowMaterial, shared, world } from './fx.ts';
+import { CALM_GLSL, glowTexture, shared, world } from './fx.ts';
+import { buildLamplight, shaded } from './lamplight.ts';
 import type { Grade } from './post.ts';
 import { buildWeather, type Evening, type Weather } from './weather.ts';
 import { skinPicture, wardrobe } from './skin.ts';
@@ -31,6 +32,8 @@ export interface Hall {
   /** Puts a player on court; the result takes them off again. */
   player(f: Figure): Entry;
   update(f: Frame): void;
+  /** Draws the shadows as everybody stands now. Has to be done before the picture itself. */
+  light(): void;
   /** Where it is, the sky or the roof, and how wet it is. */
   evening(e: Evening, at: CourtId): void;
   /** Turns everything around the court by half a turn, for when the pairs have changed ends: we stay on the near side. True when that is new. */
@@ -46,8 +49,6 @@ export interface Hall {
 
 /** What only the mirrors see. */
 const MIRRORED = 2;
-/** The most shadows that a player has, one for every lamp. */
-const SHADOWS = 4;
 
 /** Everything a venue has made for itself goes with it, but not the picture that spectators share with the players. */
 function discard(o: THREE.Object3D): void {
@@ -101,10 +102,10 @@ export function buildHall(scene: THREE.Scene, renderer: THREE.WebGLRenderer): Ha
     discard(box);
   };
 
-  const turf = new THREE.Mesh(new THREE.PlaneGeometry(10, 20).rotateX(-Math.PI / 2), world(new THREE.MeshStandardMaterial({ roughness: 0.95, envMapIntensity: 0.3 })));
+  const turf = new THREE.Mesh(new THREE.PlaneGeometry(10, 20).rotateX(-Math.PI / 2), shaded(world(new THREE.MeshStandardMaterial({ roughness: 0.95, envMapIntensity: 0.3 }))));
   scene.add(turf);
   const wet = turf.material;
-  const line = new THREE.Mesh(lines(0.075), world(new THREE.MeshStandardMaterial({ roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -1 })));
+  const line = new THREE.Mesh(lines(0.075), shaded(world(new THREE.MeshStandardMaterial({ roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -1 }))));
   scene.add(line);
 
   const steelMat = world(new THREE.MeshStandardMaterial());
@@ -220,11 +221,9 @@ export function buildHall(scene: THREE.Scene, renderer: THREE.WebGLRenderer): Ha
 
   const weather = buildWeather(scene);
   // Players have a soft shadow for every lamp. In a mirror nobody sees more than their colours.
+  const lamplight = buildLamplight(renderer, scene);
   const plainMat = world(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, side: THREE.DoubleSide, envMapIntensity: 0.9 }), { still: true });
-  const shadows = Array.from({ length: SHADOWS }, (_, i) => ({ m: new THREE.Matrix4(), mat: shadowMaterial('#000000', 0, i + 1) }));
-  const cast = new Set<{ mesh: THREE.Mesh; m: THREE.Matrix4 }>();
   const blob = glowTexture([[0, 'rgba(0,4,24,.75)'], [0.5, 'rgba(0,4,24,.32)'], [1, 'rgba(0,4,24,0)']]);
-  const under: { mesh: THREE.Mesh; bone: THREE.Bone }[] = [];
   const ballGeo = new THREE.IcosahedronGeometry(0.033, 2);
   const ball = new THREE.Mesh(ballGeo, new THREE.MeshStandardMaterial({ color: '#e6f23c', emissive: '#cfe000', emissiveIntensity: 1.5, roughness: 0.6 }));
   const ballShadow = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.42).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: blob, transparent: true, depthWrite: false }));
@@ -271,7 +270,6 @@ export function buildHall(scene: THREE.Scene, renderer: THREE.WebGLRenderer): Ha
     around.intensity = v.around[2];
     shared.uChill.value.setRGB(...v.chill);
     reflect(v);
-    for (const s of shadows) s.mat.color.set(v.shadows.color);
     face();
   };
   /** Which end of the place is behind them, and from where the light falls. */
@@ -286,15 +284,7 @@ export function buildHall(scene: THREE.Scene, renderer: THREE.WebGLRenderer): Ha
       const [x, y, z] = v.lamps[i]!.at;
       l.position.set(k * x, y, k * z);
     });
-    shadows.forEach((s, i) => {
-      const from = v.shadows.from[i];
-      s.mat.visible = from !== undefined;
-      if (from) s.m.copy(flatten(new THREE.Vector3(k * from[0], from[1], k * from[2]), 0.012));
-    });
-    for (const { mesh, m } of cast) {
-      mesh.matrix.copy(m);
-      mesh.matrixWorldNeedsUpdate = true;
-    }
+    lamplight.set(v.shadows.from.map(([x, y, z]) => [k * x, y, k * z] as const), v.shadows.color);
     weather.turn(swapped);
   };
 
@@ -309,7 +299,7 @@ export function buildHall(scene: THREE.Scene, renderer: THREE.WebGLRenderer): Ha
     // Clouds take the sun away, and with it the shadows.
     const sun = v.day && !e.indoor ? 1 - 0.8 * smooth((e.damp - 0.1) / 0.5) : 1;
     lamps.forEach((l, i) => { l.intensity = v.lamps[i]!.strength * (i === 0 ? sun : 1); });
-    for (const s of shadows) s.mat.opacity = v.shadows.dark * sun;
+    lamplight.dark(v.shadows.dark * sun);
     if (v.shade) v.shade.material.opacity = sun;
     weather.set(e, v.day ? 'day' : e.indoor ? 'roof' : 'night');
   };
@@ -339,33 +329,13 @@ export function buildHall(scene: THREE.Scene, renderer: THREE.WebGLRenderer): Ha
       body.layers.set(1);
       const image = figureMesh(f, plainMat, f.few);
       image.layers.set(MIRRORED);
-      const parts: THREE.Mesh[] = [body, image];
-      const mine: { mesh: THREE.Mesh; m: THREE.Matrix4 }[] = [];
-      for (const s of shadows) {
-        const mesh = figureMesh(f, s.mat, f.few);
-        mesh.matrixAutoUpdate = false;
-        mesh.matrix.copy(s.m);
-        const one = { mesh, m: s.m };
-        cast.add(one);
-        mine.push(one);
-        mesh.layers.set(1);
-        mesh.renderOrder = 1;
-        parts.push(mesh);
-      }
-      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 1.15).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: blob, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 }));
-      mesh.renderOrder = 1;
-      parts.push(mesh);
-      const group = new THREE.Group();
-      group.add(...parts);
+            const group = new THREE.Group();
+      group.add(body, image);
       scene.add(group);
-      const spot = { mesh, bone: f.bones[0]! };
-      under.push(spot);
+      const dark = lamplight.add(f, group);
       const leave = (): void => {
         scene.remove(group);
-        for (const one of mine) cast.delete(one);
-        under.splice(under.indexOf(spot), 1);
-        mesh.geometry.dispose();
-        mesh.material.dispose();
+        dark();
         f.geometry.dispose();
         f.few.dispose();
         clothes.dispose();
@@ -374,10 +344,6 @@ export function buildHall(scene: THREE.Scene, renderer: THREE.WebGLRenderer): Ha
       return { group, leave };
     },
     update(f: Frame) {
-      for (const u of under) {
-        const e = u.bone.matrixWorld.elements;
-        u.mesh.position.set(e[12]!, 0.014, e[14]!);
-      }
       ballShadow.visible = ball.visible && Math.abs(f.ball.z) < 10;
       ballShadow.position.set(f.ball.x, 0.016, f.ball.z);
       ballShadow.scale.setScalar(0.8 + f.ball.y * 0.22);
@@ -405,6 +371,7 @@ export function buildHall(scene: THREE.Scene, renderer: THREE.WebGLRenderer): Ha
       // From inside the court the end behind us can be looked at, and stands in nobody's way.
       venue!.ends.forEach((end, i) => { end.visible = (i === 1) === swapped || eye.z < 9.5; });
     },
+    light: lamplight.draw,
     quality(level) {
       mirrors.forEach((m, i) => {
         const on = level === 2 || (level === 1 && i === 0);

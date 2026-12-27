@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { box, canvasTexture, lines, netTape, steel } from '../court.ts';
 import { glowTexture, world } from '../fx.ts';
+import { shaded } from '../lamplight.ts';
 import { watchers, type Watcher } from '../watchers.ts';
 
 /** How much light falls on a place, times its colour. */
@@ -263,7 +264,7 @@ export function floor(dark: string, glow: readonly [string, string], o: { roughn
     c.fillStyle = o.speckle;
     for (let i = 0; i < 9000; i++) c.fillRect((i * 97.13) % 512, (i * 61.7 + (i % 512) * 1.9) % 512, 1, 1);
   });
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(64, 80).rotateX(-Math.PI / 2), world(new THREE.MeshStandardMaterial({ map, roughness: o.roughness ?? 0.55, metalness: o.metalness ?? 0.1 })));
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(64, 80).rotateX(-Math.PI / 2), shaded(world(new THREE.MeshStandardMaterial({ map, roughness: o.roughness ?? 0.55, metalness: o.metalness ?? 0.1 }))));
   m.position.y = -0.03;
   return m;
 }

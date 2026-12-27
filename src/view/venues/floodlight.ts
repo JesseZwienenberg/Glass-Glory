@@ -162,7 +162,7 @@ export function floodlight(): Venue {
     lamps: [{ at: [6, 8, 7], color: '#fff3df', strength: 2.1 }, { at: [-6, 8, -7], color: '#dfeaff', strength: 1.9 }, { at: [6, 7, -8], color: '#9fc2ff', strength: 1.2 }],
     around: ['#bcd3ff', '#1b56d6', 0.75],
     room: { walls: '#0a1730', floor: '#1a56c8', lamp: [18, 19, 22], at: MASTS.map(([x, z]) => [x, 6, z] as const), strength: 0.55 },
-    shadows: { from: MASTS.map(([x, z]) => [x * 0.8, 6.3, z * 0.8] as const), color: '#020a2c', dark: 0.24 },
+    shadows: { from: MASTS.map(([x, z]) => [x * 0.8, 6.3, z * 0.8] as const), color: '#020a2c', dark: 0.75 },
     grade: { bloom: 0.55, vignette: 0.55, exposure: 1, lift: '#0a1b44' },
     chill: [0.55, 0.85, 1.15],
     update(hide) {

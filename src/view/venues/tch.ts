@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { box, canvasTexture } from '../court.ts';
 import { world } from '../fx.ts';
+import { shaded } from '../lamplight.ts';
 import { bench, dice, lettering, onlyDirect, people, Place, Props, sign, turfTexture } from './kit.ts';
 import type { Watcher } from '../watchers.ts';
 import type { Venue } from './venue.ts';
@@ -85,7 +86,7 @@ export function tch(): Venue {
       c.fillRect(rnd() * 1024, rnd() * 1024, 1.2, 1);
     }
   });
-  const field = new THREE.Mesh(new THREE.PlaneGeometry(110, 110).rotateX(-Math.PI / 2), world(new THREE.MeshStandardMaterial({ map: grass, roughness: 1, envMapIntensity: 0.2 })));
+  const field = new THREE.Mesh(new THREE.PlaneGeometry(110, 110).rotateX(-Math.PI / 2), shaded(world(new THREE.MeshStandardMaterial({ map: grass, roughness: 1, envMapIntensity: 0.2 }))));
   field.position.y = -0.03;
   group.add(field);
 
@@ -105,7 +106,7 @@ export function tch(): Venue {
   });
   stones.wrapS = stones.wrapT = THREE.RepeatWrapping;
   stones.repeat.set(5, 14);
-  const terrace = onlyDirect(new THREE.Mesh(new THREE.PlaneGeometry(6.4, 18).rotateX(-Math.PI / 2), world(new THREE.MeshStandardMaterial({ map: stones, roughness: 0.95, envMapIntensity: 0.2 }))));
+  const terrace = onlyDirect(new THREE.Mesh(new THREE.PlaneGeometry(6.4, 18).rotateX(-Math.PI / 2), shaded(world(new THREE.MeshStandardMaterial({ map: stones, roughness: 0.95, envMapIntensity: 0.2 })))));
   terrace.position.set(-9.65, -0.005, 0.5);
   group.add(terrace);
 
@@ -207,7 +208,7 @@ export function tch(): Venue {
     lamps: [{ at: SUN, color: '#fff0cf', strength: 3.1 }, { at: [5, 7, 9], color: '#dbe8ff', strength: 1.15 }, { at: [7, 6, -4], color: '#cfe0ff', strength: 0.5 }],
     around: ['#d3e4fa', '#6f8a45', 1.05],
     room: { walls: '#9db7cf', floor: '#5f7f38', lamp: [16, 15, 12], at: [[-6, 7, -5]], strength: 0.5 },
-    shadows: { from: [SUN], color: '#0b1a12', dark: 0.42 },
+    shadows: { from: [[SUN[0] * 100, SUN[1] * 100, SUN[2] * 100]], color: '#0b1a12', dark: 0.5 },
     grade: { bloom: 0.22, vignette: 0.32, exposure: 0.92, lift: '#1c2420' },
     chill: [0.68, 0.88, 0.9],
     day: true,

@@ -114,6 +114,8 @@ class Builder {
   si: number[] = [];
   sw: number[] = [];
   idx: number[] = [];
+  /** The same with few triangles, for mirrors and shadows: every other corner of only a few rows. */
+  few: number[] = [];
 
   vert(x: number, y: number, z: number, c: THREE.Color, bone: number, rough: number): number {
     this.pos.push(x, y, z);
@@ -124,15 +126,20 @@ class Builder {
     return this.pos.length / 3 - 1;
   }
 
-  /** Joins rows with as many corners each. */
-  skin(rows: readonly number[][], closed = true): void {
-    for (let k = 0; k + 1 < rows.length; k++) {
-      const [a, b] = [rows[k]!, rows[k + 1]!];
-      for (let i = 0; i < a.length - (closed ? 0 : 1); i++) {
-        const j = (i + 1) % a.length;
-        this.idx.push(a[i]!, a[j]!, b[i]!, a[j]!, b[j]!, b[i]!);
+  /** Joins rows with as many corners each, on the body with few triangles too. */
+  skin(rows: readonly number[][], closed = true, few = true): void {
+    const join = (to: number[], from: readonly number[][], step: number): void => {
+      for (let k = 0; k + 1 < from.length; k++) {
+        const [a, b] = [from[k]!, from[k + 1]!];
+        for (let i = 0; i < a.length - (closed ? 0 : 1); i += step) {
+          const j = (i + step) % a.length;
+          to.push(a[i]!, a[j]!, b[i]!, a[j]!, b[j]!, b[i]!);
+        }
       }
-    }
+    };
+    join(this.idx, rows, 1);
+    const half = rows.length >> 1;
+    if (few) join(this.few, rows.length < 4 ? rows : [rows[0]!, rows[half]!, rows.at(-1)!], 2);
   }
 
   /** Padel racket in its own space: grip at the origin, head along +y, face along z. */
@@ -160,11 +167,14 @@ class Builder {
       const inner = headOutline(kind, n, 0.45).map(([x, y]) => this.vert(x * k, y * k, sign * half, tone(y), w, 0.4));
       const mid = this.vert(0, HEAD_MIDDLE * k, sign * half, tone(HEAD_MIDDLE), w, 0.4);
       this.skin(sign > 0 ? [edge, lip] : [lip, edge]);
-      this.skin(sign > 0 ? [flat, inner] : [inner, flat]);
+      this.skin(sign > 0 ? [flat, inner] : [inner, flat], true, false);
       for (let i = 0; i < n; i++) {
         const j = (i + 1) % n;
         if (sign > 0) this.idx.push(inner[i]!, inner[j]!, mid);
         else this.idx.push(inner[j]!, inner[i]!, mid);
+        if (i % 2) continue;
+        const next = (i + 2) % n;
+        this.few.push(flat[sign > 0 ? i : next]!, flat[sign > 0 ? next : i]!, mid);
       }
       for (let hy = -4; hy <= 4; hy++) {
         for (let hx = -3; hx <= 3; hx++) {
@@ -466,7 +476,8 @@ export function buildFigure(look: Look, left = false): Figure {
     for (let i = 0; i < part.few[1]; i++) small.push(from.few[part.few[0] + i]! + shift);
   };
   for (const name of names) if (name !== hair) take(name);
-  for (const i of extra.idx) { index.push(total + i); small.push(total + i); }
+  for (const i of extra.idx) index.push(total + i);
+  for (const i of extra.few) small.push(total + i);
   const solid = index.length;
   if (hair) take(hair);
 

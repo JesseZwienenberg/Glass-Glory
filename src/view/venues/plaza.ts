@@ -170,7 +170,7 @@ export function plaza(): Venue {
     lamps: [{ at: [6, 8, 7], color: '#fff2dc', strength: 2.2 }, { at: [-6, 8, -7], color: '#fff6e6', strength: 1.8 }, { at: [6, 7, -8], color: '#e6ecff', strength: 1.1 }],
     around: ['#d5dcea', '#1c4fa8', 0.7],
     room: { walls: '#111318', floor: '#1b54bd', lamp: [20, 19, 16], at: CORNERS.map(([s, z]) => [s * 6, 6, z] as const), strength: 0.55 },
-    shadows: { from: CORNERS.map(([s, z]) => [s * 4.4, 6.9, z * 0.8] as const), color: '#030819', dark: 0.24 },
+    shadows: { from: CORNERS.map(([s, z]) => [s * 4.4, 6.9, z * 0.8] as const), color: '#030819', dark: 0.75 },
     grade: { bloom: 0.5, vignette: 0.55, exposure: 1, lift: '#10131c' },
     chill: [0.5, 0.82, 1.2],
     update: shine.fade,

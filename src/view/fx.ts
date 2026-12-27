@@ -1,4 +1,4 @@
-/** Uniforms every world material shares, and small effects: calm (frozen time), flat shadows. */
+/** Uniforms every world material shares, and small effects: calm (frozen time), ribbons, glows. */
 import * as THREE from 'three';
 
 export const shared = {
@@ -27,22 +27,6 @@ export function world<T extends THREE.Material>(m: T, o: { still?: boolean } = {
   };
   m.customProgramCacheKey = () => `world${o.still ? 's' : ''}`;
   return m;
-}
-
-/** Matrix that flattens the world onto y = h along a light direction (pointing to the light). */
-export function flatten(l: THREE.Vector3, h: number): THREE.Matrix4 {
-  const kx = l.x / l.y;
-  const kz = l.z / l.y;
-  return new THREE.Matrix4().set(1, -kx, 0, kx * h, 0, 0, 0, h, 0, -kz, 1, kz * h, 0, 0, 0, 1);
-}
-
-/** Shadow material that never darkens the same spot twice. */
-export function shadowMaterial(color: THREE.ColorRepresentation, opacity: number, ref: number): THREE.MeshBasicMaterial {
-  return new THREE.MeshBasicMaterial({
-    color, opacity, transparent: true, depthWrite: false,
-    polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
-    stencilWrite: true, stencilRef: ref, stencilFunc: THREE.NotEqualStencilFunc, stencilZPass: THREE.ReplaceStencilOp,
-  });
 }
 
 /** A strip that faces the camera and follows a list of points: ball trail and planned path. */
