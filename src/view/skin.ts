@@ -40,7 +40,7 @@ const SHADE = /* glsl */ `
 `;
 
 /** Light goes a little way into skin and comes out red: the edge between light and shadow is soft on a face. */
-const SOFT = THREE.ShaderChunk.lights_physical_pars_fragment.replace(
+export const SOFT = THREE.ShaderChunk.lights_physical_pars_fragment.replace(
   'reflectedLight.directDiffuse += irradiance * diffuseBRDF',
   `vec3 round_ = saturate((dot(geometryNormal, directLight.direction) + vec3(0.42, 0.2, 0.14)) / vec3(1.42, 1.2, 1.14)) * directLight.color;
   reflectedLight.directDiffuse += mix(irradiance, round_, step(0.4, vStuff.w)) * diffuseBRDF`,

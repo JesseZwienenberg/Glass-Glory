@@ -1,3 +1,4 @@
+import { ShaderChunk } from 'three';
 import { afterEach, expect, test, vi } from 'vitest';
 import { teamKit } from '../src/app/career.ts';
 import { change } from '../src/app/settings.ts';
@@ -10,6 +11,7 @@ import { mySeat, prepareMatch } from '../src/team/day.ts';
 import type { Director } from '../src/view/director.ts';
 import { bodies } from '../src/view/bodies.ts';
 import { B, buildFigure, isWoman, type Look } from '../src/view/figure.ts';
+import { SOFT } from '../src/view/skin.ts';
 import { start } from './career/helpers.ts';
 import './on-disk.ts';
 
@@ -121,4 +123,9 @@ test('everybody has a body that fits: the look decides which one, and how tall a
 
 test('the bones in the file are the ones that the game moves', () => {
   expect(bodies().bones).toEqual(Object.keys(B));
+});
+
+test('the soft light on skin still finds its place in the shader of three.js', () => {
+  expect(SOFT).not.toBe(ShaderChunk.lights_physical_pars_fragment);
+  expect(SOFT).toContain('round_');
 });
