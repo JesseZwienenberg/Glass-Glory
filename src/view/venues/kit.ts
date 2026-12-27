@@ -114,14 +114,14 @@ export function folds(width: number, height: number, step: number, depth: number
   return g.translate(0, height / 2, 0);
 }
 
-/** A leafy plant in a black pot. */
-export function palm(lit: Props, x: number, z: number, tall: number, seed = 5): void {
+/** A leafy plant in a black pot, with leaves `broad` metres wide. */
+export function palm(lit: Props, x: number, z: number, tall: number, seed = 5, broad = 0.2): void {
   const rnd = dice(seed);
   lit.add(new THREE.CylinderGeometry(0.26, 0.2, 0.55, 8).translate(x, 0.275, z), '#15161a');
   lit.add(new THREE.CylinderGeometry(0.035, 0.05, tall * 0.5, 5).translate(x, 0.5 + tall * 0.25, z), '#5a4630');
   for (let i = 0; i < 11; i++) {
     const long = tall * (0.42 + 0.2 * rnd());
-    const leaf = new THREE.PlaneGeometry(0.2, long, 2, 4).translate(0, long / 2, 0);
+    const leaf = new THREE.PlaneGeometry(broad, long, 2, 4).translate(0, long / 2, 0);
     const at = leaf.getAttribute('position');
     for (let j = 0; j < at.count; j++) {
       const k = at.getY(j) / long;
