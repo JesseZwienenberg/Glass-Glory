@@ -8,7 +8,12 @@ const SIZE = 512;
 function put(ctx: CanvasRenderingContext2D, m: Mark, wearer: string): void {
   ctx.fillStyle = m.fill;
   if ('path' in m) {
+    const [x, y, times] = m.at ?? [0, 0, 1];
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(times, times);
     ctx.fill(new Path2D(m.path));
+    ctx.restore();
     return;
   }
   ctx.font = `800 ${m.size}px "Barlow Condensed", sans-serif`;
