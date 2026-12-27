@@ -277,7 +277,8 @@ One line each: what was chosen, and why.
 - **The same lob to the middle on every low ball still wins about 60%**: known and left for the full balance after the controls (since then the AI thinks of that lob too, see below). More spread hardly changes it, and opponents who stand further back neither.
 - **`npm run train` is used again**: with the kick smash repaired, the AI no longer starts to smash everything after it, and it plays about one point in a hundred better.
 - **The low cameras turn as far as it takes after a ball into the side fence, and only after that one**: such a ball passes beside me, and whether it drops is what decides the point. After every ball it would be a restless picture.
-- **That turn doesn't change what "up" is on the left joystick**: whoever is already running keeps running the same way.
+- **That turn doesn't bend a run that has begun, but a new push goes by the picture**: whoever is already running keeps running the same way, and whoever sees the fence and pushes up wants to go there. When the camera is back the old push stays until the thumb moves on.
+- **No turn for a ball that is hit before it gets to the fence**: time stops in between, so the camera went to the fence and back twice for a ball that never got there.
 - **The line about the fence says "drops down the fence" and not "holds"**: nobody knows what it means that a fence holds a ball.
 - **What a level means follows from somebody's whole game and not from one attribute**: Jesse's rule is that a 7 doesn't smash a ball back to their own side, however much smash they have trained. One strong point counts more the better the rest is.
 - **A weak player has less power and spin, and not slower legs**: a level has to stay worth about 84% of matches, and reaction and speed cost far more points than anything else. So a 7 still gets to most balls, and misses more of them.
