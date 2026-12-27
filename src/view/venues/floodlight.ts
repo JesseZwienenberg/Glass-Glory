@@ -3,7 +3,8 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { box, canvasTexture, seats } from '../court.ts';
 import { world } from '../fx.ts';
-import { bench, fairyLights, floor, halos, lettering, onlyDirect, palm, people, Place, Props, sign, steps, turfTexture, type Seated } from './kit.ts';
+import { bench, fairyLights, floor, halos, lettering, onlyDirect, palm, people, Place, Props, sign, steps, turfTexture } from './kit.ts';
+import type { Watcher } from '../watchers.ts';
 import type { Venue } from './venue.ts';
 
 const MASTS: [number, number][] = [[-6.1, -6.4], [6.1, -6.4], [-6.1, 6.4], [6.1, 6.4]];
@@ -34,9 +35,11 @@ export function floodlight(): Venue {
 
   // Stand, crowd, boards and the lit bar behind them.
   const stepMat = world(new THREE.MeshStandardMaterial({ color: '#0e1930', roughness: 0.9 }));
-  place.put(new THREE.Mesh(mergeGeometries([0, 1, 2, 3].map((r) => box(0, 0.12 + r * 0.25, -13.2 - r * 0.95, 19, 0.25 + r * 0.5, 0.95))), stepMat), -13);
+  // Every row has a bench on its step.
+  const step = (r: number): number => 0.245 + r * 0.5;
+  place.put(new THREE.Mesh(mergeGeometries([0, 1, 2, 3].flatMap((r) => [box(0, 0.12 + r * 0.25, -13.2 - r * 0.95, 19, 0.25 + r * 0.5, 0.95), box(0, step(r) + 0.4, -13.46 - r * 0.95, 18.6, 0.05, 0.3)])), stepMat), -13);
   const coats = ['#24385f', '#1b2a4a', '#3a4d78', '#5b2b2b', '#6f7f9f', '#2c4a63', '#a34a34', '#cfd7e6'];
-  people(place, seats(), coats);
+  people(place, seats().map(({ x, row, turn }) => ({ x, y: step(row), z: -13.44 - row * 0.95, turn, seat: 0.425 })), coats);
   const board = canvasTexture(2048, 128, (c) => {
     c.fillStyle = '#0c1c3e';
     c.fillRect(0, 0, 2048, 128);
@@ -106,13 +109,12 @@ export function floodlight(): Venue {
   for (const x of [-15, -12, -9, 9, 12, 15]) glow.add(new THREE.SphereGeometry(0.1, 8, 6).translate(x, 3.5, 18.6), '#ffd9a0', undefined, 3);
   steps(lit, -4.6, 13.2, 8.6, 3, '#132342', '#2c4a86');
   lit.box(4.7, 0.09, 14.6, 8.4, 0.18, 4, '#33261f').box(4.7, 0.14, 12.58, 8.5, 0.12, 0.08, '#6b4a30');
-  const drinks: Seated[] = [];
+  const drinks: Watcher[] = [];
   for (const [x, z] of [[2, 13.6], [4.9, 15.1], [7.6, 13.7]] as const) {
     lit.add(new THREE.CylinderGeometry(0.42, 0.42, 0.06, 12).translate(x, 1.24, z), '#8a5f3a').box(x, 0.7, z, 0.08, 1.06, 0.08, '#141d30');
     glow.add(new THREE.CylinderGeometry(0.05, 0.05, 0.13, 6).translate(x + 0.12, 1.34, z), '#ffb861', undefined, 2.2);
     for (const [dx, dz, turn] of [[-0.72, 0.15, 2.2], [0.7, 0.3, -2.4]] as const) {
-      lit.box(x + dx, 0.6, z + dz, 0.36, 0.84, 0.28, '#141c2e');
-      drinks.push({ x: x + dx, y: 0.92, z: z + dz, turn });
+      drinks.push({ x: x + dx, y: 0.18, z: z + dz, turn });
     }
   }
   for (const [a, b] of [[0.6, 4.8], [4.8, 9]] as const) fairyLights(glow, lit, [a, 3.5, 12.7], [b, 3.5, 12.7], 0.32, 0.42);
@@ -137,7 +139,7 @@ export function floodlight(): Venue {
   place.put(score);
   people(place, [
     ...drinks,
-    ...([[-7.9, 0], [-7, 0], [-4.9, 0], [-2.7, 0], [-1.8, 0], [-6.2, 1], [-5.3, 1], [-3.4, 1], [-1.4, 1], [-7.4, 2], [-4.4, 2], [-3.6, 2], [-2.2, 2]] as const).map(([x, r]) => ({ x, y: 0.42 * (r + 1), z: 13.55 + r * 0.9, turn: Math.PI + 0.12 * Math.sin(x * 5) })),
+    ...([[-7.9, 0], [-7, 0], [-4.9, 0], [-2.7, 0], [-1.8, 0], [-6.2, 1], [-5.3, 1], [-3.4, 1], [-1.4, 1], [-7.4, 2], [-4.4, 2], [-3.6, 2], [-2.2, 2]] as const).map(([x, r]) => ({ x, y: 0.42 * r, z: 13.45 + r * 0.9, turn: Math.PI + 0.12 * Math.sin(x * 5), seat: 0.42 })),
   ], coats, { seed: 4 });
   // Neighbouring courts, glowing further off.
   for (const x of [-17, 17]) {

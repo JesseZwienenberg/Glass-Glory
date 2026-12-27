@@ -1,6 +1,7 @@
 /** Padelcasa: a grey court in an old hall. Long curtains, rusty columns, blue courts on the left, a bar with a balcony on the right, and old windows at the other end. */
 import * as THREE from 'three';
-import { bench, dice, fairyLights, floor, folds, halos, lettering, nextDoor, palm, people, Place, Props, sign, steps, turfTexture, type Seated } from './kit.ts';
+import { bench, dice, fairyLights, floor, folds, halos, lettering, nextDoor, palm, people, Place, Props, sign, steps, turfTexture } from './kit.ts';
+import type { Watcher } from '../watchers.ts';
 import type { Venue } from './venue.ts';
 
 /** The lamps hang on bent arms at the posts of the cage. */
@@ -166,13 +167,13 @@ export function padelcasa(): Venue {
   board.rotation.y = Math.PI;
   for (const o of [name, low, board]) place.put(o);
 
-  const at = (x: number, z: number, turn: number, y = 0.12): Seated => ({ x, y, z, turn });
+  const at = (x: number, z: number, turn: number, seat?: number, y = 0): Watcher => ({ x, y, z, turn, ...(seat !== undefined && { seat }) });
   people(place, [
-    at(-2.9, -13, 0.15, 0.55), at(-2.1, -13.2, -0.1, 0.55), at(1.5, -13.1, 0.1, 0.55), at(12.6, -6.25, -0.6), at(12.6, -4.55, -2.4), at(11.9, -2.85, -0.9), at(12.2, 4.55, -1.2),
-    at(RIGHT - 3.2, -0.6, -1.3, 0.55), at(RIGHT - 3.2, 1.4, -1.8, 0.55),
-    ...([[-5.2, 0], [-4.3, 0], [-1.6, 0], [0.6, 0], [-3.4, 1], [-2.5, 1], [1.2, 1], [-4.9, 2], [-0.6, 2], [0.3, 2]] as const).map(([x, r]) => at(x, 12.75 + r * 0.9, Math.PI + 0.1 * Math.sin(x * 7), 0.42 * (r + 1))),
-    at(7.2, 14.9, Math.PI + 0.2, 0.6),
-  ], ['#24262d', '#c8c9ce', '#3c4a63', '#7a2f28', '#5c5f68', '#2f5147'], { jump: 0.22 });
+    at(-2.9, -13, 0.15), at(-2.1, -13.2, -0.1), at(1.5, -13.1, 0.1), at(12.6, -6.25, -0.6, 0.47), at(12.6, -4.55, -2.4, 0.47), at(11.9, -2.85, -0.9, 0.47), at(12.2, 4.55, -1.2, 0.47),
+    at(RIGHT - 3.2, -0.6, -1.3, 0.51, 0.3), at(RIGHT - 3.2, 1.4, -1.8, 0.51, 0.3),
+    ...([[-5.2, 0], [-4.3, 0], [-1.6, 0], [0.6, 0], [-3.4, 1], [-2.5, 1], [1.2, 1], [-4.9, 2], [-0.6, 2], [0.3, 2]] as const).map(([x, r]) => at(x, 12.65 + r * 0.9, Math.PI + 0.1 * Math.sin(x * 7), 0.42, 0.42 * r)),
+    at(7.2, 14.9, Math.PI + 0.2),
+  ], ['#24262d', '#c8c9ce', '#3c4a63', '#7a2f28', '#5c5f68', '#2f5147'], { long: 0.65 });
   const shine = halos(place, [...lamps, ...cool], [[0, 'rgba(240,243,255,.8)'], [0.1, 'rgba(205,215,255,.34)'], [0.4, 'rgba(150,170,235,.07)'], [1, 'rgba(120,140,220,0)']], (z) => (z < 0 ? 4 : 2.6));
 
   return {

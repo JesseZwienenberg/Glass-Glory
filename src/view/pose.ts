@@ -16,7 +16,7 @@ const Q = (): THREE.Quaternion => new THREE.Quaternion();
 const clamp = THREE.MathUtils.clamp;
 
 /** Two-bone reach: returns the middle joint; pulls `end` in when it is too far. */
-function reach(root: THREE.Vector3, end: THREE.Vector3, l1: number, l2: number, pole: THREE.Vector3, mid: THREE.Vector3): void {
+export function reach(root: THREE.Vector3, end: THREE.Vector3, l1: number, l2: number, pole: THREE.Vector3, mid: THREE.Vector3): void {
   const dir = tmp.a.subVectors(end, root);
   let d = dir.length();
   const max = (l1 + l2) * 0.998;

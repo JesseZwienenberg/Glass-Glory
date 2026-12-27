@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { box, canvasTexture, lines, netTape, steel } from '../court.ts';
 import { glowTexture, world } from '../fx.ts';
+import { watchers, type Watcher } from '../watchers.ts';
 
 /** How much light falls on a place, times its colour. */
 type Shade = (x: number, y: number, z: number) => number;
@@ -183,37 +184,13 @@ export function nextDoor(lit: Props, glow: Props, x: number, z: number, turf: st
   glow.add(netTape(0.08, 0.04).translate(x, 0, z), '#e8edf5', undefined, 0.8);
 }
 
-export interface Seated { x: number; y: number; z: number; turn: number }
-
-/** People who watch: made up, faceted, and on their feet for a good point. `y` is the seat. */
-export function people(to: Place, spots: readonly Seated[], coats: readonly string[], o: { jump?: number; seed?: number } = {}): void {
+/** People who watch, all of them made up. */
+export function people(to: Place, spots: readonly Watcher[], coats: readonly string[], o: { long?: number; seed?: number } = {}): void {
+  const rnd = dice(o.seed ?? 11);
   for (const side of [-1, 0, 1]) {
     const here = spots.filter(({ z }) => (z < -END ? -1 : z > END ? 1 : 0) === side);
-    if (here.length) to.put(crowd(here, coats, o), side * 2 * END);
+    if (here.length) to.put(onlyDirect(watchers(here, coats, rnd, o.long)), side * 2 * END);
   }
-}
-
-function crowd(spots: readonly Seated[], coats: readonly string[], o: { jump?: number; seed?: number }): THREE.Group {
-  const body = mergeGeometries([new THREE.CylinderGeometry(0.17, 0.25, 0.62, 7).translate(0, 0.32, 0), new THREE.SphereGeometry(0.2, 7, 4).scale(1.15, 0.6, 0.8).translate(0, 0.62, 0)]);
-  const head = new THREE.IcosahedronGeometry(0.145, 1).translate(0, 0.9, 0);
-  const jump = o.jump ?? 0.3;
-  const bodies = new THREE.InstancedMesh(body, world(new THREE.MeshStandardMaterial({ roughness: 0.9, flatShading: true }), { crowd: jump }), spots.length);
-  const heads = new THREE.InstancedMesh(head, world(new THREE.MeshStandardMaterial({ roughness: 0.85, flatShading: true }), { crowd: jump }), spots.length);
-  const dummy = new THREE.Object3D();
-  const skins = ['#d9a27e', '#b87a55', '#8a5638', '#e2b592', '#6b4029'];
-  const seed = o.seed ?? 0;
-  spots.forEach((s, i) => {
-    dummy.position.set(s.x, s.y, s.z);
-    dummy.rotation.y = s.turn;
-    dummy.updateMatrix();
-    bodies.setMatrixAt(i, dummy.matrix);
-    heads.setMatrixAt(i, dummy.matrix);
-    bodies.setColorAt(i, new THREE.Color(coats[(i * 5 + seed) % coats.length]));
-    heads.setColorAt(i, new THREE.Color(skins[(i * 3 + seed) % skins.length]));
-  });
-  const group = new THREE.Group();
-  group.add(onlyDirect(bodies), onlyDirect(heads));
-  return group;
 }
 
 /** A soft glow around lamps, which makes way when the court has to be clear. `size` is for a lamp that far away from us, less is further. */

@@ -7,7 +7,7 @@ import { figureMesh, type Figure } from './figure.ts';
 import { CALM_GLSL, flatten, glowTexture, shadowMaterial, shared, world } from './fx.ts';
 import type { Grade } from './post.ts';
 import { buildWeather, type Evening, type Weather } from './weather.ts';
-import { wardrobe } from './skin.ts';
+import { skinPicture, wardrobe } from './skin.ts';
 import { smooth, type P3 } from './space.ts';
 import { VENUES } from './venues/index.ts';
 import type { Venue } from './venues/venue.ts';
@@ -49,7 +49,7 @@ const MIRRORED = 2;
 /** The most shadows that a player has, one for every lamp. */
 const SHADOWS = 4;
 
-/** Everything a venue has made for itself goes with it. */
+/** Everything a venue has made for itself goes with it, but not the picture that spectators share with the players. */
 function discard(o: THREE.Object3D): void {
   o.traverse((x) => {
     if (x instanceof THREE.InstancedMesh) x.dispose();
@@ -57,7 +57,7 @@ function discard(o: THREE.Object3D): void {
     // All sprites share one geometry that belongs to Three.js.
     if (x instanceof THREE.Mesh) x.geometry.dispose();
     const m = x.material as THREE.Material & { map?: THREE.Texture | null };
-    m.map?.dispose();
+    if (m.map !== skinPicture()) m.map?.dispose();
     m.dispose();
   });
 }
@@ -231,6 +231,8 @@ export function buildHall(scene: THREE.Scene, renderer: THREE.WebGLRenderer): Ha
   ballShadow.renderOrder = 4;
   scene.add(ballShadow);
 
+  const gaze = new THREE.Vector3();
+
   let venue: Venue | null = null;
   let here: CourtId | null = null;
   /** Puts another place around the court. */
@@ -312,6 +314,9 @@ export function buildHall(scene: THREE.Scene, renderer: THREE.WebGLRenderer): Ha
     weather.set(e, v.day ? 'day' : e.indoor ? 'roof' : 'night');
   };
 
+  /** When everybody who watches last looked at the ball. */
+  let seen = 0;
+
   return {
     ball,
     evening,
@@ -377,6 +382,11 @@ export function buildHall(scene: THREE.Scene, renderer: THREE.WebGLRenderer): Ha
       ballShadow.position.set(f.ball.x, 0.016, f.ball.z);
       ballShadow.scale.setScalar(0.8 + f.ball.y * 0.22);
       (ballShadow.material as THREE.MeshBasicMaterial).opacity = 1 / (1 + f.ball.y * 0.35);
+      // Heads follow the ball a little later than eyes do.
+      const k = swapped ? -1 : 1;
+      const dt = shared.uTime.value - seen;
+      seen = shared.uTime.value;
+      shared.uBall.value.lerp(gaze.set(k * f.ball.x, f.ball.y, k * f.ball.z), 1 - Math.exp(-7 * dt));
       for (const m of mirrorMats) {
         (m.uniforms.uHit!.value as THREE.Vector3).set(f.glass.p.x, f.glass.p.y, f.glass.p.z);
         m.uniforms.uAge!.value = f.glass.age;

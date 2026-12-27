@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import { box, canvasTexture } from '../court.ts';
 import { world } from '../fx.ts';
-import { bench, dice, lettering, onlyDirect, people, Place, Props, sign, turfTexture, type Seated } from './kit.ts';
+import { bench, dice, lettering, onlyDirect, people, Place, Props, sign, turfTexture } from './kit.ts';
+import type { Watcher } from '../watchers.ts';
 import type { Venue } from './venue.ts';
 
 /** Low, over the trees on the left. */
@@ -149,11 +150,11 @@ export function tch(): Venue {
   lit.box(-3.4, 1.2, -25, 0.1, 2.4, 0.1, '#f1f1ee').box(1.6, 1.2, -25, 0.1, 2.4, 0.1, '#f1f1ee').box(-0.9, 2.4, -25, 5.1, 0.1, 0.1, '#f1f1ee');
 
   // Chairs and tables on the terrace, for whoever watches with a drink.
-  const seat = (x: number, z: number, turn: number): Seated => {
+  const seat = (x: number, z: number, turn: number): Watcher => {
     const g = [box(0, 0.45, 0, 0.46, 0.05, 0.44), box(0, 0.72, -0.22, 0.46, 0.44, 0.05)];
     for (const [dx, dz] of [[-0.2, -0.2], [0.2, -0.2], [-0.2, 0.2], [0.2, 0.2]] as const) g.push(box(dx, 0.22, dz, 0.04, 0.44, 0.04));
     for (const p of g) lit.add(p.rotateY(turn).translate(x, 0, z), '#1b1c1e');
-    return { x, y: 0.14, z, turn };
+    return { x, y: 0, z, turn, seat: 0.475 };
   };
   const watching = [seat(-7.6, -5.2, 1.4), seat(-7.5, -4.3, 1.7), seat(-7.7, -1.2, 1.5), seat(-7.6, -0.3, 1.6), seat(-3.6, -12.5, 0.2), seat(-2.8, -12.6, 0), seat(1.2, -12.5, -0.1), seat(3.4, -12.6, -0.3), seat(4.2, -12.5, -0.3)];
   seat(-7.6, 3.4, 1.4);
@@ -167,7 +168,7 @@ export function tch(): Venue {
 
   lit.lit(place);
   glow.bright(place);
-  people(place, watching, ['#8c6a70', '#c9a89c', '#2c3340', '#4d5b3a', '#93432f', '#d5d3cb'], { jump: 0.24, seed: 1 });
+  people(place, watching, ['#8c6a70', '#c9a89c', '#2c3340', '#4d5b3a', '#93432f', '#d5d3cb'], { long: 0.25, seed: 1 });
   const name = sign(3.2, 1.1, (c, w, h) => {
     c.fillStyle = '#23402f';
     c.fillRect(0, 0, w, h);

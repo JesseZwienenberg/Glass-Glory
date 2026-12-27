@@ -27,6 +27,9 @@ function textures(): NonNullable<typeof shared> {
   return shared;
 }
 
+/** The picture with the skin, eyes and shoes on it. */
+export const skinPicture = (): THREE.Texture => textures().skin;
+
 const VERTEX = /* glsl */ `
   attribute vec4 stuff; attribute vec2 print; varying vec4 vStuff; varying vec2 vPrint;
 `;
