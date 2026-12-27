@@ -62,6 +62,8 @@ export function waysOf(r: Rally): Way[] {
 
 /** When I can take a ball: out of the air, after the bounce, or off my own glass. */
 export type When = 'air' | 'bounce' | 'glass';
+/** In the order in which they come by. */
+export const WHENS: readonly When[] = ['air', 'bounce', 'glass'];
 export const whenOf = (c: Contact): When => (c.kind === Kind.Overhead || c.kind === Kind.Volley ? 'air' : c.walls > 0 ? 'glass' : 'bounce');
 
 /** Metres per second down: this fast, a ball has come from high above. */
@@ -107,6 +109,10 @@ const CLEARLY = 0.15;
 /** Without the moments that nobody would stop for: a racket that just gets to it, while the same ball is a lot easier a little later. */
 export const worthWaiting = (all: readonly Chance[]): Chance[] =>
   all.filter((c, i) => c.best.comfort >= HARDLY || !all.slice(i + 1).some((x) => x.best.comfort > c.best.comfort + CLEARLY));
+
+/** Whether I am asked about a ball taken this way: what I am never offered cannot be the answer to a puzzle. */
+export const offered = (r: Rally, kind: ContactKind): boolean =>
+  worthWaiting(chancesOf(r)).some((c) => c.ways.some((w) => w.kind === kind && w.contact.t >= c.from));
 
 /** The way to take the ball for this shot: as it was chosen if that can be, and otherwise the most comfortable one. */
 export function wayFor(ways: readonly Way[], shot: Shot, now: ContactKind): Way {

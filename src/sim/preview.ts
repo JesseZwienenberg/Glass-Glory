@@ -50,7 +50,7 @@ const draws = new Float64Array(DRAWS * 4);
 const newLaunch = (): Launch => ({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, wx: 0, wy: 0, wz: 0 });
 const nominal = newLaunch();
 const varied = newLaunch();
-const spread: Spread = { speed: 0, lift: 0, aim: 0, spin: 0, dip: 0 };
+const spread: Spread = { speed: 0, lift: 0, aim: 0, spin: 0, dip: 0, most: Infinity };
 const trial = new Flight();
 const stroke = newStroke();
 const rng = new Rng();
@@ -238,7 +238,7 @@ export function bodiesAfter(r: Rally, ch: Choice): Body[] {
   const surprise = ch.shot === 'serve' ? 1 : readyFor(r, bodies)[sideOf(team, ch.tx)]!;
   bodies.forEach((b, i) => {
     if (i === h) b.delay = recoverDelay(stroke, c);
-    else if (i === partnerOf(h)) b.delay = followDelay(b, chemistry[team]);
+    else if (i === partnerOf(h)) b.delay = followDelay(b, chemistry[team], r.ctx.seats[i]!.sense);
     else b.delay = readDelay(r.ctx, i, b, h, read, surprise);
   });
   return bodies;

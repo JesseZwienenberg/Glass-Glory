@@ -90,7 +90,7 @@ function tries(p: SimPlayer, shot: Shot, at: Partial<Contact>, to: readonly [num
   const stroke = strokeOf(s.skills, { shot, risk: 'normal' });
   const l = {} as Launch;
   solveLaunch(physics, stroke, c, flightTime(c, stroke, ...to), ...to, l);
-  const spread = spreadOf(spreadFactor(stroke, c, s.strain), { speed: 0, lift: 0, aim: 0, spin: 0, dip: 0 }, stroke);
+  const spread = spreadOf(spreadFactor(stroke, c, s.strain), { speed: 0, lift: 0, aim: 0, spin: 0, dip: 0, most: Infinity }, stroke);
   const luck = new Rng(4);
   let [net, out, after, n] = [0, 0, 0, 0];
   for (let i = 0; i < 600; i++) {
@@ -135,7 +135,8 @@ describe('on court', () => {
     expect(dead.after).toBeLessThan(0.8 * plain.after);
     expect(plain.net).toBeLessThan(plain.out);
     expect(dead.net).toBeGreaterThan(plain.net + 10);
-    expect(dead.net).toBeGreaterThan(dead.out);
+    const share = ({ net, out }: { net: number; out: number }): number => net / (net + out);
+    expect(share(dead)).toBeGreaterThan(2 * share(plain));
     // Another shot does not notice.
     expect(tries(having(sign('corner')), 'bandeja', HIGH, [4, 7.6])).toEqual(tries(me, 'bandeja', HIGH, [4, 7.6]));
   });

@@ -1,5 +1,7 @@
-import { contextOf, playAs, refreshSeat, seatOf, ZONES, type PointContext } from './context.ts';
+import { contextOf, playBy, refreshSeat, seatOf, ZONES, type PointContext } from './context.ts';
 import { teamOf, type Team } from './court.ts';
+import { NOW, Rules, besides } from './craft.ts';
+import { faded, qualitiesOf } from './qualities.ts';
 import { MatchModel, pointChance } from './markov.ts';
 import { NORMAL_CONDITIONS, physicsOf, type Conditions } from './physics.ts';
 import { attributeLevel, mindOf } from './players.ts';
@@ -42,12 +44,13 @@ export interface PointPlan {
   /** How much this point swings the chance to win the match. */
   leverage: number;
   why: 'matchPoint' | 'setPoint' | 'breakPoint' | 'goldenPoint' | 'superTiebreak' | 'tiebreak' | 'swing';
-  /**
-   * The wire of the fence can hold a ball in this point, and a smash with everything in it costs what it should. Missing in
-   * saved points from before that: they still end the way they did.
-   */
-  holds: boolean;
+  /** The rules it is played by. Missing in saved points from before there were numbers for that: see `rulesOf`. */
+  rules?: Rules;
+  /** How a point says that it was played by `Rules.Fence`. */
+  holds?: boolean;
 }
+
+const rulesOf = (p: PointPlan): Rules => p.rules ?? (p.holds ? Rules.Fence : Rules.Before);
 
 /** Everything needed to pick a match up again between two points. */
 export interface MatchState {
@@ -151,7 +154,7 @@ export class Match {
       key: isKeyPoint(s, leverage, this.keyPoints),
       leverage,
       why: reasonFor(s, currentServer(s)),
-      holds: true,
+      rules: NOW,
     };
   }
 
@@ -160,7 +163,7 @@ export class Match {
     this.counted = plan.key;
     if (plan.key) this.keyPoints++;
     this.refresh(Math.min(1, plan.leverage / 0.25));
-    playAs(this.ctx, plan.holds === true);
+    playBy(this.ctx, rulesOf(plan));
     const s = this.score;
     const server = currentServer(s);
     return this.rally.start(hash(this.setup.seed, s.played, 17), server, this.serveSide(server));
@@ -183,7 +186,7 @@ export class Match {
     if (this.counted && me !== undefined && rally.hits[me] === 0) this.keyPoints--;
     const heat = 1 + 0.025 * Math.max(0, this.conditions.temperature - 22);
     for (let i = 0; i < 4; i++) {
-      const cost = 1.65 - 0.015 * ctx.seats[i]!.player.attributes.stamina;
+      const cost = 1.65 - 0.015 * besides(ctx.seats[i]!.player.attributes, 'stamina');
       this.fatigue[i] = Math.min(1, this.fatigue[i]! + rally.run[i]! * 0.00025 * cost * heat);
     }
     this.learn();
@@ -285,7 +288,7 @@ export class Match {
 /** Plays a match without anybody watching. */
 export function autoMatch(setup: MatchSetup): Match {
   const m = new Match(setup);
-  const plan: PointPlan = { number: 0, key: false, leverage: 0, why: 'swing', holds: true };
+  const plan: PointPlan = { number: 0, key: false, leverage: 0, why: 'swing', rules: NOW };
   while (!m.over) {
     plan.leverage = m.model.leverage(m.score);
     m.autoPoint(plan);
@@ -303,10 +306,8 @@ export function asKnownBy(ctx: PointContext, team: Team): PointContext {
     ...ctx,
     seats: ctx.seats.map((s, i) => {
       if (i < first || i > first + 1) return s;
-      const player = { ...s.player, attributes: ctx.beliefs[team][i]! };
-      const seat = seatOf(player, i, s.mind, s.fatigue, ctx.pressure);
-      seat.skills.before = s.skills.before;
-      return seat;
+      const player = { ...s.player, attributes: ctx.beliefs[team][i]!, qualities: faded(qualitiesOf(s.player), ctx.memory[team].known[(i - first) as 0 | 1]) };
+      return seatOf(player, i, s.mind, s.fatigue, ctx.pressure, ctx.rules);
     }),
   };
 }

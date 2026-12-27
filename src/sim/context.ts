@@ -1,6 +1,8 @@
 import { facing, teamOf } from './court.ts';
+import { CRAFT, NOW, Rules } from './craft.ts';
 import { legsOf, type Legs } from './movement.ts';
 import { NORMAL_CONDITIONS, physicsOf, type Conditions, type Physics } from './physics.ts';
+import { qualitiesOf, qualityIn } from './qualities.ts';
 import { racketOn } from './racket.ts';
 import { flairOf, signaturesOn, type Flair } from './signature.ts';
 import { SHOT_SPECS, skillsOf, strainFactor, type Skills } from './shots.ts';
@@ -31,6 +33,8 @@ export interface Seat {
   legs: Legs;
   mind: Mind;
   skills: Skills;
+  /** How good they are at being in the right place, in points above the usual. */
+  sense: number;
   /** What their signatures do, or null without any. */
   flair: Flair | null;
   /** The appetites from `mind`, by shot id. */
@@ -75,6 +79,7 @@ export const newMemory = (): Memory => ({ lobRate: 0.35, zones: new Array<number
 /** Everything that stays the same during one point. */
 export interface PointContext {
   physics: Physics;
+  rules: Rules;
   seats: Seat[];
   chemistry: [number, number];
   tactic: [Tactic, Tactic];
@@ -89,9 +94,10 @@ export interface PointContext {
   pressure: number;
 }
 
-export function seatOf(player: SimPlayer, index: number, mind: Mind, fatigue = 0, pressure = 0): Seat {
+export function seatOf(player: SimPlayer, index: number, mind: Mind, fatigue = 0, pressure = 0, rules: Rules = NOW): Seat {
+  const q = qualitiesOf(player);
   const taste = new Float64Array(SHOTS.length);
-  for (const name of SHOTS) taste[SHOT_SPECS[name].id] = mind.taste[name] ?? 0;
+  for (const name of SHOTS) taste[SHOT_SPECS[name].id] = (mind.taste[name] ?? 0) + CRAFT.taste * qualityIn(q, name);
   const claim = player.side === 'left' ? 1 : -1;
   const flair = flairOf(player);
   return {
@@ -100,27 +106,28 @@ export function seatOf(player: SimPlayer, index: number, mind: Mind, fatigue = 0
     flair,
     claim,
     mind,
-    skills: skillsOf(player.attributes, player.racket, flair, player.leftHanded),
+    skills: skillsOf(player.attributes, player.racket, flair, player.leftHanded, rules, q),
+    sense: rules >= Rules.Craft ? q.position : 0,
     taste,
     fatigue,
-    legs: legsOf(player.attributes, fatigue, flair),
-    strain: strainWith(player.attributes, fatigue, pressure, flair),
+    legs: legsOf(player.attributes, fatigue, flair, rules, q.legs),
+    strain: strainWith(player.attributes, fatigue, pressure, flair, rules),
     // A step towards the backhand side, so more balls arrive on the forehand.
     homeX: facing(teamOf(index)) * ((index % 2 === 0 ? -1 : 1) * (2.45 - 0.08 * claim) - (player.leftHanded ? -0.15 : 0.15)),
   };
 }
 
 /** Tired legs and nerves, for somebody who may have their own way with them. */
-const strainWith = (a: Attributes, fatigue: number, pressure: number, flair: Flair | null): number =>
+const strainWith = (a: Attributes, fatigue: number, pressure: number, flair: Flair | null, rules: Rules): number =>
   flair
-    ? strainFactor(a, { fatigue: fatigue * flair.legs.tired, pressure }) * (flair.quiet + (flair.big - flair.quiet) * pressure)
-    : strainFactor(a, { fatigue, pressure });
+    ? strainFactor(a, { fatigue: fatigue * flair.legs.tired, pressure }, rules) * (flair.quiet + (flair.big - flair.quiet) * pressure)
+    : strainFactor(a, { fatigue, pressure }, rules);
 
 /** Updates what changes from point to point. */
 export function refreshSeat(s: Seat, fatigue: number, pressure: number): void {
   s.fatigue = fatigue;
-  s.legs = legsOf(s.player.attributes, fatigue, s.flair);
-  s.strain = strainWith(s.player.attributes, fatigue, pressure, s.flair);
+  s.legs = legsOf(s.player.attributes, fatigue, s.flair, s.skills.rules, qualitiesOf(s.player).legs);
+  s.strain = strainWith(s.player.attributes, fatigue, pressure, s.flair, s.skills.rules);
 }
 
 /** A lower rating is a better player. */
@@ -136,10 +143,18 @@ const tonight = (p: SimPlayer, c: Conditions): SimPlayer =>
     ? { ...p, ...(p.racket ? { racket: racketOn(p.racket, c) } : {}), ...(p.signatures ? { signatures: signaturesOn(p.signatures, c) } : {}) }
     : p;
 
-/** Whether a point is played as they are now, or as they were before the fence could hold a ball: see `PointPlan.holds`. */
-export function playAs(ctx: PointContext, now: boolean): void {
-  ctx.physics.holds = now;
-  for (const s of ctx.seats) s.skills.before = !now;
+/** Points are played by the rules of today, and saved ones by the rules they were played by: see `PointPlan.rules`. */
+export function playBy(ctx: PointContext, rules: Rules): void {
+  ctx.rules = rules;
+  ctx.physics.holds = rules >= Rules.Fence;
+  for (const s of ctx.seats) {
+    if (s.skills.rules === rules) continue;
+    const { player } = s;
+    const q = qualitiesOf(player);
+    s.skills = skillsOf(player.attributes, player.racket, s.flair, player.leftHanded, rules, q);
+    s.sense = rules >= Rules.Craft ? q.position : 0;
+    refreshSeat(s, s.fatigue, ctx.pressure);
+  }
 }
 
 export function contextOf(
@@ -151,6 +166,7 @@ export function contextOf(
   const attributes = players.map((p) => p.attributes);
   return {
     physics: physicsOf(conditions),
+    rules: NOW,
     seats: players.map((p, i) => seatOf(p, i, mindOf(p))),
     chemistry: [bondOf(pairs[0]), bondOf(pairs[1])],
     tactic: [pairs[0].tactic, pairs[1].tactic],

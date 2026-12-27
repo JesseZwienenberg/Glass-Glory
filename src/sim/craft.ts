@@ -1,0 +1,87 @@
+/**
+ * What a level does to arms, legs and eyes. An attribute says how good somebody is at one thing; this says
+ * how far the whole player has come, because nobody learns to smash a ball back over the net while everything
+ * else is still level 8. It is what makes a 7 look like a 7: the same shots, with less behind them.
+ */
+import { ATTRIBUTES, type Attributes, type Shot } from './types.ts';
+
+/** How points are played. Saved points say which rules they were played by, and have to end the way they did. */
+export const Rules = {
+  /** Until the wire of the fence could hold a ball. */
+  Before: 0,
+  /** The wire can hold a ball, and a smash with everything in it costs what it should. */
+  Fence: 1,
+  /** What somebody can do with a ball grows with their level. */
+  Craft: 2,
+} as const;
+export type Rules = (typeof Rules)[keyof typeof Rules];
+export const NOW: Rules = Rules.Craft;
+
+/** The average attribute of a level 8 and of the very best, a level 0. */
+const NOVICE = 41;
+const MASTER = 72.6;
+
+export const CRAFT = {
+  /** Share of the pace of a master that somebody of level 8 lacks. */
+  muscle: {
+    serve: 0.12, return: 0.15, ground: 0.15, chiquita: 0.05, lob: 0, bajada: 0.4, boast: 0, volley: 0.12, block: 0.08,
+    bandeja: 0.22, vibora: 0.4, smash: 0.58, kick: 0.58, drop: 0, rulo: 0.2,
+  } as Record<Shot, number>,
+  /** Extra spread at level 8 for a shot that takes years to learn. It goes away quickly at first and slowly at the end. */
+  tricky: {
+    serve: 0, return: 0, ground: 0, chiquita: 0.15, lob: 0.1, bajada: 0.4, boast: 0.3, volley: 0, block: 0,
+    bandeja: 0.25, vibora: 0.9, smash: 0.35, kick: 1, drop: 0.5, rulo: 0.8,
+  } as Record<Shot, number>,
+  /** Share of the spin that a master puts on the ball, and what somebody of level 8 lacks of that. */
+  spin: { most: 1.1, lacks: 0.95 },
+  /** Share of `SLOPES` in shots.ts that counts for the level itself. For what somebody is better or worse at than their level all of it does. */
+  steady: 0.5,
+  /** Shots that hardly get better by the attribute they lean on: this much wider at level 8, and as much narrower at level 0. */
+  hands: { volley: 0.1, block: 0.1 } as Partial<Record<Shot, number>>,
+  /**
+   * How precise everybody is, as powers of e. `plain` is for all alike: a miss should come from a hard ball or a hard swing,
+   * not from a plain one. `fine` is for the very best, and somebody halfway gets a quarter of it.
+   */
+  precise: { plain: 0.3, fine: 0.1 },
+  /** How quickly the price of risk goes down per point. */
+  nerve: { slope: 0.09, one: 50, most: 2.4, least: 0.12 },
+  /** Share of the way from the usual swing to full power, and of what a level 0 gains there, that somebody of level 8 lacks. */
+  stretch: 0.6,
+  /** How much of a strong point counts on top of the level in the arm of a master. At level 8 nothing does. */
+  own: 0.3,
+  ownNerve: 0.5,
+  /** Seconds more to read a ball at level 8, and the share of speed and acceleration that is missing. */
+  legs: { read: 0, speed: 0, start: 0 },
+  /** What one point of a quality does: to the spread, and to what a ball costs. */
+  quality: { shot: 0.013, forehand: 0.01, backhand: 0.02, beforeGlass: 0.013, offGlass: 0.016, blocking: 0.045 },
+  /** What the AI likes a shot more for every point that it is better at it: people play what they are known for. */
+  taste: 0.0008,
+  /** Metres per second for every point that somebody is quicker than the rest of their game, from training and by nature. */
+  quick: { speed: 0.03, legs: 0.028, start: 0.045 },
+  /** For every point of positional sense: less chance to get stuck halfway, metres off the right spot, and seconds before they follow their partner. */
+  sense: { lost: 0.004, off: 0.02, late: 0.004 },
+  /** How much more a ball costs at level 8: one that hurries them, one that comes hard, and one off the glass. */
+  ball: { rush: 1.8, fast: 3, glass: 1.1 },
+};
+
+export const averageOf = (a: Attributes): number => {
+  let sum = 0;
+  for (const k of ATTRIBUTES) sum += a[k];
+  return sum / ATTRIBUTES.length;
+};
+
+/**
+ * Lungs and nerves are about who you are and not about how far you have come: a beginner is as fit for a match among
+ * beginners as a master is among masters. So they count compared with the rest of somebody's game.
+ */
+export const besides = (a: Attributes, k: 'stamina' | 'composure'): number => a[k] - averageOf(a) + USUAL;
+const USUAL = 55;
+
+/** How green somebody is: 1 at level 8, 0 at level 0, and a little below that for the very best. */
+const greenAt = (points: number): number => Math.max(-0.15, Math.min(1.15, (MASTER - points) / (MASTER - NOVICE)));
+export const greenOf = (a: Attributes): number => greenAt(averageOf(a));
+/** The same for one skill: mostly the level, with a share of what they are good at. */
+export function greenIn(a: Attributes, skill: number): number {
+  const mean = averageOf(a);
+  return greenAt(mean + CRAFT.own * (1 - Math.max(0, greenAt(mean))) * (skill - mean));
+}

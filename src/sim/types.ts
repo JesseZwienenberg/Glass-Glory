@@ -1,3 +1,5 @@
+import type { Quality } from './qualities.ts';
+
 /** The twelve attributes, 0 to 100. */
 export const ATTRIBUTES = [
   'speed',
@@ -150,6 +152,8 @@ export interface SimPlayer {
   leftHanded: boolean;
   /** Extra spread on the backhand: 0.05 is no problem at all, 0.5 is an open secret. */
   backhandGap: number;
+  /** What they are better and worse at than their attributes say, see `qualities.ts`. When it is missing it follows from who they are. */
+  qualities?: Partial<Record<Quality, number>>;
   /** An ordinary club racket when it is missing. */
   racket?: Racket;
   signatures?: readonly Signature[];

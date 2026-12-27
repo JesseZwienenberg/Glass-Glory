@@ -1,3 +1,4 @@
+import { CRAFT, NOW, Rules, averageOf, greenOf } from './craft.ts';
 import type { Flair } from './signature.ts';
 import type { Attributes } from './types.ts';
 
@@ -20,7 +21,8 @@ export interface Legs {
   retreat: number;
 }
 
-export function legsOf(a: Attributes, fatigue = 0, flair: Flair | null = null): Legs {
+/** `by` is the quality of their legs, see `qualities.ts`. */
+export function legsOf(a: Attributes, fatigue = 0, flair: Flair | null = null, rules: Rules = NOW, by = 0): Legs {
   const own = flair?.legs;
   const tired = own ? fatigue * own.tired : fatigue;
   const legs = {
@@ -30,6 +32,16 @@ export function legsOf(a: Attributes, fatigue = 0, flair: Flair | null = null): 
     stretch: STRETCH,
     retreat: RETREAT,
   };
+  if (rules >= Rules.Craft) {
+    const green = greenOf(a);
+    const raw = Math.max(0, green);
+    legs.reaction += CRAFT.legs.read * raw * Math.sqrt(raw);
+    const quick = a.speed - averageOf(a);
+    const { speed, legs: own, start } = CRAFT.quick;
+    const fresh = 1 - 0.16 * tired;
+    legs.topSpeed = (legs.topSpeed + ((speed - 0.0198) * quick + own * by) * fresh) * (1 - CRAFT.legs.speed * green);
+    legs.acceleration = (legs.acceleration + ((start - 0.028) * quick + (own * start * by) / speed) * fresh) * (1 - CRAFT.legs.start * green);
+  }
   if (own) {
     legs.reaction *= own.reaction;
     legs.topSpeed *= own.speed;
