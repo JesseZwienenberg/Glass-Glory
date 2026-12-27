@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { finishOf } from '../src/match/film.ts';
+import { finishOf, type Film } from '../src/match/film.ts';
 import { Session, newSave, type QuickPoint } from '../src/match/session.ts';
 import { montageOf } from '../src/match/story.ts';
 import { Restraint } from '../src/match/tricks.ts';
@@ -47,10 +47,19 @@ describe('what is worth watching between the points I play', () => {
     for (const p of all.flat()) {
       const { strokes } = p.film;
       if (!MISTAKES.includes(finishOf(p.film)) || worthOf(p.film, false).value < WATCH) continue;
-      // Then a lot has happened before it.
+      // Then a lot has happened before it, and not only in the part that nobody sees.
       expect(strokes.length).toBeGreaterThan(8);
-      expect(strokes.some((_, i) => isSave(p.film, i))).toBe(true);
+      expect(strokes.filter((_, i) => i > strokes.length - 8 && isSave(p.film, i)).length).toBeGreaterThan(1);
     }
+  });
+
+  test('what is special depends on who plays', () => {
+    const list = evening.filter((m) => m.rating === 8.5).flatMap((m) => m.list).flat();
+    const worth = (film: Film, green: number): number => worthOf({ ...film, green: [green, green, green, green] }, false).value;
+    // The same point is worth at least as much when beginners play it, and some are only worth it then.
+    for (const { film } of list) expect(worth(film, 1)).toBeGreaterThanOrEqual(worth(film, 0));
+    expect(list.some(({ film }) => worth(film, 1) >= WATCH && worth(film, 0) < WATCH)).toBe(true);
+    expect(evening[1]!.list[0]![0]!.film.green[0]).toBeGreaterThan(evening[0]!.list[0]![0]!.film.green[0]!);
   });
 
   test('at every level there is something to see, and sometimes nothing', () => {
@@ -90,8 +99,9 @@ test('a trick between the points only counts when it is going to be seen, and th
   expect(rest.none).toBe(false);
   const some = all.flat().find((p) => !p.film.strokes.some((s) => s.trick) && p.film.strokes.length > 2)!.film;
   const plain = worthOf(some, true).value;
-  some.strokes[1]!.trick = 'under';
+  const near = some.strokes.at(-2)!;
+  near.trick = 'under';
   expect(worthOf(some, false).value).toBe(plain);
   expect(worthOf(some, true).value).toBeGreaterThan(plain);
-  some.strokes[1]!.trick = null;
+  near.trick = null;
 });
