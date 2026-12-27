@@ -6,7 +6,8 @@ import { COURTS, courtOf } from '../data/courts.ts';
 import { change, settings } from '../app/settings.ts';
 import { RIVALS } from '../data/cast.ts';
 import { letGo, odds } from '../app/odds.ts';
-import { askOdds, goHome, newMatch, pick, rivalsOf, showRivals } from '../app/state.ts';
+import { FRIENDLY_LEVELS } from '../match/friendly.ts';
+import { askOdds, friendlyLevel, goHome, newMatch, pick, rivalsOf, showRivals } from '../app/state.ts';
 import { Back, Next } from './icons.tsx';
 import { NextOutfit } from './Outfits.tsx';
 
@@ -37,18 +38,22 @@ export function Row({ label, value, children, back, next }: RowProps) {
   );
 }
 
-/** Before the match: against whom, as what kind of player, and with which plan. */
+/** Before the match: against whom, at which level, as what kind of player, and with which plan. */
 export function Sheet() {
   const p = pick.value;
   const r = rivalsOf(p.rivals);
+  const level = FRIENDLY_LEVELS.find((l) => l.level === friendlyLevel()) ?? FRIENDLY_LEVELS[1]!;
   const chance = odds.value;
   const court = courtOf(settings.value.court);
-  useEffect(askOdds, [p.rivals, p.style]);
+  useEffect(askOdds, [p.rivals, p.style, level]);
   useEffect(() => letGo, []);
   const rival = (by: number): void => {
     const next = step(RIVALS, r, by);
     pick.value = { ...p, rivals: next.id };
     showRivals();
+  };
+  const grade = (by: number): void => {
+    pick.value = { ...p, level: step(FRIENDLY_LEVELS, level, by).level };
   };
   return (
     <div class="sheet">
@@ -60,6 +65,7 @@ export function Sheet() {
         <Row label="Against" value={r.title} back={() => rival(-1)} next={() => rival(1)}>
           {r.line}<em>{chance && `${chance.label}, ${chance.low} to ${chance.high}% to win`}</em>
         </Row>
+        <Row label="Everybody plays at" value={`Level ${level.level}`} back={() => grade(-1)} next={() => grade(1)}>{level.line}</Row>
         <Row label="You play as" value={STYLE_TEXT[p.style].name} back={() => { pick.value = { ...p, style: step(MY_STYLES, p.style, -1) }; }} next={() => { pick.value = { ...p, style: step(MY_STYLES, p.style, 1) }; }}>
           {STYLE_TEXT[p.style].line}
         </Row>
