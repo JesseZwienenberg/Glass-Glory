@@ -186,6 +186,7 @@
 :is(.career, .slip) input:focus { outline: 0; border-color: var(--target); }
 input::placeholder { color: var(--soft); opacity: 1; }
 .parts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; }
+.maker .parts button:last-child:nth-child(3n + 1) { grid-column: 1 / -1; }
 .parts button { min-height: 58px; padding: 4px 6px; line-height: 1.05; text-align: center; }
 .parts small { display: block; color: var(--soft); }
 .parts strong { font-size: 19px; }

@@ -1,0 +1,16 @@
+The bodies, clothes, hair and skin of the players come from MakeHuman (http://www.makehumancommunity.org), as packed for the web in the npm
+package ara3d-data 1.4.0.
+Licence: Creative Commons 0 (public domain), https://creativecommons.org/publicdomain/zero/1.0/
+Released under it in September 2020 by Data Collection AB, Joel Palmius and Jonas Hauquier. The hair is from the asset pack hair01 of the MakeHuman
+community, among others by culturalibre and RehmanPolanski, also CC0.
+Used: the base body with its body shapes, the skins of a young man and woman, shoes05, male_casualsuit06 and five hairstyles. Not the animations.
+Changed: the suit became a wide shirt, shorts and tight shorts; the skirt is our own; fewer triangles; beard and scalp hair in the see-through part
+of the skin; everything without its own colour, so that the game can give it one; hands closed around a racket.
+
+Make the four files again, with Python 3, numpy, Pillow and meshoptimizer:
+  mkdir /tmp/bodies && cd /tmp/bodies && npm pack ara3d-data@1.4.0 && tar xf ara3d-data-1.4.0.tgz
+  python3 tools/bodies/bake.py /tmp/bodies/package/assets
+bodies.bin  a man and a woman with everything they can wear, their bones, and what makes somebody taller, heavier, older and so on
+skin.webp   the skin of both, eyes, shoes. See-through: more than 75% is hair on the head, less is beard
+folds.webp  the folds in the clothes
+hair.webp   the hair in shades of grey
