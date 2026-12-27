@@ -43,6 +43,10 @@ export interface Layers {
   low?: { x: number; wide: number; often: number } | null;
   /** Where the side fence may hold it, so that it drops: how many of the three arrows light up. */
   drops?: { x: number; y: number; z: number; often: 1 | 2 | 3 } | null;
+  /** Before a shot is picked: where I want it to go, or null as long as I have not said so. Without this nobody can. */
+  wish?: { x: number; y: number } | null;
+  /** I have put the target there myself. */
+  mine?: boolean;
   /** A second choice to compare with: its path, and where I went afterwards. */
   other?: { path: Path; landed: number; spot: { x: number; y: number } } | null;
 }

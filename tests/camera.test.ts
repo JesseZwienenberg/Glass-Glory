@@ -1,7 +1,7 @@
 /** The right stick: the camera swings around me. */
 import * as THREE from 'three';
 import { describe, expect, test } from 'vitest';
-import { Chaser, acrossOf, eyesAt, headAt, lookRound, rigFor, swing, swingTo, type Shot } from '../src/view/camera.ts';
+import { Chaser, acrossOf, eyesAt, headAt, inSight, lookAside, lookRound, rigFor, swing, swingTo, type Shot } from '../src/view/camera.ts';
 
 const rig = rigFor(412, 840, 90, 240);
 const me = { x: 1.5, z: 6 };
@@ -132,4 +132,17 @@ describe('the horizon', () => {
   test('from above the far end is at the top', () => {
     expect(tilt([0, 20, -0.01], [0, 0, 0])).toBeLessThan(1e-6);
   });
+});
+
+test('a low camera knows what is in its picture, and turns no further than to get it there', () => {
+  for (const at of [eyesAt, headAt]) {
+    for (const x of [-4.7, -2, 0, 2, 4.7]) {
+      const s = at(rig, me.x, me.z, true, 0);
+      const spot = { x, z: -3 };
+      const p = seen(s, x, 0, -3);
+      expect(inSight(rig, s, spot)).toBe(Math.abs(p.x) < 0.95);
+      lookAside(rig, s, spot, 40);
+      expect(inSight(rig, s, spot)).toBe(true);
+    }
+  }
 });

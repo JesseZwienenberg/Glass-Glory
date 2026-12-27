@@ -72,7 +72,7 @@ export const HELP: Record<Topic, Help> = {
       { part: 'court', needs: 'under', name: 'Yellow circle on your side', sign: 'stand', text: 'Stand there to hit their lob over your head. The ball is there when the outer ring meets the inner one.' },
       { part: 'court', needs: 'open', name: 'They expect it', text: 'Opponents remember where you aim. The side you use least surprises them.' },
       { part: 'court', name: 'Wind', text: 'The arrow under the score shows where it blows to, seen from where you stand. Ring and paths already count with it. It turns when you change ends.' },
-      { part: 'buttons', only: 'sticks', name: 'The list', text: 'What you can play from here. Pick one, then drag the target and set power and spin. The bar with its name takes you back.' },
+      { part: 'buttons', only: 'sticks', name: 'The list', text: 'What you can play from here. Pick one, then drag the target and set power and spin. You can also tap your target first. The bar with its name takes you back.' },
       { part: 'buttons', only: 'sticks', name: 'Safe', text: 'With this one they don\'t get an easy ball. It is seldom the best one.' },
       { part: 'buttons', only: 'touch', name: 'Struck through', text: 'Not with this ball. The reason stands below it.' },
       { part: 'buttons', needs: 'later', name: 'Let it bounce', text: 'You let the ball go by and hit it after the bounce or the glass. It gives you more time, and them as well. Or you leave it to your partner.' },

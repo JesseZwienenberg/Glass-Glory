@@ -194,6 +194,8 @@ One line each: what was chosen, and why.
 - **The percentage comes from 512 evenly spread tries instead of 256 random ones**: it was up to 5 in 100 off, always the same way for the same shot, and now less than 2.
 - **A drag on the court aims, wherever it starts, and only one along the bottom of the picture turns the camera** (Jesse, 27 December). First any swipe turned it unless it began close to the target, and then a finger that was put on the spot to aim at turned the camera instead.
 - **A finger on their half brings the target to that spot, close to the target or on my own half it takes the target along from where it is**: the first is what a tap does as well, the second keeps the thumb off the circle.
+- **While the list is open you can already aim**: a ring shows the spot, and the shot that is picked next starts there. Some people first know where, and then how, and a finger that does nothing feels broken.
+- **In the two low views the camera stays where it is after I have aimed**, as long as the target is in the picture: it used to turn towards every new target, and that is also a camera that turns because I aim.
 - **A small sign at the bottom shows where to turn the camera and how far it is turned**: without it nobody finds the strip. It is only there while time stands still, and for somebody new only from the lesson that tells about it.
 - **In the first 0.35 seconds after time has stopped a finger on the court does nothing**: it was still busy with the rally, and the buttons already worked like that.
 - **The camera turns by 24 degrees at most, and the whole court stays in the picture**: enough for depth, and nobody gets lost.

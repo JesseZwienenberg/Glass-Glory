@@ -17,7 +17,7 @@ export interface Spot { x: number; y: number }
 export type Does = 'move' | 'bring' | 'turn' | 'nothing';
 
 /**
- * @param off pixels from the finger to the edge of the target, or null without one
+ * @param off pixels from the finger to the edge of the target: infinity when there is none yet, and null when there is nothing to aim
  * @param at where it points at, see `pointed`
  * @param y pixels from the top, on a screen of this height with so many pixels of interface at the bottom
  */
@@ -27,7 +27,7 @@ export function doesFinger(off: number | null, at: Spot | null, y: number, heigh
   if (off !== null && off <= (low ? CLOSE : HOLD)) return 'move';
   if (low) return 'turn';
   if (off === null) return 'nothing';
-  return overNet(at) ? 'bring' : 'move';
+  return overNet(at) ? 'bring' : off < Infinity ? 'move' : 'nothing';
 }
 
 /** Whether a ball could be aimed there. */

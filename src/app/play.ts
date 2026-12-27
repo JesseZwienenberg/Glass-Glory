@@ -220,6 +220,7 @@ export class Play {
     director.on.over = () => this.ending();
     director.on.end = () => this.goOn();
     director.on.drag = (x, y, done) => this.drag(x, y, done);
+    director.on.undrag = () => this.undrag();
     // A puzzle starts from where I stand.
     director.on.steer = quiz ? undefined : (how) => {
       // The second half of a double tap on "Play" is not a place to run to.
@@ -244,7 +245,7 @@ export class Play {
   stop(): void {
     this.stopped = true;
     this.clearTimers();
-    this.director.on = { ...this.director.on, freeze: undefined, over: undefined, end: undefined, drag: undefined, steer: undefined };
+    this.director.on = { ...this.director.on, freeze: undefined, over: undefined, end: undefined, drag: undefined, undrag: undefined, steer: undefined };
     this.director.target = null;
     this.director.marks = null;
     this.director.layers(null);
@@ -662,8 +663,9 @@ export class Play {
     const [wire, drops] = [wireSpot(p.flight), dropsOf(p)];
     this.director.layers(!d.picked ? {
       ...BLANK, incoming, come: [freeze, contact], beyond: this.seesGlass() ? (incoming?.dead ?? null) : null, contact: start,
+      wish: this.movedTarget ? { x: choice.tx, y: choice.ty } : null, mine: this.movedTarget,
     } : {
-      ellipse: p.ellipse,
+      ellipse: p.ellipse, mine: this.movedTarget,
       box: serve ? { x0: Math.min(0, side * 5), x1: Math.max(0, side * 5), y0: 0, y1: SERVICE_LINE * dir } : { x0: -5, x1: 5, y0: 0, y1: 10 },
       fence: serve ? fenceEdge(r, choice) : null,
       focus: 'aim', ours: null, foes: serve || !light ? null : theirLight.field, from: AWAY, me: AWAY, goal: AWAY,
@@ -784,11 +786,20 @@ export class Play {
   private drag(x: number, y: number, done: boolean): void {
     if (this.phase.value !== 'shot') return;
     this.movedTarget = true;
-    const { shot } = this.decision.peek()!.choice;
-    if (done) this.tried(shot === 'serve' ? 'serve' : 'aim');
-    const [tx, ty] = clampTarget(this.session.rally!, shot, x, y);
+    const { picked, choice: { shot } } = this.decision.peek()!;
+    if (done && picked) this.tried(shot === 'serve' ? 'serve' : 'aim');
+    // In the list no shot has been picked yet, so there the target may be wherever any of them goes.
+    const [tx, ty] = clampTarget(this.session.rally!, picked ? shot : 'ground', x, y);
     this.update({ tx, ty });
     if (done) buzz(6);
+  }
+
+  /** The target that had just been put down in the list goes away again. */
+  private undrag(): void {
+    const d = this.decision.peek();
+    if (this.phase.value !== 'shot' || !d || d.picked || !this.ready) return;
+    this.movedTarget = false;
+    this.update({ tx: this.ready.tx, ty: this.ready.ty });
   }
 
   /** Go on with what is chosen. */
