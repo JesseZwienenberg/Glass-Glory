@@ -3,14 +3,13 @@ import * as THREE from 'three';
 import { Kind } from '../sim/contact.ts';
 import { teamOf } from '../sim/court.ts';
 import { ballOn, place, strokeAt, type Film } from '../match/film.ts';
-import { buildFigure, type Figure, type Look, type Proportions } from './figure.ts';
+import { buildFigure, type Figure, type Look } from './figure.ts';
 import type { Entry } from './hall.ts';
 import { walkAfter, type Step, type Walk } from './between.ts';
 import { fiveOf, meet, walked } from './five.ts';
-import { Puppet, poseFigure, stanceFor, swingOf, type Cue, type Swing } from './motion.ts';
+import { Puppet, stanceFor, swingOf, type Cue, type Swing } from './motion.ts';
+import { poseFigure } from './pose.ts';
 import { clamp, mix, smooth, toScene, type P2, type P3 } from './space.ts';
-
-const PROPORTIONS: Proportions = { leg: 1.02, torso: 1, head: 1.14, limb: 1.1, shoulder: 1.05, hand: 1.15, foot: 1.12, racket: 1.22, sides: 8, faceted: true };
 
 interface Actor {
   figure: Figure;
@@ -43,7 +42,7 @@ export class Troupe {
     for (const a of this.actors) a.entry.leave();
     this.actors.length = 0;
     looks.forEach((look, seat) => {
-      const figure = buildFigure(look, PROPORTIONS, left[seat]);
+      const figure = buildFigure(look, left[seat]);
       this.actors.push({
         figure,
         puppet: new Puppet(seat, left[seat] ?? false),
@@ -57,8 +56,7 @@ export class Troupe {
 
   /** Height just above a player's head. */
   top(seat: number): number {
-    const { dims } = this.actors[seat]!.figure;
-    return dims.neckY + dims.headR * 2.7;
+    return this.actors[seat]!.figure.dims.crownY + 0.06;
   }
 
   at(seat: number): THREE.Vector3 {
@@ -196,7 +194,7 @@ export class Troupe {
   private partners(seat: number, { x, z }: P2): { hands: P3; mate: P3 } {
     const { figure: { dims }, cue } = this.actors[seat ^ 1]!;
     const mine = this.actors[seat]!.figure.dims;
-    return { hands: { x, y: (mine.shoulderY + dims.shoulderY) / 2 + 0.22, z }, mate: { x: cue.x, y: dims.neckY + dims.headR, z: cue.z } };
+    return { hands: { x, y: (mine.shoulderY + dims.shoulderY) / 2 + 0.22, z }, mate: { x: cue.x, y: dims.eyeY, z: cue.z } };
   }
 
   /** One pair at the net, facing the camera; the other pair is out of the picture. A pair that is glad about it gives a high five now and then. */
@@ -241,9 +239,14 @@ export class Troupe {
   }
 }
 
+/** How many seconds before a stroke a body knows about it. */
+const AHEAD = 1.4;
+
 interface Near extends Swing {
   hitter: number;
   serve: boolean;
+  /** A second serve in the same film. */
+  again?: boolean;
 }
 
 /** Who serves in the first point of a film. */
@@ -334,7 +337,8 @@ function standing(film: Film, seat: number, left: boolean, swings: readonly Near
   const p = toScene(spot.x, spot.y);
   for (const s of swings) {
     const u = t - s.t;
-    const w = s.serve && u < 0 ? 1 : u < 0 ? smooth((u + 0.6) / 0.52) : 1 - smooth(u / 0.7);
+    // For a serve they are already in their place; for a second one they step back into it.
+    const w = s.serve && u < 0 ? (s.again ? smooth((u + AHEAD) / 0.7) : 1) : u < 0 ? smooth((u + 0.6) / 0.52) : 1 - smooth(u / 0.7);
     if (w <= 0) continue;
     const to = stanceFor(seat, left, s);
     place(film, seat, s.t, spot);
@@ -351,13 +355,13 @@ function standing(film: Film, seat: number, left: boolean, swings: readonly Near
 function strokesNear(film: Film, t: number): Near[] {
   const out: Near[] = [];
   const i = strokeAt(film, t);
-  for (let k = Math.max(0, i - 2); k < film.strokes.length && film.strokes[k]!.at < t + 1.4; k++) {
+  for (let k = Math.max(0, i - 2); k < film.strokes.length && film.strokes[k]!.at < t + AHEAD; k++) {
     const s = film.strokes[k]!;
     if (t - s.at > 1.2) continue;
     const c = s.contact;
     const down = s.path.marks[0];
     out.push({
-      hitter: s.hitter, t: s.at, kind: swingOf(s.shot, c, s.trick), at: toScene(c.x, c.y, c.z), serve: s.shot === 'serve',
+      hitter: s.hitter, t: s.at, kind: swingOf(s.shot, c, s.trick), at: toScene(c.x, c.y, c.z), serve: s.shot === 'serve', again: k > 0,
       trick: s.trick, goes: down && down.x < c.x ? -1 : 1,
     });
   }

@@ -4,10 +4,10 @@ import { Reflector } from 'three/addons/objects/Reflector.js';
 import { glassRects, lines, meshRects, netPosts, netSheet, netTape, onWall, panes, steel, wireTexture, type Wall } from './court.ts';
 import type { CourtId } from '../data/courts.ts';
 import { figureMesh, type Figure } from './figure.ts';
-import { printTexture } from './print.ts';
 import { CALM_GLSL, flatten, glowTexture, shadowMaterial, shared, world } from './fx.ts';
 import type { Grade } from './post.ts';
 import { buildWeather, type Evening, type Weather } from './weather.ts';
+import { wardrobe } from './skin.ts';
 import { smooth, type P3 } from './space.ts';
 import { VENUES } from './venues/index.ts';
 import type { Venue } from './venues/venue.ts';
@@ -44,6 +44,8 @@ export interface Hall {
   quality(level: number): void;
 }
 
+/** What only the mirrors see. */
+const MIRRORED = 2;
 /** The most shadows that a player has, one for every lamp. */
 const SHADOWS = 4;
 
@@ -161,11 +163,12 @@ export function buildHall(scene: THREE.Scene, renderer: THREE.WebGLRenderer): Ha
   for (const wall of ['far', 'left', 'right'] as Wall[]) {
     const g = panes(glassRects(wall), 0.012);
     const m = onWall(new Reflector(g, { color: '#a9cbff', textureWidth: 384, textureHeight: 768, multisample: 0, shader: glassShader }), wall);
-    // Mirrors show the court and the players only: no crowd, and no mirrors in mirrors.
+    // Mirrors show the court and the players only: no crowd, no mirrors in mirrors, and bodies with few triangles.
     const reflected = m.getReflectionCamera.bind(m);
     m.getReflectionCamera = (c) => {
       const r = reflected(c);
       r.layers.set(0);
+      r.layers.enable(MIRRORED);
       return r;
     };
     const mat = m.material as THREE.ShaderMaterial;
@@ -216,9 +219,8 @@ export function buildHall(scene: THREE.Scene, renderer: THREE.WebGLRenderer): Ha
   scene.add(new THREE.Mesh(netPosts(), steelMat));
 
   const weather = buildWeather(scene);
-  // Players: matte clothes, faceted, with a soft shadow for every lamp.
-  const cloth = { roughness: 0.72, metalness: 0, envMapIntensity: 0.9 };
-  const skinMat = world(new THREE.MeshStandardMaterial({ vertexColors: true, ...cloth }), { still: true });
+  // Players have a soft shadow for every lamp. In a mirror nobody sees more than their colours.
+  const plainMat = world(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, side: THREE.DoubleSide, envMapIntensity: 0.9 }), { still: true });
   const shadows = Array.from({ length: SHADOWS }, (_, i) => ({ m: new THREE.Matrix4(), mat: shadowMaterial('#000000', 0, i + 1) }));
   const cast = new Set<{ mesh: THREE.Mesh; m: THREE.Matrix4 }>();
   const blob = glowTexture([[0, 'rgba(0,4,24,.75)'], [0.5, 'rgba(0,4,24,.32)'], [1, 'rgba(0,4,24,0)']]);
@@ -327,13 +329,15 @@ export function buildHall(scene: THREE.Scene, renderer: THREE.WebGLRenderer): Ha
     },
     weather,
     player(f) {
-      const parts: THREE.Mesh[] = [figureMesh(f, skinMat)];
-      // The print lies exactly on the shirt.
-      const print = f.printed && world(new THREE.MeshStandardMaterial({ map: printTexture(f.look), ...cloth, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }), { still: true });
-      if (print) parts.push(figureMesh(f, print, f.printed!));
+      const clothes = wardrobe(f.look);
+      const body = figureMesh(f, [clothes.body, clothes.hair]);
+      body.layers.set(1);
+      const image = figureMesh(f, plainMat, f.few);
+      image.layers.set(MIRRORED);
+      const parts: THREE.Mesh[] = [body, image];
       const mine: { mesh: THREE.Mesh; m: THREE.Matrix4 }[] = [];
       for (const s of shadows) {
-        const mesh = figureMesh(f, s.mat);
+        const mesh = figureMesh(f, s.mat, f.few);
         mesh.matrixAutoUpdate = false;
         mesh.matrix.copy(s.m);
         const one = { mesh, m: s.m };
@@ -358,9 +362,8 @@ export function buildHall(scene: THREE.Scene, renderer: THREE.WebGLRenderer): Ha
         mesh.geometry.dispose();
         mesh.material.dispose();
         f.geometry.dispose();
-        f.printed?.dispose();
-        print?.map!.dispose();
-        print?.dispose();
+        f.few.dispose();
+        clothes.dispose();
         f.skeleton.dispose();
       };
       return { group, leave };
