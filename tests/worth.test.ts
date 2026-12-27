@@ -81,13 +81,28 @@ describe('what is worth watching between the points I play', () => {
   });
 
   test('the lines that go with it don\'t repeat themselves', () => {
+    for (const { list } of evening) {
+      const told: string[] = [];
+      const lines = list.flatMap((quick) => {
+        const m = montageOf(quick, names, told);
+        told.push(...m.about);
+        return m.show < 0 ? [] : [m.look];
+      });
+      expect(new Set(lines).size).toBeGreaterThan(lines.length * 0.6);
+      for (const [i, l] of lines.entries()) expect(l).not.toBe(lines[i - 1]);
+    }
+  });
+
+  test('and never name anybody, because that would be the winner more often than not', () => {
     const told: string[] = [];
     const lines = all.flatMap((quick) => {
-      const m = montageOf(quick, names, told);
-      told.push(m.about);
-      return m.show < 0 ? [] : [m.line];
+      const m = montageOf(quick, names, told, true);
+      told.push(...m.about);
+      return m.show < 0 ? [] : [m.look];
     });
-    expect(new Set(lines).size).toBeGreaterThan(lines.length / 3);
+    expect(lines.length).toBeGreaterThan(10);
+    const people = new RegExp(`\\b(${names.names.join('|')}|you|your|yourself|us|they win)\\b`, 'i');
+    for (const l of lines) expect(l).not.toMatch(people);
   });
 });
 

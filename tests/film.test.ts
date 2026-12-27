@@ -76,7 +76,8 @@ test('every stretch between key points has a line and a point to show', () => {
     if (quick.length) {
       const m = montageOf(quick, names);
       // Only a film always has something to say about it.
-      if (m.show >= 0 || m.line) expect(m.line).toMatch(/^[A-Z0-9].{8,}/);
+      if (m.show >= 0) expect(m.look).toMatch(/^[A-Z].{8,}/);
+      if (m.line) expect(m.line).toMatch(/^[A-Z0-9].{8,}/);
       expect(m.line).not.toMatch(/undefined|NaN/);
       if (m.show >= 0) expect(quick[m.show]!.film.strokes[m.from]).toBeDefined();
     }

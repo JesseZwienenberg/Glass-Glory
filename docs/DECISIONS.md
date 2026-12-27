@@ -76,6 +76,7 @@ One line each: what was chosen, and why.
 - **A second try starts from the better choice**: that is what you want to feel; your own idea is one tap away.
 - **The montage prefers something new**: a line about the same subject loses half its weight each time, and points the game played for you are never held against you.
 - **Between my points only something worth watching is shown, and otherwise nothing** (Jesse): a third to almost half of the scenes ended with somebody who hit the ball into the net or out. The points are chosen, never changed, so the score stays honest.
+- **Nothing on the screen gives away who wins a point that plays itself** (Jesse): the line before it is only about the rally and never names anybody, and the score, the serve and the bars wait until the ball is dead. The story of all the points together comes after it, because "You break Ana" is an ending too.
 - **A shown point hardly ever ends in a mistake**: only after a very long rally with one save after the other in the part that is shown. A great rally that ended in the net looked just like any ball into the net.
 - **What is worth watching depends on the level of who plays**: beginners never smash a ball out of the court, but for them a clean winner is rarer and a ball a few metres away is a great save. With one measure for everybody a match at level 8 had three scenes left.
 - **What went on in points that are not shown stands above the next one**: otherwise the score jumps and nobody knows why.

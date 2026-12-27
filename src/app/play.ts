@@ -88,7 +88,6 @@ const BEFORE: ReadonlySet<string> = new Set(['shot', 'later', 'lob', 'high', 'ma
 
 const foes = [newField(), newField()] as const;
 const theirLight = newLight();
-const TICK = 0.22;
 /** From this chance on, a way to miss that the circle on the floor doesn't show is worth telling. */
 const UNSEEN = 0.03;
 /** From here on the red on the net is put in words as well. */
@@ -150,8 +149,8 @@ export class Play {
   readonly skipped = signal(0);
   /** What went on before this point, when there was nothing to see. */
   readonly meanwhile = signal('');
-  /** The point that the montage shows. */
-  private reel: Film | null = null;
+  /** The point that the montage shows has been decided: only now the screen may tell who won it. */
+  private reveal: (() => void) | null = null;
   /** How hard I hit, from -1 to 1. The slider stays where my thumb leaves it. */
   readonly power = signal(0);
   /** How much spin, on the dial of the shot. */
@@ -294,49 +293,53 @@ export class Play {
   /** The points that played themselves. The best of them comes by when it is worth watching, and otherwise the match goes straight on. */
   private montage(points: QuickPoint[]): void {
     const tricks = this.director.untricked;
-    const { line, show, from, about } = montageOf(points, this.names, this.told, tricks);
-    this.told.push(about);
+    const { line, look, show, from, about } = montageOf(points, this.names, this.told, tricks);
+    this.told.push(...about);
     const over = this.session.over;
-    const book = (i: number): void => {
-      const after = points[i + 1]?.score ?? cloneScore(this.session.score);
-      batch(() => {
+    let booked = 0;
+    /** Adds what is known by now to the score: the first `n` of these points. */
+    const book = (n: number): void => batch(() => {
+      for (; booked < n; booked++) {
+        const after = points[booked + 1]?.score ?? cloneScore(this.session.score);
         this.score.value = after;
-        this.server.value = over && i === points.length - 1 ? this.server.value : currentServer(after);
-        this.bars.value = [...this.bars.value, { ours: points[i]!.winner === teamOf(this.session.me), key: false }];
-      });
+        if (!over || booked < points.length - 1) this.server.value = currentServer(after);
+        this.bars.value = [...this.bars.value, { ours: points[booked]!.winner === teamOf(this.session.me), key: false }];
+      }
+    });
+    const goOn = (): void => {
+      book(points.length);
+      if (over) this.finishMatch();
+      else this.keyPoint();
     };
-    const goOn = (): void => (over ? this.finishMatch() : this.keyPoint());
     if (show < 0) {
-      points.forEach((_, i) => book(i));
       this.meanwhile.value = `${playedFor(points.length)}${line && `. ${line}`}`;
       goOn();
       return;
     }
     const why = settings.value.seen.includes('skipped') ? '' : ELSEWHERE.skipped;
-    const film = points[show]!.film;
-    this.reel = film;
+    const { film } = points[show]!;
     this.director.target = null;
     this.director.marks = null;
+    // Nothing on the screen may tell how this point ends: not the words, and not the score, the serve or the bars either.
     batch(() => {
       this.phase.value = 'montage';
       this.stakes.value = null;
       this.shout.value = null;
-      this.caption.value = line;
+      this.caption.value = look;
       this.why.value = why;
       this.skipped.value = points.length;
       this.score.value = points[0]!.score;
       this.server.value = points[0]!.server;
+      book(show);
     });
-    this.director.roll(film, { from: Math.max(0, film.strokes[from]!.at - 0.3), speed: 1.15, linger: why ? 5 : 1.5, drama: true, tricks });
-    const tick = Math.max(0.07, Math.min(TICK, 5 / points.length));
-    let done = 0;
-    points.forEach((_, i) => this.later(0.35 + i * tick, () => {
-      book(i);
-      done = i + 1;
-    }));
+    this.director.roll(film, { from: Math.max(0, film.strokes[from]!.at - 0.3), speed: 1.15, linger: why ? 5 : 1.9, drama: true, tricks });
+    this.reveal = () => {
+      this.caption.value = endingOf(film, this.names).line;
+      book(show + 1);
+    };
     this.then = () => {
-      while (done < points.length) book(done++);
       if (why) firstTime('skipped');
+      this.meanwhile.value = line;
       goOn();
     };
   }
@@ -464,7 +467,7 @@ export class Play {
   }
 
   private ending(): void {
-    if (this.phase.value === 'montage') this.caption.value = endingOf(this.reel!, this.names).line;
+    if (this.phase.value === 'montage') this.reveal!();
     if (this.phase.value !== 'live' && this.phase.value !== 'stakes') return;
     this.next.value = -1;
     const film = this.session.film!;
