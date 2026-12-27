@@ -3,9 +3,10 @@ import { Kind, type Contact } from '../sim/contact.ts';
 import type { Shot } from '../sim/types.ts';
 import type { Trick } from '../match/tricks.ts';
 import type { Foot } from './feet.ts';
-import { baseYaw, clamp, looks, wrap, type P2, type P3 } from './space.ts';
+import { baseYaw, clamp, looks, mix, wrap, type P2, type P3 } from './space.ts';
+import { HIGH, LOW, PRO } from './strokes.ts';
 
-export type SwingKind = 'fh' | 'bh' | 'lob' | 'bhlob' | 'dig' | 'bhdig' | 'vol' | 'bhvol' | 'bandeja' | 'vibora' | 'overhead' | 'serve' | 'boast' | 'under' | 'tweener' | 'back';
+export type SwingKind = 'fh' | 'bh' | 'lob' | 'bhlob' | 'dig' | 'bhdig' | 'vol' | 'bhvol' | 'bandeja' | 'vibora' | 'rulo' | 'overhead' | 'kick' | 'serve' | 'boast' | 'under' | 'tweener' | 'back';
 export type N3 = [number, number, number];
 /** Hands in metres for a 1.8 m player (x = left, y = up, z = forward). */
 export interface Key {
@@ -14,7 +15,19 @@ export interface Key {
   kick?: number; wide?: number;
   /** How much the free hand holds the racket at its throat, from 0 to 1. */
   hold?: number;
+  /** How much the free hand points at the ball, wherever that is, from 0 to 1. */
+  aim?: number;
+  /** How much more the hips and the feet turn along with the shoulders than they do by themselves, from 0 to 1. */
+  side?: number;
+  /** How far the back is bent backwards, and how much higher the shoulder of the racket is than the other one, in radians. */
+  arch?: number; tilt?: number;
+  /** How far the foot on the racket side swings up behind the body, from 0 to 1. */
+  heel?: number;
+  /** Where the elbow of the racket arm points, seen from the chest. */
+  elbow?: N3;
 }
+/** A stroke: on the way to the ball, at the ball and after it. Where the hand is at the ball follows from the ball. */
+export interface Swinging { prep: Key[]; hit: Omit<Key, 'u' | 'r'>; after: Key[] }
 
 export const READY: Omit<Key, 'u'> = { r: [-0.13, 1.08, 0.4], d: [0.42, 0.8, 0.42], l: [0.12, 1.12, 0.43], twist: 0, pitch: 0.2, low: 0.12, hold: 1 };
 
@@ -26,7 +39,8 @@ export const RAISED: typeof READY = { r: [-0.36, 1.78, 0.14], d: [-0.12, 1, 0.12
 /** Beaten. */
 export const SLUMP: typeof READY = { r: [-0.26, 0.82, 0.16], d: [-0.1, -0.9, 0.35], l: [0.2, 0.95, 0.06], twist: 0, pitch: 0.34, low: 0.03 };
 
-export const SWINGS: Record<SwingKind, { prep: Key[]; hit: Omit<Key, 'u' | 'r'>; after: Key[] }> = {
+/** How people swing who play for fun. The better somebody is, the more of `strokes.ts` is in it. */
+const FUN: Record<Exclude<SwingKind, 'kick' | 'rulo'>, Swinging> = {
   fh: {
     prep: [{ u: -0.42, r: [-0.55, 1.2, -0.28], d: [-0.35, 0.75, -0.55], l: [0.02, 1.15, 0.5], twist: -1.0, pitch: 0.12, low: 0.14 }],
     hit: { d: [-0.8, -0.05, 0.55], l: [0.3, 1.1, 0.25], twist: -0.1, pitch: 0.16, low: 0.16 },
@@ -71,7 +85,7 @@ export const SWINGS: Record<SwingKind, { prep: Key[]; hit: Omit<Key, 'u' | 'r'>;
     after: [{ u: 0.16, r: [-0.12, 1.12, 0.6], d: [-0.15, 0.7, 0.6], l: [0.3, 1.1, 0.3], twist: 0.2, pitch: 0.18, low: 0.14 }],
   },
   bhvol: {
-    prep: [{ u: -0.28, r: [0.36, 1.34, 0.18], d: [0.4, 0.9, 0.0], l: [0.4, 1.36, 0.12], twist: 0.65, pitch: 0.12, low: 0.14, hold: 1}],
+    prep: [{ u: -0.28, r: [0.34, 1.28, 0.32], d: [0.4, 0.9, 0.0], l: [0.4, 1.32, 0.24], twist: 0.65, pitch: 0.12, low: 0.14, hold: 1}],
     hit: { d: [0.62, 0.55, 0.4], l: [0.44, 1.1, -0.12], twist: 0.25, pitch: 0.18, low: 0.16 },
     after: [{ u: 0.16, r: [0.02, 1.1, 0.6], d: [0.1, 0.7, 0.6], l: [0.46, 1.05, -0.18], twist: -0.05, pitch: 0.18, low: 0.14 }],
   },
@@ -129,6 +143,8 @@ export const SWINGS: Record<SwingKind, { prep: Key[]; hit: Omit<Key, 'u' | 'r'>;
     after: [{ u: 0.24, r: [0.12, 1.45, 0.45], d: [0.5, 0.8, 0.1], l: [0.4, 1.1, 0.1], twist: 0.6, pitch: 0.08, low: 0.06 }],
   },
 };
+/** For them a kick smash is one like any other, and a rulo a kind of víbora. */
+export const SWINGS: Record<SwingKind, Swinging> = { ...FUN, kick: FUN.overhead, rulo: FUN.vibora };
 
 export interface Swing {
   /** Film time of contact. */
@@ -145,9 +161,8 @@ export function swingOf(shot: Shot, c: Contact, trick: Trick | null = null): Swi
   if (trick === 'under' || trick === 'tweener' || trick === 'back') return trick;
   switch (shot) {
     case 'serve': return 'serve';
-    case 'smash': case 'kick': return 'overhead';
-    case 'bandeja': return 'bandeja';
-    case 'vibora': case 'rulo': return 'vibora';
+    case 'smash': return 'overhead';
+    case 'kick': case 'bandeja': case 'vibora': case 'rulo': return shot;
     case 'boast': return 'boast';
     case 'lob': return c.kind === Kind.Overhead ? 'bandeja' : c.forehand ? 'lob' : 'bhlob';
     case 'volley': case 'block': case 'drop':
@@ -156,8 +171,8 @@ export function swingOf(shot: Shot, c: Contact, trick: Trick | null = null): Swi
   }
 }
 
-/** Where the ball sits relative to the body at contact, in body axes (x = left, z = forward). */
-export const OFFSET: Record<SwingKind, P2> = {
+/** Where the ball sits relative to the body at contact, in body axes (x = left, z = forward), for people who play for fun. */
+const OFFSET: Record<SwingKind, P2> = {
   fh: { x: -0.72, z: 0.32 },
   lob: { x: -0.68, z: 0.36 },
   dig: { x: -0.85, z: 0.38 },
@@ -168,7 +183,9 @@ export const OFFSET: Record<SwingKind, P2> = {
   bhvol: { x: 0.52, z: 0.52 },
   bandeja: { x: -0.44, z: 0.28 },
   vibora: { x: -0.58, z: 0.2 },
+  rulo: { x: -0.58, z: 0.2 },
   overhead: { x: -0.24, z: 0.24 },
+  kick: { x: -0.24, z: 0.24 },
   serve: { x: -0.6, z: 0.36 },
   boast: { x: -0.72, z: 0.42 },
   under: { x: -0.1, z: 0.2 },
@@ -178,9 +195,19 @@ export const OFFSET: Record<SwingKind, P2> = {
 /** Played with the back to the net. */
 export const AWAY: ReadonlySet<SwingKind> = new Set<SwingKind>(['boast', 'tweener']);
 
+/** Where somebody with this much technique likes to meet a ball at this height. */
+export function meets(kind: SwingKind, y: number, skill: number): P2 {
+  const fun = OFFSET[kind];
+  const pro = PRO[kind];
+  if (!pro || skill <= 0) return fun;
+  const [low, high] = pro.at;
+  const k = clamp((y - LOW) / (HIGH - LOW), 0, 1);
+  return { x: mix(fun.x, mix(low.x, high.x, k), skill), z: mix(fun.z, mix(low.z, high.z, k), skill) };
+}
+
 /** Where a body stands so that this swing meets the ball. */
-export function stanceFor(seat: number, left: boolean, s: Swing): P2 {
-  const o = OFFSET[s.kind];
+export function stanceFor(seat: number, left: boolean, s: Swing, skill: number): P2 {
+  const o = meets(s.kind, s.at.y, skill);
   const dir = looks(seat) * (AWAY.has(s.kind) ? -1 : 1);
   return { x: s.at.x - dir * o.x * (left ? -1 : 1), z: s.at.z - dir * o.z };
 }
@@ -195,6 +222,8 @@ export interface Cue {
   vz: number;
   /** Swings close to this moment. */
   swings: readonly Swing[];
+  /** From 0 to 1: how much of a professional is in the way they move. See `strokes.ts`. */
+  skill: number;
   /** Moments when the other pair hits: time for a split step. */
   splits: readonly number[];
   /** From `endAt` on: +1 shows the racket to the people, -1 slumps. */
@@ -343,4 +372,4 @@ export const strideFor = (v: number): number => 0.75 + 0.3 * v;
 /** Metres between the racket and a ball that somebody doesn't get. */
 export const SHORT = 0.25;
 
-export const ABOVE: ReadonlySet<SwingKind> = new Set<SwingKind>(['overhead', 'bandeja', 'vibora']);
+export const ABOVE: ReadonlySet<SwingKind> = new Set<SwingKind>(['overhead', 'kick', 'bandeja', 'vibora', 'rulo']);
