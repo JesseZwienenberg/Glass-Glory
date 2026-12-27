@@ -94,6 +94,8 @@ const UNSEEN = 0.03;
 const LOW = [[0.25, 'Low over the net: it often hits the tape.'], [0.1, 'Low over the net: now and then it hits the tape.']] as const;
 /** Seconds after a hit that something new is told: long enough to see what it is about. */
 const SHOWN = 0.35;
+/** How fast a point goes by that I only watch, and that has to be over soon. */
+const BRISKLY = 1.25;
 /** Far from the court, for what is not drawn yet. */
 const AWAY = { x: 0, y: -99 };
 /** Nothing to aim yet. */
@@ -293,6 +295,11 @@ export class Play {
     else this.keyPoint(true);
   }
 
+  /** Something else comes on court, and nobody could walk there from where they are now. */
+  private skipTo(f: () => void): void {
+    this.director.skip(() => !this.stopped && f());
+  }
+
   /** The points that played themselves. The best of them comes by when it is worth watching, and otherwise the match goes straight on. */
   private montage(points: QuickPoint[]): void {
     const tricks = this.director.untricked;
@@ -321,30 +328,32 @@ export class Play {
     }
     const why = settings.value.seen.includes('skipped') ? '' : ELSEWHERE.skipped;
     const { film } = points[show]!;
-    this.director.target = null;
-    this.director.marks = null;
-    // Nothing on the screen may tell how this point ends: not the words, and not the score, the serve or the bars either.
-    batch(() => {
-      this.phase.value = 'montage';
-      this.stakes.value = null;
-      this.shout.value = null;
-      this.caption.value = look;
-      this.why.value = why;
-      this.skipped.value = points.length;
-      this.score.value = points[0]!.score;
-      this.server.value = points[0]!.server;
-      book(show);
+    this.skipTo(() => {
+      this.director.target = null;
+      this.director.marks = null;
+      // Nothing on the screen may tell how this point ends: not the words, and not the score, the serve or the bars either.
+      batch(() => {
+        this.phase.value = 'montage';
+        this.stakes.value = null;
+        this.shout.value = null;
+        this.caption.value = look;
+        this.why.value = why;
+        this.skipped.value = points.length;
+        this.score.value = points[0]!.score;
+        this.server.value = points[0]!.server;
+        book(show);
+      });
+      this.director.roll(film, { from: Math.max(0, film.strokes[from]!.at - 0.3), speed: BRISKLY, linger: why ? 5 : 1.4, drama: true, tricks });
+      this.reveal = () => {
+        this.caption.value = `${endingOf(film, this.names).line}${film.next?.change ? '. You change ends' : ''}`;
+        book(show + 1);
+      };
+      this.then = () => {
+        if (why) firstTime('skipped');
+        this.meanwhile.value = line;
+        goOn();
+      };
     });
-    this.director.roll(film, { from: Math.max(0, film.strokes[from]!.at - 0.3), speed: 1.15, linger: why ? 5 : 1.9, drama: true, tricks });
-    this.reveal = () => {
-      this.caption.value = `${endingOf(film, this.names).line}${film.next?.change ? '. You change ends' : ''}`;
-      book(show + 1);
-    };
-    this.then = () => {
-      if (why) firstTime('skipped');
-      this.meanwhile.value = line;
-      goOn();
-    };
   }
 
   private announce(): void {
@@ -364,6 +373,11 @@ export class Play {
 
   /** `follows`: the point before this one has just been in the picture. */
   private keyPoint(follows: boolean): void {
+    if (follows && this.director.flows) this.opens(true);
+    else this.skipTo(() => this.opens(false));
+  }
+
+  private opens(follows: boolean): void {
     this.session.begin();
     this.helm.begin();
     this.lead.value = !settings.value.seen.includes('yours');
@@ -373,7 +387,7 @@ export class Play {
     buzz(18);
     // Everybody walks to their places, and the server takes a breath: long enough to read what is at stake.
     const film = this.session.film!;
-    const breath = this.director.approach(film, this.lead.value ? 3.6 : this.meanwhile.value ? 2.4 : 1.6, follows);
+    const breath = this.director.approach(film, this.lead.value ? 3.6 : this.meanwhile.value ? 2 : 1.4, follows);
     this.watch(film, -breath);
     this.phase.value = 'stakes';
     this.later(breath + 0.2, () => {
@@ -386,7 +400,7 @@ export class Play {
   private watch(film: Film, from?: number): void {
     this.then = null;
     this.phase.value = 'live';
-    this.director.roll(film, { ...(from === undefined ? {} : { from }), live: this.clock, speed: this.quiz ? 1 : TEMPOS[settings.value.tempo].speed, drama: true, linger: 1.9 });
+    this.director.roll(film, { ...(from === undefined ? {} : { from }), live: this.clock, speed: this.quiz ? 1 : TEMPOS[settings.value.tempo].speed, drama: true, linger: 1.5 });
     this.look();
   }
 

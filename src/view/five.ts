@@ -20,10 +20,10 @@ export interface Five extends Meeting {
 }
 
 /** Seconds in which everybody sees that the point is over. */
-const SEES = 0.3;
+const SEES = 0.2;
 /** How fast they walk on average, in m/s, and the shortest and longest that may take. */
-const WALK = 2;
-const TIME = [0.6, 1.7] as const;
+const WALK = 2.4;
+const TIME = [0.5, 1.8] as const;
 /** Metres from the hands to the middle of each body, and how far that stands aside so that the arm goes straight ahead. */
 const ARM = 0.46;
 const ASIDE = 0.15;

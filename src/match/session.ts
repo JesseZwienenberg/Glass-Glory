@@ -445,8 +445,8 @@ export class Session {
     const film = this.film!;
     const [tx, ty] = clampSpot(teamOf(this.me), x, y).map((v) => round(v, 100)) as [number, number];
     if (this.moment().kind === 'done') {
-      // The ball is dead, but my legs are not.
-      wander(film, this.me, t, tx, ty, pace);
+      // The point is decided, but my legs are still mine. Until the ball is dead: then I go to my partner and to the next point by myself.
+      if (t < film.over!.at) wander(film, this.me, t, tx, ty, pace);
       return;
     }
     this.turnTo(t, tx, ty, pace);

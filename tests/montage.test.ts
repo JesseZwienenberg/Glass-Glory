@@ -29,7 +29,7 @@ describe('a point that plays itself', () => {
       const on: Events = {};
       const director = {
         on, untricked: false, me: 0, t: 0, target: null, marks: null, view: 'behind',
-        roll: (f: Film, _: PlayOptions) => { film = f; }, approach: (_: Film, least: number) => least, layers: () => {}, setTags: () => {},
+        roll: (f: Film, _: PlayOptions) => { film = f; }, approach: (_: Film, least: number) => least, flows: false, skip: (then: () => void) => then(), layers: () => {}, setTags: () => {},
       } as unknown as Director;
       const s = new Session(newSave(setupFor(seed), 0));
       const p = new Play(s, names, director, { changed: () => {}, played: () => {}, done: () => {} });

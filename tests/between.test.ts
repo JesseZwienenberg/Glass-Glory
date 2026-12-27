@@ -14,6 +14,8 @@ import { setupFor, stepOn } from './helpers.ts';
 import './on-disk.ts';
 
 const SEATS = [0, 1, 2, 3];
+/** Seconds that a point of mine stays in the picture. */
+const LINGER = 1.5;
 /** Every point of a match, in order. */
 function films(seed: number): Film[] {
   const out: Film[] = [];
@@ -61,7 +63,7 @@ describe('the walk after a point', () => {
 
   test('starts after the high five, or when the pair that lost has seen it', () => {
     for (const { f, walk, five } of walks) for (const seat of SEATS) {
-      expect(walk.begins(seat)).toBeGreaterThan(teamOf(seat) === f.over!.winner ? five.at + 0.3 : f.over!.at + 0.8);
+      expect(walk.begins(seat)).toBeGreaterThan(teamOf(seat) === f.over!.winner ? five.at + 0.2 : f.over!.at + 0.6);
     }
   });
 
@@ -100,9 +102,10 @@ describe('the walk after a point', () => {
 
   test('is seen for a while, but does not hold up the match', () => {
     for (const { f, five } of walks) {
-      const end = closes(f, 1.9, 0.6);
-      expect(end).toBeGreaterThan(five.at + 1.4);
-      expect(end - f.over!.at).toBeLessThan(f.next!.change ? 6.5 : 3.6);
+      const end = closes(f, LINGER);
+      // Their hands have met, and somebody is on the way.
+      expect(end).toBeGreaterThan(five.at + 0.5);
+      expect(end - f.over!.at).toBeLessThan(f.next!.change ? 5 : 2.7);
     }
   });
 });
@@ -116,7 +119,7 @@ describe('from one point to the next', () => {
   test('nobody jumps, and everybody is in place for the serve', () => {
     for (const [f, g] of pairs.filter(([f], i) => i % 4 === 0 && !f.next!.change)) {
       let t = f.over!.at - 0.5;
-      for (; t < closes(f, 1.9, 0.6); t += dt) troupe.update(f, t, dt, ball);
+      for (; t < closes(f, LINGER); t += dt) troupe.update(f, t, dt, ball);
       let was = troupe.steps();
       const walk = walkTo(troupe.places(g), was, g);
       const takes = troupe.needs(g, walk);
@@ -152,5 +155,89 @@ describe('from one point to the next', () => {
       }
       expect(troupe.needs(g, walk)).toBeLessThan(3.6);
     }
+  });
+});
+
+describe('after the ball that decides the point', () => {
+  const troupe = new Troupe();
+  troupe.cast(['a', 'b', 'c', 'd'].map((id, i) => dress(id, bodyOf(id), i < 2)), [false, true, false, true], () => ({ group: new THREE.Group(), leave: () => {} }));
+  const ball = { x: 0, y: 1, z: 0 };
+  const dt = 1 / 60;
+
+  test('nobody jumps when I go on steering, and once the ball is dead my player goes on alone', () => {
+    let steered = 0;
+    for (const seed of [3, 4, 5]) {
+      const s = new Session(newSave(setupFor(seed), 0));
+      for (let n = 0; ; n++) {
+        s.skip();
+        if (s.over) break;
+        s.begin();
+        while (stepOn(s));
+        s.settle();
+        const film = s.film!;
+        const over = film.over!.at;
+        const from = film.strokes.at(-1)!.at + 0.1;
+        // A thumb that keeps pushing the same way, as it does at the end of a rally.
+        const [x, y] = [n % 2 ? 4 : -4, n % 3 ? -1.5 : -8];
+        let was: Step[] | null = null;
+        let dead: object | null = null;
+        for (let t = from; t < closes(s.film!, LINGER); t += dt) {
+          if (t < over) steered++;
+          s.steer(t, x, y);
+          if (t >= over) expect((dead ??= film.over!)).toBe(film.over);
+          troupe.update(film, t, dt, ball);
+          const now = troupe.steps();
+          if (was && t > from + 0.2) now.forEach((p, seat) => {
+            const speed = Math.hypot(p.x - was![seat]!.x, p.z - was![seat]!.z) / dt;
+            expect(speed, `match ${seed}, point ${n}, seat ${seat}, ${(t - over).toFixed(2)} s after the ball`).toBeLessThan(seat === 0 ? 9 : 11);
+          });
+          was = now;
+        }
+        s.finish();
+      }
+    }
+    expect(steered).toBeGreaterThan(500);
+  });
+
+  test('where I ran to is where I walk from', () => {
+    const s = new Session(newSave(setupFor(6), 0));
+    s.skip();
+    s.begin();
+    while (stepOn(s));
+    s.settle();
+    const film = s.film!;
+    const before = { five: fiveOf(film)!, walk: walkAfter(film)! };
+    const t = film.strokes.at(-1)!.at + 0.05;
+    place(film, 0, t, spot);
+    s.steer(t, spot.x > 0 ? -4 : 4, -5);
+    expect(fiveOf(film)).not.toBe(before.five);
+    expect(walkAfter(film)).not.toBe(before.walk);
+    expect(fiveOf(film)!.at).toBeGreaterThan(film.over!.at);
+  });
+
+  test('somebody who stands against the fence walks away from it, and is not put beside the net', () => {
+    const p = step();
+    let near = 0;
+    for (const f of pairs.map(([x]) => x).filter((x) => x.next!.change)) {
+      const g: Film = { ...f, over: { ...f.over! }, next: { ...f.next! }, strokes: f.strokes.map((x) => ({ ...x, turns: [...x.turns] })) };
+      const loser = f.over!.winner === 0 ? 2 : 0;
+      const last = g.strokes.at(-1)!;
+      place(g, loser, last.at, spot);
+      // Stands there since the last hit.
+      last.turns = last.turns.filter((x) => x.seat !== loser);
+      const still = f.strokes.flatMap((x) => x.turns).find((x) => x.seat === loser)?.body;
+      if (!still) continue;
+      const [x, y] = [HALF_WIDTH - 0.2, loser ? 6 : -6];
+      last.turns.push({ seat: loser, body: { ...still, x, y, vx: 0, vy: 0, tx: x, ty: y, since: 0, delay: 0 } });
+      const walk = walkAfter(g)!;
+      let was: Step | null = null;
+      for (let t = walk.begins(loser); t < walk.ends(loser); t += dt) {
+        walk.at(loser, t, p);
+        if (was) expect(Math.hypot(p.x - was.x, p.z - was.z) / dt).toBeLessThan(2.6);
+        else near += Math.abs(p.x) > HALF_WIDTH - 0.35 ? 1 : 0;
+        was = { ...p };
+      }
+    }
+    expect(near).toBeGreaterThan(2);
   });
 });

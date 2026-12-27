@@ -6,11 +6,11 @@ import * as THREE from 'three';
 import { HOME_COURT, courtFor, type CourtId } from '../data/courts.ts';
 import { HALF_WIDTH, teamOf } from '../sim/court.ts';
 import type { Steering } from '../match/helm.ts';
-import { ballAt, ballOn, finishOf, strokeAt, type Film, type Mark, type Stroke } from '../match/film.ts';
+import { ballAt, ballOn, strokeAt, type Film, type Mark, type Stroke } from '../match/film.ts';
 import { Restraint, TRICK_TEXT } from '../match/tricks.ts';
 import { Chaser, FAR, acrossOf, eyesAt, headAt, inSight, lobAt, lookAside, lookRound, lookUp, pairAt, rigFor, swing, swingTo, type Rig, type Shot } from './camera.ts';
 import { closes, outOf, walkTo } from './between.ts';
-import { behind, paceOf, sceneAt, scenesOf, type Hero, type Scene } from './cinema.ts';
+import { paceOf, sceneAt, scenesOf, type Scene } from './cinema.ts';
 import { doesFinger, overNet, pointed, type Spot } from './finger.ts';
 import { fiveOf } from './five.ts';
 import type { Look } from './figure.ts';
@@ -89,9 +89,9 @@ export interface PlayOptions {
   live?: Live | null;
   /** Playing speed. */
   speed?: number;
-  /** Slow motion and the low camera for the deciding ball. */
+  /** Whether it is for real: the hall cheers, and somebody may show off, with a camera of their own. */
   drama?: boolean;
-  /** With drama: whether somebody may show off in it. */
+  /** With drama: whether they may do that in this point. */
   tricks?: boolean;
   /** Seconds to stay after the ball is dead. */
   linger?: number;
@@ -105,6 +105,9 @@ const TRAIL = 26;
 const FLASH = '#fff6c8';
 /** Seconds of film between two decisions below which the camera stays where it is, and time wastes none on stopping and starting. */
 const HOP = 1.2;
+/** Seconds of film in which time comes to a standstill, and seconds on the clock in which it gets going again. */
+const STOPS = 0.15;
+const STARTS = 0.3;
 /** Pixels that a finger has to move before it steers, and how far it pulls the middle of the stick along. */
 const DEAD = 9;
 const STICK = 52;
@@ -128,10 +131,10 @@ const HEAD_SPEED = 220;
 const LOOK_SPEED = 100;
 /** Seconds that a low camera looks ahead of a ball into the side fence, because it is always a little late. */
 const AHEAD = 0.12;
-/** Seconds in which the picture goes dark before the pairs change ends, and comes back at the other end. */
-const DIP = [0.35, 0.6] as const;
+/** Seconds in which the picture goes dark before the pairs change ends or the match skips ahead, and in which it comes back. */
+const DIP = { ends: 0.3, skips: 0.15, back: 0.4 } as const;
 /** Seconds that a walk to the next point may take at most. Whoever has further to go walks faster. */
-const APPROACH = 4;
+const APPROACH = 3;
 /** Pixels to swipe from the middle to the furthest angle: slowly, because it takes only a few degrees to see depth. */
 const SWIPE = 300;
 /** How much bigger the ring for my target is while there is no shot that goes with it. */
@@ -242,8 +245,9 @@ export class Director {
   private readonly restraint = new Restraint();
   /** The film that they walk to from where they are now, without a cut. */
   private onward: Film | null = null;
-  /** How dark the picture is, from 0 to 1, while the pairs change ends. */
+  /** How dark the picture is, from 0 to 1, and what follows when nothing can be seen any more. */
   private dark = 0;
+  private leaving: (() => void) | null = null;
   private readonly veil = document.createElement('div');
   /** Says which trick it was. */
   private readonly banner = document.createElement('p');
@@ -321,8 +325,8 @@ export class Director {
    * it has just been in the picture, they come from where they are now. Otherwise the picture comes back when they are nearly there.
    */
   approach(film: Film, least: number, follows: boolean): number {
-    const { film: last, troupe } = this;
-    const on = follows && this.mode === 'film' && !!last?.next && !last.next.change && last.swapped === film.swapped && this.t > fiveOf(last)!.at;
+    const { troupe } = this;
+    const on = follows && this.flows;
     const now = on ? troupe.steps() : null;
     const places = troupe.places(film);
     let walk = walkTo(places, now, film);
@@ -338,13 +342,27 @@ export class Director {
     return takes;
   }
 
+  /** Whether they can walk on to the next point from where they are now. */
+  get flows(): boolean {
+    const f = this.mode === 'film' ? this.film : null;
+    return !!f?.next && !f.next.change && this.t > fiveOf(f)!.at;
+  }
+
+  /** Shows something else, through the dark: everybody is somewhere else then, and nobody should see them jump. */
+  skip(then: () => void): void {
+    if (this.mode === 'film' && this.film && !this.covered) this.leaving = then;
+    else then();
+  }
+
   /** Starts a film, or goes on with the same one after a decision. */
   roll(film: Film, o: PlayOptions = {}): void {
     const same = this.film === film && this.mode === 'film' && o.from === undefined;
+    const jumps = this.mode === 'film' && this.film !== null && this.onward !== film && !(o.freezeAt ?? null);
     this.hall.weather.wind(film.wind.x, -film.wind.y);
     this.play = { from: o.from ?? this.t, freezeAt: o.freezeAt ?? null, live: o.live ?? null, speed: o.speed ?? 1, drama: o.drama ?? false, tricks: o.tricks ?? true, linger: o.linger ?? 1.6 };
     this.film = film;
     this.mode = 'film';
+    this.leaving = null;
     this.restraint.hold(film, this.play.drama && this.play.tricks);
     this.planned = null;
     this.raise(o.lift ?? 0);
@@ -356,7 +374,7 @@ export class Director {
       this.cut = this.onward !== film;
       this.since = 9;
       this.onward = null;
-      if (this.hall.turn(film.swapped)) this.dark = 1;
+      if (this.hall.turn(film.swapped) || jumps) this.dark = 1;
     } else if (this.frozen) this.since = 0;
     const next = this.pause;
     this.hop = same && next !== null && next - this.t < HOP;
@@ -381,6 +399,7 @@ export class Director {
     this.posing = { pair, mood: o.mood ?? 0, solo: o.solo ?? false };
     this.hall.turn(false);
     this.onward = null;
+    this.leaving = null;
     this.dark = 0;
     this.raise(o.lift ?? 0);
     this.film = null;
@@ -675,14 +694,6 @@ export class Director {
 
   // --- The clock -------------------------------------------------------------------------------
 
-  /** Film time at which we hit the ball that wins the point, or infinity. Any other last ball looks like the ones before it: whether it is out is for me to see. */
-  private get climax(): number {
-    const f = this.film;
-    const last = f?.strokes.at(-1);
-    if (!f?.over || !last || !this.play.drama || f.over.winner !== 0 || teamOf(last.hitter) !== 0 || finishOf(f) === 'confusion') return Infinity;
-    return last.at;
-  }
-
   private advance(dt: number): void {
     const f = this.film;
     if (!f || this.frozen) return;
@@ -690,14 +701,12 @@ export class Director {
     live?.drive(this.t);
     this.plan(f);
     const freezeAt = this.pause;
-    // The speed of a rally is for the ball. What they do before and after it is as quick as in real life.
-    let rate = mix(speed, 1, smooth(Math.max(-this.t / 0.3, f.over ? (this.t - f.over.at - 0.2) / 0.6 : 0)));
-    const [ease, slowest, start] = this.hop ? [0.16, 0.2, 0.3] : [0.2, 0.15, 0.45];
-    if (freezeAt !== null) rate = Math.min(rate, clamp((freezeAt - this.t) / ease, slowest, 1));
-    if (this.since < 1) rate = Math.min(rate, 0.06 + (this.since / start) ** 2);
-    const c = this.t - this.climax;
-    if (!this.still && c > -0.4 && c < 1) rate = Math.min(rate, 0.3 + 0.7 * smooth(Math.abs(c - 0.1) / 0.85 - 0.2));
-    rate = Math.min(rate, paceOf(this.scenes, this.t));
+    // The speed of a rally is for the ball. What they do before and after it is as quick as in real life, or quicker when the rally is.
+    const serve = f.strokes[0]?.at ?? Infinity;
+    let rate = mix(speed, Math.max(1, speed), smooth(Math.max((serve - this.t) / 0.3, f.over ? (this.t - f.over.at - 0.2) / 0.6 : 0)));
+    if (freezeAt !== null) rate = Math.min(rate, clamp((freezeAt - this.t) / STOPS, 0.2, 1));
+    if (this.since < 1) rate = Math.min(rate, 0.06 + (this.since / STARTS) ** 2);
+    rate *= paceOf(this.scenes, this.t);
     const before = this.t;
     this.t += dt * rate;
     if (live) {
@@ -722,7 +731,7 @@ export class Director {
       this.on.over?.();
     }
     // Nobody is cut off halfway a high five.
-    if (!this.told.end && this.t >= closes(f, linger, this.scenes.at(-1)?.glory ? 0.9 : 0.6)) {
+    if (this.told.over && !this.told.end && this.t >= closes(f, linger)) {
       this.told.end = true;
       this.on.end?.();
     }
@@ -738,8 +747,7 @@ export class Director {
     // One that has started goes on, whatever has been added to the film since. One that we hear of too late is left out.
     const had = this.scenes.filter((x) => x.from <= this.t);
     this.scenes = !this.play.drama || this.still ? []
-      : scenesOf(f, aspect).map((x) => had.find((y) => y.from === x.from) ?? x).filter((x) => had.includes(x) || x.slowest[0] > Math.max(this.halted, this.t));
-    this.hero = this.climax < Infinity ? behind(f, stroke!, aspect) : null;
+      : scenesOf(f, aspect).map((x) => had.find((y) => y.from === x.from) ?? x).filter((x) => had.includes(x) || x.at - 0.15 > Math.max(this.halted, this.t));
   }
 
   /** Names the trick that is being played, while it can be seen. */
@@ -801,11 +809,16 @@ export class Director {
     this.cut = false;
   }
 
-  /** Goes dark when they have left the court to change ends, and comes back when they are at the other end. */
+  /** Goes dark when they have left the court to change ends or when the match skips ahead, and comes back when they are where it goes on. */
   private dim(dt: number): void {
     const f = this.mode === 'film' ? this.film : null;
-    const leaves = f?.next?.change ? smooth((this.t - closes(f, this.play.linger, 0) + DIP[0]) / DIP[0]) : 0;
-    this.dark = Math.max(leaves, this.dark - dt / DIP[1]);
+    const leaves = f?.next?.change && this.told.over ? smooth((this.t - closes(f, this.play.linger) + DIP.ends) / DIP.ends) : 0;
+    this.dark = Math.max(leaves, this.dark + (this.leaving ? dt / DIP.skips : -dt / DIP.back));
+    if (this.leaving && this.dark >= 1) {
+      const then = this.leaving;
+      this.leaving = null;
+      then();
+    }
     this.veil.style.opacity = smooth(this.dark).toFixed(2);
   }
 
@@ -832,7 +845,7 @@ export class Director {
   /** The two sticks at the bottom, or the one that only shows under a thumb that pushes. */
   private drawSticks(): void {
     const { stick, peek, sticks } = this;
-    const running = this.steerable && !this.filming && !this.told.over && this.t < this.climax;
+    const running = this.steerable && !this.filming && !this.told.over;
     const put = (el: HTMLElement, s: { x: number; y: number; dx: number; dy: number } | null, on: boolean, home: number): void => {
       el.classList.toggle('on', on);
       el.classList.toggle('rest', on && s === null);
@@ -882,7 +895,7 @@ export class Director {
     const { t } = this;
     const scene = this.frozen ? null : sceneAt(this.scenes, t);
     if (scene !== this.filming) {
-      if ((scene ?? this.filming)!.cut) this.cut = true;
+      this.cut = true;
       this.filming = scene;
     }
     this.announce(f);
@@ -950,7 +963,7 @@ export class Director {
     const won = f.over ? t - f.over.at : -1;
     shared.uCheer.value = f.over ? clamp((won - 0.1) * 2.2, 0, 1) * clamp((3.2 - won) * 0.8, 0.15, 1) * (this.play.drama ? 1 : 0.5) : 0;
     this.aim(f, ball, dt);
-    const k2 = this.firm > 0 ? 7 + 23 * this.firm : this.turning ? 18 : this.looking && !this.frozen ? 14 : this.frozen ? 3.4 : this.low && this.play.live ? (this.since < 0.6 ? 7 : 11) : this.since < 1.2 ? 7 : 5.5;
+    const k2 = this.filming ? 30 : this.turning ? 18 : this.looking && !this.frozen ? 14 : this.frozen ? 3.4 : this.low && this.play.live ? (this.since < 0.6 ? 7 : 11) : this.since < 1.2 ? 7 : 5.5;
     this.chaser.update(this.camera, dt, k2, this.cut, this.still);
     this.overlay.update(this.show, this.camera.position, {
       pulse: this.still ? 1 : 0.5 + 0.5 * Math.sin(this.clock * 3), dragging: this.dragging, close: this.close, dt,
@@ -973,12 +986,11 @@ export class Director {
     this.trail.set(points, this.camera.position, 0.16, true);
   }
 
-  /** Points the camera: behind our side, higher when time stands still, low for a winner. */
+  /** Points the camera: behind our side, and higher when time stands still. */
   private aim(f: Film, ball: P3, dt: number): void {
     const { goal } = this.chaser;
     const { swung } = this;
     this.swung = 0;
-    this.firm = this.filming?.cut ? 1 : 0;
     if (this.filming) {
       this.across.set(1, 0, 0);
       this.filming.shoot!(this.t, goal);
@@ -1011,23 +1023,7 @@ export class Director {
       goal.look.y += 0.5;
     }
     turned();
-    if (this.still || !this.hero) return;
-    // Our own winner: the camera drops in behind the one who hits it, and then stays with the ball until it is dead.
-    const c = this.t - this.climax;
-    const k = smooth((c + 0.55) / 0.4) * (1 - smooth((this.t - this.hero.until - 0.15) / 0.6));
-    if (k <= 0) return;
-    this.firm = smooth(c / 0.2);
-    this.hero.shoot(this.t, this.seen);
-    goal.pos.lerp(this.seen.pos, k);
-    goal.look.lerp(this.seen.look, k);
-    goal.fov += (this.seen.fov - goal.fov) * k;
   }
-
-  /** Low behind whoever hits the ball that wins us the point. */
-  private hero: Hero | null = null;
-  private readonly seen: Shot = { pos: new THREE.Vector3(), look: new THREE.Vector3(), fov: 40 };
-  /** From 0 to 1: the camera follows a ball, which is calm enough already, and may not lag behind it. */
-  private firm = 0;
 
   /** A view that belongs to one player: my own eyes, or just behind my head. */
   private get low(): boolean {
@@ -1104,9 +1100,10 @@ export class Director {
     // Whoever turns the camera wants to see something else.
     const free = 1 - clamp(2 * (Math.abs(this.gaze.x) + Math.abs(this.gaze.y)), 0, 1);
     const level = shot.look.y;
-    lookUp(shot, ball, eyes ? 34 : 42);
+    const leaves = this.leaves(f);
+    lookUp(shot, ball, mix(eyes ? 34 : 42, 14, leaves * smooth((ball.y - 2.5) / 1.5)));
     shot.look.y = level + (shot.look.y - level) * free;
-    if (!over && !fenced) lookAside(this.rig, shot, ball, most * free, eyes ? null : me);
+    if (!over && !fenced) lookAside(this.rig, shot, ball, most * free * (1 + leaves), eyes ? null : me);
     const five = fiveOf(f);
     let fastest = HEAD_SPEED;
     let by = fenced ? swingTo(this.rig, shot, fenced, eyes ? null : me) * free : 0;
@@ -1131,6 +1128,12 @@ export class Director {
     // Never faster than a head turns, also when the ball flies past my ears.
     this.swung = this.cut ? by : swung + clamp(by - swung, -fastest * dt, fastest * dt);
     return swing(shot, this.swung, eyes ? null : me);
+  }
+
+  /** 1 when our ball has bounced and nobody gets it any more: if it flies out of the court or back to us, the sky is all there is to see. */
+  private leaves(f: Film): 0 | 1 {
+    const s = f.strokes.at(-1);
+    return f.over?.winner === 0 && s!.hitter < 2 && this.t > s!.at + (s!.path.marks[0]?.t ?? Infinity) ? 1 : 0;
   }
 
   /**
