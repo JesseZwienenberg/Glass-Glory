@@ -1,5 +1,5 @@
 /** Where to stand for a ball that comes down from high above: the hardest one to get right from behind a phone. */
-import { Kind, MAX_HEIGHT } from '../sim/contact.ts';
+import { ARM, Kind, MAX_HEIGHT } from '../sim/contact.ts';
 import { facing, teamOf } from '../sim/court.ts';
 import { ballOn, type Stroke } from './film.ts';
 import type { Rally } from '../sim/rally.ts';
@@ -16,7 +16,7 @@ export interface Under {
 /** A ball that comes down from here is one to run under. */
 const LOB = MAX_HEIGHT + 0.25;
 /** The height at which it is hit best, and how far around it that works. */
-const BEST = 2.6;
+const BEST = ARM.best - 0.1;
 const ROOM = 1;
 /** Metres from the net and from the glass between which there is room for it. */
 const NEAREST = 0.6;

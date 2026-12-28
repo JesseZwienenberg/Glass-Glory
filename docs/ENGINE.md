@@ -60,20 +60,22 @@ Reading and running are the dearest things in points there are, so `legs` is the
 
 Only the ball that somebody hits against their own glass keeps its speed, or there would be no boast. Further than 2.5 m from the net every ball out of the air loses pace with each step (`CRAFT.far`: a volley most, a kick least), because it is hit on the way back. **That is what a deep lob lives on.** Without it a volley or a víbora from 7 m back went past the two who came to the net, a lob from the back won 32% of the points at level 0 where a drive won 45%, and the lob nearly disappeared: 7.5% of all strokes. No lobs means no high balls to smash, so look at the lob (`lobs.ts` and `lobalt.ts` from the outside checks) after every change that makes smashes better.
 
+**How high an overhead is hit** (`ARM` in `contact.ts`, `Rules.Arm`). Around 2.35 m: a stretched arm with the feet on the floor, a little above the 1.8 to 2.3 m at which the professionals in `src/view/takes.ts` meet theirs. A ball that comes down is waited for: above `best` (2.45 m) every metre costs `less` of the comfort, so a higher one is only taken when it would be gone a moment later. That is a jump, up to `reach` (2.85 m), it makes the stroke wilder, and above `side` (2.6 m) there is no víbora. Before that the first moment within reach counted as the best one, so half of all overheads were hit at 2.7 to 2.9 m, on balls that were already falling, and the line on the screen began far above the player. Whoever waits meets the ball about 30 cm further from the net; `back` (0.5 m) keeps that from costing pace and accuracy. Kicks are a little rarer at level 0 (49 a match, it was 57) and win what they did: 64 points in 100 from 3.5 to 5 m, 74 from closer by. `foreseeReply` counts with the same heights.
+
 **How hard they hit it.** A kick smash of a level 0 goes about 108 km/h as it stands ready and 134 with everything in it, a flat smash with everything in it 139. At level 5 those are 80, 91 and 98, at 7 and weaker 57 to 80 (`heavy`, `muscle`, `knee` and `roof` in `CRAFT`). The kick has to be that fast for a good player: at 72 km/h, 11 degrees up, it was 0.86 seconds on its way to its bounce, and whoever stood at the net had it out of the air five times out of six. The spin of a kick costs hardly any pace (`SPINS.kick`), and even with its dial at 0 it is no flat ball.
 
-With the best way to hit an easy high ball this is how often it comes back over the net, and how often it leaves over the side, when nobody touches it:
+With the best way to hit an easy ball at 2.35 m this is how often it comes back over the net, and how often it leaves over the side, when nobody touches it:
 
 | Level | 1.5 m from the net | 2.5 m | 3.5 m | 4.5 m | 5.5 m | 6.5 m |
 | --- | --- | --- | --- | --- | --- | --- |
-| 0 | 100, 100 | 100, 100 | 97, 77 | 24, 69 | 9, 83 | 1, 79 |
-| 1 | 100, 97 | 100, 97 | 49, 77 | 19, 59 | 10, 63 | 1, 61 |
-| 2 | 96, 86 | 80, 84 | 50, 64 | 29, 47 | 7, 44 | 3, 47 |
-| 3 | 71, 89 | 54, 81 | 33, 54 | 16, 50 | 16, 36 | 10, 33 |
-| 4 | 36, 84 | 24, 64 | 13, 44 | 9, 31 | 4, 23 | 4, 20 |
-| 5 | 14, 50 | 10, 37 | 4, 26 | 3, 20 | 1, 14 | 3, 9 |
-| 6 | 4, 13 | 4, 9 | 3, 9 | 1, 4 | 1, 4 | 1, 3 |
-| 7 | 1, 4 | 1, 3 | 1, 3 | 0, 1 | 0, 1 | 0, 1 |
+| 0 | 96, 97 | 99, 86 | 94, 76 | 26, 73 | 9, 74 | 3, 74 |
+| 1 | 73, 100 | 83, 67 | 67, 64 | 19, 64 | 4, 60 | 1, 56 |
+| 2 | 46, 86 | 44, 63 | 39, 60 | 27, 54 | 11, 51 | 7, 50 |
+| 3 | 20, 63 | 20, 54 | 11, 57 | 10, 44 | 11, 40 | 9, 33 |
+| 4 | 11, 54 | 9, 51 | 6, 47 | 6, 40 | 4, 31 | 4, 21 |
+| 5 | 4, 29 | 4, 29 | 4, 23 | 3, 13 | 3, 11 | 1, 7 |
+| 6 | 1, 7 | 3, 9 | 1, 7 | 1, 4 | 1, 4 | 1, 3 |
+| 7 | 0, 3 | 0, 4 | 1, 1 | 1, 1 | 0, 3 | 0, 1 |
 
 Count it again (`smc.ts` from the outside checks) after every change to how a ball flies off the back glass. With `Rules.IntoNet` a kick kept a metre a second more along the court, and for one afternoon a level 0 got every full one from 4.5 m back over the net, and nearly every one from 5.5 m. Matches between computer players hardly showed it, because they never aim for that.
 
@@ -190,6 +192,7 @@ After a change to physics, movement, shots or formation: `npm run train`, then `
 | What a level looks like | `CRAFT` in `craft.ts`; look at it with `portrait.ts`, `rings.ts`, `acc.ts` and `gap.ts` from the levels checks |
 | What a hard ball costs whoever does not leave it for the glass | `CRAFT.hard` (`lob` on top for the lob), and `CRAFT.low` for a lob from low off the glass. Look at the circles with `ring.ts`, at what hard volleys win with `net.sh`, both from the levels checks, and count the lobs |
 | How much of that a deep volley pays, and from which pace it is a smash | `CRAFT.tempo`; look at the first volley after a serve with `first.ts` from the levels checks, and at blocks with `how.ts` |
+| How high overheads are hit | `ARM` in `contact.ts`; look at the heights with `z.ts` and at what a kick is worth with `kk.sh` (`height/` in the levels checks), then at `smcz.ts` for smashes that come back |
 | How well a hard ball at somebody is blocked | `CRAFT.jam`; look at who wins the point after the block with `how.ts` from the levels checks |
 | How different people of one level are | `CRAFT.quality`, `quick` and `sense` for what a point of a quality does, `MOST` and `TENDS` in `qualities.ts` for how many there are. After that measure `WORTH` again, and then the styles. `luck.ts` says how far apart people of one level are: 2.3 points in 100 for a pair |
 | What good choices are worth (the strong bot) | How well the AI foresees the answer (`reply.ts`): compare its forecast with `findContacts` before turning anything else. After that how much it misjudges (`mindOf`) and how much court players cover (`movement.ts`) |
