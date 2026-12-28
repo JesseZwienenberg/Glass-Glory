@@ -1,7 +1,7 @@
 import { facing, teamOf } from './court.ts';
 import { CRAFT, NOW, Rules } from './craft.ts';
 import { legsOf, type Legs } from './movement.ts';
-import { NORMAL_CONDITIONS, physicsOf, type Conditions, type Physics } from './physics.ts';
+import { DOUBTS, HOLD, NORMAL_CONDITIONS, physicsOf, type Conditions, type Physics } from './physics.ts';
 import { qualitiesOf, qualityIn } from './qualities.ts';
 import { racketOn } from './racket.ts';
 import { flairOf, signaturesOn, type Flair } from './signature.ts';
@@ -150,6 +150,8 @@ export function playBy(ctx: PointContext, rules: Rules): void {
   ctx.physics.outside = rules >= Rules.Outside;
   ctx.physics.climbs = rules >= Rules.Climb;
   ctx.physics.close = rules >= Rules.Press;
+  ctx.physics.doubts = rules >= Rules.Spring ? DOUBTS.now : DOUBTS.before;
+  ctx.physics.springs = rules >= Rules.Spring ? HOLD.springs : HOLD.sprang;
   for (const s of ctx.seats) {
     if (s.skills.rules === rules) continue;
     const { player } = s;

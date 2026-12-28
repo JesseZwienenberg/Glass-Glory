@@ -72,6 +72,10 @@ export interface Physics {
   climbs: boolean;
   /** A ball that climbs the glass stays lower than it did and keeps little of its speed along it, so it comes down close to the court. False for points from before that. */
   close: boolean;
+  /** Seconds that somebody waits to see whether the ball really leaves the court before they run out after it, see `DOUBTS`. */
+  doubts: number;
+  /** From where on a ball goes into the wire too hard for it to hold, see `HOLD`. */
+  springs: { from: number; to: number };
   windX: number;
   windY: number;
 }
@@ -93,6 +97,8 @@ export function physicsOf(c: Conditions): Physics {
     outside: true,
     climbs: true,
     close: true,
+    doubts: DOUBTS.now,
+    springs: HOLD.springs,
     windX: c.indoor ? 0 : c.windX,
     windY: c.indoor ? 0 : c.windY,
   };
@@ -106,10 +112,15 @@ export function physicsOf(c: Conditions): Physics {
  */
 export function holdOf(ph: Physics, spin: number, into: number, along: number): number {
   const straight = into / Math.sqrt(into * into + along * along);
-  return (ph.close ? HOLD.most : HOLD.before) * ramp(spin, 100, 320) * ramp(into, 3.5, 8) * (1 - ramp(into, 11, 15)) * ramp(straight, 0.25, 0.55);
+  return (ph.close ? HOLD.most : HOLD.before) * ramp(spin, 100, 320) * ramp(into, 3.5, 8) * (1 - ramp(into, ph.springs.from, ph.springs.to)) * ramp(straight, 0.25, 0.55);
 }
-/** Even the best ball is not held more often than `most`. It was `before` until `Rules.Press`. */
-export const HOLD = { most: 0.55, before: 0.85 };
+/**
+ * Even the best ball is not held more often than `most`. It was `before` until `Rules.Press`. One that goes into the wire faster than
+ * `springs` from there on comes off it more and more often. That was `sprang` until `Rules.Spring`, and a hard short rulo was the best ball there is.
+ */
+export const HOLD = { most: 0.55, before: 0.85, springs: { from: 7, to: 10 }, sprang: { from: 11, to: 15 } };
+/** Seconds of `Physics.doubts` now, and `before` `Rules.Spring`. Whoever is steered makes up their own mind. */
+export const DOUBTS = { now: 1, before: 0.5 };
 /** How much a ball climbs the glass, from 0 to 1, for the topspin it left the racket with. */
 export const climberOf = (top: number): number => ramp(top, CLIMB.from, CLIMB.to);
 const ramp = (v: number, from: number, to: number): number => (v <= from ? 0 : v >= to ? 1 : (v - from) / (to - from));
@@ -205,6 +216,8 @@ export class Flight {
   shoots = true;
   /** Whether people think of the wire before the ball gets there, see `Contact.gamble`. */
   doubted = true;
+  /** `Physics.doubts` of the point it was hit in. */
+  doubts = DOUBTS.now;
 }
 
 /** What the glass gives a ball that climbs it, in m/s, when it would give any other ball `plain`. */
@@ -519,6 +532,7 @@ export function simulate(out: Flight, ph: Physics, team: number, l: Launch, rng:
   out.climbs = ph.climbs;
   out.shoots = ph.outside;
   out.doubted = ph.close;
+  out.doubts = ph.doubts;
   B[3] = wx;
   B[4] = wy;
   B[5] = wz;

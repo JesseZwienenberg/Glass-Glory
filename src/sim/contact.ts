@@ -54,8 +54,6 @@ export function lateFor(depth: number, z: number, beside: number, speed: number)
   const knees = depth <= 4.5 || z >= 1.2 ? 0 : low.most * share((depth - 4.5) / 2) * share((1.2 - z) / 0.5) * between(speed, low);
   return Math.max(past, knees);
 }
-/** Seconds that somebody waits to see whether the ball really leaves the court before they run out after it. Whoever is steered makes up their own mind. */
-export const DOUBTS = 0.5;
 /** Where a player likes to have the ball. */
 const COMFORT_REACH = 0.7;
 
@@ -273,7 +271,7 @@ export function findContacts(
     const since = f.held ? f.t[i]! - f.wireT : -1;
     if (since >= 0 && slack > since - legs.reaction) slack = since - legs.reaction;
     if (beyond) {
-      if (!trail) slack -= DOUBTS;
+      if (!trail) slack -= f.doubts;
     } else if (stage < 2 && f.shoots) {
       slack -= lateFor(depth, z, Math.abs(x - body.x), Math.sqrt(f.vx[i]! ** 2 + f.vy[i]! ** 2 + f.vz[i]! ** 2)) * (stage ? 2 * halfVolleyOf(f.t[i]! - f.bounceT) : 1);
     }

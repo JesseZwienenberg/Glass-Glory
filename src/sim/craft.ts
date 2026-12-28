@@ -27,9 +27,11 @@ export const Rules = {
   Outside: 8,
   /** A really hard ball is hard to control for everybody, a rulo can be stopped before it gets to the fence, and a smash that leaves over the side comes down close to the court. */
   Press: 9,
+  /** Whoever runs out of the court waits longer to see whether the ball really leaves, and a rulo that is hit hard springs off the wire. */
+  Spring: 10,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
-export const NOW: Rules = Rules.Press;
+export const NOW: Rules = Rules.Spring;
 
 /** The average attribute of a level 8 and of the very best, a level 0. */
 const NOVICE = 41;

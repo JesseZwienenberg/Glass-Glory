@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { RIVALS } from '../src/data/cast.ts';
 import { FRIENDLY_LEVELS, USUAL, friendly } from '../src/match/friendly.ts';
+import { tryOut } from '../src/match/tryout.ts';
 import { autoMatch } from '../src/sim/match.ts';
 import { ATTRIBUTES } from '../src/sim/types.ts';
 
@@ -9,18 +10,20 @@ const at = (level?: number, rivals = RIVALS[0]!) => friendly(rivals, 'counterpun
 describe('a friendly', () => {
   test('is played at the usual level when nothing was chosen', () => {
     expect(at()).toEqual(at(USUAL));
-    expect(at().map((p) => p.rating)).toEqual([USUAL, 7.6, 8.1, 7.9]);
     expect(FRIENDLY_LEVELS.map((l) => l.level)).toContain(USUAL);
   });
 
-  test('moves everybody to the level that was chosen, with the same gaps', () => {
-    expect(at(4).map((p) => p.rating)).toEqual([4, 4, 4.5, 4.3]);
+  test('puts everybody at the level that was chosen, whoever is on the other side', () => {
+    for (const r of RIVALS) for (const { level } of FRIENDLY_LEVELS) expect(at(level, r).map((p) => p.rating)).toEqual([level, level, level, level]);
+  });
+
+  test('is an even match against every pair', () => {
     for (const r of RIVALS)
-      for (const { level } of FRIENDLY_LEVELS)
-        for (const p of at(level, r)) {
-          expect(Math.abs(p.rating - level)).toBeLessThanOrEqual(0.85);
-          expect(p.rating).toBeGreaterThanOrEqual(0);
-        }
+      for (const level of [0, 4]) {
+        const { won, played } = tryOut(friendly(r, 'allRounder', 'balanced', 5, level), 0, 12);
+        expect(won / played, `${r.id} at ${level}`).toBeGreaterThan(0.455);
+        expect(won / played, `${r.id} at ${level}`).toBeLessThan(0.545);
+      }
   });
 
   test('makes me better with every level, and leaves who I am alone', () => {

@@ -58,13 +58,14 @@ const backInto = (f: Flight): number => {
 
 describe('the side fence', () => {
   test('holds a ball with spin that goes in firm and straight', () => {
-    const good = holdOf(ph, 320, 9, 6);
-    expect(good).toBeGreaterThan(0.5);
-    expect(holdOf(ph, 150, 9, 6)).toBeLessThan(good / 2);
+    const good = holdOf(ph, 320, 7, 5);
+    expect(good).toBeGreaterThan(0.4);
+    expect(holdOf(ph, 150, 7, 5)).toBeLessThan(good / 2);
     expect(holdOf(ph, 320, 4.5, 3)).toBeLessThan(good / 2);
-    expect(holdOf(ph, 320, 14, 9)).toBeLessThan(good / 2);
+    // That is why a rulo at full power is not the best ball there is.
+    expect(holdOf(ph, 320, 9, 6)).toBeLessThan(good / 2);
     expect(holdOf(ph, 320, 4, 12)).toBeLessThan(good / 2);
-    expect(holdOf(ph, 60, 9, 6)).toBe(0);
+    expect(holdOf(ph, 60, 7, 5)).toBe(0);
   });
 
   test('a ball that it holds drops straight down, and any other one comes back into the court', () => {
