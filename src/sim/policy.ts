@@ -11,6 +11,7 @@ import { Rng, hash } from './rng.ts';
 import {
   RISK_SPECS,
   SERVE_TARGETS,
+  AIM_SIGMA,
   SHOT_SPECS,
   OVER_SIDE,
   POWER_OF,
@@ -71,6 +72,7 @@ export const FEATURES = [
   'heavy',
   'jammed',
   'outside',
+  'over',
 ] as const;
 export const FEATURE_COUNT = FEATURES.length;
 
@@ -166,7 +168,7 @@ function judge(ctx: PointContext, team: number, c: Contact, s: Stroke, kind: Con
   foes[0].delay = seats[first]!.legs.reaction * read + CAUGHT * (Math.abs(foes[0].vx) + Math.abs(foes[0].vy));
   foes[1].delay = seats[first + 1]!.legs.reaction * read + CAUGHT * (Math.abs(foes[1].vx) + Math.abs(foes[1].vy));
   const land = Math.abs(ty);
-  foreseeReply(seats, foes, team, c.x, c.y, c.z, arc, tx, land, s.top * s.spin, ctx.physics.holds ? Math.hypot(s.top, s.side) * s.spin : 0, ctx.physics);
+  foreseeReply(seats, foes, team, c.x, c.y, c.z, arc, tx, land, s.top * s.spin, ctx.physics.holds ? Math.hypot(s.top, s.side) * s.spin : 0, spread.aim / AIM_SIGMA, ctx.physics);
 
   const p = arc.inChance;
   const q = p * reply.reach * (1 - reply.dropped);
@@ -219,6 +221,7 @@ function judge(ctx: PointContext, team: number, c: Contact, s: Stroke, kind: Con
   F[18] = q * s.heavy;
   F[19] = q * jamOf(reply.kind, reply.speed, z, Math.abs(reply.x - them.x), reply.slack, reply.halfVolley, CRAFT.jam) * Math.exp(-CRAFT.jam.block * eye * q1.blocking);
   F[20] = reply.kind === Kind.Outside ? q : 0;
+  F[21] = p * reply.over;
 
   let v = p * (shotWeights[spec.id]! + WEIGHTS.kind[kind]! + IN_THE_AIR[kind]!);
   const w = WEIGHTS.features[spec.family]!;

@@ -8,7 +8,7 @@ import { buildFigure, type Figure, type Look } from './figure.ts';
 import type { Entry } from './hall.ts';
 import { walkAfter, type Step, type Walk } from './between.ts';
 import { fiveOf, meet, walked } from './five.ts';
-import { backIn, clear } from './gate.ts';
+import { backIn, clear, through } from './gate.ts';
 import { Puppet, stanceFor, swingOf, type Cue, type Swing } from './motion.ts';
 import { poseFigure } from './pose.ts';
 import { techniqueOf } from './strokes.ts';
@@ -155,7 +155,8 @@ export class Troupe {
         shift.z = (shift.z + was.z - now.z) * still;
       }
       const p = standing(film, seat, left, swings, t);
-      let out = place(film, seat, t, spot).out ?? false;
+      const inPlay = { ...place(film, seat, t, spot) };
+      let out = inPlay.out ?? false;
       was.x = p.x;
       was.z = p.z;
       p.x += shift.x;
@@ -177,7 +178,7 @@ export class Troupe {
         }
         if (Math.abs(p.x) < HALF_WIDTH) out = false;
       }
-      let { x, z } = clear(p, out);
+      let { x, z } = clear(through(p, inPlay), out);
       // Between two points they walk, and nothing else counts.
       const until = seat === serverOf(film) ? IN_PLACE.server : IN_PLACE.others;
       const walk = after && t > after.begins(seat) ? after : come && t < until ? come : null;

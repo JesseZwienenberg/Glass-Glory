@@ -888,7 +888,7 @@ export interface Idea extends Swing {
 }
 
 const idea = (shot: Shot, as: Shot, power: number, spin: number): Idea => ({ shot, risk: riskAt(power), power, spin, spec: SHOT_SPECS[shot], as: SHOT_SPECS[as], targets: SHOT_SPECS[as].targets });
-const PLAIN: readonly (readonly Idea[])[] = SHOTS.map((shot) => [idea(shot, shot, 0, SPINS[shot].usual), ...(shot === 'kick' ? [idea(shot, shot, 0.5, 1)] : [])]);
+const PLAIN: readonly (readonly Idea[])[] = SHOTS.map((shot) => [idea(shot, shot, 0, SPINS[shot].usual), ...(shot === 'kick' ? [idea(shot, shot, 0.5, 1), idea(shot, shot, 1, SPINS.kick.usual)] : [])]);
 const PUNCHES: readonly Idea[] = [idea('volley', 'volley', 0, SPINS.volley.usual), idea('volley', 'block', -0.5, SPINS.volley.usual), idea('volley', 'drop', -1, 0.5)];
 
 /** The first thoughts about a shot. Nobody thinks of a drop volley from far away or from the ankles. */

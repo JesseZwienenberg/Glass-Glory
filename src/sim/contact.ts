@@ -30,6 +30,20 @@ export const MAX_HEIGHT = 3;
 const MIN_HEIGHT = 0.1;
 /** The highest ball off the glass that somebody gets to, this far from the net: with the wall behind them there is no room to jump for it. */
 export const heightOffGlass = (depth: number): number => MAX_HEIGHT - 0.55 * share((depth - 4) / 3);
+/** Off the glass nobody times a ball that still goes up faster than this, in m/s: it is past the racket before they can swing. Only a kick smash climbs like that. */
+export const SHOOTS_UP = 3;
+/**
+ * Seconds somebody comes too late for a hard ball, this far from the net and this high. Over their head it is gone before the racket is up.
+ * At the knees, far back, they wait for the glass with the racket low: that is out of the air, and right off the turf it is twice as hard.
+ * A ball at the hip, or at the net where the racket is up already, is what `rushOf` and `jamOf` are about.
+ */
+export function lateFor(depth: number, z: number, speed: number): number {
+  if (speed <= 12) return 0;
+  if (z > OVERHEAD_FROM) return 0.35 * share((speed - 14) / 5);
+  return depth <= 4.5 || z >= 1.2 ? 0 : 0.35 * share((depth - 4.5) / 2) * share((1.2 - z) / 0.5) * share((speed - 12) / 6);
+}
+/** Seconds that somebody waits to see whether the ball really leaves the court before they run out after it. Whoever is steered makes up their own mind. */
+export const DOUBTS = 0.45;
 /** Where a player likes to have the ball. */
 const COMFORT_REACH = 0.7;
 
@@ -206,7 +220,7 @@ export function findContacts(
     if (stage < fromStage) continue;
     // Out there is room for a full swing at the hip, and nobody smashes at a fence.
     if (beyond && (z > OVERHEAD_FROM || stage === 0)) continue;
-    if (stage > 1 && f.climbs && z > heightOffGlass(depth)) continue;
+    if (stage > 1 && !beyond && ((f.climbs && z > heightOffGlass(depth)) || (f.shoots && f.vz[i]! > SHOOTS_UP))) continue;
     const kind: ContactKind = beyond
       ? Kind.Outside
       : stage === 0
@@ -224,6 +238,11 @@ export function findContacts(
     // Everybody waits for a ball that comes off the wire. When it drops instead, nobody knows until it does.
     const since = f.held ? f.t[i]! - f.wireT : -1;
     if (since >= 0 && slack > since - legs.reaction) slack = since - legs.reaction;
+    if (beyond) {
+      if (!trail) slack -= DOUBTS;
+    } else if (stage < 2 && f.shoots) {
+      slack -= lateFor(depth, z, Math.sqrt(f.vx[i]! ** 2 + f.vy[i]! ** 2 + f.vz[i]! ** 2)) * (stage ? 2 * halfVolleyOf(f.t[i]! - f.bounceT) : 1);
+    }
     if (slack <= 0) continue;
     let score = spare(kind, slack) * heightScore(kind, z);
     if (stage > 0) score *= roomScore(x, y) * (1 - 0.45 * halfVolleyOf(f.t[i]! - f.bounceT));

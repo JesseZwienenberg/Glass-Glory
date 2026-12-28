@@ -2,6 +2,7 @@
  * The opening in the fence beside the net, for the bodies on screen: whoever ran after a ball that left the court goes out and
  * comes back in through there, and never through the wire. The engine has its own rules for the run itself, in `src/sim/movement.ts`.
  */
+import { HALF_WIDTH } from '../sim/court.ts';
 import { clamp, mix, smooth, type P2 } from './space.ts';
 
 /** How close to the fence the middle of a body gets, on the inside and on the outside, and how far to the ends of the court. */
@@ -28,6 +29,17 @@ export function clear(p: P2, out: boolean): P2 {
   if (x < least) x = mix(out ? least : x, mix(x, least, smooth((x - GONE) / 0.6)), open);
   return { x: Math.sign(p.x) * x, z };
 }
+
+/**
+ * A body stands where its stroke wants it, and that can be a metre from where the engine has them. While the engine takes somebody through the
+ * gate (`spot`, on the court), the body goes through there with them, and not through the wire beside it.
+ */
+export function through(p: P2, spot: { x: number; y: number }): P2 {
+  const past = Math.abs(spot.x) - HALF_WIDTH;
+  const k = (1 - smooth(past < 0 ? -past / 0.8 : past / 0.38)) * smooth((1.4 - Math.abs(spot.y)) / 0.4);
+  return { x: p.x, z: mix(p.z, clamp(p.z, -WITHIN, WITHIN), k) };
+}
+const WITHIN = 0.9;
 
 /** The last step outside and the first one inside, on this `side` of the court and at this `end` of it: 1 or -1. */
 export const gateway = (side: number, end: number): readonly [P2, P2] => [{ x: 5.45 * side, z: 0.62 * end }, { x: 4.4 * side, z: 0.85 * end }];

@@ -198,6 +198,8 @@ export class Flight {
   leftT = Infinity;
   /** See `Physics.climbs`. */
   climbs = true;
+  /** Whether it goes past every racket while it shoots up off the glass, see `SHOOTS_UP`. */
+  shoots = true;
 }
 
 /** What the glass gives a ball that climbs it, in m/s, when it would give any other ball `plain`. */
@@ -480,6 +482,7 @@ export function simulate(out: Flight, ph: Physics, team: number, l: Launch, rng:
   out.held = false;
   out.leftT = Infinity;
   out.climbs = ph.climbs;
+  out.shoots = ph.outside;
   B[3] = wx;
   B[4] = wy;
   B[5] = wz;
