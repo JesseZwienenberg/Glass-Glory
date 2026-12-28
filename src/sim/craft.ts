@@ -39,7 +39,14 @@ export const Rules = {
   Tempo: 14,
   /** Somebody with flair who runs back after a ball that has passed them can hit it between their legs. */
   Legs: 15,
-  /** Whoever has the ball close to their own side glass can boast it off there. 16 to 18 are of other changes that were made at the same time. */
+  /**
+   * The harder a kick goes into the back glass, the further along the court it comes down, so a por tres is not always at the gate, and from past
+   * the gate only the lob is left. Only towards the corner, so a smash comes back over the net as seldom as it did before `IntoNet`.
+   */
+  Strewn: 16,
+  /** An overhead is hit with a stretched arm, and higher only by a jump. */
+  Arm: 17,
+  /** Whoever has the ball close to their own side glass can boast it off there. There is no 18: that number was kept for a change that came later. */
   Angle: 19,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];

@@ -198,7 +198,7 @@ describe('in a match', () => {
         const many = shown.length;
         expect(p.again.value!.what).toBe(momentName(film!, shown.at(-1)![0]!));
         then(p, on);
-        // Once is enough. After the last point the match is over, and there is nothing to go on to.
+        // Once is enough. After the last point nothing comes any more.
         if (!done) expect(p.phase.value).not.toBe('replay');
         expect(shown).toHaveLength(many);
         continue;

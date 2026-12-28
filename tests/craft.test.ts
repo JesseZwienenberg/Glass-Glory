@@ -120,7 +120,7 @@ describe('a smash that nobody gets to', () => {
     for (const shot of ['smash', 'kick'] as const)
       for (const power of [0, 0.5, 1])
         for (const spin of [0, 0.4, 0.75, 1])
-          for (const [tx, deep] of [[0, 4], [0, 7], [-3, 5], [3, 5], [1.5, 7.5], [1.5, 8.4], [overSide(1, -1), OVER_SIDE], [overSide(1, 1), OVER_SIDE]] as const) {
+          for (const [tx, deep] of [[0, 4], [0, 7], [-3, 5], [3, 5], [1.5, 7.5], [1.5, 8.4], [-1, 8.4], [3.8, 8.4], [overSide(1, -1), OVER_SIDE], [overSide(1, 1), OVER_SIDE]] as const) {
             const s = strokeOf(hands(p), { shot, risk: 'normal', power, spin });
             const ty = deep * DIR;
             solveLaunch(physics, s, c, flightTime(c, s, tx, ty), tx, ty, l);
@@ -167,7 +167,9 @@ describe('a smash that nobody gets to', () => {
 
   test('is hard to bring back from further away even for a master, and never gets to their own back glass', () => {
     expect(best(average(0), EASY).back).toBeGreaterThan(0.8);
-    expect(best(average(0), DEEPER).back).toBeLessThan(0.6);
+    // For a few hours in December every full kick to the back of the court came back from here, because it kept its speed along the court.
+    expect(best(average(0), DEEPER).back).toBeLessThan(0.45);
+    expect(best(average(0), [5.5, 2.6]).back).toBeLessThan(0.25);
     expect(best(average(0), FAR).back).toBeLessThan(0.2);
     for (const level of [0, 2, 4]) for (const from of [GIFT, EASY, DEEPER, FAR]) expect(best(average(level), from).glass, `${level}`).toBe(0);
   });
