@@ -84,6 +84,8 @@ export interface Physics {
   rescues: boolean;
   /** Off the side a high ball is no bajada, and a drive with hardly any power is a drop shot. See `Contact.aside` and `dropsFrom`. */
   tidy: boolean;
+  /** An overhead is hit where an arm gets to it, and only by a jump when there is no other way, see `ARM`. False for points from before that. */
+  arm: boolean;
   windX: number;
   windY: number;
 }
@@ -111,6 +113,7 @@ export function physicsOf(c: Conditions): Physics {
     springs: HOLD.springs,
     rescues: true,
     tidy: true,
+    arm: true,
     windX: c.indoor ? 0 : c.windX,
     windY: c.indoor ? 0 : c.windY,
   };
@@ -243,6 +246,8 @@ export class Flight {
   rescues = true;
   /** `Physics.tidy` of the point it was hit in. */
   tidy = true;
+  /** `Physics.arm` of the point it was hit in. */
+  arm = true;
 }
 
 /** What the glass gives a ball that climbs it, in m/s, when it would give any other ball `plain`. */
@@ -579,6 +584,7 @@ export function simulate(out: Flight, ph: Physics, team: number, l: Launch, rng:
   out.wallX = 0;
   out.rescues = ph.rescues;
   out.tidy = ph.tidy;
+  out.arm = ph.arm;
   B[3] = wx;
   B[4] = wy;
   B[5] = wz;

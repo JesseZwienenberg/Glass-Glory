@@ -1,5 +1,5 @@
 import { GATE, HALF_LENGTH, HALF_WIDTH, facing, netHeight, sideFenceHeight } from './court.ts';
-import { Kind, hardOf, jamOf, lowOf, rushOf, type Contact } from './contact.ts';
+import { ARM, Kind, hardOf, jamOf, lowOf, rushOf, type Contact } from './contact.ts';
 import { CRAFT, NOW, Rules, averageOf, besides, dialsOf, greenIn, greenOf } from './craft.ts';
 import { freeFlight, type Launch, type Physics } from './physics.ts';
 import { NONE, qualitiesOf, qualityIn, type Qualities } from './qualities.ts';
@@ -622,7 +622,7 @@ export function gauge(p: SimPlayer, c: Contact, rules: Rules = NOW): Contact {
   if (c.heavy !== 0) m *= 1 + c.heavy;
   const z = c.z;
   // Overheads get harder with every step back from the net.
-  if (!glassy && (c.kind === Kind.Overhead || c.kind === Kind.High)) m *= 1 + 0.5 * Math.max(0, 2.35 - z) + 0.07 * Math.max(0, Math.abs(c.y) - 4);
+  if (!glassy && (c.kind === Kind.Overhead || c.kind === Kind.High)) m *= 1 + 0.5 * Math.max(0, (c.arm ? ARM.from : 2.35) - z) + (c.arm ? ARM.wild * Math.max(0, z - ARM.best) : 0) + 0.07 * Math.max(0, Math.abs(c.y) - 4);
   else if (z < 0.55) m *= 1 + 1.3 * (0.55 - z);
   else if (z > 1.55) m *= 1 + 0.3 * (z - 1.55);
   m *= 1 + 0.6 * c.halfVolley;
@@ -753,7 +753,8 @@ const INTO_NET = 1.5;
 export function paceOf({ spec, pace, far, through }: Stroke, c: Contact): number {
   // No time means no swing, but a volley with everything in it hardly needs one.
   let v = pace * (1 - 0.35 * c.rush * (1 - through));
-  if (c.z < 2.5 && smashed(spec.name)) v *= 1 - 0.35 * (2.5 - c.z);
+  const full = c.arm ? ARM.from : 2.5;
+  if (c.z < full && smashed(spec.name)) v *= 1 - 0.35 * (full - c.z);
   // Whoever is on the way back hits it from behind the head.
   if (far) v -= far * Math.max(0, v - CRAFT.far.above) * Math.max(0, Math.min(CRAFT.far.to, Math.abs(c.y)) - CRAFT.far.from);
   if (c.flair && c.kind === Kind.Volley && Math.abs(c.y) < AT_NET) v *= c.flair.net.pace;
