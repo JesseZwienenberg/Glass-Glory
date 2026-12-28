@@ -1,3 +1,4 @@
+import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 import './on-disk.ts';
 import { HER_NAMES } from '../src/career/content/names.ts';
@@ -15,6 +16,19 @@ describe('faces', () => {
     const { faces } = bodies();
     expect(FACES.map((f) => f.id)).toEqual(Object.keys(faces).sort());
     for (const { id, hair, beard, old } of FACES) expect({ id, hair: faces[id]!.hair, beard: !!faces[id]!.beard, old: !!faces[id]!.old }).toEqual({ id, hair, beard: !!beard, old: !!old });
+  });
+
+  // Many phones forget the colour of what is see-through, whatever they are asked. Everybody had a black face there.
+  test('and bodies have no see-through pictures, and every face has its three', () => {
+    const folder = 'src/view/bodies/';
+    const all = [...readdirSync(folder), ...readdirSync(`${folder}faces`).map((f) => `faces/${f}`)].filter((f) => f.endsWith('.webp'));
+    for (const f of all) {
+      const b = readFileSync(folder + f);
+      const kind = b.toString('latin1', 12, 16);
+      // The three ways to write such a picture: one never is see-through, and the others have a bit that says so.
+      expect({ f, seeThrough: kind === 'VP8 ' ? false : kind === 'VP8X' ? (b[20]! & 0x10) !== 0 : (b[24]! & 0x10) !== 0 }).toEqual({ f, seeThrough: false });
+    }
+    for (const { id } of FACES) expect(all).toEqual(expect.arrayContaining([`faces/${id}.webp`, `faces/${id}-hair.webp`, `faces/${id}-folds.webp`]));
   });
 
   test('are never the same for two people on court, and whoever comes first keeps their own', () => {

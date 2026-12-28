@@ -724,10 +724,10 @@ def main(library, folder):
                 what = np.where(np.isnan(x), 0, np.where(row > 0.6, np.where(col < 0.35, 4, np.where((y > -1.2) | (where[..., 2] < -1.3), 2, 1)), 1))
                 picture, bump, more = pictures.head(library, key, (np.nan_to_num(where, nan=9), what))
                 info.update(more)
-                Image.fromarray(picture, 'RGBA').save(OUT / f'faces/{key}.webp', quality=72, alpha_quality=50, method=6, exact=True)
+                pictures.save(picture, OUT / f'faces/{key}.webp', OUT / f'faces/{key}-hair.webp', 72, 70)
                 Image.fromarray(bump).save(OUT / f'faces/{key}-folds.webp', quality=64, method=6)
                 sheets[key] = picture
-                print(key, info, (OUT / f'faces/{key}.webp').stat().st_size, (OUT / f'faces/{key}-folds.webp').stat().st_size, flush=True)
+                print(key, info, *((OUT / f'faces/{key}{k}.webp').stat().st_size for k in ('', '-hair', '-folds')), flush=True)
     if draw:
         band = borders([(whole[s][0]['shirt'], whole[s][0].get('bust')) for s in whole], [whole[s][1] for s in whole], [s == 'man' for s in whole])
         pictures.bodies(library, band, OUT)
@@ -749,7 +749,7 @@ def main(library, folder):
                 light = 0.4 + 0.6 * light
             if is_head:
                 # Hair lets light through, also where one lock lies over another.
-                sheet = np.asarray(Image.open(OUT / f'faces/{name[5:]}.webp').getchannel('A'), np.float32) / 255
+                sheet = np.asarray(Image.open(OUT / f'faces/{name[5:]}-hair.webp').convert('L'), np.float32) / 255
                 x, y = [np.clip((part.uv[:, i] * sheet.shape[1 - i]).astype(int), 0, sheet.shape[1 - i] - 1) for i in (0, 1)]
                 light = light + (0.5 - 0.5 * light) * np.where(part.fade > 0, 0, sheet[y, x])
                 light = np.where(part.fade == EYE, np.maximum(light, 0.72), np.where(part.fade == LOOSE, 0.55 + 0.45 * light, light))
