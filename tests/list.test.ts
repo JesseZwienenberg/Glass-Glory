@@ -36,7 +36,7 @@ describe('a bajada', () => {
         if (c.aside) {
           seen.side++;
           expect(w.shots).not.toContain('bajada');
-          expect(w.shots).toContain(w.kind === Kind.Behind ? 'boast' : r.isReturn ? 'return' : 'ground');
+          expect(w.shots).toContain(w.kind === Kind.Legs ? 'tweener' : w.kind === Kind.Behind ? 'boast' : r.isReturn ? 'return' : 'ground');
         } else if (w.shots.includes('bajada')) {
           seen.back++;
           // It has just come from there, so it still moves away from it.

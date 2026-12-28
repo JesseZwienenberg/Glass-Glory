@@ -12,10 +12,11 @@ import { BALL_RADIUS, DOUBTS, End, Ev, Flight, STEP, losesPoint, simulate, type 
 import type { Match } from '../sim/match.ts';
 import { intoNet } from '../sim/shots.ts';
 import type { Choice, Rally, Reason, StrokeRecord } from '../sim/rally.ts';
+import { flairIn } from '../sim/players.ts';
 import { Rng } from '../sim/rng.ts';
 import { endsSwapped, type Score } from '../sim/score.ts';
 import type { Risk, Shot } from '../sim/types.ts';
-import { flairIn, trickFor, type Trick } from './tricks.ts';
+import { trickFor, type Trick } from './tricks.ts';
 
 export type Surface = 'turf' | 'glass' | 'mesh' | 'net';
 export interface Mark {
@@ -175,7 +176,9 @@ export function shoot(film: Film, r: Rally, ch: Choice, freeze: number | null = 
     turns: [],
     trick: null,
   };
-  if (!film.strokes.some((s) => s.trick)) stroke.trick = showOff(film, r, stroke);
+  // Between the legs is a shot of its own, and not only what it looks like.
+  if (stroke.shot === 'tweener') stroke.trick = 'tweener';
+  else if (!film.strokes.some((s) => s.trick)) stroke.trick = showOff(film, r, stroke);
   film.strokes.push(stroke);
   film.pending = null;
   if (r.over) finish(film, r, stroke);

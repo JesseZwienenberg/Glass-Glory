@@ -34,6 +34,7 @@ export const SHOTS = [
   'kick',
   'drop',
   'rulo',
+  'tweener',
 ] as const;
 export type Shot = (typeof SHOTS)[number];
 

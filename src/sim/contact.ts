@@ -20,10 +20,12 @@ export const Kind = {
   Outside: 6,
   /** After the bounce, by somebody who has been passed: the ball is behind them, on its way to their own back glass. */
   Behind: 7,
+  /** The same ball a little later and lower, by somebody with flair who has caught up with it: between their legs. */
+  Legs: 8,
 } as const;
 export type ContactKind = (typeof Kind)[keyof typeof Kind];
 /** One more than the highest of them, for lists that have a place for each. A rally never offers a serve together with anything else. */
-export const KINDS = 8;
+export const KINDS = 9;
 
 /** Balls above this height are played overhead. */
 export const OVERHEAD_FROM = 2.05;
@@ -57,6 +59,21 @@ export const BEHIND = {
   worth: 0.5,
   /** And with another way that is more comfortable than this, before or after the glass, nobody thinks of it. */
   enough: 0.25,
+};
+/**
+ * A ball that has passed somebody, between the legs: with the back to the net they run until they are over it, and hit it straight on over the
+ * net. Only for whoever likes to show off (`Legs.showy`), and only when a boast is all that is left otherwise.
+ */
+export const LEGS = {
+  /** Metres that the ball may still be away when they hit it: the last long step goes over it. */
+  reach: 1,
+  /** How low it has to be, or it does not fit, and how high for a racket to get under it. */
+  high: 0.62,
+  low: 0.18,
+  /** Metres that it is behind where they stood when it was hit, and the room that the swing needs to the glass and to the fence. */
+  past: 0.7,
+  glass: 0.55,
+  side: 0.4,
 };
 const between = (v: number, { from, to }: { from: number; to: number }): number => share((v - from) / (to - from));
 
@@ -120,6 +137,8 @@ export class Contact {
   alongX = 0;
   /** Whether the net counts from behind, see `Physics.netCounts`. */
   netCounts = false;
+  /** Whether a por tres also comes down well past the net, see `Physics.strewn`. */
+  strewn = false;
   /** See `Physics.tidy`. */
   tidy = false;
   /** What makes this ball hard for this player; filled in by `gauge` in shots.ts. */
@@ -163,6 +182,7 @@ export class Contact {
     this.off = o.off;
     this.alongX = o.alongX;
     this.netCounts = o.netCounts;
+    this.strewn = o.strewn;
     this.tidy = o.tidy;
     this.trouble = o.trouble;
     this.paceTrouble = o.paceTrouble;
@@ -285,6 +305,7 @@ export function findContacts(
   const back = -facing(team);
   const n = f.n;
   const behind = f.rescues ? Math.max(BEHIND.from, body.y * back + BEHIND.past) : Infinity;
+  const legged = legs.showy > 0 ? Math.max(BEHIND.from, body.y * back + LEGS.past) : Infinity;
   for (let i = 3; i < n; i += 2) {
     const z = f.z[i]!;
     if (z > MAX_HEIGHT || z < MIN_HEIGHT) continue;
@@ -332,6 +353,15 @@ export function findContacts(
         }
       }
     }
+    if (depth > legged && depth < HALF_LENGTH - LEGS.glass && Math.abs(x) < HALF_WIDTH - LEGS.side && stage > 0 && z > LEGS.low && z < LEGS.high) {
+      const late = Math.min(seen, f.t[i]! - (trail ? reachedAt(trail, body, legs, x, y, LEGS.reach) : timeToReach(body, legs, x, y, LEGS.reach)) - hold);
+      const score = late <= 0 ? 0 : BEHIND.worth * spare(Kind.Legs, late);
+      if (score > bestScore[Kind.Legs]!) {
+        bestScore[Kind.Legs] = score;
+        bestIndex[Kind.Legs] = i;
+        bestSlack[Kind.Legs] = late;
+      }
+    }
     if (beyond) {
       // Whatever kept them busy may be over by the time that they see it go.
       if (doubts) slack -= f.lured ? off - hold : f.doubts;
@@ -350,7 +380,9 @@ export function findContacts(
     }
   }
 
-  if (bestScore[Kind.Behind]! > 0 && bestScore.some((v, k) => k !== Kind.Behind && v > BEHIND.enough)) bestScore[Kind.Behind] = 0;
+  if (bestScore[Kind.Behind]! > 0 && bestScore.some((v, k) => k < Kind.Behind && v > BEHIND.enough)) bestScore[Kind.Behind] = 0;
+  // Nobody shows off with a ball that they can play at ease.
+  if (bestScore[Kind.Behind] === 0) bestScore[Kind.Legs] = 0;
 
   let best = 0;
   const right = facing(team) * (leftHanded ? -1 : 1);
@@ -370,6 +402,7 @@ export function findContacts(
     c.off = k === Kind.Outside ? off : 0;
     c.alongX = f.lured ? f.wallX : body.x;
     c.netCounts = f.netCounts;
+    c.strewn = f.strewn;
     c.tidy = f.tidy;
     c.t = f.t[i]!;
     c.x = f.x[i]!;
@@ -390,7 +423,7 @@ export function findContacts(
     const offset = (c.x - body.x - body.vx * body.delay) * right;
     const step = 0.15 + 0.7 * Math.min(1, c.slack / 0.7);
     c.beside = Math.abs(offset);
-    c.forehand = offset > -step || k === Kind.Overhead || k === Kind.High;
+    c.forehand = offset > -step || k === Kind.Overhead || k === Kind.High || k === Kind.Legs;
   }
   return best;
 }
@@ -411,8 +444,10 @@ export function standAt(body: Body, legs: Legs, c: Contact): void {
   const dist = Math.sqrt(dx * dx + dy * dy);
   // Late means stretched, and stretched means still falling forward after the hit.
   const late = c.slack < 0.35 ? 1 - c.slack / 0.35 : 0;
-  const most = STRETCH + (c.kind === Kind.Behind ? BEHIND.reach : 0);
-  const gap = COMFORT_REACH + (most - COMFORT_REACH) * late;
+  const most = c.kind === Kind.Legs ? LEGS.reach : STRETCH + (c.kind === Kind.Behind ? BEHIND.reach : 0);
+  // Between the legs they stand over it.
+  const least = c.kind === Kind.Legs ? 0 : COMFORT_REACH;
+  const gap = least + (most - least) * late;
   if (dist > gap) {
     const k = (dist - gap) / dist;
     body.x += dx * k;

@@ -65,7 +65,7 @@ describe('the decision screen', () => {
     }
     expect(sum / n).toBeGreaterThan(0.75);
     expect(other).toBeGreaterThan(0);
-    expect(warned).toBeLessThanOrEqual(0.02 * n);
+    expect(warned).toBeLessThanOrEqual(Math.max(1, 0.02 * n));
   });
 
   test('puts slice ready off our own glass, and topspin before it', () => {

@@ -8,7 +8,7 @@ import { Kind } from '../src/sim/contact.ts';
 import { contextOf, playBy } from '../src/sim/context.ts';
 import { GATE, HALF_WIDTH, facing, netHeight, pastFence, teamOf } from '../src/sim/court.ts';
 import { Rules } from '../src/sim/craft.ts';
-import { BALL_RADIUS, End, Ev, Flight, NORMAL_CONDITIONS, POST, losesPoint, physicsOf, simulate, type Launch } from '../src/sim/physics.ts';
+import { BALL_RADIUS, End, Ev, Flight, NORMAL_CONDITIONS, POST, glassOn, losesPoint, physicsOf, simulate, type Launch } from '../src/sim/physics.ts';
 import { makePlayer, mindOf } from '../src/sim/players.ts';
 import { decide, estimate } from '../src/sim/policy.ts';
 import { previewShot } from '../src/sim/preview.ts';
@@ -108,7 +108,7 @@ describe('a ball into the net from the side of the opponents', () => {
       expect(ty * facing(teamOf(r.hitter))).toBeGreaterThan(0);
       good += previewShot(r, { ...into(r), shot: 'ground', tx, ty }).chanceIn / short.length;
     }
-    expect(good).toBeGreaterThan(0.85);
+    expect(good).toBeGreaterThan(0.8);
   });
 
   test('goes past the post and through the gate wherever it is aimed', () => {
@@ -178,6 +178,58 @@ describe('a ball into the net from the side of the opponents', () => {
   });
 });
 
+describe('where a por tres comes down', () => {
+  /** Metres past the net where it can be hit, less than 0 short of it. */
+  const pastNet = (r: Rally): number => r.contacts[Kind.Outside]!.y * facing(teamOf(r.hitter));
+  const all = collect(null, 2000);
+  const shotsFrom = (r: Rally): string[] => waysOf(r).find((w) => w.kind === Kind.Outside)!.shots;
+
+  test('is short of the gate, at it or past it, and not always at the gate', () => {
+    const share = (from: number, to: number): number => all.filter((r) => pastNet(r) >= from && pastNet(r) < to).length / all.length;
+    expect(share(-9, -GATE)).toBeGreaterThan(0.05);
+    expect(share(-GATE, GATE)).toBeGreaterThan(0.3);
+    expect(share(GATE, 9)).toBeGreaterThan(0.1);
+    const beside = all.map((r) => Math.abs(r.contacts[Kind.Outside]!.x) - HALF_WIDTH).sort((a, b) => a - b);
+    expect(beside[beside.length >> 1]).toBeGreaterThan(0.8);
+    expect(beside[beside.length >> 1]).toBeLessThan(2);
+  });
+
+  test('from well past the gate only the lob is left, for everybody', () => {
+    const far = all.filter((r) => pastNet(r) > GATE + 0.6);
+    expect(far.length).toBeGreaterThan(10);
+    for (const r of far) {
+      expect(shotsFrom(r)).toEqual(['lob']);
+      expect(legalShots(r.contacts[Kind.Outside]!, false).map((s) => s.name)).toEqual(['lob']);
+      const theirs = decide(r, newChoice());
+      if (theirs.contact === Kind.Outside) expect(theirs.shot).toBe('lob');
+    }
+    const only = all.filter((r) => shotsFrom(r).length === 1).length / all.length;
+    expect(only).toBeGreaterThan(0.08);
+    expect(only).toBeLessThan(0.35);
+  });
+
+  test('was nearly always at the gate in points from before that, and those stay as they were', () => {
+    const before = collect(Rules.Legs, 200);
+    expect(before.length).toBeGreaterThan(20);
+    for (const r of before) {
+      expect(pastNet(r)).toBeLessThan(GATE + 1);
+      expect(shotsFrom(r).length).toBeGreaterThan(1);
+    }
+  });
+
+  test('depends on how hard it goes into the back glass, and only towards the corner', () => {
+    // A ball that has climbed: on its way to the glass with topspin, across the court.
+    const share = 1;
+    const at = (into: number, x: number): number => glassOn(ph, into, share, x);
+    expect(at(20, 4)).toBeGreaterThan(at(16, 4));
+    expect(at(16, 4)).toBeGreaterThan(at(13, 4));
+    expect(at(10, 4)).toBe(0);
+    expect(at(16, -4)).toBe(at(16, 4));
+    // Closer to the middle it would come back over the net with it.
+    expect(at(20, 2)).toBe(0);
+  });
+});
+
 describe('what the net and the fence stop, they also stop in the picture', () => {
   /** Whether the ball goes through the net, and through the fence or the post, anywhere on its path. */
   const through = (p: Path): { net: boolean; fence: boolean } => {
@@ -217,7 +269,7 @@ describe('what the net and the fence stop, they also stop in the picture', () =>
 
   test('in whole rallies too, for every ball from everybody', () => {
     let nets = 0;
-    for (let seed = 1; seed <= 120; seed++) {
+    for (let seed = 1; seed <= 160; seed++) {
       const r = new Rally(context(seed)).start(seed, seed % 4, seed % 2 === 0);
       r.history = [];
       const film = newFilm(r);

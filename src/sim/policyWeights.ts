@@ -99,7 +99,8 @@ export const WEIGHTS: {
     smash: -0.0323,
     kick: -0.0102,
     drop: -0.0068,
-    rulo: 0.0067
+    rulo: 0.0067,
+    tweener: 0
   },
   kind: [
     0.0031,
@@ -109,6 +110,7 @@ export const WEIGHTS: {
     -0.0132,
     0,
     -0.0232,
+    0,
     0
   ]
 };
