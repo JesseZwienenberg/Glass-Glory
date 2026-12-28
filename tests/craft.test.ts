@@ -202,6 +202,26 @@ describe('qualities', () => {
     expect(side(true, { offGlass: 15 })).toBe(side(true, { offGlass: -15 }));
   });
 
+  test('and a hard ball at the feet or into the body comes back loose, less so from a good blocker', () => {
+    const block = (level: number, blocking: number, o: Partial<Contact>): { wide: number; time: number; c: Contact } => {
+      const p = { ...average(level), qualities: { ...average(level).qualities, blocking } } as SimPlayer;
+      const c = ball(p, { kind: Kind.Volley, y: -3, z: 1.1, slack: 0.1, beside: 0.8, ...o });
+      const s = strokeOf(hands(p), { shot: 'volley', risk: 'normal', power: -0.3, spin: 0.25 });
+      return { wide: spreadFactor(s, c, 1), time: flightTime(c, s, 1, 7), c };
+    };
+    for (const [level, vy] of [[5, -21], [2, -30], [0, -35]] as const) {
+      const [easy, feet, body] = [{}, { z: 0.35 }, { beside: 0 }].map((o) => block(level, 0, { vy, ...o }));
+      expect(feet!.wide, `${level}`).toBeGreaterThan(1.7 * easy!.wide);
+      expect(body!.wide, `${level}`).toBeGreaterThan(1.25 * easy!.wide);
+      // It floats back, slower and higher, so whoever smashed gets an easy next one.
+      for (const hard of [feet!, body!]) expect(hard.time, `${level}`).toBeGreaterThan(1.05 * easy!.time);
+      expect(block(level, 18, { vy, z: 0.35 }).c.jam).toBeLessThan(0.4 * block(level, -18, { vy, z: 0.35 }).c.jam);
+      // With time to step aside, or when it does not come hard, nobody is jammed.
+      expect(block(level, 0, { vy, beside: 0, slack: 0.35 }).c.jam).toBeLessThan(0.25);
+      expect(block(level, 0, { vy: -9, z: 0.35 }).c.jam).toBe(0);
+    }
+  });
+
   test('of whoever holds the phone do not exist until training gives them: they start with none', () => {
     expect(Object.values(qualitiesOf({ ...makePlayer({ id: 'me', rating: 7 }), qualities: undefined } as unknown as SimPlayer)).every((v) => v === 0)).toBe(true);
   });
