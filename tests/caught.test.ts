@@ -262,19 +262,24 @@ describe('on court', () => {
     const names = { names: ['You', 'Bea', 'Cas', 'Dee'], me: 0 };
     const shouts = new Set<string>();
     const again = new Set<string>();
+    let inside = 0;
     for (const { film, i } of films) {
       if (!film.over) continue;
       const { shot, hitter, path } = film.strokes[i]!;
       const last = i === film.strokes.length - 1;
+      // On its way out, and gone unless one of the others was there before the fence.
+      const out = path.out !== null && (last || film.strokes[i + 1]!.contact.kind === Kind.Outside);
+      if (shot === 'tapout' && path.out && !out) inside++;
       const won = last && film.over.winner === teamOf(hitter);
-      const special = shot === 'hook' ? won || !last : shot === 'tapout' && (won || path.out !== null);
+      const special = shot === 'hook' ? won || !last : shot === 'tapout' && (won || out);
       expect(momentsOf(film).some((m) => m.stroke === i)).toBe(special);
       if (special) again.add(momentName(film, { stroke: i, outside: false }));
-      if (special && shot === 'tapout') expect(momentName(film, { stroke: i, outside: false })).toBe(path.out ? 'Tapped out!' : 'Tapped down!');
+      if (special && shot === 'tapout') expect(momentName(film, { stroke: i, outside: false })).toBe(out ? 'Tapped out!' : 'Tapped down!');
       const { shout, line } = endingOf(film, names as never);
       if (i === film.strokes.length - 1) shouts.add(shout);
       expect(line.length).toBeGreaterThan(10);
     }
+    expect(inside).toBeGreaterThan(0);
     expect(again).toContain('Over the net!');
     expect(again).toContain('Tapped out!');
     expect([...shouts].some((s) => /Tapped out/.test(s))).toBe(true);
