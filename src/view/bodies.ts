@@ -17,18 +17,23 @@ export interface Part {
   /** Its triangles in `tri`, the few of them for mirrors and shadows in `few`, and the fewest for whoever watches in `crowd`: where they start and how many corners. */
   tri: [number, number]; few: [number, number]; crowd: [number, number];
 }
-/** What the corners of a hand do when it closes around a handle. */
-export interface Grip { from: number; n: number; at: Int8Array; size: number }
+/** How far corners go: a hand that closes around a handle, or a face that smiles. */
+export interface Way { from: number; n: number; at: Int8Array; size: number }
+/** What a face can do, besides nothing. Each goes from 0 to 1. */
+export const MOODS = ['joy', 'strain'] as const;
+export type Mood = (typeof MOODS)[number];
 export interface Baked {
   n: number;
   parts: Record<string, Part>;
   joints: Record<string, [number, number, number]>;
-  grips: { L: Grip; R: Grip };
+  grips: { L: Way; R: Way };
+  /** For all heads together, which are the last of the corners. */
+  moods: Record<Mood, Way>;
   /** Points on a head without hair, one after the other: headbands and caps go around it. */
   skull: number[];
   pos: Int16Array; size: number;
   uv: Uint16Array; bone: Uint8Array; weight: Uint8Array;
-  /** On a head: `LOOSE` hair, an `EYE`, and below that how much of the skin of the body is there instead of the picture, up to `BARE`. */
+  /** On a head: `LOOSE` hair, an `EYE`, what is in the `MOUTH`, and below that how much of the skin of the body is there instead of the picture, up to `BARE`. */
   fade: Uint8Array;
   /** How much light gets to a corner. */
   light: Uint8Array;
@@ -57,11 +62,13 @@ export interface Bodies {
 export const STUFF = { skin: 0, sock: 1, shirt: 2, shorts: 3, shoe: 4, head: 5 } as const;
 export const LOOSE = 255;
 export const EYE = 250;
+export const MOUTH = 240;
 export const BARE = 200;
 
 type Lists = 'pos' | 'size' | 'uv' | 'bone' | 'weight' | 'fade' | 'light' | 'weld' | 'tri' | 'few' | 'crowd';
-type Raw = Omit<Baked, Lists | 'grips'> & {
-  grips: Record<'L' | 'R', { from: number; n: number; at: number; size: number }>;
+type RawWay = Omit<Way, 'at'> & { at: number };
+type Raw = Omit<Baked, Lists | 'grips' | 'moods'> & {
+  grips: Record<'L' | 'R', RawWay>; moods: Record<Mood, RawWay>;
   pos: [number, number];
 } & Record<Exclude<Lists, 'pos' | 'size'>, number>;
 
@@ -72,9 +79,9 @@ function read(file: ArrayBuffer): Bodies {
   const baked = (r: Raw): Baked => {
     const parts = Object.values(r.parts);
     const count = (k: 'tri' | 'few' | 'crowd'): number => Math.max(...parts.map((p) => p[k][0] + p[k][1]));
-    const grip = (s: 'L' | 'R'): Grip => ({ ...r.grips[s], at: new Int8Array(file, start + r.grips[s].at, 3 * r.grips[s].n) });
+    const way = (w: RawWay): Way => ({ ...w, at: new Int8Array(file, start + w.at, 3 * w.n) });
     return {
-      n: r.n, parts: r.parts, joints: r.joints, skull: r.skull, grips: { L: grip('L'), R: grip('R') },
+      n: r.n, parts: r.parts, joints: r.joints, skull: r.skull, grips: { L: way(r.grips.L), R: way(r.grips.R) }, moods: { joy: way(r.moods.joy), strain: way(r.moods.strain) },
       pos: new Int16Array(file, start + r.pos[0], 3 * r.n), size: r.pos[1],
       uv: new Uint16Array(file, start + r.uv, 2 * r.n), bone: new Uint8Array(file, start + r.bone, 4 * r.n), weight: new Uint8Array(file, start + r.weight, 4 * r.n),
       fade: new Uint8Array(file, start + r.fade, r.n), light: new Uint8Array(file, start + r.light, r.n), weld: new Uint16Array(file, start + r.weld, r.n),

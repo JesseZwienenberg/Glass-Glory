@@ -462,3 +462,7 @@ One line each: what was chosen, and why.
 - **One height for all five overheads**, although a víbora is hit a little lower than a smash in reality: the moment to hit is chosen before the shot, and a height per shot would make time stop at another moment for every line of the list.
 - **No víbora above 2.6 metres**: it is hit beside the shoulder, and nobody does that in a jump.
 - **Newly trained weights lost once more**, 48.6 points in 100 at levels 0 to 2, so the present ones stay.
+- **The faces were made friendlier and got expressions, and none was thrown out** (Jesse, 28 December: the players' faces look "a bit mortifying"): they were photographed with an empty face, stared with tiny pupils and never moved. With that repaired there was no face left that anybody would want to go, and careers keep the face they have.
+- **Only two expressions, a smile and effort**: those are what you see on a court from a few metres away. Every other one costs the same again to load, and nobody would tell them apart.
+- **In a point nobody smiles**: a friendly face is right before a match and after a point, but somebody who smiles at a smash that comes at them looks fake.
+- **The expressions come from the library that the people come from**: they were made for these very faces. A smile of our own for 29 different mouths would never fit them all.
