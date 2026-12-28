@@ -50,9 +50,11 @@ export const Rules = {
   Angle: 19,
   /** Good players catch a smash that goes back over the net: they jump and tap it out, or reach over the net and put it into that from the other side. */
   Tap: 20,
+  /** A ball between the legs is for a ball that somebody ran after, not for a hard one at the feet, and with room for the swing in front of the glass. And a boast pays for a hard ball as well. */
+  Passed: 21,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
-export const NOW: Rules = Rules.Tap;
+export const NOW: Rules = Rules.Passed;
 
 /** The average attribute of a level 8 and of the very best, a level 0. */
 const NOVICE = 41;
