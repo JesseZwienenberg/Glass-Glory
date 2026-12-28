@@ -928,8 +928,8 @@ export class Director {
     if (s && k > 0) {
       const p = toScene(s.contact.x, s.contact.y, s.contact.z);
       this.flash.position.set(p.x, p.y, p.z);
-      this.flash.scale.setScalar((0.35 + (1 - k) * (0.6 + s.speed * 0.025)) * (scene ? 0.5 : 1));
-      this.flash.material.opacity = k * 0.9;
+      this.flash.scale.setScalar((0.3 + (1 - k) * (0.25 + s.speed * 0.012)) * (scene ? 0.7 : 1));
+      this.flash.material.opacity = k * k * 0.85;
     }
     let turf: Mark | undefined;
     let glass: Mark | undefined;
