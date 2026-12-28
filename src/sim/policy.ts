@@ -235,7 +235,7 @@ function judge(ctx: PointContext, team: number, c: Contact, s: Stroke, kind: Con
  * out of the air, and it is worth about ten points in a hundred less. Without this they let two out of five bounce that
  * they could have smashed, and lobbing every ball won three matches out of four.
  */
-const IN_THE_AIR = [0.06, 0.04, -0.025, 0, -0.05, 0, 0];
+const IN_THE_AIR = [0.06, 0.04, -0.025, 0, -0.05, 0, 0, 0];
 
 /** The backhand of an average player: see `gapOf`. */
 const USUAL_GAP = 0.27;

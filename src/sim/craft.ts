@@ -29,9 +29,11 @@ export const Rules = {
   Press: 9,
   /** Whoever runs out of the court waits longer to see whether the ball really leaves, and a rulo that is hit hard springs off the wire. */
   Spring: 10,
+  /** Whoever has been passed and can still get a racket on the ball plays it off their own back glass, up and back over the net. */
+  Rescue: 12,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
-export const NOW: Rules = Rules.Spring;
+export const NOW: Rules = Rules.Rescue;
 
 /** The average attribute of a level 8 and of the very best, a level 0. */
 const NOVICE = 41;

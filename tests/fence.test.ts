@@ -91,7 +91,7 @@ describe('the side fence', () => {
   test('a good rulo drops a decent part of the time, as often as the picture says, and most of those win the point', () => {
     let said = 0;
     let dropped = 0;
-    let gone = 0;
+    let won = 0;
     let n = 0;
     const list = rulos(24, 2);
     for (const at of list) {
@@ -100,13 +100,15 @@ describe('the side fence', () => {
         n++;
         if (losesPoint(f.end) || !f.held) continue;
         dropped++;
-        if (after.winner === teamOf(at.r.hitter)) gone++;
+        // Now and then somebody who has been passed boasts it before it gets to the fence, and that is a ball to smash.
+        while (!after.over) after.play(decide(after, newChoice()));
+        if (after.winner === teamOf(at.r.hitter)) won++;
       }
     }
     expect(dropped / n).toBeGreaterThan(0.25);
     expect(dropped / n).toBeLessThan(0.7);
     expect(Math.abs(dropped / n - said / list.length)).toBeLessThan(0.04);
-    expect(gone / dropped).toBeGreaterThan(0.4);
+    expect(won / dropped).toBeGreaterThan(0.6);
   });
 
   test('nobody knows that it drops before it does', () => {

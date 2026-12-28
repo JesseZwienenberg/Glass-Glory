@@ -597,6 +597,7 @@ export function gauge(p: SimPlayer, c: Contact, rules: Rules = NOW): Contact {
   const back = HALF_LENGTH - Math.abs(c.y);
   if (back < 0.7 && !beyond) c.room = 1 + 2.6 * (0.7 - back);
   if (beyond) m *= STRANGE;
+  if (c.kind === Kind.Behind) m *= BLIND;
   const side = Math.abs(HALF_WIDTH - Math.abs(c.x));
   if (side < 0.4) m *= 1 + 0.5 * (0.4 - side);
   if (!c.forehand && !now) m *= 1 + p.backhandGap;
@@ -613,6 +614,8 @@ export function gauge(p: SimPlayer, c: Contact, rules: Rules = NOW): Contact {
 
 /** Outside nobody has a line to go by, and they come running. */
 const STRANGE = 1.15;
+/** Whoever plays a ball that has passed them has their back to the net. */
+const BLIND = 1.6;
 
 /** What this player's own qualities make of a ball like this. */
 function suits(p: SimPlayer, c: Contact, q: Qualities, by: (typeof CRAFT)['quality'], glassy: boolean): number {
@@ -737,6 +740,17 @@ const OVER_FENCE = 0.55;
 /** Nobody hits a ball higher than this many seconds of flight, however close to the fence they are. */
 const HIGHEST = 3;
 
+/** How high a boast may get to the glass, in metres: above the glass is wire, and there it drops dead. */
+const UNDER_WIRE = 2.4;
+/** Share of its speed that a boast keeps at the glass. */
+const KEEPS = 0.66;
+/** The longest flight of a boast that still meets the glass and not the wire above it: from far away it cannot go as high. */
+function onGlass(c: Contact, ty: number): number {
+  const there = HALF_LENGTH - Math.abs(c.y);
+  const share = there / (there + (HALF_LENGTH + Math.abs(ty)) / KEEPS);
+  return Math.sqrt((2 * (UNDER_WIRE - c.z * (1 - share))) / (G * share * (1 - share)));
+}
+
 /**
  * Flight time to the target: as fast as the pace allows, but long enough to clear the net.
  * Works on a drag-free path; the launch solver corrects for the air afterwards.
@@ -746,6 +760,7 @@ export function flightTime(c: Contact, s: Stroke, tx: number, ty: number): numbe
     // A better lobber can afford a lower, faster lob. Never below racket height.
     const top = Math.max(c.z + 1, s.apex * (c.flair && s.spec.name === 'lob' ? c.flair.loft : 1));
     const usual = Math.sqrt((2 * (top - c.z)) / G) + Math.sqrt((2 * top) / G);
+    if (c.kind === Kind.Behind) return Math.min(usual, onGlass(c, ty));
     const over = entryOf(c, tx, ty);
     if (!over) return usual;
     const { share } = over;
@@ -824,7 +839,7 @@ function solveBoast(ph: Physics, s: Stroke, c: Contact, time: number, tx: number
   if (s.top !== 0) setSpin(l, s, tx - c.x, back * (toWall + toTarget));
   // Before the wall the ball is faster than after it.
   l.vx = (tx - c.x) / time;
-  l.vy = (back * (toWall + toTarget / 0.66)) / time;
+  l.vy = (back * (toWall + toTarget / KEEPS)) / time;
   l.vz = 0.5 * G * time - c.z / time + 0.8;
   for (let i = 0; i < 7; i++) {
     const e = freeFlight(ph, l, time, true, STEP_BOAST);
@@ -866,6 +881,8 @@ const GLASS_HIGH = specs(['bajada', 'ground', 'chiquita', 'lob']);
 const GLASS_TIGHT = specs(['ground', 'chiquita', 'lob', 'boast']);
 /** From outside the court: through the gate, or back over the fence. */
 const OUTSIDE = specs(['ground', 'lob']);
+/** For whoever has been passed. */
+const PASSED = specs(['boast']);
 /** Where no way leads through it. */
 const OVER = specs(['lob']);
 /** For whoever can play a drop shot from the back. */
@@ -890,6 +907,8 @@ function usualShots(c: Contact, isReturn: boolean): readonly ShotSpec[] {
       return VOLLEYS;
     case Kind.Outside:
       return gateOpen(c) ? OUTSIDE : OVER;
+    case Kind.Behind:
+      return PASSED;
     case Kind.Ground:
       if (isReturn) return RETURN;
       if (depth > 8.4) return GLASS_TIGHT;

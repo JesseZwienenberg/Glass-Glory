@@ -76,6 +76,8 @@ export interface Physics {
   doubts: number;
   /** From where on a ball goes into the wire too hard for it to hold, see `HOLD`. */
   springs: { from: number; to: number };
+  /** Whoever has been passed can still play the ball off their own back glass, see `BEHIND`. */
+  rescues: boolean;
   windX: number;
   windY: number;
 }
@@ -99,6 +101,7 @@ export function physicsOf(c: Conditions): Physics {
     close: true,
     doubts: DOUBTS.now,
     springs: HOLD.springs,
+    rescues: true,
     windX: c.indoor ? 0 : c.windX,
     windY: c.indoor ? 0 : c.windY,
   };
@@ -218,6 +221,8 @@ export class Flight {
   doubted = true;
   /** `Physics.doubts` of the point it was hit in. */
   doubts = DOUBTS.now;
+  /** `Physics.rescues` of the point it was hit in. */
+  rescues = true;
 }
 
 /** What the glass gives a ball that climbs it, in m/s, when it would give any other ball `plain`. */
@@ -533,6 +538,7 @@ export function simulate(out: Flight, ph: Physics, team: number, l: Launch, rng:
   out.shoots = ph.outside;
   out.doubted = ph.close;
   out.doubts = ph.doubts;
+  out.rescues = ph.rescues;
   B[3] = wx;
   B[4] = wy;
   B[5] = wz;

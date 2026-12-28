@@ -30,6 +30,7 @@ const WAY_NAMES: Record<ContactKind, string> = {
   [Kind.High]: 'High bounce',
   [Kind.Serve]: 'Serve',
   [Kind.Outside]: 'Outside',
+  [Kind.Behind]: 'Behind you',
 };
 
 const height = (z: number): string => `${z.toFixed(1)}\u00a0m`;
@@ -72,8 +73,10 @@ export const whenOf = (c: Contact): When =>
 
 /** Metres per second down: this fast, a ball has come from high above. */
 const FALLING = -3.5;
+/** A ball that can still be driven or lobbed wins more points that way, so a boast only comes to mind first when there is nothing else. */
+const LAST = 0.01;
 /** Under a lob nobody waits until it is low enough for a volley, unless that is a lot easier. */
-const eased = (c: Contact): number => c.comfort * (c.kind === Kind.Overhead && c.vz < FALLING ? 1.2 : 1);
+const eased = (c: Contact): number => c.comfort * (c.kind === Kind.Behind ? LAST : c.kind === Kind.Overhead && c.vz < FALLING ? 1.2 : 1);
 
 /** One moment to take the ball, with everything I can do at that moment. */
 export interface Chance {
@@ -103,7 +106,8 @@ export function chancesOf(r: Rally, gone: ReadonlySet<When> = new Set()): Chance
       if (eased(w.contact) > eased(same.best)) same.best = w.contact;
     }
   }
-  for (const c of out) c.from = Math.min(...c.ways.filter((w) => w.contact.comfort >= Math.min(HARDLY, NEARLY * c.best.comfort)).map((w) => w.contact.t));
+  // A boast is always worth it: it is only there when nothing else is easy.
+  for (const c of out) c.from = Math.min(...c.ways.filter((w) => w.kind === Kind.Behind || w.contact.comfort >= Math.min(HARDLY, NEARLY * c.best.comfort)).map((w) => w.contact.t));
   return out;
 }
 
