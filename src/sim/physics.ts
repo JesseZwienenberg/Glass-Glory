@@ -440,6 +440,7 @@ function wire(out: Flight, ph: Physics, t: number, axis: 0 | 1, rng: Rng): void 
   B[2] = B[2]! + rng.tri() * rattle;
   B[other] = B[other]! + rng.tri() * rattle;
 }
+
 /**
  * The wire is a net of squares, and the ball never meets it in the same way twice: against a strand on one side it jumps to the other,
  * and over a gap it goes dead. So it leaves as if the fence stood at a slightly different angle every time, up to `tilt` (radians)
