@@ -177,8 +177,8 @@ describe('a body on court', () => {
     });
     off.sort((a, b) => a - b);
     expect(off.length).toBeGreaterThan(60);
-    expect(off[Math.floor(off.length * 0.9)]).toBeLessThan(0.05);
-    expect(off.at(-1)).toBeLessThan(0.35);
+    expect(off[Math.floor(off.length * 0.95)]).toBeLessThan(0.02);
+    expect(off.at(-1)).toBeLessThan(0.2);
     expect(fastest).toBeLessThan(28);
   });
 
