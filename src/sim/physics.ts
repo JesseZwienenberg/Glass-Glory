@@ -92,6 +92,8 @@ export interface Physics {
   angles: boolean;
   /** A ball that is tapped down right behind the net shoots up past every racket, see `SPRINGS_UP`. False for points from before that. */
   steep: boolean;
+  /** Nobody hits a hard ball at the feet between the legs, or one right in front of the glass, see `LEGS`. False for points from before that. */
+  chased: boolean;
   windX: number;
   windY: number;
 }
@@ -123,6 +125,7 @@ export function physicsOf(c: Conditions): Physics {
     arm: true,
     angles: true,
     steep: true,
+    chased: true,
     windX: c.indoor ? 0 : c.windX,
     windY: c.indoor ? 0 : c.windY,
   };
@@ -265,6 +268,8 @@ export class Flight {
   angles = true;
   /** `Physics.steep` of the point it was hit in. */
   steep = true;
+  /** `Physics.chased` of the point it was hit in. */
+  chased = true;
 }
 
 /** What the glass gives a ball that climbs it, in m/s, when it would give any other ball `plain`. */
@@ -619,6 +624,7 @@ export function simulate(out: Flight, ph: Physics, team: number, l: Launch, rng:
   out.arm = ph.arm;
   out.angles = ph.angles;
   out.steep = ph.steep;
+  out.chased = ph.chased;
   B[3] = wx;
   B[4] = wy;
   B[5] = wz;

@@ -27,10 +27,12 @@ const context = (seed: number, rating: number, style: Style): ReturnType<typeof 
 };
 
 /** Moments in rallies in which somebody can do it. */
-function moments(rating: number, count: number, style: Style = 'magician', points = 6000): Rally[] {
+function moments(rating: number, count: number, style: Style = 'magician', points = 6000, rules: Rules = NOW): Rally[] {
   const out: Rally[] = [];
   for (let seed = 1; out.length < count && seed < points; seed++) {
-    const r = new Rally(context(seed, rating, style)).start(seed, seed % 4, seed % 2 === 0);
+    const ctx = context(seed, rating, style);
+    playBy(ctx, rules);
+    const r = new Rally(ctx).start(seed, seed % 4, seed % 2 === 0);
     while (!r.over) {
       if (r.contacts[Kind.Legs]!.ok) out.push(new Rally(r.ctx).copyFrom(r));
       r.play(decide(r, newChoice()));
@@ -59,11 +61,23 @@ describe('a ball between the legs', () => {
       expect(Math.abs(c.x)).toBeLessThan(HALF_WIDTH - LEGS.side + 0.01);
       expect(c.z).toBeGreaterThan(LEGS.low - 0.01);
       expect(c.z).toBeLessThan(LEGS.high + 0.01);
+      expect(Math.hypot(c.vx, c.vy, c.vz)).toBeLessThan(LEGS.fast + 0.01);
       expect(legalShots(c, r.isReturn).map((s) => s.name)).toEqual(['tweener']);
       // They stand over it, or nearly.
       const [x, y] = placeFor(b, r.ctx.seats[r.hitter]!.legs, c);
       expect(Math.hypot(c.x - x, c.y - y)).toBeLessThan(LEGS.reach + 0.01);
     }
+  });
+
+  test('is no answer to a hard ball at the feet, and never right in front of the glass', () => {
+    const old = moments(0, 200, 'magician', 6000, Rules.Tap);
+    const hard = old.filter((r) => Math.hypot(r.contacts[Kind.Legs]!.vx, r.contacts[Kind.Legs]!.vy, r.contacts[Kind.Legs]!.vz) > LEGS.fast);
+    const near = old.filter((r) => Math.abs(r.contacts[Kind.Legs]!.y) > HALF_LENGTH - LEGS.glass);
+    expect(hard.length).toBeGreaterThan(0);
+    expect(near.length).toBeGreaterThan(0);
+    // It was hardly a chase: the ball was there right after the smash.
+    const mean = (list: readonly Rally[]): number => list.reduce((n, r) => n + r.contacts[Kind.Legs]!.t, 0) / list.length;
+    expect(mean(hard)).toBeLessThan(mean(good) / 2);
   });
 
   test('is not for whoever has no flair', () => {
