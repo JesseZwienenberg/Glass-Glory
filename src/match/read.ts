@@ -6,13 +6,13 @@ import { Contact, KINDS, Kind, findContacts } from '../sim/contact.ts';
 import type { PointContext, Seat } from '../sim/context.ts';
 import { HALF_LENGTH, HALF_WIDTH, facing, partnerOf, teamOf, type Team } from '../sim/court.ts';
 import type { Body } from '../sim/movement.ts';
-import { Flight, simulate, type Launch } from '../sim/physics.ts';
+import { Flight, losesPoint, simulate, type Launch } from '../sim/physics.ts';
 import { attributeLevel } from '../sim/players.ts';
 import { bodiesAfter, perfectFlight, previewShot, surpriseOf } from '../sim/preview.ts';
 import { advance, readDelay, type Choice, type Rally } from '../sim/rally.ts';
 import { Rng } from '../sim/rng.ts';
 import { aimed } from '../sim/rollout.ts';
-import { SHOT_SPECS, SPINS, allIdeasFor, flightTime, gauge, legalShots, solveLaunch, strokeOf } from '../sim/shots.ts';
+import { SPINS, allIdeasFor, flightTime, gauge, ideasFor, legalShots, solveLaunch, strokeOf } from '../sim/shots.ts';
 import { ATTRIBUTES, type Attribute } from '../sim/types.ts';
 import { mateSpot, plainChoice, plainTarget, usualSpin, withSpot } from './options.ts';
 
@@ -86,6 +86,7 @@ export function theirReach(r: Rally, ch: Choice, out: readonly [Field, Field]): 
   const team = teamOf(r.hitter);
   const first = team === 0 ? 2 : 0;
   const aim = { ...ch };
+  const beyond = ch.contact === Kind.Outside;
   // They are quicker to a side where I always aim, so where they stand and start depends on the target.
   const ready = Array.from({ length: ASK_X }, (_, i) => bodiesAfter(r, { ...ch, tx: askX(i) }));
   for (let j = 0; j < ASK_Y; j++)
@@ -94,6 +95,11 @@ export function theirReach(r: Rally, ch: Choice, out: readonly [Field, Field]): 
       aim.tx = askX(i);
       aim.ty = askDepth(j) * facing(team);
       const f = perfectFlight(r, aim, trial);
+      if (beyond && losesPoint(f.end)) {
+        // From outside the court a straight ball doesn't get everywhere, and where it can't go nothing is open.
+        askedA[j * ASK_X + i] = askedB[j * ASK_X + i] = 1;
+        continue;
+      }
       const { hold } = f;
       let a = comfort(r, f, first, bodies[first]!, false, listA);
       let b = comfort(r, f, first + 1, bodies[first + 1]!, false, listB);
@@ -155,9 +161,10 @@ export function startChoice(r: Rally, contacts: readonly Contact[] = r.contacts)
   const dir = facing(teamOf(r.hitter));
   let safest: Choice | null = null;
   let most = 0;
-  for (const { name: shot } of legalShots(c, r.isReturn)) {
+  for (const spec of legalShots(c, r.isReturn)) {
+    const { name: shot } = spec;
     const first = plainTarget(r, c.kind, shot);
-    const others = SHOT_SPECS[shot].targets.map(([x, y]): [number, number] => [x * dir, y * dir]).filter(([x, y]) => x !== first[0] || y !== first[1]);
+    const others = ideasFor(spec, c)[0]!.targets.map(([x, y]): [number, number] => [x * dir, y * dir]).filter(([x, y]) => x !== first[0] || y !== first[1]);
     for (const [tx, ty] of [first, ...others]) {
       const ch = withSpot(r, { ...plain, shot, spin: usualSpin(shot, c), tx, ty });
       const { flight, chanceIn } = previewShot(r, ch);

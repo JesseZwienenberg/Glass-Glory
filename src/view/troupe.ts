@@ -1,12 +1,14 @@
 /** The four players on court: puts each body where the film says, with the right swing at the right time. */
 import * as THREE from 'three';
 import { Kind } from '../sim/contact.ts';
-import { teamOf } from '../sim/court.ts';
+import { HALF_WIDTH, teamOf } from '../sim/court.ts';
+import type { Spot } from '../sim/movement.ts';
 import { ballOn, place, strokeAt, type Film } from '../match/film.ts';
 import { buildFigure, type Figure, type Look } from './figure.ts';
 import type { Entry } from './hall.ts';
 import { walkAfter, type Step, type Walk } from './between.ts';
 import { fiveOf, meet, walked } from './five.ts';
+import { backIn, clear, through } from './gate.ts';
 import { Puppet, stanceFor, swingOf, type Cue, type Swing } from './motion.ts';
 import { poseFigure } from './pose.ts';
 import { techniqueOf } from './strokes.ts';
@@ -27,7 +29,7 @@ interface Actor {
 /** How much of a professional there is in the strokes of somebody. */
 export const skillIn = (film: Film, seat: number): number => techniqueOf(film.green[seat] ?? 1);
 
-const spot = { x: 0, y: 0, vx: 0, vy: 0 };
+const spot: Spot = { x: 0, y: 0, vx: 0, vy: 0 };
 /** How quickly somebody ends up where the film has them, after it was changed while it ran: per second of film. */
 const CATCH_UP = 7;
 /** Seconds around a moment, and how much each of them counts for where a body is then. */
@@ -153,6 +155,8 @@ export class Troupe {
         shift.z = (shift.z + was.z - now.z) * still;
       }
       const p = standing(film, seat, left, swings, t);
+      const inPlay = { ...place(film, seat, t, spot) };
+      let out = inPlay.out ?? false;
       was.x = p.x;
       was.z = p.z;
       p.x += shift.x;
@@ -164,14 +168,19 @@ export class Troupe {
       p.x += lunge.x;
       p.z += lunge.z;
       c.keen = keen(film, seat, t);
+      Object.assign(p, through(p, inPlay));
       const mine = five && film.over!.winner === teamOf(seat) ? five.pair[seat % 2]! : null;
       if (five && mine) {
         const k = walked(five.from, five.at, t);
-        p.x = mix(p.x, mine.x, k);
-        p.z = mix(p.z, mine.z, k);
+        // Whoever was outside at the end comes in through the gate, also when the engine has them inside a moment later.
+        if (out || place(film, seat, five.from, spot).out) Object.assign(p, backIn(clear(p, out), mine, k));
+        else {
+          p.x = mix(p.x, mine.x, k);
+          p.z = mix(p.z, mine.z, k);
+        }
+        if (Math.abs(p.x) < HALF_WIDTH) out = false;
       }
-      let x = clamp(p.x, -4.75, 4.75);
-      let z = Math.sign(p.z) * clamp(Math.abs(p.z), 0.35, 9.72);
+      let { x, z } = clear(p, out);
       // Between two points they walk, and nothing else counts.
       const until = seat === serverOf(film) ? IN_PLACE.server : IN_PLACE.others;
       const walk = after && t > after.begins(seat) ? after : come && t < until ? come : null;

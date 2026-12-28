@@ -123,7 +123,7 @@ const KICK: Ball = { ...HIGH, y: -5, z: 2.7 };
 /** Far from the net and a little late: where a víbora goes wrong. */
 const FAR: Ball = { ...HIGH, y: -6, z: 2.35, slack: 0.3 };
 /** Later still and lower: the ball that even the best can put in the net. */
-const LATE: Ball = { ...HIGH, y: -7, z: 2.2, slack: 0.15 };
+const LATE: Ball = { ...HIGH, y: -8.5, z: 1.9, slack: 0 };
 
 /** What to look at for each signature: first what it brings, then what it costs. */
 const LINES: Readonly<Record<string, readonly [Line, Line]>> = {
@@ -136,8 +136,8 @@ const LINES: Readonly<Record<string, readonly [Line, Line]>> = {
   corner: [['After the glass your víbora reaches', (p) => cm(top(flown(p, 'vibora', FAR, [4, 7.6]), 'glass'))], ['Into the net, of a hundred late ones:', (p) => `${netted(p, 'vibora', LATE, [4, 7.6])}`]],
   swing: [seen('a smash', 'smash'), goes('A smash', 'smash', HIGH)],
   still: [free('a bandeja', 'bandeja'), goes('A smash', 'smash', HIGH)],
-  // How high it comes off the glass only starts to differ around level 6: a beginner hits it too softly for that.
-  fence: [goes('A kick smash', 'kick', KICK), free('a smash', 'smash')],
+  // How high it comes off the glass only starts to differ around level 6: a beginner hits it too softly for that. And they gain little on it.
+  fence: [['A kick smash goes', (p) => `${speed(p, 'kick', KICK).toFixed(1)} km/h`], free('a smash', 'smash')],
   heavy: [goes('A smash', 'smash', HIGH), lands('A soft volley', 'soft volley', VOLLEY)],
   first: [lands('As third stroke a drive', 'ground', DRIVE, { shots: 2 }), lands('After ten strokes it', 'ground', DRIVE, { shots: 10 })],
   arm: [['You reach', (p) => metres(seatFor(p).legs.stretch)], lands('A drive in a hurry', 'ground', { ...DRIVE, slack: 0.15 })],

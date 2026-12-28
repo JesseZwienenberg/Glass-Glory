@@ -1,10 +1,11 @@
 import { describe, expect, test } from 'vitest';
 import { Session, newSave, rewind, type SessionSave } from '../src/match/session.ts';
 import { place } from '../src/match/film.ts';
-import { Helm, WALK } from '../src/match/helm.ts';
+import { Helm, WALK, wayOut } from '../src/match/helm.ts';
 import { plainChoice, whenOf } from '../src/match/options.ts';
 import { under } from '../src/match/overhead.ts';
 import { Kind } from '../src/sim/contact.ts';
+import { isOutside } from '../src/sim/movement.ts';
 import { playMatch, setupFor, stepOn } from './helpers.ts';
 
 const copy = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
@@ -283,7 +284,7 @@ describe('running along', () => {
       }
     }
     expect(claims).toBeGreaterThan(2);
-    expect(furthest).toBeLessThan(0.1);
+    expect(furthest).toBeLessThan(0.05);
   });
 
   test('a ball that is going out is somebody\'s, until it can be seen that it is out', () => {
@@ -384,7 +385,7 @@ describe('running along', () => {
   test('standing in the circle under a lob gives an overhead, and running away from it does not', () => {
     const seen = { there: [0, 0], away: [0, 0] };
     for (const where of ['there', 'away'] as const) {
-      for (const seed of [1, 2, 3, 4, 5, 6, 7]) {
+      for (let seed = 1; seed <= 20; seed++) {
         const s = new Session(newSave(setupFor(seed), 0));
         for (;;) {
           s.skip();
@@ -411,7 +412,41 @@ describe('running along', () => {
     }
     expect(seen.there[1]).toBeGreaterThan(20);
     expect(seen.there[0]! / seen.there[1]!).toBeGreaterThan(0.6);
-    // About 30% over 32 matches: under a high lob there is time to run back.
-    expect(seen.away[0]! / seen.away[1]!).toBeLessThan(0.45);
+    // About 40% over 32 matches: under a high lob there is time to run back.
+    expect(seen.away[0]! / seen.away[1]!).toBeLessThan(0.5);
   });
+});
+
+test('I run out after a ball that leaves over the side, hit it there, and the point can be played again', () => {
+  const found: string[] = [];
+  // Among the points that I play myself, a ball that I can get to out there comes about once in thirty matches.
+  for (let seed = 1; seed <= 150 && !found.length; seed++) {
+    const s = new Session(newSave(setupFor(seed, 0), 0));
+    for (;;) {
+      s.skip();
+      if (s.over) break;
+      s.begin();
+      let wide = 0;
+      const outside = (x: Session): boolean => x.chances().some((c) => c.when === 'outside');
+      live(s, (x, t) => {
+        const exit = x.exit(t);
+        if (!exit || !x.place(t)) return null;
+        // With the stick: I push to the side, and that is enough to get out.
+        const [tx, ty] = wayOut(0, place(x.film!, 0, t, spot), exit.side, 0, exit);
+        return [tx, ty];
+      }, (x) => !outside(x) || x.chances()[0]!.when === 'outside', (t) => {
+        if (isOutside(place(s.film!, 0, t, spot).x)) wide++;
+      });
+      const log = copy(s.save.open!);
+      const at = log.steps.findIndex((x) => x.hitter === 0 && x.choice.contact === Kind.Outside);
+      if (at >= 0) {
+        found.push(`${seed}`);
+        expect(rewind(s.save.setup, 0, log, at).rally.contacts[Kind.Outside]!.ok).toBe(true);
+        expect(wide).toBeGreaterThan(20);
+        expect(rewind(s.save.setup, 0, log, log.steps.length).rally.winner).toBe(s.rally!.winner);
+      }
+      s.finish();
+    }
+  }
+  expect(found.length).toBe(1);
 });

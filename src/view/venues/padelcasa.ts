@@ -1,8 +1,9 @@
 /** Padelcasa: a grey court in an old hall. Long curtains, rusty columns, blue courts on the left, a bar with a balcony on the right. One end has a yellow cabin, the other a curtain close behind the glass and the stairs to the balcony. */
 import * as THREE from 'three';
 import { canvasTexture } from '../court.ts';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { world } from '../fx.ts';
-import { bench, dice, floor, folds, halos, lettering, nextDoor, onlyDirect, palm, people, Place, Props, sign, turfTexture } from './kit.ts';
+import { barBetween, BENCH, benches, dice, floor, folds, halos, lettering, nextDoor, onlyDirect, palm, people, Place, Props, sign, turfTexture } from './kit.ts';
 import type { Watcher } from '../watchers.ts';
 import type { Venue } from './venue.ts';
 
@@ -157,7 +158,7 @@ export function padelcasa(): Venue {
   // Left: the same curtain further off.
   lit.add(folds(34, ROOF, 0.5, 0.3, 1, 4).rotateY(Math.PI / 2).translate(LEFT, 0, 0), '#80796f', (_x, y) => up(y));
   // Rusty columns, and beams that carry the roof.
-  for (const z of [-14.2, -8.6, 5]) {
+  for (const z of [-14.2, -10.8, 10.8]) {
     lit.box(-7, 6, z, 0.36, 12, 0.36, '#6e3b2a', (_x, y) => 1 - 0.55 * Math.min(1, y / 11));
     lit.box(-7, 0.12, z, 0.62, 0.24, 0.62, '#4b4a4c');
   }
@@ -178,9 +179,12 @@ export function padelcasa(): Venue {
 
   // The lamps over this court: white arms that lean out and come back over the side.
   const lamps: [number, number, number][] = [];
+  const light = world(new THREE.MeshBasicMaterial({ color: new THREE.Color('#f4f6ff').multiplyScalar(5.5) }));
+  const white = world(new THREE.MeshStandardMaterial({ color: '#dddee2', roughness: 0.88, envMapIntensity: 0.5 }));
   for (const [s, z] of ARMS) {
-    lit.bar([s * 5.06, 3, z], [s * 5.06, 4, z], 0.1, '#17181b').bar([s * 5.06, 3.9, z], [s * 5.95, 5.7, z], 0.11, '#e4e5e8').bar([s * 5.95, 5.65, z], [s * 5.45, 6.75, z], 0.09, '#d4d5d9');
-    glow.add(new THREE.BoxGeometry(1.0, 0.1, 0.46).rotateZ(s * 0.18).translate(s * 5.3, 6.8, z), '#f4f6ff', undefined, 5.5);
+    lit.bar([s * 5.06, 3, z], [s * 5.06, 4, z], 0.1, '#17181b');
+    const arm = mergeGeometries([barBetween([s * 5.06, 3.9, z], [s * 5.95, 5.7, z], 0.11), barBetween([s * 5.95, 5.65, z], [s * 5.45, 6.75, z], 0.09)]);
+    place.head(s * 5.3, 6.72, z, [new THREE.BoxGeometry(1.0, 0.1, 0.46).rotateZ(s * 0.18).translate(s * 5.3, 6.8, z), light], [arm, white]);
     lamps.push([s * 5.3, 6.72, z]);
   }
 
@@ -192,7 +196,7 @@ export function padelcasa(): Venue {
   for (let i = 0; i < 9; i++) lit.box(4.6 + i * 0.6, 0.16, -14.2, 0.6, 0.3, 0.12, i % 2 ? '#17181b' : '#f0bd10');
   palm(lit, 3.7, -13.2, 1.9, 5);
   palm(lit, -5.6, -13.2, 2.1, 9);
-  palm(lit, -6.3, -8.9, 1.7, 17);
+  palm(lit, -6.9, -11.6, 1.7, 17);
 
   // Right: a white wall above, a balcony with a wooden rail along it, and the bar under that.
   lit.box(RIGHT, ROOF / 2, (FAR + NEAR) / 2, 0.2, ROOF, NEAR - FAR, '#b9b8b4', (_x, y) => (y < 5 ? 0.3 : 0.92 - 0.4 * Math.max(0, (y - 7) / 5)));
@@ -213,10 +217,10 @@ export function padelcasa(): Venue {
     for (const s of [-1, 1]) lit.box(x, 0.44, z + s * 0.85, 0.44, 0.06, 0.42, '#5c3d2c').box(x, 0.72, z + s * 1.05, 0.42, 0.5, 0.05, '#5c3d2c').box(x, 0.2, z + s * 0.85, 0.3, 0.4, 0.3, '#33343a');
   }
 
-  // Benches along the cage: black boxes with a plank on top. A bag was left behind.
-  for (const [x, z, long] of [[6.25, -2.7, 2.6], [6.25, 2.7, 2.6], [-6.2, 2.4, 2.6], [-6.2, -4, 2.4]] as const) bench(lit, x, z, long, '#2b2c31', '#101114');
-  lit.box(6.25, 0.66, -3.6, 0.34, 0.3, 0.7, '#1b1c20').box(6.25, 0.83, -3.6, 0.24, 0.06, 0.6, '#b5352a');
-  lit.add(new THREE.CylinderGeometry(0.24, 0.2, 0.8, 10).translate(-6.9, 0.4, 5.9), '#1a1b1f').add(new THREE.CylinderGeometry(0.24, 0.2, 0.8, 10).translate(6.6, 0.4, -6.4), '#1a1b1f');
+  // The benches are black boxes with a plank on top. A bag was left behind.
+  benches(lit, '#2b2c31', '#101114');
+  lit.box(BENCH.x, 0.66, -BENCH.z - 0.8, 0.34, 0.3, 0.7, '#1b1c20').box(BENCH.x, 0.83, -BENCH.z - 0.8, 0.24, 0.06, 0.6, '#b5352a');
+  lit.add(new THREE.CylinderGeometry(0.24, 0.2, 0.8, 10).translate(-6.9, 0.4, 10.9), '#1a1b1f').add(new THREE.CylinderGeometry(0.24, 0.2, 0.8, 10).translate(6.6, 0.4, -10.9), '#1a1b1f');
 
   // The other end: the curtain hangs close behind the glass, and where it is open there is a white wall with a fire hose on it.
   for (const [a, b] of [[LEFT, 3.6], [4.6, 6.3], [7.6, RIGHT]] as const) drape(lit, a, b);
@@ -231,8 +235,8 @@ export function padelcasa(): Venue {
   stairs(lit);
   palm(lit, -4.9, 12.2, 1.6, 7, 0.42);
   palm(lit, 6.2, 11.2, 1.3, 13, 0.3);
-  // What people took off before they played, in a box beside the cage.
-  lit.box(6.2, 0.22, 6.2, 0.5, 0.44, 0.7, '#17181b').box(6.2, 0.5, 6.05, 0.52, 0.16, 0.42, '#7f9a7c').box(6.24, 0.5, 6.42, 0.42, 0.14, 0.26, '#a8a394').box(5.94, 0.3, 6.3, 0.06, 0.3, 0.3, '#9c2f33');
+  // What people took off before they played, in a box behind the bench.
+  lit.box(7.3, 0.22, 9, 0.5, 0.44, 0.7, '#17181b').box(7.3, 0.5, 8.85, 0.52, 0.16, 0.42, '#7f9a7c').box(7.34, 0.5, 9.22, 0.42, 0.14, 0.26, '#a8a394').box(7.04, 0.3, 9.1, 0.06, 0.3, 0.3, '#9c2f33');
 
   lit.lit(place);
   glow.bright(place);
@@ -259,6 +263,7 @@ export function padelcasa(): Venue {
   return {
     group: place.group,
     ends: place.ends,
+    heads: place.heads,
     turf: turfTexture({ base: '#5a5b60', pool: '186,188,196', bright: 0.12, edge: '20,21,26', wear, grain: ['rgba(20,21,26,.16)', 'rgba(240,238,230,.13)'] }),
     line: { color: '#f4f1e2', emissive: '#e8e4d2', glow: 0.3 },
     steel: { color: '#15161a', metalness: 0.5, roughness: 0.5 },

@@ -71,7 +71,7 @@ describe('the set', () => {
       const plain = startChoice(r);
       const blur = blurOf(r.ctx.seats[position.me]!.player.attributes.anticipation);
       const { spot } = lightOf(...theirReach(r, plain, [newField(), newField()]), blur, facing(teamOf(position.me)), newLight());
-      const [tx, ty] = clampTarget(r, plain.shot, spot?.x ?? plain.tx, spot?.y ?? plain.ty);
+      const [tx, ty] = clampTarget(r, plain.shot, spot?.x ?? plain.tx, spot?.y ?? plain.ty, plain.contact);
       for (const wrong of [withSpot(r, p.tempting), plain]) {
         const { gain, se } = compare(r, best, wrong, 3, 400);
         expect(markOf(gain, se, p.room)).not.toBe('solved');

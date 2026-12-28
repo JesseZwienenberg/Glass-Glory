@@ -1,5 +1,5 @@
 import { HALF_LENGTH, HALF_WIDTH, facing } from './court.ts';
-import { STRETCH, reachedAt, timeToReach, type Body, type Legs } from './movement.ts';
+import { STRETCH, isOutside, outerX, outerY, reachedAt, throughGate, timeToReach, type Body, type Legs } from './movement.ts';
 import type { Flight } from './physics.ts';
 import type { Flair } from './signature.ts';
 
@@ -16,9 +16,12 @@ export const Kind = {
   /** After the bounce, but still high enough to smash. */
   High: 4,
   Serve: 5,
+  /** After the bounce, outside the court. */
+  Outside: 6,
 } as const;
 export type ContactKind = (typeof Kind)[keyof typeof Kind];
-export const KINDS = 5;
+/** One more than the highest of them, for lists that have a place for each. A rally never offers a serve together with anything else. */
+export const KINDS = 7;
 
 /** Balls above this height are played overhead. */
 export const OVERHEAD_FROM = 2.05;
@@ -27,6 +30,32 @@ export const MAX_HEIGHT = 3;
 const MIN_HEIGHT = 0.1;
 /** The highest ball off the glass that somebody gets to, this far from the net: with the wall behind them there is no room to jump for it. */
 export const heightOffGlass = (depth: number): number => MAX_HEIGHT - 0.55 * share((depth - 4) / 3);
+/** Off the glass nobody times a ball that still goes up faster than this, in m/s: it is past the racket before they can swing. Only a kick smash climbs like that. */
+export const SHOOTS_UP = 3;
+/** What makes somebody late for a hard ball, see `lateFor`: seconds, and the speeds in m/s at which it begins and counts in full. */
+export const LATE = {
+  over: { most: 0.35, from: 14, to: 19 },
+  low: { most: 0.35, from: 12, to: 18 },
+  /** Metres beside the body: up to `near` it is as good as at them, and from `far` on it counts in full. */
+  wide: { most: 0.4, from: 16, to: 24, near: 0.2, far: 1.2 },
+};
+const between = (v: number, { from, to }: { from: number; to: number }): number => share((v - from) / (to - from));
+
+/**
+ * Seconds somebody comes too late for a hard ball out of the air, this far from the net, this high and this far `beside` them. Over their
+ * head it is gone before the racket is up. At the knees, far back, they wait for the glass with the racket low: right off the turf that is
+ * twice as hard. And what comes past at arm's length is past: a hard ball is blocked close to the body or not at all, which is what `jamOf` is about.
+ */
+export function lateFor(depth: number, z: number, beside: number, speed: number): number {
+  if (speed <= LATE.low.from) return 0;
+  const { over, low, wide } = LATE;
+  if (z > OVERHEAD_FROM) return over.most * between(speed, over);
+  const past = wide.most * between(speed, wide) * share((beside - wide.near) / (wide.far - wide.near));
+  const knees = depth <= 4.5 || z >= 1.2 ? 0 : low.most * share((depth - 4.5) / 2) * share((1.2 - z) / 0.5) * between(speed, low);
+  return Math.max(past, knees);
+}
+/** Seconds that somebody waits to see whether the ball really leaves the court before they run out after it. Whoever is steered makes up their own mind. */
+export const DOUBTS = 0.5;
 /** Where a player likes to have the ball. */
 const COMFORT_REACH = 0.7;
 
@@ -44,6 +73,8 @@ export class Contact {
   wx = 0;
   wy = 0;
   wz = 0;
+  /** Taken outside the court, past the net: beside the opponents' half. */
+  past = false;
   /** Walls touched since the bounce. */
   walls = 0;
   /** 1 is a half-volley right off the turf, 0 a ball that had time to come up. */
@@ -81,6 +112,7 @@ export class Contact {
     this.wx = o.wx;
     this.wy = o.wy;
     this.wz = o.wz;
+    this.past = o.past;
     this.walls = o.walls;
     this.halfVolley = o.halfVolley;
     this.slack = o.slack;
@@ -157,8 +189,8 @@ export function heightScore(kind: ContactKind, z: number): number {
 /** Balls that hug the glass leave no room to swing. */
 export function roomScore(x: number, y: number): number {
   const back = (HALF_LENGTH - Math.abs(y)) / 0.75;
-  const side = (HALF_WIDTH - Math.abs(x)) / 0.45;
-  const a = back < 1 ? 0.25 + 0.75 * back : 1;
+  const side = Math.abs(HALF_WIDTH - Math.abs(x)) / 0.45;
+  const a = back < 1 && !isOutside(x) ? 0.25 + 0.75 * back : 1;
   const b = side < 1 ? 0.45 + 0.55 * side : 1;
   return a * b;
 }
@@ -192,12 +224,18 @@ export function findContacts(
     if (z > MAX_HEIGHT || z < MIN_HEIGHT) continue;
     const y = f.y[i]!;
     const depth = y * own;
-    if (depth < 0.25) continue;
+    const x = f.x[i]!;
+    const beyond = isOutside(x);
+    // Beside the court there is no net to stay behind.
+    if (depth < 0.25 && !beyond) continue;
     const stage = f.stage[i]!;
     if (stage < fromStage) continue;
-    if (stage > 1 && f.climbs && z > heightOffGlass(depth)) continue;
-    const kind: ContactKind =
-      stage === 0
+    // Out there is room for a full swing at the hip, and nobody smashes at a fence.
+    if (beyond && (z > OVERHEAD_FROM || stage === 0)) continue;
+    if (stage > 1 && !beyond && ((f.climbs && z > heightOffGlass(depth)) || (f.shoots && f.vz[i]! > SHOOTS_UP))) continue;
+    const kind: ContactKind = beyond
+      ? Kind.Outside
+      : stage === 0
         ? z > OVERHEAD_FROM
           ? Kind.Overhead
           : Kind.Volley
@@ -206,18 +244,22 @@ export function findContacts(
           : stage === 1
             ? Kind.Ground
             : Kind.Glass;
-    const x = f.x[i]!;
     // What has gone by has gone by.
     if (trail && f.t[i]! < body.since + SWING) continue;
     let slack = f.t[i]! - (trail ? reachedAt(trail, body, legs, x, y) : timeToReach(body, legs, x, y, legs.stretch)) - hold;
     // Everybody waits for a ball that comes off the wire. When it drops instead, nobody knows until it does.
     const since = f.held ? f.t[i]! - f.wireT : -1;
     if (since >= 0 && slack > since - legs.reaction) slack = since - legs.reaction;
+    if (beyond) {
+      if (!trail) slack -= DOUBTS;
+    } else if (stage < 2 && f.shoots) {
+      slack -= lateFor(depth, z, Math.abs(x - body.x), Math.sqrt(f.vx[i]! ** 2 + f.vy[i]! ** 2 + f.vz[i]! ** 2)) * (stage ? 2 * halfVolleyOf(f.t[i]! - f.bounceT) : 1);
+    }
     if (slack <= 0) continue;
     let score = spare(kind, slack) * heightScore(kind, z);
     if (stage > 0) score *= roomScore(x, y) * (1 - 0.45 * halfVolleyOf(f.t[i]! - f.bounceT));
     // Everybody prefers to take the ball a little earlier and further forward.
-    score *= 1 - 0.022 * depth;
+    score *= 1 - 0.022 * Math.max(0, depth);
     if (score > bestScore[kind]!) {
       bestScore[kind] = score;
       bestIndex[kind] = i;
@@ -236,6 +278,7 @@ export function findContacts(
     const i = bestIndex[k]!;
     const stage = f.stage[i]!;
     c.kind = k as ContactKind;
+    c.past = f.y[i]! * own < 0;
     c.t = f.t[i]!;
     c.x = f.x[i]!;
     c.y = f.y[i]!;
@@ -261,6 +304,8 @@ export function findContacts(
 
 /** Puts the body where it stands when it plays this contact. */
 export function standAt(body: Body, legs: Legs, c: Contact): void {
+  const beyond = isOutside(c.x);
+  if (beyond !== (body.out ?? false)) throughGate(body, c.x, c.y);
   const dx = c.x - body.x;
   const dy = c.y - body.y;
   const dist = Math.sqrt(dx * dx + dy * dy);
@@ -277,6 +322,11 @@ export function standAt(body: Body, legs: Legs, c: Contact): void {
   } else {
     body.vx *= 0.2;
     body.vy *= 0.2;
+  }
+  if (beyond) {
+    body.x = outerX(body.x);
+    body.y = outerY(body.y);
+    return;
   }
   body.x = Math.max(-HALF_WIDTH + 0.3, Math.min(HALF_WIDTH - 0.3, body.x));
   const m = HALF_LENGTH - 0.3;

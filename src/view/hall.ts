@@ -23,6 +23,8 @@ export interface Frame {
   camera: THREE.PerspectiveCamera;
   /** Seconds since the last glass hit and where it was. */
   glass: { age: number; p: P3 };
+  /** 1 when the camera looks at the floor beside the court. */
+  beside: number;
 }
 
 /** A player in the scene, with shadows: `group.visible` hides everything at once. */
@@ -374,6 +376,9 @@ export function buildHall(scene: THREE.Scene, renderer: THREE.WebGLRenderer): Ha
       nearWire.opacity = venue!.wire.near * (1 - hide);
       nearGlass.material.uniforms.o!.value = 1 - 0.8 * hide;
       venue!.update?.(hide);
+      // The lamps closest to a high camera would hang in front of whoever runs there.
+      const lit = Math.max(1e-3, 1 - f.beside);
+      for (const h of venue!.heads) h.scale.setScalar(h.position.z > 0 !== swapped ? lit : 1);
       // From inside the court the end behind us can be looked at, and stands in nobody's way.
       venue!.ends.forEach((end, i) => { end.visible = (i === 1) === swapped || eye.z < 9.5; });
     },

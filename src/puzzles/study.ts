@@ -107,7 +107,7 @@ function around(r: Rally, c: Choice): Choice[] {
   const out: Choice[] = [];
   const add = (dx: number, dy: number, dp: number, ds = 0): void => {
     const power = Math.round(Math.max(-1, Math.min(1, powerOf(c) + dp)) * 100) / 100;
-    const [tx, ty] = clampTarget(r, c.shot, c.tx + dx, c.ty + dy);
+    const [tx, ty] = clampTarget(r, c.shot, c.tx + dx, c.ty + dy, c.contact);
     out.push(withSpot(r, withSpin(withPower({ ...c, tx, ty }, power), Math.round((spinOf(c) + ds) * 100) / 100)));
   };
   for (const [dx, dy] of [[0.7, 0], [-0.7, 0], [0, 0.7], [0, -0.7]] as const) add(dx, dy, 0);
@@ -120,7 +120,7 @@ function around(r: Rally, c: Choice): Choice[] {
 function anywhere(r: Rally, c: Choice): Choice[] {
   const dir = facing(teamOf(r.hitter));
   return [-3.8, -1.3, 1.3, 3.8].flatMap((x) => [2.5, 4.3, 6.2].flatMap((y) => [-0.5, 0, 0.5].map((power) => {
-    const [tx, ty] = clampTarget(r, c.shot, x, y * dir);
+    const [tx, ty] = clampTarget(r, c.shot, x, y * dir, c.contact);
     return withSpot(r, withPower({ ...c, tx, ty }, power));
   })));
 }
@@ -205,7 +205,7 @@ function lightIsEnough(p: Position, r: Rally, plain: Choice, answer: Try, seed: 
   const spot = brightest(p, r, plain, [newField(), newField()]);
   if (!spot) return false;
   const solves = ([dx, dy]: readonly [number, number], runs = 400, doubt = 0): boolean => {
-    const [tx, ty] = clampTarget(r, plain.shot, spot.x + dx, spot.y + dy);
+    const [tx, ty] = clampTarget(r, plain.shot, spot.x + dx, spot.y + dy, plain.contact);
     const { mean, se } = lead(answer, new Try(withSpot(r, withPower({ ...plain, tx, ty }, powerOf(plain)))).run(r, seed, runs));
     return markOf(mean - doubt * se, se, room) === 'solved';
   };
@@ -231,7 +231,7 @@ function ask(p: Position, r: Rally, seed: number, answer: Try, room: number): { 
     here.seed = hash(seed, k, 8);
     const c = rng.next() < 0.3 ? { ...plain } : { ...decide(here, newChoice()) };
     const spot = rng.next() < 0.6 ? brightest(p, r, c, fields) : null;
-    const [tx, ty] = clampTarget(r, c.shot, (spot?.x ?? c.tx) + 0.7 * rng.gauss(), (spot?.y ?? c.ty) + 0.7 * rng.gauss());
+    const [tx, ty] = clampTarget(r, c.shot, (spot?.x ?? c.tx) + 0.7 * rng.gauss(), (spot?.y ?? c.ty) + 0.7 * rng.gauss(), c.contact);
     const t = new Try(withSpot(r, withPower({ ...c, tx, ty }, powerOf(c)))).run(r, hash(seed, 99), 140);
     const { mean, se } = lead(answer, t);
     const mark = markOf(mean, se, room);

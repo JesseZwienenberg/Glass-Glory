@@ -156,7 +156,7 @@ function toTheLight(r: Rally): Choice {
   // As blurred as this player sees it on the screen.
   const at = lightOf(a, b, blurOf(r.ctx.seats[r.hitter]!.player.attributes.anticipation), facing(teamOf(r.hitter)), newLight()).spot;
   if (!at) return plain;
-  const [tx, ty] = clampTarget(r, plain.shot, at.x, at.y);
+  const [tx, ty] = clampTarget(r, plain.shot, at.x, at.y, plain.contact);
   return withSpot(r, { ...plain, tx, ty });
 }
 

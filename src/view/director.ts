@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { HOME_COURT, courtFor, type CourtId } from '../data/courts.ts';
 import { HALF_WIDTH, teamOf } from '../sim/court.ts';
+import { isOutside } from '../sim/movement.ts';
 import type { Steering } from '../match/helm.ts';
 import { ballAt, ballOn, strokeAt, type Film, type Mark, type Stroke } from '../match/film.ts';
 import { Restraint, TRICK_TEXT } from '../match/tricks.ts';
@@ -342,10 +343,10 @@ export class Director {
     return takes;
   }
 
-  /** Whether they can walk on to the next point from where they are now. */
+  /** Whether they can walk on to the next point from where they are now. Not while somebody is still outside: the way back in is too long. */
   get flows(): boolean {
     const f = this.mode === 'film' ? this.film : null;
-    return !!f?.next && !f.next.change && this.t > fiveOf(f)!.at;
+    return !!f?.next && !f.next.change && this.t > fiveOf(f)!.at && !this.troupe.steps().some((p) => isOutside(p.x));
   }
 
   /** Shows something else, through the dark: everybody is somewhere else then, and nobody should see them jump. */
@@ -891,7 +892,7 @@ export class Director {
     goal.fov = 40;
     this.chaser.update(this.camera, dt, 5, this.cut, this.still);
     this.overlay.update(0, this.camera.position);
-    this.hall.update({ ball: eye, calm: 0, top: 0, camera: this.camera, glass: { age: 9, p: eye } });
+    this.hall.update({ ball: eye, calm: 0, top: 0, camera: this.camera, glass: { age: 9, p: eye }, beside: 0 });
   }
 
   private drawFilm(f: Film, dt: number): void {
@@ -973,7 +974,7 @@ export class Director {
     });
     this.hall.update({
       ball, calm: this.calm, top: this.top, camera: this.camera,
-      glass: { age: glass ? age - glass.t : 9, p: glass ? toScene(glass.x, glass.y, glass.z) : ball },
+      glass: { age: glass ? age - glass.t : 9, p: glass ? toScene(glass.x, glass.y, glass.z) : ball }, beside: this.aside,
     });
   }
 
@@ -999,7 +1000,9 @@ export class Director {
       this.filming.shoot!(this.t, goal);
       return;
     }
-    const rig = this.rig.at(this.turns[this.shown]);
+    const beside = this.beside(f);
+    this.aside += ((beside !== 0 && !this.low ? 1 : 0) - this.aside) * (this.cut ? 1 : 1 - Math.exp(-9 * dt));
+    const rig = this.rig.at(this.turns[this.shown], beside);
     const above = this.view === 'above';
     const near = this.low ? this.nearby(f, ball, swung, dt) : null;
     const still = this.frozen || this.hop;
@@ -1021,11 +1024,29 @@ export class Director {
       const walk = this.parting(f);
       const middle = walk > 0 ? this.troupe.steps().reduce((sum, p) => sum + p.x / 4, 0) : 0;
       const x = mix(clamp(this.play.live ? ball.x * 0.45 + this.troupe.at(this.me).x * 0.55 : ball.x, -5, 5), clamp(middle, -5, 5), walk);
-      goal.pos.x += x * 0.35;
-      goal.look.x += x * 0.22;
+      // What is beside the court it has gone along with already.
+      const more = 1 - Math.min(1, Math.abs(beside) / 4);
+      goal.pos.x += x * 0.35 * more;
+      goal.look.x += x * 0.22 * more;
       goal.look.y += 0.5;
     }
     turned();
+  }
+
+  /** Metres beside the court that have to be in the picture, less than 0 on the left: for a ball that left over the side, and for whoever runs after it. */
+  private beside(f: Film): number {
+    const s = f.strokes[strokeAt(f, this.t)];
+    const out = s?.path.out;
+    const age = s ? this.t - s.at : 0;
+    const all = this.troupe.steps().map((p) => p.x);
+    if (out && age > out.t - AHEAD) all.push(ballOn(s!.path, Math.max(out.t, Math.min(age, s!.path.dead)))[1]);
+    if (this.frozen && this.overlayLayers?.contact) all.push(this.overlayLayers.contact.x);
+    // The whole circle where I have to be, as soon as it is there.
+    const stand = this.marks?.stand;
+    if (stand && isOutside(stand.x)) all.push(stand.x + Math.sign(stand.x) * stand.r);
+    const x = all.reduce((a, b) => (Math.abs(b) > Math.abs(a) ? b : a), 0);
+    // In steps of half a metre: the camera itself makes that smooth.
+    return Math.abs(x) > HALF_WIDTH ? Math.sign(x) * Math.min(5, Math.ceil(2 * (Math.abs(x) - HALF_WIDTH + 0.5)) / 2) : 0;
   }
 
   /** A view that belongs to one player: my own eyes, or just behind my head. */
@@ -1045,6 +1066,8 @@ export class Director {
     return (this.frozen && this.showing ? this.close : this.play.live) ? this.view : 'behind';
   }
 
+  /** From 0 to 1: the camera has gone along to the floor beside the court. */
+  private aside = 0;
   /** What a low view keeps in the picture while I aim. */
   private aimedAt: { x: number; y: number } | null = null;
   /** How far a low camera has swung aside after a ball into the side fence, in degrees. */
@@ -1085,7 +1108,11 @@ export class Director {
     }
     if (!this.play.live) return null;
     this.aimedAt = null;
-    const stand = this.marks?.stand;
+    const to = this.marks?.stand;
+    // A place beside the court is one to look aside for, as for a ball in the side fence.
+    const outside = to && isOutside(to.x) ? { x: to.x, z: -to.y } : null;
+    const stand = outside ? null : to;
+    if (outside && !eyes) return lobAt(this.rig, me, outside, this.turns.head);
     if (stand && -stand.y > me.z - BEHIND_ME) return lobAt(this.rig, me, { x: stand.x, z: -stand.y }, this.turns[this.view]);
     const shot = eyes ? eyesAt(this.rig, me.x, me.z, false, this.turns.eyes) : headAt(this.rig, me.x, me.z, false, this.turns.head);
     const most = eyes ? 24 : 16;
@@ -1094,10 +1121,11 @@ export class Director {
       lookAside(this.rig, shot, { x: stand.x, z: -stand.y }, 2 * most);
       return shot;
     }
-    const fenced = this.intoFence(f);
+    const fenced = outside ?? this.intoFence(f);
     const over = !fenced && f.over !== null && this.t >= f.over.at;
     // A ball that comes off the glass behind me stays in the picture, and so does one that goes up, as long as I also see the floor ahead.
-    const back = over ? 0 : Math.max(0, ball.z + (eyes ? 0.9 : 1.3) - shot.pos.z);
+    // Through my own eyes I look at where I am going when I run out of the court: it is a long way, and the ball comes down in front of me.
+    const back = over || outside ? 0 : Math.max(0, ball.z + (eyes ? 0.9 : 1.3) - shot.pos.z);
     shot.pos.z += back;
     shot.look.z += back;
     // Whoever turns the camera wants to see something else.

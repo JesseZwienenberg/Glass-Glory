@@ -3,6 +3,7 @@
  * over my head. Orange is me and yellow is my ball, as everywhere else.
  */
 import * as THREE from 'three';
+import { OUTER_LENGTH, OUTER_WIDTH } from '../sim/court.ts';
 
 /** A place to stand, and how long until the ball is there. */
 export interface Stand {
@@ -35,7 +36,8 @@ export class Guide {
 
   constructor() {
     this.mesh = new THREE.Mesh(
-      new THREE.PlaneGeometry(10, 10).rotateX(-Math.PI / 2).translate(0, 0.024, 5),
+      // Beside the court I may have to run on past the net.
+      new THREE.PlaneGeometry(2 * OUTER_WIDTH, 2 * OUTER_LENGTH).rotateX(-Math.PI / 2).translate(0, 0.024, 0),
       new THREE.ShaderMaterial({
         transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
         uniforms: {

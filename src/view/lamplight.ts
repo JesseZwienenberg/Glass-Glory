@@ -9,11 +9,11 @@ import { B, type Figure } from './figure.ts';
 
 type Spot = readonly [number, number, number];
 
-/** The part of the floor on the picture, around the middle of the court: the court, the benches and the way there. In metres. */
-const WIDE = 16;
+/** The part of the floor on the picture, around the middle of the court: the court and the free floor beside it. In metres. */
+const WIDE = 22;
 const LONG = 26;
-const SHARP = [512, 832] as const;
-const SOFT = [128, 208] as const;
+const SHARP = [704, 832] as const;
+const SOFT = [176, 208] as const;
 
 /** What the floor has to know. The first four numbers of everything are for four lamps or four players. */
 const uniforms = {
