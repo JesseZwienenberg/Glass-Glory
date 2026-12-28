@@ -1,4 +1,4 @@
-import { DOUBTS, Kind, MAX_HEIGHT, OVERHEAD_FROM, SHOOTS_UP, lateFor, halfVolleyOf, heightOffGlass, heightScore, roomScore, spare, type ContactKind } from './contact.ts';
+import { Kind, MAX_HEIGHT, OVERHEAD_FROM, SHOOTS_UP, lateFor, halfVolleyOf, heightOffGlass, heightScore, roomScore, spare, type ContactKind } from './contact.ts';
 import type { Seat } from './context.ts';
 import { HALF_WIDTH, OUTER_LENGTH, OUTER_WIDTH, facing, sideFenceHeight, sideGlassHeight } from './court.ts';
 import { timeToReach, type Body } from './movement.ts';
@@ -293,7 +293,7 @@ export function foreseeReply(
       const x = exit.x + exit.vx * s * LAGS;
       const d = exit.depth + exit.vd * s * LAGS;
       if (x > OUTER_WIDTH || x < -OUTER_WIDTH || d > OUTER_LENGTH || d < -OUTER_LENGTH) continue;
-      const slack = exit.t + s - timeToReach(b, legs, x, d * dir, legs.stretch) - DOUBTS;
+      const slack = exit.t + s - timeToReach(b, legs, x, d * dir, legs.stretch) - ph.doubts;
       if (slack > beyond) beyond = slack;
       const fall = exit.vz - falls * s;
       if (slack > 0 && over > 0.5) offer(Kind.Outside, i, slack, x, d, z, Math.sqrt(exit.vx * exit.vx + exit.vd * exit.vd + fall * fall), 1, 1);

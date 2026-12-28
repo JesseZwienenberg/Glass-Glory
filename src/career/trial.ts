@@ -21,9 +21,12 @@ export interface Trial {
   live: SessionSave | null;
 }
 
+/** Of Cor and Hennie: hardly anybody is weaker. */
+const RATING = 9.9;
+
 /** One super tiebreak against the trial pair. I serve first, so the first decision comes at once. */
 export function trialMatch(ours: SimPair, seat: 0 | 1, seed: number): PreparedMatch {
-  const [a, b] = TRIAL_PAIR.players.map((p) => makePlayer({ id: p.id, name: p.name, rating: p.rating, side: p.side, style: p.style }));
+  const [a, b] = TRIAL_PAIR.players.map((p) => makePlayer({ id: p.id, name: p.name, rating: RATING, side: p.side, style: p.style }));
   const setup: MatchSetup = {
     seed, pairs: [ours, { players: [a!, b!], chemistry: TRIAL_PAIR.chemistry, tactic: 'balanced' }],
     serveOrder: seat === 0 ? [0, 2, 1, 3] : [1, 2, 0, 3],

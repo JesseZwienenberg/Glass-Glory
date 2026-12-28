@@ -29,7 +29,7 @@ const depthOf = (c: Choice): string => (Math.abs(c.ty) > 6.6 ? 'deep' : Math.abs
 
 /** Why a hard swing does not give a hard ball, or nothing. */
 export const slowSays = (r: Rally, ch: Choice, { slowed }: ShotPreview): string =>
-  powerOf(ch) >= 0.4 && slowed > 0.2 && r.contacts[ch.contact]!.z < 1 ? 'Too low to hit it hard: it has to get up over the net first.' : '';
+  powerOf(ch) >= 0.4 && slowed > 0.3 && r.contacts[ch.contact]!.z < 1 ? 'Too low to hit it hard: it has to get up over the net first.' : '';
 
 const WAYS = ['overhead', 'out of the air', 'after the bounce', 'off the glass', 'high after the bounce', '', 'once it is out of the court'];
 

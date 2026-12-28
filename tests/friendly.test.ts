@@ -9,18 +9,11 @@ const at = (level?: number, rivals = RIVALS[0]!) => friendly(rivals, 'counterpun
 describe('a friendly', () => {
   test('is played at the usual level when nothing was chosen', () => {
     expect(at()).toEqual(at(USUAL));
-    expect(at().map((p) => p.rating)).toEqual([USUAL, 7.6, 8.1, 7.9]);
     expect(FRIENDLY_LEVELS.map((l) => l.level)).toContain(USUAL);
   });
 
-  test('moves everybody to the level that was chosen, with the same gaps', () => {
-    expect(at(4).map((p) => p.rating)).toEqual([4, 4, 4.5, 4.3]);
-    for (const r of RIVALS)
-      for (const { level } of FRIENDLY_LEVELS)
-        for (const p of at(level, r)) {
-          expect(Math.abs(p.rating - level)).toBeLessThanOrEqual(0.85);
-          expect(p.rating).toBeGreaterThanOrEqual(0);
-        }
+  test('puts everybody at the level that was chosen, whoever is on the other side', () => {
+    for (const r of RIVALS) for (const { level } of FRIENDLY_LEVELS) expect(at(level, r).map((p) => p.rating)).toEqual([level, level, level, level]);
   });
 
   test('makes me better with every level, and leaves who I am alone', () => {
