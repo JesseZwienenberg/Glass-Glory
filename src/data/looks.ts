@@ -1,10 +1,14 @@
 /** What you can choose about how you look. A career keeps the ids, so never change or reuse them. */
 import type { Body } from './cast.ts';
+import { facesOf } from './faces.ts';
 
+/** What is `past` can't be chosen any more, but careers from before still have it. For an option it says what came in its place. */
+export interface LookOption { id: string; name: string; body: Partial<Body>; past?: string }
 export interface LookPart {
   key: string;
   label: string;
-  options: readonly { id: string; name: string; body: Partial<Body> }[];
+  options: readonly LookOption[];
+  past?: boolean;
 }
 
 const plain = { cap: undefined, headband: undefined };
@@ -30,7 +34,12 @@ export const LOOKS: readonly LookPart[] = [
     ],
   },
   {
-    key: 'hair', label: 'Hair',
+    // The hair and the beard belong to the face.
+    key: 'face', label: 'Face',
+    options: [false, true].flatMap((woman) => facesOf(woman).map((f, i, all) => ({ id: f.id, name: `${i + 1} of ${all.length}`, body: { face: f.id, hair: f.hair } }))),
+  },
+  {
+    key: 'hair', label: 'Hair', past: true,
     options: [
       { id: 'crop', name: 'Short', body: { hair: 'crop' } },
       { id: 'ponytail', name: 'Ponytail', body: { hair: 'ponytail' } },
@@ -42,25 +51,29 @@ export const LOOKS: readonly LookPart[] = [
   {
     key: 'hairColor', label: 'Hair colour',
     options: [
+      { id: 'own', name: 'Natural', body: { hairColor: undefined } },
       { id: 'brown', name: 'Brown', body: { hairColor: '#3b2417' } },
       { id: 'black', name: 'Black', body: { hairColor: '#1d1512' } },
       { id: 'chestnut', name: 'Chestnut', body: { hairColor: '#6b4a2c' } },
-      { id: 'blond', name: 'Blond', body: { hairColor: '#e3bd6d' } },
-      { id: 'red', name: 'Red', body: { hairColor: '#a34b22' } },
-      { id: 'grey', name: 'Grey', body: { hairColor: '#9a9a9a' } },
+      { id: 'blond', name: 'Blond', body: { hairColor: '#c4a06a' } },
+      { id: 'red', name: 'Red', body: { hairColor: '#8a4526' } },
+      { id: 'grey', name: 'Grey', body: { hairColor: '#8f8d8a' } },
     ],
   },
   {
     key: 'skin', label: 'Skin',
-    options: ['#f0c7a8', '#e3b291', '#d99f78', '#c98d66', '#a86f49', '#8a5638', '#6b4230'].map((skin, i) => ({ id: `${i + 1}`, name: `${i + 1} of 7`, body: { skin } })),
+    options: [
+      { id: 'own', name: 'Natural', body: { skin: undefined } },
+      ...['#f0c7a8', '#e3b291', '#d99f78', '#c98d66', '#a86f49', '#8a5638', '#6b4230'].map((skin, i) => ({ id: `${i + 1}`, name: `${i + 1} of 7`, body: { skin } })),
+    ],
   },
   {
     key: 'extra', label: 'And',
     options: [
       { id: 'band', name: 'Headband', body: { ...plain, headband: '#ffffff', beard: false } },
       { id: 'none', name: 'Nothing else', body: { ...plain, beard: false } },
-      { id: 'beard', name: 'Beard', body: { ...plain, beard: true } },
-      { id: 'bandBeard', name: 'Headband and beard', body: { ...plain, headband: '#ffffff', beard: true } },
+      { id: 'beard', name: 'Beard', body: { ...plain, beard: true }, past: 'none' },
+      { id: 'bandBeard', name: 'Headband and beard', body: { ...plain, headband: '#ffffff', beard: true }, past: 'band' },
       { id: 'cap', name: 'Cap', body: { ...plain, cap: '#f3f6fb', beard: false } },
     ],
   },
@@ -74,6 +87,34 @@ export const LOOKS: readonly LookPart[] = [
 ];
 
 export type Looks = Record<string, string | number>;
+
+/** What can be chosen of a part, for a man or for a woman. */
+export const optionsOf = (p: LookPart, look: Looks): readonly LookOption[] =>
+  p.options.filter((o) => !o.past && (p.key !== 'face' || (o.id[0] === 'w') === (look.figure === 'woman')));
+
+/** The choices that are on the screen. */
+export const PARTS: readonly LookPart[] = LOOKS.filter((p) => !p.past);
+
+/** Another choice for one part. With another body comes another face, as far down the list as the one before. */
+export function choose(look: Looks, key: string, id: string): Looks {
+  const next = { ...look, [key]: id };
+  if (key !== 'figure') return next;
+  const face = PARTS.find((p) => p.key === 'face')!;
+  const [from, to] = [optionsOf(face, look), optionsOf(face, next)];
+  const at = Math.max(0, from.findIndex((o) => o.id === look.face));
+  return { ...next, face: to[at % to.length]!.id };
+}
+
+/** Completes a look, also one from before: what is missing gets the first choice. */
+export function complete({ hair: _, ...look }: Looks): Looks {
+  let out: Looks = look;
+  for (const p of PARTS) {
+    const can = optionsOf(p, out);
+    if (can.some((o) => o.id === out[p.key])) continue;
+    out = { ...out, [p.key]: p.options.find((o) => o.id === out[p.key])?.past ?? can[p.key === 'build' ? 1 : 0]!.id };
+  }
+  return out;
+}
 
 /** The body that goes with a look. What was not chosen, or no longer exists, stays as it normally is. */
 export const bodyFrom = (look: Looks): Partial<Body> =>

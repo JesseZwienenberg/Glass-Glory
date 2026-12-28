@@ -394,9 +394,9 @@ export class Director {
   }
 
   /** One pair at the net, facing the camera. */
-  parade(pair: 0 | 1, o: { mood?: number; lift?: number; solo?: boolean } = {}): void {
+  parade(pair: 0 | 1, o: { mood?: number; lift?: number; solo?: boolean; near?: boolean } = {}): void {
     this.mode = 'parade';
-    this.posing = { pair, mood: o.mood ?? 0, solo: o.solo ?? false };
+    this.posing = { pair, mood: o.mood ?? 0, solo: o.solo ?? false, near: o.near ?? false };
     this.hall.turn(false);
     this.onward = null;
     this.leaving = null;
@@ -422,7 +422,7 @@ export class Director {
     this.offset();
   }
   private lift = 0;
-  private posing: { pair: 0 | 1; mood: number; solo: boolean } = { pair: 1, mood: 0, solo: false };
+  private posing: { pair: 0 | 1; mood: number; solo: boolean; near: boolean } = { pair: 1, mood: 0, solo: false, near: false };
 
   private offset(): void {
     const w = this.width;
@@ -880,11 +880,14 @@ export class Director {
     ball.visible = this.trail.mesh.visible = this.flash.visible = this.ring.visible = this.aimed.visible = false;
     shared.uCheer.value = 0;
     const eye = { x: Math.sin(this.clock * 0.4) * 1.5 + this.pan, y: 1.7, z: 10 };
-    if (this.troupe.actors.length) this.troupe.parade(this.posing.pair, this.posing.mood, this.clock, dt, eye, this.posing.solo);
+    if (this.troupe.actors.length) this.troupe.parade(this.posing.pair, this.posing.mood, this.clock, dt, eye, this.posing);
     const pan = this.pan + (this.still ? 0 : Math.sin(this.clock * 0.35) * 0.5);
     const { goal } = this.chaser;
-    goal.pos.set(pan * 1.6, 1.5, 10.2);
-    goal.look.set(pan * 0.2, 1.05, 2.5);
+    // Near is for looking somebody in the face.
+    const { near, pair } = this.posing;
+    const crown = this.troupe.actors[pair * 2]?.figure.dims.crownY ?? 1.8;
+    goal.pos.set(pan * (near ? 0.6 : 1.6), near ? crown - 0.16 : 1.5, near ? 5.3 : 10.2);
+    goal.look.set(pan * 0.2, near ? crown - 0.3 : 1.05, 2.5);
     goal.fov = 40;
     this.chaser.update(this.camera, dt, 5, this.cut, this.still);
     this.overlay.update(0, this.camera.position);

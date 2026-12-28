@@ -259,6 +259,11 @@ export class Puppet {
   gaze = 0;
   /** How far the head is bent, down is more. */
   nod = 0;
+  /** How far the eyes look past where the head points, and how far they are closed, from 0 to 1. */
+  readonly eyes = { yaw: 0, pitch: 0 };
+  blink = 0;
+  private blinks = 0;
+  private blinkAt = 1;
   /** They can see the ball without turning around. */
   private ahead = true;
   /** How far the racket is stretched out for a ball that comes by, and to where. */
@@ -340,7 +345,12 @@ export class Puppet {
     const seen = off < 0.3 ? 0 : clamp(Math.abs(look) > 2.6 ? Math.sign(this.gaze || look) * NECK : look, -NECK, NECK);
     const quick = this.fresh ? 1 : 1 - Math.exp(-(eyes === c.ball ? 16 : 9) * real);
     this.gaze += (seen - this.gaze) * quick;
-    this.nod += (clamp(-Math.atan2(eyes.y - 1.5, Math.max(0.6, off)), -0.75, 0.45) - this.nod) * quick;
+    const down = -Math.atan2(eyes.y - 1.5, Math.max(0.6, off));
+    this.nod += (clamp(down, -0.75, 0.45) - this.nod) * quick;
+    // The eyes are where they want to be before the head is, and go on where the neck stops.
+    const dart = this.fresh ? 1 : 1 - Math.exp(-40 * real);
+    this.eyes.yaw += ((off < 0.3 ? 0 : clamp(look - this.gaze, -0.42, 0.42)) - this.eyes.yaw) * dart;
+    this.eyes.pitch += (clamp(down - this.nod, -0.3, 0.3) - this.eyes.pitch) * dart;
     this.fresh = false;
     const much = c.grab?.much ?? 0;
     if (c.grab) {
@@ -354,11 +364,21 @@ export class Puppet {
     this.stretch += (much - this.stretch) * (1 - Math.exp(-(much > this.stretch ? 16 : 6) * dt));
     this.settle = Math.max(0, this.settle - real / 0.22);
     this.clock += real;
+    // Now and then they blink, but not while they hit the ball.
+    const since = this.clock - this.blinkAt;
+    if (since > BLINK) {
+      this.blinks++;
+      const chance = Math.sin(this.seat * 12.9 + this.blinks * 78.2) * 43758.5;
+      this.blinkAt = this.clock + 1.2 + 3.6 * (chance - Math.floor(chance));
+    } else if (since < 0 && swing) this.blinkAt = Math.max(this.blinkAt, this.clock + 0.4);
+    this.blink = since > 0 && since < BLINK ? Math.min(1, 3 * Math.min(since, BLINK - since) / BLINK) : 0;
   }
 }
 
 /** Seconds before the hit that a body starts to turn to the net. Until then it follows the ball, also around the back. */
 const SQUARE = 0.42;
+/** Seconds that it takes to blink. */
+const BLINK = 0.16;
 /** Metres. A ball that is nearer has no direction to turn to. */
 const CLOSE = 0.8;
 /** How far a body turns from the net to a ball that is for somebody else, and to the other pair. */

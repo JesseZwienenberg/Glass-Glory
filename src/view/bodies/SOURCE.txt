@@ -1,17 +1,21 @@
-The bodies, clothes, hair and skin of the players come from MakeHuman (http://www.makehumancommunity.org), as packed for the web in the npm
-package ara3d-data 1.4.0.
-Licence: Creative Commons 0 (public domain), https://creativecommons.org/publicdomain/zero/1.0/
-Released under it in September 2020 by Data Collection AB, Joel Palmius and Jonas Hauquier. The hair is from the asset pack hair01 of the MakeHuman
-community, among others by culturalibre and RehmanPolanski, also CC0.
-Used: the base body with its body shapes, the skins of a young man and woman, shoes05, male_casualsuit06 and five hairstyles. Not the animations.
-Changed: the suit became a wide shirt, shorts and tight shorts; the skirt is our own; fewer triangles; beard and scalp hair in the see-through part
-of the skin; everything without its own colour, so that the game can give it one; hands closed around a racket; the same bodies again with
-fewer than 1,000 triangles, for the people who watch.
+The players and the people who watch are made from the Microsoft Rocketbox avatar library, people who were photographed all around:
+https://github.com/microsoft/Microsoft-Rocketbox (commit 0943055db6ec570bcef9f2c8b41c9e5467c808f9).
+Licence: MIT, Copyright (c) 2020 Microsoft. The notice has to come along with every copy: it is in public/LICENSES.txt, which the site has too.
+Who was taken, and for which face, is in tools/bodies/people.py. Not used: their animations.
 
-Make the four files again, with Python 3, numpy, Pillow and meshoptimizer:
-  mkdir /tmp/bodies && cd /tmp/bodies && npm pack ara3d-data@1.4.0 && tar xf ara3d-data-1.4.0.tgz
-  python3 tools/bodies/bake.py /tmp/bodies/package/assets
-bodies.bin  a man and a woman with everything they can wear, their bones, and what makes somebody taller, heavier, older and so on
-skin.webp   the skin of both, eyes, shoes. See-through: more than 75% is hair on the head, less is beard
-folds.webp  the folds in the clothes
-hair.webp   the hair in shades of grey
+Changed: heads, arms, legs, hands and shoes of several people sewn to one man and one woman, a shirt with a collar of our own, wider shorts, the
+skirt is our own; hair, beard and scalp in the see-through part of a picture, so that hair can get another colour; clothes without a colour;
+hands closed around a racket; the same bodies again with a tenth of the triangles for the mirrors, and with fewer than 1,000 for whoever watches.
+
+Make the files again:
+  1. Clone microsoft-rocketbox, at least the folders of everybody in people.py.
+  2. With Blender as a Python module (pip install bpy):  python3 tools/bodies/rocketbox.py <the clone> /tmp/bodies-raw
+  3. With numpy, scipy, pillow, meshoptimizer, trimesh and embreex:  python3 tools/bodies/bake.py <the clone> /tmp/bodies-raw
+     `--same-pictures` leaves the pictures as they are, which is a lot faster.
+
+bodies.bin           a man and a woman with everything they can wear, their bones, what makes somebody taller, heavier, older and so on, and all heads
+bodies.webp          the skin of arms and legs, hands, shoes. See-through: how much light gets there
+folds.webp           the folds in the clothes, and the skin from nearby
+crowd.webp           small faces for whoever watches
+faces/<name>.webp    the head of one person. See-through: more than 75% is hair on the head, less is beard. Only the four on court are loaded
+faces/<name>-folds.webp   its wrinkles and pores
