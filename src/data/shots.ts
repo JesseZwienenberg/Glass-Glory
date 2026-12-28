@@ -33,6 +33,8 @@ const OUTSIDE_TEXT: Partial<Record<Shot, { name: string; note: string; noun: str
 export const shotText = (shot: Shot, contact: ContactKind): { name: string; note: string } => (contact === Kind.Outside && OUTSIDE_TEXT[shot]) || SHOT_TEXT[shot];
 /** What the lob is for when the ball has come so far past the net that no other shot gets it back in. */
 export const ONLY_LOB = 'Past the gate: a lob is the only way back in';
+/** What a drive is for from close enough to the net: whoever wants a drop shot has to find it here. */
+export const HARD_OR_DROP = 'Hard, or soft as a drop shot';
 /** The same in the middle of a sentence. */
 export const shotNoun = (shot: Shot, contact: ContactKind): string => (contact === Kind.Outside && OUTSIDE_TEXT[shot]?.noun) || SHOT_TEXT[shot].name.toLowerCase();
 

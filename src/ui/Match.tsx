@@ -3,7 +3,7 @@ import { Kind } from '../sim/contact.ts';
 import { teamOf } from '../sim/court.ts';
 import { SHOT_SPECS, SPINS, dropsFrom } from '../sim/shots.ts';
 import type { Shot } from '../sim/types.ts';
-import { DROP_TEXT, LATER_NOTE, LATER_TEXT, ONLY_LOB, POWER_TEXT, SHOT_TEXT, shotText } from '../data/shots.ts';
+import { DROP_TEXT, HARD_OR_DROP, LATER_NOTE, LATER_TEXT, ONLY_LOB, POWER_TEXT, SHOT_TEXT, shotText } from '../data/shots.ts';
 import { spinName, spinSays } from '../match/explain.ts';
 import type { Rise } from '../match/film.ts';
 import { describeContact, powerOf, shotsAt, usualSpin } from '../match/options.ts';
@@ -201,6 +201,7 @@ function Tell({ p, hint }: { p: Play; hint: Hint }) {
 /** What a shot is called for this ball, and what it is for. */
 const calledOf = (d: Decision, s: Shot): { name: string; note: string } => {
   const { name, note } = shotText(s, d.choice.contact);
+  if (s === 'ground' && d.ways.some((w) => w.shots.includes(s) && dropsFrom(w.contact))) return { name, note: HARD_OR_DROP };
   return { name, note: d.choice.contact === Kind.Outside && shotsAt(d.ways).shots.length === 1 ? ONLY_LOB : note };
 };
 
