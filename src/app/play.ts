@@ -21,6 +21,7 @@ import { blurFor, dangerOf, isSafe, lightOf, newField, newLight, remark, startCh
 import { ELSEWHERE, STANDS_OUT, STOPS, lessonFor, type Extra, type Lesson as Teaching, type Spot, type Stop } from '../match/lessons.ts';
 import { signsAtWork, type AtWork } from '../match/signs.ts';
 import { windOf, type Wind } from '../match/wind.ts';
+import { heightSays, highOf, overNet } from '../match/height.ts';
 import { fenceSays, wildOf, wireSpot } from '../match/wire.ts';
 import { momentName, momentsOf } from '../match/replay.ts';
 import { asSeen, type Weighed } from '../match/review.ts';
@@ -59,6 +60,8 @@ export interface Decision {
   warning: string;
   /** What the side fence may do with it, or an empty string. */
   fence: string;
+  /** Whether it may come up higher over the net than I mean it, and why, or an empty string. */
+  high: string;
   /** Speed at the racket in m/s, and for a lob the highest point in metres. */
   speed: number;
   height: number;
@@ -796,7 +799,7 @@ export class Play {
       this.director.marks = { push: null, goal: null, stand: null, take: null };
       this.power.value = powerOf(choice);
       this.spin.value = spinOf(choice);
-      this.decision.value = { ways, picked: false, safe: this.quiz || mine || start !== startChoice || !isSafe(r, choice) ? null : choice.shot, later: [], flies: false, mate: s.claimed ? this.names.names[s.mate]! : null, choice, chance: 0, fenced: false, warning: '', fence: '', speed: 0, height: 0, up: { at: 'bounce', z: 0 }, foresee: null, signs: [], advice: this.advice };
+      this.decision.value = { ways, picked: false, safe: this.quiz || mine || start !== startChoice || !isSafe(r, choice) ? null : choice.shot, later: [], flies: false, mate: s.claimed ? this.names.names[s.mate]! : null, choice, chance: 0, fenced: false, warning: '', fence: '', high: '', speed: 0, height: 0, up: { at: 'bounce', z: 0 }, foresee: null, signs: [], advice: this.advice };
       this.phase.value = 'shot';
       this.telling = null;
       // Why there is nothing to choose goes before what there is to learn.
@@ -887,6 +890,7 @@ export class Play {
     this.asked = asked;
     const start = r.contacts[choice.contact]!;
     const [wire, wild] = [wireSpot(p.flight), wildOf(p)];
+    const [net, high] = [overNet(p.flight), highOf(p)];
     this.director.layers(!d.picked ? {
       ...BLANK, incoming, come: [freeze, contact], beyond: this.seesGlass() ? (incoming?.dead ?? null) : null, contact: start,
       wish: this.movedTarget ? { x: choice.tx, y: choice.ty } : null, mine: this.movedTarget,
@@ -900,9 +904,10 @@ export class Play {
       danger: danger ? take!.contact : null,
       low: p.net >= UNSEEN ? { ...p.low, often: p.net } : null,
       wild: wire && wild ? { ...wire, far: wild } : null,
+      high: net && high ? { ...net, far: high } : null,
     });
     const { flight } = p;
-    this.decision.value = { ...d, choice, chance: p.chanceIn, fenced: p.fence >= UNSEEN, warning: intoNet(start, choice.shot) && take ? waitsText(this.names.names[take.seat]!) : danger ? `${this.names.names[take!.seat]} gets this one out of the air, at ease.` : slowSays(r, choice, p) || (LOW.find(([from]) => p.net >= from)?.[1] ?? ''), fence: choice.shot === 'tapout' ? (flight.leftT < Infinity ? TAP_TEXT.out : TAP_TEXT.stays) : fenceSays(r, choice, p, !this.quiz), speed: p.speed, height: Math.max(...flight.z.subarray(0, flight.n)), up: riseOf(flight), foresee: light && dialsOn(choice.shot) ? remark(r, choice, take) : null, signs: signsAtWork(r, choice) };
+    this.decision.value = { ...d, choice, chance: p.chanceIn, fenced: p.fence >= UNSEEN, warning: intoNet(start, choice.shot) && take ? waitsText(this.names.names[take.seat]!) : danger ? `${this.names.names[take!.seat]} gets this one out of the air, at ease.` : slowSays(r, choice, p) || (LOW.find(([from]) => p.net >= from)?.[1] ?? ''), fence: choice.shot === 'tapout' ? (flight.leftT < Infinity ? TAP_TEXT.out : TAP_TEXT.stays) : fenceSays(r, choice, p, !this.quiz), high: heightSays(start, p), speed: p.speed, height: Math.max(...flight.z.subarray(0, flight.n)), up: riseOf(flight), foresee: light && dialsOn(choice.shot) ? remark(r, choice, take) : null, signs: signsAtWork(r, choice) };
     this.showTags(choice, p);
   }
   private asked = '';

@@ -3,7 +3,7 @@
  *
  * It samples positions from AI rallies at every level, plays a handful of random options from each
  * position with the same luck, and solves a ridge regression on the differences within a position.
- * Run it again after changing physics, spread or movement.
+ * Run it again after changing physics, spread or movement, and after new weights also `npm run train:overheads`.
  */
 import { writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -18,6 +18,7 @@ import { listOptions, rollOnce } from '../src/sim/rollout.ts';
 import { FAMILIES, SHOT_SPECS } from '../src/sim/shots.ts';
 import { SHOTS, type SimPair } from '../src/sim/types.ts';
 import { parallel, serve } from './pool.ts';
+import { solve } from './solve.ts';
 
 const PHYSICAL = FEATURE_COUNT * FAMILIES.length;
 const DIM = PHYSICAL + SHOTS.length + KINDS;
@@ -113,29 +114,6 @@ function sample({ seed, states, weights }: Job): Sums {
     }
   }
   return { xx, xy, yy, n };
-}
-
-/** Gaussian elimination with partial pivoting. */
-function solve(a: number[][], b: number[]): number[] {
-  const n = b.length;
-  for (let i = 0; i < n; i++) {
-    let p = i;
-    for (let r = i + 1; r < n; r++) if (Math.abs(a[r]![i]!) > Math.abs(a[p]![i]!)) p = r;
-    [a[i], a[p]] = [a[p]!, a[i]!];
-    [b[i], b[p]] = [b[p]!, b[i]!];
-    for (let r = i + 1; r < n; r++) {
-      const f = a[r]![i]! / a[i]![i]!;
-      for (let c = i; c < n; c++) a[r]![c] = a[r]![c]! - f * a[i]![c]!;
-      b[r] = b[r]! - f * b[i]!;
-    }
-  }
-  const x = new Array<number>(n).fill(0);
-  for (let i = n - 1; i >= 0; i--) {
-    let s = b[i]!;
-    for (let c = i + 1; c < n; c++) s -= a[i]![c]! * x[c]!;
-    x[i] = s / a[i]![i]!;
-  }
-  return x;
 }
 
 if (!serve(sample)) {

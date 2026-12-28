@@ -22,7 +22,8 @@
     "listen": "node tools/listen.ts",
     "puzzles": "node tools/puzzles.ts",
     "story": "node tools/story.ts",
-    "train": "node tools/train.ts"
+    "train": "node tools/train.ts",
+    "train:overheads": "node tools/train-overheads.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

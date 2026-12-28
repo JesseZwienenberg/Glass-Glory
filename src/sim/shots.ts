@@ -1,5 +1,5 @@
 import { GATE, HALF_LENGTH, HALF_WIDTH, facing, netHeight, sideFenceHeight, sideGlassHeight } from './court.ts';
-import { ARM, BY_NET, HOOK, Kind, LEAP, atFoot, hardOf, jamOf, lowOf, rushOf, type Contact } from './contact.ts';
+import { ARM, BY_NET, HOOK, Kind, LEAP, atFoot, awkwardOf, hardOf, jamOf, lowOf, rushOf, type Contact } from './contact.ts';
 import { CRAFT, NOW, Rules, averageOf, besides, dialsOf, greenIn, greenOf } from './craft.ts';
 import { freeFlight, type Launch, type Physics } from './physics.ts';
 import { NONE, qualitiesOf, qualityIn, type Qualities } from './qualities.ts';
@@ -615,6 +615,7 @@ export function gauge(p: SimPlayer, c: Contact, rules: Rules = NOW): Contact {
   c.low = 0;
   c.kept = 1;
   c.eased = 1;
+  c.rise = 0;
   c.flair = flairOf(p);
   if (c.kind === Kind.Serve) return c;
   const a = p.attributes;
@@ -653,6 +654,12 @@ export function gauge(p: SimPlayer, c: Contact, rules: Rules = NOW): Contact {
         c.eased = ((1 + c.kept * stuck) * (1 + c.kept * wild)) / ((1 + stuck) * (1 + wild));
       }
     }
+  }
+  if (rules >= Rules.Rise) {
+    const { rise } = dials;
+    const q = qualitiesOf(p, rules);
+    const less = Math.exp(-rise.block * (c.kind === Kind.Volley ? q.blocking : c.kind === Kind.Glass ? q.offGlass : q.beforeGlass));
+    c.rise = rise.most * (1 + rise.more * green) * less * Math.min(1.3, awkwardOf(c, rise, Math.min(1, rise.plain * less * (1 + rise.green * green))));
   }
   if (c.flair) m *= signed(c, c.flair);
   if (c.heavy !== 0) m *= 1 + c.heavy;
@@ -884,6 +891,16 @@ export function flightTime(c: Contact, s: Stroke, tx: number, ty: number): numbe
     if (slowest > time) time += (slowest - time) * Math.min(CRAFT.jam.most, CRAFT.jam.loose * c.jam * c.kept) * (1 - s.through);
   }
   return time;
+}
+
+/** How much higher over the net than it was meant this stroke comes up, in metres, for a standard normal draw. */
+export const comesUp = (c: Contact, s: Stroke, luck: number): number => (c.rise === 0 || s.apex > 0 ? 0 : Math.min(HIGHEST_RISE, c.rise * (1 - CRAFT.rise.through * s.through) * Math.max(0, luck)));
+const HIGHEST_RISE = 1.8;
+/** The flight time to the same place for a ball that goes over the net `up` metres higher than one of `time` seconds. */
+export function raised(time: number, c: Contact, s: Stroke, ty: number, up: number): number {
+  if (up <= 0 || c.past) return time;
+  const share = Math.abs(c.y) / Math.abs(ty - c.y);
+  return Math.sqrt(time * time + (2 * up) / (Math.max(G / 2, G + LIFT * s.pull) * share * (1 - share)));
 }
 
 /** The shortest flight that is `room` metres above their own net when it gets there, at `x`, with this `share` of its way behind it. */

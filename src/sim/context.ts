@@ -36,6 +36,8 @@ export interface Seat {
   skills: Skills;
   /** How good they are at being in the right place, in points above the usual. */
   sense: number;
+  /** How far they still have to come, from 0 for a level 0 to 1 for a level 8: see `greenOf`. */
+  green: number;
   /** How often they think of waiting at the net for a ball that an opponent fetches outside, from 0 to 1. */
   alert: number;
   /** What their signatures do, or null without any. */
@@ -111,6 +113,7 @@ export function seatOf(player: SimPlayer, index: number, mind: Mind, fatigue = 0
     mind,
     skills: skillsOf(player.attributes, player.racket, flair, player.leftHanded, rules, q),
     sense: rules >= Rules.Craft ? q.position : 0,
+    green: greenOf(player.attributes),
     alert: alertOf(player.attributes),
     taste,
     fatigue,
