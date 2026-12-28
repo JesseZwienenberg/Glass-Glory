@@ -75,7 +75,7 @@ export const HELP: Record<Topic, Help> = {
       { part: 'court', needs: 'open', name: 'Green floor', sign: 'open', text: 'They arrive late there, as far as you can tell. Your Reading decides how sharp you see it.' },
       { part: 'court', needs: 'steer', only: 'touch', name: 'Orange ring', sign: 'me', text: 'You. The arrow shows where you push, and the orange dot is the place you tapped.' },
       { part: 'court', needs: 'sticks', only: 'sticks', name: 'Orange ring', sign: 'me', text: 'You. The arrow shows where you run.' },
-      { part: 'court', needs: 'fetch', name: 'Thin yellow ring', sign: 'take', text: 'Where you are going to take the ball that comes to you. You set off for it the moment they hit it.' },
+      { part: 'court', needs: 'fetch', name: 'Thin yellow ring', sign: 'take', text: 'Where you are going to take the ball that comes to you. You set off for it the moment they hit it. Through your own eyes an arrow points to it.' },
       { part: 'court', needs: 'under', name: 'Yellow circle on your side', sign: 'stand', text: 'Stand there to hit their lob over your head. The ball is there when the outer ring meets the inner one.' },
       { part: 'court', needs: 'outside', name: 'Yellow circle beside the court', sign: 'stand', text: 'Their smash went out over the side, and it counts until it is on the ground. Run out through the gate beside the net, and lob it back in or hit it through that gate.' },
       { part: 'court', needs: 'open', name: 'They expect it', text: 'Opponents remember where you aim. The side you use least surprises them.' },
@@ -91,7 +91,7 @@ export const HELP: Record<Topic, Help> = {
       { part: 'buttons', needs: 'turn', name: 'A little from the side', sign: 'turn', text: 'While time stands still, drag left or right along the bottom of the court to turn the camera. Pick the same view again to look straight.' },
       { part: 'buttons', needs: 'coach', name: 'Coach', text: 'The whistle asks for the best shot. Once in every match.' },
       { part: 'match', needs: 'steer', only: 'touch', name: 'Running', text: 'Put your thumb anywhere and push, or tap a place. Let go and you wait there for the next hit.' },
-      { part: 'match', needs: 'sticks', only: 'sticks', name: 'Left joystick', text: 'Runs, and with a small push you walk. Leave it alone and you walk by yourself, hold it in the middle and you stand still.' },
+      { part: 'match', needs: 'sticks', only: 'sticks', name: 'Left joystick', text: 'Runs, and with a small push you walk. Leave it alone and you walk by yourself, hold it in the middle and you stand still until a ball is yours.' },
       { part: 'match', needs: 'sticks', only: 'sticks', name: 'Right joystick', text: 'Turns the camera a little, for some depth, while you run on the same way. Let go and it swings back. Your thumbs may come down anywhere: left half and right half.' },
       ...(['steer', 'sticks'] as const).flatMap((needs): Entry[] => {
         const how = { part: 'match', needs, only: needs === 'steer' ? 'touch' : 'sticks' } as const;
@@ -100,7 +100,7 @@ export const HELP: Record<Topic, Help> = {
           { ...how, name: 'Other controls', text: 'In the settings you choose between two joysticks and a thumb that pushes anywhere, with all shots and sliders at once.' },
         ];
       }),
-      { part: 'match', needs: 'fetch', name: 'A ball for you', text: 'You set off for it by yourself, whatever your thumb did before. A new push takes over: forward to take it early, back to wait for it, or away.' },
+      { part: 'match', needs: 'fetch', name: 'A ball for you', text: 'You set off for it by yourself, to a place where you can take it. Push forward to take it early, back to wait for it, or another way to leave it.' },
       { part: 'match', name: 'When time stands still', text: 'Only when you can hit the ball, and when you serve. The rest of the rally runs on.' },
       { part: 'match', name: 'Your ball or not', text: 'Your partner plays their own balls, unless you get to one first. Run away from yours, and they try to get it.' },
       { part: 'match', needs: 'them', name: 'What they are like', text: 'The menu says what the others are known for, good or bad, as far as you know. Keep the ball away from a "Huge smash".' },

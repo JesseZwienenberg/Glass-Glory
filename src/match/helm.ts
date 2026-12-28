@@ -75,12 +75,13 @@ export function wayOut(seat: number, me: { x: number; y: number }, x: number, y:
   return share < FASTER ? [me.x, me.y, 0] : [...far(blockedX ? 0 : x, blockedY ? 0 : y), share];
 }
 
-/** A place where I can take the ball that comes to me, and where the ball is then. */
+/** A place where I can take the ball that comes to me, where the ball is then, and how comfortable that is from 0 to 1. */
 export interface Take {
   x: number;
   y: number;
   ballX: number;
   ballY: number;
+  comfort: number;
 }
 
 /** Seconds after their hit in which a thumb cannot be about that ball yet: nobody sees it and moves sooner. */
@@ -92,6 +93,8 @@ const MEANS = 0.5;
 /** Metres. A place that is closer than this lies in no direction. */
 const HERE = 0.3;
 
+/** A place that my thumb already pointed at before their hit may be this much less comfortable than the first one. */
+const NO_WORSE = 0.15;
 /** Metres. A tap this close to such a place, or to the ball, means that place. */
 const CLOSE_BY = 1;
 
@@ -158,8 +161,9 @@ export class Helm {
    * What my thumb says about my own ball: to go my own way (`own`), a place to take it, or null when it sends me somewhere else.
    *
    * At the net there is less than half a second between their hit and mine, and no thumb is that quick. So what it pushed before says
-   * nothing about this ball, and I set off for it by myself. As soon as the thumb says something new it counts again: a push towards a
-   * place where I can take the ball goes to that place and waits there, and any other push is a run like any other.
+   * nothing about this ball, and I set off for it by myself, unless it already points to a place that is as good: whoever hangs back
+   * wants to wait for the glass. As soon as the thumb says something new it counts again: a push towards a place where I can take the
+   * ball goes to that place and waits there, any other push is a run like any other, and stopping after that is standing still.
    */
   private hear(t: number, hit: number, me: Spot, takes: readonly Take[]): 'own' | Take | null {
     const { wish } = this;
@@ -170,26 +174,29 @@ export class Helm {
     }
     const { to, from } = about;
     const push = wish?.kind === 'push' ? wish : null;
-    if (t - hit < REACTS) about.was = push;
+    const old = t - hit < REACTS;
+    if (old) about.was = push;
     else if (!push) {
-      about.was = null;
-      about.new = false;
       // Whoever chose where to take it and lets go still means that.
       if (to) return near(takes, to.take);
+      if (about.new && wish?.kind === 'stay') return null;
+      about.was = null;
+      about.new = false;
     } else if (!about.was || agree(about.was.x, about.was.y, push.x, push.y) <= TURNS) about.new = true;
-    if (!about.new || !push) return 'own';
+    if (!push) return 'own';
     // Once it has sent me to a place I stay there, until the thumb turns.
     if (to && agree(to.push.x, to.push.y, push.x, push.y) > TURNS) return (to.take = near(takes, to.take));
-    let best = MEANS;
     about.to = null;
-    for (const take of takes) {
+    if (!about.new && !old) return 'own';
+    let best = MEANS;
+    for (const take of about.new ? takes : takes.filter((a) => a.comfort >= takes[0]!.comfort - NO_WORSE)) {
       // I may be there already by the time that the thumb comes, so it also counts where I came from. And people push to the ball itself.
-      const how = Math.max(...[from, me].flatMap((a) => [[take.x, take.y], [take.ballX, take.ballY]].map(([x, y]) => agree(x! - a.x, y! - a.y, push.x, push.y, HERE))));
+      const how = Math.max(...(about.new ? [from, me] : [from]).flatMap((a) => [[take.x, take.y], [take.ballX, take.ballY]].map(([x, y]) => agree(x! - a.x, y! - a.y, push.x, push.y, HERE))));
       if (how <= best) continue;
       best = how;
       about.to = { take, push };
     }
-    return about.to && (about.to as { take: Take }).take;
+    return (about.to as { take: Take } | null)?.take ?? (about.new ? null : 'own');
   }
 
   /**
