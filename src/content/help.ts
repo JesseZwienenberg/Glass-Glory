@@ -43,7 +43,7 @@ export interface Help {
 /** When each shot is worth a thought. What it is called and what it does stands in `SHOT_TEXT`. */
 const WHEN: Partial<Record<Shot, string>> = {
   return: 'The safe answer to a serve.',
-  ground: 'For a ball at a nice height, with time to swing.',
+  ground: 'For a ball at a nice height, with time to swing. Close to the net a very soft one with slice is a drop shot.',
   chiquita: 'Against two at the net: they must play it up, and you come forward.',
   lob: 'Against two people at the net. Too short and they smash it.',
   bajada: 'When their lob comes high off your back glass.',

@@ -4,7 +4,7 @@ import { HALF_WIDTH, SERVICE_LINE, facing, teamOf } from '../sim/court.ts';
 import { lineAfter, lineDepth, spotX } from '../sim/formation.ts';
 import { outerX, outerY } from '../sim/movement.ts';
 import type { Choice, Rally } from '../sim/rally.ts';
-import { OVER_SIDE, POWER_OF, SERVE_TARGETS, SHOT_SPECS, SPINS, clampSpin, flightTime, gateAim, intoNet, legalShots, netAim, netOpen, overSide, riskAt, strokeOf } from '../sim/shots.ts';
+import { OVER_SIDE, POWER_OF, SERVE_TARGETS, SHOT_SPECS, SPINS, clampSpin, dropsFrom, flightTime, gateAim, intoNet, legalShots, meant, netAim, netOpen, overSide, riskAt, strokeOf } from '../sim/shots.ts';
 import type { Shot } from '../sim/types.ts';
 
 export interface Blocked {
@@ -42,24 +42,26 @@ function blockedFor(c: Contact, isReturn: boolean, legal: readonly Shot[]): Bloc
   };
   const depth = Math.abs(c.y);
   if (c.kind === Kind.High && c.walls > 0) no('smash', 'Not off the glass');
-  else if (c.kind === Kind.Overhead || c.kind === Kind.High) no('drop', 'Too high to drop');
-  else if (c.kind === Kind.Volley) no('smash', `Too low, ${height(c.z)}`);
+  else if (c.kind === Kind.Overhead || c.kind === Kind.High) {
+    if (!c.tidy) no('drop', 'Too high to drop');
+  } else if (c.kind === Kind.Volley) no('smash', `Too low, ${height(c.z)}`);
   else if (c.kind === Kind.Behind) no('ground', 'It is behind you');
   else if (c.kind !== Kind.Outside) {
     if (isReturn) return out;
     if (c.z < OVERHEAD_FROM) no('smash', `Too low, ${height(c.z)}`);
-    if (c.kind === Kind.Glass && !legal.includes('boast')) no('bajada', c.z <= 1.25 ? 'Too low for it' : 'Too deep for it');
-    else if (depth >= 6) no('drop', 'Too far back');
+    if (c.kind === Kind.Glass && !c.aside && !legal.includes('boast')) no('bajada', c.z <= 1.25 ? 'Too low for it' : 'Too deep for it');
+    else if (depth >= 6 && !c.tidy) no('drop', 'Too far back');
   }
   return out.slice(0, 2);
 }
 
 /**
  * What the list on screen has for a ball that I take like this. From past the net hardly any ball through the gate wins the point,
- * and the one into their net nearly always does, so the first is not on it.
+ * and the one into their net nearly always does, so the first is not on it. A drop shot is not on it either: it is the soft end of a
+ * drive, as it is of a volley.
  */
 export const listed = (c: Contact, isReturn: boolean): Shot[] =>
-  legalShots(c, isReturn).map((s) => s.name).filter((s) => !(isGate(c.kind, s) && netOpen(c)));
+  legalShots(c, isReturn).map((s) => s.name).filter((s) => !(isGate(c.kind, s) && netOpen(c)) && (s !== 'drop' || !c.tidy || c.kind === Kind.Outside));
 
 /** The ones that can be ready when time stops. From outside the court that is the lob: the others have to go through the gate, and that is a risk to take myself. */
 export const ready = (c: Contact, isReturn: boolean): Shot[] => (c.kind === Kind.Outside ? ['lob'] : listed(c, isReturn));
@@ -174,7 +176,7 @@ export function plainTarget(r: Rally, contact: ContactKind, shot: Shot): [number
 
 export function flightTimeOf(r: Rally, ch: Choice): number {
   const seat = r.ctx.seats[r.hitter]!;
-  return flightTime(r.contacts[ch.contact]!, strokeOf(seat.skills, ch), ch.tx, ch.ty);
+  return flightTime(r.contacts[ch.contact]!, strokeOf(seat.skills, ch, undefined, dropsFrom(r.contacts[ch.contact]!)), ch.tx, ch.ty);
 }
 
 /** Where most players would go after this shot. */
@@ -183,7 +185,7 @@ export function usualSpot(r: Rally, ch: Choice): [number, number] {
   const team = teamOf(h);
   const first = team === 0 ? 2 : 0;
   const up = (Math.abs(r.bodies[first]!.y) + Math.abs(r.bodies[first + 1]!.y)) / 2 < 5;
-  const line = lineAfter(r.ctx, team, ch.shot, Math.abs(r.contacts[ch.contact]!.y), Math.abs(ch.ty), flightTimeOf(r, ch), up);
+  const line = lineAfter(r.ctx, team, meant(ch, r.contacts[ch.contact]!), Math.abs(r.contacts[ch.contact]!.y), Math.abs(ch.ty), flightTimeOf(r, ch), up);
   return [spotX(r.ctx, h, line, ch.tx), -facing(team) * lineDepth(r.ctx, h, line)];
 }
 
@@ -197,7 +199,7 @@ export function mateSpot(r: Rally, ch: Choice): [number, number] {
   const team = teamOf(h);
   const first = team === 0 ? 2 : 0;
   const up = (Math.abs(r.bodies[first]!.y) + Math.abs(r.bodies[first + 1]!.y)) / 2 < 5;
-  const line = lineAfter(r.ctx, team, ch.shot, Math.abs(r.contacts[ch.contact]!.y), Math.abs(ch.ty), flightTimeOf(r, ch), up);
+  const line = lineAfter(r.ctx, team, meant(ch, r.contacts[ch.contact]!), Math.abs(r.contacts[ch.contact]!.y), Math.abs(ch.ty), flightTimeOf(r, ch), up);
   const mate = h ^ 1;
   return [spotX(r.ctx, mate, line, ch.tx), -facing(team) * lineDepth(r.ctx, mate, line)];
 }

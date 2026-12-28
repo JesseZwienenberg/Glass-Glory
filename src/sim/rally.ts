@@ -9,9 +9,11 @@ import { Rng, hash } from './rng.ts';
 import { rhythmOf } from './signature.ts';
 import {
   SHOT_SPECS,
+  dropsFrom,
   flightTime,
   gauge,
   isLob,
+  meant,
   newStroke,
   perturb,
   solveLaunch,
@@ -437,7 +439,7 @@ export class Rally {
     // 2. The stroke, with the error this player makes on this ball.
     const strokeSeed = hash(this.seed, this.strokes, 1);
     rng.reseed(strokeSeed);
-    strokeOf(seat.skills, ch, stroke);
+    strokeOf(seat.skills, ch, stroke, dropsFrom(c));
     const time = flightTime(c, stroke, ch.tx, ch.ty);
     solveLaunch(ctx.physics, stroke, c, time, ch.tx, ch.ty, launch);
     spreadOf(spreadFactor(stroke, c, strainOf(this, seat, ch.tx)), spread, stroke);
@@ -606,7 +608,7 @@ export class Rally {
     const up = (Math.abs(oa.y) + Math.abs(ob.y)) / 2 < 5;
     const landX = flight.bounced ? flight.bounceX : ch.tx;
     const landDepth = flight.bounced ? flight.bounceY * dir : ch.ty * dir;
-    const line = lineAfter(ctx, team, ch.shot, Math.max(0, -c.y * dir), landDepth, time, up);
+    const line = lineAfter(ctx, team, meant(ch, c), Math.max(0, -c.y * dir), landDepth, time, up);
     this.line = line;
     this.landX = landX;
     for (const i of [h, mate]) {
