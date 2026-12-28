@@ -1,5 +1,5 @@
 import { GATE, HALF_LENGTH, HALF_WIDTH, facing, netHeight, sideFenceHeight, sideGlassHeight } from './court.ts';
-import { ARM, Kind, hardOf, jamOf, lowOf, rushOf, type Contact } from './contact.ts';
+import { ARM, HOOK, Kind, LEAP, hardOf, jamOf, lowOf, rushOf, type Contact } from './contact.ts';
 import { CRAFT, NOW, Rules, averageOf, besides, dialsOf, greenIn, greenOf } from './craft.ts';
 import { freeFlight, type Launch, type Physics } from './physics.ts';
 import { NONE, qualitiesOf, qualityIn, type Qualities } from './qualities.ts';
@@ -39,6 +39,11 @@ export interface ShotSpec {
   disguise: number;
   /** Targets worth considering, as [across, depth] from the hitter's point of view. */
   targets: readonly (readonly [number, number])[];
+  /**
+   * How many times wider than for any other stroke the errors are, in speed, in height and in direction. For balls that are hit so close to where
+   * they have to go that a little off in the angle would hardly matter.
+   */
+  rough?: readonly [number, number, number];
 }
 
 type ShotData = Omit<ShotSpec, 'id' | 'name' | 'family' | 'apex' | 'absorb'> & { apex?: number; absorb?: number };
@@ -82,6 +87,16 @@ const DATA: Record<Shot, ShotData> = {
   // Off the own side glass and across the court. Where that sends the ball is hard to say for whoever hits it and for whoever has to read it.
   sidewall: { pace: [11.5, 13.8], top: 0, side: 0, margin: 0.5, spread: 1, skill: [['glass', 0.5], ['touch', 0.5]], recovery: 0.2, read: 1.3, disguise: 0.4,
     targets: [] },
+  // A smash that goes back over the net by itself. Well above it: firmly down behind the net with the back of the hand, so that it bounces out over the side.
+  // For these three `pace` is the speed of the ball itself and not that over the ground. See `tapAim` and `hookAim` for where they go.
+  tapout: { pace: [19.5, 23.6], top: 0, side: 0, margin: 0.2, spread: 1.05, skill: [['net', 0.5], ['touch', 0.5]], recovery: 0.4, read: 1.8, disguise: 0.2,
+    targets: [[0, 0.7]] },
+  // Barely reached: the racket only just gets in the way, and nobody knows where that ball goes.
+  touch: { pace: [6, 6.6], top: 0, side: 0, margin: 0.5, spread: 1.5, skill: [['touch', 1]], recovery: 0.4, read: 1.5, disguise: 0,
+    targets: [[0, 2.6]], rough: [6, 10, 8] },
+  // Past the net: they reach over it and hook the ball back into it from the other side.
+  hook: { pace: [5, 5.5], top: 0, side: 0, margin: 0, spread: 1, skill: [['touch', 1]], recovery: 0.3, read: 2, disguise: 0,
+    targets: [[0, 0.06]], rough: [3, 30, 5] },
 };
 
 const smashed = (s: Shot): boolean => s === 'smash' || s === 'kick';
@@ -156,6 +171,8 @@ const DIALS: Dials = {
   smash: priced('smash', [0.84, 0.89, 1, 1.45, 3.2]),
   rulo: priced('rulo', [0.84, 0.89, 1, 1.3, 2]),
   lob: priced('lob', [1.9, 1.4, 1, 1.19, 1.4]),
+  // They always hit it as hard as they can: anything less stays in the court.
+  tapout: DIALS_BEFORE.tapout.map(() => RISK_SPECS.normal),
 };
 
 /** The preset closest to a point on the dial. */
@@ -261,6 +278,9 @@ export const SPINS: Record<Shot, SpinDial> = {
   rulo: dial('topspin', 0.5, 400, { least: 150, dear: 0.6, tries: [0, 1] }),
   tweener: dial('both', 0, 80, { back: -80 }),
   sidewall: dial('both', 0, 100, { back: -100 }),
+  tapout: dial('slice', 0, -60, { tries: [] }),
+  touch: dial('slice', 0, -60, { tries: [] }),
+  hook: dial('slice', 0, -60, { tries: [] }),
 };
 /** The slice of a drop shot, on the dial of a drive. */
 export const DROP_SLICE = -Math.round((100 * SPINS.drop.usual * SPINS.drop.top) / SPINS.ground.back) / 100;
@@ -324,9 +344,13 @@ export interface Stroke {
   far: number;
   /** How much of a full swing it is for somebody who swings through a hard ball, 0 to 1: what that costs is where it goes, not how fast. */
   through: number;
+  /** See `ShotSpec.rough`. */
+  rough: readonly [number, number, number];
 }
+/** Every other stroke. */
+const FINE = [1, 1, 1] as const;
 
-export const newStroke = (): Stroke => ({ spec: SHOT_SPECS.ground, pace: 0, margin: 0, apex: 0, spread: 1, absorb: 1, top: 0, side: 0, spin: 1, pull: 0, read: 1, recovery: 0, dip: 0, wobble: 1, heavy: 0, hand: 0, most: Infinity, far: 0, through: 0 });
+export const newStroke = (): Stroke => ({ spec: SHOT_SPECS.ground, pace: 0, margin: 0, apex: 0, spread: 1, absorb: 1, top: 0, side: 0, spin: 1, pull: 0, read: 1, recovery: 0, dip: 0, wobble: 1, heavy: 0, hand: 0, most: Infinity, far: 0, through: 0, rough: FINE });
 
 /** What this swing becomes in these hands. `soft` says whether a drive with hardly any power is a drop shot, see `dropsFrom`. */
 export function strokeOf(k: Skills, ch: Swing, out: Stroke = newStroke(), soft = false): Stroke {
@@ -395,6 +419,7 @@ export function plainStroke(k: Skills, spec: ShotSpec, swing: RiskSpec, out: Str
   out.most = Infinity;
   out.far = dialsOf(k.rules).far.less[spec.name] ?? 0;
   out.through = 0;
+  out.rough = spec.rough ?? FINE;
   return out;
 }
 
@@ -438,6 +463,7 @@ function punchOf(skills: Skills, power: number, nerve: number, out: Stroke): voi
   out.most = Infinity;
   out.far = dialsOf(skills.rules).far.less.volley ?? 0;
   out.through = 0;
+  out.rough = FINE;
 }
 
 /** Standard deviation of one stroke at skill 50 on a comfortable ball. */
@@ -498,7 +524,7 @@ export interface Skills {
  */
 const SWING: Record<Shot, number> = {
   volley: 1, block: 1, smash: 0.75, kick: 0.75, bajada: 0.75, vibora: 0.75, serve: 0.7, ground: 0.7, return: 0.7, bandeja: 0.5, rulo: 0.5,
-  chiquita: 0, lob: 0, boast: 0, drop: 0, tweener: 0, sidewall: 0,
+  chiquita: 0, lob: 0, boast: 0, drop: 0, tweener: 0, sidewall: 0, tapout: 0.5, touch: 0, hook: 0,
 };
 
 /** From this much in `CRAFT.muscle` a shot is a real swing. */
@@ -609,12 +635,15 @@ export function gauge(p: SimPlayer, c: Contact, rules: Rules = NOW): Contact {
   if (now) {
     const q = qualitiesOf(p, rules);
     m *= suits(p, c, q, dials.quality, glassy);
+    // A smash that has only just bounced is a hard ball at the feet, also for whoever turns around with it.
+    const turned = c.kind === Kind.Behind && rules >= Rules.Passed;
+    const kind = turned ? Kind.Ground : c.kind;
     if (dials.jam.wide) {
-      c.jam = jamOf(c.kind, c.speed, c.z, c.beside, c.slack, c.halfVolley, dials.jam) * Math.exp(-dials.jam.block * q.blocking);
+      c.jam = jamOf(kind, c.speed, c.z, c.beside, c.slack, c.halfVolley, dials.jam) * (turned ? TURNED : 1) * Math.exp(-dials.jam.block * q.blocking);
       m *= 1 + dials.jam.wide * (1 - dials.jam.weak * green) * c.jam;
     }
     if (rules >= Rules.Press) {
-      c.hard = hardOf(c.kind, c.speed, Math.hypot(c.vx, c.vy), dials.hard) * Math.exp(-dials.hard.block * q.blocking);
+      c.hard = hardOf(kind, c.speed, Math.hypot(c.vx, c.vy), dials.hard) * Math.exp(-dials.hard.block * q.blocking);
       c.low = lowOf(c.kind, c.z, dials.low);
       const [stuck, wild] = [dials.jam.wide * (1 - dials.jam.weak * green) * c.jam, dials.hard.wide * (1 - dials.hard.weak * green) * c.hard];
       m *= 1 + wild;
@@ -628,6 +657,12 @@ export function gauge(p: SimPlayer, c: Contact, rules: Rules = NOW): Contact {
   if (c.flair) m *= signed(c, c.flair);
   if (c.heavy !== 0) m *= 1 + c.heavy;
   const z = c.z;
+  if (caught(c)) {
+    // The way that the ball flies away from them is in `rough` and in how steep it can go. What is left is the jump.
+    c.paceTrouble = 0;
+    c.trouble = 1 + (m * (1 + (c.kind === Kind.Leap ? ARM.wild * Math.max(0, z - ARM.best) : 0)) - 1) * (1 - (p.racket?.sweet ?? 0));
+    return c;
+  }
   // Overheads get harder with every step back from the net.
   if (!glassy && (c.kind === Kind.Overhead || c.kind === Kind.High)) m *= 1 + 0.5 * Math.max(0, (c.arm ? ARM.from : 2.35) - z) + (c.arm ? ARM.wild * Math.max(0, z - ARM.best) : 0) + 0.07 * Math.max(0, Math.abs(c.y) - (c.arm ? ARM.back : 0) - 4);
   else if (z < 0.55) m *= 1 + 1.3 * (0.55 - z);
@@ -656,6 +691,8 @@ export function gauge(p: SimPlayer, c: Contact, rules: Rules = NOW): Contact {
 const STRANGE = 1.15;
 /** Whoever plays a ball that has passed them has their back to the net. */
 const BLIND = 1.6;
+/** They hit a hard ball on the way that it goes already, so less of it counts than for whoever has to stop it. */
+const TURNED = 0.4;
 
 /** What this player's own qualities make of a ball like this. */
 function suits(p: SimPlayer, c: Contact, q: Qualities, by: (typeof CRAFT)['quality'], glassy: boolean): number {
@@ -710,7 +747,7 @@ export const troubleFor = (c: Contact, { spec, absorb, through }: Pick<Stroke, '
   (spec.name === 'boast' ? 1 : c.room) *
   // Lifting a ball over them without a bounce is a matter of feeling, and one that comes hard or low hardly lets itself be lifted.
   (spec.name === 'lob' ? (c.kind === Kind.Volley ? LOB_VOLLEY : 1) * (1 + CRAFT.hard.lob * c.hard + CRAFT.low.lob * c.low) : 1) *
-  (intoNet(c, spec.name) ? NARROW : 1);
+  (c.kind === Kind.Outside && intoNet(c, spec.name) ? NARROW : 1);
 
 /** From what a volley at the usual power pays for a hard ball to all of it for one with everything in it. */
 const paid = (least: number, through: number): number => (least === 1 ? 1 : least + (1 - least) * through ** CRAFT.tempo.bend);
@@ -738,18 +775,18 @@ export interface Spread {
 /** Overall size of the error for a stroke, before it is split over speed, height and direction. */
 export const spreadFactor = (s: Stroke, c: Contact, strain: number): number => s.spread * troubleFor(c, s) * strain;
 
-export function spreadOf(factor: number, out: Spread, s: Pick<Stroke, 'dip' | 'wobble' | 'most'> = PLAINLY): Spread {
+export function spreadOf(factor: number, out: Spread, s: Pick<Stroke, 'dip' | 'wobble' | 'most' | 'rough'> = PLAINLY): Spread {
   // Past a certain point a worse ball leads to a worse swing, not to a random one.
   const f = factor < 2.6 ? factor : 2.6 + (factor - 2.6) * 0.4;
-  out.speed = SPEED_SIGMA * f;
-  out.lift = LIFT_SIGMA * f;
-  out.aim = AIM_SIGMA * f;
+  out.speed = SPEED_SIGMA * f * s.rough[0];
+  out.lift = LIFT_SIGMA * f * s.rough[1];
+  out.aim = AIM_SIGMA * f * s.rough[2];
   out.spin = SPIN_SIGMA * f * s.wobble;
   out.dip = s.dip;
   out.most = s.most;
   return out;
 }
-const PLAINLY = { dip: 0, wobble: 1, most: Infinity };
+const PLAINLY = { dip: 0, wobble: 1, most: Infinity, rough: FINE };
 
 /** Outside they come running, and hit it as they pass it. */
 const ON_THE_RUN = 0.75;
@@ -821,6 +858,8 @@ export function flightTime(c: Contact, s: Stroke, tx: number, ty: number): numbe
   const dx = tx - from;
   const dy = ty - c.y;
   const dist = Math.sqrt(dx * dx + dy * dy);
+  // Steep down from close by: then most of the way is down.
+  if (caught(c) && s.spec.name !== 'touch') return Math.hypot(dist, c.z - (intoNet(c, s.spec.name) ? netSpot(c) : 0)) / paceOf(s, c);
   const g = G + LIFT * s.pull;
   let time = dist / paceOf(s, c);
   // Slower than this takes a higher ball and a harder swing: that is a lob. `hand` is 0 in points from before there was a dial for spin.
@@ -875,7 +914,7 @@ export function solveLaunch(ph: Physics, s: Stroke, c: Contact, time: number, tx
   setSpin(l, s, dx, dy);
   l.vx = dx / time;
   l.vy = dy / time;
-  const up = intoNet(c, s.spec.name) ? IN_THE_NET : 0;
+  const up = intoNet(c, s.spec.name) ? netSpot(c) : 0;
   l.vz = 0.5 * G * time - (c.z - up) / time;
   // Rough steps first: only the last correction has to be exact.
   for (let i = 0; i < 3; i++) {
@@ -984,6 +1023,10 @@ const OUTSIDE = specs(['ground', 'lob']);
 const PASSED = specs(['boast']);
 /** And for whoever has caught up with it, and likes to show off. */
 const BETWEEN_LEGS = specs(['tweener']);
+/** For a smash that goes back over the net by itself: before it does, when they barely get to it, and once it has. */
+const TAPPED = specs(['tapout']);
+const TOUCHED = specs(['touch']);
+const HOOKED = specs(['hook']);
 /** From past the net: into it from behind as well, and through the gate only from right beside it. */
 const JUST_PAST = specs(['drop', 'ground', 'lob']);
 const FAR_PAST = specs(['drop', 'lob']);
@@ -1033,6 +1076,10 @@ function usualShots(c: Contact, isReturn: boolean): readonly ShotSpec[] {
       return PASSED;
     case Kind.Legs:
       return BETWEEN_LEGS;
+    case Kind.Leap:
+      return c.barely ? TOUCHED : TAPPED;
+    case Kind.Over:
+      return HOOKED;
     case Kind.Ground:
       if (isReturn) return RETURN;
       if (depth > 8.4) return GLASS_TIGHT;
@@ -1059,7 +1106,7 @@ const PUNCHES: readonly Idea[] = [idea('volley', 'volley', 0, SPINS.volley.usual
 
 /** The first thoughts about a shot. Nobody thinks of a drop volley from far away or from the ankles. */
 export const ideasFor = (spec: ShotSpec, c: Contact): readonly Idea[] =>
-  spec.name === 'sidewall' ? offTheSide(PLAIN[spec.id]!, c) : spec.name !== 'volley' ? (c.kind === Kind.Outside ? throughGate(PLAIN[spec.id]!, c) : PLAIN[spec.id]!) : dropable(c) ? PUNCHES : FAR_PUNCHES;
+  spec.name === 'sidewall' ? offTheSide(PLAIN[spec.id]!, c) : spec.name !== 'volley' ? (c.kind === Kind.Outside ? throughGate(PLAIN[spec.id]!, c) : caught(c) ? upClose(PLAIN[spec.id]!, c) : PLAIN[spec.id]!) : dropable(c) ? PUNCHES : FAR_PUNCHES;
 const FAR_PUNCHES = PUNCHES.slice(0, 2);
 const dropable = (c: Contact): boolean => c.z > 0.6 && Math.abs(c.y) < 5.5;
 
@@ -1077,7 +1124,7 @@ const WIDE: readonly (readonly Idea[])[] = SHOTS.map((shot) => {
 const SOFT_DRIVES: readonly Idea[] = [...WIDE[SHOT_SPECS.ground.id]!, idea('ground', 'drop', -1, DROP_SLICE), idea('ground', 'drop', -1, -1)];
 /** Everything about a shot that is worth trying in a search: from soft to hard, and with less and more spin. */
 export const allIdeasFor = (spec: ShotSpec, c: Contact): readonly Idea[] =>
-  spec.name === 'sidewall' ? offTheSide(WIDE[spec.id]!, c) : spec.name === 'volley' && !dropable(c) ? WIDE_FAR : c.kind === Kind.Outside ? throughGate(WIDE[spec.id]!, c) : spec.name === 'ground' && dropsFrom(c) ? SOFT_DRIVES : WIDE[spec.id]!;
+  spec.name === 'sidewall' ? offTheSide(WIDE[spec.id]!, c) : spec.name === 'volley' && !dropable(c) ? WIDE_FAR : c.kind === Kind.Outside ? throughGate(WIDE[spec.id]!, c) : caught(c) ? upClose(WIDE[spec.id]!, c) : spec.name === 'ground' && dropsFrom(c) ? SOFT_DRIVES : WIDE[spec.id]!;
 const WIDE_FAR = WIDE[SHOT_SPECS.volley.id]!.filter((i) => i.power! > -1);
 
 /** Where along the gate a ball can come in, from the net: around the post on their side, or over the net from ours. */
@@ -1153,7 +1200,10 @@ export function netAim(c: Place, x: number): [number, number] {
 }
 /** Metres from the net to its foot, where the aim of a ball into it is shown, and how high in the net it should come. */
 const FOOT = 0.06;
-export const IN_THE_NET = 0.42;
+const IN_THE_NET = 0.42;
+/** How high it is aimed there. Whoever reaches over the net gets it from close by, so just below where the ball is. */
+export const netSpot = (c: Pick<Contact, 'kind' | 'z'>): number => (c.kind === Kind.Over ? Math.min(HOOK.aim, c.z - 0.1) : IN_THE_NET);
+
 /**
  * A ball this close to the own side glass can be boasted off it, in metres: not so close that there is nothing to swing at. It has to meet
  * the glass at least `from` metres from the net, because in front of that there is only wire, and no higher than `high` when they hit it.
@@ -1193,7 +1243,35 @@ function sideTargets(c: Contact): ShotSpec['targets'] {
 }
 
 /** Whether this one goes into the net from behind. */
-export const intoNet = (c: Pick<Contact, 'kind'>, shot: Shot): boolean => c.kind === Kind.Outside && shot === 'drop';
+export const intoNet = (c: Pick<Contact, 'kind'>, shot: Shot): boolean => c.kind === Kind.Over || (c.kind === Kind.Outside && shot === 'drop');
+/** A smash that goes back over the net by itself, just before or after it does. */
+export const caught = (c: Pick<Contact, 'kind'>): boolean => c.kind === Kind.Leap || c.kind === Kind.Over;
+
+/**
+ * Where a ball from here has to come down to go out over the side that is nearest: as close behind the net as it can, and that much to the side
+ * that it is at the fence when it is at its highest.
+ */
+export function tapAim(c: Place & Pick<Contact, 'z'>): [number, number] {
+  const side = c.x < 0 ? -1 : 1;
+  const depth = (Math.abs(c.y) * LEAP.net) / Math.max(0.2, c.z - LEAP.net);
+  return [c.x + side * ASIDE * (HALF_WIDTH - Math.abs(c.x)), theirs(c) * Math.max(TAP.least, Math.min(TAP.most, depth))];
+}
+const ASIDE = 0.27;
+/** Metres from the net at which a tap comes down at the least and at the most. */
+const TAP = { least: 0.4, most: 1.1 };
+/** The place at the foot of the net for a ball that somebody reaches over it for: hardly anything to choose there. */
+export const hookAim = (c: Place, x: number): [number, number] => [Math.max(-4.7, Math.min(4.7, Math.max(c.x - HOOKS, Math.min(c.x + HOOKS, x)))), theirs(c) * FOOT];
+const HOOKS = 0.5;
+
+/** Where a ball that goes back over the net by itself is sent, each way of taking it. */
+export const caughtAim = (c: Contact, shot: Shot): [number, number] =>
+  shot === 'tapout' ? tapAim(c) : shot === 'hook' ? hookAim(c, c.x) : [c.x * 0.8, theirs(c) * 2.6];
+/** What there is to think about such a ball: there is one way to hit it, and one place to aim for. */
+function upClose(ideas: readonly Idea[], c: Contact): readonly Idea[] {
+  const dir = theirs(c);
+  const [x, y] = caughtAim(c, ideas[0]!.spec.name);
+  return [{ ...(ideas.find((i) => i.power === 0) ?? ideas[0]!), targets: [[x * dir, y * dir]] }];
+}
 
 /** The same ideas for a ball that has to go through the gate: which places can be hit that way depends on where the ball is. A lob goes over the fence, so for that nothing changes. */
 function throughGate(ideas: readonly Idea[], c: Contact): readonly Idea[] {

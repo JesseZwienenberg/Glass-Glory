@@ -57,6 +57,8 @@ export function pointOf(seed: number): Omit<Position, 'at'> {
   };
   const m = new Match(setup, before);
   const plan = { ...m.plan(), key: true };
+  // As in every point of mine: I may set off for a ball before the others know where it goes. Without this the point could go another way than `rallyAt` plays it.
+  m.rally.steerable = me;
   const r = m.startPoint(plan);
   const log: PointLog = { number: plan.number, before, plan, steps: [], winner: null };
   while (!r.over) {

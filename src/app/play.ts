@@ -8,15 +8,15 @@ import { SERVICE_LINE, facing, teamOf } from '../sim/court.ts';
 import { fenceEdge, previewShot, type ShotPreview } from '../sim/preview.ts';
 import type { Choice } from '../sim/rally.ts';
 import { addPoint, cloneScore, currentServer, type Score } from '../sim/score.ts';
-import { intoNet } from '../sim/shots.ts';
+import { caught, intoNet } from '../sim/shots.ts';
 import type { Shot } from '../sim/types.ts';
 import { shotLine } from '../content/help.ts';
-import { LATER_TEXT, TRAIT_TEXT, shotText } from '../data/shots.ts';
+import { TAP_TEXT, TRAIT_TEXT, laterText, shotText } from '../data/shots.ts';
 import { place, riseOf, trace, type Film, type Rise } from '../match/film.ts';
 import { coachLine, describe, slowSays } from '../match/explain.ts';
 import { Helm, type Take } from '../match/helm.ts';
-import { asPlayedNow, clampTarget, plainChoice, plainTarget, powerOf, shotsAt, spinOf, usualSpin, wayFor, waysOf, withPower, withSpin, type Chance, type Way, type When } from '../match/options.ts';
-import { under } from '../match/overhead.ts';
+import { asPlayedNow, clampTarget, dialsOn, plainChoice, plainTarget, powerOf, shotsAt, spinOf, usualSpin, wayFor, waysOf, withPower, withSpin, type Chance, type Way, type When } from '../match/options.ts';
+import { inTheWay, under } from '../match/overhead.ts';
 import { blurFor, dangerOf, isSafe, lightOf, newField, newLight, remark, startChoice, takenBy, theirReach, traitsOf } from '../match/read.ts';
 import { ELSEWHERE, STANDS_OUT, STOPS, lessonFor, type Extra, type Lesson as Teaching, type Spot, type Stop } from '../match/lessons.ts';
 import { signsAtWork, type AtWork } from '../match/signs.ts';
@@ -46,6 +46,8 @@ export interface Decision {
   safe: Shot | null;
   /** When I can still take it if I let it go by now. */
   later: When[];
+  /** Whether the one off the glass is a ball that flies back over the net by itself. */
+  flies: boolean;
   /** The name of my partner, if it was their ball. */
   mate: string | null;
   choice: Choice;
@@ -98,6 +100,8 @@ const LOW = [[0.25, 'Low over the net: it often hits the tape.'], [0.1, 'Low ove
 const SHOWN = 0.35;
 /** How large the place to stand beside the court is, in metres. */
 const BESIDE = 0.8;
+/** What the place to stand is called, the first few times. */
+const STAND_TEXT = { out: 'Run out', net: 'To the net', under: 'Overhead' } as const;
 /** How fast a point goes by that I only watch, and that has to be over soon. */
 const BRISKLY = 1.25;
 /** How far the picture of a replay is raised, as a share of the screen: the words are at the bottom. */
@@ -195,7 +199,7 @@ export class Play {
   /** The ball in the air that we have looked at, by the film time of its hit. */
   private seen = NaN;
   /** Where to stand for an overhead on it, or outside the court when that is where it can be reached. */
-  private stand: (Stand & { out: boolean }) | null = null;
+  private stand: (Stand & { to: 'out' | 'net' | 'under' }) | null = null;
   /** What there is to tell about it, and the film time for that. */
   private news: { id: Stop; at: number } | null = null;
   /** What there was to say at first about this ball. */
@@ -516,12 +520,14 @@ export class Play {
     const mine = taker === s.me && stroke && !s.rally!.contacts[Kind.Serve]!.ok;
     const [first] = mine ? s.chances() : [];
     const out = first?.when === 'outside' ? first.best : null;
+    // Their smash flies back to them, and I have to be there before it does.
+    const net = first && caught(first.best) ? first.best : null;
     // Also for a lob that is on its way out: without the circle everybody would know.
     const above = mine || s.chaser(this.director.t) === s.me;
-    const spot = out ? { x: out.x, y: out.y, r: BESIDE, t: out.t } : above && stroke ? under(s.rally!, stroke, s.me, this.director.t - s.since) : null;
+    const spot = out ? { x: out.x, y: out.y, r: BESIDE, t: out.t } : net ? inTheWay(net, s.me) : above && stroke ? under(s.rally!, stroke, s.me, this.director.t - s.since) : null;
     if (this.seen !== s.since) this.calling = false;
-    if (spot && !this.stand && !this.calling) this.calling = early(out ? 'runOut' : 'stand', 6);
-    this.stand = spot && { ...spot, at: s.since + spot.t, out: out !== null };
+    if (spot && !this.stand && !this.calling) this.calling = early(out ? 'runOut' : net ? 'toNet' : 'stand', 6);
+    this.stand = spot && { ...spot, at: s.since + spot.t, to: out ? 'out' : net ? 'net' : 'under' };
     if (this.seen !== s.since) {
       this.seen = s.since;
       this.hooks.changed();
@@ -536,7 +542,7 @@ export class Play {
   /** What there is to tell about the ball that has just been hit, to somebody who has not heard it yet. */
   private newsOf(mine: boolean, out: boolean): Stop | null {
     const s = this.session;
-    if (mine && this.stand) return out ? 'outside' : 'under';
+    if (mine && this.stand) return out ? 'outside' : this.stand.to === 'net' ? null : 'under';
     if (!s.free || s.taker < 0) return null;
     const how = this.twoSticks ? 'sticks' : 'steer';
     if (teamOf(s.taker) !== teamOf(s.me)) return how;
@@ -546,7 +552,7 @@ export class Play {
 
   /** The word next to the place to stand. */
   private nameStand(): void {
-    this.director.setTags(this.stand && this.calling ? [{ at: toScene(this.stand.x, this.stand.y), text: this.stand.out ? 'Run out' : 'Overhead', tone: 'target', size: this.stand.r }] : [], true);
+    this.director.setTags(this.stand && this.calling ? [{ at: toScene(this.stand.x, this.stand.y), text: STAND_TEXT[this.stand.to], tone: 'target', size: this.stand.r }] : [], true);
   }
 
   private ending(): void {
@@ -650,7 +656,7 @@ export class Play {
     const [now, ...rest] = this.session.chances();
     const has = (c: Chance | undefined): boolean => c !== undefined && c.ways.some((w) => w.kind === contact);
     const later = has(now) ? undefined : rest.find(has);
-    return later ? LATER_TEXT[later.when] : null;
+    return later ? laterText(later.when, caught(later.best)).name : null;
   }
 
   /** I can hit the ball: what do I play? */
@@ -676,7 +682,7 @@ export class Play {
       this.director.marks = { push: null, goal: null, stand: null, take: null };
       this.power.value = powerOf(choice);
       this.spin.value = spinOf(choice);
-      this.decision.value = { ways, picked: false, safe: this.quiz || mine || start !== startChoice || !isSafe(r, choice) ? null : choice.shot, later: [], mate: s.claimed ? this.names.names[s.mate]! : null, choice, chance: 0, fenced: false, warning: '', fence: '', speed: 0, height: 0, up: { at: 'bounce', z: 0 }, foresee: null, signs: [], advice: this.advice };
+      this.decision.value = { ways, picked: false, safe: this.quiz || mine || start !== startChoice || !isSafe(r, choice) ? null : choice.shot, later: [], flies: false, mate: s.claimed ? this.names.names[s.mate]! : null, choice, chance: 0, fenced: false, warning: '', fence: '', speed: 0, height: 0, up: { at: 'bounce', z: 0 }, foresee: null, signs: [], advice: this.advice };
       this.phase.value = 'shot';
       this.telling = null;
       const lesson = this.practice && !this.quiz ? null : this.teach(ways, choice, rest.some((c) => c.when !== 'outside'));
@@ -689,7 +695,7 @@ export class Play {
       // What is about aiming can wait until there is something to aim.
       if (!picked && !hint && !BEFORE.has(this.telling ?? '')) [this.held, this.hint.value] = [lesson, null];
       this.first = this.hint.peek();
-      this.decision.value = { ...this.decision.peek()!, picked, later };
+      this.decision.value = { ...this.decision.peek()!, picked, later, flies: rest.some((c) => caught(c.best)) };
     });
     // After the lesson, because that may be the one that brings the light.
     this.name(this.shows('open'));
@@ -770,7 +776,7 @@ export class Play {
       wild: wire && wild ? { ...wire, far: wild } : null,
     });
     const { flight } = p;
-    this.decision.value = { ...d, choice, chance: p.chanceIn, fenced: p.fence >= UNSEEN, warning: danger ? `${this.names.names[take!.seat]} gets this one out of the air, at ease.` : slowSays(r, choice, p) || (LOW.find(([from]) => p.net >= from)?.[1] ?? ''), fence: fenceSays(r, choice, p), speed: p.speed, height: Math.max(...flight.z.subarray(0, flight.n)), up: riseOf(flight), foresee: light ? remark(r, choice, take) : null, signs: signsAtWork(r, choice) };
+    this.decision.value = { ...d, choice, chance: p.chanceIn, fenced: p.fence >= UNSEEN, warning: danger ? `${this.names.names[take!.seat]} gets this one out of the air, at ease.` : slowSays(r, choice, p) || (LOW.find(([from]) => p.net >= from)?.[1] ?? ''), fence: choice.shot === 'tapout' ? (flight.leftT < Infinity ? TAP_TEXT.out : TAP_TEXT.stays) : fenceSays(r, choice, p), speed: p.speed, height: Math.max(...flight.z.subarray(0, flight.n)), up: riseOf(flight), foresee: light && dialsOn(choice.shot) ? remark(r, choice, take) : null, signs: signsAtWork(r, choice) };
     this.showTags(choice, p);
   }
   private asked = '';

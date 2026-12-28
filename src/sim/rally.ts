@@ -209,6 +209,7 @@ const ready = new Float64Array(3);
 const rng = new Rng();
 const optionsA = contactSet();
 const optionsB = contactSet();
+const optionsC = contactSet();
 const serveBox: { side: 1 | -1 } = { side: 1 };
 
 const SERVE_DEPTH = 7.15;
@@ -689,6 +690,15 @@ export class Rally {
     if (ua === 0 && ub === 0) {
       this.miss(team);
       return;
+    }
+
+    // Somebody who is steered may set off at once for a ball that flies back over the net. That is no reason to take it from a partner who is nearer.
+    const me = this.steerable;
+    if (flight.backT < Infinity && ua > 0 && ub > 0 && (me === a || me === b) && seats[me]!.legs.wonder >= 0) {
+      const s = seats[me]!;
+      const fair = Math.max(1e-6, findContacts(flight, team, bodies[me]!, s.legs, s.player.leftHanded, 0, from, optionsC));
+      if (me === a) ua = fair;
+      else ub = fair;
     }
 
     // "Leave it, mine!" The stronger player takes every ball that comes comfortably, and because

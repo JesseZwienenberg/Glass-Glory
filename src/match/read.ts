@@ -12,7 +12,7 @@ import { bodiesAfter, perfectFlight, previewShot, surpriseOf } from '../sim/prev
 import { advance, readDelay, type Choice, type Rally } from '../sim/rally.ts';
 import { Rng } from '../sim/rng.ts';
 import { aimed } from '../sim/rollout.ts';
-import { SHOT_SPECS, SPINS, allIdeasFor, flightTime, gauge, ideasFor, intoNet, legalShots, solveLaunch, strokeOf } from '../sim/shots.ts';
+import { SHOT_SPECS, SPINS, allIdeasFor, caught, flightTime, gauge, ideasFor, intoNet, legalShots, solveLaunch, strokeOf } from '../sim/shots.ts';
 import { ATTRIBUTES, type Attribute } from '../sim/types.ts';
 import { listed, mateSpot, plainChoice, plainTarget, ready, usualSpin, withSpot } from './options.ts';
 
@@ -288,7 +288,7 @@ export function openOptions(r: Rally): Choice[] {
     for (const shot of listed(c, r.isReturn))
       for (const idea of allIdeasFor(SHOT_SPECS[shot], c)) {
         const ch = aimed(idea, c.kind, 0, 7 * sign);
-        if (intoNet(c, shot)) {
+        if (intoNet(c, shot) || caught(c)) {
           [ch.tx, ch.ty] = plainTarget(r, c.kind, shot);
           out.push(ch);
           continue;

@@ -1,8 +1,9 @@
 /** The four players on court: puts each body where the film says, with the right swing at the right time. */
 import * as THREE from 'three';
-import { Kind } from '../sim/contact.ts';
+import { Kind, type ContactKind } from '../sim/contact.ts';
 import { HALF_WIDTH, teamOf } from '../sim/court.ts';
 import { isOutside, type Spot } from '../sim/movement.ts';
+import type { Shot } from '../sim/types.ts';
 import { REGROUP, ballOn, place, strokeAt, type Film, type Stroke } from '../match/film.ts';
 import { B, buildFigure, type Figure, type Look } from './figure.ts';
 import type { Entry } from './hall.ts';
@@ -564,6 +565,9 @@ function steeredFrom(s: Stroke): number | undefined {
 }
 
 /** Strokes around this moment, including the one that is still to be decided. */
+/** What somebody gets ready for while the stroke is not known yet. */
+const LIKELY: Readonly<Partial<Record<ContactKind, Shot>>> = { [Kind.Volley]: 'volley', [Kind.Behind]: 'boast', [Kind.Legs]: 'tweener', [Kind.Leap]: 'tapout', [Kind.Over]: 'hook' };
+
 function strokesNear(film: Film, t: number): Near[] {
   const out: Near[] = [];
   const i = strokeAt(film, t);
@@ -586,7 +590,7 @@ function strokesNear(film: Film, t: number): Near[] {
     const last = film.strokes.at(-1);
     const serve = c.kind === Kind.Serve;
     const at = serve ? t + 9 : (last?.at ?? 0) + c.t;
-    const kind = serve ? 'serve' : c.kind === Kind.Overhead || (c.kind === Kind.High && !c.walls) ? 'bandeja' : swingOf(c.kind === Kind.Volley ? 'volley' : c.kind === Kind.Behind ? 'boast' : c.kind === Kind.Legs ? 'tweener' : 'ground', c);
+    const kind = serve ? 'serve' : c.kind === Kind.Overhead || (c.kind === Kind.High && !c.walls) ? 'bandeja' : swingOf(c.barely ? 'touch' : LIKELY[c.kind] ?? 'ground', c);
     const spot3 = toScene(c.x, c.y, c.z);
     out.push({
       hitter: p.hitter, t: at, kind, at: spot3, serve, trick: null, goes: 1, since: serve ? 9 : c.t, take: takeOf(film, p, p.hitter, kind, spot3, serve ? 0 : at, serve ? 9 : c.t), steered: p.steered ?? false,

@@ -1,6 +1,6 @@
 import { HALF_LENGTH, HALF_WIDTH, facing } from './court.ts';
 import { STRETCH, alongWith, isOutside, outerX, outerY, reachedAt, setOff, throughGate, timeToReach, type Body, type Legs } from './movement.ts';
-import { Ev, type Flight } from './physics.ts';
+import { Ev, STEP, type Flight } from './physics.ts';
 import type { Flair } from './signature.ts';
 
 /** The moments at which a player can take a ball. */
@@ -22,10 +22,14 @@ export const Kind = {
   Behind: 7,
   /** The same ball a little later and lower, by somebody with flair who has caught up with it: between their legs. */
   Legs: 8,
+  /** A smash that goes back over the net by itself, just before it gets there: out of a jump. */
+  Leap: 9,
+  /** The same ball a moment later: they reach over the net after it. */
+  Over: 10,
 } as const;
 export type ContactKind = (typeof Kind)[keyof typeof Kind];
 /** One more than the highest of them, for lists that have a place for each. A rally never offers a serve together with anything else. */
-export const KINDS = 9;
+export const KINDS = 11;
 
 /** Balls above this height are played overhead. */
 export const OVERHEAD_FROM = 2.05;
@@ -44,6 +48,9 @@ export const ARM = { from: 2.2, best: 2.45, less: 1.3, least: 0.1, wild: 0.6, re
 export const heightOffGlass = (depth: number): number => MAX_HEIGHT - 0.55 * share((depth - 4) / 3);
 /** Off the glass nobody times a ball that still goes up faster than this, in m/s: it is past the racket before they can swing. Only a kick smash climbs like that. */
 export const SHOOTS_UP = 3;
+/** The same off the turf, for a ball that was tapped down within `SPRINGS_BY` metres of the net: it shoots up right in front of them. */
+export const SPRINGS_UP = 5;
+const SPRINGS_BY = 2.5;
 /** What makes somebody late for a hard ball, see `lateFor`: seconds, and the speeds in m/s at which it begins and counts in full. */
 export const LATE = {
   over: { most: 0.35, from: 14, to: 19 },
@@ -80,8 +87,12 @@ export const LEGS = {
   low: 0.18,
   /** Metres that it is behind where they stood when it was hit, and the room that the swing needs to the glass and to the fence. */
   past: 0.7,
-  glass: 0.55,
+  glass: 1,
   side: 0.4,
+  /** Metres per second at the racket: what is faster comes at the feet right after a smash, and is no ball that somebody ran after. */
+  fast: 12,
+  /** The room to the glass and the speed until `Rules.Passed`. */
+  before: { glass: 0.55, fast: Infinity },
 };
 /**
  * A ball that comes off the wire goes its own way, and nobody knows which way until it does. What it is off by then an arm corrects without
@@ -97,7 +108,37 @@ function strayedBy(f: Flight, since: number, legs: Legs, steered: boolean): numb
 }
 /** The chance, as somebody guesses it before the ball gets there, that one that goes into the wire this hard comes off it in a way that they can't do anything with. */
 export const strayOf = (into: number): number => STRAY.most * share((into - STRAY.from) / (STRAY.to - STRAY.from));
-
+/**
+ * A smash that comes off the glass and flies back over the net to whoever hit it. The point is lost when nobody touches it, and it flies away from
+ * them. Weak players hit it like any other ball off the glass, if they get there. Good ones (`Legs.leap`) know what to do with it: they jump and tap
+ * it down right behind the net, so that it goes out over the side. That takes a ball that is well above the net for how far it still has to go:
+ * `net` is the height at which it has to pass the net itself, and the line down from the ball to there has to be `steep` metres for every metre. A ball that
+ * they barely get to, or that is too high or too flat for that, they can only touch.
+ */
+export const LEAP = {
+  /** Metres from the net between which they take it, and the lowest one. Any lower and it is a ball for over the net. */
+  from: 1.8,
+  to: 0.2,
+  low: 1.6,
+  /** Metres higher than any other ball that a level 0 gets to, and how much of that is only a touch. */
+  more: 0.4,
+  tip: 0.15,
+  /** Where they like it best, and what every metre from there costs. */
+  best: 2.6,
+  less: 0.6,
+  /** Metres from the body at which they still get to it: most of the arm goes up. */
+  reach: 1.25,
+  /** Seconds to spare that a real swing takes. */
+  time: 0.08,
+  net: 1.15,
+  steep: 1.2,
+  /** What a touch counts for, as a share of a ball that they can hit. */
+  touch: 0.3,
+};
+/** Metres past the net between which they can still reach over it for the same ball, and between which heights. */
+export const HOOK = { from: 0.1, to: 0.38, low: 0.42, high: 0.95, best: 0.85, less: 0.5, aim: 0.75 };
+/** How steep a ball can go down from here and still clear the net: see `LEAP`. */
+export const steepOf = (depth: number, z: number): number => (z - LEAP.net) / Math.max(0.1, depth);
 const between = (v: number, { from, to }: { from: number; to: number }): number => share((v - from) / (to - from));
 
 /**
@@ -130,8 +171,10 @@ export class Contact {
   wx = 0;
   wy = 0;
   wz = 0;
-  /** Taken outside the court, past the net: beside the opponents' half. */
+  /** Taken past the net: beside the opponents' half, or over it. */
   past = false;
+  /** They only just get the racket on it, see `LEAP`. */
+  barely = false;
   /** Walls touched since the bounce. */
   walls = 0;
   /** The last of those was at the side, glass or fence, and not the glass at the back. */
@@ -197,6 +240,7 @@ export class Contact {
     this.wy = o.wy;
     this.wz = o.wz;
     this.past = o.past;
+    this.barely = o.barely;
     this.walls = o.walls;
     this.aside = o.aside;
     this.halfVolley = o.halfVolley;
@@ -314,6 +358,7 @@ const bestIndex = new Int32Array(KINDS);
 const bestScore = new Float64Array(KINDS);
 const bestSlack = new Float64Array(KINDS);
 const lured: Body = { x: 0, y: 0, vx: 0, vy: 0, delay: 0, tx: 0, ty: 0, since: 0 };
+const waker: Body = { ...lured };
 
 /**
  * Finds the best moment to take the ball in each possible way.
@@ -343,8 +388,18 @@ export function findContacts(
   const n = f.n;
   const highest = f.arm ? ARM.reach : MAX_HEIGHT;
   const behind = f.rescues ? Math.max(BEHIND.from, body.y * back + BEHIND.past) : Infinity;
+  const chase = f.chased ? LEGS : LEGS.before;
   const legged = legs.showy > 0 ? Math.max(BEHIND.from, body.y * back + LEGS.past) : Infinity;
-  for (let i = 3; i < n; i += 2) {
+  // From `goes` on it is a ball that goes back over the net. Nobody runs after that before they see it, and good players know what to do with it.
+  const goes = f.backT < Infinity ? goesFrom(f, back) : n;
+  const ready = body.delay + hold;
+  const seenAt = goes < n && !own ? Math.max(ready, f.bounceT + legs.wonder) : ready;
+  const chaser = seenAt > ready ? setOff(body, legs, seenAt, waker) : body;
+  const wait = seenAt > ready ? seenAt : hold;
+  const last = legs.leap > 0 ? goes : n;
+  const sprung = f.steep && Math.abs(f.bounceY) < SPRINGS_BY;
+  if (last < n) takeBack(f, goes, back, chaser, legs, wait, trail);
+  for (let i = 3; i < last; i += 2) {
     const z = f.z[i]!;
     if (z > highest || z < MIN_HEIGHT) continue;
     const y = f.y[i]!;
@@ -357,6 +412,7 @@ export function findContacts(
     if (stage < fromStage) continue;
     // Out there is room for a full swing at the hip, and nobody smashes at a fence.
     if (beyond && (z > OVERHEAD_FROM || stage === 0)) continue;
+    if (stage === 1 && sprung && !beyond && f.vz[i]! > SPRINGS_UP) continue;
     if (stage > 1 && !beyond && ((f.climbs && z > heightOffGlass(depth)) || (f.shoots && f.vz[i]! > SHOOTS_UP))) continue;
     const kind: ContactKind = beyond
       ? Kind.Outside
@@ -371,7 +427,7 @@ export function findContacts(
             : Kind.Glass;
     // What has gone by has gone by.
     if (trail && f.t[i]! < body.since + SWING) continue;
-    let slack = f.t[i]! - (trail ? reachedAt(trail, body, legs, x, y) : timeToReach(beyond ? runner : body, legs, x, y, legs.stretch)) - hold;
+    let slack = f.t[i]! - (trail ? reachedAt(trail, body, legs, x, y) : timeToReach(beyond ? runner : i < goes ? body : chaser, legs, x, y, legs.stretch)) - (i < goes ? hold : wait);
     // Everybody waits for a ball that comes off the wire. When it drops instead, nobody knows until it does.
     const since = f.held || f.stray > 0 ? f.t[i]! - f.wireT : -1;
     const seen = since < 0 ? Infinity : f.rattles ? strayedBy(f, since, legs, trail !== null) : since - legs.reaction;
@@ -391,7 +447,10 @@ export function findContacts(
         }
       }
     }
-    if (depth > legged && depth < HALF_LENGTH - LEGS.glass && Math.abs(x) < HALF_WIDTH - LEGS.side && stage > 0 && z > LEGS.low && z < LEGS.high) {
+    if (
+      depth > legged && depth < HALF_LENGTH - chase.glass && Math.abs(x) < HALF_WIDTH - LEGS.side && stage > 0 && z > LEGS.low && z < LEGS.high &&
+      Math.hypot(f.vx[i]!, f.vy[i]!, f.vz[i]!) < chase.fast
+    ) {
       const late = Math.min(seen, f.t[i]! - (trail ? reachedAt(trail, body, legs, x, y, LEGS.reach) : timeToReach(body, legs, x, y, LEGS.reach)) - hold);
       const score = late <= 0 ? 0 : BEHIND.worth * spare(Kind.Legs, late);
       if (score > bestScore[Kind.Legs]!) {
@@ -418,7 +477,7 @@ export function findContacts(
     }
   }
 
-  if (bestScore[Kind.Behind]! > 0 && bestScore.some((v, k) => k < Kind.Behind && v > BEHIND.enough)) bestScore[Kind.Behind] = 0;
+  if (bestScore[Kind.Behind]! > 0 && bestScore.some((v, k) => k !== Kind.Behind && k !== Kind.Legs && v > BEHIND.enough)) bestScore[Kind.Behind] = 0;
   // Nobody shows off with a ball that they can play at ease.
   if (bestScore[Kind.Behind] === 0) bestScore[Kind.Legs] = 0;
 
@@ -437,8 +496,9 @@ export function findContacts(
     const stage = f.stage[i]!;
     c.kind = k as ContactKind;
     c.past = f.y[i]! * back < 0;
-    c.off = k === Kind.Outside ? off : 0;
-    c.alongX = f.lured ? f.wallX : body.x;
+    c.barely = k === Kind.Leap && !cleanly(f, i, back, legs, bestSlack[k]!);
+    c.off = k === Kind.Outside ? off : i >= goes && seenAt > ready ? seenAt : 0;
+    c.alongX = k !== Kind.Outside ? NaN : f.lured ? f.wallX : body.x;
     const strayed = f.rattles && f.stray > 0 && f.t[i]! > f.wireT ? f.t[i]! - f.wireT : 0;
     c.turnT = strayed * f.stray < STRAY.blink ? 0 : f.wireT + legs.reaction;
     c.turnX = strayed * f.strayX;
@@ -467,9 +527,44 @@ export function findContacts(
     const offset = (c.x - body.x - body.vx * body.delay) * right;
     const step = 0.15 + 0.7 * Math.min(1, c.slack / 0.7);
     c.beside = Math.abs(offset);
-    c.forehand = offset > -step || k === Kind.Overhead || k === Kind.High || k === Kind.Legs;
+    // Out of a jump, after a ball that flies away from them, it is always the back of the hand.
+    c.forehand = k !== Kind.Leap && (offset > -step || k === Kind.Overhead || k === Kind.High || k === Kind.Legs);
   }
   return best;
+}
+
+/** The first sample of a flight at which the ball is about to go back over the net. */
+function goesFrom(f: Flight, back: number): number {
+  let i = Math.min(f.n - 1, Math.floor(f.backT / STEP));
+  while (i > 3 && f.stage[i - 1]! > 1 && f.y[i - 1]! * back < LEAP.from) i--;
+  return i;
+}
+
+/** Whether they can hit that ball for real, or only touch it. */
+const cleanly = (f: Flight, i: number, back: number, legs: Legs, slack: number): boolean =>
+  slack >= LEAP.time && f.z[i]! <= ARM.reach + LEAP.more * legs.leap - LEAP.tip && steepOf(f.y[i]! * back, f.z[i]!) >= LEAP.steep;
+
+/** The best moments to jump for a ball that goes back over the net, and to reach over the net after it. */
+function takeBack(f: Flight, from: number, back: number, body: Body, legs: Legs, hold: number, trail: readonly Body[] | null): void {
+  for (let i = from; i < f.n; i++) {
+    const [x, y, z] = [f.x[i]!, f.y[i]!, f.z[i]!];
+    const depth = y * back;
+    if (depth < -HOOK.to || isOutside(x)) break;
+    const over = depth < 0;
+    if (over ? depth > -HOOK.from || z < HOOK.low || z > HOOK.high : depth < LEAP.to || z < LEAP.low || z > ARM.reach + LEAP.more * legs.leap) continue;
+    if (trail && f.t[i]! < body.since + SWING) continue;
+    const kind = over ? Kind.Over : Kind.Leap;
+    const reach = over ? legs.stretch : LEAP.reach;
+    const slack = f.t[i]! - (trail ? reachedAt(trail, body, legs, x, y, reach) : timeToReach(body, legs, x, y, reach)) - hold;
+    if (slack <= 0) continue;
+    const at = over ? HOOK : LEAP;
+    let score = spare(kind, slack) * (1 - at.less * Math.abs(z - at.best)) * (0.5 + 0.5 * legs.leap);
+    if (!over && !cleanly(f, i, back, legs, slack)) score *= LEAP.touch;
+    if (score <= bestScore[kind]!) continue;
+    bestScore[kind] = score;
+    bestIndex[kind] = i;
+    bestSlack[kind] = slack;
+  }
 }
 
 /** Whether the last wall that the ball touched before `t` was one at the side. */
@@ -482,6 +577,7 @@ function offSide(f: Flight, t: number): boolean {
 /** Puts the body where it stands when it plays this contact. */
 export function standAt(body: Body, legs: Legs, c: Contact): void {
   const beyond = isOutside(c.x);
+  const own = Math.sign(body.y);
   if (beyond !== (body.out ?? false)) throughGate(body, c.x, c.y);
   const dx = c.x - body.x;
   const dy = c.y - body.y;
@@ -511,7 +607,13 @@ export function standAt(body: Body, legs: Legs, c: Contact): void {
   body.x = Math.max(-HALF_WIDTH + 0.3, Math.min(HALF_WIDTH - 0.3, body.x));
   const m = HALF_LENGTH - 0.3;
   body.y = Math.max(-m, Math.min(m, body.y));
+  if (c.kind !== Kind.Leap && c.kind !== Kind.Over) return;
+  // The ball may go over the net, but nobody runs into it.
+  body.y = own * Math.max(SHORT_OF_NET, body.y * own);
+  body.vy = 0;
 }
+/** Metres from the net to the middle of somebody who reaches over it. */
+export const SHORT_OF_NET = 0.45;
 
 /** The place where this body would stand to play this contact. */
 export function placeFor(body: Body, legs: Legs, c: Contact): [number, number] {

@@ -90,6 +90,10 @@ export interface Physics {
   arm: boolean;
   /** Whoever has the ball close to their own side glass can play it off there, see `besideGlass`. */
   angles: boolean;
+  /** A ball that is tapped down right behind the net shoots up past every racket, see `SPRINGS_UP`. False for points from before that. */
+  steep: boolean;
+  /** Nobody hits a hard ball at the feet between the legs, or one right in front of the glass, see `LEGS`. False for points from before that. */
+  chased: boolean;
   /** The wire of the fence sends every ball its own way, see `WIRE`. False for points from before that: then it was a slow mirror, or it held the ball. */
   rattles: boolean;
   windX: number;
@@ -122,6 +126,8 @@ export function physicsOf(c: Conditions): Physics {
     tidy: true,
     arm: true,
     angles: true,
+    steep: true,
+    chased: true,
     rattles: true,
     windX: c.indoor ? 0 : c.windX,
     windY: c.indoor ? 0 : c.windY,
@@ -237,6 +243,8 @@ export class Flight {
   held = false;
   /** When it went out of the court over the side or through a gate, after its bounce. */
   leftT = Infinity;
+  /** When it went back over the net after its bounce, inside the court. */
+  backT = Infinity;
   /** See `Physics.climbs`. */
   climbs = true;
   /** Whether it goes past every racket while it shoots up off the glass, see `SHOOTS_UP`. */
@@ -261,6 +269,10 @@ export class Flight {
   arm = true;
   /** `Physics.angles` of the point it was hit in. */
   angles = true;
+  /** `Physics.steep` of the point it was hit in. */
+  steep = true;
+  /** `Physics.chased` of the point it was hit in. */
+  chased = true;
   /** `Physics.rattles` of the point it was hit in. */
   rattles = true;
   /** Metres per second that the wire sent it another way than everybody expected, and how hard it went in: more counts as harder for a ball with a lot of spin. */
@@ -553,7 +565,10 @@ function touch(out: Flight, ph: Physics, hit: number, dir: number, t: number, rn
       }
     }
     P[1] = Math.sign(B[1]!) * 1e-6;
-    if (flags.crossed && stage > 0) flags.returned = true;
+    if (flags.crossed && stage > 0) {
+      flags.returned = true;
+      out.backT = t;
+    }
     flags.crossed = true;
     return -1;
   }
@@ -653,7 +668,8 @@ export function simulate(out: Flight, ph: Physics, team: number, l: Launch, rng:
   const { drag, lift, windX, windY } = ph;
   const dir = facing(team);
   flags.stage = 0;
-  flags.crossed = Math.abs(x) > HALF_WIDTH && y * dir > 0;
+  // Whoever is outside, or reaches over the net, may hit it from past the net.
+  flags.crossed = y * dir > 0;
   flags.cord = false;
   flags.returned = false;
   flags.outside = Math.abs(x) > HALF_WIDTH;
@@ -665,6 +681,7 @@ export function simulate(out: Flight, ph: Physics, team: number, l: Launch, rng:
   out.hold = 0;
   out.held = false;
   out.leftT = Infinity;
+  out.backT = Infinity;
   out.climbs = ph.climbs;
   out.shoots = ph.outside;
   out.doubted = ph.close;
@@ -678,6 +695,8 @@ export function simulate(out: Flight, ph: Physics, team: number, l: Launch, rng:
   out.tidy = ph.tidy;
   out.arm = ph.arm;
   out.angles = ph.angles;
+  out.steep = ph.steep;
+  out.chased = ph.chased;
   out.rattles = ph.rattles;
   out.stray = 0;
   out.strayX = 0;

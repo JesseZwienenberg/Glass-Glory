@@ -1,10 +1,10 @@
 /** What I can do with the ball in front of me, and what the screen starts with. */
-import { Kind, OVERHEAD_FROM, type Contact, type ContactKind } from '../sim/contact.ts';
+import { Kind, LEAP, OVERHEAD_FROM, steepOf, type Contact, type ContactKind } from '../sim/contact.ts';
 import { HALF_WIDTH, SERVICE_LINE, facing, teamOf } from '../sim/court.ts';
 import { lineAfter, lineDepth, spotX } from '../sim/formation.ts';
 import { outerX, outerY } from '../sim/movement.ts';
 import type { Choice, Rally } from '../sim/rally.ts';
-import { OVER_SIDE, POWER_OF, SERVE_TARGETS, SHOT_SPECS, SPINS, clampSpin, dropsFrom, flightTime, gateAim, intoNet, legalShots, meant, netAim, netOpen, overSide, riskAt, sideAim, strokeOf } from '../sim/shots.ts';
+import { OVER_SIDE, POWER_OF, SERVE_TARGETS, SHOT_SPECS, SPINS, caught, caughtAim, clampSpin, dropsFrom, flightTime, gateAim, hookAim, intoNet, legalShots, meant, netAim, netOpen, overSide, riskAt, sideAim, strokeOf } from '../sim/shots.ts';
 import type { Shot } from '../sim/types.ts';
 
 export interface Blocked {
@@ -32,6 +32,8 @@ const WAY_NAMES: Record<ContactKind, string> = {
   [Kind.Outside]: 'Outside',
   [Kind.Behind]: 'Behind you',
   [Kind.Legs]: 'Between the legs',
+  [Kind.Leap]: 'Jump for it',
+  [Kind.Over]: 'Over the net',
 };
 
 /** The ways to take a ball that has gone by: off the own glass, or between the legs. */
@@ -51,6 +53,8 @@ function blockedFor(c: Contact, isReturn: boolean, legal: readonly Shot[]): Bloc
     no('vibora', `Too high, ${height(c.z)}`);
   } else if (c.kind === Kind.Volley) no('smash', `Too low, ${height(c.z)}`);
   else if (passed(c.kind)) no('ground', 'It is behind you');
+  else if (c.kind === Kind.Leap) no('tapout', c.slack < LEAP.time ? 'You barely reach it' : steepOf(depth, c.z) < LEAP.steep ? 'Too low for that far from the net' : 'Too high to hit it');
+  else if (c.kind === Kind.Over) return out;
   else if (c.kind !== Kind.Outside) {
     if (isReturn) return out;
     if (c.z < OVERHEAD_FROM) no('smash', `Too low, ${height(c.z)}`);
@@ -94,8 +98,10 @@ const FALLING = -3.5;
 /** A ball that can still be driven or lobbed wins more points that way, so a boast only comes to mind first when there is nothing else. Between the legs never does. */
 const LAST = 0.01;
 const NEVER = 0.001;
+/** Whoever reaches over the net hardly ever misses, so that comes to mind before a jump. */
+const FIRST = 3;
 /** Under a lob nobody waits until it is low enough for a volley, unless that is a lot easier. */
-const eased = (c: Contact): number => c.comfort * (c.kind === Kind.Legs ? NEVER : c.kind === Kind.Behind ? LAST : c.kind === Kind.Overhead && c.vz < FALLING ? 1.2 : 1);
+const eased = (c: Contact): number => c.comfort * (c.kind === Kind.Legs ? NEVER : c.kind === Kind.Behind ? LAST : c.kind === Kind.Over ? FIRST : c.kind === Kind.Overhead && c.vz < FALLING ? 1.2 : 1);
 
 /** One moment to take the ball, with everything I can do at that moment. */
 export interface Chance {
@@ -158,6 +164,9 @@ export function shotsAt(ways: readonly Way[]): { shots: Shot[]; blocked: Blocked
 /** From outside the court a straight ball has to come in through the gate, so it cannot go everywhere. */
 export const isGate = (contact: ContactKind, shot: Shot): boolean => contact === Kind.Outside && shot === 'ground';
 
+/** Into the net from outside the court. */
+const isGateNet = (c: Contact, shot: Shot): boolean => c.kind === Kind.Outside && intoNet(c, shot);
+
 /** Deep through the middle: never silly, seldom the best. */
 export function plainTarget(r: Rally, contact: ContactKind, shot: Shot): [number, number] {
   const dir = facing(teamOf(r.hitter));
@@ -168,7 +177,8 @@ export function plainTarget(r: Rally, contact: ContactKind, shot: Shot): [number
   }
   // Short and down the side that I am on: to the middle it comes to them at the net, at ease.
   if (isGate(contact, shot)) return gateAim(r.contacts[contact]!, 3.4 * Math.sign(r.contacts[contact]!.x), 4 * dir);
-  if (intoNet(r.contacts[contact]!, shot)) return netAim(r.contacts[contact]!, 2 * Math.sign(r.contacts[contact]!.x));
+  if (isGateNet(r.contacts[contact]!, shot)) return netAim(r.contacts[contact]!, 2 * Math.sign(r.contacts[contact]!.x));
+  if (caught(r.contacts[contact]!)) return caughtAim(r.contacts[contact]!, shot);
   if (shot === 'sidewall') return sideAim(r.contacts[contact]!, -2.8 * Math.sign(r.contacts[contact]!.x), 6);
   // A kick smash goes to where it leaves over the side, on the far side of the court.
   if (shot === 'kick') {
@@ -226,6 +236,8 @@ export const spinOf = (c: Choice): number => c.spin ?? SPINS[c.shot].usual;
 const SLICED = -0.2;
 /** What most people do with this ball. Off our own glass it already turns the way slice does, so there a shot that is usually hit with topspin is sliced. */
 export const usualSpin = (shot: Shot, c: Contact): number => (SPINS[shot].kind === 'both' && SPINS[shot].usual > 0 && c.walls > 0 ? SLICED : SPINS[shot].usual);
+/** What there is to set for a shot. Nothing for a ball that goes back over the net: a tap out is always as hard as they can, and the others are too short for it. */
+export const dialsOn = (shot: Shot): boolean => shot !== 'tapout' && shot !== 'touch' && shot !== 'hook';
 export const withSpin = (c: Choice, spin: number): Choice => ({ ...c, spin: clampSpin(c.shot, spin) });
 
 /**
@@ -254,7 +266,10 @@ export function plainChoice(r: Rally, contacts: readonly Contact[] = r.contacts)
 export function clampTarget(r: Rally, shot: Shot, x: number, y: number, contact?: ContactKind): [number, number] {
   const dir = facing(teamOf(r.hitter));
   if (contact !== undefined && isGate(contact, shot)) return gateAim(r.contacts[contact]!, x, y);
-  if (contact !== undefined && intoNet(r.contacts[contact]!, shot)) return netAim(r.contacts[contact]!, x);
+  if (contact !== undefined && isGateNet(r.contacts[contact]!, shot)) return netAim(r.contacts[contact]!, x);
+  if (contact === Kind.Over) return hookAim(r.contacts[contact]!, x);
+  // From a jump at the net it goes down at once.
+  if (contact === Kind.Leap) return [Math.max(-4.7, Math.min(4.7, x)), dir * Math.max(0.3, Math.min(5, y * dir))];
   if (contact !== undefined && shot === 'sidewall') return sideAim(r.contacts[contact]!, x, y);
   if (shot === 'serve') {
     const side = -Math.sign(r.contacts[Kind.Serve]!.x);
@@ -282,7 +297,7 @@ const SPUN = 0.7;
 /** How the ball feels, from the time to spare and everything else that makes it hard. */
 export function feelOf(c: Contact): 'Comfortable' | 'Hurried' | 'Stretched' | 'Very fast' | 'Full of spin' | 'Hard at your feet' | 'Hard at your body' {
   if (c.jam >= JAMMED) return c.z < 0.8 || c.kind === Kind.Ground ? 'Hard at your feet' : 'Hard at your body';
-  if (c.slack < 0.12) return 'Stretched';
+  if (c.slack < 0.12 || c.barely) return 'Stretched';
   if (c.hard >= FAST) return 'Very fast';
   if (c.heavy >= SPUN) return 'Full of spin';
   return c.rush > 0.35 ? 'Hurried' : 'Comfortable';
@@ -290,7 +305,8 @@ export function feelOf(c: Contact): 'Comfortable' | 'Hurried' | 'Stretched' | 'V
 
 export function describeContact(c: Contact): string {
   if (c.kind === Kind.Serve) return '';
-  const side = c.kind === Kind.Overhead || (c.kind === Kind.High && !c.walls) ? 'Above your head' : passed(c.kind) ? 'Behind you' : c.forehand ? 'Forehand' : 'Backhand';
+  if (c.kind === Kind.Over) return `Just past the net, ${feelOf(c).toLowerCase()}`;
+  const side = c.kind === Kind.Overhead || (c.kind === Kind.High && !c.walls) ? 'Above your head' : passed(c.kind) ? 'Behind you' : c.kind === Kind.Leap ? 'With a jump' : c.forehand ? 'Forehand' : 'Backhand';
   const where = c.z < 0.5 ? 'very low' : c.z < 0.85 ? 'low' : c.z > 1.5 && c.z <= OVERHEAD_FROM ? 'shoulder high' : height(c.z);
   return `${side}, ${where}, ${feelOf(c).toLowerCase()}`;
 }

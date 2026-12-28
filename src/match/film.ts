@@ -306,7 +306,16 @@ function chase(film: Film, r: Rally, s: Stroke, seats: readonly number[]): void 
   const offs: (Body | undefined)[] = [];
   const bodyOf = (seat: number): Body => s.turns.findLast((q) => q.seat === seat)?.body ?? s.after[seat]!;
   const { out } = s.path;
-  if (out && Math.abs(out.y) < HALF_LENGTH) {
+  const bounce = s.path.marks.find((m) => m.on === 'turf');
+  /** It flies back over the net: nobody sets off before they see that. */
+  const goesBack = s.end === End.CameBack && bounce !== undefined;
+  if (goesBack) {
+    for (const seat of seats) {
+      const legs = film.legs[seat]!;
+      const b = bodyOf(seat);
+      if (seat !== r.steerable && legs.wonder >= 0) offs[seat] = setOff(b, legs, Math.max(b.since + b.delay, bounce.t + legs.wonder), { ...b });
+    }
+  } else if (out && Math.abs(out.y) < HALF_LENGTH) {
     // It goes out over the side, and nobody gets there. They go along with it to the glass like whoever does get there, and then to where it leaves:
     // somebody who runs out for nothing ends up beside the ball, and seems to let it drop.
     [x, y] = [Math.sign(out.x) * AT_FENCE, back * Math.max(PAST_GATE, Math.min(9, Math.abs(out.y)))];
@@ -326,8 +335,10 @@ function chase(film: Film, r: Rally, s: Stroke, seats: readonly number[]): void 
   });
   const first = runs.reduce((p, q) => (q.time < p.time ? q : p));
   film.over!.chaser = first.seat;
-  for (const { seat, b, off } of runs) {
-    if (seat === first.seat && off) {
+  for (const { seat, b: now, off } of runs) {
+    const b = goesBack && off ? off : now;
+    if (b !== now) s.turns.push({ seat, body: b });
+    else if (seat === first.seat && off) {
       alongWith(b, wallOf(s).x, b);
       Object.assign(off, { tx: x, ty: y });
       s.turns.push({ seat, body: off });
@@ -413,7 +424,7 @@ export function riseOf(f: Flight): Rise {
     else if (f.stage[i]! > 1) glass = Math.max(glass, f.z[i]!);
   }
   // Into the net from behind, also when it touches the floor just before it.
-  if (f.netCounts && Math.abs(f.x[0]!) > HALF_WIDTH && !losesPoint(f.end) && f.evKind.subarray(0, Math.min(2, f.events)).includes(Ev.NetCord)) return { at: 'net', z: bounce };
+  if (f.netCounts && (Math.abs(f.x[0]!) > HALF_WIDTH || f.y[0]! * f.y[f.n - 1]! > 0) && !losesPoint(f.end) && f.end !== End.CameBack && f.evKind.subarray(0, Math.min(2, f.events)).includes(Ev.NetCord)) return { at: 'net', z: bounce };
   if (f.end === End.LeftCourt) return { at: 'over', z: glass };
   if (f.end === End.CameBack) return { at: 'back', z: glass };
   // Whatever it gets to first.
@@ -579,7 +590,8 @@ function approach(b: Body, legs: Legs, c: Contact, stand: Body | null, thaw: Tha
   if (!thaw && c.off > 0) {
     // Out of the court: first they go along with the ball to the glass, and when it comes up from there they turn and run.
     from = Math.max(from, c.off);
-    alongWith(b, c.alongX, along);
+    if (Number.isNaN(c.alongX)) Object.assign(along, b);
+    else alongWith(b, c.alongX, along);
     if (t <= from) return bodyAt(along, legs, t, out);
     start = bodyAt(along, legs, from, { x: 0, y: 0, vx: 0, vy: 0 });
   } else if (!thaw && b.delay > 0) {

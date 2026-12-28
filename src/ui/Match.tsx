@@ -3,10 +3,10 @@ import { Kind } from '../sim/contact.ts';
 import { teamOf } from '../sim/court.ts';
 import { SHOT_SPECS, SPINS, dropsFrom } from '../sim/shots.ts';
 import type { Shot } from '../sim/types.ts';
-import { DROP_TEXT, HARD_OR_DROP, LATER_NOTE, LATER_TEXT, ONLY_LOB, POWER_TEXT, SHOT_TEXT, shotText } from '../data/shots.ts';
+import { DROP_TEXT, HARD_OR_DROP, ONLY_LOB, POWER_TEXT, SHOT_TEXT, laterText, shotText } from '../data/shots.ts';
 import { spinName, spinSays } from '../match/explain.ts';
 import type { Rise } from '../match/film.ts';
-import { describeContact, powerOf, shotsAt, usualSpin } from '../match/options.ts';
+import { describeContact, dialsOn, powerOf, shotsAt, usualSpin } from '../match/options.ts';
 import { LOOKING, type Decision, type Hint, type Play } from '../app/play.ts';
 import { playedFor } from '../match/story.ts';
 import { change, settings } from '../app/settings.ts';
@@ -218,7 +218,7 @@ function List({ p, d }: { p: Play; d: Decision }) {
           const { name, note } = calledOf(d, s);
           return <button type="button" key={s} onClick={() => p.pickShot(s)}><strong>{name}{mark(s) && <em>{mark(s)}</em>}</strong><small>{note}</small></button>;
         })}
-        {d.later.map((w) => <button type="button" key={w} class="later" onClick={() => p.letGo(w)}><strong>{LATER_TEXT[w]}</strong><small>{LATER_NOTE[w]}</small></button>)}
+        {d.later.map((w) => <button type="button" key={w} class="later" onClick={() => p.letGo(w)}><strong>{laterText(w, d.flies).name}</strong><small>{laterText(w, d.flies).note}</small></button>)}
         {d.mate && <button type="button" class="later" onClick={() => p.letGo(null)}><strong>Leave it to {d.mate}</strong><small>It was coming to them</small></button>}
       </div>
     </div>
@@ -253,7 +253,7 @@ function Panel({ p, d, sticks }: { p: Play; d: Decision; sticks: boolean }) {
               <strong>{shotText(s, choice.contact).name}</strong>
             </button>
           ))}
-          {d.later.map((w) => <button type="button" key={w} class="later" onClick={() => p.letGo(w)}>{LATER_TEXT[w]}</button>)}
+          {d.later.map((w) => <button type="button" key={w} class="later" onClick={() => p.letGo(w)}>{laterText(w, d.flies).name}</button>)}
           {d.mate && <button type="button" class="later" onClick={() => p.letGo(null)}>Leave it to {d.mate}</button>}
           {blocked.map((b) => (
             <div class="blocked" key={b.shot} aria-disabled="true">
@@ -278,7 +278,7 @@ function Panel({ p, d, sticks }: { p: Play; d: Decision; sticks: boolean }) {
         <HelpButton topic="match" />
       </div>
       <div class="go">
-        {p.shows('power') && <Dials p={p} d={d} />}
+        {p.shows('power') && dialsOn(choice.shot) && <Dials p={p} d={d} />}
         <button type="button" class="play" onClick={() => p.confirm()}>{serve ? 'Serve' : 'Play'}</button>
       </div>
     </div>

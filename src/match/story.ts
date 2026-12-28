@@ -50,7 +50,7 @@ interface Idea {
 /** How far back in the lines of this match something counts as told. */
 const RECENT = 8;
 
-const NET_SHOTS: readonly Shot[] = ['volley', 'block', 'drop', 'bandeja', 'vibora', 'rulo', 'smash', 'kick'];
+const NET_SHOTS: readonly Shot[] = ['volley', 'block', 'drop', 'bandeja', 'vibora', 'rulo', 'smash', 'kick', 'tapout', 'hook'];
 
 /**
  * What went on between two key points, in one line, and the best point of them if that is good enough to watch. `told`
@@ -198,9 +198,11 @@ export function endingOf(film: Film, n: Names): Ending {
   const you = p === n.me;
   switch (finish) {
     case 'theirNet':
+      if (s.contact.kind === Kind.Over) return { shout: teamOf(p) === teamOf(n.me) ? 'Into their net!' : 'Into your net!', line: you ? 'You reach over the net and put it in there' : `${who(n, p)} reaches over the net and puts it in there` };
       return teamOf(p) === teamOf(n.me) ? { shout: 'Into their net!', line: `${whose(n, p)} ball hits their side of the net and drops dead` }
         : { shout: 'Into your net!', line: `${whose(n, p)} ball hits your side of the net and drops dead` };
     case 'net':
+      if (s.contact.kind === Kind.Over) return { shout: 'Over the net', line: you ? 'You reach over it, but the ball comes back with you' : `${who(n, p)} reaches over it, but the ball comes back` };
       if (intoNet(s.contact, s.shot)) return { shout: 'Over the net', line: `${whose(n, p)} ball flies over it, back to where it came from` };
       return { shout: 'Into the net', line: `${whose(n, p)} ${shot} stays on this side` };
     case 'long':
@@ -213,6 +215,7 @@ export function endingOf(film: Film, n: Names): Ending {
     case 'doubleFault':
       return { shout: 'Double fault', line: you ? 'Two serves, no point' : `${who(n, p)} gives it away` };
     case 'porTres':
+      if (s.shot === 'tapout') return { shout: 'Tapped out!', line: you ? 'You jump and tap it out over the side' : `${who(n, p)} jumps and taps it out over the side` };
       return { shout: 'Por tres!', line: `${whose(n, p)} ${shot} leaves over the side` };
     case 'porCuatro':
       return { shout: 'Por cuatro!', line: `${whose(n, p)} ${shot} leaves over the back` };
