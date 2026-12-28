@@ -4,7 +4,7 @@ import { HALF_WIDTH, SERVICE_LINE, facing, teamOf } from '../sim/court.ts';
 import { lineAfter, lineDepth, spotX } from '../sim/formation.ts';
 import { outerX, outerY } from '../sim/movement.ts';
 import type { Choice, Rally } from '../sim/rally.ts';
-import { POWER_OF, SERVE_TARGETS, SHOT_SPECS, SPINS, clampSpin, flightTime, gateAim, legalShots, riskAt, strokeOf } from '../sim/shots.ts';
+import { OVER_SIDE, POWER_OF, SERVE_TARGETS, SHOT_SPECS, SPINS, clampSpin, flightTime, gateAim, legalShots, overSide, riskAt, strokeOf } from '../sim/shots.ts';
 import type { Shot } from '../sim/types.ts';
 
 export interface Blocked {
@@ -40,7 +40,8 @@ function blockedFor(c: Contact, isReturn: boolean, legal: readonly Shot[]): Bloc
     if (!legal.includes(shot)) out.push({ shot, reason });
   };
   const depth = Math.abs(c.y);
-  if (c.kind === Kind.Overhead || c.kind === Kind.High) no('drop', 'Too high to drop');
+  if (c.kind === Kind.High && c.walls > 0) no('smash', 'Not off the glass');
+  else if (c.kind === Kind.Overhead || c.kind === Kind.High) no('drop', 'Too high to drop');
   else if (c.kind === Kind.Volley) no('smash', `Too low, ${height(c.z)}`);
   else if (c.kind !== Kind.Outside) {
     if (isReturn) return out;
@@ -58,7 +59,7 @@ export function waysOf(r: Rally): Way[] {
     .sort((a, b) => a.t - b.t)
     .map((c) => {
       const shots = legalShots(c, r.isReturn).map((s) => s.name);
-      return { kind: c.kind, name: WAY_NAMES[c.kind], contact: c, shots, blocked: c.kind === Kind.Serve ? [] : blockedFor(c, r.isReturn, shots) };
+      return { kind: c.kind, name: WAY_NAMES[c.kind === Kind.High && c.walls > 0 ? Kind.Glass : c.kind], contact: c, shots, blocked: c.kind === Kind.Serve ? [] : blockedFor(c, r.isReturn, shots) };
     });
 }
 
@@ -143,6 +144,11 @@ export function plainTarget(r: Rally, contact: ContactKind, shot: Shot): [number
     return [across * side, depth * dir];
   }
   if (isGate(contact, shot)) return gateAim(r.contacts[contact]!, 0, 6 * dir);
+  // A kick smash is for the car park.
+  if (shot === 'kick') {
+    const { x } = r.contacts[contact]!;
+    return [overSide(x, x > 0 ? -1 : 1), OVER_SIDE * dir];
+  }
   const t = SHOT_SPECS[shot].targets;
   // Shots without a middle target go across the court, over the low part of the net.
   const middle = t.find(([x]) => x === 0) ?? [...t].sort((a, b) => a[0] * dir * r.contacts[contact]!.x - b[0] * dir * r.contacts[contact]!.x)[0]!;
@@ -250,7 +256,7 @@ export function feelOf(c: Contact): 'Comfortable' | 'Hurried' | 'Stretched' | 'H
 
 export function describeContact(c: Contact): string {
   if (c.kind === Kind.Serve) return '';
-  const side = c.kind === Kind.Overhead || c.kind === Kind.High ? 'Above your head' : c.forehand ? 'Forehand' : 'Backhand';
+  const side = c.kind === Kind.Overhead || (c.kind === Kind.High && !c.walls) ? 'Above your head' : c.forehand ? 'Forehand' : 'Backhand';
   const where = c.z < 0.5 ? 'very low' : c.z < 0.85 ? 'low' : c.z > 1.5 && c.z <= OVERHEAD_FROM ? 'shoulder high' : height(c.z);
   return `${side}, ${where}, ${feelOf(c).toLowerCase()}`;
 }

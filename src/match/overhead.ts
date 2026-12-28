@@ -35,7 +35,7 @@ export function under(r: Rally, s: Stroke, seat: number, now: number): Under | n
     if (t < now || y * own > FURTHEST) break;
     return { x, y, r: ROOM, t };
   }
-  // After the bounce it can come up high enough once more.
+  // After the bounce it can come up high enough once more. Off the glass there is no overhead.
   const c = r.contacts[Kind.High]!;
-  return r.hitter === seat && c.ok && c.t > now && top >= LOB ? { x: c.x, y: c.y, r: ROOM, t: c.t } : null;
+  return r.hitter === seat && c.ok && !c.walls && c.t > now && top >= LOB ? { x: c.x, y: c.y, r: ROOM, t: c.t } : null;
 }

@@ -2,12 +2,13 @@ import { describe, expect, test } from 'vitest';
 import { Contact, Kind, type ContactKind } from '../src/sim/contact.ts';
 import { NOW, Rules, greenOf } from '../src/sim/craft.ts';
 import { Match, type PointPlan } from '../src/sim/match.ts';
+import { HALF_LENGTH, HALF_WIDTH, facing } from '../src/sim/court.ts';
 import { legsOf } from '../src/sim/movement.ts';
-import { End, Flight, NORMAL_CONDITIONS, physicsOf, simulate, type Launch } from '../src/sim/physics.ts';
+import { End, Ev, Flight, NORMAL_CONDITIONS, physicsOf, simulate, type Launch } from '../src/sim/physics.ts';
 import { makePlayer, plainPlayer } from '../src/sim/players.ts';
 import { QUALITIES, WORTH, qualitiesFor, qualitiesOf } from '../src/sim/qualities.ts';
 import { Rng } from '../src/sim/rng.ts';
-import { SHOT_SPECS, SPINS, flightTime, gauge, paceOf, perturb, skillsOf, solveLaunch, spreadFactor, spreadOf, strokeOf, type Spread } from '../src/sim/shots.ts';
+import { OVER_SIDE, SHOT_SPECS, SPINS, flightTime, gauge, overSide, paceOf, perturb, skillsOf, solveLaunch, spreadFactor, spreadOf, strokeOf, type Spread } from '../src/sim/shots.ts';
 import { STYLES, type Shot, type SimPlayer } from '../src/sim/types.ts';
 import { setupFor } from './helpers.ts';
 
@@ -22,10 +23,10 @@ const ball = (p: SimPlayer, o: Partial<Contact> = {}): Contact =>
 const speed = (p: SimPlayer, shot: Shot, power = 0): number => 3.6 * paceOf(strokeOf(hands(p), { shot, risk: 'normal', power, spin: SPINS[shot].usual }), ball(p));
 
 describe('what a level does', () => {
-  test('to power: every level hits harder, and a level 8 has less than half the smash of a master', () => {
+  test('to power: every level hits harder, and a level 8 has two thirds of the smash of a master at most', () => {
     for (const shot of ['smash', 'kick', 'vibora', 'bajada', 'bandeja', 'ground', 'serve', 'volley'] as const)
       for (let i = 1; i < LEVELS.length; i++) expect(speed(average(LEVELS[i]!), shot), `${shot} ${LEVELS[i]}`).toBeGreaterThan(speed(average(LEVELS[i - 1]!), shot));
-    expect(speed(average(8), 'smash')).toBeLessThan(0.5 * speed(average(0), 'smash'));
+    expect(speed(average(8), 'smash')).toBeLessThan(0.68 * speed(average(0), 'smash'));
     // Swinging as hard as they can does not make up for it: a stronger arm has more left.
     const left = (level: number): number => speed(average(level), 'smash', 1) / speed(average(level), 'smash');
     expect(left(8)).toBeLessThan(left(4) - 0.05);
@@ -101,64 +102,85 @@ describe('what a level does', () => {
   });
 });
 
-describe('a smash back to your own side', () => {
+describe('a smash that nobody gets to', () => {
   const physics = physicsOf(NORMAL_CONDITIONS);
   const l = {} as Launch;
   const v = {} as Launch;
   const f = new Flight();
   const wide: Spread = { speed: 0, lift: 0, aim: 0, spin: 0, dip: 0, most: Infinity };
-  /** The share of tries that come back over the net, hit in the best way there is, from this far and this high. */
-  const back = (p: SimPlayer, far: number, high: number): number => {
-    const c = ball(p, { x: 1, y: -far, z: high, slack: 0.7, comfort: 0.7 });
-    let best = 0;
-    for (const power of [0, 0.5, 1])
-      for (const spin of [0, 0.25])
-        for (const deep of [3, 5, 7]) {
-          const s = strokeOf(hands(p), { shot: 'smash', risk: 'normal', power, spin });
-          solveLaunch(physics, s, c, flightTime(c, s, 0, deep), 0, deep, l);
-          spreadOf(spreadFactor(s, c, 1), wide, s);
-          const luck = new Rng(9);
-          let n = 0;
-          for (let i = 0; i < 200; i++) {
-            Object.assign(v, l);
-            perturb(v, wide, luck.gauss(), luck.gauss(), luck.gauss(), luck.gauss());
-            if (simulate(f, physics, 0, v, luck).end === End.CameBack) n++;
+  const DIR = facing(0);
+  /**
+   * The share of tries that come back over the net and that leave over the side, each hit in the best way there is for it, from this
+   * far and this high. `glass` is the most often that one way of hitting it brings the ball to the own back glass.
+   */
+  const best = (p: SimPlayer, [far, high]: readonly [number, number]): { back: number; side: number; glass: number } => {
+    const c = ball(p, { x: 1, y: -far * DIR, z: high, slack: 0.7, comfort: 0.7 });
+    const most = { back: 0, side: 0, glass: 0 };
+    const tries = 80;
+    for (const shot of ['smash', 'kick'] as const)
+      for (const power of [0, 0.5, 1])
+        for (const spin of [0.25, 0.6, 1])
+          for (const [tx, deep] of [[0, 4], [0, 7], [-3, 5], [3, 5], [overSide(1, -1), OVER_SIDE], [overSide(1, 1), OVER_SIDE]] as const) {
+            const s = strokeOf(hands(p), { shot, risk: 'normal', power, spin });
+            const ty = deep * DIR;
+            solveLaunch(physics, s, c, flightTime(c, s, tx, ty), tx, ty, l);
+            spreadOf(spreadFactor(s, c, 1), wide, s);
+            const luck = new Rng(9);
+            const n = { back: 0, side: 0, glass: 0 };
+            for (let i = 0; i < tries; i++) {
+              Object.assign(v, l);
+              perturb(v, wide, luck.gauss(), luck.gauss(), luck.gauss(), luck.gauss());
+              const { end } = simulate(f, physics, 0, v, luck);
+              const last = f.n - 1;
+              if (end === End.CameBack) n.back++;
+              else if (end === End.LeftCourt && Math.abs(f.x[last]!) > HALF_WIDTH - 0.1) n.side++;
+              for (let e = 0; e < f.events; e++) if (f.evKind[e] === Ev.Glass && f.evY[e]! * DIR < -HALF_LENGTH + 0.2) n.glass++;
+            }
+            for (const k of ['back', 'side', 'glass'] as const) most[k] = Math.max(most[k], n[k] / tries);
           }
-          best = Math.max(best, n / 200);
-        }
-    return best;
+    return most;
   };
   const GIFT = [1.5, 2.9] as const;
   const EASY = [2.5, 2.8] as const;
   const DEEPER = [4.5, 2.6] as const;
   const FAR = [6.8, 2.5] as const;
 
-  test('just does not happen at 7 and 8, not even on a gift', () => {
-    for (const level of [8, 7.5, 7]) for (const [far, high] of [GIFT, EASY, DEEPER]) expect(back(average(level), far, high), `${level}`).toBeLessThan(0.02);
+  test('just does not come back at 7 and 8, not even on a gift', () => {
+    for (const level of [8, 7.5, 7]) for (const from of [GIFT, EASY, DEEPER]) expect(best(average(level), from).back, `${level}`).toBeLessThan(0.02);
   });
 
-  test('does not happen at 7 with the best racket and a trained smash either', () => {
+  test('does not come back at 7 with the best racket and a trained smash either', () => {
     const plain = average(7);
     const p: SimPlayer = { ...plain, attributes: { ...plain.attributes, smash: plain.attributes.smash + 15 }, racket: { id: 'much', power: 0.12, control: 0, sweet: 0 } };
     expect(speed(p, 'smash', 1)).toBeGreaterThan(speed(plain, 'smash', 1));
-    for (const [far, high] of [GIFT, EASY, DEEPER]) expect(back(p, far, high)).toBeLessThan(0.08);
+    for (const from of [GIFT, EASY, DEEPER]) expect(best(p, from).back).toBeLessThan(0.08);
   });
 
-  test('is for a 6 only there on a gift, and now and then for somebody who is really good at it', () => {
-    expect(back(average(6), ...GIFT)).toBeGreaterThan(0.1);
-    expect(back(average(6), ...EASY)).toBeLessThan(0.2);
-    expect(back(average(6), ...DEEPER)).toBeLessThan(0.08);
-    const plain = average(6);
-    const smasher = { ...plain, attributes: { ...plain.attributes, smash: plain.attributes.smash + 20 }, qualities: { ...plain.qualities, smash: 12 } } as SimPlayer;
-    expect(back(smasher, ...EASY)).toBeGreaterThan(0.2);
+  test('comes back for a 6 only now and then on a gift, for an average 5 more often, and from further back the better somebody gets', () => {
+    expect(best(average(6), GIFT).back).toBeGreaterThan(0.04);
+    expect(best(average(6), DEEPER).back).toBeLessThan(0.04);
+    expect(best(average(5), GIFT).back).toBeGreaterThan(best(average(6), GIFT).back);
+    expect(best(average(5), DEEPER).back).toBeLessThan(0.08);
+    const easy = [6, 5, 4, 3, 2].map((level) => best(average(level), EASY).back);
+    for (let i = 1; i < easy.length; i++) expect(easy[i]!).toBeGreaterThan(easy[i - 1]!);
   });
 
-  test('works for an average 5 on easy balls, and from further back the better somebody gets', () => {
-    expect(back(average(5), ...EASY)).toBeGreaterThan(0.3);
-    expect(back(average(5), ...FAR)).toBeLessThan(0.15);
-    const far = [5, 4, 2, 0].map((level) => back(average(level), ...FAR));
-    for (let i = 1; i < far.length; i++) expect(far[i]!).toBeGreaterThan(far[i - 1]!);
-    expect(far.at(-1)!).toBeGreaterThan(0.8);
+  test('is hard to bring back from further away even for a master, and never gets to their own back glass', () => {
+    expect(best(average(0), EASY).back).toBeGreaterThan(0.8);
+    expect(best(average(0), DEEPER).back).toBeLessThan(0.6);
+    expect(best(average(0), FAR).back).toBeLessThan(0.2);
+    for (const level of [0, 2, 4]) for (const from of [GIFT, EASY, DEEPER, FAR]) expect(best(average(level), from).glass, `${level}`).toBe(0);
+  });
+
+  test('leaves over the side a lot more easily than it comes back', () => {
+    for (const level of [6, 5, 4, 3, 2, 1, 0])
+      for (const from of [DEEPER, FAR]) {
+        const { back, side } = best(average(level), from);
+        expect(side, `${level}`).toBeGreaterThan(back);
+        if (level <= 4) expect(side, `${level}`).toBeGreaterThan(1.8 * back);
+      }
+    expect(best(average(0), FAR).side).toBeGreaterThan(0.6);
+    expect(best(average(2), DEEPER).side).toBeGreaterThan(0.4);
   });
 });
 

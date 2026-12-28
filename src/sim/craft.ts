@@ -21,6 +21,8 @@ export const Rules = {
   Master: 5,
   /** A hard ball at the feet or into the body comes back loose. */
   Jam: 6,
+  /** A hard ball leaves its speed in the glass and a kick climbs it, so a smash leaves over the side more easily than it comes back over the net. */
+  Climb: 7,
   /** A ball that goes out over the side is in play until it is down, and whoever gets there in time brings it back. */
   Outside: 8,
 } as const;
@@ -41,19 +43,22 @@ export const CRAFT = {
   /** Share of the pace of a master that somebody of level 8 lacks. */
   muscle: {
     serve: 0.26, return: 0.26, ground: 0.36, chiquita: 0.14, lob: 0, bajada: 0.45, boast: 0, volley: 0.26, block: 0.13,
-    bandeja: 0.3, vibora: 0.45, smash: 0.58, kick: 0.58, drop: 0, rulo: 0.2,
+    bandeja: 0.3, vibora: 0.45, smash: 0.27, kick: 0.2, drop: 0, rulo: 0.2,
   } as Record<Shot, number>,
+  /** Share of the pace in `DATA` that a master gets on a smash, and what goes off it for every metre further from the net than `from`, up to `to`: a share of all that is faster than `above`, in m/s. */
+  heavy: { smash: 0.74, kick: 0.8 } as Partial<Record<Shot, number>>,
+  far: { from: 2.5, to: 6.5, above: 12, less: 0.14 },
   /**
-   * From this green on a smash hardly gets softer, but wilder: it stays the hardest ball that somebody has. `rest` is the share
-   * of `muscle` that still counts, `wild` the extra spread at level 8.
+   * From this green on a smash gets softer more quickly, and wilder. A kick loses even more: the flat smash stays the hardest ball that somebody has.
+   * `rest` is the share of `muscle` that counts from there on, `wild` the extra spread at level 8.
    */
-  knee: { smash: { from: 0.75, rest: 0.6, wild: 2 }, kick: { from: 0.75, rest: 0.5, wild: 1 } } as Partial<Record<Shot, Knee>>,
+  knee: { smash: { from: 0.75, rest: 2, wild: 2 }, kick: { from: 0.75, rest: 3.4, wild: 1 } } as Partial<Record<Shot, Knee>>,
   /**
    * The share of a master's smash that hardly anybody of level 7 or weaker gets past, whatever the racket or the training: with
    * more a ball can come back over the net. `left` is what still counts of the rest, `more` what every bit less green than
    * `from` adds to the share.
    */
-  roof: { share: { smash: 0.525, kick: 0.65 } as Partial<Record<Shot, number>>, from: 0.83, more: 3.5, left: 0.25 },
+  roof: { share: { smash: 0.71, kick: 0.81 } as Partial<Record<Shot, number>>, from: 0.83, more: 3.5, left: 0.25 },
   /** Extra spread at level 8 for a shot that takes years to learn. It goes away quickly at first and slowly at the end. */
   tricky: {
     serve: 0, return: 0, ground: 0, chiquita: 0.15, lob: 0.1, bajada: 0.4, boast: 0.3, volley: 0, block: 0,
@@ -100,8 +105,17 @@ export const CRAFT = {
   jam: { from: 12, to: 25, least: 0.4, wide: 3, weak: 0.6, loose: 1.3, most: 0.9, block: 0.03 },
 };
 
+/** What counted before `Rules.Climb`. */
+const FOURTH: typeof CRAFT = {
+  ...CRAFT,
+  muscle: { ...CRAFT.muscle, smash: 0.58, kick: 0.58 },
+  heavy: {},
+  far: { from: 0, to: 0, above: 0, less: 0 },
+  knee: { smash: { from: 0.75, rest: 0.6, wild: 2 }, kick: { from: 0.75, rest: 0.5, wild: 1 } },
+  roof: { ...CRAFT.roof, share: { smash: 0.525, kick: 0.65 } },
+};
 /** What counted before `Rules.Jam`. */
-const THIRD: typeof CRAFT = { ...CRAFT, jam: { ...CRAFT.jam, wide: 0 } };
+const THIRD: typeof CRAFT = { ...FOURTH, jam: { ...CRAFT.jam, wide: 0 } };
 /** What counted in the first hours of `Rules.Craft`, for points that were saved then. */
 const FIRST: typeof CRAFT = {
   ...THIRD,
@@ -119,7 +133,7 @@ const FIRST: typeof CRAFT = {
 };
 /** What counted from then until `Rules.Master`. */
 const SECOND: typeof CRAFT = { ...THIRD, precise: { plain: 0.3, fine: 0.25, master: 0 } };
-export const dialsOf = (rules: Rules): typeof CRAFT => (rules === Rules.Craft ? FIRST : rules < Rules.Master ? SECOND : rules < Rules.Jam ? THIRD : CRAFT);
+export const dialsOf = (rules: Rules): typeof CRAFT => (rules === Rules.Craft ? FIRST : rules < Rules.Master ? SECOND : rules < Rules.Jam ? THIRD : rules < Rules.Climb ? FOURTH : CRAFT);
 
 export const averageOf = (a: Attributes): number => {
   let sum = 0;
