@@ -1,7 +1,7 @@
 /** Pieces to furnish a hall or a park with. Everything of one kind ends up in one mesh, so a full hall costs a handful of draw calls. */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { box, canvasTexture, lines, netTape, steel } from '../court.ts';
+import { box, canvasTexture } from '../court.ts';
 import { glowTexture, world } from '../fx.ts';
 import { shaded } from '../lamplight.ts';
 import { watchers, type Watcher } from '../watchers.ts';
@@ -34,9 +34,15 @@ export class Place {
     this.group.add(...this.ends);
   }
 
+  /** Where something belongs that reaches from `z0` to `z1`: -1 and 1 are the ends, 0 is what stands beside the court. */
+  part(z0: number, z1: number): -1 | 0 | 1 {
+    return z1 < -END ? -1 : z0 > END ? 1 : 0;
+  }
+
   /** Something that reaches from `z0` to `z1`. */
   put(o: THREE.Object3D, z0 = o.position.z, z1 = z0): void {
-    (z1 < -END ? this.ends[0] : z0 > END ? this.ends[1] : this.group).add(o);
+    const part = this.part(z0, z1);
+    (part < 0 ? this.ends[0] : part > 0 ? this.ends[1] : this.group).add(o);
   }
 
   /** A lamp over the court with its light at this place, together with the arm that it hangs on. */
@@ -90,7 +96,7 @@ export class Props {
     for (const g of this.parts) {
       g.computeBoundingBox();
       const { min, max } = g.boundingBox!;
-      const at = max.z < -END ? -1 : min.z > END ? 1 : 0;
+      const at = to.part(min.z, max.z);
       parts.set(at, [...(parts.get(at) ?? []), g]);
     }
     for (const [at, all] of parts) to.put(onlyDirect(new THREE.Mesh(mergeGeometries(all), material)), at * 2 * END);
@@ -174,40 +180,6 @@ export function fairyLights(glow: Props, lit: Props, a: readonly [number, number
     glow.add(new THREE.OctahedronGeometry(0.06).translate(x, y - 0.06, z), i % 4 ? '#ffb45a' : '#ff8038', undefined, 2.4);
     if (i % 4 === 0 && i < n) lit.bar(at(i / n), at(Math.min(1, (i + 4) / n)), 0.018, '#1a1714');
   }
-}
-
-/** Leaves out the parts of a cage that would stand in front of a camera beside our court. */
-function without(cage: THREE.BufferGeometry, gone: (x: number, z: number) => boolean): THREE.BufferGeometry {
-  const g = cage.toNonIndexed();
-  const at = g.getAttribute('position');
-  const keep: number[] = [];
-  for (let i = 0; i < at.count; i += 3) {
-    const x = (at.getX(i) + at.getX(i + 1) + at.getX(i + 2)) / 3;
-    const z = (at.getZ(i) + at.getZ(i + 1) + at.getZ(i + 2)) / 3;
-    if (!gone(x, z)) for (let j = i; j < i + 3; j++) keep.push(at.getX(j), at.getY(j), at.getZ(j));
-  }
-  const out = new THREE.BufferGeometry();
-  out.setAttribute('position', new THREE.Float32BufferAttribute(keep, 3));
-  out.computeVertexNormals();
-  return out;
-}
-
-/** The side of a cage around `x` that stands towards us, except for its corners. `side` is -1 or 1. */
-export const sideOf = (x: number, z: number, side: number) => (px: number, pz: number): boolean => (px - x) * side > 4.9 && Math.abs(pz - z) < 9.9;
-
-/** Another court next door: turf, lines, cage and net, without the glass. A `turned` one lies across, and `gone` says which parts of its cage are left out. */
-export function nextDoor(lit: Props, glow: Props, x: number, z: number, turf: string, o: { steel?: string; strength?: number; turned?: boolean; gone?: (x: number, z: number) => boolean } = {}): void {
-  const k = o.strength ?? 0.8;
-  const pool: Shade = (px, _y, pz) => {
-    const [across, along] = o.turned ? [pz - z, px - x] : [px - x, pz - z];
-    return k * (0.72 + 0.28 * Math.max(0, 1 - Math.hypot(across, (Math.abs(along) - 5) * 0.8) / 6));
-  };
-  const there = (g: THREE.BufferGeometry, y = 0): THREE.BufferGeometry => (o.turned ? g.rotateY(Math.PI / 2) : g).translate(x, y, z);
-  glow.add(there(new THREE.PlaneGeometry(10, 20, 6, 12).rotateX(-Math.PI / 2), -0.012), turf, pool);
-  glow.add(there(lines(0.09, 0)), '#dfe8f5', undefined, 0.75);
-  for (const part of ['rest', 'near'] as const) lit.add(without(there(steel(part, 0.08)), o.gone ?? (() => false)), o.steel ?? '#12151b');
-  lit.add(there(new THREE.BoxGeometry(10, 0.84, 0.02), 0.45), '#1b2436');
-  glow.add(there(netTape(0.08, 0.04)), '#e8edf5', undefined, 0.8);
 }
 
 /** People who watch, all of them made up. */

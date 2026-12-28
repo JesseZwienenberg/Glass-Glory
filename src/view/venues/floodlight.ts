@@ -4,6 +4,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { box, canvasTexture, seats } from '../court.ts';
 import { world } from '../fx.ts';
 import { benches, fairyLights, floor, halos, lettering, onlyDirect, palm, people, Place, Props, sign, steps, turfTexture } from './kit.ts';
+import { nextDoor } from './next-door.ts';
 import type { Watcher } from '../watchers.ts';
 import type { Venue } from './venue.ts';
 
@@ -124,6 +125,8 @@ export function floodlight(): Venue {
   palm(lit, -9.6, 13, 2.2, 15);
   // Benches for the players, where the net is.
   benches(lit, '#2a4377', '#0d1830');
+  // Neighbouring courts, glowing further off.
+  const screens = nextDoor(place, lit, glow, [-17, 17].map((x) => ({ x, z: -3, strength: 1 })), { turf: '#10378f', steel: '#16213a', wire: '#33415f', glass: '#a9cbff' });
   lit.lit(place);
   glow.bright(place);
   const score = sign(8.4, 2.5, (c, w, h) => {
@@ -141,17 +144,12 @@ export function floodlight(): Venue {
     ...drinks,
     ...([[-7.9, 0], [-7, 0], [-4.9, 0], [-2.7, 0], [-1.8, 0], [-6.2, 1], [-5.3, 1], [-3.4, 1], [-1.4, 1], [-7.4, 2], [-4.4, 2], [-3.6, 2], [-2.2, 2]] as const).map(([x, r]) => ({ x, y: 0.42 * r, z: 13.45 + r * 0.9, turn: Math.PI + 0.12 * Math.sin(x * 5), seat: 0.42 })),
   ], coats, { seed: 4 });
-  // Neighbouring courts, glowing further off.
-  for (const x of [-17, 17]) {
-    const other = onlyDirect(new THREE.Mesh(new THREE.PlaneGeometry(10, 20).rotateX(-Math.PI / 2), world(new THREE.MeshBasicMaterial({ color: '#10378f' }))));
-    other.position.set(x, -0.01, -3);
-    group.add(other);
-  }
 
   return {
     group,
     ends: place.ends,
     heads: place.heads,
+    screens,
     turf: turfTexture({ base: '#1452d8', pool: '84,150,255', bright: 0.5, edge: '3,14,60', grain: ['rgba(4,20,90,.10)', 'rgba(214,226,255,.13)'] }),
     line: { color: '#ffffff', emissive: '#c9dcff', glow: 0.32 },
     steel: { color: '#1a2436', metalness: 0.75, roughness: 0.38 },
