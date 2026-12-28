@@ -150,7 +150,8 @@ export function playBy(ctx: PointContext, rules: Rules): void {
   ctx.physics.outside = rules >= Rules.Outside;
   ctx.physics.climbs = rules >= Rules.Climb;
   ctx.physics.close = rules >= Rules.Press;
-  ctx.physics.doubts = rules >= Rules.Spring ? DOUBTS.now : DOUBTS.before;
+  ctx.physics.lured = rules >= Rules.Chase;
+  ctx.physics.doubts = ctx.physics.lured ? DOUBTS.now : rules >= Rules.Spring ? DOUBTS.then : DOUBTS.before;
   ctx.physics.springs = rules >= Rules.Spring ? HOLD.springs : HOLD.sprang;
   for (const s of ctx.seats) {
     if (s.skills.rules === rules) continue;

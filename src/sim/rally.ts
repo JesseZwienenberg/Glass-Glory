@@ -257,8 +257,8 @@ export class Rally {
   surprise = 1;
   between = 0;
   history: StrokeRecord[] | null = null;
-  /** One of the players may be steered in this point, see `steer`. */
-  steerable = false;
+  /** The seat of whoever may be steered in this point, see `steer`, or -1. */
+  steerable = -1;
   private ball: InAir | null = null;
   /** The stretches that the one who is steered has run since the last hit, before the one they are on. */
   private readonly trail: Body[] = [];
@@ -451,7 +451,7 @@ export class Rally {
     this.strokes++;
     this.hits[h]!++;
     if (this.history) this.remember(ch, c, flightSeed, serving ? serveBox.side : 0);
-    this.ball = this.steerable ? { launch: { ...launch }, seed: flightSeed, side: serving ? serveBox.side : 0, heavy: stroke.heavy } : null;
+    this.ball = this.steerable >= 0 ? { launch: { ...launch }, seed: flightSeed, side: serving ? serveBox.side : 0, heavy: stroke.heavy } : null;
 
     if (serving) {
       if (flight.end === End.Let) {
@@ -648,6 +648,11 @@ export class Rally {
     }
   }
 
+  /** Whether somebody sets off when they like, instead of waiting to see what the ball does: see `DOUBTS`. */
+  private free(i: number): boolean {
+    return i === this.steerable && this.ctx.physics.lured;
+  }
+
   private receive(team: Team, ch: Choice): void {
     const { ctx, bodies } = this;
     const { seats } = ctx;
@@ -677,8 +682,8 @@ export class Rally {
     const receiver = serve ? this.receiver : -1;
     let ua = 0;
     let ub = 0;
-    if (receiver !== b) ua = findContacts(flight, team, bodies[a]!, seats[a]!.legs, seats[a]!.player.leftHanded, 0, from, optionsA);
-    if (receiver !== a) ub = findContacts(flight, team, bodies[b]!, seats[b]!.legs, seats[b]!.player.leftHanded, 0, from, optionsB);
+    if (receiver !== b) ua = findContacts(flight, team, bodies[a]!, seats[a]!.legs, seats[a]!.player.leftHanded, 0, from, optionsA, null, this.free(a));
+    if (receiver !== a) ub = findContacts(flight, team, bodies[b]!, seats[b]!.legs, seats[b]!.player.leftHanded, 0, from, optionsB, null, this.free(b));
     if (ua === 0 && ub === 0) {
       this.miss(team);
       return;
@@ -713,7 +718,7 @@ export class Rally {
         if (rng.next() < 0.3) taker = taker === a ? b : a;
         const s = seats[taker]!;
         const list = taker === a ? optionsA : optionsB;
-        if (findContacts(flight, team, bodies[taker]!, s.legs, s.player.leftHanded, hold, from, list) === 0) {
+        if (findContacts(flight, team, bodies[taker]!, s.legs, s.player.leftHanded, hold, from, list, null, this.free(taker)) === 0) {
           this.finish((1 - team) as Team, 'confusion');
           return;
         }

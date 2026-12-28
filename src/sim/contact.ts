@@ -1,5 +1,5 @@
 import { HALF_LENGTH, HALF_WIDTH, facing } from './court.ts';
-import { STRETCH, isOutside, outerX, outerY, reachedAt, throughGate, timeToReach, type Body, type Legs } from './movement.ts';
+import { STRETCH, alongWith, isOutside, outerX, outerY, reachedAt, setOff, throughGate, timeToReach, type Body, type Legs } from './movement.ts';
 import type { Flight } from './physics.ts';
 import type { Flair } from './signature.ts';
 
@@ -91,6 +91,9 @@ export class Contact {
   low = 0;
   /** The chance that this ball never came: it has been to the wire of the fence, and that could have held it. */
   gamble = 0;
+  /** Outside the court: when they set off for it, in seconds after the hit, and where across the court they expected it off the glass until then. */
+  off = 0;
+  alongX = 0;
   /** What makes this ball hard for this player; filled in by `gauge` in shots.ts. */
   trouble = 1;
   paceTrouble = 0;
@@ -126,6 +129,8 @@ export class Contact {
     this.hard = o.hard;
     this.low = o.low;
     this.gamble = o.gamble;
+    this.off = o.off;
+    this.alongX = o.alongX;
     this.trouble = o.trouble;
     this.paceTrouble = o.paceTrouble;
     this.room = o.room;
@@ -218,11 +223,13 @@ export function roomScore(x: number, y: number): number {
 const bestIndex = new Int32Array(KINDS);
 const bestScore = new Float64Array(KINDS);
 const bestSlack = new Float64Array(KINDS);
+const lured: Body = { x: 0, y: 0, vx: 0, vy: 0, delay: 0, tx: 0, ty: 0, since: 0 };
 
 /**
  * Finds the best moment to take the ball in each possible way.
  * `hold` is extra hesitation in seconds, `fromStage` 1 forbids volleys (a serve has to bounce).
- * `trail` is for somebody who is steered: what they ran before `body`, see `reachedAt`.
+ * `trail` is for somebody who is steered: what they ran before `body`, see `reachedAt`. `own` is for them as well, before they
+ * have run at all: they set off when they like, also out of the court.
  * Returns the best comfort found.
  */
 export function findContacts(
@@ -235,15 +242,20 @@ export function findContacts(
   fromStage: number,
   out: Contact[],
   trail: readonly Body[] | null = null,
+  own = trail !== null,
 ): number {
   bestScore.fill(0);
-  const own = -facing(team);
+  // When and from where they would run out of the court.
+  const doubts = f.leftT < Infinity && !own;
+  const off = !doubts ? 0 : f.lured ? Math.max(body.delay + hold, Math.min(f.wallT, f.leftT) + f.doubts) : body.delay + f.doubts;
+  const runner = doubts && f.lured ? setOff(alongWith(body, f.wallX, lured), legs, off, lured) : body;
+  const back = -facing(team);
   const n = f.n;
   for (let i = 3; i < n; i += 2) {
     const z = f.z[i]!;
     if (z > MAX_HEIGHT || z < MIN_HEIGHT) continue;
     const y = f.y[i]!;
-    const depth = y * own;
+    const depth = y * back;
     const x = f.x[i]!;
     const beyond = isOutside(x);
     // Beside the court there is no net to stay behind.
@@ -266,12 +278,13 @@ export function findContacts(
             : Kind.Glass;
     // What has gone by has gone by.
     if (trail && f.t[i]! < body.since + SWING) continue;
-    let slack = f.t[i]! - (trail ? reachedAt(trail, body, legs, x, y) : timeToReach(body, legs, x, y, legs.stretch)) - hold;
+    let slack = f.t[i]! - (trail ? reachedAt(trail, body, legs, x, y) : timeToReach(beyond ? runner : body, legs, x, y, legs.stretch)) - hold;
     // Everybody waits for a ball that comes off the wire. When it drops instead, nobody knows until it does.
     const since = f.held ? f.t[i]! - f.wireT : -1;
     if (since >= 0 && slack > since - legs.reaction) slack = since - legs.reaction;
     if (beyond) {
-      if (!trail) slack -= f.doubts;
+      // Whatever kept them busy may be over by the time that they see it go.
+      if (doubts) slack -= f.lured ? off - hold : f.doubts;
     } else if (stage < 2 && f.shoots) {
       slack -= lateFor(depth, z, Math.abs(x - body.x), Math.sqrt(f.vx[i]! ** 2 + f.vy[i]! ** 2 + f.vz[i]! ** 2)) * (stage ? 2 * halfVolleyOf(f.t[i]! - f.bounceT) : 1);
     }
@@ -301,7 +314,9 @@ export function findContacts(
     if (sure > best) best = sure;
     const stage = f.stage[i]!;
     c.kind = k as ContactKind;
-    c.past = f.y[i]! * own < 0;
+    c.past = f.y[i]! * back < 0;
+    c.off = k === Kind.Outside ? off : 0;
+    c.alongX = f.lured ? f.wallX : body.x;
     c.t = f.t[i]!;
     c.x = f.x[i]!;
     c.y = f.y[i]!;

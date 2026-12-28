@@ -323,6 +323,30 @@ export function bodyAt(b: Body, legs: Legs, after: number, out: Spot): Spot {
 
 const stop: Spot = { x: 0, y: 0, vx: 0, vy: 0 };
 
+/** The share of their speed with which somebody goes along with a ball that should come off the glass, and how far from the net they expect it. */
+const ALONG = 0.5;
+const OFF_GLASS = 7.6;
+
+/** Sends somebody along with a ball that is on its way to the glass at `x`, to play it when it comes off. */
+export function alongWith(b: Body, x: number, out: Body): Body {
+  Object.assign(out, b);
+  // Whoever is outside already waits there.
+  out.tx = b.out ? b.x : Math.max(-4.2, Math.min(4.2, x));
+  out.ty = b.out ? b.y : Math.sign(b.y) * Math.max(OFF_GLASS, Math.abs(b.y));
+  out.pace = ALONG;
+  return out;
+}
+
+/** The same body `at` seconds after the last hit, about to run somewhere else. */
+export function setOff(b: Body, legs: Legs, at: number, out: Body): Body {
+  bodyAt(b, legs, at, stop);
+  Object.assign(out, b, stop);
+  out.delay = 0;
+  out.since = at;
+  out.pace = 1;
+  return out;
+}
+
 /**
  * Since when somebody who is steered has had a place within reach, or from when they can, in seconds after the last hit. `now` is the
  * stretch they are on and `trail` the ones before it, the first of which starts at the hit. Whoever has been there for a while has
