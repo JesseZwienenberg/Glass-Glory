@@ -54,6 +54,10 @@ export class Contact {
   /** 0 is barely possible, 1 is a ball on a plate. */
   comfort = 0;
   forehand = true;
+  /** How far beside the middle of the body it comes, in metres, before a step to the side. */
+  beside = 1;
+  /** How much a hard ball gets stuck at the feet or against the body, 0 to about 1.5; filled in by `gauge`. */
+  jam = 0;
   /** What makes this ball hard for this player; filled in by `gauge` in shots.ts. */
   trouble = 1;
   paceTrouble = 0;
@@ -83,6 +87,8 @@ export class Contact {
     this.slack = o.slack;
     this.comfort = o.comfort;
     this.forehand = o.forehand;
+    this.beside = o.beside;
+    this.jam = o.jam;
     this.trouble = o.trouble;
     this.paceTrouble = o.paceTrouble;
     this.room = o.room;
@@ -112,6 +118,26 @@ export const rushOf = (kind: ContactKind, slack: number): number => Math.exp(-sl
 
 /** A ball at the feet, right after the bounce, is the worst one in padel. `since` is in seconds. */
 export const halfVolleyOf = (since: number): number => (since >= 0.3 ? 0 : 1 - since / 0.3);
+
+/** Metres that somebody gets out of the way for every second to spare, and beside the body from which the arm is free. */
+const ASIDE = 1.6;
+const FREE = 0.5;
+/** A ball against the body is not quite as bad as one at the feet. */
+const CHEST = 0.8;
+const share = (v: number): number => (v < 0 ? 0 : v > 1 ? 1 : v);
+
+/**
+ * How awkward a hard ball is to block, from 0 to 1: at the feet, or straight at the body without the time to step aside. `least` is what
+ * counts of it for a ball that comes just where they like it, when there is no time at all.
+ */
+export function jamOf(kind: ContactKind, speed: number, z: number, beside: number, slack: number, halfVolley: number, by: { from: number; to: number; least: number }): number {
+  if (speed <= by.from || (kind !== Kind.Volley && (kind !== Kind.Ground || halfVolley === 0))) return 0;
+  const hard = share((speed - by.from) / (by.to - by.from));
+  if (kind === Kind.Ground) return hard * halfVolley;
+  const spot = Math.max(share((0.95 - z) / 0.6), CHEST * share(1 - (beside + ASIDE * slack) / FREE));
+  const least = by.least * rushOf(kind, slack);
+  return hard * (least + (1 - least) * spot);
+}
 
 /** Somebody who is steered needs this many seconds to get the racket to a ball that is already within reach. */
 const SWING = 0.05;
@@ -231,6 +257,7 @@ export function findContacts(
     // With time to spare a player steps around the ball to use the forehand.
     const offset = (c.x - body.x - body.vx * body.delay) * right;
     const step = 0.15 + 0.7 * Math.min(1, c.slack / 0.7);
+    c.beside = Math.abs(offset);
     c.forehand = offset > -step || k === Kind.Overhead || k === Kind.High;
   }
   return best;

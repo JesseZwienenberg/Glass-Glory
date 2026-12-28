@@ -8,7 +8,7 @@ import { CALM_GLSL, glowTexture, shared, world } from './fx.ts';
 import { buildLamplight, shaded } from './lamplight.ts';
 import type { Grade } from './post.ts';
 import { buildWeather, type Evening, type Weather } from './weather.ts';
-import { skinPicture, wardrobe } from './skin.ts';
+import { crowdPicture, wardrobe } from './skin.ts';
 import { smooth, type P3 } from './space.ts';
 import { threaded } from './turf.ts';
 import { VENUES } from './venues/index.ts';
@@ -59,7 +59,7 @@ function discard(o: THREE.Object3D): void {
     // All sprites share one geometry that belongs to Three.js.
     if (x instanceof THREE.Mesh) x.geometry.dispose();
     const m = x.material as THREE.Material & { map?: THREE.Texture | null };
-    if (m.map !== skinPicture()) m.map?.dispose();
+    if (m.map !== crowdPicture()) m.map?.dispose();
     m.dispose();
   });
 }
@@ -330,8 +330,8 @@ export function buildHall(scene: THREE.Scene, renderer: THREE.WebGLRenderer): Ha
     },
     weather,
     player(f) {
-      const clothes = wardrobe(f.look);
-      const body = figureMesh(f, [clothes.body, clothes.hair]);
+      const clothes = wardrobe(f);
+      const body = figureMesh(f, [clothes.body, clothes.head]);
       body.layers.set(1);
       const image = figureMesh(f, plainMat, f.few);
       image.layers.set(MIRRORED);

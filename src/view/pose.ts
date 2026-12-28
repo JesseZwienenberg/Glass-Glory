@@ -86,6 +86,11 @@ const ROUND = 0.06;
 /** How far the knees of somebody who plays well bend at most, in metres that the hips go down, and how much further the back does, in radians. */
 const DEEPEST = 0.42;
 const STOOP = 0.4;
+/** How far somebody goes after a ball that their arm doesn't reach, in metres. */
+const FURTHER = 0.35;
+/** How far the upper lids hang, and how far they turn to close the eyes. */
+const LIDS = 0.06;
+const SHUT = 0.55;
 
 /** What a stroke looks like `u` seconds from the ball, from and to how somebody stands ready. */
 function during(spec: Swinging, contact: Key, ready: Key, u: number, pace: Pace): Key {
@@ -368,25 +373,15 @@ export function poseFigure(f: Figure, p: Puppet, a: Cue): void {
   const next = (to: string, from: string, r: THREE.Matrix4, origin: THREE.Vector3, out: THREE.Vector3): THREE.Vector3 =>
     joint(to, out).sub(joint(from, tmp.c)).applyMatrix4(r).add(origin);
   const middle = tmp.c.set(0, D.hipY, 0).clone();
-  put(B.pelvis, joint('pelvis', j.up).sub(middle).applyMatrix4(rot.pelvis).add(hips), rot.pelvis);
-  joint('spine', waist).sub(middle).applyMatrix4(rot.pelvis).add(hips);
-  put(B.spine, waist, rot.spine);
-  next('chest', 'spine', rot.spine, waist, chestAt);
-  put(B.chest, chestAt, rot.chest);
-  next('neck', 'chest', rot.chest, chestAt, neck);
-
-  let ly = eyes;
-  for (const s of a.swings) {
-    if (s.trick !== 'blind') continue;
-    // Away from where the ball goes, a moment before it is hit and for a while after.
-    const away = smooth(clamp((t - s.t + 0.34) / 0.2, 0, 1)) * (1 - smooth(clamp((t - s.t - 0.55) / 0.3, 0, 1)));
-    const [side] = toLocal(s.goes ?? 1, 0);
-    ly += ((side > 0 ? -1.15 : 1.15) - ly) * away;
-  }
-  rot.head.makeRotationFromEuler(euler.set(p.nod * (1 - slump) + slump * 0.5, ly, 0, 'YXZ'));
-  rot.neck.makeRotationFromQuaternion(tmp.q.setFromRotationMatrix(rot.chest).slerp(tmp.r.setFromRotationMatrix(rot.head), 0.5));
-  put(B.neck, neck, rot.neck);
-  put(B.head, next('head', 'neck', rot.neck, neck, head), rot.head);
+  const trunk = (): void => {
+    put(B.pelvis, joint('pelvis', j.up).sub(middle).applyMatrix4(rot.pelvis).add(hips), rot.pelvis);
+    joint('spine', waist).sub(middle).applyMatrix4(rot.pelvis).add(hips);
+    put(B.spine, waist, rot.spine);
+    next('chest', 'spine', rot.spine, waist, chestAt);
+    put(B.chest, chestAt, rot.chest);
+    next('neck', 'chest', rot.chest, chestAt, neck);
+  };
+  trunk();
 
   // Hands. The one with the racket is where the handle is.
   const ys = (y: number): number => y * hs - low + hop + key.low * D.s;
@@ -425,6 +420,7 @@ export function poseFigure(f: Figure, p: Puppet, a: Cue): void {
   // The hand makes up for that on the way there and back, and doesn't wait for the ball.
   j.handR.x += missed.x * missed.much;
   j.handR.z += missed.z * missed.much;
+  if (missed.much > 0) shoulderOf(-1, j.handR, j.shR);
 
   const [looseL, looseR] = looseOf(rest, p.left);
   /** From the hand around a handle that points to `dir` back to the wrist: as much towards the elbow as a wrist allows. */
@@ -468,12 +464,43 @@ export function poseFigure(f: Figure, p: Puppet, a: Cue): void {
   }
   j.fist.copy(j.handR);
   wristOf(j.fist, j.shR, j.pole, D.fist, j.handR, [1.75, 2.75]);
+  // What the arm is still short of a ball, the whole body goes further: a hop for a high one, the knees for a low one.
+  for (let i = 0; i < 3 && missed.much > 0; i++) {
+    const d = tmp.a.copy(j.handR).sub(j.shR);
+    const short = (d.length() - (D.upper + D.fore) * 0.998) * smooth(missed.much * 2);
+    if (short < 0.002) break;
+    d.setLength(Math.min(short, FURTHER * D.s));
+    hips.add(d);
+    hop += Math.max(0, d.y);
+    trunk();
+    shoulderOf(-1, j.fist, j.shR);
+    wristOf(j.fist, j.shR, j.pole, D.fist, j.handR, [1.75, 2.75]);
+  }
   const wanted = tmp.c.copy(j.handR).sub(j.fist).clone();
   reach(j.shR, j.handR, D.upper, D.fore, j.pole, j.elR);
   j.fist.copy(j.handR).sub(wanted);
   const handle = orient(M(), j.handR, wanted, j.dir);
   arm(-1, j.shR, j.elR, j.handR, looseR, handle, 1);
   put(B.racket, j.fist, orient(M(), j.fist, j.dir, j.front.set(0.15, 0.1, 1)));
+
+  let ly = eyes;
+  for (const s of a.swings) {
+    if (s.trick !== 'blind') continue;
+    // Away from where the ball goes, a moment before it is hit and for a while after.
+    const away = smooth(clamp((t - s.t + 0.34) / 0.2, 0, 1)) * (1 - smooth(clamp((t - s.t - 0.55) / 0.3, 0, 1)));
+    const [side] = toLocal(s.goes ?? 1, 0);
+    ly += ((side > 0 ? -1.15 : 1.15) - ly) * away;
+  }
+  rot.head.makeRotationFromEuler(euler.set(p.nod * (1 - slump) + slump * 0.5, ly, 0, 'YXZ'));
+  rot.neck.makeRotationFromQuaternion(tmp.q.setFromRotationMatrix(rot.chest).slerp(tmp.r.setFromRotationMatrix(rot.head), 0.5));
+  put(B.neck, neck, rot.neck);
+  put(B.head, next('head', 'neck', rot.neck, neck, head), rot.head);
+  put(B.jaw, next('jaw', 'head', rot.head, head, j.up), rot.head);
+  tmp.m.makeRotationFromEuler(euler.set(p.eyes.pitch, p.eyes.yaw * hand, 0, 'YXZ')).premultiply(rot.head);
+  put(B.eyeL, next('eyeL', 'head', rot.head, head, j.up), tmp.m);
+  put(B.eyeR, next('eyeR', 'head', rot.head, head, j.up), tmp.m);
+  // The upper lids go along with the eyes, and come down for a blink.
+  put(B.lids, next('eyeL', 'head', rot.head, head, j.up), tmp.m.makeRotationX(LIDS + 0.6 * p.eyes.pitch + SHUT * p.blink).premultiply(rot.head));
 
   // The free hand, on the throat of the racket when it helps to carry it.
   let palm: THREE.Matrix4 | null = null;

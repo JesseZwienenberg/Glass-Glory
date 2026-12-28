@@ -48,6 +48,8 @@ export type Tab = 'week' | 'team' | 'league' | 'me';
 export const tab = signal<Tab>('week');
 /** The page with the rackets lies on top of whatever the career is doing. */
 export const shopping = signal(false);
+/** So does the page where I change how I look. */
+export const styling = signal(false);
 /** The match of a team-mate that is on screen: 0, 1 or 2. */
 export const watching = signal<number | null>(null);
 /** What there is to hear on the bench: null while there is no court to see. */
@@ -176,6 +178,7 @@ function show(): void {
   tab.value = 'week';
   watching.value = null;
   shopping.value = false;
+  styling.value = false;
   screen.value = 'career';
 }
 
@@ -183,6 +186,7 @@ export function leaveCareer(): void {
   stopEstimating();
   watching.value = null;
   shopping.value = false;
+  styling.value = false;
   endMatch();
   theDirector().covered = false;
   screen.value = 'home';
@@ -201,6 +205,9 @@ export function spend(plan: WeekPlan): void {
   const { career: c, report } = spendWeek(now(), plan);
   step(c, { news: undefined, plan, ...page({ kind: 'week', report }) });
 }
+
+/** From now on I look like this. */
+export const restyle = (look: Career['look']): void => keep({ ...now(), look });
 
 export const rename = (id: RivalId, name: string): void => keep(renameRival(now(), id, name));
 

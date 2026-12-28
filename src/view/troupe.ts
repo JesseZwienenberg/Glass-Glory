@@ -208,7 +208,7 @@ export class Troupe {
   }
 
   /** One pair at the net, facing the camera; the other pair is out of the picture. A pair that is glad about it gives a high five now and then. */
-  parade(pair: 0 | 1, mood: number, clock: number, real: number, eye: P3, solo = false): void {
+  parade(pair: 0 | 1, mood: number, clock: number, real: number, eye: P3, { solo = false, near = false } = {}): void {
     const starts = this.t > clock || this.film !== null;
     this.film = null;
     this.t = clock;
@@ -232,9 +232,9 @@ export class Troupe {
         five: five && stop ? { from: at - 0.7, at, turn: stop.turn, ...this.partners(seat, five.hands) } : null,
       });
       if (starts) a.puppet.reset();
-      // Now and then somebody loosens up with a practice swing.
+      // Now and then somebody loosens up with a practice swing, but not in front of a camera that is there for the face.
       const n = Math.floor((clock - 2 - seat * 1.6) / 6.4);
-      if (n >= 0 && !mood) {
+      if (n >= 0 && !mood && !near) {
         const kind = (['overhead', 'fh', 'vibora', 'bh'] as const)[seat]!;
         const m = a.puppet.left ? -1 : 1;
         const side = kind === 'bh' ? 0.62 : kind === 'fh' ? -0.72 : -0.3;

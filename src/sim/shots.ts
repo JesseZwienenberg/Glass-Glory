@@ -1,5 +1,5 @@
 import { GATE, HALF_LENGTH, HALF_WIDTH, facing, netHeight, sideFenceHeight } from './court.ts';
-import { Kind, rushOf, type Contact } from './contact.ts';
+import { Kind, jamOf, rushOf, type Contact } from './contact.ts';
 import { CRAFT, NOW, Rules, averageOf, besides, dialsOf, greenIn, greenOf } from './craft.ts';
 import { freeFlight, type Launch, type Physics } from './physics.ts';
 import { NONE, qualitiesOf, qualityIn, type Qualities } from './qualities.ts';
@@ -538,6 +538,7 @@ export function gauge(p: SimPlayer, c: Contact, rules: Rules = NOW): Contact {
   c.paceTrouble = 0;
   c.room = 1;
   c.rush = 0;
+  c.jam = 0;
   c.flair = flairOf(p);
   if (c.kind === Kind.Serve) return c;
   const a = p.attributes;
@@ -553,7 +554,14 @@ export function gauge(p: SimPlayer, c: Contact, rules: Rules = NOW): Contact {
   if (c.kind === Kind.Glass) m *= 1.7 - 0.0088 * a.glass + dials.ball.glass * green;
   // A ball that is still racing towards the glass is hard to time. Leaving it is a skill too.
   else if (c.kind === Kind.Ground && Math.abs(c.y) > 7.6) m *= 1.22;
-  if (now) m *= suits(p, c, qualitiesOf(p, rules), dials.quality);
+  if (now) {
+    const q = qualitiesOf(p, rules);
+    m *= suits(p, c, q, dials.quality);
+    if (dials.jam.wide) {
+      c.jam = jamOf(c.kind, c.speed, c.z, c.beside, c.slack, c.halfVolley, dials.jam) * Math.exp(-dials.jam.block * q.blocking);
+      m *= 1 + dials.jam.wide * (1 - dials.jam.weak * green) * c.jam;
+    }
+  }
   if (c.flair) m *= signed(c, c.flair);
   if (c.heavy !== 0) m *= 1 + c.heavy;
   const z = c.z;
@@ -729,6 +737,11 @@ export function flightTime(c: Contact, s: Stroke, tx: number, ty: number): numbe
   if (need > 0) {
     const min = Math.sqrt((2 * need) / (g * share * (1 - share)));
     if (min > time) time = min;
+  }
+  // Whoever only just gets the racket in the way does not hit it: it floats back.
+  if (c.jam) {
+    const slowest = Math.sqrt((2 * Math.hypot(dist, c.z)) / Math.max(G, g));
+    if (slowest > time) time += (slowest - time) * Math.min(CRAFT.jam.most, CRAFT.jam.loose * c.jam);
   }
   return time;
 }

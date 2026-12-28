@@ -19,6 +19,8 @@ export const Rules = {
   Ends: 4,
   /** The very best put the ball where they want it. */
   Master: 5,
+  /** A hard ball at the feet or into the body comes back loose. */
+  Jam: 6,
   /** A ball that goes out over the side is in play until it is down, and whoever gets there in time brings it back. */
   Outside: 8,
 } as const;
@@ -88,11 +90,21 @@ export const CRAFT = {
   sense: { lost: 0.004, off: 0.02, late: 0.004 },
   /** How much more a ball costs at level 8: one that hurries them, one that comes hard, and one off the glass. */
   ball: { rush: 1.8, fast: 3, glass: 1.1 },
+  /**
+   * A hard ball that is taken at the feet or against the body (see `jamOf`). It starts to count `from` this many metres per second
+   * and counts in full at `to`. `least` is the share that is left of it at a comfortable height beside the body, when there is no time at all. At its worst the
+   * spread gets `wide` times wider on top (at level 8 `weak` of that is gone, because everything is wide there already). `loose` is how far
+   * the ball then goes from what was meant towards the highest and slowest one, at most `most` of the way: power keeps counting for
+   * something. `block` is what a point of the quality takes away.
+   */
+  jam: { from: 12, to: 25, least: 0.4, wide: 3, weak: 0.6, loose: 1.3, most: 0.9, block: 0.03 },
 };
 
+/** What counted before `Rules.Jam`. */
+const THIRD: typeof CRAFT = { ...CRAFT, jam: { ...CRAFT.jam, wide: 0 } };
 /** What counted in the first hours of `Rules.Craft`, for points that were saved then. */
 const FIRST: typeof CRAFT = {
-  ...CRAFT,
+  ...THIRD,
   muscle: {
     serve: 0.12, return: 0.15, ground: 0.15, chiquita: 0.05, lob: 0, bajada: 0.4, boast: 0, volley: 0.12, block: 0.08,
     bandeja: 0.22, vibora: 0.4, smash: 0.58, kick: 0.58, drop: 0, rulo: 0.2,
@@ -106,8 +118,8 @@ const FIRST: typeof CRAFT = {
   quality: { ...CRAFT.quality, hard: 0 },
 };
 /** What counted from then until `Rules.Master`. */
-const SECOND: typeof CRAFT = { ...CRAFT, precise: { plain: 0.3, fine: 0.25, master: 0 } };
-export const dialsOf = (rules: Rules): typeof CRAFT => (rules === Rules.Craft ? FIRST : rules < Rules.Master ? SECOND : CRAFT);
+const SECOND: typeof CRAFT = { ...THIRD, precise: { plain: 0.3, fine: 0.25, master: 0 } };
+export const dialsOf = (rules: Rules): typeof CRAFT => (rules === Rules.Craft ? FIRST : rules < Rules.Master ? SECOND : rules < Rules.Jam ? THIRD : CRAFT);
 
 export const averageOf = (a: Attributes): number => {
   let sum = 0;
