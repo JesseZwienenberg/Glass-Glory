@@ -1248,7 +1248,7 @@ export class Director {
         if (!this.dragging && key !== this.room.key) this.room = { key, ...roomFor(this.rig, s, all) };
         return makeRoom(s, this.room);
       };
-      const target = l.drops ?? l.ellipse ?? l.wish ?? null;
+      const target = l.wild ?? l.ellipse ?? l.wish ?? null;
       // Not while I drag it: the floor would run away under my finger. And where I have put it myself I can see it, as a rule.
       const stays = this.dragging || (l.mine && target && inSight(this.rig, turned(this.aimedAt), { x: target.x, z: -target.y }));
       if (!stays) this.aimedAt = target;

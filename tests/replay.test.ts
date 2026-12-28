@@ -49,7 +49,7 @@ const magicians = (seed: number): MatchSetup => {
   return { ...setup, pairs: [pair(setup.pairs[0]), pair(setup.pairs[1])] };
 };
 const ordinary = [1, 2].flatMap((seed) => points(setupFor(seed, 0)));
-const special = [...[1, 2, 3].flatMap((seed) => points(setupFor(seed, 0))), ...[1, 2, 3].flatMap((seed) => points(magicians(seed)))].filter((f) => momentsOf(f).length > 0);
+const special = [...[1, 2, 3, 4, 5].flatMap((seed) => points(setupFor(seed, 0))), ...[1, 2, 3].flatMap((seed) => points(magicians(seed)))].filter((f) => momentsOf(f).length > 0);
 
 describe('what is worth seeing again', () => {
   const stroke = (trick: Trick | null = null, kind: number = Kind.Glass, hitter = 0): Stroke => ({ hitter, trick, contact: { kind } } as unknown as Stroke);

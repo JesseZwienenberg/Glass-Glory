@@ -29,7 +29,7 @@ const context = (seed: number, rating: number): ReturnType<typeof contextOf> => 
 };
 
 /** Points in which somebody close to the net smashes as hard as they can, straight on. `after` gets the ones that fly back over the net, and can play the same smash `again` while one of the others is steered. */
-function smashes(rating: number, after: (r: Rally, smasher: number, film: Film, again: (steered: number) => Rally) => boolean, points = 3000): void {
+function smashes(rating: number, after: (r: Rally, smasher: number, film: Film, again: (steered: number) => Rally) => boolean, points = 5000): void {
   for (let seed = 1; seed < points; seed++) {
     const r = new Rally(context(seed, rating)).start(seed, seed % 4, seed % 2 === 0);
     r.history = [];
@@ -65,7 +65,7 @@ function caughtBy(rating: number, count: number): Rally[] {
   });
   return out;
 }
-const good = caughtBy(0, 90);
+const good = caughtBy(0, 110);
 const leaps = good.filter((r) => r.contacts[Kind.Leap]!.ok && !r.contacts[Kind.Leap]!.barely);
 const barely = good.filter((r) => r.contacts[Kind.Leap]!.ok && r.contacts[Kind.Leap]!.barely);
 const overs = good.filter((r) => r.contacts[Kind.Over]!.ok);

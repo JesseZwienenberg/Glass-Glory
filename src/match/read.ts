@@ -105,7 +105,8 @@ export function theirReach(r: Rally, ch: Choice, out: readonly [Field, Field]): 
       const { hold } = f;
       let a = comfort(r, f, first, bodies[first]!, false, listA);
       let b = comfort(r, f, first + 1, bodies[first + 1]!, false, listB);
-      if (hold > 0) {
+      // And what the wire can do to a ball is in how much they like it already.
+      if (hold > 0 && !f.rattles) {
         // The wire may hold this one, and then it drops right there.
         perfectFlight(r, aim, trial, true);
         a += hold * (comfort(r, trial, first, bodies[first]!, false, listA) - a);
