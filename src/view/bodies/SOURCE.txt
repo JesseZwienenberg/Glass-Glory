@@ -5,7 +5,7 @@ Who was taken, and for which face, is in tools/bodies/people.py. How they walk, 
 the same library.
 
 Changed: heads, arms, legs, hands and shoes of several people sewn to one man and one woman, a shirt with a collar of our own, wider shorts, the
-skirt is our own; hair, beard and scalp in the see-through part of a picture, so that hair can get another colour; clothes without a colour;
+skirt is our own; a picture of where hair, beard and scalp are, so that hair can get another colour; clothes without a colour;
 hands closed around a racket; the same bodies again with a tenth of the triangles for the mirrors, and with fewer than 1,000 for whoever watches.
 
 Make the files again:
@@ -16,8 +16,12 @@ Make the files again:
      `--same-pictures` leaves the pictures as they are, which is a lot faster.
 
 bodies.bin           a man and a woman with everything they can wear, their bones, what makes somebody taller, heavier, older and so on, and all heads
-bodies.webp          the skin of arms and legs, hands, shoes. See-through: how much light gets there
+bodies.webp          the skin of arms and legs, hands, shoes, and how light the clothes are
+edge.webp            how far a place on the clothes is from the hem or the collar: white at the collar, black at a hem
 folds.webp           the folds in the clothes, and the skin from nearby
 crowd.webp           small faces for whoever watches
-faces/<name>.webp    the head of one person. See-through: more than 75% is hair on the head, less is beard. Only the four on court are loaded
+faces/<name>.webp    the head of one person. Only the four on court are loaded
+faces/<name>-hair.webp    how much of it is hair, and of loose hair how much of it is there
 faces/<name>-folds.webp   its wrinkles and pores
+
+None of the pictures is see-through, and none may be: many phones forget the colour of what is see-through (tests/faces.test.ts looks after that).

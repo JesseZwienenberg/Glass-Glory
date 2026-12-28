@@ -100,6 +100,15 @@ def relief(path, box):
     return a
 
 
+def save(picture, color, fourth, good, fourth_good):
+    """
+    The fourth number of every place goes into a picture of its own, never into the see-through part of the first: many phones forget the colour of
+    what is see-through, and everybody there had a black face.
+    """
+    Image.fromarray(picture[..., :3]).save(color, quality=good, method=6)
+    Image.fromarray(picture[..., 3]).convert('RGB').save(fourth, quality=fourth_good, method=6)
+
+
 def bodies(library, band, out):
     """`band` says for every place of ours how far the edge of the clothes is, from bake.py."""
     color = np.full((SIZE[1], SIZE[0], 3), 0.5, np.float32)
@@ -132,7 +141,7 @@ def bodies(library, band, out):
     color[y:y + h, x:x + w] = (0.5 * (1 + (0.1 * np.cos(a) + 0.05 * np.cos(2 * a + 0.6)) * down))[..., None]
     bump[y:y + h, x:x + w, 0] = 0.5 + 0.12 * np.sin(a) * down
     alpha = np.asarray(band, np.float32) * 255
-    Image.fromarray(np.dstack([screen(color), alpha]).round().astype(np.uint8), 'RGBA').save(out / 'bodies.webp', quality=82, alpha_quality=90, method=6, exact=True)
+    save(np.dstack([screen(color), alpha]).round().astype(np.uint8), out / 'bodies.webp', out / 'edge.webp', 82, 92)
     Image.fromarray((np.clip(bump, 0, 1) * 255).round().astype(np.uint8)).save(out / 'folds.webp', quality=80, method=6)
 
 
