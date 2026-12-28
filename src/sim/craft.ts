@@ -48,9 +48,11 @@ export const Rules = {
   Arm: 17,
   /** Whoever has the ball close to their own side glass can boast it off there. There is no 18: that number was kept for a change that came later. */
   Angle: 19,
+  /** Every ball that gets to the wire of the fence comes off it in its own direction, whoever waits for it has to react to that, and hardly any ball drops straight down. */
+  Rattle: 22,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
-export const NOW: Rules = Rules.Angle;
+export const NOW: Rules = Rules.Rattle;
 
 /** The average attribute of a level 8 and of the very best, a level 0. */
 const NOVICE = 41;

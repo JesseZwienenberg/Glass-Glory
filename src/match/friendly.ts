@@ -17,7 +17,7 @@ export const FRIENDLY_LEVELS: readonly { level: number; line: string }[] = [
   { level: 5, line: 'Close to the net a kick smash can leave over the side.' },
   { level: 4, line: 'Spin starts to work: kicks over the side, a rulo that drops.' },
   { level: 3, line: 'Smashes near 100 km/h, and few misses off the glass.' },
-  { level: 2, line: 'Rulos that drop from the fence, and defenders who get there.' },
+  { level: 2, line: 'Rulos that jump off the fence, and defenders who get there.' },
   { level: 1, line: 'The top of the ladder. Small circles for everybody.' },
   { level: 0, line: 'As good as it gets: smashes up to 140 km/h, tiny circles.' },
 ];

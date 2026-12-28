@@ -83,6 +83,21 @@ export const LEGS = {
   glass: 0.55,
   side: 0.4,
 };
+/**
+ * A ball that comes off the wire goes its own way, and nobody knows which way until it does. What it is off by then an arm corrects without
+ * thinking, up to `blink` metres. For more they first have to see it, and for what is further than the racket reaches from where they
+ * wait (`arm`) they have to move.
+ */
+export const STRAY = { blink: 0.2, arm: 0.55, from: 2, to: 9, most: 0.4 };
+/** Seconds to spare for a ball that came off the wire this long ago. Whoever is steered is where they are, and only has to see it. */
+function strayedBy(f: Flight, since: number, legs: Legs, steered: boolean): number {
+  const off = since * f.stray;
+  if (off < STRAY.blink) return Infinity;
+  return since - legs.reaction - (steered ? 0 : Math.max(0, off - STRAY.arm) / legs.topSpeed);
+}
+/** The chance, as somebody guesses it before the ball gets there, that one that goes into the wire this hard comes off it in a way that they can't do anything with. */
+export const strayOf = (into: number): number => STRAY.most * share((into - STRAY.from) / (STRAY.to - STRAY.from));
+
 const between = (v: number, { from, to }: { from: number; to: number }): number => share((v - from) / (to - from));
 
 /**
@@ -143,6 +158,10 @@ export class Contact {
   /** Outside the court: when they set off for it, in seconds after the hit, and where across the court they expected it off the glass until then. */
   off = 0;
   alongX = 0;
+  /** When they see that the wire sent it another way, in seconds after the hit, and how far from where they expected it by now it is, along the two sides of the court. */
+  turnT = 0;
+  turnX = 0;
+  turnY = 0;
   /** Whether the net counts from behind, see `Physics.netCounts`. */
   netCounts = false;
   /** Whether a por tres also comes down well past the net, see `Physics.strewn`. */
@@ -193,6 +212,9 @@ export class Contact {
     this.gamble = o.gamble;
     this.off = o.off;
     this.alongX = o.alongX;
+    this.turnT = o.turnT;
+    this.turnX = o.turnX;
+    this.turnY = o.turnY;
     this.netCounts = o.netCounts;
     this.strewn = o.strewn;
     this.tidy = o.tidy;
@@ -351,8 +373,8 @@ export function findContacts(
     if (trail && f.t[i]! < body.since + SWING) continue;
     let slack = f.t[i]! - (trail ? reachedAt(trail, body, legs, x, y) : timeToReach(beyond ? runner : body, legs, x, y, legs.stretch)) - hold;
     // Everybody waits for a ball that comes off the wire. When it drops instead, nobody knows until it does.
-    const since = f.held ? f.t[i]! - f.wireT : -1;
-    const seen = since >= 0 ? since - legs.reaction : Infinity;
+    const since = f.held || f.stray > 0 ? f.t[i]! - f.wireT : -1;
+    const seen = since < 0 ? Infinity : f.rattles ? strayedBy(f, since, legs, trail !== null) : since - legs.reaction;
     if (slack > seen) slack = seen;
     if (depth > behind && depth < HALF_LENGTH - BEHIND.glass && Math.abs(x) < HALF_WIDTH - BEHIND.glass && stage > 0 && z < BEHIND.high) {
       const deeper = depth - body.y * back;
@@ -408,7 +430,7 @@ export function findContacts(
     c.ok = score > 0;
     if (!c.ok) continue;
     const i = bestIndex[k]!;
-    c.gamble = f.doubted && f.t[i]! > f.wireT ? f.hold : 0;
+    c.gamble = !f.doubted || f.t[i]! <= f.wireT ? 0 : f.rattles ? f.hold + (1 - f.hold) * strayOf(f.into) : f.hold;
     // Whoever can take it before the fence goes for it, rather than wait and see whether it comes back.
     const sure = score * (1 - c.gamble);
     if (sure > best) best = sure;
@@ -417,6 +439,10 @@ export function findContacts(
     c.past = f.y[i]! * back < 0;
     c.off = k === Kind.Outside ? off : 0;
     c.alongX = f.lured ? f.wallX : body.x;
+    const strayed = f.rattles && f.stray > 0 && f.t[i]! > f.wireT ? f.t[i]! - f.wireT : 0;
+    c.turnT = strayed * f.stray < STRAY.blink ? 0 : f.wireT + legs.reaction;
+    c.turnX = strayed * f.strayX;
+    c.turnY = strayed * f.strayY;
     c.netCounts = f.netCounts;
     c.strewn = f.strewn;
     c.tidy = f.tidy;
