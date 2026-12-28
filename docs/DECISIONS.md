@@ -440,5 +440,5 @@ One line each: what was chosen, and why.
 - **About as good as a boast, less certain and harder to read**: better, and everybody with flair would always do it; clearly worse, and it would be a trap on my own list.
 - **Computer players do it at most one time in two, by a throw of the dice and not because it is the best idea**: that is what showing off is, and the same ball always gets the same answer.
 - **My own player gets it on the list every time, and never as the shot that is ready**: only with flair (a Magician, or touch far above the rest). When it is there it is my choice, not the dice's.
-- **The button says why it is there** ("It has passed you, and you have flair"): Jesse finds it confusing when shots come and go on the list.
+- **The button says why it is there** ("With flair, for a ball past you"): Jesse finds it confusing when shots come and go on the list.
 - **The racket stays low after it**: it went through the hips in every one of the fifty that were measured, and a replay shows that.
