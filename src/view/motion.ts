@@ -172,6 +172,8 @@ export interface Swing {
   stands?: P2;
   /** Which way along the scene's x axis the ball goes: a player who plays without looking looks the other way. */
   goes?: number;
+  /** How far they turn from the net to hit it, when that is not straight ahead: into the glass beside them. */
+  yaw?: number;
   /** The take that goes with it, for people who play well, and how many seconds the ball is on its way. */
   take?: number | undefined;
   since?: number;
@@ -236,9 +238,19 @@ export function meets(kind: SwingKind, y: number, skill: number, take?: number):
 /** Where a body stands so that this swing meets the ball. */
 export function stanceFor(seat: number, left: boolean, s: Swing, skill: number): P2 {
   const o = meets(s.kind, s.at.y, skill, s.take);
+  const x = o.x * (left ? -1 : 1);
+  if (s.yaw) {
+    const [sin, cos] = [Math.sin(baseYaw(seat) + s.yaw), Math.cos(baseYaw(seat) + s.yaw)];
+    return { x: s.at.x - x * cos - o.z * sin, z: s.at.z + x * sin - o.z * cos };
+  }
   const dir = looks(seat) * (AWAY.has(s.kind) ? -1 : 1);
-  return { x: s.at.x - dir * o.x * (left ? -1 : 1), z: s.at.z - dir * o.z };
+  return { x: s.at.x - dir * x, z: s.at.z - dir * o.z };
 }
+
+/** How far somebody turns to the glass beside them for a ball they play off it. */
+const INTO_GLASS = 0.6;
+/** Which way that is, for a ball at this place along the scene's x axis. */
+export const yawFor = (shot: Shot, seat: number, x: number): number => (shot === 'sidewall' ? INTO_GLASS * Math.sign(x) * looks(seat) : 0);
 
 /** Everything the body needs to know about this moment. */
 export interface Cue {
@@ -392,7 +404,7 @@ export class Puppet {
     /** Around over the shoulder of the side where the ball is going to be. */
     const over = swing?.kind === 'bhboast' ? racket : -racket;
     if (away) this.want = over * Math.PI;
-    else if (swing) this.want = 0;
+    else if (swing) this.want = swing.yaw ?? 0;
     else if (five) this.want = v > 0.7 && c.t < five.at - 0.4 ? wrap(Math.atan2(c.vx, c.vz) - base) : five.turn;
     else if (c.strolls) this.want = v > 0.3 ? wrap(Math.atan2(c.vx, c.vz) - base) : this.want;
     else if (c.front !== undefined) this.want = c.front;

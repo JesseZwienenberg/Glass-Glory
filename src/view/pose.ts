@@ -294,7 +294,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean): Reaching['to'] {
   /** How much of a professional is in this swing. */
   let trained = 0;
   /** Where the feet are in the take that goes with it. */
-  let dance: (Moment & { going: Going }) | null = null;
+  let dance: (Moment & { going: Going; faces: number }) | null = null;
   let near = 0;
   let heading = '';
   /** The stroke of a moment ago is still in this one. */
@@ -420,7 +420,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean): Reaching['to'] {
       hipTwist = key.twist + hipTwist * (1 - skill);
       chestTwist = key.twist + chestTwist * (1 - skill);
       busier = mix(calm, much, skill);
-      if (skill > DANCES && much > 0.5) dance = { ...momentOf(take, u), going: goingOf(take, u) };
+      if (skill > DANCES && much > 0.5) dance = { ...momentOf(take, u), going: goingOf(take, u), faces: baseYaw(p.seat) + (s.yaw ?? 0) };
     }
     if (over < 1) {
       key = mixKey(before.key, key, over);
@@ -809,7 +809,8 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean): Reaching['to'] {
   };
   // In a take the feet go where they went then, seen by somebody who faces the net.
   const size = D.hipY / LEG;
-  const [sinB, cosB] = [Math.sin(baseYaw(p.seat)), Math.cos(baseYaw(p.seat))];
+  const faces = dance?.faces ?? 0;
+  const [sinB, cosB] = [Math.sin(faces), Math.cos(faces)];
   const onCourt = ({ x, z }: P2): P2 => ({ x: (x * hand * cosB + z * sinB) * size, z: (-x * hand * sinB + z * cosB) * size });
   let steps: [Dancing, Dancing] | null = null;
   const drift = { x: 0, z: 0 };
@@ -819,7 +820,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean): Reaching['to'] {
     [drift.x, drift.z] = [a.vx - body.x, a.vz - body.z];
     steps = dance.feet.map(({ yaw: to, up, lift, k, ...at }, i) => {
       const [on, down] = [onCourt(at), onCourt(lands[i]!)];
-      return { x: a.x + on.x, z: a.z + on.z, yaw: baseYaw(p.seat) + to * hand, up: up * size, lift, k, land: { x: a.x + down.x, z: a.z + down.z }, left: lands[i]!.left };
+      return { x: a.x + on.x, z: a.z + on.z, yaw: faces + to * hand, up: up * size, lift, k, land: { x: a.x + down.x, z: a.z + down.z }, left: lands[i]!.left };
     }) as [Dancing, Dancing];
   }
   const feet = moveFeet(p, { dance: steps, drift, x: a.x, z: a.z, vx: a.vx, vz: a.vz, left: { x: ex, z: ez }, places: [place(1), place(-1)], s: D.s, air, busy: near > 0.3 || a.keen, eager: a.relaxed || carry > 0 || after > 0 ? 0 : a.skill, gait, ahead: p.course, hips: [middleOf('hipL', 'ankleL'), middleOf('hipR', 'ankleR')], low: smooth((low / deepest - 0.35) / 0.5) });

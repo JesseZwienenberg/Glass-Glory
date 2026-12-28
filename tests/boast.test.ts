@@ -15,6 +15,7 @@ import { makePlayer, mindOf } from '../src/sim/players.ts';
 import { decide } from '../src/sim/policy.ts';
 import { Rally, newChoice, type Choice } from '../src/sim/rally.ts';
 import { Rng } from '../src/sim/rng.ts';
+import { besideGlass } from '../src/sim/shots.ts';
 import { Troupe } from '../src/view/troupe.ts';
 import type { Step } from '../src/view/between.ts';
 import { setupFor } from './helpers.ts';
@@ -121,7 +122,8 @@ describe('on my screen', () => {
     for (const r of good) {
       const ways = waysOf(r);
       const way = ways.find((w) => w.kind === Kind.Behind)!;
-      expect(way.shots).toEqual(['boast']);
+      // And off the glass beside them, when it is close to that.
+      expect(way.shots).toEqual(besideGlass(way.contact) ? ['boast', 'sidewall'] : ['boast']);
       const chance = chancesOf(r).find((c) => c.ways.some((w) => w.kind === Kind.Behind))!;
       expect(way.contact.t).toBeGreaterThanOrEqual(chance.from);
       if (!only(r)) {
