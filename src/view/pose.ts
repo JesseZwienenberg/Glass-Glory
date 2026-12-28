@@ -19,7 +19,7 @@ const Q = (): THREE.Quaternion => new THREE.Quaternion();
 const clamp = THREE.MathUtils.clamp;
 
 /** The half of the court that somebody is on, or 0 beside it and in a portrait, which is taken in the middle of nowhere. */
-const halfOf = ({ x, z }: P2): -1 | 0 | 1 => (Math.abs(x) > HALF_WIDTH || Math.abs(z) < 0.2 ? 0 : z < 0 ? -1 : 1);
+const halfOf = ({ x, z, out = Math.abs(x) > HALF_WIDTH }: P2 & { out?: boolean }): -1 | 0 | 1 => (out || Math.abs(z) < 0.2 ? 0 : z < 0 ? -1 : 1);
 
 /** Two-bone reach: returns the middle joint; pulls `end` in when it is too far. */
 export function reach(root: THREE.Vector3, end: THREE.Vector3, l1: number, l2: number, pole: THREE.Vector3, mid: THREE.Vector3): void {
@@ -831,7 +831,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean): Reaching['to'] {
       return { x: a.x + on.x, z: a.z + on.z, yaw: faces + to * hand, up: up * size, lift, k, land: { x: a.x + down.x, z: a.z + down.z }, left: lands[i]!.left };
     }) as [Dancing, Dancing];
   }
-  const feet = moveFeet(p, { dance: steps, drift, x: a.x, z: a.z, vx: a.vx, vz: a.vz, left: { x: ex, z: ez }, places: [place(1), place(-1)], s: D.s, air, busy: near > 0.3 || a.keen, eager: a.relaxed || carry > 0 || after > 0 ? 0 : a.skill, gait, ahead: p.course, hips: [middleOf('hipL', 'ankleL'), middleOf('hipR', 'ankleR')], half: halfOf(a), low: smooth((low / deepest - 0.35) / 0.5) });
+  const feet = moveFeet(p, { dance: steps, drift, x: a.x, z: a.z, vx: a.vx, vz: a.vz, left: { x: ex, z: ez }, places: [place(1), place(-1)], s: D.s, air, busy: near > 0.3 || a.keen, eager: a.relaxed || carry > 0 || after > 0 ? 0 : a.skill, gait, ahead: p.course, hips: [middleOf('hipL', 'ankleL'), middleOf('hipR', 'ankleR')], half: halfOf(a), out: a.out ?? false, low: smooth((low / deepest - 0.35) / 0.5) });
   const facing = Math.atan2(rot.pelvis.elements[8]!, rot.pelvis.elements[10]!);
   feet.forEach((foot, i) => {
     const side = i ? -1 : 1;

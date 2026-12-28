@@ -9,7 +9,7 @@ import { B, buildFigure, type Figure, type Look } from './figure.ts';
 import type { Entry } from './hall.ts';
 import { walkAfter, type Step, type Walk } from './between.ts';
 import { fiveOf, meet, walked } from './five.ts';
-import { backIn, clear, through } from './gate.ts';
+import { backIn, clear, giveRoom, through, towards, type Room } from './gate.ts';
 import { Puppet, stanceFor, swingOf, yawFor, type Cue, type Swing } from './motion.ts';
 import { LEG, poseFigure } from './pose.ts';
 import { techniqueOf } from './strokes.ts';
@@ -27,6 +27,12 @@ interface Actor {
   shift: Step;
   /** The step they take towards a ball that comes by. */
   lunge: Step;
+  /** Where they would be if nothing was in the way. */
+  wish: P2;
+  /** How much room their arms and legs need beside the fence, the glass and the net. */
+  room: Room;
+  /** The body is outside the fence. The engine may have somebody on the other side a moment earlier. */
+  out: boolean;
 }
 
 /** How much of a professional there is in the strokes of somebody. */
@@ -48,6 +54,13 @@ const LANDS = 0.44;
 /** Film time by which everybody has to stand where a point starts: the server bounces the ball by then. */
 const IN_PLACE = { server: 0.35, others: 1.15 } as const;
 const onWay: Step = { x: 0, z: 0, vx: 0, vz: 0 };
+
+/** The places of the parts of a body that stick out. */
+const LIMBS = [B.head, B.foreAL, B.foreAR, B.handL, B.handR, B.shinL, B.shinR, B.footL, B.footR, B.toeL, B.toeR] as const;
+const limbs = (f: Figure): [number, number, number][] => LIMBS.map((k) => {
+  const e = f.bones[k]!.matrixWorld.elements;
+  return [e[12]!, e[13]!, e[14]!];
+});
 
 const STILL: Step = { x: 0, z: 0, vx: 0, vz: 0 };
 
@@ -91,7 +104,7 @@ export class Troupe {
         puppet: new Puppet(seat, left[seat] ?? false),
         cue: { t: 0, x: 0, z: 0, vx: 0, vz: 0, swings: [], splits: [], mood: 0, endAt: Infinity, ball: { x: 0, y: 1, z: 0 }, keen: false, them: { x: 0, z: 0 }, relaxed: false, skill: 0 },
         entry: enter(figure),
-        was: { x: 0, z: 0 }, shift: { ...STILL }, lunge: { ...STILL },
+        was: { x: 0, z: 0 }, shift: { ...STILL }, lunge: { ...STILL }, wish: { x: 0, z: 0 }, room: { side: 0, net: 0, back: 0 }, out: false,
       });
     });
     this.film = null;
@@ -137,9 +150,15 @@ export class Troupe {
     return Math.max(...walk.takes.map((s, seat) => s - (seat === server ? 0 : IN_PLACE.others)));
   }
 
-  /** From 1 to 0: the server is on the way, with the ball in a pocket, until just before it is bounced. */
+  /** From 1 to 0: the server is on the way, with the ball in a pocket, until just before it is bounced. For a second serve another ball comes out of it, and nobody looks at the first one any more. */
   pocketed(film: Film, t: number): number {
-    return this.coming?.film === film ? 1 - smooth((t + 0.15) / 0.15) : 0;
+    if (this.coming?.film === film && t < 0) return 1 - smooth((t + 0.15) / 0.15);
+    const i = strokeAt(film, t);
+    const next = film.strokes[i + 1];
+    const last = film.strokes[i];
+    if (!last || (next ? next.shot !== 'serve' : film.pending?.contact.kind !== Kind.Serve)) return 0;
+    const from = next ? next.at - HOLDS : last.at + REGROUP - 1;
+    return 1 - smooth((Math.abs(t - from) - 0.03) / 0.2);
   }
 
   /** Where the ball really is, when it was `at` in the film: before a serve it lies in the free hand, until it is dropped. */
@@ -221,7 +240,7 @@ export class Troupe {
           p.x = mix(p.x, mine.x, k);
           p.z = mix(p.z, mine.z, k);
         }
-        if (Math.abs(p.x) < HALF_WIDTH) out = false;
+        out &&= isOutside(p.x);
       }
       let { x, z } = clear(p, out, -looks(seat));
       // Between two points they walk, and nothing else counts.
@@ -232,22 +251,33 @@ export class Troupe {
         const k = smooth(walk === after ? (t - after.begins(seat)) / 0.35 : (until - t) / 0.4);
         x = mix(x, onWay.x, k);
         z = mix(z, onWay.z, k);
+        // Whoever brushes along the fence on a walk is still on the same side of it.
+        out = Math.abs(x) > HALF_WIDTH + (a.out ? -BRUSHES : BRUSHES);
       }
       c.strolls = walk !== null && walk.turned(seat, t);
       c.carry = walk === null ? 0 : walk === after ? smooth((t - after.begins(seat)) / 0.6) : 1 - smooth((t - walk.ends(seat) + 0.7) / 0.7);
       if (cut) {
+        a.out = isOutside(x);
+        Object.assign(a.wish, { x, z });
+        Object.assign(a.room, { side: 0, net: 0, back: 0 });
+        ({ x, z } = clear({ x, z }, a.out, -looks(seat)));
         c.vx = walk ? onWay.vx : 0;
         c.vz = walk ? onWay.vz : 0;
         a.puppet.reset();
       } else if (dt > 1e-5) {
-        const far = Math.hypot(x - c.x, z - c.z) / (AT_MOST * dt);
-        if (far > 1) [x, z] = [c.x + (x - c.x) / far, c.z + (z - c.z) / far];
+        // As fast as their place moves, and a little faster while they are behind.
+        const most = Math.min(AT_MOST, Math.hypot(x - a.wish.x, z - a.wish.z) / dt + CATCHES * Math.hypot(x - c.x, z - c.z));
+        Object.assign(a.wish, { x, z });
+        const was = a.out;
+        ({ x, z, out: a.out } = towards(c, was, { x, z }, out, -looks(seat), most * dt, a.room));
+        if (a.out !== was) a.room.side = 0;
         const k = 1 - Math.exp(-28 * dt);
         c.vx += ((x - c.x) / dt - c.vx) * k;
         c.vz += ((z - c.z) / dt - c.vz) * k;
-      }
+      } else ({ x, z } = c);
       c.x = x;
       c.z = z;
+      c.out = a.out;
       c.t = t;
       c.swings = swings;
       c.skill = skillIn(film, seat);
@@ -267,6 +297,7 @@ export class Troupe {
       const speed = Math.hypot(c.vx, c.vz);
       if (!cut && speed > 1.8 && Math.floor(a.puppet.phase * 2) !== foot) land?.(x, -z, speed, dt < real * 0.7);
       poseFigure(a.figure, a.puppet, c);
+      if (!cut && dt > 1e-5) giveRoom(a.room, limbs(a.figure), a.out, -looks(seat), dt);
     });
   }
 
@@ -514,6 +545,10 @@ export function standsAt(film: Film, seat: number, t: number): P2 {
 }
 /** Nobody moves faster than this in the picture, in m/s: where two rules about the fence meet, a body catches up instead of jumping. */
 const AT_MOST = 10.5;
+/** And for every metre that they are behind, this many metres per second faster than their place. */
+const CATCHES = 9;
+/** Metres past the line of the fence from which a walk leads to the other side of it. */
+const BRUSHES = 0.3;
 /** Seconds before a hit in which a body starts to go the way of the take, and does so; and seconds after it in which that ends. */
 const INTO = { from: 1.35, to: 0.75 } as const;
 const OUT = { from: 0.4, to: 0.95 } as const;

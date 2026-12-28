@@ -32,6 +32,8 @@ export function world<T extends THREE.Material>(m: T, o: { still?: boolean } = {
 /** A strip that faces the camera and follows a list of points: ball trail and planned path. */
 export class Ribbon {
   readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
+  /** The first part of the strip, when `cut` took it apart: it can be drawn before something that the rest is in front of, or the other way around. */
+  readonly start: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
   private readonly pos: THREE.BufferAttribute;
   private readonly info: THREE.BufferAttribute;
   private readonly n: number;
@@ -73,6 +75,18 @@ export class Ribbon {
     });
     this.mesh = new THREE.Mesh(g, m);
     this.mesh.frustumCulled = false;
+    const first = new THREE.BufferGeometry();
+    first.setAttribute('position', this.pos).setAttribute('info', this.info).setIndex(g.index);
+    this.start = new THREE.Mesh(first, m);
+    this.start.frustumCulled = false;
+    this.start.visible = false;
+  }
+
+  /** Takes the strip apart at the point with this number. At 0 it is whole. */
+  cut(at: number): void {
+    this.mesh.geometry.setDrawRange(at * 6, Infinity);
+    this.start.geometry.setDrawRange(0, at * 6);
+    this.start.visible = this.mesh.visible && at > 0;
   }
 
   /** Lies over what is behind it, instead of adding light to it: on a light floor that would hardly show. */

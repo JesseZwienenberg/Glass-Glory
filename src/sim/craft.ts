@@ -60,9 +60,11 @@ export const Rules = {
   Guard: 24,
   /** And whoever runs there stops in front of the net, also when the ball is hit before they are there. */
   Brake: 25,
+  /** A ball that comes from outside the court around the net doesn't go through the post of it, and whoever plays one aims wide of that post. */
+  Post: 26,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
-export const NOW: Rules = Rules.Brake;
+export const NOW: Rules = Rules.Post;
 
 /** The average attribute of a level 8 and of the very best, a level 0. */
 const NOVICE = 41;
