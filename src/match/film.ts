@@ -175,7 +175,7 @@ export function shoot(film: Film, r: Rally, ch: Choice, freeze: number | null = 
     before: rec.bodies,
     after: r.bodies.map(copyBody),
     thaw,
-    turns: [],
+    turns: waits(r),
     trick: null,
   };
   // Between the legs is a shot of its own, and not only what it looks like.
@@ -186,6 +186,12 @@ export function shoot(film: Film, r: Rally, ch: Choice, freeze: number | null = 
   if (r.over) finish(film, r, stroke);
   return stroke;
 }
+
+/** Who goes to wait at the net, and who covers the rest, once an opponent runs out of the court for the last ball: see `Rally.later`. */
+export const waits = (r: Rally): Turn[] => r.later.flatMap((b, seat) => (b ? [{ seat, body: copyBody(b) }] : []));
+
+/** What a player would have done after `at` no longer counts. */
+const forget = (s: Stroke, seat: number, at: number): Turn[] => (s.turns = s.turns.filter((q) => q.seat !== seat || q.body.since <= at));
 
 /** Once in a point, somebody with flair may feel like it. A mistake with a trick is only funny on the other side. */
 function showOff(film: Film, r: Rally, s: Stroke): Trick | null {
@@ -202,7 +208,7 @@ export function shootAgain(film: Film, r: Rally, ch: Choice): void {
   r.play(ch);
   s.before = r.history!.at(-1)!.bodies;
   s.after = r.bodies.map(copyBody);
-  s.turns = [];
+  s.turns = waits(r);
   film.over = null;
   if (r.over) finish(film, r, s);
 }
@@ -227,7 +233,7 @@ function thawAt(film: Film, who: number, freeze: number): Thaw {
 /** Sends a player somewhere else, `at` seconds after the last hit: see `Rally.turn`. */
 export function turn(film: Film | null, r: Rally, seat: number, at: number, x: number, y: number): void {
   r.turn(seat, at, x, y);
-  film?.strokes.at(-1)!.turns.push({ seat, body: copyBody(r.bodies[seat]!) });
+  if (film) forget(film.strokes.at(-1)!, seat, at).push({ seat, body: copyBody(r.bodies[seat]!) });
 }
 
 /** Somebody steers a player: see `Rally.steer`. */
@@ -236,7 +242,7 @@ export function steer(film: Film | null, r: Rally, seat: number, at: number, x: 
   r.steer(seat, at, x, y, pace);
   if (!film) return;
   const s = film.strokes.at(-1)!;
-  s.turns.push({ seat, body: copyBody(r.bodies[seat]!) });
+  forget(s, seat, at).push({ seat, body: copyBody(r.bodies[seat]!) });
   if (r.hitter !== had) s.turns.push({ seat: r.hitter, body: copyBody(r.bodies[r.hitter]!) });
   if (r.over) {
     // Their partner still goes for it, from where they are by now.
@@ -263,9 +269,8 @@ export function wander(film: Film, seat: number, now: number, x: number, y: numb
   const s = film.strokes.at(-1)!;
   const at = now - s.at;
   const { vx, vy, ...on } = place(film, seat, now, { x: 0, y: 0, vx: 0, vy: 0 });
-  s.turns = s.turns.filter((q) => q.seat !== seat || q.body.since <= at);
   const b: Body = { ...on, vx, vy, delay: 0, tx: x, ty: y, since: at, steered: true, pace };
-  s.turns.push({ seat, body: b });
+  forget(s, seat, at).push({ seat, body: b });
   if (!film.over) return;
   if (now < film.over.at) runOut(film, s, seat, b);
   film.over = { ...film.over };

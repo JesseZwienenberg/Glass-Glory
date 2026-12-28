@@ -242,7 +242,7 @@ describe('who goes after it', () => {
         const [, x, y, z] = ballOn(s.path, Math.min(t, s.path.dead));
         for (const seat of s.hitter < 2 ? [2, 3] : [0, 1]) {
           const b = place(film, seat, s.at + t, spot());
-          expect(b.out ?? false).toBe(s.after[seat]!.out ?? false);
+          if (!s.after[seat]!.out) expect(b.out ?? false).toBe(false);
           if (z < 1.8) expect(Math.hypot(b.x - x, b.y - y)).toBeGreaterThan(1.4);
         }
       }
@@ -270,13 +270,15 @@ describe('who goes after it', () => {
     }
   });
 
-  test('most of those that are fetched come back in, and more of them over the fence than through the gate', () => {
+  test('most of those that are fetched come back in, and the lob over the fence is the usual way', () => {
     const shots = now.filter((x) => x.fetched).map(({ film, at }) => ({ next: film.strokes[at + 1]!, last: at + 1 === film.strokes.length - 1, film }));
     const lost = shots.filter((x) => x.last && teamOf(x.next.hitter) !== x.film.over!.winner);
     expect(lost.length).toBeLessThan(0.3 * shots.length);
-    const gate = shots.filter((x) => x.next.shot !== 'lob').length;
-    expect(gate).toBeLessThan(shots.length / 2);
-    expect(gate).toBeGreaterThan(shots.length / 8);
+    const lobs = shots.filter((x) => x.next.shot === 'lob').length;
+    const net = shots.filter((x) => x.next.shot === 'drop').length;
+    const gate = shots.length - lobs - net;
+    expect(lobs).toBeGreaterThan(1.3 * Math.max(net, gate));
+    expect(net + gate).toBeGreaterThan(shots.length / 8);
   });
 
   test('whoever is steered sets off when they like, and gets to more of them', () => {

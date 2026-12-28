@@ -96,6 +96,8 @@ export interface Physics {
   chased: boolean;
   /** The wire of the fence sends every ball its own way, see `WIRE`. False for points from before that: then it was a slow mirror, or it held the ball. */
   rattles: boolean;
+  /** Somebody waits at the net for a ball from outside, and may take it from right in front of it: see `Rally.later`. False for points from before that. */
+  guards: boolean;
   windX: number;
   windY: number;
 }
@@ -129,6 +131,7 @@ export function physicsOf(c: Conditions): Physics {
     steep: true,
     chased: true,
     rattles: true,
+    guards: true,
     windX: c.indoor ? 0 : c.windX,
     windY: c.indoor ? 0 : c.windY,
   };
@@ -281,6 +284,8 @@ export class Flight {
   strayX = 0;
   strayY = 0;
   into = 0;
+  /** It was hit from outside the court, in a point with `Physics.guards`. */
+  guarded = false;
 }
 
 /** What the glass gives a ball that climbs it, in m/s, when it would give any other ball `plain`. */
@@ -545,8 +550,9 @@ function touch(out: Flight, ph: Physics, hit: number, dir: number, t: number, rn
     const over = z - BALL_RADIUS - netHeight(x);
     if (over < -0.035) {
       mark(out, Ev.NetCord, t, x, 0, z);
-      if (ph.netCounts && stage === 0 && B[1]! * dir < 0) {
+      if (ph.netCounts && (stage === 0 || out.guarded) && B[1]! * dir < 0) {
         // From behind, on the side of the opponents: the net takes the pace off it and it drops down there. That is a good ball.
+        // When it has bounced before that, there is still a moment until it is down again.
         for (let i = 0; i < 6; i++) B[i] = B[i]! * (i === 1 ? -CLOTH : 2 * CLOTH);
         P[1] = dir * 1e-6;
         return -1;
@@ -705,6 +711,7 @@ export function simulate(out: Flight, ph: Physics, team: number, l: Launch, rng:
   out.strayX = 0;
   out.strayY = 0;
   out.into = 0;
+  out.guarded = ph.guards && flags.outside;
   B[3] = wx;
   B[4] = wy;
   B[5] = wz;

@@ -1,10 +1,10 @@
 /** What I can do with the ball in front of me, and what the screen starts with. */
-import { Kind, LEAP, OVERHEAD_FROM, steepOf, type Contact, type ContactKind } from '../sim/contact.ts';
+import { Kind, atFoot, LEAP, OVERHEAD_FROM, steepOf, type Contact, type ContactKind } from '../sim/contact.ts';
 import { HALF_WIDTH, SERVICE_LINE, facing, teamOf } from '../sim/court.ts';
 import { lineAfter, lineDepth, spotX } from '../sim/formation.ts';
 import { outerX, outerY } from '../sim/movement.ts';
 import type { Choice, Rally } from '../sim/rally.ts';
-import { OVER_SIDE, POWER_OF, SERVE_TARGETS, SHOT_SPECS, SPINS, caught, caughtAim, clampSpin, dropsFrom, flightTime, gateAim, hookAim, intoNet, legalShots, meant, netAim, netOpen, overSide, riskAt, sideAim, strokeOf } from '../sim/shots.ts';
+import { LIFT_DEEP, OVER_SIDE, POWER_OF, SERVE_TARGETS, SHOT_SPECS, SPINS, caught, caughtAim, clampSpin, dropsFrom, flightTime, gateAim, hookAim, intoNet, legalShots, meant, netAim, netOpen, overSide, riskAt, sideAim, strokeOf } from '../sim/shots.ts';
 import type { Shot } from '../sim/types.ts';
 
 export interface Blocked {
@@ -67,10 +67,10 @@ function blockedFor(c: Contact, isReturn: boolean, legal: readonly Shot[]): Bloc
 /**
  * What the list on screen has for a ball that I take like this. From past the net hardly any ball through the gate wins the point,
  * and the one into their net nearly always does, so the first is not on it. A drop shot is not on it either: it is the soft end of a
- * drive, as it is of a volley.
+ * drive, as it is of a volley. Except right in front of my own net, where nothing else gets the ball over it.
  */
 export const listed = (c: Contact, isReturn: boolean): Shot[] =>
-  legalShots(c, isReturn).map((s) => s.name).filter((s) => !(isGate(c.kind, s) && netOpen(c)) && (s !== 'drop' || !c.tidy || c.kind === Kind.Outside));
+  legalShots(c, isReturn).map((s) => s.name).filter((s) => !(isGate(c.kind, s) && netOpen(c)) && (s !== 'drop' || !c.tidy || c.kind === Kind.Outside || atFoot(c)));
 
 /** The ones that can be ready when time stops. From outside the court that is the lob: the others have to go through the gate, and that is a risk to take myself. */
 export const ready = (c: Contact, isReturn: boolean): Shot[] => (c.kind === Kind.Outside ? ['lob'] : listed(c, isReturn));
@@ -161,11 +161,21 @@ export function shotsAt(ways: readonly Way[]): { shots: Shot[]; blocked: Blocked
   return { shots, blocked };
 }
 
+/** With this shot I get the ball from right in front of my own net. */
+export const fromFoot = (ways: readonly Way[], shot: Shot): boolean => ways.some((w) => w.shots.includes(shot) && atFoot(w.contact));
+
+/** The ball has gone so far past the gate that a lob is the only way back in. */
+export const onlyLob = (ways: readonly Way[], contact: ContactKind): boolean => contact === Kind.Outside && shotsAt(ways).shots.length === 1;
+
 /** From outside the court a straight ball has to come in through the gate, so it cannot go everywhere. */
 export const isGate = (contact: ContactKind, shot: Shot): boolean => contact === Kind.Outside && shot === 'ground';
 
 /** Into the net from outside the court. */
 const isGateNet = (c: Contact, shot: Shot): boolean => c.kind === Kind.Outside && intoNet(c, shot);
+
+/** Up and just over the net, from right in front of it. Any further than `LIFT_MOST` metres behind it is a lob. */
+export const isLift = (c: Contact, shot: Shot): boolean => shot === 'drop' && atFoot(c);
+export const LIFT_MOST = 3;
 
 /** Deep through the middle: never silly, seldom the best. */
 export function plainTarget(r: Rally, contact: ContactKind, shot: Shot): [number, number] {
@@ -177,8 +187,9 @@ export function plainTarget(r: Rally, contact: ContactKind, shot: Shot): [number
   }
   // Short and down the side that I am on: to the middle it comes to them at the net, at ease.
   if (isGate(contact, shot)) return gateAim(r.contacts[contact]!, 3.4 * Math.sign(r.contacts[contact]!.x), 4 * dir);
-  if (isGateNet(r.contacts[contact]!, shot)) return netAim(r.contacts[contact]!, 2 * Math.sign(r.contacts[contact]!.x));
+  if (isGateNet(r.contacts[contact]!, shot)) return netAim(r.contacts[contact]!, 3 * Math.sign(r.contacts[contact]!.x));
   if (caught(r.contacts[contact]!)) return caughtAim(r.contacts[contact]!, shot);
+  if (isLift(r.contacts[contact]!, shot)) return [0, LIFT_DEEP * dir];
   if (shot === 'sidewall') return sideAim(r.contacts[contact]!, -2.8 * Math.sign(r.contacts[contact]!.x), 6);
   // A kick smash goes to where it leaves over the side, on the far side of the court.
   if (shot === 'kick') {
@@ -276,6 +287,7 @@ export function clampTarget(r: Rally, shot: Shot, x: number, y: number, contact?
     const across = Math.max(0.15, Math.min(4.7, x * side));
     return [across * side, dir * Math.max(3, Math.min(SERVICE_LINE - 0.1, y * dir))];
   }
+  if (contact !== undefined && isLift(r.contacts[contact]!, shot)) return [Math.max(-4.7, Math.min(4.7, x)), dir * Math.max(0.4, Math.min(LIFT_MOST, y * dir))];
   const lob = SHOT_SPECS[shot].apex > 0;
   return [Math.max(-4.7, Math.min(4.7, x)), dir * Math.max(lob ? 4 : 1.2, Math.min(9.6, y * dir))];
 }

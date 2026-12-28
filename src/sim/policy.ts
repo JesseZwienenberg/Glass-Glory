@@ -1,13 +1,13 @@
 import { sideOf, zoneOf, type PointContext, type Seat } from './context.ts';
 import { Contact, KINDS, Kind, jamOf, roomScore, rushOf, type ContactKind } from './contact.ts';
 import { GATE, GATE_HEIGHT, HALF_LENGTH, HALF_WIDTH, facing, SIDE_GLASS_FROM, netHeight, sideFenceHeight, teamOf } from './court.ts';
-import { bodyAt, type Body, type Spot } from './movement.ts';
+import { bodyAt, timeToReach, type Body, type Spot } from './movement.ts';
 import { WEIGHTS } from './policyWeights.ts';
-import { CAUGHT, readiness, strainOf, type Choice, type Rally } from './rally.ts';
+import { CAUGHT, awaited, readiness, strainOf, type Choice, type Rally } from './rally.ts';
 import { CRAFT } from './craft.ts';
 import { POST } from './physics.ts';
 import { qualitiesOf } from './qualities.ts';
-import { foreseeReply, reply, type Arc } from './reply.ts';
+import { foreseeReply, reply, soft, type Arc } from './reply.ts';
 import { Rng, hash } from './rng.ts';
 import {
   RISK_SPECS,
@@ -234,17 +234,21 @@ function judge(ctx: PointContext, team: number, c: Contact, s: Stroke, kind: Con
     Object.assign(reply, { reach: 1 - down, dropped: 0, over: 0, who: -1 });
     return arc.inChance * down;
   }
-  if (intoNet(c, spec.name)) {
-    // Off the net it drops right there, and nobody gets to that in time.
-    F.fill(0);
-    F[0] = F[1] = arc.inChance;
-    Object.assign(reply, { reach: 0, dropped: 0, over: 0, who: -1 });
-    return arc.inChance * (EVEN + (BEST_CASE - EVEN) * down);
-  }
-  const read = s.read * ready[sideOf(team, tx)]!;
+  const lean = ready[sideOf(team, tx)]!;
   const first = team === 0 ? 2 : 0;
-  foes[0].delay = seats[first]!.legs.reaction * read + CAUGHT * (Math.abs(foes[0].vx) + Math.abs(foes[0].vy));
-  foes[1].delay = seats[first + 1]!.legs.reaction * read + CAUGHT * (Math.abs(foes[1].vx) + Math.abs(foes[1].vy));
+  for (let k = 0; k < 2; k++) {
+    const f = foes[k as 0 | 1];
+    f.delay = seats[first + k]!.legs.reaction * awaited(ctx, c, f, s.read) * lean + CAUGHT * (Math.abs(f.vx) + Math.abs(f.vy));
+  }
+  if (intoNet(c, spec.name)) {
+    // Off the net it drops right there, and nobody gets to that in time, unless they were waiting for it.
+    const dug = ctx.physics.guards ? dugOut(seats, first, tx, Math.sign(c.y)) : 0;
+    F.fill(0);
+    F[0] = arc.inChance;
+    F[1] = arc.inChance * (1 - dug);
+    Object.assign(reply, { reach: dug, dropped: 0, over: 0, who: -1 });
+    return arc.inChance * (EVEN + (BEST_CASE - dug * (BEST_CASE - DUG) - EVEN) * down);
+  }
   const land = Math.abs(ty);
   foreseeReply(seats, foes, team, startX(c, spec.name), c.y, c.z, arc, tx, land, s.top * s.spin, ctx.physics.holds ? Math.hypot(s.top, s.side) * s.spin : 0, spread.aim / AIM_SIGMA, ctx.physics);
 
@@ -333,7 +337,7 @@ function foresee(r: Rally, team: number, t: number): void {
   for (let k = 0; k < 2; k++) {
     const i = first + k;
     const legs = r.ctx.seats[i]!.legs;
-    bodyAt(r.bodies[i]!, legs, t, spot);
+    bodyAt(r.bodyOf(i, t), legs, t, spot);
     const f = foes[k as 0 | 1];
     f.x = spot.x;
     f.y = spot.y;
@@ -388,6 +392,17 @@ const FEET = 0.8;
 
 /** What a ball is worth that was meant for the net and flies along it. */
 const EVEN = 0.4;
+/** And one that they get out of the net. */
+const DUG = 0.54;
+/** The chance that one of them gets to a ball into their own net before it is down for the second time: seconds after it is there, and metres that it goes on along the net for every m/s. */
+function dugOut(seats: readonly Seat[], first: number, tx: number, side: number): number {
+  const slack = foes.map((f, k) => {
+    const { legs } = seats[first + k]!;
+    return arc.time + IN_NET.time - timeToReach(f, legs, tx + arc.vx * IN_NET.on, side * 0.2, legs.stretch);
+  });
+  return soft(Math.max(...slack));
+}
+const IN_NET = { time: 0.45, on: 0.1 };
 /** No ball that lands in is worth more than this to the AI, not even one that nobody can reach. */
 const BEST_CASE = 0.78;
 

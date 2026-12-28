@@ -76,7 +76,7 @@ const LAGS = 0.93;
 let arm = true;
 
 /** Chance to get there with this much time to spare: the landing point is never exact, so neither is the race to the ball. */
-function soft(slack: number): number {
+export function soft(slack: number): number {
   const s = slack / 0.12;
   return s <= -2 ? 0 : s >= 2 ? 1 : 0.5 + s * (0.375 - 0.03125 * s * s);
 }

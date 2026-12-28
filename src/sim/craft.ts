@@ -56,9 +56,11 @@ export const Rules = {
   Practice: 22,
   /** Every ball that gets to the wire of the fence comes off it in its own direction, whoever waits for it has to react to that, and hardly any ball drops straight down. */
   Rattle: 23,
+  /** While somebody runs out of the court for the ball, one of the others waits for it close to the net, and gets it back over it before it bounces twice. */
+  Guard: 24,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
-export const NOW: Rules = Rules.Rattle;
+export const NOW: Rules = Rules.Guard;
 
 /** The average attribute of a level 8 and of the very best, a level 0. */
 const NOVICE = 41;

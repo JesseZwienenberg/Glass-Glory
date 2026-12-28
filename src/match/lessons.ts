@@ -5,7 +5,7 @@
 import { facing, partnerOf, teamOf } from '../sim/court.ts';
 import { previewShot } from '../sim/preview.ts';
 import type { Choice, Rally } from '../sim/rally.ts';
-import { JAMMED, dialsOn, withSpot, type Way } from './options.ts';
+import { JAMMED, dialsOn, shotsAt, withSpot, type Way } from './options.ts';
 import { WINDY, windOf } from './wind.ts';
 import { blurFor, dangerOf, lightOf, newField, newLight, takenBy, theirReach, traitsOf } from './read.ts';
 
@@ -103,7 +103,7 @@ export const LESSONS: readonly Lesson[] = [
     tried: 'Like that. Nine out of ten land in the ring. Striped red is out, and on the net it is in the net.',
   },
   {
-    id: 'shot', title: 'Other shots', at: 'shots', fits: playing,
+    id: 'shot', title: 'Other shots', at: 'shots', fits: (x) => playing(x) && shotsAt(x.ways).shots.length > 1,
     text: 'Tap one to see what it is for. Each has its own path and its own ring.',
   },
   {

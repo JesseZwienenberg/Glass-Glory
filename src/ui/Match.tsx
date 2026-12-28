@@ -7,7 +7,7 @@ import type { Shot } from '../sim/types.ts';
 import { DROP_TEXT, HARD_OR_DROP, ONLY_LOB, POWER_TEXT, SHOT_TEXT, laterText, shotText } from '../data/shots.ts';
 import { spinName, spinSays } from '../match/explain.ts';
 import type { Rise } from '../match/film.ts';
-import { describeContact, dialsOn, powerOf, shotsAt, usualSpin } from '../match/options.ts';
+import { describeContact, dialsOn, fromFoot, onlyLob, powerOf, shotsAt, usualSpin } from '../match/options.ts';
 import type { Again } from '../app/again.ts';
 import { LOOKING, type Decision, type Hint, type Play } from '../app/play.ts';
 import { playedFor } from '../match/story.ts';
@@ -211,9 +211,9 @@ function Tell({ p, hint }: { p: Play; hint: Hint }) {
 
 /** What a shot is called for this ball, and what it is for. */
 const calledOf = (d: Decision, s: Shot): { name: string; note: string } => {
-  const { name, note } = shotText(s, d.choice.contact);
+  const { name, note } = shotText(s, d.choice.contact, fromFoot(d.ways, s));
   if (s === 'ground' && d.ways.some((w) => w.shots.includes(s) && dropsFrom(w.contact))) return { name, note: HARD_OR_DROP };
-  return { name, note: d.choice.contact === Kind.Outside && shotsAt(d.ways).shots.length === 1 ? ONLY_LOB : note };
+  return { name, note: onlyLob(d.ways, d.choice.contact) ? ONLY_LOB : note };
 };
 
 /** Time stands still, and first there is only this: what do I play? Where and how come after it. */
@@ -261,7 +261,7 @@ function Panel({ p, d, sticks }: { p: Play; d: Decision; sticks: boolean }) {
         <div class="shots" style={{ '--cells': cells }} role="group" aria-label="Shot">
           {shots.map((s) => (
             <button type="button" key={s} aria-pressed={s === choice.shot} onClick={() => p.pickShot(s)}>
-              <strong>{shotText(s, choice.contact).name}</strong>
+              <strong>{calledOf(d, s).name}</strong>
             </button>
           ))}
           {d.later.map((w) => <button type="button" key={w} class="later" onClick={() => p.letGo(w)}>{laterText(w, d.flies).name}</button>)}
@@ -282,6 +282,7 @@ function Panel({ p, d, sticks }: { p: Play; d: Decision; sticks: boolean }) {
       <div class="says">
         {d.advice ? <p class="advice">“{p.caption.value}”</p>
           : hint ? <Lesson hint={hint} />
+            : onlyLob(ways, choice.contact) ? <p class="info">{ONLY_LOB}.</p>
             : d.warning ? <p class="info expected">{d.warning}</p>
             : d.fence ? <p class="info">{d.fence}</p>
             : d.foresee ? <p class={`info ${d.foresee}`}>{d.foresee === 'expected' ? 'They expect it there: you play it a lot.' : 'They don\'t expect it there.'}</p>

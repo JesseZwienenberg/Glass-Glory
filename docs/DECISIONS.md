@@ -508,3 +508,8 @@ One line each: what was chosen, and why.
 - **A hard ball leaves speed in the wire**: without that every hard smash that got to the fence flew back to the middle of the court, and that ball was easier than before.
 - **The arrows on the fence point all four ways, and my own line stops there**: the line that went on after the fence promised a bounce that nobody can promise.
 - **The rulo needs no new prices**: on the same balls it wins about as much as a víbora, every style still wins 48 to 52 points in 100 at five levels, and always playing it wins a third of the matches at most.
+- **While somebody runs out for our ball, one of us waits at the net and the other one covers the back** (Jesse, 28 December: "they're just watching them hit the ball in their own net"): the ball into the net and the low one through the gate both come by there, and only the lob goes over them.
+- **They set off half a second after the runner**: right behind them they got every ball, and hitting it into the net was never worth it. Half a second later they are there just in time.
+- **A ball right in front of the net can only go just over it, or up into a lob from a quarter of a metre away**: that is all the net leaves room for, and just over it is what Jesse asked for.
+- **How often they think of it depends on the level, from nearly always at 0 to hardly ever at 8** (Jesse: "especially the really good players should position like this").
+- **My own player goes there by itself, at a run**: walking it would come too late, and whoever would rather be somewhere else pushes the stick.
