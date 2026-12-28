@@ -15,7 +15,7 @@ export const FRIENDLY_LEVELS: readonly { level: number; line: string }[] = [
   { level: 7, line: 'A little more control. No smash leaves the court yet.' },
   { level: 6, line: 'Once in a while a kick smash leaves over the side.' },
   { level: 5, line: 'Close to the net a kick smash can leave over the side.' },
-  { level: 4, line: 'Spin starts to work: kicks over the side, a rulo that drops.' },
+  { level: 4, line: 'Spin starts to work: kicks over the side, rulos that the fence turns.' },
   { level: 3, line: 'Smashes near 100 km/h, and few misses off the glass.' },
   { level: 2, line: 'Rulos that jump off the fence, and defenders who get there.' },
   { level: 1, line: 'The top of the ladder. Small circles for everybody.' },

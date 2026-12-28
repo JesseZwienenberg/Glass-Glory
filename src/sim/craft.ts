@@ -53,7 +53,7 @@ export const Rules = {
   /** A ball between the legs is for a ball that somebody ran after, not for a hard one at the feet, and with room for the swing in front of the glass. And a boast pays for a hard ball as well. */
   Passed: 21,
   /** Every ball that gets to the wire of the fence comes off it in its own direction, whoever waits for it has to react to that, and hardly any ball drops straight down. */
-  Rattle: 22,
+  Rattle: 23,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
 export const NOW: Rules = Rules.Rattle;

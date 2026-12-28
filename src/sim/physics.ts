@@ -438,9 +438,9 @@ function wire(out: Flight, ph: Physics, t: number, axis: 0 | 1, rng: Rng): void 
 /**
  * The wire is a net of squares, and the ball never meets it in the same way twice: against a strand on one side it jumps to the other,
  * and over a gap it goes dead. So it leaves as if the fence stood at a slightly different angle every time, up to `tilt` (radians)
- * sideways and up or down, with `spun` on top of it for a ball with a lot of spin, that bites into the wire, and with more or less of its speed (`keeps`, give or take `gives`, and less for a ball that
- * goes in faster than `firm`). What that does to the ball grows with
- * how hard it goes in. At least `least` of its speed is left to come away from the fence.
+ * sideways and up or down, with `spun` on top of it for a ball with a lot of spin, that bites into the wire. It keeps `keeps` of its speed
+ * into the fence, give or take `gives`, and less when it goes in faster than `firm` (`swallows` m/s above that it is half). What all that does
+ * to the ball grows with how hard it goes in. At least `least` of its speed is left to come away from the fence.
  */
 export const WIRE = { tilt: 0.36, spun: 0.16, keeps: 0.62, firm: 6, swallows: 12, gives: 0.4, least: 0.3, grip: 0.4 };
 /** How much the wire gets hold of the spin that a ball left the racket with (rad/s), from 0 to 1. */
