@@ -6,7 +6,7 @@ import { brake, timeToReach, type Body } from './movement.ts';
 import { BALL_RADIUS, End, Ev, Flight, free, freeFlight, losesPoint, simulate, type Launch, type OwnGlass, type Physics, type ServeBox } from './physics.ts';
 import { advance, awaited, followDelay, readDelay, readiness, recoverDelay, strainOf, type Choice, type Rally } from './rally.ts';
 import { Rng } from './rng.ts';
-import { dropsFrom, flightTime, intoNet, newStroke, paceOf, perturb, solveLaunch, spreadFactor, spreadOf, startX, strokeOf, type Spread } from './shots.ts';
+import { comesUp, dropsFrom, flightTime, intoNet, newStroke, paceOf, perturb, solveLaunch, spreadFactor, spreadOf, startX, strokeOf, type Spread } from './shots.ts';
 
 /**
  * What the player may see while choosing. Everything here comes from the functions that also
@@ -28,6 +28,8 @@ export interface ShotPreview {
   low: { x: number; wide: number };
   /** How hard it goes into that wire, over all tries: 0 for the ones that are out or that don't get there. See `Flight.into`. */
   into: number;
+  /** Metres that one in six of them comes over the net higher than it was meant to, or more: see `CRAFT.rise`. They still land in the ring. */
+  rise: number;
   /** Speed at the racket in m/s. */
   speed: number;
   /** The share of the pace of this swing that is lost because the ball has to get up over the net first. */
@@ -218,6 +220,7 @@ export function previewShot(r: Rally, ch: Choice, out: Flight = new Flight()): S
     fence: counted ? fence / counted : 0,
     low: { x: net ? sum / net : 0, wide: net ? 1.6 * Math.sqrt(Math.max(0, squares / net - (sum / net) ** 2)) : 0 },
     into: counted ? into / counted : 0,
+    rise: comesUp(r.contacts[ch.contact]!, stroke, 1),
     speed: Math.hypot(nominal.vx, nominal.vy, nominal.vz),
     slowed: stroke.apex > 0 ? 0 : Math.max(0, 1 - Math.hypot(ch.tx - startX(nominal, ch.shot), ch.ty - nominal.y) / (paceOf(stroke, r.contacts[ch.contact]!) * time)),
   };

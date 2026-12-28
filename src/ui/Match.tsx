@@ -295,6 +295,7 @@ function Panel({ p, d, sticks }: { p: Play; d: Decision; sticks: boolean }) {
             : onlyLob(ways, choice.contact) ? <p class="info">{ONLY_LOB}.</p>
             : d.warning ? <p class="info expected">{d.warning}</p>
             : d.fence ? <p class="info">{d.fence}</p>
+            : d.high ? <p class="info">{d.high}</p>
             : d.foresee ? <p class={`info ${d.foresee}`}>{d.foresee === 'expected' ? 'They expect it there: you play it a lot.' : 'They don\'t expect it there.'}</p>
               : <p class="info">{serve ? (d.fenced ? 'From the red part it bounces into the side fence, and that is a fault.' : 'Drag the target to where you want it.') : `${called.note}. ${describeContact(way.contact)}.`}</p>}
         <HelpButton topic="match" />

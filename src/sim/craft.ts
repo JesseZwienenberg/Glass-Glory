@@ -62,7 +62,12 @@ export const Rules = {
   Brake: 25,
   /** A ball that comes from outside the court around the net doesn't go through the post of it, and whoever plays one aims wide of that post. */
   Post: 26,
-  /** A hard ball comes off the glass slower, but the way it should: with slice it stays low and keeps coming, and it never drops dead there or slides off to the side. There is no 27 here yet: that number belongs to a change that goes online first. */
+  /**
+   * A ball that comes hard, with a lot of spin, at the feet or beside the racket can come up higher over the net than it was meant to, most of all
+   * for whoever is still walking to the net when they hit it, and overheads and high balls are judged by what they do to a pair that walks up.
+   */
+  Rise: 27,
+  /** A hard ball comes off the glass slower, but the way it was going: with a lot of slice it stays low and keeps coming, and it never drops dead there or slides off to the side. */
   Skim: 28,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
@@ -164,10 +169,21 @@ export const CRAFT = {
   tempo: { keep: 0.35, bend: 2, from: 17.5, to: 21, slower: [4, 5.5] as readonly [number, number] },
   /** A ball that is still low, `from` this height down to `to`: a lob from there gets `lob` times wider on top. Hitting through it is not harder than it was. */
   low: { from: 0.7, to: 0.3, lob: 1.2 },
+  /**
+   * How much higher over the net than it was meant a ball may come up (see `awkwardOf`), in metres: `most` for the worst ball, and half of the time it does
+   * not come up at all. A ball counts as hard `from` this many metres per second and in full at `to`, and of a hard ball that comes straight at the
+   * racket `plain` counts. `feet`, `spin` and `walk` are what a ball at the feet, one with a lot of spin and still walking up are worth without any
+   * speed. `block` is what a point of the quality takes away, twice for a ball straight at the racket: that is what good blockers do well and others
+   * don't. `green` is how much more of such a ball counts at level 8, `more` how much higher everything comes up there, and `through` the share that a swing at full power takes away.
+   */
+  rise: { most: 0.75, from: 11, to: 20, plain: 0.4, green: 1, more: 0.6, feet: 0.45, spin: 1.2, walk: 0.5, block: 0.03, through: 0.6 },
 };
 
+/** What counted before `Rules.Rise`. */
+const EIGHTH: typeof CRAFT = { ...CRAFT, rise: { ...CRAFT.rise, most: 0 } };
+
 /** What counted before `Rules.Tempo`. */
-const SEVENTH: typeof CRAFT = { ...CRAFT, tempo: { ...CRAFT.tempo, keep: 1 } };
+const SEVENTH: typeof CRAFT = { ...EIGHTH, tempo: { ...CRAFT.tempo, keep: 1 } };
 /** What counted before `Rules.Press`. */
 const SIXTH: typeof CRAFT = { ...SEVENTH, heavy: { smash: 0.9, kick: 1.15, vibora: 0.9 }, hard: { ...CRAFT.hard, wide: 0, lob: 0, wild: 0, flat: 0 }, low: { ...CRAFT.low, lob: 0 } };
 
@@ -209,7 +225,7 @@ const FIRST: typeof CRAFT = {
 };
 /** What counted from then until `Rules.Master`. */
 const SECOND: typeof CRAFT = { ...THIRD, precise: { plain: 0.3, fine: 0.25, master: 0 } };
-export const dialsOf = (rules: Rules): typeof CRAFT => (rules === Rules.Craft ? FIRST : rules < Rules.Master ? SECOND : rules < Rules.Jam ? THIRD : rules < Rules.Climb ? FOURTH : rules < Rules.Outside ? FIFTH : rules < Rules.Press ? SIXTH : rules < Rules.Tempo ? SEVENTH : CRAFT);
+export const dialsOf = (rules: Rules): typeof CRAFT => (rules === Rules.Craft ? FIRST : rules < Rules.Master ? SECOND : rules < Rules.Jam ? THIRD : rules < Rules.Climb ? FOURTH : rules < Rules.Outside ? FIFTH : rules < Rules.Press ? SIXTH : rules < Rules.Tempo ? SEVENTH : rules < Rules.Rise ? EIGHTH : CRAFT);
 
 export const averageOf = (a: Attributes): number => {
   let sum = 0;
