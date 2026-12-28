@@ -94,6 +94,8 @@ export interface Physics {
   steep: boolean;
   /** Nobody hits a hard ball at the feet between the legs, or one right in front of the glass, see `LEGS`. False for points from before that. */
   chased: boolean;
+  /** The wire of the fence sends every ball its own way, see `WIRE`. False for points from before that: then it was a slow mirror, or it held the ball. */
+  rattles: boolean;
   windX: number;
   windY: number;
 }
@@ -126,6 +128,7 @@ export function physicsOf(c: Conditions): Physics {
     angles: true,
     steep: true,
     chased: true,
+    rattles: true,
     windX: c.indoor ? 0 : c.windX,
     windY: c.indoor ? 0 : c.windY,
   };
@@ -270,6 +273,14 @@ export class Flight {
   steep = true;
   /** `Physics.chased` of the point it was hit in. */
   chased = true;
+  /** `Physics.rattles` of the point it was hit in. */
+  rattles = true;
+  /** Metres per second that the wire sent it another way than everybody expected, and how hard it went in: more counts as harder for a ball with a lot of spin. */
+  stray = 0;
+  /** The same along the two sides of the court. */
+  strayX = 0;
+  strayY = 0;
+  into = 0;
 }
 
 /** What the glass gives a ball that climbs it, in m/s, when it would give any other ball `plain`. */
@@ -424,6 +435,69 @@ function wire(out: Flight, ph: Physics, t: number, axis: 0 | 1, rng: Rng): void 
   B[2] = B[2]! + rng.tri() * rattle;
   B[other] = B[other]! + rng.tri() * rattle;
 }
+
+/**
+ * The wire is a net of squares, and the ball never meets it in the same way twice: against a strand on one side it jumps to the other,
+ * and over a gap it goes dead. So it leaves as if the fence stood at a slightly different angle every time, up to `tilt` (radians)
+ * sideways and up or down, with `spun` on top of it for a ball with a lot of spin, that bites into the wire. It keeps `keeps` of its speed
+ * into the fence, give or take `gives`, and less when it goes in faster than `firm` (`swallows` m/s above that it is half). What all that does
+ * to the ball grows with how hard it goes in. At least `least` of its speed is left to come away from the fence.
+ */
+export const WIRE = { tilt: 0.36, spun: 0.16, keeps: 0.62, firm: 6, swallows: 12, gives: 0.4, least: 0.3, grip: 0.4 };
+/** How much the wire gets hold of the spin that a ball left the racket with (rad/s), from 0 to 1. */
+export const bites = (spin: number): number => ramp(spin, 100, 320);
+const mirror = new Float64Array(6);
+
+function rattle(out: Flight, ph: Physics, t: number, axis: 0 | 1, rng: Rng): void {
+  const into = B[axis]!;
+  const speed = Math.abs(into);
+  const away = -Math.sign(into);
+  const first = out.wireT === Infinity;
+  const hold = deadOf(ph, flags.spin, speed, Math.abs(B[1 - axis]!));
+  const held = rng.next() < hold;
+  const [aside, lift, give] = [rng.tri(), rng.tri(), rng.tri()];
+  // A hard ball leaves most of its speed in the wire.
+  const e = ((ph.meshBounce / 0.5) * WIRE.keeps) / (1 + Math.max(0, speed - WIRE.firm) / WIRE.swallows);
+  // What everybody expects of it.
+  const [vx, vy, vz, wx, wy, wz] = B as unknown as [number, number, number, number, number, number];
+  bounce(axis ? 0 : away, axis ? away : 0, 0, e, WIRE.grip);
+  mirror.set(B);
+  B[0] = vx;
+  B[1] = vy;
+  B[2] = vz;
+  B[3] = wx;
+  B[4] = wy;
+  B[5] = wz;
+  if (held) {
+    // It hangs in the wire for a moment, and then there is only gravity.
+    B[axis] = -HELD.back * into;
+    B[1 - axis] = B[1 - axis]! * HELD.along;
+    B[2] = vz * HELD_UP;
+    for (let i = 3; i < 6; i++) B[i] = B[i]! * HELD.spin;
+  } else {
+    const tilt = WIRE.tilt + WIRE.spun * bites(flags.spin);
+    const a = Math.tan(tilt * aside);
+    const b = Math.tan(tilt * lift);
+    const n = 1 / Math.sqrt(1 + a * a + b * b);
+    bounce((axis ? a : away) * n, (axis ? away : a) * n, b * n, e * (1 + WIRE.gives * give), WIRE.grip);
+    const least = WIRE.least * (1 + WIRE.gives * give) * speed;
+    if (B[axis]! * away < least) B[axis] = away * least;
+  }
+  if (!first) return;
+  out.wireT = t;
+  out.hold = hold;
+  out.held = held;
+  out.into = speed * (1 + (WIRE.spun / WIRE.tilt) * bites(flags.spin));
+  out.strayX = B[0]! - mirror[0]!;
+  out.strayY = B[1]! - mirror[1]!;
+  out.stray = Math.sqrt(out.strayX ** 2 + out.strayY ** 2 + (B[2]! - mirror[2]!) ** 2);
+}
+/** The chance that a ball goes dead in the wire and drops straight down: for any ball that goes in firmly `DEAD.any`, and more for one with a lot of spin that goes straight into it. */
+export function deadOf(ph: Physics, spin: number, into: number, along: number): number {
+  return ph.rattles ? DEAD.any * ramp(into, 1, 3) + (holdOf(ph, spin, into, along) / HOLD.most) * (DEAD.most - DEAD.any) : holdOf(ph, spin, into, along);
+}
+export const DEAD = { any: 0.03, most: 0.1 };
+
 /** What is left of a ball that the wire held: of its speed back into the court, along the fence and up, and of its spin. */
 const HELD = { back: 0.07, along: 0.12, spin: 0.2 };
 export const HELD_UP = 0.12;
@@ -565,7 +639,8 @@ function touch(out: Flight, ph: Physics, hit: number, dir: number, t: number, rn
   } else {
     // Also after a net cord: a let needs a second bounce before the ball meets the wire.
     if (serve) return End.Fault;
-    if (ph.holds) wire(out, ph, t, side ? 0 : 1, rng);
+    if (ph.rattles) rattle(out, ph, t, side ? 0 : 1, rng);
+    else if (ph.holds) wire(out, ph, t, side ? 0 : 1, rng);
     else {
       // As it was until the end of 2026: the wire sends the ball anywhere.
       bounce(nx, ny, 0, ph.meshBounce * (0.65 + 0.7 * rng.next()), 0.4);
@@ -625,6 +700,11 @@ export function simulate(out: Flight, ph: Physics, team: number, l: Launch, rng:
   out.angles = ph.angles;
   out.steep = ph.steep;
   out.chased = ph.chased;
+  out.rattles = ph.rattles;
+  out.stray = 0;
+  out.strayX = 0;
+  out.strayY = 0;
+  out.into = 0;
   B[3] = wx;
   B[4] = wy;
   B[5] = wz;
