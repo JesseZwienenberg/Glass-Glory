@@ -45,6 +45,8 @@ export class Contact {
   wx = 0;
   wy = 0;
   wz = 0;
+  /** Taken outside the court, past the net: beside the opponents' half. */
+  past = false;
   /** Walls touched since the bounce. */
   walls = 0;
   /** 1 is a half-volley right off the turf, 0 a ball that had time to come up. */
@@ -82,6 +84,7 @@ export class Contact {
     this.wx = o.wx;
     this.wy = o.wy;
     this.wz = o.wz;
+    this.past = o.past;
     this.walls = o.walls;
     this.halfVolley = o.halfVolley;
     this.slack = o.slack;
@@ -193,11 +196,12 @@ export function findContacts(
     if (z > MAX_HEIGHT || z < MIN_HEIGHT) continue;
     const y = f.y[i]!;
     const depth = y * own;
-    if (depth < 0.25) continue;
-    const stage = f.stage[i]!;
-    if (stage < fromStage) continue;
     const x = f.x[i]!;
     const beyond = isOutside(x);
+    // Beside the court there is no net to stay behind.
+    if (depth < 0.25 && !beyond) continue;
+    const stage = f.stage[i]!;
+    if (stage < fromStage) continue;
     // Out there is room for a full swing at the hip, and nobody smashes at a fence.
     if (beyond && (z > OVERHEAD_FROM || stage === 0)) continue;
     const kind: ContactKind = beyond
@@ -221,7 +225,7 @@ export function findContacts(
     let score = spare(kind, slack) * heightScore(kind, z);
     if (stage > 0) score *= roomScore(x, y) * (1 - 0.45 * halfVolleyOf(f.t[i]! - f.bounceT));
     // Everybody prefers to take the ball a little earlier and further forward.
-    score *= 1 - 0.022 * depth;
+    score *= 1 - 0.022 * Math.max(0, depth);
     if (score > bestScore[kind]!) {
       bestScore[kind] = score;
       bestIndex[kind] = i;
@@ -240,6 +244,7 @@ export function findContacts(
     const i = bestIndex[k]!;
     const stage = f.stage[i]!;
     c.kind = k as ContactKind;
+    c.past = f.y[i]! * own < 0;
     c.t = f.t[i]!;
     c.x = f.x[i]!;
     c.y = f.y[i]!;
@@ -265,7 +270,6 @@ export function findContacts(
 
 /** Puts the body where it stands when it plays this contact. */
 export function standAt(body: Body, legs: Legs, c: Contact): void {
-  const own = Math.sign(c.y);
   const beyond = isOutside(c.x);
   if (beyond !== (body.out ?? false)) throughGate(body, c.x, c.y);
   const dx = c.x - body.x;
@@ -287,7 +291,7 @@ export function standAt(body: Body, legs: Legs, c: Contact): void {
   }
   if (beyond) {
     body.x = outerX(body.x);
-    body.y = outerY(body.y, own);
+    body.y = outerY(body.y);
     return;
   }
   body.x = Math.max(-HALF_WIDTH + 0.3, Math.min(HALF_WIDTH - 0.3, body.x));

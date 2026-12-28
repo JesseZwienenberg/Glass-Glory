@@ -441,7 +441,7 @@ export function simulate(out: Flight, ph: Physics, team: number, l: Launch, rng:
   const { drag, lift, windX, windY } = ph;
   const dir = facing(team);
   flags.stage = 0;
-  flags.crossed = false;
+  flags.crossed = Math.abs(x) > HALF_WIDTH && y * dir > 0;
   flags.cord = false;
   flags.returned = false;
   flags.outside = Math.abs(x) > HALF_WIDTH;

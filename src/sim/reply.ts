@@ -104,9 +104,10 @@ export function foreseeReply(
 ): void {
   const dir = facing(team);
   const first = team === 0 ? 2 : 0;
-  const start = cy < 0 ? -cy : cy;
+  // Whoever plays it from outside may be past the net already.
+  const start = -cy * dir;
   const { time, vx, vz, g } = arc;
-  const vd = arc.vy < 0 ? -arc.vy : arc.vy;
+  const vd = start > 0 ? arc.vy * dir : Math.max(0.5, arc.vy * dir);
   let most = -9;
   reply.score = 0;
 

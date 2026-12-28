@@ -15,8 +15,9 @@ const OPENS = 0.9;
 
 /** Keeps a body clear of net, glass and fence, on the side of the fence where it is. Between inside and outside nothing jumps. */
 export function clear(p: P2, out: boolean): P2 {
-  const z = Math.sign(p.z) * clamp(Math.abs(p.z), 0.35, out ? FAR : BACK);
-  const open = smooth((FENCE - Math.abs(z)) / OPENS);
+  // Beside the court somebody runs on past the net, around the post.
+  const z = out ? clamp(p.z, -FAR, FAR) : Math.sign(p.z) * clamp(Math.abs(p.z), 0.35, BACK);
+  const open = smooth((FENCE - Math.abs(z)) / OPENS) * smooth((Math.abs(z) - 0.1) / 0.25);
   const x = Math.abs(p.x);
   return { x: Math.sign(p.x) * (out ? Math.max(x, mix(OUTSIDE, 4.4, open)) : Math.min(x, mix(INSIDE, 5.7, open))), z };
 }
@@ -26,7 +27,7 @@ export const gateway = (side: number, end: number): readonly [P2, P2] => [{ x: 5
 
 /** The place at share `k` of the way from somewhere outside the court, through the gate, to a place inside. */
 export function backIn(from: P2, to: P2, k: number): P2 {
-  const way = [from, ...gateway(Math.sign(from.x), Math.sign(from.z)), to];
+  const way = [from, ...gateway(Math.sign(from.x), Math.sign(to.z)), to];
   let left = k * wayBack(from, to);
   for (let i = 1; i < way.length; i++) {
     const [a, b] = [way[i - 1]!, way[i]!];
@@ -38,6 +39,6 @@ export function backIn(from: P2, to: P2, k: number): P2 {
 }
 /** Metres of that way. */
 export const wayBack = (from: P2, to: P2): number => {
-  const [a, b] = gateway(Math.sign(from.x), Math.sign(from.z));
+  const [a, b] = gateway(Math.sign(from.x), Math.sign(to.z));
   return Math.hypot(a.x - from.x, a.z - from.z) + Math.hypot(b.x - a.x, b.z - a.z) + Math.hypot(to.x - b.x, to.z - b.z);
 };

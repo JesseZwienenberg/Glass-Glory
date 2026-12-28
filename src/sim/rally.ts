@@ -472,7 +472,7 @@ export class Rally {
     if (!serving) this.lastSide[h] = sideOf(team, ch.tx);
     this.incoming = ch.shot;
     const lob = isLob(stroke.spec);
-    if (Math.abs(c.y) > 6 && !serving) {
+    if (-c.y * dir > 6 && !serving) {
       this.fromBack[team] = this.fromBack[team]! + 1;
       if (lob) this.lobsFromBack[team] = this.lobsFromBack[team]! + 1;
     }
@@ -606,7 +606,7 @@ export class Rally {
     const up = (Math.abs(oa.y) + Math.abs(ob.y)) / 2 < 5;
     const landX = flight.bounced ? flight.bounceX : ch.tx;
     const landDepth = flight.bounced ? flight.bounceY * dir : ch.ty * dir;
-    const line = lineAfter(ctx, team, ch.shot, Math.abs(c.y), landDepth, time, up);
+    const line = lineAfter(ctx, team, ch.shot, Math.max(0, -c.y * dir), landDepth, time, up);
     this.line = line;
     this.landX = landX;
     for (const i of [h, mate]) {

@@ -234,7 +234,7 @@ export function clampTarget(r: Rally, shot: Shot, x: number, y: number, contact?
 /** Keeps a place to stand inside my own half, or on the free floor beside it when I may go out on that `side`: -1, 1, or 0 for neither. */
 export function clampSpot(team: number, x: number, y: number, side = 0): [number, number] {
   const dir = facing(team);
-  if (x * side > HALF_WIDTH) return [outerX(x), outerY(y, -dir)];
+  if (x * side > HALF_WIDTH) return [outerX(x), outerY(y)];
   return [Math.max(-4.4, Math.min(4.4, x)), -dir * Math.max(0.9, Math.min(9.4, -y * dir))];
 }
 

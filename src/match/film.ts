@@ -302,10 +302,10 @@ function chase(film: Film, r: Rally, s: Stroke, seats: readonly number[]): void 
     return { runs, first: runs.reduce((p, q) => (q.time < p.time ? q : p)) };
   };
   let { runs, first } = quickest();
-  if (s.path.out && dy * back > 0 && Math.abs(dx) < OUTER_WIDTH) {
+  if (s.path.out && Math.abs(dx) < OUTER_WIDTH) {
     // It went out over the side. Somebody who only just doesn't make it runs out after it; otherwise they watch it go.
     const near = [x, y] as const;
-    [x, y] = [outerX(dx), outerY(dy, back)];
+    [x, y] = [outerX(dx), outerY(dy)];
     const out = quickest();
     if (out.first.time < dead + JUST) ({ runs, first } = out);
     else [x, y] = near;

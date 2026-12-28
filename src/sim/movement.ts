@@ -131,9 +131,12 @@ const CLEAR = 0.4;
 /** What is left of their speed for whoever turns right around in the gate. */
 const CORNER = 0.35;
 
-/** Keeps somebody outside on the free floor on their own side of the net: `own` is -1 or 1. */
+/**
+ * Keeps somebody outside on the free floor. Out there no net is in the way: whoever runs after a ball may run on past it, beside the
+ * court of the opponents. Only back in goes through their own gate.
+ */
 export const outerX = (x: number): number => Math.sign(x) * Math.max(HALF_WIDTH + CLEAR, Math.min(OUTER_WIDTH - CLEAR, Math.abs(x)));
-export const outerY = (y: number, own: number): number => own * Math.max(GATE_NEAR, Math.min(OUTER_LENGTH - 1.2, y * own));
+export const outerY = (y: number): number => Math.max(1.2 - OUTER_LENGTH, Math.min(OUTER_LENGTH - 1.2, y));
 
 /** Where the way from (ax, ay) to (bx, by) goes through the gate on one side of the court, for whoever belongs on the `own` side of the net. */
 const gate = { x: 0, y: 0 };
@@ -164,7 +167,7 @@ function around(b: Body, legs: Legs, x: number, y: number, glide: number): boole
   let cx = sx;
   let cy = sy;
   if (from !== to) {
-    gateFor(sx, sy, x, y, side, Math.sign(b.y));
+    gateFor(sx, sy, x, y, side, Math.sign(from ? y : b.y));
     cx = gate.x;
     cy = gate.y;
   }
@@ -189,7 +192,7 @@ function around(b: Body, legs: Legs, x: number, y: number, glide: number): boole
 
 /** Puts somebody in the gate that they go through on their way to (x, y), on the other side of the fence. */
 export function throughGate(b: Pick<Body, 'x' | 'y' | 'out'>, x: number, y: number): void {
-  gateFor(b.x, b.y, x, y, Math.sign(b.out ? b.x : x), Math.sign(b.y));
+  gateFor(b.x, b.y, x, y, Math.sign(b.out ? b.x : x), Math.sign(b.out ? y : b.y));
   b.x = gate.x;
   b.y = gate.y;
   b.out = !b.out;

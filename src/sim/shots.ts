@@ -835,6 +835,7 @@ const GLASS_HIGH = specs(['bajada', 'chiquita', 'lob']);
 const GLASS_TIGHT = specs(['ground', 'chiquita', 'lob', 'boast']);
 /** From outside the court: through the gate, or back over the fence. */
 const OUTSIDE = specs(['ground', 'lob']);
+const OVER = specs(['lob']);
 /** For whoever can play a drop shot from the back. */
 const DROPS = new Map([GROUNDS, GLASS, GLASS_HIGH, GLASS_TIGHT].map((list) => [list, [...list.slice(0, 2), SHOT_SPECS.drop, ...list.slice(2)] as readonly ShotSpec[]]));
 
@@ -854,7 +855,8 @@ function usualShots(c: Contact, isReturn: boolean): readonly ShotSpec[] {
     case Kind.Volley:
       return VOLLEYS;
     case Kind.Outside:
-      return OUTSIDE;
+      // Past the net the gate is behind them.
+      return c.past ? OVER : OUTSIDE;
     case Kind.Ground:
       if (isReturn) return RETURN;
       if (depth > 8.4) return GLASS_TIGHT;

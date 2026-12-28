@@ -5,7 +5,7 @@
  * with everybody in place.
  */
 import { place, type Film, type Next } from '../match/film.ts';
-import { HALF_WIDTH, teamOf } from '../sim/court.ts';
+import { HALF_WIDTH, facing, teamOf } from '../sim/court.ts';
 import type { Spot } from '../sim/movement.ts';
 import { fiveOf } from './five.ts';
 import { gateway } from './gate.ts';
@@ -182,7 +182,7 @@ const EXIT = [{ x: 4.1, z: 0.8 }, { x: 5.4, z: 0.6 }] as const;
 /** Between these the fence is beside them, and this far from the net there is an opening in it. */
 const FENCE = [HALF_WIDTH - 0.35, HALF_WIDTH + 0.35] as const;
 const OPENING = 0.9;
-const BENCH = [{ x: 7.05, z: 1.4 }, { x: 7.05, z: 2.6 }] as const;
+const BENCH = [{ x: 5.9, z: 7.5 }, { x: 5.9, z: 8.7 }] as const;
 /** Which side that is, for whoever looks from behind us: the benches stay where they are when the pairs change ends. */
 export const outOf = ({ swapped }: Pick<Film, 'swapped'>): 1 | -1 => (swapped ? -1 : 1);
 const onSide = (seat: number, side: 1 | -1, p: P2): P2 => ({ x: p.x * side, z: -p.z * looks(seat) });
@@ -215,7 +215,7 @@ export function walkAfter(film: Film): Walk | null {
     const bench = onSide(seat, side, BENCH[first ? 1 : 0]!);
     // Whoever is still outside comes back in through the gate, except when the bench is on that side.
     const via = [
-      ...(out && !(next.change && start.x * side > 0) ? gateway(Math.sign(start.x), Math.sign(start.z)) : []),
+      ...(out && !(next.change && start.x * side > 0) ? gateway(Math.sign(start.x), facing(teamOf(seat))) : []),
       ...(!next.change ? [{ x: to.x, z: -to.y }] : out && start.x * side > 0 ? [bench] : [...EXIT.map((p) => onSide(seat, side, p)), bench]),
     ];
     return { start, from, via, pace: next.change ? clamp(wayOf(start, via.slice(0, 2)) / OUT, ...PACE) : paceFor(wayOf(start, via)) };

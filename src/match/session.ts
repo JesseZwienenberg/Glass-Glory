@@ -2,7 +2,7 @@
  * One match from the inside. The session walks from point to point, plays everybody else, and
  * stops whenever I have to decide. It knows nothing about the screen.
  */
-import { facing, partnerOf, teamOf, type Team } from '../sim/court.ts';
+import { partnerOf, teamOf, type Team } from '../sim/court.ts';
 import { Kind, placeFor, type ContactKind } from '../sim/contact.ts';
 import { bodyAt, isOutside, outerX, outerY } from '../sim/movement.ts';
 import { Match, type MatchSetup, type MatchState, type PointPlan } from '../sim/match.ts';
@@ -549,18 +549,17 @@ export class Session {
     return this.film!.strokes.at(this.ahead || this.swinging ? -2 : -1);
   }
 
-  /** The way out of the court for me at film time `t`: when the ball goes out over the side on our half, or when I am out there still. */
+  /** The way out of the court for me at film time `t`: when their ball goes out over the side, or when I am out there still. */
   exit(t: number): Exit | null {
     const s = this.flying;
-    const own = -facing(teamOf(this.me));
     const out = s && teamOf(s.hitter) !== teamOf(this.me) ? s.path.out : null;
-    if (out && out.y * own > 0) {
+    if (out) {
       const side = Math.sign(out.x) as 1 | -1;
       // Mine, and otherwise where it comes down to the hip.
       const mine = this.place(t);
       if (mine && isOutside(mine[0])) return { side, x: mine[0], y: mine[1] };
       const [, x, y] = ballOn(s!.path, Math.max(out.t, s!.path.dead - 0.2));
-      return { side, x: outerX(x - 0.7 * side), y: outerY(y, own) };
+      return { side, x: outerX(x - 0.7 * side), y: outerY(y) };
     }
     const { x, y } = place(this.film!, this.me, t, spot);
     return isOutside(x) ? { side: Math.sign(x) as 1 | -1, x, y } : null;

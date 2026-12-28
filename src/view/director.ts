@@ -343,10 +343,10 @@ export class Director {
     return takes;
   }
 
-  /** Whether they can walk on to the next point from where they are now. */
+  /** Whether they can walk on to the next point from where they are now. Not while somebody is still outside: the way back in is too long. */
   get flows(): boolean {
     const f = this.mode === 'film' ? this.film : null;
-    return !!f?.next && !f.next.change && this.t > fiveOf(f)!.at;
+    return !!f?.next && !f.next.change && this.t > fiveOf(f)!.at && !this.troupe.steps().some((p) => isOutside(p.x));
   }
 
   /** Shows something else, through the dark: everybody is somewhere else then, and nobody should see them jump. */
@@ -1120,7 +1120,8 @@ export class Director {
     const fenced = outside ?? this.intoFence(f);
     const over = !fenced && f.over !== null && this.t >= f.over.at;
     // A ball that comes off the glass behind me stays in the picture, and so does one that goes up, as long as I also see the floor ahead.
-    const back = over ? 0 : Math.max(0, ball.z + (eyes ? 0.9 : 1.3) - shot.pos.z);
+    // When I run out of the court, the camera runs along: it is a long way, and the ball comes down in front of me.
+    const back = over || outside ? 0 : Math.max(0, ball.z + (eyes ? 0.9 : 1.3) - shot.pos.z);
     shot.pos.z += back;
     shot.look.z += back;
     // Whoever turns the camera wants to see something else.
