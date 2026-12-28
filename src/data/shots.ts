@@ -19,6 +19,7 @@ export const SHOT_TEXT: Record<Shot, { name: string; note: string; verb: string 
   kick: { name: 'Kick smash', note: 'Jumps for the side fence', verb: 'hit a kick smash' },
   drop: { name: 'Drop shot', note: 'Just over the net', verb: 'dropped it short' },
   rulo: { name: 'Rulo', note: 'Spins into the side fence', verb: 'hit a rulo' },
+  tweener: { name: 'Between the legs', note: 'With flair, for a ball past you', verb: 'hit it between the legs' },
 };
 
 /** The same strokes from outside the court, where they are something else altogether, with the word for them in a sentence. */
@@ -29,6 +30,8 @@ const OUTSIDE_TEXT: Partial<Record<Shot, { name: string; note: string; noun: str
 };
 /** What a shot is called when the ball is taken like this. */
 export const shotText = (shot: Shot, contact: ContactKind): { name: string; note: string } => (contact === Kind.Outside && OUTSIDE_TEXT[shot]) || SHOT_TEXT[shot];
+/** What the lob is for when the ball has come so far past the net that no other shot gets it back in. */
+export const ONLY_LOB = 'Past the gate: a lob is the only way back in';
 /** The same in the middle of a sentence. */
 export const shotNoun = (shot: Shot, contact: ContactKind): string => (contact === Kind.Outside && OUTSIDE_TEXT[shot]?.noun) || SHOT_TEXT[shot].name.toLowerCase();
 

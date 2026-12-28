@@ -20,6 +20,8 @@ export interface Legs {
   stretch: number;
   /** Share of the speed that is lost in running straight back. */
   retreat: number;
+  /** How much they like to show off, 0 to 1: see `flairIn`. */
+  showy: number;
 }
 
 /** `by` is the quality of their legs, see `qualities.ts`. */
@@ -32,6 +34,7 @@ export function legsOf(a: Attributes, fatigue = 0, flair: Flair | null = null, r
     acceleration: (3.81 + 0.028 * a.speed) * (1 - 0.2 * tired),
     stretch: STRETCH,
     retreat: RETREAT,
+    showy: 0,
   };
   if (rules >= Rules.Craft) {
     const dials = dialsOf(rules);
