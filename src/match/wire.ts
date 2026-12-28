@@ -1,9 +1,10 @@
 /** How far the side fence may throw a ball off that I aim at it, told without a number. */
 import { Flight, losesPoint } from '../sim/physics.ts';
+import { estimate } from '../sim/policy.ts';
 import { perfectFlight, type ShotPreview } from '../sim/preview.ts';
 import type { Choice, Rally } from '../sim/rally.ts';
 import type { Shot } from '../sim/types.ts';
-import { powerOf, spinOf, withPower, withSpin } from './options.ts';
+import { powerOf, withPower } from './options.ts';
 
 /** How big the arrows on the fence are: 0 is a ball that hardly notices it, 3 one that can go anywhere. */
 export type Wild = 0 | 1 | 2 | 3;
@@ -26,55 +27,43 @@ const SAYS: Record<Wild, string> = {
   0: 'The fence hardly does anything to this one.', 1: 'The fence turns this one a little.', 2: 'The fence can turn this one either way.',
   3: 'The fence can send this one anywhere.',
 };
-/** What I could change, and how. In the order of what is easiest to understand. */
+/** Where somebody aims who is told to aim short and wide: metres from the middle and from the net. */
+const THERE = { x: 4.2, y: 3.4 };
+/**
+ * What I could change, and how. More topspin is not one of them: the fence throws such a ball further, but it wins nothing (measured on the
+ * same balls at levels 0 to 7.6), because it is slower and harder to place.
+ */
 const HELPS: readonly (readonly [says: string, change: (c: Choice) => Choice])[] = [
   ['More power helps.', (c) => withPower(c, Math.min(1, powerOf(c) + 0.5))],
-  ['More topspin helps.', (c) => withSpin(c, spinOf(c) + 0.5)],
   ['Aim closer to the net.', (c) => ({ ...c, ty: c.ty * 0.75 })],
   ['Aim closer to the side line.', (c) => ({ ...c, tx: Math.sign(c.tx) * Math.min(4.5, Math.abs(c.tx) + 0.6) })],
+  ['Aim short and wide.', (c) => ({ ...c, tx: (Math.sign(c.tx) || 1) * THERE.x, ty: Math.sign(c.ty) * THERE.y })],
+  ['Aim short at the other fence.', (c) => ({ ...c, tx: -(Math.sign(c.tx) || 1) * THERE.x, ty: Math.sign(c.ty) * THERE.y })],
 ];
-/** Where a ball into the fence usually goes: metres from the middle and from the net. */
-const ACROSS = [4.5, 3.9, 3.3];
-const DEEP = [2.6, 3.4, 4.4];
-/** Below this the best there is from here is not worth a word either. */
-const WORTH = 5.5;
-/** A smaller gain is not worth a word. */
-const CLEARLY = 1;
+/** From how much more of a chance to win the point, as the computer players see it, a change is worth a word. Below this it is as often wrong as right. */
+const CLEARLY = 0.05;
 const trial = new Flight();
 
-/** When no small step helps: another place to aim at, on either fence, first with this swing and then with a firm one full of spin. */
-function elsewhere(r: Rally, ch: Choice, most: number): string {
-  const [side, dir] = [Math.sign(ch.tx) || 1, Math.sign(ch.ty)];
-  const firm = withSpin(withPower(ch, Math.max(0.5, powerOf(ch))), 1);
-  const more = [...(powerOf(firm) > powerOf(ch) ? ['power'] : []), ...(spinOf(firm) > spinOf(ch) ? ['topspin'] : [])].join(' and ');
-  for (const [c, how] of [[ch, ''], [firm, `, with more ${more}`]] as const) {
-    let best = Math.max(WORTH, most);
-    let help = '';
-    for (const [s, where] of [[side, 'Aim short and wide'], [-side, 'Aim short at the other fence']] as const)
-      for (const x of ACROSS) for (const y of DEEP) {
-        const f = perfectFlight(r, { ...c, tx: s * x, ty: dir * y }, trial);
-        if (losesPoint(f.end) || f.into <= best) continue;
-        best = f.into;
-        help = `${where}${how}.`;
-      }
-    if (help) return help;
-  }
-  return 'It needs a wider angle than you have here.';
-}
-
-/** One line about the fence, or nothing when the shot has no business there. What it advises is tried first, so it is true. */
-export function fenceSays(r: Rally, ch: Choice, p: ShotPreview): string {
-  const wild = wildOf(p);
-  if (wild === 3) return SAYS[3];
-  if (!FOR_THE_FENCE.includes(ch.shot)) return wild === 2 ? SAYS[2] : '';
-  let most = p.flight.into + CLEARLY;
+/** The one change that helps most to win the point, among those that still go to the fence. Nothing when no change clearly does. */
+function helpFor(r: Rally, ch: Choice): string {
+  let most = estimate(r, ch) + CLEARLY;
   let help = '';
   for (const [says, change] of HELPS) {
-    const f = perfectFlight(r, change(ch), trial);
-    if (losesPoint(f.end) || f.into < most) continue;
-    most = f.into + CLEARLY / 2;
+    const c = change(ch);
+    const wins = estimate(r, c);
+    if (wins < most) continue;
+    const f = perfectFlight(r, c, trial);
+    if (losesPoint(f.end) || f.wireT === Infinity) continue;
+    most = wins;
     help = says;
   }
-  help ||= wild === 2 ? '' : elsewhere(r, ch, most);
-  return `${p.flight.wireT === Infinity ? 'This one doesn\'t get to the fence.' : SAYS[wild]} ${help}`.trimEnd();
+  return help;
+}
+
+/** One line about the fence, or nothing when the shot has no business there. With `advise` also what would help, and that is tried first. */
+export function fenceSays(r: Rally, ch: Choice, p: ShotPreview, advise = true): string {
+  const wild = wildOf(p);
+  if (!FOR_THE_FENCE.includes(ch.shot)) return wild >= 2 ? SAYS[wild] : '';
+  const does = p.flight.wireT === Infinity ? 'This one doesn\'t get to the fence.' : SAYS[wild];
+  return `${does} ${advise ? helpFor(r, ch) : ''}`.trimEnd();
 }
