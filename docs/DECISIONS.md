@@ -524,3 +524,4 @@ One line each: what was chosen, and why.
 - **The ball is lifted over the tape in the picture**: it is drawn two to three times as large as it is, so one that is just over the net would go through it.
 - **Before a second serve the first ball disappears into a pocket**: it jumped from the other half back to the hand, right through the net.
 - **A replay begins at least a third of a second before the hit**: a volley right in front of whoever hit the ball before had no replay at all.
+- **Beside the gate a body gets there a little later rather than faster than people run** (found by the tester: they stopped on the line of the fence and shot on at 10 m/s and more): at the hit they are up to 40 cm from where the stroke wants them, and the arm makes up for it.

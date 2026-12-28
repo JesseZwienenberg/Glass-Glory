@@ -171,9 +171,9 @@ describe('a good player', () => {
         from = s.at + 1 / 60;
         if (s.trick) continue;
         const { x, z } = troupe.steps()[s.hitter]!;
-        // A camera doesn't know that an arm needed room beside the fence, or that somebody outside still comes around the end of the wire.
+        // A camera doesn't know that an arm needed room beside the fence, or that somebody outside is still on their way around the end of the wire when the ball is there. The racket is in time.
         const { side, net, back } = troupe.actors[s.hitter]!.room;
-        expect(Math.hypot(x - told.x, z - told.z)).toBeLessThan((s.contact.kind === Kind.Outside ? 0.25 : 0.12) + Math.hypot(side, net, back));
+        expect(Math.hypot(x - told.x, z - told.z)).toBeLessThan((s.contact.kind === Kind.Outside ? 0.4 : 0.12) + Math.hypot(side, net, back));
         seen++;
       }
     }
