@@ -292,6 +292,8 @@ const GAPS = [0, 0.5, 1, 2] as const;
 const POINT_TARGETS = { 0: 0.5, 0.5: 0.525, 1: 0.55, 2: 0.59 } as const;
 /** Pairs play at both ends of the ladder, so a level is worth the same everywhere. */
 const PLACES = [2.3, 4.5, 6.8] as const;
+/** Where styles are weighed: friendlies go up to level 0, and a career starts near the other end. */
+const RUNGS = [0, 3, 7.4] as const;
 
 const within = (v: number, lo: number, hi: number): boolean => v >= lo && v <= hi;
 
@@ -450,16 +452,16 @@ const SECTIONS: Section[] = [
   {
     id: 'styles',
     title: 'Styles are different, not better',
-    note: 'A pair with one style against pairs of mixed styles with the same rating, among strong players and among beginners.',
-    jobs: STYLES.flatMap((style) => [3, 7.4].map((rating) => ({ label: `${style}/${rating}`, job: match({ style, rating }), n: 500, batch: 50 }))),
+    note: 'A pair with one style against pairs of mixed styles with the same rating, among the very best, strong players and beginners.',
+    jobs: STYLES.flatMap((style) => RUNGS.map((rating) => ({ label: `${style}/${rating}`, job: match({ style, rating }), n: 500, batch: 50 }))),
     report: (get) =>
       STYLES.map((s) => {
-        const both = [3, 7.4].map((rating) => get(`${s}/${rating}`));
+        const all = RUNGS.map((rating) => get(`${s}/${rating}`));
         return {
           what: s,
-          target: '42% to 58% of matches at both levels',
-          measured: both.map((t, i) => `level ${[3, 7.4][i]}: ${pct(matchRate(t))} ± ${pct(matchError(t))}, ${pct(pointRate(t))} of points`).join('; '),
-          ok: both.every((t) => within(matchRate(t), 0.42, 0.58)),
+          target: '42% to 58% of matches at every level',
+          measured: all.map((t, i) => `level ${RUNGS[i]}: ${pct(matchRate(t))} ± ${pct(matchError(t))}, ${pct(pointRate(t))} of points`).join('; '),
+          ok: all.every((t) => within(matchRate(t), 0.42, 0.58)),
         };
       }),
   },

@@ -83,7 +83,7 @@ export const HELP: Record<Topic, Help> = {
       { part: 'buttons', only: 'sticks', name: 'The list', text: 'What you can play from here. Pick one, then drag the target and set power and spin. You can also tap your target first. The bar with its name takes you back.' },
       { part: 'buttons', only: 'sticks', name: 'Safe', text: 'With this one they don\'t get an easy ball. It is seldom the best one.' },
       { part: 'buttons', only: 'touch', name: 'Struck through', text: 'Not with this ball. The reason stands below it.' },
-      { part: 'buttons', needs: 'later', name: 'Let it bounce', text: 'You let the ball go by and hit it after the bounce or the glass. It gives you more time, and them as well. Or you leave it to your partner.' },
+      { part: 'buttons', needs: 'later', name: 'Let it bounce', text: 'You let the ball go by and hit it after the bounce or the glass, or you leave it to your partner. More time for you and for them. Do that with a really hard ball.' },
       { part: 'buttons', needs: 'power', name: 'Power', text: 'Harder gives them less time, and you a bigger ring. For a lob it is the height. The small mark is your usual swing.' },
       { part: 'buttons', needs: 'spin', name: 'Spin', text: 'Slice stays low, topspin jumps, side spin turns off the glass to your racket side. More is harder to control, above all on a fast ball.' },
       { part: 'buttons', needs: 'spin', name: 'Safe or risky', text: 'Little power and spin nearly always goes in. The better you are at a shot, the less control a risky one costs.' },

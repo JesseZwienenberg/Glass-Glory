@@ -70,6 +70,8 @@ export interface Physics {
   outside: boolean;
   /** A hard ball leaves its speed in the glass and one with a lot of topspin climbs it, see `CLIMB`. False for points from before that. */
   climbs: boolean;
+  /** A ball that climbs the glass stays lower than it did and keeps little of its speed along it, so it comes down close to the court. False for points from before that. */
+  close: boolean;
   windX: number;
   windY: number;
 }
@@ -90,6 +92,7 @@ export function physicsOf(c: Conditions): Physics {
     holds: true,
     outside: true,
     climbs: true,
+    close: true,
     windX: c.indoor ? 0 : c.windX,
     windY: c.indoor ? 0 : c.windY,
   };
@@ -101,12 +104,12 @@ export function physicsOf(c: Conditions): Physics {
  * as it left the racket: the turf gives every ball some), a ball that goes `into` it too softly rolls off and one that
  * goes in too hard springs off, and one that mostly runs `along` it slides on. Speeds in m/s.
  */
-export function holdOf(spin: number, into: number, along: number): number {
+export function holdOf(ph: Physics, spin: number, into: number, along: number): number {
   const straight = into / Math.sqrt(into * into + along * along);
-  return HOLD * ramp(spin, 100, 320) * ramp(into, 3.5, 8) * (1 - ramp(into, 11, 15)) * ramp(straight, 0.25, 0.55);
+  return (ph.close ? HOLD.most : HOLD.before) * ramp(spin, 100, 320) * ramp(into, 3.5, 8) * (1 - ramp(into, 11, 15)) * ramp(straight, 0.25, 0.55);
 }
-/** Even the best ball is not held more often than this. */
-const HOLD = 0.85;
+/** Even the best ball is not held more often than `most`. It was `before` until `Rules.Press`. */
+export const HOLD = { most: 0.55, before: 0.85 };
 /** How much a ball climbs the glass, from 0 to 1, for the topspin it left the racket with. */
 export const climberOf = (top: number): number => ramp(top, CLIMB.from, CLIMB.to);
 const ramp = (v: number, from: number, to: number): number => (v <= from ? 0 : v >= to ? 1 : (v - from) / (to - from));
@@ -200,17 +203,32 @@ export class Flight {
   climbs = true;
   /** Whether it goes past every racket while it shoots up off the glass, see `SHOOTS_UP`. */
   shoots = true;
+  /** Whether people think of the wire before the ball gets there, see `Contact.gamble`. */
+  doubted = true;
 }
 
 /** What the glass gives a ball that climbs it, in m/s, when it would give any other ball `plain`. */
-export const glassLift = (plain: number, slip: number, climber: number): number =>
-  climber > 0 ? Math.min(CLIMB.most, plain + CLIMB.lift * climber * Math.max(0, slip - CLIMB.slip)) : plain;
+export function glassLift(ph: Physics, plain: number, slip: number, climber: number, along = 0): number {
+  const { most, lift, slip: from } = climbOf(ph);
+  return climber > 0 ? Math.min(most - CLIMB.shared * along, plain + lift * climber * Math.max(0, slip - from)) : plain;
+}
+/**
+ * What is left of the speed `v` along the back glass for a ball that climbs it, once it has bounced: it grips, so the faster it goes the more
+ * it loses.
+ */
+export function glassAlong(ph: Physics, v: number, climber: number): number {
+  if (!ph.close || climber === 0) return v;
+  const left = v / Math.sqrt(1 + (v / CLIMB.along) ** 2);
+  return v + (left - v) * Math.sqrt(climber);
+}
+/** What grips along the glass does not lift: the share of `CLIMB.shared` that goes off the climb of a ball that gets there with `v` along the glass. */
+export const glassShare = (ph: Physics, v: number, climber: number): number => (ph.close ? climber * ramp(Math.abs(v), CLIMB.slides, CLIMB.across) : 0);
 
 /** Ball state handed to and from `bounce`: velocity and spin. */
 const B = new Float64Array(6);
 
 /** Bounces the ball in B on a plane with inward normal n. `climber` is for the glass, see `CLIMB`. */
-function bounce(nx: number, ny: number, nz: number, e: number, mu: number, climber = 0): void {
+function bounce(nx: number, ny: number, nz: number, e: number, mu: number, climber = 0, ph: Physics | null = null, along = 0): void {
   let vx = B[0]!;
   let vy = B[1]!;
   let vz = B[2]!;
@@ -230,7 +248,7 @@ function bounce(nx: number, ny: number, nz: number, e: number, mu: number, climb
   vz -= (1 + e) * vn * nz;
   if (slip > 1e-9) {
     let k = Math.min(GRIP, (mu * (1 + e) * -vn) / slip);
-    if (climber > 0) k = glassLift(k * slip, slip, climber) / slip;
+    if (climber > 0 && ph) k = glassLift(ph, k * slip, slip, climber, along) / slip;
     const dx = -k * sx;
     const dy = -k * sy;
     const dz = -k * sz;
@@ -254,15 +272,18 @@ const turfBounceAt = (ph: Physics, vn: number): number => ph.turfBounce * (1 - 0
  * comes off with only `rest` of what is on top. How much of a climber a ball is grows between `from` and `to` rad/s; `lift` is what it gets for
  * every m/s that it slips faster than `slip`, and `most` the most that the glass can give any ball. Above 1, `pow` makes a little topspin enough
  * not to die, and `bend` makes the last bit of it count most for climbing. So a kick leaves over the side, a flat smash is hard to dig out of
- * the corner, and only a ball with topspin comes back over the net.
+ * the corner, and only a ball with topspin comes back over the net. Along the glass a climber keeps less than `along`, and one that got there
+ * faster than `slides` climbs up to `shared` slower for it, in full from `across`. `curl` is the share of its other spin that is
+ * left. That is what keeps a por tres close to the court.
  */
-export const CLIMB = { hard: 10.6, spun: 5.3, rest: 0.17, dies: 0.9, from: 90, to: 200, slip: 5, lift: 1, most: 5.5, least: 2, pow: 4.2, bend: 1.2 };
+export const CLIMB = { hard: 10.6, spun: 5.3, rest: 0.17, dies: 0.9, from: 90, to: 200, slip: 5, lift: 1, most: 5.5, least: 2, pow: 4.2, bend: 1.2, along: 1.4, shared: 1.4, slides: 1, across: 3, curl: 0.3 };
 /** What counted before `Rules.Outside`, when a hard flat ball came off as fast as a good one. */
 const CLIMB_BEFORE = { ...CLIMB, hard: 9.7, spun: 7.1, rest: 0.08, dies: -0.08, least: 0, pow: 1, bend: 1 };
+const climbOf = (ph: Physics): typeof CLIMB => (ph.outside ? CLIMB : CLIMB_BEFORE);
 const plainGlass = (ph: Physics, vn: number): number => ph.glassBounce * (1 - 0.0085 * Math.min(35, vn));
 export function glassBounceAt(ph: Physics, vn: number, climber = 0): number {
   const v = Math.abs(vn);
-  const { hard, spun, rest, dies, least, pow, bend } = ph.outside ? CLIMB : CLIMB_BEFORE;
+  const { hard, spun, rest, dies, least, pow, bend } = climbOf(ph);
   const from = hard + (spun - hard) * climber ** bend;
   if (!ph.climbs || v <= from) return plainGlass(ph, v);
   return Math.max(least, plainGlass(ph, from) * from + (rest * climber - dies * (1 - climber) ** pow) * (v - from)) / v;
@@ -305,7 +326,7 @@ function wire(out: Flight, ph: Physics, t: number, axis: 0 | 1, rng: Rng): void 
   const other = 1 - axis;
   const into = B[axis]!;
   const first = out.wireT === Infinity;
-  const hold = first ? holdOf(flags.spin, Math.abs(into), Math.abs(B[other]!)) : 0;
+  const hold = first ? holdOf(ph, flags.spin, Math.abs(into), Math.abs(B[other]!)) : 0;
   const held = rng.next() < hold;
   if (first) {
     out.wireT = t;
@@ -444,7 +465,15 @@ function touch(out: Flight, ph: Physics, hit: number, dir: number, t: number, rn
   if (onGlass) {
     // Straight from the racket into the own glass is a boast: that ball has all its speed left for the way back.
     const climber = stage === 0 ? 0 : flags.climber;
-    bounce(nx, ny, 0, stage === 0 ? plainGlass(ph, Math.abs(speedIn)) : glassBounceAt(ph, speedIn, climber), ph.glassGrip, climber);
+    const along = side ? 0 : glassShare(ph, B[0]!, climber);
+    bounce(nx, ny, 0, stage === 0 ? plainGlass(ph, Math.abs(speedIn)) : glassBounceAt(ph, speedIn, climber), ph.glassGrip, climber, ph, along);
+    if (!side && ph.close) {
+      B[0] = glassAlong(ph, B[0]!, climber);
+      // The spin that made it curve that way stays there as well.
+      const left = 1 + (CLIMB.curl - 1) * climber;
+      B[4] = B[4]! * left;
+      B[5] = B[5]! * left;
+    }
   } else {
     // Also after a net cord: a let needs a second bounce before the ball meets the wire.
     if (serve) return End.Fault;
@@ -489,6 +518,7 @@ export function simulate(out: Flight, ph: Physics, team: number, l: Launch, rng:
   out.leftT = Infinity;
   out.climbs = ph.climbs;
   out.shoots = ph.outside;
+  out.doubted = ph.close;
   B[3] = wx;
   B[4] = wy;
   B[5] = wz;

@@ -88,6 +88,11 @@ export class Contact {
   beside = 1;
   /** How much a hard ball gets stuck at the feet or against the body, 0 to about 1.5; filled in by `gauge`. */
   jam = 0;
+  /** How much a ball that comes hard gets out of hand, and how much a low one does for whoever wants to lift it, both 0 to about 1; filled in by `gauge`. */
+  hard = 0;
+  low = 0;
+  /** The chance that this ball never came: it has been to the wire of the fence, and that could have held it. */
+  gamble = 0;
   /** What makes this ball hard for this player; filled in by `gauge` in shots.ts. */
   trouble = 1;
   paceTrouble = 0;
@@ -120,6 +125,9 @@ export class Contact {
     this.forehand = o.forehand;
     this.beside = o.beside;
     this.jam = o.jam;
+    this.hard = o.hard;
+    this.low = o.low;
+    this.gamble = o.gamble;
     this.trouble = o.trouble;
     this.paceTrouble = o.paceTrouble;
     this.room = o.room;
@@ -169,6 +177,20 @@ export function jamOf(kind: ContactKind, speed: number, z: number, beside: numbe
   const least = by.least * rushOf(kind, slack);
   return hard * (least + (1 - least) * spot);
 }
+
+/**
+ * How much of a hard ball a racket has to take, from 0 to 1. Off the glass nothing is left of that, which is why people leave it. Right
+ * off the turf there is `TURF` of it, and overhead only what comes at somebody counts: a lob falls fast as well, but on a line that everybody can see.
+ */
+export function hardOf(kind: ContactKind, speed: number, flat: number, by: { from: number; to: number }): number {
+  if (kind === Kind.Volley) return share((speed - by.from) / (by.to - by.from));
+  if (kind === Kind.Ground) return TURF * share((speed - by.from) / (by.to - by.from));
+  return kind === Kind.Overhead ? share((flat - by.from) / (by.to - by.from)) : 0;
+}
+const TURF = 0.7;
+/** How low a ball is that has bounced, from 0 to 1. */
+export const lowOf = (kind: ContactKind, z: number, by: { from: number; to: number }): number =>
+  kind === Kind.Ground || kind === Kind.Glass ? share((by.from - z) / (by.from - by.to)) : 0;
 
 /** Somebody who is steered needs this many seconds to get the racket to a ball that is already within reach. */
 const SWING = 0.05;
@@ -274,8 +296,11 @@ export function findContacts(
     const score = bestScore[k]!;
     c.ok = score > 0;
     if (!c.ok) continue;
-    if (score > best) best = score;
     const i = bestIndex[k]!;
+    c.gamble = f.doubted && f.t[i]! > f.wireT ? f.hold : 0;
+    // Whoever can take it before the fence goes for it, rather than wait and see whether it comes back.
+    const sure = score * (1 - c.gamble);
+    if (sure > best) best = sure;
     const stage = f.stage[i]!;
     c.kind = k as ContactKind;
     c.past = f.y[i]! * own < 0;

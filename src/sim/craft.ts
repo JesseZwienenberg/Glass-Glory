@@ -25,9 +25,11 @@ export const Rules = {
   Climb: 7,
   /** A ball that goes out over the side is in play until it is down, and whoever gets there in time brings it back. */
   Outside: 8,
+  /** A really hard ball is hard to control for everybody, a rulo can be stopped before it gets to the fence, and a smash that leaves over the side comes down close to the court. */
+  Press: 9,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
-export const NOW: Rules = Rules.Outside;
+export const NOW: Rules = Rules.Press;
 
 /** The average attribute of a level 8 and of the very best, a level 0. */
 const NOVICE = 41;
@@ -46,7 +48,7 @@ export const CRAFT = {
     bandeja: 0.3, vibora: 0.39, smash: 0.36, kick: 0.44, drop: 0, rulo: 0.2,
   } as Record<Shot, number>,
   /** Share of the pace in `DATA` that a master gets on a smash or a víbora. */
-  heavy: { smash: 0.9, kick: 1.15, vibora: 0.9 } as Partial<Record<Shot, number>>,
+  heavy: { smash: 0.9, kick: 1.15, vibora: 0.9, rulo: 0.75 } as Partial<Record<Shot, number>>,
   /**
    * What goes off the pace of a ball out of the air for every metre further from the net than `from`, up to `to`: a share of all that is faster
    * than `above`, in m/s. It is what makes a deep lob worth playing: from back there nobody hits a winner past two people who come to the net.
@@ -108,11 +110,24 @@ export const CRAFT = {
    * something. `block` is what a point of the quality takes away.
    */
   jam: { from: 10, to: 18, least: 0.4, wide: 4, weak: 0.8, loose: 1.3, most: 0.9, block: 0.03 },
+  /**
+   * A hard ball that is not left for the glass (see `hardOf`), wherever it comes: it counts `from` this many metres per second and in full at
+   * `to`, for everybody. In full the spread gets `wide` times wider on top (at level 8 `weak` of that is gone, because there a hard ball costs
+   * so much already), and a lob `lob` times on top of that: nobody lifts a ball over two people without the time to get under it. What
+   * it does not cost is pace. A volley at full power is not jammed either: it goes `flat` lower over the net, a share of the room it has there,
+   * and gets `wild` times wider for it. `block` is what a point of the quality takes away.
+   */
+  hard: { from: 9, to: 17, wide: 1.1, weak: 0.7, lob: 0.7, wild: 0.1, flat: 0.3, block: 0.03 },
+  /** A ball that is still low, `from` this height down to `to`: a lob from there gets `lob` times wider on top. Hitting through it is not harder than it was. */
+  low: { from: 0.7, to: 0.3, lob: 1.2 },
 };
+
+/** What counted before `Rules.Press`. */
+const SIXTH: typeof CRAFT = { ...CRAFT, heavy: { smash: 0.9, kick: 1.15, vibora: 0.9 }, hard: { ...CRAFT.hard, wide: 0, lob: 0, wild: 0, flat: 0 }, low: { ...CRAFT.low, lob: 0 } };
 
 /** What counted before `Rules.Outside`. */
 const FIFTH: typeof CRAFT = {
-  ...CRAFT,
+  ...SIXTH,
   muscle: { ...CRAFT.muscle, vibora: 0.45, smash: 0.27, kick: 0.2 },
   heavy: { smash: 0.74, kick: 0.8 },
   far: { ...CRAFT.far, less: { smash: 0.14, kick: 0.14 } },
@@ -148,7 +163,7 @@ const FIRST: typeof CRAFT = {
 };
 /** What counted from then until `Rules.Master`. */
 const SECOND: typeof CRAFT = { ...THIRD, precise: { plain: 0.3, fine: 0.25, master: 0 } };
-export const dialsOf = (rules: Rules): typeof CRAFT => (rules === Rules.Craft ? FIRST : rules < Rules.Master ? SECOND : rules < Rules.Jam ? THIRD : rules < Rules.Climb ? FOURTH : rules < Rules.Outside ? FIFTH : CRAFT);
+export const dialsOf = (rules: Rules): typeof CRAFT => (rules === Rules.Craft ? FIRST : rules < Rules.Master ? SECOND : rules < Rules.Jam ? THIRD : rules < Rules.Climb ? FOURTH : rules < Rules.Outside ? FIFTH : rules < Rules.Press ? SIXTH : CRAFT);
 
 export const averageOf = (a: Attributes): number => {
   let sum = 0;

@@ -7,7 +7,7 @@ import { Contact, KINDS, findContacts } from '../src/sim/contact.ts';
 import { HALF_WIDTH, facing, teamOf } from '../src/sim/court.ts';
 import { NOW } from '../src/sim/craft.ts';
 import { Match, type PointPlan } from '../src/sim/match.ts';
-import { Flight, holdOf, losesPoint, simulate } from '../src/sim/physics.ts';
+import { Flight, NORMAL_CONDITIONS, holdOf, losesPoint, physicsOf, simulate } from '../src/sim/physics.ts';
 import { makePlayer, mindOf } from '../src/sim/players.ts';
 import { decide } from '../src/sim/policy.ts';
 import { perfectFlight, previewShot } from '../src/sim/preview.ts';
@@ -17,6 +17,7 @@ import { legalShots } from '../src/sim/shots.ts';
 import type { SimPlayer } from '../src/sim/types.ts';
 import { setupFor } from './helpers.ts';
 
+const ph = physicsOf(NORMAL_CONDITIONS);
 const context = (seed: number, rating = 2): ReturnType<typeof contextOf> => {
   const p = (k: number): SimPlayer => makePlayer({ id: `f${seed}-${k}`, rating });
   return contextOf([{ players: [p(0), p(1)], chemistry: 0.5, tactic: 'balanced' }, { players: [p(2), p(3)], chemistry: 0.5, tactic: 'balanced' }], mindOf);
@@ -57,13 +58,13 @@ const backInto = (f: Flight): number => {
 
 describe('the side fence', () => {
   test('holds a ball with spin that goes in firm and straight', () => {
-    const good = holdOf(320, 9, 6);
-    expect(good).toBeGreaterThan(0.8);
-    expect(holdOf(150, 9, 6)).toBeLessThan(good / 2);
-    expect(holdOf(320, 4.5, 3)).toBeLessThan(good / 2);
-    expect(holdOf(320, 14, 9)).toBeLessThan(good / 2);
-    expect(holdOf(320, 4, 12)).toBeLessThan(good / 2);
-    expect(holdOf(60, 9, 6)).toBe(0);
+    const good = holdOf(ph, 320, 9, 6);
+    expect(good).toBeGreaterThan(0.5);
+    expect(holdOf(ph, 150, 9, 6)).toBeLessThan(good / 2);
+    expect(holdOf(ph, 320, 4.5, 3)).toBeLessThan(good / 2);
+    expect(holdOf(ph, 320, 14, 9)).toBeLessThan(good / 2);
+    expect(holdOf(ph, 320, 4, 12)).toBeLessThan(good / 2);
+    expect(holdOf(ph, 60, 9, 6)).toBe(0);
   });
 
   test('a ball that it holds drops straight down, and any other one comes back into the court', () => {

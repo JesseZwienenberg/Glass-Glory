@@ -279,6 +279,12 @@ export function estimate(r: Rally, ch: Choice): number {
 
 const shotNoise = new Float64Array(SHOTS.length);
 
+/**
+ * What it costs to wait for a ball that the wire of the fence may hold, for every bit of chance that it does. By the time somebody plays it
+ * the wire has let it go, but they had to choose before they knew: so a rulo is better stopped before it gets there.
+ */
+const WAIT_AND_SEE = 0.45;
+
 /** What people hit at each other, and how far behind somebody a ball lands that passes them at their feet. */
 const HARD: readonly Shot[] = ['smash', 'volley'];
 const FEET = 0.8;
@@ -357,7 +363,7 @@ export function decide(r: Rally, out: Choice, habit: Habit | null = null): Choic
     const depth = Math.abs(c.y);
     // Beginners hit the ball as soon as they can, also when the glass would give them time.
     const rush = k === Kind.Ground && depth > 6.8 && r.contacts[Kind.Glass]!.ok ? mind.rush : 0;
-    const moment = rush + noise * 0.6 * rng.tri();
+    const moment = rush - WAIT_AND_SEE * c.gamble + noise * 0.6 * rng.tri();
     const shots = legalShots(c, r.isReturn);
     for (let s = 0; s < shots.length; s++) {
       const spec = shots[s]!;

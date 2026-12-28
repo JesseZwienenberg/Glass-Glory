@@ -246,11 +246,14 @@ export function clampSpot(team: number, x: number, y: number, side = 0): [number
 
 /** From here on a block comes back so loose that somebody should know why. */
 export const JAMMED = 0.3;
+/** And from here on a ball comes so hard that the circle is a lot bigger, wherever it comes. */
+const FAST = 0.5;
 
 /** How the ball feels, from the time to spare and everything else that makes it hard. */
-export function feelOf(c: Contact): 'Comfortable' | 'Hurried' | 'Stretched' | 'Hard at your feet' | 'Hard at your body' {
+export function feelOf(c: Contact): 'Comfortable' | 'Hurried' | 'Stretched' | 'Very fast' | 'Hard at your feet' | 'Hard at your body' {
   if (c.jam >= JAMMED) return c.z < 0.8 || c.kind === Kind.Ground ? 'Hard at your feet' : 'Hard at your body';
   if (c.slack < 0.12) return 'Stretched';
+  if (c.hard >= FAST) return 'Very fast';
   return c.rush > 0.35 ? 'Hurried' : 'Comfortable';
 }
 

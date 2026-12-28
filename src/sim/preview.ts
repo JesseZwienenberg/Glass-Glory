@@ -5,7 +5,7 @@ import { timeToReach, type Body } from './movement.ts';
 import { BALL_RADIUS, End, Ev, Flight, free, freeFlight, losesPoint, simulate, type Launch, type Physics, type ServeBox } from './physics.ts';
 import { advance, followDelay, readDelay, readiness, recoverDelay, strainOf, type Choice, type Rally } from './rally.ts';
 import { Rng } from './rng.ts';
-import { flightTime, newStroke, perturb, solveLaunch, spreadFactor, spreadOf, strokeOf, type Spread } from './shots.ts';
+import { flightTime, newStroke, paceOf, perturb, solveLaunch, spreadFactor, spreadOf, strokeOf, type Spread } from './shots.ts';
 
 /**
  * What the player may see while choosing. Everything here comes from the functions that also
@@ -29,6 +29,8 @@ export interface ShotPreview {
   drops: number;
   /** Speed at the racket in m/s. */
   speed: number;
+  /** The share of the pace of this swing that is lost because the ball has to get up over the net first. */
+  slowed: number;
 }
 
 const BITS = 9;
@@ -185,6 +187,7 @@ export function previewShot(r: Rally, ch: Choice, out: Flight = new Flight()): S
     low: { x: net ? sum / net : 0, wide: net ? 1.6 * Math.sqrt(Math.max(0, squares / net - (sum / net) ** 2)) : 0 },
     drops: counted ? drops / counted : 0,
     speed: Math.hypot(nominal.vx, nominal.vy, nominal.vz),
+    slowed: stroke.apex > 0 ? 0 : Math.max(0, 1 - Math.hypot(ch.tx - nominal.x, ch.ty - nominal.y) / (paceOf(stroke, r.contacts[ch.contact]!) * time)),
   };
 }
 

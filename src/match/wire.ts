@@ -5,9 +5,9 @@ import type { Choice, Rally } from '../sim/rally.ts';
 import type { Shot } from '../sim/types.ts';
 import { powerOf, spinOf, withPower, withSpin } from './options.ts';
 
-/** How many arrows on the fence point down: 0 is hardly ever, 3 is more often than not. */
+/** How many arrows on the fence point down: 0 is hardly ever, 3 is nearly half the time or more, and more than `HOLD.most` there is not. */
 export type Drops = 0 | 1 | 2 | 3;
-const FROM = [0.12, 0.3, 0.48];
+const FROM = [0.1, 0.25, 0.42];
 
 /** Counted over the balls that go in: the ring already says how many of them do. */
 export const dropsOf = (p: ShotPreview): Drops => FROM.filter((v) => p.chanceIn > 0 && p.drops / p.chanceIn >= v).length as Drops;
@@ -37,9 +37,9 @@ const HELPS: readonly (readonly [says: string, change: (c: Choice) => Choice])[]
 const ACROSS = [4.5, 3.9, 3.3];
 const DEEP = [2.6, 3.4, 4.4];
 /** Below this the best there is from here is not worth a word either. */
-const WORTH = 0.35;
+const WORTH = 0.3;
 /** A smaller gain is not worth a word. */
-const CLEARLY = 0.1;
+const CLEARLY = 0.07;
 const trial = new Flight();
 
 /** When no small step helps: another place to aim at, on either fence, first with this swing and then with a firm one full of spin. */

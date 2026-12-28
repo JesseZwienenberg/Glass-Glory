@@ -1,5 +1,5 @@
 import { GATE, HALF_LENGTH, HALF_WIDTH, facing, netHeight, sideFenceHeight } from './court.ts';
-import { Kind, jamOf, rushOf, type Contact } from './contact.ts';
+import { Kind, hardOf, jamOf, lowOf, rushOf, type Contact } from './contact.ts';
 import { CRAFT, NOW, Rules, averageOf, besides, dialsOf, greenIn, greenOf } from './craft.ts';
 import { freeFlight, type Launch, type Physics } from './physics.ts';
 import { NONE, qualitiesOf, qualityIn, type Qualities } from './qualities.ts';
@@ -75,7 +75,7 @@ const DATA: Record<Shot, ShotData> = {
   // An easy swing with a lot of spin, that bounces right in front of the side fence. The rest is up to the wire: see `holdOf`.
   // Everybody sees it coming, and nobody knows whether the ball will come back.
   rulo: { pace: [13.5, 17], top: 275, side: 0, margin: 0.5, spread: 1.06, skill: [['overhead', 0.7], ['touch', 0.3]], recovery: 0.34, read: 0.9, disguise: 0.2,
-    targets: [[-4.1, 3.8], [4.1, 3.8], [-4, 4.7], [4, 4.7]] },
+    targets: [[-4.2, 3.2], [4.2, 3.2], [-4.1, 4.2], [4.1, 4.2]] },
 };
 
 const smashed = (s: Shot): boolean => s === 'smash' || s === 'kick';
@@ -310,9 +310,11 @@ export interface Stroke {
   most: number;
   /** What a ball out of the air loses with every step back from the net, see `CRAFT.far`; 0 for everything else. */
   far: number;
+  /** How much of a full swing it is for somebody who swings through a hard ball, 0 to 1: what that costs is where it goes, not how fast. */
+  through: number;
 }
 
-export const newStroke = (): Stroke => ({ spec: SHOT_SPECS.ground, pace: 0, margin: 0, apex: 0, spread: 1, absorb: 1, top: 0, side: 0, spin: 1, pull: 0, read: 1, recovery: 0, dip: 0, wobble: 1, heavy: 0, hand: 0, most: Infinity, far: 0 });
+export const newStroke = (): Stroke => ({ spec: SHOT_SPECS.ground, pace: 0, margin: 0, apex: 0, spread: 1, absorb: 1, top: 0, side: 0, spin: 1, pull: 0, read: 1, recovery: 0, dip: 0, wobble: 1, heavy: 0, hand: 0, most: Infinity, far: 0, through: 0 });
 
 /** What this swing becomes in these hands. */
 export function strokeOf(k: Skills, ch: Swing, out: Stroke = newStroke()): Stroke {
@@ -320,8 +322,11 @@ export function strokeOf(k: Skills, ch: Swing, out: Stroke = newStroke()): Strok
   if (ch.spin === undefined) return plainStroke(k, SHOT_SPECS[ch.shot], swingOf(ch), out);
   const { id } = SHOT_SPECS[ch.shot];
   const nerve = k.nerve[id]!;
-  if (ch.shot === 'volley') punchOf(k, ch.power ?? POWER_OF[ch.risk], nerve, out);
-  else {
+  if (ch.shot === 'volley') {
+    const power = ch.power ?? POWER_OF[ch.risk];
+    punchOf(k, power, nerve, out);
+    if (k.rules >= Rules.Press) out.through = Math.max(0, power);
+  } else {
     const swing = swingOf(ch, k.rules);
     plainStroke(k, SHOT_SPECS[ch.shot], swing, out);
     const pace = harder(swing.pace, k.stretch[id]!);
@@ -375,6 +380,7 @@ export function plainStroke(k: Skills, spec: ShotSpec, swing: RiskSpec, out: Str
   out.hand = 0;
   out.most = Infinity;
   out.far = dialsOf(k.rules).far.less[spec.name] ?? 0;
+  out.through = 0;
   return out;
 }
 
@@ -399,6 +405,7 @@ function punchOf(skills: Skills, power: number, nerve: number, out: Stroke): voi
   out.wobble = STEADY;
   out.most = Infinity;
   out.far = dialsOf(skills.rules).far.less.volley ?? 0;
+  out.through = 0;
 }
 
 /** Standard deviation of one stroke at skill 50 on a comfortable ball. */
@@ -546,6 +553,8 @@ export function gauge(p: SimPlayer, c: Contact, rules: Rules = NOW): Contact {
   c.room = 1;
   c.rush = 0;
   c.jam = 0;
+  c.hard = 0;
+  c.low = 0;
   c.flair = flairOf(p);
   if (c.kind === Kind.Serve) return c;
   const a = p.attributes;
@@ -569,6 +578,11 @@ export function gauge(p: SimPlayer, c: Contact, rules: Rules = NOW): Contact {
     if (dials.jam.wide) {
       c.jam = jamOf(c.kind, c.speed, c.z, c.beside, c.slack, c.halfVolley, dials.jam) * Math.exp(-dials.jam.block * q.blocking);
       m *= 1 + dials.jam.wide * (1 - dials.jam.weak * green) * c.jam;
+    }
+    if (rules >= Rules.Press) {
+      c.hard = hardOf(c.kind, c.speed, Math.hypot(c.vx, c.vy), dials.hard) * Math.exp(-dials.hard.block * q.blocking);
+      c.low = lowOf(c.kind, c.z, dials.low);
+      m *= 1 + dials.hard.wide * (1 - dials.hard.weak * green) * c.hard;
     }
   }
   if (c.flair) m *= signed(c, c.flair);
@@ -644,12 +658,14 @@ function signed(c: Contact, { ball, net }: Flair): number {
 }
 
 /** The trouble a ball gives for one particular shot. 1 is a training ball. */
-export const troubleFor = (c: Contact, { spec, absorb }: Pick<Stroke, 'spec' | 'absorb'>): number =>
+export const troubleFor = (c: Contact, { spec, absorb, through }: Pick<Stroke, 'spec' | 'absorb' | 'through'>): number =>
   c.trouble *
+  // Swinging at a hard ball with everything there is.
+  (1 + CRAFT.hard.wild * through * c.hard) *
   (1 + c.paceTrouble * absorb) *
   (spec.name === 'boast' ? 1 : c.room) *
-  // Lifting a ball over them without a bounce is a matter of feeling.
-  (spec.name === 'lob' && c.kind === Kind.Volley ? LOB_VOLLEY : 1);
+  // Lifting a ball over them without a bounce is a matter of feeling, and one that comes hard or low hardly lets itself be lifted.
+  (spec.name === 'lob' ? (c.kind === Kind.Volley ? LOB_VOLLEY : 1) * (1 + CRAFT.hard.lob * c.hard + CRAFT.low.lob * c.low) : 1);
 
 const LOB_VOLLEY = 1.35;
 
@@ -689,9 +705,9 @@ const PLAINLY = { dip: 0, wobble: 1, most: Infinity };
 const ON_THE_RUN = 0.75;
 
 /** Speed over the ground this player gives the shot, in m/s. */
-export function paceOf({ spec, pace, far }: Stroke, c: Contact): number {
-  // No time means no swing.
-  let v = pace * (1 - 0.35 * c.rush);
+export function paceOf({ spec, pace, far, through }: Stroke, c: Contact): number {
+  // No time means no swing, but a volley with everything in it hardly needs one.
+  let v = pace * (1 - 0.35 * c.rush * (1 - through));
   if (c.z < 2.5 && smashed(spec.name)) v *= 1 - 0.35 * (2.5 - c.z);
   // Whoever is on the way back hits it from behind the head.
   if (far) v -= far * Math.max(0, v - CRAFT.far.above) * Math.max(0, Math.min(CRAFT.far.to, Math.abs(c.y)) - CRAFT.far.from);
@@ -748,15 +764,15 @@ export function flightTime(c: Contact, s: Stroke, tx: number, ty: number): numbe
   const atNet = c.x + dx * share;
   // Whoever goes around the post from outside the court has nothing to go over.
   if (Math.abs(atNet) > HALF_WIDTH) return time;
-  const need = netHeight(atNet) + s.margin - c.z * (1 - share);
+  const need = netHeight(atNet) + s.margin * (1 - CRAFT.hard.flat * s.through * c.hard) - c.z * (1 - share);
   if (need > 0) {
     const min = Math.sqrt((2 * need) / (g * share * (1 - share)));
     if (min > time) time = min;
   }
-  // Whoever only just gets the racket in the way does not hit it: it floats back.
-  if (c.jam) {
+  // Whoever only just gets the racket in the way does not hit it: it floats back. Unless they swing at it anyway.
+  if (c.jam && s.through < 1) {
     const slowest = Math.sqrt((2 * Math.hypot(dist, c.z)) / Math.max(G, g));
-    if (slowest > time) time += (slowest - time) * Math.min(CRAFT.jam.most, CRAFT.jam.loose * c.jam);
+    if (slowest > time) time += (slowest - time) * Math.min(CRAFT.jam.most, CRAFT.jam.loose * c.jam) * (1 - s.through);
   }
   return time;
 }
@@ -894,7 +910,7 @@ export interface Idea extends Swing {
 }
 
 const idea = (shot: Shot, as: Shot, power: number, spin: number): Idea => ({ shot, risk: riskAt(power), power, spin, spec: SHOT_SPECS[shot], as: SHOT_SPECS[as], targets: SHOT_SPECS[as].targets });
-const PLAIN: readonly (readonly Idea[])[] = SHOTS.map((shot) => [idea(shot, shot, 0, SPINS[shot].usual), ...(shot === 'kick' ? [idea(shot, shot, 0.5, 1), idea(shot, shot, 1, SPINS.kick.usual)] : [])]);
+const PLAIN: readonly (readonly Idea[])[] = SHOTS.map((shot) => [idea(shot, shot, 0, SPINS[shot].usual), ...(shot === 'kick' ? [idea(shot, shot, 0.5, 1), idea(shot, shot, 1, SPINS.kick.usual)] : []), ...(shot === 'rulo' ? [idea(shot, shot, 0.25, 1)] : [])]);
 const PUNCHES: readonly Idea[] = [idea('volley', 'volley', 0, SPINS.volley.usual), idea('volley', 'block', -0.5, SPINS.volley.usual), idea('volley', 'drop', -1, 0.5)];
 
 /** The first thoughts about a shot. Nobody thinks of a drop volley from far away or from the ankles. */
@@ -976,8 +992,8 @@ function gateTargets(c: Contact): ShotSpec['targets'] {
  * Where a kick has to bounce to leave the court over the side it goes to (1 or -1 across) once it has been to the glass: this deep, and
  * the more to the middle the more it goes across, because then it gets to the fence by itself.
  */
-export const OVER_SIDE = 8.2;
-export const overSide = (x: number, side: 1 | -1): number => side * Math.max(0.8, Math.min(3.8, 2.5 + 0.5 * side * x));
+export const OVER_SIDE = 8.4;
+export const overSide = (x: number, side: 1 | -1): number => side * Math.max(2.7, Math.min(4, 3.15 + 0.22 * side * x));
 
 /** Every place worth aiming an idea at, on the court itself: the usual targets, and for a kick where it goes out over the side. */
 export function spotsFor({ shot, targets }: Idea, c: Contact): [number, number][] {
