@@ -1,7 +1,7 @@
 import { Kind, MAX_HEIGHT, OVERHEAD_FROM, SHOOTS_UP, lateFor, halfVolleyOf, heightOffGlass, heightScore, roomScore, spare, type ContactKind } from './contact.ts';
 import type { Seat } from './context.ts';
 import { HALF_WIDTH, OUTER_LENGTH, OUTER_WIDTH, facing, sideFenceHeight, sideGlassHeight } from './court.ts';
-import { timeToReach, type Body } from './movement.ts';
+import { alongWith, setOff, timeToReach, type Body } from './movement.ts';
 import { BALL_RADIUS, HELD_UP, climberOf, glassAlong, glassBounceAt, glassLift, glassShare, holdOf, type Physics } from './physics.ts';
 
 const G = 9.81;
@@ -41,8 +41,8 @@ export const reply = {
   dropped: 0,
   /** Chance that the ball leaves the court over the side fence and that nobody gets to it out there either. */
   over: 0,
-  /** Where and how that ball crosses the side fence, as long as `over` is more than 0: seconds after the hit, place, height, and speed across the court, away from the net and up. */
-  exit: { t: 0, x: 0, depth: 0, z: 0, vx: 0, vd: 0, vz: 0 },
+  /** Where and how that ball crosses the side fence, as long as `over` is more than 0: seconds after the hit, place, height, and speed across the court, away from the net and up. And when and where across the court it gets to its first wall. */
+  exit: { t: 0, x: 0, depth: 0, z: 0, vx: 0, vd: 0, vz: 0, wallT: 0, wallX: 0 },
 };
 
 /** When the ball is looked at between its first and second bounce, as a share of that time. */
@@ -92,6 +92,8 @@ function offer(kind: ContactKind, who: number, slack: number, x: number, depth: 
   reply.speed = speed;
   reply.halfVolley = half;
 }
+
+const runner: Body = { x: 0, y: 0, vx: 0, vy: 0, delay: 0, tx: 0, ty: 0, since: 0 };
 
 /**
  * Fills `reply` for a shot by `team` from (cx, cy, cz) along `arc` to a landing point at (tx, depth).
@@ -184,6 +186,8 @@ export function foreseeReply(
       exit.vx = late ? ux * across : ux;
       exit.vd = late ? -ud * off : ud;
       exit.vz = late ? rise - FLOATS * late : uz - G * toSide;
+      exit.wallT = time + Math.min(toGlass, toSide);
+      exit.wallX = tx + ux * Math.min(toGlass, toSide);
     }
   }
   for (let j = 0; j < 3; j++) {
@@ -288,12 +292,14 @@ export function foreseeReply(
     if (over === 0 || !ph.outside) continue;
     const { exit } = reply;
     const falls = exit.vd < 0 ? FLOATS : G;
+    const off = ph.lured ? Math.max(b.delay, exit.wallT + ph.doubts) : ph.doubts;
+    const from = ph.lured ? setOff(alongWith(b, exit.wallX, runner), legs, off, runner) : b;
     for (const z of OUT_THERE) {
       const s = (exit.vz + Math.sqrt(Math.max(0, exit.vz * exit.vz + 2 * falls * (exit.z + BALL_RADIUS - z)))) / falls;
       const x = exit.x + exit.vx * s * LAGS;
       const d = exit.depth + exit.vd * s * LAGS;
       if (x > OUTER_WIDTH || x < -OUTER_WIDTH || d > OUTER_LENGTH || d < -OUTER_LENGTH) continue;
-      const slack = exit.t + s - timeToReach(b, legs, x, d * dir, legs.stretch) - ph.doubts;
+      const slack = exit.t + s - timeToReach(from, legs, x, d * dir, legs.stretch) - off;
       if (slack > beyond) beyond = slack;
       const fall = exit.vz - falls * s;
       if (slack > 0 && over > 0.5) offer(Kind.Outside, i, slack, x, d, z, Math.sqrt(exit.vx * exit.vx + exit.vd * exit.vd + fall * fall), 1, 1);

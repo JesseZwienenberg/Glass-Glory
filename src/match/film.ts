@@ -6,9 +6,9 @@
 import { Contact, Kind, standAt } from '../sim/contact.ts';
 import { greenOf } from '../sim/craft.ts';
 import { coverSpot } from '../sim/formation.ts';
-import { BACK_FENCE, HALF_LENGTH, HALF_WIDTH, OUTER_WIDTH, facing, netHeight, sideFenceHeight, teamOf, type Team } from '../sim/court.ts';
-import { bodyAt, isOutside, outerX, outerY, throughGate, timeToReach, type Body, type Legs, type Spot } from '../sim/movement.ts';
-import { BALL_RADIUS, End, Ev, Flight, STEP, losesPoint, simulate, type EndKind, type Physics } from '../sim/physics.ts';
+import { BACK_FENCE, HALF_LENGTH, HALF_WIDTH, facing, netHeight, sideFenceHeight, teamOf, type Team } from '../sim/court.ts';
+import { alongWith, bodyAt, isOutside, outerX, setOff, throughGate, timeToReach, type Body, type Legs, type Spot } from '../sim/movement.ts';
+import { BALL_RADIUS, DOUBTS, End, Ev, Flight, STEP, losesPoint, simulate, type EndKind, type Physics } from '../sim/physics.ts';
 import type { Match } from '../sim/match.ts';
 import type { Choice, Rally, Reason, StrokeRecord } from '../sim/rally.ts';
 import { Rng } from '../sim/rng.ts';
@@ -270,8 +270,9 @@ export function wander(film: Film, seat: number, now: number, x: number, y: numb
 const OFF_WALL = 1.5;
 /** Seconds that somebody has to be earlier to take a ball on the side of their partner. */
 const THEIRS = 0.5;
-/** Seconds too late for a ball outside the court with which somebody still runs for it. */
-const JUST = 1;
+/** Metres from the middle and at least from the net at which somebody watches a ball go out over the side: behind the fence, and out of reach of where it lands. */
+const AT_FENCE = 4;
+const PAST_GATE = 2.6;
 /** Seconds after the ball is dead before that sinks in, and to run out. */
 const SINKS_IN = 0.08;
 const REST = 0.6;
@@ -295,26 +296,38 @@ function chase(film: Film, r: Rally, s: Stroke, seats: readonly number[]): void 
   const off = s.end === End.Out ? OFF_WALL : 0;
   let x = Math.sign(dx) * Math.min(4.4, Math.abs(dx), HALF_WIDTH - off);
   let y = back * Math.max(0.9, Math.min(9.3, Math.abs(dy), HALF_LENGTH - off));
-  const quickest = () => {
-    const runs = seats.map((seat) => {
-      const b = s.turns.findLast((q) => q.seat === seat)?.body ?? s.after[seat]!;
-      const { homeX } = r.ctx.seats[seat]!;
-      const across = homeX * x < 0;
-      return { seat, b, homeX, across, time: timeToReach(b, film.legs[seat]!, x, y) + (across ? THEIRS : 0) };
-    });
-    return { runs, first: runs.reduce((p, q) => (q.time < p.time ? q : p)) };
-  };
-  let { runs, first } = quickest();
-  if (s.path.out && Math.abs(dx) < OUTER_WIDTH) {
-    // It went out over the side. Somebody who only just doesn't make it runs out after it; otherwise they watch it go.
-    const near = [x, y] as const;
-    [x, y] = [outerX(dx), outerY(dy)];
-    const out = quickest();
-    if (out.first.time < dead + JUST) ({ runs, first } = out);
-    else [x, y] = near;
+  /** Who sets off later than they could: where they are by then. */
+  const offs: (Body | undefined)[] = [];
+  const bodyOf = (seat: number): Body => s.turns.findLast((q) => q.seat === seat)?.body ?? s.after[seat]!;
+  const { out } = s.path;
+  if (out && Math.abs(out.y) < HALF_LENGTH) {
+    // It goes out over the side, and nobody gets there. They go along with it to the glass like whoever does get there, and then to where it leaves:
+    // somebody who runs out for nothing ends up beside the ball, and seems to let it drop.
+    [x, y] = [Math.sign(out.x) * AT_FENCE, back * Math.max(PAST_GATE, Math.min(9, Math.abs(out.y)))];
+    for (const seat of seats) {
+      if (seat === r.steerable) continue;
+      const b = bodyOf(seat);
+      const at = Math.max(b.since + b.delay, wallOf(s).t + DOUBTS.now);
+      offs[seat] = setOff(alongWith(b, wallOf(s).x, along), film.legs[seat]!, at, { ...b });
+    }
   }
+  const runs = seats.map((seat) => {
+    const b = bodyOf(seat);
+    const { homeX } = r.ctx.seats[seat]!;
+    const across = homeX * x < 0;
+    const off = offs[seat];
+    return { seat, b, off, homeX, across, time: (off?.since ?? 0) + timeToReach(off ?? b, film.legs[seat]!, x, y) + (across ? THEIRS : 0) };
+  });
+  const first = runs.reduce((p, q) => (q.time < p.time ? q : p));
   film.over!.chaser = first.seat;
-  for (const { seat, b } of runs) {
+  for (const { seat, b, off } of runs) {
+    if (seat === first.seat && off) {
+      alongWith(b, wallOf(s).x, b);
+      Object.assign(off, { tx: x, ty: y });
+      s.turns.push({ seat, body: off });
+      runOut(film, s, seat, off);
+      continue;
+    }
     if (seat === first.seat) [b.tx, b.ty] = [x, y];
     else {
       coverSpot(r.ctx, seat, x, y, cover);
@@ -325,6 +338,9 @@ function chase(film: Film, r: Rally, s: Stroke, seats: readonly number[]): void 
   }
 }
 const cover = { x: 0, y: 0 };
+
+/** When a ball that leaves over the side got to its first wall, and where. */
+const wallOf = (s: Stroke): { t: number; x: number } => s.path.marks.find((m) => (m.on === 'glass' || m.on === 'mesh') && m.t < s.path.out!.t) ?? s.path.out!;
 
 /** Nobody goes on running after a dead ball. */
 function runOut(film: Film, s: Stroke, seat: number, b: Body): void {
@@ -512,6 +528,7 @@ export function ballAt(film: Film, t: number): readonly [number, number, number,
   return ballOn(s.path, t - s.at);
 }
 
+const along: Body = { x: 0, y: 0, vx: 0, vy: 0, delay: 0, tx: 0, ty: 0, since: 0 };
 const target: Body = { x: 0, y: 0, vx: 0, vy: 0, delay: 0, tx: 0, ty: 0, since: 0 };
 
 /** A run that starts as the body moves now and arrives where the ball will be played. */
@@ -525,7 +542,13 @@ function approach(b: Body, legs: Legs, c: Contact, stand: Body | null, thaw: Tha
   }
   let from = thaw ? thaw.t : b.since;
   let start: Spot = thaw ? thaw.spot : b;
-  if (!thaw && b.delay > 0) {
+  if (!thaw && c.off > 0) {
+    // Out of the court: first they go along with the ball to the glass, and when it comes up from there they turn and run.
+    from = Math.max(from, c.off);
+    alongWith(b, c.alongX, along);
+    if (t <= from) return bodyAt(along, legs, t, out);
+    start = bodyAt(along, legs, from, { x: 0, y: 0, vx: 0, vy: 0 });
+  } else if (!thaw && b.delay > 0) {
     // Nobody runs before they have read the ball.
     // On a reflex they lunge while they read it.
     from = b.since + Math.min(b.delay, Math.max(0, c.t - b.since - 0.26));
