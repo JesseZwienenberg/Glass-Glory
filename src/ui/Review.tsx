@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from 'preact/hooks';
+import type { ComponentChildren } from 'preact';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { teamOf } from '../sim/court.ts';
 import { currentServer } from '../sim/score.ts';
 import { describe, explain } from '../match/explain.ts';
-import type { Played } from '../match/played.ts';
+import { nicest, playedIn, type Played } from '../match/played.ts';
 import { accuracy, luckOf, mySteps, type Judgement, type Label } from '../match/review.ts';
 import { unpackChoice, type SessionSave } from '../match/session.ts';
 import { whenOf, type Names } from '../match/story.ts';
@@ -19,6 +20,16 @@ import { PointAgain, Points } from './Points.tsx';
 import { showMoment } from './moment.ts';
 import { Back, Close, Next } from './icons.tsx';
 
+/** How many of the points I played there are at first: the ones that are nicest to watch. */
+const FEW = 3;
+
+/** Where somebody was on the page when they went to the court, and which row they have looked at last: they come back to that one. */
+interface Spot {
+  top: number;
+  row: string;
+  y: number;
+}
+
 const MANY: Partial<Record<Label, string>> = { Inaccuracy: 'inaccuracies', Mistake: 'mistakes', Blunder: 'blunders' };
 
 export function Review() {
@@ -26,33 +37,77 @@ export function Review() {
   const [open, setOpen] = useState<number | null>(null);
   const [outcome, setOutcome] = useState<boolean | null>(null);
   const [point, setPoint] = useState<Played | null>(null);
+  const [every, setEvery] = useState(false);
+  const [points, setPoints] = useState(false);
+  const spot = useRef<Spot>({ top: 0, row: '', y: NaN });
   const names: Names = useMemo(() => ({ me: f.save.me, names: namesOf(f.save.setup, f.save.me) }), [f]);
   const all = judgements.value;
+  const played = useMemo(() => playedIn(f.save, names), [f, names]);
+  const best = useMemo(() => nicest(played, FEW), [played]);
+  const listed = points ? played : best;
+  const look = (i: number | null): void => {
+    if (i !== null) spot.current.row = `d${i}`;
+    setOpen(i);
+  };
+  const watch = (p: Played | null): void => {
+    if (p) spot.current.row = `p${p.key}`;
+    setPoint(p);
+  };
 
   if (retry.value && play.value) return <MatchScreen />;
   if (open !== null && all[open]) {
     return (
       <Moment
         index={open} j={all[open]} count={all.length} save={f.save} names={names} outcome={outcome}
-        go={(i) => { setOutcome(null); setOpen(i); }}
+        go={(i) => { setOutcome(null); look(i); }}
         again={() => tryAgain(open, (won) => { endRetry(); setOutcome(won); })}
       />
     );
   }
-  if (point) return <PointAgain key={point.key} film={point.film} when={point.when} names={names} leave={() => setPoint(null)} />;
-  return <Overview save={f.save} names={names} open={setOpen} watch={setPoint} />;
+  if (point) return <PointAgain p={point} among={listed} names={names} go={watch} />;
+  return (
+    <Overview save={f.save} names={names} open={look} every={every} setEvery={setEvery} spot={spot.current}>
+      <Points shown={listed} count={played.length} every={points} setEvery={setPoints} open={watch} />
+    </Overview>
+  );
 }
 
-function Overview({ save, names, open, watch }: { save: SessionSave; names: Names; open: (i: number) => void; watch: (p: Played) => void }) {
+interface OverviewProps {
+  save: SessionSave;
+  names: Names;
+  open: (i: number) => void;
+  /** Every decision, and not only the ones that are worth another look. */
+  every: boolean;
+  setEvery: (on: boolean) => void;
+  spot: Spot;
+  children: ComponentChildren;
+}
+
+function Overview({ save, names, open, every, setEvery, spot, children }: OverviewProps) {
   const all = judgements.value;
   const us = teamOf(save.me);
   const { score } = save.state;
   const won = score.winner === us;
   const total = save.keys.reduce((n, k) => n + mySteps(k, save.me).length, 0);
   const ready = all.length + lost.value >= total;
-  const [every, setEvery] = useState(false);
+  const page = useRef<HTMLDivElement>(null);
   const [fresh] = useState(() => firstTime('review'));
   const { tally } = save;
+
+  const rowAt = (row: string): number => page.current!.querySelector(`[data-row="${row}"]`)?.getBoundingClientRect().top ?? NaN;
+  useLayoutEffect(() => {
+    const p = page.current!;
+    p.scrollTop = spot.top;
+    // The row they have looked at last is where the one was that they tapped. More decisions may have come in above it, too.
+    const off = rowAt(spot.row) - spot.y;
+    if (off) p.scrollTop += off;
+  }, []);
+  /** Just before anything on the page is tapped. */
+  const mark = (e: MouseEvent): void => {
+    const row = (e.target as Element).closest<HTMLElement>('[data-row]')?.dataset['row'] ?? '';
+    spot.top = page.current!.scrollTop;
+    spot.y = rowAt(row);
+  };
 
   useEffect(() => {
     // The pair that won takes the applause.
@@ -68,7 +123,7 @@ function Overview({ save, names, open, watch }: { save: SessionSave; names: Name
   const counts = (['Brilliant', 'Best', 'Good', 'Inaccuracy', 'Mistake', 'Blunder'] as Label[]).map((label) => [label, all.filter((j) => j.label === label).length] as const);
 
   return (
-    <div class="review">
+    <div class="review" ref={page} onClickCapture={mark}>
       <header class={won ? 'won' : 'lost'}>
         <HelpButton topic="review" />
         <h1>{won ? 'You win' : 'They win'}</h1>
@@ -100,7 +155,7 @@ function Overview({ save, names, open, watch }: { save: SessionSave; names: Name
             const log = save.keys[j.key]!;
             const s = log.before.score;
             return (
-              <li key={`${j.key}-${j.step}`}>
+              <li key={`${j.key}-${j.step}`} data-row={`d${index}`}>
                 <button type="button" onClick={() => open(index)}>
                   <Badge label={j.label} />
                   <span class="what">
@@ -116,7 +171,7 @@ function Overview({ save, names, open, watch }: { save: SessionSave; names: Name
         {all.length > 0 && <button type="button" class="more" onClick={() => setEvery(!every)}>{every ? 'Only the important ones' : `All ${all.length} decisions`}</button>}
       </section>
 
-      <Points save={save} names={names} open={watch} />
+      {children}
 
       <section>
         <h2>The match in numbers</h2>

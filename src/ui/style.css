@@ -187,9 +187,12 @@ small { font-size: 15px; line-height: 1.2; }
 .ending.good .shout { color: var(--ball); }
 .see-again { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 16px 0 12px; background: var(--panel); font-size: 18px; font-weight: 700; pointer-events: auto; }
 .see-again .icon { width: 22px; height: 22px; color: var(--ball); }
-.rewinds { position: absolute; top: 0; right: 12px; display: flex; gap: 6px; }
+.rewinds { position: absolute; top: 0; right: 12px; }
 .opening .see-again { justify-self: end; margin-right: 12px; }
 .replay .auto { width: fit-content; margin: 0 0 8px; padding: 3px 18px 4px 10px; background: var(--ball); color: #101a05; font-weight: 700; clip-path: polygon(0 0, 100% 0, calc(100% - var(--slant)) 100%, 0 100%); }
+.replay .go { margin-top: 12px; pointer-events: auto; }
+.replay .go .play { font-size: 25px; }
+.replay .go .tool { width: 56px; min-height: 60px; background: var(--raised); }
 .replay strong { display: block; font-size: 40px; font-weight: 800; line-height: 1; animation: shout 0.28s cubic-bezier(0.2, 0.9, 0.3, 1); }
 @keyframes shout { from { transform: scale(1.35); opacity: 0; transform-origin: left; } }
 
@@ -488,7 +491,7 @@ th[scope='row'], th:first-child { padding-left: 0; text-align: left; color: var(
   .unpick { min-height: 44px; }
   .ways button { min-height: 44px; }
   .go .play { min-height: 56px; }
-  .card .go .play { font-size: 25px; }
+  .card .go .play, .replay .go .play { font-size: 25px; }
   .hint, .info, .advice { font-size: 16px; }
   .hint.lesson { min-height: 58px; }
   .hint.lesson strong { font-size: 18px; }

@@ -500,3 +500,4 @@ One line each: what was chosen, and why.
 - **It shows the last five strokes first, and "From the serve" the rest**: what was cool is nearly always at the end, and a rally of twenty strokes takes half a minute. Something rare earlier in the point is always in it.
 - **The deciding ball comes slowly from close by, all others as they were**: that is what somebody wants to see again, and it makes the replay more than the same picture twice.
 - **The analysis only has the points I played**: the others are played by the engine and the save keeps no more of them than who won. There are some seven times as many of those as of mine, so keeping them would make every save a lot bigger.
+- **Back from the court you are where you were in the analysis** (28 December, from the test): a second point meant scrolling past the decisions and opening the list again, every time. The decisions had the same fault, so both remember it.
