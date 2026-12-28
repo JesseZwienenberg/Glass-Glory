@@ -44,6 +44,7 @@ function blockedFor(c: Contact, isReturn: boolean, legal: readonly Shot[]): Bloc
   if (c.kind === Kind.High && c.walls > 0) no('smash', 'Not off the glass');
   else if (c.kind === Kind.Overhead || c.kind === Kind.High) no('drop', 'Too high to drop');
   else if (c.kind === Kind.Volley) no('smash', `Too low, ${height(c.z)}`);
+  else if (c.kind === Kind.Behind) no('ground', 'It is behind you');
   else if (c.kind !== Kind.Outside) {
     if (isReturn) return out;
     if (c.z < OVERHEAD_FROM) no('smash', `Too low, ${height(c.z)}`);
@@ -263,7 +264,7 @@ export function feelOf(c: Contact): 'Comfortable' | 'Hurried' | 'Stretched' | 'V
 
 export function describeContact(c: Contact): string {
   if (c.kind === Kind.Serve) return '';
-  const side = c.kind === Kind.Overhead || (c.kind === Kind.High && !c.walls) ? 'Above your head' : c.forehand ? 'Forehand' : 'Backhand';
+  const side = c.kind === Kind.Overhead || (c.kind === Kind.High && !c.walls) ? 'Above your head' : c.kind === Kind.Behind ? 'Behind you' : c.forehand ? 'Forehand' : 'Backhand';
   const where = c.z < 0.5 ? 'very low' : c.z < 0.85 ? 'low' : c.z > 1.5 && c.z <= OVERHEAD_FROM ? 'shoulder high' : height(c.z);
   return `${side}, ${where}, ${feelOf(c).toLowerCase()}`;
 }

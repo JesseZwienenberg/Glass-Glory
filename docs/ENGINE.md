@@ -79,16 +79,16 @@ A ball that comes back is 2.5 to 4 m high two metres behind the net, so whoever 
 
 What it is worth, at level 0 up to 5.5 m from the net and with time to spare, on balls from real rallies (`val.ts`): a por tres to the better side goes on to win 72% and one to either side 62%, a hard flat smash through the middle 52%, and what the bots choose 73%; they choose the por tres in one case out of two. From further back it is worth less with every step. In whole matches nobody gets to about 11 por tres a match at level 0, 10 at level 2 and 3 at level 4, and hardly any at level 6; about 5 a match are reached outside at level 0. Somebody who kicks at every chance at level 0, however far from the net, sees one in seven gone at once and one in five fetched; from 3.5 to 5 m that is 39 and 19 in 100, from further back 5 and 10. Judge a smash on balls from real rallies: on easy ones that somebody made up everything looks faster.
 
-**A ball that has passed somebody** (`Kind.Behind`, dials in `BEHIND` in `contact.ts`) can still be boasted: they run after it and hit it on, into their own back glass and back over the net. It is there after the bounce, before or after the glass, for whoever still has the ball at least `past` (0.6 m) behind them when they get to it: no time to get around it. For a boast they don't have to, so they get `reach` (0.4 m) further than for any other stroke. It is the only shot for such a ball. With another way that is more comfortable than `enough` nobody thinks of it, so time never stops for a boast alone when an easy ball off the glass is on its way. It is played with the back to the net (`BLIND`), and what comes back is a high ball that the other pair can smash.
+**A ball that has passed somebody** (`Kind.Behind`, dials in `BEHIND` in `contact.ts`) can still be boasted: they run after it and hit it on, into their own back glass and back over the net. It is there after the bounce, before or after the glass, for whoever still has the ball at least `past` (0.6 m) behind them when they get to it: no time to get around it. For a boast they don't have to, so they get `reach` (0.4 m) further than for any other stroke. It is the only shot for such a ball. With another way that is more comfortable than `enough` nobody thinks of it, so time never stops for a boast alone when an easy ball off the glass is on its way. It is played with the back to the net (`BLIND`), and what comes back is a high ball that the other pair can smash. The higher it goes the longer it takes, but above the glass is wire: from far away `onGlass` in `shots.ts` keeps it low enough to come off the glass (`UNDER_WIRE`).
 
 Before `Rules.Rescue` a boast was only on offer less than 1.6 m from the glass, for a ball that could be driven or lobbed as well, and there it was seldom the best idea: the four of them played one in a match. At level 0 nobody got to fourteen balls a match that had passed them, bounced, and came by within 1.85 m of them behind their back. Now that is five. This is what the four of them do per match, and it makes a rally half a stroke to a whole one longer:
 
 | Level | Boasts | Over the net and in | Points won after it |
 | --- | --- | --- | --- |
-| 0 | 20 | 90% | 25% |
-| 2 | 22 | 77% | 21% |
-| 4 | 16 | 65% | 19% |
-| 7.4 | 12 | 55% | 18% |
+| 0 | 20 | 91% | 25% |
+| 2 | 21 | 79% | 25% |
+| 4 | 15 | 68% | 23% |
+| 7.4 | 10 | 58% | 21% |
 
 **After the back glass there are no overheads** (`GLASS_HIGH` in `shots.ts`), however high the ball is: a bajada, a normal stroke (hard, or a soft chiquita) or a lob. And nobody reaches as high there as at the net: `heightOffGlass` in `contact.ts`, 3 m near the net and 2.45 m at the back.
 
