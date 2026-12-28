@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { beforeAll, describe, expect, test } from 'vitest';
 import { bodyOf, dress } from '../src/data/cast.ts';
-import { ballAt, place, type Film } from '../src/match/film.ts';
+import { ballAt, place, wander, type Film } from '../src/match/film.ts';
 import { Session, newSave } from '../src/match/session.ts';
 import { teamOf } from '../src/sim/court.ts';
 import { B } from '../src/view/figure.ts';
@@ -45,9 +45,11 @@ describe('a take', () => {
           if (foot.k >= 0 || next.k >= 0) return;
           const moved = Math.hypot(next.x + b.root.x - foot.x - a.root.x, next.z + b.root.z - foot.z - a.root.z);
           expect(moved, `${take.n} at ${u}`).toBeLessThan(0.045);
-          expect(foot.up, `${take.n} at ${u}`).toBeLessThan(0.11);
+          expect(foot.up, `${take.n} at ${u}`).toBe(0);
         });
       }
+      // Real steps: nobody hangs in the air, and nobody runs without them.
+      for (const steps of take.up) for (const [from, to] of steps) expect(to! - from!, `${take.n}`).toBeLessThan(0.56);
     }
   });
 
@@ -171,5 +173,70 @@ describe('a good player', () => {
       }
     }
     expect(seen).toBeGreaterThan(40);
+  });
+
+  test('has feet that stand on the floor or make a real step, also when a stroke begins or ends', () => {
+    const glides: number[] = [];
+    const stands: number[] = [];
+    const steps: number[] = [];
+    for (const f of films.slice(0, 12)) {
+      const was = new Map<string, { x: number; z: number; low: number; since: number; k: number }>();
+      watch(f, f.strokes[0]!.at - 0.6, f.over!.at, (t) => {
+        troupe.actors.forEach(({ puppet }, seat) => puppet.feet!.forEach((foot, i) => {
+          const side = (i === 0) === !puppet.left;
+          const [toe, ankle] = [bone(seat, side ? B.toeL : B.toeR), bone(seat, side ? B.footL : B.footR)];
+          const old = was.get(`${seat}${i}`);
+          const far = old ? Math.hypot(toe.x - old.x, toe.z - old.z) : 0;
+          // As low as a foot that stands, but on its way over the floor.
+          const low = toe.y < 0.06 && ankle.y < 0.135 && far > 1 / 60 ? (old?.low ?? 0) + far : 0;
+          if (old && low === 0 && old.low > 0) glides.push(old.low);
+          const turned = !old || old.k < 0 !== foot.k < 0;
+          if (old && turned) (old.k < 0 ? stands : steps).push(t - old.since);
+          was.set(`${seat}${i}`, { x: toe.x, z: toe.z, low, since: turned ? t : old.since, k: foot.k });
+        }));
+      });
+    }
+    expect(steps.length).toBeGreaterThan(500);
+    expect(Math.max(...glides)).toBeLessThan(0.45);
+    // Nobody hangs in the air, and a foot that has come down stays there for a moment.
+    expect(Math.max(...steps)).toBeLessThan(1.1);
+    expect(steps.filter((x) => x > 0.65).length / steps.length).toBeLessThan(0.02);
+    expect(stands.filter((x) => x < 0.075).length / stands.length).toBeLessThan(0.08);
+  });
+
+  test('goes to the ball with the whole body bit by bit, however far it is', () => {
+    let seen = 0;
+    for (const f of films) {
+      for (const s of f.strokes) {
+        const seat = s.hitter;
+        const { cue } = troupe.actors[seat]!;
+        // Right beside the fence there is no room to stand where the stroke wants it, and the hips have to make up for that.
+        if (Math.abs(standsAt(f, seat, s.at).x) > 4.7) continue;
+        let was: THREE.Vector3 | null = null;
+        watch(f, s.at - 0.45, s.at + 0.4, (t) => {
+          const hips = bone(seat, B.pelvis).sub(new THREE.Vector3(cue.x, 0, cue.z));
+          // Legs that jump as high as people can make some 5 metres per second of it.
+          if (was && t > s.at - 0.38) expect(hips.distanceTo(was) * 60, `${s.shot} at ${s.contact.z.toFixed(2)} m`).toBeLessThan(s.contact.z > 1.8 ? 6.5 : 4.5);
+          was = hips;
+          seen++;
+        });
+      }
+    }
+    expect(seen).toBeGreaterThan(4000);
+  });
+
+  test('breaks off the way of a stroke when somebody steers them away after it', () => {
+    const behind: number[] = [];
+    for (const f of films) {
+      const s = f.strokes.findLast((x) => !x.trick)!;
+      const { x, y } = place(f, s.hitter, s.at + 0.1, { x: 0, y: 0, vx: 0, vy: 0 });
+      const led: Film = { ...f, strokes: [...f.strokes.slice(0, f.strokes.indexOf(s)), { ...s, turns: [...s.turns] }], over: { ...f.over!, at: s.at + 3 } };
+      wander(led, s.hitter, s.at + 0.1, x < 0 ? x + 4 : x - 4, y);
+      const spot = place(led, s.hitter, s.at + 0.4, { x: 0, y: 0, vx: 0, vy: 0 });
+      const [at, to] = [standsAt(led, s.hitter, s.at + 0.4), toScene(spot.x, spot.y)];
+      behind.push(Math.hypot(at.x - to.x, at.z - to.z));
+    }
+    expect(behind.length).toBeGreaterThan(20);
+    expect(behind.reduce((a, b) => a + b, 0) / behind.length).toBeLessThan(0.4);
   });
 });

@@ -79,6 +79,21 @@ describe('the strokes of good players', () => {
     expect(off.at(-1)).toBeLessThan(0.1);
   });
 
+  test('boast with the back to the net, forehand or backhand, whichever side the ball is on then', () => {
+    const [front, back]: [number[], number[]] = [[], []];
+    // Seen from the body: how far the ball is on the side of the free hand, and which way it is turned.
+    stopAt(best, ['boast', 'bhboast'], 0, ({ kind, s, ball }) => {
+      const { cue, puppet } = troupe.actors[s.hitter]!;
+      expect(Math.abs(puppet.turn)).toBeGreaterThan(2.6);
+      const across = -looks(s.hitter) * (ball.x - cue.x) * (puppet.left ? -1 : 1);
+      (kind === 'boast' ? front : back).push(across);
+    });
+    expect(front.length).toBeGreaterThan(3);
+    expect(back.length).toBeGreaterThan(3);
+    expect(mean(front)).toBeLessThan(-0.4);
+    expect(mean(back)).toBeGreaterThan(0.4);
+  });
+
   test('point at a high ball with the free hand while it comes down, side-on', () => {
     const wrong: number[] = [];
     const side: number[] = [];

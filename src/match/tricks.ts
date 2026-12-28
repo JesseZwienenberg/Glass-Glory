@@ -1,7 +1,8 @@
 /**
- * Showing off: a stroke that is played through the legs or behind the back because its owner feels
+ * Showing off: a stroke that is played from under a leg or behind the back because its owner feels
  * like it. It is only what the stroke looks like. The engine never hears of it, so it changes
- * nothing about the ball, and the same stroke always gets the same answer.
+ * nothing about the ball, and the same stroke always gets the same answer. A ball between the legs
+ * is the exception: that is a shot of the engine, and the film says that it is one of these too.
  */
 import { Kind, type Contact } from '../sim/contact.ts';
 import { hash } from '../sim/rng.ts';
