@@ -170,6 +170,17 @@ def alive(lin):
     return out * (1 - inside_ * (1 - much))[..., None] * shadow[..., None]
 
 
+def behind_lips(lin):
+    """What is behind the edge of the lips is nearly black on the pictures, which shows as a gap above the teeth. This makes it as red as the lips are."""
+    v, u = (np.mgrid[0:HEAD, 0:HEAD].astype(np.float32) + 0.5) / HEAD
+    out = lin.copy()
+    for edge, end, (lo, hi) in ((0.049, 0.036, (0.391, 0.399)), (0.09, 0.104, (0.409, 0.417))):
+        red = np.median(lin[(np.abs(u - 0.5) < 0.025) & (v > lo) & (v < hi)], 0)
+        k = np.clip((u - end) / (edge - end) * 2, 0, 1) * (np.abs(u - (edge + end) / 2) < 0.0125) * ((v < 0.733) & (v > 0.695) | (v > 0.885) & (v < 0.935))
+        out += (red - out) * k[..., None]
+    return out
+
+
 def head(library, key, where):
     """
     The picture of a face, and what the game has to know about it. `where` has for every place on it where that is on the head (x, y, z in decimetres
@@ -178,7 +189,7 @@ def head(library, key, where):
     face = FACES[key]
     who = face['who']
     rgb = np.asarray(Image.open(picture(library, who, 'head_color')).convert('RGB').resize((HEAD, HEAD), Image.LANCZOS))
-    lin = alive(linear(rgb))
+    lin = behind_lips(alive(linear(rgb)))
     rgb = screen(lin).round().astype(np.uint8)
     lum = lin @ GREY
     at, what = where

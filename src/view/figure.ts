@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import type { Print } from '../data/outfits.ts';
 import type { RacketKind } from '../data/rackets.ts';
 import { hashText } from '../sim/rng.ts';
-import { BARE, EYE, LOOSE, MOODS, STUFF, bodies, type Baked } from './bodies.ts';
+import { BARE, EYE, LOOSE, MOODS, MOUTH, STUFF, bodies, type Baked } from './bodies.ts';
 import { faceOf, skinOf } from './faces.ts';
 import { Gait } from './gait.ts';
 import { HEAD_MIDDLE, HOLE, headOutline } from './racket.ts';
@@ -572,6 +572,11 @@ export function buildFigure(look: Look, left = false): Figure {
     const tris = index.slice(solid);
     const now = normals(pos, tris, welds);
     const there = new Float32Array(pos.length);
+    // It gets light in a mouth that opens, and on the edge of the lips. That looks to the front, or an upper lip would be as blue below as the floor.
+    const inside = new Set<number>();
+    for (let i = a; i < b; i++) if (from.fade[src[i]!] === MOUTH) inside.add(welds[i]!);
+    const n = V();
+    for (let i = a; i < b; i++) if (inside.has(welds[i]!) && from.fade[src[i]!] !== MOUTH) n.fromArray(nor, 3 * i).multiplyScalar(0.3).add(FRONT).normalize().toArray(nor, 3 * i);
     MOODS.forEach((mood, m) => {
       const way = from.moods[mood];
       const size = way.size * (look.height * 0.955) / from.joints.crown![1];
@@ -579,6 +584,7 @@ export function buildFigure(look: Look, left = false): Figure {
       const [go, turn] = [new Int8Array(4 * count), new Int8Array(4 * count)];
       there.set(pos);
       for (let i = a; i < b; i++) {
+        if (inside.has(welds[i]!)) go[4 * i + 3] = 127;
         for (let c = 0; c < 3; c++) {
           go[4 * i + c] = way.at[3 * (src[i]! - way.from) + c]!;
           there[3 * i + c]! += (go[4 * i + c]! / 127) * size;
@@ -624,6 +630,8 @@ export function buildFigure(look: Look, left = false): Figure {
   const skeleton = new THREE.Skeleton(bones, restFrames(rest, left).map((m) => m.invert()));
   return { look, face, dims, geometry: g, few, skeleton, bones, mood: new THREE.Vector2(), moves, gait: new Gait(isWoman(look)) };
 }
+
+const FRONT = V(0, 0.15, 1);
 
 /** How much larger than a real one the racket is, so that it shows from the other side of the court. */
 const RACKET = 1.1;
