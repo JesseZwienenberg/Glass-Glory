@@ -281,8 +281,13 @@ export class Puppet {
   feet: [Foot, Foot] | null = null;
   /** The feet follow the rhythm of a run, instead of stepping one by one. */
   running = false;
+  /** Metres for a left and a right step, at this speed. */
+  stride = 1;
   /** Where the body was in the last picture. */
   readonly was: P2 = { x: 0, z: 0 };
+  /** How hard it speeds up or brakes, in metres per second per second: that is what somebody leans into. */
+  readonly push: P2 = { x: 0, z: 0 };
+  private readonly went: P2 = { x: 0, z: 0 };
 
   constructor(seat: number, left: boolean) {
     this.seat = seat;
@@ -308,7 +313,16 @@ export class Puppet {
   advance(c: Cue, dt: number, real: number): void {
     const v = Math.hypot(c.vx, c.vz);
     this.dt = dt;
-    this.phase += (v * dt) / strideFor(v);
+    this.stride = strideFor(v, c.strolls ?? false);
+    this.phase += (v * dt) / this.stride;
+    if (dt > 1e-5) {
+      const soon = 1 - Math.exp(-11 * dt);
+      for (const k of ['x', 'z'] as const) {
+        const now = k === 'x' ? c.vx : c.vz;
+        this.push[k] += ((this.fresh ? 0 : clamp((now - this.went[k]) / dt, -HARD, HARD)) - this.push[k]) * (this.fresh ? 1 : soon);
+        this.went[k] = now;
+      }
+    }
     const swing = c.swings.find((s) => c.t > s.t - (AWAY.has(s.kind) ? 0.75 : SQUARE) && c.t < s.t + 0.35);
     const racket = this.left ? 1 : -1;
     const base = baseYaw(this.seat);
@@ -393,8 +407,10 @@ const SPINS_AT = 11;
 /** The full turn before a stroke: how long before the ball it starts, and how long it takes. */
 export const SPIN = { from: 1.02, time: 0.62 };
 
-/** Metres covered by one full cycle (two steps) at speed v. */
-export const strideFor = (v: number): number => 0.75 + 0.3 * v;
+/** Metres covered by a left and a right step at speed v. On the way to a ball they are shorter and quicker than those of somebody who goes for a walk. */
+export const strideFor = (v: number, strolls = false): number => (strolls ? 0.75 + 0.5 * v : 0.72 + 0.4 * v);
+/** Nobody can speed up or brake harder than this, in metres per second per second. */
+const HARD = 9;
 
 /** Metres between the racket and a ball that somebody doesn't get. */
 export const SHORT = 0.25;

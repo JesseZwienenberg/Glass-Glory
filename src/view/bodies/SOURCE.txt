@@ -1,7 +1,8 @@
 The players and the people who watch are made from the Microsoft Rocketbox avatar library, people who were photographed all around:
 https://github.com/microsoft/Microsoft-Rocketbox (commit 0943055db6ec570bcef9f2c8b41c9e5467c808f9).
 Licence: MIT, Copyright (c) 2020 Microsoft. The notice has to come along with every copy: it is in public/LICENSES.txt, which the site has too.
-Who was taken, and for which face, is in tools/bodies/people.py. Not used: their animations.
+Who was taken, and for which face, is in tools/bodies/people.py. How they walk, run and wait (src/view/gaits.ts) comes from the animations of
+the same library.
 
 Changed: heads, arms, legs, hands and shoes of several people sewn to one man and one woman, a shirt with a collar of our own, wider shorts, the
 skirt is our own; hair, beard and scalp in the see-through part of a picture, so that hair can get another colour; clothes without a colour;
@@ -10,6 +11,7 @@ hands closed around a racket; the same bodies again with a tenth of the triangle
 Make the files again:
   1. Clone microsoft-rocketbox, at least the folders of everybody in people.py.
   2. With Blender as a Python module (pip install bpy):  python3 tools/bodies/rocketbox.py <the clone> /tmp/bodies-raw
+     The same Python makes the walks and runs, from Assets/Animations:  python3 tools/bodies/gaits.py <the clone>
   3. With numpy, scipy, pillow, meshoptimizer, trimesh and embreex:  python3 tools/bodies/bake.py <the clone> /tmp/bodies-raw
      `--same-pictures` leaves the pictures as they are, which is a lot faster.
 
