@@ -1112,6 +1112,7 @@ export class Director {
     // A place beside the court is one to look aside for, as for a ball in the side fence.
     const outside = to && isOutside(to.x) ? { x: to.x, z: -to.y } : null;
     const stand = outside ? null : to;
+    if (outside && !eyes) return lobAt(this.rig, me, outside, this.turns.head);
     if (stand && -stand.y > me.z - BEHIND_ME) return lobAt(this.rig, me, { x: stand.x, z: -stand.y }, this.turns[this.view]);
     const shot = eyes ? eyesAt(this.rig, me.x, me.z, false, this.turns.eyes) : headAt(this.rig, me.x, me.z, false, this.turns.head);
     const most = eyes ? 24 : 16;
@@ -1123,7 +1124,7 @@ export class Director {
     const fenced = outside ?? this.intoFence(f);
     const over = !fenced && f.over !== null && this.t >= f.over.at;
     // A ball that comes off the glass behind me stays in the picture, and so does one that goes up, as long as I also see the floor ahead.
-    // When I run out of the court, the camera runs along: it is a long way, and the ball comes down in front of me.
+    // Through my own eyes I look at where I am going when I run out of the court: it is a long way, and the ball comes down in front of me.
     const back = over || outside ? 0 : Math.max(0, ball.z + (eyes ? 0.9 : 1.3) - shot.pos.z);
     shot.pos.z += back;
     shot.look.z += back;

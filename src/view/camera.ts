@@ -199,6 +199,7 @@ export function swingTo(rig: Rig, shot: Shot, to: { x: number; z: number }, me: 
     const [ax, az, bx, bz] = [look.x - pos.x, look.z - pos.z, to.x - pos.x, to.z - pos.z];
     const off = THREE.MathUtils.radToDeg(Math.atan2(bx * az - bz * ax, bx * ax + bz * az));
     by = THREE.MathUtils.clamp(by + Math.sign(off) * Math.max(0, Math.abs(off) - room), -AFTER, AFTER);
+    if (me) by = beforeFence(shot.pos, me.x, me.z, by);
   }
   return by;
 }
@@ -209,9 +210,26 @@ export const swing = (shot: Shot, by: number, me: { x: number; z: number } | nul
 /** Keeps a low camera on the side of the fence where somebody at `me` is. */
 const sameSide = (x: number, me: number): number => (Math.abs(me) > HALF_WIDTH ? Math.sign(me) * Math.max(5.3, x * Math.sign(me)) : clamp(x, -4.7, 4.7));
 
+/**
+ * How far a camera at `pos` can go around somebody outside the court before it meets the fence, out of `by` degrees. Pushed aside by the
+ * fence instead, it would come so close that they leave the picture.
+ */
+function beforeFence(pos: { x: number; z: number }, x: number, z: number, by: number): number {
+  const out = Math.sign(x);
+  const [dx, dz] = [(pos.x - x) * out, (pos.z - z) * out];
+  // My own eyes turn where they are.
+  if (Math.abs(x) <= HALF_WIDTH || (dx === 0 && dz === 0)) return by;
+  const least = Math.min(5.3 - x * out, dx);
+  // The way out at an angle `a` is dx cos a + dz sin a: as a cosine, that has one stretch of angles where it is far enough.
+  const [away, top] = [Math.hypot(dx, dz), Math.atan2(dz, dx)];
+  const half = Math.acos(clamp(least / away, -1, 1));
+  return THREE.MathUtils.radToDeg(clamp(rad(by), top - half, top + half));
+}
+
 /** Turns around somebody at `x` and `z`, and stays between the side walls. */
 function turned(shot: Shot, x: number, z: number, turn: number): Shot {
   if (turn === 0) return shot;
+  turn = beforeFence(shot.pos, x, z, turn * HEAD_TURN) / HEAD_TURN;
   const [sin, cos] = [Math.sin(rad(turn * HEAD_TURN)), Math.cos(rad(turn * HEAD_TURN))];
   const around = (v: THREE.Vector3): void => {
     const [dx, dz] = [v.x - x, v.z - z];
@@ -305,15 +323,36 @@ export function pairAt(rig: Rig, x: number, z: number, turn: number): Shot {
 const LOB = 3.5;
 const LOB_BACK = 3.7;
 
-/** When a lob goes over my head, both low views step back until the place to hit it from lies between me and the camera. */
+/**
+ * When a lob goes over my head, both low views step back until the place to hit it from lies between me and the camera. The view from
+ * behind my head also does that for a place outside the court, on my side of the fence: it sees me go through the gate, and the ball
+ * come down.
+ */
 export function lobAt(rig: Rig, me: { x: number; z: number }, stand: { x: number; z: number }, turn: number): Shot {
   // Far apart, both of them get half of the picture.
   const apart = Math.abs(stand.x - me.x);
   const mine = 0.2 + 0.3 * smooth((apart - 1) / 1.5);
-  const x = stand.x * (1 - mine) + me.x * mine;
-  const pos = new THREE.Vector3(x, LOB, stand.z + LOB_BACK + Math.max(0, apart - 2));
-  const shot = turned(towards(rig, pos, new THREE.Vector3(x * 0.3, 0, -4), RALLY), stand.x, stand.z, turn);
+  const out = Math.abs(stand.x) > HALF_WIDTH;
+  const x = out ? sameSide(stand.x * (1 - mine) + me.x * mine, me.x) : stand.x * (1 - mine) + me.x * mine;
+  const z = (out ? Math.max(stand.z, me.z) : stand.z) + LOB_BACK + Math.max(0, apart - 2);
+  const pos = new THREE.Vector3(x, LOB, out ? Math.min(z, INSIDE) : z);
+  const mid = out ? me : stand;
+  const shot = turned(towards(rig, pos, new THREE.Vector3(x * (out ? 0.6 : 0.3), 0, -4), RALLY), mid.x, mid.z, turn);
   shot.fov = Math.min(92, shot.fov + 10);
+  return out ? holding(rig, shot, me, stand) : shot;
+}
+
+/** Turns a camera where it stands, no further than it takes to have both `a` and `b` in the picture. */
+function holding(rig: Rig, shot: Shot, a: { x: number; z: number }, b: { x: number; z: number }): Shot {
+  const { pos, look } = shot;
+  const bearing = (p: { x: number; z: number }): number => Math.atan2(p.x - pos.x, pos.z - p.z);
+  const room = Math.atan(Math.tan(rad(shot.fov / 2)) * rig.aspect) * 0.8;
+  const [ahead, one, two] = [bearing(look), bearing(a), bearing(b)];
+  const [least, most] = [Math.max(one, two) - room, Math.min(one, two) + room];
+  const to = least < most ? clamp(ahead, least, most) : (one + two) / 2;
+  const far = Math.hypot(look.x - pos.x, look.z - pos.z);
+  look.x = pos.x + Math.sin(to) * far;
+  look.z = pos.z - Math.cos(to) * far;
   return shot;
 }
 
