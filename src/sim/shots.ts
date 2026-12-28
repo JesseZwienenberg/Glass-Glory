@@ -67,7 +67,7 @@ const DATA: Record<Shot, ShotData> = {
   vibora: { pace: [19.2, 23.4], top: -110, side: 190, margin: 0.3, spread: 0.94, skill: [['overhead', 1]], recovery: 0.26, read: 1.05, disguise: 0.4,
     targets: [[-4, 7.6], [4, 7.6], [0, 7.6], [-4.3, 6], [4.3, 6]] },
   smash: { pace: [25.5, 33.5], top: 20, side: 0, margin: 0.28, spread: 1.05, skill: [['smash', 1]], recovery: 0.42, read: 1.05, disguise: 0.3,
-    targets: [[-2.8, 5.6], [2.8, 5.6], [0, 5.2], [-3.8, 7], [3.8, 7]] },
+    targets: [[-2.8, 5.6], [2.8, 5.6], [0, 5.2], [-3.8, 7], [3.8, 7], [0, 8]] },
   kick: { pace: [20.5, 28.5], top: 300, side: 0, margin: 0.38, spread: 1.15, skill: [['smash', 0.8], ['touch', 0.2]], recovery: 0.42, read: 1.1, disguise: 0.4,
     targets: [[-3.8, 4.2], [3.8, 4.2], [-3.2, 5.6], [3.2, 5.6]] },
   drop: { pace: [6, 7.4], top: -70, side: 0, margin: 0.24, spread: 1.05, skill: [['touch', 1]], recovery: 0.12, read: 1.6, disguise: 0.6,
@@ -556,12 +556,14 @@ export function gauge(p: SimPlayer, c: Contact, rules: Rules = NOW): Contact {
   const over = c.speed - 9;
   if (over > 0) c.paceTrouble = c.kind === Kind.Volley ? 0.018 * over * (1.2 - 0.004 * a.net) * (own ? own.fast : 1) : 0.05 * over * (1.6 - 0.012 * a.ground);
   c.paceTrouble *= 1 + dials.ball.fast * green;
-  if (c.kind === Kind.Glass) m *= 1.7 - 0.0088 * a.glass + dials.ball.glass * green;
+  // Off the glass it is a ball off the glass, however high it comes.
+  const glassy = c.kind === Kind.Glass || (rules >= Rules.Climb && c.kind === Kind.High && c.walls > 0);
+  if (glassy) m *= 1.7 - 0.0088 * a.glass + dials.ball.glass * green;
   // A ball that is still racing towards the glass is hard to time. Leaving it is a skill too.
   else if (c.kind === Kind.Ground && Math.abs(c.y) > 7.6) m *= 1.22;
   if (now) {
     const q = qualitiesOf(p, rules);
-    m *= suits(p, c, q, dials.quality);
+    m *= suits(p, c, q, dials.quality, glassy);
     if (dials.jam.wide) {
       c.jam = jamOf(c.kind, c.speed, c.z, c.beside, c.slack, c.halfVolley, dials.jam) * Math.exp(-dials.jam.block * q.blocking);
       m *= 1 + dials.jam.wide * (1 - dials.jam.weak * green) * c.jam;
@@ -571,7 +573,7 @@ export function gauge(p: SimPlayer, c: Contact, rules: Rules = NOW): Contact {
   if (c.heavy !== 0) m *= 1 + c.heavy;
   const z = c.z;
   // Overheads get harder with every step back from the net.
-  if (c.kind === Kind.Overhead || c.kind === Kind.High) m *= 1 + 0.5 * Math.max(0, 2.35 - z) + 0.07 * Math.max(0, Math.abs(c.y) - 4);
+  if (!glassy && (c.kind === Kind.Overhead || c.kind === Kind.High)) m *= 1 + 0.5 * Math.max(0, 2.35 - z) + 0.07 * Math.max(0, Math.abs(c.y) - 4);
   else if (z < 0.55) m *= 1 + 1.3 * (0.55 - z);
   else if (z > 1.55) m *= 1 + 0.3 * (z - 1.55);
   m *= 1 + 0.6 * c.halfVolley;
@@ -592,7 +594,7 @@ export function gauge(p: SimPlayer, c: Contact, rules: Rules = NOW): Contact {
 }
 
 /** What this player's own qualities make of a ball like this. */
-function suits(p: SimPlayer, c: Contact, q: Qualities, by: (typeof CRAFT)['quality']): number {
+function suits(p: SimPlayer, c: Contact, q: Qualities, by: (typeof CRAFT)['quality'], glassy: boolean): number {
   let hands = 1;
   if (c.kind === Kind.Volley) {
     c.paceTrouble *= Math.exp(-by.blocking * q.blocking);
@@ -600,8 +602,8 @@ function suits(p: SimPlayer, c: Contact, q: Qualities, by: (typeof CRAFT)['quali
     hands = Math.exp(-by.hard * q.blocking * Math.min(1, Math.max(0, (c.speed - SOON) / (HARD - SOON))));
   }
   const side = c.forehand ? Math.exp(-by.forehand * q.forehand) : 1 + gapOf(p, q);
-  if (c.kind === Kind.Overhead || c.kind === Kind.High) return 1;
-  return side * (c.kind === Kind.Glass ? Math.exp(-by.offGlass * q.offGlass) : c.kind === Kind.Ground ? Math.exp(-by.beforeGlass * q.beforeGlass) : hands);
+  if (!glassy && (c.kind === Kind.Overhead || c.kind === Kind.High)) return 1;
+  return side * (glassy ? Math.exp(-by.offGlass * q.offGlass) : c.kind === Kind.Ground ? Math.exp(-by.beforeGlass * q.beforeGlass) : hands);
 }
 
 /** Metres per second at the racket from which blocking counts, and from which it counts for all it is worth: the hardest ball in five. */
@@ -682,7 +684,7 @@ export function paceOf({ spec, pace, far }: Stroke, c: Contact): number {
   let v = pace * (1 - 0.35 * c.rush);
   if (c.z < 2.5 && smashed(spec.name)) v *= 1 - 0.35 * (2.5 - c.z);
   // Whoever is on the way back hits it from behind the head.
-  if (far) v *= 1 - CRAFT.far.less * Math.max(0, Math.abs(c.y) - CRAFT.far.from);
+  if (far) v -= CRAFT.far.less * Math.max(0, v - CRAFT.far.above) * Math.max(0, Math.min(CRAFT.far.to, Math.abs(c.y)) - CRAFT.far.from);
   if (c.flair && c.kind === Kind.Volley && Math.abs(c.y) < AT_NET) v *= c.flair.net.pace;
   return v;
 }
@@ -808,7 +810,7 @@ const VOLLEYS = specs(['volley', 'lob']);
 const GROUNDS = specs(['ground', 'chiquita', 'lob']);
 const SHORT_GROUNDS = specs(['ground', 'chiquita', 'drop', 'lob']);
 const GLASS = specs(['ground', 'chiquita', 'lob']);
-const GLASS_HIGH = specs(['bajada', 'chiquita', 'lob']);
+const GLASS_HIGH = specs(['bajada', 'ground', 'chiquita', 'lob']);
 const GLASS_TIGHT = specs(['ground', 'chiquita', 'lob', 'boast']);
 /** For whoever can play a drop shot from the back. */
 const DROPS = new Map([GROUNDS, GLASS, GLASS_HIGH, GLASS_TIGHT].map((list) => [list, [...list.slice(0, 2), SHOT_SPECS.drop, ...list.slice(2)] as readonly ShotSpec[]]));
@@ -824,8 +826,10 @@ function usualShots(c: Contact, isReturn: boolean): readonly ShotSpec[] {
     case Kind.Serve:
       return SERVE;
     case Kind.Overhead:
-    case Kind.High:
       return HIGH;
+    case Kind.High:
+      // Off the glass there is no overhead, however high it comes.
+      return c.walls ? GLASS_HIGH : HIGH;
     case Kind.Volley:
       return VOLLEYS;
     case Kind.Ground:
@@ -848,7 +852,7 @@ export interface Idea extends Swing {
 }
 
 const idea = (shot: Shot, as: Shot, power: number, spin: number): Idea => ({ shot, risk: riskAt(power), power, spin, spec: SHOT_SPECS[shot], as: SHOT_SPECS[as], targets: SHOT_SPECS[as].targets });
-const PLAIN: readonly (readonly Idea[])[] = SHOTS.map((shot) => [idea(shot, shot, 0, SPINS[shot].usual)]);
+const PLAIN: readonly (readonly Idea[])[] = SHOTS.map((shot) => [idea(shot, shot, 0, SPINS[shot].usual), ...(shot === 'kick' ? [idea(shot, shot, 0.5, 1)] : [])]);
 const PUNCHES: readonly Idea[] = [idea('volley', 'volley', 0, SPINS.volley.usual), idea('volley', 'block', -0.5, SPINS.volley.usual), idea('volley', 'drop', -1, 0.5)];
 
 /** The first thoughts about a shot. Nobody thinks of a drop volley from far away or from the ankles. */
@@ -869,6 +873,21 @@ const WIDE: readonly (readonly Idea[])[] = SHOTS.map((shot) => {
 /** Everything about a shot that is worth trying in a search: from soft to hard, and with less and more spin. */
 export const allIdeasFor = (spec: ShotSpec, c: Contact): readonly Idea[] => (spec.name === 'volley' && !dropable(c) ? WIDE_FAR : WIDE[spec.id]!);
 const WIDE_FAR = WIDE[SHOT_SPECS.volley.id]!.filter((i) => i.power! > -1);
+
+/**
+ * Where a kick has to bounce to leave the court over the side it goes to (1 or -1 across) once it has been to the glass: this deep, and
+ * the more to the middle the more it goes across, because then it gets to the fence by itself.
+ */
+export const OVER_SIDE = 8.2;
+export const overSide = (x: number, side: 1 | -1): number => side * Math.max(0.8, Math.min(3.6, 3.1 + 0.42 * side * x));
+
+/** Every place worth aiming an idea at, on the court itself: the usual targets, and for a kick where it goes out over the side. */
+export function spotsFor({ shot, targets }: Idea, c: Contact): [number, number][] {
+  const dir = -Math.sign(c.y);
+  const out = targets.map(([x, y]): [number, number] => [x * dir, y * dir]);
+  if (shot === 'kick') for (const side of [1, -1] as const) out.push([overSide(c.x, side), OVER_SIDE * dir]);
+  return out;
+}
 
 /** Serve targets in depth and distance from the centre line: the T, the body, the side glass. */
 export const SERVE_TARGETS: readonly (readonly [number, number])[] = [[0.75, 5.7], [2.4, 5.8], [4, 5.6]];

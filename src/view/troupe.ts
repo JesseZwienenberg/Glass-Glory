@@ -375,7 +375,7 @@ function strokesNear(film: Film, t: number): Near[] {
     const last = film.strokes.at(-1);
     const serve = c.kind === Kind.Serve;
     const at = serve ? t + 9 : (last?.at ?? 0) + c.t;
-    const kind = serve ? 'serve' : c.kind === Kind.Overhead || c.kind === Kind.High ? 'bandeja' : swingOf(c.kind === Kind.Volley ? 'volley' : 'ground', c);
+    const kind = serve ? 'serve' : c.kind === Kind.Overhead || (c.kind === Kind.High && !c.walls) ? 'bandeja' : swingOf(c.kind === Kind.Volley ? 'volley' : 'ground', c);
     out.push({ hitter: p.hitter, t: at, kind, at: toScene(c.x, c.y, c.z), serve, trick: null, goes: 1 });
   }
   return out;

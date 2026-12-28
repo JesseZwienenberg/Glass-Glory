@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { describe, expect, test } from 'vitest';
 import { bodyOf, dress } from '../src/data/cast.ts';
-import { ballAt, type Film, type Stroke } from '../src/match/film.ts';
+import { ballAt, place, type Film, type Stroke } from '../src/match/film.ts';
 import { Session, newSave } from '../src/match/session.ts';
 import { B } from '../src/view/figure.ts';
 import { meets, swingOf, type SwingKind } from '../src/view/motion.ts';
@@ -99,7 +99,11 @@ describe('the strokes of good players', () => {
 
   test('meet a kick smash and a rulo behind the head, and the others in front of it', () => {
     const ahead = new Map<SwingKind, number[]>(OVERHEADS.map((k) => [k, []]));
-    stopAt(best, OVERHEADS, 0, ({ kind, ball, bone, dir }) => ahead.get(kind)!.push((ball.z - bone(B.head).z) * dir));
+    const spot = { x: 0, y: 0, vx: 0, vy: 0 };
+    stopAt(best, OVERHEADS, 0, ({ kind, s, f, ball, bone, dir }) => {
+      // Whoever is still running back takes it where it comes.
+      if (place(f, s.hitter, s.at, spot).vy * Math.sign(s.contact.y) < 1) ahead.get(kind)!.push((ball.z - bone(B.head).z) * dir);
+    });
     for (const [kind, list] of ahead) {
       expect(list.length, kind).toBeGreaterThan(2);
       if (kind === 'kick' || kind === 'rulo') expect(mean(list), kind).toBeLessThan(-0.05);

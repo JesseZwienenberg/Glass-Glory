@@ -184,7 +184,13 @@ export class Flight {
   hold = 0;
   /** It did, so the ball dropped. */
   held = false;
+  /** See `Physics.climbs`. */
+  climbs = true;
 }
+
+/** What the glass gives a ball that climbs it, in m/s, when it would give any other ball `plain`. */
+export const glassLift = (plain: number, slip: number, climber: number): number =>
+  climber > 0 ? Math.min(CLIMB.most, plain + CLIMB.lift * climber * Math.max(0, slip - CLIMB.slip)) : plain;
 
 /** Ball state handed to and from `bounce`: velocity and spin. */
 const B = new Float64Array(6);
@@ -210,7 +216,7 @@ function bounce(nx: number, ny: number, nz: number, e: number, mu: number, climb
   vz -= (1 + e) * vn * nz;
   if (slip > 1e-9) {
     let k = Math.min(GRIP, (mu * (1 + e) * -vn) / slip);
-    if (climber > 0) k = Math.min(CLIMB.most / slip, k + (CLIMB.lift * climber * Math.max(0, slip - CLIMB.slip)) / slip);
+    if (climber > 0) k = glassLift(k * slip, slip, climber) / slip;
     const dx = -k * sx;
     const dy = -k * sy;
     const dz = -k * sz;
@@ -234,9 +240,9 @@ const turfBounceAt = (ph: Physics, vn: number): number => ph.turfBounce * (1 - 0
  * climber a ball is grows between `from` and `to` rad/s; `lift` is what it gets on top for every m/s that it slips faster than `slip`, and
  * `most` the most that the glass can give any ball, in m/s. So a kick leaves over the side, and only a really hard ball comes back over the net.
  */
-export const CLIMB = { hard: 9.3, spun: 6.7, rest: 0.12, from: 110, to: 260, slip: 7, lift: 0.6, most: 6 };
+export const CLIMB = { hard: 9.7, spun: 7.1, rest: 0.08, from: 90, to: 200, slip: 5, lift: 1, most: 5.5 };
 const plainGlass = (ph: Physics, vn: number): number => ph.glassBounce * (1 - 0.0085 * Math.min(35, vn));
-function glassBounceAt(ph: Physics, vn: number, climber = 0): number {
+export function glassBounceAt(ph: Physics, vn: number, climber = 0): number {
   const v = Math.abs(vn);
   const from = CLIMB.hard + (CLIMB.spun - CLIMB.hard) * climber;
   return !ph.climbs || v <= from ? plainGlass(ph, v) : (plainGlass(ph, from) * from + CLIMB.rest * (v - from)) / v;
@@ -384,7 +390,9 @@ function touch(out: Flight, ph: Physics, hit: number, dir: number, t: number, rn
   const ny = side ? 0 : -Math.sign(y);
   const speedIn = side ? B[0]! : B[1]!;
   if (onGlass) {
-    bounce(nx, ny, 0, glassBounceAt(ph, speedIn, flags.climber), ph.glassGrip, flags.climber);
+    // Straight from the racket into the own glass is a boast: that ball has all its speed left for the way back.
+    const climber = stage === 0 ? 0 : flags.climber;
+    bounce(nx, ny, 0, stage === 0 ? plainGlass(ph, Math.abs(speedIn)) : glassBounceAt(ph, speedIn, climber), ph.glassGrip, climber);
   } else {
     // Also after a net cord: a let needs a second bounce before the ball meets the wire.
     if (serve) return End.Fault;
@@ -425,6 +433,7 @@ export function simulate(out: Flight, ph: Physics, team: number, l: Launch, rng:
   out.wireT = Infinity;
   out.hold = 0;
   out.held = false;
+  out.climbs = ph.climbs;
   B[3] = wx;
   B[4] = wy;
   B[5] = wz;
@@ -579,7 +588,7 @@ export function freeFlight(ph: Physics, l: Launch, time: number, ownGlass = fals
       B[3] = wx;
       B[4] = wy;
       B[5] = wz;
-      bounce(0, -Math.sign(y), 0, glassBounceAt(ph, vy), ph.glassGrip);
+      bounce(0, -Math.sign(y), 0, plainGlass(ph, Math.abs(vy)), ph.glassGrip);
       vx = B[0]!;
       vy = B[1]!;
       vz = B[2]!;

@@ -218,7 +218,7 @@ export function endingOf(film: Film, n: Names): Ending {
       return { shout: 'Nobody\'s ball', line: teamOf(p) === teamOf(n.me) ? 'They both left it' : `You and ${n.names[partnerOf(n.me)]} both left it` };
     case 'winner': {
       const c = s.contact;
-      const over = c.kind === Kind.Overhead || c.kind === Kind.High;
+      const over = c.kind === Kind.Overhead || (c.kind === Kind.High && !c.walls);
       return { shout: teamOf(p) === teamOf(n.me) ? (trick ? 'Magic!' : 'Winner') : 'Too good', line: `${whose(n, p)} ${shot} ${over ? 'does not come back' : 'finds the gap'}` };
     }
   }

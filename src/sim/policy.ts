@@ -12,6 +12,7 @@ import {
   RISK_SPECS,
   SERVE_TARGETS,
   SHOT_SPECS,
+  OVER_SIDE,
   POWER_OF,
   SPINS,
   flightTime,
@@ -20,6 +21,7 @@ import {
   isLob,
   legalShots,
   newStroke,
+  overSide,
   plainStroke,
   riskAt,
   spreadFactor,
@@ -147,7 +149,7 @@ function judge(ctx: PointContext, team: number, c: Contact, s: Stroke, kind: Con
   foes[0].delay = seats[first]!.legs.reaction * read + CAUGHT * (Math.abs(foes[0].vx) + Math.abs(foes[0].vy));
   foes[1].delay = seats[first + 1]!.legs.reaction * read + CAUGHT * (Math.abs(foes[1].vx) + Math.abs(foes[1].vy));
   const land = Math.abs(ty);
-  foreseeReply(seats, foes, team, c.x, c.y, c.z, arc, tx, land, s.top * s.spin, ctx.physics.holds ? Math.hypot(s.top, s.side) * s.spin : 0);
+  foreseeReply(seats, foes, team, c.x, c.y, c.z, arc, tx, land, s.top * s.spin, ctx.physics.holds ? Math.hypot(s.top, s.side) * s.spin : 0, ctx.physics);
 
   const p = arc.inChance;
   const q = p * reply.reach * (1 - reply.dropped);
@@ -258,6 +260,7 @@ const shotNoise = new Float64Array(SHOTS.length);
 const HARD: readonly Shot[] = ['smash', 'volley'];
 const FEET = 0.8;
 
+
 /** No ball that lands in is worth more than this to the AI, not even one that nobody can reach. */
 const BEST_CASE = 0.78;
 
@@ -349,12 +352,14 @@ export function decide(r: Rally, out: Choice, habit: Habit | null = null): Choic
         const { targets } = idea;
         // A hard ball also goes at somebody: to the feet of whoever is at the net.
         const spots = targets.length + (HARD.includes(idea.as.name) ? 2 : 0);
-        for (let i = 0; i < spots; i++) {
+        // And a kick goes to where it leaves over the side.
+        const outs = idea.as.name === 'kick' ? 2 : 0;
+        for (let i = 0; i < spots + outs; i++) {
           if (rng.next() > mind.sight) continue;
-          const at = foes[(i - targets.length) as 0 | 1];
+          const at = i < spots ? foes[(i - targets.length) as 0 | 1] : undefined;
           if (at && Math.abs(at.y) > 5.5) continue;
-          const tx = at ? at.x : targets[i]![0] * facing(team);
-          const ty = at ? at.y + FEET * facing(team) : targets[i]![1] * facing(team);
+          const tx = i >= spots ? overSide(c.x, i === spots ? 1 : -1) : at ? at.x : targets[i]![0] * facing(team);
+          const ty = i >= spots ? OVER_SIDE * facing(team) : at ? at.y + FEET * facing(team) : targets[i]![1] * facing(team);
           weighArc(c, stroke, tx, ty, groove ? strainOf(r, seat, tx) : strain);
           let own =
             taste +

@@ -30,7 +30,8 @@ function decisions(seed: number, at: (p: Play, on: Events, layers: () => Layers)
       at(p, director.on, () => layers!);
       if (p.phase.value === 'shot') p.confirm();
     } else if (p.phase.value === 'tell') p.confirm();
-    else if (p.phase.value === 'live' && live && s.moment().kind !== 'done') {
+    // The ball is already on its way while the screen still says what the point is worth.
+    else if (['stakes', 'live'].includes(p.phase.value) && live && s.moment().kind !== 'done') {
       const { due, tick } = live as Live;
       director.t = due;
       if (tick(due)) director.on.freeze!();

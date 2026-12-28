@@ -313,7 +313,7 @@ describe('running along', () => {
   /** Plays matches with a stick that is pushed to the net while `pushes`, and else left alone. Says how often my ball was hit and how I went. */
   const strolling = (pushes: (s: Session, t: number) => boolean): { mine: number; hit: number; walks: number; runs: number; rushed: number } => {
     const n = { mine: 0, hit: 0, walks: 0, runs: 0, rushed: 0 };
-    for (const seed of [1, 2, 3, 4, 5, 6]) {
+    for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
       const helm = new Helm(0);
       let ball = NaN;
       whole(seed, 0, (x, t) => {
