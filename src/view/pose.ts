@@ -4,12 +4,12 @@
  * and the bones on the way out.
  */
 import * as THREE from 'three';
-import { moveFeet, type Dancing, type Place } from './feet.ts';
+import { moveFeet, type Dancing, type Hip, type Place } from './feet.ts';
 import { B, holds, inside, orient, other, type Dims, type Figure, type Joints } from './figure.ts';
-import { ABOVE, CARRY, NECK, RAISED, READY, RELAXED, SHORT, SLUMP, SPIN, SWINGS, TOGETHER, meets, type Cue, type Key, type N3, type Puppet, type Swinging } from './motion.ts';
-import { baseYaw, mix, smooth, wrap } from './space.ts';
+import { ABOVE, CARRY, NECK, RAISED, READY, RELAXED, SHORT, SLUMP, SPIN, SWINGS, TOGETHER, meets, type Cue, type Key, type N3, type Puppet, type Reaching, type Swinging } from './motion.ts';
+import { baseYaw, mix, smooth, wrap, type P2 } from './space.ts';
 import { ALERT, PRO, SERVER, dip } from './strokes.ts';
-import { LASTS, momentOf, muchOf, startOf, type Moment } from './take.ts';
+import { LASTS, goingOf, momentOf, muchOf, startOf, type Going, type Moment } from './take.ts';
 import { TAKES } from './takes.ts';
 
 const V = (x = 0, y = 0, z = 0): THREE.Vector3 => new THREE.Vector3(x, y, z);
@@ -96,6 +96,8 @@ const STOOP = 0.4;
 const FURTHER = 0.35;
 /** How low the hips get at most, as a part of how high they are for somebody who stands. For a ball that is lower still the back bends. */
 const LOWEST = 0.56;
+/** How far the hips come down at most for feet that stand far apart, in metres. */
+const SINKS = 0.12;
 /** How far somebody leans into speeding up and braking, in radians for every metre per second per second. */
 const LEAN = 0.03;
 /** How far the upper lids hang, and how far they turn to close the eyes. */
@@ -229,7 +231,36 @@ const SPLIT = { starts: -0.28, top: 0.07, low: 0.34, over: 0.66, high: 0.035, wi
 /** From 0 to 1 and back, with the top at `top`. */
 const bump = (u: number, from: number, top: number, to: number): number => (u < top ? smooth((u - from) / (top - from)) : 1 - smooth((u - top) / (to - top)));
 
+/** Seconds before and after a hit in which the hips go to a ball that the arm doesn't reach by itself, and come back. */
+const GOES = 0.32;
+/** How that ball changes on the way: this quickly the way of the hips follows. */
+const LEARNS = 30;
+/** Works out beforehand how far the hips have to go at the hits that are close, so that they do it bit by bit. */
+function foresee(f: Figure, p: Puppet, a: Cue): void {
+  p.goes = p.goes.filter((g) => Math.abs(a.t - g.t) < GOES && a.swings.some((s) => Math.abs(s.t - g.t) < 0.1));
+  for (const s of a.swings) {
+    if (!s.stands || Math.abs(a.t - s.t) > GOES) continue;
+    let going = p.goes.find((g) => Math.abs(g.t - s.t) < 0.1);
+    const is = [s.kind, s.take, s.t, s.at.x, s.at.y, s.at.z, s.stands.x, s.stands.z].map((x) => (typeof x === 'number' ? x.toFixed(2) : x)).join();
+    if (!going || (going.for !== is && a.t < s.t)) {
+      const then: Puppet = Object.assign(Object.create(Object.getPrototypeOf(p) as object) as Puppet, p, { dt: 0, turn: p.want });
+      const to = pose(f, then, { ...a, t: s.t, ...s.stands }, true);
+      going ??= { t: s.t, for: is, hips: { ...to.hips }, back: { ...to.back }, to };
+      Object.assign(going, { t: s.t, for: is, to });
+      if (!p.goes.includes(going)) p.goes.push(going);
+    }
+    const k = 1 - Math.exp(-LEARNS * p.dt);
+    for (const part of ['hips', 'back'] as const) for (const i of ['x', 'y', 'z'] as const) going[part][i] += (going.to[part][i] - going[part][i]) * k;
+  }
+}
+
 export function poseFigure(f: Figure, p: Puppet, a: Cue): void {
+  foresee(f, p, a);
+  pose(f, p, a, false);
+}
+
+/** `asks`: only how much further than by themselves the hips have to go for the ball at this moment. */
+function pose(f: Figure, p: Puppet, a: Cue, asks: boolean): Reaching['to'] {
   const D: Dims = f.dims;
   const { rest } = D;
   const { t, five } = a;
@@ -263,7 +294,7 @@ export function poseFigure(f: Figure, p: Puppet, a: Cue): void {
   /** How much of a professional is in this swing. */
   let trained = 0;
   /** Where the feet are in the take that goes with it. */
-  let dance: Moment | null = null;
+  let dance: (Moment & { going: Going }) | null = null;
   let near = 0;
   let heading = '';
   /** The stroke of a moment ago is still in this one. */
@@ -354,7 +385,7 @@ export function poseFigure(f: Figure, p: Puppet, a: Cue): void {
     tall += over * toes * smooth(1.6 - Math.abs(u) / 0.16);
     if (lift > toes) hop += over * (lift - toes) * Math.max(0, 1 - u ** 2 / Math.max(0.026, (lift - toes) / 4.9));
     if (above) tilt += over * 0.24 * smooth(1.5 - Math.abs(u + 0.02) / 0.2) * (1 - skill);
-    const deep = Math.max(0, 1 - (u / 0.42) ** 2) * over;
+    const deep = smooth(1 - Math.abs(u) / 0.45) * over;
     extraLow += (Math.min(drop, 0.36 * D.s) * (1 - skill) + (knees * down + clamp(-higher, 0, 0.3) / D.s) * skill) * deep;
     bend += (clamp((drop - 0.3 * D.s) * 2, 0, 0.4) * (1 - skill) + STOOP * down * skill) * deep;
     const contact: Key = { ...hit, u: 0, pitch, r: [grip[0] / D.s, grip[1] / hs, grip[2] / D.s] };
@@ -389,7 +420,7 @@ export function poseFigure(f: Figure, p: Puppet, a: Cue): void {
       hipTwist = key.twist + hipTwist * (1 - skill);
       chestTwist = key.twist + chestTwist * (1 - skill);
       busier = mix(calm, much, skill);
-      if (skill > DANCES && much > 0.5) dance = momentOf(take, u);
+      if (skill > DANCES && much > 0.5) dance = { ...momentOf(take, u), going: goingOf(take, u) };
     }
     if (over < 1) {
       key = mixKey(before.key, key, over);
@@ -465,7 +496,7 @@ export function poseFigure(f: Figure, p: Puppet, a: Cue): void {
   if (grab > 0.01) {
     key.twist += clamp(Math.atan2(gx, Math.max(0.1, gz)), -1, 1) * 0.5 * grab;
     key.low += (clamp(0.42 - p.to.y * 0.3, 0.06, 0.34) - key.low) * grab;
-    hop += clamp(p.to.y - 2.1, 0, 0.6) * 0.55 * grab;
+    hop += clamp(p.to.y - 2.1, 0, 0.6) * 0.55 * grab * (1 - run);
   }
 
   const [lvx, lvz] = toLocal(a.vx, a.vz);
@@ -510,6 +541,20 @@ export function poseFigure(f: Figure, p: Puppet, a: Cue): void {
   const deepest = (1 - LOWEST) * D.hipY;
   // Not suddenly: the last bit goes slower and slower.
   const low = wish < 0.7 * deepest ? wish : deepest * (0.7 + 0.3 * Math.tanh((wish / deepest - 0.7) / 0.3));
+  // Hips come down for feet that stand far away, as far as the legs need.
+  const long = (D.thigh + D.shin) * 0.985;
+  const sinkable = clamp(deepest - low, 0, SINKS * D.s);
+  let sinks = 0;
+  p.feet?.forEach((foot, i) => {
+    if (foot.k >= 0) return;
+    const [x, z] = toLocal(foot.x - a.x, foot.z - a.z);
+    const hip = rest[i ? 'hipR' : 'hipL']!;
+    const far = Math.hypot(Math.abs(x) - Math.abs(hip.x), z);
+    sinks = Math.max(sinks, hip.y - low - rest[i ? 'ankleR' : 'ankleL']!.y - Math.sqrt(Math.max(0.05, long * long - far * far)));
+  });
+  const soft = 1 - Math.exp(-22 * p.dt);
+  p.sinking += (clamp(sinks, 0, sinkable) - p.sinking) * soft;
+  p.sinks = Math.min(p.sinks + (p.sinking - p.sinks) * soft, sinkable);
   const arch = key.arch ?? 0;
   const lean = tilt + (key.tilt ?? 0) + clamp(lvx * 0.012 + lpx * LEAN * (1 - 0.6 * inSwing), -0.26, 0.26) * (1 - taken) + clamp(gx * 0.28, -0.4, 0.4) * grab;
   const pitch = mix(key.pitch, g.chest[0]!, trunkOf * 0.8) + bend + D.stoop * (1 - inSwing) + clamp(lvz * 0.008 + lpz * LEAN * (1 - 0.6 * inSwing), -0.2, 0.26) * (1 - taken) + clamp(gz * 0.15, -0.1, 0.25) * grab + breathe * 0.008
@@ -518,7 +563,7 @@ export function poseFigure(f: Figure, p: Puppet, a: Cue): void {
   rot.root.makeRotationY(yaw).setPosition(a.x, 0, a.z);
   j.hips.set(
     lvx * 0.012 * (1 - taken) + (sway * 0.014 * (still - wait) + Math.sin(beat) * 0.012 * lively + idle[0]! * wait + Math.sin(p.round * Math.PI * 2) * 0.016 * run * striding) * D.s,
-    D.hipY - low + hop + tall, (-0.12 * pitch - 0.1 * low + 0.2 * arch * D.s) * (1 - taken) + (g.hips[2]! * legs + idle[2]! * wait) * D.s,
+    D.hipY - low - p.sinks + hop + tall, (-0.12 * pitch - 0.1 * low + 0.2 * arch * D.s) * (1 - taken) + (g.hips[2]! * legs + idle[2]! * wait) * D.s,
   );
   // In a run the hips turn along with the leg that goes forward, and the shoulders against it.
   const sideOn = key.side ?? 0;
@@ -542,6 +587,22 @@ export function poseFigure(f: Figure, p: Puppet, a: Cue): void {
   const next = (to: string, from: string, r: THREE.Matrix4, origin: THREE.Vector3, out: THREE.Vector3): THREE.Vector3 =>
     joint(to, out).sub(joint(from, tmp.c)).applyMatrix4(r).add(origin);
   const middle = tmp.c.set(0, D.hipY, 0).clone();
+  const went: Reaching['to'] = { hips: { x: 0, y: 0, z: 0 }, back: { x: 0, y: 0, z: 0 } };
+  /** The back bends over, the higher the more. `axis` is as long as the angle. */
+  const bow = (axis: THREE.Vector3): void => {
+    const angle = axis.length();
+    if (angle < 1e-4) return;
+    axis.divideScalar(angle);
+    for (const [r, much] of [[rot.chest, 1], [rot.spine, 0.7], [rot.pelvis, 0.35]] as const) r.premultiply(tmp.m.makeRotationAxis(axis, angle * much));
+  };
+  if (!asks) {
+    for (const g of p.goes) {
+      const k = smooth(1 - Math.abs(t - g.t) / GOES);
+      hips.add(tmp.a.copy(g.hips as THREE.Vector3).multiplyScalar(k));
+      hop += Math.max(0, g.hips.y * k);
+      bow(tmp.b.copy(g.back as THREE.Vector3).multiplyScalar(k));
+    }
+  }
   const trunk = (): void => {
     put(B.pelvis, joint('pelvis', j.up).sub(middle).applyMatrix4(rot.pelvis).add(hips), rot.pelvis);
     joint('spine', waist).sub(middle).applyMatrix4(rot.pelvis).add(hips);
@@ -644,9 +705,13 @@ export function poseFigure(f: Figure, p: Puppet, a: Cue): void {
   j.fist.copy(j.handR);
   wristOf(j.fist, j.shR, j.pole, D.fist, j.handR, [1.75, 2.75]);
   // What the arm is still short of a ball, the whole body goes further: a hop for a high one, the knees for a low one.
+  let spare = 0;
   for (let i = 0; i < 7 && missed.much > 0; i++) {
     const d = tmp.a.copy(j.handR).sub(j.shR);
-    const short = (d.length() - (D.upper + D.fore) * 0.998) * smooth(missed.much * 2);
+    const far = d.length() - (D.upper + D.fore) * 0.998;
+    // Only at the ball it has to be exact.
+    if (i === 0) spare = Math.max(0, far) * (1 - smooth(missed.much * 2 - 1));
+    const short = far - spare;
     if (short < 0.002) break;
     d.setLength(Math.min(short, FURTHER * D.s));
     const down = Math.min(0, Math.max(d.y, LOWEST * D.hipY - hips.y));
@@ -655,22 +720,21 @@ export function poseFigure(f: Figure, p: Puppet, a: Cue): void {
       const over = tmp.b.copy(j.shR).sub(waist);
       const axis = V().crossVectors(over, d);
       if (axis.lengthSq() > 1e-6) {
-        const angle = clamp(short / Math.max(0.2, over.length()), 0, 0.35);
-        const bow = (r: THREE.Matrix4, much: number): void => { r.premultiply(tmp.m.makeRotationAxis(axis, angle * much)); };
-        axis.normalize();
-        bow(rot.chest, 1);
-        bow(rot.spine, 0.7);
-        bow(rot.pelvis, 0.35);
+        axis.setLength(clamp(short / Math.max(0.2, over.length()), 0, 0.35));
+        for (const i of ['x', 'y', 'z'] as const) went.back[i] += axis[i];
+        bow(axis);
       }
       d.multiplyScalar(0.4);
       d.y = Math.max(d.y, down);
     }
     hips.add(d);
+    for (const i of ['x', 'y', 'z'] as const) went.hips[i] += d[i];
     hop += Math.max(0, d.y);
     trunk();
     shoulderOf(-1, j.fist, j.shR);
     wristOf(j.fist, j.shR, j.pole, D.fist, j.handR, [1.75, 2.75]);
   }
+  if (asks) return went;
   const wanted = tmp.c.copy(j.handR).sub(j.fist).clone();
   reach(j.shR, j.handR, D.upper, D.fore, j.pole, j.elR);
   j.fist.copy(j.handR).sub(wanted);
@@ -738,13 +802,27 @@ export function poseFigure(f: Figure, p: Puppet, a: Cue): void {
   };
   const [ex, ez] = legsToWorld(1, 0);
   const air = hop > 0.028 * D.s;
+  const middleOf = (hipN: string, ankleN: string): Hip => {
+    const hip = joint(hipN, j.hip).sub(middle).applyMatrix4(rot.pelvis).add(hips);
+    const [x, z] = toWorld(hip.x, hip.z);
+    return { x: a.x + x, z: a.z + z, reach: Math.sqrt(Math.max(0.04, long ** 2 - (hip.y - (sinkable - p.sinks) - joint(ankleN, tmp.a).y) ** 2)) };
+  };
   // In a take the feet go where they went then, seen by somebody who faces the net.
-  const long = D.hipY / LEG;
+  const size = D.hipY / LEG;
   const [sinB, cosB] = [Math.sin(baseYaw(p.seat)), Math.cos(baseYaw(p.seat))];
-  const steps = dance?.feet.map(({ x, z, yaw: to, ...rest }) => ({
-    ...rest, up: rest.up * long, x: a.x + (x * hand * cosB + z * sinB) * long, z: a.z + (-x * hand * sinB + z * cosB) * long, yaw: baseYaw(p.seat) + to * hand,
-  })) as [Dancing, Dancing] | undefined;
-  const feet = moveFeet(p, { dance: steps ?? null, x: a.x, z: a.z, vx: a.vx, vz: a.vz, left: { x: ex, z: ez }, places: [place(1), place(-1)], s: D.s, air, busy: near > 0.3 || a.keen, eager: a.relaxed || carry > 0 || after > 0 ? 0 : a.skill, gait, ahead: p.course, low: smooth((low / deepest - 0.35) / 0.5) });
+  const onCourt = ({ x, z }: P2): P2 => ({ x: (x * hand * cosB + z * sinB) * size, z: (-x * hand * sinB + z * cosB) * size });
+  let steps: [Dancing, Dancing] | null = null;
+  const drift = { x: 0, z: 0 };
+  if (dance) {
+    const { root, feet: lands } = dance.going;
+    const body = onCourt(root);
+    [drift.x, drift.z] = [a.vx - body.x, a.vz - body.z];
+    steps = dance.feet.map(({ yaw: to, up, lift, k, ...at }, i) => {
+      const [on, down] = [onCourt(at), onCourt(lands[i]!)];
+      return { x: a.x + on.x, z: a.z + on.z, yaw: baseYaw(p.seat) + to * hand, up: up * size, lift, k, land: { x: a.x + down.x, z: a.z + down.z }, left: lands[i]!.left };
+    }) as [Dancing, Dancing];
+  }
+  const feet = moveFeet(p, { dance: steps, drift, x: a.x, z: a.z, vx: a.vx, vz: a.vz, left: { x: ex, z: ez }, places: [place(1), place(-1)], s: D.s, air, busy: near > 0.3 || a.keen, eager: a.relaxed || carry > 0 || after > 0 ? 0 : a.skill, gait, ahead: p.course, hips: [middleOf('hipL', 'ankleL'), middleOf('hipR', 'ankleR')], low: smooth((low / deepest - 0.35) / 0.5) });
   const facing = Math.atan2(rot.pelvis.elements[8]!, rot.pelvis.elements[10]!);
   feet.forEach((foot, i) => {
     const side = i ? -1 : 1;
@@ -797,4 +875,5 @@ export function poseFigure(f: Figure, p: Puppet, a: Cue): void {
     const [ts, tc] = [Math.sin(roll - flat), Math.cos(roll - flat)];
     set(toe, orient(tmp.m, j.ball, j.up.set(fs * ts, tc, fc * ts), j.front.set(fs * tc, -ts, fc * tc)));
   });
+  return went;
 }

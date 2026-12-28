@@ -433,3 +433,7 @@ One line each: what was chosen, and why.
 - **The replay comes after the high five and before the walk to the next point**: the point is finished first, and the wait for the replay takes the place of the walk.
 - **A tap skips a replay, and a tap that ends a point early skips it as well**: whoever is in a hurry says so once.
 - **A shot between the legs is only for a ball below 55 centimetres**: at hip height the ball went through their shorts, and in a replay you see that. The trick is tried more often on the balls that are left, so it stays as rare as it was.
+- **Whoever goes another way than the measured stroke makes steps of their own** (a fresh test: before nearly half of the strokes a foot slid more than 60 centimetres over the floor): lifting that foot higher would only have hidden it. A body that runs needs feet that run.
+- **The way of a foot is planned again in every picture**: the ball, the thumb and the next stroke change the plan all the time, and a foot that has to finish an old plan first ends up in the wrong place and slides.
+- **A boast is a backhand when the ball ends up on that side**: always a forehand put the body up to a metre from where it should be, and the arm and the hips made up for that in one jump.
+- **The way of a stroke ends as soon as somebody steers after the hit**: half a step after the ball looks good, but not when the thumb already wants to go somewhere else.
