@@ -137,7 +137,7 @@ export function plainTarget(r: Rally, contact: ContactKind, shot: Shot): [number
     const [across, depth] = SERVE_TARGETS[1]!;
     return [across * side, depth * dir];
   }
-  // A kick smash is for the car park.
+  // A kick smash goes to where it leaves over the side, on the far side of the court.
   if (shot === 'kick') {
     const { x } = r.contacts[contact]!;
     return [overSide(x, x > 0 ? -1 : 1), OVER_SIDE * dir];

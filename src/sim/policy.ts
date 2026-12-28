@@ -260,7 +260,6 @@ const shotNoise = new Float64Array(SHOTS.length);
 const HARD: readonly Shot[] = ['smash', 'volley'];
 const FEET = 0.8;
 
-
 /** No ball that lands in is worth more than this to the AI, not even one that nobody can reach. */
 const BEST_CASE = 0.78;
 
