@@ -30,7 +30,8 @@ describe('the decision screen', () => {
     for (const { r } of moments(match)) {
       for (const w of waysOf(r)) {
         if (w.kind === Kind.Serve) continue;
-        expect(w.shots.length).toBeGreaterThanOrEqual(2);
+        // A ball that has passed me leaves the boast and nothing else.
+        expect(w.shots.length).toBeGreaterThanOrEqual(w.kind === Kind.Behind ? 1 : 2);
         expect(w.shots.length).toBeLessThanOrEqual(6);
         for (const b of w.blocked) {
           blocked++;

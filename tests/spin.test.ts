@@ -110,9 +110,9 @@ describe('everything I have', () => {
   const goodAt = (shot: Shot, rating: number, power: number, spin: number): number => {
     let sum = 0;
     let n = 0;
-    for (let seed = 1; n < 40; seed++) {
+    for (let seed = 1; n < 120; seed++) {
       const r = new Rally(contextFor(rating, seed)).start(seed, seed % 4, seed % 2 === 0);
-      while (!r.over && n < 40) {
+      while (!r.over && n < 120) {
         const c = r.contacts[Kind.Overhead]!;
         if (c.ok && Math.abs(c.y) < 6) {
           const [tx, ty] = plainTarget(r, c.kind, shot);
