@@ -671,7 +671,7 @@ export class Director {
       else this.on.steer?.({ kind: 'stay' });
       return true;
     };
-    /** This thumb takes the stick on its side. `from`: where it came down a while ago, so it is not about to tap either. False when there is nothing to steer. */
+    /** This thumb takes the stick on its side. `from`: it has been down for a while, so it is not about to tap either, and this is the middle of its stick. False when there is nothing to steer. */
     const grip = (e: PointerEvent, from?: Spot): boolean => {
       if (!this.steerable || (this.stick && !this.sticks)) return false;
       const x = e.offsetX + (from ? from.x - e.clientX : 0);
@@ -720,7 +720,8 @@ export class Director {
     });
     canvas.addEventListener('pointermove', (e) => {
       const from = this.early.get(e.pointerId);
-      if (from && e.buttons & 1 && grip(e, from)) this.early.delete(e.pointerId);
+      // After looking back somebody is waiting to push. Before a new point a thumb may just lie there, and have slipped since it came down.
+      if (from && e.buttons & 1 && grip(e, this.play.opens > 0 ? from : { x: e.clientX, y: e.clientY })) this.early.delete(e.pointerId);
       if (steering(e) || e.pointerId !== finger) return;
       if (swipe) this.pan = clamp(swipe.pan - (e.clientX - swipe.x) * 0.012, -2.4, 2.4);
       if (!grab) return;
