@@ -547,6 +547,9 @@ export class Play {
     // Skipped before the ball was dead: the score still has to follow.
     if (this.phase.value === 'live') this.ending();
     this.session.finish();
+    // The film runs on for a moment while the picture goes dark, and nothing about this ball is worth looking at again.
+    this.stand = null;
+    this.news = null;
     this.hooks.played(this.session.save.keys.length - 1);
     this.hooks.changed();
     if (this.session.over) this.finishMatch();

@@ -296,7 +296,8 @@ export class Session {
 
   /** Who is going to play the ball that is in the air, or -1. */
   get taker(): number {
-    const r = this.rally!;
+    const r = this.rally;
+    if (!r) return -1;
     if (this.ahead) return this.film!.strokes.at(-1)!.hitter;
     return r.over || this.swinging ? -1 : r.hitter;
   }

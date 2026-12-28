@@ -15,10 +15,14 @@ export const WALK = 0.55;
 /** Metres that a goal has to move, and seconds that have to go by, before it is worth telling. */
 const WORTH = 0.25;
 const PATIENCE = 0.05;
+/** The same for the share of my speed: a thumb that trembles is not in more of a hurry. */
+const FASTER = 0.1;
 /** How far somebody still gets while they stop, in seconds of the speed they have. */
 const BRAKE = 0.12;
 /** Nobody can go on this close to where they may not go, so they go along it. */
 const AGAINST = 0.12;
+/** How much of a push has to go along that edge before it is a wish to go along it. Nobody holds a thumb straight to the degree. */
+const STRAIGHT = 0.34;
 
 /** A place to go to, and the share of my speed for it. */
 export type Way = readonly [x: number, y: number, pace: number];
@@ -49,11 +53,14 @@ function abroad(team: number, me: { x: number; y: number }, x: number, y: number
   return clampSpot(team, me.x + x * 4, me.y + y * 4, side);
 }
 
-/** The furthest place in this direction, along the edge of my half when I stand against it. */
-export function wayOut(seat: number, me: { x: number; y: number }, x: number, y: number, exit: Exit | null = null): [number, number] {
+/**
+ * The furthest place in this direction, and the share of the push that takes me there. Against the edge of my half I go along it, only as
+ * fast as the push goes that way: whoever pushes on at the net wants to stay at the net, and not to run along it.
+ */
+export function wayOut(seat: number, me: { x: number; y: number }, x: number, y: number, exit: Exit | null = null): Way {
   const team = teamOf(seat);
   const out = exit && abroad(team, me, x, y, exit);
-  if (out) return out;
+  if (out) return [...out, 1];
   const far = (dx: number, dy: number): [number, number] => {
     const [lx, ly] = clampSpot(team, me.x + dx * 30, me.y + dy * 30);
     const share = Math.min(dx === 0 ? 1 : (lx - me.x) / (dx * 30), dy === 0 ? 1 : (ly - me.y) / (dy * 30));
@@ -62,7 +69,10 @@ export function wayOut(seat: number, me: { x: number; y: number }, x: number, y:
   const [bx, by] = clampSpot(team, me.x + x, me.y + y);
   const blockedX = Math.abs(x) > 0.02 && Math.abs(bx - me.x) < AGAINST * Math.abs(x);
   const blockedY = Math.abs(y) > 0.02 && Math.abs(by - me.y) < AGAINST * Math.abs(y);
-  return far(blockedX ? 0 : x, blockedY ? 0 : y);
+  if (!blockedX && !blockedY) return [...far(x, y), 1];
+  const along = (blockedX ? 0 : Math.abs(x)) + (blockedY ? 0 : Math.abs(y));
+  const share = (along / Math.hypot(x, y) - STRAIGHT) / (1 - STRAIGHT);
+  return share < FASTER ? [me.x, me.y, 0] : [...far(blockedX ? 0 : x, blockedY ? 0 : y), share];
 }
 
 /** A place where I can take the ball that comes to me, and where the ball is then. */
@@ -102,7 +112,7 @@ export class Helm {
   private ball = NaN;
   /** Nobody has heard of this wish yet. */
   private fresh = false;
-  private told: { t: number; x: number; y: number; pace: number } | null = null;
+  private told: { t: number; x: number; y: number; pace: number; still?: boolean } | null = null;
   /**
    * What my thumb has said about the ball that is in the air: `was` is the push that it had before anybody could see that ball, `new`
    * that it has said something since, `from` where I was when it was hit, and `to` the place it sent me to, with the push for that.
@@ -220,14 +230,19 @@ export class Helm {
     this.fresh = false;
     const { wish, told } = this;
     if (!wish || (told && (wish.kind !== 'push' || t - told.t < PATIENCE))) return null;
-    const pace = wish.kind === 'push' ? (wish.pace ?? 1) : 1;
     const team = teamOf(this.seat);
-    const [x, y] = wish.kind === 'push' ? wayOut(this.seat, me, wish.x, wish.y, exit)
+    const push = wish.kind === 'push' ? wish : null;
+    const way = push && wayOut(this.seat, me, push.x, push.y, exit);
+    const goes = way !== null && way[2] > 0;
+    // Stopping is said once: asked again, the place where I come to a stop would run ahead of me.
+    if (!goes && push && told?.still) return null;
+    const pace = goes ? Math.round(way[2] * (push!.pace ?? 1) * 100) / 100 : 1;
+    const [x, y] = goes ? way
       : wish.kind === 'to' ? clampSpot(team, wish.x, wish.y, exit?.side)
         // Whoever stands outside stays there.
         : clampSpot(team, me.x + me.vx * BRAKE, me.y + me.vy * BRAKE, isOutside(me.x) ? Math.sign(me.x) : 0);
-    if (told && pace === told.pace && Math.hypot(x - told.x, y - told.y) < WORTH) return null;
-    this.told = { t, x, y, pace };
+    if (told && Math.abs(pace - told.pace) < FASTER && Math.hypot(x - told.x, y - told.y) < WORTH) return null;
+    this.told = { t, x, y, pace, still: !goes && wish.kind !== 'to' };
     return [x, y, pace];
   }
 }

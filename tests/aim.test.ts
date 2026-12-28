@@ -20,7 +20,12 @@ function decisions(seed: number, at: (p: Play, on: Events, layers: () => Layers)
   const on: Events = {};
   const director = {
     on, untricked: false, me: 0, t: 0, target: null, marks: null, view: 'behind', approach: (_: unknown, least: number) => least,
-    flows: false, skip: (then: () => void) => then(),
+    flows: false,
+    // The picture takes a moment to go dark, and the clock runs on for that long.
+    skip: (then: () => void) => {
+      for (let i = 1; i <= 12; i++) live?.drive(director.t + i / 4);
+      then();
+    },
     roll: (_: unknown, o: PlayOptions) => { live = o.live ?? null; director.t = o.from ?? director.t; }, layers: (l: Layers | null) => { layers = l; }, setTags: () => {},
   } as unknown as Director;
   const s = new Session(newSave(setupFor(seed), 0));
