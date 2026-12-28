@@ -63,6 +63,9 @@ function blockedFor(c: Contact, isReturn: boolean, legal: readonly Shot[]): Bloc
 export const listed = (c: Contact, isReturn: boolean): Shot[] =>
   legalShots(c, isReturn).map((s) => s.name).filter((s) => !(isGate(c.kind, s) && netOpen(c)) && (s !== 'drop' || !c.tidy || c.kind === Kind.Outside));
 
+/** The ones that can be ready when time stops. From outside the court that is the lob: the others have to go through the gate, and that is a risk to take myself. */
+export const ready = (c: Contact, isReturn: boolean): Shot[] => (c.kind === Kind.Outside ? ['lob'] : listed(c, isReturn));
+
 /** The ways to take this ball, earliest first. */
 export function waysOf(r: Rally): Way[] {
   return r.contacts
@@ -235,8 +238,7 @@ export function plainChoice(r: Rally, contacts: readonly Contact[] = r.contacts)
   let best: Contact | null = null;
   for (const c of contacts) if (c.ok && (!best || eased(c) > eased(best))) best = c;
   const contact = best!.kind;
-  // Into their net is a risk, so that has to be my own idea.
-  const shot = listed(best!, r.isReturn).find((s) => !intoNet(best!, s))!;
+  const shot = ready(best!, r.isReturn)[0]!;
   const [tx, ty] = plainTarget(r, contact, shot);
   return withSpot(r, { contact, shot, risk: 'normal', power: 0, spin: usualSpin(shot, best!), tx, ty, px: NaN, py: NaN });
 }

@@ -14,7 +14,7 @@ import { Rng } from '../sim/rng.ts';
 import { aimed } from '../sim/rollout.ts';
 import { SHOT_SPECS, SPINS, allIdeasFor, flightTime, gauge, ideasFor, intoNet, legalShots, solveLaunch, strokeOf } from '../sim/shots.ts';
 import { ATTRIBUTES, type Attribute } from '../sim/types.ts';
-import { listed, mateSpot, plainChoice, plainTarget, usualSpin, withSpot } from './options.ts';
+import { listed, mateSpot, plainChoice, plainTarget, ready, usualSpin, withSpot } from './options.ts';
 
 /** Grid over one half of the court, for the zones that are drawn on it. */
 export const GRID_X = 28;
@@ -163,9 +163,7 @@ export function startChoice(r: Rally, contacts: readonly Contact[] = r.contacts)
   const dir = facing(teamOf(r.hitter));
   let safest: Choice | null = null;
   let most = 0;
-  for (const shot of listed(c, r.isReturn)) {
-    // One that loses the point at once when it goes wrong is not what somebody starts with.
-    if (intoNet(c, shot)) continue;
+  for (const shot of ready(c, r.isReturn)) {
     const spec = SHOT_SPECS[shot];
     const first = plainTarget(r, c.kind, shot);
     const others = ideasFor(spec, c)[0]!.targets.map(([x, y]): [number, number] => [x * dir, y * dir]).filter(([x, y]) => x !== first[0] || y !== first[1]);
@@ -180,8 +178,9 @@ export function startChoice(r: Rally, contacts: readonly Contact[] = r.contacts)
   return safest ?? plain;
 }
 
-/** Whether a shot lands in often enough and is no gift to them. */
+/** Whether a shot lands in often enough and is no gift to them. From outside the court that is always the lob, because nothing else gives me the time to come back in. */
 export function isSafe(r: Rally, ch: Choice): boolean {
+  if (ch.contact === Kind.Outside) return ch.shot === 'lob';
   const { flight, chanceIn } = previewShot(r, ch);
   return chanceIn >= FAIRLY_SURE && !dangerOf(takenBy(r, ch, flight));
 }

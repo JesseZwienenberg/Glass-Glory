@@ -6,6 +6,7 @@ import type { CourtId } from '../data/courts.ts';
 import { figureMesh, type Figure } from './figure.ts';
 import { CALM_GLSL, glowTexture, shared, world } from './fx.ts';
 import { buildLamplight, shaded } from './lamplight.ts';
+import { bend, type Dent } from './netting.ts';
 import type { Grade } from './post.ts';
 import { buildWeather, type Evening, type Weather } from './weather.ts';
 import { crowdPicture, wardrobe } from './skin.ts';
@@ -34,6 +35,8 @@ export interface Entry { group: THREE.Group; leave: () => void }
 
 export interface Hall {
   ball: THREE.Mesh;
+  /** Lets the net give where a ball has hit it. */
+  net(dent: Dent | null): void;
   /** Puts a player on court; the result takes them off again. */
   player(f: Figure): Entry;
   update(f: Frame): void;
@@ -221,8 +224,9 @@ export function buildHall(scene: THREE.Scene, renderer: THREE.WebGLRenderer): Ha
 
   // Net.
   const tape = world(new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.7 }));
-  const net = new THREE.Mesh(netSheet(), world(new THREE.MeshStandardMaterial({ map: wireTexture(0.045, 0.1), color: '#0b1326', transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false })));
+  const net = new THREE.Mesh(netSheet(100, 8), world(new THREE.MeshStandardMaterial({ map: wireTexture(0.045, 0.15), color: '#0b1326', transparent: true, opacity: 0.95, side: THREE.DoubleSide, depthWrite: false })));
   net.renderOrder = 7;
+  let hangs = true;
   scene.add(net, new THREE.Mesh(netTape(), world(tape)));
   scene.add(new THREE.Mesh(netPosts(), steelMat));
 
@@ -320,6 +324,9 @@ export function buildHall(scene: THREE.Scene, renderer: THREE.WebGLRenderer): Ha
   return {
     ball,
     evening,
+    net(dent) {
+      if (dent || !hangs) hangs = bend(net.geometry, dent);
+    },
     turn(now) {
       if (now === swapped) return false;
       swapped = now;
