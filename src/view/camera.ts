@@ -87,6 +87,9 @@ export interface Rig {
   /** For the view through my own eyes: width by height, and the middle of the free part from -1 to 1. */
   aspect: number;
   middle: number;
+  /** The lowest and the highest place that the interface leaves free while I aim, from -1 to 1. */
+  low: number;
+  high: number;
 }
 
 /** While the rally runs a thumb rests at the bottom of the screen, as a share of its height. Nobody should have to run underneath it. */
@@ -128,6 +131,8 @@ export function rigFor(w: number, h: number, head: number, foot: number): Rig {
     },
     aspect,
     middle: free.bottom - free.top,
+    low: 2 * free.bottom - 1,
+    high: 1 - 2 * free.top,
   };
 }
 
@@ -358,6 +363,73 @@ function holding(rig: Rig, shot: Shot, a: { x: number; z: number }, b: { x: numb
 
 /** Nobody stands further back than this. */
 const INSIDE = 9.8;
+
+/** The part of the width that counts as well in the picture, and how far behind the net a low camera may go, in metres. */
+const WELL_IN = 0.88;
+const FURTHEST = 13.6;
+
+interface Place { x: number; y: number; z: number }
+/** What a low camera does to get something in the picture: degrees to the right, degrees down, and metres back. */
+export interface Room { turn: number; tilt: number; back: number }
+/** What a degree aside and a degree down cost, in metres back. */
+const TURNS = 0.05;
+const TILTS = 0.06;
+const MOST_TURN = 44;
+const MOST_TILT = 14;
+
+/**
+ * How a low camera makes room for all of these places in the free part of the picture: it steps back, and turns as long as that saves
+ * steps. When they are all in it already it does nothing.
+ */
+export function roomFor(rig: Rig, { pos, look, fov }: Shot, places: readonly Place[]): Room {
+  const tall = Math.tan(rad(fov / 2));
+  const wide = tall * rig.aspect * WELL_IN;
+  const yaw = Math.atan2(look.x - pos.x, pos.z - look.z);
+  const pitch = Math.atan2(look.y - pos.y, Math.hypot(look.x - pos.x, look.z - pos.z));
+  const furthest = Math.max(0, FURTHEST - pos.z);
+  /** Metres back when it is turned like this. */
+  const steps = (turn: number, tilt: number): number => {
+    const [sy, cy] = [Math.sin(yaw + rad(turn)), Math.cos(yaw + rad(turn))];
+    const [sp, cp] = [Math.sin(pitch - rad(tilt)), Math.cos(pitch - rad(tilt))];
+    let most = 0;
+    // `lean` is how much further a place is on the wrong side of an edge of the picture, for every metre back: less than 0 is into it.
+    const edge = (over: number, lean: number): void => {
+      if (over > 0) most = lean < 0 ? Math.max(most, over / -lean) : Infinity;
+    };
+    for (const p of places) {
+      const [x, y, z] = [p.x - pos.x, p.y - pos.y, p.z - pos.z];
+      const deep = x * sy * cp + y * sp - z * cy * cp;
+      const right = x * cy + z * sy;
+      const up = -x * sy * sp + y * cp + z * cy * sp;
+      // A metre back is `cy * cp` deeper, `-sy` to the right and `-cy * sp` up.
+      edge(right - wide * deep, -sy - wide * cy * cp);
+      edge(-right - wide * deep, sy - wide * cy * cp);
+      edge(up - tall * rig.high * deep, -cy * sp - tall * rig.high * cy * cp);
+      edge(tall * rig.low * deep - up, cy * sp + tall * rig.low * cy * cp);
+    }
+    return most;
+  };
+  const best: Room = { turn: 0, tilt: 0, back: Math.min(furthest, steps(0, 0)) };
+  let least = steps(0, 0);
+  for (let tilt = 0; tilt <= MOST_TILT && least > 0; tilt++) for (let turn = -MOST_TURN; turn <= MOST_TURN; turn++) {
+    const back = steps(turn, tilt);
+    // Further than it can go is worse than any turn.
+    const cost = back + 4 * Math.max(0, back - furthest) + TURNS * Math.abs(turn) + TILTS * tilt;
+    if (cost < least) [least, best.turn, best.tilt, best.back] = [cost, turn, tilt, Math.min(furthest, back)];
+  }
+  return best;
+}
+
+/** Turns a low camera where it stands, and takes it back. */
+export function makeRoom(shot: Shot, { turn, tilt, back }: Room): Shot {
+  const { pos, look } = shot;
+  const away = Math.hypot(look.x - pos.x, look.y - pos.y, look.z - pos.z);
+  const yaw = Math.atan2(look.x - pos.x, pos.z - look.z) + rad(turn);
+  const pitch = Math.asin((look.y - pos.y) / away) - rad(tilt);
+  pos.z += back;
+  look.set(pos.x + away * Math.sin(yaw) * Math.cos(pitch), pos.y + away * Math.sin(pitch), pos.z - away * Math.cos(yaw) * Math.cos(pitch));
+  return shot;
+}
 
 /** The camera that chases a goal, with a little shake on hard balls. */
 export class Chaser {

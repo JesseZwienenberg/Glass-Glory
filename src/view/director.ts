@@ -11,7 +11,7 @@ import type { Steering } from '../match/helm.ts';
 import { ballAt, ballOn, strokeAt, type Film, type Mark, type Stroke } from '../match/film.ts';
 import type { Moment, Rerun } from '../match/replay.ts';
 import { Restraint, TRICK_TEXT } from '../match/tricks.ts';
-import { Chaser, FAR, acrossOf, eyesAt, headAt, inSight, lobAt, lookAside, lookRound, lookUp, pairAt, rigFor, swing, swingTo, type Rig, type Shot } from './camera.ts';
+import { Chaser, FAR, acrossOf, eyesAt, headAt, inSight, lobAt, lookAside, lookRound, lookUp, pairAt, makeRoom, rigFor, roomFor, swing, swingTo, type Rig, type Room, type Shot } from './camera.ts';
 import { closes, outOf, walkTo } from './between.ts';
 import { paceOf, rerun, scenesOf, type Plain, type Scene } from './cinema.ts';
 import { doesFinger, overNet, pointed, type Spot } from './finger.ts';
@@ -149,6 +149,12 @@ const APPROACH = 3;
 const PAST = 2.5;
 /** How far from the middle of a low view the net is when I aim at it from their side: 1 is the edge. */
 const TO_NET = 0.3;
+/** From this height the place where I hit a ball has to be in the picture of the view from behind my head, in metres. */
+const OVER_ME = 1.7;
+/** What has to stay in it of myself. */
+const CHEST = 1.3;
+/** And how much of the circle around my target, in metres. */
+const AROUND_IT = 0.8;
 /** Metres inside the gate in which somebody who comes back in still counts as outside. */
 const IN_THE_GATE = 0.6;
 /** Pixels to swipe from the middle to the furthest angle: slowly, because it takes only a few degrees to see depth. */
@@ -1199,6 +1205,22 @@ export class Director {
     return f.next ? smooth((this.t - fiveOf(f)!.at - 0.35) / 0.9) : 0;
   }
 
+  /** How a low camera makes room for the start of my ball while I aim, and for what: see `startOf`. */
+  private room: Room & { key: string } = { key: '', turn: 0, tilt: 0, back: 0 };
+
+  /**
+   * What a low view has to show of the start of my ball. Where I hit it, when that is above me: time stops while I still run there, and
+   * it is often beside the camera. And where it meets my own side glass. Through my own eyes a high ball comes from above, as it does in
+   * reality, and where I hit a low one is right in front of my feet.
+   */
+  private startOf(l: Layers, eyes: boolean): P3[] {
+    const { contact: c } = l;
+    if (!c) return [];
+    const first = l.path?.marks[0];
+    const wall = first?.on === 'glass' && first.y < 0 && Math.abs(first.x) > HALF_WIDTH - 0.1 ? [toScene(first.x, first.y, first.z)] : [];
+    return eyes || (c.z < OVER_ME && !wall.length) ? wall : [toScene(c.x, c.y, c.z), ...wall];
+  }
+
   /** The camera of the low views, or null while the ordinary one tells the story. */
   private nearby(f: Film, ball: P3, swung: number, dt: number): Shot | null {
     const me = this.troupe.at(this.me);
@@ -1211,14 +1233,20 @@ export class Director {
       if (!contact || !this.close) return null;
       const shot = eyes ? eyesAt(this.rig, contact.x, -contact.y, true, this.turns.eyes) : headAt(this.rig, me.x, me.z, true, this.turns.head);
       const turned = (to: Spot | null): Shot => {
-        const s = { ...shot, look: shot.look.clone() };
+        const s = { ...shot, pos: shot.pos.clone(), look: shot.look.clone() };
         if (to && l.toNet) {
           // Through my own eyes it stays there when time goes on, until the ball is down.
           this.swung = swingTo(this.rig, s, { x: to.x, z: -to.y }, eyes ? null : me, TO_NET);
           return swing(s, this.swung, eyes ? null : me);
         }
         if (to) lookAside(this.rig, s, { x: to.x, z: -to.y }, 16, eyes ? null : me);
-        return s;
+        const start = this.startOf(l, eyes);
+        if (!start.length) return s;
+        // Not while I drag either. And it only looks for a new place when something has changed.
+        const all = [...start, ...(to ? [toScene(clamp(to.x + Math.sign(to.x) * AROUND_IT, -HALF_WIDTH, HALF_WIDTH), to.y)] : []), ...(eyes ? [] : [{ x: me.x, y: CHEST, z: me.z }])];
+        const key = JSON.stringify([s.pos, s.look, all]);
+        if (!this.dragging && key !== this.room.key) this.room = { key, ...roomFor(this.rig, s, all) };
+        return makeRoom(s, this.room);
       };
       const target = l.wild ?? l.ellipse ?? l.wish ?? null;
       // Not while I drag it: the floor would run away under my finger. And where I have put it myself I can see it, as a rule.
