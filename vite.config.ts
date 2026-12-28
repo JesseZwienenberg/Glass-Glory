@@ -16,5 +16,6 @@ export default defineConfig({
     },
   },
   worker: { format: 'es' },
-  test: { include: ['tests/**/*.test.ts'], testTimeout: 30_000 },
+  // The slowest tests take 10 seconds here, and three times that on a slow day at GitHub.
+  test: { include: ['tests/**/*.test.ts'], testTimeout: 90_000 },
 });

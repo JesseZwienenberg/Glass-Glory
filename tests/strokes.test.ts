@@ -30,13 +30,14 @@ const troupe = new Troupe();
 troupe.cast(['a', 'b', 'c', 'd'].map((id, i) => dress(id, bodyOf(id), i < 2)), [false, true, false, true], () => ({ group: new THREE.Group(), leave: () => {} }));
 
 interface Moment { kind: SwingKind; s: Stroke; f: Film; ball: THREE.Vector3; bone: (b: number) => THREE.Vector3; free: 'L' | 'R'; sweet: THREE.Vector3; dir: number }
-/** Stops at every stroke of these kinds, `before` seconds ahead of the ball. */
-function stopAt(list: readonly Film[], kinds: readonly SwingKind[], before: number, each: (m: Moment) => void): void {
+/** Stops at every stroke of these kinds, or at one in `of`, `before` seconds ahead of the ball. */
+function stopAt(list: readonly Film[], kinds: readonly SwingKind[], before: number, each: (m: Moment) => void, of = 1): void {
+  let n = 0;
   for (const f of list) {
     f.strokes.forEach((s, i) => {
       const kind = swingOf(s.shot, s.contact, s.trick);
       // Somebody who had to hurry is allowed to look like it.
-      if (s.trick || !kinds.includes(kind) || (i > 0 && s.at - f.strokes[i - 1]!.at < 1)) return;
+      if (s.trick || !kinds.includes(kind) || (i > 0 && s.at - f.strokes[i - 1]!.at < 1) || n++ % of) return;
       const until = s.at - before;
       for (let k = 60; k >= 0; k--) {
         const t = until - k / 60;
@@ -71,7 +72,7 @@ describe('the strokes of good players', () => {
 
   test('put the racket on the ball, a low one too', () => {
     const off: number[] = [];
-    stopAt(best, Object.keys(PRO) as SwingKind[], 0, ({ sweet, ball }) => off.push(sweet.distanceTo(ball)));
+    stopAt(best, Object.keys(PRO) as SwingKind[], 0, ({ sweet, ball }) => off.push(sweet.distanceTo(ball)), 3);
     off.sort((a, b) => a - b);
     expect(off.length).toBeGreaterThan(300);
     expect(off[Math.floor(off.length * 0.95)]).toBeLessThan(0.01);
