@@ -12,7 +12,7 @@ import type { Shot } from '../sim/types.ts';
 import { shotLine } from '../content/help.ts';
 import { LATER_TEXT, TRAIT_TEXT, shotText } from '../data/shots.ts';
 import { place, riseOf, trace, type Film, type Rise } from '../match/film.ts';
-import { coachLine, describe } from '../match/explain.ts';
+import { coachLine, describe, slowSays } from '../match/explain.ts';
 import { Helm, type Take } from '../match/helm.ts';
 import { asPlayedNow, clampTarget, plainChoice, plainTarget, powerOf, shotsAt, spinOf, usualSpin, wayFor, waysOf, withPower, withSpin, type Chance, type Way, type When } from '../match/options.ts';
 import { under } from '../match/overhead.ts';
@@ -50,7 +50,7 @@ export interface Decision {
   chance: number;
   /** Whether that is less because of the side fence, behind the box. */
   fenced: boolean;
-  /** What is wrong with it that the ring doesn't show, or an empty string. */
+  /** What is wrong with it that the ring doesn't show, or why it is slower than the swing, or an empty string. */
   warning: string;
   /** What the side fence may do with it, or an empty string. */
   fence: string;
@@ -735,7 +735,7 @@ export class Play {
       drops: wire && drops ? { ...wire, often: drops } : null,
     });
     const { flight } = p;
-    this.decision.value = { ...d, choice, chance: p.chanceIn, fenced: p.fence >= UNSEEN, warning: danger ? `${this.names.names[take!.seat]} gets this one out of the air, at ease.` : (LOW.find(([from]) => p.net >= from)?.[1] ?? ''), fence: fenceSays(r, choice, p), speed: p.speed, height: Math.max(...flight.z.subarray(0, flight.n)), up: riseOf(flight), foresee: light ? remark(r, choice, take) : null, signs: signsAtWork(r, choice) };
+    this.decision.value = { ...d, choice, chance: p.chanceIn, fenced: p.fence >= UNSEEN, warning: danger ? `${this.names.names[take!.seat]} gets this one out of the air, at ease.` : slowSays(r, choice, p) || (LOW.find(([from]) => p.net >= from)?.[1] ?? ''), fence: fenceSays(r, choice, p), speed: p.speed, height: Math.max(...flight.z.subarray(0, flight.n)), up: riseOf(flight), foresee: light ? remark(r, choice, take) : null, signs: signsAtWork(r, choice) };
     this.showTags(choice, p);
   }
   private asked = '';

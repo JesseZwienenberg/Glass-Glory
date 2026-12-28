@@ -149,6 +149,7 @@ export function playBy(ctx: PointContext, rules: Rules): void {
   ctx.physics.holds = rules >= Rules.Fence;
   ctx.physics.outside = rules >= Rules.Outside;
   ctx.physics.climbs = rules >= Rules.Climb;
+  ctx.physics.close = rules >= Rules.Press;
   for (const s of ctx.seats) {
     if (s.skills.rules === rules) continue;
     const { player } = s;

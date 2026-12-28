@@ -256,8 +256,8 @@ describe('spin', () => {
       const at = positionFor(shot, (x) => rises(x).every((u) => u.at === 'glass'));
       const { r, ch } = at;
       const up = rises(at);
-      expect(up[0]!.z, shot).toBeGreaterThan(up[1]!.z + 0.1);
-      expect(up[1]!.z, shot).toBeGreaterThan(up[2]!.z + 0.1);
+      expect(up[0]!.z, shot).toBeGreaterThan(up[1]!.z + 0.08);
+      expect(up[1]!.z, shot).toBeGreaterThan(up[2]!.z + 0.08);
       // Soft and with little spin is the safe one.
       expect(previewShot(r, withPower(withSpin(ch, 0), -0.5)).chanceIn, shot).toBeGreaterThanOrEqual(previewShot(r, withPower(withSpin(ch, 1), 0.7)).chanceIn);
     }

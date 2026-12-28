@@ -1,6 +1,7 @@
 /** Says in one or two sentences why a choice was good or what it gave away. */
 import { SHOT_SPECS, SPINS } from '../sim/shots.ts';
 import { facing, partnerOf, teamOf } from '../sim/court.ts';
+import type { ShotPreview } from '../sim/preview.ts';
 import type { Choice, Rally } from '../sim/rally.ts';
 import type { Shot } from '../sim/types.ts';
 import type { PointContext } from '../sim/context.ts';
@@ -25,6 +26,10 @@ export function sideOf(c: Choice, team: number, n: Names): string {
 }
 
 const depthOf = (c: Choice): string => (Math.abs(c.ty) > 6.6 ? 'deep' : Math.abs(c.ty) < 3.8 ? 'short' : '');
+
+/** Why a hard swing does not give a hard ball, or nothing. */
+export const slowSays = (r: Rally, ch: Choice, { slowed }: ShotPreview): string =>
+  powerOf(ch) >= 0.4 && slowed > 0.2 && r.contacts[ch.contact]!.z < 1 ? 'Too low to hit it hard: it has to get up over the net first.' : '';
 
 const WAYS = ['overhead', 'out of the air', 'after the bounce', 'off the glass', 'high after the bounce', '', 'once it is out of the court'];
 

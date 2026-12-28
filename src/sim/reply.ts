@@ -2,7 +2,7 @@ import { DOUBTS, Kind, MAX_HEIGHT, OVERHEAD_FROM, SHOOTS_UP, lateFor, halfVolley
 import type { Seat } from './context.ts';
 import { HALF_WIDTH, OUTER_LENGTH, OUTER_WIDTH, facing, sideFenceHeight, sideGlassHeight } from './court.ts';
 import { timeToReach, type Body } from './movement.ts';
-import { BALL_RADIUS, HELD_UP, climberOf, glassBounceAt, glassLift, holdOf, type Physics } from './physics.ts';
+import { BALL_RADIUS, HELD_UP, climberOf, glassAlong, glassBounceAt, glassLift, glassShare, holdOf, type Physics } from './physics.ts';
 
 const G = 9.81;
 
@@ -155,9 +155,10 @@ export function foreseeReply(
     climb = -Math.min(0.355, (GLASS_GRIP * ud) / (Math.abs(slide) + 0.1)) * slide;
     if (ph.climbs) {
       const climber = climberOf(top);
-      climb = glassLift(0.85 * climb, 0.85 * Math.abs(slide), climber);
+      climb = glassLift(ph, 0.85 * climb, 0.85 * Math.abs(slide), climber, glassShare(ph, ux, climber));
       off = 0.94 * glassBounceAt(ph, ud, climber);
       across = 1 - Math.min(0.8, climb / (Math.abs(slide) + 0.1));
+      if (ux !== 0) across = glassAlong(ph, ux * across, climber) / ux;
       rise = uz - dive * toGlass + climb;
       from = BALL_RADIUS + Math.max(0, uz * toGlass - 0.5 * dive * toGlass * toGlass);
       up = toGlass + (rise + Math.sqrt(Math.max(0, rise * rise + 2 * FLOATS * from))) / FLOATS;
@@ -231,7 +232,7 @@ export function foreseeReply(
         const slack = Math.min(at - timeToReach(foes[k as 0 | 1], legs, ux > 0 ? 4.9 : -4.9, wireD * dir, legs.stretch), fall - legs.reaction);
         if (slack > close) close = slack;
       }
-      reply.dropped = holdOf(spin, Math.abs(ux), ud) * (1 - soft(close));
+      reply.dropped = holdOf(ph, spin, Math.abs(ux), ud) * (1 - soft(close));
     }
   }
 
@@ -300,6 +301,8 @@ export function foreseeReply(
   }
   // Once it has left over the side, only somebody who runs out of the court still gets to it.
   const early = soft(before);
+  // And nothing drops down the fence when somebody stops it on the way there.
+  if (ph.close) reply.dropped *= 1 - early;
   const fetched = soft(beyond);
   reply.over = over * (1 - early) * (1 - fetched);
   reply.reach = early + (1 - over) * Math.max(0, soft(Math.max(before, most)) - early) + over * (1 - early) * fetched;

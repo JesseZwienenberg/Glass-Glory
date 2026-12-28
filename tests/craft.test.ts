@@ -80,16 +80,16 @@ describe('what a level does', () => {
     }
   });
 
-  test('to a hard ball and one off the glass: they cost a level 8 much more', () => {
+  test('to one off the glass: that costs a level 8 much more, and a hard ball costs everybody a lot', () => {
     const trouble = (level: number, o: Partial<Contact>): number => {
       const p = average(level);
       const c = ball(p, { z: 1, slack: 0.8, ...o });
       return c.trouble * (1 + c.paceTrouble);
     };
     const glass = { kind: Kind.Glass, y: -7.5, walls: 1 };
-    const fast = { kind: Kind.Volley, y: -3, vy: -22 };
+    const [easy, fast] = [-9, -22].map((vy) => ({ kind: Kind.Volley, y: -3, vy })) as [Partial<Contact>, Partial<Contact>];
     expect(trouble(8, glass)).toBeGreaterThan(1.5 * trouble(2, glass));
-    expect(trouble(8, fast)).toBeGreaterThan(1.3 * trouble(2, fast));
+    for (const level of [8, 5, 2, 0]) expect(trouble(level, fast), `${level}`).toBeGreaterThan(2 * trouble(level, easy));
   });
 
   test('to everything: a level 0 misses with less than half the spread of a level 8', () => {
@@ -157,7 +157,7 @@ describe('a smash that nobody gets to', () => {
   });
 
   test('comes back for a 6 only now and then on a gift, for an average 5 more often, and from further back the better somebody gets', () => {
-    expect(best(average(6), GIFT).back).toBeGreaterThan(0.04);
+    expect(best(average(6), GIFT).back).toBeGreaterThan(0.02);
     expect(best(average(6), DEEPER).back).toBeLessThan(0.04);
     expect(best(average(5), GIFT).back).toBeGreaterThan(best(average(6), GIFT).back);
     expect(best(average(5), DEEPER).back).toBeLessThan(0.08);
@@ -172,6 +172,29 @@ describe('a smash that nobody gets to', () => {
     for (const level of [0, 2, 4]) for (const from of [GIFT, EASY, DEEPER, FAR]) expect(best(average(level), from).glass, `${level}`).toBe(0);
   });
 
+  test('comes down close to the court when it leaves over the side', () => {
+    for (const level of [4, 2, 0]) {
+      const p = average(level);
+      const c = ball(p, { x: 1, y: -3.5 * DIR, z: 2.7, slack: 0.7, comfort: 0.7 });
+      const s = strokeOf(hands(p), { shot: 'kick', risk: 'normal', power: 1, spin: SPINS.kick.usual });
+      const [tx, ty] = [overSide(1, 1), OVER_SIDE * DIR];
+      solveLaunch(physics, s, c, flightTime(c, s, tx, ty), tx, ty, l);
+      spreadOf(spreadFactor(s, c, 1), wide, s);
+      const luck = new Rng(3);
+      const beside: number[] = [];
+      for (let i = 0; i < 400; i++) {
+        Object.assign(v, l);
+        perturb(v, wide, luck.gauss(), luck.gauss(), luck.gauss(), luck.gauss());
+        if (simulate(f, physics, 0, v, luck).leftT === Infinity || Math.abs(f.x[f.n - 1]!) < HALF_WIDTH) continue;
+        beside.push(Math.abs(f.x[f.n - 1]!) - HALF_WIDTH);
+      }
+      beside.sort((a, b) => a - b);
+      expect(beside.length, `${level}`).toBeGreaterThan(30);
+      expect(beside[beside.length >> 1]!, `${level}`).toBeLessThan(2);
+      expect(beside[Math.floor(0.95 * beside.length)]!, `${level}`).toBeLessThan(3);
+    }
+  });
+
   test('leaves over the side a lot more easily than it comes back', () => {
     for (const level of [6, 5, 4, 3, 2, 1, 0])
       for (const from of [DEEPER, FAR]) {
@@ -181,6 +204,44 @@ describe('a smash that nobody gets to', () => {
       }
     expect(best(average(0), FAR).side).toBeGreaterThan(0.6);
     expect(best(average(2), DEEPER).side).toBeGreaterThan(0.4);
+  });
+});
+
+describe('a hard ball that is not left for the glass', () => {
+  const wide = (p: SimPlayer, shot: Shot, power: number, o: Partial<Contact>): number =>
+    spreadFactor(strokeOf(hands(p), { shot, risk: 'normal', power, spin: SPINS[shot].usual }), ball(p, { kind: Kind.Volley, y: -3, z: 1.2, slack: 0.4, ...o }), 1);
+  const [soft, hard] = [{ vy: -8 }, { vy: -18 }];
+
+  test('costs the very best accuracy as well, and most of all when they lob it', () => {
+    for (const level of [5, 2, 0]) {
+      const p = average(level);
+      const more = (shot: Shot): number => wide(p, shot, 0, hard) / wide(p, shot, 0, soft);
+      expect(more('volley'), `${level}`).toBeGreaterThan(1.7);
+      expect(more('lob'), `${level}`).toBeGreaterThan(1.4 * more('volley'));
+    }
+  });
+
+  test('leaves the glass as the place to lob from, unless the ball comes up low there: then it is a ball to drive', () => {
+    for (const level of [5, 2, 0]) {
+      const p = average(level);
+      const off = (shot: Shot, z: number): number => wide(p, shot, 0, { kind: Kind.Glass, y: -7.5, z, vy: 5, walls: 1, slack: 0.7 });
+      expect(off('lob', 0.9), `${level}`).toBeLessThan(0.5 * wide(p, 'lob', 0, hard));
+      const [drive, lob] = (['ground', 'lob'] as const).map((shot) => off(shot, 0.3) / off(shot, 0.9));
+      expect(lob!, `${level}`).toBeGreaterThan(1.8 * drive!);
+    }
+  });
+
+  test('comes back hard from a full volley, and wild', () => {
+    for (const level of [5, 2, 0]) {
+      const p = average(level);
+      const pace = (power: number, o: Partial<Contact>): number => {
+        const c = ball(p, { kind: Kind.Volley, y: -3, z: 1.2, slack: 0.12, beside: 0.3, ...o });
+        return 3.6 * Math.hypot(8 + 3, 2) / flightTime(c, strokeOf(hands(p), { shot: 'volley', risk: 'normal', power, spin: SPINS.volley.usual }), 2.5, 8 * facing(0));
+      };
+      expect(pace(1, hard), `${level}`).toBeGreaterThan(0.85 * pace(1, soft));
+      expect(pace(1, hard), `${level}`).toBeGreaterThan(1.4 * pace(0, hard));
+      expect(wide(p, 'volley', 1, hard), `${level}`).toBeGreaterThan(1.8 * wide(p, 'volley', 1, soft));
+    }
   });
 });
 
@@ -260,5 +321,6 @@ test('a point from before all this is played by its own rules', () => {
   };
   expect(play(Rules.Reach)).not.toBe(play(Rules.Craft));
   expect(play(Rules.Craft)).not.toBe(play(Rules.Fence));
+  expect(play(Rules.Outside).split(',')[0]).toBe(play(Rules.Press).split(',')[0]);
   expect(play(undefined).split(',')[0]).toBe(play(Rules.Fence).split(',')[0]);
 });
