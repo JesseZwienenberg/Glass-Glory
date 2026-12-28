@@ -101,6 +101,8 @@ export interface PlayOptions {
   tricks?: boolean;
   /** Seconds to stay after the ball is dead. */
   linger?: number;
+  /** Film time from which I can steer. What comes before that may have happened already, and then no stick waits for a thumb yet. */
+  opens?: number;
   /** See `raise`. */
   lift?: number;
 }
@@ -224,7 +226,7 @@ export class Director {
   private tags: { tag: Tag; el: HTMLElement; side: Side | null }[] = [];
   private rig: Rig;
   private film: Film | null = null;
-  private play: Required<Omit<PlayOptions, 'lift'>> = { from: 0, freezeAt: null, live: null, speed: 1, drama: false, tricks: true, linger: 1.6 };
+  private play: Required<Omit<PlayOptions, 'lift'>> = { from: 0, freezeAt: null, live: null, speed: 1, drama: false, tricks: true, linger: 1.6, opens: 0 };
   private frozen = false;
   /** The last moment of this film at which time stood still. */
   private halted = -Infinity;
@@ -267,6 +269,8 @@ export class Director {
   /** The finger on the right one, as above, and how far that has turned the camera by now: to the right and up, from -1 to 1. */
   private peek: { id: number; x: number; y: number; dx: number; dy: number } | null = null;
   private readonly eye = document.createElement('div');
+  /** Thumbs that came down when there was nothing to steer yet, by id, and where that was in the window. */
+  private readonly early = new Map<number, Spot>();
   private readonly gaze = { x: 0, y: 0 };
   /** To the right on the floor, for the camera that follows by itself. */
   private readonly across = new THREE.Vector3(1, 0, 0);
@@ -411,7 +415,7 @@ export class Director {
     const same = this.film === film && this.mode === 'film' && o.from === undefined;
     const jumps = this.mode === 'film' && this.film !== null && this.onward !== film && !(o.freezeAt ?? null);
     this.hall.weather.wind(film.wind.x, -film.wind.y);
-    this.play = { from: o.from ?? this.t, freezeAt: o.freezeAt ?? null, live: o.live ?? null, speed: o.speed ?? 1, drama: o.drama ?? false, tricks: o.tricks ?? true, linger: o.linger ?? 1.6 };
+    this.play = { from: o.from ?? this.t, freezeAt: o.freezeAt ?? null, live: o.live ?? null, speed: o.speed ?? 1, drama: o.drama ?? false, tricks: o.tricks ?? true, linger: o.linger ?? 1.6, opens: o.opens ?? 0 };
     this.film = film;
     this.mode = 'film';
     this.leaving = null;
@@ -666,6 +670,19 @@ export class Director {
       else this.on.steer?.({ kind: 'stay' });
       return true;
     };
+    /** This thumb takes the stick on its side. `from`: where it came down a while ago, so it is not about to tap either. False when there is nothing to steer. */
+    const grip = (e: PointerEvent, from?: Spot): boolean => {
+      if (!this.steerable || (this.stick && !this.sticks)) return false;
+      const x = e.offsetX + (from ? from.x - e.clientX : 0);
+      const y = e.offsetY + (from ? from.y - e.clientY : 0);
+      // Each half of the screen has a stick, which comes to where the thumb is.
+      const right = this.sticks && x > this.width / 2;
+      if (right ? this.peek : this.stick) return true;
+      canvas.setPointerCapture(e.pointerId);
+      if (right) this.peek = { id: e.pointerId, x, y, dx: 0, dy: 0 };
+      else this.stick = { id: e.pointerId, x, y, dx: 0, dy: 0, since: this.clock - (from ? TAP : 0), moved: false, held: false };
+      return true;
+    };
     canvas.addEventListener('pointerdown', (e) => {
       // The first finger on the screen: whatever we still think is there has gone without telling.
       if (e.isPrimary) {
@@ -676,15 +693,7 @@ export class Director {
           this.on.steer?.({ kind: 'off' });
         }
       }
-      if (this.steerable && (this.sticks || !this.stick)) {
-        // Each half of the screen has a stick, which comes to where the thumb is.
-        const right = this.sticks && e.offsetX > this.width / 2;
-        if (right ? this.peek : this.stick) return;
-        canvas.setPointerCapture(e.pointerId);
-        if (right) this.peek = { id: e.pointerId, x: e.offsetX, y: e.offsetY, dx: 0, dy: 0 };
-        else this.stick = { id: e.pointerId, x: e.offsetX, y: e.offsetY, dx: 0, dy: 0, since: this.clock, moved: false, held: false };
-        return;
-      }
+      if (grip(e)) return;
       if (finger >= 0 || (this.frozen && performance.now() - this.stopped < BUSY)) return;
       finger = e.pointerId;
       canvas.setPointerCapture(e.pointerId);
@@ -709,6 +718,8 @@ export class Director {
       this.on.drag!(from.x, from.y, false);
     });
     canvas.addEventListener('pointermove', (e) => {
+      const from = this.early.get(e.pointerId);
+      if (from && e.buttons & 1 && grip(e, from)) this.early.delete(e.pointerId);
       if (steering(e) || e.pointerId !== finger) return;
       if (swipe) this.pan = clamp(swipe.pan - (e.clientX - swipe.x) * 0.012, -2.4, 2.4);
       if (!grab) return;
@@ -765,6 +776,12 @@ export class Director {
       }
       letGo();
     });
+  }
+
+  /** A thumb comes down on what lies over the court while there is only something to look at. When it is still there as the rally runs, it takes a stick. */
+  rests(e: PointerEvent): void {
+    if (e.isPrimary) this.early.clear();
+    this.early.set(e.pointerId, { x: e.clientX, y: e.clientY });
   }
 
   /** A rally runs, and I can be told where to go. */
@@ -972,7 +989,7 @@ export class Director {
       (el.firstElementChild as HTMLElement).style.transform = `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px)`;
     };
     // Before a point what is at stake stands there. A thumb may already come down.
-    const resting = sticks && this.t >= 0;
+    const resting = sticks && this.t >= this.play.opens;
     put(this.knob, stick, running && (stick ? sticks || stick.moved || stick.held : resting), STICK_HOME.x);
     put(this.eye, peek, running && (peek !== null || resting), this.width - STICK_HOME.x);
   }
