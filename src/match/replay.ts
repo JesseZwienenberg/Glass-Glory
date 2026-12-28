@@ -5,8 +5,7 @@
  */
 import { Kind } from '../sim/contact.ts';
 import { teamOf } from '../sim/court.ts';
-import type { Shot } from '../sim/types.ts';
-import type { Film } from './film.ts';
+import type { Film, Stroke } from './film.ts';
 import { TRICK_TEXT, type Trick } from './tricks.ts';
 
 export interface Moment {
@@ -28,8 +27,11 @@ export function momentsOf(film: Film): Moment[] {
   // One that came back rather than one that did not, and the last one of those.
   const best = outside.findLast((i) => i < strokes.length - 1 || over?.winner === teamOf(strokes[i]!.hitter)) ?? outside.at(-1);
   const trick = strokes.findLastIndex((s) => s.trick !== null && AGAIN.has(s.trick));
-  // There can only be one of those: after it the point is over, or goes on as any other.
-  const caught = strokes.findLastIndex((s, i) => CAUGHT[s.shot] !== undefined && (i < strokes.length - 1 || over?.winner === teamOf(s.hitter)));
+  // There can only be one of those: after it the point is over, or goes on as any other. A tap that they got back was not worth much.
+  const caught = strokes.findLastIndex((s, i) => {
+    const won = i === strokes.length - 1 && over?.winner === teamOf(s.hitter);
+    return s.shot === 'tapout' ? won || leaves(s) : s.shot === 'hook' && (won || i < strokes.length - 1);
+  });
   return [...new Set([caught < 0 ? best ?? -1 : -1, trick, caught])].filter((i) => i >= 0).sort((a, b) => a - b)
     .map((stroke) => ({ stroke, outside: strokes[stroke]!.contact.kind === Kind.Outside }));
 }
@@ -59,7 +61,11 @@ export function rerunOf(film: Film, whole = false): Rerun {
 
 /** What the screen calls it. */
 export function momentName(film: Film, { stroke }: Moment): string {
-  const { trick, shot } = film.strokes[stroke]!;
-  return trick ? TRICK_TEXT[trick].name : CAUGHT[shot] ?? 'From outside!';
+  const s = film.strokes[stroke]!;
+  if (s.trick) return TRICK_TEXT[s.trick].name;
+  if (s.shot === 'tapout') return leaves(s) ? 'Tapped out!' : 'Tapped down!';
+  return s.shot === 'hook' ? 'Over the net!' : 'From outside!';
 }
-const CAUGHT: Partial<Record<Shot, string>> = { tapout: 'Tapped out!', hook: 'Over the net!' };
+
+/** Whether it left the court over the side after its bounce, also when somebody ran out and fetched it. */
+const leaves = (s: Stroke): boolean => s.path.out !== null;

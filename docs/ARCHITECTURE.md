@@ -208,7 +208,7 @@ Some strokes are played under a leg, behind the back, without looking or after a
 
 ## The replay
 
-A point with something special in it is shown again when it is over: a ball that somebody hit from outside the court, a shot between the legs or behind the back, or a smash that flew back over the net and was tapped out or put into the net from above, also when that was not the end of the point (Jesse, 28 December). All other points go straight on, unless somebody asks to see one again (below).
+A point with something special in it is shown again when it is over: a ball that somebody hit from outside the court, a shot between the legs or behind the back, or a smash that flew back over the net and was tapped out or put into the net from above ("Tapped out!" only when it left the court; a tap that they got back is not shown), also when that was not the end of the point (Jesse, 28 December). All other points go straight on, unless somebody asks to see one again (below).
 
 - **What**: `momentsOf(film)` (`src/match/replay.ts`). Under a leg, through the legs and behind the back count, a shot without looking and a full spin don't. Of the balls from outside it takes the last one that came back, and when none did the last try. Never more than two moments, in the order in which they happened.
 - **When**: after the high five, before the next point or the end of the match (`Play.replay`, phase `replay`). It holds for the points I play and for the ones in between that are shown, not on the bench, in practice or in a puzzle. `Director.brief` says that one is coming: then the picture doesn't wait for the walk to the next point, which goes on after it. A tap skips it, and whoever taps a point away before the ball is dead doesn't get it either.
@@ -232,7 +232,7 @@ What the engine does with it stands in `docs/ENGINE.md`, "A smash that flies bac
 
 - **Where to run**: when their smash is going to fly back and I can catch it, there is a yellow circle at the net (`inTheWay` in `src/match/overhead.ts`, `Play.stand` with `to: 'net'`), like the one under a lob, with "To the net" next to it the first few times.
 - **The list** has the tap out with a jump, the reach over the net, or only a touch. The reach is ready first, because it hardly ever goes wrong. None of them has a dial (`dialsOn`), and for a tap out one line says whether it leaves the court from where it is aimed (`TAP_TEXT`). Whoever may take the same ball earlier reads "Catch it at the net" for waiting (`laterText`).
-- **The moves** are swings of their own in `src/view/motion.ts`: `tapout` and `touch` with a jump and the back of the hand, `hook` and `bhhook` with the arm over the net. For the last two the body bends forward instead of down (`OVER`), so the arm goes over the tape. `troupe.ts` (`LIKELY`) gets them ready for the right one before the shot is known.
+- **The moves** are swings of their own in `src/view/motion.ts`: `tapout` and `touch` with a jump and the back of the hand, `hook` and `bhhook` with the arm over the net. For the last two the body bends forward instead of down (`OVER`), so the arm goes over the tape. Their feet stay on their own side: no step comes down closer to the net than the shoe is long (`shortOfNet` in `feet.ts`, for every stroke). `troupe.ts` (`LIKELY`) gets them ready for the right one before the shot is known.
 - **Who doesn't get there** starts to run as late as in the engine (`chase` in `src/match/film.ts`).
 
 ## What the light means

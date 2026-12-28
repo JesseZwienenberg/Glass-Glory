@@ -375,9 +375,11 @@ export function findContacts(
   const seenAt = goes < n && !own ? Math.max(ready, f.bounceT + legs.wonder) : ready;
   const chaser = seenAt > ready ? setOff(body, legs, seenAt, waker) : body;
   const wait = seenAt > ready ? seenAt : hold;
-  const last = legs.leap > 0 ? goes : n;
   const sprung = f.steep && Math.abs(f.bounceY) < SPRINGS_BY;
-  if (last < n) takeBack(f, goes, back, chaser, legs, wait, trail);
+  if (goes < n && legs.leap > 0) takeBack(f, goes, back, chaser, legs, wait, trail);
+  // Whoever is not that used to it, and doesn't get there in time for that, still hits it like any other ball if they can.
+  const caught = bestScore[Kind.Leap]! > 0 || bestScore[Kind.Over]! > 0;
+  const last = legs.leap > 0 && (caught || legs.unsure === 0) ? goes : n;
   for (let i = 3; i < last; i += 2) {
     const z = f.z[i]!;
     if (z > highest || z < MIN_HEIGHT) continue;
@@ -530,7 +532,7 @@ function takeBack(f: Flight, from: number, back: number, body: Body, legs: Legs,
     if (trail && f.t[i]! < body.since + SWING) continue;
     const kind = over ? Kind.Over : Kind.Leap;
     const reach = over ? legs.stretch : LEAP.reach;
-    const slack = f.t[i]! - (trail ? reachedAt(trail, body, legs, x, y, reach) : timeToReach(body, legs, x, y, reach)) - hold;
+    const slack = f.t[i]! - (trail ? reachedAt(trail, body, legs, x, y, reach) : timeToReach(body, legs, x, y, reach)) - hold - legs.unsure;
     if (slack <= 0) continue;
     const at = over ? HOOK : LEAP;
     let score = spare(kind, slack) * (1 - at.less * Math.abs(z - at.best)) * (0.5 + 0.5 * legs.leap);
