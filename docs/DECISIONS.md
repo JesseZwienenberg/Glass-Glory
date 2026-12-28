@@ -453,3 +453,7 @@ One line each: what was chosen, and why.
 - **My own player gets it on the list every time, and never as the shot that is ready**: only with flair (a Magician, or touch far above the rest). When it is there it is my choice, not the dice's.
 - **The button says why it is there** ("With flair, for a ball past you"): Jesse finds it confusing when shots come and go on the list.
 - **The racket stays low after it**: it went through the hips in every one of the fifty that were measured, and a replay shows that.
+- **The faces were made friendlier and got expressions, and none was thrown out** (Jesse, 28 December: the players' faces look "a bit mortifying"): they were photographed with an empty face, stared with tiny pupils and never moved. With that repaired there was no face left that anybody would want to go, and careers keep the face they have.
+- **Only two expressions, a smile and effort**: those are what you see on a court from a few metres away. Every other one costs the same again to load, and nobody would tell them apart.
+- **In a point nobody smiles**: a friendly face is right before a match and after a point, but somebody who smiles at a smash that comes at them looks fake.
+- **The expressions come from the library that the people come from**: they were made for these very faces. A smile of our own for 29 different mouths would never fit them all.

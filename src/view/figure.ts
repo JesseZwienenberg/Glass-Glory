@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import type { Print } from '../data/outfits.ts';
 import type { RacketKind } from '../data/rackets.ts';
 import { hashText } from '../sim/rng.ts';
-import { BARE, EYE, LOOSE, STUFF, bodies, type Baked } from './bodies.ts';
+import { BARE, EYE, LOOSE, MOODS, STUFF, bodies, type Baked } from './bodies.ts';
 import { faceOf, skinOf } from './faces.ts';
 import { Gait } from './gait.ts';
 import { HEAD_MIDDLE, HOLE, headOutline } from './racket.ts';
@@ -76,6 +76,8 @@ export interface Figure {
   few: THREE.BufferGeometry;
   skeleton: THREE.Skeleton;
   bones: THREE.Bone[];
+  /** What is on their face, from 0 to 1 for each of the `MOODS`, and how many metres the furthest corner goes for each. */
+  mood: THREE.Vector2; moves: THREE.Vector2;
   /** How they walk and run. */
   gait: Gait;
 }
@@ -563,6 +565,31 @@ export function buildFigure(look: Look, left = false): Figure {
   }
 
   const g = new THREE.BufferGeometry();
+  // For each mood where the corners of the face go, and how much further they look another way then.
+  const moves = new THREE.Vector2();
+  {
+    const [a, b] = range(head);
+    const tris = index.slice(solid);
+    const now = normals(pos, tris, welds);
+    const there = new Float32Array(pos.length);
+    MOODS.forEach((mood, m) => {
+      const way = from.moods[mood];
+      const size = way.size * (look.height * 0.955) / from.joints.crown![1];
+      moves.setComponent(m, size);
+      const [go, turn] = [new Int8Array(4 * count), new Int8Array(4 * count)];
+      there.set(pos);
+      for (let i = a; i < b; i++) {
+        for (let c = 0; c < 3; c++) {
+          go[4 * i + c] = way.at[3 * (src[i]! - way.from) + c]!;
+          there[3 * i + c]! += (go[4 * i + c]! / 127) * size;
+        }
+      }
+      const then = normals(there, tris, welds);
+      for (let i = a; i < b; i++) for (let c = 0; c < 3; c++) turn[4 * i + c] = Math.round(63.5 * (then[3 * i + c]! - now[3 * i + c]!));
+      g.setAttribute(`${mood}Go`, new THREE.BufferAttribute(go, 4, true));
+      g.setAttribute(`${mood}Turn`, new THREE.BufferAttribute(turn, 4, true));
+    });
+  }
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
   g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
@@ -595,7 +622,7 @@ export function buildFigure(look: Look, left = false): Figure {
     return bone;
   });
   const skeleton = new THREE.Skeleton(bones, restFrames(rest, left).map((m) => m.invert()));
-  return { look, face, dims, geometry: g, few, skeleton, bones, gait: new Gait(isWoman(look)) };
+  return { look, face, dims, geometry: g, few, skeleton, bones, mood: new THREE.Vector2(), moves, gait: new Gait(isWoman(look)) };
 }
 
 /** How much larger than a real one the racket is, so that it shows from the other side of the court. */

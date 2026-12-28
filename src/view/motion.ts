@@ -5,6 +5,7 @@ import type { Trick } from '../match/tricks.ts';
 import type { Foot } from './feet.ts';
 import { baseYaw, clamp, looks, mix, wrap, type P2, type P3 } from './space.ts';
 import { HIGH, LOW, PRO } from './strokes.ts';
+import { Mien } from './mien.ts';
 import { LASTS, muchOf } from './take.ts';
 import { TAKES } from './takes.ts';
 
@@ -303,11 +304,10 @@ export class Puppet {
   gaze = 0;
   /** How far the head is bent, down is more. */
   nod = 0;
-  /** How far the eyes look past where the head points, and how far they are closed, from 0 to 1. */
+  /** How far the eyes look past where the head points. */
   readonly eyes = { yaw: 0, pitch: 0 };
-  blink = 0;
-  private blinks = 0;
-  private blinkAt = 1;
+  /** What is on their face. */
+  readonly mien: Mien;
   /** From 1 to -1: the legs go forward, sideways or backwards. */
   course = 1;
   /** They can see the ball without turning around. */
@@ -348,6 +348,7 @@ export class Puppet {
   constructor(seat: number, left: boolean) {
     this.seat = seat;
     this.left = left;
+    this.mien = new Mien(seat);
   }
 
   /** Forgets everything: after a cut to another moment. */
@@ -368,6 +369,7 @@ export class Puppet {
     this.dancing = false;
     this.rested = 0;
     this.fresh = true;
+    this.mien.reset();
   }
   private fresh = true;
 
@@ -464,21 +466,12 @@ export class Puppet {
     this.stretch += (much - this.stretch) * (1 - Math.exp(-(much > this.stretch ? 16 : 6) * dt));
     this.settle = Math.max(0, this.settle - real / 0.22);
     this.clock += real;
-    // Now and then they blink, but not while they hit the ball.
-    const since = this.clock - this.blinkAt;
-    if (since > BLINK) {
-      this.blinks++;
-      const chance = Math.sin(this.seat * 12.9 + this.blinks * 78.2) * 43758.5;
-      this.blinkAt = this.clock + 1.2 + 3.6 * (chance - Math.floor(chance));
-    } else if (since < 0 && swing) this.blinkAt = Math.max(this.blinkAt, this.clock + 0.4);
-    this.blink = since > 0 && since < BLINK ? Math.min(1, 3 * Math.min(since, BLINK - since) / BLINK) : 0;
+    this.mien.advance(c, real, swing !== undefined);
   }
 }
 
 /** Seconds before the hit that a body starts to turn to the net. Until then it follows the ball, also around the back. */
 const SQUARE = 0.42;
-/** Seconds that it takes to blink. */
-const BLINK = 0.16;
 /** Metres. A ball that is nearer has no direction to turn to. */
 const CLOSE = 0.8;
 /** How far a body turns from the net to a ball that is for somebody else, and to the other pair. */

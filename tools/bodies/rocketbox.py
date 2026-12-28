@@ -2,7 +2,8 @@
 Takes the people out of the Rocketbox library: <python with bpy> tools/bodies/rocketbox.py <folder of microsoft-rocketbox> <where to>
 
 Needs Blender as a module (pip install bpy). Writes one .npz for everybody in people.py, with their corners, triangles, places on the picture,
-bones and weights, in decimetres: x to the left of the body, y up, z forward. bake.py makes the players of them.
+bones and weights, in decimetres: x to the left of the body, y up, z forward. Whoever gives a face gets a second one, <name>-moods.npz, with how
+far every corner goes for the expressions that people.py uses. bake.py makes the players of them.
 """
 import contextlib
 import os
@@ -13,7 +14,7 @@ import bpy
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
-from people import everybody, folder
+from people import FACES, everybody, expressions, folder
 
 
 @contextlib.contextmanager
@@ -33,8 +34,23 @@ def turned(p):
     return np.stack([p[:, 0], p[:, 2], -p[:, 1]], 1) * 10
 
 
+def moods(library, name, pos):
+    """How far every corner goes for each expression. They are in a second file of the library, with the same corners."""
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    with quiet():
+        bpy.ops.wm.fbx_import(filepath=str(folder(library, name) / f'Export/{name}_facial.fbx'))
+    mesh = next(o for o in bpy.data.objects if o.type == 'MESH' and 'hipoly' in o.name)
+    m = np.array(mesh.matrix_world)
+    at = lambda block: turned(np.array([p.co for p in block.data]) @ m[:3, :3].T + m[:3, 3])
+    blocks = mesh.data.shape_keys.key_blocks
+    base = at(blocks['Basis'])
+    assert base.shape == pos.shape and np.abs(base - pos).max() < 1e-3, name
+    return {k: at(blocks[k]) - base for k in expressions()}
+
+
 def main(library, out):
     out.mkdir(parents=True, exist_ok=True)
+    faces = {f['who'] for f in FACES.values()}
     for name in everybody():
         bpy.ops.wm.read_factory_settings(use_empty=True)
         with quiet():
@@ -59,6 +75,8 @@ def main(library, out):
             of=np.array([t.material_index for t in data.loop_triangles]), stuff=[x.name.split('.')[0].split('_')[-1] for x in data.materials],
             groups=[short(g.name) for g in mesh.vertex_groups], w=w, bones=[short(b.name) for b in rig.data.bones], at=turned(heads))
         print(name, len(v), 'corners', len(data.loop_triangles), 'triangles', flush=True)
+        if name in faces:
+            np.savez_compressed(out / f'{name}-moods.npz', **moods(library, name, turned(v)))
 
 
 if __name__ == '__main__':

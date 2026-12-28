@@ -1,6 +1,9 @@
 """Who is taken from the Rocketbox library, and for what."""
 from pathlib import Path
 
+"""For whoever has a mouth or brows that hang down: more of a smile at rest than the others, see REST."""
+GRIM = {'SR_34_Mouth_Smile_Left': 0.85, 'SR_35_Mouth_Smile_Right': 0.85, 'AU_12_LipCornerPuller': 0.4, 'AK_03_BrowInnerUp': 0.3}
+
 """
 Every face that a player can have: whom it is from, how the hair is worn, and if there is a beard. `old` are the older ones. Where hair and skin
 have nearly the same colour the picture can't tell them apart: there `pale` says that only the place counts, and HAIRLINE where the hair ends.
@@ -9,18 +12,18 @@ The names go into saved careers: add new ones at the end, and never give a name 
 FACES = {
     'm01': dict(who='Sports_Male_04', hair='crop'),
     'm02': dict(who='Male_Adult_16', hair='crop'),
-    'm03': dict(who='Male_Adult_05', hair='crop', beard=True, old=True),
-    'm04': dict(who='Male_Adult_03', hair='crop', old=True),
-    'm05': dict(who='Male_Adult_14', hair='crop', old=True),
-    'm06': dict(who='Business_Male_04', hair='bald', pale=True),
-    'm07': dict(who='Business_Male_07', hair='bald', old=True, pale=True),
-    'm08': dict(who='Male_Adult_12', hair='crop'),
+    'm03': dict(who='Male_Adult_05', hair='crop', beard=True, old=True, rest=GRIM),
+    'm04': dict(who='Male_Adult_03', hair='crop', old=True, rest=GRIM),
+    'm05': dict(who='Male_Adult_14', hair='crop', old=True, rest=GRIM),
+    'm06': dict(who='Business_Male_04', hair='bald', pale=True, rest=GRIM),
+    'm07': dict(who='Business_Male_07', hair='bald', old=True, pale=True, rest=GRIM),
+    'm08': dict(who='Male_Adult_12', hair='crop', rest=GRIM),
     'm09': dict(who='Business_Male_05', hair='crop'),
-    'm10': dict(who='Male_Adult_04', hair='curls', beard=True),
+    'm10': dict(who='Male_Adult_04', hair='curls', beard=True, rest=GRIM),
     'm11': dict(who='Male_Adult_06', hair='curls'),
     'm12': dict(who='Business_Male_03', hair='crop'),
     'm13': dict(who='Police_Male_07', hair='crop', beard=True),
-    'm14': dict(who='Male_Adult_11', hair='crop'),
+    'm14': dict(who='Male_Adult_11', hair='crop', rest=GRIM),
     'm15': dict(who='Sports_Male_01', hair='bald', beard=True),
     'm16': dict(who='Male_Adult_20', hair='crop'),
     'w01': dict(who='Female_Adult_01', hair='ponytail'),
@@ -29,7 +32,7 @@ FACES = {
     'w04': dict(who='Female_Adult_11', hair='bun'),
     'w05': dict(who='Female_Party_02', hair='curls'),
     'w06': dict(who='Female_Party_01', hair='curls'),
-    'w07': dict(who='Female_Adult_02', hair='ponytail', old=True),
+    'w07': dict(who='Female_Adult_02', hair='ponytail', old=True, rest=GRIM),
     'w08': dict(who='Business_Female_01', hair='crop'),
     'w09': dict(who='Female_Adult_13', hair='crop'),
     'w10': dict(who='Female_Adult_07', hair='ponytail'),
@@ -51,6 +54,34 @@ HAIRLINE = {
     'w09': [0, 450, 150, 450, 200, 380, 210, 340, 250, 320, 290, 330, 310, 300, 360, 170, 380, 140, 500, 90, 560, 135, 630, 160, 650, 220, 700, 300, 715, 320, 750, 295, 790, 320, 800, 380, 900, 440, 1000, 450],
     'w12': [0, 420, 100, 420, 190, 360, 200, 330, 240, 305, 275, 330, 300, 280, 330, 200, 380, 140, 500, 115, 600, 135, 660, 180, 700, 260, 720, 320, 750, 305, 790, 330, 810, 360, 900, 420, 1000, 420],
 }
+
+"""
+Everybody was photographed with an empty face, like for a passport, and that looks grim on a court. The library has expressions for all of them, and
+these are made of those: how much of each. `REST` is what everybody looks like when nothing happens, and the game goes from there to MOODS.
+"""
+REST = {
+    'SR_34_Mouth_Smile_Left': 0.5, 'SR_35_Mouth_Smile_Right': 0.5, 'AU_12_LipCornerPuller': 0.25, 'AK_07_CheekSquintLeft': 0.2, 'AK_08_CheekSquintRight': 0.2,
+    'AK_03_BrowInnerUp': 0.12,
+}
+MOODS = {
+    # Glad: a real smile, with the teeth, the cheeks and the eyes.
+    'joy': {
+        'SR_34_Mouth_Smile_Left': 0.6, 'SR_35_Mouth_Smile_Right': 0.6, 'HB_07_MouthSmile': 0.6, 'AK_19_EyeSquintLeft': 0.3,
+        'AK_20_EyeSquintRight': 0.3,
+    },
+    # As hard as they can: the brows down, the eyes narrow and the teeth on each other.
+    'strain': {
+        'AK_01_BrowDownLeft': 0.9, 'AK_02_BrowDownRight': 0.9, 'AK_50_NoseSneerLeft': 0.4, 'AK_51_NoseSneerRight': 0.4, 'AK_46_MouthStretchLeft': 0.5,
+        'AK_47_MouthStretchRight': 0.5, 'AU_25_LipsPart': 0.4, 'AK_34_MouthLowerDownLeft': 0.5, 'AK_35_MouthLowerDownRight': 0.5,
+        'AK_19_EyeSquintLeft': 0.6, 'AK_20_EyeSquintRight': 0.6,
+    },
+}
+
+
+def expressions():
+    """The names of all expressions that are used."""
+    return sorted({k for r in (REST, *MOODS.values(), *(f.get('rest', {}) for f in FACES.values())) for k in r})
+
 
 """Whose clothes and limbs the two bodies are made of."""
 MAN = dict(shirt='Male_Adult_16', legs='Sports_Male_04', bare='Sports_Male_01', skull='Business_Male_04')

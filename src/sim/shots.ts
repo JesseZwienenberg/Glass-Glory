@@ -390,7 +390,7 @@ export function plainStroke(k: Skills, spec: ShotSpec, swing: RiskSpec, out: Str
   out.recovery = k.recovery[id]!;
   out.dip = k.dip[id]!;
   out.wobble = 1;
-  out.heavy = 0;
+  out.heavy = spec.name === 'sidewall' ? GRIPPED : 0;
   out.hand = 0;
   out.most = Infinity;
   out.far = dialsOf(k.rules).far.less[spec.name] ?? 0;

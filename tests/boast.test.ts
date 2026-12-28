@@ -41,6 +41,8 @@ function passed(rating: number, count: number): Rally[] {
 const good = passed(0, 90);
 /** Nothing else than the boast, or something between the legs for whoever has the flair. */
 const only = (r: Rally): boolean => r.contacts.every((c, k) => k === Kind.Behind || k === Kind.Legs || !c.ok);
+/** Off one of the two glasses: a ball that is close to the one beside them can go off that one too. */
+const OFF_GLASS = ['boast', 'sidewall'];
 
 describe('a ball that has passed somebody', () => {
   const ph = physicsOf(NORMAL_CONDITIONS);
@@ -103,7 +105,7 @@ describe('a ball that has passed somebody', () => {
       for (const r of list) {
         const ch = decide(r, newChoice());
         expect(ch.contact).toBe(Kind.Behind);
-        expect(ch.shot).toBe('boast');
+        expect(OFF_GLASS).toContain(ch.shot);
         const next = new Rally(r.ctx).copyFrom(r);
         const { hitter } = next;
         next.play(ch);
@@ -130,7 +132,7 @@ describe('on my screen', () => {
         // One that they get to with nothing to spare is as good as nothing.
         if (r.contacts.every((c) => !c.ok || c.kind >= Kind.Behind || c.comfort < 0.01)) continue;
         expect(plainChoice(r).shot).not.toBe('boast');
-        if (chance.ways.length > 1) expect(shotsAt(chance.ways).shots.filter((s) => s !== 'tweener').at(-1)).toBe('boast');
+        if (chance.ways.length > 1) expect(shotsAt(chance.ways).shots.filter((s) => s !== 'tweener' && s !== 'sidewall').at(-1)).toBe('boast');
         continue;
       }
       expect(worthWaiting(chancesOf(r))).toHaveLength(1);

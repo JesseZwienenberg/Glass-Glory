@@ -157,7 +157,7 @@ describe('the side fence', () => {
         expect(says.length, says).toBeLessThan(100);
         if (dropsOf(p) === 3) {
           often++;
-          expect(p.drops).toBeGreaterThan(0.35);
+          expect(p.drops / p.chanceIn).toBeGreaterThan(0.35);
         }
         const change = /More power/.test(says) ? { power: Math.min(1, power + 0.5) } : /Less power/.test(says) ? { power: power - 0.5 } : /More topspin/.test(says) ? { spin: Math.min(1, spin + 0.5) } : null;
         if (!change) continue;
