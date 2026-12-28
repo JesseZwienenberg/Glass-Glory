@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { HOME_COURT, courtFor, type CourtId } from '../data/courts.ts';
 import { GATE, HALF_WIDTH, teamOf } from '../sim/court.ts';
 import { isOutside } from '../sim/movement.ts';
-import { intoNet } from '../sim/shots.ts';
+import { IN_THE_NET, intoNet } from '../sim/shots.ts';
 import type { Steering } from '../match/helm.ts';
 import { ballAt, ballOn, strokeAt, type Film, type Mark, type Stroke } from '../match/film.ts';
 import type { Moment } from '../match/replay.ts';
@@ -20,6 +20,7 @@ import type { Look } from './figure.ts';
 import { glowTexture, Ribbon, shared } from './fx.ts';
 import { Guide, type Lead, type Marks } from './guide.ts';
 import { buildHall, type Hall } from './hall.ts';
+import { STILL, offNet, type Dent } from './netting.ts';
 import { Overlay, type Layers } from './overlay.ts';
 import { Post } from './post.ts';
 import { clamp, mix, smooth, toScene, type P3 } from './space.ts';
@@ -160,6 +161,13 @@ const SLIDE = 38;
 const BUSY = 350;
 
 const straight = (): Record<View, number> => ({ behind: 0, head: 0, above: 0, eyes: 0 });
+
+/** Where this ball has hit the net, for as long as the net still moves. */
+function dentOf(s: Stroke, age: number): Dent | null {
+  const m = s.path.marks.findLast((q) => q.on === 'net' && q.t <= age);
+  if (!m || age - m.t > STILL) return null;
+  return { x: m.x, y: m.z, speed: m.speed, side: -Math.sign(ballOn(s.path, m.t)[2]) || 1, age: age - m.t };
+}
 
 export class Director {
   on: Events = {};
@@ -966,6 +974,7 @@ export class Director {
     goal.look.set(pan * 0.2, near ? crown - 0.3 : 1.05, 2.5);
     goal.fov = 40;
     this.chaser.update(this.camera, dt, 5, this.cut, this.still);
+    this.hall.net(null);
     this.overlay.update(0, this.camera.position);
     this.hall.update({ ball: eye, calm: 0, top: 0, camera: this.camera, glass: { age: 9, p: eye }, beside: 0, runs: [0, 0] });
   }
@@ -987,11 +996,15 @@ export class Director {
     // The ball grows a little in the high camera, so it never gets lost. From close by it doesn't need to.
     const { ball: mesh } = this.hall;
     const seen = this.troupe.held(f, t, ball);
+    const size = BALL_SCALE * (filming ? 0.8 : 1 + 0.5 * this.calm + 0.4 * this.top);
     mesh.position.set(seen.x, Math.max(seen.y, BALL * BALL_SCALE), seen.z);
+    const dent = s ? dentOf(s, age) : null;
+    this.hall.net(dent);
+    offNet(mesh.position, BALL * size, dent);
     // Between two points nobody needs it: the old one is left behind, and the server takes the next one out of a pocket.
     const pocket = Math.max(this.troupe.pocketed(f, t), f.next ? smooth((t - fiveOf(f)!.at - 0.3) / 0.5) : 0);
     mesh.visible = pocket < 1;
-    mesh.scale.setScalar(BALL_SCALE * (filming ? 0.8 : 1 + 0.5 * this.calm + 0.4 * this.top) * (1 - pocket));
+    mesh.scale.setScalar(size * (1 - pocket));
     this.drawTrail(s ?? null, age);
 
     // Flashes where the ball touches racket, turf and glass.
@@ -1008,18 +1021,19 @@ export class Director {
     let wire = false;
     for (const m of s?.path.marks ?? []) {
       if (m.t > age) break;
-      // The ring also shows on the fence, when that holds the ball.
-      if (m.on === 'turf' || m.held) [turf, wire] = [m, m.on === 'mesh'];
+      // The ring also shows on the fence, when that holds the ball, and on the net.
+      if (m.on === 'turf' || m.on === 'net' || m.held) [turf, wire] = [m, m.on !== 'turf'];
       if (m.on === 'glass') glass = m;
     }
     const q = turf ? clamp((age - turf.t) / 0.5, 0, 1) : 1;
     this.ring.visible = q < 1;
     if (turf && q < 1) {
       this.ring.position.set(turf.x, wire ? turf.z : 0.03, -turf.y);
-      const side = Math.abs(turf.x) > HALF_WIDTH - 0.1;
+      const side = turf.on !== 'net' && Math.abs(turf.x) > HALF_WIDTH - 0.1;
       this.ring.rotation.set(wire && !side ? Math.PI / 2 : 0, 0, wire && side ? Math.PI / 2 : 0);
       // On the fence it is large enough to notice from far away, and doesn't fill the picture from close by.
-      const size = wire ? clamp(this.camera.position.distanceTo(this.ring.position) / 6, 0.6, 2) : 1;
+      // Right beside the net it is small, so that it lies on one side of it.
+      const size = turf.on === 'net' ? 0.75 : wire ? clamp(this.camera.position.distanceTo(this.ring.position) / 6, 0.6, 2) : clamp((Math.abs(turf.y) + 0.1) / 0.62, 0.4, 1);
       this.ring.scale.setScalar(size * (0.12 + 0.5 * Math.sqrt(q)));
       this.ring.material.opacity = (1 - q) * 0.9;
     }
@@ -1031,7 +1045,10 @@ export class Director {
     const spot = wish ?? target;
     this.aimed.visible = spot !== null && fade > 0;
     if (spot && fade > 0) {
-      this.aimed.position.set(spot.x, 0.028, -spot.y);
+      // A ball into the net from behind was aimed at the net and not at the floor.
+      const upright = !wish && s !== undefined && intoNet(s.contact, s.shot);
+      this.aimed.position.set(spot.x, upright ? IN_THE_NET : 0.028, -spot.y);
+      this.aimed.rotation.x = upright ? Math.PI / 2 : 0;
       this.aimed.scale.setScalar(wish ? WISH : 1);
       this.aimed.material.opacity = 0.85 * fade;
     }
@@ -1052,6 +1069,8 @@ export class Director {
 
   private drawTrail(s: Stroke | null, age: number): void {
     const { mesh } = this.trail;
+    // Behind the net it is behind the net, or it looks as if the ball came through.
+    mesh.renderOrder = this.hall.ball.position.z * this.camera.position.z < 0 ? 6 : 12;
     mesh.visible = s !== null && !this.frozen && age < s.path.dead + 1.2;
     if (!s || !mesh.visible) return;
     const span = Math.min(0.42, Math.max(0.001, age + 0.05));
