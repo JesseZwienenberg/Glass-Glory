@@ -1,7 +1,7 @@
 /** The right stick: the camera swings around me. */
 import * as THREE from 'three';
 import { describe, expect, test } from 'vitest';
-import { Chaser, acrossOf, eyesAt, headAt, inSight, lobAt, lookAside, lookRound, makeRoom, rigFor, roomFor, swing, swingTo, type Shot } from '../src/view/camera.ts';
+import { Chaser, acrossOf, eyesAt, headAt, inSight, lobAt, lookAside, lookRound, makeRoom, rigFor, roomFor, swing, swingTo, waiting, type Shot } from '../src/view/camera.ts';
 
 const rig = rigFor(412, 840, 90, 240);
 const me = { x: 1.5, z: 6 };
@@ -243,5 +243,19 @@ describe('room for the start of my ball', () => {
         for (const p of [glass, across]) expect(free(s, p)).toBe(true);
       }
     }
+  });
+  test('stays there after "Play", without the dark outside our own glass at the bottom', () => {
+    const glass = { x: -4.97, y: 0.6, z: 7 };
+    const s = headAt(rig, -3.6, 7.8, true, 0);
+    makeRoom(s, roomFor(rig, s, [glass, { x: 2.5, y: 0, z: -6 }]));
+    expect(s.pos.z).toBeGreaterThan(11);
+    const w = waiting(s);
+    expect(w.pos.distanceTo(s.pos)).toBe(0);
+    expect(seen(w, w.pos.x, 0, 9.8).y).toBeLessThanOrEqual(-1);
+    const at = seen(w, glass.x, glass.y, glass.z);
+    expect(Math.max(Math.abs(at.x), Math.abs(at.y))).toBeLessThan(0.95);
+    // Inside the court there is nothing to hide.
+    const inside = headAt(rig, 1, 4, true, 0);
+    expect(waiting(inside).look.distanceTo(inside.look)).toBeLessThan(1e-6);
   });
 });

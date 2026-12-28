@@ -431,6 +431,18 @@ export function makeRoom(shot: Shot, { turn, tilt, back }: Room): Shot {
   return shot;
 }
 
+/**
+ * Where a low camera that made room waits after "Play". The interface at the bottom is gone, and a camera behind our own glass would
+ * show the dark in front of it there: so it looks up just far enough for the foot of that glass to be the edge of the picture.
+ */
+export function waiting(shot: Shot): Shot {
+  const { pos, look, fov } = shot;
+  const out = pos.z - INSIDE;
+  const pitch = Math.atan2(look.y - pos.y, Math.hypot(look.x - pos.x, look.z - pos.z));
+  const up = out > 0 ? Math.max(0, rad(fov / 2) - Math.atan2(pos.y, out + 0.3) - pitch) : 0;
+  return makeRoom({ pos: pos.clone(), look: look.clone(), fov }, { turn: 0, tilt: -THREE.MathUtils.radToDeg(up), back: 0 });
+}
+
 /** The camera that chases a goal, with a little shake on hard balls. */
 export class Chaser {
   readonly now = newShot();

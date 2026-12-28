@@ -8,10 +8,10 @@ import { GATE, HALF_WIDTH, teamOf } from '../sim/court.ts';
 import { isOutside } from '../sim/movement.ts';
 import { intoNet, netSpot } from '../sim/shots.ts';
 import type { Steering } from '../match/helm.ts';
-import { ballAt, ballOn, strokeAt, type Film, type Mark, type Stroke } from '../match/film.ts';
+import { ballAt, ballOn, strokeAt, type Film, type Mark, type Path, type Stroke } from '../match/film.ts';
 import type { Moment, Rerun } from '../match/replay.ts';
 import { Restraint, TRICK_TEXT } from '../match/tricks.ts';
-import { Chaser, FAR, acrossOf, eyesAt, headAt, inSight, lobAt, lookAside, lookRound, lookUp, pairAt, makeRoom, rigFor, roomFor, swing, swingTo, type Rig, type Room, type Shot } from './camera.ts';
+import { Chaser, FAR, acrossOf, eyesAt, headAt, inSight, lobAt, lookAside, lookRound, lookUp, pairAt, makeRoom, rigFor, roomFor, swing, swingTo, waiting, type Rig, type Room, type Shot } from './camera.ts';
 import { closes, outOf, walkTo } from './between.ts';
 import { paceOf, rerun, scenesOf, type Plain, type Scene } from './cinema.ts';
 import { doesFinger, overNet, pointed, type Spot } from './finger.ts';
@@ -155,6 +155,14 @@ const OVER_ME = 1.7;
 const CHEST = 1.3;
 /** And how much of the circle around my target, in metres. */
 const AROUND_IT = 0.8;
+/** Seconds that a low camera still looks at my own side glass after the ball has touched it, and that it takes to come back from there. */
+const OFF_GLASS = 0.08;
+const GLIDES = 0.9;
+/** Where a ball meets my own side glass first of all. */
+const ownSide = (path: Path): Path['marks'][number] | null => {
+  const first = path.marks[0];
+  return first?.on === 'glass' && first.y < 0 && Math.abs(first.x) > HALF_WIDTH - 0.1 ? first : null;
+};
 /** Metres inside the gate in which somebody who comes back in still counts as outside. */
 const IN_THE_GATE = 0.6;
 /** Pixels to swipe from the middle to the furthest angle: slowly, because it takes only a few degrees to see depth. */
@@ -1077,7 +1085,7 @@ export class Director {
     const won = f.over ? t - f.over.at : -1;
     shared.uCheer.value = f.over ? clamp((won - 0.1) * 2.2, 0, 1) * clamp((3.2 - won) * 0.8, 0.15, 1) * (this.play.drama ? 1 : 0.5) : 0;
     this.aim(f, ball, dt);
-    const k2 = this.filming ? 30 : this.turning ? 18 : this.looking && !this.frozen ? 14 : this.frozen ? 5 : this.low && this.play.live ? (this.since < 0.6 ? 9 : 12) : this.since < 1.2 ? 9 : 6.5;
+    const k2 = this.filming ? 30 : this.turning ? 18 : this.looking && !this.frozen ? 14 : this.frozen ? 5 : this.low && this.play.live ? (this.waits ? 11 : this.since < 0.6 ? 9 : 12) : this.since < 1.2 ? 9 : 6.5;
     this.chaser.update(this.camera, dt, k2, this.cut, this.still);
     this.overlay.update(this.show, this.camera.position, {
       pulse: this.still ? 1 : 0.5 + 0.5 * Math.sin(this.clock * 3), dragging: this.dragging, close: this.close, dt,
@@ -1121,7 +1129,7 @@ export class Director {
     for (const i of [0, 1] as const) this.runs[i] += ((beside * (i ? 1 : -1) > PAST ? 1 : 0) - this.runs[i]) * (this.cut ? 1 : 1 - Math.exp(-9 * dt));
     const rig = this.rig.at(this.turns[this.shown], beside);
     const above = this.view === 'above';
-    const near = this.low ? this.nearby(f, ball, swung, dt) : null;
+    const near = this.low ? this.lingers(f, this.nearby(f, ball, swung, dt)) : null;
     const still = this.frozen || this.hop;
     const base = near ?? (above ? (still ? rig.top : rig.flat) : still ? rig.decide : rig.live);
     goal.pos.copy(base.pos);
@@ -1216,9 +1224,30 @@ export class Director {
   private startOf(l: Layers, eyes: boolean): P3[] {
     const { contact: c } = l;
     if (!c) return [];
-    const first = l.path?.marks[0];
-    const wall = first?.on === 'glass' && first.y < 0 && Math.abs(first.x) > HALF_WIDTH - 0.1 ? [toScene(first.x, first.y, first.z)] : [];
+    const side = l.path ? ownSide(l.path) : null;
+    const wall = side ? [toScene(side.x, side.y, side.z)] : [];
     return eyes || (c.z < OVER_ME && !wall.length) ? wall : [toScene(c.x, c.y, c.z), ...wall];
+  }
+
+  /** Where a low camera that made room stands, and since when. */
+  private waits: { shot: Shot; view: View; from: number } | null = null;
+
+  /**
+   * After "Play" a low camera that made room stays until what it made room for has happened: my hit, and the ball against my own side
+   * glass. Then it glides to where it would be otherwise.
+   */
+  private lingers(f: Film, shot: Shot | null): Shot | null {
+    const w = this.waits;
+    if (!w || (this.frozen && this.showing)) return shot;
+    const mine = f.strokes.find((s) => s.hitter === this.me && s.at > w.from - 0.02);
+    const wall = mine && ownSide(mine.path);
+    const gone = mine ? this.t - mine.at - (wall ? wall.t + OFF_GLASS : 0) : this.t - w.from - 0.4;
+    const k = 1 - smooth(gone / GLIDES);
+    if (!shot || k <= 0 || w.view !== this.view || this.t < w.from || this.t > w.from + 3) {
+      this.waits = null;
+      return shot;
+    }
+    return { pos: shot.pos.clone().lerp(w.shot.pos, k), look: shot.look.clone().lerp(w.shot.look, k), fov: mix(shot.fov, w.shot.fov, k) };
   }
 
   /** The camera of the low views, or null while the ordinary one tells the story. */
@@ -1230,6 +1259,7 @@ export class Director {
     const contact = l?.contact;
     const eyes = this.view === 'eyes';
     if (this.frozen && this.showing) {
+      this.waits = null;
       if (!contact || !this.close) return null;
       const shot = eyes ? eyesAt(this.rig, contact.x, -contact.y, true, this.turns.eyes) : headAt(this.rig, me.x, me.z, true, this.turns.head);
       const turned = (to: Spot | null): Shot => {
@@ -1246,7 +1276,9 @@ export class Director {
         const all = [...start, ...(to ? [toScene(clamp(to.x + Math.sign(to.x) * AROUND_IT, -HALF_WIDTH, HALF_WIDTH), to.y)] : []), ...(eyes ? [] : [{ x: me.x, y: CHEST, z: me.z }])];
         const key = JSON.stringify([s.pos, s.look, all]);
         if (!this.dragging && key !== this.room.key) this.room = { key, ...roomFor(this.rig, s, all) };
-        return makeRoom(s, this.room);
+        makeRoom(s, this.room);
+        if (this.room.back > 0 || this.room.turn !== 0) this.waits = { shot: waiting(s), view: this.view, from: this.t };
+        return s;
       };
       const target = l.drops ?? l.ellipse ?? l.wish ?? null;
       // Not while I drag it: the floor would run away under my finger. And where I have put it myself I can see it, as a rule.
@@ -1406,7 +1438,8 @@ export class Director {
 
   /** The seat we look out of, or -1. */
   private get eyesOf(): number {
-    return this.view === 'eyes' && this.close ? this.me : -1;
+    // Nor do I see myself while the camera is still a few steps behind my eyes.
+    return this.view === 'eyes' && (this.close || this.waits) ? this.me : -1;
   }
 
   /** Whether the camera is so close to me that I would only be in the way. */
