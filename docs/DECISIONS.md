@@ -457,3 +457,12 @@ One line each: what was chosen, and why.
 - **Only two expressions, a smile and effort**: those are what you see on a court from a few metres away. Every other one costs the same again to load, and nobody would tell them apart.
 - **In a point nobody smiles**: a friendly face is right before a match and after a point, but somebody who smiles at a smash that comes at them looks fake.
 - **The expressions come from the library that the people come from**: they were made for these very faces. A smile of our own for 29 different mouths would never fit them all.
+- **"Close to their own side pass" is within a metre of the side glass** (Jesse, 28 December, dictated: "pass" is glass): that is where padel players do it, when there is no room for a swing. Nearer to the net than 6.5 m there is only fence beside them, and a ball into the own fence is a fault.
+- **It is a shot of its own, for all four players**: it goes another way than every other shot, so it cannot be the end of somebody else's dial.
+- **It only goes across the court**: from 40 cm beside the glass the angle back to the same side does not exist, and a target that nobody can hit would be a trap.
+- **For a perfect stroke the own fence is never the problem, for others it is one of the ways to miss**: the ring says how often, as for the net.
+- **Its circle is 1.6 to 2 times that of a drive, and the next circle of the opponents half as big again** (Jesse asked for both): with less nobody would notice, and with more it won more than any other shot on the same ball at levels 4 and 7.
+- **The spin off the glass is one number, whatever the racket did**: how a glass turns a ball depends on angle, pace and spin at once, and nobody could tell on screen why one of them came off worse.
+- **The other players do it on one in seven of the balls where they can**: about as often as it is the best idea, and often enough to see it a few times in a match.
+- **"Full of spin" stands with the ball that comes off their side glass**: a circle that is suddenly bigger needs a reason.
+- **The body turns a third of the way to the glass for it**, and hits it with an ordinary forehand or backhand: that is how it is played, and nobody was measured doing it.

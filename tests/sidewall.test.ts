@@ -1,7 +1,7 @@
 /** A ball tight against the side glass, played over the net off that glass. */
 import { describe, expect, test } from 'vitest';
 import { shotLine } from '../src/content/help.ts';
-import { clampTarget, plainChoice, waysOf } from '../src/match/options.ts';
+import { clampTarget, feelOf, plainChoice, waysOf } from '../src/match/options.ts';
 import { Contact, Kind } from '../src/sim/contact.ts';
 import { contextOf, playBy } from '../src/sim/context.ts';
 import { HALF_WIDTH, facing, teamOf } from '../src/sim/court.ts';
@@ -142,7 +142,9 @@ describe('a side wall boast', () => {
         own[i]!.push(previewShot(r, ch).ellipse.long);
         const next = new Rally(r.ctx).copyFrom(r);
         next.play(ch);
-        if (!next.over) theirs[i]!.push(next.contacts.find((c) => c.ok)!.heavy);
+        if (next.over) continue;
+        theirs[i]!.push(next.contacts.find((c) => c.ok)!.heavy);
+        if (i) for (const c of next.contacts) if (c.ok) expect(feelOf(c)).not.toBe('Full of spin');
       }
     }
     expect(mean(own[0]!)).toBeGreaterThan(1.3 * mean(own[1]!));
