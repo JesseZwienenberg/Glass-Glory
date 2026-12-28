@@ -48,6 +48,7 @@ function blockedFor(c: Contact, isReturn: boolean, legal: readonly Shot[]): Bloc
   if (c.kind === Kind.High && c.walls > 0) no('smash', 'Not off the glass');
   else if (c.kind === Kind.Overhead || c.kind === Kind.High) {
     if (!c.tidy) no('drop', 'Too high to drop');
+    no('vibora', `Too high, ${height(c.z)}`);
   } else if (c.kind === Kind.Volley) no('smash', `Too low, ${height(c.z)}`);
   else if (passed(c.kind)) no('ground', 'It is behind you');
   else if (c.kind !== Kind.Outside) {

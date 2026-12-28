@@ -622,7 +622,7 @@ export function gauge(p: SimPlayer, c: Contact, rules: Rules = NOW): Contact {
   if (c.heavy !== 0) m *= 1 + c.heavy;
   const z = c.z;
   // Overheads get harder with every step back from the net.
-  if (!glassy && (c.kind === Kind.Overhead || c.kind === Kind.High)) m *= 1 + 0.5 * Math.max(0, (c.arm ? ARM.from : 2.35) - z) + (c.arm ? ARM.wild * Math.max(0, z - ARM.best) : 0) + 0.07 * Math.max(0, Math.abs(c.y) - 4);
+  if (!glassy && (c.kind === Kind.Overhead || c.kind === Kind.High)) m *= 1 + 0.5 * Math.max(0, (c.arm ? ARM.from : 2.35) - z) + (c.arm ? ARM.wild * Math.max(0, z - ARM.best) : 0) + 0.07 * Math.max(0, Math.abs(c.y) - (c.arm ? ARM.back : 0) - 4);
   else if (z < 0.55) m *= 1 + 1.3 * (0.55 - z);
   else if (z > 1.55) m *= 1 + 0.3 * (z - 1.55);
   m *= 1 + 0.6 * c.halfVolley;
@@ -756,7 +756,7 @@ export function paceOf({ spec, pace, far, through }: Stroke, c: Contact): number
   const full = c.arm ? ARM.from : 2.5;
   if (c.z < full && smashed(spec.name)) v *= 1 - 0.35 * (full - c.z);
   // Whoever is on the way back hits it from behind the head.
-  if (far) v -= far * Math.max(0, v - CRAFT.far.above) * Math.max(0, Math.min(CRAFT.far.to, Math.abs(c.y)) - CRAFT.far.from);
+  if (far) v -= far * Math.max(0, v - CRAFT.far.above) * Math.max(0, Math.min(CRAFT.far.to, Math.abs(c.y) - (c.arm && c.kind !== Kind.Volley ? ARM.back : 0)) - CRAFT.far.from);
   if (c.flair && c.kind === Kind.Volley && Math.abs(c.y) < AT_NET) v *= c.flair.net.pace;
   if (c.kind === Kind.Outside) v *= intoNet(c, spec.name) ? INTO_NET : ON_THE_RUN;
   return v;
@@ -917,6 +917,7 @@ const specs = (names: Shot[]): readonly ShotSpec[] => names.map((n) => SHOT_SPEC
 const SERVE = specs(['serve']);
 const RETURN = specs(['return', 'chiquita', 'lob']);
 const HIGH = specs(['bandeja', 'vibora', 'rulo', 'smash', 'kick']);
+const JUMP = specs(['bandeja', 'rulo', 'smash', 'kick']);
 /** How hard and with how much spin is up to whoever hits it: a block and a drop volley are volleys too. */
 const VOLLEYS = specs(['volley', 'lob']);
 const GROUNDS = specs(['ground', 'chiquita', 'lob']);
@@ -950,16 +951,18 @@ export function legalShots(c: Contact, isReturn: boolean): readonly ShotSpec[] {
   return c.flair && !isReturn && Math.abs(c.y) < c.flair.dropFrom ? (DROPS.get(list) ?? list) : list;
 }
 
+const overheads = (c: Contact): readonly ShotSpec[] => (c.arm && c.z > ARM.side ? JUMP : HIGH);
+
 function usualShots(c: Contact, isReturn: boolean): readonly ShotSpec[] {
   const depth = Math.abs(c.y);
   switch (c.kind) {
     case Kind.Serve:
       return SERVE;
     case Kind.Overhead:
-      return HIGH;
+      return overheads(c);
     case Kind.High:
       // Off the glass there is no overhead, however high it comes.
-      return c.aside ? GLASS : c.walls ? GLASS_HIGH : HIGH;
+      return c.aside ? GLASS : c.walls ? GLASS_HIGH : overheads(c);
     case Kind.Volley:
       return VOLLEYS;
     case Kind.Outside:

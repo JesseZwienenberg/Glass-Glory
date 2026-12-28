@@ -33,11 +33,13 @@ export const OVERHEAD_FROM = 2.05;
 export const MAX_HEIGHT = 3;
 const MIN_HEIGHT = 0.1;
 /**
- * Where an overhead is hit. A ball that comes down is met with the arm stretched and the feet on the floor, `from` to `best` metres high: that is
- * where professionals hit theirs. Above that it takes a jump, and every metre costs `less` of the comfort, until only `least` is left. So nobody jumps for a
- * ball that they can wait for, and whoever can't wait still gets it. A jump makes the stroke `wild` times wider per metre, and `reach` is the highest ball there is.
+ * Where an overhead is hit. A ball that comes down is met with the arm stretched and the feet on the floor, between `from` and `best` metres high,
+ * a little above where professionals meet theirs. Higher than that takes a jump: every metre costs `less` of the comfort, until only `least` is left,
+ * and makes the stroke `wild` times wider. So nobody jumps for a ball that they can wait for, and whoever can't wait still gets it, up to `reach`.
+ * Above `side` nobody hits it beside the shoulder any more, so there is no víbora. Who waits for a ball meets it further from the net, and
+ * `back` metres of that don't count for how hard and how well they hit it.
  */
-export const ARM = { from: 2.2, best: 2.4, less: 1.3, least: 0.1, wild: 0.6, reach: 2.85 };
+export const ARM = { from: 2.2, best: 2.45, less: 1.3, least: 0.1, wild: 0.6, reach: 2.85, side: 2.6, back: 0.5 };
 /** The highest ball off the glass that somebody gets to, this far from the net: with the wall behind them there is no room to jump for it. */
 export const heightOffGlass = (depth: number): number => MAX_HEIGHT - 0.55 * share((depth - 4) / 3);
 /** Off the glass nobody times a ball that still goes up faster than this, in m/s: it is past the racket before they can swing. Only a kick smash climbs like that. */
