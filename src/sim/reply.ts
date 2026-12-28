@@ -1,8 +1,8 @@
-import { ARM, Kind, MAX_HEIGHT, OVERHEAD_FROM, SHOOTS_UP, lateFor, halfVolleyOf, heightOffGlass, heightScore, roomScore, spare, type ContactKind } from './contact.ts';
+import { ARM, Kind, MAX_HEIGHT, OVERHEAD_FROM, SHOOTS_UP, lateFor, halfVolleyOf, heightOffGlass, heightScore, roomScore, spare, strayOf, type ContactKind } from './contact.ts';
 import type { Seat } from './context.ts';
 import { HALF_WIDTH, OUTER_LENGTH, OUTER_WIDTH, facing, sideFenceHeight, sideGlassHeight } from './court.ts';
 import { alongWith, setOff, timeToReach, type Body } from './movement.ts';
-import { BALL_RADIUS, HELD_UP, climberOf, glassAlong, glassBounceAt, glassLift, glassOn, glassShare, holdOf, type Physics } from './physics.ts';
+import { BALL_RADIUS, HELD_UP, WIRE, bites, climberOf, deadOf, glassAlong, glassBounceAt, glassLift, glassOn, glassShare, type Physics } from './physics.ts';
 
 const G = 9.81;
 
@@ -243,7 +243,11 @@ export function foreseeReply(
         const slack = Math.min(at - timeToReach(foes[k as 0 | 1], legs, ux > 0 ? 4.9 : -4.9, wireD * dir, legs.stretch), fall - legs.reaction);
         if (slack > close) close = slack;
       }
-      reply.dropped = holdOf(ph, spin, Math.abs(ux), ud) * (1 - soft(close));
+      const into = Math.abs(ux);
+      const dead = deadOf(ph, spin, into, ud);
+      reply.dropped = dead * (1 - soft(close));
+      // And what the wire sends another way than they expect is lost, or half of it comes back loose.
+      if (ph.rattles) reply.dropped += (1 - dead) * strayOf(into * (1 + (WIRE.spun / WIRE.tilt) * bites(spin)));
     }
   }
 

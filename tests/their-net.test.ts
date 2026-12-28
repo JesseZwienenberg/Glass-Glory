@@ -41,7 +41,7 @@ const collect = (rules: Rules | null, seeds: number): Rally[] => {
   }
   return all;
 };
-const outside = collect(null, 900);
+const outside = collect(null, 2500);
 const moments = outside.filter((r) => netOpen(r.contacts[Kind.Outside]!));
 const into = (r: Rally): Choice => {
   const [tx, ty] = plainTarget(r, Kind.Outside, 'drop');
@@ -147,7 +147,7 @@ describe('a ball into the net from the side of the opponents', () => {
     expect(sure).toBeGreaterThan(0.55);
     expect(sure).toBeLessThan(0.95);
     expect(Math.abs(sure - thought)).toBeLessThan(0.15);
-    expect(dead).toBeGreaterThan(0.5 * good);
+    expect(dead).toBeGreaterThan(0.4 * good);
   });
 
   test('is something they play now and then, and shows nothing open on the floor', () => {

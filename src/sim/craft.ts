@@ -50,6 +50,10 @@ export const Rules = {
   Angle: 19,
   /** Good players catch a smash that goes back over the net: they jump and tap it out, or reach over the net and put it into that from the other side. */
   Tap: 20,
+  /** A ball between the legs is for a ball that somebody ran after, not for a hard one at the feet, and with room for the swing in front of the glass. And a boast pays for a hard ball as well. */
+  Passed: 21,
+  /** Every ball that gets to the wire of the fence comes off it in its own direction, whoever waits for it has to react to that, and hardly any ball drops straight down. */
+  Rattle: 22,
   /** While somebody runs out of the court for the ball, one of the others waits for it close to the net, and gets it back over it before it bounces twice. */
   Guard: 23,
 } as const;

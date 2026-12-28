@@ -28,6 +28,8 @@ export interface Mark {
   z: number;
   /** Speed of the ball just before it touched, in m/s. */
   speed: number;
+  /** The wire of the fence sends every ball its own way, so nobody knew where this one would go from here: metres per second that it was off. */
+  strays?: number;
   /** The wire of the fence held it, so from here it drops. */
   held?: true;
 }
@@ -398,6 +400,7 @@ export function trace(f: Flight): Path {
       marks.push({
         t: f.evT[e]!, on: surface(f.evKind[e]!), x: f.evX[e]!, y: f.evY[e]!, z: Math.max(BALL_RADIUS, f.evZ[e]!),
         speed: Math.hypot(f.vx[j]!, f.vy[j]!, f.vz[j]!), ...(f.held && f.evT[e] === f.wireT ? { held: true as const } : {}),
+        ...(f.rattles && f.evT[e] === f.wireT ? { strays: f.stray } : {}),
       });
       add(f.evT[e]!, f.evX[e]!, f.evY[e]!, f.evZ[e]!);
       e++;
@@ -574,6 +577,10 @@ export function ballAt(film: Film, t: number): readonly [number, number, number,
 const along: Body = { x: 0, y: 0, vx: 0, vy: 0, delay: 0, tx: 0, ty: 0, since: 0 };
 const target: Body = { x: 0, y: 0, vx: 0, vy: 0, delay: 0, tx: 0, ty: 0, since: 0 };
 
+/** Which share of their top speed somebody makes on the last steps to a ball that came off the wire another way. */
+const REACTS = 0.6;
+const inside = (v: number, half: number): number => Math.max(0.4 - half, Math.min(half - 0.4, v));
+
 /** A run that starts as the body moves now and arrives where the ball will be played. */
 function approach(b: Body, legs: Legs, c: Contact, stand: Body | null, thaw: Thaw | null, t: number, out: Spot): Spot {
   if (thaw && t < thaw.t) return thaw.was ? approach(b, legs, thaw.was.contact, null, thaw.was.thaw, t, out) : bodyAt(b, legs, t, out);
@@ -598,6 +605,20 @@ function approach(b: Body, legs: Legs, c: Contact, stand: Body | null, thaw: Tha
     from = b.since + Math.min(b.delay, Math.max(0, c.t - b.since - 0.26));
     if (t <= from) return bodyAt(b, legs, t, out);
     start = bodyAt(b, legs, from, { x: 0, y: 0, vx: 0, vy: 0 });
+  }
+  if (!thaw && c.turnT > from && !goal.out) {
+    // Off the wire it comes another way than they thought. Until they see that they go to where it should have come, and from there they make up for it.
+    const off = Math.hypot(c.turnX, c.turnY);
+    const rest = Math.min(1, (REACTS * legs.topSpeed * Math.max(0, c.t - c.turnT)) / Math.max(0.01, off));
+    const thought: Spot = { x: inside(goal.x - rest * c.turnX, HALF_WIDTH), y: Math.sign(goal.y) * Math.min(HALF_LENGTH - 0.4, Math.max(0.5, Math.abs(goal.y - rest * c.turnY))), vx: 0, vy: 0 };
+    const way = timeToReach({ ...start, delay: 0, tx: thought.x, ty: thought.y, since: 0 }, legs, thought.x, thought.y);
+    const time = c.turnT - from;
+    if (rest * off > 0.1 && way < time) {
+      const calm = Math.min(time, way * 1.05 + 0.25 * Math.max(0, time - way));
+      curve(start, thought, 0, Math.min(t - from, time), calm, out);
+      if (t <= c.turnT) return out;
+      return curve({ ...out }, goal, c.slack < 0.35 ? 1 : 0, t - c.turnT, Math.max(0.02, c.t - c.turnT), out);
+    }
   }
   const need = timeToReach({ ...start, delay: 0, tx: goal.x, ty: goal.y, since: 0 }, legs, goal.x, goal.y);
   const left = Math.max(0.02, c.t - from);
@@ -692,6 +713,11 @@ export function place(film: Film, who: number, t: number, out: Spot): Spot {
 
 /** When a point is over, how the last ball ended, in words the audience would use. */
 export type Finish = 'net' | 'long' | 'wide' | 'doubleFault' | 'winner' | 'dropped' | 'theirNet' | 'porTres' | 'porCuatro' | 'cameBack' | 'confusion' | 'cage';
+
+/** From this many metres per second off its way everybody sees that the fence sent a ball somewhere else. */
+const THROWN = 1.5;
+/** Whether the wire of the fence threw this ball off, and didn't hold it. */
+export const offFence = (s: Stroke): boolean => s.path.marks.some((m) => !m.held && (m.strays ?? 0) > THROWN && m.t < s.path.dead);
 
 export function finishOf(film: Film): Finish {
   const { reason } = film.over!;

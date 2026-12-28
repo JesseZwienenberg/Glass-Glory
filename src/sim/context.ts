@@ -175,6 +175,8 @@ export function playBy(ctx: PointContext, rules: Rules): void {
   ctx.physics.arm = rules >= Rules.Arm;
   ctx.physics.angles = rules >= Rules.Angle;
   ctx.physics.steep = rules >= Rules.Tap;
+  ctx.physics.chased = rules >= Rules.Passed;
+  ctx.physics.rattles = rules >= Rules.Rattle;
   ctx.physics.guards = rules >= Rules.Guard;
   for (const s of ctx.seats) {
     if (s.skills.rules === rules) continue;

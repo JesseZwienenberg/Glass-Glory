@@ -635,12 +635,15 @@ export function gauge(p: SimPlayer, c: Contact, rules: Rules = NOW): Contact {
   if (now) {
     const q = qualitiesOf(p, rules);
     m *= suits(p, c, q, dials.quality, glassy);
+    // A smash that has only just bounced is a hard ball at the feet, also for whoever turns around with it.
+    const turned = c.kind === Kind.Behind && rules >= Rules.Passed;
+    const kind = turned ? Kind.Ground : c.kind;
     if (dials.jam.wide) {
-      c.jam = jamOf(c.kind, c.speed, c.z, c.beside, c.slack, c.halfVolley, dials.jam) * Math.exp(-dials.jam.block * q.blocking);
+      c.jam = jamOf(kind, c.speed, c.z, c.beside, c.slack, c.halfVolley, dials.jam) * (turned ? TURNED : 1) * Math.exp(-dials.jam.block * q.blocking);
       m *= 1 + dials.jam.wide * (1 - dials.jam.weak * green) * c.jam;
     }
     if (rules >= Rules.Press) {
-      c.hard = hardOf(c.kind, c.speed, Math.hypot(c.vx, c.vy), dials.hard) * Math.exp(-dials.hard.block * q.blocking);
+      c.hard = hardOf(kind, c.speed, Math.hypot(c.vx, c.vy), dials.hard) * Math.exp(-dials.hard.block * q.blocking);
       c.low = lowOf(c.kind, c.z, dials.low);
       const [stuck, wild] = [dials.jam.wide * (1 - dials.jam.weak * green) * c.jam, dials.hard.wide * (1 - dials.hard.weak * green) * c.hard];
       m *= 1 + wild;
@@ -689,6 +692,8 @@ export function gauge(p: SimPlayer, c: Contact, rules: Rules = NOW): Contact {
 const STRANGE = 1.15;
 /** Whoever plays a ball that has passed them has their back to the net. */
 const BLIND = 1.6;
+/** They hit a hard ball on the way that it goes already, so less of it counts than for whoever has to stop it. */
+const TURNED = 0.4;
 
 /** What this player's own qualities make of a ball like this. */
 function suits(p: SimPlayer, c: Contact, q: Qualities, by: (typeof CRAFT)['quality'], glassy: boolean): number {

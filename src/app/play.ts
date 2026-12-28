@@ -21,7 +21,7 @@ import { blurFor, dangerOf, isSafe, lightOf, newField, newLight, remark, startCh
 import { ELSEWHERE, STANDS_OUT, STOPS, lessonFor, type Extra, type Lesson as Teaching, type Spot, type Stop } from '../match/lessons.ts';
 import { signsAtWork, type AtWork } from '../match/signs.ts';
 import { windOf, type Wind } from '../match/wind.ts';
-import { dropsOf, fenceSays, wireSpot } from '../match/wire.ts';
+import { fenceSays, wildOf, wireSpot } from '../match/wire.ts';
 import { momentName, momentsOf } from '../match/replay.ts';
 import { asSeen, type Weighed } from '../match/review.ts';
 import type { QuickPoint, Session } from '../match/session.ts';
@@ -763,7 +763,7 @@ export class Play {
     }
     this.asked = asked;
     const start = r.contacts[choice.contact]!;
-    const [wire, drops] = [wireSpot(p.flight), dropsOf(p)];
+    const [wire, wild] = [wireSpot(p.flight), wildOf(p)];
     this.director.layers(!d.picked ? {
       ...BLANK, incoming, come: [freeze, contact], beyond: this.seesGlass() ? (incoming?.dead ?? null) : null, contact: start,
       wish: this.movedTarget ? { x: choice.tx, y: choice.ty } : null, mine: this.movedTarget,
@@ -776,7 +776,7 @@ export class Play {
       contact: start,
       danger: danger ? take!.contact : null,
       low: p.net >= UNSEEN ? { ...p.low, often: p.net } : null,
-      drops: wire && drops ? { ...wire, often: drops } : null,
+      wild: wire && wild ? { ...wire, far: wild } : null,
     });
     const { flight } = p;
     this.decision.value = { ...d, choice, chance: p.chanceIn, fenced: p.fence >= UNSEEN, warning: intoNet(start, choice.shot) && take ? waitsText(this.names.names[take.seat]!) : danger ? `${this.names.names[take!.seat]} gets this one out of the air, at ease.` : slowSays(r, choice, p) || (LOW.find(([from]) => p.net >= from)?.[1] ?? ''), fence: choice.shot === 'tapout' ? (flight.leftT < Infinity ? TAP_TEXT.out : TAP_TEXT.stays) : fenceSays(r, choice, p), speed: p.speed, height: Math.max(...flight.z.subarray(0, flight.n)), up: riseOf(flight), foresee: light && dialsOn(choice.shot) ? remark(r, choice, take) : null, signs: signsAtWork(r, choice) };

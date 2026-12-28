@@ -6,7 +6,7 @@ import { intoNet } from '../sim/shots.ts';
 import { addPoint, cloneScore, gamesTotal, isGoldenPoint, pointsText, setsWon, type Score } from '../sim/score.ts';
 import type { Shot } from '../sim/types.ts';
 import { SHOT_TEXT, shotNoun } from '../data/shots.ts';
-import { finishOf, type Film } from './film.ts';
+import { finishOf, offFence, type Film } from './film.ts';
 import { TRICK_TEXT } from './tricks.ts';
 import type { QuickPoint } from './session.ts';
 import { WATCH, worthOf, type Worth } from './worth.ts';
@@ -229,6 +229,7 @@ export function endingOf(film: Film, n: Names): Ending {
       const c = s.contact;
       const over = c.kind === Kind.Overhead || (c.kind === Kind.High && !c.walls);
       if (c.kind === Kind.Outside) return { shout: 'From outside!', line: `${whose(n, p)} ${shot} does not come back` };
+      if (!trick && offFence(s)) return { shout: teamOf(p) === teamOf(n.me) ? 'Off the fence!' : 'Too good', line: `${whose(n, p)} ${shot} jumps off the fence, out of reach` };
       return { shout: teamOf(p) === teamOf(n.me) ? (trick ? 'Magic!' : 'Winner') : 'Too good', line: `${whose(n, p)} ${shot} ${over ? 'does not come back' : 'finds the gap'}` };
     }
   }

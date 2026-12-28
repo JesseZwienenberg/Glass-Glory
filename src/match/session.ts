@@ -549,7 +549,10 @@ export class Session {
     }
     if (this.ahead || this.moment().kind !== 'run' || this.rally!.hitter !== this.me) return null;
     const [first] = this.chances();
-    return first ? this.toTake(first) : null;
+    if (!first) return null;
+    const [x, y] = this.toTake(first);
+    const [dx, dy] = this.surprise(first, t);
+    return [x - dx, y - dy];
   }
 
   /** Every place where I can take the ball that is coming to me, earliest first. The same for a ball that nobody gets, as long as nobody can see that. */
@@ -560,8 +563,14 @@ export class Session {
     if (this.chaser(t) === this.me) return [{ x, y, ballX: x, ballY: y, comfort: 1 }];
     return this.chances().map((c) => {
       const [px, py] = this.toTake(c);
-      return { x: px, y: py, ballX: c.best.x, ballY: c.best.y, comfort: c.best.comfort };
+      const [dx, dy] = this.surprise(c, t);
+      return { x: px - dx, y: py - dy, ballX: c.best.x - dx, ballY: c.best.y - dy, comfort: c.best.comfort };
     });
+  }
+
+  /** How far this ball will come from where I expect it, as long as I haven't seen what the wire of the fence does to it. */
+  private surprise({ best }: Chance, t: number): readonly [number, number] {
+    return this.clock(t) < best.turnT ? [best.turnX, best.turnY] : [0, 0];
   }
 
   /** The ball that is in the air, whatever is in the film already. */
