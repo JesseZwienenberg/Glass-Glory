@@ -10,6 +10,7 @@ import { FENCE_ROWS, arrival, bodiesAfter, fenceEdge, previewShot } from '../src
 import { Rally, newChoice, readiness, type Choice } from '../src/sim/rally.ts';
 import { Rng } from '../src/sim/rng.ts';
 import { listOptions, rollOnce, search } from '../src/sim/rollout.ts';
+import { dropsFrom } from '../src/sim/shots.ts';
 import type { SimPair, SimPlayer } from '../src/sim/types.ts';
 
 const pairOf = (a: SimPlayer, b: SimPlayer): SimPair => ({ players: [a, b], chemistry: 0.5, tactic: 'balanced' });
@@ -254,14 +255,14 @@ describe('the preview', () => {
     expect(slower / n).toBeGreaterThan(0.85);
   });
 
-  test('every notch of power is faster and less accurate, apart from a lob, where a soft one is a high one, and a volley, where it is a drop volley', () => {
+  test('every notch of power is faster and less accurate, apart from a lob, where a soft one is a high one, and a volley or a drive from close by, where it is a drop shot', () => {
     const speed = [0, 0, 0, 0, 0];
     const chance = [0, 0, 0, 0, 0];
     const long = [0, 0, 0, 0, 0];
     for (const r of positions(80)) {
       const ch = decide(r, newChoice());
-      // The softest volley is a drop volley, and that takes good hands.
-      if (ch.shot === 'lob' || ch.shot === 'volley') continue;
+      // The softest volley is a drop volley, and that takes good hands. So does the softest drive.
+      if (ch.shot === 'lob' || ch.shot === 'volley' || (ch.shot === 'ground' && dropsFrom(r.contacts[ch.contact]!))) continue;
       [-1, -0.5, 0, 0.5, 1].forEach((power, i) => {
         const p = previewShot(r, { ...ch, power });
         speed[i]! += p.time;

@@ -5,7 +5,7 @@
  */
 import { Kind, type Contact } from '../sim/contact.ts';
 import { hash } from '../sim/rng.ts';
-import { ATTRIBUTES, type Shot, type SimPlayer } from '../sim/types.ts';
+import type { Shot } from '../sim/types.ts';
 
 export const TRICKS = ['under', 'tweener', 'back', 'blind', 'spin'] as const;
 export type Trick = (typeof TRICKS)[number];
@@ -13,21 +13,11 @@ export type Trick = (typeof TRICKS)[number];
 /** What it is called, and how the end of a point tells it. */
 export const TRICK_TEXT: Record<Trick, { name: string; how: string }> = {
   under: { name: 'Under the leg!', how: 'from under a leg' },
-  tweener: { name: 'Through the legs!', how: 'through the legs' },
+  tweener: { name: 'Between the legs!', how: 'between the legs' },
   back: { name: 'Behind the back!', how: 'from behind the back' },
   blind: { name: 'No look!', how: 'without looking' },
   spin: { name: 'Full spin!', how: 'after a full spin' },
 };
-
-/**
- * How much somebody likes to show off, 0 to 1. Magicians do, and so does anybody whose touch is far
- * better than the rest of their game. Whoever is plain solid never does.
- */
-export function flairIn(p: Pick<SimPlayer, 'attributes' | 'style'>): number {
-  const mean = ATTRIBUTES.reduce((s, k) => s + p.attributes[k], 0) / ATTRIBUTES.length;
-  const hands = (p.attributes.touch - mean - 7) / 16;
-  return Math.max(0, Math.min(1, p.style === 'magician' ? 0.75 + hands * 0.25 : hands * 0.7));
-}
 
 /** The ball a trick is wanted for. */
 export interface Occasion {
@@ -40,16 +30,16 @@ export interface Occasion {
 const HANDS: ReadonlySet<Shot> = new Set<Shot>(['ground', 'chiquita', 'lob', 'volley', 'block', 'drop', 'bajada']);
 
 /** How often each one is tried, for somebody with all the flair in the world, on a ball that suits it. */
-const DARE: Record<Trick, number> = { under: 0.06, tweener: 0.6, back: 0.13, blind: 0.05, spin: 0.08 };
+const DARE = { under: 0.06, back: 0.13, blind: 0.05, spin: 0.08 } as const;
+type Dare = keyof typeof DARE;
 
-/** The tricks that go with this ball. */
-export function tricksFor({ contact: c, shot, back }: Occasion): Trick[] {
+/** The tricks that go with this ball. Between the legs is not one of them: that is a shot of its own, see `Kind.Legs`. */
+export function tricksFor({ contact: c, shot, back }: Occasion): Dare[] {
   if (!HANDS.has(shot) || c.kind === Kind.Overhead || c.kind === Kind.High || c.kind === Kind.Serve || c.speed > 19) return [];
   const deep = Math.abs(c.y);
-  // Any higher and it is no longer between the legs.
-  if (back > 2 && deep > 5.5 && c.kind !== Kind.Volley) return c.z < 0.55 ? ['tweener'] : [];
-  if (c.slack < 0.25) return [];
-  const out: Trick[] = [];
+  // Whoever has to run back for it has other things to think of.
+  if (c.slack < 0.25 || (back > 2 && deep > 5.5 && c.kind !== Kind.Volley)) return [];
+  const out: Dare[] = [];
   if (c.z > 0.3 && c.z < 0.62) out.push('under');
   if (!c.forehand && c.z > 0.72 && c.z < 1.25) out.push('back');
   if (c.kind === Kind.Volley && c.z > 0.8 && c.z < 1.6 && deep < 5) out.push('blind');
@@ -94,7 +84,7 @@ export class Restraint {
   }
 
   /** To be asked about every film that goes on screen, each time it has grown. Only a point that `matters` gets a trick. */
-  hold(film: { strokes: readonly { trick: Trick | null }[] }, matters: boolean): void {
+  hold(film: { strokes: readonly { trick: Trick | null; shot: Shot }[] }, matters: boolean): void {
     if (film !== this.film) {
       this.film = film;
       this.seen = 0;
@@ -103,8 +93,10 @@ export class Restraint {
     for (; this.seen < film.strokes.length; this.seen++) {
       const s = film.strokes[this.seen]!;
       if (!s.trick) continue;
-      if (!matters || this.shown >= MOST || this.since <= REST) s.trick = null;
-      else {
+      // That one is not only for show.
+      const real = s.shot === 'tweener';
+      if (!real && (!matters || this.shown >= MOST || this.since <= REST)) s.trick = null;
+      else if (matters) {
         this.shown++;
         this.since = 0;
       }

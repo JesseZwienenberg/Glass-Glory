@@ -2,6 +2,7 @@ import { facing, teamOf } from './court.ts';
 import { CRAFT, NOW, Rules } from './craft.ts';
 import { legsOf, type Legs } from './movement.ts';
 import { DOUBTS, HOLD, NORMAL_CONDITIONS, physicsOf, type Conditions, type Physics } from './physics.ts';
+import { flairIn } from './players.ts';
 import { qualitiesOf, qualityIn } from './qualities.ts';
 import { racketOn } from './racket.ts';
 import { flairOf, signaturesOn, type Flair } from './signature.ts';
@@ -110,12 +111,16 @@ export function seatOf(player: SimPlayer, index: number, mind: Mind, fatigue = 0
     sense: rules >= Rules.Craft ? q.position : 0,
     taste,
     fatigue,
-    legs: legsOf(player.attributes, fatigue, flair, rules, q.legs),
+    legs: legsWith(player, fatigue, flair, rules, q.legs),
     strain: strainWith(player.attributes, fatigue, pressure, flair, rules),
     // A step towards the backhand side, so more balls arrive on the forehand.
     homeX: facing(teamOf(index)) * ((index % 2 === 0 ? -1 : 1) * (2.45 - 0.08 * claim) - (player.leftHanded ? -0.15 : 0.15)),
   };
 }
+
+/** The legs of a player, and what they dare to do with them. */
+const legsWith = (p: SimPlayer, fatigue: number, flair: Flair | null, rules: Rules, by: number): Seat['legs'] =>
+  ({ ...legsOf(p.attributes, fatigue, flair, rules, by), showy: rules >= Rules.Legs ? flairIn(p) : 0 });
 
 /** Tired legs and nerves, for somebody who may have their own way with them. */
 const strainWith = (a: Attributes, fatigue: number, pressure: number, flair: Flair | null, rules: Rules): number =>
@@ -126,7 +131,7 @@ const strainWith = (a: Attributes, fatigue: number, pressure: number, flair: Fla
 /** Updates what changes from point to point. */
 export function refreshSeat(s: Seat, fatigue: number, pressure: number): void {
   s.fatigue = fatigue;
-  s.legs = legsOf(s.player.attributes, fatigue, s.flair, s.skills.rules, qualitiesOf(s.player, s.skills.rules).legs);
+  s.legs = legsWith(s.player, fatigue, s.flair, s.skills.rules, qualitiesOf(s.player, s.skills.rules).legs);
   s.strain = strainWith(s.player.attributes, fatigue, pressure, s.flair, s.skills.rules);
 }
 

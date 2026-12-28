@@ -91,7 +91,7 @@ export interface Finding {
 const WEAPON: Record<string, NonNullable<Finding['weapon']>> = {
   smash: 'overhead', kick: 'overhead', bandeja: 'overhead', vibora: 'overhead', rulo: 'overhead',
   volley: 'volley', block: 'volley',
-  drop: 'touch', chiquita: 'touch', lob: 'touch', boast: 'touch',
+  drop: 'touch', chiquita: 'touch', lob: 'touch', boast: 'touch', tweener: 'touch',
 };
 
 /** How surprising it is to count `a` where `b` would have been normal. */

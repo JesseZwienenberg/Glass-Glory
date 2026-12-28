@@ -428,7 +428,7 @@ export class Session {
     this.foresee(choice, true, same ? null : was.at - SURE);
     const s = film.strokes.at(-1)!;
     if (same) s.thaw = was.thaw;
-    s.trick = same ? was.trick : null;
+    if (s.shot !== 'tweener') s.trick = same ? was.trick : null;
   }
 
   // --- Me ------------------------------------------------------------------------------------------

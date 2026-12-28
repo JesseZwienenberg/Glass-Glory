@@ -241,7 +241,7 @@ export class Flight {
   netCounts = true;
   /** `Physics.strewn` of the point it was hit in. */
   strewn = true;
-  /** When it got to its first wall after the bounce, and where across the court. */
+  /** When it got to its first wall after the bounce, and where across the court. `wallX` is where it bounced when there was none. */
   wallT = Infinity;
   wallX = 0;
   /** `Physics.rescues` of the point it was hit in. */
@@ -490,6 +490,7 @@ function touch(out: Flight, ph: Physics, hit: number, dir: number, t: number, rn
     out.bounced = true;
     out.bounceT = t;
     out.bounceX = x;
+    out.wallX = x;
     out.bounceY = y;
     if (serve && (depth > SERVICE_LINE || x * serve.side < 0)) return End.Fault;
     bounce(0, 0, 1, turfBounceAt(ph, B[2]!), ph.turfGrip);
@@ -590,6 +591,7 @@ export function simulate(out: Flight, ph: Physics, team: number, l: Launch, rng:
   out.netCounts = ph.netCounts;
   out.strewn = ph.strewn;
   out.wallT = Infinity;
+  out.wallX = 0;
   out.rescues = ph.rescues;
   out.tidy = ph.tidy;
   B[3] = wx;
