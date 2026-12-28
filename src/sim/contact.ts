@@ -43,7 +43,7 @@ export function lateFor(depth: number, z: number, speed: number): number {
   return depth <= 4.5 || z >= 1.2 ? 0 : 0.35 * share((depth - 4.5) / 2) * share((1.2 - z) / 0.5) * share((speed - 12) / 6);
 }
 /** Seconds that somebody waits to see whether the ball really leaves the court before they run out after it. Whoever is steered makes up their own mind. */
-export const DOUBTS = 0.45;
+export const DOUBTS = 0.55;
 /** Where a player likes to have the ball. */
 const COMFORT_REACH = 0.7;
 

@@ -150,9 +150,13 @@ describe('flight', () => {
     const rng = new Rng(4);
     const f = new Flight();
     let left = 0;
-    for (let i = 0; i < 400; i++) {
-      const ball = through([rng.range(-4, 4), rng.range(-9, -1), rng.range(0.3, 2.8)], [rng.range(-5, 5), rng.range(2, 10), 0], rng.range(0.25, 1.6));
-      simulate(f, real, 0, { ...ball, wx: rng.range(-200, 200), wz: rng.range(-200, 200) }, rng);
+    for (let i = 0; i < 600; i++) {
+      // One in three is a kick smash from close to the net, because hardly anything else gets over the side.
+      const kick = i % 3 === 0;
+      const ball = kick
+        ? through([rng.range(-3, 3), rng.range(-4, -2), 2.8], [rng.range(-4, 4), rng.range(7, 9), 0], 0.42)
+        : through([rng.range(-4, 4), rng.range(-9, -1), rng.range(0.3, 2.8)], [rng.range(-5, 5), rng.range(2, 10), 0], rng.range(0.25, 1.6));
+      simulate(f, real, 0, { ...ball, wx: kick ? -200 : rng.range(-200, 200), wz: rng.range(-200, 200) }, rng);
       for (let k = 0; k < f.n; k++) {
         expect(f.z[k]!).toBeGreaterThan(-0.001);
         if (f.t[k]! > f.leftT) continue;
@@ -168,7 +172,7 @@ describe('flight', () => {
         expect(f.end).toBe(End.LeftCourt);
       }
     }
-    expect(left).toBeGreaterThan(0);
+    expect(left).toBeGreaterThan(10);
   });
 
   test('air slows the ball, more so when it is cold', () => {

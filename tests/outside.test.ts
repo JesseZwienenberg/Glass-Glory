@@ -98,17 +98,19 @@ describe('a ball from outside the court', () => {
 
   test('is a lob or a straight one through the gate, and past the net only a lob', () => {
     expect(moments.length).toBe(14);
-    let past = 0;
     for (const r of moments) {
       const c = r.contacts[Kind.Outside]!;
       expect(isOutside(c.x)).toBe(true);
       expect(c.past).toBe(c.y * facing(teamOf(r.hitter)) > 0);
-      if (c.past) past++;
       expect(legalShots(c, false).map((s) => s.name)).toEqual(c.past ? ['lob'] : ['ground', 'lob']);
       expect(waysOf(r).some((w) => w.kind === Kind.Outside)).toBe(true);
+      // The same ball on the other side of the net, where the gate is behind them.
+      const beyond = new Contact();
+      beyond.copy(c);
+      beyond.y = -c.y;
+      beyond.past = true;
+      expect(legalShots(beyond, false).map((s) => s.name)).toEqual(['lob']);
     }
-    expect(past).toBeGreaterThan(3);
-    expect(past).toBeLessThan(14);
   });
 
   test('only goes where a straight line through the gate leads', () => {

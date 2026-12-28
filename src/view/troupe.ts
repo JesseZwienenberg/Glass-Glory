@@ -168,17 +168,19 @@ export class Troupe {
       p.x += lunge.x;
       p.z += lunge.z;
       c.keen = keen(film, seat, t);
+      Object.assign(p, through(p, inPlay));
       const mine = five && film.over!.winner === teamOf(seat) ? five.pair[seat % 2]! : null;
       if (five && mine) {
         const k = walked(five.from, five.at, t);
-        if (out) Object.assign(p, backIn(clear(p, true), mine, k));
+        // Whoever was outside at the end comes in through the gate, also when the engine has them inside a moment later.
+        if (out || place(film, seat, five.from, spot).out) Object.assign(p, backIn(clear(p, out), mine, k));
         else {
           p.x = mix(p.x, mine.x, k);
           p.z = mix(p.z, mine.z, k);
         }
         if (Math.abs(p.x) < HALF_WIDTH) out = false;
       }
-      let { x, z } = clear(through(p, inPlay), out);
+      let { x, z } = clear(p, out);
       // Between two points they walk, and nothing else counts.
       const until = seat === serverOf(film) ? IN_PLACE.server : IN_PLACE.others;
       const walk = after && t > after.begins(seat) ? after : come && t < until ? come : null;
