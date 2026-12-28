@@ -37,7 +37,7 @@ function passed(rating: number, count: number): Rally[] {
   }
   return out;
 }
-const good = passed(0, 60);
+const good = passed(0, 90);
 const only = (r: Rally): boolean => r.contacts.every((c, k) => k === Kind.Behind || !c.ok);
 
 describe('a ball that has passed somebody', () => {
@@ -80,7 +80,7 @@ describe('a ball that has passed somebody', () => {
   });
 
   test('is behind them, between them and their own glass, and close enough for a racket', () => {
-    expect(good.length).toBeGreaterThanOrEqual(60);
+    expect(good.length).toBeGreaterThanOrEqual(90);
     for (const r of good) {
       const c = r.contacts[Kind.Behind]!;
       const own = -facing(teamOf(r.hitter));

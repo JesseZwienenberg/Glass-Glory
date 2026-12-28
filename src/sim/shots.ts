@@ -668,9 +668,12 @@ export const troubleFor = (c: Contact, { spec, absorb, through }: Pick<Stroke, '
   (1 + c.paceTrouble * absorb) *
   (spec.name === 'boast' ? 1 : c.room) *
   // Lifting a ball over them without a bounce is a matter of feeling, and one that comes hard or low hardly lets itself be lifted.
-  (spec.name === 'lob' ? (c.kind === Kind.Volley ? LOB_VOLLEY : 1) * (1 + CRAFT.hard.lob * c.hard + CRAFT.low.lob * c.low) : 1);
+  (spec.name === 'lob' ? (c.kind === Kind.Volley ? LOB_VOLLEY : 1) * (1 + CRAFT.hard.lob * c.hard + CRAFT.low.lob * c.low) : 1) *
+  (intoNet(c, spec.name) ? NARROW : 1);
 
 const LOB_VOLLEY = 1.35;
+/** Between the post and the fence, turned around and on the run: what that asks of somebody. */
+const NARROW = 3.5;
 
 /** Nerves and tired legs. */
 export function strainFactor(a: Attributes, s: Strain, rules: Rules = NOW): number {
@@ -706,6 +709,8 @@ const PLAINLY = { dip: 0, wobble: 1, most: Infinity };
 
 /** Outside they come running, and hit it as they pass it. */
 const ON_THE_RUN = 0.75;
+/** Into the net from behind it is a punch, because the net stops the ball: this many times as fast as a drop shot. */
+const INTO_NET = 1.5;
 
 /** Speed over the ground this player gives the shot, in m/s. */
 export function paceOf({ spec, pace, far, through }: Stroke, c: Contact): number {
@@ -715,7 +720,7 @@ export function paceOf({ spec, pace, far, through }: Stroke, c: Contact): number
   // Whoever is on the way back hits it from behind the head.
   if (far) v -= far * Math.max(0, v - CRAFT.far.above) * Math.max(0, Math.min(CRAFT.far.to, Math.abs(c.y)) - CRAFT.far.from);
   if (c.flair && c.kind === Kind.Volley && Math.abs(c.y) < AT_NET) v *= c.flair.net.pace;
-  if (c.kind === Kind.Outside) v *= ON_THE_RUN;
+  if (c.kind === Kind.Outside) v *= intoNet(c, spec.name) ? INTO_NET : ON_THE_RUN;
   return v;
 }
 
@@ -775,6 +780,7 @@ export function flightTime(c: Contact, s: Stroke, tx: number, ty: number): numbe
   // Slower than this takes a higher ball and a harder swing: that is a lob. `hand` is 0 in points from before there was a dial for spin.
   if (s.hand) time = Math.min(time, Math.sqrt((2 * Math.hypot(dist, c.z)) / Math.max(G, g)));
   // Clearing the net: solve z_net >= height + margin for the flight time.
+  if (c.past) return time;
   const share = Math.abs(c.y) / Math.abs(dy);
   const atNet = c.x + dx * share;
   // Whoever goes around the post from outside the court has nothing to go over.
@@ -818,13 +824,14 @@ export function solveLaunch(ph: Physics, s: Stroke, c: Contact, time: number, tx
   setSpin(l, s, dx, dy);
   l.vx = dx / time;
   l.vy = dy / time;
-  l.vz = 0.5 * G * time - c.z / time;
+  const up = intoNet(c, s.spec.name) ? IN_THE_NET : 0;
+  l.vz = 0.5 * G * time - (c.z - up) / time;
   // Rough steps first: only the last correction has to be exact.
   for (let i = 0; i < 3; i++) {
     const e = freeFlight(ph, l, time, false, i === 2 ? 0.05 : 0.1);
     l.vx += ((tx - e.x) / time) * 1.08;
     l.vy += ((ty - e.y) / time) * 1.08;
-    l.vz += ((0.033 - e.z) / time) * 1.04;
+    l.vz += (((up || 0.033) - e.z) / time) * 1.04;
   }
 }
 
@@ -883,6 +890,9 @@ const GLASS_TIGHT = specs(['ground', 'chiquita', 'lob', 'boast']);
 const OUTSIDE = specs(['ground', 'lob']);
 /** For whoever has been passed. */
 const PASSED = specs(['boast']);
+/** From past the net: into it from behind as well, and through the gate only from right beside it. */
+const JUST_PAST = specs(['drop', 'ground', 'lob']);
+const FAR_PAST = specs(['drop', 'lob']);
 /** Where no way leads through it. */
 const OVER = specs(['lob']);
 /** For whoever can play a drop shot from the back. */
@@ -906,6 +916,7 @@ function usualShots(c: Contact, isReturn: boolean): readonly ShotSpec[] {
     case Kind.Volley:
       return VOLLEYS;
     case Kind.Outside:
+      if (netOpen(c)) return gateOpen(c) ? JUST_PAST : FAR_PAST;
       return gateOpen(c) ? OUTSIDE : OVER;
     case Kind.Behind:
       return PASSED;
@@ -959,13 +970,20 @@ const DEPTHS = [3.4, 5.4, 7.6] as const;
 /** Metres from the edge of the gate that somebody aims for at the most, with the ball. */
 export const GATE_EDGE = GATE - 0.14;
 
+type Place = Pick<Contact, 'x' | 'y'> & Partial<Pick<Contact, 'past'>>;
+/** Which way along the court the opponents are, for whoever hits this ball: 1 or -1. */
+const theirs = (c: Place): number => (c.past ? 1 : -1) * Math.sign(c.y);
+/** Metres from the net on the side of whoever hits it, less than 0 past it. */
+const short = (c: Place): number => (c.past ? -1 : 1) * Math.abs(c.y);
+
 /** The place nearest to (x, y) that a straight ball from here can get to through the gate, on the other side of the net from `c`. */
-export function gateAim(c: Pick<Contact, 'x' | 'y'>, x: number, y: number): [number, number] {
+export function gateAim(c: Place, x: number, y: number): [number, number] {
   const side = Math.sign(c.x);
   const far = Math.abs(c.x);
-  const dir = -Math.sign(c.y);
-  const across = (depth: number, line: number): number => far - ((far - HALF_WIDTH) * (depth + Math.abs(c.y))) / (line + Math.abs(c.y));
-  const line = Math.max(-GATE_EDGE, 0.15 - Math.abs(c.y));
+  const dir = theirs(c);
+  const from = short(c);
+  const across = (depth: number, line: number): number => far - ((far - HALF_WIDTH) * (depth + from)) / (line + from);
+  const line = Math.max(-GATE_EDGE, 0.15 - from);
   // From far out every line through it goes to the other side fence, so deep is out of reach. From close to the fence short is.
   let depth = Math.max(NEAREST, Math.min(DEEPEST, y * dir));
   while (depth > NEAREST && across(depth, GATE_EDGE) < 0.5 - HALF_WIDTH) depth -= 0.2;
@@ -976,35 +994,80 @@ export function gateAim(c: Pick<Contact, 'x' | 'y'>, x: number, y: number): [num
 }
 const NEAREST = 1.2;
 const DEEPEST = HALF_LENGTH - 0.4;
-/** Whether any straight line leads through the gate from here. Not past the net, where the gate is behind them, and not from right against the fence. */
+/** Whether any straight line leads through the gate from here. Not from well past the net, where the gate is behind them, and not from right against the fence. */
 function gateOpen(c: Contact): boolean {
-  if (c.past) return false;
-  const [tx, ty] = gateAim(c, 0, -5 * Math.sign(c.y));
+  if (c.past && (!c.netCounts || Math.abs(c.y) > PAST_IT)) return false;
+  const [tx, ty] = gateAim(c, 0, 5 * theirs(c));
   return Math.abs(entryOf(c, tx, ty)!.y) <= GATE_EDGE + 0.01;
 }
+/** Metres past the net from which a ball can still go into the court through the gate. */
+const PAST_IT = 0.55;
+
+/** The part of the net, from `least` to `most` across the court on the side of the ball, that a straight ball from here gets to through the gate of the opponents. */
+function netFrom(c: Place): { least: number; most: number } {
+  const far = Math.abs(c.x);
+  const y = Math.abs(c.y);
+  // Closest to the post it only just gets past that, and furthest away it only just gets in.
+  netSpan.most = Math.min(HALF_WIDTH - 0.3, (HALF_WIDTH * y - CLEAR_POST * far) / (y - CLEAR_POST));
+  netSpan.least = Math.max(FARTHEST, y <= GATE_EDGE ? FARTHEST : (HALF_WIDTH * y - GATE_EDGE * far) / (y - GATE_EDGE));
+  return netSpan;
+}
+const netSpan = { least: 0, most: 0 };
+/** Metres from the net at which a ball that has to get into it from behind comes in at the least: the post is there. */
+const CLEAR_POST = 0.16;
+/** Just over the middle: a ball that goes further than this flies along the net instead of into it. */
+const FARTHEST = -0.5;
+/** Whether this ball can be hit into the net from behind: only when it has come past it. */
+export function netOpen(c: Contact): boolean {
+  if (!c.past || !c.netCounts || Math.abs(c.y) < PAST_FROM) return false;
+  const { least, most } = netFrom(c);
+  return most - least > 0.2;
+}
+const PAST_FROM = 0.25;
+/** The place at the foot of the net, on the side of the opponents, that is nearest to `x` and can be hit from here. */
+export function netAim(c: Place, x: number): [number, number] {
+  const side = Math.sign(c.x);
+  const { least, most } = netFrom(c);
+  return [side * Math.max(least, Math.min(most, x * side)), theirs(c) * FOOT];
+}
+/** Metres from the net to its foot, where the aim of a ball into it is shown, and how high in the net it should come. */
+const FOOT = 0.06;
+export const IN_THE_NET = 0.42;
+/** Whether this one goes into the net from behind. */
+export const intoNet = (c: Pick<Contact, 'kind'>, shot: Shot): boolean => c.kind === Kind.Outside && shot === 'drop';
 
 /** The same ideas for a ball that has to go through the gate: which places can be hit that way depends on where the ball is. A lob goes over the fence, so for that nothing changes. */
 function throughGate(ideas: readonly Idea[], c: Contact): readonly Idea[] {
-  if (ideas[0]!.spec.name === 'lob') return ideas;
-  const targets = gateTargets(c);
+  const { name } = ideas[0]!.spec;
+  if (name === 'lob') return ideas;
+  const targets = name === 'drop' ? netTargets(c) : gateTargets(c);
   return ideas.map((i) => ({ ...i, targets }));
 }
 function gateTargets(c: Contact): ShotSpec['targets'] {
-  const own = Math.sign(c.y);
+  const dir = theirs(c);
   const side = Math.sign(c.x);
   const out: [number, number][] = [];
   for (const line of LINES) {
+    // It has to go on from the ball towards them.
+    if (line + short(c) < 0.1) continue;
     // Straight on from the ball through this place in the gate.
-    const slope = (side * HALF_WIDTH - c.x) / (-own * line - c.y);
+    const slope = (side * HALF_WIDTH - c.x) / (dir * line - c.y);
     for (const depth of DEPTHS) {
-      const x = c.x + slope * (-own * depth - c.y);
+      const x = c.x + slope * (dir * depth - c.y);
       // Seen from behind whoever hits it.
-      if (Math.abs(x) < HALF_WIDTH - 0.5) out.push([-own * x, depth]);
+      if (Math.abs(x) < HALF_WIDTH - 0.5) out.push([dir * x, depth]);
     }
   }
   // From right beside the net every line is a wide one: then across is all there is.
-  if (!out.length) out.push([-own * side * 2, 4]);
+  if (!out.length) out.push([dir * side * 2, 4]);
   return out;
+}
+/** Close to the post, in the middle and at the far end of what can be hit. */
+function netTargets(c: Contact): ShotSpec['targets'] {
+  const { least, most } = netFrom(c);
+  const dir = theirs(c);
+  const side = Math.sign(c.x);
+  return [0.9, 0.5, 0.15].map((k) => [dir * side * (least + (most - least) * k), FOOT] as const);
 }
 
 /**

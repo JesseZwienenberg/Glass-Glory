@@ -12,7 +12,7 @@ import { bodiesAfter, perfectFlight, previewShot, surpriseOf } from '../sim/prev
 import { advance, readDelay, type Choice, type Rally } from '../sim/rally.ts';
 import { Rng } from '../sim/rng.ts';
 import { aimed } from '../sim/rollout.ts';
-import { SPINS, allIdeasFor, flightTime, gauge, ideasFor, legalShots, solveLaunch, strokeOf } from '../sim/shots.ts';
+import { SPINS, allIdeasFor, flightTime, gauge, ideasFor, intoNet, legalShots, solveLaunch, strokeOf } from '../sim/shots.ts';
 import { ATTRIBUTES, type Attribute } from '../sim/types.ts';
 import { mateSpot, plainChoice, plainTarget, usualSpin, withSpot } from './options.ts';
 
@@ -87,6 +87,8 @@ export function theirReach(r: Rally, ch: Choice, out: readonly [Field, Field]): 
   const first = team === 0 ? 2 : 0;
   const aim = { ...ch };
   const beyond = ch.contact === Kind.Outside;
+  // A ball into the net goes nowhere on the floor, so there is nothing to show.
+  if (intoNet(r.contacts[ch.contact]!, ch.shot)) return [out[0].fill(1), out[1].fill(1)];
   // They are quicker to a side where I always aim, so where they stand and start depends on the target.
   const ready = Array.from({ length: ASK_X }, (_, i) => bodiesAfter(r, { ...ch, tx: askX(i) }));
   for (let j = 0; j < ASK_Y; j++)
@@ -284,6 +286,11 @@ export function openOptions(r: Rally): Choice[] {
     for (const spec of legalShots(c, r.isReturn))
       for (const idea of allIdeasFor(spec, c)) {
         const ch = aimed(idea, c.kind, 0, 7 * sign);
+        if (intoNet(c, spec.name)) {
+          [ch.tx, ch.ty] = plainTarget(r, c.kind, spec.name);
+          out.push(ch);
+          continue;
+        }
         const [a, b] = theirReach(r, ch, fields);
         let least = Infinity;
         for (let k = 0; k < a.length; k++) {

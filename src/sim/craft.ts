@@ -33,9 +33,11 @@ export const Rules = {
   Chase: 11,
   /** Whoever has been passed and can still get a racket on the ball plays it off their own back glass, up and back over the net. */
   Rescue: 12,
+  /** A por tres comes further along the court, often past the net, and from there it can be hit into the net from the side of the opponents. */
+  IntoNet: 13,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
-export const NOW: Rules = Rules.Rescue;
+export const NOW: Rules = Rules.IntoNet;
 
 /** The average attribute of a level 8 and of the very best, a level 0. */
 const NOVICE = 41;

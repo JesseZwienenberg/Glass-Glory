@@ -5,7 +5,7 @@ import { timeToReach, type Body } from './movement.ts';
 import { BALL_RADIUS, End, Ev, Flight, free, freeFlight, losesPoint, simulate, type Launch, type Physics, type ServeBox } from './physics.ts';
 import { advance, followDelay, readDelay, readiness, recoverDelay, strainOf, type Choice, type Rally } from './rally.ts';
 import { Rng } from './rng.ts';
-import { flightTime, newStroke, paceOf, perturb, solveLaunch, spreadFactor, spreadOf, strokeOf, type Spread } from './shots.ts';
+import { flightTime, intoNet, newStroke, paceOf, perturb, solveLaunch, spreadFactor, spreadOf, strokeOf, type Spread } from './shots.ts';
 
 /**
  * What the player may see while choosing. Everything here comes from the functions that also
@@ -32,6 +32,26 @@ export interface ShotPreview {
   /** The share of the pace of this swing that is lost because the ball has to get up over the net first. */
   slowed: number;
 }
+
+/** The mean and the standard deviation of what comes by. */
+class Moments {
+  private n = 0;
+  private sum = 0;
+  private squares = 0;
+  add(v: number): void {
+    this.n++;
+    this.sum += v;
+    this.squares += v * v;
+  }
+  get mean(): number {
+    return this.sum / this.n;
+  }
+  get spread(): number {
+    return Math.sqrt(Math.max(0, this.squares / this.n - this.mean ** 2));
+  }
+}
+/** Metres that the ring is wide at the least along the net, or nobody would see it. */
+const FLAT = 0.09;
 
 const BITS = 9;
 const DRAWS = 2 ** BITS;
@@ -126,6 +146,8 @@ export function previewShot(r: Rally, ch: Choice, out: Flight = new Flight()): S
   let squares = 0;
   let drops = 0;
   let counted = 0;
+  const behind = intoNet(r.contacts[ch.contact]!, ch.shot);
+  const [atX, atY] = [new Moments(), new Moments()];
   for (let i = 0; i < DRAWS; i++) {
     Object.assign(varied, nominal);
     perturb(varied, spread, draws[4 * i]!, draws[4 * i + 1]!, draws[4 * i + 2]!, draws[4 * i + 3]!);
@@ -136,6 +158,10 @@ export function previewShot(r: Rally, ch: Choice, out: Flight = new Flight()): S
     if (!losesPoint(trial.end)) {
       good++;
       drops += trial.hold;
+      if (behind) {
+        atX.add(trial.evX[0]!);
+        atY.add(trial.evY[0]!);
+      }
     } else if (trial.end === End.Net) {
       net++;
       const x = trial.evX[trial.events - 1]!;
@@ -167,6 +193,11 @@ export function previewShot(r: Rally, ch: Choice, out: Flight = new Flight()): S
     xx += dx * dx;
     xy += dx * dy;
     yy += dy * dy;
+  }
+  if (behind && good) {
+    // Into the net: where it gets there, or how close to it on the floor.
+    [middle.x, middle.y] = [atX.mean, atY.mean];
+    [xx, xy, yy] = [atX.spread ** 2, 0, Math.max(FLAT, atY.spread) ** 2];
   }
   const mid = (xx + yy) / 2;
   const off = Math.sqrt(((xx - yy) / 2) ** 2 + xy * xy);

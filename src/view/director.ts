@@ -4,7 +4,7 @@
  */
 import * as THREE from 'three';
 import { HOME_COURT, courtFor, type CourtId } from '../data/courts.ts';
-import { HALF_WIDTH, teamOf } from '../sim/court.ts';
+import { GATE, HALF_WIDTH, teamOf } from '../sim/court.ts';
 import { isOutside } from '../sim/movement.ts';
 import type { Steering } from '../match/helm.ts';
 import { ballAt, ballOn, strokeAt, type Film, type Mark, type Stroke } from '../match/film.ts';
@@ -142,6 +142,8 @@ const DIP = { ends: 0.3, skips: 0.15, back: 0.4 } as const;
 const APPROACH = 3;
 /** `beside` from which somebody runs past the benches, where a court next door may stand. */
 const PAST = 2.5;
+/** Metres inside the gate in which somebody who comes back in still counts as outside. */
+const IN_THE_GATE = 0.6;
 /** Pixels to swipe from the middle to the furthest angle: slowly, because it takes only a few degrees to see depth. */
 const SWIPE = 300;
 /** How much bigger the ring for my target is while there is no shot that goes with it. */
@@ -1028,7 +1030,7 @@ export class Director {
       return;
     }
     const beside = this.beside(f);
-    this.aside += ((beside !== 0 && !this.low ? 1 : 0) - this.aside) * (this.cut ? 1 : 1 - Math.exp(-9 * dt));
+    this.aside += ((beside !== 0 && this.shown !== 'eyes' && this.shown !== 'head' ? 1 : 0) - this.aside) * (this.cut ? 1 : 1 - Math.exp(-9 * dt));
     for (const i of [0, 1] as const) this.runs[i] += ((beside * (i ? 1 : -1) > PAST ? 1 : 0) - this.runs[i]) * (this.cut ? 1 : 1 - Math.exp(-9 * dt));
     const rig = this.rig.at(this.turns[this.shown], beside);
     const above = this.view === 'above';
@@ -1066,7 +1068,9 @@ export class Director {
     const s = f.strokes[strokeAt(f, this.t)];
     const out = s?.path.out;
     const age = s ? this.t - s.at : 0;
-    const all = this.troupe.steps().map((p) => p.x);
+    // Whoever hits it in the gate has one foot in and one out: until they are clear of it nothing goes back.
+    const inGate = this.aside > 0.2 ? IN_THE_GATE : 0;
+    const all = this.troupe.steps().map((p) => (Math.abs(p.x) > HALF_WIDTH - inGate && Math.abs(p.x) < HALF_WIDTH && Math.abs(p.z) < GATE + inGate ? Math.sign(p.x) * (HALF_WIDTH + 0.01) : p.x));
     if (out && age > out.t - AHEAD) all.push(ballOn(s!.path, Math.max(out.t, Math.min(age, s!.path.dead)))[1]);
     if (this.frozen && this.overlayLayers?.contact) all.push(this.overlayLayers.contact.x);
     // The whole circle where I have to be, as soon as it is there.

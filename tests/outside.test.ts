@@ -17,7 +17,7 @@ import { decide, estimateIn } from '../src/sim/policy.ts';
 import { previewShot } from '../src/sim/preview.ts';
 import { Rally, newChoice, type Choice } from '../src/sim/rally.ts';
 import { Rng } from '../src/sim/rng.ts';
-import { flightTime, gateAim, legalShots, newStroke, spreadFactor, spreadOf, strokeOf } from '../src/sim/shots.ts';
+import { flightTime, gateAim, intoNet, legalShots, newStroke, spreadFactor, spreadOf, strokeOf } from '../src/sim/shots.ts';
 import type { SimPlayer } from '../src/sim/types.ts';
 import { closes, type Step } from '../src/view/between.ts';
 import { backIn, clear, gateway, wayBack } from '../src/view/gate.ts';
@@ -96,20 +96,20 @@ describe('a ball from outside the court', () => {
     expect(fly(throwIt([8, 3, 0.8], [0, 5, 0.5], 0.6)).end).toBe(End.OwnMesh);
   });
 
-  test('is a lob or a straight one through the gate, and past the net only a lob', () => {
+  test('is a lob or a straight one through the gate, and from far past the net no longer that', () => {
     expect(moments.length).toBeGreaterThanOrEqual(14);
     for (const r of moments) {
       const c = r.contacts[Kind.Outside]!;
       expect(isOutside(c.x)).toBe(true);
       expect(c.past).toBe(c.y * facing(teamOf(r.hitter)) > 0);
-      expect(legalShots(c, false).map((s) => s.name)).toEqual(c.past ? ['lob'] : ['ground', 'lob']);
+      if (!c.past) expect(legalShots(c, false).map((s) => s.name)).toEqual(['ground', 'lob']);
       expect(waysOf(r).some((w) => w.kind === Kind.Outside)).toBe(true);
       // The same ball on the other side of the net, where the gate is behind them.
       const beyond = new Contact();
       beyond.copy(c);
-      beyond.y = -c.y;
+      beyond.y = 2 * -Math.sign(c.y);
       beyond.past = true;
-      expect(legalShots(beyond, false).map((s) => s.name)).toEqual(['lob']);
+      expect(legalShots(beyond, false).map((s) => s.name)).not.toContain('ground');
     }
   });
 
@@ -131,6 +131,8 @@ describe('a ball from outside the court', () => {
     for (const r of moments) {
       const c = r.contacts[Kind.Outside]!;
       for (const { name } of legalShots(c, false)) {
+        // That one has a chance of its own, see tests/their-net.test.ts.
+        if (intoNet(c, name)) continue;
         const [tx, ty] = clampTarget(r, name, 1, 6 * facing(teamOf(r.hitter)), Kind.Outside);
         const ch: Choice = { contact: Kind.Outside, shot: name, risk: 'normal', power: 0, spin: 0, tx, ty, px: NaN, py: NaN };
         const real = previewShot(r, ch).chanceIn;
@@ -352,10 +354,12 @@ describe('the bodies on screen', () => {
   test('never jump and never go through the fence, from the smash to the walk after the point', () => {
     const troupe = new Troupe();
     troupe.cast(['a', 'b', 'c', 'd'].map((id, i) => dress(id, bodyOf(id), i < 2)), [false, true, false, true], () => ({ group: new THREE.Group(), leave: () => {} }));
+    // Eight in which somebody hits it out there, and four in which nobody gets to it.
     const films: Film[] = [];
-    for (let seed = 1; films.length < 18; seed++) {
+    const left = { hit: 8, gone: 4 };
+    for (let seed = 1; left.hit + left.gone > 0; seed++) {
       const m = new Match(setupFor(seed, 0));
-      while (!m.over && films.length < 18) {
+      while (!m.over && left.hit + left.gone > 0) {
         const r = m.rally;
         r.history = [];
         m.startPoint();
@@ -363,7 +367,10 @@ describe('the bodies on screen', () => {
         while (r.winner === -1) shoot(film, r, decide(r, newChoice()));
         m.finishPoint();
         film.next = comingUp(m, film, m.score);
-        if (film.strokes.some((x) => x.contact.kind === Kind.Outside) || (film.strokes.at(-1)!.path.out && film.over!.reason === 'leftCourt')) films.push(film);
+        const hit = film.strokes.some((x) => x.contact.kind === Kind.Outside);
+        if (!hit && !(film.strokes.at(-1)!.path.out && film.over!.reason === 'leftCourt')) continue;
+        if (left[hit ? 'hit' : 'gone']-- > 0) films.push(film);
+        else left[hit ? 'hit' : 'gone'] = 0;
       }
     }
     const ball = { x: 0, y: 1, z: 0 };

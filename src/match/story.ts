@@ -2,6 +2,7 @@
 import { Kind } from '../sim/contact.ts';
 import { partnerOf, teamOf, type Team } from '../sim/court.ts';
 import type { PointPlan } from '../sim/match.ts';
+import { intoNet } from '../sim/shots.ts';
 import { addPoint, cloneScore, gamesTotal, isGoldenPoint, pointsText, setsWon, type Score } from '../sim/score.ts';
 import type { Shot } from '../sim/types.ts';
 import { SHOT_TEXT, shotNoun } from '../data/shots.ts';
@@ -196,7 +197,11 @@ export function endingOf(film: Film, n: Names): Ending {
   const shot = shotNoun(s.shot, s.contact.kind) + (trick ? ` ${TRICK_TEXT[trick].how}` : '');
   const you = p === n.me;
   switch (finish) {
+    case 'theirNet':
+      return teamOf(p) === teamOf(n.me) ? { shout: 'Into their net!', line: `${whose(n, p)} ball hits their side of the net and drops dead` }
+        : { shout: 'Into your net!', line: `${whose(n, p)} ball hits your side of the net and drops dead` };
     case 'net':
+      if (intoNet(s.contact, s.shot)) return { shout: 'Over the net', line: `${whose(n, p)} ball flies over it, back to where it came from` };
       return { shout: 'Into the net', line: `${whose(n, p)} ${shot} stays on this side` };
     case 'long':
       return { shout: 'Long', line: `${whose(n, p)} ${shot} hits the glass first` };

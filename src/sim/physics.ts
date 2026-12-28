@@ -76,6 +76,8 @@ export interface Physics {
   doubts: number;
   /** Until then they go along with the ball to the glass, and the seconds count from when it gets there. False for points from before that: then they count from the hit. */
   lured: boolean;
+  /** A ball that leaves the glass sideways comes further along the court, and a ball that gets to the net from behind drops down it. */
+  netCounts: boolean;
   /** From where on a ball goes into the wire too hard for it to hold, see `HOLD`. */
   springs: { from: number; to: number };
   /** Whoever has been passed can still play the ball off their own back glass, see `BEHIND`. */
@@ -103,6 +105,7 @@ export function physicsOf(c: Conditions): Physics {
     close: true,
     doubts: DOUBTS.now,
     lured: true,
+    netCounts: true,
     springs: HOLD.springs,
     rescues: true,
     windX: c.indoor ? 0 : c.windX,
@@ -126,10 +129,10 @@ export function holdOf(ph: Physics, spin: number, into: number, along: number): 
  */
 export const HOLD = { most: 0.55, before: 0.85, springs: { from: 7, to: 10 }, sprang: { from: 11, to: 15 } };
 /**
- * Seconds of `Physics.doubts`: how long after the ball has met the glass somebody sees that it goes over the fence. From `Rules.Spring` until
- * `Rules.Chase` it was `then`, and `before` that, both from the hit. Whoever is steered makes up their own mind.
+ * Seconds of `Physics.doubts`: how long after the ball has met the glass somebody sees that it goes over the fence, and `chase` in points from
+ * before `Rules.IntoNet`. From `Rules.Spring` until `Rules.Chase` it was `then`, and `before` that, both from the hit. Whoever is steered makes up their own mind.
  */
-export const DOUBTS = { now: 0.5, then: 1, before: 0.5 };
+export const DOUBTS = { now: 0.6, chase: 0.5, then: 1, before: 0.5 };
 /** How much a ball climbs the glass, from 0 to 1, for the topspin it left the racket with. */
 export const climberOf = (top: number): number => ramp(top, CLIMB.from, CLIMB.to);
 const ramp = (v: number, from: number, to: number): number => (v <= from ? 0 : v >= to ? 1 : (v - from) / (to - from));
@@ -228,6 +231,8 @@ export class Flight {
   /** `Physics.doubts` and `Physics.lured` of the point it was hit in. */
   doubts = DOUBTS.now;
   lured = true;
+  /** Whether the net can be hit from behind, see `Physics.netCounts`. */
+  netCounts = true;
   /** When it got to its first wall after the bounce, and where across the court. */
   wallT = Infinity;
   wallX = 0;
@@ -302,9 +307,10 @@ const turfBounceAt = (ph: Physics, vn: number): number => ph.turfBounce * (1 - 0
  * not to die, and `bend` makes the last bit of it count most for climbing. So a kick leaves over the side, a flat smash is hard to dig out of
  * the corner, and only a ball with topspin comes back over the net. Along the glass a climber keeps less than `along`, and one that got there
  * faster than `slides` climbs up to `shared` slower for it, in full from `across`. `curl` is the share of its other spin that is
- * left. That is what keeps a por tres close to the court.
+ * left. That is what keeps a por tres close to the court. `on` is the speed along the court that it gets on top of that: with it a por tres often
+ * flies past the net.
  */
-export const CLIMB = { hard: 10.6, spun: 5.3, rest: 0.17, dies: 0.9, from: 90, to: 200, slip: 5, lift: 1, most: 5.5, least: 2, pow: 4.2, bend: 1.2, along: 1.4, shared: 1.4, slides: 1, across: 3, curl: 0.3 };
+export const CLIMB = { hard: 10.6, spun: 5.3, rest: 0.17, dies: 0.9, from: 90, to: 200, slip: 5, lift: 1, most: 5.5, least: 2, pow: 4.2, bend: 1.2, along: 1.4, shared: 1.4, slides: 1, across: 3, curl: 0.3, on: 1 };
 /** What counted before `Rules.Outside`, when a hard flat ball came off as fast as a good one. */
 const CLIMB_BEFORE = { ...CLIMB, hard: 9.7, spun: 7.1, rest: 0.08, dies: -0.08, least: 0, pow: 1, bend: 1 };
 const climbOf = (ph: Physics): typeof CLIMB => (ph.outside ? CLIMB : CLIMB_BEFORE);
@@ -322,10 +328,12 @@ export interface ServeBox {
   side: 1 | -1;
 }
 
+/** What the net leaves of the speed of a ball straight back, and half of what it leaves along it. */
+const CLOTH = 0.14;
 const WALL_X = HALF_WIDTH - BALL_RADIUS;
 const WALL_Y = HALF_LENGTH - BALL_RADIUS;
 /** Half the width of the post of the net, with the ball. */
-const POST = 0.04 + BALL_RADIUS;
+export const POST = 0.04 + BALL_RADIUS;
 
 const Hit = { None: 0, Floor: 1, Side: 2, Back: 3, NetPlane: 4, Far: 5 } as const;
 
@@ -422,6 +430,12 @@ function touch(out: Flight, ph: Physics, hit: number, dir: number, t: number, rn
     const over = z - BALL_RADIUS - netHeight(x);
     if (over < -0.035) {
       mark(out, Ev.NetCord, t, x, 0, z);
+      if (ph.netCounts && stage === 0 && B[1]! * dir < 0) {
+        // From behind, on the side of the opponents: the net takes the pace off it and it drops down there. That is a good ball.
+        for (let i = 0; i < 6; i++) B[i] = B[i]! * (i === 1 ? -CLOTH : 2 * CLOTH);
+        P[1] = dir * 1e-6;
+        return -1;
+      }
       return stage > 0 ? End.SecondBounce : End.Net;
     }
     if (over < 0.012 && stage === 0) {
@@ -496,6 +510,7 @@ function touch(out: Flight, ph: Physics, hit: number, dir: number, t: number, rn
     const along = side ? 0 : glassShare(ph, B[0]!, climber);
     bounce(nx, ny, 0, stage === 0 ? plainGlass(ph, Math.abs(speedIn)) : glassBounceAt(ph, speedIn, climber), ph.glassGrip, climber, ph, along);
     if (!side && ph.close) {
+      if (ph.netCounts) B[1] = B[1]! + ny * CLIMB.on * along;
       B[0] = glassAlong(ph, B[0]!, climber);
       // The spin that made it curve that way stays there as well.
       const left = 1 + (CLIMB.curl - 1) * climber;
@@ -553,6 +568,7 @@ export function simulate(out: Flight, ph: Physics, team: number, l: Launch, rng:
   out.doubted = ph.close;
   out.doubts = ph.doubts;
   out.lured = ph.lured;
+  out.netCounts = ph.netCounts;
   out.wallT = Infinity;
   out.rescues = ph.rescues;
   B[3] = wx;
