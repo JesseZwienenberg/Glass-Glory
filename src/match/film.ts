@@ -6,8 +6,8 @@
 import { Contact, Kind, standAt } from '../sim/contact.ts';
 import { greenOf } from '../sim/craft.ts';
 import { coverSpot } from '../sim/formation.ts';
-import { BACK_FENCE, HALF_LENGTH, HALF_WIDTH, facing, netHeight, sideFenceHeight, teamOf, type Team } from '../sim/court.ts';
-import { bodyAt, timeToReach, type Body, type Legs, type Spot } from '../sim/movement.ts';
+import { BACK_FENCE, HALF_LENGTH, HALF_WIDTH, OUTER_WIDTH, facing, netHeight, sideFenceHeight, teamOf, type Team } from '../sim/court.ts';
+import { bodyAt, isOutside, outerX, outerY, throughGate, timeToReach, type Body, type Legs, type Spot } from '../sim/movement.ts';
 import { BALL_RADIUS, End, Ev, Flight, STEP, losesPoint, simulate, type EndKind, type Physics } from '../sim/physics.ts';
 import type { Match } from '../sim/match.ts';
 import type { Choice, Rally, Reason, StrokeRecord } from '../sim/rally.ts';
@@ -36,6 +36,8 @@ export interface Path {
   marks: Mark[];
   /** When the ball was dead by the rules. The path runs on for a moment, because a real ball does. */
   dead: number;
+  /** When and where it left the court over the side or through a gate, still in play. */
+  out: { t: number; x: number; y: number } | null;
 }
 
 export interface Stroke {
@@ -265,6 +267,8 @@ export function wander(film: Film, seat: number, now: number, x: number, y: numb
 const OFF_WALL = 1.5;
 /** Seconds that somebody has to be earlier to take a ball on the side of their partner. */
 const THEIRS = 0.5;
+/** Seconds too late for a ball outside the court with which somebody still runs for it. */
+const JUST = 1;
 /** Seconds after the ball is dead before that sinks in, and to run out. */
 const SINKS_IN = 0.08;
 const REST = 0.6;
@@ -286,15 +290,26 @@ function chase(film: Film, r: Rally, s: Stroke, seats: readonly number[]): void 
   const back = -facing(teamOf(seats[0]!));
   // A ball that is on its way out may still drop in, and then it comes off the glass.
   const off = s.end === End.Out ? OFF_WALL : 0;
-  const x = Math.sign(dx) * Math.min(4.4, Math.abs(dx), HALF_WIDTH - off);
-  const y = back * Math.max(0.9, Math.min(9.3, Math.abs(dy), HALF_LENGTH - off));
-  const runs = seats.map((seat) => {
-    const b = s.turns.findLast((q) => q.seat === seat)?.body ?? s.after[seat]!;
-    const { homeX } = r.ctx.seats[seat]!;
-    const across = homeX * x < 0;
-    return { seat, b, homeX, across, time: timeToReach(b, film.legs[seat]!, x, y) + (across ? THEIRS : 0) };
-  });
-  const first = runs.reduce((p, q) => (q.time < p.time ? q : p));
+  let x = Math.sign(dx) * Math.min(4.4, Math.abs(dx), HALF_WIDTH - off);
+  let y = back * Math.max(0.9, Math.min(9.3, Math.abs(dy), HALF_LENGTH - off));
+  const quickest = () => {
+    const runs = seats.map((seat) => {
+      const b = s.turns.findLast((q) => q.seat === seat)?.body ?? s.after[seat]!;
+      const { homeX } = r.ctx.seats[seat]!;
+      const across = homeX * x < 0;
+      return { seat, b, homeX, across, time: timeToReach(b, film.legs[seat]!, x, y) + (across ? THEIRS : 0) };
+    });
+    return { runs, first: runs.reduce((p, q) => (q.time < p.time ? q : p)) };
+  };
+  let { runs, first } = quickest();
+  if (s.path.out && dy * back > 0 && Math.abs(dx) < OUTER_WIDTH) {
+    // It went out over the side. Somebody who only just doesn't make it runs out after it; otherwise they watch it go.
+    const near = [x, y] as const;
+    [x, y] = [outerX(dx), outerY(dy, back)];
+    const out = quickest();
+    if (out.first.time < dead + JUST) ({ runs, first } = out);
+    else [x, y] = near;
+  }
   film.over!.chaser = first.seat;
   for (const { seat, b } of runs) {
     if (seat === first.seat) [b.tx, b.ty] = [x, y];
@@ -312,7 +327,10 @@ const cover = { x: 0, y: 0 };
 function runOut(film: Film, s: Stroke, seat: number, b: Body): void {
   const at = Math.max(b.since, s.path.dead + SINKS_IN);
   const on = bodyAt(b, film.legs[seat]!, at, { x: 0, y: 0, vx: 0, vy: 0 });
-  s.turns.push({ seat, rest: true, body: { ...on, delay: 0, tx: on.x + (on.vx * REST) / 2.5, ty: on.y + (on.vy * REST) / 2.5, since: at } });
+  let tx = on.x + (on.vx * REST) / 2.5;
+  // Nobody runs out through a fence.
+  if (on.out) tx = outerX(tx);
+  s.turns.push({ seat, rest: true, body: { ...on, delay: 0, tx, ty: on.y + (on.vy * REST) / 2.5, since: at } });
 }
 
 const surface = (kind: number): Surface => (kind === Ev.Bounce ? 'turf' : kind === Ev.Glass ? 'glass' : kind === Ev.Mesh ? 'mesh' : 'net');
@@ -342,7 +360,12 @@ export function trace(f: Flight): Path {
     keys.push(f.t[i]!, f.x[i]!, f.y[i]!, Math.max(BALL_RADIUS, f.z[i]!));
   }
   roll(f, keys, marks);
-  return { keys: Float32Array.from(keys), marks, dead: f.endT };
+  let out: Path['out'] = null;
+  if (f.leftT < Infinity) {
+    const i = f.t.subarray(0, f.n).findIndex((t) => t >= f.leftT);
+    out = { t: f.leftT, x: f.x[i]!, y: f.y[i]! };
+  }
+  return { keys: Float32Array.from(keys), marks, dead: f.endT, out };
 }
 
 /** What a ball does after the bounce: how high it still comes, off their glass or their fence if it gets that far, or how it leaves them. */
@@ -375,7 +398,9 @@ function roll(f: Flight, keys: number[], marks: Mark[]): void {
   let vx = f.vx[n]!;
   let vy = f.vy[n]!;
   let vz = f.vz[n]!;
-  let outside = f.end === End.LeftCourt || (f.end === End.Out && z > sideFenceHeight(Math.abs(y)));
+  let outside = f.end === End.LeftCourt || isOutside(x) || (f.end === End.Out && z > sideFenceHeight(Math.abs(y)));
+  // Against the fence from the outside.
+  if (f.end === End.OwnMesh && outside) vx *= -0.3;
   if (f.end === End.Net) {
     vx *= 0.25;
     vy *= -0.12;
@@ -509,12 +534,31 @@ function approach(b: Body, legs: Legs, c: Contact, stand: Body | null, thaw: Tha
   // With time to spare they stroll a little, but are always early.
   const run = Math.min(left, need * 1.05 + 0.25 * Math.max(0, left - need));
   // A late player is still moving at contact; an early one has stopped.
-  return curve(start, goal, run >= left - 0.05 ? 1 : 0, t - from, run, out);
+  return round(start, goal, run >= left - 0.05 ? 1 : 0, t - from, run, out);
 }
 
+/** The same as `curve`, but around the fence when one of the two places is outside the court. */
+function round(start: Spot, goal: Spot, late: number, t: number, run: number, out: Spot): Spot {
+  if ((start.out ?? false) === (goal.out ?? false)) return curve(start, goal, late, t, run, out);
+  Object.assign(gate, { x: start.x, y: start.y, out: start.out ?? false });
+  throughGate(gate, goal.x, goal.y);
+  const [ax, ay] = [gate.x - start.x, gate.y - start.y];
+  const [bx, by] = [goal.x - gate.x, goal.y - gate.y];
+  const first = Math.max(0.01, Math.hypot(ax, ay));
+  const last = Math.max(0.01, Math.hypot(bx, by));
+  // Getting going takes longer than going on, and around a corner nobody runs at full speed.
+  const half = (run * (first + 0.5)) / (first + last + 0.8);
+  const speed = ((first + last) / run) * 0.55;
+  gate.vx = speed * (ax / first + bx / last);
+  gate.vy = speed * (ay / first + by / last);
+  return t < half ? curve(start, gate, 1, t, half, out, start.out) : curve(gate, goal, late, t - half, run - half, out);
+}
+const gate: Spot = { x: 0, y: 0, vx: 0, vy: 0, out: false };
+
 /** The smooth way from one place to another in `run` seconds, starting with the speed of the first and ending with a share of that of the second. */
-function curve(start: Spot, goal: Spot, late: number, t: number, run: number, out: Spot): Spot {
+function curve(start: Spot, goal: Spot, late: number, t: number, run: number, out: Spot, outside = goal.out): Spot {
   const s = t / run;
+  out.out = outside ?? false;
   if (s >= 1) {
     out.x = goal.x;
     out.y = goal.y;
@@ -540,7 +584,8 @@ function curve(start: Spot, goal: Spot, late: number, t: number, run: number, ou
   return out;
 }
 
-const still = (b: { x: number; y: number }, out: Spot): Spot => {
+const still = (b: { x: number; y: number; out?: boolean }, out: Spot): Spot => {
+  out.out = b.out ?? false;
   out.x = b.x;
   out.y = b.y;
   out.vx = 0;
@@ -564,7 +609,7 @@ export function place(film: Film, who: number, t: number, out: Spot): Spot {
     b = q.body;
     rest = q.rest ?? false;
   }
-  if (rest) return curve(b, { x: b.tx, y: b.ty, vx: 0, vy: 0 }, 0, t - s.at - b.since, REST, out);
+  if (rest) return curve(b, { x: b.tx, y: b.ty, vx: 0, vy: 0 }, 0, t - s.at - b.since, REST, out, b.out);
   if (next) {
     if (next.shot === 'serve') return still(b, out);
     if (next.hitter === who) return approach(b, legs, next.contact, next.before[who]!, next.thaw, t - s.at, out);

@@ -77,7 +77,7 @@ interface InAir {
   heavy: number;
 }
 
-const newBody = (): Body => ({ x: 0, y: 0, vx: 0, vy: 0, delay: 0, tx: 0, ty: 0, since: 0, steered: false, pace: 1 });
+const newBody = (): Body => ({ x: 0, y: 0, vx: 0, vy: 0, delay: 0, tx: 0, ty: 0, since: 0, steered: false, pace: 1, out: false });
 
 function copyBody(a: Body, b: Body): void {
   a.x = b.x;
@@ -90,6 +90,7 @@ function copyBody(a: Body, b: Body): void {
   a.since = b.since;
   a.steered = b.steered ?? false;
   a.pace = b.pace ?? 1;
+  a.out = b.out ?? false;
 }
 
 /** How much the best way to take this ball is a middle ball: 1 on the centre line, 0 near a side. */
@@ -113,6 +114,7 @@ export function advance(b: Body, legs: Legs, time: number): void {
   b.y = spot.y;
   b.vx = spot.vx;
   b.vy = spot.vy;
+  b.out = spot.out ?? false;
   b.delay = Math.max(0, b.delay - (time - b.since));
   b.since = 0;
 }
@@ -364,6 +366,7 @@ export class Rally {
     b.tx = x;
     b.ty = y;
     b.since = 0;
+    b.out = false;
   }
 
   private setUp(): void {
@@ -584,8 +587,8 @@ export class Rally {
     this.hitter = i;
     const o = contacts.reduce((best, c) => (c.ok && (!best.ok || c.comfort > best.comfort) ? c : best));
     coverSpot(ctx, mate, o.x, o.y, cover);
-    const { x, y, vx, vy } = from;
-    const b: Body = { x, y, vx, vy, delay: 0, tx: cover.x, ty: cover.y, since: at };
+    const { x, y, vx, vy, out = false } = from;
+    const b: Body = { x, y, vx, vy, out, delay: 0, tx: cover.x, ty: cover.y, since: at };
     this.move(mate, b);
   }
 

@@ -19,9 +19,11 @@ export const Rules = {
   Ends: 4,
   /** The very best put the ball where they want it. */
   Master: 5,
+  /** A ball that goes out over the side is in play until it is down, and whoever gets there in time brings it back. */
+  Outside: 8,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
-export const NOW: Rules = Rules.Master;
+export const NOW: Rules = Rules.Outside;
 
 /** The average attribute of a level 8 and of the very best, a level 0. */
 const NOVICE = 41;

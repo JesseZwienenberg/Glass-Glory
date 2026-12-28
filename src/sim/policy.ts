@@ -1,6 +1,6 @@
 import { sideOf, zoneOf, type PointContext, type Seat } from './context.ts';
 import { Contact, KINDS, Kind, roomScore, rushOf, type ContactKind } from './contact.ts';
-import { HALF_LENGTH, HALF_WIDTH, facing, netHeight, teamOf } from './court.ts';
+import { GATE, GATE_HEIGHT, HALF_LENGTH, HALF_WIDTH, facing, netHeight, sideFenceHeight, teamOf } from './court.ts';
 import { bodyAt, type Body, type Spot } from './movement.ts';
 import { WEIGHTS } from './policyWeights.ts';
 import { CAUGHT, readiness, strainOf, type Choice, type Rally } from './rally.ts';
@@ -14,6 +14,7 @@ import {
   SHOT_SPECS,
   POWER_OF,
   SPINS,
+  entryOf,
   flightTime,
   gapOf,
   ideasFor,
@@ -66,6 +67,7 @@ export const FEATURES = [
   'liftsThem',
   'middle',
   'heavy',
+  'outside',
 ] as const;
 export const FEATURE_COUNT = FEATURES.length;
 
@@ -123,11 +125,26 @@ export function estimateIn(c: Contact, tx: number, ty: number, time: number, s: 
   const tn = share * time;
   const height = c.z + up * tn - 0.5 * g * tn * tn;
   const reach = share * dist;
-  const nLift = reach * s.lift * (1 + (up * up) / (flat * flat));
+  const lifts = s.lift * (1 + (up * up) / (flat * flat));
+  const nLift = reach * lifts;
   const nSpeed = g * tn * tn * s.speed;
   const sn = Math.sqrt(nLift * nLift + nSpeed * nSpeed) + 0.03;
+  const atNet = c.x + dx * share;
   // Whoever tends to miss low hits the net more often, and the glass less.
-  const over = cdf((height - netHeight(c.x + dx * share) - s.dip * nLift) / sn);
+  let over = cdf((height - netHeight(atNet) - s.dip * nLift) / sn);
+  if (c.kind === Kind.Outside) {
+    // Around the post there is no net, but it has to get in: through the gate or over the fence.
+    if (Math.abs(atNet) > HALF_WIDTH) over = 1;
+    const { share: part, y } = entryOf(c, tx, ty)!;
+    const t = part * time;
+    const z = c.z + up * t - 0.5 * g * t * t;
+    const eLift = part * dist * lifts;
+    const eSpeed = g * t * t * s.speed;
+    const high = Math.sqrt(eLift * eLift + eSpeed * eSpeed) + 0.03;
+    const across = (part * dist * s.aim) / Math.max(0.1, ux) + 0.03;
+    const gate = cdf((GATE - y) / across) - cdf((-GATE - y) / across);
+    over *= gate * cdf((GATE_HEIGHT - z) / high) + cdf((z - sideFenceHeight(Math.abs(y)) - s.dip * eLift) / high);
+  }
   const deep = cdf((HALF_LENGTH - Math.abs(ty) + s.dip * byLift * 0.86 * uy) / sy);
   const inside = cdf((HALF_WIDTH - tx) / sx) - cdf((-HALF_WIDTH - tx) / sx);
   arc.inChance = over * deep * inside;
@@ -146,7 +163,7 @@ function judge(ctx: PointContext, team: number, c: Contact, s: Stroke, kind: Con
   foes[0].delay = seats[first]!.legs.reaction * read + CAUGHT * (Math.abs(foes[0].vx) + Math.abs(foes[0].vy));
   foes[1].delay = seats[first + 1]!.legs.reaction * read + CAUGHT * (Math.abs(foes[1].vx) + Math.abs(foes[1].vy));
   const land = Math.abs(ty);
-  foreseeReply(seats, foes, team, c.x, c.y, c.z, arc, tx, land, s.top * s.spin, ctx.physics.holds ? Math.hypot(s.top, s.side) * s.spin : 0);
+  foreseeReply(seats, foes, team, c.x, c.y, c.z, arc, tx, land, s.top * s.spin, ctx.physics.holds ? Math.hypot(s.top, s.side) * s.spin : 0, ctx.physics.outside);
 
   const p = arc.inChance;
   const q = p * reply.reach * (1 - reply.dropped);
@@ -197,6 +214,7 @@ function judge(ctx: PointContext, team: number, c: Contact, s: Stroke, kind: Con
   F[16] = isLob(spec) ? p * ((Math.abs(foes[0].y) < 5 ? 0.5 : 0) + (Math.abs(foes[1].y) < 5 ? 0.5 : 0)) : 0;
   F[17] = p * Math.max(0, 1 - Math.abs(tx) * 0.7);
   F[18] = q * s.heavy;
+  F[19] = reply.kind === Kind.Outside ? q : 0;
 
   let v = p * (shotWeights[spec.id]! + WEIGHTS.kind[kind]! + IN_THE_AIR[kind]!);
   const w = WEIGHTS.features[spec.family]!;
@@ -209,7 +227,7 @@ function judge(ctx: PointContext, team: number, c: Contact, s: Stroke, kind: Con
  * out of the air, and it is worth about ten points in a hundred less. Without this they let two out of five bounce that
  * they could have smashed, and lobbing every ball won three matches out of four.
  */
-const IN_THE_AIR = [0.06, 0.04, -0.025, 0, -0.05];
+const IN_THE_AIR = [0.06, 0.04, -0.025, 0, -0.05, 0, 0];
 
 /** The backhand of an average player: see `gapOf`. */
 const USUAL_GAP = 0.27;
@@ -229,6 +247,7 @@ function foresee(r: Rally, team: number, t: number): void {
     f.y = spot.y;
     f.vx = spot.vx;
     f.vy = spot.vy;
+    f.out = spot.out ?? false;
   }
   readiness(r.aims, r.hitter, foes[0], foes[1], ready, r.ctx.seats[r.hitter]!.flair?.habits);
 }

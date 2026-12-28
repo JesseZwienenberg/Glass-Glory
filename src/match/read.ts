@@ -12,7 +12,7 @@ import { bodiesAfter, perfectFlight, previewShot, surpriseOf } from '../sim/prev
 import { advance, readDelay, type Choice, type Rally } from '../sim/rally.ts';
 import { Rng } from '../sim/rng.ts';
 import { aimed } from '../sim/rollout.ts';
-import { SHOT_SPECS, SPINS, allIdeasFor, flightTime, gauge, legalShots, solveLaunch, strokeOf } from '../sim/shots.ts';
+import { SPINS, allIdeasFor, flightTime, gauge, ideasFor, legalShots, solveLaunch, strokeOf } from '../sim/shots.ts';
 import { ATTRIBUTES, type Attribute } from '../sim/types.ts';
 import { mateSpot, plainChoice, plainTarget, usualSpin, withSpot } from './options.ts';
 
@@ -155,9 +155,10 @@ export function startChoice(r: Rally, contacts: readonly Contact[] = r.contacts)
   const dir = facing(teamOf(r.hitter));
   let safest: Choice | null = null;
   let most = 0;
-  for (const { name: shot } of legalShots(c, r.isReturn)) {
+  for (const spec of legalShots(c, r.isReturn)) {
+    const { name: shot } = spec;
     const first = plainTarget(r, c.kind, shot);
-    const others = SHOT_SPECS[shot].targets.map(([x, y]): [number, number] => [x * dir, y * dir]).filter(([x, y]) => x !== first[0] || y !== first[1]);
+    const others = ideasFor(spec, c)[0]!.targets.map(([x, y]): [number, number] => [x * dir, y * dir]).filter(([x, y]) => x !== first[0] || y !== first[1]);
     for (const [tx, ty] of [first, ...others]) {
       const ch = withSpot(r, { ...plain, shot, spin: usualSpin(shot, c), tx, ty });
       const { flight, chanceIn } = previewShot(r, ch);

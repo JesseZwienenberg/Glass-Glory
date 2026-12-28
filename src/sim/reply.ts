@@ -1,6 +1,6 @@
 import { Kind, MAX_HEIGHT, OVERHEAD_FROM, halfVolleyOf, heightScore, roomScore, spare, type ContactKind } from './contact.ts';
 import type { Seat } from './context.ts';
-import { facing, sideFenceHeight, sideGlassHeight } from './court.ts';
+import { HALF_WIDTH, OUTER_LENGTH, OUTER_WIDTH, facing, sideFenceHeight, sideGlassHeight } from './court.ts';
 import { timeToReach, type Body } from './movement.ts';
 import { BALL_RADIUS, HELD_UP, holdOf } from './physics.ts';
 
@@ -55,6 +55,12 @@ const bz = new Float64Array(3);
 const bt = new Float64Array(3);
 const bs = new Float64Array(3);
 const bk = new Uint8Array(3);
+/** Seconds after the bounce that the ball goes out over the side fence, if it does. */
+let leaves = Infinity;
+/** Heights at which somebody outside the court takes it, on its way down. */
+const OUT_THERE = [1.7, 0.6] as const;
+/** The air slows a ball that is so long on its way, and on paper it doesn't. */
+const LAGS = 0.93;
 
 /** Chance to get there with this much time to spare: the landing point is never exact, so neither is the race to the ball. */
 function soft(slack: number): number {
@@ -79,7 +85,8 @@ function offer(kind: ContactKind, who: number, slack: number, x: number, depth: 
 
 /**
  * Fills `reply` for a shot by `team` from (cx, cy, cz) along `arc` to a landing point at (tx, depth).
- * `top` is topspin in rad/s and `spin` all of it, `foes` are the opponents at the moment of the hit.
+ * `top` is topspin in rad/s and `spin` all of it, `foes` are the opponents at the moment of the hit. `outside` says whether they
+ * may run after a ball that leaves over the side.
  */
 export function foreseeReply(
   seats: readonly Seat[],
@@ -93,6 +100,7 @@ export function foreseeReply(
   depth: number,
   top: number,
   spin: number,
+  outside = false,
 ): void {
   const dir = facing(team);
   const first = team === 0 ? 2 : 0;
@@ -154,6 +162,7 @@ export function foreseeReply(
   // Does it get to the wire of a side fence, and might that hold it? Then it falls straight down from there.
   reply.dropped = 0;
   const toSide = ux === 0 ? Infinity : ((ux > 0 ? 4.95 : -4.95) - tx) / ux;
+  leaves = Infinity;
   if (spin > 0 && toSide > 0 && toSide < hop && toSide < toGlass) {
     const wireD = depth + ud * toSide;
     const wireZ = uz * toSide - 0.5 * G * toSide * toSide + BALL_RADIUS;
@@ -169,6 +178,11 @@ export function foreseeReply(
       }
       reply.dropped = holdOf(spin, Math.abs(ux), ud) * (1 - soft(close));
     }
+  }
+
+  if (outside && toSide > 0 && toSide < hop && toSide < toGlass && uz * toSide - 0.5 * G * toSide * toSide + BALL_RADIUS > sideFenceHeight(depth + ud * toSide)) {
+    leaves = toSide;
+    for (let j = 0; j < 3; j++) if (hop * MOMENTS[j]! > toSide) bz[j] = 9;
   }
 
   // Where a high ball comes down to racket height.
@@ -192,6 +206,8 @@ export function foreseeReply(
       const z = cz + vz * t - 0.5 * g * t * t;
       if (z >= MAX_HEIGHT || z <= 0.12) continue;
       const x = cx + vx * t;
+      // A ball that comes around the post is not in the court yet.
+      if (x > HALF_WIDTH || x < -HALF_WIDTH) continue;
       const slack = t - timeToReach(b, legs, x, d * dir, legs.stretch);
       if (slack > most) most = slack;
       if (slack <= 0) continue;
@@ -213,6 +229,18 @@ export function foreseeReply(
       const slack = bt[j]! - timeToReach(b, legs, x, d * dir, legs.stretch);
       if (slack > most) most = slack;
       if (slack > 0) offer(bk[j]! as ContactKind, i, slack, x, d, z, bs[j]!, roomScore(x, d), bt[j]! - time);
+    }
+    if (leaves === Infinity) continue;
+    for (const z of OUT_THERE) {
+      const s = (uz + Math.sqrt(Math.max(0, uz * uz - 2 * G * (z - BALL_RADIUS)))) / G;
+      if (s < leaves) continue;
+      const x = tx + ux * s * LAGS;
+      const d = depth + ud * s * LAGS;
+      if (x < HALF_WIDTH + 0.1 && x > -HALF_WIDTH - 0.1 || x > OUTER_WIDTH || x < -OUTER_WIDTH || d > OUTER_LENGTH) continue;
+      const slack = time + s - timeToReach(b, legs, x, d * dir, legs.stretch);
+      if (slack > most) most = slack;
+      const fall = uz - G * s;
+      if (slack > 0) offer(Kind.Outside, i, slack, x, d, z, Math.sqrt(flat * flat * keep * keep + fall * fall), 1, s);
     }
   }
   reply.reach = soft(most);

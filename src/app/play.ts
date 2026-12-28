@@ -437,8 +437,9 @@ export class Play {
     const s = this.session;
     if (s.free && t >= s.since) {
       const here = place(s.film!, s.me, t, spot);
-      const to = this.twoSticks ? this.helm.stroll(t, s.since, here, () => s.way(t, WALK))
-        : this.helm.next(t, s.since, here, this.helm.wish?.kind === 'off' ? s.place(t) : null);
+      const exit = s.exit(t);
+      const to = this.twoSticks ? this.helm.stroll(t, s.since, here, () => s.way(t, WALK), exit)
+        : this.helm.next(t, s.since, here, this.helm.wish?.kind === 'off' ? s.place(t) : null, exit);
       if (to) {
         s.steer(t, ...to);
         this.look();
@@ -787,7 +788,7 @@ export class Play {
     const { choice } = this.decision.peek()!;
     const { ready } = this;
     // The shot that was ready comes with its own target: in the middle it may be a gift to them.
-    const [tx, ty] = this.movedTarget ? clampTarget(r, shot, choice.tx, choice.ty)
+    const [tx, ty] = this.movedTarget ? clampTarget(r, shot, choice.tx, choice.ty, contact)
       : ready?.shot === shot && ready.contact === contact ? [ready.tx, ready.ty] : plainTarget(r, contact, shot);
     // Every shot has its own dial, so this one starts where that shot usually is.
     const spin = shot === choice.shot ? spinOf(choice) : usualSpin(shot, r.contacts[contact]!);

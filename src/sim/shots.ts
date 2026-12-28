@@ -1,4 +1,4 @@
-import { HALF_LENGTH, HALF_WIDTH, facing, netHeight } from './court.ts';
+import { GATE, HALF_LENGTH, HALF_WIDTH, facing, netHeight, sideFenceHeight } from './court.ts';
 import { Kind, rushOf, type Contact } from './contact.ts';
 import { CRAFT, NOW, Rules, averageOf, besides, dialsOf, greenIn, greenOf } from './craft.ts';
 import { freeFlight, type Launch, type Physics } from './physics.ts';
@@ -562,9 +562,11 @@ export function gauge(p: SimPlayer, c: Contact, rules: Rules = NOW): Contact {
   else if (z < 0.55) m *= 1 + 1.3 * (0.55 - z);
   else if (z > 1.55) m *= 1 + 0.3 * (z - 1.55);
   m *= 1 + 0.6 * c.halfVolley;
+  const beyond = c.kind === Kind.Outside;
   const back = HALF_LENGTH - Math.abs(c.y);
-  if (back < 0.7) c.room = 1 + 2.6 * (0.7 - back);
-  const side = HALF_WIDTH - Math.abs(c.x);
+  if (back < 0.7 && !beyond) c.room = 1 + 2.6 * (0.7 - back);
+  if (beyond) m *= STRANGE;
+  const side = Math.abs(HALF_WIDTH - Math.abs(c.x));
   if (side < 0.4) m *= 1 + 0.5 * (0.4 - side);
   if (!c.forehand && !now) m *= 1 + p.backhandGap;
   c.trouble = m;
@@ -577,6 +579,9 @@ export function gauge(p: SimPlayer, c: Contact, rules: Rules = NOW): Contact {
   }
   return c;
 }
+
+/** Outside nobody has a line to go by, and they come running. */
+const STRANGE = 1.15;
 
 /** What this player's own qualities make of a ball like this. */
 function suits(p: SimPlayer, c: Contact, q: Qualities, by: (typeof CRAFT)['quality']): number {
@@ -677,6 +682,23 @@ const G = 9.81;
 export const LIFT = 0.02;
 
 /**
+ * Where a straight ball from outside the court to (tx, ty) comes in: how far along the way that is, as a share, and how far along the
+ * court. Null for a ball that is hit inside.
+ */
+export function entryOf(c: Pick<Contact, 'x' | 'y'>, tx: number, ty: number): { share: number; y: number } | null {
+  const beyond = Math.abs(c.x) - HALF_WIDTH;
+  if (beyond <= 0) return null;
+  entry.share = beyond / (Math.abs(c.x) - tx * Math.sign(c.x));
+  entry.y = c.y + (ty - c.y) * entry.share;
+  return entry;
+}
+const entry = { share: 0, y: 0 };
+/** Metres over the fence for a lob from outside. */
+const OVER_FENCE = 0.55;
+/** Nobody hits a ball higher than this many seconds of flight, however close to the fence they are. */
+const HIGHEST = 3;
+
+/**
  * Flight time to the target: as fast as the pace allows, but long enough to clear the net.
  * Works on a drag-free path; the launch solver corrects for the air afterwards.
  */
@@ -684,7 +706,12 @@ export function flightTime(c: Contact, s: Stroke, tx: number, ty: number): numbe
   if (s.apex > 0) {
     // A better lobber can afford a lower, faster lob. Never below racket height.
     const top = Math.max(c.z + 1, s.apex * (c.flair && s.spec.name === 'lob' ? c.flair.loft : 1));
-    return Math.sqrt((2 * (top - c.z)) / G) + Math.sqrt((2 * top) / G);
+    const usual = Math.sqrt((2 * (top - c.z)) / G) + Math.sqrt((2 * top) / G);
+    const over = entryOf(c, tx, ty);
+    if (!over) return usual;
+    const { share } = over;
+    const need = sideFenceHeight(Math.abs(over.y)) + OVER_FENCE - c.z * (1 - share);
+    return Math.max(usual, Math.min(HIGHEST, Math.sqrt((2 * need) / (G * share * (1 - share)))));
   }
   const dx = tx - c.x;
   const dy = ty - c.y;
@@ -695,7 +722,10 @@ export function flightTime(c: Contact, s: Stroke, tx: number, ty: number): numbe
   if (s.hand) time = Math.min(time, Math.sqrt((2 * Math.hypot(dist, c.z)) / Math.max(G, g)));
   // Clearing the net: solve z_net >= height + margin for the flight time.
   const share = Math.abs(c.y) / Math.abs(dy);
-  const need = netHeight(c.x + dx * share) + s.margin - c.z * (1 - share);
+  const atNet = c.x + dx * share;
+  // Whoever goes around the post from outside the court has nothing to go over.
+  if (Math.abs(atNet) > HALF_WIDTH) return time;
+  const need = netHeight(atNet) + s.margin - c.z * (1 - share);
   if (need > 0) {
     const min = Math.sqrt((2 * need) / (g * share * (1 - share)));
     if (min > time) time = min;
@@ -790,6 +820,8 @@ const SHORT_GROUNDS = specs(['ground', 'chiquita', 'drop', 'lob']);
 const GLASS = specs(['ground', 'chiquita', 'lob']);
 const GLASS_HIGH = specs(['bajada', 'chiquita', 'lob']);
 const GLASS_TIGHT = specs(['ground', 'chiquita', 'lob', 'boast']);
+/** From outside the court: through the gate, or back over the fence. */
+const OUTSIDE = specs(['ground', 'lob']);
 /** For whoever can play a drop shot from the back. */
 const DROPS = new Map([GROUNDS, GLASS, GLASS_HIGH, GLASS_TIGHT].map((list) => [list, [...list.slice(0, 2), SHOT_SPECS.drop, ...list.slice(2)] as readonly ShotSpec[]]));
 
@@ -808,6 +840,8 @@ function usualShots(c: Contact, isReturn: boolean): readonly ShotSpec[] {
       return HIGH;
     case Kind.Volley:
       return VOLLEYS;
+    case Kind.Outside:
+      return OUTSIDE;
     case Kind.Ground:
       if (isReturn) return RETURN;
       if (depth > 8.4) return GLASS_TIGHT;
@@ -832,7 +866,8 @@ const PLAIN: readonly (readonly Idea[])[] = SHOTS.map((shot) => [idea(shot, shot
 const PUNCHES: readonly Idea[] = [idea('volley', 'volley', 0, SPINS.volley.usual), idea('volley', 'block', -0.5, SPINS.volley.usual), idea('volley', 'drop', -1, 0.5)];
 
 /** The first thoughts about a shot. Nobody thinks of a drop volley from far away or from the ankles. */
-export const ideasFor = (spec: ShotSpec, c: Contact): readonly Idea[] => (spec.name !== 'volley' ? PLAIN[spec.id]! : dropable(c) ? PUNCHES : FAR_PUNCHES);
+export const ideasFor = (spec: ShotSpec, c: Contact): readonly Idea[] =>
+  spec.name !== 'volley' ? (c.kind === Kind.Outside ? throughGate(PLAIN[spec.id]!, c) : PLAIN[spec.id]!) : dropable(c) ? PUNCHES : FAR_PUNCHES;
 const FAR_PUNCHES = PUNCHES.slice(0, 2);
 const dropable = (c: Contact): boolean => c.z > 0.6 && Math.abs(c.y) < 5.5;
 
@@ -847,8 +882,54 @@ const WIDE: readonly (readonly Idea[])[] = SHOTS.map((shot) => {
   ];
 });
 /** Everything about a shot that is worth trying in a search: from soft to hard, and with less and more spin. */
-export const allIdeasFor = (spec: ShotSpec, c: Contact): readonly Idea[] => (spec.name === 'volley' && !dropable(c) ? WIDE_FAR : WIDE[spec.id]!);
+export const allIdeasFor = (spec: ShotSpec, c: Contact): readonly Idea[] =>
+  spec.name === 'volley' && !dropable(c) ? WIDE_FAR : c.kind === Kind.Outside ? throughGate(WIDE[spec.id]!, c) : WIDE[spec.id]!;
 const WIDE_FAR = WIDE[SHOT_SPECS.volley.id]!.filter((i) => i.power! > -1);
+
+/** Where along the gate a ball can come in, from the net: around the post on their side, or over the net from ours. */
+const LINES = [0.3, 0.68, -0.5] as const;
+const DEPTHS = [3.4, 5.4, 7.6] as const;
+/** Metres from the edge of the gate that somebody aims for at the most, with the ball. */
+export const GATE_EDGE = GATE - 0.14;
+
+/** The place nearest to (x, y) that a straight ball from here can get to through the gate, on the other side of the net from `c`. */
+export function gateAim(c: Pick<Contact, 'x' | 'y'>, x: number, y: number): [number, number] {
+  const side = Math.sign(c.x);
+  const far = Math.abs(c.x);
+  const dir = -Math.sign(c.y);
+  const across = (depth: number, line: number): number => far - ((far - HALF_WIDTH) * (depth + Math.abs(c.y))) / (line + Math.abs(c.y));
+  // From far out every line through it goes to the other side fence, so deep is out of reach.
+  let depth = Math.max(NEAREST, Math.min(HALF_LENGTH - 0.4, y * dir));
+  while (depth > NEAREST && across(depth, GATE_EDGE) < 0.5 - HALF_WIDTH) depth -= 0.2;
+  const least = Math.max(0.3 - HALF_WIDTH, across(depth, Math.max(-GATE_EDGE, 0.15 - Math.abs(c.y))));
+  const most = Math.min(HALF_WIDTH - 0.3, across(depth, GATE_EDGE));
+  return [side * Math.max(Math.min(least, most), Math.min(most, x * side)), dir * depth];
+}
+const NEAREST = 1.2;
+
+/** The same ideas for a ball that has to go through the gate: which places can be hit that way depends on where the ball is. A lob goes over the fence, so for that nothing changes. */
+function throughGate(ideas: readonly Idea[], c: Contact): readonly Idea[] {
+  if (ideas[0]!.spec.name === 'lob') return ideas;
+  const targets = gateTargets(c);
+  return ideas.map((i) => ({ ...i, targets }));
+}
+function gateTargets(c: Contact): ShotSpec['targets'] {
+  const own = Math.sign(c.y);
+  const side = Math.sign(c.x);
+  const out: [number, number][] = [];
+  for (const line of LINES) {
+    // Straight on from the ball through this place in the gate.
+    const slope = (side * HALF_WIDTH - c.x) / (-own * line - c.y);
+    for (const depth of DEPTHS) {
+      const x = c.x + slope * (-own * depth - c.y);
+      // Seen from behind whoever hits it.
+      if (Math.abs(x) < HALF_WIDTH - 0.5) out.push([-own * x, depth]);
+    }
+  }
+  // From right beside the net every line is a wide one: then across is all there is.
+  if (!out.length) out.push([-own * side * 2, 4]);
+  return out;
+}
 
 /** Serve targets in depth and distance from the centre line: the T, the body, the side glass. */
 export const SERVE_TARGETS: readonly (readonly [number, number])[] = [[0.75, 5.7], [2.4, 5.8], [4, 5.6]];

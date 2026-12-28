@@ -2,16 +2,16 @@
  * One match from the inside. The session walks from point to point, plays everybody else, and
  * stops whenever I have to decide. It knows nothing about the screen.
  */
-import { partnerOf, teamOf, type Team } from '../sim/court.ts';
+import { facing, partnerOf, teamOf, type Team } from '../sim/court.ts';
 import { Kind, placeFor, type ContactKind } from '../sim/contact.ts';
-import { bodyAt } from '../sim/movement.ts';
+import { bodyAt, isOutside, outerX, outerY } from '../sim/movement.ts';
 import { Match, type MatchSetup, type MatchState, type PointPlan } from '../sim/match.ts';
 import { decide } from '../sim/policy.ts';
 import { Rally, newChoice, type Choice, type Reason } from '../sim/rally.ts';
 import { addPoint, cloneScore, currentServer, type Score } from '../sim/score.ts';
 import type { Shot } from '../sim/types.ts';
-import { claim, comingUp, expect, newFilm, place, shoot, shootAgain, steer, turn, wander, type Film, type Stroke } from './film.ts';
-import type { Way } from './helm.ts';
+import { ballOn, claim, comingUp, expect, newFilm, place, shoot, shootAgain, steer, turn, wander, type Film, type Stroke } from './film.ts';
+import type { Exit, Way } from './helm.ts';
 import { WHENS, chancesOf, clampSpot, usualLine, whenOf, worthWaiting, type Chance, type When } from './options.ts';
 
 /** Somebody steered me: when, in seconds after the hit, the place I went to from then on, and the share of my speed if I didn't run. */
@@ -443,7 +443,7 @@ export class Session {
   steer(t: number, x: number, y: number, pace = 1): void {
     if (!this.free || t < this.hit) return;
     const film = this.film!;
-    const [tx, ty] = clampSpot(teamOf(this.me), x, y).map((v) => round(v, 100)) as [number, number];
+    const [tx, ty] = clampSpot(teamOf(this.me), x, y, this.exit(t)?.side).map((v) => round(v, 100)) as [number, number];
     if (this.moment().kind === 'done') {
       // The point is decided, but my legs are still mine. Until the ball is dead: then I go to my partner and to the next point by myself.
       if (t < film.over!.at) wander(film, this.me, t, tx, ty, pace);
@@ -542,6 +542,28 @@ export class Session {
     if (this.ahead || this.moment().kind !== 'run' || this.rally!.hitter !== this.me) return null;
     const [first] = this.chances();
     return first ? this.toTake(first) : null;
+  }
+
+  /** The ball that is in the air, whatever is in the film already. */
+  private get flying(): Stroke | undefined {
+    return this.film!.strokes.at(this.ahead || this.swinging ? -2 : -1);
+  }
+
+  /** The way out of the court for me at film time `t`: when the ball goes out over the side on our half, or when I am out there still. */
+  exit(t: number): Exit | null {
+    const s = this.flying;
+    const own = -facing(teamOf(this.me));
+    const out = s && teamOf(s.hitter) !== teamOf(this.me) ? s.path.out : null;
+    if (out && out.y * own > 0) {
+      const side = Math.sign(out.x) as 1 | -1;
+      // Mine, and otherwise where it comes down to the hip.
+      const mine = this.place(t);
+      if (mine && isOutside(mine[0])) return { side, x: mine[0], y: mine[1] };
+      const [, x, y] = ballOn(s!.path, Math.max(out.t, s!.path.dead - 0.2));
+      return { side, x: outerX(x - 0.7 * side), y: outerY(y, own) };
+    }
+    const { x, y } = place(this.film!, this.me, t, spot);
+    return isOutside(x) ? { side: Math.sign(x) as 1 | -1, x, y } : null;
   }
 
   /** Where I would go by myself while this ball is in the air. */

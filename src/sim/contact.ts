@@ -1,5 +1,5 @@
 import { HALF_LENGTH, HALF_WIDTH, facing } from './court.ts';
-import { STRETCH, reachedAt, timeToReach, type Body, type Legs } from './movement.ts';
+import { STRETCH, isOutside, outerX, outerY, reachedAt, throughGate, timeToReach, type Body, type Legs } from './movement.ts';
 import type { Flight } from './physics.ts';
 import type { Flair } from './signature.ts';
 
@@ -16,9 +16,12 @@ export const Kind = {
   /** After the bounce, but still high enough to smash. */
   High: 4,
   Serve: 5,
+  /** After the bounce, outside the court. */
+  Outside: 6,
 } as const;
 export type ContactKind = (typeof Kind)[keyof typeof Kind];
-export const KINDS = 5;
+/** One more than the highest of them, for lists that have a place for each. A rally never offers a serve together with anything else. */
+export const KINDS = 7;
 
 /** Balls above this height are played overhead. */
 export const OVERHEAD_FROM = 2.05;
@@ -129,8 +132,8 @@ export function heightScore(kind: ContactKind, z: number): number {
 /** Balls that hug the glass leave no room to swing. */
 export function roomScore(x: number, y: number): number {
   const back = (HALF_LENGTH - Math.abs(y)) / 0.75;
-  const side = (HALF_WIDTH - Math.abs(x)) / 0.45;
-  const a = back < 1 ? 0.25 + 0.75 * back : 1;
+  const side = Math.abs(HALF_WIDTH - Math.abs(x)) / 0.45;
+  const a = back < 1 && !isOutside(x) ? 0.25 + 0.75 * back : 1;
   const b = side < 1 ? 0.45 + 0.55 * side : 1;
   return a * b;
 }
@@ -167,8 +170,13 @@ export function findContacts(
     if (depth < 0.25) continue;
     const stage = f.stage[i]!;
     if (stage < fromStage) continue;
-    const kind: ContactKind =
-      stage === 0
+    const x = f.x[i]!;
+    const beyond = isOutside(x);
+    // Out there is room for a full swing at the hip, and nobody smashes at a fence.
+    if (beyond && (z > OVERHEAD_FROM || stage === 0)) continue;
+    const kind: ContactKind = beyond
+      ? Kind.Outside
+      : stage === 0
         ? z > OVERHEAD_FROM
           ? Kind.Overhead
           : Kind.Volley
@@ -177,7 +185,6 @@ export function findContacts(
           : stage === 1
             ? Kind.Ground
             : Kind.Glass;
-    const x = f.x[i]!;
     // What has gone by has gone by.
     if (trail && f.t[i]! < body.since + SWING) continue;
     let slack = f.t[i]! - (trail ? reachedAt(trail, body, legs, x, y) : timeToReach(body, legs, x, y, legs.stretch)) - hold;
@@ -231,6 +238,9 @@ export function findContacts(
 
 /** Puts the body where it stands when it plays this contact. */
 export function standAt(body: Body, legs: Legs, c: Contact): void {
+  const own = Math.sign(c.y);
+  const beyond = isOutside(c.x);
+  if (beyond !== (body.out ?? false)) throughGate(body, c.x, c.y);
   const dx = c.x - body.x;
   const dy = c.y - body.y;
   const dist = Math.sqrt(dx * dx + dy * dy);
@@ -247,6 +257,11 @@ export function standAt(body: Body, legs: Legs, c: Contact): void {
   } else {
     body.vx *= 0.2;
     body.vy *= 0.2;
+  }
+  if (beyond) {
+    body.x = outerX(body.x);
+    body.y = outerY(body.y, own);
+    return;
   }
   body.x = Math.max(-HALF_WIDTH + 0.3, Math.min(HALF_WIDTH - 0.3, body.x));
   const m = HALF_LENGTH - 0.3;

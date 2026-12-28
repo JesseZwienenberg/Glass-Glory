@@ -29,5 +29,15 @@ export const sideGlassHeight = (depth: number): number =>
 /** Height of the whole side wall, glass and mesh together. */
 export const sideFenceHeight = (depth: number): number => (depth >= SIDE_HIGH_FROM ? 4 : 3);
 
+/** Beside the net the fence is open on both sides of the court: this far from the net, and this high. */
+export const GATE = 1;
+export const GATE_HEIGHT = 2.1;
+/** Whether a ball at this height gets out of the court (or back in) where the side fence is, `depth` from the net. */
+export const pastFence = (depth: number, z: number, room = 0): boolean =>
+  z > sideFenceHeight(depth) + room || (depth < GATE - room && z < GATE_HEIGHT - room);
+/** The free floor around the court: a ball that goes further hits something, and nobody runs there. */
+export const OUTER_WIDTH = 11;
+export const OUTER_LENGTH = 11;
+
 export const BACK_GLASS = 3;
 export const BACK_FENCE = 4;
