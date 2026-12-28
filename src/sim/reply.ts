@@ -260,7 +260,7 @@ export function foreseeReply(
       if (x > HALF_WIDTH || x < -HALF_WIDTH) continue;
       const rise = vz - g * t;
       const speed = Math.sqrt(flat * flat * 0.9 + rise * rise);
-      const slack = t - timeToReach(b, legs, x, d * dir, legs.stretch) - (ph.outside ? lateFor(d, z, speed) : 0);
+      const slack = t - timeToReach(b, legs, x, d * dir, legs.stretch) - (ph.outside ? lateFor(d, z, Math.abs(x - b.x), speed) : 0);
       if (slack > before) before = slack;
       if (slack <= 0) continue;
       offer(z > OVERHEAD_FROM ? Kind.Overhead : Kind.Volley, i, slack, x, d, z, speed, 1, 1);
@@ -269,7 +269,7 @@ export function foreseeReply(
       const x = cx + vx * dropT;
       const rise = vz - g * dropT;
       const speed = Math.sqrt(flat * flat * 0.9 + rise * rise);
-      const slack = dropT - timeToReach(b, legs, x, dropD * dir, legs.stretch) - (ph.outside ? lateFor(dropD, 2.5, speed) : 0);
+      const slack = dropT - timeToReach(b, legs, x, dropD * dir, legs.stretch) - (ph.outside ? lateFor(dropD, 2.5, 0, speed) : 0);
       if (slack > before) before = slack;
       if (slack > 0) offer(Kind.Overhead, i, slack, x, dropD, 2.5, speed, 1, 1);
     }
@@ -279,7 +279,7 @@ export function foreseeReply(
       if (z > (ph.climbs && bk[j] === Kind.Glass ? heightOffGlass(d) : MAX_HEIGHT) || z < 0.1 || d < 0.25) continue;
       const x = bx[j]!;
       let slack = bt[j]! - timeToReach(b, legs, x, d * dir, legs.stretch);
-      if (ph.outside && bt[j]! - time < toGlass) slack -= 2 * lateFor(d, z, bs[j]!) * halfVolleyOf(bt[j]! - time);
+      if (ph.outside && bt[j]! - time < toGlass) slack -= 2 * lateFor(d, z, Math.abs(x - b.x), bs[j]!) * halfVolleyOf(bt[j]! - time);
       if (bt[j]! - time > toSide) most = Math.max(most, slack);
       else if (slack > before) before = slack;
       if (slack > 0 && (over < 1 || bt[j]! - time < toSide)) offer(bk[j]! as ContactKind, i, slack, x, d, z, bs[j]!, roomScore(x, d), bt[j]! - time);

@@ -32,18 +32,30 @@ const MIN_HEIGHT = 0.1;
 export const heightOffGlass = (depth: number): number => MAX_HEIGHT - 0.55 * share((depth - 4) / 3);
 /** Off the glass nobody times a ball that still goes up faster than this, in m/s: it is past the racket before they can swing. Only a kick smash climbs like that. */
 export const SHOOTS_UP = 3;
+/** What makes somebody late for a hard ball, see `lateFor`: seconds, and the speeds in m/s at which it begins and counts in full. */
+export const LATE = {
+  over: { most: 0.35, from: 14, to: 19 },
+  low: { most: 0.35, from: 12, to: 18 },
+  /** `near` is as far as the racket covers without a step, in metres, and `far` where it counts in full. */
+  wide: { most: 0.3, from: 15, to: 24, near: 0.5, far: 1.5 },
+};
+const between = (v: number, { from, to }: { from: number; to: number }): number => share((v - from) / (to - from));
+
 /**
- * Seconds somebody comes too late for a hard ball, this far from the net and this high. Over their head it is gone before the racket is up.
- * At the knees, far back, they wait for the glass with the racket low: that is out of the air, and right off the turf it is twice as hard.
- * A ball at the hip, or at the net where the racket is up already, is what `rushOf` and `jamOf` are about.
+ * Seconds somebody comes too late for a hard ball out of the air, this far from the net, this high and this far `beside` them. Over their
+ * head it is gone before the racket is up. At the knees, far back, they wait for the glass with the racket low: right off the turf that is
+ * twice as hard. And what comes past at arm's length is past: a hard ball is blocked close to the body or not at all, which is what `jamOf` is about.
  */
-export function lateFor(depth: number, z: number, speed: number): number {
-  if (speed <= 12) return 0;
-  if (z > OVERHEAD_FROM) return 0.35 * share((speed - 14) / 5);
-  return depth <= 4.5 || z >= 1.2 ? 0 : 0.35 * share((depth - 4.5) / 2) * share((1.2 - z) / 0.5) * share((speed - 12) / 6);
+export function lateFor(depth: number, z: number, beside: number, speed: number): number {
+  if (speed <= LATE.low.from) return 0;
+  const { over, low, wide } = LATE;
+  if (z > OVERHEAD_FROM) return over.most * between(speed, over);
+  const past = wide.most * between(speed, wide) * share((beside - wide.near) / (wide.far - wide.near));
+  const knees = depth <= 4.5 || z >= 1.2 ? 0 : low.most * share((depth - 4.5) / 2) * share((1.2 - z) / 0.5) * between(speed, low);
+  return Math.max(past, knees);
 }
 /** Seconds that somebody waits to see whether the ball really leaves the court before they run out after it. Whoever is steered makes up their own mind. */
-export const DOUBTS = 0.55;
+export const DOUBTS = 0.65;
 /** Where a player likes to have the ball. */
 const COMFORT_REACH = 0.7;
 
@@ -241,7 +253,7 @@ export function findContacts(
     if (beyond) {
       if (!trail) slack -= DOUBTS;
     } else if (stage < 2 && f.shoots) {
-      slack -= lateFor(depth, z, Math.sqrt(f.vx[i]! ** 2 + f.vy[i]! ** 2 + f.vz[i]! ** 2)) * (stage ? 2 * halfVolleyOf(f.t[i]! - f.bounceT) : 1);
+      slack -= lateFor(depth, z, Math.abs(x - body.x), Math.sqrt(f.vx[i]! ** 2 + f.vy[i]! ** 2 + f.vz[i]! ** 2)) * (stage ? 2 * halfVolleyOf(f.t[i]! - f.bounceT) : 1);
     }
     if (slack <= 0) continue;
     let score = spare(kind, slack) * heightScore(kind, z);

@@ -254,12 +254,16 @@ const turfBounceAt = (ph: Physics, vn: number): number => ph.turfBounce * (1 - 0
  * climber a ball is grows between `from` and `to` rad/s; `lift` is what it gets on top for every m/s that it slips faster than `slip`, and
  * `most` the most that the glass can give any ball, in m/s. So a kick leaves over the side, and only a really hard ball comes back over the net.
  */
-export const CLIMB = { hard: 9.7, spun: 7.1, rest: 0.08, from: 90, to: 200, slip: 5, lift: 1, most: 5.5 };
+export const CLIMB = { hard: 10.8, spun: 5.6, rest: 0.16, dies: 1, from: 90, to: 200, slip: 5, lift: 1, most: 5.5, least: 2 };
+/** What counted before balls outside the court. */
+const CLIMB_BEFORE = { ...CLIMB, hard: 9.7, spun: 7.1, rest: 0.08, dies: -0.08, least: 0 };
 const plainGlass = (ph: Physics, vn: number): number => ph.glassBounce * (1 - 0.0085 * Math.min(35, vn));
 export function glassBounceAt(ph: Physics, vn: number, climber = 0): number {
   const v = Math.abs(vn);
-  const from = CLIMB.hard + (CLIMB.spun - CLIMB.hard) * climber;
-  return !ph.climbs || v <= from ? plainGlass(ph, v) : (plainGlass(ph, from) * from + CLIMB.rest * (v - from)) / v;
+  const { hard, spun, rest, dies, least } = ph.outside ? CLIMB : CLIMB_BEFORE;
+  const from = hard + (spun - hard) * (ph.outside ? climber * climber : climber);
+  if (!ph.climbs || v <= from) return plainGlass(ph, v);
+  return Math.max(least, plainGlass(ph, from) * from + (rest * climber - dies * (1 - climber)) * (v - from)) / v;
 }
 
 export interface ServeBox {

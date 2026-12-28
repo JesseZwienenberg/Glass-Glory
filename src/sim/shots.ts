@@ -250,10 +250,12 @@ export const SPINS: Record<Shot, SpinDial> = {
   bandeja: dial('slice', 0.5, -260, { side: 80, cost: 0.42 }),
   vibora: dial('side', 0.6, -183.5, { side: 316.5, cost: 0.48 }),
   smash: dial('topspin', 0.1, 200, { cost: 0.45, dear: 0.7, drain: 0.24 }),
-  kick: dial('topspin', 0.75, 350, { cost: 0.4, dear: 3, drain: 0.15 }),
+  kick: dial('topspin', 0.75, 300, { least: 200, cost: 0.4, dear: 3, drain: 0.06 }),
   drop: dial('slice', 0.4, -175),
   rulo: dial('topspin', 0.5, 400, { least: 150, dear: 0.6, tries: [0, 1] }),
 };
+/** When a kick smash without topspin was the hardest flat smash there was. */
+const SPINS_FLAT: Readonly<Record<Shot, SpinDial>> = { ...SPINS, kick: dial('topspin', 0.75, 350, { cost: 0.4, dear: 3, drain: 0.15 }) };
 /** The ones that used to be cheaper. */
 const SPINS_BEFORE: Readonly<Record<Shot, SpinDial>> = {
   ...SPINS,
@@ -306,11 +308,11 @@ export interface Stroke {
   hand: number;
   /** How many times faster than meant the ball can leave the racket at most: nobody hits harder by accident than they can. */
   most: number;
-  /** Whether it loses pace with every step back from the net. */
-  far: boolean;
+  /** What a smash loses with every step back from the net, see `CRAFT.far`; 0 for everything else. */
+  far: number;
 }
 
-export const newStroke = (): Stroke => ({ spec: SHOT_SPECS.ground, pace: 0, margin: 0, apex: 0, spread: 1, absorb: 1, top: 0, side: 0, spin: 1, pull: 0, read: 1, recovery: 0, dip: 0, wobble: 1, heavy: 0, hand: 0, most: Infinity, far: false });
+export const newStroke = (): Stroke => ({ spec: SHOT_SPECS.ground, pace: 0, margin: 0, apex: 0, spread: 1, absorb: 1, top: 0, side: 0, spin: 1, pull: 0, read: 1, recovery: 0, dip: 0, wobble: 1, heavy: 0, hand: 0, most: Infinity, far: 0 });
 
 /** What this swing becomes in these hands. */
 export function strokeOf(k: Skills, ch: Swing, out: Stroke = newStroke()): Stroke {
@@ -329,7 +331,7 @@ export function strokeOf(k: Skills, ch: Swing, out: Stroke = newStroke()): Strok
     out.spread = k.spread[id]! * dearer(swing.spread, hard ? nerve * k.stretch[id]! : nerve);
     if (hard) out.most = (SWEET * harder(DIALS[ch.shot].at(-1)!.pace, k.stretch[id]!)) / pace;
   }
-  const d = (k.rules < Rules.Fence ? SPINS_BEFORE : SPINS)[ch.shot];
+  const d = (k.rules < Rules.Fence ? SPINS_BEFORE : k.rules < Rules.Outside ? SPINS_FLAT : SPINS)[ch.shot];
   const spin = clampSpin(ch.shot, ch.spin);
   const more = Math.abs(spin) - d.usual;
   out.spread *= 1 + (more > 0 ? d.dear : d.cost) * more * (more > 0 ? nerve : 1);
@@ -372,7 +374,7 @@ export function plainStroke(k: Skills, spec: ShotSpec, swing: RiskSpec, out: Str
   out.heavy = 0;
   out.hand = 0;
   out.most = Infinity;
-  out.far = k.rules >= Rules.Climb && smashed(spec.name);
+  out.far = dialsOf(k.rules).far.less[spec.name] ?? 0;
   return out;
 }
 
@@ -396,7 +398,7 @@ function punchOf(skills: Skills, power: number, nerve: number, out: Stroke): voi
   out.dip = of(skills.dip);
   out.wobble = STEADY;
   out.most = Infinity;
-  out.far = false;
+  out.far = 0;
 }
 
 /** Standard deviation of one stroke at skill 50 on a comfortable ball. */
@@ -683,14 +685,18 @@ export function spreadOf(factor: number, out: Spread, s: Pick<Stroke, 'dip' | 'w
 }
 const PLAINLY = { dip: 0, wobble: 1, most: Infinity };
 
+/** Outside they come running, and hit it as they pass it. */
+const ON_THE_RUN = 0.75;
+
 /** Speed over the ground this player gives the shot, in m/s. */
 export function paceOf({ spec, pace, far }: Stroke, c: Contact): number {
   // No time means no swing.
   let v = pace * (1 - 0.35 * c.rush);
   if (c.z < 2.5 && smashed(spec.name)) v *= 1 - 0.35 * (2.5 - c.z);
   // Whoever is on the way back hits it from behind the head.
-  if (far) v -= CRAFT.far.less * Math.max(0, v - CRAFT.far.above) * Math.max(0, Math.min(CRAFT.far.to, Math.abs(c.y)) - CRAFT.far.from);
+  if (far) v -= far * Math.max(0, v - CRAFT.far.above) * Math.max(0, Math.min(CRAFT.far.to, Math.abs(c.y)) - CRAFT.far.from);
   if (c.flair && c.kind === Kind.Volley && Math.abs(c.y) < AT_NET) v *= c.flair.net.pace;
+  if (c.kind === Kind.Outside) v *= ON_THE_RUN;
   return v;
 }
 
@@ -971,7 +977,7 @@ function gateTargets(c: Contact): ShotSpec['targets'] {
  * the more to the middle the more it goes across, because then it gets to the fence by itself.
  */
 export const OVER_SIDE = 8.2;
-export const overSide = (x: number, side: 1 | -1): number => side * Math.max(0.8, Math.min(3.6, 3.1 + 0.42 * side * x));
+export const overSide = (x: number, side: 1 | -1): number => side * Math.max(0.8, Math.min(3.8, 2.5 + 0.5 * side * x));
 
 /** Every place worth aiming an idea at, on the court itself: the usual targets, and for a kick where it goes out over the side. */
 export function spotsFor({ shot, targets }: Idea, c: Contact): [number, number][] {
