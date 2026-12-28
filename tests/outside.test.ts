@@ -270,13 +270,13 @@ describe('who goes after it', () => {
     }
   });
 
-  test('most of those that are fetched come back in, and more of them through the gate than over the fence', () => {
+  test('most of those that are fetched come back in, and more of them over the fence than through the gate', () => {
     const shots = now.filter((x) => x.fetched).map(({ film, at }) => ({ next: film.strokes[at + 1]!, last: at + 1 === film.strokes.length - 1, film }));
     const lost = shots.filter((x) => x.last && teamOf(x.next.hitter) !== x.film.over!.winner);
     expect(lost.length).toBeLessThan(0.3 * shots.length);
     const gate = shots.filter((x) => x.next.shot !== 'lob').length;
-    expect(gate).toBeGreaterThan(shots.length / 2);
-    expect(gate).toBeLessThan(shots.length);
+    expect(gate).toBeLessThan(shots.length / 2);
+    expect(gate).toBeGreaterThan(shots.length / 8);
   });
 
   test('whoever is steered sets off when they like, and gets to more of them', () => {

@@ -138,7 +138,7 @@ export const HOLD = { most: 0.55, before: 0.85, springs: { from: 7, to: 10 }, sp
  * Seconds of `Physics.doubts`: how long after the ball has met the glass somebody sees that it goes over the fence. `net` was that in points from
  * before `Rules.Strewn`, and `chase` before `Rules.IntoNet`. From `Rules.Spring` until `Rules.Chase` it was `then`, and `before` that, both from the hit. Whoever is steered makes up their own mind.
  */
-export const DOUBTS = { now: 0.5, net: 0.6, chase: 0.5, then: 1, before: 0.5 };
+export const DOUBTS = { now: 0.55, net: 0.6, chase: 0.5, then: 1, before: 0.5 };
 /** How much a ball climbs the glass, from 0 to 1, for the topspin it left the racket with. */
 export const climberOf = (top: number): number => ramp(top, CLIMB.from, CLIMB.to);
 const ramp = (v: number, from: number, to: number): number => (v <= from ? 0 : v >= to ? 1 : (v - from) / (to - from));
@@ -329,7 +329,7 @@ const turfBounceAt = (ph: Physics, vn: number): number => ph.turfBounce * (1 - 0
  * It is only for a ball that meets the glass towards the corner: nothing up to `middle` metres from the middle and all of it from `corner`. Closer
  * to the middle a ball does not leave over the side in time, and with that speed it would come back over the net instead.
  */
-export const CLIMB = { hard: 10.6, spun: 5.3, rest: 0.17, dies: 0.9, from: 90, to: 200, slip: 5, lift: 1, most: 5.5, least: 2, pow: 4.2, bend: 1.2, along: 1.4, shared: 1.4, slides: 1, across: 3, curl: 0.3, on: 1, usual: 16, harder: 0.3, furthest: 1.6, middle: 3, corner: 3.4 };
+export const CLIMB = { hard: 10.6, spun: 5.3, rest: 0.17, dies: 0.9, from: 90, to: 200, slip: 5, lift: 1, most: 5.5, least: 2, pow: 4.2, bend: 1.2, along: 1.4, shared: 1.4, slides: 1, across: 3, curl: 0.3, on: 1, usual: 16, harder: 0.25, furthest: 1.5, middle: 3, corner: 3.4 };
 /** What counted before `Rules.Outside`, when a hard flat ball came off as fast as a good one. */
 const CLIMB_BEFORE = { ...CLIMB, hard: 9.7, spun: 7.1, rest: 0.08, dies: -0.08, least: 0, pow: 1, bend: 1 };
 const climbOf = (ph: Physics): typeof CLIMB => (ph.outside ? CLIMB : CLIMB_BEFORE);
