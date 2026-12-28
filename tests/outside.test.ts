@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { describe, expect, test } from 'vitest';
 import { bodyOf, dress } from '../src/data/cast.ts';
-import { comingUp, newFilm, shoot, type Film } from '../src/match/film.ts';
+import { ballOn, comingUp, newFilm, place, shoot, type Film } from '../src/match/film.ts';
 import { Helm, wayOut } from '../src/match/helm.ts';
 import { clampTarget, waysOf } from '../src/match/options.ts';
 import { Contact, KINDS, Kind, findContacts, standAt } from '../src/sim/contact.ts';
@@ -205,6 +205,100 @@ describe('the run', () => {
       expect(c.z).toBeLessThan(GATE_HEIGHT);
       expect(c.slack).toBeGreaterThan(0);
     }
+  });
+});
+
+describe('who goes after it', () => {
+  /** Rallies of computer players, and of each the stroke that left the court and what came of it. */
+  const left = (): { film: Film; at: number; fetched: boolean }[] => {
+    const list: { film: Film; at: number; fetched: boolean }[] = [];
+    for (let seed = 1; seed <= 9; seed++) {
+      const m = new Match(setupFor(seed, 0));
+      while (!m.over) {
+        const r = m.rally;
+        r.history = [];
+        m.startPoint();
+        const film = newFilm(r, m.turned);
+        while (r.winner === -1) shoot(film, r, decide(r, newChoice()));
+        m.finishPoint();
+        film.strokes.forEach((s, at) => {
+          const fetched = film.strokes[at + 1]?.contact.kind === Kind.Outside;
+          if (s.path.out && (fetched || (at === film.strokes.length - 1 && film.over!.reason === 'leftCourt'))) list.push({ film, at, fetched });
+        });
+      }
+    }
+    return list;
+  };
+  const spot = (): Spot => ({ x: 0, y: 0, vx: 0, vy: 0 });
+  const now = left();
+  test('nobody stands next to a ball that they let go by, or runs out for one that they cannot reach', () => {
+    const gone = now.filter((x) => !x.fetched);
+    expect(gone.length).toBeGreaterThan(40);
+    for (const { film, at } of gone) {
+      const s = film.strokes[at]!;
+      for (let t = s.path.out!.t; t < s.path.dead + 0.5; t += 0.02) {
+        const [, x, y, z] = ballOn(s.path, Math.min(t, s.path.dead));
+        for (const seat of s.hitter < 2 ? [2, 3] : [0, 1]) {
+          const b = place(film, seat, s.at + t, spot());
+          expect(b.out ?? false).toBe(s.after[seat]!.out ?? false);
+          if (z < 1.8) expect(Math.hypot(b.x - x, b.y - y)).toBeGreaterThan(1.4);
+        }
+      }
+    }
+  });
+
+  test('they go along with the ball until it comes up off the glass, and are in time without running faster than they can', () => {
+    const fetched = now.filter((x) => x.fetched);
+    expect(fetched.length).toBeGreaterThan(25);
+    for (const { film, at } of fetched) {
+      const s = film.strokes[at]!;
+      const next = film.strokes[at + 1]!;
+      const c = next.contact;
+      expect(c.off).toBeGreaterThan(ph.doubts);
+      expect(place(film, next.hitter, s.at + c.off, spot()).out ?? false).toBe(s.after[next.hitter]!.out ?? false);
+      const there = place(film, next.hitter, next.at, spot());
+      expect(Math.hypot(there.x - c.x, there.y - c.y)).toBeLessThan(1.8);
+      const top = film.legs[next.hitter]!.topSpeed;
+      let p = place(film, next.hitter, s.at, spot());
+      for (let t = 0.05; s.at + t < next.at; t += 0.05) {
+        const q = place(film, next.hitter, s.at + t, spot());
+        expect(Math.hypot(q.x - p.x, q.y - p.y) / 0.05).toBeLessThan(1.35 * top);
+        p = q;
+      }
+    }
+  });
+
+  test('most of those that are fetched come back in, and more of them through the gate than over the fence', () => {
+    const shots = now.filter((x) => x.fetched).map(({ film, at }) => ({ next: film.strokes[at + 1]!, last: at + 1 === film.strokes.length - 1, film }));
+    const lost = shots.filter((x) => x.last && teamOf(x.next.hitter) !== x.film.over!.winner);
+    expect(lost.length).toBeLessThan(0.3 * shots.length);
+    const gate = shots.filter((x) => x.next.shot !== 'lob').length;
+    expect(gate).toBeGreaterThan(shots.length / 2);
+    expect(gate).toBeLessThan(shots.length);
+  });
+
+  test('whoever is steered sets off when they like, and gets to more of them', () => {
+    let [alone, own, points] = [0, 0, 0];
+    for (let seed = 1; seed <= 500; seed++) {
+      const r = new Rally(context(seed)).start(seed, seed % 4, true);
+      while (!r.over) {
+        const was = new Rally(r.ctx).copyFrom(r);
+        const ch = { ...decide(r, newChoice()) };
+        r.play(ch);
+        if (r.over ? r.reason !== 'leftCourt' : r.hitter < 0 || !r.contacts[Kind.Outside]!.ok) continue;
+        points++;
+        const reach = (seat: number): boolean => {
+          const q = new Rally(was.ctx).copyFrom(was);
+          q.steerable = seat;
+          q.play(ch);
+          return !q.over && q.contacts[Kind.Outside]!.ok;
+        };
+        if (reach(-1)) alone++;
+        if (teamOf(was.hitter) === 0 ? reach(2) || reach(3) : reach(0) || reach(1)) own++;
+      }
+    }
+    expect(points).toBeGreaterThan(60);
+    expect(own).toBeGreaterThan(1.4 * alone);
   });
 });
 

@@ -337,5 +337,8 @@ test('a point from before people waited longer to run out, and hard rulos sprang
   const [before, held] = of(Rules.Press);
   expect(before).toBeLessThan(doubts!);
   expect(held).toBeGreaterThan(2 * holds!);
-  expect(of(NOW)).toEqual([doubts, holds]);
+  expect(physics.lured).toBe(false);
+  // Now they wait for the glass and not for a clock, and the wire stayed as it was.
+  expect(of(NOW)[1]).toBe(holds);
+  expect(physics.lured).toBe(true);
 });
