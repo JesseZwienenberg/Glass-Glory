@@ -135,8 +135,8 @@ describe('my finger', () => {
 
 describe('my finger, when the ball is mine', () => {
   // A volley to my right, and the same ball off the glass behind me.
-  const volley = { x: 1, y: -3, ballX: 1.6, ballY: -2.6 };
-  const glass = { x: 0.8, y: -7.5, ballX: 1.4, ballY: -7.2 };
+  const volley = { x: 1, y: -3, ballX: 1.6, ballY: -2.6, comfort: 0.6 };
+  const glass = { x: 0.8, y: -7.5, ballX: 1.4, ballY: -7.2, comfort: 0.6 };
   const own = (): Way => [volley.x, volley.y, 1];
   const fly = (helm: Helm, t: number, me = at(-1, -3)): Way | null => helm.stroll(t, 0.5, me, own, null, [volley, glass]);
 
@@ -187,6 +187,35 @@ describe('my finger, when the ball is mine', () => {
     // Until it turns.
     helm.set({ kind: 'push', x: 0, y: 1 });
     expect(fly(helm, 1.4, at(0.8, -7.5))).toEqual([1, -3, 1]);
+  });
+
+  test('that already held back waits for a ball that is as good there, and only then', () => {
+    const back = (comfort: number, x = 0): Helm => {
+      const helm = new Helm(0);
+      helm.set({ kind: 'push', x, y: -1 });
+      helm.stroll(0.51, 0.5, at(-1, -3), own, null, [volley, { ...glass, comfort }]);
+      return helm;
+    };
+    expect(back(0.5).fetches).toMatchObject({ x: 0.8, y: -7.5 });
+    expect(back(0.3).fetches).toMatchObject({ x: 1, y: -3 });
+    expect(back(0.6, -2).fetches).toMatchObject({ x: 1, y: -3 });
+    // What it held before is only looked at once: halfway to the volley it doesn't send me back.
+    const helm = back(0.3);
+    expect(fly(helm, 0.9, at(0, -3))).toBeNull();
+    expect(helm.fetches).toMatchObject({ x: 1, y: -3 });
+  });
+
+  test('that ran away from it and stops leaves me there', () => {
+    const helm = new Helm(0);
+    helm.set({ kind: 'push', x: 0, y: 1 });
+    fly(helm, 0.51);
+    helm.set({ kind: 'push', x: -1, y: 0 });
+    fly(helm, 0.9);
+    helm.set({ kind: 'stay' });
+    expect(fly(helm, 1, at(-2, -3))).toEqual([-2, -3, 1]);
+    expect(fly(helm, 1.2, at(-2, -3))).toBeNull();
+    helm.set({ kind: 'off' });
+    expect(fly(helm, 1.3, at(-2, -3))).toEqual([1, -3, 1]);
   });
 
   test('that comes late, when I am there already, does not send me past it', () => {

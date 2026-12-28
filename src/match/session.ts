@@ -550,10 +550,10 @@ export class Session {
     const place = this.place(t);
     if (!place) return [];
     const [x, y] = place;
-    if (this.chaser(t) === this.me) return [{ x, y, ballX: x, ballY: y }];
+    if (this.chaser(t) === this.me) return [{ x, y, ballX: x, ballY: y, comfort: 1 }];
     return this.chances().map((c) => {
       const [px, py] = this.toTake(c);
-      return { x: px, y: py, ballX: c.best.x, ballY: c.best.y };
+      return { x: px, y: py, ballX: c.best.x, ballY: c.best.y, comfort: c.best.comfort };
     });
   }
 

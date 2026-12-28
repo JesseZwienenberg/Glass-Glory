@@ -16,7 +16,7 @@ import { doesFinger, overNet, pointed, type Spot } from './finger.ts';
 import { fiveOf } from './five.ts';
 import type { Look } from './figure.ts';
 import { glowTexture, Ribbon, shared } from './fx.ts';
-import { Guide, type Marks } from './guide.ts';
+import { Guide, type Lead, type Marks } from './guide.ts';
 import { buildHall, type Hall } from './hall.ts';
 import { Overlay, type Layers } from './overlay.ts';
 import { Post } from './post.ts';
@@ -126,6 +126,10 @@ const tilted = (d: number): number => Math.sign(d) * clamp((Math.abs(d) - DEAD) 
 const TURNING = 3.2;
 /** Metres in front of me from which a place to stand for a lob would leave the picture of a low camera at the bottom. */
 const BEHIND_ME = 1.6;
+/** The arrow to a ring that is out of the picture: pixels from the bottom of the screen, between the two sticks, and pixels to its tip. */
+const LEADS = { up: 128, size: 34 };
+/** Metres from where I take the ball at which nobody has to say any more where that is. */
+const NEARLY = 0.5;
 /** Degrees per second: how fast a low camera swings after a ball into the side fence, at most. */
 const HEAD_SPEED = 220;
 /** And how fast it turns to my partner after a point. */
@@ -838,11 +842,27 @@ export class Director {
       this.feet = { x, y: -z };
     }
     // On its way out the ring stays where it was.
-    this.guide.update(this.guiding, marks, this.feet, this.t, chase);
+    this.guide.update(this.guiding, marks, this.feet, running ? this.leadTo(marks) : null, this.t, chase);
     if (stick && running && !stick.moved && !stick.held && this.clock - stick.since > TAP) {
       stick.held = true;
       this.on.steer?.({ kind: 'stay' });
     }
+  }
+
+  /** Through my own eyes I can't see my feet, and mostly not the ring where I take my ball either: then an arrow on the floor in front of me points to it. */
+  private leadTo({ take }: Marks): Lead | null {
+    if (!take || this.shown !== 'eyes') return null;
+    const [dx, dy] = [take.x - this.feet.x, take.y - this.feet.y];
+    const far = Math.hypot(dx, dy);
+    if (far < NEARLY) return null;
+    const seen = new THREE.Vector3(take.x, 0, -take.y).project(this.camera);
+    if (seen.z < 1 && Math.abs(seen.x) < 0.9 && seen.y > -0.9) return null;
+    const { position: eye, fov } = this.camera;
+    const ray = new THREE.Vector3(0, 1 - (2 * (this.height - LEADS.up)) / this.height, 0.5).unproject(this.camera).sub(eye);
+    if (ray.y > -0.01) return null;
+    ray.multiplyScalar(-eye.y / ray.y);
+    const size = (LEADS.size * ray.length() * 2 * Math.tan(THREE.MathUtils.degToRad(fov / 2))) / this.height;
+    return { x: eye.x + ray.x, y: -(eye.z + ray.z), size, to: { x: dx / far, y: dy / far } };
   }
 
   /** The camera is turned with the right stick, or on its way back. */
