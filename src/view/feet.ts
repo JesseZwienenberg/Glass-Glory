@@ -51,6 +51,8 @@ export interface Ground {
   /** From 0 to 1: how little it takes to make a small step. Somebody who plays well is never quite still. */
   eager: number;
   hips: readonly [Hip, Hip];
+  /** Which half of the court they are on, 1 or -1: the net keeps their feet there. 0 beside the court, where there is no net. */
+  half: -1 | 0 | 1;
   /** From 0 to 1: how low the hips are. In a lunge the foot at the back stays near the floor. */
   low: number;
 }
@@ -82,9 +84,20 @@ const FIRM = 0.07;
 /** Seconds that feet in a jump are ahead of the place where they would come down. */
 const LANDING = 0.14;
 
+/** Metres that stay free between a shoe and the net, and from the ankle to the tip of the shoe. */
+const TO_NET = 0.05;
+const SHOE = 0.25;
+
 const NONE: P2 = { x: 0, z: 0 };
 
 const stand = (p: Place): Foot => ({ x: p.x, z: p.z, yaw: p.yaw, vx: 0, vz: 0, k: -1, left: Infinity, to: { x: p.x, z: p.z }, rests: 9, up: 0, lift: 0 });
+
+/** As close to the net as this foot can come down with the toes the way they point, and no jump for one that is closer already. */
+function shortOfNet({ half, s }: Ground, z: number, yaw: number, now: number): number {
+  if (!half) return z;
+  const least = (TO_NET + SHOE * Math.max(0, -half * Math.cos(yaw))) * s;
+  return half * Math.max(z * half, Math.min(least, now * half));
+}
 
 function lift(f: Foot): void {
   f.vx = f.vz = 0;
@@ -125,7 +138,7 @@ function goes(f: Foot, to: P2, by: P2, left: number, { g, dt, most }: Now, hip: 
     const [hx, hz] = [hip.x + g.vx * (T - dt), hip.z + g.vz * (T - dt)];
     const [ox, oz] = [to.x + by.x * (T - dt) - hx, to.z + by.z * (T - dt) - hz];
     const fits = Math.min(1, (0.94 * hip.reach) / Math.max(0.01, Math.hypot(ox, oz)));
-    [dx, dz] = [hx + ox * fits - f.x, hz + oz * fits - f.z];
+    [dx, dz] = [hx + ox * fits - f.x, shortOfNet(g, hz + oz * fits, f.yaw, f.z) - f.z];
     const far = Math.hypot(dx, dz);
     const v = far > 1e-4 ? (f.vx * dx + f.vz * dz) / far : 0;
     /** Seconds in which a leg can get it there, and stop it. */
@@ -148,7 +161,7 @@ function goes(f: Foot, to: P2, by: P2, left: number, { g, dt, most }: Now, hip: 
   ];
   const [[x, vx], [z, vz]] = [next(dx, f.vx), next(dz, f.vz)];
   f.x += x;
-  f.z += z;
+  f.z = shortOfNet(g, f.z + z, f.yaw, f.z);
   f.vx = vx;
   f.vz = vz;
   f.k += (1 - f.k) * q;

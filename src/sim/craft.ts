@@ -52,6 +52,8 @@ export const Rules = {
   Tap: 20,
   /** A ball between the legs is for a ball that somebody ran after, not for a hard one at the feet, and with room for the swing in front of the glass. And a boast pays for a hard ball as well. */
   Passed: 21,
+  /** Catching a smash that goes back over the net takes practice: whoever is not among the best needs more time for it, and from level 4 on hardly anybody does it. */
+  Practice: 22,
   /** Every ball that gets to the wire of the fence comes off it in its own direction, whoever waits for it has to react to that, and hardly any ball drops straight down. */
   Rattle: 23,
 } as const;

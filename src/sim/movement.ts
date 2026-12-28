@@ -26,6 +26,8 @@ export interface Legs {
   leap: number;
   /** Seconds after its bounce before they see that a ball is going to go back over the net, and run after it. */
   wonder: number;
+  /** Seconds more than anybody needs to get there that they need for such a ball: see `PRACTICE`. */
+  unsure: number;
 }
 
 /** `by` is the quality of their legs, see `qualities.ts`. */
@@ -41,6 +43,7 @@ export function legsOf(a: Attributes, fatigue = 0, flair: Flair | null = null, r
     showy: 0,
     leap: 0,
     wonder: -Infinity,
+    unsure: 0,
   };
   if (rules >= Rules.Craft) {
     const dials = dialsOf(rules);
@@ -65,11 +68,12 @@ export function legsOf(a: Attributes, fatigue = 0, flair: Flair | null = null, r
 }
 
 /**
- * How well somebody catches a smash that goes back over the net, from 1 at level 0 to 0 from `LEAPS` on (as green as a level 4.8): whoever is
+ * How well somebody catches a smash that goes back over the net, from 1 at level 0 to 0 from `PRACTICE.most` on (as green as a level 4): whoever is
  * weaker than that never saw it coming, and plays it as any other ball off the glass.
  */
-export const leapOf = (a: Attributes): number => Math.max(0, Math.min(1, 1 - greenOf(a) / LEAPS));
-const LEAPS = 0.6;
+export const leapOf = (a: Attributes, rules: Rules = NOW): number => Math.max(0, Math.min(1, 1 - greenOf(a) / (rules >= Rules.Practice ? PRACTICE.most : PRACTICE.before)));
+/** `before` is what `most` was before `Rules.Practice`. `takes` is how many seconds to spare somebody needs who has hardly ever done it. */
+export const PRACTICE = { most: 0.45, before: 0.6, takes: 0.5 };
 /** `Legs.wonder` since `Rules.Tap`: before that everybody ran as soon as it was hit. */
 export const WONDER = { now: 0.5 };
 
