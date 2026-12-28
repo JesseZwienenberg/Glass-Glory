@@ -50,9 +50,11 @@ export const Rules = {
   Angle: 19,
   /** Good players catch a smash that goes back over the net: they jump and tap it out, or reach over the net and put it into that from the other side. */
   Tap: 20,
+  /** While somebody runs out of the court for the ball, one of the others waits for it close to the net, and gets it back over it before it bounces twice. */
+  Guard: 23,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
-export const NOW: Rules = Rules.Tap;
+export const NOW: Rules = Rules.Guard;
 
 /** The average attribute of a level 8 and of the very best, a level 0. */
 const NOVICE = 41;

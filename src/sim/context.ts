@@ -1,5 +1,5 @@
 import { facing, teamOf } from './court.ts';
-import { CRAFT, NOW, Rules } from './craft.ts';
+import { CRAFT, NOW, Rules, greenOf } from './craft.ts';
 import { WONDER, leapOf, legsOf, type Legs } from './movement.ts';
 import { DOUBTS, HOLD, NORMAL_CONDITIONS, physicsOf, type Conditions, type Physics } from './physics.ts';
 import { flairIn } from './players.ts';
@@ -36,6 +36,8 @@ export interface Seat {
   skills: Skills;
   /** How good they are at being in the right place, in points above the usual. */
   sense: number;
+  /** How often they think of waiting at the net for a ball that an opponent fetches outside, from 0 to 1. */
+  alert: number;
   /** What their signatures do, or null without any. */
   flair: Flair | null;
   /** The appetites from `mind`, by shot id. */
@@ -109,6 +111,7 @@ export function seatOf(player: SimPlayer, index: number, mind: Mind, fatigue = 0
     mind,
     skills: skillsOf(player.attributes, player.racket, flair, player.leftHanded, rules, q),
     sense: rules >= Rules.Craft ? q.position : 0,
+    alert: alertOf(player.attributes),
     taste,
     fatigue,
     legs: legsWith(player, fatigue, flair, rules, q.legs),
@@ -117,6 +120,9 @@ export function seatOf(player: SimPlayer, index: number, mind: Mind, fatigue = 0
     homeX: facing(teamOf(index)) * ((index % 2 === 0 ? -1 : 1) * (2.45 - 0.08 * claim) - (player.leftHanded ? -0.15 : 0.15)),
   };
 }
+
+/** Nearly always at level 0, half of the time at level 4 and hardly ever at level 8. */
+const alertOf = (a: Attributes): number => Math.max(0.05, Math.min(0.95, 1 - 0.95 * greenOf(a)));
 
 /** The legs of a player, and what they dare to do with them. */
 const legsWith = (p: SimPlayer, fatigue: number, flair: Flair | null, rules: Rules, by: number): Seat['legs'] =>
@@ -169,6 +175,7 @@ export function playBy(ctx: PointContext, rules: Rules): void {
   ctx.physics.arm = rules >= Rules.Arm;
   ctx.physics.angles = rules >= Rules.Angle;
   ctx.physics.steep = rules >= Rules.Tap;
+  ctx.physics.guards = rules >= Rules.Guard;
   for (const s of ctx.seats) {
     if (s.skills.rules === rules) continue;
     const { player } = s;

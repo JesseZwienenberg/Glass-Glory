@@ -1,9 +1,9 @@
 import { sideOf, zoneOf, type PointContext, type Seat } from './context.ts';
 import { Contact, KINDS, Kind, findContacts, standAt, type ContactKind } from './contact.ts';
 import { facing, partnerOf, teamOf, type Team } from './court.ts';
-import { CRAFT } from './craft.ts';
-import { BACK, MID, NET, coverSpot, lineAfter, lineDepth, spotX, type Line } from './formation.ts';
-import { bodyAt, type Body, type Legs, type Spot } from './movement.ts';
+import { CRAFT, Rules } from './craft.ts';
+import { BACK, LOOKOUT, MID, NET, coverSpot, lineAfter, lineDepth, spotX, type Line } from './formation.ts';
+import { bodyAt, setOff, type Body, type Legs, type Spot } from './movement.ts';
 import { End, Flight, losesPoint, simulate, type EndKind, type Launch } from './physics.ts';
 import { Rng, hash } from './rng.ts';
 import { rhythmOf } from './signature.ts';
@@ -137,6 +137,12 @@ export function readDelay(ctx: PointContext, i: number, b: Body, hitter: number,
   return Math.max(b.delay, react) + CAUGHT * Math.hypot(b.vx, b.vy);
 }
 
+/** How much of a surprise it still is, on the scale of `ShotSpec.read`, for whoever waits at the net for a ball from outside, and within how many metres of it that is. */
+const AWAITED = { read: 0.8, near: 1.7 };
+/** The `read` of a stroke that was hit from `c`, for this body: whoever went to the net for it has been waiting for it. */
+export const awaited = (ctx: PointContext, c: Contact, b: Pick<Body, 'x' | 'y'>, read: number): number =>
+  ctx.rules >= Rules.Guard && c.kind === Kind.Outside && Math.abs(b.y) < AWAITED.near && b.x * c.x > 0 ? Math.min(read, AWAITED.read) : read;
+
 /** How much more of the middle belongs to somebody who calls every ball. */
 const CALLED = 0.12;
 /** How comfortable a ball has to be before the stronger player takes it from the partner. */
@@ -238,6 +244,11 @@ export class Rally {
   readonly contacts: Contact[] = contactSet();
   winner: Team | -1 = -1;
   reason: Reason = 'winner';
+  /**
+   * What somebody does from `Body.since` on while their own ball is still in the air, instead of what stands in `bodies`: when it has gone out of
+   * the court and an opponent runs after it, one of the pair waits for it at the net and the other one covers the rest. Null when nothing changes.
+   */
+  readonly later: (Body | null)[] = [null, null, null, null];
   /** Metres run by each player in this point. */
   readonly run = new Float64Array(4);
   /**
@@ -296,6 +307,7 @@ export class Rally {
     this.surprise = 1;
     this.between = 0;
     this.wish.fill(NaN);
+    this.later.fill(null);
     this.ball = null;
     this.trail.length = 0;
     for (const team of [0, 1] as const) for (let k = 0; k < 6; k++) this.aims[6 * (1 - team) + k] = this.ctx.memory[team].aims[k]!;
@@ -325,6 +337,8 @@ export class Rally {
       copyBody(this.bodies[i]!, o.bodies[i]!);
       this.run[i] = o.run[i]!;
       this.hits[i] = o.hits[i]!;
+      const then = o.later[i];
+      this.later[i] = then ? { ...then } : null;
     }
     this.wish.set(o.wish);
     this.aims.set(o.aims);
@@ -357,6 +371,19 @@ export class Rally {
   get receiver(): number {
     // From the right you serve to the opponents' right.
     return (teamOf(this.server) === 0 ? 2 : 0) + (this.fromRight ? 1 : 0);
+  }
+
+  /** The body of player `i` that counts at this moment, in seconds after the last hit: see `later`. */
+  bodyOf(i: number, at: number): Body {
+    const then = this.later[i];
+    return then && at >= then.since ? then : this.bodies[i]!;
+  }
+
+  /** From now on that is the only one there is. */
+  private settle(i: number, at: number): void {
+    const b = this.bodyOf(i, at);
+    if (b !== this.bodies[i]) copyBody(this.bodies[i]!, b);
+    this.later[i] = null;
   }
 
   private place(i: number, x: number, y: number): void {
@@ -426,6 +453,7 @@ export class Rally {
       const b = bodies[i]!;
       const ox = b.x;
       const oy = b.y;
+      this.settle(i, c.t);
       if (i !== h) advance(b, seats[i]!.legs, c.t);
       else if (!serving) {
         standAt(b, seat.legs, c);
@@ -495,7 +523,7 @@ export class Rally {
     this.recoverTo(ch, c, team, dir, time);
 
     // 5. The other pair reads the ball and decides whose it is.
-    this.receive(other, ch);
+    this.receive(other, ch, c);
   }
 
   /**
@@ -504,6 +532,7 @@ export class Rally {
    */
   turn(i: number, at: number, x: number, y: number): void {
     const b = this.bodies[i]!;
+    this.settle(i, at);
     const { x: ox, y: oy } = b;
     advance(b, this.ctx.seats[i]!.legs, at);
     this.run[i] = this.run[i]! + Math.hypot(b.x - ox, b.y - oy);
@@ -521,6 +550,7 @@ export class Rally {
    */
   steer(i: number, at: number, x: number, y: number, pace = 1): void {
     const b = this.bodies[i]!;
+    this.settle(i, at);
     this.trail.push({ ...b });
     const { x: ox, y: oy } = b;
     advance(b, this.ctx.seats[i]!.legs, at);
@@ -656,7 +686,7 @@ export class Rally {
     return i === this.steerable && this.ctx.physics.lured;
   }
 
-  private receive(team: Team, ch: Choice): void {
+  private receive(team: Team, ch: Choice, c: Contact): void {
     const { ctx, bodies } = this;
     const { seats } = ctx;
     const a = team * 2;
@@ -668,7 +698,7 @@ export class Rally {
     this.between = 0;
     for (const i of [a, b]) {
       const body = bodies[i]!;
-      body.delay = readDelay(ctx, i, body, this.hitter, stroke.read, surprise);
+      body.delay = readDelay(ctx, i, body, this.hitter, awaited(ctx, c, body, stroke.read), surprise);
     }
     if (!serve) this.notice(team, ch.tx);
 
@@ -758,6 +788,31 @@ export class Rally {
     coverSpot(ctx, mate, o.x, o.y, cover);
     bodies[mate]!.tx = cover.x;
     bodies[mate]!.ty = cover.y;
+    if (best === Kind.Outside && ctx.rules >= Rules.Guard) this.wait((1 - team) as Team, Math.sign(o.x));
+  }
+
+  /**
+   * Their own ball has gone out over the side at `side`, and an opponent runs after it. Whoever is nearest to the gate there waits for it at the
+   * net, because it may come back low or into the net itself, and their partner covers the rest of the court. The better somebody is, the more
+   * often they think of that; whoever doesn't stays where they were and watches.
+   */
+  private wait(team: Team, side: number): void {
+    const { bodies, ctx } = this;
+    const dir = facing(team);
+    const on = [team * 2, team * 2 + 1].map((i) => {
+      const { legs } = ctx.seats[i]!;
+      const b = bodies[i]!;
+      return setOff(b, legs, Math.max(b.since + b.delay, flight.leftT + legs.reaction), newBody());
+    }) as [Body, Body];
+    const near = on[0].x * side > on[1].x * side ? 0 : 1;
+    const seat = ctx.seats[team * 2 + near]!;
+    if (seat.index !== this.steerable && (hash(this.seed, this.strokes, 8) >>> 0) / 2 ** 32 >= seat.alert) return;
+    on.forEach((b, k) => {
+      const { x, y } = k === near ? LOOKOUT.waits : LOOKOUT.covers;
+      b.tx = x * side;
+      b.ty = -dir * y;
+      this.later[team * 2 + k] = b;
+    });
   }
 
   /** Nobody gets there. */

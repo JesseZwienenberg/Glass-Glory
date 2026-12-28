@@ -1,5 +1,5 @@
 import { GATE, HALF_LENGTH, HALF_WIDTH, facing, netHeight, sideFenceHeight, sideGlassHeight } from './court.ts';
-import { ARM, HOOK, Kind, LEAP, hardOf, jamOf, lowOf, rushOf, type Contact } from './contact.ts';
+import { ARM, BY_NET, HOOK, Kind, LEAP, atFoot, hardOf, jamOf, lowOf, rushOf, type Contact } from './contact.ts';
 import { CRAFT, NOW, Rules, averageOf, besides, dialsOf, greenIn, greenOf } from './craft.ts';
 import { freeFlight, type Launch, type Physics } from './physics.ts';
 import { NONE, qualitiesOf, qualityIn, type Qualities } from './qualities.ts';
@@ -668,6 +668,7 @@ export function gauge(p: SimPlayer, c: Contact, rules: Rules = NOW): Contact {
   const beyond = c.kind === Kind.Outside;
   const back = HALF_LENGTH - Math.abs(c.y);
   if (back < 0.7 && !beyond) c.room = 1 + 2.6 * (0.7 - back);
+  if (atFoot(c)) c.room = 1 + BY_NET.tight * (1 - Math.abs(c.y) / BY_NET.foot);
   if (beyond) m *= STRANGE;
   if (c.kind === Kind.Behind || c.kind === Kind.Legs) m *= BLIND;
   const side = Math.abs(HALF_WIDTH - Math.abs(c.x));
@@ -842,6 +843,7 @@ export function flightTime(c: Contact, s: Stroke, tx: number, ty: number): numbe
     // A better lobber can afford a lower, faster lob. Never below racket height.
     const top = Math.max(c.z + 1, s.apex * (c.flair && s.spec.name === 'lob' ? c.flair.loft : 1));
     const usual = Math.sqrt((2 * (top - c.z)) / G) + Math.sqrt((2 * top) / G);
+    if (atFoot(c)) return Math.max(usual, overOwn(c, Math.abs(c.y) / Math.abs(ty - c.y), c.x, LOB_ROOM));
     if (c.kind === Kind.Behind) return Math.min(usual, onGlass(c, ty));
     const over = entryOf(c, tx, ty);
     if (!over) return usual;
@@ -878,6 +880,10 @@ export function flightTime(c: Contact, s: Stroke, tx: number, ty: number): numbe
   }
   return time;
 }
+
+/** The shortest flight that is `room` metres above their own net when it gets there, at `x`, with this `share` of its way behind it. */
+const overOwn = (c: Contact, share: number, x: number, room: number): number => Math.sqrt((2 * Math.max(0, netHeight(x) + room - c.z * (1 - share))) / (G * share * (1 - share)));
+const LOB_ROOM = 0.35;
 
 /** Spin vector for a shot that travels in direction (dx, dy). */
 function setSpin(l: Launch, s: Stroke, dx: number, dy: number): void {
@@ -1027,6 +1033,8 @@ const JUST_PAST = specs(['drop', 'ground', 'lob']);
 const FAR_PAST = specs(['drop', 'lob']);
 /** Where no way leads through it. */
 const OVER = specs(['lob']);
+/** For a ball that lies right in front of the own net: just over it, or high over them. */
+const LIFTS = specs(['drop', 'lob']);
 /** Metres from the net from which a drop shot is out of reach for most people. */
 const DROP_FROM = 6;
 /** Whether a drive with hardly any power is a drop shot from here: after the bounce, and not too far back, unless somebody is known for it. */
@@ -1054,6 +1062,7 @@ const overheads = (c: Contact): readonly ShotSpec[] => (c.arm && c.z > ARM.side 
 
 function usualShots(c: Contact, isReturn: boolean): readonly ShotSpec[] {
   const depth = Math.abs(c.y);
+  if (atFoot(c)) return LIFTS;
   switch (c.kind) {
     case Kind.Serve:
       return SERVE;
@@ -1101,7 +1110,7 @@ const PUNCHES: readonly Idea[] = [idea('volley', 'volley', 0, SPINS.volley.usual
 
 /** The first thoughts about a shot. Nobody thinks of a drop volley from far away or from the ankles. */
 export const ideasFor = (spec: ShotSpec, c: Contact): readonly Idea[] =>
-  spec.name === 'sidewall' ? offTheSide(PLAIN[spec.id]!, c) : spec.name !== 'volley' ? (c.kind === Kind.Outside ? throughGate(PLAIN[spec.id]!, c) : caught(c) ? upClose(PLAIN[spec.id]!, c) : PLAIN[spec.id]!) : dropable(c) ? PUNCHES : FAR_PUNCHES;
+  atFoot(c) ? overNet(PLAIN[spec.id]!, c) : spec.name === 'sidewall' ? offTheSide(PLAIN[spec.id]!, c) : spec.name !== 'volley' ? (c.kind === Kind.Outside ? throughGate(PLAIN[spec.id]!, c) : caught(c) ? upClose(PLAIN[spec.id]!, c) : PLAIN[spec.id]!) : dropable(c) ? PUNCHES : FAR_PUNCHES;
 const FAR_PUNCHES = PUNCHES.slice(0, 2);
 const dropable = (c: Contact): boolean => c.z > 0.6 && Math.abs(c.y) < 5.5;
 
@@ -1119,7 +1128,7 @@ const WIDE: readonly (readonly Idea[])[] = SHOTS.map((shot) => {
 const SOFT_DRIVES: readonly Idea[] = [...WIDE[SHOT_SPECS.ground.id]!, idea('ground', 'drop', -1, DROP_SLICE), idea('ground', 'drop', -1, -1)];
 /** Everything about a shot that is worth trying in a search: from soft to hard, and with less and more spin. */
 export const allIdeasFor = (spec: ShotSpec, c: Contact): readonly Idea[] =>
-  spec.name === 'sidewall' ? offTheSide(WIDE[spec.id]!, c) : spec.name === 'volley' && !dropable(c) ? WIDE_FAR : c.kind === Kind.Outside ? throughGate(WIDE[spec.id]!, c) : caught(c) ? upClose(WIDE[spec.id]!, c) : spec.name === 'ground' && dropsFrom(c) ? SOFT_DRIVES : WIDE[spec.id]!;
+  atFoot(c) ? overNet(WIDE[spec.id]!, c) : spec.name === 'sidewall' ? offTheSide(WIDE[spec.id]!, c) : spec.name === 'volley' && !dropable(c) ? WIDE_FAR : c.kind === Kind.Outside ? throughGate(WIDE[spec.id]!, c) : caught(c) ? upClose(WIDE[spec.id]!, c) : spec.name === 'ground' && dropsFrom(c) ? SOFT_DRIVES : WIDE[spec.id]!;
 const WIDE_FAR = WIDE[SHOT_SPECS.volley.id]!.filter((i) => i.power! > -1);
 
 /** Where along the gate a ball can come in, from the net: around the post on their side, or over the net from ours. */
@@ -1275,6 +1284,16 @@ function throughGate(ideas: readonly Idea[], c: Contact): readonly Idea[] {
   const targets = name === 'drop' ? netTargets(c) : gateTargets(c);
   return ideas.map((i) => ({ ...i, targets }));
 }
+/** For one that lies in front of the own net: it has to go up so steeply that it comes down close behind it, wherever that is across the court. */
+function overNet(ideas: readonly Idea[], c: Contact): readonly Idea[] {
+  if (ideas[0]!.spec.name === 'lob') return ideas;
+  const own = c.x * theirs(c);
+  const targets = [...[-LIFT_WIDE, 0, LIFT_WIDE].filter((x) => Math.abs(x - own) > 1.2), own].map((x) => [x, LIFT_DEEP] as const);
+  return ideas.map((i) => ({ ...i, targets }));
+}
+/** Metres from the middle of the court and from the net at which that comes down. */
+const LIFT_WIDE = 3.6;
+const LIFT_DEEP = 1.1;
 /** And for one off the own side glass: which places it can get to depends on where the ball is as well. */
 function offTheSide(ideas: readonly Idea[], c: Contact): readonly Idea[] {
   const targets = sideTargets(c);

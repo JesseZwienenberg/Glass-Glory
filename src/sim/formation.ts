@@ -11,6 +11,12 @@ export type Line = typeof NET | typeof MID | typeof BACK;
 /** At the net a pair stands closer together: the side glass does not help the opponents there. */
 const NET_WIDTH = 0.8;
 
+/**
+ * While an opponent runs after a ball outside the court: where one of the pair waits for it, close to the net and not far from the gate, and
+ * where the other one covers the rest. Metres from the middle of the court, on that side of it, and from the net.
+ */
+export const LOOKOUT = { waits: { x: 3.5, y: 1.2 }, covers: { x: -1, y: 5 } };
+
 export const MID_DEPTH = 5.4;
 export const BACK_DEPTH = 8.2;
 

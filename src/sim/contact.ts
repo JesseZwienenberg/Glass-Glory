@@ -121,6 +121,15 @@ export const LEAP = {
 export const HOOK = { from: 0.1, to: 0.38, low: 0.42, high: 0.95, best: 0.85, less: 0.5, aim: 0.75 };
 /** How steep a ball can go down from here and still clear the net: see `LEAP`. */
 export const steepOf = (depth: number, z: number): number => (z - LEAP.net) / Math.max(0.1, depth);
+/**
+ * A ball that somebody hit from outside through the gate and into the net, for whoever waits there. They get it from as close to the net as `near`,
+ * and anything within `foot` of it and lower than `high` can only go up and over: the net is in the way of the racket, which makes it up to `tight`
+ * harder. Slower than `slow` across the floor, in m/s, it has come off the net.
+ */
+export const BY_NET = { near: 0.07, foot: 0.9, high: 0.8, tight: 1, slow: 5 };
+/** Whether this ball lies right in front of their own net, so that the only way is up. */
+export const atFoot = (c: Pick<Contact, 'guarded' | 'kind' | 'x' | 'y' | 'z'>): boolean =>
+  c.guarded && (c.kind === Kind.Ground || c.kind === Kind.Volley) && Math.abs(c.y) < BY_NET.foot && c.z < BY_NET.high;
 const between = (v: number, { from, to }: { from: number; to: number }): number => share((v - from) / (to - from));
 
 /**
@@ -193,6 +202,8 @@ export class Contact {
   arm = false;
   /** See `Physics.angles`. */
   angles = false;
+  /** See `Flight.guarded`. */
+  guarded = false;
   /** What makes this ball hard for this player; filled in by `gauge` in shots.ts. */
   trouble = 1;
   paceTrouble = 0;
@@ -239,6 +250,7 @@ export class Contact {
     this.tidy = o.tidy;
     this.arm = o.arm;
     this.angles = o.angles;
+    this.guarded = o.guarded;
     this.trouble = o.trouble;
     this.paceTrouble = o.paceTrouble;
     this.room = o.room;
@@ -362,6 +374,7 @@ export function findContacts(
   const back = -facing(team);
   const n = f.n;
   const highest = f.arm ? ARM.reach : MAX_HEIGHT;
+  const nearest = f.guarded ? BY_NET.near : 0.25;
   const behind = f.rescues ? Math.max(BEHIND.from, body.y * back + BEHIND.past) : Infinity;
   const legged = legs.showy > 0 ? Math.max(BEHIND.from, body.y * back + LEGS.past) : Infinity;
   // From `goes` on it is a ball that goes back over the net. Nobody runs after that before they see it, and good players know what to do with it.
@@ -381,7 +394,7 @@ export function findContacts(
     const x = f.x[i]!;
     const beyond = isOutside(x);
     // Beside the court there is no net to stay behind.
-    if (depth < 0.25 && !beyond) continue;
+    if (depth < nearest && !beyond) continue;
     const stage = f.stage[i]!;
     if (stage < fromStage) continue;
     // Out there is room for a full swing at the hip, and nobody smashes at a fence.
@@ -438,7 +451,7 @@ export function findContacts(
     }
     if (slack <= 0) continue;
     let score = spare(kind, slack) * heightScore(kind, z, f.arm);
-    if (stage > 0) score *= roomScore(x, y) * (1 - 0.45 * halfVolleyOf(f.t[i]! - f.bounceT));
+    if (stage > 0) score *= roomScore(x, y) * (1 - 0.45 * half(f, i));
     // Everybody prefers to take the ball a little earlier and further forward.
     score *= 1 - 0.022 * Math.max(0, depth);
     if (score > bestScore[kind]!) {
@@ -475,6 +488,7 @@ export function findContacts(
     c.tidy = f.tidy;
     c.arm = f.arm;
     c.angles = f.angles;
+    c.guarded = f.guarded;
     c.t = f.t[i]!;
     c.x = f.x[i]!;
     c.y = f.y[i]!;
@@ -487,7 +501,7 @@ export function findContacts(
     c.wz = f.wz[stage]!;
     c.walls = stage > 1 ? stage - 1 : 0;
     c.aside = c.walls > 0 && f.tidy && offSide(f, c.t);
-    c.halfVolley = stage > 0 ? halfVolleyOf(c.t - f.bounceT) : 0;
+    c.halfVolley = stage > 0 ? half(f, i) : 0;
     c.slack = bestSlack[k]!;
     c.comfort = score;
     // With time to spare a player steps around the ball to use the forehand.
@@ -499,6 +513,9 @@ export function findContacts(
   }
   return best;
 }
+
+/** How much of a half-volley it is. One that only drops down from the net is so slow that there is nothing hard about that. */
+const half = (f: Flight, i: number): number => (f.guarded && Math.hypot(f.vx[i]!, f.vy[i]!) < BY_NET.slow ? 0 : halfVolleyOf(f.t[i]! - f.bounceT));
 
 /** The first sample of a flight at which the ball is about to go back over the net. */
 function goesFrom(f: Flight, back: number): number {

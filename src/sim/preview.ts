@@ -3,7 +3,7 @@ import { sideOf } from './context.ts';
 import { HALF_WIDTH, SERVICE_LINE, facing, partnerOf, teamOf } from './court.ts';
 import { timeToReach, type Body } from './movement.ts';
 import { BALL_RADIUS, End, Ev, Flight, free, freeFlight, losesPoint, simulate, type Launch, type OwnGlass, type Physics, type ServeBox } from './physics.ts';
-import { advance, followDelay, readDelay, readiness, recoverDelay, strainOf, type Choice, type Rally } from './rally.ts';
+import { advance, awaited, followDelay, readDelay, readiness, recoverDelay, strainOf, type Choice, type Rally } from './rally.ts';
 import { Rng } from './rng.ts';
 import { dropsFrom, flightTime, intoNet, newStroke, paceOf, perturb, solveLaunch, spreadFactor, spreadOf, startX, strokeOf, type Spread } from './shots.ts';
 
@@ -262,8 +262,8 @@ export function bodiesAfter(r: Rally, ch: Choice): Body[] {
   const team = teamOf(h);
   const c = r.contacts[ch.contact]!;
   const { read } = strokeOf(skills, ch, stroke, dropsFrom(c));
-  const bodies = r.bodies.map((from, i) => {
-    const b = { ...from };
+  const bodies = r.bodies.map((_, i) => {
+    const b = { ...r.bodyOf(i, c.t) };
     const legs = seats[i]!.legs;
     if (i !== h) advance(b, legs, c.t);
     else if (ch.shot !== 'serve') standAt(b, legs, c);
@@ -273,7 +273,7 @@ export function bodiesAfter(r: Rally, ch: Choice): Body[] {
   bodies.forEach((b, i) => {
     if (i === h) b.delay = recoverDelay(stroke, c);
     else if (i === partnerOf(h)) b.delay = followDelay(b, chemistry[team], r.ctx.seats[i]!.sense);
-    else b.delay = readDelay(r.ctx, i, b, h, read, surprise);
+    else b.delay = readDelay(r.ctx, i, b, h, awaited(r.ctx, c, b, read), surprise);
   });
   return bodies;
 }
