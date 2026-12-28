@@ -1,6 +1,6 @@
 import { facing, teamOf } from './court.ts';
 import { CRAFT, NOW, Rules, greenOf } from './craft.ts';
-import { WONDER, leapOf, legsOf, type Legs } from './movement.ts';
+import { PRACTICE, WONDER, leapOf, legsOf, type Legs } from './movement.ts';
 import { DOUBTS, HOLD, NORMAL_CONDITIONS, physicsOf, type Conditions, type Physics } from './physics.ts';
 import { flairIn } from './players.ts';
 import { qualitiesOf, qualityIn } from './qualities.ts';
@@ -125,12 +125,13 @@ export function seatOf(player: SimPlayer, index: number, mind: Mind, fatigue = 0
 const alertOf = (a: Attributes): number => Math.max(0.05, Math.min(0.95, 1 - 0.95 * greenOf(a)));
 
 /** The legs of a player, and what they dare to do with them. */
-const legsWith = (p: SimPlayer, fatigue: number, flair: Flair | null, rules: Rules, by: number): Seat['legs'] =>
-  ({
-    ...legsOf(p.attributes, fatigue, flair, rules, by),
-    showy: rules >= Rules.Legs ? flairIn(p) : 0,
-    ...(rules >= Rules.Tap && { leap: leapOf(p.attributes), wonder: WONDER.now }),
-  });
+const legsWith = (p: SimPlayer, fatigue: number, flair: Flair | null, rules: Rules, by: number): Seat['legs'] => {
+  const legs = legsOf(p.attributes, fatigue, flair, rules, by);
+  if (rules >= Rules.Legs) legs.showy = flairIn(p);
+  if (rules >= Rules.Tap) [legs.leap, legs.wonder] = [leapOf(p.attributes, rules), WONDER.now];
+  if (rules >= Rules.Practice) legs.unsure = PRACTICE.takes * (1 - legs.leap);
+  return legs;
+};
 
 /** Tired legs and nerves, for somebody who may have their own way with them. */
 const strainWith = (a: Attributes, fatigue: number, pressure: number, flair: Flair | null, rules: Rules): number =>
