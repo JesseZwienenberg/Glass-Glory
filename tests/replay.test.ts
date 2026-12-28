@@ -411,8 +411,8 @@ describe('in a match', () => {
           p.phase.value = 'live';
           (p as unknown as { then: () => void }).then = () => (p as unknown as { finishPoint: () => void }).finishPoint();
         } else {
-          // Not before the ball is dead: that would say who wins.
-          expect(p.asks.value).toBe(false);
+          // Until the ball is dead only the point before it is there to see: anything else would say who wins.
+          expect(p.dead.value).toBe(false);
         }
         on.over!();
         last = film;
@@ -427,6 +427,124 @@ describe('in a match', () => {
     }
     vi.useRealTimers();
     for (const n of Object.values(asked)) expect(n).toBeGreaterThan(3);
+  });
+
+  test('looking back in the middle of the next point changes nothing in it', () => {
+    vi.useFakeTimers();
+    change({ seen: ['skipped', 'yours'] });
+    /** A whole match with a clock like that of the director, and a thumb that pushes somewhere else for every ball. `looks`: in which phase and how often I look back. */
+    const match = (seed: number, looks: Record<string, number>): { save: string; shots: string[]; looked: Record<string, number> } => {
+      const on: Events = {};
+      let [film, o, t, frozen, over, clock] = [null as Film | null, {} as PlayOptions, 0, false, false, 0];
+      const looked: Record<string, number> = { live: 0, shot: 0, montage: 0, stakes: 0 };
+      const shots: string[] = [];
+      const often = new Map<string, number>();
+      let replays = false;
+      const director = {
+        on, untricked: true, me: 0, target: null, marks: null, view: 'behind', flows: false, get t() { return t; },
+        roll: (f: Film, now: PlayOptions) => {
+          [film, o, t, frozen, over, replays] = [f, now, now.from ?? t, false, false, false];
+        },
+        approach: (_: Film, least: number) => least, skip: (go: () => void) => go(), layers: () => {}, setTags: () => {},
+        replay: () => { replays = true; }, rerun: () => { [replays, t] = [true, -99]; },
+      } as unknown as Director;
+      const s = new Session(newSave(setupFor(seed, 0), 0));
+      let done = 0;
+      const p = new Play(s, ['You', 'Bea', 'Cas', 'Dee'], director, { changed: () => {}, played: () => {}, done: () => { done++; } });
+      p.start();
+      let ball = '';
+      let set = -1;
+      const was = (): unknown[] => [p.phase.value, s.film!.strokes.length, p.decision.value?.choice, p.power.value, p.spin.value, p.hint.value, p.score.value.played];
+      for (let n = 0; n < 400000 && !done; n++) {
+        const phase = p.phase.value;
+        clock++;
+        const here = `${phase} ${s.save.keys.length} ${p.score.value.played} ${s.film?.strokes.length}`;
+        // Twice at the most for the same ball, or the match never gets any further. The second time may be before I am back where I was.
+        if (looks[phase] && p.asks.value && clock % looks[phase]! === 0 && !(phase === 'montage' && p.dead.value) && (often.get(here) ?? 0) < 2) {
+          often.set(here, (often.get(here) ?? 0) + 1);
+          const [then, at] = [was(), t];
+          looked[phase]!++;
+          p.askAgain();
+          expect(p.phase.value).toBe('replay');
+          expect(p.hint.value).toBeNull();
+          p.tap();
+          // Back before where it was, and never far from there.
+          expect(p.phase.value).not.toBe('replay');
+          if (at > 0) {
+            expect(t).toBeLessThanOrEqual(at);
+            expect(at - t).toBeLessThan(2.6);
+          }
+          if (phase === 'shot') {
+            // The ball comes by once more, and time stands still in the same place with the same shot ready.
+            for (let k = 0; k < 400 && !frozen; k++) step();
+            expect(t).toBeCloseTo(at, 9);
+            expect(was()).toEqual(then);
+          }
+          continue;
+        }
+        if (replays) {
+          on.end!();
+          continue;
+        }
+        if (phase === 'stakes' && t > 0.2) vi.advanceTimersByTime(6000);
+        if (phase === 'tell') {
+          p.confirm();
+          continue;
+        }
+        if (phase === 'shot') {
+          // First I change something, and then I may look back before I play it.
+          if (set !== s.film!.strokes.length) {
+            set = s.film!.strokes.length;
+            if (!p.decision.value!.picked) p.pickShot(p.decision.value!.choice.shot);
+            p.setPower(((shots.length % 5) - 2) / 2);
+            continue;
+          }
+          set = -1;
+          shots.push(JSON.stringify([t.toFixed(6), p.decision.value!.choice]));
+          p.confirm();
+          continue;
+        }
+        // The thumb changes its mind halfway: what happened before that has to stay as it was.
+        const now = `${s.save.keys.length} ${s.since} ${ball.endsWith('late') && ball.startsWith(`${s.save.keys.length} ${s.since} `) || t > s.since + 0.5 ? 'late' : 'early'}`;
+        if (now !== ball && phase === 'live') {
+          ball = now;
+          const a = s.since * 7 + (now.endsWith('late') ? 2 : 0);
+          on.steer!({ kind: 'push', x: Math.sin(a), y: Math.cos(a), pace: 1 });
+        }
+        step();
+      }
+      function step(): void {
+        const { live } = o;
+        live?.drive(t);
+        // The same moments in every match: what is in between is up to the phone.
+        const before = t;
+        t = Math.round((t + 0.02) * 50) / 50;
+        while (live && !frozen && live.due <= t) {
+          const at = Math.max(before, live.due);
+          frozen = live.tick(live.due);
+          if (frozen) t = at;
+        }
+        if (frozen) on.freeze!();
+        if (!film?.over) return;
+        if (!over && t >= film.over.at) {
+          over = true;
+          on.over!();
+        }
+        if (over && t > film.over.at + 1.5) on.end!();
+      }
+      p.stop();
+      expect(done).toBe(1);
+      return { save: JSON.stringify(s.save), shots, looked };
+    };
+    for (const seed of [1, 2]) {
+      const plain = match(seed, {});
+      expect(plain.shots.length).toBeGreaterThan(10);
+      const looks = match(seed, { live: 37, shot: 2, montage: 61, stakes: 29 });
+      for (const phase of ['live', 'shot', 'montage', 'stakes']) expect(looks.looked[phase], phase).toBeGreaterThan(3);
+      expect(looks.shots).toEqual(plain.shots);
+      expect(looks.save).toBe(plain.save);
+    }
+    vi.useRealTimers();
   });
 
   test('afterwards every point I played is there, as it was', () => {
