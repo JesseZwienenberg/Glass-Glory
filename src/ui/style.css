@@ -185,6 +185,8 @@ small { font-size: 15px; line-height: 1.2; }
 .lower .line { max-width: 34ch; font-size: 22px; line-height: 1.2; text-wrap: balance; }
 .shout { display: block; font-size: 58px; font-weight: 800; line-height: 1; margin-bottom: 4px; animation: shout 0.28s cubic-bezier(0.2, 0.9, 0.3, 1); }
 .ending.good .shout { color: var(--ball); }
+.replay .auto { width: fit-content; margin: 0 0 8px; padding: 3px 18px 4px 10px; background: var(--ball); color: #101a05; font-weight: 700; clip-path: polygon(0 0, 100% 0, calc(100% - var(--slant)) 100%, 0 100%); }
+.replay strong { display: block; font-size: 40px; font-weight: 800; line-height: 1; animation: shout 0.28s cubic-bezier(0.2, 0.9, 0.3, 1); }
 @keyframes shout { from { transform: scale(1.35); opacity: 0; transform-origin: left; } }
 
 .bars { display: flex; align-items: center; gap: 2px; height: 40px; margin-top: 14px; }

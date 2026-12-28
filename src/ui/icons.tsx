@@ -21,3 +21,5 @@ export const Head = icon('M8.5 13a4 4 0 1 1 0-8 4 4 0 0 1 0 8zM2 21c0-7 13-7 13 
 export const Eye = icon('M2 12c5-7 15-7 20 0-5 7-15 7-20 0zM12 9.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5z');
 /** Points that go by quickly. */
 export const Forward = icon('M4 6l7 6-7 6zM13 6l7 6-7 6z');
+/** Something is shown again. */
+export const Rewind = icon('M20 6l-7 6 7 6zM11 6l-7 6 7 6z');

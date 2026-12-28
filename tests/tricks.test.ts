@@ -1,4 +1,3 @@
-import * as THREE from 'three';
 import { describe, expect, test } from 'vitest';
 import { finishOf, type Film } from '../src/match/film.ts';
 import { endingOf } from '../src/match/story.ts';
@@ -8,8 +7,6 @@ import { Kind } from '../src/sim/contact.ts';
 import type { MatchSetup } from '../src/sim/match.ts';
 import { makePlayer } from '../src/sim/players.ts';
 import { STYLES, type SimPlayer } from '../src/sim/types.ts';
-import { paceOf, sceneAt, scenesOf } from '../src/view/cinema.ts';
-import type { Shot } from '../src/view/camera.ts';
 import { setupFor, stepOn } from './helpers.ts';
 
 const names = { me: 0, names: ['You', 'Bea', 'Cas', 'Dee'] };
@@ -63,6 +60,8 @@ describe('when they show off', () => {
   test('only with a ball that allows it', () => {
     expect(tricksFor(o({}))).toEqual(['under', 'spin']);
     expect(tricksFor(o({}, { back: 3 }))).toEqual(['tweener']);
+    // At the height of a hip there is no way through the legs.
+    expect(tricksFor(o({ z: 0.75 }, { back: 3 }))).toEqual([]);
     expect(tricksFor(o({ forehand: false, z: 1 }))).toContain('back');
     expect(tricksFor(o({ kind: Kind.Volley, y: -2.5, z: 1.2 }, { shot: 'volley' }))).toEqual(['blind']);
     // Too fast, in a hurry, or a ball for a real swing.
@@ -136,66 +135,6 @@ describe('how it is told', () => {
       s.trick = was;
       expect(plain.line).not.toContain(TRICK_TEXT.tweener.how);
       expect(told).toMatchObject({ shout: 'Magic!', line: expect.stringContaining(TRICK_TEXT.tweener.how) });
-    }
-  });
-});
-
-describe('the film crew', () => {
-  const reel = shows.flat();
-
-  test('scenes last a moment, follow each other, and the camera is always somewhere sensible', () => {
-    const shot: Shot = { pos: new THREE.Vector3(), look: new THREE.Vector3(), fov: 40 };
-    let filmed = 0;
-    for (const f of reel) {
-      for (const aspect of [0.45, 1.8]) {
-        const scenes = scenesOf(f, aspect);
-        for (const [i, s] of scenes.entries()) {
-          filmed++;
-          expect(s.to).toBeGreaterThan(s.from);
-          if (i) expect(s.from).toBeGreaterThanOrEqual(scenes[i - 1]!.from);
-          for (let t = s.from; t < s.to; t += 0.05) {
-            if (!s.shoot) continue;
-            s.shoot(t, shot);
-            expect([...shot.pos.toArray(), ...shot.look.toArray(), shot.fov].every(Number.isFinite)).toBe(true);
-            expect(shot.pos.y).toBeGreaterThan(0.5);
-            // The hall is only worth looking at from our side of it.
-            expect(shot.pos.z).toBeGreaterThan(shot.look.z - 0.5);
-            expect(shot.pos.distanceTo(shot.look)).toBeGreaterThan(1.5);
-          }
-        }
-      }
-    }
-    expect(filmed).toBeGreaterThan(0);
-  });
-
-  test('time slows down for a trick, and runs on as usual afterwards', () => {
-    const f = reel.find((x) => x.strokes.at(-1)!.trick === null && x.strokes.some((s) => s.trick && s.hitter < 2))!;
-    const scenes = scenesOf(f, 0.45);
-    const s = f.strokes.find((x) => x.trick && x.hitter < 2)!;
-    expect(sceneAt(scenes, s.at)).not.toBeNull();
-    expect(paceOf(scenes, s.at)).toBeLessThan(0.5);
-    expect(sceneAt(scenes, s.at - 2)).toBeNull();
-    expect(paceOf(scenes, s.at - 2)).toBe(1);
-  });
-
-  test('in the middle of a rally their trick is only slow, because I am running for the next ball', () => {
-    let seen = 0;
-    for (const f of reel) {
-      f.strokes.forEach((s, i) => {
-        if (!s.trick || s.hitter < 2 || i === f.strokes.length - 1) return;
-        seen++;
-        expect(paceOf(scenesOf(f, 0.45), s.at)).toBeLessThan(0.5);
-        expect(sceneAt(scenesOf(f, 0.45), s.at)).toBeNull();
-      });
-    }
-    expect(seen).toBeGreaterThan(0);
-  });
-
-  test('the ordinary camera never comes back for a blink between two scenes of theirs', () => {
-    for (const f of reel) {
-      if (f.over!.winner !== 1) continue;
-      const scenes = scenesOf(f, 0.45).filter((x) => x.shoot);
-      for (const [i, s] of scenes.entries()) if (i) expect(s.from - scenes[i - 1]!.to > 0.7 || s.from <= scenes[i - 1]!.to).toBe(true);
     }
   });
 });

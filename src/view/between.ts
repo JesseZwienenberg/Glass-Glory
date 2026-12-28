@@ -225,13 +225,16 @@ export function walkAfter(film: Film): Walk | null {
   return walk;
 }
 
-/** Film time at which a point has been shown: everybody has seen how it ended, and where they are going. The next one picks them up on the way. */
-export function closes(film: Film, linger: number): number {
+/**
+ * Film time at which a point has been shown: everybody has seen how it ended, and where they are going. The next one picks them up on the
+ * way. `brief`: something else comes first, so nobody has to see them walk off the court.
+ */
+export function closes(film: Film, linger: number, brief = false): number {
   const { over, next } = film;
   const five = fiveOf(film)!;
   const walk = walkAfter(film);
   if (!walk) return Math.max(over!.at + linger, five.at + 0.6);
-  if (!next!.change) return Math.max(over!.at + linger, five.at + PARTS + 0.3);
+  if (brief || !next!.change) return Math.max(over!.at + linger, five.at + PARTS + 0.3);
   // Until the first two are off the court: where the others are going is clear by then.
   const out = [0, 1, 2, 3].map((seat) => walk.passes(seat, 5.05)).sort((a, b) => a - b)[1]!;
   return clamp(out + 0.3, five.at + 1.4, five.at + 3);

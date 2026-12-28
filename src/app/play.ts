@@ -22,6 +22,7 @@ import { ELSEWHERE, STANDS_OUT, STOPS, lessonFor, type Extra, type Lesson as Tea
 import { signsAtWork, type AtWork } from '../match/signs.ts';
 import { windOf, type Wind } from '../match/wind.ts';
 import { dropsOf, fenceSays, wireSpot } from '../match/wire.ts';
+import { momentName, momentsOf } from '../match/replay.ts';
 import { asSeen, type Weighed } from '../match/review.ts';
 import type { QuickPoint, Session } from '../match/session.ts';
 import { endingOf, montageOf, playedFor, stakesOf, type Names } from '../match/story.ts';
@@ -33,8 +34,8 @@ import { lab } from './lab.ts';
 import { TEMPOS, buzz, early, firstTime, settings } from './settings.ts';
 import { echoed, rising } from './taps.ts';
 
-/** The rally runs while it is `live`. Time only stands still for my `shot`, and to `tell` something new once. */
-export type Phase = 'wait' | 'montage' | 'stakes' | 'live' | 'tell' | 'shot' | 'ending';
+/** The rally runs while it is `live`. Time only stands still for my `shot`, and to `tell` something new once. After a special point there is a `replay`. */
+export type Phase = 'wait' | 'montage' | 'stakes' | 'live' | 'tell' | 'shot' | 'ending' | 'replay';
 
 export interface Decision {
   /** What I can do with the ball at this moment. */
@@ -99,6 +100,10 @@ const SHOWN = 0.35;
 const BESIDE = 0.8;
 /** How fast a point goes by that I only watch, and that has to be over soon. */
 const BRISKLY = 1.25;
+/** How far the picture of a replay is raised, as a share of the screen: the words are at the bottom. */
+const RAISED = 0.05;
+/** Parts of a match in which there is nothing to do but look. */
+export const LOOKING: ReadonlySet<Phase> = new Set<Phase>(['montage', 'ending', 'replay']);
 /** Far from the court, for what is not drawn yet. */
 const AWAY = { x: 0, y: -99 };
 /** Nothing to aim yet. */
@@ -147,6 +152,8 @@ export class Play {
   readonly wind = signal<Wind | null>(null);
   readonly caption = signal('');
   readonly shout = signal<{ text: string; good: boolean } | null>(null);
+  /** What the replay shows, and who did it. */
+  readonly again = signal<{ what: string; who: string } | null>(null);
   readonly decision = signal<Decision | null>(null);
   /** One thing to know, for somebody who is new here. */
   readonly hint = signal<Hint | null>(null);
@@ -258,7 +265,7 @@ export class Play {
   stop(): void {
     this.stopped = true;
     this.clearTimers();
-    this.director.on = { ...this.director.on, freeze: undefined, over: undefined, end: undefined, drag: undefined, undrag: undefined, steer: undefined };
+    this.director.on = { ...this.director.on, freeze: undefined, over: undefined, end: undefined, again: undefined, drag: undefined, undrag: undefined, steer: undefined };
     this.director.target = null;
     this.director.marks = null;
     this.director.layers(null);
@@ -282,7 +289,7 @@ export class Play {
 
   /** A tap skips whatever is only there to look at, but never the point itself. */
   tap(): void {
-    if (this.phase.value === 'montage' || this.phase.value === 'ending' || this.given.value) this.goOn();
+    if (LOOKING.has(this.phase.value) || this.given.value) this.goOn();
   }
 
   private goOn(): void {
@@ -307,6 +314,25 @@ export class Play {
   /** Something else comes on court, and nobody could walk there from where they are now. */
   private skipTo(f: () => void): void {
     this.director.skip(() => !this.stopped && f());
+  }
+
+  /** Shows what was special about a point once more, if anything was, before the match goes on. */
+  private replay(film: Film, goOn: () => void): void {
+    const moments = momentsOf(film);
+    if (!moments.length) {
+      goOn();
+      return;
+    }
+    this.skipTo(() => {
+      this.director.target = null;
+      this.director.marks = null;
+      this.director.on.again = (m) => {
+        this.again.value = { what: momentName(film, m), who: this.names.names[film.strokes[m.stroke]!.hitter]! };
+      };
+      this.phase.value = 'replay';
+      this.then = goOn;
+      this.director.replay(film, moments, RAISED);
+    });
   }
 
   /** The points that played themselves. The best of them comes by when it is worth watching, and otherwise the match goes straight on. */
@@ -354,13 +380,17 @@ export class Play {
       });
       this.director.roll(film, { from: Math.max(0, film.strokes[from]!.at - 0.3), speed: BRISKLY, linger: why ? 5 : 1.4, drama: true, tricks });
       this.reveal = () => {
+        this.reveal = null;
+        this.director.brief = momentsOf(film).length > 0;
         this.caption.value = `${endingOf(film, this.names).line}${film.next?.change ? '. You change ends' : ''}`;
         book(show + 1);
       };
       this.then = () => {
         if (why) firstTime('skipped');
         this.meanwhile.value = line;
-        goOn();
+        // Whoever taps before the ball is dead has seen enough of this point.
+        if (this.reveal) goOn();
+        else this.replay(film, goOn);
       };
     });
   }
@@ -520,7 +550,7 @@ export class Play {
   }
 
   private ending(): void {
-    if (this.phase.value === 'montage') this.reveal!();
+    if (this.phase.value === 'montage') this.reveal?.();
     if (this.phase.value !== 'live' && this.phase.value !== 'stakes') return;
     this.next.value = -1;
     const film = this.session.film!;
@@ -534,13 +564,15 @@ export class Play {
       if (!this.practice) {
         this.score.value = after;
         this.bars.value = [...this.bars.value, { ours: won, key: true }];
+        this.director.brief = momentsOf(film).length > 0;
       }
     });
     buzz(won ? [14, 50, 24] : 30);
   }
 
   private finishPoint(): void {
-    const won = this.session.film!.over!.winner === teamOf(this.session.me);
+    const film = this.session.film!;
+    const won = film.over!.winner === teamOf(this.session.me);
     if (this.practice) {
       this.hooks.done(won);
       return;
@@ -553,8 +585,10 @@ export class Play {
     this.news = null;
     this.hooks.played(this.session.save.keys.length - 1);
     this.hooks.changed();
-    if (this.session.over) this.finishMatch();
-    else this.between();
+    this.replay(film, () => {
+      if (this.session.over) this.finishMatch();
+      else this.between();
+    });
   }
 
   private finishMatch(): void {
