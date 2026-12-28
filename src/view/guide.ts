@@ -36,7 +36,8 @@ export class Guide {
 
   constructor() {
     this.mesh = new THREE.Mesh(
-      new THREE.PlaneGeometry(2 * OUTER_WIDTH, OUTER_LENGTH).rotateX(-Math.PI / 2).translate(0, 0.024, OUTER_LENGTH / 2),
+      // Beside the court I may have to run on past the net.
+      new THREE.PlaneGeometry(2 * OUTER_WIDTH, 2 * OUTER_LENGTH).rotateX(-Math.PI / 2).translate(0, 0.024, 0),
       new THREE.ShaderMaterial({
         transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
         uniforms: {

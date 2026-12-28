@@ -398,7 +398,7 @@ function punchOf(skills: Skills, power: number, nerve: number, out: Stroke): voi
   out.dip = of(skills.dip);
   out.wobble = STEADY;
   out.most = Infinity;
-  out.far = 0;
+  out.far = dialsOf(skills.rules).far.less.volley ?? 0;
 }
 
 /** Standard deviation of one stroke at skill 50 on a comfortable ball. */
@@ -504,7 +504,7 @@ export function skillsOf(a: Attributes, racket?: Racket, flair: Flair | null = n
       const over = past(green, knee);
       // Pushing a soft ball a little harder is not a matter of strength.
       out.stretch[spec.id] = 1 - dials.stretch * raw * Math.min(1, dials.muscle[name] / SWUNG);
-      out.pace[spec.id] = masterly(spec) * (dials.heavy[name] ?? 1) * (1 - dials.muscle[name] * (green - (1 - (knee?.rest ?? 1)) * over));
+      out.pace[spec.id] = masterly(spec) * (dials.heavy[name] ?? 1) * (1 - dials.muscle[name] * ((dials.roof.share[name] ? Math.max(dials.roof.strong, green) : green) - (1 - (knee?.rest ?? 1)) * over));
       out.spin[spec.id] = dials.spin.most - dials.spin.lacks * green;
       out.spread[spec.id]! *= (1 + dials.tricky[name] * raw * Math.sqrt(raw) + (knee ? (knee.wild * over) / (1 - knee.from) : 0)) * Math.exp((dials.hands[name] ?? 0) * (2 * green - 1) - (name === 'serve' ? 0 : dials.precise.plain) - dials.precise.fine * Math.max(0, 1 - green) ** 2 - dials.precise.master * Math.max(0, 1 - raw) ** 4 - dials.quality.shot * good);
       const { slope, one, most, least } = dials.nerve;

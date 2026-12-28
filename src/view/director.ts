@@ -1041,6 +1041,9 @@ export class Director {
     const all = this.troupe.steps().map((p) => p.x);
     if (out && age > out.t - AHEAD) all.push(ballOn(s!.path, Math.max(out.t, Math.min(age, s!.path.dead)))[1]);
     if (this.frozen && this.overlayLayers?.contact) all.push(this.overlayLayers.contact.x);
+    // The whole circle where I have to be, as soon as it is there.
+    const stand = this.marks?.stand;
+    if (stand && isOutside(stand.x)) all.push(stand.x + Math.sign(stand.x) * stand.r);
     const x = all.reduce((a, b) => (Math.abs(b) > Math.abs(a) ? b : a), 0);
     // In steps of half a metre: the camera itself makes that smooth.
     return Math.abs(x) > HALF_WIDTH ? Math.sign(x) * Math.min(5, Math.ceil(2 * (Math.abs(x) - HALF_WIDTH + 0.5)) / 2) : 0;

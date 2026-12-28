@@ -47,7 +47,7 @@ export const CRAFT = {
   } as Record<Shot, number>,
   /** Share of the pace in `DATA` that a master gets on a smash or a víbora, and what goes off it for every metre further from the net than `from`, up to `to`: a share of all that is faster than `above`, in m/s. */
   heavy: { smash: 0.9, kick: 1.15, vibora: 0.9 } as Partial<Record<Shot, number>>,
-  far: { from: 2.5, to: 6.5, above: 12, less: { smash: 0.14, kick: 0.1 } as Partial<Record<Shot, number>> },
+  far: { from: 2.5, to: 6.5, above: 12, less: { smash: 0.14, kick: 0.115, volley: 0.16, vibora: 0.1, bandeja: 0.08 } as Partial<Record<Shot, number>> },
   /**
    * From this green on a smash gets wilder, and a flat one also softer more quickly: whoever is new to it hits their flat smash harder than their
    * kick. `rest` is the share of `muscle` that counts from there on, `wild` the extra spread at level 8.
@@ -58,7 +58,7 @@ export const CRAFT = {
    * more a ball can come back over the net. `left` is what still counts of the rest, `more` what every bit less green than
    * `from` adds to the share.
    */
-  roof: { share: { smash: 0.67, kick: 0.51 } as Partial<Record<Shot, number>>, from: 0.83, more: 3.5, left: 0.25 },
+  roof: { share: { smash: 0.67, kick: 0.51 } as Partial<Record<Shot, number>>, from: 0.83, more: 3.5, left: 0.25, strong: 0.03 },
   /** Extra spread at level 8 for a shot that takes years to learn. It goes away quickly at first and slowly at the end. */
   tricky: {
     serve: 0, return: 0, ground: 0, chiquita: 0.15, lob: 0.1, bajada: 0.4, boast: 0.3, volley: 0, block: 0,
@@ -112,7 +112,7 @@ const FIFTH: typeof CRAFT = {
   heavy: { smash: 0.74, kick: 0.8 },
   far: { ...CRAFT.far, less: { smash: 0.14, kick: 0.14 } },
   knee: { smash: { from: 0.75, rest: 2, wild: 2 }, kick: { from: 0.75, rest: 3.4, wild: 1 } },
-  roof: { ...CRAFT.roof, share: { smash: 0.71, kick: 0.81 } },
+  roof: { ...CRAFT.roof, share: { smash: 0.71, kick: 0.81 }, strong: -1 },
   jam: { ...CRAFT.jam, from: 12, to: 25, wide: 3, weak: 0.6 },
 };
 /** What counted before `Rules.Climb`. */
