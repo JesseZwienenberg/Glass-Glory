@@ -49,6 +49,31 @@ describe('every face', () => {
       });
     }
   });
+
+
+  test('smiles as far to the left as to the right, and with the eyes', () => {
+    for (const { id } of FACES) {
+      const { geometry: g, moves, bones, skeleton } = buildFigure(dress('A', { ...YOU, face: id, woman: id[0] === 'w' }, true), false);
+      const [pos, go] = [g.getAttribute('position'), g.getAttribute('joyGo')];
+      const eyes = new THREE.Vector3().setFromMatrixPosition(skeleton.boneInverses[B.eyeL]!.clone().invert());
+      expect(bones.length).toBeGreaterThan(B.eyeL);
+      const moving = Array.from({ length: go.count }, (_, i) => i).filter((i) => Math.hypot(go.getX(i), go.getY(i), go.getZ(i)) > 0.25);
+      let [pairs, lids] = [0, 0];
+      for (const i of moving) {
+        if (Math.hypot(Math.abs(pos.getX(i)) - Math.abs(eyes.x), pos.getY(i) - eyes.y) < 0.022) lids = Math.max(lids, go.getY(i));
+        if (pos.getX(i) < 0.004) continue;
+        // The lips touch, so there can be more than one corner in the same place on the other side.
+        const twins = moving.filter((j) => Math.hypot(pos.getX(j) + pos.getX(i), pos.getY(j) - pos.getY(i), pos.getZ(j) - pos.getZ(i)) < 0.0015);
+        if (!twins.length) continue;
+        pairs++;
+        // In metres: nobody sees half a millimetre.
+        expect(Math.min(...twins.map((j) => Math.abs(go.getY(i) - go.getY(j)))) * moves.x, id).toBeLessThan(0.0006);
+      }
+      expect(pairs, id).toBeGreaterThan(20);
+      // The lower lids come up.
+      expect(lids * moves.x, id).toBeGreaterThan(0.0012);
+    }
+  });
 });
 
 describe('a player', () => {

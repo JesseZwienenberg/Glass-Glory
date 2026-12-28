@@ -385,7 +385,13 @@ def head_of(who, bones, shirt, joints, low=None):
     skin = skin.unstack(np.concatenate(rows), np.concatenate([skin.tri, np.array(more)]))
     # The teeth, and what is around them. Nothing of it shows until the lips part.
     u, v = skin.uv.T * [[wide], [1]]
-    skin.fade[(u < 0.17) & (v > 0.72) & (v < 0.9)] = MOUTH
+    inside = (u < 0.17) & (v > 0.695)
+    skin.fade[inside] = MOUTH
+    # Where the lips meet there is a dark line on the photo, and it would go along with both of them when they part: they take the picture from
+    # a little above and below it.
+    d, twin = cKDTree(skin.pos[inside]).query(skin.pos)
+    lip = ~inside & (d < 1e-4)
+    skin.uv[lip, 1] += np.where(u[inside][twin[lip]] < 0.07, -0.004, 0.004)
     parts.append(skin)
     eyes = take(who, 'head', tris[eye], sheet)
     eyes.fade[:] = EYE
@@ -406,11 +412,21 @@ def head_of(who, bones, shirt, joints, low=None):
 def with_moods(folder, who, face, make):
     """A head as `make` cuts it out of somebody, with the face that they have at rest, and in `moods` how far every corner goes for each mood."""
     ways = np.load(folder / f"{face['who']}-moods.npz")
-    of = lambda mix: sum(much * ways[k] for k, much in mix.items())
+    # Some expressions of the library go further on one side, and that makes a smirk of a smile: both sides get the middle of the two.
+    # The lips touch: which way a corner looks tells the one from the other.
+    a, b, c = (who.pos[who.tri[:, i]] for i in range(3))
+    looks = np.zeros_like(who.pos)
+    for i in range(3):
+        np.add.at(looks, who.tri[:, i], np.cross(b - a, c - a))
+    d, twin = cKDTree(np.hstack([who.pos, 0.1 * unit(looks)])).query(np.hstack([who.pos, 0.1 * unit(looks)]) * [-1, 1, 1, -1, 1, 1])
+    even = lambda go: np.where(d[:, None] < 0.06, (go + go[twin] * [-1, 1, 1]) / 2, go)
+    of = lambda mix: even(sum(much * ways[k] for k, much in mix.items()))
     rest = of({**REST, **face.get('rest', {})})
+    # Whoever smiles more at rest has less to go: a full smile is as wide for everybody.
+    ways_ = [of(MOODS[k]) - (rest - of(REST) if k == 'joy' else 0) for k in MOODS]
     bones = who.w.shape[1]
     # As if they were bones, so that they go along with every cut.
-    who.w = np.concatenate([who.w, rest, *map(of, MOODS.values())], 1)
+    who.w = np.concatenate([who.w, rest, *ways_], 1)
     part = make()
     part.w, more = part.w[:, :bones], part.w[:, bones:]
     part.pos = part.pos + more[:, :3]
@@ -773,7 +789,7 @@ def main(library, folder):
                 x, y = [np.clip((part.uv[:, i] * sheet.shape[1 - i]).astype(int), 0, sheet.shape[1 - i] - 1) for i in (0, 1)]
                 light = light + (0.5 - 0.5 * light) * np.where(part.fade > 0, 0, sheet[y, x])
                 light = np.where(part.fade == EYE, np.maximum(light, 0.72), np.where(part.fade == LOOSE, 0.55 + 0.45 * light, light))
-                light = np.where(part.fade == MOUTH, 0.25, light)
+                light = np.where(part.fade == MOUTH, 0.1, light)
                 # The pictures have the shadows around the eyes already.
                 eyes = (joints['eyeL'] + joints['eyeR']) / 2
                 off = (part.pos - eyes) / [0.75, 0.45, 0.8]

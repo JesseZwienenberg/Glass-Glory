@@ -1,6 +1,6 @@
 /** What the players are made of for the light: skin, cloth with folds, seams and prints, and faces with their hair. */
 import * as THREE from 'three';
-import { MOUTH, bodies, facePictures, paint } from './bodies.ts';
+import { bodies, facePictures, paint } from './bodies.ts';
 import { dyeOf, skinOf, tintOf } from './faces.ts';
 import type { Figure } from './figure.ts';
 import { world } from './fx.ts';
@@ -173,7 +173,7 @@ export function wardrobe({ look, face, mood, moves }: Pick<Figure, 'look' | 'fac
       .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal = normalize(objectNormal + 2.0 * (uMood.x * joyTurn.xyz + uMood.y * strainTurn.xyz));')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed += uMood.x * uMoves.x * joyGo.xyz + uMood.y * uMoves.y * strainGo.xyz;')
       // It gets light in a mouth that opens.
-      .replace('vPrint = print;', `vPrint = print;\nif (abs(stuff.z - ${(MOUTH / 255).toFixed(4)}) < 0.01) vStuff.x += 0.6 * clamp(uMood.x + uMood.y, 0.0, 1.0);`);
+      .replace('vPrint = print;', 'vPrint = print;\nvStuff.x = min(1.0, vStuff.x + 0.7 * joyGo.w * smoothstep(0.1, 0.9, uMood.x + uMood.y));');
     s.fragmentShader = `varying vec4 vStuff; varying vec2 vPrint;
       uniform sampler2D uHair; uniform vec3 uTint, uSkin, uDye; uniform float uMuch, uHairs;\n${s.fragmentShader}`
       .replace('#include <color_fragment>', /* glsl */ `
@@ -187,12 +187,14 @@ export function wardrobe({ look, face, mood, moves }: Pick<Figure, 'look' | 'fac
         if (!eye) {${PALE.replace('0.82', '0.82 + 0.1 * hair')}}
         diffuseColor.a = loose ? there : 1.0;`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(vStuff.y, 0.72, hair);')
-      .replace('#include <lights_physical_pars_fragment>', SOFT.replace('step(0.4, vStuff.w)', '(vStuff.z > 0.9 ? 0.0 : 1.0)'))
+      .replace('#include <lights_physical_pars_fragment>', SOFT.replace('step(0.4, vStuff.w)', '(vStuff.z > 0.96 ? 0.0 : 1.0)'))
       // Hair hardly shines, or the sky would make it grey, and skin shines less than plastic.
-      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor *= eye ? 1.0 : 0.6 - 0.35 * hair;')
+      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor *= vStuff.z > 0.96 ? 1.0 : 0.6 - 0.35 * hair;')
       // A lock of hair is as light as the head it lies on, from both sides.
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif (loose) normal = normalize(vNormal);')
-      .replace('#include <aomap_fragment>', SHADE.replace('gl_FrontFacing', '(gl_FrontFacing || hair > 0.5)').replace('step(0.4, vStuff.w)', '(1.0 - hair)'));
+      .replace('#include <aomap_fragment>', SHADE.replace('gl_FrontFacing', '(gl_FrontFacing || hair > 0.5)').replace('step(0.4, vStuff.w)', '(eye ? 1.0 : 1.0 - hair)')
+        // No lamp shines into a mouth that is nearly closed, or there is a bright line between the lips.
+        .replace('gets), 0.6)', 'gets), eye && vStuff.z < 0.96 ? 1.0 : 0.6)'));
   });
   const arrived = (name: string): void => {
     if (name !== face) return;

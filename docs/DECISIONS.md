@@ -450,3 +450,5 @@ One line each: what was chosen, and why.
 - **Only two expressions, a smile and effort**: those are what you see on a court from a few metres away. Every other one costs the same again to load, and nobody would tell them apart.
 - **In a point nobody smiles**: a friendly face is right before a match and after a point, but somebody who smiles at a smash that comes at them looks fake.
 - **The expressions come from the library that the people come from**: they were made for these very faces. A smile of our own for 29 different mouths would never fit them all.
+- **A smile got eyes, and both sides of it the same** (a fresh test of the new faces): one side of the mouth went 1.5 mm higher in the library, and a mouth that smiles under eyes that don't is what makes a grin creepy.
+- **The hair along the forehead of two women stays a little ragged**: that shows only much closer than the game ever gets, and softer edges would need see-through hair, which costs a phone a lot.
