@@ -126,7 +126,8 @@ describe('on my screen', () => {
       expect(way.contact.t).toBeGreaterThanOrEqual(chance.from);
       if (!only(r)) {
         // One that they get to with nothing to spare is as good as nothing.
-        if (r.contacts.some((c) => c.ok && c.kind < Kind.Behind && c.comfort > 0.01)) expect(plainChoice(r).shot).not.toBe('boast');
+        if (r.contacts.every((c) => !c.ok || c.kind >= Kind.Behind || c.comfort < 0.01)) continue;
+        expect(plainChoice(r).shot).not.toBe('boast');
         if (chance.ways.length > 1) expect(shotsAt(chance.ways).shots.filter((s) => s !== 'tweener').at(-1)).toBe('boast');
         continue;
       }
