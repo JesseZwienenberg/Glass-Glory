@@ -187,7 +187,7 @@ export function plainTarget(r: Rally, contact: ContactKind, shot: Shot): [number
   }
   // Short and down the side that I am on: to the middle it comes to them at the net, at ease.
   if (isGate(contact, shot)) return gateAim(r.contacts[contact]!, 3.4 * Math.sign(r.contacts[contact]!.x), 4 * dir);
-  if (isGateNet(r.contacts[contact]!, shot)) return netAim(r.contacts[contact]!, 2 * Math.sign(r.contacts[contact]!.x));
+  if (isGateNet(r.contacts[contact]!, shot)) return netAim(r.contacts[contact]!, 3 * Math.sign(r.contacts[contact]!.x));
   if (caught(r.contacts[contact]!)) return caughtAim(r.contacts[contact]!, shot);
   if (isLift(r.contacts[contact]!, shot)) return [0, LIFT_DEEP * dir];
   if (shot === 'sidewall') return sideAim(r.contacts[contact]!, -2.8 * Math.sign(r.contacts[contact]!.x), 6);
