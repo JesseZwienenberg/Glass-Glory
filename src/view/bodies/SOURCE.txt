@@ -6,16 +6,19 @@ the same library.
 
 Changed: heads, arms, legs, hands and shoes of several people sewn to one man and one woman, a shirt with a collar of our own, wider shorts, the
 skirt is our own; a picture of where hair, beard and scalp are, so that hair can get another colour; clothes without a colour;
-hands closed around a racket; the same bodies again with a tenth of the triangles for the mirrors, and with fewer than 1,000 for whoever watches.
+hands closed around a racket; faces that are friendly by themselves and can smile and try hard, made of the expressions that come with every
+avatar, with darker eyes and wider pupils; the same bodies again with a tenth of the triangles for the mirrors, and with fewer than 1,000 for whoever watches.
 
 Make the files again:
   1. Clone microsoft-rocketbox, at least the folders of everybody in people.py.
+     Of whoever gives a face the file with the expressions is needed too: Export/<name>_facial.fbx.
   2. With Blender as a Python module (pip install bpy):  python3 tools/bodies/rocketbox.py <the clone> /tmp/bodies-raw
      The same Python makes the walks and runs, from Assets/Animations:  python3 tools/bodies/gaits.py <the clone>
   3. With numpy, scipy, pillow, meshoptimizer, trimesh and embreex:  python3 tools/bodies/bake.py <the clone> /tmp/bodies-raw
      `--same-pictures` leaves the pictures as they are, which is a lot faster.
 
 bodies.bin           a man and a woman with everything they can wear, their bones, what makes somebody taller, heavier, older and so on, and all heads
+                     with how far they go when they smile or try hard
 bodies.webp          the skin of arms and legs, hands, shoes, and how light the clothes are
 edge.webp            how far a place on the clothes is from the hem or the collar: white at the collar, black at a hem
 folds.webp           the folds in the clothes, and the skin from nearby

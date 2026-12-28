@@ -446,3 +446,7 @@ One line each: what was chosen, and why.
 - **The slice for a drop shot is not added by itself**: the dials do what they say, and the line under them tells that a drive this soft is a drop shot with slice and aimed short.
 - **The weights of the bots stay as they were**: newly trained ones won 48 to 50 points in 100 against them.
 - **Whoever runs out through the gate stays on their own side of the net until they are past the post**: a stroke further on pulled the body over the net already, and it jumped 70 cm from one side to the other.
+- **The faces were made friendlier and got expressions, and none was thrown out** (Jesse, 28 December: the players' faces look "a bit mortifying"): they were photographed with an empty face, stared with tiny pupils and never moved. With that repaired there was no face left that anybody would want to go, and careers keep the face they have.
+- **Only two expressions, a smile and effort**: those are what you see on a court from a few metres away. Every other one costs the same again to load, and nobody would tell them apart.
+- **In a point nobody smiles**: a friendly face is right before a match and after a point, but somebody who smiles at a smash that comes at them looks fake.
+- **The expressions come from the library that the people come from**: they were made for these very faces. A smile of our own for 29 different mouths would never fit them all.

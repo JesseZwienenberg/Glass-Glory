@@ -16,7 +16,7 @@ from PIL import Image
 from scipy.spatial import cKDTree
 
 import pictures
-from people import FACES, MAN, WOMAN
+from people import FACES, MAN, MOODS, REST, WOMAN
 
 OUT = Path(__file__).resolve().parents[2] / 'src/view/bodies'
 
@@ -38,8 +38,8 @@ JOINTS = {
 
 """What kind of stuff a part is made of: tells the game which colour it gets."""
 STUFF = ['skin', 'sock', 'shirt', 'shorts', 'shoe', 'head']
-"""On a head: loose hair, an eye, and from 0 to 200 how much of the skin of the body there is instead of the picture."""
-LOOSE, EYE = 255, 250
+"""On a head: loose hair, an eye, what is in the mouth, and from 0 to 200 how much of the skin of the body there is instead of the picture."""
+LOOSE, EYE, MOUTH = 255, 250, 240
 
 
 def unit(v):
@@ -122,7 +122,7 @@ class Part:
     def __init__(self, stuff, pos, uv, w, tri, fade=None, fingers=None):
         self.stuff, self.pos, self.uv, self.w, self.tri = stuff, pos, uv, w, tri
         self.fade = np.zeros(len(pos)) if fade is None else fade
-        self.grips = None
+        self.moods = None
 
     def stack(self):
         return np.concatenate([self.pos, self.uv, self.w, self.fade[:, None]], 1)
@@ -357,6 +357,8 @@ def head_of(who, bones, shirt, joints, low=None):
     down = np.minimum(high(p) - 0.35, p[:, 1] - 0.12)
     _, near = cKDTree(shirt.pos).query(p + (high(p) - p[:, 1])[:, None] * [0, 1, 0], k=6)
     cloth = shirt.w[near].mean(1)
+    # Whatever else goes along with the corners of a head stays where it is there.
+    cloth = np.pad(cloth, ((0, 0), (0, skin.w.shape[1] - cloth.shape[1])))
     new, rows = {}, [a]
     above = p[:, 1] > high(p) - 0.06
     for k, (t, fall) in enumerate(((0.5, 0.62), (1, 1))):
@@ -381,6 +383,9 @@ def head_of(who, bones, shirt, joints, low=None):
         for (a0, b0), (a1, b1) in zip(line, line[1:]):
             more += [(b0, a0, a1), (b0, a1, b1)]
     skin = skin.unstack(np.concatenate(rows), np.concatenate([skin.tri, np.array(more)]))
+    # The teeth, and what is around them. Nothing of it shows until the lips part.
+    u, v = skin.uv.T * [[wide], [1]]
+    skin.fade[(u < 0.17) & (v > 0.72) & (v < 0.9)] = MOUTH
     parts.append(skin)
     eyes = take(who, 'head', tris[eye], sheet)
     eyes.fade[:] = EYE
@@ -396,6 +401,21 @@ def head_of(who, bones, shirt, joints, low=None):
     whole = join(*parts)
     whole.solid = len(parts[0].tri)
     return whole
+
+
+def with_moods(folder, who, face, make):
+    """A head as `make` cuts it out of somebody, with the face that they have at rest, and in `moods` how far every corner goes for each mood."""
+    ways = np.load(folder / f"{face['who']}-moods.npz")
+    of = lambda mix: sum(much * ways[k] for k, much in mix.items())
+    rest = of({**REST, **face.get('rest', {})})
+    bones = who.w.shape[1]
+    # As if they were bones, so that they go along with every cut.
+    who.w = np.concatenate([who.w, rest, *map(of, MOODS.values())], 1)
+    part = make()
+    part.w, more = part.w[:, :bones], part.w[:, bones:]
+    part.pos = part.pos + more[:, :3]
+    part.moods = more[:, 3:]
+    return part
 
 
 def paint(part, size, value, over=3):
@@ -709,7 +729,7 @@ def main(library, folder):
             if (key[0] == 'm') != (sex == 'man'):
                 continue
             who = get(face['who'])
-            part = parts[f'head-{key}'] = head_of(who, who.bones, parts['shirt'], joints, 14.55 if sex == 'man' else None)
+            part = parts[f'head-{key}'] = with_moods(folder, who, face, lambda: head_of(who, who.bones, parts['shirt'], joints, 14.55 if sex == 'man' else None))
             eyes = (joints['eyeL'] + joints['eyeR']) / 2
             flat = part.copy()
             wide = 1.5 if 'opacity' in who.stuff else 1.0
@@ -753,6 +773,12 @@ def main(library, folder):
                 x, y = [np.clip((part.uv[:, i] * sheet.shape[1 - i]).astype(int), 0, sheet.shape[1 - i] - 1) for i in (0, 1)]
                 light = light + (0.5 - 0.5 * light) * np.where(part.fade > 0, 0, sheet[y, x])
                 light = np.where(part.fade == EYE, np.maximum(light, 0.72), np.where(part.fade == LOOSE, 0.55 + 0.45 * light, light))
+                light = np.where(part.fade == MOUTH, 0.25, light)
+                # The pictures have the shadows around the eyes already.
+                eyes = (joints['eyeL'] + joints['eyeR']) / 2
+                off = (part.pos - eyes) / [0.75, 0.45, 0.8]
+                front = (part.fade < 200) * smooth01(1.6 - np.linalg.norm(off, axis=1))
+                light = 1 - (1 - light) * (1 - 0.55 * front)
             kind = 'head' if is_head else name
             # Few triangles: no loose hair and no eyes on a head, and nothing of what is in the mouth.
             solid = part.tri
@@ -767,7 +793,7 @@ def main(library, folder):
                 least = np.concatenate([less(part.tri[~hand], CROWD['arms'], True), less(part.tri[hand], CROWD['hands'], True)])
             else:
                 least = less(solid, CROWD.get(kind, 0))
-            rows.append({'pos': part.pos, 'uv': part.uv, 'w': part.w, 'fade': part.fade, 'light': light})
+            rows.append({'pos': part.pos, 'uv': part.uv, 'w': part.w, 'fade': part.fade, 'light': light, 'moods': part.moods if is_head else np.zeros((len(part.pos), 3 * len(MOODS)))})
             ranges[name] = {'stuff': STUFF.index(part.stuff), 'at': n, 'n': len(part.pos), 'tri': [sum(map(len, idx)) * 3, len(part.tri) * 3],
                             'few': [sum(map(len, small)) * 3, len(tiny) * 3], 'crowd': [sum(map(len, watch)) * 3, len(least) * 3]}
             idx.append(part.tri + n)
@@ -783,7 +809,7 @@ def main(library, folder):
         # Along a seam every corner is there twice. Both have to go exactly the same way, or light gets through.
         total = np.bincount(weld)[:, None]
         same = lambda v: (np.stack([np.bincount(weld, c) for c in v.T], 1) / total)[weld]
-        w, pos = same(w), same(pos)
+        w, pos, moods = same(w), same(pos), same(cat('moods'))
         order = np.argsort(-w, 1, kind='stable')[:, :4]
         four = np.take_along_axis(w, order, 1)
         four = np.round(four / four.sum(1, keepdims=True) * 255)
@@ -797,6 +823,13 @@ def main(library, folder):
             hit = np.nonzero(np.abs(d).max(1) > m / 254)[0]
             a, b = int(hit.min()), int(hit.max()) + 1
             body['grips'][s] = {'from': first + a, 'n': b - a, 'at': put(np.round(d[a:b] / m * 127), 'i1'), 'size': float(m)}
+        # The heads are the last parts, and only they have moods.
+        start = min(r['at'] for k, r in ranges.items() if k.startswith('head-'))
+        body['moods'] = {}
+        for i, name in enumerate(MOODS):
+            d = moods[start:, 3 * i:3 * i + 3]
+            m = np.abs(d).max()
+            body['moods'][name] = {'from': start, 'n': len(d), 'at': put(np.round(d / m * 127), 'i1'), 'size': float(m)}
         body['uv'] = put(np.clip(np.round(cat('uv') * 65535), 0, 65535), '<u2')
         body['bone'] = put(order, 'u1')
         body['weight'] = put(four, 'u1')
