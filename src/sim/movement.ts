@@ -1,3 +1,4 @@
+import { HALF_WIDTH, OUTER_LENGTH, OUTER_WIDTH } from './court.ts';
 import { NOW, Rules, averageOf, dialsOf, greenOf } from './craft.ts';
 import type { Flair } from './signature.ts';
 import type { Attributes } from './types.ts';
@@ -70,6 +71,8 @@ export interface Body {
   steered?: boolean;
   /** Share of their speed that they use, for somebody who is steered: a walk instead of a run. */
   pace?: number;
+  /** They are outside the court, where the only way back in is through the gate. */
+  out?: boolean;
 }
 
 /** A player who is still moving glides on a little before turning. */
@@ -94,6 +97,7 @@ const legTime = (d: number, u0: number, top: number, acc: number): number => {
  * The reach map on screen and the engine both use this function.
  */
 export function timeToReach(b: Body, legs: Legs, x: number, y: number, reach = 0): number {
+  if (b.out || isOutside(x)) return timeAround(b, legs, x, y, reach);
   const glide = b.delay * GLIDE + turnOf(b);
   const dx = x - b.x - b.vx * glide;
   const dy = y - b.y - b.vy * glide;
@@ -113,21 +117,168 @@ export interface Spot {
   y: number;
   vx: number;
   vy: number;
+  /** See `Body.out`. */
+  out?: boolean;
+}
+
+export const isOutside = (x: number): boolean => x > HALF_WIDTH || x < -HALF_WIDTH;
+
+/** Between these distances from the net somebody goes through a gate: with their shoulders clear of the net and of the fence. */
+const GATE_NEAR = 0.38;
+const GATE_FAR = 0.62;
+/** Nobody gets closer to the fence than this on the outside, or further away than the free floor goes. */
+const CLEAR = 0.4;
+/** What is left of their speed for whoever turns right around in the gate. */
+const CORNER = 0.35;
+
+/**
+ * Keeps somebody outside on the free floor. Out there no net is in the way: whoever runs after a ball may run on past it, beside the
+ * court of the opponents. Only back in goes through their own gate.
+ */
+export const outerX = (x: number): number => Math.sign(x) * Math.max(HALF_WIDTH + CLEAR, Math.min(OUTER_WIDTH - CLEAR, Math.abs(x)));
+export const outerY = (y: number): number => Math.max(1.2 - OUTER_LENGTH, Math.min(OUTER_LENGTH - 1.2, y));
+
+/** Where the way from (ax, ay) to (bx, by) goes through the gate on one side of the court, for whoever belongs on the `own` side of the net. */
+const gate = { x: 0, y: 0 };
+function gateFor(ax: number, ay: number, bx: number, by: number, side: number, own: number): void {
+  const share = bx === ax ? 0 : (side * HALF_WIDTH - ax) / (bx - ax);
+  gate.x = side * HALF_WIDTH;
+  gate.y = own * Math.max(GATE_NEAR, Math.min(GATE_FAR, (ay + (by - ay) * share) * own));
+  // On past the net, close to the fence: then the corner is beside the post, or they would run into it.
+  const leaves = Math.abs(bx) > HALF_WIDTH;
+  const past = -own * (leaves ? by : ay);
+  if (past <= 0) return;
+  const wide = Math.abs(leaves ? bx : ax) - HALF_WIDTH;
+  if ((GATE_NEAR * wide) / (past + GATE_NEAR) >= POST.x) return;
+  const depth = own * (leaves ? ay : by);
+  const room = HALF_WIDTH - Math.abs(leaves ? ax : bx);
+  // Whoever comes along the fence needs the whole gate for the first corner.
+  if (POST.y + ((depth - POST.y) * POST.x) / (room + POST.x) > OPEN) return;
+  gate.x = side * (HALF_WIDTH + POST.x);
+  gate.y = own * POST.y;
+}
+/** The middle of a body that turns around the post, from the post, and how far from the net it may still go past the end of the fence. */
+const POST = { x: 0.28, y: 0.1 } as const;
+const OPEN = 0.75;
+
+/** A way with a gate in it, or without one: then the first part has no length. */
+const way = { x: 0, y: 0, first: 0, ax: 0, ay: 0, last: 0, bx: 0, by: 0, u0: 0, top: 0, acc: 0, bend: 1 };
+
+/**
+ * The way from where a body is (after gliding on for `glide` seconds) to (x, y), when one of the two is outside the court. Through a
+ * gate they run a straight line where they can and turn a corner where they can't. False when it is on the other side of the court.
+ */
+function around(b: Body, legs: Legs, x: number, y: number, glide: number): boolean {
+  let sx = b.x + b.vx * glide;
+  const sy = b.y + b.vy * glide;
+  const from = b.out ?? false;
+  const to = isOutside(x);
+  if (from && to && x > 0 !== b.x > 0) return false;
+  const side = to ? Math.sign(x) : Math.sign(b.x);
+  if (from) sx = side * Math.max(HALF_WIDTH, sx * side);
+  else sx = Math.max(-HALF_WIDTH, Math.min(HALF_WIDTH, sx));
+  way.x = sx;
+  way.y = sy;
+  let cx = sx;
+  let cy = sy;
+  if (from !== to) {
+    gateFor(sx, sy, x, y, side, Math.sign(from ? y : b.y));
+    cx = gate.x;
+    cy = gate.y;
+  }
+  const dx = cx - sx;
+  const dy = cy - sy;
+  const ex = x - cx;
+  const ey = y - cy;
+  way.first = Math.sqrt(dx * dx + dy * dy);
+  way.last = Math.sqrt(ex * ex + ey * ey);
+  way.ax = way.first > 0 ? dx / way.first : 0;
+  way.ay = way.first > 0 ? dy / way.first : 0;
+  way.bx = way.last > 0 ? ex / way.last : 0;
+  way.by = way.last > 0 ? ey / way.last : 0;
+  // Out here everybody turns around and runs: there is nothing to keep an eye on in between.
+  const u = way.first > 0 ? b.vx * way.ax + b.vy * way.ay : b.vx * way.bx + b.vy * way.by;
+  way.top = legs.topSpeed;
+  way.acc = legs.acceleration;
+  way.u0 = u <= 0 ? 0 : u > way.top ? way.top : u;
+  way.bend = way.first > 0 ? Math.max(CORNER, way.ax * way.bx + way.ay * way.by) : 1;
+  return true;
+}
+
+/** Puts somebody in the gate that they go through on their way to (x, y), on the other side of the fence. */
+export function throughGate(b: Pick<Body, 'x' | 'y' | 'out'>, x: number, y: number): void {
+  gateFor(b.x, b.y, x, y, Math.sign(b.out ? b.x : x), Math.sign(b.out ? y : b.y));
+  b.x = gate.x;
+  b.y = gate.y;
+  b.out = !b.out;
+}
+
+/** Speed after `d` metres. */
+const speedAfter = (d: number, u0: number, top: number, acc: number): number => Math.min(top, Math.sqrt(u0 * u0 + 2 * acc * d));
+
+function timeAround(b: Body, legs: Legs, x: number, y: number, reach: number): number {
+  if (!around(b, legs, x, y, b.delay * GLIDE + turnOf(b))) return FAR_AWAY;
+  const { first, last, u0, top, acc, bend } = way;
+  const d = last - reach;
+  if (first === 0 && d <= 0) return b.delay * (reach > 0 ? 0.55 + (0.45 * last) / reach : 1);
+  const there = b.delay + legTime(first, u0, top, acc);
+  return d <= 0 ? there : there + legTime(d, first > 0 ? speedAfter(first, u0, top, acc) * bend : u0, top, acc);
+}
+/** Seconds to the other side of the court: more than anybody ever has. */
+const FAR_AWAY = 60;
+
+/** `bodyAt` for a way that goes through a gate, or that begins and ends outside. `dt` is in seconds after they started. */
+function bodyAround(b: Body, legs: Legs, dt: number, out: Spot): Spot {
+  const whole = turnOf(b);
+  if (!around(b, legs, b.tx, b.ty, b.delay * GLIDE + whole)) {
+    out.x = b.x;
+    out.y = b.y;
+    out.vx = out.vy = 0;
+    out.out = b.out ?? false;
+    return out;
+  }
+  const { first, last, u0, bend, x, y, ax, ay, bx, by } = way;
+  const top = way.top * (b.pace ?? 1);
+  const { acc } = way;
+  const slow = Math.min(u0, top);
+  const corner = first > 0 ? legTime(first, slow, top, acc) : 0;
+  const turned = dt >= corner;
+  const from = turned ? (first > 0 ? speedAfter(first, slow, top, acc) * bend : slow) : slow;
+  const time = turned ? dt - corner : dt;
+  const long = turned ? last : first;
+  const tAcc = (top - from) / acc;
+  const s = time < tAcc ? from * time + 0.5 * acc * time * time : (from + top) * 0.5 * tAcc + top * (time - tAcc);
+  const there = turned && s >= long;
+  const speed = there ? 0 : time < tAcc ? from + acc * time : top;
+  const at = Math.min(s, long);
+  // The turn at the start is spread over the first moments, as on court.
+  const left = whole - Math.min(whole, dt);
+  const [nx, ny] = turned ? [bx, by] : [ax, ay];
+  out.x = x + (turned ? ax * first : 0) + nx * at - b.vx * left;
+  out.y = y + (turned ? ay * first : 0) + ny * at - b.vy * left;
+  out.vx = nx * speed;
+  out.vy = ny * speed;
+  out.out = isOutside(out.x);
+  return out;
 }
 
 /** Where a body is `after` seconds after the last hit, on its way to its target. The inverse of `timeToReach`. */
 export function bodyAt(b: Body, legs: Legs, after: number, out: Spot): Spot {
   const time = after - b.since;
+  out.out = b.out ?? false;
   if (time <= b.delay) {
     const g = time * GLIDE;
     out.x = b.x + b.vx * g;
     out.y = b.y + b.vy * g;
+    // Nobody glides through a fence.
+    if (b.out) out.x = Math.sign(b.x) * Math.max(HALF_WIDTH, Math.abs(out.x));
     const slow = b.delay > 0 ? 1 - 0.5 * (time / b.delay) : 1;
     out.vx = b.vx * slow;
     out.vy = b.vy * slow;
     return out;
   }
   const dt = time - b.delay;
+  if (b.out || isOutside(b.tx)) return bodyAround(b, legs, dt, out);
   const glide = b.delay * GLIDE;
   // The turn is spread over the first moments, so nobody jumps.
   const whole = turnOf(b);
@@ -179,7 +330,8 @@ const stop: Spot = { x: 0, y: 0, vx: 0, vy: 0 };
  */
 export function reachedAt(trail: readonly Body[], now: Body, legs: Legs, x: number, y: number): number {
   const reach = legs.stretch;
-  const near = (s: { x: number; y: number }): boolean => Math.hypot(x - s.x, y - s.y) <= reach;
+  const beyond = isOutside(x);
+  const near = (s: { x: number; y: number; out?: boolean }): boolean => (s.out ?? false) === beyond && Math.hypot(x - s.x, y - s.y) <= reach;
   if (!near(now)) return now.since + timeToReach(now, legs, x, y, reach);
   let end = now.since;
   for (let k = trail.length - 1; k >= 0; k--) {

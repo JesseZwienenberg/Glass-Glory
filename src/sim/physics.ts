@@ -3,9 +3,13 @@ import {
   BACK_GLASS,
   HALF_LENGTH,
   HALF_WIDTH,
+  NET_POST,
+  OUTER_LENGTH,
+  OUTER_WIDTH,
   SERVICE_LINE,
   facing,
   netHeight,
+  pastFence,
   sideFenceHeight,
   sideGlassHeight,
 } from './court.ts';
@@ -59,6 +63,11 @@ export interface Physics {
   meshBounce: number;
   /** The wire can hold a ball, see `holdOf`. False for points from before it could, which have to end the way they did. */
   holds: boolean;
+  /**
+   * A ball that bounced and then goes out over the side fence, or through a gate, is in play until it is on the ground. False for
+   * points from before anybody could run after it: there it was dead as soon as it left.
+   */
+  outside: boolean;
   /** A hard ball leaves its speed in the glass and one with a lot of topspin climbs it, see `CLIMB`. False for points from before that. */
   climbs: boolean;
   windX: number;
@@ -79,6 +88,7 @@ export function physicsOf(c: Conditions): Physics {
     glassGrip: 0.22 * (1 - 0.65 * c.damp),
     meshBounce: 0.5 * life,
     holds: true,
+    outside: true,
     climbs: true,
     windX: c.indoor ? 0 : c.windX,
     windY: c.indoor ? 0 : c.windY,
@@ -116,12 +126,12 @@ export const End = {
   Net: 1,
   /** Bounced on the hitter's own side before crossing. */
   OwnFloor: 2,
-  /** Touched the hitter's own mesh. */
+  /** Touched the hitter's own mesh, or the fence from the outside: from there it has to get in first. */
   OwnMesh: 3,
   /** Hit the opponents' glass or mesh, or left the court, before bouncing. */
   Out: 4,
   SecondBounce: 5,
-  /** Bounced in and then left over the side or the back. */
+  /** Bounced in and then left over the side or the back, and nobody brought it back. */
   LeftCourt: 6,
   /** Bounced in and then came all the way back over the net. */
   CameBack: 7,
@@ -184,8 +194,12 @@ export class Flight {
   hold = 0;
   /** It did, so the ball dropped. */
   held = false;
+  /** When it went out of the court over the side or through a gate, after its bounce. */
+  leftT = Infinity;
   /** See `Physics.climbs`. */
   climbs = true;
+  /** Whether it goes past every racket while it shoots up off the glass, see `SHOOTS_UP`. */
+  shoots = true;
 }
 
 /** What the glass gives a ball that climbs it, in m/s, when it would give any other ball `plain`. */
@@ -235,17 +249,23 @@ function bounce(nx: number, ny: number, nz: number, e: number, mu: number, climb
 
 const turfBounceAt = (ph: Physics, vn: number): number => ph.turfBounce * (1 - 0.0125 * Math.min(20, Math.abs(vn)));
 /**
- * What the glass does with a smash. A ball that hits it faster than `hard` (m/s) comes off with only `rest` of what is on top of that, and
- * one that left the racket with a lot of topspin already from `spun` on: it grips the glass and goes up instead of back. How much of a
- * climber a ball is grows between `from` and `to` rad/s; `lift` is what it gets on top for every m/s that it slips faster than `slip`, and
- * `most` the most that the glass can give any ball, in m/s. So a kick leaves over the side, and only a really hard ball comes back over the net.
+ * What the glass does with a smash, in m/s. A flat ball that hits it faster than `hard` dies there: for every m/s on top of that it comes off
+ * `dies` slower, down to `least`. One that left the racket with a lot of topspin grips the glass and goes up instead of back: from `spun` on it
+ * comes off with only `rest` of what is on top. How much of a climber a ball is grows between `from` and `to` rad/s; `lift` is what it gets for
+ * every m/s that it slips faster than `slip`, and `most` the most that the glass can give any ball. Above 1, `pow` makes a little topspin enough
+ * not to die, and `bend` makes the last bit of it count most for climbing. So a kick leaves over the side, a flat smash is hard to dig out of
+ * the corner, and only a ball with topspin comes back over the net.
  */
-export const CLIMB = { hard: 9.7, spun: 7.1, rest: 0.08, from: 90, to: 200, slip: 5, lift: 1, most: 5.5 };
+export const CLIMB = { hard: 10.6, spun: 5.3, rest: 0.17, dies: 0.9, from: 90, to: 200, slip: 5, lift: 1, most: 5.5, least: 2, pow: 4.2, bend: 1.2 };
+/** What counted before `Rules.Outside`, when a hard flat ball came off as fast as a good one. */
+const CLIMB_BEFORE = { ...CLIMB, hard: 9.7, spun: 7.1, rest: 0.08, dies: -0.08, least: 0, pow: 1, bend: 1 };
 const plainGlass = (ph: Physics, vn: number): number => ph.glassBounce * (1 - 0.0085 * Math.min(35, vn));
 export function glassBounceAt(ph: Physics, vn: number, climber = 0): number {
   const v = Math.abs(vn);
-  const from = CLIMB.hard + (CLIMB.spun - CLIMB.hard) * climber;
-  return !ph.climbs || v <= from ? plainGlass(ph, v) : (plainGlass(ph, from) * from + CLIMB.rest * (v - from)) / v;
+  const { hard, spun, rest, dies, least, pow, bend } = ph.outside ? CLIMB : CLIMB_BEFORE;
+  const from = hard + (spun - hard) * climber ** bend;
+  if (!ph.climbs || v <= from) return plainGlass(ph, v);
+  return Math.max(least, plainGlass(ph, from) * from + (rest * climber - dies * (1 - climber) ** pow) * (v - from)) / v;
 }
 
 export interface ServeBox {
@@ -255,11 +275,13 @@ export interface ServeBox {
 
 const WALL_X = HALF_WIDTH - BALL_RADIUS;
 const WALL_Y = HALF_LENGTH - BALL_RADIUS;
+/** Half the width of the post of the net, with the ball. */
+const POST = 0.04 + BALL_RADIUS;
 
-const Hit = { None: 0, Floor: 1, Side: 2, Back: 3, NetPlane: 4 } as const;
+const Hit = { None: 0, Floor: 1, Side: 2, Back: 3, NetPlane: 4, Far: 5 } as const;
 
 /** Flags that only matter when the ball touches something. */
-const flags = { stage: 0, crossed: false, cord: false, returned: false, spin: 0, climber: 0 };
+const flags = { stage: 0, crossed: false, cord: false, returned: false, spin: 0, climber: 0, outside: false };
 
 function mark(out: Flight, kind: EvKind, t: number, x: number, y: number, z: number): void {
   const i = out.events;
@@ -314,6 +336,29 @@ const SPRUNG = 1.3;
 const P = new Float64Array(3);
 
 /**
+ * The same for a ball outside the court: one that was smashed out over the side, or one that somebody hits from there. It has to come
+ * in over the fence or through a gate, and beside the net there is nothing to go over.
+ */
+function touchOutside(out: Flight, hit: number, t: number): EndKind | -1 {
+  const x = P[0]!;
+  const y = P[1]!;
+  const z = P[2]!;
+  if (hit === Hit.NetPlane) {
+    P[1] = Math.sign(B[1]!) * 1e-6;
+    flags.crossed = true;
+    return -1;
+  }
+  const post = Math.abs(y) < POST && z < NET_POST + BALL_RADIUS;
+  if (hit === Hit.Side && !post && pastFence(Math.abs(y), z, BALL_RADIUS)) {
+    flags.outside = false;
+    P[0] = Math.sign(x) * (WALL_X - 1e-7);
+    return -1;
+  }
+  if (hit !== Hit.Far) mark(out, hit === Hit.Floor ? Ev.Bounce : Ev.Mesh, t, x, y, z);
+  return flags.stage > 0 ? End.LeftCourt : End.OwnMesh;
+}
+
+/**
  * The ball touches something: all court rules about where it may do so live here.
  * Works on P (position) and B (velocity, spin). Returns how the ball died, or -1 to play on.
  */
@@ -322,6 +367,7 @@ function touch(out: Flight, ph: Physics, hit: number, dir: number, t: number, rn
   const y = P[1]!;
   const z = P[2]!;
   const stage = flags.stage;
+  if (flags.outside) return serve && flags.cord && hit !== Hit.NetPlane ? End.Let : touchOutside(out, hit, t);
 
   if (hit === Hit.NetPlane) {
     const over = z - BALL_RADIUS - netHeight(x);
@@ -375,6 +421,12 @@ function touch(out: Flight, ph: Physics, hit: number, dir: number, t: number, rn
   const side = hit === Hit.Side;
   const top = side ? sideFenceHeight(depth) : BACK_FENCE;
   const glass = side ? sideGlassHeight(depth) : BACK_GLASS;
+  if (side && stage > 0 && ph.outside && pastFence(depth, z)) {
+    flags.outside = true;
+    out.leftT = t;
+    P[0] = Math.sign(x) * (HALF_WIDTH + 1e-7);
+    return -1;
+  }
   if (z > top) {
     if (stage === 0) return serve ? End.Fault : End.Out;
     return serve && flags.cord ? End.Let : End.LeftCourt;
@@ -423,9 +475,10 @@ export function simulate(out: Flight, ph: Physics, team: number, l: Launch, rng:
   const { drag, lift, windX, windY } = ph;
   const dir = facing(team);
   flags.stage = 0;
-  flags.crossed = false;
+  flags.crossed = Math.abs(x) > HALF_WIDTH && y * dir > 0;
   flags.cord = false;
   flags.returned = false;
+  flags.outside = Math.abs(x) > HALF_WIDTH;
   flags.spin = Math.sqrt(wx * wx + wy * wy + wz * wz);
   flags.climber = ph.climbs ? climberOf((wy * vx - wx * vy) / Math.sqrt(vx * vx + vy * vy)) : 0;
   out.events = 0;
@@ -433,7 +486,9 @@ export function simulate(out: Flight, ph: Physics, team: number, l: Launch, rng:
   out.wireT = Infinity;
   out.hold = 0;
   out.held = false;
+  out.leftT = Infinity;
   out.climbs = ph.climbs;
+  out.shoots = ph.outside;
   B[3] = wx;
   B[4] = wy;
   B[5] = wz;
@@ -485,14 +540,28 @@ export function simulate(out: Flight, ph: Physics, team: number, l: Launch, rng:
         f = Math.max(0, (z - BALL_RADIUS) / (z - nz));
         hit = Hit.Floor;
       }
-      if (nx > WALL_X || nx < -WALL_X) {
+      if (flags.outside) {
+        // The fence from the other side, and the end of the free floor.
+        const wide = x > 0 ? HALF_WIDTH : -HALF_WIDTH;
+        if (nx > 0 !== x > 0 || Math.abs(nx) < HALF_WIDTH) {
+          const g = (x - wide) / (x - nx);
+          if (g < f) {
+            f = g;
+            hit = Hit.Side;
+          }
+        }
+        if (Math.abs(nx) > OUTER_WIDTH || Math.abs(ny) > OUTER_LENGTH) {
+          f = 0;
+          hit = Hit.Far;
+        }
+      } else if (nx > WALL_X || nx < -WALL_X) {
         const g = nx === x ? 0 : Math.max(0, ((nx > 0 ? WALL_X : -WALL_X) - x) / (nx - x));
         if (g < f) {
           f = g;
           hit = Hit.Side;
         }
       }
-      if (ny > WALL_Y || ny < -WALL_Y) {
+      if (!flags.outside && (ny > WALL_Y || ny < -WALL_Y)) {
         const g = ny === y ? 0 : Math.max(0, ((ny > 0 ? WALL_Y : -WALL_Y) - y) / (ny - y));
         if (g < f) {
           f = g;

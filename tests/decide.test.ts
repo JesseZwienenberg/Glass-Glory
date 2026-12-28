@@ -86,7 +86,7 @@ describe('the decision screen', () => {
     for (const { r } of moments(match)) {
       const c = plainChoice(r);
       for (const [x, y] of [[99, 99], [-99, 1], [0, 0.01], [4, 40]] as const) {
-        const [tx, ty] = clampTarget(r, c.shot, x, y);
+        const [tx, ty] = clampTarget(r, c.shot, x, y, c.contact);
         expect(Math.abs(tx)).toBeLessThanOrEqual(5);
         expect(ty).toBeGreaterThan(0);
         expect(ty).toBeLessThanOrEqual(10);

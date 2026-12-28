@@ -3,6 +3,7 @@
  * never at how hard anything was hit. What is special depends on who plays: among beginners a ball that a master
  * fetches with their eyes closed is a great save, and most points end with a mistake.
  */
+import { Kind } from '../sim/contact.ts';
 import { teamOf } from '../sim/court.ts';
 import type { Spot } from '../sim/movement.ts';
 import { finishOf, place, type Film, type Finish } from './film.ts';
@@ -29,6 +30,9 @@ const FAR: Range = [4.8, 4];
 /** Strokes from which a rally counts as long, and what every one after that adds. */
 const LONG: Range = [8, 6];
 const EACH = 0.3;
+/** One save, and one from outside the court: whoever has never seen that wants to see it. */
+const SAVE = 1.1;
+const FROM_OUTSIDE = 2.6;
 /** A ball that nobody gets to. Masters end more than half of their points that way, a level 8 one in four. */
 const WINNER: Range = [1.5, 2.2];
 /** Not more than this from the length alone, and from the saves together: a point needs a bit of everything. */
@@ -50,6 +54,7 @@ export function isSave(film: Film, i: number): boolean {
   // Everybody expects a return and a first volley to come back.
   if (i < 2 || !was) return false;
   if (i === film.strokes.length - 1 && film.over?.winner !== teamOf(s.hitter)) return false;
+  if (s.contact.kind === Kind.Outside) return true;
   const green = film.green[s.hitter]!;
   if (s.contact.comfort < among(HARD, green)) return true;
   place(film, s.hitter, was.at, spot);
@@ -68,7 +73,7 @@ export function worthOf(film: Film, tricks: boolean): Worth {
   const end = finishOf(film);
   const parts = {
     rally: Math.min(MOST, Math.max(0, n - among(LONG, green)) * EACH),
-    save: Math.min(MOST, saves.length * 1.1),
+    save: Math.min(MOST, saves.reduce((sum, i) => sum + (strokes[i]!.contact.kind === Kind.Outside ? FROM_OUTSIDE : SAVE), 0)),
     trick: trick > first ? 2.5 : 0,
     finish: end === 'winner' ? among(WINNER, green) : FINISH[end] ?? 0,
   };

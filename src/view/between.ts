@@ -5,8 +5,10 @@
  * with everybody in place.
  */
 import { place, type Film, type Next } from '../match/film.ts';
-import { HALF_WIDTH, teamOf } from '../sim/court.ts';
+import { HALF_WIDTH, facing, teamOf } from '../sim/court.ts';
+import type { Spot } from '../sim/movement.ts';
 import { fiveOf } from './five.ts';
+import { gateway } from './gate.ts';
 import { clamp, looks, smooth, type P2 } from './space.ts';
 
 export interface Step extends P2 { vx: number; vz: number }
@@ -165,9 +167,10 @@ function stride(p: Step & { at: number }, w: Way, mate: Step): void {
     p.x = mate.x + ((p.x - mate.x) * least) / near;
     p.z = mate.z + ((p.z - mate.z) * least) / near;
   }
-  // Only on the way out: somebody who stands against the fence at the start is nowhere near the opening.
+  // Only on the way out or in: somebody who stands against the fence at the start is nowhere near the opening.
   const side = Math.abs(p.x);
-  if (p.at === 1 && side > FENCE[0] && side < FENCE[1]) p.z = clamp(p.z, -OPENING, OPENING);
+  const was = w.via[p.at - 1];
+  if (was && Math.abs(was.x) > HALF_WIDTH !== Math.abs(w.via[p.at]!.x) > HALF_WIDTH && side > FENCE[0] && side < FENCE[1]) p.z = clamp(p.z, -OPENING, OPENING);
 }
 
 /** Seconds after the hands have met, and after the end of the point for the pair that lost it, before somebody walks off. */
@@ -179,12 +182,12 @@ const EXIT = [{ x: 4.1, z: 0.8 }, { x: 5.4, z: 0.6 }] as const;
 /** Between these the fence is beside them, and this far from the net there is an opening in it. */
 const FENCE = [HALF_WIDTH - 0.35, HALF_WIDTH + 0.35] as const;
 const OPENING = 0.9;
-const BENCH = [{ x: 5.75, z: 2.1 }, { x: 5.75, z: 3.3 }] as const;
+const BENCH = [{ x: 5.9, z: 7.5 }, { x: 5.9, z: 8.7 }] as const;
 /** Which side that is, for whoever looks from behind us: the benches stay where they are when the pairs change ends. */
 export const outOf = ({ swapped }: Pick<Film, 'swapped'>): 1 | -1 => (swapped ? -1 : 1);
 const onSide = (seat: number, side: 1 | -1, p: P2): P2 => ({ x: p.x * side, z: -p.z * looks(seat) });
 
-const spot = { x: 0, y: 0, vx: 0, vy: 0 };
+const spot: Spot = { x: 0, y: 0, vx: 0, vy: 0 };
 const known = new WeakMap<Next, Walk>();
 
 /** The walk after a point that is over, to the places of the next one or to the bench. Null when nothing comes after it. */
@@ -208,7 +211,13 @@ export function walkAfter(film: Film): Walk | null {
     place(film, seat, from, spot);
     const start = mine ? { x: mine.x, z: mine.z, vx: 0, vz: 0 } : { x: spot.x, z: -spot.y, vx: spot.vx, vz: -spot.vy };
     const to = next.places[seat]!;
-    const via = next.change ? [...EXIT, BENCH[first ? 1 : 0]!].map((p) => onSide(seat, side, p)) : [{ x: to.x, z: -to.y }];
+    const out = !mine && (spot.out ?? false);
+    const bench = onSide(seat, side, BENCH[first ? 1 : 0]!);
+    // Whoever is still outside comes back in through the gate, except when the bench is on that side.
+    const via = [
+      ...(out && !(next.change && start.x * side > 0) ? gateway(Math.sign(start.x), facing(teamOf(seat))) : []),
+      ...(!next.change ? [{ x: to.x, z: -to.y }] : out && start.x * side > 0 ? [bench] : [...EXIT.map((p) => onSide(seat, side, p)), bench]),
+    ];
     return { start, from, via, pace: next.change ? clamp(wayOf(start, via.slice(0, 2)) / OUT, ...PACE) : paceFor(wayOf(start, via)) };
   }));
   known.set(next, walk);

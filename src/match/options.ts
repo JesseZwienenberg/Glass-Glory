@@ -1,9 +1,10 @@
 /** What I can do with the ball in front of me, and what the screen starts with. */
 import { Kind, OVERHEAD_FROM, type Contact, type ContactKind } from '../sim/contact.ts';
-import { SERVICE_LINE, facing, teamOf } from '../sim/court.ts';
+import { HALF_WIDTH, SERVICE_LINE, facing, teamOf } from '../sim/court.ts';
 import { lineAfter, lineDepth, spotX } from '../sim/formation.ts';
+import { outerX, outerY } from '../sim/movement.ts';
 import type { Choice, Rally } from '../sim/rally.ts';
-import { OVER_SIDE, POWER_OF, SERVE_TARGETS, SHOT_SPECS, SPINS, clampSpin, flightTime, legalShots, overSide, riskAt, strokeOf } from '../sim/shots.ts';
+import { OVER_SIDE, POWER_OF, SERVE_TARGETS, SHOT_SPECS, SPINS, clampSpin, flightTime, gateAim, legalShots, overSide, riskAt, strokeOf } from '../sim/shots.ts';
 import type { Shot } from '../sim/types.ts';
 
 export interface Blocked {
@@ -28,6 +29,7 @@ const WAY_NAMES: Record<ContactKind, string> = {
   [Kind.Glass]: 'Glass',
   [Kind.High]: 'High bounce',
   [Kind.Serve]: 'Serve',
+  [Kind.Outside]: 'Outside',
 };
 
 const height = (z: number): string => `${z.toFixed(1)}\u00a0m`;
@@ -41,7 +43,7 @@ function blockedFor(c: Contact, isReturn: boolean, legal: readonly Shot[]): Bloc
   if (c.kind === Kind.High && c.walls > 0) no('smash', 'Not off the glass');
   else if (c.kind === Kind.Overhead || c.kind === Kind.High) no('drop', 'Too high to drop');
   else if (c.kind === Kind.Volley) no('smash', `Too low, ${height(c.z)}`);
-  else {
+  else if (c.kind !== Kind.Outside) {
     if (isReturn) return out;
     if (c.z < OVERHEAD_FROM) no('smash', `Too low, ${height(c.z)}`);
     if (c.kind === Kind.Glass && !legal.includes('boast')) no('bajada', c.z <= 1.25 ? 'Too low for it' : 'Too deep for it');
@@ -61,11 +63,12 @@ export function waysOf(r: Rally): Way[] {
     });
 }
 
-/** When I can take a ball: out of the air, after the bounce, or off my own glass. */
-export type When = 'air' | 'bounce' | 'glass';
+/** When I can take a ball: out of the air, after the bounce, off my own glass, or once it is out of the court. */
+export type When = 'air' | 'bounce' | 'glass' | 'outside';
 /** In the order in which they come by. */
-export const WHENS: readonly When[] = ['air', 'bounce', 'glass'];
-export const whenOf = (c: Contact): When => (c.kind === Kind.Overhead || c.kind === Kind.Volley ? 'air' : c.walls > 0 ? 'glass' : 'bounce');
+export const WHENS: readonly When[] = ['air', 'bounce', 'glass', 'outside'];
+export const whenOf = (c: Contact): When =>
+  c.kind === Kind.Outside ? 'outside' : c.kind === Kind.Overhead || c.kind === Kind.Volley ? 'air' : c.walls > 0 ? 'glass' : 'bounce';
 
 /** Metres per second down: this fast, a ball has come from high above. */
 const FALLING = -3.5;
@@ -129,6 +132,9 @@ export function shotsAt(ways: readonly Way[]): { shots: Shot[]; blocked: Blocked
   return { shots, blocked };
 }
 
+/** From outside the court a straight ball has to come in through the gate, so it cannot go everywhere. */
+export const isGate = (contact: ContactKind, shot: Shot): boolean => contact === Kind.Outside && shot !== 'lob';
+
 /** Deep through the middle: never silly, seldom the best. */
 export function plainTarget(r: Rally, contact: ContactKind, shot: Shot): [number, number] {
   const dir = facing(teamOf(r.hitter));
@@ -137,6 +143,7 @@ export function plainTarget(r: Rally, contact: ContactKind, shot: Shot): [number
     const [across, depth] = SERVE_TARGETS[1]!;
     return [across * side, depth * dir];
   }
+  if (isGate(contact, shot)) return gateAim(r.contacts[contact]!, 0, 6 * dir);
   // A kick smash goes to where it leaves over the side, on the far side of the court.
   if (shot === 'kick') {
     const { x } = r.contacts[contact]!;
@@ -217,9 +224,10 @@ export function plainChoice(r: Rally, contacts: readonly Contact[] = r.contacts)
   return withSpot(r, { contact, shot, risk: 'normal', power: 0, spin: usualSpin(shot, best!), tx, ty, px: NaN, py: NaN });
 }
 
-/** Keeps a target inside what a shot can sensibly aim for. */
-export function clampTarget(r: Rally, shot: Shot, x: number, y: number): [number, number] {
+/** Keeps a target inside what a shot can sensibly aim for. `contact` is how the ball is taken. */
+export function clampTarget(r: Rally, shot: Shot, x: number, y: number, contact?: ContactKind): [number, number] {
   const dir = facing(teamOf(r.hitter));
+  if (contact !== undefined && isGate(contact, shot)) return gateAim(r.contacts[contact]!, x, y);
   if (shot === 'serve') {
     const side = -Math.sign(r.contacts[Kind.Serve]!.x);
     const across = Math.max(0.15, Math.min(4.7, x * side));
@@ -229,9 +237,10 @@ export function clampTarget(r: Rally, shot: Shot, x: number, y: number): [number
   return [Math.max(-4.7, Math.min(4.7, x)), dir * Math.max(lob ? 4 : 1.2, Math.min(9.6, y * dir))];
 }
 
-/** Keeps a place to stand inside my own half. */
-export function clampSpot(team: number, x: number, y: number): [number, number] {
+/** Keeps a place to stand inside my own half, or on the free floor beside it when I may go out on that `side`: -1, 1, or 0 for neither. */
+export function clampSpot(team: number, x: number, y: number, side = 0): [number, number] {
   const dir = facing(team);
+  if (x * side > HALF_WIDTH) return [outerX(x), outerY(y)];
   return [Math.max(-4.4, Math.min(4.4, x)), -dir * Math.max(0.9, Math.min(9.4, -y * dir))];
 }
 

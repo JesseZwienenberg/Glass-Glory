@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { box, canvasTexture, seats } from '../court.ts';
 import { world } from '../fx.ts';
-import { bench, fairyLights, floor, halos, lettering, onlyDirect, palm, people, Place, Props, sign, steps, turfTexture } from './kit.ts';
+import { benches, fairyLights, floor, halos, lettering, onlyDirect, palm, people, Place, Props, sign, steps, turfTexture } from './kit.ts';
 import type { Watcher } from '../watchers.ts';
 import type { Venue } from './venue.ts';
 
@@ -14,11 +14,11 @@ export function floodlight(): Venue {
   const { group } = place;
   place.put(floor('#060d1c', ['#1b3f8f', '#0d1f47']));
 
-  // Floodlights.
+  // Floodlights, each on an arm: their posts stand against the cage, out of the way of whoever runs outside it.
   const steelMat = world(new THREE.MeshStandardMaterial({ color: '#1a2436', metalness: 0.75, roughness: 0.38 }));
-  group.add(new THREE.Mesh(mergeGeometries(MASTS.flatMap(([x, z]) => [box(x, 3.2, z, 0.12, 6.4, 0.12), box(x * 0.965, 6.4, z, 0.5, 0.16, 1.3)])), steelMat));
-  const bulbs = mergeGeometries(MASTS.map(([x, z]) => box(x * 0.955, 6.29, z, 0.4, 0.06, 1.16)));
-  group.add(new THREE.Mesh(bulbs, new THREE.MeshBasicMaterial({ color: new THREE.Color(7, 7.6, 9), fog: false })));
+  group.add(new THREE.Mesh(mergeGeometries(MASTS.map(([x, z]) => box(Math.sign(x) * 5.2, 1.6, z, 0.12, 3.2, 0.12))), steelMat));
+  const bulb = new THREE.MeshBasicMaterial({ color: new THREE.Color(7, 7.6, 9), fog: false });
+  for (const [x, z] of MASTS) place.head(x * 0.95, 6.25, z, [mergeGeometries([box(Math.sign(x) * 5.2, 4.8, z, 0.12, 3.2, 0.12), box(Math.sign(x) * 5.5, 6.42, z, 0.7, 0.1, 0.1), box(x * 0.965, 6.4, z, 0.5, 0.16, 1.3)]), steelMat], [box(x * 0.955, 6.29, z, 0.4, 0.06, 1.16), bulb]);
   const shine = halos(place, MASTS.map(([x, z]) => [x * 0.95, 6.25, z] as const), [[0, 'rgba(225,236,255,.9)'], [0.12, 'rgba(170,200,255,.42)'], [0.45, 'rgba(90,140,255,.1)'], [1, 'rgba(60,100,255,0)']], (z) => (z < 0 ? 5.5 : 3));
   const beamMat = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, uniforms: { o: { value: 1 } },
@@ -123,7 +123,7 @@ export function floodlight(): Venue {
   palm(lit, 0.3, 14.6, 2, 9);
   palm(lit, -9.6, 13, 2.2, 15);
   // Benches for the players, where the net is.
-  for (const s of [-1, 1]) for (const z of [-2.7, 2.7]) bench(lit, s * 6.3, z, 2.6, '#2a4377', '#0d1830');
+  benches(lit, '#2a4377', '#0d1830');
   lit.lit(place);
   glow.bright(place);
   const score = sign(8.4, 2.5, (c, w, h) => {
@@ -151,6 +151,7 @@ export function floodlight(): Venue {
   return {
     group,
     ends: place.ends,
+    heads: place.heads,
     turf: turfTexture({ base: '#1452d8', pool: '84,150,255', bright: 0.5, edge: '3,14,60', grain: ['rgba(4,20,90,.10)', 'rgba(214,226,255,.13)'] }),
     line: { color: '#ffffff', emissive: '#c9dcff', glow: 0.32 },
     steel: { color: '#1a2436', metalness: 0.75, roughness: 0.38 },

@@ -4,14 +4,14 @@ import { facing, partnerOf, teamOf } from '../sim/court.ts';
 import type { Choice, Rally } from '../sim/rally.ts';
 import type { Shot } from '../sim/types.ts';
 import type { PointContext } from '../sim/context.ts';
-import { SHOT_TEXT, SPIN_CUT, SPIN_FAST, SPIN_FLAT, SPIN_TEXT, SPIN_UP } from '../data/shots.ts';
+import { SPIN_CUT, SPIN_FAST, SPIN_FLAT, SPIN_TEXT, SPIN_UP, shotNoun } from '../data/shots.ts';
 import type { Judgement, Weighed } from './review.ts';
 import type { Names } from './story.ts';
 import { powerOf, spinOf } from './options.ts';
 import { foresee, traitsOf } from './read.ts';
 
 const pct = (v: number): string => `${Math.round(v * 100)}%`;
-const lower = (c: Choice): string => (isDrop(c) ? 'drop volley' : SHOT_TEXT[c.shot].name.toLowerCase());
+const lower = (c: Choice): string => (isDrop(c) ? 'drop volley' : shotNoun(c.shot, c.contact));
 /** A volley with hardly any power, just over the net. */
 const isDrop = (c: Choice): boolean => c.shot === 'volley' && powerOf(c) <= -0.75 && Math.abs(c.ty) < 3.8;
 
@@ -26,7 +26,7 @@ export function sideOf(c: Choice, team: number, n: Names): string {
 
 const depthOf = (c: Choice): string => (Math.abs(c.ty) > 6.6 ? 'deep' : Math.abs(c.ty) < 3.8 ? 'short' : '');
 
-const WAYS = ['overhead', 'out of the air', 'after the bounce', 'off the glass', 'high after the bounce', ''];
+const WAYS = ['overhead', 'out of the air', 'after the bounce', 'off the glass', 'high after the bounce', '', 'once it is out of the court'];
 
 /** "Low lob, deep on Ruben's side" */
 export function describe(c: Choice, team: number, n: Names): string {

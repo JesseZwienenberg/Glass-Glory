@@ -13,6 +13,8 @@ export interface Venue {
    * the pairs change ends the whole place turns around, and then the second one is what we see. Behind us the cameras need the room.
    */
   ends: readonly [THREE.Object3D, THREE.Object3D];
+  /** The lamps over the court, part of `group`. The ones closest to us go away when the camera has to see the floor beside the court. */
+  heads: readonly THREE.Object3D[];
   turf: THREE.Texture;
   /** `glow` keeps the lines white where the light is weak. */
   line: { color: string; emissive: string; glow: number };

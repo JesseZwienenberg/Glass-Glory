@@ -3,7 +3,7 @@ import { Kind } from '../sim/contact.ts';
 import { teamOf } from '../sim/court.ts';
 import { SHOT_SPECS, SPINS } from '../sim/shots.ts';
 import type { Shot } from '../sim/types.ts';
-import { LATER_NOTE, LATER_TEXT, POWER_TEXT, SHOT_TEXT } from '../data/shots.ts';
+import { LATER_NOTE, LATER_TEXT, POWER_TEXT, SHOT_TEXT, shotText } from '../data/shots.ts';
 import { spinName, spinSays } from '../match/explain.ts';
 import type { Rise } from '../match/film.ts';
 import { describeContact, powerOf, shotsAt, usualSpin } from '../match/options.ts';
@@ -198,11 +198,10 @@ function List({ p, d }: { p: Play; d: Decision }) {
     <div class="panel list">
       {(d.advice || hint) && <div class="says">{d.advice ? <p class="advice">“{p.caption.value}”</p> : <Lesson hint={hint!} />}</div>}
       <div class={`shotlist ${shots.length + d.later.length + (d.mate ? 1 : 0) > 3 ? 'many' : ''}`} role="group" aria-label="What do you play?">
-        {shots.map((s) => (
-          <button type="button" key={s} onClick={() => p.pickShot(s)}>
-            <strong>{SHOT_TEXT[s].name}{mark(s) && <em>{mark(s)}</em>}</strong><small>{SHOT_TEXT[s].note}</small>
-          </button>
-        ))}
+        {shots.map((s) => {
+          const { name, note } = shotText(s, d.choice.contact);
+          return <button type="button" key={s} onClick={() => p.pickShot(s)}><strong>{name}{mark(s) && <em>{mark(s)}</em>}</strong><small>{note}</small></button>;
+        })}
         {d.later.map((w) => <button type="button" key={w} class="later" onClick={() => p.letGo(w)}><strong>{LATER_TEXT[w]}</strong><small>{LATER_NOTE[w]}</small></button>)}
         {d.mate && <button type="button" class="later" onClick={() => p.letGo(null)}><strong>Leave it to {d.mate}</strong><small>It was coming to them</small></button>}
       </div>
@@ -216,6 +215,7 @@ function Panel({ p, d, sticks }: { p: Play; d: Decision; sticks: boolean }) {
   const serve = choice.contact === Kind.Serve;
   const hint = p.hint.value;
   const back = sticks && !serve;
+  const called = shotText(choice.shot, choice.contact);
   useBack(back ? () => p.unpick() : undefined, LAYER.slip);
   // What I can play first, then the ball I can still let go, then what is out of the question. More than five stand in two rows.
   const { shots, blocked: no } = shotsAt(ways);
@@ -226,15 +226,15 @@ function Panel({ p, d, sticks }: { p: Play; d: Decision; sticks: boolean }) {
   return (
     <div class="panel">
       {back && (
-        <button type="button" class="unpick" aria-label={`${SHOT_TEXT[choice.shot].name}. Back to the list`} onClick={() => p.unpick()}>
-          <Back /><strong>{SHOT_TEXT[choice.shot].name}</strong><small>Other shot</small>
+        <button type="button" class="unpick" aria-label={`${called.name}. Back to the list`} onClick={() => p.unpick()}>
+          <Back /><strong>{called.name}</strong><small>Other shot</small>
         </button>
       )}
       {!serve && !sticks && (
         <div class="shots" style={{ '--cells': cells }} role="group" aria-label="Shot">
           {shots.map((s) => (
             <button type="button" key={s} aria-pressed={s === choice.shot} onClick={() => p.pickShot(s)}>
-              <strong>{SHOT_TEXT[s].name}</strong>
+              <strong>{shotText(s, choice.contact).name}</strong>
             </button>
           ))}
           {d.later.map((w) => <button type="button" key={w} class="later" onClick={() => p.letGo(w)}>{LATER_TEXT[w]}</button>)}
@@ -258,7 +258,7 @@ function Panel({ p, d, sticks }: { p: Play; d: Decision; sticks: boolean }) {
             : d.warning ? <p class="info expected">{d.warning}</p>
             : d.fence ? <p class="info">{d.fence}</p>
             : d.foresee ? <p class={`info ${d.foresee}`}>{d.foresee === 'expected' ? 'They expect it there: you play it a lot.' : 'They don\'t expect it there.'}</p>
-              : <p class="info">{serve ? (d.fenced ? 'From the red part it bounces into the side fence, and that is a fault.' : 'Drag the target to where you want it.') : `${SHOT_TEXT[choice.shot].note}. ${describeContact(way.contact)}.`}</p>}
+              : <p class="info">{serve ? (d.fenced ? 'From the red part it bounces into the side fence, and that is a fault.' : 'Drag the target to where you want it.') : `${called.note}. ${describeContact(way.contact)}.`}</p>}
         <HelpButton topic="match" />
       </div>
       <div class="go">

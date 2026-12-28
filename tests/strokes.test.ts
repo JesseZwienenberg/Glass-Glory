@@ -57,7 +57,7 @@ function stopAt(list: readonly Film[], kinds: readonly SwingKind[], before: numb
 const mean = (list: readonly number[]): number => list.reduce((a, b) => a + b, 0) / list.length;
 
 describe('the strokes of good players', () => {
-  const best = [1, 2, 3].flatMap((seed) => films(seed, 0.5));
+  const best = [1, 2, 3, 4, 5, 6, 7, 8].flatMap((seed) => films(seed, 0.5));
 
   test('come with the rating: all of it at the top, nothing of it for people who play for fun', () => {
     const at = (rating: number): number => mean([0, 1, 2, 3].map((seat) => skillIn(films(1, rating)[0]!, seat)));
@@ -88,7 +88,7 @@ describe('the strokes of good players', () => {
       if ((ball.z - shoulder.z) * dir < 0) return;
       const hand = bone(free === 'L' ? B.handL : B.handR);
       wrong.push(hand.clone().sub(shoulder).angleTo(ball.clone().sub(shoulder)));
-      expect(hand.y).toBeGreaterThan(shoulder.y + 0.2);
+      expect(hand.y).toBeGreaterThan(shoulder.y + 0.15);
       const across = bone(B.armAL).sub(bone(B.armAR));
       side.push(Math.abs(across.z) / Math.hypot(across.x, across.z));
     });

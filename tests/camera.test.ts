@@ -1,7 +1,7 @@
 /** The right stick: the camera swings around me. */
 import * as THREE from 'three';
 import { describe, expect, test } from 'vitest';
-import { Chaser, acrossOf, eyesAt, headAt, inSight, lookAside, lookRound, rigFor, swing, swingTo, type Shot } from '../src/view/camera.ts';
+import { Chaser, acrossOf, eyesAt, headAt, inSight, lobAt, lookAside, lookRound, rigFor, swing, swingTo, type Shot } from '../src/view/camera.ts';
 
 const rig = rigFor(412, 840, 90, 240);
 const me = { x: 1.5, z: 6 };
@@ -145,4 +145,50 @@ test('a low camera knows what is in its picture, and turns no further than to ge
       expect(inSight(rig, s, spot)).toBe(true);
     }
   }
+});
+
+describe('running out of the court', () => {
+  test('keeps me and the place to hit the ball in the view from behind my head, and turns slowly', () => {
+    for (const stand of [{ x: -8.8, z: 1.2 }, { x: -7.2, z: 2.1 }, { x: -5.6, z: 0.6 }, { x: 7.5, z: 3 }]) {
+      const out = Math.sign(stand.x);
+      // To the gate first, and from there to the place outside.
+      const legs = [{ x: out * 2.8, z: 3.6 }, { x: out * 5.3, z: 0.7 }, stand];
+      let last: Shot | null = null;
+      for (let i = 0; i <= 40; i++) {
+        const [a, b] = i < 20 ? [legs[0]!, legs[1]!] : [legs[1]!, legs[2]!];
+        const k = (i < 20 ? i : i - 20) / 20;
+        const at = { x: a.x + (b.x - a.x) * k, z: a.z + (b.z - a.z) * k };
+        const shot = lobAt(rig, at, stand, 0);
+        for (const [p, y] of [[at, 1.2], [stand, 0]] as const) {
+          const on = seen(shot, p.x, y, p.z);
+          expect(Math.abs(on.x)).toBeLessThan(0.97);
+          expect(Math.abs(on.y)).toBeLessThan(0.6);
+        }
+        // On my side of the fence, and not through the back glass.
+        expect(Math.abs(shot.pos.x) > 5).toBe(Math.abs(at.x) > 5);
+        expect(shot.pos.z).toBeLessThan(10);
+        const ahead = (s: Shot): THREE.Vector3 => s.look.clone().sub(s.pos).setY(0).normalize();
+        if (last) expect(ahead(shot).angleTo(ahead(last))).toBeLessThan(0.35);
+        last = shot;
+      }
+    }
+  });
+
+  test('never swings the camera into the fence, or so close to me that I leave the picture', () => {
+    for (const x of [-9, -6.5, -5.6, 5.6, 6.5, 9]) {
+      for (const by of [-90, -45, 45, 90]) {
+        const at = { x, z: 1.2 };
+        const shot = swing(headAt(rig, at.x, at.z, false, 0), by, at);
+        expect(Math.abs(shot.pos.x)).toBeGreaterThan(5.2);
+        expect(Math.hypot(shot.pos.x - at.x, shot.pos.z - at.z)).toBeGreaterThan(1.8);
+        expect(Math.abs(seen(shot, at.x, 1.2, at.z).y)).toBeLessThan(1);
+        // My own eyes turn all the way, where they are.
+        const plain = eyesAt(rig, at.x, at.z, false, 0);
+        const eyes = swing(eyesAt(rig, at.x, at.z, false, 0), by, null);
+        expect(eyes.pos.distanceTo(plain.pos)).toBeLessThan(0.01);
+        const flat = (s: Shot): THREE.Vector3 => s.look.clone().sub(s.pos).setY(0);
+        expect(THREE.MathUtils.radToDeg(flat(eyes).angleTo(flat(plain)))).toBeCloseTo(Math.abs(by), 3);
+      }
+    }
+  });
 });
