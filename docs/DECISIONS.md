@@ -475,3 +475,4 @@ One line each: what was chosen, and why.
 - **The other players do it on one in seven of the balls where they can**: about as often as it is the best idea, and often enough to see it a few times in a match.
 - **"Full of spin" stands with the ball that comes off their side glass**: a circle that is suddenly bigger needs a reason.
 - **The body turns a third of the way to the glass for it**, and hits it with an ordinary forehand or backhand: that is how it is played, and nobody was measured doing it.
+- **Behind their own serve my player runs in by themselves, also without a thumb on the stick**: at 0.55 of their speed they were still 4 m from the net when a hard return came, took it at their feet, and that first volley had a ring of 6 to 8 m at level 0 where 3 was meant (Jesse, 28 December, about exactly that ball). Everywhere else they still walk.

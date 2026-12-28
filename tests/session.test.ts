@@ -313,8 +313,8 @@ describe('running along', () => {
   });
 
   /** Plays matches with a stick that is pushed to the net while `pushes`, and else left alone. Says how often my ball was hit and how I went. */
-  const strolling = (pushes: (s: Session, t: number) => boolean): { mine: number; hit: number; walks: number; runs: number; rushed: number } => {
-    const n = { mine: 0, hit: 0, walks: 0, runs: 0, rushed: 0 };
+  const strolling = (pushes: (s: Session, t: number) => boolean): { mine: number; hit: number; walks: number; runs: number; served: number; rushed: number } => {
+    const n = { mine: 0, hit: 0, walks: 0, runs: 0, served: 0, rushed: 0 };
     for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
       const helm = new Helm(0);
       let ball = NaN;
@@ -325,7 +325,9 @@ describe('running along', () => {
         else if (!helm.idle) helm.set({ kind: 'off' });
         const way = helm.stroll(t, x.since, place(x.film!, 0, t, spot), (slow) => x.way(t, slow), x.exit(t), x.takes(t));
         if (way && helm.idle) {
+          const last = x.film!.strokes.findLast((q) => q.at <= t)!;
           if (way[2] === WALK) n.walks++;
+          else if (last.shot === 'serve' && last.hitter === 0) n.served++;
           else if (x.taker === 0 || x.chaser(t) === 0) n.runs++;
           else n.rushed++;
         }
@@ -340,11 +342,12 @@ describe('running along', () => {
     return n;
   };
 
-  test('whoever leaves the stick alone walks to where they belong, and only hurries for a ball of their own', () => {
-    const { mine, hit, walks, runs, rushed } = strolling(() => false);
+  test('whoever leaves the stick alone walks to where they belong, and only hurries for a ball of their own and behind their own serve', () => {
+    const { mine, hit, walks, runs, served, rushed } = strolling(() => false);
     expect(mine).toBeGreaterThan(40);
     expect(hit / mine).toBeGreaterThan(0.95);
     expect(runs).toBeGreaterThan(0);
+    expect(served).toBeGreaterThan(0);
     expect(walks).toBeGreaterThan(8 * runs);
     expect(rushed).toBe(0);
   });

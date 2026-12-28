@@ -585,12 +585,14 @@ export class Session {
   }
 
   /**
-   * Where I go by myself from film time `t`, and at which share of my speed: at `slow`, or as much faster as my own ball asks for.
+   * Where I go by myself from film time `t`, and at which share of my speed: at `slow`, or as much faster as my own ball asks for. After my own
+   * serve I run in like everybody else: whoever strolls there meets a hard return far from the net and at their feet.
    * Whoever strolls past a ball that is theirs loses it, because their partner has already made room.
    */
   way(t: number, slow: number): Way {
     const mine = this.place(t);
-    if (!mine) return [...this.home, slow];
+    const last = this.flying;
+    if (!mine) return [...this.home, last?.shot === 'serve' && last.hitter === this.me ? 1 : slow];
     if (this.chaser(t) === this.me) return [...mine, this.strolls(t, mine, slow) ? slow : 1];
     const at = this.clock(t);
     const best = this.meet(at, mine, 1);
