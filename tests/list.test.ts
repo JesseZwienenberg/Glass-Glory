@@ -1,7 +1,7 @@
 /** What is on the list of shots, and what is not. */
 import { describe, expect, test } from 'vitest';
 import { listed, waysOf } from '../src/match/options.ts';
-import { Contact, Kind } from '../src/sim/contact.ts';
+import { Contact, Kind, atFoot } from '../src/sim/contact.ts';
 import { contextOf, playBy } from '../src/sim/context.ts';
 import { HALF_LENGTH } from '../src/sim/court.ts';
 import { Rules } from '../src/sim/craft.ts';
@@ -49,11 +49,11 @@ describe('a bajada', () => {
 });
 
 describe('a drop shot', () => {
-  test('is not on the list, from anywhere, and computer players still know it', () => {
+  test('is not on the list, except right in front of my own net, and computer players still know it', () => {
     let known = 0;
     for (const r of moments(2, 120))
       for (const w of waysOf(r)) {
-        if (w.kind === Kind.Outside) continue;
+        if (w.kind === Kind.Outside || atFoot(w.contact)) continue;
         expect(w.shots).not.toContain('drop');
         if (legalShots(w.contact, r.isReturn).some((s) => s.name === 'drop')) known++;
       }

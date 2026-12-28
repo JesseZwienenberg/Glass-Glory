@@ -11,11 +11,11 @@ import { addPoint, cloneScore, currentServer, type Score } from '../sim/score.ts
 import { caught, intoNet } from '../sim/shots.ts';
 import type { Shot } from '../sim/types.ts';
 import { shotLine } from '../content/help.ts';
-import { TAP_TEXT, TRAIT_TEXT, laterText, shotText } from '../data/shots.ts';
+import { TAP_TEXT, TRAIT_TEXT, laterText, shotText, waitsText } from '../data/shots.ts';
 import { place, riseOf, trace, type Film, type Rise } from '../match/film.ts';
 import { coachLine, describe, slowSays } from '../match/explain.ts';
 import { Helm, type Take } from '../match/helm.ts';
-import { asPlayedNow, clampTarget, dialsOn, plainChoice, plainTarget, powerOf, shotsAt, spinOf, usualSpin, wayFor, waysOf, withPower, withSpin, type Chance, type Way, type When } from '../match/options.ts';
+import { asPlayedNow, clampTarget, dialsOn, onlyLob, plainChoice, plainTarget, powerOf, shotsAt, spinOf, usualSpin, wayFor, waysOf, withPower, withSpin, type Chance, type Way, type When } from '../match/options.ts';
 import { inTheWay, under } from '../match/overhead.ts';
 import { blurFor, dangerOf, isSafe, lightOf, newField, newLight, remark, startChoice, takenBy, theirReach, traitsOf } from '../match/read.ts';
 import { ELSEWHERE, STANDS_OUT, STOPS, lessonFor, type Extra, type Lesson as Teaching, type Spot, type Stop } from '../match/lessons.ts';
@@ -485,14 +485,14 @@ export class Play {
       const { helm } = this;
       takes = s.takes(t);
       const { twoSticks } = this;
-      const to = twoSticks || (helm.wish && takes.length) ? helm.stroll(t, s.since, here, (slow) => s.way(t, twoSticks ? slow : 1), exit, takes)
+      const to = twoSticks || (helm.wish && takes.length) ? helm.stroll(t, s.since, here, (slow) => s.way(t, twoSticks ? slow : 1), exit, takes, s.knows(t))
         : helm.next(t, s.since, here, exit);
       if (to) {
         s.steer(t, ...to);
         this.look();
       }
     }
-    if (this.stand && t > this.stand.at) this.look();
+    if (this.stand ? t > this.stand.at : s.guards(t)) this.look();
     const { wish, goal, fetches } = this.helm;
     // The arrow shows where I go, also when that is not where my thumb still pushes from before their hit.
     const push = wish?.kind !== 'push' || !s.free ? null : fetches && takes.length ? towards(place(s.film!, s.me, t, spot), fetches) : wish;
@@ -524,10 +524,12 @@ export class Play {
     const net = first && caught(first.best) ? first.best : null;
     // Also for a lob that is on its way out: without the circle everybody would know.
     const above = mine || s.chaser(this.director.t) === s.me;
-    const spot = out ? { x: out.x, y: out.y, r: BESIDE, t: out.t } : net ? inTheWay(net, s.me) : above && stroke ? under(s.rally!, stroke, s.me, this.director.t - s.since) : null;
+    // One of them is out of the court for our ball, and I am the one to wait at the net.
+    const post = s.guards(this.director.t);
+    const spot = out ? { x: out.x, y: out.y, r: BESIDE, t: out.t } : post ? { x: post.x, y: post.y, r: BESIDE, t: Infinity } : net ? inTheWay(net, s.me) : above && stroke ? under(s.rally!, stroke, s.me, this.director.t - s.since) : null;
     if (this.seen !== s.since) this.calling = false;
-    if (spot && !this.stand && !this.calling) this.calling = early(out ? 'runOut' : net ? 'toNet' : 'stand', 6);
-    this.stand = spot && { ...spot, at: s.since + spot.t, to: out ? 'out' : net ? 'net' : 'under' };
+    if (spot && !this.stand && !this.calling) this.calling = early(out ? 'runOut' : net || post ? 'toNet' : 'stand', 6);
+    this.stand = spot && { ...spot, at: s.since + spot.t, to: out ? 'out' : net || post ? 'net' : 'under' };
     if (this.seen !== s.since) {
       this.seen = s.since;
       this.hooks.changed();
@@ -685,7 +687,8 @@ export class Play {
       this.decision.value = { ways, picked: false, safe: this.quiz || mine || start !== startChoice || !isSafe(r, choice) ? null : choice.shot, later: [], flies: false, mate: s.claimed ? this.names.names[s.mate]! : null, choice, chance: 0, fenced: false, warning: '', fence: '', speed: 0, height: 0, up: { at: 'bounce', z: 0 }, foresee: null, signs: [], advice: this.advice };
       this.phase.value = 'shot';
       this.telling = null;
-      const lesson = this.practice && !this.quiz ? null : this.teach(ways, choice, rest.some((c) => c.when !== 'outside'));
+      // Why there is nothing to choose goes before what there is to learn.
+      const lesson = (this.practice && !this.quiz) || onlyLob(ways, choice.contact) ? null : this.teach(ways, choice, rest.some((c) => c.when !== 'outside'));
       const later = this.shows('later') ? rest.map((c) => c.when) : [];
       const only = shotsAt(ways).shots.length + later.length + (s.claimed ? 1 : 0) < 2;
       // The very first ball is about aiming, and a second try starts from the better shot.
@@ -776,7 +779,7 @@ export class Play {
       drops: wire && drops ? { ...wire, often: drops } : null,
     });
     const { flight } = p;
-    this.decision.value = { ...d, choice, chance: p.chanceIn, fenced: p.fence >= UNSEEN, warning: danger ? `${this.names.names[take!.seat]} gets this one out of the air, at ease.` : slowSays(r, choice, p) || (LOW.find(([from]) => p.net >= from)?.[1] ?? ''), fence: choice.shot === 'tapout' ? (flight.leftT < Infinity ? TAP_TEXT.out : TAP_TEXT.stays) : fenceSays(r, choice, p), speed: p.speed, height: Math.max(...flight.z.subarray(0, flight.n)), up: riseOf(flight), foresee: light && dialsOn(choice.shot) ? remark(r, choice, take) : null, signs: signsAtWork(r, choice) };
+    this.decision.value = { ...d, choice, chance: p.chanceIn, fenced: p.fence >= UNSEEN, warning: intoNet(start, choice.shot) && take ? waitsText(this.names.names[take.seat]!) : danger ? `${this.names.names[take!.seat]} gets this one out of the air, at ease.` : slowSays(r, choice, p) || (LOW.find(([from]) => p.net >= from)?.[1] ?? ''), fence: choice.shot === 'tapout' ? (flight.leftT < Infinity ? TAP_TEXT.out : TAP_TEXT.stays) : fenceSays(r, choice, p), speed: p.speed, height: Math.max(...flight.z.subarray(0, flight.n)), up: riseOf(flight), foresee: light && dialsOn(choice.shot) ? remark(r, choice, take) : null, signs: signsAtWork(r, choice) };
     this.showTags(choice, p);
   }
   private asked = '';

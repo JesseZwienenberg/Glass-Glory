@@ -55,7 +55,7 @@ export function weakSpots(r: Rally): Choice[] {
     const c = r.contacts[k]!;
     if (!c.ok) continue;
     for (const spec of legalShots(c, r.isReturn)) {
-      // Into the net from behind is nobody's ball, wherever it goes.
+      // Into the net from behind it hardly matters where it goes, and the usual places have been looked at already.
       if (intoNet(c, spec.name)) continue;
       for (const idea of allIdeasFor(spec, c)) {
         const depths = idea.targets.map(([, d]) => d);

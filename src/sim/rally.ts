@@ -386,6 +386,14 @@ export class Rally {
     this.later[i] = null;
   }
 
+  /** From the hit on player `i` goes to (x, y), and whatever they do later starts from where they are by then. */
+  lead(i: number, x: number, y: number): void {
+    const b = this.bodies[i]!;
+    [b.tx, b.ty] = [x, y];
+    const then = this.later[i];
+    if (then) bodyAt(b, this.ctx.seats[i]!.legs, then.since, then);
+  }
+
   private place(i: number, x: number, y: number): void {
     const b = this.bodies[i]!;
     b.x = x;
@@ -788,7 +796,7 @@ export class Rally {
     coverSpot(ctx, mate, o.x, o.y, cover);
     bodies[mate]!.tx = cover.x;
     bodies[mate]!.ty = cover.y;
-    if (best === Kind.Outside && ctx.rules >= Rules.Guard) this.wait((1 - team) as Team, Math.sign(o.x));
+    if (best === Kind.Outside && ctx.rules >= Rules.Guard) this.wait((1 - team) as Team, o);
   }
 
   /**
@@ -796,13 +804,14 @@ export class Rally {
    * net, because it may come back low or into the net itself, and their partner covers the rest of the court. The better somebody is, the more
    * often they think of that; whoever doesn't stays where they were and watches.
    */
-  private wait(team: Team, side: number): void {
+  private wait(team: Team, o: Contact): void {
+    const side = Math.sign(o.x);
     const { bodies, ctx } = this;
     const dir = facing(team);
     const on = [team * 2, team * 2 + 1].map((i) => {
       const { legs } = ctx.seats[i]!;
       const b = bodies[i]!;
-      return setOff(b, legs, Math.max(b.since + b.delay, flight.leftT + legs.reaction), newBody());
+      return setOff(b, legs, Math.max(b.since + b.delay, o.off + LOOKOUT.sees), newBody());
     }) as [Body, Body];
     const near = on[0].x * side > on[1].x * side ? 0 : 1;
     const seat = ctx.seats[team * 2 + near]!;

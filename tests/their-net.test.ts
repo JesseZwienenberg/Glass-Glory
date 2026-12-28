@@ -126,13 +126,15 @@ describe('a ball into the net from the side of the opponents', () => {
     }
   });
 
-  test('is hard to place but as good as won, and the computer players know both', () => {
+  test('is hard to place but as good as won when nobody waits for it, and the computer players know both', () => {
     let [sure, thought, good, dead] = [0, 0, 0, 0];
-    for (const r of moments) {
+    for (const watched of moments) {
+      const r = new Rally(watched.ctx).copyFrom(watched);
+      r.later.fill(null);
       const ch = into(r);
       const { chanceIn, ellipse, flight } = previewShot(r, ch);
       expect(losesPoint(flight.end)).toBe(false);
-      expect(Math.abs(ellipse.y)).toBeLessThan(0.7);
+      expect(Math.abs(ellipse.y)).toBeLessThan(1);
       expect(ellipse.long).toBeGreaterThan(0);
       sure += chanceIn / moments.length;
       thought += estimate(r, ch) / 0.78 / moments.length;

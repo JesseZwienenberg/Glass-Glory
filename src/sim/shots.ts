@@ -1033,8 +1033,13 @@ const JUST_PAST = specs(['drop', 'ground', 'lob']);
 const FAR_PAST = specs(['drop', 'lob']);
 /** Where no way leads through it. */
 const OVER = specs(['lob']);
-/** For a ball that lies right in front of the own net: just over it, or high over them. */
+/** For a ball that lies right in front of their own net: just over it, and only from a bit further away over them as well. */
+const JUST_LIFT = specs(['drop']);
 const LIFTS = specs(['drop', 'lob']);
+/** The longest that a lob from there may be in the air, in seconds: a longer one would have to go straight up. */
+const STEEPEST = 2.5;
+const lobable = (c: Contact): boolean => overOwn(c, Math.abs(c.y) / (Math.abs(c.y) + LOB_DEEP), c.x, LOB_ROOM) < STEEPEST;
+const LOB_DEEP = 7.5;
 /** Metres from the net from which a drop shot is out of reach for most people. */
 const DROP_FROM = 6;
 /** Whether a drive with hardly any power is a drop shot from here: after the bounce, and not too far back, unless somebody is known for it. */
@@ -1062,7 +1067,7 @@ const overheads = (c: Contact): readonly ShotSpec[] => (c.arm && c.z > ARM.side 
 
 function usualShots(c: Contact, isReturn: boolean): readonly ShotSpec[] {
   const depth = Math.abs(c.y);
-  if (atFoot(c)) return LIFTS;
+  if (atFoot(c)) return lobable(c) ? LIFTS : JUST_LIFT;
   switch (c.kind) {
     case Kind.Serve:
       return SERVE;
@@ -1293,7 +1298,7 @@ function overNet(ideas: readonly Idea[], c: Contact): readonly Idea[] {
 }
 /** Metres from the middle of the court and from the net at which that comes down. */
 const LIFT_WIDE = 3.6;
-const LIFT_DEEP = 1.1;
+export const LIFT_DEEP = 0.7;
 /** And for one off the own side glass: which places it can get to depends on where the ball is as well. */
 function offTheSide(ideas: readonly Idea[], c: Contact): readonly Idea[] {
   const targets = sideTargets(c);

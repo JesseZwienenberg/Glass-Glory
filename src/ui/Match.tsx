@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { Kind } from '../sim/contact.ts';
+import { Kind, atFoot } from '../sim/contact.ts';
 import { teamOf } from '../sim/court.ts';
 import { SHOT_SPECS, SPINS, dropsFrom } from '../sim/shots.ts';
 import type { Shot } from '../sim/types.ts';
-import { DROP_TEXT, HARD_OR_DROP, ONLY_LOB, POWER_TEXT, SHOT_TEXT, laterText, shotText } from '../data/shots.ts';
+import { DROP_TEXT, FOOT_TEXT, HARD_OR_DROP, ONLY_LOB, POWER_TEXT, SHOT_TEXT, laterText, shotText } from '../data/shots.ts';
 import { spinName, spinSays } from '../match/explain.ts';
 import type { Rise } from '../match/film.ts';
-import { describeContact, dialsOn, powerOf, shotsAt, usualSpin } from '../match/options.ts';
+import { describeContact, dialsOn, onlyLob, powerOf, shotsAt, usualSpin } from '../match/options.ts';
 import { LOOKING, type Decision, type Hint, type Play } from '../app/play.ts';
 import { playedFor } from '../match/story.ts';
 import { change, settings } from '../app/settings.ts';
@@ -202,7 +202,8 @@ function Tell({ p, hint }: { p: Play; hint: Hint }) {
 const calledOf = (d: Decision, s: Shot): { name: string; note: string } => {
   const { name, note } = shotText(s, d.choice.contact);
   if (s === 'ground' && d.ways.some((w) => w.shots.includes(s) && dropsFrom(w.contact))) return { name, note: HARD_OR_DROP };
-  return { name, note: d.choice.contact === Kind.Outside && shotsAt(d.ways).shots.length === 1 ? ONLY_LOB : note };
+  const lifted = FOOT_TEXT[s] && d.ways.some((w) => w.shots.includes(s) && atFoot(w.contact));
+  return { name, note: onlyLob(d.ways, d.choice.contact) ? ONLY_LOB : lifted ? FOOT_TEXT[s]! : note };
 };
 
 /** Time stands still, and first there is only this: what do I play? Where and how come after it. */
@@ -271,6 +272,7 @@ function Panel({ p, d, sticks }: { p: Play; d: Decision; sticks: boolean }) {
       <div class="says">
         {d.advice ? <p class="advice">“{p.caption.value}”</p>
           : hint ? <Lesson hint={hint} />
+            : onlyLob(ways, choice.contact) ? <p class="info">{ONLY_LOB}.</p>
             : d.warning ? <p class="info expected">{d.warning}</p>
             : d.fence ? <p class="info">{d.fence}</p>
             : d.foresee ? <p class={`info ${d.foresee}`}>{d.foresee === 'expected' ? 'They expect it there: you play it a lot.' : 'They don\'t expect it there.'}</p>

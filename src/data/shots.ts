@@ -38,6 +38,10 @@ export const shotText = (shot: Shot, contact: ContactKind): { name: string; note
 export const ONLY_LOB = 'Past the gate: a lob is the only way back in';
 /** What a drive is for from close enough to the net: whoever wants a drop shot has to find it here. */
 export const HARD_OR_DROP = 'Hard, or soft as a drop shot';
+/** What they are for when the ball lies right in front of the own net, and has to go up and over it. */
+export const FOOT_TEXT: Partial<Record<Shot, string>> = { drop: 'Up, and just over the net', lob: 'Steep, over the net and over them' };
+/** When one of them stands ready for a ball into their net. */
+export const waitsText = (name: string): string => `${name} waits for it at the net.`;
 /** For the ones that are not called after what they are. */
 const NOUNS: Partial<Record<Shot, string>> = { touch: 'touch', hook: 'reach over the net' };
 /** The same in the middle of a sentence. */

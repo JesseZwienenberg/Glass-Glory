@@ -10,7 +10,7 @@ import { decide } from '../sim/policy.ts';
 import { Rally, newChoice, type Choice, type Reason } from '../sim/rally.ts';
 import { addPoint, cloneScore, currentServer, type Score } from '../sim/score.ts';
 import type { Shot } from '../sim/types.ts';
-import { ballOn, claim, comingUp, expect, newFilm, place, shoot, shootAgain, steer, turn, wander, type Film, type Stroke } from './film.ts';
+import { ballOn, claim, comingUp, expect, newFilm, place, shoot, shootAgain, steer, turn, waits, wander, type Film, type Stroke } from './film.ts';
 import type { Exit, Take, Way } from './helm.ts';
 import { WHENS, chancesOf, clampSpot, usualLine, whenOf, worthWaiting, type Chance, type When } from './options.ts';
 
@@ -160,6 +160,8 @@ export class Session {
   private readonly gone = new Set<When>();
   /** Where I went by myself during this ball. It only counts from the moment that somebody steers me. */
   private drift: Steered[] = [];
+  /** Where I go by myself from film time `at` on, when an opponent has run out of the court for our ball: `guards` at the net, or behind my partner. */
+  private post: { at: number; x: number; y: number; guards: boolean } | null = null;
 
   constructor(save: SessionSave) {
     this.save = save;
@@ -364,6 +366,7 @@ export class Session {
     this.drift = [];
     this.theirs = null;
     this.left = false;
+    this.post = null;
     if (r.over) return;
     const mine = r.hitter === this.me;
     if (r.contacts[Kind.Serve]!.ok) {
@@ -376,7 +379,11 @@ export class Session {
     // Until somebody steers me I go where a sensible player goes: to the ball when it is mine, and after our own ball to
     // the line that goes with it.
     if (mine) this.head(this.toTake(this.chances()[0]!));
-    else if (teamOf(r.hitter) !== teamOf(this.me)) this.head(usualLine(r, this.me));
+    else if (teamOf(r.hitter) !== teamOf(this.me)) {
+      this.head(usualLine(r, this.me));
+      const [then, his] = [r.later[this.me], r.later[this.mate]];
+      if (then) this.post = { at: this.hit + then.since, x: then.tx, y: then.ty, guards: !his || Math.abs(then.ty) < Math.abs(his.ty) };
+    }
     if (mine) this.prepare();
     else this.foresee(decide(r, newChoice()));
   }
@@ -468,7 +475,7 @@ export class Session {
     if (!step.steer) {
       // From now on it counts where I went by myself.
       step.steer = this.drift;
-      film.strokes.at(-1)!.turns = [];
+      film.strokes.at(-1)!.turns = waits(r);
       for (const q of this.drift) steer(film, r, this.me, ...q);
     }
     const at = Math.max(this.clock(t), step.steer.at(-1)?.[0] ?? 0);
@@ -578,21 +585,33 @@ export class Session {
     return isOutside(x) ? { side: Math.sign(x) as 1 | -1, x, y } : null;
   }
 
+  /** Where I can wait at the net at film time `t`, because an opponent is out of the court for our ball and may hit it into that. */
+  guards(t: number): { x: number; y: number } | null {
+    return this.post?.guards && t >= this.post.at && this.moment().kind === 'run' ? this.post : null;
+  }
+
+  /** Film time since when I know where I go by myself. */
+  knows(t: number): number {
+    return this.post && t >= this.post.at ? this.post.at : this.hit;
+  }
+
   /** Where I would go by myself while this ball is in the air. */
-  get home(): [number, number] {
+  private home(t: number): [number, number] {
+    if (this.post && t >= this.post.at) return [this.post.x, this.post.y];
     const { tx, ty } = this.film!.strokes.at(this.ahead ? -2 : -1)!.after[this.me]!;
     return [tx, ty];
   }
 
   /**
    * Where I go by myself from film time `t`, and at which share of my speed: at `slow`, or as much faster as my own ball asks for. After my own
-   * serve I run in like everybody else: whoever strolls there meets a hard return far from the net and at their feet.
+   * serve I run in like everybody else: whoever strolls there meets a hard return far from the net and at their feet. And to the net for a
+   * ball from outside the court, or it is there before me.
    * Whoever strolls past a ball that is theirs loses it, because their partner has already made room.
    */
   way(t: number, slow: number): Way {
     const mine = this.place(t);
     const last = this.flying;
-    if (!mine) return [...this.home, last?.shot === 'serve' && last.hitter === this.me ? 1 : slow];
+    if (!mine) return [...this.home(t), this.knows(t) > this.hit || (last?.shot === 'serve' && last.hitter === this.me) ? 1 : slow];
     if (this.chaser(t) === this.me) return [...mine, this.strolls(t, mine, slow) ? slow : 1];
     const at = this.clock(t);
     const best = this.meet(at, mine, 1);
@@ -739,7 +758,11 @@ const fits = (r: Rally, s: Step): boolean => !r.over && r.hitter === s.hitter &&
 
 /** Where I go by myself after the last hit. */
 function lead(film: Film | null, r: Rally, me: number, [x, y]: readonly [number, number]): void {
-  for (const b of [r.bodies[me]!, film?.strokes.at(-1)?.after[me]]) if (b) [b.tx, b.ty] = [x, y];
+  r.lead(me, x, y);
+  const s = film?.strokes.at(-1);
+  if (!s) return;
+  Object.assign(s.after[me]!, { tx: x, ty: y });
+  s.turns = waits(r);
 }
 
 /** I take the ball of my partner, right after I was steered to it. */

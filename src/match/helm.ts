@@ -209,9 +209,10 @@ export class Helm {
 
   /**
    * Whoever doesn't touch the stick goes their own way, which is asked for once for every ball and every time that the stick is let go:
-   * see `Session.way`. `takes` are the places for a ball of my own, and then the thumb only counts when it says something new.
+   * see `Session.way`. `takes` are the places for a ball of my own, and then the thumb only counts when it says something new. `known` is
+   * the last moment at which my own way changed.
    */
-  stroll(t: number, hit: number, me: Spot, own: (slow: number) => Way, exit: Exit | null = null, takes: readonly Take[] = []): Way | null {
+  stroll(t: number, hit: number, me: Spot, own: (slow: number) => Way, exit: Exit | null = null, takes: readonly Take[] = [], known = hit): Way | null {
     if (!this.idle && !takes.length) return this.next(t, hit, me, exit);
     if (takes.length && this.about?.hit !== hit) {
       this.about = { hit, was: null, new: false, from: { x: me.x, y: me.y }, to: null };
@@ -222,7 +223,7 @@ export class Helm {
     if (heard === null) return this.next(t, hit, me, exit);
     this.fetching = takes.length > 0;
     this.fresh = false;
-    if (this.told && hit === this.ball && (heard === 'own' || Math.hypot(heard.x - this.told.x, heard.y - this.told.y) < WORTH)) return null;
+    if (this.told && hit === this.ball && (heard === 'own' ? this.told.t >= known : Math.hypot(heard.x - this.told.x, heard.y - this.told.y) < WORTH)) return null;
     this.ball = hit;
     // With a thumb on the stick I am in a hurry for my own ball.
     const [wx, wy, pace] = heard === 'own' ? own(this.idle ? WALK : 1) : [heard.x, heard.y, 1];
