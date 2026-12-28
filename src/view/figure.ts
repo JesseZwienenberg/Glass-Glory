@@ -8,6 +8,7 @@ import type { RacketKind } from '../data/rackets.ts';
 import { hashText } from '../sim/rng.ts';
 import { BARE, EYE, LOOSE, STUFF, bodies, type Baked } from './bodies.ts';
 import { faceOf, skinOf } from './faces.ts';
+import { Gait } from './gait.ts';
 import { HEAD_MIDDLE, HOLE, headOutline } from './racket.ts';
 
 /** In the order of the file with the bodies. The arms are cut in four, so that they twist like real ones. */
@@ -75,6 +76,8 @@ export interface Figure {
   few: THREE.BufferGeometry;
   skeleton: THREE.Skeleton;
   bones: THREE.Bone[];
+  /** How they walk and run. */
+  gait: Gait;
 }
 
 export const isWoman = (l: Pick<Look, 'woman' | 'beard' | 'skirt' | 'hair' | 'shoulders'>): boolean =>
@@ -592,7 +595,7 @@ export function buildFigure(look: Look, left = false): Figure {
     return bone;
   });
   const skeleton = new THREE.Skeleton(bones, restFrames(rest, left).map((m) => m.invert()));
-  return { look, face, dims, geometry: g, few, skeleton, bones };
+  return { look, face, dims, geometry: g, few, skeleton, bones, gait: new Gait(isWoman(look)) };
 }
 
 /** How much larger than a real one the racket is, so that it shows from the other side of the court. */

@@ -352,3 +352,7 @@ One line each: what was chosen, and why.
 - **Hair and skin are "Natural" unless you choose a colour**, and made-up people mostly keep their own: that looks best.
 - **Nobody on court has the same face as somebody else**: I keep mine, then my partner, and a rival gets the next best one. The Mirror is the exception, because that is who they are.
 - **Somebody's first name says if it is a man or a woman**: with real faces it shows when they do not go together.
+- **Walking and running come from recordings now, the strokes don't** (Jesse, 28 December: the animations are still lacking): the library of the new people has good walks and runs, but no padel. A stroke also has to meet the ball of the engine exactly, so it stays our own poses on top of recorded legs.
+- **Bodies are drawn a little earlier or later than the engine has them, up to about 0.2 seconds**: measured, one in twenty moments had somebody speed up or brake harder than a sprinter can, which looked like a puppet. The ball, the hits and what counts stay exactly where they were.
+- **Steps on court are shorter and quicker than in the recordings, on a walk they are as recorded**: that is how people move towards a ball.
+- **The flash at a hit is half as big**: it was the size of a person, and nothing on television looks like that.

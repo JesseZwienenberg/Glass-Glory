@@ -1,7 +1,7 @@
 Glass & Glory uses work of others. Their licences ask to keep these notices with it.
 
 
-The players and the people who watch: made from the Microsoft Rocketbox avatar library, https://github.com/microsoft/Microsoft-Rocketbox
+The players and the people who watch, and how they walk and run: made from the Microsoft Rocketbox avatar library, https://github.com/microsoft/Microsoft-Rocketbox
 
 MIT License
 

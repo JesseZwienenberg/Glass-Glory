@@ -21,7 +21,7 @@ interface Actor {
   was: P2;
   shift: P2;
   /** The step they take towards a ball that comes by. */
-  lunge: P2;
+  lunge: Step;
 }
 
 /** How much of a professional there is in the strokes of somebody. */
@@ -30,9 +30,30 @@ export const skillIn = (film: Film, seat: number): number => techniqueOf(film.gr
 const spot = { x: 0, y: 0, vx: 0, vy: 0 };
 /** How quickly somebody ends up where the film has them, after it was changed while it ran: per second of film. */
 const CATCH_UP = 7;
+/** Seconds around a moment, and how much each of them counts for where a body is then. */
+const WEIGHT: readonly (readonly [number, number])[] = (() => {
+  const all = [-3, -2, -1, 0, 1, 2, 3].map((i): [number, number] => [i * 0.09, Math.exp(-(i * i) * 0.25)]);
+  const sum = all.reduce((a, [, w]) => a + w, 0);
+  return all.map(([u, w]) => [u, w / sum]);
+})();
 /** Film time by which everybody has to stand where a point starts: the server bounces the ball by then. */
 const IN_PLACE = { server: 0.35, others: 1.15 } as const;
 const onWay: Step = { x: 0, z: 0, vx: 0, vz: 0 };
+
+const STILL: Step = { x: 0, z: 0, vx: 0, vz: 0 };
+
+/** Lets something with weight go to a place, never harder than legs can push. */
+function spring(s: Step, x: number, z: number, quick: number, dt: number): void {
+  const ax = (x - s.x) * quick * quick - s.vx * 2 * quick;
+  const az = (z - s.z) * quick * quick - s.vz * 2 * quick;
+  const much = Math.min(1, LEGS / Math.max(0.01, Math.hypot(ax, az)));
+  s.vx += ax * much * dt;
+  s.vz += az * much * dt;
+  s.x += s.vx * dt;
+  s.z += s.vz * dt;
+}
+/** Metres per second per second. */
+const LEGS = 18;
 
 export class Troupe {
   readonly actors: Actor[] = [];
@@ -52,7 +73,7 @@ export class Troupe {
         puppet: new Puppet(seat, left[seat] ?? false),
         cue: { t: 0, x: 0, z: 0, vx: 0, vz: 0, swings: [], splits: [], mood: 0, endAt: Infinity, ball: { x: 0, y: 1, z: 0 }, keen: false, them: { x: 0, z: 0 }, relaxed: false, skill: 0 },
         entry: enter(figure),
-        was: { x: 0, z: 0 }, shift: { x: 0, z: 0 }, lunge: { x: 0, z: 0 },
+        was: { x: 0, z: 0 }, shift: { x: 0, z: 0 }, lunge: { ...STILL },
       });
     });
     this.film = null;
@@ -85,7 +106,8 @@ export class Troupe {
     this.film = film;
     this.t = t;
     this.actors.forEach((a, seat) => {
-      a.shift.x = a.shift.z = a.lunge.x = a.lunge.z = 0;
+      a.shift.x = a.shift.z = 0;
+      Object.assign(a.lunge, STILL);
       const { x, z } = standing(film, seat, a.puppet.left, swingsOf(strokesNear(film, t), seat), t);
       Object.assign(a.was, { x, z });
     });
@@ -120,8 +142,10 @@ export class Troupe {
       const { left } = a.puppet;
       const { was, shift } = a;
       const swings = swingsOf(near, seat);
-      if (cut) shift.x = shift.z = a.lunge.x = a.lunge.z = 0;
-      else {
+      if (cut) {
+        shift.x = shift.z = 0;
+        Object.assign(a.lunge, STILL);
+      } else {
         // While I run, the film may change for the moment we are in. Nobody jumps because of that.
         const now = standing(film, seat, left, swingsOf(early, seat), before);
         const still = Math.exp(-CATCH_UP * dt);
@@ -136,9 +160,7 @@ export class Troupe {
       const by = passing(film, seat, t, p);
       const { lunge } = a;
       const step = by ? by.step / Math.max(0.01, Math.hypot(by.at.x - p.x, by.at.z - p.z)) : 0;
-      const k = 1 - Math.exp(-(by ? 9 : 3.5) * (cut ? 0 : dt));
-      lunge.x += ((by ? by.at.x - p.x : 0) * step - lunge.x) * k;
-      lunge.z += ((by ? by.at.z - p.z : 0) * step - lunge.z) * k;
+      if (!cut) spring(lunge, by ? (by.at.x - p.x) * step : 0, by ? (by.at.z - p.z) * step : 0, by ? 12 : 5, dt);
       p.x += lunge.x;
       p.z += lunge.z;
       c.keen = keen(film, seat, t);
@@ -336,7 +358,7 @@ function passing(film: Film, seat: number, t: number, me: P2): { at: P3; much: n
 }
 
 /** Where somebody stands on the floor. The engine keeps the body near the ball; the swing decides on which side of it. */
-function standing(film: Film, seat: number, left: boolean, swings: readonly Near[], t: number): P2 {
+function wanted(film: Film, seat: number, left: boolean, swings: readonly Near[], t: number): P2 {
   place(film, seat, t, spot);
   const p = toScene(spot.x, spot.y);
   for (const s of swings) {
@@ -354,6 +376,35 @@ function standing(film: Film, seat: number, left: boolean, swings: readonly Near
   }
   return p;
 }
+
+/** The middle of where a body should be in the moments around `t`. */
+function eased(film: Film, seat: number, left: boolean, swings: readonly Near[], t: number): P2 {
+  const out = { x: 0, z: 0 };
+  for (const [u, much] of WEIGHT) {
+    const { x, z } = wanted(film, seat, left, swings, t + u);
+    out.x += x * much;
+    out.z += z * much;
+  }
+  return out;
+}
+
+/**
+ * Where a body is. The engine lets somebody go from standing to running at once, but a body has weight: it sets off a little earlier and brakes on
+ * the way (`eased`). At a hit it stands where that stroke wants it.
+ */
+function standing(film: Film, seat: number, left: boolean, swings: readonly Near[], t: number): P2 {
+  const out = eased(film, seat, left, swings, t);
+  for (const s of swings) {
+    const k = 1 - smooth(Math.abs(t - s.t) / SETTLED);
+    if (k <= 0) continue;
+    const [to, by] = [wanted(film, seat, left, swings, s.t), eased(film, seat, left, swings, s.t)];
+    out.x += (to.x - by.x) * k;
+    out.z += (to.z - by.z) * k;
+  }
+  return out;
+}
+/** Seconds before and after a hit in which a body gets to exactly that place, and leaves it. */
+const SETTLED = 0.4;
 
 /** Strokes around this moment, including the one that is still to be decided. */
 function strokesNear(film: Film, t: number): Near[] {
