@@ -195,6 +195,33 @@ describe('a body on court', () => {
     expect(high).toBeGreaterThan(0.3);
   });
 
+  test('has legs that go like legs: to where it runs, not across each other, never near the floor, and without jumps', () => {
+    const at = (seat: number, bone: number): THREE.Vector3 => new THREE.Vector3().setFromMatrixPosition(troupe.actors[seat]!.figure.bones[bone]!.matrixWorld);
+    const was = new Map<string, { t: number; knee: THREE.Vector3; ankle: THREE.Vector3 }>();
+    const [along, crossed]: [boolean[], boolean[]] = [[], []];
+    let [lowest, quickest] = [1, 0];
+    watch((seat, t) => {
+      const { cue, figure: { bones, dims }, puppet } = troupe.actors[seat]!;
+      const v = Math.hypot(cue.vx, cue.vz);
+      lowest = Math.min(lowest, (at(seat, B.thighL).y + at(seat, B.thighR).y) / 2 / dims.hipY);
+      if (v > 2.5) for (const f of puppet.feet!) along.push(Math.abs(wrap(f.yaw - Math.atan2(cue.vx, cue.vz))) < 1);
+      // How far the right foot is on the left side of the other one, seen from the hips.
+      const left = new THREE.Vector3().setFromMatrixColumn(bones[B.pelvis]!.matrixWorld, 0).setY(0).normalize();
+      if (v > 0.8) crossed.push(at(seat, B.footR).sub(at(seat, B.footL)).dot(left) > 0.15 * dims.s);
+      for (const [side, shin, foot] of [['L', B.shinL, B.footL], ['R', B.shinR, B.footR]] as const) {
+        const now = { t, knee: at(seat, shin), ankle: at(seat, foot) };
+        const old = was.get(seat + side);
+        if (old && t > old.t && t - old.t < 0.02) quickest = Math.max(quickest, now.knee.distanceTo(old.knee) / (t - old.t), now.ankle.distanceTo(old.ankle) / (t - old.t));
+        was.set(seat + side, now);
+      }
+    });
+    expect(lowest).toBeGreaterThan(0.5);
+    expect(share(along)).toBeGreaterThan(0.85);
+    expect(share(crossed)).toBeLessThan(0.03);
+    // The foot of a sprinter goes nearly three times as fast as the sprinter.
+    expect(quickest).toBeLessThan(21);
+  });
+
   test('has the ball in the middle of the racket when it is hit, and never moves faster than an arm can', () => {
     const off: number[] = [];
     const last = new Map<number, { hand: THREE.Vector3; t: number; f: Film }>();

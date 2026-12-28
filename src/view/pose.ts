@@ -88,6 +88,8 @@ const DEEPEST = 0.42;
 const STOOP = 0.4;
 /** How far somebody goes after a ball that their arm doesn't reach, in metres. */
 const FURTHER = 0.35;
+/** How low the hips get at most, as a part of how high they are for somebody who stands. For a ball that is lower still the back bends. */
+const LOWEST = 0.56;
 /** How far somebody leans into speeding up and braking, in radians for every metre per second per second. */
 const LEAN = 0.03;
 /** How far the upper lids hang, and how far they turn to close the eyes. */
@@ -293,13 +295,14 @@ export function poseFigure(f: Figure, p: Puppet, a: Cue): void {
   hipTwist -= key.twist;
   chestTwist -= key.twist;
 
-  // Split step when the other pair hits.
+  // Split step when the other pair hits, but not in the middle of a run.
   let split = 0;
+  const settled = 1 - clamp((speed - 1.6) / 1.4, 0, 1);
   for (const s of a.splits) {
     const u = t - s;
     if (u > -0.2 && u < 0.36) {
-      if (u < 0.08) hop += 0.08 * D.s * Math.max(0, 1 - ((u + 0.06) / 0.14) ** 2);
-      split = Math.max(split, Math.sin(clamp((u + 0.2) / 0.56, 0, 1) * Math.PI));
+      if (u < 0.08) hop += 0.08 * settled * D.s * Math.max(0, 1 - ((u + 0.06) / 0.14) ** 2);
+      split = Math.max(split, settled * Math.sin(clamp((u + 0.2) / 0.56, 0, 1) * Math.PI));
     }
   }
 
@@ -339,6 +342,9 @@ export function poseFigure(f: Figure, p: Puppet, a: Cue): void {
   /** From 1 to -1: they run forward, sideways or backwards. */
   const ahead = lvz / Math.max(0.1, speed);
   const forward = clamp(ahead * 1.4, 0, 1);
+  /** The same for the legs, that turn to where they go. */
+  const striding = clamp(p.course * 1.4, 0, 1);
+  const under = p.legs * hand;
   // Running, the arms go against the legs. The one with the racket carries it along, and only swings freely in a sprint or on a walk.
   const free = run * (1 - inSwing) * (1 - slump);
   const pumpL = free * mix(0.25, 0.92, forward);
@@ -346,9 +352,9 @@ export function poseFigure(f: Figure, p: Puppet, a: Cue): void {
   const hold = clamp((key.hold ?? 0) * (1 - clap) * (1 - grab) * (1 - 0.95 * free), 0, 1);
 
   const gait = f.gait.at(speed / D.s);
-  const g = { hips: gait.body('hips', p.phase), pelvis: gait.body('pelvis', p.phase), chest: gait.body('chest', p.phase) };
+  const g = { hips: gait.body('hips', p.round), pelvis: gait.body('pelvis', p.round), chest: gait.body('chest', p.round) };
   /** How much of the recorded run is in the hips and the shoulders: sideways they hardly turn. */
-  const legs = run * (1 - 0.6 * inSwing) * mix(0.3, 1, Math.abs(ahead));
+  const legs = run * (1 - 0.6 * inSwing) * mix(0.3, 1, Math.abs(p.course));
   const trunkOf = free * mix(0.25, 1, forward);
   // Somebody who has nothing to do stands like people do, on one leg more than on the other.
   const idle = gait.idle(p.clock + p.seat * 3.1);
@@ -361,8 +367,11 @@ export function poseFigure(f: Figure, p: Puppet, a: Cue): void {
   // A runner stands taller than somebody who waits for the ball.
   const crouch = key.low * (1 - run * (1 - inSwing) * mix(0.25, 0.7, forward));
   const braking = clamp(-(lpx * lvx + lpz * lvz) / Math.max(0.5, speed), 0, 9);
-  const low = (crouch + 0.07 * split + extraLow + 0.02 * run + 0.011 * braking * (1 - inSwing)) * D.s - breathe * 0.003 * (1 - run)
+  const wish = (crouch + 0.07 * split + extraLow + 0.02 * run + 0.011 * braking * (1 - inSwing)) * D.s - breathe * 0.003 * (1 - run)
     - (g.hips[1]! * legs + idle[1]! * wait + 0.011 * lively * Math.abs(Math.sin(beat))) * D.s;
+  const deepest = (1 - LOWEST) * D.hipY;
+  // Not suddenly: the last bit goes slower and slower.
+  const low = wish < 0.7 * deepest ? wish : deepest * (0.7 + 0.3 * Math.tanh((wish / deepest - 0.7) / 0.3));
   const arch = key.arch ?? 0;
   const lean = tilt + (key.tilt ?? 0) + clamp(lvx * 0.012 + lpx * LEAN * (1 - 0.6 * inSwing), -0.26, 0.26) + clamp(gx * 0.28, -0.4, 0.4) * grab;
   const pitch = mix(key.pitch, g.chest[0]!, trunkOf * 0.8) + bend + D.stoop * (1 - inSwing) + clamp(lvz * 0.008 + lpz * LEAN * (1 - 0.6 * inSwing), -0.2, 0.26) + clamp(gz * 0.15, -0.1, 0.25) * grab + breathe * 0.008
@@ -370,17 +379,17 @@ export function poseFigure(f: Figure, p: Puppet, a: Cue): void {
 
   rot.root.makeRotationY(yaw).setPosition(a.x, 0, a.z);
   j.hips.set(
-    lvx * 0.012 + (sway * 0.014 * (still - wait) + Math.sin(beat) * 0.012 * lively + idle[0]! * wait + Math.sin(p.phase * Math.PI * 2) * 0.016 * run * forward) * D.s,
+    lvx * 0.012 + (sway * 0.014 * (still - wait) + Math.sin(beat) * 0.012 * lively + idle[0]! * wait + Math.sin(p.round * Math.PI * 2) * 0.016 * run * striding) * D.s,
     D.hipY - low + hop + tall, -0.12 * pitch - 0.1 * low + (0.2 * arch + g.hips[2]! * legs + idle[2]! * wait) * D.s,
   );
   // In a run the hips turn along with the leg that goes forward, and the shoulders against it.
   const sideOn = key.side ?? 0;
   rot.pelvis.makeRotationFromEuler(euler.set(
-    pitch * 0.45 + arch * 0.2 + idle[3]! * wait, (key.twist + hipTwist) * (0.5 + 0.35 * sideOn) + g.pelvis[1]! * legs + idle[4]! * wait,
+    pitch * 0.45 + arch * 0.2 + idle[3]! * wait, (key.twist + hipTwist) * (0.5 + 0.35 * sideOn) + 0.75 * under + g.pelvis[1]! * legs + idle[4]! * wait,
     -lean * 0.5 + g.pelvis[2]! * legs + (sway * 0.018 * (still - wait) + idle[5]! * wait), 'YXZ',
   ));
   rot.chest.makeRotationFromEuler(euler.set(
-    pitch - arch, key.twist + chestTwist + g.chest[1]! * trunkOf + idle[7]! * wait, -lean + g.chest[2]! * trunkOf - sway * 0.012 * (still - wait) + idle[8]! * wait, 'YXZ',
+    pitch - arch, key.twist + chestTwist + 0.2 * under * (1 - inSwing) + g.chest[1]! * trunkOf + idle[7]! * wait, -lean + g.chest[2]! * trunkOf - sway * 0.012 * (still - wait) + idle[8]! * wait, 'YXZ',
   ));
   rot.spine.makeRotationFromQuaternion(tmp.q.setFromRotationMatrix(rot.pelvis).slerp(tmp.r.setFromRotationMatrix(rot.chest), 0.5));
 
@@ -417,7 +426,7 @@ export function poseFigure(f: Figure, p: Puppet, a: Cue): void {
   j.dir.set(...key.d).normalize();
   if (free > 0.01) {
     // From the shoulder, as far as the arm in the recording.
-    for (const [to, S, phase, side, much] of [[j.handL, 'shoulderL', p.phase, 1, pumpL], [j.handR, 'shoulderR', p.phase + 0.5, -1, pumpR]] as const) {
+    for (const [to, S, phase, side, much] of [[j.handL, 'shoulderL', p.round, 1, pumpL], [j.handR, 'shoulderR', p.round + 0.5, -1, pumpR]] as const) {
       const [x, y, z, ex, ey, ez] = gait.body('arm', phase) as [number, number, number, number, number, number];
       const long = D.upper + D.fore;
       to.lerp(next(S, 'chest', rot.chest, chestAt, tmp.a).add(tmp.b.set(side * x * long, y * long, z * long)), much);
@@ -502,11 +511,27 @@ export function poseFigure(f: Figure, p: Puppet, a: Cue): void {
   j.fist.copy(j.handR);
   wristOf(j.fist, j.shR, j.pole, D.fist, j.handR, [1.75, 2.75]);
   // What the arm is still short of a ball, the whole body goes further: a hop for a high one, the knees for a low one.
-  for (let i = 0; i < 3 && missed.much > 0; i++) {
+  for (let i = 0; i < 7 && missed.much > 0; i++) {
     const d = tmp.a.copy(j.handR).sub(j.shR);
     const short = (d.length() - (D.upper + D.fore) * 0.998) * smooth(missed.much * 2);
     if (short < 0.002) break;
     d.setLength(Math.min(short, FURTHER * D.s));
+    const down = Math.min(0, Math.max(d.y, LOWEST * D.hipY - hips.y));
+    if (down > d.y + 0.002) {
+      // The hips are as low as they get: the back bends over to the ball.
+      const over = tmp.b.copy(j.shR).sub(waist);
+      const axis = V().crossVectors(over, d);
+      if (axis.lengthSq() > 1e-6) {
+        const angle = clamp(short / Math.max(0.2, over.length()), 0, 0.35);
+        const bow = (r: THREE.Matrix4, much: number): void => { r.premultiply(tmp.m.makeRotationAxis(axis, angle * much)); };
+        axis.normalize();
+        bow(rot.chest, 1);
+        bow(rot.spine, 0.7);
+        bow(rot.pelvis, 0.35);
+      }
+      d.multiplyScalar(0.4);
+      d.y = Math.max(d.y, down);
+    }
     hips.add(d);
     hop += Math.max(0, d.y);
     trunk();
@@ -570,15 +595,18 @@ export function poseFigure(f: Figure, p: Puppet, a: Cue): void {
   // Legs, from where the feet are.
   const turned = key.twist * (0.42 + 0.45 * sideOn) * inSwing;
   const width = (0.17 + 0.05 * split + 0.05 * (key.low / 0.2)) * mix(D.stance, 0.72, Math.max(carry, a.relaxed ? 0.6 : 0)) * D.s;
+  const [su, cu] = [Math.sin(under), Math.cos(under)];
+  const legsToWorld = (x: number, z: number): [number, number] => toWorld(x * cu + z * su, z * cu - x * su);
   const place = (side: 1 | -1): Place => {
     const x = side * (width + (key.wide ?? 0) * D.s);
     // In a side-on stance the feet line up with the shoulders.
-    const [wx, wz] = toWorld(x * Math.cos(turned), -x * Math.sin(turned) * 1.25 + 0.02);
-    return { x: a.x + wx, z: a.z + wz, yaw: yaw + hand * (side * 0.26 + turned * (side > 0 ? 0.9 - 0.35 * sideOn : 0.9)) };
+    const [wx, wz] = legsToWorld(x * Math.cos(turned), -x * Math.sin(turned) * 1.25 + 0.02);
+    return { x: a.x + wx, z: a.z + wz, yaw: yaw + p.legs + hand * (side * mix(0.24, 0.1, run) + turned * (side > 0 ? 0.9 - 0.35 * sideOn : 0.9)) };
   };
-  const [ex, ez] = toWorld(1, 0);
+  const [ex, ez] = legsToWorld(1, 0);
   const air = hop > 0.028 * D.s;
-  const feet = moveFeet(p, { x: a.x, z: a.z, vx: a.vx, vz: a.vz, left: { x: ex, z: ez }, places: [place(1), place(-1)], s: D.s, air, busy: near > 0.3 || a.keen, gait, ahead });
+  const feet = moveFeet(p, { x: a.x, z: a.z, vx: a.vx, vz: a.vz, left: { x: ex, z: ez }, places: [place(1), place(-1)], s: D.s, air, busy: near > 0.3 || a.keen, gait, ahead: p.course, low: smooth((low / deepest - 0.35) / 0.5) });
+  const facing = Math.atan2(rot.pelvis.elements[8]!, rot.pelvis.elements[10]!);
   feet.forEach((foot, i) => {
     const side = i ? -1 : 1;
     const [hipN, ankleN, ballN] = i ? ['hipR', 'ankleR', 'ballR'] : ['hipL', 'ankleL', 'ballL'];
@@ -603,7 +631,9 @@ export function poseFigure(f: Figure, p: Puppet, a: Cue): void {
     ankleFor(roll);
     const reachable = (D.thigh + D.shin) * 0.992;
     for (let k = 0; k < 9 && roll < 1 && j.ankle.distanceTo(hip) > reachable; k++) ankleFor(roll += 0.1);
-    j.pole.set(fs * 0.8 + side * 0.12, 0.1, fc);
+    // A knee goes the way of the toes, but not further from the way of the hips than it can.
+    const knee = facing + clamp(wrap(way - facing), -0.9, 0.9) * 0.6;
+    j.pole.set(Math.sin(knee), 0.1, Math.cos(knee));
     if (kick > 0) {
       j.ankle.lerp(tmp.c.set(-0.16 * D.s, 0.5 * D.s, 0.5 * D.s), kick);
       j.pole.lerp(tmp.c.set(-0.15, 1, 0.5), kick);
