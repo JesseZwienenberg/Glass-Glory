@@ -185,6 +185,10 @@ small { font-size: 15px; line-height: 1.2; }
 .lower .line { max-width: 34ch; font-size: 22px; line-height: 1.2; text-wrap: balance; }
 .shout { display: block; font-size: 58px; font-weight: 800; line-height: 1; margin-bottom: 4px; animation: shout 0.28s cubic-bezier(0.2, 0.9, 0.3, 1); }
 .ending.good .shout { color: var(--ball); }
+.see-again { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 16px 0 12px; background: var(--panel); font-size: 18px; font-weight: 700; pointer-events: auto; }
+.see-again .icon { width: 22px; height: 22px; color: var(--ball); }
+.rewinds { position: absolute; top: 0; right: 12px; display: flex; gap: 6px; }
+.opening .see-again { justify-self: end; margin-right: 12px; }
 .replay .auto { width: fit-content; margin: 0 0 8px; padding: 3px 18px 4px 10px; background: var(--ball); color: #101a05; font-weight: 700; clip-path: polygon(0 0, 100% 0, calc(100% - var(--slant)) 100%, 0 100%); }
 .replay strong { display: block; font-size: 40px; font-weight: 800; line-height: 1; animation: shout 0.28s cubic-bezier(0.2, 0.9, 0.3, 1); }
 @keyframes shout { from { transform: scale(1.35); opacity: 0; transform-origin: left; } }
@@ -366,7 +370,9 @@ small { font-size: 15px; line-height: 1.2; }
 .moments .what { flex: 1; min-width: 0; }
 .moments strong { display: block; font-size: 19px; font-weight: 700; line-height: 1.15; }
 .moments small { color: var(--soft); }
-.moments .cost { color: var(--soft); font-size: 18px; white-space: nowrap; }
+.moments .cost { color: var(--soft); font-size: 18px; text-align: right; white-space: nowrap; }
+.moments .cost.won { color: var(--ball); }
+.moments .cost small { display: block; }
 .more { width: 100%; margin-top: 10px; text-align: center; }
 .none { padding-block: 8px; color: var(--soft); }
 

@@ -30,11 +30,12 @@ import { toScene } from '../view/space.ts';
 import type { Director, Live, Tag, View } from '../view/director.ts';
 import type { Stand } from '../view/guide.ts';
 import type { Layers } from '../view/overlay.ts';
+import { RAISED, showAgain, type Again } from './again.ts';
 import { lab } from './lab.ts';
 import { TEMPOS, buzz, early, firstTime, settings } from './settings.ts';
 import { echoed, rising } from './taps.ts';
 
-/** The rally runs while it is `live`. Time only stands still for my `shot`, and to `tell` something new once. After a special point there is a `replay`. */
+/** The rally runs while it is `live`. Time only stands still for my `shot`, and to `tell` something new once. After a special point there is a `replay`, and after any other when I ask for it. */
 export type Phase = 'wait' | 'montage' | 'stakes' | 'live' | 'tell' | 'shot' | 'ending' | 'replay';
 
 export interface Decision {
@@ -104,8 +105,6 @@ const BESIDE = 0.8;
 const STAND_TEXT = { out: 'Run out', net: 'To the net', under: 'Overhead' } as const;
 /** How fast a point goes by that I only watch, and that has to be over soon. */
 const BRISKLY = 1.25;
-/** How far the picture of a replay is raised, as a share of the screen: the words are at the bottom. */
-const RAISED = 0.05;
 /** Parts of a match in which there is nothing to do but look. */
 export const LOOKING: ReadonlySet<Phase> = new Set<Phase>(['montage', 'ending', 'replay']);
 /** Far from the court, for what is not drawn yet. */
@@ -157,7 +156,9 @@ export class Play {
   readonly caption = signal('');
   readonly shout = signal<{ text: string; good: boolean } | null>(null);
   /** What the replay shows, and who did it. */
-  readonly again = signal<{ what: string; who: string } | null>(null);
+  readonly again = signal<Again | null>(null);
+  /** The point that has just been in the picture can be seen once more, until the next one is on its way. */
+  readonly asks = signal(false);
   readonly decision = signal<Decision | null>(null);
   /** One thing to know, for somebody who is new here. */
   readonly hint = signal<Hint | null>(null);
@@ -213,6 +214,9 @@ export class Play {
   private calling = false;
   /** The last ball that went to my partner, by the film time of its hit, and whether that is said. */
   private spared = { at: NaN, say: false };
+  /** The last point that was in the picture, and whether I have asked for it before the match went on. */
+  private seenLast: Film | null = null;
+  private wanted = false;
   private timers: number[] = [];
   private then: (() => void) | null = null;
   /** What a second try starts from, until it has been used. */
@@ -322,6 +326,11 @@ export class Play {
 
   /** Shows what was special about a point once more, if anything was, before the match goes on. */
   private replay(film: Film, goOn: () => void): void {
+    if (this.wanted) {
+      this.wanted = false;
+      this.rerun(film, false, goOn);
+      return;
+    }
     const moments = momentsOf(film);
     if (!moments.length) {
       goOn();
@@ -331,11 +340,43 @@ export class Play {
       this.director.target = null;
       this.director.marks = null;
       this.director.on.again = (m) => {
-        this.again.value = { what: momentName(film, m), who: this.names.names[film.strokes[m.stroke]!.hitter]! };
+        if (m) this.again.value = { what: momentName(film, m), who: this.names.names[film.strokes[m.stroke]!.hitter]! };
       };
       this.phase.value = 'replay';
       this.then = goOn;
       this.director.replay(film, moments, RAISED);
+    });
+  }
+
+  /** I want to see that again: the point that has just ended, also when everybody walks to the next one already. */
+  askAgain(): void {
+    const film = this.seenLast;
+    if (!film || !this.asks.peek()) return;
+    buzz(6);
+    if (this.phase.peek() === 'stakes') this.rerun(film, false, () => this.walkOn(false));
+    else {
+      this.wanted = true;
+      this.goOn();
+    }
+  }
+
+  /** And all of it, from the serve. */
+  fromStart(): void {
+    if (this.phase.peek() !== 'replay' || !this.then || !this.again.peek()?.more) return;
+    buzz(6);
+    this.rerun(this.seenLast!, true, this.then);
+  }
+
+  /** Shows the end of a point again, or the `whole` of it. A tap skips that as well. */
+  private rerun(film: Film, whole: boolean, goOn: () => void): void {
+    this.clearTimers();
+    // Until it starts nothing else may.
+    this.then = null;
+    this.again.value = { what: '', who: '' };
+    this.phase.value = 'replay';
+    this.skipTo(() => {
+      this.then = goOn;
+      showAgain(this.director, film, this.names, whole, (a) => { this.again.value = a; });
     });
   }
 
@@ -375,6 +416,7 @@ export class Play {
         this.phase.value = 'montage';
         this.stakes.value = null;
         this.shout.value = null;
+        this.asks.value = false;
         this.caption.value = look;
         this.why.value = why;
         this.skipped.value = points.length;
@@ -387,6 +429,7 @@ export class Play {
         this.reveal = null;
         this.director.brief = momentsOf(film).length > 0;
         this.caption.value = `${endingOf(film, this.names).line}${film.next?.change ? '. You change ends' : ''}`;
+        this.askable(film);
         book(show + 1);
       };
       this.then = () => {
@@ -428,7 +471,12 @@ export class Play {
     this.hooks.changed();
     this.announce();
     buzz(18);
-    // Everybody walks to their places, and the server takes a breath: long enough to read what is at stake.
+    this.walkOn(follows);
+  }
+
+  /** Everybody walks to their places, and the server takes a breath: long enough to read what is at stake. */
+  private walkOn(follows: boolean): void {
+    this.director.target = null;
     const film = this.session.film!;
     const breath = this.director.approach(film, this.lead.value ? 3.6 : this.meanwhile.value ? 2 : 1.4, follows);
     this.watch(film, -breath);
@@ -571,9 +619,15 @@ export class Play {
         this.score.value = after;
         this.bars.value = [...this.bars.value, { ours: won, key: true }];
         this.director.brief = momentsOf(film).length > 0;
+        this.askable(film);
       }
     });
     buzz(won ? [14, 50, 24] : 30);
+  }
+
+  private askable(film: Film): void {
+    this.seenLast = film;
+    this.asks.value = true;
   }
 
   private finishPoint(): void {
@@ -611,6 +665,8 @@ export class Play {
 
   /** Time stands still. */
   private decide(): void {
+    // I have just asked for the last point again, and this one waits.
+    if (this.phase.peek() === 'replay') return;
     rising();
     if (this.session.moment().kind === 'shot') this.choose();
     else if (this.news) this.tell(this.news.id);

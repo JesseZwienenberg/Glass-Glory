@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'preact/hooks';
 import { teamOf } from '../sim/court.ts';
 import { currentServer } from '../sim/score.ts';
 import { describe, explain } from '../match/explain.ts';
+import type { Played } from '../match/played.ts';
 import { accuracy, luckOf, mySteps, type Judgement, type Label } from '../match/review.ts';
 import { unpackChoice, type SessionSave } from '../match/session.ts';
 import { whenOf, type Names } from '../match/story.ts';
@@ -14,6 +15,7 @@ import { Badge } from './Badge.tsx';
 import { Graph } from './Graph.tsx';
 import { HelpButton } from './Help.tsx';
 import { MatchScreen } from './Match.tsx';
+import { PointAgain, Points } from './Points.tsx';
 import { showMoment } from './moment.ts';
 import { Back, Close, Next } from './icons.tsx';
 
@@ -23,6 +25,7 @@ export function Review() {
   const f = file.value!;
   const [open, setOpen] = useState<number | null>(null);
   const [outcome, setOutcome] = useState<boolean | null>(null);
+  const [point, setPoint] = useState<Played | null>(null);
   const names: Names = useMemo(() => ({ me: f.save.me, names: namesOf(f.save.setup, f.save.me) }), [f]);
   const all = judgements.value;
 
@@ -36,10 +39,11 @@ export function Review() {
       />
     );
   }
-  return <Overview save={f.save} names={names} open={setOpen} />;
+  if (point) return <PointAgain key={point.key} film={point.film} when={point.when} names={names} leave={() => setPoint(null)} />;
+  return <Overview save={f.save} names={names} open={setOpen} watch={setPoint} />;
 }
 
-function Overview({ save, names, open }: { save: SessionSave; names: Names; open: (i: number) => void }) {
+function Overview({ save, names, open, watch }: { save: SessionSave; names: Names; open: (i: number) => void; watch: (p: Played) => void }) {
   const all = judgements.value;
   const us = teamOf(save.me);
   const { score } = save.state;
@@ -111,6 +115,8 @@ function Overview({ save, names, open }: { save: SessionSave; names: Names; open
         </ol>
         {all.length > 0 && <button type="button" class="more" onClick={() => setEvery(!every)}>{every ? 'Only the important ones' : `All ${all.length} decisions`}</button>}
       </section>
+
+      <Points save={save} names={names} open={watch} />
 
       <section>
         <h2>The match in numbers</h2>
