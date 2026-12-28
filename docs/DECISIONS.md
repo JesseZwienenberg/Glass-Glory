@@ -376,3 +376,5 @@ One line each: what was chosen, and why.
 - **Whoever runs out waits half a second first**, to see that the ball really leaves: without that they fetched four out of five, with it about a third of those that get out when you hit one on every high ball.
 - **A ball from outside goes at three quarters of the usual pace**: they hit it on the run. With a full swing the one who had just been smashed at won half of those points.
 - **The víbora of the very best is a tenth softer**: at 99 km/h it was harder than their smash.
+- **A volley, a víbora or a bandeja from far back is slower** than one at the net: with smashes that pay, nobody at level 0 dared to lob any more, and then there is nothing to smash. This makes the deep lob safe again without taking anything from a smash at the net.
+- **The strongest smasher at level 0 hits a kick no harder than a good all-rounder**: a bomber could bring two out of three balls from 5 m back over the net, and Jesse wants that to be rare.

@@ -308,7 +308,7 @@ export interface Stroke {
   hand: number;
   /** How many times faster than meant the ball can leave the racket at most: nobody hits harder by accident than they can. */
   most: number;
-  /** What a smash loses with every step back from the net, see `CRAFT.far`; 0 for everything else. */
+  /** What a ball out of the air loses with every step back from the net, see `CRAFT.far`; 0 for everything else. */
   far: number;
 }
 

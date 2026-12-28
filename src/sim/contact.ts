@@ -36,8 +36,8 @@ export const SHOOTS_UP = 3;
 export const LATE = {
   over: { most: 0.35, from: 14, to: 19 },
   low: { most: 0.35, from: 12, to: 18 },
-  /** `near` is as far as the racket covers without a step, in metres, and `far` where it counts in full. */
-  wide: { most: 0.3, from: 20, to: 28, near: 0.5, far: 1.5 },
+  /** Metres beside the body: up to `near` it is as good as at them, and from `far` on it counts in full. */
+  wide: { most: 0.4, from: 16, to: 24, near: 0.2, far: 1.2 },
 };
 const between = (v: number, { from, to }: { from: number; to: number }): number => share((v - from) / (to - from));
 
