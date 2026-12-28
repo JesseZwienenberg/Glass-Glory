@@ -78,6 +78,7 @@ const DATA: Record<Shot, ShotData> = {
     targets: [[-4.1, 3.8], [4.1, 3.8], [-4, 4.7], [4, 4.7]] },
 };
 
+const smashed = (s: Shot): boolean => s === 'smash' || s === 'kick';
 const OVERHEADS: readonly Shot[] = ['bandeja', 'vibora', 'rulo', 'smash', 'kick'];
 
 export const SHOT_SPECS = Object.fromEntries(
@@ -305,9 +306,11 @@ export interface Stroke {
   hand: number;
   /** How many times faster than meant the ball can leave the racket at most: nobody hits harder by accident than they can. */
   most: number;
+  /** Whether it loses pace with every step back from the net. */
+  far: boolean;
 }
 
-export const newStroke = (): Stroke => ({ spec: SHOT_SPECS.ground, pace: 0, margin: 0, apex: 0, spread: 1, absorb: 1, top: 0, side: 0, spin: 1, pull: 0, read: 1, recovery: 0, dip: 0, wobble: 1, heavy: 0, hand: 0, most: Infinity });
+export const newStroke = (): Stroke => ({ spec: SHOT_SPECS.ground, pace: 0, margin: 0, apex: 0, spread: 1, absorb: 1, top: 0, side: 0, spin: 1, pull: 0, read: 1, recovery: 0, dip: 0, wobble: 1, heavy: 0, hand: 0, most: Infinity, far: false });
 
 /** What this swing becomes in these hands. */
 export function strokeOf(k: Skills, ch: Swing, out: Stroke = newStroke()): Stroke {
@@ -322,7 +325,7 @@ export function strokeOf(k: Skills, ch: Swing, out: Stroke = newStroke()): Strok
     const pace = harder(swing.pace, k.stretch[id]!);
     out.pace = k.pace[id]! * pace;
     // The price of a hard smash is for how hard it is, so an arm that does not get that far pays less of it.
-    const hard = k.rules >= Rules.Craft && (ch.shot === 'smash' || ch.shot === 'kick');
+    const hard = k.rules >= Rules.Craft && smashed(ch.shot);
     out.spread = k.spread[id]! * dearer(swing.spread, hard ? nerve * k.stretch[id]! : nerve);
     if (hard) out.most = (SWEET * harder(DIALS[ch.shot].at(-1)!.pace, k.stretch[id]!)) / pace;
   }
@@ -369,6 +372,7 @@ export function plainStroke(k: Skills, spec: ShotSpec, swing: RiskSpec, out: Str
   out.heavy = 0;
   out.hand = 0;
   out.most = Infinity;
+  out.far = k.rules >= Rules.Climb && smashed(spec.name);
   return out;
 }
 
@@ -392,6 +396,7 @@ function punchOf(skills: Skills, power: number, nerve: number, out: Stroke): voi
   out.dip = of(skills.dip);
   out.wobble = STEADY;
   out.most = Infinity;
+  out.far = false;
 }
 
 /** Standard deviation of one stroke at skill 50 on a comfortable ball. */
@@ -497,7 +502,7 @@ export function skillsOf(a: Attributes, racket?: Racket, flair: Flair | null = n
       const over = past(green, knee);
       // Pushing a soft ball a little harder is not a matter of strength.
       out.stretch[spec.id] = 1 - dials.stretch * raw * Math.min(1, dials.muscle[name] / SWUNG);
-      out.pace[spec.id] = masterly(spec) * (1 - dials.muscle[name] * (green - (1 - (knee?.rest ?? 1)) * over));
+      out.pace[spec.id] = masterly(spec) * (dials.heavy[name] ?? 1) * (1 - dials.muscle[name] * (green - (1 - (knee?.rest ?? 1)) * over));
       out.spin[spec.id] = dials.spin.most - dials.spin.lacks * green;
       out.spread[spec.id]! *= (1 + dials.tricky[name] * raw * Math.sqrt(raw) + (knee ? (knee.wild * over) / (1 - knee.from) : 0)) * Math.exp((dials.hands[name] ?? 0) * (2 * green - 1) - (name === 'serve' ? 0 : dials.precise.plain) - dials.precise.fine * Math.max(0, 1 - green) ** 2 - dials.precise.master * Math.max(0, 1 - raw) ** 4 - dials.quality.shot * good);
       const { slope, one, most, least } = dials.nerve;
@@ -514,7 +519,7 @@ export function skillsOf(a: Attributes, racket?: Racket, flair: Flair | null = n
     }
     const { from, more, share, left } = dials.roof;
     if (rules >= Rules.Craft && share[name]) {
-      const roof = masterly(spec) * (share[name] + more * Math.max(0, from - greenOf(a)));
+      const roof = masterly(spec) * (dials.heavy[name] ?? 1) * (share[name] + more * Math.max(0, from - greenOf(a)));
       if (out.pace[spec.id]! > roof) out.pace[spec.id] = roof + left * (out.pace[spec.id]! - roof);
     }
   }
@@ -672,10 +677,12 @@ export function spreadOf(factor: number, out: Spread, s: Pick<Stroke, 'dip' | 'w
 const PLAINLY = { dip: 0, wobble: 1, most: Infinity };
 
 /** Speed over the ground this player gives the shot, in m/s. */
-export function paceOf({ spec, pace }: Stroke, c: Contact): number {
+export function paceOf({ spec, pace, far }: Stroke, c: Contact): number {
   // No time means no swing.
   let v = pace * (1 - 0.35 * c.rush);
-  if (c.z < 2.5 && (spec.name === 'smash' || spec.name === 'kick')) v *= 1 - 0.35 * (2.5 - c.z);
+  if (c.z < 2.5 && smashed(spec.name)) v *= 1 - 0.35 * (2.5 - c.z);
+  // Whoever is on the way back hits it from behind the head.
+  if (far) v *= 1 - CRAFT.far.less * Math.max(0, Math.abs(c.y) - CRAFT.far.from);
   if (c.flair && c.kind === Kind.Volley && Math.abs(c.y) < AT_NET) v *= c.flair.net.pace;
   return v;
 }
