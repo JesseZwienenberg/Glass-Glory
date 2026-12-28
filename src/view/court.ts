@@ -101,14 +101,14 @@ export function lines(width = 0.07, y = 0.006): THREE.BufferGeometry {
 
 const netTop = (x: number): number => 0.88 + 0.04 * (x / 5) ** 2;
 
-/** The net as a sagging sheet, uv in metres. */
-export function netSheet(): THREE.BufferGeometry {
-  const g = new THREE.PlaneGeometry(10, 1, 20, 1);
+/** The net as a sagging sheet, uv in metres. With more `rows` it can also give, see `netting.ts`. */
+export function netSheet(columns = 20, rows = 1): THREE.BufferGeometry {
+  const g = new THREE.PlaneGeometry(10, 1, columns, rows);
   const p = g.getAttribute('position');
   const uv = g.getAttribute('uv');
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i);
-    const y = p.getY(i) > 0 ? netTop(x) : 0.02;
+    const y = 0.02 + (netTop(x) - 0.02) * (p.getY(i) + 0.5);
     p.setY(i, y);
     uv.setXY(i, x, y);
   }
