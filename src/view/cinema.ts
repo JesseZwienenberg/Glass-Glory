@@ -197,6 +197,9 @@ const FLOOR = [HALF_WIDTH + 0.9, 10.6] as const;
 /** On the court it can also stand further away. */
 const OFF_IN = [4.6, 6.5, 8.5] as const;
 
+/** Seconds before the hit from which on it is always there, also when somebody volleys a ball that was hit right in front of them. */
+const AHEAD = 0.35;
+
 /** A camera beside the court, or on it for a ball that is played there, that watches the run and follows the ball when it has been hit. */
 function follow(film: Film, s: Stroke, aspect: number, outside: boolean): Omit<Scene, 'moment'> {
   const { hitter, at, contact: c } = s;
@@ -205,7 +208,7 @@ function follow(film: Film, s: Stroke, aspect: number, outside: boolean): Omit<S
   const i = film.strokes.indexOf(s);
   const next = (film.strokes[i + 1]?.at ?? Infinity) - at;
   const down = s.path.marks.find((m) => m.on !== 'mesh' || m.held)?.t ?? s.path.dead;
-  const [start, end] = [Math.max(at - (outside ? RUN : RUN_IN), (film.strokes[i - 1]?.at ?? 0) + 0.1), at + clamp(Math.min(next, down) + 0.3, ...GOES)];
+  const [start, end] = [Math.max(at - (outside ? RUN : RUN_IN), Math.min(at - AHEAD, (film.strokes[i - 1]?.at ?? 0) + 0.1)), at + clamp(Math.min(next, down) + 0.3, ...GOES)];
   const n = Math.ceil((end - start) / STEP);
   const times = Array.from({ length: n + 1 }, (_, i) => start + ((end - start) * i) / n);
   // Somebody else's stroke is no part of this: the ball counts until then.

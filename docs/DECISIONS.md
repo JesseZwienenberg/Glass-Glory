@@ -518,3 +518,9 @@ One line each: what was chosen, and why.
 - **The last point can be looked back at during the whole next one** (Jesse, 28 December: "You have to click watch again really quickly", "often I'm too late"): the match stays as fast as it was, so instead of a longer pause between the points the button stays, and the point on court waits.
 - **During a point the button is small and at the top right**: at the bottom are the sticks, the list and the sliders, and the screen was too full during play before.
 - **After looking back the point starts a second or two before where it was**: somebody who comes from a replay doesn't know where the ball is. What comes by again cannot be changed, so it is no second chance. "Get ready" says so, and the sticks only come when they work: a stick that does nothing looks broken.
+- **The post of the net stops a ball from outside, and everybody aims at least 30 cm wide of it** (Jesse, 28 December: "sometimes the ball goes through the net"): one in twenty went through the post, and one that passes it by a hand's width looks as if it did.
+- **A body changes to the other side of the fence only in the middle of its own gate** (Jesse: "sometimes players walk through the fence"): every step is held to that, also a walk between two points, so no other rule about where somebody goes can lead them through the wire.
+- **A body gives way for its arms and legs, at most 20 cm**: a stroke against the fence keeps its swing, and the racket still meets the ball.
+- **The ball is lifted over the tape in the picture**: it is drawn two to three times as large as it is, so one that is just over the net would go through it.
+- **Before a second serve the first ball disappears into a pocket**: it jumped from the other half back to the hand, right through the net.
+- **A replay begins at least a third of a second before the hit**: a volley right in front of whoever hit the ball before had no replay at all.

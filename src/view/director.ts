@@ -320,7 +320,6 @@ export class Director {
     this.camera.layers.enable(1);
     this.hall = buildHall(this.scene, this.renderer);
     this.evening();
-    this.trail.mesh.renderOrder = 12;
     this.flash = new THREE.Sprite(new THREE.SpriteMaterial({
       map: glowTexture([[0, 'rgba(255,255,255,1)'], [0.25, 'rgba(255,255,255,.65)'], [1, 'rgba(255,255,255,0)']]), color: FLASH,
       transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending,
@@ -328,7 +327,7 @@ export class Director {
     this.flash.renderOrder = 13;
     this.ring = new THREE.Mesh(new THREE.RingGeometry(0.8, 1, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: FLASH, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
     this.ring.renderOrder = 4;
-    this.scene.add(this.hall.ball, this.trail.mesh, this.flash, this.ring, this.aimed, this.overlay.group, this.guide.mesh);
+    this.scene.add(this.hall.ball, this.trail.mesh, this.trail.start, this.flash, this.ring, this.aimed, this.overlay.group, this.guide.mesh);
     this.aimed.renderOrder = 4;
     this.rig = rigFor(1, 2, 100, 300);
     this.resize();
@@ -1013,7 +1012,7 @@ export class Director {
 
   private drawParade(dt: number): void {
     const { ball } = this.hall;
-    ball.visible = this.trail.mesh.visible = this.flash.visible = this.ring.visible = this.aimed.visible = false;
+    ball.visible = this.trail.mesh.visible = this.trail.start.visible = this.flash.visible = this.ring.visible = this.aimed.visible = false;
     shared.uCheer.value = 0;
     const eye = { x: Math.sin(this.clock * 0.4) * 1.5 + this.pan, y: 1.7, z: 10 };
     if (this.troupe.actors.length) this.troupe.parade(this.posing.pair, this.posing.mood, this.clock, dt, eye, this.posing);
@@ -1057,7 +1056,7 @@ export class Director {
     const pocket = Math.max(this.troupe.pocketed(f, t), f.next ? smooth((t - fiveOf(f)!.at - 0.3) / 0.5) : 0);
     mesh.visible = pocket < 1;
     mesh.scale.setScalar(size * (1 - pocket));
-    this.drawTrail(s ?? null, age);
+    this.drawTrail(s ?? null, age, BALL * size, dent);
 
     // Flashes where the ball touches racket, turf and glass.
     const k = clamp(1 - age / 0.16, 0, 1);
@@ -1119,18 +1118,27 @@ export class Director {
     });
   }
 
-  private drawTrail(s: Stroke | null, age: number): void {
-    const { mesh } = this.trail;
-    // Behind the net it is behind the net, or it looks as if the ball came through.
-    mesh.renderOrder = this.hall.ball.position.z * this.camera.position.z < 0 ? 6 : 12;
+  private drawTrail(s: Stroke | null, age: number, radius: number, dent: Dent | null): void {
+    const { mesh, start } = this.trail;
     mesh.visible = s !== null && !this.frozen && age < s.path.dead + 1.2;
-    if (!s || !mesh.visible) return;
+    if (!s || !mesh.visible) {
+      start.visible = false;
+      return;
+    }
     const span = Math.min(0.42, Math.max(0.001, age + 0.05));
     const points = Array.from({ length: TRAIL }, (_, i) => {
       const [, x, y, z] = ballOn(s.path, Math.max(0, age - span * (1 - i / (TRAIL - 1))));
-      return new THREE.Vector3(x, Math.max(0.04, z), -y);
+      const p = new THREE.Vector3(x, Math.max(0.04, z), -y);
+      offNet(p, radius, dent);
+      return p;
     });
     this.trail.set(points, this.camera.position, 0.16, true);
+    // What is behind the net is drawn behind it and what is in front of it in front, or it looks as if the ball went through.
+    const here = Math.sign(points[TRAIL - 1]!.z);
+    this.trail.cut(points.findLastIndex((p) => p.z * here < 0) + 1);
+    const near = here * this.camera.position.z > 0;
+    mesh.renderOrder = near ? 12 : 6;
+    start.renderOrder = near ? 6 : 12;
   }
 
   /** Points the camera: behind our side, and higher when time stands still. */

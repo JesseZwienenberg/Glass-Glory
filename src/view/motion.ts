@@ -332,6 +332,8 @@ export interface Cue {
   strolls?: boolean;
   /** From 0 to 1: the racket hangs down along the leg. */
   carry?: number;
+  /** They are beside the court, on the other side of the fence. */
+  out?: boolean;
   /** Racket low and to the side, so the face shows. */
   relaxed: boolean;
   /** Which way the body is turned, whatever it looks at. */
