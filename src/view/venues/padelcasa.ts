@@ -178,9 +178,10 @@ export function padelcasa(): Venue {
 
   // The lamps over this court: white arms that lean out and come back over the side.
   const lamps: [number, number, number][] = [];
+  const light = world(new THREE.MeshBasicMaterial({ color: new THREE.Color('#f4f6ff').multiplyScalar(5.5) }));
   for (const [s, z] of ARMS) {
     lit.bar([s * 5.06, 3, z], [s * 5.06, 4, z], 0.1, '#17181b').bar([s * 5.06, 3.9, z], [s * 5.95, 5.7, z], 0.11, '#e4e5e8').bar([s * 5.95, 5.65, z], [s * 5.45, 6.75, z], 0.09, '#d4d5d9');
-    glow.add(new THREE.BoxGeometry(1.0, 0.1, 0.46).rotateZ(s * 0.18).translate(s * 5.3, 6.8, z), '#f4f6ff', undefined, 5.5);
+    place.head(s * 5.3, 6.72, z, [new THREE.BoxGeometry(1.0, 0.1, 0.46).rotateZ(s * 0.18).translate(s * 5.3, 6.8, z), light]);
     lamps.push([s * 5.3, 6.72, z]);
   }
 
@@ -259,6 +260,7 @@ export function padelcasa(): Venue {
   return {
     group: place.group,
     ends: place.ends,
+    heads: place.heads,
     turf: turfTexture({ base: '#5a5b60', pool: '186,188,196', bright: 0.12, edge: '20,21,26', wear, grain: ['rgba(20,21,26,.16)', 'rgba(240,238,230,.13)'] }),
     line: { color: '#f4f1e2', emissive: '#e8e4d2', glow: 0.3 },
     steel: { color: '#15161a', metalness: 0.5, roughness: 0.5 },

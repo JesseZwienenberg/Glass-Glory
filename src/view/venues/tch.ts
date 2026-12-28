@@ -184,6 +184,7 @@ export function tch(): Venue {
   return {
     group,
     ends: place.ends,
+    heads: place.heads,
     turf: turfTexture({ base: '#4f7038', pool: '176,192,110', bright: 0.08, edge: '30,52,18', wear: (c) => {
       for (let i = 0; i < 9000; i++) {
         c.fillStyle = ['rgba(54,78,34,.28)', 'rgba(146,166,92,.2)', 'rgba(196,190,140,.16)'][i % 3]!;

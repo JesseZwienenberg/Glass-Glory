@@ -27,6 +27,8 @@ const END = 8.5;
 export class Place {
   readonly group = new THREE.Group();
   readonly ends = [new THREE.Group(), new THREE.Group()] as const;
+  /** The lamps over the court, one by one: see `Venue.heads`. */
+  readonly heads: THREE.Object3D[] = [];
 
   constructor() {
     this.group.add(...this.ends);
@@ -35,6 +37,15 @@ export class Place {
   /** Something that reaches from `z0` to `z1`. */
   put(o: THREE.Object3D, z0 = o.position.z, z1 = z0): void {
     (z1 < -END ? this.ends[0] : z0 > END ? this.ends[1] : this.group).add(o);
+  }
+
+  /** A lamp over the court with its light at this place. */
+  head(x: number, y: number, z: number, ...parts: readonly (readonly [THREE.BufferGeometry, THREE.Material])[]): void {
+    const o = new THREE.Group();
+    o.position.set(x, y, z);
+    o.add(...parts.map(([shape, material]) => onlyDirect(new THREE.Mesh(shape.translate(-x, -y, -z), material))));
+    this.heads.push(o);
+    this.group.add(o);
   }
 }
 
@@ -214,14 +225,15 @@ export function halos(to: Place, at: readonly (readonly [number, number, number]
   const material = new THREE.SpriteMaterial({ map, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false });
   const all = at.map(([x, y, z]) => {
     const s = onlyDirect(new THREE.Sprite(material));
-    s.position.set(x, y, z);
     s.renderOrder = 11;
-    to.put(s);
-    return s;
+    const head = to.heads.find((h) => h.position.distanceToSquared(s.position.set(x, y, z)) < 1e-6);
+    if (head) head.add(s.translateX(-x).translateY(-y).translateZ(-z));
+    else to.put(s);
+    return { s, z };
   });
   return {
     fade: (hide) => { material.opacity = 1 - 0.8 * hide; },
-    turn: (swapped) => { for (const s of all) s.scale.setScalar(size(swapped ? -s.position.z : s.position.z)); },
+    turn: (swapped) => { for (const { s, z } of all) s.scale.setScalar(size(swapped ? -z : z)); },
   };
 }
 

@@ -1,6 +1,7 @@
 /** Plaza Padel: deep blue courts side by side in a big dark hall, black cages, a wall of light metal, and a terrace with parasols behind the glass, and the desk where everybody comes in at the other end. */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { world } from '../fx.ts';
 import { benches, fairyLights, floor, folds, halos, lettering, nextDoor, palm, people, Place, Props, sideOf, sign, steps, turfTexture } from './kit.ts';
 import type { Watcher } from '../watchers.ts';
 import type { Venue } from './venue.ts';
@@ -17,9 +18,9 @@ const RIGHT = 24;
 const BLUE = '#1757c4';
 
 /** A lamp on a black arm that rises from a post and bends over the court. */
-function lamp(lit: Props, glow: Props, x: number, z: number, s: number, strength: number): [number, number, number] {
+function lamp(lit: Props, x: number, z: number, s: number, put: (shape: THREE.BufferGeometry, x: number, y: number, z: number) => void): [number, number, number] {
   lit.bar([x, 3, z], [x, 4.6, z], 0.1, '#0d0e11').bar([x, 4.55, z], [x - s * 0.75, 6.5, z], 0.1, '#0d0e11').bar([x - s * 0.72, 6.48, z], [x + s * 0.3, 6.95, z], 0.08, '#0d0e11');
-  glow.add(new THREE.BoxGeometry(0.95, 0.1, 0.5).rotateZ(-s * 0.35).translate(x + s * 0.4, 6.95, z), '#fff6e2', undefined, strength);
+  put(new THREE.BoxGeometry(0.95, 0.1, 0.5).rotateZ(-s * 0.35).translate(x + s * 0.4, 6.95, z), x + s * 0.4, 6.88, z);
   return [x + s * 0.4, 6.88, z];
 }
 
@@ -56,10 +57,11 @@ export function plaza(): Venue {
   // Courts on both sides, and two more behind the terrace.
   const lamps: [number, number, number][] = [];
   const others: [number, number, number][] = [];
-  for (const [s, z] of CORNERS) lamps.push(lamp(lit, glow, s * 5.06, z, -s, 6));
+  const light = world(new THREE.MeshBasicMaterial({ color: new THREE.Color('#fff6e2').multiplyScalar(6) }));
+  for (const [s, z] of CORNERS) lamps.push(lamp(lit, s * 5.06, z, -s, (g, ...at) => place.head(...at, [g, light])));
   for (const [x, z] of [[-13.2, -3], [13.2, -3], [-13.4, -25], [-1.6, -26], [10.4, -26]] as const) {
     nextDoor(lit, glow, x, z, BLUE, { steel: '#0e1013', strength: 0.82, ...(z > -10 && { gone: sideOf(x, z, -Math.sign(x)) }) });
-    for (const [s, dz] of [[-1, -7.5], [1, 7.5]] as const) others.push(lamp(lit, glow, x + s * 5.06, z + dz, -s, 4.5));
+    for (const [s, dz] of [[-1, -7.5], [1, 7.5]] as const) others.push(lamp(lit, x + s * 5.06, z + dz, -s, (g) => glow.add(g, '#fff6e2', undefined, 4.5)));
   }
 
   // The terrace: planks, two black parasols, lounge chairs and long tables.
@@ -158,6 +160,7 @@ export function plaza(): Venue {
   return {
     group: place.group,
     ends: place.ends,
+    heads: place.heads,
     turf: turfTexture({ base: '#1450b8', pool: '96,160,240', bright: 0.36, edge: '4,12,44', grain: ['rgba(4,16,70,.12)', 'rgba(220,232,255,.11)'] }),
     line: { color: '#ffffff', emissive: '#dfe6f2', glow: 0.32 },
     steel: { color: '#0c0d10', metalness: 0.55, roughness: 0.45 },

@@ -892,7 +892,7 @@ export class Director {
     goal.fov = 40;
     this.chaser.update(this.camera, dt, 5, this.cut, this.still);
     this.overlay.update(0, this.camera.position);
-    this.hall.update({ ball: eye, calm: 0, top: 0, camera: this.camera, glass: { age: 9, p: eye } });
+    this.hall.update({ ball: eye, calm: 0, top: 0, camera: this.camera, glass: { age: 9, p: eye }, beside: 0 });
   }
 
   private drawFilm(f: Film, dt: number): void {
@@ -974,7 +974,7 @@ export class Director {
     });
     this.hall.update({
       ball, calm: this.calm, top: this.top, camera: this.camera,
-      glass: { age: glass ? age - glass.t : 9, p: glass ? toScene(glass.x, glass.y, glass.z) : ball },
+      glass: { age: glass ? age - glass.t : 9, p: glass ? toScene(glass.x, glass.y, glass.z) : ball }, beside: this.aside,
     });
   }
 
@@ -1001,6 +1001,7 @@ export class Director {
       return;
     }
     const beside = this.beside(f);
+    this.aside += ((beside !== 0 && !this.low ? 1 : 0) - this.aside) * (this.cut ? 1 : 1 - Math.exp(-9 * dt));
     const rig = this.rig.at(this.turns[this.shown], beside);
     const above = this.view === 'above';
     const near = this.low ? this.nearby(f, ball, swung, dt) : null;
@@ -1062,6 +1063,8 @@ export class Director {
     return (this.frozen && this.showing ? this.close : this.play.live) ? this.view : 'behind';
   }
 
+  /** From 0 to 1: the camera has gone along to the floor beside the court. */
+  private aside = 0;
   /** What a low view keeps in the picture while I aim. */
   private aimedAt: { x: number; y: number } | null = null;
   /** How far a low camera has swung aside after a ball into the side fence, in degrees. */

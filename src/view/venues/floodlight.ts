@@ -16,9 +16,9 @@ export function floodlight(): Venue {
 
   // Floodlights, each on an arm: their posts stand against the cage, out of the way of whoever runs outside it.
   const steelMat = world(new THREE.MeshStandardMaterial({ color: '#1a2436', metalness: 0.75, roughness: 0.38 }));
-  group.add(new THREE.Mesh(mergeGeometries(MASTS.flatMap(([x, z]) => [box(Math.sign(x) * 5.2, 3.2, z, 0.12, 6.4, 0.12), box(Math.sign(x) * 5.5, 6.42, z, 0.7, 0.1, 0.1), box(x * 0.965, 6.4, z, 0.5, 0.16, 1.3)])), steelMat));
-  const bulbs = mergeGeometries(MASTS.map(([x, z]) => box(x * 0.955, 6.29, z, 0.4, 0.06, 1.16)));
-  group.add(new THREE.Mesh(bulbs, new THREE.MeshBasicMaterial({ color: new THREE.Color(7, 7.6, 9), fog: false })));
+  group.add(new THREE.Mesh(mergeGeometries(MASTS.flatMap(([x, z]) => [box(Math.sign(x) * 5.2, 3.2, z, 0.12, 6.4, 0.12), box(Math.sign(x) * 5.5, 6.42, z, 0.7, 0.1, 0.1)])), steelMat));
+  const bulb = new THREE.MeshBasicMaterial({ color: new THREE.Color(7, 7.6, 9), fog: false });
+  for (const [x, z] of MASTS) place.head(x * 0.95, 6.25, z, [box(x * 0.965, 6.4, z, 0.5, 0.16, 1.3), steelMat], [box(x * 0.955, 6.29, z, 0.4, 0.06, 1.16), bulb]);
   const shine = halos(place, MASTS.map(([x, z]) => [x * 0.95, 6.25, z] as const), [[0, 'rgba(225,236,255,.9)'], [0.12, 'rgba(170,200,255,.42)'], [0.45, 'rgba(90,140,255,.1)'], [1, 'rgba(60,100,255,0)']], (z) => (z < 0 ? 5.5 : 3));
   const beamMat = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, uniforms: { o: { value: 1 } },
@@ -151,6 +151,7 @@ export function floodlight(): Venue {
   return {
     group,
     ends: place.ends,
+    heads: place.heads,
     turf: turfTexture({ base: '#1452d8', pool: '84,150,255', bright: 0.5, edge: '3,14,60', grain: ['rgba(4,20,90,.10)', 'rgba(214,226,255,.13)'] }),
     line: { color: '#ffffff', emissive: '#c9dcff', glow: 0.32 },
     steel: { color: '#1a2436', metalness: 0.75, roughness: 0.38 },
