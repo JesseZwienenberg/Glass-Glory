@@ -2,10 +2,10 @@ import { standAt } from './contact.ts';
 import { sideOf } from './context.ts';
 import { HALF_WIDTH, SERVICE_LINE, facing, partnerOf, teamOf } from './court.ts';
 import { timeToReach, type Body } from './movement.ts';
-import { BALL_RADIUS, End, Ev, Flight, free, freeFlight, losesPoint, simulate, type Launch, type Physics, type ServeBox } from './physics.ts';
+import { BALL_RADIUS, End, Ev, Flight, free, freeFlight, losesPoint, simulate, type Launch, type OwnGlass, type Physics, type ServeBox } from './physics.ts';
 import { advance, followDelay, readDelay, readiness, recoverDelay, strainOf, type Choice, type Rally } from './rally.ts';
 import { Rng } from './rng.ts';
-import { dropsFrom, flightTime, intoNet, newStroke, paceOf, perturb, solveLaunch, spreadFactor, spreadOf, strokeOf, type Spread } from './shots.ts';
+import { dropsFrom, flightTime, intoNet, newStroke, paceOf, perturb, solveLaunch, spreadFactor, spreadOf, startX, strokeOf, type Spread } from './shots.ts';
 
 /**
  * What the player may see while choosing. Everything here comes from the functions that also
@@ -78,18 +78,18 @@ const stroke = newStroke();
 const rng = new Rng();
 
 /** Where a ball would land without a net or walls in the way. */
-function landing(ph: Physics, l: Launch, guess: number, ownGlass: boolean): { x: number; y: number } {
+function landing(ph: Physics, l: Launch, guess: number, own: OwnGlass): { x: number; y: number } {
   // Secant steps on the height: the last metres of a flight are nearly a straight line.
   let t0 = guess * 0.94;
-  let z0 = freeFlight(ph, l, t0, ownGlass, 0.02).z - BALL_RADIUS;
+  let z0 = freeFlight(ph, l, t0, own, 0.02).z - BALL_RADIUS;
   let t1 = guess;
-  let z1 = freeFlight(ph, l, t1, ownGlass, 0.02).z - BALL_RADIUS;
+  let z1 = freeFlight(ph, l, t1, own, 0.02).z - BALL_RADIUS;
   for (let i = 0; i < 6 && Math.abs(z1) > 0.002 && z1 !== z0; i++) {
     const t = Math.max(0.05, t1 - (z1 * (t1 - t0)) / (z1 - z0));
     t0 = t1;
     z0 = z1;
     t1 = t;
-    z1 = freeFlight(ph, l, t, ownGlass, 0.02).z - BALL_RADIUS;
+    z1 = freeFlight(ph, l, t, own, 0.02).z - BALL_RADIUS;
   }
   return { x: free.x, y: free.y };
 }
@@ -171,7 +171,7 @@ export function previewShot(r: Rally, ch: Choice, out: Flight = new Flight()): S
   }
 
   // The ellipse: how far one standard deviation of each error moves the landing point.
-  const own = ch.shot === 'boast';
+  const own = ch.shot === 'boast' ? 'back' : ch.shot === 'sidewall' ? 'side' : null;
   const middle = { x: ch.tx, y: ch.ty };
   if (spread.dip) {
     // Whoever tends to miss low lands a little shorter on average.
@@ -218,7 +218,7 @@ export function previewShot(r: Rally, ch: Choice, out: Flight = new Flight()): S
     low: { x: net ? sum / net : 0, wide: net ? 1.6 * Math.sqrt(Math.max(0, squares / net - (sum / net) ** 2)) : 0 },
     drops: counted ? drops / counted : 0,
     speed: Math.hypot(nominal.vx, nominal.vy, nominal.vz),
-    slowed: stroke.apex > 0 ? 0 : Math.max(0, 1 - Math.hypot(ch.tx - nominal.x, ch.ty - nominal.y) / (paceOf(stroke, r.contacts[ch.contact]!) * time)),
+    slowed: stroke.apex > 0 ? 0 : Math.max(0, 1 - Math.hypot(ch.tx - startX(nominal, ch.shot), ch.ty - nominal.y) / (paceOf(stroke, r.contacts[ch.contact]!) * time)),
   };
 }
 

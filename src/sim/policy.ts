@@ -1,6 +1,6 @@
 import { sideOf, zoneOf, type PointContext, type Seat } from './context.ts';
 import { Contact, KINDS, Kind, jamOf, roomScore, rushOf, type ContactKind } from './contact.ts';
-import { GATE, GATE_HEIGHT, HALF_LENGTH, HALF_WIDTH, facing, netHeight, sideFenceHeight, teamOf } from './court.ts';
+import { GATE, GATE_HEIGHT, HALF_LENGTH, HALF_WIDTH, facing, SIDE_GLASS_FROM, netHeight, sideFenceHeight, teamOf } from './court.ts';
 import { bodyAt, type Body, type Spot } from './movement.ts';
 import { WEIGHTS } from './policyWeights.ts';
 import { CAUGHT, readiness, strainOf, type Choice, type Rally } from './rally.ts';
@@ -30,8 +30,10 @@ import {
   overSide,
   plainStroke,
   riskAt,
+  shareToSide,
   spreadFactor,
   spreadOf,
+  startX,
   strokeOf,
   type Idea,
   type RiskSpec,
@@ -128,9 +130,9 @@ function estimateNet(c: Contact, tx: number, ty: number, time: number, s: Spread
 }
 let down = 1;
 
-/** Chance that a stroke clears the net and stays in, from the same spread the stroke will get. `top` is topspin in rad/s. */
-export function estimateIn(c: Contact, tx: number, ty: number, time: number, s: Spread, top = 0): number {
-  const dx = tx - c.x;
+/** Chance that a stroke clears the net and stays in, from the same spread the stroke will get. `top` is topspin in rad/s, `from` where it seems to come from across the court: see `startX`. */
+export function estimateIn(c: Contact, tx: number, ty: number, time: number, s: Spread, top = 0, from = c.x): number {
+  const dx = tx - from;
   const dy = ty - c.y;
   const dist = Math.sqrt(dx * dx + dy * dy);
   const flat = dist / time;
@@ -161,7 +163,7 @@ export function estimateIn(c: Contact, tx: number, ty: number, time: number, s: 
   const nLift = reach * lifts;
   const nSpeed = g * tn * tn * s.speed;
   const sn = Math.sqrt(nLift * nLift + nSpeed * nSpeed) + 0.03;
-  const atNet = c.x + dx * share;
+  const atNet = from + dx * share;
   // Whoever tends to miss low hits the net more often, and the glass less.
   let over = cdf((height - netHeight(atNet) - s.dip * nLift) / sn);
   if (c.kind === Kind.Outside) {
@@ -205,7 +207,7 @@ function judge(ctx: PointContext, team: number, c: Contact, s: Stroke, kind: Con
   foes[0].delay = seats[first]!.legs.reaction * read + CAUGHT * (Math.abs(foes[0].vx) + Math.abs(foes[0].vy));
   foes[1].delay = seats[first + 1]!.legs.reaction * read + CAUGHT * (Math.abs(foes[1].vx) + Math.abs(foes[1].vy));
   const land = Math.abs(ty);
-  foreseeReply(seats, foes, team, c.x, c.y, c.z, arc, tx, land, s.top * s.spin, ctx.physics.holds ? Math.hypot(s.top, s.side) * s.spin : 0, spread.aim / AIM_SIGMA, ctx.physics);
+  foreseeReply(seats, foes, team, startX(c, spec.name), c.y, c.z, arc, tx, land, s.top * s.spin, ctx.physics.holds ? Math.hypot(s.top, s.side) * s.spin : 0, spread.aim / AIM_SIGMA, ctx.physics);
 
   const p = arc.inChance;
   const q = p * reply.reach * (1 - reply.dropped);
@@ -297,12 +299,22 @@ function foresee(r: Rally, team: number, t: number): void {
   readiness(r.aims, r.hitter, foes[0], foes[1], ready, r.ctx.seats[r.hitter]!.flair?.habits);
 }
 
+/** Chance that a ball off the own side glass does get to that glass, and not to the wire in front of it. */
+function meetsGlass(c: Contact, tx: number, ty: number, aim: number): number {
+  const room = HALF_WIDTH - Math.abs(c.x);
+  const along = shareToSide(c, tx) * (Math.abs(c.y) + Math.abs(ty));
+  return cdf((Math.abs(c.y) - along - SIDE_GLASS_FROM) / (((room * room + along * along) / room) * aim + 0.03));
+}
+
 /** Fills `arc` for a stroke, chance to land in included. */
 function weighArc(c: Contact, s: Stroke, tx: number, ty: number, strain: number): void {
   spreadOf(spreadFactor(s, c, strain), spread, s);
   const time = flightTime(c, s, tx, ty);
   if (intoNet(c, s.spec.name)) estimateNet(c, tx, ty, time, spread);
-  else estimateIn(c, tx, ty, time, spread, s.top * s.spin);
+  else {
+    estimateIn(c, tx, ty, time, spread, s.top * s.spin, startX(c, s.spec.name));
+    if (s.spec.name === 'sidewall') arc.inChance *= meetsGlass(c, tx, ty, spread.aim);
+  }
 }
 
 /** The AI's own estimate for one option: the chance to win the point with it. */

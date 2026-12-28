@@ -19,6 +19,7 @@ export const SHOT_TEXT: Record<Shot, { name: string; note: string; verb: string 
   kick: { name: 'Kick smash', note: 'Jumps for the side fence', verb: 'hit a kick smash' },
   drop: { name: 'Drop shot', note: 'Just over the net', verb: 'dropped it short' },
   rulo: { name: 'Rulo', note: 'Spins into the side fence', verb: 'hit a rulo' },
+  sidewall: { name: 'Side wall boast', note: 'Off your own side glass', verb: 'played it off the side glass' },
   tweener: { name: 'Between the legs', note: 'With flair, for a ball past you', verb: 'hit it between the legs' },
 };
 

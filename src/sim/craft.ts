@@ -39,9 +39,11 @@ export const Rules = {
   Tempo: 14,
   /** Somebody with flair who runs back after a ball that has passed them can hit it between their legs. */
   Legs: 15,
+  /** Whoever has the ball close to their own side glass can boast it off there. 16 to 18 are of other changes that were made at the same time. */
+  Angle: 19,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
-export const NOW: Rules = Rules.Legs;
+export const NOW: Rules = Rules.Angle;
 
 /** The average attribute of a level 8 and of the very best, a level 0. */
 const NOVICE = 41;
@@ -57,7 +59,7 @@ export const CRAFT = {
   /** Share of the pace of a master that somebody of level 8 lacks. */
   muscle: {
     serve: 0.26, return: 0.26, ground: 0.36, chiquita: 0.14, lob: 0, bajada: 0.45, boast: 0, volley: 0.26, block: 0.13,
-    bandeja: 0.3, vibora: 0.39, smash: 0.36, kick: 0.44, drop: 0, rulo: 0.2, tweener: 0.2,
+    bandeja: 0.3, vibora: 0.39, smash: 0.36, kick: 0.44, drop: 0, rulo: 0.2, tweener: 0.2, sidewall: 0.14,
   } as Record<Shot, number>,
   /** Share of the pace in `DATA` that a master gets on a smash or a víbora. */
   heavy: { smash: 0.9, kick: 1.15, vibora: 0.9, rulo: 0.75 } as Partial<Record<Shot, number>>,
@@ -81,7 +83,7 @@ export const CRAFT = {
   /** Extra spread at level 8 for a shot that takes years to learn. It goes away quickly at first and slowly at the end. */
   tricky: {
     serve: 0, return: 0, ground: 0, chiquita: 0.15, lob: 0.1, bajada: 0.4, boast: 0.3, volley: 0, block: 0,
-    bandeja: 0.25, vibora: 0.9, smash: 0.35, kick: 1, drop: 0.5, rulo: 0.8, tweener: 0.8,
+    bandeja: 0.25, vibora: 0.9, smash: 0.35, kick: 1, drop: 0.5, rulo: 0.8, tweener: 0.8, sidewall: 0.5,
   } as Record<Shot, number>,
   /** Share of the spin that a master puts on the ball, and what somebody of level 8 lacks of that. */
   spin: { most: 1.1, lacks: 0.95 },
@@ -172,7 +174,7 @@ const FIRST: typeof CRAFT = {
   ...THIRD,
   muscle: {
     serve: 0.12, return: 0.15, ground: 0.15, chiquita: 0.05, lob: 0, bajada: 0.4, boast: 0, volley: 0.12, block: 0.08,
-    bandeja: 0.22, vibora: 0.4, smash: 0.58, kick: 0.58, drop: 0, rulo: 0.2, tweener: 0.2,
+    bandeja: 0.22, vibora: 0.4, smash: 0.58, kick: 0.58, drop: 0, rulo: 0.2, tweener: 0.2, sidewall: 0.2,
   },
   knee: {},
   roof: { ...FIFTH.roof, share: {} },

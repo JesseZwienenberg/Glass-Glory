@@ -35,6 +35,7 @@ export const SHOTS = [
   'drop',
   'rulo',
   'tweener',
+  'sidewall',
 ] as const;
 export type Shot = (typeof SHOTS)[number];
 

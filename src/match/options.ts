@@ -4,7 +4,7 @@ import { HALF_WIDTH, SERVICE_LINE, facing, teamOf } from '../sim/court.ts';
 import { lineAfter, lineDepth, spotX } from '../sim/formation.ts';
 import { outerX, outerY } from '../sim/movement.ts';
 import type { Choice, Rally } from '../sim/rally.ts';
-import { OVER_SIDE, POWER_OF, SERVE_TARGETS, SHOT_SPECS, SPINS, clampSpin, dropsFrom, flightTime, gateAim, intoNet, legalShots, meant, netAim, netOpen, overSide, riskAt, strokeOf } from '../sim/shots.ts';
+import { OVER_SIDE, POWER_OF, SERVE_TARGETS, SHOT_SPECS, SPINS, clampSpin, dropsFrom, flightTime, gateAim, intoNet, legalShots, meant, netAim, netOpen, overSide, riskAt, sideAim, strokeOf } from '../sim/shots.ts';
 import type { Shot } from '../sim/types.ts';
 
 export interface Blocked {
@@ -168,6 +168,7 @@ export function plainTarget(r: Rally, contact: ContactKind, shot: Shot): [number
   // Short and down the side that I am on: to the middle it comes to them at the net, at ease.
   if (isGate(contact, shot)) return gateAim(r.contacts[contact]!, 3.4 * Math.sign(r.contacts[contact]!.x), 4 * dir);
   if (intoNet(r.contacts[contact]!, shot)) return netAim(r.contacts[contact]!, 2 * Math.sign(r.contacts[contact]!.x));
+  if (shot === 'sidewall') return sideAim(r.contacts[contact]!, -2.8 * Math.sign(r.contacts[contact]!.x), 6);
   // A kick smash goes to where it leaves over the side, on the far side of the court.
   if (shot === 'kick') {
     const { x } = r.contacts[contact]!;
@@ -253,6 +254,7 @@ export function clampTarget(r: Rally, shot: Shot, x: number, y: number, contact?
   const dir = facing(teamOf(r.hitter));
   if (contact !== undefined && isGate(contact, shot)) return gateAim(r.contacts[contact]!, x, y);
   if (contact !== undefined && intoNet(r.contacts[contact]!, shot)) return netAim(r.contacts[contact]!, x);
+  if (contact !== undefined && shot === 'sidewall') return sideAim(r.contacts[contact]!, x, y);
   if (shot === 'serve') {
     const side = -Math.sign(r.contacts[Kind.Serve]!.x);
     const across = Math.max(0.15, Math.min(4.7, x * side));

@@ -1,4 +1,4 @@
-import { GATE, HALF_LENGTH, HALF_WIDTH, facing, netHeight, sideFenceHeight } from './court.ts';
+import { GATE, HALF_LENGTH, HALF_WIDTH, facing, netHeight, sideFenceHeight, sideGlassHeight } from './court.ts';
 import { Kind, hardOf, jamOf, lowOf, rushOf, type Contact } from './contact.ts';
 import { CRAFT, NOW, Rules, averageOf, besides, dialsOf, greenIn, greenOf } from './craft.ts';
 import { freeFlight, type Launch, type Physics } from './physics.ts';
@@ -79,6 +79,9 @@ const DATA: Record<Shot, ShotData> = {
   // Between the legs, with the back to the net: all wrist, and nobody sees where it goes.
   tweener: { pace: [10, 14], top: 0, side: 0, margin: 0.45, spread: 1.25, skill: [['touch', 1]], recovery: 0.3, read: 2.2, disguise: 0.6,
     targets: [[-3, 6.4], [3, 6.4], [0, 6.2]] },
+  // Off the own side glass and across the court. Where that sends the ball is hard to say for whoever hits it and for whoever has to read it.
+  sidewall: { pace: [11.5, 13.8], top: 0, side: 0, margin: 0.5, spread: 1, skill: [['glass', 0.5], ['touch', 0.5]], recovery: 0.2, read: 1.3, disguise: 0.4,
+    targets: [] },
 };
 
 const smashed = (s: Shot): boolean => s === 'smash' || s === 'kick';
@@ -257,6 +260,7 @@ export const SPINS: Record<Shot, SpinDial> = {
   drop: dial('slice', 0.4, -175),
   rulo: dial('topspin', 0.5, 400, { least: 150, dear: 0.6, tries: [0, 1] }),
   tweener: dial('both', 0, 80, { back: -80 }),
+  sidewall: dial('both', 0, 100, { back: -100 }),
 };
 /** The slice of a drop shot, on the dial of a drive. */
 export const DROP_SLICE = -Math.round((100 * SPINS.drop.usual * SPINS.drop.top) / SPINS.ground.back) / 100;
@@ -277,6 +281,8 @@ export const clampSpin = (shot: Shot, spin: number): number => Math.max(SPINS[sh
 /** How much harder a ball is to return for every rad/s more than its usual spin, and how much an easy one can help. */
 const HEAVY = 0.0014;
 const LIGHTEST = -0.15;
+/** The same for the spin that the side glass gives a ball that is boasted off it, whoever hits it: it bounces and comes off their glass in another way than it looks. */
+const GRIPPED = 1;
 /**
  * What risk costs a hand of this skill: the extra spread of more power and of more spin counts this many
  * times. About 1.1 at level 8, a half at level 5 and a quarter at level 2, so a better player can afford
@@ -355,6 +361,7 @@ export function strokeOf(k: Skills, ch: Swing, out: Stroke = newStroke(), soft =
   out.side = spin < 0 ? 0 : d.side * spin;
   out.hand = k.hand;
   out.heavy = Math.max(LIGHTEST, HEAVY * out.spin * (Math.hypot(out.top, out.side) - Math.hypot(d.top, d.side) * d.usual - d.least * (1 - d.usual)));
+  if (ch.shot === 'sidewall') out.heavy += GRIPPED;
   return out;
 }
 
@@ -491,7 +498,7 @@ export interface Skills {
  */
 const SWING: Record<Shot, number> = {
   volley: 1, block: 1, smash: 0.75, kick: 0.75, bajada: 0.75, vibora: 0.75, serve: 0.7, ground: 0.7, return: 0.7, bandeja: 0.5, rulo: 0.5,
-  chiquita: 0, lob: 0, boast: 0, drop: 0, tweener: 0,
+  chiquita: 0, lob: 0, boast: 0, drop: 0, tweener: 0, sidewall: 0,
 };
 
 /** From this much in `CRAFT.muscle` a shot is a real swing. */
@@ -809,7 +816,8 @@ export function flightTime(c: Contact, s: Stroke, tx: number, ty: number): numbe
     const need = sideFenceHeight(Math.abs(over.y)) + OVER_FENCE - c.z * (1 - share);
     return Math.max(usual, Math.min(HIGHEST, Math.sqrt((2 * need) / (G * share * (1 - share)))));
   }
-  const dx = tx - c.x;
+  const from = startX(c, s.spec.name);
+  const dx = tx - from;
   const dy = ty - c.y;
   const dist = Math.sqrt(dx * dx + dy * dy);
   const g = G + LIFT * s.pull;
@@ -819,7 +827,7 @@ export function flightTime(c: Contact, s: Stroke, tx: number, ty: number): numbe
   // Clearing the net: solve z_net >= height + margin for the flight time.
   if (c.past) return time;
   const share = Math.abs(c.y) / Math.abs(dy);
-  const atNet = c.x + dx * share;
+  const atNet = from + dx * share;
   // Whoever goes around the post from outside the court has nothing to go over.
   if (Math.abs(atNet) > HALF_WIDTH) return time;
   const need = netHeight(atNet) + s.margin * (1 - CRAFT.hard.flat * s.through * c.hard) - c.z * (1 - share);
@@ -827,6 +835,7 @@ export function flightTime(c: Contact, s: Stroke, tx: number, ty: number): numbe
     const min = Math.sqrt((2 * need) / (g * share * (1 - share)));
     if (min > time) time = min;
   }
+  if (from !== c.x) time = Math.min(time, underWire(c, tx, ty));
   // Whoever only just gets the racket in the way does not hit it: it floats back. Unless they swing at it anyway.
   if (c.jam && s.through < 1) {
     const slowest = Math.sqrt((2 * Math.hypot(dist, c.z)) / Math.max(G, g));
@@ -858,6 +867,10 @@ export function solveLaunch(ph: Physics, s: Stroke, c: Contact, time: number, tx
     solveBoast(ph, s, c, time, tx, ty, l);
     return;
   }
+  if (s.spec.name === 'sidewall') {
+    solveSide(ph, s, c, time, tx, ty, l);
+    return;
+  }
   setSpin(l, s, dx, dy);
   l.vx = dx / time;
   l.vy = dy / time;
@@ -865,7 +878,7 @@ export function solveLaunch(ph: Physics, s: Stroke, c: Contact, time: number, tx
   l.vz = 0.5 * G * time - (c.z - up) / time;
   // Rough steps first: only the last correction has to be exact.
   for (let i = 0; i < 3; i++) {
-    const e = freeFlight(ph, l, time, false, i === 2 ? 0.05 : 0.1);
+    const e = freeFlight(ph, l, time, null, i === 2 ? 0.05 : 0.1);
     l.vx += ((tx - e.x) / time) * 1.08;
     l.vy += ((ty - e.y) / time) * 1.08;
     l.vz += (((up || 0.033) - e.z) / time) * 1.04;
@@ -886,13 +899,53 @@ function solveBoast(ph: Physics, s: Stroke, c: Contact, time: number, tx: number
   l.vy = (back * (toWall + toTarget / KEEPS)) / time;
   l.vz = 0.5 * G * time - c.z / time + 0.8;
   for (let i = 0; i < 7; i++) {
-    const e = freeFlight(ph, l, time, true, STEP_BOAST);
+    const e = freeFlight(ph, l, time, 'back', STEP_BOAST);
     l.vx += ((tx - e.x) / time) * 1.05;
     l.vy += ((e.y - ty) / time) * 1.35;
     l.vz += ((0.033 - e.z) / time) * 1.02;
   }
 }
 const STEP_BOAST = 0.02;
+
+/** Off the own side glass and across the court. */
+function solveSide(ph: Physics, s: Stroke, c: Contact, time: number, tx: number, ty: number, l: Launch): void {
+  const side = Math.sign(c.x);
+  l.wx = 0;
+  l.wy = 0;
+  l.wz = 0;
+  if (s.top !== 0) setSpin(l, s, tx - c.x, ty - c.y);
+  l.vx = (startX(c, 'sidewall') - tx) / (time * BACK_ACROSS);
+  l.vy = (ty - c.y) / time;
+  l.vz = 0.5 * G * time - c.z / time;
+  // At least this fast across, or it never gets to the glass.
+  const least = (1.5 * (HALF_WIDTH - Math.abs(c.x))) / time;
+  for (let i = 0; i < 7; i++) {
+    const e = freeFlight(ph, l, time, 'side', STEP_BOAST);
+    l.vx = side * Math.max(least, side * (l.vx - (tx - e.x) / (time * BACK_ACROSS)));
+    l.vy += ((ty - e.y) / time) * 1.1;
+    l.vz += ((0.033 - e.z) / time) * 1.02;
+  }
+}
+/** The longest flight off the own side glass that meets it below the wire. */
+function underWire(c: Contact, tx: number, ty: number): number {
+  const share = shareToSide(c, tx);
+  const glass = sideGlassHeight(Math.abs(c.y) - share * (Math.abs(c.y) + Math.abs(ty))) - WIRE_ROOM;
+  return Math.sqrt((2 * Math.max(0.1, glass - c.z * (1 - share))) / (G * share * (1 - share)));
+}
+const WIRE_ROOM = 0.35;
+/** The part of its way to `tx` that a ball has behind it when it gets to the own side glass. */
+export function shareToSide(c: Pick<Contact, 'x'>, tx: number): number {
+  const before = (HALF_WIDTH - Math.abs(c.x)) * BACK_ACROSS;
+  return before / (before + HALF_WIDTH - tx * Math.sign(c.x));
+}
+/** Share of its speed across the court that a ball keeps at the own side glass, on average. */
+const BACK_ACROSS = 0.72;
+/**
+ * Where a ball seems to come from, across the court. One off the own side glass flies on as if it was hit from behind that glass, which is all
+ * that everything about its way over the net has to know.
+ */
+export const startX = (c: Pick<Contact, 'x'>, shot: Shot): number =>
+  shot === 'sidewall' ? Math.sign(c.x) * (HALF_WIDTH + (HALF_WIDTH - Math.abs(c.x)) * BACK_ACROSS) : c.x;
 
 /** Applies execution error: `e*` are standard normal draws. */
 export function perturb(l: Launch, s: Spread, eSpeed: number, eLift: number, eAim: number, eSpin: number): void {
@@ -945,9 +998,17 @@ export const meant = (ch: Swing, c: Contact): Shot => (ch.shot === 'ground' && (
 const DROPS = new Map([GROUNDS, GLASS, GLASS_HIGH, GLASS_TIGHT].map((list) => [list, [...list.slice(0, 2), SHOT_SPECS.drop, ...list.slice(2)] as readonly ShotSpec[]]));
 
 export function legalShots(c: Contact, isReturn: boolean): readonly ShotSpec[] {
-  const list = usualShots(c, isReturn);
-  return c.flair && !isReturn && Math.abs(c.y) < c.flair.dropFrom ? (DROPS.get(list) ?? list) : list;
+  const usual = usualShots(c, isReturn);
+  const list = c.flair && !isReturn && Math.abs(c.y) < c.flair.dropFrom ? (DROPS.get(usual) ?? usual) : usual;
+  return besideGlass(c) ? withSide(list) : list;
 }
+/** The same list with a boast off the side glass at the end. */
+function withSide(list: readonly ShotSpec[]): readonly ShotSpec[] {
+  let longer = SIDES.get(list);
+  if (!longer) SIDES.set(list, (longer = [...list, SHOT_SPECS.sidewall]));
+  return longer;
+}
+const SIDES = new Map<readonly ShotSpec[], readonly ShotSpec[]>();
 
 function usualShots(c: Contact, isReturn: boolean): readonly ShotSpec[] {
   const depth = Math.abs(c.y);
@@ -994,7 +1055,7 @@ const PUNCHES: readonly Idea[] = [idea('volley', 'volley', 0, SPINS.volley.usual
 
 /** The first thoughts about a shot. Nobody thinks of a drop volley from far away or from the ankles. */
 export const ideasFor = (spec: ShotSpec, c: Contact): readonly Idea[] =>
-  spec.name !== 'volley' ? (c.kind === Kind.Outside ? throughGate(PLAIN[spec.id]!, c) : PLAIN[spec.id]!) : dropable(c) ? PUNCHES : FAR_PUNCHES;
+  spec.name === 'sidewall' ? offTheSide(PLAIN[spec.id]!, c) : spec.name !== 'volley' ? (c.kind === Kind.Outside ? throughGate(PLAIN[spec.id]!, c) : PLAIN[spec.id]!) : dropable(c) ? PUNCHES : FAR_PUNCHES;
 const FAR_PUNCHES = PUNCHES.slice(0, 2);
 const dropable = (c: Contact): boolean => c.z > 0.6 && Math.abs(c.y) < 5.5;
 
@@ -1012,7 +1073,7 @@ const WIDE: readonly (readonly Idea[])[] = SHOTS.map((shot) => {
 const SOFT_DRIVES: readonly Idea[] = [...WIDE[SHOT_SPECS.ground.id]!, idea('ground', 'drop', -1, DROP_SLICE), idea('ground', 'drop', -1, -1)];
 /** Everything about a shot that is worth trying in a search: from soft to hard, and with less and more spin. */
 export const allIdeasFor = (spec: ShotSpec, c: Contact): readonly Idea[] =>
-  spec.name === 'volley' && !dropable(c) ? WIDE_FAR : c.kind === Kind.Outside ? throughGate(WIDE[spec.id]!, c) : spec.name === 'ground' && dropsFrom(c) ? SOFT_DRIVES : WIDE[spec.id]!;
+  spec.name === 'sidewall' ? offTheSide(WIDE[spec.id]!, c) : spec.name === 'volley' && !dropable(c) ? WIDE_FAR : c.kind === Kind.Outside ? throughGate(WIDE[spec.id]!, c) : spec.name === 'ground' && dropsFrom(c) ? SOFT_DRIVES : WIDE[spec.id]!;
 const WIDE_FAR = WIDE[SHOT_SPECS.volley.id]!.filter((i) => i.power! > -1);
 
 /** Where along the gate a ball can come in, from the net: around the post on their side, or over the net from ours. */
@@ -1084,6 +1145,44 @@ export function netAim(c: Place, x: number): [number, number] {
 /** Metres from the net to its foot, where the aim of a ball into it is shown, and how high in the net it should come. */
 const FOOT = 0.06;
 export const IN_THE_NET = 0.42;
+/**
+ * A ball this close to the own side glass can be boasted off it, in metres: not so close that there is nothing to swing at. It has to meet
+ * the glass at least `from` metres from the net, because in front of that there is only wire, and no higher than `high` when they hit it.
+ */
+export const BESIDE = { near: 1, tight: 0.12, from: 6.5, high: 1.4 };
+/** Whether whoever takes this ball can play it off the glass beside them. */
+export function besideGlass(c: Contact): boolean {
+  if (!c.angles || (c.kind !== Kind.Ground && c.kind !== Kind.Glass && c.kind !== Kind.Behind)) return false;
+  const room = HALF_WIDTH - Math.abs(c.x);
+  return room <= BESIDE.near && room >= BESIDE.tight && c.z <= BESIDE.high && offSide(c, SHORT_SIDE) >= -WIDE_SIDE;
+}
+/** The nearest to the own side that a ball this deep on their half can come down off the own side glass, seen from that side: 5 is the fence on that side, -5 the one across. */
+function offSide(c: Pick<Contact, 'x' | 'y'>, depth: number): number {
+  const d = Math.abs(c.y);
+  if (d <= BESIDE.from) return -Infinity;
+  return HALF_WIDTH - (HALF_WIDTH - Math.abs(c.x)) * BACK_ACROSS * ((d + depth) / (d - BESIDE.from) - 1);
+}
+/** The place nearest to (x, y) that a ball off the own side glass can get to. */
+export function sideAim(c: Pick<Contact, 'x' | 'y'>, x: number, y: number): [number, number] {
+  const side = Math.sign(c.x);
+  let depth = Math.max(NEAREST, Math.min(DEEPEST, Math.abs(y)));
+  while (depth > NEAREST && offSide(c, depth) < -WIDE_SIDE) depth -= 0.2;
+  return [side * Math.max(-MOST_WIDE, Math.min(MOST_WIDE, x * side, Math.max(-WIDE_SIDE, offSide(c, depth)))), -Math.sign(c.y) * depth];
+}
+/** Metres from the net of the shortest ball that has to be possible, and from the middle of the court of the widest one that anybody aims for. */
+const SHORT_SIDE = 4;
+const WIDE_SIDE = 3.4;
+const MOST_WIDE = 4.7;
+/** Across the court, deep and short, and to the middle: as far to their own side as the glass lets them. */
+function sideTargets(c: Contact): ShotSpec['targets'] {
+  const dir = theirs(c);
+  const side = Math.sign(c.x);
+  return ([[-WIDE_SIDE, 6.8], [-3.7, 4], [-0.5, 6.8], [2.8, 6.8]] as const).map(([x, y]) => {
+    const [tx, ty] = sideAim(c, x * side, y);
+    return [tx * dir, ty * dir] as const;
+  });
+}
+
 /** Whether this one goes into the net from behind. */
 export const intoNet = (c: Pick<Contact, 'kind'>, shot: Shot): boolean => c.kind === Kind.Outside && shot === 'drop';
 
@@ -1092,6 +1191,11 @@ function throughGate(ideas: readonly Idea[], c: Contact): readonly Idea[] {
   const { name } = ideas[0]!.spec;
   if (name === 'lob') return ideas;
   const targets = name === 'drop' ? netTargets(c) : gateTargets(c);
+  return ideas.map((i) => ({ ...i, targets }));
+}
+/** And for one off the own side glass: which places it can get to depends on where the ball is as well. */
+function offTheSide(ideas: readonly Idea[], c: Contact): readonly Idea[] {
+  const targets = sideTargets(c);
   return ideas.map((i) => ({ ...i, targets }));
 }
 function gateTargets(c: Contact): ShotSpec['targets'] {

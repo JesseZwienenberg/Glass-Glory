@@ -139,6 +139,8 @@ export class Contact {
   netCounts = false;
   /** See `Physics.tidy`. */
   tidy = false;
+  /** See `Physics.angles`. */
+  angles = false;
   /** What makes this ball hard for this player; filled in by `gauge` in shots.ts. */
   trouble = 1;
   paceTrouble = 0;
@@ -181,6 +183,7 @@ export class Contact {
     this.alongX = o.alongX;
     this.netCounts = o.netCounts;
     this.tidy = o.tidy;
+    this.angles = o.angles;
     this.trouble = o.trouble;
     this.paceTrouble = o.paceTrouble;
     this.room = o.room;
@@ -400,6 +403,7 @@ export function findContacts(
     c.alongX = f.lured ? f.wallX : body.x;
     c.netCounts = f.netCounts;
     c.tidy = f.tidy;
+    c.angles = f.angles;
     c.t = f.t[i]!;
     c.x = f.x[i]!;
     c.y = f.y[i]!;
