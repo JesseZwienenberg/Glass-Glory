@@ -77,7 +77,7 @@ const DATA: Record<Shot, ShotData> = {
   rulo: { pace: [13.5, 17], top: 275, side: 0, margin: 0.5, spread: 1.06, skill: [['overhead', 0.7], ['touch', 0.3]], recovery: 0.34, read: 0.9, disguise: 0.2,
     targets: [[-4.2, 3.2], [4.2, 3.2], [-4.1, 4.2], [4.1, 4.2]] },
   // Between the legs, with the back to the net: all wrist, and nobody sees where it goes.
-  tweener: { pace: [10, 14], top: 0, side: 0, margin: 0.45, spread: 1.6, skill: [['touch', 1]], recovery: 0.4, read: 1.3, disguise: 0.3,
+  tweener: { pace: [10, 14], top: 0, side: 0, margin: 0.45, spread: 1.25, skill: [['touch', 1]], recovery: 0.3, read: 2.2, disguise: 0.6,
     targets: [[-3, 6.4], [3, 6.4], [0, 6.2]] },
 };
 
