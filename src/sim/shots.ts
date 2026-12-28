@@ -1064,9 +1064,14 @@ const FARTHEST = -0.5;
 export function netOpen(c: Contact): boolean {
   if (!c.past || !c.netCounts || Math.abs(c.y) < PAST_FROM) return false;
   const { least, most } = netFrom(c);
-  return most - least > 0.2;
+  return most - least > (c.strewn ? ROOM.now : ROOM.before);
 }
 const PAST_FROM = 0.25;
+/**
+ * Metres of the net that somebody has to see through the gate to aim at it. Past the gate that is less and less, so from there only the lob is left.
+ * It was `before` until `Rules.Strewn`.
+ */
+const ROOM = { now: 2.5, before: 0.2 };
 /** The place at the foot of the net, on the side of the opponents, that is nearest to `x` and can be hit from here. */
 export function netAim(c: Place, x: number): [number, number] {
   const side = Math.sign(c.x);

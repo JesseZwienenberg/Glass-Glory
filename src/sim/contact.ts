@@ -120,6 +120,8 @@ export class Contact {
   alongX = 0;
   /** Whether the net counts from behind, see `Physics.netCounts`. */
   netCounts = false;
+  /** Whether a por tres also comes down well past the net, see `Physics.strewn`. */
+  strewn = false;
   /** See `Physics.tidy`. */
   tidy = false;
   /** What makes this ball hard for this player; filled in by `gauge` in shots.ts. */
@@ -163,6 +165,7 @@ export class Contact {
     this.off = o.off;
     this.alongX = o.alongX;
     this.netCounts = o.netCounts;
+    this.strewn = o.strewn;
     this.tidy = o.tidy;
     this.trouble = o.trouble;
     this.paceTrouble = o.paceTrouble;
@@ -370,6 +373,7 @@ export function findContacts(
     c.off = k === Kind.Outside ? off : 0;
     c.alongX = f.lured ? f.wallX : body.x;
     c.netCounts = f.netCounts;
+    c.strewn = f.strewn;
     c.tidy = f.tidy;
     c.t = f.t[i]!;
     c.x = f.x[i]!;

@@ -78,6 +78,8 @@ export interface Physics {
   lured: boolean;
   /** A ball that leaves the glass sideways comes further along the court, and a ball that gets to the net from behind drops down it. */
   netCounts: boolean;
+  /** How far along the court it comes depends on how hard it goes into the glass, so a por tres comes down before the gate, at it or well past it, see `CLIMB.on`. */
+  strewn: boolean;
   /** From where on a ball goes into the wire too hard for it to hold, see `HOLD`. */
   springs: { from: number; to: number };
   /** Whoever has been passed can still play the ball off their own back glass, see `BEHIND`. */
@@ -108,6 +110,7 @@ export function physicsOf(c: Conditions): Physics {
     doubts: DOUBTS.now,
     lured: true,
     netCounts: true,
+    strewn: true,
     springs: HOLD.springs,
     rescues: true,
     tidy: true,
@@ -132,10 +135,10 @@ export function holdOf(ph: Physics, spin: number, into: number, along: number): 
  */
 export const HOLD = { most: 0.55, before: 0.85, springs: { from: 7, to: 10 }, sprang: { from: 11, to: 15 } };
 /**
- * Seconds of `Physics.doubts`: how long after the ball has met the glass somebody sees that it goes over the fence, and `chase` in points from
- * before `Rules.IntoNet`. From `Rules.Spring` until `Rules.Chase` it was `then`, and `before` that, both from the hit. Whoever is steered makes up their own mind.
+ * Seconds of `Physics.doubts`: how long after the ball has met the glass somebody sees that it goes over the fence. `net` was that in points from
+ * before `Rules.Strewn`, and `chase` before `Rules.IntoNet`. From `Rules.Spring` until `Rules.Chase` it was `then`, and `before` that, both from the hit. Whoever is steered makes up their own mind.
  */
-export const DOUBTS = { now: 0.6, chase: 0.5, then: 1, before: 0.5 };
+export const DOUBTS = { now: 0.5, net: 0.6, chase: 0.5, then: 1, before: 0.5 };
 /** How much a ball climbs the glass, from 0 to 1, for the topspin it left the racket with. */
 export const climberOf = (top: number): number => ramp(top, CLIMB.from, CLIMB.to);
 const ramp = (v: number, from: number, to: number): number => (v <= from ? 0 : v >= to ? 1 : (v - from) / (to - from));
@@ -236,6 +239,8 @@ export class Flight {
   lured = true;
   /** Whether the net can be hit from behind, see `Physics.netCounts`. */
   netCounts = true;
+  /** `Physics.strewn` of the point it was hit in. */
+  strewn = true;
   /** When it got to its first wall after the bounce, and where across the court. */
   wallT = Infinity;
   wallX = 0;
@@ -261,6 +266,12 @@ export function glassAlong(ph: Physics, v: number, climber: number): number {
 }
 /** What grips along the glass does not lift: the share of `CLIMB.shared` that goes off the climb of a ball that gets there with `v` along the glass. */
 export const glassShare = (ph: Physics, v: number, climber: number): number => (ph.close ? climber * ramp(Math.abs(v), CLIMB.slides, CLIMB.across) : 0);
+/** What a climber gets on top of its speed off the back glass, along the court, for one that goes into it with `into` and gets this `share` of it, see `glassShare`. */
+export function glassOn(ph: Physics, into: number, share: number): number {
+  if (!ph.netCounts) return 0;
+  const { on, usual, harder, furthest } = CLIMB;
+  return share * on * (ph.strewn ? Math.max(0, Math.min(furthest, 1 + harder * (Math.abs(into) - usual))) : 1);
+}
 
 /** Ball state handed to and from `bounce`: velocity and spin. */
 const B = new Float64Array(6);
@@ -312,10 +323,11 @@ const turfBounceAt = (ph: Physics, vn: number): number => ph.turfBounce * (1 - 0
  * not to die, and `bend` makes the last bit of it count most for climbing. So a kick leaves over the side, a flat smash is hard to dig out of
  * the corner, and only a ball with topspin comes back over the net. Along the glass a climber keeps less than `along`, and one that got there
  * faster than `slides` climbs up to `shared` slower for it, in full from `across`. `curl` is the share of its other spin that is
- * left. That is what keeps a por tres close to the court. `on` is the speed along the court that it gets on top of that: with it a por tres often
- * flies past the net.
+ * left. That is what keeps a por tres close to the court. `on` is the speed along the court that it gets on top of that, for one that goes into the
+ * glass with `usual`: with it a por tres often flies past the net. For every m/s that it goes in faster it gets the share `harder` more, up to
+ * `furthest`, and for a slower one that much less, down to nothing. So a hard one flies on past the gate, and a soft one comes down short of it.
  */
-export const CLIMB = { hard: 10.6, spun: 5.3, rest: 0.17, dies: 0.9, from: 90, to: 200, slip: 5, lift: 1, most: 5.5, least: 2, pow: 4.2, bend: 1.2, along: 1.4, shared: 1.4, slides: 1, across: 3, curl: 0.3, on: 1 };
+export const CLIMB = { hard: 10.6, spun: 5.3, rest: 0.17, dies: 0.9, from: 90, to: 200, slip: 5, lift: 1, most: 5.5, least: 2, pow: 4.2, bend: 1.2, along: 1.4, shared: 1.4, slides: 1, across: 3, curl: 0.3, on: 1, usual: 17, harder: 0.3, furthest: 1.6 };
 /** What counted before `Rules.Outside`, when a hard flat ball came off as fast as a good one. */
 const CLIMB_BEFORE = { ...CLIMB, hard: 9.7, spun: 7.1, rest: 0.08, dies: -0.08, least: 0, pow: 1, bend: 1 };
 const climbOf = (ph: Physics): typeof CLIMB => (ph.outside ? CLIMB : CLIMB_BEFORE);
@@ -515,7 +527,7 @@ function touch(out: Flight, ph: Physics, hit: number, dir: number, t: number, rn
     const along = side ? 0 : glassShare(ph, B[0]!, climber);
     bounce(nx, ny, 0, stage === 0 ? plainGlass(ph, Math.abs(speedIn)) : glassBounceAt(ph, speedIn, climber), ph.glassGrip, climber, ph, along);
     if (!side && ph.close) {
-      if (ph.netCounts) B[1] = B[1]! + ny * CLIMB.on * along;
+      B[1] = B[1]! + ny * glassOn(ph, speedIn, along);
       B[0] = glassAlong(ph, B[0]!, climber);
       // The spin that made it curve that way stays there as well.
       const left = 1 + (CLIMB.curl - 1) * climber;
@@ -574,6 +586,7 @@ export function simulate(out: Flight, ph: Physics, team: number, l: Launch, rng:
   out.doubts = ph.doubts;
   out.lured = ph.lured;
   out.netCounts = ph.netCounts;
+  out.strewn = ph.strewn;
   out.wallT = Infinity;
   out.rescues = ph.rescues;
   out.tidy = ph.tidy;

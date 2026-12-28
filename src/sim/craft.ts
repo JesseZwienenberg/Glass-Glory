@@ -37,9 +37,11 @@ export const Rules = {
   IntoNet: 13,
   /** What a hard ball costs whoever volleys it depends on what they try with it, a bajada is only for a ball off the back glass, and a drive with hardly any power is a drop shot. */
   Tempo: 14,
+  /** The harder a kick goes into the back glass, the further along the court it comes down, so a por tres is not always at the gate. From past the gate only the lob is left. */
+  Strewn: 16,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
-export const NOW: Rules = Rules.Tempo;
+export const NOW: Rules = Rules.Strewn;
 
 /** The average attribute of a level 8 and of the very best, a level 0. */
 const NOVICE = 41;
