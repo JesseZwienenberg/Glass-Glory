@@ -191,12 +191,14 @@ There are four places to play (`src/data/courts.ts`): **Padelcasa** (grey, the o
 
 ## Showing off
 
-Some strokes are played under a leg, through the legs, behind the back, without looking or after a full spin (`src/match/tricks.ts`). **A trick is only what a stroke looks like.** The engine, the panel, the light and the analysis never hear of it, and the ball does what it would have done anyway.
+Some strokes are played under a leg, behind the back, without looking or after a full spin (`src/match/tricks.ts`). **A trick is only what a stroke looks like.** The engine, the panel, the light and the analysis never hear of it, and the ball does what it would have done anyway.
 
-- **Who**: `flairIn(player)`. Magicians have it, and so does anybody whose touch is far above the rest of their game, me included.
-- **When**: `tricksFor` says which tricks go with a ball (a tweener only while running back for one below 55 centimetres, because higher up the ball would go through their shorts, a full spin only after the glass and with time to spare, nothing on a serve, a smash or a fast ball), and `DARE` how often each is tried. The answer hangs on the contact, so a film that is made again shows the same trick. At most one in a point, and never on a ball with which we lose the point ourselves.
-- **How rare**: `Restraint` in the director allows three in a match and never two within three points on screen; a point that played itself only has one when there was none before in that match (`untricked`). Measured over 1500 matches with the smaller choices: 0.75 to 0.95 per match with one magician on court, 1.4 with two, none without flair. After changing `DARE`, count again.
-- **The swing** is in `src/view/motion.ts` like every other: `under`, `tweener` and `back` are swings of their own, `blind` and `spin` change the head and the feet of an ordinary one. A new trick needs an entry in `TRICKS`, `TRICK_TEXT`, `DARE`, `tricksFor`, `ANGLES` and a swing.
+**Between the legs is the exception: that is a real shot** (`tweener`, `docs/ENGINE.md`, "A ball that has passed somebody"), because it goes somewhere else than the boast that they would have played. The film gives such a stroke the trick `tweener`, so it gets its name under the score and its replay, and `Restraint` counts it but never takes it away. It is on my own list next to the boast when my player has flair and stands behind such a ball. It is never the first idea (`NEVER` in `src/match/options.ts`), and its button says why it is there.
+
+- **Who**: `flairIn(player)` in `src/sim/players.ts`. Magicians have it, and so does anybody whose touch is far above the rest of their game, me included.
+- **When**: `tricksFor` says which tricks go with a ball (nothing while running back deep, because there the shot between the legs is, a full spin only after the glass and with time to spare, nothing on a serve, a smash or a fast ball), and `DARE` how often each is tried. The answer hangs on the contact, so a film that is made again shows the same trick. At most one in a point, and never on a ball with which we lose the point ourselves.
+- **How rare**: `Restraint` in the director allows three in a match and never two within three points on screen; a point that played itself only has one when there was none before in that match (`untricked`). Counted over 120 matches (`shown.ts` in `match/between-legs`) in the 17 or so points of a match that I play: 1.2 tricks for show with one or two magicians on court, and 0.4 to 0.8 shots between the legs at level 0 (0.2 at level 4), without the ones that I choose myself. After changing `DARE`, count again.
+- **The swing** is in `src/view/motion.ts` like every other: `under`, `tweener` and `back` are swings of their own (between the legs the racket stays low and comes out in front again, or it goes through the hips), `blind` and `spin` change the head and the feet of an ordinary one. A new trick needs an entry in `TRICKS`, `TRICK_TEXT`, `DARE`, `tricksFor`, `ANGLES` and a swing.
 
 **During the point a trick looks like every other stroke**: the ordinary camera at the ordinary speed, with its name under the score. It had a camera of its own in the middle of the rally until 28 December; now it comes back after the point.
 
@@ -212,7 +214,7 @@ A point with something special in it is shown again when it is over: a ball that
 - **From where**: `scenesOf(film, moments, aspect)`. For a trick (`around`) the camera walks around whoever shows off and along with them. For a ball from outside (`beside`) it stands next to the court, turns with the runner, and follows the ball after the hit. Both try a number of places and take the best: the player and the ball in the picture, a face rather than a back, no other player, net or wall in between. With less movement the camera stands still.
 - **It is the same film.** The director loads it again and runs its clock from a little before the moment; nothing is played a second time, and nothing about the match changes. It never asks `Restraint` (that would take the trick out).
 
-`tests/replay.test.ts` runs every scene of a handful of matches: short, slow around the hit, no jumps, the player and the ball in the picture, upright and wide. After a change to the cameras look at strips as well.
+`tests/replay.test.ts` runs every scene of a handful of matches: short, slow around the hit, no jumps, the player and the ball in the picture, upright and wide. `standsAt` in `troupe.ts` tells the cameras where a body is going to stand at the hit, on the right side of the fence. After a change to the cameras look at strips as well.
 
 ## What the light means
 

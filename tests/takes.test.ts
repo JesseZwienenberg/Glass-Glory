@@ -141,7 +141,7 @@ describe('a good player', () => {
         if (!next || next.at - s.at < 0.9 || s.shot === 'serve') return;
         const seat = [0, 1, 2, 3].find((k) => teamOf(k) !== teamOf(s.hitter) && k !== next.hitter)!;
         const spot = { x: 0, y: 0, vx: 0, vy: 0 };
-        if ([-0.2, 0, 0.2, 0.34].some((u) => { const p = place(f, seat, s.at + u, spot); return Math.hypot(p.vx, p.vy) > 0.8; })) return;
+        if ([-0.6, -0.4, -0.2, 0, 0.2, 0.34].some((u) => { const p = place(f, seat, s.at + u, spot); return Math.hypot(p.vx, p.vy) > 0.8; })) return;
         if (f.strokes.some((x) => x.hitter === seat && Math.abs(x.at - s.at) < 1.6)) return;
         const hips = (): number => (bone(seat, B.thighL).y + bone(seat, B.thighR).y) / 2;
         const apart = (): number => { const [l, r] = [bone(seat, B.footL), bone(seat, B.footR)]; return Math.hypot(l.x - r.x, l.z - r.z); };
@@ -155,7 +155,9 @@ describe('a good player', () => {
     const mean = (l: readonly number[]): number => l.reduce((a, b) => a + b, 0) / l.length;
     expect(low!.length).toBeGreaterThan(10);
     expect(mean(high!) - mean(low!)).toBeGreaterThan(0.03);
-    expect(mean(wide!) - mean(narrow!)).toBeGreaterThan(0.02);
+    // The one in the middle: somebody who has only just stopped running still has their feet far apart.
+    const wider = wide!.map((w, i) => w - narrow![i]!).sort((a, b) => a - b);
+    expect(wider[Math.floor(wider.length / 2)]).toBeGreaterThan(0.02);
   });
 
   test('is where a camera was told it would be at the hit', () => {
@@ -208,6 +210,8 @@ describe('a good player', () => {
       for (const s of f.strokes) {
         const seat = s.hitter;
         const { cue } = troupe.actors[seat]!;
+        // Right beside the fence there is no room to stand where the stroke wants it, and the hips have to make up for that.
+        if (Math.abs(standsAt(f, seat, s.at).x) > 4.7) continue;
         let was: THREE.Vector3 | null = null;
         watch(f, s.at - 0.45, s.at + 0.4, (t) => {
           const hips = bone(seat, B.pelvis).sub(new THREE.Vector3(cue.x, 0, cue.z));

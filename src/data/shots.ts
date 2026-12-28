@@ -19,6 +19,7 @@ export const SHOT_TEXT: Record<Shot, { name: string; note: string; verb: string 
   kick: { name: 'Kick smash', note: 'Jumps for the side fence', verb: 'hit a kick smash' },
   drop: { name: 'Drop shot', note: 'Just over the net', verb: 'dropped it short' },
   rulo: { name: 'Rulo', note: 'Spins into the side fence', verb: 'hit a rulo' },
+  tweener: { name: 'Between the legs', note: 'With flair, for a ball past you', verb: 'hit it between the legs' },
 };
 
 /** The same strokes from outside the court, where they are something else altogether, with the word for them in a sentence. */

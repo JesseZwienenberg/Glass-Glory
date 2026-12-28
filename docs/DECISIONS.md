@@ -446,3 +446,10 @@ One line each: what was chosen, and why.
 - **The slice for a drop shot is not added by itself**: the dials do what they say, and the line under them tells that a drive this soft is a drop shot with slice and aimed short.
 - **The weights of the bots stay as they were**: newly trained ones won 48 to 50 points in 100 against them.
 - **Whoever runs out through the gate stays on their own side of the net until they are past the post**: a stroke further on pulled the body over the net already, and it jumped 70 cm from one side to the other.
+- **A ball between the legs is a shot of its own, and no longer only a look** (Jesse, 28 December: somebody with a bit of flair who chases a ball that has passed them "can do a backwards ball between his legs"): what they would play otherwise is a boast, and that goes the other way, so a different swing alone would show something that did not happen. The old look-alike is gone.
+- **It is only there when the boast is**, low and with room to the glass: Jesse asked for it when a boast is pretty much the only option.
+- **About as good as a boast, less certain and harder to read**: better, and everybody with flair would always do it; clearly worse, and it would be a trap on my own list.
+- **Computer players do it at most one time in two, by a throw of the dice and not because it is the best idea**: that is what showing off is, and the same ball always gets the same answer.
+- **My own player gets it on the list every time, and never as the shot that is ready**: only with flair (a Magician, or touch far above the rest). When it is there it is my choice, not the dice's.
+- **The button says why it is there** ("With flair, for a ball past you"): Jesse finds it confusing when shots come and go on the list.
+- **The racket stays low after it**: it went through the hips in every one of the fifty that were measured, and a replay shows that.

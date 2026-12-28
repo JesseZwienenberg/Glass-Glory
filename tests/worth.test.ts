@@ -108,7 +108,7 @@ describe('what is worth watching between the points I play', () => {
 
 test('a trick between the points only counts when it is going to be seen, and that is before there has been one', () => {
   const rest = new Restraint();
-  const film = { strokes: [{ trick: 'under' as const }] };
+  const film = { strokes: [{ trick: 'under' as const, shot: 'lob' as const }] };
   expect(rest.none).toBe(true);
   rest.hold(film, true);
   expect(rest.none).toBe(false);

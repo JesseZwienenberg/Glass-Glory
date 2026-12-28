@@ -2,11 +2,11 @@ import { describe, expect, test } from 'vitest';
 import { finishOf, type Film } from '../src/match/film.ts';
 import { endingOf } from '../src/match/story.ts';
 import { Session, newSave } from '../src/match/session.ts';
-import { Restraint, TRICK_TEXT, flairIn, trickFor, tricksFor, type Occasion, type Trick } from '../src/match/tricks.ts';
+import { Restraint, TRICK_TEXT, trickFor, tricksFor, type Occasion, type Trick } from '../src/match/tricks.ts';
 import { Kind } from '../src/sim/contact.ts';
 import type { MatchSetup } from '../src/sim/match.ts';
-import { makePlayer } from '../src/sim/players.ts';
-import { STYLES, type SimPlayer } from '../src/sim/types.ts';
+import { flairIn, makePlayer } from '../src/sim/players.ts';
+import { STYLES, type Shot, type SimPlayer } from '../src/sim/types.ts';
 import { setupFor, stepOn } from './helpers.ts';
 
 const names = { me: 0, names: ['You', 'Bea', 'Cas', 'Dee'] };
@@ -32,7 +32,8 @@ const everybody = (seed: number, change: (p: SimPlayer) => SimPlayer): MatchSetu
 };
 const magician = (p: SimPlayer): SimPlayer => makePlayer({ id: p.id, name: p.name, rating: 6.5, side: p.side, style: 'magician' });
 const shows = Array.from({ length: 12 }, (_, i) => i + 1).map((seed) => films(everybody(seed, magician)));
-const tricksIn = (f: Film): Trick[] => f.strokes.flatMap((s) => s.trick ?? []);
+/** What is only for show. A ball between the legs is a shot of its own: see `legs.test.ts`. */
+const tricksIn = (f: Film): Trick[] => f.strokes.flatMap((s) => (s.shot === 'tweener' ? [] : s.trick ?? []));
 
 describe('who shows off', () => {
   test('magicians always have flair, and nobody else without a touch far above the rest', () => {
@@ -59,9 +60,8 @@ describe('when they show off', () => {
 
   test('only with a ball that allows it', () => {
     expect(tricksFor(o({}))).toEqual(['under', 'spin']);
-    expect(tricksFor(o({}, { back: 3 }))).toEqual(['tweener']);
-    // At the height of a hip there is no way through the legs.
-    expect(tricksFor(o({ z: 0.75 }, { back: 3 }))).toEqual([]);
+    // Running back for it, between the legs is a shot of its own.
+    expect(tricksFor(o({}, { back: 3 }))).toEqual([]);
     expect(tricksFor(o({ forehand: false, z: 1 }))).toContain('back');
     expect(tricksFor(o({ kind: Kind.Volley, y: -2.5, z: 1.2 }, { shot: 'volley' }))).toEqual(['blind']);
     // Too fast, in a hurry, or a ball for a real swing.
@@ -83,14 +83,15 @@ describe('when they show off', () => {
     for (const f of shows.flat()) {
       expect(tricksIn(f).length).toBeLessThan(2);
       const last = f.strokes.at(-1)!;
-      if (last.trick && last.hitter < 2) expect(f.over!.winner).toBe(0);
+      if (last.trick && last.shot !== 'tweener' && last.hitter < 2) expect(f.over!.winner).toBe(0);
     }
     expect(shows.flat().some((f) => tricksIn(f).length)).toBe(true);
   });
 });
 
 describe('keeping it rare', () => {
-  const film = (trick: Trick | null = 'under'): { strokes: { trick: Trick | null }[] } => ({ strokes: [{ trick: null }, { trick }] });
+  const stroke = (trick: Trick | null, shot: Shot = 'lob'): { trick: Trick | null; shot: Shot } => ({ trick, shot });
+  const film = (trick: Trick | null = 'under', shot?: Shot): { strokes: ReturnType<typeof stroke>[] } => ({ strokes: [stroke(null), stroke(trick, shot)] });
 
   test('never right after each other, and at most three in a match', () => {
     const rest = new Restraint();
@@ -112,12 +113,24 @@ describe('keeping it rare', () => {
     const rest = new Restraint();
     const f = film();
     rest.hold(f, true);
-    f.strokes.push({ trick: null });
+    f.strokes.push(stroke(null));
     rest.hold(f, true);
     expect(f.strokes[1]!.trick).toBe('under');
     const skipped = film();
     new Restraint().hold(skipped, false);
     expect(skipped.strokes[1]!.trick).toBeNull();
+  });
+
+  test('a ball between the legs stays one, and after it there is nothing for show for a while', () => {
+    const rest = new Restraint();
+    for (let i = 0; i < 6; i++) {
+      const f = film('tweener', 'tweener');
+      rest.hold(f, i % 2 === 0);
+      expect(f.strokes[1]!.trick).toBe('tweener');
+    }
+    const f = film();
+    rest.hold(f, true);
+    expect(f.strokes[1]!.trick).toBeNull();
   });
 });
 
