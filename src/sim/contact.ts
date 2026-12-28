@@ -151,6 +151,8 @@ export class Contact {
   tidy = false;
   /** See `Physics.arm`. */
   arm = false;
+  /** See `Physics.angles`. */
+  angles = false;
   /** What makes this ball hard for this player; filled in by `gauge` in shots.ts. */
   trouble = 1;
   paceTrouble = 0;
@@ -195,6 +197,7 @@ export class Contact {
     this.strewn = o.strewn;
     this.tidy = o.tidy;
     this.arm = o.arm;
+    this.angles = o.angles;
     this.trouble = o.trouble;
     this.paceTrouble = o.paceTrouble;
     this.room = o.room;
@@ -418,6 +421,7 @@ export function findContacts(
     c.strewn = f.strewn;
     c.tidy = f.tidy;
     c.arm = f.arm;
+    c.angles = f.angles;
     c.t = f.t[i]!;
     c.x = f.x[i]!;
     c.y = f.y[i]!;

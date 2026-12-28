@@ -48,6 +48,7 @@ const WHEN: Partial<Record<Shot, string>> = {
   lob: 'Against two people at the net. Too short and they smash it.',
   bajada: 'When their lob comes high off your back glass.',
   boast: 'When the ball is already behind you.',
+  sidewall: 'For a ball tight against it. Harder to aim, for you and then for them.',
   volley: 'Firm pushes them back, very soft drops it short.',
   bandeja: 'Against a lob, when you want to stay at the net.',
   vibora: 'Like the bandeja with more venom. Harder to control.',

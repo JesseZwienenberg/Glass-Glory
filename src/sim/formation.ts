@@ -51,6 +51,8 @@ export function lineAfter(
     case 'boast':
       if (landDepth < 5.9) return BACK;
       return time > 1.45 && landDepth > 6.5 ? NET : fromDepth < 5 ? MID : BACK;
+    case 'sidewall':
+      return fromDepth > 7.6 && opponentsUp && time < 1.2 ? BACK : MID;
     case 'chiquita':
       return NET;
     case 'ground':

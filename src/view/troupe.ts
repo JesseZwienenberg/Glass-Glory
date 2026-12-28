@@ -9,7 +9,7 @@ import type { Entry } from './hall.ts';
 import { walkAfter, type Step, type Walk } from './between.ts';
 import { fiveOf, meet, walked } from './five.ts';
 import { backIn, clear, through } from './gate.ts';
-import { Puppet, stanceFor, swingOf, type Cue, type Swing } from './motion.ts';
+import { Puppet, stanceFor, swingOf, yawFor, type Cue, type Swing } from './motion.ts';
 import { LEG, poseFigure } from './pose.ts';
 import { techniqueOf } from './strokes.ts';
 import { EARLIER, LATER, rootOf, takeFor } from './take.ts';
@@ -577,7 +577,7 @@ function strokesNear(film: Film, t: number): Near[] {
     const since = k > 0 && s.shot !== 'serve' ? s.at - film.strokes[k - 1]!.at : 9;
     out.push({
       hitter: s.hitter, t: s.at, kind, at, serve: s.shot === 'serve', again: k > 0,
-      trick: s.trick, goes: down && down.x < c.x ? -1 : 1, since, take: takeOf(film, s, s.hitter, kind, at, s.at, since), steered: steered.has(s), off: steeredFrom(s),
+      trick: s.trick, goes: down && down.x < c.x ? -1 : 1, yaw: yawFor(s.shot, s.hitter, at.x), since, take: takeOf(film, s, s.hitter, kind, at, s.at, since), steered: steered.has(s), off: steeredFrom(s),
     });
   }
   const p = film.pending;

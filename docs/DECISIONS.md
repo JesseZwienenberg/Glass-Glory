@@ -468,3 +468,15 @@ One line each: what was chosen, and why.
 - **One height for all five overheads**, although a víbora is hit a little lower than a smash in reality: the moment to hit is chosen before the shot, and a height per shot would make time stop at another moment for every line of the list.
 - **No víbora above 2.6 metres**: it is hit beside the shoulder, and nobody does that in a jump.
 - **Newly trained weights lost once more**, 48.6 points in 100 at levels 0 to 2, so the present ones stay.
+- **"Close to their own side pass" is within a metre of the side glass** (Jesse, 28 December, dictated: "pass" is glass): that is where padel players do it, when there is no room for a swing. Nearer to the net than 6.5 m there is only fence beside them, and a ball into the own fence is a fault.
+- **It is a shot of its own, for all four players**: it goes another way than every other shot, so it cannot be the end of somebody else's dial.
+- **It only goes across the court**: from 40 cm beside the glass the angle back to the same side does not exist, and a target that nobody can hit would be a trap.
+- **For a perfect stroke the own fence is never the problem, for others it is one of the ways to miss**: the ring says how often, as for the net.
+- **Its circle is 1.6 to 2 times that of a drive, and the next circle of the opponents half as big again** (Jesse asked for both): with less nobody would notice, and with more it won more than any other shot on the same ball at levels 4 and 7.
+- **The spin off the glass is one number, whatever the racket did**: how a glass turns a ball depends on angle, pace and spin at once, and nobody could tell on screen why one of them came off worse.
+- **The other players do it on one in seven of the balls where they can**: about as often as it is the best idea, and often enough to see it a few times in a match.
+- **"Full of spin" stands with the ball that comes off their side glass**: a circle that is suddenly bigger needs a reason.
+- **The body turns a third of the way to the glass for it**, and hits it with an ordinary forehand or backhand: that is how it is played, and nobody was measured doing it.
+- **Behind their own serve my player runs in by themselves, also without a thumb on the stick**: at 0.55 of their speed they were still 4 m from the net when a hard return came, took it at their feet, and that first volley had a ring of 6 to 8 m at level 0 where 3 was meant (Jesse, 28 December, about exactly that ball). Everywhere else they still walk.
+- **How often the computer players think of a side wall boast was set by hand, and nothing was trained again**: three times in a row newly trained weights lost to the present ones, and on the same balls they win as much with this shot on their list as without it.
+- **The drive near the net says "Hard, or soft as a drop shot"**: with only "Hard and deep" somebody who looks for the drop shot takes the chiquita, which hangs longer and wins less.

@@ -88,6 +88,8 @@ export interface Physics {
   tidy: boolean;
   /** An overhead is hit where an arm gets to it, and only by a jump when there is no other way, see `ARM`. False for points from before that. */
   arm: boolean;
+  /** Whoever has the ball close to their own side glass can play it off there, see `besideGlass`. */
+  angles: boolean;
   windX: number;
   windY: number;
 }
@@ -117,6 +119,7 @@ export function physicsOf(c: Conditions): Physics {
     rescues: true,
     tidy: true,
     arm: true,
+    angles: true,
     windX: c.indoor ? 0 : c.windX,
     windY: c.indoor ? 0 : c.windY,
   };
@@ -253,6 +256,8 @@ export class Flight {
   tidy = true;
   /** `Physics.arm` of the point it was hit in. */
   arm = true;
+  /** `Physics.angles` of the point it was hit in. */
+  angles = true;
 }
 
 /** What the glass gives a ball that climbs it, in m/s, when it would give any other ball `plain`. */
@@ -600,6 +605,7 @@ export function simulate(out: Flight, ph: Physics, team: number, l: Launch, rng:
   out.rescues = ph.rescues;
   out.tidy = ph.tidy;
   out.arm = ph.arm;
+  out.angles = ph.angles;
   B[3] = wx;
   B[4] = wy;
   B[5] = wz;
@@ -727,14 +733,16 @@ export function simulate(out: Flight, ph: Physics, team: number, l: Launch, rng:
   return out;
 }
 
-/** Result of `freeFlight`. `netZ` is the height over the net, or -1 if the ball never gets there. */
-export const free = { x: 0, y: 0, z: 0, netZ: 0 };
+/** Result of `freeFlight`. `netZ` is the height over the net, or -1 if the ball never gets there. `sideY` and `sideZ` are where it met the own side glass. */
+export const free = { x: 0, y: 0, z: 0, netZ: 0, sideY: 0, sideZ: 0 };
+/** Which of their own glass somebody hits it into first, if any. */
+export type OwnGlass = 'back' | 'side' | null;
 
 /**
- * Where a ball is after `time` seconds if it meets no floor or net. With `ownGlass` it bounces
- * off the hitter's own back wall on the way. Used by the shot solver.
+ * Where a ball is after `time` seconds if it meets no floor or net. With `own` it bounces
+ * off that glass of whoever hit it on the way. Used by the shot solver.
  */
-export function freeFlight(ph: Physics, l: Launch, time: number, ownGlass = false, step = 0.05): typeof free {
+export function freeFlight(ph: Physics, l: Launch, time: number, own: OwnGlass = null, step = 0.05): typeof free {
   let { x, y, z, vx, vy, vz, wx, wy, wz } = l;
   const { drag, lift, windX, windY } = ph;
   // The limit is far above any real flight: without it a broken number would keep the game busy for ever.
@@ -742,6 +750,7 @@ export function freeFlight(ph: Physics, l: Launch, time: number, ownGlass = fals
   const dt = time / n;
   const h = dt * 0.5;
   free.netZ = -1;
+  let toSide = own === 'side';
   for (let i = 0; i < n; i++) {
     let ax = vx - windX;
     let ay = vy - windY;
@@ -761,21 +770,29 @@ export function freeFlight(ph: Physics, l: Launch, time: number, ownGlass = fals
     x += dt * mx;
     y = ny;
     z = nz;
-    if (ownGlass && Math.abs(y) > WALL_Y && y * vy > 0) {
+    if (own && (toSide ? Math.abs(x) > WALL_X && x * vx > 0 : own === 'back' && Math.abs(y) > WALL_Y && y * vy > 0)) {
       B[0] = vx;
       B[1] = vy;
       B[2] = vz;
       B[3] = wx;
       B[4] = wy;
       B[5] = wz;
-      bounce(0, -Math.sign(y), 0, plainGlass(ph, Math.abs(vy)), ph.glassGrip);
+      const into = Math.abs(vx);
+      if (toSide) bounce(-Math.sign(x), 0, 0, plainGlass(ph, Math.abs(vx)), ph.glassGrip);
+      else bounce(0, -Math.sign(y), 0, plainGlass(ph, Math.abs(vy)), ph.glassGrip);
       vx = B[0]!;
       vy = B[1]!;
       vz = B[2]!;
       wx = B[3]!;
       wy = B[4]!;
       wz = B[5]!;
-      y = Math.sign(y) * WALL_Y;
+      if (toSide) {
+        // This close to the glass it matters how far past it the ball came in this step.
+        x = Math.sign(x) * WALL_X + ((Math.abs(x) - WALL_X) / into) * vx;
+        free.sideY = y;
+        free.sideZ = z;
+        toSide = false;
+      } else y = Math.sign(y) * WALL_Y;
     }
   }
   free.x = x;
