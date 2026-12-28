@@ -6,7 +6,8 @@ import * as THREE from 'three';
 import type { Print } from '../data/outfits.ts';
 import type { RacketKind } from '../data/rackets.ts';
 import { hashText } from '../sim/rng.ts';
-import { STUFF, bodies, type Baked } from './bodies.ts';
+import { BARE, EYE, LOOSE, STUFF, bodies, type Baked } from './bodies.ts';
+import { faceOf, skinOf } from './faces.ts';
 import { HEAD_MIDDLE, HOLE, headOutline } from './racket.ts';
 
 /** In the order of the file with the bodies. The arms are cut in four, so that they twist like real ones. */
@@ -14,20 +15,24 @@ export const B = {
   pelvis: 0, spine: 1, chest: 2, neck: 3, head: 4, racket: 5,
   clavL: 6, armAL: 7, armBL: 8, foreAL: 9, foreBL: 10, handL: 11, thighL: 12, shinL: 13, footL: 14, toeL: 15,
   clavR: 16, armAR: 17, armBR: 18, foreAR: 19, foreBR: 20, handR: 21, thighR: 22, shinR: 23, footR: 24, toeR: 25,
+  eyeL: 26, eyeR: 27, lids: 28, jaw: 29,
 } as const;
-const BONES = 26;
+const BONES = 30;
 /** From a bone on the left to the same one on the right, and back. */
-export const other = (bone: number): number => (bone < 6 ? bone : bone < 16 ? bone + 10 : bone - 10);
+export const other = (bone: number): number => (bone < 6 || bone > B.eyeR ? bone : bone > B.toeR ? 2 * B.eyeL + 1 - bone : bone < 16 ? bone + 10 : bone - 10);
 
 export type Hair = 'crop' | 'ponytail' | 'bald' | 'curls' | 'bun';
 
 export interface Look {
   name: string;
   height: number; girth: number; shoulders: number; belly: number;
-  hair: Hair; hairColor: string; skin: string;
+  /** Without a colour, hair and skin are as on the picture of the face. */
+  hair: Hair; hairColor?: string | undefined; skin?: string | undefined;
+  /** One of the faces in `bodies.ts`. Without it, or when it is taken, the rest of the look decides: see `faces.ts`. */
+  face?: string | undefined;
   /** Which of the two bodies. Without it the rest of the look decides. */
-  woman?: boolean;
-  beard?: boolean; headband?: string; cap?: string; skirt?: boolean;
+  woman?: boolean | undefined;
+  beard?: boolean; headband?: string | undefined; cap?: string | undefined; skirt?: boolean;
   shirt: string; trim: string; shorts: string; socks: string; shoes: string; collar?: string;
   /** What is on the shirt. The name on it is `wearer`, or nothing. */
   print?: Print; wearer?: string;
@@ -37,7 +42,10 @@ export interface Look {
 }
 
 /** What of it says how somebody's body is made. */
-export type Build = Pick<Look, 'height' | 'girth' | 'shoulders' | 'belly' | 'hair' | 'hairColor' | 'skin' | 'woman' | 'beard' | 'skirt' | 'stance'>;
+export type Build = Pick<Look, 'height' | 'girth' | 'shoulders' | 'belly' | 'hair' | 'hairColor' | 'skin' | 'face' | 'woman' | 'beard' | 'skirt' | 'stance'>;
+
+/** A number that goes with somebody's build, for everything about them that is left to chance. */
+export const seedOf = (l: Pick<Look, 'height' | 'hairColor' | 'skin' | 'shoulders' | 'stance'>): number => hashText([l.height, l.skin, l.hairColor, l.shoulders, l.stance].join());
 
 /** Where the joints are when somebody stands with the arms a little out, in metres. Left ones end in L, right ones in R. */
 export type Joints = Record<string, THREE.Vector3>;
@@ -58,8 +66,10 @@ export interface Dims {
 
 export interface Figure {
   look: Look;
+  /** Which face, by name. */
+  face: string;
   dims: Dims;
-  /** Everything but the hair in the first group, and the hair in the second. */
+  /** Everything but the head in the first group, and the head with its hair in the second. */
   geometry: THREE.BufferGeometry;
   /** The same body with few triangles, for mirrors and shadows. */
   few: THREE.BufferGeometry;
@@ -71,6 +81,8 @@ export const isWoman = (l: Pick<Look, 'woman' | 'beard' | 'skirt' | 'hair' | 'sh
   l.woman ?? (!l.beard && (l.skirt === true || l.hair === 'ponytail' || l.hair === 'bun' || (l.hair === 'curls' && l.shoulders < 0.95)));
 
 const clamp = THREE.MathUtils.clamp;
+const smooth = (q: number): number => { const x = clamp(q, 0, 1); return x * x * (3 - 2 * x); };
+const V = (x = 0, y = 0, z = 0): THREE.Vector3 => new THREE.Vector3(x, y, z);
 
 /** Colours that were picked for a cartoon, as a camera would see them. */
 export const real = (hex: string, less: number): THREE.Color => {
@@ -79,29 +91,62 @@ export const real = (hex: string, less: number): THREE.Color => {
   return c.lerp(new THREE.Color(l * 1.06, l * 0.98, l * 0.86), less);
 };
 
-/** How much of every shape goes into somebody. Their face comes from the rest of their look, so it is always the same. */
-function mixOf(l: Build, grip: 'gripL' | 'gripR' | null): Record<string, number> {
-  const { h, s } = new THREE.Color(l.hairColor).getHSL({ h: 0, s: 0, l: 0 }, THREE.SRGBColorSpace);
-  const grey = s < 0.06 || (h === 0 && s === 0);
-  const tone = new THREE.Color(l.skin).getHSL({ h: 0, s: 0, l: 0 }, THREE.SRGBColorSpace).l;
-  const seed = hashText([l.height, l.skin, l.hairColor, l.shoulders, l.stance].join());
-  const chance = (k: number): number => (((seed >>> (k * 7)) & 127) / 127);
-  const dark = clamp((0.52 - tone) / 0.14, 0, 1);
-  const woman = isWoman(l);
-  return {
-    light: clamp((0.98 - l.girth) / 0.18, 0, 1) * 0.6,
-    heavy: clamp((l.girth - 1) / 0.32, 0, 1) * 0.6,
-    strong: clamp((l.girth - 1) / 0.16, 0, 1) * (1 - l.belly) * (woman ? 0.4 : 0.9),
-    belly: l.belly * 0.85,
-    old: grey ? 0.75 : 0,
-    african: dark * 0.8,
-    asian: dark > 0 ? 0 : chance(0) * 0.35,
-    wide: clamp((l.shoulders - 1) / 0.18, -0.7, 1.2),
-    jaw: woman ? -0.35 * chance(1) : chance(1) * 1.2 - 0.5,
-    long: chance(2) * 1.3 - 0.5,
-    nose: woman ? chance(3) * 0.6 - 0.4 : chance(3) * 1.2 - 0.4,
-    soft: woman ? 0.3 + 0.5 * chance(2) : chance(1) < 0.4 ? chance(2) * 0.9 : -0.2,
-    ...(grip && { [grip]: 1 }),
+/** Moves a point of the body as it was made (in decimetres) to where it is on somebody of another build. `share` says how much of it goes with a bone. */
+type Shaper = (p: THREE.Vector3, share: (bone: number) => number) => void;
+
+/** Broad shoulders, a belly, strong arms: what makes one body different from another. The head changes a little too, so nobody is the twin of who has the same face. */
+function shaper(l: Build, from: Baked): Shaper {
+  const j = (name: string): THREE.Vector3 => new THREE.Vector3(...from.joints[name]!);
+  const more = clamp((l.girth - 1) / 0.32, -0.7, 1.2);
+  const wide = clamp(l.shoulders - 1, -0.18, 0.22);
+  const belly = clamp(l.belly, 0, 1);
+  // Whoever is broad but not round is strong.
+  const strong = clamp((l.girth - 1) / 0.16, 0, 1) * (1 - belly) + 2 * Math.max(0, wide);
+  const seed = seedOf(l);
+  const chance = (k: number): number => (((seed >>> (k * 7)) & 127) / 127) * 2 - 1;
+  const [hipY, chestY, neckY, headAt, eyeY] = [j('hipL').y, j('chest').y, j('neck').y, j('head'), j('eyeL').y];
+  const reach = j('shoulderL').x;
+  /** From one joint to the next, and how much thicker it is between them. */
+  const limbs = (['L', 'R'] as const).flatMap((s) => {
+    const o = s === 'L' ? 0 : 10;
+    return ([
+      ['shoulder', 'elbow', [B.armAL, B.armBL], 0.13 * more + 0.09 * strong], ['elbow', 'wrist', [B.foreAL, B.foreBL], 0.07 * more + 0.05 * strong],
+      ['hip', 'knee', [B.thighL], 0.13 * more + 0.03 * strong], ['knee', 'ankle', [B.shinL], 0.07 * more + 0.02 * strong],
+    ] as const).map(([a, b, bones, much]) => ({ at: j(a + s), way: j(b + s).sub(j(a + s)).normalize(), bones: bones.map((b) => b + o), much }));
+  });
+  const d = V();
+  return (p, share) => {
+    const sum = (...bones: readonly number[]): number => bones.reduce((n, b) => n + share(b), 0);
+    const { x, y, z } = p;
+    const trunk = sum(B.pelvis, B.spine, B.chest) + 0.6 * sum(B.thighL, B.thighR) * smooth((y - hipY + 1.6) / 1.4);
+    const clav = sum(B.clavL, B.clavR);
+    const arms = sum(B.armAL, B.armBL, B.foreAL, B.foreBL, B.handL, B.armAR, B.armBR, B.foreAR, B.foreBR, B.handR);
+    for (const { at, way, bones, much } of limbs) {
+      const w = sum(...bones);
+      if (!w) continue;
+      d.set(x, y, z).sub(at);
+      d.addScaledVector(way, -d.dot(way));
+      // Between the legs there is no room, so nothing goes over to the other side.
+      if (bones[0] === B.thighL || bones[0] === B.thighR) d.x *= smooth(Math.abs(x) / 0.8);
+      p.addScaledVector(d, w * much);
+    }
+    // Most around the waist, and less up to the shoulders.
+    const low = 1 - 0.75 * smooth((y - chestY) / (neckY - 0.6 - chestY));
+    p.x += x * (0.13 * more * low + 0.05 * belly * low) * trunk;
+    p.z += z * (0.2 * more * low + 0.05 * belly * low) * trunk;
+    const middle = (y - (hipY + 1.7)) / 1.9;
+    p.z += belly * 0.95 * Math.exp(-middle * middle) * smooth((z + 0.4) / 1.4) * trunk * (1 - 0.5 * smooth((Math.abs(x) - 0.6) / 1.2));
+    // The shoulders go outwards, and the ribs with them.
+    p.x += Math.sign(x) * reach * wide * (arms + clav * smooth(Math.abs(x) / reach) + sum(B.chest, B.spine) * smooth(Math.abs(x) / reach) * smooth((y - chestY + 1) / 3));
+    const neck = share(B.neck);
+    p.x += x * (0.09 * more + 0.07 * strong) * neck;
+    p.z += (z - headAt.z) * (0.07 * more + 0.05 * strong) * neck;
+    const head = 1 - trunk - clav - arms - neck;
+    if (y > headAt.y - 0.6 && head > 0.3) {
+      const jaw = smooth((eyeY + 0.2 - y) / 0.9) * smooth((z - headAt.z + 0.2) / 0.8);
+      p.x += x * (0.025 * chance(0) + (0.07 * more + 0.03 * chance(1)) * jaw);
+      p.y += (y - eyeY) * 0.03 * chance(2) * (y < eyeY ? 1 : 0.4);
+    }
   };
 }
 
@@ -109,7 +154,7 @@ function mixOf(l: Build, grip: 'gripL' | 'gripR' | null): Record<string, number>
 class Builder {
   pos: number[] = [];
   col: number[] = [];
-  /** How much light gets there, how rough it is, how far the hem is, and how much lighter than its picture. */
+  /** How much light gets there, how rough it is, what it is on a head (see `fade` in bodies.ts), and if it is skin. */
   stuff: number[] = [];
   si: number[] = [];
   sw: number[] = [];
@@ -120,7 +165,7 @@ class Builder {
   vert(x: number, y: number, z: number, c: THREE.Color, bone: number, rough: number): number {
     this.pos.push(x, y, z);
     this.col.push(c.r, c.g, c.b);
-    this.stuff.push(1, rough, 0.5, 0.25);
+    this.stuff.push(1, rough, BARE / 255, 0);
     this.si.push(bone, 0, 0, 0);
     this.sw.push(1, 0, 0, 0);
     return this.pos.length / 3 - 1;
@@ -196,7 +241,7 @@ class Head {
   private readonly out: { x: number; y: number; z: number; long: number }[];
   constructor(points: THREE.Vector3[], eyeY: number, crownY: number) {
     // Without the ears and the nose.
-    const skull = points.filter((p) => p.y > eyeY - 0.03 && (p.y > eyeY + 0.055 || ((p.y > eyeY + 0.02 || Math.abs(p.x) < 0.07) && p.z < (p.y > eyeY + 0.03 ? 9 : 0.07))));
+    const skull = points.filter((p) => p.y > eyeY + 0.055 || (p.y > eyeY + 0.02 && Math.abs(p.x) < 0.074));
     this.middle = new THREE.Vector3(0, (eyeY + crownY) / 2, 0);
     let [front, back] = [-9, 9];
     for (const p of skull) {
@@ -229,7 +274,6 @@ class Head {
   }
 }
 
-const V = (x = 0, y = 0, z = 0): THREE.Vector3 => new THREE.Vector3(x, y, z);
 
 /** The plane of a headband or the edge of a cap: higher in front than at the back. */
 const TILT = 0.13;
@@ -299,17 +343,11 @@ function headwear(b: Builder, head: Head, color: string, cap: boolean, eyeY: num
   };
 }
 
-/** Which parts somebody has on, from the skin outwards. */
-function wears(l: Look): string[] {
-  // Two ways to have it short.
-  const hair = l.hair === 'bald' ? [] : [`hair-${l.hair === 'crop' && hashText(`${l.skin}${l.height}`) % 5 < 2 ? 'short' : l.hair}`];
-  return ['head', 'arms', 'legs', 'eyes', 'shirt', ...(l.skirt ? ['under', 'skirt'] : ['shorts']), 'shoes', 'socks', ...hair];
-}
+/** Which parts somebody has on, from the skin outwards. The head is the last. */
+const wears = (l: Look, face: string): string[] =>
+  [...(isWoman(l) ? ['bust'] : []), 'arms', 'legs', 'shirt', ...(l.skirt ? ['under', 'skirt'] : ['shorts']), 'shoes', 'socks', `head-${face}`];
 
-const ROUGH: Record<number, number> = { [STUFF.skin]: 0.56, [STUFF.sock]: 0.95, [STUFF.shirt]: 0.86, [STUFF.shorts]: 0.8, [STUFF.shoe]: 0.6, [STUFF.eye]: 0.16, [STUFF.hair]: 0.78 };
-/** The pictures of skin and hair are darker than what they show: see SKIN_IS and HAIR_IS in tools/bodies/pictures.py. */
-export const SKIN = 0.5;
-const GAIN: Record<number, number> = { [STUFF.skin]: 1 / SKIN, [STUFF.hair]: 0.85 / 0.3 };
+const ROUGH: Record<number, number> = { [STUFF.skin]: 0.55, [STUFF.sock]: 0.95, [STUFF.shirt]: 0.84, [STUFF.shorts]: 0.78, [STUFF.shoe]: 0.55, [STUFF.head]: 0.52 };
 
 /** Metres on the shirt from the middle to the edge of what is printed on it. */
 const PRINT = 0.19;
@@ -317,51 +355,75 @@ const PRINT = 0.19;
 /** Somebody's body in the build that they have, before it is bent. */
 export interface Grown {
   from: Baked;
+  /** Which face, by name. */
+  face: string;
   rest: Joints;
   /** Where these corners of the body are, three numbers each. */
   corners(src: ArrayLike<number>): Float32Array;
+  /** The head without hair. */
+  skull(): THREE.Vector3[];
 }
 
 /** `grip` is the hand that is closed around a racket. */
-export function grow(look: Build, grip: 'gripL' | 'gripR' | null = null): Grown {
+export function grow(look: Build, grip: 'L' | 'R' | null = null): Grown {
   const all = bodies();
-  const from: Baked = isWoman(look) ? all.woman : all.man;
-  const mix = mixOf(look, grip);
-  const joint = (name: string): THREE.Vector3 => {
-    const v = from.joints[name]!;
-    const p = V(...v[0]!);
-    from.shapes.forEach((s, i) => { const w = mix[s.name]; if (w) p.addScaledVector(V(...v[i + 1]!), w); });
-    return p;
-  };
-  /** From decimetres to metres, and to the length they have. The people of this game are measured a little too tall. */
-  const k = (look.height * 0.955) / joint('crown').y;
+  const woman = isWoman(look);
+  const from: Baked = woman ? all.woman : all.man;
+  const shape = shaper(look, from);
+  // From decimetres to metres, and to the length they have. The people of this game are measured a little too tall.
+  const k = (look.height * 0.955) / from.joints.crown![1];
   const rest: Joints = {};
-  for (const name of Object.keys(from.joints)) rest[name] = joint(name).multiplyScalar(k);
+  for (const [name, at] of Object.entries(from.joints)) {
+    const p = V(...at);
+    const bone = BONE_AT[name] ?? BONE_AT[name.slice(0, -1)]! + (name.endsWith('R') ? 10 : 0);
+    if (name !== 'crown') shape(p, (b) => (b === bone ? 1 : 0));
+    rest[name] = p.multiplyScalar(k);
+  }
+  const p = V();
   return {
-    from, rest,
+    from, face: faceOf(look, woman), rest,
     corners(src) {
       const p3 = new Float32Array(3 * src.length);
-      for (let i = 0; i < src.length; i++) for (let c = 0; c < 3; c++) p3[3 * i + c] = (from.pos[3 * src[i]! + c]! * from.size * k) / 32767;
-      for (const s of from.shapes) {
-        const w = mix[s.name];
-        if (!w) continue;
-        const m = (w * s.size * k) / 127;
-        for (let i = 0; i < src.length; i++) {
-          const j = src[i]! - s.from;
-          if (j < 0 || j >= s.n) continue;
-          for (let c = 0; c < 3; c++) p3[3 * i + c] = p3[3 * i + c]! + s.at[3 * j + c]! * m;
-        }
+      const hand = grip && from.grips[grip];
+      let at = 0;
+      const share = (bone: number): number => {
+        let n = 0;
+        for (let q = 4 * at; q < 4 * at + 4; q++) if (from.bone[q] === bone) n += from.weight[q]!;
+        return n / 255;
+      };
+      for (let i = 0; i < src.length; i++) {
+        at = src[i]!;
+        p.set(from.pos[3 * at]!, from.pos[3 * at + 1]!, from.pos[3 * at + 2]!).multiplyScalar(from.size / 32767);
+        const g = hand ? at - hand.from : -1;
+        const closed = hand && g >= 0 && g < hand.n ? hand : null;
+        shape(p, share);
+        if (closed) for (let c = 0; c < 3; c++) p.setComponent(c, p.getComponent(c) + (closed.at[3 * g + c]! * closed.size) / 127);
+        p.multiplyScalar(k).toArray(p3, 3 * i);
       }
       return p3;
     },
+    skull() {
+      const out: THREE.Vector3[] = [];
+      for (let i = 0; i < from.skull.length; i += 3) {
+        const p = V(from.skull[i], from.skull[i + 1], from.skull[i + 2]);
+        shape(p, (b) => (b === B.head ? 1 : 0));
+        out.push(p.multiplyScalar(k));
+      }
+      return out;
+    },
   };
 }
+/** The bone that a joint goes along with when somebody gets broader. */
+const BONE_AT: Record<string, number> = {
+  pelvis: B.pelvis, spine: B.spine, chest: B.chest, neck: B.neck, head: B.head, crown: B.head, eyeL: B.eyeL, eyeR: B.eyeR, jaw: B.jaw,
+  clav: B.clavL, shoulder: B.armAL, elbow: B.foreAL, wrist: B.handL, index: B.handL, middle: B.handL, pinky: B.handL, hip: B.pelvis, knee: B.shinL, ankle: B.footL, ball: B.toeL,
+};
 
 export function buildFigure(look: Look, left = false): Figure {
-  const { from, rest, corners } = grow(look, left ? 'gripL' : 'gripR');
+  const { from, face, rest, corners, skull } = grow(look, left ? 'L' : 'R');
 
   // The corners of what they wear, one part after the other.
-  const names = wears(look);
+  const names = wears(look, face);
   const total = names.reduce((n, p) => n + from.parts[p]!.n, 0);
   const at = new Map<string, number>();
   const src = new Uint32Array(total);
@@ -375,20 +437,18 @@ export function buildFigure(look: Look, left = false): Figure {
   const range = (name: string): [number, number] => [at.get(name)!, at.get(name)! + from.parts[name]!.n];
   const points = (name: string): THREE.Vector3[] => { const [a, b] = range(name); return Array.from({ length: b - a }, (_, i) => V(p3[3 * (a + i)], p3[3 * (a + i) + 1], p3[3 * (a + i) + 2])); };
 
-  const eyes = points('eyes');
-  const eyeY = eyes.reduce((y, p) => y + p.y, 0) / eyes.length;
+  const eyeY = rest.eyeL!.y;
   const extra = new Builder();
   extra.racket(RACKET, look.racket, look.racketFace, look.shape ?? 'allround');
-  const hair = names.find((x) => x.startsWith('hair'));
+  const head = names.at(-1)!;
   if (look.cap || look.headband) {
-    const press = headwear(extra, new Head(points('head'), eyeY, rest.crown!.y), (look.cap ?? look.headband)!, look.cap !== undefined, eyeY);
-    if (hair) {
-      const [a, b] = range(hair);
-      for (let i = a; i < b; i++) {
-        const p = V(p3[3 * i], p3[3 * i + 1], p3[3 * i + 2]);
-        press(p);
-        p.toArray(p3, 3 * i);
-      }
+    const press = headwear(extra, new Head(skull(), eyeY, rest.crown!.y), (look.cap ?? look.headband)!, look.cap !== undefined, eyeY);
+    const [a, b] = range(head);
+    for (let i = a; i < b; i++) {
+      if (from.fade[src[i]!] === EYE) continue;
+      const p = V(p3[3 * i], p3[3 * i + 1], p3[3 * i + 2]);
+      press(p);
+      p.toArray(p3, 3 * i);
     }
   }
   // A wristband on the arm with the racket.
@@ -398,9 +458,9 @@ export function buildFigure(look: Look, left = false): Figure {
     const along = elbow.clone().sub(wrist).normalize();
     const x = V(0, 0, 1).cross(along).normalize();
     const z = x.clone().cross(along);
-    const arm = points('arms').map((p) => p.sub(wrist)).filter((p) => Math.abs(p.dot(along) - 0.05) < 0.06);
+    const arm = points('arms').map((p) => p.sub(wrist)).filter((p) => Math.abs(p.dot(along) - 0.05) < 0.06 && p.length() < 0.2);
     const c = new THREE.Color(look.trim);
-    extra.skin([[0.022, 0.002], [0.024, 0.007], [0.045, 0.0085], [0.066, 0.007], [0.068, 0.002]].map(([up, more]) => Array.from({ length: 14 }, (_, i) => {
+    extra.skin([[0.022, 0.002], [0.024, 0.006], [0.045, 0.0072], [0.066, 0.006], [0.068, 0.002]].map(([up, more]) => Array.from({ length: 14 }, (_, i) => {
       const a = (i / 14) * Math.PI * 2;
       const d = x.clone().multiplyScalar(Math.cos(a)).addScaledVector(z, Math.sin(a));
       const near = arm.filter((p) => Math.abs(p.dot(along) - up!) < 0.03);
@@ -410,24 +470,23 @@ export function buildFigure(look: Look, left = false): Figure {
     })));
   }
 
-  // Everything together, with the hair last.
+  // Everything together, with the head last.
   const more = extra.pos.length / 3;
   const count = total + more;
   const pos = new Float32Array(3 * count);
   pos.set(p3);
   pos.set(extra.pos, 3 * total);
   const uv = new Float32Array(2 * count);
-  const bump = new Float32Array(2 * count);
   const col = new Float32Array(3 * count);
   const stuff = new Uint8Array(4 * count);
   const print = new Float32Array(2 * count).fill(-1);
   const si = new Uint8Array(4 * count);
   const sw = new Uint8Array(4 * count);
+  const skin = skinOf(bodies().faces[face]!, look.skin);
   const colors: Record<number, THREE.Color> = {
-    [STUFF.skin]: real(look.skin, 0.12).multiplyScalar(0.93), [STUFF.sock]: new THREE.Color(look.socks), [STUFF.shirt]: new THREE.Color(look.shirt), [STUFF.shorts]: new THREE.Color(look.shorts),
-    [STUFF.shoe]: new THREE.Color(look.shoes), [STUFF.eye]: new THREE.Color('#ffffff'), [STUFF.hair]: real(look.hairColor, 0.42),
+    [STUFF.skin]: skin, [STUFF.head]: skin, [STUFF.sock]: new THREE.Color(look.socks), [STUFF.shirt]: new THREE.Color(look.shirt), [STUFF.shorts]: new THREE.Color(look.shorts), [STUFF.shoe]: new THREE.Color(look.shoes),
   };
-  const collarY = rest.neck!.y - 0.055 * look.height / 1.8;
+  const collarY = rest.neck!.y - 0.035 * look.height / 1.8;
   const half = PRINT * (look.height / 1.8);
   for (const name of names) {
     const part = from.parts[name]!;
@@ -435,30 +494,22 @@ export function buildFigure(look: Look, left = false): Figure {
     const [a, b] = range(name);
     for (let i = a; i < b; i++) {
       const j = src[i]!;
-      for (let q = 0; q < 2; q++) {
-        uv[2 * i + q] = from.uv[2 * j + q]! / 65535;
-        bump[2 * i + q] = from.bump[2 * j + q]! / 65535;
-      }
+      for (let q = 0; q < 2; q++) uv[2 * i + q] = from.uv[2 * j + q]! / 65535;
       c.toArray(col, 3 * i);
+      const fade = from.fade[j]!;
       stuff[4 * i] = from.light[j]!;
-      stuff[4 * i + 1] = Math.round(255 * ROUGH[part.stuff]!);
-      stuff[4 * i + 2] = from.band[j]!;
-      stuff[4 * i + 3] = Math.round((255 * (GAIN[part.stuff] ?? 1)) / 4);
+      stuff[4 * i + 1] = Math.round(255 * (fade === LOOSE ? 0.7 : fade === EYE ? 0.1 : ROUGH[part.stuff]!));
+      stuff[4 * i + 2] = part.stuff === STUFF.head ? fade : BARE;
+      stuff[4 * i + 3] = part.stuff === STUFF.skin || part.stuff === STUFF.head ? 255 : 0;
       for (let q = 0; q < 4; q++) {
         si[4 * i + q] = from.bone[4 * j + q]!;
         sw[4 * i + q] = from.weight[4 * j + q]!;
       }
-      // The front, the back and the sleeves of the shirt are three pieces next to each other on the picture of its folds.
-      const face = part.stuff !== STUFF.shirt || bump[2 * i]! > 0.69 ? 0 : bump[2 * i]! < 0.365 ? 1 : -1;
-      if (!face) continue;
-      print[2 * i] = (face > 0 ? 0 : 1) + 0.5 + (face * p3[3 * i]!) / (2 * half);
-      print[2 * i + 1] = (collarY - p3[3 * i + 1]!) / (2 * half);
     }
   }
   for (let i = 0; i < more; i++) {
     const o = total + i;
-    uv.set(WHITE, 2 * o);
-    bump.set(PLAIN, 2 * o);
+    uv.set(PLAIN, 2 * o);
     col.set(extra.col.slice(3 * i, 3 * i + 3), 3 * o);
     for (let q = 0; q < 4; q++) {
       stuff[4 * o + q] = Math.round(255 * extra.stuff[4 * i + q]!);
@@ -475,23 +526,43 @@ export function buildFigure(look: Look, left = false): Figure {
     for (let i = 0; i < part.tri[1]; i++) index.push(from.tri[part.tri[0] + i]! + shift);
     for (let i = 0; i < part.few[1]; i++) small.push(from.few[part.few[0] + i]! + shift);
   };
-  for (const name of names) if (name !== hair) take(name);
+  for (const name of names) if (name !== head) take(name);
   for (const i of extra.idx) index.push(total + i);
   for (const i of extra.few) small.push(total + i);
   const solid = index.length;
-  if (hair) take(hair);
+  take(head);
 
   // Every corner looks away from the triangles around it, also over the seams of the pictures.
   const welds = new Uint32Array(count);
   for (let i = 0; i < total; i++) welds[i] = from.weld[src[i]!]!;
   for (let i = 0; i < more; i++) welds[total + i] = 65536 + i;
   const nor = normals(pos, index, welds);
+  {
+    // Loose hair looks away from the middle of the head, like the rest of the hair, and never down: long hair hangs.
+    const [a, b] = range(head);
+    const middle = V(0, (rest.head!.y + rest.crown!.y) / 2, rest.head!.z);
+    const p = V();
+    for (let i = a; i < b; i++) if (from.fade[src[i]!] === LOOSE) p.fromArray(pos, 3 * i).sub(middle).setY(Math.max(0, pos[3 * i + 1]! - middle.y)).normalize().toArray(nor, 3 * i);
+  }
+  {
+    // The print lies flat on the front and on the back, and stops where the shirt turns to the side.
+    const [a, b] = range('shirt');
+    const sleeve = rest.shoulderL!.x * 1.04;
+    for (let i = a; i < b; i++) {
+      const [x, y] = [pos[3 * i]!, pos[3 * i + 1]!];
+      if (Math.abs(x) > sleeve) continue;
+      const side = nor[3 * i + 2]! > 0 ? 1 : -1;
+      // The inside of the collar looks the other way.
+      if (Math.abs(x) < half / 2 && side * (pos[3 * i + 2]! - rest.shoulderL!.z) < 0) continue;
+      print[2 * i] = (side > 0 ? 0 : 1) + 0.5 + (side * x) / (2 * half);
+      print[2 * i + 1] = (collarY - y) / (2 * half);
+    }
+  }
 
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
   g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-  g.setAttribute('uv1', new THREE.BufferAttribute(bump, 2));
   g.setAttribute('color', new THREE.BufferAttribute(col, 3));
   g.setAttribute('stuff', new THREE.BufferAttribute(stuff, 4, true));
   g.setAttribute('print', new THREE.BufferAttribute(print, 2));
@@ -521,14 +592,13 @@ export function buildFigure(look: Look, left = false): Figure {
     return bone;
   });
   const skeleton = new THREE.Skeleton(bones, restFrames(rest, left).map((m) => m.invert()));
-  return { look, dims, geometry: g, few, skeleton, bones };
+  return { look, face, dims, geometry: g, few, skeleton, bones };
 }
 
 /** How much larger than a real one the racket is, so that it shows from the other side of the court. */
 const RACKET = 1.1;
-/** A white spot on the picture with the skin, and one without folds on the picture with the folds: see tools/bodies/pictures.py. */
-export const WHITE = [1698 / 2048, 1470 / 1536];
-const PLAIN = [0.47, 0.985];
+/** A place on the picture of the bodies without anything on it: see tools/bodies/pictures.py. */
+const PLAIN = [1900 / 2048, 780 / 1024];
 
 export function normals(pos: Float32Array, index: readonly number[], weld: Uint32Array): Float32Array {
   const sum = new Map<number, THREE.Vector3>();
@@ -586,6 +656,10 @@ export function restFrames(r: Joints, left: boolean): THREE.Matrix4[] {
   m[B.chest]!.setPosition(r.chest!);
   m[B.neck]!.setPosition(r.neck!);
   m[B.head]!.setPosition(r.head!);
+  m[B.eyeL]!.setPosition(r.eyeL!);
+  m[B.eyeR]!.setPosition(r.eyeR!);
+  m[B.lids]!.setPosition(r.eyeL!);
+  m[B.jaw]!.setPosition(r.jaw!);
   const [up, front] = [V(), V()];
   for (const [side, o] of [['L', 0], ['R', 10]] as const) {
     const j = (name: string): THREE.Vector3 => r[name + side]!;

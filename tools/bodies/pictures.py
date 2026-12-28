@@ -1,254 +1,221 @@
-"""The pictures that lie on the players: skin, eyes and shoes on one, folds of cloth on another, and all hair on a third."""
+"""The pictures on the players: what is on their bodies and clothes, a face for everybody, and all faces small for whoever watches."""
 import numpy as np
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageDraw
+from scipy import ndimage
 
-SIZE = (2048, 1536)
-"""Pieces of the first picture: from where in the MakeHuman picture (0 to 1, from the top left), and to where, in pixels."""
-MAN = ((0.630, 0.150, 1.0, 0.860), (0, 0, 756, 1454))
-WOMAN = ((0.630, 0.150, 1.0, 0.860), (758, 0, 756, 1454))
-BODY = ((0.0, 0.0, 0.763, 0.880), (1518, 0, 530, 611))
-HANDS = ((0.35, 0.80, 0.77, 1.0), (1518, 614, 530, 252))
-SHOES = ((0.0, 0.0, 1.0, 1.0), (1518, 870, 530, 530))
-EYES = ((0.0, 0.0, 1.0, 1.0), (1518, 1404, 128, 128))
-WHITE = ((1518 + 180) / SIZE[0], 1470 / SIZE[1])
-"""A place without folds on the picture with folds."""
-PLAIN = (0.47, 0.985)
+from people import FACES, HAIRLINE, picture
 
-HAIR_SIZE = (1024, 1536)
-HAIR = {'crop': 'hair_culturalibre_hair_02', 'short': 'hair_short01', 'ponytail': 'hair_ponytail01', 'bun': 'hair_rehmanpolanski_hair_bun_brown', 'curls': 'hair_afro01'}
-HAIR_AT = {'crop': (0, 0, 512, 512), 'short': (512, 0, 512, 512), 'ponytail': (0, 512, 512, 512), 'bun': (512, 512, 512, 512), 'curls': (0, 1024, 512, 512)}
+"""
+The picture of the bodies: from which part of whose picture, and to where. Left and right arms and legs share a place.
+Skin and cloth have no colour of their own: twice the picture times their colour is what shows.
+"""
+SIZE = (2048, 1024)
+AREAS = {
+    # whose, from u, v to u, v, both sides, to x, y, wide, high, what
+    'm-shirt': ('Male_Adult_16', (0.352, 0.135, 0.648, 0.940), False, (0, 0, 356, 976), 'shirt'),
+    'm-sleeve': ('Male_Adult_16', (0.004, 0.432, 0.280, 0.562), True, (1620, 566, 336, 156), 'shirt'),
+    'm-arm': ('Male_Adult_16', (0.004, 0.004, 0.274, 0.422), True, (904, 0, 344, 534), 'skin'),
+    'shorts': ('Sports_Male_04', (0.002, 0.808, 0.276, 0.980), True, (1252, 786, 336, 214), 'shorts'),
+    'm-leg': ('Sports_Male_04', (0.004, 0.567, 0.276, 0.814), True, (904, 538, 344, 330), 'skin'),
+    'sock': ('Sports_Male_04', (0.004, 0.532, 0.276, 0.565), True, (904, 872, 344, 40), 'sock'),
+    'shoe': ('Sports_Male_04', (0.209, 0.007, 0.391, 0.141), True, (1620, 302, 364, 260), 'shoe'),
+    'sole': ('Sports_Male_04', (0.245, 0.143, 0.299, 0.271), True, (1840, 0, 100, 248), 'shoe'),
+    'w-back': ('Female_Adult_17', (0.275, 0.490, 0.725, 0.965), False, (360, 0, 540, 574), 'shirt'),
+    'w-front': ('Female_Adult_17', (0.365, 0.192, 0.635, 0.526), False, (360, 578, 324, 404), 'shirt'),
+    'w-chest': ('Female_Adult_17', (0.435, 0.465, 0.565, 0.544), False, (1620, 726, 164, 100), 'skin'),
+    'w-arm': ('Female_Adult_17', (0.025, 0.522, 0.279, 0.692), True, (1252, 568, 328, 214), 'skin'),
+    'w-hand': ('Female_Adult_17', (0.005, 0.761, 0.175, 0.996), True, (1620, 0, 216, 298), 'skin'),
+    'w-leg': ('Sports_Female_01', (0.013, 0.014, 0.299, 0.452), True, (1252, 0, 364, 564), 'skin'),
+    # Only the shape: it is not on the picture.
+    'm-bare': ('Sports_Male_01', (0.004, 0.565, 0.276, 0.982), True, (0, 0, 1, 1), None),
+}
+"""Our own: pleats, and cloth or paint without anything on it."""
+SKIRT = (688, 578, 212, 120)
+PLAIN = (1800, 740, 200, 80)
 
-"""The skin on the picture is this light on average, in linear light. The game divides the colour somebody has by it."""
-SKIN_IS = 0.5
-HAIR_IS = 0.3
-
-
-def move(uv, piece, size=SIZE):
-    (x0, y0, x1, y1), (px, py, w, h) = piece
-    x = (uv[:, 0] - x0) / (x1 - x0)
-    y = (1 - uv[:, 1] - y0) / (y1 - y0)
-    return np.stack([(px + np.clip(x, 0.002, 0.998) * w) / size[0], (py + np.clip(y, 0.002, 0.998) * h) / size[1]], 1)
-
-
-def skin(uv, sex, part):
-    head = MAN if sex == 'male' else WOMAN
-    body = move(uv, BODY)
-    if part == 'head':
-        return np.where((uv[:, 0] > 0.63)[:, None], move(uv, head), body)
-    if part == 'arms':
-        return np.where((uv[:, 1] < 0.5)[:, None], move(uv, HANDS), body)
-    return body
+"""A face is a picture with the head on the left and loose hair on the right, and the same as folds in half that size."""
+HEAD = 1024
+LOOSE = 512
 
 
-def eyes(uv):
-    return move(uv, EYES)
-
-
-def shoes(uv):
-    return move(uv, SHOES)
-
-
-def cloth(uv):
-    return np.stack([uv[:, 0], 1 - uv[:, 1]], 1)
-
-
-def hair(uv, name):
-    return move(uv, ((0, 0, 1, 1), HAIR_AT[name]), HAIR_SIZE)
-
-
-def lin(a):
-    a = np.asarray(a, float) / 255
+def linear(a):
+    a = np.asarray(a, np.float32) / 255
     return np.where(a <= 0.04045, a / 12.92, ((a + 0.055) / 1.055) ** 2.4)
 
 
-def srgb(a):
+def screen(a):
     a = np.clip(a, 0, 1)
-    return np.round(255 * np.where(a <= 0.0031308, a * 12.92, 1.055 * a ** (1 / 2.4) - 0.055)).astype(np.uint8)
+    return np.where(a <= 0.0031308, a * 12.92, 1.055 * a ** (1 / 2.4) - 0.055) * 255
 
 
-def paint(uv, tri, values, size):
-    """Draws triangles with a value at each corner: a list of pictures, and where something was drawn."""
-    w, h = size
-    out = np.zeros((h, w, values.shape[1]))
-    hit = np.zeros((h, w), bool)
-    p = uv * [w, h]
-    for t in tri:
-        a, b, c = p[t]
-        lo = np.maximum(0, np.floor(np.minimum(np.minimum(a, b), c)).astype(int) - 1)
-        hi = np.minimum([w - 1, h - 1], np.ceil(np.maximum(np.maximum(a, b), c)).astype(int) + 1)
-        if (hi < lo).any():
+GREY = np.array([0.2126, 0.7152, 0.0722], np.float32)
+
+
+def inside(name):
+    """From places on the picture somebody comes with to places on ours, both from 0 to 1. Ours counts from the top."""
+    _, (u0, v0, u1, v1), both, (x, y, w, h), _ = AREAS[name]
+
+    def go(uv):
+        u = np.where(uv[:, 0] > 0.5, 1 - uv[:, 0], uv[:, 0]) if both else uv[:, 0]
+        return np.stack([(x + (u - u0) / (u1 - u0) * w) / SIZE[0], (y + (v1 - uv[:, 1]) / (v1 - v0) * h) / SIZE[1]], 1)
+    return go
+
+
+def around(a, sigma, mask=None):
+    """Blurred, only with what `mask` allows."""
+    if mask is None:
+        return ndimage.gaussian_filter(a, sigma, mode='nearest')
+    return ndimage.gaussian_filter(a * mask, sigma, mode='nearest') / np.maximum(1e-4, ndimage.gaussian_filter(mask.astype(np.float32), sigma, mode='nearest'))
+
+
+def cloth(rgb, folds, name):
+    """How light the cloth is, without what is printed on it."""
+    lum = rgb @ GREY
+    if name == 'm-shirt':
+        # The print on the chest goes: what is left of the light there comes from around it, and the folds from the relief.
+        h, w = lum.shape
+        y, x = np.mgrid[0:h, 0:w]
+        ok = ~((y > 0.545 * h) & (y < 0.845 * h) & (x > 0.24 * w) & (x < 0.76 * w)) & ~((y > 0.44 * h) & (y < 0.48 * h) & (x > 0.45 * w) & (x < 0.55 * w))
+        soft = around(lum, 0.05 * h, ok)
+        near = around(ok.astype(np.float32), 9)
+        lum = np.where(ok, lum, soft)
+        lum = lum * near + soft * (1 - near)
+    if name.startswith('w-'):
+        # The light border has the colour of the rest.
+        grey = (rgb.max(2) - rgb.min(2)) / np.maximum(1e-4, rgb.max(2)) < 0.3
+        for part in (grey, ~grey):
+            if part.sum() > 50 and np.median(lum[part]) > 0:
+                lum = np.where(part, lum / np.median(lum[part]), lum)
+    # Where the relief goes in, less light gets.
+    dx, dy = folds[..., 0] - 0.5, folds[..., 1] - 0.5
+    deep = sum(np.gradient(around(dx, s), axis=1) + np.gradient(around(dy, s), axis=0) for s in (3, 8)) * 9
+    much = np.percentile(lum, 72 if name in ('shorts', 'sock') else 50)
+    return np.clip((lum / much) ** 0.8 * (1 - np.clip(deep, -0.35, 0.18)), 0.25, 1.5)
+
+
+def relief(path, box):
+    """The folds in a part of a picture, with y down as on our pictures."""
+    a = np.asarray(Image.open(path).convert('RGB').crop(box), np.float32) / 255
+    a[..., 1] = 1 - a[..., 1]
+    return a
+
+
+def bodies(library, band, out):
+    """`band` says for every place of ours how far the edge of the clothes is, from bake.py."""
+    color = np.full((SIZE[1], SIZE[0], 3), 0.5, np.float32)
+    bump = np.full((SIZE[1], SIZE[0], 3), (0.5, 0.5, 1), np.float32)
+    tone = {}
+    for name, (who, (u0, v0, u1, v1), _, (x, y, w, h), what) in AREAS.items():
+        if not what:
             continue
-        d = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])
-        if abs(d) < 1e-9:
-            continue
-        x, y = np.meshgrid(np.arange(lo[0], hi[0] + 1) + 0.5, np.arange(lo[1], hi[1] + 1) + 0.5)
-        k1 = ((x - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (y - a[1])) / d
-        k2 = ((b[0] - a[0]) * (y - a[1]) - (x - a[0]) * (b[1] - a[1])) / d
-        k0 = 1 - k1 - k2
-        on = (k0 > -0.02) & (k1 > -0.02) & (k2 > -0.02)
-        v = k0[..., None] * values[t[0]] + k1[..., None] * values[t[1]] + k2[..., None] * values[t[2]]
-        s = (slice(lo[1], hi[1] + 1), slice(lo[0], hi[0] + 1))
-        out[s][on] = v[on]
-        hit[s] |= on
-    return out, hit
+        whole = Image.open(picture(library, who, 'body_color')).convert('RGB')
+        n = whole.size[0]
+        box = tuple(int(round(k * n)) for k in (u0, 1 - v1, u1, 1 - v0))
+        rgb = linear(whole.crop(box))
+        folds = relief(picture(library, who, 'body_normal'), box)
+        if what == 'skin':
+            # Compared with the skin of the same person.
+            lit = rgb @ GREY
+            tone.setdefault(who, np.median(rgb[lit > np.percentile(lit, 25)], 0))
+            rel = rgb / tone[who]
+        elif what == 'shoe':
+            lum = rgb @ GREY
+            rel = (0.25 * rgb + 0.75 * lum[..., None]) / 0.62
+        else:
+            rel = np.repeat(cloth(rgb, folds, name)[..., None], 3, 2)
+        small = lambda a: np.stack([np.asarray(Image.fromarray(a[..., k]).resize((w, h), Image.LANCZOS)) for k in range(3)], 2)
+        color[y:y + h, x:x + w] = small(rel.astype(np.float32)) / 2
+        bump[y:y + h, x:x + w] = small(folds)
+    x, y, w, h = SKIRT
+    a = np.arange(w) / w * 2 * np.pi * 16
+    down = np.linspace(0, 1, h)[:, None]
+    color[y:y + h, x:x + w] = (0.5 * (1 + (0.1 * np.cos(a) + 0.05 * np.cos(2 * a + 0.6)) * down))[..., None]
+    bump[y:y + h, x:x + w, 0] = 0.5 + 0.12 * np.sin(a) * down
+    alpha = np.asarray(band, np.float32) * 255
+    Image.fromarray(np.dstack([screen(color), alpha]).round().astype(np.uint8), 'RGBA').save(out / 'bodies.webp', quality=82, alpha_quality=90, method=6, exact=True)
+    Image.fromarray((np.clip(bump, 0, 1) * 255).round().astype(np.uint8)).save(out / 'folds.webp', quality=80, method=6)
 
 
-def smooth(a, b, x):
-    t = np.clip((x - a) / (b - a), 0, 1)
-    return t * t * (3 - 2 * t)
+def head(library, key, where):
+    """
+    The picture of a face, and what the game has to know about it. `where` has for every place on it where that is on the head (x, y, z in decimetres
+    from the middle between the eyes, not a number where nothing is), and what it is: 1 the head, 2 other hair, 3 an eye, 4 the mouth.
+    """
+    face = FACES[key]
+    who = face['who']
+    rgb = np.asarray(Image.open(picture(library, who, 'head_color')).convert('RGB').resize((HEAD, HEAD), Image.LANCZOS))
+    lin = linear(rgb)
+    lum = lin @ GREY
+    at, what = where
+    x, y, z = np.abs(at[..., 0]), at[..., 1], at[..., 2]
+    on = what == 1
+    cheek = on & (y < -0.15) & (y > -0.45) & (x > 0.25) & (x < 0.5) & (z > -0.4)
+    neck = on & (y < -1.35) & (y > -1.9) & (z > -0.9)
+    skin = np.median(lin[cheek], 0)
+    tone = np.median(lin[neck], 0)
+    # Hair: for sure at the back and on top, and wherever it is much darker than skin. Not the eyes, the nose or the mouth.
+    scalp = on & ((z < -1.35) & (y > -0.35) | (y > 0.85) & (z < -0.7))
+    hair = np.median(lin[scalp], 0)
+    line = np.log(np.maximum(hair, 1e-3)) - np.log(skin)
+    like = (np.log(np.maximum(lin, 1e-3)) - np.log(skin)) @ line / max(1e-3, line @ line)
+    like = np.clip((around(like.astype(np.float32), 1.2) - 0.25) / 0.45, 0, 1)
+    step = lambda a, lo, hi: np.clip((a - lo) / (hi - lo), 0, 1)
+    top = np.maximum(step(y, 0.62, 0.9) * step(-z, 0.0, 0.5), step(-z, 0.8, 1.15) * step(y, -0.75, -0.4))
+    face_ = (x < 0.62) & (z > -0.7) & (y < 0.55)
+    brow = face_ & (y > 0.1) & (y < 0.42)
+    beard = face_ & (y < -0.52) & (y > -1.4)
+    lips = (x < 0.32) & (np.abs(y + 0.72) < 0.14) & (z > 0)
+    if face['hair'] == 'bald':
+        top = top * 0
+        like = like * (0.6 if not face.get('pale') else 0)
+    if face.get('pale'):
+        grow = top + np.where(~face_, like, 0) * step(y, -0.9, -0.6) * step(-z, 0.35, 0.7)
+    else:
+        grow = np.maximum(like * np.maximum(step(y, 0.42, 0.55), step(y, -0.9, -0.6) * step(-z, 0.35, 0.7)), top * 0.7)
+    grow = np.where(brow, 0 if face.get('pale') else like * 0.5, grow)
+    if face.get('beard') and not face.get('old'):
+        grow = np.where(beard & ~lips, like, grow)
+    if key in HAIRLINE:
+        above = Image.new('L', (HEAD, HEAD))
+        ImageDraw.Draw(above).polygon([(0, 0), *[(x * HEAD / 1000, y * HEAD / 1000) for x, y in zip(HAIRLINE[key][::2], HAIRLINE[key][1::2])], (HEAD, 0)], fill=255)
+        grow = around(np.asarray(above, np.float32) / 255, 9)
+        hair = np.median(lin[on & (grow > 0.9)], 0)
+    grow = np.where(on, np.clip(grow, 0, 1), np.where(what == 2, 1, 0))
+    alpha = around(grow.astype(np.float32), 0.8)
+
+    sheet = picture(library, who, 'opacity')
+    picture_ = np.dstack([rgb, (alpha * 255).round().astype(np.uint8)])
+    bump = Image.open(picture(library, who, 'head_normal')).convert('RGB').resize((HEAD // 2, HEAD // 2), Image.LANCZOS)
+    bump = np.asarray(bump).copy()
+    bump[..., 1] = 255 - bump[..., 1]
+    if sheet:
+        loose = Image.open(sheet).convert('RGBA')
+        c, a = [np.asarray(i.resize((LOOSE, HEAD), Image.LANCZOS), np.float32) for i in (loose.convert('RGB'), loose.split()[3])]
+        # Some locks are nearly black at any colour of hair. Those get the colour of the rest.
+        lit, base = linear(c) @ GREY, float(hair @ GREY)
+        dark = np.clip(1 - lit / (0.45 * base), 0, 1)[..., None] * (base > 0.03)
+        c = c * (1 - dark) + screen(hair * 0.55) * dark
+        # Between the hairs their colour goes on, softly: it shows on their edges, and takes little room.
+        there = a > 40
+        far = np.stack([around(c[..., k], 6, there) for k in range(3)], 2)
+        c = np.where(there[..., None], c, np.where(ndimage.gaussian_filter(there.astype(np.float32), 6)[..., None] > 1e-3, far, c[there].mean(0)))
+        picture_ = np.concatenate([picture_, np.dstack([c, a]).clip(0, 255).round().astype(np.uint8)], 1)
+        flat = np.zeros((HEAD // 2, LOOSE // 2, 3), np.uint8) + np.array([128, 128, 255], np.uint8)
+        bump = np.concatenate([bump, flat], 1)
+    light = lambda v: [round(float(c), 4) for c in v]
+    return picture_, bump, dict(skin=light(skin), tone=light(tone), hair_=light(hair), wide=1.5 if sheet else 1.0)
 
 
-def face(mh, sex, tex):
-    """The picture of a head, with eyebrows and lashes on it, and in the fourth channel where hair can grow: more is hair, less is a beard."""
-    from makehuman import Proxy, quads
-    who = f'skin_young_caucasian_{sex}'
-    bare = Image.open(tex / f'{who}_bare.jpg').convert('RGB')
-    full = Image.open(tex / f'{who}.jpg').convert('RGB')
-    piece = MAN if sex == 'male' else WOMAN
-    (x0, y0, x1, y1), (_, _, w, h) = piece
-    n = bare.width
-    box = [round(v * n) for v in (x0, y0, x1, y1)]
-    b, f = (lin(i.crop(box).resize((w, h), Image.LANCZOS)) for i in (bare, full))
-    scalp = np.clip((b.mean(2) - f.mean(2)) / 0.12, 0, 1)
-    scalp = np.asarray(Image.fromarray((scalp * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(9)), float) / 255
-    scalp = smooth(0.15, 0.6, scalp)
-
-    p = mh.human(sex, 0.7, 0.5, 0.6)
-    tri, uvi = quads(mh.base)
-    uv = mh.base['uvs'].reshape(-1, 2)
-    keep = (mh.base['regions'][tri] <= 1).all(1) & (uv[uvi][:, :, 0] > 0.63).all(1) & (uv[uvi][:, :, 1] > 0.14).all(1) & (uv[uvi][:, :, 1] < 0.85).all(1)
-    at = lambda q: (np.stack([q[:, 0], 1 - q[:, 1]], 1) - [x0, y0]) / [x1 - x0, y1 - y0]
-    order = tri[keep].ravel()
-    place, on = paint(at(uv[uvi[keep].ravel()]), np.arange(len(order)).reshape(-1, 3), p[order], (w, h))
-
-    # Eyebrows and lashes hang on corners of the face, so it is known where they are on the picture.
-    where = np.zeros((len(p), 2))
-    where[tri[keep].ravel()] = at(uv[uvi[keep].ravel()])
-    known = np.zeros(len(p), bool)
-    known[tri[keep].ravel()] = True
-    dark = np.ones((h, w))
-    for file, much in (('eyebrows_eyebrow001' if sex == 'male' else 'eyebrows_eyebrow009', 0.72), ('eyelashes_eyelashes01', 0.6)):
-        q = Proxy(mh, file)
-        ok = known[q.refs].all(1)
-        flat = (where[q.refs] * q.w[..., None]).sum(1)
-        t = ok[q.tri].all(1)
-        coords, got = paint(flat, q.tri[t], np.zeros((len(flat), 1)), (w, h))
-        corners = q.tri[t].ravel()
-        pic, got = paint(flat[corners], np.arange(len(corners)).reshape(-1, 3), q.uv[q.uvi[t].ravel()], (w, h))
-        img = np.asarray(Image.open(tex / f'{file}.png').convert('RGBA'), float)[:, :, 3] / 255
-        a = img[np.clip(((1 - pic[..., 1]) * img.shape[0]).astype(int), 0, img.shape[0] - 1), np.clip((pic[..., 0] * img.shape[1]).astype(int), 0, img.shape[1] - 1)]
-        dark *= 1 - much * a * got
-    dark = np.asarray(Image.fromarray((dark * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(0.8)), float) / 255
-    b = b * dark[..., None] ** np.array([0.85, 1.0, 1.1])
-
-    return b, scalp, place, on, dark
+"""The small faces for whoever watches: so many in a row, and so large. Only what is above the shoulders."""
+ROW, CELL, SHOWN = 6, 160, 0.75
 
 
-def used(parts, size=SIZE):
-    """Where on the first picture something lies on a player, with a little around it."""
-    w, h = size
-    img = Image.new('L', size, 0)
-    d = ImageDraw.Draw(img)
-    for part in parts:
-        for t in part.uv[part.tri] * [w, h]:
-            d.polygon([tuple(p) for p in t], fill=255)
-    return np.asarray(img.filter(ImageFilter.MaxFilter(9))) > 0
-
-
-def draw(mh, out, bodies):
-    """`bodies` are the baked parts of the man and the woman."""
-    tex = mh.folder / 'textures'
-    canvas = np.full((SIZE[1], SIZE[0], 3), SKIN_IS)
-    mask = np.full((SIZE[1], SIZE[0]), 192, np.uint8)
-    body = lin(Image.open(tex / 'skin_young_caucasian_male_bare.jpg').convert('RGB').resize((1024, 1024), Image.LANCZOS))
-
-    def level(a, spot):
-        """Makes the skin as light as it should be, by the look of one spot."""
-        return a / np.median(a[spot].reshape(-1, 3), 0) * SKIN_IS
-
-    def lay(a, piece):
-        x, y, w, h = piece[1]
-        canvas[y:y + h, x:x + w] = a
-
-    def crop(a, piece, soft=0):
-        (x0, y0, x1, y1), (_, _, w, h) = piece
-        n = a.shape[0]
-        i = Image.fromarray(srgb(a[round(y0 * n):round(y1 * n), round(x0 * n):round(x1 * n)] * 0.7)).resize((w, h), Image.LANCZOS)
-        return lin(i) / 0.7
-
-    for sex, piece in (('male', MAN), ('female', WOMAN)):
-        b, scalp, place, on, dark = face(mh, sex, tex)
-        cheek = on & (np.abs(place[..., 0]) > 0.35) & (np.abs(place[..., 0]) < 0.6) & (place[..., 2] > 0.9)
-        y = place[..., 1]
-        eye = mh.joint(mh.human(sex, 0.7, 0.5, 0.6), 'eye.L____head')[1]
-        cheek &= (y < eye - 0.25) & (y > eye - 0.55)
-        b = level(b, cheek)
-        # A bald head has the colour of the face, and nobody wears lipstick.
-        top = scalp > 0.9
-        b = b * (1 + scalp[..., None] * (SKIN_IS * 0.96 / np.median(b[top & on], 0) - 1))
-        grey = b.mean(2, keepdims=True)
-        b = grey + (b - grey) * 0.72
-        lay(b, piece)
-        px, py, w, h = piece[1]
-        beard = beard_of(place, on, eye, b)
-        m = 192 + 63 * scalp * on - 63 * beard * (1 if sex == 'male' else 0)
-        mask[py:py + h, px:px + w] = np.round(m)
-
-    # Arms, hands and legs, each as light as the face. What the clothes cover is left out.
-    whole = canvas.copy()
-    for piece in (BODY, HANDS):
-        x, y, w, h = piece[1]
-        whole[y:y + h, x:x + w] = crop(body, piece)
-    for name, piece in (('arms', BODY), ('arms', HANDS), ('legs', BODY)):
-        x, y, w, h = piece[1]
-        here = np.zeros(canvas.shape[:2], bool)
-        here[y:y + h, x:x + w] = used([b[name] for b in bodies])[y:y + h, x:x + w]
-        canvas[here] = whole[here] / np.median(whole[here], 0) * SKIN_IS
-    for piece, b in zip((MAN, WOMAN), bodies):
-        x, y, w, h = piece[1]
-        empty = ~used([b['head']])[y:y + h, x:x + w]
-        canvas[y:y + h, x:x + w][empty] = SKIN_IS
-
-    s = lin(Image.open(tex / 'outfit_shoes05.jpg').convert('RGB').resize((530, 530), Image.LANCZOS)).mean(2)
-    s = np.clip(s / np.percentile(s, 90), 0, 1.15)
-    lay(np.repeat((0.06 + 0.9 * s)[..., None], 3, 2), SHOES)
-    e = lin(Image.open(tex / 'eyes_brown.png').convert('RGB').resize((128, 128), Image.LANCZOS))
-    # Brown, but not red.
-    lay(e.mean(2, keepdims=True) * 0.45 + e * 0.55, EYES)
-    canvas[1410:1530, 1660:1740] = 1
-    rgba = np.concatenate([srgb(canvas), mask[..., None]], 2)
-    Image.fromarray(rgba, 'RGBA').save(out / 'skin.webp', quality=84, alpha_quality=70, method=6, exact=True)
-
-    Image.open(tex / 'outfit_male_casualsuit06_normal.jpg').convert('RGB').resize((1024, 1024), Image.LANCZOS).save(out / 'folds.webp', quality=88, method=6)
-
-    hairs = Image.new('RGBA', HAIR_SIZE, (128, 128, 128, 0))
-    for name, file in HAIR.items():
-        x, y, w, h = HAIR_AT[name]
-        a = np.asarray(Image.open(tex / f'{file}.png').convert('RGBA'), float)
-        solid = a[..., 3] > 200
-        l = lin(a[..., :3]).mean(2)
-        l = l / l[solid].mean() * HAIR_IS
-        # Hair that has no colour of its own next to it would get a light edge.
-        l = np.where(a[..., 3] > 20, l, HAIR_IS * 0.7)
-        g = Image.fromarray(srgb(np.clip(l, 0, 1))).resize((w, h), Image.LANCZOS)
-        al = Image.fromarray(a[..., 3].astype(np.uint8)).resize((w, h), Image.LANCZOS)
-        hairs.paste(Image.merge('RGBA', (g, g, g, al)), (x, y))
-    hairs.save(out / 'hair.webp', quality=66, alpha_quality=50, method=6, exact=True)
-
-
-def beard_of(place, on, eye, b):
-    x, y, z = np.abs(place[..., 0]), place[..., 1] - eye, place[..., 2]
-    # From in front of the ear down to the corner of the mouth, along the jaw and a little under it.
-    line = -0.30 - 0.42 * smooth(0.75, 0.25, x)
-    cheek = smooth(0.09, -0.12, y - line)
-    lips = np.hypot(x / 0.27, (y + 0.72) / 0.115)
-    around = smooth(0.95, 1.2, lips)
-    under = smooth(-1.42, -1.22, y)
-    ear = smooth(-0.05, 0.12, z)
-    lip = smooth(0.42, 0.3, x) * smooth(-0.46, -0.53, y)
-    # Thinner here and there, or it would look like paint.
-    rnd = np.random.default_rng(3)
-    noise = lambda n: np.asarray(Image.fromarray((rnd.random((x.shape[0] // n, x.shape[1] // n)) * 255).astype(np.uint8)).resize(x.shape[::-1], Image.BICUBIC), float) / 255
-    much = np.clip(np.maximum(cheek, lip) * around * under * ear, 0, 1)
-    return np.clip(much * (0.72 + 0.5 * noise(2) * noise(9) + 0.12 * noise(5)), 0, 1) * on
-
+def crowd(faces, out):
+    high = int(CELL * SHOWN)
+    rows = -(-(len(faces) + 1) // ROW)
+    sheet = Image.new('RGB', (ROW * CELL, rows * high), '#ffffff')
+    for i, a in enumerate(faces.values()):
+        small = Image.fromarray(a[:int(HEAD * SHOWN), :HEAD, :3]).resize((CELL, high), Image.LANCZOS)
+        sheet.paste(small, (i % ROW * CELL, i // ROW * high))
+    sheet.save(out / 'crowd.webp', quality=82, method=6)
+    return dict(row=ROW, rows=rows, shown=SHOWN)

@@ -7,6 +7,12 @@ export const FIRST_NAMES = [
   'Sjoerd', 'Hilde', 'Ferry', 'Wendy', 'Arjen', 'Petra', 'Quinten', 'Vera', 'Tycho', 'Linde', 'Dirk', 'Marloes',
 ] as const;
 
+/** Which of them are women. The others are men. */
+export const HER_NAMES: ReadonlySet<string> = new Set([
+  'Sanne', 'Fleur', 'Lotte', 'Noor', 'Iris', 'Eva', 'Femke', 'Anouk', 'Roos', 'Maud', 'Esra', 'Naima', 'Samira', 'Marieke', 'Ilse', 'Saskia', 'Tess',
+  'Floor', 'Nadia', 'Birgit', 'Priya', 'Dewi', 'Mirthe', 'Hanna', 'Jolien', 'Carlijn', 'Elif', 'Hilde', 'Wendy', 'Petra', 'Vera', 'Linde', 'Marloes',
+]);
+
 export const LAST_NAMES = [
   'van der Lob', 'Glasbeek', 'Hoekstra', 'Netelenbos', 'Kruispas', 'Boterdijk', 'Zandbergen', 'Waterland', 'Kooiman',
   'de Rappe', 'Stuiver', 'Windhorst', 'Ballast', 'Vangers', 'Muurling', 'van Achteren', 'Langstraat', 'Kortebaan',

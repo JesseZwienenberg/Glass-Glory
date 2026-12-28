@@ -1,6 +1,6 @@
 /** The team, the league and you: what there is to look at between two weeks. */
 import { useState } from 'preact/hooks';
-import { leaveCareer, lookBack, tab, teamKit } from '../../app/career.ts';
+import { leaveCareer, lookBack, styling, tab, teamKit } from '../../app/career.ts';
 import { clubOf, meIn, mySquad, strongest } from '../../career/clubs.ts';
 import { DIVISIONS, SPIRIT_SPECS } from '../../career/content/league.ts';
 import { divisionName, tableOf } from '../../career/league.ts';
@@ -162,6 +162,7 @@ export function Me({ c }: { c: Career }) {
       <MyRacket c={c} />
       <h2>Your outfit</h2>
       <Outfits />
+      <button type="button" class="wide" onClick={() => { styling.value = true; }}>Change your face and how you look</button>
       {kit && <p class="note">In the league your whole team wears the {outfitOf(kit).name} kit. Everywhere else you wear what you choose here.</p>}
       <h2>What you can do</h2>
       {last && <p class="soft">The yellow part is new since {SEASON_WORDS[last.season]}.</p>}

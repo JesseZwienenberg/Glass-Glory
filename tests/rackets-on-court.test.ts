@@ -9,6 +9,7 @@ import { mySeat, prepareMatch } from '../src/team/day.ts';
 import type { Director } from '../src/view/director.ts';
 import type { Look } from '../src/view/figure.ts';
 import { start } from './career/helpers.ts';
+import './on-disk.ts';
 
 const heard = vi.hoisted(() => {
   // The settings ask the browser for this as soon as they are read.

@@ -1,37 +1,38 @@
 /**
- * People who watch: the two bodies of `bodies.ts` with very few triangles, everybody in a build, clothes and a posture of their own. They
+ * People who watch: the people of `bodies.ts` with very few triangles, everybody in a build, clothes and a posture of their own. They
  * are bent once, when their place is made, and all of them go into one mesh, so a full stand is one draw call. Whatever moves is
  * moved by the graphics card: heads follow the ball, and hands come together for a good point.
  */
 import * as THREE from 'three';
+import { facesOf } from '../data/faces.ts';
 import { STUFF, bodies, type Baked } from './bodies.ts';
-import { B, SKIN, WHITE, grow, inside, normals, orient, real, restFrames, type Build, type Hair, type Joints } from './figure.ts';
+import { skinOf, tintOf } from './faces.ts';
+import { B, grow, inside, normals, orient, restFrames, type Build, type Joints } from './figure.ts';
 import { world } from './fx.ts';
 import { reach } from './pose.ts';
-import { skinPicture } from './skin.ts';
+import { crowdPicture } from './skin.ts';
 
 /** `y` is the floor under their feet, and `seat` how high they sit above it: without it they stand. They look towards `turn`. */
 export interface Watcher { x: number; y: number; z: number; turn: number; seat?: number }
 
 const V = (x = 0, y = 0, z = 0): THREE.Vector3 => new THREE.Vector3(x, y, z);
+const { clamp } = THREE.MathUtils;
 const pick = <T>(rnd: () => number, from: readonly T[]): T => from[Math.floor(rnd() * from.length) % from.length]!;
 
 // ---- Who they are
 
 interface Somebody extends Build { coat: string; long: boolean; trousers: string; shoes: string }
 
-const SKINS = ['#e2b592', '#d9a27e', '#e8c0a0', '#c58c66', '#b87a55', '#8a5638', '#6b4029'];
-const HAIRS = ['#2a1d15', '#4a3222', '#6b4a2e', '#a67c45', '#1a1513', '#33241a', '#b98f55', '#8d8a86'];
 const TROUSERS = ['#2b3548', '#1c1e24', '#3d4c66', '#4a4e57', '#8a7d68', '#232833', '#5d6f8c'];
 const SHOES = ['#e6e6e3', '#1d1e21', '#6a4a33', '#c9c9c6'];
 
 /** `long` is how many of them wear long sleeves. */
 function somebody(rnd: () => number, coats: readonly string[], long: number): Somebody {
   const woman = rnd() < 0.45;
-  const hair: Hair = woman ? (rnd() < 0.7 ? 'ponytail' : 'bun') : rnd() < 0.86 ? 'crop' : 'bald';
+  const { id: face, hair } = pick(rnd, facesOf(woman));
   return {
-    woman, hair, height: (woman ? 1.68 : 1.8) + 0.16 * (rnd() - 0.5), girth: 0.88 + 0.36 * rnd() ** 1.5, shoulders: (woman ? 0.92 : 1) + 0.14 * (rnd() - 0.4),
-    belly: woman ? 0 : Math.max(0, rnd() * 1.5 - 0.7), stance: 1, skin: pick(rnd, SKINS), hairColor: pick(rnd, HAIRS),
+    woman, face, hair, height: (woman ? 1.68 : 1.8) + 0.16 * (rnd() - 0.5), girth: 0.88 + 0.36 * rnd() ** 1.5, shoulders: (woman ? 0.92 : 1) + 0.14 * (rnd() - 0.4),
+    belly: woman ? 0 : Math.max(0, rnd() * 1.5 - 0.7), stance: 0.9 + 0.2 * rnd(),
     coat: pick(rnd, coats), long: rnd() < long, trousers: pick(rnd, TROUSERS), shoes: pick(rnd, SHOES),
   };
 }
@@ -91,7 +92,9 @@ function bend(r: Joints, seat: number | undefined, p: Posture): { bones: THREE.M
   put(B.chest, ribs, chest);
   const neck = next('neck', 'chest', chest, ribs);
   put(B.neck, neck, up);
-  put(B.head, next('head', 'neck', up, neck), head);
+  const top = next('head', 'neck', up, neck);
+  put(B.head, top, head);
+  for (const [bone, name] of [[B.eyeL, 'eyeL'], [B.eyeR, 'eyeR'], [B.lids, 'eyeL'], [B.jaw, 'jaw']] as const) put(bone, next(name, 'head', head, top), head);
 
   const thigh = j('hipL').distanceTo(j('kneeL'));
   const knees: THREE.Vector3[] = [];
@@ -144,14 +147,14 @@ const HAND = new Set<number>([B.handL, B.handR]);
 const share = (from: Baked, corner: number, bones: Set<number>): number =>
   [0, 1, 2, 3].reduce((n, q) => n + (bones.has(from.bone[4 * corner + q]!) ? from.weight[4 * corner + q]! / 255 : 0), 0);
 
-function cut(from: Baked, hair: string, long: boolean): Cut {
-  const key = `${from === bodies().woman ? 'woman' : 'man'} ${hair} ${long}`;
+function cut(from: Baked, face: string, long: boolean): Cut {
+  const key = `${face} ${long}`;
   const had = cuts.get(key);
   if (had) return had;
   const c: Cut = { src: [], tri: [], weld: new Uint32Array(0), stuff: [], out: [] };
   const known = new Map<number, number>();
   const chest = new Set<number>([B.chest, B.clavL, B.clavR]);
-  for (const name of ['head', 'arms', 'legs', 'socks', 'eyes', 'shirt', 'under', 'shoes', ...(hair ? [hair] : [])]) {
+  for (const name of [`head-${face}`, 'arms', 'legs', 'socks', 'shirt', 'under', 'shoes', ...(from.parts.bust ? ['bust'] : [])]) {
     const part = from.parts[name]!;
     for (let t = part.crowd[0]; t < part.crowd[0] + part.crowd[1]; t += 3) {
       const three = [0, 1, 2].map((i) => from.crowd[t + i]!);
@@ -166,7 +169,7 @@ function cut(from: Baked, hair: string, long: boolean): Cut {
           known.set(same, n);
           c.stuff.push(stuff);
           // What is under the collar must not come through it.
-          c.out.push(sleeve ? 0.009 : name === 'legs' ? 0.017 : name === 'socks' ? 0.01 : part.stuff === STUFF.hair ? 0.008 : name === 'head' ? -0.02 * share(from, at, chest) : 0);
+          c.out.push(sleeve ? 0.009 : name === 'legs' ? 0.017 : name === 'socks' ? 0.01 : part.stuff === STUFF.head ? -0.012 * share(from, at, chest) : 0);
         }
         c.tri.push(n);
       }
@@ -185,8 +188,8 @@ class Rows {
 const HANDS: Record<number, number> = { [B.handL]: 1, [B.foreBL]: 0.7, [B.foreAL]: 0.3, [B.handR]: -1, [B.foreBR]: -0.7, [B.foreAR]: -0.3 };
 
 function add(to: Rows, w: Watcher, who: Somebody, rnd: () => number): void {
-  const { from, rest, corners } = grow(who);
-  const c = cut(from, who.hair === 'bald' ? '' : who.hair === 'crop' && rnd() < 0.5 ? 'hair-short' : `hair-${who.hair}`, who.long);
+  const { from, face, rest, corners } = grow(who);
+  const c = cut(from, face, who.long);
   const n = c.src.length;
   const body = corners(c.src);
   const out = normals(body, c.tri, c.weld);
@@ -204,10 +207,15 @@ function add(to: Rows, w: Watcher, who: Somebody, rnd: () => number): void {
     }
     p.toArray(body, 3 * i);
   }
+  const { faces, crowd } = bodies();
   const color: Record<number, THREE.Color> = {
-    [STUFF.skin]: real(who.skin, 0.12).multiplyScalar(0.93 / SKIN), [STUFF.eye]: new THREE.Color('#ffffff'), [STUFF.shirt]: new THREE.Color(who.coat), [STUFF.shorts]: new THREE.Color(who.trousers),
-    [STUFF.shoe]: new THREE.Color(who.shoes), [STUFF.hair]: real(who.hairColor, 0.42).multiplyScalar(0.7),
+    [STUFF.skin]: skinOf(faces[face]!, who.skin), [STUFF.head]: tintOf(faces[face]!, who.skin), [STUFF.shirt]: new THREE.Color(who.coat), [STUFF.shorts]: new THREE.Color(who.trousers),
+    [STUFF.shoe]: new THREE.Color(who.shoes),
   };
+  /** Where their face is on the picture of all faces. The place after the last one is white, for everything else. */
+  const cell = Object.keys(faces).indexOf(face);
+  const onSheet = (n: number, u: number, v: number): [number, number] => [((n % crowd.row) + u) / crowd.row, (Math.floor(n / crowd.row) + v) / crowd.rows];
+  const white = onSheet(Object.keys(faces).length, 0.5, 0.5);
 
   const stands = w.seat === undefined;
   const calm = bend(rest, w.seat, stands ? pick(rnd, STANDING) : pick(rnd, SITTING));
@@ -237,7 +245,7 @@ function add(to: Rows, w: Watcher, who: Somebody, rnd: () => number): void {
       const bone = from.bone[4 * s + q]!;
       a.addScaledVector(v.copy(p).applyMatrix4(calm.bones[bone]!), k);
       b.addScaledVector(v.copy(p).applyMatrix4(glad.bones[bone]!), k);
-      head += bone === B.head ? k : bone === B.neck ? 0.45 * k : 0;
+      head += bone === B.head || bone >= B.eyeL ? k : bone === B.neck ? 0.45 * k : 0;
       hand += (HANDS[bone] ?? 0) * k;
     }
     // Whoever sits, sits on their shirt.
@@ -249,15 +257,15 @@ function add(to: Rows, w: Watcher, who: Somebody, rnd: () => number): void {
     a.toArray(at, 3 * i);
     to.cheer.push(b.x - a.x, b.y - a.y, b.z - a.z);
     const stuff = c.stuff[i]!;
-    const least = stuff === STUFF.skin ? 0.65 : 0.35;
+    const least = stuff === STUFF.skin || stuff === STUFF.head ? 0.65 : 0.35;
     const light = least + ((1 - least) * from.light[s]!) / 255;
     const tone = color[stuff]!;
-    const painted = stuff === STUFF.skin || stuff === STUFF.eye || stuff === STUFF.shoe;
-    for (let q = 0; q < 2; q++) to.uv.push(painted ? from.uv[2 * s + q]! / 65535 : WHITE[q]!);
+    if (stuff === STUFF.head) to.uv.push(...onSheet(cell, clamp((from.uv[2 * s]! / 65535) * faces[face]!.wide, 0.01, 0.99), clamp(from.uv[2 * s + 1]! / 65535 / crowd.shown, 0.01, 0.99)));
+    else to.uv.push(...white);
     to.col.push(tone.r * light, tone.g * light, tone.b * light);
     to.who.push(calm.neck.x, calm.neck.z, w.turn, phase);
     to.rise.push(glad.neck.x - calm.neck.x, glad.neck.z - calm.neck.z);
-    to.part.push(head, hand, THREE.MathUtils.clamp((a.y - w.y - (w.seat ?? 0.5)) / 0.8, 0, 1), start);
+    to.part.push(head, hand, clamp((a.y - w.y - (w.seat ?? 0.5)) / 0.8, 0, 1), start);
   }
   for (const x of at) to.pos.push(x);
   // A thin piece with the same triangle on both sides looks nowhere, and that is a hole in the picture.
@@ -284,7 +292,7 @@ const TURN = /* glsl */ `
 `;
 
 function material(): THREE.MeshStandardMaterial {
-  const m = world(new THREE.MeshStandardMaterial({ map: skinPicture(), vertexColors: true, roughness: 0.88, envMapIntensity: 0.8 }));
+  const m = world(new THREE.MeshStandardMaterial({ map: crowdPicture(), vertexColors: true, roughness: 0.88, envMapIntensity: 0.8 }));
   const [first, name] = [m.onBeforeCompile, m.customProgramCacheKey()];
   m.onBeforeCompile = (s, r) => {
     first.call(m, s, r);

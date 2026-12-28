@@ -5,7 +5,8 @@ import { batch, signal } from '@preact/signals';
 import { hashText } from '../sim/rng.ts';
 import type { MatchSetup } from '../sim/match.ts';
 import type { SimPlayer, Style, Tactic } from '../sim/types.ts';
-import { RIVALS, TRIAL_PAIR, YOU, bodyOf, dress, type Body, type Rivals } from '../data/cast.ts';
+import { RIVALS, TRIAL_PAIR, bodyOf, dress, meAs, type Body, type Rivals } from '../data/cast.ts';
+import { apart } from '../view/faces.ts';
 import { THEIRS, THEIRS_DARK, outfitOf, type OutfitId } from '../data/outfits.ts';
 import { kindOf, modelOf } from '../data/rackets.ts';
 import { setRackets } from '../audio/sound.ts';
@@ -106,7 +107,7 @@ export function askOdds(): void {
 
 /** Me, in what I chose or in the kit of my team. My name is on the shirt, if I have one. */
 export const dressMe = (name: string, body: Partial<Body>, kit?: OutfitId | null, own = name): Look => ({
-  ...dress(name, { ...YOU, ...body }, true, outfitOf(kit ?? settings.value.outfit)), wearer: own === 'You' ? '' : firstName(own),
+  ...dress(name, meAs(body), true, outfitOf(kit ?? settings.value.outfit)), wearer: own === 'You' ? '' : firstName(own),
 });
 
 /** Puts the people on court that are there now once more, for when I put on something else. */
@@ -129,6 +130,8 @@ export function castFor(s: MatchSetup, me: number, look: Partial<Body> = {}, kit
   theDirector().evening(s.conditions);
 }
 
+const MIRROR = 'rival-mirror';
+
 function enter(s: MatchSetup, me: number, look: Partial<Body>, kit?: OutfitId | null): void {
   const people = seats(s);
   const theirs = me >= 0 && outfitOf(kit ?? settings.value.outfit).light ? THEIRS_DARK : THEIRS;
@@ -137,9 +140,16 @@ function enter(s: MatchSetup, me: number, look: Partial<Body>, kit?: OutfitId | 
     const model = p.racket && modelOf(p.racket.id);
     const racket = { shape: kindOf(p), ...(model ? { frame: model.frame } : {}) };
     if (i === me) return dressMe(names[i]!, { ...racket, ...(model ? { racketFace: model.face } : {}), ...look }, kit, p.name);
-    return dress(names[i]!, { ...bodyOf(p.id), ...racket }, i < 2, i < 2 ? outfitOf(kit ?? 'club') : theirs);
+    const body = bodyOf(p.id, p.name);
+    // The Mirror looks like me, until you see the racket.
+    const twin = p.id === MIRROR ? { ...meAs(look), racketFace: body.racketFace, headband: body.headband, cap: undefined } : {};
+    return dress(names[i]!, { ...body, ...twin, ...racket }, i < 2, i < 2 ? outfitOf(kit ?? 'club') : theirs);
   });
-  theDirector().cast(looks, people.map((p) => p.leftHanded));
+  // I keep my own face, and my partner's comes next. Whoever comes after them gets another one when it is taken.
+  const far = (i: number): number => (i === me ? 0 : i < 2 === me < 2 ? 1 : 2);
+  const order = people.map((_, i) => i).filter((i) => people[i]!.id !== MIRROR).sort((x, y) => far(x) - far(y));
+  const own = apart(looks, order);
+  theDirector().cast(own.map((x, i) => (people[i]!.id === MIRROR && own[me] ? { ...x, face: own[me].face } : x)), people.map((p) => p.leftHanded));
   setRackets(looks.map((x) => x.shape!));
 }
 
