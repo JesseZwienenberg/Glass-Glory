@@ -9,18 +9,18 @@ import type { SimPair, SimPlayer, Style, Tactic } from '../sim/types.ts';
 /** What I am in a friendly when nothing was chosen. The ratings in `cast.ts` go with this one. */
 export const USUAL = 7.6;
 
-/** What can be chosen, and what is new to see there. The numbers come from `docs/ENGINE.md`, "What a level does". */
+/** What can be chosen, and what is new to see there. The numbers come from `docs/ENGINE.md`, "What a level does" and "A smash that nobody gets to". */
 export const FRIENDLY_LEVELS: readonly { level: number; line: string }[] = [
   { level: 8, line: 'Slow balls, big circles, and a glass that wins points.' },
   { level: USUAL, line: 'The usual friendly.' },
-  { level: 7, line: 'A little more control. No smash comes back to its own side.' },
-  { level: 6, line: 'Only a gift can be smashed back to your own side.' },
-  { level: 5, line: 'An easy ball can be smashed back to your own side.' },
-  { level: 4, line: 'Spin starts to work, and some rulos drop from the fence.' },
+  { level: 7, line: 'A little more control. No smash leaves the court yet.' },
+  { level: 6, line: 'Once in a while a kick smash leaves over the side.' },
+  { level: 5, line: 'Close to the net a kick smash can leave over the side.' },
+  { level: 4, line: 'Spin starts to work: kicks over the side, rulos that drop.' },
   { level: 3, line: 'Smashes near 100 km/h, and few misses off the glass.' },
   { level: 2, line: 'Rulos that drop from the fence, and defenders who get there.' },
   { level: 1, line: 'The top of the ladder. Small circles for everybody.' },
-  { level: 0, line: 'As good as it gets: smashes near 125 km/h, tiny circles.' },
+  { level: 0, line: 'As good as it gets: smashes up to 140 km/h, tiny circles.' },
 ];
 
 /** Everybody goes up or down together, so easy rivals stay easy and hard ones stay hard. Nobody is better than the best there is. */
