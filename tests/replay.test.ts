@@ -3,25 +3,28 @@ import './on-disk.ts';
 import * as THREE from 'three';
 import { describe, expect, test, vi } from 'vitest';
 import { ballAt, comingUp, newFilm, place, shoot, type Film, type Stroke } from '../src/match/film.ts';
-import { momentName, momentsOf, type Moment } from '../src/match/replay.ts';
+import { nicest, playedIn } from '../src/match/played.ts';
+import { momentName, momentsOf, rerunOf, type Moment, type Rerun } from '../src/match/replay.ts';
 import { Session, newSave } from '../src/match/session.ts';
+import { endingOf } from '../src/match/story.ts';
 import type { Trick } from '../src/match/tricks.ts';
 import { Kind } from '../src/sim/contact.ts';
-import { HALF_LENGTH } from '../src/sim/court.ts';
+import { HALF_LENGTH, teamOf } from '../src/sim/court.ts';
 import { Match, type MatchSetup } from '../src/sim/match.ts';
 import { makePlayer } from '../src/sim/players.ts';
 import { decide } from '../src/sim/policy.ts';
 import { newChoice } from '../src/sim/rally.ts';
 import { closes } from '../src/view/between.ts';
 import type { Shot } from '../src/view/camera.ts';
-import { paceOf, scenesOf, type Scene } from '../src/view/cinema.ts';
+import { paceOf, rerun, scenesOf, type Plain, type Scene } from '../src/view/cinema.ts';
 import type { Director, Events, PlayOptions } from '../src/view/director.ts';
-import { setupFor, stepOn } from './helpers.ts';
+import { playMatch, setupFor, stepOn } from './helpers.ts';
 
 // The match flow looks at the phone when it is loaded.
 vi.stubGlobal('matchMedia', () => ({ matches: false }));
 vi.stubGlobal('window', globalThis);
 const { Play } = await import('../src/app/play.ts');
+const { showAgain } = await import('../src/app/again.ts');
 const { change } = await import('../src/app/settings.ts');
 
 /** Every point of a match between computer players. */
@@ -45,7 +48,8 @@ const magicians = (seed: number): MatchSetup => {
   const show = ({ id, name, side }: typeof setup.pairs[0]['players'][0]): typeof setup.pairs[0]['players'][0] => makePlayer({ id, name, rating: 6.5, side, style: 'magician' });
   return { ...setup, pairs: [pair(setup.pairs[0]), pair(setup.pairs[1])] };
 };
-const special = [...[1, 2, 3].flatMap((seed) => points(setupFor(seed, 0))), ...[1, 2, 3].flatMap((seed) => points(magicians(seed)))].filter((f) => momentsOf(f).length > 0);
+const ordinary = [1, 2].flatMap((seed) => points(setupFor(seed, 0)));
+const special = [...[1, 2, 3, 4, 5].flatMap((seed) => points(setupFor(seed, 0))), ...[1, 2, 3].flatMap((seed) => points(magicians(seed)))].filter((f) => momentsOf(f).length > 0);
 
 describe('what is worth seeing again', () => {
   const stroke = (trick: Trick | null = null, kind: number = Kind.Glass, hitter = 0): Stroke => ({ hitter, trick, contact: { kind } } as unknown as Stroke);
@@ -71,6 +75,38 @@ describe('what is worth seeing again', () => {
     const both = film([stroke(), stroke('back', Kind.Outside), stroke()]);
     expect(momentsOf(both)).toEqual([{ stroke: 1, outside: true }]);
     expect(momentName(both, momentsOf(both)[0]!)).toBe('Behind the back!');
+  });
+});
+
+describe('what somebody gets to see who asks for it', () => {
+  const stroke = (hitter: number, trick: Trick | null = null, kind: number = Kind.Glass): Stroke => ({ hitter, trick, contact: { kind } } as unknown as Stroke);
+  const film = (strokes: Stroke[], winner: 0 | 1): Film => ({ strokes, over: { winner } } as unknown as Film);
+  const rally = (n: number): Stroke[] => Array.from({ length: n }, (_, i) => stroke(i % 2 ? 2 : 0));
+
+  test('the last strokes, with the ball that decided it from close by', () => {
+    // Twelve strokes, and the last one is theirs.
+    expect(rerunOf(film(rally(12), 1))).toEqual({ from: 7, moments: [{ stroke: 11, outside: false, plain: true }] });
+    // We won it because they could not bring the last ball back.
+    expect(rerunOf(film(rally(12), 0)).moments).toEqual([{ stroke: 10, outside: false, plain: true }]);
+  });
+
+  test('everything special that was in it, also when that was long before', () => {
+    const strokes = rally(14);
+    strokes[5] = stroke(2, 'back');
+    const { from, moments } = rerunOf(film(strokes, 1));
+    expect(from).toBeLessThan(5);
+    expect(moments).toEqual([{ stroke: 5, outside: false }, { stroke: 13, outside: false, plain: true }]);
+    // Once is enough when it is the ball that decided it.
+    strokes[13] = stroke(2, null, Kind.Outside);
+    expect(rerunOf(film(strokes, 1)).moments.filter((m) => m.stroke === 13)).toEqual([{ stroke: 13, outside: true }]);
+  });
+
+  test('a short point from the serve, and a long one as well for whoever wants that', () => {
+    expect(rerunOf(film(rally(7), 0)).from).toBe(0);
+    expect(rerunOf(film(rally(20), 0)).from).toBeGreaterThan(10);
+    expect(rerunOf(film(rally(20), 0), true).from).toBe(0);
+    // A double fault: nobody of the other side hit a ball at all.
+    expect(rerunOf(film([stroke(0)], 1))).toEqual({ from: 0, moments: [{ stroke: 0, outside: false, plain: true }] });
   });
 });
 
@@ -164,6 +200,79 @@ describe('how it is filmed', () => {
     }
   });
 
+  test('whoever asks for a point sees all of it from there on, and no ball twice', () => {
+    for (const whole of [false, true]) {
+      for (const f of [...ordinary, ...special]) {
+        const { from, moments } = rerunOf(f, whole);
+        const parts: (Scene | Plain)[] = rerun(f, moments, from, 0.46);
+        expect(parts[0]!.from).toBeLessThanOrEqual(f.strokes[from]!.at);
+        parts.forEach((p, i) => {
+          expect(p.to).toBeGreaterThan(p.from);
+          if (i) expect(p.from).toBe(parts[i - 1]!.to);
+        });
+        expect(parts.at(-1)!.to).toBeGreaterThan(f.over!.at);
+        if (whole) expect(parts[0]!.from).toBe(0);
+      }
+    }
+  });
+
+  test('the ball that decided it is in the picture, and so is whoever hit it, and the camera never jumps', () => {
+    for (const aspect of [0.46, 1.6]) {
+      let [before, body, after, ball] = [0, 0, 0, 0];
+      for (const f of ordinary) {
+        for (const s of scenesOf(f, rerunOf(f).moments.filter((m) => m.plain), aspect)) {
+          const { hitter } = f.strokes[s.moment.stroke]!;
+          const next = f.strokes[s.moment.stroke + 1]?.at ?? Infinity;
+          let was: Shot | null = null;
+          run(s, (t, shot) => {
+            expect([...shot.pos.toArray(), ...shot.look.toArray(), shot.fov].every(Number.isFinite)).toBe(true);
+            if (was) {
+              expect(shot.pos.distanceTo(was.pos)).toBeLessThan(0.3);
+              expect(shot.look.clone().sub(shot.pos).angleTo(was.look.clone().sub(was.pos))).toBeLessThan(0.07);
+            }
+            was = shot;
+            if (t < s.at) {
+              before++;
+              place(f, hitter, t, spot);
+              if (seen(shot, aspect, spot.x, spot.y, 1.1)) body++;
+            } else if (t < next) {
+              after++;
+              const [, x, y, z] = ballAt(f, t);
+              if (seen(shot, aspect, x, y, z)) ball++;
+            }
+          });
+        }
+      }
+      expect(before).toBeGreaterThan(1000);
+      expect(body / before).toBeGreaterThan(0.97);
+      expect(ball / after).toBeGreaterThan(0.95);
+    }
+  });
+
+  test('the words never say how it ended before the last ball, and always say it then', () => {
+    const names = { me: 0, names: ['You', 'Bea', 'Cas', 'Dee'] };
+    for (const f of [...ordinary, ...special]) {
+      const on: Events = {};
+      const said: { what: string; who: string; last: boolean }[] = [];
+      const director = {
+        on, target: null, marks: null,
+        rerun: (film: Film, { moments, from }: Rerun) => {
+          const parts: (Scene | Plain)[] = rerun(film, moments, from, 0.46);
+          parts.forEach((p, i) => {
+            on.again!(p.shoot ? p.moment : null, !parts.slice(i + 1).some((x) => x.shoot));
+            const { what, who } = say!;
+            said.push({ what, who, last: (p.shoot ? p.moment.stroke : -1) === film.strokes.length - 1 || i === parts.length - 1 });
+          });
+        },
+      } as unknown as Director;
+      let say: { what: string; who: string } | null = null;
+      showAgain(director, f, names, false, (a) => { say = a; });
+      const { line } = endingOf(f, names);
+      expect(said.at(-1)!.who).toBe(line);
+      for (const x of said) if (!x.last) expect(x.who).not.toBe(line);
+    }
+  });
+
   test('before a replay nobody has to see them walk to the bench', () => {
     const f = special.find((x) => x.next?.change)!;
     expect(closes(f, 1.5, true)).toBeLessThan(closes(f, 1.5));
@@ -186,7 +295,7 @@ describe('in a match', () => {
         // The one that has just been in the picture, and no other.
         expect(f).toBe(film);
         shown.push(moments);
-        on.again!(moments[0]!);
+        on.again!(moments[0]!, moments.length === 1);
       },
     } as unknown as Director;
     const s = new Session(newSave(setup, 0));
@@ -240,6 +349,106 @@ describe('in a match', () => {
   test('a tap skips it', () => {
     const { shown, due } = play(setupFor(1, 0), (p) => p.tap());
     expect(shown).toHaveLength(due);
+  });
+
+  test('any point can be seen again: right after it, and while everybody walks to the next one', () => {
+    vi.useFakeTimers();
+    change({ seen: ['skipped', 'yours'] });
+    const asked = { ending: 0, montage: 0, stakes: 0 };
+    for (const seed of [1, 2, 3]) {
+      const on: Events = {};
+      let film: Film | null = null;
+      let own = 0;
+      const runs: { film: Film; from: number }[] = [];
+      const director = {
+        on, untricked: true, me: 0, t: 0, target: null, marks: null, view: 'behind', flows: false, roll: (f: Film) => { film = f; }, approach: (_: Film, least: number) => least,
+        skip: (go: () => void) => go(), layers: () => {}, setTags: () => {}, replay: () => { own++; },
+        rerun: (f: Film, { from }: Rerun) => {
+          runs.push({ film: f, from });
+          on.again!(null, false);
+        },
+      } as unknown as Director;
+      const s = new Session(newSave(setupFor(seed, 0), 0));
+      let done = 0;
+      const p = new Play(s, ['You', 'Bea', 'Cas', 'Dee'], director, { changed: () => {}, played: () => {}, done: () => { done++; } });
+      /** Asks for it here, and sees that the match stands still and then goes on. */
+      const ask = (phase: keyof typeof asked, seen: Film): void => {
+        expect(p.asks.value).toBe(true);
+        const { played } = p.score.value;
+        const many = runs.length;
+        p.askAgain();
+        expect(p.phase.value).toBe('replay');
+        expect(runs).toHaveLength(many + 1);
+        expect(runs.at(-1)!.film).toBe(seen);
+        // From the serve only when there is more to see.
+        p.fromStart();
+        expect(runs).toHaveLength(many + (runs[many]!.from ? 2 : 1));
+        expect(runs.at(-1)!.from).toBe(0);
+        vi.advanceTimersByTime(20000);
+        expect(p.phase.value).toBe('replay');
+        expect(p.score.value.played).toBe(played);
+        asked[phase]++;
+        if (asked[phase] % 2) p.tap();
+        else on.end!();
+        if (!done) expect(p.phase.value).not.toBe('replay');
+        if (phase === 'stakes') expect(p.phase.value).toBe('stakes');
+      };
+      p.start();
+      expect(p.asks.value).toBe(false);
+      p.askAgain();
+      expect(runs).toHaveLength(0);
+      let last: Film | null = null;
+      for (let n = 0; n < 1000 && !done; n++) {
+        const phase = p.phase.value;
+        if (phase === 'replay') {
+          on.end!();
+          continue;
+        }
+        if (phase === 'stakes' && last && p.asks.value) ask('stakes', last);
+        if (phase !== 'montage') {
+          while (stepOn(s));
+          film = s.film;
+          p.phase.value = 'live';
+          (p as unknown as { then: () => void }).then = () => (p as unknown as { finishPoint: () => void }).finishPoint();
+        } else {
+          // Not before the ball is dead: that would say who wins.
+          expect(p.asks.value).toBe(false);
+        }
+        on.over!();
+        last = film;
+        ask(phase === 'montage' ? 'montage' : 'ending', last!);
+      }
+      p.stop();
+      expect(done).toBe(1);
+      expect(s.over).toBe(true);
+      expect(p.score.value.played).toBe(s.score.played);
+      // Whoever asked has seen everything, and nothing comes by itself any more.
+      expect(own).toBe(0);
+    }
+    vi.useRealTimers();
+    for (const n of Object.values(asked)) expect(n).toBeGreaterThan(3);
+  });
+
+  test('afterwards every point I played is there, as it was', () => {
+    const films: Film[] = [];
+    const s = playMatch(2, (x) => films.push(x.film!));
+    const names = { me: 0, names: ['You', 'Bea', 'Cas', 'Dee'] };
+    const all = playedIn(s.save, names);
+    expect(all).toHaveLength(s.save.keys.length);
+    all.forEach((p, i) => {
+      const f = films[i]!;
+      expect(p.film.strokes.map((x) => [x.at, x.hitter, x.shot])).toEqual(f.strokes.map((x) => [x.at, x.hitter, x.shot]));
+      expect(p.film.over).toEqual(f.over);
+      expect(p.won).toBe(f.over!.winner === teamOf(0));
+      expect(p.line).toBe(endingOf(f, names).line);
+    });
+    const best = nicest(all, 3);
+    expect(best).toHaveLength(3);
+    expect(best.map((p) => p.key)).toEqual(best.map((p) => p.key).sort((a, b) => a - b));
+    // One that does not come to its end in this version of the game does not come up, and the others do.
+    const old = structuredClone(s.save);
+    old.keys[0]!.steps.pop();
+    expect(playedIn(old, names)).toHaveLength(all.length - 1);
   });
 
   test('whoever taps a point away before the ball is dead does not have to see it again', () => {

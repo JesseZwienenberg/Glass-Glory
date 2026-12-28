@@ -7,6 +7,7 @@ import { DROP_TEXT, HARD_OR_DROP, ONLY_LOB, POWER_TEXT, SHOT_TEXT, laterText, sh
 import { spinName, spinSays } from '../match/explain.ts';
 import type { Rise } from '../match/film.ts';
 import { describeContact, dialsOn, fromFoot, onlyLob, powerOf, shotsAt, usualSpin } from '../match/options.ts';
+import type { Again } from '../app/again.ts';
 import { LOOKING, type Decision, type Hint, type Play } from '../app/play.ts';
 import { playedFor } from '../match/story.ts';
 import { change, settings } from '../app/settings.ts';
@@ -99,6 +100,7 @@ function Court({ p }: { p: Play }) {
   }, [deciding, phase, listed]);
 
   const again = p.again.value;
+  const ask = p.asks.value && <button type="button" class="see-again" onClick={() => p.askAgain()}><Rewind />Watch again</button>;
   const skippable = LOOKING.has(phase) || p.given.value;
   return (
     <div class={running ? 'match running' : 'match'} data-teach={p.hint.value?.at} data-controls={settings.value.controls}>
@@ -137,6 +139,7 @@ function Court({ p }: { p: Play }) {
 
       {phase === 'stakes' && stakes && (
         <div class="opening" role="status">
+          {ask}
           {p.meanwhile.value && <p class="auto"><Forward />{p.meanwhile.value}</p>}
           <div class="stakes">
             <strong>{p.lead.value ? 'This one is yours' : stakes.title}</strong>
@@ -151,6 +154,7 @@ function Court({ p }: { p: Play }) {
 
       {phase === 'montage' && (
         <div class="lower montage" role="status">
+          <div class="rewinds">{ask}</div>
           <p class="auto"><Forward />{playedFor(p.skipped.value)}</p>
           <p class="line">{p.caption.value}</p>
           {p.why.value && <p class="hint">{p.why.value}</p>}
@@ -160,19 +164,14 @@ function Court({ p }: { p: Play }) {
 
       {phase === 'ending' && shout && (
         <div class={`lower ending ${shout.good ? 'good' : 'bad'}`} role="status">
+          <div class="rewinds">{ask}</div>
           <strong class="shout">{shout.text}</strong>
           <p class="line">{p.caption.value}</p>
           {!p.practice && <Bars bars={p.bars.value} />}
         </div>
       )}
 
-      {phase === 'replay' && again && (
-        <div class="lower replay" role="status">
-          <p class="auto"><Rewind />Replay</p>
-          <strong key={again.what}>{again.what}</strong>
-          <p class="line">{again.who}</p>
-        </div>
-      )}
+      {phase === 'replay' && again && <Replay again={again} whole={() => p.fromStart()} />}
 
       <div class="foot" ref={foot}>
         {phase === 'shot' && decision.value && (listed && sticks ? <List p={p} d={decision.value} /> : <Panel p={p} d={decision.value} sticks={sticks} />)}
@@ -183,6 +182,19 @@ function Court({ p }: { p: Play }) {
     </div>
   );
 }
+
+/** The words under a replay. */
+export const Replay = ({ again, whole, once }: { again: Again; whole: () => void; once?: (() => void) | undefined }) => (
+  <div class="lower replay" role="status">
+    <div class="rewinds">
+      {again.more && <button type="button" class="see-again" onClick={whole}><Rewind />From the serve</button>}
+      {once && <button type="button" class="see-again" onClick={once}><Rewind />Watch again</button>}
+    </div>
+    <p class="auto"><Rewind />Replay</p>
+    {again.what && <strong key={again.what}>{again.what}</strong>}
+    <p class="line">{again.who}</p>
+  </div>
+);
 
 const Lesson = ({ hint }: { hint: Hint }) => (
   <p class={hint.title ? 'hint lesson' : 'hint'} role="status">{hint.title && <strong>{hint.title}</strong>}{hint.text}</p>
