@@ -249,21 +249,22 @@ function bounce(nx: number, ny: number, nz: number, e: number, mu: number, climb
 
 const turfBounceAt = (ph: Physics, vn: number): number => ph.turfBounce * (1 - 0.0125 * Math.min(20, Math.abs(vn)));
 /**
- * What the glass does with a smash. A ball that hits it faster than `hard` (m/s) comes off with only `rest` of what is on top of that, and
- * one that left the racket with a lot of topspin already from `spun` on: it grips the glass and goes up instead of back. How much of a
- * climber a ball is grows between `from` and `to` rad/s; `lift` is what it gets on top for every m/s that it slips faster than `slip`, and
- * `most` the most that the glass can give any ball, in m/s. So a kick leaves over the side, and only a really hard ball comes back over the net.
+ * What the glass does with a smash, in m/s. A flat ball that hits it faster than `hard` dies there: for every m/s on top of that it comes off
+ * `dies` slower, down to `least`. One that left the racket with a lot of topspin grips the glass and goes up instead of back: from `spun` on it
+ * comes off with only `rest` of what is on top. How much of a climber a ball is grows between `from` and `to` rad/s; `lift` is what it gets for
+ * every m/s that it slips faster than `slip`, and `most` the most that the glass can give any ball. So a kick leaves over the side, a flat
+ * smash is hard to dig out of the corner, and only topspin close to the net brings a ball back over it.
  */
-export const CLIMB = { hard: 10.8, spun: 5.6, rest: 0.16, dies: 1, from: 90, to: 200, slip: 5, lift: 1, most: 5.5, least: 2 };
-/** What counted before balls outside the court. */
-const CLIMB_BEFORE = { ...CLIMB, hard: 9.7, spun: 7.1, rest: 0.08, dies: -0.08, least: 0 };
+export const CLIMB = { hard: 10.6, spun: 5.3, rest: 0.17, dies: 0.9, from: 90, to: 200, slip: 5, lift: 1, most: 5.5, least: 2, pow: 4.2, bend: 1.2 };
+/** What counted before `Rules.Outside`, when a hard flat ball came off as fast as a good one. */
+const CLIMB_BEFORE = { ...CLIMB, hard: 9.7, spun: 7.1, rest: 0.08, dies: -0.08, least: 0, pow: 1, bend: 1 };
 const plainGlass = (ph: Physics, vn: number): number => ph.glassBounce * (1 - 0.0085 * Math.min(35, vn));
 export function glassBounceAt(ph: Physics, vn: number, climber = 0): number {
   const v = Math.abs(vn);
-  const { hard, spun, rest, dies, least } = ph.outside ? CLIMB : CLIMB_BEFORE;
-  const from = hard + (spun - hard) * (ph.outside ? climber * climber : climber);
+  const { hard, spun, rest, dies, least, pow, bend } = ph.outside ? CLIMB : CLIMB_BEFORE;
+  const from = hard + (spun - hard) * climber ** bend;
   if (!ph.climbs || v <= from) return plainGlass(ph, v);
-  return Math.max(least, plainGlass(ph, from) * from + (rest * climber - dies * (1 - climber)) * (v - from)) / v;
+  return Math.max(least, plainGlass(ph, from) * from + (rest * climber - dies * (1 - climber) ** pow) * (v - from)) / v;
 }
 
 export interface ServeBox {

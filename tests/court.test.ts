@@ -92,11 +92,13 @@ describe('where a ball may go', () => {
     expect(losesPoint(side.end)).toBe(false);
   });
 
-  test('a ball that bounces in and flies back over the net wins the point too', () => {
-    const f = hit(through([0, -1.5, 2.9], [0, 6, 0.033], 0.3));
+  test('a ball with topspin that bounces in and flies back over the net wins the point too, and a flat one dies at the glass', () => {
+    const flat = through([0, -1.5, 2.9], [0, 6, 0.033], 0.3);
+    const f = hit({ ...flat, wx: -250 });
     expect(f.bounced).toBe(true);
     expect(f.end).toBe(End.CameBack);
     expect(losesPoint(f.end)).toBe(false);
+    expect(hit(flat).end).toBe(End.SecondBounce);
   });
 
   test('both teams play by the same rules', () => {

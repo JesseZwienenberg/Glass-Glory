@@ -55,7 +55,7 @@ export function lateFor(depth: number, z: number, beside: number, speed: number)
   return Math.max(past, knees);
 }
 /** Seconds that somebody waits to see whether the ball really leaves the court before they run out after it. Whoever is steered makes up their own mind. */
-export const DOUBTS = 0.65;
+export const DOUBTS = 0.5;
 /** Where a player likes to have the ball. */
 const COMFORT_REACH = 0.7;
 

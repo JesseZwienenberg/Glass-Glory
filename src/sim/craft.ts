@@ -43,22 +43,22 @@ export const CRAFT = {
   /** Share of the pace of a master that somebody of level 8 lacks. */
   muscle: {
     serve: 0.26, return: 0.26, ground: 0.36, chiquita: 0.14, lob: 0, bajada: 0.45, boast: 0, volley: 0.26, block: 0.13,
-    bandeja: 0.3, vibora: 0.39, smash: 0.3, kick: 0.6, drop: 0, rulo: 0.2,
+    bandeja: 0.3, vibora: 0.39, smash: 0.36, kick: 0.44, drop: 0, rulo: 0.2,
   } as Record<Shot, number>,
-  /** Share of the pace in `DATA` that a master gets on a smash, and what goes off it for every metre further from the net than `from`, up to `to`: a share of all that is faster than `above`, in m/s. */
-  heavy: { smash: 0.85, kick: 1.1, vibora: 0.9 } as Partial<Record<Shot, number>>,
-  far: { from: 2.5, to: 6.5, above: 12, less: { smash: 0.14, kick: 0.08 } as Partial<Record<Shot, number>> },
+  /** Share of the pace in `DATA` that a master gets on a smash or a víbora, and what goes off it for every metre further from the net than `from`, up to `to`: a share of all that is faster than `above`, in m/s. */
+  heavy: { smash: 0.9, kick: 1.15, vibora: 0.9 } as Partial<Record<Shot, number>>,
+  far: { from: 2.5, to: 6.5, above: 12, less: { smash: 0.14, kick: 0.1 } as Partial<Record<Shot, number>> },
   /**
-   * From this green on a smash gets softer more quickly, and wilder. A kick loses even more: the flat smash stays the hardest ball that somebody has.
-   * `rest` is the share of `muscle` that counts from there on, `wild` the extra spread at level 8.
+   * From this green on a smash gets wilder, and a flat one also softer more quickly, while a kick has lost most of its pace by then: whoever is new
+   * to it hits their flat smash harder. `rest` is the share of `muscle` that counts from there on, `wild` the extra spread at level 8.
    */
-  knee: { smash: { from: 0.75, rest: 2, wild: 2 }, kick: { from: 0.62, rest: 0.6, wild: 1 } } as Partial<Record<Shot, Knee>>,
+  knee: { smash: { from: 0.75, rest: 1.55, wild: 2 }, kick: { from: 0.63, rest: 1, wild: 1 } } as Partial<Record<Shot, Knee>>,
   /**
    * The share of a master's smash that hardly anybody of level 7 or weaker gets past, whatever the racket or the training: with
    * more a ball can come back over the net. `left` is what still counts of the rest, `more` what every bit less green than
    * `from` adds to the share.
    */
-  roof: { share: { smash: 0.71, kick: 0.51 } as Partial<Record<Shot, number>>, from: 0.83, more: 3.5, left: 0.25 },
+  roof: { share: { smash: 0.67, kick: 0.51 } as Partial<Record<Shot, number>>, from: 0.83, more: 3.5, left: 0.25 },
   /** Extra spread at level 8 for a shot that takes years to learn. It goes away quickly at first and slowly at the end. */
   tricky: {
     serve: 0, return: 0, ground: 0, chiquita: 0.15, lob: 0.1, bajada: 0.4, boast: 0.3, volley: 0, block: 0,

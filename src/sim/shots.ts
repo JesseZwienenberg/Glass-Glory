@@ -254,7 +254,7 @@ export const SPINS: Record<Shot, SpinDial> = {
   drop: dial('slice', 0.4, -175),
   rulo: dial('topspin', 0.5, 400, { least: 150, dear: 0.6, tries: [0, 1] }),
 };
-/** When a kick smash without topspin was the hardest flat smash there was. */
+/** When the dial of a kick smash still went down to no topspin at all, and all that spin cost a lot of pace. */
 const SPINS_FLAT: Readonly<Record<Shot, SpinDial>> = { ...SPINS, kick: dial('topspin', 0.75, 350, { cost: 0.4, dear: 3, drain: 0.15 }) };
 /** The ones that used to be cheaper. */
 const SPINS_BEFORE: Readonly<Record<Shot, SpinDial>> = {

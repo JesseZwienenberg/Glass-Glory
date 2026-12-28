@@ -39,7 +39,7 @@ describe('what a level does', () => {
       return spreadFactor(strokeOf(hands(p), { shot, risk: 'normal', power, spin: SPINS[shot].usual }), ball(p), 1);
     };
     for (const level of LEVELS)
-      for (const shot of ['serve', 'return', 'ground', 'volley', 'bandeja', 'kick'] as const) expect(speed(average(level), 'smash'), `${shot} ${level}`).toBeGreaterThan(speed(average(level), shot));
+      for (const shot of ['serve', 'return', 'ground', 'volley', 'bandeja', 'kick'] as const) expect(speed(average(level), 'smash', 1), `${shot} ${level}`).toBeGreaterThan(speed(average(level), shot, 1));
     for (const power of [0, 1]) expect(wide(8, 'smash', power)).toBeGreaterThan(1.8 * wide(6, 'smash', power));
     // And the rest of what they hit is slower as well.
     for (const shot of ['serve', 'ground', 'volley'] as const) expect(speed(average(8), shot), shot).toBeLessThan(0.82 * speed(average(0), shot));
@@ -119,8 +119,8 @@ describe('a smash that nobody gets to', () => {
     const tries = 80;
     for (const shot of ['smash', 'kick'] as const)
       for (const power of [0, 0.5, 1])
-        for (const spin of [0.25, 0.6, 1])
-          for (const [tx, deep] of [[0, 4], [0, 7], [-3, 5], [3, 5], [overSide(1, -1), OVER_SIDE], [overSide(1, 1), OVER_SIDE]] as const) {
+        for (const spin of [0, 0.4, 0.75, 1])
+          for (const [tx, deep] of [[0, 4], [0, 7], [-3, 5], [3, 5], [1.5, 7.5], [1.5, 8.4], [overSide(1, -1), OVER_SIDE], [overSide(1, 1), OVER_SIDE]] as const) {
             const s = strokeOf(hands(p), { shot, risk: 'normal', power, spin });
             const ty = deep * DIR;
             solveLaunch(physics, s, c, flightTime(c, s, tx, ty), tx, ty, l);
