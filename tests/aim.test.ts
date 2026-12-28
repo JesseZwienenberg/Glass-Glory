@@ -1,5 +1,6 @@
 /** Where I want a ball to go, from the list of shots on: with a director who only remembers what he is asked to show. */
 import { expect, test, vi } from 'vitest';
+import { place } from '../src/match/film.ts';
 import { Session, newSave } from '../src/match/session.ts';
 import type { Layers } from '../src/view/overlay.ts';
 import type { Director, Events, Live, PlayOptions } from '../src/view/director.ts';
@@ -11,8 +12,8 @@ vi.stubGlobal('window', globalThis);
 const { Play } = await import('../src/app/play.ts');
 type Play = InstanceType<typeof Play>;
 
-/** Plays the points that matter, and calls `at` whenever I can hit the ball. */
-function decisions(seed: number, at: (p: Play, on: Events, layers: () => Layers) => void): void {
+/** Plays the points that matter, and calls `at` whenever I can hit the ball, and `runs` for every sixtieth of a second in between. */
+function decisions(seed: number, at: (p: Play, on: Events, layers: () => Layers) => void, runs?: (p: Play, director: Director) => void): void {
   vi.useFakeTimers();
   let live: Live | null = null;
   let layers: Layers | null = null;
@@ -20,19 +21,25 @@ function decisions(seed: number, at: (p: Play, on: Events, layers: () => Layers)
   const director = {
     on, untricked: false, me: 0, t: 0, target: null, marks: null, view: 'behind', approach: (_: unknown, least: number) => least,
     flows: false, skip: (then: () => void) => then(),
-    roll: (_: unknown, o: PlayOptions) => { live = o.live ?? null; }, layers: (l: Layers | null) => { layers = l; }, setTags: () => {},
+    roll: (_: unknown, o: PlayOptions) => { live = o.live ?? null; director.t = o.from ?? director.t; }, layers: (l: Layers | null) => { layers = l; }, setTags: () => {},
   } as unknown as Director;
   const s = new Session(newSave(setupFor(seed), 0));
   const p = new Play(s, ['You', 'Bea', 'Cas', 'Dee'], director, { changed: () => {}, played: () => {}, done: () => {} });
   p.start();
-  for (let n = 0; n < 3000 && !s.over; n++) {
+  for (let n = 0; n < (runs ? 60000 : 3000) && !s.over; n++) {
     if (p.phase.value === 'shot') {
       at(p, director.on, () => layers!);
       if (p.phase.value === 'shot') p.confirm();
     } else if (p.phase.value === 'tell') p.confirm();
     // The ball is already on its way while the screen still says what the point is worth.
-    else if (['stakes', 'live'].includes(p.phase.value) && live && s.moment().kind !== 'done') {
-      const { due, tick } = live as Live;
+    else if (['stakes', 'live'].includes(p.phase.value) && live && (s.moment().kind !== 'done' || (runs && director.t < s.film!.over!.at))) {
+      const { due, tick, drive } = live as Live;
+      if (runs && due > director.t + 1 / 60) {
+        director.t = Math.max(director.t, s.since) + 1 / 60;
+        drive(director.t);
+        runs(p, director);
+        continue;
+      }
       director.t = due;
       if (tick(due)) director.on.freeze!();
     } else {
@@ -99,4 +106,25 @@ test('a finger that the browser takes away leaves no spot behind', () => {
     expect(p.decision.value!.choice).toMatchObject({ tx: choice.tx, ty: choice.ty });
   });
   expect(n).toBeGreaterThan(3);
+});
+
+test('a ball that comes to me has a place on the floor from the moment they hit it, whatever my thumb does, and so has one that goes out', () => {
+  const n = { mine: 0, out: 0 };
+  for (const seed of [5, 6, 7]) {
+    decisions(seed, (_, on) => on.steer!({ kind: 'push', x: 0, y: 1, pace: 1 }), (p, d) => {
+      const s = p.session;
+      if (!s.free) return;
+      const chased = s.chaser(d.t) === s.me;
+      const { stand, take, push } = d.marks!;
+      expect(stand !== null || take !== null).toBe(s.taker === s.me || chased);
+      if (!take) return;
+      n[chased ? 'out' : 'mine']++;
+      // The arrow points there, and not to the net.
+      const me = place(s.film!, s.me, d.t, { x: 0, y: 0, vx: 0, vy: 0 });
+      const far = Math.hypot(take.x - me.x, take.y - me.y);
+      if (push && far > 0.5) expect(((take.x - me.x) * push.x + (take.y - me.y) * push.y) / far).toBeGreaterThan(0.99);
+    });
+  }
+  expect(n.mine).toBeGreaterThan(200);
+  expect(n.out).toBeGreaterThan(20);
 });

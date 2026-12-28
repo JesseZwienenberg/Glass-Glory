@@ -236,6 +236,7 @@ export class Director {
   marks: Marks | null = null;
   private readonly guide = new Guide();
   private guiding = 0;
+  private feet = { x: 0, y: 0 };
   /** How far each view is turned, from -1 (seen from the left) to 1. */
   private turns: Record<View, number> = straight();
   /** Moments of this film with a camera of their own, and the one that is on now. */
@@ -830,8 +831,12 @@ export class Director {
     const seen = this.mode === 'film' && !this.filming && marks !== null && !(this.frozen && this.close);
     const running = seen && !this.frozen;
     this.guiding = chase(this.guiding, seen ? 1 : 0, 10);
-    const me = seen ? this.troupe.at(this.me) : null;
-    this.guide.update(this.guiding, marks, { x: me?.x ?? 0, y: -(me?.z ?? 0) }, this.t, chase);
+    if (seen) {
+      const { x, z } = this.troupe.at(this.me);
+      this.feet = { x, y: -z };
+    }
+    // On its way out the ring stays where it was.
+    this.guide.update(this.guiding, marks, this.feet, this.t, chase);
     if (stick && running && !stick.moved && !stick.held && this.clock - stick.since > TAP) {
       stick.held = true;
       this.on.steer?.({ kind: 'stay' });

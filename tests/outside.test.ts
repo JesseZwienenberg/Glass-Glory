@@ -310,9 +310,9 @@ describe('my own player', () => {
   test('stays outside when I let go there, and comes back in when I push back', () => {
     const helm = new Helm(0);
     helm.set({ kind: 'push', x: 1, y: 0 });
-    helm.next(1, 0.5, at(6, -1), null, exit);
+    helm.next(1, 0.5, at(6, -1), exit);
     helm.set({ kind: 'off' });
-    expect(isOutside(helm.next(1.2, 0.5, at(6.4, -1), null, exit)![0])).toBe(true);
+    expect(isOutside(helm.next(1.2, 0.5, at(6.4, -1), exit)![0])).toBe(true);
     const [x, y] = wayOut(0, at(8, 2), -1, 0, exit);
     expect(isOutside(x)).toBe(false);
     expect(y).toBeLessThan(0);

@@ -13,7 +13,7 @@ import { shotLine } from '../content/help.ts';
 import { LATER_TEXT, TRAIT_TEXT, shotText } from '../data/shots.ts';
 import { place, riseOf, trace, type Film, type Rise } from '../match/film.ts';
 import { coachLine, describe } from '../match/explain.ts';
-import { Helm, WALK } from '../match/helm.ts';
+import { Helm, type Take } from '../match/helm.ts';
 import { asPlayedNow, clampTarget, plainChoice, plainTarget, powerOf, shotsAt, spinOf, usualSpin, wayFor, waysOf, withPower, withSpin, type Chance, type Way, type When } from '../match/options.ts';
 import { under } from '../match/overhead.ts';
 import { blurFor, dangerOf, isSafe, lightOf, newField, newLight, remark, startChoice, takenBy, theirReach, traitsOf } from '../match/read.ts';
@@ -130,6 +130,12 @@ export interface Quiz {
 }
 
 const spot = { x: 0, y: 0, vx: 0, vy: 0 };
+
+/** The direction from one place to another, or null when that is hardly a step. */
+function towards(a: { x: number; y: number }, b: { x: number; y: number }): { x: number; y: number } | null {
+  const long = Math.hypot(b.x - a.x, b.y - a.y);
+  return long < 0.4 ? null : { x: (b.x - a.x) / long, y: (b.y - a.y) / long };
+}
 
 export class Play {
   readonly phase = signal<Phase>('wait');
@@ -437,19 +443,25 @@ export class Play {
   /** My finger, on its way to my legs. */
   private drive(t: number): void {
     const s = this.session;
+    let takes: readonly Take[] = [];
     if (s.free && t >= s.since) {
       const here = place(s.film!, s.me, t, spot);
       const exit = s.exit(t);
-      const to = this.twoSticks ? this.helm.stroll(t, s.since, here, () => s.way(t, WALK), exit)
-        : this.helm.next(t, s.since, here, this.helm.wish?.kind === 'off' ? s.place(t) : null, exit);
+      const { helm } = this;
+      takes = s.takes(t);
+      const { twoSticks } = this;
+      const to = twoSticks || (helm.wish && takes.length) ? helm.stroll(t, s.since, here, (slow) => s.way(t, twoSticks ? slow : 1), exit, takes)
+        : helm.next(t, s.since, here, exit);
       if (to) {
         s.steer(t, ...to);
         this.look();
       }
     }
     if (this.stand && t > this.stand.at) this.look();
-    const { wish, goal } = this.helm;
-    this.director.marks = { push: wish?.kind === 'push' && s.free ? wish : null, goal, stand: this.stand };
+    const { wish, goal, fetches } = this.helm;
+    // The arrow shows where I go, also when that is not where my thumb still pushes from before their hit.
+    const push = wish?.kind !== 'push' || !s.free ? null : fetches && takes.length ? towards(place(s.film!, s.me, t, spot), fetches) : wish;
+    this.director.marks = { push, goal, stand: this.stand, take: this.stand ? null : ((fetches && takes.length ? fetches : takes[0]) ?? null) };
   }
 
   /** Looks again at the ball that is in the air: whose it is, and whether it is one to run under. */
@@ -473,7 +485,9 @@ export class Play {
     const mine = taker === s.me && stroke && !s.rally!.contacts[Kind.Serve]!.ok;
     const [first] = mine ? s.chances() : [];
     const out = first?.when === 'outside' ? first.best : null;
-    const spot = out ? { x: out.x, y: out.y, r: BESIDE, t: out.t } : mine ? under(s.rally!, stroke, s.me, this.director.t - s.since) : null;
+    // Also for a lob that is on its way out: without the circle everybody would know.
+    const above = mine || s.chaser(this.director.t) === s.me;
+    const spot = out ? { x: out.x, y: out.y, r: BESIDE, t: out.t } : above && stroke ? under(s.rally!, stroke, s.me, this.director.t - s.since) : null;
     if (this.seen !== s.since) this.calling = false;
     if (spot && !this.stand && !this.calling) this.calling = early(out ? 'runOut' : 'stand', 6);
     this.stand = spot && { ...spot, at: s.since + spot.t, out: out !== null };
@@ -481,11 +495,22 @@ export class Play {
       this.seen = s.since;
       this.hooks.changed();
       this.news = null;
-      const id = this.stand ? (out ? 'outside' : 'under') : s.free && taker >= 0 && teamOf(taker) !== teamOf(s.me) ? (this.twoSticks ? 'sticks' : 'steer') : null;
+      const id = this.newsOf(mine === true, out !== null);
       if (id && !this.practice && !settings.value.seen.includes(id) && (!this.guided || STOPS[id].after.every((x) => settings.value.seen.includes(x)))) this.news = { id, at: s.since + SHOWN };
       this.ease();
     }
     if (this.phase.peek() === 'live') this.nameStand();
+  }
+
+  /** What there is to tell about the ball that has just been hit, to somebody who has not heard it yet. */
+  private newsOf(mine: boolean, out: boolean): Stop | null {
+    const s = this.session;
+    if (mine && this.stand) return out ? 'outside' : 'under';
+    if (!s.free || s.taker < 0) return null;
+    const how = this.twoSticks ? 'sticks' : 'steer';
+    if (teamOf(s.taker) !== teamOf(s.me)) return how;
+    // It takes a ball that is on its way for a while, or there is nothing to see yet.
+    return mine && settings.value.seen.includes(how) && (s.pause ?? 0) > s.since + SHOWN + 0.2 ? 'fetch' : null;
   }
 
   /** The word next to the place to stand. */
@@ -610,7 +635,7 @@ export class Play {
     batch(() => {
       this.next.value = -1;
       // Only the ring around my feet: that says which one I am.
-      this.director.marks = { push: null, goal: null, stand: null };
+      this.director.marks = { push: null, goal: null, stand: null, take: null };
       this.power.value = powerOf(choice);
       this.spin.value = spinOf(choice);
       this.decision.value = { ways, picked: false, safe: this.quiz || mine || start !== startChoice || !isSafe(r, choice) ? null : choice.shot, later: [], mate: s.claimed ? this.names.names[s.mate]! : null, choice, chance: 0, fenced: false, warning: '', fence: '', speed: 0, height: 0, up: { at: 'bounce', z: 0 }, foresee: null, signs: [], advice: this.advice };

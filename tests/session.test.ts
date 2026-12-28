@@ -322,7 +322,7 @@ describe('running along', () => {
         ball = x.since;
         if (pushes(x, t)) helm.set({ kind: 'push', x: 0, y: 1 });
         else if (!helm.idle) helm.set({ kind: 'off' });
-        const way = helm.stroll(t, x.since, place(x.film!, 0, t, spot), () => x.way(t, WALK));
+        const way = helm.stroll(t, x.since, place(x.film!, 0, t, spot), (slow) => x.way(t, slow), x.exit(t), x.takes(t));
         if (way && helm.idle) {
           if (way[2] === WALK) n.walks++;
           else if (x.taker === 0 || x.chaser(t) === 0) n.runs++;
@@ -353,6 +353,12 @@ describe('running along', () => {
     expect(mine).toBeGreaterThan(40);
     expect(hit / mine).toBeGreaterThan(0.95);
     expect(runs).toBeGreaterThan(5);
+  });
+
+  test('a thumb that only knows one way still gets to a ball that is mine, because nobody can turn it in time', () => {
+    const { mine, hit } = strolling(() => true);
+    expect(mine).toBeGreaterThan(40);
+    expect(hit / mine).toBeGreaterThan(0.95);
   });
 
   test('running to the ball of my partner lets me hit it, or leave it to them after all', () => {
