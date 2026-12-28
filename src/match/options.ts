@@ -209,30 +209,23 @@ export function flightTimeOf(r: Rally, ch: Choice): number {
   return flightTime(r.contacts[ch.contact]!, strokeOf(seat.skills, ch, undefined, dropsFrom(r.contacts[ch.contact]!)), ch.tx, ch.ty);
 }
 
-/** Where most players would go after this shot. */
-export function usualSpot(r: Rally, ch: Choice): [number, number] {
-  const h = r.hitter;
-  const team = teamOf(h);
+/** Where one of the hitting pair goes after this shot: where most players would, or where they have been called to. */
+function spotAfter(r: Rally, ch: Choice, seat: number): [number, number] {
+  const team = teamOf(seat);
   const first = team === 0 ? 2 : 0;
   const up = (Math.abs(r.bodies[first]!.y) + Math.abs(r.bodies[first + 1]!.y)) / 2 < 5;
-  const line = lineAfter(r.ctx, team, meant(ch, r.contacts[ch.contact]!), Math.abs(r.contacts[ch.contact]!.y), Math.abs(ch.ty), flightTimeOf(r, ch), up);
-  return [spotX(r.ctx, h, line, ch.tx), -facing(team) * lineDepth(r.ctx, h, line)];
+  const { line: called, crossed } = r.called[team];
+  const line = called ?? lineAfter(r.ctx, team, meant(ch, r.contacts[ch.contact]!), Math.abs(r.contacts[ch.contact]!.y), Math.abs(ch.ty), flightTimeOf(r, ch), up);
+  return [spotX(r.ctx, seat, line, ch.tx, crossed), -facing(team) * lineDepth(r.ctx, seat, line)];
 }
+export const usualSpot = (r: Rally, ch: Choice): [number, number] => spotAfter(r, ch, r.hitter);
 
 /** Where a sensible pair goes after the ball that is now on its way to the other side, for one of the two. */
 export const usualLine = (r: Rally, seat: number): [number, number] =>
-  clampSpot(teamOf(seat), spotX(r.ctx, seat, r.line, r.landX), -facing(teamOf(seat)) * lineDepth(r.ctx, seat, r.line));
+  clampSpot(teamOf(seat), spotX(r.ctx, seat, r.line, r.landX, r.called[teamOf(seat)].crossed), -facing(teamOf(seat)) * lineDepth(r.ctx, seat, r.line));
 
 /** The usual spot of my partner after my shot. They decide for themselves, so this is a guess. */
-export function mateSpot(r: Rally, ch: Choice): [number, number] {
-  const h = r.hitter;
-  const team = teamOf(h);
-  const first = team === 0 ? 2 : 0;
-  const up = (Math.abs(r.bodies[first]!.y) + Math.abs(r.bodies[first + 1]!.y)) / 2 < 5;
-  const line = lineAfter(r.ctx, team, meant(ch, r.contacts[ch.contact]!), Math.abs(r.contacts[ch.contact]!.y), Math.abs(ch.ty), flightTimeOf(r, ch), up);
-  const mate = h ^ 1;
-  return [spotX(r.ctx, mate, line, ch.tx), -facing(team) * lineDepth(r.ctx, mate, line)];
-}
+export const mateSpot = (r: Rally, ch: Choice): [number, number] => spotAfter(r, ch, r.hitter ^ 1);
 
 export function withSpot(r: Rally, ch: Choice): Choice {
   const [px, py] = usualSpot(r, ch);
