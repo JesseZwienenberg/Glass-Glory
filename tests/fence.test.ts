@@ -93,10 +93,11 @@ describe('the side fence', () => {
     let dropped = 0;
     let won = 0;
     let n = 0;
-    const list = rulos(24, 2);
+    // Many different balls: from one to the next this goes from nearly never to half of the time.
+    const list = rulos(120, 2);
     for (const at of list) {
       said += previewShot(at.r, at.ch).drops;
-      for (const { f, after } of tries(at, 150)) {
+      for (const { f, after } of tries(at, 40)) {
         n++;
         if (losesPoint(f.end) || !f.held) continue;
         dropped++;
