@@ -2,7 +2,7 @@ import { ARM, Kind, MAX_HEIGHT, OVERHEAD_FROM, SHOOTS_UP, lateFor, halfVolleyOf,
 import type { Seat } from './context.ts';
 import { HALF_WIDTH, OUTER_LENGTH, OUTER_WIDTH, facing, sideFenceHeight, sideGlassHeight } from './court.ts';
 import { alongWith, setOff, timeToReach, type Body } from './movement.ts';
-import { BALL_RADIUS, HELD_UP, WIRE, bites, climberOf, deadOf, glassAlong, glassBounceAt, glassLift, glassOn, glassShare, type Physics } from './physics.ts';
+import { BALL_RADIUS, HELD_UP, WIRE, bites, climberOf, deadOf, glassAlong, glassBounceAt, glassLift, glassOn, glassShare, skimOf, slicerOf, type Physics } from './physics.ts';
 
 const G = 9.81;
 
@@ -165,10 +165,15 @@ export function foreseeReply(
     if (ph.climbs) {
       const climber = climberOf(top);
       climb = glassLift(ph, 0.85 * climb, 0.85 * Math.abs(slide), climber, glassShare(ph, ux, climber));
-      off = 0.94 * glassBounceAt(ph, ud, climber) + glassOn(ph, ud, glassShare(ph, ux, climber), tx + ux * toGlass) / ud;
+      off = 0.94 * glassBounceAt(ph, ud, climber, slicerOf(top)) + glassOn(ph, ud, glassShare(ph, ux, climber), tx + ux * toGlass) / ud;
       across = 1 - Math.min(0.8, climb / (Math.abs(slide) + 0.1));
       if (ux !== 0) across = glassAlong(ph, ux * across, climber) / ux;
       rise = uz - dive * toGlass + climb;
+      const keeps = skimOf(ph, ud, climber, slicerOf(top));
+      if (keeps < 1) {
+        across *= keeps;
+        rise *= keeps;
+      }
       from = BALL_RADIUS + Math.max(0, uz * toGlass - 0.5 * dive * toGlass * toGlass);
       up = toGlass + (rise + Math.sqrt(Math.max(0, rise * rise + 2 * FLOATS * from))) / FLOATS;
     }

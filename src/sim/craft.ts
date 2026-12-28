@@ -62,9 +62,11 @@ export const Rules = {
   Brake: 25,
   /** A ball that comes from outside the court around the net doesn't go through the post of it, and whoever plays one aims wide of that post. */
   Post: 26,
+  /** A hard ball comes off the glass slower, but the way it should: with slice it stays low and keeps coming, and it never drops dead there or slides off to the side. There is no 27 here yet: that number belongs to a change that goes online first. */
+  Skim: 28,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
-export const NOW: Rules = Rules.Post;
+export const NOW: Rules = Rules.Skim;
 
 /** The average attribute of a level 8 and of the very best, a level 0. */
 const NOVICE = 41;
