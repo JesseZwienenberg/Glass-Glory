@@ -100,7 +100,7 @@ export interface Physics {
   guards: boolean;
   /** The post of the net also stops a ball that goes past it outside the court. False for points from before that: then only one that came in right beside the net met it. */
   posts: boolean;
-  /** A hard ball without topspin comes off the glass slower, but it goes the way it should, see `skimOf`. False for points from before that: then it dropped dead there, or slid along the glass. */
+  /** A hard ball without topspin comes off the glass slower, but it goes the way it was going, see `skimOf`, and a bajada on the backhand is no smash. False for points from before that: then such a ball dropped dead at the glass, or slid along it. */
   skims: boolean;
   windX: number;
   windY: number;
@@ -280,6 +280,8 @@ export class Flight {
   tidy = true;
   /** `Physics.arm` of the point it was hit in. */
   arm = true;
+  /** `Physics.skims` of the point it was hit in. */
+  skims = true;
   /** `Physics.angles` of the point it was hit in. */
   angles = true;
   /** `Physics.steep` of the point it was hit in. */
@@ -377,19 +379,18 @@ const turfBounceAt = (ph: Physics, vn: number): number => ph.turfBounce * (1 - 0
  * It is only for a ball that meets the glass towards the corner: nothing up to `middle` metres from the middle and all of it from `corner`. Closer
  * to the middle a ball does not leave over the side in time, and with that speed it would come back over the net instead.
  */
-export const CLIMB = { hard: 10.6, spun: 5.3, rest: 0.17, dies: 0.13, from: 90, to: 200, slip: 5, lift: 1, most: 5.5, least: 2, pow: 4.2, bend: 1.2, along: 1.4, shared: 1.4, slides: 1, across: 3, curl: 0.3, on: 1, usual: 16, harder: 0.25, furthest: 1.5, middle: 3, corner: 3.4, slices: { from: 100, to: 200, keeps: 0.8 } };
+export const CLIMB = { hard: 10.6, spun: 5.3, rest: 0.17, dies: 0.9, slows: 0.13, fades: 8, from: 90, to: 200, slip: 5, lift: 1, most: 5.5, least: 2, pow: 4.2, bend: 1.2, along: 1.4, shared: 1.4, slides: 1, across: 3, curl: 0.3, on: 1, usual: 16, harder: 0.25, furthest: 1.5, middle: 3, corner: 3.4, slices: { from: 100, to: 200, keeps: 0.8 } };
 /** What counted before `Rules.Outside`, when a hard flat ball came off as fast as a good one. */
 const CLIMB_BEFORE = { ...CLIMB, hard: 9.7, spun: 7.1, rest: 0.08, dies: -0.08, least: 0, pow: 1, bend: 1 };
-/** What counted from then until `Rules.Skim`, when it dropped dead there. */
-const CLIMB_DEAD = { ...CLIMB, dies: 0.9 };
-const climbOf = (ph: Physics): typeof CLIMB => (ph.skims ? CLIMB : ph.outside ? CLIMB_DEAD : CLIMB_BEFORE);
+const climbOf = (ph: Physics): typeof CLIMB => (ph.outside ? CLIMB : CLIMB_BEFORE);
 const plainGlass = (ph: Physics, vn: number): number => ph.glassBounce * (1 - 0.0085 * Math.min(35, vn));
 export function glassBounceAt(ph: Physics, vn: number, climber = 0, slicer = 0): number {
   const v = Math.abs(vn);
   const { hard, spun, rest, dies, least, pow, bend } = climbOf(ph);
   const from = hard + (spun - hard) * climber ** bend;
   if (!ph.climbs || v <= from) return plainGlass(ph, v);
-  const e = Math.max(least, plainGlass(ph, from) * from + (rest * climber - dies * (1 - climber) ** pow) * (v - from)) / v;
+  const lost = dies * (1 - climber) ** pow;
+  const e = Math.max(least, plainGlass(ph, from) * from + (rest * climber - (ph.skims ? Math.min(CLIMB.slows, lost) : lost)) * (v - from)) / v;
   return ph.skims && slicer > 0 ? e + slicer * CLIMB.slices.keeps * (plainGlass(ph, v) - e) : e;
 }
 
@@ -400,7 +401,7 @@ export function glassBounceAt(ph: Physics, vn: number, climber = 0, slicer = 0):
  */
 export function skimOf(ph: Physics, vn: number, climber: number, slicer: number): number {
   const v = Math.abs(vn);
-  return !ph.skims || v <= CLIMB.hard ? 1 : 1 - (1 - climber) * (1 - glassBounceAt(ph, v, 0, slicer) / plainGlass(ph, v));
+  return !ph.skims || v <= CLIMB.hard ? 1 : 1 - (1 - climber) ** CLIMB.fades * (1 - glassBounceAt(ph, v, 0, slicer) / plainGlass(ph, v));
 }
 
 export interface ServeBox {
@@ -735,6 +736,7 @@ export function simulate(out: Flight, ph: Physics, team: number, l: Launch, rng:
   out.rescues = ph.rescues;
   out.tidy = ph.tidy;
   out.arm = ph.arm;
+  out.skims = ph.skims;
   out.angles = ph.angles;
   out.steep = ph.steep;
   out.chased = ph.chased;
