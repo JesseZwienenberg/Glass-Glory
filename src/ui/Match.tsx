@@ -128,6 +128,9 @@ function Court({ p }: { p: Play }) {
               })}
             </div>
           )}
+          {p.asks.value && (phase === 'live' || phase === 'shot' || (phase === 'montage' && !p.dead.value)) && p.shows('angle') && (
+            <button type="button" class="tool coach" aria-label="Watch the last point again" disabled={p.coach.value === 'asking'} onClick={() => p.askAgain()}><Rewind /><small>Replay</small></button>
+          )}
           {phase === 'shot' && p.coach.value !== 'used' && p.shows('coach') && (
             <button type="button" class="tool coach" disabled={p.coach.value === 'asking'} onClick={() => void p.askCoach()}>
               <Whistle /><small>{p.coach.value === 'ready' ? 'Coach' : 'Thinking'}</small>
@@ -155,7 +158,7 @@ function Court({ p }: { p: Play }) {
 
       {phase === 'montage' && (
         <div class="lower montage" role="status">
-          <div class="rewinds">{ask}</div>
+          <div class="rewinds">{p.dead.value && ask}</div>
           <p class="auto"><Forward />{playedFor(p.skipped.value)}</p>
           <p class="line">{p.caption.value}</p>
           {p.why.value && <p class="hint">{p.why.value}</p>}

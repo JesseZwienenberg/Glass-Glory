@@ -105,6 +105,8 @@ const BESIDE = 0.8;
 const STAND_TEXT = { out: 'Run out', net: 'To the net', under: 'Overhead' } as const;
 /** How fast a point goes by that I only watch, and that has to be over soon. */
 const BRISKLY = 1.25;
+/** Seconds of a point that come by once more when I have looked back at the one before it: the last hit is in it when that was not too long ago. */
+const RUN_UP = { least: 1, most: 2.5, hit: 0.4 };
 /** Parts of a match in which there is nothing to do but look. */
 export const LOOKING: ReadonlySet<Phase> = new Set<Phase>(['montage', 'ending', 'replay']);
 /** Far from the court, for what is not drawn yet. */
@@ -157,8 +159,10 @@ export class Play {
   readonly shout = signal<{ text: string; good: boolean } | null>(null);
   /** What the replay shows, and who did it. */
   readonly again = signal<Again | null>(null);
-  /** The point that has just been in the picture can be seen once more, until the next one is on its way. */
+  /** There is a point to see once more: the last one that was in the picture, until the ball of the next one is dead. */
   readonly asks = signal(false);
+  /** Whether the ball is dead in the point that plays itself. */
+  readonly dead = signal(false);
   readonly decision = signal<Decision | null>(null);
   /** One thing to know, for somebody who is new here. */
   readonly hint = signal<Hint | null>(null);
@@ -217,6 +221,10 @@ export class Play {
   /** The last point that was in the picture, and whether I have asked for it before the match went on. */
   private seenLast: Film | null = null;
   private wanted = false;
+  /** I have looked back in the middle of a point, and it goes on from film time `at`. What comes before that has already happened. `shot`: I was choosing one, and this was the hint with it. */
+  private resumes: { at: number; shot: { hint: Hint | null } | null } | null = null;
+  /** Puts the point that plays itself back on court, from film time `from` on. */
+  private passing: ((from: number) => void) | null = null;
   private timers: number[] = [];
   private then: (() => void) | null = null;
   /** What a second try starts from, until it has been used. */
@@ -264,9 +272,8 @@ export class Play {
     if (this.session.rally) {
       this.announce();
       this.stakes.value = this.stakes.peek();
-      const film = this.session.film!;
       // Somebody who comes in halfway needs a ball more to see what is going on.
-      this.watch(film, Math.max(0, (film.strokes.at(this.quiz ? -2 : -1)?.at ?? 0) - 0.4));
+      this.watch(Math.max(0, (this.session.film!.strokes.at(this.quiz ? -2 : -1)?.at ?? 0) - 0.4));
     } else this.between();
   }
 
@@ -348,16 +355,41 @@ export class Play {
     });
   }
 
-  /** I want to see that again: the point that has just ended, also when everybody walks to the next one already. */
+  /** I want to see that again: the point that has just ended, also when everybody walks to the next one already or when that is being played. */
   askAgain(): void {
     const film = this.seenLast;
-    if (!film || !this.asks.peek()) return;
+    const phase = this.phase.peek();
+    if (!film || !this.asks.peek() || phase === 'replay' || phase === 'tell' || this.coach.peek() === 'asking') return;
     buzz(6);
-    if (this.phase.peek() === 'stakes') this.rerun(film, false, () => this.walkOn(false));
-    else {
+    if (phase === 'ending' || (phase === 'montage' && !this.reveal)) {
       this.wanted = true;
       this.goOn();
-    }
+    } else if (phase !== 'shot' && phase !== 'montage' && this.director.t <= 0) this.rerun(film, false, () => this.walkOn(false));
+    else this.lookBack(film, phase);
+  }
+
+  /** The point on court waits, down to where the ball hangs and what I had chosen, and goes on when I have seen the one before it. */
+  private lookBack(film: Film, phase: Phase): void {
+    const { director, then } = this;
+    const { t: at, target } = director;
+    if (phase === 'stakes') firstTime('yours');
+    // Whoever looks back twice in a row is not back where it was yet.
+    const resumes = this.resumes ?? { at, shot: phase === 'shot' ? { hint: this.hint.peek() } : null };
+    this.next.value = -1;
+    this.hint.value = null;
+    director.setTags([]);
+    this.rerun(film, false, () => {
+      director.target = target;
+      this.then = then;
+      if (phase === 'montage') {
+        this.phase.value = 'montage';
+        this.passing!(Math.max(0, at - RUN_UP.least));
+        return;
+      }
+      this.resumes = resumes;
+      this.phase.value = 'live';
+      this.run(Math.max(0, Math.min(resumes.at - RUN_UP.least, Math.max(this.session.since - RUN_UP.hit, resumes.at - RUN_UP.most))));
+    }, true);
   }
 
   /** And all of it, from the serve. */
@@ -367,17 +399,18 @@ export class Play {
     this.rerun(this.seenLast!, true, this.then);
   }
 
-  /** Shows the end of a point again, or the `whole` of it. A tap skips that as well. */
-  private rerun(film: Film, whole: boolean, goOn: () => void): void {
+  /** Shows the end of a point again, or the `whole` of it. A tap skips that as well. `held`: what is on court stands still from now on. */
+  private rerun(film: Film, whole: boolean, goOn: () => void, held = false): void {
     this.clearTimers();
     // Until it starts nothing else may.
     this.then = null;
     this.again.value = { what: '', who: '' };
     this.phase.value = 'replay';
-    this.skipTo(() => {
+    this.director.skip(() => {
+      if (this.stopped) return;
       this.then = goOn;
       showAgain(this.director, film, this.names, whole, (a) => { this.again.value = a; });
-    });
+    }, held);
   }
 
   /** The points that played themselves. The best of them comes by when it is worth watching, and otherwise the match goes straight on. */
@@ -414,9 +447,9 @@ export class Play {
       // Nothing on the screen may tell how this point ends: not the words, and not the score, the serve or the bars either.
       batch(() => {
         this.phase.value = 'montage';
+        this.dead.value = false;
         this.stakes.value = null;
         this.shout.value = null;
-        this.asks.value = false;
         this.caption.value = look;
         this.why.value = why;
         this.skipped.value = points.length;
@@ -424,9 +457,11 @@ export class Play {
         this.server.value = points[0]!.server;
         book(show);
       });
-      this.director.roll(film, { from: Math.max(0, film.strokes[from]!.at - 0.3), speed: BRISKLY, linger: why ? 5 : 1.4, drama: true, tricks });
+      this.passing = (t) => this.director.roll(film, { from: t, speed: BRISKLY, linger: why ? 5 : 1.4, drama: true, tricks });
+      this.passing(Math.max(0, film.strokes[from]!.at - 0.3));
       this.reveal = () => {
         this.reveal = null;
+        this.dead.value = true;
         this.director.brief = momentsOf(film).length > 0;
         this.caption.value = `${endingOf(film, this.names).line}${film.next?.change ? '. You change ends' : ''}`;
         this.askable(film);
@@ -479,7 +514,7 @@ export class Play {
     this.director.target = null;
     const film = this.session.film!;
     const breath = this.director.approach(film, this.lead.value ? 3.6 : this.meanwhile.value ? 2 : 1.4, follows);
-    this.watch(film, -breath);
+    this.watch(-breath);
     this.phase.value = 'stakes';
     this.later(breath + 0.2, () => {
       firstTime('yours');
@@ -488,11 +523,16 @@ export class Play {
   }
 
   /** The rally runs, until I can hit the ball or the point is over. */
-  private watch(film: Film, from?: number): void {
+  private watch(from?: number): void {
     this.then = null;
+    this.resumes = null;
     this.phase.value = 'live';
-    this.director.roll(film, { ...(from === undefined ? {} : { from }), live: this.clock, speed: this.quiz ? 1 : TEMPOS[settings.value.tempo].speed, drama: true, linger: 1.5 });
+    this.run(from);
     this.look();
+  }
+
+  private run(from?: number): void {
+    this.director.roll(this.session.film!, { ...(from === undefined ? {} : { from }), live: this.clock, speed: this.quiz ? 1 : TEMPOS[settings.value.tempo].speed, drama: true, linger: 1.5 });
   }
 
   /** Two sticks and first a list, or the whole court for my thumb and everything at once. */
@@ -505,9 +545,10 @@ export class Play {
   /** What the director's clock has to know. */
   private readonly clock: Live = ((play: Play): Live => ({
     get due() {
-      return Math.min(play.session.due, play.news?.at ?? Infinity);
+      return play.resumes?.shot ? play.resumes.at : Math.min(play.session.due, play.news?.at ?? Infinity);
     },
     get pause() {
+      if (play.resumes?.shot) return play.resumes.at;
       const { pause } = play.session;
       return play.news ? Math.min(play.news.at, pause ?? Infinity) : pause;
     },
@@ -516,6 +557,7 @@ export class Play {
   }))(this);
 
   private tick(t: number): boolean {
+    if (this.resumes?.shot) return true;
     const s = this.session;
     if (this.news && t >= this.news.at && t < s.due) return true;
     const stop = s.tick(t);
@@ -525,6 +567,11 @@ export class Play {
 
   /** My finger, on its way to my legs. */
   private drive(t: number): void {
+    if (this.resumes) {
+      if (this.resumes.shot || t < this.resumes.at) return;
+      this.resumes = null;
+      this.look();
+    }
     const s = this.session;
     let takes: readonly Take[] = [];
     if (s.free && t >= s.since) {
@@ -670,7 +717,8 @@ export class Play {
     // I have just asked for the last point again, and this one waits.
     if (this.phase.peek() === 'replay') return;
     rising();
-    if (this.session.moment().kind === 'shot') this.choose();
+    if (this.resumes?.shot) this.chooseOn(this.resumes.shot.hint);
+    else if (this.session.moment().kind === 'shot') this.choose();
     else if (this.news) this.tell(this.news.id);
   }
 
@@ -694,7 +742,7 @@ export class Play {
     if (when) this.session.letGo(when);
     else this.session.leave();
     this.clear();
-    this.watch(this.session.film!);
+    this.watch();
   }
 
   // --- The shot ----------------------------------------------------------------------------------
@@ -762,6 +810,17 @@ export class Play {
     const { meant } = this;
     this.meant = null;
     if (meant?.ball === this.ball && !mine) this.drag(meant.x, meant.y, false);
+  }
+
+  /** I am back at the shot that I was choosing, with everything as I left it. */
+  private chooseOn(hint: Hint | null): void {
+    this.resumes = null;
+    batch(() => {
+      this.director.marks = { push: null, goal: null, stand: null, take: null };
+      this.hint.value = hint;
+      this.phase.value = 'shot';
+    });
+    this.consider(this.decision.peek()!.choice);
   }
 
   /** Which ball of the match this is. */
@@ -986,7 +1045,7 @@ export class Play {
       if (!this.practice) this.hooks.changed();
     }
     this.clear();
-    this.watch(s.film!);
+    this.watch();
   }
 
   /** What was being explained has been read. */

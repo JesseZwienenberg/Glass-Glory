@@ -392,11 +392,14 @@ export class Director {
     return !!f?.next && !f.next.change && !this.part && this.t > fiveOf(f)!.at && !this.troupe.steps().some((p) => isOutside(p.x));
   }
 
-  /** Shows something else, through the dark: everybody is somewhere else then, and nobody should see them jump. */
-  skip(then: () => void): void {
-    if (this.mode === 'film' && this.film && !this.covered) this.leaving = then;
-    else then();
+  /** Shows something else, through the dark: everybody is somewhere else then, and nobody should see them jump. `held`: until then the film stands still. */
+  skip(then: () => void, held = false): void {
+    if (this.mode === 'film' && this.film && !this.covered) {
+      this.leaving = then;
+      this.held = held;
+    } else then();
   }
+  private held = false;
 
   /** Starts a film, or goes on with the same one after a decision. */
   roll(film: Film, o: PlayOptions = {}): void {
@@ -413,6 +416,7 @@ export class Director {
     this.film = film;
     this.mode = 'film';
     this.leaving = null;
+    this.held = false;
     this.raise(o.lift ?? 0);
     this.told = { over: false, end: false };
     this.brief = false;
@@ -777,7 +781,7 @@ export class Director {
 
   private advance(dt: number): void {
     const f = this.film;
-    if (!f || this.frozen) return;
+    if (!f || this.frozen || this.held) return;
     if (this.part) {
       this.repeat(f, this.part, dt);
       return;
@@ -910,6 +914,7 @@ export class Director {
     if (this.leaving && this.dark >= 1) {
       const then = this.leaving;
       this.leaving = null;
+      this.held = false;
       then();
     }
     this.veil.style.opacity = smooth(this.dark).toFixed(2);
