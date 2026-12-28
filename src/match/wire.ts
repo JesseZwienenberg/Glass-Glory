@@ -5,9 +5,9 @@ import type { Choice, Rally } from '../sim/rally.ts';
 import type { Shot } from '../sim/types.ts';
 import { powerOf, spinOf, withPower, withSpin } from './options.ts';
 
-/** How many arrows on the fence point down: 0 is hardly ever, 3 is nearly half the time or more, and more than `HOLD.most` there is not. */
+/** How many arrows on the fence point down: 0 is hardly ever, 3 is more than a third of the time, and nothing drops more often than four times in ten. */
 export type Drops = 0 | 1 | 2 | 3;
-const FROM = [0.1, 0.25, 0.42];
+const FROM = [0.1, 0.22, 0.36];
 
 /** Counted over the balls that go in: the ring already says how many of them do. */
 export const dropsOf = (p: ShotPreview): Drops => FROM.filter((v) => p.chanceIn > 0 && p.drops / p.chanceIn >= v).length as Drops;

@@ -4,7 +4,7 @@ import { NOW, Rules, greenOf } from '../src/sim/craft.ts';
 import { Match, type PointPlan } from '../src/sim/match.ts';
 import { HALF_LENGTH, HALF_WIDTH, facing } from '../src/sim/court.ts';
 import { legsOf } from '../src/sim/movement.ts';
-import { End, Ev, Flight, NORMAL_CONDITIONS, physicsOf, simulate, type Launch } from '../src/sim/physics.ts';
+import { End, Ev, Flight, NORMAL_CONDITIONS, holdOf, physicsOf, simulate, type Launch } from '../src/sim/physics.ts';
 import { makePlayer, plainPlayer } from '../src/sim/players.ts';
 import { QUALITIES, qualitiesFor, qualitiesOf, worthAt } from '../src/sim/qualities.ts';
 import { Rng } from '../src/sim/rng.ts';
@@ -324,4 +324,18 @@ test('a point from before all this is played by its own rules', () => {
   expect(play(Rules.Craft)).not.toBe(play(Rules.Fence));
   expect(play(Rules.Outside)).not.toBe(play(Rules.Press));
   expect(play(undefined).split(',')[0]).toBe(play(Rules.Fence).split(',')[0]);
+});
+
+test('a point from before people waited longer to run out, and hard rulos sprang off the wire, keeps both', () => {
+  const match = new Match(setupFor(3));
+  const { physics } = match.ctx;
+  const of = (rules: number): number[] => {
+    match.startPoint({ ...match.plan(), rules } as PointPlan);
+    return [physics.doubts, holdOf(physics, 320, 9, 6)];
+  };
+  const [doubts, holds] = of(Rules.Spring);
+  const [before, held] = of(Rules.Press);
+  expect(before).toBeLessThan(doubts!);
+  expect(held).toBeGreaterThan(2 * holds!);
+  expect(of(NOW)).toEqual([doubts, holds]);
 });

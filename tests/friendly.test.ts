@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { RIVALS } from '../src/data/cast.ts';
 import { FRIENDLY_LEVELS, USUAL, friendly } from '../src/match/friendly.ts';
+import { tryOut } from '../src/match/tryout.ts';
 import { autoMatch } from '../src/sim/match.ts';
 import { ATTRIBUTES } from '../src/sim/types.ts';
 
@@ -14,6 +15,15 @@ describe('a friendly', () => {
 
   test('puts everybody at the level that was chosen, whoever is on the other side', () => {
     for (const r of RIVALS) for (const { level } of FRIENDLY_LEVELS) expect(at(level, r).map((p) => p.rating)).toEqual([level, level, level, level]);
+  });
+
+  test('is an even match against every pair', () => {
+    for (const r of RIVALS)
+      for (const level of [0, 4]) {
+        const { won, played } = tryOut(friendly(r, 'allRounder', 'balanced', 5, level), 0, 12);
+        expect(won / played, `${r.id} at ${level}`).toBeGreaterThan(0.455);
+        expect(won / played, `${r.id} at ${level}`).toBeLessThan(0.545);
+      }
   });
 
   test('makes me better with every level, and leaves who I am alone', () => {
