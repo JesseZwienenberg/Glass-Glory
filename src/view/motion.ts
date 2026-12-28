@@ -123,14 +123,18 @@ const FUN: Record<Exclude<SwingKind, 'kick' | 'rulo'>, Swinging> = {
     hit: { d: [0.8, -0.42, 0.35], l: [0.66, 1.3, -0.1], twist: -0.2, pitch: 0.85, low: 0.14, kick: 1 },
     after: [{ u: 0.16, r: [-0.2, 0.75, 0.5], d: [0.75, 0.1, 0.6], l: [0.6, 1.2, 0.0], twist: 0.1, pitch: 0.55, low: 0.12, kick: 0.8 }],
   },
-  // Back to the net: down in front of the body and out between the legs.
+  // Back to the net: down in front of the body and out between the legs. It stays low there and comes out to the front again: any higher is hips.
   tweener: {
     prep: [
       { u: -0.46, r: [-0.4, 1.3, 0.3], d: [-0.3, 0.9, 0.2], l: [0.45, 1.15, 0.3], twist: -0.35, pitch: 0.1, low: 0.06 },
-      { u: -0.17, r: [-0.14, 1.12, 0.52], d: [-0.05, -0.1, 0.95], l: [0.55, 1.2, 0.15], twist: -0.1, pitch: 0.3, low: 0.1, wide: 0.14 },
+      { u: -0.17, r: [-0.14, 1.0, 0.56], d: [-0.05, -0.25, 0.95], l: [0.55, 1.2, 0.15], twist: -0.1, pitch: 0.35, low: 0.14, wide: 0.14 },
     ],
-    hit: { d: [0.05, -0.93, -0.36], l: [0.62, 1.15, 0.1], twist: 0, pitch: 0.45, low: 0.12, wide: 0.2 },
-    after: [{ u: 0.13, r: [0.02, 0.86, 0.02], d: [0.05, -0.5, -0.86], l: [0.6, 1.1, 0.2], twist: 0.05, pitch: 0.6, low: 0.16, wide: 0.2 }],
+    hit: { d: [0.05, -0.93, -0.36], l: [0.62, 1.15, 0.1], twist: 0, pitch: 0.55, low: 0.18, wide: 0.2 },
+    after: [
+      { u: 0.1, r: [0, 0.6, 0.14], d: [0.04, -0.72, -0.7], l: [0.62, 1.1, 0.16], twist: 0.03, pitch: 0.62, low: 0.2, wide: 0.2 },
+      { u: 0.27, r: [-0.06, 0.68, 0.42], d: [0, -0.96, 0.2], l: [0.56, 1.08, 0.24], twist: 0, pitch: 0.5, low: 0.18, wide: 0.16 },
+      { u: 0.44, r: [-0.16, 0.92, 0.5], d: [0.05, -0.1, 0.95], l: [0.4, 1.08, 0.3], twist: -0.05, pitch: 0.3, low: 0.14, wide: 0.06 },
+    ],
   },
   // On the wrong side, so the arm goes around the back instead of across the body.
   back: {
@@ -170,7 +174,7 @@ export function swingOf(shot: Shot, c: Contact, trick: Trick | null = null): Swi
     case 'serve': return 'serve';
     case 'smash': return 'overhead';
     case 'kick': case 'bandeja': case 'vibora': case 'rulo': return shot;
-    case 'boast': return 'boast';
+    case 'boast': case 'tweener': return shot;
     case 'lob': return c.kind === Kind.Overhead ? 'bandeja' : c.forehand ? 'lob' : 'bhlob';
     case 'volley': case 'block': case 'drop':
       return c.kind === Kind.Volley ? (c.forehand ? 'vol' : 'bhvol') : c.forehand ? 'fh' : 'bh';

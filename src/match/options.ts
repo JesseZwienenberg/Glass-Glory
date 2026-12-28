@@ -31,7 +31,11 @@ const WAY_NAMES: Record<ContactKind, string> = {
   [Kind.Serve]: 'Serve',
   [Kind.Outside]: 'Outside',
   [Kind.Behind]: 'Behind you',
+  [Kind.Legs]: 'Between the legs',
 };
+
+/** The ways to take a ball that has gone by: off the own glass, or between the legs. */
+const passed = (kind: ContactKind): boolean => kind === Kind.Behind || kind === Kind.Legs;
 
 const height = (z: number): string => `${z.toFixed(1)}\u00a0m`;
 
@@ -44,7 +48,7 @@ function blockedFor(c: Contact, isReturn: boolean, legal: readonly Shot[]): Bloc
   if (c.kind === Kind.High && c.walls > 0) no('smash', 'Not off the glass');
   else if (c.kind === Kind.Overhead || c.kind === Kind.High) no('drop', 'Too high to drop');
   else if (c.kind === Kind.Volley) no('smash', `Too low, ${height(c.z)}`);
-  else if (c.kind === Kind.Behind) no('ground', 'It is behind you');
+  else if (passed(c.kind)) no('ground', 'It is behind you');
   else if (c.kind !== Kind.Outside) {
     if (isReturn) return out;
     if (c.z < OVERHEAD_FROM) no('smash', `Too low, ${height(c.z)}`);
@@ -81,10 +85,11 @@ export const whenOf = (c: Contact): When =>
 
 /** Metres per second down: this fast, a ball has come from high above. */
 const FALLING = -3.5;
-/** A ball that can still be driven or lobbed wins more points that way, so a boast only comes to mind first when there is nothing else. */
+/** A ball that can still be driven or lobbed wins more points that way, so a boast only comes to mind first when there is nothing else. Between the legs never does. */
 const LAST = 0.01;
+const NEVER = 0.001;
 /** Under a lob nobody waits until it is low enough for a volley, unless that is a lot easier. */
-const eased = (c: Contact): number => c.comfort * (c.kind === Kind.Behind ? LAST : c.kind === Kind.Overhead && c.vz < FALLING ? 1.2 : 1);
+const eased = (c: Contact): number => c.comfort * (c.kind === Kind.Legs ? NEVER : c.kind === Kind.Behind ? LAST : c.kind === Kind.Overhead && c.vz < FALLING ? 1.2 : 1);
 
 /** One moment to take the ball, with everything I can do at that moment. */
 export interface Chance {
@@ -115,7 +120,7 @@ export function chancesOf(r: Rally, gone: ReadonlySet<When> = new Set()): Chance
     }
   }
   // A boast is always worth it: it is only there when nothing else is easy.
-  for (const c of out) c.from = Math.min(...c.ways.filter((w) => w.kind === Kind.Behind || w.contact.comfort >= Math.min(HARDLY, NEARLY * c.best.comfort)).map((w) => w.contact.t));
+  for (const c of out) c.from = Math.min(...c.ways.filter((w) => passed(w.kind) || w.contact.comfort >= Math.min(HARDLY, NEARLY * c.best.comfort)).map((w) => w.contact.t));
   return out;
 }
 
@@ -275,7 +280,7 @@ export function feelOf(c: Contact): 'Comfortable' | 'Hurried' | 'Stretched' | 'V
 
 export function describeContact(c: Contact): string {
   if (c.kind === Kind.Serve) return '';
-  const side = c.kind === Kind.Overhead || (c.kind === Kind.High && !c.walls) ? 'Above your head' : c.kind === Kind.Behind ? 'Behind you' : c.forehand ? 'Forehand' : 'Backhand';
+  const side = c.kind === Kind.Overhead || (c.kind === Kind.High && !c.walls) ? 'Above your head' : passed(c.kind) ? 'Behind you' : c.forehand ? 'Forehand' : 'Backhand';
   const where = c.z < 0.5 ? 'very low' : c.z < 0.85 ? 'low' : c.z > 1.5 && c.z <= OVERHEAD_FROM ? 'shoulder high' : height(c.z);
   return `${side}, ${where}, ${feelOf(c).toLowerCase()}`;
 }

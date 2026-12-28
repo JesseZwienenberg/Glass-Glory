@@ -76,6 +76,9 @@ const DATA: Record<Shot, ShotData> = {
   // Everybody sees it coming, and nobody knows whether the ball will come back.
   rulo: { pace: [13.5, 17], top: 275, side: 0, margin: 0.5, spread: 1.06, skill: [['overhead', 0.7], ['touch', 0.3]], recovery: 0.34, read: 0.9, disguise: 0.2,
     targets: [[-4.2, 3.2], [4.2, 3.2], [-4.1, 4.2], [4.1, 4.2]] },
+  // Between the legs, with the back to the net: all wrist, and nobody sees where it goes.
+  tweener: { pace: [10, 14], top: 0, side: 0, margin: 0.45, spread: 1.6, skill: [['touch', 1]], recovery: 0.4, read: 1.3, disguise: 0.3,
+    targets: [[-3, 6.4], [3, 6.4], [0, 6.2]] },
 };
 
 const smashed = (s: Shot): boolean => s === 'smash' || s === 'kick';
@@ -253,6 +256,7 @@ export const SPINS: Record<Shot, SpinDial> = {
   kick: dial('topspin', 0.75, 300, { least: 200, cost: 0.4, dear: 3, drain: 0.06 }),
   drop: dial('slice', 0.4, -175),
   rulo: dial('topspin', 0.5, 400, { least: 150, dear: 0.6, tries: [0, 1] }),
+  tweener: dial('both', 0, 80, { back: -80 }),
 };
 /** When the dial of a kick smash still went down to no topspin at all, and all that spin cost a lot of pace. */
 const SPINS_FLAT: Readonly<Record<Shot, SpinDial>> = { ...SPINS, kick: dial('topspin', 0.75, 350, { cost: 0.4, dear: 3, drain: 0.15 }) };
@@ -466,7 +470,7 @@ export interface Skills {
  */
 const SWING: Record<Shot, number> = {
   volley: 1, block: 1, smash: 0.75, kick: 0.75, bajada: 0.75, vibora: 0.75, serve: 0.7, ground: 0.7, return: 0.7, bandeja: 0.5, rulo: 0.5,
-  chiquita: 0, lob: 0, boast: 0, drop: 0,
+  chiquita: 0, lob: 0, boast: 0, drop: 0, tweener: 0,
 };
 
 /** From this much in `CRAFT.muscle` a shot is a real swing. */
@@ -597,7 +601,7 @@ export function gauge(p: SimPlayer, c: Contact, rules: Rules = NOW): Contact {
   const back = HALF_LENGTH - Math.abs(c.y);
   if (back < 0.7 && !beyond) c.room = 1 + 2.6 * (0.7 - back);
   if (beyond) m *= STRANGE;
-  if (c.kind === Kind.Behind) m *= BLIND;
+  if (c.kind === Kind.Behind || c.kind === Kind.Legs) m *= BLIND;
   const side = Math.abs(HALF_WIDTH - Math.abs(c.x));
   if (side < 0.4) m *= 1 + 0.5 * (0.4 - side);
   if (!c.forehand && !now) m *= 1 + p.backhandGap;
@@ -890,6 +894,8 @@ const GLASS_TIGHT = specs(['ground', 'chiquita', 'lob', 'boast']);
 const OUTSIDE = specs(['ground', 'lob']);
 /** For whoever has been passed. */
 const PASSED = specs(['boast']);
+/** And for whoever has caught up with it, and likes to show off. */
+const BETWEEN_LEGS = specs(['tweener']);
 /** From past the net: into it from behind as well, and through the gate only from right beside it. */
 const JUST_PAST = specs(['drop', 'ground', 'lob']);
 const FAR_PAST = specs(['drop', 'lob']);
@@ -920,6 +926,8 @@ function usualShots(c: Contact, isReturn: boolean): readonly ShotSpec[] {
       return gateOpen(c) ? OUTSIDE : OVER;
     case Kind.Behind:
       return PASSED;
+    case Kind.Legs:
+      return BETWEEN_LEGS;
     case Kind.Ground:
       if (isReturn) return RETURN;
       if (depth > 8.4) return GLASS_TIGHT;

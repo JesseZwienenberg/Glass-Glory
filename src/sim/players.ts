@@ -96,6 +96,16 @@ export function levelOf(attributes: Attributes, style: Style): number {
   return (at(0) - mean) / (at(0) - at(1));
 }
 
+/**
+ * How much somebody likes to show off, 0 to 1. Magicians do, and so does anybody whose touch is far
+ * better than the rest of their game. Whoever is plain solid never does.
+ */
+export function flairIn(p: Pick<SimPlayer, 'attributes' | 'style'>): number {
+  const mean = ATTRIBUTES.reduce((s, k) => s + p.attributes[k], 0) / ATTRIBUTES.length;
+  const hands = (p.attributes.touch - mean - 7) / 16;
+  return Math.max(0, Math.min(1, p.style === 'magician' ? 0.75 + hands * 0.25 : hands * 0.7));
+}
+
 /** 0 for a beginner, 1 for a level 1, and a little more for the few above that. */
 export const wisdomOf = (rating: number): number => Math.max(0, (8.6 - Math.max(LEVELS.best, rating)) / 7.6);
 
