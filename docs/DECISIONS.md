@@ -503,4 +503,4 @@ One line each: what was chosen, and why.
 - **Whoever waits for a ball off the fence has to see it first, and nobody knows its way beforehand, the computer players no more than you**: without that a ball that jumps away would only look wild, because the engine works out where it is going the moment it is hit.
 - **A hard ball leaves speed in the wire**: without that every hard smash that got to the fence flew back to the middle of the court, and that ball was easier than before.
 - **The arrows on the fence point all four ways, and my own line stops there**: the line that went on after the fence promised a bounce that nobody can promise.
-- **The rulo needs no new prices**: on the same balls it wins as much as a bandeja or a víbora, every style still wins 48 to 52 points in 100 at five levels, and always playing it wins a third of the matches at most.
+- **The rulo needs no new prices**: on the same balls it wins about as much as a víbora, every style still wins 48 to 52 points in 100 at five levels, and always playing it wins a third of the matches at most.
