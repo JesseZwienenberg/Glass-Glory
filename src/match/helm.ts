@@ -21,6 +21,10 @@ const FASTER = 0.1;
 const BRAKE = 0.12;
 /** Nobody can go on this close to where they may not go, so they go along it. */
 const AGAINST = 0.12;
+/** This much of a push doesn't count: about one degree. */
+const HAIR = 0.02;
+/** The share of my speed from which somebody who stands still at an edge sets off along it: a bit more than it takes to go on, for a thumb that trembles. */
+const STARTS_AT = 0.3;
 /** How much of a push has to go along that edge before it is a wish to go along it. Nobody holds a thumb straight to the degree. */
 const STRAIGHT = 0.34;
 
@@ -61,17 +65,21 @@ export function wayOut(seat: number, me: { x: number; y: number }, x: number, y:
   const team = teamOf(seat);
   const out = exit && abroad(team, me, x, y, exit);
   if (out) return [...out, 1];
+  // A push along the edge that points at it for a hair is along it: over that hair there is nowhere to go.
+  const long = Math.hypot(x, y);
+  if (Math.abs(x) < HAIR * long) x = 0;
+  if (Math.abs(y) < HAIR * long) y = 0;
   const far = (dx: number, dy: number): [number, number] => {
     const [lx, ly] = clampSpot(team, me.x + dx * 30, me.y + dy * 30);
     const share = Math.min(dx === 0 ? 1 : (lx - me.x) / (dx * 30), dy === 0 ? 1 : (ly - me.y) / (dy * 30));
     return [me.x + dx * 30 * Math.max(0, share), me.y + dy * 30 * Math.max(0, share)];
   };
   const [bx, by] = clampSpot(team, me.x + x, me.y + y);
-  const blockedX = Math.abs(x) > 0.02 && Math.abs(bx - me.x) < AGAINST * Math.abs(x);
-  const blockedY = Math.abs(y) > 0.02 && Math.abs(by - me.y) < AGAINST * Math.abs(y);
+  const blockedX = x !== 0 && Math.abs(bx - me.x) < AGAINST * Math.abs(x);
+  const blockedY = y !== 0 && Math.abs(by - me.y) < AGAINST * Math.abs(y);
   if (!blockedX && !blockedY) return [...far(x, y), 1];
   const along = (blockedX ? 0 : Math.abs(x)) + (blockedY ? 0 : Math.abs(y));
-  const share = (along / Math.hypot(x, y) - STRAIGHT) / (1 - STRAIGHT);
+  const share = (along / long - STRAIGHT) / (1 - STRAIGHT);
   return share < FASTER ? [me.x, me.y, 0] : [...far(blockedX ? 0 : x, blockedY ? 0 : y), share];
 }
 
@@ -241,8 +249,9 @@ export class Helm {
     const push = wish.kind === 'push' ? wish : null;
     const way = push && wayOut(this.seat, me, push.x, push.y, exit);
     const goes = way !== null && way[2] > 0;
-    // Stopping is said once: asked again, the place where I come to a stop would run ahead of me.
-    if (!goes && push && told?.still) return null;
+    // Stopping is said once: asked again, the place where I come to a stop would run ahead of me. And a thumb that trembles between
+    // staying and going along the edge stays.
+    if (push && told?.still && way![2] < STARTS_AT) return null;
     const pace = goes ? Math.round(way[2] * (push!.pace ?? 1) * 100) / 100 : 1;
     const [x, y] = goes ? way
       : wish.kind === 'to' ? clampSpot(team, wish.x, wish.y, exit?.side)
