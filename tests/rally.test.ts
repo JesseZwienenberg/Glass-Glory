@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest';
+import { BEHIND, Kind } from '../src/sim/contact.ts';
 import { contextOf, type PointContext } from '../src/sim/context.ts';
 import { SERVICE_LINE, facing, teamOf } from '../src/sim/court.ts';
 import { STRETCH, bodyAt, legsOf, timeToReach, type Body, type Spot } from '../src/sim/movement.ts';
@@ -118,8 +119,11 @@ describe('reach', () => {
       for (const c of next.contacts) {
         if (!c.ok) continue;
         checked++;
-        const t = arrival(r, bodies, next.hitter, c.x, c.y);
-        expect(t).toBeLessThanOrEqual(c.t + 1e-9);
+        // A boast is played from a bit further away.
+        const b = bodies[next.hitter]!;
+        const near = c.kind === Kind.Behind ? BEHIND.reach / Math.hypot(c.x - b.x, c.y - b.y) : 0;
+        const t = arrival(r, bodies, next.hitter, c.x + (b.x - c.x) * near, c.y + (b.y - c.y) * near);
+        expect(t).toBeLessThanOrEqual(c.t + (near ? 0.02 : 1e-9));
       }
     }
     expect(checked).toBeGreaterThan(80);

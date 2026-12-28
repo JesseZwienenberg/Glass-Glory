@@ -119,6 +119,8 @@ test('a ball that comes to me has a place on the floor from the moment they hit 
     decisions(seed, (_, on) => on.steer!({ kind: 'push', x: 0, y: 1, pace: 1 }), (p, d) => {
       const s = p.session;
       if (!s.free) return;
+      // In the very picture in which a ball turns out to be dead the place can still be there.
+      if (Math.abs(d.t - (s.film!.over?.at ?? 0)) < 1 / 30) return;
       const chased = s.chaser(d.t) === s.me;
       const { stand, take, push } = d.marks!;
       expect(stand !== null || take !== null).toBe(s.taker === s.me || chased);

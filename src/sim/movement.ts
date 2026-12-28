@@ -352,8 +352,7 @@ export function setOff(b: Body, legs: Legs, at: number, out: Body): Body {
  * stretch they are on and `trail` the ones before it, the first of which starts at the hit. Whoever has been there for a while has
  * had that time to get ready.
  */
-export function reachedAt(trail: readonly Body[], now: Body, legs: Legs, x: number, y: number): number {
-  const reach = legs.stretch;
+export function reachedAt(trail: readonly Body[], now: Body, legs: Legs, x: number, y: number, reach = legs.stretch): number {
   const beyond = isOutside(x);
   const near = (s: { x: number; y: number; out?: boolean }): boolean => (s.out ?? false) === beyond && Math.hypot(x - s.x, y - s.y) <= reach;
   if (!near(now)) return now.since + timeToReach(now, legs, x, y, reach);

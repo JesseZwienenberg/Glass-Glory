@@ -353,9 +353,9 @@ describe('the bodies on screen', () => {
     const troupe = new Troupe();
     troupe.cast(['a', 'b', 'c', 'd'].map((id, i) => dress(id, bodyOf(id), i < 2)), [false, true, false, true], () => ({ group: new THREE.Group(), leave: () => {} }));
     const films: Film[] = [];
-    for (let seed = 1; films.length < 12; seed++) {
+    for (let seed = 1; films.length < 18; seed++) {
       const m = new Match(setupFor(seed, 0));
-      while (!m.over && films.length < 12) {
+      while (!m.over && films.length < 18) {
         const r = m.rally;
         r.history = [];
         m.startPoint();

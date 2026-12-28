@@ -18,10 +18,12 @@ export const Kind = {
   Serve: 5,
   /** After the bounce, outside the court. */
   Outside: 6,
+  /** After the bounce, by somebody who has been passed: the ball is behind them, on its way to their own back glass. */
+  Behind: 7,
 } as const;
 export type ContactKind = (typeof Kind)[keyof typeof Kind];
 /** One more than the highest of them, for lists that have a place for each. A rally never offers a serve together with anything else. */
-export const KINDS = 7;
+export const KINDS = 8;
 
 /** Balls above this height are played overhead. */
 export const OVERHEAD_FROM = 2.05;
@@ -38,6 +40,23 @@ export const LATE = {
   low: { most: 0.35, from: 12, to: 18 },
   /** Metres beside the body: up to `near` it is as good as at them, and from `far` on it counts in full. */
   wide: { most: 0.4, from: 16, to: 24, near: 0.2, far: 1.2 },
+};
+/**
+ * A ball that has passed somebody can still be boasted: they run after it and hit it on, into their own back glass and back over the net.
+ */
+export const BEHIND = {
+  /** Metres that they get further than for any other stroke, because they don't have to get around the ball: everything stretched, away from the net. */
+  reach: 0.4,
+  /** Metres that the ball is still behind them when they get to it. Whoever has the time to get around it has not been passed. */
+  past: 0.6,
+  /** Not when it is still this close to the net, or so close to the glass or the fence that no racket fits in between, or above the shoulders. */
+  from: 5,
+  glass: 0.25,
+  high: 1.8,
+  /** It is a rescue, so it counts for only this share of the comfort of any other ball. */
+  worth: 0.5,
+  /** And with another way that is more comfortable than this, before or after the glass, nobody thinks of it. */
+  enough: 0.25,
 };
 const between = (v: number, { from, to }: { from: number; to: number }): number => share((v - from) / (to - from));
 
@@ -251,6 +270,7 @@ export function findContacts(
   const runner = doubts && f.lured ? setOff(alongWith(body, f.wallX, lured), legs, off, lured) : body;
   const back = -facing(team);
   const n = f.n;
+  const behind = f.rescues ? Math.max(BEHIND.from, body.y * back + BEHIND.past) : Infinity;
   for (let i = 3; i < n; i += 2) {
     const z = f.z[i]!;
     if (z > MAX_HEIGHT || z < MIN_HEIGHT) continue;
@@ -281,7 +301,23 @@ export function findContacts(
     let slack = f.t[i]! - (trail ? reachedAt(trail, body, legs, x, y) : timeToReach(beyond ? runner : body, legs, x, y, legs.stretch)) - hold;
     // Everybody waits for a ball that comes off the wire. When it drops instead, nobody knows until it does.
     const since = f.held ? f.t[i]! - f.wireT : -1;
-    if (since >= 0 && slack > since - legs.reaction) slack = since - legs.reaction;
+    const seen = since >= 0 ? since - legs.reaction : Infinity;
+    if (slack > seen) slack = seen;
+    if (depth > behind && depth < HALF_LENGTH - BEHIND.glass && Math.abs(x) < HALF_WIDTH - BEHIND.glass && stage > 0 && z < BEHIND.high) {
+      const deeper = depth - body.y * back;
+      // How far away it still is when they get to it, and how much of that is behind them.
+      const left = legs.stretch - Math.max(0, slack) * legs.topSpeed;
+      if (left * deeper > BEHIND.past * Math.sqrt(deeper * deeper + (x - body.x) ** 2)) {
+        const reach = legs.stretch + BEHIND.reach;
+        const late = Math.min(seen, f.t[i]! - (trail ? reachedAt(trail, body, legs, x, y, reach) : timeToReach(body, legs, x, y, reach)) - hold);
+        const score = late <= 0 ? 0 : BEHIND.worth * spare(Kind.Behind, late) * heightScore(Kind.Behind, z) * (1 - 0.45 * halfVolleyOf(f.t[i]! - f.bounceT));
+        if (score > bestScore[Kind.Behind]!) {
+          bestScore[Kind.Behind] = score;
+          bestIndex[Kind.Behind] = i;
+          bestSlack[Kind.Behind] = late;
+        }
+      }
+    }
     if (beyond) {
       // Whatever kept them busy may be over by the time that they see it go.
       if (doubts) slack -= f.lured ? off - hold : f.doubts;
@@ -299,6 +335,8 @@ export function findContacts(
       bestSlack[kind] = slack;
     }
   }
+
+  if (bestScore[Kind.Behind]! > 0 && bestScore.some((v, k) => k !== Kind.Behind && v > BEHIND.enough)) bestScore[Kind.Behind] = 0;
 
   let best = 0;
   const right = facing(team) * (leftHanded ? -1 : 1);
@@ -349,7 +387,8 @@ export function standAt(body: Body, legs: Legs, c: Contact): void {
   const dist = Math.sqrt(dx * dx + dy * dy);
   // Late means stretched, and stretched means still falling forward after the hit.
   const late = c.slack < 0.35 ? 1 - c.slack / 0.35 : 0;
-  const gap = COMFORT_REACH + (STRETCH - COMFORT_REACH) * late;
+  const most = STRETCH + (c.kind === Kind.Behind ? BEHIND.reach : 0);
+  const gap = COMFORT_REACH + (most - COMFORT_REACH) * late;
   if (dist > gap) {
     const k = (dist - gap) / dist;
     body.x += dx * k;

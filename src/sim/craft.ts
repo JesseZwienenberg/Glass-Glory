@@ -31,9 +31,11 @@ export const Rules = {
   Spring: 10,
   /** Whoever runs out of the court goes along with the ball to the glass first and sets off when it comes up from there; whoever is steered sets off when they like. */
   Chase: 11,
+  /** Whoever has been passed and can still get a racket on the ball plays it off their own back glass, up and back over the net. */
+  Rescue: 12,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
-export const NOW: Rules = Rules.Chase;
+export const NOW: Rules = Rules.Rescue;
 
 /** The average attribute of a level 8 and of the very best, a level 0. */
 const NOVICE = 41;

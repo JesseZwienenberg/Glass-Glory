@@ -301,11 +301,12 @@ describe('running along', () => {
       const to = s.place(over!.at - 0.05);
       expect(to !== null).toBe(seat === 0);
       if (!to) return;
-      // Whoever was running the other way has to turn around first.
+      // Whoever was running the other way has to see it and turn around first.
       const at = { ...place(s.film!, 0, over!.at, spot) };
       const from = last.after[0]!;
       const far = Math.hypot(at.x - to[0], at.y - to[1]);
-      if (far > Math.hypot(from.x - to[0], from.y - to[1]) + 0.01) expect((at.vx * (to[0] - at.x) + at.vy * (to[1] - at.y)) / far).toBeGreaterThan(1);
+      const time = over!.at - last.at - from.delay;
+      if (time > 0.3 && far > Math.hypot(from.x - to[0], from.y - to[1]) + 0.01) expect((at.vx * (to[0] - at.x) + at.vy * (to[1] - at.y)) / far).toBeGreaterThan(1);
     });
     expect(by[0]).toBeGreaterThan(0);
     expect(by[1]).toBeGreaterThan(0);

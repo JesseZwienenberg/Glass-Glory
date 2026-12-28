@@ -175,7 +175,7 @@ function report(set: Hit[], found: number, looked: number): void {
   console.log(`Best shot: ${share((h) => h.best.shot)}`);
   console.log(`Tempting:  ${share((h) => h.tempting.shot)}`);
   console.log(`Why not:   ${share((h) => h.why)}`);
-  console.log(`Way:       ${share((h) => ['overhead', 'volley', 'bounce', 'glass', 'high'][h.best.contact]!)}`);
+  console.log(`Way:       ${share((h) => ['overhead', 'volley', 'bounce', 'glass', 'high', 'serve', 'outside', 'behind'][h.best.contact]!)}`);
   console.log(`Chance with the answer (10% / 50% / 90%): ${middle((h) => h.value)}. Ahead by ${middle((h) => h.gap)}. The crowd scores ${middle((h) => h.found)}. Rating ${middle(rater(set))}.`);
 }
 
