@@ -1,6 +1,6 @@
 /** What the players are made of for the light: skin, cloth with folds, seams and prints, and faces with their hair. */
 import * as THREE from 'three';
-import { bodies, facePictures, paint } from './bodies.ts';
+import { MOUTH, bodies, facePictures, paint } from './bodies.ts';
 import { dyeOf, skinOf, tintOf } from './faces.ts';
 import type { Figure } from './figure.ts';
 import { world } from './fx.ts';
@@ -87,12 +87,16 @@ function tidy(): void {
 const VERTEX = /* glsl */ `
   attribute vec4 stuff; attribute vec2 print; varying vec4 vStuff; varying vec2 vPrint;
 `;
-/** Less light gets to where the body or its clothes are in the way. Lamps get there a little better than the sky. */
+/**
+ * Less light gets to where the body or its clothes are in the way. Lamps get there a little better than the sky. Skin hands light on to skin, most of
+ * all red: without that, eyes lie in dark holes.
+ */
 const SHADE = /* glsl */ `
   float dim = gl_FrontFacing ? vStuff.x : 0.45;
-  reflectedLight.indirectDiffuse *= dim;
+  vec3 gets = mix(vec3(dim), pow(vec3(dim), vec3(0.68, 0.84, 0.92)), step(0.4, vStuff.w));
+  reflectedLight.indirectDiffuse *= gets;
   reflectedLight.indirectSpecular *= dim;
-  reflectedLight.directDiffuse *= mix(1.0, smoothstep(0.0, 0.75, dim), 0.6);
+  reflectedLight.directDiffuse *= mix(vec3(1.0), smoothstep(0.0, 0.75, gets), 0.6);
   reflectedLight.directSpecular *= smoothstep(0.1, 0.7, dim);
 `;
 
@@ -102,6 +106,11 @@ export const SOFT = THREE.ShaderChunk.lights_physical_pars_fragment.replace(
   `vec3 round_ = saturate((dot(geometryNormal, directLight.direction) + vec3(0.42, 0.2, 0.14)) / vec3(1.42, 1.2, 1.14)) * directLight.color;
   reflectedLight.directDiffuse += mix(irradiance, round_, step(0.4, vStuff.w)) * diffuseBRDF`,
 );
+
+/** The light of a hall and the film on top of it make skin redder than it is, like that of a wax figure. This takes as much away before. */
+const PALE = /* glsl */ `
+  if (vStuff.w > 0.4) diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722))), diffuseColor.rgb, 0.82);
+`;
 
 /** Adds to what a material already does before it is made. */
 function also<T extends THREE.Material>(m: T, key: string, change: (s: THREE.WebGLProgramParametersWithUniforms) => void): T {
@@ -118,7 +127,7 @@ function also<T extends THREE.Material>(m: T, key: string, change: (s: THREE.Web
 /** Skin and clothes in the first place, the head in the second. */
 export interface Wardrobe { body: THREE.MeshStandardMaterial; head: THREE.MeshStandardMaterial; dispose(): void }
 
-export function wardrobe({ look, face }: Pick<Figure, 'look' | 'face'>): Wardrobe {
+export function wardrobe({ look, face, mood, moves }: Pick<Figure, 'look' | 'face' | 'mood' | 'moves'>): Wardrobe {
   const t = textures();
   const print = look.print ? printTexture(look) : null;
   const uniforms = { uEdge: { value: t.edge }, uPrint: { value: print ?? t.blank }, uTrim: { value: new THREE.Color(look.trim) }, uCollar: { value: new THREE.Color(look.collar ?? look.shirt) } };
@@ -142,7 +151,7 @@ export function wardrobe({ look, face }: Pick<Figure, 'look' | 'face'>): Wardrob
           vec4 ink = texture2D(uPrint, vec2((clamp(at, 0.005, 0.995) + half_) * 0.5, 1.0 - vPrint.y));
           if (vPrint.x > 0.0 && vPrint.x < 2.0) cloth = mix(cloth, ink.rgb, ink.a);
         }
-        diffuseColor.rgb = cloth * folds_;`)
+        diffuseColor.rgb = cloth * folds_;${PALE}`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vStuff.y;')
       .replace('#include <lights_physical_pars_fragment>', SOFT)
       .replace('#include <aomap_fragment>', SHADE);
@@ -154,11 +163,17 @@ export function wardrobe({ look, face }: Pick<Figure, 'look' | 'face'>): Wardrob
   const dye = dyeOf(known, look.hairColor);
   const own = {
     uHair: { value: p.hair }, uTint: { value: tintOf(known, look.skin) }, uSkin: { value: skinOf(known, look.skin) }, uDye: { value: dye.color }, uMuch: { value: dye.much },
+    uMood: { value: mood }, uMoves: { value: moves },
     uHairs: { value: new THREE.Vector3(...known.hair_).dot(new THREE.Vector3(0.2126, 0.7152, 0.0722)) },
   };
   // Next to the picture of a face is one of how much of it is hair, and of loose hair how much of it is there.
   const head = also(world(new THREE.MeshStandardMaterial({ map: p.map, normalMap: p.folds, alphaTest: 0.45, alphaToCoverage: true, ...common }), { still: true }), 'head', (s) => {
     Object.assign(s.uniforms, own);
+    s.vertexShader = `attribute vec4 joyGo, joyTurn, strainGo, strainTurn; uniform vec2 uMood, uMoves;\n${s.vertexShader}`
+      .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal = normalize(objectNormal + 2.0 * (uMood.x * joyTurn.xyz + uMood.y * strainTurn.xyz));')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed += uMood.x * uMoves.x * joyGo.xyz + uMood.y * uMoves.y * strainGo.xyz;')
+      // It gets light in a mouth that opens.
+      .replace('vPrint = print;', `vPrint = print;\nif (abs(stuff.z - ${(MOUTH / 255).toFixed(4)}) < 0.01) vStuff.x += 0.6 * clamp(uMood.x + uMood.y, 0.0, 1.0);`);
     s.fragmentShader = `varying vec4 vStuff; varying vec2 vPrint;
       uniform sampler2D uHair; uniform vec3 uTint, uSkin, uDye; uniform float uMuch, uHairs;\n${s.fragmentShader}`
       .replace('#include <color_fragment>', /* glsl */ `
@@ -169,14 +184,15 @@ export function wardrobe({ look, face }: Pick<Figure, 'look' | 'face'>): Wardrob
         vec3 dyed = uDye * pow(clamp(dot(seen, vec3(0.2126, 0.7152, 0.0722)) / uHairs, 0.05, 6.0), 0.65);
         diffuseColor.rgb = eye ? seen : mix(seen * uTint, mix(seen, dyed, uMuch), hair);
         diffuseColor.rgb = mix(diffuseColor.rgb, uSkin, eye || loose ? 0.0 : clamp(vStuff.z / ${(200 / 255).toFixed(4)}, 0.0, 1.0));
+        if (!eye) {${PALE.replace('0.82', '0.82 + 0.1 * hair')}}
         diffuseColor.a = loose ? there : 1.0;`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(vStuff.y, 0.72, hair);')
       .replace('#include <lights_physical_pars_fragment>', SOFT.replace('step(0.4, vStuff.w)', '(vStuff.z > 0.9 ? 0.0 : 1.0)'))
-      // Hair hardly shines, or the sky would make it grey.
-      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor *= 1.0 - 0.75 * hair;')
+      // Hair hardly shines, or the sky would make it grey, and skin shines less than plastic.
+      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor *= eye ? 1.0 : 0.6 - 0.35 * hair;')
       // A lock of hair is as light as the head it lies on, from both sides.
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif (loose) normal = normalize(vNormal);')
-      .replace('#include <aomap_fragment>', SHADE.replace('gl_FrontFacing', '(gl_FrontFacing || hair > 0.5)'));
+      .replace('#include <aomap_fragment>', SHADE.replace('gl_FrontFacing', '(gl_FrontFacing || hair > 0.5)').replace('step(0.4, vStuff.w)', '(1.0 - hair)'));
   });
   const arrived = (name: string): void => {
     if (name !== face) return;

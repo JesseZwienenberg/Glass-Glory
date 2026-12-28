@@ -182,7 +182,7 @@ const j = {
   hips: V(), waist: V(), chest: V(), neck: V(), head: V(), shL: V(), shR: V(), hip: V(), handL: V(), handR: V(), elL: V(), elR: V(), swayL: V(), swayR: V(), knee: V(), ankle: V(), ball: V(),
   dir: V(), front: V(), up: V(), pole: V(), grip: V(), clav: V(), fist: V(),
 };
-const rot = { root: M(), pelvis: M(), spine: M(), chest: M(), head: M(), neck: M(), clav: M() };
+const rot = { root: M(), pelvis: M(), spine: M(), chest: M(), head: M(), neck: M(), eyes: M(), clav: M() };
 const euler = new THREE.Euler();
 
 /** What never changes about somebody: how their hands lie on their arms when they hang loose. */
@@ -750,16 +750,20 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean): Reaching['to'] {
     const [side] = toLocal(s.goes ?? 1, 0);
     ly += ((side > 0 ? -1.15 : 1.15) - ly) * away;
   }
-  rot.head.makeRotationFromEuler(euler.set(p.nod * (1 - slump) + slump * 0.5, ly, 0, 'YXZ'));
+  const { mien } = p;
+  rot.head.makeRotationFromEuler(euler.set(p.nod * (1 - slump) + slump * 0.5 + mien.sway.pitch, ly + mien.sway.yaw, mien.sway.roll, 'YXZ'));
   rot.neck.makeRotationFromQuaternion(tmp.q.setFromRotationMatrix(rot.chest).slerp(tmp.r.setFromRotationMatrix(rot.head), 0.5));
   put(B.neck, neck, rot.neck);
   put(B.head, next('head', 'neck', rot.neck, neck, head), rot.head);
   put(B.jaw, next('jaw', 'head', rot.head, head, j.up), rot.head);
-  tmp.m.makeRotationFromEuler(euler.set(p.eyes.pitch, p.eyes.yaw * hand, 0, 'YXZ')).premultiply(rot.head);
-  put(B.eyeL, next('eyeL', 'head', rot.head, head, j.up), tmp.m);
-  put(B.eyeR, next('eyeR', 'head', rot.head, head, j.up), tmp.m);
-  // The upper lids go along with the eyes, and come down for a blink.
-  put(B.lids, next('eyeL', 'head', rot.head, head, j.up), tmp.m.makeRotationX(LIDS + 0.6 * p.eyes.pitch + SHUT * p.blink).premultiply(rot.head));
+  f.mood.set(mien.joy, mien.strain);
+  const eyesDown = p.eyes.pitch + mien.glance.pitch - mien.sway.pitch;
+  // Not in `tmp.m`: `put` mirrors that for a left-hander, and then the second eye would look the other way.
+  rot.eyes.makeRotationFromEuler(euler.set(eyesDown, p.eyes.yaw * hand + mien.glance.yaw - mien.sway.yaw, 0, 'YXZ')).premultiply(rot.head);
+  put(B.eyeL, next('eyeL', 'head', rot.head, head, j.up), rot.eyes);
+  put(B.eyeR, next('eyeR', 'head', rot.head, head, j.up), rot.eyes);
+  // The upper lids go along with the eyes, and come down for a blink. They are one bone, in the left eye of everybody: also when the world is mirrored.
+  put(B.lids, next(p.left ? 'eyeR' : 'eyeL', 'head', rot.head, head, j.up), tmp.m.makeRotationX(LIDS + 0.6 * eyesDown + SHUT * mien.blink).premultiply(rot.head));
 
   // The free hand, on the throat of the racket when it helps to carry it.
   let palm: THREE.Matrix4 | null = null;

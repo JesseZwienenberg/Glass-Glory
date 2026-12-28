@@ -145,6 +145,31 @@ def bodies(library, band, out):
     Image.fromarray((np.clip(bump, 0, 1) * 255).round().astype(np.uint8)).save(out / 'folds.webp', quality=80, method=6)
 
 
+"""Where the iris is on every picture of a head, how large it is and how large its pupil was, all in thousandths of the picture."""
+IRIS = (263.5, 931.5, 16.6, 5.1)
+
+
+def alive(lin):
+    """
+    Everybody was photographed in a bright light, so they have tiny pupils in pale eyes, and that is a stare. This gives them the pupils that people
+    have in a hall, a darker iris around them, and the shadow of the upper lid.
+    """
+    cx, cy, iris, pupil = [k * HEAD / 1000 for k in IRIS]
+    wide = pupil * 1.55
+    y, x = np.mgrid[0:HEAD, 0:HEAD].astype(np.float32)
+    dx, dy = x + 0.5 - cx, y + 0.5 - cy
+    r = np.maximum(1e-3, np.hypot(dx, dy))
+    from_ = np.where(r < wide, r * pupil / wide, pupil + (r - wide) * (iris - pupil) / (iris - wide))
+    k = np.where(r < iris, from_ / r, 1)
+    out = np.stack([ndimage.map_coordinates(lin[..., c], [cy - 0.5 + dy * k, cx - 0.5 + dx * k], order=1, mode='nearest') for c in range(3)], 2)
+    ring = (r > wide * 1.15) & (r < iris * 0.9)
+    pale = float(np.median((out @ GREY)[ring]))
+    much = np.clip((0.045 / pale) ** 0.55, 0.5, 1)
+    inside_ = np.clip((iris * 1.04 - r) / 1.5, 0, 1)
+    shadow = 1 - 0.45 * np.clip((-dy - 0.15 * iris) / (0.8 * iris), 0, 1) * (r < 3.4 * iris)
+    return out * (1 - inside_ * (1 - much))[..., None] * shadow[..., None]
+
+
 def head(library, key, where):
     """
     The picture of a face, and what the game has to know about it. `where` has for every place on it where that is on the head (x, y, z in decimetres
@@ -153,7 +178,8 @@ def head(library, key, where):
     face = FACES[key]
     who = face['who']
     rgb = np.asarray(Image.open(picture(library, who, 'head_color')).convert('RGB').resize((HEAD, HEAD), Image.LANCZOS))
-    lin = linear(rgb)
+    lin = alive(linear(rgb))
+    rgb = screen(lin).round().astype(np.uint8)
     lum = lin @ GREY
     at, what = where
     x, y, z = np.abs(at[..., 0]), at[..., 1], at[..., 2]
