@@ -87,8 +87,12 @@ export const LEGS = {
   low: 0.18,
   /** Metres that it is behind where they stood when it was hit, and the room that the swing needs to the glass and to the fence. */
   past: 0.7,
-  glass: 0.55,
+  glass: 1,
   side: 0.4,
+  /** Metres per second at the racket: what is faster comes at the feet right after a smash, and is no ball that somebody ran after. */
+  fast: 12,
+  /** The room to the glass and the speed until `Rules.Passed`. */
+  before: { glass: 0.55, fast: Infinity },
 };
 /**
  * A smash that comes off the glass and flies back over the net to whoever hit it. The point is lost when nobody touches it, and it flies away from
@@ -363,6 +367,7 @@ export function findContacts(
   const n = f.n;
   const highest = f.arm ? ARM.reach : MAX_HEIGHT;
   const behind = f.rescues ? Math.max(BEHIND.from, body.y * back + BEHIND.past) : Infinity;
+  const chase = f.chased ? LEGS : LEGS.before;
   const legged = legs.showy > 0 ? Math.max(BEHIND.from, body.y * back + LEGS.past) : Infinity;
   // From `goes` on it is a ball that goes back over the net. Nobody runs after that before they see it, and good players know what to do with it.
   const goes = f.backT < Infinity ? goesFrom(f, back) : n;
@@ -421,7 +426,10 @@ export function findContacts(
         }
       }
     }
-    if (depth > legged && depth < HALF_LENGTH - LEGS.glass && Math.abs(x) < HALF_WIDTH - LEGS.side && stage > 0 && z > LEGS.low && z < LEGS.high) {
+    if (
+      depth > legged && depth < HALF_LENGTH - chase.glass && Math.abs(x) < HALF_WIDTH - LEGS.side && stage > 0 && z > LEGS.low && z < LEGS.high &&
+      Math.hypot(f.vx[i]!, f.vy[i]!, f.vz[i]!) < chase.fast
+    ) {
       const late = Math.min(seen, f.t[i]! - (trail ? reachedAt(trail, body, legs, x, y, LEGS.reach) : timeToReach(body, legs, x, y, LEGS.reach)) - hold);
       const score = late <= 0 ? 0 : BEHIND.worth * spare(Kind.Legs, late);
       if (score > bestScore[Kind.Legs]!) {

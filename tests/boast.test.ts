@@ -15,7 +15,7 @@ import { makePlayer, mindOf } from '../src/sim/players.ts';
 import { decide } from '../src/sim/policy.ts';
 import { Rally, newChoice, type Choice } from '../src/sim/rally.ts';
 import { Rng } from '../src/sim/rng.ts';
-import { besideGlass } from '../src/sim/shots.ts';
+import { besideGlass, gauge } from '../src/sim/shots.ts';
 import { Troupe } from '../src/view/troupe.ts';
 import type { Step } from '../src/view/between.ts';
 import { setupFor } from './helpers.ts';
@@ -41,6 +41,8 @@ function passed(rating: number, count: number): Rally[] {
 const good = passed(0, 90);
 /** Nothing else than the boast, or something between the legs for whoever has the flair. */
 const only = (r: Rally): boolean => r.contacts.every((c, k) => k === Kind.Behind || k === Kind.Legs || !c.ok);
+/** A smash that has only just bounced, and no ball that somebody ran after. */
+const hard = (r: Rally): boolean => r.contacts[Kind.Behind]!.speed > 12;
 /** Off one of the two glasses: a ball that is close to the one beside them can go off that one too. */
 const OFF_GLASS = ['boast', 'sidewall'];
 
@@ -97,8 +99,27 @@ describe('a ball that has passed somebody', () => {
     }
   });
 
+  test('costs accuracy when it comes as hard as a smash, and only then', () => {
+    let fast = 0;
+    for (const r of passed(0, 240)) {
+      const { player } = r.ctx.seats[r.hitter]!;
+      const c = r.contacts[Kind.Behind]!;
+      const trouble = (rules: Rules): number => {
+        const same = new Contact();
+        same.copy(c);
+        return gauge(player, same, rules).trouble;
+      };
+      const [before, now] = [trouble(Rules.Tap), trouble(NOW)];
+      if (c.speed > 12) {
+        fast++;
+        expect(now).toBeGreaterThan(before * 1.2);
+      } else if (c.speed < 9) expect(now).toBeCloseTo(before, 9);
+    }
+    expect(fast).toBeGreaterThan(20);
+  });
+
   test('can only be boasted, and mostly comes back over the net when somebody good does it', () => {
-    const tried = good.filter(only);
+    const tried = good.filter((r) => only(r) && !hard(r));
     expect(tried.length).toBeGreaterThan(10);
     const back = (list: readonly Rally[]): number => {
       let n = 0;
@@ -115,7 +136,12 @@ describe('a ball that has passed somebody', () => {
     };
     const best = back(tried);
     expect(best).toBeGreaterThan(0.7);
-    expect(back(passed(7, 60).filter(only))).toBeLessThan(best - 0.15);
+    // Right after a smash there is still the chance, but not much of it.
+    const smashed = passed(0, 600).filter((r) => only(r) && hard(r));
+    expect(smashed.length).toBeGreaterThan(20);
+    expect(back(smashed)).toBeLessThan(best - 0.15);
+    expect(back(smashed)).toBeGreaterThan(0.15);
+    expect(back(passed(7, 60).filter((r) => only(r) && !hard(r)))).toBeLessThan(best - 0.15);
   });
 });
 
