@@ -84,7 +84,7 @@ describe('the bodies', () => {
   troupe.cast(['a', 'b', 'c', 'd'].map((id, i) => dress(id, bodyOf(id), i < 2)), [false, true, false, true], () => ({ group: new THREE.Group(), leave: () => {} }));
 
   test('go out and come back in through the gate, and nothing of them sticks through the wire, the glass or the net', () => {
-    let [pictures, outside, trunk, limbs] = [0, 0, 0, 0];
+    let [pictures, outside, trunk, limbs, fastest] = [0, 0, 0, 0, 0];
     for (const film of films) {
       const from = film.strokes.find((s) => s.path.out)!.at - 0.5;
       let was: Step[] | null = null;
@@ -95,6 +95,8 @@ describe('the bodies', () => {
         troupe.actors.forEach(({ figure }, seat) => {
           const [p, q] = [now[seat]!, was?.[seat] ?? now[seat]!];
           for (const high of [0.2, 1, 1.6]) expect(through([q.x, high, q.z], [p.x, high, p.z])).toEqual([]);
+          // Nobody stands still in the gate and then shoots on.
+          if (Math.abs(Math.abs(q.x) - HALF_WIDTH) < 0.8 && Math.abs(q.z) < 1.8) fastest = Math.max(fastest, Math.hypot(p.x - q.x, p.z - q.z) * 60);
           pictures++;
           if (Math.abs(p.x) > HALF_WIDTH) outside++;
           if (sticks(figure, TRUNK)) trunk++;
@@ -104,6 +106,7 @@ describe('the bodies', () => {
       }
     }
     expect(outside).toBeGreaterThan(1500);
+    expect(fastest).toBeLessThan(8);
     // It takes a moment to see that an arm needs more room: that is a few pictures in a thousand, and never the body itself for long.
     expect(trunk / pictures).toBeLessThan(0.0005);
     expect(limbs / pictures).toBeLessThan(0.006);
