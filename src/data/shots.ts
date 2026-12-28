@@ -1,3 +1,4 @@
+import { Kind, type ContactKind } from '../sim/contact.ts';
 import type { SpinDial } from '../sim/shots.ts';
 import type { Attribute, Shot, Style, Tactic } from '../sim/types.ts';
 
@@ -19,6 +20,16 @@ export const SHOT_TEXT: Record<Shot, { name: string; note: string; verb: string 
   drop: { name: 'Drop shot', note: 'Just over the net', verb: 'dropped it short' },
   rulo: { name: 'Rulo', note: 'Spins into the side fence', verb: 'hit a rulo' },
 };
+
+/** The same strokes from outside the court, where they are something else altogether, with the word for them in a sentence. */
+const OUTSIDE_TEXT: Partial<Record<Shot, { name: string; note: string; noun: string }>> = {
+  ground: { name: 'Through the gate', note: 'Low and straight, past the end of the net', noun: 'ball through the gate' },
+  lob: { name: 'Lob back in', note: 'Over the fence, and time to get back', noun: 'lob from outside' },
+};
+/** What a shot is called when the ball is taken like this. */
+export const shotText = (shot: Shot, contact: ContactKind): { name: string; note: string } => (contact === Kind.Outside && OUTSIDE_TEXT[shot]) || SHOT_TEXT[shot];
+/** The same in the middle of a sentence. */
+export const shotNoun = (shot: Shot, contact: ContactKind): string => (contact === Kind.Outside && OUTSIDE_TEXT[shot]?.noun) || SHOT_TEXT[shot].name.toLowerCase();
 
 /** What more or less power does, for a ball along the ground and for a lob. Soft first. */
 export const POWER_TEXT: readonly { from: number; drive: string; lob: string }[] = [
@@ -86,7 +97,7 @@ export const STYLE_TEXT: Record<Style, { name: string; line: string }> = {
 
 /** The buttons to let the ball go by, by the moment that it is hit at instead. */
 export const LATER_TEXT: Record<'air' | 'bounce' | 'glass' | 'outside', string> = { air: '', bounce: 'Let it bounce', glass: 'Wait for the glass', outside: 'Run out for it' };
-export const LATER_NOTE: typeof LATER_TEXT = { air: '', bounce: 'More time, for them as well', glass: 'It comes back to you, slower', outside: 'Out through the gate, and back in from there' };
+export const LATER_NOTE: typeof LATER_TEXT = { air: '', bounce: 'More time, for them as well', glass: 'It comes back to you, slower', outside: 'It leaves the court, and so do you' };
 
 export const TACTIC_TEXT: Record<Tactic, { name: string; line: string }> = {
   balanced: { name: 'Play it as it comes', line: 'No plan is also a plan.' },

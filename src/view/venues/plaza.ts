@@ -1,7 +1,7 @@
 /** Plaza Padel: deep blue courts side by side in a big dark hall, black cages, a wall of light metal, and a terrace with parasols behind the glass, and the desk where everybody comes in at the other end. */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { bench, fairyLights, floor, folds, halos, lettering, nextDoor, palm, people, Place, Props, sideOf, sign, steps, turfTexture } from './kit.ts';
+import { benches, fairyLights, floor, folds, halos, lettering, nextDoor, palm, people, Place, Props, sideOf, sign, steps, turfTexture } from './kit.ts';
 import type { Watcher } from '../watchers.ts';
 import type { Venue } from './venue.ts';
 
@@ -111,8 +111,7 @@ export function plaza(): Venue {
   palm(lit, -7.2, 13.1, 2.3, 4);
   palm(lit, -1.6, 13.4, 2.2, 12);
   palm(lit, 8.9, 12.9, 2.1, 6);
-  // Benches for the players, where the net is.
-  for (const s of [-1, 1]) for (const z of [-2.7, 2.7]) bench(lit, s * 6.3, z, 2.6, '#8d6d44', '#0f1013');
+  benches(lit, '#8d6d44', '#0f1013');
 
   lit.lit(place);
   glow.bright(place);

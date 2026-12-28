@@ -10,7 +10,7 @@ import type { Choice } from '../sim/rally.ts';
 import { addPoint, cloneScore, currentServer, type Score } from '../sim/score.ts';
 import type { Shot } from '../sim/types.ts';
 import { shotLine } from '../content/help.ts';
-import { LATER_TEXT, SHOT_TEXT, TRAIT_TEXT } from '../data/shots.ts';
+import { LATER_TEXT, TRAIT_TEXT, shotText } from '../data/shots.ts';
 import { place, riseOf, trace, type Film, type Rise } from '../match/film.ts';
 import { coachLine, describe } from '../match/explain.ts';
 import { Helm, WALK } from '../match/helm.ts';
@@ -94,6 +94,8 @@ const UNSEEN = 0.03;
 const LOW = [[0.25, 'Low over the net: it often hits the tape.'], [0.1, 'Low over the net: now and then it hits the tape.']] as const;
 /** Seconds after a hit that something new is told: long enough to see what it is about. */
 const SHOWN = 0.35;
+/** How large the place to stand beside the court is, in metres. */
+const BESIDE = 0.8;
 /** How fast a point goes by that I only watch, and that has to be over soon. */
 const BRISKLY = 1.25;
 /** Far from the court, for what is not drawn yet. */
@@ -178,8 +180,8 @@ export class Play {
   private readonly helm: Helm;
   /** The ball in the air that we have looked at, by the film time of its hit. */
   private seen = NaN;
-  /** Where to stand for an overhead on it. */
-  private stand: Stand | null = null;
+  /** Where to stand for an overhead on it, or outside the court when that is where it can be reached. */
+  private stand: (Stand & { out: boolean }) | null = null;
   /** What there is to tell about it, and the film time for that. */
   private news: { id: Stop; at: number } | null = null;
   /** What there was to say at first about this ball. */
@@ -188,7 +190,7 @@ export class Play {
   private held: Hint | null = null;
   /** What the coach said about this ball. */
   private advice: Weighed | null = null;
-  /** The first few times, the open floor also says so in words, and so does the place to stand for an overhead. */
+  /** The first few times, the open floor also says so in words, and so does the place to stand. */
   private naming = false;
   private calling = false;
   /** The last ball that went to my partner, by the film time of its hit, and whether that is said. */
@@ -469,15 +471,17 @@ export class Play {
     }
     const stroke = s.film!.strokes.at(-1);
     const mine = taker === s.me && stroke && !s.rally!.contacts[Kind.Serve]!.ok;
-    const spot = mine ? under(s.rally!, stroke, s.me, this.director.t - s.since) : null;
+    const [first] = mine ? s.chances() : [];
+    const out = first?.when === 'outside' ? first.best : null;
+    const spot = out ? { x: out.x, y: out.y, r: BESIDE, t: out.t } : mine ? under(s.rally!, stroke, s.me, this.director.t - s.since) : null;
     if (this.seen !== s.since) this.calling = false;
-    if (spot && !this.stand && !this.calling) this.calling = early('stand', 6);
-    this.stand = spot && { ...spot, at: s.since + spot.t };
+    if (spot && !this.stand && !this.calling) this.calling = early(out ? 'runOut' : 'stand', 6);
+    this.stand = spot && { ...spot, at: s.since + spot.t, out: out !== null };
     if (this.seen !== s.since) {
       this.seen = s.since;
       this.hooks.changed();
       this.news = null;
-      const id = this.stand ? 'under' : s.free && taker >= 0 && teamOf(taker) !== teamOf(s.me) ? (this.twoSticks ? 'sticks' : 'steer') : null;
+      const id = this.stand ? (out ? 'outside' : 'under') : s.free && taker >= 0 && teamOf(taker) !== teamOf(s.me) ? (this.twoSticks ? 'sticks' : 'steer') : null;
       if (id && !this.practice && !settings.value.seen.includes(id) && (!this.guided || STOPS[id].after.every((x) => settings.value.seen.includes(x)))) this.news = { id, at: s.since + SHOWN };
       this.ease();
     }
@@ -486,7 +490,7 @@ export class Play {
 
   /** The word next to the place to stand. */
   private nameStand(): void {
-    this.director.setTags(this.stand && this.calling ? [{ at: toScene(this.stand.x, this.stand.y), text: 'Overhead', tone: 'target', size: this.stand.r }] : [], true);
+    this.director.setTags(this.stand && this.calling ? [{ at: toScene(this.stand.x, this.stand.y), text: this.stand.out ? 'Run out' : 'Overhead', tone: 'target', size: this.stand.r }] : [], true);
   }
 
   private ending(): void {
@@ -612,7 +616,7 @@ export class Play {
       this.decision.value = { ways, picked: false, safe: this.quiz || mine || start !== startChoice || !isSafe(r, choice) ? null : choice.shot, later: [], mate: s.claimed ? this.names.names[s.mate]! : null, choice, chance: 0, fenced: false, warning: '', fence: '', speed: 0, height: 0, up: { at: 'bounce', z: 0 }, foresee: null, signs: [], advice: this.advice };
       this.phase.value = 'shot';
       this.telling = null;
-      const lesson = this.practice && !this.quiz ? null : this.teach(ways, choice, rest.length > 0);
+      const lesson = this.practice && !this.quiz ? null : this.teach(ways, choice, rest.some((c) => c.when !== 'outside'));
       const later = this.shows('later') ? rest.map((c) => c.when) : [];
       const only = shotsAt(ways).shots.length + later.length + (s.claimed ? 1 : 0) < 2;
       // The very first ball is about aiming, and a second try starts from the better shot.
@@ -768,7 +772,10 @@ export class Play {
       this.pick(shot === this.ready?.shot ? this.ready.contact : wayFor(ways, shot, choice.contact).kind, shot);
       // Whatever was being explained: now I want to know about this shot. Unless it waited for me to pick one.
       if (this.held) [this.hint.value, this.held] = [this.hint.peek() ?? this.held, null];
-      else if (this.telling) this.hint.value = { title: SHOT_TEXT[shot].name, text: shotLine(shot) };
+      else if (this.telling) {
+        const { contact } = this.decision.peek()!.choice;
+        this.hint.value = { title: shotText(shot, contact).name, text: shotLine(shot, contact) };
+      }
     });
   }
 
@@ -813,10 +820,10 @@ export class Play {
   private drag(x: number, y: number, done: boolean): void {
     if (this.phase.value !== 'shot') return;
     this.movedTarget = true;
-    const { picked, choice: { shot } } = this.decision.peek()!;
+    const { picked, choice: { shot, contact } } = this.decision.peek()!;
     if (done && picked) this.tried(shot === 'serve' ? 'serve' : 'aim');
     // In the list no shot has been picked yet, so there the target may be wherever any of them goes.
-    const [tx, ty] = clampTarget(this.session.rally!, picked ? shot : 'ground', x, y);
+    const [tx, ty] = clampTarget(this.session.rally!, picked ? shot : 'ground', x, y, picked ? contact : undefined);
     this.update({ tx, ty });
     if (done) buzz(6);
   }

@@ -1,5 +1,6 @@
 /** Camera positions, fitted to the screen and to what the interface leaves free. */
 import * as THREE from 'three';
+import { HALF_WIDTH } from '../sim/court.ts';
 import type { View } from './director.ts';
 import { clamp, smooth } from './space.ts';
 
@@ -7,7 +8,8 @@ import { clamp, smooth } from './space.ts';
 export const FAR = 160;
 
 export interface Shot { pos: THREE.Vector3; look: THREE.Vector3; fov: number }
-interface Box { x: number; z0: number; z1: number; top?: number }
+/** `x` metres to either side of the middle, unless one of the sides has a place of its own. */
+interface Box { x: number; left?: number; right?: number; z0: number; z1: number; top?: number }
 /** Parts of the screen that are covered, as a share of its height or width. */
 interface Free { top: number; bottom: number; side: number }
 
@@ -31,7 +33,7 @@ function fit(aspect: number, elevation: number, fov: number, box: Box, free: Fre
   const ahead = steep ? new THREE.Vector3(0, 0, -1) : new THREE.Vector3(-dir.x, 0, -dir.z).normalize();
   const right = new THREE.Vector3(-ahead.z, 0, ahead.x);
   const look = new THREE.Vector3(0, 0, (box.z0 + box.z1) / 2);
-  const corners = [-1, 1].flatMap((s) => [new THREE.Vector3(s * box.x, 0, box.z0), new THREE.Vector3(s * box.x, 0, box.z1), new THREE.Vector3(s * box.x, box.top ?? 0, box.z0)]);
+  const corners = [box.left ?? -box.x, box.right ?? box.x].flatMap((x) => [new THREE.Vector3(x, 0, box.z0), new THREE.Vector3(x, 0, box.z1), new THREE.Vector3(x, box.top ?? 0, box.z0)]);
   const p = new THREE.Vector3();
   let dist = 30;
   const place = (): { w: number; x: number; lo: number; hi: number } => {
@@ -77,8 +79,11 @@ export interface Shots {
 }
 
 export interface Rig {
-  /** The ordinary cameras, turned from -1 (all the way to the left) to 1. */
-  at: (turn: number) => Shots;
+  /**
+   * The ordinary cameras, turned from -1 (all the way to the left) to 1. `out` is how much floor beside the court has to be in the
+   * picture, in metres: more than 0 is on the right, and less on the left.
+   */
+  at: (turn: number, out?: number) => Shots;
   /** For the view through my own eyes: width by height, and the middle of the free part from -1 to 1. */
   aspect: number;
   middle: number;
@@ -86,6 +91,9 @@ export interface Rig {
 
 /** While the rally runs a thumb rests at the bottom of the screen, as a share of its height. Nobody should have to run underneath it. */
 const THUMB = 0.3;
+
+/** How much of a metre the camera gives up on one side for every metre it goes along on the other, while the rally runs. */
+const LETS_GO = 0.55;
 
 /** From steep to low: a short, wide screen gets a lower camera, so the court still fills it. */
 const STEEP = 54;
@@ -103,17 +111,19 @@ export function rigFor(w: number, h: number, head: number, foot: number): Rig {
   const side = { ...free, side: 0.025 };
   const e = widest(aspect, whole, side);
   const flat = { x: 5.2, z0: -10, z1: 10 };
-  const make = (turn: number): Shots => ({
-    live: fit(aspect, 42, 38, { x: 4.6, z0: -10, z1: 8.6, top: 2.5 }, { top: 0.12, bottom: THUMB, side: 0 }, turn),
+  // While the rally runs the camera goes along to that side, and lets go of part of the other one.
+  const wider = (box: Box, out: number, lets = 0): Box => ({ ...box, left: -box.x + out * (out < 0 ? 1 : lets), right: box.x + out * (out > 0 ? 1 : lets) });
+  const make = (turn: number, out: number): Shots => ({
+    live: fit(aspect, 42, 38, wider({ x: 4.6, z0: -10, z1: 8.6, top: 2.5 }, out, LETS_GO), { top: 0.12, bottom: THUMB, side: 0 }, turn),
     // From the side the court needs more room: its corners may just touch the edge.
-    decide: fit(aspect, e, 38, whole, { ...side, side: side.side * (1 - 2 * Math.abs(turn)) }, turn),
-    top: fit(aspect, 89.4, 14, flat, { ...free, side: 0.03 }, turn),
-    flat: fit(aspect, 89.4, 14, flat, { top: 0.12, bottom: THUMB - 0.05, side: 0.03 }, turn),
+    decide: fit(aspect, e, 38, wider(whole, out), { ...side, side: side.side * (1 - 2 * Math.abs(turn)) }, turn),
+    top: fit(aspect, 89.4, 14, wider(flat, out), { ...free, side: 0.03 }, turn),
+    flat: fit(aspect, 89.4, 14, wider(flat, out, LETS_GO), { top: 0.12, bottom: THUMB - 0.05, side: 0.03 }, turn),
   });
-  let last = { turn: 0, shots: make(0) };
+  let last = { turn: 0, out: 0, shots: make(0, 0) };
   return {
-    at: (turn) => {
-      if (turn !== last.turn) last = { turn, shots: make(turn) };
+    at: (turn, out = 0) => {
+      if (turn !== last.turn || out !== last.out) last = { turn, out, shots: make(turn, out) };
       return last.shots;
     },
     aspect,
@@ -133,7 +143,7 @@ const RALLY = 0.1;
 
 /** Through my own eyes, from where I am or at the ball I am about to play: `x` and `z` on the floor of the scene. `taken`: the interface needs its room. */
 export function eyesAt(rig: Rig, x: number, z: number, taken: boolean, turn: number): Shot {
-  const pos = new THREE.Vector3(x * 0.94, EYE, Math.min(9.5, z + 0.6));
+  const pos = new THREE.Vector3(Math.abs(x) > HALF_WIDTH ? x : x * 0.94, EYE, Math.min(9.5, z + 0.6));
   return turned(towards(rig, pos, new THREE.Vector3(x * 0.12, 0, -5), taken ? rig.middle : RALLY), pos.x, pos.z, turn);
 }
 
@@ -196,6 +206,9 @@ export function swingTo(rig: Rig, shot: Shot, to: { x: number; z: number }, me: 
 /** Swings a low camera: through my own eyes it turns where it stands, and from behind my head it goes around `me`, so that I stay in the picture. */
 export const swing = (shot: Shot, by: number, me: { x: number; z: number } | null): Shot => turned(shot, me ? me.x : shot.pos.x, me ? me.z : shot.pos.z, by / HEAD_TURN);
 
+/** Keeps a low camera on the side of the fence where somebody at `me` is. */
+const sameSide = (x: number, me: number): number => (Math.abs(me) > HALF_WIDTH ? Math.sign(me) * Math.max(5.3, x * Math.sign(me)) : clamp(x, -4.7, 4.7));
+
 /** Turns around somebody at `x` and `z`, and stays between the side walls. */
 function turned(shot: Shot, x: number, z: number, turn: number): Shot {
   if (turn === 0) return shot;
@@ -207,7 +220,7 @@ function turned(shot: Shot, x: number, z: number, turn: number): Shot {
   };
   around(shot.pos);
   around(shot.look);
-  const over = shot.pos.x - THREE.MathUtils.clamp(shot.pos.x, -4.7, 4.7);
+  const over = shot.pos.x - sameSide(shot.pos.x, x);
   shot.pos.x -= over;
   shot.look.x -= over;
   return shot;
@@ -255,7 +268,7 @@ export function lookRound(shot: Shot, view: View, me: { x: number; z: number }, 
   apply(new THREE.Vector3(0, 1, 0), rad(-side * most.side));
   if (view !== 'head') return;
   // It stays between the walls, and keeps looking the same way.
-  const by = new THREE.Vector3(THREE.MathUtils.clamp(pos.x, -4.7, 4.7) - pos.x, Math.max(pos.y, LOWEST) - pos.y, 0);
+  const by = new THREE.Vector3(sameSide(pos.x, me.x) - pos.x, Math.max(pos.y, LOWEST) - pos.y, 0);
   pos.add(by);
   look.add(by);
 }

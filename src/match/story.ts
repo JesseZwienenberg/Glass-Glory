@@ -4,7 +4,7 @@ import { partnerOf, teamOf, type Team } from '../sim/court.ts';
 import type { PointPlan } from '../sim/match.ts';
 import { addPoint, cloneScore, gamesTotal, isGoldenPoint, pointsText, setsWon, type Score } from '../sim/score.ts';
 import type { Shot } from '../sim/types.ts';
-import { SHOT_TEXT } from '../data/shots.ts';
+import { SHOT_TEXT, shotNoun } from '../data/shots.ts';
 import { finishOf, type Film } from './film.ts';
 import { TRICK_TEXT } from './tricks.ts';
 import type { QuickPoint } from './session.ts';
@@ -193,7 +193,7 @@ export function endingOf(film: Film, n: Names): Ending {
   const p = s.hitter;
   const finish = finishOf(film);
   const { trick } = s;
-  const shot = SHOT_TEXT[s.shot].name.toLowerCase() + (trick ? ` ${TRICK_TEXT[trick].how}` : '');
+  const shot = shotNoun(s.shot, s.contact.kind) + (trick ? ` ${TRICK_TEXT[trick].how}` : '');
   const you = p === n.me;
   switch (finish) {
     case 'net':
@@ -203,7 +203,8 @@ export function endingOf(film: Film, n: Names): Ending {
     case 'wide':
       return { shout: 'Wide', line: `${whose(n, p)} ${shot} hits the side first` };
     case 'cage':
-      return { shout: 'Off the fence', line: `${whose(n, p)} ${shot} never crosses the net` };
+      return s.contact.kind === Kind.Outside ? { shout: 'Into the fence', line: `${whose(n, p)} ${shot} does not make it back in` }
+        : { shout: 'Off the fence', line: `${whose(n, p)} ${shot} never crosses the net` };
     case 'doubleFault':
       return { shout: 'Double fault', line: you ? 'Two serves, no point' : `${who(n, p)} gives it away` };
     case 'porTres':
@@ -219,6 +220,7 @@ export function endingOf(film: Film, n: Names): Ending {
     case 'winner': {
       const c = s.contact;
       const over = c.kind === Kind.Overhead || c.kind === Kind.High;
+      if (c.kind === Kind.Outside) return { shout: 'From outside!', line: `${whose(n, p)} ${shot} does not come back` };
       return { shout: teamOf(p) === teamOf(n.me) ? (trick ? 'Magic!' : 'Winner') : 'Too good', line: `${whose(n, p)} ${shot} ${over ? 'does not come back' : 'finds the gap'}` };
     }
   }

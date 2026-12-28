@@ -5,10 +5,11 @@
 import { SHELVES } from '../career/rackets.ts';
 import { ON_COURT } from '../career/signatures.ts';
 import { TRAIT_WORDS } from '../data/rackets.ts';
-import { SHOT_TEXT } from '../data/shots.ts';
+import { shotText } from '../data/shots.ts';
 import type { Controls } from '../app/settings.ts';
 import type { Extra } from '../match/lessons.ts';
 import type { Label } from '../match/review.ts';
+import { Kind, type ContactKind } from '../sim/contact.ts';
 import type { Shot } from '../sim/types.ts';
 
 export type Topic = 'match' | 'review' | 'week' | 'team' | 'league' | 'me' | 'rackets' | 'signatures' | 'lineup' | 'day' | 'cup' | 'break' | 'special';
@@ -55,6 +56,11 @@ const WHEN: Partial<Record<Shot, string>> = {
   kick: 'For a short, high ball, when your smash can clear the fence.',
   drop: 'When they are both deep, and the ball is easy.',
 };
+/** The same from outside the court. */
+const WHEN_OUTSIDE: typeof WHEN = {
+  ground: 'Hard to place, but nobody expects it.',
+  lob: 'You need the time: your half is open until you are back.',
+};
 
 export const HELP: Record<Topic, Help> = {
   match: {
@@ -70,6 +76,7 @@ export const HELP: Record<Topic, Help> = {
       { part: 'court', needs: 'steer', only: 'touch', name: 'Orange ring', sign: 'me', text: 'You. The arrow shows where you push, and the orange dot is the place you tapped.' },
       { part: 'court', needs: 'sticks', only: 'sticks', name: 'Orange ring', sign: 'me', text: 'You. The arrow shows where the left joystick sends you.' },
       { part: 'court', needs: 'under', name: 'Yellow circle on your side', sign: 'stand', text: 'Stand there to hit their lob over your head. The ball is there when the outer ring meets the inner one.' },
+      { part: 'court', needs: 'outside', name: 'Yellow circle beside the court', sign: 'stand', text: 'Their smash went out over the side, and it counts until it is on the ground. Run out through the gate beside the net, and lob it back in or hit it through that gate.' },
       { part: 'court', needs: 'open', name: 'They expect it', text: 'Opponents remember where you aim. The side you use least surprises them.' },
       { part: 'court', name: 'Wind', text: 'The arrow under the score shows where it blows to, seen from where you stand. Ring and paths already count with it. It turns when you change ends.' },
       { part: 'buttons', only: 'sticks', name: 'The list', text: 'What you can play from here. Pick one, then drag the target and set power and spin. You can also tap your target first. The bar with its name takes you back.' },
@@ -218,11 +225,11 @@ export const SERVE_HELP: readonly Entry[] = [
 ];
 
 /** What a shot is, and when it is worth a thought. */
-export const shotLine = (s: Shot): string => `${SHOT_TEXT[s].note}. ${WHEN[s] ?? ''}`;
+export const shotLine = (s: Shot, contact: ContactKind = Kind.Ground): string => `${shotText(s, contact).note}. ${(contact === Kind.Outside ? WHEN_OUTSIDE : WHEN)[s] ?? ''}`;
 
 /** What the "?" says about the shots on screen. */
-export const shotHelp = (shots: readonly Shot[]): Entry[] =>
-  shots.map((s) => ({ name: SHOT_TEXT[s].name, text: shotLine(s) }));
+export const shotHelp = (shots: readonly Shot[], contact: ContactKind): Entry[] =>
+  shots.map((s) => ({ name: shotText(s, contact).name, text: shotLine(s, contact) }));
 
 /** Hints that belong to one part of a screen. */
 export const PART_HINTS = {

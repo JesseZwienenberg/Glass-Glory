@@ -3,6 +3,8 @@
  * hand that holds no racket. All of it follows from the film, so every camera and every replay sees the same one.
  */
 import { place, type Film } from '../match/film.ts';
+import type { Spot } from '../sim/movement.ts';
+import { gateway, wayBack } from './gate.ts';
 import { baseYaw, clamp, mix, smooth, wrap, type P2 } from './space.ts';
 
 /** Where a body stops, and how far it has to turn from the net to face the other one. */
@@ -24,6 +26,8 @@ const SEES = 0.2;
 /** How fast they walk on average, in m/s, and the shortest and longest that may take. */
 const WALK = 2.4;
 const TIME = [0.5, 1.8] as const;
+/** The same for somebody who has to come back into the court first: they jog. */
+const LONGEST = 3.2;
 /** Metres from the hands to the middle of each body, and how far that stands aside so that the arm goes straight ahead. */
 const ARM = 0.46;
 const ASIDE = 0.15;
@@ -48,7 +52,7 @@ export function meet(first: number, a: P2, b: P2, left: readonly boolean[]): Mee
   return { hands, pair: [stop(first, 1), stop(first + 1, -1)] };
 }
 
-const spot = { x: 0, y: 0, vx: 0, vy: 0 };
+const spot: Spot = { x: 0, y: 0, vx: 0, vy: 0 };
 const known = new WeakMap<object, Five>();
 
 /** The high five of a film that is over. */
@@ -59,15 +63,17 @@ export function fiveOf(film: Film): Five | null {
   if (had) return had;
   const from = over.at + SEES;
   // By then they have run out.
-  const stand = (seat: number): P2 => {
+  const stand = (seat: number): P2 & { out: boolean } => {
     place(film, seat, over.at + 0.6, spot);
-    return { x: spot.x, z: -spot.y };
+    return { x: spot.x, z: -spot.y, out: spot.out ?? false };
   };
   const first = over.winner * 2;
   const [a, b] = [stand(first), stand(first + 1)];
-  const { hands, pair } = meet(first, a, b, film.left);
-  const far = Math.max(Math.hypot(pair[0].x - a.x, pair[0].z - a.z), Math.hypot(pair[1].x - b.x, pair[1].z - b.z));
-  const five = { from, at: from + clamp(far / WALK + 0.25, ...TIME), hands, pair };
+  // Whoever is outside the court is met near the gate.
+  const near = (p: P2 & { out: boolean }): P2 => (p.out ? gateway(Math.sign(p.x), Math.sign(p.z))[1] : p);
+  const { hands, pair } = meet(first, near(a), near(b), film.left);
+  const far = Math.max(...[a, b].map((p, i) => (p.out ? wayBack(p, pair[i as 0 | 1]) : Math.hypot(pair[i as 0 | 1].x - p.x, pair[i as 0 | 1].z - p.z))));
+  const five = { from, at: from + clamp(far / WALK + 0.25, TIME[0], a.out || b.out ? LONGEST : TIME[1]), hands, pair };
   known.set(over, five);
   return five;
 }
