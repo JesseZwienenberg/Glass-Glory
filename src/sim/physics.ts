@@ -266,11 +266,11 @@ export function glassAlong(ph: Physics, v: number, climber: number): number {
 }
 /** What grips along the glass does not lift: the share of `CLIMB.shared` that goes off the climb of a ball that gets there with `v` along the glass. */
 export const glassShare = (ph: Physics, v: number, climber: number): number => (ph.close ? climber * ramp(Math.abs(v), CLIMB.slides, CLIMB.across) : 0);
-/** What a climber gets on top of its speed off the back glass, along the court, for one that goes into it with `into` and gets this `share` of it, see `glassShare`. */
-export function glassOn(ph: Physics, into: number, share: number): number {
+/** What a climber gets on top of its speed off the back glass, along the court, for one that goes into it with `into`, `x` metres from the middle, and gets this `share` of it, see `glassShare`. */
+export function glassOn(ph: Physics, into: number, share: number, x: number): number {
   if (!ph.netCounts) return 0;
-  const { on, usual, harder, furthest } = CLIMB;
-  return share * on * (ph.strewn ? Math.max(0, Math.min(furthest, 1 + harder * (Math.abs(into) - usual))) : 1);
+  const { on, usual, harder, furthest, middle, corner } = CLIMB;
+  return share * on * (ph.strewn ? ramp(Math.abs(x), middle, corner) * Math.max(0, Math.min(furthest, 1 + harder * (Math.abs(into) - usual))) : 1);
 }
 
 /** Ball state handed to and from `bounce`: velocity and spin. */
@@ -326,8 +326,10 @@ const turfBounceAt = (ph: Physics, vn: number): number => ph.turfBounce * (1 - 0
  * left. That is what keeps a por tres close to the court. `on` is the speed along the court that it gets on top of that, for one that goes into the
  * glass with `usual`: with it a por tres often flies past the net. For every m/s that it goes in faster it gets the share `harder` more, up to
  * `furthest`, and for a slower one that much less, down to nothing. So a hard one flies on past the gate, and a soft one comes down short of it.
+ * It is only for a ball that meets the glass towards the corner: nothing up to `middle` metres from the middle and all of it from `corner`. Closer
+ * to the middle a ball does not leave over the side in time, and with that speed it would come back over the net instead.
  */
-export const CLIMB = { hard: 10.6, spun: 5.3, rest: 0.17, dies: 0.9, from: 90, to: 200, slip: 5, lift: 1, most: 5.5, least: 2, pow: 4.2, bend: 1.2, along: 1.4, shared: 1.4, slides: 1, across: 3, curl: 0.3, on: 1, usual: 17, harder: 0.3, furthest: 1.6 };
+export const CLIMB = { hard: 10.6, spun: 5.3, rest: 0.17, dies: 0.9, from: 90, to: 200, slip: 5, lift: 1, most: 5.5, least: 2, pow: 4.2, bend: 1.2, along: 1.4, shared: 1.4, slides: 1, across: 3, curl: 0.3, on: 1, usual: 16, harder: 0.3, furthest: 1.6, middle: 3, corner: 3.4 };
 /** What counted before `Rules.Outside`, when a hard flat ball came off as fast as a good one. */
 const CLIMB_BEFORE = { ...CLIMB, hard: 9.7, spun: 7.1, rest: 0.08, dies: -0.08, least: 0, pow: 1, bend: 1 };
 const climbOf = (ph: Physics): typeof CLIMB => (ph.outside ? CLIMB : CLIMB_BEFORE);
@@ -527,7 +529,7 @@ function touch(out: Flight, ph: Physics, hit: number, dir: number, t: number, rn
     const along = side ? 0 : glassShare(ph, B[0]!, climber);
     bounce(nx, ny, 0, stage === 0 ? plainGlass(ph, Math.abs(speedIn)) : glassBounceAt(ph, speedIn, climber), ph.glassGrip, climber, ph, along);
     if (!side && ph.close) {
-      B[1] = B[1]! + ny * glassOn(ph, speedIn, along);
+      B[1] = B[1]! + ny * glassOn(ph, speedIn, along, x);
       B[0] = glassAlong(ph, B[0]!, climber);
       // The spin that made it curve that way stays there as well.
       const left = 1 + (CLIMB.curl - 1) * climber;

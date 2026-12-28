@@ -158,7 +158,7 @@ export function foreseeReply(
     if (ph.climbs) {
       const climber = climberOf(top);
       climb = glassLift(ph, 0.85 * climb, 0.85 * Math.abs(slide), climber, glassShare(ph, ux, climber));
-      off = 0.94 * glassBounceAt(ph, ud, climber) + glassOn(ph, ud, glassShare(ph, ux, climber)) / ud;
+      off = 0.94 * glassBounceAt(ph, ud, climber) + glassOn(ph, ud, glassShare(ph, ux, climber), tx + ux * toGlass) / ud;
       across = 1 - Math.min(0.8, climb / (Math.abs(slide) + 0.1));
       if (ux !== 0) across = glassAlong(ph, ux * across, climber) / ux;
       rise = uz - dive * toGlass + climb;

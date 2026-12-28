@@ -3,7 +3,7 @@ import { Kind } from '../sim/contact.ts';
 import { teamOf } from '../sim/court.ts';
 import { SHOT_SPECS, SPINS, dropsFrom } from '../sim/shots.ts';
 import type { Shot } from '../sim/types.ts';
-import { DROP_TEXT, LATER_NOTE, LATER_TEXT, POWER_TEXT, SHOT_TEXT, shotText } from '../data/shots.ts';
+import { DROP_TEXT, LATER_NOTE, LATER_TEXT, ONLY_LOB, POWER_TEXT, SHOT_TEXT, shotText } from '../data/shots.ts';
 import { spinName, spinSays } from '../match/explain.ts';
 import type { Rise } from '../match/film.ts';
 import { describeContact, powerOf, shotsAt, usualSpin } from '../match/options.ts';
@@ -198,6 +198,12 @@ function Tell({ p, hint }: { p: Play; hint: Hint }) {
   );
 }
 
+/** What a shot is called for this ball, and what it is for. */
+const calledOf = (d: Decision, s: Shot): { name: string; note: string } => {
+  const { name, note } = shotText(s, d.choice.contact);
+  return { name, note: d.choice.contact === Kind.Outside && shotsAt(d.ways).shots.length === 1 ? ONLY_LOB : note };
+};
+
 /** Time stands still, and first there is only this: what do I play? Where and how come after it. */
 function List({ p, d }: { p: Play; d: Decision }) {
   const { shots } = shotsAt(d.ways);
@@ -208,7 +214,7 @@ function List({ p, d }: { p: Play; d: Decision }) {
       {(d.advice || hint) && <div class="says">{d.advice ? <p class="advice">“{p.caption.value}”</p> : <Lesson hint={hint!} />}</div>}
       <div class={`shotlist ${shots.length + d.later.length + (d.mate ? 1 : 0) > 3 ? 'many' : ''}`} role="group" aria-label="What do you play?">
         {shots.map((s) => {
-          const { name, note } = shotText(s, d.choice.contact);
+          const { name, note } = calledOf(d, s);
           return <button type="button" key={s} onClick={() => p.pickShot(s)}><strong>{name}{mark(s) && <em>{mark(s)}</em>}</strong><small>{note}</small></button>;
         })}
         {d.later.map((w) => <button type="button" key={w} class="later" onClick={() => p.letGo(w)}><strong>{LATER_TEXT[w]}</strong><small>{LATER_NOTE[w]}</small></button>)}
@@ -224,7 +230,7 @@ function Panel({ p, d, sticks }: { p: Play; d: Decision; sticks: boolean }) {
   const serve = choice.contact === Kind.Serve;
   const hint = p.hint.value;
   const back = sticks && !serve;
-  const called = shotText(choice.shot, choice.contact);
+  const called = calledOf(d, choice.shot);
   useBack(back ? () => p.unpick() : undefined, LAYER.slip);
   // What I can play first, then the ball I can still let go, then what is out of the question. More than five stand in two rows.
   const { shots, blocked: no } = shotsAt(ways);
