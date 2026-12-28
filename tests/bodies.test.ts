@@ -161,6 +161,40 @@ describe('a body on court', () => {
     expect(slid / stood).toBeLessThan(0.03);
   });
 
+  test('has weight: it sets off and brakes no harder than legs can push', () => {
+    const last = new Map<number, { x: number; z: number; t: number; f: Film }[]>();
+    const pushes: number[] = [];
+    watch((seat, t, f) => {
+      const { x, z } = troupe.actors[seat]!.cue;
+      const all = (last.get(seat) ?? []).filter((p) => p.f === f && t - p.t < 0.21);
+      all.push({ x, z, t, f });
+      last.set(seat, all);
+      if (all.length < 13) return;
+      const [a, b, c] = [all.at(-13)!, all.at(-7)!, all.at(-1)!];
+      pushes.push(Math.hypot(a.x - 2 * b.x + c.x, a.z - 2 * b.z + c.z) / 0.01);
+    });
+    pushes.sort((a, b) => a - b);
+    // A sprinter reaches about 10 metres per second per second. A last lunge is a little more.
+    expect(pushes[Math.floor(pushes.length * 0.97)]).toBeLessThan(11);
+    expect(pushes[Math.floor(pushes.length * 0.999)]).toBeLessThan(25);
+  });
+
+  test('runs with both feet off the floor for a moment, and with the heels up behind it', () => {
+    let [ran, flew, high] = [0, 0, 0];
+    watch((seat) => {
+      const { puppet, cue } = troupe.actors[seat]!;
+      const v = Math.hypot(cue.vx, cue.vz);
+      if (v < 3 || !puppet.running) return;
+      ran++;
+      if (puppet.feet!.every((f) => f.k >= 0)) flew++;
+      high = Math.max(high, placeOf(seat, B.footL).y, placeOf(seat, B.footR).y);
+    });
+    expect(ran).toBeGreaterThan(300);
+    expect(flew / ran).toBeGreaterThan(0.12);
+    expect(flew / ran).toBeLessThan(0.6);
+    expect(high).toBeGreaterThan(0.3);
+  });
+
   test('has the ball in the middle of the racket when it is hit, and never moves faster than an arm can', () => {
     const off: number[] = [];
     const last = new Map<number, { hand: THREE.Vector3; t: number; f: Film }>();
