@@ -1,19 +1,21 @@
+import * as THREE from 'three';
 import { describe, expect, test } from 'vitest';
-import { newFilm, riseOf, shoot, type Film } from '../src/match/film.ts';
+import { ballOn, newFilm, riseOf, shoot, trace, type Film, type Path } from '../src/match/film.ts';
 import { clampTarget, plainChoice, plainTarget, waysOf } from '../src/match/options.ts';
-import { theirReach, newField, startChoice } from '../src/match/read.ts';
+import { isSafe, theirReach, newField, startChoice } from '../src/match/read.ts';
 import { endingOf } from '../src/match/story.ts';
 import { Kind } from '../src/sim/contact.ts';
 import { contextOf, playBy } from '../src/sim/context.ts';
-import { GATE, HALF_WIDTH, facing, teamOf } from '../src/sim/court.ts';
+import { GATE, HALF_WIDTH, facing, netHeight, pastFence, teamOf } from '../src/sim/court.ts';
 import { Rules } from '../src/sim/craft.ts';
-import { End, Ev, Flight, NORMAL_CONDITIONS, POST, losesPoint, physicsOf, simulate, type Launch } from '../src/sim/physics.ts';
+import { BALL_RADIUS, End, Ev, Flight, NORMAL_CONDITIONS, POST, losesPoint, physicsOf, simulate, type Launch } from '../src/sim/physics.ts';
 import { makePlayer, mindOf } from '../src/sim/players.ts';
 import { decide, estimate } from '../src/sim/policy.ts';
 import { previewShot } from '../src/sim/preview.ts';
 import { Rally, newChoice, type Choice } from '../src/sim/rally.ts';
 import { Rng } from '../src/sim/rng.ts';
 import { gateAim, intoNet, legalShots, netAim, netOpen } from '../src/sim/shots.ts';
+import { STILL, giveAt, offNet } from '../src/view/netting.ts';
 
 const context = (seed: number, rating = 0): ReturnType<typeof contextOf> => {
   const p = (k: number) => makePlayer({ id: `b${seed}-${k}`, rating });
@@ -83,10 +85,13 @@ describe('a ball into the net from the side of the opponents', () => {
     }
   });
 
-  test('is never what the screen starts with, because one in five loses the point at once', () => {
-    for (const r of moments) {
+  test('is never what the screen starts with, and neither is the gate: from outside only the lob is ready, and it is the one that is safe', () => {
+    for (const r of outside) {
       const only = [r.contacts[Kind.Outside]!];
-      expect(startChoice(r, only).shot).toBe('lob');
+      const start = startChoice(r, only);
+      expect(start.shot).toBe('lob');
+      expect(isSafe(r, start)).toBe(true);
+      expect(isSafe(r, { ...start, shot: 'ground' })).toBe(false);
       expect(plainChoice(r, only).shot).toBe('lob');
     }
   });
@@ -170,6 +175,76 @@ describe('a ball into the net from the side of the opponents', () => {
     }
     expect(seen.has('Into their net!')).toBe(true);
     expect(seen.has('Into your net!')).toBe(true);
+  });
+});
+
+describe('what the net and the fence stop, they also stop in the picture', () => {
+  /** Whether the ball goes through the net, and through the fence or the post, anywhere on its path. */
+  const through = (p: Path): { net: boolean; fence: boolean } => {
+    const found = { net: false, fence: false };
+    let [, x, y, z] = ballOn(p, 0);
+    for (let t = 0.004; t < p.dead + 2.5; t += 0.004) {
+      const [, x1, y1, z1] = ballOn(p, t);
+      if (y * y1 < 0 && Math.abs(x) < HALF_WIDTH && z < netHeight(x)) found.net = true;
+      const [far, far1] = [Math.abs(x) - HALF_WIDTH, Math.abs(x1) - HALF_WIDTH];
+      // Only from the outside in: over the top it goes out within a few centimetres of the fence.
+      if (far > 0 && far1 <= 0 && (!pastFence(Math.abs(y), Math.max(z, z1)) || (Math.abs(y) < 0.04 && z < 0.9))) found.fence = true;
+      [x, y, z] = [x1, y1, z1];
+    }
+    return found;
+  };
+
+  test('a ball that touches the floor just before their net stays on their side', () => {
+    for (const [team, dir] of [[0, 1], [1, -1]] as const) {
+      const f = fly(throwIt([6.3, 1.2 * dir, 0.8], [3.4, 0.25 * dir, 0.02], 0.3), team);
+      expect([...f.evKind.subarray(0, 2)]).toEqual([Ev.Bounce, Ev.NetCord]);
+      expect(losesPoint(f.end)).toBe(false);
+      const p = trace(f);
+      expect(through(p).net).toBe(false);
+      for (let t = 0; t < p.dead + 2.5; t += 0.01) expect(ballOn(p, t)[2] * dir).toBeGreaterThan(BALL_RADIUS - 1e-4);
+    }
+  });
+
+  test('and one against the post or the fence stays outside', () => {
+    for (const to of [[4.97, 0, 0.5], [4.97, 1.6, 0.8]] as P3[]) {
+      const f = fly(throwIt([6.3, 1.2, 0.8], to, 0.12));
+      expect(f.end).toBe(End.OwnMesh);
+      const p = trace(f);
+      expect(through(p).fence).toBe(false);
+      expect(ballOn(p, p.dead + 2)[1]).toBeGreaterThan(HALF_WIDTH);
+    }
+  });
+
+  test('in whole rallies too, for every ball from everybody', () => {
+    let nets = 0;
+    for (let seed = 1; seed <= 120; seed++) {
+      const r = new Rally(context(seed)).start(seed, seed % 4, seed % 2 === 0);
+      r.history = [];
+      const film = newFilm(r);
+      while (!r.over) shoot(film, r, decide(r, newChoice()));
+      for (const s of film.strokes) {
+        nets += s.path.marks.some((m) => m.on === 'net') ? 1 : 0;
+        expect(through(s.path)).toEqual({ net: false, fence: false });
+      }
+    }
+    expect(nets).toBeGreaterThan(8);
+  });
+
+  test('the net gives where the ball is, away from it, and hangs still again after that', () => {
+    for (const side of [1, -1]) {
+      const at = (age: number, x = 2, y = 0.4): number => giveAt({ x: 2, y: 0.4, speed: 9, side, age }, x, y);
+      expect(at(0.05) * side).toBeLessThan(-0.06);
+      expect(Math.abs(at(0.05, 4))).toBeLessThan(0.001);
+      for (const y of [0, 0.95]) expect(Math.abs(at(0.05, 2, y))).toBeLessThan(0.001);
+      expect(at(STILL + 0.01)).toBe(0);
+      // A ball that is drawn larger than it is doesn't stick out on the other side.
+      const ball = new THREE.Vector3(2, 0.4, side * 0.01);
+      offNet(ball, 0.09, null);
+      expect(ball.z * side).toBeCloseTo(0.09);
+      const over = new THREE.Vector3(2, 0.95, side * 0.01);
+      offNet(over, 0.09, null);
+      expect(over.z * side).toBeCloseTo(0.01);
+    }
   });
 });
 

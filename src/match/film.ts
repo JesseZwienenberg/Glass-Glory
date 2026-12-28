@@ -370,6 +370,12 @@ export function trace(f: Flight): Path {
   const keys: number[] = [];
   const marks: Mark[] = [];
   let e = 0;
+  // A ball that is in the net lies against it and not halfway through.
+  let side = 0;
+  const add = (t: number, x: number, y: number, z: number): void => {
+    if (Math.abs(y) > AT_NET) side = Math.sign(y);
+    keys.push(t, x, side * y < BALL_RADIUS && !isOutside(x) && z < netHeight(x) ? side * BALL_RADIUS : y, Math.max(BALL_RADIUS, z));
+  };
   for (let i = 0; i < f.n; i++) {
     while (e < f.events && f.evT[e]! <= f.t[i]!) {
       const j = Math.max(0, i - 1);
@@ -377,12 +383,12 @@ export function trace(f: Flight): Path {
         t: f.evT[e]!, on: surface(f.evKind[e]!), x: f.evX[e]!, y: f.evY[e]!, z: Math.max(BALL_RADIUS, f.evZ[e]!),
         speed: Math.hypot(f.vx[j]!, f.vy[j]!, f.vz[j]!), ...(f.held && f.evT[e] === f.wireT ? { held: true as const } : {}),
       });
-      keys.push(f.evT[e]!, f.evX[e]!, f.evY[e]!, Math.max(BALL_RADIUS, f.evZ[e]!));
+      add(f.evT[e]!, f.evX[e]!, f.evY[e]!, f.evZ[e]!);
       e++;
     }
-    keys.push(f.t[i]!, f.x[i]!, f.y[i]!, Math.max(BALL_RADIUS, f.z[i]!));
+    add(f.t[i]!, f.x[i]!, f.y[i]!, f.z[i]!);
   }
-  roll(f, keys, marks);
+  roll(f, side, keys, marks);
   let out: Path['out'] = null;
   if (f.leftT < Infinity) {
     const i = f.t.subarray(0, f.n).findIndex((t) => t >= f.leftT);
@@ -413,9 +419,11 @@ export function riseOf(f: Flight): Rise {
 }
 
 const TAIL = 2.6;
+/** Closer to the net than this a ball is in it, and its place doesn't say any more from which side it came. */
+const AT_NET = 1e-4;
 
-/** What the ball does after it is dead. Only for the eye. */
-function roll(f: Flight, keys: number[], marks: Mark[]): void {
+/** What the ball does after it is dead. Only for the eye. `side`: on which side of the net it is, 1 or -1. */
+function roll(f: Flight, side: number, keys: number[], marks: Mark[]): void {
   const n = f.n - 1;
   let x = f.x[n]!;
   let y = f.y[n]!;
@@ -423,10 +431,17 @@ function roll(f: Flight, keys: number[], marks: Mark[]): void {
   let vx = f.vx[n]!;
   let vy = f.vy[n]!;
   let vz = f.vz[n]!;
-  let outside = f.end === End.LeftCourt || isOutside(x) || (f.end === End.Out && z > sideFenceHeight(Math.abs(y)));
-  // Against the fence from the outside.
-  if (f.end === End.OwnMesh && outside) vx *= -0.3;
-  if (f.end === End.Net) {
+  // Against the fence or the post from the outside: it stays out there.
+  const against = f.end === End.OwnMesh && x * vx < 0 && Math.abs(x) > HALF_WIDTH - 2 * BALL_RADIUS && !isOutside(x);
+  let outside = against || f.end === End.LeftCourt || isOutside(x) || (f.end === End.Out && z > sideFenceHeight(Math.abs(y)));
+  if (against) {
+    x = Math.sign(x) * (HALF_WIDTH + BALL_RADIUS);
+    vx *= -0.3;
+    vy *= 0.6;
+  } else if (f.end === End.OwnMesh && outside && z > 2 * BALL_RADIUS) vx *= -0.3;
+  // Into the net, whether it touched the floor before that or not.
+  if (!outside && Math.abs(y) < AT_NET && z < netHeight(x)) {
+    y = side * BALL_RADIUS;
     vx *= 0.25;
     vy *= -0.12;
     vz *= 0.2;
@@ -445,7 +460,13 @@ function roll(f: Flight, keys: number[], marks: Mark[]): void {
       vx *= 0.78;
       vy *= 0.78;
     }
-    if (!outside) {
+    if (outside) {
+      // And nothing comes back in through the fence.
+      if (x * vx < 0 && Math.abs(x) < HALF_WIDTH + BALL_RADIUS && Math.abs(y) < HALF_LENGTH) {
+        x = px;
+        vx *= -0.3;
+      }
+    } else {
       if (Math.abs(x) > HALF_WIDTH - BALL_RADIUS) {
         if (z > sideFenceHeight(Math.abs(y))) outside = true;
         else {
@@ -460,10 +481,10 @@ function roll(f: Flight, keys: number[], marks: Mark[]): void {
           vy *= -0.55;
         }
       }
-      if (py > 0 !== y > 0 && z < netHeight(x)) {
-        y = py;
-        vy *= -0.15;
-      }
+      if (y * side < BALL_RADIUS && z < netHeight(x)) {
+        y = side * BALL_RADIUS;
+        if (vy * side < 0) vy *= -0.15;
+      } else if (y * side < 0) side = -side;
     }
     keys.push(f.endT + t, x, y, z);
   }
