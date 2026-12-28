@@ -7,7 +7,7 @@ import { LATER_NOTE, LATER_TEXT, POWER_TEXT, SHOT_TEXT, shotText } from '../data
 import { spinName, spinSays } from '../match/explain.ts';
 import type { Rise } from '../match/film.ts';
 import { describeContact, powerOf, shotsAt, usualSpin } from '../match/options.ts';
-import type { Decision, Hint, Play } from '../app/play.ts';
+import { LOOKING, type Decision, type Hint, type Play } from '../app/play.ts';
 import { playedFor } from '../match/story.ts';
 import { change, settings } from '../app/settings.ts';
 import { endRetry, goHome, host, play, retry, settingsOpen, theDirector } from '../app/state.ts';
@@ -19,7 +19,7 @@ import { Bars } from './Bars.tsx';
 import { HelpButton } from './Help.tsx';
 import { ScoreBoard } from './Score.tsx';
 import { VIEWS, type View } from '../view/director.ts';
-import { Arrow, Back, Close, Deep, Eye, Flat, Forward, Head, Menu, Whistle } from './icons.tsx';
+import { Arrow, Back, Close, Deep, Eye, Flat, Forward, Head, Menu, Rewind, Whistle } from './icons.tsx';
 
 export function MatchScreen() {
   const p = play.value;
@@ -98,7 +98,8 @@ function Court({ p }: { p: Play }) {
     return () => watch.disconnect();
   }, [deciding, phase, listed]);
 
-  const skippable = phase === 'montage' || phase === 'ending' || p.given.value;
+  const again = p.again.value;
+  const skippable = LOOKING.has(phase) || p.given.value;
   return (
     <div class={running ? 'match running' : 'match'} data-teach={p.hint.value?.at} data-controls={settings.value.controls}>
       <div class="head">
@@ -162,6 +163,14 @@ function Court({ p }: { p: Play }) {
           <strong class="shout">{shout.text}</strong>
           <p class="line">{p.caption.value}</p>
           {!p.practice && <Bars bars={p.bars.value} />}
+        </div>
+      )}
+
+      {phase === 'replay' && again && (
+        <div class="lower replay" role="status">
+          <p class="auto"><Rewind />Replay</p>
+          <strong key={again.what}>{again.what}</strong>
+          <p class="line">{again.who}</p>
         </div>
       )}
 

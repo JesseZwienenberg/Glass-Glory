@@ -260,7 +260,7 @@ One line each: what was chosen, and why.
 - **At most three tricks in a match and never two close together**: the fourth tweener of an evening is no longer special.
 - **Our side never loses the point with a trick, they may**: a game that throws away your ball with a joke is not funny, an opponent who does it is.
 - **The game chooses the moment, there is no button for a trick**: it then stays a surprise, and the panel has enough on it.
-- **A trick is filmed once, in slow motion while it happens, without a replay**: a replay would have to be waited for every time.
+- **A trick is filmed once, in slow motion while it happens, without a replay**: a replay would have to be waited for every time. (Until 28 December: Jesse asked for the replay, see the last lines.)
 - **Three real courts, only as looks**: Jesse asked for Padelcasa (grey, the default), Plaza Padel (blue) and TCH (green) after photos. The engine is the same everywhere, so no balance or puzzle depends on where you play.
 - **Floodlight stays as the fourth court**: Jesse asked to add three, not to take one away.
 - **A match in the open air is at TCH when a hall was chosen**: a wind arrow and rain in a hall with curtains would look like a mistake, and the career says beforehand that it is outdoors.
@@ -339,7 +339,7 @@ One line each: what was chosen, and why.
 - **They clap, and don't jump or wave flags**: this is a club, and Jesse wants the players calm after a point too.
 - **Finer turf and net, and less glow and dark corners**: a real net has holes of about four centimetres, and a television picture is sharp up to its edges. The colours of the courts are as they were, after Jesse's photos.
 - **No cameras and no slow motion for winners any more** (Jesse, 27 December: "not really it", they make the game feel slow). All of them went, also for a smash out of the court and a ball that drops from the fence: one exception would be the same interruption, only less often. The stroke, the sound and the crowd make the winner special now.
-- **A trick shot keeps its camera, but shorter**: Jesse asked for that one, it comes about once in a match, and without it you miss what somebody does with the racket. It takes about a second.
+- **A trick shot keeps its camera, but shorter**: Jesse asked for that one, it comes about once in a match, and without it you miss what somebody does with the racket. It takes about a second. (Until the afternoon of 28 December: the replay does this now.)
 - **The whole match about a fifth shorter, and not half** (Jesse: "a bit faster"): a rally at 0.85 instead of 0.7, a shorter high five and walk, points in between at 1.25 and at most about seven seconds long. "Slow" in the settings became the old normal speed.
 - **A short dark moment wherever the match skips ahead**: a hard cut looked as if everybody jumped, and Jesse saw players teleport. Half a second of dark reads as "a little later".
 - **I can't steer any more once the ball is dead**: my player then has somewhere to go, and a thumb that is still on the stick pulled the body to and fro.
@@ -427,3 +427,9 @@ One line each: what was chosen, and why.
 - **My own player only goes along with a stroke after the hit while I steer**: a body that takes half a step by itself before the hit would feel as if the stick doesn't listen.
 - **No extra strokes for a boast, a ball between the legs or behind the back**: there was no film of those that we may use, so they stay our own poses.
 - **The game got 160 KB bigger to load** (compressed): all strokes together are about as much as one face with its hair.
+- **A replay after a ball from outside the court, or a shot between the legs or behind the back, and after nothing else** (Jesse, 28 December): a shot without looking or with a full spin is not on their list, and the cameras for winners went because they made the game slow.
+- **A replay shows two moments at the most, together less than ten seconds**: in a point with four balls from outside the last one that came back tells the story.
+- **The short camera for a trick in the middle of the rally is gone**: you now see it better after the point, and the rally itself never stops for it.
+- **The replay comes after the high five and before the walk to the next point**: the point is finished first, and the wait for the replay takes the place of the walk.
+- **A tap skips a replay, and a tap that ends a point early skips it as well**: whoever is in a hurry says so once.
+- **A shot between the legs is only for a ball below 55 centimetres**: at hip height the ball went through their shorts, and in a replay you see that. The trick is tried more often on the balls that are left, so it stays as rare as it was.

@@ -26,7 +26,7 @@ function decisions(seed: number, at: (p: Play, on: Events, layers: () => Layers)
       for (let i = 1; i <= 12; i++) live?.drive(director.t + i / 4);
       then();
     },
-    roll: (_: unknown, o: PlayOptions) => { live = o.live ?? null; director.t = o.from ?? director.t; }, layers: (l: Layers | null) => { layers = l; }, setTags: () => {},
+    roll: (_: unknown, o: PlayOptions) => { live = o.live ?? null; director.t = o.from ?? director.t; }, layers: (l: Layers | null) => { layers = l; }, setTags: () => {}, replay: () => {},
   } as unknown as Director;
   const s = new Session(newSave(setupFor(seed), 0));
   const p = new Play(s, ['You', 'Bea', 'Cas', 'Dee'], director, { changed: () => {}, played: () => {}, done: () => {} });

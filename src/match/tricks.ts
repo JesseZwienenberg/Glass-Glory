@@ -40,13 +40,14 @@ export interface Occasion {
 const HANDS: ReadonlySet<Shot> = new Set<Shot>(['ground', 'chiquita', 'lob', 'volley', 'block', 'drop', 'bajada']);
 
 /** How often each one is tried, for somebody with all the flair in the world, on a ball that suits it. */
-const DARE: Record<Trick, number> = { under: 0.06, tweener: 0.3, back: 0.13, blind: 0.05, spin: 0.08 };
+const DARE: Record<Trick, number> = { under: 0.06, tweener: 0.6, back: 0.13, blind: 0.05, spin: 0.08 };
 
 /** The tricks that go with this ball. */
 export function tricksFor({ contact: c, shot, back }: Occasion): Trick[] {
   if (!HANDS.has(shot) || c.kind === Kind.Overhead || c.kind === Kind.High || c.kind === Kind.Serve || c.speed > 19) return [];
   const deep = Math.abs(c.y);
-  if (back > 2 && deep > 5.5 && c.kind !== Kind.Volley) return c.z < 0.85 ? ['tweener'] : [];
+  // Any higher and it is no longer between the legs.
+  if (back > 2 && deep > 5.5 && c.kind !== Kind.Volley) return c.z < 0.55 ? ['tweener'] : [];
   if (c.slack < 0.25) return [];
   const out: Trick[] = [];
   if (c.z > 0.3 && c.z < 0.62) out.push('under');
@@ -92,7 +93,7 @@ export class Restraint {
     this.film = null;
   }
 
-  /** To be asked about every film that goes on screen, each time it has grown. A trick needs a camera, so only a point that `matters` gets one. */
+  /** To be asked about every film that goes on screen, each time it has grown. Only a point that `matters` gets a trick. */
   hold(film: { strokes: readonly { trick: Trick | null }[] }, matters: boolean): void {
     if (film !== this.film) {
       this.film = film;
