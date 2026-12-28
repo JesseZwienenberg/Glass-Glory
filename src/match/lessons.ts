@@ -16,10 +16,11 @@ export type Spot = 'shots' | 'later' | 'power' | 'spin' | 'views' | 'turn' | 'co
 export type Extra = 'danger' | 'power' | 'spin' | 'open' | 'them' | 'angle' | 'turn' | 'coach' | 'later' | Stop;
 
 /** What is told while the ball is in the air, once: time stands still for it. `after` is what somebody new has to know first. */
-export type Stop = 'steer' | 'sticks' | 'under' | 'outside';
+export type Stop = 'steer' | 'sticks' | 'fetch' | 'under' | 'outside';
 export const STOPS: Record<Stop, { title: string; text: string; after: readonly string[] }> = {
   steer: { title: 'Now you run', text: 'Put your thumb anywhere and push, and you run that way. Or tap a place. Do nothing, and you find your own way.', after: ['aim'] },
   sticks: { title: 'Two joysticks', text: 'Left to run, right to turn the camera a little. Leave the left one alone and you walk by yourself, but slowly.', after: ['aim'] },
+  fetch: { title: 'Your ball', text: 'You set off for it by yourself, to the yellow ring. Push that way, or do nothing. Push another way, and you go there.', after: ['aim'] },
   under: { title: 'A lob', text: 'Stand in the yellow circle for an overhead: push that way, or do nothing. The ball is there when the rings meet.', after: ['aim'] },
   outside: { title: 'Por tres', text: 'This one leaves over the side, and you may go after it. Run out beside the net: push that way, or do nothing.', after: ['aim'] },
 };

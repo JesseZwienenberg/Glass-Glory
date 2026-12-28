@@ -65,6 +65,37 @@ export function wayOut(seat: number, me: { x: number; y: number }, x: number, y:
   return far(blockedX ? 0 : x, blockedY ? 0 : y);
 }
 
+/** A place where I can take the ball that comes to me, and where the ball is then. */
+export interface Take {
+  x: number;
+  y: number;
+  ballX: number;
+  ballY: number;
+}
+
+/** Seconds after their hit in which a thumb cannot be about that ball yet: nobody sees it and moves sooner. */
+const REACTS = 0.22;
+/** From this turn of the thumb on it says something new (the cosine of 35 degrees). */
+const TURNS = 0.82;
+/** A push that is at most this far off the way to a place for my ball is a push to that place (the cosine of 60 degrees). */
+const MEANS = 0.5;
+/** Metres. A place that is closer than this lies in no direction. */
+const HERE = 0.3;
+
+/** Metres. A tap this close to such a place, or to the ball, means that place. */
+const CLOSE_BY = 1;
+
+/** How much two directions agree, from -1 to 1. No direction at all agrees with nothing. */
+const agree = (ax: number, ay: number, bx: number, by: number, least = 0): number => {
+  const [a, b] = [Math.hypot(ax, ay), Math.hypot(bx, by)];
+  return a <= least || b === 0 ? -1 : (ax * bx + ay * by) / (a * b);
+};
+
+/** The place that is closest to where it was: they move a little with every step I make. */
+const near = (takes: readonly Take[], to: Take): Take => takes.reduce((a, b) => (Math.hypot(b.x - to.x, b.y - to.y) < Math.hypot(a.x - to.x, a.y - to.y) ? b : a));
+
+type Push = Extract<Steering, { kind: 'push' }>;
+
 export class Helm {
   /** Null while I go where I go by myself. */
   wish: Steering | null = null;
@@ -72,6 +103,11 @@ export class Helm {
   /** Nobody has heard of this wish yet. */
   private fresh = false;
   private told: { t: number; x: number; y: number; pace: number } | null = null;
+  /**
+   * What my thumb has said about the ball that is in the air: `was` is the push that it had before anybody could see that ball, `new`
+   * that it has said something since, `from` where I was when it was hit, and `to` the place it sent me to, with the push for that.
+   */
+  private about: { hit: number; was: Push | null; new: boolean; from: { x: number; y: number }; to: { take: Take; push: Push } | null } | null = null;
   private readonly seat: number;
 
   constructor(seat: number) {
@@ -89,6 +125,7 @@ export class Helm {
   /** A new point: every point has its own clock, so a ball of the last one can be as old as this one. */
   begin(): void {
     this.ball = NaN;
+    this.about = null;
   }
 
   /** The place I was sent to with a tap, as long as it lasts. */
@@ -101,15 +138,69 @@ export class Helm {
     return !this.wish || this.wish.kind === 'off';
   }
 
+  /** The place where I am going to take the ball that is in the air, or null when my thumb sends me somewhere else. */
+  get fetches(): { x: number; y: number } | null {
+    return this.fetching ? this.told : null;
+  }
+  private fetching = false;
+
   /**
-   * With a stick on the screen: whoever doesn't touch it goes their own way, which is asked for once for every ball and every time that
-   * the stick is let go. See `Session.way`.
+   * What my thumb says about my own ball: to go my own way (`own`), a place to take it, or null when it sends me somewhere else.
+   *
+   * At the net there is less than half a second between their hit and mine, and no thumb is that quick. So what it pushed before says
+   * nothing about this ball, and I set off for it by myself. As soon as the thumb says something new it counts again: a push towards a
+   * place where I can take the ball goes to that place and waits there, and any other push is a run like any other.
    */
-  stroll(t: number, hit: number, me: Spot, own: () => Way, exit: Exit | null = null): Way | null {
-    if (!this.idle) return this.next(t, hit, me, null, exit);
-    if (this.told && hit === this.ball) return null;
+  private hear(t: number, hit: number, me: Spot, takes: readonly Take[]): 'own' | Take | null {
+    const { wish } = this;
+    const about = this.about!;
+    if (wish?.kind === 'to') {
+      about.new = true;
+      return takes.find((a) => Math.min(Math.hypot(a.x - wish.x, a.y - wish.y), Math.hypot(a.ballX - wish.x, a.ballY - wish.y)) < CLOSE_BY) ?? null;
+    }
+    const { to, from } = about;
+    const push = wish?.kind === 'push' ? wish : null;
+    if (t - hit < REACTS) about.was = push;
+    else if (!push) {
+      about.was = null;
+      about.new = false;
+      // Whoever chose where to take it and lets go still means that.
+      if (to) return near(takes, to.take);
+    } else if (!about.was || agree(about.was.x, about.was.y, push.x, push.y) <= TURNS) about.new = true;
+    if (!about.new || !push) return 'own';
+    // Once it has sent me to a place I stay there, until the thumb turns.
+    if (to && agree(to.push.x, to.push.y, push.x, push.y) > TURNS) return (to.take = near(takes, to.take));
+    let best = MEANS;
+    about.to = null;
+    for (const take of takes) {
+      // I may be there already by the time that the thumb comes, so it also counts where I came from. And people push to the ball itself.
+      const how = Math.max(...[from, me].flatMap((a) => [[take.x, take.y], [take.ballX, take.ballY]].map(([x, y]) => agree(x! - a.x, y! - a.y, push.x, push.y, HERE))));
+      if (how <= best) continue;
+      best = how;
+      about.to = { take, push };
+    }
+    return about.to && (about.to as { take: Take }).take;
+  }
+
+  /**
+   * Whoever doesn't touch the stick goes their own way, which is asked for once for every ball and every time that the stick is let go:
+   * see `Session.way`. `takes` are the places for a ball of my own, and then the thumb only counts when it says something new.
+   */
+  stroll(t: number, hit: number, me: Spot, own: (slow: number) => Way, exit: Exit | null = null, takes: readonly Take[] = []): Way | null {
+    if (!this.idle && !takes.length) return this.next(t, hit, me, exit);
+    if (takes.length && this.about?.hit !== hit) {
+      this.about = { hit, was: null, new: false, from: { x: me.x, y: me.y }, to: null };
+      // A tap from before this ball is over.
+      if (this.wish?.kind === 'to' && !this.fresh) this.wish = null;
+    }
+    const heard = takes.length && (!this.idle || this.about!.to) ? this.hear(t, hit, me, takes) : 'own';
+    if (heard === null) return this.next(t, hit, me, exit);
+    this.fetching = takes.length > 0;
+    this.fresh = false;
+    if (this.told && hit === this.ball && (heard === 'own' || Math.hypot(heard.x - this.told.x, heard.y - this.told.y) < WORTH)) return null;
     this.ball = hit;
-    const [wx, wy, pace] = own();
+    // With a thumb on the stick I am in a hurry for my own ball.
+    const [wx, wy, pace] = heard === 'own' ? own(this.idle ? WALK : 1) : [heard.x, heard.y, 1];
     const [x, y] = clampSpot(teamOf(this.seat), wx, wy, Math.sign(wx));
     this.told = { t, x, y, pace };
     return [x, y, pace];
@@ -117,10 +208,10 @@ export class Helm {
 
   /**
    * Where I am sent at this moment, or null when nothing changes. `hit` says which ball is in the air: the next one ends everything
-   * but a finger that is still there. `ball` is where I have to be for it, if it is mine: whoever lets go still goes to get that one.
-   * `exit` when I may leave the court.
+   * but a finger that is still there. `exit` when I may leave the court. A ball that is mine goes through `stroll`.
    */
-  next(t: number, hit: number, me: Spot, ball: readonly [number, number] | null = null, exit: Exit | null = null): Way | null {
+  next(t: number, hit: number, me: Spot, exit: Exit | null = null): Way | null {
+    this.fetching = false;
     if (hit !== this.ball) {
       this.ball = hit;
       this.told = null;
@@ -131,8 +222,7 @@ export class Helm {
     if (!wish || (told && (wish.kind !== 'push' || t - told.t < PATIENCE))) return null;
     const pace = wish.kind === 'push' ? (wish.pace ?? 1) : 1;
     const team = teamOf(this.seat);
-    const [x, y] = wish.kind === 'off' && ball ? clampSpot(team, ball[0], ball[1], Math.sign(ball[0]))
-      : wish.kind === 'push' ? wayOut(this.seat, me, wish.x, wish.y, exit)
+    const [x, y] = wish.kind === 'push' ? wayOut(this.seat, me, wish.x, wish.y, exit)
       : wish.kind === 'to' ? clampSpot(team, wish.x, wish.y, exit?.side)
         // Whoever stands outside stays there.
         : clampSpot(team, me.x + me.vx * BRAKE, me.y + me.vy * BRAKE, isOutside(me.x) ? Math.sign(me.x) : 0);

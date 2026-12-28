@@ -46,14 +46,6 @@ describe('my finger', () => {
     expect(helm.wish).toBeNull();
   });
 
-  test('that is lifted while the ball comes to me sends me to the ball', () => {
-    const helm = new Helm(0);
-    helm.set({ kind: 'push', x: 1, y: 0 });
-    helm.next(1, 0.5, at(0, -5), [-2, -7]);
-    helm.set({ kind: 'off' });
-    expect(helm.next(1.2, 0.5, at(0.5, -5, 4, 0), [-2, -7])).toEqual([-2, -7, 1]);
-  });
-
   test('that is still there goes on steering during the next ball', () => {
     const helm = new Helm(0);
     helm.set({ kind: 'push', x: 0, y: 1 });
@@ -104,5 +96,82 @@ describe('my finger', () => {
     expect(helm.stroll(1.5, 0.5, at(0, -4), own)).toBeNull();
     expect(helm.stroll(2, 1.9, at(0, -4), own)).toEqual([3, -7, WALK]);
     expect(asked).toBe(3);
+  });
+});
+
+describe('my finger, when the ball is mine', () => {
+  // A volley to my right, and the same ball off the glass behind me.
+  const volley = { x: 1, y: -3, ballX: 1.6, ballY: -2.6 };
+  const glass = { x: 0.8, y: -7.5, ballX: 1.4, ballY: -7.2 };
+  const own = (): Way => [volley.x, volley.y, 1];
+  const fly = (helm: Helm, t: number, me = at(-1, -3)): Way | null => helm.stroll(t, 0.5, me, own, null, [volley, glass]);
+
+  test('that goes on pushing what it pushed before their hit does not send me past it', () => {
+    const helm = new Helm(0);
+    helm.set({ kind: 'push', x: 0, y: 1 });
+    helm.stroll(0.3, 0, at(-1, -4), own);
+    expect(fly(helm, 0.51)).toEqual([1, -3, 1]);
+    // A trembling thumb is still the same push, and before a quarter of a second nobody has seen anything.
+    helm.set({ kind: 'push', x: 0.3, y: 0.95 });
+    expect(fly(helm, 0.6)).toBeNull();
+    helm.set({ kind: 'push', x: -0.2, y: 0.98 });
+    for (let t = 0.7; t < 1.4; t += 0.05) expect(fly(helm, t)).toBeNull();
+    expect(helm.fetches).toMatchObject({ x: 1, y: -3 });
+  });
+
+  test('that rests in the middle does not stop me either', () => {
+    const helm = new Helm(0);
+    helm.set({ kind: 'stay' });
+    expect(fly(helm, 0.51)).toEqual([1, -3, 1]);
+  });
+
+  test('that says something new counts again', () => {
+    const helm = new Helm(0);
+    helm.set({ kind: 'push', x: 0, y: 1 });
+    fly(helm, 0.51);
+    helm.set({ kind: 'push', x: -1, y: 0 });
+    const [x, y] = fly(helm, 0.9)!;
+    expect(x).toBeLessThan(-4);
+    expect(y).toBeCloseTo(-3);
+    expect(helm.fetches).toBeNull();
+    // Let go, and I get it after all.
+    helm.set({ kind: 'off' });
+    expect(fly(helm, 1)).toEqual([1, -3, 1]);
+  });
+
+  test('that pushes more or less to a place where I can take it sends me exactly there', () => {
+    const helm = new Helm(0);
+    helm.set({ kind: 'push', x: 0, y: 1 });
+    fly(helm, 0.51);
+    // Back: that is the ball off the glass.
+    helm.set({ kind: 'push', x: 0.1, y: -0.99 });
+    expect(fly(helm, 0.9)).toEqual([0.8, -7.5, 1]);
+    // There I wait, also with a thumb that goes on pushing or lets go.
+    expect(fly(helm, 1.2, at(0.8, -7.4))).toBeNull();
+    helm.set({ kind: 'off' });
+    expect(fly(helm, 1.3, at(0.8, -7.5))).toEqual([0.8, -7.5, 1]);
+    // Until it turns.
+    helm.set({ kind: 'push', x: 0, y: 1 });
+    expect(fly(helm, 1.4, at(0.8, -7.5))).toEqual([1, -3, 1]);
+  });
+
+  test('that comes late, when I am there already, does not send me past it', () => {
+    const helm = new Helm(0);
+    helm.set({ kind: 'push', x: 0, y: 1 });
+    fly(helm, 0.51);
+    helm.set({ kind: 'push', x: 1, y: 0 });
+    expect(fly(helm, 1, at(1, -3))).toBeNull();
+    expect(helm.fetches).toMatchObject({ x: 1, y: -3 });
+  });
+
+  test('that taps near it means that place, and a tap from before is over', () => {
+    const helm = new Helm(0);
+    helm.set({ kind: 'to', x: -4, y: -8 });
+    helm.next(0.3, 0, at(-1, -3));
+    expect(fly(helm, 0.51)).toEqual([1, -3, 1]);
+    helm.set({ kind: 'to', x: 1.5, y: -6.9 });
+    expect(fly(helm, 0.9)).toEqual([0.8, -7.5, 1]);
+    helm.set({ kind: 'to', x: -4, y: -8 });
+    expect(fly(helm, 1)).toEqual([-4, -8, 1]);
   });
 });

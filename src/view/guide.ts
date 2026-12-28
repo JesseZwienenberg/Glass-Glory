@@ -21,8 +21,12 @@ export interface Marks {
   /** The place I was sent to, or null. */
   goal: { x: number; y: number } | null;
   stand: Stand | null;
+  /** Where I am going to take the ball that comes to me, or null. */
+  take: { x: number; y: number } | null;
 }
 
+/** How large that ring is, in metres: it lies around the one at my feet when I am there. */
+const TAKE = 0.68;
 const BOOST = 1.7;
 /** Seconds that the outer ring takes to close in on the place to stand. */
 const CLOSING = 1.1;
@@ -33,6 +37,7 @@ export class Guide {
   private stand: Stand | null = null;
   private seen = 0;
   private inside = 0;
+  private readonly take = { x: 0, y: 0, seen: 0, there: 0 };
 
   constructor() {
     this.mesh = new THREE.Mesh(
@@ -42,12 +47,12 @@ export class Guide {
         transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
         uniforms: {
           show: { value: 0 }, me: { value: new THREE.Vector2() }, push: { value: new THREE.Vector2() }, goal: { value: new THREE.Vector3() },
-          stand: { value: new THREE.Vector4() }, closing: { value: 0 }, inside: { value: 0 },
+          stand: { value: new THREE.Vector4() }, closing: { value: 0 }, inside: { value: 0 }, take: { value: new THREE.Vector4() },
           mine: color('#ff6a3d'), ball: color('#ffe14d'), ink: color('#06102a', 1),
         },
         vertexShader: /* glsl */ `varying vec2 vP; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xz; gl_Position = projectionMatrix * viewMatrix * w; }`,
         fragmentShader: /* glsl */ `
-          uniform float show, closing, inside; uniform vec2 me, push; uniform vec3 goal; uniform vec4 stand; uniform vec3 mine, ball, ink; varying vec2 vP;
+          uniform float show, closing, inside; uniform vec2 me, push; uniform vec3 goal; uniform vec4 stand, take; uniform vec3 mine, ball, ink; varying vec2 vP;
           void over(inout vec4 o, vec3 c, float a) { float t = a + o.a * (1.0 - a); o = vec4(t > 0.0 ? (c * a + o.rgb * o.a * (1.0 - a)) / t : c, t); }
           float ring(float d, float r, float wide) { float e = abs(d - r); float w = fwidth(d) + 1e-4; return 1.0 - smoothstep(wide - w, wide + w, e); }
           float disc(float d, float r) { float w = fwidth(d) + 1e-4; return 1.0 - smoothstep(r - w, r + w, d); }
@@ -60,6 +65,12 @@ export class Guide {
               over(o, ball, ring(d, stand.z, 0.055) * stand.w);
               // The ball is there when the outer ring meets the inner one.
               over(o, ball, ring(d, stand.z * (1.0 + 1.5 * closing), 0.035) * 0.85 * stand.w * step(0.001, closing));
+            }
+            if (take.z > 0.0) {
+              float d = length(vP - take.xy);
+              over(o, ball, disc(d, float(${TAKE})) * (0.05 + 0.14 * take.w) * take.z);
+              over(o, ink, ring(d, float(${TAKE}), 0.07) * 0.55 * take.z);
+              over(o, ball, ring(d, float(${TAKE}), 0.035) * take.z);
             }
             if (goal.z > 0.0) {
               float d = length(vP - goal.xy);
@@ -99,6 +110,16 @@ export class Guide {
     (u.me!.value as THREE.Vector2).set(me.x, -me.y);
     (u.push!.value as THREE.Vector2).set(m.push?.x ?? 0, m.push ? -m.push.y : 0);
     (u.goal!.value as THREE.Vector3).set(m.goal?.x ?? 0, m.goal ? -m.goal.y : 0, m.goal ? 1 : 0);
+    const { take } = this;
+    if (m.take) {
+      // From one place to the other it slides, a new one is there at once.
+      const [x, y] = take.seen < 0.05 ? [m.take.x, m.take.y] : [ease(take.x, m.take.x, 14), ease(take.y, m.take.y, 14)];
+      take.x = x;
+      take.y = y;
+    }
+    take.seen = ease(take.seen, m.take ? 1 : 0, 16);
+    take.there = ease(take.there, Math.hypot(me.x - take.x, me.y - take.y) < TAKE / 2 ? 1 : 0, 12);
+    (u.take!.value as THREE.Vector4).set(take.x, -take.y, take.seen < 0.02 ? 0 : take.seen, take.there);
     if (m.stand) this.stand = m.stand;
     this.seen = ease(this.seen, m.stand ? 1 : 0, 9);
     const s = this.stand;

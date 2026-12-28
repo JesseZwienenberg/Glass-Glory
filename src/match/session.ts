@@ -11,7 +11,7 @@ import { Rally, newChoice, type Choice, type Reason } from '../sim/rally.ts';
 import { addPoint, cloneScore, currentServer, type Score } from '../sim/score.ts';
 import type { Shot } from '../sim/types.ts';
 import { ballOn, claim, comingUp, expect, newFilm, place, shoot, shootAgain, steer, turn, wander, type Film, type Stroke } from './film.ts';
-import type { Exit, Way } from './helm.ts';
+import type { Exit, Take, Way } from './helm.ts';
 import { WHENS, chancesOf, clampSpot, usualLine, whenOf, worthWaiting, type Chance, type When } from './options.ts';
 
 /** Somebody steered me: when, in seconds after the hit, the place I went to from then on, and the share of my speed if I didn't run. */
@@ -542,6 +542,18 @@ export class Session {
     if (this.ahead || this.moment().kind !== 'run' || this.rally!.hitter !== this.me) return null;
     const [first] = this.chances();
     return first ? this.toTake(first) : null;
+  }
+
+  /** Every place where I can take the ball that is coming to me, earliest first. The same for a ball that nobody gets, as long as nobody can see that. */
+  takes(t: number): Take[] {
+    const place = this.place(t);
+    if (!place) return [];
+    const [x, y] = place;
+    if (this.chaser(t) === this.me) return [{ x, y, ballX: x, ballY: y }];
+    return this.chances().map((c) => {
+      const [px, py] = this.toTake(c);
+      return { x: px, y: py, ballX: c.best.x, ballY: c.best.y };
+    });
   }
 
   /** The ball that is in the air, whatever is in the film already. */
