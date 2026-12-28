@@ -200,7 +200,7 @@ One line each: what was chosen, and why.
 - **In the first 0.35 seconds after time has stopped a finger on the court does nothing**: it was still busy with the rally, and the buttons already worked like that.
 - **The camera turns by 24 degrees at most, and the whole court stays in the picture**: enough for depth, and nobody gets lost.
 - **A serve is only aimed**: "Middle", "Body" and "Glass" were three places in one box, and the target already says where.
-- **The volley, the block and the drop volley are one volley with a dial for power**: they were the same stroke, played harder or softer. The drop shot after a bounce stays a shot of its own, and so do chiquita, bandeja, víbora and both smashes, because they are different swings and not only different numbers.
+- **The volley, the block and the drop volley are one volley with a dial for power**: they were the same stroke, played harder or softer. The drop shot after a bounce stays a shot of its own (until 28 December, see the end of this list), and so do chiquita, bandeja, víbora and both smashes, because they are different swings and not only different numbers.
 - **Every shot has a dial for power and one for spin, with a mark at the usual swing**: whoever doesn't care leaves them, and a safe or a risky version of the same shot is one slide away.
 - **A drive, a chiquita, a lob and a bajada slice to one side of the dial and topspin to the other**: the other shots only have the spin that belongs to them, because a topspin bandeja doesn't exist.
 - **Spin costs control, a lot more against a fast ball, and makes their answer less accurate**: Jesse's idea, and without the second half more spin was hardly ever worth it, because opponents simply took the ball before the glass.
@@ -439,6 +439,13 @@ One line each: what was chosen, and why.
 - **The way of a foot is planned again in every picture**: the ball, the thumb and the next stroke change the plan all the time, and a foot that has to finish an old plan first ends up in the wrong place and slides.
 - **A boast is a backhand when the ball ends up on that side**: always a forehand put the body up to a metre from where it should be, and the arm and the hips made up for that in one jump.
 - **The way of a stroke ends as soon as somebody steers after the hit**: half a step after the ball looks good, but not when the thumb already wants to go somewhere else.
+- **What a hard ball costs a volley depends on what I try with it** (Jesse, 28 December: "it should only be that big of a circle if I want to hit the winner volley"): guiding a ball back needs hardly any swing, so there is little to go wrong; a full swing at it pays the whole price, and so does a lob.
+- **Only below the pace of a smash**: a block of a smash at the feet stays as hard as Jesse asked for that morning, so between 17.5 and 21 m/s at the racket the discount fades away.
+- **A bajada only off the back glass** (Jesse, 28 December): it is hit while walking in behind a ball that comes forward, and off the side glass it doesn't.
+- **The drop shot is off the list, and is the soft end of a drive** (Jesse, 28 December: "does it need a place at all?"): it was the same ball as a very soft one with slice, and a shot that comes and goes on the list only raises the question why. The computer players keep it as a name, because that costs nobody anything.
+- **The slice for a drop shot is not added by itself**: the dials do what they say, and the line under them tells that a drive this soft is a drop shot with slice and aimed short.
+- **The weights of the bots stay as they were**: newly trained ones won 48 to 50 points in 100 against them.
+- **Whoever runs out through the gate stays on their own side of the net until they are past the post**: a stroke further on pulled the body over the net already, and it jumped 70 cm from one side to the other.
 - **A ball between the legs is a shot of its own, and no longer only a look** (Jesse, 28 December: somebody with a bit of flair who chases a ball that has passed them "can do a backwards ball between his legs"): what they would play otherwise is a boast, and that goes the other way, so a different swing alone would show something that did not happen. The old look-alike is gone.
 - **It is only there when the boast is**, low and with room to the glass: Jesse asked for it when a boast is pretty much the only option.
 - **About as good as a boast, less certain and harder to read**: better, and everybody with flair would always do it; clearly worse, and it would be a trap on my own list.
