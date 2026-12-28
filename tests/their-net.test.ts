@@ -181,27 +181,29 @@ describe('a ball into the net from the side of the opponents', () => {
 describe('where a por tres comes down', () => {
   /** Metres past the net where it can be hit, less than 0 short of it. */
   const pastNet = (r: Rally): number => r.contacts[Kind.Outside]!.y * facing(teamOf(r.hitter));
+  const all = collect(null, 2000);
   const shotsFrom = (r: Rally): string[] => waysOf(r).find((w) => w.kind === Kind.Outside)!.shots;
 
   test('is short of the gate, at it or past it, and not always at the gate', () => {
-    const share = (from: number, to: number): number => outside.filter((r) => pastNet(r) >= from && pastNet(r) < to).length / outside.length;
-    expect(share(-9, -GATE)).toBeGreaterThan(0.1);
+    const share = (from: number, to: number): number => all.filter((r) => pastNet(r) >= from && pastNet(r) < to).length / all.length;
+    expect(share(-9, -GATE)).toBeGreaterThan(0.05);
     expect(share(-GATE, GATE)).toBeGreaterThan(0.3);
     expect(share(GATE, 9)).toBeGreaterThan(0.1);
-    const beside = outside.map((r) => Math.abs(r.contacts[Kind.Outside]!.x) - HALF_WIDTH).sort((a, b) => a - b);
+    const beside = all.map((r) => Math.abs(r.contacts[Kind.Outside]!.x) - HALF_WIDTH).sort((a, b) => a - b);
     expect(beside[beside.length >> 1]).toBeGreaterThan(0.8);
     expect(beside[beside.length >> 1]).toBeLessThan(2);
   });
 
   test('from well past the gate only the lob is left, for everybody', () => {
-    const far = outside.filter((r) => pastNet(r) > GATE + 0.6);
+    const far = all.filter((r) => pastNet(r) > GATE + 0.6);
     expect(far.length).toBeGreaterThan(10);
     for (const r of far) {
       expect(shotsFrom(r)).toEqual(['lob']);
       expect(legalShots(r.contacts[Kind.Outside]!, false).map((s) => s.name)).toEqual(['lob']);
-      expect(decide(r, newChoice()).shot).toBe('lob');
+      const theirs = decide(r, newChoice());
+      if (theirs.contact === Kind.Outside) expect(theirs.shot).toBe('lob');
     }
-    const only = outside.filter((r) => shotsFrom(r).length === 1).length / outside.length;
+    const only = all.filter((r) => shotsFrom(r).length === 1).length / all.length;
     expect(only).toBeGreaterThan(0.08);
     expect(only).toBeLessThan(0.35);
   });

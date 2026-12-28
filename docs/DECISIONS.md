@@ -446,6 +446,10 @@ One line each: what was chosen, and why.
 - **The slice for a drop shot is not added by itself**: the dials do what they say, and the line under them tells that a drive this soft is a drop shot with slice and aimed short.
 - **The weights of the bots stay as they were**: newly trained ones won 48 to 50 points in 100 against them.
 - **Whoever runs out through the gate stays on their own side of the net until they are past the post**: a stroke further on pulled the body over the net already, and it jumped 70 cm from one side to the other.
+- **The faces were made friendlier and got expressions, and none was thrown out** (Jesse, 28 December: the players' faces look "a bit mortifying"): they were photographed with an empty face, stared with tiny pupils and never moved. With that repaired there was no face left that anybody would want to go, and careers keep the face they have.
+- **Only two expressions, a smile and effort**: those are what you see on a court from a few metres away. Every other one costs the same again to load, and nobody would tell them apart.
+- **In a point nobody smiles**: a friendly face is right before a match and after a point, but somebody who smiles at a smash that comes at them looks fake.
+- **The expressions come from the library that the people come from**: they were made for these very faces. A smile of our own for 29 different mouths would never fit them all.
 - **A ball between the legs is a shot of its own, and no longer only a look** (Jesse, 28 December: somebody with a bit of flair who chases a ball that has passed them "can do a backwards ball between his legs"): what they would play otherwise is a boast, and that goes the other way, so a different swing alone would show something that did not happen. The old look-alike is gone.
 - **It is only there when the boast is**, low and with room to the glass: Jesse asked for it when a boast is pretty much the only option.
 - **About as good as a boast, less certain and harder to read**: better, and everybody with flair would always do it; clearly worse, and it would be a trap on my own list.
@@ -462,7 +466,3 @@ One line each: what was chosen, and why.
 - **One height for all five overheads**, although a víbora is hit a little lower than a smash in reality: the moment to hit is chosen before the shot, and a height per shot would make time stop at another moment for every line of the list.
 - **No víbora above 2.6 metres**: it is hit beside the shoulder, and nobody does that in a jump.
 - **Newly trained weights lost once more**, 48.6 points in 100 at levels 0 to 2, so the present ones stay.
-- **The faces were made friendlier and got expressions, and none was thrown out** (Jesse, 28 December: the players' faces look "a bit mortifying"): they were photographed with an empty face, stared with tiny pupils and never moved. With that repaired there was no face left that anybody would want to go, and careers keep the face they have.
-- **Only two expressions, a smile and effort**: those are what you see on a court from a few metres away. Every other one costs the same again to load, and nobody would tell them apart.
-- **In a point nobody smiles**: a friendly face is right before a match and after a point, but somebody who smiles at a smash that comes at them looks fake.
-- **The expressions come from the library that the people come from**: they were made for these very faces. A smile of our own for 29 different mouths would never fit them all.

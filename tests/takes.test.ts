@@ -89,7 +89,7 @@ describe('a good player', () => {
   const troupe = new Troupe();
   beforeAll(() => {
     troupe.cast(['a', 'b', 'c', 'd'].map((id, i) => dress(id, bodyOf(id), i < 2)), [false, true, false, true], () => ({ group: new THREE.Group(), leave: () => {} }));
-    for (let seed = 1; films.length < 24; seed++) {
+    for (let seed = 1; films.length < 48; seed++) {
       const s = new Session(newSave(setupFor(seed, 1), 0));
       while (!s.over && films.length < seed * 8) {
         s.skip();
