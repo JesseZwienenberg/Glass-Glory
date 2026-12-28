@@ -356,3 +356,9 @@ One line each: what was chosen, and why.
 - **Bodies are drawn a little earlier or later than the engine has them, up to about 0.2 seconds**: measured, one in twenty moments had somebody speed up or brake harder than a sprinter can, which looked like a puppet. The ball, the hits and what counts stay exactly where they were.
 - **Steps on court are shorter and quicker than in the recordings, on a walk they are as recorded**: that is how people move towards a ball.
 - **The flash at a hit is half as big**: it was the size of a person, and nothing on television looks like that.
+- **Whoever runs out of the court may run on past the net** (Jesse, 28 December: opponents should be able to run outside and possibly reach the smash): the official rules only forbid touching the net and the court of the opponents, and nearly every smash that leaves over the side comes down beside their half. With a limit at the net hardly any could be fetched.
+- **A ball over the back is still over at once**, because the rules say so: only the side and the gate count.
+- **My own player runs out by itself**, like for every other ball that is mine, because the run has to start at once: whoever wants to can steer.
+- **Two shots from outside and no more**: straight through the gate or a lob over the fence. Jesse named these two, and out there hardly anybody has time for anything else.
+- **The gate is a metre wide on either side of the net and 2.1 metres high, without a door**: that is what the four courts look like.
+- **The benches moved from beside the net to the corners, and lamps fold away while the camera looks beside the court**: people run where the benches stood, and a lamp in front of whoever you steer is worse than one that is gone for two seconds.

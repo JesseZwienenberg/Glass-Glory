@@ -144,7 +144,22 @@ function gateFor(ax: number, ay: number, bx: number, by: number, side: number, o
   const share = bx === ax ? 0 : (side * HALF_WIDTH - ax) / (bx - ax);
   gate.x = side * HALF_WIDTH;
   gate.y = own * Math.max(GATE_NEAR, Math.min(GATE_FAR, (ay + (by - ay) * share) * own));
+  // On past the net, close to the fence: then the corner is beside the post, or they would run into it.
+  const leaves = Math.abs(bx) > HALF_WIDTH;
+  const past = -own * (leaves ? by : ay);
+  if (past <= 0) return;
+  const wide = Math.abs(leaves ? bx : ax) - HALF_WIDTH;
+  if ((GATE_NEAR * wide) / (past + GATE_NEAR) >= POST.x) return;
+  const depth = own * (leaves ? ay : by);
+  const room = HALF_WIDTH - Math.abs(leaves ? ax : bx);
+  // Whoever comes along the fence needs the whole gate for the first corner.
+  if (POST.y + ((depth - POST.y) * POST.x) / (room + POST.x) > OPEN) return;
+  gate.x = side * (HALF_WIDTH + POST.x);
+  gate.y = own * POST.y;
 }
+/** The middle of a body that turns around the post, from the post, and how far from the net it may still go past the end of the fence. */
+const POST = { x: 0.28, y: 0.1 } as const;
+const OPEN = 0.75;
 
 /** A way with a gate in it, or without one: then the first part has no length. */
 const way = { x: 0, y: 0, first: 0, ax: 0, ay: 0, last: 0, bx: 0, by: 0, u0: 0, top: 0, acc: 0, bend: 1 };
@@ -243,7 +258,7 @@ function bodyAround(b: Body, legs: Legs, dt: number, out: Spot): Spot {
   out.y = y + (turned ? ay * first : 0) + ny * at - b.vy * left;
   out.vx = nx * speed;
   out.vy = ny * speed;
-  out.out = turned ? isOutside(b.tx) : (b.out ?? false);
+  out.out = isOutside(out.x);
   return out;
 }
 

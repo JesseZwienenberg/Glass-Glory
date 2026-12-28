@@ -1,10 +1,15 @@
 /** Balls that leave the court over the side or beside the net, and whoever runs after them. */
+import * as THREE from 'three';
 import { describe, expect, test } from 'vitest';
+import { bodyOf, dress } from '../src/data/cast.ts';
+import { comingUp, newFilm, shoot, type Film } from '../src/match/film.ts';
+import { Helm, wayOut } from '../src/match/helm.ts';
 import { clampTarget, waysOf } from '../src/match/options.ts';
 import { Contact, KINDS, Kind, findContacts, standAt } from '../src/sim/contact.ts';
 import { contextOf, playBy } from '../src/sim/context.ts';
 import { GATE, GATE_HEIGHT, HALF_WIDTH, OUTER_LENGTH, OUTER_WIDTH, facing, teamOf } from '../src/sim/court.ts';
 import { NOW, Rules } from '../src/sim/craft.ts';
+import { Match } from '../src/sim/match.ts';
 import { bodyAt, isOutside, legsOf, timeToReach, type Body, type Spot } from '../src/sim/movement.ts';
 import { End, Flight, NORMAL_CONDITIONS, losesPoint, physicsOf, simulate, type Launch } from '../src/sim/physics.ts';
 import { makePlayer, mindOf } from '../src/sim/players.ts';
@@ -14,7 +19,11 @@ import { Rally, newChoice, type Choice } from '../src/sim/rally.ts';
 import { Rng } from '../src/sim/rng.ts';
 import { flightTime, gateAim, legalShots, newStroke, spreadFactor, spreadOf, strokeOf } from '../src/sim/shots.ts';
 import type { SimPlayer } from '../src/sim/types.ts';
+import { closes, type Step } from '../src/view/between.ts';
 import { backIn, clear, gateway, wayBack } from '../src/view/gate.ts';
+import { Troupe } from '../src/view/troupe.ts';
+import { setupFor } from './helpers.ts';
+import './on-disk.ts';
 
 const player = (id: string, rating = 0): SimPlayer => makePlayer({ id, rating });
 const context = (seed: number, rating = 0): ReturnType<typeof contextOf> => {
@@ -232,13 +241,78 @@ describe('the bodies on screen', () => {
       const p = clear({ x: 5.5, z }, true);
       expect(Math.hypot(p.x - last.x, p.z - last.z)).toBeLessThan(0.15);
       last = p;
-      expect(clear({ x: 5, z }, true).x > 5.2 || (Math.abs(z) < 1.3 && Math.abs(z) > 0.1)).toBe(true);
-      expect(clear({ x: 5, z }, false).x < 4.9 || Math.abs(z) < 1.3).toBe(true);
+      if (Math.abs(z) < 1.5) continue;
+      expect(clear({ x: 5, z }, true).x).toBeGreaterThan(5.3);
+      expect(clear({ x: 5, z }, false).x).toBeLessThan(4.8);
     }
+    expect(clear({ x: 5.2, z: 0 }, true).x).toBeGreaterThan(5.22);
     for (const side of [1, -1]) for (const end of [1, -1]) {
       const [a, b] = gateway(side, end);
       expect(clear(a, true)).toEqual(a);
       expect(clear(b, false)).toEqual(b);
     }
+  });
+
+  test('never jump and never go through the fence, from the smash to the walk after the point', () => {
+    const troupe = new Troupe();
+    troupe.cast(['a', 'b', 'c', 'd'].map((id, i) => dress(id, bodyOf(id), i < 2)), [false, true, false, true], () => ({ group: new THREE.Group(), leave: () => {} }));
+    const films: Film[] = [];
+    for (let seed = 1; films.length < 12; seed++) {
+      const m = new Match(setupFor(seed, 0));
+      while (!m.over && films.length < 12) {
+        const r = m.rally;
+        r.history = [];
+        m.startPoint();
+        const film = newFilm(r, m.turned);
+        while (r.winner === -1) shoot(film, r, decide(r, newChoice()));
+        m.finishPoint();
+        film.next = comingUp(m, film, m.score);
+        if (film.strokes.some((x) => x.contact.kind === Kind.Outside) || (film.strokes.at(-1)!.path.out && film.over!.reason === 'leftCourt')) films.push(film);
+      }
+    }
+    const ball = { x: 0, y: 1, z: 0 };
+    let outside = 0;
+    for (const film of films) {
+      const last = film.strokes.findIndex((x) => x.path.out);
+      const from = film.strokes[last]!.at;
+      let was: Step[] | null = null;
+      for (let t = from; t < closes(film, 1.5); t += 1 / 60) {
+        troupe.update(film, t, 1 / 60, ball);
+        const now = troupe.steps();
+        if (was && t > from + 0.2) now.forEach((p, seat) => {
+          const q = was![seat]!;
+          expect(Math.hypot(p.x - q.x, p.z - q.z) * 60).toBeLessThan(11);
+          if (isOutside(p.x)) outside++;
+          if (isOutside(p.x) !== isOutside(q.x)) expect(Math.abs(p.z)).toBeLessThan(1.35);
+        });
+        was = now;
+      }
+    }
+    expect(outside).toBeGreaterThan(400);
+  });
+});
+
+describe('my own player', () => {
+  const at = (x: number, y: number) => ({ x, y, vx: 0, vy: 0 });
+  const exit = { side: 1, x: 8, y: 2 } as const;
+
+  test('goes out to the ball when I push that way or to the gate, and not otherwise', () => {
+    expect(wayOut(0, at(2, -4), 1, 0, exit)).toEqual([8, 2]);
+    expect(wayOut(0, at(2, -4), 0.6, 0.8, exit)).toEqual([8, 2]);
+    expect(Math.abs(wayOut(0, at(2, -4), -1, 0, exit)[0])).toBeLessThan(HALF_WIDTH);
+    expect(Math.abs(wayOut(0, at(2, -4), 0, -1, exit)[0])).toBeLessThan(HALF_WIDTH);
+    // Without a ball out there the fence is the end.
+    expect(wayOut(0, at(2, -4), 1, 0)[0]).toBeLessThan(HALF_WIDTH);
+  });
+
+  test('stays outside when I let go there, and comes back in when I push back', () => {
+    const helm = new Helm(0);
+    helm.set({ kind: 'push', x: 1, y: 0 });
+    helm.next(1, 0.5, at(6, -1), null, exit);
+    helm.set({ kind: 'off' });
+    expect(isOutside(helm.next(1.2, 0.5, at(6.4, -1), null, exit)![0])).toBe(true);
+    const [x, y] = wayOut(0, at(8, 2), -1, 0, exit);
+    expect(isOutside(x)).toBe(false);
+    expect(y).toBeLessThan(0);
   });
 });

@@ -10,16 +10,23 @@ const OUTSIDE = 5.35;
 const BACK = 9.72;
 const FAR = 10.3;
 /** From this far from the net on there is only fence beside them, and this much closer there is none at all. */
-const FENCE = 1.3;
-const OPENS = 0.9;
+const FENCE = 1.45;
+const OPENS = 1;
+/** In the middle of the gate there is nothing to keep clear of but the post, and that begins to count from here. */
+const GONE = 4.7;
+const POST = 5.25;
 
 /** Keeps a body clear of net, glass and fence, on the side of the fence where it is. Between inside and outside nothing jumps. */
 export function clear(p: P2, out: boolean): P2 {
-  // Beside the court somebody runs on past the net, around the post.
-  const z = out ? clamp(p.z, -FAR, FAR) : Math.sign(p.z) * clamp(Math.abs(p.z), 0.35, BACK);
-  const open = smooth((FENCE - Math.abs(z)) / OPENS) * smooth((Math.abs(z) - 0.1) / 0.25);
-  const x = Math.abs(p.x);
-  return { x: Math.sign(p.x) * (out ? Math.max(x, mix(OUTSIDE, 4.4, open)) : Math.min(x, mix(INSIDE, 5.7, open))), z };
+  let x = Math.abs(p.x);
+  // Beside the court somebody runs on past the net, around the post, and in the gate they turn towards it.
+  const z = out ? clamp(p.z, -FAR, FAR) : Math.sign(p.z) * clamp(Math.abs(p.z), mix(0.35, 0.05, smooth((x - 4.75) / 0.45)), BACK);
+  const open = smooth((FENCE - Math.abs(z)) / OPENS);
+  const least = Math.max(mix(GONE, POST, smooth((0.62 - Math.abs(z)) / 0.55)), out ? mix(OUTSIDE, GONE, open) : 0);
+  if (!out) x = Math.min(x, mix(INSIDE, 5.7, open));
+  // In the gate itself it makes no difference on which side of the line they are.
+  if (x < least) x = mix(out ? least : x, mix(x, least, smooth((x - GONE) / 0.6)), open);
+  return { x: Math.sign(p.x) * x, z };
 }
 
 /** The last step outside and the first one inside, on this `side` of the court and at this `end` of it: 1 or -1. */
