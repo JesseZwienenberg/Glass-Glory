@@ -89,10 +89,11 @@ const VERTEX = /* glsl */ `
 `;
 /**
  * Less light gets to where the body or its clothes are in the way. Lamps get there a little better than the sky. Skin hands light on to skin, most of
- * all red: without that, eyes lie in dark holes.
+ * all red: without that, eyes lie in dark holes. What a triangle hands on can be a little below zero or above one at its edge, above all when it is small
+ * and far away. A power of something below zero is not a number, and one such point lights up everything around it on a phone, so that is cut off first.
  */
 const SHADE = /* glsl */ `
-  float dim = gl_FrontFacing ? vStuff.x : 0.45;
+  float dim = gl_FrontFacing ? clamp(vStuff.x, 0.004, 1.0) : 0.45;
   vec3 gets = mix(vec3(dim), pow(vec3(dim), vec3(0.68, 0.84, 0.92)), step(0.4, vStuff.w));
   reflectedLight.indirectDiffuse *= gets;
   reflectedLight.indirectSpecular *= dim;

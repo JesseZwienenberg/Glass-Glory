@@ -524,3 +524,4 @@ One line each: what was chosen, and why.
 - **The ball is lifted over the tape in the picture**: it is drawn two to three times as large as it is, so one that is just over the net would go through it.
 - **Before a second serve the first ball disappears into a pocket**: it jumped from the other half back to the hand, right through the net.
 - **A replay begins at least a third of a second before the hit**: a volley right in front of whoever hit the ball before had no replay at all.
+- **The glow leaves out points that can't be right, besides the repair of what made them** (Jesse: "a flickering glow on all of the players' heads"): phones calculate differently from our computers, so the next fault of that kind should be one wrong point and not a light around somebody.

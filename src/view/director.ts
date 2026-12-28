@@ -570,7 +570,7 @@ export class Director {
     const ratio = Math.min(window.devicePixelRatio, [1, 1.5, 2][this.level]!);
     this.renderer.setPixelRatio(ratio);
     this.renderer.setSize(w, h, false);
-    this.post.size(Math.round(w * ratio), Math.round(h * ratio));
+    this.post.size(Math.floor(w * ratio), Math.floor(h * ratio));
     this.camera.aspect = w / h;
     this.offset();
     this.fitCamera();
