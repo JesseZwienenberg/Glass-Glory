@@ -5,9 +5,11 @@ import { LESSON_IDS, STOPS } from '../match/lessons.ts';
 import type { View } from '../view/director.ts';
 import { get, put } from './store.ts';
 
-/** How fast a rally runs while I run along, as a share of real time. */
-export const TEMPOS = { slow: { name: 'Slow', speed: 0.7 }, normal: { name: 'Normal', speed: 0.85 }, real: { name: 'Real time', speed: 1 } } as const;
+/** How fast a rally runs while I run along: 1 is real time. */
+export const TEMPOS = { slow: { name: 'Slow', speed: 0.85 }, normal: { name: 'Normal', speed: 1.1 }, fast: { name: 'Fast', speed: 1.3 } } as const;
 export type Tempo = keyof typeof TEMPOS;
+/** From what was saved. The fastest one was called "Real time" until rallies became faster than that. */
+export const tempoOf = (saved: string | undefined): Tempo => (saved === 'real' ? 'fast' : saved && Object.hasOwn(TEMPOS, saved) ? saved as Tempo : 'normal');
 
 /** Two sticks at the bottom, one for me and one for the camera, or the whole court for a thumb that pushes or taps. */
 export type Controls = 'sticks' | 'touch';
@@ -75,7 +77,7 @@ export async function loadSettings(): Promise<void> {
     const seen = saved.seen ?? [];
     // Whoever played before the tutorial existed has found out by now. Running came later.
     const old = !saved.school && seen.includes('yours');
-    settings.value = { ...START, ...saved, court: courtOf(saved.court ?? HOME_COURT).id, outfit: outfitOf(saved.outfit ?? 'club').id, school: true, seen: old ? [...new Set([...seen, ...LESSON_IDS.filter((id) => !(id in STOPS))])] : seen };
+    settings.value = { ...START, ...saved, tempo: tempoOf(saved.tempo), court: courtOf(saved.court ?? HOME_COURT).id, outfit: outfitOf(saved.outfit ?? 'club').id, school: true, seen: old ? [...new Set([...seen, ...LESSON_IDS.filter((id) => !(id in STOPS))])] : seen };
   }
   let first = true;
   effect(() => {
