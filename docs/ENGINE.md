@@ -81,14 +81,14 @@ What it is worth, at level 0 up to 5.5 m from the net and with time to spare, on
 
 **A ball that has passed somebody** (`Kind.Behind`, dials in `BEHIND` in `contact.ts`) can still be boasted: they run after it and hit it on, into their own back glass and back over the net. It is there after the bounce, before or after the glass, for whoever still has the ball at least `past` (0.6 m) behind them when they get to it: no time to get around it. For a boast they don't have to, so they get `reach` (0.4 m) further than for any other stroke. It is the only shot for such a ball. With another way that is more comfortable than `enough` nobody thinks of it, so time never stops for a boast alone when an easy ball off the glass is on its way. It is played with the back to the net (`BLIND`), and what comes back is a high ball that the other pair can smash. The higher it goes the longer it takes, but above the glass is wire: from far away `onGlass` in `shots.ts` keeps it low enough to come off the glass (`UNDER_WIRE`).
 
-Before `Rules.Rescue` a boast was only on offer less than 1.6 m from the glass, for a ball that could be driven or lobbed as well, and there it was seldom the best idea: the four of them played one in a match. At level 0 nobody got to fourteen balls a match that had passed them, bounced, and came by within 1.85 m of them behind their back. Now that is five. This is what the four of them do per match, and it makes a rally half a stroke to a whole one longer:
+Before `Rules.Rescue` a boast was only on offer less than 1.6 m from the glass, for a ball that could be driven or lobbed as well, and there it was seldom the best idea: the four of them played one in a match. At level 0 nobody got to fourteen balls a match that had passed them, bounced, and came by within 1.85 m of them behind their back. Now that is five. This is what the four of them do per match, and it makes a rally up to 0.7 strokes longer (6.7 to 7.4 at level 0):
 
 | Level | Boasts | Over the net and in | Points won after it |
 | --- | --- | --- | --- |
-| 0 | 20 | 91% | 25% |
-| 2 | 21 | 79% | 25% |
-| 4 | 15 | 68% | 23% |
-| 7.4 | 10 | 58% | 21% |
+| 0 | 21 | 92% | 27% |
+| 2 | 20 | 79% | 24% |
+| 4 | 15 | 67% | 20% |
+| 7.4 | 10 | 55% | 18% |
 
 **After the back glass there are no overheads** (`GLASS_HIGH` in `shots.ts`), however high the ball is: a bajada, a normal stroke (hard, or a soft chiquita) or a lob. And nobody reaches as high there as at the net: `heightOffGlass` in `contact.ts`, 3 m near the net and 2.45 m at the back.
 
