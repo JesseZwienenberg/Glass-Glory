@@ -464,3 +464,7 @@ One line each: what was chosen, and why.
 - **The extra speed along the court is only for a ball that goes into the corner**: for every ball, as it was for one afternoon, it brought the full kick of a level 0 back over the net from 4 to 6 metres, and Jesse wants that to be rare.
 - **Computer players count a ball through the gate for less than their training says**: they chose it three times out of four and won 30 points in 100 with it, where the lob won 45. That training only looks at the shot, not at where it leaves whoever hits it.
 - **Newly trained weights lost again**, 48 to 50 points in 100 at five levels, so the present ones stay.
+- **Overheads are hit at about 2.35 metres, and higher only by a jump** (28 December, Jesse: the yellow line starts "way higher than the hit is going to be and should be"): the line was right about the engine, and the engine hit falling balls at 2.6 to 2.9 metres. So the hit came down, and not only the line.
+- **One height for all five overheads**, although a víbora is hit a little lower than a smash in reality: the moment to hit is chosen before the shot, and a height per shot would make time stop at another moment for every line of the list.
+- **No víbora above 2.6 metres**: it is hit beside the shoulder, and nobody does that in a jump.
+- **Newly trained weights lost once more**, 48.6 points in 100 at levels 0 to 2, so the present ones stay.

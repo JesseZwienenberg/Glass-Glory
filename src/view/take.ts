@@ -185,7 +185,7 @@ function endsOf(take: Take): { from: P2; to: P2 } {
 /** The take that fits a stroke best: a ball at that height, for somebody who comes from there. */
 export function takeFor(a: Asked): number | undefined {
   const kinds = FOR[a.kind] ?? [a.kind];
-  // Smashes meet the ball higher here than on the film, so its height says less, and luck more.
+  // Smashes meet the ball a little higher here than on the film, so its height says less, and luck more.
   const smash = a.y > 2.05 && (kinds.includes('bandeja') || kinds.includes('kick'));
   const y = smash ? (a.y + 2.15) / 2 : a.y;
   const was = a.was === undefined ? null : TAKES[a.was]!;

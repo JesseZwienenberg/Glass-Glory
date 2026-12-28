@@ -1,4 +1,4 @@
-import { Kind, MAX_HEIGHT, OVERHEAD_FROM, SHOOTS_UP, lateFor, halfVolleyOf, heightOffGlass, heightScore, roomScore, spare, type ContactKind } from './contact.ts';
+import { ARM, Kind, MAX_HEIGHT, OVERHEAD_FROM, SHOOTS_UP, lateFor, halfVolleyOf, heightOffGlass, heightScore, roomScore, spare, type ContactKind } from './contact.ts';
 import type { Seat } from './context.ts';
 import { HALF_WIDTH, OUTER_LENGTH, OUTER_WIDTH, facing, sideFenceHeight, sideGlassHeight } from './court.ts';
 import { alongWith, setOff, timeToReach, type Body } from './movement.ts';
@@ -72,6 +72,9 @@ const OUT_THERE = [1.7, 0.6] as const;
 /** The air slows a ball that is so long on its way, and on paper it doesn't. */
 const LAGS = 0.93;
 
+/** See `Physics.arm`. */
+let arm = true;
+
 /** Chance to get there with this much time to spare: the landing point is never exact, so neither is the race to the ball. */
 function soft(slack: number): number {
   const s = slack / 0.12;
@@ -80,7 +83,7 @@ function soft(slack: number): number {
 
 function offer(kind: ContactKind, who: number, slack: number, x: number, depth: number, z: number, speed: number, room: number, since: number): void {
   const half = halfVolleyOf(since);
-  const score = spare(kind, slack) * heightScore(kind, z) * room * (1 - 0.45 * half) * (1 - 0.022 * depth);
+  const score = spare(kind, slack) * heightScore(kind, z, arm) * room * (1 - 0.45 * half) * (1 - 0.022 * depth);
   if (score <= reply.score) return;
   reply.score = score;
   reply.kind = kind;
@@ -126,6 +129,10 @@ export function foreseeReply(
   let before = -9;
   let beyond = -9;
   reply.score = 0;
+  arm = ph.arm;
+  const highest = arm ? ARM.reach : MAX_HEIGHT;
+  /** Where they wait for a ball that comes down. */
+  const racket = arm ? ARM.best : 2.5;
 
   // The bounce: turf takes pace off a sliced ball and almost none off one with topspin.
   const down = g * time - vz;
@@ -243,8 +250,8 @@ export function foreseeReply(
   // Where a high ball comes down to racket height.
   let dropT = 0;
   let dropD = 0;
-  if (vz > 0 && cz + (vz * vz) / (2 * g) > 2.6) {
-    dropT = (vz + Math.sqrt(vz * vz + 2 * g * (cz - 2.5))) / g;
+  if (vz > 0 && cz + (vz * vz) / (2 * g) > racket + 0.1) {
+    dropT = (vz + Math.sqrt(vz * vz + 2 * g * (cz - racket))) / g;
     dropD = vd * dropT - start;
   }
 
@@ -259,7 +266,7 @@ export function foreseeReply(
       if (d >= depth - 0.3 || d < 0.8) continue;
       const t = (start + d) / vd;
       const z = cz + vz * t - 0.5 * g * t * t;
-      if (z >= MAX_HEIGHT || z <= 0.12) continue;
+      if (z >= highest || z <= 0.12) continue;
       const x = cx + vx * t;
       // A ball that comes around the post is not in the court yet.
       if (x > HALF_WIDTH || x < -HALF_WIDTH) continue;
@@ -274,14 +281,14 @@ export function foreseeReply(
       const x = cx + vx * dropT;
       const rise = vz - g * dropT;
       const speed = Math.sqrt(flat * flat * 0.9 + rise * rise);
-      const slack = dropT - timeToReach(b, legs, x, dropD * dir, legs.stretch) - (ph.outside ? lateFor(dropD, 2.5, 0, speed) : 0);
+      const slack = dropT - timeToReach(b, legs, x, dropD * dir, legs.stretch) - (ph.outside ? lateFor(dropD, racket, 0, speed) : 0);
       if (slack > before) before = slack;
-      if (slack > 0) offer(Kind.Overhead, i, slack, x, dropD, 2.5, speed, 1, 1);
+      if (slack > 0) offer(Kind.Overhead, i, slack, x, dropD, racket, speed, 1, 1);
     }
     for (let j = 0; j < 3; j++) {
       const z = bz[j]!;
       const d = by[j]!;
-      if (z > (ph.climbs && bk[j] === Kind.Glass ? heightOffGlass(d) : MAX_HEIGHT) || z < 0.1 || d < 0.25) continue;
+      if (z > (ph.climbs && bk[j] === Kind.Glass ? heightOffGlass(d) : highest) || z < 0.1 || d < 0.25) continue;
       const x = bx[j]!;
       let slack = bt[j]! - timeToReach(b, legs, x, d * dir, legs.stretch);
       if (ph.outside && bt[j]! - time < toGlass) slack -= 2 * lateFor(d, z, Math.abs(x - b.x), bs[j]!) * halfVolleyOf(bt[j]! - time);

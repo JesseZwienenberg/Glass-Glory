@@ -32,6 +32,14 @@ export const OVERHEAD_FROM = 2.05;
 /** The highest and lowest ball a racket gets to. */
 export const MAX_HEIGHT = 3;
 const MIN_HEIGHT = 0.1;
+/**
+ * Where an overhead is hit. A ball that comes down is met with the arm stretched and the feet on the floor, between `from` and `best` metres high,
+ * a little above where professionals meet theirs. Higher than that takes a jump: every metre costs `less` of the comfort, until only `least` is left,
+ * and makes the stroke `wild` times wider. So nobody jumps for a ball that they can wait for, and whoever can't wait still gets it, up to `reach`.
+ * Above `side` nobody hits it beside the shoulder any more, so there is no víbora. Who waits for a ball meets it further from the net, and
+ * `back` metres of that don't count for how hard and how well they hit it.
+ */
+export const ARM = { from: 2.2, best: 2.45, less: 1.3, least: 0.1, wild: 0.6, reach: 2.85, side: 2.6, back: 0.5 };
 /** The highest ball off the glass that somebody gets to, this far from the net: with the wall behind them there is no room to jump for it. */
 export const heightOffGlass = (depth: number): number => MAX_HEIGHT - 0.55 * share((depth - 4) / 3);
 /** Off the glass nobody times a ball that still goes up faster than this, in m/s: it is past the racket before they can swing. Only a kick smash climbs like that. */
@@ -141,6 +149,8 @@ export class Contact {
   strewn = false;
   /** See `Physics.tidy`. */
   tidy = false;
+  /** See `Physics.arm`. */
+  arm = false;
   /** What makes this ball hard for this player; filled in by `gauge` in shots.ts. */
   trouble = 1;
   paceTrouble = 0;
@@ -184,6 +194,7 @@ export class Contact {
     this.netCounts = o.netCounts;
     this.strewn = o.strewn;
     this.tidy = o.tidy;
+    this.arm = o.arm;
     this.trouble = o.trouble;
     this.paceTrouble = o.paceTrouble;
     this.room = o.room;
@@ -252,10 +263,11 @@ export const lowOf = (kind: ContactKind, z: number, by: { from: number; to: numb
 const SWING = 0.05;
 
 /** How well a ball at this height can be hit, for each way of taking it. */
-export function heightScore(kind: ContactKind, z: number): number {
+export function heightScore(kind: ContactKind, z: number, arm = true): number {
   switch (kind) {
     case Kind.Overhead:
     case Kind.High:
+      if (arm) return z < ARM.from ? 1 - 0.8 * (ARM.from - z) : Math.max(ARM.least, 1 - ARM.less * Math.max(0, z - ARM.best));
       return z > 2.35 ? 1 : 0.75 + (0.25 * (z - OVERHEAD_FROM)) / 0.3;
     case Kind.Volley:
       return z >= 1 ? 1 - 0.18 * Math.max(0, z - 1.6) : 0.5 + 0.5 * z;
@@ -304,11 +316,12 @@ export function findContacts(
   const runner = doubts && f.lured ? setOff(alongWith(body, f.wallX, lured), legs, off, lured) : body;
   const back = -facing(team);
   const n = f.n;
+  const highest = f.arm ? ARM.reach : MAX_HEIGHT;
   const behind = f.rescues ? Math.max(BEHIND.from, body.y * back + BEHIND.past) : Infinity;
   const legged = legs.showy > 0 ? Math.max(BEHIND.from, body.y * back + LEGS.past) : Infinity;
   for (let i = 3; i < n; i += 2) {
     const z = f.z[i]!;
-    if (z > MAX_HEIGHT || z < MIN_HEIGHT) continue;
+    if (z > highest || z < MIN_HEIGHT) continue;
     const y = f.y[i]!;
     const depth = y * back;
     const x = f.x[i]!;
@@ -369,7 +382,7 @@ export function findContacts(
       slack -= lateFor(depth, z, Math.abs(x - body.x), Math.sqrt(f.vx[i]! ** 2 + f.vy[i]! ** 2 + f.vz[i]! ** 2)) * (stage ? 2 * halfVolleyOf(f.t[i]! - f.bounceT) : 1);
     }
     if (slack <= 0) continue;
-    let score = spare(kind, slack) * heightScore(kind, z);
+    let score = spare(kind, slack) * heightScore(kind, z, f.arm);
     if (stage > 0) score *= roomScore(x, y) * (1 - 0.45 * halfVolleyOf(f.t[i]! - f.bounceT));
     // Everybody prefers to take the ball a little earlier and further forward.
     score *= 1 - 0.022 * Math.max(0, depth);
@@ -404,6 +417,7 @@ export function findContacts(
     c.netCounts = f.netCounts;
     c.strewn = f.strewn;
     c.tidy = f.tidy;
+    c.arm = f.arm;
     c.t = f.t[i]!;
     c.x = f.x[i]!;
     c.y = f.y[i]!;

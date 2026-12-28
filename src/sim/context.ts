@@ -162,6 +162,7 @@ export function playBy(ctx: PointContext, rules: Rules): void {
   ctx.physics.springs = rules >= Rules.Spring ? HOLD.springs : HOLD.sprang;
   ctx.physics.rescues = rules >= Rules.Rescue;
   ctx.physics.tidy = rules >= Rules.Tempo;
+  ctx.physics.arm = rules >= Rules.Arm;
   for (const s of ctx.seats) {
     if (s.skills.rules === rules) continue;
     const { player } = s;

@@ -44,9 +44,11 @@ export const Rules = {
    * the gate only the lob is left. Only towards the corner, so a smash comes back over the net as seldom as it did before `IntoNet`.
    */
   Strewn: 16,
+  /** An overhead is hit with a stretched arm, and higher only by a jump. */
+  Arm: 17,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
-export const NOW: Rules = Rules.Strewn;
+export const NOW: Rules = Rules.Arm;
 
 /** The average attribute of a level 8 and of the very best, a level 0. */
 const NOVICE = 41;
