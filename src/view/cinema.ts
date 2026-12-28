@@ -7,9 +7,8 @@ import { teamOf } from '../sim/court.ts';
 import { place, type Film, type Stroke } from '../match/film.ts';
 import type { Trick } from '../match/tricks.ts';
 import type { Shot } from './camera.ts';
-import { stanceFor, swingOf } from './motion.ts';
-import { techniqueOf } from './strokes.ts';
-import { clamp, looks, mix, smooth, toScene, type P2 } from './space.ts';
+import { clamp, looks, mix, smooth, type P2 } from './space.ts';
+import { standsAt } from './troupe.ts';
 
 export type Camera = (t: number, out: Shot) => void;
 
@@ -52,10 +51,7 @@ const rad = THREE.MathUtils.degToRad;
 const awayFor = (across: number, aspect: number): number => Math.max(3.4, across / (2 * Math.tan(rad(FOV / 2)) * Math.min(1.1, aspect)));
 
 /** Where somebody stands while they hit this ball. */
-function standing(film: Film, s: Stroke): P2 {
-  const c = s.contact;
-  return stanceFor(s.hitter, film.left[s.hitter] ?? false, { t: s.at, kind: swingOf(s.shot, c, s.trick), at: toScene(c.x, c.y, c.z) }, techniqueOf(film.green[s.hitter] ?? 1));
-}
+const standing = (film: Film, s: Stroke): P2 => standsAt(film, s.hitter, s.at);
 
 const spot = { x: 0, y: 0, vx: 0, vy: 0 };
 /** How far the nearest of the others is from the line between the camera and somebody who hits the ball. */

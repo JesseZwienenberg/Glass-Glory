@@ -24,3 +24,13 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+
+How good players hit the ball, step and wait: worked out from the labels of PadelTracker100, https://zenodo.org/records/17020011
+
+"PadelTracker100: A Dataset for Intelligent Player and Ball Tracking in Padel Sports", by
+Roberto Bada-Nerín, Paula Rodríguez, Denis Kreibel, Joao Víctor Teodoro Rodríguez, Oscar D. Pedrayes, Ruben Usamentiaga,
+Yago Fontenla-Seco, Pablo Ben Lestón, Sebastián Rodríguez Trillo, Nicolás Lozano García and Franco Mosquera Bonasorte. https://doi.org/10.5281/zenodo.17020011
+Licence: Creative Commons Attribution 4.0 International (CC BY 4.0), https://creativecommons.org/licenses/by/4.0/
+What was changed: the marked points of the players, the ball and the strokes were turned into movements in three dimensions, a small part of them
+was chosen, and those were smoothed and fitted to the people in the game. The makers of the dataset have nothing to do with this game.

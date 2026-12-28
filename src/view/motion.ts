@@ -5,6 +5,8 @@ import type { Trick } from '../match/tricks.ts';
 import type { Foot } from './feet.ts';
 import { baseYaw, clamp, looks, mix, wrap, type P2, type P3 } from './space.ts';
 import { HIGH, LOW, PRO } from './strokes.ts';
+import { LASTS, muchOf } from './take.ts';
+import { TAKES } from './takes.ts';
 
 export type SwingKind = 'fh' | 'bh' | 'lob' | 'bhlob' | 'dig' | 'bhdig' | 'vol' | 'bhvol' | 'bandeja' | 'vibora' | 'rulo' | 'overhead' | 'kick' | 'serve' | 'boast' | 'under' | 'tweener' | 'back';
 export type N3 = [number, number, number];
@@ -23,8 +25,10 @@ export interface Key {
   arch?: number; tilt?: number;
   /** How far the foot on the racket side swings up behind the body, from 0 to 1. */
   heel?: number;
-  /** Where the elbow of the racket arm points, seen from the chest. */
-  elbow?: N3;
+  /** Where the elbow of the racket arm points, seen from the chest, and the one of the free arm. */
+  elbow?: N3; bow?: N3;
+  /** From 0 to 1: how much of this comes from a take (`take.ts`), and how far the hips are turned in it, times that. */
+  taken?: number; hips?: number;
 }
 /** A stroke: on the way to the ball, at the ball and after it. Where the hand is at the ball follows from the ball. */
 export interface Swinging { prep: Key[]; hit: Omit<Key, 'u' | 'r'>; after: Key[] }
@@ -154,6 +158,9 @@ export interface Swing {
   trick?: Trick | null;
   /** Which way along the scene's x axis the ball goes: a player who plays without looking looks the other way. */
   goes?: number;
+  /** The take that goes with it, for people who play well, and how many seconds the ball is on its way. */
+  take?: number | undefined;
+  since?: number;
 }
 
 /** The swing that goes with a shot, from the ball it is played on. */
@@ -196,8 +203,12 @@ const OFFSET: Record<SwingKind, P2> = {
 export const AWAY: ReadonlySet<SwingKind> = new Set<SwingKind>(['boast', 'tweener']);
 
 /** Where somebody with this much technique likes to meet a ball at this height. */
-export function meets(kind: SwingKind, y: number, skill: number): P2 {
+export function meets(kind: SwingKind, y: number, skill: number, take?: number): P2 {
   const fun = OFFSET[kind];
+  if (take !== undefined) {
+    const [x, , z] = TAKES[take]!.at;
+    return { x: mix(fun.x, x!, skill), z: mix(fun.z, z!, skill) };
+  }
   const pro = PRO[kind];
   if (!pro || skill <= 0) return fun;
   const [low, high] = pro.at;
@@ -207,7 +218,7 @@ export function meets(kind: SwingKind, y: number, skill: number): P2 {
 
 /** Where a body stands so that this swing meets the ball. */
 export function stanceFor(seat: number, left: boolean, s: Swing, skill: number): P2 {
-  const o = meets(s.kind, s.at.y, skill);
+  const o = meets(s.kind, s.at.y, skill, s.take);
   const dir = looks(seat) * (AWAY.has(s.kind) ? -1 : 1);
   return { x: s.at.x - dir * o.x * (left ? -1 : 1), z: s.at.z - dir * o.z };
 }
@@ -287,6 +298,12 @@ export class Puppet {
   feet: [Foot, Foot] | null = null;
   /** The feet follow the rhythm of a run, instead of stepping one by one. */
   running = false;
+  /** They make the steps of a take. */
+  dancing = false;
+  /** From 0 to 1: they are about to serve. */
+  serves = 0;
+  /** Seconds since the last small step. */
+  rested = 0;
   /** Metres for a left and a right step, at this speed. */
   stride = 1;
   /** Where the body was in the last picture. */
@@ -312,6 +329,8 @@ export class Puppet {
     this.stretch = 0;
     this.feet = null;
     this.running = false;
+    this.dancing = false;
+    this.rested = 0;
     this.fresh = true;
   }
   private fresh = true;
@@ -320,6 +339,8 @@ export class Puppet {
   advance(c: Cue, dt: number, real: number): void {
     const v = Math.hypot(c.vx, c.vz);
     this.dt = dt;
+    const serves = c.swings.some((s) => s.kind === 'serve' && c.t < s.t) ? 1 : 0;
+    this.serves = this.fresh ? serves : this.serves + clamp(serves - this.serves, -4 * dt, 4 * dt);
     if (dt > 1e-5) {
       const soon = 1 - Math.exp(-11 * dt);
       for (const k of ['x', 'z'] as const) {
@@ -328,7 +349,8 @@ export class Puppet {
         this.went[k] = now;
       }
     }
-    const swing = c.swings.find((s) => c.t > s.t - (AWAY.has(s.kind) ? 0.75 : SQUARE) && c.t < s.t + 0.35);
+    const swing = c.swings.find((s) => (s.take === undefined || c.skill <= 0 ? c.t > s.t - (AWAY.has(s.kind) ? 0.75 : SQUARE) && c.t < s.t + 0.35
+      : muchOf(c.t - s.t, s.since ?? 9) > 0 && c.t < s.t + LASTS - 0.2));
     const racket = this.left ? 1 : -1;
     const base = baseYaw(this.seat);
     const to = (p: P2): number => wrap(Math.atan2(p.x - c.x, p.z - c.z) - base);

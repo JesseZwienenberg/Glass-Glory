@@ -947,7 +947,8 @@ export class Director {
 
     // The ball grows a little in the high camera, so it never gets lost. From close by it doesn't need to.
     const { ball: mesh } = this.hall;
-    mesh.position.set(ball.x, Math.max(ball.y, BALL * BALL_SCALE), ball.z);
+    const seen = this.troupe.held(f, t, ball);
+    mesh.position.set(seen.x, Math.max(seen.y, BALL * BALL_SCALE), seen.z);
     // Between two points nobody needs it: the old one is left behind, and the server takes the next one out of a pocket.
     const pocket = Math.max(this.troupe.pocketed(f, t), f.next ? smooth((t - fiveOf(f)!.at - 0.3) / 0.5) : 0);
     mesh.visible = pocket < 1;
