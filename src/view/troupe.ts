@@ -504,7 +504,11 @@ function standing(film: Film, seat: number, left: boolean, swings: readonly Near
 /** How far somebody roams around their place while they wait for a ball, in metres. */
 const ROAMS = 0.15;
 /** Where somebody is going to stand at a moment of a film, for a camera that has to know it beforehand. */
-export const standsAt = (film: Film, seat: number, t: number): P2 => standing(film, seat, film.left[seat] ?? false, swingsOf(strokesNear(film, t), seat), t);
+export function standsAt(film: Film, seat: number, t: number): P2 {
+  const p = standing(film, seat, film.left[seat] ?? false, swingsOf(strokesNear(film, t), seat), t);
+  const at = place(film, seat, t, spot);
+  return clear(through(p, at), at.out ?? false);
+}
 /** Seconds before a hit in which a body starts to go the way of the take, and does so; and seconds after it in which that ends. */
 const INTO = { from: 1.35, to: 0.75 } as const;
 const OUT = { from: 0.4, to: 0.95 } as const;

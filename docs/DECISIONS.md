@@ -445,3 +445,4 @@ One line each: what was chosen, and why.
 - **The drop shot is off the list, and is the soft end of a drive** (Jesse, 28 December: "does it need a place at all?"): it was the same ball as a very soft one with slice, and a shot that comes and goes on the list only raises the question why. The computer players keep it as a name, because that costs nobody anything.
 - **The slice for a drop shot is not added by itself**: the dials do what they say, and the line under them tells that a drive this soft is a drop shot with slice and aimed short.
 - **The weights of the bots stay as they were**: newly trained ones won 48 to 50 points in 100 against them.
+- **Whoever runs out through the gate stays on their own side of the net until they are past the post**: a stroke further on pulled the body over the net already, and it jumped 70 cm from one side to the other.

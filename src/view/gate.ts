@@ -17,11 +17,14 @@ const OPENS = 1;
 const GONE = 4.7;
 const POST = 5.25;
 
+/** How far the middle of a body stays from the net, this far (`x`) from the middle of the court: beside the post there is no net any more. */
+const fromNet = (x: number): number => mix(0.35, 0.05, smooth((x - 4.75) / 0.45));
+
 /** Keeps a body clear of net, glass and fence, on the side of the fence where it is. Between inside and outside nothing jumps. */
 export function clear(p: P2, out: boolean): P2 {
   let x = Math.abs(p.x);
   // Beside the court somebody runs on past the net, around the post, and in the gate they turn towards it.
-  const z = out ? clamp(p.z, -FAR, FAR) : Math.sign(p.z) * clamp(Math.abs(p.z), mix(0.35, 0.05, smooth((x - 4.75) / 0.45)), BACK);
+  const z = out ? clamp(p.z, -FAR, FAR) : Math.sign(p.z) * clamp(Math.abs(p.z), fromNet(x), BACK);
   const open = smooth((FENCE - Math.abs(z)) / OPENS);
   const least = Math.max(mix(GONE, POST, smooth((0.62 - Math.abs(z)) / 0.55)), out ? mix(OUTSIDE, GONE, open) : 0);
   if (!out) x = Math.min(x, mix(INSIDE, 5.7, open));
@@ -32,17 +35,23 @@ export function clear(p: P2, out: boolean): P2 {
 
 /**
  * A body stands where its stroke wants it, and that can be a metre from where the engine has them. While the engine takes somebody through the
- * gate (`spot`, on the court), the body goes through there with them, and not through the wire beside it.
+ * gate (`spot`, on the court), the body goes through there with them, and not through the wire beside it. And as long as they are inside, a
+ * stroke further on, past the net, doesn't pull the body over the net already.
  */
 export function through(p: P2, spot: { x: number; y: number }): P2 {
   const x = Math.abs(spot.x);
   const past = x - HALF_WIDTH;
-  const k = 1 - smooth(past < 0 ? -past / 0.8 : past / 0.38);
-  if (k === 0) return p;
   const side = Math.sign(spot.x);
+  const own = spot.y > 0 ? -1 : 1;
+  const k = 1 - smooth(past < 0 ? -past / 0.8 : past / 0.38);
+  // Beside the post they stay with the engine for longer: a body that waits in the opening would walk through the net.
+  const by = past < 0 ? k : Math.max(k, 1 - smooth((Math.abs(p.z) - 0.5) / 0.6));
+  const at = side * mix(p.x * side, clamp(p.x * side, x - 0.2, x + 0.2), by * smooth((1.6 - Math.abs(spot.y)) / 0.6));
+  const free = past < 0 ? Math.max(p.z * own, fromNet(Math.abs(at))) : p.z * own;
   // No closer to the net than the engine has them yet, or they would shoot ahead.
   const most = Math.max(0.9, Math.abs(spot.y));
-  return { x: side * mix(p.x * side, clamp(p.x * side, x - 0.2, x + 0.2), k * smooth((1.6 - Math.abs(spot.y)) / 0.6)), z: mix(p.z, clamp(p.z, -most, most), k) };
+  const least = mix(-most, fromNet(Math.abs(at)), smooth((Math.abs(spot.y) - 0.05) / 0.2));
+  return { x: at, z: own * mix(free, clamp(free, least, most), k) };
 }
 
 /** The last step outside and the first one inside, on this `side` of the court and at this `end` of it: 1 or -1. */
