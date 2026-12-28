@@ -15,12 +15,46 @@ describe('my finger', () => {
     expect(wayOut(2, at(0, 5), 0, -1)[1]).toBeCloseTo(0.9);
   });
 
-  test('lets me run along a wall instead of stopping at it', () => {
-    const [x, y] = wayOut(0, at(4.4, -5), 0.8, -0.6);
+  test('lets me run along a wall, as fast as I push that way', () => {
+    const [x, y, share] = wayOut(0, at(4.4, -5), 0.8, -0.6);
     expect(x).toBeCloseTo(4.4);
     expect(y).toBeCloseTo(-9.4);
+    expect(share).toBeGreaterThan(0.3);
+    expect(share).toBeLessThan(0.6);
+    expect(wayOut(0, at(4.4, -5), 0.1, -0.99)[2]).toBeGreaterThan(0.95);
+    // Away from it is a run like any other.
+    expect(wayOut(0, at(4.4, -5), -0.8, -0.6)[2]).toBe(1);
     // Straight into the corner there is nowhere left to go.
-    expect(wayOut(0, at(4.4, -9.4), 0.8, -0.6)).toEqual([4.4, -9.4]);
+    expect(wayOut(0, at(4.4, -9.4), 0.8, -0.6)).toEqual([4.4, -9.4, 0]);
+  });
+
+  test('keeps me where I am at the net when I push on', () => {
+    for (const degrees of [-20, -10, 0, 3, 20]) {
+      const helm = new Helm(0);
+      const a = (degrees * Math.PI) / 180;
+      helm.set({ kind: 'push', x: Math.sin(a), y: Math.cos(a) });
+      const me = at(-2, -4, 0, 0);
+      let told = 0;
+      // A runner who does what they are told, with legs that need a moment to get going.
+      let to = helm.next(1, 0.5, me)!;
+      let there = NaN;
+      for (let i = 1; i < 240; i++) {
+        const [dx, dy] = [to[0] - me.x, to[1] - me.y];
+        const far = Math.hypot(dx, dy);
+        const speed = Math.min(4.5 * to[2], far * 8);
+        me.vx += ((far > 0.01 ? (dx / far) * speed : 0) - me.vx) * 0.2;
+        me.vy += ((far > 0.01 ? (dy / far) * speed : 0) - me.vy) * 0.2;
+        me.x += me.vx / 60;
+        me.y += me.vy / 60;
+        const next = helm.next(1 + i / 60, 0.5, me);
+        if (next) told++;
+        to = next ?? to;
+        if (me.y > -1 && Number.isNaN(there)) there = me.x;
+      }
+      expect(me.y).toBeCloseTo(-0.9, 0);
+      expect(Math.abs(me.x - there)).toBeLessThan(0.4);
+      expect(told).toBeLessThan(4);
+    }
   });
 
   test('says nothing new as long as nothing changes', () => {

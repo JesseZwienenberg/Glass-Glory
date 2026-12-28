@@ -299,8 +299,8 @@ describe('my own player', () => {
   const exit = { side: 1, x: 8, y: 2 } as const;
 
   test('goes out to the ball when I push that way or to the gate, and not otherwise', () => {
-    expect(wayOut(0, at(2, -4), 1, 0, exit)).toEqual([8, 2]);
-    expect(wayOut(0, at(2, -4), 0.6, 0.8, exit)).toEqual([8, 2]);
+    expect(wayOut(0, at(2, -4), 1, 0, exit)).toEqual([8, 2, 1]);
+    expect(wayOut(0, at(2, -4), 0.6, 0.8, exit)).toEqual([8, 2, 1]);
     expect(Math.abs(wayOut(0, at(2, -4), -1, 0, exit)[0])).toBeLessThan(HALF_WIDTH);
     expect(Math.abs(wayOut(0, at(2, -4), 0, -1, exit)[0])).toBeLessThan(HALF_WIDTH);
     // Without a ball out there the fence is the end.
