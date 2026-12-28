@@ -105,9 +105,9 @@ const TRAIL = 26;
 const FLASH = '#fff6c8';
 /** Seconds of film between two decisions below which the camera stays where it is, and time wastes none on stopping and starting. */
 const HOP = 1.2;
-/** Seconds of film in which time comes to a standstill, and seconds on the clock in which it gets going again. */
-const STOPS = 0.15;
-const STARTS = 0.3;
+/** Seconds of film in which time comes to a standstill, and seconds on the clock in which it gets going again: just enough to see that it does. */
+const STOPS = 0.1;
+const STARTS = 0.16;
 /** Pixels that a finger has to move before it steers, and how far it pulls the middle of the stick along. */
 const DEAD = 9;
 const STICK = 52;
@@ -704,8 +704,8 @@ export class Director {
     // The speed of a rally is for the ball. What they do before and after it is as quick as in real life, or quicker when the rally is.
     const serve = f.strokes[0]?.at ?? Infinity;
     let rate = mix(speed, Math.max(1, speed), smooth(Math.max((serve - this.t) / 0.3, f.over ? (this.t - f.over.at - 0.2) / 0.6 : 0)));
-    if (freezeAt !== null) rate = Math.min(rate, clamp((freezeAt - this.t) / STOPS, 0.2, 1));
-    if (this.since < 1) rate = Math.min(rate, 0.06 + (this.since / STARTS) ** 2);
+    if (freezeAt !== null) rate = Math.min(rate, speed * clamp((freezeAt - this.t) / STOPS, 0.3, 1));
+    if (this.since < STARTS) rate = Math.min(rate, speed * (0.1 + 0.9 * (this.since / STARTS) ** 2));
     rate *= paceOf(this.scenes, this.t);
     const before = this.t;
     this.t += dt * rate;
@@ -791,7 +791,7 @@ export class Director {
     const quick = this.cut || this.still;
     const chase = (a: number, b: number, k: number): number => (quick ? b : a + (b - a) * (1 - Math.exp(-k * dt)));
     const deciding = this.frozen && this.showing;
-    this.calm = chase(this.calm, this.frozen ? 1 : 0, this.frozen ? 5 : 9);
+    this.calm = chase(this.calm, this.frozen ? 1 : 0, this.frozen ? 7 : 12);
     this.show = chase(this.show, deciding ? 1 : 0, deciding ? 3.6 : 14);
     this.top = chase(this.top, this.view === 'above' && this.mode === 'film' ? 1 : 0, 6);
     const { gaze } = this;
@@ -963,7 +963,7 @@ export class Director {
     const won = f.over ? t - f.over.at : -1;
     shared.uCheer.value = f.over ? clamp((won - 0.1) * 2.2, 0, 1) * clamp((3.2 - won) * 0.8, 0.15, 1) * (this.play.drama ? 1 : 0.5) : 0;
     this.aim(f, ball, dt);
-    const k2 = this.filming ? 30 : this.turning ? 18 : this.looking && !this.frozen ? 14 : this.frozen ? 3.4 : this.low && this.play.live ? (this.since < 0.6 ? 7 : 11) : this.since < 1.2 ? 7 : 5.5;
+    const k2 = this.filming ? 30 : this.turning ? 18 : this.looking && !this.frozen ? 14 : this.frozen ? 5 : this.low && this.play.live ? (this.since < 0.6 ? 9 : 12) : this.since < 1.2 ? 9 : 6.5;
     this.chaser.update(this.camera, dt, k2, this.cut, this.still);
     this.overlay.update(this.show, this.camera.position, {
       pulse: this.still ? 1 : 0.5 + 0.5 * Math.sin(this.clock * 3), dragging: this.dragging, close: this.close, dt,
