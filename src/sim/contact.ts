@@ -113,6 +113,8 @@ export class Contact {
   /** Outside the court: when they set off for it, in seconds after the hit, and where across the court they expected it off the glass until then. */
   off = 0;
   alongX = 0;
+  /** Whether the net counts from behind, see `Physics.netCounts`. */
+  netCounts = false;
   /** What makes this ball hard for this player; filled in by `gauge` in shots.ts. */
   trouble = 1;
   paceTrouble = 0;
@@ -150,6 +152,7 @@ export class Contact {
     this.gamble = o.gamble;
     this.off = o.off;
     this.alongX = o.alongX;
+    this.netCounts = o.netCounts;
     this.trouble = o.trouble;
     this.paceTrouble = o.paceTrouble;
     this.room = o.room;
@@ -355,6 +358,7 @@ export function findContacts(
     c.past = f.y[i]! * back < 0;
     c.off = k === Kind.Outside ? off : 0;
     c.alongX = f.lured ? f.wallX : body.x;
+    c.netCounts = f.netCounts;
     c.t = f.t[i]!;
     c.x = f.x[i]!;
     c.y = f.y[i]!;

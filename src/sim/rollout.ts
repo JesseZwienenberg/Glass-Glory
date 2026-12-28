@@ -6,7 +6,7 @@ import { Flight, losesPoint } from './physics.ts';
 import { bodiesAfter, perfectFlight } from './preview.ts';
 import { Rally, newChoice, type Choice } from './rally.ts';
 import { hash } from './rng.ts';
-import { SERVE_TARGETS, allIdeasFor, legalShots, spotsFor, type Idea } from './shots.ts';
+import { SERVE_TARGETS, allIdeasFor, intoNet, legalShots, spotsFor, type Idea } from './shots.ts';
 import { RISKS } from './types.ts';
 
 /** An idea, aimed at a place on the court. */
@@ -55,6 +55,8 @@ export function weakSpots(r: Rally): Choice[] {
     const c = r.contacts[k]!;
     if (!c.ok) continue;
     for (const spec of legalShots(c, r.isReturn)) {
+      // Into the net from behind is nobody's ball, wherever it goes.
+      if (intoNet(c, spec.name)) continue;
       for (const idea of allIdeasFor(spec, c)) {
         const depths = idea.targets.map(([, d]) => d);
         const near = Math.min(...depths);

@@ -5,6 +5,7 @@ import { bodyAt, type Body, type Spot } from './movement.ts';
 import { WEIGHTS } from './policyWeights.ts';
 import { CAUGHT, readiness, strainOf, type Choice, type Rally } from './rally.ts';
 import { CRAFT } from './craft.ts';
+import { POST } from './physics.ts';
 import { qualitiesOf } from './qualities.ts';
 import { foreseeReply, reply, type Arc } from './reply.ts';
 import { Rng, hash } from './rng.ts';
@@ -19,7 +20,9 @@ import {
   entryOf,
   flightTime,
   gapOf,
+  IN_THE_NET,
   ideasFor,
+  intoNet,
   isLob,
   legalShots,
   newStroke,
@@ -101,6 +104,29 @@ const arc: Arc = { time: 0, vx: 0, vy: 0, vz: 0, g: G, inChance: 0 };
 /** How spin bends the ball on paper, in m/s2 per rad/s of topspin and m/s. */
 const BEND = 0.0012;
 
+/**
+ * The same for a ball into the net from behind: past the post, in through the gate and no higher than the net. `arc.time` and the rest are filled
+ * in, and `down` is the chance that it gets to the net at all and does not fly along it.
+ */
+function estimateNet(c: Contact, tx: number, ty: number, time: number, s: Spread): number {
+  const dx = tx - c.x;
+  const dy = ty - c.y;
+  const dist = Math.sqrt(dx * dx + dy * dy);
+  const flat = dist / time;
+  const up = 0.5 * G * time - (c.z - IN_THE_NET) / time;
+  Object.assign(arc, { g: G, time, vx: dx / time, vy: dy / time, vz: up });
+  const { share, y } = entryOf(c, tx, ty)!;
+  const off = (share * dist * s.aim * dist) / Math.abs(dx) + 0.02;
+  const gate = cdf((GATE - Math.abs(y)) / off) - cdf((POST - Math.abs(y)) / off);
+  const lift = dist * s.lift * (1 + (up * up) / (flat * flat));
+  const speed = G * time * time * s.speed;
+  const low = cdf((netHeight(tx) - IN_THE_NET - s.dip * lift) / (Math.sqrt(lift * lift + speed * speed) + 0.03));
+  down = cdf((Math.abs(dy / dx) - Math.abs(c.y) / (Math.abs(c.x) + HALF_WIDTH)) / s.aim);
+  arc.inChance = gate * low;
+  return arc.inChance;
+}
+let down = 1;
+
 /** Chance that a stroke clears the net and stays in, from the same spread the stroke will get. `top` is topspin in rad/s. */
 export function estimateIn(c: Contact, tx: number, ty: number, time: number, s: Spread, top = 0): number {
   const dx = tx - c.x;
@@ -140,14 +166,17 @@ export function estimateIn(c: Contact, tx: number, ty: number, time: number, s: 
   if (c.kind === Kind.Outside) {
     // Around the post there is no net, but it has to get in: through the gate or over the fence.
     if (c.past || Math.abs(atNet) > HALF_WIDTH) over = 1;
+    // Past the net the post is on this side of the gate.
+    const post = c.past && c.netCounts ? POST : -GATE;
     const { share: part, y } = entryOf(c, tx, ty)!;
+    const line = post > 0 ? Math.abs(y) : y;
     const t = part * time;
     const z = c.z + up * t - 0.5 * g * t * t;
     const eLift = part * dist * lifts;
     const eSpeed = g * t * t * s.speed;
     const high = Math.sqrt(eLift * eLift + eSpeed * eSpeed) + 0.03;
     const across = (part * dist * s.aim) / Math.max(0.1, ux) + 0.03;
-    const gate = cdf((GATE - y) / across) - cdf((-GATE - y) / across);
+    const gate = cdf((GATE - line) / across) - cdf((post - line) / across);
     over *= gate * cdf((GATE_HEIGHT - z) / high) + cdf((z - sideFenceHeight(Math.abs(y)) - s.dip * eLift) / high);
   }
   const deep = cdf((HALF_LENGTH - Math.abs(ty) + s.dip * byLift * 0.86 * uy) / sy);
@@ -163,6 +192,13 @@ export function estimateIn(c: Contact, tx: number, ty: number, time: number, s: 
 function judge(ctx: PointContext, team: number, c: Contact, s: Stroke, kind: ContactKind, tx: number, ty: number): number {
   const seats = ctx.seats;
   const { spec } = s;
+  if (intoNet(c, spec.name)) {
+    // Off the net it drops right there, and nobody gets to that in time.
+    F.fill(0);
+    F[0] = F[1] = arc.inChance;
+    Object.assign(reply, { reach: 0, dropped: 0, over: 0, who: -1 });
+    return arc.inChance * (EVEN + (BEST_CASE - EVEN) * down);
+  }
   const read = s.read * ready[sideOf(team, tx)]!;
   const first = team === 0 ? 2 : 0;
   foes[0].delay = seats[first]!.legs.reaction * read + CAUGHT * (Math.abs(foes[0].vx) + Math.abs(foes[0].vy));
@@ -263,7 +299,9 @@ function foresee(r: Rally, team: number, t: number): void {
 /** Fills `arc` for a stroke, chance to land in included. */
 function weighArc(c: Contact, s: Stroke, tx: number, ty: number, strain: number): void {
   spreadOf(spreadFactor(s, c, strain), spread, s);
-  estimateIn(c, tx, ty, flightTime(c, s, tx, ty), spread, s.top * s.spin);
+  const time = flightTime(c, s, tx, ty);
+  if (intoNet(c, s.spec.name)) estimateNet(c, tx, ty, time, spread);
+  else estimateIn(c, tx, ty, time, spread, s.top * s.spin);
 }
 
 /** The AI's own estimate for one option: the chance to win the point with it. */
@@ -289,6 +327,8 @@ const WAIT_AND_SEE = 0.45;
 const HARD: readonly Shot[] = ['smash', 'volley'];
 const FEET = 0.8;
 
+/** What a ball is worth that was meant for the net and flies along it. */
+const EVEN = 0.4;
 /** No ball that lands in is worth more than this to the AI, not even one that nobody can reach. */
 const BEST_CASE = 0.78;
 

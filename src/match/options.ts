@@ -4,7 +4,7 @@ import { HALF_WIDTH, SERVICE_LINE, facing, teamOf } from '../sim/court.ts';
 import { lineAfter, lineDepth, spotX } from '../sim/formation.ts';
 import { outerX, outerY } from '../sim/movement.ts';
 import type { Choice, Rally } from '../sim/rally.ts';
-import { OVER_SIDE, POWER_OF, SERVE_TARGETS, SHOT_SPECS, SPINS, clampSpin, flightTime, gateAim, legalShots, overSide, riskAt, strokeOf } from '../sim/shots.ts';
+import { OVER_SIDE, POWER_OF, SERVE_TARGETS, SHOT_SPECS, SPINS, clampSpin, flightTime, gateAim, intoNet, legalShots, netAim, overSide, riskAt, strokeOf } from '../sim/shots.ts';
 import type { Shot } from '../sim/types.ts';
 
 export interface Blocked {
@@ -138,7 +138,7 @@ export function shotsAt(ways: readonly Way[]): { shots: Shot[]; blocked: Blocked
 }
 
 /** From outside the court a straight ball has to come in through the gate, so it cannot go everywhere. */
-export const isGate = (contact: ContactKind, shot: Shot): boolean => contact === Kind.Outside && shot !== 'lob';
+export const isGate = (contact: ContactKind, shot: Shot): boolean => contact === Kind.Outside && shot === 'ground';
 
 /** Deep through the middle: never silly, seldom the best. */
 export function plainTarget(r: Rally, contact: ContactKind, shot: Shot): [number, number] {
@@ -149,6 +149,7 @@ export function plainTarget(r: Rally, contact: ContactKind, shot: Shot): [number
     return [across * side, depth * dir];
   }
   if (isGate(contact, shot)) return gateAim(r.contacts[contact]!, 0, 6 * dir);
+  if (intoNet(r.contacts[contact]!, shot)) return netAim(r.contacts[contact]!, 2 * Math.sign(r.contacts[contact]!.x));
   // A kick smash goes to where it leaves over the side, on the far side of the court.
   if (shot === 'kick') {
     const { x } = r.contacts[contact]!;
@@ -233,6 +234,7 @@ export function plainChoice(r: Rally, contacts: readonly Contact[] = r.contacts)
 export function clampTarget(r: Rally, shot: Shot, x: number, y: number, contact?: ContactKind): [number, number] {
   const dir = facing(teamOf(r.hitter));
   if (contact !== undefined && isGate(contact, shot)) return gateAim(r.contacts[contact]!, x, y);
+  if (contact !== undefined && intoNet(r.contacts[contact]!, shot)) return netAim(r.contacts[contact]!, x);
   if (shot === 'serve') {
     const side = -Math.sign(r.contacts[Kind.Serve]!.x);
     const across = Math.max(0.15, Math.min(4.7, x * side));

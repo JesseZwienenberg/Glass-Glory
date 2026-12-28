@@ -59,6 +59,7 @@ const WHEN: Partial<Record<Shot, string>> = {
 /** The same from outside the court. */
 const WHEN_OUTSIDE: typeof WHEN = {
   ground: 'Hard to place, but nobody expects it.',
+  drop: 'It counts: off the net it falls on their side, and hardly anybody gets there. But the post is close, and when it flies over the net the point is gone.',
   lob: 'You need the time: your half is open until you are back.',
 };
 
@@ -77,7 +78,7 @@ export const HELP: Record<Topic, Help> = {
       { part: 'court', needs: 'sticks', only: 'sticks', name: 'Orange ring', sign: 'me', text: 'You. The arrow shows where you run.' },
       { part: 'court', needs: 'fetch', name: 'Thin yellow ring', sign: 'take', text: 'Where you are going to take the ball that comes to you. You set off for it the moment they hit it. Through your own eyes an arrow points to it.' },
       { part: 'court', needs: 'under', name: 'Yellow circle on your side', sign: 'stand', text: 'Stand there to hit their lob over your head. The ball is there when the outer ring meets the inner one.' },
-      { part: 'court', needs: 'outside', name: 'Yellow circle beside the court', sign: 'stand', text: 'Their smash went out over the side, and it counts until it is on the ground. Run out through the gate beside the net, and lob it back in or hit it through that gate.' },
+      { part: 'court', needs: 'outside', name: 'Yellow circle beside the court', sign: 'stand', text: 'Their smash left over the side, and still counts. Run out through the gate and lob it back in, or hit it through that gate. From past the net: into it as well.' },
       { part: 'court', needs: 'open', name: 'They expect it', text: 'Opponents remember where you aim. The side you use least surprises them.' },
       { part: 'court', name: 'Wind', text: 'The arrow under the score shows where it blows to, seen from where you stand. Ring and paths already count with it. It turns when you change ends.' },
       { part: 'buttons', only: 'sticks', name: 'The list', text: 'What you can play from here. Pick one, then drag the target and set power and spin. You can also tap your target first. The bar with its name takes you back.' },
