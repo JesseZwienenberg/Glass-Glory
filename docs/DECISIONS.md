@@ -453,3 +453,8 @@ One line each: what was chosen, and why.
 - **My own player gets it on the list every time, and never as the shot that is ready**: only with flair (a Magician, or touch far above the rest). When it is there it is my choice, not the dice's.
 - **The button says why it is there** ("With flair, for a ball past you"): Jesse finds it confusing when shots come and go on the list.
 - **The racket stays low after it**: it went through the hips in every one of the fifty that were measured, and a replay shows that.
+- **A por tres comes down short of the gate, at it or past it, by how hard it was hit** (Jesse, 28 December: it "often happens that the ball comes perfectly at the gate", and sometimes it should be a bit further, so that "the lob back into the court is the only safe play"): with chance alone the same smash would land somewhere else every time, and now a harder one flies further.
+- **From about 1.2 metres past the net only the lob is on the list**: there is still a line into their net from there, but through a gate that shows so little of it nobody would try, and Jesse asked for a ball where the lob is all there is.
+- **The extra speed along the court is only for a ball that goes into the corner**: for every ball, as it was for one afternoon, it brought the full kick of a level 0 back over the net from 4 to 6 metres, and Jesse wants that to be rare.
+- **Computer players count a ball through the gate for less than their training says**: they chose it three times out of four and won 30 points in 100 with it, where the lob won 45. That training only looks at the shot, not at where it leaves whoever hits it.
+- **Newly trained weights lost again**, 48 to 50 points in 100 at five levels, so the present ones stay.

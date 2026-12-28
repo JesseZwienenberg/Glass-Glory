@@ -264,7 +264,7 @@ function judge(ctx: PointContext, team: number, c: Contact, s: Stroke, kind: Con
   let v = p * (shotWeights[spec.id]! + WEIGHTS.kind[kind]! + IN_THE_AIR[kind]!);
   const w = WEIGHTS.features[spec.family]!;
   for (let j = 0; j < FEATURE_COUNT; j++) v += w[j]! * F[j]!;
-  return v;
+  return c.strewn && kind === Kind.Outside && !isLob(spec) ? v - THROUGH : v;
 }
 
 /**
@@ -273,6 +273,12 @@ function judge(ctx: PointContext, team: number, c: Contact, s: Stroke, kind: Con
  * they could have smashed, and lobbing every ball won three matches out of four.
  */
 const IN_THE_AIR = [0.06, 0.04, -0.025, 0, -0.05, 0, 0, 0, 0];
+
+/**
+ * The fit also misses that whoever plays it low through the gate is still outside when it comes back, and mostly too soon. They thought to win
+ * 58 points in 100 with it and won 30, against 45 with a lob, which gives them the time to come back in.
+ */
+const THROUGH = 0.15;
 
 /** The backhand of an average player: see `gapOf`. */
 const USUAL_GAP = 0.27;

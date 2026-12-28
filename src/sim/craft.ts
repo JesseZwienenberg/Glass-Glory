@@ -39,6 +39,11 @@ export const Rules = {
   Tempo: 14,
   /** Somebody with flair who runs back after a ball that has passed them can hit it between their legs. */
   Legs: 15,
+  /**
+   * The harder a kick goes into the back glass, the further along the court it comes down, so a por tres is not always at the gate, and from past
+   * the gate only the lob is left. Only towards the corner, so a smash comes back over the net as seldom as it did before `IntoNet`.
+   */
+  Strewn: 16,
   /** An overhead is hit with a stretched arm, and higher only by a jump. */
   Arm: 17,
 } as const;
