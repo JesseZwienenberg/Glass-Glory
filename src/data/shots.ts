@@ -42,6 +42,9 @@ export const POWER_TEXT: readonly { from: number; drive: string; lob: string }[]
   { from: 0.7, drive: 'Full power: least time for them, least control for you.', lob: 'Very low: it has to be perfect to get past them.' },
 ];
 
+/** The soft end of a volley, and of a drive from close enough to the net: there is no other button for a drop shot. */
+export const DROP_TEXT = 'Hardly any: with slice and aimed short it is a drop shot.';
+
 /** What less and more spin than usual does, for every kind of dial. Each fits on two short lines. */
 export const SPIN_TEXT: Record<SpinDial['kind'], { less: string; usual: string; more: string; all: string }> = {
   slice: {

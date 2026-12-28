@@ -17,6 +17,7 @@ import {
   OVER_SIDE,
   POWER_OF,
   SPINS,
+  dropsFrom,
   entryOf,
   flightTime,
   gapOf,
@@ -310,7 +311,7 @@ export function estimate(r: Rally, ch: Choice): number {
   const team = teamOf(r.hitter);
   const c = r.contacts[ch.contact]!;
   foresee(r, team, c.t);
-  strokeOf(seat.skills, ch, stroke);
+  strokeOf(seat.skills, ch, stroke, dropsFrom(c));
   weighArc(c, stroke, ch.tx, ch.ty, strainOf(r, seat, ch.tx));
   return judge(r.ctx, team, c, stroke, ch.contact, ch.tx, ch.ty);
 }
@@ -414,6 +415,7 @@ export function decide(r: Rally, out: Choice, habit: Habit | null = null): Choic
     const rush = k === Kind.Ground && depth > 6.8 && r.contacts[Kind.Glass]!.ok ? mind.rush : 0;
     const moment = rush - WAIT_AND_SEE * c.gamble + noise * 0.6 * rng.tri();
     const shots = legalShots(c, r.isReturn);
+    const soft = dropsFrom(c);
     for (let s = 0; s < shots.length; s++) {
       const spec = shots[s]!;
       if (habit?.shots && !habit.shots.includes(spec)) continue;
@@ -423,7 +425,7 @@ export function decide(r: Rally, out: Choice, habit: Habit | null = null): Choic
         const idea = ideas[n]!;
         // Whoever knows only one way to hit has one kind of volley.
         if (only !== undefined && n > 0) break;
-        strokeOf(seat.skills, only === undefined ? idea : { ...idea, power: only }, stroke);
+        strokeOf(seat.skills, only === undefined ? idea : { ...idea, power: only }, stroke, soft);
         const strain = strainOf(r, seat, 0);
         const taste = seat.taste[idea.as.id]! + shotNoise[idea.as.id]! + moment;
         const { targets } = idea;
@@ -495,7 +497,7 @@ export function decide(r: Rally, out: Choice, habit: Habit | null = null): Choic
     const weigh = (power: number, spin: number): number => {
       swing.power = power;
       swing.spin = spin;
-      strokeOf(seat.skills, swing, stroke);
+      strokeOf(seat.skills, swing, stroke, dropsFrom(c));
       weighArc(c, stroke, tx, ty, strain);
       const daring = power > from! ? mind.bold : power < from! ? -mind.bold * 0.5 : 0;
       return judge(ctx, team, c, stroke, k, tx, ty) + topNoise[i]! + daring + noise * 0.35 * rng.tri();

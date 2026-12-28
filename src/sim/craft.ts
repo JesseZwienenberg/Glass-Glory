@@ -35,6 +35,8 @@ export const Rules = {
   Rescue: 12,
   /** A por tres comes further along the court, often past the net, and from there it can be hit into the net from the side of the opponents. */
   IntoNet: 13,
+  /** What a hard ball costs whoever volleys it depends on what they try with it, a bajada is only for a ball off the back glass, and a drive with hardly any power is a drop shot. */
+  Tempo: 14,
   /** Somebody with flair who runs back after a ball that has passed them can hit it between their legs. */
   Legs: 15,
 } as const;
@@ -128,12 +130,21 @@ export const CRAFT = {
    * and gets `wild` times wider for it. `block` is what a point of the quality takes away.
    */
   hard: { from: 9, to: 17, wide: 1.1, weak: 0.7, lob: 0.7, wild: 0.1, flat: 0.3, block: 0.03 },
+  /**
+   * What somebody tries with a volley decides how much of `jam` and `hard` counts. At the usual power it is `keep` of it, because meeting a hard
+   * ball and guiding it deep is what a volley is, and it goes up to all of it at full power, along `bend`. Only a ball that comes as hard as a smash
+   * leaves no such choice: `from` this speed there is less and less of it, and at `to` nothing. At level 8, where every ball is slower, both are
+   * `slower` metres per second less. A lob always pays for all of it.
+   */
+  tempo: { keep: 0.35, bend: 2, from: 17.5, to: 21, slower: [4, 5.5] as readonly [number, number] },
   /** A ball that is still low, `from` this height down to `to`: a lob from there gets `lob` times wider on top. Hitting through it is not harder than it was. */
   low: { from: 0.7, to: 0.3, lob: 1.2 },
 };
 
+/** What counted before `Rules.Tempo`. */
+const SEVENTH: typeof CRAFT = { ...CRAFT, tempo: { ...CRAFT.tempo, keep: 1 } };
 /** What counted before `Rules.Press`. */
-const SIXTH: typeof CRAFT = { ...CRAFT, heavy: { smash: 0.9, kick: 1.15, vibora: 0.9 }, hard: { ...CRAFT.hard, wide: 0, lob: 0, wild: 0, flat: 0 }, low: { ...CRAFT.low, lob: 0 } };
+const SIXTH: typeof CRAFT = { ...SEVENTH, heavy: { smash: 0.9, kick: 1.15, vibora: 0.9 }, hard: { ...CRAFT.hard, wide: 0, lob: 0, wild: 0, flat: 0 }, low: { ...CRAFT.low, lob: 0 } };
 
 /** What counted before `Rules.Outside`. */
 const FIFTH: typeof CRAFT = {
@@ -173,7 +184,7 @@ const FIRST: typeof CRAFT = {
 };
 /** What counted from then until `Rules.Master`. */
 const SECOND: typeof CRAFT = { ...THIRD, precise: { plain: 0.3, fine: 0.25, master: 0 } };
-export const dialsOf = (rules: Rules): typeof CRAFT => (rules === Rules.Craft ? FIRST : rules < Rules.Master ? SECOND : rules < Rules.Jam ? THIRD : rules < Rules.Climb ? FOURTH : rules < Rules.Outside ? FIFTH : rules < Rules.Press ? SIXTH : CRAFT);
+export const dialsOf = (rules: Rules): typeof CRAFT => (rules === Rules.Craft ? FIRST : rules < Rules.Master ? SECOND : rules < Rules.Jam ? THIRD : rules < Rules.Climb ? FOURTH : rules < Rules.Outside ? FIFTH : rules < Rules.Press ? SIXTH : rules < Rules.Tempo ? SEVENTH : CRAFT);
 
 export const averageOf = (a: Attributes): number => {
   let sum = 0;

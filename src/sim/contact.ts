@@ -1,6 +1,6 @@
 import { HALF_LENGTH, HALF_WIDTH, facing } from './court.ts';
 import { STRETCH, alongWith, isOutside, outerX, outerY, reachedAt, setOff, throughGate, timeToReach, type Body, type Legs } from './movement.ts';
-import type { Flight } from './physics.ts';
+import { Ev, type Flight } from './physics.ts';
 import type { Flair } from './signature.ts';
 
 /** The moments at which a player can take a ball. */
@@ -111,6 +111,8 @@ export class Contact {
   past = false;
   /** Walls touched since the bounce. */
   walls = 0;
+  /** The last of those was at the side, glass or fence, and not the glass at the back. */
+  aside = false;
   /** 1 is a half-volley right off the turf, 0 a ball that had time to come up. */
   halfVolley = 0;
   /** Time to spare on arrival, in seconds. */
@@ -125,6 +127,9 @@ export class Contact {
   /** How much a ball that comes hard gets out of hand, and how much a low one does for whoever wants to lift it, both 0 to about 1; filled in by `gauge`. */
   hard = 0;
   low = 0;
+  /** What is left of those first two for a volley at the usual power, as a share, and what is left of `trouble` then; filled in by `gauge`. */
+  kept = 1;
+  eased = 1;
   /** The chance that this ball never came: it has been to the wire of the fence, and that could have held it. */
   gamble = 0;
   /** Outside the court: when they set off for it, in seconds after the hit, and where across the court they expected it off the glass until then. */
@@ -132,6 +137,8 @@ export class Contact {
   alongX = 0;
   /** Whether the net counts from behind, see `Physics.netCounts`. */
   netCounts = false;
+  /** See `Physics.tidy`. */
+  tidy = false;
   /** What makes this ball hard for this player; filled in by `gauge` in shots.ts. */
   trouble = 1;
   paceTrouble = 0;
@@ -158,6 +165,7 @@ export class Contact {
     this.wz = o.wz;
     this.past = o.past;
     this.walls = o.walls;
+    this.aside = o.aside;
     this.halfVolley = o.halfVolley;
     this.slack = o.slack;
     this.comfort = o.comfort;
@@ -166,10 +174,13 @@ export class Contact {
     this.jam = o.jam;
     this.hard = o.hard;
     this.low = o.low;
+    this.kept = o.kept;
+    this.eased = o.eased;
     this.gamble = o.gamble;
     this.off = o.off;
     this.alongX = o.alongX;
     this.netCounts = o.netCounts;
+    this.tidy = o.tidy;
     this.trouble = o.trouble;
     this.paceTrouble = o.paceTrouble;
     this.room = o.room;
@@ -388,6 +399,7 @@ export function findContacts(
     c.off = k === Kind.Outside ? off : 0;
     c.alongX = f.lured ? f.wallX : body.x;
     c.netCounts = f.netCounts;
+    c.tidy = f.tidy;
     c.t = f.t[i]!;
     c.x = f.x[i]!;
     c.y = f.y[i]!;
@@ -399,6 +411,7 @@ export function findContacts(
     c.wy = f.wy[stage]!;
     c.wz = f.wz[stage]!;
     c.walls = stage > 1 ? stage - 1 : 0;
+    c.aside = c.walls > 0 && f.tidy && offSide(f, c.t);
     c.halfVolley = stage > 0 ? halfVolleyOf(c.t - f.bounceT) : 0;
     c.slack = bestSlack[k]!;
     c.comfort = score;
@@ -409,6 +422,13 @@ export function findContacts(
     c.forehand = offset > -step || k === Kind.Overhead || k === Kind.High || k === Kind.Legs;
   }
   return best;
+}
+
+/** Whether the last wall that the ball touched before `t` was one at the side. */
+function offSide(f: Flight, t: number): boolean {
+  let side = false;
+  for (let e = 0; e < f.events && f.evT[e]! <= t; e++) if (f.evKind[e] === Ev.Glass || f.evKind[e] === Ev.Mesh) side = Math.abs(f.evY[e]!) < HALF_LENGTH - 0.2;
+  return side;
 }
 
 /** Puts the body where it stands when it plays this contact. */
