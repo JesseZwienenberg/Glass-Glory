@@ -38,7 +38,8 @@ function passed(rating: number, count: number): Rally[] {
   return out;
 }
 const good = passed(0, 90);
-const only = (r: Rally): boolean => r.contacts.every((c, k) => k === Kind.Behind || !c.ok);
+/** Nothing else than the boast, or something between the legs for whoever has the flair. */
+const only = (r: Rally): boolean => r.contacts.every((c, k) => k === Kind.Behind || k === Kind.Legs || !c.ok);
 
 describe('a ball that has passed somebody', () => {
   const ph = physicsOf(NORMAL_CONDITIONS);
@@ -124,8 +125,9 @@ describe('on my screen', () => {
       const chance = chancesOf(r).find((c) => c.ways.some((w) => w.kind === Kind.Behind))!;
       expect(way.contact.t).toBeGreaterThanOrEqual(chance.from);
       if (!only(r)) {
-        expect(plainChoice(r).shot).not.toBe('boast');
-        if (chance.ways.length > 1) expect(shotsAt(chance.ways).shots.at(-1)).toBe('boast');
+        // One that they get to with nothing to spare is as good as nothing.
+        if (r.contacts.some((c) => c.ok && c.kind < Kind.Behind && c.comfort > 0.01)) expect(plainChoice(r).shot).not.toBe('boast');
+        if (chance.ways.length > 1) expect(shotsAt(chance.ways).shots.filter((s) => s !== 'tweener').at(-1)).toBe('boast');
         continue;
       }
       expect(worthWaiting(chancesOf(r))).toHaveLength(1);

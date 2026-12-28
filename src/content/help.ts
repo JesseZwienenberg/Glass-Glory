@@ -55,7 +55,7 @@ const WHEN: Partial<Record<Shot, string>> = {
   smash: 'For a short, high ball. From far back it comes off their glass as a gift.',
   kick: 'For a short, high ball, when your smash can clear the fence.',
   drop: 'When they are both deep, and the ball is easy.',
-  tweener: 'Instead of a boast, when you have caught up with the ball. More risk, and nobody sees where it goes.',
+  tweener: 'Back to the net, and straight over it.',
 };
 /** The same from outside the court. */
 const WHEN_OUTSIDE: typeof WHEN = {

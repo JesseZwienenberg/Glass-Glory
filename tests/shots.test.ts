@@ -8,10 +8,10 @@ import { perfectFlight } from '../src/sim/preview.ts';
 import { Rally, newChoice } from '../src/sim/rally.ts';
 import { listOptions } from '../src/sim/rollout.ts';
 import { POWER_OF, RISK_SPECS, SHOT_SPECS, legalShots, riskAt, skillsOf, spreadFactor, strainFactor, strokeOf, swingOf, troubleFor } from '../src/sim/shots.ts';
-import { ATTRIBUTES, RISKS, SHOTS, type Shot } from '../src/sim/types.ts';
+import { ATTRIBUTES, RISKS, SHOTS, type Shot, type Style } from '../src/sim/types.ts';
 
-const context = (rating: number, seed: number): ReturnType<typeof contextOf> => {
-  const p = (k: number): ReturnType<typeof makePlayer> => makePlayer({ id: `s${seed}-${k}`, rating });
+const context = (rating: number, seed: number, style?: Style): ReturnType<typeof contextOf> => {
+  const p = (k: number): ReturnType<typeof makePlayer> => makePlayer({ id: `s${seed}-${k}`, rating, ...(style && { style }) });
   return contextOf(
     [
       { players: [p(0), p(1)], chemistry: 0.5, tactic: 'balanced' },
@@ -23,8 +23,9 @@ const context = (rating: number, seed: number): ReturnType<typeof contextOf> => 
 
 /** For every option in many positions: what it was meant to do and what it does without error. */
 const seen = new Map<Shot, { miss: number[]; net: number; n: number; time: number[]; bounceBack: number[] }>();
-for (let seed = 1; seed <= 60; seed++) {
-  const r = new Rally(context(1.5 + (seed % 7), seed)).start(seed, seed % 4, seed % 2 === 0);
+for (let seed = 1; seed <= 100; seed++) {
+  // After the first sixty only people with flair: nobody else has a shot between the legs.
+  const r = new Rally(context(1.5 + (seed % 7), seed, seed > 60 ? 'magician' : undefined)).start(seed, seed % 4, seed % 2 === 0);
   while (!r.over) {
     for (const o of listOptions(r)) {
       if (o.risk !== 'normal') continue;

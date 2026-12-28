@@ -8,7 +8,7 @@ import { decide } from '../src/sim/policy.ts';
 import { perfectFlight, previewShot } from '../src/sim/preview.ts';
 import { Rally, newChoice, type Choice } from '../src/sim/rally.ts';
 import { SHOT_SPECS, SPINS, flightTime, gauge, legalShots, skillsOf, solveLaunch, spreadFactor, strokeOf } from '../src/sim/shots.ts';
-import { ATTRIBUTES, SHOTS, type Attributes, type Shot, type SimPlayer } from '../src/sim/types.ts';
+import { ATTRIBUTES, SHOTS, type Attributes, type Shot, type SimPlayer, type Style } from '../src/sim/types.ts';
 import { riseOf, type Rise } from '../src/match/film.ts';
 import { asPlayedNow, plainChoice, plainTarget, withPower, withSpin } from '../src/match/options.ts';
 import { rewind, type PointLog } from '../src/match/session.ts';
@@ -37,8 +37,8 @@ interface At {
   r: Rally;
   ch: Choice;
 }
-const contextFor = (rating: number, seed: number): ReturnType<typeof contextOf> => {
-  const p = (k: number): SimPlayer => makePlayer({ id: `p${seed}-${k}`, rating });
+const contextFor = (rating: number, seed: number, style?: Style): ReturnType<typeof contextOf> => {
+  const p = (k: number): SimPlayer => makePlayer({ id: `p${seed}-${k}`, rating, ...(style && { style }) });
   return contextOf([{ players: [p(0), p(1)], chemistry: 0.5, tactic: 'balanced' }, { players: [p(2), p(3)], chemistry: 0.5, tactic: 'balanced' }], mindOf);
 };
 /** Balls in made-up rallies that can be played like this, each with the usual swing. Going on spoils the last one. */
@@ -83,8 +83,9 @@ describe('more power', () => {
       const room = shot !== 'rulo' || Math.abs(c.y) < 7;
       if (room && c.rush < 0.5 && c.jam < 0.5) expect(dial[8]!.time, name).toBeLessThan(0.997 * dial[6]!.time);
     };
-    for (let seed = 1; seed <= 40; seed++) {
-      const r = new Rally(contextFor([8, 6, 4, 2][seed % 4]!, seed)).start(seed, seed % 4, seed % 2 === 0);
+    // After the first forty only people with flair: nobody else has a shot between the legs.
+    for (let seed = 1; seed <= 60; seed++) {
+      const r = new Rally(contextFor([8, 6, 4, 2][seed % 4]!, seed, seed > 40 ? 'magician' : undefined)).start(seed, seed % 4, seed % 2 === 0);
       while (!r.over) {
         const own = decide(r, newChoice());
         for (const c of r.contacts) {
