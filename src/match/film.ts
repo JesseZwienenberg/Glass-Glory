@@ -209,10 +209,13 @@ export function expect(film: Film, r: Rally, contact: Contact, steered = false):
   film.pending = { hitter: r.hitter, contact: c, steered };
 }
 
-function thawAt(film: Film, who: number, t: number): Thaw {
+function thawAt(film: Film, who: number, freeze: number): Thaw {
   const { contact, thaw = null, steered } = film.pending!;
   const was = steered ? null : { contact, thaw };
-  return { t, spot: place(film, who, film.strokes.at(-1)!.at + t, { x: 0, y: 0, vx: 0, vy: 0 }), was };
+  const last = film.strokes.at(-1)!;
+  // Whoever steers can bring a ball into reach that should have stopped the clock a moment ago. That moment has been on screen already.
+  const t = steered ? Math.max(freeze, last.turns.findLast((q) => q.seat === who)?.body.since ?? 0) : freeze;
+  return { t, spot: place(film, who, last.at + t, { x: 0, y: 0, vx: 0, vy: 0 }), was };
 }
 
 /** Sends a player somewhere else, `at` seconds after the last hit: see `Rally.turn`. */

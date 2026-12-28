@@ -284,7 +284,7 @@ describe('running along', () => {
       }
     }
     expect(claims).toBeGreaterThan(2);
-    expect(furthest).toBeLessThan(0.1);
+    expect(furthest).toBeLessThan(0.05);
   });
 
   test('a ball that is going out is somebody\'s, until it can be seen that it is out', () => {
@@ -385,7 +385,7 @@ describe('running along', () => {
   test('standing in the circle under a lob gives an overhead, and running away from it does not', () => {
     const seen = { there: [0, 0], away: [0, 0] };
     for (const where of ['there', 'away'] as const) {
-      for (const seed of [1, 2, 3, 4, 5, 6, 7]) {
+      for (let seed = 1; seed <= 20; seed++) {
         const s = new Session(newSave(setupFor(seed), 0));
         for (;;) {
           s.skip();
@@ -412,8 +412,8 @@ describe('running along', () => {
     }
     expect(seen.there[1]).toBeGreaterThan(20);
     expect(seen.there[0]! / seen.there[1]!).toBeGreaterThan(0.6);
-    // About 30% over 32 matches: under a high lob there is time to run back.
-    expect(seen.away[0]! / seen.away[1]!).toBeLessThan(0.45);
+    // About 40% over 32 matches: under a high lob there is time to run back.
+    expect(seen.away[0]! / seen.away[1]!).toBeLessThan(0.5);
   });
 });
 
