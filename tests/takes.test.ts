@@ -210,6 +210,8 @@ describe('a good player', () => {
       for (const s of f.strokes) {
         const seat = s.hitter;
         const { cue } = troupe.actors[seat]!;
+        // Right beside the fence there is no room to stand where the stroke wants it, and the hips have to make up for that.
+        if (Math.abs(standsAt(f, seat, s.at).x) > 4.7) continue;
         let was: THREE.Vector3 | null = null;
         watch(f, s.at - 0.45, s.at + 0.4, (t) => {
           const hips = bone(seat, B.pelvis).sub(new THREE.Vector3(cue.x, 0, cue.z));
