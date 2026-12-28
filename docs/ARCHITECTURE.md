@@ -208,15 +208,23 @@ Some strokes are played under a leg, behind the back, without looking or after a
 
 ## The replay
 
-A point with something special in it is shown again when it is over: a ball that somebody hit from outside the court, a shot between the legs or behind the back, or a smash that flew back over the net and was tapped out or put into the net from above, also when that was not the end of the point (Jesse, 28 December). All other points go straight on.
+A point with something special in it is shown again when it is over: a ball that somebody hit from outside the court, a shot between the legs or behind the back, or a smash that flew back over the net and was tapped out or put into the net from above, also when that was not the end of the point (Jesse, 28 December). All other points go straight on, unless somebody asks to see one again (below).
 
 - **What**: `momentsOf(film)` (`src/match/replay.ts`). Under a leg, through the legs and behind the back count, a shot without looking and a full spin don't. Of the balls from outside it takes the last one that came back, and when none did the last try. Never more than two moments, in the order in which they happened.
 - **When**: after the high five, before the next point or the end of the match (`Play.replay`, phase `replay`). It holds for the points I play and for the ones in between that are shown, not on the bench, in practice or in a puzzle. `Director.brief` says that one is coming: then the picture doesn't wait for the walk to the next point, which goes on after it. A tap skips it, and whoever taps a point away before the ball is dead doesn't get it either.
 - **How long**: about 3 seconds for a trick and 3.4 to 4.6 for a ball from outside. `paceOf` in `src/view/cinema.ts` slows down to a third of real time around the hit and runs at real time before and after.
-- **From where**: `scenesOf(film, moments, aspect)`. For a trick (`around`) the camera walks around whoever shows off and along with them. For a ball from outside (`beside`) it stands next to the court, turns with the runner, and follows the ball after the hit. Both try a number of places and take the best: the player and the ball in the picture, a face rather than a back, no other player, net or wall in between. With less movement the camera stands still.
+- **From where**: `scenesOf(film, moments, aspect)`. For a trick (`around`) the camera walks around whoever shows off and along with them. For a ball from outside (`follow`) it stands next to the court, turns with the runner, and follows the ball after the hit. Both try a number of places and take the best: the player and the ball in the picture, a face rather than a back, no other player, net or wall in between. With less movement the camera stands still.
 - **It is the same film.** The director loads it again and runs its clock from a little before the moment; nothing is played a second time, and nothing about the match changes. It never asks `Restraint` (that would take the trick out).
 
-`tests/replay.test.ts` runs every scene of a handful of matches: short, slow around the hit, no jumps, the player and the ball in the picture, upright and wide. `standsAt` in `troupe.ts` tells the cameras where a body is going to stand at the hit, on the right side of the fence. After a change to the cameras look at strips as well.
+**Any other point comes back when I ask for it** (Jesse, 28 December). It never holds up a match by itself.
+
+- **The button** "Watch again" is there from the moment the ball is dead until the next serve: at the ending, under a point that played itself, and while everybody walks to the next one (`Play.asks`, `Play.askAgain`). Not earlier, because then it would show that the point is over. Practice and puzzles have none.
+- **What** `rerunOf(film)` picks: the last five strokes, or from one stroke before the first special moment, and the ball that decided the point from close by (`Moment.plain`, the last ball of whoever won). "From the serve" shows all of it.
+- **From where**: `rerun` in `cinema.ts` cuts the time into parts without a gap: moments with their own camera (`follow` works on the court as well), and in between the ordinary camera at the speed as it was (`Plain`). The low views look from behind here, as in every point that I don't play.
+- **The words** come from `showAgain` (`src/app/again.ts`): what the ball in the picture is, and how the point ended only once its last ball is shown.
+- **After the match** the analysis lists the points I played (`playedIn` and `nicest` in `src/match/played.ts`, `src/ui/Points.tsx`): the three nicest by `worthOf`, and all of them behind a button. They are rebuilt from the save. Points that played themselves are not in there: the save only keeps who won them.
+
+`tests/replay.test.ts` runs every scene of a handful of matches, and asks for every point of a few more: short, slow around the hit, no jumps, the player and the ball in the picture, upright and wide. `standsAt` in `troupe.ts` tells the cameras where a body is going to stand at the hit, on the right side of the fence. After a change to the cameras look at strips as well.
 
 ## A smash that flies back
 

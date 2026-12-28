@@ -1,7 +1,8 @@
 /**
  * The film crew: shows a moment of a point again, slowly and from a camera of its own. For a trick that is a walk around the player from
- * close by. For a ball from outside the court it is a camera beside the court that watches the run, and then where the ball goes. While
- * the point is being played nobody sees any of this: that belongs to the ordinary cameras.
+ * close by. For a ball from outside the court it is a camera beside the court that watches the run, and then where the ball goes, and for
+ * the ball that decided a point the same camera on the court. While the point is being played nobody sees any of this: that belongs to the
+ * ordinary cameras.
  */
 import * as THREE from 'three';
 import { HALF_LENGTH, HALF_WIDTH } from '../sim/court.ts';
@@ -164,6 +165,8 @@ function along(walk: (t: number) => P2, t: number): P2 {
 /** Seconds of film before the hit: enough to see somebody come through the gate. And after it, at the least and at the most: until the ball is down. */
 const RUN = 1.4;
 const GOES = [0.8, 2] as const;
+/** The same for a ball on the court. */
+const RUN_IN = 0.9;
 /** Metres that fit across the picture where the ball is hit. */
 const WIDE = 3.1;
 /** Part of the picture in which whatever counts stays: to either side, down and up. The score is at the top, the words are at the bottom. */
@@ -182,6 +185,8 @@ function aimAt(eye: P3, p: P3): Aim {
   const flat = Math.hypot(dx, dz);
   return { yaw: Math.atan2(dx, -dz), tilt: Math.atan2(dy, flat), away: Math.hypot(flat, dy) };
 }
+/** Whether the net is in between. */
+const netted = (eye: P3, p: P3): boolean => eye.z * p.z < 0 && mix(eye.y, p.y, eye.z / (eye.z - p.z)) < NET;
 /** The same direction, the short way round from another one. */
 const unwound = (yaw: number, was: number): number => yaw - Math.round((yaw - was) / (2 * Math.PI)) * 2 * Math.PI;
 
@@ -189,16 +194,18 @@ const unwound = (yaw: number, was: number): number => yaw - Math.round((yaw - wa
 const OFF = 5;
 const HEIGHT = 1.7;
 const FLOOR = [HALF_WIDTH + 0.9, 10.6] as const;
+/** On the court it can also stand further away. */
+const OFF_IN = [4.6, 6.5, 8.5] as const;
 
-/** A camera beside the court that watches the run, and follows the ball when it has been hit. */
-function beside(film: Film, s: Stroke, aspect: number): Omit<Scene, 'moment'> {
+/** A camera beside the court, or on it for a ball that is played there, that watches the run and follows the ball when it has been hit. */
+function follow(film: Film, s: Stroke, aspect: number, outside: boolean): Omit<Scene, 'moment'> {
   const { hitter, at, contact: c } = s;
-  const side = Math.sign(c.x) as 1 | -1;
+  const side = outside ? (Math.sign(c.x) as 1 | -1) : 0;
   const them = near(film, s);
   const i = film.strokes.indexOf(s);
   const next = (film.strokes[i + 1]?.at ?? Infinity) - at;
   const down = s.path.marks.find((m) => m.on !== 'mesh' || m.held)?.t ?? s.path.dead;
-  const [start, end] = [Math.max(at - RUN, (film.strokes[i - 1]?.at ?? 0) + 0.1), at + clamp(Math.min(next, down) + 0.3, ...GOES)];
+  const [start, end] = [Math.max(at - (outside ? RUN : RUN_IN), (film.strokes[i - 1]?.at ?? 0) + 0.1), at + clamp(Math.min(next, down) + 0.3, ...GOES)];
   const n = Math.ceil((end - start) / STEP);
   const times = Array.from({ length: n + 1 }, (_, i) => start + ((end - start) * i) / n);
   // Somebody else's stroke is no part of this: the ball counts until then.
@@ -209,9 +216,11 @@ function beside(film: Film, s: Stroke, aspect: number): Omit<Scene, 'moment'> {
   // Everywhere around them where somebody could stand with a camera. The best place has nobody in the way, has to turn the least and is not where the ball flies.
   let eye: P3 = { x: side * 8, y: HEIGHT, z: hit.z };
   let least = Infinity;
-  for (let k = 0; k < 24; k++) {
-    const a = (k * Math.PI) / 12;
-    const p = { x: side * clamp((hit.x + Math.sin(a) * OFF) * side, ...FLOOR), y: HEIGHT, z: clamp(hit.z + Math.cos(a) * OFF, 0.6 - HALF_LENGTH, HALF_LENGTH - 0.6) };
+  const places = (outside ? [OFF] : OFF_IN).flatMap((off) => Array.from({ length: 24 }, (_, k): P3 => {
+    const [x, z] = [hit.x + Math.sin((k * Math.PI) / 12) * off, clamp(hit.z + Math.cos((k * Math.PI) / 12) * off, 0.6 - HALF_LENGTH, HALF_LENGTH - 0.6)];
+    return { x: outside ? side * clamp(x * side, ...FLOOR) : clamp(x, WALL - HALF_WIDTH, HALF_WIDTH - WALL), y: HEIGHT, z };
+  }));
+  for (const p of places) {
     let [bad, was, lo, hi] = [0, NaN, Infinity, -Infinity];
     for (const { t, body, ball } of steps) {
       const to = t < at ? body : ball;
@@ -219,7 +228,7 @@ function beside(film: Film, s: Stroke, aspect: number): Omit<Scene, 'moment'> {
       was = Number.isNaN(was) ? yaw : unwound(yaw, was);
       lo = Math.min(lo, was);
       hi = Math.max(hi, was);
-      bad += ((hides(film, t < at ? hitter : -1, p, to, t) ? 4 : 0) + Math.max(0, 3.2 - away) * 3) / n;
+      bad += ((hides(film, t < at ? hitter : -1, p, to, t) ? 4 : 0) + Math.max(0, 3.2 - away) * 3 + (outside || !netted(p, to) ? 0 : 1)) / n;
     }
     // Right after the hit both of them have to be in the picture, and rather a face than a back.
     const [body, ball] = [aimAt(p, { ...them(at), y: 1.2 }), aimAt(p, off)];
@@ -270,15 +279,39 @@ function beside(film: Film, s: Stroke, aspect: number): Omit<Scene, 'moment'> {
 export function scenesOf(film: Film, moments: readonly Moment[], aspect: number, still = false): Scene[] {
   const scenes = moments.map((moment): Scene => {
     const s = film.strokes[moment.stroke]!;
-    return { moment, ...(moment.outside ? beside(film, s, aspect) : around(film, s, aspect, still)) };
+    return { moment, ...(moment.outside || moment.plain ? follow(film, s, aspect, moment.outside) : around(film, s, aspect, still)) };
   });
   // Time only goes on: nobody sees the same ball twice in one replay.
   scenes.forEach((s, i) => { s.from = Math.max(s.from, scenes[i - 1]?.to ?? 0); });
   return scenes.filter((s) => s.from < s.at - 0.2);
 }
 
+/** A part of a point for the ordinary camera, between two moments: nothing special about it, and no slower than it was. */
+export type Plain = Pick<Scene, 'from' | 'to'> & { shoot: null };
+
+/** Seconds of film before the first hit and after the ball is dead, and how short a part for the ordinary camera may be: less is only a jump. */
+const LEAD = 0.5;
+const TAIL = 1;
+const SHORT = 0.7;
+
+/** A point once more, for whoever asked for it: from this stroke on as it was, and the moments in it from close by. Time only goes on. */
+export function rerun(film: Film, moments: readonly Moment[], from: number, aspect: number, still = false): (Scene | Plain)[] {
+  const out: (Scene | Plain)[] = [];
+  const end = film.over!.at + TAIL;
+  let t = from ? film.strokes[from]!.at - LEAD : 0;
+  for (const s of scenesOf(film, moments, aspect, still)) {
+    if (s.from - t > SHORT) out.push({ from: t, to: s.from, shoot: null });
+    else s.from = t;
+    out.push(s);
+    t = s.to;
+  }
+  if (end - t > SHORT) out.push({ from: t, to: end, shoot: null });
+  else out.at(-1)!.to = end;
+  return out;
+}
+
 /** How fast the film runs at this moment. */
-export function paceOf({ at }: Scene, t: number): number {
+export function paceOf({ at }: Pick<Scene, 'at'>, t: number): number {
   const off = Math.max(0, at + SLOWEST[0] - t, t - at - SLOWEST[1]);
   return SLOW + (1 - SLOW) * smooth(off / EASE);
 }

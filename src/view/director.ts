@@ -9,11 +9,11 @@ import { isOutside } from '../sim/movement.ts';
 import { intoNet, netSpot } from '../sim/shots.ts';
 import type { Steering } from '../match/helm.ts';
 import { ballAt, ballOn, strokeAt, type Film, type Mark, type Stroke } from '../match/film.ts';
-import type { Moment } from '../match/replay.ts';
+import type { Moment, Rerun } from '../match/replay.ts';
 import { Restraint, TRICK_TEXT } from '../match/tricks.ts';
 import { Chaser, FAR, acrossOf, eyesAt, headAt, inSight, lobAt, lookAside, lookRound, lookUp, pairAt, makeRoom, rigFor, roomFor, swing, swingTo, type Rig, type Room, type Shot } from './camera.ts';
 import { closes, outOf, walkTo } from './between.ts';
-import { paceOf, scenesOf, type Scene } from './cinema.ts';
+import { paceOf, rerun, scenesOf, type Plain, type Scene } from './cinema.ts';
 import { doesFinger, overNet, pointed, type Spot } from './finger.ts';
 import { fiveOf } from './five.ts';
 import type { Look } from './figure.ts';
@@ -53,8 +53,8 @@ export interface Events {
   over?: () => void;
   /** The film has nothing more to show, or the replay. */
   end?: () => void;
-  /** The replay starts to show this. */
-  again?: (m: Moment) => void;
+  /** The replay starts to show this, or null for what lies in between and comes by as it was. `last`: nothing special comes after it. */
+  again?: (m: Moment | null, last: boolean) => void;
   hit?: (s: Stroke, slow: boolean) => void;
   mark?: (m: Mark, slow: boolean) => void;
   /** Somebody hits a trick shot in a point that matters. */
@@ -269,9 +269,13 @@ export class Director {
   private feet = { x: 0, y: 0 };
   /** How far each view is turned, from -1 (seen from the left) to 1. */
   private turns: Record<View, number> = straight();
-  /** The replay: the moment that is shown again now with a camera of its own, and what comes after it. */
-  private filming: Scene | null = null;
-  private scenes: Scene[] = [];
+  /** The replay: the part of the point that is shown again now, and what comes after it. */
+  private part: Scene | Plain | null = null;
+  private scenes: (Scene | Plain)[] = [];
+  /** That part, when it is a moment with a camera of its own. */
+  private get filming(): Scene | null {
+    return this.part?.shoot ? this.part : null;
+  }
   /** How many strokes of this film have been looked at for tricks. */
   private known = 0;
   private readonly restraint = new Restraint();
@@ -377,7 +381,7 @@ export class Director {
   /** Whether they can walk on to the next point from where they are now. Not after a replay, and not while somebody is still outside: the way back in is too long. */
   get flows(): boolean {
     const f = this.mode === 'film' ? this.film : null;
-    return !!f?.next && !f.next.change && !this.filming && this.t > fiveOf(f)!.at && !this.troupe.steps().some((p) => isOutside(p.x));
+    return !!f?.next && !f.next.change && !this.part && this.t > fiveOf(f)!.at && !this.troupe.steps().some((p) => isOutside(p.x));
   }
 
   /** Shows something else, through the dark: everybody is somewhere else then, and nobody should see them jump. */
@@ -404,7 +408,7 @@ export class Director {
     this.raise(o.lift ?? 0);
     this.told = { over: false, end: false };
     this.brief = false;
-    this.filming = null;
+    this.part = null;
     this.scenes = [];
     if (!same) {
       this.t = this.play.from;
@@ -427,17 +431,28 @@ export class Director {
     this.turnTo(this.scenes.shift() ?? null);
   }
 
-  private turnTo(scene: Scene | null): void {
-    this.filming = scene;
-    if (!scene) {
+  /** The same for whoever asked for it: everything from stroke `from` on, with the ordinary camera in between. */
+  rerun(film: Film, { moments, from }: Rerun, lift = 0): void {
+    this.load(film, { from: 0, lift });
+    this.scenes = rerun(film, moments, from, this.camera.aspect, this.still);
+    this.turnTo(this.scenes.shift()!);
+  }
+
+  private turnTo(part: Scene | Plain | null): void {
+    const goesOn = part !== null && this.part?.to === part.from;
+    this.part = part;
+    if (!part) {
       this.told.end = true;
       this.on.end?.();
       return;
     }
-    this.t = scene.from;
+    // When no time goes by in between it is a cut and no more. Otherwise it goes through the dark.
+    if (!goesOn) {
+      this.t = part.from;
+      this.dark = 1;
+    }
     this.cut = true;
-    this.dark = 1;
-    this.on.again?.(scene.moment);
+    this.on.again?.(part.shoot ? part.moment : null, !this.scenes.some((s) => s.shoot));
   }
 
   /** Nobody has shown off in this match yet. */
@@ -461,7 +476,7 @@ export class Director {
     this.dark = 0;
     this.raise(o.lift ?? 0);
     this.film = null;
-    this.filming = null;
+    this.part = null;
     this.scenes = [];
     this.banner.classList.remove('on');
     this.marks = null;
@@ -718,7 +733,7 @@ export class Director {
       const s = this.stick;
       if (!s || s.id !== e.pointerId) return false;
       this.stick = null;
-      const p = done && !this.sticks && !s.moved && !s.held && !this.frozen && !this.filming ? ground(e) : null;
+      const p = done && !this.sticks && !s.moved && !s.held && !this.frozen && !this.part ? ground(e) : null;
       this.on.steer?.(p ? { kind: 'to', ...p } : { kind: 'off' });
       return true;
     };
@@ -755,8 +770,8 @@ export class Director {
   private advance(dt: number): void {
     const f = this.film;
     if (!f || this.frozen) return;
-    if (this.filming) {
-      this.repeat(f, this.filming, dt);
+    if (this.part) {
+      this.repeat(f, this.part, dt);
       return;
     }
     const { live, speed, linger } = this.play;
@@ -799,12 +814,12 @@ export class Director {
   }
 
   /** The clock of a replay. After the last moment the film runs on until something else comes. */
-  private repeat(f: Film, scene: Scene, dt: number): void {
+  private repeat(f: Film, part: Scene | Plain, dt: number): void {
     const before = this.t;
-    const pace = paceOf(scene, before);
+    const pace = part.shoot ? paceOf(part, before) : 1;
     this.t += dt * pace;
     this.report(f, before, this.t, pace < 0.7);
-    if (this.told.end || this.t < scene.to) return;
+    if (this.told.end || this.t < part.to) return;
     const next = this.scenes.shift();
     if (next) this.turnTo(next);
     else {
