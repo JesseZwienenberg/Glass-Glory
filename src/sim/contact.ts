@@ -25,6 +25,8 @@ export const OVERHEAD_FROM = 2.05;
 /** The highest and lowest ball a racket gets to. */
 export const MAX_HEIGHT = 3;
 const MIN_HEIGHT = 0.1;
+/** The highest ball off the glass that somebody gets to, this far from the net: with the wall behind them there is no room to jump for it. */
+export const heightOffGlass = (depth: number): number => MAX_HEIGHT - 0.55 * share((depth - 4) / 3);
 /** Where a player likes to have the ball. */
 const COMFORT_REACH = 0.7;
 
@@ -193,6 +195,7 @@ export function findContacts(
     if (depth < 0.25) continue;
     const stage = f.stage[i]!;
     if (stage < fromStage) continue;
+    if (stage > 1 && f.climbs && z > heightOffGlass(depth)) continue;
     const kind: ContactKind =
       stage === 0
         ? z > OVERHEAD_FROM

@@ -59,6 +59,8 @@ export interface Physics {
   meshBounce: number;
   /** The wire can hold a ball, see `holdOf`. False for points from before it could, which have to end the way they did. */
   holds: boolean;
+  /** A hard ball leaves its speed in the glass and one with a lot of topspin climbs it, see `CLIMB`. False for points from before that. */
+  climbs: boolean;
   windX: number;
   windY: number;
 }
@@ -77,6 +79,7 @@ export function physicsOf(c: Conditions): Physics {
     glassGrip: 0.22 * (1 - 0.65 * c.damp),
     meshBounce: 0.5 * life,
     holds: true,
+    climbs: true,
     windX: c.indoor ? 0 : c.windX,
     windY: c.indoor ? 0 : c.windY,
   };
@@ -94,6 +97,8 @@ export function holdOf(spin: number, into: number, along: number): number {
 }
 /** Even the best ball is not held more often than this. */
 const HOLD = 0.85;
+/** How much a ball climbs the glass, from 0 to 1, for the topspin it left the racket with. */
+export const climberOf = (top: number): number => ramp(top, CLIMB.from, CLIMB.to);
 const ramp = (v: number, from: number, to: number): number => (v <= from ? 0 : v >= to ? 1 : (v - from) / (to - from));
 
 export const Ev = {
@@ -179,13 +184,19 @@ export class Flight {
   hold = 0;
   /** It did, so the ball dropped. */
   held = false;
+  /** See `Physics.climbs`. */
+  climbs = true;
 }
+
+/** What the glass gives a ball that climbs it, in m/s, when it would give any other ball `plain`. */
+export const glassLift = (plain: number, slip: number, climber: number): number =>
+  climber > 0 ? Math.min(CLIMB.most, plain + CLIMB.lift * climber * Math.max(0, slip - CLIMB.slip)) : plain;
 
 /** Ball state handed to and from `bounce`: velocity and spin. */
 const B = new Float64Array(6);
 
-/** Bounces the ball in B on a plane with inward normal n. */
-function bounce(nx: number, ny: number, nz: number, e: number, mu: number): void {
+/** Bounces the ball in B on a plane with inward normal n. `climber` is for the glass, see `CLIMB`. */
+function bounce(nx: number, ny: number, nz: number, e: number, mu: number, climber = 0): void {
   let vx = B[0]!;
   let vy = B[1]!;
   let vz = B[2]!;
@@ -204,7 +215,8 @@ function bounce(nx: number, ny: number, nz: number, e: number, mu: number): void
   vy -= (1 + e) * vn * ny;
   vz -= (1 + e) * vn * nz;
   if (slip > 1e-9) {
-    const k = Math.min(GRIP, (mu * (1 + e) * -vn) / slip);
+    let k = Math.min(GRIP, (mu * (1 + e) * -vn) / slip);
+    if (climber > 0) k = glassLift(k * slip, slip, climber) / slip;
     const dx = -k * sx;
     const dy = -k * sy;
     const dz = -k * sz;
@@ -222,7 +234,19 @@ function bounce(nx: number, ny: number, nz: number, e: number, mu: number): void
 }
 
 const turfBounceAt = (ph: Physics, vn: number): number => ph.turfBounce * (1 - 0.0125 * Math.min(20, Math.abs(vn)));
-const glassBounceAt = (ph: Physics, vn: number): number => ph.glassBounce * (1 - 0.0085 * Math.min(35, Math.abs(vn)));
+/**
+ * What the glass does with a smash. A ball that hits it faster than `hard` (m/s) comes off with only `rest` of what is on top of that, and
+ * one that left the racket with a lot of topspin already from `spun` on: it grips the glass and goes up instead of back. How much of a
+ * climber a ball is grows between `from` and `to` rad/s; `lift` is what it gets on top for every m/s that it slips faster than `slip`, and
+ * `most` the most that the glass can give any ball, in m/s. So a kick leaves over the side, and only a really hard ball comes back over the net.
+ */
+export const CLIMB = { hard: 9.7, spun: 7.1, rest: 0.08, from: 90, to: 200, slip: 5, lift: 1, most: 5.5 };
+const plainGlass = (ph: Physics, vn: number): number => ph.glassBounce * (1 - 0.0085 * Math.min(35, vn));
+export function glassBounceAt(ph: Physics, vn: number, climber = 0): number {
+  const v = Math.abs(vn);
+  const from = CLIMB.hard + (CLIMB.spun - CLIMB.hard) * climber;
+  return !ph.climbs || v <= from ? plainGlass(ph, v) : (plainGlass(ph, from) * from + CLIMB.rest * (v - from)) / v;
+}
 
 export interface ServeBox {
   /** Sign of x of the box the serve has to land in. */
@@ -235,7 +259,7 @@ const WALL_Y = HALF_LENGTH - BALL_RADIUS;
 const Hit = { None: 0, Floor: 1, Side: 2, Back: 3, NetPlane: 4 } as const;
 
 /** Flags that only matter when the ball touches something. */
-const flags = { stage: 0, crossed: false, cord: false, returned: false, spin: 0 };
+const flags = { stage: 0, crossed: false, cord: false, returned: false, spin: 0, climber: 0 };
 
 function mark(out: Flight, kind: EvKind, t: number, x: number, y: number, z: number): void {
   const i = out.events;
@@ -366,7 +390,9 @@ function touch(out: Flight, ph: Physics, hit: number, dir: number, t: number, rn
   const ny = side ? 0 : -Math.sign(y);
   const speedIn = side ? B[0]! : B[1]!;
   if (onGlass) {
-    bounce(nx, ny, 0, glassBounceAt(ph, speedIn), ph.glassGrip);
+    // Straight from the racket into the own glass is a boast: that ball has all its speed left for the way back.
+    const climber = stage === 0 ? 0 : flags.climber;
+    bounce(nx, ny, 0, stage === 0 ? plainGlass(ph, Math.abs(speedIn)) : glassBounceAt(ph, speedIn, climber), ph.glassGrip, climber);
   } else {
     // Also after a net cord: a let needs a second bounce before the ball meets the wire.
     if (serve) return End.Fault;
@@ -401,11 +427,13 @@ export function simulate(out: Flight, ph: Physics, team: number, l: Launch, rng:
   flags.cord = false;
   flags.returned = false;
   flags.spin = Math.sqrt(wx * wx + wy * wy + wz * wz);
+  flags.climber = ph.climbs ? climberOf((wy * vx - wx * vy) / Math.sqrt(vx * vx + vy * vy)) : 0;
   out.events = 0;
   out.bounced = false;
   out.wireT = Infinity;
   out.hold = 0;
   out.held = false;
+  out.climbs = ph.climbs;
   B[3] = wx;
   B[4] = wy;
   B[5] = wz;
@@ -560,7 +588,7 @@ export function freeFlight(ph: Physics, l: Launch, time: number, ownGlass = fals
       B[3] = wx;
       B[4] = wy;
       B[5] = wz;
-      bounce(0, -Math.sign(y), 0, glassBounceAt(ph, vy), ph.glassGrip);
+      bounce(0, -Math.sign(y), 0, plainGlass(ph, Math.abs(vy)), ph.glassGrip);
       vx = B[0]!;
       vy = B[1]!;
       vz = B[2]!;

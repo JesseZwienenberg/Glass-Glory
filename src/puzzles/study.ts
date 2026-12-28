@@ -7,7 +7,7 @@ import { newChoice, type Choice, type Rally } from '../sim/rally.ts';
 import { Rng, hash } from '../sim/rng.ts';
 import { aimed, rollOnce } from '../sim/rollout.ts';
 import { facing, teamOf } from '../sim/court.ts';
-import { allIdeasFor, legalShots } from '../sim/shots.ts';
+import { allIdeasFor, legalShots, spotsFor } from '../sim/shots.ts';
 import type { Shot } from '../sim/types.ts';
 import type { ContactKind } from '../sim/contact.ts';
 import { clampTarget, powerOf, spinOf, withPower, withSpin, withSpot } from '../match/options.ts';
@@ -91,13 +91,12 @@ const sameIdea = (a: Choice, b: Choice): boolean => sameJob(a, b) && samePlace(a
 
 /** Every shot, from soft to full power and with less and more spin, to the usual targets and to where they are least at ease. */
 function everything(r: Rally): Choice[] {
-  const dir = facing(teamOf(r.hitter));
   const out = openOptions(r);
   r.contacts.forEach((c, kind) => {
     if (!c.ok) return;
     for (const spec of legalShots(c, r.isReturn))
       for (const idea of allIdeasFor(spec, c))
-        for (const [x, y] of idea.targets) out.push(aimed(idea, kind as ContactKind, x * dir, y * dir));
+        for (const [x, y] of spotsFor(idea, c)) out.push(aimed(idea, kind as ContactKind, x, y));
   });
   // On the screen everybody runs to the usual spot unless they say otherwise, so here too.
   return out.map((c) => withSpot(r, withPower(c, powerOf(c))));

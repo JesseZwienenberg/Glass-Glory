@@ -147,6 +147,7 @@ const tonight = (p: SimPlayer, c: Conditions): SimPlayer =>
 export function playBy(ctx: PointContext, rules: Rules): void {
   ctx.rules = rules;
   ctx.physics.holds = rules >= Rules.Fence;
+  ctx.physics.climbs = rules >= Rules.Climb;
   for (const s of ctx.seats) {
     if (s.skills.rules === rules) continue;
     const { player } = s;

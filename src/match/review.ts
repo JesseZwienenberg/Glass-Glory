@@ -112,9 +112,9 @@ class Bench {
         let best = null;
         for (const x of w.contacts) if (x.ok && (!best || x.comfort > best.comfort)) best = x;
         a.next[(w.hitter & 1) as 0 | 1]++;
-        if (best!.kind === Kind.Overhead || best!.kind === Kind.High) a.overhead++;
+        if (best!.kind === Kind.Overhead || (best!.kind === Kind.High && !best!.walls)) a.overhead++;
         else if (best!.kind === Kind.Volley) a.volley++;
-        else if (best!.kind === Kind.Glass) a.glass++;
+        else if (best!.walls) a.glass++;
         a.comfort += best!.comfort;
       }
       playOut(w, this.scratch);

@@ -1,8 +1,8 @@
-import { Kind, MAX_HEIGHT, OVERHEAD_FROM, halfVolleyOf, heightScore, roomScore, spare, type ContactKind } from './contact.ts';
+import { Kind, MAX_HEIGHT, OVERHEAD_FROM, halfVolleyOf, heightOffGlass, heightScore, roomScore, spare, type ContactKind } from './contact.ts';
 import type { Seat } from './context.ts';
 import { facing, sideFenceHeight, sideGlassHeight } from './court.ts';
 import { timeToReach, type Body } from './movement.ts';
-import { BALL_RADIUS, HELD_UP, holdOf } from './physics.ts';
+import { BALL_RADIUS, HELD_UP, climberOf, glassBounceAt, glassLift, holdOf, type Physics } from './physics.ts';
 
 const G = 9.81;
 
@@ -39,6 +39,10 @@ export const reply = {
   score: 0,
   /** Chance that the wire holds the ball and that nobody gets to it before it is on the ground. */
   dropped: 0,
+  /** Chance that the ball leaves the court over the side fence before anybody gets to it. `reach` does not count that ball. */
+  over: 0,
+  /** Where and how that ball crosses the side fence, as long as `over` is more than 0: seconds after the hit, place, height, and speed across the court, away from the net and up. */
+  exit: { t: 0, x: 0, depth: 0, z: 0, vx: 0, vd: 0, vz: 0 },
 };
 
 /** When the ball is looked at between its first and second bounce, as a share of that time. */
@@ -49,6 +53,12 @@ const STEP_IN = 0.6;
 const ROLLS = 0.55 * BALL_RADIUS;
 /** Grip of the glass on a ball that hits it straight on. */
 const GLASS_GRIP = 0.22 * 1.72;
+/** How far off this paper is about the height at the side fence, in metres: from never over to always. */
+const HAZE = 0.9;
+/** What the air leaves of the bounce, how spin bends a ball on paper (m/s2 per rad/s and m/s), and gravity for one that comes back off the glass with its spin turned around. */
+const AIR = 0.91;
+const BEND = 0.0012;
+const FLOATS = 8.3;
 const bx = new Float64Array(3);
 const by = new Float64Array(3);
 const bz = new Float64Array(3);
@@ -93,6 +103,7 @@ export function foreseeReply(
   depth: number,
   top: number,
   spin: number,
+  ph: Physics,
 ): void {
   const dir = facing(team);
   const first = team === 0 ? 2 : 0;
@@ -100,6 +111,8 @@ export function foreseeReply(
   const { time, vx, vz, g } = arc;
   const vd = arc.vy < 0 ? -arc.vy : arc.vy;
   let most = -9;
+  /** The same for the time before the ball leaves over the side. */
+  let before = -9;
   reply.score = 0;
 
   // The bounce: turf takes pace off a sliced ball and almost none off one with topspin.
@@ -111,24 +124,63 @@ export function foreseeReply(
   const keep = 0.92 - (grip * slip) / flat;
   const ux = vx * keep;
   const ud = vd * keep;
-  const uz = e * down;
+  const uz = (ph.climbs ? AIR : 1) * e * down;
   const hop = (2 * uz) / G;
   // The turf gives the ball topspin, and with that it climbs off the glass. Slice takes that away.
   const roll = top + (grip * slip) / ROLLS;
   const toGlass = (9.93 - depth) / ud;
   let climb = 0;
+  /** Share of its speed that it keeps, back and across, and how long it stays up. */
+  let off = 0.68;
+  let across = 1;
+  let up = hop;
+  /** How high it hits the glass, and how fast it goes up from there. */
+  let from = 0;
+  let rise = 0;
   if (toGlass < hop) {
-    const slide = uz - G * toGlass - BALL_RADIUS * roll;
+    // The spin that the turf gave it pulls it down on the way to the glass, and holds it up on the way back.
+    const dive = ph.climbs ? G + BEND * roll * ud : G;
+    const slide = uz - dive * toGlass - BALL_RADIUS * roll;
     climb = -Math.min(0.355, (GLASS_GRIP * ud) / (Math.abs(slide) + 0.1)) * slide;
+    if (ph.climbs) {
+      const climber = climberOf(top);
+      climb = glassLift(0.85 * climb, 0.85 * Math.abs(slide), climber);
+      off = 0.94 * glassBounceAt(ph, ud, climber);
+      across = 1 - Math.min(0.8, climb / (Math.abs(slide) + 0.1));
+      rise = uz - dive * toGlass + climb;
+      from = BALL_RADIUS + Math.max(0, uz * toGlass - 0.5 * dive * toGlass * toGlass);
+      up = toGlass + (rise + Math.sqrt(Math.max(0, rise * rise + 2 * FLOATS * from))) / FLOATS;
+    }
+  }
+  let toSide = ux === 0 ? Infinity : ((ux > 0 ? 4.95 : -4.95) - tx) / ux;
+  if (toSide > toGlass) toSide = toGlass + (toSide - toGlass) / across;
+  // Does it clear the side fence on its way?
+  let over = 0;
+  if (ph.climbs && toSide > 0 && toSide < up) {
+    const late = toSide > toGlass ? toSide - toGlass : 0;
+    const d = late ? 9.93 - late * ud * off : depth + ud * toSide;
+    const z = late ? from + rise * late - 0.5 * FLOATS * late * late : uz * toSide - 0.5 * G * toSide * toSide;
+    const more = (z - sideFenceHeight(d)) / HAZE + 0.5;
+    over = d < 0 || more <= 0 ? 0 : more >= 1 ? 1 : more;
+    if (over > 0) {
+      const { exit } = reply;
+      exit.t = time + toSide;
+      exit.x = ux > 0 ? 4.95 : -4.95;
+      exit.depth = d;
+      exit.z = z;
+      exit.vx = late ? ux * across : ux;
+      exit.vd = late ? -ud * off : ud;
+      exit.vz = late ? rise - FLOATS * late : uz - G * toSide;
+    }
   }
   for (let j = 0; j < 3; j++) {
-    const s = hop * MOMENTS[j]!;
+    const s = up * MOMENTS[j]!;
     let d = depth + ud * s;
-    let x = tx + ux * s;
+    let x = tx + ux * (s > toGlass ? toGlass + (s - toGlass) * across : s);
     let kind: ContactKind = Kind.Ground;
     let speed = flat * keep;
     if (d > 9.93) {
-      d = 9.93 - (d - 9.93) * 0.68;
+      d = 9.93 - (d - 9.93) * off;
       kind = Kind.Glass;
       speed *= 0.72;
     }
@@ -141,19 +193,18 @@ export function foreseeReply(
       speed *= 0.4 + 0.6 * back;
     }
     const after = s > toGlass ? s - toGlass : 0;
-    const z = uz * s - 0.5 * G * s * s + BALL_RADIUS + climb * after;
+    const z = after && ph.climbs ? from + rise * after - 0.5 * FLOATS * after * after : uz * s - 0.5 * G * s * s + BALL_RADIUS + climb * after;
     bx[j] = x;
     by[j] = d;
     bz[j] = z;
     bt[j] = time + s;
-    const rise = uz - G * s + (after > 0 ? climb : 0);
-    bs[j] = Math.sqrt(speed * speed + rise * rise);
-    bk[j] = z > OVERHEAD_FROM ? Kind.High : kind;
+    const vz2 = uz - G * s + (after > 0 ? climb : 0);
+    bs[j] = Math.sqrt(speed * speed + vz2 * vz2);
+    bk[j] = z > OVERHEAD_FROM && !(ph.climbs && kind === Kind.Glass) ? Kind.High : kind;
   }
 
   // Does it get to the wire of a side fence, and might that hold it? Then it falls straight down from there.
   reply.dropped = 0;
-  const toSide = ux === 0 ? Infinity : ((ux > 0 ? 4.95 : -4.95) - tx) / ux;
   if (spin > 0 && toSide > 0 && toSide < hop && toSide < toGlass) {
     const wireD = depth + ud * toSide;
     const wireZ = uz * toSide - 0.5 * G * toSide * toSide + BALL_RADIUS;
@@ -193,7 +244,7 @@ export function foreseeReply(
       if (z >= MAX_HEIGHT || z <= 0.12) continue;
       const x = cx + vx * t;
       const slack = t - timeToReach(b, legs, x, d * dir, legs.stretch);
-      if (slack > most) most = slack;
+      if (slack > before) before = slack;
       if (slack <= 0) continue;
       const rise = vz - g * t;
       offer(z > OVERHEAD_FROM ? Kind.Overhead : Kind.Volley, i, slack, x, d, z, Math.sqrt(flat * flat * 0.9 + rise * rise), 1, 1);
@@ -201,21 +252,25 @@ export function foreseeReply(
     if (dropD > 0.3) {
       const x = cx + vx * dropT;
       const slack = dropT - timeToReach(b, legs, x, dropD * dir, legs.stretch);
-      if (slack > most) most = slack;
+      if (slack > before) before = slack;
       const rise = vz - g * dropT;
       if (slack > 0) offer(Kind.Overhead, i, slack, x, dropD, 2.5, Math.sqrt(flat * flat * 0.9 + rise * rise), 1, 1);
     }
     for (let j = 0; j < 3; j++) {
       const z = bz[j]!;
       const d = by[j]!;
-      if (z > MAX_HEIGHT || z < 0.1 || d < 0.25) continue;
+      if (z > (ph.climbs && bk[j] === Kind.Glass ? heightOffGlass(d) : MAX_HEIGHT) || z < 0.1 || d < 0.25) continue;
       const x = bx[j]!;
       const slack = bt[j]! - timeToReach(b, legs, x, d * dir, legs.stretch);
-      if (slack > most) most = slack;
-      if (slack > 0) offer(bk[j]! as ContactKind, i, slack, x, d, z, bs[j]!, roomScore(x, d), bt[j]! - time);
+      if (bt[j]! - time > toSide) most = Math.max(most, slack);
+      else if (slack > before) before = slack;
+      if (slack > 0 && (over < 1 || bt[j]! - time < toSide)) offer(bk[j]! as ContactKind, i, slack, x, d, z, bs[j]!, roomScore(x, d), bt[j]! - time);
     }
   }
-  reply.reach = soft(most);
+  // Once it has left over the side nobody gets to it any more.
+  const early = soft(before);
+  reply.over = over * (1 - early);
+  reply.reach = early + (1 - over) * Math.max(0, soft(Math.max(before, most)) - early);
   if (reply.score === 0) {
     reply.kind = Kind.Ground;
     reply.slack = 0;
