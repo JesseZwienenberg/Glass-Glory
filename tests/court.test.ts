@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { HALF_LENGTH, HALF_WIDTH, netHeight, sideFenceHeight, sideGlassHeight } from '../src/sim/court.ts';
+import { HALF_LENGTH, HALF_WIDTH, netHeight, pastFence, sideFenceHeight, sideGlassHeight } from '../src/sim/court.ts';
 import { End, Ev, Flight, NORMAL_CONDITIONS, freeFlight, losesPoint, physicsOf, simulate, type Launch, type Physics, type ServeBox } from '../src/sim/physics.ts';
 import { Rng } from '../src/sim/rng.ts';
 
@@ -146,18 +146,29 @@ describe('flight', () => {
   const l = through([0, -8, 1], [0, 7, 0.033], 1);
   const fly = (ph: Physics, spin: Partial<Launch> = {}): Flight => simulate(new Flight(), ph, 0, { ...l, ...spin }, new Rng(1));
 
-  test('never leaves the cage or sinks through the floor', () => {
+  test('only leaves the cage after a bounce, over the side or beside the net, and never sinks through the floor', () => {
     const rng = new Rng(4);
     const f = new Flight();
+    let left = 0;
     for (let i = 0; i < 400; i++) {
       const ball = through([rng.range(-4, 4), rng.range(-9, -1), rng.range(0.3, 2.8)], [rng.range(-5, 5), rng.range(2, 10), 0], rng.range(0.25, 1.6));
       simulate(f, real, 0, { ...ball, wx: rng.range(-200, 200), wz: rng.range(-200, 200) }, rng);
       for (let k = 0; k < f.n; k++) {
         expect(f.z[k]!).toBeGreaterThan(-0.001);
-        expect(Math.abs(f.x[k]!)).toBeLessThanOrEqual(HALF_WIDTH);
+        if (f.t[k]! > f.leftT) continue;
+        // The place where it leaves is a hair past the fence.
+        expect(Math.abs(f.x[k]!)).toBeLessThanOrEqual(HALF_WIDTH + (f.t[k]! === f.leftT ? 0.001 : 0));
         expect(Math.abs(f.y[k]!)).toBeLessThanOrEqual(HALF_LENGTH);
       }
+      if (f.leftT < Infinity) {
+        left++;
+        const k = f.t.findIndex((t) => t >= f.leftT);
+        expect(f.bounced).toBe(true);
+        expect(pastFence(Math.abs(f.y[k]!), f.z[k]!, -0.2)).toBe(true);
+        expect(f.end).toBe(End.LeftCourt);
+      }
     }
+    expect(left).toBeGreaterThan(0);
   });
 
   test('air slows the ball, more so when it is cold', () => {

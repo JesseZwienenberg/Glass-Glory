@@ -835,6 +835,7 @@ const GLASS_HIGH = specs(['bajada', 'chiquita', 'lob']);
 const GLASS_TIGHT = specs(['ground', 'chiquita', 'lob', 'boast']);
 /** From outside the court: through the gate, or back over the fence. */
 const OUTSIDE = specs(['ground', 'lob']);
+/** Where no way leads through it. */
 const OVER = specs(['lob']);
 /** For whoever can play a drop shot from the back. */
 const DROPS = new Map([GROUNDS, GLASS, GLASS_HIGH, GLASS_TIGHT].map((list) => [list, [...list.slice(0, 2), SHOT_SPECS.drop, ...list.slice(2)] as readonly ShotSpec[]]));
@@ -855,8 +856,7 @@ function usualShots(c: Contact, isReturn: boolean): readonly ShotSpec[] {
     case Kind.Volley:
       return VOLLEYS;
     case Kind.Outside:
-      // Past the net the gate is behind them.
-      return c.past ? OVER : OUTSIDE;
+      return gateOpen(c) ? OUTSIDE : OVER;
     case Kind.Ground:
       if (isReturn) return RETURN;
       if (depth > 8.4) return GLASS_TIGHT;
@@ -913,14 +913,23 @@ export function gateAim(c: Pick<Contact, 'x' | 'y'>, x: number, y: number): [num
   const far = Math.abs(c.x);
   const dir = -Math.sign(c.y);
   const across = (depth: number, line: number): number => far - ((far - HALF_WIDTH) * (depth + Math.abs(c.y))) / (line + Math.abs(c.y));
-  // From far out every line through it goes to the other side fence, so deep is out of reach.
-  let depth = Math.max(NEAREST, Math.min(HALF_LENGTH - 0.4, y * dir));
+  const line = Math.max(-GATE_EDGE, 0.15 - Math.abs(c.y));
+  // From far out every line through it goes to the other side fence, so deep is out of reach. From close to the fence short is.
+  let depth = Math.max(NEAREST, Math.min(DEEPEST, y * dir));
   while (depth > NEAREST && across(depth, GATE_EDGE) < 0.5 - HALF_WIDTH) depth -= 0.2;
-  const least = Math.max(0.3 - HALF_WIDTH, across(depth, Math.max(-GATE_EDGE, 0.15 - Math.abs(c.y))));
+  while (depth < DEEPEST && across(depth, line) > HALF_WIDTH - 0.3) depth += 0.2;
+  const least = Math.max(0.3 - HALF_WIDTH, across(depth, line));
   const most = Math.min(HALF_WIDTH - 0.3, across(depth, GATE_EDGE));
   return [side * Math.max(Math.min(least, most), Math.min(most, x * side)), dir * depth];
 }
 const NEAREST = 1.2;
+const DEEPEST = HALF_LENGTH - 0.4;
+/** Whether any straight line leads through the gate from here. Not past the net, where the gate is behind them, and not from right against the fence. */
+function gateOpen(c: Contact): boolean {
+  if (c.past) return false;
+  const [tx, ty] = gateAim(c, 0, -5 * Math.sign(c.y));
+  return Math.abs(entryOf(c, tx, ty)!.y) <= GATE_EDGE + 0.01;
+}
 
 /** The same ideas for a ball that has to go through the gate: which places can be hit that way depends on where the ball is. A lob goes over the fence, so for that nothing changes. */
 function throughGate(ideas: readonly Idea[], c: Contact): readonly Idea[] {

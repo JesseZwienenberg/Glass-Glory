@@ -1,0 +1,244 @@
+/** Balls that leave the court over the side or beside the net, and whoever runs after them. */
+import { describe, expect, test } from 'vitest';
+import { clampTarget, waysOf } from '../src/match/options.ts';
+import { Contact, KINDS, Kind, findContacts, standAt } from '../src/sim/contact.ts';
+import { contextOf, playBy } from '../src/sim/context.ts';
+import { GATE, GATE_HEIGHT, HALF_WIDTH, OUTER_LENGTH, OUTER_WIDTH, facing, teamOf } from '../src/sim/court.ts';
+import { NOW, Rules } from '../src/sim/craft.ts';
+import { bodyAt, isOutside, legsOf, timeToReach, type Body, type Spot } from '../src/sim/movement.ts';
+import { End, Flight, NORMAL_CONDITIONS, losesPoint, physicsOf, simulate, type Launch } from '../src/sim/physics.ts';
+import { makePlayer, mindOf } from '../src/sim/players.ts';
+import { decide, estimateIn } from '../src/sim/policy.ts';
+import { previewShot } from '../src/sim/preview.ts';
+import { Rally, newChoice, type Choice } from '../src/sim/rally.ts';
+import { Rng } from '../src/sim/rng.ts';
+import { flightTime, gateAim, legalShots, newStroke, spreadFactor, spreadOf, strokeOf } from '../src/sim/shots.ts';
+import type { SimPlayer } from '../src/sim/types.ts';
+import { backIn, clear, gateway, wayBack } from '../src/view/gate.ts';
+
+const player = (id: string, rating = 0): SimPlayer => makePlayer({ id, rating });
+const context = (seed: number, rating = 0): ReturnType<typeof contextOf> => {
+  const p = (k: number): SimPlayer => player(`o${seed}-${k}`, rating);
+  return contextOf([{ players: [p(0), p(1)], chemistry: 0.5, tactic: 'balanced' }, { players: [p(2), p(3)], chemistry: 0.5, tactic: 'balanced' }], mindOf);
+};
+const ph = physicsOf(NORMAL_CONDITIONS);
+/** As it was before. */
+const before = { ...ph, outside: false };
+type P3 = [number, number, number];
+/** A ball through the air from one place to another, which it comes near to. */
+const throwIt = ([x, y, z]: P3, [tx, ty, tz]: P3, time: number): Launch => ({ x, y, z, vx: (tx - x) / time, vy: (ty - y) / time, vz: (tz - z) / time + 4.905 * time, wx: 0, wy: 0, wz: 0 });
+const fly = (l: Launch, team = 0, physics = ph): Flight => simulate(new Flight(), physics, team, l, new Rng(1));
+
+/** Moments in rallies of good players in which the hitter could take a ball outside the court. */
+const moments: Rally[] = [];
+for (let seed = 1; moments.length < 14 && seed < 4000; seed++) {
+  const r = new Rally(context(seed)).start(seed, seed % 4, seed % 2 === 0);
+  while (!r.over) {
+    if (r.contacts[Kind.Outside]!.ok) moments.push(new Rally(r.ctx).copyFrom(r));
+    r.play(decide(r, newChoice()));
+  }
+}
+
+describe('a ball that leaves the court', () => {
+  /** A smash from the net that bounces close to it, and goes on over the fence. */
+  const porTres = throwIt([2, -1, 2.8], [3, 1.5, 0], 0.15);
+
+  test('is still in play when it goes out over the side, until it bounces', () => {
+    const f = fly(porTres);
+    expect(f.bounced).toBe(true);
+    expect(f.leftT).toBeGreaterThan(f.bounceT);
+    expect(f.end).toBe(End.LeftCourt);
+    expect(f.endT).toBeGreaterThan(f.leftT + 0.3);
+    expect(losesPoint(f.end)).toBe(false);
+    const last = f.n - 1;
+    expect(isOutside(f.x[last]!)).toBe(true);
+    expect(f.z[last]! < 0.05 || Math.abs(f.x[last]!) > OUTER_WIDTH - 0.6 || Math.abs(f.y[last]!) > OUTER_LENGTH - 0.6).toBe(true);
+  });
+
+  test('was over at once in points from before', () => {
+    const f = fly(porTres, 0, before);
+    expect(f.end).toBe(End.LeftCourt);
+    expect(f.leftT).toBe(Infinity);
+    expect(Math.abs(f.x[f.n - 1]!)).toBeLessThanOrEqual(HALF_WIDTH + 0.01);
+  });
+
+  test('is out when it leaves before it bounces, and lost over the back', () => {
+    expect(fly(throwIt([0, -3, 2], [8, 3, 4], 0.4)).end).toBe(End.Out);
+    const back = fly(throwIt([0, -1, 2.9], [0, 6.5, 0], 0.13));
+    if (back.end === End.LeftCourt) expect(back.leftT).toBe(Infinity);
+  });
+});
+
+describe('a ball from outside the court', () => {
+  test('comes in through the gate, over the fence, or not at all', () => {
+    expect(fly(throwIt([7, -1.5, 0.8], [1, 4, 0], 0.6)).bounced).toBe(true);
+    expect(fly(throwIt([7, -4, 0.8], [0, 5, 0], 0.6)).end).toBe(End.OwnMesh);
+    const lob = fly(throwIt([7, -4, 0.8], [0, 6, 0], 1.8));
+    expect(lob.bounced).toBe(true);
+    expect(losesPoint(lob.end)).toBe(false);
+  });
+
+  test('may be hit beside the half of the opponents, and still has to land there', () => {
+    const good = fly(throwIt([8, 3, 0.8], [0, 6, 0], 1.8));
+    expect(good.bounced).toBe(true);
+    expect(good.bounceY).toBeGreaterThan(0);
+    expect(losesPoint(good.end)).toBe(false);
+    expect(fly(throwIt([8, 3, 0.8], [0, -4, 0], 1.8)).end).toBe(End.OwnFloor);
+    expect(fly(throwIt([8, 3, 0.8], [0, 5, 0.5], 0.6)).end).toBe(End.OwnMesh);
+  });
+
+  test('is a lob or a straight one through the gate, and past the net only a lob', () => {
+    expect(moments.length).toBe(14);
+    let past = 0;
+    for (const r of moments) {
+      const c = r.contacts[Kind.Outside]!;
+      expect(isOutside(c.x)).toBe(true);
+      expect(c.past).toBe(c.y * facing(teamOf(r.hitter)) > 0);
+      if (c.past) past++;
+      expect(legalShots(c, false).map((s) => s.name)).toEqual(c.past ? ['lob'] : ['ground', 'lob']);
+      expect(waysOf(r).some((w) => w.kind === Kind.Outside)).toBe(true);
+    }
+    expect(past).toBeGreaterThan(3);
+    expect(past).toBeLessThan(14);
+  });
+
+  test('only goes where a straight line through the gate leads', () => {
+    for (const x of [-9, -6.2, 5.6, 7, 10]) for (const y of [-8, -3, -0.6, 0.6, 3, 8]) {
+      const dir = -Math.sign(y);
+      for (const [wx, wy] of [[-4, 9], [0, 4], [4, 2], [3, 8]] as const) {
+        const [tx, ty] = gateAim({ x, y }, wx, wy * dir);
+        const at = y + ((ty - y) * (Math.abs(x) - HALF_WIDTH)) / (Math.abs(x) - tx * Math.sign(x));
+        expect(Math.abs(at)).toBeLessThan(GATE);
+        expect(ty * dir).toBeGreaterThan(1);
+        expect(Math.abs(tx)).toBeLessThan(HALF_WIDTH);
+      }
+    }
+  });
+
+  test('has about the chance that the computer players give it', () => {
+    const off: number[] = [];
+    for (const r of moments) {
+      const c = r.contacts[Kind.Outside]!;
+      for (const { name } of legalShots(c, false)) {
+        const [tx, ty] = clampTarget(r, name, 1, 6 * facing(teamOf(r.hitter)), Kind.Outside);
+        const ch: Choice = { contact: Kind.Outside, shot: name, risk: 'normal', power: 0, spin: 0, tx, ty, px: NaN, py: NaN };
+        const real = previewShot(r, ch).chanceIn;
+        const s = strokeOf(r.ctx.seats[r.hitter]!.skills, ch, newStroke());
+        off.push(estimateIn(c, tx, ty, flightTime(c, s, tx, ty), spreadOf(spreadFactor(s, c, 0), { speed: 0, lift: 0, aim: 0, spin: 0, dip: 0, most: Infinity }, s), s.top * s.spin) - real);
+      }
+    }
+    const mean = off.reduce((a, b) => a + b, 0) / off.length;
+    expect(Math.abs(mean)).toBeLessThan(0.12);
+  });
+});
+
+describe('the run', () => {
+  const legs = legsOf(player('legs', 3).attributes);
+  const at = (o: Partial<Body>): Body => ({ x: 0, y: -4, vx: 0, vy: 0, delay: 0.2, tx: 0, ty: 0, since: 0, steered: false, pace: 1, out: false, ...o });
+  const spot = (): Spot => ({ x: 0, y: 0, vx: 0, vy: 0 });
+  const runs: [string, Partial<Body>][] = [
+    ['out to a ball beside their own half', { x: 3, y: -3, tx: 7.5, ty: -4 }],
+    ['out and on past the net', { x: 2, y: -2.5, vx: 1, vy: 1, tx: 9, ty: 4 }],
+    ['from the other side of the court', { x: -3, y: -6, tx: 6, ty: -1 }],
+    ['outside, along the fence', { x: 7, y: -5, tx: 6, ty: 3, out: true }],
+    ['back in from past the net', { x: 8, y: 4, vx: 0, vy: 2, tx: -2, ty: -4, out: true }],
+    ['back in from behind the service line', { x: 6, y: -8, tx: 2, ty: -8, out: true }],
+  ];
+
+  test.each(runs)('%s goes through the gate, takes as long as it should, and never jumps', (_name, o) => {
+    const b = at(o);
+    const need = timeToReach(b, legs, b.tx, b.ty);
+    const [p, q] = [spot(), spot()];
+    bodyAt(b, legs, 0, p);
+    expect(p.x).toBeCloseTo(b.x, 6);
+    let through = 0;
+    for (let t = 0.02; t < need + 0.4; t += 0.02) {
+      bodyAt(b, legs, t, q);
+      expect(Math.hypot(q.x - p.x, q.y - p.y)).toBeLessThan(0.02 * 9 + 0.01);
+      if (Math.abs(p.x) > HALF_WIDTH !== Math.abs(q.x) > HALF_WIDTH) {
+        through++;
+        expect(Math.abs(q.y)).toBeLessThan(GATE);
+        // Their own gate, not the one of the opponents.
+        expect(q.y).toBeLessThan(0);
+      }
+      if (t < need - 0.1) expect(Math.hypot(q.x - b.tx, q.y - b.ty)).toBeGreaterThan(0.02);
+      Object.assign(p, q);
+    }
+    expect(through).toBe((o.out ?? false) === isOutside(b.tx) ? 0 : 1);
+    expect(Math.hypot(p.x - b.tx, p.y - b.ty)).toBeLessThan(0.02);
+    expect(p.out).toBe(isOutside(b.tx));
+  });
+
+  test('to the other side of the court is one that nobody makes', () => {
+    expect(timeToReach(at({ x: 7, y: -3, out: true }), legs, -7, -3)).toBeGreaterThan(20);
+  });
+
+  test('ends beside the ball, on the free floor', () => {
+    for (const r of moments) {
+      const c = r.contacts[Kind.Outside]!;
+      const b: Body = { ...r.bodies[r.hitter]! };
+      standAt(b, r.ctx.seats[r.hitter]!.legs, c);
+      expect(b.out).toBe(true);
+      expect(Math.abs(b.x)).toBeGreaterThan(HALF_WIDTH + 0.3);
+      expect(Math.hypot(b.x - c.x, b.y - c.y)).toBeLessThan(1.8);
+    }
+  });
+
+  test('is only for a ball that has bounced and comes down to the hip', () => {
+    const out = Array.from({ length: KINDS }, () => new Contact());
+    const f = fly(throwIt([0, -3, 2], [8, 3, 4], 0.6));
+    findContacts(f, 1, at({ x: 6.5, y: 1, out: true }), legs, false, 0, 0, out);
+    expect(out[Kind.Outside]!.ok).toBe(false);
+    for (const r of moments) {
+      const c = r.contacts[Kind.Outside]!;
+      expect(c.z).toBeLessThan(GATE_HEIGHT);
+      expect(c.slack).toBeGreaterThan(0);
+    }
+  });
+});
+
+test('a point from before this does not know any of it', () => {
+  expect(NOW).toBeGreaterThanOrEqual(Rules.Outside);
+  expect(ph.outside).toBe(true);
+  const old = context(1);
+  expect(old.physics.outside).toBe(true);
+  playBy(old, Rules.Jam);
+  expect(old.physics.outside).toBe(false);
+});
+
+describe('the bodies on screen', () => {
+  test('go back in through their own gate, with steps and not with jumps', () => {
+    for (const end of [1, -1]) for (const from of [{ x: 7, z: 4 * end }, { x: -9, z: -3 * end }, { x: 6, z: 9 * end }]) {
+      const to = { x: 1, z: 5 * end };
+      const long = wayBack(from, to);
+      let p = backIn(from, to, 0);
+      expect(p).toEqual(from);
+      for (let k = 0.01; k <= 1; k += 0.01) {
+        const q = backIn(from, to, k);
+        expect(Math.hypot(q.x - p.x, q.z - p.z)).toBeLessThan(0.011 * long);
+        if (Math.abs(p.x) > HALF_WIDTH !== Math.abs(q.x) > HALF_WIDTH) {
+          expect(Math.abs(q.z)).toBeLessThan(GATE);
+          expect(q.z * end).toBeGreaterThan(0);
+        }
+        p = q;
+      }
+      expect(Math.hypot(p.x - to.x, p.z - to.z)).toBeLessThan(0.02 * long);
+    }
+  });
+
+  test('stay clear of the fence and of the post, on their side of it', () => {
+    let last = clear({ x: 5.5, z: -9 }, true);
+    for (let z = -9; z <= 9; z += 0.05) {
+      const p = clear({ x: 5.5, z }, true);
+      expect(Math.hypot(p.x - last.x, p.z - last.z)).toBeLessThan(0.15);
+      last = p;
+      expect(clear({ x: 5, z }, true).x > 5.2 || (Math.abs(z) < 1.3 && Math.abs(z) > 0.1)).toBe(true);
+      expect(clear({ x: 5, z }, false).x < 4.9 || Math.abs(z) < 1.3).toBe(true);
+    }
+    for (const side of [1, -1]) for (const end of [1, -1]) {
+      const [a, b] = gateway(side, end);
+      expect(clear(a, true)).toEqual(a);
+      expect(clear(b, false)).toEqual(b);
+    }
+  });
+});
