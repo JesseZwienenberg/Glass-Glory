@@ -253,7 +253,11 @@ export class Puppet {
   readonly seat: number;
   readonly left: boolean;
   phase = 0;
+  /** The same for the body: it goes along with the feet, but takes a moment when they change their rhythm. */
+  round = 0;
   turn = 0;
+  /** How much further the hips and the legs are turned than the rest: to where they run, while the chest looks at the ball. */
+  legs = 0;
   /** Where the body wants to turn to, and where the head looks, both seen from what is under it. */
   private want = 0;
   gaze = 0;
@@ -264,6 +268,8 @@ export class Puppet {
   blink = 0;
   private blinks = 0;
   private blinkAt = 1;
+  /** From 1 to -1: the legs go forward, sideways or backwards. */
+  course = 1;
   /** They can see the ball without turning around. */
   private ahead = true;
   /** How far the racket is stretched out for a ball that comes by, and to where. */
@@ -297,6 +303,7 @@ export class Puppet {
   /** Forgets everything: after a cut to another moment. */
   reset(): void {
     this.turn = 0;
+    this.legs = 0;
     this.heading = '';
     this.from = null;
     this.last = null;
@@ -313,8 +320,6 @@ export class Puppet {
   advance(c: Cue, dt: number, real: number): void {
     const v = Math.hypot(c.vx, c.vz);
     this.dt = dt;
-    this.stride = strideFor(v, c.strolls ?? false);
-    this.phase += (v * dt) / this.stride;
     if (dt > 1e-5) {
       const soon = 1 - Math.exp(-11 * dt);
       for (const k of ['x', 'z'] as const) {
@@ -351,7 +356,28 @@ export class Puppet {
     let turn = wrap(this.want - this.turn);
     if (Math.abs(turn) > 2.9) turn = Math.abs(turn) * (away ? -racket : racket);
     if (this.fresh) this.turn = this.want;
-    else this.turn += clamp(turn * (1 - Math.exp(-(swing ? 13 : 9) * dt)), -SPINS_AT * dt, SPINS_AT * dt);
+    else {
+      const by = clamp(turn * (1 - Math.exp(-(swing ? 13 : 9) * dt)), -SPINS_AT * dt, SPINS_AT * dt);
+      this.turn += by;
+      this.legs -= by;
+    }
+    // Legs run forward. Whoever goes sideways or back slowly keeps them to the front, and makes small steps.
+    const way = v > 0.3 ? wrap(Math.atan2(c.vx, c.vz) - base - this.turn) : 0;
+    const aside = Math.abs(way);
+    const side = aside > 2.5 && Math.abs(this.legs) > 0.2 ? Math.sign(this.legs) : Math.sign(way);
+    const least = mix(0.9, 1.9, clamp((aside - 1.6) / 1.1, 0, 1));
+    const legs = side * Math.min(aside, LEGS) * clamp((v - least) / 0.9, 0, 1);
+    this.legs = this.fresh ? legs : clamp(this.legs + clamp((legs - this.legs) * (1 - Math.exp(-11 * dt)), -SPINS_AT * dt, SPINS_AT * dt), -1.6, 1.6);
+    this.course = v > 0.05 ? Math.cos(way - this.legs) : 1;
+    const across = Math.sqrt(1 - this.course ** 2);
+    const shorter = mix(this.course < 0 ? mix(1, BACK, clamp(-3 * this.course, 0, 1)) : 1, SHUFFLE, clamp((across - 0.5) * 2, 0, 1));
+    this.stride = strideFor(v, c.strolls ?? false) * shorter;
+    // On court the feet are never slow: at a low speed the steps get smaller.
+    if (!c.strolls) this.stride = Math.min(this.stride, Math.max(0.2, v / LIVELY));
+    this.phase += (v * dt) / this.stride;
+    this.round += (v * dt) / this.stride;
+    const gap = this.phase - this.round;
+    this.round += (gap - Math.round(gap)) * (this.fresh ? 1 : 1 - Math.exp(-10 * dt));
     const eyes = five ? five.mate : c.strolls ? { x: c.x + c.vx * 9, y: 1.2, z: c.z + c.vz * 9 } : swing || c.keen || this.ahead ? c.ball : { ...c.them, y: 1.3 };
     const off = Math.hypot(eyes.x - c.x, eyes.z - c.z);
     const look = wrap(to(eyes) - this.turn);
@@ -401,6 +427,8 @@ const OPEN = 0.5;
 export const TOGETHER = 0.5;
 /** How far the hips turn away from the ball in a sprint, how far a neck turns, and how fast a body can. */
 const HIPS = 1.15;
+/** How far hips and legs turn away from the chest to run somewhere. */
+const LEGS = 1.3;
 export const NECK = 1.35;
 const SPINS_AT = 11;
 
@@ -409,6 +437,11 @@ export const SPIN = { from: 1.02, time: 0.62 };
 
 /** Metres covered by a left and a right step at speed v. On the way to a ball they are shorter and quicker than those of somebody who goes for a walk. */
 export const strideFor = (v: number, strolls = false): number => (strolls ? 0.75 + 0.5 * v : 0.72 + 0.4 * v);
+/** Steps to the side and backwards are this much shorter. Longer ones to the side would cross. */
+const SHUFFLE = 0.48;
+const BACK = 0.65;
+/** The least that somebody steps on court, in left and right steps a second. */
+const LIVELY = 1.8;
 /** Nobody can speed up or brake harder than this, in metres per second per second. */
 const HARD = 9;
 
