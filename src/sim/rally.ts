@@ -3,7 +3,7 @@ import { Contact, KINDS, Kind, findContacts, standAt, type ContactKind } from '.
 import { facing, partnerOf, teamOf, type Team } from './court.ts';
 import { CRAFT, Rules } from './craft.ts';
 import { BACK, LOOKOUT, MID, NET, coverSpot, lineAfter, lineDepth, spotX, type Line } from './formation.ts';
-import { bodyAt, setOff, type Body, type Legs, type Spot } from './movement.ts';
+import { bodyAt, brake, setOff, type Body, type Legs, type Spot } from './movement.ts';
 import { End, Flight, losesPoint, simulate, type EndKind, type Launch } from './physics.ts';
 import { Rng, hash } from './rng.ts';
 import { rhythmOf } from './signature.ts';
@@ -707,6 +707,7 @@ export class Rally {
     for (const i of [a, b]) {
       const body = bodies[i]!;
       body.delay = readDelay(ctx, i, body, this.hitter, awaited(ctx, c, body, stroke.read), surprise);
+      if (ctx.rules >= Rules.Brake) brake(body);
     }
     if (!serve) this.notice(team, ch.tx);
 

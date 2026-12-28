@@ -176,7 +176,7 @@ const UP = 0.6;
 /** Seconds after the hit in which the player still counts for more than the ball. */
 const STAYS = 0.1;
 /** Seconds before and after a moment that count for where the camera looks. */
-const CALM = 0.24;
+const CALM = 0.26;
 
 /** Where a point is, seen from a camera: radians to the right of straight ahead (away from us), radians up, metres. */
 interface Aim { yaw: number; tilt: number; away: number }
