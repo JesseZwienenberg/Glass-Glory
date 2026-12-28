@@ -18,7 +18,7 @@ export interface Again {
 export const RAISED = 0.05;
 
 /** Starts it. `whole`: from the serve and not only the end. `say` gets the words, and the director says when it is over (`on.end`). */
-export function showAgain(d: Director, film: Film, names: Names, whole: boolean, say: (a: Again) => void): void {
+export function showAgain(d: Director, film: Film, names: Names, whole: boolean, say: (a: Again) => void, lift = RAISED): void {
   const what = rerunOf(film, whole);
   const more = what.from > 0;
   const { shout, line } = endingOf(film, names);
@@ -37,5 +37,5 @@ export function showAgain(d: Director, film: Film, names: Names, whole: boolean,
       say({ what: m.plain ? shotText(shot, contact.kind).name : momentName(film, m), who: names.names[hitter]!, more });
     }
   };
-  d.rerun(film, what, RAISED);
+  d.rerun(film, what, lift);
 }

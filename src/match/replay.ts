@@ -5,7 +5,7 @@
  */
 import { Kind } from '../sim/contact.ts';
 import { teamOf } from '../sim/court.ts';
-import type { Film, Stroke } from './film.ts';
+import type { Film } from './film.ts';
 import { TRICK_TEXT, type Trick } from './tricks.ts';
 
 export interface Moment {
@@ -30,7 +30,7 @@ export function momentsOf(film: Film): Moment[] {
   // There can only be one of those: after it the point is over, or goes on as any other. A tap that they got back was not worth much.
   const caught = strokes.findLastIndex((s, i) => {
     const won = i === strokes.length - 1 && over?.winner === teamOf(s.hitter);
-    return s.shot === 'tapout' ? won || leaves(s) : s.shot === 'hook' && (won || i < strokes.length - 1);
+    return s.shot === 'tapout' ? won || leaves(film, i) : s.shot === 'hook' && (won || i < strokes.length - 1);
   });
   return [...new Set([caught < 0 ? best ?? -1 : -1, trick, caught])].filter((i) => i >= 0).sort((a, b) => a - b)
     .map((stroke) => ({ stroke, outside: strokes[stroke]!.contact.kind === Kind.Outside }));
@@ -63,9 +63,13 @@ export function rerunOf(film: Film, whole = false): Rerun {
 export function momentName(film: Film, { stroke }: Moment): string {
   const s = film.strokes[stroke]!;
   if (s.trick) return TRICK_TEXT[s.trick].name;
-  if (s.shot === 'tapout') return leaves(s) ? 'Tapped out!' : 'Tapped down!';
+  if (s.shot === 'tapout') return leaves(film, stroke) ? 'Tapped out!' : 'Tapped down!';
   return s.shot === 'hook' ? 'Over the net!' : 'From outside!';
 }
 
-/** Whether it left the court over the side after its bounce, also when somebody ran out and fetched it. */
-const leaves = (s: Stroke): boolean => s.path.out !== null;
+/** Whether a ball really left the court over the side after its bounce, also when somebody ran out and fetched it. Not when they hit it back before that. */
+function leaves({ strokes }: Film, i: number): boolean {
+  const { out } = strokes[i]!.path;
+  const next = strokes[i + 1];
+  return out !== null && (next === undefined || next.contact.t >= out.t);
+}
