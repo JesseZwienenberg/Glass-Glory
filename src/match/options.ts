@@ -4,7 +4,7 @@ import { HALF_WIDTH, SERVICE_LINE, facing, teamOf } from '../sim/court.ts';
 import { lineAfter, lineDepth, spotX } from '../sim/formation.ts';
 import { outerX, outerY } from '../sim/movement.ts';
 import type { Choice, Rally } from '../sim/rally.ts';
-import { OVER_SIDE, POWER_OF, SERVE_TARGETS, SHOT_SPECS, SPINS, clampSpin, flightTime, gateAim, intoNet, legalShots, netAim, overSide, riskAt, strokeOf } from '../sim/shots.ts';
+import { OVER_SIDE, POWER_OF, SERVE_TARGETS, SHOT_SPECS, SPINS, clampSpin, flightTime, gateAim, intoNet, legalShots, netAim, netOpen, overSide, riskAt, strokeOf } from '../sim/shots.ts';
 import type { Shot } from '../sim/types.ts';
 
 export interface Blocked {
@@ -54,13 +54,20 @@ function blockedFor(c: Contact, isReturn: boolean, legal: readonly Shot[]): Bloc
   return out.slice(0, 2);
 }
 
+/**
+ * What the list on screen has for a ball that I take like this. From past the net hardly any ball through the gate wins the point,
+ * and the one into their net nearly always does, so the first is not on it.
+ */
+export const listed = (c: Contact, isReturn: boolean): Shot[] =>
+  legalShots(c, isReturn).map((s) => s.name).filter((s) => !(isGate(c.kind, s) && netOpen(c)));
+
 /** The ways to take this ball, earliest first. */
 export function waysOf(r: Rally): Way[] {
   return r.contacts
     .filter((c) => c.ok)
     .sort((a, b) => a.t - b.t)
     .map((c) => {
-      const shots = legalShots(c, r.isReturn).map((s) => s.name);
+      const shots = listed(c, r.isReturn);
       return { kind: c.kind, name: WAY_NAMES[c.kind === Kind.High && c.walls > 0 ? Kind.Glass : c.kind], contact: c, shots, blocked: c.kind === Kind.Serve ? [] : blockedFor(c, r.isReturn, shots) };
     });
 }
@@ -148,7 +155,8 @@ export function plainTarget(r: Rally, contact: ContactKind, shot: Shot): [number
     const [across, depth] = SERVE_TARGETS[1]!;
     return [across * side, depth * dir];
   }
-  if (isGate(contact, shot)) return gateAim(r.contacts[contact]!, 0, 6 * dir);
+  // Short and down the side that I am on: to the middle it comes to them at the net, at ease.
+  if (isGate(contact, shot)) return gateAim(r.contacts[contact]!, 3.4 * Math.sign(r.contacts[contact]!.x), 4 * dir);
   if (intoNet(r.contacts[contact]!, shot)) return netAim(r.contacts[contact]!, 2 * Math.sign(r.contacts[contact]!.x));
   // A kick smash goes to where it leaves over the side, on the far side of the court.
   if (shot === 'kick') {
@@ -225,7 +233,8 @@ export function plainChoice(r: Rally, contacts: readonly Contact[] = r.contacts)
   let best: Contact | null = null;
   for (const c of contacts) if (c.ok && (!best || eased(c) > eased(best))) best = c;
   const contact = best!.kind;
-  const shot = legalShots(best!, r.isReturn)[0]!.name;
+  // Into their net is a risk, so that has to be my own idea.
+  const shot = listed(best!, r.isReturn).find((s) => !intoNet(best!, s))!;
   const [tx, ty] = plainTarget(r, contact, shot);
   return withSpot(r, { contact, shot, risk: 'normal', power: 0, spin: usualSpin(shot, best!), tx, ty, px: NaN, py: NaN });
 }

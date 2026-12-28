@@ -189,9 +189,9 @@ export function lookAside(rig: Rig, shot: Shot, ball: { x: number; z: number }, 
 /** The most that a low camera turns after a ball that goes past me into the side fence, in degrees. */
 const AFTER = 100;
 
-/** How far a low camera has to swing before a place beside me is in the picture, in degrees: see `swing`. */
-export function swingTo(rig: Rig, shot: Shot, to: { x: number; z: number }, me: { x: number; z: number } | null = null): number {
-  const room = THREE.MathUtils.radToDeg(Math.atan(Math.tan(rad(shot.fov / 2)) * rig.aspect)) * 0.65;
+/** How far a low camera has to swing before a place beside me is in the picture, in degrees: see `swing`. `edge`: how far from the middle that may be, 1 is the side of the picture. */
+export function swingTo(rig: Rig, shot: Shot, to: { x: number; z: number }, me: { x: number; z: number } | null = null, edge = 0.65): number {
+  const room = THREE.MathUtils.radToDeg(Math.atan(Math.tan(rad(shot.fov / 2)) * rig.aspect)) * edge;
   let by = 0;
   // Swinging around me moves the camera too, so what is left to turn has to be looked at again.
   for (let k = 0; k < (me ? 6 : 1); k++) {

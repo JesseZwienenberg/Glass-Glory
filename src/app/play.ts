@@ -8,6 +8,7 @@ import { SERVICE_LINE, facing, teamOf } from '../sim/court.ts';
 import { fenceEdge, previewShot, type ShotPreview } from '../sim/preview.ts';
 import type { Choice } from '../sim/rally.ts';
 import { addPoint, cloneScore, currentServer, type Score } from '../sim/score.ts';
+import { intoNet } from '../sim/shots.ts';
 import type { Shot } from '../sim/types.ts';
 import { shotLine } from '../content/help.ts';
 import { LATER_TEXT, TRAIT_TEXT, shotText } from '../data/shots.ts';
@@ -724,7 +725,7 @@ export class Play {
       ...BLANK, incoming, come: [freeze, contact], beyond: this.seesGlass() ? (incoming?.dead ?? null) : null, contact: start,
       wish: this.movedTarget ? { x: choice.tx, y: choice.ty } : null, mine: this.movedTarget,
     } : {
-      ellipse: p.ellipse, mine: this.movedTarget,
+      ellipse: p.ellipse, mine: this.movedTarget, toNet: intoNet(start, choice.shot),
       box: serve ? { x0: Math.min(0, side * 5), x1: Math.max(0, side * 5), y0: 0, y1: SERVICE_LINE * dir } : { x0: -5, x1: 5, y0: 0, y1: 10 },
       fence: serve ? fenceEdge(r, choice) : null,
       focus: 'aim', ours: null, foes: serve || !light ? null : theirLight.field, from: AWAY, me: AWAY, goal: AWAY,

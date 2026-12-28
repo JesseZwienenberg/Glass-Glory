@@ -12,9 +12,9 @@ import { bodiesAfter, perfectFlight, previewShot, surpriseOf } from '../sim/prev
 import { advance, readDelay, type Choice, type Rally } from '../sim/rally.ts';
 import { Rng } from '../sim/rng.ts';
 import { aimed } from '../sim/rollout.ts';
-import { SPINS, allIdeasFor, flightTime, gauge, ideasFor, intoNet, legalShots, solveLaunch, strokeOf } from '../sim/shots.ts';
+import { SHOT_SPECS, SPINS, allIdeasFor, flightTime, gauge, ideasFor, intoNet, legalShots, solveLaunch, strokeOf } from '../sim/shots.ts';
 import { ATTRIBUTES, type Attribute } from '../sim/types.ts';
-import { mateSpot, plainChoice, plainTarget, usualSpin, withSpot } from './options.ts';
+import { listed, mateSpot, plainChoice, plainTarget, usualSpin, withSpot } from './options.ts';
 
 /** Grid over one half of the court, for the zones that are drawn on it. */
 export const GRID_X = 28;
@@ -163,8 +163,10 @@ export function startChoice(r: Rally, contacts: readonly Contact[] = r.contacts)
   const dir = facing(teamOf(r.hitter));
   let safest: Choice | null = null;
   let most = 0;
-  for (const spec of legalShots(c, r.isReturn)) {
-    const { name: shot } = spec;
+  for (const shot of listed(c, r.isReturn)) {
+    // One that loses the point at once when it goes wrong is not what somebody starts with.
+    if (intoNet(c, shot)) continue;
+    const spec = SHOT_SPECS[shot];
     const first = plainTarget(r, c.kind, shot);
     const others = ideasFor(spec, c)[0]!.targets.map(([x, y]): [number, number] => [x * dir, y * dir]).filter(([x, y]) => x !== first[0] || y !== first[1]);
     for (const [tx, ty] of [first, ...others]) {
@@ -283,11 +285,11 @@ export function openOptions(r: Rally): Choice[] {
   const fields = [newField(), newField()] as const;
   for (const c of r.contacts) {
     if (!c.ok || c.kind === Kind.Serve) continue;
-    for (const spec of legalShots(c, r.isReturn))
-      for (const idea of allIdeasFor(spec, c)) {
+    for (const shot of listed(c, r.isReturn))
+      for (const idea of allIdeasFor(SHOT_SPECS[shot], c)) {
         const ch = aimed(idea, c.kind, 0, 7 * sign);
-        if (intoNet(c, spec.name)) {
-          [ch.tx, ch.ty] = plainTarget(r, c.kind, spec.name);
+        if (intoNet(c, shot)) {
+          [ch.tx, ch.ty] = plainTarget(r, c.kind, shot);
           out.push(ch);
           continue;
         }

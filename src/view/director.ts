@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { HOME_COURT, courtFor, type CourtId } from '../data/courts.ts';
 import { GATE, HALF_WIDTH, teamOf } from '../sim/court.ts';
 import { isOutside } from '../sim/movement.ts';
+import { intoNet } from '../sim/shots.ts';
 import type { Steering } from '../match/helm.ts';
 import { ballAt, ballOn, strokeAt, type Film, type Mark, type Stroke } from '../match/film.ts';
 import { Restraint, TRICK_TEXT } from '../match/tricks.ts';
@@ -142,6 +143,8 @@ const DIP = { ends: 0.3, skips: 0.15, back: 0.4 } as const;
 const APPROACH = 3;
 /** `beside` from which somebody runs past the benches, where a court next door may stand. */
 const PAST = 2.5;
+/** How far from the middle of a low view the net is when I aim at it from their side: 1 is the edge. */
+const TO_NET = 0.3;
 /** Metres inside the gate in which somebody who comes back in still counts as outside. */
 const IN_THE_GATE = 0.6;
 /** Pixels to swipe from the middle to the furthest angle: slowly, because it takes only a few degrees to see depth. */
@@ -1131,6 +1134,11 @@ export class Director {
       const shot = eyes ? eyesAt(this.rig, contact.x, -contact.y, true, this.turns.eyes) : headAt(this.rig, me.x, me.z, true, this.turns.head);
       const turned = (to: Spot | null): Shot => {
         const s = { ...shot, look: shot.look.clone() };
+        if (to && l.toNet) {
+          // Through my own eyes it stays there when time goes on, until the ball is down.
+          this.swung = swingTo(this.rig, s, { x: to.x, z: -to.y }, eyes ? null : me, TO_NET);
+          return swing(s, this.swung, eyes ? null : me);
+        }
         if (to) lookAside(this.rig, s, { x: to.x, z: -to.y }, 16, eyes ? null : me);
         return s;
       };
@@ -1209,6 +1217,11 @@ export class Director {
   private intoFence(f: Film): { x: number; z: number } | null {
     const i = strokeAt(f, this.t);
     const s = f.strokes[i];
+    // And my own ball into their net, which is beside me when I am outside. From behind my head I see that anyway, and turning would lose me.
+    if (this.view === 'eyes' && s?.hitter === this.me && intoNet(s.contact, s.shot) && !(f.over && this.t > f.over.at + 0.4)) {
+      const net = s.path.marks[0];
+      return net ? { x: net.x, z: -net.y } : null;
+    }
     if (!s || s.hitter < 2 || (f.over && this.t > f.over.at + 0.4)) return null;
     const fence = s.path.marks.find((m) => m.on === 'mesh' && m.y < 0 && Math.abs(m.x) > HALF_WIDTH - 0.1);
     if (!fence) return null;

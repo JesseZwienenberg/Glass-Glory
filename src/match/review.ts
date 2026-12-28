@@ -10,7 +10,7 @@ import { estimate, playOut } from '../sim/policy.ts';
 import { Rally, newChoice, type Choice } from '../sim/rally.ts';
 import { hash } from '../sim/rng.ts';
 import { LINES, listOptions, withLine } from '../sim/rollout.ts';
-import { powerOf, spinOf } from './options.ts';
+import { listed, powerOf, spinOf } from './options.ts';
 import { openOptions, startChoice } from './read.ts';
 import { packChoice, rewind, unpackChoice, type PointLog } from './session.ts';
 
@@ -173,8 +173,9 @@ function sift(bench: Bench, plan: ReviewPlan, keep: Candidate[]): Candidate[] {
     .map((o) => new Candidate(o, estimate(r, o)))
     .sort((a, b) => b.prior - a.prior)
     .slice(0, plan.field);
-  // The usual targets, and for each shot the place where they are least at ease.
-  let field = [...promising(listOptions(r)), ...promising(openOptions(r))];
+  // Only what is on the list: the usual targets, and for each shot the place where they are least at ease.
+  const onScreen = (o: Choice): boolean => listed(r.contacts[o.contact]!, r.isReturn).includes(o.shot);
+  let field = [...promising(listOptions(r).filter(onScreen)), ...promising(openOptions(r))];
   const all = [...field, ...keep];
   for (const c of all) bench.run(c, plan.rounds[0]);
   // The estimate ranks well, but its level is off.
