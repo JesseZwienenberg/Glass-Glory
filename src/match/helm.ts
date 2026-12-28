@@ -21,6 +21,8 @@ const FASTER = 0.1;
 const BRAKE = 0.12;
 /** Nobody can go on this close to where they may not go, so they go along it. */
 const AGAINST = 0.12;
+/** The share of my speed from which somebody who stands still at an edge sets off along it: a bit more than it takes to go on, for a thumb that trembles. */
+const STARTS_AT = 0.3;
 /** How much of a push has to go along that edge before it is a wish to go along it. Nobody holds a thumb straight to the degree. */
 const STRAIGHT = 0.34;
 
@@ -241,8 +243,9 @@ export class Helm {
     const push = wish.kind === 'push' ? wish : null;
     const way = push && wayOut(this.seat, me, push.x, push.y, exit);
     const goes = way !== null && way[2] > 0;
-    // Stopping is said once: asked again, the place where I come to a stop would run ahead of me.
-    if (!goes && push && told?.still) return null;
+    // Stopping is said once: asked again, the place where I come to a stop would run ahead of me. And a thumb that trembles between
+    // staying and going along the edge stays.
+    if (push && told?.still && way![2] < STARTS_AT) return null;
     const pace = goes ? Math.round(way[2] * (push!.pace ?? 1) * 100) / 100 : 1;
     const [x, y] = goes ? way
       : wish.kind === 'to' ? clampSpot(team, wish.x, wish.y, exit?.side)
