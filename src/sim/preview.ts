@@ -5,7 +5,7 @@ import { timeToReach, type Body } from './movement.ts';
 import { BALL_RADIUS, End, Ev, Flight, free, freeFlight, losesPoint, simulate, type Launch, type Physics, type ServeBox } from './physics.ts';
 import { advance, followDelay, readDelay, readiness, recoverDelay, strainOf, type Choice, type Rally } from './rally.ts';
 import { Rng } from './rng.ts';
-import { flightTime, intoNet, newStroke, paceOf, perturb, solveLaunch, spreadFactor, spreadOf, strokeOf, type Spread } from './shots.ts';
+import { dropsFrom, flightTime, intoNet, newStroke, paceOf, perturb, solveLaunch, spreadFactor, spreadOf, strokeOf, type Spread } from './shots.ts';
 
 /**
  * What the player may see while choosing. Everything here comes from the functions that also
@@ -101,7 +101,7 @@ const serveBoxOf = (r: Rally, ch: Choice): ServeBox | null =>
 function plan(r: Rally, ch: Choice, l: Launch): number {
   const { skills } = r.ctx.seats[r.hitter]!;
   const c = r.contacts[ch.contact]!;
-  strokeOf(skills, ch, stroke);
+  strokeOf(skills, ch, stroke, dropsFrom(c));
   const time = flightTime(c, stroke, ch.tx, ch.ty);
   solveLaunch(r.ctx.physics, stroke, c, time, ch.tx, ch.ty, l);
   return time;
@@ -261,7 +261,7 @@ export function bodiesAfter(r: Rally, ch: Choice): Body[] {
   const { skills } = seats[h]!;
   const team = teamOf(h);
   const c = r.contacts[ch.contact]!;
-  const { read } = strokeOf(skills, ch, stroke);
+  const { read } = strokeOf(skills, ch, stroke, dropsFrom(c));
   const bodies = r.bodies.map((from, i) => {
     const b = { ...from };
     const legs = seats[i]!.legs;

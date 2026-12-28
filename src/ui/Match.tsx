@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { Kind } from '../sim/contact.ts';
 import { teamOf } from '../sim/court.ts';
-import { SHOT_SPECS, SPINS } from '../sim/shots.ts';
+import { SHOT_SPECS, SPINS, dropsFrom } from '../sim/shots.ts';
 import type { Shot } from '../sim/types.ts';
-import { LATER_NOTE, LATER_TEXT, POWER_TEXT, SHOT_TEXT, shotText } from '../data/shots.ts';
+import { DROP_TEXT, LATER_NOTE, LATER_TEXT, POWER_TEXT, SHOT_TEXT, shotText } from '../data/shots.ts';
 import { spinName, spinSays } from '../match/explain.ts';
 import type { Rise } from '../match/film.ts';
 import { describeContact, powerOf, shotsAt, usualSpin } from '../match/options.ts';
@@ -291,8 +291,9 @@ function Dials({ p, d }: { p: Play; d: Decision }) {
   const power = POWER_TEXT.filter((t) => powerOf(choice) >= t.from).at(-1)!;
   const { contact } = d.ways.find((w) => w.kind === choice.contact)!;
   const { kind } = SPINS[choice.shot];
+  const soft = powerOf(choice) <= -0.75 && (choice.shot === 'volley' || (choice.shot === 'ground' && dropsFrom(contact)));
   const usual = usualSpin(choice.shot, contact);
-  const says = { power: lob ? power.lob : power.drive, spin: spinSays(choice, usual, contact.speed) };
+  const says = { power: soft ? DROP_TEXT : lob ? power.lob : power.drive, spin: spinSays(choice, usual, contact.speed) };
   return (
     <div class="dials">
       <Dial

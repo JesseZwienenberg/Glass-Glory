@@ -6,8 +6,8 @@ import { seatOf, type Seat } from '../sim/context.ts';
 import { timeToReach } from '../sim/movement.ts';
 import { surpriseOf } from '../sim/preview.ts';
 import { strainOf, type Choice, type Rally } from '../sim/rally.ts';
-import { SHOT_SPECS, gauge, legalShots, paceOf, spreadFactor, strokeOf } from '../sim/shots.ts';
-import { powerOf } from './options.ts';
+import { SHOT_SPECS, dropsFrom, gauge, legalShots, paceOf, spreadFactor, strokeOf } from '../sim/shots.ts';
+import { powerOf, spinOf } from './options.ts';
 
 export interface AtWork {
   id: string;
@@ -21,7 +21,7 @@ const WORTH_SAYING = 0.02;
 
 /** What more spin does to the bounce, for each kind of shot. */
 const bounce = (ch: Choice): string =>
-  ch.shot === 'kick' ? 'jumps higher' : ch.shot === 'rulo' ? 'grips the fence' : ch.shot === 'drop' || (ch.shot === 'volley' && powerOf(ch) <= -0.5) ? 'dies sooner' : SHOT_SPECS[ch.shot].top > 0 ? 'dips more' : 'stays low';
+  ch.shot === 'kick' ? 'jumps higher' : ch.shot === 'rulo' ? 'grips the fence' : ch.shot === 'drop' || ((ch.shot === 'volley' || (ch.shot === 'ground' && spinOf(ch) < 0)) && powerOf(ch) <= -0.5) ? 'dies sooner' : SHOT_SPECS[ch.shot].top > 0 ? 'dips more' : 'stays low';
 
 /** More than this about one signature is not read in the middle of a rally. The first ones explain the rest. */
 const MOST_SAID = 2;
@@ -55,7 +55,7 @@ function effectOf(r: Rally, s: Seat, ch: Choice, me: Seat): Effect {
   const time = serve ? 1 : c.slack + needs(me) - needs(s);
   c.slack = Math.max(0, time);
   gauge(s.player, c, r.ctx.rules);
-  const stroke = strokeOf(s.skills, ch);
+  const stroke = strokeOf(s.skills, ch, undefined, dropsFrom(c));
   return {
     spread: spreadFactor(stroke, c, strainOf(r, s, ch.tx)), pace: paceOf(stroke, c), spin: stroke.top || stroke.side ? stroke.spin : 1,
     read: stroke.read * surpriseOf(r, ch, s.flair?.habits ?? 1), recovery: stroke.recovery, loft: ch.shot === 'lob' ? (s.flair?.loft ?? 1) : 1,
