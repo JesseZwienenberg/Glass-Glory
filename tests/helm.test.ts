@@ -57,6 +57,17 @@ describe('my finger', () => {
     }
   });
 
+  test('that points almost exactly along the net or the glass takes me along it at full speed', () => {
+    for (const hair of [-0.03, -0.015, -0.001, 0, 0.001, 0.015, 0.03]) {
+      const [x, , atNet] = wayOut(0, at(-2, -0.9), 1, hair);
+      expect(x).toBeCloseTo(4.4);
+      expect(atNet).toBeGreaterThan(0.95);
+      const [, y, atGlass] = wayOut(0, at(4.4, -5), hair, -1);
+      expect(y).toBeCloseTo(-9.4);
+      expect(atGlass).toBeGreaterThan(0.95);
+    }
+  });
+
   test('that trembles between staying at the net and going along it stays', () => {
     const helm = new Helm(0);
     let told = 0;
