@@ -54,9 +54,11 @@ export const Rules = {
   Passed: 21,
   /** Catching a smash that goes back over the net takes practice: whoever is not among the best needs more time for it, and from level 4 on hardly anybody does it. */
   Practice: 22,
+  /** Every ball that gets to the wire of the fence comes off it in its own direction, whoever waits for it has to react to that, and hardly any ball drops straight down. */
+  Rattle: 23,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
-export const NOW: Rules = Rules.Practice;
+export const NOW: Rules = Rules.Rattle;
 
 /** The average attribute of a level 8 and of the very best, a level 0. */
 const NOVICE = 41;

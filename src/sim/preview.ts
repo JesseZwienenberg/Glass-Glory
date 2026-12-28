@@ -25,8 +25,8 @@ export interface ShotPreview {
   fence: number;
   /** Where along the net the ones that hit it end up: the middle, and half the width of most of them. */
   low: { x: number; wide: number };
-  /** Chance that it is good and the wire of the fence then holds it, so that it drops straight down. */
-  drops: number;
+  /** How hard it goes into that wire, over all tries: 0 for the ones that are out or that don't get there. See `Flight.into`. */
+  into: number;
   /** Speed at the racket in m/s. */
   speed: number;
   /** The share of the pace of this swing that is lost because the ball has to get up over the net first. */
@@ -144,7 +144,7 @@ export function previewShot(r: Rally, ch: Choice, out: Flight = new Flight()): S
   let fence = 0;
   let sum = 0;
   let squares = 0;
-  let drops = 0;
+  let into = 0;
   let counted = 0;
   const behind = intoNet(r.contacts[ch.contact]!, ch.shot);
   const [atX, atY] = [new Moments(), new Moments()];
@@ -157,7 +157,7 @@ export function previewShot(r: Rally, ch: Choice, out: Flight = new Flight()): S
     counted++;
     if (!losesPoint(trial.end)) {
       good++;
-      drops += trial.hold;
+      into += trial.into;
       if (behind) {
         atX.add(trial.evX[0]!);
         atY.add(trial.evY[0]!);
@@ -216,7 +216,7 @@ export function previewShot(r: Rally, ch: Choice, out: Flight = new Flight()): S
     net: counted ? net / counted : 0,
     fence: counted ? fence / counted : 0,
     low: { x: net ? sum / net : 0, wide: net ? 1.6 * Math.sqrt(Math.max(0, squares / net - (sum / net) ** 2)) : 0 },
-    drops: counted ? drops / counted : 0,
+    into: counted ? into / counted : 0,
     speed: Math.hypot(nominal.vx, nominal.vy, nominal.vz),
     slowed: stroke.apex > 0 ? 0 : Math.max(0, 1 - Math.hypot(ch.tx - startX(nominal, ch.shot), ch.ty - nominal.y) / (paceOf(stroke, r.contacts[ch.contact]!) * time)),
   };
