@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { fenceSays, wildOf, wireSpot } from '../src/match/wire.ts';
 import { finishOf, newFilm, offFence, place, shoot } from '../src/match/film.ts';
-import { plainTarget } from '../src/match/options.ts';
+import { plainTarget, powerOf, withPower } from '../src/match/options.ts';
 import { endingOf } from '../src/match/story.ts';
 import { contextOf, playBy } from '../src/sim/context.ts';
 import { Contact, KINDS, STRAY, findContacts } from '../src/sim/contact.ts';
@@ -235,12 +235,35 @@ describe('the side fence', () => {
     expect([physics.holds, physics.rattles]).toEqual([true, false]);
   });
 
-  test('what the screen says about it is true', () => {
-    let helped = 0;
+  test('what the screen says about it is true, and what it advises wins points', () => {
+    /** What each piece of advice asks for. */
+    const follow: readonly (readonly [RegExp, (c: Choice) => Choice])[] = [
+      [/More power/, (c) => withPower(c, Math.min(1, powerOf(c) + 0.5))],
+      [/closer to the net/, (c) => ({ ...c, ty: c.ty * 0.75 })],
+      [/closer to the side line/, (c) => ({ ...c, tx: Math.sign(c.tx) * Math.min(4.5, Math.abs(c.tx) + 0.6) })],
+      [/short and wide/, (c) => ({ ...c, tx: Math.sign(c.tx) * 4, ty: Math.sign(c.ty) * 3.5 })],
+      [/other fence/, (c) => ({ ...c, tx: -Math.sign(c.tx) * 4, ty: Math.sign(c.ty) * 3.5 })],
+    ];
+    /** How often this one wins the point, over the same rallies for every choice. */
+    const wins = (r: Rally, c: Choice): number => {
+      let won = 0;
+      for (let i = 0; i < 24; i++) {
+        const a = new Rally(r.ctx).copyFrom(r);
+        a.seed = hash(i, 5);
+        a.play({ ...c });
+        while (!a.over) a.play(decide(a, newChoice()));
+        if (a.winner === teamOf(r.hitter)) won++;
+      }
+      return won / 24;
+    };
+    const said = new Set<number>();
     let often = 0;
-    for (const { r, ch } of rulos(30, 0.3))
-      for (const [power, spin] of [[-0.8, 0.2], [0, 0.2], [0.6, 0.2], [0.4, 0.8]] as const) {
-        const mine = { ...ch, power, spin };
+    let quiet = 0;
+    let gain = 0;
+    let n = 0;
+    for (const { r, ch } of rulos(18, 0.3))
+      for (const [power, spin, tx, ty] of [[0, 0, 1, 1], [0.6, 0.6, 1, 1], [0, 0.4, 0.4, 2], [0, 0.4, -0.8, 1.6]] as const) {
+        const mine = { ...withPower(ch, power), spin, tx: ch.tx * tx, ty: ch.ty * ty };
         const p = previewShot(r, mine);
         const says = fenceSays(r, mine, p);
         expect(says.length, says).toBeLessThan(100);
@@ -248,44 +271,24 @@ describe('the side fence', () => {
           often++;
           expect(p.into / p.chanceIn).toBeGreaterThan(8);
         }
-        const change = /More power/.test(says) ? { power: Math.min(1, power + 0.5) } : /More topspin/.test(says) ? { spin: Math.min(1, spin + 0.5) } : null;
-        if (!change) continue;
-        helped++;
-        expect(perfectFlight(r, { ...mine, ...change }).into, says).toBeGreaterThan(p.flight.into);
-      }
-    expect(helped).toBeGreaterThan(10);
-    expect(often).toBeGreaterThan(3);
-  });
-
-  test('it knows a better place to aim at when I aim at the wrong one', () => {
-    const said = { here: 0, there: 0, none: 0 };
-    for (const { r, ch } of rulos(16, 0.6))
-      for (const side of [1, -1])
-        for (const [tx, ty] of [[1, 3.4], [2.5, 7.5], [4.2, 6]] as const) {
-          const mine = { ...ch, power: 0, spin: 0.6, tx: side * tx, ty: ty * facing(teamOf(r.hitter)) };
-          const p = previewShot(r, mine);
-          const says = fenceSays(r, mine, p);
-          expect(says.length, says).toBeLessThan(110);
-          /** The best of a few places near the net, on this side or on the other, with the swing it talks about. */
-          const best = (where: number, swing: Partial<Choice>): number =>
-            Math.max(...[3.3, 3.9, 4.5].flatMap((x) => [2.6, 3.4, 4.4].map((y) => {
-              const f = perfectFlight(r, { ...mine, ...swing, tx: where * side * x, ty: y * facing(teamOf(r.hitter)) });
-              return losesPoint(f.end) ? 0 : f.into;
-            })));
-          const swing = /more power/.test(says) ? { power: 0.5, spin: 1 } : /more topspin/.test(says) ? { spin: 1 } : {};
-          if (/short and wide/.test(says)) {
-            said.here++;
-            expect(best(1, swing), says).toBeGreaterThan(p.flight.into + 1);
-          } else if (/other fence/.test(says)) {
-            said.there++;
-            expect(best(-1, swing), says).toBeGreaterThan(p.flight.into + 1);
-          } else if (/wider angle/.test(says)) {
-            said.none++;
-            for (const where of [1, -1]) for (const s of [{}, { power: 0.5, spin: 1 }]) expect(best(where, s)).toBeLessThan(5.6);
-          }
+        const help = follow.findIndex(([about]) => about.test(says));
+        // A puzzle doesn't get any, and what the fence does to the ball is the same line.
+        const without = fenceSays(r, mine, p, false);
+        expect(says.startsWith(without)).toBe(true);
+        expect(says === without, says).toBe(help < 0);
+        if (help < 0) {
+          quiet++;
+          continue;
         }
-    expect(said.here).toBeGreaterThan(5);
-    expect(said.there).toBeGreaterThan(5);
+        said.add(help);
+        n++;
+        gain += wins(r, follow[help]![1](mine)) - wins(r, mine);
+      }
+    expect(often).toBeGreaterThan(3);
+    expect(quiet).toBeGreaterThan(5);
+    expect(n).toBeGreaterThan(20);
+    expect(said.size).toBeGreaterThan(3);
+    expect(gain / n).toBeGreaterThan(0.05);
   });
 
   test('says nothing about a shot that has no business there', () => {
