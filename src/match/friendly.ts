@@ -25,8 +25,9 @@ export const FRIENDLY_LEVELS: readonly { level: number; line: string }[] = [
 /** Everybody plays at the level that was chosen, so whoever is on the other side: it is an even match. */
 function simOf(p: Person, level: number): SimPlayer {
   const made = makePlayer({ id: p.id, name: p.name, rating: level, side: p.side, style: p.style });
-  const [best, worst] = p.form ?? [0, 0];
-  return { ...made, attributes: raised(made.attributes, best + ((worst - best) * level) / 8) };
+  const [best, good, worst] = p.form ?? [0, 0, 0];
+  const extra = level < 2 ? best + ((good - best) * level) / 2 : good + ((worst - good) * (level - 2)) / 6;
+  return { ...made, attributes: raised(made.attributes, extra) };
 }
 
 /** Me: right-handed, on the left, and exactly what my style says, without the luck of the draw. */
