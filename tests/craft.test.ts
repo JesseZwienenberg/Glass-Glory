@@ -221,6 +221,18 @@ describe('a hard ball that is not left for the glass', () => {
     }
   });
 
+  test('costs little when it is guided back deep and a lot when it has to be a winner, unless it comes as hard as a smash', () => {
+    // A hard return, as it comes to somebody who runs in behind their serve, and a smash.
+    for (const [level, drive, smash] of [[4, -15, -20], [2, -16, -22], [0, -17.5, -24]] as const) {
+      const p = average(level);
+      const at = (power: number, vy: number): number => wide(p, 'volley', power, { vy, z: 0.9, slack: 0.25, beside: 0.5 });
+      expect(at(0, drive), `${level}`).toBeLessThan(0.75 * at(0, smash));
+      expect(at(0, drive), `${level}`).toBeLessThan(0.6 * at(1, drive));
+      expect(at(0.5, drive), `${level}`).toBeLessThan(0.75 * at(1, drive));
+      expect(at(0, drive), `${level}`).toBeLessThan(0.4 * wide(p, 'lob', 0, { vy: drive, z: 0.9, slack: 0.25, beside: 0.5 }));
+    }
+  });
+
   test('leaves the glass as the place to lob from, unless the ball comes up low there: then it is a ball to drive', () => {
     for (const level of [5, 2, 0]) {
       const p = average(level);

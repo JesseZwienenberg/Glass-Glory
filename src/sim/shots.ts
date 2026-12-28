@@ -254,6 +254,8 @@ export const SPINS: Record<Shot, SpinDial> = {
   drop: dial('slice', 0.4, -175),
   rulo: dial('topspin', 0.5, 400, { least: 150, dear: 0.6, tries: [0, 1] }),
 };
+/** The slice of a drop shot, on the dial of a drive. */
+export const DROP_SLICE = -Math.round((100 * SPINS.drop.usual * SPINS.drop.top) / SPINS.ground.back) / 100;
 /** When the dial of a kick smash still went down to no topspin at all, and all that spin cost a lot of pace. */
 const SPINS_FLAT: Readonly<Record<Shot, SpinDial>> = { ...SPINS, kick: dial('topspin', 0.75, 350, { cost: 0.4, dear: 3, drain: 0.15 }) };
 /** The ones that used to be cheaper. */
@@ -316,8 +318,8 @@ export interface Stroke {
 
 export const newStroke = (): Stroke => ({ spec: SHOT_SPECS.ground, pace: 0, margin: 0, apex: 0, spread: 1, absorb: 1, top: 0, side: 0, spin: 1, pull: 0, read: 1, recovery: 0, dip: 0, wobble: 1, heavy: 0, hand: 0, most: Infinity, far: 0, through: 0 });
 
-/** What this swing becomes in these hands. */
-export function strokeOf(k: Skills, ch: Swing, out: Stroke = newStroke()): Stroke {
+/** What this swing becomes in these hands. `soft` says whether a drive with hardly any power is a drop shot, see `dropsFrom`. */
+export function strokeOf(k: Skills, ch: Swing, out: Stroke = newStroke(), soft = false): Stroke {
   // A choice without spin is one from before there was a dial for it, and has to end the way it did.
   if (ch.spin === undefined) return plainStroke(k, SHOT_SPECS[ch.shot], swingOf(ch), out);
   const { id } = SHOT_SPECS[ch.shot];
@@ -335,6 +337,7 @@ export function strokeOf(k: Skills, ch: Swing, out: Stroke = newStroke()): Strok
     const hard = k.rules >= Rules.Craft && smashed(ch.shot);
     out.spread = k.spread[id]! * dearer(swing.spread, hard ? nerve * k.stretch[id]! : nerve);
     if (hard) out.most = (SWEET * harder(DIALS[ch.shot].at(-1)!.pace, k.stretch[id]!)) / pace;
+    if (soft && ch.shot === 'ground' && ch.power !== undefined && ch.power < POWER_OF.safe) soften(k, (POWER_OF.safe - ch.power) / (1 + POWER_OF.safe), out);
   }
   const d = (k.rules < Rules.Fence ? SPINS_BEFORE : k.rules < Rules.Outside ? SPINS_FLAT : SPINS)[ch.shot];
   const spin = clampSpin(ch.shot, ch.spin);
@@ -382,6 +385,24 @@ export function plainStroke(k: Skills, spec: ShotSpec, swing: RiskSpec, out: Str
   out.far = dialsOf(k.rules).far.less[spec.name] ?? 0;
   out.through = 0;
   return out;
+}
+
+/**
+ * The soft end of a drive, without its spin: from an easy swing (`share` 0) to a drop shot (1), as the volley has on its own dial. So
+ * nobody has to look for the drop shot on the list, and there is every ball in between.
+ */
+function soften(k: Skills, share: number, out: Stroke): void {
+  const { id: from } = SHOT_SPECS.ground;
+  const { id: to, margin, absorb } = SHOT_SPECS.drop;
+  const easy = RISK_SPECS.safe;
+  out.pace = mix(k.pace[from]! * easy.pace, k.pace[to]!, share);
+  out.margin = mix(SHOT_SPECS.ground.margin * easy.margin, margin, share);
+  out.spread = mix(k.spread[from]! * easy.spread, k.spread[to]!, share);
+  out.absorb = mix(SHOT_SPECS.ground.absorb, absorb, share);
+  out.spin = mix(k.spin[from]!, k.spin[to]!, share);
+  out.read = mix(k.read[from]!, k.read[to]!, share);
+  out.recovery = mix(k.recovery[from]!, k.recovery[to]!, share);
+  out.dip = mix(k.dip[from]!, k.dip[to]!, share);
 }
 
 /** The volley at one place on the dial of power, without its spin. */
@@ -555,6 +576,8 @@ export function gauge(p: SimPlayer, c: Contact, rules: Rules = NOW): Contact {
   c.jam = 0;
   c.hard = 0;
   c.low = 0;
+  c.kept = 1;
+  c.eased = 1;
   c.flair = flairOf(p);
   if (c.kind === Kind.Serve) return c;
   const a = p.attributes;
@@ -582,7 +605,13 @@ export function gauge(p: SimPlayer, c: Contact, rules: Rules = NOW): Contact {
     if (rules >= Rules.Press) {
       c.hard = hardOf(c.kind, c.speed, Math.hypot(c.vx, c.vy), dials.hard) * Math.exp(-dials.hard.block * q.blocking);
       c.low = lowOf(c.kind, c.z, dials.low);
-      m *= 1 + dials.hard.wide * (1 - dials.hard.weak * green) * c.hard;
+      const [stuck, wild] = [dials.jam.wide * (1 - dials.jam.weak * green) * c.jam, dials.hard.wide * (1 - dials.hard.weak * green) * c.hard];
+      m *= 1 + wild;
+      if (c.kind === Kind.Volley && dials.tempo.keep < 1) {
+        const { keep, from, to, slower } = dials.tempo;
+        c.kept = keep + (1 - keep) * Math.min(1, Math.max(0, (c.speed - from + slower[0] * green) / (to - from - (slower[1] - slower[0]) * green)));
+        c.eased = ((1 + c.kept * stuck) * (1 + c.kept * wild)) / ((1 + stuck) * (1 + wild));
+      }
     }
   }
   if (c.flair) m *= signed(c, c.flair);
@@ -663,6 +692,7 @@ function signed(c: Contact, { ball, net }: Flair): number {
 /** The trouble a ball gives for one particular shot. 1 is a training ball. */
 export const troubleFor = (c: Contact, { spec, absorb, through }: Pick<Stroke, 'spec' | 'absorb' | 'through'>): number =>
   c.trouble *
+  (spec.name === 'lob' ? 1 : paid(c.eased, through)) *
   // Swinging at a hard ball with everything there is.
   (1 + CRAFT.hard.wild * through * c.hard) *
   (1 + c.paceTrouble * absorb) *
@@ -670,6 +700,9 @@ export const troubleFor = (c: Contact, { spec, absorb, through }: Pick<Stroke, '
   // Lifting a ball over them without a bounce is a matter of feeling, and one that comes hard or low hardly lets itself be lifted.
   (spec.name === 'lob' ? (c.kind === Kind.Volley ? LOB_VOLLEY : 1) * (1 + CRAFT.hard.lob * c.hard + CRAFT.low.lob * c.low) : 1) *
   (intoNet(c, spec.name) ? NARROW : 1);
+
+/** From what a volley at the usual power pays for a hard ball to all of it for one with everything in it. */
+const paid = (least: number, through: number): number => (least === 1 ? 1 : least + (1 - least) * through ** CRAFT.tempo.bend);
 
 const LOB_VOLLEY = 1.35;
 /** Between the post and the fence, turned around and on the run: what that asks of somebody. */
@@ -793,7 +826,7 @@ export function flightTime(c: Contact, s: Stroke, tx: number, ty: number): numbe
   // Whoever only just gets the racket in the way does not hit it: it floats back. Unless they swing at it anyway.
   if (c.jam && s.through < 1) {
     const slowest = Math.sqrt((2 * Math.hypot(dist, c.z)) / Math.max(G, g));
-    if (slowest > time) time += (slowest - time) * Math.min(CRAFT.jam.most, CRAFT.jam.loose * c.jam) * (1 - s.through);
+    if (slowest > time) time += (slowest - time) * Math.min(CRAFT.jam.most, CRAFT.jam.loose * c.jam * c.kept) * (1 - s.through);
   }
   return time;
 }
@@ -895,6 +928,13 @@ const JUST_PAST = specs(['drop', 'ground', 'lob']);
 const FAR_PAST = specs(['drop', 'lob']);
 /** Where no way leads through it. */
 const OVER = specs(['lob']);
+/** Metres from the net from which a drop shot is out of reach for most people. */
+const DROP_FROM = 6;
+/** Whether a drive with hardly any power is a drop shot from here: after the bounce, and not too far back, unless somebody is known for it. */
+export const dropsFrom = (c: Contact): boolean =>
+  c.tidy && (c.kind === Kind.Ground || c.kind === Kind.Glass || c.kind === Kind.High) && Math.abs(c.y) < Math.max(DROP_FROM, c.flair?.dropFrom ?? 0);
+/** What a choice comes down to for where people go afterwards: a drive that soft is a drop shot. */
+export const meant = (ch: Swing, c: Contact): Shot => (ch.shot === 'ground' && (ch.power ?? 0) <= -0.75 && dropsFrom(c) ? 'drop' : ch.shot);
 /** For whoever can play a drop shot from the back. */
 const DROPS = new Map([GROUNDS, GLASS, GLASS_HIGH, GLASS_TIGHT].map((list) => [list, [...list.slice(0, 2), SHOT_SPECS.drop, ...list.slice(2)] as readonly ShotSpec[]]));
 
@@ -912,7 +952,7 @@ function usualShots(c: Contact, isReturn: boolean): readonly ShotSpec[] {
       return HIGH;
     case Kind.High:
       // Off the glass there is no overhead, however high it comes.
-      return c.walls ? GLASS_HIGH : HIGH;
+      return c.aside ? GLASS : c.walls ? GLASS_HIGH : HIGH;
     case Kind.Volley:
       return VOLLEYS;
     case Kind.Outside:
@@ -923,10 +963,11 @@ function usualShots(c: Contact, isReturn: boolean): readonly ShotSpec[] {
     case Kind.Ground:
       if (isReturn) return RETURN;
       if (depth > 8.4) return GLASS_TIGHT;
-      return depth < 6 ? SHORT_GROUNDS : GROUNDS;
+      return depth < DROP_FROM ? SHORT_GROUNDS : GROUNDS;
     default:
       if (isReturn) return RETURN;
-      if (c.z > 1.25 && depth < 8.6) return GLASS_HIGH;
+      // A bajada is for a ball that comes back high off the glass behind them.
+      if (c.z > 1.25 && depth < 8.6 && !c.aside) return GLASS_HIGH;
       return depth > 8.4 ? GLASS_TIGHT : GLASS;
   }
 }
@@ -959,9 +1000,11 @@ const WIDE: readonly (readonly Idea[])[] = SHOTS.map((shot) => {
     idea(shot, as(1), 1, tries.at(-1)!),
   ];
 });
+/** The drop shot as the soft end of a drive: with the slice of a drop shot, and with all of it. */
+const SOFT_DRIVES: readonly Idea[] = [...WIDE[SHOT_SPECS.ground.id]!, idea('ground', 'drop', -1, DROP_SLICE), idea('ground', 'drop', -1, -1)];
 /** Everything about a shot that is worth trying in a search: from soft to hard, and with less and more spin. */
 export const allIdeasFor = (spec: ShotSpec, c: Contact): readonly Idea[] =>
-  spec.name === 'volley' && !dropable(c) ? WIDE_FAR : c.kind === Kind.Outside ? throughGate(WIDE[spec.id]!, c) : WIDE[spec.id]!;
+  spec.name === 'volley' && !dropable(c) ? WIDE_FAR : c.kind === Kind.Outside ? throughGate(WIDE[spec.id]!, c) : spec.name === 'ground' && dropsFrom(c) ? SOFT_DRIVES : WIDE[spec.id]!;
 const WIDE_FAR = WIDE[SHOT_SPECS.volley.id]!.filter((i) => i.power! > -1);
 
 /** Where along the gate a ball can come in, from the net: around the post on their side, or over the net from ours. */

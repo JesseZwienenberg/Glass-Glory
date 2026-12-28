@@ -1,4 +1,5 @@
 /** Says in one or two sentences why a choice was good or what it gave away. */
+import { Kind } from '../sim/contact.ts';
 import { SHOT_SPECS, SPINS } from '../sim/shots.ts';
 import { facing, partnerOf, teamOf } from '../sim/court.ts';
 import type { ShotPreview } from '../sim/preview.ts';
@@ -12,9 +13,9 @@ import { powerOf, spinOf } from './options.ts';
 import { foresee, traitsOf } from './read.ts';
 
 const pct = (v: number): string => `${Math.round(v * 100)}%`;
-const lower = (c: Choice): string => (isDrop(c) ? 'drop volley' : shotNoun(c.shot, c.contact));
-/** A volley with hardly any power, just over the net. */
-const isDrop = (c: Choice): boolean => c.shot === 'volley' && powerOf(c) <= -0.75 && Math.abs(c.ty) < 3.8;
+const lower = (c: Choice): string => (isDrop(c) ? (c.shot === 'volley' ? 'drop volley' : 'drop shot') : shotNoun(c.shot, c.contact));
+/** A volley or a drive with hardly any power, just over the net. Through the gate it is something else. */
+const isDrop = (c: Choice): boolean => (c.shot === 'volley' || (c.shot === 'ground' && c.contact !== Kind.Outside && spinOf(c) <= 0.1)) && powerOf(c) <= -0.75 && Math.abs(c.ty) < 3.8;
 
 /** Which opponent a target belongs to, or the middle between them. */
 export function sideOf(c: Choice, team: number, n: Names): string {
