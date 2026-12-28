@@ -476,3 +476,5 @@ One line each: what was chosen, and why.
 - **"Full of spin" stands with the ball that comes off their side glass**: a circle that is suddenly bigger needs a reason.
 - **The body turns a third of the way to the glass for it**, and hits it with an ordinary forehand or backhand: that is how it is played, and nobody was measured doing it.
 - **Behind their own serve my player runs in by themselves, also without a thumb on the stick**: at 0.55 of their speed they were still 4 m from the net when a hard return came, took it at their feet, and that first volley had a ring of 6 to 8 m at level 0 where 3 was meant (Jesse, 28 December, about exactly that ball). Everywhere else they still walk.
+- **How often the computer players think of a side wall boast was set by hand, and nothing was trained again**: three times in a row newly trained weights lost to the present ones, and on the same balls they win as much with this shot on their list as without it.
+- **The drive near the net says "Hard, or soft as a drop shot"**: with only "Hard and deep" somebody who looks for the drop shot takes the chiquita, which hangs longer and wins less.
