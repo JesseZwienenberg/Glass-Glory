@@ -52,7 +52,7 @@ const WHEN: Partial<Record<Shot, string>> = {
   volley: 'Firm pushes them back, very soft drops it short.',
   bandeja: 'Against a lob, when you want to stay at the net.',
   vibora: 'Like the bandeja with more venom. Harder to control.',
-  rulo: 'Across the court, firm, with a lot of spin: nobody knows how it comes off the fence.',
+  rulo: 'Across the court, firm, with spin: the fence sends it anywhere.',
   smash: 'For a short, high ball. From far back it comes off their glass as a gift.',
   kick: 'For a short, high ball, when your smash can clear the fence.',
   drop: 'When they are both deep, and the ball is easy.',
@@ -74,7 +74,7 @@ export const HELP: Record<Topic, Help> = {
     entries: [
       { part: 'court', name: 'Yellow ring', sign: 'ring', text: 'Nine out of ten balls land inside. It grows with power, a hard ball or tired legs.' },
       { part: 'court', name: 'Red stripes', sign: 'out', text: 'What is out. In the ring: too far, or for a serve on into the side fence. On the net: there it may stay in the net, and the brighter, the more often.' },
-      { part: 'court', name: 'Yellow arrows on the fence', sign: 'wild', text: 'There your ball meets the fence, and that sends it off left or right, up or down. The more arrows, the further, and nobody knows which way. Now and then it drops straight down.' },
+      { part: 'court', name: 'Yellow arrows on the fence', sign: 'wild', text: 'The fence sends your ball left or right, up or down, and nobody knows which. The more arrows, the further. Now and then it drops straight down.' },
       { part: 'court', needs: 'danger', name: 'Crossed circle', sign: 'cut', text: 'There they get your ball out of the air, at ease. Try another spot or another shot until it is gone.' },
       { part: 'buttons', needs: 'coach', name: 'Your signatures', text: 'Under the shots you read which ones matter for this ball: green helps, red is the price.' },
       { part: 'court', name: 'White line', sign: 'come', text: 'The ball on its way to you. The small yellow circle is where you hit it.' },
