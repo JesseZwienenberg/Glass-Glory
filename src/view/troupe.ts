@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { Kind } from '../sim/contact.ts';
 import { HALF_WIDTH, teamOf } from '../sim/court.ts';
 import { isOutside, type Spot } from '../sim/movement.ts';
-import { REGROUP, ballOn, place, strokeAt, type Film } from '../match/film.ts';
+import { REGROUP, ballOn, place, strokeAt, type Film, type Stroke } from '../match/film.ts';
 import { B, buildFigure, type Figure, type Look } from './figure.ts';
 import type { Entry } from './hall.ts';
 import { walkAfter, type Step, type Walk } from './between.ts';
@@ -196,6 +196,7 @@ export class Troupe {
         fade(shift, dt);
       }
       const p = standing(film, seat, left, swings, t);
+      for (const s of swings) if (Math.abs(s.t - t) < CLOSE_TO) s.stands = standing(film, seat, left, swings, s.t);
       const inPlay = { ...place(film, seat, t, spot) };
       let out = inPlay.out ?? false;
       was.x = p.x;
@@ -325,6 +326,8 @@ interface Near extends Swing {
   again?: boolean;
   /** Somebody steers them to this ball. */
   steered?: boolean;
+  /** From when on somebody steers them after it. */
+  off?: number | undefined;
 }
 
 /** Who serves in the first point of a film. */
@@ -444,7 +447,8 @@ function eased(film: Film, seat: number, left: boolean, swings: readonly Near[],
  * Where a body is. The engine lets somebody go from standing to running at once, but a body has weight: it sets off a little earlier and brakes on
  * the way (`eased`). At a hit it stands where that stroke wants it.
  */
-function standing(film: Film, seat: number, left: boolean, swings: readonly Near[], t: number): P2 {
+/** The same without the way that a stroke goes. */
+function settled(film: Film, seat: number, left: boolean, swings: readonly Near[], t: number): P2 {
   const out = eased(film, seat, left, swings, t);
   for (const s of swings) {
     const k = 1 - smooth(Math.abs(t - s.t) / SETTLED);
@@ -455,7 +459,6 @@ function standing(film: Film, seat: number, left: boolean, swings: readonly Near
   }
   const skill = skillIn(film, seat);
   if (skill <= 0) return out;
-  const on = { ...out };
   // Whoever waits for the ball is never quite still.
   const first = film.strokes[0]?.at ?? Infinity;
   const plays = skill * smooth((t - first) / 0.8) * (1 - smooth((t - (film.over?.at ?? Infinity)) / 0.8));
@@ -463,17 +466,28 @@ function standing(film: Film, seat: number, left: boolean, swings: readonly Near
     const calm = swings.reduce((k, s) => k * smooth((Math.abs(t - s.t) - SETTLED) / 0.6), plays);
     for (const [way, by] of [['x', 0], ['z', 2.4]] as const) out[way] += calm * ROAMS * (0.6 * Math.sin(t * 2.1 + seat * 2.3 + by) + 0.4 * Math.sin(t * 1.2 + seat * 1.1 - by));
   }
+  return out;
+}
+function standing(film: Film, seat: number, left: boolean, swings: readonly Near[], t: number): P2 {
+  const out = settled(film, seat, left, swings, t);
+  const skill = skillIn(film, seat);
+  if (skill <= 0) return out;
+  const is = { ...out };
   for (const s of swings) {
-    const u = t - s.t;
+    // Whoever is steered away after a hit breaks off the way of the stroke.
+    const off = Math.min(s.off ?? Infinity, t);
+    if (t - off > BREAKS_OFF) continue;
+    const u = off - s.t;
     // A server waits where the stroke starts, however long that takes.
     const waits = s.serve && !s.again && u < 0;
     if (s.take === undefined || (u < -INTO.from && !waits) || u > OUT.to) continue;
     // Around the hit they go the way of the take: through the ball, and not from a place where they stand and wait.
-    const others = swings.reduce((k, o) => (o === s ? k : k * smooth((Math.abs(t - o.t) - 0.1) / 0.5)), 1);
+    const others = swings.reduce((k, o) => (o === s ? k : k * smooth((Math.abs(off - o.t) - 0.1) / 0.5)), 1);
     // Whoever is steered goes where the thumb says, until the ball is hit. And whoever runs out through the gate has no room for more.
     if ((s.steered && u < 0 && !s.serve) || isOutside(s.at.x)) continue;
-    const k = skill * others * (waits ? 1 : smooth((u + INTO.from) / (INTO.from - INTO.to))) * (1 - smooth((u - OUT.from) / (OUT.to - OUT.from)));
+    const k = skill * others * (waits ? 1 : smooth((u + INTO.from) / (INTO.from - INTO.to))) * (1 - smooth((u - OUT.from) / (OUT.to - OUT.from))) * (1 - smooth((t - off) / BREAKS_OFF));
     if (k <= 0) continue;
+    const on = off < t ? settled(film, seat, left, swings, off) : is;
     const root = rootOf(TAKES[s.take]!, u);
     const at = wanted(film, seat, left, swings, s.t);
     const dir = looks(seat) * STEPS;
@@ -498,10 +512,14 @@ export function standsAt(film: Film, seat: number, t: number): P2 {
 /** Seconds before a hit in which a body starts to go the way of the take, and does so; and seconds after it in which that ends. */
 const INTO = { from: 1.35, to: 0.75 } as const;
 const OUT = { from: 0.4, to: 0.95 } as const;
+/** Seconds in which somebody who is steered loses what is left of it. */
+const BREAKS_OFF = 0.35;
 /** How far somebody is at most from where the engine has them because of that, in metres. */
 const ASIDE = 0.6;
 /** Metres for every metre of somebody of 1.8 m, whose legs were measured a little longer than those of the people in the game. */
 const STEPS = 0.92 / LEG;
+/** Seconds before and after a hit from which on somebody knows where they are going to stand for it. */
+const CLOSE_TO = 0.4;
 /** Seconds before and after a hit in which a body gets to exactly that place, and leaves it. */
 const SETTLED = 0.4;
 
@@ -535,6 +553,12 @@ function takeOf(film: Film, of: object, seat: number, kind: Swing['kind'], at: P
   return take;
 }
 
+/** When somebody starts to steer whoever played this stroke, if they do. */
+function steeredFrom(s: Stroke): number | undefined {
+  const first = s.turns.find((q) => q.seat === s.hitter && q.body.steered);
+  return first && s.at + first.body.since;
+}
+
 /** Strokes around this moment, including the one that is still to be decided. */
 function strokesNear(film: Film, t: number): Near[] {
   const out: Near[] = [];
@@ -549,7 +573,7 @@ function strokesNear(film: Film, t: number): Near[] {
     const since = k > 0 && s.shot !== 'serve' ? s.at - film.strokes[k - 1]!.at : 9;
     out.push({
       hitter: s.hitter, t: s.at, kind, at, serve: s.shot === 'serve', again: k > 0,
-      trick: s.trick, goes: down && down.x < c.x ? -1 : 1, since, take: takeOf(film, s, s.hitter, kind, at, s.at, since), steered: steered.has(s),
+      trick: s.trick, goes: down && down.x < c.x ? -1 : 1, since, take: takeOf(film, s, s.hitter, kind, at, s.at, since), steered: steered.has(s), off: steeredFrom(s),
     });
   }
   const p = film.pending;
