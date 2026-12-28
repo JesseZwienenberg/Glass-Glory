@@ -9,7 +9,7 @@ import { Mien } from './mien.ts';
 import { LASTS, muchOf } from './take.ts';
 import { TAKES } from './takes.ts';
 
-export type SwingKind = 'fh' | 'bh' | 'lob' | 'bhlob' | 'dig' | 'bhdig' | 'vol' | 'bhvol' | 'bandeja' | 'vibora' | 'rulo' | 'overhead' | 'kick' | 'serve' | 'boast' | 'bhboast' | 'under' | 'tweener' | 'back';
+export type SwingKind = 'fh' | 'bh' | 'lob' | 'bhlob' | 'dig' | 'bhdig' | 'vol' | 'bhvol' | 'bandeja' | 'vibora' | 'rulo' | 'overhead' | 'kick' | 'serve' | 'boast' | 'bhboast' | 'under' | 'tweener' | 'back' | 'tapout' | 'touch' | 'hook' | 'bhhook';
 export type N3 = [number, number, number];
 /** Hands in metres for a 1.8 m player (x = left, y = up, z = forward). */
 export interface Key {
@@ -142,6 +142,50 @@ const FUN: Record<Exclude<SwingKind, 'kick' | 'rulo'>, Swinging> = {
       { u: 0.44, r: [-0.16, 0.92, 0.5], d: [0.05, -0.1, 0.95], l: [0.4, 1.08, 0.3], twist: -0.05, pitch: 0.3, low: 0.14, wide: 0.06 },
     ],
   },
+  // Out of a jump, with the back of the hand: from behind the head over the ball, and down.
+  tapout: {
+    prep: [
+      { u: -0.46, r: [0.2, 1.42, 0.24], d: [0.45, 0.75, -0.3], l: [0.36, 1.35, 0.26], twist: 0.7, pitch: 0.04, low: 0.2 },
+      { u: -0.15, r: [0.24, 1.72, 0.06], d: [0.35, 0.45, -0.8], l: [0.5, 1.5, 0.3], twist: 0.85, pitch: -0.12, low: 0.02 },
+    ],
+    hit: { d: [0.12, 0.86, 0.42], l: [0.62, 1.25, -0.05], twist: 0.3, pitch: 0.06, low: 0 },
+    after: [
+      { u: 0.13, r: [-0.14, 1.6, 0.6], d: [-0.2, -0.2, 0.95], l: [0.6, 1.15, -0.1], twist: -0.05, pitch: 0.2, low: 0 },
+      { u: 0.36, r: [-0.34, 1.12, 0.42], d: [-0.4, 0.15, 0.8], l: [0.42, 1.1, 0.12], twist: -0.2, pitch: 0.24, low: 0.18 },
+    ],
+  },
+  // The same jump, and just too late: the racket only gets in the way of it, as far up as the arm goes.
+  touch: {
+    prep: [
+      { u: -0.42, r: [0.05, 1.45, 0.3], d: [0.2, 0.9, 0.1], l: [0.36, 1.3, 0.24], twist: 0.45, pitch: 0.06, low: 0.18 },
+      { u: -0.14, r: [0.02, 1.85, 0.3], d: [0.1, 0.95, -0.05], l: [0.5, 1.35, 0.1], twist: 0.3, pitch: -0.05, low: 0.02 },
+    ],
+    hit: { d: [0.02, 0.88, 0.45], l: [0.6, 1.2, -0.1], twist: 0.05, pitch: 0.12, low: 0 },
+    after: [{ u: 0.2, r: [-0.16, 1.78, 0.55], d: [-0.05, 0.55, 0.82], l: [0.55, 1.15, -0.05], twist: -0.05, pitch: 0.18, low: 0.04 }],
+  },
+  // Over the net: the arm goes over the tape, the racket hangs down behind it, and pulls the ball back into the net.
+  hook: {
+    prep: [
+      { u: -0.44, r: [-0.38, 1.4, 0.3], d: [-0.2, 0.85, 0.4], l: [0.26, 1.2, 0.36], twist: -0.35, pitch: 0.12, low: 0.12 },
+      { u: -0.13, r: [-0.3, 1.52, 0.62], d: [-0.05, 0.05, 1], l: [0.34, 1.2, 0.18], twist: 0.1, pitch: 0.3, low: 0.02 },
+    ],
+    hit: { d: [0.02, -0.9, 0.42], l: [0.42, 1.2, -0.12], twist: 0.3, pitch: 0.42, low: 0 },
+    after: [
+      { u: 0.1, r: [-0.24, 1.36, 0.56], d: [0, -0.85, 0.5], l: [0.42, 1.2, -0.12], twist: 0.25, pitch: 0.38, low: 0 },
+      { u: 0.3, r: [-0.3, 1.52, 0.52], d: [-0.05, 0.25, 0.95], l: [0.36, 1.18, 0.08], twist: 0.05, pitch: 0.2, low: 0.02 },
+    ],
+  },
+  bhhook: {
+    prep: [
+      { u: -0.44, r: [0.12, 1.38, 0.38], d: [0.2, 0.85, 0.35], l: [0.36, 1.25, 0.2], twist: 0.5, pitch: 0.12, low: 0.12 },
+      { u: -0.13, r: [0.16, 1.52, 0.6], d: [0.1, 0.05, 1], l: [0.46, 1.2, -0.05], twist: 0.6, pitch: 0.3, low: 0.02 },
+    ],
+    hit: { d: [0.05, -0.9, 0.42], l: [0.46, 1.15, -0.22], twist: 0.65, pitch: 0.42, low: 0 },
+    after: [
+      { u: 0.1, r: [0.14, 1.36, 0.56], d: [0.02, -0.85, 0.5], l: [0.46, 1.15, -0.22], twist: 0.6, pitch: 0.38, low: 0 },
+      { u: 0.3, r: [0.04, 1.52, 0.52], d: [0.02, 0.25, 0.95], l: [0.4, 1.15, -0.1], twist: 0.35, pitch: 0.2, low: 0.02 },
+    ],
+  },
   // On the wrong side, so the arm goes around the back instead of across the body.
   back: {
     prep: [
@@ -189,7 +233,8 @@ export function swingOf(shot: Shot, c: Contact, trick: Trick | null = null): Swi
     case 'kick': case 'bandeja': case 'vibora': case 'rulo': return shot;
     // Turned around, a ball on the side of the racket is on the other one.
     case 'boast': return c.forehand ? 'bhboast' : 'boast';
-    case 'tweener': return shot;
+    case 'tweener': case 'tapout': case 'touch': return shot;
+    case 'hook': return c.forehand ? 'hook' : 'bhhook';
     case 'lob': return c.kind === Kind.Overhead ? 'bandeja' : c.forehand ? 'lob' : 'bhlob';
     case 'volley': case 'block': case 'drop':
       return c.kind === Kind.Volley ? (c.forehand ? 'vol' : 'bhvol') : c.forehand ? 'fh' : 'bh';
@@ -218,6 +263,10 @@ const OFFSET: Record<SwingKind, P2> = {
   under: { x: -0.1, z: 0.2 },
   tweener: { x: 0, z: -0.06 },
   back: { x: 0.44, z: -0.12 },
+  tapout: { x: 0.14, z: 0.5 },
+  touch: { x: 0.02, z: 0.52 },
+  hook: { x: -0.26, z: 0.84 },
+  bhhook: { x: 0.2, z: 0.84 },
 };
 /** Played with the back to the net. */
 export const AWAY: ReadonlySet<SwingKind> = new Set<SwingKind>(['boast', 'bhboast', 'tweener']);
@@ -501,4 +550,6 @@ const HARD = 9;
 /** Metres between the racket and a ball that somebody doesn't get. */
 export const SHORT = 0.25;
 
+/** The ones for which they bend over the net. */
+export const OVER: ReadonlySet<SwingKind> = new Set<SwingKind>(['hook', 'bhhook']);
 export const ABOVE: ReadonlySet<SwingKind> = new Set<SwingKind>(['overhead', 'kick', 'bandeja', 'vibora', 'rulo']);

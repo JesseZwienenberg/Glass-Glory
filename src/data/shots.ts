@@ -21,6 +21,9 @@ export const SHOT_TEXT: Record<Shot, { name: string; note: string; verb: string 
   rulo: { name: 'Rulo', note: 'Spins into the side fence', verb: 'hit a rulo' },
   sidewall: { name: 'Side wall boast', note: 'Off your own side glass', verb: 'played it off the side glass' },
   tweener: { name: 'Between the legs', note: 'With flair, for a ball past you', verb: 'hit it between the legs' },
+  tapout: { name: 'Tap out', note: 'Jump, and tap it out over the side', verb: 'tapped it out' },
+  touch: { name: 'Just touch it', note: 'You barely reach it: hope it lands in', verb: 'only just touched it' },
+  hook: { name: 'Into their net', note: 'Let it pass the net and reach over', verb: 'reached over the net' },
 };
 
 /** The same strokes from outside the court, where they are something else altogether, with the word for them in a sentence. */
@@ -35,8 +38,10 @@ export const shotText = (shot: Shot, contact: ContactKind): { name: string; note
 export const ONLY_LOB = 'Past the gate: a lob is the only way back in';
 /** What a drive is for from close enough to the net: whoever wants a drop shot has to find it here. */
 export const HARD_OR_DROP = 'Hard, or soft as a drop shot';
+/** For the ones that are not called after what they are. */
+const NOUNS: Partial<Record<Shot, string>> = { touch: 'touch', hook: 'reach over the net' };
 /** The same in the middle of a sentence. */
-export const shotNoun = (shot: Shot, contact: ContactKind): string => (contact === Kind.Outside && OUTSIDE_TEXT[shot]?.noun) || SHOT_TEXT[shot].name.toLowerCase();
+export const shotNoun = (shot: Shot, contact: ContactKind): string => (contact === Kind.Outside && OUTSIDE_TEXT[shot]?.noun) || NOUNS[shot] || SHOT_TEXT[shot].name.toLowerCase();
 
 /** What more or less power does, for a ball along the ground and for a lob. Soft first. */
 export const POWER_TEXT: readonly { from: number; drive: string; lob: string }[] = [
@@ -46,6 +51,9 @@ export const POWER_TEXT: readonly { from: number; drive: string; lob: string }[]
   { from: 0.15, drive: 'Hard: less time for them, less control for you.', lob: 'Low: behind them sooner, if it gets over them.' },
   { from: 0.7, drive: 'Full power: least time for them, least control for you.', lob: 'Very low: it has to be perfect to get past them.' },
 ];
+
+/** A tap out has no dial: it is always as hard as they can, and where it comes down decides how high it jumps. */
+export const TAP_TEXT = { out: 'From there it jumps out over the side.', stays: 'From there it stays in the court. Closer to the net it jumps higher.' };
 
 /** The soft end of a volley, and of a drive from close enough to the net: there is no other button for a drop shot. */
 export const DROP_TEXT = 'Hardly any: with slice and aimed short it is a drop shot.';
@@ -106,8 +114,11 @@ export const STYLE_TEXT: Record<Style, { name: string; line: string }> = {
 };
 
 /** The buttons to let the ball go by, by the moment that it is hit at instead. */
-export const LATER_TEXT: Record<'air' | 'bounce' | 'glass' | 'outside', string> = { air: '', bounce: 'Let it bounce', glass: 'Wait for the glass', outside: 'Run out for it' };
-export const LATER_NOTE: typeof LATER_TEXT = { air: '', bounce: 'More time, for them as well', glass: 'It comes back to you, slower', outside: 'It leaves the court, and so do you' };
+const LATER_TEXT: Record<'air' | 'bounce' | 'glass' | 'outside', string> = { air: '', bounce: 'Let it bounce', glass: 'Wait for the glass', outside: 'Run out for it' };
+const LATER_NOTE: typeof LATER_TEXT = { air: '', bounce: 'More time, for them as well', glass: 'It comes back to you, slower', outside: 'It leaves the court, and so do you' };
+/** The same buttons for a ball. Off the glass it may be one that `flies` back over the net by itself. */
+export const laterText = (when: keyof typeof LATER_TEXT, flies: boolean): { name: string; note: string } =>
+  flies && when === 'glass' ? { name: 'Catch it at the net', note: 'It flies back to them, and you run along' } : { name: LATER_TEXT[when], note: LATER_NOTE[when] };
 
 export const TACTIC_TEXT: Record<Tactic, { name: string; line: string }> = {
   balanced: { name: 'Play it as it comes', line: 'No plan is also a plan.' },

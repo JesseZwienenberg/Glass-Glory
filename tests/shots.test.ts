@@ -23,11 +23,12 @@ const context = (rating: number, seed: number, style?: Style): ReturnType<typeof
 
 /** For every option in many positions: what it was meant to do and what it does without error. */
 const seen = new Map<Shot, { miss: number[]; net: number; n: number; time: number[]; bounceBack: number[] }>();
-for (let seed = 1; seed <= 100; seed++) {
+for (let seed = 1; seed <= 500; seed++) {
   // After the first sixty only people with flair: nobody else has a shot between the legs.
-  const r = new Rally(context(1.5 + (seed % 7), seed, seed > 60 ? 'magician' : undefined)).start(seed, seed % 4, seed % 2 === 0);
+  const r = new Rally(context(seed > 100 ? 0 : 1.5 + (seed % 7), seed, seed > 60 && seed <= 100 ? 'magician' : undefined)).start(seed, seed % 4, seed % 2 === 0);
   while (!r.over) {
-    for (const o of listOptions(r)) {
+    const back = r.contacts[Kind.Leap]!.ok || r.contacts[Kind.Over]!.ok;
+    for (const o of seed <= 100 || back ? listOptions(r) : []) {
       if (o.risk !== 'normal') continue;
       const flight = perfectFlight(r, o);
       const s = seen.get(o.shot) ?? { miss: [], net: 0, n: 0, time: [], bounceBack: [] };
@@ -41,7 +42,11 @@ for (let seed = 1; seed <= 100; seed++) {
         s.bounceBack.push((flight.vy[after]! * facing(teamOf(r.hitter))) / Math.max(1, Math.abs(flight.vy[after - 1]!)));
       }
     }
-    r.play(decide(r, newChoice()));
+    const own = decide(r, newChoice());
+    // In the rest somebody at the net always smashes as hard as they can. Only what the others do with a ball that flies back counts there.
+    const c = r.contacts[Kind.Overhead]!;
+    if (seed > 100 && own.shot !== 'serve' && c.ok && Math.abs(c.y) < 4) Object.assign(own, { contact: Kind.Overhead, shot: 'kick', risk: 'bold', power: 1, spin: 1, tx: c.x * 0.7, ty: 6.5 * facing(teamOf(r.hitter)) });
+    r.play(own);
   }
 }
 const mean = (v: number[]): number => v.reduce((a, b) => a + b, 0) / v.length;

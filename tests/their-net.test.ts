@@ -209,7 +209,7 @@ describe('where a por tres comes down', () => {
   });
 
   test('was nearly always at the gate in points from before that, and those stay as they were', () => {
-    const before = collect(Rules.Legs, 200);
+    const before = collect(Rules.Legs, 400);
     expect(before.length).toBeGreaterThan(20);
     for (const r of before) {
       expect(pastNet(r)).toBeLessThan(GATE + 1);

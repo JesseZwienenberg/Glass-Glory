@@ -57,6 +57,9 @@ const WHEN: Partial<Record<Shot, string>> = {
   kick: 'For a short, high ball, when your smash can clear the fence.',
   drop: 'When they are both deep, and the ball is easy.',
   tweener: 'Back to the net, and straight over it.',
+  tapout: 'Close behind the net it jumps the highest.',
+  touch: 'Nobody knows where it goes, but you may stay in the point.',
+  hook: 'It counts once it has passed the net: it falls on their side.',
 };
 /** The same from outside the court. */
 const WHEN_OUTSIDE: typeof WHEN = {
@@ -79,7 +82,7 @@ export const HELP: Record<Topic, Help> = {
       { part: 'court', needs: 'steer', only: 'touch', name: 'Orange ring', sign: 'me', text: 'You. The arrow shows where you push, and the orange dot is the place you tapped.' },
       { part: 'court', needs: 'sticks', only: 'sticks', name: 'Orange ring', sign: 'me', text: 'You. The arrow shows where you run.' },
       { part: 'court', needs: 'fetch', name: 'Thin yellow ring', sign: 'take', text: 'Where you are going to take the ball that comes to you. You set off for it the moment they hit it. Through your own eyes an arrow points to it.' },
-      { part: 'court', needs: 'under', name: 'Yellow circle on your side', sign: 'stand', text: 'Stand there to hit their lob over your head. The ball is there when the outer ring meets the inner one.' },
+      { part: 'court', needs: 'under', name: 'Yellow circle on your side', sign: 'stand', text: 'Stand there to hit their lob over your head. The ball is there when the outer ring meets the inner one. At the net it is for a smash that flies back to them.' },
       { part: 'court', needs: 'outside', name: 'Yellow circle beside the court', sign: 'stand', text: 'Their smash left over the side and still counts. Run out and lob it back in, or hit it through the gate or into their net. Past the gate only the lob is left.' },
       { part: 'court', needs: 'open', name: 'They expect it', text: 'Opponents remember where you aim. The side you use least surprises them.' },
       { part: 'court', name: 'Wind', text: 'The arrow under the score shows where it blows to, seen from where you stand. Ring and paths already count with it. It turns when you change ends.' },

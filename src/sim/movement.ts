@@ -22,6 +22,10 @@ export interface Legs {
   retreat: number;
   /** How much they like to show off, 0 to 1: see `flairIn`. */
   showy: number;
+  /** How well they catch a ball that goes back over the net, 0 to 1: see `leapOf`. */
+  leap: number;
+  /** Seconds after its bounce before they see that a ball is going to go back over the net, and run after it. */
+  wonder: number;
 }
 
 /** `by` is the quality of their legs, see `qualities.ts`. */
@@ -35,6 +39,8 @@ export function legsOf(a: Attributes, fatigue = 0, flair: Flair | null = null, r
     stretch: STRETCH,
     retreat: RETREAT,
     showy: 0,
+    leap: 0,
+    wonder: -Infinity,
   };
   if (rules >= Rules.Craft) {
     const dials = dialsOf(rules);
@@ -57,6 +63,15 @@ export function legsOf(a: Attributes, fatigue = 0, flair: Flair | null = null, r
   }
   return legs;
 }
+
+/**
+ * How well somebody catches a smash that goes back over the net, from 1 at level 0 to 0 from `LEAPS` on (as green as a level 4.8): whoever is
+ * weaker than that never saw it coming, and plays it as any other ball off the glass.
+ */
+export const leapOf = (a: Attributes): number => Math.max(0, Math.min(1, 1 - greenOf(a) / LEAPS));
+const LEAPS = 0.6;
+/** `Legs.wonder` since `Rules.Tap`: before that everybody ran as soon as it was hit. */
+export const WONDER = { now: 0.5 };
 
 /** Where a body is, how it moves, and where it wants to go. Positions between hits follow from this. */
 export interface Body {

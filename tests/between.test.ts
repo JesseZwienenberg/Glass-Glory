@@ -31,7 +31,7 @@ function films(seed: number): Film[] {
     s.finish();
   }
 }
-const matches = [3, 4].map(films);
+const matches = [3, 4, 5].map(films);
 const pairs = matches.flatMap((m) => m.slice(1).map((f, i) => [m[i]!, f] as const));
 const spot = { x: 0, y: 0, vx: 0, vy: 0 };
 const step = (): Step => ({ x: 0, z: 0, vx: 0, vz: 0 });

@@ -101,7 +101,10 @@ export const WEIGHTS: {
     drop: -0.0068,
     rulo: 0.0067,
     tweener: 0,
-    sidewall: -0.03
+    sidewall: -0.03,
+    tapout: 0,
+    touch: 0,
+    hook: 0
   },
   kind: [
     0.0031,
@@ -111,6 +114,8 @@ export const WEIGHTS: {
     -0.0132,
     0,
     -0.0232,
+    0,
+    0,
     0,
     0
   ]
