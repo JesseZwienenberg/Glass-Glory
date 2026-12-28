@@ -1,3 +1,4 @@
+import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { Kind } from '../sim/contact.ts';
 import { teamOf } from '../sim/court.ts';
@@ -184,15 +185,13 @@ function Court({ p }: { p: Play }) {
 }
 
 /** The words under a replay. */
-export const Replay = ({ again, whole, once }: { again: Again; whole: () => void; once?: (() => void) | undefined }) => (
+export const Replay = ({ again, whole, children }: { again: Again; whole: () => void; children?: ComponentChildren }) => (
   <div class="lower replay" role="status">
-    <div class="rewinds">
-      {again.more && <button type="button" class="see-again" onClick={whole}><Rewind />From the serve</button>}
-      {once && <button type="button" class="see-again" onClick={once}><Rewind />Watch again</button>}
-    </div>
+    {again.more && <div class="rewinds"><button type="button" class="see-again" onClick={whole}><Rewind />From the serve</button></div>}
     <p class="auto"><Rewind />Replay</p>
     {again.what && <strong key={again.what}>{again.what}</strong>}
     <p class="line">{again.who}</p>
+    {children}
   </div>
 );
 
