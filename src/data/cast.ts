@@ -18,6 +18,11 @@ export interface Person {
   side: Side;
   style: Style;
   body: Body;
+  /**
+   * Attribute points on top of what the rating gives, because the draw was kinder to one than to another: with these every
+   * pair wins about half of the points against others of its level. Measured with `who.ts` from the levels checks.
+   */
+  form?: number;
 }
 
 /** Without a colour, hair and skin are what they are on the picture of the face. Which faces there are: `faces.ts`. */
@@ -33,7 +38,7 @@ export const YOU: Body = body({ face: 'm01', girth: 0.94, headband: '#ffffff', r
 export const meAs = (body: Partial<Body>): Body => ({ ...YOU, ...(body.hair && !body.face ? { face: undefined, woman: undefined } : {}), ...body });
 
 export const PARTNER: Person = {
-  id: 'milan-de-wit', name: 'Milan', rating: 7.6, side: 'right', style: 'netHunter',
+  id: 'milan-de-wit', name: 'Milan', rating: 7.6, side: 'right', style: 'netHunter', form: -2.4,
   body: body({ face: 'm13', height: 2.07, girth: 1.12, shoulders: 1.14, belly: 0.25 }),
 };
 
@@ -51,29 +56,29 @@ export const RIVALS: Rivals[] = [
   {
     id: 'bar', title: 'The bar committee', line: 'Here for the third half. Do not underestimate the lob.', chemistry: 0.9,
     players: [
-      { id: 'wim-blom', name: 'Wim', rating: 8.1, side: 'left', style: 'lobber', body: body({ face: 'm07', height: 1.84, girth: 1.32, shoulders: 1.08, belly: 1, shoes: '#ff5a36', racketFace: '#2f6bff', stoop: 0.1, stance: 1.3 }) },
-      { id: 'ruben-kok', name: 'Ruben', rating: 7.9, side: 'right', style: 'bomber', body: body({ face: 'm15', height: 2.0, girth: 1.26, shoulders: 1.2, belly: 0.6, racketFace: '#ff5a36', stoop: 0.05, stance: 1.2 }) },
+      { id: 'wim-blom', name: 'Wim', rating: 8.1, side: 'left', style: 'lobber', form: -1.4, body: body({ face: 'm07', height: 1.84, girth: 1.32, shoulders: 1.08, belly: 1, shoes: '#ff5a36', racketFace: '#2f6bff', stoop: 0.1, stance: 1.3 }) },
+      { id: 'ruben-kok', name: 'Ruben', rating: 7.9, side: 'right', style: 'bomber', form: -1.4, body: body({ face: 'm15', height: 2.0, girth: 1.26, shoulders: 1.2, belly: 0.6, racketFace: '#ff5a36', stoop: 0.05, stance: 1.2 }) },
     ],
   },
   {
     id: 'tennis', title: 'Straight from tennis', line: 'Heavy drives, new shoes, and a deep mistrust of glass.', chemistry: 0.4,
     players: [
-      { id: 'sanne-vos', name: 'Sanne', rating: 7.5, side: 'left', style: 'exTennis', body: body({ face: 'w01', height: 1.88, girth: 0.86, shoulders: 0.88, skirt: true, racketFace: '#e6f23c', stoop: 0.02, stance: 0.95 }) },
-      { id: 'joost-prins', name: 'Joost', rating: 7.7, side: 'right', style: 'exTennis', body: body({ face: 'm16', height: 2.05, girth: 0.92, shoulders: 1.05, cap: '#f3f6fb', racketFace: '#7fd4c1', stoop: 0, stance: 1 }) },
+      { id: 'sanne-vos', name: 'Sanne', rating: 7.5, side: 'left', style: 'exTennis', form: 0.5, body: body({ face: 'w01', height: 1.88, girth: 0.86, shoulders: 0.88, skirt: true, racketFace: '#e6f23c', stoop: 0.02, stance: 0.95 }) },
+      { id: 'joost-prins', name: 'Joost', rating: 7.7, side: 'right', style: 'exTennis', form: 0.5, body: body({ face: 'm16', height: 2.05, girth: 0.92, shoulders: 1.05, cap: '#f3f6fb', racketFace: '#7fd4c1', stoop: 0, stance: 1 }) },
     ],
   },
   {
     id: 'thursday', title: 'Thursday night, court 3', line: 'Same court, same time, eleven years. They no longer need to talk.', chemistry: 1,
     players: [
-      { id: 'anouk-bos', name: 'Anouk', rating: 7.1, side: 'left', style: 'magician', body: body({ face: 'w05', height: 1.82, girth: 0.92, shoulders: 0.9, racketFace: '#ff9ac1', stoop: 0.05, stance: 1.1 }) },
-      { id: 'koen-smit', name: 'Koen', rating: 7.3, side: 'right', style: 'wall', body: body({ face: 'm08', height: 1.93, girth: 1.08, shoulders: 1.02, belly: 0.35, racketFace: '#f3f6fb', stoop: 0.09, stance: 1.25 }) },
+      { id: 'anouk-bos', name: 'Anouk', rating: 7.1, side: 'left', style: 'magician', form: -1.6, body: body({ face: 'w05', height: 1.82, girth: 0.92, shoulders: 0.9, racketFace: '#ff9ac1', stoop: 0.05, stance: 1.1 }) },
+      { id: 'koen-smit', name: 'Koen', rating: 7.3, side: 'right', style: 'wall', form: -1.6, body: body({ face: 'm08', height: 1.93, girth: 1.08, shoulders: 1.02, belly: 0.35, racketFace: '#f3f6fb', stoop: 0.09, stance: 1.25 }) },
     ],
   },
   {
     id: 'youth', title: 'The youth plan', line: 'Seventeen, tireless, and annoyingly polite.', chemistry: 0.6,
     players: [
-      { id: 'lotte-kuiper', name: 'Lotte', rating: 6.9, side: 'left', style: 'counterpuncher', body: body({ face: 'w02', height: 1.8, girth: 0.82, shoulders: 0.86, skirt: true, racketFace: '#59e0ff', stoop: 0.03, stance: 1.15 }) },
-      { id: 'daan-visser', name: 'Daan', rating: 6.8, side: 'right', style: 'netHunter', body: body({ face: 'm11', height: 1.96, girth: 0.86, shoulders: 0.98, headband: '#0f1c3a', racketFace: '#ff5a36', stoop: 0.02, stance: 1.05 }) },
+      { id: 'lotte-kuiper', name: 'Lotte', rating: 6.9, side: 'left', style: 'counterpuncher', form: 1.1, body: body({ face: 'w02', height: 1.8, girth: 0.82, shoulders: 0.86, skirt: true, racketFace: '#59e0ff', stoop: 0.03, stance: 1.15 }) },
+      { id: 'daan-visser', name: 'Daan', rating: 6.8, side: 'right', style: 'netHunter', form: 1.1, body: body({ face: 'm11', height: 1.96, girth: 0.86, shoulders: 0.98, headband: '#0f1c3a', racketFace: '#ff5a36', stoop: 0.02, stance: 1.05 }) },
     ],
   },
 ];

@@ -68,7 +68,8 @@ export class Walk {
       now.forEach((p, i) => {
         const left = Math.hypot(ways[i]!.via[p.at]!.x - p.x, ways[i]!.via[p.at]!.z - p.z);
         this.keys.push(p.x, p.z, p.vx, p.vz, left + wayOf(ways[i]!.via[p.at]!, ways[i]!.via.slice(p.at + 1)));
-        if (!there[i] && p.at === ways[i]!.via.length - 1 && left < 0.04) {
+        // Whoever still runs only comes past it.
+        if (!there[i] && p.at === ways[i]!.via.length - 1 && left < 0.04 && Math.hypot(p.vx, p.vz) < 0.4) {
           there[i] = true;
           this.takes[i] = t - this.first;
         }

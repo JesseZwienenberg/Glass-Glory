@@ -79,7 +79,9 @@ describe('more power', () => {
         expect(dial[i]!.kmh, name).toBeGreaterThan(dial[i - 1]!.kmh - 0.5);
       }
       // The last part of the dial is there for a reason, for whoever has the time and the room to swing.
-      if (c.rush < 0.5 && c.jam < 0.5) expect(dial[8]!.time, name).toBeLessThan(0.997 * dial[6]!.time);
+      // From the back a rulo is so short that only the net decides how fast it can go.
+      const room = shot !== 'rulo' || Math.abs(c.y) < 7;
+      if (room && c.rush < 0.5 && c.jam < 0.5) expect(dial[8]!.time, name).toBeLessThan(0.997 * dial[6]!.time);
     };
     for (let seed = 1; seed <= 40; seed++) {
       const r = new Rally(contextFor([8, 6, 4, 2][seed % 4]!, seed)).start(seed, seed % 4, seed % 2 === 0);

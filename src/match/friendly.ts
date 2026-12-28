@@ -2,7 +2,7 @@
 import { PARTNER, type Person, type Rivals } from '../data/cast.ts';
 import { LEVELS } from '../sim/levels.ts';
 import type { MatchSetup } from '../sim/match.ts';
-import { attributesFor, makePlayer, plainPlayer } from '../sim/players.ts';
+import { attributesFor, makePlayer, plainPlayer, raised } from '../sim/players.ts';
 import { hashText } from '../sim/rng.ts';
 import type { SimPair, SimPlayer, Style, Tactic } from '../sim/types.ts';
 
@@ -27,7 +27,10 @@ export const FRIENDLY_LEVELS: readonly { level: number; line: string }[] = [
 const at = (rating: number, level: number): number =>
   Math.max(LEVELS.best, Math.min(LEVELS.worst, Math.round((rating + level - USUAL) * 10) / 10));
 
-const simOf = (p: Person, level: number): SimPlayer => makePlayer({ id: p.id, name: p.name, rating: at(p.rating, level), side: p.side, style: p.style });
+function simOf(p: Person, level: number): SimPlayer {
+  const made = makePlayer({ id: p.id, name: p.name, rating: at(p.rating, level), side: p.side, style: p.style });
+  return { ...made, attributes: raised(made.attributes, p.form ?? 0) };
+}
 
 /** Me: right-handed, on the left, and exactly what my style says, without the luck of the draw. */
 function mySelf(style: Style, level: number): SimPlayer {

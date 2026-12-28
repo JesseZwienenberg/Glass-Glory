@@ -30,16 +30,35 @@ export type Qualities = Readonly<Record<Quality, number>>;
 /** The most that anybody is better or worse at something. */
 const MOST = 24;
 
+/** The levels at which it was measured what a quality is worth. */
+const RUNGS = [0, 2, 5, 7.2] as const;
 /**
- * What 20 points of each are worth, in points won out of a hundred, for a pair that has them both. Measured with
- * `worth.ts`; what counts is how they compare.
+ * What 20 points of each are worth there, in points won out of a hundred, for a pair that has them both. Measured with
+ * `worth.ts`; what counts is how they compare. Quick legs decide most among the very best, and a soft serve or lob costs
+ * a level 2 more than anybody.
  */
-export const WORTH: Qualities = {
+const WORTH: Readonly<Record<Quality, readonly [number, number, number, number]>> = {
+  forehand: [2.2, 2.9, 2.4, 2.5], backhand: [3.9, 3.2, 2.4, 2.3], beforeGlass: [1.8, 1.4, 2.2, 1.7], offGlass: [2.5, 2.4, 2.2, 1.4],
+  blocking: [5.2, 5.4, 3.4, 2.2], legs: [4.5, 2.4, 1, 0.8], position: [0.8, 0.5, 0.9, 1.4], serve: [3.7, 7.5, 4.9, 4],
+  return: [1.6, 2.7, 1.2, 0.7], chiquita: [2.5, 3.5, 2.1, 1.2], lob: [1.9, 5, 2.9, 2.9], volley: [3, 5.2, 3.3, 3],
+  bajada: [0.8, 0.1, 0.2, 0.1], bandeja: [0.9, 1, 0.1, 0.2], vibora: [0.6, 0.7, 0.1, 0.1], rulo: [0.5, 0.6, 0.1, 0.1],
+  smash: [1.5, 4.8, 2.2, 3], kick: [0.1, 0.4, 0.1, 0.1], drop: [1, 2.2, 0.6, 0.3],
+};
+/** The same for one level. */
+export function worthAt(rating: number): Qualities {
+  let up = 1;
+  while (up < RUNGS.length - 1 && RUNGS[up]! < rating) up++;
+  const [low, high] = [RUNGS[up - 1]!, RUNGS[up]!];
+  const share = Math.max(0, Math.min(1, (rating - low) / (high - low)));
+  return Object.fromEntries(QUALITIES.map((k) => [k, WORTH[k][up - 1]! * (1 - share) + WORTH[k][up]! * share])) as Record<Quality, number>;
+}
+/** The same until `Rules.Press`, when a hard ball could still be lobbed at ease, so that points from then find the same people. */
+const WORTH_THEN: Qualities = {
   forehand: 3.3, backhand: 3.5, beforeGlass: 1.5, offGlass: 2.8, blocking: 2, legs: 1.5, position: 0.9,
   serve: 3.4, return: 0.5, chiquita: 0.4, lob: 3.8, volley: 4.3, bajada: 0.2, bandeja: 0.3, vibora: 0.3, rulo: 0.2, smash: 1.2, kick: 0.3, drop: 0.3,
 };
-/** The same by the rules of `Rules.Craft`, so that points from then find the same people. */
-const WORTH_BEFORE: Qualities = {
+/** And by the rules of `Rules.Craft`. */
+const WORTH_FIRST: Qualities = {
   forehand: 3.5, backhand: 3.5, beforeGlass: 1.8, offGlass: 2.8, blocking: 0.8, legs: 1.8, position: 0.8,
   serve: 2.4, return: 0.5, chiquita: 0.4, lob: 1.8, volley: 4.6, bajada: 0.1, bandeja: 0.6, vibora: 0.3, rulo: 0.1, smash: 0.6, kick: 0.3, drop: 0.1,
 };
@@ -58,7 +77,7 @@ const TENDS: Readonly<Record<Style, Partial<Record<Quality, number>>>> = {
 
 export const NONE: Qualities = Object.fromEntries(QUALITIES.map((k) => [k, 0])) as Record<Quality, number>;
 
-export function qualitiesFor(id: string, style: Style, worth: Qualities = WORTH): Qualities {
+export function qualitiesFor(id: string, style: Style, worth: Qualities): Qualities {
   const rng = new Rng(hash(hashText(id), 13));
   const whole = QUALITIES.reduce((s, k) => s + worth[k], 0);
   let q = QUALITIES.map((k) => MOST * rng.tri() + (TENDS[style][k] ?? 0));
@@ -72,15 +91,15 @@ export function qualitiesFor(id: string, style: Style, worth: Qualities = WORTH)
 
 /** Whoever is played by hand is what their training made of them. */
 const BY_HAND: readonly string[] = ['me', 'you'];
-const made = new WeakMap<SimPlayer, Qualities>();
-const madeBefore = new WeakMap<SimPlayer, Qualities>();
+/** What everybody has, by the rules of `Rules.Craft`, by those until `Rules.Press`, and by those of today. */
+const made = [0, 1, 2].map(() => new WeakMap<SimPlayer, Qualities>());
 
 export function qualitiesOf(p: SimPlayer, rules: Rules = NOW): Qualities {
-  const before = rules === Rules.Craft;
-  const known = before ? madeBefore : made;
+  const age = rules === Rules.Craft ? 0 : rules < Rules.Press ? 1 : 2;
+  const known = made[age]!;
   let q = known.get(p);
   if (!q) {
-    q = p.qualities ? { ...NONE, ...p.qualities } : BY_HAND.includes(p.id) ? NONE : qualitiesFor(p.id, p.style, before ? WORTH_BEFORE : WORTH);
+    q = p.qualities ? { ...NONE, ...p.qualities } : BY_HAND.includes(p.id) ? NONE : qualitiesFor(p.id, p.style, age === 0 ? WORTH_FIRST : age === 1 ? WORTH_THEN : worthAt(p.rating));
     known.set(p, q);
   }
   return q;

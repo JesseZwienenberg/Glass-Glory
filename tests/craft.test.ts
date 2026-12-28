@@ -6,7 +6,7 @@ import { HALF_LENGTH, HALF_WIDTH, facing } from '../src/sim/court.ts';
 import { legsOf } from '../src/sim/movement.ts';
 import { End, Ev, Flight, NORMAL_CONDITIONS, physicsOf, simulate, type Launch } from '../src/sim/physics.ts';
 import { makePlayer, plainPlayer } from '../src/sim/players.ts';
-import { QUALITIES, WORTH, qualitiesFor, qualitiesOf } from '../src/sim/qualities.ts';
+import { QUALITIES, qualitiesFor, qualitiesOf, worthAt } from '../src/sim/qualities.ts';
 import { Rng } from '../src/sim/rng.ts';
 import { OVER_SIDE, SHOT_SPECS, SPINS, flightTime, gauge, overSide, paceOf, perturb, skillsOf, solveLaunch, spreadFactor, spreadOf, strokeOf, type Spread } from '../src/sim/shots.ts';
 import { STYLES, type Shot, type SimPlayer } from '../src/sim/types.ts';
@@ -249,10 +249,11 @@ describe('qualities', () => {
   test('are the same for the same person, and somebody is as much worse at some things as better at others', () => {
     for (const style of STYLES)
       for (let i = 0; i < 60; i++) {
-        const q = qualitiesFor(`q${i}`, style);
-        expect(qualitiesFor(`q${i}`, style)).toEqual(q);
-        const total = QUALITIES.reduce((sum, k) => sum + WORTH[k] * q[k], 0);
-        expect(Math.abs(total) / QUALITIES.reduce((sum, k) => sum + WORTH[k], 0), style).toBeLessThan(0.2);
+        const worth = worthAt(i / 7);
+        const q = qualitiesFor(`q${i}`, style, worth);
+        expect(qualitiesFor(`q${i}`, style, worth)).toEqual(q);
+        const total = QUALITIES.reduce((sum, k) => sum + worth[k] * q[k], 0);
+        expect(Math.abs(total) / QUALITIES.reduce((sum, k) => sum + worth[k], 0), style).toBeLessThan(0.2);
       }
   });
 
@@ -321,6 +322,6 @@ test('a point from before all this is played by its own rules', () => {
   };
   expect(play(Rules.Reach)).not.toBe(play(Rules.Craft));
   expect(play(Rules.Craft)).not.toBe(play(Rules.Fence));
-  expect(play(Rules.Outside).split(',')[0]).toBe(play(Rules.Press).split(',')[0]);
+  expect(play(Rules.Outside)).not.toBe(play(Rules.Press));
   expect(play(undefined).split(',')[0]).toBe(play(Rules.Fence).split(',')[0]);
 });
