@@ -4,6 +4,7 @@ import { beforeAll, describe, expect, test } from 'vitest';
 import { bodyOf, dress } from '../src/data/cast.ts';
 import { ballAt, place, wander, type Film } from '../src/match/film.ts';
 import { Session, newSave } from '../src/match/session.ts';
+import { Kind } from '../src/sim/contact.ts';
 import { teamOf } from '../src/sim/court.ts';
 import { B } from '../src/view/figure.ts';
 import { toScene, type P3 } from '../src/view/space.ts';
@@ -163,12 +164,16 @@ describe('a good player', () => {
   test('is where a camera was told it would be at the hit', () => {
     let seen = 0;
     for (const f of films.slice(0, 12)) {
+      let from = f.strokes[0]!.at - 0.5;
       for (const s of f.strokes) {
-        if (s.trick) continue;
         const told = standsAt(f, s.hitter, s.at);
-        watch(f, s.at - 0.5, s.at, () => {});
+        watch(f, from, s.at, () => {});
+        from = s.at + 1 / 60;
+        if (s.trick) continue;
         const { x, z } = troupe.steps()[s.hitter]!;
-        expect(Math.hypot(x - told.x, z - told.z)).toBeLessThan(0.12);
+        // A camera doesn't know that an arm needed room beside the fence, or that somebody outside still comes around the end of the wire.
+        const { side, net, back } = troupe.actors[s.hitter]!.room;
+        expect(Math.hypot(x - told.x, z - told.z)).toBeLessThan((s.contact.kind === Kind.Outside ? 0.25 : 0.12) + Math.hypot(side, net, back));
         seen++;
       }
     }

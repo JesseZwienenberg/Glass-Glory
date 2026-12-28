@@ -129,17 +129,17 @@ function Court({ p }: { p: Play }) {
             </div>
           )}
           {p.asks.value && (phase === 'live' || phase === 'shot' || (phase === 'montage' && !p.dead.value)) && p.shows('angle') && (
-            <button type="button" class="tool named" aria-label="Watch the last point again" disabled={p.coach.value === 'asking'} onClick={() => p.askAgain()}><Rewind /><small>Replay</small></button>
+            <button type="button" class="tool coach" aria-label="Watch the last point again" disabled={p.coach.value === 'asking'} onClick={() => p.askAgain()}><Rewind /><small>Replay</small></button>
           )}
           {phase === 'shot' && p.coach.value !== 'used' && p.shows('coach') && (
-            <button type="button" class="tool named coach" disabled={p.coach.value === 'asking'} onClick={() => void p.askCoach()}>
+            <button type="button" class="tool coach" disabled={p.coach.value === 'asking'} onClick={() => void p.askCoach()}>
               <Whistle /><small>{p.coach.value === 'ready' ? 'Coach' : 'Thinking'}</small>
             </button>
           )}
         </div>
       </div>
 
-      {skippable && <button type="button" class="skip" aria-label="Go on" onPointerDown={(e) => theDirector().rests(e)} onClick={() => p.tap()} />}
+      {skippable && <button type="button" class="skip" aria-label="Go on" onClick={() => p.tap()} />}
 
       {phase === 'stakes' && stakes && (
         <div class="opening" role="status">
@@ -154,13 +154,6 @@ function Court({ p }: { p: Play }) {
 
       {phase === 'live' && !p.practice && next >= 0 && teamOf(next) === teamOf(me) && (
         <p class={next === me ? 'whose mine' : 'whose'} key={next}>{next === me ? 'Your ball' : `${names[next]}'s ball`}</p>
-      )}
-
-      {phase === 'live' && p.resumes.value && (
-        <div class="lower replay" role="status">
-          <p class="auto"><Forward />Get ready</p>
-          <p class="line">Your point goes on</p>
-        </div>
       )}
 
       {phase === 'montage' && (

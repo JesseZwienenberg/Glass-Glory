@@ -200,7 +200,13 @@ export function estimateIn(c: Contact, tx: number, ty: number, time: number, s: 
   let over = cdf((height - netHeight(atNet) - s.dip * nLift) / sn);
   if (c.kind === Kind.Outside) {
     // Around the post there is no net, but it has to get in: through the gate or over the fence.
-    if (c.past || Math.abs(atNet) > HALF_WIDTH) over = 1;
+    if (c.past) over = 1;
+    else if (c.posts) {
+      // Wide of the post there is nothing, inside it there is the net, and the post itself stops everything.
+      const room = Math.abs(atNet) - HALF_WIDTH;
+      const off = (reach * s.aim) / Math.max(0.1, uy) + 0.02;
+      over = cdf((room - POST) / off) + cdf(-room / off) * over;
+    } else if (Math.abs(atNet) > HALF_WIDTH) over = 1;
     // Past the net the post is on this side of the gate.
     const post = c.past && c.netCounts ? POST : -GATE;
     const { share: part, y } = entryOf(c, tx, ty)!;

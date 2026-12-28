@@ -388,7 +388,7 @@ describe('the bodies on screen', () => {
           const q = was![seat]!;
           expect(Math.hypot(p.x - q.x, p.z - q.z) * 60).toBeLessThan(11);
           if (isOutside(p.x)) outside++;
-          if (isOutside(p.x) !== isOutside(q.x)) expect(Math.abs(p.z)).toBeLessThan(1.35);
+          if (isOutside(p.x) !== isOutside(q.x)) expect(Math.abs(p.z)).toBeLessThan(0.65);
         });
         was = now;
       }

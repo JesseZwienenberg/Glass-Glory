@@ -6,9 +6,9 @@
 import { Contact, Kind, standAt } from '../sim/contact.ts';
 import { greenOf } from '../sim/craft.ts';
 import { coverSpot } from '../sim/formation.ts';
-import { BACK_FENCE, HALF_LENGTH, HALF_WIDTH, facing, netHeight, sideFenceHeight, teamOf, type Team } from '../sim/court.ts';
+import { BACK_FENCE, HALF_LENGTH, HALF_WIDTH, NET_POST, facing, netHeight, sideFenceHeight, teamOf, type Team } from '../sim/court.ts';
 import { alongWith, bodyAt, isOutside, outerX, setOff, throughGate, timeToReach, type Body, type Legs, type Spot } from '../sim/movement.ts';
-import { BALL_RADIUS, DOUBTS, End, Ev, Flight, STEP, losesPoint, simulate, type EndKind, type Physics } from '../sim/physics.ts';
+import { BALL_RADIUS, DOUBTS, End, Ev, Flight, POST, STEP, losesPoint, simulate, type EndKind, type Physics } from '../sim/physics.ts';
 import type { Match } from '../sim/match.ts';
 import { intoNet } from '../sim/shots.ts';
 import type { Choice, Rally, Reason, StrokeRecord } from '../sim/rally.ts';
@@ -441,6 +441,9 @@ const TAIL = 2.6;
 /** Closer to the net than this a ball is in it, and its place doesn't say any more from which side it came. */
 const AT_NET = 1e-4;
 
+/** Whether a ball in this place is in one of the posts of the net. */
+const inPost = (x: number, y: number, z: number): boolean => Math.abs(Math.abs(x) - HALF_WIDTH) < POST && Math.abs(y) < POST && z < NET_POST + BALL_RADIUS;
+
 /** What the ball does after it is dead. Only for the eye. `side`: on which side of the net it is, 1 or -1. */
 function roll(f: Flight, side: number, keys: number[], marks: Mark[]): void {
   const n = f.n - 1;
@@ -452,11 +455,17 @@ function roll(f: Flight, side: number, keys: number[], marks: Mark[]): void {
   let vz = f.vz[n]!;
   // Against the fence or the post from the outside: it stays out there.
   const against = f.end === End.OwnMesh && x * vx < 0 && Math.abs(x) > HALF_WIDTH - 2 * BALL_RADIUS && !isOutside(x);
+  // And into the post on the way around the net: that sends it back to where it came from.
+  const post = isOutside(x) && inPost(x, y, z) && side !== 0;
   let outside = against || f.end === End.LeftCourt || isOutside(x) || (f.end === End.Out && z > sideFenceHeight(Math.abs(y)));
   if (against) {
-    x = Math.sign(x) * (HALF_WIDTH + BALL_RADIUS);
+    x = Math.sign(x) * (HALF_WIDTH + (inPost(x, y, z) ? POST : BALL_RADIUS));
     vx *= -0.3;
     vy *= 0.6;
+  } else if (post) {
+    y = side * POST;
+    vx *= 0.4;
+    vy *= -0.3;
   } else if (f.end === End.OwnMesh && outside && z > 2 * BALL_RADIUS) vx *= -0.3;
   // Into the net, whether it touched the floor before that or not.
   if (!outside && Math.abs(y) < AT_NET && z < netHeight(x)) {
@@ -479,7 +488,11 @@ function roll(f: Flight, side: number, keys: number[], marks: Mark[]): void {
       vx *= 0.78;
       vy *= 0.78;
     }
-    if (outside) {
+    if (outside && inPost(x, y, z)) {
+      [x, y] = [px, py];
+      vx *= -0.3;
+      vy *= -0.3;
+    } else if (outside) {
       // And nothing comes back in through the fence.
       if (x * vx < 0 && Math.abs(x) < HALF_WIDTH + BALL_RADIUS && Math.abs(y) < HALF_LENGTH) {
         x = px;

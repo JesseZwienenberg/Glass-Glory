@@ -1,6 +1,6 @@
 /** The net gives when a ball hits it, so that everybody can see that the net stopped that ball. */
 import * as THREE from 'three';
-import { HALF_WIDTH, netHeight } from '../sim/court.ts';
+import { HALF_LENGTH, HALF_WIDTH, netHeight, sideFenceHeight } from '../sim/court.ts';
 
 /** Metres that it gives at the most, and per metre a second of the ball. */
 const MOST = 0.13;
@@ -30,15 +30,40 @@ export function giveAt(d: Dent | null, x: number, y: number): number {
   return -d.side * Math.min(MOST, d.speed * PER_SPEED) * swing * last * free * near;
 }
 
-/** Keeps a ball of this size on its own side of the net, as far as that has not given. */
+/** Half of how thick a post of the net is, and how high it is: see `netPosts` in `court.ts`. */
+const POST = { half: 0.045, top: 0.96 } as const;
+/** How far under the edge the middle of a ball may be that still goes over it: it touched the tape. */
+const TOUCHES = 0.035;
+
+/**
+ * Keeps a ball on the outside of everything it can meet, as big as it is drawn: it lies against the net, as far as that has not given, rolls over
+ * the tape and over the top of the fence, and goes around the posts. The ball in the engine is smaller, and one that is through none of these stays
+ * where it is.
+ */
 export function offNet(p: THREE.Vector3, radius: number, dent: Dent | null): void {
-  const under = netHeight(p.x) - p.y;
-  if (Math.abs(p.x) > HALF_WIDTH || under <= 0) return;
-  const side = Math.sign(p.z) || 1;
-  // Right under the tape it moves out little by little, because a ball that only just comes over goes on.
-  const room = Math.min(radius, under) + side * giveAt(dent, p.x, p.y);
-  if (p.z * side < room) p.z = side * Math.max(0.001, room);
+  const beside = Math.abs(p.x) - HALF_WIDTH;
+  if (beside <= 0) {
+    const under = netHeight(p.x) - p.y;
+    const side = Math.sign(p.z) || 1;
+    if (under > TOUCHES) p.z = side * Math.max(p.z * side, Math.max(0.001, radius + side * giveAt(dent, p.x, p.y)));
+    else p.y += over(-under, p.z, radius);
+  }
+  if (Math.abs(p.z) < HALF_LENGTH) {
+    const up = p.y - sideFenceHeight(Math.abs(p.z));
+    if (up > -TOUCHES) p.y += over(up, beside, radius);
+  }
+  // The posts stand at both ends of the net, with a round top as far as this ball is concerned.
+  const high = Math.max(0, p.y - POST.top);
+  const away = Math.hypot(beside, high, p.z);
+  const room = POST.half + radius;
+  if (away >= room || away < 1e-6) return;
+  p.x = Math.sign(p.x) * (HALF_WIDTH + (beside / away) * room);
+  p.y += (high / away) * room - high;
+  p.z *= room / away;
 }
+
+/** How much higher a ball has to be to lie on an edge that it is `up` above and `past` beside. */
+const over = (up: number, past: number, radius: number): number => Math.max(0, Math.sqrt(Math.max(0, radius * radius - past * past)) - up);
 
 /** Bends the sheet of `netSheet`. Returns whether it hangs still again. */
 export function bend(sheet: THREE.BufferGeometry, dent: Dent | null): boolean {

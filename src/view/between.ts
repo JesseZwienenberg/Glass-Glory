@@ -6,7 +6,7 @@
  */
 import { place, type Film, type Next } from '../match/film.ts';
 import { HALF_WIDTH, facing, teamOf } from '../sim/court.ts';
-import type { Spot } from '../sim/movement.ts';
+import { isOutside, type Spot } from '../sim/movement.ts';
 import { fiveOf } from './five.ts';
 import { gateway } from './gate.ts';
 import { clamp, looks, smooth, type P2 } from './space.ts';
@@ -258,6 +258,8 @@ export function walkTo(places: readonly P2[], now: readonly Step[] | null, film:
       const [ux, uz] = [(to.x - door.x) / far, (to.z - door.z) / far];
       start = { x: to.x - ux * far * k, z: to.z - uz * far * k, vx: ux * 1.3, vz: uz * 1.3 };
     }
-    return { start, from: 0, via: [to], pace: paceFor(wayOf(start, [to])) * hurry };
+    // Whoever is still outside from the last point comes in through the gate.
+    const via = isOutside(start.x) ? [...gateway(Math.sign(start.x), Math.sign(to.z)), to] : [to];
+    return { start, from: 0, via, pace: paceFor(wayOf(start, via)) * hurry };
   }));
 }

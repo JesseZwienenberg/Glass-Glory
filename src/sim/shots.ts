@@ -1147,7 +1147,7 @@ const DEPTHS = [3.4, 5.4, 7.6] as const;
 /** Metres from the edge of the gate that somebody aims for at the most, with the ball. */
 export const GATE_EDGE = GATE - 0.14;
 
-type Place = Pick<Contact, 'x' | 'y'> & Partial<Pick<Contact, 'past'>>;
+type Place = Pick<Contact, 'x' | 'y'> & Partial<Pick<Contact, 'past' | 'posts'>>;
 /** Which way along the court the opponents are, for whoever hits this ball: 1 or -1. */
 const theirs = (c: Place): number => (c.past ? 1 : -1) * Math.sign(c.y);
 /** Metres from the net on the side of whoever hits it, less than 0 past it. */
@@ -1163,12 +1163,25 @@ export function gateAim(c: Place, x: number, y: number): [number, number] {
   const line = Math.max(-GATE_EDGE, 0.15 - from);
   // From far out every line through it goes to the other side fence, so deep is out of reach. From close to the fence short is.
   let depth = Math.max(NEAREST, Math.min(DEEPEST, y * dir));
-  while (depth > NEAREST && across(depth, GATE_EDGE) < 0.5 - HALF_WIDTH) depth -= 0.2;
+  // Between just inside the post and well outside it there is no aim: that ball goes into the post, or so close past it that it seems to go through the net.
+  const wide = c.posts && !c.past ? aroundPost(far, from) : 0;
+  const last = wide > GATE_EDGE ? INSIDE_POST : GATE_EDGE;
+  while (depth > NEAREST && across(depth, last) < 0.5 - HALF_WIDTH) depth -= 0.2;
   while (depth < DEEPEST && across(depth, line) > HALF_WIDTH - 0.3) depth += 0.2;
   const least = Math.max(0.3 - HALF_WIDTH, across(depth, line));
   const most = Math.min(HALF_WIDTH - 0.3, across(depth, GATE_EDGE));
-  return [side * Math.max(Math.min(least, most), Math.min(most, x * side)), dir * depth];
+  let to = Math.max(Math.min(least, most), Math.min(most, x * side));
+  if (wide > 0) {
+    const [inside, around] = [across(depth, INSIDE_POST), wide > GATE_EDGE ? Infinity : across(depth, wide)];
+    if (to > inside && to < around) to = around === Infinity || (to - inside < around - to && inside >= least) ? Math.max(least, inside) : around;
+  }
+  return [side * to, dir * depth];
 }
+/** How far past the net a ball from this far across and in front of it has to come in at the least, to go wide of the post. */
+const aroundPost = (far: number, from: number): number => (far - HALF_WIDTH > WIDE_OF_POST ? (WIDE_OF_POST * from) / (far - HALF_WIDTH - WIDE_OF_POST) : Infinity);
+/** Metres beside the post that everybody aims for at the least when they play around it, and where a ball comes in that goes over the net right beside it, in metres past the net. */
+const WIDE_OF_POST = 0.3;
+const INSIDE_POST = -0.1;
 const NEAREST = 1.2;
 const DEEPEST = HALF_LENGTH - 0.4;
 /** Whether any straight line leads through the gate from here. Not from well past the net, where the gate is behind them, and not from right against the fence. */
@@ -1316,6 +1329,7 @@ function gateTargets(c: Contact): ShotSpec['targets'] {
   for (const line of LINES) {
     // It has to go on from the ball towards them.
     if (line + short(c) < 0.1) continue;
+    if (c.posts && !c.past && line > 0 && line < aroundPost(Math.abs(c.x), short(c))) continue;
     // Straight on from the ball through this place in the gate.
     const slope = (side * HALF_WIDTH - c.x) / (dir * line - c.y);
     for (const depth of DEPTHS) {

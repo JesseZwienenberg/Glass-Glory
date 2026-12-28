@@ -98,6 +98,8 @@ export interface Physics {
   rattles: boolean;
   /** Somebody waits at the net for a ball from outside, and may take it from right in front of it: see `Rally.later`. False for points from before that. */
   guards: boolean;
+  /** The post of the net also stops a ball that goes past it outside the court. False for points from before that: then only one that came in right beside the net met it. */
+  posts: boolean;
   windX: number;
   windY: number;
 }
@@ -132,6 +134,7 @@ export function physicsOf(c: Conditions): Physics {
     chased: true,
     rattles: true,
     guards: true,
+    posts: true,
     windX: c.indoor ? 0 : c.windX,
     windY: c.indoor ? 0 : c.windY,
   };
@@ -261,6 +264,8 @@ export class Flight {
   netCounts = true;
   /** `Physics.strewn` of the point it was hit in. */
   strewn = true;
+  /** `Physics.posts` of the point it was hit in. */
+  posts = true;
   /** When it got to its first wall after the bounce, and where across the court. `wallX` is where it bounced when there was none. */
   wallT = Infinity;
   wallX = 0;
@@ -516,16 +521,17 @@ const P = new Float64Array(3);
  * The same for a ball outside the court: one that was smashed out over the side, or one that somebody hits from there. It has to come
  * in over the fence or through a gate, and beside the net there is nothing to go over.
  */
-function touchOutside(out: Flight, hit: number, t: number): EndKind | -1 {
+function touchOutside(out: Flight, ph: Physics, hit: number, t: number): EndKind | -1 {
   const x = P[0]!;
   const y = P[1]!;
   const z = P[2]!;
-  if (hit === Hit.NetPlane) {
+  const low = z < NET_POST + BALL_RADIUS;
+  if (hit === Hit.NetPlane && !(ph.posts && low && Math.abs(x) - HALF_WIDTH < POST)) {
     P[1] = Math.sign(B[1]!) * 1e-6;
     flags.crossed = true;
     return -1;
   }
-  const post = Math.abs(y) < POST && z < NET_POST + BALL_RADIUS;
+  const post = Math.abs(y) < POST && low;
   if (hit === Hit.Side && !post && pastFence(Math.abs(y), z, BALL_RADIUS)) {
     flags.outside = false;
     P[0] = Math.sign(x) * (WALL_X - 1e-7);
@@ -544,7 +550,7 @@ function touch(out: Flight, ph: Physics, hit: number, dir: number, t: number, rn
   const y = P[1]!;
   const z = P[2]!;
   const stage = flags.stage;
-  if (flags.outside) return serve && flags.cord && hit !== Hit.NetPlane ? End.Let : touchOutside(out, hit, t);
+  if (flags.outside) return serve && flags.cord && hit !== Hit.NetPlane ? End.Let : touchOutside(out, ph, hit, t);
 
   if (hit === Hit.NetPlane) {
     const over = z - BALL_RADIUS - netHeight(x);
@@ -698,6 +704,7 @@ export function simulate(out: Flight, ph: Physics, team: number, l: Launch, rng:
   out.lured = ph.lured;
   out.netCounts = ph.netCounts;
   out.strewn = ph.strewn;
+  out.posts = ph.posts;
   out.wallT = Infinity;
   out.wallX = 0;
   out.rescues = ph.rescues;

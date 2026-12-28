@@ -218,6 +218,8 @@ export class Contact {
   netCounts = false;
   /** Whether a por tres also comes down well past the net, see `Physics.strewn`. */
   strewn = false;
+  /** Whether the post of the net is in the way outside the court as well, see `Physics.posts`. */
+  posts = false;
   /** See `Physics.tidy`. */
   tidy = false;
   /** See `Physics.arm`. */
@@ -272,6 +274,7 @@ export class Contact {
     this.turnY = o.turnY;
     this.netCounts = o.netCounts;
     this.strewn = o.strewn;
+    this.posts = o.posts;
     this.tidy = o.tidy;
     this.arm = o.arm;
     this.angles = o.angles;
@@ -520,6 +523,7 @@ export function findContacts(
     c.turnY = strayed * f.strayY;
     c.netCounts = f.netCounts;
     c.strewn = f.strewn;
+    c.posts = f.posts;
     c.tidy = f.tidy;
     c.arm = f.arm;
     c.angles = f.angles;

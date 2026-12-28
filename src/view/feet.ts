@@ -4,6 +4,7 @@
  * a foot steps when it is too far from its place. However a step begins, `goes` plans its way: to the place where the body is going to need it.
  * Everything here is on the floor of the court.
  */
+import { GATE, HALF_LENGTH, HALF_WIDTH } from '../sim/court.ts';
 import type { Gait } from './gait.ts';
 import type { Puppet } from './motion.ts';
 import { clamp, mix, smooth, wrap, type P2 } from './space.ts';
@@ -53,6 +54,8 @@ export interface Ground {
   hips: readonly [Hip, Hip];
   /** Which half of the court they are on, 1 or -1: the net keeps their feet there. 0 beside the court, where there is no net. */
   half: -1 | 0 | 1;
+  /** They are beside the court, on the other side of the fence. */
+  out: boolean;
   /** From 0 to 1: how low the hips are. In a lunge the foot at the back stays near the floor. */
   low: number;
 }
@@ -84,7 +87,7 @@ const FIRM = 0.07;
 /** Seconds that feet in a jump are ahead of the place where they would come down. */
 const LANDING = 0.14;
 
-/** Metres that stay free between a shoe and the net, and from the ankle to the tip of the shoe. */
+/** Metres that stay free between a shoe and the net or a wall, and from the ankle to the tip of the shoe. */
 const TO_NET = 0.05;
 const SHOE = 0.25;
 
@@ -97,6 +100,20 @@ function shortOfNet({ half, s }: Ground, z: number, yaw: number, now: number): n
   if (!half) return z;
   const least = (TO_NET + SHOE * Math.max(0, -half * Math.cos(yaw))) * s;
   return half * Math.max(z * half, Math.min(least, now * half));
+}
+
+/** The same for the fence and the glass, on both sides of the fence. In their own gate there is nothing, but the post of the net stands beside it, and no leg goes around that on the inside. */
+function shortOfWalls({ out, s, z }: Ground, to: P2, yaw: number, now: P2): P2 {
+  const wide = (v: number, wall: number, was: number, toes: number): number => {
+    const way = out ? 1 : -1;
+    const least = (TO_NET + SHOE * Math.max(0, -way * Math.sign(v) * toes)) * s;
+    return Math.sign(v) * (wall + way * Math.max((Math.abs(v) - wall) * way, Math.min(least, Math.max(0, (Math.abs(was) - wall) * way))));
+  };
+  const deep = Math.abs(to.z);
+  return {
+    x: (deep > GATE && deep < HALF_LENGTH) || (out && (deep < SHOE / 2 || to.z * z < 0)) ? wide(to.x, HALF_WIDTH, now.x, Math.sin(yaw)) : to.x,
+    z: out ? to.z : wide(to.z, HALF_LENGTH, now.z, Math.cos(yaw)),
+  };
 }
 
 function lift(f: Foot): void {
@@ -138,7 +155,8 @@ function goes(f: Foot, to: P2, by: P2, left: number, { g, dt, most }: Now, hip: 
     const [hx, hz] = [hip.x + g.vx * (T - dt), hip.z + g.vz * (T - dt)];
     const [ox, oz] = [to.x + by.x * (T - dt) - hx, to.z + by.z * (T - dt) - hz];
     const fits = Math.min(1, (0.94 * hip.reach) / Math.max(0.01, Math.hypot(ox, oz)));
-    [dx, dz] = [hx + ox * fits - f.x, shortOfNet(g, hz + oz * fits, f.yaw, f.z) - f.z];
+    const stop = shortOfWalls(g, { x: hx + ox * fits, z: shortOfNet(g, hz + oz * fits, f.yaw, f.z) }, f.yaw, f);
+    [dx, dz] = [stop.x - f.x, stop.z - f.z];
     const far = Math.hypot(dx, dz);
     const v = far > 1e-4 ? (f.vx * dx + f.vz * dz) / far : 0;
     /** Seconds in which a leg can get it there, and stop it. */
@@ -160,8 +178,9 @@ function goes(f: Foot, to: P2, by: P2, left: number, { g, dt, most }: Now, hip: 
     (1 - q) * (1 - 3 * q) * v + (6 * q * (1 - q) * d) / T,
   ];
   const [[x, vx], [z, vz]] = [next(dx, f.vx), next(dz, f.vz)];
-  f.x += x;
-  f.z = shortOfNet(g, f.z + z, f.yaw, f.z);
+  const at = shortOfWalls(g, { x: f.x + x, z: shortOfNet(g, f.z + z, f.yaw, f.z) }, f.yaw, f);
+  f.x = at.x;
+  f.z = at.z;
   f.vx = vx;
   f.vz = vz;
   f.k += (1 - f.k) * q;

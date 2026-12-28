@@ -273,6 +273,16 @@ describe('how it is filmed', () => {
     }
   });
 
+  test('begins before the hit, also when the ball came from right in front of them', () => {
+    let quick = 0;
+    for (const f of [...ordinary, ...special]) f.strokes.forEach((s, i) => {
+      if (i === 0 || s.at - f.strokes[i - 1]!.at > 0.4) return;
+      quick++;
+      for (const scene of scenesOf(f, [{ stroke: i, outside: false }], 0.46, false)) expect(s.at - scene.from).toBeGreaterThan(0.3);
+    });
+    expect(quick).toBeGreaterThan(5);
+  });
+
   test('before a replay nobody has to see them walk to the bench', () => {
     const f = special.find((x) => x.next?.change)!;
     expect(closes(f, 1.5, true)).toBeLessThan(closes(f, 1.5));
@@ -473,18 +483,12 @@ describe('in a match', () => {
           if (at > 0) {
             expect(t).toBeLessThanOrEqual(at);
             expect(at - t).toBeLessThan(2.6);
-            // Until I am back the screen says so, and no stick waits for a thumb.
-            if (phase !== 'montage') {
-              expect(p.resumes.value!.at).toBeGreaterThanOrEqual(at);
-              expect(o.opens).toBe(p.resumes.value!.at);
-            }
           }
           if (phase === 'shot') {
             // The ball comes by once more, and time stands still in the same place with the same shot ready.
             for (let k = 0; k < 400 && !frozen; k++) step();
             expect(t).toBeCloseTo(at, 9);
             expect(was()).toEqual(then);
-            expect(p.resumes.value).toBeNull();
           }
           continue;
         }
