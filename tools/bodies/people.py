@@ -66,8 +66,8 @@ REST = {
 MOODS = {
     # Glad: a real smile, with the teeth, the cheeks and the eyes.
     'joy': {
-        'SR_34_Mouth_Smile_Left': 0.6, 'SR_35_Mouth_Smile_Right': 0.6, 'HB_07_MouthSmile': 0.6, 'AK_19_EyeSquintLeft': 0.3,
-        'AK_20_EyeSquintRight': 0.3,
+        'SR_34_Mouth_Smile_Left': 0.6, 'SR_35_Mouth_Smile_Right': 0.6, 'HB_07_MouthSmile': 0.6, 'AK_19_EyeSquintLeft': 1,
+        'AK_20_EyeSquintRight': 1,
     },
     # As hard as they can: the brows down, the eyes narrow and the teeth on each other.
     'strain': {

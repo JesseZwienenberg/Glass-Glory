@@ -450,6 +450,8 @@ One line each: what was chosen, and why.
 - **Only two expressions, a smile and effort**: those are what you see on a court from a few metres away. Every other one costs the same again to load, and nobody would tell them apart.
 - **In a point nobody smiles**: a friendly face is right before a match and after a point, but somebody who smiles at a smash that comes at them looks fake.
 - **The expressions come from the library that the people come from**: they were made for these very faces. A smile of our own for 29 different mouths would never fit them all.
+- **A smile got eyes, and both sides of it the same** (a fresh test of the new faces): one side of the mouth went 1.5 mm higher in the library, and a mouth that smiles under eyes that don't is what makes a grin creepy.
+- **The hair along the forehead of two women stays a little ragged**: that shows only much closer than the game ever gets, and softer edges would need see-through hair, which costs a phone a lot.
 - **A ball between the legs is a shot of its own, and no longer only a look** (Jesse, 28 December: somebody with a bit of flair who chases a ball that has passed them "can do a backwards ball between his legs"): what they would play otherwise is a boast, and that goes the other way, so a different swing alone would show something that did not happen. The old look-alike is gone.
 - **It is only there when the boast is**, low and with room to the glass: Jesse asked for it when a boast is pretty much the only option.
 - **About as good as a boast, less certain and harder to read**: better, and everybody with flair would always do it; clearly worse, and it would be a trap on my own list.
