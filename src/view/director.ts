@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { HOME_COURT, courtFor, type CourtId } from '../data/courts.ts';
 import { GATE, HALF_WIDTH, teamOf } from '../sim/court.ts';
 import { isOutside } from '../sim/movement.ts';
-import { IN_THE_NET, intoNet } from '../sim/shots.ts';
+import { intoNet, netSpot } from '../sim/shots.ts';
 import type { Steering } from '../match/helm.ts';
 import { ballAt, ballOn, strokeAt, type Film, type Mark, type Stroke } from '../match/film.ts';
 import type { Moment } from '../match/replay.ts';
@@ -1046,8 +1046,8 @@ export class Director {
     this.aimed.visible = spot !== null && fade > 0;
     if (spot && fade > 0) {
       // A ball into the net from behind was aimed at the net and not at the floor.
-      const upright = !wish && s !== undefined && intoNet(s.contact, s.shot);
-      this.aimed.position.set(spot.x, upright ? IN_THE_NET : 0.028, -spot.y);
+      const upright = !wish && s && intoNet(s.contact, s.shot) ? netSpot(s.contact) : 0;
+      this.aimed.position.set(spot.x, upright || 0.028, -spot.y);
       this.aimed.rotation.x = upright ? Math.PI / 2 : 0;
       this.aimed.scale.setScalar(wish ? WISH : 1);
       this.aimed.material.opacity = 0.85 * fade;

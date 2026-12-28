@@ -40,7 +40,7 @@ const fly = (l: Launch, team = 0, physics = ph): Flight => simulate(new Flight()
 
 /** Moments in rallies of good players in which the hitter could take a ball outside the court. */
 const moments: Rally[] = [];
-for (let seed = 1; moments.length < 14 && seed < 4000; seed++) {
+for (let seed = 1; moments.length < 40 && seed < 4000; seed++) {
   const r = new Rally(context(seed)).start(seed, seed % 4, seed % 2 === 0);
   while (!r.over) {
     if (r.contacts[Kind.Outside]!.ok) moments.push(new Rally(r.ctx).copyFrom(r));
@@ -214,7 +214,7 @@ describe('who goes after it', () => {
   /** Rallies of computer players, and of each the stroke that left the court and what came of it. */
   const left = (): { film: Film; at: number; fetched: boolean }[] => {
     const list: { film: Film; at: number; fetched: boolean }[] = [];
-    for (let seed = 1; seed <= 9; seed++) {
+    for (let seed = 1; seed <= 20; seed++) {
       const m = new Match(setupFor(seed, 0));
       while (!m.over) {
         const r = m.rally;

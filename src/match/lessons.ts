@@ -5,7 +5,7 @@
 import { facing, partnerOf, teamOf } from '../sim/court.ts';
 import { previewShot } from '../sim/preview.ts';
 import type { Choice, Rally } from '../sim/rally.ts';
-import { JAMMED, withSpot, type Way } from './options.ts';
+import { JAMMED, dialsOn, withSpot, type Way } from './options.ts';
 import { WINDY, windOf } from './wind.ts';
 import { blurFor, dangerOf, lightOf, newField, newLight, takenBy, theirReach, traitsOf } from './read.ts';
 
@@ -50,6 +50,7 @@ export interface Situation {
 
 const serving = (x: Situation): boolean => x.choice.shot === 'serve';
 const playing = (x: Situation): boolean => !serving(x);
+const dialled = (x: Situation): boolean => playing(x) && dialsOn(x.choice.shot);
 /** From here a pair owns the net. */
 const NET = 5;
 /** What somebody has to stand out by, in points, before the menu says so. */
@@ -111,7 +112,7 @@ export const LESSONS: readonly Lesson[] = [
     tried: 'Now nobody gets it that easily. Check the ring too: is it still mostly in?',
   },
   {
-    id: 'power', title: 'Power', at: 'power', fits: playing,
+    id: 'power', title: 'Power', at: 'power', fits: dialled,
     text: 'Slide it up for a faster ball. They get less time, and you get a bigger ring.',
     tried: 'You see it in the ring. In the middle is your usual swing.',
   },
@@ -124,7 +125,7 @@ export const LESSONS: readonly Lesson[] = [
     text: 'At your feet or body, a hard ball comes back high and loose: see the ring. Or let it go by.',
   },
   {
-    id: 'spin', title: 'Spin', at: 'spin', fits: playing,
+    id: 'spin', title: 'Spin', at: 'spin', fits: dialled,
     text: 'Slice stays low, topspin jumps. More spin is harder to return, and harder to control.',
     tried: 'See the line after the bounce, and the ring. The small mark is your usual spin.',
   },

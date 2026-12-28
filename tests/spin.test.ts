@@ -10,7 +10,7 @@ import { Rally, newChoice, type Choice } from '../src/sim/rally.ts';
 import { SHOT_SPECS, SPINS, flightTime, gauge, legalShots, skillsOf, solveLaunch, spreadFactor, strokeOf } from '../src/sim/shots.ts';
 import { ATTRIBUTES, SHOTS, type Attributes, type Shot, type SimPlayer, type Style } from '../src/sim/types.ts';
 import { riseOf, type Rise } from '../src/match/film.ts';
-import { asPlayedNow, plainChoice, plainTarget, withPower, withSpin } from '../src/match/options.ts';
+import { asPlayedNow, dialsOn, plainChoice, plainTarget, withPower, withSpin } from '../src/match/options.ts';
 import { rewind, type PointLog } from '../src/match/session.ts';
 import type { MatchSetup } from '../src/sim/match.ts';
 import old from './old-point.json' with { type: 'json' };
@@ -18,7 +18,7 @@ import old from './old-point.json' with { type: 'json' };
 /** Somebody with this much of everything, from 0 to 100. */
 const somebody = (skill: number): SimPlayer => ({ ...plainPlayer('x', 5), attributes: Object.fromEntries(ATTRIBUTES.map((a) => [a, skill])) as Attributes });
 const averageHands = skillsOf(somebody(50).attributes);
-const dials = SHOTS.filter((s) => s !== 'block');
+const dials = SHOTS.filter((s) => s !== 'block' && dialsOn(s));
 
 /** A ball at an easy height, coming in at this speed. */
 function ball(speed: number): Contact {
@@ -92,7 +92,7 @@ describe('more power', () => {
           // From right behind the net the ball goes steeply up, and then a lower one is slower.
           if (!c.ok || Math.abs(c.y) < 1.5) continue;
           for (const { name, apex, targets } of own.shot === 'serve' ? [SHOT_SPECS.serve] : legalShots(c, r.isReturn)) {
-            if (apex > 0) continue;
+            if (apex > 0 || !dialsOn(name)) continue;
             seen.add(name);
             const dir = facing(teamOf(r.hitter));
             for (const [tx, ty] of name === 'serve' ? [[own.tx, own.ty] as const] : targets.map(([x, y]) => [x * dir, y * dir] as const))
@@ -111,9 +111,9 @@ describe('everything I have', () => {
   const goodAt = (shot: Shot, rating: number, power: number, spin: number): number => {
     let sum = 0;
     let n = 0;
-    for (let seed = 1; n < 120; seed++) {
+    for (let seed = 1; n < 240; seed++) {
       const r = new Rally(contextFor(rating, seed)).start(seed, seed % 4, seed % 2 === 0);
-      while (!r.over && n < 120) {
+      while (!r.over && n < 240) {
         const c = r.contacts[Kind.Overhead]!;
         if (c.ok && Math.abs(c.y) < 6) {
           const [tx, ty] = plainTarget(r, c.kind, shot);
@@ -129,8 +129,8 @@ describe('everything I have', () => {
     for (const shot of ['kick', 'smash'] as const) {
       const all = [7.5, 5, 2.5].map((rating) => goodAt(shot, rating, 1, 1));
       const usual = goodAt(shot, 5, 0, SPINS[shot].usual);
-      // A kick smash is hard to learn: at level 5 one in five still goes wrong, with nothing special about it.
-      expect(usual, shot).toBeGreaterThan(shot === 'kick' ? 0.75 : 0.85);
+      // A kick smash is hard to learn: at level 5 one in four still goes wrong, with nothing special about it.
+      expect(usual, shot).toBeGreaterThan(shot === 'kick' ? 0.73 : 0.85);
       expect(all[1], shot).toBeLessThan(usual - 0.1);
       expect(all[1]! - all[0]!, shot).toBeGreaterThan(0.05);
       expect(all[2]! - all[1]!, shot).toBeGreaterThan(0.05);

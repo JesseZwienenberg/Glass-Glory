@@ -32,7 +32,7 @@ const depthOf = (c: Choice): string => (Math.abs(c.ty) > 6.6 ? 'deep' : Math.abs
 export const slowSays = (r: Rally, ch: Choice, { slowed }: ShotPreview): string =>
   powerOf(ch) >= 0.4 && slowed > 0.3 && r.contacts[ch.contact]!.z < 1 ? 'Too low to hit it hard: it has to get up over the net first.' : '';
 
-const WAYS = ['overhead', 'out of the air', 'after the bounce', 'off the glass', 'high after the bounce', '', 'once it is out of the court'];
+const WAYS = ['overhead', 'out of the air', 'after the bounce', 'off the glass', 'high after the bounce', '', 'once it is out of the court', 'off your own back glass', 'between the legs', 'out of a jump', 'once it is past the net'];
 
 /** "Low lob, deep on Ruben's side" */
 export function describe(c: Choice, team: number, n: Names): string {

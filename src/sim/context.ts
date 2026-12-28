@@ -1,6 +1,6 @@
 import { facing, teamOf } from './court.ts';
 import { CRAFT, NOW, Rules } from './craft.ts';
-import { legsOf, type Legs } from './movement.ts';
+import { WONDER, leapOf, legsOf, type Legs } from './movement.ts';
 import { DOUBTS, HOLD, NORMAL_CONDITIONS, physicsOf, type Conditions, type Physics } from './physics.ts';
 import { flairIn } from './players.ts';
 import { qualitiesOf, qualityIn } from './qualities.ts';
@@ -120,7 +120,11 @@ export function seatOf(player: SimPlayer, index: number, mind: Mind, fatigue = 0
 
 /** The legs of a player, and what they dare to do with them. */
 const legsWith = (p: SimPlayer, fatigue: number, flair: Flair | null, rules: Rules, by: number): Seat['legs'] =>
-  ({ ...legsOf(p.attributes, fatigue, flair, rules, by), showy: rules >= Rules.Legs ? flairIn(p) : 0 });
+  ({
+    ...legsOf(p.attributes, fatigue, flair, rules, by),
+    showy: rules >= Rules.Legs ? flairIn(p) : 0,
+    ...(rules >= Rules.Tap && { leap: leapOf(p.attributes), wonder: WONDER.now }),
+  });
 
 /** Tired legs and nerves, for somebody who may have their own way with them. */
 const strainWith = (a: Attributes, fatigue: number, pressure: number, flair: Flair | null, rules: Rules): number =>
@@ -164,6 +168,7 @@ export function playBy(ctx: PointContext, rules: Rules): void {
   ctx.physics.tidy = rules >= Rules.Tempo;
   ctx.physics.arm = rules >= Rules.Arm;
   ctx.physics.angles = rules >= Rules.Angle;
+  ctx.physics.steep = rules >= Rules.Tap;
   for (const s of ctx.seats) {
     if (s.skills.rules === rules) continue;
     const { player } = s;

@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { moveFeet, type Dancing, type Hip, type Place } from './feet.ts';
 import { B, holds, inside, orient, other, type Dims, type Figure, type Joints } from './figure.ts';
-import { ABOVE, CARRY, NECK, RAISED, READY, RELAXED, SHORT, SLUMP, SPIN, SWINGS, TOGETHER, meets, type Cue, type Key, type N3, type Puppet, type Reaching, type Swinging } from './motion.ts';
+import { ABOVE, OVER, CARRY, NECK, RAISED, READY, RELAXED, SHORT, SLUMP, SPIN, SWINGS, TOGETHER, meets, type Cue, type Key, type N3, type Puppet, type Reaching, type Swinging } from './motion.ts';
 import { baseYaw, mix, smooth, wrap, type P2 } from './space.ts';
 import { ALERT, PRO, SERVER, dip } from './strokes.ts';
 import { LASTS, goingOf, momentOf, muchOf, startOf, type Going, type Moment } from './take.ts';
@@ -359,9 +359,9 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean): Reaching['to'] {
       }
       for (let i = 0; i < 3; i++) shoulder[i] = mix(shoulder[i]!, at.getComponent(i), skill);
     }
-    // For a trick the body twists and bends far enough to matter: down to a ball that is out of reach.
+    // For a trick the body twists and bends far enough to matter: down to a ball that is out of reach. And over the net to one behind it.
     let { pitch } = hit;
-    if (s.kind === s.trick) {
+    if (s.kind === s.trick || OVER.has(s.kind)) {
       const chest = D.shoulderY - D.waistY;
       const [sinT, cosT] = [Math.sin(hit.twist), Math.cos(hit.twist)];
       const far = (): number => {

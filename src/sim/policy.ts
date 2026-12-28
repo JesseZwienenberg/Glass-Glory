@@ -17,11 +17,12 @@ import {
   OVER_SIDE,
   POWER_OF,
   SPINS,
+  caught,
   dropsFrom,
   entryOf,
   flightTime,
   gapOf,
-  IN_THE_NET,
+  netSpot,
   ideasFor,
   intoNet,
   isLob,
@@ -116,19 +117,50 @@ function estimateNet(c: Contact, tx: number, ty: number, time: number, s: Spread
   const dy = ty - c.y;
   const dist = Math.sqrt(dx * dx + dy * dy);
   const flat = dist / time;
-  const up = 0.5 * G * time - (c.z - IN_THE_NET) / time;
+  const up = 0.5 * G * time - (c.z - netSpot(c)) / time;
   Object.assign(arc, { g: G, time, vx: dx / time, vy: dy / time, vz: up });
   const { share, y } = entryOf(c, tx, ty)!;
   const off = (share * dist * s.aim * dist) / Math.abs(dx) + 0.02;
   const gate = cdf((GATE - Math.abs(y)) / off) - cdf((POST - Math.abs(y)) / off);
   const lift = dist * s.lift * (1 + (up * up) / (flat * flat));
   const speed = G * time * time * s.speed;
-  const low = cdf((netHeight(tx) - IN_THE_NET - s.dip * lift) / (Math.sqrt(lift * lift + speed * speed) + 0.03));
+  const low = cdf((netHeight(tx) - netSpot(c) - s.dip * lift) / (Math.sqrt(lift * lift + speed * speed) + 0.03));
   down = cdf((Math.abs(dy / dx) - Math.abs(c.y) / (Math.abs(c.x) + HALF_WIDTH)) / s.aim);
   arc.inChance = gate * low;
   return arc.inChance;
 }
 let down = 1;
+
+/**
+ * And for one that goes back over the net by itself. Reaching over it after the ball, the net itself is all there is to hit, and nobody gets it back from
+ * there. A tap out is worth as much as its chance to leave over the side, and that hangs on how steep it goes down. A touch is a ball like any other.
+ */
+function estimateCaught(c: Contact, shot: Shot, tx: number, ty: number, time: number, s: Spread): number {
+  if (shot === 'hook') {
+    const dist = Math.hypot(tx - c.x, ty - c.y, c.z - netSpot(c));
+    Object.assign(arc, { g: G, time, vx: (tx - c.x) / time, vy: (ty - c.y) / time, vz: (netSpot(c) - c.z) / time });
+    arc.inChance = cdf((netHeight(tx) - netSpot(c)) / (dist * s.lift + 0.02));
+    down = CAUGHT_IN_NET;
+    return arc.inChance;
+  }
+  const good = estimateIn(c, tx, ty, time, s);
+  down = shot === 'tapout' ? TAPS.stays + (TAPS.out - TAPS.stays) * leaves(tx, ty, s) : TOUCH_WORTH;
+  return good;
+}
+/** The chance that the ball in `arc` bounces out over the side fence: how high it is when it gets there. */
+function leaves(tx: number, ty: number, s: Spread): number {
+  const fall = G * arc.time - arc.vz;
+  const up = LIVELY * 0.77 * (1 - 0.0125 * Math.min(20, fall)) * fall;
+  const there = (HALF_WIDTH - tx * Math.sign(arc.vx)) / Math.max(0.1, Math.abs(arc.vx) * 0.9);
+  const high = up * there - 0.5 * G * there * there;
+  return cdf((high - sideFenceHeight(Math.abs(ty))) / (TAPS.loose + TAPS.spread * s.speed));
+}
+/** What the air leaves of a bounce, as in `reply.ts`. */
+const LIVELY = 0.91;
+/** What a tap is worth when it leaves the court and when it doesn't, and how far the height at the fence is off, in metres: always, and for every bit of spread. */
+const TAPS = { out: 0.8, stays: 0.28, loose: 0.1, spread: 12 };
+const TOUCH_WORTH = 0.37;
+const CAUGHT_IN_NET = 0.95;
 
 /** Chance that a stroke clears the net and stays in, from the same spread the stroke will get. `top` is topspin in rad/s, `from` where it seems to come from across the court: see `startX`. */
 export function estimateIn(c: Contact, tx: number, ty: number, time: number, s: Spread, top = 0, from = c.x): number {
@@ -195,6 +227,13 @@ export function estimateIn(c: Contact, tx: number, ty: number, time: number, s: 
 function judge(ctx: PointContext, team: number, c: Contact, s: Stroke, kind: ContactKind, tx: number, ty: number): number {
   const seats = ctx.seats;
   const { spec } = s;
+  if (caught(c)) {
+    F.fill(0);
+    F[0] = arc.inChance;
+    F[1] = arc.inChance * down;
+    Object.assign(reply, { reach: 1 - down, dropped: 0, over: 0, who: -1 });
+    return arc.inChance * down;
+  }
   if (intoNet(c, spec.name)) {
     // Off the net it drops right there, and nobody gets to that in time.
     F.fill(0);
@@ -274,7 +313,7 @@ function judge(ctx: PointContext, team: number, c: Contact, s: Stroke, kind: Con
  * out of the air, and it is worth about ten points in a hundred less. Without this they let two out of five bounce that
  * they could have smashed, and lobbing every ball won three matches out of four.
  */
-const IN_THE_AIR = [0.06, 0.04, -0.025, 0, -0.05, 0, 0, 0, 0];
+const IN_THE_AIR = [0.06, 0.04, -0.025, 0, -0.05, 0, 0, 0, 0, 0, 0];
 
 /**
  * The fit also misses that whoever plays it low through the gate is still outside when it comes back, and mostly too soon. They thought to win
@@ -316,7 +355,8 @@ function meetsGlass(c: Contact, tx: number, ty: number, aim: number): number {
 function weighArc(c: Contact, s: Stroke, tx: number, ty: number, strain: number): void {
   spreadOf(spreadFactor(s, c, strain), spread, s);
   const time = flightTime(c, s, tx, ty);
-  if (intoNet(c, s.spec.name)) estimateNet(c, tx, ty, time, spread);
+  if (caught(c)) estimateCaught(c, s.spec.name, tx, ty, time, spread);
+  else if (intoNet(c, s.spec.name)) estimateNet(c, tx, ty, time, spread);
   else {
     estimateIn(c, tx, ty, time, spread, s.top * s.spin, startX(c, s.spec.name));
     if (s.spec.name === 'sidewall') arc.inChance *= meetsGlass(c, tx, ty, spread.aim);
@@ -452,7 +492,8 @@ export function decide(r: Rally, out: Choice, habit: Habit | null = null): Choic
         // And a kick goes to where it leaves over the side.
         const outs = idea.as.name === 'kick' ? 2 : 0;
         for (let i = 0; i < spots + outs; i++) {
-          if (rng.next() > mind.sight) continue;
+          // There is only one thing to do with a ball that flies back, and nobody overlooks that.
+          if (!caught(c) && rng.next() > mind.sight) continue;
           const at = i < spots ? foes[(i - targets.length) as 0 | 1] : undefined;
           if (at && Math.abs(at.y) > 5.5) continue;
           const tx = i >= spots ? overSide(c.x, i === spots ? 1 : -1) : at ? at.x : targets[i]![0] * facing(team);
@@ -523,7 +564,7 @@ export function decide(r: Rally, out: Choice, habit: Habit | null = null): Choic
     let own = topValue[i]!;
     let power = from!;
     let spin = usual!;
-    for (const step of [-0.5, 0.5, 1]) {
+    for (const step of caught(c) ? [] : [-0.5, 0.5, 1]) {
       const p = from! + step;
       // Full power only comes to mind when a hard swing already looked good.
       if (p < -1 || (step === 1 && power <= from!)) continue;
@@ -557,14 +598,16 @@ function firstThought(r: Rally, out: Choice): Choice {
   const team = teamOf(r.hitter);
   let k = 0;
   while (!r.contacts[k]!.ok) k++;
-  const spec = legalShots(r.contacts[k]!, r.isReturn)[0]!;
+  const c = r.contacts[k]!;
+  const spec = legalShots(c, r.isReturn)[0]!;
+  const [across, depth] = caught(c) ? ideasFor(spec, c)[0]!.targets[0]! : spec.targets[2]!;
   out.contact = k as ContactKind;
   out.shot = spec.name;
   out.risk = 'safe';
   out.power = POWER_OF.safe;
   out.spin = SPINS[spec.name].usual;
-  out.tx = spec.targets[2]![0] * facing(team);
-  out.ty = spec.targets[2]![1] * facing(team);
+  out.tx = across * facing(team);
+  out.ty = depth * facing(team);
   return out;
 }
 

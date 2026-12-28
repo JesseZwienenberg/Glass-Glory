@@ -22,6 +22,13 @@ const ROOM = 1;
 const NEAREST = 0.6;
 const FURTHEST = 9;
 
+/** Where to stand for a ball that flies back over the net by itself: right in its way, at arm's length from the net. */
+export function inTheWay({ x, y, t }: { x: number; y: number; t: number }, seat: number): Under {
+  const own = -facing(teamOf(seat));
+  return { x, y: own * Math.max(AT_NET, y * own), r: ROOM, t };
+}
+const AT_NET = 0.8;
+
 /** The place under `s`, which is on its way to `seat`, from `now` seconds after the hit on. Null when there is no overhead in it. */
 export function under(r: Rally, s: Stroke, seat: number, now: number): Under | null {
   const { path } = s;
