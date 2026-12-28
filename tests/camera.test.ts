@@ -1,7 +1,7 @@
 /** The right stick: the camera swings around me. */
 import * as THREE from 'three';
 import { describe, expect, test } from 'vitest';
-import { Chaser, acrossOf, eyesAt, headAt, inSight, lobAt, lookAside, lookRound, rigFor, swing, swingTo, type Shot } from '../src/view/camera.ts';
+import { Chaser, acrossOf, eyesAt, headAt, inSight, lobAt, lookAside, lookRound, makeRoom, rigFor, roomFor, swing, swingTo, type Shot } from '../src/view/camera.ts';
 
 const rig = rigFor(412, 840, 90, 240);
 const me = { x: 1.5, z: 6 };
@@ -203,6 +203,44 @@ describe('running out of the court', () => {
         expect(eyes.pos.distanceTo(plain.pos)).toBeLessThan(0.01);
         const flat = (s: Shot): THREE.Vector3 => s.look.clone().sub(s.pos).setY(0);
         expect(THREE.MathUtils.radToDeg(flat(eyes).angleTo(flat(plain)))).toBeCloseTo(Math.abs(by), 3);
+      }
+    }
+  });
+});
+
+describe('room for the start of my ball', () => {
+  const target = { x: 2, y: 0, z: -6 };
+  const free = (s: Shot, p: { x: number; y: number; z: number }): boolean => {
+    const at = seen(s, p.x, p.y, p.z);
+    return Math.abs(at.x) < 0.95 && at.y > rig.low - 0.01 && at.y < rig.high + 0.01 && at.z < 1;
+  };
+
+  test('is there already for a smash above my head, and then the camera stays', () => {
+    const s = headAt(rig, me.x, me.z, true, 0);
+    expect(roomFor(rig, s, [{ x: me.x - 0.2, y: 2.3, z: me.z - 0.4 }, target])).toEqual({ turn: 0, tilt: 0, back: 0 });
+  });
+
+  test('is made for a smash that I still run to, beside the camera on either side', () => {
+    for (const x of [-3, -1, 0, 1, 3]) for (const aside of [-1.1, 1.1]) {
+      const all = [{ x: x + aside, y: 2.35, z: 5 + 0.8 }, { x, y: 1.3, z: 5 }, target];
+      const s = headAt(rig, x, 5, true, 0);
+      const room = roomFor(rig, s, all);
+      expect(room.back + Math.abs(room.turn)).toBeGreaterThan(0);
+      expect(room.back).toBeLessThan(3.5);
+      makeRoom(s, room);
+      for (const p of all) expect(free(s, p)).toBe(true);
+    }
+  });
+
+  test('is made for a ball against my own side glass, also through my own eyes', () => {
+    for (const side of [-1, 1]) {
+      const across = { x: -side * 2.5, y: 0, z: -6 };
+      const glass = { x: side * 4.97, y: 0.6, z: 7 };
+      for (const s of [headAt(rig, side * 3.6, 7.8, true, 0), eyesAt(rig, side * 4.4, 7.6, true, 0)]) {
+        const room = roomFor(rig, s, [glass, across]);
+        expect(room.back).toBeLessThan(3.5);
+        makeRoom(s, room);
+        for (const p of [glass, across]) expect(free(s, p)).toBe(true);
       }
     }
   });

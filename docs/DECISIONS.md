@@ -490,3 +490,4 @@ One line each: what was chosen, and why.
 - **They get a replay, a touch does not**: a tap out is rare and worth seeing twice, and a ball that is barely touched looks like a mistake.
 - **No training for these three either**: what they are worth is worked out from the ball itself, and newly trained weights lost to the present ones four times in a row.
 - **A point of a puzzle is played with my player as the one who is steered**: `rallyAt` played it back that way already, so about one point in 500 could not be played back, and the puzzle maker stopped there.
+- **A low camera makes room for the start of my ball while I aim** (28 December, Jesse saw the yellow line come in from outside the picture): it steps back and hardly turns, because then nothing that I can aim at leaves the picture. Through my own eyes it only does so for the boast off my side glass: a smash comes from above there, as in reality.
