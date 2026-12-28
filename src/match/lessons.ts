@@ -119,7 +119,7 @@ export const LESSONS: readonly Lesson[] = [
   },
   {
     id: 'jam', title: 'Hard at you', fits: (x) => playing(x) && x.rally.contacts[x.choice.contact]!.jam >= JAMMED,
-    text: 'At your feet or your body a hard ball comes back high and loose: see the ring. If you can, let it go by.',
+    text: 'At your feet or body, a hard ball comes back high and loose: see the ring. Or let it go by.',
   },
   {
     id: 'spin', title: 'Spin', at: 'spin', fits: playing,

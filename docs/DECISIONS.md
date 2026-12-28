@@ -304,6 +304,11 @@ One line each: what was chosen, and why.
 - **The first hours of the new levels have rules of their own** (`Rules.Craft`): the game was online, so there may be a match saved with them.
 - **The very best are a lot more accurate still, and it is gone by level 6** (Jesse, 28 December, after friendlies at level 0: "the circles are a bit too big"): the balls really land closer, not only the drawing. It fades out quickly, because the wide spread at 7 and 8 is what Jesse wants.
 - **At level 0 hardly anybody misses a plain ball now, and points are won**: 94 out of 100 end with a ball that does not come back. Making them miss on purpose would take the small circles away again. No shot that is repeated wins there, so choosing well still decides.
+- **A hard ball at the feet or into the body comes back high and loose, and mostly in** (Jesse, 28 December: a block was always perfect, but not being able to hit it at all is no fun either): so a smash at somebody earns an easy next ball, and not the point itself.
+- **A comfortable block of a very hard ball gets a little looser too, by how little time there is**: at level 0 whoever smashed at 125 km/h won only one in six of those points.
+- **A loose ball goes part of the way towards the slowest arc there is**: with less pace and more height as rules of their own, more power no longer gave a faster ball.
+- **Whoever volleys hard also aims at the feet, the bots included**: otherwise only Jesse would have this weapon.
+- **The words for it stand where "hurried" stood, and there is one short lesson**: a big circle on a ball that looks easy to reach needs a reason.
 - **The card of Dead Corner tells about a later ball than before**: a level 2 with a good víbora no longer put the old one in the net, so the price read "0" twice.
 - **"What they are like" is told before the green floor in the first match**: rallies are shorter, so there are fewer moments to tell something, and both have to fit in one evening.
 - **An outfit is one setting for the whole game, not one per career**: a friendly has no career to keep it in, and the court works the same way.

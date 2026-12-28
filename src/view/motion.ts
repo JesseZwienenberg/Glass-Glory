@@ -343,7 +343,14 @@ export class Puppet {
     this.nod += (clamp(-Math.atan2(eyes.y - 1.5, Math.max(0.6, off)), -0.75, 0.45) - this.nod) * quick;
     this.fresh = false;
     const much = c.grab?.much ?? 0;
-    if (c.grab) Object.assign(this.to, c.grab.at);
+    if (c.grab) {
+      // A ball that comes by twice, before and after the glass: the arm goes from one place to the other.
+      const k = this.stretch < 0.05 ? 1 : 1 - Math.exp(-14 * dt);
+      const { at } = c.grab;
+      this.to.x += (at.x - this.to.x) * k;
+      this.to.y += (at.y - this.to.y) * k;
+      this.to.z += (at.z - this.to.z) * k;
+    }
     this.stretch += (much - this.stretch) * (1 - Math.exp(-(much > this.stretch ? 16 : 6) * dt));
     this.settle = Math.max(0, this.settle - real / 0.22);
     this.clock += real;
