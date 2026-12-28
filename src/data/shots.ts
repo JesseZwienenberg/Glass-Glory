@@ -29,17 +29,21 @@ export const SHOT_TEXT: Record<Shot, { name: string; note: string; verb: string 
 /** The same strokes from outside the court, where they are something else altogether, with the word for them in a sentence. */
 const OUTSIDE_TEXT: Partial<Record<Shot, { name: string; note: string; noun: string }>> = {
   ground: { name: 'Through the gate', note: 'Low and straight, past the end of the net', noun: 'ball through the gate' },
-  drop: { name: 'Into their net', note: 'From their side, and it drops dead', noun: 'ball into the net from their side' },
+  drop: { name: 'Into their net', note: 'From their side, and it drops there', noun: 'ball into the net from their side' },
   lob: { name: 'Lob back in', note: 'Over the fence, and time to get back', noun: 'lob from outside' },
 };
-/** What a shot is called when the ball is taken like this. */
-export const shotText = (shot: Shot, contact: ContactKind): { name: string; note: string } => (contact === Kind.Outside && OUTSIDE_TEXT[shot]) || SHOT_TEXT[shot];
+/** And when the ball lies right in front of the own net, and has to go up and over it. */
+const FOOT_TEXT: Partial<Record<Shot, { name: string; note: string }>> = {
+  drop: { name: 'Just over the net', note: 'Up, and short on their side' },
+  lob: { name: 'Lob', note: 'Steep, over the net and over them' },
+};
+/** What a shot is called when the ball is taken like this, and `foot` when it lies right in front of the own net. */
+export const shotText = (shot: Shot, contact: ContactKind, foot = false): { name: string; note: string } =>
+  (contact === Kind.Outside && OUTSIDE_TEXT[shot]) || (foot && FOOT_TEXT[shot]) || SHOT_TEXT[shot];
 /** What the lob is for when the ball has come so far past the net that no other shot gets it back in. */
 export const ONLY_LOB = 'Past the gate: a lob is the only way back in';
 /** What a drive is for from close enough to the net: whoever wants a drop shot has to find it here. */
 export const HARD_OR_DROP = 'Hard, or soft as a drop shot';
-/** What they are for when the ball lies right in front of the own net, and has to go up and over it. */
-export const FOOT_TEXT: Partial<Record<Shot, string>> = { drop: 'Up, and just over the net', lob: 'Steep, over the net and over them' };
 /** When one of them stands ready for a ball into their net. */
 export const waitsText = (name: string): string => `${name} waits for it at the net.`;
 /** For the ones that are not called after what they are. */

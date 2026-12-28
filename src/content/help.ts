@@ -64,8 +64,14 @@ const WHEN: Partial<Record<Shot, string>> = {
 /** The same from outside the court. */
 const WHEN_OUTSIDE: typeof WHEN = {
   ground: 'Hard to place, but nobody expects it.',
-  drop: 'It counts: off the net it falls on their side, and hardly anybody gets there. But the post is close, and when it flies over the net the point is gone.',
+  drop: 'It counts: off the net it falls on their side, and only somebody who waits there gets it. But the post is close, and over the net the point is gone.',
   lob: 'You need the time: your half is open until you are back.',
+};
+
+/** And for a ball that lies right in front of my own net. */
+const WHEN_LOW: typeof WHEN = {
+  drop: 'Aim away from them: it has to go up first, so they have a moment.',
+  lob: 'It goes up nearly straight, so they have the time to get there.',
 };
 
 export const HELP: Record<Topic, Help> = {
@@ -82,7 +88,7 @@ export const HELP: Record<Topic, Help> = {
       { part: 'court', needs: 'steer', only: 'touch', name: 'Orange ring', sign: 'me', text: 'You. The arrow shows where you push, and the orange dot is the place you tapped.' },
       { part: 'court', needs: 'sticks', only: 'sticks', name: 'Orange ring', sign: 'me', text: 'You. The arrow shows where you run.' },
       { part: 'court', needs: 'fetch', name: 'Thin yellow ring', sign: 'take', text: 'Where you are going to take the ball that comes to you. You set off for it the moment they hit it. Through your own eyes an arrow points to it.' },
-      { part: 'court', needs: 'under', name: 'Yellow circle on your side', sign: 'stand', text: 'Stand there to hit their lob over your head. The ball is there when the outer ring meets the inner one. At the net it is for a smash that flies back to them.' },
+      { part: 'court', needs: 'under', name: 'Yellow circle on your side', sign: 'stand', text: 'Stand there to hit their lob over your head. The ball is there when the outer ring meets the inner one. At the net it is for a smash that flies back to them, or for a ball that one of them runs after beside the court: they may hit that into your net.' },
       { part: 'court', needs: 'outside', name: 'Yellow circle beside the court', sign: 'stand', text: 'Their smash left over the side and still counts. Run out and lob it back in, or hit it through the gate or into their net. Past the gate only the lob is left.' },
       { part: 'court', needs: 'open', name: 'They expect it', text: 'Opponents remember where you aim. The side you use least surprises them.' },
       { part: 'court', name: 'Wind', text: 'The arrow under the score shows where it blows to, seen from where you stand. Ring and paths already count with it. It turns when you change ends.' },
@@ -233,11 +239,11 @@ export const SERVE_HELP: readonly Entry[] = [
 ];
 
 /** What a shot is, and when it is worth a thought. */
-export const shotLine = (s: Shot, contact: ContactKind = Kind.Ground): string => `${shotText(s, contact).note}. ${(contact === Kind.Outside ? WHEN_OUTSIDE : WHEN)[s] ?? ''}`;
+export const shotLine = (s: Shot, contact: ContactKind = Kind.Ground, foot = false): string => `${shotText(s, contact, foot).note}. ${(contact === Kind.Outside ? WHEN_OUTSIDE : foot ? WHEN_LOW : WHEN)[s] ?? ''}`;
 
 /** What the "?" says about the shots on screen. */
-export const shotHelp = (shots: readonly Shot[], contact: ContactKind): Entry[] =>
-  shots.map((s) => ({ name: shotText(s, contact).name, text: shotLine(s, contact) }));
+export const shotHelp = (shots: readonly Shot[], contact: ContactKind, foot = false): Entry[] =>
+  shots.map((s) => ({ name: shotText(s, contact, foot).name, text: shotLine(s, contact, foot) }));
 
 /** Hints that belong to one part of a screen. */
 export const PART_HINTS = {

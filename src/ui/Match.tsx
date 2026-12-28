@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { Kind, atFoot } from '../sim/contact.ts';
+import { Kind } from '../sim/contact.ts';
 import { teamOf } from '../sim/court.ts';
 import { SHOT_SPECS, SPINS, dropsFrom } from '../sim/shots.ts';
 import type { Shot } from '../sim/types.ts';
-import { DROP_TEXT, FOOT_TEXT, HARD_OR_DROP, ONLY_LOB, POWER_TEXT, SHOT_TEXT, laterText, shotText } from '../data/shots.ts';
+import { DROP_TEXT, HARD_OR_DROP, ONLY_LOB, POWER_TEXT, SHOT_TEXT, laterText, shotText } from '../data/shots.ts';
 import { spinName, spinSays } from '../match/explain.ts';
 import type { Rise } from '../match/film.ts';
-import { describeContact, dialsOn, onlyLob, powerOf, shotsAt, usualSpin } from '../match/options.ts';
+import { describeContact, dialsOn, fromFoot, onlyLob, powerOf, shotsAt, usualSpin } from '../match/options.ts';
 import { LOOKING, type Decision, type Hint, type Play } from '../app/play.ts';
 import { playedFor } from '../match/story.ts';
 import { change, settings } from '../app/settings.ts';
@@ -200,10 +200,9 @@ function Tell({ p, hint }: { p: Play; hint: Hint }) {
 
 /** What a shot is called for this ball, and what it is for. */
 const calledOf = (d: Decision, s: Shot): { name: string; note: string } => {
-  const { name, note } = shotText(s, d.choice.contact);
+  const { name, note } = shotText(s, d.choice.contact, fromFoot(d.ways, s));
   if (s === 'ground' && d.ways.some((w) => w.shots.includes(s) && dropsFrom(w.contact))) return { name, note: HARD_OR_DROP };
-  const lifted = FOOT_TEXT[s] && d.ways.some((w) => w.shots.includes(s) && atFoot(w.contact));
-  return { name, note: onlyLob(d.ways, d.choice.contact) ? ONLY_LOB : lifted ? FOOT_TEXT[s]! : note };
+  return { name, note: onlyLob(d.ways, d.choice.contact) ? ONLY_LOB : note };
 };
 
 /** Time stands still, and first there is only this: what do I play? Where and how come after it. */
@@ -251,7 +250,7 @@ function Panel({ p, d, sticks }: { p: Play; d: Decision; sticks: boolean }) {
         <div class="shots" style={{ '--cells': cells }} role="group" aria-label="Shot">
           {shots.map((s) => (
             <button type="button" key={s} aria-pressed={s === choice.shot} onClick={() => p.pickShot(s)}>
-              <strong>{shotText(s, choice.contact).name}</strong>
+              <strong>{calledOf(d, s).name}</strong>
             </button>
           ))}
           {d.later.map((w) => <button type="button" key={w} class="later" onClick={() => p.letGo(w)}>{laterText(w, d.flies).name}</button>)}

@@ -138,9 +138,10 @@ describe('a ball into the net from outside', () => {
     expect(Math.min(...lobs.map(({ c }) => near(c)))).toBeGreaterThan(0.08);
   });
 
-  test('mostly comes back just over the net', () => {
-    const answers = played.filter(([p]) => p!.back && p!.q.contacts.some((c) => c.ok && atFoot(c))).map(([p]) => decide(p!.q, newChoice()));
-    expect(answers.filter((ch) => ch.shot === 'drop').length / answers.length).toBeGreaterThan(0.5);
+  test('from there mostly comes back just over the net', () => {
+    const answers = played.filter(([p]) => p!.back).map(([p]) => ({ r: p!.q, ch: decide(p!.q, newChoice()) })).filter(({ r, ch }) => atFoot(r.contacts[ch.contact]!));
+    expect(answers.length).toBeGreaterThan(15);
+    expect(answers.filter(({ ch }) => ch.shot === 'drop').length / answers.length).toBeGreaterThan(0.6);
   });
 });
 

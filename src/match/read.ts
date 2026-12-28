@@ -14,7 +14,7 @@ import { Rng } from '../sim/rng.ts';
 import { aimed } from '../sim/rollout.ts';
 import { SHOT_SPECS, SPINS, allIdeasFor, caught, flightTime, gauge, ideasFor, intoNet, legalShots, solveLaunch, strokeOf } from '../sim/shots.ts';
 import { ATTRIBUTES, type Attribute } from '../sim/types.ts';
-import { listed, mateSpot, plainChoice, plainTarget, ready, usualSpin, withSpot } from './options.ts';
+import { LIFT_MOST, isLift, listed, mateSpot, plainChoice, plainTarget, ready, usualSpin, withSpot } from './options.ts';
 
 /** Grid over one half of the court, for the zones that are drawn on it. */
 export const GRID_X = 28;
@@ -87,6 +87,7 @@ export function theirReach(r: Rally, ch: Choice, out: readonly [Field, Field]): 
   const first = team === 0 ? 2 : 0;
   const aim = { ...ch };
   const beyond = ch.contact === Kind.Outside;
+  const most = isLift(r.contacts[ch.contact]!, ch.shot) ? LIFT_MOST : FURTHEST;
   // A ball into the net goes nowhere on the floor, so there is nothing to show.
   if (intoNet(r.contacts[ch.contact]!, ch.shot)) return [out[0].fill(1), out[1].fill(1)];
   // They are quicker to a side where I always aim, so where they stand and start depends on the target.
@@ -96,6 +97,10 @@ export function theirReach(r: Rally, ch: Choice, out: readonly [Field, Field]): 
       const bodies = ready[i]!;
       aim.tx = askX(i);
       aim.ty = askDepth(j) * facing(team);
+      if (askDepth(j) > most) {
+        askedA[j * ASK_X + i] = askedB[j * ASK_X + i] = 1;
+        continue;
+      }
       const f = perfectFlight(r, aim, trial);
       if (beyond && losesPoint(f.end)) {
         // From outside the court a straight ball doesn't get everywhere, and where it can't go nothing is open.

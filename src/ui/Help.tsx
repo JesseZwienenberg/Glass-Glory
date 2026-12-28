@@ -4,6 +4,7 @@ import { forecastOf } from '../career/conditions.ts';
 import { settings } from '../app/settings.ts';
 import { helpOpen, play } from '../app/state.ts';
 import { HELP, PARTS, SERVE_HELP, shotHelp, type Entry, type Part } from '../content/help.ts';
+import { atFoot } from '../sim/contact.ts';
 import { Badge } from './Badge.tsx';
 import { Slip } from './career/parts.tsx';
 import { inReach } from './career/Week.tsx';
@@ -47,7 +48,7 @@ function MatchHelp() {
   const p = play.value;
   const d = p?.decision.value;
   const way = d?.ways.find((w) => w.kind === d.choice.contact);
-  const ball = !way ? [] : d!.choice.shot === 'serve' ? SERVE_HELP : shotHelp(way.shots, way.kind);
+  const ball = !way ? [] : d!.choice.shot === 'serve' ? SERVE_HELP : shotHelp(way.shots, way.kind, atFoot(way.contact));
   const parts = (Object.keys(PARTS) as Part[]).filter((x) => x !== 'ball' || ball.length > 0);
   const [part, setPart] = useState(parts[0]!);
   const listed = HELP.match.entries.filter((e) => e.part === part && (!e.needs || !p || p.shows(e.needs)) && (!e.only || e.only === settings.value.controls));

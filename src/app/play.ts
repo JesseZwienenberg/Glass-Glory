@@ -15,7 +15,7 @@ import { TAP_TEXT, TRAIT_TEXT, laterText, shotText, waitsText } from '../data/sh
 import { place, riseOf, trace, type Film, type Rise } from '../match/film.ts';
 import { coachLine, describe, slowSays } from '../match/explain.ts';
 import { Helm, type Take } from '../match/helm.ts';
-import { asPlayedNow, clampTarget, dialsOn, onlyLob, plainChoice, plainTarget, powerOf, shotsAt, spinOf, usualSpin, wayFor, waysOf, withPower, withSpin, type Chance, type Way, type When } from '../match/options.ts';
+import { asPlayedNow, clampTarget, dialsOn, fromFoot, onlyLob, plainChoice, plainTarget, powerOf, shotsAt, spinOf, usualSpin, wayFor, waysOf, withPower, withSpin, type Chance, type Way, type When } from '../match/options.ts';
 import { inTheWay, under } from '../match/overhead.ts';
 import { blurFor, dangerOf, isSafe, lightOf, newField, newLight, remark, startChoice, takenBy, theirReach, traitsOf } from '../match/read.ts';
 import { ELSEWHERE, STANDS_OUT, STOPS, lessonFor, type Extra, type Lesson as Teaching, type Spot, type Stop } from '../match/lessons.ts';
@@ -526,7 +526,7 @@ export class Play {
     const above = mine || s.chaser(this.director.t) === s.me;
     // One of them is out of the court for our ball, and I am the one to wait at the net.
     const post = s.guards(this.director.t);
-    const spot = out ? { x: out.x, y: out.y, r: BESIDE, t: out.t } : post ? { x: post.x, y: post.y, r: BESIDE, t: Infinity } : net ? inTheWay(net, s.me) : above && stroke ? under(s.rally!, stroke, s.me, this.director.t - s.since) : null;
+    const spot = out ? { x: out.x, y: out.y, r: BESIDE, t: out.t } : post ? { x: post.x, y: post.y, r: BESIDE, t: stroke!.at - s.since } : net ? inTheWay(net, s.me) : above && stroke ? under(s.rally!, stroke, s.me, this.director.t - s.since) : null;
     if (this.seen !== s.since) this.calling = false;
     if (spot && !this.stand && !this.calling) this.calling = early(out ? 'runOut' : net || post ? 'toNet' : 'stand', 6);
     this.stand = spot && { ...spot, at: s.since + spot.t, to: out ? 'out' : net || post ? 'net' : 'under' };
@@ -846,7 +846,8 @@ export class Play {
       if (this.held) [this.hint.value, this.held] = [this.hint.peek() ?? this.held, null];
       else if (this.telling) {
         const { contact } = this.decision.peek()!.choice;
-        this.hint.value = { title: shotText(shot, contact).name, text: shotLine(shot, contact) };
+        const foot = fromFoot(ways, shot);
+        this.hint.value = { title: shotText(shot, contact, foot).name, text: shotLine(shot, contact, foot) };
       }
     });
   }

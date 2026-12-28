@@ -161,6 +161,9 @@ export function shotsAt(ways: readonly Way[]): { shots: Shot[]; blocked: Blocked
   return { shots, blocked };
 }
 
+/** With this shot I get the ball from right in front of my own net. */
+export const fromFoot = (ways: readonly Way[], shot: Shot): boolean => ways.some((w) => w.shots.includes(shot) && atFoot(w.contact));
+
 /** The ball has gone so far past the gate that a lob is the only way back in. */
 export const onlyLob = (ways: readonly Way[], contact: ContactKind): boolean => contact === Kind.Outside && shotsAt(ways).shots.length === 1;
 
@@ -170,8 +173,9 @@ export const isGate = (contact: ContactKind, shot: Shot): boolean => contact ===
 /** Into the net from outside the court. */
 const isGateNet = (c: Contact, shot: Shot): boolean => c.kind === Kind.Outside && intoNet(c, shot);
 
-/** Up and just over the net, from right in front of it. */
-const isLift = (c: Contact, shot: Shot): boolean => shot === 'drop' && atFoot(c);
+/** Up and just over the net, from right in front of it. Any further than `LIFT_MOST` metres behind it is a lob. */
+export const isLift = (c: Contact, shot: Shot): boolean => shot === 'drop' && atFoot(c);
+export const LIFT_MOST = 3;
 
 /** Deep through the middle: never silly, seldom the best. */
 export function plainTarget(r: Rally, contact: ContactKind, shot: Shot): [number, number] {
@@ -283,7 +287,7 @@ export function clampTarget(r: Rally, shot: Shot, x: number, y: number, contact?
     const across = Math.max(0.15, Math.min(4.7, x * side));
     return [across * side, dir * Math.max(3, Math.min(SERVICE_LINE - 0.1, y * dir))];
   }
-  if (contact !== undefined && isLift(r.contacts[contact]!, shot)) return [Math.max(-4.7, Math.min(4.7, x)), dir * Math.max(0.4, Math.min(3, y * dir))];
+  if (contact !== undefined && isLift(r.contacts[contact]!, shot)) return [Math.max(-4.7, Math.min(4.7, x)), dir * Math.max(0.4, Math.min(LIFT_MOST, y * dir))];
   const lob = SHOT_SPECS[shot].apex > 0;
   return [Math.max(-4.7, Math.min(4.7, x)), dir * Math.max(lob ? 4 : 1.2, Math.min(9.6, y * dir))];
 }
