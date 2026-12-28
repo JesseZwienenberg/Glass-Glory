@@ -49,8 +49,8 @@ export const CRAFT = {
   heavy: { smash: 0.9, kick: 1.15, vibora: 0.9 } as Partial<Record<Shot, number>>,
   far: { from: 2.5, to: 6.5, above: 12, less: { smash: 0.14, kick: 0.1 } as Partial<Record<Shot, number>> },
   /**
-   * From this green on a smash gets wilder, and a flat one also softer more quickly, while a kick has lost most of its pace by then: whoever is new
-   * to it hits their flat smash harder. `rest` is the share of `muscle` that counts from there on, `wild` the extra spread at level 8.
+   * From this green on a smash gets wilder, and a flat one also softer more quickly: whoever is new to it hits their flat smash harder than their
+   * kick. `rest` is the share of `muscle` that counts from there on, `wild` the extra spread at level 8.
    */
   knee: { smash: { from: 0.75, rest: 1.55, wild: 2 }, kick: { from: 0.63, rest: 1, wild: 1 } } as Partial<Record<Shot, Knee>>,
   /**
