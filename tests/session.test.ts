@@ -176,7 +176,7 @@ describe('running along', () => {
 
   test('every step I take is kept, and the point can be played again from it', () => {
     for (const me of [0, 1]) {
-      const s = whole(6 + me, me, restless(5 + me), undefined, (x) => {
+      const s = whole(8 + me, me, restless(5 + me), undefined, (x) => {
         const log = copy(x.save.open!);
         const { rally } = rewind(x.save.setup, me, log, log.steps.length);
         expect(rally.winner).toBe(x.rally!.winner);
@@ -260,7 +260,7 @@ describe('running along', () => {
   test('what was on screen a moment ago does not change, whoever gets the ball', () => {
     let furthest = 0;
     let claims = 0;
-    for (const seed of [8, 9, 10, 11, 12, 13, 14]) for (const wild of [false, true]) {
+    for (const seed of [8, 9, 10, 11, 12, 13, 14, 15, 16, 17]) for (const wild of [false, true]) {
       const s = new Session(newSave(setupFor(seed), 0));
       const drive = wild ? restless(seed) : chase;
       for (;;) {
@@ -366,7 +366,7 @@ describe('running along', () => {
       let offers = 0;
       let last = '';
       let right = 0;
-      const claims = [8, 9, 10, 11, 12, 13, 14, 15].map((seed) => whole(seed, 0, chase, (x) => {
+      const claims = [8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19].map((seed) => whole(seed, 0, chase, (x) => {
         if (!x.claimed) return true;
         offers++;
         last = `${x.save.open!.number}/${x.save.open!.steps.length}`;
