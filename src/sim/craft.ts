@@ -52,9 +52,11 @@ export const Rules = {
   Tap: 20,
   /** A ball between the legs is for a ball that somebody ran after, not for a hard one at the feet, and with room for the swing in front of the glass. And a boast pays for a hard ball as well. */
   Passed: 21,
+  /** Catching a smash that goes back over the net takes practice: whoever is not among the best needs more time for it, and from level 4 on hardly anybody does it. */
+  Practice: 22,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
-export const NOW: Rules = Rules.Passed;
+export const NOW: Rules = Rules.Practice;
 
 /** The average attribute of a level 8 and of the very best, a level 0. */
 const NOVICE = 41;

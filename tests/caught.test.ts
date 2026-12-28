@@ -19,6 +19,7 @@ import { perfectFlight } from '../src/sim/preview.ts';
 import { Rally, newChoice, type Choice } from '../src/sim/rally.ts';
 import { legalShots } from '../src/sim/shots.ts';
 import type { SimPlayer } from '../src/sim/types.ts';
+import { B } from '../src/view/figure.ts';
 import { Troupe } from '../src/view/troupe.ts';
 import './on-disk.ts';
 
@@ -138,6 +139,40 @@ describe('a smash that flies back over the net', () => {
     for (const { legs } of context(1, 7).seats) expect(legs.leap).toBe(0);
   });
 
+  test('takes practice: the best do it often, a level 3 now and then, and a level 4.5 not at all', () => {
+    const often = (rating: number, rules: Rules = NOW): number => {
+      let [back, can] = [0, 0];
+      for (let seed = 1; back < 60; seed++) {
+        // Smashed by a level 0, whoever is on the other side.
+        const p = (k: number): SimPlayer => makePlayer({ id: `p${seed}-${k}`, rating: k < 2 ? 0 : rating });
+        const ctx = contextOf([{ players: [p(0), p(1)], chemistry: 0.5, tactic: 'balanced' }, { players: [p(2), p(3)], chemistry: 0.5, tactic: 'balanced' }], mindOf);
+        playBy(ctx, rules);
+        const r = new Rally(ctx).start(seed, seed % 4, seed % 2 === 0);
+        while (!r.over) {
+          const own = { ...decide(r, newChoice()) };
+          const c = r.contacts[Kind.Overhead]!;
+          if (r.hitter < 2 && own.shot !== 'serve' && c.ok && c.comfort > 0.4 && Math.abs(c.y) < 4.5 && legalShots(c, r.isReturn).some((s) => s.name === 'kick')) {
+            const ch: Choice = { contact: Kind.Overhead, shot: 'kick', risk: 'bold', power: 1, spin: 1, tx: Math.max(-3, Math.min(3, c.x)), ty: 6.5, px: NaN, py: NaN };
+            if (perfectFlight(r, ch).backT < Infinity) {
+              const m = new Rally(ctx).copyFrom(r);
+              m.play(ch);
+              back++;
+              if (!m.over && (m.contacts[Kind.Leap]!.ok || m.contacts[Kind.Over]!.ok)) can++;
+            }
+          }
+          r.play(own);
+        }
+      }
+      return can / back;
+    };
+    const [best, third, fair] = [often(0), often(3), often(4.5)];
+    expect(best).toBeGreaterThan(0.4);
+    expect(third).toBeLessThan(0.75 * best);
+    expect(third).toBeGreaterThan(0.08);
+    expect(fair).toBe(0);
+    expect(often(4.5, Rules.Passed)).toBeGreaterThan(0.1);
+  });
+
   test('was not caught in points from before', () => {
     expect(NOW).toBeGreaterThanOrEqual(Rules.Tap);
     const old = context(1, 0);
@@ -223,19 +258,25 @@ describe('on court', () => {
     return films.length < 45;
   });
 
-  test('it is shown again after the point, but for a touch, and the text says what happened', () => {
+  test('it is shown again after the point, but not a touch or a tap that they got back, and the text says what happened', () => {
     const names = { names: ['You', 'Bea', 'Cas', 'Dee'], me: 0 };
     const shouts = new Set<string>();
+    const again = new Set<string>();
     for (const { film, i } of films) {
       if (!film.over) continue;
-      const { shot, hitter } = film.strokes[i]!;
-      const special = shot !== 'touch' && (i < film.strokes.length - 1 || film.over.winner === teamOf(hitter));
+      const { shot, hitter, path } = film.strokes[i]!;
+      const last = i === film.strokes.length - 1;
+      const won = last && film.over.winner === teamOf(hitter);
+      const special = shot === 'hook' ? won || !last : shot === 'tapout' && (won || path.out !== null);
       expect(momentsOf(film).some((m) => m.stroke === i)).toBe(special);
-      if (special) expect(momentName(film, { stroke: i, outside: false })).toBe(shot === 'hook' ? 'Over the net!' : 'Tapped out!');
+      if (special) again.add(momentName(film, { stroke: i, outside: false }));
+      if (special && shot === 'tapout') expect(momentName(film, { stroke: i, outside: false })).toBe(path.out ? 'Tapped out!' : 'Tapped down!');
       const { shout, line } = endingOf(film, names as never);
       if (i === film.strokes.length - 1) shouts.add(shout);
       expect(line.length).toBeGreaterThan(10);
     }
+    expect(again).toContain('Over the net!');
+    expect(again).toContain('Tapped out!');
     expect([...shouts].some((s) => /Tapped out/.test(s))).toBe(true);
     expect([...shouts].some((s) => /net!/.test(s))).toBe(true);
   });
@@ -244,13 +285,17 @@ describe('on court', () => {
     const troupe = new Troupe();
     troupe.cast(['a', 'b', 'c', 'd'].map((id, i) => dress(id, bodyOf(id), i < 2)), [false, true, false, true], () => ({ group: new THREE.Group(), leave: () => {} }));
     const ball = { x: 0, y: 1, z: 0 };
-    for (const { film, i } of films.slice(0, 20)) {
+    const at = new THREE.Vector3();
+    for (const { film, i } of films) {
       const s = film.strokes[i]!;
       const own = teamOf(s.hitter) === 0 ? 1 : -1;
-      for (let t = s.at - 0.8; t < s.at + 0.6; t += 1 / 60) {
+      const { bones } = troupe.actors[s.hitter]!.figure;
+      for (let t = s.at - 0.9; t < s.at + 0.6; t += 1 / 60) {
         troupe.update(film, t, 1 / 60, ball);
         const p = troupe.steps()[s.hitter]!;
         expect(p.z * own).toBeGreaterThan(0.2);
+        // No knee, ankle or toe goes through the net either.
+        for (const b of [B.shinL, B.shinR, B.footL, B.footR, B.toeL, B.toeR]) expect(at.setFromMatrixPosition(bones[b]!.matrixWorld).z * own).toBeGreaterThan(0.02);
         if (Math.abs(t - s.at) < 1 / 120) expect(Math.hypot(p.x - s.contact.x, p.z + s.contact.y)).toBeLessThan(1.5);
       }
     }
