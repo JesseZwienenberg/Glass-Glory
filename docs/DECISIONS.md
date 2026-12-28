@@ -350,6 +350,7 @@ One line each: what was chosen, and why.
 - **Only the heads differ, the bodies are one man and one woman that get taller, heavier and so on**: that way every outfit, print and racket fits everybody, and a face costs a phone 30 to 200 KB instead of a whole person.
 - **You choose a face by looking at it, not a haircut**: hair, beard and face belong together on a photo. The old choices for hair and a beard stay valid for careers that have them, and get the face that fits best. It can be changed at any time under "You", so nobody is stuck with ours.
 - **Hair and skin are "Natural" unless you choose a colour**, and made-up people mostly keep their own: that looks best.
+- **Hair has a picture of its own instead of the see-through part of a face** (28 December: every face was black on Jesse's phone): a phone may forget the colour of what is see-through, and no computer here did. Three pictures a face instead of two, and together they are smaller.
 - **Nobody on court has the same face as somebody else**: I keep mine, then my partner, and a rival gets the next best one. The Mirror is the exception, because that is who they are.
 - **Somebody's first name says if it is a man or a woman**: with real faces it shows when they do not go together.
 - **Walking and running come from recordings now, the strokes don't** (Jesse, 28 December: the animations are still lacking): the library of the new people has good walks and runs, but no padel. A stroke also has to meet the ball of the engine exactly, so it stays our own poses on top of recorded legs.

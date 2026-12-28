@@ -5,6 +5,7 @@
  */
 import crowdUrl from './bodies/crowd.webp';
 import dataUrl from './bodies/bodies.bin?url';
+import edgeUrl from './bodies/edge.webp';
 import foldsUrl from './bodies/folds.webp';
 import skinUrl from './bodies/bodies.webp';
 
@@ -84,7 +85,7 @@ function read(file: ArrayBuffer): Bodies {
 }
 
 let known: Bodies | null = null;
-let pictures: Record<'skin' | 'folds' | 'crowd', ImageBitmap> | null = null;
+let pictures: Record<'skin' | 'edge' | 'folds' | 'crowd', ImageBitmap> | null = null;
 
 /** Takes the contents of `bodies.bin`: for the tests, which have no page to load it with. */
 export async function useBodies(packed: Blob): Promise<void> {
@@ -99,7 +100,7 @@ export function bodies(): Bodies {
 /** The pictures on the bodies and on whoever watches, or null where there is no page. */
 export const paint = (): typeof pictures => pictures;
 
-/** Straight from the file: what is see-through has a colour too. */
+/** Straight from the file. A picture may not be see-through: many phones forget the colour there, whatever is asked for here. */
 async function picture(url: string): Promise<ImageBitmap> {
   const r = await fetch(url);
   if (!r.ok) throw new Error(`${url}: ${r.status}`);
@@ -108,9 +109,9 @@ async function picture(url: string): Promise<ImageBitmap> {
 
 const FACES = import.meta.glob<string>('./bodies/faces/*.webp', { eager: true, query: '?url', import: 'default' });
 
-/** The picture of a face and its relief. They are fetched when somebody with that face comes on court. */
-export const facePictures = (face: string): Promise<[ImageBitmap, ImageBitmap]> =>
-  Promise.all([picture(FACES[`./bodies/faces/${face}.webp`]!), picture(FACES[`./bodies/faces/${face}-folds.webp`]!)]);
+/** The picture of a face, where its hair is, and its relief. They are fetched when somebody with that face comes on court. */
+export const facePictures = (face: string): Promise<[ImageBitmap, ImageBitmap, ImageBitmap]> =>
+  Promise.all([picture(FACES[`./bodies/faces/${face}.webp`]!), picture(FACES[`./bodies/faces/${face}-hair.webp`]!), picture(FACES[`./bodies/faces/${face}-folds.webp`]!)]);
 
 /** Has to be done before anybody goes on court. */
 export async function loadBodies(): Promise<void> {
@@ -119,6 +120,6 @@ export async function loadBodies(): Promise<void> {
     if (!r.ok) throw new Error(`${dataUrl}: ${r.status}`);
     await useBodies(await r.blob());
   };
-  const [, skin, folds, crowd] = await Promise.all([file(), picture(skinUrl), picture(foldsUrl), picture(crowdUrl)]);
-  pictures = { skin, folds, crowd };
+  const [, skin, edge, folds, crowd] = await Promise.all([file(), picture(skinUrl), picture(edgeUrl), picture(foldsUrl), picture(crowdUrl)]);
+  pictures = { skin, edge, folds, crowd };
 }
