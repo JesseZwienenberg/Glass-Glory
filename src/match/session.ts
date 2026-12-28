@@ -259,7 +259,7 @@ export class Session {
   private open(plan: PointPlan): void {
     const r = this.match.rally;
     r.history = [];
-    r.steerable = true;
+    r.steerable = this.me;
     this.plan = plan;
     this.match.startPoint(plan);
     this.rally = r;
@@ -748,7 +748,7 @@ function takeOver(film: Film | null, r: Rally, me: number, s: Step): void {
 
 /** Plays steps again. False when one of them can no longer be played. */
 function replay(film: Film | null, r: Rally, me: number, steps: readonly Step[]): boolean {
-  r.steerable = true;
+  r.steerable = me;
   return steps.every((s) => {
     if (!fits(r, s)) return false;
     if (s.wish) {

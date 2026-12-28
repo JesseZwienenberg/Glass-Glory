@@ -74,6 +74,8 @@ export interface Physics {
   close: boolean;
   /** Seconds that somebody waits to see whether the ball really leaves the court before they run out after it, see `DOUBTS`. */
   doubts: number;
+  /** Until then they go along with the ball to the glass, and the seconds count from when it gets there. False for points from before that: then they count from the hit. */
+  lured: boolean;
   /** From where on a ball goes into the wire too hard for it to hold, see `HOLD`. */
   springs: { from: number; to: number };
   windX: number;
@@ -98,6 +100,7 @@ export function physicsOf(c: Conditions): Physics {
     climbs: true,
     close: true,
     doubts: DOUBTS.now,
+    lured: true,
     springs: HOLD.springs,
     windX: c.indoor ? 0 : c.windX,
     windY: c.indoor ? 0 : c.windY,
@@ -119,8 +122,11 @@ export function holdOf(ph: Physics, spin: number, into: number, along: number): 
  * `springs` from there on comes off it more and more often. That was `sprang` until `Rules.Spring`, and a hard short rulo was the best ball there is.
  */
 export const HOLD = { most: 0.55, before: 0.85, springs: { from: 7, to: 10 }, sprang: { from: 11, to: 15 } };
-/** Seconds of `Physics.doubts` now, and `before` `Rules.Spring`. Whoever is steered makes up their own mind. */
-export const DOUBTS = { now: 1, before: 0.5 };
+/**
+ * Seconds of `Physics.doubts`: how long after the ball has met the glass somebody sees that it goes over the fence. From `Rules.Spring` until
+ * `Rules.Chase` it was `then`, and `before` that, both from the hit. Whoever is steered makes up their own mind.
+ */
+export const DOUBTS = { now: 0.5, then: 1, before: 0.5 };
 /** How much a ball climbs the glass, from 0 to 1, for the topspin it left the racket with. */
 export const climberOf = (top: number): number => ramp(top, CLIMB.from, CLIMB.to);
 const ramp = (v: number, from: number, to: number): number => (v <= from ? 0 : v >= to ? 1 : (v - from) / (to - from));
@@ -216,8 +222,12 @@ export class Flight {
   shoots = true;
   /** Whether people think of the wire before the ball gets there, see `Contact.gamble`. */
   doubted = true;
-  /** `Physics.doubts` of the point it was hit in. */
+  /** `Physics.doubts` and `Physics.lured` of the point it was hit in. */
   doubts = DOUBTS.now;
+  lured = true;
+  /** When it got to its first wall after the bounce, and where across the court. */
+  wallT = Infinity;
+  wallX = 0;
 }
 
 /** What the glass gives a ball that climbs it, in m/s, when it would give any other ball `plain`. */
@@ -502,6 +512,10 @@ function touch(out: Flight, ph: Physics, hit: number, dir: number, t: number, rn
   }
   if (side) P[0] = Math.sign(x) * (WALL_X - 1e-7);
   else P[1] = Math.sign(y) * (WALL_Y - 1e-7);
+  if (stage === 1) {
+    out.wallT = t;
+    out.wallX = x;
+  }
   if (stage > 0 && stage < 15) flags.stage = stage + 1;
   storeSpin(out);
   return -1;
@@ -533,6 +547,8 @@ export function simulate(out: Flight, ph: Physics, team: number, l: Launch, rng:
   out.shoots = ph.outside;
   out.doubted = ph.close;
   out.doubts = ph.doubts;
+  out.lured = ph.lured;
+  out.wallT = Infinity;
   B[3] = wx;
   B[4] = wy;
   B[5] = wz;
