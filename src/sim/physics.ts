@@ -270,9 +270,11 @@ const turfBounceAt = (ph: Physics, vn: number): number => ph.turfBounce * (1 - 0
  * What the glass does with a smash, in m/s. A flat ball that hits it faster than `hard` dies there: for every m/s on top of that it comes off
  * `dies` slower, down to `least`. One that left the racket with a lot of topspin grips the glass and goes up instead of back: from `spun` on it
  * comes off with only `rest` of what is on top. How much of a climber a ball is grows between `from` and `to` rad/s; `lift` is what it gets for
- * every m/s that it slips faster than `slip`, and `most` the most that the glass can give any ball. Along the glass it keeps less than `along`. Above 1, `pow` makes a little topspin enough
+ * every m/s that it slips faster than `slip`, and `most` the most that the glass can give any ball. Above 1, `pow` makes a little topspin enough
  * not to die, and `bend` makes the last bit of it count most for climbing. So a kick leaves over the side, a flat smash is hard to dig out of
- * the corner, and only a ball with topspin comes back over the net.
+ * the corner, and only a ball with topspin comes back over the net. Along the glass a climber keeps less than `along`, and one that got there
+ * faster than `slides` climbs up to `shared` slower for it, in full from `across`. `curl` is the share of its other spin that is
+ * left. That is what keeps a por tres close to the court.
  */
 export const CLIMB = { hard: 10.6, spun: 5.3, rest: 0.17, dies: 0.9, from: 90, to: 200, slip: 5, lift: 1, most: 5.5, least: 2, pow: 4.2, bend: 1.2, along: 1.4, shared: 1.4, slides: 1, across: 3, curl: 0.3 };
 /** What counted before `Rules.Outside`, when a hard flat ball came off as fast as a good one. */
