@@ -318,7 +318,7 @@ One line each: what was chosen, and why.
 - **All shorts are black, and white under the white shirt**: Jesse's choice.
 - **The players come from free human models, no longer from code** (Jesse, 27 December: it should almost feel like watching padel on TV): the faceted figures were the first thing that gave away that it is drawn. This replaces "stylised low-poly, built in code" of the spec; the licence is clear (CC0).
 - **Only the players and how they move, in this first round**: Jesse asked for a small step. Courts, light and cameras are the next ones.
-- **No recorded movements**: the free ones have no padel in them, and a stroke has to meet the ball of the engine exactly. The strokes stay our own poses, with more weight and timing in between.
+- **No recorded movements** (until 28 December, see the last lines): the free ones have no padel in them, and a stroke has to meet the ball of the engine exactly. The strokes stay our own poses, with more weight and timing in between.
 - **"Man or woman" is a choice when you make a player**: with real bodies it shows. Careers from before go by their hair and what they wear.
 - **Colours of hair and skin are toned down for the light** (`real` in `figure.ts`): they were picked for a cartoon, and careers keep them.
 - **Everybody in a friendly plays at the level that was chosen, whoever is on the other side** (Jesse, 27 December: to feel what a 4 or a 0 is like; and on the 28th: how can I be very unlikely to win when my player is level 0 as well?): until then the pairs kept their distance to me, so the youth plan was a long shot at level 2 while the sheet said that everybody plays at level 2. Who they are is in their style and their faces, and whoever wants an easier or harder evening has the career for that.
@@ -419,6 +419,14 @@ One line each: what was chosen, and why.
 - **From past the net "Through the gate" is not on the list**: from there it wins 7 points in 100, or 12 with the best aim, where the net wins 75.
 - **Short of the net a ball through the gate starts short and down my own side**: straight to the middle it won 9 points in 100, because it came to whoever stands at the net. From there it wins 25, and 45 at full power.
 - **The camera turns to their net when I pick that shot, and not before**: until then I look for the ball and the court, and the lob needs that view.
+- **The strokes of good players are measured from a real match now** (Jesse, 28 December: really study how professionals move): poses after what coaches write were right at the hit, and looked like a drawing everywhere else. This replaces "No recorded movements" and "the strokes don't" above.
+- **From points that researchers marked, and not from film we liked**: that data may be used when its makers are named. Film of a match belongs to somebody else, so it was only there to look at and to check, and no picture of it is in the game.
+- **117 different strokes, and not one average of each**: the average of twenty volleys is a volley that nobody plays, and the same swing every time is what gives a computer away.
+- **Only good players get them, and it mixes in with the level as before**: Jesse likes the lower levels as they are.
+- **A bandeja is met beside the head and not in front of it**: that is how 23 of the 25 were measured, although one camera sees forward and backward least well. Kick smash and rulo stay a little behind the head, as Jesse asked.
+- **My own player only goes along with a stroke after the hit while I steer**: a body that takes half a step by itself before the hit would feel as if the stick doesn't listen.
+- **No extra strokes for a boast, a ball between the legs or behind the back**: there was no film of those that we may use, so they stay our own poses.
+- **The game got 160 KB bigger to load** (compressed): all strokes together are about as much as one face with its hair.
 - **A replay after a ball from outside the court, or a shot between the legs or behind the back, and after nothing else** (Jesse, 28 December): a shot without looking or with a full spin is not on their list, and the cameras for winners went because they made the game slow.
 - **A replay shows two moments at the most, together less than ten seconds**: in a point with four balls from outside the last one that came back tells the story.
 - **The short camera for a trick in the middle of the rally is gone**: you now see it better after the point, and the rally itself never stops for it.

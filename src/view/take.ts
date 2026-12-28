@@ -1,0 +1,176 @@
+/**
+ * Strokes as professionals really play them, measured in the film of a match: `takes.ts` has the numbers, and `docs/ARCHITECTURE.md` says where they
+ * come from. A take is one whole stroke, from a second before the hit until most of a second after it: the way the body goes, the hips, the back,
+ * both arms, the racket, and where each foot stands and when it steps. Everything is seen by somebody who faces the net, x to the left, y up and z to the
+ * net, in metres for somebody of 1.8 m, from the point on the floor under the hips at the hit. Arms and racket are directions, so they fit any body.
+ */
+import type { N3, SwingKind } from './motion.ts';
+import { clamp, smooth, type P2 } from './space.ts';
+import { GRID, TAKES } from './takes.ts';
+
+export interface Take {
+  /** Which stroke of the match it was. */
+  n: number;
+  kind: SwingKind;
+  /** Where the middle of the racket meets the ball. */
+  at: readonly number[];
+  /** Metres from the net. */
+  net: number;
+  /** For the left foot and the right one: from when to when it is off the floor. */
+  up: readonly (readonly (readonly number[])[])[];
+  /** Everything else, one row for every moment of `GRID`, in two letters a number. */
+  rows: string;
+}
+
+/** What somebody looks like at one moment of a take. */
+export interface Moment {
+  /** How far the body is from where it is at the hit. */
+  root: P2;
+  /** How high the hips are, as a part of how high they are for somebody who stands up straight. */
+  hip: number;
+  /** Which way hips and chest are turned, and how far the back leans forward and to the left. */
+  yaw: number; twist: number; pitch: number; lean: number;
+  /** The upper arm, the forearm and the racket. */
+  upR: N3; foreR: N3; racket: N3; upL: N3; foreL: N3;
+  /** How much the free hand holds the racket. */
+  hold: number;
+  /** The left foot and the right one: how far from where the body is, how high because of a step, which way it points, and how far its heel is up. */
+  feet: readonly [Sole, Sole];
+}
+export interface Sole extends P2 {
+  up: number; yaw: number; lift: number;
+  /** How far it is on its way, from 0 to 1, or -1 when it stands. */
+  k: number;
+}
+
+const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+const VALUE = new Map([...LETTERS].map((c, i) => [c, i]));
+/** Numbers go from -SPAN to SPAN. */
+const SPAN = 4;
+const WIDTH = 33;
+const read = new Map<Take, Float32Array>();
+function rowsOf(take: Take): Float32Array {
+  let rows = read.get(take);
+  if (!rows) {
+    const { rows: s } = take;
+    rows = Float32Array.from({ length: s.length / 2 }, (_, i) => ((VALUE.get(s[2 * i]!)! * 64 + VALUE.get(s[2 * i + 1]!)!) / 4095) * 2 * SPAN - SPAN);
+    read.set(take, rows);
+  }
+  return rows;
+}
+
+const row = new Float32Array(WIDTH);
+/** A smooth line through the moments that were measured. */
+function rowAt(take: Take, u: number): Float32Array {
+  const rows = rowsOf(take);
+  const last = GRID.length - 1;
+  const t = clamp(u, GRID[0], GRID[last]!);
+  let i = 0;
+  while (i < last - 1 && GRID[i + 1]! <= t) i++;
+  const [a, d] = [Math.max(0, i - 1), Math.min(last, i + 2)];
+  const [x1, x2] = [GRID[i]!, GRID[i + 1]!];
+  const h = x2 - x1;
+  const q = (t - x1) / h;
+  const [w1, w2] = [h / (x2 - GRID[a]!), h / (GRID[d]! - x1)];
+  const [q2, q3] = [q * q, q * q * q];
+  const [h1, h2, h3, h4] = [2 * q3 - 3 * q2 + 1, q3 - 2 * q2 + q, 3 * q2 - 2 * q3, q3 - q2];
+  for (let k = 0; k < WIDTH; k++) {
+    const [y0, y1, y2, y3] = [rows[a * WIDTH + k]!, rows[i * WIDTH + k]!, rows[(i + 1) * WIDTH + k]!, rows[d * WIDTH + k]!];
+    row[k] = h1 * y1 + h2 * (y2 - y0) * w1 + h3 * y2 + h4 * (y3 - y1) * w2;
+  }
+  return row;
+}
+
+const way = (r: Float32Array, i: number): N3 => {
+  const [x, y, z] = [r[i]!, r[i + 1]!, r[i + 2]!];
+  const long = Math.hypot(x, y, z) || 1;
+  return [x / long, y / long, z / long];
+};
+
+export function momentOf(take: Take, u: number): Moment {
+  const r = rowAt(take, u);
+  const sole = (i: 0 | 1): Sole => {
+    const at = 23 + 3 * i;
+    const step = take.up[i]!.find(([from, to]) => u >= from! && u < to!);
+    return {
+      x: r[at]! - r[0]!, z: r[at + 2]! - r[1]!, up: Math.max(0, r[at + 1]!), yaw: r[29 + i]!, lift: Math.max(0, r[31 + i]!),
+      k: step ? clamp((u - step[0]!) / Math.max(0.02, step[1]! - step[0]!), 0, 1) : -1,
+    };
+  };
+  return {
+    root: { x: r[0]!, z: r[1]! }, hip: r[2]!, yaw: r[3]!, twist: r[4]!, pitch: r[5]!, lean: r[6]!,
+    upR: way(r, 7), foreR: way(r, 10), racket: way(r, 13), upL: way(r, 16), foreL: way(r, 19), hold: clamp(r[22]!, 0, 1), feet: [sole(0), sole(1)],
+  };
+}
+
+/** Only how far the body is from where it is at the hit. */
+export function rootOf(take: Take, u: number): P2 {
+  const r = rowAt(take, u);
+  return { x: r[0]!, z: r[1]! };
+}
+
+/** Which takes go with a stroke. */
+const FOR: Partial<Record<SwingKind, readonly SwingKind[]>> = {
+  dig: ['fh', 'lob', 'vol'], bhdig: ['bh', 'bhlob', 'bhvol'], overhead: ['bandeja', 'kick'], vibora: ['bandeja'], rulo: ['kick'],
+};
+
+/** What is known about a stroke before it is played, seen by somebody who faces the net. */
+export interface Asked {
+  kind: SwingKind;
+  /** How high the ball is, for somebody of 1.8 m. */
+  y: number;
+  /** Metres from the net. */
+  net: number;
+  /** Where the body is `EARLIER` seconds before the hit, and `LATER` seconds after it, from where it is then. */
+  from: P2; to: P2;
+  /** Any number from 0 to 1 that stays the same for this stroke: not every stroke looks the same. */
+  luck: number;
+  /** The take they are in already, when they choose another stroke at the last moment: then one that goes about the same way is best. */
+  was?: number | undefined;
+}
+export const EARLIER = 0.6;
+export const LATER = 0.5;
+/** Seconds before the hit at which the clock stands still for a choice. */
+const LAST = 0.36;
+
+const waysOf = new Map<Take, { from: P2; to: P2 }>();
+function endsOf(take: Take): { from: P2; to: P2 } {
+  let ends = waysOf.get(take);
+  if (!ends) waysOf.set(take, (ends = { from: rootOf(take, -EARLIER), to: rootOf(take, LATER) }));
+  return ends;
+}
+
+/** The take that fits a stroke best: a ball at that height, for somebody who comes from there. */
+export function takeFor(a: Asked): number | undefined {
+  const kinds = FOR[a.kind] ?? [a.kind];
+  // Smashes meet the ball higher here than on the film, so its height says less, and luck more.
+  const smash = a.y > 2.05 && (kinds.includes('bandeja') || kinds.includes('kick'));
+  const y = smash ? (a.y + 2.15) / 2 : a.y;
+  const was = a.was === undefined ? null : TAKES[a.was]!;
+  const on = was && rootOf(was, -LAST);
+  let best: number | undefined;
+  let least = Infinity;
+  TAKES.forEach((take, i) => {
+    if (!kinds.includes(take.kind)) return;
+    const { from, to } = endsOf(take);
+    const chance = Math.sin((a.luck * 97 + i) * 12.9898) * 43758.5453;
+    let cost = ((y - take.at[1]!) / (smash ? 0.28 : 0.22)) ** 2 + ((a.from.x - from.x) ** 2 + (a.from.z - from.z) ** 2) / 0.5 + ((a.to.x - to.x) ** 2 + (a.to.z - to.z) ** 2) / 1.2
+      + ((a.net - take.net) / 4) ** 2 + (smash ? 3 : 2.2) * (chance - Math.floor(chance));
+    if (was && on) {
+      const root = rootOf(take, -LAST);
+      cost += ((on.x - was.at[0]! - root.x + take.at[0]!) ** 2 + (on.z - was.at[2]! - root.z + take.at[2]!) ** 2) / 0.05;
+    }
+    if (cost < least) [least, best] = [cost, i];
+  });
+  return best;
+}
+
+/** Seconds around the hit in which a body moves as in the take: when that begins, and how long it takes to begin. The same for when it ends. */
+const WHILE = { from: 0.95, in: 0.3, to: 0.38, out: 0.4 } as const;
+/** When that begins, for a ball that comes `since` seconds from the other side: nobody can get ready for a ball that hasn't been hit yet. */
+export const startOf = (since: number): number => -Math.min(WHILE.from, Math.max(0.34, since));
+/** How much of the take is in the body, `u` seconds from the hit, when the ball comes `since` seconds from the other side. */
+export function muchOf(u: number, since: number): number {
+  return smooth((u - startOf(since)) / WHILE.in) * (1 - smooth((u - WHILE.to) / WHILE.out));
+}
+export const LASTS = WHILE.to + WHILE.out;

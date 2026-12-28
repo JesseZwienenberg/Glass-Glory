@@ -23,12 +23,16 @@ export interface Foot extends P2 {
 
 /** Where a foot wants to be when the body stands still. */
 export interface Place extends P2 { yaw: number }
+/** Where a foot is in a take (`take.ts`): `k` is -1 when it stands. */
+export interface Dancing extends Place { up: number; lift: number; k: number }
 
 export interface Ground {
   /** The middle of the body, how fast it goes, and which way is to its left. */
   x: number; z: number; vx: number; vz: number; left: P2;
   /** The left foot first. Seen in a mirror for somebody with the racket in their left hand. */
   places: readonly [Place, Place];
+  /** During a stroke of somebody who plays well: every step they make then. */
+  dance: readonly [Dancing, Dancing] | null;
   s: number;
   /** Both feet are off the floor. */
   air: boolean;
@@ -37,11 +41,16 @@ export interface Ground {
   /** How the legs go at this speed, and from 1 to -1: whether they go forward, sideways or backwards. */
   gait: Gait;
   ahead: number;
+  /** From 0 to 1: how little it takes to make a small step. Somebody who plays well is never quite still. */
+  eager: number;
   /** From 0 to 1: how low the hips are. In a lunge the foot at the back stays near the floor. */
   low: number;
 }
 
 const STEP = 0.21;
+/** Whoever has stood for this many seconds is ready to put a foot right that is only this many metres from its place. */
+const RESTS = 0.4;
+const TINY = 0.05;
 /** From which speed somebody runs, and below which they stop doing so. */
 const RUN = [0.75, 0.5] as const;
 /** Metres that a foot comes down further to the front or the back, for every metre per second per second that the body brakes or speeds up. */
@@ -79,6 +88,16 @@ export function moveFeet(p: Puppet, g: Ground): [Foot, Foot] {
   p.was.x = g.x;
   p.was.z = g.z;
   const v = Math.hypot(g.vx, g.vz);
+  if (g.dance) {
+    dances(p, g, g.dance);
+    p.running = false;
+    return feet;
+  }
+  if (p.dancing) {
+    // A foot that is on its way goes on from where it is.
+    p.dancing = false;
+    for (const f of feet) if (f.k >= 0) lift(f);
+  }
   if (g.air) {
     // In the air they go along with the body, and get ready to land in their places.
     const k = 1 - Math.exp(-9 * dt);
@@ -161,7 +180,11 @@ export function moveFeet(p: Puppet, g: Ground): [Foot, Foot] {
     });
     if (dt > 0 && feet[0].k < 0 && feet[1].k < 0) {
       const i = off(0) >= off(1) ? 0 : 1;
-      if (off(i) > (g.busy ? 0.34 : 0.15) * g.s) lift(feet[i]!);
+      p.rested += dt;
+      if (off(i) > (g.busy ? 0.34 : mix(0.15, TINY, g.eager * smooth((p.rested - RESTS) / RESTS))) * g.s) {
+        lift(feet[i]!);
+        p.rested = 0;
+      }
     }
   }
   feet.forEach((f, i) => {
@@ -181,4 +204,55 @@ export function moveFeet(p: Puppet, g: Ground): [Foot, Foot] {
   });
   p.running = run;
   return feet;
+}
+
+/** Metres that a foot may stand from where it is in the take, before it makes a step of its own, and seconds that such a step takes. */
+const ASIDE = 0.3;
+const HASTE = 0.16;
+
+/** The steps of a take. Who stands stays where they are, also when the body goes a little differently here. */
+function dances(p: Puppet, g: Ground, dance: readonly [Dancing, Dancing]): void {
+  const { dt } = p;
+  const feet = p.feet!;
+  if (!p.dancing) {
+    p.dancing = true;
+    for (const f of feet) f.k = -1;
+  }
+  feet.forEach((f, i) => {
+    const to = dance[i]!;
+    const mate = feet[1 - i]!;
+    const flies = to.k >= 0 || g.air;
+    if (f.k < 0) {
+      const aside = Math.hypot(f.x - to.x, f.z - to.z);
+      if (!flies && (aside < ASIDE * g.s || mate.k >= 0)) {
+        // It stands.
+        f.up *= Math.exp(-30 * dt);
+        f.lift += (to.lift - f.lift) * (1 - Math.exp(-30 * dt));
+        return;
+      }
+      f.k = 0;
+      f.from = { x: f.x - to.x, z: f.z - to.z };
+    }
+    // What it is still beside its place in the take gets less until it comes down.
+    const had = f.k;
+    f.k = flies && to.k > 0 ? Math.max(had, to.k) : Math.min(1, had + dt / HASTE);
+    const left = 1 - smooth(f.k);
+    const was = { x: f.x, z: f.z };
+    f.x = to.x + f.from.x * left;
+    f.z = to.z + f.from.z * left;
+    const far = Math.hypot(f.x - was.x, f.z - was.z);
+    const most = 11 * dt;
+    if (far > most) {
+      f.x = mix(was.x, f.x, most / far);
+      f.z = mix(was.z, f.z, most / far);
+    }
+    f.yaw += wrap(to.yaw - f.yaw) * (1 - Math.exp(-18 * dt));
+    const high = Math.max(to.up, flies ? 0 : 0.05 * g.s * Math.sin(Math.PI * f.k));
+    f.up += clamp(high - f.up, -4 * dt, 4 * dt);
+    f.lift += (to.lift - f.lift) * (1 - Math.exp(-20 * dt));
+    if (!flies && f.k >= 1) {
+      f.k = -1;
+      f.up = 0;
+    }
+  });
 }

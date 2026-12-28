@@ -35,8 +35,11 @@ const loaded = (o: Partial<Key> = {}): Key => ({
   u: -0.36, r: [-0.2, 1.64, -0.36], d: [0.16, 0.92, 0.28], l: [0.14, 1.9, 0.4], twist: -1.5, pitch: 0, low: 0.18, aim: 1, side: 1, arch: 0.1, tilt: -0.16, elbow: [-1, 0.1, -0.25], wide: 0.08, ...o,
 });
 
-/** Waiting for the ball: low, on the toes, with the racket up in front of the chest. */
-export const ALERT: typeof READY = { r: [-0.12, 1.16, 0.44], d: [0.3, 0.9, 0.36], l: [0.12, 1.2, 0.46], twist: 0, pitch: 0.27, low: 0.17, hold: 1, wide: 0.03 };
+/** Waiting for the ball, as measured: low, with the feet wide apart, both hands in front of the belly and the racket up and to the front. */
+export const ALERT: typeof READY = { r: [-0.09, 0.93, 0.36], d: [0.42, 0.66, 0.58], l: [0.09, 1, 0.32], twist: 0, pitch: 0.2, low: 0.16, hold: 1, wide: 0.08 };
+
+/** About to serve: side on, with the ball in the free hand. */
+export const SERVER: typeof READY = { r: [-0.42, 1, 0.12], d: [-0.12, 0.6, 0.8], l: [-0.04, 1.08, 0.42], twist: -0.75, pitch: 0.15, low: 0.07, side: 0.9 };
 
 /** Where the elbow of the racket arm points in a forehand. */
 const LOWER: N3 = [-0.25, -0.9, -0.5];

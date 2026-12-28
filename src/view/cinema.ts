@@ -9,9 +9,8 @@ import { ballAt, place, type Film, type Stroke } from '../match/film.ts';
 import type { Moment } from '../match/replay.ts';
 import type { Trick } from '../match/tricks.ts';
 import type { Shot } from './camera.ts';
-import { stanceFor, swingOf } from './motion.ts';
-import { techniqueOf } from './strokes.ts';
 import { clamp, looks, mix, smooth, toScene, type P2, type P3 } from './space.ts';
+import { standsAt } from './troupe.ts';
 
 export type Camera = (t: number, out: Shot) => void;
 
@@ -49,10 +48,7 @@ const ballIn = (film: Film, t: number): P3 => {
 };
 
 /** Where somebody stands while they hit this ball. */
-function standing(film: Film, s: Stroke): P2 {
-  const c = s.contact;
-  return stanceFor(s.hitter, film.left[s.hitter] ?? false, { t: s.at, kind: swingOf(s.shot, c, s.trick), at: toScene(c.x, c.y, c.z) }, techniqueOf(film.green[s.hitter] ?? 1));
-}
+const standing = (film: Film, s: Stroke): P2 => standsAt(film, s.hitter, s.at);
 
 /** Where they are around that time: a stroke wants them a little aside from where the engine has them. */
 function near(film: Film, s: Stroke): (t: number) => P2 {
