@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { world } from '../fx.ts';
-import { barBetween, benches, fairyLights, floor, folds, halos, lettering, nextDoor, palm, people, Place, Props, sideOf, sign, steps, turfTexture } from './kit.ts';
+import { barBetween, benches, fairyLights, floor, folds, halos, lettering, palm, people, Place, Props, sign, steps, turfTexture } from './kit.ts';
+import { nextDoor } from './next-door.ts';
 import type { Watcher } from '../watchers.ts';
 import type { Venue } from './venue.ts';
 
@@ -62,8 +63,9 @@ export function plaza(): Venue {
   const light = world(new THREE.MeshBasicMaterial({ color: new THREE.Color('#fff6e2').multiplyScalar(6) }));
   const black = world(new THREE.MeshStandardMaterial({ color: BLACK, roughness: 0.88 }));
   for (const [s, z] of CORNERS) lamps.push(lamp(lit, s * 5.06, z, -s, (g, arm, ...at) => place.head(...at, [g, light], [arm, black])));
-  for (const [x, z] of [[-13.2, -3], [13.2, -3], [-13.4, -25], [-1.6, -26], [10.4, -26]] as const) {
-    nextDoor(lit, glow, x, z, BLUE, { steel: '#0e1013', strength: 0.82, ...(z > -10 && { gone: sideOf(x, z, -Math.sign(x)) }) });
+  const around = [[-13.2, -3], [13.2, -3], [-13.4, -25], [-1.6, -26], [10.4, -26]] as const;
+  const screens = nextDoor(place, lit, glow, around.map(([x, z]) => ({ x, z, strength: 0.82 })), { turf: BLUE, steel: '#0e1013', wire: '#3f444d', glass: '#b9cbdc' });
+  for (const [x, z] of around) {
     for (const [s, dz] of [[-1, -7.5], [1, 7.5]] as const) others.push(lamp(lit, x + s * 5.06, z + dz, -s, (g, arm) => { glow.add(g, '#fff6e2', undefined, 4.5); lit.add(arm, BLACK); }));
   }
 
@@ -164,6 +166,7 @@ export function plaza(): Venue {
     group: place.group,
     ends: place.ends,
     heads: place.heads,
+    screens,
     turf: turfTexture({ base: '#1450b8', pool: '96,160,240', bright: 0.36, edge: '4,12,44', grain: ['rgba(4,16,70,.12)', 'rgba(220,232,255,.11)'] }),
     line: { color: '#ffffff', emissive: '#dfe6f2', glow: 0.32 },
     steel: { color: '#0c0d10', metalness: 0.55, roughness: 0.45 },

@@ -25,6 +25,8 @@ export interface Frame {
   glass: { age: number; p: P3 };
   /** 1 when the camera looks at the floor beside the court. */
   beside: number;
+  /** From 0 to 1, on the left and on the right: somebody has to be able to run there, further off than the benches. */
+  runs: readonly [number, number];
 }
 
 /** A player in the scene, with shadows: `group.visible` hides everything at once. */
@@ -379,6 +381,11 @@ export function buildHall(scene: THREE.Scene, renderer: THREE.WebGLRenderer): Ha
       // The lamps closest to a high camera would hang in front of whoever runs there.
       const lit = Math.max(1e-3, 1 - f.beside);
       for (const h of venue!.heads) h.scale.setScalar(h.position.z > 0 !== swapped ? lit : 1);
+      // The courts next door stand where players run, and now and then a low camera does too.
+      for (const s of venue!.screens ?? []) {
+        const right = s.side > 0 !== swapped;
+        s.fade(eye.y < 5 && (right ? eye.x : -eye.x) > 6.5 ? 1 : f.runs[right ? 1 : 0]);
+      }
       // From inside the court the end behind us can be looked at, and stands in nobody's way.
       venue!.ends.forEach((end, i) => { end.visible = (i === 1) === swapped || eye.z < 9.5; });
     },

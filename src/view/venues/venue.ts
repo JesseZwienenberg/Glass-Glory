@@ -2,6 +2,7 @@
 import type * as THREE from 'three';
 import type { Grade } from '../post.ts';
 import type { Evening } from '../weather.ts';
+import type { Screen } from './next-door.ts';
 
 type Spot = readonly [number, number, number];
 
@@ -15,6 +16,8 @@ export interface Venue {
   ends: readonly [THREE.Object3D, THREE.Object3D];
   /** The lamps over the court, part of `group`. The ones closest to us go away when the camera has to see the floor beside the court. */
   heads: readonly THREE.Object3D[];
+  /** Walls of the courts next door that stand where players of ours may have to run. They fade away for whoever does. */
+  screens?: readonly Screen[];
   turf: THREE.Texture;
   /** `glow` keeps the lines white where the light is weak. */
   line: { color: string; emissive: string; glow: number };

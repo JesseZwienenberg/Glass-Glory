@@ -3,7 +3,8 @@ import * as THREE from 'three';
 import { canvasTexture } from '../court.ts';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { world } from '../fx.ts';
-import { barBetween, BENCH, benches, dice, floor, folds, halos, lettering, nextDoor, onlyDirect, palm, people, Place, Props, sign, turfTexture } from './kit.ts';
+import { barBetween, BENCH, benches, dice, floor, folds, halos, lettering, onlyDirect, palm, people, Place, Props, sign, turfTexture } from './kit.ts';
+import { nextDoor } from './next-door.ts';
 import type { Watcher } from '../watchers.ts';
 import type { Venue } from './venue.ts';
 
@@ -165,11 +166,8 @@ export function padelcasa(): Venue {
   for (const z of BEAMS) if (Math.abs(z) > 8.5) lit.box(-7, ROOF - 0.35, z, 48, 0.5, 0.3, '#4a241d');
   place.put(roof(), FAR, NEAR);
 
-  // Two blue courts next door, side by side. They lie across: their short ends look at our long side. Cameras stand in the corner of
-  // them that is closest to our net, so the cage is open there.
-  const gone = (x: number, z: number): boolean => x > -12.8 && Math.abs(z + 0.8) < 10.3;
-  nextDoor(lit, glow, -17.5, 5.1, '#1f5fe0', { strength: 0.62, turned: true, gone });
-  nextDoor(lit, glow, -17.5, -6.7, '#1f5fe0', { strength: 0.62, turned: true, gone });
+  // Two blue courts next door, side by side. They lie across: their short ends look at our long side.
+  const screens = nextDoor(place, lit, glow, [5.1, -6.7].map((z) => ({ x: -17.5, z, turned: true, strength: 0.62 })), { turf: '#1f5fe0', steel: '#12151b', wire: '#4a4d55', glass: '#b4c2cf' });
   const cool: [number, number, number][] = [];
   for (const [x, z, out] of [[-12.5, -11.7, -1], [-22.5, -11.7, -1], [-12.5, 10.1, 1], [-22.5, 10.1, 1]] as const) {
     lit.bar([x, 3, z], [x, 4.7, z + out * 0.7], 0.1, '#c9ccd2').bar([x, 4.7, z + out * 0.7], [x, 5.9, z + out * 0.2], 0.08, '#c9ccd2');
@@ -264,6 +262,7 @@ export function padelcasa(): Venue {
     group: place.group,
     ends: place.ends,
     heads: place.heads,
+    screens,
     turf: turfTexture({ base: '#5a5b60', pool: '186,188,196', bright: 0.12, edge: '20,21,26', wear, grain: ['rgba(20,21,26,.16)', 'rgba(240,238,230,.13)'] }),
     line: { color: '#f4f1e2', emissive: '#e8e4d2', glow: 0.3 },
     steel: { color: '#15161a', metalness: 0.5, roughness: 0.5 },
