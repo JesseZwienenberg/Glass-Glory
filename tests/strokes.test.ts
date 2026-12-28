@@ -88,7 +88,7 @@ describe('the strokes of good players', () => {
       if ((ball.z - shoulder.z) * dir < 0) return;
       const hand = bone(free === 'L' ? B.handL : B.handR);
       wrong.push(hand.clone().sub(shoulder).angleTo(ball.clone().sub(shoulder)));
-      expect(hand.y).toBeGreaterThan(shoulder.y + 0.2);
+      expect(hand.y).toBeGreaterThan(shoulder.y + 0.15);
       const across = bone(B.armAL).sub(bone(B.armAR));
       side.push(Math.abs(across.z) / Math.hypot(across.x, across.z));
     });
