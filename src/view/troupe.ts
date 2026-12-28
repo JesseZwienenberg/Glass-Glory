@@ -209,19 +209,19 @@ export class Troupe {
       p.x += lunge.x;
       p.z += lunge.z;
       c.keen = keen(film, seat, t);
-      Object.assign(p, through(p, inPlay));
+      Object.assign(p, through(p, inPlay, -looks(seat)));
       const mine = five && film.over!.winner === teamOf(seat) ? five.pair[seat % 2]! : null;
       if (five && mine) {
         const k = walked(five.from, five.at, t);
         // Whoever was outside at the end comes in through the gate, also when the engine has them inside a moment later.
-        if (out || place(film, seat, five.from, spot).out) Object.assign(p, backIn(clear(p, out), mine, k));
+        if (out || place(film, seat, five.from, spot).out) Object.assign(p, backIn(clear(p, out, -looks(seat)), mine, k));
         else {
           p.x = mix(p.x, mine.x, k);
           p.z = mix(p.z, mine.z, k);
         }
         if (Math.abs(p.x) < HALF_WIDTH) out = false;
       }
-      let { x, z } = clear(p, out);
+      let { x, z } = clear(p, out, -looks(seat));
       // Between two points they walk, and nothing else counts.
       const until = seat === serverOf(film) ? IN_PLACE.server : IN_PLACE.others;
       const walk = after && t > after.begins(seat) ? after : come && t < until ? come : null;
@@ -493,7 +493,7 @@ const ROAMS = 0.15;
 export function standsAt(film: Film, seat: number, t: number): P2 {
   const p = standing(film, seat, film.left[seat] ?? false, swingsOf(strokesNear(film, t), seat), t);
   const at = place(film, seat, t, spot);
-  return clear(through(p, at), at.out ?? false);
+  return clear(through(p, at, -looks(seat)), at.out ?? false, -looks(seat));
 }
 /** Seconds before a hit in which a body starts to go the way of the take, and does so; and seconds after it in which that ends. */
 const INTO = { from: 1.35, to: 0.75 } as const;
