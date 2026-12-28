@@ -415,3 +415,7 @@ One line each: what was chosen, and why.
 - **Whoever runs out sets off 0.6 second after the glass instead of 0.5**: the longer way along the court gives them a little more time, and without this a good kick smash would have won less often than before.
 - **The shot into the net shows its ring on the net, and nothing green on the floor**: it is not aimed at a place that somebody has to reach.
 - **It is harder than everything else you can do out there** (`NARROW`): with the usual spread the best players made 96 in 100, and then nobody would ever hit it through the gate any more.
+- **The shot into their net is never the one that is ready, and never says "Safe"**: one in five loses the point at once, and the lob goes in 96 times in 100. A risk has to be your own idea.
+- **From past the net "Through the gate" is not on the list**: from there it wins 7 points in 100, or 12 with the best aim, where the net wins 75.
+- **Short of the net a ball through the gate starts short and down my own side**: straight to the middle it won 9 points in 100, because it came to whoever stands at the net. From there it wins 25, and 45 at full power.
+- **The camera turns to their net when I pick that shot, and not before**: until then I look for the ball and the court, and the lob needs that view.

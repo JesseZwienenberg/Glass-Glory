@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { newFilm, riseOf, shoot, type Film } from '../src/match/film.ts';
-import { clampTarget, plainTarget, waysOf } from '../src/match/options.ts';
-import { theirReach, newField } from '../src/match/read.ts';
+import { clampTarget, plainChoice, plainTarget, waysOf } from '../src/match/options.ts';
+import { theirReach, newField, startChoice } from '../src/match/read.ts';
 import { endingOf } from '../src/match/story.ts';
 import { Kind } from '../src/sim/contact.ts';
 import { contextOf, playBy } from '../src/sim/context.ts';
@@ -13,7 +13,7 @@ import { decide, estimate } from '../src/sim/policy.ts';
 import { previewShot } from '../src/sim/preview.ts';
 import { Rally, newChoice, type Choice } from '../src/sim/rally.ts';
 import { Rng } from '../src/sim/rng.ts';
-import { intoNet, legalShots, netAim, netOpen } from '../src/sim/shots.ts';
+import { gateAim, intoNet, legalShots, netAim, netOpen } from '../src/sim/shots.ts';
 
 const context = (seed: number, rating = 0): ReturnType<typeof contextOf> => {
   const p = (k: number) => makePlayer({ id: `b${seed}-${k}`, rating });
@@ -76,8 +76,34 @@ describe('a ball into the net from the side of the opponents', () => {
       expect(shots.includes('drop')).toBe(netOpen(c));
       expect(shots).toContain('lob');
       if (netOpen(c)) expect(c.y * facing(teamOf(r.hitter))).toBeGreaterThan(0.2);
-      expect(waysOf(r).find((w) => w.kind === Kind.Outside)!.shots).toEqual(shots);
+      // From there a ball through the gate hardly ever wins: the list leaves it out.
+      const list = waysOf(r).find((w) => w.kind === Kind.Outside)!.shots;
+      expect(list).toEqual(netOpen(c) ? shots.filter((s) => s !== 'ground') : shots);
+      if (netOpen(c)) expect(list).toEqual(expect.arrayContaining(['drop', 'lob']));
     }
+  });
+
+  test('is never what the screen starts with, because one in five loses the point at once', () => {
+    for (const r of moments) {
+      const only = [r.contacts[Kind.Outside]!];
+      expect(startChoice(r, only).shot).toBe('lob');
+      expect(plainChoice(r, only).shot).toBe('lob');
+    }
+  });
+
+  test('and short of the net a ball through the gate starts down my own side, away from whoever stands at the net', () => {
+    const short = outside.filter((r) => !netOpen(r.contacts[Kind.Outside]!) && waysOf(r).some((w) => w.kind === Kind.Outside && w.shots.includes('ground')));
+    expect(short.length).toBeGreaterThan(12);
+    let good = 0;
+    for (const r of short) {
+      const c = r.contacts[Kind.Outside]!;
+      const [tx, ty] = plainTarget(r, Kind.Outside, 'ground');
+      // From well short of the net the gate only lets a ball through across the court.
+      expect(tx * Math.sign(c.x)).toBeGreaterThan(gateAim(c, 0, 6 * facing(teamOf(r.hitter)))[0] * Math.sign(c.x) - 1e-6);
+      expect(ty * facing(teamOf(r.hitter))).toBeGreaterThan(0);
+      good += previewShot(r, { ...into(r), shot: 'ground', tx, ty }).chanceIn / short.length;
+    }
+    expect(good).toBeGreaterThan(0.85);
   });
 
   test('goes past the post and through the gate wherever it is aimed', () => {

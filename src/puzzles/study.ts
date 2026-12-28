@@ -7,10 +7,10 @@ import { newChoice, type Choice, type Rally } from '../sim/rally.ts';
 import { Rng, hash } from '../sim/rng.ts';
 import { aimed, rollOnce } from '../sim/rollout.ts';
 import { facing, teamOf } from '../sim/court.ts';
-import { allIdeasFor, legalShots, spotsFor } from '../sim/shots.ts';
+import { SHOT_SPECS, allIdeasFor, spotsFor } from '../sim/shots.ts';
 import type { Shot } from '../sim/types.ts';
 import type { ContactKind } from '../sim/contact.ts';
-import { clampTarget, powerOf, spinOf, withPower, withSpin, withSpot } from '../match/options.ts';
+import { clampTarget, listed, powerOf, spinOf, withPower, withSpin, withSpot } from '../match/options.ts';
 import { blurFor, lightOf, newField, newLight, openOptions, startChoice, theirReach, type Field } from '../match/read.ts';
 import { rewind } from '../match/session.ts';
 import { rallyAt } from './position.ts';
@@ -89,13 +89,13 @@ const samePlace = (a: Choice, b: Choice): boolean => Math.hypot(a.tx - b.tx, a.t
 const sameShot = (a: Choice, b: Choice): boolean => a.contact === b.contact && a.shot === b.shot && jobOf(a) === jobOf(b);
 const sameIdea = (a: Choice, b: Choice): boolean => sameJob(a, b) && samePlace(a, b);
 
-/** Every shot, from soft to full power and with less and more spin, to the usual targets and to where they are least at ease. */
+/** Every shot on the list, from soft to full power and with less and more spin, to the usual targets and to where they are least at ease. */
 function everything(r: Rally): Choice[] {
   const out = openOptions(r);
   r.contacts.forEach((c, kind) => {
     if (!c.ok) return;
-    for (const spec of legalShots(c, r.isReturn))
-      for (const idea of allIdeasFor(spec, c))
+    for (const shot of listed(c, r.isReturn))
+      for (const idea of allIdeasFor(SHOT_SPECS[shot], c))
         for (const [x, y] of spotsFor(idea, c)) out.push(aimed(idea, kind as ContactKind, x, y));
   });
   // On the screen everybody runs to the usual spot unless they say otherwise, so here too.

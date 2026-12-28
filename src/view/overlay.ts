@@ -47,6 +47,8 @@ export interface Layers {
   wish?: { x: number; y: number } | null;
   /** I have put the target there myself. */
   mine?: boolean;
+  /** I aim at the net from their side: it is right beside me then, and not ahead like everything else. */
+  toNet?: boolean;
   /** A second choice to compare with: its path, and where I went afterwards. */
   other?: { path: Path; landed: number; spot: { x: number; y: number } } | null;
 }

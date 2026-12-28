@@ -174,6 +174,21 @@ describe('running out of the court', () => {
     }
   });
 
+  test('turns to the net when I aim at it from their side, well into the picture', () => {
+    for (const out of [-1, 1])
+      for (const x of [5.6, 6.5, 8])
+        for (const z of [-0.4, -1, -1.6]) {
+          const at = { x: out * x, z };
+          const net = { x: out * 2, z: -0.12 };
+          for (const [s, around] of [[headAt(rig, at.x, at.z, true, 0), at], [eyesAt(rig, at.x, at.z, true, 0), null]] as const) {
+            swing(s, swingTo(rig, s, net, around, 0.3), around);
+            const on = seen(s, net.x, 0.4, net.z);
+            expect(on.z).toBeLessThan(1);
+            expect(Math.abs(on.x), `${around ? 'head' : 'eyes'} ${at.x} ${z}`).toBeLessThan(0.55);
+          }
+        }
+  });
+
   test('never swings the camera into the fence, or so close to me that I leave the picture', () => {
     for (const x of [-9, -6.5, -5.6, 5.6, 6.5, 9]) {
       for (const by of [-90, -45, 45, 90]) {
