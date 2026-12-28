@@ -1,5 +1,5 @@
 import { sideOf, zoneOf, type PointContext, type Seat } from './context.ts';
-import { Contact, KINDS, Kind, roomScore, rushOf, type ContactKind } from './contact.ts';
+import { Contact, KINDS, Kind, jamOf, roomScore, rushOf, type ContactKind } from './contact.ts';
 import { HALF_LENGTH, HALF_WIDTH, facing, netHeight, teamOf } from './court.ts';
 import { bodyAt, type Body, type Spot } from './movement.ts';
 import { WEIGHTS } from './policyWeights.ts';
@@ -32,7 +32,7 @@ import {
   type Stroke,
   type Swing,
 } from './shots.ts';
-import { SHOTS } from './types.ts';
+import { SHOTS, type Shot } from './types.ts';
 
 const G = 9.81;
 
@@ -66,6 +66,7 @@ export const FEATURES = [
   'liftsThem',
   'middle',
   'heavy',
+  'jammed',
 ] as const;
 export const FEATURE_COUNT = FEATURES.length;
 
@@ -197,6 +198,7 @@ function judge(ctx: PointContext, team: number, c: Contact, s: Stroke, kind: Con
   F[16] = isLob(spec) ? p * ((Math.abs(foes[0].y) < 5 ? 0.5 : 0) + (Math.abs(foes[1].y) < 5 ? 0.5 : 0)) : 0;
   F[17] = p * Math.max(0, 1 - Math.abs(tx) * 0.7);
   F[18] = q * s.heavy;
+  F[19] = q * jamOf(reply.kind, reply.speed, z, Math.abs(reply.x - them.x), reply.slack, reply.halfVolley, CRAFT.jam) * Math.exp(-CRAFT.jam.block * eye * q1.blocking);
 
   let v = p * (shotWeights[spec.id]! + WEIGHTS.kind[kind]! + IN_THE_AIR[kind]!);
   const w = WEIGHTS.features[spec.family]!;
@@ -251,6 +253,10 @@ export function estimate(r: Rally, ch: Choice): number {
 }
 
 const shotNoise = new Float64Array(SHOTS.length);
+
+/** What people hit at each other, and how far behind somebody a ball lands that passes them at their feet. */
+const HARD: readonly Shot[] = ['smash', 'volley'];
+const FEET = 0.8;
 
 /** No ball that lands in is worth more than this to the AI, not even one that nobody can reach. */
 const BEST_CASE = 0.78;
@@ -341,10 +347,14 @@ export function decide(r: Rally, out: Choice, habit: Habit | null = null): Choic
         const strain = strainOf(r, seat, 0);
         const taste = seat.taste[idea.as.id]! + shotNoise[idea.as.id]! + moment;
         const { targets } = idea;
-        for (let i = 0; i < targets.length; i++) {
+        // A hard ball also goes at somebody: to the feet of whoever is at the net.
+        const spots = targets.length + (HARD.includes(idea.as.name) ? 2 : 0);
+        for (let i = 0; i < spots; i++) {
           if (rng.next() > mind.sight) continue;
-          const tx = targets[i]![0] * facing(team);
-          const ty = targets[i]![1] * facing(team);
+          const at = foes[(i - targets.length) as 0 | 1];
+          if (at && Math.abs(at.y) > 5.5) continue;
+          const tx = at ? at.x : targets[i]![0] * facing(team);
+          const ty = at ? at.y + FEET * facing(team) : targets[i]![1] * facing(team);
           weighArc(c, stroke, tx, ty, groove ? strainOf(r, seat, tx) : strain);
           let own =
             taste +
@@ -356,22 +366,22 @@ export function decide(r: Rally, out: Choice, habit: Habit | null = null): Choic
           own += execution * tacticBonus(ctx, team, idea, tx, depth);
           const v = worth + own;
           if (v <= topValue[TOP - 1]!) continue;
-          let at = TOP - 1;
-          while (at > 0 && v > topValue[at - 1]!) {
-            topValue[at] = topValue[at - 1]!;
-            topNoise[at] = topNoise[at - 1]!;
-            topKind[at] = topKind[at - 1]!;
-            topIdea[at] = topIdea[at - 1]!;
-            topX[at] = topX[at - 1]!;
-            topY[at] = topY[at - 1]!;
-            at--;
+          let place = TOP - 1;
+          while (place > 0 && v > topValue[place - 1]!) {
+            topValue[place] = topValue[place - 1]!;
+            topNoise[place] = topNoise[place - 1]!;
+            topKind[place] = topKind[place - 1]!;
+            topIdea[place] = topIdea[place - 1]!;
+            topX[place] = topX[place - 1]!;
+            topY[place] = topY[place - 1]!;
+            place--;
           }
-          topValue[at] = v;
-          topNoise[at] = own;
-          topKind[at] = k;
-          topIdea[at] = idea;
-          topX[at] = tx;
-          topY[at] = ty;
+          topValue[place] = v;
+          topNoise[place] = own;
+          topKind[place] = k;
+          topIdea[place] = idea;
+          topX[place] = tx;
+          topY[place] = ty;
         }
       }
     }

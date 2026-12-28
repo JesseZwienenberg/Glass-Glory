@@ -5,7 +5,7 @@
 import { facing, partnerOf, teamOf } from '../sim/court.ts';
 import { previewShot } from '../sim/preview.ts';
 import type { Choice, Rally } from '../sim/rally.ts';
-import { withSpot, type Way } from './options.ts';
+import { JAMMED, withSpot, type Way } from './options.ts';
 import { WINDY, windOf } from './wind.ts';
 import { blurFor, dangerOf, lightOf, newField, newLight, takenBy, theirReach, traitsOf } from './read.ts';
 
@@ -116,6 +116,10 @@ export const LESSONS: readonly Lesson[] = [
   {
     id: 'later', title: 'You can wait', at: 'later', fits: (x) => playing(x) && x.later,
     text: 'Let it go by, and you hit it after the bounce or the glass. More time for you, and for them.',
+  },
+  {
+    id: 'jam', title: 'Hard at you', fits: (x) => playing(x) && x.rally.contacts[x.choice.contact]!.jam >= JAMMED,
+    text: 'At your feet or body, a hard ball comes back high and loose: see the ring. Or let it go by.',
   },
   {
     id: 'spin', title: 'Spin', at: 'spin', fits: playing,
