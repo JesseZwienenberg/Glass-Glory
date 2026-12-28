@@ -221,7 +221,8 @@ function judge(ctx: PointContext, team: number, c: Contact, s: Stroke, kind: Con
   F[18] = q * s.heavy;
   F[19] = q * jamOf(reply.kind, reply.speed, z, Math.abs(reply.x - them.x), reply.slack, reply.halfVolley, CRAFT.jam) * Math.exp(-CRAFT.jam.block * eye * q1.blocking);
   F[20] = reply.kind === Kind.Outside ? q : 0;
-  F[21] = p * reply.over;
+  // A por tres is worth a lot when it is as good as sure, and nothing extra when it is a gamble.
+  F[21] = p * Math.max(0, reply.over - 0.5);
 
   let v = p * (shotWeights[spec.id]! + WEIGHTS.kind[kind]! + IN_THE_AIR[kind]!);
   const w = WEIGHTS.features[spec.family]!;
@@ -281,7 +282,6 @@ const shotNoise = new Float64Array(SHOTS.length);
 /** What people hit at each other, and how far behind somebody a ball lands that passes them at their feet. */
 const HARD: readonly Shot[] = ['smash', 'volley'];
 const FEET = 0.8;
-
 
 /** No ball that lands in is worth more than this to the AI, not even one that nobody can reach. */
 const BEST_CASE = 0.78;
