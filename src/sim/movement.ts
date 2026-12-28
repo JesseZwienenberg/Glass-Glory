@@ -343,6 +343,16 @@ export function bodyAt(b: Body, legs: Legs, after: number, out: Spot): Spot {
   return out;
 }
 
+/** Metres that nobody comes any closer to the net while they are still running when a ball is hit. */
+const CLOSE = 0.35;
+/** Whoever is still on their way to the net when a ball is hit goes on for as long as it takes them to react. This makes them brake in time to stop in front of it. */
+export function brake(b: Body): void {
+  if (b.out) return;
+  const room = Math.max(0, Math.abs(b.y) - CLOSE);
+  const on = -b.vy * Math.sign(b.y) * (b.delay * GLIDE + turnOf(b));
+  if (on > room) b.vy *= room / on;
+}
+
 const stop: Spot = { x: 0, y: 0, vx: 0, vy: 0 };
 
 /** The share of their speed with which somebody goes along with a ball that should come off the glass, and how far from the net they expect it. */

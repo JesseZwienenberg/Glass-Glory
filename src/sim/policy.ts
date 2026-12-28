@@ -309,7 +309,8 @@ function judge(ctx: PointContext, team: number, c: Contact, s: Stroke, kind: Con
   let v = p * (shotWeights[spec.id]! + WEIGHTS.kind[kind]! + IN_THE_AIR[kind]!);
   const w = WEIGHTS.features[spec.family]!;
   for (let j = 0; j < FEATURE_COUNT; j++) v += w[j]! * F[j]!;
-  return c.strewn && kind === Kind.Outside && !isLob(spec) ? v - THROUGH : v;
+  if (!c.strewn || kind !== Kind.Outside) return v;
+  return isLob(spec) ? v + p * (ALONG.at + ALONG.on * tx * Math.sign(c.x)) : v - THROUGH;
 }
 
 /**
@@ -324,6 +325,11 @@ const IN_THE_AIR = [0.06, 0.04, -0.025, 0, -0.05, 0, 0, 0, 0, 0, 0];
  * 58 points in 100 with it and won 30, against 45 with a lob, which gives them the time to come back in.
  */
 const THROUGH = 0.15;
+/**
+ * And a lob from there is best along the fence, over whoever waits at the net and into the corner behind them: across the court it comes off the
+ * side glass there and is an easy ball. At level 0 that is 50 points in 100 against 28. `on` is per metre from the middle to their own side.
+ */
+export const ALONG = { on: 0.03, at: -0.06 };
 
 /** The backhand of an average player: see `gapOf`. */
 const USUAL_GAP = 0.27;

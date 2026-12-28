@@ -58,9 +58,11 @@ export const Rules = {
   Rattle: 23,
   /** While somebody runs out of the court for the ball, one of the others waits for it close to the net, and gets it back over it before it bounces twice. */
   Guard: 24,
+  /** And whoever runs there stops in front of the net, also when the ball is hit before they are there. */
+  Brake: 25,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
-export const NOW: Rules = Rules.Guard;
+export const NOW: Rules = Rules.Brake;
 
 /** The average attribute of a level 8 and of the very best, a level 0. */
 const NOVICE = 41;

@@ -8,7 +8,7 @@ import { contextOf, playBy } from '../src/sim/context.ts';
 import { facing, teamOf } from '../src/sim/court.ts';
 import { Rules } from '../src/sim/craft.ts';
 import { LOOKOUT } from '../src/sim/formation.ts';
-import type { Spot } from '../src/sim/movement.ts';
+import { bodyAt, brake, type Body, type Spot } from '../src/sim/movement.ts';
 import { makePlayer, mindOf } from '../src/sim/players.ts';
 import { decide, estimate } from '../src/sim/policy.ts';
 import { previewShot } from '../src/sim/preview.ts';
@@ -52,7 +52,45 @@ const pairOf = (r: Rally): [number, number] => {
 };
 const waited = best.filter(({ r }) => r.later.some((b) => b));
 
+describe('the lob from outside', () => {
+  test('stands ready along the fence, over whoever waits at the net, and computer players know that as well', () => {
+    const lobs = best.filter(({ ch }) => ch.shot === 'lob');
+    expect(lobs.length).toBeGreaterThan(30);
+    const along = lobs.filter(({ r, ch }) => ch.tx * r.contacts[ch.contact]!.x > 0);
+    expect(along.length).toBeGreaterThan(0.75 * lobs.length);
+    for (const { r } of best) {
+      const { x } = r.contacts[Kind.Outside]!;
+      const [tx, ty] = plainTarget(r, Kind.Outside, 'lob');
+      expect(tx * Math.sign(x)).toBeGreaterThan(2);
+      expect(ty * facing(teamOf(r.hitter))).toBeGreaterThan(7);
+    }
+  });
+});
+
 describe('while somebody runs out of the court for their ball', () => {
+  test('nobody runs on over the net when the ball is hit before they are there', () => {
+    let close = 0;
+    for (const { r, ch } of waited) {
+      const q = new Rally(r.ctx).copyFrom(r);
+      q.play(ch);
+      if (q.over) continue;
+      for (const i of pairOf(r)) {
+        const b = q.bodies[i]!;
+        const { legs } = q.ctx.seats[i]!;
+        const dir = Math.sign(b.y);
+        for (let t = b.since; t < b.since + b.delay + 0.1; t += 0.02) expect(bodyAt(b, legs, t, spot()).y * dir).toBeGreaterThan(0.2);
+        if (Math.abs(b.y) < 1.6) close++;
+      }
+    }
+    expect(close).toBeGreaterThan(40);
+    const b: Body = { x: 3, y: -1, vx: 0, vy: 4.5, delay: 0.3, tx: 3, ty: -1.2, since: 0 };
+    const far: Body = { ...b, y: -4 };
+    brake(b);
+    brake(far);
+    expect(b.vy).toBeLessThan(3);
+    expect(far.vy).toBe(4.5);
+  });
+
   test('the one who is nearest to the gate goes to the net there, and the other one covers the rest', () => {
     expect(waited.length).toBeGreaterThan(60);
     let there = 0;
