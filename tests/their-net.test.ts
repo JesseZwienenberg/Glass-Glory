@@ -181,7 +181,7 @@ describe('a ball into the net from the side of the opponents', () => {
 describe('where a por tres comes down', () => {
   /** Metres past the net where it can be hit, less than 0 short of it. */
   const pastNet = (r: Rally): number => r.contacts[Kind.Outside]!.y * facing(teamOf(r.hitter));
-  const all = collect(null, 2000);
+  const all = collect(null, 4000);
   const shotsFrom = (r: Rally): string[] => waysOf(r).find((w) => w.kind === Kind.Outside)!.shots;
 
   test('is short of the gate, at it or past it, and not always at the gate', () => {
@@ -239,8 +239,8 @@ describe('what the net and the fence stop, they also stop in the picture', () =>
       const [, x1, y1, z1] = ballOn(p, t);
       if (y * y1 < 0 && Math.abs(x) < HALF_WIDTH && z < netHeight(x)) found.net = true;
       const [far, far1] = [Math.abs(x) - HALF_WIDTH, Math.abs(x1) - HALF_WIDTH];
-      // Only from the outside in: over the top it goes out within a few centimetres of the fence.
-      if (far > 0 && far1 <= 0 && (!pastFence(Math.abs(y), Math.max(z, z1)) || (Math.abs(y) < 0.04 && z < 0.9))) found.fence = true;
+      // Only from the outside in, and over the top it may be a few centimetres off, because the engine takes larger steps than this.
+      if (far > 0 && far1 <= 0 && (!pastFence(Math.abs(y), Math.max(z, z1) + 0.05) || (Math.abs(y) < 0.04 && z < 0.9))) found.fence = true;
       [x, y, z] = [x1, y1, z1];
     }
     return found;
