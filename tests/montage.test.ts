@@ -64,6 +64,7 @@ describe('a point that plays itself', () => {
           director.on.over!();
           (p as unknown as { then: () => void }).then = () => (p as unknown as { finishPoint: () => void }).finishPoint();
           director.on.end!();
+          if ((p.phase.value as string) === 'replay') director.on.end!();
         }
       }
     }

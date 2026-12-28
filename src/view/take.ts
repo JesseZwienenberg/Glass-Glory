@@ -42,6 +42,10 @@ export interface Sole extends P2 {
   /** How far it is on its way, from 0 to 1, or -1 when it stands. */
   k: number;
 }
+/** Where a foot comes down in how many seconds, seen from where the body is now. */
+export interface Landing extends P2 { left: number }
+/** How fast the body goes at a moment, in metres per second, and where both feet are heading. */
+export interface Going { root: P2; feet: readonly [Landing, Landing] }
 
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
 const VALUE = new Map([...LETTERS].map((c, i) => [c, i]));
@@ -87,13 +91,40 @@ const way = (r: Float32Array, i: number): N3 => {
   return [x / long, y / long, z / long];
 };
 
+/** Where a foot stands at a moment: as in the nearest row in which it does, because halfway between two rows it may still have been on its way. */
+function placeOf(take: Take, i: 0 | 1, u: number): P2 {
+  let [from, to] = [GRID[0] as number, GRID.at(-1) as number];
+  for (const step of take.up[i]!) {
+    if (step[1]! <= u + 1e-6) from = step[1]!;
+    else {
+      to = Math.min(to, step[0]!);
+      break;
+    }
+  }
+  let nearest = (from + to) / 2;
+  let off = Infinity;
+  for (const g of GRID) {
+    // At the very moment that it comes down or goes, a row is halfway as well.
+    const away = Math.abs(g - u) + (g > from + 0.005 && g < to - 0.005 ? 0 : 1);
+    if (g < from || g > to || away >= off) continue;
+    [nearest, off] = [g, away];
+  }
+  const r = rowAt(take, nearest);
+  return { x: r[23 + 3 * i]!, z: r[25 + 3 * i]! };
+}
+
+/** Seconds in which a foot gets off the floor, and down on it again. The rows are too far apart to know that. */
+const LANDS = 0.05;
+
 export function momentOf(take: Take, u: number): Moment {
+  const stands = [placeOf(take, 0, u), placeOf(take, 1, u)] as const;
   const r = rowAt(take, u);
   const sole = (i: 0 | 1): Sole => {
     const at = 23 + 3 * i;
     const step = take.up[i]!.find(([from, to]) => u >= from! && u < to!);
+    const { x, z } = step ? { x: r[at]!, z: r[at + 2]! } : stands[i];
     return {
-      x: r[at]! - r[0]!, z: r[at + 2]! - r[1]!, up: Math.max(0, r[at + 1]!), yaw: r[29 + i]!, lift: Math.max(0, r[31 + i]!),
+      x: x - r[0]!, z: z - r[1]!, up: step ? Math.max(0, r[at + 1]!) * smooth(Math.min(u - step[0]!, step[1]! - u) / LANDS) : 0, yaw: r[29 + i]!, lift: Math.max(0, r[31 + i]!),
       k: step ? clamp((u - step[0]!) / Math.max(0.02, step[1]! - step[0]!), 0, 1) : -1,
     };
   };
@@ -101,6 +132,17 @@ export function momentOf(take: Take, u: number): Moment {
     root: { x: r[0]!, z: r[1]! }, hip: r[2]!, yaw: r[3]!, twist: r[4]!, pitch: r[5]!, lean: r[6]!,
     upR: way(r, 7), foreR: way(r, 10), racket: way(r, 13), upL: way(r, 16), foreL: way(r, 19), hold: clamp(r[22]!, 0, 1), feet: [sole(0), sole(1)],
   };
+}
+
+/** How everything goes on from this moment. */
+export function goingOf(take: Take, u: number): Going {
+  const [was, now, soon] = [rootOf(take, u - 0.01), rootOf(take, u), rootOf(take, u + 0.01)];
+  const foot = (i: 0 | 1): Landing => {
+    const step = take.up[i]!.find(([from, to]) => u >= from! && u < to!);
+    const to = placeOf(take, i, step ? step[1]! : u);
+    return { x: to.x - now.x, z: to.z - now.z, left: step ? step[1]! - u : 0 };
+  };
+  return { root: { x: (soon.x - was.x) / 0.02, z: (soon.z - was.z) / 0.02 }, feet: [foot(0), foot(1)] };
 }
 
 /** Only how far the body is from where it is at the hit. */

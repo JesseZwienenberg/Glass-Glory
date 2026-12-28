@@ -8,7 +8,7 @@ import { HIGH, LOW, PRO } from './strokes.ts';
 import { LASTS, muchOf } from './take.ts';
 import { TAKES } from './takes.ts';
 
-export type SwingKind = 'fh' | 'bh' | 'lob' | 'bhlob' | 'dig' | 'bhdig' | 'vol' | 'bhvol' | 'bandeja' | 'vibora' | 'rulo' | 'overhead' | 'kick' | 'serve' | 'boast' | 'under' | 'tweener' | 'back';
+export type SwingKind = 'fh' | 'bh' | 'lob' | 'bhlob' | 'dig' | 'bhdig' | 'vol' | 'bhvol' | 'bandeja' | 'vibora' | 'rulo' | 'overhead' | 'kick' | 'serve' | 'boast' | 'bhboast' | 'under' | 'tweener' | 'back';
 export type N3 = [number, number, number];
 /** Hands in metres for a 1.8 m player (x = left, y = up, z = forward). */
 export interface Key {
@@ -114,6 +114,11 @@ const FUN: Record<Exclude<SwingKind, 'kick' | 'rulo'>, Swinging> = {
     hit: { d: [-0.8, -0.3, 0.45], l: [0.5, 1.1, -0.1], twist: -0.3, pitch: 0.32, low: 0.28 },
     after: [{ u: 0.26, r: [-0.1, 1.6, 0.5], d: [0.1, 0.95, 0.2], l: [0.45, 1.0, 0.1], twist: 0.35, pitch: 0.1, low: 0.12 }],
   },
+  bhboast: {
+    prep: [{ u: -0.36, r: [0.4, 0.9, 0], d: [0.6, -0.1, -0.5], l: [0.4, 1.1, -0.2], twist: 0.9, pitch: 0.28, low: 0.24, hold: 1 }],
+    hit: { d: [0.82, -0.3, 0.4], l: [0.1, 1.05, -0.45], twist: 0.55, pitch: 0.32, low: 0.28 },
+    after: [{ u: 0.26, r: [-0.25, 1.6, 0.5], d: [-0.15, 0.95, 0.2], l: [0.4, 0.95, -0.3], twist: -0.15, pitch: 0.1, low: 0.12 }],
+  },
   // Under the lifted leg: around it from the outside, bent over deep.
   under: {
     prep: [
@@ -150,12 +155,17 @@ const FUN: Record<Exclude<SwingKind, 'kick' | 'rulo'>, Swinging> = {
 /** For them a kick smash is one like any other, and a rulo a kind of víbora. */
 export const SWINGS: Record<SwingKind, Swinging> = { ...FUN, kick: FUN.overhead, rulo: FUN.vibora };
 
+/** What a body does at a hit because the arm doesn't reach the ball: the way the hips go, and the back around an axis as long as the angle. */
+export interface Reaching { t: number; for: string; hips: P3; back: P3; to: { hips: P3; back: P3 } }
+
 export interface Swing {
   /** Film time of contact. */
   t: number;
   kind: SwingKind;
   at: P3;
   trick?: Trick | null;
+  /** Where the body is at that moment, when it is close. */
+  stands?: P2;
   /** Which way along the scene's x axis the ball goes: a player who plays without looking looks the other way. */
   goes?: number;
   /** The take that goes with it, for people who play well, and how many seconds the ball is on its way. */
@@ -170,7 +180,8 @@ export function swingOf(shot: Shot, c: Contact, trick: Trick | null = null): Swi
     case 'serve': return 'serve';
     case 'smash': return 'overhead';
     case 'kick': case 'bandeja': case 'vibora': case 'rulo': return shot;
-    case 'boast': return 'boast';
+    // Turned around, a ball on the side of the racket is on the other one.
+    case 'boast': return c.forehand ? 'bhboast' : 'boast';
     case 'lob': return c.kind === Kind.Overhead ? 'bandeja' : c.forehand ? 'lob' : 'bhlob';
     case 'volley': case 'block': case 'drop':
       return c.kind === Kind.Volley ? (c.forehand ? 'vol' : 'bhvol') : c.forehand ? 'fh' : 'bh';
@@ -195,12 +206,13 @@ const OFFSET: Record<SwingKind, P2> = {
   kick: { x: -0.24, z: 0.24 },
   serve: { x: -0.6, z: 0.36 },
   boast: { x: -0.72, z: 0.42 },
+  bhboast: { x: 0.68, z: 0.42 },
   under: { x: -0.1, z: 0.2 },
   tweener: { x: 0, z: -0.06 },
   back: { x: 0.44, z: -0.12 },
 };
 /** Played with the back to the net. */
-export const AWAY: ReadonlySet<SwingKind> = new Set<SwingKind>(['boast', 'tweener']);
+export const AWAY: ReadonlySet<SwingKind> = new Set<SwingKind>(['boast', 'bhboast', 'tweener']);
 
 /** Where somebody with this much technique likes to meet a ball at this height. */
 export function meets(kind: SwingKind, y: number, skill: number, take?: number): P2 {
@@ -270,7 +282,7 @@ export class Puppet {
   /** How much further the hips and the legs are turned than the rest: to where they run, while the chest looks at the ball. */
   legs = 0;
   /** Where the body wants to turn to, and where the head looks, both seen from what is under it. */
-  private want = 0;
+  want = 0;
   gaze = 0;
   /** How far the head is bent, down is more. */
   nod = 0;
@@ -286,6 +298,12 @@ export class Puppet {
   /** How far the racket is stretched out for a ball that comes by, and to where. */
   stretch = 0;
   readonly to: P3 = { x: 0, y: 1, z: 0 };
+  /** How much lower the hips are because the feet stand far apart, in metres. */
+  sinks = 0;
+  /** The same, but a moment ahead of them: they set off and stop softly. */
+  sinking = 0;
+  /** For every ball that is close: how much further than by themselves the hips go to it at the hit, and how the back bends. */
+  goes: Reaching[] = [];
   /** Swing the pose was heading for, so a change of plan blends instead of jumping. */
   heading = '';
   from: Key | null = null;
@@ -306,8 +324,6 @@ export class Puppet {
   rested = 0;
   /** Metres for a left and a right step, at this speed. */
   stride = 1;
-  /** Where the body was in the last picture. */
-  readonly was: P2 = { x: 0, z: 0 };
   /** How hard it speeds up or brakes, in metres per second per second: that is what somebody leans into. */
   readonly push: P2 = { x: 0, z: 0 };
   private readonly went: P2 = { x: 0, z: 0 };
@@ -325,6 +341,9 @@ export class Puppet {
     this.from = null;
     this.last = null;
     this.settle = 0;
+    this.goes = [];
+    this.sinks = 0;
+    this.sinking = 0;
     this.want = 0;
     this.stretch = 0;
     this.feet = null;
@@ -365,7 +384,9 @@ export class Puppet {
       return front + clamp(side, -HIPS, HIPS) * clamp((v - 0.8) / 2.4, 0, 1);
     };
     const away = swing !== undefined && AWAY.has(swing.kind);
-    if (away) this.want = -racket * Math.PI;
+    /** Around over the shoulder of the side where the ball is going to be. */
+    const over = swing?.kind === 'bhboast' ? racket : -racket;
+    if (away) this.want = over * Math.PI;
     else if (swing) this.want = 0;
     else if (five) this.want = v > 0.7 && c.t < five.at - 0.4 ? wrap(Math.atan2(c.vx, c.vz) - base) : five.turn;
     else if (c.strolls) this.want = v > 0.3 ? wrap(Math.atan2(c.vx, c.vz) - base) : this.want;
@@ -376,7 +397,7 @@ export class Puppet {
     else this.want = hips(clamp(this.ahead ? ball : to(c.them), -OPEN, OPEN));
     // The short way around, or the way of the racket when both are as long.
     let turn = wrap(this.want - this.turn);
-    if (Math.abs(turn) > 2.9) turn = Math.abs(turn) * (away ? -racket : racket);
+    if (Math.abs(turn) > 2.9) turn = Math.abs(turn) * (away ? over : racket);
     if (this.fresh) this.turn = this.want;
     else {
       const by = clamp(turn * (1 - Math.exp(-(swing ? 13 : 9) * dt)), -SPINS_AT * dt, SPINS_AT * dt);
