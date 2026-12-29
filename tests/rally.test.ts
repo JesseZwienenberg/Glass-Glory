@@ -120,7 +120,8 @@ describe('reach', () => {
       next.play(ch);
       if (next.over || teamOf(next.hitter) === hitters) continue;
       for (const c of next.contacts) {
-        if (!c.ok) continue;
+        // The map is for whoever gets there in time: a last long step goes further.
+        if (!c.ok || c.lunge > 0) continue;
         checked++;
         // A boast is played from a bit further away.
         const b = bodies[next.hitter]!;
@@ -138,11 +139,11 @@ describe('the preview', () => {
     let gap = 0;
     let n = 0;
     let off = 0;
-    for (const r of positions(150)) {
+    for (const r of positions(300)) {
       const ch = decide(r, newChoice());
       const p = previewShot(r, ch);
       if (r.hitter === -1 || ch.shot === 'serve') continue;
-      const N = 400;
+      const N = 300;
       let good = 0;
       const xs: number[] = [];
       for (let i = 0; i < N; i++) {

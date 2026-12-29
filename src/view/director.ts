@@ -58,8 +58,8 @@ export interface Events {
   over?: () => void;
   /** The film has nothing more to show, or the replay. */
   end?: () => void;
-  /** The replay starts to show this, or null for what lies in between and comes by as it was. `last`: nothing special comes after it. */
-  again?: (m: Moment | null, last: boolean) => void;
+  /** The replay starts to show this, or null for what lies in between and comes by as it was. `last`: nothing special comes after it, and `end`: nothing at all. */
+  again?: (m: Moment | null, last: boolean, end: boolean) => void;
   /** A finger starts to turn the camera of a replay: from now on `watch` is 'free'. */
   takes?: () => void;
   hit?: (s: Stroke, slow: boolean) => void;
@@ -528,7 +528,7 @@ export class Director {
       this.dark = 1;
     }
     this.cut ||= !goesOn || this.watching === 'film';
-    this.on.again?.(part.shoot ? part.moment : part.of ?? null, !this.scenes.some((s) => s.shoot));
+    this.on.again?.(part.shoot ? part.moment : part.of ?? null, !this.scenes.some((s) => s.shoot), this.scenes.length === 0);
   }
 
   /** Nobody has shown off in this match yet. */

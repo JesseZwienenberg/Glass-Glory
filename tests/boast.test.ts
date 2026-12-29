@@ -94,8 +94,10 @@ describe('a ball that has passed somebody', () => {
       expect(c.y * own).toBeGreaterThan(b.y * own + 0.5);
       expect(c.y * own).toBeGreaterThan(BEHIND.from);
       expect(c.y * own).toBeLessThan(HALF_LENGTH - BEHIND.glass + 0.01);
-      const [x, y] = placeFor(b, r.ctx.seats[r.hitter]!.legs, c);
-      expect(Math.hypot(c.x - x, c.y - y)).toBeLessThan(STRETCH + BEHIND.reach + 0.01);
+      const { legs } = r.ctx.seats[r.hitter]!;
+      const [x, y] = placeFor(b, legs, c);
+      // And a last long step further for whoever needs one.
+      expect(Math.hypot(c.x - x, c.y - y)).toBeLessThan(STRETCH + BEHIND.reach + BEHIND.lunge * legs.lunge * c.lunge + 0.01);
     }
   });
 
