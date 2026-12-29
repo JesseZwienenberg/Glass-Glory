@@ -28,11 +28,20 @@ interface Spring {
 const SHIRT: Spring = { sways: 13, bounces: 26, calms: 0.3, most: 0.05, up: 0.016, air: 0.3 };
 const SLEEVE: Spring = { sways: 19, bounces: 26, calms: 0.35, most: 0.03, up: 0.016, air: 0.3 };
 const SHORTS: Spring = { sways: 16, bounces: 26, calms: 0.35, most: 0.036, up: 0.018, air: 0.25 };
-const SKIRT: Spring = { sways: 11, bounces: 17, calms: 0.3, most: 0.075, up: 0.04, air: 0.3 };
+const SKIRT: Spring = { sways: 12, bounces: 22, calms: 0.35, most: 0.05, up: 0.014, air: 0.3 };
 /** Hair that is not long enough to hang. */
 const CURLS: Spring = { sways: 17, bounces: 21, calms: 0.22, most: 0.022, up: 0.016, air: 0.12 };
 /** The hem of a shirt turns along with the hips a moment later. */
 const TWIRL = { sways: 13, calms: 0.35, most: 0.3 };
+/** Where the thickness of a thigh is measured, from the hip (0) to the knee (1), and how many metres clothes stay off it. */
+const LIES = [0.35, 0.6, 0.006] as const;
+/** How much further out a shirt lies than what is under it. */
+const OVER = 0.01;
+/** How much of what the thighs lift a skirt hangs down again wherever there is no thigh under it. */
+const SAGS = 0.6;
+/** How much wider a trunk is than deep, and how much further out a shirt stands for every metre that it falls: hips get wider. */
+const TRUNK = 1.4;
+const WIDER = 0.3;
 /** A ponytail: how fast it falls into the shape that it was made in, how much the air holds it, how soon it hangs still on a head that is still, and how thick it is. */
 const TAIL = { stiff: 7, air: 0.12, calms: 4.5, thick: 0.035 };
 const FALLS = 9.8;
@@ -50,6 +59,11 @@ export interface Loose {
   at: Uint8Array;
   /** Where the loose ends are in the body as it was made, which bone they hang on, and what they are like. */
   ends: { place: number; bone: number; rest: THREE.Vector3; like: Spring }[];
+  /** For the places of clothes what is inside of them, in the body as it was made: a point on the line through its middle, the way that line goes, and how much wider it is than deep. */
+  round: { from: THREE.Vector4; along: THREE.Vector3 }[];
+  /** Where each thigh starts and ends in the body as it was made, with how thick it is there. Clothes lie on them. A skirt hangs `long` metres down from the hips. */
+  thighs: { bone: number; hip: THREE.Vector4; knee: THREE.Vector4; long: number }[];
+  skirt: boolean;
   /** A ponytail: where it is tied, its middle and its end. */
   tail: { from: THREE.Vector3; middle: THREE.Vector3; end: THREE.Vector3; back: number } | null;
 }
@@ -58,6 +72,9 @@ export interface Loose {
 export function loosen(pos: ArrayLike<number>, bone: ArrayLike<number>, weight: ArrayLike<number>, fade: (i: number) => number, parts: { name: string; stuff: number; from: number; to: number }[], rest: Joints, tri: readonly number[]): Loose {
   const at = new Uint8Array((4 * pos.length) / 3);
   const ends: Loose['ends'] = [];
+  const round: Loose['round'] = Array.from({ length: HAIR }, () => ({ from: new THREE.Vector4(0, 0, 0, 1), along: V(0, 1, 0) }));
+  const around = (place: number, { x, y, z }: THREE.Vector3, along = V(0, 1, 0), wide = 1): void => { round[place]!.from.set(x, y, z, wide * wide); round[place]!.along.copy(along); };
+  const thighs: Loose['thighs'] = [];
   const p = V();
   const place = (i: number): THREE.Vector3 => p.set(pos[3 * i]!, pos[3 * i + 1]!, pos[3 * i + 2]!);
   const share = (i: number, ...bones: number[]): number => {
@@ -86,6 +103,8 @@ export function loosen(pos: ArrayLike<number>, bone: ArrayLike<number>, weight: 
         put(i, HEM, clamp((top - pos[3 * i + 1]!) / (top - hem), 0, 1) ** 1.6 * (1 - l - r), l * sleeve(0), r * sleeve(1));
       }
       ends.push({ place: HEM, bone: B.pelvis, rest: V(0, hem, rest.pelvis!.z), like: SHIRT });
+      around(HEM, V(0, hem, rest.pelvis!.z), undefined, TRUNK);
+      for (const s of [0, 1] as const) around(SLEEVES + s, rest[s ? 'shoulderR' : 'shoulderL']!, along[s]!);
       for (const s of [0, 1] as const) ends.push({ place: SLEEVES + s, bone: arms[s][1], rest: rest[s ? 'shoulderR' : 'shoulderL']!.clone().addScaledVector(along[s]!, long[s]!), like: SLEEVE });
     } else if (name === 'shorts' || name === 'skirt') {
       const skirt = name === 'skirt';
@@ -99,6 +118,8 @@ export function loosen(pos: ArrayLike<number>, bone: ArrayLike<number>, weight: 
       }
       for (const s of [0, 1] as const) {
         const [hip, knee] = [rest[s ? 'hipR' : 'hipL']!, rest[s ? 'kneeR' : 'kneeL']!];
+        if (skirt) around(LEGS + s, V(0, hem, rest.pelvis!.z), undefined, TRUNK);
+        else around(LEGS + s, hip, V().subVectors(knee, hip).normalize());
         ends.push({ place: LEGS + s, bone: s ? B.thighR : B.thighL, rest: V().lerpVectors(hip, knee, (hip.y - hem) / (hip.y - knee.y)), like: skirt ? SKIRT : SHORTS });
       }
     } else if (stuff === STUFF.head) {
@@ -159,7 +180,26 @@ export function loosen(pos: ArrayLike<number>, bone: ArrayLike<number>, weight: 
       }
     }
   }
-  return { at, ends, tail };
+  const skirt = ends.some((e) => e.like === SKIRT);
+  for (const { bone: on, rest: end } of ends.filter((e) => e.place >= LEGS && e.place < HAIR)) {
+    const s = on === B.thighL ? 'L' : 'R';
+    const [hip, along] = [rest[`hip${s}`]!, rest[`knee${s}`]!.clone().sub(rest[`hip${s}`]!)];
+    // How thick it is around two places, from the corners there: of the leg under a skirt, or else of the shorts.
+    const thick = (u: number): number => {
+      const all: number[] = [];
+      for (const { name, from, to } of parts) if (skirt ? name === 'legs' || name === 'under' : name === 'shorts') for (let i = from; i < to; i++) {
+        if (pos[3 * i]! > 0 !== hip.x > 0) continue;
+        const q = place(i).sub(hip).dot(along) / along.lengthSq();
+        if (Math.abs(q - u) < 0.12) all.push(p.addScaledVector(along, -q).length());
+      }
+      return all.sort((a, b) => a - b)[Math.floor(0.85 * all.length)] ?? 0;
+    };
+    const [a, b] = [thick(LIES[0]), thick(LIES[1])];
+    const at_ = (u: number): number => a + ((b - a) * (u - LIES[0])) / (LIES[1] - LIES[0]) + LIES[2];
+    const knee = rest[`knee${s}`]!;
+    thighs.push({ bone: on, hip: new THREE.Vector4(hip.x, hip.y, hip.z, at_(0)), knee: new THREE.Vector4(knee.x, knee.y, knee.z, at_(1)), long: hip.y - end.y });
+  }
+  return { at, ends, round, thighs, skirt, tail };
 }
 
 /** The solid middle of a ponytail was made with its end in the neck. That end belongs at the end of the ponytail, and all of it goes along with the head. */
@@ -200,7 +240,7 @@ export function tuck(pos: Float32Array, parts: { name: string; stuff: number; fr
   const p = V();
   const lowest = ({ from, to }: { from: number; to: number }): number => { let y = Infinity; for (let i = from; i < to; i++) y = Math.min(y, pos[3 * i + 1]!); return y; };
   const over = (...names: string[]): number => { const part = parts.find((q) => names.includes(q.name)); return part ? lowest(part) : Infinity; };
-  const [shirt, legs] = [over('shirt'), over('shorts', 'skirt')];
+  const [shirt, legs] = [over('shirt'), over('shorts', 'under')];
   /** Towards the middle of a limb or the trunk, `deep` metres under the edge. */
   const go = (i: number, deep: number, from: THREE.Vector3, to: THREE.Vector3): void => {
     p.set(pos[3 * i]!, pos[3 * i + 1]!, pos[3 * i + 2]!);
@@ -239,8 +279,10 @@ const hangs = (): Hangs => ({ p: V(), v: V(), was: V() });
 export class Drape {
   /** For the graphics card: how far each place is from where it was made, in metres on court. */
   readonly swing = Array.from({ length: PLACES }, () => V());
-  /** Where the middle of the hem is, how far it has turned, and if anything hangs loose at all. */
-  readonly twirl = new THREE.Vector4();
+  /** If somebody wears a skirt (x), how far the hem has turned (z), and if anything hangs loose at all (w). */
+  readonly twirl = new THREE.Vector4(0, 0, 0, 0);
+  /** The thighs: hip and knee on court, and how thick they are there. */
+  readonly thighs = Array.from({ length: 4 }, () => new THREE.Vector4(0, 0, 0, 0));
   readonly ends: Loose;
   private readonly inverse: readonly THREE.Matrix4[];
   private readonly springs: Hangs[];
@@ -271,8 +313,7 @@ export class Drape {
     const to = (rest: THREE.Vector3, bone: number, out: THREE.Vector3): THREE.Vector3 => out.copy(rest).applyMatrix4(this.inverse[bone]!).applyMatrix4(bones[bone]!.matrixWorld);
     const hips = bones[B.pelvis]!.matrixWorld.elements;
     const heading = Math.atan2(hips[8]!, hips[10]!);
-    twirl.x = hips[12]!;
-    twirl.y = hips[14]!;
+    twirl.x = loose.skirt ? 1 : 0;
     twirl.w = 1;
     if (dt <= 0 && !this.fresh) return;
     const fresh = this.fresh || Math.hypot(hips[12]! - this.at.x, hips[14]! - this.at.y) > CUT;
@@ -308,6 +349,17 @@ export class Drape {
       const side = 1 / Math.hypot(1, Math.hypot(out.x, out.z) / like.most);
       out.set(out.x * side, out.y / Math.hypot(1, out.y / like.up), out.z * side);
     });
+
+    if (loose.thighs.length) {
+      let lifted = 0;
+      loose.thighs.forEach(({ bone, hip, knee, long }, i) => {
+        const [a, b] = [to(rest0.set(hip.x, hip.y, hip.z), bone, rest0), to(rest1.set(knee.x, knee.y, knee.z), bone, rest1)];
+        this.thighs[2 * i]!.set(a.x, a.y, a.z, hip.w);
+        this.thighs[2 * i + 1]!.set(b.x, b.y, b.z, knee.w);
+        lifted += (long * (1 - (a.y - b.y) / a.distanceTo(b))) / loose.thighs.length;
+      });
+      if (loose.skirt) for (const s of [0, 1]) swing[LEGS + s]!.y -= SAGS * lifted;
+    }
 
     // How far the hem is behind when the hips turn.
     let turned = heading - yaw.was;
@@ -379,30 +431,53 @@ export class Drape {
 }
 const [now, lag, goes, push, pace, out, flat, skull, rest0, rest1, HEAD] = Array.from({ length: 11 }, () => V()) as [THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3];
 
-/** How much of a swing into the body is stopped by it, and over how many metres cloth bends away from it. */
-const PRESSED = 0.85;
+/** Over how many metres cloth bends away from the body. */
 const BENDS = 0.22;
 
 /** Makes a material of somebody go along with their loose ends. Hair has two sides that are the same, so nothing holds it off the body here. */
-export function drapes(m: THREE.Material, { swing, twirl }: Drape, cloth: boolean): void {
+export function drapes(m: THREE.Material, { swing, twirl, thighs, ends: { round } }: Drape, cloth: boolean): void {
   const [first, name] = [m.onBeforeCompile, m.customProgramCacheKey()];
   m.onBeforeCompile = (s, r) => {
     first.call(m, s, r);
     s.uniforms.uSwing = { value: swing };
     s.uniforms.uTwirl = { value: twirl };
-    s.vertexShader = `attribute vec4 drape; uniform vec3 uSwing[${PLACES}]; uniform vec4 uTwirl;\n${s.vertexShader}`
+    if (cloth) Object.assign(s.uniforms, { uInside: { value: round.map((r) => r.from) }, uAlong: { value: round.map((r) => r.along) }, uThighs: { value: thighs } });
+    // Cloth never swings into what is inside of it. Which way out is does not follow from how a corner is lit: a hem is folded, and its corners look everywhere.
+    s.vertexShader = `attribute vec4 drape; uniform vec3 uSwing[${PLACES}]; uniform vec4 uTwirl;${cloth ? ` uniform vec4 uInside[${HAIR}]; uniform vec3 uAlong[${HAIR}]; uniform vec4 uThighs[4];` : ''}\n${s.vertexShader}`
       .replace('#include <skinnormal_vertex>', /* glsl */ `#include <skinnormal_vertex>
         vec3 swung = vec3(0.0);
-        if (uTwirl.w > 0.0) {
+        if (uTwirl.w > 0.0 && drape.y + drape.z + drape.w > 0.0) {
           int first = int(drape.x * 255.0 + 0.5);
           swung = drape.y * uSwing[first] + drape.z * uSwing[first + 1]${cloth ? ' + drape.w * uSwing[first + 2]' : ''};
           ${cloth ? /* glsl */ `
-          float off = dot(swung, objectNormal);
-          swung -= objectNormal * min(off, 0.0) * ${PRESSED};
-          objectNormal = normalize(objectNormal + vec3(0.0, max(off, ${(1 - PRESSED).toFixed(2)} * off) / ${BENDS}, 0.0));` : ''}
+          int own = drape.w > max(drape.y, drape.z) ? first + 2 : drape.z > drape.y ? first + 1 : first;
+          vec3 out_ = position - uInside[own].xyz;
+          out_ -= uAlong[own] * dot(out_, uAlong[own]);
+          if (own == ${HEM}) {
+            vec3 turns = mat3(skinMatrix) * out_;
+            swung.xz += drape.y * uTwirl.z * vec2(turns.z, -turns.x);
+          }
+          out_ = mat3(skinMatrix) * vec3(out_.x, out_.y, out_.z * uInside[own].w);
+          out_ /= max(length(out_), 0.0001);
+          if (own == ${HEM}) swung += out_ * max(-swung.y, 0.0) * ${WIDER};
+          float off = dot(swung, out_);
+          swung -= out_ * min(off, 0.0);
+          if (uThighs[0].w > 0.0 && (own == ${HEM} || first == ${LEGS} && uTwirl.x > 0.0)) {
+            float over = own == ${HEM} ? ${OVER} : 0.0;
+            vec3 now = (skinMatrix * vec4(position, 1.0)).xyz;
+            for (int i = 0; i < 2; i++) {
+              vec4 hip = uThighs[2 * i];
+              vec3 thigh = uThighs[2 * i + 1].xyz - hip.xyz;
+              vec3 from_ = now + swung - hip.xyz;
+              float down = dot(from_, thigh) / dot(thigh, thigh);
+              from_ -= thigh * down;
+              float far = max(length(from_), 0.0001);
+              swung += from_ * (smoothstep(0.1, 0.35, down) * max(mix(hip.w, uThighs[2 * i + 1].w, down) + over - far, 0.0) / far);
+            }
+          }
+          objectNormal = normalize(objectNormal + vec3(0.0, max(off, 0.0) / ${BENDS}, 0.0));` : ''}
         }`)
       .replace('#include <skinning_vertex>', /* glsl */ `#include <skinning_vertex>
-        ${cloth ? 'if (drape.x < 0.002) swung.xz += drape.y * uTwirl.z * vec2(transformed.z - uTwirl.y, uTwirl.x - transformed.x);' : ''}
         transformed += swung;`);
   };
   m.customProgramCacheKey = () => `${name}drape${cloth ? 'd' : ''}`;

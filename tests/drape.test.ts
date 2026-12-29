@@ -7,7 +7,7 @@ import { ballAt } from '../src/match/film.ts';
 import { Session, newSave } from '../src/match/session.ts';
 import { bodies, EYE } from '../src/view/bodies.ts';
 import { drapes } from '../src/view/drape.ts';
-import { buildFigure, type Figure, type Look } from '../src/view/figure.ts';
+import { B, buildFigure, type Figure, type Look } from '../src/view/figure.ts';
 import { Troupe } from '../src/view/troupe.ts';
 import { setupFor, stepOn } from './helpers.ts';
 import './on-disk.ts';
@@ -20,6 +20,74 @@ const corners = ({ geometry: g }: Figure): { p: THREE.Vector3; first: number; mu
   const [pos, at] = [g.getAttribute('position'), g.getAttribute('drape').array];
   return Array.from({ length: pos.count }, (_, i) => ({ p: new THREE.Vector3().fromBufferAttribute(pos, i), first: at[4 * i]!, much: at[4 * i + 1]! + at[4 * i + 2]! + at[4 * i + 3]!, key: [...at.slice(4 * i, 4 * i + 4)].join() }));
 };
+
+const hit = new THREE.Vector3();
+/** What the graphics card makes of somebody's clothes, for a few corners (`drapes`). */
+function worn(f: Figure): { corner: (i: number) => THREE.Vector3; shirt: number[]; skirt: number[]; below: number[][]; legs: number[][] } {
+  const g = f.geometry;
+  const [pos, si, sw, at] = ['position', 'skinIndex', 'skinWeight', 'drape'].map((n) => g.getAttribute(n) as THREE.BufferAttribute) as [THREE.BufferAttribute, THREE.BufferAttribute, THREE.BufferAttribute, THREE.BufferAttribute];
+  const { drape, bones, skeleton } = f;
+  const [m, now] = [new THREE.Matrix4(), new THREE.Vector3()];
+  const skin = (i: number, v: THREE.Vector3, w: 0 | 1): THREE.Vector3 => {
+    const out = new THREE.Vector3();
+    for (let q = 0; q < 4; q++) {
+      const share = sw.getComponent(i, q);
+      const e = m.multiplyMatrices(bones[si.getComponent(i, q)]!.matrixWorld, skeleton.boneInverses[si.getComponent(i, q)]!).elements;
+      out.addScaledVector(now.set(...[0, 1, 2].map((r) => e[r]! * v.x + e[4 + r]! * v.y + e[8 + r]! * v.z + e[12 + r]! * w) as [number, number, number]), share);
+    }
+    return out;
+  };
+  const corner = (i: number): THREE.Vector3 => {
+    const rest = new THREE.Vector3().fromBufferAttribute(pos, i);
+    const p = skin(i, rest, 1);
+    const [first, ...much] = [at.array[4 * i]!, at.getY(i), at.getZ(i), at.getW(i)] as [number, number, number, number];
+    if (!Math.max(...much) || first > 4) return p;
+    const own = first + much.indexOf(Math.max(...much));
+    const { from, along } = drape.ends.round[own]!;
+    const swung = new THREE.Vector3();
+    much.forEach((w, k) => swung.addScaledVector(drape.swing[first + k]!, w));
+    const out = rest.sub(new THREE.Vector3(from.x, from.y, from.z));
+    out.addScaledVector(along, -out.dot(along));
+    if (own === 0) {
+      const turns = skin(i, out, 0);
+      swung.add(new THREE.Vector3(turns.z, 0, -turns.x).multiplyScalar(much[0]! * drape.twirl.z));
+    }
+    skin(i, out.setZ(out.z * from.w), 0).normalize().toArray(away);
+    out.fromArray(away);
+    if (own === 0) swung.addScaledVector(out, 0.3 * Math.max(0, -swung.y));
+    swung.addScaledVector(out, -Math.min(0, swung.dot(out)));
+    p.add(swung);
+    if (own === 0 || drape.ends.skirt) for (const s of [0, 2]) {
+      const [hip, knee] = [drape.thighs[s]!, drape.thighs[s + 1]!];
+      const a = new THREE.Vector3(hip.x, hip.y, hip.z);
+      const thigh = new THREE.Vector3(knee.x, knee.y, knee.z).sub(a);
+      const off = p.clone().sub(a);
+      const down = off.dot(thigh) / thigh.lengthSq();
+      off.addScaledVector(thigh, -down);
+      const far = off.length();
+      p.addScaledVector(off, (THREE.MathUtils.smoothstep(down, 0.1, 0.35) * Math.max(0, hip.w + (knee.w - hip.w) * down + (own === 0 ? 0.01 : 0) - far)) / far);
+    }
+    return p;
+  };
+  // Which corner is what: the parts are one after the other.
+  const { parts } = bodies()[f.look.woman ? 'woman' : 'man'];
+  const names = [...(f.look.woman ? ['bust'] : []), 'arms', 'legs', 'shirt', ...(f.look.skirt ? ['under', 'skirt'] : ['shorts'])];
+  const ranges = new Map<string, [number, number]>();
+  let n = 0;
+  for (const name of names) ranges.set(name, [n, n += parts[name]!.n]);
+  const index = g.getIndex()!.array;
+  const triangles = (...of: string[]): number[][] => {
+    const all: number[][] = [];
+    for (const name of of) for (let t = 0; t < index.length; t += 3) if (index[t]! >= (ranges.get(name)?.[0] ?? 0) && index[t]! < (ranges.get(name)?.[1] ?? 0)) all.push([index[t]!, index[t + 1]!, index[t + 2]!]);
+    return all;
+  };
+  const list = (name: string, loose: number): number[] => {
+    const [a, b] = ranges.get(name) ?? [0, 0];
+    return Array.from({ length: b - a }, (_, i) => a + i).filter((i) => at.getY(i) + (name === 'skirt' ? at.getZ(i) : 0) > loose);
+  };
+  return { corner, shirt: list('shirt', 0.7), skirt: list('skirt', 0.4), below: triangles('shorts', 'skirt', 'under'), legs: triangles('under', 'legs') };
+}
+const away = [0, 0, 0];
 
 describe('what hangs loose', () => {
   test('a ponytail on a rope for whoever has one, and nobody else', () => {
@@ -67,7 +135,7 @@ describe('what hangs loose', () => {
       m.onBeforeCompile(s, null as never);
       expect(s.vertexShader).toContain('transformed += swung;');
       expect(s.vertexShader).toContain('swung = drape.y');
-      expect(Object.keys(s.uniforms)).toEqual(['uSwing', 'uTwirl']);
+      expect(Object.keys(s.uniforms)).toEqual(['uSwing', 'uTwirl', ...(cloth ? ['uInside', 'uAlong', 'uThighs'] : [])]);
     }
   });
 });
@@ -102,8 +170,10 @@ describe('while they play', () => {
       play(troupe, () => {
         for (const { figure: { drape } } of troupe.actors) {
           drape.swing.slice(0, 5).forEach((v, i) => {
-            expect(Math.hypot(v.x, v.z)).toBeLessThan(i === 0 ? 0.051 : i < 3 ? 0.031 : 0.076);
-            expect(Math.abs(v.y)).toBeLessThan(0.041);
+            expect(Math.hypot(v.x, v.z)).toBeLessThan(i === 0 ? 0.051 : i < 3 ? 0.031 : 0.051);
+            expect(v.y).toBeLessThan(0.02);
+            // Only a skirt hangs down from thighs that are lifted.
+            expect(v.y).toBeGreaterThan(i > 2 && drape.ends.skirt ? -0.2 : -0.02);
           });
           most = Math.max(most, Math.hypot(drape.swing[0]!.x, drape.swing[0]!.z));
           expect(Math.abs(drape.twirl.z)).toBeLessThan(0.31);
@@ -112,6 +182,42 @@ describe('while they play', () => {
       expect(most).toBeGreaterThan(0.02);
     }
   });
+
+  test('shorts do not come through a shirt, and thighs not through a skirt', () => {
+    const troupe = cast(false);
+    const skinned = troupe.actors.map(({ figure }) => worn(figure));
+    const through = [0, 0, 0, 0];
+    const all = [0, 0, 0, 0];
+    let k = 0;
+    play(troupe, () => {
+      if (k++ % 24) return;
+      troupe.actors.forEach(({ figure: { bones, drape: { ends } } }, seat) => {
+        const { corner, shirt, below, legs, skirt } = skinned[seat]!;
+        const joint = (b: number): THREE.Vector3 => new THREE.Vector3().setFromMatrixPosition(bones[b]!.matrixWorld);
+        const count = (outer: number[], inner: number[][], a: THREE.Vector3, along: THREE.Vector3, from: number): void => {
+          const triangles = inner.map((t) => t.map(corner));
+          for (const i of outer) {
+            const p = corner(i);
+            const down = p.clone().sub(a).dot(along);
+            if (down < from) continue;
+            const o = a.clone().addScaledVector(along, down);
+            const ray = new THREE.Ray(o, p.clone().sub(o).normalize());
+            const far = p.distanceTo(o);
+            let deep = 0;
+            for (const [q, r, u] of triangles) if (ray.intersectTriangle(q!, r!, u!, false, hit)) deep = Math.max(deep, hit.distanceTo(o) - far);
+            all[seat]!++;
+            // Further than that it is a knee in front of somebody.
+            if (deep > 0.002 && deep < 0.035) through[seat]!++;
+          }
+        };
+        const hips = new THREE.Vector3(0, -1, 0).transformDirection(bones[B.pelvis]!.matrixWorld);
+        count(shirt, below, joint(B.pelvis), hips, -1);
+        if (ends.skirt) for (const [thigh, shin] of [[B.thighL, B.shinL], [B.thighR, B.shinR]] as const) count(skirt, legs, joint(thigh), joint(shin).sub(joint(thigh)).normalize(), 0.06);
+      });
+    }, 4);
+    // It was 30 in a thousand when a folded hem swung into the body.
+    through.forEach((n, seat) => expect(n / all[seat]!, `seat ${seat}`).toBeLessThan(0.006));
+  }, 60000);
 
   test('a ponytail is as long as it is, does not stand up, and does not go through the head', () => {
     const troupe = cast(false);
