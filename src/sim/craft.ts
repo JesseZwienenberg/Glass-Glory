@@ -95,9 +95,11 @@ export const Rules = {
    * others, back to the net, doesn't stay there to be hit from close by.
    */
   Force: 38,
+  /** What comes back after a last long step is answered like a lob: with both others at the net, a calm ball between them beats a kick that has to leave the court. */
+  Punish: 39,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
-export const NOW: Rules = Rules.Force;
+export const NOW: Rules = Rules.Punish;
 
 /** The average attribute of a level 8 and of the very best, a level 0. */
 const NOVICE = 41;

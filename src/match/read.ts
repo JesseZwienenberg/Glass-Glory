@@ -175,6 +175,8 @@ export function startChoice(r: Rally, contacts: readonly Contact[] = r.contacts)
   const plain = plainChoice(r, contacts);
   if (plain.shot === 'serve') return plain;
   const c = r.contacts[plain.contact]!;
+  // At full stretch every target is a gift to them. Then it is about getting the ball back, and the plain choice does that most often.
+  if (c.lunge > 0) return plain;
   const dir = facing(teamOf(r.hitter));
   let safest: Choice | null = null;
   let most = 0;

@@ -644,3 +644,5 @@ One line each: what was chosen, and why.
 - **The pair runs back by itself when its smash comes up to the net again**: staying there won 42 of those points in 100, running back 46. Whoever has called "up" stays, because that is what they asked for.
 - **Not when the ball is already on its way over the net**: then the others can only tip it, and whoever is at the net gets that one.
 - **The computer players keep their weights**: newly fitted ones lost at level 0 (45 in 100), for the seventh time.
+- **Computer players answer a ball after a last long step like a lob**: it is as high and as slow, and with two at the net a calm ball between them wins more than a kick that has to leave the court. The kick stays for when somebody is at the back, where it is the best there is.
+- **At full stretch one tap plays the plain ball, also when it is a gift**: everything is a gift from there, and getting it back is what the step was for.

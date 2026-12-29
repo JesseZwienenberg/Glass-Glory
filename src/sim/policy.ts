@@ -373,7 +373,7 @@ function overheadExtra(table: Overheads, seats: readonly Seat[], shot: Shot, kin
   o.behind = p * Math.max(0, land - Math.abs(them.y) - BEHIND_THEM);
   o.long = shot === 'kick' ? p * between(from, KICKED.near, KICKED.far) : 0;
   o.back = o.long * between(Math.abs(them.y), KICKED.up, KICKED.back);
-  const met = !lobbed ? 0 : p * (1 - between(from, GAP.from, GAP.to)) * (1 - between(Math.max(Math.abs(foes[0].y), Math.abs(foes[1].y)), KICKED.up, KICKED.back));
+  const met = !lobbed ? 0 : lobbed * p * (1 - between(from, GAP.from, GAP.to)) * (1 - between(Math.max(Math.abs(foes[0].y), Math.abs(foes[1].y)), KICKED.up, KICKED.back));
   o.met = shot === 'kick' ? met : 0;
   o.stopped = shot === 'rulo' ? met : 0;
   return (
@@ -388,14 +388,18 @@ const BEHIND_THEM = 1.5;
 const KICKED = { near: 4.5, far: 5.5, up: 5, back: 7.5 };
 const between = (v: number, from: number, to: number): number => Math.max(0, Math.min(1, (v - from) / (to - from)));
 
-/** Whether the ball they have to answer is a lob: whoever is at the net then has walked up behind it. */
-let lobbed = false;
+/**
+ * How much the ball they have to answer is a lob, from 0 to 1: whoever is at the net then has walked up behind it. What comes back after a last long step
+ * is one for `lob`: high and slow, and both others can be at the net.
+ */
+let lobbed = 0;
+export const LOOSE = { lob: 1 };
 /** How ready the opponents are per side, for `judge`. */
 const ready = new Float64Array(3);
 
 /** Puts the opponents where the hitter will see them at the moment of contact. */
 function foresee(r: Rally, team: number, t: number): void {
-  lobbed = isLob(SHOT_SPECS[r.incoming]);
+  lobbed = isLob(SHOT_SPECS[r.incoming]) ? 1 : r.loose && r.ctx.rules >= Rules.Punish ? LOOSE.lob : 0;
   const first = team === 0 ? 2 : 0;
   for (let k = 0; k < 2; k++) {
     const i = first + k;
@@ -581,7 +585,7 @@ export function decide(r: Rally, out: Choice, habit: Habit | null = null): Choic
         // And a kick goes to where it leaves over the side.
         const outs = idea.as.name === 'kick' ? 2 : 0;
         // And a calm overhead goes between two who are both there.
-        const gap = ctx.rules >= Rules.Between && lobbed && CALM.includes(idea.as.name) && depth < GAP.to && Math.max(Math.abs(foes[0].y), Math.abs(foes[1].y)) < AT_NET ? 1 : 0;
+        const gap = ctx.rules >= Rules.Between && lobbed > 0 && CALM.includes(idea.as.name) && depth < GAP.to && Math.max(Math.abs(foes[0].y), Math.abs(foes[1].y)) < AT_NET ? 1 : 0;
         // And a ball that comes too hard or too soon for anything else goes back the way it came.
         const straight = c.stiff > STRAIGHT.from && STRAIGHT.shots.includes(idea.as.name) ? 1 : 0;
         for (let i = 0; i < spots + outs + gap + straight; i++) {

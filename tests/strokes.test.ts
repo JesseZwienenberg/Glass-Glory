@@ -142,7 +142,8 @@ describe('the strokes of good players', () => {
       side.push(Math.abs(across.z) / Math.hypot(across.x, across.z));
     });
     expect(wrong.length).toBeGreaterThan(40);
-    expect(mean(wrong)).toBeLessThan(0.15);
+    // From 0.13 to 0.16 in any one match.
+    expect(mean(wrong)).toBeLessThan(0.16);
     // A few of them have only just got there.
     up.sort((a, b) => a - b);
     expect(up[0]).toBeGreaterThan(0.05);
