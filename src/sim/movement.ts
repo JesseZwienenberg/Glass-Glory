@@ -99,6 +99,8 @@ export interface Body {
   over?: number;
   /** How far they go around somebody on such a calm run, in metres of `y`: the most of it halfway. */
   bow?: number;
+  /** On a calm run they go on with the speed that they already have, since `Rules.Stride`. */
+  keeps?: boolean;
 }
 
 /** A player who is still moving glides on a little before turning. */
@@ -355,29 +357,75 @@ const GENTLE = 1 / EASY.starts + 1 / EASY.stops;
 const EVEN = 1.15;
 /** Metres per second of somebody who is just strolling to their place, and seconds that the start and the stop of that take. */
 const STROLL = { speed: 1.8, around: 0.55 };
+/** How many times as fast as `EASY` somebody stops who has to. */
+const HARDEST = 3;
 /** Seconds in which the speed that somebody still had in another direction is gone. */
 const SWERVE = 0.5;
 
-/** How many times as fast as `EASY` somebody has to start and stop for `d` metres in `over` seconds. */
-const effort = (d: number, over: number): number => Math.max(1, (EVEN * 2 * d * GENTLE) / (over * over));
-/** Their speed in between. */
-function cruise(d: number, over: number): number {
-  const c = GENTLE / effort(d, over);
-  return (over - Math.sqrt(Math.max(0, over * over - 2 * d * c))) / c;
-}
+/** How many times as fast as `EASY` somebody stops who is running already: they brake late enough to lose hardly any ground. */
+const LIVELY = 1.5;
+/** What a calm run looks like: where it starts, the way that is left, the speed that they already have along it, and what they still have in another direction. */
+const run = { fromX: 0, fromY: 0, x: 0, y: 0, d: 0, u: 0, wx: 0, wy: 0 };
 
-/** The way that is left once they start. */
-function wayOf(b: Body, out: { x: number; y: number }): number {
-  const glide = b.delay * GLIDE;
-  out.x = b.tx - b.x - b.vx * glide;
-  out.y = b.ty - b.y - b.vy * glide;
-  return Math.hypot(out.x, out.y);
+/** How many times as fast as `EASY` somebody has to start and stop for `d` metres in `over` seconds, with `u` metres per second to begin with. */
+function effort(d: number, over: number, u = 0): number {
+  if (u <= 0) return Math.max(1, (EVEN * 2 * d * GENTLE) / (over * over));
+  let k = u > STROLL.speed ? LIVELY : 1;
+  while (k < 9 && !fits(d, over, u, k)) k *= 1.08;
+  return k;
 }
-const path = { x: 0, y: 0 };
+/** The metres that somebody comes who keeps the speed that they have until they have to stop, or who does nothing but stop. */
+const coast = (over: number, u: number, k: number): number => u * over - (u * u) / (2 * EASY.stops * k);
+const halt = (u: number, k: number): number => (u * u) / (2 * EASY.stops * k);
+function fits(d: number, over: number, u: number, k: number): boolean {
+  if (u > EASY.stops * k * over || d < halt(u, k)) return false;
+  if (d <= coast(over, u, k)) return true;
+  const c = GENTLE / k;
+  const p = over + u / (EASY.starts * k);
+  return p * p >= 2 * c * (d + (u * u) / (2 * EASY.starts * k));
+}
+/** Their speed in between, when they start and stop `k` times as fast as `EASY`. */
+function cruise(d: number, over: number, u = 0, k = effort(d, over, u)): number {
+  const c = GENTLE / k;
+  if (u <= 0) return (over - Math.sqrt(Math.max(0, over * over - 2 * d * c))) / c;
+  if (d <= coast(over, u, k)) return Math.min(u, Math.max(0, (d - halt(u, k)) / Math.max(1e-6, over - u / (EASY.stops * k))));
+  const p = over + u / (EASY.starts * k);
+  return (p - Math.sqrt(Math.max(0, p * p - 2 * c * (d + (u * u) / (2 * EASY.starts * k))))) / c;
+}
+/** The seconds that `d` metres take at `c` metres per second, for somebody who begins with `u` and starts and stops `k` times as fast as `EASY`. */
+const strolls = (d: number, c: number, u: number, k = 1): number => d / c + c / (2 * EASY.stops * k) + ((c - u) * Math.abs(c - u)) / (2 * c * k * (u < c ? EASY.starts : EASY.stops));
+
+/** Fills `run`. */
+function wayOf(b: Body): typeof run {
+  const glide = b.delay * GLIDE;
+  const had = b.delay > 0 ? GLIDE : 1;
+  const [fx, fy] = [b.tx - b.x - b.vx * glide, b.ty - b.y - b.vy * glide];
+  run.x = fx;
+  run.y = fy;
+  run.d = Math.hypot(fx, fy);
+  run.fromX = b.x + b.vx * glide;
+  run.fromY = b.y + b.vy * glide;
+  run.u = 0;
+  run.wx = b.vx * had;
+  run.wy = b.vy * had;
+  if (!b.keeps) return run;
+  // What they have in another direction takes them on a little: the way begins where that ends. Which way that is depends on it, so a few rounds.
+  for (let i = 0; i < 4 && run.d > 1e-6; i++) {
+    run.u = Math.max(0, (b.vx * run.x + b.vy * run.y) / run.d) * had;
+    run.wx = b.vx * had - (run.u * run.x) / run.d;
+    run.wy = b.vy * had - (run.u * run.y) / run.d;
+    run.x = fx - (run.wx * SWERVE) / 3;
+    run.y = fy - (run.wy * SWERVE) / 3;
+    run.d = Math.hypot(run.x, run.y);
+  }
+  run.fromX = b.tx - run.x;
+  run.fromY = b.ty - run.y;
+  return run;
+}
 
 /** `bodyAt` for a calm run, `dt` seconds after they started: it starts and stops smoothly, and what they were doing before fades away. */
 function bodyAtEase(b: Body, dt: number, over: number, out: Spot): Spot {
-  const d = wayOf(b, path);
+  const { x, y, d, u, wx, wy } = wayOf(b);
   if (dt >= over) {
     out.x = b.tx;
     out.y = b.ty;
@@ -388,38 +436,48 @@ function bodyAtEase(b: Body, dt: number, over: number, out: Spot): Spot {
   let s = 0;
   let v = 0;
   if (d > 1e-6) {
-    const k = effort(d, over);
-    const top = cruise(d, over);
-    const up = EASY.starts * k;
+    const k = effort(d, over, u);
+    const top = cruise(d, over, u, k);
+    const first = (top > u ? EASY.starts : -EASY.stops) * k;
     const down = EASY.stops * k;
     const left = over - dt;
-    if (dt < top / up) {
-      v = up * dt;
-      s = (v * dt) / 2;
+    const gets = (top - u) / first;
+    if (dt < gets) {
+      v = u + first * dt;
+      s = ((u + v) * dt) / 2;
     } else if (left < top / down) {
       v = down * left;
       s = d - (v * left) / 2;
     } else {
       v = top;
-      s = top * (dt - top / up / 2);
+      s = u > 0 ? ((u + top) * gets) / 2 + top * (dt - gets) : top * (dt - top / first / 2);
     }
   }
-  const fades = Math.min(SWERVE, over);
-  const was = dt < fades ? 1 - dt / fades : 0;
-  const had = b.delay > 0 ? GLIDE : 1;
-  const on = had * dt * was * was;
-  const still = had * was * (1 - (3 * dt) / fades);
-  const nx = d > 1e-6 ? path.x / d : 0;
-  const ny = d > 1e-6 ? path.y / d : 0;
+  const nx = d > 1e-6 ? x / d : 0;
+  const ny = d > 1e-6 ? y / d : 0;
   const glide = b.delay * GLIDE;
-  out.x = b.x + b.vx * (glide + on) + nx * s;
-  out.y = b.y + b.vy * (glide + on) + ny * s;
-  out.vx = nx * v + b.vx * still;
-  out.vy = ny * v + b.vy * still;
+  const fades = b.keeps ? SWERVE : Math.min(SWERVE, over);
+  const was = dt < fades ? 1 - dt / fades : 0;
+  if (b.keeps) {
+    const on = ((1 - was * was * was) * fades) / 3;
+    out.x = b.x + b.vx * glide + wx * on + nx * s;
+    out.y = b.y + b.vy * glide + wy * on + ny * s;
+    out.vx = nx * v + wx * was * was;
+    out.vy = ny * v + wy * was * was;
+  } else {
+    // Before `Rules.Stride` it took them there and back again.
+    const had = b.delay > 0 ? GLIDE : 1;
+    const on = had * dt * was * was;
+    const still = had * was * (1 - (3 * dt) / fades);
+    out.x = b.x + b.vx * (glide + on) + nx * s;
+    out.y = b.y + b.vy * (glide + on) + ny * s;
+    out.vx = nx * v + b.vx * still;
+    out.vy = ny * v + b.vy * still;
+  }
   if (b.bow) {
-    const u = dt / over;
-    out.y += b.bow * swingOut(u);
-    out.vy += (b.bow * 32 * u * (1 - u) * (1 - 2 * u)) / over;
+    const part = dt / over;
+    out.y += b.bow * swingOut(part);
+    out.vy += (b.bow * 32 * part * (1 - part) * (1 - 2 * part)) / over;
   }
   return out;
 }
@@ -427,18 +485,22 @@ function bodyAtEase(b: Body, dt: number, over: number, out: Spot): Spot {
 /** Which part of their way around somebody has to go is behind `u` of a calm run: 0 at both ends, 1 in the middle. */
 export const swingOut = (u: number): number => (u > 0 && u < 1 ? 16 * u * u * (1 - u) * (1 - u) : 0);
 
+/** Seconds for a run that nothing makes any faster: whoever is running already goes on like that, up to `most` metres per second. */
+const atEase = ({ d, u }: typeof run, most: number): number => (u > STROLL.speed ? strolls(d, Math.min(u, most), u, LIVELY) : u > 0 ? strolls(d, STROLL.speed, u) : d / STROLL.speed + STROLL.around);
+
 /** Whoever can be at their place `time` seconds after they start without running flat out does that, and is there just in time. False when they have to run. */
 export function calmly(b: Body, legs: Legs, time: number, most?: Jog): boolean {
   b.over = 0;
   b.bow = 0;
   if (b.out || isOutside(b.tx) || timeToReach(b, legs, b.tx, b.ty) - b.delay > time) return false;
-  const d = wayOf(b, path);
-  const over = Math.min(time, d / STROLL.speed + STROLL.around);
-  if (over <= 0) return false;
-  const k = d > 1e-6 ? paceFor(b.y, path.y, d, legs.retreat) : 1;
-  const hard = effort(d, over);
-  const fast = cruise(d, over);
-  if (EASY.starts * hard > legs.acceleration * k || fast > legs.topSpeed * k || (most && (hard > most.effort || fast > most.speed))) return false;
+  const way = wayOf(b);
+  const { d, u } = way;
+  const over = Math.min(time, Math.max(b.keeps ? SWERVE : 0, atEase(way, most?.speed ?? JOG.speed)));
+  if (over <= 0 || (b.keeps && (over < SWERVE || d < halt(u, HARDEST)))) return false;
+  const k = d > 1e-6 ? paceFor(b.y, way.y, d, legs.retreat) : 1;
+  const hard = effort(d, over, u);
+  const fast = cruise(d, over, u, hard);
+  if (EASY.starts * hard > legs.acceleration * k || fast > legs.topSpeed * k || (most && (hard > most.effort || fast > most.speed + 1e-6))) return false;
   b.over = over;
   return true;
 }
@@ -455,26 +517,34 @@ export const SWITCH: Jog = { speed: 3.9, effort: 2.1 };
 export const AFTER = 1.6;
 /** They go to their place at a jog. When they can't be there in `time` seconds, they only go as far as that takes them. */
 export function jog(b: Body, legs: Legs, time: number, { speed, effort: hardest }: Jog): void {
-  const d = wayOf(b, path);
-  const k = d > 1e-6 ? paceFor(b.y, path.y, d, legs.retreat) : 1;
+  const way = wayOf(b);
+  const { d, u } = way;
+  const k = d > 1e-6 ? paceFor(b.y, way.y, d, legs.retreat) : 1;
   const top = Math.min(speed, legs.topSpeed * k);
   const most = Math.min(hardest, (legs.acceleration * k) / EASY.starts);
-  const over = Math.max(LEAST, time);
+  const over = Math.max(b.keeps ? SWERVE : LEAST, time);
   b.bow = 0;
   let far = d;
-  if (effort(d, over) > most || cruise(d, over) > top) {
-    let [lo, hi] = [0, d];
+  const tooFast = (m: number): boolean => {
+    const hard = effort(m, over, u);
+    return hard > most || cruise(m, over, u, hard) > top;
+  };
+  // Nobody stops on the spot: that much of the way they need in any case.
+  if (d < halt(u, HARDEST)) far = halt(u, HARDEST);
+  else if (d > halt(u, most) && tooFast(d)) {
+    let [lo, hi] = [halt(u, most), d];
     for (let i = 0; i < 14; i++) {
       far = (lo + hi) / 2;
-      if (effort(far, over) > most || cruise(far, over) > top) hi = far;
+      if (tooFast(far)) hi = far;
       else lo = far;
     }
     far = lo;
-    const glide = b.delay * GLIDE;
-    b.tx = b.x + b.vx * glide + (path.x * far) / d;
-    b.ty = b.y + b.vy * glide + (path.y * far) / d;
   }
-  b.over = Math.min(over, far / STROLL.speed + STROLL.around);
+  if (far !== d && d > 1e-6) {
+    b.tx = way.fromX + (way.x * far) / d;
+    b.ty = way.fromY + (way.y * far) / d;
+  }
+  b.over = Math.min(over, Math.max(b.keeps ? SWERVE : 0, atEase({ ...way, d: far }, speed)));
 }
 /** Whether somebody still has a run ahead of them that is faster than a jog, `at` seconds after the last hit. */
 export function inHaste(b: Body, legs: Legs, at: number): boolean {

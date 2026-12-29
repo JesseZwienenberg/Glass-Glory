@@ -576,3 +576,8 @@ One line each: what was chosen, and why.
 - **Recordings of runners and of tennis players who wait for a serve**, because nobody has published whole bodies of padel players that may be used. The wait, the split step and the first steps are the same in both sports.
 - **Nine minutes of the 43**: those cover 93% of what the game chose from everything, for a quarter of the size, and in the measurements nothing got worse.
 - **Beginners get the same recordings as good players**, but stand higher and closer, and make no split step: a second set for them would be twice as much to load.
+- **Whoever is running already when I swipe keeps that speed** (found by the tester): a calm run began from nothing, so a swipe up in the middle of a run to the net stopped them nine out of ten times. A wish to go forward should never hold anybody back.
+- **A second swipe sideways doesn't cancel a swap that still waits**: it is impatience and not a change of mind, and the big word said "SWAP" both times. Once they have changed sides it does send them back.
+- **The corner says "Swap soon" as long as a swap waits, and the lines on the floor come when it begins**: at the swipe there is nothing to show yet.
+- **A swap begins when 55% of the way fits in, and not 60%**: they are just past each other then, it costs no points, and it happens a good deal more often before the point is over.
+- **"Back" never sends anybody forward**, also when the partner has to go up for the ball: that was the opposite of what I had just asked for.
