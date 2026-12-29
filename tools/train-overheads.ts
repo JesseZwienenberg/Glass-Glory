@@ -34,7 +34,7 @@ const CALM: readonly Shot[] = ['bandeja', 'vibora'];
 const WALKS = 0.6;
 /** A por tres is what people come to watch: that is worth a kick more often than the points alone would say, from where the ball can leave the court. */
 const SHOW = 0.08;
-const BY_HAND = ['air', 'met', 'stopped'] as const;
+const BY_HAND = ['air', 'met', 'stopped', 'slow', 'pinned'] as const;
 
 interface Job {
   seed: number;

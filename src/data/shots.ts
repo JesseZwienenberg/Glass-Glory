@@ -13,7 +13,7 @@ export const SHOT_TEXT: Record<Shot, { name: string; note: string; verb: string 
   boast: { name: 'Boast', note: 'Rescue off your own glass', verb: 'played it off the back glass' },
   volley: { name: 'Volley', note: 'Out of the air, soft or firm', verb: 'volleyed' },
   block: { name: 'Block', note: 'Takes the pace off', verb: 'blocked' },
-  bandeja: { name: 'Bandeja', note: 'Sliced, keeps the net', verb: 'hit a bandeja' },
+  bandeja: { name: 'Bandeja', note: 'Low at their glass, keeps the net', verb: 'hit a bandeja' },
   vibora: { name: 'Víbora', note: 'Side spin, turns off the glass', verb: 'hit a víbora' },
   smash: { name: 'Smash', note: 'Flat, or a kick with topspin', verb: 'smashed' },
   kick: { name: 'Kick smash', note: 'Jumps for the side fence', verb: 'hit a kick smash' },

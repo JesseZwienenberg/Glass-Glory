@@ -21,10 +21,13 @@ export function overNet(f: Flight): { x: number; z: number } | null {
   return null;
 }
 
+/** From how much of `Contact.pinned` that is the reason. */
+const PINNED = 0.3;
 /** What makes this ball hard to keep low, the worst first. */
 function whyOf(c: Contact): string {
   if (c.lunge > 0) return 'you only just get under it';
   if (c.reflex > 0.5) return 'there is no time to swing';
+  if (c.pinned > PINNED) return 'it is low, right at your glass';
   if (c.z < 0.5 || c.halfVolley > 0.4) return 'it is at your feet';
   if (c.walk > 0.5) return 'you are still walking up';
   if (c.speed > 15) return 'it comes very fast';

@@ -77,6 +77,8 @@ function spring(s: Step, x: number, z: number, quick: number, dt: number): void 
 }
 /** Metres per second per second. */
 const LEGS = 10;
+/** So much faster than this, in parts a second, a racket never goes from ready to beside the leg or back. */
+const LOWERS = 3;
 /** Seconds in which the speed of a way is measured. */
 const JUST = 0.02;
 
@@ -274,7 +276,9 @@ export class Troupe {
         return { x: to.x - here.x, z: to.z - here.z };
       };
       c.strolls = walk !== null && walk.turned(seat, t);
-      c.carry = walk === null ? 0 : walk === after ? smooth((t - after.begins(seat)) / 0.6) : 1 - smooth((t - walk.ends(seat) + 0.7) / 0.7);
+      const carry = walk === null ? 0 : walk === after ? smooth((t - after.begins(seat)) / 0.6) : 1 - smooth((t - walk.ends(seat) + 0.7) / 0.7);
+      // Whoever had only just set off when the next film took over goes on from there.
+      c.carry = cut ? carry : clamp(carry, (c.carry ?? 0) - LOWERS * dt, (c.carry ?? 0) + LOWERS * dt);
       if (cut) {
         a.out = isOutside(x);
         Object.assign(a.wish, { x, z });

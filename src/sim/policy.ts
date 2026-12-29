@@ -1,8 +1,8 @@
 import { sideOf, zoneOf, type PointContext, type Seat } from './context.ts';
-import { Contact, KINDS, Kind, jamOf, roomScore, rushOf, type ContactKind } from './contact.ts';
+import { Contact, KINDS, Kind, jamOf, pinnedOf, roomScore, rushOf, type ContactKind } from './contact.ts';
 import { GATE, GATE_HEIGHT, HALF_LENGTH, HALF_WIDTH, facing, SIDE_GLASS_FROM, netHeight, sideFenceHeight, teamOf } from './court.ts';
 import { bodyAt, timeToReach, type Body, type Spot } from './movement.ts';
-import { OVERHEADS, OVERHEADS_BEFORE, type Overheads, type Worth } from './overheadWeights.ts';
+import { OVERHEADS, OVERHEADS_BEFORE, OVERHEADS_FREE, type Overheads, type Worth } from './overheadWeights.ts';
 import { WEIGHTS } from './policyWeights.ts';
 import { CAUGHT, awaited, readiness, strainOf, type Choice, type Rally } from './rally.ts';
 import { CRAFT, Rules } from './craft.ts';
@@ -322,7 +322,7 @@ function judge(ctx: PointContext, team: number, c: Contact, s: Stroke, kind: Con
   const w = WEIGHTS.features[spec.family]!;
   for (let j = 0; j < FEATURE_COUNT; j++) v += w[j]! * F[j]!;
   if (ctx.rules >= Rules.Reflex) v += (FAMILIES[spec.family] === 'overhead' ? 0 : NO_TIME.theirs * q * reply.reflex) - NO_TIME.mine * p * c.reflex;
-  if (ctx.rules >= Rules.Rise) v += overheadExtra(ctx.rules >= Rules.Between ? OVERHEADS : OVERHEADS_BEFORE, seats, spec.name, kind, Math.abs(c.y), land, foes[reply.who === first ? 0 : 1]);
+  if (ctx.rules >= Rules.Rise) v += overheadExtra(ctx.rules >= Rules.Pinned ? OVERHEADS : ctx.rules >= Rules.Between ? OVERHEADS_FREE : OVERHEADS_BEFORE, seats, spec.name, kind, Math.abs(c.y), land, foes[reply.who === first ? 0 : 1]);
   if (!c.strewn || kind !== Kind.Outside) return v;
   return isLob(spec) ? v + p * (ALONG.at + ALONG.on * tx * Math.sign(c.x)) : v - THROUGH;
 }
@@ -356,7 +356,7 @@ export const ALONG = { on: 0.03, at: -0.06 };
 const USUAL_GAP = 0.27;
 
 /** What `OVERHEADS` looks at in the option in `F` and `reply`. `far` is how far everybody on court is from level 0, with level 5 and up as 1. */
-export const overheadSeen = { far: 0, past: 0, volley: 0, behind: 0, long: 0, back: 0, met: 0, stopped: 0 };
+export const overheadSeen = { far: 0, past: 0, volley: 0, behind: 0, long: 0, back: 0, met: 0, stopped: 0, slow: 0, pinned: 0 };
 const worthOf = ([top, more]: Worth): number => top + more * overheadSeen.far;
 
 /** What `OVERHEADS` adds to the option in `F` and `reply`, hit `from` metres from the net, which lands `land` metres from it and is for `them`. */
@@ -376,10 +376,12 @@ function overheadExtra(table: Overheads, seats: readonly Seat[], shot: Shot, kin
   const met = !lobbed ? 0 : lobbed * p * (1 - between(from, GAP.from, GAP.to)) * (1 - between(Math.max(Math.abs(foes[0].y), Math.abs(foes[1].y)), KICKED.up, KICKED.back));
   o.met = shot === 'kick' ? met : 0;
   o.stopped = shot === 'rulo' ? met : 0;
+  o.slow = shot === 'bandeja' && lobbed ? lobbed * p * (1 - between(Math.max(Math.abs(foes[0].y), Math.abs(foes[1].y)), KICKED.up, KICKED.back)) : 0;
+  o.pinned = p * reply.reach * (1 - reply.dropped) * pinnedOf(reply.kind, reply.z, reply.depth, CRAFT.pinned);
   return (
     p * (worthOf(own) + (kind === Kind.Overhead ? worthOf(table.air) : 0)) +
     o.past * worthOf(table.past) + o.volley * worthOf(table.volley) + o.behind * worthOf(table.behind) + o.long * worthOf(table.long) +
-    o.back * worthOf(table.back) + o.met * worthOf(table.met) + o.stopped * worthOf(table.stopped)
+    o.back * worthOf(table.back) + o.met * worthOf(table.met) + o.stopped * worthOf(table.stopped) + o.slow * worthOf(table.slow) + o.pinned * worthOf(table.pinned)
   );
 }
 /** Metres behind somebody up to which a ball is still at their feet. */
