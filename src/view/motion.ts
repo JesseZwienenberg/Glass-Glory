@@ -420,6 +420,8 @@ export class Puppet {
   readonly holds: (N3 | null)[] = [null, null, null, null, null];
   /** How far the racket goes around the body and the legs, and how fast that changes. */
   readonly clear = { is: { x: 0, y: 0, z: 0 }, by: { x: 0, y: 0, z: 0 } };
+  /** How far they are outside, as far as it goes for their hands: 0 on the court and 1 behind the fence. On the way through the gate it takes a moment (`CROSSES`). */
+  beyond = 0;
   /** Where the knees were in the picture before, seen from the body: the left one first. */
   readonly knees: [N3, N3] = [[0.1, 0.5, 0.05], [-0.1, 0.5, 0.05]];
   /** How far the eyes look past where the head points. */
@@ -633,6 +635,7 @@ export class Puppet {
     this.breath += real * mix(2.1, 4.6, this.tired);
     const serves = c.swings.some((s) => s.kind === 'serve' && c.t < s.t) ? 1 : 0;
     this.serves = this.fresh ? serves : this.serves + clamp(serves - this.serves, -4 * dt, 4 * dt);
+    this.beyond = clamp((this.fresh ? (c.out ? 1 : 0) : this.beyond) + (c.out ? dt : -dt) / CROSSES, 0, 1);
     this.pace = this.fresh ? v : this.pace + (v - this.pace) * (1 - Math.exp(-NOTICES * dt));
     if (dt > 1e-5) {
       const soon = 1 - Math.exp(-11 * dt);
@@ -838,6 +841,8 @@ const LIVELY = 1.8;
 const HARD = 9;
 /** How soon the arms change over from carrying the racket to a run, and back: the higher, the sooner. */
 const NOTICES = 9;
+/** So many seconds after somebody went through the gate, their hands have changed over to the other side of the fence. */
+const CROSSES = 0.35;
 
 /** Metres between the racket and a ball that somebody doesn't get. */
 export const SHORT = 0.25;

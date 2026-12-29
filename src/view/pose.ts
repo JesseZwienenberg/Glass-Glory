@@ -895,11 +895,15 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean): Reaching['to'] {
     z += a.z;
     /** As far from a wall as this may be, closer and closer but never through it. */
     const held = (far: number): number => (far < GIVES ? mix(far, GIVES * Math.exp(far / GIVES - 1), giving) : far);
-    const side = a.out ? -1 : 1;
+    const [wide, deep] = [Math.abs(x), Math.abs(z)];
     // Bit by bit beside the opening and past the corner, so that an arm doesn't jump there.
-    const beside = smooth((Math.abs(z) - GATE) / OPENS + 1) * smooth((HALF_LENGTH + 0.3 - Math.abs(z)) / 0.3 + 1) * (a.out ? smooth((Math.abs(x) - HALF_WIDTH + 0.6) / 0.3) : 1);
-    if (beside > 0) x = mix(x, Math.sign(x) * (HALF_WIDTH - side * (THICK + held(side * (HALF_WIDTH - Math.abs(x)) - THICK))), beside);
-    if (!a.out) z = Math.sign(z) * (HALF_LENGTH - THICK - held(HALF_LENGTH - THICK - Math.abs(z)));
+    const beside = smooth((deep - GATE) / OPENS + 1) * smooth((HALF_LENGTH + 0.3 - deep) / 0.3 + 1);
+    if (beside > 0) {
+      const inner = HALF_WIDTH - THICK - held(HALF_WIDTH - THICK - wide) - wide;
+      const outer = (HALF_WIDTH + THICK + held(wide - HALF_WIDTH - THICK) - wide) * smooth((wide - HALF_WIDTH + 0.6) / 0.3);
+      x += Math.sign(x) * beside * mix(inner, outer, p.beyond);
+    }
+    if (!a.out) z = Math.sign(z) * (HALF_LENGTH - THICK - held(HALF_LENGTH - THICK - deep));
     const [lx, lz] = toLocal(x - a.x, z - a.z);
     h.x = lx;
     h.z = lz;

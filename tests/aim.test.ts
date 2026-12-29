@@ -1,7 +1,7 @@
 /** Where I want a ball to go, from the list of shots on: with a director who only remembers what he is asked to show. */
 import { expect, test, vi } from 'vitest';
 import { LESSON_IDS } from '../src/match/lessons.ts';
-import { shotsAt } from '../src/match/options.ts';
+import { dialsOn, shotsAt } from '../src/match/options.ts';
 import { NET } from '../src/sim/formation.ts';
 import { Session, newSave } from '../src/match/session.ts';
 import type { Layers } from '../src/view/overlay.ts';
@@ -233,13 +233,14 @@ test('the lesson about spin waits for a shot that has slice, so it never comes u
   const title = (p: Play): string | undefined => p.hint.peek()?.title;
   const all = LESSON_IDS.filter((id) => id !== 'spin');
   change({ seen: all });
-  for (const seed of [1, 2, 3, 4]) {
+  for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
     decisions(seed, (p) => {
       const d = p.decision.value!;
       if (d.picked || settings.value.seen.includes('spin')) return;
       const shots = shotsAt(d.ways);
       const other = shots.find((x) => ['bandeja', 'volley', 'ground'].includes(x));
-      if (!shots.includes('smash') || !other || p.hint.value) return;
+      // The lesson comes with what stands ready, and waits until I have picked something.
+      if (!shots.includes('smash') || !other || p.hint.value || d.choice.shot === 'smash' || !dialsOn(d.choice.shot)) return;
       p.pickShot('smash');
       expect(title(p)).not.toBe('Spin');
       p.setSpin(0.5);

@@ -47,6 +47,7 @@ export function hurrySays(r: Rally, ch: Choice): string {
   const c = r.contacts[ch.contact]!;
   if (c.lunge > 0) return stretchSays(ch);
   if (c.kind === Kind.Overhead && c.time < Infinity && legalShots(c, r.isReturn).length === 1) return 'You are not ready for a bandeja or a víbora yet: only a quick smash.';
+  if (c.kind === Kind.Overhead && c.brisk) return 'Too fast for a bandeja or a víbora: those are for a ball that drops from high up.';
   if (c.stiff === 0 || ch.shot === 'boast' || ch.shot === 'sidewall') return '';
   // A ball from far aside can't go back quite the way it came: that would be into the side fence.
   const away = turnOf(c, ch.tx, ch.ty) > Math.max(ANOTHER_WAY, 0.05 + turnOf(c, straightBack(c, Math.abs(ch.ty)), ch.ty));

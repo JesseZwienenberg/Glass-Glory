@@ -1506,10 +1506,16 @@ export class Director {
     return this.from === 'eyes' && (this.close || this.waits) ? this.me : -1;
   }
 
-  /** Whether the camera is so close to me that I would only be in the way. */
+  /** I look through my own eyes, and have done so since the camera got there. */
+  private inside = false;
+
+  /** Whether I would only be in the way: with the camera close to me, and all the time that I look through my own eyes, also when those step back for a ball that has passed me. */
   private inMyHead(): boolean {
-    if (!this.low || this.filming) return false;
-    return this.eyesOf >= 0 || this.troupe.at(this.me).setY(1.7).distanceTo(this.camera.position) < (this.from === 'eyes' ? 1.5 : 0.9);
+    const far = this.troupe.at(this.me).setY(1.7).distanceTo(this.camera.position);
+    const near = this.low && !this.filming && far < (this.from === 'eyes' ? 1.5 : 0.9);
+    // In a rally the camera still has to fly to my eyes, and in a replay it starts there.
+    this.inside = this.shown === 'eyes' && !this.filming && (this.inside || near || this.part !== null);
+    return near || this.inside || this.eyesOf >= 0;
   }
 
   draw(): void {

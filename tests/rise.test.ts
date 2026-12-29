@@ -169,8 +169,8 @@ describe('a lob with a pair that walks up behind it (`Rules.Between`)', () => {
   };
 
   test('gets a calm ball between the two when it is short, and that wins more than what the others played before', () => {
-    const { n, gap, won } = answers(5.4, 600);
-    expect(n).toBeGreaterThan(50);
+    const { n, gap, won } = answers(5.4, 1800);
+    expect(n).toBeGreaterThan(150);
     expect(gap[0] / n).toBeLessThan(0.05);
     expect(gap[1] / n).toBeGreaterThan(0.3);
     expect(won[1] / n).toBeGreaterThan(won[0] / n + 0.03);

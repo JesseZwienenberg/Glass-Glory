@@ -196,7 +196,7 @@ function Court({ p }: { p: Play }) {
 
       {replays && (
         <Replay again={again} whole={() => p.fromStart()}>
-          <div class="go"><button type="button" class="play" onClick={() => p.tap()}>Back to the match</button></div>
+          <div class="go"><button type="button" class="play" onClick={() => p.tap()}>{p.score.value.winner === null ? 'Back to the match' : 'To the analysis'}</button></div>
         </Replay>
       )}
 
@@ -210,16 +210,16 @@ function Court({ p }: { p: Play }) {
   );
 }
 
-/** The words under a replay, and with them the way out of it (`children`). */
+/** The words of a replay, and with them the way out of it (`children`). The words come and go every round, so all buttons are below them and never move. */
 export const Replay = ({ again, whole, children }: { again: Again; whole: () => void; children: ComponentChildren }) => (
   <div class="lower replay" role="status">
+    <p class="auto"><Rewind />{watching.value.tip ? 'Drag to turn, pinch to zoom' : 'Replay'}</p>
+    {again.what && <strong key={again.what}>{again.what}</strong>}
+    <p class="line">{again.who}</p>
     <div class="rewinds">
       <Clockwork />
       {again.more && <button type="button" class="see-again" onClick={whole}><Rewind />From the serve</button>}
     </div>
-    <p class="auto"><Rewind />{watching.value.tip ? 'Drag to turn, pinch to zoom' : 'Replay'}</p>
-    {again.what && <strong key={again.what}>{again.what}</strong>}
-    <p class="line">{again.who}</p>
     {children}
   </div>
 );
