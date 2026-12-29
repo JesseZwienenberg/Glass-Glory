@@ -210,19 +210,22 @@ describe('running along', () => {
     expect(again).toBeGreaterThan(20);
   });
 
-  test('what I called while the last ball flew still holds after the game was closed', () => {
-    let seen = 0;
+  test('what I called still holds when the game is closed right after it, also before the serve and while I swing', () => {
+    const seen = { serve: 0, rally: 0 };
+    const calls = restless(6);
+    let frame = 0;
     whole(6, 0, (x, t) => {
-      if (t < x.since + 0.2 || x.taker < 0 || x.save.open!.steps.length < 2) return null;
-      if (x.save.open!.steps.at(-1)!.calls) {
-        const back = new Session(copy(x.save));
-        seen++;
-        expect(back.agreed).toEqual(x.agreed);
-        return null;
-      }
-      return seen % 2 ? 'swap' : 'up';
-    });
-    expect(seen).toBeGreaterThan(10);
+      if (x.film!.over || x.moment().kind === 'done') return null;
+      if (frame++ % 7) return calls(x, t);
+      const once = new Session(copy(x.save));
+      const twice = new Session(copy(once.save));
+      if (x.agreed.line !== null || x.agreed.crossed) seen[x.film!.strokes.length ? 'rally' : 'serve']++;
+      expect(once.agreed).toEqual(x.agreed);
+      expect(twice.agreed).toEqual(x.agreed);
+      return calls(x, t);
+    }, undefined, (x) => expect(x.save.open!.waits).toBeUndefined());
+    expect(seen.serve).toBeGreaterThan(5);
+    expect(seen.rally).toBeGreaterThan(50);
   });
 
   test('nobody jumps in the film, however wildly I call', () => {

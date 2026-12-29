@@ -585,6 +585,8 @@ export class Play {
     this.later(SAID, () => {
       if (this.said.peek()?.nth === nth) this.said.value = null;
     });
+    // Also for whoever closes the game before the next hit.
+    this.hooks.changed();
     return true;
   }
 

@@ -231,7 +231,7 @@ What a call is worth, between equals who all play like the AI, in points won out
 | swap at every ball | 31 | 41 |
 | anything at every ball | 44 | 43 |
 
-What makes it a choice is the ball. At level 0 staying back until the end of the point wins 5 points in 100 when they get to hit an overhead, and 10 when they hit it close to the net; from level 4 on it only pays for that one ball (3 in 100 at level 4, 1 at the top), and then the net is worth more again. Going up behind a lob that lands halfway costs 3 at level 0 and 1 at level 4. The net wins most points, as it does in real padel, so up is never far wrong.
+What makes it a choice is the ball, and only for weak players. When they get to hit an overhead, staying back for that one ball wins about 5 points in 100 at level 0 and 1 at level 1.5, and costs 1 at level 3 and above; staying back until the end of the point wins 3 to 5 at level 0 and costs 3 at level 1.5 and 10 at level 3. Good players answer from the net themselves when it is worth it, so for them a call hardly adds anything. Going up behind a lob that lands halfway costs 3 at level 0 and 1 to 3 at level 4. The net wins most points, as it does in real padel, so up is never far wrong.
 
 Once a pair that has swapped stands in its new places it is as good as before; what it costs is the way there.
 

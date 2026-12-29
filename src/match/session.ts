@@ -41,6 +41,8 @@ export interface PointLog {
   before: MatchState;
   plan: PointPlan;
   steps: Step[];
+  /** What I called that counts from the next hit on, so that it is still there when the game is closed before that. */
+  waits?: Shout[];
   /** Null while the point is still being played. */
   winner: Team | null;
 }
@@ -160,7 +162,7 @@ export class Session {
     this.open(plan);
     // The ball that was in the air is hit once more, and I start again from there. What I called while it flew counts from that hit.
     const last = steps.at(-1);
-    this.calls = last?.calls?.map(([, what]) => what) ?? [];
+    this.calls = [...last?.calls?.map(([, what]) => what) ?? [], ...save.open.waits ?? []];
     if (last) for (const k of ['calls', 'steer', 'claim', 'lead', 'moves'] as const) delete last[k];
     if (!replay(this.film, this.rally!, this.me, steps)) {
       // The engine has changed since: this one point starts again.
@@ -168,6 +170,8 @@ export class Session {
       save.open.steps = [];
       this.open(plan);
     }
+    if (this.calls.length) save.open.waits = [...this.calls];
+    else delete save.open.waits;
     this.next();
   }
 
@@ -441,6 +445,7 @@ export class Session {
     // While I swing or somebody is about to serve, it is about the ball after that.
     if (this.swinging || !this.film!.strokes.length || (this.ahead ? this.before : r).contacts[Kind.Serve]!.ok) {
       this.calls.push(what);
+      this.save.open!.waits = [...this.calls];
       this.heard = null;
     } else this.shout(t, what);
     return true;
@@ -448,6 +453,7 @@ export class Session {
 
   /** What I called before this ball was hit. */
   private shoutOn(): void {
+    delete this.save.open?.waits;
     for (const what of this.calls.splice(0)) this.shout(this.hit, what);
   }
 
