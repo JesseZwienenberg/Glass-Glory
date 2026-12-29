@@ -6,7 +6,7 @@
 import { Contact, Kind, standAt } from '../sim/contact.ts';
 import { greenOf } from '../sim/craft.ts';
 import { coverSpot, homeOf, type Shout } from '../sim/formation.ts';
-import { BACK_FENCE, HALF_LENGTH, HALF_WIDTH, NET_POST, facing, netHeight, pastFence, sideFenceHeight, teamOf, type Team } from '../sim/court.ts';
+import { BACK_FENCE, GATE_HEIGHT, HALF_LENGTH, HALF_WIDTH, NET_POST, facing, netHeight, pastFence, sideFenceHeight, teamOf, type Team } from '../sim/court.ts';
 import { AFTER, JOG, alongWith, bodyAt, isOutside, jog, outerX, setOff, throughGate, timeToReach, type Body, type Legs, type Spot } from '../sim/movement.ts';
 import { BALL_RADIUS, DOUBTS, End, Ev, Flight, POST, STEP, losesPoint, simulate, type EndKind, type Physics } from '../sim/physics.ts';
 import type { Match } from '../sim/match.ts';
@@ -40,8 +40,8 @@ export interface Path {
   marks: Mark[];
   /** When the ball was dead by the rules. The path runs on for a moment, because a real ball does. */
   dead: number;
-  /** When and where it left the court over the side or through a gate, still in play. */
-  out: { t: number; x: number; y: number } | null;
+  /** When and where it left the court over the side or through a gate (`gate`), still in play. */
+  out: { t: number; x: number; y: number; gate: boolean } | null;
 }
 
 export interface Stroke {
@@ -422,11 +422,14 @@ export function trace(f: Flight): Path {
   let out: Path['out'] = null;
   if (f.leftT < Infinity) {
     const i = f.t.subarray(0, f.n).findIndex((t) => t >= f.leftT);
-    out = { t: f.leftT, x: f.x[i]!, y: f.y[i]! };
+    out = { t: f.leftT, x: f.x[i]!, y: f.y[i]!, gate: byGate(f.z[i]!) };
     overTop(keys);
   }
   return { keys: Float32Array.from(keys), marks, dead: f.endT, out };
 }
+
+/** Whether a ball that leaves the court at this height goes through the gate. Otherwise it goes over the fence, and there is a lot of wire between the two. */
+const byGate = (z: number): boolean => z < (GATE_HEIGHT + sideFenceHeight(0)) / 2;
 
 /** Seconds before and after the fence in which a ball is lifted over the top of it. */
 const LIFTS = 0.15;
@@ -449,7 +452,7 @@ function overTop(keys: number[]): void {
 
 /** What a ball does after the bounce: how high it still comes, off their glass or their fence if it gets that far, or how it leaves them. */
 export interface Rise {
-  at: 'glass' | 'fence' | 'bounce' | 'over' | 'back' | 'net';
+  at: 'glass' | 'fence' | 'bounce' | 'over' | 'gate' | 'back' | 'net';
   z: number;
 }
 export function riseOf(f: Flight): Rise {
@@ -461,7 +464,7 @@ export function riseOf(f: Flight): Rise {
   }
   // Into the net from behind, also when it touches the floor just before it.
   if (f.netCounts && (Math.abs(f.x[0]!) > HALF_WIDTH || f.y[0]! * f.y[f.n - 1]! > 0) && !losesPoint(f.end) && f.end !== End.CameBack && f.evKind.subarray(0, Math.min(2, f.events)).includes(Ev.NetCord)) return { at: 'net', z: bounce };
-  if (f.end === End.LeftCourt) return { at: 'over', z: glass };
+  if (f.end === End.LeftCourt) return { at: f.leftT < Infinity && byGate(f.z[f.t.subarray(0, f.n).findIndex((t) => t >= f.leftT)]!) ? 'gate' : 'over', z: glass };
   if (f.end === End.CameBack) return { at: 'back', z: glass };
   // Whatever it gets to first.
   if (glass > 0) return { at: f.evKind.subarray(0, f.events).find((k) => k === Ev.Glass || k === Ev.Mesh) === Ev.Mesh ? 'fence' : 'glass', z: glass };
@@ -767,7 +770,10 @@ export function headed(film: Film, who: number, t: number): { x: number; y: numb
 }
 
 /** When a point is over, how the last ball ended, in words the audience would use. */
-export type Finish = 'net' | 'long' | 'wide' | 'doubleFault' | 'winner' | 'dropped' | 'theirNet' | 'porTres' | 'porCuatro' | 'cameBack' | 'confusion' | 'cage';
+export type Finish = 'net' | 'long' | 'wide' | 'doubleFault' | 'winner' | 'dropped' | 'theirNet' | 'porTres' | 'porCuatro' | 'overSide' | 'byGate' | 'cameBack' | 'confusion' | 'cage';
+
+/** Only a ball that is hit down from above and leaves over the side is a por tres. */
+const FROM_ABOVE: ReadonlySet<Shot> = new Set<Shot>(['smash', 'kick', 'vibora', 'rulo', 'bandeja', 'bajada']);
 
 /** From this many metres per second off its way everybody sees that the fence sent a ball somewhere else. */
 const THROWN = 1.5;
@@ -786,8 +792,10 @@ export function finishOf(film: Film): Finish {
     case 'ownMesh':
       return 'cage';
     case 'leftCourt': {
+      if (s.path.out?.gate) return 'byGate';
       const [, x] = ballOn(s.path, s.path.dead);
-      return Math.abs(x) > HALF_WIDTH - 0.15 ? 'porTres' : 'porCuatro';
+      if (Math.abs(x) <= HALF_WIDTH - 0.15) return 'porCuatro';
+      return FROM_ABOVE.has(s.shot) ? 'porTres' : 'overSide';
     }
     case 'winner':
       if (intoNet(s.contact, s.shot)) return 'theirNet';
