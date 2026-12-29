@@ -13,6 +13,9 @@ const { Play } = await import('../src/app/play.ts');
 const { change, settings } = await import('../src/app/settings.ts');
 type Play = InstanceType<typeof Play>;
 
+/** How often the match has been saved. */
+let kept = 0;
+
 /** Plays the points that matter, and calls `at` whenever I can hit the ball, and `runs` for every sixtieth of a second in between. */
 function decisions(seed: number, at: (p: Play, on: Events, layers: () => Layers) => void, runs?: (p: Play, director: Director) => void, tells: (p: Play, on: Events) => void = (p) => p.confirm(), guided = false): void {
   vi.useFakeTimers();
@@ -30,7 +33,8 @@ function decisions(seed: number, at: (p: Play, on: Events, layers: () => Layers)
     roll: (_: unknown, o: PlayOptions) => { live = o.live ?? null; director.t = o.from ?? director.t; }, layers: (l: Layers | null) => { layers = l; }, setTags: () => {}, replay: () => {},
   } as unknown as Director;
   const s = new Session(newSave(setupFor(seed), 0));
-  const p = new Play(s, ['You', 'Bea', 'Cas', 'Dee'], director, { changed: () => {}, played: () => {}, done: () => {} }, null, null, guided);
+  kept = 0;
+  const p = new Play(s, ['You', 'Bea', 'Cas', 'Dee'], director, { changed: () => { kept++; }, played: () => {}, done: () => {} }, null, null, guided);
   p.start();
   for (let n = 0; n < (runs ? 60000 : 3000) && !s.over; n++) {
     if (p.phase.value === 'shot') {
@@ -133,9 +137,12 @@ test('a swipe tells where we go and shows it for a moment, and nothing while tim
       if (d.t > since && d.t < since + 1.5) return;
       since = d.t;
       const what = (['up', 'swap', 'back'] as const)[n.swiped % 3]!;
+      const before = kept;
       const heard = d.on.swipe!(what);
       if (!heard) return;
       n.swiped++;
+      // So that it is still there when the game is closed now.
+      expect(kept).toBe(before + 1);
       expect(p.said.value!.what).toBe(what);
       const { line, crossed } = s.agreed;
       expect(p.holds.value).toEqual([...(line === null ? [] : [line === NET ? 'up' : 'back']), ...(crossed ? ['swap'] : [])]);
