@@ -9,6 +9,7 @@ import movesUrl from './bodies/moves.bin?url';
 import edgeUrl from './bodies/edge.webp';
 import foldsUrl from './bodies/folds.webp';
 import skinUrl from './bodies/bodies.webp';
+import { choices } from './flow.ts';
 import { useMoves } from './moves.ts';
 
 export interface Part {
@@ -131,4 +132,5 @@ export async function loadBodies(): Promise<void> {
   };
   const [, , skin, edge, folds, crowd] = await Promise.all([file(dataUrl, useBodies), file(movesUrl, useMoves), picture(skinUrl), picture(edgeUrl), picture(foldsUrl), picture(crowdUrl)]);
   pictures = { skin, edge, folds, crowd };
+  choices();
 }

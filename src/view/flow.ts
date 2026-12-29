@@ -86,8 +86,8 @@ interface Choice {
 let made: Choice | null = null;
 let madeOf: unknown = null;
 
-/** Works out once what every moment that can be chosen is like. */
-function choices(): Choice {
+/** Works out once what every moment that can be chosen is like. While the game loads, because it takes longer than a picture may. */
+export function choices(): Choice {
   const m = moves();
   if (made && madeOf === m) return made;
   const last = PLACES.at(-1)! * ROWS;
