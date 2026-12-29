@@ -6,7 +6,7 @@ import type { ShotPreview } from '../sim/preview.ts';
 /** How many arrows there are over the net: 0 is a ball that I keep as low as I like, 3 one that can come up a metre. */
 export type High = 0 | 1 | 2 | 3;
 /** Metres that one in six of them comes up at the least, see `ShotPreview.rise`. */
-const FROM = [0.36, 0.55, 0.8];
+const FROM = [0.42, 0.6, 0.85];
 
 export const highOf = (p: ShotPreview): High => FROM.filter((v) => p.rise >= v).length as High;
 

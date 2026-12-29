@@ -3,7 +3,7 @@
 Read `docs/SPEC.md` first, then `docs/PROGRESS.md`. Log open choices in `docs/DECISIONS.md`, one line of reasoning each.
 
 - Run `npm run check` (types, tests, build) before every pull request. `main` must always be playable.
-- `src/sim` is the engine: pure, seeded, no DOM. Read `docs/ENGINE.md` before using or changing it. After changing physics, movement, shots or formation: `npm run train`, then `npm run calibrate -- --quick`.
+- `src/sim` is the engine: pure, seeded, no DOM. Read `docs/ENGINE.md` before using or changing it. After changing physics, movement, shots or formation: `npm run train` and `npm run train:overheads`, then `npm run calibrate -- --quick`.
 - `src/career` is the career, explained in `docs/CAREER.md`. After changing training, offers or fatigue: `npm run calibrate:career -- --quick`.
 - The rackets are in `src/data/rackets.ts` and `src/career/rackets.ts`, explained in `docs/CAREER.md`. After changing what they do: `npm run calibrate:rackets -- --quick`.
 - The signatures are in `src/data/signatures.ts` and `src/career/signatures.ts`, explained in `docs/CAREER.md`. After changing what they do: `npm run calibrate:signatures` (it also writes what bots and estimates count with).
