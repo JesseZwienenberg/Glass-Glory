@@ -277,7 +277,7 @@ export function wander(film: Film, seat: number, now: number, x: number, y: numb
   const s = film.strokes.at(-1)!;
   const at = now - s.at;
   const { vx, vy, ...on } = place(film, seat, now, { x: 0, y: 0, vx: 0, vy: 0 });
-  const b: Body = { ...on, vx, vy, delay: 0, tx: x, ty: y, since: at, steered: !calm };
+  const b: Body = { ...on, vx, vy, delay: 0, tx: x, ty: y, since: at, steered: !calm, keeps: calm };
   if (calm) jog(b, film.legs[seat]!, AFTER, JOG);
   forget(s, seat, at).push({ seat, body: b });
   if (!film.over) return;

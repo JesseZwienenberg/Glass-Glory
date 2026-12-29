@@ -81,7 +81,7 @@ interface InAir {
   heavy: number;
 }
 
-const newBody = (): Body => ({ x: 0, y: 0, vx: 0, vy: 0, delay: 0, tx: 0, ty: 0, since: 0, steered: false, pace: 1, out: false, over: 0, bow: 0 });
+const newBody = (): Body => ({ x: 0, y: 0, vx: 0, vy: 0, delay: 0, tx: 0, ty: 0, since: 0, steered: false, pace: 1, out: false, over: 0, bow: 0, keeps: false });
 
 function copyBody(a: Body, b: Body): void {
   a.x = b.x;
@@ -97,6 +97,7 @@ function copyBody(a: Body, b: Body): void {
   a.out = b.out ?? false;
   a.over = b.over ?? 0;
   a.bow = b.bow ?? 0;
+  a.keeps = b.keeps ?? false;
 }
 
 /** How much the best way to take this ball is a middle ball: 1 on the centre line, 0 near a side. */
@@ -197,8 +198,7 @@ const RESCUE = 0.15;
 const IN_THE_WAY = 0.8;
 
 /** The share of the way to the other side that has to fit in before the ball is hit: then they are past each other. */
-const PAST = 0.6;
-const mostly = (from: number, to: number): number => from + PAST * (to - from);
+const PAST = { since: 0.55, before: 0.6 };
 /** Seconds before the first moment that the ball can be hit at which whoever is in no hurry stands in their place. */
 const EARLY = 0.12;
 /** And how long after it has probably been hit somebody at a jog still goes on: they stop as they see it. */
@@ -676,7 +676,7 @@ export class Rally {
       const o = this.bestOf();
       if (!o.ok) return [];
       this.changeFor(o);
-      this.cover(mate, o);
+      this.cover(mate, o, at);
       const goes = this.go(mate, at, cover.x, cover.y) ? [mate] : [];
       this.makeRoom(goes, at);
       return goes;
@@ -722,12 +722,15 @@ export class Rally {
   private timeToChange(team: Team, at: number): boolean {
     const { ctx } = this;
     const { t } = this.bestOf();
+    const past = ctx.rules >= Rules.Stride ? PAST.since : PAST.before;
+    const mostly = (from: number, to: number): number => from + past * (to - from);
     return [team * 2, team * 2 + 1].every((i) => {
       const { legs } = ctx.seats[i]!;
       copyBody(trial, this.bodyOf(i, at));
       advance(trial, legs, at);
       trial.tx = mostly(trial.x, spotX(ctx, i, this.line, this.landX, !this.called[team].crossed));
       trial.ty = mostly(trial.y, -facing(team) * lineDepth(ctx, i, this.line));
+      trial.keeps = ctx.rules >= Rules.Stride;
       return calmly(trial, legs, t + LATE - at - trial.delay, SWITCH);
     });
   }
@@ -792,6 +795,7 @@ export class Rally {
     const b = this.bodies[i]!;
     b.over = 0;
     if (ctx.rules < Rules.Wish || this.later[i] || b.steered || b.out || isOutside(b.tx)) return;
+    b.keeps = ctx.rules >= Rules.Stride;
     const { legs } = ctx.seats[i]!;
     const c = this.called[teamOf(i)];
     let first = AFTER;
@@ -809,11 +813,15 @@ export class Rally {
   }
 
   /** Where the partner of whoever plays the ball from `o` goes. When they are about to change sides, but the ball is over there, they hold the side that is free. */
-  private cover(mate: number, o: Contact): void {
+  private cover(mate: number, o: Contact, at = 0): void {
     const { ctx } = this;
     const { line, crossed } = this.called[teamOf(mate)];
     const side = Math.sign(homeOf(ctx, mate, true));
     coverSpot(ctx, mate, o.x, o.y, cover, { line, waits: false, crossed: crossed && !(o.x * side > IN_THE_WAY && this.bodies[mate]!.x * side < 0) });
+    if (ctx.rules < Rules.Stride || line !== BACK) return;
+    // Who wants to stay back doesn't come forward because the other one has to.
+    const depth = Math.min(Math.abs(bodyAt(this.bodyOf(mate, at), ctx.seats[mate]!.legs, at, spot).y), lineDepth(ctx, mate, BACK));
+    if (depth > Math.abs(cover.y)) cover.y = Math.sign(cover.y) * depth;
   }
 
   /** What somebody who is steered can do with the ball that is on its way to their pair, as they run now. Returns the best comfort. */

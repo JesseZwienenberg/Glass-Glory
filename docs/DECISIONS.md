@@ -571,9 +571,14 @@ One line each: what was chosen, and why.
 - **A drag takes over only for that replay, and picking "Free" for all of them**: a finger that was still swiping when the point ended would otherwise take the TV cameras away for good.
 - **The free camera follows the ball loosely, and not a player**: what is worth seeing goes from one side of the net to the other, and around one player you miss the answer. At the stroke that the replay is about it does look at the one who hits it.
 - **The cameras are folded in one button, and stay open once you have tapped it**: a replay is there to look at, and whoever is choosing wants to try more than one.
+- **Whoever is running already when I swipe keeps that speed** (found by the tester): a calm run began from nothing, so a swipe up in the middle of a run to the net stopped them nine out of ten times. A wish to go forward should never hold anybody back.
+- **A second swipe sideways doesn't cancel a swap that still waits**: it is impatience and not a change of mind, and the big word said "SWAP" both times. Once they have changed sides it does send them back.
+- **The corner says "Swap soon" as long as a swap waits, and the lines on the floor come when it begins**: at the swipe there is nothing to show yet.
+- **A swap begins when 55% of the way fits in, and not 60%**: they are just past each other then, it costs no points, and it happens a good deal more often before the point is over.
+- **"Back" never sends anybody forward**, also when the partner has to go up for the ball: that was the opposite of what I had just asked for.
 - **What you can do with a ball depends on how long ago it was hit** (Jesse, 29 December: "players react inhumanly fast"): with hardly any time it is a block that nobody can aim, the same for a level 0 as for a level 8, because fast hands are of no use when there is no time to use them. Better players still have a little more of it, since they read the ball sooner.
 - **The clock starts when they have read the ball, and running does not stop it**: whoever is still running has late legs, not late hands. Otherwise the server's first volley became a gamble again, which Jesse had us repair the day before.
 - **A bandeja and a víbora need more time than a smash**: in the last bit of time before they are possible there is a quick flat smash, as on a real court, and before that a ball above the head is a high volley.
 - **Straight back stands ready for a hard ball, and it is the cheapest**: that is what Jesse says real players do, and somebody who wants another corner sees what it costs in the circle.
 - **At level 0 staying back is as good as walking up now**: the drives there are so hard that the net has less time than anybody. Taking that away again would mean taking away the reflexes of people who stand 7 to 9 metres from a full drive, and lower levels keep the net as it was.
-- **Points from before keep what there was then**: all saved points of Rules 5 to 30 play back the same to the last bit.
+- **Points from before keep what there was then**: all saved points of Rules 5 to 31 play back the same to the last bit.
