@@ -9,7 +9,7 @@ import { moveFeet, type Coming, type Dancing, type Hip, type Place } from './fee
 import { B, holds, inside, orient, other, type Dims, type Figure, type Joints } from './figure.ts';
 import { farTo, lungeSteps, lungeSwing, lungeWay } from './lunge.ts';
 import { ACTS, type Act } from './manner.ts';
-import { ABOVE, AWAY, OVER, CARRIED, CARRY, NECK, RAISED, READY, RELAXED, SHORT, SLUMP, SPIN, SPLIT_FROM, SPLIT_TOP, SWINGS, TOGETHER, UP, meets, upTo, type Cue, type Key, type N3, type Puppet, type Reaching, type Sides, type Swing, type SwingKind, type Swinging } from './motion.ts';
+import { ABOVE, AWAY, OVER, CARRIED, CARRY, NECK, RAISED, READY, RELAXED, SHORT, SLUMP, SPIN, SPLIT_FROM, SPLIT_TOP, SWINGS, TOGETHER, UP, comesBack, meets, upTo, type Cue, type Key, type N3, type Puppet, type Reaching, type Sides, type Swing, type SwingKind, type Swinging } from './motion.ts';
 import { hurried, hurryFor, punchFor, punchOf, punches } from './punch.ts';
 import { baseYaw, mix, smooth, wrap, type P2 } from './space.ts';
 import { ALERT, PRO, SERVER, dip } from './strokes.ts';
@@ -207,8 +207,8 @@ const SHUT = 0.55;
 export const LEG = 0.98;
 /** From how much of a professional on somebody has their footwork as well, from 0 to 1. */
 const DANCES = 0.35;
-/** Radians that they may be turned further after a ball that has gone past, and still make the steps of the take. */
-const STEPS_ALONG = 0.35;
+/** How far the arms go along with a chest that opens up to what they look at. */
+const ARMS_ALONG = 0.5;
 
 /** Strokes with a full swing, that go faster through a ball that is hit harder. */
 const DRIVES: ReadonlySet<SwingKind> = new Set(['fh', 'bh', 'dig', 'bhdig']);
@@ -511,7 +511,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean): Reaching['to'] {
   /** How much of a professional is in this swing. */
   let trained = 0;
   /** Where the feet are in the take that goes with it, or in the recording between two strokes. */
-  let dance: (Moment & { going: Going; faces: number }) | null = p.flow && flowing > 0.5 ? { ...p.flow.moment, going: p.flow.going, faces: yaw } : null;
+  let dance: (Moment & { going: Going; faces: number; lands?: (left: number) => number }) | null = p.flow && flowing > 0.5 ? { ...p.flow.moment, going: p.flow.going, faces: yaw } : null;
   let near = 0;
   let heading = '';
   /** The stroke of a moment ago is still in this one. */
@@ -656,8 +656,11 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean): Reaching['to'] {
       hipTwist = key.twist + hipTwist * (1 - skill);
       chestTwist = key.twist + chestTwist * (1 - skill);
       busier = mix(calm, much, skill);
-      // The steps of the take are for somebody who is turned as they were then.
-      if (skill > DANCES && much > 0.5 && Math.abs(p.after) < STEPS_ALONG) dance = { ...momentOf(take, u), going: goingOf(take, u), faces: baseYaw(p.seat) + (s.yaw ?? 0) };
+      // Whoever is turned further after a ball that has gone past makes the same steps, turned as far as the body is, and will be when the foot comes down.
+      if (skill > DANCES && much > 0.5) {
+        const front = baseYaw(p.seat) + (s.yaw ?? 0);
+        dance = { ...momentOf(take, u), going: goingOf(take, u), faces: front + p.after, lands: (left) => front + comesBack(p.after, -u - left) };
+      }
     }
     if (punch > 0) {
       const [x, z] = toLocal(s.to!.x, s.to!.z);
@@ -737,7 +740,14 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean): Reaching['to'] {
 
   // Somebody who is not swinging turns the shoulders along with the head.
   const looks = p.gaze * hand + spin * Math.PI * 2;
-  key.twist += p.open * hand * (1 - inSwing) * (1 - slump);
+  const opened = p.open * hand * (1 - inSwing) * (1 - slump);
+  key.twist += opened;
+  // And the arms with the shoulders, or the one with the racket ends up in the belly.
+  if (opened) {
+    const [s, c] = [Math.sin(opened * ARMS_ALONG), Math.cos(opened * ARMS_ALONG)];
+    const along = ([x, y, z]: N3): N3 => [x * c + z * s, y, z * c - x * s];
+    Object.assign(key, { r: along(key.r), l: along(key.l), d: along(key.d) });
+  }
   const eyes = key.twist + clamp(wrap(looks - key.twist), -NECK, NECK);
   // A ball that comes by: they stretch, lean and jump for it, and fall just short.
   const grab = p.stretch * (1 - inSwing) * (1 - slump);
@@ -1181,8 +1191,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean): Reaching['to'] {
   const [sinB, cosB] = [Math.sin(faces), Math.cos(faces)];
   const onCourt = ({ x, z }: P2, sin = sinB, cos = cosB): P2 => ({ x: (x * hand * cos + z * sin) * size, z: (-x * hand * sin + z * cos) * size });
   // A foot comes down where it belongs when the body has turned further.
-  const then = faces + clamp(p.spare, -0.8, 0.8) * SPARES * flowing;
-  const [sinT, cosT] = [Math.sin(then), Math.cos(then)];
+  const then = (left: number): number => (dance?.lands?.(left) ?? faces) + clamp(p.spare, -0.8, 0.8) * SPARES * flowing;
   let steps: [Dancing, Dancing] | null = null;
   const drift = { x: 0, z: 0 };
   if (dance) {
@@ -1191,11 +1200,11 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean): Reaching['to'] {
     [drift.x, drift.z] = [a.vx - body.x, a.vz - body.z];
     const nextOf = (step: Landing | undefined): Coming | undefined => {
       if (!step) return undefined;
-      const to = onCourt(step, sinT, cosT);
+      const to = onCourt(step, Math.sin(then(step.left)), Math.cos(then(step.left)));
       return { x: a.x + to.x, z: a.z + to.z, left: step.left };
     };
     steps = dance.feet.map(({ yaw: to, up, lift, k, ...at }, i) => {
-      const [on, down] = [onCourt(at), onCourt(lands[i]!, sinT, cosT)];
+      const [on, down] = [onCourt(at), onCourt(lands[i]!, Math.sin(then(lands[i]!.left)), Math.cos(then(lands[i]!.left)))];
       return { x: a.x + on.x, z: a.z + on.z, yaw: faces + to * hand, up: up * size, lift, k, land: { x: a.x + down.x, z: a.z + down.z }, left: lands[i]!.left, next: nextOf(lands[i]!.next) };
     }) as [Dancing, Dancing];
   }
