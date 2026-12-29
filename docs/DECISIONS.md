@@ -689,3 +689,4 @@ One line each: what was chosen, and why.
 - **Earlier only when it is not a reflex, and never later**: the first version had a hard, low drive taken half a metre further forward, or at the knees, and both doubled the circle of a good volley, while Jesse wants a good player to handle those.
 - **A stretched arm costs pace only at the powerful end of the bar**: a block with a straight arm is a good shot, and a full swing with one is not.
 - **The bar of a volley is bent, and not its power in the engine**: old points, computer players and the analysis count with that power, and only the finger needs the room.
+- **A match that I watch stands still while the menu is open, and its list of views stays open until I pick one** (29 December, from its test): nothing else waits for me there, and a list that folds up by itself put the replay under my finger.

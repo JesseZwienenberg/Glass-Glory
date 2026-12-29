@@ -57,6 +57,8 @@ export class Exhibition {
   /** Where a replay goes on when I have seen enough of it. */
   private then: (() => void) | null = null;
   private stopped = false;
+  /** It only stands still because of the menu. */
+  private held = false;
 
   constructor(setup: MatchSetup, names: readonly string[], director: Director, done: () => void) {
     this.match = new Match(setup);
@@ -135,6 +137,8 @@ export class Exhibition {
     // The ring says which one is my own player, as it does when I play.
     director.marks = { stand: null, going: null };
     director.roll(this.film!, { from, speed: TEMPOS[settings.peek().tempo].speed, drama: true, linger: this.match.over ? LAST : LINGER, mine: true });
+    // Every film starts running, also when I asked for a pause while it was still dark.
+    this.rest(this.paused.peek());
   }
 
   private ending(): void {
@@ -171,6 +175,13 @@ export class Exhibition {
   /** Stands still, or goes on. */
   pause(): void {
     if (this.phase.peek() !== 'replay') this.rest(!this.paused.peek());
+  }
+
+  /** Stands still for as long as the menu is open, and then goes on, unless it stood still already. */
+  hold(on: boolean): void {
+    if (on === this.held || (on && (this.paused.peek() || this.phase.peek() === 'replay'))) return;
+    this.held = on;
+    this.rest(on);
   }
 
   /** On to the next point. Of the one that decides the match I still see the end. */
