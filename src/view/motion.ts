@@ -96,12 +96,12 @@ const FUN: Record<Exclude<SwingKind, 'kick' | 'rulo'>, Swinging> = {
   },
   // No time to swing: the racket goes from in front of the body to where the ball is, and the ball knocks it back a little.
   block: {
-    prep: [{ u: -0.1, r: [-0.38, 1.16, 0.44], d: [-0.5, 0.75, 0.3], l: [0.24, 1.2, 0.4], twist: -0.12, pitch: 0.14, low: 0.16 }],
+    prep: [{ u: -0.16, r: [-0.38, 1.16, 0.44], d: [-0.5, 0.75, 0.3], l: [0.24, 1.2, 0.4], twist: -0.12, pitch: 0.14, low: 0.16 }],
     hit: { d: [-0.62, 0.6, 0.32], l: [0.3, 1.15, 0.32], twist: -0.08, pitch: 0.14, low: 0.18 },
     after: [{ u: 0.09, r: [-0.46, 1.14, 0.38], d: [-0.62, 0.72, 0.08], l: [0.34, 1.12, 0.3], twist: -0.16, pitch: 0.1, low: 0.2 }],
   },
   bhblock: {
-    prep: [{ u: -0.1, r: [0.16, 1.14, 0.46], d: [0.5, 0.75, 0.3], l: [0.4, 1.18, 0.3], twist: 0.14, pitch: 0.14, low: 0.16 }],
+    prep: [{ u: -0.16, r: [0.16, 1.14, 0.46], d: [0.5, 0.75, 0.3], l: [0.4, 1.18, 0.3], twist: 0.14, pitch: 0.14, low: 0.16 }],
     hit: { d: [0.62, 0.6, 0.32], l: [0.42, 1.1, 0.1], twist: 0.12, pitch: 0.14, low: 0.18 },
     after: [{ u: 0.09, r: [0.24, 1.12, 0.38], d: [0.62, 0.72, 0.08], l: [0.44, 1.1, 0.12], twist: 0.18, pitch: 0.1, low: 0.2 }],
   },
@@ -235,8 +235,9 @@ export interface Swing {
   since?: number;
 }
 
-/** From this much of a reflex on there is no swing in it any more. */
+/** From this much of a reflex on there is no swing in it any more. Down at their feet the racket needs the way of a usual volley to get there. */
 const NO_SWING = 0.55;
+const AT_FEET = 0.4;
 
 /** The swing that goes with a shot, from the ball it is played on. */
 export function swingOf(shot: Shot, c: Contact, trick: Trick | null = null): SwingKind {
@@ -251,7 +252,7 @@ export function swingOf(shot: Shot, c: Contact, trick: Trick | null = null): Swi
     case 'hook': return c.forehand ? 'hook' : 'bhhook';
     case 'lob': return c.kind === Kind.Overhead ? 'bandeja' : c.forehand ? 'lob' : 'bhlob';
     case 'volley': case 'block': case 'drop':
-      if (c.kind === Kind.Volley && c.reflex >= NO_SWING) return c.forehand ? 'block' : 'bhblock';
+      if (c.kind === Kind.Volley && c.reflex >= NO_SWING && c.z > AT_FEET) return c.forehand ? 'block' : 'bhblock';
       return c.kind === Kind.Volley ? (c.forehand ? 'vol' : 'bhvol') : c.forehand ? 'fh' : 'bh';
     default: return c.z < 0.42 ? (c.forehand ? 'dig' : 'bhdig') : c.forehand ? 'fh' : 'bh';
   }

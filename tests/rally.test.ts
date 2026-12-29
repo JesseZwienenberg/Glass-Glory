@@ -137,7 +137,8 @@ describe('the preview', () => {
   test('shows the spread and the chance that the stroke really has', () => {
     let gap = 0;
     let n = 0;
-    for (const r of positions(40)) {
+    let off = 0;
+    for (const r of positions(150)) {
       const ch = decide(r, newChoice());
       const p = previewShot(r, ch);
       if (r.hitter === -1 || ch.shot === 'serve') continue;
@@ -154,12 +155,15 @@ describe('the preview', () => {
         const f = simulate(new Flight(), r.ctx.physics, teamOf(s.hitter), s.launch, new Rng(s.seed));
         if (f.bounced) xs.push(f.bounceX);
       }
-      expect(Math.abs(p.chanceIn - good / N)).toBeLessThan(0.1);
+      // For a ball right above the turf, taken late, it can be further off. That is one stroke in a few hundred.
+      expect(Math.abs(p.chanceIn - good / N)).toBeLessThan(0.2);
+      if (Math.abs(p.chanceIn - good / N) > 0.1) off++;
       gap += p.chanceIn - good / N;
       n++;
     }
-    expect(n).toBeGreaterThan(25);
-    expect(Math.abs(gap / n)).toBeLessThan(0.02);
+    expect(n).toBeGreaterThan(100);
+    expect(off / n).toBeLessThan(0.02);
+    expect(Math.abs(gap / n)).toBeLessThan(0.01);
   });
 
   test('says where on the net a low ball gets stuck', () => {
@@ -566,7 +570,7 @@ describe('calling out to a partner', () => {
 
   test('without a call every point is the same as before there were wishes', () => {
     for (let seed = 1; seed <= 60; seed++) {
-      const [a, b] = [start(seed), start(seed, Rules.Between)];
+      const [a, b] = [start(seed, Rules.Stride), start(seed, Rules.Between)];
       while (!a.over) {
         a.play(decide(a, newChoice()));
         b.play(decide(b, newChoice()));
