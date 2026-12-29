@@ -219,7 +219,8 @@ describe('on my screen', () => {
 
   test('one tap plays the ball that goes in most, and not a corner or a lob', () => {
     let [n, sure] = [0, 0];
-    points(0, 60, (r, c) => {
+    // Over 600 points it is 0.804 with Rules 43 and with 44. Over 60 it was 0.804 and 0.777, which is only luck.
+    points(0, 600, (r, c) => {
       if (!(c.lunge > 0)) return;
       const start = startChoice(r);
       if (!(r.contacts[start.contact]!.lunge > 0)) return;
@@ -227,7 +228,7 @@ describe('on my screen', () => {
       expect(start).toEqual(plainChoice(r));
       sure += previewShot(r, start).chanceIn;
     });
-    expect(n).toBeGreaterThan(15);
+    expect(n).toBeGreaterThan(150);
     expect(sure / n).toBeGreaterThan(0.8);
   });
 

@@ -426,7 +426,7 @@ export class Puppet {
   readonly holds: (N3 | null)[] = [null, null, null, null, null];
   /** On which side the hands and the racket go past the chest, for every movement from one pose to another that is going on: in the picture before and in this one. */
   sides: [was: Map<string, Sides>, is: Map<string, Sides>] = [new Map(), new Map()];
-  /** Where the arm points that reaches for a ball that they don't get. */
+  /** Where the arm points that reaches for a ball that they don't get, as long as it is from the shoulder to the hand. */
   reaches: N3 | null = null;
   /** How far the racket goes around the body and the legs, and how fast that changes. */
   readonly clear = { is: { x: 0, y: 0, z: 0 }, by: { x: 0, y: 0, z: 0 } };

@@ -108,9 +108,11 @@ export const Rules = {
   Pinned: 42,
   /** A ball out of the air halfway up the court is hard to keep low and to place, and a pair only walks up behind a ball that the others have to lift. */
   Earned: 43,
+  /** A víbora is the sharper one of the two, from close enough. With everything in it, it is no longer the best shot from the back as well. */
+  Viper: 44,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
-export const NOW: Rules = Rules.Earned;
+export const NOW: Rules = Rules.Viper;
 
 /** The average attribute of a level 8 and of the very best, a level 0. */
 const NOVICE = 41;
@@ -134,7 +136,7 @@ export const CRAFT = {
    * What goes off the pace of a ball out of the air for every metre further from the net than `from`, up to `to`: a share of all that is faster
    * than `above`, in m/s. It is what makes a deep lob worth playing: from back there nobody hits a winner past two people who come to the net.
    */
-  far: { from: 2.5, to: 6.5, above: 12, less: { smash: 0.14, kick: 0.105, volley: 0.2, vibora: 0.13, bandeja: 0.11 } as Partial<Record<Shot, number>> },
+  far: { from: 2.5, to: 6.5, above: 12, less: { smash: 0.14, kick: 0.105, volley: 0.2, vibora: 0.165, bandeja: 0.11 } as Partial<Record<Shot, number>> },
   /**
    * From this green on a smash gets wilder, and a flat one also softer more quickly: whoever is new to it hits their flat smash harder than their
    * kick. `rest` is the share of `muscle` that counts from there on, `wild` the extra spread at level 8.
@@ -267,8 +269,10 @@ export const CRAFT = {
   pinned: { high: 0.62, low: 0.25, from: 7, to: 8.6, up: 0.6, rise: 1.2, lob: 1, glass: 0.02 },
 };
 
+/** What counted before `Rules.Viper`. */
+const THIRTEENTH: typeof CRAFT = { ...CRAFT, far: { ...CRAFT.far, less: { ...CRAFT.far.less, vibora: 0.13 } } };
 /** What counted before `Rules.Earned`. */
-const TWELFTH: typeof CRAFT = { ...CRAFT, midway: { ...CRAFT.midway, wide: 0, rise: 0 } };
+const TWELFTH: typeof CRAFT = { ...THIRTEENTH, midway: { ...CRAFT.midway, wide: 0, rise: 0 } };
 /** What counted before `Rules.Pinned`. */
 const ELEVENTH: typeof CRAFT = { ...TWELFTH, pinned: { ...CRAFT.pinned, up: 0, rise: 0 } };
 /** What counted before `Rules.Force`. */
@@ -321,7 +325,7 @@ const FIRST: typeof CRAFT = {
 };
 /** What counted from then until `Rules.Master`. */
 const SECOND: typeof CRAFT = { ...THIRD, precise: { plain: 0.3, fine: 0.25, master: 0 } };
-export const dialsOf = (rules: Rules): typeof CRAFT => (rules === Rules.Craft ? FIRST : rules < Rules.Master ? SECOND : rules < Rules.Jam ? THIRD : rules < Rules.Climb ? FOURTH : rules < Rules.Outside ? FIFTH : rules < Rules.Press ? SIXTH : rules < Rules.Tempo ? SEVENTH : rules < Rules.Rise ? EIGHTH : rules < Rules.Ready ? NINTH : rules < Rules.Force ? TENTH : rules < Rules.Pinned ? ELEVENTH : rules < Rules.Earned ? TWELFTH : CRAFT);
+export const dialsOf = (rules: Rules): typeof CRAFT => (rules === Rules.Craft ? FIRST : rules < Rules.Master ? SECOND : rules < Rules.Jam ? THIRD : rules < Rules.Climb ? FOURTH : rules < Rules.Outside ? FIFTH : rules < Rules.Press ? SIXTH : rules < Rules.Tempo ? SEVENTH : rules < Rules.Rise ? EIGHTH : rules < Rules.Ready ? NINTH : rules < Rules.Force ? TENTH : rules < Rules.Pinned ? ELEVENTH : rules < Rules.Earned ? TWELFTH : rules < Rules.Viper ? THIRTEENTH : CRAFT);
 
 export const averageOf = (a: Attributes): number => {
   let sum = 0;
