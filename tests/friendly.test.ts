@@ -20,7 +20,7 @@ describe('a friendly', () => {
   test('is an even match against every pair', () => {
     for (const r of RIVALS)
       for (const level of [0, 4]) {
-        const { won, played } = tryOut(friendly(r, 'allRounder', 'balanced', 5, level), 0, 12);
+        const { won, played } = tryOut(friendly(r, 'allRounder', 'balanced', 5, level), 0, 30);
         expect(won / played, `${r.id} at ${level}`).toBeGreaterThan(0.455);
         expect(won / played, `${r.id} at ${level}`).toBeLessThan(0.545);
       }
