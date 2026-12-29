@@ -86,6 +86,8 @@ export const Rules = {
   Ready: 34,
   /** Whoever just misses a ball throws themselves at it: with a last long step and everything stretched they still get a racket on it, but it comes back loose, slow and high. */
   Stretch: 35,
+  /** A flat smash that gets more and more topspin turns into a kick by itself: at the end of its dial it is what a kick is at the start of its own. */
+  Rolled: 36,
   /**
    * A smash is as hard to volley as it looks, a volley with everything in it is a hard ball, and a pair whose ball comes high off the glass of the
    * others, back to the net, doesn't stay there to be hit from close by.

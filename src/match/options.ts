@@ -52,7 +52,8 @@ export function waysOf(r: Rally): Way[] {
     .filter((c) => c.ok)
     .sort((a, b) => a.t - b.t)
     .map((c) => {
-      const shots = listed(c, r.isReturn);
+      // A kick is a smash with a lot of topspin, so it is on the bar of the smash: see `smash.ts`.
+      const shots = listed(c, r.isReturn).filter((s) => s !== 'kick');
       return { kind: c.kind, name: WAY_NAMES[c.kind === Kind.High && c.walls > 0 ? Kind.Glass : c.kind], contact: c, shots };
     });
 }
