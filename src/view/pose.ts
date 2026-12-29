@@ -5,14 +5,14 @@
  */
 import * as THREE from 'three';
 import { GATE, HALF_LENGTH, HALF_WIDTH } from '../sim/court.ts';
-import { moveFeet, type Dancing, type Hip, type Place } from './feet.ts';
+import { moveFeet, type Coming, type Dancing, type Hip, type Place } from './feet.ts';
 import { B, holds, inside, orient, other, type Dims, type Figure, type Joints } from './figure.ts';
 import { farTo, lungeSteps, lungeSwing, lungeWay } from './lunge.ts';
 import { ACTS, type Act } from './manner.ts';
 import { ABOVE, AWAY, OVER, CARRIED, CARRY, NECK, RAISED, READY, RELAXED, SHORT, SLUMP, SPIN, SPLIT_FROM, SPLIT_TOP, SWINGS, TOGETHER, UP, meets, upTo, type Cue, type Key, type N3, type Puppet, type Reaching, type SwingKind, type Swinging } from './motion.ts';
 import { baseYaw, mix, smooth, wrap, type P2 } from './space.ts';
 import { ALERT, PRO, SERVER, dip } from './strokes.ts';
-import { LASTS, goingOf, momentOf, muchOf, startOf, type Going, type Moment } from './take.ts';
+import { LASTS, goingOf, momentOf, muchOf, startOf, type Going, type Landing, type Moment } from './take.ts';
 import { TAKES } from './takes.ts';
 
 const V = (x = 0, y = 0, z = 0): THREE.Vector3 => new THREE.Vector3(x, y, z);
@@ -62,11 +62,21 @@ function steady(was: N3 | null, to: THREE.Vector3, axis: THREE.Vector3, most: nu
   return to.normalize().toArray();
 }
 
+/** Metres along the racket, from the hand, where its face is; and how much room the back and both legs need for it, to both sides and to the front or `up`. */
+const FACE = [0.16, 0.24, 0.32, 0.4] as const;
+const ROOM = [{ wide: 0.32, deep: 0.22, up: 0 }, { wide: 0.24, deep: 0.19, up: 0.8 }, { wide: 0.24, deep: 0.19, up: 0.8 }] as const;
+/** And past the end of the back or a leg less and less, over so many metres. How quickly the arm goes around them. */
+const ENDS = 0.12;
+const SWERVES = 45;
 /** The middle of the chest, for a body of 1.8 m: hands go around it, and not through it. */
 const HEART: N3 = [-0.04, 1.3, -0.04];
 
-/** From one direction to another along the shortest arc, with its length in between. */
-function arc(a: N3, b: N3, s: number, about: N3, up = 1): N3 {
+/** The way that the racket turns when there is none that is the shortest, and the same for a hand on the side of the racket and the free one. */
+const OUT: N3 = [-0.7, 0.7, 0.2];
+const AROUND: readonly [N3, N3] = [[-1, 0, 0.3], [1, 0, 0.3]];
+
+/** From one direction to another along the shortest arc, with its length in between. Between two that are nearly opposite there is no shortest one, and it goes `past`. */
+function arc(a: N3, b: N3, s: number, about: N3, past = OUT, up = 1): N3 {
   const p = tmp.a.set(a[0] - about[0], (a[1] - about[1]) * up, a[2] - about[2]);
   const q = tmp.b.set(b[0] - about[0], (b[1] - about[1]) * up, b[2] - about[2]);
   const [lp, lq] = [p.length(), q.length()];
@@ -74,8 +84,11 @@ function arc(a: N3, b: N3, s: number, about: N3, up = 1): N3 {
   p.divideScalar(lp || 1);
   q.divideScalar(lq || 1);
   const angle = Math.acos(clamp(p.dot(q), -1, 1));
-  if (angle > 0.02 && angle < 3) p.multiplyScalar(Math.sin((1 - s) * angle) / Math.sin(angle)).addScaledVector(q, Math.sin(s * angle) / Math.sin(angle));
+  const opposite = smooth((angle - 2.7) / 0.35);
+  if (opposite > 0) tmp.c.copy(p).multiplyScalar((1 - s) ** 2).addScaledVector(q, s * s).addScaledVector(tmp.d.set(...past), 2 * s * (1 - s)).normalize();
+  if (angle > 0.02 && opposite < 1) p.multiplyScalar(Math.sin((1 - s) * angle) / Math.sin(angle)).addScaledVector(q, Math.sin(s * angle) / Math.sin(angle));
   else p.lerp(q, s).normalize();
+  if (opposite > 0) p.lerp(tmp.c, opposite).normalize();
   return [about[0] + p.x * long, about[1] + (p.y * long) / up, about[2] + p.z * long];
 }
 
@@ -90,7 +103,7 @@ const ELBOWS = [['elbow', ELBOW], ['bow', BOW]] as const;
 /** `s` for the hands, `d` for the racket, which follows later. */
 function mixKey(a: Key, b: Key, s: number, d = s): Key {
   const out: Key = {
-    u: 0, r: arc(a.r, b.r, s, HEART), d: arc(a.d, b.d, d, ZERO), l: arc(a.l, b.l, s, HEART), twist: mix(a.twist, b.twist, s), pitch: mix(a.pitch, b.pitch, s), low: mix(a.low, b.low, s),
+    u: 0, r: arc(a.r, b.r, s, HEART, AROUND[0]), d: arc(a.d, b.d, d, ZERO), l: arc(a.l, b.l, s, HEART, AROUND[1]), twist: mix(a.twist, b.twist, s), pitch: mix(a.pitch, b.pitch, s), low: mix(a.low, b.low, s),
   };
   for (const k of EXTRAS) if (a[k] || b[k]) out[k] = mix(a[k] ?? 0, b[k] ?? 0, s);
   for (const [k, usual] of ELBOWS) {
@@ -139,6 +152,13 @@ const HANGS_HEAD = 0.28;
 const PUSHES = 0.45;
 /** And how many seconds before a foot comes down they begin with it. */
 const SOON = 0.1;
+/**
+ * On a walk between two points: how much lower the hips are than for somebody who stands up straight, and how much more for somebody who can't any more, in
+ * metres; how straight a leg gets, as a part of how long it is; and what `SINKS` and `PUSHES` are then.
+ */
+const STROLL = { low: 0.012, tired: 0.02, long: 0.995, sinks: 0.1, pushes: 0.8 } as const;
+/** How close an ankle gets to the hip at the most, as a part of how long the leg is. */
+const HEEL = 0.3;
 /** How much closer a heel has to bring a leg that is too short to the floor to come up for it, in metres for every radian. */
 const HELPS = 0.05;
 /** How far somebody leans into speeding up and braking, in radians for every metre per second per second. */
@@ -297,7 +317,7 @@ function chestOf(key: Key, { hipY, s, rest }: Dims, left: boolean): Chest {
   return { at, turn, back: turn.clone().invert() };
 }
 
-const tmp = { a: V(), b: V(), c: V(), m: M(), q: Q(), r: Q() };
+const tmp = { a: V(), b: V(), c: V(), d: V(), m: M(), q: Q(), r: Q() };
 const j = {
   hips: V(), waist: V(), chest: V(), neck: V(), head: V(), shL: V(), shR: V(), hip: V(), handL: V(), handR: V(), elL: V(), elR: V(), swayL: V(), swayR: V(), knee: V(), ankle: V(), ball: V(),
   dir: V(), front: V(), up: V(), pole: V(), grip: V(), clav: V(), fist: V(),
@@ -680,10 +700,13 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean): Reaching['to'] {
     - (g.hips[1]! * legs + idle[1]! * wait + mix(0.011, 0.02, a.skill) * lively * Math.abs(Math.sin(beat))) * D.s;
   const deepest = (1 - LOWEST) * D.hipY;
   // Not suddenly: the last bit goes slower and slower.
-  const low = wish < 0.7 * deepest ? wish : deepest * (0.7 + 0.3 * Math.tanh((wish / deepest - 0.7) / 0.3));
+  const wished = wish < 0.7 * deepest ? wish : deepest * (0.7 + 0.3 * Math.tanh((wish / deepest - 0.7) / 0.3));
+  /** Between two points people walk and stand with their legs nearly straight: how high the hips are only depends on their feet. */
+  const strolls = smooth((carry - 0.3) / 0.7) * (1 - inSwing);
+  const low = mix(wished, (STROLL.low + STROLL.tired * p.tired) * D.s, strolls);
   // Hips come down for feet that stand far away, as far as the legs need.
-  const long = (D.thigh + D.shin) * 0.985;
-  const sinkable = clamp(deepest - low, 0, SINKS * D.s);
+  const long = (D.thigh + D.shin) * mix(0.985, STROLL.long, strolls);
+  const sinkable = clamp(deepest - low, 0, mix(SINKS, STROLL.sinks, strolls) * D.s);
   let sinks = 0;
   p.feet?.forEach((foot, i) => {
     if (foot.k >= 0 && foot.left > SOON) return;
@@ -694,7 +717,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean): Reaching['to'] {
     const way = wrap(foot.yaw - yaw) * hand;
     // The leg at the back pushes off with the heel higher, before the hips come down for it.
     const behind = smooth((-(x * Math.sin(way) + z * Math.cos(way)) / D.s - 0.2) / 0.25);
-    const [up, toes] = [clamp(foot.lift + PUSHES * behind, 0, Math.max(1, foot.lift)), Math.abs(ankle.z - ball.z)];
+    const [up, toes] = [clamp(foot.lift + mix(PUSHES, STROLL.pushes, strolls) * behind, 0, Math.max(1, foot.lift)), Math.abs(ankle.z - ball.z)];
     const heel = flowing * Math.hypot(toes, ankle.y - ball.y) * Math.sin(up);
     const ahead = flowing * (toes * (1 - Math.cos(up)) + (ankle.y - ball.y) * Math.sin(up));
     const far = Math.hypot(Math.abs(x + Math.sin(way) * ahead) - Math.abs(hip.x), z + Math.cos(way) * ahead);
@@ -831,6 +854,41 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean): Reaching['to'] {
     const least = FOLDS * (D.upper + D.fore);
     h.addScaledVector(tmp.a.set(0.35 * side, -0.2, 0.9).applyMatrix4(rot.chest), (side > 0 ? 1 : giving) * least * Math.exp(-((h.distanceTo(shoulder) / least) ** 2)));
   };
+  /** On its way from one side to the other the racket goes around in front of the body and over the legs, and not through them. */
+  const clears = (h: THREE.Vector3): void => {
+    // Between or behind the legs it has to go for some tricks.
+    const free = a.swings.reduce((least, s) => (s.trick ? Math.min(least, smooth(Math.abs(t - s.t) - 0.5)) : least), giving);
+    const [moved, front] = [V(), V(0, 0, 1).applyMatrix4(rot.pelvis).setY(0).normalize()];
+    for (const [i, { wide, deep, up }] of ROOM.entries()) {
+      const [from, to] = i ? [joint(i > 1 ? 'hipR' : 'hipL', V()).sub(middle).applyMatrix4(rot.pelvis).add(hips), V(...p.knees[i - 1]!)] : [hips, chestAt];
+      const along = V().subVectors(to, from);
+      const long = Math.max(0.05, along.length());
+      along.divideScalar(long);
+      const way = front.clone().setY(up);
+      way.addScaledVector(along, -way.dot(along)).normalize();
+      let most = 0;
+      for (const u of FACE) {
+        const at = tmp.a.copy(j.fist).add(moved).addScaledVector(j.dir, u * D.s).sub(from);
+        const k = at.dot(along);
+        const beyond = clamp(1 - Math.max(-k, k - long) / (ENDS * D.s), 0, 1);
+        at.addScaledVector(along, -k);
+        const far = at.dot(way);
+        const side = Math.sqrt(Math.max(0, at.lengthSq() - far * far)) / (wide * D.s);
+        if (side < 1) most = Math.max(most, beyond * smooth((far + 0.25) / 0.15) * (deep * D.s * (1 - side * side) ** 2 - far));
+      }
+      moved.addScaledVector(way, most);
+    }
+    // The arm swings around them, and doesn't jump.
+    const e = Math.exp(-SWERVES * p.dt);
+    for (const i of ['x', 'y', 'z'] as const) {
+      const off = p.clear.is[i] - moved[i];
+      const by = (p.clear.by[i] + SWERVES * off) * p.dt;
+      p.clear.is[i] = moved[i] + e * (off + by);
+      p.clear.by[i] = e * (p.clear.by[i] - SWERVES * by);
+      if (Math.abs(p.clear.is[i]) + Math.abs(p.clear.by[i]) < 1e-6) p.clear.is[i] = p.clear.by[i] = 0;
+      h[i] += free * p.clear.is[i];
+    }
+  };
   const gives = (h: THREE.Vector3): void => {
     let [x, z] = toWorld(h.x, h.z);
     x += a.x;
@@ -913,6 +971,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean): Reaching['to'] {
   p.holds[3] = wrist;
   const wanted = tmp.c.copy(j.handR).sub(j.fist).clone();
   unfolds(j.handR, j.shR, -1);
+  clears(j.handR);
   gives(j.handR);
   p.holds[1] = steady(p.holds[1]!, j.pole, tmp.a.subVectors(j.handR, j.shR), most);
   reach(j.shR, j.handR, D.upper, D.fore, j.pole, j.elR);
@@ -1022,16 +1081,21 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean): Reaching['to'] {
     const { root, feet: lands } = dance.going;
     const body = onCourt(root);
     [drift.x, drift.z] = [a.vx - body.x, a.vz - body.z];
+    const nextOf = (step: Landing | undefined): Coming | undefined => {
+      if (!step) return undefined;
+      const to = onCourt(step, sinT, cosT);
+      return { x: a.x + to.x, z: a.z + to.z, left: step.left };
+    };
     steps = dance.feet.map(({ yaw: to, up, lift, k, ...at }, i) => {
       const [on, down] = [onCourt(at), onCourt(lands[i]!, sinT, cosT)];
-      return { x: a.x + on.x, z: a.z + on.z, yaw: faces + to * hand, up: up * size, lift, k, land: { x: a.x + down.x, z: a.z + down.z }, left: lands[i]!.left };
+      return { x: a.x + on.x, z: a.z + on.z, yaw: faces + to * hand, up: up * size, lift, k, land: { x: a.x + down.x, z: a.z + down.z }, left: lands[i]!.left, next: nextOf(lands[i]!.next) };
     }) as [Dancing, Dancing];
   }
   // A last long step to a ball has steps of its own.
   const far = a.swings.find((s) => s.lunge && Math.abs(t - s.t) < 0.7);
   const reaches = far ? lungeSteps(far.lunge!, far.at, t - far.t, D.s, yaw, { x: ex, z: ez }) : null;
   if (reaches) drift.x = drift.z = 0;
-  const feet = moveFeet(p, { dance: reaches ?? steps, led: flowing > 0.5 && !reaches, drift, x: a.x, z: a.z, vx: a.vx, vz: a.vz, left: { x: ex, z: ez }, places: [place(1), place(-1)], s: D.s, air, busy: near > 0.3 || a.keen, eager: a.relaxed ? 0 : carry > 0 ? SETTLES * carry : after > 0 ? 0 : a.skill, gait, ahead: p.course, hips: [middleOf('hipL', 'ankleL'), middleOf('hipR', 'ankleR')], half: halfOf(a), out: a.out ?? false, low: smooth((low / deepest - 0.35) / 0.5) });
+  const feet = moveFeet(p, { dance: reaches ?? steps, led: flowing > 0.5 && !reaches, drift, x: a.x, z: a.z, vx: a.vx, vz: a.vz, left: { x: ex, z: ez }, places: [place(1), place(-1)], s: D.s, air, busy: near > 0.3 || a.keen, eager: a.relaxed ? 0 : carry > 0 ? SETTLES * carry : after > 0 ? 0 : a.skill, gait, ahead: p.course, calm: strolls, hips: [middleOf('hipL', 'ankleL'), middleOf('hipR', 'ankleR')], half: halfOf(a), out: a.out ?? false, low: smooth((low / deepest - 0.35) / 0.5) });
   const facing = Math.atan2(rot.pelvis.elements[8]!, rot.pelvis.elements[10]!);
   feet.forEach((foot, i) => {
     const side = i ? -1 : 1;
@@ -1063,6 +1127,9 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean): Reaching['to'] {
       [short, roll] = [less, roll + 0.02];
     }
     ankleFor(roll);
+    // No knee bends so far that the heel is in the hip.
+    const [folded, aside] = [HEEL * (D.thigh + D.shin), Math.hypot(j.ankle.x - hip.x, j.ankle.z - hip.z)];
+    if (aside < folded) j.ankle.y = Math.min(j.ankle.y, hip.y - Math.sqrt(folded * folded - aside * aside));
     // A knee goes the way of the toes, but not further from the way of the hips than it can.
     const knee = facing + clamp(wrap(way - facing), -0.9, 0.9) * 0.6;
     const ahead = (from: THREE.Vector3, to: THREE.Vector3, out: THREE.Vector3): THREE.Vector3 => {
@@ -1086,6 +1153,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean): Reaching['to'] {
     reach(hip, j.ankle, D.thigh, D.shin, j.pole, j.knee);
     const kneeAhead = (): THREE.Vector3 => (kick > 0 ? j.front.set(j.pole.x, 0, j.pole.z) : j.front.set(Math.sin(knee), 0, Math.cos(knee)));
     ahead(hip, j.knee, kneeAhead());
+    j.knee.toArray(p.knees[i]!);
     set(thigh, orient(tmp.m, hip, j.up.subVectors(hip, j.knee), j.front));
     ahead(j.knee, j.ankle, kneeAhead());
     set(shin, orient(tmp.m, j.knee, j.up.subVectors(j.knee, j.ankle), j.front));

@@ -42,8 +42,8 @@ export interface Sole extends P2 {
   /** How far it is on its way, from 0 to 1, or -1 when it stands. */
   k: number;
 }
-/** Where a foot comes down in how many seconds, seen from where the body is now. */
-export interface Landing extends P2 { left: number }
+/** Where a foot comes down in how many seconds, seen from where the body is now. And for one that stands and leaves the floor soon: the same for that next step. */
+export interface Landing extends P2 { left: number; next?: Landing | undefined }
 /** How fast the body goes at a moment, in metres per second, and where both feet are heading. */
 export interface Going { root: P2; feet: readonly [Landing, Landing] }
 
