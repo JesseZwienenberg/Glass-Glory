@@ -646,6 +646,7 @@ export class Director {
     this.level = level;
     this.hall.quality(level);
     this.post.soft = level > 0;
+    this.troupe.loose = level > 0;
     this.resize();
   }
 

@@ -75,6 +75,8 @@ const RUN = [0.75, 0.5] as const;
 const BRACE = 0.045;
 /** A foot on its way goes no faster than this: metres per second for somebody who hardly moves, and how much more for every metre per second of the body. */
 const FASTEST = [5, 2.2] as const;
+/** And turns no faster than this, in radians per second. */
+const SPINS = 12;
 /** How hard a leg can push a foot on or stop it, in metres per second per second. */
 const HARDEST = 170;
 /** How high a foot is that goes over the floor at `at` metres per second or more, until this many seconds before it comes down. */
@@ -210,7 +212,7 @@ export function moveFeet(p: Puppet, g: Ground): [Foot, Foot] {
   const v = Math.hypot(g.vx, g.vz);
   const now: Now = {
     g, dt, most: FASTEST[0] + FASTEST[1] * v,
-    turn: (f, yaw, quick) => { f.yaw += wrap(yaw - f.yaw) * (1 - Math.exp(-quick * dt)); },
+    turn: (f, yaw, quick) => { f.yaw += clamp(wrap(yaw - f.yaw) * (1 - Math.exp(-quick * dt)), -SPINS * dt, SPINS * dt); },
     short: (i) => {
       const [f, hip] = [feet[i]!, g.hips[i]!];
       if (f.k >= 0) return false;
@@ -270,8 +272,11 @@ export function moveFeet(p: Puppet, g: Ground): [Foot, Foot] {
     const had = before[i]!;
     // Whatever goes over the floor is off the floor.
     if (f.k >= 0) f.up = Math.max(f.up, CLEAR.high * g.s * smooth(Math.hypot(f.vx, f.vz) / CLEAR.at) * smooth(f.left / CLEAR.down));
+    // In the last moments it only goes down, whatever another recording that has just begun says.
+    if (f.k >= 0 && f.left < CLEAR.down) f.up = Math.min(f.up, had.up);
     f.lift = had.heel + clamp(f.lift - had.heel, -QUICK[0] * dt, QUICK[0] * dt);
-    f.up = had.up + clamp(f.up - had.up, -QUICK[1] * dt, QUICK[1] * dt);
+    // It leaves the floor slowly.
+    f.up = had.up + clamp(f.up - had.up, -QUICK[1] * dt, Math.min(QUICK[1], 2.2 + 45 * had.up) * dt);
   });
   p.running = run;
   return feet;
@@ -348,6 +353,8 @@ function runs(p: Puppet, v: number, now: Now): void {
 
 /** Up to how many metres per second away from the take somebody begins to make its steps, and goes on with them. Beyond that the steps are their own. */
 const DRIFTS = [0.9, 1.4] as const;
+/** How far the toes of a foot in the air point away from where the hips go, at most, in radians. */
+const STRAIGHT = 0.35;
 /** Metres that a foot may stand from where it is in the take, before it makes a step of its own: less for somebody who plays well and has waited there for a while. */
 const ASIDE = 0.3;
 const NEAT = 0.12;
@@ -383,7 +390,9 @@ function dances(feet: [Foot, Foot], dance: readonly [Dancing, Dancing], now: Now
       }
       lift(f);
     }
-    turn(f, to.yaw, 18);
+    // Of a foot that hangs down in a recording it is hardly clear which way it points. In the air it goes with the hips.
+    const way = g.places[i]!.yaw;
+    turn(f, flies ? way + clamp(wrap(to.yaw - way), -STRAIGHT, STRAIGHT) : to.yaw, 18);
     f.lift += (to.lift - f.lift) * (1 - Math.exp(-20 * dt));
     f.up = Math.max(to.up, flies ? 0 : 0.05 * g.s * Math.sin(Math.PI * f.k));
     const place = flies ? to.land : to;
