@@ -80,9 +80,11 @@ export const Rules = {
    * all. An overhead takes time to get ready for and a ball that comes down. And a hard ball goes back best the way it came.
    */
   Reflex: 32,
+  /** Whoever goes to a place of their own after a hit also goes around the partner they change sides with, and nobody jogs to a ball that is theirs. */
+  Aside: 33,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
-export const NOW: Rules = Rules.Reflex;
+export const NOW: Rules = Rules.Aside;
 
 /** The average attribute of a level 8 and of the very best, a level 0. */
 const NOVICE = 41;

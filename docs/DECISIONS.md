@@ -584,3 +584,5 @@ One line each: what was chosen, and why.
 - **Straight back stands ready for a hard ball, and it is the cheapest**: that is what Jesse says real players do, and somebody who wants another corner sees what it costs in the circle.
 - **At level 0 staying back is nearly as good as walking up now**: the drives there are so hard that the net has less time than anybody. Taking that away again would mean taking away the reflexes of people who stand 7 to 9 metres from a full drive, and lower levels keep the net as it was.
 - **Points from before keep what there was then**: all saved points of Rules 5 to 31 play back the same to the last bit.
+- **Whoever has the ball runs to it as without a swipe**: a swipe is about where the pair wants to be, and somebody who jogs to their own ball stops short of it and has to fly the last metres.
+- **When somebody looks up and takes the ball another way, that is not in the log, so nothing we call after it may depend on it**: otherwise about 1 in 200 points with a lot of calling can't be played again exactly, and the analysis or a reload has to give up on some of them.
