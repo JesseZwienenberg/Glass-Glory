@@ -289,7 +289,8 @@ const FAST = 0.5;
 const SPUN = 0.7;
 
 /** How the ball feels, from the time to spare and everything else that makes it hard. */
-export function feelOf(c: Contact): 'Comfortable' | 'No time to swing' | 'Hurried' | 'Stretched' | 'Very fast' | 'Full of spin' | 'Hard at your feet' | 'Hard at your body' {
+export function feelOf(c: Contact): 'Comfortable' | 'At full stretch' | 'No time to swing' | 'Hurried' | 'Stretched' | 'Very fast' | 'Full of spin' | 'Hard at your feet' | 'Hard at your body' {
+  if (c.lunge > 0) return 'At full stretch';
   if (noTime(c)) return 'No time to swing';
   if (c.jam >= JAMMED) return c.z < 0.8 || c.kind === Kind.Ground ? 'Hard at your feet' : 'Hard at your body';
   if (c.slack < 0.12 || c.barely) return 'Stretched';

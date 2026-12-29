@@ -4,6 +4,7 @@ import { describe, expect, test } from 'vitest';
 import { bodyOf, dress } from '../src/data/cast.ts';
 import { ballAt, place, type Film, type Stroke } from '../src/match/film.ts';
 import { Session, newSave } from '../src/match/session.ts';
+import { Kind } from '../src/sim/contact.ts';
 import { B } from '../src/view/figure.ts';
 import { meets, swingOf, type SwingKind } from '../src/view/motion.ts';
 import { looks } from '../src/view/space.ts';
@@ -77,6 +78,38 @@ describe('the strokes of good players', () => {
     expect(off.length).toBeGreaterThan(300);
     expect(off[Math.floor(off.length * 0.95)]).toBeLessThan(0.01);
     expect(off.at(-1)).toBeLessThan(0.1);
+  });
+
+  test('block a ball above the head with the arm and the racket up, and hardly a jump', () => {
+    let seen = 0;
+    for (const f of best) {
+      if (seen >= 24) break;
+      f.strokes.forEach((s, i) => {
+        if (s.trick || s.shot !== 'volley' || s.contact.kind !== Kind.Volley || s.contact.lunge > 0 || s.contact.z < 1) return;
+        // The same one, but higher and with no time for more than a block.
+        const contact = Object.assign(Object.create(Object.getPrototypeOf(s.contact) as object) as typeof s.contact, s.contact, { z: 2.5, reflex: 1 });
+        const high: Film = { ...f, strokes: f.strokes.map((x, k) => (k === i ? { ...s, contact } : x)) };
+        const { figure: { bones, dims } } = troupe.actors[s.hitter]!;
+        const at = (b: number): THREE.Vector3 => new THREE.Vector3().setFromMatrixPosition(bones[b]!.matrixWorld);
+        let was: THREE.Vector3 | null = null;
+        for (let k = -48; k <= 18; k++) {
+          const t = s.at + k / 60;
+          const [, x, y, z] = ballAt(f, t);
+          troupe.update(high, t, 1 / 60, { x, y: z, z: -y });
+          // The shortest of them has to jump 22 centimetres for a ball at 2.5 metres, from their toes. With the racket aside it was up to 80.
+          expect(at(B.pelvis).y).toBeLessThan(dims.hipY + 0.42);
+          const hand = at(B.racket);
+          if (was && k > -15) expect(hand.distanceTo(was) * 60).toBeLessThan(16);
+          was = hand;
+          if (k === 0) {
+            expect(new THREE.Vector3(0, dims.sweet, 0).applyMatrix4(bones[B.racket]!.matrixWorld).distanceTo(new THREE.Vector3(contact.x, contact.z, -contact.y))).toBeLessThan(0.02);
+            expect(new THREE.Vector3().setFromMatrixColumn(bones[B.racket]!.matrixWorld, 1).normalize().y).toBeGreaterThan(0.8);
+          }
+        }
+        seen++;
+      });
+    }
+    expect(seen).toBeGreaterThanOrEqual(24);
   });
 
   test('boast with the back to the net, forehand or backhand, whichever side the ball is on then', () => {

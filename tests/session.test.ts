@@ -508,9 +508,12 @@ describe('running along', () => {
   });
 
   test('nobody listens while time stands still or once the ball is dead', () => {
-    const s = new Session(newSave(setupFor(5), 0));
-    s.skip();
-    s.begin();
+    // A point in which the ball comes to me.
+    const s = Array.from({ length: 20 }, (_, i) => new Session(newSave(setupFor(5 + i), 0))).find((x) => {
+      x.skip();
+      x.begin();
+      return x.moment().kind === 'shot' || (stepOn(x) && x.moment().kind === 'shot');
+    })!;
     let stops = 0;
     while (s.moment().kind !== 'done') {
       if (s.moment().kind === 'shot') {

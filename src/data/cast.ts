@@ -56,15 +56,15 @@ export const RIVALS: Rivals[] = [
   {
     id: 'bar', title: 'The bar committee', line: 'Here for the third half. Do not underestimate the lob.', chemistry: 0.9,
     players: [
-      { id: 'wim-blom', name: 'Wim', side: 'left', style: 'lobber', form: [-1.5, -1.9, -1.8], body: body({ face: 'm07', height: 1.84, girth: 1.32, shoulders: 1.08, belly: 1, shoes: '#ff5a36', racketFace: '#2f6bff', stoop: 0.1, stance: 1.3 }) },
-      { id: 'ruben-kok', name: 'Ruben', side: 'right', style: 'bomber', form: [-1.5, -1.9, -1.8], body: body({ face: 'm15', height: 2.0, girth: 1.26, shoulders: 1.2, belly: 0.6, racketFace: '#ff5a36', stoop: 0.05, stance: 1.2 }) },
+      { id: 'wim-blom', name: 'Wim', side: 'left', style: 'lobber', form: [-1.05, -1.65, -2.1], body: body({ face: 'm07', height: 1.84, girth: 1.32, shoulders: 1.08, belly: 1, shoes: '#ff5a36', racketFace: '#2f6bff', stoop: 0.1, stance: 1.3 }) },
+      { id: 'ruben-kok', name: 'Ruben', side: 'right', style: 'bomber', form: [-1.05, -1.65, -2.1], body: body({ face: 'm15', height: 2.0, girth: 1.26, shoulders: 1.2, belly: 0.6, racketFace: '#ff5a36', stoop: 0.05, stance: 1.2 }) },
     ],
   },
   {
     id: 'tennis', title: 'Straight from tennis', line: 'Heavy drives, new shoes, and a deep mistrust of glass.', chemistry: 0.4,
     players: [
-      { id: 'sanne-vos', name: 'Sanne', side: 'left', style: 'exTennis', form: [0.1, 0.65, -0.45], body: body({ face: 'w01', height: 1.88, girth: 0.86, shoulders: 0.88, skirt: true, racketFace: '#e6f23c', stoop: 0.02, stance: 0.95 }) },
-      { id: 'joost-prins', name: 'Joost', side: 'right', style: 'exTennis', form: [0.1, 0.65, -0.45], body: body({ face: 'm16', height: 2.05, girth: 0.92, shoulders: 1.05, cap: '#f3f6fb', racketFace: '#7fd4c1', stoop: 0, stance: 1 }) },
+      { id: 'sanne-vos', name: 'Sanne', side: 'left', style: 'exTennis', form: [0.5, 0.95, -0.45], body: body({ face: 'w01', height: 1.88, girth: 0.86, shoulders: 0.88, skirt: true, racketFace: '#e6f23c', stoop: 0.02, stance: 0.95 }) },
+      { id: 'joost-prins', name: 'Joost', side: 'right', style: 'exTennis', form: [0.5, 0.95, -0.45], body: body({ face: 'm16', height: 2.05, girth: 0.92, shoulders: 1.05, cap: '#f3f6fb', racketFace: '#7fd4c1', stoop: 0, stance: 1 }) },
     ],
   },
   {
@@ -77,8 +77,8 @@ export const RIVALS: Rivals[] = [
   {
     id: 'youth', title: 'The youth plan', line: 'Seventeen, tireless, and annoyingly polite.', chemistry: 0.6,
     players: [
-      { id: 'lotte-kuiper', name: 'Lotte', side: 'left', style: 'counterpuncher', form: [-0.1, 0.7, -0.05], body: body({ face: 'w02', height: 1.8, girth: 0.82, shoulders: 0.86, skirt: true, racketFace: '#59e0ff', stoop: 0.03, stance: 1.15 }) },
-      { id: 'daan-visser', name: 'Daan', side: 'right', style: 'netHunter', form: [-0.1, 0.7, -0.05], body: body({ face: 'm11', height: 1.96, girth: 0.86, shoulders: 0.98, headband: '#0f1c3a', racketFace: '#ff5a36', stoop: 0.02, stance: 1.05 }) },
+      { id: 'lotte-kuiper', name: 'Lotte', side: 'left', style: 'counterpuncher', form: [0.1, 0.8, -0.05], body: body({ face: 'w02', height: 1.8, girth: 0.82, shoulders: 0.86, skirt: true, racketFace: '#59e0ff', stoop: 0.03, stance: 1.15 }) },
+      { id: 'daan-visser', name: 'Daan', side: 'right', style: 'netHunter', form: [0.1, 0.8, -0.05], body: body({ face: 'm11', height: 1.96, girth: 0.86, shoulders: 0.98, headband: '#0f1c3a', racketFace: '#ff5a36', stoop: 0.02, stance: 1.05 }) },
     ],
   },
 ];

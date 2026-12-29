@@ -5,6 +5,11 @@ import type { Attributes } from './types.ts';
 
 /** Distance from body to ball at full stretch. */
 export const STRETCH = 1.45;
+/**
+ * What a last long step and a stretched body add to that, in metres, for a ball that is out of reach otherwise: `best` at level 0, `least` at level 8, and a tired one gets `tired` of it less.
+ * It is no longer a stroke, only a racket that gets there: see `Contact.lunge`.
+ */
+export const LUNGE = { best: 0.4, least: 0.15, tired: 0.3 };
 /** Running back from the net is slower than running in: you turn, or you shuffle. */
 const RETREAT = 0.26;
 
@@ -18,6 +23,8 @@ export interface Legs {
   acceleration: number;
   /** Distance from body to ball at full stretch. */
   stretch: number;
+  /** Metres that they get further than that when they throw themselves at it: see `LUNGE`. */
+  lunge: number;
   /** Share of the speed that is lost in running straight back. */
   retreat: number;
   /** How much they like to show off, 0 to 1: see `flairIn`. */
@@ -39,6 +46,7 @@ export function legsOf(a: Attributes, fatigue = 0, flair: Flair | null = null, r
     topSpeed: (3.48 + 0.0198 * a.speed) * (1 - 0.16 * tired),
     acceleration: (3.81 + 0.028 * a.speed) * (1 - 0.2 * tired),
     stretch: STRETCH,
+    lunge: 0,
     retreat: RETREAT,
     showy: 0,
     leap: 0,
@@ -57,6 +65,7 @@ export function legsOf(a: Attributes, fatigue = 0, flair: Flair | null = null, r
     legs.topSpeed = (legs.topSpeed + ((speed - 0.0198) * quick + own * by) * fresh) * (1 - slow.all.speed - slow.speed * green);
     legs.acceleration = (legs.acceleration + ((start - 0.028) * quick + (own * start * by) / speed) * fresh) * (1 - slow.all.start - slow.start * green);
   }
+  if (rules >= Rules.Stretch) legs.lunge = (LUNGE.best - (LUNGE.best - LUNGE.least) * Math.max(0, Math.min(1, greenOf(a)))) * (1 - LUNGE.tired * tired);
   if (own) {
     legs.reaction *= own.reaction;
     legs.topSpeed *= own.speed;
@@ -138,6 +147,23 @@ export function timeToReach(b: Body, legs: Legs, x: number, y: number, reach = 0
   const top = legs.topSpeed * k;
   const u0 = u <= 0 ? 0 : u > top ? top : u;
   return b.delay + legTime(d, u0, top, legs.acceleration * k);
+}
+
+/** How many metres this body still is from a point `t` seconds after the last hit, running there flat out: `timeToReach` the other way around, on court. */
+export function shortBy(b: Body, legs: Legs, x: number, y: number, t: number): number {
+  const glide = b.delay * GLIDE + turnOf(b);
+  const dx = x - b.x - b.vx * glide;
+  const dy = y - b.y - b.vy * glide;
+  const dist = Math.sqrt(dx * dx + dy * dy);
+  const dt = t - b.delay;
+  if (dt <= 0) return dist;
+  const u = (b.vx * dx + b.vy * dy) / dist;
+  const k = paceFor(b.y, dy, dist, legs.retreat);
+  const top = legs.topSpeed * k;
+  const acc = legs.acceleration * k;
+  const u0 = u <= 0 ? 0 : u > top ? top : u;
+  const tAcc = (top - u0) / acc;
+  return dist - (dt < tAcc ? u0 * dt + 0.5 * acc * dt * dt : (u0 + top) * 0.5 * tAcc + top * (dt - tAcc));
 }
 
 export interface Spot {
