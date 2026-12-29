@@ -230,6 +230,38 @@ describe('running along', () => {
     expect(seen.rally).toBeGreaterThan(50);
   });
 
+  test('an impatient second swipe does not take back a swap that still waits, and the lines come when it begins', () => {
+    const n = { again: 0, begun: 0, shown: 0 };
+    for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
+      let waited = false;
+      let news = -9;
+      whole(seed, 0, (s, t) => {
+        if (t < news) news = -9;
+        const { waits, crossed } = s.agreed;
+        if (waited && !waits && crossed && !s.film!.over) {
+          n.begun++;
+          news = t;
+        }
+        // My own swing comes first.
+        if (t - news < 0.8 && s.going(t) && s.going(t)!.since > news - 0.1) {
+          n.shown++;
+          news = -9;
+        }
+        waited = waits && s.film!.strokes.length > 0;
+        if (waits) {
+          expect(s.call(t, 'swap')).toBe(true);
+          expect(s.agreed.waits).toBe(true);
+          expect(s.agreed.crossed).toBe(crossed);
+          n.again++;
+        }
+        return s.taker > 1 && s.save.open!.steps.length > 1 && !waits && !crossed ? 'swap' : null;
+      });
+    }
+    expect(n.again).toBeGreaterThan(50);
+    expect(n.begun).toBeGreaterThan(10);
+    expect(n.shown / n.begun).toBeGreaterThan(0.9);
+  });
+
   test('nobody jumps in the film, however wildly I call', () => {
     let jumps = 0;
     let frames = 0;

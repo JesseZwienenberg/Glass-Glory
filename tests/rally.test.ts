@@ -4,7 +4,7 @@ import { contextOf, playBy, type PointContext } from '../src/sim/context.ts';
 import { SERVICE_LINE, facing, teamOf } from '../src/sim/court.ts';
 import { NOW, Rules } from '../src/sim/craft.ts';
 import { BACK, NET, lineDepth } from '../src/sim/formation.ts';
-import { JOG, STRETCH, bodyAt, legsOf, timeToReach, type Body, type Spot } from '../src/sim/movement.ts';
+import { JOG, STRETCH, bodyAt, jog, legsOf, timeToReach, type Body, type Spot } from '../src/sim/movement.ts';
 import { End, Ev, Flight, losesPoint, simulate } from '../src/sim/physics.ts';
 import { makePlayer, mindOf, plainPlayer } from '../src/sim/players.ts';
 import { decide } from '../src/sim/policy.ts';
@@ -418,6 +418,80 @@ describe('calling out to a partner', () => {
     expect(steps.reduce((a, b) => a + b) / steps.length).toBeGreaterThan(0.6);
     expect(steps.reduce((a, b) => a + b) / steps.length).toBeLessThan(2.5);
     expect(there / far).toBeGreaterThan(0.8);
+  });
+
+  test('whoever is running already keeps the speed they have, and loses hardly any ground', () => {
+    const n = { runs: 0, slow: 0 };
+    const lost: number[] = [];
+    for (let seed = 1; seed <= 600; seed++) {
+      const r = start(seed);
+      const ch = newChoice();
+      while (!r.over) {
+        r.play(decide(r, ch));
+        if (r.over || !theirs(r) || r.line !== NET || r.later[0] || r.later[1]) continue;
+        const t = first(r);
+        const best = r.contacts.reduce((a, c) => (c.ok && (!a.ok || c.comfort > a.comfort) ? c : a)).t;
+        const now = t * 0.6;
+        const called = new Rally(r.ctx).copyFrom(r);
+        called.call(0, now, 'up');
+        for (const i of [0, 1]) {
+          const was = at(r, i, now);
+          if (was.speed < 3 || was.depth - at(r, i, best).depth < 0.8) continue;
+          n.runs++;
+          expect(at(called, i, now + 0.02).speed).toBeGreaterThan(was.speed - 0.4);
+          if (at(called, i, now + 0.25).speed < 1.5) n.slow++;
+          lost.push(at(called, i, best).depth - at(r, i, best).depth);
+        }
+      }
+    }
+    expect(n.runs).toBeGreaterThan(50);
+    expect(n.slow / n.runs).toBeLessThan(0.1);
+    expect(lost.reduce((a, b) => a + b) / lost.length).toBeLessThan(0.4);
+  });
+
+  test('a calm run goes on from the speed that they had, never jumps and ends where it should', () => {
+    const rng = new Rng(8);
+    const { legs } = start(1).ctx.seats[0]!;
+    const [p, q] = [{ x: 0, y: 0, vx: 0, vy: 0 }, { x: 0, y: 0, vx: 0, vy: 0 }];
+    let off = 0;
+    for (let k = 0; k < 400; k++) {
+      const [speed, way] = [rng.next() * 4.8, rng.next() * 2 * Math.PI];
+      const b: Body = { x: 0, y: -8 + 5 * rng.next(), vx: speed * Math.cos(way), vy: speed * Math.sin(way), delay: 0, tx: -3 + 6 * rng.next(), ty: -9 + 7 * rng.next(), since: 0, keeps: true };
+      jog(b, legs, 0.1 + 2.4 * rng.next(), JOG);
+      bodyAt(b, legs, 1e-9, p);
+      if (Math.hypot(p.vx - b.vx, p.vy - b.vy) > 0.3) off++;
+      const h = 0.01;
+      for (let t = 1e-9; t < b.over! + 0.05; t += h) {
+        bodyAt(b, legs, t + h, q);
+        expect(Math.hypot(q.x - p.x - (h * (q.vx + p.vx)) / 2, q.y - p.y - (h * (q.vy + p.vy)) / 2)).toBeLessThan(0.003);
+        Object.assign(p, q);
+      }
+      expect(p.x).toBeCloseTo(b.tx, 6);
+      expect(p.y).toBeCloseTo(b.ty, 6);
+    }
+    expect(off).toBeLessThan(8);
+  });
+
+  test('who called back does not come forward because the partner has to', () => {
+    let seen = 0;
+    for (let seed = 1; seed <= 200; seed++) {
+      const r = start(seed);
+      const ch = newChoice();
+      while (!r.over) {
+        r.play(decide(r, ch));
+        if (r.over || r.hitter > 1 || r.contacts[Kind.Serve]!.ok) continue;
+        const mate = r.hitter ^ 1;
+        const t = first(r);
+        const now = t * 0.3;
+        const { depth } = at(r, mate, now);
+        const called = new Rally(r.ctx).copyFrom(r);
+        if (!called.call(0, now, 'back').length || depth > 7) continue;
+        seen++;
+        // Whoever was still running needs a step to stop.
+        if (at(r, mate, now).speed < 0.5) expect(at(called, mate, t).depth).toBeGreaterThan(depth - 0.1);
+      }
+    }
+    expect(seen).toBeGreaterThan(20);
   });
 
   test('nobody goes up into a smash: behind a short lob they wait for the next ball', () => {

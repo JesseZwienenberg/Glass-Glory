@@ -573,3 +573,8 @@ One line each: what was chosen, and why.
 - **In a replay "Head" and "Eyes" look at whoever hits the ball, also at my partner**: in a rally they look at the opponents, but then a replay said "Milan's volley finds the gap" while I stood there alone.
 - **Two fingers never skip a replay**: many people zoom with a thumb that stays where it is, and that looked like a tap.
 - **The cameras are folded in one button, and stay open once you have tapped it**: a replay is there to look at, and whoever is choosing wants to try more than one.
+- **Whoever is running already when I swipe keeps that speed** (found by the tester): a calm run began from nothing, so a swipe up in the middle of a run to the net stopped them nine out of ten times. A wish to go forward should never hold anybody back.
+- **A second swipe sideways doesn't cancel a swap that still waits**: it is impatience and not a change of mind, and the big word said "SWAP" both times. Once they have changed sides it does send them back.
+- **The corner says "Swap soon" as long as a swap waits, and the lines on the floor come when it begins**: at the swipe there is nothing to show yet.
+- **A swap begins when 55% of the way fits in, and not 60%**: they are just past each other then, it costs no points, and it happens a good deal more often before the point is over.
+- **"Back" never sends anybody forward**, also when the partner has to go up for the ball: that was the opposite of what I had just asked for.
