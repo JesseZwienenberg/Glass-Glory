@@ -259,6 +259,9 @@ export interface Swing {
   /** The take that goes with it, for people who play well, and how many seconds the ball is on its way. */
   take?: number | undefined;
   since?: number;
+  /** How fast the racket has to go for the ball to go as fast as it does, in metres per second, and which way it goes in the scene. Not known yet for a stroke that still has to be chosen. */
+  pace?: number;
+  to?: P2;
   /** They only get to it with a last long step: see `lunge.ts`. */
   lunge?: Lunge | undefined;
 }

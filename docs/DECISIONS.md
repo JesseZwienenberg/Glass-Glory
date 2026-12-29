@@ -682,3 +682,5 @@ One line each: what was chosen, and why.
 - **My own player is in the match that I watch, played by the computer**: then it is the same picture as when I play, with my outfit and the views from behind my head and through my eyes.
 - **Every point of it is shown from the serve, and rare moments are not replayed by themselves**: a replay goes on until somebody taps, and here nobody has to. The button for a replay is there.
 - **A watched match keeps the screen on for 20 minutes without a touch, and not for 4**: there is nothing to touch, but a phone that was put down should not play all night.
+- **A hard volley gets a punch on top of the filmed stroke, and not other films**: the match that was measured has only a few hard volleys, and with those alone everybody would hit the same one.
+- **How hard a stroke looks comes from the ball, and not from the power I chose**: a full volley from below the tape leaves at 50 km/h, and a big swing for that would be the same fault the other way around.
