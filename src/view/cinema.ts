@@ -29,7 +29,7 @@ export interface Scene {
 }
 
 /** How fast the film runs at its slowest, seconds around the hit in which it does, and seconds to get there and back. */
-const SLOW = 0.32;
+export const SLOW = 0.32;
 const SLOWEST = [-0.14, 0.12] as const;
 const EASE = 0.4;
 
@@ -289,13 +289,28 @@ export function scenesOf(film: Film, moments: readonly Moment[], aspect: number,
   return scenes.filter((s) => s.from < s.at - 0.2);
 }
 
-/** A part of a point for the ordinary camera, between two moments: nothing special about it, and no slower than it was. */
-export type Plain = Pick<Scene, 'from' | 'to'> & { shoot: null };
+/** A part of a point for the ordinary camera, between two moments: nothing special about it, and no slower than it was. With `of` it belongs to that moment, and is only there for whoever does not want the film crew. */
+export type Plain = Pick<Scene, 'from' | 'to'> & { shoot: null; of?: Moment };
 
 /** Seconds of film before the first hit and after the ball is dead, and how short a part for the ordinary camera may be: less is only a jump. */
 const LEAD = 0.5;
 const TAIL = 1;
 const SHORT = 0.7;
+
+/** Seconds of film before and after such a moment. From an ordinary camera it takes longer to see what is going on. */
+const MORE = [1.6, 0.6] as const;
+
+/** The same moments with more around them, see `Plain.of`. */
+export function widened(film: Film, scenes: readonly Scene[]): (Scene | Plain)[] {
+  const end = film.over!.at + TAIL;
+  let was = 0;
+  return scenes.flatMap((s, i) => {
+    const [from, to] = [Math.max(was, s.from - MORE[0]), Math.min(scenes[i + 1]?.from ?? Math.max(end, s.to), s.to + MORE[1])];
+    was = to;
+    const more = (from: number, to: number): Plain[] => (to > from ? [{ from, to, shoot: null, of: s.moment }] : []);
+    return [...more(from, s.from), s, ...more(s.to, to)];
+  });
+}
 
 /** A point once more, for whoever asked for it: from this stroke on as it was, and the moments in it from close by. Time only goes on. */
 export function rerun(film: Film, moments: readonly Moment[], from: number, aspect: number, still = false): (Scene | Plain)[] {

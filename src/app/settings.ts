@@ -2,7 +2,7 @@ import { effect, signal } from '@preact/signals';
 import { HOME_COURT, courtOf, type CourtId } from '../data/courts.ts';
 import { outfitOf, type OutfitId } from '../data/outfits.ts';
 import { LESSON_IDS, STOPS } from '../match/lessons.ts';
-import type { View } from '../view/director.ts';
+import type { View, Watch } from '../view/director.ts';
 import { get, put } from './store.ts';
 
 /** How fast a rally runs while I run along: 1 is real time. */
@@ -27,6 +27,8 @@ export interface Settings {
   found: number | null;
   /** Where I look from. */
   view: View;
+  /** And who films a replay. */
+  watch: Watch;
   tempo: Tempo;
   /** Where I like to play. */
   court: CourtId;
@@ -40,7 +42,7 @@ export interface Settings {
   school?: boolean;
 }
 
-const START: Settings = { sound: true, crowd: true, umpire: true, music: true, haptics: true, calm: null, quality: null, found: null, view: 'behind', tempo: 'normal', court: HOME_COURT, outfit: 'club', numbers: false, seen: [], school: true };
+const START: Settings = { sound: true, crowd: true, umpire: true, music: true, haptics: true, calm: null, quality: null, found: null, view: 'behind', watch: 'film', tempo: 'normal', court: HOME_COURT, outfit: 'club', numbers: false, seen: [], school: true };
 
 export const settings = signal<Settings>(START);
 

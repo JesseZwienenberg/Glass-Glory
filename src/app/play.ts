@@ -31,7 +31,7 @@ import { toScene } from '../view/space.ts';
 import type { Director, Live, Tag, View } from '../view/director.ts';
 import type { Stand } from '../view/guide.ts';
 import type { Layers } from '../view/overlay.ts';
-import { RAISED, showAgain, type Again } from './again.ts';
+import { RAISED, freshEyes, showAgain, watchWith, watching, type Again } from './again.ts';
 import { lab } from './lab.ts';
 import { TEMPOS, buzz, early, firstTime, settings } from './settings.ts';
 import { rising } from './taps.ts';
@@ -277,7 +277,7 @@ export class Play {
   stop(): void {
     this.stopped = true;
     this.clearTimers();
-    this.director.on = { ...this.director.on, freeze: undefined, over: undefined, end: undefined, again: undefined, drag: undefined, undrag: undefined, swipe: undefined };
+    this.director.on = { ...this.director.on, freeze: undefined, over: undefined, end: undefined, again: undefined, takes: undefined, drag: undefined, undrag: undefined, swipe: undefined };
     this.director.target = null;
     this.director.marks = null;
     this.director.invites = false;
@@ -302,7 +302,9 @@ export class Play {
 
   /** A tap skips whatever is only there to look at, but never the point itself. */
   tap(): void {
-    if (LOOKING.has(this.phase.value) || this.given.value) this.goOn();
+    // Whoever has stopped a replay wants to see the rest of it first.
+    if (this.phase.value === 'replay' && watching.peek().paused) watchWith(this.director, { paused: false });
+    else if (LOOKING.has(this.phase.value) || this.given.value) this.goOn();
   }
 
   private goOn(): void {
@@ -349,6 +351,7 @@ export class Play {
       };
       this.phase.value = 'replay';
       this.then = goOn;
+      freshEyes(this.director);
       this.director.replay(film, moments, RAISED);
     });
   }
@@ -412,6 +415,7 @@ export class Play {
     this.director.skip(() => {
       if (this.stopped) return;
       this.then = goOn;
+      if (!whole) freshEyes(this.director);
       showAgain(this.director, film, this.names, whole, (a) => { this.again.value = a; });
     }, held);
   }

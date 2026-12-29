@@ -22,6 +22,13 @@ export const Whistle = icon('M3 9h11l7-3v5h-4a6 6 0 1 1-11-2M9 6V3');
 export const Head = icon('M8.5 13a4 4 0 1 1 0-8 4 4 0 0 1 0 8zM2 21c0-7 13-7 13 0M16 5h3l3 8h-5');
 /** The court through my own eyes. */
 export const Eye = icon('M2 12c5-7 15-7 20 0-5 7-15 7-20 0zM12 9.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5z');
+/** Television. */
+export const Reel = icon('M3 8h12v10H3zM15 12l6-3v8l-6-3M6 8l-2-4M12 8l3-4');
+/** Around the court, whichever way I like. */
+export const Free = icon('M12 8.5a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7zM4.5 8C6 4.800 9 3 12 3c4 0 7.500 2.500 8.600 6M21 4v5h-5M19.500 16c-1.500 3.200-4.500 5-7.500 5-4 0-7.500-2.500-8.600-6M3 20v-5h5');
+export const Pause = icon('M8 5v14M16 5v14');
+/** And on again. */
+export const Go = icon('M7 5l11 7-11 7z');
 /** Points that go by quickly. */
 export const Forward = icon('M4 6l7 6-7 6zM13 6l7 6-7 6z');
 /** Something is shown again. */

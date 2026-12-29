@@ -10,7 +10,7 @@ import { bend, type Dent } from './netting.ts';
 import type { Grade } from './post.ts';
 import { buildWeather, type Evening, type Weather } from './weather.ts';
 import { crowdPicture, wardrobe } from './skin.ts';
-import { smooth, type P3 } from './space.ts';
+import { mix, smooth, type P3 } from './space.ts';
 import { threaded } from './turf.ts';
 import { VENUES } from './venues/index.ts';
 import type { Venue } from './venues/venue.ts';
@@ -28,6 +28,8 @@ export interface Frame {
   beside: number;
   /** From 0 to 1, on the left and on the right: somebody has to be able to run there, further off than the benches. */
   runs: readonly [number, number];
+  /** The camera can be anywhere, also outside the court on any side of it. */
+  roams: boolean;
 }
 
 /** A player in the scene, with shadows: `group.visible` hides everything at once. */
@@ -129,10 +131,9 @@ export function buildHall(scene: THREE.Scene, renderer: THREE.WebGLRenderer): Ha
   // Wire mesh.
   const wire = wireTexture(0.08, 0.075);
   const wireMat = (): THREE.MeshStandardMaterial => world(new THREE.MeshStandardMaterial({ map: wire, transparent: true, side: THREE.DoubleSide, depthWrite: false, metalness: 0.4, roughness: 0.6 }));
-  const farWire = wireMat();
-  const nearWire = wireMat();
+  const wires: Record<Wall, THREE.MeshStandardMaterial> = { far: wireMat(), left: wireMat(), right: wireMat(), near: wireMat() };
   for (const wall of ['far', 'left', 'right', 'near'] as Wall[]) {
-    const m = onWall(new THREE.Mesh(panes(meshRects(wall)), wall === 'near' ? nearWire : farWire), wall);
+    const m = onWall(new THREE.Mesh(panes(meshRects(wall)), wires[wall]), wall);
     m.renderOrder = wall === 'near' ? 21 : 6;
     m.layers.set(1);
     scene.add(m);
@@ -268,9 +269,7 @@ export function buildHall(scene: THREE.Scene, renderer: THREE.WebGLRenderer): Ha
       m.metalness = v.steel.metalness;
       m.roughness = v.steel.roughness;
     }
-    farWire.color.set(v.wire.color);
-    nearWire.color.set(v.wire.color);
-    farWire.opacity = v.wire.opacity;
+    for (const w of Object.values(wires)) w.color.set(v.wire.color);
     for (const m of mirrorMats) (m.uniforms.color!.value as THREE.Color).set(v.glass);
     (nearGlass.material.uniforms.color!.value as THREE.Color).set(v.glass);
     tape.emissive.set(v.tape.emissive);
@@ -382,19 +381,30 @@ export function buildHall(scene: THREE.Scene, renderer: THREE.WebGLRenderer): Ha
       const eye = f.camera.position;
       const against = eye.y < 3 && eye.z > 10 && eye.z < 14;
       nearSteel.opacity = against ? 0.12 : 0.7 - 0.5 * hide;
-      nearWire.opacity = venue!.wire.near * (1 - hide);
+      // Wire between the camera and the court is hardly there. That is our own end, unless the camera can be anywhere.
+      const { wire } = venue!;
+      const out: Record<Wall, number> = f.roams ? { far: -10 - eye.z, near: eye.z - 10, left: -5 - eye.x, right: eye.x - 5 } : { far: -9, near: 9, left: -9, right: -9 };
+      for (const wall of ['far', 'left', 'right', 'near'] as const) wires[wall].opacity = mix(wire.opacity, wire.near * (1 - hide), smooth(out[wall] + 0.5));
       nearGlass.material.uniforms.o!.value = 1 - 0.8 * hide;
       venue!.update?.(hide);
       // The lamps closest to a high camera would hang in front of whoever runs there.
       const lit = Math.max(1e-3, 1 - f.beside);
-      for (const h of venue!.heads) h.scale.setScalar(h.position.z > 0 !== swapped ? lit : 1);
+      for (const h of venue!.heads) {
+        const { y } = h.position;
+        const [x, z] = swapped ? [-h.position.x, -h.position.z] : [h.position.x, h.position.z];
+        // Seen from above them, the ones on the side of the camera hang in front of the players.
+        const near = (x * eye.x + z * eye.z) / (Math.hypot(eye.x, eye.z) || 1);
+        const far = f.roams ? 1 - smooth((eye.y - y + 1) / 1.5) * smooth((near + 1) / 3) : z > 0 ? lit : 1;
+        h.scale.setScalar(Math.max(1e-3, far));
+      }
       // The courts next door stand where players run, and now and then a low camera does too.
       for (const s of venue!.screens ?? []) {
         const right = s.side > 0 !== swapped;
-        s.fade(eye.y < 5 && (right ? eye.x : -eye.x) > 6.5 ? 1 : f.runs[right ? 1 : 0]);
+        const aside = right ? eye.x : -eye.x;
+        s.fade(f.roams ? smooth(aside - 5.5) * smooth((12 - eye.y) / 3) : eye.y < 5 && aside > 6.5 ? 1 : f.runs[right ? 1 : 0]);
       }
       // From inside the court the end behind us can be looked at, and stands in nobody's way.
-      venue!.ends.forEach((end, i) => { end.visible = (i === 1) === swapped || eye.z < 9.5; });
+      venue!.ends.forEach((end, i) => { end.visible = ((i === 1) === swapped ? -eye.z : eye.z) < 9.5; });
     },
     light: lamplight.draw,
     quality(level) {

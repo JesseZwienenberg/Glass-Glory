@@ -16,16 +16,17 @@ import { decide } from '../src/sim/policy.ts';
 import { newChoice } from '../src/sim/rally.ts';
 import { closes } from '../src/view/between.ts';
 import type { Shot } from '../src/view/camera.ts';
-import { paceOf, rerun, scenesOf, type Plain, type Scene } from '../src/view/cinema.ts';
+import { paceOf, rerun, scenesOf, widened, type Plain, type Scene } from '../src/view/cinema.ts';
 import type { Director, Events, PlayOptions } from '../src/view/director.ts';
+import { Orbit } from '../src/view/orbit.ts';
 import { playMatch, setupFor, stepOn } from './helpers.ts';
 
 // The match flow looks at the phone when it is loaded.
 vi.stubGlobal('matchMedia', () => ({ matches: false }));
 vi.stubGlobal('window', globalThis);
 const { Play } = await import('../src/app/play.ts');
-const { showAgain } = await import('../src/app/again.ts');
-const { change } = await import('../src/app/settings.ts');
+const { freshEyes, pickCamera, showAgain, watchWith, watching } = await import('../src/app/again.ts');
+const { change, settings } = await import('../src/app/settings.ts');
 
 /** Every point of a match between computer players. */
 function points(setup: MatchSetup): Film[] {
@@ -289,6 +290,131 @@ describe('how it is filmed', () => {
   });
 });
 
+describe('with a camera of my own', () => {
+  const PHONE = 0.46;
+  const newShot = (): Shot => ({ pos: new THREE.Vector3(), look: new THREE.Vector3(), fov: 40 });
+
+  test('a moment that came back by itself has more around it, and the film crew still shows the same', () => {
+    for (const f of special) {
+      const scenes = scenesOf(f, momentsOf(f), PHONE);
+      const parts = widened(f, scenes);
+      expect(parts.filter((p) => p.shoot)).toEqual(scenes);
+      parts.forEach((p, i) => {
+        expect(p.to).toBeGreaterThan(p.from);
+        if (i) expect(p.from).toBeGreaterThanOrEqual(parts[i - 1]!.to);
+        // The words stay those of the moment.
+        if (!p.shoot) expect(scenes.some((s) => s.moment === p.of)).toBe(true);
+      });
+      const first = scenes[0]!;
+      expect(parts[0]!.from).toBeLessThanOrEqual(Math.max(0, first.at - 2));
+      expect(parts.at(-1)!.to).toBeGreaterThanOrEqual(scenes.at(-1)!.to);
+    }
+  });
+
+  test('the free one keeps the ball in the picture without racing after it, wherever it stands', () => {
+    const cam = new THREE.PerspectiveCamera(50, PHONE, 0.3, 160);
+    for (const yaw of [undefined, 0, 1, 1.57, 3.14, -2]) {
+      let [all, ball, fast, hits, star] = [0, 0, 0, 0, 0];
+      for (const f of ordinary.slice(0, 40)) {
+        const orbit = new Orbit();
+        if (yaw !== undefined) orbit.yaw = yaw;
+        const shot = newShot();
+        const { from, moments } = rerunOf(f);
+        const about = moments.map((m) => f.strokes[m.stroke]!);
+        let was: THREE.Vector3 | null = null;
+        for (let t = f.strokes[from]!.at - 0.5; t < f.over!.at + 0.5; t += 1 / 30) {
+          orbit.shoot({ film: f, t, about }, false, PHONE, 1 / 30, shot);
+          Object.assign(cam, { fov: shot.fov });
+          cam.position.copy(shot.pos);
+          cam.lookAt(shot.look);
+          cam.updateProjectionMatrix();
+          cam.updateMatrixWorld();
+          const [, x, y, z] = ballAt(f, Math.max(0, t));
+          const p = new THREE.Vector3(x, z, -y).project(cam);
+          all++;
+          if (p.z < 1 && Math.abs(p.x) < 1 && Math.abs(p.y) < 1) ball++;
+          fast = Math.max(fast, was ? was.distanceTo(shot.look) * 30 : 0);
+          was = shot.look.clone();
+          // What it is all about can always be seen.
+          for (const { at, contact: c } of about) if (Math.abs(t - at) < 1 / 60) {
+            hits++;
+            const h = new THREE.Vector3(c.x, 1, -c.y).project(cam);
+            if (h.z < 1 && Math.abs(h.x) < 1 && Math.abs(h.y) < 1) star++;
+          }
+        }
+      }
+      expect(hits).toBeGreaterThan(30);
+      expect(star / hits, `${yaw}`).toBeGreaterThan(0.97);
+      expect(ball / all, `${yaw}`).toBeGreaterThan(yaw === undefined ? 0.88 : 0.7);
+      expect(fast).toBeLessThan(yaw === undefined ? 12 : 17);
+    }
+  });
+
+  test('it stays above the floor and between the walls, however it is turned', () => {
+    const f = ordinary[0]!;
+    const shot = newShot();
+    const orbit = new Orbit();
+    for (let i = 0; i < 400; i++) {
+      orbit.turn(37 * Math.sin(i), 60 * Math.sin(i * 0.31));
+      orbit.zoom(1 + 0.3 * Math.sin(i * 0.17));
+      orbit.shoot({ film: f, t: i / 60, about: [] }, i % 50 > 40, PHONE, 1 / 60, shot);
+      expect([...shot.pos.toArray(), ...shot.look.toArray(), shot.fov].every(Number.isFinite)).toBe(true);
+      expect(shot.pos.y).toBeGreaterThan(0.9);
+      expect(Math.abs(shot.pos.x)).toBeLessThan(shot.pos.y < 2 ? 10.8 : 12.8);
+      expect(Math.abs(shot.pos.z)).toBeLessThan(24);
+      expect(shot.pos.distanceTo(shot.look)).toBeGreaterThan(2);
+    }
+  });
+
+  test('it takes over from any other camera without a jump, and what a finger is on comes along', () => {
+    const f = ordinary.find((x) => x.strokes.length > 5)!;
+    const right = new THREE.Vector3();
+    const now = { film: f, t: 3, about: [f.strokes[2]!] };
+    for (const [from, at] of [[[0, 14, 17], [0, 0, 0]], [[8, 1.7, -4], [0, 1, 2]], [[-3, 1.4, 3], [1, 1, 2]], [[0.2, 95, 1], [0, 0, 0]]] as const) {
+      const was: Shot = { pos: new THREE.Vector3(...from), look: new THREE.Vector3(...at), fov: 40 };
+      const cam = new THREE.PerspectiveCamera(40, PHONE, 0.3, 160);
+      cam.position.copy(was.pos);
+      if (from[1] > 50) cam.up.set(0, 0, -1);
+      cam.lookAt(was.look);
+      cam.updateMatrixWorld();
+      const orbit = new Orbit();
+      orbit.take(was, right.setFromMatrixColumn(cam.matrixWorld, 0), now, PHONE);
+      const shot = newShot();
+      orbit.shoot(now, false, PHONE, 0, shot);
+      const [a, b] = [was.look.clone().sub(was.pos).normalize(), shot.look.clone().sub(shot.pos).normalize()];
+      expect(a.angleTo(b)).toBeLessThan(0.13);
+      // From straight above it comes down, and everything else is in the room already.
+      if (from[1] < 50) expect(shot.pos.distanceTo(was.pos)).toBeLessThan(0.3);
+      const { yaw, tilt } = orbit;
+      orbit.turn(50, -20);
+      expect(orbit.yaw).toBeLessThan(yaw);
+      expect(orbit.tilt).toBeLessThan(tilt);
+    }
+  });
+
+  test('the one that I pick stays for every replay, and one that a finger took only for this one', () => {
+    const d = { on: {}, stay: () => {} } as unknown as Director;
+    change({ watch: 'film' });
+    freshEyes(d);
+    expect([d.watch, watching.value.tip]).toEqual(['film', false]);
+    d.on.takes!();
+    expect([d.watch, watching.value.who, settings.value.watch]).toEqual(['free', 'free', 'film']);
+    freshEyes(d);
+    expect(d.watch).toBe('film');
+    pickCamera(d, 'free');
+    // Nobody knows by themselves what to do with it.
+    expect([d.watch, watching.value.tip]).toEqual(['free', true]);
+    d.on.takes!();
+    expect(watching.value.tip).toBe(false);
+    pickCamera(d, 'eyes');
+    watchWith(d, { slow: true, paused: true });
+    expect([d.watch, d.slowly, d.paused]).toEqual(['eyes', true, true]);
+    freshEyes(d);
+    expect([d.watch, d.slowly, d.paused]).toEqual(['eyes', false, false]);
+    change({ watch: 'film' });
+  });
+});
+
 describe('in a match', () => {
   /** Plays a whole match with a director who only remembers what is asked. `then` ends or skips every replay. */
   function play(setup: MatchSetup, then: (p: InstanceType<typeof Play>, on: Events) => void): { shown: Moment[][]; due: number; points: number } {
@@ -300,7 +426,7 @@ describe('in a match', () => {
     const on: Events = {};
     const director = {
       on, untricked: true, me: 0, t: 0, target: null, marks: null, view: 'behind', flows: false,
-      roll: (f: Film, _: PlayOptions) => { film = f; }, approach: (_: Film, least: number) => least, skip: (go: () => void) => go(), layers: () => {}, setTags: () => {},
+      roll: (f: Film, _: PlayOptions) => { film = f; }, approach: (_: Film, least: number) => least, skip: (go: () => void) => go(), layers: () => {}, stay: () => {}, setTags: () => {},
       replay: (f: Film, moments: Moment[]) => {
         // The one that has just been in the picture, and no other.
         expect(f).toBe(film);
@@ -356,6 +482,19 @@ describe('in a match', () => {
     expect(all).toBeGreaterThan(3);
   });
 
+  test('whoever has stopped a replay sees the rest of it after a tap, and the next tap skips it', () => {
+    let stopped = 0;
+    play(magicians(2), (p) => {
+      watchWith((p as unknown as { director: Director }).director, { paused: true });
+      p.tap();
+      expect([p.phase.value, watching.value.paused]).toEqual(['replay', false]);
+      stopped++;
+      p.tap();
+      expect(p.phase.value).not.toBe('replay');
+    });
+    expect(stopped).toBeGreaterThan(0);
+  });
+
   test('a tap skips it', () => {
     const { shown, due } = play(setupFor(1, 0), (p) => p.tap());
     expect(shown).toHaveLength(due);
@@ -372,7 +511,7 @@ describe('in a match', () => {
       const runs: { film: Film; from: number }[] = [];
       const director = {
         on, untricked: true, me: 0, t: 0, target: null, marks: null, view: 'behind', flows: false, roll: (f: Film) => { film = f; }, approach: (_: Film, least: number) => least,
-        skip: (go: () => void) => go(), layers: () => {}, setTags: () => {}, replay: () => { own++; },
+        skip: (go: () => void) => go(), layers: () => {}, stay: () => {}, setTags: () => {}, replay: () => { own++; },
         rerun: (f: Film, { from }: Rerun) => {
           runs.push({ film: f, from });
           on.again!(null, false);
@@ -455,7 +594,7 @@ describe('in a match', () => {
         roll: (f: Film, now: PlayOptions) => {
           [film, o, t, frozen, over, replays] = [f, now, now.from ?? t, false, false, false];
         },
-        approach: (_: Film, least: number) => least, skip: (go: () => void) => go(), layers: () => {}, setTags: () => {},
+        approach: (_: Film, least: number) => least, skip: (go: () => void) => go(), layers: () => {}, stay: () => {}, setTags: () => {},
         replay: () => { replays = true; }, rerun: () => { [replays, t] = [true, -99]; },
       } as unknown as Director;
       const s = new Session(newSave(setupFor(seed, 0), 0));
@@ -592,7 +731,7 @@ describe('in a match', () => {
       let replays = 0;
       const director = {
         on, untricked: true, me: 0, t: 0, target: null, marks: null, view: 'behind', flows: false, roll: () => {}, approach: (_: Film, least: number) => least,
-        skip: (go: () => void) => go(), layers: () => {}, setTags: () => {}, replay: () => { replays++; },
+        skip: (go: () => void) => go(), layers: () => {}, stay: () => {}, setTags: () => {}, replay: () => { replays++; },
       } as unknown as Director;
       const s = new Session(newSave(setupFor(seed, 0), 0));
       const p = new Play(s, ['You', 'Bea', 'Cas', 'Dee'], director, { changed: () => {}, played: () => {}, done: () => {} });
