@@ -607,3 +607,8 @@ One line each: what was chosen, and why.
 - **Off at the lightest graphics setting, and shadows and mirrors have clothes at rest**: nobody sees the hem of a shadow move, and a phone that struggles should lose this first.
 - **A body cuts a corner at the gate instead of obeying the fence to the centimetre**: for a tenth of a second somebody may be up to a few decimetres off their way there, because turning on the spot at full speed is what looked wrong.
 - **An arm goes through the fence for a moment when the ball is hit right beside it**, and the racket stays on the ball: a racket that misses the ball is seen by everybody, and a hand in the wire by nobody.
+- **Seven kinds of people, and no two alike on one court** (part 4 of natural bodies): a manner of its own for everybody would need a table per person, and what the eye sees is that these four differ.
+- **A manner is what is different from a plain walk, not another recording**: 100STYLE has every walk in one direction and one speed only, and the difference fits on every piece that plays, also in a turn.
+- **Habits only between two points, and most people do something in four out of five pauses**: during a rally they would be in the way, and somebody who always does something looks like a machine.
+- **Being tired only shows, it changes nothing**: the engine already makes tired legs slower. It begins to show at 0.07 of its scale, because hardly anybody gets further than 0.35 in a match.
+- **Between two points people walk, turn at 260 degrees per second at most, and stand like somebody who just waits**: the nearest recording was often a slow jog or a tennis player in a crouch, and they spun around in a third of a second. The pace of the pauses is as it was, because Jesse likes that.

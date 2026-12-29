@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import type { Print } from '../data/outfits.ts';
 import type { RacketKind } from '../data/rackets.ts';
+import type { Sort } from './manner.ts';
 import { hashText } from '../sim/rng.ts';
 import { BARE, EYE, LOOSE, MOODS, MOUTH, STUFF, bodies, type Baked } from './bodies.ts';
 import { Drape, loosen, mend, tuck } from './drape.ts';
@@ -41,6 +42,8 @@ export interface Look {
   racket: string; racketFace: string; shape?: RacketKind;
   /** Standing habit: how upright, how wide. */
   stoop: number; stance: number;
+  /** How they wait, walk and pass the time between points. Without it that follows from the rest: see `manner.ts`. */
+  manner?: Sort;
 }
 
 /** What of it says how somebody's body is made. */

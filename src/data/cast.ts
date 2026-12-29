@@ -32,14 +32,14 @@ const body = (o: Partial<Body>): Body => ({
   ...(o.face ? { hair: FACES.find((f) => f.id === o.face)!.hair, woman: o.face[0] === 'w' } : {}), ...o,
 });
 
-export const YOU: Body = body({ face: 'm01', girth: 0.94, headband: '#ffffff', racketFace: '#ff7a4f', stoop: 0.04, stance: 1.1 });
+export const YOU: Body = body({ face: 'm01', manner: 'easy', girth: 0.94, headband: '#ffffff', racketFace: '#ff7a4f', stoop: 0.04, stance: 1.1 });
 
 /** Me in what I chose. Careers from before there were faces chose their hair: the face that fits the rest best goes with it, see `src/view/faces.ts`. */
 export const meAs = (body: Partial<Body>): Body => ({ ...YOU, ...(body.hair && !body.face ? { face: undefined, woman: undefined } : {}), ...body });
 
 export const PARTNER: Person = {
   id: 'milan-de-wit', name: 'Milan', side: 'right', style: 'netHunter', form: [-2.4, -2.4, -2.4],
-  body: body({ face: 'm13', height: 2.07, girth: 1.12, shoulders: 1.14, belly: 0.25 }),
+  body: body({ face: 'm13', manner: 'swagger', height: 2.07, girth: 1.12, shoulders: 1.14, belly: 0.25 }),
 };
 
 export interface Rivals {
@@ -56,29 +56,29 @@ export const RIVALS: Rivals[] = [
   {
     id: 'bar', title: 'The bar committee', line: 'Here for the third half. Do not underestimate the lob.', chemistry: 0.9,
     players: [
-      { id: 'wim-blom', name: 'Wim', side: 'left', style: 'lobber', form: [-1.5, -1.9, -1.8], body: body({ face: 'm07', height: 1.84, girth: 1.32, shoulders: 1.08, belly: 1, shoes: '#ff5a36', racketFace: '#2f6bff', stoop: 0.1, stance: 1.3 }) },
-      { id: 'ruben-kok', name: 'Ruben', side: 'right', style: 'bomber', form: [-1.5, -1.9, -1.8], body: body({ face: 'm15', height: 2.0, girth: 1.26, shoulders: 1.2, belly: 0.6, racketFace: '#ff5a36', stoop: 0.05, stance: 1.2 }) },
+      { id: 'wim-blom', name: 'Wim', side: 'left', style: 'lobber', form: [-1.5, -1.9, -1.8], body: body({ face: 'm07', manner: 'heavy', height: 1.84, girth: 1.32, shoulders: 1.08, belly: 1, shoes: '#ff5a36', racketFace: '#2f6bff', stoop: 0.1, stance: 1.3 }) },
+      { id: 'ruben-kok', name: 'Ruben', side: 'right', style: 'bomber', form: [-1.5, -1.9, -1.8], body: body({ face: 'm15', manner: 'proud', height: 2.0, girth: 1.26, shoulders: 1.2, belly: 0.6, racketFace: '#ff5a36', stoop: 0.05, stance: 1.2 }) },
     ],
   },
   {
     id: 'tennis', title: 'Straight from tennis', line: 'Heavy drives, new shoes, and a deep mistrust of glass.', chemistry: 0.4,
     players: [
-      { id: 'sanne-vos', name: 'Sanne', side: 'left', style: 'exTennis', form: [0.1, 0.65, -0.45], body: body({ face: 'w01', height: 1.88, girth: 0.86, shoulders: 0.88, skirt: true, racketFace: '#e6f23c', stoop: 0.02, stance: 0.95 }) },
-      { id: 'joost-prins', name: 'Joost', side: 'right', style: 'exTennis', form: [0.1, 0.65, -0.45], body: body({ face: 'm16', height: 2.05, girth: 0.92, shoulders: 1.05, cap: '#f3f6fb', racketFace: '#7fd4c1', stoop: 0, stance: 1 }) },
+      { id: 'sanne-vos', name: 'Sanne', side: 'left', style: 'exTennis', form: [0.1, 0.65, -0.45], body: body({ face: 'w01', manner: 'proud', height: 1.88, girth: 0.86, shoulders: 0.88, skirt: true, racketFace: '#e6f23c', stoop: 0.02, stance: 0.95 }) },
+      { id: 'joost-prins', name: 'Joost', side: 'right', style: 'exTennis', form: [0.1, 0.65, -0.45], body: body({ face: 'm16', manner: 'cool', height: 2.05, girth: 0.92, shoulders: 1.05, cap: '#f3f6fb', racketFace: '#7fd4c1', stoop: 0, stance: 1 }) },
     ],
   },
   {
     id: 'thursday', title: 'Thursday night, court 3', line: 'Same court, same time, eleven years. They no longer need to talk.', chemistry: 1,
     players: [
-      { id: 'anouk-bos', name: 'Anouk', side: 'left', style: 'magician', form: [-2.3, -1.9, -0.7], body: body({ face: 'w05', height: 1.82, girth: 0.92, shoulders: 0.9, racketFace: '#ff9ac1', stoop: 0.05, stance: 1.1 }) },
-      { id: 'koen-smit', name: 'Koen', side: 'right', style: 'wall', form: [-2.3, -1.9, -0.7], body: body({ face: 'm08', height: 1.93, girth: 1.08, shoulders: 1.02, belly: 0.35, racketFace: '#f3f6fb', stoop: 0.09, stance: 1.25 }) },
+      { id: 'anouk-bos', name: 'Anouk', side: 'left', style: 'magician', form: [-2.3, -1.9, -0.7], body: body({ face: 'w05', manner: 'cool', height: 1.82, girth: 0.92, shoulders: 0.9, racketFace: '#ff9ac1', stoop: 0.05, stance: 1.1 }) },
+      { id: 'koen-smit', name: 'Koen', side: 'right', style: 'wall', form: [-2.3, -1.9, -0.7], body: body({ face: 'm08', manner: 'heavy', height: 1.93, girth: 1.08, shoulders: 1.02, belly: 0.35, racketFace: '#f3f6fb', stoop: 0.09, stance: 1.25 }) },
     ],
   },
   {
     id: 'youth', title: 'The youth plan', line: 'Seventeen, tireless, and annoyingly polite.', chemistry: 0.6,
     players: [
-      { id: 'lotte-kuiper', name: 'Lotte', side: 'left', style: 'counterpuncher', form: [-0.1, 0.7, -0.05], body: body({ face: 'w02', height: 1.8, girth: 0.82, shoulders: 0.86, skirt: true, racketFace: '#59e0ff', stoop: 0.03, stance: 1.15 }) },
-      { id: 'daan-visser', name: 'Daan', side: 'right', style: 'netHunter', form: [-0.1, 0.7, -0.05], body: body({ face: 'm11', height: 1.96, girth: 0.86, shoulders: 0.98, headband: '#0f1c3a', racketFace: '#ff5a36', stoop: 0.02, stance: 1.05 }) },
+      { id: 'lotte-kuiper', name: 'Lotte', side: 'left', style: 'counterpuncher', form: [-0.1, 0.7, -0.05], body: body({ face: 'w02', manner: 'lively', height: 1.8, girth: 0.82, shoulders: 0.86, skirt: true, racketFace: '#59e0ff', stoop: 0.03, stance: 1.15 }) },
+      { id: 'daan-visser', name: 'Daan', side: 'right', style: 'netHunter', form: [-0.1, 0.7, -0.05], body: body({ face: 'm11', manner: 'proud', height: 1.96, girth: 0.86, shoulders: 0.98, headband: '#0f1c3a', racketFace: '#ff5a36', stoop: 0.02, stance: 1.05 }) },
     ],
   },
 ];
@@ -87,18 +87,18 @@ export const RIVALS: Rivals[] = [
 export const TRIAL_PAIR: Rivals = {
   id: 'trial', title: 'The trial evening', line: 'Cor and Hennie: 131 years between them, one new hip and one egg cake.', chemistry: 0.8,
   players: [
-    { id: 'trial-cor', name: 'Cor', side: 'left', style: 'bomber', body: body({ face: 'm04', height: 1.98, girth: 1.3, shoulders: 1.12, belly: 1, headband: '#ff5a36', racketFace: '#e6f23c', stoop: 0.1, stance: 1.3 }) },
-    { id: 'trial-hennie', name: 'Hennie', side: 'right', style: 'lobber', body: body({ face: 'w13', hairColor: '#c9c6c1', height: 1.72, girth: 1.14, shoulders: 0.88, belly: 0.5, skirt: true, racketFace: '#ff9ac1', stoop: 0.09, stance: 0.95 }) },
+    { id: 'trial-cor', name: 'Cor', side: 'left', style: 'bomber', body: body({ face: 'm04', manner: 'heavy', height: 1.98, girth: 1.3, shoulders: 1.12, belly: 1, headband: '#ff5a36', racketFace: '#e6f23c', stoop: 0.1, stance: 1.3 }) },
+    { id: 'trial-hennie', name: 'Hennie', side: 'right', style: 'lobber', body: body({ face: 'w13', manner: 'stiff', hairColor: '#c9c6c1', height: 1.72, girth: 1.14, shoulders: 0.88, belly: 0.5, skirt: true, racketFace: '#ff9ac1', stoop: 0.09, stance: 0.95 }) },
   ],
 };
 
 /** The people of the story, see `src/content/rivals.ts`. */
 const STORY: [string, Body][] = [
-  ['rival-merel', body({ face: 'w10', hairColor: '#8a3d1c', height: 1.85, girth: 0.86, shoulders: 0.88, racketFace: '#7fd4c1', stoop: 0.04, stance: 1.15 })],
-  ['rival-guus', body({ face: 'm03', height: 2.08, girth: 1.18, shoulders: 1.2, belly: 0.45, cap: '#10131b', racketFace: '#ff5a36', stoop: 0, stance: 1.2 })],
-  ['rival-truus', body({ face: 'w07', hairColor: '#b9b5ae', height: 1.74, girth: 1.12, shoulders: 0.88, belly: 0.4, skirt: true, racketFace: '#ff9ac1', stoop: 0.1, stance: 0.95 })],
-  ['rival-evertjan', body({ face: 'm05', hairColor: '#8d8a86', height: 2.04, girth: 0.94, shoulders: 1.06, headband: '#ffffff', racketFace: '#e6f23c', stoop: 0, stance: 1 })],
-  ['rival-bo', body({ face: 'w08', height: 1.8, girth: 0.8, shoulders: 0.84, racketFace: '#59e0ff', stoop: 0.02, stance: 1.05 })],
+  ['rival-merel', body({ face: 'w10', manner: 'lively', hairColor: '#8a3d1c', height: 1.85, girth: 0.86, shoulders: 0.88, racketFace: '#7fd4c1', stoop: 0.04, stance: 1.15 })],
+  ['rival-guus', body({ face: 'm03', manner: 'proud', height: 2.08, girth: 1.18, shoulders: 1.2, belly: 0.45, cap: '#10131b', racketFace: '#ff5a36', stoop: 0, stance: 1.2 })],
+  ['rival-truus', body({ face: 'w07', manner: 'stiff', hairColor: '#b9b5ae', height: 1.74, girth: 1.12, shoulders: 0.88, belly: 0.4, skirt: true, racketFace: '#ff9ac1', stoop: 0.1, stance: 0.95 })],
+  ['rival-evertjan', body({ face: 'm05', manner: 'proud', hairColor: '#8d8a86', height: 2.04, girth: 0.94, shoulders: 1.06, headband: '#ffffff', racketFace: '#e6f23c', stoop: 0, stance: 1 })],
+  ['rival-bo', body({ face: 'w08', manner: 'cool', height: 1.8, girth: 0.8, shoulders: 0.84, racketFace: '#59e0ff', stoop: 0.02, stance: 1.05 })],
   // The Mirror looks like the player, until you see the racket.
   ['rival-mirror', { ...YOU, racketFace: '#59e0ff', headband: '#10131b' }],
 ];

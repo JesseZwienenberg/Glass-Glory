@@ -11,6 +11,7 @@ import { walkAfter, type Step, type Walk } from './between.ts';
 import { fiveOf, meet, walked } from './five.ts';
 import { backIn, beside, clear, giveRoom, through, towards, type Room } from './gate.ts';
 import { Course, rounds, settle } from './heft.ts';
+import { KINDS, mannersOf } from './manner.ts';
 import { Puppet, stanceFor, swingOf, yawFor, type Cue, type Swing } from './motion.ts';
 import { LEG, poseFigure } from './pose.ts';
 import { techniqueOf } from './strokes.ts';
@@ -91,11 +92,14 @@ export class Troupe {
   cast(looks: readonly Look[], left: readonly boolean[], enter: (f: Figure) => Entry): void {
     for (const a of this.actors) a.entry.leave();
     this.actors.length = 0;
+    const manners = mannersOf(looks);
     looks.forEach((look, seat) => {
       const figure = buildFigure(look, left[seat]);
+      const puppet = new Puppet(seat, left[seat] ?? false);
+      puppet.manner = KINDS[manners[seat]!];
       this.actors.push({
         figure,
-        puppet: new Puppet(seat, left[seat] ?? false),
+        puppet,
         cue: { t: 0, x: 0, z: 0, vx: 0, vz: 0, swings: [], splits: [], mood: 0, endAt: Infinity, ball: { x: 0, y: 1, z: 0 }, keen: false, them: { x: 0, z: 0 }, relaxed: false, skill: 0 },
         entry: enter(figure),
         was: { ...STILL }, course: null, shift: { ...STILL }, lunge: { ...STILL }, wish: { x: 0, z: 0 }, goal: { x: 0, z: 0 }, pace: 0, corner: { ...STILL }, room: { side: 0, net: 0, back: 0 }, out: false,
@@ -314,6 +318,8 @@ export class Troupe {
       c.ball = ball;
       c.grab = by;
       c.relaxed = false;
+      c.fatigue = film.tired?.[seat] ?? 0;
+      c.idle = walk !== null && c.carry > 0.97;
       c.front = undefined;
       c.them = between(film, seat, t);
       c.five = five && mine && { from: five.from, at: five.at, turn: mine.turn, ...this.partners(seat, five.hands) };
@@ -356,7 +362,7 @@ export class Troupe {
       const moving = !starts && real > 0;
       Object.assign(c, {
         t: clock, x, z, vx: moving ? (x - c.x) / real : 0, vz: moving ? (z - c.z) / real : 0, splits: [], mood: glad ? 0 : mood, endAt: 0.7,
-        ball: eye, keen: true, grab: null, strolls: false, carry: 0, relaxed: true, skill: 0, front: seat < 2 ? Math.PI : 0, path: undefined, swings: [],
+        ball: eye, keen: true, grab: null, strolls: false, carry: 0, relaxed: true, skill: 0, fatigue: 0, idle: !near && !five && clock > 1, front: seat < 2 ? Math.PI : 0, path: undefined, swings: [],
         five: five && stop ? { from: at - 0.7, at, turn: stop.turn, ...this.partners(seat, five.hands) } : null,
       });
       if (starts) a.puppet.reset();

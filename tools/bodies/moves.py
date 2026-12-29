@@ -182,17 +182,17 @@ def tennis(folder, only=None, each=9):
 
 
 def rocketbox(path):
-    """Short rounds of people who run faster than anybody in the others, some rounds after each other: what `gaits.py --runs` writes."""
+    """Short rounds of people who run faster than anybody in the others, some rounds after each other, and people who stand and wait: what `gaits.py --runs` writes."""
     data = np.load(path)
     for name in sorted({k.split('/')[0] for k in data.files}):
         fps = float(data[f'{name}/fps'])
         p = {j + s: data[f'{name}/{b}{s}'] for j, b in ROCKETBOX.items() for s in 'LR'}
-        loops = 'start' not in name and 'stop' not in name
+        loops = not any(w in name for w in ('start', 'stop', 'idle'))
         if loops:
             on = (p['hipL'] + p['hipR'])[-1] / 2 - (p['hipL'] + p['hipR'])[0] / 2
             on[1] = 0
             p = {k: np.concatenate([v[:-1] + on * i for i in range(5)]) for k, v in p.items()}
-        yield name, p, fps, {'calm': 'walk' in name}
+        yield name, p, fps, {'calm': 'walk' in name or 'idle' in name}
 
 
 # From joints to what the game reads.

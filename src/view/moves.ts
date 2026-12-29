@@ -110,6 +110,21 @@ export function stepOf(piece: number, mirrored: boolean, foot: 0 | 1, t: number)
   return { up: false, from, to: p.long };
 }
 
+/** How far they are through a left and a right step at picture `t`, from when the left foot comes down. When they don't walk it goes on as if they did. */
+export function roundOf(piece: number, mirrored: boolean, t: number): number {
+  const p = moves().pieces[piece]!;
+  let [last, next] = [{ at: -Infinity, foot: 0 }, { at: Infinity, foot: 0 }];
+  for (const foot of [0, 1] as const) for (const [, at] of p.ups[mirrored ? 1 - foot : foot]!) {
+    if (at <= t && at > last.at) last = { at, foot };
+    if (at > t && at < next.at) next = { at, foot };
+  }
+  const long = last.foot !== next.foot && next.at - last.at < 2 * STEPS ? next.at - last.at : STEPS;
+  if (last.at > -Infinity) return last.foot / 2 + Math.min(1, (t - last.at) / long) / 2;
+  return next.at < Infinity ? next.foot / 2 - Math.min(1, (next.at - t) / long) / 2 : t / STEPS / 2;
+}
+/** Pictures in which most people make a step on a walk. */
+const STEPS = 32;
+
 const spare = new Float32Array(WIDTH);
 /** Where a foot stands around picture `t`: x and z in the recording, and which way it points. */
 export function standOf(piece: number, mirrored: boolean, foot: 0 | 1, t: number): [number, number, number] {
