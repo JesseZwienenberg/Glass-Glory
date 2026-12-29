@@ -32,7 +32,7 @@ import { toScene } from '../view/space.ts';
 import type { Director, Live, Tag, View } from '../view/director.ts';
 import type { Stand } from '../view/guide.ts';
 import type { Layers } from '../view/overlay.ts';
-import { RAISED, freshEyes, showAgain, watchWith, watching, type Again } from './again.ts';
+import { RAISED, freshEyes, showAgain, type Again } from './again.ts';
 import { lab } from './lab.ts';
 import { TEMPOS, buzz, early, firstTime, settings } from './settings.ts';
 import { rising } from './taps.ts';
@@ -304,11 +304,9 @@ export class Play {
     this.timers = [];
   }
 
-  /** A tap skips whatever is only there to look at, but never the point itself. */
+  /** Goes on after whatever is only there to look at, but never skips the point itself. A replay waits for this: by itself it starts over. */
   tap(): void {
-    // Whoever has stopped a replay wants to see the rest of it first.
-    if (this.phase.value === 'replay' && watching.peek().paused) watchWith(this.director, { paused: false });
-    else if (LOOKING.has(this.phase.value) || this.given.value) this.goOn();
+    if (LOOKING.has(this.phase.value) || this.given.value) this.goOn();
   }
 
   private goOn(): void {
@@ -335,7 +333,7 @@ export class Play {
     this.director.skip(() => !this.stopped && f());
   }
 
-  /** Shows what was special about a point once more, if anything was, before the match goes on. */
+  /** Shows what was special about a point again, if anything was, until I go on with the match. */
   private replay(film: Film, goOn: () => void): void {
     if (this.wanted) {
       this.wanted = false;
@@ -409,7 +407,7 @@ export class Play {
     this.rerun(this.seenLast!, true, this.then);
   }
 
-  /** Shows the end of a point again, or the `whole` of it. A tap skips that as well. `held`: what is on court stands still from now on. */
+  /** Shows the end of a point again, or the `whole` of it, until I go on. `held`: what is on court stands still from now on. */
   private rerun(film: Film, whole: boolean, goOn: () => void, held = false): void {
     this.clearTimers();
     // Until it starts nothing else may.

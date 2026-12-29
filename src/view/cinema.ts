@@ -328,6 +328,13 @@ export function rerun(film: Film, moments: readonly Moment[], from: number, aspe
   return out;
 }
 
+/** Which part of a replay comes after number `i`, or first when that is -1. After the last one it starts over. The film crew (`crew`) has no use for what is around a moment. */
+export function partAfter(reel: readonly (Scene | Plain)[], i: number, crew: boolean): number {
+  const shown = (p: Scene | Plain): boolean => p.shoot !== null || !p.of || !crew;
+  const next = reel.findIndex((p, k) => k > i && shown(p));
+  return next < 0 ? reel.findIndex(shown) : next;
+}
+
 /** How fast the film runs at this moment. */
 export function paceOf({ at }: Pick<Scene, 'at'>, t: number): number {
   const off = Math.max(0, at + SLOWEST[0] - t, t - at - SLOWEST[1]);

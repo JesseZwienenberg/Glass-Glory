@@ -107,7 +107,7 @@ export const HELP: Record<Topic, Help> = {
       { part: 'match', needs: 'them', name: 'What they are like', text: 'The menu says what the others are known for, good or bad, as far as you know. Keep the ball away from a "Huge smash".' },
       { part: 'match', name: 'Showing off', text: 'Whoever has very soft hands sometimes plays one through the legs or behind the back, you too. It is only for show: the ball does what you chose.' },
       { part: 'match', name: 'Points you don\'t play', text: 'A match has far more points than you would want to play. You get the ones that matter most, and the rest play themselves with the same four people.' },
-      { part: 'match', name: 'Watch again', text: 'After every point. While the next one is played the button is at the top, and that point waits for you. "From the serve" shows all of it, and a tap skips it.' },
+      { part: 'match', name: 'Watch again', text: 'After every point, over and over until you go back to the match. While the next point runs the button is at the top, and that point waits. "From the serve" shows it all.' },
       { part: 'match', name: 'Your own camera', text: 'In a replay, "Camera" lets you pick who films: TV, one of your views, or a free one. Drag over the court to turn it, pinch to zoom. You can also pause or slow it down.' },
       { part: 'match', name: 'Afterwards', text: 'The analysis shows which choices were good and which were not, and lets you try them again.' },
     ],
