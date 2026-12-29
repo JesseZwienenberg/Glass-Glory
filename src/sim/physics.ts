@@ -366,8 +366,10 @@ function bounce(nx: number, ny: number, nz: number, e: number, mu: number, climb
 
 const turfBounceAt = (ph: Physics, vn: number): number => ph.turfBounce * (1 - 0.0125 * Math.min(20, Math.abs(vn)));
 /**
- * What the glass does with a smash, in m/s. A flat ball that hits it faster than `hard` dies there: for every m/s on top of that it comes off
- * `dies` slower, down to `least`. One that left the racket with a lot of topspin grips the glass and goes up instead of back: from `spun` on it
+ * What the glass does with a hard ball, in m/s. A flat one that hits it faster than `hard` comes off `slows` slower for every m/s on top of that,
+ * in the direction it was going (`skimOf`; `fades` is how soon a little topspin ends that), and with a lot of slice, between `slices.from` and `to`
+ * rad/s, it gets the share `keeps` of that back: it stays low and skids on. Before `Rules.Skim` it lost `dies` for every m/s, down to `least`, and
+ * dropped dead; that still caps what a ball with some topspin loses. One that left the racket with a lot of topspin grips the glass and goes up instead of back: from `spun` on it
  * comes off with only `rest` of what is on top. How much of a climber a ball is grows between `from` and `to` rad/s; `lift` is what it gets for
  * every m/s that it slips faster than `slip`, and `most` the most that the glass can give any ball. Above 1, `pow` makes a little topspin enough
  * not to die, and `bend` makes the last bit of it count most for climbing. So a kick leaves over the side, a flat smash is hard to dig out of
