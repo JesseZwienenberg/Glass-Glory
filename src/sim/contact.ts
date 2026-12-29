@@ -82,7 +82,7 @@ export const BEHIND = {
  * that they can't get in any better way than `enough`, no higher than `high`, and the last bit of the way takes a second for every `speed` metres. It counts for `worth` of the comfort of any other
  * ball, and `less` of that is gone at the end of their reach. That step stops them: they only fall on with `falls` of their speed. What comes of the stroke is in `CRAFT.lunge`.
  */
-export const LAST_DITCH = { enough: 0.15, boast: 0.02, high: 2.05, speed: 1.2, worth: 0.12, less: 0.7, falls: 0.15 };
+export const LAST_DITCH = { enough: 0.15, boast: 0.02, high: 2.05, speed: 1.6, worth: 0.12, less: 0.7, falls: 0.15 };
 /**
  * A ball that has passed somebody, between the legs: with the back to the net they run until they are over it, and hit it straight on over the
  * net. Only for whoever likes to show off (`Legs.showy`), and only when a boast is all that is left otherwise.
@@ -582,7 +582,10 @@ export function findContacts(
     }
     if (slack <= 0) {
       if (!lunges || beyond || i >= goes || seen <= 0 || z > LAST_DITCH.high) continue;
-      const short = shortBy(body, legs, x, y, f.t[i]! - body.since - hold - late) - legs.stretch;
+      const left = f.t[i]! - body.since - hold - late;
+      const short = shortBy(body, legs, x, y, left) - legs.stretch;
+      // Whoever is too late for a ball beside them doesn't get to it by stretching out, and nobody throws themselves at a ball before they have read it.
+      if (short <= 0 || left - body.delay < short / LAST_DITCH.speed) continue;
       // The racket has to get all the way out there as well.
       if (stage < 2 && time + (1 - REFLEX.blink) * (read - hold) < armTime(legs.stretch, z) + short / LAST_DITCH.speed) continue;
       further(kind, i, short, legs.lunge, heightScore(kind, z, f.arm) * (stage > 0 ? roomScore(x, y) * (1 - 0.45 * half(f, i)) : 1) * (1 - 0.022 * Math.max(0, depth)));
