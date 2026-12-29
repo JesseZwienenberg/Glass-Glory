@@ -4,7 +4,7 @@ import { Kind, type Contact, type ContactKind } from '../sim/contact.ts';
 import { HALF_WIDTH, teamOf } from '../sim/court.ts';
 import { isOutside, type Spot } from '../sim/movement.ts';
 import type { Shot } from '../sim/types.ts';
-import { REGROUP, ballOn, place, strokeAt, type Film, type Stroke } from '../match/film.ts';
+import { REGROUP, ballAt, ballOn, place, strokeAt, type Film, type Stroke } from '../match/film.ts';
 import { B, buildFigure, type Figure, type Look } from './figure.ts';
 import type { Entry } from './hall.ts';
 import { walkAfter, type Step, type Walk } from './between.ts';
@@ -224,7 +224,10 @@ export class Troupe {
       }
       const p = standing(film, seat, left, t);
       const here = { ...p };
-      for (const s of swings) if (Math.abs(s.t - t) < CLOSE_TO) s.stands = standing(film, seat, left, s.t);
+      for (const s of swings) {
+        if (Math.abs(s.t - t) < CLOSE_TO) s.stands = standing(film, seat, left, s.t);
+        if (s.t > t && !s.serve) s.around = aroundOf(film, seat, left, s);
+      }
       const inPlay = { ...place(film, seat, t, spot) };
       let out = beside(inPlay);
       const soon = standing(film, seat, left, t + JUST);
@@ -415,6 +418,32 @@ interface Near extends Swing {
 const serverOf = (film: Film): number => film.strokes[0]?.hitter ?? film.pending?.hitter ?? -1;
 
 const swingsOf = (near: readonly Near[], seat: number): Near[] => near.filter((s) => s.hitter === seat);
+
+/** Seconds before a hit from which it matters which way around somebody the ball comes, and how often that is looked up. */
+const WINDS = 2;
+const LOOKS = 1 / 60;
+const winding = new WeakMap<Film, { of: string; angles: number[] }[]>();
+/** How far around somebody the ball is on its way to their stroke `s`, from the net. It ends in front of them, and goes on past half a circle for a ball that comes all the way around. */
+function aroundOf(film: Film, seat: number, left: boolean, s: Near): (t: number) => number {
+  let all = winding.get(film);
+  if (!all) winding.set(film, (all = []));
+  const of = [s.t, s.at.x, s.at.y, s.at.z].join();
+  let had = all[seat];
+  if (had?.of !== of) {
+    const course = courseOf(film, seat, left);
+    const angles: number[] = [];
+    for (let u = 0; u < Math.min(WINDS, s.since ?? WINDS); u += LOOKS) {
+      const [, x, y] = ballAt(film, s.t - u);
+      const me = course.at(s.t - u);
+      const is = Math.atan2(x - me.x, -y - me.z) - baseYaw(seat);
+      const last = angles.at(-1) ?? 0;
+      angles.push(last + wrap(is - last));
+    }
+    all[seat] = had = { of, angles };
+  }
+  const { angles } = had;
+  return (t) => angles[clamp(Math.round((s.t - t) / LOOKS), 0, angles.length - 1)] ?? 0;
+}
 
 /** Metres from which somebody makes a try for a ball that comes by, and how long before it does, in seconds. */
 const TRIES = 2.9;

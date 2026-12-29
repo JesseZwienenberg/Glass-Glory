@@ -252,6 +252,8 @@ export interface Swing {
   trick?: Trick | null;
   /** Where the body is at that moment, when it is close. */
   stands?: P2;
+  /** How far around from the net the ball is at a moment before the hit, without a jump on the way to it. */
+  around?: (t: number) => number;
   /** Which way along the scene's x axis the ball goes: a player who plays without looking looks the other way. */
   goes?: number;
   /** How far they turn from the net to hit it, when that is not straight ahead: into the glass beside them. */
@@ -414,9 +416,18 @@ export class Puppet {
   turn = 0;
   /** How much further the hips and the legs are turned than the rest: to where they run, while the chest looks at the ball. */
   legs = 0;
+  /** How much further it turns than the stroke does by itself, after a ball that has gone past. */
+  after = 0;
+  /** The stroke for which they do that, and what `turn` is when they face the net at the hit: they may be a circle further by then. */
+  private follow: { t: number; front: number } | null = null;
+  /** Film time. */
+  private at = 0;
   /** Where the body wants to turn to, and where the head looks, both seen from what is under it. */
   want = 0;
   gaze = 0;
+  /** How far the chest opens up to what they look at, and how fast that changes. */
+  open = 0;
+  private opening = 0;
   /** How far the head is bent, down is more. */
   nod = 0;
   /** The head as it is on court, however the body turns under it, and how fast both of these change: it is heavy. */
@@ -530,6 +541,7 @@ export class Puppet {
   /** Forgets everything: after a cut to another moment. */
   reset(): void {
     this.turn = 0;
+    this.follow = null;
     this.legs = 0;
     this.heading = '';
     this.from = null;
@@ -556,6 +568,27 @@ export class Puppet {
     this.mien.reset();
   }
   private fresh = true;
+
+  /**
+   * Somebody who is about to hit a ball that is behind them, on its way to the glass and back, turns along with it, further than the stroke does by itself:
+   * the shoulders stay so close to it that the head can follow it all the way, and come around with it for the hit. Says where the body wants to be:
+   * `yaw` from the net at the hit, and full circles more or less when they go all the way around with it.
+   */
+  private goesAlong(swing: Swing, ball: number, yaw: number): number {
+    const left = Math.max(0, swing.t - this.at - SETTLED);
+    const comes = aroundTo(swing, ball, this.at);
+    const off = comes - yaw - (this.left ? -1 : 1) * (this.last?.twist ?? 0);
+    if (this.follow?.t !== swing.t) {
+      // On around with it when there is time for that before the hit, or else back over the other shoulder, to where it will come from.
+      const now = wrap(this.turn - yaw);
+      const beside = off + wrap(now - off);
+      this.follow = { t: swing.t, front: this.turn - (Math.abs(beside) < IN_TIME * left ? beside : now) };
+    }
+    const { front } = this.follow;
+    const most = Math.min(Math.max(AROUND, Math.abs(this.turn - front)), COMES_BACK * left);
+    this.after = Math.sign(off) * clamp(Math.abs(off) - BESIDE, 0, most) * smooth((Math.abs(comes) - 1.5) / 0.5);
+    return front + this.after;
+  }
 
   /** Goes along with somebody who was recorded. Says how far they turn, or nothing when this is a moment for the rules. */
   private follows(c: Cue, dt: number): number | null {
@@ -652,6 +685,7 @@ export class Puppet {
   advance(c: Cue, dt: number, real: number): void {
     const v = Math.hypot(c.vx, c.vz);
     this.dt = dt;
+    this.at = c.t;
     this.sides = [this.fresh ? new Map() : this.sides[1], new Map()];
     this.winded = clamp((this.winded + (v > 2 ? (v * dt) / BREATH.metres : 0)) * Math.exp(-dt / BREATH.seconds), 0, 1);
     const tired = looksTired(c.fatigue ?? 0, this.winded);
@@ -693,9 +727,14 @@ export class Puppet {
       return front + clamp(side, -most, most) * clamp((goes - 0.8) / (this.flowing > 0.5 ? 1.8 : 2.4), 0, 1);
     };
     const away = swing !== undefined && AWAY.has(swing.kind);
+    /** Which way around they go, when it is not the short one. */
+    let around = 0;
+    const along = swing && !away && !swing.trick && !swing.lunge ? this.goesAlong(swing, ball, swing.yaw ?? 0) : null;
+    if (along === null) this.after = 0;
     /** Around over the shoulder of the side where the ball is going to be. */
     const over = swing?.kind === 'bhboast' ? racket : -racket;
     if (away) this.want = over * Math.PI;
+    else if (along !== null) this.want = along;
     else if (swing) this.want = swing.yaw ?? 0;
     else if (five) this.want = v > 0.7 && c.t < five.at - 0.4 ? wrap(Math.atan2(c.vx, c.vz) - base) : five.turn;
     else if (c.strolls) {
@@ -705,12 +744,24 @@ export class Puppet {
     }
     else if (c.front !== undefined) this.want = c.front;
     // They keep a ball that they may hit in front of them, also when it goes past them to the glass.
-    else if (c.keen) this.want = far > CLOSE ? hips(ball) : this.want;
+    else if (c.keen) {
+      const next = c.swings.find((s) => s.t > c.t);
+      const now = wrap(this.turn);
+      let by = wrap(ball - now);
+      // One that is right behind them they look for on the side where it will come from.
+      const comes = next ? aroundTo(next, ball, c.t) : 0;
+      if (Math.abs(ball) > BEHIND && Math.abs(comes) > BEHIND && Math.abs(now) < TURNED && Math.sign(by) !== Math.sign(comes)) {
+        around = Math.sign(comes);
+        by = around * Math.min(2 * Math.PI - Math.abs(by), AROUND);
+      }
+      if (far > CLOSE) this.want = hips(now + by);
+    }
     // A ball that is for somebody else is no reason to turn away from the other pair.
     else this.want = hips(clamp(this.ahead ? ball : to(c.them), -OPEN, OPEN));
     // The short way around, or the way of the racket when both are as long.
-    let turn = wrap(this.want - this.turn);
-    if (Math.abs(turn) > 2.9) turn = Math.abs(turn) * (away ? over : racket);
+    let turn = along !== null ? along - this.turn : wrap(this.want - this.turn);
+    if (along === null && Math.abs(turn) > 2.9) turn = Math.abs(turn) * (away ? over : racket);
+    if (around && Math.abs(turn) > 1.6 && Math.sign(turn) !== around) turn += around * 2 * Math.PI;
     const calm = c.strolls ? 1 : (c.carry ?? 0);
     const led = this.follows(c, dt);
     this.spare = 0;
@@ -749,8 +800,10 @@ export class Puppet {
     const eyes = five ? five.mate : c.strolls ? { x: c.x + c.vx * 9, y: 1.2, z: c.z + c.vz * 9 } : swing || c.keen || this.ahead ? c.ball : { ...c.them, y: 1.3 };
     const off = Math.hypot(eyes.x - c.x, eyes.z - c.z);
     const look = wrap(to(eyes) - this.turn);
-    // A ball right behind them: they keep looking over the shoulder they were looking over.
-    const seen = off < 0.3 ? 0 : clamp(Math.abs(look) > 2.6 ? Math.sign(this.gaze || look) * NECK : look, -NECK, NECK);
+    // A ball right behind them: they keep looking over the shoulder they were looking over. A neck turns from where the shoulders are. For a ball behind them those go along as well, as long as there is no stroke (`opens`).
+    const mid = (this.left ? -1 : 1) * (this.last?.twist ?? 0);
+    const past = wrap(look - mid);
+    const seen = off < 0.3 ? 0 : mid + clamp(Math.abs(past) > 2.6 ? ((Math.abs(look) > 2.9 && Math.sign(this.gaze - mid)) || Math.sign(look)) * NECK : past, -NECK, NECK);
     const down = -Math.atan2(eyes.y - 1.5, Math.max(0.6, off));
     if (this.fresh) {
       [this.gaze, this.nod] = [seen, clamp(down, -0.75, 0.45)];
@@ -758,12 +811,14 @@ export class Puppet {
     } else {
       const quick = eyes === c.ball ? 24 : 14;
       // The way the head has to go doesn't go around the back.
-      const was = clamp(this.faced - this.turn, -NECK, NECK) + this.turn;
+      const was = clamp(this.faced - this.turn - mid, -NECK, NECK) + mid + this.turn;
       [this.faced, this.heads.yaw] = springs(was, this.heads.yaw, this.turn + seen, quick, real);
       this.gaze = this.faced - this.turn;
       [this.nod, this.heads.pitch] = springs(this.nod, this.heads.pitch, clamp(down, -0.75, 0.45), quick, real);
     }
     this.faced = this.turn + this.gaze;
+    const opened = opens(wrap(this.gaze));
+    [this.open, this.opening] = this.fresh ? [opened, 0] : springs(this.open, this.opening, opened, 18, dt);
     // The eyes are where they want to be before the head is, and go on where the neck stops.
     const dart = this.fresh ? 1 : 1 - Math.exp(-40 * real);
     this.eyes.yaw += ((off < 0.3 ? 0 : clamp(look - this.gaze, -0.42, 0.42)) - this.eyes.yaw) * dart;
@@ -809,6 +864,22 @@ function springs(is: number, by: number, to: number, quick: number, dt: number):
 
 /** Seconds before the hit that a body starts to turn to the net. Until then it follows the ball, also around the back. */
 const SQUARE = 0.42;
+/** How far around from the net the ball is for whoever is going to hit it, counted from where it is at the hit: one that still comes all the way around them is further than half a circle away. */
+function aroundTo(s: Swing, ball: number, t: number): number {
+  const comes = s.around?.(t) ?? ball;
+  return comes + wrap(ball - comes);
+}
+/** How far the shoulders are turned away from a ball behind them at the most, how far they turn after it, how fast they come back from there, and how many seconds before the hit they are. */
+const BESIDE = 0.6;
+const AROUND = 2.6;
+const COMES_BACK = 6;
+const SETTLED = 0.12;
+/** This quickly somebody can still go on around before the hit, in radians a second. */
+const IN_TIME = 8;
+/** From how far around somebody rather goes on than back. */
+const TURNED = 1;
+/** How far from the front a ball is right behind them. */
+const BEHIND = 2.4;
 /** Metres. A ball that is nearer has no direction to turn to. */
 const CLOSE = 0.8;
 /** How far a body turns from the net to a ball that is for somebody else, and to the other pair. */
@@ -824,6 +895,8 @@ const SETS_OFF = 0.35;
 /** How far hips and legs turn away from the chest to run somewhere. */
 const LEGS = 1.3;
 export const NECK = 1.35;
+/** How far the chest opens up to what somebody looks at, for a head that is turned so far: that is how people look over their shoulder. */
+const opens = (head: number): number => clamp(head * 0.35, -0.45, 0.45) + Math.sign(head) * clamp((Math.abs(head) - NECK) * 0.8, 0, 0.44);
 const SPINS_AT = 11;
 /** And how quickly they are at that speed in a rally, per second per second. */
 const TURNS_IN = 170;
