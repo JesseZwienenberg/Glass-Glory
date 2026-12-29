@@ -2,11 +2,12 @@
 import { useEffect, useState } from 'preact/hooks';
 import type { Played } from '../match/played.ts';
 import type { Names } from '../match/story.ts';
-import { showAgain, type Again } from '../app/again.ts';
+import { freshEyes, showAgain, type Again } from '../app/again.ts';
 import { LAYER } from '../app/back.ts';
 import { settings } from '../app/settings.ts';
 import { theDirector } from '../app/state.ts';
 import { useBack } from './back.ts';
+import { Cameras } from './Cameras.tsx';
 import { Replay } from './Match.tsx';
 import { Back, Close, Next } from './icons.tsx';
 
@@ -49,6 +50,11 @@ export function PointAgain({ p, among, names, go }: { p: Played; among: readonly
   const leave = (): void => go(null);
   useBack(leave, LAYER.page);
   const run = (whole: boolean): void => showAgain(theDirector(), p.film, names, whole, say, RAISED);
+  // The camera stays for all points that I look at now.
+  useEffect(() => {
+    freshEyes(theDirector());
+    return () => { theDirector().on.takes = undefined; };
+  }, []);
   useEffect(() => {
     const d = theDirector();
     d.on = { ...d.on, freeze: undefined, over: undefined, end: undefined, drag: undefined, undrag: undefined, swipe: undefined };
@@ -63,6 +69,7 @@ export function PointAgain({ p, among, names, go }: { p: Played; among: readonly
       <div class="top">
         <button type="button" class="tool" aria-label="Back to the overview" onClick={leave}><Close /></button>
         <p class="moment">{p.when}</p>
+        <div class="tools"><Cameras /></div>
       </div>
       <Replay again={again} whole={() => run(true)}>
         <div class="go">
