@@ -300,7 +300,7 @@ function Panel({ p, d }: { p: Play; d: Decision }) {
 
 /** What a ball does after the bounce, in a few words. */
 const RISES: Record<Rise['at'], (z: string) => string> = {
-  glass: (z) => `${z} m off the glass`, fence: () => 'into the side fence', bounce: (z) => `bounces ${z} m`, over: () => 'over the fence', back: () => 'back to your side', net: () => 'drops at the net',
+  glass: (z) => `${z} m off the glass`, fence: () => 'into the side fence', bounce: (z) => `bounces ${z} m`, over: () => 'over the fence', gate: () => 'through the gate', back: () => 'back to your side', net: () => 'drops at the net',
 };
 
 /** How to hit it: the power and the spin. One line says what the last one I touched does. */

@@ -193,7 +193,7 @@ export function endingOf(film: Film, n: Names): Ending {
   const s = film.strokes.at(-1)!;
   const p = s.hitter;
   const finish = finishOf(film);
-  const { trick } = s;
+  const { trick, contact: c } = s;
   const shot = shotNoun(s.shot, s.contact.kind) + (trick ? ` ${TRICK_TEXT[trick].how}` : '');
   const you = p === n.me;
   switch (finish) {
@@ -215,8 +215,15 @@ export function endingOf(film: Film, n: Names): Ending {
     case 'doubleFault':
       return { shout: 'Double fault', line: you ? 'Two serves, no point' : `${who(n, p)} gives it away` };
     case 'porTres':
-      if (s.shot === 'tapout') return { shout: 'Tapped out!', line: you ? 'You jump and tap it out over the side' : `${who(n, p)} jumps and taps it out over the side` };
       return { shout: 'Por tres!', line: `${whose(n, p)} ${shot} leaves over the side` };
+    case 'overSide':
+    case 'byGate': {
+      const way = finish === 'byGate' ? 'through the gate' : 'over the side';
+      if (s.shot === 'tapout') return { shout: 'Tapped out!', line: you ? `You jump and tap it out ${way}` : `${who(n, p)} jumps and taps it out ${way}` };
+      // That one is called a ball through the gate already.
+      if (finish === 'byGate' && c.kind === Kind.Outside && s.shot === 'ground') return { shout: 'In and out!', line: `${whose(n, p)} ball goes in through one gate and out through the other` };
+      return { shout: finish === 'byGate' ? 'Out the gate!' : 'Over the side!', line: `${whose(n, p)} ${shot} bounces and leaves ${way}` };
+    }
     case 'porCuatro':
       return { shout: 'Por cuatro!', line: `${whose(n, p)} ${shot} leaves over the back` };
     case 'cameBack':
@@ -226,7 +233,6 @@ export function endingOf(film: Film, n: Names): Ending {
     case 'confusion':
       return { shout: 'Nobody\'s ball', line: teamOf(p) === teamOf(n.me) ? 'They both left it' : `You and ${n.names[partnerOf(n.me)]} both left it` };
     case 'winner': {
-      const c = s.contact;
       const over = c.kind === Kind.Overhead || (c.kind === Kind.High && !c.walls);
       if (c.kind === Kind.Outside) return { shout: 'From outside!', line: `${whose(n, p)} ${shot} does not come back` };
       if (!trick && offFence(s)) return { shout: teamOf(p) === teamOf(n.me) ? 'Off the fence!' : 'Too good', line: `${whose(n, p)} ${shot} jumps off the fence, out of reach` };
