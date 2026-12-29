@@ -66,8 +66,15 @@ export const TAP_TEXT = { out: 'From there it jumps out over the side.', stays: 
 /** The soft end of a volley, and of a drive from close enough to the net: there is no other button for a drop shot. */
 export const DROP_TEXT = 'Hardly any: with slice and aimed short it is a drop shot.';
 
-/** Power on a volley from so low that the net decides how fast it can go. */
-export const LIFTED_TEXT = 'Below the net it has to go up first, so it stays soft.';
+/** What more power does when something keeps the ball soft all the same. */
+export const SOFT_TEXT = {
+  reach: 'At full stretch it stays soft.',
+  hurry: 'Without the time to swing it stays soft.',
+  /** From so low that the net decides how fast it can go. */
+  low: 'Below the net it has to go up first, so it stays soft.',
+  /** The same with a target that leaves it even less room. */
+  short: 'Below the net it stays soft. Aim deeper for more speed.',
+};
 
 /** What less and more spin than usual does, for every kind of dial. Each fits on two short lines. */
 export const SPIN_TEXT: Record<SpinDial['kind'], { less: string; usual: string; more: string; all: string }> = {
