@@ -114,9 +114,14 @@ export const Rules = {
   Early: 45,
   /** A ball that the fence threw off can be played by whoever it comes to, from where they stand by the time that they see it. */
   Astray: 46,
+  /**
+   * A boast off the own back glass is for a ball that somebody ran after. A smash or a hard volley at whoever is at the back is blocked before it gets
+   * to the glass, or left for after it.
+   */
+  Braced: 47,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
-export const NOW: Rules = Rules.Astray;
+export const NOW: Rules = Rules.Braced;
 
 /** The average attribute of a level 8 and of the very best, a level 0. */
 const NOVICE = 41;
