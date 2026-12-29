@@ -69,9 +69,11 @@ export const Rules = {
   Rise: 27,
   /** A hard ball comes off the glass slower, but the way it was going: with a lot of slice it stays low and keeps coming, and it never drops dead there or slides off to the side. */
   Skim: 28,
+  /** Whoever gets a lob close to the net while the two who hit it have walked up behind it also thinks of a calm ball between them, at their feet. */
+  Between: 29,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
-export const NOW: Rules = Rules.Skim;
+export const NOW: Rules = Rules.Between;
 
 /** The average attribute of a level 8 and of the very best, a level 0. */
 const NOVICE = 41;

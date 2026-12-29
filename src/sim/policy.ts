@@ -2,7 +2,7 @@ import { sideOf, zoneOf, type PointContext, type Seat } from './context.ts';
 import { Contact, KINDS, Kind, jamOf, roomScore, rushOf, type ContactKind } from './contact.ts';
 import { GATE, GATE_HEIGHT, HALF_LENGTH, HALF_WIDTH, facing, SIDE_GLASS_FROM, netHeight, sideFenceHeight, teamOf } from './court.ts';
 import { bodyAt, timeToReach, type Body, type Spot } from './movement.ts';
-import { OVERHEADS, type Worth } from './overheadWeights.ts';
+import { OVERHEADS, OVERHEADS_BEFORE, type Overheads, type Worth } from './overheadWeights.ts';
 import { WEIGHTS } from './policyWeights.ts';
 import { CAUGHT, awaited, readiness, strainOf, type Choice, type Rally } from './rally.ts';
 import { CRAFT, Rules } from './craft.ts';
@@ -318,7 +318,7 @@ function judge(ctx: PointContext, team: number, c: Contact, s: Stroke, kind: Con
   let v = p * (shotWeights[spec.id]! + WEIGHTS.kind[kind]! + IN_THE_AIR[kind]!);
   const w = WEIGHTS.features[spec.family]!;
   for (let j = 0; j < FEATURE_COUNT; j++) v += w[j]! * F[j]!;
-  if (ctx.rules >= Rules.Rise) v += overheadExtra(seats, spec.name, kind, Math.abs(c.y), land, foes[reply.who === first ? 0 : 1]);
+  if (ctx.rules >= Rules.Rise) v += overheadExtra(ctx.rules >= Rules.Between ? OVERHEADS : OVERHEADS_BEFORE, seats, spec.name, kind, Math.abs(c.y), land, foes[reply.who === first ? 0 : 1]);
   if (!c.strewn || kind !== Kind.Outside) return v;
   return isLob(spec) ? v + p * (ALONG.at + ALONG.on * tx * Math.sign(c.x)) : v - THROUGH;
 }
@@ -345,12 +345,12 @@ export const ALONG = { on: 0.03, at: -0.06 };
 const USUAL_GAP = 0.27;
 
 /** What `OVERHEADS` looks at in the option in `F` and `reply`. `far` is how far everybody on court is from level 0, with level 5 and up as 1. */
-export const overheadSeen = { far: 0, past: 0, volley: 0, behind: 0, long: 0, back: 0 };
+export const overheadSeen = { far: 0, past: 0, volley: 0, behind: 0, long: 0, back: 0, met: 0, stopped: 0 };
 const worthOf = ([top, more]: Worth): number => top + more * overheadSeen.far;
 
 /** What `OVERHEADS` adds to the option in `F` and `reply`, hit `from` metres from the net, which lands `land` metres from it and is for `them`. */
-function overheadExtra(seats: readonly Seat[], shot: Shot, kind: ContactKind, from: number, land: number, them: Body): number {
-  const own = OVERHEADS.shot[shot];
+function overheadExtra(table: Overheads, seats: readonly Seat[], shot: Shot, kind: ContactKind, from: number, land: number, them: Body): number {
+  const own = table.shot[shot];
   if (!own) return 0;
   let green = 0;
   for (const s of seats) green += s.green / 4;
@@ -362,10 +362,13 @@ function overheadExtra(seats: readonly Seat[], shot: Shot, kind: ContactKind, fr
   o.behind = p * Math.max(0, land - Math.abs(them.y) - BEHIND_THEM);
   o.long = shot === 'kick' ? p * between(from, KICKED.near, KICKED.far) : 0;
   o.back = o.long * between(Math.abs(them.y), KICKED.up, KICKED.back);
+  const met = !lobbed ? 0 : p * (1 - between(from, GAP.from, GAP.to)) * (1 - between(Math.max(Math.abs(foes[0].y), Math.abs(foes[1].y)), KICKED.up, KICKED.back));
+  o.met = shot === 'kick' ? met : 0;
+  o.stopped = shot === 'rulo' ? met : 0;
   return (
-    p * (worthOf(own) + (kind === Kind.Overhead ? worthOf(OVERHEADS.air) : 0)) +
-    o.past * worthOf(OVERHEADS.past) + o.volley * worthOf(OVERHEADS.volley) + o.behind * worthOf(OVERHEADS.behind) + o.long * worthOf(OVERHEADS.long) +
-    o.back * worthOf(OVERHEADS.back)
+    p * (worthOf(own) + (kind === Kind.Overhead ? worthOf(table.air) : 0)) +
+    o.past * worthOf(table.past) + o.volley * worthOf(table.volley) + o.behind * worthOf(table.behind) + o.long * worthOf(table.long) +
+    o.back * worthOf(table.back) + o.met * worthOf(table.met) + o.stopped * worthOf(table.stopped)
   );
 }
 /** Metres behind somebody up to which a ball is still at their feet. */
@@ -374,11 +377,14 @@ const BEHIND_THEM = 1.5;
 const KICKED = { near: 4.5, far: 5.5, up: 5, back: 7.5 };
 const between = (v: number, from: number, to: number): number => Math.max(0, Math.min(1, (v - from) / (to - from)));
 
+/** Whether the ball they have to answer is a lob: whoever is at the net then has walked up behind it. */
+let lobbed = false;
 /** How ready the opponents are per side, for `judge`. */
 const ready = new Float64Array(3);
 
 /** Puts the opponents where the hitter will see them at the moment of contact. */
 function foresee(r: Rally, team: number, t: number): void {
+  lobbed = isLob(SHOT_SPECS[r.incoming]);
   const first = team === 0 ? 2 : 0;
   for (let k = 0; k < 2; k++) {
     const i = first + k;
@@ -438,6 +444,14 @@ const WAIT_AND_SEE = 0.45;
 /** What people hit at each other, and how far behind somebody a ball lands that passes them at their feet. */
 const HARD: readonly Shot[] = ['smash', 'volley'];
 const FEET = 0.8;
+/**
+ * What goes between two people who are both at the net, or on their way there. Everybody sees that place from up to `from` metres from the net and
+ * nobody from `to`: with it from everywhere a pair that walked up lost behind every lob, also behind the deepest.
+ */
+const CALM: readonly Shot[] = ['bandeja', 'vibora'];
+const GAP = { from: 4.25, to: 5.5 };
+/** How close to the net both of them have to be for that. */
+const AT_NET = 5.5;
 
 /** What a ball is worth that was meant for the net and flies along it. */
 const EVEN = 0.4;
@@ -555,13 +569,17 @@ export function decide(r: Rally, out: Choice, habit: Habit | null = null): Choic
         const spots = targets.length + (HARD.includes(idea.as.name) ? 2 : 0);
         // And a kick goes to where it leaves over the side.
         const outs = idea.as.name === 'kick' ? 2 : 0;
-        for (let i = 0; i < spots + outs; i++) {
+        // And a calm overhead goes between two who are both there.
+        const gap = ctx.rules >= Rules.Between && lobbed && CALM.includes(idea.as.name) && depth < GAP.to && Math.max(Math.abs(foes[0].y), Math.abs(foes[1].y)) < AT_NET ? 1 : 0;
+        for (let i = 0; i < spots + outs + gap; i++) {
+          const inGap = i === spots + outs;
+          const sight = inGap ? mind.sight * (1 - between(depth, GAP.from, GAP.to)) : mind.sight;
           // There is only one thing to do with a ball that flies back, and nobody overlooks that.
-          if (!caught(c) && rng.next() > mind.sight) continue;
+          if (!caught(c) && rng.next() > sight) continue;
           const at = i < spots ? foes[(i - targets.length) as 0 | 1] : undefined;
-          if (at && Math.abs(at.y) > 5.5) continue;
-          const tx = i >= spots ? overSide(c.x, i === spots ? 1 : -1) : at ? at.x : targets[i]![0] * facing(team);
-          const ty = i >= spots ? OVER_SIDE * facing(team) : at ? at.y + FEET * facing(team) : targets[i]![1] * facing(team);
+          if (at && Math.abs(at.y) > AT_NET) continue;
+          const tx = inGap ? (foes[0].x + foes[1].x) / 2 : i >= spots ? overSide(c.x, i === spots ? 1 : -1) : at ? at.x : targets[i]![0] * facing(team);
+          const ty = inGap ? (foes[0].y + foes[1].y) / 2 + FEET * facing(team) : i >= spots ? OVER_SIDE * facing(team) : at ? at.y + FEET * facing(team) : targets[i]![1] * facing(team);
           weighArc(c, stroke, tx, ty, groove ? strainOf(r, seat, tx) : strain);
           let own =
             taste +

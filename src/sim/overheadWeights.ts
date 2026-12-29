@@ -9,7 +9,7 @@ export type Worth = readonly [top: number, more: number];
  * Over people who had just come to the net a kick won 53 there, and a bandeja into the space behind them 70. Fitted on rollouts by
  * `npm run train:overheads`, which has to run again after `npm run train`.
  */
-export const OVERHEADS: {
+export interface Overheads {
   shot: Partial<Record<Shot, Worth>>;
   /** Taking a lob out of the air rather than letting it go: set by hand, on matches against computer players without it. */
   air: Worth;
@@ -20,7 +20,12 @@ export const OVERHEADS: {
   /** A kick from too far back to get it over the fence, and what it is worth on top of that when the others are at the back themselves. */
   long: Worth;
   back: Worth;
-} = {
+  /** A kick and a rulo from close by at two people who walk up behind their lob: they stop it before it gets to the glass or the fence. By hand, on lobs played on twice. */
+  met: Worth;
+  stopped: Worth;
+}
+
+export const OVERHEADS: Overheads = {
   shot: {
     smash: [-0.063, 0.148],
     kick: [-0.062, 0.225],
@@ -34,4 +39,25 @@ export const OVERHEADS: {
   behind: [-0.018, -0.002],
   long: [0.007, -0.087],
   back: [-0.152, 0.121],
+  met: [-0.1, 0.06],
+  stopped: [-0.02, 0],
+};
+
+/** The same in points of before `Rules.Between`. Saved points of that day need it, so it stays as it is. */
+export const OVERHEADS_BEFORE: Overheads = {
+  shot: {
+    smash: [-0.063, 0.148],
+    kick: [-0.062, 0.225],
+    rulo: [-0.049, 0.053],
+    vibora: [-0.01, 0.063],
+    bandeja: [-0.013, 0.034],
+  },
+  air: [0.05, -0.05],
+  past: [0.068, -0.121],
+  volley: [-0.01, -0.017],
+  behind: [-0.018, -0.002],
+  long: [0.007, -0.087],
+  back: [-0.152, 0.121],
+  met: [0, 0],
+  stopped: [0, 0],
 };

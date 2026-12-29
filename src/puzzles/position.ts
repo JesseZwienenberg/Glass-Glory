@@ -4,6 +4,7 @@
  */
 import { FIRST_NAMES } from '../career/content/names.ts';
 import { newMemory } from '../sim/context.ts';
+import type { Rules } from '../sim/craft.ts';
 import { Match, type MatchSetup, type MatchState } from '../sim/match.ts';
 import { levelOf, makePlayer } from '../sim/players.ts';
 import { decide } from '../sim/policy.ts';
@@ -14,6 +15,7 @@ import { STYLES, type SimPair, type SimPlayer } from '../sim/types.ts';
 import { packChoice, rewind, type PointLog } from '../match/session.ts';
 import { asSeen } from '../match/review.ts';
 import type { Rally } from '../sim/rally.ts';
+import { MADE_BY } from './set.ts';
 import type { Position } from './types.ts';
 
 /** A score that a real match could have reached. */
@@ -29,9 +31,10 @@ function scoreAfter(points: number, rng: Rng, order: [number, number, number, nu
 
 /**
  * One point of a match that never took place, played by the engine. Everybody knows everybody:
- * a puzzle may not depend on something the player cannot see.
+ * a puzzle may not depend on something the player cannot see. It is played by the rules that the set
+ * was made with, so an answer stays right when the engine moves on.
  */
-export function pointOf(seed: number): Omit<Position, 'at'> {
+export function pointOf(seed: number, rules: Rules = MADE_BY): Omit<Position, 'at'> {
   const rng = new Rng(hash(seed, 71));
   const level = rng.range(2, 8);
   const names = new Set<string>();
@@ -56,7 +59,7 @@ export function pointOf(seed: number): Omit<Position, 'at'> {
     lobRate: [lobRate, lobRate], zones: [zones, [...zones]], known: [[1, 1], [1, 1]], aims: [aims, [...aims]],
   };
   const m = new Match(setup, before);
-  const plan = { ...m.plan(), key: true };
+  const plan = { ...m.plan(), key: true, rules };
   // As in every point of mine: I may set off for a ball before the others know where it goes. Without this the point could go another way than `rallyAt` plays it.
   m.rally.steerable = me;
   const r = m.startPoint(plan);

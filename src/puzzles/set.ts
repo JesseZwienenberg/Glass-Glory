@@ -1,5 +1,9 @@
 /** Made by `npm run puzzles`. Do not edit by hand. */
 import { unpack, type Packed } from './unpack.ts';
+import type { Rules } from '../sim/craft.ts';
+
+/** `Rules` of the engine that these answers were found with. The puzzles keep being played by them. */
+export const MADE_BY: Rules = 28;
 
 const PACKED: readonly Packed[] = [
   [519,2,3559134909,[0,'bandeja',0,-3.75,2.68,0],[0,'smash',-0.5,-4.09,4.02,0.1],0.1,1197],

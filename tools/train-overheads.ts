@@ -2,7 +2,8 @@
  * Fits what `npm run train` misses about overheads: `npm run train:overheads`, after it. About two minutes.
  *
  * It samples overheads from rallies between computer players of one level, plays the best and one other option of every shot, and fits
- * what is left between that and the estimate. `air` is not fitted: that is about letting a ball go, and matches decide it.
+ * what is left between that and the estimate. `BY_HAND` is not fitted: whether to let a ball go is decided by matches, and what to do with two
+ * people who walk up by the same lob played on twice. Fitted as well, they learned to like a rulo at those two.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -11,6 +12,7 @@ import { contextOf } from '../src/sim/context.ts';
 import { facing, partnerOf, teamOf } from '../src/sim/court.ts';
 import { NET, lineDepth, spotX } from '../src/sim/formation.ts';
 import { OVERHEADS, type Worth } from '../src/sim/overheadWeights.ts';
+import type { Body } from '../src/sim/movement.ts';
 import { makePlayer, mindOf } from '../src/sim/players.ts';
 import { F, decide, estimate, overheadSeen } from '../src/sim/policy.ts';
 import { Rally, newChoice } from '../src/sim/rally.ts';
@@ -28,9 +30,11 @@ const DIM = 2 * (SHOTS.length + SEEN.length);
 const ROLLOUTS = 24;
 /** Shots that also go at whoever is at the net, and how often a pair walks up behind a lob that they shouldn't walk up behind. */
 const AT_THEM: readonly Shot[] = ['smash', 'vibora', 'bandeja'];
+const CALM: readonly Shot[] = ['bandeja', 'vibora'];
 const WALKS = 0.6;
 /** A por tres is what people come to watch: that is worth a kick more often than the points alone would say, from where the ball can leave the court. */
 const SHOW = 0.08;
+const BY_HAND = ['air', 'met', 'stopped'] as const;
 
 interface Job {
   seed: number;
@@ -48,7 +52,7 @@ interface Row {
 function sample({ seed, level, states }: Job): Row[] {
   for (const s of SHOTS) OVERHEADS.shot[s] = [0, 0];
   for (const k of SEEN) OVERHEADS[k] = [0, 0];
-  OVERHEADS.air = [0, 0];
+  for (const k of BY_HAND) OVERHEADS[k] = [0, 0];
   const rng = new Rng(seed);
   const rows: Row[] = [];
   const ch = newChoice();
@@ -71,6 +75,9 @@ function sample({ seed, level, states }: Job): Row[] {
               if (from.length) all.push({ ...rng.pick(from), tx: b.x, ty: b.y + 0.8 * Math.sign(b.y) });
             }
           }
+          const [a, b] = [0, 1].map((k) => rally.bodies[2 * (1 - teamOf(rally.hitter)) + k]!) as [Body, Body];
+          if (Math.max(Math.abs(a.y), Math.abs(b.y)) < 5.5)
+            for (const s of CALM) for (const o of all.filter((o) => o.shot === s).filter((o, i, l) => l.findIndex((q) => q.power === o.power && q.spin === o.spin) === i)) all.push({ ...o, tx: (a.x + b.x) / 2, ty: (a.y + b.y) / 2 + 0.8 * Math.sign(a.y) });
           SHOTS.forEach((s, shot) => {
             const ways = all.filter((o) => o.shot === s).map((o) => ({ o, v: estimate(rally, o) })).sort((a, b) => b.v - a.v);
             if (!ways.length) return;
