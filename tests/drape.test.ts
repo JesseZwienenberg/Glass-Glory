@@ -219,20 +219,31 @@ describe('while they play', () => {
     through.forEach((n, seat) => expect(n / all[seat]!, `seat ${seat}`).toBeLessThan(0.006));
   }, 60000);
 
-  test('a ponytail is as long as it is, does not stand up, and does not go through the head', () => {
-    const troupe = cast(false);
-    const long = [0, 2].map((seat) => { const { from, middle, end } = troupe.actors[seat]!.figure.drape.ends.tail!; return [from.distanceTo(middle), middle.distanceTo(end)] as const; });
+  test('a ponytail is as long as it is, does not stand up, does not fold, and does not fly round', () => {
     let up = 0;
     let n = 0;
-    play(troupe, () => {
-      [0, 2].forEach((seat, i) => {
-        const { tied, middle, end } = troupe.actors[seat]!.figure.drape.hanging;
-        expect(tied.distanceTo(middle)).toBeLessThan(long[i]![0] + 0.08);
-        expect(middle.distanceTo(end)).toBeLessThan(long[i]![1] + 0.08);
-        n++;
-        if (end.y > tied.y + 0.05) up++;
+    for (const left of [false, true]) {
+      const troupe = cast(left);
+      const long = [0, 2].map((seat) => { const { from, middle, end } = troupe.actors[seat]!.figure.drape.ends.tail!; return [from.distanceTo(middle), middle.distanceTo(end)] as const; });
+      const went: THREE.Vector3[][] = [[], []];
+      play(troupe, (t) => {
+        [0, 2].forEach((seat, i) => {
+          const { tied, middle, end } = troupe.actors[seat]!.figure.drape.hanging;
+          const [a, b] = long[i]!;
+          expect(tied.distanceTo(middle)).toBeCloseTo(a, 3);
+          expect(middle.distanceTo(end)).toBeCloseTo(b, 3);
+          expect(tied.distanceTo(end)).toBeGreaterThan(0.7 * Math.hypot(a, b));
+          n++;
+          if (end.y > tied.y + 0.05) up++;
+          // Pushed off the back it went round at 2,000 degrees a second and more, and back again in the next picture.
+          const way = went[i]!;
+          way.unshift(end.clone().sub(tied).normalize());
+          if (way.length < 3) return;
+          const [now, before] = [way[0]!.clone().sub(way[1]!), way[1]!.clone().sub(way[2]!)];
+          expect(Math.min(now.length(), before.length()) > 0.25 && now.dot(before) < 0, `seat ${seat} at ${t.toFixed(2)}`).toBe(false);
+        });
       });
-    });
+    }
     expect(up / n).toBeLessThan(0.01);
   });
 
