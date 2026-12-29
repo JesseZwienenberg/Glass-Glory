@@ -463,6 +463,8 @@ function comingTo(film: Film, seat: number, left: boolean, t: number): Incoming 
 /** Metres from which somebody makes a try for a ball that comes by, and how long before it does, in seconds. */
 const TRIES = 2.9;
 const COMING = 0.35;
+/** Metres from them and from the floor in which a ball is at their feet, and over how many more. */
+const AT_FEET = { near: 0.8, high: 0.6, fades: 0.4 } as const;
 /** Seconds that everybody needs to see a ball at all. */
 const SEEN = 0.15;
 
@@ -544,7 +546,9 @@ function passing(film: Film, seat: number, t: number, me: P2): { at: P3; much: n
   if (best < near) [near, when] = [best, from];
   const [, x, y, z] = ballOn(s.path, age + when);
   const at = toScene(x, y, z);
-  const much = smooth((TRIES - near) / 0.9) * smooth(1.2 - when / COMING) * smooth((3.7 - at.y) / 0.5) * (taker < 0 ? 1 : 0.6);
+  /** Nobody gets an arm around their own legs for a ball that comes down at their feet. */
+  const feet = smooth((AT_FEET.near - near) / AT_FEET.fades) * smooth((AT_FEET.high - at.y) / AT_FEET.fades);
+  const much = smooth((TRIES - near) / 0.9) * smooth(1.2 - when / COMING) * smooth((3.7 - at.y) / 0.5) * (taker < 0 ? 1 : 0.6) * (1 - feet);
   return { at, much, step: taker < 0 ? clamp(near - 0.8, 0, 0.7) * much : 0 };
 }
 
