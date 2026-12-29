@@ -1,4 +1,4 @@
-import { ARM, Kind, MAX_HEIGHT, OVERHEAD_FROM, SHOOTS_UP, lateFor, halfVolleyOf, heightOffGlass, heightScore, roomScore, spare, strayOf, type ContactKind } from './contact.ts';
+import { ARM, Kind, MAX_HEIGHT, OVERHEAD_FROM, PREPARED, REFLEX, SHOOTS_UP, armTime, reflexOf, ripe, scantOf, lateFor, readBy, halfVolleyOf, heightOffGlass, heightScore, roomScore, spare, strayOf, type ContactKind } from './contact.ts';
 import type { Seat } from './context.ts';
 import { HALF_WIDTH, OUTER_LENGTH, OUTER_WIDTH, facing, sideFenceHeight, sideGlassHeight } from './court.ts';
 import { alongWith, setOff, timeToReach, type Body } from './movement.ts';
@@ -36,6 +36,8 @@ export const reply = {
   speed: 0,
   /** Right off the turf, 0 to 1. */
   halfVolley: 0,
+  /** How much of a reflex it is for them, 0 to 1. */
+  reflex: 0,
   score: 0,
   /** Chance that the wire holds the ball and that nobody gets to it before it is on the ground. */
   dropped: 0,
@@ -81,9 +83,9 @@ export function soft(slack: number): number {
   return s <= -2 ? 0 : s >= 2 ? 1 : 0.5 + s * (0.375 - 0.03125 * s * s);
 }
 
-function offer(kind: ContactKind, who: number, slack: number, x: number, depth: number, z: number, speed: number, room: number, since: number): void {
+function offer(kind: ContactKind, who: number, slack: number, x: number, depth: number, z: number, speed: number, room: number, since: number, reflex = 0, scant = 0): void {
   const half = halfVolleyOf(since);
-  const score = spare(kind, slack) * heightScore(kind, z, arm) * room * (1 - 0.45 * half) * (1 - 0.022 * depth);
+  const score = spare(kind, slack) * heightScore(kind, z, arm) * room * (1 - 0.45 * half) * (1 - 0.022 * depth) * (1 - 0.5 * scant);
   if (score <= reply.score) return;
   reply.score = score;
   reply.kind = kind;
@@ -94,6 +96,7 @@ function offer(kind: ContactKind, who: number, slack: number, x: number, depth: 
   reply.z = z;
   reply.speed = speed;
   reply.halfVolley = half;
+  reply.reflex = reflex;
 }
 
 const runner: Body = { x: 0, y: 0, vx: 0, vy: 0, delay: 0, tx: 0, ty: 0, since: 0 };
@@ -269,6 +272,7 @@ export function foreseeReply(
     const b = foes[k as 0 | 1];
     const legs = seats[i]!.legs;
     const own = b.y < 0 ? -b.y : b.y;
+    const read = ph.human ? readBy(b) : 0;
     // Out of the air: where they stand, or a few steps closer to the net to cut off the angle.
     for (let near = 0; near < 2; near++) {
       const d = near ? own * STEP_IN : own;
@@ -282,9 +286,26 @@ export function foreseeReply(
       const rise = vz - g * t;
       const speed = Math.sqrt(flat * flat * 0.9 + rise * rise);
       const slack = t - timeToReach(b, legs, x, d * dir, legs.stretch) - (ph.outside ? lateFor(d, z, Math.abs(x - b.x), speed) : 0);
+      let kind: ContactKind = z > OVERHEAD_FROM ? Kind.Overhead : Kind.Volley;
+      let reflex = 0;
+      let scant = 0;
+      if (ph.human) {
+        // The same questions as in `findContacts`: is there time for more than a reflex, and does it come down?
+        const time = t - read;
+        if (kind === Kind.Overhead && !ripe(time, -rise)) {
+          if (z > PREPARED.high) continue;
+          kind = Kind.Volley;
+        }
+        if (kind === Kind.Overhead) scant = scantOf(time, -rise);
+        else {
+          const arm = armTime(Math.min(legs.stretch, Math.hypot(x - b.x, d - own)), z);
+          if (time + (1 - REFLEX.blink) * read < arm) continue;
+          reflex = reflexOf(time - arm);
+        }
+      }
       if (slack > before) before = slack;
       if (slack <= 0) continue;
-      offer(z > OVERHEAD_FROM ? Kind.Overhead : Kind.Volley, i, slack, x, d, z, speed, 1, 1);
+      offer(kind, i, slack, x, d, z, speed, 1, 1, reflex, scant);
     }
     if (dropD > 0.3) {
       const x = cx + vx * dropT;
@@ -303,7 +324,9 @@ export function foreseeReply(
       if (ph.outside && bt[j]! - time < toGlass) slack -= 2 * lateFor(d, z, Math.abs(x - b.x), bs[j]!) * halfVolleyOf(bt[j]! - time);
       if (bt[j]! - time > toSide) most = Math.max(most, slack);
       else if (slack > before) before = slack;
-      if (slack > 0 && (over < 1 || bt[j]! - time < toSide)) offer(bk[j]! as ContactKind, i, slack, x, d, z, bs[j]!, roomScore(x, d), bt[j]! - time);
+      if (slack <= 0 || (over === 1 && bt[j]! - time >= toSide)) continue;
+      const reflex = ph.human && bk[j] === Kind.Ground ? reflexOf(bt[j]! - read - armTime(Math.min(legs.stretch, Math.hypot(x - b.x, d - own)), z)) : 0;
+      offer(bk[j]! as ContactKind, i, slack, x, d, z, bs[j]!, roomScore(x, d), bt[j]! - time, reflex);
     }
     if (over === 0 || !ph.outside) continue;
     const { exit } = reply;
@@ -337,5 +360,6 @@ export function foreseeReply(
     reply.speed = flat * keep;
     reply.who = first;
     reply.halfVolley = 0;
+    reply.reflex = 0;
   }
 }

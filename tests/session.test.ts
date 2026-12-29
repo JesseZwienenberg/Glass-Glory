@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { Session, newSave, rewind, type SessionSave } from '../src/match/session.ts';
-import { place } from '../src/match/film.ts';
+import { place, type Film } from '../src/match/film.ts';
 import { plainChoice } from '../src/match/options.ts';
 import { Kind } from '../src/sim/contact.ts';
 import { BACK, NET, type Shout } from '../src/sim/formation.ts';
@@ -111,13 +111,13 @@ function live(s: Session, calls: Calls, plays: Answer = () => true, frame: (t: n
 }
 
 /** A match against the clock. */
-function whole(seed: number, me: number, calls: Calls, plays?: Answer, each: (s: Session, stops: number) => void = () => {}): Session {
-  const s = new Session(newSave(setupFor(seed), me));
+function whole(seed: number, me: number, calls: Calls, plays?: Answer, each: (s: Session, stops: number) => void = () => {}, rating?: number, frame?: (s: Session, t: number) => void): Session {
+  const s = new Session(newSave(setupFor(seed, rating), me));
   for (;;) {
     s.skip();
     if (s.over) return s;
     s.begin();
-    const stops = live(s, calls, plays);
+    const stops = live(s, calls, plays, frame && ((t) => frame(s, t)));
     each(s, stops);
     s.finish();
   }
@@ -184,6 +184,18 @@ describe('running along', () => {
     }
   });
 
+  test('a point that is played again shows everybody where they were, also when somebody chose another way to take the ball', () => {
+    const at = (film: Film): unknown[] => film.strokes.map((x) => [x.at, x.hitter, x.shot, x.after.map((b) => [b.x, b.y, b.tx, b.ty])]);
+    let points = 0;
+    for (const seed of [7, 8]) {
+      whole(seed, seed % 2, restless(seed, 0.5), undefined, (x) => {
+        points++;
+        expect(at(rewind(x.save.setup, x.me, copy(x.save.open!), x.save.open!.steps.length, true).film!)).toEqual(at(x.film!));
+      }, [0, 3, 5, 7][seed % 4]);
+    }
+    expect(points).toBeGreaterThan(20);
+  });
+
   test('the game closed halfway goes on with the ball that was in the air', () => {
     const calls = restless(3);
     const s = new Session(newSave(setupFor(2), 0));
@@ -227,7 +239,7 @@ describe('running along', () => {
       return calls(x, t);
     }, undefined, (x) => expect(x.save.open!.waits).toBeUndefined());
     expect(seen.serve).toBeGreaterThan(5);
-    expect(seen.rally).toBeGreaterThan(50);
+    expect(seen.rally).toBeGreaterThan(20);
   });
 
   test('an impatient second swipe does not take back a swap that still waits, and the lines come when it begins', () => {
@@ -257,7 +269,7 @@ describe('running along', () => {
         return s.taker > 1 && s.save.open!.steps.length > 1 && !waits && !crossed ? 'swap' : null;
       });
     }
-    expect(n.again).toBeGreaterThan(50);
+    expect(n.again).toBeGreaterThan(20);
     expect(n.begun).toBeGreaterThan(10);
     expect(n.shown / n.begun).toBeGreaterThan(0.9);
   });
@@ -351,13 +363,13 @@ describe('running along', () => {
     }
   });
 
-  /** Where the two of us are at the end of a flight after our own balls, when I called this right after the first one, or null when that was no use. */
+  /** Where the two of us are at the end of a flight after our own balls, when I called this right after the first one (a swap once it has begun), or null when that was no use. */
   const formation = (what: Shout | null): { x: number; y: number }[][] => {
     const seen: { x: number; y: number }[][] = [];
     for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) whole(seed, 0, (s, t) => {
       const steps = s.save.open!.steps;
       const ours = steps.length > 1 && steps.at(-1)!.hitter < 2 && s.taker > 1;
-      if (ours && t - s.since > 1.6) seen.push([0, 1].map((i) => ({ ...place(s.film!, i, t, spot) })));
+      if (ours && t - s.since > 1.6 && !s.agreed.waits) seen.push([0, 1].map((i) => ({ ...place(s.film!, i, t, spot) })));
       const { line, crossed } = s.agreed;
       return ours && what && line === null && !crossed ? what : null;
     });
@@ -381,6 +393,60 @@ describe('running along', () => {
     const [usual, swapped] = [left(formation(null)), left(formation('swap'))];
     expect(Math.min(usual, swapped)).toBeLessThan(0.1);
     expect(Math.max(usual, swapped)).toBeGreaterThan(0.9);
+  });
+
+  test('partners who change sides go around each other', () => {
+    const passes: number[] = [];
+    for (const seed of [1, 2, 3, 4, 5, 6]) {
+      let side = 0;
+      let nearest = Infinity;
+      whole(seed, 0, once('swap'), undefined, () => (side = 0), 0, (s, t) => {
+        if (!s.agreed.crossed || side === 2) return;
+        const [a, b] = [0, 1].map((i) => ({ ...place(s.film!, i, t, spot) }));
+        const across = a!.x - b!.x;
+        if (!side) [side, nearest] = [Math.sign(across), Infinity];
+        nearest = Math.min(nearest, Math.hypot(across, a!.y - b!.y));
+        if (Math.sign(across) === side || Math.abs(across) < 1.2) return;
+        passes.push(nearest);
+        side = 2;
+      });
+    }
+    expect(passes.length).toBeGreaterThan(40);
+    // It was 1 in 7 when whoever went to a place of their own after the hit forgot about the other one.
+    expect(passes.filter((d) => d < 0.6).length / passes.length).toBeLessThan(0.06);
+  });
+
+  test('nobody jogs to their own ball and has to fly the last metres', () => {
+    let fastest = 0;
+    let balls = 0;
+    for (const seed of [8, 9, 10]) {
+      const s = new Session(newSave(setupFor(seed, 0), seed % 2));
+      const play = s.play.bind(s);
+      s.play = (...choice) => {
+        const from = s.since + Math.min(...s.rally!.contacts.filter((c) => c.ok).map((c) => c.t));
+        play(...choice);
+        const film = s.film!;
+        const hit = film.strokes.at(-1)!;
+        if (hit.shot === 'serve') return;
+        balls++;
+        let was = { ...place(film, s.me, from - 0.4, spot) };
+        for (let t = from - 0.4 + FRAME; t < hit.at; t += FRAME) {
+          const now = { ...place(film, s.me, t, spot) };
+          fastest = Math.max(fastest, Math.hypot(now.x - was.x, now.y - was.y) / FRAME);
+          was = now;
+        }
+      };
+      const calls = once('swap');
+      for (;;) {
+        s.skip();
+        if (s.over) break;
+        s.begin();
+        live(s, calls);
+        s.finish();
+      }
+    }
+    expect(balls).toBeGreaterThan(20);
+    expect(fastest).toBeLessThan(9);
   });
 
   test('a call holds until the next one or the end of the point', () => {

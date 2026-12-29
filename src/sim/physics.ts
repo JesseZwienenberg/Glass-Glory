@@ -102,6 +102,8 @@ export interface Physics {
   posts: boolean;
   /** A hard ball without topspin comes off the glass slower, but it goes the way it was going, see `skimOf`, and a bajada on the backhand is no smash. False for points from before that: then such a ball dropped dead at the glass, or slid along it. */
   skims: boolean;
+  /** How long ago a ball was hit decides what can be done with it, see `REFLEX`. False for points from before that: then a racket was always in time when the legs were. */
+  human: boolean;
   windX: number;
   windY: number;
 }
@@ -138,6 +140,7 @@ export function physicsOf(c: Conditions): Physics {
     guards: true,
     posts: true,
     skims: true,
+    human: true,
     windX: c.indoor ? 0 : c.windX,
     windY: c.indoor ? 0 : c.windY,
   };
@@ -285,6 +288,8 @@ export class Flight {
   skims = true;
   /** `Physics.angles` of the point it was hit in. */
   angles = true;
+  /** `Physics.human` of the point it was hit in. */
+  human = true;
   /** `Physics.steep` of the point it was hit in. */
   steep = true;
   /** `Physics.chased` of the point it was hit in. */
@@ -741,6 +746,7 @@ export function simulate(out: Flight, ph: Physics, team: number, l: Launch, rng:
   out.arm = ph.arm;
   out.skims = ph.skims;
   out.angles = ph.angles;
+  out.human = ph.human;
   out.steep = ph.steep;
   out.chased = ph.chased;
   out.rattles = ph.rattles;

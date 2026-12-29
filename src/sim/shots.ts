@@ -1,5 +1,5 @@
 import { GATE, HALF_LENGTH, HALF_WIDTH, facing, netHeight, sideFenceHeight, sideGlassHeight } from './court.ts';
-import { ARM, BY_NET, HOOK, Kind, LEAP, atFoot, awkwardOf, hardOf, jamOf, lowOf, rushOf, type Contact } from './contact.ts';
+import { ARM, BY_NET, HOOK, Kind, LEAP, PREPARED, atFoot, awkwardOf, hardOf, jamOf, lowOf, rushOf, type Contact } from './contact.ts';
 import { CRAFT, NOW, Rules, averageOf, besides, dialsOf, greenIn, greenOf } from './craft.ts';
 import { freeFlight, type Launch, type Physics } from './physics.ts';
 import { NONE, qualitiesOf, qualityIn, type Qualities } from './qualities.ts';
@@ -616,6 +616,8 @@ export function gauge(p: SimPlayer, c: Contact, rules: Rules = NOW): Contact {
   c.kept = 1;
   c.eased = 1;
   c.rise = 0;
+  c.stiff = 0;
+  c.loose = 0;
   c.flair = flairOf(p);
   if (c.kind === Kind.Serve) return c;
   const a = p.attributes;
@@ -660,6 +662,17 @@ export function gauge(p: SimPlayer, c: Contact, rules: Rules = NOW): Contact {
     const q = qualitiesOf(p, rules);
     const less = Math.exp(-rise.block * (c.kind === Kind.Volley ? q.blocking : c.kind === Kind.Glass ? q.offGlass : q.beforeGlass));
     c.rise = rise.most * (1 + rise.more * green) * less * Math.min(1.3, awkwardOf(c, rise, Math.min(1, rise.plain * less * (1 + rise.green * green))));
+  }
+  if (rules >= Rules.Reflex) {
+    const { rise, reflex, turn, scant } = dials;
+    if (c.reflex > 0) {
+      const { blocking } = qualitiesOf(p, rules);
+      const much = c.reflex ** reflex.bend;
+      c.loose = reflex.wide * much * Math.exp(-reflex.block * blocking);
+      c.rise = Math.max(c.rise, reflex.rise * rise.most * (1 + rise.more * green) * much * Math.exp(-rise.block * blocking));
+    }
+    if (c.kind !== Kind.Glass && c.kind !== Kind.Outside && !c.walls) c.stiff = Math.min(turn.most, Math.max(c.hard, c.reflex));
+    m *= 1 + scant * c.scant;
   }
   if (c.flair) m *= signed(c, c.flair);
   if (c.heavy !== 0) m *= 1 + c.heavy;
@@ -780,8 +793,37 @@ export interface Spread {
   most: number;
 }
 
-/** Overall size of the error for a stroke, before it is split over speed, height and direction. */
-export const spreadFactor = (s: Stroke, c: Contact, strain: number): number => s.spread * troubleFor(c, s) * strain;
+/**
+ * Overall size of the error for a stroke, before it is split over speed, height and direction. Where it goes only counts for a ball that comes hard or that leaves no time:
+ * see `turned`.
+ */
+export function spreadFactor(s: Stroke, c: Contact, strain: number, tx?: number, ty?: number): number {
+  const f = s.spread * troubleFor(c, s) * strain;
+  if (c.stiff === 0 || s.spec.name === 'boast' || s.spec.name === 'sidewall') return f;
+  const turn = tx === undefined || ty === undefined ? 1 : turned(c, tx, ty);
+  if (c.loose === 0) return f * turn;
+  // Two things that go wrong apart from each other: what these hands do with a ball like this, and that they had no time to use them.
+  return Math.hypot(f, c.loose * (s.spec.name === 'lob' ? CRAFT.reflex.lob : 1)) * turn;
+}
+
+/** What it costs to send this ball to (tx, ty), as a factor: below 1 for straight back where it came from, and more and more above it the further from there. */
+export function turned(c: Pick<Contact, 'x' | 'y' | 'vx' | 'vy' | 'stiff'>, tx: number, ty: number): number {
+  const { dear, even } = CRAFT.turn;
+  return c.stiff === 0 ? 1 : 1 + dear * c.stiff * (turnOf(c, tx, ty) - even);
+}
+/** From how hard a ball is to send another way (`Contact.stiff`) everybody also thinks of straight back, `deep` metres from the net. */
+export const STRAIGHT: { from: number; deep: number; shots: readonly Shot[] } = { from: 0.3, deep: 7.2, shots: ['volley', 'ground', 'return'] };
+/** Where a ball that goes back the way it came is `deep` metres from the net, but not in the side fence. */
+export const straightBack = (c: Pick<Contact, 'x' | 'y' | 'vx' | 'vy'>, deep: number): number =>
+  Math.max(-STRAIGHT_IN, Math.min(STRAIGHT_IN, c.x + (c.vx / (Math.abs(c.vy) || 1)) * -(Math.abs(c.y) + deep)));
+const STRAIGHT_IN = 3.7;
+/** How far (tx, ty) is from where the ball came from, seen from the racket: 0 up to `CRAFT.turn.from` degrees, 1 at `to`. */
+export function turnOf(c: Pick<Contact, 'x' | 'y' | 'vx' | 'vy'>, tx: number, ty: number): number {
+  const [dx, dy] = [tx - c.x, ty - c.y];
+  const cos = -(c.vx * dx + c.vy * dy) / (Math.sqrt((c.vx * c.vx + c.vy * c.vy) * (dx * dx + dy * dy)) || 1);
+  const { from, to } = CRAFT.turn;
+  return Math.max(0, Math.min(1.5, (Math.acos(Math.max(-1, Math.min(1, cos))) / DEG - from) / (to - from)));
+}
 
 export function spreadOf(factor: number, out: Spread, s: Pick<Stroke, 'dip' | 'wobble' | 'most' | 'rough'> = PLAINLY): Spread {
   // Past a certain point a worse ball leads to a worse swing, not to a random one.
@@ -814,6 +856,8 @@ export function paceOf({ spec, pace, far, through }: Stroke, c: Contact): number
   if (c.skims && !c.forehand && spec.name === 'bajada') v *= HIGH_BACKHAND;
   if (c.flair && c.kind === Kind.Volley && Math.abs(c.y) < AT_NET) v *= c.flair.net.pace;
   if (c.kind === Kind.Outside) v *= intoNet(c, spec.name) ? INTO_NET : ON_THE_RUN;
+  // Without the time to swing, how fast it goes back is up to the ball and not to the arm.
+  if (c.reflex > 0) v = mix(v, Math.min(v, CRAFT.reflex.pace + CRAFT.reflex.back * Math.max(0, c.speed - CRAFT.reflex.from)), c.reflex);
   return v;
 }
 
@@ -892,6 +936,8 @@ export function flightTime(c: Contact, s: Stroke, tx: number, ty: number): numbe
   if (c.jam && s.through < 1) {
     const slowest = Math.sqrt((2 * Math.hypot(dist, c.z)) / Math.max(G, g));
     if (slowest > time) time += (slowest - time) * Math.min(CRAFT.jam.most, CRAFT.jam.loose * c.jam * c.kept) * (1 - s.through);
+    // Off their own side glass it may not float over the glass and into the wire. That was forgotten before `Rules.Reflex`.
+    if (from !== c.x && c.time < Infinity) time = Math.min(time, underWire(c, tx, ty));
   }
   return time;
 }
@@ -1036,6 +1082,8 @@ const SERVE = specs(['serve']);
 const RETURN = specs(['return', 'chiquita', 'lob']);
 const HIGH = specs(['bandeja', 'vibora', 'rulo', 'smash', 'kick']);
 const JUMP = specs(['bandeja', 'rulo', 'smash', 'kick']);
+/** Without the time to get ready for more. */
+const HASTY = specs(['smash']);
 /** How hard and with how much spin is up to whoever hits it: a block and a drop volley are volleys too. */
 const VOLLEYS = specs(['volley', 'lob']);
 const GROUNDS = specs(['ground', 'chiquita', 'lob']);
@@ -1088,7 +1136,7 @@ function withSide(list: readonly ShotSpec[]): readonly ShotSpec[] {
 }
 const SIDES = new Map<readonly ShotSpec[], readonly ShotSpec[]>();
 
-const overheads = (c: Contact): readonly ShotSpec[] => (c.arm && c.z > ARM.side ? JUMP : HIGH);
+const overheads = (c: Contact): readonly ShotSpec[] => (c.time < PREPARED.calm || (c.time < Infinity && c.kind === Kind.Overhead && -c.vz < PREPARED.drops) ? HASTY : c.arm && c.z > ARM.side ? JUMP : HIGH);
 
 function usualShots(c: Contact, isReturn: boolean): readonly ShotSpec[] {
   const depth = Math.abs(c.y);

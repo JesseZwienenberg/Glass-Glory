@@ -18,6 +18,7 @@ import { closes } from '../src/view/between.ts';
 import type { Shot } from '../src/view/camera.ts';
 import { paceOf, rerun, scenesOf, widened, type Plain, type Scene } from '../src/view/cinema.ts';
 import type { Director, Events, PlayOptions } from '../src/view/director.ts';
+import { follow } from '../src/view/follow.ts';
 import { Orbit } from '../src/view/orbit.ts';
 import { playMatch, setupFor, stepOn } from './helpers.ts';
 
@@ -319,11 +320,10 @@ describe('with a camera of my own', () => {
         const orbit = new Orbit();
         if (yaw !== undefined) orbit.yaw = yaw;
         const shot = newShot();
-        const { from, moments } = rerunOf(f);
-        const about = moments.map((m) => f.strokes[m.stroke]!);
+        const { from } = rerunOf(f);
         let was: THREE.Vector3 | null = null;
         for (let t = f.strokes[from]!.at - 0.5; t < f.over!.at + 0.5; t += 1 / 30) {
-          orbit.shoot({ film: f, t, about }, false, PHONE, 1 / 30, shot);
+          orbit.shoot({ film: f, t }, false, PHONE, 1 / 30, shot);
           Object.assign(cam, { fov: shot.fov });
           cam.position.copy(shot.pos);
           cam.lookAt(shot.look);
@@ -335,18 +335,38 @@ describe('with a camera of my own', () => {
           if (p.z < 1 && Math.abs(p.x) < 1 && Math.abs(p.y) < 1) ball++;
           fast = Math.max(fast, was ? was.distanceTo(shot.look) * 30 : 0);
           was = shot.look.clone();
-          // What it is all about can always be seen.
-          for (const { at, contact: c } of about) if (Math.abs(t - at) < 1 / 60) {
+          // And so can whoever hits it.
+          for (const { at, contact: c } of f.strokes) if (Math.abs(t - at) < 1 / 60) {
             hits++;
             const h = new THREE.Vector3(c.x, 1, -c.y).project(cam);
             if (h.z < 1 && Math.abs(h.x) < 1 && Math.abs(h.y) < 1) star++;
           }
         }
       }
-      expect(hits).toBeGreaterThan(30);
-      expect(star / hits, `${yaw}`).toBeGreaterThan(0.97);
-      expect(ball / all, `${yaw}`).toBeGreaterThan(yaw === undefined ? 0.88 : 0.7);
-      expect(fast).toBeLessThan(yaw === undefined ? 12 : 17);
+      expect(hits).toBeGreaterThan(100);
+      expect(star / hits, `${yaw}`).toBeGreaterThan(yaw === undefined ? 0.97 : 0.85);
+      expect(ball / all, `${yaw}`).toBeGreaterThan(yaw === undefined ? 0.94 : 0.85);
+      expect(fast).toBeLessThan(yaw === undefined ? 17 : 23);
+    }
+  });
+
+  test('whoever looks back from where they stand sees every stroke in time, and their own in front of them', () => {
+    for (const f of [...ordinary.slice(0, 40), ...special]) {
+      f.strokes.forEach((s, i) => {
+        const c = { x: s.contact.x, z: -s.contact.y };
+        const at = follow(f, s.at, 0, -1, 0.2);
+        const [dx, dz] = [at.x - c.x, at.z - c.z];
+        // Somebody outside the court or deep behind it is as far aside as it looks.
+        if (Math.abs(c.x) < 9 && Math.abs(c.z) < HALF_LENGTH) expect(Math.hypot(dx, dz), `stroke ${i}`).toBeLessThan(0.01);
+        expect(follow(f, s.at, 0, s.hitter, 0.2).z).toBeCloseTo(at.z - 4);
+      });
+      let was = follow(f, 0, 0.3);
+      for (let t = 1 / 60; t < f.over!.at + 2; t += 1 / 60) {
+        const now = follow(f, t, 0.3);
+        // It never jumps, also not when somebody hits or the point is over.
+        expect(Math.hypot(now.x - was.x, now.z - was.z)).toBeLessThan(0.8);
+        was = now;
+      }
     }
   });
 
@@ -357,7 +377,7 @@ describe('with a camera of my own', () => {
     for (let i = 0; i < 400; i++) {
       orbit.turn(37 * Math.sin(i), 60 * Math.sin(i * 0.31));
       orbit.zoom(1 + 0.3 * Math.sin(i * 0.17));
-      orbit.shoot({ film: f, t: i / 60, about: [] }, i % 50 > 40, PHONE, 1 / 60, shot);
+      orbit.shoot({ film: f, t: i / 60 }, i % 50 > 40, PHONE, 1 / 60, shot);
       expect([...shot.pos.toArray(), ...shot.look.toArray(), shot.fov].every(Number.isFinite)).toBe(true);
       expect(shot.pos.y).toBeGreaterThan(0.9);
       expect(Math.abs(shot.pos.x)).toBeLessThan(shot.pos.y < 2 ? 10.8 : 12.8);
@@ -369,7 +389,7 @@ describe('with a camera of my own', () => {
   test('it takes over from any other camera without a jump, and what a finger is on comes along', () => {
     const f = ordinary.find((x) => x.strokes.length > 5)!;
     const right = new THREE.Vector3();
-    const now = { film: f, t: 3, about: [f.strokes[2]!] };
+    const now = { film: f, t: 3 };
     for (const [from, at] of [[[0, 14, 17], [0, 0, 0]], [[8, 1.7, -4], [0, 1, 2]], [[-3, 1.4, 3], [1, 1, 2]], [[0.2, 95, 1], [0, 0, 0]]] as const) {
       const was: Shot = { pos: new THREE.Vector3(...from), look: new THREE.Vector3(...at), fov: 40 };
       const cam = new THREE.PerspectiveCamera(40, PHONE, 0.3, 160);

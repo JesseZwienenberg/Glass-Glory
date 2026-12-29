@@ -24,23 +24,41 @@ export const unseen = (at: number, since: number): boolean => at - since < RISIN
 /** Pixels that a finger may slip while it presses a button. */
 const SLIP = 24;
 
+/** Pixels that another finger has to move, and milliseconds that the first one has to be there, before that one is only holding on. */
+const MOVES = 8;
+const HOLDS = 200;
+interface Finger { on: HTMLElement | null; x: number; y: number; at: number; alone: boolean; held: boolean }
+
+/** A finger moves: whoever was on the screen before it is holding the phone, or is the thumb of a pinch. */
+export function holdOn(fingers: Iterable<Finger>, one: Finger, x: number, y: number): void {
+  if (Math.hypot(x - one.x, y - one.y) > MOVES) for (const p of fingers) p.held ||= p.at < one.at;
+}
+
+/** Whether a finger that is not alone on the screen presses its button when it goes up here. */
+export const presses = (p: Finger, x: number, y: number, now: number): boolean =>
+  !p.alone && !(p.held && now - p.at > HOLDS) && Math.hypot(x - p.x, y - p.y) <= SLIP;
+
 /**
  * A browser only makes a click for a finger that is alone on the screen. A thumb that is still looking around should not keep the other one
  * from pressing a button, so with two of them we make the click ourselves.
  */
 function manyFingers(): void {
-  const down = new Map<number, { on: HTMLElement | null; x: number; y: number; alone: boolean }>();
+  const down = new Map<number, Finger>();
   addEventListener('pointerdown', (e) => {
     if (e.pointerType !== 'touch') return;
     if (e.isPrimary) down.clear();
     for (const p of down.values()) p.alone = false;
     const on = e.target instanceof Element ? e.target.closest<HTMLElement>('button, a, label') : null;
-    down.set(e.pointerId, { on, x: e.clientX, y: e.clientY, alone: down.size === 0 });
+    down.set(e.pointerId, { on, x: e.clientX, y: e.clientY, at: e.timeStamp, alone: down.size === 0, held: false });
+  }, { capture: true });
+  addEventListener('pointermove', (e) => {
+    const p = down.size > 1 && down.get(e.pointerId);
+    if (p) holdOn(down.values(), p, e.clientX, e.clientY);
   }, { capture: true });
   addEventListener('pointerup', (e) => {
     const p = down.get(e.pointerId);
     down.delete(e.pointerId);
-    if (!p?.on || p.alone || p.on.matches(':disabled') || Math.hypot(e.clientX - p.x, e.clientY - p.y) > SLIP) return;
+    if (!p?.on || p.on.matches(':disabled') || !presses(p, e.clientX, e.clientY, e.timeStamp)) return;
     p.on.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, composed: true, detail: 1, view: window, clientX: e.clientX, clientY: e.clientY }));
     made = { on: p.on, at: performance.now() };
   }, { capture: true });

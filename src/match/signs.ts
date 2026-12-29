@@ -57,7 +57,7 @@ function effectOf(r: Rally, s: Seat, ch: Choice, me: Seat): Effect {
   gauge(s.player, c, r.ctx.rules);
   const stroke = strokeOf(s.skills, ch, undefined, dropsFrom(c));
   return {
-    spread: spreadFactor(stroke, c, strainOf(r, s, ch.tx)), pace: paceOf(stroke, c), spin: stroke.top || stroke.side ? stroke.spin : 1,
+    spread: spreadFactor(stroke, c, strainOf(r, s, ch.tx), ch.tx, ch.ty), pace: paceOf(stroke, c), spin: stroke.top || stroke.side ? stroke.spin : 1,
     read: stroke.read * surpriseOf(r, ch, s.flair?.habits ?? 1), recovery: stroke.recovery, loft: ch.shot === 'lob' ? (s.flair?.loft ?? 1) : 1,
     time: spare(ch.contact, c.slack), dip: stroke.dip, possible: serve || (legalShots(c, r.isReturn).includes(stroke.spec) && time > 0),
   };
