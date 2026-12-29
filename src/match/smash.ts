@@ -50,14 +50,20 @@ export function climbOf(r: Rally, contact: ContactKind, bar: number): number {
 }
 
 /**
- * Where a smash goes when I don't aim it, for a place on the bar. It moves from where a flat one goes to where a kick leaves over the side, as far
- * as the ball climbs their glass. So a strong player gets there soon after the middle of the bar, and for
- * a weak one, whose kick never leaves, it hardly moves.
+ * From how much it climbs the target goes to the side, and where it is there. Before that the ball stays in the court, and after it one in three
+ * or more jumps over the side. Halfway between the two targets it comes to somebody at ease, so that is a short stretch.
+ */
+const SIDE = { from: 0.4, to: 0.7 };
+
+/**
+ * Where a smash goes when I don't aim it, for a place on the bar. It moves from where a flat one goes to where a kick leaves over the side, once
+ * the ball climbs their glass well enough. So a strong player gets there around the middle of the bar, and for
+ * a weak one, whose kick never leaves, it doesn't move.
  */
 export function smashTarget(r: Rally, contact: ContactKind, bar: number): [number, number] {
   const [x, y] = plainTarget(r, contact, 'smash');
   const [kx, ky] = plainTarget(r, contact, 'kick');
-  const k = climbOf(r, contact, bar);
+  const k = Math.max(0, Math.min(1, (climbOf(r, contact, bar) - SIDE.from) / (SIDE.to - SIDE.from)));
   const much = k * k * (3 - 2 * k);
   return [x + (kx - x) * much, y + (ky - y) * much];
 }
@@ -74,20 +80,18 @@ export function turnBar(r: Rally, c: Choice, bar: number, aimed: boolean): Choic
   return { ...next, tx, ty };
 }
 
-/** From how much it climbs a kick has a chance to get over the side. */
-const JUMPS = 0.4;
 /** What the smash is with this much topspin, in a few words. `climb` is what the ball does with it, see `climbOf`. */
 export const smashNote = (bar: number, climb: number): string =>
-  bar < 0.12 ? 'Flat, to finish the point' : bar <= TURNS ? 'Between flat and a kick' : climb < JUMPS ? 'A kick: better players jump it over the side' : 'A kick: it jumps for the side fence';
+  bar < 0.12 ? 'Flat, to finish the point' : bar <= TURNS ? 'Between flat and a kick' : climb < SIDE.from ? 'A kick: better players jump it over the side' : 'A kick: it jumps for the side fence';
 
 /** What this place on the bar does, in one line. `most` is how far it goes for this ball. */
 export function smashSays(bar: number, most: number, climb: number): string {
   if (most < 1 && bar >= most - 0.01) return 'No time for a kick: you have to be under a ball that drops.';
   if (bar < 0.08) return 'Flat: straight through, and it hardly jumps.';
   if (bar < 0.12) return 'Your usual flat smash.';
-  if (bar <= TURNS) return climb > 0 ? 'More topspin: it climbs off the glass.' : 'More topspin: safer over the net.';
+  if (bar <= TURNS) return climb <= 0 ? 'More topspin: safer over the net.' : climb < SIDE.from ? 'It climbs off the glass, but seldom over the side yet.' : 'Nearly a kick: it can jump over the side already.';
   const [light, full] = [bar < KICK - 0.02, bar > KICK + 0.02];
-  if (climb < JUMPS) return `${light ? 'A light kick' : full ? 'All your topspin' : 'Your usual kick'}: too little spin yet to jump over the side.`;
+  if (climb < SIDE.from) return `${light ? 'A light kick' : full ? 'All your topspin' : 'Your usual kick'}: too little spin yet to jump over the side.`;
   if (light) return 'A light kick: it jumps for the side, and it is easier to aim.';
   return full ? 'All your topspin: it jumps the highest, if you keep it in.' : 'Your usual kick: it jumps for the side.';
 }

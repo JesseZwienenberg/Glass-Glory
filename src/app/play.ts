@@ -292,7 +292,13 @@ export class Play {
   /** Whether this part of the screen is there already. */
   shows(extra: Extra): boolean {
     const { seen } = settings.value;
-    return !this.guided || this.telling === extra || seen.includes(extra);
+    return !this.guided || (this.telling === extra && !this.waits) || seen.includes(extra);
+  }
+
+  /** What is to be explained says nothing true about the shot that I look at now, so it stays for another one, or for another ball. */
+  private get waits(): boolean {
+    const shot = this.decision.peek()?.choice.shot;
+    return this.held !== null && shot !== undefined && !!this.lessonNow?.not?.(shot);
   }
 
   private later(seconds: number, f: () => void): void {
@@ -983,9 +989,11 @@ export class Play {
     batch(() => {
       if (!picked) this.decision.value = { ...d, picked: true };
       this.pick(this.ready && shot === buttonOf(this.ready.shot) ? this.ready.contact : wayFor(ways, shot, choice.contact).kind, shot);
-      // Whatever was being explained: now I want to know about this shot. Unless it waited for me to pick one.
-      if (this.held) [this.hint.value, this.held] = [this.hint.peek() ?? this.held, null];
-      else if (this.telling) {
+      // Whatever was being explained: now I want to know about this shot. Unless it waited for me to pick one, and this is one that it is about.
+      if (this.held) {
+        if (this.waits) return;
+        [this.hint.value, this.held] = [this.hint.peek() ?? this.held, null];
+      } else if (this.telling) {
         const { contact } = this.decision.peek()!.choice;
         const foot = fromFoot(ways, shot);
         this.hint.value = { title: shotText(shot, contact, foot).name, text: shotLine(shot, contact, foot) };

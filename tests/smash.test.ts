@@ -83,19 +83,24 @@ describe('the bar of a smash', () => {
       for (const { r, at } of smashes(level, 25, true)) {
         const [tx, ty] = plainTarget(r, at, 'smash');
         let c = smash({ contact: at, tx, ty });
-        for (const v of BAR) {
+        for (let i = 0; i <= 100; i++) {
+          const v = i / 100;
           const next = turnBar(r, c, v, false);
-          expect(Math.hypot(next.tx - c.tx, next.ty - c.ty)).toBeLessThan(1.4);
+          expect(Math.hypot(next.tx - c.tx, next.ty - c.ty)).toBeLessThan(1.2);
           if (v < 0.25) expect(Math.hypot(next.tx - tx, next.ty - ty)).toBe(0);
           expect(turnBar(r, c, v, true)).toMatchObject({ tx: c.tx, ty: c.ty });
           c = next;
         }
-        // The best get to where it leaves over the side soon after the middle, and whoever can't get it there keeps it near the middle of the court.
+        // Whoever climbs their glass well enough gets to where it leaves over the side, the best soon after the middle. A ball that hardly climbs stays in the middle of the court.
         const [kx, ky] = plainTarget(r, at, 'kick');
         const there = (v: number): number => 1 - Math.hypot(smashTarget(r, at, v)[0] - kx, smashTarget(r, at, v)[1] - ky) / Math.hypot(tx - kx, ty - ky);
-        if (level === 0) expect(there(0.65)).toBeGreaterThan(0.8);
+        for (const v of [0.4, 0.6, KICK]) {
+          const climb = climbOf(r, at, v);
+          if (climb >= 0.7) expect(there(v)).toBeCloseTo(1);
+          if (climb <= 0.4) expect(there(v)).toBeCloseTo(0);
+        }
+        if (level === 0) expect(there(0.6)).toBeGreaterThan(0.85);
         if (level === 7) expect(there(KICK)).toBeLessThan(0.4);
-        else expect(there(KICK)).toBeGreaterThan(0.4);
         // On the way back it comes home.
         const home = turnBar(r, c, FLAT, false);
         expect(Math.hypot(home.tx - tx, home.ty - ty)).toBeLessThan(0.05);
@@ -161,6 +166,24 @@ describe('the list', () => {
         expect(smashNote(v, climb).length).toBeLessThan(50);
         expect(smashSays(v, 1, climb).length).toBeLessThan(75);
       }
+  });
+
+  test('says that it climbs from where it does, and that it can leave from where the target goes to the side', () => {
+    let far = 0;
+    for (const level of [0, 3])
+      for (const { r, at } of smashes(level, 15, true)) {
+        const flat = plainTarget(r, at, 'smash');
+        for (const v of BAR) {
+          if (v < 0.12 || v > 0.6) continue;
+          const climb = climbOf(r, at, v);
+          const says = smashSays(v, 1, climb);
+          const goes = Math.hypot(smashTarget(r, at, v)[0] - flat[0], smashTarget(r, at, v)[1] - flat[1]) > 0;
+          expect(says.startsWith('Nearly a kick'), `${v} for ${level}`).toBe(goes);
+          if (!climb) expect(says).toBe('More topspin: safer over the net.');
+          if (goes) far++;
+        }
+      }
+    expect(far).toBeGreaterThan(20);
   });
 
   test('promises a jump over the side only to those who can do that', () => {
