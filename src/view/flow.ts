@@ -61,6 +61,8 @@ const HALF = 0.1;
 /** How much slower or faster than it was a recording may play, and how far the legs may turn away from it to go another way, in radians. */
 const PLAYS = [0.8, 1.3] as const;
 const WARPS = 0.7;
+/** Seconds that a foot can leave the floor before it does in the recording: somebody who goes faster than that person needs it earlier. */
+const SOON = 0.25;
 /** Metres per second below which nobody goes anywhere. */
 const GOES = 0.6;
 
@@ -485,6 +487,13 @@ export class Mover {
       return [row[k]! / long, row[k + 1]! / long, row[k + 2]! / long];
     };
     const [vx, vz] = this.speed();
+    /** Where a foot that is going to leave the floor soon comes down after that. */
+    const next = (i: 0 | 1, { from, to }: { from: number; to: number }): Landing | undefined => {
+      const goes = (to - t) / FINE / rate;
+      if (goes > SOON || to - t > t - from || to >= moves().pieces[piece]!.long) return undefined;
+      const [x, z] = standOf(piece, mirrored, i, to + 0.5);
+      return { ...seen(x - row[C.x]!, z - row[C.z]!), left: (stepOf(piece, mirrored, i, to + 0.5).to - t) / FINE / rate };
+    };
     const foot = (i: 0 | 1): [Sole, Landing] => {
       const o = i ? C.footR : C.footL;
       const step = stepOf(piece, mirrored, i, t);
@@ -496,7 +505,7 @@ export class Mover {
           up: step.up ? Math.max(0, row[o + 2]!) * smooth(Math.min(t - step.from, step.to - t) / 3) : 0,
           k: step.up ? clamp((t - step.from) / Math.max(1, step.to - step.from), 0, 1) : -1,
         },
-        { ...seen(tx - row[C.x]!, tz - row[C.z]!), left: step.up ? (step.to - t) / FINE / rate : 0 },
+        { ...seen(tx - row[C.x]!, tz - row[C.z]!), left: step.up ? (step.to - t) / FINE / rate : 0, next: step.up ? undefined : next(i, step) },
       ];
     };
     const [[left, leftTo], [right, rightTo]] = [foot(0), foot(1)];

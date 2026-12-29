@@ -628,3 +628,5 @@ One line each: what was chosen, and why.
 - **The target moves along with the topspin until I aim it myself**: a kick into the middle of the court is a gift, and a flat smash into the corner of the side fence as well.
 - **No time means no kick, and a bar that stops**: that rule was there already, and a bar that silently does nothing past some point would look broken.
 - **Halfway, a full swing is a little slower**: otherwise that one place on the bar brought the ball back over the net from anywhere for the very best, and Jesse wants that to be rare.
+- **Between two points the legs are nearly straight, whatever the recording says**: the recorded hips are a few centimetres too low for our bodies, and then they came down for every step as well, so each one looked like a small lunge.
+- **The racket makes a small detour on its way to a low ball**: it went through a leg for a quarter of a second, every few minutes. Only the way there changes, and never the hit.
