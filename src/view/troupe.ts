@@ -10,6 +10,7 @@ import type { Entry } from './hall.ts';
 import { walkAfter, type Step, type Walk } from './between.ts';
 import { fiveOf, meet, walked } from './five.ts';
 import { backIn, clear, giveRoom, through, towards, type Room } from './gate.ts';
+import { Course, settle } from './heft.ts';
 import { lungeYaw, type Lunge } from './lunge.ts';
 import { AWAY, Puppet, stanceFor, swingOf, yawFor, type Cue, type Swing } from './motion.ts';
 import { LEG, poseFigure } from './pose.ts';
@@ -23,8 +24,9 @@ interface Actor {
   puppet: Puppet;
   cue: Cue;
   entry: Entry;
-  /** Where the film had this player at the last step, and how far they still are from where it has them now. */
-  was: P2;
+  /** Their way through the film, and where it had them at the last step. When it changes they are not on it at once: how far they still are from it. */
+  course: Course | null;
+  was: Step;
   shift: Step;
   /** The step they take towards a ball that comes by. */
   lunge: Step;
@@ -42,14 +44,6 @@ interface Actor {
 export const skillIn = (film: Film, seat: number): number => techniqueOf(film.green[seat] ?? 1);
 
 const spot: Spot = { x: 0, y: 0, vx: 0, vy: 0 };
-/** How quickly somebody ends up where the film has them, after it was changed while it ran: per second of film. */
-const CATCH_UP = 13;
-/** Seconds around a moment, and how much each of them counts for where a body is then. */
-const WEIGHT: readonly (readonly [number, number])[] = (() => {
-  const all = [-3, -2, -1, 0, 1, 2, 3].map((i): [number, number] => [i * 0.09, Math.exp(-(i * i) * 0.25)]);
-  const sum = all.reduce((a, [, w]) => a + w, 0);
-  return all.map(([u, w]) => [u, w / sum]);
-})();
 /** Seconds before a serve from which the ball is with the server, at which it is dropped, and in which it comes down: see `serving` in `film.ts`. */
 const HOLDS = 0.95;
 const DROPS = 0.66;
@@ -79,16 +73,9 @@ function spring(s: Step, x: number, z: number, quick: number, dt: number): void 
   s.z += s.vz * dt;
 }
 /** Metres per second per second. */
-const LEGS = 18;
-/** What somebody is still away from their place gets less, without a jerk at the start or a swing at the end. */
-function fade(s: Step, dt: number): void {
-  const still = Math.exp(-CATCH_UP * dt);
-  const [x, z] = [s.vx + CATCH_UP * s.x, s.vz + CATCH_UP * s.z];
-  s.x = (s.x + x * dt) * still;
-  s.z = (s.z + z * dt) * still;
-  s.vx = (s.vx - CATCH_UP * x * dt) * still;
-  s.vz = (s.vz - CATCH_UP * z * dt) * still;
-}
+const LEGS = 10;
+/** Seconds in which the speed of a way is measured. */
+const JUST = 0.02;
 
 export class Troupe {
   readonly actors: Actor[] = [];
@@ -108,7 +95,7 @@ export class Troupe {
         puppet: new Puppet(seat, left[seat] ?? false),
         cue: { t: 0, x: 0, z: 0, vx: 0, vz: 0, swings: [], splits: [], mood: 0, endAt: Infinity, ball: { x: 0, y: 1, z: 0 }, keen: false, them: { x: 0, z: 0 }, relaxed: false, skill: 0 },
         entry: enter(figure),
-        was: { x: 0, z: 0 }, shift: { ...STILL }, lunge: { ...STILL }, wish: { x: 0, z: 0 }, pace: 0, room: { side: 0, net: 0, back: 0 }, out: false,
+        was: { ...STILL }, course: null, shift: { ...STILL }, lunge: { ...STILL }, wish: { x: 0, z: 0 }, pace: 0, room: { side: 0, net: 0, back: 0 }, out: false,
       });
     });
     this.film = null;
@@ -126,7 +113,7 @@ export class Troupe {
 
   /** Where everybody stands when this film starts, seat by seat. The server stands where the ball is going to be hit. */
   places(film: Film): P2[] {
-    return this.actors.map((a, seat) => standing(film, seat, a.puppet.left, swingsOf(strokesNear(film, 0), seat), 0));
+    return this.actors.map((a, seat) => standing(film, seat, a.puppet.left, 0));
   }
 
   /** Where everybody is now, and how fast they move. */
@@ -143,8 +130,9 @@ export class Troupe {
     this.actors.forEach((a, seat) => {
       Object.assign(a.shift, STILL);
       Object.assign(a.lunge, STILL);
-      const { x, z } = standing(film, seat, a.puppet.left, swingsOf(strokesNear(film, t), seat), t);
-      Object.assign(a.was, { x, z });
+      const { x, z } = standing(film, seat, a.puppet.left, t);
+      Object.assign(a.was, { x, z, vx: 0, vz: 0 });
+      a.course = courseOf(film, seat, a.puppet.left);
     });
   }
 
@@ -200,7 +188,6 @@ export class Troupe {
     this.film = film;
     this.t = t;
     const near = strokesNear(film, t);
-    const early = cut ? near : strokesNear(film, before);
     const five = fiveOf(film);
     const after = walkAfter(film);
     const come = this.coming?.film === film ? this.coming.walk : null;
@@ -213,25 +200,31 @@ export class Troupe {
         Object.assign(shift, STILL);
         Object.assign(a.lunge, STILL);
       } else {
-        // While I run, the film may change for the moment we are in. Nobody jumps because of that.
-        const now = standing(film, seat, left, swingsOf(early, seat), before);
-        shift.x += was.x - now.x;
-        shift.z += was.z - now.z;
-        fade(shift, dt);
+        // While I run, the film may change for the moment we are in. Nobody jumps because of that, and nobody turns on the spot.
+        const course = courseOf(film, seat, left);
+        if (course !== a.course) {
+          const [soon, now] = [standing(film, seat, left, before + JUST), standing(film, seat, left, before)];
+          shift.x += was.x - now.x;
+          shift.z += was.z - now.z;
+          shift.vx += was.vx - (soon.x - now.x) / JUST;
+          shift.vz += was.vz - (soon.z - now.z) / JUST;
+        }
+        settle(shift, swings.reduce((k, s) => (s.t > t ? Math.min(k, s.t - t) : k), Infinity), dt);
       }
-      const p = standing(film, seat, left, swings, t);
+      const p = standing(film, seat, left, t);
       const here = { ...p };
-      for (const s of swings) if (Math.abs(s.t - t) < CLOSE_TO) s.stands = standing(film, seat, left, swings, s.t);
+      for (const s of swings) if (Math.abs(s.t - t) < CLOSE_TO) s.stands = standing(film, seat, left, s.t);
       const inPlay = { ...place(film, seat, t, spot) };
       let out = isOutside(inPlay.x);
-      was.x = p.x;
-      was.z = p.z;
+      const soon = standing(film, seat, left, t + JUST);
+      Object.assign(was, { ...here, vx: (soon.x - p.x) / JUST, vz: (soon.z - p.z) / JUST });
+      a.course = courseOf(film, seat, left);
       p.x += shift.x;
       p.z += shift.z;
       const by = passing(film, seat, t, p);
       const { lunge } = a;
       const step = by ? by.step / Math.max(0.01, Math.hypot(by.at.x - p.x, by.at.z - p.z)) : 0;
-      if (!cut) spring(lunge, by ? (by.at.x - p.x) * step : 0, by ? (by.at.z - p.z) * step : 0, by ? 12 : 5, dt);
+      if (!cut) spring(lunge, by ? (by.at.x - p.x) * step : 0, by ? (by.at.z - p.z) * step : 0, by ? 10 : 4, dt);
       p.x += lunge.x;
       p.z += lunge.z;
       c.keen = keen(film, seat, t);
@@ -265,7 +258,7 @@ export class Troupe {
           walk.at(seat, t + u, ahead);
           return { x: ahead.x - onWay.x, z: ahead.z - onWay.z };
         }
-        const to = standing(film, seat, left, swingsOf(strokesNear(film, t + u), seat), t + u);
+        const to = standing(film, seat, left, t + u);
         if (five && mine) {
           const [k0, k1] = [walked(five.from, five.at, t), walked(five.from, five.at, t + u)];
           return { x: mix(to.x, mine.x, k1) - mix(here.x, mine.x, k0), z: mix(to.z, mine.z, k1) - mix(here.z, mine.z, k0) };
@@ -489,44 +482,9 @@ function wanted(film: Film, seat: number, left: boolean, swings: readonly Near[]
   return p;
 }
 
-/** The middle of where a body should be in the moments around `t`. */
-function eased(film: Film, seat: number, left: boolean, swings: readonly Near[], t: number): P2 {
-  const out = { x: 0, z: 0 };
-  for (const [u, much] of WEIGHT) {
-    const { x, z } = wanted(film, seat, left, swings, t + u);
-    out.x += x * much;
-    out.z += z * much;
-  }
-  return out;
-}
-
-/**
- * Where a body is. The engine lets somebody go from standing to running at once, but a body has weight: it sets off a little earlier and brakes on
- * the way (`eased`). At a hit it stands where that stroke wants it.
- */
-/** The same without the way that a stroke goes. */
-function settled(film: Film, seat: number, left: boolean, swings: readonly Near[], t: number): P2 {
-  const out = eased(film, seat, left, swings, t);
-  for (const s of swings) {
-    const k = 1 - smooth(Math.abs(t - s.t) / SETTLED);
-    if (k <= 0) continue;
-    const [to, by] = [wanted(film, seat, left, swings, s.t), eased(film, seat, left, swings, s.t)];
-    out.x += (to.x - by.x) * k;
-    out.z += (to.z - by.z) * k;
-  }
-  const skill = skillIn(film, seat);
-  if (skill <= 0) return out;
-  // Whoever waits for the ball is never quite still.
-  const first = film.strokes[0]?.at ?? Infinity;
-  const plays = skill * smooth((t - first) / 0.8) * (1 - smooth((t - (film.over?.at ?? Infinity)) / 0.8));
-  if (plays > 0) {
-    const calm = swings.reduce((k, s) => k * smooth((Math.abs(t - s.t) - SETTLED) / 0.6), plays);
-    for (const [way, by] of [['x', 0], ['z', 2.4]] as const) out[way] += calm * ROAMS * (0.6 * Math.sin(t * 2.1 + seat * 2.3 + by) + 0.4 * Math.sin(t * 1.2 + seat * 1.1 - by));
-  }
-  return out;
-}
-function standing(film: Film, seat: number, left: boolean, swings: readonly Near[], t: number): P2 {
-  const out = settled(film, seat, left, swings, t);
+/** The same, and around a hit somebody who plays well goes the way of the take: through the ball, and not from a place where they stand and wait. */
+function led(film: Film, seat: number, left: boolean, swings: readonly Near[], t: number): P2 {
+  const out = wanted(film, seat, left, swings, t);
   const skill = skillIn(film, seat);
   if (skill <= 0) return out;
   const is = { ...out };
@@ -538,13 +496,12 @@ function standing(film: Film, seat: number, left: boolean, swings: readonly Near
     // A server waits where the stroke starts, however long that takes.
     const waits = s.serve && !s.again && u < 0;
     if (s.take === undefined || (u < -INTO.from && !waits) || u > OUT.to) continue;
-    // Around the hit they go the way of the take: through the ball, and not from a place where they stand and wait.
     const others = swings.reduce((k, o) => (o === s ? k : k * smooth((Math.abs(off - o.t) - 0.1) / 0.5)), 1);
     // Whoever is steered goes where the thumb says, until the ball is hit. And whoever runs out through the gate has no room for more.
     if ((s.steered && u < 0 && !s.serve) || isOutside(s.at.x)) continue;
     const k = skill * others * (waits ? 1 : smooth((u + INTO.from) / (INTO.from - INTO.to))) * (1 - smooth((u - OUT.from) / (OUT.to - OUT.from))) * (1 - smooth((t - off) / BREAKS_OFF));
     if (k <= 0) continue;
-    const on = off < t ? settled(film, seat, left, swings, off) : is;
+    const on = off < t ? wanted(film, seat, left, swings, off) : is;
     const root = rootOf(TAKES[s.take]!, u);
     const at = wanted(film, seat, left, swings, s.t);
     const dir = looks(seat) * STEPS;
@@ -558,11 +515,57 @@ function standing(film: Film, seat: number, left: boolean, swings: readonly Near
   }
   return out;
 }
+
+/** What the way of somebody through a film depends on, for as far as it can change while the film runs. */
+function stateOf(film: Film, seat: number, left: boolean): unknown[] {
+  const { strokes, pending: p, over } = film;
+  const s = strokes.at(-1);
+  const b = s?.turns.findLast((q) => q.seat === seat)?.body ?? s?.after[seat];
+  return [left, film.green[seat], strokes.length, s, s?.thaw, s?.turns.length, b, b?.x, b?.y, b?.tx, b?.ty, b?.delay, b?.since, b?.over, b?.bow, b?.keeps, b?.out, p, p?.steered, p?.thaw, p?.contact.t, over?.chaser, over?.at];
+}
+
+const courses = new WeakMap<Film, { state: unknown[]; course: Course }[]>();
+/**
+ * The way of a body through a film. The engine lets somebody go from standing to running at once, but a body has weight: see `heft.ts`. At a hit it
+ * stands where that stroke wants it.
+ */
+function courseOf(film: Film, seat: number, left: boolean): Course {
+  let all = courses.get(film);
+  if (!all) courses.set(film, (all = []));
+  const state = stateOf(film, seat, left);
+  const had = all[seat];
+  if (had?.state.every((v, i) => v === state[i])) return had.course;
+  // Whoever runs up to the glass or the net knows that it is there, and is slowing down when they reach it.
+  const free = (p: P2, t: number): P2 => {
+    const is = place(film, seat, t, spot);
+    return clear(through(p, is, -looks(seat)), isOutside(is.x), -looks(seat));
+  };
+  const p = film.pending;
+  const hits = film.strokes.filter((s) => s.hitter === seat).map((s) => s.at);
+  if (p && p.hitter === seat && p.contact.kind !== Kind.Serve) hits.push((film.strokes.at(-1)?.at ?? 0) + p.contact.t);
+  const course = new Course((t) => free(led(film, seat, left, strokesNear(film, t, seat), t), t), hits, free);
+  all[seat] = { state, course };
+  return course;
+}
+
+function standing(film: Film, seat: number, left: boolean, t: number): P2 {
+  const out = courseOf(film, seat, left).at(t);
+  const skill = skillIn(film, seat);
+  if (skill <= 0) return out;
+  // Whoever waits for the ball is never quite still.
+  const first = film.strokes[0]?.at ?? Infinity;
+  const plays = skill * smooth((t - first) / 0.8) * (1 - smooth((t - (film.over?.at ?? Infinity)) / 0.8));
+  if (plays > 0) {
+    const calm = strokesNear(film, t, seat).reduce((k, s) => k * smooth((Math.abs(t - s.t) - SETTLED) / 0.6), plays);
+    for (const [way, by] of [['x', 0], ['z', 2.4]] as const) out[way] += calm * ROAMS * (0.6 * Math.sin(t * 2.1 + seat * 2.3 + by) + 0.4 * Math.sin(t * 1.2 + seat * 1.1 - by));
+  }
+  return out;
+}
 /** How far somebody roams around their place while they wait for a ball, in metres. */
 const ROAMS = 0.15;
 /** Where somebody is going to stand at a moment of a film, for a camera that has to know it beforehand. */
 export function standsAt(film: Film, seat: number, t: number): P2 {
-  const p = standing(film, seat, film.left[seat] ?? false, swingsOf(strokesNear(film, t), seat), t);
+  const p = standing(film, seat, film.left[seat] ?? false, t);
   const at = place(film, seat, t, spot);
   return clear(through(p, at, -looks(seat)), isOutside(at.x), -looks(seat));
 }
@@ -640,16 +643,16 @@ function lungeOf(film: Film, c: Contact, seat: number, at: P3, t: number): Lunge
 /** How far they turn for it: whoever has their back to the net is turned already. */
 const turnedTo = ({ to }: Lunge, seat: number, kind: Swing['kind']): number => (AWAY.has(kind) ? 0 : lungeYaw(wrap(Math.atan2(to.x, to.z) - baseYaw(seat))));
 
-/** Strokes around this moment, including the one that is still to be decided. */
 /** What somebody gets ready for while the stroke is not known yet. */
 const LIKELY: Readonly<Partial<Record<ContactKind, Shot>>> = { [Kind.Volley]: 'volley', [Kind.Behind]: 'boast', [Kind.Legs]: 'tweener', [Kind.Leap]: 'tapout', [Kind.Over]: 'hook' };
 
-function strokesNear(film: Film, t: number): Near[] {
+/** Strokes around this moment, including the one that is still to be decided: of everybody, or only of one `seat`. */
+function strokesNear(film: Film, t: number, seat = -1): Near[] {
   const out: Near[] = [];
   const i = strokeAt(film, t);
   for (let k = Math.max(0, i - 2); k < film.strokes.length && film.strokes[k]!.at < t + AHEAD; k++) {
     const s = film.strokes[k]!;
-    if (t - s.at > 1.2) continue;
+    if (t - s.at > 1.2 || (seat >= 0 && s.hitter !== seat)) continue;
     const c = s.contact;
     const down = s.path.marks[0];
     const kind = swingOf(s.shot, c, s.trick);
@@ -663,7 +666,7 @@ function strokesNear(film: Film, t: number): Near[] {
     });
   }
   const p = film.pending;
-  if (p) {
+  if (p && (seat < 0 || p.hitter === seat)) {
     const c = p.contact;
     const last = film.strokes.at(-1);
     const serve = c.kind === Kind.Serve;

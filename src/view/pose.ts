@@ -105,6 +105,8 @@ const LOWEST = 0.56;
 const SINKS = 0.12;
 /** How far somebody leans into speeding up and braking, in radians for every metre per second per second. */
 const LEAN = 0.03;
+/** How much of that a recording already has in it, for somebody who stops and who sets off. In turns there is next to nothing: people were recorded on straight lines. */
+const HAS = { stop: 0.4, go: 0.7 } as const;
 /** How much of the turn that is still to come somebody makes before a foot comes down. */
 const SPARES = 0.7;
 /** How far a leg goes down for every metre that it is long when its knee begins to go under it. */
@@ -613,8 +615,8 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean): Reaching['to'] {
   p.sinking += (clamp(sinks, 0, sinkable) - p.sinking) * soft;
   p.sinks = Math.min(p.sinks + (p.sinking - p.sinks) * soft, sinkable);
   const arch = key.arch ?? 0;
-  const lean = tilt + (key.tilt ?? 0) + clamp(lvx * 0.012 + lpx * LEAN * (1 - 0.6 * inSwing), -0.26, 0.26) * (1 - taken) + clamp(gx * 0.28, -0.4, 0.4) * grab;
-  const pitch = mix(key.pitch, g.chest[0]!, trunkOf * 0.8) + bend + D.stoop * (1 - inSwing) + clamp(lvz * 0.008 + lpz * LEAN * (1 - 0.6 * inSwing), -0.2, 0.26) * (1 - taken) + clamp(gz * 0.15, -0.1, 0.25) * grab + breathe * 0.008
+  const lean = tilt + (key.tilt ?? 0) + clamp(lvx * 0.012 * (1 - taken) + lpx * LEAN * (1 - 0.6 * inSwing), -0.26, 0.26) + clamp(gx * 0.28, -0.4, 0.4) * grab;
+  const pitch = mix(key.pitch, g.chest[0]!, trunkOf * 0.8) + bend + D.stoop * (1 - inSwing) + clamp(lvz * 0.008 * (1 - taken) + lpz * LEAN * (1 - 0.6 * inSwing) * (1 - taken * (lpz < 0 ? HAS.stop : HAS.go)), -0.2, 0.26) + clamp(gz * 0.15, -0.1, 0.25) * grab + breathe * 0.008
     + idle[6]! * wait;
 
   rot.root.makeRotationY(yaw).setPosition(a.x, 0, a.z);
