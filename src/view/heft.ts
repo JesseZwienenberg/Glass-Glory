@@ -4,7 +4,7 @@
  * before, leans into a turn long enough to make it, and runs through a ball that they reach at full speed. Only at a hit it goes exactly
  * through where it has to be (`pins`). It is the way that costs the least of (metres from where they are wanted)² + WEIGHS⁴ (metres per second per second)².
  */
-import type { P2 } from './space.ts';
+import { clamp, type P2 } from './space.ts';
 
 /** How much a body takes its time, in seconds. A sudden change of 1 m/s asks for 0.35 / WEIGHS metres per second per second of the legs. */
 export const WEIGHS = 0.2;
@@ -155,5 +155,37 @@ export function settle(s: { x: number; z: number; vx: number; vz: number }, left
     s.vz -= ((6 * s.z) / T + 4 * s.vz) * (h / T);
     s.x += s.vx * h;
     s.z += s.vz * h;
+  }
+}
+
+/** How suddenly a body goes faster, slower or another way at the most, whatever is in its way: metres per second per second. */
+const SUDDEN = 32;
+/** How quickly it is back on its way after that, per second, and how many metres it can be off it. */
+const BACK = 14;
+const OFF = 0.8;
+/** Seconds before a hit in which it has to be. */
+const SHARP = 0.25;
+
+/**
+ * Where the fence, the net and the posts of the gate are in the way, a way has corners. A body goes around those: `s` is how far it is off its way and how
+ * fast it goes itself, never faster than `fastest`, and its way goes `x` and `z` further in this picture. A hit is `left` seconds away: then it is exactly in its place.
+ */
+export function rounds(s: { x: number; z: number; vx: number; vz: number }, { x, z }: P2, left: number, fastest: number, dt: number): void {
+  const sudden = SUDDEN * clamp((SHARP / Math.max(left, 1e-3)) ** 2, 1, 2);
+  // Not faster than it can still stop.
+  const quick = Math.min(1 / dt, Math.max(BACK, 5 / Math.max(left, 1e-3)), Math.sqrt((1.2 * sudden) / Math.max(1e-6, Math.hypot(s.x, s.z))));
+  const [ax, az] = [x / dt - quick * s.x - s.vx, z / dt - quick * s.z - s.vz];
+  const much = Math.min(1, (sudden * dt) / Math.max(1e-9, Math.hypot(ax, az)));
+  s.vx += ax * much;
+  s.vz += az * much;
+  const slower = Math.min(1, fastest / Math.max(1e-9, Math.hypot(s.vx, s.vz)));
+  s.vx *= slower;
+  s.vz *= slower;
+  s.x += s.vx * dt - x;
+  s.z += s.vz * dt - z;
+  const off = Math.hypot(s.x, s.z);
+  if (off > OFF) {
+    s.x *= OFF / off;
+    s.z *= OFF / off;
   }
 }

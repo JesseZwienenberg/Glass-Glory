@@ -633,8 +633,8 @@ def dress(folder, sex):
             parts[name] = p
         print('socks out', outside(parts['socks'], [legs_up], 0.05))
 
-    # Tight shorts under a skirt: the skin of the leg, a little thicker.
-    hem = hip[1] - 1.0 if not man else 6.7
+    # Tight shorts under a skirt, a hand shorter than it is: the skin of the leg, a little thicker.
+    hem = hip[1] - 1.8 if not man else 6.7
     under = legs_up.copy()
     under.stuff = 'shorts'
     under.pos = under.pos + faces_out(under.pos, under.tri) * 0.05

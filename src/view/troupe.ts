@@ -9,8 +9,8 @@ import { B, buildFigure, type Figure, type Look } from './figure.ts';
 import type { Entry } from './hall.ts';
 import { walkAfter, type Step, type Walk } from './between.ts';
 import { fiveOf, meet, walked } from './five.ts';
-import { backIn, clear, giveRoom, through, towards, type Room } from './gate.ts';
-import { Course, settle } from './heft.ts';
+import { backIn, beside, clear, giveRoom, through, towards, type Room } from './gate.ts';
+import { Course, rounds, settle } from './heft.ts';
 import { Puppet, stanceFor, swingOf, yawFor, type Cue, type Swing } from './motion.ts';
 import { LEG, poseFigure } from './pose.ts';
 import { techniqueOf } from './strokes.ts';
@@ -31,8 +31,10 @@ interface Actor {
   lunge: Step;
   /** Where they would be if nothing was in the way. */
   wish: P2;
-  /** Metres per second at which they moved in the last picture. */
+  /** Where they may be, how many metres per second that moved in the last picture, and how far the body still is from there, on its way around a corner. */
+  goal: P2;
   pace: number;
+  corner: Step;
   /** How much room their arms and legs need beside the fence, the glass and the net. */
   room: Room;
   /** The body is outside the fence. The engine may have somebody on the other side a moment earlier. */
@@ -81,6 +83,8 @@ export class Troupe {
   /** Film the bodies were last posed for; another film means a cut. */
   private film: Film | null = null;
   private t = 0;
+  /** Whether clothes and long hair swing. */
+  loose = true;
   /** The walk that leads into a film. */
   private coming: { film: Film; walk: Walk } | null = null;
 
@@ -94,7 +98,7 @@ export class Troupe {
         puppet: new Puppet(seat, left[seat] ?? false),
         cue: { t: 0, x: 0, z: 0, vx: 0, vz: 0, swings: [], splits: [], mood: 0, endAt: Infinity, ball: { x: 0, y: 1, z: 0 }, keen: false, them: { x: 0, z: 0 }, relaxed: false, skill: 0 },
         entry: enter(figure),
-        was: { ...STILL }, course: null, shift: { ...STILL }, lunge: { ...STILL }, wish: { x: 0, z: 0 }, pace: 0, room: { side: 0, net: 0, back: 0 }, out: false,
+        was: { ...STILL }, course: null, shift: { ...STILL }, lunge: { ...STILL }, wish: { x: 0, z: 0 }, goal: { x: 0, z: 0 }, pace: 0, corner: { ...STILL }, room: { side: 0, net: 0, back: 0 }, out: false,
       });
     });
     this.film = null;
@@ -214,7 +218,7 @@ export class Troupe {
       const here = { ...p };
       for (const s of swings) if (Math.abs(s.t - t) < CLOSE_TO) s.stands = standing(film, seat, left, s.t);
       const inPlay = { ...place(film, seat, t, spot) };
-      let out = isOutside(inPlay.x);
+      let out = beside(inPlay);
       const soon = standing(film, seat, left, t + JUST);
       Object.assign(was, { ...here, vx: (soon.x - p.x) / JUST, vz: (soon.z - p.z) / JUST });
       a.course = courseOf(film, seat, left);
@@ -274,18 +278,25 @@ export class Troupe {
         ({ x, z } = clear({ x, z }, a.out, -looks(seat)));
         c.vx = walk ? onWay.vx : 0;
         c.vz = walk ? onWay.vz : 0;
+        Object.assign(a.goal, { x, z });
+        Object.assign(a.corner, { x: 0, z: 0, vx: c.vx, vz: c.vz });
         a.puppet.reset();
       } else if (dt > 1e-5) {
         // As fast as their place moves, and a little faster while they are behind.
-        const free = Math.min(AT_MOST, Math.hypot(x - a.wish.x, z - a.wish.z) / dt + CATCHES * Math.hypot(x - c.x, z - c.z));
+        const free = Math.min(AT_MOST, Math.hypot(x - a.wish.x, z - a.wish.z) / dt + CATCHES * Math.hypot(x - a.goal.x, z - a.goal.z));
         // Right behind the gate their stroke wants them a metre further at once. There they set off like people do.
-        const calm = atGate(c);
+        const calm = atGate(a.goal);
         const most = calm > 0 ? Math.min(free, mix(AT_MOST, RUNS, calm), Math.max(a.pace, SETS_OFF) + GAINS * dt) : free;
         Object.assign(a.wish, { x, z });
         const was = a.out;
-        ({ x, z, out: a.out } = towards(c, was, { x, z }, out, -looks(seat), most * dt, a.room));
+        ({ x, z, out: a.out } = towards(a.goal, was, { x, z }, out, -looks(seat), most * dt, a.room));
         if (a.out !== was) a.room.side = 0;
-        a.pace = Math.hypot(x - c.x, z - c.z) / dt;
+        const step = { x: x - a.goal.x, z: z - a.goal.z };
+        a.pace = Math.hypot(step.x, step.z) / dt;
+        Object.assign(a.goal, { x, z });
+        rounds(a.corner, step, swings.reduce((k, s) => Math.min(k, Math.abs(s.t - t)), Infinity), mix(AT_MOST, RUNS, calm), dt);
+        x += a.corner.x;
+        z += a.corner.z;
         const k = 1 - Math.exp(-28 * dt);
         c.vx += ((x - c.x) / dt - c.vx) * k;
         c.vz += ((z - c.z) / dt - c.vz) * k;
@@ -309,6 +320,7 @@ export class Troupe {
       const flew = a.puppet.feet?.map((f) => f.k >= 0);
       a.puppet.advance(c, cut ? 0 : dt, real);
       poseFigure(a.figure, a.puppet, c);
+      this.drape(a.figure, cut ? 0 : dt, cut);
       // A foot that comes down can be heard, but not on a walk.
       const speed = Math.hypot(c.vx, c.vz);
       if (!cut && speed > 1.8 && flew?.some((up, i) => up && a.puppet.feet![i]!.k < 0)) land?.(x, -z, speed, dt < real * 0.7);
@@ -361,7 +373,15 @@ export class Troupe {
       a.puppet.advance(c, real, real);
       if (c.swings.length) a.puppet.turn = turn;
       poseFigure(a.figure, a.puppet, c);
+      this.drape(a.figure, real, starts);
     });
+  }
+
+  /** Clothes and hair go along with the body, unless the phone has no time for that. */
+  private drape({ drape, bones }: Figure, dt: number, cut: boolean): void {
+    if (!this.loose) return drape.rest();
+    if (cut) drape.reset();
+    drape.step(bones, dt);
   }
 }
 
@@ -537,7 +557,7 @@ function courseOf(film: Film, seat: number, left: boolean): Course {
   // Whoever runs up to the glass or the net knows that it is there, and is slowing down when they reach it.
   const free = (p: P2, t: number): P2 => {
     const is = place(film, seat, t, spot);
-    return clear(through(p, is, -looks(seat)), isOutside(is.x), -looks(seat));
+    return clear(through(p, is, -looks(seat)), beside(is), -looks(seat));
   };
   const p = film.pending;
   const hits = film.strokes.filter((s) => s.hitter === seat).map((s) => s.at);
@@ -566,7 +586,7 @@ const ROAMS = 0.15;
 export function standsAt(film: Film, seat: number, t: number): P2 {
   const p = standing(film, seat, film.left[seat] ?? false, t);
   const at = place(film, seat, t, spot);
-  return clear(through(p, at, -looks(seat)), isOutside(at.x), -looks(seat));
+  return clear(through(p, at, -looks(seat)), beside(at), -looks(seat));
 }
 /** Nobody moves faster than this in the picture, in m/s: where two rules about the fence meet, a body catches up instead of jumping. */
 const AT_MOST = 10.5;
