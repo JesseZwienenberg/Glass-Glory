@@ -242,7 +242,9 @@ describe('on my screen', () => {
       const { figure, puppet } = troupe.actors[s.hitter]!;
       const bone = (b: number): THREE.Vector3 => new THREE.Vector3().setFromMatrixPosition(figure.bones[b]!.matrixWorld);
       const sweet = (): THREE.Vector3 => new THREE.Vector3(0, figure.dims.sweet, 0).applyMatrix4(figure.bones[B.racket]!.matrixWorld);
-      let was: { racket: THREE.Vector3; hips: THREE.Vector3; feet: { x: number; z: number; k: number }[] } | null = null;
+      const { ankleL, ballL } = figure.dims.rest;
+      const long = Math.hypot(ballL!.x - ankleL!.x, ballL!.z - ankleL!.z);
+      let was: { racket: THREE.Vector3; hips: THREE.Vector3; feet: { x: number; z: number; yaw: number; k: number }[] } | null = null;
       let hit = false;
       for (let t = s.at - 1.1; t < s.at + 0.8;) {
         const dt = t < s.at - 1e-6 && t + 1 / 60 > s.at ? s.at - t : 1 / 60;
@@ -256,7 +258,9 @@ describe('on my screen', () => {
           if (t > s.at + 0.3) expect(now.racket.distanceTo(was.racket) / dt).toBeLessThan(20);
           now.feet.forEach((q, i) => {
             const old = was!.feet[i]!;
-            if (q.k < 0 && old.k < 0) expect(Math.hypot(q.x - old.x, q.z - old.z)).toBeLessThan(0.01);
+            // A foot that turns with the body does so on its ball: that stays where it is, and the heel goes around it.
+            const [bx, bz] = [q.x - old.x + long * (Math.sin(q.yaw) - Math.sin(old.yaw)), q.z - old.z + long * (Math.cos(q.yaw) - Math.cos(old.yaw))];
+            if (q.k < 0 && old.k < 0) expect(Math.hypot(bx, bz)).toBeLessThan(0.01);
           });
         }
         was = now;
