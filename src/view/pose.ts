@@ -7,8 +7,8 @@ import * as THREE from 'three';
 import { HALF_WIDTH } from '../sim/court.ts';
 import { moveFeet, type Dancing, type Hip, type Place } from './feet.ts';
 import { B, holds, inside, orient, other, type Dims, type Figure, type Joints } from './figure.ts';
-import { farTo, lungeSteps, lungeSwing } from './lunge.ts';
-import { ABOVE, OVER, CARRY, NECK, RAISED, READY, RELAXED, SHORT, SLUMP, SPIN, SPLIT_FROM, SPLIT_TOP, SWINGS, TOGETHER, meets, type Cue, type Key, type N3, type Puppet, type Reaching, type Swinging } from './motion.ts';
+import { farTo, lungeSteps, lungeSwing, lungeWay } from './lunge.ts';
+import { ABOVE, AWAY, OVER, CARRY, NECK, RAISED, READY, RELAXED, SHORT, SLUMP, SPIN, SPLIT_FROM, SPLIT_TOP, SWINGS, TOGETHER, meets, type Cue, type Key, type N3, type Puppet, type Reaching, type Swinging } from './motion.ts';
 import { baseYaw, mix, smooth, wrap, type P2 } from './space.ts';
 import { ALERT, PRO, SERVER, dip } from './strokes.ts';
 import { LASTS, goingOf, momentOf, muchOf, startOf, type Going, type Moment } from './take.ts';
@@ -361,7 +361,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean): Reaching['to'] {
     if (t < free) continue;
     // A last long step to a ball looks the same for everybody.
     const { lunge } = s;
-    const [aside, ahead] = lunge ? toLocal(lunge.to.x, lunge.to.z) : [0, 0];
+    const [aside, ahead] = lunge ? lungeWay(lunge, u, yaw, baseYaw(p.seat) + (AWAY.has(s.kind) ? Math.PI : s.yaw ?? 0), hand) : [0, 0];
     const fun = lunge ? lungeSwing(lunge, { x: aside, z: ahead }, s.at.y, D.sweet, hs, D.s) : SWINGS[s.kind];
     const take = s.take !== undefined && a.skill > 0 ? TAKES[s.take]! : null;
     const pro = a.skill > 0 && !take && !lunge ? PRO[s.kind] : undefined;

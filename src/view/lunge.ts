@@ -26,6 +26,16 @@ export const lungeYaw = (aside: number): number => aside - clamp(aside, -BEHIND,
 const BEHIND = 1.9;
 
 /**
+ * The way to the ball, seen from the body: to the left and to the front. `u` seconds from the hit they are turned to `yaw`, and `meant` is how they turn for it. At the hit it is where the ball
+ * really is. Long before and after it the arm goes along with the body, or it would jump to the other side as soon as the place of the hit is right behind them.
+ */
+export function lungeWay(l: Lunge, u: number, yaw: number, meant: number, hand: number): [number, number] {
+  const off = Math.atan2(Math.sin(meant - yaw), Math.cos(meant - yaw)) * smooth(1.5 - Math.abs(u) / 0.2);
+  const angle = (Math.atan2(l.to.x, l.to.z) - meant + off) * hand;
+  return [Math.sin(angle), Math.cos(angle)];
+}
+
+/**
  * The stroke, seen from the body: `x` to the left and `z` to the front is the way to the ball, that is `y` metres high. `hs` and `s` are the size of the body, and `sweet` how far the middle of
  * the racket is from the hand.
  */
