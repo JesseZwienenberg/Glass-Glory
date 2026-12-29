@@ -146,9 +146,17 @@ export function readDelay(ctx: PointContext, i: number, b: Body, hitter: number,
 
 /** How much of a surprise it still is, on the scale of `ShotSpec.read`, for whoever waits at the net for a ball from outside, and within how many metres of it that is. */
 const AWAITED = { read: 0.8, near: 1.7 };
+/**
+ * Whoever stands at the net, within `near` metres of it, has the whole court in front of them. A ball that somebody hits from the back without a smash, `from` this many metres behind the net and in full at `to`,
+ * they see coming all the way, and only `read` of what it takes to read it is left then.
+ */
+export const IN_VIEW = { near: 5, from: 5.5, to: 7.5, read: 0.4 };
 /** The `read` of a stroke that was hit from `c`, for this body: whoever went to the net for it has been waiting for it. */
-export const awaited = (ctx: PointContext, c: Contact, b: Pick<Body, 'x' | 'y'>, read: number): number =>
-  ctx.rules >= Rules.Guard && c.kind === Kind.Outside && Math.abs(b.y) < AWAITED.near && b.x * c.x > 0 ? Math.min(read, AWAITED.read) : read;
+export function awaited(ctx: PointContext, c: Contact, b: Pick<Body, 'x' | 'y'>, read: number): number {
+  if (ctx.rules >= Rules.Guard && c.kind === Kind.Outside && Math.abs(b.y) < AWAITED.near && b.x * c.x > 0) return Math.min(read, AWAITED.read);
+  if (ctx.rules < Rules.Force || (c.kind !== Kind.Ground && c.kind !== Kind.Glass && c.kind !== Kind.Volley) || Math.abs(b.y) > IN_VIEW.near) return read;
+  return read * (1 - (1 - IN_VIEW.read) * Math.min(1, Math.max(0, (Math.abs(c.y) - IN_VIEW.from) / (IN_VIEW.to - IN_VIEW.from))));
+}
 
 /** How much more of the middle belongs to somebody who calls every ball. */
 const CALLED = 0.12;
@@ -237,6 +245,11 @@ const ROOM = 0.95;
 const AROUND = 0.85;
 /** Nobody goes around any closer to the net or to the glass than this, in metres from the net. */
 const FREE = { from: 1, to: 9.3 };
+/**
+ * A ball that comes off the glass and is hit at less than `near` metres from the net and more than `high` metres up is one that a pair at the net has to run back
+ * for: they see that `sees` seconds after it came off the glass, and it takes `time` seconds to make any difference.
+ */
+const COMES_UP = { near: 4.5, high: 0.55, sees: 0.2, time: 0.5 };
 const pass = [newBody(), newBody()] as const;
 const spots = [{ x: 0, y: 0, vx: 0, vy: 0 }, { x: 0, y: 0, vx: 0, vy: 0 }] as const;
 const ready = new Float64Array(3);
@@ -274,7 +287,8 @@ export class Rally {
   reason: Reason = 'winner';
   /**
    * What somebody does from `Body.since` on while their own ball is still in the air, instead of what stands in `bodies`: when it has gone out of
-   * the court and an opponent runs after it, one of the pair waits for it at the net and the other one covers the rest. Null when nothing changes.
+   * the court and an opponent runs after it, one of the pair waits for it at the net and the other one covers the rest, and when it comes back to the net off
+   * the glass of the others, the pair runs back. Null when nothing changes.
    */
   readonly later: (Body | null)[] = [null, null, null, null];
   /** Metres run by each player in this point. */
@@ -295,6 +309,8 @@ export class Rally {
   readonly lastSide = new Int8Array(4).fill(-1);
   /** Shot that is on its way to the hitter. */
   incoming: Shot = 'serve';
+  /** They only just got to it, with a last long step: it is loose and high. */
+  loose = false;
   /** How that ball came, for whoever explains it: the factor on the reaction time, and from 0 to 1 how much it was between the two partners. */
   surprise = 1;
   between = 0;
@@ -370,6 +386,7 @@ export class Rally {
     this.winner = o.winner;
     this.reason = o.reason;
     this.incoming = o.incoming;
+    this.loose = o.loose;
     this.surprise = o.surprise;
     this.between = o.between;
     this.line = o.line;
@@ -425,6 +442,11 @@ export class Rally {
     return then && at >= then.since ? then : this.bodies[i]!;
   }
 
+  /** Whether one of the pair that has just hit is about to wait at the net for a ball from outside the court. */
+  get guarded(): boolean {
+    return this.later.some((b) => b && Math.abs(b.ty) <= LOOKOUT.waits.y);
+  }
+
   /** From now on that is the only one there is. */
   private settle(i: number, at: number): void {
     const b = this.bodyOf(i, at);
@@ -472,6 +494,7 @@ export class Rally {
     this.place(other, ctx.seats[other]!.homeX * 0.95, dir * 8);
     this.hitter = server;
     this.incoming = 'serve';
+    this.loose = false;
     for (const c of this.contacts) c.ok = false;
     const c = this.contacts[Kind.Serve]!;
     c.ok = true;
@@ -562,6 +585,7 @@ export class Rally {
     this.shots++;
     if (!serving) this.lastSide[h] = sideOf(team, ch.tx);
     this.incoming = ch.shot;
+    this.loose = this.contacts[ch.contact]!.lunge > 0;
     const lob = isLob(stroke.spec);
     if (-c.y * dir > 6 && !serving) {
       this.fromBack[team] = this.fromBack[team]! + 1;
@@ -656,7 +680,7 @@ export class Rally {
     }
     if (c.line !== null) this.line = c.line;
     // Whoever is about to wait at the net for a ball from outside the court is up already, and has a better place there.
-    if (c.line !== BACK && (this.later[a] || this.later[a + 1])) return [];
+    if (c.line !== BACK && this.guarded) return [];
     for (const i of [a, a + 1]) this.turn(i, at, spotX(ctx, i, this.line, this.landX, c.crossed), -facing(team) * lineDepth(ctx, i, this.line, this.landX, c.crossed));
     return [a, a + 1];
   }
@@ -690,7 +714,7 @@ export class Rally {
     }
     this.line = heldLine(c.line, this.usual, this.exposed);
     const a = team * 2;
-    if (this.line !== BACK && (this.later[a] || this.later[a + 1])) return [];
+    if (this.line !== BACK && this.guarded) return [];
     if (c.waits && this.timeToChange(team, at)) this.change(c);
     const go = [a, a + 1].filter((i) => this.go(i, at, spotX(ctx, i, this.line, this.landX, c.crossed), -facing(team) * lineDepth(ctx, i, this.line, this.landX, c.crossed)));
     this.makeRoom(go, at);
@@ -1105,6 +1129,7 @@ export class Rally {
     this.makeRoom([mate], 0);
     if (ctx.rules >= Rules.Together) this.follow((1 - team) as Team, o.x);
     if (best === Kind.Outside && ctx.rules >= Rules.Guard) this.wait((1 - team) as Team, o);
+    else if (ctx.rules >= Rules.Force) this.fallBack((1 - team) as Team, o);
   }
 
   /**
@@ -1130,6 +1155,27 @@ export class Rally {
       b.ty = -dir * y;
       this.later[team * 2 + k] = b;
     });
+  }
+
+  /**
+   * Their own ball, mostly a smash, comes up off the glass of the others and all the way back to the net. Whoever stays at their own net then gets it back from
+   * a few metres away, with no time for more than a reflex, so they run back as soon as they see it. The better somebody is, the more often
+   * they think of that, and not when they have called that they want to be at the net. Whoever reaches for a ball that is already on its way back over the net can only tip it, and then they had
+   * better stay.
+   */
+  private fallBack(team: Team, o: Contact): void {
+    const { bodies, ctx } = this;
+    const at = flight.wallT + COMES_UP.sees;
+    if (o.walls === 0 || o.kind === Kind.Leap || o.kind === Kind.Over || Math.abs(o.y) > COMES_UP.near || o.z < COMES_UP.high || o.t - at < COMES_UP.time || this.called[team].line === NET || this.line === BACK) return;
+    for (const i of [team * 2, team * 2 + 1]) {
+      const { alert, legs } = ctx.seats[i]!;
+      const b = bodies[i]!;
+      if (i !== this.steerable && (hash(this.seed, this.strokes, 9 + i) >>> 0) / 2 ** 32 >= alert) continue;
+      const then = setOff(b, legs, Math.max(b.since + b.delay, at), newBody());
+      then.tx = spotX(ctx, i, BACK, this.landX, this.called[team].crossed);
+      then.ty = -facing(team) * lineDepth(ctx, i, BACK, this.landX, this.called[team].crossed);
+      this.later[i] = then;
+    }
   }
 
   /** Nobody gets there. */

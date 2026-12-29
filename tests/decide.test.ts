@@ -25,13 +25,14 @@ function* moments(s: Session) {
 }
 
 describe('the decision screen', () => {
-  test('offers two to six shots, and all of them can be played', () => {
+  test('offers two to six shots, or the only one there is, and all of them can be played', () => {
     let ways = 0;
     for (const { r } of moments(match)) {
       for (const w of waysOf(r)) {
         if (w.kind === Kind.Serve) continue;
-        // A ball that has passed me leaves the boast and nothing else, and one above my head that I have no time for the smash, of which a kick is a part.
-        expect(w.shots.length).toBeGreaterThanOrEqual(w.kind === Kind.Behind || (w.kind === Kind.Overhead && w.shots[0] === 'smash') ? 1 : 2);
+        // A ball that has passed me leaves the boast and nothing else, and one above my head for which I have no time to get ready the smash.
+        const only = w.kind === Kind.Behind || (w.kind === Kind.Overhead && w.shots[0] === 'smash');
+        expect(w.shots.length).toBeGreaterThanOrEqual(only ? 1 : 2);
         expect(w.shots.length).toBeLessThanOrEqual(6);
         ways++;
         const legal = legalShots(r.contacts[w.kind]!, r.shots === 1).map((x) => x.name);

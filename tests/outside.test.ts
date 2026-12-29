@@ -420,7 +420,10 @@ describe('the bodies on screen', () => {
           const q = was![seat]!;
           expect(Math.hypot(p.x - q.x, p.z - q.z) * 60).toBeLessThan(11);
           if (isOutside(p.x)) outside++;
-          if (isOutside(p.x) !== isOutside(q.x)) expect(Math.abs(p.z)).toBeLessThan(0.65);
+          if (isOutside(p.x) === isOutside(q.x)) return;
+          // Where they pass the line of the fence, and not where they are a picture later: that is up to 13 centimetres further.
+          const share = (HALF_WIDTH - Math.abs(q.x)) / (Math.abs(p.x) - Math.abs(q.x));
+          expect(Math.abs(q.z + (p.z - q.z) * share)).toBeLessThan(0.65);
         });
         was = now;
       }

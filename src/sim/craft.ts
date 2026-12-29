@@ -90,9 +90,16 @@ export const Rules = {
   Rolled: 36,
   /** At the net a pair stays together: closer to each other, the one who is far from the ball a step inside and behind, and when one is pulled aside the other one goes along. */
   Together: 37,
+  /**
+   * A smash is as hard to volley as it looks, a volley with everything in it is a hard ball, and a pair whose ball comes high off the glass of the
+   * others, back to the net, doesn't stay there to be hit from close by.
+   */
+  Force: 38,
+  /** What comes back after a last long step is answered like a lob: with both others at the net, a calm ball between them beats a kick that has to leave the court. */
+  Punish: 39,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
-export const NOW: Rules = Rules.Together;
+export const NOW: Rules = Rules.Punish;
 
 /** The average attribute of a level 8 and of the very best, a level 0. */
 const NOVICE = 41;
@@ -182,6 +189,25 @@ export const CRAFT = {
    */
   hard: { from: 9, to: 17, wide: 1.1, weak: 0.7, lob: 0.7, wild: 0.1, flat: 0.3, block: 0.03 },
   /**
+   * A smash that somebody volleys. `hard` stops counting at 17 metres per second, and a full smash gets there at 25 to 30. From `from` on, and in full at `to`,
+   * the spread gets `wide` times wider on top, and what there is no time for `loose` times. At level 8, where nobody hits that hard, both speeds are `slower` metres per second less.
+   * `block` is what a point of the quality takes away: this is where a good blocker shows.
+   */
+  beat: { from: 18, to: 30, wide: 1.2, loose: 1.4, slower: 8, block: 0.03 },
+  /**
+   * A hard ball from the back of the court is not a smash: it has been on its way for so long that whoever stands at the net has the racket where it has to be. With `none` seconds or less after they
+   * have read it that helps nothing, with `all` of it in full, and then only a ball that comes `faster` metres per second harder counts as a smash in `tempo` and `beat`. `eases` is the share that goes off what
+   * a hard ball costs them otherwise: how wide it goes, how high it comes up when it comes straight at them, and what it takes to send it another way.
+   */
+  seen: { none: 0.12, all: 0.22, faster: 4.5, eases: 0.6 },
+  /**
+   * A drive with everything in it from behind, at two people who are at the net: it has to go over the net and come down again at their feet, and nobody does that from every ball. At full power the spread gets `wide` times wider
+   * on top, and `low` times more for a ball that is as low as it gets in `low` below. The usual drive is as accurate as it was.
+   */
+  drive: { wide: 0.5, low: 1 },
+  /** Slice asks for a racket that comes down behind the ball, and a hard ball is past by then. All the slice there is makes the spread of a volley `wide` times wider on top for one that comes at `to` metres per second, and nothing up to `from`. */
+  slice: { from: 12, to: 20, wide: 1.4, slower: 4 },
+  /**
    * What somebody tries with a volley decides how much of `jam` and `hard` counts. At the usual power it is `keep` of it, because meeting a hard
    * ball and guiding it deep is what a volley is, and it goes up to all of it at full power, along `bend`. Only a ball that comes as hard as a smash
    * leaves no such choice: `from` this speed there is less and less of it, and at `to` nothing. At level 8, where every ball is slower, both are
@@ -219,8 +245,10 @@ export const CRAFT = {
   lunge: { wide: 6.5, lob: 1.3, boast: 0.6, up: 0.8, rise: 0.7, pace: 11, down: 1.6, least: 0.85 },
 };
 
+/** What counted before `Rules.Force`. */
+const TENTH: typeof CRAFT = { ...CRAFT, beat: { ...CRAFT.beat, wide: 0, loose: 0 }, seen: { ...CRAFT.seen, faster: 0, eases: 0 }, slice: { ...CRAFT.slice, wide: 0 }, drive: { wide: 0, low: 0 } };
 /** What counted before `Rules.Ready`. */
-const NINTH: typeof CRAFT = { ...CRAFT, reflex: { ...CRAFT.reflex, bend: 2 } };
+const NINTH: typeof CRAFT = { ...TENTH, reflex: { ...CRAFT.reflex, bend: 2 } };
 /** What counted before `Rules.Rise`. */
 const EIGHTH: typeof CRAFT = { ...NINTH, rise: { ...CRAFT.rise, most: 0 } };
 
@@ -267,7 +295,7 @@ const FIRST: typeof CRAFT = {
 };
 /** What counted from then until `Rules.Master`. */
 const SECOND: typeof CRAFT = { ...THIRD, precise: { plain: 0.3, fine: 0.25, master: 0 } };
-export const dialsOf = (rules: Rules): typeof CRAFT => (rules === Rules.Craft ? FIRST : rules < Rules.Master ? SECOND : rules < Rules.Jam ? THIRD : rules < Rules.Climb ? FOURTH : rules < Rules.Outside ? FIFTH : rules < Rules.Press ? SIXTH : rules < Rules.Tempo ? SEVENTH : rules < Rules.Rise ? EIGHTH : rules < Rules.Ready ? NINTH : CRAFT);
+export const dialsOf = (rules: Rules): typeof CRAFT => (rules === Rules.Craft ? FIRST : rules < Rules.Master ? SECOND : rules < Rules.Jam ? THIRD : rules < Rules.Climb ? FOURTH : rules < Rules.Outside ? FIFTH : rules < Rules.Press ? SIXTH : rules < Rules.Tempo ? SEVENTH : rules < Rules.Rise ? EIGHTH : rules < Rules.Ready ? NINTH : rules < Rules.Force ? TENTH : CRAFT);
 
 export const averageOf = (a: Attributes): number => {
   let sum = 0;

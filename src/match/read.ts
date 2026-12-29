@@ -9,7 +9,7 @@ import type { Body } from '../sim/movement.ts';
 import { Flight, losesPoint, simulate, type Launch } from '../sim/physics.ts';
 import { attributeLevel } from '../sim/players.ts';
 import { bodiesAfter, perfectFlight, previewShot, surpriseOf } from '../sim/preview.ts';
-import { advance, readDelay, type Choice, type Rally } from '../sim/rally.ts';
+import { advance, awaited, readDelay, type Choice, type Rally } from '../sim/rally.ts';
 import { Rng } from '../sim/rng.ts';
 import { aimed } from '../sim/rollout.ts';
 import { SHOT_SPECS, SPINS, allIdeasFor, caught, flightTime, gauge, ideasFor, intoNet, legalShots, solveLaunch, strokeOf } from '../sim/shots.ts';
@@ -175,6 +175,8 @@ export function startChoice(r: Rally, contacts: readonly Contact[] = r.contacts)
   const plain = plainChoice(r, contacts);
   if (plain.shot === 'serve') return plain;
   const c = r.contacts[plain.contact]!;
+  // At full stretch every target is a gift to them. Then it is about getting the ball back, and the plain choice does that most often.
+  if (c.lunge > 0) return plain;
   const dir = facing(teamOf(r.hitter));
   let safest: Choice | null = null;
   let most = 0;
@@ -363,7 +365,7 @@ export function coverage(r: Rally, ch: Choice, me: number, fields: readonly [Fie
   for (const i of [me, mate]) {
     const b = bodies[i]!;
     advance(b, seats[i]!.legs, c.t);
-    b.delay = readDelay(r.ctx, i, b, seat, stroke.read);
+    b.delay = readDelay(r.ctx, i, b, seat, awaited(r.ctx, c, b, stroke.read));
   }
   const mine = bodies[me]!;
   const his = bodies[mate]!;

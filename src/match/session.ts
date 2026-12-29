@@ -213,6 +213,8 @@ export class Session {
       const score = cloneScore(m.score);
       const r = m.rally;
       r.history = [];
+      // Here I am one of the computer's own, also right after a point that I played myself.
+      r.steerable = -1;
       m.startPoint(plan);
       const film = newFilm(r, m.turned);
       const ch = newChoice();
@@ -384,7 +386,7 @@ export class Session {
     else if (teamOf(r.hitter) !== teamOf(this.me)) {
       this.head(usualLine(r, this.me));
       const [then, his] = [r.later[this.me], r.later[this.mate]];
-      if (then) this.post = { at: this.hit + then.since, x: then.tx, y: then.ty, guards: !his || Math.abs(then.ty) < Math.abs(his.ty) };
+      if (then) this.post = { at: this.hit + then.since, x: then.tx, y: then.ty, guards: r.guarded && (!his || Math.abs(then.ty) < Math.abs(his.ty)) };
     }
     this.shoutOn();
     this.held = this.waitsWith(r);

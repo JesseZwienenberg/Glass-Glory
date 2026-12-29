@@ -227,6 +227,19 @@ const PUNCH: readonly { as: Shot; pace: number; margin: number; spread: number }
   { as: 'volley', pace: RISK_SPECS.bold.pace, margin: 0.85, spread: 1.25 },
   { as: 'volley', pace: 1.42, margin: 0.65, spread: 1.35 },
 ];
+/**
+ * Since `Rules.Force`. Most volleys are hit from below the height of the net, and there only the room they leave above it decides how fast they can go and still
+ * come down in the court. So whoever hits one hard lets it skim the net.
+ */
+export const PUNCH_NOW: typeof PUNCH = [
+  PUNCH[0]!,
+  PUNCH[1]!,
+  PUNCH[2]!,
+  { as: 'volley', pace: 1.22, margin: 0.6, spread: 1.25 },
+  { as: 'volley', pace: 1.5, margin: 0.35, spread: 1.35 },
+];
+/** The share of its usual slice that a volley at full power loses, because the arm goes through the ball and not under it, and of the pace that it otherwise loses from far back. */
+export const THROUGH = { slice: 0.8, far: 0.7 };
 
 /** The spin of a shot as something to choose. Rad/s at the ends of the dial. */
 export interface SpinDial {
@@ -344,13 +357,17 @@ export interface Stroke {
   far: number;
   /** How much of a full swing it is for somebody who swings through a hard ball, 0 to 1: what that costs is where it goes, not how fast. */
   through: number;
+  /** How much more slice there is on a volley than usual, from 0 to 1. */
+  cut: number;
+  /** How much harder than usual a drive is, from 0 to 1. */
+  drive: number;
   /** See `ShotSpec.rough`. */
   rough: readonly [number, number, number];
 }
 /** Every other stroke. */
 const FINE = [1, 1, 1] as const;
 
-export const newStroke = (): Stroke => ({ spec: SHOT_SPECS.ground, pace: 0, margin: 0, apex: 0, spread: 1, absorb: 1, top: 0, side: 0, spin: 1, pull: 0, read: 1, recovery: 0, dip: 0, wobble: 1, heavy: 0, hand: 0, most: Infinity, far: 0, through: 0, rough: FINE });
+export const newStroke = (): Stroke => ({ spec: SHOT_SPECS.ground, pace: 0, margin: 0, apex: 0, spread: 1, absorb: 1, top: 0, side: 0, spin: 1, pull: 0, read: 1, recovery: 0, dip: 0, wobble: 1, heavy: 0, hand: 0, most: Infinity, far: 0, through: 0, cut: 0, drive: 0, rough: FINE });
 
 /** What this swing becomes in these hands. `soft` says whether a drive with hardly any power is a drop shot, see `dropsFrom`. */
 export function strokeOf(k: Skills, ch: Swing, out: Stroke = newStroke(), soft = false): Stroke {
@@ -362,6 +379,7 @@ export function strokeOf(k: Skills, ch: Swing, out: Stroke = newStroke(), soft =
     const power = ch.power ?? POWER_OF[ch.risk];
     punchOf(k, power, nerve, out);
     if (k.rules >= Rules.Press) out.through = Math.max(0, power);
+    if (k.rules >= Rules.Force) out.far *= 1 - THROUGH.far * out.through;
   } else {
     const swing = swingOf(ch, k.rules);
     plainStroke(k, SHOT_SPECS[ch.shot], swing, out);
@@ -377,9 +395,13 @@ export function strokeOf(k: Skills, ch: Swing, out: Stroke = newStroke(), soft =
   const spin = clampSpin(ch.shot, ch.spin);
   const more = Math.abs(spin) - d.usual;
   out.spread *= 1 + (more > 0 ? d.dear : d.cost) * more * (more > 0 ? nerve : 1);
+  out.cut = ch.shot === 'volley' ? Math.max(0, more) : 0;
+  out.drive = ch.shot === 'ground' && k.rules >= Rules.Force ? Math.max(0, ch.power ?? POWER_OF[ch.risk]) : 0;
   out.absorb *= 1 + d.soak * more * (more > 0 ? nerve : 1);
   out.pace *= 1 - d.drain * more;
   out.top = topAt(d, spin);
+  // Whoever asks for all their slice gets it, also at full power.
+  if (ch.shot === 'volley' && k.rules >= Rules.Force) out.top -= THROUGH.slice * out.through * topAt(d, Math.min(d.usual, spin)) * (1 - out.cut / (1 - d.usual));
   // Whoever gets little spin on a ball knows that it will not dive for them.
   out.pull = out.top * (k.rules < Rules.Craft ? 1 : k.spin[id]!);
   out.side = spin < 0 ? 0 : d.side * spin;
@@ -439,6 +461,8 @@ export function plainStroke(k: Skills, spec: ShotSpec, swing: RiskSpec, out: Str
   out.most = Infinity;
   out.far = dialsOf(k.rules).far.less[spec.name] ?? 0;
   out.through = 0;
+  out.cut = 0;
+  out.drive = 0;
   out.rough = spec.rough ?? FINE;
   return out;
 }
@@ -464,8 +488,9 @@ function soften(k: Skills, share: number, out: Stroke): void {
 /** The volley at one place on the dial of power, without its spin. */
 function punchOf(skills: Skills, power: number, nerve: number, out: Stroke): void {
   const { i, k } = find(power);
-  const a = PUNCH[i]!;
-  const b = PUNCH[i + 1]!;
+  const punches = skills.rules >= Rules.Force ? PUNCH_NOW : PUNCH;
+  const a = punches[i]!;
+  const b = punches[i + 1]!;
   const p = SHOT_SPECS[a.as];
   const q = SHOT_SPECS[b.as];
   const of = (list: Float64Array): number => mix(list[p.id]!, list[q.id]!, k);
@@ -638,6 +663,7 @@ export function gauge(p: SimPlayer, c: Contact, rules: Rules = NOW): Contact {
   c.rise = 0;
   c.stiff = 0;
   c.loose = 0;
+  c.hasty = 0;
   c.floats = 0;
   c.flair = flairOf(p);
   if (c.kind === Kind.Serve) return c;
@@ -647,6 +673,10 @@ export function gauge(p: SimPlayer, c: Contact, rules: Rules = NOW): Contact {
   c.rush = rushOf(c.kind, c.slack);
   const now = rules >= Rules.Craft;
   const green = now ? greenOf(a) : 0;
+  /** Whether they have seen it coming, how hard it is for them then, and the share that it still costs. */
+  const seen = c.kind === Kind.Volley ? Math.min(1, Math.max(0, (c.time - dials.seen.none) / (dials.seen.all - dials.seen.none))) : 0;
+  const seems = c.speed - dials.seen.faster * seen;
+  const costs = 1 - dials.seen.eases * seen;
   let m = 1 + 1.7 * (1 + dials.ball.rush * green) * c.rush * (own ? own.hurried : 1);
   const over = c.speed - 9;
   if (over > 0) c.paceTrouble = c.kind === Kind.Volley ? 0.018 * over * (1.2 - 0.004 * a.net) * (own ? own.fast : 1) : 0.05 * over * (1.6 - 0.012 * a.ground);
@@ -673,7 +703,7 @@ export function gauge(p: SimPlayer, c: Contact, rules: Rules = NOW): Contact {
       m *= 1 + wild;
       if (c.kind === Kind.Volley && dials.tempo.keep < 1) {
         const { keep, from, to, slower } = dials.tempo;
-        c.kept = keep + (1 - keep) * Math.min(1, Math.max(0, (c.speed - from + slower[0] * green) / (to - from - (slower[1] - slower[0]) * green)));
+        c.kept = costs * keep + (1 - costs * keep) * Math.min(1, Math.max(0, (seems - from + slower[0] * green) / (to - from - (slower[1] - slower[0]) * green)));
         c.eased = ((1 + c.kept * stuck) * (1 + c.kept * wild)) / ((1 + stuck) * (1 + wild));
       }
     }
@@ -682,17 +712,21 @@ export function gauge(p: SimPlayer, c: Contact, rules: Rules = NOW): Contact {
     const { rise } = dials;
     const q = qualitiesOf(p, rules);
     const less = Math.exp(-rise.block * (c.kind === Kind.Volley ? q.blocking : c.kind === Kind.Glass ? q.offGlass : q.beforeGlass));
-    c.rise = rise.most * (1 + rise.more * green) * less * Math.min(1.3, awkwardOf(c, rise, Math.min(1, rise.plain * less * (1 + rise.green * green))));
+    c.rise = rise.most * (1 + rise.more * green) * less * Math.min(1.3, awkwardOf(c, rise, Math.min(1, costs * rise.plain * less * (1 + rise.green * green))));
   }
   if (rules >= Rules.Reflex) {
     const { rise, reflex, turn, scant } = dials;
+    const { blocking } = qualitiesOf(p, rules);
+    const { beat, slice } = dials;
+    const beaten = c.kind !== Kind.Volley || beat.wide === 0 ? 0 : Math.min(1.2, Math.max(0, (seems + beat.slower * green - beat.from) / (beat.to - beat.from))) * Math.exp(-beat.block * blocking);
+    m *= 1 + beat.wide * beaten;
+    if (c.kind === Kind.Volley && slice.wide) c.hasty = slice.wide * Math.min(1.5, Math.max(0, (c.speed + slice.slower * green - slice.from) / (slice.to - slice.from))) * Math.exp(-dials.hard.block * blocking);
     if (c.reflex > 0) {
-      const { blocking } = qualitiesOf(p, rules);
       const much = c.reflex ** reflex.bend;
-      c.loose = reflex.wide * much * Math.exp(-reflex.block * blocking);
+      c.loose = reflex.wide * much * Math.exp(-reflex.block * blocking) * (1 + dials.beat.loose * beaten);
       c.rise = Math.max(c.rise, reflex.rise * rise.most * (1 + rise.more * green) * much * Math.exp(-rise.block * blocking));
     }
-    if (c.kind !== Kind.Glass && c.kind !== Kind.Outside && !c.walls) c.stiff = Math.min(turn.most, Math.max(c.hard, c.reflex));
+    if (c.kind !== Kind.Glass && c.kind !== Kind.Outside && !c.walls) c.stiff = Math.min(turn.most, Math.max(costs * c.hard, c.reflex));
     m *= 1 + scant * c.scant;
   }
   if (c.lunge > 0) {
@@ -789,11 +823,13 @@ function signed(c: Contact, { ball, net }: Flair): number {
 }
 
 /** The trouble a ball gives for one particular shot. 1 is a training ball. */
-export const troubleFor = (c: Contact, { spec, absorb, through }: Pick<Stroke, 'spec' | 'absorb' | 'through'>): number =>
+export const troubleFor = (c: Contact, { spec, absorb, through, cut, drive }: Pick<Stroke, 'spec' | 'absorb' | 'through' | 'cut' | 'drive'>): number =>
   c.trouble *
   (spec.name === 'lob' ? 1 : paid(c.eased, through)) *
   // Swinging at a hard ball with everything there is.
   (1 + CRAFT.hard.wild * through * c.hard) *
+  (1 + c.hasty * cut) *
+  (1 + drive * (CRAFT.drive.wide + CRAFT.drive.low * c.low)) *
   (1 + c.paceTrouble * absorb) *
   (spec.name === 'boast' ? 1 : c.room) *
   // Lifting a ball over them without a bounce is a matter of feeling, and one that comes hard or low hardly lets itself be lifted.

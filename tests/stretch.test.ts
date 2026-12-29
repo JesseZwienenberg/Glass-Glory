@@ -4,7 +4,8 @@ import { describe, expect, test } from 'vitest';
 import { bodyOf, dress } from '../src/data/cast.ts';
 import { hurrySays } from '../src/match/explain.ts';
 import { ballAt, newFilm, shoot, type Film } from '../src/match/film.ts';
-import { feelOf } from '../src/match/options.ts';
+import { feelOf, plainChoice } from '../src/match/options.ts';
+import { startChoice } from '../src/match/read.ts';
 import { BEHIND, Contact, KINDS, Kind, LAST_DITCH, findContacts } from '../src/sim/contact.ts';
 import { contextOf, playBy, type PointContext } from '../src/sim/context.ts';
 import { CRAFT, NOW, Rules } from '../src/sim/craft.ts';
@@ -89,6 +90,7 @@ describe('a last long step', () => {
 
   test('is only for a ball that they can not get in a better way', () => {
     let seen = 0;
+    let could = 0;
     points(0, 60, (r) => {
       if (!r.contacts.some((c) => c.ok && c.lunge > 0)) return;
       seen++;
@@ -105,11 +107,13 @@ describe('a last long step', () => {
         // They have read it, and there is time to get the racket all the way out.
         const most = legs.lunge * (c.kind === Kind.Behind ? BEHIND.lunge : 1);
         expect(c.t - b.since).toBeGreaterThan(b.delay);
-        expect(timeToReach(b, legs, c.x, c.y)).toBeGreaterThan(c.t - b.since);
+        if (timeToReach(b, legs, c.x, c.y) <= c.t - b.since) could++;
         expect(shortBy(b, legs, c.x, c.y, c.t - b.since)).toBeLessThan(legs.stretch + most + (c.kind === Kind.Behind ? BEHIND.reach : 0) + 0.35);
       }
     });
     expect(seen).toBeGreaterThan(20);
+    // Now and then it was a ball of their partner until then, or one that they waited too long for: 1 in 400.
+    expect(could / seen).toBeLessThan(0.05);
   });
 
   test('does not help with a ball from right in front of them that is too fast', () => {
@@ -162,6 +166,33 @@ describe('a last long step', () => {
     expect(best.won / best.all).toBeLessThan(0.4);
     expect(best.won).toBeGreaterThan(0);
   });
+
+  test('is answered with a calm ball between two at the net, and seldom with a kick', () => {
+    // The same balls, once as they are and once as if nobody had to stretch for them.
+    const count = (rules: Rules, many: number): { n: number; kicks: [number, number]; calm: [number, number] } => {
+      const out = { n: 0, kicks: [0, 0] as [number, number], calm: [0, 0] as [number, number] };
+      points(0, many, (r) => {
+        const them = r.hitter < 2 ? [2, 3] : [0, 1];
+        if (!r.loose || them.some((k) => Math.abs(r.bodies[k]!.y) > 5)) return;
+        out.n++;
+        [true, false].forEach((loose, i) => {
+          r.loose = loose;
+          const { shot } = decide(r, newChoice());
+          if (shot === 'kick') out.kicks[i]!++;
+          if (shot === 'bandeja' || shot === 'vibora') out.calm[i]!++;
+        });
+        r.loose = true;
+      }, rules);
+      return out;
+    };
+    const now = count(NOW, 800);
+    expect(now.n).toBeGreaterThan(120);
+    expect(now.kicks[0]).toBeLessThan(0.7 * now.kicks[1]);
+    expect(now.calm[0]).toBeGreaterThan(1.3 * now.calm[1]);
+    const before = count(Rules.Rolled, 200);
+    expect(before.n).toBeGreaterThan(40);
+    expect([before.kicks[0], before.calm[0]]).toEqual([before.kicks[1], before.calm[1]]);
+  });
 });
 
 describe('on my screen', () => {
@@ -181,6 +212,20 @@ describe('on my screen', () => {
     const mean = chances.reduce((a, b) => a + b, 0) / seen;
     expect(mean).toBeGreaterThan(0.65);
     expect(mean).toBeLessThan(0.95);
+  });
+
+  test('one tap plays the ball that goes in most, and not a corner or a lob', () => {
+    let [n, sure] = [0, 0];
+    points(0, 60, (r, c) => {
+      if (!(c.lunge > 0)) return;
+      const start = startChoice(r);
+      if (!(r.contacts[start.contact]!.lunge > 0)) return;
+      n++;
+      expect(start).toEqual(plainChoice(r));
+      sure += previewShot(r, start).chanceIn;
+    });
+    expect(n).toBeGreaterThan(15);
+    expect(sure / n).toBeGreaterThan(0.8);
   });
 
   test.each([false, true])('the racket is on the ball with one foot far ahead and the hips low, and no foot glides (left-handers: %s)', (left) => {

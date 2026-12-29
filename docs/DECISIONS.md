@@ -635,6 +635,16 @@ One line each: what was chosen, and why.
 - **My own player does the same without a swipe or a chosen spot**: the two of a pair would not fit together otherwise.
 - **At the back they stand as they did**: the gap was at the net, and there they are closer than professionals already.
 - **The weights of the AI stay, new ones were exactly as good**; styles and the pairs of the friendlies got new numbers, because lobbers gained by this and counterpunchers lost.
+- **A hard ball from the back and a smash are two kinds of hard** (Jesse: a full kick is blocked too easily, and a good player should volley a drive from the back with good accuracy, however hard it is): the difference is how long they have seen it coming, so that is what counts, and not which shot it was.
+- **The net is worth more because they see more, and not because the others miss more**: accuracy alone, on either side, moved the net by one point in 100. A third of the hard drives went past two people at the net, and that is what changed it.
+- **60 in 100 at level 0, and not more**: at level 6 it is 67, and with more there would be nothing left to do from the back but lob. Professionals hit about 80% of their winners at the net and we are at 70, so there is room if Jesse wants it.
+- **A hard volley skims the net instead of getting a stronger arm**: from below the tape the arm is not what holds it back.
+- **A full drive costs accuracy, the usual one does not** (Jesse on 28 December: an accurate drive off a low ball is fine): at level 0 the hardest swing cost next to nothing, so nobody had a reason to hit any other.
+- **The pair runs back by itself when its smash comes up to the net again**: staying there won 42 of those points in 100, running back 46. Whoever has called "up" stays, because that is what they asked for.
+- **Not when the ball is already on its way over the net**: then the others can only tip it, and whoever is at the net gets that one.
+- **The computer players keep their weights**: newly fitted ones lost at level 0 (45 in 100), for the seventh time.
+- **Computer players answer a ball after a last long step like a lob**: it is as high and as slow, and with two at the net a calm ball between them wins more than a kick that has to leave the court. The kick stays for when somebody is at the back, where it is the best there is.
+- **At full stretch one tap plays the plain ball, also when it is a gift**: everything is a gift from there, and getting it back is what the step was for.
 - **A replay plays over and over until you press "Back to the match"** (Jesse, 29 December: "keep playing over and over again until you press a button to proceed with the game"): also one that comes by itself, because that is the kind you want to see twice, and it is one press to go on.
 - **Only the button goes on, and no longer a tap on the picture**: a finger there turns the camera, and one that came down a little too short threw away what you were looking at.
 - **It says "Back to the match" and not "Go on"**: next to a button for play and pause, "Go on" could just as well mean the replay.

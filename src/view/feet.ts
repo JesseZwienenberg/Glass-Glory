@@ -366,6 +366,8 @@ const NEAT = 0.12;
 const HASTE = 0.18;
 /** Seconds that a foot can be off the floor between two strokes. */
 const HANGS = 0.55;
+/** And however early it left, so many seconds after that it comes down. */
+const LONGEST = 0.6;
 /** Seconds before the end of a step in the take in which it doesn't begin any more. */
 const ENDS = 0.1;
 /** Seconds of drift that a foot comes down ahead of its place in the take, because it is going to stand there for a while. */
@@ -405,6 +407,7 @@ function dances(feet: [Foot, Foot], dance: readonly [Dancing, Dancing], now: Now
     const early = !flies && to.k < 0 && g.led ? to.next : undefined;
     const place = early ?? (flies ? to.land : to);
     const brace = g.led && (flies || early) ? mix(BRACES, -SETS_OFF, g.calm) : 0;
-    if (goes(f, { x: place.x + g.drift.x * FORESEES - push.x * brace, z: place.z + g.drift.z * FORESEES - push.z * brace }, g.drift, early ? early.left : flies ? to.left : (1 - f.k) * HASTE, now, g.hips[i]!)) land(f);
+    const left = early ? early.left : flies ? to.left : (1 - f.k) * HASTE;
+    if (goes(f, { x: place.x + g.drift.x * FORESEES - push.x * brace, z: place.z + g.drift.z * FORESEES - push.z * brace }, g.drift, g.led ? Math.min(left, Math.max(0, LONGEST - f.flown)) : left, now, g.hips[i]!)) land(f);
   });
 }
