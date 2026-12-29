@@ -207,7 +207,8 @@ describe('a smash that flies back over the net', () => {
       expect(decide(new Rally(r.ctx).copyFrom(r), newChoice()).shot).toBe(ch.shot);
       did.set(ch.shot, (did.get(ch.shot) ?? 0) + 1);
     }
-    for (const shot of ['tapout', 'touch', 'hook']) expect(did.get(shot) ?? 0, shot).toBeGreaterThan(5);
+    // A touch is only for a ball that they hardly get to: about one in 25.
+    for (const [shot, least] of [['tapout', 20], ['touch', 2], ['hook', 20]] as const) expect(did.get(shot) ?? 0, shot).toBeGreaterThanOrEqual(least);
   });
 });
 

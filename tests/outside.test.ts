@@ -246,7 +246,7 @@ describe('who goes after it', () => {
   /** Rallies of computer players, and of each the stroke that left the court and what came of it. */
   const left = (): { film: Film; at: number; fetched: boolean }[] => {
     const list: { film: Film; at: number; fetched: boolean }[] = [];
-    for (let seed = 1; seed <= 20; seed++) {
+    for (let seed = 1; seed <= 40; seed++) {
       const m = new Match(setupFor(seed, 0));
       while (!m.over) {
         const r = m.rally;

@@ -1,8 +1,8 @@
 import { sideOf, zoneOf, type PointContext, type Seat } from './context.ts';
 import { Contact, KINDS, Kind, findContacts, standAt, type ContactKind } from './contact.ts';
-import { facing, partnerOf, teamOf, type Team } from './court.ts';
+import { HALF_WIDTH, facing, partnerOf, teamOf, type Team } from './court.ts';
 import { CRAFT, Rules } from './craft.ts';
-import { BACK, LOOKOUT, MID, NET, SHORT_LOB, coverSpot, heldLine, homeOf, lineAfter, lineDepth, spotX, type Called, type Line, type Shout } from './formation.ts';
+import { BACK, LOOKOUT, MID, NET, SHORT_LOB, TOGETHER, coverSpot, heldLine, homeOf, lineAfter, lineDepth, spotX, type Called, type Line, type Shout } from './formation.ts';
 import { AFTER, JOG, SWITCH, bodyAt, brake, calmly, inHaste, isOutside, jog, setOff, swingOut, type Body, type Legs, type Spot } from './movement.ts';
 import { End, Flight, losesPoint, simulate, type EndKind, type Launch } from './physics.ts';
 import { Rng, hash } from './rng.ts';
@@ -206,6 +206,8 @@ const EARLY = 0.12;
 const LATE = 0.35;
 /** Metres between two places that are the same to them. */
 const SAME_PLACE = 0.6;
+/** Closer to the middle of the court than this, in metres, a ball is on nobody's side. */
+const CENTRAL = 0.5;
 /** Seconds before the hitter can move again. */
 export const recoverDelay = (s: Stroke, c: Contact): number => s.recovery + 0.22 * c.rush + CRAFT.lunge.down * lungeOf(c);
 /** Seconds before the partner moves along. Pairs who know each other need less. */
@@ -307,9 +309,11 @@ export class Rally {
    * their own judgement. Used when the same partner plays two balls in a row.
    */
   readonly wish = new Float64Array(8).fill(NaN);
-  /** The line on which the pair that hit last wants to be, and where their ball lands across the court. */
+  /** The line on which the pair that hit last wants to be, and where across the court their ball is played by the others. Until `Rules.Together` that was where it lands. */
   line: Line = NET;
   landX = 0;
+  /** The line that each of them goes to by their own judgement, or null for whoever goes to a place that was chosen. Only for `follow`. */
+  private readonly stands: (Line | null)[] = [null, null, null, null];
   /** Where they would be without a call, and whether everybody can see that their ball is going to be smashed. */
   private usual: Line = NET;
   private exposed = false;
@@ -653,7 +657,7 @@ export class Rally {
     if (c.line !== null) this.line = c.line;
     // Whoever is about to wait at the net for a ball from outside the court is up already, and has a better place there.
     if (c.line !== BACK && (this.later[a] || this.later[a + 1])) return [];
-    for (const i of [a, a + 1]) this.turn(i, at, spotX(ctx, i, this.line, this.landX, c.crossed), -facing(team) * lineDepth(ctx, i, this.line));
+    for (const i of [a, a + 1]) this.turn(i, at, spotX(ctx, i, this.line, this.landX, c.crossed), -facing(team) * lineDepth(ctx, i, this.line, this.landX, c.crossed));
     return [a, a + 1];
   }
 
@@ -688,7 +692,7 @@ export class Rally {
     const a = team * 2;
     if (this.line !== BACK && (this.later[a] || this.later[a + 1])) return [];
     if (c.waits && this.timeToChange(team, at)) this.change(c);
-    const go = [a, a + 1].filter((i) => this.go(i, at, spotX(ctx, i, this.line, this.landX, c.crossed), -facing(team) * lineDepth(ctx, i, this.line)));
+    const go = [a, a + 1].filter((i) => this.go(i, at, spotX(ctx, i, this.line, this.landX, c.crossed), -facing(team) * lineDepth(ctx, i, this.line, this.landX, c.crossed)));
     this.makeRoom(go, at);
     return go;
   }
@@ -732,7 +736,7 @@ export class Rally {
       copyBody(trial, this.bodyOf(i, at));
       advance(trial, legs, at);
       trial.tx = mostly(trial.x, spotX(ctx, i, this.line, this.landX, !this.called[team].crossed));
-      trial.ty = mostly(trial.y, -facing(team) * lineDepth(ctx, i, this.line));
+      trial.ty = mostly(trial.y, -facing(team) * lineDepth(ctx, i, this.line, this.landX, !this.called[team].crossed));
       trial.keeps = ctx.rules >= Rules.Stride;
       return calmly(trial, legs, t + LATE - at - trial.delay, SWITCH);
     });
@@ -915,6 +919,7 @@ export class Rally {
       const mind = ctx.seats[i]!.mind;
       const roll = rng.next();
       const wobble = rng.tri();
+      this.stands[i] = null;
       if (i === h && ch.px === ch.px && !(line === BACK && lob && landDepth < SHORT_LOB)) {
         // A chosen spot stands, unless the lob is so short that everybody can see the smash coming.
         b.tx = ch.px;
@@ -934,8 +939,44 @@ export class Rally {
       // Whoever has heard where to go knows.
       const at = called === null && roll < lost ? MID : line;
       b.tx = Math.max(-4.2, Math.min(4.2, spotX(ctx, i, at, landX, crossed) + wobble * (0.25 + lost * 2 + offOf(sense))));
-      b.ty = -dir * lineDepth(ctx, i, at);
+      b.ty = -dir * lineDepth(ctx, i, at, landX, crossed);
+      this.stands[i] = at;
     }
+  }
+
+  /** The pair that has just hit sees where the others are going to play the ball, and goes along with it: a ball across the court ends up further aside than where it lands. */
+  private follow(team: Team, x: number): void {
+    const { ctx, bodies } = this;
+    const { crossed } = this.called[team];
+    const from = this.landX;
+    this.landX = Math.max(-HALF_WIDTH, Math.min(HALF_WIDTH, x));
+    for (const i of [team * 2, team * 2 + 1]) {
+      const line = this.stands[i] ?? null;
+      if (line === null) continue;
+      const b = bodies[i]!;
+      b.tx = Math.max(-4.2, Math.min(4.2, b.tx + spotX(ctx, i, line, this.landX, crossed) - spotX(ctx, i, line, from, crossed)));
+      b.ty -= facing(team) * (lineDepth(ctx, i, line, this.landX, crossed) - lineDepth(ctx, i, line, from, crossed));
+    }
+    for (const i of [team * 2, team * 2 + 1]) if (this.stands[i] !== null) bodies[i]!.tx = this.beside(i, bodies[i]!.tx);
+  }
+
+  /** `x`, or closer to the middle for whoever is far from the ball while their partner is still out at the side by the time that the others hit. */
+  private beside(i: number, x: number): number {
+    const { ctx, landX, called } = this;
+    if (ctx.rules < Rules.Together || this.line !== NET || this.over || Math.abs(landX) < CENTRAL) return x;
+    const side = Math.sign(homeOf(ctx, i, called[teamOf(i)].crossed));
+    if (side * landX > 0) return x;
+    const mate = partnerOf(i);
+    const { t } = this.bestOf();
+    bodyAt(this.bodyOf(mate, t), ctx.seats[mate]!.legs, t, spot);
+    return side * Math.min(side * x, Math.max(0, side * spot.x + TOGETHER.loose));
+  }
+
+  /** Where a sensible player of the pair that has just hit goes, without the little that people are off that place. */
+  spotOf(i: number): [number, number] {
+    const { ctx, line, landX } = this;
+    const { crossed } = this.called[teamOf(i)];
+    return [this.beside(i, spotX(ctx, i, line, landX, crossed)), -facing(teamOf(i)) * lineDepth(ctx, i, line, landX, crossed)];
   }
 
   /** The receiving pair remembers which side this ball went to. Sharp eyes need about four balls. */
@@ -1062,6 +1103,7 @@ export class Rally {
     bodies[mate]!.ty = cover.y;
     this.unhurried(mate);
     this.makeRoom([mate], 0);
+    if (ctx.rules >= Rules.Together) this.follow((1 - team) as Team, o.x);
     if (best === Kind.Outside && ctx.rules >= Rules.Guard) this.wait((1 - team) as Team, o);
   }
 

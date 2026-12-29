@@ -41,7 +41,7 @@ const CORNER = 0.4;
 /** A shorter way than this is a step back or aside, with the eyes on the net. */
 const SHORT = 1.7;
 const TICK = 1 / 30;
-const LONGEST = 12;
+const LONGEST = 15;
 
 const wayOf = (start: P2, via: readonly P2[]): number => via.reduce((n, p, i) => n + Math.hypot(p.x - (via[i - 1] ?? start).x, p.z - (via[i - 1] ?? start).z), 0);
 export const paceFor = (metres: number): number => clamp(metres / EASY, ...PACE);
