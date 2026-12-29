@@ -217,23 +217,30 @@ Among themselves the computer players hardly ever smash like that: one ball in t
 
 **A change of mind.** `r.turn(seat, at, x, y)` sends a player whose pair has just hit somewhere else, from `at` seconds after that hit. `Body.since` is the moment the numbers of that body belong to, and `bodyAt` takes it into account, so nothing else has to know. Chances for the other pair that have gone by before `at` are closed, because time has passed. `r.line` (net, middle or back) and `r.landX` say where the hitting pair is going; `usualLine` in `src/match/options.ts` turns them into a spot for one seat. The AI does not use this: it decides once, at the hit. On average that is as good as the best of the three lines, a place 1.5 metres to the side costs 6 points of chance.
 
-**What a pair agrees on.** `r.call(team, at, what)` is one of a pair calling out to the other, `at` seconds after the last hit: `up` (both to the net), `back` (both stay at the glass) or `swap` (they change sides). `r.called[team]` keeps it until the next call or the next point: `line` takes the place of what `lineAfter` would choose, and `crossed` turns the two homes around in `spotX` and `coverSpot`. After their own hit both turn at once (`turn`). While the ball comes to them whoever takes it goes on with that, and `cover` sends the other one: to the line they called, and to the side that is free. A partner is never sent past a ball that comes through the middle (`IN_THE_WAY`). Whoever waits at the net for a ball from outside the court stays there, unless the call is `back`. It returns who turned, for the film. The AI never calls, so the balance, the puzzles and old points know nothing about it.
+**What a pair agrees on.** `r.call(team, at, what)` is one of a pair calling out to the other, `at` seconds after the last hit: `up` (both to the net), `back` (both stay at the glass) or `swap` (they change sides). It says what they want, and is not an order to drop everything and run (Jesse: "my player has the desire to go forwards, not that it should be forwards in like an instant"). `r.called[team]` keeps it until the next call or the next point: `line` takes the place of what `lineAfter` would choose, `crossed` turns the two homes around in `spotX` and `coverSpot`, and `waits` is a swap that they have not begun. It returns who turned, for the film. The AI never calls, so the balance, the puzzles and points without a call know nothing about it.
 
-What a call is worth, between equals who all play like the AI, in points won out of 100 (level 0 and level 7, about 0.6 either way):
+- **They jog** (`JOG`, `SWITCH` for changing sides, `unhurried`): 3.5 to 3.9 metres per second at most, with a start and a stop to match. Mostly it is 2. Professionals don't get over 4.2 in a match, and flat out our legs do 5 and more. When that doesn't get them there before the others hit, `jog` shortens the way: they stop there (`LATE` seconds after the hit, as they see it) and go on after their next ball. From the glass to the net mostly takes two balls.
+- **A calm run** has `Body.over` seconds for all of it. `bodyAtEase` starts and stops it smoothly, and lets the speed that somebody still had fade away, so a call in the middle of a run is not a jolt. Everything else is flat out (`over` is 0), as it always was, and so is whoever fetches the ball.
+- **Nobody goes up into a smash.** Behind their own lob that everybody can see is short (`SHORT_LOB`, `exposed`) they stay where they would have stayed, and go after the next ball (`heldLine`).
+- **They stay level.** While the ball comes to them whoever takes it goes on with that, and `cover` sends the other one, no more than a step ahead or behind (`besideMate`). A partner is never sent past a ball that comes through the middle (`IN_THE_WAY`). Whoever waits at the net for a ball from outside the court stays there, unless the call is `back`.
+- **They change sides when there is time for it** (`timeToChange`): when both can be past each other (`PAST`) before the ball is played, or when the ball pulls one of them across anyway (`changeFor`). At level 0 that is at once in 43 of 100, one ball later in 22 and two or more later in 12; in the rest the point is over first. On the way they go around each other, one in front and one behind (`makeRoom`, `Body.bow`), with 95 cm in between.
+- Points from before `Rules.Wish` have what there was then: both dropped what they were doing and ran.
 
-| Called | level 0 | level 7 |
-| --- | --- | --- |
-| nothing | 52 | 50 |
-| up, in every point | 53 | 53 |
-| back, in every point | 44 | 32 |
-| swap once, for no reason | 42 | 47 |
-| swap while the ball comes to whoever has crossed over | 52 | 50 |
-| swap at every ball | 31 | 41 |
-| anything at every ball | 44 | 43 |
+What a call is worth, between equals who all play like the AI, in points won out of 100 (0.5 either way):
 
-What makes it a choice is the ball, and only for weak players. When they get to hit an overhead, staying back for that one ball wins about 5 points in 100 at level 0 and 1 at level 1.5, and costs 1 at level 3 and above; staying back until the end of the point wins 3 to 5 at level 0 and costs 3 at level 1.5 and 10 at level 3. Good players answer from the net themselves when it is worth it, so for them a call hardly adds anything. Going up behind a lob that lands halfway costs 3 at level 0 and 1 to 3 at level 4. The net wins most points, as it does in real padel, so up is never far wrong.
+| Called | level 0 | level 1.5 | level 3 | level 7 |
+| --- | --- | --- | --- | --- |
+| nothing | 50 | 50 | 50 | 50 |
+| up, in every point | 50 | 51 | 51 | 51 |
+| back, in every point | 47 | 41 | 37 | 35 |
+| swap once, for no reason | 45 | 46 | 47 | 47 |
+| swap while the ball comes to whoever has crossed over | 51 | 51 | 50 | 50 |
+| swap at every ball | 45 | 45 | 47 | 48 |
+| anything at every ball | 45 | 45 | 44 | 44 |
 
-Once a pair that has swapped stands in its new places it is as good as before; what it costs is the way there.
+What makes it a choice is the ball, and above all among good players (level 0 is the best there is). When the others get to hit an overhead, staying back for that one ball wins 5 points in 100 at level 0, about 2 at levels 1.5 and 3, and costs 1 at level 7. After anything but a lob of their own it is 7 at level 0: that is a ball that came up too high. Staying back until the end of the point only pays at level 0. The net wins most points, as it does in real padel, so up is never far wrong.
+
+Once a pair that has swapped stands in its new places it is as good as before, apart from who has the forehand in the middle; what it costs is mostly the way there.
 
 **Somebody who is steered.** Nobody is any more, since 29 December, but points from before that have to be played again. `r.steer(seat, at, x, y, pace)` is `turn` for a player with a finger on them, and may be asked many times for one ball, also when that ball comes to them. Set `r.steerable` to the seat of whoever plays the game before the point (-1 is nobody): they still set off at once for every ball. With it the rally remembers the ball in the air (`r.ball`) and the way that was run (`r.trail`). `pace` is the share of their speed they use (`Body.pace`), 1 when it is left out. Three things are different from `turn`. A steered body doesn't glide on when it turns, it only keeps the speed it already has in the new direction: otherwise zigzagging would be the fastest way to run. What the player can still do with the ball is looked up again after every change (`r.chances`), from where they are and with the time they have already been within reach of it (`reachedAt`), so whoever gets there early is as well prepared as somebody who ran there in one go. And when nothing is left, their partner tries from where they are (`rescue`), with `RESCUE` seconds lost. `r.claim(seat, at, from)` is the other way around: the steered player takes the ball of their partner, who makes room. Without `steer` not a bit of the engine changes, so the balance, the puzzles and the AI know nothing about it, and the AI never steers.
 

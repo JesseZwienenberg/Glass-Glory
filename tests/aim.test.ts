@@ -144,8 +144,9 @@ test('a swipe tells where we go and shows it for a moment, and nothing while tim
       // So that it is still there when the game is closed now.
       expect(kept).toBe(before + 1);
       expect(p.said.value!.what).toBe(what);
-      const { line, crossed } = s.agreed;
-      expect(p.holds.value).toEqual([...(line === null ? [] : [line === NET ? 'up' : 'back']), ...(crossed ? ['swap'] : [])]);
+      const { line, crossed, waits } = s.agreed;
+      const sides = waits ? [crossed ? 'home' : 'swap'] : crossed ? ['swapped'] : [];
+      expect(p.holds.value).toEqual([...(line === null ? [] : [line === NET ? 'up' : 'back']), ...sides]);
     });
   }
   expect(n.swiped).toBeGreaterThan(20);

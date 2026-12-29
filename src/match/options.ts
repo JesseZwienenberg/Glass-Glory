@@ -1,10 +1,11 @@
 /** What I can do with the ball in front of me, and what the screen starts with. */
 import { Kind, atFoot, OVERHEAD_FROM, type Contact, type ContactKind } from '../sim/contact.ts';
 import { HALF_WIDTH, SERVICE_LINE, facing, teamOf } from '../sim/court.ts';
-import { lineAfter, lineDepth, spotX } from '../sim/formation.ts';
+import { Rules } from '../sim/craft.ts';
+import { SHORT_LOB, heldLine, lineAfter, lineDepth, spotX } from '../sim/formation.ts';
 import { outerX, outerY } from '../sim/movement.ts';
 import type { Choice, Rally } from '../sim/rally.ts';
-import { LIFT_DEEP, OVER_SIDE, POWER_OF, SERVE_TARGETS, SHOT_SPECS, SPINS, caught, caughtAim, clampSpin, dropsFrom, flightTime, gateAim, hookAim, intoNet, legalShots, meant, netAim, netOpen, overSide, riskAt, sideAim, strokeOf } from '../sim/shots.ts';
+import { LIFT_DEEP, OVER_SIDE, POWER_OF, SERVE_TARGETS, SHOT_SPECS, SPINS, caught, caughtAim, clampSpin, dropsFrom, flightTime, gateAim, hookAim, intoNet, isLob, legalShots, meant, netAim, netOpen, overSide, riskAt, sideAim, strokeOf } from '../sim/shots.ts';
 import type { Shot } from '../sim/types.ts';
 
 /** One way of taking the ball, with the shots that go with it. */
@@ -180,7 +181,8 @@ function spotAfter(r: Rally, ch: Choice, seat: number): [number, number] {
   const first = team === 0 ? 2 : 0;
   const up = (Math.abs(r.bodies[first]!.y) + Math.abs(r.bodies[first + 1]!.y)) / 2 < 5;
   const { line: called, crossed } = r.called[team];
-  const line = called ?? lineAfter(r.ctx, team, meant(ch, r.contacts[ch.contact]!), Math.abs(r.contacts[ch.contact]!.y), Math.abs(ch.ty), flightTimeOf(r, ch), up);
+  const usual = lineAfter(r.ctx, team, meant(ch, r.contacts[ch.contact]!), Math.abs(r.contacts[ch.contact]!.y), Math.abs(ch.ty), flightTimeOf(r, ch), up);
+  const line = heldLine(called, usual, r.ctx.rules >= Rules.Wish && isLob(SHOT_SPECS[ch.shot]) && Math.abs(ch.ty) < SHORT_LOB);
   return [spotX(r.ctx, seat, line, ch.tx, crossed), -facing(team) * lineDepth(r.ctx, seat, line)];
 }
 export const usualSpot = (r: Rally, ch: Choice): [number, number] => spotAfter(r, ch, r.hitter);
