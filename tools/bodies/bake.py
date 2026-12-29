@@ -757,7 +757,7 @@ def main(library, folder):
                 where = paint(flat, (pictures.HEAD, pictures.HEAD), flat.pos - eyes, over=4)
                 x, y = where[..., 0], where[..., 1]
                 row, col = np.mgrid[0:pictures.HEAD, 0:pictures.HEAD] / pictures.HEAD
-                what = np.where(np.isnan(x), 0, np.where(row > 0.6, np.where(col < 0.35, 4, np.where((y > -1.2) | (where[..., 2] < -1.3), 2, 1)), 1))
+                what = np.where(np.isnan(x), 0, np.where((row > 0.6) & (y > -1.2) & (col < 0.35), 4, np.where((row > 0.6) & ((y > -1.2) | (where[..., 2] < -1.3)), 2, 1)))
                 picture, bump, more = pictures.head(library, key, (np.nan_to_num(where, nan=9), what))
                 info.update(more)
                 pictures.save(picture, OUT / f'faces/{key}.webp', OUT / f'faces/{key}-hair.webp', 72, 70)
