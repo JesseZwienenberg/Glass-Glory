@@ -566,3 +566,8 @@ One line each: what was chosen, and why.
 - **Partners go around each other when they change sides**: two out of three times they came within half a metre of each other or went right through, and at a jog you see that.
 - **Points without a swipe stay as they were, to the last bit**: Jesse has judged the pace of the rally ("feels nice now"), and slower legs for everybody would shift the whole balance.
 - **After a swipe my pair no longer sprints to its places at all, also for a swap that still waits**: otherwise the first thing to see after a swipe is a sprint that it didn't ask for.
+- **In a replay you pick the camera, and that choice stays** (Jesse, 29 December: "watch a replay from different perspectives, and also without the cinematic video"): who likes to watch from their own eyes wants that every time. It starts with the TV cameras, because they show most of what happened.
+- **With a camera of your own a replay runs in one go at the ordinary speed**: the close-ups and the slow motion belong together, and it is those that Jesse wants to be able to do without. "Slow" and "Pause" are there for who wants them, which with a free camera is often.
+- **A drag takes over only for that replay, and picking "Free" for all of them**: a finger that was still swiping when the point ended would otherwise take the TV cameras away for good.
+- **The free camera follows the ball loosely, and not a player**: what is worth seeing goes from one side of the net to the other, and around one player you miss the answer. At the stroke that the replay is about it does look at the one who hits it.
+- **The cameras are folded in one button, and stay open once you have tapped it**: a replay is there to look at, and whoever is choosing wants to try more than one.

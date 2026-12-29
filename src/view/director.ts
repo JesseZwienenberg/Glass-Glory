@@ -13,7 +13,7 @@ import type { Moment, Rerun } from '../match/replay.ts';
 import { Restraint, TRICK_TEXT } from '../match/tricks.ts';
 import { Chaser, FAR, eyesAt, headAt, inSight, lobAt, lookAside, lookRound, lookUp, pairAt, makeRoom, rigFor, roomFor, swing, swingTo, waiting, type Rig, type Room, type Shot } from './camera.ts';
 import { closes, outOf, walkTo } from './between.ts';
-import { paceOf, rerun, scenesOf, type Plain, type Scene } from './cinema.ts';
+import { SLOW, paceOf, rerun, scenesOf, widened, type Plain, type Scene } from './cinema.ts';
 import { LONG, doesFinger, overNet, pointed, swiped, type Spot, type Track } from './finger.ts';
 import { fiveOf } from './five.ts';
 import type { Look } from './figure.ts';
@@ -21,6 +21,7 @@ import { glowTexture, Ribbon, shared } from './fx.ts';
 import { Guide, type Marks } from './guide.ts';
 import { buildHall, type Hall } from './hall.ts';
 import { STILL, offNet, type Dent } from './netting.ts';
+import { Orbit, type Scenery } from './orbit.ts';
 import { Overlay, type Layers } from './overlay.ts';
 import { Post } from './post.ts';
 import { clamp, mix, smooth, toScene, type P3 } from './space.ts';
@@ -32,6 +33,8 @@ export type Mode = 'parade' | 'film';
 /** Where I look from. */
 export const VIEWS = ['behind', 'head', 'above', 'eyes'] as const;
 export type View = (typeof VIEWS)[number];
+/** Who films a replay: a film crew that comes close, one of those views as in the rally, or a camera that I turn around the court myself. */
+export type Watch = 'film' | View | 'free';
 
 export interface Tag {
   /** Follows a player, or a fixed place on court. */
@@ -55,6 +58,8 @@ export interface Events {
   end?: () => void;
   /** The replay starts to show this, or null for what lies in between and comes by as it was. `last`: nothing special comes after it. */
   again?: (m: Moment | null, last: boolean) => void;
+  /** A finger starts to turn the camera of a replay: from now on `watch` is 'free'. */
+  takes?: () => void;
   hit?: (s: Stroke, slow: boolean) => void;
   mark?: (m: Mark, slow: boolean) => void;
   /** Somebody hits a trick shot in a point that matters. */
@@ -167,6 +172,10 @@ const WISH = 1.8;
 const SLIDE = 38;
 /** Milliseconds after time has stopped in which a finger was still busy with the rally. */
 const BUSY = 350;
+/** Pixels that a finger has to move in a replay before it turns the camera and is no tap any more. */
+const TAKES = 8;
+/** Seconds that a replay still goes on at least after somebody has touched its camera. */
+const LINGERS = 1.2;
 
 const straight = (): Record<View, number> => ({ behind: 0, head: 0, above: 0, eyes: 0 });
 
@@ -269,8 +278,22 @@ export class Director {
   private scenes: (Scene | Plain)[] = [];
   /** That part, when it is a moment with a camera of its own. */
   private get filming(): Scene | null {
-    return this.part?.shoot ? this.part : null;
+    return this.watching === 'film' && this.part?.shoot ? this.part : null;
   }
+  private watching: Watch = 'film';
+  private readonly orbit = new Orbit();
+  /** The strokes that the replay is about. */
+  private about: Stroke[] = [];
+  /** The replay stands still, or runs slowly from beginning to end. */
+  paused = false;
+  slowly = false;
+  /** The fingers that turn the camera of a replay, and whether they have moved. */
+  private readonly hands = new Map<number, Spot>();
+  private handled = false;
+  /** When the last one of them was gone, on the clock of the browser. */
+  private gone = -Infinity;
+  /** Until when a replay goes on at least, on our own clock. */
+  private stays = 0;
   /** How many strokes of this film have been looked at for tricks. */
   private known = 0;
   private readonly restraint = new Restraint();
@@ -408,6 +431,7 @@ export class Director {
     this.brief = false;
     this.part = null;
     this.scenes = [];
+    this.paused = false;
     if (!same) {
       this.t = this.play.from;
       this.halted = -Infinity;
@@ -425,18 +449,56 @@ export class Director {
   /** Shows these moments of a film that is over again, slowly and from close by. `on.end` says when that is done. */
   replay(film: Film, moments: readonly Moment[], lift = 0): void {
     this.load(film, { from: 0, lift });
-    this.scenes = scenesOf(film, moments, this.camera.aspect, this.still);
-    this.turnTo(this.scenes.shift() ?? null);
+    this.about = moments.map((m) => film.strokes[m.stroke]!);
+    this.begin(widened(film, scenesOf(film, moments, this.camera.aspect, this.still)));
   }
 
   /** The same for whoever asked for it: everything from stroke `from` on, with the ordinary camera in between. */
   rerun(film: Film, { moments, from }: Rerun, lift = 0): void {
     this.load(film, { from: 0, lift });
-    this.scenes = rerun(film, moments, from, this.camera.aspect, this.still);
-    this.turnTo(this.scenes.shift()!);
+    this.about = moments.map((m) => film.strokes[m.stroke]!);
+    this.begin(rerun(film, moments, from, this.camera.aspect, this.still));
+  }
+
+  private begin(parts: (Scene | Plain)[]): void {
+    this.scenes = parts;
+    this.stays = 0;
+    this.hands.clear();
+    this.waits = null;
+    this.orbit.settle();
+    this.turnTo(parts.shift() ?? null);
+  }
+
+  /** Who films the replay. The film goes on from where it is. */
+  get watch(): Watch {
+    return this.watching;
+  }
+  set watch(watch: Watch) {
+    if (watch === this.watching) return;
+    this.watching = watch;
+    this.cut = true;
+  }
+
+  /** Puts the free camera back to where it starts, or a view that is turned back to straight ahead. */
+  reset(): void {
+    if (this.watching === 'free') this.orbit.reset();
+    else this.turns[this.shown] = 0;
+    this.touched = performance.now();
+  }
+
+  private scenery(film: Film): Scenery {
+    return { film, t: this.t, about: this.about };
+  }
+
+  /** Somebody is busy with the replay, so it doesn't end right now. */
+  stay(): void {
+    this.stays = this.clock + LINGERS;
+    this.touched = performance.now();
   }
 
   private turnTo(part: Scene | Plain | null): void {
+    // The film crew has no use for what is around a moment.
+    while (part?.shoot === null && part.of && this.watching === 'film') part = this.scenes.shift() ?? null;
     const goesOn = part !== null && this.part?.to === part.from;
     this.part = part;
     if (!part) {
@@ -449,8 +511,8 @@ export class Director {
       this.t = part.from;
       this.dark = 1;
     }
-    this.cut = true;
-    this.on.again?.(part.shoot ? part.moment : null, !this.scenes.some((s) => s.shoot));
+    this.cut ||= !goesOn || this.watching === 'film';
+    this.on.again?.(part.shoot ? part.moment : part.of ?? null, !this.scenes.some((s) => s.shoot));
   }
 
   /** Nobody has shown off in this match yet. */
@@ -650,7 +712,9 @@ export class Director {
       else this.stroke = { id: e.pointerId, track: [{ x, y, t: e.timeStamp }], what: null, at: 0, up: false, beside: off < STICK_HOME.beside };
       return true;
     };
+    this.handle(canvas);
     canvas.addEventListener('pointerdown', (e) => {
+      if (this.part) return;
       // The first finger on the screen: whatever we still think is there has gone without telling.
       if (e.isPrimary) {
         letGo();
@@ -736,6 +800,66 @@ export class Director {
     });
   }
 
+  /** In a replay a finger on this element turns the camera, whoever was filming, and two of them bring it closer. The result lets go of the element. */
+  handle(el: HTMLElement): () => void {
+    const off = new AbortController();
+    const on = (name: 'pointerdown' | 'pointermove' | 'pointerup' | 'pointercancel', f: (e: PointerEvent) => void): void => el.addEventListener(name, f, { signal: off.signal });
+    const { hands } = this;
+    /** How far apart two fingers are, and the middle between them. */
+    const span = (): { wide: number; x: number; y: number } => {
+      const [a, b] = [...hands.values()] as [Spot, Spot];
+      return { wide: Math.max(20, Math.hypot(a.x - b.x, a.y - b.y)), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    };
+    on('pointerdown', (e) => {
+      if (e.isPrimary) {
+        hands.clear();
+        this.handled = false;
+      }
+      if (!this.part || hands.size > 1) return;
+      el.setPointerCapture(e.pointerId);
+      hands.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    });
+    on('pointermove', (e) => {
+      const was = hands.get(e.pointerId);
+      if (!was || !this.part) return;
+      const now = { x: e.clientX, y: e.clientY };
+      if (!this.handled && hands.size < 2 && Math.hypot(now.x - was.x, now.y - was.y) <= TAKES) return;
+      if (this.watching !== 'free') {
+        // From where the camera is now, so nothing jumps.
+        this.orbit.take(this.chaser.now, new THREE.Vector3().setFromMatrixColumn(this.camera.matrixWorld, 0), this.scenery(this.film!), this.camera.aspect);
+        this.watching = 'free';
+      }
+      if (!this.handled) this.on.takes?.();
+      this.handled = true;
+      this.touched = performance.now();
+      if (hands.size < 2) this.orbit.turn(now.x - was.x, now.y - was.y);
+      else {
+        const before = span();
+        Object.assign(was, now);
+        const after = span();
+        this.orbit.zoom(after.wide / before.wide);
+        this.orbit.turn(after.x - before.x, after.y - before.y);
+      }
+      Object.assign(was, now);
+    });
+    const gone = (e: PointerEvent): void => {
+      if (!hands.delete(e.pointerId) || hands.size || !this.handled) return;
+      this.gone = performance.now();
+      this.stay();
+    };
+    on('pointerup', gone);
+    on('pointercancel', gone);
+    return () => {
+      off.abort();
+      hands.clear();
+    };
+  }
+
+  /** The finger that has just left the screen turned the camera, so it was no tap. */
+  get dragged(): boolean {
+    return performance.now() - this.gone < 120;
+  }
+
   /** Time stands still to tell about swiping, so a finger may do that right away. */
   invites = false;
   /** A rally runs, and I have a say in it. */
@@ -797,14 +921,16 @@ export class Director {
 
   /** The clock of a replay. After the last moment the film runs on until something else comes. */
   private repeat(f: Film, part: Scene | Plain, dt: number): void {
+    if (this.paused) return;
     const before = this.t;
-    const pace = part.shoot ? paceOf(part, before) : 1;
+    const { filming } = this;
+    const pace = this.slowly ? SLOW : filming ? paceOf(filming, before) : 1;
     this.t += dt * pace;
     this.report(f, before, this.t, pace < 0.7);
     if (this.told.end || this.t < part.to) return;
     const next = this.scenes.shift();
     if (next) this.turnTo(next);
-    else {
+    else if (!this.hands.size && this.clock > this.stays) {
       this.told.end = true;
       this.on.end?.();
     }
@@ -830,7 +956,7 @@ export class Director {
   private report(f: Film, a: number, b: number, slow: boolean): void {
     f.strokes.forEach((s, i) => {
       if (a < s.at && b >= s.at) {
-        if (!this.filming) this.chaser.shake = Math.max(this.chaser.shake, clamp((s.speed - 17) / 16, 0, 1));
+        if (!this.filming && !this.roams) this.chaser.shake = Math.max(this.chaser.shake, clamp((s.speed - 17) / 16, 0, 1));
         this.on.hit?.(s, slow);
         if (s.trick && this.play.drama) this.on.trick?.(s);
         this.on.next?.(f.strokes[i + 1]?.hitter ?? f.pending?.hitter ?? -1);
@@ -859,7 +985,7 @@ export class Director {
     const deciding = this.frozen && this.showing;
     this.calm = chase(this.calm, this.frozen ? 1 : 0, this.frozen ? 7 : 12);
     this.show = chase(this.show, deciding ? 1 : 0, deciding ? 3.6 : 14);
-    this.top = chase(this.top, this.view === 'above' && this.mode === 'film' && !this.filming ? 1 : 0, 6);
+    this.top = chase(this.top, this.from === 'above' && this.mode === 'film' && !this.filming ? 1 : 0, 6);
     const { gaze } = this;
     const peek = this.listens ? this.peek : null;
     gaze.x = chase(gaze.x, peek ? tilted(peek.dx) : 0, TURNING);
@@ -962,7 +1088,7 @@ export class Director {
     this.chaser.update(this.camera, dt, 5, this.cut, this.still);
     this.hall.net(null);
     this.overlay.update(0, this.camera.position);
-    this.hall.update({ ball: eye, calm: 0, top: 0, camera: this.camera, glass: { age: 9, p: eye }, beside: 0, runs: [0, 0] });
+    this.hall.update({ ball: eye, calm: 0, top: 0, camera: this.camera, glass: { age: 9, p: eye }, beside: 0, runs: [0, 0], roams: false });
   }
 
   private drawFilm(f: Film, dt: number): void {
@@ -982,7 +1108,7 @@ export class Director {
     // The ball grows a little in the high camera, so it never gets lost. From close by it doesn't need to.
     const { ball: mesh } = this.hall;
     const seen = this.troupe.held(f, t, ball);
-    const size = BALL_SCALE * (filming ? 0.8 : 1 + 0.5 * this.calm + 0.4 * this.top);
+    const size = BALL_SCALE * (filming ? 0.8 : this.roams ? mix(0.8, 1, smooth((this.orbit.away - 5) / 8)) : 1 + 0.5 * this.calm + 0.4 * this.top);
     mesh.position.set(seen.x, Math.max(seen.y, BALL * BALL_SCALE), seen.z);
     const dent = s ? dentOf(s, age) : null;
     this.hall.net(dent);
@@ -1042,14 +1168,15 @@ export class Director {
     const won = f.over ? t - f.over.at : -1;
     shared.uCheer.value = f.over ? clamp((won - 0.1) * 2.2, 0, 1) * clamp((3.2 - won) * 0.8, 0.15, 1) * (this.play.drama ? 1 : 0.5) : 0;
     this.aim(f, ball, dt);
-    const k2 = this.filming ? 30 : this.turning ? 18 : this.looking && !this.frozen ? 14 : this.frozen ? 5 : this.low && this.play.live ? (this.waits ? 11 : this.since < 0.6 ? 9 : 12) : this.since < 1.2 ? 9 : 6.5;
+    const k2 = this.filming ? 30 : this.roams ? 20 : this.turning ? 18 : this.looking && !this.frozen ? 14 : this.frozen ? 5 : this.low && this.mine ? (this.waits ? 11 : this.since < 0.6 ? 9 : 12) : this.since < 1.2 ? 9 : 6.5;
+    this.chaser.level = this.roams;
     this.chaser.update(this.camera, dt, k2, this.cut, this.still);
     this.overlay.update(this.show, this.camera.position, {
       pulse: this.still ? 1 : 0.5 + 0.5 * Math.sin(this.clock * 3), dragging: this.dragging, close: this.close, dt,
     });
     this.hall.update({
       ball, calm: this.calm, top: this.top, camera: this.camera,
-      glass: { age: glass ? age - glass.t : 9, p: glass ? toScene(glass.x, glass.y, glass.z) : ball }, beside: this.aside, runs: this.runs,
+      glass: { age: glass ? age - glass.t : 9, p: glass ? toScene(glass.x, glass.y, glass.z) : ball }, beside: this.aside, runs: this.runs, roams: this.roams,
     });
   }
 
@@ -1089,11 +1216,16 @@ export class Director {
       this.runs[1] = side > 0 ? 1 : 0;
       return;
     }
+    if (this.roams) {
+      this.orbit.shoot(this.scenery(f), this.paused, this.camera.aspect, dt, goal);
+      this.aside = this.runs[0] = this.runs[1] = 0;
+      return;
+    }
     const beside = this.beside(f);
     this.aside += ((beside !== 0 && this.shown !== 'eyes' && this.shown !== 'head' ? 1 : 0) - this.aside) * (this.cut ? 1 : 1 - Math.exp(-9 * dt));
     for (const i of [0, 1] as const) this.runs[i] += ((beside * (i ? 1 : -1) > PAST ? 1 : 0) - this.runs[i]) * (this.cut ? 1 : 1 - Math.exp(-9 * dt));
     const rig = this.rig.at(this.turns[this.shown], beside);
-    const above = this.view === 'above';
+    const above = this.from === 'above';
     const near = this.low ? this.lingers(f, this.nearby(f, ball, swung, dt)) : null;
     const still = this.frozen || this.hop;
     const base = near ?? (above ? (still ? rig.top : rig.flat) : still ? rig.decide : rig.live);
@@ -1111,7 +1243,7 @@ export class Director {
       // I have to see where I am, wherever the ball is. When they walk to the next point, all four count.
       const walk = this.parting(f);
       const middle = walk > 0 ? this.troupe.steps().reduce((sum, p) => sum + p.x / 4, 0) : 0;
-      const x = mix(clamp(this.play.live ? ball.x * 0.45 + this.troupe.at(this.me).x * 0.55 : ball.x, -5, 5), clamp(middle, -5, 5), walk);
+      const x = mix(clamp(this.mine ? ball.x * 0.45 + this.troupe.at(this.me).x * 0.55 : ball.x, -5, 5), clamp(middle, -5, 5), walk);
       // What is beside the court it has gone along with already.
       const more = 1 - Math.min(1, Math.abs(beside) / 4);
       goal.pos.x += x * 0.35 * more;
@@ -1139,9 +1271,25 @@ export class Director {
     return Math.abs(x) > HALF_WIDTH ? Math.sign(x) * Math.min(5, Math.ceil(2 * (Math.abs(x) - HALF_WIDTH + 0.5)) / 2) : 0;
   }
 
+  /** The view that counts now: a replay can have one of its own. */
+  private get from(): View {
+    const { watching } = this;
+    return !this.part || watching === 'film' ? this.view : watching === 'free' ? 'behind' : watching;
+  }
+
+  /** I turn the camera around the court myself. */
+  private get roams(): boolean {
+    return this.part !== null && this.watching === 'free';
+  }
+
+  /** The picture is mine: I play, or I watch a replay the way I play. */
+  private get mine(): boolean {
+    return this.play.live !== null || (this.part !== null && this.watching !== 'film');
+  }
+
   /** A view that belongs to one player: my own eyes, or just behind my head. */
   private get low(): boolean {
-    return this.view === 'eyes' || this.view === 'head';
+    return this.from === 'eyes' || this.from === 'head';
   }
 
   /** Time stands still, I aim, and I do that in a low view. */
@@ -1150,10 +1298,10 @@ export class Director {
     return this.low && this.frozen && !!l?.contact;
   }
 
-  /** The view in the picture right now: the low ones are only for somebody who plays. */
+  /** The view in the picture right now: the low ones are only for somebody who plays, or who asks for them in a replay. */
   private get shown(): View {
-    if (!this.low) return this.view;
-    return (this.frozen && this.showing ? this.close : this.play.live) ? this.view : 'behind';
+    if (!this.low) return this.from;
+    return (this.frozen && this.showing ? this.close : this.mine) ? this.from : 'behind';
   }
 
   /** From 0 to 1: the camera has gone along to the floor beside the court. */
@@ -1200,7 +1348,7 @@ export class Director {
     const wall = mine && ownSide(mine.path);
     const gone = mine ? this.t - mine.at - (wall ? wall.t + OFF_GLASS : 0) : this.t - w.from - 0.4;
     const k = 1 - smooth(gone / GLIDES);
-    if (!shot || k <= 0 || w.view !== this.view || this.t < w.from || this.t > w.from + 3) {
+    if (!shot || k <= 0 || w.view !== this.from || this.t < w.from || this.t > w.from + 3) {
       this.waits = null;
       return shot;
     }
@@ -1211,10 +1359,10 @@ export class Director {
   private nearby(f: Film, ball: P3, swung: number, dt: number): Shot | null {
     const me = this.troupe.at(this.me);
     // I walk off the court to change ends, but a camera behind my head stays inside the cage.
-    if (f.next?.change && this.view === 'head') me.x = clamp(me.x, -4.1, 4.1);
+    if (f.next?.change && this.from === 'head') me.x = clamp(me.x, -4.1, 4.1);
     const l = this.overlayLayers;
     const contact = l?.contact;
-    const eyes = this.view === 'eyes';
+    const eyes = this.from === 'eyes';
     if (this.frozen && this.showing) {
       this.waits = null;
       if (!contact || !this.close) return null;
@@ -1234,7 +1382,7 @@ export class Director {
         const key = JSON.stringify([s.pos, s.look, all]);
         if (!this.dragging && key !== this.room.key) this.room = { key, ...roomFor(this.rig, s, all) };
         makeRoom(s, this.room);
-        if (this.room.back > 0 || this.room.turn !== 0) this.waits = { shot: waiting(s), view: this.view, from: this.t };
+        if (this.room.back > 0 || this.room.turn !== 0) this.waits = { shot: waiting(s), view: this.from, from: this.t };
         return s;
       };
       const target = l.wild ?? l.ellipse ?? l.wish ?? null;
@@ -1243,14 +1391,14 @@ export class Director {
       if (!stays) this.aimedAt = target;
       return turned(this.aimedAt);
     }
-    if (!this.play.live) return null;
+    if (!this.mine) return null;
     this.aimedAt = null;
     const to = this.marks?.stand;
     // A place beside the court is one to look aside for, as for a ball in the side fence.
     const outside = to && isOutside(to.x) ? { x: to.x, z: -to.y } : null;
     const stand = outside ? null : to;
     if (outside && !eyes) return lobAt(this.rig, me, outside, this.turns.head);
-    if (stand && -stand.y > me.z - BEHIND_ME) return lobAt(this.rig, me, { x: stand.x, z: -stand.y }, this.turns[this.view]);
+    if (stand && -stand.y > me.z - BEHIND_ME) return lobAt(this.rig, me, { x: stand.x, z: -stand.y }, this.turns[this.from]);
     const shot = eyes ? eyesAt(this.rig, me.x, me.z, false, this.turns.eyes) : headAt(this.rig, me.x, me.z, false, this.turns.head);
     const most = eyes ? 24 : 16;
     if (stand) {
@@ -1313,7 +1461,7 @@ export class Director {
     const i = strokeAt(f, this.t);
     const s = f.strokes[i];
     // And my own ball into their net, which is beside me when I am outside. From behind my head I see that anyway, and turning would lose me.
-    if (this.view === 'eyes' && s?.hitter === this.me && intoNet(s.contact, s.shot) && !(f.over && this.t > f.over.at + 0.4)) {
+    if (this.from === 'eyes' && s?.hitter === this.me && intoNet(s.contact, s.shot) && !(f.over && this.t > f.over.at + 0.4)) {
       const net = s.path.marks[0];
       return net ? { x: net.x, z: -net.y } : null;
     }
@@ -1323,7 +1471,7 @@ export class Director {
     const age = this.t - s.at;
     const [, x, y] = ballOn(s.path, Math.min(age + AHEAD, s.path.dead));
     const next = f.strokes[i + 1];
-    if (Math.min(next?.at ?? Infinity, this.pause ?? Infinity) < s.at + fence.t) return next?.hitter === this.me && this.view === 'eyes' ? { x, z: -y } : null;
+    if (Math.min(next?.at ?? Infinity, this.pause ?? Infinity) < s.at + fence.t) return next?.hitter === this.me && this.from === 'eyes' ? { x, z: -y } : null;
     const ahead = age < fence.t ? smooth(age / fence.t) : 0;
     return { x: x + (fence.x - x) * ahead, z: -(y + (fence.y - y) * ahead) };
   }
@@ -1396,13 +1544,13 @@ export class Director {
   /** The seat we look out of, or -1. */
   private get eyesOf(): number {
     // Nor do I see myself while the camera is still a few steps behind my eyes.
-    return this.view === 'eyes' && (this.close || this.waits) ? this.me : -1;
+    return this.from === 'eyes' && (this.close || this.waits) ? this.me : -1;
   }
 
   /** Whether the camera is so close to me that I would only be in the way. */
   private inMyHead(): boolean {
     if (!this.low || this.filming) return false;
-    return this.eyesOf >= 0 || this.troupe.at(this.me).setY(1.7).distanceTo(this.camera.position) < (this.view === 'eyes' ? 1.5 : 0.9);
+    return this.eyesOf >= 0 || this.troupe.at(this.me).setY(1.7).distanceTo(this.camera.position) < (this.from === 'eyes' ? 1.5 : 0.9);
   }
 
   draw(): void {
@@ -1437,7 +1585,7 @@ export class Director {
     // A frozen court hardly changes, and two people who stand and wait look the same at half the
     // speed: after a moment they are drawn less often, to save the battery.
     const posing = this.mode === 'parade';
-    const resting = posing || (this.frozen && now - this.touched > 1800);
+    const resting = posing || ((this.frozen || (this.part !== null && this.paused)) && now - this.touched > 1800);
     if (resting && now - this.lastDraw < (posing ? 30 : 90)) return;
     const dt = Math.min(0.05, (now - this.previous) / 1000);
     this.previous = now;
