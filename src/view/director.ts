@@ -142,10 +142,14 @@ const HEAD_SPEED = 220;
 const LOOK_SPEED = 100;
 /** Seconds that a low camera looks ahead of a ball into the side fence, because it is always a little late. */
 const AHEAD = 0.12;
-/** In a replay a low view follows every ball: degrees per second at most, seconds that it is early and stays with each stroke, and how far from the middle that may be, 1 being the edge. */
-const BACK_SPEED = 150;
-const EARLY = 0.2;
-const WELL_IN = 0.4;
+/**
+ * In a replay a low view turns to every stroke: at most so many degrees per second, so many seconds early (and it stays with a stroke
+ * as long), and until it is so far from the middle, 1 being the edge. It never turns further from the net than `most`, and after the
+ * last stroke than `past`: a winner that passes me would spin me around, and what is there to see is that it is gone.
+ */
+const BACK = { speed: 150, early: 0.2, edge: 0.4, most: 100, past: 70 } as const;
+/** The same for whoever wants less movement. */
+const BACK_STILL = { speed: 75, early: 0.4, edge: 0.6, most: 70, past: 50 } as const;
 /** Seconds in which the picture goes dark before the pairs change ends or the match skips ahead, and in which it comes back. */
 const DIP = { ends: 0.3, skips: 0.15, back: 0.4 } as const;
 /** Seconds that a walk to the next point may take at most. Whoever has further to go walks faster. */
@@ -1369,7 +1373,8 @@ export class Director {
       return shot;
     }
     // Whoever plays looks at the two on the other side. Whoever looks back wants to see what everybody did, also my partner.
-    const fenced = this.part ? follow(f, this.t + EARLY, 0, this.me, EARLY) : outside ?? this.intoFence(f);
+    const turns = this.part && (this.still ? BACK_STILL : BACK);
+    const fenced = turns ? follow(f, this.t + turns.early, 0, this.me, turns.early) : outside ?? this.intoFence(f);
     const over = !fenced && f.over !== null && this.t >= f.over.at;
     // A ball that comes off the glass behind me stays in the picture, and so does one that goes up, as long as I also see the floor ahead.
     // Through my own eyes I look at where I am going when I run out of the court: it is a long way, and the ball comes down in front of me.
@@ -1384,8 +1389,12 @@ export class Director {
     shot.look.y = level + (shot.look.y - level) * free;
     if (!over && !fenced) lookAside(this.rig, shot, ball, most * free * (1 + leaves), eyes ? null : me);
     const five = fiveOf(f);
-    let fastest = this.part ? BACK_SPEED : HEAD_SPEED;
-    let by = fenced ? swingTo(this.rig, shot, fenced, eyes ? null : me, this.part ? WELL_IN : undefined) * free : 0;
+    let fastest = turns ? turns.speed : HEAD_SPEED;
+    let by = fenced ? swingTo(this.rig, shot, fenced, eyes ? null : me, turns ? turns.edge : undefined) * free : 0;
+    if (turns) {
+      const far = this.t < f.strokes.at(-1)!.at ? turns.most : turns.past;
+      by = clamp(by, -far, far);
+    }
     const walk = this.parting(f);
     if (five && f.over!.winner === teamOf(this.me) && this.t > five.from) {
       // On the way to my partner for a high five I look at them, or the camera comes to stand behind the two of us.
