@@ -1,5 +1,5 @@
 import { sideOf, zoneOf, type PointContext, type Seat } from './context.ts';
-import { Contact, KINDS, Kind, findContacts, standAt, type ContactKind } from './contact.ts';
+import { Contact, KINDS, Kind, findContacts, placeFor, standAt, type ContactKind } from './contact.ts';
 import { HALF_WIDTH, facing, partnerOf, teamOf, type Team } from './court.ts';
 import { CRAFT, Rules } from './craft.ts';
 import { BACK, LOOKOUT, MID, NET, SHORT_LOB, TOGETHER, coverSpot, heldLine, homeOf, lineAfter, lineDepth, spotX, type Called, type Line, type Shout } from './formation.ts';
@@ -234,6 +234,8 @@ const contactSet = (): Contact[] => Array.from({ length: KINDS + 1 }, () => new 
 
 // Scratch space shared by all rallies: nothing in here survives a call.
 const flight = new Flight();
+/** The same ball as they expect it: off a fence that does nothing out of the ordinary. */
+const expected = new Flight();
 const launch: Launch = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, wx: 0, wy: 0, wz: 0 };
 const spread: Spread = { speed: 0, lift: 0, aim: 0, spin: 0, dip: 0, most: Infinity };
 const stroke = newStroke();
@@ -575,6 +577,8 @@ export class Rally {
     rng.reseed(flightSeed);
     if (serving) serveBox.side = (-dir * (this.fromRight ? 1 : -1)) as 1 | -1;
     simulate(flight, ctx.physics, team, launch, rng, serving ? serveBox : null);
+    const strays = ctx.physics.astray && ctx.physics.rattles && flight.stray > 0;
+    if (strays) simulate(expected, ctx.physics, team, launch, rng.reseed(flightSeed), serving ? serveBox : null, true);
     this.strokes++;
     this.hits[h]!++;
     if (this.history) this.remember(ch, c, flightSeed, serving ? serveBox.side : 0);
@@ -620,7 +624,7 @@ export class Rally {
     this.recoverTo(ch, c, team, dir, time);
 
     // 5. The other pair reads the ball and decides whose it is.
-    this.receive(other, ch, c);
+    this.receive(other, ch, c, strays);
 
     // 6. By now it is known how much time there is.
     if (ctx.rules >= Rules.Wish) this.settleIn(team);
@@ -1038,7 +1042,31 @@ export class Rally {
     return i === this.steerable && this.ctx.physics.lured;
   }
 
-  private receive(team: Team, ch: Choice, c: Contact): void {
+  /** The fence is about to throw this ball off, and nobody knows that yet: whoever would have had it sets off for where it should have come. */
+  private expect(team: Team): void {
+    let much = 0;
+    let who = -1;
+    let place: [number, number] = [0, 0];
+    for (const i of [team * 2, team * 2 + 1]) {
+      const { legs, player } = this.ctx.seats[i]!;
+      const body = this.bodies[i]!;
+      const comfort = findContacts(expected, team, body, legs, player.leftHanded, 0, 0, optionsC, null, this.free(i));
+      if (comfort <= much) continue;
+      // Whoever lets it go to the fence waits for it there.
+      const after = optionsC.some((o) => o.ok && o.t > expected.wireT);
+      const o = optionsC.reduce((best, k) => (k.ok && (!after || k.t > expected.wireT) && (!best.ok || k.comfort > best.comfort || (after && best.t <= expected.wireT)) ? k : best));
+      if (isOutside(o.x)) continue;
+      much = comfort;
+      who = i;
+      place = placeFor(body, legs, o);
+    }
+    if (who < 0) return;
+    const b = this.bodies[who]!;
+    [b.tx, b.ty] = place;
+    b.over = 0;
+  }
+
+  private receive(team: Team, ch: Choice, c: Contact, strays: boolean): void {
     const { ctx, bodies } = this;
     const { seats } = ctx;
     const a = team * 2;
@@ -1066,6 +1094,7 @@ export class Rally {
 
     const from = serve ? 1 : 0;
     const receiver = serve ? this.receiver : -1;
+    if (strays && !serve) this.expect(team);
     let ua = 0;
     let ub = 0;
     if (receiver !== b) ua = findContacts(flight, team, bodies[a]!, seats[a]!.legs, seats[a]!.player.leftHanded, 0, from, optionsA, null, this.free(a));

@@ -112,6 +112,8 @@ export interface Physics {
   drops: boolean;
   /** A ball out of the air is taken above the net when there is time for it, see `ABOVE_NET`. False for points from before that: then nobody minded how low it had come. */
   early: boolean;
+  /** What the fence throws off can be played from wherever somebody stands when they see it, see `STRAY`. False for points from before that: then only by whoever caught up with it from where it should have come. */
+  astray: boolean;
   windX: number;
   windY: number;
 }
@@ -152,6 +154,7 @@ export function physicsOf(c: Conditions): Physics {
     ready: true,
     drops: true,
     early: true,
+    astray: true,
     settled: true,
     windX: c.indoor ? 0 : c.windX,
     windY: c.indoor ? 0 : c.windY,
@@ -308,6 +311,8 @@ export class Flight {
   drops = true;
   /** `Physics.early` of the point it was hit in. */
   early = true;
+  /** `Physics.astray` of the point it was hit in. */
+  astray = true;
   /** `Physics.steep` of the point it was hit in. */
   steep = true;
   /** `Physics.settled` of the point it was hit in. */
@@ -447,7 +452,7 @@ export const POST = 0.04 + BALL_RADIUS;
 const Hit = { None: 0, Floor: 1, Side: 2, Back: 3, NetPlane: 4, Far: 5 } as const;
 
 /** Flags that only matter when the ball touches something. */
-const flags = { stage: 0, crossed: false, cord: false, returned: false, spin: 0, climber: 0, slicer: 0, outside: false };
+const flags = { stage: 0, crossed: false, cord: false, returned: false, spin: 0, climber: 0, slicer: 0, outside: false, calm: false };
 
 function mark(out: Flight, kind: EvKind, t: number, x: number, y: number, z: number): void {
   const i = out.events;
@@ -511,8 +516,10 @@ function rattle(out: Flight, ph: Physics, t: number, axis: 0 | 1, rng: Rng): voi
   const away = -Math.sign(into);
   const first = out.wireT === Infinity;
   const hold = deadOf(ph, flags.spin, speed, Math.abs(B[1 - axis]!));
-  const held = rng.next() < hold;
-  const [aside, lift, give] = [rng.tri(), rng.tri(), rng.tri()];
+  // It draws the same luck, so that whatever happens after the fence is the same too.
+  const luck = flags.calm ? 0 : 1;
+  const held = rng.next() < hold && luck > 0;
+  const [aside, lift, give] = [luck * rng.tri(), luck * rng.tri(), luck * rng.tri()];
   // A hard ball leaves most of its speed in the wire.
   const e = ((ph.meshBounce / 0.5) * WIRE.keeps) / (1 + Math.max(0, speed - WIRE.firm) / WIRE.swallows);
   // What everybody expects of it.
@@ -729,8 +736,9 @@ function touch(out: Flight, ph: Physics, hit: number, dir: number, t: number, rn
  * Plays a ball struck by `team` until it is dead, as if nobody touches it.
  * The flight formula is written out here and in `freeFlight`, because this is the hottest loop
  * of the game: keep the two the same.
+ * `calm` is the same ball with a fence that does nothing out of the ordinary: what everybody expects of it.
  */
-export function simulate(out: Flight, ph: Physics, team: number, l: Launch, rng: Rng, serve: ServeBox | null = null): Flight {
+export function simulate(out: Flight, ph: Physics, team: number, l: Launch, rng: Rng, serve: ServeBox | null = null, calm = false): Flight {
   let { x, y, z, vx, vy, vz, wx, wy, wz } = l;
   const { drag, lift, windX, windY } = ph;
   const dir = facing(team);
@@ -739,6 +747,7 @@ export function simulate(out: Flight, ph: Physics, team: number, l: Launch, rng:
   flags.crossed = y * dir > 0;
   flags.cord = false;
   flags.returned = false;
+  flags.calm = calm;
   flags.outside = Math.abs(x) > HALF_WIDTH;
   flags.spin = Math.sqrt(wx * wx + wy * wy + wz * wz);
   const top = (wy * vx - wx * vy) / Math.sqrt(vx * vx + vy * vy);
@@ -770,6 +779,7 @@ export function simulate(out: Flight, ph: Physics, team: number, l: Launch, rng:
   out.ready = ph.ready;
   out.drops = ph.drops;
   out.early = ph.early;
+  out.astray = ph.astray;
   out.settled = ph.settled;
   out.steep = ph.steep;
   out.chased = ph.chased;

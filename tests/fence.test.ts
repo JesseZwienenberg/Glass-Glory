@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { fenceSays, wildOf, wireSpot } from '../src/match/wire.ts';
-import { finishOf, newFilm, offFence, place, shoot } from '../src/match/film.ts';
+import { ballOn, finishOf, newFilm, offFence, place, shoot } from '../src/match/film.ts';
 import { plainTarget, powerOf, withPower } from '../src/match/options.ts';
 import { endingOf } from '../src/match/story.ts';
 import { contextOf, playBy } from '../src/sim/context.ts';
@@ -8,6 +8,7 @@ import { Contact, KINDS, STRAY, findContacts } from '../src/sim/contact.ts';
 import { HALF_WIDTH, facing, teamOf } from '../src/sim/court.ts';
 import { NOW, Rules } from '../src/sim/craft.ts';
 import { Match, type PointPlan } from '../src/sim/match.ts';
+import { bodyAt } from '../src/sim/movement.ts';
 import { DEAD, Flight, NORMAL_CONDITIONS, deadOf, losesPoint, physicsOf, simulate, type Launch } from '../src/sim/physics.ts';
 import { makePlayer, mindOf } from '../src/sim/players.ts';
 import { decide } from '../src/sim/policy.ts';
@@ -172,12 +173,78 @@ describe('the side fence', () => {
           if (late * f.stray < STRAY.blink) continue;
           after++;
           expect(late).toBeGreaterThan(legs.reaction);
-          expect((late - legs.reaction) * legs.topSpeed + STRAY.arm).toBeGreaterThan(late * f.stray);
+          const way = Math.min(late * f.stray, Math.hypot(c.x - body.x, c.y - body.y) - 0.7);
+          expect((late - legs.reaction) * legs.topSpeed + STRAY.arm).toBeGreaterThan(way);
           expect(c.turnT).toBeCloseTo(f.wireT + legs.reaction, 9);
         }
       }
     }
     expect(after).toBeGreaterThan(50);
+  });
+
+  test('a ball that it throws right at somebody can be played, also when that comes off the back glass', () => {
+    const list = Array.from({ length: KINDS + 1 }, () => new Contact());
+    const old = context(1).physics;
+    old.astray = false;
+    let n = 0;
+    let glass = 0;
+    let gone = 0;
+    for (const at of rulos(60)) {
+      const { legs } = at.r.ctx.seats[0]!;
+      const team = teamOf(at.r.hitter);
+      const them = team === 0 ? 1 : 0;
+      for (const { f, after } of tries(at, 10)) {
+        if (f.wireT === Infinity || losesPoint(f.end)) continue;
+        // They stand still, and it comes down to them long after it left the fence.
+        const i = f.t.subarray(0, f.n).findIndex((t, k) => t > f.wireT + 0.7 && f.stage[k]! > 1 && f.z[k]! < 1.2 && f.z[k]! > 0.5 && Math.abs(f.x[k]!) < 4.2 && Math.abs(f.y[k]!) > 1 && Math.abs(f.y[k]!) < 9);
+        if (i < 0) continue;
+        n++;
+        const [x, y] = [f.x[i]!, f.y[i]! - 0.5 * Math.sign(f.y[i]!)];
+        const body = { x, y, vx: 0, vy: 0, delay: legs.reaction, tx: x, ty: y, since: 0 };
+        expect(findContacts(f, them, body, legs, false, 0, 0, list)).toBeGreaterThan(0);
+        if (f.evT.subarray(0, f.events).some((t, e) => t > f.wireT && t < f.t[i]! && Math.abs(f.evY[e]!) > 9.8)) glass++;
+        // Before `Rules.Astray` they let many of those go by.
+        const s = after.history![0]!;
+        const g = simulate(new Flight(), old, team, s.launch, new Rng(s.seed));
+        if (findContacts(g, them, body, legs, false, 0, 0, list) === 0) gone++;
+      }
+    }
+    expect(n).toBeGreaterThan(100);
+    expect(glass).toBeGreaterThan(5);
+    expect(gone).toBeGreaterThan(5);
+  });
+
+  test('nobody on the film stands and watches a ball that comes right at them after the fence, or runs to it before they can know', () => {
+    let missed = 0;
+    let watched = 0;
+    const spot = { x: 0, y: 0, vx: 0, vy: 0 };
+    for (let seed = 1; seed < 900; seed++) {
+      const r = new Rally(context(seed, 1)).start(seed, seed % 4, seed % 2 === 0);
+      r.history = [];
+      const film = newFilm(r);
+      while (!r.over) shoot(film, r, { ...decide(r, newChoice()) });
+      const s = film.strokes.at(-1)!;
+      if (r.reason !== 'winner' || !offFence(s)) continue;
+      missed++;
+      const wire = s.path.marks.find((m) => m.strays !== undefined)!.t;
+      for (const i of teamOf(s.hitter) ? [0, 1] : [2, 3]) {
+        const sees = wire + film.legs[i]!.reaction;
+        // Until then they go where they were going when it was hit.
+        const then = place(film, i, s.at + sees - 1e-6, { ...spot });
+        const went = bodyAt(s.after[i]!, film.legs[i]!, sees - 1e-6, { ...spot });
+        if (s.after[i]!.delay < sees) expect(Math.hypot(then.x - went.x, then.y - went.y)).toBeLessThan(1e-3);
+        let near = 0;
+        for (let t = wire + 0.45; t < s.path.dead; t += 0.02) {
+          const [, x, y, z] = ballOn(s.path, t);
+          const at = place(film, i, s.at + t, { ...spot });
+          if (z > 0.25 && z < 2.2 && Math.hypot(at.x - x, at.y - y) < 1) near += 0.02;
+        }
+        if (near > 0.12) watched++;
+      }
+    }
+    expect(missed).toBeGreaterThan(60);
+    // It was one in fifty.
+    expect(watched).toBe(0);
   });
 
   test('on the film they go where they expect it, until they see where it goes', () => {
