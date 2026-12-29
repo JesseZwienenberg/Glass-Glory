@@ -21,7 +21,7 @@ export function Cameras() {
     <div class="views" role="group" aria-label="Who films the replay">
       {(open ? ALL : [who]).map((w) => {
         const Icon = ICONS[w];
-        if (!open) return <button type="button" key="fold" class="tool named" aria-expanded={false} aria-label={`Camera: ${NAMES[w]}. Change it`} onClick={() => { theDirector().stay(); setOpen(true); }}><Icon /><small>Camera</small></button>;
+        if (!open) return <button type="button" key="fold" class="tool named" aria-expanded={false} aria-label={`Camera: ${NAMES[w]}. Change it`} onClick={() => { theDirector().wake(); setOpen(true); }}><Icon /><small>Camera</small></button>;
         return <button type="button" key={w} class="tool named" aria-pressed={w === who} aria-label={NAMES[w]} onClick={() => { if (w === who) theDirector().reset(); else pickCamera(theDirector(), w); }}><Icon /><small>{SHORT[w]}</small></button>;
       })}
     </div>
@@ -34,7 +34,7 @@ export function Clockwork() {
   return (
     <>
       {(who !== 'film' || slow) && <button type="button" class="see-again" aria-pressed={slow} onClick={() => watchWith(theDirector(), { slow: !slow })}>Slow</button>}
-      <button type="button" class="see-again" aria-label={paused ? 'Go on' : 'Pause'} onClick={() => watchWith(theDirector(), { paused: !paused })}>{paused ? <Go /> : <Pause />}</button>
+      <button type="button" class="see-again" aria-label={paused ? 'Play' : 'Pause'} onClick={() => watchWith(theDirector(), { paused: !paused })}>{paused ? <Go /> : <Pause />}</button>
     </>
   );
 }

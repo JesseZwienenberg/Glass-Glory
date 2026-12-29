@@ -16,7 +16,7 @@ import { decide } from '../src/sim/policy.ts';
 import { newChoice } from '../src/sim/rally.ts';
 import { closes } from '../src/view/between.ts';
 import type { Shot } from '../src/view/camera.ts';
-import { paceOf, rerun, scenesOf, widened, type Plain, type Scene } from '../src/view/cinema.ts';
+import { paceOf, partAfter, rerun, scenesOf, widened, type Plain, type Scene } from '../src/view/cinema.ts';
 import type { Director, Events, PlayOptions } from '../src/view/director.ts';
 import { follow } from '../src/view/follow.ts';
 import { Orbit } from '../src/view/orbit.ts';
@@ -260,9 +260,11 @@ describe('how it is filmed', () => {
         on, target: null, marks: null,
         rerun: (film: Film, { moments, from }: Rerun) => {
           const parts: (Scene | Plain)[] = rerun(film, moments, from, 0.46);
-          parts.forEach((p, i) => {
-            on.again!(p.shoot ? p.moment : null, !parts.slice(i + 1).some((x) => x.shoot), i === parts.length - 1);
+          // Two times: it starts over, and the words with it.
+          for (const round of [1, 2]) parts.forEach((p, i) => {
+            on.again!(p.shoot ? p.moment : null, !parts.slice(i + 1).some((x) => x.shoot), i === parts.length - 1, i === 0);
             const { what, who } = say!;
+            if (round === 2) expect([what, who]).toEqual([said[i]!.what, said[i]!.who]);
             said.push({ what, who, last: (p.shoot ? p.moment.stroke : -1) === film.strokes.length - 1 || i === parts.length - 1 });
           });
         },
@@ -272,6 +274,27 @@ describe('how it is filmed', () => {
       const { line } = endingOf(f, names);
       expect(said.at(-1)!.who).toBe(line);
       for (const x of said) if (!x.last) expect(x.who).not.toBe(line);
+    }
+  });
+
+  test('it starts over after the last part, and the film crew leaves out what is around a moment', () => {
+    const order = (reel: readonly (Scene | Plain)[], crew: boolean): number[] => {
+      const out: number[] = [];
+      for (let i = -1; out.length < 2 * reel.length; out.push(i)) i = partAfter(reel, i, crew);
+      return out;
+    };
+    for (const f of special) {
+      const own = widened(f, scenesOf(f, momentsOf(f), 0.46));
+      const all = own.map((_, i) => i);
+      expect(order(own, false)).toEqual([...all, ...all]);
+      const scenes = all.filter((i) => own[i]!.shoot);
+      expect(new Set(order(own, true))).toEqual(new Set(scenes));
+      expect(partAfter(own, -1, true)).toBe(scenes[0]);
+      expect(partAfter(own, scenes.at(-1)!, true)).toBe(scenes[0]);
+      // Whoever asked for it sees all of it, also from the film crew.
+      const { from, moments } = rerunOf(f);
+      const asked = rerun(f, moments, from, 0.46);
+      expect(order(asked, true)).toEqual(order(asked, false));
     }
   });
 
@@ -413,7 +436,7 @@ describe('with a camera of my own', () => {
   });
 
   test('the one that I pick stays for every replay, and one that a finger took only for this one', () => {
-    const d = { on: {}, stay: () => {} } as unknown as Director;
+    const d = { on: {}, wake: () => {} } as unknown as Director;
     change({ watch: 'film' });
     freshEyes(d);
     expect([d.watch, watching.value.tip]).toEqual(['film', false]);
@@ -436,8 +459,8 @@ describe('with a camera of my own', () => {
 });
 
 describe('in a match', () => {
-  /** Plays a whole match with a director who only remembers what is asked. `then` ends or skips every replay. */
-  function play(setup: MatchSetup, then: (p: InstanceType<typeof Play>, on: Events) => void): { shown: Moment[][]; due: number; points: number } {
+  /** Plays a whole match with a director who only remembers what is asked. `then` goes on after every replay. */
+  function play(setup: MatchSetup, then: (p: InstanceType<typeof Play>) => void): { shown: Moment[][]; due: number; points: number } {
     vi.useFakeTimers();
     change({ seen: ['skipped', 'yours'] });
     const shown: Moment[][] = [];
@@ -446,12 +469,12 @@ describe('in a match', () => {
     const on: Events = {};
     const director = {
       on, untricked: true, me: 0, t: 0, target: null, marks: null, view: 'behind', flows: false,
-      roll: (f: Film, _: PlayOptions) => { film = f; }, approach: (_: Film, least: number) => least, skip: (go: () => void) => go(), layers: () => {}, stay: () => {}, setTags: () => {},
+      roll: (f: Film, _: PlayOptions) => { film = f; }, approach: (_: Film, least: number) => least, skip: (go: () => void) => go(), layers: () => {}, wake: () => {}, setTags: () => {},
       replay: (f: Film, moments: Moment[]) => {
         // The one that has just been in the picture, and no other.
         expect(f).toBe(film);
         shown.push(moments);
-        on.again!(moments[0]!, moments.length === 1, moments.length === 1);
+        on.again!(moments[0]!, moments.length === 1, moments.length === 1, true);
       },
     } as unknown as Director;
     const s = new Session(newSave(setup, 0));
@@ -462,8 +485,11 @@ describe('in a match', () => {
       if (p.phase.value === 'replay') {
         const many = shown.length;
         expect(p.again.value!.what).toBe(momentName(film!, shown.at(-1)![0]!));
-        then(p, on);
-        // Once is enough. After the last point nothing comes any more.
+        // It goes on over and over until I have seen enough.
+        vi.advanceTimersByTime(60000);
+        expect(p.phase.value).toBe('replay');
+        then(p);
+        // After the last point nothing comes any more.
         if (!done) expect(p.phase.value).not.toBe('replay');
         expect(shown).toHaveLength(many);
         continue;
@@ -494,7 +520,7 @@ describe('in a match', () => {
   test('after a special point there is one replay, and then the match goes on', () => {
     let all = 0;
     for (const seed of [1, 2, 3]) {
-      const { shown, due, points: n } = play(setupFor(seed, 0), (_, on) => on.end!());
+      const { shown, due, points: n } = play(setupFor(seed, 0), (p) => p.tap());
       expect(shown).toHaveLength(due);
       expect(shown.length).toBeLessThan(n / 3);
       all += shown.length;
@@ -502,22 +528,15 @@ describe('in a match', () => {
     expect(all).toBeGreaterThan(3);
   });
 
-  test('whoever has stopped a replay sees the rest of it after a tap, and the next tap skips it', () => {
+  test('one that stands still is left in one go, and the next one runs', () => {
     let stopped = 0;
-    play(magicians(2), (p) => {
+    for (const seed of [1, 2, 3]) play(setupFor(seed, 0), (p) => {
+      expect(watching.value.paused).toBe(false);
       watchWith((p as unknown as { director: Director }).director, { paused: true });
-      p.tap();
-      expect([p.phase.value, watching.value.paused]).toEqual(['replay', false]);
       stopped++;
       p.tap();
-      expect(p.phase.value).not.toBe('replay');
     });
-    expect(stopped).toBeGreaterThan(0);
-  });
-
-  test('a tap skips it', () => {
-    const { shown, due } = play(setupFor(1, 0), (p) => p.tap());
-    expect(shown).toHaveLength(due);
+    expect(stopped).toBeGreaterThan(1);
   });
 
   test('any point can be seen again: right after it, and while everybody walks to the next one', () => {
@@ -531,10 +550,10 @@ describe('in a match', () => {
       const runs: { film: Film; from: number }[] = [];
       const director = {
         on, untricked: true, me: 0, t: 0, target: null, marks: null, view: 'behind', flows: false, roll: (f: Film) => { film = f; }, approach: (_: Film, least: number) => least,
-        skip: (go: () => void) => go(), layers: () => {}, stay: () => {}, setTags: () => {}, replay: () => { own++; },
+        skip: (go: () => void) => go(), layers: () => {}, wake: () => {}, setTags: () => {}, replay: () => { own++; },
         rerun: (f: Film, { from }: Rerun) => {
           runs.push({ film: f, from });
-          on.again!(null, false, false);
+          on.again!(null, false, false, true);
         },
       } as unknown as Director;
       const s = new Session(newSave(setupFor(seed, 0), 0));
@@ -557,8 +576,7 @@ describe('in a match', () => {
         expect(p.phase.value).toBe('replay');
         expect(p.score.value.played).toBe(played);
         asked[phase]++;
-        if (asked[phase] % 2) p.tap();
-        else on.end!();
+        p.tap();
         if (!done) expect(p.phase.value).not.toBe('replay');
         if (phase === 'stakes') expect(p.phase.value).toBe('stakes');
       };
@@ -570,7 +588,7 @@ describe('in a match', () => {
       for (let n = 0; n < 1000 && !done; n++) {
         const phase = p.phase.value;
         if (phase === 'replay') {
-          on.end!();
+          p.tap();
           continue;
         }
         if (phase === 'stakes' && last && p.asks.value) ask('stakes', last);
@@ -614,7 +632,7 @@ describe('in a match', () => {
         roll: (f: Film, now: PlayOptions) => {
           [film, o, t, frozen, over, replays] = [f, now, now.from ?? t, false, false, false];
         },
-        approach: (_: Film, least: number) => least, skip: (go: () => void) => go(), layers: () => {}, stay: () => {}, setTags: () => {},
+        approach: (_: Film, least: number) => least, skip: (go: () => void) => go(), layers: () => {}, wake: () => {}, setTags: () => {},
         replay: () => { replays = true; }, rerun: () => { [replays, t] = [true, -99]; },
       } as unknown as Director;
       const s = new Session(newSave(setupFor(seed, 0), 0));
@@ -658,7 +676,7 @@ describe('in a match', () => {
           continue;
         }
         if (replays) {
-          on.end!();
+          p.tap();
           continue;
         }
         if (phase === 'stakes' && t > 0.2) vi.advanceTimersByTime(6000);
@@ -751,7 +769,7 @@ describe('in a match', () => {
       let replays = 0;
       const director = {
         on, untricked: true, me: 0, t: 0, target: null, marks: null, view: 'behind', flows: false, roll: () => {}, approach: (_: Film, least: number) => least,
-        skip: (go: () => void) => go(), layers: () => {}, stay: () => {}, setTags: () => {}, replay: () => { replays++; },
+        skip: (go: () => void) => go(), layers: () => {}, wake: () => {}, setTags: () => {}, replay: () => { replays++; },
       } as unknown as Director;
       const s = new Session(newSave(setupFor(seed, 0), 0));
       const p = new Play(s, ['You', 'Bea', 'Cas', 'Dee'], director, { changed: () => {}, played: () => {}, done: () => {} });

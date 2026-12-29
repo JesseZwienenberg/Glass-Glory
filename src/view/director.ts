@@ -13,7 +13,7 @@ import type { Moment, Rerun } from '../match/replay.ts';
 import { Restraint, TRICK_TEXT } from '../match/tricks.ts';
 import { Chaser, FAR, eyesAt, headAt, inSight, lobAt, lookAside, lookRound, lookUp, pairAt, makeRoom, rigFor, roomFor, swing, swingTo, waiting, type Rig, type Room, type Shot } from './camera.ts';
 import { closes, outOf, walkTo } from './between.ts';
-import { SLOW, paceOf, rerun, scenesOf, widened, type Plain, type Scene } from './cinema.ts';
+import { SLOW, paceOf, partAfter, rerun, scenesOf, widened, type Plain, type Scene } from './cinema.ts';
 import { LONG, doesFinger, overNet, pointed, swiped, type Spot, type Track } from './finger.ts';
 import { fiveOf } from './five.ts';
 import type { Look } from './figure.ts';
@@ -56,10 +56,10 @@ export interface Events {
   freeze?: () => void;
   /** The ball is dead. */
   over?: () => void;
-  /** The film has nothing more to show, or the replay. */
+  /** The film has nothing more to show. A replay never says so: it starts over. */
   end?: () => void;
-  /** The replay starts to show this, or null for what lies in between and comes by as it was. `last`: nothing special comes after it, and `end`: nothing at all. */
-  again?: (m: Moment | null, last: boolean, end: boolean) => void;
+  /** The replay starts to show this, or null for what lies in between and comes by as it was. `last`: nothing special comes after it, and `end`: nothing at all. `first`: it starts here, or starts over. */
+  again?: (m: Moment | null, last: boolean, end: boolean, first: boolean) => void;
   /** A finger starts to turn the camera of a replay: from now on `watch` is 'free'. */
   takes?: () => void;
   hit?: (s: Stroke, slow: boolean) => void;
@@ -152,6 +152,8 @@ const BACK = { speed: 150, early: 0.2, edge: 0.4, most: 100, past: 70 } as const
 const BACK_STILL = { speed: 75, early: 0.4, edge: 0.6, most: 70, past: 50 } as const;
 /** Seconds in which the picture goes dark before the pairs change ends or the match skips ahead, and in which it comes back. */
 const DIP = { ends: 0.3, skips: 0.15, back: 0.4 } as const;
+/** How dark it gets when a replay starts over: enough to see that it does, and no flash every few seconds. */
+const BLINK = 0.6;
 /** Seconds that a walk to the next point may take at most. Whoever has further to go walks faster. */
 const APPROACH = 3;
 /** `beside` from which somebody runs past the benches, where a court next door may stand. */
@@ -182,8 +184,6 @@ const WISH = 1.8;
 const SLIDE = 38;
 /** Milliseconds after time has stopped in which a finger was still busy with the rally. */
 const BUSY = 350;
-/** Seconds that a replay still goes on at least after somebody has touched its camera. */
-const LINGERS = 1.2;
 
 const straight = (): Record<View, number> => ({ behind: 0, head: 0, above: 0, eyes: 0 });
 
@@ -281,9 +281,10 @@ export class Director {
   private feet = [{ x: 0, y: 0 }, { x: 0, y: 0 }] as const;
   /** How far each view is turned, from -1 (seen from the left) to 1. */
   private turns: Record<View, number> = straight();
-  /** The replay: the part of the point that is shown again now, and what comes after it. */
+  /** The replay: all of its parts, which one of them is shown now, and that one. */
+  private reel: readonly (Scene | Plain)[] = [];
+  private nth = -1;
   private part: Scene | Plain | null = null;
-  private scenes: (Scene | Plain)[] = [];
   /** That part, when it is a moment with a camera of its own. */
   private get filming(): Scene | null {
     return this.watching === 'film' && this.part?.shoot ? this.part : null;
@@ -304,14 +305,11 @@ export class Director {
       this.on.takes?.();
     },
     turn: (dx, dy) => {
-      this.touched = performance.now();
+      this.wake();
       this.orbit.turn(dx, dy);
     },
     zoom: (k) => this.orbit.zoom(k),
-    leaves: () => this.stay(),
   });
-  /** Until when a replay goes on at least, on our own clock. */
-  private stays = 0;
   /** How many strokes of this film have been looked at for tricks. */
   private known = 0;
   private readonly restraint = new Restraint();
@@ -448,7 +446,7 @@ export class Director {
     this.told = { over: false, end: false };
     this.brief = false;
     this.part = null;
-    this.scenes = [];
+    this.reel = [];
     this.paused = false;
     if (!same) {
       this.t = this.play.from;
@@ -464,7 +462,7 @@ export class Director {
     this.layers(null);
   }
 
-  /** Shows these moments of a film that is over again, slowly and from close by. `on.end` says when that is done. */
+  /** Shows these moments of a film that is over again, slowly and from close by, over and over until something else comes. */
   replay(film: Film, moments: readonly Moment[], lift = 0): void {
     this.load(film, { from: 0, lift });
     this.begin(widened(film, scenesOf(film, moments, this.camera.aspect, this.still)));
@@ -477,12 +475,11 @@ export class Director {
   }
 
   private begin(parts: (Scene | Plain)[]): void {
-    this.scenes = parts;
-    this.stays = 0;
+    this.reel = parts;
+    this.nth = -1;
     this.hands.clear();
     this.waits = null;
-    this.orbit.settle();
-    this.turnTo(parts.shift() ?? null);
+    this.turnTo(this.following);
   }
 
   /** Who films the replay. The film goes on from where it is. */
@@ -499,36 +496,39 @@ export class Director {
   reset(): void {
     if (this.watching === 'free') this.orbit.reset();
     else this.turns[this.shown] = 0;
-    this.touched = performance.now();
+    this.wake();
   }
 
   private scenery(film: Film): Scenery {
     return { film, t: this.t };
   }
 
-  /** Somebody is busy with the replay, so it doesn't end right now. */
-  stay(): void {
-    this.stays = this.clock + LINGERS;
+  /** Somebody is busy with the picture, so it is drawn as often as it can be, also when it stands still. */
+  wake(): void {
     this.touched = performance.now();
   }
 
-  private turnTo(part: Scene | Plain | null): void {
-    // The film crew has no use for what is around a moment.
-    while (part?.shoot === null && part.of && this.watching === 'film') part = this.scenes.shift() ?? null;
-    const goesOn = part !== null && this.part?.to === part.from;
+  /** Which part of the replay comes next. It starts over when that is not further on. */
+  private get following(): number {
+    return partAfter(this.reel, this.nth, this.watching === 'film');
+  }
+
+  private turnTo(i: number): void {
+    const part = this.reel[i]!;
+    const first = this.nth < 0 || i <= this.nth;
+    const goesOn = !first && this.part?.to === part.from;
+    const again = first && this.nth >= 0;
+    this.nth = i;
     this.part = part;
-    if (!part) {
-      this.told.end = true;
-      this.on.end?.();
-      return;
-    }
+    if (first) this.orbit.settle();
     // When no time goes by in between it is a cut and no more. Otherwise it goes through the dark.
     if (!goesOn) {
       this.t = part.from;
-      this.dark = 1;
+      this.dark = Math.max(this.dark, again ? BLINK : 1);
     }
     this.cut ||= !goesOn || this.watching === 'film';
-    this.on.again?.(part.shoot ? part.moment : part.of ?? null, !this.scenes.some((s) => s.shoot), this.scenes.length === 0);
+    const rest = this.reel.slice(i + 1);
+    this.on.again?.(part.shoot ? part.moment : part.of ?? null, !rest.some((s) => s.shoot), rest.length === 0, first);
   }
 
   /** Nobody has shown off in this match yet. */
@@ -553,7 +553,7 @@ export class Director {
     this.raise(o.lift ?? 0);
     this.film = null;
     this.part = null;
-    this.scenes = [];
+    this.reel = [];
     this.banner.classList.remove('on');
     this.marks = null;
     this.frozen = false;
@@ -729,7 +729,7 @@ export class Director {
       else this.stroke = { id: e.pointerId, track: [{ x, y, t: e.timeStamp }], what: null, at: 0, up: false, beside: off < STICK_HOME.beside };
       return true;
     };
-    this.handle(canvas);
+    this.hands.on(canvas);
     canvas.addEventListener('pointerdown', (e) => {
       if (this.part) return;
       // The first finger on the screen: whatever we still think is there has gone without telling.
@@ -817,16 +817,6 @@ export class Director {
     });
   }
 
-  /** In a replay a finger on this element turns the camera, whoever was filming, and two of them bring it closer. The result lets go of the element. */
-  handle(el: HTMLElement): () => void {
-    return this.hands.on(el);
-  }
-
-  /** The finger that has just left the screen turned the camera, so it was no tap. */
-  get dragged(): boolean {
-    return this.hands.dragged;
-  }
-
   /** Time stands still to tell about swiping, so a finger may do that right away. */
   invites = false;
   /** A rally runs, and I have a say in it. */
@@ -886,7 +876,7 @@ export class Director {
     }
   }
 
-  /** The clock of a replay. After the last moment the film runs on until something else comes. */
+  /** The clock of a replay. After the last part it starts over: whoever watches decides when it has been enough. */
   private repeat(f: Film, part: Scene | Plain, dt: number): void {
     if (this.paused) return;
     const before = this.t;
@@ -894,13 +884,7 @@ export class Director {
     const pace = this.slowly ? SLOW : filming ? paceOf(filming, before) : 1;
     this.t += dt * pace;
     this.report(f, before, this.t, pace < 0.7);
-    if (this.told.end || this.t < part.to) return;
-    const next = this.scenes.shift();
-    if (next) this.turnTo(next);
-    else if (!this.hands.busy && this.clock > this.stays) {
-      this.told.end = true;
-      this.on.end?.();
-    }
+    if (this.t >= part.to) this.turnTo(this.following);
   }
 
   /** Tricks are kept rare, again after every new stroke. */
@@ -968,10 +952,12 @@ export class Director {
     this.cut = false;
   }
 
-  /** Goes dark when they have left the court to change ends or when the match skips ahead, and comes back when they are where it goes on. */
+  /** Goes dark when they have left the court to change ends, when the match skips ahead or at the end of a replay, and comes back when they are where it goes on. */
   private dim(dt: number): void {
     const f = this.mode === 'film' ? this.film : null;
-    const leaves = f?.next?.change && this.told.over && !this.brief ? smooth((this.t - closes(f, this.play.linger) + DIP.ends) / DIP.ends) : 0;
+    const { part } = this;
+    const leaves = part ? (this.following > this.nth ? 0 : BLINK * smooth((this.t - part.to + DIP.skips) / DIP.skips))
+      : f?.next?.change && this.told.over && !this.brief ? smooth((this.t - closes(f, this.play.linger) + DIP.ends) / DIP.ends) : 0;
     this.dark = Math.max(leaves, this.dark + (this.leaving ? dt / DIP.skips : -dt / DIP.back));
     if (this.leaving && this.dark >= 1) {
       const then = this.leaving;
