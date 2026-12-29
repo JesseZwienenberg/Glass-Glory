@@ -13,7 +13,7 @@ import { backIn, beside, clear, giveRoom, through, towards, type Room } from './
 import { Course, rounds, settle } from './heft.ts';
 import { lungeYaw, type Lunge } from './lunge.ts';
 import { KINDS, mannersOf } from './manner.ts';
-import { AWAY, Puppet, stanceFor, swingOf, yawFor, type Cue, type Swing } from './motion.ts';
+import { AWAY, Puppet, stanceFor, swingOf, yawFor, type Cue, type Incoming, type Swing } from './motion.ts';
 import { LEG, poseFigure } from './pose.ts';
 import { paceFor } from './punch.ts';
 import { techniqueOf } from './strokes.ts';
@@ -224,10 +224,7 @@ export class Troupe {
       }
       const p = standing(film, seat, left, t);
       const here = { ...p };
-      for (const s of swings) {
-        if (Math.abs(s.t - t) < CLOSE_TO) s.stands = standing(film, seat, left, s.t);
-        if (s.t > t && !s.serve) s.around = aroundOf(film, seat, left, s);
-      }
+      for (const s of swings) if (Math.abs(s.t - t) < CLOSE_TO) s.stands = standing(film, seat, left, s.t);
       const inPlay = { ...place(film, seat, t, spot) };
       let out = beside(inPlay);
       const soon = standing(film, seat, left, t + JUST);
@@ -242,6 +239,7 @@ export class Troupe {
       p.x += lunge.x;
       p.z += lunge.z;
       c.keen = keen(film, seat, t);
+      c.comes = comingTo(film, seat, left, t);
       Object.assign(p, through(p, inPlay, -looks(seat)));
       const mine = five && film.over!.winner === teamOf(seat) ? five.pair[seat % 2]! : null;
       if (five && mine) {
@@ -419,30 +417,47 @@ const serverOf = (film: Film): number => film.strokes[0]?.hitter ?? film.pending
 
 const swingsOf = (near: readonly Near[], seat: number): Near[] => near.filter((s) => s.hitter === seat);
 
-/** Seconds before a hit from which it matters which way around somebody the ball comes, and how often that is looked up. */
-const WINDS = 2;
+/** How often it is looked up where a ball is on its way to somebody, in seconds, and from which distance it has a direction, in metres. */
 const LOOKS = 1 / 60;
-const winding = new WeakMap<Film, { of: string; angles: number[] }[]>();
-/** How far around somebody the ball is on its way to their stroke `s`, from the net. It ends in front of them, and goes on past half a circle for a ball that comes all the way around. */
-function aroundOf(film: Film, seat: number, left: boolean, s: Near): (t: number) => number {
-  let all = winding.get(film);
-  if (!all) winding.set(film, (all = []));
-  const of = [s.t, s.at.x, s.at.y, s.at.z].join();
-  let had = all[seat];
-  if (had?.of !== of) {
-    const course = courseOf(film, seat, left);
-    const angles: number[] = [];
-    for (let u = 0; u < Math.min(WINDS, s.since ?? WINDS); u += LOOKS) {
-      const [, x, y] = ballAt(film, s.t - u);
-      const me = course.at(s.t - u);
-      const is = Math.atan2(x - me.x, -y - me.z) - baseYaw(seat);
-      const last = angles.at(-1) ?? 0;
-      angles.push(last + wrap(is - last));
-    }
-    all[seat] = had = { of, angles };
+const BESIDE = 1;
+/** How far from the front a ball is right behind them. */
+const BEHIND = 2.5;
+const coming = new WeakMap<Film, (Incoming & { of: string })[]>();
+/** The ball that is on its way to somebody who is going to hit it. */
+function comingTo(film: Film, seat: number, left: boolean, t: number): Incoming | null {
+  const i = strokeAt(film, t);
+  if (i < 0 || takerOf(film, i) !== seat) return null;
+  const from = film.strokes[i]!.at;
+  const next = film.strokes[i + 1];
+  const contact = next?.contact ?? film.pending!.contact;
+  const hit = next?.at ?? from + contact.t;
+  let all = coming.get(film);
+  if (!all) coming.set(film, (all = []));
+  const of = [hit, contact.x, contact.y].join();
+  const had = all[seat];
+  if (had?.of === of) return had;
+  const course = courseOf(film, seat, left);
+  const angles: number[] = [];
+  /** Where it was when it still had a direction. */
+  let seen: number | null = null;
+  // Backwards from the hit, when it is in front of them.
+  for (let u = 0; u < hit - from; u += LOOKS) {
+    const [, x, y] = ballAt(film, hit - u);
+    const me = course.at(hit - u);
+    const is = Math.atan2(x - me.x, -y - me.z) - baseYaw(seat);
+    const last = angles.at(-1) ?? 0;
+    angles.push(last + wrap(is - last));
+    if (Math.hypot(x - me.x, -y - me.z) > BESIDE) seen ??= angles.at(-1)!;
   }
-  const { angles } = had;
-  return (t) => angles[clamp(Math.round((s.t - t) / LOOKS), 0, angles.length - 1)] ?? 0;
+  // One that comes straight over their head has no side. They turn the way their stroke does.
+  const turns = contact.forehand === left ? 1 : -1;
+  if (seen !== null && Math.abs(wrap(seen)) > BEHIND) {
+    const off = Math.PI * turns + wrap(seen - Math.PI) - seen;
+    angles.forEach((a, i) => (angles[i] = a + off));
+  }
+  const found = { of, t: hit, around: (at: number) => angles[clamp(Math.round((hit - at) / LOOKS), 0, angles.length - 1)] ?? 0 };
+  all[seat] = found;
+  return found;
 }
 
 /** Metres from which somebody makes a try for a ball that comes by, and how long before it does, in seconds. */
