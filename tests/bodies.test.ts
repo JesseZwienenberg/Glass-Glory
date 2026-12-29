@@ -59,6 +59,9 @@ describe('a body on court', () => {
 
   const shown = reel.filter((_, i) => i % 3 === 0);
 
+  /** Points of good players, who begin with a stroke long before the ball is there. */
+  const good = reel.filter((_, i) => i % 4 === 0).map((f): Film => ({ ...f, green: [0, 0, 0, 0] }));
+
   /** Goes through some of the films as the screen does. */
   function watch(each: (seat: number, t: number, f: Film, ball: { x: number; y: number; z: number }) => void, longer = 0, some = shown): void {
     const dt = 1 / 60;
@@ -119,10 +122,31 @@ describe('a body on court', () => {
       if (Math.abs(wrap(to - baseYaw(seat))) < 1.75 || Math.hypot(dx, dz) < 0.6) return;
       face.set(0, 0, 1).transformDirection(figure.bones[B.head]!.matrixWorld);
       off.push(Math.abs(wrap(to - Math.atan2(face.x, face.z))));
-      // Good players begin with a stroke long before the ball is there.
-    }, 0, reel.filter((_, i) => i % 4 === 0).map((f) => ({ ...f, green: [0, 0, 0, 0] })));
+    }, 0, good);
     expect(off.length).toBeGreaterThan(300);
     expect(share(off.map((x) => x < 1))).toBeGreaterThan(0.9);
+  });
+
+  test('keeps the arms out of the belly while the shoulders turn after a ball', () => {
+    const [low, high, elbow, hand, at] = [0, 0, 0, 0, 0].map(() => new THREE.Vector3()) as [THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3];
+    const [trunk, near] = [new THREE.Line3(), new THREE.Vector3()];
+    const inside: number[] = new Array(8).fill(0);
+    let long = 0;
+    watch((seat) => {
+      const { bones } = troupe.actors[seat]!.figure;
+      const where = (bone: number, to: THREE.Vector3): THREE.Vector3 => to.setFromMatrixPosition(bones[bone]!.matrixWorld);
+      trunk.set(where(B.pelvis, low).lerp(where(B.chest, high), 0.2), high);
+      [[B.foreBR, B.handR], [B.foreBL, B.handL]].forEach(([from, to], i) => {
+        where(from!, elbow);
+        where(to!, hand);
+        const deep = [0.2, 0.5, 0.9].some((k) => trunk.closestPointToPoint(at.lerpVectors(elbow, hand, k), true, near).distanceTo(at) < 0.1);
+        inside[seat * 2 + i] = deep ? inside[seat * 2 + i]! + 1 : 0;
+        // Longer than 0.15 seconds.
+        if (inside[seat * 2 + i] === 10) long++;
+      });
+    }, 0, good);
+    // It was 13 when only the shoulders turned.
+    expect(long).toBeLessThan(9);
   });
 
   test('stays turned to the net for a ball that is for somebody else', () => {
