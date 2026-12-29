@@ -183,6 +183,34 @@ export function choices(): Choice {
 /** Hips, back and arms are blended when the recording changes. Feet make steps instead: `feet.ts`. */
 const [SOFT, SOFTEST] = [C.hip, C.footL];
 const MIXED = SOFTEST - SOFT;
+/** From here on it is where the parts of the arms point: those turn from one way to the other, because halfway in between there may be nothing. */
+const ARMS = C.upL - SOFT;
+
+type Row = Float32Array;
+/** The turn that takes `a` to `b`, two ways that somebody can point, as an axis that is as long as the angle. */
+function turnOf(a: Row, i: number, b: Row, k: number, out: N3): N3 {
+  const [ax, ay, az, bx, by, bz] = [a[i]!, a[i + 1]!, a[i + 2]!, b[k]!, b[k + 1]!, b[k + 2]!];
+  out[0] = ay * bz - az * by;
+  out[1] = az * bx - ax * bz;
+  out[2] = ax * by - ay * bx;
+  const sin = Math.hypot(...out);
+  const angle = Math.atan2(sin, ax * bx + ay * by + az * bz);
+  if (sin < 1e-4 && angle > 1) return ((out[0] = Math.PI), (out[1] = out[2] = 0), out);
+  for (let j = 0; j < 3; j++) out[j]! *= sin < 1e-6 ? 0 : angle / sin;
+  return out;
+}
+/** Turns what is at `i` in `row` like that. */
+function turned(row: Row, i: number, by: Row, k: number): void {
+  const angle = Math.hypot(by[k]!, by[k + 1]!, by[k + 2]!);
+  if (angle < 1e-6) return;
+  const [x, y, z, vx, vy, vz] = [by[k]! / angle, by[k + 1]! / angle, by[k + 2]! / angle, row[i]!, row[i + 1]!, row[i + 2]!];
+  const [s, c] = [Math.sin(angle), Math.cos(angle)];
+  const along = (x * vx + y * vy + z * vz) * (1 - c);
+  row[i] = vx * c + (y * vz - z * vy) * s + x * along;
+  row[i + 1] = vy * c + (z * vx - x * vz) * s + y * along;
+  row[i + 2] = vz * c + (x * vy - y * vx) * s + z * along;
+}
+const axis: N3 = [0, 0, 0];
 
 export class Mover {
   private piece = -1;
@@ -262,6 +290,16 @@ export class Mover {
       const j = this.offBy[k]! + this.off[k]! * y;
       this.off[k] = e * (this.off[k]! + j * dt);
       this.offBy[k] = e * (this.offBy[k]! - j * y * dt);
+    }
+    for (let k = ARMS; k < MIXED; k += 3) {
+      turned(this.row, SOFT + k, this.off, k);
+      turnOf(this.is, k, this.row, SOFT + k, axis);
+      for (let i = 0; i < 3; i++) {
+        this.by[k + i] = dt > 1e-5 && !fresh ? axis[i]! / dt : 0;
+        this.is[k + i] = this.row[SOFT + k + i]!;
+      }
+    }
+    for (let k = 0; k < ARMS; k++) {
       const value = this.row[SOFT + k]! + this.off[k]!;
       this.by[k] = dt > 1e-5 && !fresh ? (value - this.is[k]!) / dt : 0;
       this.is[k] = value;
@@ -422,9 +460,14 @@ export class Mover {
     this.had.push({ piece, t, ago: 0 });
     rowOf(piece, mirrored, t, this.row);
     rowOf(piece, mirrored, t + 1, this.next);
-    for (let k = 0; k < MIXED; k++) {
+    for (let k = 0; k < ARMS; k++) {
       this.off[k] = this.is[k]! - this.row[SOFT + k]!;
       this.offBy[k] = clamp(this.by[k]! - (this.next[SOFT + k]! - this.row[SOFT + k]!) * FINE, -8, 8);
+    }
+    for (let k = ARMS; k < MIXED; k += 3) {
+      this.off.set(turnOf(this.row, SOFT + k, this.is, k, axis), k);
+      turnOf(this.row, SOFT + k, this.next, SOFT + k, axis);
+      for (let i = 0; i < 3; i++) this.offBy[k + i] = clamp(this.by[k + i]! - axis[i]! * FINE, -8, 8);
     }
   }
 

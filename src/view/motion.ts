@@ -410,6 +410,11 @@ export class Puppet {
   gaze = 0;
   /** How far the head is bent, down is more. */
   nod = 0;
+  /** The head as it is on court, however the body turns under it, and how fast both of these change: it is heavy. */
+  private faced = 0;
+  private readonly heads = { yaw: 0, pitch: 0 };
+  /** Where the elbows stick out, the free arm first, which way the face of the racket looks, and on which side of the handle both wrists are: none of that spins around in one picture. */
+  readonly holds: (N3 | null)[] = [null, null, null, null, null];
   /** How far the eyes look past where the head points. */
   readonly eyes = { yaw: 0, pitch: 0 };
   /** What is on their face. */
@@ -456,6 +461,8 @@ export class Puppet {
   stride = 1;
   /** How hard it speeds up or brakes, in metres per second per second: that is what somebody leans into. */
   readonly push: P2 = { x: 0, z: 0 };
+  /** How fast they go, in metres per second, as far as the arms have noticed: they don't change what they do in two pictures. */
+  pace = 0;
   private readonly went: P2 = { x: 0, z: 0 };
   /** Between two strokes: the recording they move along with, how the body is in it, and how much of that is in this one, from 0 to 1. */
   readonly mover: Mover;
@@ -505,6 +512,7 @@ export class Puppet {
     this.last = null;
     this.settle = 0;
     this.goes = [];
+    this.holds.fill(null);
     this.sinks = 0;
     this.sinking = 0;
     this.want = 0;
@@ -618,6 +626,7 @@ export class Puppet {
     this.breath += real * mix(2.1, 4.6, this.tired);
     const serves = c.swings.some((s) => s.kind === 'serve' && c.t < s.t) ? 1 : 0;
     this.serves = this.fresh ? serves : this.serves + clamp(serves - this.serves, -4 * dt, 4 * dt);
+    this.pace = this.fresh ? v : this.pace + (v - this.pace) * (1 - Math.exp(-NOTICES * dt));
     if (dt > 1e-5) {
       const soon = 1 - Math.exp(-11 * dt);
       for (const k of ['x', 'z'] as const) {
@@ -672,10 +681,10 @@ export class Puppet {
     if (this.fresh) this.turn = this.want;
     else if (led !== null) {
       const quick = swing ? 13 : mix(SWAYED, 9, smooth((goes - 1.5) / 1.5));
-      const [most, soon] = [mix(SPINS_AT, STROLLS.turns, calm) * dt, mix(400, STROLLS.starts, calm) * dt * dt];
+      const [most, soon] = [mix(SPINS_AT, STROLLS.turns, calm) * dt, mix(TURNS_IN, STROLLS.starts, calm) * dt * dt];
       const by = clamp((swing ? 0 : led) + turn * (1 - Math.exp(-quick * dt)), -most, most);
       const was = clamp(this.turned, -most, most);
-      this.turned = calm > 0 ? clamp(by, was - soon, was + soon) : by;
+      this.turned = clamp(by, was - soon, was + soon);
       this.turn += this.turned;
       this.spare = turn;
     }
@@ -706,10 +715,19 @@ export class Puppet {
     const look = wrap(to(eyes) - this.turn);
     // A ball right behind them: they keep looking over the shoulder they were looking over.
     const seen = off < 0.3 ? 0 : clamp(Math.abs(look) > 2.6 ? Math.sign(this.gaze || look) * NECK : look, -NECK, NECK);
-    const quick = this.fresh ? 1 : 1 - Math.exp(-(eyes === c.ball ? 16 : 9) * real);
-    this.gaze += (seen - this.gaze) * quick;
     const down = -Math.atan2(eyes.y - 1.5, Math.max(0.6, off));
-    this.nod += (clamp(down, -0.75, 0.45) - this.nod) * quick;
+    if (this.fresh) {
+      [this.gaze, this.nod] = [seen, clamp(down, -0.75, 0.45)];
+      this.heads.yaw = this.heads.pitch = 0;
+    } else {
+      const quick = eyes === c.ball ? 24 : 14;
+      // The way the head has to go doesn't go around the back.
+      const was = clamp(this.faced - this.turn, -NECK, NECK) + this.turn;
+      [this.faced, this.heads.yaw] = springs(was, this.heads.yaw, this.turn + seen, quick, real);
+      this.gaze = this.faced - this.turn;
+      [this.nod, this.heads.pitch] = springs(this.nod, this.heads.pitch, clamp(down, -0.75, 0.45), quick, real);
+    }
+    this.faced = this.turn + this.gaze;
     // The eyes are where they want to be before the head is, and go on where the neck stops.
     const dart = this.fresh ? 1 : 1 - Math.exp(-40 * real);
     this.eyes.yaw += ((off < 0.3 ? 0 : clamp(look - this.gaze, -0.42, 0.42)) - this.eyes.yaw) * dart;
@@ -741,6 +759,18 @@ export class Puppet {
   }
 }
 
+/** Radians a second: no head turns faster. */
+const TWISTS = 12;
+/** One picture of a spring that never goes too far, from `is` with speed `by` to `to`: where it is then, and how fast it goes. */
+function springs(is: number, by: number, to: number, quick: number, dt: number): [number, number] {
+  if (dt <= 0) return [is, by];
+  const [y, off] = [quick * dt, is - to];
+  const e = Math.exp(-y);
+  const next = to + e * (off + (by + quick * off) * dt);
+  const most = TWISTS * dt;
+  return Math.abs(next - is) > most ? [is + Math.sign(next - is) * most, Math.sign(next - is) * TWISTS] : [next, e * (by - (by + quick * off) * y)];
+}
+
 /** Seconds before the hit that a body starts to turn to the net. Until then it follows the ball, also around the back. */
 const SQUARE = 0.42;
 /** Metres. A ball that is nearer has no direction to turn to. */
@@ -759,6 +789,8 @@ const SETS_OFF = 0.35;
 const LEGS = 1.3;
 export const NECK = 1.35;
 const SPINS_AT = 11;
+/** And how quickly they are at that speed in a rally, per second per second. */
+const TURNS_IN = 170;
 
 /** Seconds in which the racket goes from beside the leg to where they carry it. */
 const HOLDS = 0.9;
@@ -797,6 +829,8 @@ const BACK = 0.65;
 const LIVELY = 1.8;
 /** Nobody can speed up or brake harder than this, in metres per second per second. */
 const HARD = 9;
+/** How soon the arms change over from carrying the racket to a run, and back: the higher, the sooner. */
+const NOTICES = 9;
 
 /** Metres between the racket and a ball that somebody doesn't get. */
 export const SHORT = 0.25;

@@ -612,6 +612,8 @@ One line each: what was chosen, and why.
 - **Habits only between two points, and most people do something in four out of five pauses**: during a rally they would be in the way, and somebody who always does something looks like a machine.
 - **Being tired only shows, it changes nothing**: the engine already makes tired legs slower. It begins to show at 0.07 of its scale, because hardly anybody gets further than 0.35 in a match.
 - **Between two points people walk, turn at 260 degrees per second at most, and stand like somebody who just waits**: the nearest recording was often a slow jog or a tennis player in a crouch, and they spun around in a third of a second. The pace of the pauses is as it was, because Jesse likes that.
+- **A head may be a tenth of a second behind the ball, and the eyes are not**: following the ball exactly made it jerk some 20 times a minute, and that is what looks like a puppet.
+- **The snap of the arm right after a smash stays**, although it is the fastest thing a body does: it is in the takes of professionals, and Jesse likes the strokes.
 - **A last long step is a ball of its own kind of bad, and not a longer arm** (Jesse: they do reach it, but loose and high, and will be punished): with 40 cm more reach for every stroke players at level 0 would simply cover the court, and pressure would be worth nothing. This way they win 20 to 24 of those points in 100.
 - **Good players get 40 cm further, and weak ones 15**: it is about timing and strength in the legs, and Jesse felt it above all at level 0.
 - **Nobody throws themselves at a ball that is beside them already**: with that, a ball from close by was easy to return again, and Jesse had asked for the opposite that morning.

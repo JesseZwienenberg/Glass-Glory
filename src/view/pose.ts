@@ -43,6 +43,25 @@ export function reach(root: THREE.Vector3, end: THREE.Vector3, l1: number, l2: n
   mid.copy(root).addScaledVector(dir, a).addScaledVector(side, h);
 }
 
+/** Radians a second: how fast an elbow, and the racket in a hand, turn around at the most when there is no hit. */
+const ROLLS = 15;
+/** Turns the way that `to` points to where it wants to, seen along `axis`, but not further than `most` from `was`. `both`: the other way around is as good. */
+function steady(was: N3 | null, to: THREE.Vector3, axis: THREE.Vector3, most: number, both = false): N3 {
+  const along = fk.up.copy(axis).normalize();
+  to.addScaledVector(along, -to.dot(along));
+  if (was) {
+    const old = fk.fore.set(...was);
+    old.addScaledVector(along, -old.dot(along));
+    if (old.lengthSq() > 1e-4) {
+      old.normalize();
+      const by = to.lengthSq() < 1e-6 ? 0 : Math.atan2(fk.pole.crossVectors(old, to).dot(along), old.dot(to));
+      const turn = both ? wrap(2 * by) / 2 : by;
+      to.copy(old).applyAxisAngle(along, clamp(turn, -most, most));
+    }
+  }
+  return to.normalize().toArray();
+}
+
 /** The middle of the chest, for a body of 1.8 m: hands go around it, and not through it. */
 const HEART: N3 = [-0.04, 1.3, -0.04];
 
@@ -127,6 +146,10 @@ const LEAN = 0.03;
 /** From how many metres before the glass a hand slows down, and how far from it a hand stays: a little more than an arm needs by itself (`LIMB` in gate.ts). */
 const GIVES = 0.25;
 const THICK = 0.055;
+/** How near a hand gets to its own shoulder, as a part of the arm. */
+const FOLDS = 0.36;
+/** So many metres before the post of the gate a hand begins to give way to the fence behind it. */
+const OPENS = 0.45;
 /** How much of that a recording already has in it, for somebody who stops and who sets off. In turns there is next to nothing: people were recorded on straight lines. */
 const HAS = { stop: 0.4, go: 0.7 } as const;
 /** How much of the turn that is still to come somebody makes before a foot comes down. */
@@ -313,6 +336,8 @@ function flip(m: THREE.Matrix4): void {
 /** How far `q` turns around its own y axis. */
 const twistOf = (q: THREE.Quaternion): number => wrap(2 * Math.atan2(q.y, q.w));
 const TURN = V(0, 1, 0);
+/** How far the skin of an arm goes along with a turn of `r`. Half a turn to the left is half a turn to the right as well, so near there it goes back. */
+const skinOf = (r: number): number => r * (1 - smooth((Math.abs(r) - 2.3) / (Math.PI - 2.3)));
 
 /** How much a free hand that is up points at the ball, from 0 to 1. The rest is how it was held in the take. */
 const POINTS = 0.8;
@@ -386,7 +411,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean): Reaching['to'] {
   /** How much of the body goes along with a recording, and how much by the rules below. */
   const flowing = p.flow ? smooth(p.flowing) : 0;
   const rules = 1 - flowing;
-  if (p.flow && flowing > 0) key = mixKey(key, carried(p.flow.moment, D, p.left, key, speed, carry * (1 - held), [0.85 * carry * held, p.carries === 'across' ? carry * held : 0]), flowing);
+  if (p.flow && flowing > 0) key = mixKey(key, carried(p.flow.moment, D, p.left, key, p.pace, carry * (1 - held), [0.85 * carry * held, p.carries === 'across' ? carry * held : 0]), flowing);
   /** What they do to pass the time, and how much of it is to be seen. */
   const passes = p.acting > 0 && p.act ? smooth(p.acting) : 0;
   const act = passes > 0 ? ACTS[p.act!.what].at(clamp(p.act!.u / ACTS[p.act!.what].long, 0, 1)) : null;
@@ -512,7 +537,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean): Reaching['to'] {
       for (let i = 0; i < 3; i++) key.r[i]! += (contact.r[i]! - best!.r[i]!) * near;
       if (skill < 1) key.d = arc(key.d, contact.d, near, ZERO);
       // The hand that went up to the ball then goes to where this one is.
-      if (above) key.aim = POINTS * smooth((key.l[1] - 1.3) / 0.2) * (1 - smooth((when + 0.32) / 0.2));
+      if (above) key.aim = POINTS * smooth((key.l[1] - 1.15) / 0.45) * (1 - smooth((when + 0.32) / 0.2));
       // For a ball that is higher than it was then they lean over less.
       if (above) key.tilt = (key.tilt ?? 0) * (1 - clamp(higher * 2.5, 0, 0.6) * near);
       return mixKey(from, key, muchOf(when, since));
@@ -787,17 +812,25 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean): Reaching['to'] {
   if (missed.much > 0) shoulderOf(-1, j.handR, j.shR);
 
   const [looseL, looseR] = looseOf(rest, p.left);
+  /** How far a wrist, an elbow or the racket turns around in this picture at the most. At a hit all of it is as the stroke wants it. */
+  const most = (ROLLS / Math.max(0.05, 1 - near)) * p.dt;
   /** From the hand around a handle that points to `dir` back to the wrist: as much towards the elbow as a wrist allows. */
-  const wristOf = (at: THREE.Vector3, shoulder: THREE.Vector3, pole: THREE.Vector3, long: number, out: THREE.Vector3, bend: readonly [number, number]): void => {
+  const wristOf = (at: THREE.Vector3, shoulder: THREE.Vector3, pole: THREE.Vector3, long: number, out: THREE.Vector3, bend: readonly [number, number], was: N3 | null): N3 => {
     const to = tmp.a.copy(shoulder).addScaledVector(pole, 0.28).sub(at).normalize();
     const angle = clamp(Math.acos(clamp(to.dot(j.dir), -1, 1)), bend[0], bend[1]);
     const side = tmp.b.copy(to).addScaledVector(j.dir, -to.dot(j.dir));
     if (side.lengthSq() < 1e-5) side.set(0, -1, 0).addScaledVector(j.dir, j.dir.y);
-    side.normalize();
+    const now = steady(was, side, j.dir, most);
     out.copy(at).addScaledVector(j.dir, Math.cos(angle) * long).addScaledVector(side, Math.sin(angle) * long);
+    return now;
   };
   // An arm gives way to the glass, the fence and the wire: it bends, instead of pushing the whole body away. At a hit nothing changes, because then the racket has to be on the ball.
   const giving = smooth((a.swings.reduce((least, s) => Math.min(least, Math.abs(t - s.t)), 9) - 0.01) / 0.1);
+  /** No arm folds so far that the hand is in the shoulder: on its way past it goes around, in front of it. */
+  const unfolds = (h: THREE.Vector3, shoulder: THREE.Vector3, side: 1 | -1): void => {
+    const least = FOLDS * (D.upper + D.fore);
+    h.addScaledVector(tmp.a.set(0.35 * side, -0.2, 0.9).applyMatrix4(rot.chest), (side > 0 ? 1 : giving) * least * Math.exp(-((h.distanceTo(shoulder) / least) ** 2)));
+  };
   const gives = (h: THREE.Vector3): void => {
     let [x, z] = toWorld(h.x, h.z);
     x += a.x;
@@ -805,8 +838,9 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean): Reaching['to'] {
     /** As far from a wall as this may be, closer and closer but never through it. */
     const held = (far: number): number => (far < GIVES ? mix(far, GIVES * Math.exp(far / GIVES - 1), giving) : far);
     const side = a.out ? -1 : 1;
-    const beside = Math.abs(z) > GATE && Math.abs(z) < HALF_LENGTH + 0.3 && (!a.out || Math.abs(x) > HALF_WIDTH - 0.6);
-    if (beside) x = Math.sign(x) * (HALF_WIDTH - side * (THICK + held(side * (HALF_WIDTH - Math.abs(x)) - THICK)));
+    // Bit by bit beside the opening and past the corner, so that an arm doesn't jump there.
+    const beside = smooth((Math.abs(z) - GATE) / OPENS + 1) * smooth((HALF_LENGTH + 0.3 - Math.abs(z)) / 0.3 + 1) * (a.out ? smooth((Math.abs(x) - HALF_WIDTH + 0.6) / 0.3) : 1);
+    if (beside > 0) x = mix(x, Math.sign(x) * (HALF_WIDTH - side * (THICK + held(side * (HALF_WIDTH - Math.abs(x)) - THICK))), beside);
     if (!a.out) z = Math.sign(z) * (HALF_LENGTH - THICK - held(HALF_LENGTH - THICK - Math.abs(z)));
     const [lx, lz] = toLocal(x - a.x, z - a.z);
     h.x = lx;
@@ -822,7 +856,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean): Reaching['to'] {
     Qs.arm.setFromRotationMatrix(m);
     const clav = tmp.q.setFromRotationMatrix(rot.chest);
     Qs.d.copy(l.arm).invert().multiply(clav.invert()).multiply(Qs.arm);
-    const roll = twistOf(Qs.d);
+    const roll = skinOf(twistOf(Qs.d));
     set(A2, orient(tmp.m, shoulder, j.up, front));
     orient(tmp.m, shoulder, j.up, front);
     set(A, tmp.m.makeRotationFromQuaternion(Qs.arm.multiply(tmp.r.setFromAxisAngle(TURN, -roll * 0.6))).setPosition(shoulder));
@@ -831,7 +865,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean): Reaching['to'] {
     Qs.hand.copy(Qs.fore).multiply(l.hand);
     if (turned) Qs.hand.slerp(tmp.q.setFromRotationMatrix(turned), much);
     Qs.d.copy(Qs.fore).invert().multiply(Qs.hand).multiply(tmp.q.copy(l.hand).invert());
-    const wind = twistOf(Qs.d);
+    const wind = skinOf(twistOf(Qs.d));
     set(F, tmp.m.makeRotationFromQuaternion(tmp.q.copy(Qs.fore).multiply(tmp.r.setFromAxisAngle(TURN, wind * 0.2))).setPosition(elbow));
     set(F2, tmp.m.makeRotationFromQuaternion(tmp.q.copy(Qs.fore).multiply(tmp.r.setFromAxisAngle(TURN, wind * 0.7))).setPosition(elbow));
     set(H, tmp.m.makeRotationFromQuaternion(Qs.hand).setPosition(wrist));
@@ -844,7 +878,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean): Reaching['to'] {
     if (pumpR > 0) j.pole.normalize().lerp(j.swayR, pumpR);
   }
   j.fist.copy(j.handR);
-  wristOf(j.fist, j.shR, j.pole, D.fist, j.handR, [1.75, 2.75]);
+  let wrist = wristOf(j.fist, j.shR, j.pole, D.fist, j.handR, [1.75, 2.75], p.holds[3]!);
   // What the arm is still short of a ball, the whole body goes further: a hop for a high one, the knees for a low one.
   let spare = 0;
   for (let i = 0; i < 7 && missed.much > 0; i++) {
@@ -873,11 +907,14 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean): Reaching['to'] {
     hop += Math.max(0, d.y);
     trunk();
     shoulderOf(-1, j.fist, j.shR);
-    wristOf(j.fist, j.shR, j.pole, D.fist, j.handR, [1.75, 2.75]);
+    wrist = wristOf(j.fist, j.shR, j.pole, D.fist, j.handR, [1.75, 2.75], p.holds[3]!);
   }
   if (asks) return went;
+  p.holds[3] = wrist;
   const wanted = tmp.c.copy(j.handR).sub(j.fist).clone();
+  unfolds(j.handR, j.shR, -1);
   gives(j.handR);
+  p.holds[1] = steady(p.holds[1]!, j.pole, tmp.a.subVectors(j.handR, j.shR), most);
   reach(j.shR, j.handR, D.upper, D.fore, j.pole, j.elR);
   j.fist.copy(j.handR).sub(wanted);
   const handle = orient(M(), j.handR, wanted, j.dir);
@@ -885,6 +922,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean): Reaching['to'] {
   j.front.set(0.15, 0.1, 1);
   if (act?.face) j.front.lerp(tmp.a.set(...act.face).applyMatrix4(rot.chest), passes);
   if (act?.roll) j.front.applyAxisAngle(j.dir, act.roll);
+  p.holds[2] = steady(p.holds[2]!, j.front, j.dir, most, true);
   put(B.racket, j.fist, orient(M(), j.fist, j.dir, j.front));
 
   let ly = eyes;
@@ -928,7 +966,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean): Reaching['to'] {
   }
   if (hold > 0.01) {
     const throat = j.grip.copy(j.fist).addScaledVector(j.dir, 0.125 * D.s);
-    wristOf(throat, j.shL, j.pole, D.palm, j.ankle, [1.5, 2.1]);
+    p.holds[4] = wristOf(throat, j.shL, j.pole, D.palm, j.ankle, [1.5, 2.1], p.holds[4]!);
     palm = orient(M(), j.ankle, tmp.a.copy(j.ankle).sub(throat), j.dir);
     much = smooth(hold);
     j.handL.lerp(j.ankle, much);
@@ -946,7 +984,9 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean): Reaching['to'] {
     if (palm && much > 0) does.makeRotationFromQuaternion(tmp.q.setFromRotationMatrix(palm).slerp(tmp.r.setFromRotationMatrix(does), passes / (passes + much)));
     [palm, much] = [does, Math.max(much, passes)];
   }
+  unfolds(j.handL, j.shL, 1);
   gives(j.handL);
+  p.holds[0] = steady(p.holds[0]!, j.pole, tmp.a.subVectors(j.handL, j.shL), most);
   reach(j.shL, j.handL, D.upper, D.fore, j.pole, j.elL);
   arm(1, j.shL, j.elL, j.handL, looseL, palm, much);
 
