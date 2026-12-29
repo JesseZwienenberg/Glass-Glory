@@ -70,7 +70,7 @@ export const DROP_TEXT = 'Hardly any: with slice and aimed short it is a drop sh
 export const SPIN_TEXT: Record<SpinDial['kind'], { less: string; usual: string; more: string; all: string }> = {
   slice: {
     less: 'Little slice: safer, but it comes up off the glass.', usual: 'Your usual slice.',
-    more: 'More slice: lower off the glass, less control.', all: 'All your slice: it dies at the glass, if you keep it in.',
+    more: 'More slice: lower off the glass, less control.', all: 'All your slice: very low off the glass, if you keep it in.',
   },
   side: {
     less: 'Little side spin: safer, and easier for them.', usual: 'Your usual side spin.',

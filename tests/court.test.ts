@@ -95,7 +95,7 @@ describe('where a ball may go', () => {
     expect(hit(ball).end).toBe(End.SecondBounce);
   });
 
-  test('a ball with topspin that bounces in and flies back over the net wins the point too, and a flat one dies at the glass', () => {
+  test('a ball with topspin that bounces in and flies back over the net wins the point too, and a flat one does not', () => {
     const flat = through([0, -1.5, 2.9], [0, 6, 0.033], 0.3);
     const f = hit({ ...flat, wx: -250 });
     expect(f.bounced).toBe(true);
