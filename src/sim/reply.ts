@@ -300,7 +300,7 @@ export function foreseeReply(
         else {
           const arm = armTime(Math.min(legs.stretch, Math.hypot(x - b.x, d - own)), z);
           if (time + (1 - REFLEX.blink) * read < arm) continue;
-          reflex = reflexOf(time - arm);
+          reflex = reflexOf(time - arm, ph.ready);
         }
       }
       if (slack > before) before = slack;
@@ -325,7 +325,7 @@ export function foreseeReply(
       if (bt[j]! - time > toSide) most = Math.max(most, slack);
       else if (slack > before) before = slack;
       if (slack <= 0 || (over === 1 && bt[j]! - time >= toSide)) continue;
-      const reflex = ph.human && bk[j] === Kind.Ground ? reflexOf(bt[j]! - read - armTime(Math.min(legs.stretch, Math.hypot(x - b.x, d - own)), z)) : 0;
+      const reflex = ph.human && bk[j] === Kind.Ground ? reflexOf(bt[j]! - read - armTime(Math.min(legs.stretch, Math.hypot(x - b.x, d - own)), z), ph.ready) : 0;
       offer(bk[j]! as ContactKind, i, slack, x, d, z, bs[j]!, roomScore(x, d), bt[j]! - time, reflex);
     }
     if (over === 0 || !ph.outside) continue;
