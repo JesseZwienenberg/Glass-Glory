@@ -678,3 +678,5 @@ One line each: what was chosen, and why.
 - **Computer players play more bandejas, by hand**: it costs them nothing, it is what professionals do, and Jesse sees what a good bandeja is for.
 - **The rulo stays**: from far back it wins as much as the víbora did, but by the fence and with more mistakes, and Jesse likes to play it.
 - **An arm that reaches for a passing ball aims at the nearest place itself, not at the nearest of a few looks ahead** (29 December): those looks moved along with every picture, so the arm trembled. And when the same ball comes by again off the glass, the arm folds and stretches in a moment (`FOLDS_AT`) instead of in one picture.
+- **A hard volley gets a punch on top of the filmed stroke, and not other films**: the match that was measured has only a few hard volleys, and with those alone everybody would hit the same one.
+- **How hard a stroke looks comes from the ball, and not from the power I chose**: a full volley from below the tape leaves at 50 km/h, and a big swing for that would be the same fault the other way around.

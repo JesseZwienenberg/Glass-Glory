@@ -10,9 +10,10 @@ import { B, holds, inside, orient, other, type Dims, type Figure, type Joints } 
 import { farTo, lungeSteps, lungeSwing, lungeWay } from './lunge.ts';
 import { ACTS, type Act } from './manner.ts';
 import { ABOVE, AWAY, OVER, CARRIED, CARRY, NECK, RAISED, READY, RELAXED, SHORT, SLUMP, SPIN, SPLIT_FROM, SPLIT_TOP, SWINGS, TOGETHER, UP, meets, upTo, type Cue, type Key, type N3, type Puppet, type Reaching, type Sides, type SwingKind, type Swinging } from './motion.ts';
+import { hurried, hurryFor, punchFor, punchOf, punches } from './punch.ts';
 import { baseYaw, mix, smooth, wrap, type P2 } from './space.ts';
 import { ALERT, PRO, SERVER, dip } from './strokes.ts';
-import { LASTS, goingOf, momentOf, muchOf, startOf, type Going, type Landing, type Moment } from './take.ts';
+import { LASTS, goingOf, momentOf, muchOf, paceOf, startOf, type Going, type Landing, type Moment } from './take.ts';
 import { TAKES } from './takes.ts';
 
 const V = (x = 0, y = 0, z = 0): THREE.Vector3 => new THREE.Vector3(x, y, z);
@@ -68,7 +69,7 @@ function steady(was: N3 | null, to: THREE.Vector3, axis: THREE.Vector3, most: nu
 
 /** Metres along the racket, from the hand, where its face is; and how much room the back and both legs need for it, to both sides and to the front or `up`. */
 const FACE = [0.16, 0.24, 0.32, 0.4] as const;
-const ROOM = [{ wide: 0.32, deep: 0.22, up: 0 }, { wide: 0.24, deep: 0.19, up: 0.8 }, { wide: 0.24, deep: 0.19, up: 0.8 }] as const;
+const ROOM = [{ wide: 0.32, deep: 0.22, up: 0 }, { wide: 0.24, deep: 0.21, up: 0.8 }, { wide: 0.24, deep: 0.21, up: 0.8 }] as const;
 /** And past the end of the back or a leg less and less, over so many metres. How quickly the arm goes around them. */
 const ENDS = 0.12;
 const SWERVES = 45;
@@ -144,13 +145,13 @@ const BEFORE = 0.34;
 const AFTER = 0.5;
 type Ease = (q: number) => number;
 /** From one pose to the next: into the ball the hand speeds up and the racket whips through after it, then both run out. The hand first, then the racket. */
-interface Pace { usual: Ease; hit: readonly [Ease, Ease]; out: readonly [Ease, Ease] }
+interface Pace { usual: Ease; hit: readonly [Ease, Ease]; out: readonly [Ease, Ease]; round?: number }
 /** They stop for a moment in every pose. */
 const HALTING: Pace = { usual: smooth, hit: [(q) => q ** 2, (q) => q ** 3], out: [(q) => 1 - (1 - q) ** 1.8, (q) => 1 - (1 - q) ** 2.2] };
 /** One movement from beginning to end. */
-const FLOWING: Pace = { usual: (q) => q, hit: [(q) => q ** 1.3, (q) => q ** 1.7], out: [(q) => 1 - (1 - q) ** 1.25, (q) => 1 - (1 - q) ** 1.4] };
-/** Seconds over which a flowing movement is rounded off, away from the ball. */
-const ROUND = 0.06;
+const FLOWING: Pace = { usual: (q) => q, hit: [(q) => q ** 1.3, (q) => q ** 1.7], out: [(q) => 1 - (1 - q) ** 1.25, (q) => 1 - (1 - q) ** 1.4], round: 0.06 };
+/** A short swing that goes through the ball as hard as it can. `round`: seconds over which a movement is rounded off, away from the ball. */
+const PUNCHING: Pace = { usual: smooth, hit: [(q) => q ** 1.7, (q) => q ** 2.3], out: [(q) => 1 - (1 - q) ** 1.7, (q) => 1 - (1 - q) ** 2.2], round: 0.04 };
 
 /** How far the knees of somebody who plays well bend at most, in metres that the hips go down, and how much further the back does, in radians. */
 const DEEPEST = 0.42;
@@ -202,6 +203,9 @@ export const LEG = 0.98;
 /** From how much of a professional on somebody has their footwork as well, from 0 to 1. */
 const DANCES = 0.35;
 
+/** Strokes with a full swing, that go faster through a ball that is hit harder. */
+const DRIVES: ReadonlySet<SwingKind> = new Set(['fh', 'bh', 'dig', 'bhdig']);
+
 /** What a stroke looks like `u` seconds from the ball, from and to how somebody stands ready. */
 function during(spec: Swinging, contact: Key, ready: Key, u: number, pace: Pace): Key {
   const keys: Key[] = [{ ...ready, u: spec.prep[0]!.u - BEFORE }, ...spec.prep, contact, ...spec.after, { ...ready, u: spec.after.at(-1)!.u + AFTER }];
@@ -213,7 +217,7 @@ function during(spec: Swinging, contact: Key, ready: Key, u: number, pace: Pace)
     const [hand, racket] = k1.u === 0 ? pace.hit : k0.u === 0 ? pace.out : [pace.usual, pace.usual];
     return mixKey(k0, k1, hand(q), racket(q));
   };
-  const wide = pace === FLOWING ? Math.min(ROUND, Math.abs(u) * 0.6) : 0;
+  const wide = Math.min(pace.round ?? 0, Math.abs(u) * 0.6);
   if (wide < 0.004) return at(u);
   let key = at(u);
   for (let n = 1; n < 5; n++) key = mixKey(key, at(u + wide * [0, -1, 1, -0.5, 0.5][n]!), 1 / (n + 1));
@@ -474,6 +478,8 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean): Reaching['to'] {
   let flows = false;
   /** How far the ball is from where this swing would meet it by itself, and how near that moment is. */
   const missed = { much: 0, x: 0, z: 0 };
+  /** How much further back the hand is because the ball is hit hard: the arm does that alone, the body doesn't go along. */
+  const whips = V();
   /** The hit before this one. */
   let earlier = -Infinity;
   for (const s of a.swings) {
@@ -492,6 +498,10 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean): Reaching['to'] {
     const skill = pro || take ? a.skill : 0;
     const both = pro ? [fun, pro] : [fun];
     const since = s.since ?? 9;
+    /** How hard this ball is hit: a volley becomes a punch, and a drive goes faster through the ball. */
+    const has = take ? paceOf(take) : 1.5;
+    const punch = s.pace && s.to && !lunge && (s.kind === 'vol' || s.kind === 'bhvol') ? punchFor(s.pace, has, since) : 0;
+    const hurry = s.pace && take && DRIVES.has(s.kind) ? hurryFor(s.pace) : 1;
     const first = take ? startOf(since) : Math.min(...both.map((x) => x.prep[0]!.u - BEFORE));
     const last = Math.max(...both.map((x) => x.after.at(-1)!.u + AFTER), take ? LASTS : 0);
     if (u < first || u > last) continue;
@@ -590,15 +600,34 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean): Reaching['to'] {
     hipTwist = at(u + 0.075).twist;
     chestTwist = at(u + 0.03).twist;
     let busier = calm;
+    const whip = V();
     if (take) {
       const much = muchOf(u, since);
       hipTwist -= key.twist;
       chestTwist -= key.twist;
-      key = mixKey(key, taken(u), skill);
+      const filmed = taken(u);
+      // The arm goes faster through a ball that is hit harder, and the hips stay where they were on the way.
+      if (hurry > 1) {
+        const { r, d, twist } = taken(hurried(u, hurry));
+        whip.set(...r).sub(tmp.a.set(...filmed.r)).multiplyScalar(skill);
+        Object.assign(filmed, { r, d, twist });
+      }
+      key = mixKey(key, filmed, skill);
       hipTwist = key.twist + hipTwist * (1 - skill);
       chestTwist = key.twist + chestTwist * (1 - skill);
       busier = mix(calm, much, skill);
       if (skill > DANCES && much > 0.5) dance = { ...momentOf(take, u), going: goingOf(take, u), faces: baseYaw(p.seat) + (s.yaw ?? 0) };
+    }
+    if (punch > 0) {
+      const [x, z] = toLocal(s.to!.x, s.to!.z);
+      const spec = punchOf(contact, s.kind === 'vol' ? 1 : -1, { x, z });
+      const [own, much] = [key, punch * punches(u, since)];
+      const hits = (when: number): Key => during(spec, contact, own, when, PUNCHING);
+      hipTwist += much * (hits(u + 0.05).twist - key.twist);
+      chestTwist += much * (hits(u + 0.02).twist - key.twist);
+      key = mixKey(key, hits(u), much, much, p.sidesOf(`punch ${name}`));
+      whip.set(...key.r).sub(tmp.a.set(...own.r));
+      busier = Math.max(busier, much * smooth((0.75 - u) / 0.3));
     }
     if (over < 1) {
       key = mixKey(before.key, key, over, over, p.sidesOf(`next ${name}`));
@@ -606,6 +635,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean): Reaching['to'] {
       chestTwist = mix(before.chest, chestTwist, over);
       busier *= over;
     }
+    whips.lerp(whip.multiplyScalar(D.s), over);
     near = Math.max(near, Math.min(1, Math.max(0, 1.4 - Math.abs(u + 0.04) / 0.13)));
     if (above) overhead = busier;
     inSwing = Math.max(inSwing, busier);
@@ -977,7 +1007,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean): Reaching['to'] {
   // What the arm is still short of a ball, the whole body goes further: a hop for a high one, the knees for a low one.
   let spare = 0;
   for (let i = 0; i < 7 && missed.much > 0; i++) {
-    const d = tmp.a.copy(j.handR).sub(j.shR);
+    const d = tmp.a.copy(j.handR).sub(whips).sub(j.shR);
     const far = d.length() - (D.upper + D.fore) * 0.998;
     // Only at the ball it has to be exact.
     if (i === 0) spare = Math.max(0, far) * (1 - smooth(missed.much * 2 - 1));

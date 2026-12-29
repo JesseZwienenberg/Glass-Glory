@@ -169,6 +169,8 @@ export interface Asked {
   luck: number;
   /** The take they are in already, when they choose another stroke at the last moment: then one that goes about the same way is best. */
   was?: number | undefined;
+  /** How fast the racket has to go, in metres per second, when that is known. */
+  pace?: number | undefined;
 }
 export const EARLIER = 0.6;
 export const LATER = 0.5;
@@ -181,6 +183,24 @@ function endsOf(take: Take): { from: P2; to: P2 } {
   if (!ends) waysOf.set(take, (ends = { from: rootOf(take, -EARLIER), to: rootOf(take, LATER) }));
   return ends;
 }
+
+const paces = new Map<Take, number>();
+/** Where the middle of the racket is, for somebody of 1.8 m. */
+function racketAt(take: Take, u: number): N3 {
+  const m = momentOf(take, u);
+  const turn = m.yaw + m.twist;
+  const [upR, foreR, racket] = [m.upR, m.foreR, m.racket];
+  return [m.root.x - 0.18 * Math.cos(turn) + 0.29 * upR[0] + 0.26 * foreR[0] + 0.38 * racket[0], 0.29 * upR[1] + 0.26 * foreR[1] + 0.38 * racket[1], m.root.z + 0.18 * Math.sin(turn) + 0.29 * upR[2] + 0.26 * foreR[2] + 0.38 * racket[2]];
+}
+/** How fast the racket goes to the net at the hit, in metres per second. */
+export function paceOf(take: Take): number {
+  let pace = paces.get(take);
+  if (pace === undefined) paces.set(take, (pace = (racketAt(take, 0.03)[2] - racketAt(take, -0.03)[2]) / 0.06));
+  return pace;
+}
+/** Strokes for which it matters how hard the ball is hit, and the most that a take has of that. */
+const HARD: readonly SwingKind[] = ['vol', 'bhvol', 'fh', 'bh'];
+const FASTEST = 9;
 
 /** The take that fits a stroke best: a ball at that height, for somebody who comes from there. */
 export function takeFor(a: Asked): number | undefined {
@@ -198,6 +218,7 @@ export function takeFor(a: Asked): number | undefined {
     const chance = Math.sin((a.luck * 97 + i) * 12.9898) * 43758.5453;
     let cost = ((y - take.at[1]!) / (smash ? 0.28 : 0.22)) ** 2 + ((a.from.x - from.x) ** 2 + (a.from.z - from.z) ** 2) / 0.5 + ((a.to.x - to.x) ** 2 + (a.to.z - to.z) ** 2) / 1.2
       + ((a.net - take.net) / 4) ** 2 + (smash ? 3 : 2.2) * (chance - Math.floor(chance));
+    if (a.pace !== undefined && HARD.includes(take.kind)) cost += ((Math.min(FASTEST, a.pace) - clamp(paceOf(take), 0, FASTEST)) / 6.5) ** 2;
     if (was && on) {
       const root = rootOf(take, -LAST);
       cost += ((on.x - was.at[0]! - root.x + take.at[0]!) ** 2 + (on.z - was.at[2]! - root.z + take.at[2]!) ** 2) / 0.05;
