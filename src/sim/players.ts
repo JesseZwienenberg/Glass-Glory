@@ -1,4 +1,5 @@
 import type { Mind } from './context.ts';
+import { NOW, Rules } from './craft.ts';
 import { LEVELS } from './levels.ts';
 import { Rng, hash, hashText } from './rng.ts';
 import { flairOf } from './signature.ts';
@@ -20,10 +21,10 @@ interface StyleSpec {
 
 /** The characters you meet on court. Each one is strong somewhere and beatable somewhere else. */
 export const STYLE_SPECS: Record<Style, StyleSpec> = {
-  allRounder: { attributes: {}, talent: [1.77, -0.045], taste: {}, bold: 0, rush: 0, netDepth: 3.2 },
+  allRounder: { attributes: {}, talent: [1.8, -0.049], taste: {}, bold: 0, rush: 0, netDepth: 3.2 },
   wall: {
     attributes: { glass: 16, stamina: 10, composure: 7, lob: 6, smash: -16, overhead: -9, net: -10, speed: -6 },
-    talent: [1.87, -0.3],
+    talent: [1.89, -0.3],
     taste: { lob: 0.03, smash: -0.04, kick: -0.04, drop: -0.03 },
     bold: -0.01,
     rush: -0.015,
@@ -31,7 +32,7 @@ export const STYLE_SPECS: Record<Style, StyleSpec> = {
   },
   netHunter: {
     attributes: { net: 16, overhead: 8, anticipation: 5, speed: 3, glass: -16, lob: -6, ground: -6 },
-    talent: [1.58, 0.07],
+    talent: [1.73, 0.064],
     taste: { volley: 0.03, chiquita: 0.03, bandeja: 0.02 },
     bold: 0.01,
     rush: 0.04,
@@ -39,7 +40,7 @@ export const STYLE_SPECS: Record<Style, StyleSpec> = {
   },
   lobber: {
     attributes: { lob: 18, touch: 6, composure: 6, glass: 4, smash: -14, ground: -10, speed: -4 },
-    talent: [1.98, -0.435],
+    talent: [2.1, -0.506],
     taste: { lob: 0.045, smash: -0.03 },
     bold: -0.01,
     rush: -0.02,
@@ -47,7 +48,7 @@ export const STYLE_SPECS: Record<Style, StyleSpec> = {
   },
   bomber: {
     attributes: { smash: 22, ground: 8, serve: 4, glass: -12, touch: -10, composure: -6, speed: -4 },
-    talent: [1.94, 0.19],
+    talent: [1.85, 0.155],
     taste: { smash: 0.06, kick: 0.05, ground: 0.02, chiquita: -0.03 },
     bold: 0.03,
     rush: 0.02,
@@ -55,7 +56,7 @@ export const STYLE_SPECS: Record<Style, StyleSpec> = {
   },
   exTennis: {
     attributes: { ground: 18, serve: 10, speed: 4, smash: 4, glass: -22, lob: -6, touch: -6 },
-    talent: [0.27, 0.07],
+    talent: [-0.09, 0.219],
     taste: { ground: 0.05, bajada: 0.02, lob: -0.04, bandeja: -0.02 },
     bold: 0.01,
     rush: 0.06,
@@ -63,7 +64,7 @@ export const STYLE_SPECS: Record<Style, StyleSpec> = {
   },
   counterpuncher: {
     attributes: { speed: 14, anticipation: 10, glass: 5, smash: -14, net: -8, serve: -8, overhead: -6 },
-    talent: [1.1, -0.035],
+    talent: [1.12, 0.037],
     taste: { block: 0.02, chiquita: 0.03, smash: -0.02 },
     bold: -0.01,
     rush: -0.01,
@@ -71,7 +72,7 @@ export const STYLE_SPECS: Record<Style, StyleSpec> = {
   },
   magician: {
     attributes: { touch: 20, overhead: 10, lob: 5, net: 3, stamina: -12, composure: -6, speed: -5, ground: -5 },
-    talent: [2.28, 0.08],
+    talent: [2.42, -0.017],
     taste: { drop: 0.035, vibora: 0.03, rulo: 0.03, chiquita: 0.025 },
     bold: 0.01,
     rush: 0,
@@ -82,17 +83,23 @@ export const STYLE_SPECS: Record<Style, StyleSpec> = {
 /** The average attribute of somebody with this rating. */
 export const attributeLevel = (rating: number): number => 72.6 - 3.95 * rating;
 
+/** The `talent` of every style before `Rules.Reflex`, from when they had time for everything. The puzzles need the same people as when they were made. */
+const TALENT_BEFORE: Record<Style, readonly [number, number]> = {
+  allRounder: [1.77, -0.045], wall: [1.87, -0.3], netHunter: [1.58, 0.07], lobber: [1.98, -0.435],
+  bomber: [1.94, 0.19], exTennis: [0.27, 0.07], counterpuncher: [1.1, -0.035], magician: [2.28, 0.08],
+};
+
 /** What this style gets on top of the average attribute, so that a rating means the same for everybody. */
-export function talentOf(style: Style, rating: number): number {
-  const [middle, perLevel] = STYLE_SPECS[style].talent;
+export function talentOf(style: Style, rating: number, rules: Rules = NOW): number {
+  const [middle, perLevel] = rules < Rules.Reflex ? TALENT_BEFORE[style] : STYLE_SPECS[style].talent;
   return middle + perLevel * (rating - 5);
 }
 
 /** The other way around: the level that belongs to these attributes, whatever the rating says. */
-export function levelOf(attributes: Attributes, style: Style): number {
+export function levelOf(attributes: Attributes, style: Style, rules: Rules = NOW): number {
   const mean = ATTRIBUTES.reduce((s, k) => s + attributes[k], 0) / ATTRIBUTES.length;
   // The average is a straight line in the level, so two points are enough to read it backwards.
-  const at = (level: number): number => attributeLevel(level) + talentOf(style, level);
+  const at = (level: number): number => attributeLevel(level) + talentOf(style, level, rules);
   return (at(0) - mean) / (at(0) - at(1));
 }
 
@@ -115,10 +122,10 @@ const clamp = (v: number): number => Math.max(1, Math.min(99, v));
 export const raised = (a: Attributes, by: number): Attributes =>
   Object.fromEntries(ATTRIBUTES.map((k) => [k, Math.round(clamp(a[k] + by) * 10) / 10])) as Attributes;
 
-export function attributesFor(rating: number, style: Style, seed: number): Attributes {
+export function attributesFor(rating: number, style: Style, seed: number, rules: Rules = NOW): Attributes {
   const rng = new Rng(hash(seed, 11));
   const spec = STYLE_SPECS[style];
-  const base = attributeLevel(rating) + talentOf(style, rating);
+  const base = attributeLevel(rating) + talentOf(style, rating, rules);
   const raw = ATTRIBUTES.map((k) => (spec.attributes[k] ?? 0) + rng.tri() * 9);
   // Luck moves talent from one place to another, but never makes the player better overall.
   const mean = raw.reduce((s, v) => s + v, 0) / raw.length;
@@ -135,6 +142,8 @@ export interface PlayerSeed {
   rating: number;
   style?: Style;
   side?: Side;
+  /** The rules that they are for. People from before have the talent of then. */
+  rules?: Rules;
 }
 
 /** Builds a player from an id and a rating. The same input always gives the same player. */
@@ -148,7 +157,7 @@ export function makePlayer(from: PlayerSeed): SimPlayer {
     id: from.id,
     name: from.name ?? from.id,
     rating: from.rating,
-    attributes: attributesFor(from.rating, style, seed),
+    attributes: attributesFor(from.rating, style, seed, from.rules),
     style,
     side,
     leftHanded: rng.next() < 0.11,

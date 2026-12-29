@@ -145,6 +145,32 @@ const steepOf = (depth: number, z: number): number => (z - LEAP.net) / Math.max(
  * harder. Slower than `slow` across the floor, in m/s, it has come off the net.
  */
 export const BY_NET = { near: 0.07, foot: 0.9, high: 0.8, tight: 1, slow: 5 };
+/**
+ * How long ago a ball was hit decides what somebody can do with it. Until they have read it (`Body.delay`) nothing happens, and then the racket still has to get
+ * there: from in front of the body, `high` metres up, it takes a second for every `arm` metres further than `near`. What is left of the time after that is what they have to
+ * get ready. With `none` seconds of it or less a ball out of the air or right off the turf is a reflex: they put the racket in front of it, and where it goes from there
+ * is luck. From `all` on they have the time that a volley asks for. A ball that comes straight at the racket is touched a bit sooner than they know what they do: `blink` of
+ * the time to read it is enough for that.
+ */
+export const REFLEX = { near: 0.4, high: 1.1, arm: 6.5, none: 0.1, all: 0.36, blink: 0.55, run: 0.03 };
+/** Seconds until these eyes and hands have read the ball. Whoever is still running is late with the legs (`CAUGHT` in `rally.ts`), but most of that, `run` seconds for every metre per second, is not true for the racket. */
+export const readBy = (b: Body): number => Math.max(0, b.delay - REFLEX.run * Math.hypot(b.vx, b.vy));
+/** Seconds that a racket takes to a ball this far from the body across the floor, and this high. */
+export const armTime = (away: number, z: number): number => Math.max(0, Math.sqrt(away * away + (z - REFLEX.high) ** 2) - REFLEX.near) / REFLEX.arm;
+/** How much of a reflex it is, 0 to 1, for whoever has had this many seconds since they had read the ball and got the racket there. */
+export const reflexOf = (time: number): number => 1 - share((time - REFLEX.none) / (REFLEX.all - REFLEX.none));
+/**
+ * An overhead asks for more: turn, get the racket up and get under it. Nobody hits one within `least` seconds after they have read the ball, `all` is what it takes to do
+ * it well, and it has to come down, at `falls` metres per second at the least. Until then a ball above the head is a high volley, up to `high` metres. With less time than `calm`,
+ * or while it hardly comes down (`drops`), there is only the smash: a bandeja, a víbora, a rulo and a kick are for a ball that they have waited for.
+ */
+export const PREPARED = { least: 0.4, calm: 0.55, all: 0.85, falls: 1, drops: 2, well: 3.2, high: 2.6 };
+/** How far somebody is from being ready for an overhead, from 0 to 1. `down` is how fast the ball falls. */
+export const scantOf = (time: number, down: number): number =>
+  Math.max(1 - share((time - PREPARED.least) / (PREPARED.all - PREPARED.least)), 0.6 * (1 - share((down - PREPARED.falls) / (PREPARED.well - PREPARED.falls))));
+/** Whether there is an overhead at all. */
+export const ripe = (time: number, down: number): boolean => time >= PREPARED.least && down >= PREPARED.falls;
+
 /** Whether this ball lies right in front of their own net, so that the only way is up. */
 export const atFoot = (c: Pick<Contact, 'guarded' | 'kind' | 'x' | 'y' | 'z'>): boolean =>
   c.guarded && (c.kind === Kind.Ground || c.kind === Kind.Volley) && Math.abs(c.y) < BY_NET.foot && c.z < BY_NET.high;
@@ -242,6 +268,16 @@ export class Contact {
   walk = 0;
   /** How much higher over the net than it was meant this ball may come up, in metres: see `CRAFT.rise`; filled in by `gauge`. */
   rise = 0;
+  /** Seconds that they had for it once they had read it. Endless for points from before `Rules.Reflex`. */
+  time = Infinity;
+  /** How much of a reflex it is, 0 to 1: see `REFLEX`. */
+  reflex = 0;
+  /** How far they are from being ready for an overhead, 0 to 1: see `PREPARED`. */
+  scant = 0;
+  /** How much it costs to send it another way than it came from, 0 to about 1: see `CRAFT.turn`; filled in by `gauge`. */
+  stiff = 0;
+  /** The spread that a reflex has whatever they do: see `CRAFT.reflex`; filled in by `gauge`. */
+  loose = 0;
   /** The signatures of whoever plays this ball; filled in by `gauge`. */
   flair: Flair | null = null;
 
@@ -293,6 +329,11 @@ export class Contact {
     this.heavy = o.heavy;
     this.walk = o.walk;
     this.rise = o.rise;
+    this.time = o.time;
+    this.reflex = o.reflex;
+    this.scant = o.scant;
+    this.stiff = o.stiff;
+    this.loose = o.loose;
     this.flair = o.flair;
   }
 
@@ -379,7 +420,7 @@ export function heightScore(kind: ContactKind, z: number, arm = true): number {
       if (arm) return z < ARM.from ? 1 - 0.8 * (ARM.from - z) : Math.max(ARM.least, 1 - ARM.less * Math.max(0, z - ARM.best));
       return z > 2.35 ? 1 : 0.75 + (0.25 * (z - OVERHEAD_FROM)) / 0.3;
     case Kind.Volley:
-      return z >= 1 ? 1 - 0.18 * Math.max(0, z - 1.6) : 0.5 + 0.5 * z;
+      return z >= 1 ? 1 - 0.18 * Math.max(0, z - 1.6) - 0.5 * Math.max(0, z - OVERHEAD_FROM) : 0.5 + 0.5 * z;
     default:
       return z >= 0.7 ? 1 - 0.22 * Math.max(0, z - 1.3) : 0.35 + 0.93 * z;
   }
@@ -438,6 +479,8 @@ export function findContacts(
   const chaser = seenAt > ready ? setOff(body, legs, seenAt, waker) : body;
   const wait = seenAt > ready ? seenAt : hold;
   const sprung = f.steep && Math.abs(f.bounceY) < SPRINGS_BY;
+  // When they have read it: what they do from then on is getting ready.
+  const read = f.human ? readBy(trail?.[0] ?? body) + hold : -Infinity;
   if (goes < n && legs.leap > 0) takeBack(f, goes, back, chaser, legs, wait, trail);
   // Whoever is not that used to it, and doesn't get there in time for that, still hits it like any other ball if they can.
   const caught = bestScore[Kind.Leap]! > 0 || bestScore[Kind.Over]! > 0;
@@ -457,10 +500,16 @@ export function findContacts(
     if (beyond && (z > OVERHEAD_FROM || stage === 0)) continue;
     if (stage === 1 && sprung && !beyond && f.vz[i]! > SPRINGS_UP) continue;
     if (stage > 1 && !beyond && ((f.climbs && z > heightOffGlass(depth)) || (f.shoots && f.vz[i]! > SHOOTS_UP))) continue;
+    const time = f.t[i]! - read;
+    const over = z > OVERHEAD_FROM && stage < 2 && !beyond;
+    // Above the head without the time for more, or while it still goes up: out of the air that is a high volley, and after the bounce they wait for it.
+    const early = f.human && over && !ripe(time, stage ? Infinity : -f.vz[i]!);
+    if (early && (stage > 0 || z > PREPARED.high)) continue;
+    if (stage < 2 && time < 0.3 && time + (1 - REFLEX.blink) * (read - hold) < armTime(Math.min(legs.stretch, Math.hypot(x - body.x, y - body.y)), z)) continue;
     const kind: ContactKind = beyond
       ? Kind.Outside
       : stage === 0
-        ? z > OVERHEAD_FROM
+        ? z > OVERHEAD_FROM && !early
           ? Kind.Overhead
           : Kind.Volley
         : z > OVERHEAD_FROM
@@ -510,6 +559,7 @@ export function findContacts(
     }
     if (slack <= 0) continue;
     let score = spare(kind, slack) * heightScore(kind, z, f.arm);
+    if (over && !early && f.human) score *= 1 - 0.5 * scantOf(time, stage ? Infinity : -f.vz[i]!);
     if (stage > 0) score *= roomScore(x, y) * (1 - 0.45 * half(f, i));
     // Everybody prefers to take the ball a little earlier and further forward.
     score *= 1 - 0.022 * Math.max(0, depth);
@@ -569,6 +619,9 @@ export function findContacts(
     c.halfVolley = stage > 0 ? half(f, i) : 0;
     c.slack = bestSlack[k]!;
     c.comfort = score;
+    c.time = c.t - read;
+    c.reflex = f.human && (k === Kind.Volley || k === Kind.Ground) ? reflexOf(c.time - armTime(Math.min(legs.stretch, Math.hypot(c.x - body.x, c.y - body.y)), c.z)) : 0;
+    c.scant = f.human && (k === Kind.Overhead || (k === Kind.High && c.walls === 0)) ? scantOf(c.time, k === Kind.High ? Infinity : -c.vz) : 0;
     c.walk = walkingUp(trail?.[0] ?? body, trail ? body : null, legs, c.t, back);
     // With time to spare a player steps around the ball to use the forehand.
     const offset = (c.x - body.x - body.vx * body.delay) * right;

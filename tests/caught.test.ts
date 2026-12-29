@@ -29,9 +29,11 @@ const context = (seed: number, rating: number): ReturnType<typeof contextOf> => 
 };
 
 /** Points in which somebody close to the net smashes as hard as they can, straight on. `after` gets the ones that fly back over the net, and can play the same smash `again` while one of the others is steered. */
-function smashes(rating: number, after: (r: Rally, smasher: number, film: Film, again: (steered: number) => Rally) => boolean, points = 5000): void {
+function smashes(rating: number, after: (r: Rally, smasher: number, film: Film, again: (steered: number) => Rally) => boolean, points = 5000, rules: Rules = NOW): void {
   for (let seed = 1; seed < points; seed++) {
-    const r = new Rally(context(seed, rating)).start(seed, seed % 4, seed % 2 === 0);
+    const ctx = context(seed, rating);
+    playBy(ctx, rules);
+    const r = new Rally(ctx).start(seed, seed % 4, seed % 2 === 0);
     r.history = [];
     const film = newFilm(r);
     while (!r.over) {
@@ -248,16 +250,20 @@ describe('on my screen', () => {
 });
 
 describe('on court', () => {
-  const films: { film: Film; i: number }[] = [];
-  smashes(0, (r, _, film) => {
-    if (r.over) return true;
-    const i = film.strokes.length;
-    const ch = { ...decide(r, newChoice()) };
-    if (ch.contact !== Kind.Leap && ch.contact !== Kind.Over) return true;
-    shoot(film, r, ch);
-    films.push({ film, i });
-    return films.length < 45;
-  });
+  const films: { film: Film; i: number; rules: Rules }[] = [];
+  // Before `Rules.Reflex` one of the others now and then got to a tap that was already on its way out. Nobody is that fast any more.
+  for (const [rules, count] of [[NOW, 45], [Rules.Wish, 90]] as const) {
+    const enough = films.length + count;
+    smashes(0, (r, _, film) => {
+      if (r.over) return true;
+      const i = film.strokes.length;
+      const ch = { ...decide(r, newChoice()) };
+      if (ch.contact !== Kind.Leap && ch.contact !== Kind.Over) return true;
+      shoot(film, r, ch);
+      films.push({ film, i, rules });
+      return films.length < enough;
+    }, 5000, rules);
+  }
 
   test('it is shown again after the point, but not a touch or a tap that they got back, and the text says what happened', () => {
     const names = { names: ['You', 'Bea', 'Cas', 'Dee'], me: 0 };
@@ -266,6 +272,8 @@ describe('on court', () => {
     let inside = 0;
     for (const { film, i } of films) {
       if (!film.over) continue;
+      // Hardly ever there are two in one point, and then the last one comes back.
+      if (film.strokes.slice(i + 1).some((s) => s.shot === 'tapout' || s.shot === 'hook')) continue;
       const { shot, hitter, path } = film.strokes[i]!;
       const last = i === film.strokes.length - 1;
       // On its way out, and gone unless one of the others was there before the fence.
@@ -292,7 +300,8 @@ describe('on court', () => {
     troupe.cast(['a', 'b', 'c', 'd'].map((id, i) => dress(id, bodyOf(id), i < 2)), [false, true, false, true], () => ({ group: new THREE.Group(), leave: () => {} }));
     const ball = { x: 0, y: 1, z: 0 };
     const at = new THREE.Vector3();
-    for (const { film, i } of films) {
+    for (const { film, i, rules } of films) {
+      if (rules !== NOW) continue;
       const s = film.strokes[i]!;
       const own = teamOf(s.hitter) === 0 ? 1 : -1;
       const { bones } = troupe.actors[s.hitter]!.figure;

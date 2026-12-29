@@ -75,9 +75,14 @@ export const Rules = {
   Wish: 30,
   /** Whoever is already running when that starts keeps the speed they have, instead of starting again from nothing. */
   Stride: 31,
+  /**
+   * What somebody can do with a ball depends on how long ago it was hit. With hardly any time it is a reflex: they get the racket in front of it, and that is
+   * all. An overhead takes time to get ready for and a ball that comes down. And a hard ball goes back best the way it came.
+   */
+  Reflex: 32,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
-export const NOW: Rules = Rules.Stride;
+export const NOW: Rules = Rules.Reflex;
 
 /** The average attribute of a level 8 and of the very best, a level 0. */
 const NOVICE = 41;
@@ -183,6 +188,19 @@ export const CRAFT = {
    * don't. `green` is how much more of such a ball counts at level 8, `more` how much higher everything comes up there, and `through` the share that a swing at full power takes away.
    */
   rise: { most: 0.75, from: 11, to: 20, plain: 0.4, green: 1, more: 0.6, feet: 0.45, spin: 1.2, walk: 0.5, block: 0.03, through: 0.6 },
+  /**
+   * A ball that comes back at them so soon that there is no time to do anything (see `REFLEX`). `wide` is the spread that comes on top of what it already is, the same for everybody, because nobody has
+   * the time to use their hands: with less of a reflex less, along `bend`. A lob takes `lob` times that. There is no swing either: the ball leaves the racket at `pace` metres per second, and
+   * `back` of every metre per second above `from` that it came with. `rise` is how much higher over the net it may come up, as a share of the worst there is in `rise` above. `block` is what a point of the quality takes away.
+   */
+  reflex: { wide: 5, bend: 2, lob: 1.6, pace: 9.5, back: 0.15, from: 10, rise: 1, block: 0.02 },
+  /** What an overhead costs without the time to get ready for it (see `PREPARED`): the spread gets this much wider. */
+  scant: 1.3,
+  /**
+   * A hard ball, or one that leaves no time, goes back best the way it came: the racket only has to stand still. To send it another way the racket has to turn, and a little too early or too late is another corner. In full
+   * that makes the spread `dear` times wider on top. It begins at `from` degrees and counts in full at `to`, and `even` is the share that a usual ball pays, so straight back is cheaper than it was.
+   */
+  turn: { dear: 1.2, from: 10, to: 60, even: 0.15, most: 1.4 },
 };
 
 /** What counted before `Rules.Rise`. */
