@@ -8,7 +8,7 @@ import type { Shot } from '../sim/types.ts';
 import { DROP_TEXT, HARD_OR_DROP, ONLY_LOB, POWER_TEXT, laterText, shotText } from '../data/shots.ts';
 import { spinName, spinSays } from '../match/explain.ts';
 import type { Rise } from '../match/film.ts';
-import { FLAT, KICK, barOf, buttonOf, isSmash, mostBar, smashNote, smashSays } from '../match/smash.ts';
+import { FLAT, KICK, barOf, buttonOf, climbOf, isSmash, mostBar, smashNote, smashSays } from '../match/smash.ts';
 import { describeContact, dialsOn, fromFoot, onlyLob, powerOf, shotsAt, usualSpin } from '../match/options.ts';
 import { watching, type Again } from '../app/again.ts';
 import { LOOKING, type Decision, type Held, type Hint, type Play } from '../app/play.ts';
@@ -271,7 +271,7 @@ function Panel({ p, d }: { p: Play; d: Decision }) {
   const hint = p.hint.value;
   const back = !serve;
   const called = calledOf(d, buttonOf(choice.shot));
-  const note = isSmash(choice.shot) ? smashNote(barOf(choice)) : called.note;
+  const note = isSmash(choice.shot) ? smashNote(barOf(choice), climbOf(p.session.rally!, choice.contact, barOf(choice))) : called.note;
   useBack(back ? () => p.unpick() : undefined, LAYER.slip);
   return (
     <div class="panel">
@@ -321,7 +321,7 @@ function Dials({ p, d }: { p: Play; d: Decision }) {
   const usual = usualSpin(choice.shot, contact);
   const smash = isSmash(choice.shot);
   const most = smash ? mostBar(p.session.rally!, choice.contact) : 1;
-  const says = { power: soft ? DROP_TEXT : lob ? power.lob : power.drive, spin: smash ? smashSays(barOf(choice), most) : spinSays(choice, usual, contact.speed) };
+  const says = { power: soft ? DROP_TEXT : lob ? power.lob : power.drive, spin: smash ? smashSays(barOf(choice), most, climbOf(p.session.rally!, choice.contact, barOf(choice))) : spinSays(choice, usual, contact.speed) };
   return (
     <div class="dials">
       <Dial

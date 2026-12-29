@@ -97,9 +97,11 @@ export const Rules = {
   Force: 38,
   /** What comes back after a last long step is answered like a lob: with both others at the net, a calm ball between them beats a kick that has to leave the court. */
   Punish: 39,
+  /** Halfway from flat to a kick a smash is slower, so it comes back over the net less often. */
+  Halfway: 40,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
-export const NOW: Rules = Rules.Punish;
+export const NOW: Rules = Rules.Halfway;
 
 /** The average attribute of a level 8 and of the very best, a level 0. */
 const NOVICE = 41;
