@@ -138,7 +138,7 @@ export const LEAP = {
 /** Metres past the net between which they can still reach over it for the same ball, and between which heights. */
 export const HOOK = { from: 0.1, to: 0.38, low: 0.42, high: 0.95, best: 0.85, less: 0.5, aim: 0.75 };
 /** How steep a ball can go down from here and still clear the net: see `LEAP`. */
-export const steepOf = (depth: number, z: number): number => (z - LEAP.net) / Math.max(0.1, depth);
+const steepOf = (depth: number, z: number): number => (z - LEAP.net) / Math.max(0.1, depth);
 /**
  * A ball that somebody hit from outside through the gate and into the net, for whoever waits there. They get it from as close to the net as `near`,
  * and anything within `foot` of it and lower than `high` can only go up and over: the net is in the way of the racket, which makes it up to `tight`

@@ -583,27 +583,33 @@ export class Rally {
   /**
    * One of a pair calls out, `at` seconds after the last hit, and until the end of the point that goes before what they would do by themselves:
    * the line they go to after their own balls, or that they have changed sides. While their own ball is in the air they both go there at once.
-   * While a ball comes to them, whoever plays it does that first, and the other one makes room as always.
+   * While a ball comes to them, whoever plays it does that first, and the other one makes room as always. Returns who goes somewhere else now.
    */
-  call(team: Team, at: number, what: Shout): void {
+  call(team: Team, at: number, what: Shout): number[] {
     const { ctx } = this;
     const c = this.called[team];
     if (what === 'swap') c.crossed = !c.crossed;
     else c.line = what === 'up' ? NET : BACK;
-    if (this.over || this.contacts[Kind.Serve]!.ok) return;
+    if (this.contacts[Kind.Serve]!.ok) return [];
+    if (this.over) {
+      // Whoever hit last still thinks that there is more to come.
+      if (c.line !== null && teamOf(this.hitter) === team) this.line = c.line;
+      return [];
+    }
     const a = team * 2;
     if (teamOf(this.hitter) === team) {
       const mate = partnerOf(this.hitter);
       const o = this.contacts.reduce((best, k) => (k.ok && (!best.ok || k.comfort > best.comfort) ? k : best));
-      if (!o.ok) return;
+      if (!o.ok) return [];
       this.cover(mate, o);
       this.turn(mate, at, cover.x, cover.y);
-      return;
+      return [mate];
     }
     if (c.line !== null) this.line = c.line;
     // Whoever is about to wait at the net for a ball from outside the court is up already, and has a better place there.
-    if (c.line !== BACK && (this.later[a] || this.later[a + 1])) return;
+    if (c.line !== BACK && (this.later[a] || this.later[a + 1])) return [];
     for (const i of [a, a + 1]) this.turn(i, at, spotX(ctx, i, this.line, this.landX, c.crossed), -facing(team) * lineDepth(ctx, i, this.line));
+    return [a, a + 1];
   }
 
   /** Where the partner of whoever plays the ball from `o` goes. When they are about to change sides, but the ball is over there, they hold the side that is free. */

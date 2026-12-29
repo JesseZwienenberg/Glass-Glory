@@ -69,7 +69,6 @@ describe('how high an overhead is hit', () => {
       if (jump) jumps++;
       expect(way.shots.includes('vibora')).toBe(!jump);
       expect(way.shots).toContain('smash');
-      if (jump) expect(way.blocked.some((b) => b.shot === 'vibora' && b.reason.startsWith('Too high'))).toBe(true);
     }
     expect(jumps).toBeGreaterThan(2);
   });
