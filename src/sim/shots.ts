@@ -936,6 +936,8 @@ export function flightTime(c: Contact, s: Stroke, tx: number, ty: number): numbe
   if (c.jam && s.through < 1) {
     const slowest = Math.sqrt((2 * Math.hypot(dist, c.z)) / Math.max(G, g));
     if (slowest > time) time += (slowest - time) * Math.min(CRAFT.jam.most, CRAFT.jam.loose * c.jam * c.kept) * (1 - s.through);
+    // Off their own side glass it may not float over the glass and into the wire. That was forgotten before `Rules.Reflex`.
+    if (from !== c.x && c.time < Infinity) time = Math.min(time, underWire(c, tx, ty));
   }
   return time;
 }

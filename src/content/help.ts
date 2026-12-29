@@ -102,6 +102,7 @@ export const HELP: Record<Topic, Help> = {
       { part: 'match', name: 'Without a swipe', text: 'You two go where good players would. A ball of your own you always fetch by yourself.' },
       { part: 'match', name: 'The round stick', text: 'Put your thumb on "Look" and move it to turn the camera a little during the rally. Let go and it swings back.' },
       { part: 'match', name: 'When time stands still', text: 'Only when you can hit the ball, and when you serve. The rest of the rally runs on.' },
+      { part: 'match', name: 'No time to swing', text: 'A ball from close by can only be blocked, by them and by you. Straight back is safest, another corner is hard. A bandeja or víbora needs time, and a ball that drops.' },
       { part: 'match', name: 'Your ball or not', text: 'Whoever can take it best plays it. You both run for your own balls by yourselves.' },
       { part: 'match', needs: 'them', name: 'What they are like', text: 'The menu says what the others are known for, good or bad, as far as you know. Keep the ball away from a "Huge smash".' },
       { part: 'match', name: 'Showing off', text: 'Whoever has very soft hands sometimes plays one through the legs or behind the back, you too. It is only for show: the ball does what you chose.' },

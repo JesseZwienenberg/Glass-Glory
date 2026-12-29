@@ -1,4 +1,5 @@
 import type { Mind } from './context.ts';
+import { NOW, Rules } from './craft.ts';
 import { LEVELS } from './levels.ts';
 import { Rng, hash, hashText } from './rng.ts';
 import { flairOf } from './signature.ts';
@@ -82,17 +83,23 @@ export const STYLE_SPECS: Record<Style, StyleSpec> = {
 /** The average attribute of somebody with this rating. */
 export const attributeLevel = (rating: number): number => 72.6 - 3.95 * rating;
 
+/** The `talent` of every style before `Rules.Reflex`, from when they had time for everything. The puzzles need the same people as when they were made. */
+const TALENT_BEFORE: Record<Style, readonly [number, number]> = {
+  allRounder: [1.77, -0.045], wall: [1.87, -0.3], netHunter: [1.58, 0.07], lobber: [1.98, -0.435],
+  bomber: [1.94, 0.19], exTennis: [0.27, 0.07], counterpuncher: [1.1, -0.035], magician: [2.28, 0.08],
+};
+
 /** What this style gets on top of the average attribute, so that a rating means the same for everybody. */
-export function talentOf(style: Style, rating: number): number {
-  const [middle, perLevel] = STYLE_SPECS[style].talent;
+export function talentOf(style: Style, rating: number, rules: Rules = NOW): number {
+  const [middle, perLevel] = rules < Rules.Reflex ? TALENT_BEFORE[style] : STYLE_SPECS[style].talent;
   return middle + perLevel * (rating - 5);
 }
 
 /** The other way around: the level that belongs to these attributes, whatever the rating says. */
-export function levelOf(attributes: Attributes, style: Style): number {
+export function levelOf(attributes: Attributes, style: Style, rules: Rules = NOW): number {
   const mean = ATTRIBUTES.reduce((s, k) => s + attributes[k], 0) / ATTRIBUTES.length;
   // The average is a straight line in the level, so two points are enough to read it backwards.
-  const at = (level: number): number => attributeLevel(level) + talentOf(style, level);
+  const at = (level: number): number => attributeLevel(level) + talentOf(style, level, rules);
   return (at(0) - mean) / (at(0) - at(1));
 }
 
@@ -115,10 +122,10 @@ const clamp = (v: number): number => Math.max(1, Math.min(99, v));
 export const raised = (a: Attributes, by: number): Attributes =>
   Object.fromEntries(ATTRIBUTES.map((k) => [k, Math.round(clamp(a[k] + by) * 10) / 10])) as Attributes;
 
-export function attributesFor(rating: number, style: Style, seed: number): Attributes {
+export function attributesFor(rating: number, style: Style, seed: number, rules: Rules = NOW): Attributes {
   const rng = new Rng(hash(seed, 11));
   const spec = STYLE_SPECS[style];
-  const base = attributeLevel(rating) + talentOf(style, rating);
+  const base = attributeLevel(rating) + talentOf(style, rating, rules);
   const raw = ATTRIBUTES.map((k) => (spec.attributes[k] ?? 0) + rng.tri() * 9);
   // Luck moves talent from one place to another, but never makes the player better overall.
   const mean = raw.reduce((s, v) => s + v, 0) / raw.length;
@@ -135,6 +142,8 @@ export interface PlayerSeed {
   rating: number;
   style?: Style;
   side?: Side;
+  /** The rules that they are for. People from before have the talent of then. */
+  rules?: Rules;
 }
 
 /** Builds a player from an id and a rating. The same input always gives the same player. */
@@ -148,7 +157,7 @@ export function makePlayer(from: PlayerSeed): SimPlayer {
     id: from.id,
     name: from.name ?? from.id,
     rating: from.rating,
-    attributes: attributesFor(from.rating, style, seed),
+    attributes: attributesFor(from.rating, style, seed, from.rules),
     style,
     side,
     leftHanded: rng.next() < 0.11,
