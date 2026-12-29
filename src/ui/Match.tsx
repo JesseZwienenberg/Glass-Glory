@@ -5,11 +5,11 @@ import { teamOf } from '../sim/court.ts';
 import { SHOT_SPECS, SPINS, dropsFrom } from '../sim/shots.ts';
 import type { Shout } from '../sim/formation.ts';
 import type { Shot } from '../sim/types.ts';
-import { DROP_TEXT, HARD_OR_DROP, ONLY_LOB, POWER_TEXT, laterText, shotText } from '../data/shots.ts';
-import { spinName, spinSays } from '../match/explain.ts';
+import { DROP_TEXT, HARD_OR_DROP, LIFTED_TEXT, ONLY_LOB, POWER_TEXT, laterText, shotText } from '../data/shots.ts';
+import { isLifted, spinName, spinSays } from '../match/explain.ts';
 import type { Rise } from '../match/film.ts';
 import { FLAT, KICK, barOf, buttonOf, climbOf, isSmash, mostBar, smashNote, smashSays } from '../match/smash.ts';
-import { describeContact, dialsOn, fromFoot, onlyLob, powerOf, shotsAt, usualSpin } from '../match/options.ts';
+import { describeContact, dialsOn, fromFoot, onlyLob, powerAt, powerBar, powerOf, shotsAt, usualSpin } from '../match/options.ts';
 import { watching, type Again } from '../app/again.ts';
 import { LOOKING, type Decision, type Held, type Hint, type Play } from '../app/play.ts';
 import { playedFor } from '../match/story.ts';
@@ -310,13 +310,13 @@ function Dials({ p, d }: { p: Play; d: Decision }) {
   const usual = usualSpin(choice.shot, contact);
   const smash = isSmash(choice.shot);
   const most = smash ? mostBar(p.session.rally!, choice.contact) : 1;
-  const says = { power: soft ? DROP_TEXT : lob ? power.lob : power.drive, spin: smash ? smashSays(barOf(choice), most, climbOf(p.session.rally!, choice.contact, barOf(choice))) : spinSays(choice, usual, contact.speed) };
+  const says = { power: soft ? DROP_TEXT : lob ? power.lob : isLifted(choice, contact, d.speed) ? LIFTED_TEXT : power.drive, spin: smash ? smashSays(barOf(choice), most, climbOf(p.session.rally!, choice.contact, barOf(choice))) : spinSays(choice, usual, contact.speed) };
   return (
     <div class="dials">
       <Dial
-        id="power" name="Power" value={p.power.value} usual={0} both says={says.power}
+        id="power" name="Power" value={powerBar(choice.shot, p.power.value)} usual={powerBar(choice.shot, 0)} both says={says.power}
         amount={lob ? `${d.height.toFixed(1)} m high` : `${Math.round(d.speed * 3.6)} km/h`}
-        set={(v) => { touch('power'); p.setPower(v); }}
+        set={(v) => { touch('power'); p.setPower(powerAt(choice.shot, v)); }}
       />
       {p.shows('spin') && (
         <Dial

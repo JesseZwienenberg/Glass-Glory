@@ -375,6 +375,8 @@ export interface Stroke {
   far: number;
   /** How much of a full swing it is for somebody who swings through a hard ball, 0 to 1: what that costs is where it goes, not how fast. */
   through: number;
+  /** The share of its pace that a volley has because it is hit harder than usual. */
+  extra: number;
   /** How much more slice there is on a volley than usual, from 0 to 1. */
   cut: number;
   /** How much harder than usual a drive is, from 0 to 1. */
@@ -385,7 +387,7 @@ export interface Stroke {
 /** Every other stroke. */
 const FINE = [1, 1, 1] as const;
 
-export const newStroke = (): Stroke => ({ spec: SHOT_SPECS.ground, pace: 0, margin: 0, apex: 0, spread: 1, absorb: 1, top: 0, side: 0, spin: 1, pull: 0, read: 1, recovery: 0, dip: 0, wobble: 1, heavy: 0, hand: 0, most: Infinity, far: 0, through: 0, cut: 0, drive: 0, rough: FINE });
+export const newStroke = (): Stroke => ({ spec: SHOT_SPECS.ground, pace: 0, margin: 0, apex: 0, spread: 1, absorb: 1, top: 0, side: 0, spin: 1, pull: 0, read: 1, recovery: 0, dip: 0, wobble: 1, heavy: 0, hand: 0, most: Infinity, far: 0, through: 0, extra: 0, cut: 0, drive: 0, rough: FINE });
 
 /** What this swing becomes in these hands. `soft` says whether a drive with hardly any power is a drop shot, see `dropsFrom`. */
 export function strokeOf(k: Skills, ch: Swing, out: Stroke = newStroke(), soft = false): Stroke {
@@ -482,6 +484,7 @@ export function plainStroke(k: Skills, spec: ShotSpec, swing: RiskSpec, out: Str
   out.most = Infinity;
   out.far = dialsOf(k.rules).far.less[spec.name] ?? 0;
   out.through = 0;
+  out.extra = 0;
   out.cut = 0;
   out.drive = 0;
   out.rough = spec.rough ?? FINE;
@@ -529,6 +532,7 @@ function punchOf(skills: Skills, power: number, nerve: number, out: Stroke): voi
   out.most = Infinity;
   out.far = dialsOf(skills.rules).far.less.volley ?? 0;
   out.through = 0;
+  out.extra = Math.max(0, 1 - (skills.pace[SHOT_SPECS.volley.id]! * punches[2]!.pace) / out.pace);
   out.rough = FINE;
 }
 
@@ -948,10 +952,15 @@ const ON_THE_RUN = 0.75;
 /** Into the net from behind it is a punch, because the net stops the ball: this many times as fast as a drop shot. */
 const INTO_NET = 1.5;
 
+/** What a volley with the arm stretched all the way out loses of the pace that it has more than a usual one. */
+export const STRAIN = { pace: 0.85 };
+
 /** Speed over the ground this player gives the shot, in m/s. */
-export function paceOf({ spec, pace, far, through }: Stroke, c: Contact): number {
+export function paceOf({ spec, pace, far, through, extra }: Stroke, c: Contact): number {
+  // An arm that is stretched all the way out can't swing, so more than the usual pace is not in it.
+  let v = c.strained > 0 ? pace * (1 - STRAIN.pace * c.strained * extra) : pace;
   // No time means no swing, but a volley with everything in it hardly needs one.
-  let v = pace * (1 - 0.35 * c.rush * (1 - through));
+  v *= 1 - 0.35 * c.rush * (1 - through);
   const full = c.arm ? ARM.from : 2.5;
   if (c.z < full && smashed(spec.name)) v *= 1 - 0.35 * (full - c.z);
   // Whoever is on the way back hits it from behind the head.

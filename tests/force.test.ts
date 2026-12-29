@@ -70,7 +70,10 @@ describe('a hard ball at somebody at the net', () => {
     // It comes up less, and it is not that hard any more to send it another way. An easy ball is what it was.
     expect(c.rise).toBeLessThan(was.rise);
     expect(c.stiff).toBeLessThan(was.stiff);
-    expect(wide(now, volley(now, EASY))).toBeCloseTo(wide(then, volley(then, EASY)), 2);
+    // (Only that level 3 takes it above the net since `Rules.Early`, and a bit earlier costs a tenth.)
+    const easy = wide(now, volley(now, EASY)) / wide(then, volley(then, EASY));
+    expect(easy).toBeGreaterThan(0.99);
+    expect(easy).toBeLessThan(rating === 0 ? 1.01 : 1.12);
   });
 
   test('is still a reflex from close by', () => {

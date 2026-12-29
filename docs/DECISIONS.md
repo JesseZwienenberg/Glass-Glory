@@ -684,3 +684,8 @@ One line each: what was chosen, and why.
 - **A watched match keeps the screen on for 20 minutes without a touch, and not for 4**: there is nothing to touch, but a phone that was put down should not play all night.
 - **A hard volley gets a punch on top of the filmed stroke, and not other films**: the match that was measured has only a few hard volleys, and with those alone everybody would hit the same one.
 - **How hard a stroke looks comes from the ball, and not from the power I chose**: a full volley from below the tape leaves at 50 km/h, and a big swing for that would be the same fault the other way around.
+- **A volley is taken above the net when there is time for it** (Jesse: a full volley by a level 0 player came out soft): the fault was the moment and not the arm. Making a volley from below the net faster would have sent it out, as on a real court.
+- **Only close to the net**: from 3.5 metres and further the same rule sent players forward for balls that they hit better a little later, and the pair at the net won 1 point in 100 less.
+- **Earlier only when it is not a reflex, and never later**: the first version had a hard, low drive taken half a metre further forward, or at the knees, and both doubled the circle of a good volley, while Jesse wants a good player to handle those.
+- **A stretched arm costs pace only at the powerful end of the bar**: a block with a straight arm is a good shot, and a full swing with one is not.
+- **The bar of a volley is bent, and not its power in the engine**: old points, computer players and the analysis count with that power, and only the finger needs the room.
