@@ -11,7 +11,7 @@ import { Flight, simulate, type Launch } from '../src/sim/physics.ts';
 import { makePlayer, mindOf } from '../src/sim/players.ts';
 import { decide } from '../src/sim/policy.ts';
 import { previewShot } from '../src/sim/preview.ts';
-import { Rally, newChoice, type Choice } from '../src/sim/rally.ts';
+import { IN_VIEW, Rally, awaited, newChoice, type Choice } from '../src/sim/rally.ts';
 import { Rng } from '../src/sim/rng.ts';
 import { SPINS, gauge, spreadFactor, strokeOf, type Swing } from '../src/sim/shots.ts';
 import type { SimPlayer } from '../src/sim/types.ts';
@@ -92,6 +92,21 @@ describe('a hard ball at somebody at the net', () => {
     expect(more(DRIVE, 0)).toBeLessThan(1);
     expect(more(EASY, 1)).toBeLessThan(1.25);
   });
+});
+
+test('from the back is a ball that whoever stands at the net sees coming, and a smash is not', () => {
+  const [now, then] = [context(0), before(0)];
+  const read = (ctx: PointContext, kind: number, from: number, at: number): number => awaited(ctx, Object.assign(new Contact(), { ok: true, kind, x: 0, y: -from }), { x: 1, y: at }, 1);
+  for (const kind of [Kind.Ground, Kind.Glass, Kind.Volley]) {
+    expect(read(now, kind, 9, 2.5)).toBe(IN_VIEW.read);
+    expect(read(now, kind, 6.5, 2.5)).toBeGreaterThan(IN_VIEW.read);
+    expect(read(now, kind, 6.5, 2.5)).toBeLessThan(1);
+    // Not from close by, not for whoever is at the back as well, and not in points from before.
+    expect(read(now, kind, 3, 2.5)).toBe(1);
+    expect(read(now, kind, 9, 7.5)).toBe(1);
+    expect(read(then, kind, 9, 2.5)).toBe(1);
+  }
+  expect(read(now, Kind.Overhead, 7, 2.5)).toBe(1);
 });
 
 describe('power', () => {

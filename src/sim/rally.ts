@@ -146,9 +146,17 @@ export function readDelay(ctx: PointContext, i: number, b: Body, hitter: number,
 
 /** How much of a surprise it still is, on the scale of `ShotSpec.read`, for whoever waits at the net for a ball from outside, and within how many metres of it that is. */
 const AWAITED = { read: 0.8, near: 1.7 };
+/**
+ * Whoever stands at the net, within `near` metres of it, has the whole court in front of them. A ball that somebody hits from the back without a smash, `from` this many metres behind the net and in full at `to`,
+ * they see coming all the way, and only `read` of what it takes to read it is left then.
+ */
+export const IN_VIEW = { near: 5, from: 5.5, to: 7.5, read: 0.4 };
 /** The `read` of a stroke that was hit from `c`, for this body: whoever went to the net for it has been waiting for it. */
-export const awaited = (ctx: PointContext, c: Contact, b: Pick<Body, 'x' | 'y'>, read: number): number =>
-  ctx.rules >= Rules.Guard && c.kind === Kind.Outside && Math.abs(b.y) < AWAITED.near && b.x * c.x > 0 ? Math.min(read, AWAITED.read) : read;
+export function awaited(ctx: PointContext, c: Contact, b: Pick<Body, 'x' | 'y'>, read: number): number {
+  if (ctx.rules >= Rules.Guard && c.kind === Kind.Outside && Math.abs(b.y) < AWAITED.near && b.x * c.x > 0) return Math.min(read, AWAITED.read);
+  if (ctx.rules < Rules.Force || (c.kind !== Kind.Ground && c.kind !== Kind.Glass && c.kind !== Kind.Volley) || Math.abs(b.y) > IN_VIEW.near) return read;
+  return read * (1 - (1 - IN_VIEW.read) * Math.min(1, Math.max(0, (Math.abs(c.y) - IN_VIEW.from) / (IN_VIEW.to - IN_VIEW.from))));
+}
 
 /** How much more of the middle belongs to somebody who calls every ball. */
 const CALLED = 0.12;
