@@ -42,8 +42,8 @@ const SAGS = 0.6;
 /** How much wider a trunk is than deep, and how much further out a shirt stands for every metre that it falls: hips get wider. */
 const TRUNK = 1.4;
 const WIDER = 0.3;
-/** A ponytail: how fast it falls into the shape that it was made in, how much the air holds it, how soon it hangs still on a head that is still, and how thick it is. */
-const TAIL = { stiff: 7, air: 0.12, calms: 4.5, thick: 0.035 };
+/** A ponytail: how fast it falls into the shape that it was made in, how much the air holds it, how soon it hangs still on a head that is still, how thick it is, and how far it bends in the middle, in radians. */
+const TAIL = { stiff: 7, air: 0.12, calms: 4.5, thick: 0.035, folds: 1.1 };
 const FALLS = 9.8;
 /** Seconds at a time, and metres in one picture that nobody goes: then the camera has cut to another moment. */
 const STEP = 1 / 120;
@@ -382,6 +382,8 @@ export class Drape {
     to(from, B.head, now);
     const rests = [to(middle, B.head, rest0), to(end, B.head, rest1)] as const;
     const long = [from.distanceTo(middle), middle.distanceTo(end)] as const;
+    /** How near the end may come to where it is tied. */
+    const least = Math.sqrt(long[0] ** 2 + long[1] ** 2 + 2 * long[0] * long[1] * Math.cos(TAIL.folds));
     if (fresh) {
       tied.was.copy(now);
       rope.forEach((r, i) => { r.p.copy(rests[i]!); r.v.set(0, 0, 0); });
@@ -395,24 +397,42 @@ export class Drape {
     const moves = pace.subVectors(now, tied.was).divideScalar(Math.max(dt, 1e-4));
     for (let k = 1; k <= n; k++) {
       goes.lerpVectors(tied.was, now, k / n);
+      // Between two pictures the head and the back are on their way as well.
+      late.subVectors(goes, now);
       let above = goes;
       for (const [i, r] of rope.entries()) {
         const was = lag.copy(r.p);
         // It also has a shape of its own, that it was tied in.
-        push.subVectors(rests[i]!, r.p).multiplyScalar(TAIL.stiff * TAIL.stiff);
+        push.subVectors(rests[i]!, r.p).add(late).multiplyScalar(TAIL.stiff * TAIL.stiff);
         push.addScaledVector(r.v, -TAIL.calms - TAIL.air * r.v.length()).addScaledVector(moves, TAIL.calms);
         // The higher it gets the more it wants down: nobody's ponytail stands up.
         push.y -= FALLS * (1 + 6 * clamp((r.p.y - above.y) / long[i]!, 0, 1));
         r.v.addScaledVector(push, h);
+        const fast = Math.max(r.v.length(), moves.length());
         r.p.addScaledVector(r.v, h);
-        push.subVectors(r.p, above);
-        r.p.copy(above).addScaledVector(push, long[i]! / Math.max(1e-4, push.length()));
-        push.subVectors(r.p, head);
+        const [top, all] = [above, long[i]!];
+        /** As far from what holds it as it is long. */
+        const tight = (): void => {
+          push.subVectors(r.p, top);
+          r.p.copy(top).addScaledVector(push, all / Math.max(1e-4, push.length()));
+        };
+        tight();
+        push.subVectors(r.p, head).sub(late);
         const far = push.length();
         if (far < most) r.p.addScaledVector(push, (most - far) / Math.max(1e-4, far));
-        const inside = push.subVectors(r.p, flat).dot(out);
-        if (inside > 0 && r.p.y < flat.y + 0.08) r.p.addScaledVector(out, -inside);
+        for (let again = 0; again < 3; again++) {
+          const inside = push.subVectors(r.p, flat).sub(late).dot(out);
+          // The shoulders are round: over them it lies free, and further down it is behind the back all the way.
+          if (inside > 0) r.p.addScaledVector(out, -inside * clamp((flat.y + late.y + 0.1 - r.p.y) / 0.12, 0, 1));
+          tight();
+          // Hair bends, but it doesn't fold.
+          const near = i ? push.subVectors(r.p, goes).length() : least;
+          if (near < least) r.p.addScaledVector(push, (least - near) / Math.max(1e-4, near));
+          if (near < least) tight();
+        }
+        // The head and the back stop it. They never throw it away, or it would go round and round.
         r.v.subVectors(r.p, was).divideScalar(Math.max(h, 1e-4));
+        r.v.multiplyScalar(Math.min(1, fast / Math.max(1e-4, r.v.length())));
         above = r.p;
       }
     }
@@ -429,7 +449,7 @@ export class Drape {
     this.fresh = true;
   }
 }
-const [now, lag, goes, push, pace, out, flat, skull, rest0, rest1, HEAD] = Array.from({ length: 11 }, () => V()) as [THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3];
+const [now, lag, goes, push, pace, out, flat, skull, rest0, rest1, HEAD, late] = Array.from({ length: 12 }, () => V()) as [THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3];
 
 /** Over how many metres cloth bends away from the body. */
 const BENDS = 0.22;

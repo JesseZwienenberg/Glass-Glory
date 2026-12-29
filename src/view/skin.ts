@@ -178,7 +178,7 @@ export function wardrobe({ look, face, mood, moves }: Pick<Figure, 'look' | 'fac
     s.fragmentShader = `varying vec4 vStuff; varying vec2 vPrint;
       uniform sampler2D uHair; uniform vec3 uTint, uSkin, uDye; uniform float uMuch, uHairs;\n${s.fragmentShader}`
       // From a few metres the small versions of the picture mix the iris with the white around it, and everybody has pale grey eyes: eyes take a larger one.
-      .replace('#include <map_fragment>', 'diffuseColor *= texture2D(map, vMapUv, vStuff.z > 0.96 && vStuff.z < 0.99 ? -2.5 : 0.0);')
+      .replace('#include <map_fragment>', 'diffuseColor *= texture2D(map, vMapUv, vStuff.z > 0.96 && vStuff.z < 0.99 ? -1.0 : 0.0);')
       .replace('#include <color_fragment>', /* glsl */ `
         bool loose = vStuff.z > 0.99, eye = vStuff.z > 0.9 && !loose;
         float there = texture2D(uHair, vMapUv).r, hair = eye ? 0.0 : loose ? 1.0 : there;
