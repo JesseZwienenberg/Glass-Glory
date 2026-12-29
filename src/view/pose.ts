@@ -9,7 +9,7 @@ import { moveFeet, type Coming, type Dancing, type Hip, type Place } from './fee
 import { B, holds, inside, orient, other, type Dims, type Figure, type Joints } from './figure.ts';
 import { farTo, lungeSteps, lungeSwing, lungeWay } from './lunge.ts';
 import { ACTS, type Act } from './manner.ts';
-import { ABOVE, AWAY, OVER, CARRIED, CARRY, NECK, RAISED, READY, RELAXED, SHORT, SLUMP, SPIN, SPLIT_FROM, SPLIT_TOP, SWINGS, TOGETHER, UP, meets, upTo, type Cue, type Key, type N3, type Puppet, type Reaching, type Sides, type SwingKind, type Swinging } from './motion.ts';
+import { ABOVE, AWAY, OVER, CARRIED, CARRY, NECK, RAISED, READY, RELAXED, SHORT, SLUMP, SPIN, SPLIT_FROM, SPLIT_TOP, SWINGS, TOGETHER, UP, meets, upTo, type Cue, type Key, type N3, type Puppet, type Reaching, type Sides, type Swing, type SwingKind, type Swinging } from './motion.ts';
 import { hurried, hurryFor, punchFor, punchOf, punches } from './punch.ts';
 import { baseYaw, mix, smooth, wrap, type P2 } from './space.ts';
 import { ALERT, PRO, SERVER, dip } from './strokes.ts';
@@ -73,6 +73,11 @@ const ROOM = [{ wide: 0.32, deep: 0.22, up: 0 }, { wide: 0.24, deep: 0.21, up: 0
 /** And past the end of the back or a leg less and less, over so many metres. How quickly the arm goes around them. */
 const ENDS = 0.12;
 const SWERVES = 45;
+/**
+ * At a hit the racket has to be on the ball, so there the leg makes room: metres between the ball and that leg, how far a knee goes to the side for that at most, in
+ * radians, and how much further it may be to the outside than to the inside; how quickly, and how many seconds around the hit.
+ */
+const YIELDS = { room: 0.17, most: 1, rather: 0.5, quick: 22, around: 0.22 } as const;
 /** So many seconds ahead it looks at where the knees are. */
 const KNEES_IN = 0.045;
 /** The middle of the chest, for a body of 1.8 m: hands go around it, and not through it. */
@@ -205,6 +210,34 @@ const DANCES = 0.35;
 
 /** Strokes with a full swing, that go faster through a ball that is hit harder. */
 const DRIVES: ReadonlySet<SwingKind> = new Set(['fh', 'bh', 'dig', 'bhdig']);
+
+/**
+ * How far this knee has to turn around the line from the hip to the ankle until the leg is `room` from the ball, in radians. A racket swings to the inside, so the knee
+ * opens to the outside (`out`, 1 or -1), unless that is a lot further. Once it goes one way it goes on.
+ */
+function yields(hip: THREE.Vector3, ankle: THREE.Vector3, thigh: number, shin: number, pole: THREE.Vector3, along: THREE.Vector3, ball: THREE.Vector3, room: number, out: 1 | -1, was: number): number {
+  const [turned, knee, at] = [V(), V(), V()];
+  const clear = (angle: number): number => {
+    reach(hip, ankle, thigh, shin, turned.copy(pole).applyAxisAngle(along, angle), knee);
+    return Math.min(line.set(hip, knee).closestPointToPoint(ball, true, at).distanceTo(ball), line.set(knee, ankle).closestPointToPoint(ball, true, at).distanceTo(ball));
+  };
+  const now = clear(0);
+  if (now >= room) return 0;
+  /** That way: the angle, and `YIELDS.most` when even that is not enough. */
+  const turn = (way: number): number => {
+    let before = now;
+    for (let angle = 0.1; angle < YIELDS.most; angle += 0.1) {
+      const next = clear(way * angle);
+      if (next >= room) return angle - (0.1 * (next - room)) / (next - before);
+      before = next;
+    }
+    return YIELDS.most;
+  };
+  const [open, close] = [turn(out), turn(-out)];
+  const opens = Math.abs(was) > 0.03 ? was * out > 0 : open <= close + YIELDS.rather;
+  return opens ? out * open : -out * close;
+}
+const line = new THREE.Line3();
 
 /** What a stroke looks like `u` seconds from the ball, from and to how somebody stands ready. */
 function during(spec: Swinging, contact: Key, ready: Key, u: number, pace: Pace): Key {
@@ -435,6 +468,11 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean): Reaching['to'] {
   const sin = Math.sin(yaw);
   // World to body: x = left, z = forward.
   const toLocal = (wx: number, wz: number): [number, number] => [(wx * cos - wz * sin) * hand, wx * sin + wz * cos];
+  /** Where something in the scene is, seen from the body. */
+  const local = (at: Swing['at']): N3 => {
+    const [x, z] = toLocal(at.x - a.x, at.z - a.z);
+    return [x, at.y, z];
+  };
   const toWorld = (x: number, z: number): [number, number] => [x * hand * cos + z * sin, -x * hand * sin + z * cos];
   const hs = D.shoulderY / 1.42;
 
@@ -1219,7 +1257,21 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean): Reaching['to'] {
       roll += 0.8 * swung;
     }
     reach(hip, j.ankle, D.thigh, D.shin, j.pole, j.knee);
-    const kneeAhead = (): THREE.Vector3 => (kick > 0 ? j.front.set(j.pole.x, 0, j.pole.z) : j.front.set(Math.sin(knee), 0, Math.cos(knee)));
+    const opens = p.opens[i]!;
+    const down = V().subVectors(j.ankle, hip).normalize();
+    {
+      const s = a.swings.reduce<Swing | null>((near, o) => (o.trick || (near && Math.abs(t - near.t) < Math.abs(t - o.t)) ? near : o), null);
+      const much = s && kick === 0 ? 1 - smooth(Math.abs(t - s.t) / YIELDS.around - 0.5) : 0;
+      const wants = much > 0 ? much * yields(hip, j.ankle, D.thigh, D.shin, j.pole, down, V(...local(s!.at)), YIELDS.room * D.s, side > 0 ? -1 : 1, opens.is) : 0;
+      const e = Math.exp(-YIELDS.quick * p.dt);
+      const off = opens.is - wants;
+      const by = (opens.by + YIELDS.quick * off) * p.dt;
+      opens.is = wants + e * (off + by);
+      opens.by = e * (opens.by - YIELDS.quick * by);
+      if (Math.abs(opens.is) + Math.abs(opens.by) < 1e-4) opens.is = opens.by = 0;
+      if (opens.is) reach(hip, j.ankle, D.thigh, D.shin, j.pole.applyAxisAngle(down, opens.is), j.knee);
+    }
+    const kneeAhead = (): THREE.Vector3 => (kick > 0 ? j.front.set(j.pole.x, 0, j.pole.z) : j.front.set(Math.sin(knee), 0, Math.cos(knee))).applyAxisAngle(down, opens.is);
     ahead(hip, j.knee, kneeAhead());
     // The arm takes a moment to go around a leg, and a knee comes up fast: so it goes around where the knee is going.
     const [seen, going] = [p.kneed[i]!, p.dt > 1e-4 ? KNEES_IN / p.dt : 0];

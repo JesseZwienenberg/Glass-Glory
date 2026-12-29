@@ -437,6 +437,8 @@ export class Puppet {
   /** Where the knees were in the picture before, seen from the body, and where they were on their way to: the left one first. */
   readonly kneed: [N3, N3] = [[0.1, 0.5, 0.05], [-0.1, 0.5, 0.05]];
   readonly knees: [N3, N3] = [[0.1, 0.5, 0.05], [-0.1, 0.5, 0.05]];
+  /** How far a knee opens or closes to make room for a ball that they hit right there, in radians, and how fast that changes: the left one first. */
+  readonly opens = [{ is: 0, by: 0 }, { is: 0, by: 0 }];
   /** How far the eyes look past where the head points. */
   readonly eyes = { yaw: 0, pitch: 0 };
   /** What is on their face. */
