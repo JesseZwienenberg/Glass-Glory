@@ -286,6 +286,8 @@ export class Contact {
   scant = 0;
   /** How much it costs to send it another way than it came from, 0 to about 1: see `CRAFT.turn`; filled in by `gauge`. */
   stiff = 0;
+  /** How much wider a volley with all the slice there is goes, as a share, because the ball comes hard: see `CRAFT.slice`; filled in by `gauge`. */
+  hasty = 0;
   /** The spread that a reflex has whatever they do: see `CRAFT.reflex`; filled in by `gauge`. */
   loose = 0;
   /** How many metres higher over the net this one goes in any case, because they only get under it: see `CRAFT.lunge`; filled in by `gauge`. */
@@ -347,6 +349,7 @@ export class Contact {
     this.scant = o.scant;
     this.stiff = o.stiff;
     this.loose = o.loose;
+    this.hasty = o.hasty;
     this.floats = o.floats;
     this.flair = o.flair;
   }

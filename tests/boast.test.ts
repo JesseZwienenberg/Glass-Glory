@@ -38,7 +38,7 @@ function passed(rating: number, count: number): Rally[] {
   }
   return out;
 }
-const good = passed(0, 90);
+const good = passed(0, 240);
 /** Nothing else than the boast, or something between the legs for whoever has the flair. */
 const only = (r: Rally): boolean => r.contacts.every((c, k) => k === Kind.Behind || k === Kind.Legs || !c.ok);
 /** A smash that has only just bounced, and no ball that somebody ran after. */

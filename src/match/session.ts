@@ -384,7 +384,7 @@ export class Session {
     else if (teamOf(r.hitter) !== teamOf(this.me)) {
       this.head(usualLine(r, this.me));
       const [then, his] = [r.later[this.me], r.later[this.mate]];
-      if (then) this.post = { at: this.hit + then.since, x: then.tx, y: then.ty, guards: !his || Math.abs(then.ty) < Math.abs(his.ty) };
+      if (then) this.post = { at: this.hit + then.since, x: then.tx, y: then.ty, guards: r.guarded && (!his || Math.abs(then.ty) < Math.abs(his.ty)) };
     }
     this.shoutOn();
     this.held = this.waitsWith(r);

@@ -34,6 +34,8 @@ export const slowSays = (r: Rally, ch: Choice, { slowed }: ShotPreview): string 
 
 /** From how hard a ball it is worth a word that it goes another way. */
 const HARD = 0.5;
+/** From how much wider a volley goes for its slice that is worth one. */
+const SLICES = 0.25;
 /** A ball that I only get to with a last long step. */
 const stretchSays = (ch: Choice): string =>
   ch.shot === 'boast' ? 'At full stretch: you can only flick it into the glass, and hope that it comes over.'
@@ -48,6 +50,7 @@ export function hurrySays(r: Rally, ch: Choice): string {
   if (c.stiff === 0 || ch.shot === 'boast' || ch.shot === 'sidewall') return '';
   // A ball from far aside can't go back quite the way it came: that would be into the side fence.
   const away = turnOf(c, ch.tx, ch.ty) > Math.max(ANOTHER_WAY, 0.05 + turnOf(c, straightBack(c, Math.abs(ch.ty)), ch.ty));
+  if (!noTime(c) && ch.shot === 'volley' && c.hasty * (Math.abs(ch.spin ?? 0) - SPINS.volley.usual) > SLICES) return 'A ball this hard is past before the racket comes down behind it: this much slice costs accuracy.';
   if (!noTime(c)) return c.stiff >= HARD && away ? 'A hard ball is difficult to send another way. Straight back costs the least accuracy.' : '';
   if (powerOf(ch) >= 0.4) return 'No time to swing, so more power hardly makes it faster.';
   return away ? 'No time to swing. Straight back where it came from is the safest.' : 'No time to swing: you can only block it.';
