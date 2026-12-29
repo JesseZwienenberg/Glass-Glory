@@ -3,8 +3,9 @@ import { Kind, type Contact } from '../sim/contact.ts';
 import type { Shot } from '../sim/types.ts';
 import type { Trick } from '../match/tricks.ts';
 import type { Foot } from './feet.ts';
+import { Mover, whoIs, type Flow, type Habit } from './flow.ts';
 import { lungesFrom, type Lunge } from './lunge.ts';
-import { Mover, type Flow, type Habit } from './flow.ts';
+import { ACTS, BREATH, HANDS, KINDS, OFTEN, PAUSE, WAY, chanceOf, habitFor, looksTired, walksLike, wayOf, type Carries, type Habit as Does, type Manner } from './manner.ts';
 import { baseYaw, clamp, looks, mix, smooth, wrap, type P2, type P3 } from './space.ts';
 import { HIGH, LOW, PRO } from './strokes.ts';
 import { Mien } from './mien.ts';
@@ -41,6 +42,11 @@ export const READY: Omit<Key, 'u'> = { r: [-0.13, 1.08, 0.4], d: [0.42, 0.8, 0.4
 export const RELAXED: typeof READY = { r: [-0.3, 0.92, 0.3], d: [-0.42, 0.8, 0.3], l: [0.24, 0.9, 0.2], twist: 0, pitch: 0.06, low: 0.04 };
 /** Between two points: the racket hangs beside the leg. */
 export const CARRY: typeof READY = { r: [-0.31, 0.88, 0.1], d: [-0.16, -0.8, 0.55], l: [0.3, 0.88, 0.08], twist: 0, pitch: 0.04, low: 0.02 };
+/** Or it lies on the shoulder, or in both hands in front of them; and how it gets there from beside the leg. */
+export const CARRIED: Record<Exclude<Carries, 'hangs'>, readonly [typeof READY, typeof READY]> = {
+  shoulder: [{ ...CARRY, r: [-0.24, 1.02, 0.34], d: [-0.12, 0.35, 0.93] }, { ...CARRY, r: [-0.19, 1.28, 0.25], d: [-0.14, 0.67, -0.72] }],
+  across: [{ ...CARRY, r: [-0.2, 0.9, 0.24], d: [0.2, -0.1, 0.97] }, { ...CARRY, r: [-0.07, 0.93, 0.28], d: [0.72, 0.48, 0.3], l: [0.12, 1, 0.3], hold: 1 }],
+};
 /** The racket goes up to the people. */
 export const RAISED: typeof READY = { r: [-0.36, 1.78, 0.14], d: [-0.12, 1, 0.12], l: [0.28, 0.9, 0.1], twist: 0, pitch: -0.05, low: 0.01 };
 /** Beaten. */
@@ -383,6 +389,10 @@ export interface Cue {
   front?: number;
   /** Where the body is in so many seconds, from where it is now. Without it they move by the rules in `pose.ts` and not like people who were recorded. */
   path?: (u: number) => P2;
+  /** From 0 to 1: how tired the match has made them. */
+  fatigue?: number;
+  /** They pass the time with small things, as people do who have nothing to do. */
+  idle?: boolean;
 }
 
 /** What a body remembers from one frame to the next. */
@@ -400,6 +410,11 @@ export class Puppet {
   gaze = 0;
   /** How far the head is bent, down is more. */
   nod = 0;
+  /** The head as it is on court, however the body turns under it, and how fast both of these change: it is heavy. */
+  private faced = 0;
+  private readonly heads = { yaw: 0, pitch: 0 };
+  /** Where the elbows stick out, the free arm first, which way the face of the racket looks, and on which side of the handle both wrists are: none of that spins around in one picture. */
+  readonly holds: (N3 | null)[] = [null, null, null, null, null];
   /** How far the eyes look past where the head points. */
   readonly eyes = { yaw: 0, pitch: 0 };
   /** What is on their face. */
@@ -446,6 +461,8 @@ export class Puppet {
   stride = 1;
   /** How hard it speeds up or brakes, in metres per second per second: that is what somebody leans into. */
   readonly push: P2 = { x: 0, z: 0 };
+  /** How fast they go, in metres per second, as far as the arms have noticed: they don't change what they do in two pictures. */
+  pace = 0;
   private readonly went: P2 = { x: 0, z: 0 };
   /** Between two strokes: the recording they move along with, how the body is in it, and how much of that is in this one, from 0 to 1. */
   readonly mover: Mover;
@@ -455,12 +472,35 @@ export class Puppet {
   leapt = -Infinity;
   /** How big they are, seen from somebody of 1.8 m. */
   size = 1;
+  /** Their own way of waiting and walking. */
+  manner: Manner = KINDS.easy;
+  /** What that changes in a recording now: see `wayOf`. */
+  private readonly way = new Float32Array(WAY);
+  private readonly wayTo = new Float32Array(WAY);
+  /** What they do with their hands between two points, how far they are with it, and how much of it is to be seen, from 0 to 1. */
+  act: { what: Does; u: number } | null = null;
+  acting = 0;
+  /** Seconds until they do something again, how many times they had nothing to do, and whether they had just lost a point then. */
+  private rests = 0;
+  private breaks = 0;
+  private lost = false;
+  /** How they carry the racket this time, and how much of it is there already, from 0 to 1. */
+  carries: Carries | null = null;
+  held = 0;
+  /** From 0 to 1: how much out of breath they are, and how tired they look. */
+  winded = 0;
+  tired = 0;
+  /** How far they turned since the last picture. */
+  private turned = 0;
+  /** How far they are with breathing: whoever is tired does that faster. */
+  breath: number;
 
   constructor(seat: number, left: boolean) {
     this.seat = seat;
     this.left = left;
     this.mover = new Mover(seat * 0.025);
     this.mien = new Mien(seat);
+    this.breath = seat * 1.7;
   }
 
   /** Forgets everything: after a cut to another moment. */
@@ -472,6 +512,7 @@ export class Puppet {
     this.last = null;
     this.settle = 0;
     this.goes = [];
+    this.holds.fill(null);
     this.sinks = 0;
     this.sinking = 0;
     this.want = 0;
@@ -480,6 +521,10 @@ export class Puppet {
     this.feet = null;
     this.mover.reset();
     this.flow = null;
+    this.act = null;
+    this.acting = 0;
+    this.carries = null;
+    this.held = 0;
     this.running = false;
     this.dancing = false;
     this.rested = 0;
@@ -513,25 +558,75 @@ export class Puppet {
       },
       turn: (u) => {
         const s = c.swings.find((q) => c.t + u > q.t - SQUARE && c.t + u < q.t + 0.3 && !AWAY.has(q.kind));
-        return wrap((s ? (s.yaw ?? 0) : this.want) - (this.fresh ? this.want : this.turn)) * hand;
+        const all = wrap((s ? (s.yaw ?? 0) : this.want) - (this.fresh ? this.want : this.turn)) * hand;
+        return calm > 0 ? clamp(all, -mix(Math.PI, STROLLS.turns * u, calm), mix(Math.PI, STROLLS.turns * u, calm)) : all;
       },
       feet: this.feet && this.feet.map((f) => {
         const [at, go] = [seen(f.x - c.x, f.z - c.z), seen(f.vx - c.vx, f.vz - c.vz)];
         return { ...at, vx: go.x, vz: go.z };
       }),
-      habit: habitOf(c.skill, calm), calm, split: next === undefined || this.leapt === next ? null : next + SPLIT_TOP - c.t,
+      habit: habitOf(c.skill, calm, this.manner, this.tired), whose: this.manner.whose.reduce((all, name) => all | whoIs(name), 0), calm, split: next === undefined || this.leapt === next ? null : next + SPLIT_TOP - c.t,
     });
     if (next !== undefined && this.mover.splits) this.leapt = next;
-    this.flow = this.mover.flow();
+    this.flow = this.asThey(this.mover.flow(), calm, Math.hypot(c.vx, c.vz) / this.size, dt);
     return by * hand;
+  }
+
+  /** The recording, as they would do it: on a walk everybody has their own way. */
+  private asThey({ moment, going }: Flow, calm: number, v: number, dt: number): Flow {
+    if (calm <= 0.01) return { moment, going };
+    wayOf(this.manner.walks, this.tired, this.mover.round, smooth((v - 0.25) / 0.7), this.wayTo);
+    const soon = this.fresh ? 1 : 1 - Math.exp(-12 * dt);
+    for (let k = 0; k < WAY; k++) this.way[k]! += (this.wayTo[k]! - this.way[k]!) * soon;
+    const wide = mix(1, this.manner.wide, calm);
+    const toes = this.manner.toes * calm;
+    const [[a, b], [p, q]] = [moment.feet, going.feet];
+    const like = walksLike(moment, this.way, calm);
+    return {
+      // Nobody leans back on a walk, however slowly the people in the recordings went.
+      moment: { ...like, pitch: Math.max(like.pitch, mix(like.pitch, 0.25 * like.pitch + 0.02, calm)), feet: [{ ...a, x: a.x * wide, yaw: a.yaw + toes }, { ...b, x: b.x * wide, yaw: b.yaw - toes }] },
+      going: { root: going.root, feet: [{ ...p, x: p.x * wide }, { ...q, x: q.x * wide }] },
+    };
+  }
+
+  /** Nothing is being played: how they carry the racket, and what they do with their hands meanwhile. `may`: there is nothing else to do. */
+  private idles(c: Cue, may: boolean, real: number): void {
+    const calm = c.relaxed ? 1 : (c.carry ?? 0);
+    const chance = (what: string): number => chanceOf(this.seat, this.breaks, what);
+    if (calm <= 0) {
+      this.carries = null;
+      this.held = 0;
+    } else if (!this.carries && may) {
+      this.breaks++;
+      this.lost = c.mood < 0;
+      // Not always the same, and whoever is tired or has just lost a point lets it hang.
+      this.carries = c.relaxed || chance('carries') < (this.lost ? 0.45 : 0.85) * (1 - 0.7 * this.tired) ? this.manner.carries : 'hangs';
+      this.rests = 0.4 + chance('first') + (chance('often') < OFTEN ? 0 : 20);
+    }
+    if (this.carries && this.carries !== 'hangs') this.held = c.relaxed ? 1 : Math.min(1, this.held + real / HOLDS);
+    if (may) this.rests -= real;
+    if (this.rests <= 0 && !this.act && may) {
+      this.act = { what: habitFor(this.manner, this.lost, this.tired, chance(`what${this.clock.toFixed(1)}`)), u: 0 };
+      this.rests = ACTS[this.act.what].long + mix(...PAUSE, chance('next'));
+    }
+    if (this.act) this.act.u += real;
+    // They stop as soon as there is something else to do.
+    const goes = this.act !== null && this.act.u < ACTS[this.act.what].long - HANDS && may;
+    this.acting = clamp(this.acting + ((goes ? 1 : -1) * real) / HANDS, 0, 1);
+    if (this.acting <= 0) this.act = null;
   }
 
   /** Steps and turns follow from how the body moves. `dt` in film time, `real` on the clock. */
   advance(c: Cue, dt: number, real: number): void {
     const v = Math.hypot(c.vx, c.vz);
     this.dt = dt;
+    this.winded = clamp((this.winded + (v > 2 ? (v * dt) / BREATH.metres : 0)) * Math.exp(-dt / BREATH.seconds), 0, 1);
+    const tired = looksTired(c.fatigue ?? 0, this.winded);
+    this.tired = this.fresh ? tired : this.tired + (tired - this.tired) * (1 - Math.exp(-1.5 * real));
+    this.breath += real * mix(2.1, 4.6, this.tired);
     const serves = c.swings.some((s) => s.kind === 'serve' && c.t < s.t) ? 1 : 0;
     this.serves = this.fresh ? serves : this.serves + clamp(serves - this.serves, -4 * dt, 4 * dt);
+    this.pace = this.fresh ? v : this.pace + (v - this.pace) * (1 - Math.exp(-NOTICES * dt));
     if (dt > 1e-5) {
       const soon = 1 - Math.exp(-11 * dt);
       for (const k of ['x', 'z'] as const) {
@@ -567,7 +662,11 @@ export class Puppet {
     if (away) this.want = over * Math.PI;
     else if (swing) this.want = swing.yaw ?? 0;
     else if (five) this.want = v > 0.7 && c.t < five.at - 0.4 ? wrap(Math.atan2(c.vx, c.vz) - base) : five.turn;
-    else if (c.strolls) this.want = v > 0.3 ? wrap(Math.atan2(c.vx, c.vz) - base) : this.want;
+    else if (c.strolls) {
+      // Nobody walks off before they have turned that way.
+      const soon = this.flowing > 0.5 && c.path ? c.path(TURNS_FOR) : { x: c.vx * TURNS_FOR, z: c.vz * TURNS_FOR };
+      if (Math.hypot(soon.x, soon.z) > 0.3 * TURNS_FOR) this.want = wrap(Math.atan2(soon.x, soon.z) - base);
+    }
     else if (c.front !== undefined) this.want = c.front;
     // They keep a ball that they may hit in front of them, also when it goes past them to the glass.
     else if (c.keen) this.want = far > CLOSE ? hips(ball) : this.want;
@@ -576,12 +675,17 @@ export class Puppet {
     // The short way around, or the way of the racket when both are as long.
     let turn = wrap(this.want - this.turn);
     if (Math.abs(turn) > 2.9) turn = Math.abs(turn) * (away ? over : racket);
+    const calm = c.strolls ? 1 : (c.carry ?? 0);
     const led = this.follows(c, dt);
     this.spare = 0;
     if (this.fresh) this.turn = this.want;
     else if (led !== null) {
       const quick = swing ? 13 : mix(SWAYED, 9, smooth((goes - 1.5) / 1.5));
-      this.turn += clamp((swing ? 0 : led) + turn * (1 - Math.exp(-quick * dt)), -SPINS_AT * dt, SPINS_AT * dt);
+      const [most, soon] = [mix(SPINS_AT, STROLLS.turns, calm) * dt, mix(TURNS_IN, STROLLS.starts, calm) * dt * dt];
+      const by = clamp((swing ? 0 : led) + turn * (1 - Math.exp(-quick * dt)), -most, most);
+      const was = clamp(this.turned, -most, most);
+      this.turned = clamp(by, was - soon, was + soon);
+      this.turn += this.turned;
       this.spare = turn;
     }
     else {
@@ -611,10 +715,19 @@ export class Puppet {
     const look = wrap(to(eyes) - this.turn);
     // A ball right behind them: they keep looking over the shoulder they were looking over.
     const seen = off < 0.3 ? 0 : clamp(Math.abs(look) > 2.6 ? Math.sign(this.gaze || look) * NECK : look, -NECK, NECK);
-    const quick = this.fresh ? 1 : 1 - Math.exp(-(eyes === c.ball ? 16 : 9) * real);
-    this.gaze += (seen - this.gaze) * quick;
     const down = -Math.atan2(eyes.y - 1.5, Math.max(0.6, off));
-    this.nod += (clamp(down, -0.75, 0.45) - this.nod) * quick;
+    if (this.fresh) {
+      [this.gaze, this.nod] = [seen, clamp(down, -0.75, 0.45)];
+      this.heads.yaw = this.heads.pitch = 0;
+    } else {
+      const quick = eyes === c.ball ? 24 : 14;
+      // The way the head has to go doesn't go around the back.
+      const was = clamp(this.faced - this.turn, -NECK, NECK) + this.turn;
+      [this.faced, this.heads.yaw] = springs(was, this.heads.yaw, this.turn + seen, quick, real);
+      this.gaze = this.faced - this.turn;
+      [this.nod, this.heads.pitch] = springs(this.nod, this.heads.pitch, clamp(down, -0.75, 0.45), quick, real);
+    }
+    this.faced = this.turn + this.gaze;
     // The eyes are where they want to be before the head is, and go on where the neck stops.
     const dart = this.fresh ? 1 : 1 - Math.exp(-40 * real);
     this.eyes.yaw += ((off < 0.3 ? 0 : clamp(look - this.gaze, -0.42, 0.42)) - this.eyes.yaw) * dart;
@@ -641,8 +754,21 @@ export class Puppet {
     this.stretch += (this.tries - this.stretch) * reacts;
     this.settle = Math.max(0, this.settle - real / 0.22);
     this.clock += real;
+    this.idles(c, (c.idle ?? false) && !swing && !five, real);
     this.mien.advance(c, real, swing !== undefined);
   }
+}
+
+/** Radians a second: no head turns faster. */
+const TWISTS = 12;
+/** One picture of a spring that never goes too far, from `is` with speed `by` to `to`: where it is then, and how fast it goes. */
+function springs(is: number, by: number, to: number, quick: number, dt: number): [number, number] {
+  if (dt <= 0) return [is, by];
+  const [y, off] = [quick * dt, is - to];
+  const e = Math.exp(-y);
+  const next = to + e * (off + (by + quick * off) * dt);
+  const most = TWISTS * dt;
+  return Math.abs(next - is) > most ? [is + Math.sign(next - is) * most, Math.sign(next - is) * TWISTS] : [next, e * (by - (by + quick * off) * y)];
 }
 
 /** Seconds before the hit that a body starts to turn to the net. Until then it follows the ball, also around the back. */
@@ -663,7 +789,15 @@ const SETS_OFF = 0.35;
 const LEGS = 1.3;
 export const NECK = 1.35;
 const SPINS_AT = 11;
+/** And how quickly they are at that speed in a rally, per second per second. */
+const TURNS_IN = 170;
 
+/** Seconds in which the racket goes from beside the leg to where they carry it. */
+const HOLDS = 0.9;
+/** How fast somebody turns around when nothing is being played, in radians per second, and how quickly they are at that speed, per second per second. */
+const STROLLS = { turns: 4.5, starts: 22 } as const;
+/** And how many seconds before they go somewhere else. */
+const TURNS_FOR = 0.55;
 /** Seconds in which somebody joins in with a recording, or leaves it. */
 const JOINS = 0.35;
 /** How fast they turn to where they want to look, on top of how the recording turns. */
@@ -677,9 +811,10 @@ export const SPLIT_FROM = -0.28;
 const SPLITS = 0.35;
 /** How people wait for the ball: whoever plays for fun, whoever plays well, and anybody between two points. */
 const HABITS = { fun: { hip: 0.98, pitch: 0.24, wide: 0.42 }, pro: { hip: 0.94, pitch: 0.42, wide: 0.62 }, calm: { hip: 1, pitch: 0.03, wide: 0.26 } } as const;
-const habitOf = (skill: number, calm: number): Habit => {
-  const of = (k: keyof Habit): number => mix(mix(HABITS.fun[k], HABITS.pro[k], skill), HABITS.calm[k], calm);
-  return { hip: of('hip'), pitch: of('pitch'), wide: of('wide') };
+const habitOf = (skill: number, calm: number, { waits }: Manner, tired: number): Habit => {
+  const of = (k: keyof Habit, weary: number): number => mix(mix(HABITS.fun[k], HABITS.pro[k], skill) + waits[k] + weary * tired, HABITS.calm[k], calm);
+  // Tired legs don't go down that far, and the back does it instead.
+  return { hip: of('hip', 0.025), pitch: of('pitch', 0.06), wide: of('wide', -0.05) };
 };
 
 /** The full turn before a stroke: how long before the ball it starts, and how long it takes. */
@@ -694,6 +829,8 @@ const BACK = 0.65;
 const LIVELY = 1.8;
 /** Nobody can speed up or brake harder than this, in metres per second per second. */
 const HARD = 9;
+/** How soon the arms change over from carrying the racket to a run, and back: the higher, the sooner. */
+const NOTICES = 9;
 
 /** Metres between the racket and a ball that somebody doesn't get. */
 export const SHORT = 0.25;
