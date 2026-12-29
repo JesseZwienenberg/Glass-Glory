@@ -73,9 +73,11 @@ export const Rules = {
   Between: 29,
   /** What one of a pair calls is a wish: they jog there ball by ball, as far as they get before the others hit, and nobody runs to their place any faster than they have to. */
   Wish: 30,
+  /** Whoever is already running when that starts keeps the speed they have, instead of starting again from nothing. */
+  Stride: 31,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
-export const NOW: Rules = Rules.Wish;
+export const NOW: Rules = Rules.Stride;
 
 /** The average attribute of a level 8 and of the very best, a level 0. */
 const NOVICE = 41;

@@ -145,7 +145,7 @@ test('a swipe tells where we go and shows it for a moment, and nothing while tim
       expect(kept).toBe(before + 1);
       expect(p.said.value!.what).toBe(what);
       const { line, crossed, waits } = s.agreed;
-      const sides = waits ? [crossed ? 'home' : 'swap'] : crossed ? ['swapped'] : [];
+      const sides = waits ? ['swap'] : crossed ? ['swapped'] : [];
       expect(p.holds.value).toEqual([...(line === null ? [] : [line === NET ? 'up' : 'back']), ...sides]);
     });
   }

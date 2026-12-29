@@ -571,3 +571,8 @@ One line each: what was chosen, and why.
 - **A drag takes over only for that replay, and picking "Free" for all of them**: a finger that was still swiping when the point ended would otherwise take the TV cameras away for good.
 - **The free camera follows the ball loosely, and not a player**: what is worth seeing goes from one side of the net to the other, and around one player you miss the answer. At the stroke that the replay is about it does look at the one who hits it.
 - **The cameras are folded in one button, and stay open once you have tapped it**: a replay is there to look at, and whoever is choosing wants to try more than one.
+- **Whoever is running already when I swipe keeps that speed** (found by the tester): a calm run began from nothing, so a swipe up in the middle of a run to the net stopped them nine out of ten times. A wish to go forward should never hold anybody back.
+- **A second swipe sideways doesn't cancel a swap that still waits**: it is impatience and not a change of mind, and the big word said "SWAP" both times. Once they have changed sides it does send them back.
+- **The corner says "Swap soon" as long as a swap waits, and the lines on the floor come when it begins**: at the swipe there is nothing to show yet.
+- **A swap begins when 55% of the way fits in, and not 60%**: they are just past each other then, it costs no points, and it happens a good deal more often before the point is over.
+- **"Back" never sends anybody forward**, also when the partner has to go up for the ball: that was the opposite of what I had just asked for.

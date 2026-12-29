@@ -152,6 +152,8 @@ export class Session {
   private heard: number | null = null;
   /** And what it was. */
   private last: Shout | null = null;
+  /** They had not begun with it yet when the ball that is in the air was hit. */
+  private held = false;
   /** Where I go by myself from film time `at` on, when an opponent has run out of the court for our ball: `guards` at the net, or behind my partner. */
   private post: { at: number; x: number; y: number; guards: boolean } | null = null;
 
@@ -262,6 +264,7 @@ export class Session {
     this.film = newFilm(r, this.match.turned);
     this.calls = [];
     this.heard = null;
+    this.held = false;
   }
 
   /** The point is decided, so the film can tell what they do next. The score follows with `finish`. */
@@ -360,6 +363,9 @@ export class Session {
     this.waiting = false;
     this.gone.clear();
     this.post = null;
+    // Now they go, so now it is news.
+    if (this.held && !this.waitsWith(r)) this.heard = this.hit;
+    this.held = false;
     if (r.over) {
       this.shoutOn();
       return;
@@ -381,6 +387,7 @@ export class Session {
       if (then) this.post = { at: this.hit + then.since, x: then.tx, y: then.ty, guards: !his || Math.abs(then.ty) < Math.abs(his.ty) };
     }
     this.shoutOn();
+    this.held = this.waitsWith(r);
     if (mine) this.prepare();
     else this.foresee(decide(r, newChoice()));
   }
@@ -444,6 +451,8 @@ export class Session {
   call(t: number, what: Shout): boolean {
     const r = this.rally;
     if (!r || this.waiting || (this.moment().kind === 'done' && t >= this.film!.over!.at)) return false;
+    // They know, and whoever is impatient doesn't want to take it back.
+    if (what === 'swap' && this.agreed.waits) return true;
     // While I swing or somebody is about to serve, it is about the ball after that.
     if (this.swinging || !this.film!.strokes.length || (this.ahead ? this.before : r).contacts[Kind.Serve]!.ok) {
       this.calls.push(what);
@@ -477,6 +486,7 @@ export class Session {
     const at = Math.max(this.clock(t), step.calls?.at(-1)?.[0] ?? 0);
     (step.calls ??= []).push([at, what]);
     call(film, r, team, at, what);
+    this.held = this.waitsWith(r);
     if (!r.later[this.me]) this.post = null;
     if (!next) return;
     film.strokes.push(next);
@@ -505,11 +515,14 @@ export class Session {
    */
   going(t: number): { since: number; me: { x: number; y: number } | null; mate: { x: number; y: number } | null } | null {
     if (this.heard === null || t < this.heard) return null;
-    const team = teamOf(this.me);
-    const r = this.now;
-    if (!r) return null;
-    if (this.last === 'swap' ? r.called[team].waits : this.last === 'up' && r.line !== NET && teamOf(r.hitter) !== team && !r.over) return null;
+    if (!this.now || this.waitsWith(this.now)) return null;
     return { since: this.heard, me: headed(this.film!, this.me, t), mate: headed(this.film!, this.mate, t) };
+  }
+
+  /** Whether we wait with what I called last: for a smash that is coming, or for the time to change sides. */
+  private waitsWith(r: Rally): boolean {
+    const team = teamOf(this.me);
+    return this.last === 'swap' ? r.called[team].waits : this.last === 'up' && r.line !== NET && teamOf(r.hitter) !== team && !r.over;
   }
 
   /** Seconds after the hit, as it is kept. Never rounded up: that could be after they have played the ball. */
@@ -617,8 +630,8 @@ function lead(film: Film | null, r: Rally, me: number, [x, y]: readonly [number,
   r.lead(me, x, y);
   const s = film?.strokes.at(-1);
   if (!s) return;
-  const { tx, ty, over, bow } = r.bodies[me]!;
-  Object.assign(s.after[me]!, { tx, ty, over, bow });
+  const { tx, ty, over, bow, keeps } = r.bodies[me]!;
+  Object.assign(s.after[me]!, { tx, ty, over, bow, keeps });
   s.turns = waits(r);
 }
 
