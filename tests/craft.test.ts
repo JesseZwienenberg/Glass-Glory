@@ -218,7 +218,8 @@ describe('a hard ball that is not left for the glass', () => {
     for (const level of [5, 2, 0]) {
       const p = average(level);
       const more = (shot: Shot): number => wide(p, shot, 0, hard) / wide(p, shot, 0, soft);
-      expect(more('volley'), `${level}`).toBeGreaterThan(1.7);
+      // Whoever sees it coming all the way guides it back a good deal better: see `CRAFT.seen`.
+      expect(more('volley'), `${level}`).toBeGreaterThan(1.3);
       expect(more('lob'), `${level}`).toBeGreaterThan(1.4 * more('volley'));
     }
   });

@@ -118,7 +118,7 @@ describe('another way than it came from', () => {
           else expect(x).toBeCloseTo(Math.sign(back) * Math.min(1, Math.abs(back)), 5);
           expect(Math.abs(x)).toBeLessThanOrEqual(Math.abs(back));
           expect(turnOf(c, x, y)).toBeLessThanOrEqual(Math.max(0.3, turnOf(c, back, y)));
-          expect(hurrySays(r, { ...decide(r, newChoice()), contact: Kind.Volley, shot: 'volley', power: 0, tx: x, ty: y })).toBe(c.lunge > 0 ? 'At full stretch: you only just get under it, so it goes loose and high over the net.' : noTime(c) ? 'No time to swing: you can only block it.' : '');
+          expect(hurrySays(r, { ...decide(r, newChoice()), contact: Kind.Volley, shot: 'volley', power: 0, spin: 0.25, tx: x, ty: y })).toBe(c.lunge > 0 ? 'At full stretch: you only just get under it, so it goes loose and high over the net.' : noTime(c) ? 'No time to swing: you can only block it.' : '');
         }
         r.play(decide(r, newChoice()));
       }

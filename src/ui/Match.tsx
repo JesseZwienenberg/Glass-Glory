@@ -99,10 +99,10 @@ function Court({ p }: { p: Play }) {
 
   const again = p.again.value;
   const ask = p.asks.value && <button type="button" class="see-again" onClick={() => p.askAgain()}><Rewind />Watch again</button>;
-  const skippable = LOOKING.has(phase) || p.given.value;
-  // It lies over the court, and in a replay a finger turns the camera there.
-  const skip = useRef<HTMLButtonElement>(null);
-  useEffect(() => (skippable && skip.current ? theDirector().handle(skip.current) : undefined), [skippable]);
+  // In a replay a finger on the court turns the camera, so there only its own button goes on.
+  const replays = phase === 'replay' && again !== null;
+  useBack(replays ? () => p.tap() : undefined, LAYER.page);
+  const skippable = (LOOKING.has(phase) && phase !== 'replay') || p.given.value;
   /** What I called with a swipe: a big word for a moment, and a small one for as long as it holds. */
   const plan = (
     <>
@@ -136,7 +136,7 @@ function Court({ p }: { p: Play }) {
               })}
             </div>
           )}
-          {phase === 'replay' && again && <Cameras />}
+          {replays && <Cameras />}
           {p.asks.value && (phase === 'live' || phase === 'shot' || (phase === 'montage' && !p.dead.value)) && p.shows('angle') && (
             <button type="button" class="tool named" aria-label="Watch the last point again" disabled={p.coach.value === 'asking'} onClick={() => p.askAgain()}><Rewind /><small>Replay</small></button>
           )}
@@ -148,7 +148,7 @@ function Court({ p }: { p: Play }) {
         </div>
       </div>
 
-      {skippable && <button type="button" class="skip" ref={skip} aria-label="Go on" onClick={() => { if (!theDirector().dragged) p.tap(); }} />}
+      {skippable && <button type="button" class="skip" aria-label="Go on" onClick={() => p.tap()} />}
 
       {phase === 'stakes' && stakes && (
         <div class="opening" role="status">
@@ -194,7 +194,11 @@ function Court({ p }: { p: Play }) {
         </div>
       )}
 
-      {phase === 'replay' && again && <Replay again={again} whole={() => p.fromStart()} />}
+      {replays && (
+        <Replay again={again} whole={() => p.fromStart()}>
+          <div class="go"><button type="button" class="play" onClick={() => p.tap()}>Back to the match</button></div>
+        </Replay>
+      )}
 
       <div class="foot" ref={foot}>
         {phase === 'shot' && decision.value && (listed ? <List p={p} d={decision.value} /> : <Panel p={p} d={decision.value} />)}
@@ -206,8 +210,8 @@ function Court({ p }: { p: Play }) {
   );
 }
 
-/** The words under a replay. */
-export const Replay = ({ again, whole, children }: { again: Again; whole: () => void; children?: ComponentChildren }) => (
+/** The words under a replay, and with them the way out of it (`children`). */
+export const Replay = ({ again, whole, children }: { again: Again; whole: () => void; children: ComponentChildren }) => (
   <div class="lower replay" role="status">
     <div class="rewinds">
       <Clockwork />

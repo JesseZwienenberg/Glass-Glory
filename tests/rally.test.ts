@@ -501,7 +501,7 @@ describe('calling out to a partner', () => {
 
   test('nobody goes up into a smash: behind a short lob they wait for the next ball', () => {
     let seen = 0;
-    for (let seed = 1; seed <= 200; seed++) {
+    for (let seed = 1; seed <= 400; seed++) {
       const r = start(seed);
       const ch = newChoice();
       while (!r.over && !(r.hitter < 2 && Math.abs(r.contacts.find((c) => c.ok)!.y) > 6 && r.shots > 2)) r.play(decide(r, ch));

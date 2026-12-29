@@ -31,7 +31,9 @@ export interface Place extends P2 { yaw: number }
 /** The joint at the top of a leg, above the floor, and how far a flat foot can be from there before the leg is too short. */
 export interface Hip extends P2 { reach: number }
 /** Where a foot is in a take (`take.ts`), and where it comes down in how many seconds: `k` is -1 when it stands. */
-export interface Dancing extends Place { up: number; lift: number; k: number; land: P2; left: number }
+export interface Dancing extends Place { up: number; lift: number; k: number; land: P2; left: number; next?: Coming | undefined }
+/** Where a foot that stands comes down after its next step, if it leaves the floor soon. */
+export interface Coming extends P2 { left: number }
 
 export interface Ground {
   /** The middle of the body, how fast it goes, and which way is to its left. */
@@ -54,6 +56,8 @@ export interface Ground {
   ahead: number;
   /** From 0 to 1: how little it takes to make a small step. Somebody who plays well is never quite still. */
   eager: number;
+  /** From 0 to 1: nothing is being played, and they take their time. */
+  calm: number;
   hips: readonly [Hip, Hip];
   /** Which half of the court they are on, 1 or -1: the net keeps their feet there. 0 beside the court, where there is no net. */
   half: -1 | 0 | 1;
@@ -368,6 +372,8 @@ const ENDS = 0.1;
 const FORESEES = 0.12;
 /** The same as `BRACE`, for the part of it that isn't in the recording: nobody there had to brake as hard as in the game. */
 const BRACES = 0.025;
+/** The other way around for whoever sets off on a walk: they put that foot further to the front, for the speed that they are going to have. */
+const SETS_OFF = 0.04;
 
 /** The steps of a take. Who stands stays where they are, also when the body goes a little differently here. */
 function dances(feet: [Foot, Foot], dance: readonly [Dancing, Dancing], now: Now, push: P2): void {
@@ -378,7 +384,7 @@ function dances(feet: [Foot, Foot], dance: readonly [Dancing, Dancing], now: Now
   feet.forEach((f, i) => {
     const to = dance[i]!;
     // For the last bit of a step nobody lifts a foot again. And from one recording to the next a foot could hang in the air for ever.
-    const flies = to.k >= 0 && (f.k >= 0 ? !g.led || f.flown < HANGS : to.left > ENDS);
+    const flies = to.k >= 0 && (f.k >= 0 ? !g.led || f.flown < HANGS || to.left < HASTE : to.left > ENDS);
     if (f.k < 0) {
       const aside = Math.hypot(f.x - to.x, f.z - to.z);
       if (!short(i) && (f.rests < STAYS || (!flies && (aside < mix(ASIDE, NEAT, minds * smooth((f.rests - RESTS) / RESTS)) * g.s || feet[1 - i]!.k >= 0)))) {
@@ -395,8 +401,10 @@ function dances(feet: [Foot, Foot], dance: readonly [Dancing, Dancing], now: Now
     turn(f, flies ? way + clamp(wrap(to.yaw - way), -STRAIGHT, STRAIGHT) : to.yaw, 18);
     f.lift += (to.lift - f.lift) * (1 - Math.exp(-20 * dt));
     f.up = Math.max(to.up, flies ? 0 : 0.05 * g.s * Math.sin(Math.PI * f.k));
-    const place = flies ? to.land : to;
-    const brace = g.led && flies ? BRACES : 0;
-    if (goes(f, { x: place.x + g.drift.x * FORESEES - push.x * brace, z: place.z + g.drift.z * FORESEES - push.z * brace }, g.drift, flies ? to.left : (1 - f.k) * HASTE, now, g.hips[i]!)) land(f);
+    // A foot that has to go a little before it does in the recording makes that step, and no small one of its own first.
+    const early = !flies && to.k < 0 && g.led ? to.next : undefined;
+    const place = early ?? (flies ? to.land : to);
+    const brace = g.led && (flies || early) ? mix(BRACES, -SETS_OFF, g.calm) : 0;
+    if (goes(f, { x: place.x + g.drift.x * FORESEES - push.x * brace, z: place.z + g.drift.z * FORESEES - push.z * brace }, g.drift, early ? early.left : flies ? to.left : (1 - f.k) * HASTE, now, g.hips[i]!)) land(f);
   });
 }

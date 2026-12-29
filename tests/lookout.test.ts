@@ -49,7 +49,7 @@ const pairOf = (r: Rally): [number, number] => {
   const first = 2 * (1 - teamOf(r.hitter));
   return Math.abs(r.later[first]?.ty ?? 9) < Math.abs(r.later[first + 1]?.ty ?? 9) ? [first, first + 1] : [first + 1, first];
 };
-const waited = best.filter(({ r }) => r.later.some((b) => b));
+const waited = best.filter(({ r }) => r.guarded);
 
 describe('the lob from outside', () => {
   test('stands ready along the fence, over whoever waits at the net, and computer players know that as well', () => {

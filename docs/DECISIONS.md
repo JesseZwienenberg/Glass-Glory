@@ -431,7 +431,7 @@ One line each: what was chosen, and why.
 - **A replay shows two moments at the most, together less than ten seconds**: in a point with four balls from outside the last one that came back tells the story.
 - **The short camera for a trick in the middle of the rally is gone**: you now see it better after the point, and the rally itself never stops for it.
 - **The replay comes after the high five and before the walk to the next point**: the point is finished first, and the wait for the replay takes the place of the walk.
-- **A tap skips a replay, and a tap that ends a point early skips it as well**: whoever is in a hurry says so once.
+- **A tap skips a replay, and a tap that ends a point early skips it as well**: whoever is in a hurry says so once. (The first half until 29 December: a button does that now, see the last lines.)
 - **A shot between the legs is only for a ball below 55 centimetres**: at hip height the ball went through their shorts, and in a replay you see that. The trick is tried more often on the balls that are left, so it stays as rare as it was.
 - **From outside the court only the lob is ready and "Safe"** (Jesse, 28 December: "the lob back is always the safer option"): a ball through the gate goes in just as often, but it comes back while I am still outside.
 - **The net is drawn darker, gives when a ball hits it, and shows a ring there** (Jesse, 28 December: "the ball just went through the net"): one in twelve of those balls really did in the picture, after it was dead, and the others looked like it, because the net was hardly visible and the rings lay on the floor on both sides of it.
@@ -572,7 +572,6 @@ One line each: what was chosen, and why.
 - **The free camera goes along with the ball from stroke to stroke, and not with a player**: what is worth seeing goes from one side of the net to the other, and around one player you miss the answer. An average of the ball was calmer, but from the side it lost the ball a quarter of the time.
 - **In a replay "Head" and "Eyes" look at whoever hits the ball, also at my partner**: in a rally they look at the opponents, but then a replay said "Milan's volley finds the gap" while I stood there alone.
 - **After the last stroke they turn no further than 70 degrees from the net**: a winner that passed me spun the picture right around me, and it ended with me from the side against the court next door. Now the ball leaves the picture where it passed me. With "Less movement" they turn half as fast and less far, and then my partner is a bit more often out of the picture.
-- **Two fingers never skip a replay**: many people zoom with a thumb that stays where it is, and that looked like a tap.
 - **The cameras are folded in one button, and stay open once you have tapped it**: a replay is there to look at, and whoever is choosing wants to try more than one.
 - **Bodies between two strokes come from recordings, and are not drawn by better rules** (Jesse, 29 December: "their bodies in general feel still a little bit ... it doesn't really feel natural"): measured next to real people the rules were wrong in a dozen small ways at once (the free hand swung half as far, the hips turned three times as much against the shoulders), and every rule that was repaired made another one stand out.
 - **The strokes stay as they were**: Jesse likes them. Recordings begin where a stroke ends and end where the next one begins.
@@ -635,6 +634,23 @@ One line each: what was chosen, and why.
 - **My own player does the same without a swipe or a chosen spot**: the two of a pair would not fit together otherwise.
 - **At the back they stand as they did**: the gap was at the net, and there they are closer than professionals already.
 - **The weights of the AI stay, new ones were exactly as good**; styles and the pairs of the friendlies got new numbers, because lobbers gained by this and counterpunchers lost.
+- **A hard ball from the back and a smash are two kinds of hard** (Jesse: a full kick is blocked too easily, and a good player should volley a drive from the back with good accuracy, however hard it is): the difference is how long they have seen it coming, so that is what counts, and not which shot it was.
+- **The net is worth more because they see more, and not because the others miss more**: accuracy alone, on either side, moved the net by one point in 100. A third of the hard drives went past two people at the net, and that is what changed it.
+- **60 in 100 at level 0, and not more**: at level 6 it is 67, and with more there would be nothing left to do from the back but lob. Professionals hit about 80% of their winners at the net and we are at 70, so there is room if Jesse wants it.
+- **A hard volley skims the net instead of getting a stronger arm**: from below the tape the arm is not what holds it back.
+- **A full drive costs accuracy, the usual one does not** (Jesse on 28 December: an accurate drive off a low ball is fine): at level 0 the hardest swing cost next to nothing, so nobody had a reason to hit any other.
+- **The pair runs back by itself when its smash comes up to the net again**: staying there won 42 of those points in 100, running back 46. Whoever has called "up" stays, because that is what they asked for.
+- **Not when the ball is already on its way over the net**: then the others can only tip it, and whoever is at the net gets that one.
+- **The computer players keep their weights**: newly fitted ones lost at level 0 (45 in 100), for the seventh time.
+- **Computer players answer a ball after a last long step like a lob**: it is as high and as slow, and with two at the net a calm ball between them wins more than a kick that has to leave the court. The kick stays for when somebody is at the back, where it is the best there is.
+- **At full stretch one tap plays the plain ball, also when it is a gift**: everything is a gift from there, and getting it back is what the step was for.
+- **A replay plays over and over until you press "Back to the match"** (Jesse, 29 December: "keep playing over and over again until you press a button to proceed with the game"): also one that comes by itself, because that is the kind you want to see twice, and it is one press to go on.
+- **Only the button goes on, and no longer a tap on the picture**: a finger there turns the camera, and one that came down a little too short threw away what you were looking at.
+- **It says "Back to the match" and not "Go on"**: next to a button for play and pause, "Go on" could just as well mean the replay.
+- **Where it starts over the picture blinks and doesn't go black**: a moment of three seconds would flash twenty times a minute.
+- **In the analysis the big button is "Done" and no longer "Watch again"**: that happens by itself now.
+- **Between two points the legs are nearly straight, whatever the recording says**: the recorded hips are a few centimetres too low for our bodies, and then they came down for every step as well, so each one looked like a small lunge.
+- **The racket makes a small detour on its way to a low ball**: it went through a leg for a quarter of a second, every few minutes. Only the way there changes, and never the hit.
 - **Halfway, a smash is slower**: otherwise that one place on the bar brought the ball back over the net from anywhere for the very best, and Jesse wants that to be rare. First that was so for a full swing only, and it turned out to be needed at every power.
 - **The target follows how much the ball climbs, and not the bar**: with one path for everybody it reached the side too late for the best (42 points in 100 with the bar at 60, now 53), and took weak players to a side that their ball never goes over (35 with a kick at level 7.6, now 53).
 - **The lesson about spin waits for another shot than a smash**: it is about slice and one small mark, and that bar has no slice and two marks.
