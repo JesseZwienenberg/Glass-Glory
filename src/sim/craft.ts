@@ -82,9 +82,11 @@ export const Rules = {
   Reflex: 32,
   /** Whoever goes to a place of their own after a hit also goes around the partner they change sides with, and nobody jogs to a ball that is theirs. */
   Aside: 33,
+  /** Half a second after the hit there is time for an ordinary volley again: only what comes sooner is a reflex. */
+  Ready: 34,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
-export const NOW: Rules = Rules.Aside;
+export const NOW: Rules = Rules.Ready;
 
 /** The average attribute of a level 8 and of the very best, a level 0. */
 const NOVICE = 41;
@@ -195,7 +197,7 @@ export const CRAFT = {
    * the time to use their hands: with less of a reflex less, along `bend`. A lob takes `lob` times that. There is no swing either: the ball leaves the racket at `pace` metres per second, and
    * `back` of every metre per second above `from` that it came with. `rise` is how much higher over the net it may come up, as a share of the worst there is in `rise` above. `block` is what a point of the quality takes away.
    */
-  reflex: { wide: 5, bend: 2, lob: 1.6, pace: 9.5, back: 0.15, from: 10, rise: 1, block: 0.02 },
+  reflex: { wide: 5, bend: 2.5, lob: 1.6, pace: 9.5, back: 0.15, from: 10, rise: 1, block: 0.02 },
   /** What an overhead costs without the time to get ready for it (see `PREPARED`): the spread gets this much wider. */
   scant: 1.3,
   /**
@@ -205,8 +207,10 @@ export const CRAFT = {
   turn: { dear: 1.2, from: 10, to: 60, even: 0.15, most: 1.4 },
 };
 
+/** What counted before `Rules.Ready`. */
+const NINTH: typeof CRAFT = { ...CRAFT, reflex: { ...CRAFT.reflex, bend: 2 } };
 /** What counted before `Rules.Rise`. */
-const EIGHTH: typeof CRAFT = { ...CRAFT, rise: { ...CRAFT.rise, most: 0 } };
+const EIGHTH: typeof CRAFT = { ...NINTH, rise: { ...CRAFT.rise, most: 0 } };
 
 /** What counted before `Rules.Tempo`. */
 const SEVENTH: typeof CRAFT = { ...EIGHTH, tempo: { ...CRAFT.tempo, keep: 1 } };
@@ -251,7 +255,7 @@ const FIRST: typeof CRAFT = {
 };
 /** What counted from then until `Rules.Master`. */
 const SECOND: typeof CRAFT = { ...THIRD, precise: { plain: 0.3, fine: 0.25, master: 0 } };
-export const dialsOf = (rules: Rules): typeof CRAFT => (rules === Rules.Craft ? FIRST : rules < Rules.Master ? SECOND : rules < Rules.Jam ? THIRD : rules < Rules.Climb ? FOURTH : rules < Rules.Outside ? FIFTH : rules < Rules.Press ? SIXTH : rules < Rules.Tempo ? SEVENTH : rules < Rules.Rise ? EIGHTH : CRAFT);
+export const dialsOf = (rules: Rules): typeof CRAFT => (rules === Rules.Craft ? FIRST : rules < Rules.Master ? SECOND : rules < Rules.Jam ? THIRD : rules < Rules.Climb ? FOURTH : rules < Rules.Outside ? FIFTH : rules < Rules.Press ? SIXTH : rules < Rules.Tempo ? SEVENTH : rules < Rules.Rise ? EIGHTH : rules < Rules.Ready ? NINTH : CRAFT);
 
 export const averageOf = (a: Attributes): number => {
   let sum = 0;

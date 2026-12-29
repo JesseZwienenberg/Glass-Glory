@@ -104,6 +104,8 @@ export interface Physics {
   skims: boolean;
   /** How long ago a ball was hit decides what can be done with it, see `REFLEX`. False for points from before that: then a racket was always in time when the legs were. */
   human: boolean;
+  /** Half a second is time enough for a volley. False for points from before that: then it counted as hardly any time. */
+  ready: boolean;
   windX: number;
   windY: number;
 }
@@ -141,6 +143,7 @@ export function physicsOf(c: Conditions): Physics {
     posts: true,
     skims: true,
     human: true,
+    ready: true,
     windX: c.indoor ? 0 : c.windX,
     windY: c.indoor ? 0 : c.windY,
   };
@@ -290,6 +293,8 @@ export class Flight {
   angles = true;
   /** `Physics.human` of the point it was hit in. */
   human = true;
+  /** `Physics.ready` of the point it was hit in. */
+  ready = true;
   /** `Physics.steep` of the point it was hit in. */
   steep = true;
   /** `Physics.chased` of the point it was hit in. */
@@ -747,6 +752,7 @@ export function simulate(out: Flight, ph: Physics, team: number, l: Launch, rng:
   out.skims = ph.skims;
   out.angles = ph.angles;
   out.human = ph.human;
+  out.ready = ph.ready;
   out.steep = ph.steep;
   out.chased = ph.chased;
   out.rattles = ph.rattles;

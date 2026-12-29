@@ -152,13 +152,13 @@ export const BY_NET = { near: 0.07, foot: 0.9, high: 0.8, tight: 1, slow: 5 };
  * is luck. From `all` on they have the time that a volley asks for. A ball that comes straight at the racket is touched a bit sooner than they know what they do: `blink` of
  * the time to read it is enough for that.
  */
-export const REFLEX = { near: 0.4, high: 1.1, arm: 6.5, none: 0.1, all: 0.36, blink: 0.55, run: 0.03 };
+export const REFLEX = { near: 0.4, high: 1.1, arm: 6.5, none: 0.1, all: 0.3, once: 0.36, blink: 0.55, run: 0.03 };
 /** Seconds until these eyes and hands have read the ball. Whoever is still running is late with the legs (`CAUGHT` in `rally.ts`), but most of that, `run` seconds for every metre per second, is not true for the racket. */
 export const readBy = (b: Body): number => Math.max(0, b.delay - REFLEX.run * Math.hypot(b.vx, b.vy));
 /** Seconds that a racket takes to a ball this far from the body across the floor, and this high. */
 export const armTime = (away: number, z: number): number => Math.max(0, Math.sqrt(away * away + (z - REFLEX.high) ** 2) - REFLEX.near) / REFLEX.arm;
 /** How much of a reflex it is, 0 to 1, for whoever has had this many seconds since they had read the ball and got the racket there. */
-export const reflexOf = (time: number): number => 1 - share((time - REFLEX.none) / (REFLEX.all - REFLEX.none));
+export const reflexOf = (time: number, ready: boolean): number => 1 - share((time - REFLEX.none) / ((ready ? REFLEX.all : REFLEX.once) - REFLEX.none));
 /**
  * An overhead asks for more: turn, get the racket up and get under it. Nobody hits one within `least` seconds after they have read the ball, `all` is what it takes to do
  * it well, and it has to come down, at `falls` metres per second at the least. Until then a ball above the head is a high volley, up to `high` metres. With less time than `calm`,
@@ -620,7 +620,7 @@ export function findContacts(
     c.slack = bestSlack[k]!;
     c.comfort = score;
     c.time = c.t - read;
-    c.reflex = f.human && (k === Kind.Volley || k === Kind.Ground) ? reflexOf(c.time - armTime(Math.min(legs.stretch, Math.hypot(c.x - body.x, c.y - body.y)), c.z)) : 0;
+    c.reflex = f.human && (k === Kind.Volley || k === Kind.Ground) ? reflexOf(c.time - armTime(Math.min(legs.stretch, Math.hypot(c.x - body.x, c.y - body.y)), c.z), f.ready) : 0;
     c.scant = f.human && (k === Kind.Overhead || (k === Kind.High && c.walls === 0)) ? scantOf(c.time, k === Kind.High ? Infinity : -c.vz) : 0;
     c.walk = walkingUp(trail?.[0] ?? body, trail ? body : null, legs, c.t, back);
     // With time to spare a player steps around the ball to use the forehand.
