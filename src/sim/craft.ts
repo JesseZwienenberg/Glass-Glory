@@ -112,9 +112,11 @@ export const Rules = {
   Viper: 44,
   /** A volley is hit above the net when there is time for that, and a stretched arm has no full swing. */
   Early: 45,
+  /** A ball that the fence threw off can be played by whoever it comes to, from where they stand by the time that they see it. */
+  Astray: 46,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
-export const NOW: Rules = Rules.Early;
+export const NOW: Rules = Rules.Astray;
 
 /** The average attribute of a level 8 and of the very best, a level 0. */
 const NOVICE = 41;

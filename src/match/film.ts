@@ -327,7 +327,14 @@ function chase(film: Film, r: Rally, s: Stroke, seats: readonly number[]): void 
   const bounce = s.path.marks.find((m) => m.on === 'turf');
   /** It flies back over the net: nobody sets off before they see that. */
   const goesBack = s.end === End.CameBack && bounce !== undefined;
-  if (goesBack) {
+  /** The fence threw it off: until they see that, whoever wanted it goes for where it should have come. */
+  const thrown = out ? undefined : s.path.marks.find((m) => m.t < dead && (m.strays ?? 0) > THROWN);
+  if (thrown) {
+    for (const seat of seats) {
+      const b = bodyOf(seat);
+      if (!b.steered) offs[seat] = setOff(b, film.legs[seat]!, Math.max(b.since + b.delay, thrown.t + film.legs[seat]!.reaction), { ...b });
+    }
+  } else if (goesBack) {
     for (const seat of seats) {
       const legs = film.legs[seat]!;
       const b = bodyOf(seat);
@@ -354,7 +361,7 @@ function chase(film: Film, r: Rally, s: Stroke, seats: readonly number[]): void 
   const first = runs.reduce((p, q) => (q.time < p.time ? q : p));
   film.over!.chaser = first.seat;
   for (const { seat, b: now, off } of runs) {
-    const b = goesBack && off ? off : now;
+    const b = (goesBack || thrown) && off ? off : now;
     if (b !== now) s.turns.push({ seat, body: b });
     else if (seat === first.seat && off) {
       alongWith(b, wallOf(s).x, b);

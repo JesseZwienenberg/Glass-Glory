@@ -104,11 +104,13 @@ export const LEGS = {
 };
 /**
  * A ball that comes off the wire goes its own way, and nobody knows which way until it does. What it is off by then an arm corrects without
- * thinking, up to `blink` metres. For more they first have to see it, and for what is further than the racket reaches from where they
- * wait (`arm`) they have to move.
+ * thinking, up to `blink` metres. For more they first have to see it, and for what is further than the racket reaches from where it should have come (`arm`)
+ * they have to move. That counts as if it met nothing else after the fence, so off the glass it could come right at somebody and still be out of reach. Since
+ * `Rules.Astray` they also get whatever they can run to from where they are when they see it: whoever thought that it was theirs is on their way to where it
+ * should have come by then, and anybody else to their own place, see `Rally.expect`.
  */
 export const STRAY = { blink: 0.2, arm: 0.55, from: 2, to: 9, most: 0.4 };
-/** Seconds to spare for a ball that came off the wire this long ago. Whoever is steered is where they are, and only has to see it. */
+/** Seconds to spare for a ball that came off the wire this long ago, for whoever caught up with it from where it should have come. Whoever is steered is where they are, and only has to see it. */
 function strayedBy(f: Flight, since: number, legs: Legs, steered: boolean): number {
   const off = since * f.stray;
   if (off < STRAY.blink) return Infinity;
@@ -260,7 +262,7 @@ export class Contact {
   /** Outside the court: when they set off for it, in seconds after the hit, and where across the court they expected it off the glass until then. */
   off = 0;
   alongX = 0;
-  /** When they see that the wire sent it another way, in seconds after the hit, and how far from where they expected it by now it is, along the two sides of the court. */
+  /** When they see that the wire sent it another way, in seconds after the hit, and how far that is from where they expected it by now, along the two sides of the court. For a ball that comes to where they are it is how far they still have to go. */
   turnT = 0;
   turnX = 0;
   turnY = 0;
@@ -511,6 +513,7 @@ const farScore = new Float64Array(KINDS);
 const farthest = new Float64Array(KINDS);
 const lured: Body = { x: 0, y: 0, vx: 0, vy: 0, delay: 0, tx: 0, ty: 0, since: 0 };
 const waker: Body = { ...lured };
+const seer: Body = { ...lured };
 
 /**
  * Finds the best moment to take the ball in each possible way.
@@ -557,6 +560,9 @@ export function findContacts(
   const sprung = f.steep && Math.abs(f.bounceY) < SPRINGS_BY;
   // When they have read it: what they do from then on is getting ready.
   const read = f.human ? readBy(trail?.[0] ?? body) + hold : -Infinity;
+  // Where they are when they see that the fence threw it off.
+  const strays = f.astray && f.rattles && f.stray > 0 && !trail;
+  if (strays) setOff(body, legs, Math.max(body.since, f.wireT + legs.reaction), seer);
   if (goes < n && legs.leap > 0) takeBack(f, goes, back, chaser, legs, wait, trail);
   // Whoever is not that used to it, and doesn't get there in time for that, still hits it like any other ball if they can.
   const caught = bestScore[Kind.Leap]! > 0 || bestScore[Kind.Over]! > 0;
@@ -599,7 +605,8 @@ export function findContacts(
     let slack = f.t[i]! - (trail ? reachedAt(trail, body, legs, x, y) : timeToReach(beyond ? runner : i < goes ? body : chaser, legs, x, y, legs.stretch)) - (i < goes ? hold : wait);
     // Everybody waits for a ball that comes off the wire. When it drops instead, nobody knows until it does.
     const since = f.held || f.stray > 0 ? f.t[i]! - f.wireT : -1;
-    const seen = since < 0 ? Infinity : f.rattles ? strayedBy(f, since, legs, trail !== null) : since - legs.reaction;
+    let seen = since < 0 ? Infinity : f.rattles ? strayedBy(f, since, legs, trail !== null) : since - legs.reaction;
+    if (strays && seen < slack && f.t[i]! > seer.since) seen = Math.max(seen, f.t[i]! - seer.since - timeToReach(seer, legs, x, y, legs.stretch));
     if (slack > seen) slack = seen;
     if (depth > behind && depth < HALF_LENGTH - BEHIND.glass && Math.abs(x) < HALF_WIDTH - BEHIND.glass && stage > 0 && z < BEHIND.high) {
       const deeper = depth - body.y * back;
@@ -746,6 +753,11 @@ export function findContacts(
     const offset = (c.x - body.x - body.vx * body.delay) * right;
     const step = 0.15 + 0.7 * Math.min(1, c.slack / 0.7);
     c.beside = Math.abs(offset);
+    if (strays && c.turnT > 0 && strayedBy(f, strayed, legs, false) < c.t - seer.since - timeToReach(seer, legs, c.x, c.y, legs.stretch)) {
+      const [goalX, goalY] = placeFor(body, legs, c);
+      c.turnX = goalX - seer.x;
+      c.turnY = goalY - seer.y;
+    }
     c.strained = f.early && k === Kind.Volley ? share((Math.min(Math.hypot(c.x - body.x, c.y - body.y), gapOf(c.slack, STRETCH)) - STRETCHED_OUT.from) / (STRETCHED_OUT.to - STRETCHED_OUT.from)) : 0;
     // Out of a jump, after a ball that flies away from them, it is always the back of the hand.
     c.forehand = k !== Kind.Leap && (offset > -step || k === Kind.Overhead || k === Kind.High || k === Kind.Legs);
