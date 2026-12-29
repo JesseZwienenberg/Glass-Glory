@@ -329,6 +329,8 @@ export class Rally {
   /** How that ball came, for whoever explains it: the factor on the reaction time, and from 0 to 1 how much it was between the two partners. */
   surprise = 1;
   between = 0;
+  /** How many seconds they both waited for each other before one of them went for that ball. */
+  doubt = 0;
   history: StrokeRecord[] | null = null;
   /** The seat of whoever may be steered in this point, see `steer`, or -1. */
   steerable = -1;
@@ -376,6 +378,7 @@ export class Rally {
     this.lastSide.fill(-1);
     this.surprise = 1;
     this.between = 0;
+    this.doubt = 0;
     this.wish.fill(NaN);
     this.later.fill(null);
     for (const c of this.called) Object.assign(c, { line: null, crossed: false, waits: false });
@@ -404,6 +407,7 @@ export class Rally {
     this.loose = o.loose;
     this.surprise = o.surprise;
     this.between = o.between;
+    this.doubt = o.doubt;
     this.line = o.line;
     this.landX = o.landX;
     this.usual = o.usual;
@@ -542,6 +546,7 @@ export class Rally {
     const dir = facing(team);
     const c = this.contacts[ch.contact]!;
     const serving = ch.shot === 'serve';
+    this.doubt = 0;
 
     // 1. Everybody moves on to the moment of contact.
     this.trail.length = 0;
@@ -1138,13 +1143,17 @@ export class Rally {
       this.between = Math.exp(-gap * gap);
       const doubt = doubtOf(gap, ctx.chemistry[team], sameHabit) * (guard >= 0 ? 0.4 : 1) * (1 - Math.max(...voices));
       if (rng.next() < doubt) {
-        const hold = 0.14 + 0.3 * rng.next();
+        const hold = (this.doubt = 0.14 + 0.3 * rng.next());
         if (rng.next() < 0.3) taker = taker === a ? b : a;
-        const s = seats[taker]!;
-        const list = taker === a ? optionsA : optionsB;
-        if (findContacts(flight, team, bodies[taker]!, s.legs, s.player.leftHanded, hold, from, list, null, this.free(taker)) === 0) {
-          this.finish((1 - team) as Team, 'confusion');
-          return;
+        const gets = (i: number): boolean =>
+          findContacts(flight, team, bodies[i]!, seats[i]!.legs, seats[i]!.player.leftHanded, hold, from, i === a ? optionsA : optionsB, null, this.free(i)) > 0;
+        if (!gets(taker)) {
+          // It has cost the other one just as much time, but they may be nearer.
+          taker = taker === a ? b : a;
+          if (ctx.rules < Rules.Shared || !gets(taker)) {
+            this.finish((1 - team) as Team, 'confusion');
+            return;
+          }
         }
       }
     }
