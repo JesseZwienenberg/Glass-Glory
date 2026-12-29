@@ -7,8 +7,9 @@ import * as THREE from 'three';
 import { GATE, HALF_LENGTH, HALF_WIDTH } from '../sim/court.ts';
 import { moveFeet, type Dancing, type Hip, type Place } from './feet.ts';
 import { B, holds, inside, orient, other, type Dims, type Figure, type Joints } from './figure.ts';
+import { farTo, lungeSteps, lungeSwing, lungeWay } from './lunge.ts';
 import { ACTS, type Act } from './manner.ts';
-import { ABOVE, OVER, CARRIED, CARRY, NECK, RAISED, READY, RELAXED, SHORT, SLUMP, SPIN, SPLIT_FROM, SPLIT_TOP, SWINGS, TOGETHER, meets, type Cue, type Key, type N3, type Puppet, type Reaching, type Swinging } from './motion.ts';
+import { ABOVE, AWAY, OVER, CARRIED, CARRY, NECK, RAISED, READY, RELAXED, SHORT, SLUMP, SPIN, SPLIT_FROM, SPLIT_TOP, SWINGS, TOGETHER, UP, meets, upTo, type Cue, type Key, type N3, type Puppet, type Reaching, type SwingKind, type Swinging } from './motion.ts';
 import { baseYaw, mix, smooth, wrap, type P2 } from './space.ts';
 import { ALERT, PRO, SERVER, dip } from './strokes.ts';
 import { LASTS, goingOf, momentOf, muchOf, startOf, type Going, type Moment } from './take.ts';
@@ -79,6 +80,14 @@ function mixKey(a: Key, b: Key, s: number, d = s): Key {
     out[k] = [mix(p[0], q[0], s), mix(p[1], q[1], s), mix(p[2], q[2], s)];
   }
   return out;
+}
+
+/** The stroke for a ball at this height: a block goes straight up for one above the head. */
+function swingAt(kind: SwingKind, y: number): Swinging {
+  const [usual, up, s] = [SWINGS[kind], UP[kind], upTo(kind, y)];
+  if (!up || s <= 0) return usual;
+  const both = (a: Key, b: Key): Key => ({ ...mixKey(a, b, s), u: mix(a.u, b.u, s) });
+  return { prep: usual.prep.map((k, i) => both(k, up.prep[i]!)), hit: both({ ...usual.hit, u: 0, r: ZERO }, { ...up.hit, u: 0, r: ZERO }), after: usual.after.map((k, i) => both(k, up.after[i]!)) };
 }
 
 /** Seconds from standing ready into a stroke, and back out of it. */
@@ -411,9 +420,12 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean): Reaching['to'] {
     const free = earlier + Math.min(0.25, (s.t - earlier) * 0.4);
     earlier = s.t;
     if (t < free) continue;
-    const fun = SWINGS[s.kind];
+    // A last long step to a ball looks the same for everybody.
+    const { lunge } = s;
+    const [aside, ahead] = lunge ? lungeWay(lunge, u, yaw, baseYaw(p.seat) + (AWAY.has(s.kind) ? Math.PI : s.yaw ?? 0), hand) : [0, 0];
+    const fun = lunge ? lungeSwing(lunge, { x: aside, z: ahead }, s.at.y, D.sweet, hs, D.s) : swingAt(s.kind, s.at.y);
     const take = s.take !== undefined && a.skill > 0 ? TAKES[s.take]! : null;
-    const pro = a.skill > 0 && !take ? PRO[s.kind] : undefined;
+    const pro = a.skill > 0 && !take && !lunge ? PRO[s.kind] : undefined;
     const skill = pro || take ? a.skill : 0;
     const both = pro ? [fun, pro] : [fun];
     const since = s.since ?? 9;
@@ -429,7 +441,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean): Reaching['to'] {
     const hit = pro ? mixKey(plain(fun), plain(pro), skill) : best ? mixKey(plain(fun), { ...best, r: ZERO }, skill) : plain(fun);
     if (pro) hit.d = arc(hit.d, dip(hit.d, s.at.y), skill, ZERO);
     // The hand must put the sweet spot on the ball at contact.
-    const off = { ...meets(s.kind, s.at.y, take ? 0 : skill) };
+    const off = lunge ? { x: aside * farTo(lunge, s.at.y), z: ahead * farTo(lunge, s.at.y) } : { ...meets(s.kind, s.at.y, take ? 0 : skill) };
     const d = tmp.c.set(...hit.d).normalize().clone();
     if (best) {
       off.x = mix(off.x, best.r[0] * D.s + d.x * D.sweet, skill);
@@ -444,7 +456,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean): Reaching['to'] {
     }
     const above = ABOVE.has(s.kind);
     // For a high ball the body leans over and the shoulder goes up.
-    const shoulder: N3 = [-D.shoulderX, D.shoulderY - hit.low + (above ? 0.1 : 0), 0.06];
+    const shoulder: N3 = [-D.shoulderX, D.shoulderY - hit.low + (above ? 0.1 : 0.06 * upTo(s.kind, s.at.y)), 0.06];
     /** How much further the knees and the back of somebody who plays well have to bend to get down to the ball, from 0 to 1. */
     let down = 0;
     const knees = Math.max(0, DEEPEST - hit.low);
@@ -975,7 +987,11 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean): Reaching['to'] {
       return { x: a.x + on.x, z: a.z + on.z, yaw: faces + to * hand, up: up * size, lift, k, land: { x: a.x + down.x, z: a.z + down.z }, left: lands[i]!.left };
     }) as [Dancing, Dancing];
   }
-  const feet = moveFeet(p, { dance: steps, led: flowing > 0.5, drift, x: a.x, z: a.z, vx: a.vx, vz: a.vz, left: { x: ex, z: ez }, places: [place(1), place(-1)], s: D.s, air, busy: near > 0.3 || a.keen, eager: a.relaxed ? 0 : carry > 0 ? SETTLES * carry : after > 0 ? 0 : a.skill, gait, ahead: p.course, hips: [middleOf('hipL', 'ankleL'), middleOf('hipR', 'ankleR')], half: halfOf(a), out: a.out ?? false, low: smooth((low / deepest - 0.35) / 0.5) });
+  // A last long step to a ball has steps of its own.
+  const far = a.swings.find((s) => s.lunge && Math.abs(t - s.t) < 0.7);
+  const reaches = far ? lungeSteps(far.lunge!, far.at, t - far.t, D.s, yaw, { x: ex, z: ez }) : null;
+  if (reaches) drift.x = drift.z = 0;
+  const feet = moveFeet(p, { dance: reaches ?? steps, led: flowing > 0.5 && !reaches, drift, x: a.x, z: a.z, vx: a.vx, vz: a.vz, left: { x: ex, z: ez }, places: [place(1), place(-1)], s: D.s, air, busy: near > 0.3 || a.keen, eager: a.relaxed ? 0 : carry > 0 ? SETTLES * carry : after > 0 ? 0 : a.skill, gait, ahead: p.course, hips: [middleOf('hipL', 'ankleL'), middleOf('hipR', 'ankleR')], half: halfOf(a), out: a.out ?? false, low: smooth((low / deepest - 0.35) / 0.5) });
   const facing = Math.atan2(rot.pelvis.elements[8]!, rot.pelvis.elements[10]!);
   feet.forEach((foot, i) => {
     const side = i ? -1 : 1;

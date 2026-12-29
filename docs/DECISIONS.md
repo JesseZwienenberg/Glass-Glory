@@ -612,3 +612,10 @@ One line each: what was chosen, and why.
 - **Habits only between two points, and most people do something in four out of five pauses**: during a rally they would be in the way, and somebody who always does something looks like a machine.
 - **Being tired only shows, it changes nothing**: the engine already makes tired legs slower. It begins to show at 0.07 of its scale, because hardly anybody gets further than 0.35 in a match.
 - **Between two points people walk, turn at 260 degrees per second at most, and stand like somebody who just waits**: the nearest recording was often a slow jog or a tennis player in a crouch, and they spun around in a third of a second. The pace of the pauses is as it was, because Jesse likes that.
+- **A last long step is a ball of its own kind of bad, and not a longer arm** (Jesse: they do reach it, but loose and high, and will be punished): with 40 cm more reach for every stroke players at level 0 would simply cover the court, and pressure would be worth nothing. This way they win 20 to 24 of those points in 100.
+- **Good players get 40 cm further, and weak ones 15**: it is about timing and strength in the legs, and Jesse felt it above all at level 0.
+- **Nobody throws themselves at a ball that is beside them already**: with that, a ball from close by was easy to return again, and Jesse had asked for the opposite that morning.
+- **The way via their own glass is there more often** (Jesse: "a very great player would have been able to make an attempt"): the step counts 1.2 times as far for it. That makes about 30 attempts in a match at level 0, and it was 21.
+- **They stay down for up to 1.6 seconds longer**: without that the next ball was reached just as well, and whoever stretched won 3 in 10.
+- **A replay says how the point ended on its last picture, also when that is of the ball before the last**: when the other side still got a racket on the winner, the words never came.
+- **A block of a ball above the head is a stroke of its own, straight up** (`UP` in `motion.ts`): returns at full stretch come over the net high, so this happens more now, and with the racket aside people jumped 80 centimetres for it.

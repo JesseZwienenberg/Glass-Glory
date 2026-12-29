@@ -13,6 +13,7 @@ import {
   flightTime,
   gauge,
   isLob,
+  lungeOf,
   meant,
   newStroke,
   perturb,
@@ -206,7 +207,7 @@ const LATE = 0.35;
 /** Metres between two places that are the same to them. */
 const SAME_PLACE = 0.6;
 /** Seconds before the hitter can move again. */
-export const recoverDelay = (s: Stroke, c: Contact): number => s.recovery + 0.22 * c.rush;
+export const recoverDelay = (s: Stroke, c: Contact): number => s.recovery + 0.22 * c.rush + CRAFT.lunge.down * lungeOf(c);
 /** Seconds before the partner moves along. Pairs who know each other need less. */
 export const followDelay = (b: Body, chemistry: number, sense = 0): number => Math.max(b.delay, 0.27 - 0.2 * chemistry - CRAFT.sense.late * sense);
 /** Metres that somebody without much sense of position is off the right spot. Nobody is better than right. */

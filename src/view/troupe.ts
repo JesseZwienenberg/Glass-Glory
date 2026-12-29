@@ -1,6 +1,6 @@
 /** The four players on court: puts each body where the film says, with the right swing at the right time. */
 import * as THREE from 'three';
-import { Kind, type ContactKind } from '../sim/contact.ts';
+import { Kind, type Contact, type ContactKind } from '../sim/contact.ts';
 import { HALF_WIDTH, teamOf } from '../sim/court.ts';
 import { isOutside, type Spot } from '../sim/movement.ts';
 import type { Shot } from '../sim/types.ts';
@@ -11,13 +11,14 @@ import { walkAfter, type Step, type Walk } from './between.ts';
 import { fiveOf, meet, walked } from './five.ts';
 import { backIn, beside, clear, giveRoom, through, towards, type Room } from './gate.ts';
 import { Course, rounds, settle } from './heft.ts';
+import { lungeYaw, type Lunge } from './lunge.ts';
 import { KINDS, mannersOf } from './manner.ts';
-import { Puppet, stanceFor, swingOf, yawFor, type Cue, type Swing } from './motion.ts';
+import { AWAY, Puppet, stanceFor, swingOf, yawFor, type Cue, type Swing } from './motion.ts';
 import { LEG, poseFigure } from './pose.ts';
 import { techniqueOf } from './strokes.ts';
 import { EARLIER, LATER, rootOf, takeFor } from './take.ts';
 import { TAKES } from './takes.ts';
-import { clamp, looks, mix, smooth, toScene, type P2, type P3 } from './space.ts';
+import { baseYaw, clamp, looks, mix, smooth, toScene, wrap, type P2, type P3 } from './space.ts';
 
 interface Actor {
   figure: Figure;
@@ -657,6 +658,17 @@ function steeredFrom(s: Stroke): number | undefined {
   return first && s.at + first.body.since;
 }
 
+/** The last long step that somebody needs to get to a ball, from where the engine has them. */
+function lungeOf(film: Film, c: Contact, seat: number, at: P3, t: number): Lunge | undefined {
+  if (!(c.lunge > 0)) return undefined;
+  place(film, seat, t, spot);
+  const [x, z] = [at.x - spot.x, at.z + spot.y];
+  const far = Math.max(0.01, Math.hypot(x, z));
+  return { much: c.lunge, to: { x: x / far, z: z / far } };
+}
+/** How far they turn for it: whoever has their back to the net is turned already. */
+const turnedTo = ({ to }: Lunge, seat: number, kind: Swing['kind']): number => (AWAY.has(kind) ? 0 : lungeYaw(wrap(Math.atan2(to.x, to.z) - baseYaw(seat))));
+
 /** What somebody gets ready for while the stroke is not known yet. */
 const LIKELY: Readonly<Partial<Record<ContactKind, Shot>>> = { [Kind.Volley]: 'volley', [Kind.Behind]: 'boast', [Kind.Legs]: 'tweener', [Kind.Leap]: 'tapout', [Kind.Over]: 'hook' };
 
@@ -672,9 +684,11 @@ function strokesNear(film: Film, t: number, seat = -1): Near[] {
     const kind = swingOf(s.shot, c, s.trick);
     const at = toScene(c.x, c.y, c.z);
     const since = k > 0 && s.shot !== 'serve' ? s.at - film.strokes[k - 1]!.at : 9;
+    const lunge = lungeOf(film, c, s.hitter, at, s.at);
     out.push({
       hitter: s.hitter, t: s.at, kind, at, serve: s.shot === 'serve', again: k > 0,
-      trick: s.trick, goes: down && down.x < c.x ? -1 : 1, yaw: yawFor(s.shot, s.hitter, at.x), since, take: takeOf(film, s, s.hitter, kind, at, s.at, since), steered: steered.has(s), off: steeredFrom(s),
+      trick: s.trick, goes: down && down.x < c.x ? -1 : 1, yaw: lunge ? turnedTo(lunge, s.hitter, kind) : yawFor(s.shot, s.hitter, at.x), since, lunge, take: lunge ? undefined : takeOf(film, s, s.hitter, kind, at, s.at, since),
+      steered: steered.has(s), off: steeredFrom(s),
     });
   }
   const p = film.pending;
@@ -685,8 +699,10 @@ function strokesNear(film: Film, t: number, seat = -1): Near[] {
     const at = serve ? t + 9 : (last?.at ?? 0) + c.t;
     const kind = serve ? 'serve' : c.kind === Kind.Overhead || (c.kind === Kind.High && !c.walls) ? 'bandeja' : swingOf(c.barely ? 'touch' : LIKELY[c.kind] ?? 'ground', c);
     const spot3 = toScene(c.x, c.y, c.z);
+    const lunge = lungeOf(film, c, p.hitter, spot3, at);
     out.push({
-      hitter: p.hitter, t: at, kind, at: spot3, serve, trick: null, goes: 1, since: serve ? 9 : c.t, take: takeOf(film, p, p.hitter, kind, spot3, serve ? 0 : at, serve ? 9 : c.t), steered: p.steered ?? false,
+      hitter: p.hitter, t: at, kind, at: spot3, serve, trick: null, goes: 1, since: serve ? 9 : c.t, lunge, yaw: lunge ? turnedTo(lunge, p.hitter, kind) : 0,
+      take: lunge ? undefined : takeOf(film, p, p.hitter, kind, spot3, serve ? 0 : at, serve ? 9 : c.t), steered: p.steered ?? false,
     });
   }
   return out;
