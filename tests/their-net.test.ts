@@ -41,7 +41,7 @@ const collect = (rules: Rules | null, seeds: number): Rally[] => {
   }
   return all;
 };
-const outside = collect(null, 2500);
+const outside = collect(null, 4000);
 const moments = outside.filter((r) => netOpen(r.contacts[Kind.Outside]!));
 const into = (r: Rally): Choice => {
   const [tx, ty] = plainTarget(r, Kind.Outside, 'drop');

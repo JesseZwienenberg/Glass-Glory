@@ -21,10 +21,10 @@ interface StyleSpec {
 
 /** The characters you meet on court. Each one is strong somewhere and beatable somewhere else. */
 export const STYLE_SPECS: Record<Style, StyleSpec> = {
-  allRounder: { attributes: {}, talent: [1.8, -0.049], taste: {}, bold: 0, rush: 0, netDepth: 3.2 },
+  allRounder: { attributes: {}, talent: [1.86, -0.026], taste: {}, bold: 0, rush: 0, netDepth: 3.2 },
   wall: {
     attributes: { glass: 16, stamina: 10, composure: 7, lob: 6, smash: -16, overhead: -9, net: -10, speed: -6 },
-    talent: [1.89, -0.3],
+    talent: [1.63, -0.306],
     taste: { lob: 0.03, smash: -0.04, kick: -0.04, drop: -0.03 },
     bold: -0.01,
     rush: -0.015,
@@ -32,7 +32,7 @@ export const STYLE_SPECS: Record<Style, StyleSpec> = {
   },
   netHunter: {
     attributes: { net: 16, overhead: 8, anticipation: 5, speed: 3, glass: -16, lob: -6, ground: -6 },
-    talent: [1.73, 0.064],
+    talent: [1.7, 0.139],
     taste: { volley: 0.03, chiquita: 0.03, bandeja: 0.02 },
     bold: 0.01,
     rush: 0.04,
@@ -40,7 +40,7 @@ export const STYLE_SPECS: Record<Style, StyleSpec> = {
   },
   lobber: {
     attributes: { lob: 18, touch: 6, composure: 6, glass: 4, smash: -14, ground: -10, speed: -4 },
-    talent: [2.1, -0.506],
+    talent: [1.76, -0.445],
     taste: { lob: 0.045, smash: -0.03 },
     bold: -0.01,
     rush: -0.02,
@@ -48,7 +48,7 @@ export const STYLE_SPECS: Record<Style, StyleSpec> = {
   },
   bomber: {
     attributes: { smash: 22, ground: 8, serve: 4, glass: -12, touch: -10, composure: -6, speed: -4 },
-    talent: [1.85, 0.155],
+    talent: [2.01, 0.043],
     taste: { smash: 0.06, kick: 0.05, ground: 0.02, chiquita: -0.03 },
     bold: 0.03,
     rush: 0.02,
@@ -56,7 +56,7 @@ export const STYLE_SPECS: Record<Style, StyleSpec> = {
   },
   exTennis: {
     attributes: { ground: 18, serve: 10, speed: 4, smash: 4, glass: -22, lob: -6, touch: -6 },
-    talent: [-0.09, 0.219],
+    talent: [0.06, 0.142],
     taste: { ground: 0.05, bajada: 0.02, lob: -0.04, bandeja: -0.02 },
     bold: 0.01,
     rush: 0.06,
@@ -64,7 +64,7 @@ export const STYLE_SPECS: Record<Style, StyleSpec> = {
   },
   counterpuncher: {
     attributes: { speed: 14, anticipation: 10, glass: 5, smash: -14, net: -8, serve: -8, overhead: -6 },
-    talent: [1.12, 0.037],
+    talent: [1.51, 0.068],
     taste: { block: 0.02, chiquita: 0.03, smash: -0.02 },
     bold: -0.01,
     rush: -0.01,
@@ -72,7 +72,7 @@ export const STYLE_SPECS: Record<Style, StyleSpec> = {
   },
   magician: {
     attributes: { touch: 20, overhead: 10, lob: 5, net: 3, stamina: -12, composure: -6, speed: -5, ground: -5 },
-    talent: [2.42, -0.017],
+    talent: [2.27, -0.015],
     taste: { drop: 0.035, vibora: 0.03, rulo: 0.03, chiquita: 0.025 },
     bold: 0.01,
     rush: 0,
@@ -88,10 +88,15 @@ const TALENT_BEFORE: Record<Style, readonly [number, number]> = {
   allRounder: [1.77, -0.045], wall: [1.87, -0.3], netHunter: [1.58, 0.07], lobber: [1.98, -0.435],
   bomber: [1.94, 0.19], exTennis: [0.27, 0.07], counterpuncher: [1.1, -0.035], magician: [2.28, 0.08],
 };
+/** And from then until `Rules.Together`, when a pair at the net left more room between them. */
+const TALENT_APART: Record<Style, readonly [number, number]> = {
+  allRounder: [1.8, -0.049], wall: [1.89, -0.3], netHunter: [1.73, 0.064], lobber: [2.1, -0.506],
+  bomber: [1.85, 0.155], exTennis: [-0.09, 0.219], counterpuncher: [1.12, 0.037], magician: [2.42, -0.017],
+};
 
 /** What this style gets on top of the average attribute, so that a rating means the same for everybody. */
 export function talentOf(style: Style, rating: number, rules: Rules = NOW): number {
-  const [middle, perLevel] = rules < Rules.Reflex ? TALENT_BEFORE[style] : STYLE_SPECS[style].talent;
+  const [middle, perLevel] = rules < Rules.Reflex ? TALENT_BEFORE[style] : rules < Rules.Together ? TALENT_APART[style] : STYLE_SPECS[style].talent;
   return middle + perLevel * (rating - 5);
 }
 

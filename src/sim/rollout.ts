@@ -97,7 +97,8 @@ export function weakSpots(r: Rally): Choice[] {
 /** The same shot, followed by a run to the net, the middle or the back wall. */
 export function withLine(r: Rally, ch: Choice, line: Line): Choice {
   const h = r.hitter;
-  return { ...ch, px: spotX(r.ctx, h, line, ch.tx, r.called[teamOf(h)].crossed), py: -facing(teamOf(h)) * lineDepth(r.ctx, h, line) };
+  const { crossed } = r.called[teamOf(h)];
+  return { ...ch, px: spotX(r.ctx, h, line, ch.tx, crossed), py: -facing(teamOf(h)) * lineDepth(r.ctx, h, line, ch.tx, crossed) };
 }
 
 export const LINES: readonly Line[] = [NET, MID, BACK];

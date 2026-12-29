@@ -628,6 +628,14 @@ One line each: what was chosen, and why.
 - **The target moves along with the topspin until I aim it myself**: a kick into the middle of the court is a gift, and a flat smash into the corner of the side fence as well.
 - **No time means no kick, and a bar that stops**: that rule was there already, and a bar that silently does nothing past some point would look broken.
 - **Halfway, a full swing is a little slower**: otherwise that one place on the bar brought the ball back over the net from anywhere for the very best, and Jesse wants that to be rare.
+- **A pair at the net stands as far apart as professionals do** (Jesse, 29 December: "a gap that is a bit too big in the middle"): 3.5 metres, measured in two finals, instead of a guess about what looks right.
+- **Whoever is far from the ball gives, whoever is near it stays**: that one moves inside and a bit back, as Jesse described, because the near one has the line to look after.
+- **It costs a little along the line**: something has to be open, and a ball down the line is the hardest one to play.
+- **Nobody goes further over the middle than 0.8 metres**: tighter pairs than this lost 2 to 5 points in 100 to the old places.
+- **While somebody is still on the way back, their partner closes the middle, though that is worth half a point in 100 less**: the big gap is what everybody sees, and it is what Jesse asked for.
+- **My own player does the same without a swipe or a chosen spot**: the two of a pair would not fit together otherwise.
+- **At the back they stand as they did**: the gap was at the net, and there they are closer than professionals already.
+- **The weights of the AI stay, new ones were exactly as good**; styles and the pairs of the friendlies got new numbers, because lobbers gained by this and counterpunchers lost.
 - **A hard ball from the back and a smash are two kinds of hard** (Jesse: a full kick is blocked too easily, and a good player should volley a drive from the back with good accuracy, however hard it is): the difference is how long they have seen it coming, so that is what counts, and not which shot it was.
 - **The net is worth more because they see more, and not because the others miss more**: accuracy alone, on either side, moved the net by one point in 100. A third of the hard drives went past two people at the net, and that is what changed it.
 - **61 in 100 at level 0, and not more**: at level 6 it is 69, and with more there would be nothing left to do from the back but lob. Professionals hit about 80% of their winners at the net and we are at 72, so there is room if Jesse wants it.

@@ -88,6 +88,8 @@ export const Rules = {
   Stretch: 35,
   /** A flat smash that gets more and more topspin turns into a kick by itself: at the end of its dial it is what a kick is at the start of its own. */
   Rolled: 36,
+  /** At the net a pair stays together: closer to each other, the one who is far from the ball a step inside and behind, and when one is pulled aside the other one goes along. */
+  Together: 37,
   /**
    * A smash is as hard to volley as it looks, a volley with everything in it is a hard ball, and a pair whose ball comes high off the glass of the
    * others, back to the net, doesn't stay there to be hit from close by.

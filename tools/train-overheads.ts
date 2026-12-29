@@ -99,7 +99,7 @@ function sample({ seed, level, states }: Job): Row[] {
         if (ch.shot === 'lob' && rng.next() < WALKS) {
           const { hitter } = rally;
           const mate = partnerOf(hitter);
-          const to = (i: number): [number, number] => [spotX(rally.ctx, i, NET, ch.tx), -facing(teamOf(i)) * lineDepth(rally.ctx, i, NET)];
+          const to = (i: number): [number, number] => [spotX(rally.ctx, i, NET, ch.tx), -facing(teamOf(i)) * lineDepth(rally.ctx, i, NET, ch.tx)];
           [ch.px, ch.py] = to(hitter);
           [rally.wish[2 * mate], rally.wish[2 * mate + 1]] = to(mate);
         }
