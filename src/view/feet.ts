@@ -157,9 +157,15 @@ function goes(f: Foot, to: P2, by: P2, left: number, { g, dt, most }: Now, hip: 
   for (let n = 0; n < 6 && !firm; n++) {
     // Never further from where the hip is then than a leg can go.
     const [hx, hz] = [hip.x + g.vx * (T - dt), hip.z + g.vz * (T - dt)];
-    const [ox, oz] = [to.x + by.x * (T - dt) - hx, to.z + by.z * (T - dt) - hz];
-    const fits = Math.min(1, (0.94 * hip.reach) / Math.max(0.01, Math.hypot(ox, oz)));
-    const stop = shortOfWalls(g, { x: hx + ox * fits, z: shortOfNet(g, hz + oz * fits, f.yaw, f.z) }, f.yaw, f);
+    const within = ({ x, z }: P2, late: number): P2 => {
+      const [cx, cz] = [hx + g.vx * late, hz + g.vz * late];
+      const fits = Math.min(1, (0.94 * hip.reach) / Math.max(0.01, Math.hypot(x - cx, z - cz)));
+      return { x: cx + (x - cx) * fits, z: cz + (z - cz) * fits };
+    };
+    let on = within({ x: to.x + by.x * (T - dt), z: to.z + by.z * (T - dt) }, 0);
+    // And between two strokes it can stand there for a moment, however fast the body goes on.
+    if (g.led) on = within(on, STAYS);
+    const stop = shortOfWalls(g, { x: on.x, z: shortOfNet(g, on.z, f.yaw, f.z) }, f.yaw, f);
     [dx, dz] = [stop.x - f.x, stop.z - f.z];
     const far = Math.hypot(dx, dz);
     const v = far > 1e-4 ? (f.vx * dx + f.vz * dz) / far : 0;
@@ -195,7 +201,9 @@ function goes(f: Foot, to: P2, by: P2, left: number, { g, dt, most }: Now, hip: 
 export function moveFeet(p: Puppet, g: Ground): [Foot, Foot] {
   const { dt } = p;
   const { places } = g;
-  if (!p.feet) p.feet = [stand(places[0]), stand(places[1])];
+  // Whoever is seen for the first time stands the way they would have come down, or everybody would begin with a step.
+  const first = (i: 0 | 1): Place => (g.led && g.dance ? { ...(g.dance[i].k < 0 ? g.dance[i] : g.dance[i].land), yaw: g.dance[i].yaw } : places[i]);
+  if (!p.feet) p.feet = [stand(first(0)), stand(first(1))];
   const { feet } = p;
   if (!(dt > 0)) return feet;
   const before = feet.map(({ up, lift: heel }) => ({ up, heel }));
