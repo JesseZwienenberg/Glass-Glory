@@ -564,3 +564,8 @@ One line each: what was chosen, and why.
 - **A drag takes over only for that replay, and picking "Free" for all of them**: a finger that was still swiping when the point ended would otherwise take the TV cameras away for good.
 - **The free camera follows the ball loosely, and not a player**: what is worth seeing goes from one side of the net to the other, and around one player you miss the answer. At the stroke that the replay is about it does look at the one who hits it.
 - **The cameras are folded in one button, and stay open once you have tapped it**: a replay is there to look at, and whoever is choosing wants to try more than one.
+- **Bodies between two strokes come from recordings, and are not drawn by better rules** (Jesse, 29 December: "their bodies in general feel still a little bit ... it doesn't really feel natural"): measured next to real people the rules were wrong in a dozen small ways at once (the free hand swung half as far, the hips turned three times as much against the shoulders), and every rule that was repaired made another one stand out.
+- **The strokes stay as they were**: Jesse likes them. Recordings begin where a stroke ends and end where the next one begins.
+- **Recordings of runners and of tennis players who wait for a serve**, because nobody has published whole bodies of padel players that may be used. The wait, the split step and the first steps are the same in both sports.
+- **Nine minutes of the 43**: those cover 93% of what the game chose from everything, for a quarter of the size, and in the measurements nothing got worse.
+- **Beginners get the same recordings as good players**, but stand higher and closer, and make no split step: a second set for them would be twice as much to load.

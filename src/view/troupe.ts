@@ -56,6 +56,7 @@ const LANDS = 0.44;
 /** Film time by which everybody has to stand where a point starts: the server bounces the ball by then. */
 const IN_PLACE = { server: 0.35, others: 1.15 } as const;
 const onWay: Step = { x: 0, z: 0, vx: 0, vz: 0 };
+const ahead: Step = { x: 0, z: 0, vx: 0, vz: 0 };
 
 /** The places of the parts of a body that stick out. */
 const LIMBS = [B.head, B.foreAL, B.foreAR, B.handL, B.handR, B.shinL, B.shinR, B.footL, B.footR, B.toeL, B.toeR] as const;
@@ -218,6 +219,7 @@ export class Troupe {
         fade(shift, dt);
       }
       const p = standing(film, seat, left, swings, t);
+      const here = { ...p };
       for (const s of swings) if (Math.abs(s.t - t) < CLOSE_TO) s.stands = standing(film, seat, left, swings, s.t);
       const inPlay = { ...place(film, seat, t, spot) };
       let out = isOutside(inPlay.x);
@@ -256,6 +258,19 @@ export class Troupe {
         // Whoever brushes along the fence on a walk is still on the same side of it.
         out = Math.abs(x) > HALF_WIDTH + (a.out ? -BRUSHES : BRUSHES);
       }
+      a.puppet.size = a.figure.dims.hipY / LEG;
+      c.path = (u) => {
+        if (walk) {
+          walk.at(seat, t + u, ahead);
+          return { x: ahead.x - onWay.x, z: ahead.z - onWay.z };
+        }
+        const to = standing(film, seat, left, swingsOf(strokesNear(film, t + u), seat), t + u);
+        if (five && mine) {
+          const [k0, k1] = [walked(five.from, five.at, t), walked(five.from, five.at, t + u)];
+          return { x: mix(to.x, mine.x, k1) - mix(here.x, mine.x, k0), z: mix(to.z, mine.z, k1) - mix(here.z, mine.z, k0) };
+        }
+        return { x: to.x - here.x, z: to.z - here.z };
+      };
       c.strolls = walk !== null && walk.turned(seat, t);
       c.carry = walk === null ? 0 : walk === after ? smooth((t - after.begins(seat)) / 0.6) : 1 - smooth((t - walk.ends(seat) + 0.7) / 0.7);
       if (cut) {
@@ -298,12 +313,12 @@ export class Troupe {
       c.front = undefined;
       c.them = between(film, seat, t);
       c.five = five && mine && { from: five.from, at: five.at, turn: mine.turn, ...this.partners(seat, five.hands) };
-      const foot = Math.floor(a.puppet.phase * 2);
+      const flew = a.puppet.feet?.map((f) => f.k >= 0);
       a.puppet.advance(c, cut ? 0 : dt, real);
-      // Each foot comes down once per stride. A walk makes no sound worth hearing.
-      const speed = Math.hypot(c.vx, c.vz);
-      if (!cut && speed > 1.8 && Math.floor(a.puppet.phase * 2) !== foot) land?.(x, -z, speed, dt < real * 0.7);
       poseFigure(a.figure, a.puppet, c);
+      // A foot that comes down can be heard, but not on a walk.
+      const speed = Math.hypot(c.vx, c.vz);
+      if (!cut && speed > 1.8 && flew?.some((up, i) => up && a.puppet.feet![i]!.k < 0)) land?.(x, -z, speed, dt < real * 0.7);
       if (!cut && dt > 1e-5) giveRoom(a.room, limbs(a.figure), a.out, -looks(seat), dt);
     });
   }
@@ -336,7 +351,7 @@ export class Troupe {
       const moving = !starts && real > 0;
       Object.assign(c, {
         t: clock, x, z, vx: moving ? (x - c.x) / real : 0, vz: moving ? (z - c.z) / real : 0, splits: [], mood: glad ? 0 : mood, endAt: 0.7,
-        ball: eye, keen: true, grab: null, strolls: false, carry: 0, relaxed: true, skill: 0, front: seat < 2 ? Math.PI : 0, swings: [],
+        ball: eye, keen: true, grab: null, strolls: false, carry: 0, relaxed: true, skill: 0, front: seat < 2 ? Math.PI : 0, path: undefined, swings: [],
         five: five && stop ? { from: at - 0.7, at, turn: stop.turn, ...this.partners(seat, five.hands) } : null,
       });
       if (starts) a.puppet.reset();
