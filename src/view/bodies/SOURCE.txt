@@ -9,16 +9,25 @@ skirt is our own; a picture of where hair, beard and scalp are, so that hair can
 hands closed around a racket; faces that are friendly by themselves and can smile and try hard, made of the expressions that come with every
 avatar, with darker eyes and wider pupils; the same bodies again with a tenth of the triangles for the mirrors, and with fewer than 1,000 for whoever watches.
 
+How bodies move between two strokes (moves.bin) comes from three sources. The credits are in public/LICENSES.txt too:
+  100STYLE, by Ian Mason, Sebastian Starke and Taku Komura, https://zenodo.org/records/8127870, CC BY 4.0: 100STYLE.zip
+  Tennis experts who return a serve, by Damian Beck, Ernst Hossner and Stephan Zahno, https://zenodo.org/records/18683813, CC BY 4.0: the .c3d files
+  The fast runs and some walks: Microsoft Rocketbox again
+Changed: made as big as one person, only the parts that the game uses, 20 moments a second, feet that slipped a little stand still, no strokes.
+
 Make the files again:
   1. Clone microsoft-rocketbox, at least the folders of everybody in people.py.
      Of whoever gives a face the file with the expressions is needed too: Export/<name>_facial.fbx.
   2. With Blender as a Python module (pip install bpy):  python3 tools/bodies/rocketbox.py <the clone> /tmp/bodies-raw
      The same Python makes the walks and runs, from Assets/Animations:  python3 tools/bodies/gaits.py <the clone>
+     And the runs for step 4:  python3 tools/bodies/gaits.py --runs /tmp/runs.npz <the clone>
   3. With numpy, scipy, pillow, meshoptimizer, trimesh and embreex:  python3 tools/bodies/bake.py <the clone> /tmp/bodies-raw
      `--same-pictures` leaves the pictures as they are, which is a lot faster.
+  4. With numpy and scipy:  python3 tools/bodies/moves.py <the folder 100STYLE> <the folder with vp0, vp1 and so on> /tmp/runs.npz
 
 bodies.bin           a man and a woman with everything they can wear, their bones, what makes somebody taller, heavier, older and so on, and all heads
                      with how far they go when they smile or try hard
+moves.bin            nine minutes of people who run, stop, turn and wait: tools/bodies/moves_kept.py says which
 bodies.webp          the skin of arms and legs, hands, shoes, and how light the clothes are
 edge.webp            how far a place on the clothes is from the hem or the collar: white at the collar, black at a hem
 folds.webp           the folds in the clothes, and the skin from nearby

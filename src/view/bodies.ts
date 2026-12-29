@@ -5,9 +5,12 @@
  */
 import crowdUrl from './bodies/crowd.webp';
 import dataUrl from './bodies/bodies.bin?url';
+import movesUrl from './bodies/moves.bin?url';
 import edgeUrl from './bodies/edge.webp';
 import foldsUrl from './bodies/folds.webp';
 import skinUrl from './bodies/bodies.webp';
+import { choices } from './flow.ts';
+import { useMoves } from './moves.ts';
 
 export interface Part {
   /** Which of `STUFF` it is made of. */
@@ -122,11 +125,12 @@ export const facePictures = (face: string): Promise<[ImageBitmap, ImageBitmap, I
 
 /** Has to be done before anybody goes on court. */
 export async function loadBodies(): Promise<void> {
-  const file = async (): Promise<void> => {
-    const r = await fetch(dataUrl);
-    if (!r.ok) throw new Error(`${dataUrl}: ${r.status}`);
-    await useBodies(await r.blob());
+  const file = async (url: string, use: (packed: Blob) => Promise<void>): Promise<void> => {
+    const r = await fetch(url);
+    if (!r.ok) throw new Error(`${url}: ${r.status}`);
+    await use(await r.blob());
   };
-  const [, skin, edge, folds, crowd] = await Promise.all([file(), picture(skinUrl), picture(edgeUrl), picture(foldsUrl), picture(crowdUrl)]);
+  const [, , skin, edge, folds, crowd] = await Promise.all([file(dataUrl, useBodies), file(movesUrl, useMoves), picture(skinUrl), picture(edgeUrl), picture(foldsUrl), picture(crowdUrl)]);
   pictures = { skin, edge, folds, crowd };
+  choices();
 }
