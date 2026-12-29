@@ -225,6 +225,20 @@ small { font-size: 15px; line-height: 1.2; }
 
 .again { position: absolute; left: 20px; bottom: calc(30px + var(--safe-bottom)); color: var(--target); font-size: 24px; font-weight: 700; }
 
+/* --- A match that plays itself ------------------------------------------------------------------ */
+
+/* Where the thumbs are, and low enough to leave the court alone. */
+.controls { position: absolute; inset: auto 10px calc(12px + var(--safe-bottom)); display: flex; align-items: stretch; gap: 6px; }
+.watch .controls .tool { min-height: 52px; background: var(--panel); }
+.grade { display: flex; background: var(--panel); }
+.watch .grade .tool { width: 44px; background: none; }
+.grade span { display: grid; align-content: center; min-width: 46px; text-align: center; }
+.grade small { color: var(--soft); font-size: 14px; line-height: 1; }
+.grade strong { font-size: 25px; font-weight: 800; line-height: 1; }
+.onward { display: flex; flex: 1; align-items: center; justify-content: center; gap: 8px; min-height: 52px; background: var(--panel); font-size: 20px; font-weight: 700; white-space: nowrap; }
+.onward .icon { width: 20px; height: 20px; color: var(--ball); }
+.watch .ending { padding-bottom: calc(80px + var(--safe-bottom)); }
+
 /* --- Deciding ---------------------------------------------------------------------------------- */
 
 .foot { position: absolute; inset: auto 0 0; }

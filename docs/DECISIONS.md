@@ -678,3 +678,7 @@ One line each: what was chosen, and why.
 - **Computer players play more bandejas, by hand**: it costs them nothing, it is what professionals do, and Jesse sees what a good bandeja is for.
 - **The rulo stays**: from far back it wins as much as the víbora did, but by the fence and with more mistakes, and Jesse likes to play it.
 - **An arm that reaches for a passing ball aims at the nearest place itself, not at the nearest of a few looks ahead** (29 December): those looks moved along with every picture, so the arm trembled. And when the same ball comes by again off the glass, the arm folds and stretches in a moment (`FOLDS_AT`) instead of in one picture.
+- **Watching a match goes straight on court, without a sheet first** (29 December, Jesse wants to see how the game plays without having to do something): the one thing worth choosing for that is the level, and that is on court.
+- **My own player is in the match that I watch, played by the computer**: then it is the same picture as when I play, with my outfit and the views from behind my head and through my eyes.
+- **Every point of it is shown from the serve, and rare moments are not replayed by themselves**: a replay goes on until somebody taps, and here nobody has to. The button for a replay is there.
+- **A watched match keeps the screen on for 20 minutes without a touch, and not for 4**: there is nothing to touch, but a phone that was put down should not play all night.

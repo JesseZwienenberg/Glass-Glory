@@ -13,7 +13,7 @@ import { describeContact, dialsOn, fromFoot, onlyLob, powerOf, shotsAt, usualSpi
 import { watching, type Again } from '../app/again.ts';
 import { LOOKING, type Decision, type Held, type Hint, type Play } from '../app/play.ts';
 import { playedFor } from '../match/story.ts';
-import { change, settings } from '../app/settings.ts';
+import { settings } from '../app/settings.ts';
 import { endRetry, goHome, host, play, retry, settingsOpen, theDirector } from '../app/state.ts';
 import { goPuzzles, weighing } from '../app/puzzles.ts';
 import { unsaved } from '../app/store.ts';
@@ -22,8 +22,7 @@ import { useBack } from './back.ts';
 import { Bars } from './Bars.tsx';
 import { HelpButton } from './Help.tsx';
 import { ScoreBoard } from './Score.tsx';
-import { VIEWS } from '../view/director.ts';
-import { Cameras, Clockwork, VIEW_ICONS, VIEW_NAMES } from './Cameras.tsx';
+import { Cameras, Clockwork, Views } from './Cameras.tsx';
 import { Arrow, Back, Close, Down, Forward, Menu, Rewind, Sides, Up, Whistle } from './icons.tsx';
 
 export function MatchScreen() {
@@ -52,10 +51,6 @@ function Court({ p }: { p: Play }) {
   const deciding = phase === 'shot' || phase === 'tell';
   const running = deciding || phase === 'live';
   const view = p.view();
-  /** All four views next to each other, or only the one I look from. */
-  const [unfolded, unfold] = useState(false);
-  const views = unfolded || p.hint.value?.at === 'views';
-  useEffect(() => unfold(false), [phase, view]);
   const { me, names } = p.names;
   useBack(p.quiz ? goPuzzles : retry.value ? endRetry : undefined, LAYER.page);
 
@@ -128,13 +123,7 @@ function Court({ p }: { p: Play }) {
           {p.quiz && <button type="button" class="tool" aria-label="Back to the puzzles" onClick={goPuzzles}><Close /></button>}
           <button type="button" class="tool menu" aria-label="Menu" onClick={() => { settingsOpen.value = true; }}><Menu /></button>
           {(deciding || phase === 'live' || phase === 'stakes') && p.shows('angle') && (
-            <div class="views" role="group" aria-label="Where you look from">
-              {(views ? VIEWS : [view]).map((v) => {
-                const Icon = VIEW_ICONS[v];
-                if (!views) return <button type="button" key="fold" class="tool" aria-expanded={false} aria-label={`${VIEW_NAMES[v]}. Change the view`} onClick={() => unfold(true)}><Icon /></button>;
-                return <button type="button" key={v} class="tool" aria-pressed={v === view} aria-label={VIEW_NAMES[v]} onClick={() => { unfold(false); if (v === view) theDirector().straighten(); else change({ view: v }); }}><Icon /></button>;
-              })}
-            </div>
+            <Views view={view} all={p.hint.value?.at === 'views'} phase={phase} />
           )}
           {replays && <Cameras />}
           {p.asks.value && (phase === 'live' || phase === 'shot' || (phase === 'montage' && !p.dead.value)) && p.shows('angle') && (
