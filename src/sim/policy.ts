@@ -38,6 +38,7 @@ import {
   spreadFactor,
   spreadOf,
   startX,
+  FAMILIES,
   STRAIGHT,
   straightBack,
   strokeOf,
@@ -320,7 +321,7 @@ function judge(ctx: PointContext, team: number, c: Contact, s: Stroke, kind: Con
   let v = p * (shotWeights[spec.id]! + WEIGHTS.kind[kind]! + IN_THE_AIR[kind]!);
   const w = WEIGHTS.features[spec.family]!;
   for (let j = 0; j < FEATURE_COUNT; j++) v += w[j]! * F[j]!;
-  if (ctx.rules >= Rules.Reflex) v += NO_TIME.theirs * q * reply.reflex - NO_TIME.mine * p * c.reflex;
+  if (ctx.rules >= Rules.Reflex) v += (FAMILIES[spec.family] === 'overhead' ? 0 : NO_TIME.theirs * q * reply.reflex) - NO_TIME.mine * p * c.reflex;
   if (ctx.rules >= Rules.Rise) v += overheadExtra(ctx.rules >= Rules.Between ? OVERHEADS : OVERHEADS_BEFORE, seats, spec.name, kind, Math.abs(c.y), land, foes[reply.who === first ? 0 : 1]);
   if (!c.strewn || kind !== Kind.Outside) return v;
   return isLob(spec) ? v + p * (ALONG.at + ALONG.on * tx * Math.sign(c.x)) : v - THROUGH;
@@ -335,7 +336,8 @@ const IN_THE_AIR = [0.06, 0.04, -0.025, 0, -0.05, 0, 0, 0, 0, 0, 0];
 
 /**
  * And what a ball is worth that leaves somebody no time: from close by at whoever is at the net. The fit is from before `Rules.Reflex`, when they had an answer to
- * that. In rollouts it wins 8 to 13 points in 100 more than it thought, and their own reflexes about 5 less, so a ball that they can let go for the glass is let go more often.
+ * that. In rollouts it wins 8 to 13 points in 100 more than it thought, and their own reflexes about 5 less, so a ball that they can let go for the glass is let go more often. Of a
+ * smash at somebody they already thought enough.
  */
 const NO_TIME = { theirs: 0.1, mine: 0.05 };
 

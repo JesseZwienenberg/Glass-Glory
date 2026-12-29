@@ -67,7 +67,8 @@ describe('how high an overhead is hit', () => {
       const way = waysOf(r).find((w) => w.kind === Kind.Overhead)!;
       const jump = way.contact.z > ARM.side;
       if (jump) jumps++;
-      expect(way.shots.includes('vibora')).toBe(!jump);
+      // Whoever has not had the time to get ready for more only has the smash: see `PREPARED`.
+      expect(way.shots.includes('vibora')).toBe(!jump && way.shots.length > 1);
       expect(way.shots).toContain('smash');
     }
     expect(jumps).toBeGreaterThan(2);
