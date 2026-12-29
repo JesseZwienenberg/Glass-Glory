@@ -216,7 +216,7 @@ describe('running along', () => {
     let frame = 0;
     whole(6, 0, (x, t) => {
       if (x.film!.over || x.moment().kind === 'done') return null;
-      if (frame++ % 7) return calls(x, t);
+      if (frame++ % 4) return calls(x, t);
       const once = new Session(copy(x.save));
       const twice = new Session(copy(once.save));
       if (x.agreed.line !== null || x.agreed.crossed) seen[x.film!.strokes.length ? 'rally' : 'serve']++;

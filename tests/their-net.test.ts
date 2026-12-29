@@ -183,7 +183,7 @@ describe('a ball into the net from the side of the opponents', () => {
 describe('where a por tres comes down', () => {
   /** Metres past the net where it can be hit, less than 0 short of it. */
   const pastNet = (r: Rally): number => r.contacts[Kind.Outside]!.y * facing(teamOf(r.hitter));
-  const all = collect(null, 4000);
+  const all = collect(null, 5000);
   const shotsFrom = (r: Rally): string[] => waysOf(r).find((w) => w.kind === Kind.Outside)!.shots;
 
   test('is short of the gate, at it or past it, and not always at the gate', () => {
