@@ -51,7 +51,7 @@ export function PointAgain({ p, among, names, go }: { p: Played; among: readonly
   const run = (whole: boolean): void => showAgain(theDirector(), p.film, names, whole, say, RAISED);
   useEffect(() => {
     const d = theDirector();
-    d.on = { ...d.on, freeze: undefined, over: undefined, end: undefined, drag: undefined, undrag: undefined, steer: undefined };
+    d.on = { ...d.on, freeze: undefined, over: undefined, end: undefined, drag: undefined, undrag: undefined, swipe: undefined };
     d.view = settings.value.view;
     run(false);
     return () => { d.on = { ...d.on, again: undefined }; };

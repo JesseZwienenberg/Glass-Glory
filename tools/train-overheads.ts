@@ -22,15 +22,15 @@ import { solve } from './solve.ts';
 
 const LEVELS = [0, 1, 2, 3, 5, 7];
 const SHOTS = Object.keys(OVERHEADS.shot) as Shot[];
-const SEEN = ['past', 'volley', 'behind'] as const;
+const SEEN = ['past', 'volley', 'behind', 'long', 'back'] as const;
 /** Every one of them twice: at level 0, and what level 5 adds. */
 const DIM = 2 * (SHOTS.length + SEEN.length);
 const ROLLOUTS = 24;
 /** Shots that also go at whoever is at the net, and how often a pair walks up behind a lob that they shouldn't walk up behind. */
 const AT_THEM: readonly Shot[] = ['smash', 'vibora', 'bandeja'];
-const WALKS = 0.9;
-/** A por tres is what people come to watch: that is worth a kick more often than the points alone would say. */
-const SHOW = 0.035;
+const WALKS = 0.6;
+/** A por tres is what people come to watch: that is worth a kick more often than the points alone would say, from where the ball can leave the court. */
+const SHOW = 0.08;
 
 interface Job {
   seed: number;
@@ -108,7 +108,7 @@ if (!serve(sample)) {
   const jobs = LEVELS.flatMap((level) => Array.from({ length: 8 }, (_, i) => ({ seed: hash(level, i, 6), level, states: Math.ceil(states / 8) })));
   const rows = (await parallel<Job, Row[]>(fileURLToPath(import.meta.url), jobs)).flat();
   const xx = Array.from({ length: DIM }, (_, a) => Array.from({ length: DIM }, (_, b) => rows.reduce((s, r) => s + r.x[a]! * r.x[b]!, a === b ? 5 : 0)));
-  const w = solve(xx, Array.from({ length: DIM }, (_, a) => rows.reduce((s, r) => s + r.x[a]! * r.y, 0))).map((v, i) => Math.round((v + (i === 2 * SHOTS.indexOf('kick') ? SHOW : 0)) * 1e3) / 1e3);
+  const w = solve(xx, Array.from({ length: DIM }, (_, a) => rows.reduce((s, r) => s + r.x[a]! * r.y, 0))).map((v, i) => Math.round((v + (i === 2 * SHOTS.indexOf('kick') ? SHOW : i === 2 * (SHOTS.length + SEEN.indexOf('long')) ? -SHOW : 0)) * 1e3) / 1e3);
   const off = (rs: Row[], fitted: boolean): string => ((100 * rs.reduce((s, r) => s + r.y - (fitted ? r.x.reduce((t, v, i) => t + v * w[i]!, 0) : 0), 0)) / rs.length).toFixed(1).padStart(6);
   console.log(`${rows.length} overheads. Points in 100 that the best idea wins more than it thought, before and after:`);
   SHOTS.forEach((s, i) => console.log(`  ${s.padEnd(10)}${LEVELS.map((l) => [l, rows.filter((r) => r.best && r.shot === i && r.level === l)] as const).map(([l, rs]) => `  level ${l}: ${off(rs, false)} ${off(rs, true)}`).join('')}`));

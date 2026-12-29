@@ -2,7 +2,54 @@
 import * as THREE from 'three';
 import { describe, expect, test } from 'vitest';
 import { eyesAt, headAt, rigFor, type Shot } from '../src/view/camera.ts';
-import { doesFinger, pointed, STRIP } from '../src/view/finger.ts';
+import { doesFinger, pointed, STRIP, swiped, type Track } from '../src/view/finger.ts';
+
+describe('a swipe', () => {
+  /** A thumb that goes this far in so many milliseconds, a place for every 16 of them, along an arc that `bends` it so many pixels aside halfway. */
+  const track = (dx: number, dy: number, ms: number, bends = 0): Track[] => Array.from({ length: Math.ceil(ms / 16) + 1 }, (_, i) => {
+    const u = i / Math.ceil(ms / 16);
+    const off = 4 * bends * u * (1 - u);
+    const far = Math.hypot(dx, dy) || 1;
+    return { x: 100 + dx * u - (dy / far) * off, y: 700 + dy * u + (dx / far) * off, t: 5000 + ms * u };
+  });
+  /** What it calls on its way: it is asked at every place, and the first answer counts. */
+  const calls = (t: Track[]): string | null => {
+    for (let i = 1; i <= t.length; i++) {
+      const what = swiped(t.slice(0, i));
+      if (what) return what;
+    }
+    return null;
+  };
+
+  test('goes up, back or sideways', () => {
+    expect(calls(track(0, -90, 120))).toBe('up');
+    expect(calls(track(0, 90, 120))).toBe('back');
+    expect(calls(track(90, 0, 120))).toBe('swap');
+    expect(calls(track(-90, 0, 120))).toBe('swap');
+  });
+
+  test('may be as crooked as a thumb is', () => {
+    for (const aside of [-55, -30, 30, 55]) for (const bends of [-12, 0, 12]) {
+      expect(calls(track(aside, -90, 140, bends))).toBe('up');
+      expect(calls(track(aside, 90, 140, bends))).toBe('back');
+    }
+    for (const aside of [-25, 25]) for (const way of [-90, 90]) expect(calls(track(way, aside, 140))).toBe('swap');
+  });
+
+  test('is quick and not small, so a thumb that rests or slides along calls nothing', () => {
+    expect(calls(track(6, -14, 60))).toBeNull();
+    expect(calls(track(0, -200, 2200))).toBeNull();
+    expect(calls(track(200, 0, 2200))).toBeNull();
+    expect(swiped([])).toBeNull();
+    // Even when it waited there before.
+    const rest = Array.from({ length: 60 }, (_, i) => ({ x: 100, y: 700, t: 4000 + i * 16 }));
+    expect(calls([...rest, ...track(0, -90, 120)])).toBe('up');
+  });
+
+  test('says nothing while it could still be either', () => {
+    expect(calls(track(70, -48, 120))).toBeNull();
+  });
+});
 
 /** Width, height, and pixels of interface at the top and the bottom: of a list and of the sliders. */
 const PHONES = [[412, 840, 34, 205], [412, 840, 34, 288], [360, 640, 34, 240], [360, 640, 34, 300]] as const;

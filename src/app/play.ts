@@ -6,15 +6,15 @@ import { batch, signal } from '@preact/signals';
 import { Kind, type ContactKind } from '../sim/contact.ts';
 import { SERVICE_LINE, facing, teamOf } from '../sim/court.ts';
 import { fenceEdge, previewShot, type ShotPreview } from '../sim/preview.ts';
+import { BACK, type Shout } from '../sim/formation.ts';
 import type { Choice } from '../sim/rally.ts';
 import { addPoint, cloneScore, currentServer, type Score } from '../sim/score.ts';
 import { caught, intoNet } from '../sim/shots.ts';
 import type { Shot } from '../sim/types.ts';
 import { shotLine } from '../content/help.ts';
 import { TAP_TEXT, TRAIT_TEXT, laterText, shotText, waitsText } from '../data/shots.ts';
-import { place, riseOf, trace, type Film, type Rise } from '../match/film.ts';
+import { riseOf, trace, type Film, type Rise } from '../match/film.ts';
 import { coachLine, describe, slowSays } from '../match/explain.ts';
-import { Helm, type Take } from '../match/helm.ts';
 import { asPlayedNow, clampTarget, dialsOn, fromFoot, onlyLob, plainChoice, plainTarget, powerOf, shotsAt, spinOf, usualSpin, wayFor, waysOf, withPower, withSpin, type Chance, type Way, type When } from '../match/options.ts';
 import { inTheWay, under } from '../match/overhead.ts';
 import { blurFor, dangerOf, isSafe, lightOf, newField, newLight, remark, startChoice, takenBy, theirReach, traitsOf } from '../match/read.ts';
@@ -34,7 +34,7 @@ import type { Layers } from '../view/overlay.ts';
 import { RAISED, showAgain, type Again } from './again.ts';
 import { lab } from './lab.ts';
 import { TEMPOS, buzz, early, firstTime, settings } from './settings.ts';
-import { echoed, rising } from './taps.ts';
+import { rising } from './taps.ts';
 
 /** The rally runs while it is `live`. Time only stands still for my `shot`, and to `tell` something new once. After a special point there is a `replay`, and after any other when I ask for it. */
 export type Phase = 'wait' | 'montage' | 'stakes' | 'live' | 'tell' | 'shot' | 'ending' | 'replay';
@@ -42,16 +42,14 @@ export type Phase = 'wait' | 'montage' | 'stakes' | 'live' | 'tell' | 'shot' | '
 export interface Decision {
   /** What I can do with the ball at this moment. */
   ways: Way[];
-  /** I have picked a shot, so now it is about where and how. Without the two sticks one is always picked already. */
+  /** I have picked a shot, so now it is about where and how. */
   picked: boolean;
-  /** The shot that would be ready without the sticks: one that they don't put away, or null when that would say too much. */
+  /** One that they don't put away, or null when that would say too much. */
   safe: Shot | null;
   /** When I can still take it if I let it go by now. */
   later: When[];
   /** Whether the one off the glass is a ball that flies back over the net by itself. */
   flies: boolean;
-  /** The name of my partner, if it was their ball. */
-  mate: string | null;
   choice: Choice;
   chance: number;
   /** Whether that is less because of the side fence, behind the box. */
@@ -102,6 +100,8 @@ const UNSEEN = 0.03;
 const LOW = [[0.25, 'Low over the net: it often hits the tape.'], [0.1, 'Low over the net: now and then it hits the tape.']] as const;
 /** Seconds after a hit that something new is told: long enough to see what it is about. */
 const SHOWN = 0.35;
+/** Seconds that the lines to where the two of us go stay on the floor. */
+const NEWS = 1.1;
 /** How large the place to stand beside the court is, in metres. */
 const BESIDE = 0.8;
 /** What the place to stand is called, the first few times. */
@@ -143,14 +143,6 @@ export interface Quiz {
   about: string;
 }
 
-const spot = { x: 0, y: 0, vx: 0, vy: 0 };
-
-/** The direction from one place to another, or null when that is hardly a step. */
-function towards(a: { x: number; y: number }, b: { x: number; y: number }): { x: number; y: number } | null {
-  const long = Math.hypot(b.x - a.x, b.y - a.y);
-  return long < 0.4 ? null : { x: (b.x - a.x) / long, y: (b.y - a.y) / long };
-}
-
 export class Play {
   readonly phase = signal<Phase>('wait');
   readonly score = signal<Score>(null!);
@@ -175,6 +167,10 @@ export class Play {
   readonly why = signal('');
   readonly bars = signal<Bar[]>([]);
   readonly coach = signal<'ready' | 'asking' | 'used'>('ready');
+  /** What I called last in this point, and how many calls that makes. */
+  readonly said = signal<{ what: Shout; nth: number } | null>(null);
+  /** The line we hold because I called that, until the end of the point or until I call something else. */
+  readonly holds = signal<'up' | 'back' | null>(null);
   /** Seat the ball is flying to while a key point runs, or -1. */
   readonly next = signal(-1);
   /** How many points the montage is about. */
@@ -204,8 +200,6 @@ export class Play {
   private meant: { ball: string; x: number; y: number } | null = null;
   /** What the game put ready for this ball. */
   private ready: Choice | null = null;
-  /** Where my finger sends me. */
-  private readonly helm: Helm;
   /** The ball in the air that we have looked at, by the film time of its hit. */
   private seen = NaN;
   /** Where to stand for an overhead on it, or outside the court when that is where it can be reached. */
@@ -260,13 +254,9 @@ export class Play {
     director.on.end = () => this.goOn();
     director.on.drag = (x, y, done) => this.drag(x, y, done);
     director.on.undrag = () => this.undrag();
-    // A puzzle starts from where I stand.
-    director.on.steer = quiz ? undefined : (how) => {
-      // The second half of a double tap on "Play" is not a place to run to.
-      if (how.kind !== 'to' || !echoed()) this.helm.set(how);
-    };
+    // A puzzle is about one ball.
+    director.on.swipe = quiz ? undefined : (what) => this.call(what);
     director.me = session.me;
-    this.helm = new Helm(session.me);
     this.ease();
   }
 
@@ -283,7 +273,7 @@ export class Play {
   stop(): void {
     this.stopped = true;
     this.clearTimers();
-    this.director.on = { ...this.director.on, freeze: undefined, over: undefined, end: undefined, again: undefined, drag: undefined, undrag: undefined, steer: undefined };
+    this.director.on = { ...this.director.on, freeze: undefined, over: undefined, end: undefined, again: undefined, drag: undefined, undrag: undefined, swipe: undefined };
     this.director.target = null;
     this.director.marks = null;
     this.director.layers(null);
@@ -394,7 +384,7 @@ export class Play {
         this.phase.value = 'live';
       });
       // With the ring around me, to find myself again.
-      director.marks = { push: null, goal: null, stand: null, take: null };
+      director.marks = { stand: null, going: null };
       this.run(Math.max(0, Math.min(resumes.at - RUN_UP.least, Math.max(this.session.since - RUN_UP.hit, resumes.at - RUN_UP.most))), resumes.at);
     }, true);
   }
@@ -507,7 +497,8 @@ export class Play {
 
   private opens(follows: boolean): void {
     this.session.begin();
-    this.helm.begin();
+    this.said.value = null;
+    this.holds.value = null;
     this.lead.value = !settings.value.seen.includes('yours');
     this.director.target = null;
     this.hooks.changed();
@@ -542,11 +533,6 @@ export class Play {
     this.director.roll(this.session.film!, { ...(from === undefined ? {} : { from }), opens, live: this.clock, speed: this.quiz ? 1 : TEMPOS[settings.value.tempo].speed, drama: true, linger: 1.5 });
   }
 
-  /** Two sticks and first a list, or the whole court for my thumb and everything at once. */
-  private get twoSticks(): boolean {
-    return settings.peek().controls === 'sticks';
-  }
-
   // --- While it runs -----------------------------------------------------------------------------
 
   /** What the director's clock has to know. */
@@ -574,7 +560,20 @@ export class Play {
     return stop;
   }
 
-  /** My finger, on its way to my legs. */
+  /** I swipe: up, back or swap. Returns whether that counts, because then the finger has done its work. */
+  private call(what: Shout): boolean {
+    if (this.phase.peek() !== 'live' || this.resumes.peek() || !this.session.call(this.director.t, what)) return false;
+    buzz(12);
+    firstTime('swipe');
+    batch(() => {
+      this.said.value = { what, nth: (this.said.peek()?.nth ?? 0) + 1 };
+      const { line } = this.session.agreed;
+      this.holds.value = line === null ? null : line === BACK ? 'back' : 'up';
+    });
+    return true;
+  }
+
+  /** The clock is about to go on. */
   private drive(t: number): void {
     const back = this.resumes.peek();
     if (back) {
@@ -583,25 +582,9 @@ export class Play {
       this.look();
     }
     const s = this.session;
-    let takes: readonly Take[] = [];
-    if (s.free && t >= s.since) {
-      const here = place(s.film!, s.me, t, spot);
-      const exit = s.exit(t);
-      const { helm } = this;
-      takes = s.takes(t);
-      const { twoSticks } = this;
-      const to = twoSticks || (helm.wish && takes.length) ? helm.stroll(t, s.since, here, (slow) => s.way(t, twoSticks ? slow : 1), exit, takes, s.knows(t))
-        : helm.next(t, s.since, here, exit);
-      if (to) {
-        s.steer(t, ...to);
-        this.look();
-      }
-    }
     if (this.stand ? t > this.stand.at : s.guards(t)) this.look();
-    const { wish, goal, fetches } = this.helm;
-    // The arrow shows where I go, also when that is not where my thumb still pushes from before their hit.
-    const push = wish?.kind !== 'push' || !s.free ? null : fetches && takes.length ? towards(place(s.film!, s.me, t, spot), fetches) : wish;
-    this.director.marks = { push, goal, stand: this.stand, take: this.stand ? null : ((fetches && takes.length ? fetches : takes[0]) ?? null) };
+    const going = s.going(t);
+    this.director.marks = { stand: this.stand, going: going && t - going.since < NEWS ? going : null };
   }
 
   /** Looks again at the ball that is in the air: whose it is, and whether it is one to run under. */
@@ -639,7 +622,7 @@ export class Play {
       this.seen = s.since;
       this.hooks.changed();
       this.news = null;
-      const id = this.newsOf(mine === true, out !== null);
+      const id = this.newsOf();
       if (id && !this.practice && !settings.value.seen.includes(id) && (!this.guided || STOPS[id].after.every((x) => settings.value.seen.includes(x)))) this.news = { id, at: s.since + SHOWN };
       this.ease();
     }
@@ -647,14 +630,9 @@ export class Play {
   }
 
   /** What there is to tell about the ball that has just been hit, to somebody who has not heard it yet. */
-  private newsOf(mine: boolean, out: boolean): Stop | null {
+  private newsOf(): Stop | null {
     const s = this.session;
-    if (mine && this.stand) return out ? 'outside' : this.stand.to === 'net' ? null : 'under';
-    if (!s.free || s.taker < 0) return null;
-    const how = this.twoSticks ? 'sticks' : 'steer';
-    if (teamOf(s.taker) !== teamOf(s.me)) return how;
-    // It takes a ball that is on its way for a while, or there is nothing to see yet.
-    return mine && settings.value.seen.includes(how) && (s.pause ?? 0) > s.since + SHOWN + 0.2 ? 'fetch' : null;
+    return s.taker >= 0 && teamOf(s.taker) !== teamOf(s.me) ? 'swipe' : null;
   }
 
   /** The word next to the place to stand. */
@@ -743,15 +721,14 @@ export class Play {
     });
   }
 
-  /** I let the ball go by, for `when` or for my partner. */
-  letGo(when: When | null): void {
+  /** I let the ball go by, and take it at `when`. */
+  letGo(when: When): void {
     if (this.phase.value !== 'shot') return;
     buzz(6);
     this.learned();
     const { tx, ty } = this.decision.peek()!.choice;
-    this.meant = when && this.movedTarget ? { ball: this.ball, x: tx, y: ty } : null;
-    if (when) this.session.letGo(when);
-    else this.session.leave();
+    this.meant = this.movedTarget ? { ball: this.ball, x: tx, y: ty } : null;
+    this.session.letGo(when);
     this.clear();
     this.watch();
   }
@@ -796,18 +773,18 @@ export class Play {
     batch(() => {
       this.next.value = -1;
       // Only the ring around my feet: that says which one I am.
-      this.director.marks = { push: null, goal: null, stand: null, take: null };
+      this.director.marks = { stand: null, going: null };
       this.power.value = powerOf(choice);
       this.spin.value = spinOf(choice);
-      this.decision.value = { ways, picked: false, safe: this.quiz || mine || start !== startChoice || !isSafe(r, choice) ? null : choice.shot, later: [], flies: false, mate: s.claimed ? this.names.names[s.mate]! : null, choice, chance: 0, fenced: false, warning: '', fence: '', high: '', speed: 0, height: 0, up: { at: 'bounce', z: 0 }, foresee: null, signs: [], advice: this.advice };
+      this.decision.value = { ways, picked: false, safe: this.quiz || mine || start !== startChoice || !isSafe(r, choice) ? null : choice.shot, later: [], flies: false, choice, chance: 0, fenced: false, warning: '', fence: '', high: '', speed: 0, height: 0, up: { at: 'bounce', z: 0 }, foresee: null, signs: [], advice: this.advice };
       this.phase.value = 'shot';
       this.telling = null;
       // Why there is nothing to choose goes before what there is to learn.
       const lesson = (this.practice && !this.quiz) || onlyLob(ways, choice.contact) ? null : this.teach(ways, choice, rest.some((c) => c.when !== 'outside'));
       const later = this.shows('later') ? rest.map((c) => c.when) : [];
-      const only = shotsAt(ways).shots.length + later.length + (s.claimed ? 1 : 0) < 2;
+      const only = shotsAt(ways).length + later.length < 2;
       // The very first ball is about aiming, and a second try starts from the better shot.
-      const picked = !this.twoSticks || serve || only || mine !== null || this.telling === 'aim';
+      const picked = serve || only || mine !== null || this.telling === 'aim';
       this.held = null;
       this.hint.value = hint ?? lesson;
       // What is about aiming can wait until there is something to aim.
@@ -827,7 +804,7 @@ export class Play {
   private chooseOn(hint: Hint | null): void {
     this.resumes.value = null;
     batch(() => {
-      this.director.marks = { push: null, goal: null, stand: null, take: null };
+      this.director.marks = { stand: null, going: null };
       this.hint.value = hint;
       this.phase.value = 'shot';
     });
@@ -1069,7 +1046,7 @@ export class Play {
 
   /** Until they know a little more, time only stands still for the easiest way to take a ball, but always where the floor says that it will. */
   private ease(): void {
-    this.session.simple = this.guided && !this.stand && !['power', 'under'].some((id) => settings.value.seen.includes(id) || this.news?.id === id);
+    this.session.simple = this.guided && !this.stand && !settings.value.seen.includes('power');
   }
 
   /** Takes the questions off the screen. */

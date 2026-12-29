@@ -4,15 +4,14 @@
  */
 import { partnerOf, teamOf, type Team } from '../sim/court.ts';
 import { Kind, placeFor, type ContactKind } from '../sim/contact.ts';
-import { bodyAt, isOutside, outerX, outerY } from '../sim/movement.ts';
+import { BACK, NET, type Called, type Shout } from '../sim/formation.ts';
 import { Match, type MatchSetup, type MatchState, type PointPlan } from '../sim/match.ts';
 import { decide } from '../sim/policy.ts';
 import { Rally, newChoice, type Choice, type Reason } from '../sim/rally.ts';
 import { addPoint, cloneScore, currentServer, type Score } from '../sim/score.ts';
 import type { Shot } from '../sim/types.ts';
-import { ballOn, claim, comingUp, expect, newFilm, place, shoot, shootAgain, steer, turn, waits, wander, type Film, type Stroke } from './film.ts';
-import type { Exit, Take, Way } from './helm.ts';
-import { WHENS, chancesOf, clampSpot, usualLine, whenOf, worthWaiting, type Chance, type When } from './options.ts';
+import { call, claim, comingUp, expect, headed, newFilm, shoot, shootAgain, steer, turn, waits, wander, type Film, type Stroke } from './film.ts';
+import { WHENS, chancesOf, usualLine, whenOf, worthWaiting, type Chance, type When } from './options.ts';
 
 /** Somebody steered me: when, in seconds after the hit, the place I went to from then on, and the share of my speed if I didn't run. */
 type Steered = [at: number, x: number, y: number, pace?: number];
@@ -23,11 +22,13 @@ export interface Step {
   choice: Choice;
   /** Where I ran by myself from the moment this ball was hit, if that is not where the engine would send me. */
   lead?: [number, number];
-  /** Where I was steered while this ball flew. */
+  /** What I called to my partner while this ball flew, and when, in seconds after the hit. */
+  calls?: [at: number, what: Shout][];
+  /** From before I called, when I was steered: where I went while this ball flew. */
   steer?: Steered[];
-  /** I took this ball, which was my partner's: after how many of those, and where they were by then and how they moved. */
+  /** From then too: I took this ball, which was my partner's. After how many of those, and where they were by then and how they moved. */
   claim?: [number, number, number, number, number];
-  /** From before I could be steered: where I decided to go at the two moments that time stood still for that. */
+  /** From before that: where I decided to go at the two moments that time stood still for that. */
   moves?: [number, number, number][];
   /** From before that: where I went while my partner played this ball. */
   wish?: [number, number];
@@ -101,17 +102,8 @@ const SERVE = 1.15;
 const FIRST_SERVE = 0.3;
 /** Seconds of time that it makes no sense to go on for. */
 const BLINK = 0.03;
-/** Comfort from which a ball of my partner is one that I could just as well hit, and how near it has to come by, in metres. */
-const TEMPTING = 0.4;
-const NEAR = 1.7;
 /** Metres. Closer than this is the same place. */
 const SAME = 0.05;
-/** Going my own way I hurry when a stroll is too slow to take my ball at least `NEARLY` as well as when I ran: first at `BRISK` of my speed. */
-const BRISK = 0.75;
-const NEARLY = 0.85;
-
-const spot = { x: 0, y: 0, vx: 0, vy: 0 };
-
 const round = (v: number, by: number): number => Math.round(v * by) / by;
 
 /** NaN does not survive JSON; null does. */
@@ -144,12 +136,6 @@ export class Session {
   /** The next stroke of somebody else, and the rally as it is until then. `sure`: nothing I do changes their mind any more. */
   private ahead: { choice: Choice; sure: boolean; over: Film['over'] } | null = null;
   private readonly before: Rally;
-  /** The same, if I took the ball of my partner. */
-  private readonly other: Rally;
-  /** What my partner was going to play, while time stands still because I can take their ball. */
-  private theirs: { choice: Choice; stroke: Stroke } | null = null;
-  /** I left this ball to them after all. */
-  private left = false;
   /** I have chosen my shot, but not hit the ball yet. */
   private swinging = false;
   /** Time stands still for me. */
@@ -158,8 +144,10 @@ export class Session {
   private stop = Infinity;
   /** The moments to take this ball that I let go by. */
   private readonly gone = new Set<When>();
-  /** Where I went by myself during this ball. It only counts from the moment that somebody steers me. */
-  private drift: Steered[] = [];
+  /** What I called when there was no ball in the air that it could be about: it counts from the next hit on. */
+  private calls: Shout[] = [];
+  /** Film time from which my last call counts, or null while it waits for that. */
+  private heard: number | null = null;
   /** Where I go by myself from film time `at` on, when an opponent has run out of the court for our ball: `guards` at the net, or behind my partner. */
   private post: { at: number; x: number; y: number; guards: boolean } | null = null;
 
@@ -167,13 +155,12 @@ export class Session {
     this.save = save;
     this.match = new Match(save.setup, save.state);
     this.before = new Rally(this.match.rally.ctx);
-    this.other = new Rally(this.match.rally.ctx);
     if (!save.open) return;
     const { plan, steps } = save.open;
     this.open(plan);
     // The ball that was in the air is hit once more, and I start again from there.
     const last = steps.at(-1);
-    if (last) for (const k of ['steer', 'claim', 'lead', 'moves'] as const) delete last[k];
+    if (last) for (const k of ['calls', 'steer', 'claim', 'lead', 'moves'] as const) delete last[k];
     if (!replay(this.film, this.rally!, this.me, steps)) {
       // The engine has changed since: this one point starts again.
       this.match = new Match(save.setup, save.state);
@@ -266,6 +253,8 @@ export class Session {
     this.match.startPoint(plan);
     this.rally = r;
     this.film = newFilm(r, this.match.turned);
+    this.calls = [];
+    this.heard = null;
   }
 
   /** The point is decided, so the film can tell what they do next. The score follows with `finish`. */
@@ -288,7 +277,7 @@ export class Session {
     const { ahead } = this;
     if (!ahead && !this.swinging) return this.stop;
     const { at } = this.film!.strokes.at(-1)!;
-    return Math.min(this.stop, ahead && !ahead.sure && this.step?.steer ? Math.max(this.hit, at - SURE) : at);
+    return Math.min(this.stop, ahead && !ahead.sure && this.step?.calls ? Math.max(this.hit, at - SURE) : at);
   }
 
   /** Film time at which the ball that is in the air was hit. */
@@ -323,7 +312,7 @@ export class Session {
   /** The clock has come to film time `t`. True when time has to stand still, because I can hit the ball. */
   tick(t: number): boolean {
     while (this.due <= t) {
-      if (this.stop <= t && this.due === this.stop) this.arrive();
+      if (this.stop <= t && this.due === this.stop) this.waiting = true;
       else if (this.due < this.film!.strokes.at(-1)!.at) this.reconsider();
       else this.land();
     }
@@ -363,11 +352,11 @@ export class Session {
     this.stop = Infinity;
     this.waiting = false;
     this.gone.clear();
-    this.drift = [];
-    this.theirs = null;
-    this.left = false;
     this.post = null;
-    if (r.over) return;
+    if (r.over) {
+      this.shoutOn();
+      return;
+    }
     const mine = r.hitter === this.me;
     if (r.contacts[Kind.Serve]!.ok) {
       if (mine) {
@@ -384,6 +373,7 @@ export class Session {
       const [then, his] = [r.later[this.me], r.later[this.mate]];
       if (then) this.post = { at: this.hit + then.since, x: then.tx, y: then.ty, guards: !his || Math.abs(then.ty) < Math.abs(his.ty) };
     }
+    this.shoutOn();
     if (mine) this.prepare();
     else this.foresee(decide(r, newChoice()));
   }
@@ -440,98 +430,69 @@ export class Session {
 
   // --- Me ------------------------------------------------------------------------------------------
 
-  /** Whether I can be steered now: not before a serve, not while time stands still, and not in the middle of my own stroke. */
-  get free(): boolean {
+  /**
+   * I call out to my partner at film time `t`: we both go up, we both stay back, or we change sides. False when it makes no sense: time stands
+   * still, or the ball is dead.
+   */
+  call(t: number, what: Shout): boolean {
     const r = this.rally;
-    if (!r || this.waiting || this.swinging || !this.film!.strokes.length) return false;
-    return !(this.ahead ? this.before : r).contacts[Kind.Serve]!.ok;
+    if (!r || this.waiting || (this.moment().kind === 'done' && t >= this.film!.over!.at)) return false;
+    // While I swing or somebody is about to serve, it is about the ball after that.
+    if (this.swinging || !this.film!.strokes.length || (this.ahead ? this.before : r).contacts[Kind.Serve]!.ok) {
+      this.calls.push(what);
+      this.heard = null;
+    } else this.shout(t, what);
+    return true;
   }
 
-  /** From film time `t` I go to (x, y), at a share `pace` of my speed. */
-  steer(t: number, x: number, y: number, pace = 1): void {
-    if (!this.free || t < this.hit) return;
+  /** What I called before this ball was hit. */
+  private shoutOn(): void {
+    for (const what of this.calls.splice(0)) this.shout(this.hit, what);
+  }
+
+  private shout(t: number, what: Shout): void {
     const film = this.film!;
-    const [tx, ty] = clampSpot(teamOf(this.me), x, y, this.exit(t)?.side).map((v) => round(v, 100)) as [number, number];
-    if (this.moment().kind === 'done') {
-      // The point is decided, but my legs are still mine. Until the ball is dead: then I go to my partner and to the next point by myself.
-      if (t < film.over!.at) wander(film, this.me, t, tx, ty, pace);
+    const r = this.rally!;
+    const { ahead } = this;
+    const team = teamOf(this.me);
+    this.heard = Math.max(t, this.hit);
+    if (r.over && !ahead) {
+      r.call(team, 0, what);
+      // The point is decided, but nobody can see that yet. Whoever runs for a ball that they won't get goes on with that.
+      if (teamOf(film.strokes.at(-1)!.hitter) === team) for (const seat of [this.me, this.mate]) wander(film, seat, t, ...usualLine(r, seat));
       return;
     }
-    this.turnTo(t, tx, ty, pace);
-    if (!this.ahead && this.rally!.hitter === this.me) this.prepare();
+    const step = this.step!;
+    const next = ahead && this.undo();
+    const at = Math.max(this.clock(t), step.calls?.at(-1)?.[0] ?? 0);
+    (step.calls ??= []).push([at, what]);
+    call(film, r, team, at, what);
+    if (!r.later[this.me]) this.post = null;
+    if (!next) return;
+    film.strokes.push(next);
+    this.before.copyFrom(r);
+    shootAgain(film, r, ahead.choice);
+    // Too late for them to look up once more.
+    ahead.sure ||= t > next.at - SURE;
+    this.keepQuiet();
+  }
+
+  /** What we have agreed on in this point. */
+  get agreed(): Readonly<Called> {
+    const { line, crossed } = this.rally?.called[teamOf(this.me)] ?? { line: null, crossed: false };
+    const last = this.calls.findLast((what) => what !== 'swap');
+    return { line: last ? (last === 'up' ? NET : BACK) : line, crossed: crossed !== (this.calls.filter((what) => what === 'swap').length % 2 === 1) };
+  }
+
+  /** Since when my last call counts, and where the two of us are going at film time `t`: null for whoever is busy with the ball. Null when there is none. */
+  going(t: number): { since: number; me: { x: number; y: number } | null; mate: { x: number; y: number } | null } | null {
+    if (this.heard === null || t < this.heard) return null;
+    return { since: this.heard, me: headed(this.film!, this.me, t), mate: headed(this.film!, this.mate, t) };
   }
 
   /** Seconds after the hit, as it is kept. Never rounded up: that could be after they have played the ball. */
   private clock(t: number): number {
     return Math.floor((t - this.hit) * 1000) / 1000;
-  }
-
-  private turnTo(t: number, x: number, y: number, pace = 1): void {
-    const film = this.film!;
-    const r = this.rally!;
-    const step = this.step!;
-    const { ahead } = this;
-    const next = ahead && this.undo();
-    if (!step.steer) {
-      // From now on it counts where I went by myself.
-      step.steer = this.drift;
-      film.strokes.at(-1)!.turns = waits(r);
-      for (const q of this.drift) steer(film, r, this.me, ...q);
-    }
-    const at = Math.max(this.clock(t), step.steer.at(-1)?.[0] ?? 0);
-    step.steer.push(pace === 1 ? [at, x, y] : [at, x, y, pace]);
-    steer(film, r, this.me, at, x, y, pace);
-    if (next) {
-      film.strokes.push(next);
-      this.before.copyFrom(r);
-      shootAgain(film, r, ahead.choice);
-      this.keepQuiet();
-      this.tempt(t);
-    } else if (r.over) this.stop = Infinity;
-    else if (r.hitter !== this.me) {
-      // I ran away from it, so now it is my partner's.
-      this.stop = Infinity;
-      film.pending = null;
-      this.foresee(decide(r, newChoice()), true);
-    }
-  }
-
-  /** I ran to where my partner's ball comes by. So I can hit it, and time stands still for that as well. */
-  private tempt(now: number): void {
-    this.stop = Infinity;
-    const r = this.before;
-    if (this.easiest || this.left || r.hitter !== this.mate || r.isReturn) return;
-    const at = now - this.hit;
-    this.other.copyFrom(r).claim(this.me, at, bodyAt(r.bodies[this.mate]!, r.ctx.seats[this.mate]!.legs, at, spot));
-    const [first] = worthWaiting(chancesOf(this.other));
-    if (!first || first.best.comfort < TEMPTING || first.from > this.film!.strokes.at(-1)!.contact.t - BLINK) return;
-    const then = Math.max(at, SEE, first.from - LEAD);
-    const me = bodyAt(r.bodies[this.me]!, r.ctx.seats[this.me]!.legs, then, spot);
-    if (Math.hypot(first.best.x - me.x, first.best.y - me.y) < NEAR) this.stop = this.hit + then;
-  }
-
-  /** Whether the ball I can hit was my partner's. */
-  get claimed(): boolean {
-    return this.waiting && this.theirs !== null;
-  }
-
-  /** I leave it to my partner after all. */
-  leave(): void {
-    if (!this.claimed) return;
-    const film = this.film!;
-    const { choice, stroke } = this.theirs!;
-    delete this.step!.claim;
-    film.strokes.at(-1)!.turns.pop();
-    film.strokes.push(stroke);
-    film.pending = null;
-    this.rally!.copyFrom(this.before);
-    shootAgain(film, this.rally!, choice);
-    this.ahead = { choice, sure: true, over: null };
-    this.keepQuiet();
-    this.theirs = null;
-    this.left = true;
-    this.waiting = false;
-    this.stop = Infinity;
   }
 
   /** The moments to take the ball that are left, and worth stopping for. */
@@ -541,112 +502,9 @@ export class Session {
     return [all.reduce((a, b) => (b.best.comfort > a.best.comfort ? b : a))];
   }
 
-  /** Where I have to be at film time `t` for the ball that is coming to me, or null when none is. */
-  place(t: number): [number, number] | null {
-    if (this.chaser(t) === this.me) {
-      const { tx, ty } = this.film!.strokes.at(-1)!.after[this.me]!;
-      return [tx, ty];
-    }
-    if (this.ahead || this.moment().kind !== 'run' || this.rally!.hitter !== this.me) return null;
-    const [first] = this.chances();
-    if (!first) return null;
-    const [x, y] = this.toTake(first);
-    const [dx, dy] = this.surprise(first, t);
-    return [x - dx, y - dy];
-  }
-
-  /** Every place where I can take the ball that is coming to me, earliest first. The same for a ball that nobody gets, as long as nobody can see that. */
-  takes(t: number): Take[] {
-    const place = this.place(t);
-    if (!place) return [];
-    const [x, y] = place;
-    if (this.chaser(t) === this.me) return [{ x, y, ballX: x, ballY: y, comfort: 1 }];
-    return this.chances().map((c) => {
-      const [px, py] = this.toTake(c);
-      const [dx, dy] = this.surprise(c, t);
-      return { x: px - dx, y: py - dy, ballX: c.best.x - dx, ballY: c.best.y - dy, comfort: c.best.comfort };
-    });
-  }
-
-  /** How far this ball will come from where I expect it, as long as I haven't seen what the wire of the fence does to it. */
-  private surprise({ best }: Chance, t: number): readonly [number, number] {
-    return this.clock(t) < best.turnT ? [best.turnX, best.turnY] : [0, 0];
-  }
-
-  /** The ball that is in the air, whatever is in the film already. */
-  private get flying(): Stroke | undefined {
-    return this.film!.strokes.at(this.ahead || this.swinging ? -2 : -1);
-  }
-
-  /** The way out of the court for me at film time `t`: when their ball goes out over the side, or when I am out there still. */
-  exit(t: number): Exit | null {
-    const s = this.flying;
-    const out = s && teamOf(s.hitter) !== teamOf(this.me) ? s.path.out : null;
-    if (out) {
-      const side = Math.sign(out.x) as 1 | -1;
-      // Mine, and otherwise where it comes down to the hip.
-      const mine = this.place(t);
-      if (mine && isOutside(mine[0])) return { side, x: mine[0], y: mine[1] };
-      const [, x, y] = ballOn(s!.path, Math.max(out.t, s!.path.dead - 0.2));
-      return { side, x: outerX(x - 0.7 * side), y: outerY(y) };
-    }
-    const { x, y } = place(this.film!, this.me, t, spot);
-    return isOutside(x) ? { side: Math.sign(x) as 1 | -1, x, y } : null;
-  }
-
   /** Where I can wait at the net at film time `t`, because an opponent is out of the court for our ball and may hit it into that. */
   guards(t: number): { x: number; y: number } | null {
     return this.post?.guards && t >= this.post.at && this.moment().kind === 'run' ? this.post : null;
-  }
-
-  /** Film time since when I know where I go by myself. */
-  knows(t: number): number {
-    return this.post && t >= this.post.at ? this.post.at : this.hit;
-  }
-
-  /** Where I would go by myself while this ball is in the air. */
-  private home(t: number): [number, number] {
-    if (this.post && t >= this.post.at) return [this.post.x, this.post.y];
-    const { tx, ty } = this.film!.strokes.at(this.ahead ? -2 : -1)!.after[this.me]!;
-    return [tx, ty];
-  }
-
-  /**
-   * Where I go by myself from film time `t`, and at which share of my speed: at `slow`, or as much faster as my own ball asks for. After my own
-   * serve I run in like everybody else: whoever strolls there meets a hard return far from the net and at their feet. And to the net for a
-   * ball from outside the court, or it is there before me.
-   * Whoever strolls past a ball that is theirs loses it, because their partner has already made room.
-   */
-  way(t: number, slow: number): Way {
-    const mine = this.place(t);
-    const last = this.flying;
-    if (!mine) return [...this.home(t), this.knows(t) > this.hit || (last?.shot === 'serve' && last.hitter === this.me) ? 1 : slow];
-    if (this.chaser(t) === this.me) return [...mine, this.strolls(t, mine, slow) ? slow : 1];
-    const at = this.clock(t);
-    const best = this.meet(at, mine, 1);
-    return [...mine, [slow, BRISK].find((pace) => best > 0 && this.meet(at, mine, pace) >= best * NEARLY) ?? 1];
-  }
-
-  /** Whether a ball that nobody gets can be chased at this pace: strolling to one that asks for a run gives away that it is out. */
-  private strolls(t: number, [x, y]: readonly [number, number], pace: number): boolean {
-    const film = this.film!;
-    const from = { ...place(film, this.me, t, spot), delay: 0, tx: x, ty: y, since: 0, pace };
-    const b = bodyAt(from, film.legs[this.me]!, film.over!.at - t, spot);
-    return Math.hypot(b.x - x, b.y - y) < 0.5;
-  }
-
-  /** How well I can take my ball by the time that I get to it, if I go there from now on. */
-  private meet(from: number, [x, y]: readonly [number, number], pace: number): number {
-    const r = this.other.copyFrom(this.rally!);
-    for (let at = from; ; ) {
-      r.steer(this.me, at, x, y, pace);
-      if (r.over || r.hitter !== this.me) return 0;
-      const all = this.chances(r);
-      if (!all.length) return 0;
-      const stop = Math.max(SEE, all[0]!.from - LEAD);
-      if (stop <= at + BLINK) return Math.max(...all.map((c) => c.best.comfort));
-      at = stop;
-    }
   }
 
   private toTake(c: Chance): [number, number] {
@@ -665,34 +523,6 @@ export class Session {
     this.stop = this.hit + (first ? Math.max(SEE, first.from - LEAD) : last + BLINK);
   }
 
-  /** The ball is here. When somebody steered me, it depends on where I am whether I can hit it. */
-  private arrive(): void {
-    const at = this.stop;
-    if (this.step?.steer) {
-      // Where I am going now, and not where I go once my partner has hit it.
-      const { tx, ty, pace } = (this.ahead ? this.before : this.rally!).bodies[this.me]!;
-      this.turnTo(at, tx, ty, pace);
-      if (this.ahead && this.stop <= at + BLINK) this.take();
-      if (this.ahead || this.rally!.over) return;
-      this.prepare();
-      if (this.stop > at + BLINK || !this.chances().length) return;
-      this.stop = at;
-    }
-    this.waiting = true;
-  }
-
-  /** The ball of my partner is mine now, unless I leave it to them after all. */
-  private take(): void {
-    const film = this.film!;
-    const { choice } = this.ahead!;
-    const { x, y, vx, vy } = place(film, this.mate, this.stop, spot);
-    this.theirs = { choice, stroke: this.undo() };
-    this.ahead = null;
-    const [x0, y0, vx0, vy0] = [x, y, vx, vy].map((v) => round(v, 1000)) as [number, number, number, number];
-    this.step!.claim = [this.step!.steer!.length, x0, y0, vx0, vy0];
-    takeOver(film, this.rally!, this.me, this.step!);
-  }
-
   /** I let the ball go by, and wait for a later chance: the next one, or `until` that one. */
   letGo(until?: When): void {
     const all = this.chances();
@@ -702,14 +532,9 @@ export class Session {
     for (const when of WHENS.slice(0, WHENS.indexOf(all[to]!.when))) this.gone.add(when);
     const now = this.stop;
     this.waiting = false;
-    this.theirs = null;
     const [x, y] = this.toTake(all[to]!).map((v) => round(v, 100)) as [number, number];
-    if (this.step?.steer) this.turnTo(now, x, y);
-    else {
-      this.drift.push([this.clock(now), x, y]);
-      wander(this.film!, this.me, now, x, y);
-    }
-    if (!this.ahead) this.prepare();
+    wander(this.film!, this.me, now, x, y);
+    this.prepare();
   }
 
   /** My shot. */
@@ -794,6 +619,7 @@ function replay(film: Film | null, r: Rally, me: number, steps: readonly Step[])
     else r.play(choice);
     for (const m of s.moves ?? []) turn(film, r, me, ...m);
     if (s.lead) lead(film, r, me, s.lead);
+    for (const c of s.calls ?? []) call(film, r, teamOf(me), ...c);
     s.steer?.forEach((q, i) => {
       steer(film, r, me, ...q);
       if (s.claim?.[0] === i + 1) takeOver(film, r, me, s);

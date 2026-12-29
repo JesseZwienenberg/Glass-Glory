@@ -31,12 +31,26 @@ export function lineDepth(ctx: PointContext, seat: number, line: Line): number {
   return Math.max(2.3, Math.min(4.4, ctx.seats[seat]!.mind.netDepth + wary));
 }
 
+/** What somebody can call out to their partner during a point: we both go to the net, we both stay back, or we change sides. */
+export type Shout = 'up' | 'back' | 'swap';
+
+/** What a pair does until the end of the point because one of them called it: the line they hold, or null, and whether they have changed sides. */
+export interface Called {
+  line: Line | null;
+  crossed: boolean;
+}
+
+const AS_USUAL: Readonly<Called> = { line: null, crossed: false };
+
+/** Where a player belongs across the court. Once the pair has changed sides that is where their partner did. */
+export const homeOf = (ctx: PointContext, seat: number, crossed: boolean): number => ctx.seats[crossed ? partnerOf(seat) : seat]!.homeX;
+
 /**
  * Where a player should stand on a line, given where the next ball will come from.
  * The pair slides towards the ball together and closes the middle on the far side.
  */
-export function spotX(ctx: PointContext, seat: number, line: Line, ballX: number): number {
-  const home = ctx.seats[seat]!.homeX * (line === NET ? NET_WIDTH : 1);
+export function spotX(ctx: PointContext, seat: number, line: Line, ballX: number, crossed = false): number {
+  const home = homeOf(ctx, seat, crossed) * (line === NET ? NET_WIDTH : 1);
   const slide = line === BACK ? 0.16 : 0.27;
   return Math.max(-3.9, Math.min(3.9, home + slide * ballX));
 }
@@ -85,16 +99,16 @@ export function lineAfter(
   }
 }
 
-/** Where the partner goes while a team-mate at (cx, cy) plays the ball. */
-export function coverSpot(ctx: PointContext, seat: number, cx: number, cy: number, out: { x: number; y: number }): void {
+/** Where the partner goes while a team-mate at (cx, cy) plays the ball: `called` when the pair has agreed on something else than usual. */
+export function coverSpot(ctx: PointContext, seat: number, cx: number, cy: number, out: { x: number; y: number }, { line: held, crossed }: Readonly<Called> = AS_USUAL): void {
   const team = teamOf(seat);
   const dir = facing(team);
   const depth = -cy * dir;
-  const line: Line = depth > 6.6 ? BACK : depth > 5 ? MID : NET;
+  const line: Line = held ?? (depth > 6.6 ? BACK : depth > 5 ? MID : NET);
   // Slide in behind a team-mate who is pulled wide, or away from one who came across.
   const width = line === NET ? NET_WIDTH : 1;
-  const mate = ctx.seats[partnerOf(seat)]!.homeX * width;
-  const home = ctx.seats[seat]!.homeX * width;
+  const mate = homeOf(ctx, partnerOf(seat), crossed) * width;
+  const home = homeOf(ctx, seat, crossed) * width;
   const drift = cx - mate;
   out.x = Math.max(-3.9, Math.min(3.9, home + drift * 0.45));
   out.y = -dir * lineDepth(ctx, seat, line);

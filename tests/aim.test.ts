@@ -1,6 +1,6 @@
 /** Where I want a ball to go, from the list of shots on: with a director who only remembers what he is asked to show. */
 import { expect, test, vi } from 'vitest';
-import { place } from '../src/match/film.ts';
+import { NET } from '../src/sim/formation.ts';
 import { Session, newSave } from '../src/match/session.ts';
 import type { Layers } from '../src/view/overlay.ts';
 import type { Director, Events, Live, PlayOptions } from '../src/view/director.ts';
@@ -113,25 +113,33 @@ test('a finger that the browser takes away leaves no spot behind', () => {
   expect(n).toBeGreaterThan(3);
 });
 
-test('a ball that comes to me has a place on the floor from the moment they hit it, whatever my thumb does, and so has one that goes out', () => {
-  const n = { mine: 0, out: 0 };
+test('a swipe tells where we go and shows it for a moment, and nothing while time stands still', () => {
+  const n = { swiped: 0, shown: 0, deaf: 0 };
   for (const seed of [5, 6, 7]) {
-    decisions(seed, (_, on) => on.steer!({ kind: 'push', x: 0, y: 1, pace: 1 }), (p, d) => {
+    let since = -9;
+    decisions(seed, (p, on) => {
+      n.deaf++;
+      const { value } = p.said;
+      expect(on.swipe!('swap')).toBe(false);
+      expect(p.said.value).toBe(value);
+    }, (p, d) => {
       const s = p.session;
-      if (!s.free) return;
-      // In the very picture in which a ball turns out to be dead the place can still be there.
-      if (Math.abs(d.t - (s.film!.over?.at ?? 0)) < 1 / 30) return;
-      const chased = s.chaser(d.t) === s.me;
-      const { stand, take, push } = d.marks!;
-      expect(stand !== null || take !== null).toBe(s.taker === s.me || chased);
-      if (!take) return;
-      n[chased ? 'out' : 'mine']++;
-      // The arrow points there, and not to the net.
-      const me = place(s.film!, s.me, d.t, { x: 0, y: 0, vx: 0, vy: 0 });
-      const far = Math.hypot(take.x - me.x, take.y - me.y);
-      if (push && far > 0.5) expect(((take.x - me.x) * push.x + (take.y - me.y) * push.y) / far).toBeGreaterThan(0.99);
+      const { going } = d.marks!;
+      if (going) {
+        n.shown++;
+        expect(d.t - s.going(d.t)!.since).toBeLessThan(1.2);
+      }
+      if (d.t > since && d.t < since + 1.5) return;
+      since = d.t;
+      const what = (['up', 'swap', 'back'] as const)[n.swiped % 3]!;
+      const heard = d.on.swipe!(what);
+      if (!heard) return;
+      n.swiped++;
+      expect(p.said.value!.what).toBe(what);
+      expect(p.holds.value).toBe(s.agreed.line === null ? null : s.agreed.line === NET ? 'up' : 'back');
     });
   }
-  expect(n.mine).toBeGreaterThan(200);
-  expect(n.out).toBeGreaterThan(20);
+  expect(n.swiped).toBeGreaterThan(20);
+  expect(n.shown).toBeGreaterThan(200);
+  expect(n.deaf).toBeGreaterThan(20);
 });
