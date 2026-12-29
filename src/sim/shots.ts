@@ -796,6 +796,8 @@ export function spreadOf(factor: number, out: Spread, s: Pick<Stroke, 'dip' | 'w
 }
 const PLAINLY = { dip: 0, wobble: 1, most: Infinity, rough: FINE };
 
+/** A bajada is a smash on the forehand. On the backhand, at the height of the chest, nobody has that much to hit it with. */
+const HIGH_BACKHAND = 0.78;
 /** Outside they come running, and hit it as they pass it. */
 const ON_THE_RUN = 0.75;
 /** Into the net from behind it is a punch, because the net stops the ball: this many times as fast as a drop shot. */
@@ -809,6 +811,7 @@ export function paceOf({ spec, pace, far, through }: Stroke, c: Contact): number
   if (c.z < full && smashed(spec.name)) v *= 1 - 0.35 * (full - c.z);
   // Whoever is on the way back hits it from behind the head.
   if (far) v -= far * Math.max(0, v - CRAFT.far.above) * Math.max(0, Math.min(CRAFT.far.to, Math.abs(c.y) - (c.arm && c.kind !== Kind.Volley ? ARM.back : 0)) - CRAFT.far.from);
+  if (c.skims && !c.forehand && spec.name === 'bajada') v *= HIGH_BACKHAND;
   if (c.flair && c.kind === Kind.Volley && Math.abs(c.y) < AT_NET) v *= c.flair.net.pace;
   if (c.kind === Kind.Outside) v *= intoNet(c, spec.name) ? INTO_NET : ON_THE_RUN;
   return v;

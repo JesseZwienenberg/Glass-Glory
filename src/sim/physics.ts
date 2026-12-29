@@ -100,6 +100,8 @@ export interface Physics {
   guards: boolean;
   /** The post of the net also stops a ball that goes past it outside the court. False for points from before that: then only one that came in right beside the net met it. */
   posts: boolean;
+  /** A hard ball without topspin comes off the glass slower, but it goes the way it was going, see `skimOf`, and a bajada on the backhand is no smash. False for points from before that: then such a ball dropped dead at the glass, or slid along it. */
+  skims: boolean;
   windX: number;
   windY: number;
 }
@@ -135,6 +137,7 @@ export function physicsOf(c: Conditions): Physics {
     rattles: true,
     guards: true,
     posts: true,
+    skims: true,
     windX: c.indoor ? 0 : c.windX,
     windY: c.indoor ? 0 : c.windY,
   };
@@ -163,6 +166,8 @@ export const HOLD = { most: 0.55, before: 0.85, springs: { from: 7, to: 10 }, sp
 export const DOUBTS = { now: 0.28, strewn: 0.55, net: 0.6, chase: 0.5, then: 1, before: 0.5 };
 /** How much a ball climbs the glass, from 0 to 1, for the topspin it left the racket with. */
 export const climberOf = (top: number): number => ramp(top, CLIMB.from, CLIMB.to);
+/** How much slice it left the racket with, from 0 to 1: see `CLIMB.slices`. */
+export const slicerOf = (top: number): number => ramp(-top, CLIMB.slices.from, CLIMB.slices.to);
 const ramp = (v: number, from: number, to: number): number => (v <= from ? 0 : v >= to ? 1 : (v - from) / (to - from));
 
 export const Ev = {
@@ -276,6 +281,8 @@ export class Flight {
   tidy = true;
   /** `Physics.arm` of the point it was hit in. */
   arm = true;
+  /** `Physics.skims` of the point it was hit in. */
+  skims = true;
   /** `Physics.angles` of the point it was hit in. */
   angles = true;
   /** `Physics.steep` of the point it was hit in. */
@@ -360,8 +367,10 @@ function bounce(nx: number, ny: number, nz: number, e: number, mu: number, climb
 
 const turfBounceAt = (ph: Physics, vn: number): number => ph.turfBounce * (1 - 0.0125 * Math.min(20, Math.abs(vn)));
 /**
- * What the glass does with a smash, in m/s. A flat ball that hits it faster than `hard` dies there: for every m/s on top of that it comes off
- * `dies` slower, down to `least`. One that left the racket with a lot of topspin grips the glass and goes up instead of back: from `spun` on it
+ * What the glass does with a hard ball, in m/s. A flat one that hits it faster than `hard` comes off `slows` slower for every m/s on top of that,
+ * in the direction it was going (`skimOf`; `fades` is how soon a little topspin ends that), and with a lot of slice, between `slices.from` and `to`
+ * rad/s, it gets the share `keeps` of that back: it stays low and skids on. Before `Rules.Skim` it lost `dies` for every m/s, down to `least`, and
+ * dropped dead; that still caps what a ball with some topspin loses. One that left the racket with a lot of topspin grips the glass and goes up instead of back: from `spun` on it
  * comes off with only `rest` of what is on top. How much of a climber a ball is grows between `from` and `to` rad/s; `lift` is what it gets for
  * every m/s that it slips faster than `slip`, and `most` the most that the glass can give any ball. Above 1, `pow` makes a little topspin enough
  * not to die, and `bend` makes the last bit of it count most for climbing. So a kick leaves over the side, a flat smash is hard to dig out of
@@ -373,17 +382,29 @@ const turfBounceAt = (ph: Physics, vn: number): number => ph.turfBounce * (1 - 0
  * It is only for a ball that meets the glass towards the corner: nothing up to `middle` metres from the middle and all of it from `corner`. Closer
  * to the middle a ball does not leave over the side in time, and with that speed it would come back over the net instead.
  */
-export const CLIMB = { hard: 10.6, spun: 5.3, rest: 0.17, dies: 0.9, from: 90, to: 200, slip: 5, lift: 1, most: 5.5, least: 2, pow: 4.2, bend: 1.2, along: 1.4, shared: 1.4, slides: 1, across: 3, curl: 0.3, on: 1, usual: 16, harder: 0.25, furthest: 1.5, middle: 3, corner: 3.4 };
+export const CLIMB = { hard: 10.6, spun: 5.3, rest: 0.17, dies: 0.9, slows: 0.13, fades: 8, from: 90, to: 200, slip: 5, lift: 1, most: 5.5, least: 2, pow: 4.2, bend: 1.2, along: 1.4, shared: 1.4, slides: 1, across: 3, curl: 0.3, on: 1, usual: 16, harder: 0.25, furthest: 1.5, middle: 3, corner: 3.4, slices: { from: 100, to: 200, keeps: 0.8 } };
 /** What counted before `Rules.Outside`, when a hard flat ball came off as fast as a good one. */
 const CLIMB_BEFORE = { ...CLIMB, hard: 9.7, spun: 7.1, rest: 0.08, dies: -0.08, least: 0, pow: 1, bend: 1 };
 const climbOf = (ph: Physics): typeof CLIMB => (ph.outside ? CLIMB : CLIMB_BEFORE);
 const plainGlass = (ph: Physics, vn: number): number => ph.glassBounce * (1 - 0.0085 * Math.min(35, vn));
-export function glassBounceAt(ph: Physics, vn: number, climber = 0): number {
+export function glassBounceAt(ph: Physics, vn: number, climber = 0, slicer = 0): number {
   const v = Math.abs(vn);
   const { hard, spun, rest, dies, least, pow, bend } = climbOf(ph);
   const from = hard + (spun - hard) * climber ** bend;
   if (!ph.climbs || v <= from) return plainGlass(ph, v);
-  return Math.max(least, plainGlass(ph, from) * from + (rest * climber - dies * (1 - climber) ** pow) * (v - from)) / v;
+  const lost = dies * (1 - climber) ** pow;
+  const e = Math.max(least, plainGlass(ph, from) * from + (rest * climber - (ph.skims ? Math.min(CLIMB.slows, lost) : lost)) * (v - from)) / v;
+  return ph.skims && slicer > 0 ? e + slicer * CLIMB.slices.keeps * (plainGlass(ph, v) - e) : e;
+}
+
+/**
+ * What a ball keeps of its speed along the glass and up it when it comes off slower than the glass alone would send it back: just as much as of its
+ * speed away from it. So a hard ball is slower, and never goes another way for it: with only its speed away from the glass gone it slid along the
+ * glass to the side. A climber has rules of its own for that, see `glassAlong`.
+ */
+export function skimOf(ph: Physics, vn: number, climber: number, slicer: number): number {
+  const v = Math.abs(vn);
+  return !ph.skims || v <= CLIMB.hard ? 1 : 1 - (1 - climber) ** CLIMB.fades * (1 - glassBounceAt(ph, v, 0, slicer) / plainGlass(ph, v));
 }
 
 export interface ServeBox {
@@ -401,7 +422,7 @@ export const POST = 0.04 + BALL_RADIUS;
 const Hit = { None: 0, Floor: 1, Side: 2, Back: 3, NetPlane: 4, Far: 5 } as const;
 
 /** Flags that only matter when the ball touches something. */
-const flags = { stage: 0, crossed: false, cord: false, returned: false, spin: 0, climber: 0, outside: false };
+const flags = { stage: 0, crossed: false, cord: false, returned: false, spin: 0, climber: 0, slicer: 0, outside: false };
 
 function mark(out: Flight, kind: EvKind, t: number, x: number, y: number, z: number): void {
   const i = out.events;
@@ -640,7 +661,12 @@ function touch(out: Flight, ph: Physics, hit: number, dir: number, t: number, rn
     // Straight from the racket into the own glass is a boast: that ball has all its speed left for the way back.
     const climber = stage === 0 ? 0 : flags.climber;
     const along = side ? 0 : glassShare(ph, B[0]!, climber);
-    bounce(nx, ny, 0, stage === 0 ? plainGlass(ph, Math.abs(speedIn)) : glassBounceAt(ph, speedIn, climber), ph.glassGrip, climber, ph, along);
+    bounce(nx, ny, 0, stage === 0 ? plainGlass(ph, Math.abs(speedIn)) : glassBounceAt(ph, speedIn, climber, flags.slicer), ph.glassGrip, climber, ph, along);
+    const keeps = stage === 0 ? 1 : skimOf(ph, speedIn, climber, flags.slicer);
+    if (keeps < 1) {
+      B[side ? 1 : 0] = B[side ? 1 : 0]! * keeps;
+      B[2] = B[2]! * keeps;
+    }
     if (!side && ph.close) {
       B[1] = B[1]! + ny * glassOn(ph, speedIn, along, x);
       B[0] = glassAlong(ph, B[0]!, climber);
@@ -690,7 +716,9 @@ export function simulate(out: Flight, ph: Physics, team: number, l: Launch, rng:
   flags.returned = false;
   flags.outside = Math.abs(x) > HALF_WIDTH;
   flags.spin = Math.sqrt(wx * wx + wy * wy + wz * wz);
-  flags.climber = ph.climbs ? climberOf((wy * vx - wx * vy) / Math.sqrt(vx * vx + vy * vy)) : 0;
+  const top = (wy * vx - wx * vy) / Math.sqrt(vx * vx + vy * vy);
+  flags.climber = ph.climbs ? climberOf(top) : 0;
+  flags.slicer = slicerOf(top);
   out.events = 0;
   out.bounced = false;
   out.wireT = Infinity;
@@ -711,6 +739,7 @@ export function simulate(out: Flight, ph: Physics, team: number, l: Launch, rng:
   out.rescues = ph.rescues;
   out.tidy = ph.tidy;
   out.arm = ph.arm;
+  out.skims = ph.skims;
   out.angles = ph.angles;
   out.steep = ph.steep;
   out.chased = ph.chased;

@@ -86,10 +86,13 @@ describe('where a ball may go', () => {
   });
 
   test('a hard smash can bounce in and leave over the side or the back', () => {
-    const side = hit(through([0, -2.5, 2.8], [3.6, 5.2, 0.033], 0.2));
+    const ball = through([0, -2.5, 2.8], [2.8, 7, 0.033], 0.2);
+    const side = hit({ ...ball, wx: -220 });
     expect(side.bounced).toBe(true);
     expect(side.end).toBe(End.LeftCourt);
     expect(losesPoint(side.end)).toBe(false);
+    // It takes topspin to climb the glass: without it the same ball stays in.
+    expect(hit(ball).end).toBe(End.SecondBounce);
   });
 
   test('a ball with topspin that bounces in and flies back over the net wins the point too, and a flat one dies at the glass', () => {
