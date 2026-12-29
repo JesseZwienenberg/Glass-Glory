@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest';
+import { newFilm, place, shoot } from '../src/match/film.ts';
 import { BEHIND, Kind } from '../src/sim/contact.ts';
 import { contextOf, playBy, type PointContext } from '../src/sim/context.ts';
 import { SERVICE_LINE, facing, teamOf } from '../src/sim/court.ts';
@@ -655,8 +656,8 @@ describe('calling out to a partner', () => {
 });
 
 describe('playing together', () => {
-  /** Share of points won and lost to confusion by a pair against a natural pair, over many rallies. */
-  const results = (left: 'left' | 'right', right: 'left' | 'right', chemistry: number): { won: number; confusion: number } => {
+  /** Share of points won by a pair against a natural pair, over many rallies, and how often in a hundred points they both wait for each other. */
+  const results = (left: 'left' | 'right', right: 'left' | 'right', chemistry: number): { won: number; doubts: number } => {
     const p = (id: string, side: 'left' | 'right'): SimPlayer => plainPlayer(id, 5, side);
     const ctx = contextOf(
       [
@@ -667,24 +668,78 @@ describe('playing together', () => {
     );
     const r = new Rally(ctx);
     let won = 0;
-    let confusion = 0;
+    let doubts = 0;
     const N = 5000;
     for (let i = 0; i < N; i++) {
       r.start(i, i % 4, (i >> 2) % 2 === 0);
-      play(r);
+      while (!r.over) {
+        const theirs = teamOf(r.hitter) === 1;
+        r.play(decide(r, newChoice()));
+        if (theirs && r.doubt > 0) doubts++;
+      }
       if (r.winner === 0) won++;
-      else if (r.reason === 'confusion') confusion++;
     }
-    return { won: won / N, confusion: confusion / N };
+    return { won: won / N, doubts: (100 * doubts) / N };
   };
 
   test('strangers get in each other\'s way, two of a kind even more', () => {
     const settled = results('left', 'right', 1);
     const strangers = results('left', 'right', 0);
     const twoOfAKind = results('left', 'left', 0);
-    expect(strangers.confusion).toBeGreaterThan(settled.confusion);
-    expect(twoOfAKind.confusion).toBeGreaterThan(strangers.confusion);
+    expect(strangers.doubts).toBeGreaterThan(3 * settled.doubts);
+    expect(twoOfAKind.doubts).toBeGreaterThan(1.1 * strangers.doubts);
     expect(twoOfAKind.won).toBeLessThan(settled.won);
+  });
+
+  test('when whoever goes for it after a moment of "yours or mine?" is too late, the partner takes the ball if they can', () => {
+    const stranger = (seed: number, k: number): SimPlayer => makePlayer({ id: `u${seed}-${k}`, rating: 1 });
+    const of = (seed: number): PointContext => {
+      const [a, b] = [pairOf(stranger(seed, 0), stranger(seed, 1)), pairOf(stranger(seed, 2), stranger(seed, 3))];
+      return contextOf([{ ...a, chemistry: 0 }, { ...b, chemistry: 0 }], mindOf);
+    };
+    let left = 0;
+    let taken = 0;
+    const spot = { x: 0, y: 0, vx: 0, vy: 0 };
+    for (let seed = 1; left < 24; seed++) {
+      // The last ball of points that ended with nobody going for it, once more with the rules of today.
+      const ctx = of(seed);
+      playBy(ctx, Rules.Astray);
+      const r = new Rally(ctx).start(seed, seed % 4, seed % 2 === 0);
+      const before = new Rally(ctx);
+      let last = newChoice();
+      while (!r.over) {
+        before.copyFrom(r);
+        last = { ...decide(r, newChoice()) };
+        r.play(last);
+      }
+      if (r.reason !== 'confusion') continue;
+      left++;
+      expect(r.hitter).toBe(before.hitter);
+      playBy(ctx, NOW);
+      const now = new Rally(ctx).copyFrom(before);
+      now.history = [];
+      const film = newFilm(now);
+      shoot(film, now, last);
+      expect(now.doubt).toBeGreaterThan(0.13);
+      expect(now.doubt).toBeLessThan(0.45);
+      const others = teamOf(before.hitter) === 0 ? [2, 3] : [0, 1];
+      if (!now.over) {
+        taken++;
+        expect(others).toContain(now.hitter);
+        continue;
+      }
+      // Too late for both of them, and in the picture that is what they are: they wait as long as they doubted.
+      expect(now.reason).toBe('confusion');
+      const s = film.strokes.at(-1)!;
+      for (const i of others) {
+        const goes = s.after[i]!.since + s.after[i]!.delay + now.doubt - 1e-6;
+        const then = place(film, i, s.at + goes, { ...spot });
+        const went = bodyAt(s.after[i]!, film.legs[i]!, goes, { ...spot });
+        expect(Math.hypot(then.x - went.x, then.y - went.y)).toBeLessThan(1e-3);
+      }
+    }
+    expect(taken).toBeGreaterThan(left / 2);
+    expect(taken).toBeLessThan(left);
   });
 
   test('holding the net is worth more than defending at the back', () => {

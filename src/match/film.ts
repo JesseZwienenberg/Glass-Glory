@@ -325,31 +325,26 @@ function chase(film: Film, r: Rally, s: Stroke, seats: readonly number[]): void 
   const bodyOf = (seat: number): Body => s.turns.findLast((q) => q.seat === seat)?.body ?? s.after[seat]!;
   const { out } = s.path;
   const bounce = s.path.marks.find((m) => m.on === 'turf');
-  /** It flies back over the net: nobody sets off before they see that. */
+  /** It flies back over the net, and nobody sets off before they see that. */
   const goesBack = s.end === End.CameBack && bounce !== undefined;
+  const leaves = !goesBack && out !== null && Math.abs(out.y) < HALF_LENGTH;
   /** The fence threw it off: until they see that, whoever wanted it goes for where it should have come. */
   const thrown = out ? undefined : s.path.marks.find((m) => m.t < dead && (m.strays ?? 0) > THROWN);
-  if (thrown) {
-    for (const seat of seats) {
-      const b = bodyOf(seat);
-      if (!b.steered) offs[seat] = setOff(b, film.legs[seat]!, Math.max(b.since + b.delay, thrown.t + film.legs[seat]!.reaction), { ...b });
+  /** "Yours or mine?" By the time that one of them goes it is too late. */
+  const doubt = r.reason === 'confusion' ? r.doubt : 0;
+  // It goes out over the side, and nobody gets there. They go along with it to the glass like whoever does get there, and then to where it leaves:
+  // somebody who runs out for nothing ends up beside the ball, and seems to let it drop.
+  if (leaves) [x, y] = [Math.sign(out.x) * AT_FENCE, back * Math.max(PAST_GATE, Math.min(9, Math.abs(out.y)))];
+  for (const seat of seats) {
+    const b = bodyOf(seat);
+    const legs = film.legs[seat]!;
+    const ready = b.since + b.delay + doubt;
+    if (leaves) {
+      if (seat !== r.steerable) offs[seat] = setOff(alongWith(b, wallOf(s).x, along), legs, Math.max(ready, wallOf(s).t + DOUBTS.now), { ...b });
+      continue;
     }
-  } else if (goesBack) {
-    for (const seat of seats) {
-      const legs = film.legs[seat]!;
-      const b = bodyOf(seat);
-      if (seat !== r.steerable && legs.wonder >= 0) offs[seat] = setOff(b, legs, Math.max(b.since + b.delay, bounce.t + legs.wonder), { ...b });
-    }
-  } else if (out && Math.abs(out.y) < HALF_LENGTH) {
-    // It goes out over the side, and nobody gets there. They go along with it to the glass like whoever does get there, and then to where it leaves:
-    // somebody who runs out for nothing ends up beside the ball, and seems to let it drop.
-    [x, y] = [Math.sign(out.x) * AT_FENCE, back * Math.max(PAST_GATE, Math.min(9, Math.abs(out.y)))];
-    for (const seat of seats) {
-      if (seat === r.steerable) continue;
-      const b = bodyOf(seat);
-      const at = Math.max(b.since + b.delay, wallOf(s).t + DOUBTS.now);
-      offs[seat] = setOff(alongWith(b, wallOf(s).x, along), film.legs[seat]!, at, { ...b });
-    }
+    const sees = Math.max(thrown ? thrown.t + legs.reaction : 0, goesBack && seat !== r.steerable && legs.wonder >= 0 ? bounce!.t + legs.wonder : 0);
+    if (!b.steered && (sees > 0 || doubt > 0)) offs[seat] = setOff(b, legs, Math.max(ready, sees), { ...b });
   }
   const runs = seats.map((seat) => {
     const b = bodyOf(seat);
@@ -361,7 +356,7 @@ function chase(film: Film, r: Rally, s: Stroke, seats: readonly number[]): void 
   const first = runs.reduce((p, q) => (q.time < p.time ? q : p));
   film.over!.chaser = first.seat;
   for (const { seat, b: now, off } of runs) {
-    const b = (goesBack || thrown) && off ? off : now;
+    const b = off && !leaves ? off : now;
     if (b !== now) s.turns.push({ seat, body: b });
     else if (seat === first.seat && off) {
       alongWith(b, wallOf(s).x, b);

@@ -119,9 +119,11 @@ export const Rules = {
    * to the glass, or left for after it.
    */
   Braced: 47,
+  /** After a moment of "yours or mine?" the partner takes the ball when whoever goes for it is too late. */
+  Shared: 48,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
-export const NOW: Rules = Rules.Braced;
+export const NOW: Rules = Rules.Shared;
 
 /** The average attribute of a level 8 and of the very best, a level 0. */
 const NOVICE = 41;

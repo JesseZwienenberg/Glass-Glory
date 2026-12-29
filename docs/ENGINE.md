@@ -368,6 +368,8 @@ Among themselves the computer players hardly ever smash like that: one ball in t
 
 They go by where the others *play* the ball and not by where it lands (`Rally.follow`, `r.landX`): a ball across the court ends up a metre further aside. `r.spotOf(seat)` is the place that comes out of all this, for my own player as well.
 
+**"Yours or mine?"** When a ball is about as easy for both of a pair, they may both wait for the other one (`doubtOf` in `rally.ts`): the closer the call the more often, seldom for a pair with chemistry, and more often for two who are used to the same side. That costs 0.14 to 0.44 seconds (`Rally.doubt`), and in 30 of 100 the other one goes. Until `Rules.Shared` only the one who went was asked whether they still got there. If not, the point was over (`confusion`), also when the partner stood closer and could still have played it, which looked like somebody who lets a ball drop at their feet (found on 29 December, in the test of `Rules.Astray`). Now the partner takes it in that case, after the same moment of doubt. In 36,000 points at levels 0 to 7 a pair left 112 balls to each other, and now 25; the ones that are left were out of reach for both by then. A pair without chemistry still loses what it lost before, because the doubt itself makes them late. In the picture nobody sets off for such a ball before that moment is over (`chase` in `film.ts`).
+
 What it does, with a pair at the net when the others hit from within four metres of theirs, before and after:
 
 | | level 0 | level 3 | level 6 |
