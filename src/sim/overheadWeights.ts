@@ -23,9 +23,34 @@ export interface Overheads {
   /** A kick and a rulo from close by at two people who walk up behind their lob: they stop it before it gets to the glass or the fence. By hand, on lobs played on twice. */
   met: Worth;
   stopped: Worth;
+  /** A bandeja at those two: since `Rules.Pinned` it is too slow to get past them, and a víbora is not. By hand. */
+  slow: Worth;
+  /** A ball that has to be dug out right in front of the back glass: see `CRAFT.pinned`. By hand: in 24,000 points it changes nothing about who wins, and with it they play a bandeja as often as people do. */
+  pinned: Worth;
 }
 
 export const OVERHEADS: Overheads = {
+  shot: {
+    smash: [-0.063, 0.148],
+    kick: [-0.062, 0.225],
+    rulo: [-0.049, 0.053],
+    vibora: [-0.01, 0.063],
+    bandeja: [0.003, 0.02],
+  },
+  air: [0.05, -0.05],
+  past: [0.068, -0.121],
+  volley: [-0.01, -0.017],
+  behind: [-0.018, -0.002],
+  long: [0.007, -0.087],
+  back: [-0.152, 0.121],
+  met: [-0.1, 0.06],
+  stopped: [-0.02, 0],
+  slow: [-0.1, 0.06],
+  pinned: [0.05, 0],
+};
+
+/** From `Rules.Between` until `Rules.Pinned`, which old points still need. */
+export const OVERHEADS_FREE: Overheads = {
   shot: {
     smash: [-0.063, 0.148],
     kick: [-0.062, 0.225],
@@ -41,6 +66,8 @@ export const OVERHEADS: Overheads = {
   back: [-0.152, 0.121],
   met: [-0.1, 0.06],
   stopped: [-0.02, 0],
+  slow: [0, 0],
+  pinned: [0, 0],
 };
 
 /** The same in points of before `Rules.Between`. Saved points of that day need it, so it stays as it is. */
@@ -60,4 +87,6 @@ export const OVERHEADS_BEFORE: Overheads = {
   back: [-0.152, 0.121],
   met: [0, 0],
   stopped: [0, 0],
+  slow: [0, 0],
+  pinned: [0, 0],
 };

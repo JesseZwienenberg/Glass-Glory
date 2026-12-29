@@ -246,6 +246,10 @@ export class Contact {
   /** How much a ball that comes hard gets out of hand, and how much a low one does for whoever wants to lift it, both 0 to about 1; filled in by `gauge`. */
   hard = 0;
   low = 0;
+  /** How much it has to be dug out right in front of the back glass, 0 to 1: see `CRAFT.pinned`; filled in by `gauge`. */
+  pinned = 0;
+  /** It is a serve: whoever returns that stands ready for it. */
+  served = false;
   /** What is left of those first two for a volley at the usual power, as a share, and what is left of `trouble` then; filled in by `gauge`. */
   kept = 1;
   eased = 1;
@@ -331,6 +335,8 @@ export class Contact {
     this.jam = o.jam;
     this.hard = o.hard;
     this.low = o.low;
+    this.pinned = o.pinned;
+    this.served = o.served;
     this.kept = o.kept;
     this.eased = o.eased;
     this.gamble = o.gamble;
@@ -436,6 +442,10 @@ const FAR = 0.8;
 /** How low a ball is that has bounced, from 0 to 1. */
 export const lowOf = (kind: ContactKind, z: number, by: { from: number; to: number }): number =>
   kind === Kind.Ground || kind === Kind.Glass ? share((by.from - z) / (by.from - by.to)) : 0;
+
+/** How much a ball that has bounced has to be dug out right in front of the back glass, from 0 to 1. */
+export const pinnedOf = (kind: ContactKind, z: number, depth: number, by: { high: number; low: number; from: number; to: number }): number =>
+  kind === Kind.Ground || kind === Kind.Glass ? share((by.high - z) / (by.high - by.low)) * share((depth - by.from) / (by.to - by.from)) : 0;
 
 /** Somebody who is steered needs this many seconds to get the racket to a ball that is already within reach. */
 const SWING = 0.05;
@@ -673,6 +683,7 @@ export function findContacts(
     c.wy = f.wy[stage]!;
     c.wz = f.wz[stage]!;
     c.walls = stage > 1 ? stage - 1 : 0;
+    c.served = fromStage > 0;
     c.aside = c.walls > 0 && f.tidy && offSide(f, c.t);
     c.halfVolley = stage > 0 ? half(f, i) : 0;
     c.slack = bestSlack[k]!;

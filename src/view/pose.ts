@@ -68,6 +68,8 @@ const ROOM = [{ wide: 0.32, deep: 0.22, up: 0 }, { wide: 0.24, deep: 0.19, up: 0
 /** And past the end of the back or a leg less and less, over so many metres. How quickly the arm goes around them. */
 const ENDS = 0.12;
 const SWERVES = 45;
+/** So many seconds ahead it looks at where the knees are. */
+const KNEES_IN = 0.045;
 /** The middle of the chest, for a body of 1.8 m: hands go around it, and not through it. */
 const HEART: N3 = [-0.04, 1.3, -0.04];
 
@@ -632,7 +634,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean): Reaching['to'] {
   /** Nobody stands like a statue: the weight goes from one foot to the other. */
   const sway = Math.sin(p.clock * 1.15 + p.seat * 2.3) * 0.7 + Math.sin(p.clock * 2.7 + p.seat) * 0.3;
   const after = smooth((t - a.endAt) / 0.5);
-  const slump = after * Math.max(0, -a.mood);
+  const { slump } = p;
   if (slump > 0) key = mixKey(key, { u: 0, ...SLUMP }, slump);
   if (a.mood > 0 && after > 0) {
     // Not all the time: an arm gets tired.
@@ -1157,7 +1159,13 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean): Reaching['to'] {
     reach(hip, j.ankle, D.thigh, D.shin, j.pole, j.knee);
     const kneeAhead = (): THREE.Vector3 => (kick > 0 ? j.front.set(j.pole.x, 0, j.pole.z) : j.front.set(Math.sin(knee), 0, Math.cos(knee)));
     ahead(hip, j.knee, kneeAhead());
+    // The arm takes a moment to go around a leg, and a knee comes up fast: so it goes around where the knee is going.
+    const [seen, going] = [p.kneed[i]!, p.dt > 1e-4 ? KNEES_IN / p.dt : 0];
     j.knee.toArray(p.knees[i]!);
+    p.knees[i]!.forEach((v, k) => {
+      p.knees[i]![k] = v + clamp((v - seen[k]!) * going, -0.2, 0.2);
+      seen[k] = v;
+    });
     set(thigh, orient(tmp.m, hip, j.up.subVectors(hip, j.knee), j.front));
     ahead(j.knee, j.ankle, kneeAhead());
     set(shin, orient(tmp.m, j.knee, j.up.subVectors(j.knee, j.ankle), j.front));

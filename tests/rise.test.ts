@@ -172,7 +172,8 @@ describe('a lob with a pair that walks up behind it (`Rules.Between`)', () => {
     const { n, gap, won } = answers(5.4, 1800);
     expect(n).toBeGreaterThan(150);
     expect(gap[0] / n).toBeLessThan(0.05);
-    expect(gap[1] / n).toBeGreaterThan(0.3);
+    // Since `Rules.Pinned` a slow bandeja goes there less often, and a víbora or a rulo wins just as much.
+    expect(gap[1] / n).toBeGreaterThan(0.18);
     expect(won[1] / n).toBeGreaterThan(won[0] / n + 0.03);
   });
 

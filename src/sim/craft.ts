@@ -101,9 +101,14 @@ export const Rules = {
   Halfway: 40,
   /** A bandeja, a víbora or a rulo is for a ball that drops from high up, and that they had about a second for. A fast lob is smashed, volleyed or left for the glass. */
   Dropping: 41,
+  /**
+   * A bandeja is there to keep the net and not to win the point: with all its slice it is a slower ball, everybody sees it coming, and whoever has to dig it
+   * out right in front of the back glass sends it back slow and high.
+   */
+  Pinned: 42,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
-export const NOW: Rules = Rules.Dropping;
+export const NOW: Rules = Rules.Pinned;
 
 /** The average attribute of a level 8 and of the very best, a level 0. */
 const NOVICE = 41;
@@ -247,10 +252,17 @@ export const CRAFT = {
    * racket at `pace` metres per second at the most, and it takes them `down` seconds longer to get back on their feet and set off again. All of that counts in full at the end of their reach, and `least` of it for a ball that they only just miss without it.
    */
   lunge: { wide: 6.5, lob: 1.3, boast: 0.6, up: 0.8, rise: 0.7, pace: 11, down: 1.6, least: 0.85 },
+  /**
+   * A ball that stays low right in front of the back glass (see `pinnedOf`): there is no room behind it for a swing and hardly any under it, so all they can do is dig it out. It counts from `high` metres up, in full
+   * at `low`, and `from` this many metres behind the net, in full at `to`. Then every one of them that is no lob goes `up` metres higher over the net, and by luck up to `rise` more. `glass` is what a point of the quality takes away.
+   */
+  pinned: { high: 0.62, low: 0.25, from: 7, to: 8.6, up: 0.6, rise: 1.2, lob: 1, glass: 0.02 },
 };
 
+/** What counted before `Rules.Pinned`. */
+const ELEVENTH: typeof CRAFT = { ...CRAFT, pinned: { ...CRAFT.pinned, up: 0, rise: 0 } };
 /** What counted before `Rules.Force`. */
-const TENTH: typeof CRAFT = { ...CRAFT, beat: { ...CRAFT.beat, wide: 0, loose: 0 }, seen: { ...CRAFT.seen, faster: 0, eases: 0 }, slice: { ...CRAFT.slice, wide: 0 }, drive: { wide: 0, low: 0 } };
+const TENTH: typeof CRAFT = { ...ELEVENTH, beat: { ...CRAFT.beat, wide: 0, loose: 0 }, seen: { ...CRAFT.seen, faster: 0, eases: 0 }, slice: { ...CRAFT.slice, wide: 0 }, drive: { wide: 0, low: 0 } };
 /** What counted before `Rules.Ready`. */
 const NINTH: typeof CRAFT = { ...TENTH, reflex: { ...CRAFT.reflex, bend: 2 } };
 /** What counted before `Rules.Rise`. */
@@ -299,7 +311,7 @@ const FIRST: typeof CRAFT = {
 };
 /** What counted from then until `Rules.Master`. */
 const SECOND: typeof CRAFT = { ...THIRD, precise: { plain: 0.3, fine: 0.25, master: 0 } };
-export const dialsOf = (rules: Rules): typeof CRAFT => (rules === Rules.Craft ? FIRST : rules < Rules.Master ? SECOND : rules < Rules.Jam ? THIRD : rules < Rules.Climb ? FOURTH : rules < Rules.Outside ? FIFTH : rules < Rules.Press ? SIXTH : rules < Rules.Tempo ? SEVENTH : rules < Rules.Rise ? EIGHTH : rules < Rules.Ready ? NINTH : rules < Rules.Force ? TENTH : CRAFT);
+export const dialsOf = (rules: Rules): typeof CRAFT => (rules === Rules.Craft ? FIRST : rules < Rules.Master ? SECOND : rules < Rules.Jam ? THIRD : rules < Rules.Climb ? FOURTH : rules < Rules.Outside ? FIFTH : rules < Rules.Press ? SIXTH : rules < Rules.Tempo ? SEVENTH : rules < Rules.Rise ? EIGHTH : rules < Rules.Ready ? NINTH : rules < Rules.Force ? TENTH : rules < Rules.Pinned ? ELEVENTH : CRAFT);
 
 export const averageOf = (a: Attributes): number => {
   let sum = 0;
