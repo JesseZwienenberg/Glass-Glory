@@ -121,7 +121,8 @@ export function rigFor(w: number, h: number, head: number, foot: number): Rig {
     // From the side the court needs more room: its corners may just touch the edge.
     decide: fit(aspect, e, 38, wider(whole, out), { ...side, side: side.side * (1 - 2 * Math.abs(turn)) }, turn),
     top: fit(aspect, 89.4, 14, wider(flat, out), { ...free, side: 0.03 }, turn),
-    flat: fit(aspect, 89.4, 14, wider(flat, out, LETS_GO), { top: 0.12, bottom: THUMB - 0.05, side: 0.03 }, turn),
+    // On a small phone the score takes more of it, and at their glass they would stand behind that.
+    flat: fit(aspect, 89.4, 14, wider(flat, out, LETS_GO), { top: Math.max(0.12, (head + 6) / h), bottom: THUMB - 0.05, side: 0.03 }, turn),
   });
   let last = { turn: 0, out: 0, shots: make(0, 0) };
   return {

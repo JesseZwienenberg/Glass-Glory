@@ -1,7 +1,7 @@
 /** The courts next door: turf, lines and net, and a whole cage around them, with glass and wire. */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { canvasTexture, glassRects, lines, meshRects, netTape, onWall, panes, steel, wireTexture, type Rect, type Wall } from '../court.ts';
+import { canvasTexture, glassRects, lines, meshRects, netTape, onWall, panes, allSteel, wireTexture, type Rect, type Wall } from '../court.ts';
 import { world } from '../fx.ts';
 import { onlyDirect, type Place, type Props } from './kit.ts';
 
@@ -97,11 +97,9 @@ export function nextDoor(place: Place, lit: Props, glow: Props, courts: readonly
     const side = x < 0 ? -1 : 1;
     // Beside our court players run after a ball, and nobody runs behind its glass.
     const free = (px: number, pz: number): boolean => px * side < FREE && Math.abs(pz) < 10;
-    for (const part of ['rest', 'near'] as const) {
-      const [stay, go] = split(there(steel(part, 0.08)), free);
-      if (stay) lit.add(stay, look.steel);
-      if (go) keep('steel', String(side), go);
-    }
+    const [stay, go] = split(there(allSteel(0.08)), free);
+    if (stay) lit.add(stay, look.steel);
+    if (go) keep('steel', String(side), go);
     for (const [kind, rects] of [['glass', glassRects], ['wire', meshRects]] as const) {
       for (const g of sheets(rects, kind === 'glass')) {
         there(g).computeBoundingBox();

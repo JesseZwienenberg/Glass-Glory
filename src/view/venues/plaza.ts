@@ -20,9 +20,8 @@ const BLUE = '#1757c4';
 const BLACK = '#0d0e11';
 
 /** A lamp on a black arm that rises from a post and bends over the court. */
-function lamp(lit: Props, x: number, z: number, s: number, put: (light: THREE.BufferGeometry, arm: THREE.BufferGeometry, x: number, y: number, z: number) => void): [number, number, number] {
-  lit.bar([x, 3, z], [x, 4.6, z], 0.1, BLACK);
-  const arm = mergeGeometries([barBetween([x, 4.55, z], [x - s * 0.75, 6.5, z], 0.1), barBetween([x - s * 0.72, 6.48, z], [x + s * 0.3, 6.95, z], 0.08)]);
+function lamp(x: number, z: number, s: number, put: (light: THREE.BufferGeometry, arm: THREE.BufferGeometry, x: number, y: number, z: number) => void): [number, number, number] {
+  const arm = mergeGeometries([barBetween([x, 3, z], [x, 4.6, z], 0.1), barBetween([x, 4.55, z], [x - s * 0.75, 6.5, z], 0.1), barBetween([x - s * 0.72, 6.48, z], [x + s * 0.3, 6.95, z], 0.08)]);
   put(new THREE.BoxGeometry(0.95, 0.1, 0.5).rotateZ(-s * 0.35).translate(x + s * 0.4, 6.95, z), arm, x + s * 0.4, 6.88, z);
   return [x + s * 0.4, 6.88, z];
 }
@@ -62,11 +61,18 @@ export function plaza(): Venue {
   const others: [number, number, number][] = [];
   const light = world(new THREE.MeshBasicMaterial({ color: new THREE.Color('#fff6e2').multiplyScalar(6) }));
   const black = world(new THREE.MeshStandardMaterial({ color: BLACK, roughness: 0.88 }));
-  for (const [s, z] of CORNERS) lamps.push(lamp(lit, s * 5.06, z, -s, (g, arm, ...at) => place.head(...at, [g, light], [arm, black])));
+  for (const [s, z] of CORNERS) lamps.push(lamp(s * 5.06, z, -s, (g, arm, ...at) => place.head(...at, [g, light], [arm, black])));
   const around = [[-13.2, -3], [13.2, -3], [-13.4, -25], [-1.6, -26], [10.4, -26]] as const;
   const screens = nextDoor(place, lit, glow, around.map(([x, z]) => ({ x, z, strength: 0.82 })), { turf: BLUE, steel: '#0e1013', wire: '#3f444d', glass: '#b9cbdc' });
   for (const [x, z] of around) {
-    for (const [s, dz] of [[-1, -7.5], [1, 7.5]] as const) others.push(lamp(lit, x + s * 5.06, z + dz, -s, (g, arm) => { glow.add(g, '#fff6e2', undefined, 4.5); lit.add(arm, BLACK); }));
+    for (const [s, dz] of [[-1, -7.5], [1, 7.5]] as const) others.push(lamp(x + s * 5.06, z + dz, -s, (g, arm, ...at) => {
+      // The ones on our side of the courts next door can stand in front of a camera, just like our own.
+      if (Math.abs(at[0]) < 10) place.head(...at, [g, light], [arm, black]);
+      else {
+        glow.add(g, '#fff6e2', undefined, 4.5);
+        lit.add(arm, BLACK);
+      }
+    }));
   }
 
   // The terrace: planks, two black parasols, lounge chairs and long tables.

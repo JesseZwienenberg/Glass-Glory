@@ -28,13 +28,12 @@ export function Cameras() {
   );
 }
 
-/** For whoever has chosen a camera: with the film crew it only keeps the picture calm to leave these out. */
+/** The film crew slows down by itself where that is worth it, so "Slow" is only there for whoever has a camera of their own. */
 export function Clockwork() {
   const { who, slow, paused } = watching.value;
-  if (who === 'film' && !paused && !slow) return null;
   return (
     <>
-      <button type="button" class="see-again" aria-pressed={slow} onClick={() => watchWith(theDirector(), { slow: !slow })}>Slow</button>
+      {(who !== 'film' || slow) && <button type="button" class="see-again" aria-pressed={slow} onClick={() => watchWith(theDirector(), { slow: !slow })}>Slow</button>}
       <button type="button" class="see-again" aria-label={paused ? 'Go on' : 'Pause'} onClick={() => watchWith(theDirector(), { paused: !paused })}>{paused ? <Go /> : <Pause />}</button>
     </>
   );
