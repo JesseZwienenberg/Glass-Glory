@@ -1,6 +1,6 @@
 /** Says in one or two sentences why a choice was good or what it gave away. */
 import { Kind } from '../sim/contact.ts';
-import { SHOT_SPECS, SPINS } from '../sim/shots.ts';
+import { SHOT_SPECS, SPINS, legalShots, turnOf } from '../sim/shots.ts';
 import { facing, partnerOf, teamOf } from '../sim/court.ts';
 import type { ShotPreview } from '../sim/preview.ts';
 import type { Choice, Rally } from '../sim/rally.ts';
@@ -9,7 +9,7 @@ import type { PointContext } from '../sim/context.ts';
 import { SPIN_CUT, SPIN_FAST, SPIN_FLAT, SPIN_TEXT, SPIN_UP, shotNoun } from '../data/shots.ts';
 import type { Judgement, Weighed } from './review.ts';
 import type { Names } from './story.ts';
-import { powerOf, spinOf } from './options.ts';
+import { noTime, powerOf, spinOf } from './options.ts';
 import { foresee, traitsOf } from './read.ts';
 
 const pct = (v: number): string => `${Math.round(v * 100)}%`;
@@ -31,6 +31,19 @@ const depthOf = (c: Choice): string => (Math.abs(c.ty) > 6.6 ? 'deep' : Math.abs
 /** Why a hard swing does not give a hard ball, or nothing. */
 export const slowSays = (r: Rally, ch: Choice, { slowed }: ShotPreview): string =>
   powerOf(ch) >= 0.4 && slowed > 0.3 && r.contacts[ch.contact]!.z < 1 ? 'Too low to hit it hard: it has to get up over the net first.' : '';
+
+/** From how far from straight back it is worth a word, as in `turnOf`, and from how hard a ball. */
+const [AWAY, HARD] = [0.3, 0.5];
+/** What a ball that comes hard, or too soon, does to this choice, or nothing. */
+export function hurrySays(r: Rally, ch: Choice): string {
+  const c = r.contacts[ch.contact]!;
+  if (c.kind === Kind.Overhead && c.time < Infinity && legalShots(c, r.isReturn).length === 1) return 'You are not ready for a bandeja or a víbora yet: only a quick smash.';
+  if (c.stiff === 0 || ch.shot === 'boast' || ch.shot === 'sidewall') return '';
+  const away = turnOf(c, ch.tx, ch.ty) > AWAY;
+  if (!noTime(c)) return c.stiff >= HARD && away ? 'A hard ball is difficult to send another way. Straight back costs the least accuracy.' : '';
+  if (powerOf(ch) >= 0.4) return 'No time to swing, so more power hardly makes it faster.';
+  return away ? 'No time to swing. Straight back where it came from is the safest.' : 'No time to swing: you can only block it.';
+}
 
 const WAYS = ['overhead', 'out of the air', 'after the bounce', 'off the glass', 'high after the bounce', '', 'once it is out of the court', 'off your own back glass', 'between the legs', 'out of a jump', 'once it is past the net'];
 

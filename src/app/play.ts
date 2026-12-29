@@ -14,7 +14,7 @@ import type { Shot } from '../sim/types.ts';
 import { shotLine } from '../content/help.ts';
 import { TAP_TEXT, TRAIT_TEXT, laterText, shotText, waitsText } from '../data/shots.ts';
 import { riseOf, trace, type Film, type Rise } from '../match/film.ts';
-import { coachLine, describe, slowSays } from '../match/explain.ts';
+import { coachLine, describe, hurrySays, slowSays } from '../match/explain.ts';
 import { asPlayedNow, clampTarget, dialsOn, fromFoot, onlyLob, plainChoice, plainTarget, powerOf, shotsAt, spinOf, usualSpin, wayFor, waysOf, withPower, withSpin, type Chance, type Way, type When } from '../match/options.ts';
 import { inTheWay, under } from '../match/overhead.ts';
 import { blurFor, dangerOf, isSafe, lightOf, newField, newLight, remark, startChoice, takenBy, theirReach, traitsOf } from '../match/read.ts';
@@ -908,7 +908,7 @@ export class Play {
       high: net && high ? { ...net, far: high } : null,
     });
     const { flight } = p;
-    this.decision.value = { ...d, choice, chance: p.chanceIn, fenced: p.fence >= UNSEEN, warning: intoNet(start, choice.shot) && take ? waitsText(this.names.names[take.seat]!) : danger ? `${this.names.names[take!.seat]} gets this one out of the air, at ease.` : slowSays(r, choice, p) || (LOW.find(([from]) => p.net >= from)?.[1] ?? ''), fence: choice.shot === 'tapout' ? (flight.leftT < Infinity ? TAP_TEXT.out : TAP_TEXT.stays) : fenceSays(r, choice, p, !this.quiz), high: heightSays(start, p), speed: p.speed, height: Math.max(...flight.z.subarray(0, flight.n)), up: riseOf(flight), foresee: light && dialsOn(choice.shot) ? remark(r, choice, take) : null, signs: signsAtWork(r, choice) };
+    this.decision.value = { ...d, choice, chance: p.chanceIn, fenced: p.fence >= UNSEEN, warning: intoNet(start, choice.shot) && take ? waitsText(this.names.names[take.seat]!) : danger ? `${this.names.names[take!.seat]} gets this one out of the air, at ease.` : hurrySays(r, choice) || slowSays(r, choice, p) || (LOW.find(([from]) => p.net >= from)?.[1] ?? ''), fence: choice.shot === 'tapout' ? (flight.leftT < Infinity ? TAP_TEXT.out : TAP_TEXT.stays) : fenceSays(r, choice, p, !this.quiz), high: heightSays(start, p), speed: p.speed, height: Math.max(...flight.z.subarray(0, flight.n)), up: riseOf(flight), foresee: light && dialsOn(choice.shot) ? remark(r, choice, take) : null, signs: signsAtWork(r, choice) };
     this.showTags(choice, p);
   }
   private asked = '';

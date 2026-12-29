@@ -38,6 +38,8 @@ import {
   spreadFactor,
   spreadOf,
   startX,
+  STRAIGHT,
+  straightBack,
   strokeOf,
   type Idea,
   type RiskSpec,
@@ -318,6 +320,7 @@ function judge(ctx: PointContext, team: number, c: Contact, s: Stroke, kind: Con
   let v = p * (shotWeights[spec.id]! + WEIGHTS.kind[kind]! + IN_THE_AIR[kind]!);
   const w = WEIGHTS.features[spec.family]!;
   for (let j = 0; j < FEATURE_COUNT; j++) v += w[j]! * F[j]!;
+  if (ctx.rules >= Rules.Reflex) v += NO_TIME.theirs * q * reply.reflex - NO_TIME.mine * p * c.reflex;
   if (ctx.rules >= Rules.Rise) v += overheadExtra(ctx.rules >= Rules.Between ? OVERHEADS : OVERHEADS_BEFORE, seats, spec.name, kind, Math.abs(c.y), land, foes[reply.who === first ? 0 : 1]);
   if (!c.strewn || kind !== Kind.Outside) return v;
   return isLob(spec) ? v + p * (ALONG.at + ALONG.on * tx * Math.sign(c.x)) : v - THROUGH;
@@ -329,6 +332,12 @@ function judge(ctx: PointContext, team: number, c: Contact, s: Stroke, kind: Con
  * they could have smashed, and lobbing every ball won three matches out of four.
  */
 const IN_THE_AIR = [0.06, 0.04, -0.025, 0, -0.05, 0, 0, 0, 0, 0, 0];
+
+/**
+ * And what a ball is worth that leaves somebody no time: from close by at whoever is at the net. The fit is from before `Rules.Reflex`, when they had an answer to
+ * that. In rollouts it wins 8 to 13 points in 100 more than it thought, and their own reflexes about 5 less, so a ball that they can let go for the glass is let go more often.
+ */
+const NO_TIME = { theirs: 0.1, mine: 0.05 };
 
 /**
  * The fit also misses that whoever plays it low through the gate is still outside when it comes back, and mostly too soon. They thought to win
@@ -412,7 +421,7 @@ const MEAN_RISE = 0.4;
 
 /** Fills `arc` for a stroke, chance to land in included. */
 function weighArc(c: Contact, s: Stroke, tx: number, ty: number, strain: number): void {
-  spreadOf(spreadFactor(s, c, strain), spread, s);
+  spreadOf(spreadFactor(s, c, strain, tx, ty), spread, s);
   const time = raised(flightTime(c, s, tx, ty), c, s, ty, comesUp(c, s, MEAN_RISE));
   if (caught(c)) estimateCaught(c, s.spec.name, tx, ty, time, spread);
   else if (intoNet(c, s.spec.name)) estimateNet(c, tx, ty, time, spread);
@@ -571,15 +580,18 @@ export function decide(r: Rally, out: Choice, habit: Habit | null = null): Choic
         const outs = idea.as.name === 'kick' ? 2 : 0;
         // And a calm overhead goes between two who are both there.
         const gap = ctx.rules >= Rules.Between && lobbed && CALM.includes(idea.as.name) && depth < GAP.to && Math.max(Math.abs(foes[0].y), Math.abs(foes[1].y)) < AT_NET ? 1 : 0;
-        for (let i = 0; i < spots + outs + gap; i++) {
-          const inGap = i === spots + outs;
+        // And a ball that comes too hard or too soon for anything else goes back the way it came.
+        const straight = c.stiff > STRAIGHT.from && STRAIGHT.shots.includes(idea.as.name) ? 1 : 0;
+        for (let i = 0; i < spots + outs + gap + straight; i++) {
+          const inGap = gap === 1 && i === spots + outs;
+          const back = straight === 1 && i === spots + outs + gap;
           const sight = inGap ? mind.sight * (1 - between(depth, GAP.from, GAP.to)) : mind.sight;
           // There is only one thing to do with a ball that flies back, and nobody overlooks that.
           if (!caught(c) && rng.next() > sight) continue;
           const at = i < spots ? foes[(i - targets.length) as 0 | 1] : undefined;
           if (at && Math.abs(at.y) > AT_NET) continue;
-          const tx = inGap ? (foes[0].x + foes[1].x) / 2 : i >= spots ? overSide(c.x, i === spots ? 1 : -1) : at ? at.x : targets[i]![0] * facing(team);
-          const ty = inGap ? (foes[0].y + foes[1].y) / 2 + FEET * facing(team) : i >= spots ? OVER_SIDE * facing(team) : at ? at.y + FEET * facing(team) : targets[i]![1] * facing(team);
+          const tx = back ? straightBack(c, STRAIGHT.deep) : inGap ? (foes[0].x + foes[1].x) / 2 : i >= spots ? overSide(c.x, i === spots ? 1 : -1) : at ? at.x : targets[i]![0] * facing(team);
+          const ty = back ? STRAIGHT.deep * facing(team) : inGap ? (foes[0].y + foes[1].y) / 2 + FEET * facing(team) : i >= spots ? OVER_SIDE * facing(team) : at ? at.y + FEET * facing(team) : targets[i]![1] * facing(team);
           weighArc(c, stroke, tx, ty, groove ? strainOf(r, seat, tx) : strain);
           let own =
             taste +

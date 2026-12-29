@@ -14,7 +14,7 @@ import { Rng } from '../sim/rng.ts';
 import { aimed } from '../sim/rollout.ts';
 import { SHOT_SPECS, SPINS, allIdeasFor, caught, flightTime, gauge, ideasFor, intoNet, legalShots, solveLaunch, strokeOf } from '../sim/shots.ts';
 import { ATTRIBUTES, type Attribute } from '../sim/types.ts';
-import { LIFT_MOST, isLift, listed, mateSpot, plainChoice, plainTarget, ready, usualSpin, withSpot } from './options.ts';
+import { LIFT_MOST, isLift, listed, mateSpot, noTime, plainChoice, plainTarget, ready, usualSpin, withSpot } from './options.ts';
 
 /** Grid over one half of the court, for the zones that are drawn on it. */
 export const GRID_X = 28;
@@ -75,10 +75,19 @@ const trial = new Flight();
 const launch: Launch = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, wx: 0, wy: 0, wz: 0 };
 const luck = new Rng();
 
+/** How much less a ball is worth to them when it leaves them no time at all. */
+const BLOCKED = 0.6;
 /** How well this player can play this flight, in the way that suits them best. */
 const comfort = (r: Rally, f: Flight, seat: number, b: Body, serve: boolean, list: Contact[]): number => {
   const { legs, player } = r.ctx.seats[seat]!;
-  return findContacts(f, teamOf(seat), b, legs, player.leftHanded, 0, serve ? 1 : 0, list);
+  const best = findContacts(f, teamOf(seat), b, legs, player.leftHanded, 0, serve ? 1 : 0, list);
+  // A ball that they can only block is not one that they play well, however near it is.
+  let much = 0;
+  for (const c of list) if (c.ok) much = Math.max(much, c.reflex);
+  if (much === 0) return best;
+  let left = 0;
+  for (const c of list) if (c.ok) left = Math.max(left, c.comfort * (1 - BLOCKED * c.reflex));
+  return Math.min(best, left);
 };
 
 /** Per opponent: how well they can play this same shot if I aim it at each part of their half. */
@@ -149,7 +158,7 @@ export function takenBy(r: Rally, ch: Choice, f: Flight): Take | null {
 
 /** What to be warned of: a ball they can put away before it bounces. */
 export function dangerOf(t: Take | null): string {
-  if (!t || t.comfort < EASY) return '';
+  if (!t || t.comfort < EASY || noTime(t.contact)) return '';
   if (t.contact.kind === Kind.Overhead) return 'Easy overhead';
   return t.contact.kind === Kind.Volley && t.contact.z > 1 ? 'Easy volley' : '';
 }
