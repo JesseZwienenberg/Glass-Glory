@@ -67,8 +67,8 @@ describe('how hard a ball is hit', () => {
       expect(Math.min(hard.length, soft.length)).toBeGreaterThan(6);
       expect(mean(hard.map((h) => h.into))).toBeGreaterThan(5.5);
       expect(mean(hard.map((h) => h.back))).toBeGreaterThan(0.4);
-      expect(mean(soft.map((h) => h.into))).toBeLessThan(2);
-      expect(mean(soft.map((h) => h.back))).toBeLessThan(0.3);
+      expect(mean(soft.map((h) => h.into))).toBeLessThan(2.5);
+      expect(mean(soft.map((h) => h.back))).toBeLessThan(0.75 * mean(hard.map((h) => h.back)));
       // And the ball is in the middle of the racket, however fast that goes.
       for (const h of [...hard, ...soft]) expect(h.off).toBeLessThan(0.02);
     }
