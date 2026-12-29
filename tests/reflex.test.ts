@@ -2,7 +2,7 @@
 import { describe, expect, test } from 'vitest';
 import { hurrySays } from '../src/match/explain.ts';
 import { feelOf, noTime, plainTarget } from '../src/match/options.ts';
-import { Contact, KINDS, Kind, PREPARED, findContacts, reflexOf } from '../src/sim/contact.ts';
+import { Contact, DROPS, KINDS, Kind, PREPARED, findContacts, reflexOf, scantOf } from '../src/sim/contact.ts';
 import { contextOf, playBy, type PointContext } from '../src/sim/context.ts';
 import { NOW, Rules } from '../src/sim/craft.ts';
 import type { Body } from '../src/sim/movement.ts';
@@ -11,7 +11,7 @@ import { makePlayer, mindOf } from '../src/sim/players.ts';
 import { decide } from '../src/sim/policy.ts';
 import { Rally, newChoice } from '../src/sim/rally.ts';
 import { Rng } from '../src/sim/rng.ts';
-import { gauge, legalShots, paceOf, spreadFactor, straightBack, strokeOf, turnOf, turned } from '../src/sim/shots.ts';
+import { gauge, legalShots, mostRoll, paceOf, spreadFactor, straightBack, strokeOf, turnOf, turned } from '../src/sim/shots.ts';
 import type { SimPlayer } from '../src/sim/types.ts';
 import { swingOf } from '../src/view/motion.ts';
 
@@ -167,6 +167,80 @@ describe('an overhead', () => {
     expect(now.early).toBe(0);
     expect(now.bad).toBe(0);
     if (rating === 4) expect(count(Rules.Between).early + count(Rules.Between).bad).toBeGreaterThan(0);
+  });
+});
+
+describe('a bandeja, a víbora and a rulo', () => {
+  /** A lob from the back at somebody who has walked up, at one place on the dial of power, and what they can do with it above their head. */
+  const lobbed = (rating: number, power: number, rules: Rules = NOW): { over: number; calm: number } => {
+    const out = { over: 0, calm: 0 };
+    for (let seed = 1; seed <= 100; seed++) {
+      const ctx = context(rating, seed, rules);
+      const r = new Rally(ctx).start(seed, seed % 4, seed % 2 === 0);
+      while (!r.over) {
+        const ch = { ...decide(r, newChoice()) };
+        const c = r.contacts[ch.contact]!;
+        if (r.shots > 1 && Math.abs(c.y) > 6 && legalShots(c, false).some((s) => s.name === 'lob')) {
+          const q = new Rally(ctx).copyFrom(r);
+          q.play({ ...ch, shot: 'lob', risk: 'normal', power, spin: 0, tx: 0, ty: -7 * Math.sign(c.y), px: NaN, py: NaN });
+          const over = q.contacts[Kind.Overhead]!;
+          if (!q.over && over.ok) {
+            out.over++;
+            if (legalShots(over, false).some((s) => s.name === 'bandeja')) out.calm++;
+          }
+        }
+        r.play(ch);
+      }
+    }
+    return out;
+  };
+
+  test.each([0, 3, 6])('are for a lob that drops from high up, and not for one that is hit fast, at level %s', (rating) => {
+    const [usual, fast] = [lobbed(rating, 0), lobbed(rating, 1)];
+    expect(usual.over).toBeGreaterThan(30);
+    expect(fast.over).toBeGreaterThan(30);
+    expect(usual.calm / usual.over).toBeGreaterThan(0.8);
+    expect(fast.calm / fast.over).toBeLessThan(0.25);
+  });
+
+  test('were for nearly any lob before that, and still are in points from then', () => {
+    const { calm, over } = lobbed(0, 1, Rules.Punish);
+    expect(calm / over).toBeGreaterThan(0.9);
+  });
+
+  test.each([0, 4])('never come from a ball that was too fast for them in a rally at level %s', (rating) => {
+    let n = 0;
+    for (let seed = 1; seed <= 500; seed++) {
+      const r = new Rally(context(rating, seed)).start(seed, seed % 4, seed % 2 === 0);
+      while (!r.over) {
+        const ch = decide(r, newChoice());
+        if (['bandeja', 'vibora', 'rulo'].includes(ch.shot)) {
+          const c = r.contacts[ch.contact]!;
+          n++;
+          expect(c.time).toBeGreaterThanOrEqual(DROPS.time);
+          if (c.kind === Kind.Overhead) expect(-c.vz).toBeGreaterThanOrEqual(DROPS.falls);
+        }
+        r.play(ch);
+      }
+    }
+    expect(n).toBeGreaterThan(30);
+  });
+
+  test('are not on the list then, and the screen says why', () => {
+    const ctx = context(2);
+    const fast = taken(ctx, { y: -9, z: 0.9, vy: 11, vz: 7.4 }, { y: 3.2 })[Kind.Overhead]!;
+    expect(fast.ok && fast.brisk && fast.time > PREPARED.calm).toBe(true);
+    // There is time enough for a full swing at it, so the smash keeps its whole bar, but it is less accurate than on a ball that drops from high up.
+    expect(fast.scant).toBeGreaterThan(0.05);
+    expect(scantOf(fast.time, -fast.vz, false)).toBe(0);
+    expect(scantOf(DROPS.time, DROPS.falls, true)).toBe(0);
+    expect(legalShots(fast, false).map((s) => s.name)).toEqual(['smash', 'kick']);
+    expect(mostRoll(fast)).toBe(1);
+    const r = new Rally(ctx).start(1, 0, true);
+    r.play(decide(r, newChoice()));
+    r.contacts[Kind.Overhead]!.copy(fast);
+    r.shots = 4;
+    expect(hurrySays(r, { ...newChoice(), contact: Kind.Overhead, shot: 'smash' })).toMatch(/^Too fast for a bandeja or a víbora/);
   });
 });
 

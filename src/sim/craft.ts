@@ -99,9 +99,11 @@ export const Rules = {
   Punish: 39,
   /** Halfway from flat to a kick a smash is slower, so it comes back over the net less often. */
   Halfway: 40,
+  /** A bandeja, a víbora or a rulo is for a ball that drops from high up, and that they had about a second for. A fast lob is smashed, volleyed or left for the glass. */
+  Dropping: 41,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
-export const NOW: Rules = Rules.Halfway;
+export const NOW: Rules = Rules.Dropping;
 
 /** The average attribute of a level 8 and of the very best, a level 0. */
 const NOVICE = 41;

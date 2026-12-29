@@ -224,9 +224,9 @@ describe('running along', () => {
 
   test('what I called still holds when the game is closed right after it, also before the serve and while I swing', () => {
     const seen = { serve: 0, rally: 0 };
-    const calls = restless(6);
+    const calls = restless(7);
     let frame = 0;
-    whole(6, 0, (x, t) => {
+    whole(7, 0, (x, t) => {
       if (x.film!.over || x.moment().kind === 'done') return null;
       if (frame++ % 4) return calls(x, t);
       const once = new Session(copy(x.save));

@@ -1158,6 +1158,8 @@ const HIGH = specs(['bandeja', 'vibora', 'rulo', 'smash', 'kick']);
 const JUMP = specs(['bandeja', 'rulo', 'smash', 'kick']);
 /** Without the time to get ready for more. */
 const HASTY = specs(['smash']);
+/** With the time for a full swing, but for a ball that doesn't drop from high enough to get under it and place it. */
+const BRISK = specs(['smash', 'kick']);
 /** How hard and with how much spin is up to whoever hits it: a block and a drop volley are volleys too. */
 const VOLLEYS = specs(['volley', 'lob']);
 const GROUNDS = specs(['ground', 'chiquita', 'lob']);
@@ -1221,7 +1223,8 @@ function withSide(list: readonly ShotSpec[]): readonly ShotSpec[] {
 }
 const SIDES = new Map<readonly ShotSpec[], readonly ShotSpec[]>();
 
-const overheads = (c: Contact): readonly ShotSpec[] => (c.time < PREPARED.calm || (c.time < Infinity && c.kind === Kind.Overhead && -c.vz < PREPARED.drops) ? HASTY : c.arm && c.z > ARM.side ? JUMP : HIGH);
+const overheads = (c: Contact): readonly ShotSpec[] =>
+  c.time < PREPARED.calm || (c.time < Infinity && c.kind === Kind.Overhead && -c.vz < PREPARED.drops) ? HASTY : c.brisk ? BRISK : c.arm && c.z > ARM.side ? JUMP : HIGH;
 
 function usualShots(c: Contact, isReturn: boolean): readonly ShotSpec[] {
   const depth = Math.abs(c.y);
