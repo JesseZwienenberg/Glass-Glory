@@ -13,13 +13,16 @@ import './on-disk.ts';
 const MAY: Record<string, readonly [most: number, often: number]> = { head: [9, 5], chest: [7, 2], pelvis: [7, 7], racket: [45, 9], handL: [40, 7], handR: [40, 15] };
 /** The hands go that much faster at most from one picture to the next, seen from the chest, in metres per second, when no ball is hit. */
 const HANDS = 14;
+/** Metres from the back or a leg to the middle of the racket's face in which it goes through them, and for how many seconds that may last: it goes past quickly. */
+const THROUGH = [0.11, 0.1] as const;
 
-test('heads, bodies, hands and rackets never jerk', () => {
+test('heads, bodies, hands and rackets never jerk, and no racket goes through its own player', () => {
   const troupe = new Troupe();
   // Everybody holds the racket in the right hand, so that one hand is free and the other one is not.
   troupe.cast(['a', 'b', 'c', 'd'].map((id, i) => dress(id, bodyOf(id), i < 2)), [false, false, false, false], () => ({ group: new THREE.Group(), leave() {} }));
   const jerks: Record<string, number> = {};
   const jumps: string[] = [];
+  const through: string[] = [];
   let minutes = 0;
   const [q, p, chest] = [new THREE.Quaternion(), new THREE.Vector3(), new THREE.Vector3()];
   for (const seed of [4, 21]) {
@@ -36,6 +39,7 @@ test('heads, bodies, hands and rackets never jerk', () => {
     for (const film of films) {
       const was = troupe.actors.map(() => new Map<string, { q: THREE.Quaternion; by: THREE.Vector3 | null }>());
       const hands = troupe.actors.map(() => new Map<string, { p: THREE.Vector3; by: THREE.Vector3 | null }>());
+      const inside = [0, 0, 0, 0];
       const from = film.strokes[0]!.at;
       for (let t = from - 0.5; t < film.over!.at; t += 1 / 60) {
         const [, x, y, z] = ballAt(film, t);
@@ -54,6 +58,11 @@ test('heads, bodies, hands and rackets never jerk', () => {
             was[seat]!.set(name, { q: q.clone(), by });
           }
           chest.setFromMatrixPosition(bone('chest'));
+          const at = (name: string): THREE.Vector3 => new THREE.Vector3().setFromMatrixPosition(bone(name));
+          p.set(0, 0.28, 0).applyMatrix4(bone('racket'));
+          const close = [[at('pelvis'), at('chest')], [at('thighL'), at('shinL')], [at('thighR'), at('shinR')]].some(([a, b]) => new THREE.Line3(a, b).closestPointToPoint(p, true, new THREE.Vector3()).distanceTo(p) < THROUGH[0]);
+          inside[seat] = close ? inside[seat]! + 1 / 60 : 0;
+          if (Math.abs(inside[seat]! - THROUGH[1]) < 1 / 120) through.push(`${seat} at ${t.toFixed(2)} in seed ${seed}`);
           const hits = film.strokes.some((k) => k.hitter === seat && Math.abs(k.at - t) < 0.2);
           for (const name of ['handL', 'handR']) {
             p.setFromMatrixPosition(bone(name)).sub(chest);
@@ -69,4 +78,5 @@ test('heads, bodies, hands and rackets never jerk', () => {
   expect(minutes).toBeGreaterThan(5);
   for (const [name, [, often]] of Object.entries(MAY)) expect((jerks[name] ?? 0) / minutes, name).toBeLessThan(often);
   expect(jumps).toEqual([]);
+  expect(through).toEqual([]);
 }, 90000);

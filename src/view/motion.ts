@@ -9,7 +9,7 @@ import { ACTS, BREATH, HANDS, KINDS, OFTEN, PAUSE, WAY, chanceOf, habitFor, look
 import { baseYaw, clamp, looks, mix, smooth, wrap, type P2, type P3 } from './space.ts';
 import { HIGH, LOW, PRO } from './strokes.ts';
 import { Mien } from './mien.ts';
-import { LASTS, muchOf } from './take.ts';
+import { LASTS, muchOf, type Landing } from './take.ts';
 import { TAKES } from './takes.ts';
 
 export type SwingKind = 'fh' | 'bh' | 'lob' | 'bhlob' | 'dig' | 'bhdig' | 'vol' | 'bhvol' | 'bandeja' | 'vibora' | 'rulo' | 'overhead' | 'kick' | 'serve' | 'boast' | 'bhboast' | 'under' | 'tweener' | 'back' | 'tapout' | 'touch' | 'hook' | 'bhhook' | 'block' | 'bhblock';
@@ -395,6 +395,9 @@ export interface Cue {
   idle?: boolean;
 }
 
+/** The same landing, with the feet closer together or further apart. */
+const wider = (l: Landing, by: number): Landing => ({ ...l, x: l.x * by, next: l.next && { ...l.next, x: l.next.x * by } });
+
 /** What a body remembers from one frame to the next. */
 export class Puppet {
   readonly seat: number;
@@ -415,6 +418,10 @@ export class Puppet {
   private readonly heads = { yaw: 0, pitch: 0 };
   /** Where the elbows stick out, the free arm first, which way the face of the racket looks, and on which side of the handle both wrists are: none of that spins around in one picture. */
   readonly holds: (N3 | null)[] = [null, null, null, null, null];
+  /** How far the racket goes around the body and the legs, and how fast that changes. */
+  readonly clear = { is: { x: 0, y: 0, z: 0 }, by: { x: 0, y: 0, z: 0 } };
+  /** Where the knees were in the picture before, seen from the body: the left one first. */
+  readonly knees: [N3, N3] = [[0.1, 0.5, 0.05], [-0.1, 0.5, 0.05]];
   /** How far the eyes look past where the head points. */
   readonly eyes = { yaw: 0, pitch: 0 };
   /** What is on their face. */
@@ -585,7 +592,7 @@ export class Puppet {
     return {
       // Nobody leans back on a walk, however slowly the people in the recordings went.
       moment: { ...like, pitch: Math.max(like.pitch, mix(like.pitch, 0.25 * like.pitch + 0.02, calm)), feet: [{ ...a, x: a.x * wide, yaw: a.yaw + toes }, { ...b, x: b.x * wide, yaw: b.yaw - toes }] },
-      going: { root: going.root, feet: [{ ...p, x: p.x * wide }, { ...q, x: q.x * wide }] },
+      going: { root: going.root, feet: [wider(p, wide), wider(q, wide)] },
     };
   }
 

@@ -5,7 +5,7 @@ import { YOU, bodyOf, dress } from '../src/data/cast.ts';
 import { ballAt, type Film } from '../src/match/film.ts';
 import { Session, newSave } from '../src/match/session.ts';
 import { closes, walkTo } from '../src/view/between.ts';
-import { B, type Look } from '../src/view/figure.ts';
+import { B, type Figure, type Look } from '../src/view/figure.ts';
 import { ACTS, HANDS, KINDS, WAY, habitFor, looksTired, mannersOf, wayOf, type Habit, type Sort } from '../src/view/manner.ts';
 import { Troupe } from '../src/view/troupe.ts';
 import { setupFor, stepOn } from './helpers.ts';
@@ -106,6 +106,13 @@ describe.each([['right', false], ['left', true]] as const)('between two points, 
   const wrong = { early: 0, far: 0, fast: 0, low: 0 };
   const walks = { all: 0, air: 0, whirls: 0 };
   const bent: Record<'fresh' | 'tired', number[]> = { fresh: [], tired: [] };
+  /** On a walk: how far a knee is bent when the foot comes down, in degrees, how far that foot went, and how often it only made a tiny step. */
+  const steps = { knees: [] as number[], far: [] as number[], tiny: 0 };
+  const stood = [0, 1, 2, 3].map(() => [0, 1].map(() => ({ x: 0, z: 0, t: 0, up: false })));
+  const kneeOf = ({ bones }: Figure, side: 'L' | 'R'): number => {
+    const [hip, knee, ankle] = (['thigh', 'shin', 'foot'] as const).map((n) => new THREE.Vector3().setFromMatrixPosition(bones[B[`${n}${side}`]]!.matrixWorld));
+    return 180 - (hip!.sub(knee!).angleTo(ankle!.sub(knee!)) * 180) / Math.PI;
+  };
   let was: (ReturnType<typeof spots> & { turn: number })[] = [];
   let before = -Infinity;
   watch((seat, t, over, tired) => {
@@ -131,8 +138,29 @@ describe.each([['right', false], ['left', true]] as const)('between two points, 
       }
       if ((c.carry ?? 0) > 0.99) bent[tired ? 'tired' : 'fresh'].push(Math.hypot(now.head.x - now.chest.x, now.head.z - now.chest.z));
     }
+    p.feet!.forEach((q, i) => {
+      const old = stood[seat]![i]!;
+      const up = q.k >= 0;
+      if (up && !old.up) Object.assign(old, { x: q.x, z: q.z, t });
+      else if (!up && old.up && c.idle && speed > 1 && speed < 2.3) {
+        const far = Math.hypot(q.x - old.x, q.z - old.z);
+        // In a mirror the left foot is the right one.
+        steps.knees.push(kneeOf(figure, (i === 0) !== left ? 'L' : 'R'));
+        steps.far.push(far);
+        if (far < 0.35 && t - old.t < 0.2) steps.tiny++;
+      }
+      old.up = up;
+    });
     was[seat] = now;
     if (seat === 3) before = t;
+  });
+
+  test('they walk with their legs nearly straight, in long steps', () => {
+    const middle = (a: number[]): number => [...a].sort((x, y) => x - y)[a.length >> 1]!;
+    expect(steps.knees.length).toBeGreaterThan(60);
+    expect(middle(steps.knees)).toBeLessThan(21);
+    expect(middle(steps.far)).toBeGreaterThan(1);
+    expect(steps.tiny / steps.far.length).toBeLessThan(0.05);
   });
 
   test('everybody finds something to do with their hands', () => {

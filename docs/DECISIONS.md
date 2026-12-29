@@ -650,3 +650,5 @@ One line each: what was chosen, and why.
 - **It says "Back to the match" and not "Go on"**: next to a button for play and pause, "Go on" could just as well mean the replay.
 - **Where it starts over the picture blinks and doesn't go black**: a moment of three seconds would flash twenty times a minute.
 - **In the analysis the big button is "Done" and no longer "Watch again"**: that happens by itself now.
+- **Between two points the legs are nearly straight, whatever the recording says**: the recorded hips are a few centimetres too low for our bodies, and then they came down for every step as well, so each one looked like a small lunge.
+- **The racket makes a small detour on its way to a low ball**: it went through a leg for a quarter of a second, every few minutes. Only the way there changes, and never the hit.
