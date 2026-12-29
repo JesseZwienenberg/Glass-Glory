@@ -1,6 +1,7 @@
 /** When somebody takes a ball out of the air, and how hard they can hit it then (`Rules.Early`). */
 import { describe, expect, test } from 'vitest';
-import { isLifted } from '../src/match/explain.ts';
+import { SOFT_TEXT } from '../src/data/shots.ts';
+import { softSays } from '../src/match/explain.ts';
 import { powerAt, powerBar } from '../src/match/options.ts';
 import { ABOVE_NET, Contact, KINDS, Kind, findContacts } from '../src/sim/contact.ts';
 import { contextOf, playBy, type PointContext } from '../src/sim/context.ts';
@@ -13,6 +14,7 @@ import { previewShot } from '../src/sim/preview.ts';
 import { Rally, newChoice } from '../src/sim/rally.ts';
 import { Rng, hash } from '../src/sim/rng.ts';
 import { STRAIN, gauge, newStroke, paceOf, strokeOf } from '../src/sim/shots.ts';
+import type { Shot } from '../src/sim/types.ts';
 
 const context = (rating: number, rules: Rules = NOW, seed = 1): PointContext => {
   const p = (k: number) => makePlayer({ id: `y${seed}-${k}`, rating });
@@ -28,11 +30,11 @@ function taken(ctx: PointContext, ball: Partial<Launch>, at: Partial<Body>): Con
   findContacts(f, 0, { x: 0, y: -2.6, vx: 0, vy: 0, delay: seat.legs.reaction, tx: 0, ty: -2.6, since: 0, ...at }, seat.legs, false, 0, 0, out);
   return gauge(seat.player, out[Kind.Volley]!, ctx.rules);
 }
-/** Metres per second of a volley that goes deep with this power. */
-const fast = (ctx: PointContext, c: Contact, power: number): number => {
+/** Metres per second of a volley with this power, deep when nothing else is said. */
+const fast = (ctx: PointContext, c: Contact, power: number, ty = 8): number => {
   const r = new Rally(ctx).start(3, 0, true);
   r.contacts[Kind.Volley]!.copy(c);
-  return previewShot(r, { ...newChoice(), contact: Kind.Volley, shot: 'volley', risk: 'normal', power, spin: 0, tx: 0, ty: 8 }).speed;
+  return previewShot(r, { ...newChoice(), contact: Kind.Volley, shot: 'volley', risk: 'normal', power, spin: 0, tx: 0, ty }).speed;
 };
 
 describe('a soft ball that floats over the net', () => {
@@ -156,12 +158,39 @@ describe('the bar for the power of a volley', () => {
   });
 });
 
-test('the screen says why a volley from below the net stays soft', () => {
+describe('the line under the power bar', () => {
   const ctx = context(0);
-  const says = (z: number, power: number): boolean => {
-    const c = gauge(ctx.seats[0]!.player, Object.assign(new Contact(), { ok: true, kind: Kind.Volley, x: 0, y: -1.5, z, vy: -9, slack: 0.6, time: 0.9 }), ctx.rules);
-    return isLifted({ ...newChoice(), contact: Kind.Volley, shot: 'volley', risk: 'normal', power }, c, fast(ctx, c, power));
+  const says = (o: Partial<Contact>, power = 1, ty = 8, shot: Shot = 'volley'): string => {
+    const c = gauge(ctx.seats[0]!.player, Object.assign(new Contact(), { ok: true, kind: Kind.Volley, x: 0, y: -1.5, z: 1.3, vy: -9, slack: 0.6, time: 0.9 }, o), ctx.rules);
+    return softSays({ ...newChoice(), contact: Kind.Volley, shot, risk: 'normal', power, ty }, c, fast(ctx, c, power, ty));
   };
-  expect([says(0.6, 1), says(0.6, 0.5)]).toEqual([true, true]);
-  expect([says(0.6, 0), says(1.3, 1)]).toEqual([false, false]);
+
+  test('says why a volley from below the net stays soft', () => {
+    expect([says({ z: 0.6 }), says({ z: 0.6 }, 0.5)]).toEqual([SOFT_TEXT.low, SOFT_TEXT.low]);
+    expect([says({ z: 0.6 }, 0), says({})]).toEqual(['', '']);
+  });
+
+  test('says so when it is the target that is too short, and then deeper is faster', () => {
+    expect(says({ z: 0.8 }, 1, 4.6)).toBe(SOFT_TEXT.short);
+    for (const rating of [0, 4, 8])
+      for (const z of [0.4, 0.6, 0.8]) {
+        const on = context(rating);
+        const c = gauge(on.seats[0]!.player, Object.assign(new Contact(), { ok: true, kind: Kind.Volley, x: 0, y: -1.5, z, vy: -9, slack: 0.6, time: 0.9 }), on.rules);
+        expect(fast(on, c, 1, 8)).toBeGreaterThan(1.15 * fast(on, c, 1, 4.6));
+      }
+  });
+
+  test('says the same as the line above the bars when there is no time, or it takes a last long step', () => {
+    expect(says({ reflex: 0.8 })).toBe(SOFT_TEXT.hurry);
+    expect(says({ lunge: 0.6 })).toBe(SOFT_TEXT.reach);
+    // Those two come first: from below the net it is not the net that they feel.
+    expect([says({ reflex: 0.8, z: 0.6 }), says({ lunge: 0.6, z: 0.6 }, 1, 4)]).toEqual([SOFT_TEXT.hurry, SOFT_TEXT.reach]);
+    // A long arm that gets there without that last step still has some swing left.
+    expect(says({ strained: 1, slack: 0 })).toBe('');
+    expect([says({ reflex: 0.8 }, 0), says({ lunge: 0.6 }, 0)]).toEqual(['', '']);
+  });
+
+  test('leaves the power of a lob alone, because that is how high it goes', () => {
+    expect(says({ reflex: 0.8 }, 1, 8, 'lob')).toBe('');
+  });
 });

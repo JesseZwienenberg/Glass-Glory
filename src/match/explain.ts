@@ -6,7 +6,7 @@ import type { ShotPreview } from '../sim/preview.ts';
 import type { Choice, Rally } from '../sim/rally.ts';
 import type { Shot } from '../sim/types.ts';
 import type { PointContext } from '../sim/context.ts';
-import { SPIN_CUT, SPIN_FAST, SPIN_FLAT, SPIN_TEXT, SPIN_UP, shotNoun } from '../data/shots.ts';
+import { SOFT_TEXT, SPIN_CUT, SPIN_FAST, SPIN_FLAT, SPIN_TEXT, SPIN_UP, shotNoun } from '../data/shots.ts';
 import type { Judgement, Weighed } from './review.ts';
 import type { Names } from './story.ts';
 import { ANOTHER_WAY, noTime, powerOf, spinOf } from './options.ts';
@@ -38,9 +38,17 @@ const HARD = 0.5;
 const SLICES = 0.25;
 /** From how much of a volley from halfway up the court is worth one. */
 const HALFWAY_UP = 0.5;
-/** Whether a volley with this much power is as soft as this (in m/s) because the ball is below the net. */
-export const isLifted = (ch: Choice, c: Contact, speed: number): boolean => ch.shot === 'volley' && powerOf(ch) >= 0.4 && c.z < 0.95 && speed < SOFT;
+/** Why this much power gives no more speed than this (in m/s), or nothing. */
+export function softSays(ch: Choice, c: Contact, speed: number): string {
+  if (powerOf(ch) < 0.4 || SHOT_SPECS[ch.shot].apex > 0) return '';
+  if (c.lunge > 0) return SOFT_TEXT.reach;
+  if (noTime(c)) return SOFT_TEXT.hurry;
+  if (ch.shot !== 'volley' || c.z >= 0.95 || speed >= SOFT) return '';
+  return Math.abs(ch.ty) < DEEP ? SOFT_TEXT.short : SOFT_TEXT.low;
+}
+/** A volley below this speed is no hard one, and a target closer to the net than this takes speed off a low ball. */
 const SOFT = 19.5;
+const DEEP = 6.5;
 /** A ball that I only get to with a last long step. */
 const stretchSays = (ch: Choice): string =>
   ch.shot === 'boast' ? 'At full stretch: you can only flick it into the glass, and hope that it comes over.'

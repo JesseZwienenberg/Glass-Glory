@@ -114,7 +114,7 @@ export const LESSONS: readonly Lesson[] = [
   {
     id: 'power', title: 'Power', at: 'power', fits: dialled,
     text: 'Slide it up for a faster ball. They get less time, and you get a bigger ring.',
-    tried: 'You see it in the ring. In the middle is your usual swing.',
+    tried: 'You see it in the ring. The small mark is your usual swing.',
   },
   {
     id: 'later', title: 'You can wait', at: 'later', fits: (x) => playing(x) && x.later,

@@ -5,8 +5,8 @@ import { teamOf } from '../sim/court.ts';
 import { SHOT_SPECS, SPINS, dropsFrom } from '../sim/shots.ts';
 import type { Shout } from '../sim/formation.ts';
 import type { Shot } from '../sim/types.ts';
-import { DROP_TEXT, HARD_OR_DROP, LIFTED_TEXT, ONLY_LOB, POWER_TEXT, laterText, shotText } from '../data/shots.ts';
-import { isLifted, spinName, spinSays } from '../match/explain.ts';
+import { DROP_TEXT, HARD_OR_DROP, ONLY_LOB, POWER_TEXT, laterText, shotText } from '../data/shots.ts';
+import { softSays, spinName, spinSays } from '../match/explain.ts';
 import type { Rise } from '../match/film.ts';
 import { FLAT, KICK, barOf, buttonOf, climbOf, isSmash, mostBar, smashNote, smashSays } from '../match/smash.ts';
 import { describeContact, dialsOn, fromFoot, onlyLob, powerAt, powerBar, powerOf, shotsAt, usualSpin } from '../match/options.ts';
@@ -310,7 +310,7 @@ function Dials({ p, d }: { p: Play; d: Decision }) {
   const usual = usualSpin(choice.shot, contact);
   const smash = isSmash(choice.shot);
   const most = smash ? mostBar(p.session.rally!, choice.contact) : 1;
-  const says = { power: soft ? DROP_TEXT : lob ? power.lob : isLifted(choice, contact, d.speed) ? LIFTED_TEXT : power.drive, spin: smash ? smashSays(barOf(choice), most, climbOf(p.session.rally!, choice.contact, barOf(choice))) : spinSays(choice, usual, contact.speed) };
+  const says = { power: soft ? DROP_TEXT : lob ? power.lob : softSays(choice, contact, d.speed) || power.drive, spin: smash ? smashSays(barOf(choice), most, climbOf(p.session.rally!, choice.contact, barOf(choice))) : spinSays(choice, usual, contact.speed) };
   return (
     <div class="dials">
       <Dial
