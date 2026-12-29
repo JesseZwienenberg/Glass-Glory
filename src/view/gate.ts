@@ -65,22 +65,23 @@ export function giveRoom(is: Room, joints: Iterable<readonly [number, number, nu
   }
 }
 
-/** Not closer than `room` to something that is `far` away. */
-const atLeast = (far: number, room: number, softly: boolean): number =>
-  softly && room > 1e-3 && far < 2 * room ? room * (1 + Math.exp(far / room - 2)) : Math.max(far, room);
+/** How much further from something that is `far` away a body has to go to have this much `room`. */
+const more = (far: number, room: number, softly: boolean): number =>
+  Math.max(0, (softly && room > 1e-3 && far < 2 * room ? room * (1 + Math.exp(far / room - 2)) : room) - far);
 
 /**
  * Keeps a body clear of net, glass, fence and posts, on the side of the fence where it is, and on its own `end` of the court: 1 or -1. Beside the
  * end of the wire and the post of the net it only moves sideways: whoever walks along the fence goes on as they went. `softly` they slow down before
  * the room that an arm needs, instead of running into it.
  */
-export function clear(p: P2, out: boolean, end = Math.sign(p.z), more: Room = NONE, softly = false): P2 {
+export function clear(p: P2, out: boolean, end = Math.sign(p.z), room: Room = NONE, softly = false): P2 {
   const way = out ? 1 : -1;
   // In the gate there is no net any more.
-  const net = NET + more.net * smooth((HALF_WIDTH - Math.abs(p.x)) / 0.5);
-  const deep = out ? clamp(p.z * end, -FAR, FAR) : clamp(BACK - atLeast(BACK - p.z * end, more.back, softly), net, BACK);
+  const net = NET + room.net * smooth((HALF_WIDTH - Math.abs(p.x)) / 0.5);
+  const deep = out ? clamp(p.z * end, -FAR, FAR) : clamp(p.z * end - more(BACK - p.z * end, room.back, softly), net, BACK);
   const wall = least(deep);
-  const off = wall + atLeast((Math.abs(p.x) - HALF_WIDTH) * way - wall, more.side * smooth((Math.abs(deep) - GATE) / 0.4), softly);
+  const is = (Math.abs(p.x) - HALF_WIDTH) * way;
+  const off = is + more(is - wall, room.side * smooth((Math.abs(deep) - GATE) / 0.4), softly);
   return { x: Math.sign(p.x) * (HALF_WIDTH + off * way), z: end * deep };
 }
 
