@@ -291,6 +291,9 @@ small { font-size: 15px; line-height: 1.2; }
 .dial.spin .track { margin-bottom: 2px; }
 .ends { position: absolute; right: 0; bottom: 0; left: 0; display: flex; justify-content: space-between; color: var(--soft); font-size: 13px; line-height: 1; pointer-events: none; }
 .ends .on { color: var(--target); }
+/* As far as the bar of topspin goes when there is no time for a kick. */
+.ends .off { text-decoration: line-through; }
+.dial.short input { --fill: linear-gradient(90deg, var(--target) calc(8px + var(--hi) * (100% - 16px)), var(--edge) calc(8px + var(--hi) * (100% - 16px)) calc(8px + var(--most) * (100% - 16px)), transparent calc(8px + var(--most) * (100% - 16px))); }
 .dials .effect { color: var(--soft); font-size: 15px; line-height: 1.1; min-height: 33px; }
 
 /* Whose ball it is, while the point runs. */

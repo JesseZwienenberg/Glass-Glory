@@ -669,7 +669,8 @@ export function decide(r: Rally, out: Choice, habit: Habit | null = null): Choic
       own = v;
       power = p;
     }
-    for (const s of SPINS[shot].tries) {
+    // Whoever wants topspin on a smash has already thought of a kick.
+    for (const s of shot === 'smash' && ctx.rules >= Rules.Rolled ? [] : SPINS[shot].tries) {
       const v = weigh(power, s);
       if (v <= own) continue;
       own = v;

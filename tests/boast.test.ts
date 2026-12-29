@@ -121,8 +121,9 @@ describe('a ball that has passed somebody', () => {
   });
 
   test('can only be boasted, and mostly comes back over the net when somebody good does it', () => {
-    const tried = good.filter((r) => only(r) && !hard(r));
-    expect(tried.length).toBeGreaterThan(10);
+    // Enough of them for the shares below: 14 balls say nothing about 10 in 100.
+    const tried = passed(0, 500).filter((r) => only(r) && !hard(r));
+    expect(tried.length).toBeGreaterThan(50);
     const back = (list: readonly Rally[]): number => {
       let n = 0;
       for (const r of list) {
@@ -143,7 +144,7 @@ describe('a ball that has passed somebody', () => {
     expect(smashed.length).toBeGreaterThan(20);
     expect(back(smashed)).toBeLessThan(best - 0.15);
     expect(back(smashed)).toBeGreaterThan(0.15);
-    expect(back(passed(7, 60).filter((r) => only(r) && !hard(r)))).toBeLessThan(best - 0.15);
+    expect(back(passed(7, 240).filter((r) => only(r) && !hard(r)))).toBeLessThan(best - 0.15);
   });
 });
 

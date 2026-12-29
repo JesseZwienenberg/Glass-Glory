@@ -86,9 +86,11 @@ export const Rules = {
   Ready: 34,
   /** Whoever just misses a ball throws themselves at it: with a last long step and everything stretched they still get a racket on it, but it comes back loose, slow and high. */
   Stretch: 35,
+  /** A flat smash that gets more and more topspin turns into a kick by itself: at the end of its dial it is what a kick is at the start of its own. */
+  Rolled: 36,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
-export const NOW: Rules = Rules.Stretch;
+export const NOW: Rules = Rules.Rolled;
 
 /** The average attribute of a level 8 and of the very best, a level 0. */
 const NOVICE = 41;

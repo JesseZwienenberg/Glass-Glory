@@ -386,8 +386,28 @@ export function strokeOf(k: Skills, ch: Swing, out: Stroke = newStroke(), soft =
   out.hand = k.hand;
   out.heavy = Math.max(LIGHTEST, HEAVY * out.spin * (Math.hypot(out.top, out.side) - Math.hypot(d.top, d.side) * d.usual - d.least * (1 - d.usual)));
   if (ch.shot === 'sidewall') out.heavy += GRIPPED;
+  if (ch.shot === 'smash' && more > 0 && k.rules >= Rules.Rolled) roll(k, ch, more / (1 - d.usual), out);
   return out;
 }
+
+const flat: Stroke = newStroke();
+const kicked: Stroke = newStroke();
+/**
+ * A smash with more topspin than usual, on its way from the flat one (`share` 0) to a kick with the least that a kick can have (1). There the
+ * dial of the kick goes on, so for whoever smashes it is one stroke with one bar, and nothing about it jumps along the way.
+ */
+function roll(k: Skills, ch: Swing, share: number, out: Stroke): void {
+  strokeOf(k, { ...ch, spin: SPINS.smash.usual }, flat);
+  strokeOf(k, { ...ch, shot: 'kick', spin: 0 }, kicked);
+  for (const part of ['pace', 'margin', 'spread', 'absorb', 'spin', 'read', 'recovery', 'dip', 'heavy', 'most', 'far'] as const) out[part] = mix(flat[part], kicked[part], share);
+  out.pace *= 1 - HALFWAY * Math.max(0, ch.power ?? 0) * 4 * share * (1 - share);
+  out.pull = out.top * out.spin;
+}
+/**
+ * What a full swing loses that goes half through the ball and half up it. Without it that was the one ball that came back over the net for the
+ * very best from everywhere: 83 in 100 from 4.5 metres, against 14 when the flat smash and the kick were two shots. Now it is 25.
+ */
+const HALFWAY = 0.15;
 
 /** A ball that is hit just right goes this much faster than the hardest swing somebody plans. */
 const SWEET = 1.04;
@@ -1141,6 +1161,13 @@ export const meant = (ch: Swing, c: Contact): Shot => (ch.shot === 'ground' && (
 /** For whoever can play a drop shot from the back. */
 const DROPS = new Map([GROUNDS, GLASS, GLASS_HIGH, GLASS_TIGHT].map((list) => [list, [...list.slice(0, 2), SHOT_SPECS.drop, ...list.slice(2)] as readonly ShotSpec[]]));
 
+/**
+ * The most topspin that a smash can get, on its own dial. Up the back of the ball is a swing that has to be prepared, so without the time for a
+ * kick it doesn't get anywhere near one.
+ */
+export const mostRoll = (c: Contact): number => (overheads(c) === HASTY ? HASTY_ROLL : 1);
+const HASTY_ROLL = 0.55;
+
 export function legalShots(c: Contact, isReturn: boolean): readonly ShotSpec[] {
   if (c.lunge > 0 && c.kind !== Kind.Behind) return c.kind === Kind.Volley ? VOLLEYS : isReturn ? DUG_RETURN : DUG;
   const usual = usualShots(c, isReturn);
@@ -1225,7 +1252,8 @@ const WIDE: readonly (readonly Idea[])[] = SHOTS.map((shot) => {
 const SOFT_DRIVES: readonly Idea[] = [...WIDE[SHOT_SPECS.ground.id]!, idea('ground', 'drop', -1, DROP_SLICE), idea('ground', 'drop', -1, -1)];
 /** Everything about a shot that is worth trying in a search: from soft to hard, and with less and more spin. */
 export const allIdeasFor = (spec: ShotSpec, c: Contact): readonly Idea[] =>
-  atFoot(c) ? overNet(WIDE[spec.id]!, c) : spec.name === 'sidewall' ? offTheSide(WIDE[spec.id]!, c) : spec.name === 'volley' && !dropable(c) ? WIDE_FAR : c.kind === Kind.Outside ? throughGate(WIDE[spec.id]!, c) : caught(c) ? upClose(WIDE[spec.id]!, c) : spec.name === 'ground' && dropsFrom(c) ? SOFT_DRIVES : WIDE[spec.id]!;
+  atFoot(c) ? overNet(WIDE[spec.id]!, c) : spec.name === 'sidewall' ? offTheSide(WIDE[spec.id]!, c) : spec.name === 'volley' && !dropable(c) ? WIDE_FAR : c.kind === Kind.Outside ? throughGate(WIDE[spec.id]!, c) : caught(c) ? upClose(WIDE[spec.id]!, c) : spec.name === 'ground' && dropsFrom(c) ? SOFT_DRIVES : spec.name === 'smash' && mostRoll(c) < 1 ? HASTY_SMASHES : WIDE[spec.id]!;
+const HASTY_SMASHES = WIDE[SHOT_SPECS.smash.id]!.map((i) => ({ ...i, spin: Math.min(i.spin!, HASTY_ROLL) }));
 const WIDE_FAR = WIDE[SHOT_SPECS.volley.id]!.filter((i) => i.power! > -1);
 
 /** Where along the gate a ball can come in, from the net: around the post on their side, or over the net from ours. */
