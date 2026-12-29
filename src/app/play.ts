@@ -39,8 +39,8 @@ import { rising } from './taps.ts';
 /** The rally runs while it is `live`. Time only stands still for my `shot`, and to `tell` something new once. After a special point there is a `replay`, and after any other when I ask for it. */
 export type Phase = 'wait' | 'montage' | 'stakes' | 'live' | 'tell' | 'shot' | 'ending' | 'replay';
 
-/** What of my calls still holds: the line, that we are going to change sides as soon as there is time for it (or `home`, back again), or that we have. */
-export type Held = 'up' | 'back' | 'swap' | 'swapped' | 'home';
+/** What of my calls still holds: the line, that we are going to change sides as soon as there is time for it, or that we have. */
+export type Held = 'up' | 'back' | 'swap' | 'swapped';
 
 export interface Decision {
   /** What I can do with the ball at this moment. */
@@ -601,7 +601,7 @@ export class Play {
   private agree(): void {
     const { line, crossed, waits } = this.session.agreed;
     const now: Held[] = line === null ? [] : [line === BACK ? 'back' : 'up'];
-    if (waits) now.push(crossed ? 'home' : 'swap');
+    if (waits) now.push('swap');
     else if (crossed) now.push('swapped');
     if (now.join() !== this.holds.peek().join()) this.holds.value = now;
   }

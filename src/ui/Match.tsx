@@ -33,7 +33,7 @@ export function MatchScreen() {
 
 /** What a swipe says, and what stays of it in the corner. */
 const SHOUTS: Record<Shout, string> = { up: 'Up', back: 'Back', swap: 'Swap' };
-const HOLDS = { up: [Up, 'Up'], back: [Down, 'Back'], swap: [Sides, 'Swap'], swapped: [Sides, 'Swapped'], home: [Sides, 'Swap back'] } as const satisfies Record<Held, unknown>;
+const HOLDS = { up: [Up, 'Up'], back: [Down, 'Back'], swap: [Sides, 'Swap soon'], swapped: [Sides, 'Swapped'] } as const satisfies Record<Held, unknown>;
 
 function Court({ p }: { p: Play }) {
   const score = useRef<HTMLDivElement>(null);
