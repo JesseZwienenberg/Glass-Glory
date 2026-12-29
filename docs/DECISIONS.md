@@ -607,3 +607,10 @@ One line each: what was chosen, and why.
 - **Off at the lightest graphics setting, and shadows and mirrors have clothes at rest**: nobody sees the hem of a shadow move, and a phone that struggles should lose this first.
 - **A body cuts a corner at the gate instead of obeying the fence to the centimetre**: for a tenth of a second somebody may be up to a few decimetres off their way there, because turning on the spot at full speed is what looked wrong.
 - **An arm goes through the fence for a moment when the ball is hit right beside it**, and the racket stays on the ball: a racket that misses the ball is seen by everybody, and a hand in the wire by nobody.
+- **One smash on the list, and its topspin makes it a kick** (Jesse, 29 December): the bar goes from flat to all the topspin there is, and the shot, the circle and the target follow it without a jump.
+- **The engine keeps a smash and a kick apart**: old points, signatures, computer players, the stroke of the body and the words all know them, and for whoever plays there is no difference, because the one ends where the other begins.
+- **The kick keeps its numbers and the smash with a lot of topspin gives way**: computer players play a kick in half of their smashes and hardly ever a smash with much topspin, so the balance stays what it was.
+- **Kick is the last two fifths of the bar, with a mark at the usual kick**: flat smashes and kicks are played most, and between them there is room for one that only climbs a little.
+- **The target moves along with the topspin until I aim it myself**: a kick into the middle of the court is a gift, and a flat smash into the corner of the side fence as well.
+- **No time means no kick, and a bar that stops**: that rule was there already, and a bar that silently does nothing past some point would look broken.
+- **Halfway, a full swing is a little slower**: otherwise that one place on the bar brought the ball back over the net from anywhere for the very best, and Jesse wants that to be rare.

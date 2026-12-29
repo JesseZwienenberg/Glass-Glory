@@ -15,6 +15,7 @@ import { shotLine } from '../content/help.ts';
 import { TAP_TEXT, TRAIT_TEXT, laterText, shotText, waitsText } from '../data/shots.ts';
 import { riseOf, trace, type Film, type Rise } from '../match/film.ts';
 import { coachLine, describe, hurrySays, slowSays } from '../match/explain.ts';
+import { FLAT, KICK, barOf, buttonOf, dialOf, isSmash, mostBar, smashTarget, turnBar, withBar } from '../match/smash.ts';
 import { asPlayedNow, clampTarget, dialsOn, fromFoot, onlyLob, plainChoice, plainTarget, powerOf, shotsAt, spinOf, usualSpin, wayFor, waysOf, withPower, withSpin, type Chance, type Way, type When } from '../match/options.ts';
 import { inTheWay, under } from '../match/overhead.ts';
 import { blurFor, dangerOf, isSafe, lightOf, newField, newLight, remark, startChoice, takenBy, theirReach, traitsOf } from '../match/read.ts';
@@ -810,8 +811,8 @@ export class Play {
       // Only the ring around my feet: that says which one I am.
       this.director.marks = { stand: null, going: null };
       this.power.value = powerOf(choice);
-      this.spin.value = spinOf(choice);
-      this.decision.value = { ways, picked: false, safe: this.quiz || mine || start !== startChoice || !isSafe(r, choice) ? null : choice.shot, later: [], flies: false, choice, chance: 0, fenced: false, warning: '', fence: '', high: '', speed: 0, height: 0, up: { at: 'bounce', z: 0 }, foresee: null, signs: [], advice: this.advice };
+      this.spin.value = dialOf(choice);
+      this.decision.value = { ways, picked: false, safe: this.quiz || mine || start !== startChoice || !isSafe(r, choice) ? null : buttonOf(choice.shot), later: [], flies: false, choice, chance: 0, fenced: false, warning: '', fence: '', high: '', speed: 0, height: 0, up: { at: 'bounce', z: 0 }, foresee: null, signs: [], advice: this.advice };
       this.phase.value = 'shot';
       this.telling = null;
       // Why there is nothing to choose goes before what there is to learn.
@@ -981,7 +982,7 @@ export class Play {
     const { ways, choice, picked } = d;
     batch(() => {
       if (!picked) this.decision.value = { ...d, picked: true };
-      this.pick(shot === this.ready?.shot ? this.ready.contact : wayFor(ways, shot, choice.contact).kind, shot);
+      this.pick(this.ready && shot === buttonOf(this.ready.shot) ? this.ready.contact : wayFor(ways, shot, choice.contact).kind, shot);
       // Whatever was being explained: now I want to know about this shot. Unless it waited for me to pick one.
       if (this.held) [this.hint.value, this.held] = [this.hint.peek() ?? this.held, null];
       else if (this.telling) {
@@ -1005,8 +1006,18 @@ export class Play {
 
   private pick(contact: ContactKind, shot: Shot): void {
     const r = this.session.rally!;
-    const { choice } = this.decision.peek()!;
+    const { choice, advice } = this.decision.peek()!;
     const { ready } = this;
+    if (shot === 'smash') {
+      // As I left it, or as it was ready. Otherwise it starts flat, unless the coach thinks of a kick.
+      const from = [choice, ready].find((c) => c && isSmash(c.shot) && c.contact === contact);
+      const bar = Math.min(from ? barOf(from) : advice?.choice.shot === 'kick' ? KICK : FLAT, mostBar(r, contact));
+      const smash = withBar({ ...choice, contact }, bar);
+      const [tx, ty] = this.movedTarget ? clampTarget(r, smash.shot, choice.tx, choice.ty, contact) : from ? [from.tx, from.ty] : smashTarget(r, contact, bar);
+      this.spin.value = barOf(smash);
+      this.update({ ...smash, tx, ty });
+      return;
+    }
     // The shot that was ready comes with its own target: in the middle it may be a gift to them.
     const [tx, ty] = this.movedTarget ? clampTarget(r, shot, choice.tx, choice.ty, contact)
       : ready?.shot === shot && ready.contact === contact ? [ready.tx, ready.ty] : plainTarget(r, contact, shot);
@@ -1026,8 +1037,10 @@ export class Play {
   /** How much spin, on the dial of this shot. */
   setSpin(spin: number): void {
     this.tried('spin');
-    this.spin.value = spin;
-    this.update(withSpin(this.decision.peek()!.choice, spin));
+    const { choice } = this.decision.peek()!;
+    const next = isSmash(choice.shot) ? turnBar(this.session.rally!, choice, spin, this.movedTarget) : withSpin(choice, spin);
+    this.spin.value = dialOf(next);
+    this.update(next);
   }
 
   private drag(x: number, y: number, done: boolean): void {

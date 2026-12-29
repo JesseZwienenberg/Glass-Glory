@@ -84,9 +84,11 @@ export const Rules = {
   Aside: 33,
   /** Half a second after the hit there is time for an ordinary volley again: only what comes sooner is a reflex. */
   Ready: 34,
+  /** A flat smash that gets more and more topspin turns into a kick by itself: at the end of its dial it is what a kick is at the start of its own. */
+  Rolled: 38,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
-export const NOW: Rules = Rules.Ready;
+export const NOW: Rules = Rules.Rolled;
 
 /** The average attribute of a level 8 and of the very best, a level 0. */
 const NOVICE = 41;
