@@ -73,9 +73,9 @@ describe('the strokes of good players', () => {
 
   test('put the racket on the ball, a low one too', () => {
     const off: number[] = [];
-    stopAt(best, Object.keys(PRO) as SwingKind[], 0, ({ sweet, ball }) => off.push(sweet.distanceTo(ball)), 3);
+    stopAt(best, Object.keys(PRO) as SwingKind[], 0, ({ sweet, ball }) => off.push(sweet.distanceTo(ball)), 5);
     off.sort((a, b) => a - b);
-    expect(off.length).toBeGreaterThan(300);
+    expect(off.length).toBeGreaterThan(900);
     expect(off[Math.floor(off.length * 0.95)]).toBeLessThan(0.01);
     expect(off.at(-1)).toBeLessThan(0.1);
   });
