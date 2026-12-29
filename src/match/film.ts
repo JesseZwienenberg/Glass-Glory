@@ -478,6 +478,7 @@ function roll(f: Flight, side: number, keys: number[], marks: Mark[]): void {
     vz -= 9.81 * STEP;
     const px = x;
     const py = y;
+    const pz = z;
     x += vx * STEP;
     y += vy * STEP;
     z += vz * STEP;
@@ -513,7 +514,8 @@ function roll(f: Flight, side: number, keys: number[], marks: Mark[]): void {
           vy *= -0.55;
         }
       }
-      if (y * side < BALL_RADIUS && z < netHeight(x)) {
+      // On its way up or down it has to be over the tape on both sides of it.
+      if (y * side < BALL_RADIUS && Math.min(z, pz) < netHeight(x)) {
         y = side * BALL_RADIUS;
         if (vy * side < 0) vy *= -0.15;
       } else if (y * side < 0) side = -side;

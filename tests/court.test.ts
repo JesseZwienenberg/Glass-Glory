@@ -86,8 +86,8 @@ describe('where a ball may go', () => {
   });
 
   test('a hard smash can bounce in and leave over the side or the back', () => {
-    const ball = through([0, -2.5, 2.8], [3.6, 5.2, 0.033], 0.2);
-    const side = hit({ ...ball, wx: -240 });
+    const ball = through([0, -2.5, 2.8], [2.8, 7, 0.033], 0.2);
+    const side = hit({ ...ball, wx: -220 });
     expect(side.bounced).toBe(true);
     expect(side.end).toBe(End.LeftCourt);
     expect(losesPoint(side.end)).toBe(false);
