@@ -9,7 +9,7 @@ import { moveFeet, type Coming, type Dancing, type Hip, type Place } from './fee
 import { B, holds, inside, orient, other, type Dims, type Figure, type Joints } from './figure.ts';
 import { farTo, lungeSteps, lungeSwing, lungeWay } from './lunge.ts';
 import { ACTS, type Act } from './manner.ts';
-import { ABOVE, AWAY, OVER, CARRIED, CARRY, NECK, RAISED, READY, RELAXED, SHORT, SLUMP, SPIN, SPLIT_FROM, SPLIT_TOP, SWINGS, TOGETHER, UP, meets, upTo, type Cue, type Key, type N3, type Puppet, type Reaching, type SwingKind, type Swinging } from './motion.ts';
+import { ABOVE, AWAY, OVER, CARRIED, CARRY, NECK, RAISED, READY, RELAXED, SHORT, SLUMP, SPIN, SPLIT_FROM, SPLIT_TOP, SWINGS, TOGETHER, UP, meets, upTo, type Cue, type Key, type N3, type Puppet, type Reaching, type Sides, type SwingKind, type Swinging } from './motion.ts';
 import { baseYaw, mix, smooth, wrap, type P2 } from './space.ts';
 import { ALERT, PRO, SERVER, dip } from './strokes.ts';
 import { LASTS, goingOf, momentOf, muchOf, startOf, type Going, type Landing, type Moment } from './take.ts';
@@ -45,6 +45,8 @@ export function reach(root: THREE.Vector3, end: THREE.Vector3, l1: number, l2: n
 
 /** Radians a second: how fast an elbow, and the racket in a hand, turn around at the most when there is no hit. */
 const ROLLS = 15;
+/** And an arm that reaches for a ball that they don't get. */
+const FOLLOWS = 12;
 /** Turns the way that `to` points to where it wants to, seen along `axis`, but not further than `most` from `was`. `both`: the other way around is as good. */
 function steady(was: N3 | null, to: THREE.Vector3, axis: THREE.Vector3, most: number, both = false): N3 {
   const along = fk.up.copy(axis).normalize();
@@ -77,21 +79,32 @@ const HEART: N3 = [-0.04, 1.3, -0.04];
 const OUT: N3 = [-0.7, 0.7, 0.2];
 const AROUND: readonly [N3, N3] = [[-1, 0, 0.3], [1, 0, 0.3]];
 
-/** From one direction to another along the shortest arc, with its length in between. Between two that are nearly opposite there is no shortest one, and it goes `past`. */
-function arc(a: N3, b: N3, s: number, about: N3, past = OUT, up = 1): N3 {
-  const p = tmp.a.set(a[0] - about[0], (a[1] - about[1]) * up, a[2] - about[2]);
-  const q = tmp.b.set(b[0] - about[0], (b[1] - about[1]) * up, b[2] - about[2]);
+/**
+ * From one direction to another along the shortest arc, with its length in between. Between two that are nearly opposite there is no shortest one, and it goes `past`.
+ * Whoever is on their way stays on the side where they were in the picture before: `of` keeps that under `part`.
+ */
+function arc(a: N3, b: N3, s: number, about: N3, past = OUT, of?: Sides, part: 'r' | 'd' | 'l' = 'r'): N3 {
+  const p = tmp.a.set(a[0] - about[0], a[1] - about[1], a[2] - about[2]);
+  const q = tmp.b.set(b[0] - about[0], b[1] - about[1], b[2] - about[2]);
   const [lp, lq] = [p.length(), q.length()];
   const long = lp + (lq - lp) * s;
   p.divideScalar(lp || 1);
   q.divideScalar(lq || 1);
   const angle = Math.acos(clamp(p.dot(q), -1, 1));
-  const opposite = smooth((angle - 2.7) / 0.35);
-  if (opposite > 0) tmp.c.copy(p).multiplyScalar((1 - s) ** 2).addScaledVector(q, s * s).addScaledVector(tmp.d.set(...past), 2 * s * (1 - s)).normalize();
+  let opposite = smooth((angle - 2.7) / 0.35);
+  const side = tmp.d.set(...past);
+  if (of && s > 0.01 && angle > 0.02) {
+    const [was, shortest] = [of[part], fk.short.copy(p).add(q).normalize()];
+    if (was) side.set(...was);
+    side.lerp(shortest, 1 - opposite);
+    of[part] = steady(was, side, fk.d.subVectors(q, p), of.most);
+    if (angle < 3.1) opposite = Math.max(opposite, smooth((side.angleTo(shortest) - 0.05) / 0.5));
+  } else if (of) of[part] = null;
+  if (opposite > 0) tmp.c.copy(p).multiplyScalar((1 - s) ** 2).addScaledVector(q, s * s).addScaledVector(side, 2 * s * (1 - s)).normalize();
   if (angle > 0.02 && opposite < 1) p.multiplyScalar(Math.sin((1 - s) * angle) / Math.sin(angle)).addScaledVector(q, Math.sin(s * angle) / Math.sin(angle));
   else p.lerp(q, s).normalize();
   if (opposite > 0) p.lerp(tmp.c, opposite).normalize();
-  return [about[0] + p.x * long, about[1] + (p.y * long) / up, about[2] + p.z * long];
+  return [about[0] + p.x * long, about[1] + p.y * long, about[2] + p.z * long];
 }
 
 const ZERO: N3 = [0, 0, 0];
@@ -102,10 +115,10 @@ const BOW: N3 = [0.6, -0.8, -0.45];
 type Extra = 'kick' | 'wide' | 'hold' | 'aim' | 'side' | 'arch' | 'tilt' | 'heel' | 'taken' | 'hips';
 const EXTRAS: readonly Extra[] = ['kick', 'wide', 'hold', 'aim', 'side', 'arch', 'tilt', 'heel', 'taken', 'hips'];
 const ELBOWS = [['elbow', ELBOW], ['bow', BOW]] as const;
-/** `s` for the hands, `d` for the racket, which follows later. */
-function mixKey(a: Key, b: Key, s: number, d = s): Key {
+/** `s` for the hands, `d` for the racket, which follows later. With `of` the hands stay on the side where they were. */
+function mixKey(a: Key, b: Key, s: number, d = s, of?: Sides): Key {
   const out: Key = {
-    u: 0, r: arc(a.r, b.r, s, HEART, AROUND[0]), d: arc(a.d, b.d, d, ZERO), l: arc(a.l, b.l, s, HEART, AROUND[1]), twist: mix(a.twist, b.twist, s), pitch: mix(a.pitch, b.pitch, s), low: mix(a.low, b.low, s),
+    u: 0, r: arc(a.r, b.r, s, HEART, AROUND[0], of, 'r'), d: arc(a.d, b.d, d, ZERO, OUT, of, 'd'), l: arc(a.l, b.l, s, HEART, AROUND[1], of, 'l'), twist: mix(a.twist, b.twist, s), pitch: mix(a.pitch, b.pitch, s), low: mix(a.low, b.low, s),
   };
   for (const k of EXTRAS) if (a[k] || b[k]) out[k] = mix(a[k] ?? 0, b[k] ?? 0, s);
   for (const [k, usual] of ELBOWS) {
@@ -212,7 +225,7 @@ function jointOf(rest: Joints, left: boolean, name: string, out: THREE.Vector3):
   return out.set(left ? -v.x : v.x, v.y, v.z);
 }
 
-const fk = { hips: V(), at: V(), sh: V(), el: V(), wr: V(), to: V(), up: V(), fore: V(), pole: V(), d: V(), pelvis: Q(), chest: Q(), spine: Q(), back: Q() };
+const fk = { hips: V(), at: V(), sh: V(), el: V(), wr: V(), to: V(), up: V(), fore: V(), pole: V(), d: V(), short: V(), pelvis: Q(), chest: Q(), spine: Q(), back: Q() };
 /** One moment of a take as a pose of this body: both hands are where its own arms bring them. */
 function keyOf(m: Moment, { s, hipY, shoulderY, upper, fore, fist, rest }: Dims, left: boolean): Key {
   const hs = shoulderY / 1.42;
@@ -387,7 +400,7 @@ function foresee(f: Figure, p: Puppet, a: Cue): void {
     let going = p.goes.find((g) => Math.abs(g.t - s.t) < 0.1);
     const is = [s.kind, s.take, s.t, s.at.x, s.at.y, s.at.z, s.stands.x, s.stands.z].map((x) => (typeof x === 'number' ? x.toFixed(2) : x)).join();
     if (!going || (going.for !== is && a.t < s.t)) {
-      const then: Puppet = Object.assign(Object.create(Object.getPrototypeOf(p) as object) as Puppet, p, { dt: 0, turn: p.want });
+      const then: Puppet = Object.assign(Object.create(Object.getPrototypeOf(p) as object) as Puppet, p, { dt: 0, turn: p.want, sides: [new Map(), new Map()] satisfies Puppet['sides'] });
       const to = pose(f, then, { ...a, t: s.t, ...s.stands }, true);
       going ??= { t: s.t, for: is, hips: { ...to.hips }, back: { ...to.back }, to };
       Object.assign(going, { t: s.t, for: is, to });
@@ -438,7 +451,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean): Reaching['to'] {
   const passes = p.acting > 0 && p.act ? smooth(p.acting) : 0;
   const act = passes > 0 ? ACTS[p.act!.what].at(clamp(p.act!.u / ACTS[p.act!.what].long, 0, 1)) : null;
   const upright = act && bodyOf({ ...key, pitch: 0, low: 0, twist: 0 }, { ...key, twist: key.twist + (act.twist ?? 0) }, D, p.left);
-  if (act && upright) key = mixKey(key, doing(key, act, upright), passes);
+  if (act && upright) key = mixKey(key, doing(key, act, upright), passes, passes, p.sidesOf('acts'));
   /** The hips and the chest are a little ahead of the arm: that is where a stroke comes from. */
   let hipTwist = key.twist;
   let chestTwist = key.twist;
@@ -463,6 +476,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean): Reaching['to'] {
   let earlier = -Infinity;
   for (const s of a.swings) {
     const u = t - s.t;
+    const name = `${s.kind}${s.t.toFixed(2)}`;
     // In a quick exchange the next stroke waits until this one is through the ball.
     const free = earlier + Math.min(0.25, (s.t - earlier) * 0.4);
     earlier = s.t;
@@ -562,7 +576,8 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean): Reaching['to'] {
       if (above) key.aim = POINTS * smooth((key.l[1] - 1.15) / 0.45) * (1 - smooth((when + 0.32) / 0.2));
       // For a ball that is higher than it was then they lean over less.
       if (above) key.tilt = (key.tilt ?? 0) * (1 - clamp(higher * 2.5, 0, 0.6) * near);
-      return mixKey(from, key, muchOf(when, since));
+      const much = muchOf(when, since);
+      return mixKey(from, key, much, much, p.sidesOf(`take ${name}`));
     };
     const at = (when: number): Key => {
       const key = during(fun, contact, from, when, HALTING);
@@ -584,7 +599,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean): Reaching['to'] {
       if (skill > DANCES && much > 0.5) dance = { ...momentOf(take, u), going: goingOf(take, u), faces: baseYaw(p.seat) + (s.yaw ?? 0) };
     }
     if (over < 1) {
-      key = mixKey(before.key, key, over);
+      key = mixKey(before.key, key, over, over, p.sidesOf(`next ${name}`));
       hipTwist = mix(before.hips, hipTwist, over);
       chestTwist = mix(before.chest, chestTwist, over);
       busier *= over;
@@ -594,7 +609,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean): Reaching['to'] {
     inSwing = Math.max(inSwing, busier);
     trained = skill;
     flows ||= heading !== '' && heading === p.heading;
-    heading = `${s.kind}${s.t.toFixed(2)}`;
+    heading = name;
   }
   // A new plan halfway through a swing flows out of the old one.
   if (p.last && p.heading && heading && heading !== p.heading && !flows) {
@@ -604,7 +619,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean): Reaching['to'] {
   p.heading = heading;
   if (p.from && p.settle > 0) {
     const k = p.settle * p.settle * (3 - 2 * p.settle) * (1 - missed.much);
-    key = mixKey(key, p.from, k);
+    key = mixKey(key, p.from, k, k, p.sidesOf('settles'));
     hipTwist += (p.from.twist - hipTwist) * k;
     chestTwist += (p.from.twist - chestTwist) * k;
   }
@@ -635,7 +650,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean): Reaching['to'] {
   const sway = Math.sin(p.clock * 1.15 + p.seat * 2.3) * 0.7 + Math.sin(p.clock * 2.7 + p.seat) * 0.3;
   const after = smooth((t - a.endAt) / 0.5);
   const { slump } = p;
-  if (slump > 0) key = mixKey(key, { u: 0, ...SLUMP }, slump);
+  if (slump > 0) key = mixKey(key, { u: 0, ...SLUMP }, slump, slump, p.sidesOf('slumps'));
   if (a.mood > 0 && after > 0) {
     // Not all the time: an arm gets tired.
     const now = (t - a.endAt) % 7.5;
@@ -827,10 +842,21 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean): Reaching['to'] {
     const d = tmp.c.set(gx, p.to.y, gz).sub(j.shR);
     const far = d.length();
     d.divideScalar(Math.max(far, 1e-3));
+    // A ball that comes by close to the shoulder is behind them in a moment, and an arm can't follow that.
+    const [wx, wz] = toWorld(d.x, d.z);
+    const way = V(wx, d.y, wz);
+    if (p.reaches) {
+      const was = tmp.b.set(...p.reaches);
+      const by = was.angleTo(way) - FOLLOWS * p.dt;
+      if (by > 0) way.applyAxisAngle(tmp.a.crossVectors(way, was).normalize(), by);
+    }
+    p.reaches = way.toArray();
+    const [lx, lz] = toLocal(way.x, way.z);
+    d.set(lx, way.y, lz);
     j.grip.copy(j.shR).addScaledVector(d, clamp(far - D.sweet - SHORT, 0.25, D.upper + D.fore + D.fist * 0.7));
     j.handR.lerp(j.grip, smooth(grab));
     j.dir.lerp(d, grab).normalize();
-  }
+  } else p.reaches = null;
   // The hand makes up for that on the way there and back, and doesn't wait for the ball.
   j.handR.x += missed.x * missed.much;
   j.handR.z += missed.z * missed.much;
