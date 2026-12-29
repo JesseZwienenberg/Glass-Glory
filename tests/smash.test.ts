@@ -1,7 +1,7 @@
 /** One smash with one bar of topspin, from flat to a kick that leaves over the side. */
 import { describe, expect, test } from 'vitest';
 import { listed, plainTarget, shotsAt, spinOf, waysOf } from '../src/match/options.ts';
-import { FLAT, KICK, barOf, buttonOf, mostBar, smashNote, smashSays, smashTarget, turnBar, withBar } from '../src/match/smash.ts';
+import { FLAT, KICK, barOf, buttonOf, climbOf, mostBar, smashNote, smashSays, smashTarget, turnBar, withBar } from '../src/match/smash.ts';
 import { Kind } from '../src/sim/contact.ts';
 import { contextOf, playBy } from '../src/sim/context.ts';
 import { Rules } from '../src/sim/craft.ts';
@@ -130,7 +130,7 @@ describe('without the time to get ready', () => {
       const c = turnBar(r, smash({ contact: at }), 1, false);
       expect(c.shot).toBe('smash');
       expect(barOf(c)).toBeCloseTo(most, 2);
-      expect(smashSays(barOf(c), most)).toContain('No time for a kick');
+      expect(smashSays(barOf(c), most, climbOf(r, at, barOf(c)))).toContain('No time for a kick');
       // Nor does the analysis think of one.
       for (const idea of allIdeasFor(SHOT_SPECS.smash, r.contacts[at]!)) expect(idea.spin!).toBeLessThanOrEqual(c.spin!);
       seen++;
@@ -155,11 +155,21 @@ describe('the list', () => {
   });
 
   test('says in a few words what the bar makes of it', () => {
-    expect(new Set([0, FLAT, 0.4, KICK].map(smashNote)).size).toBe(3);
-    for (const v of BAR) {
-      expect(smashNote(v).length).toBeLessThan(50);
-      expect(smashSays(v, 1).length).toBeLessThan(70);
-    }
+    expect(new Set([0, FLAT, 0.4, KICK].map((v) => smashNote(v, 1))).size).toBe(3);
+    for (const v of BAR)
+      for (const climb of [0, 0.3, 1]) {
+        expect(smashNote(v, climb).length).toBeLessThan(50);
+        expect(smashSays(v, 1, climb).length).toBeLessThan(75);
+      }
+  });
+
+  test('promises a jump over the side only to those who can do that', () => {
+    const says = (level: number): string => {
+      const { r, at } = smashes(level, 60, true).next().value as { r: Rally; at: Choice['contact'] };
+      return smashSays(KICK, 1, climbOf(r, at, KICK));
+    };
+    for (const level of [0, 2, 3]) expect(says(level), `${level}`).toBe('Your usual kick: it jumps for the side.');
+    for (const level of [7, 7.6]) expect(says(level), `${level}`).toContain('too little spin yet');
   });
 });
 
