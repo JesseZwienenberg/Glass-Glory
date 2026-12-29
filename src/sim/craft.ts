@@ -71,9 +71,11 @@ export const Rules = {
   Skim: 28,
   /** Whoever gets a lob close to the net while the two who hit it have walked up behind it also thinks of a calm ball between them, at their feet. */
   Between: 29,
+  /** What one of a pair calls is a wish: they jog there ball by ball, as far as they get before the others hit, and nobody runs to their place any faster than they have to. */
+  Wish: 30,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
-export const NOW: Rules = Rules.Between;
+export const NOW: Rules = Rules.Wish;
 
 /** The average attribute of a level 8 and of the very best, a level 0. */
 const NOVICE = 41;

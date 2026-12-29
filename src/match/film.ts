@@ -7,7 +7,7 @@ import { Contact, Kind, standAt } from '../sim/contact.ts';
 import { greenOf } from '../sim/craft.ts';
 import { coverSpot, homeOf, type Shout } from '../sim/formation.ts';
 import { BACK_FENCE, HALF_LENGTH, HALF_WIDTH, NET_POST, facing, netHeight, pastFence, sideFenceHeight, teamOf, type Team } from '../sim/court.ts';
-import { alongWith, bodyAt, isOutside, outerX, setOff, throughGate, timeToReach, type Body, type Legs, type Spot } from '../sim/movement.ts';
+import { AFTER, JOG, alongWith, bodyAt, isOutside, jog, outerX, setOff, throughGate, timeToReach, type Body, type Legs, type Spot } from '../sim/movement.ts';
 import { BALL_RADIUS, DOUBTS, End, Ev, Flight, POST, STEP, losesPoint, simulate, type EndKind, type Physics } from '../sim/physics.ts';
 import type { Match } from '../sim/match.ts';
 import { intoNet } from '../sim/shots.ts';
@@ -271,12 +271,14 @@ export function claim(film: Film | null, r: Rally, seat: number, at: number, fro
 /**
  * Sends a player somewhere in the film only: when the engine doesn't care any more, or goes by the way to the ball. How the point ended
  * stays the same, but gets a new object: whoever worked out from the old one where this player would walk next, has to do that again.
+ * `calm` is for whoever is in no hurry.
  */
-export function wander(film: Film, seat: number, now: number, x: number, y: number, pace = 1): void {
+export function wander(film: Film, seat: number, now: number, x: number, y: number, calm = false): void {
   const s = film.strokes.at(-1)!;
   const at = now - s.at;
   const { vx, vy, ...on } = place(film, seat, now, { x: 0, y: 0, vx: 0, vy: 0 });
-  const b: Body = { ...on, vx, vy, delay: 0, tx: x, ty: y, since: at, steered: true, pace };
+  const b: Body = { ...on, vx, vy, delay: 0, tx: x, ty: y, since: at, steered: !calm };
+  if (calm) jog(b, film.legs[seat]!, AFTER, JOG);
   forget(s, seat, at).push({ seat, body: b });
   if (!film.over) return;
   if (now < film.over.at) runOut(film, s, seat, b);
@@ -358,6 +360,7 @@ function chase(film: Film, r: Rally, s: Stroke, seats: readonly number[]): void 
       runOut(film, s, seat, off);
       continue;
     }
+    b.over = 0;
     if (seat === first.seat) [b.tx, b.ty] = [x, y];
     else {
       coverSpot(r.ctx, seat, x, y, cover, r.called[other]);

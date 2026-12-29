@@ -157,7 +157,12 @@ describe('a lob with a pair that walks up behind it (`Rules.Between`)', () => {
         // Every ball from the back at two people at the net is a lob, and up they go.
         const lob = up && Math.abs(c.y) > 6 && r.strokes > 1 && legalShots(c, r.isReturn).some((x) => x.name === 'lob');
         r.play(lob ? { ...own, shot: 'lob', risk: 'normal', power: 0, spin: 0, tx: 0, ty: -Math.sign(c.y) * lands } : own);
-        if (lob && !r.over) r.call(team, 0.4, 'up');
+        if (lob && !r.over) {
+          // Since `Rules.Wish` nobody does that any more behind such a short one.
+          playBy(r.ctx, Rules.Between);
+          r.call(team, 0.4, 'up');
+          playBy(r.ctx, NOW);
+        }
       }
     }
     return out;

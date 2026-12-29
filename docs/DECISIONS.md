@@ -548,7 +548,7 @@ One line each: what was chosen, and why.
 - **Arrows above the net, and only for a ball that can come up for real**: they are the sign that is on the fence already, and most balls have none.
 - **A swipe before the serve counts**: "up behind my serve" is what pairs agree on before a point.
 - **The word for a swipe is there once, and "Swapped" stays in the corner like "Up" and "Back"**: a word that comes back looks as if we swap again, and without the small one nothing says that we have.
-- **Staying back for a whole point stays a poor plan**: the net wins in real padel too. It pays at the lowest levels when they get to smash, for that one ball, and that is what the help says.
+- **Staying back for a whole point stays a poor plan**: the net wins in real padel too. It pays among very good players when the others get to smash, for that one ball, and that is what the help says.
 - **A swipe is saved at once**: who closes the game right after it still has it, also when it was a plan for a point that has not begun.
 - **A hard ball loses speed at the glass in every direction, not only away from it** (Jesse, 29 December, with two films: a sliced volley that dropped "completely dead" and a ball that came off "completely to the side"): one rule was behind both. It took nearly all the speed straight off the glass from a hard ball and left what it had along it. Real glass does neither, so now such a ball comes off slower at the angle it would have had.
 - **It still comes off slower than real glass would send it back**: a flat smash with everything in it wins what it did (56 points in 100 at level 0). With all of its speed it would float back to the net as a gift, and hitting harder would make it a bigger one.
@@ -558,3 +558,10 @@ One line each: what was chosen, and why.
 - **What they do with two people who walk up is set by hand and not fitted**: the fit learned to like a rulo at those two, and won fewer points with it.
 - **The pairs of the friendlies are measured against me and my partner, with all eight styles**: against pairs of the same level they were even, but from level 2 up I won 28 matches in 100 against the bar and 62 against the tennis pair.
 - **The puzzles stay as they are until the gameplay is finished** (Jesse, 29 December), and are played by the rules they were made with: so every answer stays right without half an hour of work after every change, and nothing has to be hidden.
+- **A swipe is a wish and not a sprint** (Jesse, 29 December: "unrealistically fast", "the desire to go forwards, not in like an instant"): after a swipe they reached 5 metres per second nearly every time, and professionals reach 4.2 at most in a whole match. Now they jog, mostly at 2, and get to the net in two balls most of the time.
+- **They stop when the others hit, and go on after their own next ball**: that is how pairs walk up, and somebody who is still running gets nothing back.
+- **Up waits behind our own short lob**: everybody can see that a smash is coming, and nobody with a wish to go to the net goes there for that.
+- **A swap waits until there is time to pass each other**: the corner says "Swap" until they go and "Swapped" after that, so you can see that it was heard.
+- **Partners go around each other when they change sides**: two out of three times they came within half a metre of each other or went right through, and at a jog you see that.
+- **Points without a swipe stay as they were, to the last bit**: Jesse has judged the pace of the rally ("feels nice now"), and slower legs for everybody would shift the whole balance.
+- **After a swipe my pair no longer sprints to its places at all, also for a swap that still waits**: otherwise the first thing to see after a swipe is a sprint that it didn't ask for.
