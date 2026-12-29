@@ -1,6 +1,8 @@
 """
 Takes how people walk, run and stand out of the recordings of the Rocketbox library: <python with bpy> tools/bodies/gaits.py <folder of microsoft-rocketbox>
 
+With `--runs <file>` in front of the folder it writes whole runs and walks to that file instead, for moves.py.
+
 Needs Blender as a module (pip install bpy). Writes src/view/gaits.ts; src/view/gait.ts plays it. The left and the right half of a step are
 averaged, so that every gait can be repeated and seen in a mirror. Measures are in metres, for somebody whose legs are as long as those of the
 person who was recorded; x to the left, y up, z forward. Angles are in radians.
@@ -17,6 +19,9 @@ OUT = Path(__file__).resolve().parents[2] / 'src/view/gaits.ts'
 ROOT = Path(sys.argv[-1]) / 'Assets/Animations'
 """From slow to fast. The numbers in the names are theirs."""
 MOVES = {'m': ['walk_slow_01', 'walk_neutral', 'run_slow_01', 'run_neutral', 'run_fast_01'], 'w': ['walk_slow_01', 'walk_neutral_02', 'run_slow_01', 'run_neutral_01', 'run_fast_01']}
+"""For moves.py."""
+WHOLE = {'m': ['run_fast_01', 'run_neutral', 'run_neutral_01', 'run_neutral_02', 'run_start', 'run_stop', 'run_slow_01', 'walk_neutral', 'walk_stroll_01', 'walk_neutral_02'],
+         'w': ['run_fast_01', 'run_neutral', 'run_neutral_01', 'run_start', 'run_stop', 'run_slow_01', 'walk_neutral', 'walk_stroll_01']}
 IDLE = {'m': 'idle_neutral_01', 'w': 'idle_neutral_01'}
 JOINTS = {'pelvis': 'Pelvis', 'chest': 'Spine2', 'head': 'Head', **{a + s: f'{s} {b}' for s in 'LR' for a, b in {
     'shoulder': 'UpperArm', 'elbow': 'Forearm', 'wrist': 'Hand', 'hip': 'Thigh', 'knee': 'Calf', 'ankle': 'Foot', 'ball': 'Toe0'}.items()}}
@@ -149,6 +154,16 @@ def show(v):
 FLAT = None
 
 
+def runs(path):
+    """Where the joints are, picture by picture, of whole recordings."""
+    out = {}
+    for sex, names in WHOLE.items():
+        for name in names:
+            p, _, fps = read(sex, name)
+            out |= {f'{sex}_{name}/{joint}': at for joint, at in p.items()} | {f'{sex}_{name}/fps': np.array(fps)}
+    np.savez(path, **out)
+
+
 def main():
     global FLAT
     lines = []
@@ -166,4 +181,7 @@ def main():
                    "import type { Recorded } from './gait.ts';\n\nexport const GAITS: Record<'m' | 'w', Recorded> = {\n" + '\n'.join(lines) + '\n};\n')
 
 
-main()
+if '--runs' in sys.argv:
+    runs(sys.argv[sys.argv.index('--runs') + 1])
+else:
+    main()

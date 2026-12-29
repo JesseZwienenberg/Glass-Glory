@@ -3,7 +3,8 @@ import { Kind, type Contact } from '../sim/contact.ts';
 import type { Shot } from '../sim/types.ts';
 import type { Trick } from '../match/tricks.ts';
 import type { Foot } from './feet.ts';
-import { baseYaw, clamp, looks, mix, wrap, type P2, type P3 } from './space.ts';
+import { Mover, type Flow, type Habit } from './flow.ts';
+import { baseYaw, clamp, looks, mix, smooth, wrap, type P2, type P3 } from './space.ts';
 import { HIGH, LOW, PRO } from './strokes.ts';
 import { Mien } from './mien.ts';
 import { LASTS, muchOf } from './take.ts';
@@ -356,6 +357,8 @@ export interface Cue {
   relaxed: boolean;
   /** Which way the body is turned, whatever it looks at. */
   front?: number;
+  /** Where the body is in so many seconds, from where it is now. Without it they move by the rules in `pose.ts` and not like people who were recorded. */
+  path?: (u: number) => P2;
 }
 
 /** What a body remembers from one frame to the next. */
@@ -377,12 +380,19 @@ export class Puppet {
   readonly eyes = { yaw: 0, pitch: 0 };
   /** What is on their face. */
   readonly mien: Mien;
+  /** How far they still have to turn to where they want to be turned, in radians. */
+  spare = 0;
   /** From 1 to -1: the legs go forward, sideways or backwards. */
   course = 1;
   /** They can see the ball without turning around. */
   private ahead = true;
   /** How far the racket is stretched out for a ball that comes by, and to where. */
   stretch = 0;
+  /** The same, a moment ahead of it. */
+  private tries = 0;
+  /** How high that ball is, as far as the hips have followed it: they are heavier than an arm. */
+  high = 0;
+  private highs = 0;
   readonly to: P3 = { x: 0, y: 1, z: 0 };
   /** How much lower the hips are because the feet stand far apart, in metres. */
   sinks = 0;
@@ -413,10 +423,19 @@ export class Puppet {
   /** How hard it speeds up or brakes, in metres per second per second: that is what somebody leans into. */
   readonly push: P2 = { x: 0, z: 0 };
   private readonly went: P2 = { x: 0, z: 0 };
+  /** Between two strokes: the recording they move along with, how the body is in it, and how much of that is in this one, from 0 to 1. */
+  readonly mover: Mover;
+  flow: Flow | null = null;
+  flowing = 0;
+  /** The hit of the other pair for which they make the split step of a recording. */
+  leapt = -Infinity;
+  /** How big they are, seen from somebody of 1.8 m. */
+  size = 1;
 
   constructor(seat: number, left: boolean) {
     this.seat = seat;
     this.left = left;
+    this.mover = new Mover(seat * 0.025);
     this.mien = new Mien(seat);
   }
 
@@ -433,7 +452,10 @@ export class Puppet {
     this.sinking = 0;
     this.want = 0;
     this.stretch = 0;
+    this.tries = 0;
     this.feet = null;
+    this.mover.reset();
+    this.flow = null;
     this.running = false;
     this.dancing = false;
     this.rested = 0;
@@ -441,6 +463,44 @@ export class Puppet {
     this.mien.reset();
   }
   private fresh = true;
+
+  /** Goes along with somebody who was recorded. Says how far they turn, or nothing when this is a moment for the rules. */
+  private follows(c: Cue, dt: number): number | null {
+    const may = c.path !== undefined && !c.relaxed && this.serves <= 0;
+    this.flowing = this.fresh ? (may ? 1 : 0) : clamp(this.flowing + ((may ? dt : -dt) / JOINS), 0, 1);
+    if (this.flowing <= 0 || !c.path) {
+      this.mover.reset();
+      this.flow = null;
+      return null;
+    }
+    const { path } = c;
+    const front = baseYaw(this.seat) + (this.fresh ? this.want : this.turn);
+    const [sin, cos] = [Math.sin(front), Math.cos(front)];
+    const hand = this.left ? -1 : 1;
+    const seen = (x: number, z: number): P2 => ({ x: ((x * cos - z * sin) * hand) / this.size, z: (x * sin + z * cos) / this.size });
+    const calm = c.strolls ? 1 : (c.carry ?? 0);
+    // It has to begin before the rules would begin with theirs.
+    const next = calm > 0 || c.skill < SPLITS ? undefined : c.splits.find((s) => c.t < s + SPLIT_FROM && c.t > s + SPLIT_FROM - 0.1);
+    const by = this.mover.step(dt, {
+      v: seen(c.vx, c.vz),
+      at: (u) => {
+        const { x, z } = path(u);
+        return seen(x, z);
+      },
+      turn: (u) => {
+        const s = c.swings.find((q) => c.t + u > q.t - SQUARE && c.t + u < q.t + 0.3 && !AWAY.has(q.kind));
+        return wrap((s ? (s.yaw ?? 0) : this.want) - (this.fresh ? this.want : this.turn)) * hand;
+      },
+      feet: this.feet && this.feet.map((f) => {
+        const [at, go] = [seen(f.x - c.x, f.z - c.z), seen(f.vx - c.vx, f.vz - c.vz)];
+        return { ...at, vx: go.x, vz: go.z };
+      }),
+      habit: habitOf(c.skill, calm), calm, split: next === undefined || this.leapt === next ? null : next + SPLIT_TOP - c.t,
+    });
+    if (next !== undefined && this.mover.splits) this.leapt = next;
+    this.flow = this.mover.flow();
+    return by * hand;
+  }
 
   /** Steps and turns follow from how the body moves. `dt` in film time, `real` on the clock. */
   advance(c: Cue, dt: number, real: number): void {
@@ -465,11 +525,17 @@ export class Puppet {
     const ball = to(c.ball);
     this.ahead = far > CLOSE && Math.abs(ball) < (this.ahead ? 1.4 : 1.1);
     const five = c.five && c.t > c.five.from && c.t < c.five.at + TOGETHER ? c.five : null;
+    /** Which way they run, and how fast. In a recording somebody turns before they are up to speed. */
+    const soonTo = this.flowing > 0.5 && c.path ? c.path(SETS_OFF) : null;
+    const [toX, toZ] = soonTo ? [(c.vx + soonTo.x / SETS_OFF) / 2, (c.vz + soonTo.z / SETS_OFF) / 2] : [c.vx, c.vz];
+    const goes = Math.hypot(toX, toZ);
     /** Whoever runs turns the hips that way, and looks over the shoulder. */
     const hips = (front: number): number => {
-      const run = v > 0.8 ? wrap(Math.atan2(c.vx, c.vz) - base - front) : 0;
+      const run = goes > 0.8 ? wrap(Math.atan2(toX, toZ) - base - front) : 0;
       const side = Math.abs(run) > 2.6 ? (Math.abs(this.turn) > 0.3 ? Math.sign(this.turn) : racket) * Math.abs(run) : run;
-      return front + clamp(side, -HIPS, HIPS) * clamp((v - 0.8) / 2.4, 0, 1);
+      // By the rules the legs turn further than the hips. In a recording everything turns, and nobody was recorded who ran fast sideways.
+      const most = this.flowing > 0.5 ? mix(HIPS, ALONG, smooth((goes - 1.6) / 1.2)) : HIPS;
+      return front + clamp(side, -most, most) * clamp((goes - 0.8) / (this.flowing > 0.5 ? 1.8 : 2.4), 0, 1);
     };
     const away = swing !== undefined && AWAY.has(swing.kind);
     /** Around over the shoulder of the side where the ball is going to be. */
@@ -486,7 +552,14 @@ export class Puppet {
     // The short way around, or the way of the racket when both are as long.
     let turn = wrap(this.want - this.turn);
     if (Math.abs(turn) > 2.9) turn = Math.abs(turn) * (away ? over : racket);
+    const led = this.follows(c, dt);
+    this.spare = 0;
     if (this.fresh) this.turn = this.want;
+    else if (led !== null) {
+      const quick = swing ? 13 : mix(SWAYED, 9, smooth((goes - 1.5) / 1.5));
+      this.turn += clamp((swing ? 0 : led) + turn * (1 - Math.exp(-quick * dt)), -SPINS_AT * dt, SPINS_AT * dt);
+      this.spare = turn;
+    }
     else {
       const by = clamp(turn * (1 - Math.exp(-(swing ? 13 : 9) * dt)), -SPINS_AT * dt, SPINS_AT * dt);
       this.turn += by;
@@ -498,7 +571,7 @@ export class Puppet {
     const side = aside > 2.5 && Math.abs(this.legs) > 0.2 ? Math.sign(this.legs) : Math.sign(way);
     const least = mix(0.9, 1.9, clamp((aside - 1.6) / 1.1, 0, 1));
     const legs = side * Math.min(aside, LEGS) * clamp((v - least) / 0.9, 0, 1);
-    this.legs = this.fresh ? legs : clamp(this.legs + clamp((legs - this.legs) * (1 - Math.exp(-11 * dt)), -SPINS_AT * dt, SPINS_AT * dt), -1.6, 1.6);
+    this.legs = led !== null ? this.legs * Math.exp(-11 * dt) : this.fresh ? legs : clamp(this.legs + clamp((legs - this.legs) * (1 - Math.exp(-11 * dt)), -SPINS_AT * dt, SPINS_AT * dt), -1.6, 1.6);
     this.course = v > 0.05 ? Math.cos(way - this.legs) : 1;
     const across = Math.sqrt(1 - this.course ** 2);
     const shorter = mix(this.course < 0 ? mix(1, BACK, clamp(-3 * this.course, 0, 1)) : 1, SHUFFLE, clamp((across - 0.5) * 2, 0, 1));
@@ -531,8 +604,17 @@ export class Puppet {
       this.to.x += (at.x - this.to.x) * k;
       this.to.y += (at.y - this.to.y) * k;
       this.to.z += (at.z - this.to.z) * k;
+      if (this.stretch < 0.05) this.high = at.y;
+      const y = HEAVY * dt;
+      const e = Math.exp(-y);
+      const [off, by] = [this.high - at.y, this.stretch < 0.05 ? 0 : this.highs];
+      this.high = at.y + e * (off + (by + HEAVY * off) * dt);
+      this.highs = e * (by - (by + HEAVY * off) * y);
     }
-    this.stretch += (much - this.stretch) * (1 - Math.exp(-(much > this.stretch ? 16 : 6) * dt));
+    // Not at once: the body goes up and down with it, and that takes a push.
+    const reacts = 1 - Math.exp(-(much > this.stretch ? 24 : 9) * dt);
+    this.tries += (much - this.tries) * reacts;
+    this.stretch += (this.tries - this.stretch) * reacts;
     this.settle = Math.max(0, this.settle - real / 0.22);
     this.clock += real;
     this.mien.advance(c, real, swing !== undefined);
@@ -549,10 +631,32 @@ const OPEN = 0.5;
 export const TOGETHER = 0.5;
 /** How far the hips turn away from the ball in a sprint, how far a neck turns, and how fast a body can. */
 const HIPS = 1.15;
+/** The same for somebody who sprints as in a recording. */
+const ALONG = 2.4;
+/** Seconds ahead in which they look where they are going to run. */
+const SETS_OFF = 0.35;
 /** How far hips and legs turn away from the chest to run somewhere. */
 const LEGS = 1.3;
 export const NECK = 1.35;
 const SPINS_AT = 11;
+
+/** Seconds in which somebody joins in with a recording, or leaves it. */
+const JOINS = 0.35;
+/** How fast they turn to where they want to look, on top of how the recording turns. */
+const SWAYED = 3.5;
+/** The same for hips that go down or up for a ball that comes by, all the way as in a spring that never goes too far. */
+const HEAVY = 11;
+/** Seconds after the hit of the other pair in which a split step is the highest, and from how much of a professional on somebody makes a real one. */
+export const SPLIT_TOP = 0.07;
+/** And when they begin with it. */
+export const SPLIT_FROM = -0.28;
+const SPLITS = 0.35;
+/** How people wait for the ball: whoever plays for fun, whoever plays well, and anybody between two points. */
+const HABITS = { fun: { hip: 0.98, pitch: 0.24, wide: 0.42 }, pro: { hip: 0.94, pitch: 0.42, wide: 0.62 }, calm: { hip: 1, pitch: 0.03, wide: 0.26 } } as const;
+const habitOf = (skill: number, calm: number): Habit => {
+  const of = (k: keyof Habit): number => mix(mix(HABITS.fun[k], HABITS.pro[k], skill), HABITS.calm[k], calm);
+  return { hip: of('hip'), pitch: of('pitch'), wide: of('wide') };
+};
 
 /** The full turn before a stroke: how long before the ball it starts, and how long it takes. */
 export const SPIN = { from: 1.02, time: 0.62 };
