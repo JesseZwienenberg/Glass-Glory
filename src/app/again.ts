@@ -31,7 +31,7 @@ export function watchWith(d: Director, o: Partial<Watching>): void {
   watching.value = { ...watching.peek(), ...o };
   const { who, slow, paused } = watching.peek();
   Object.assign(d, { watch: who, slowly: slow, paused });
-  d.stay();
+  d.wake();
 }
 
 /** Somebody picks a camera, for this replay and for all that follow. A finger that turns the picture takes over only once: that also happens by accident. */
@@ -46,11 +46,11 @@ export function freshEyes(d: Director): void {
   d.on.takes = () => watchWith(d, { who: 'free', tip: false });
 }
 
-/** How far the picture of a replay is raised, as a share of the screen: the words are at the bottom. */
-export const RAISED = 0.05;
+/** How far the picture of a replay is raised, as a share of the screen: the words and the button to leave it are at the bottom. */
+export const RAISED = 0.1;
 
-/** Starts it. `whole`: from the serve and not only the end. `say` gets the words, and the director says when it is over (`on.end`). */
-export function showAgain(d: Director, film: Film, names: Names, whole: boolean, say: (a: Again) => void, lift = RAISED): void {
+/** Starts it. `whole`: from the serve and not only the end. `say` gets the words. It goes on over and over, until whoever watches leaves. */
+export function showAgain(d: Director, film: Film, names: Names, whole: boolean, say: (a: Again) => void): void {
   const what = rerunOf(film, whole);
   const more = what.from > 0;
   const { shout, line } = endingOf(film, names);
@@ -58,7 +58,8 @@ export function showAgain(d: Director, film: Film, names: Names, whole: boolean,
   let [ended, was] = [false, false];
   d.target = null;
   d.marks = null;
-  d.on.again = (m, none, end) => {
+  d.on.again = (m, none, end, first) => {
+    if (first) [ended, was] = [false, false];
     // How it ended is for the last ball, or for what comes after the last thing from close by. When the other side still got a racket on the deciding ball, that comes first,
     // unless nothing comes after it any more.
     ended ||= end || (m ? m.stroke === last : was);
@@ -70,7 +71,7 @@ export function showAgain(d: Director, film: Film, names: Names, whole: boolean,
       say({ what: m.plain ? shotText(shot, contact.kind).name : momentName(film, m), who: names.names[hitter]!, more });
     }
   };
-  d.rerun(film, what, lift);
+  d.rerun(film, what, RAISED);
   // It starts right away, however the last one was left.
   if (watching.peek().paused) watchWith(d, { paused: false });
 }

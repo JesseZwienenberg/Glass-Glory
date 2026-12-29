@@ -41,15 +41,12 @@ export function Points({ shown, count, every, setEvery, open }: PointsProps) {
   );
 }
 
-/** How far the picture is raised, as a share of the screen: there is a row of buttons under the words. */
-const RAISED = 0.1;
-
 /** One of them, back on court, and the others of the list from there. */
 export function PointAgain({ p, among, names, go }: { p: Played; among: readonly Played[]; names: Names; go: (p: Played | null) => void }) {
   const [again, say] = useState<Again>({ what: '', who: '' });
   const leave = (): void => go(null);
   useBack(leave, LAYER.page);
-  const run = (whole: boolean): void => showAgain(theDirector(), p.film, names, whole, say, RAISED);
+  const run = (whole: boolean): void => showAgain(theDirector(), p.film, names, whole, say);
   // The camera stays for all points that I look at now.
   useEffect(() => {
     freshEyes(theDirector());
@@ -74,7 +71,7 @@ export function PointAgain({ p, among, names, go }: { p: Played; among: readonly
       <Replay again={again} whole={() => run(true)}>
         <div class="go">
           <button type="button" class="tool" aria-label="Previous point" disabled={!was} onClick={() => go(was!)}><Back /></button>
-          <button type="button" class="play" onClick={() => run(false)}>Watch again</button>
+          <button type="button" class="play" onClick={leave}>Done</button>
           <button type="button" class="tool" aria-label="Next point" disabled={!next} onClick={() => go(next!)}><Next /></button>
         </div>
       </Replay>

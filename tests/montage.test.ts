@@ -29,7 +29,7 @@ describe('a point that plays itself', () => {
       const on: Events = {};
       const director = {
         on, untricked: false, me: 0, t: 0, target: null, marks: null, view: 'behind',
-        roll: (f: Film, _: PlayOptions) => { film = f; }, approach: (_: Film, least: number) => least, flows: false, skip: (then: () => void) => then(), layers: () => {}, stay: () => {}, setTags: () => {}, replay: () => {},
+        roll: (f: Film, _: PlayOptions) => { film = f; }, approach: (_: Film, least: number) => least, flows: false, skip: (then: () => void) => then(), layers: () => {}, wake: () => {}, setTags: () => {}, replay: () => {},
       } as unknown as Director;
       const s = new Session(newSave(setupFor(seed), 0));
       const p = new Play(s, names, director, { changed: () => {}, played: () => {}, done: () => {} });
@@ -53,7 +53,7 @@ describe('a point that plays itself', () => {
           const skipped = p.skipped.value;
           director.on.end!();
           // What was special about it comes by once more, and by then its winner is known.
-          if ((p.phase.value as string) === 'replay') director.on.end!();
+          if ((p.phase.value as string) === 'replay') p.tap();
           // The rest of the points follows, and the next one starts at the right score.
           if (skipped > 1) moved++;
           expect(p.score.value.played).toBe(s.score.played);
@@ -64,7 +64,7 @@ describe('a point that plays itself', () => {
           director.on.over!();
           (p as unknown as { then: () => void }).then = () => (p as unknown as { finishPoint: () => void }).finishPoint();
           director.on.end!();
-          if ((p.phase.value as string) === 'replay') director.on.end!();
+          if ((p.phase.value as string) === 'replay') p.tap();
         }
       }
     }
