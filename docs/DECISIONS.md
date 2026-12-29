@@ -607,6 +607,13 @@ One line each: what was chosen, and why.
 - **Off at the lightest graphics setting, and shadows and mirrors have clothes at rest**: nobody sees the hem of a shadow move, and a phone that struggles should lose this first.
 - **A body cuts a corner at the gate instead of obeying the fence to the centimetre**: for a tenth of a second somebody may be up to a few decimetres off their way there, because turning on the spot at full speed is what looked wrong.
 - **An arm goes through the fence for a moment when the ball is hit right beside it**, and the racket stays on the ball: a racket that misses the ball is seen by everybody, and a hand in the wire by nobody.
+- **A last long step is a ball of its own kind of bad, and not a longer arm** (Jesse: they do reach it, but loose and high, and will be punished): with 40 cm more reach for every stroke players at level 0 would simply cover the court, and pressure would be worth nothing. This way they win 20 to 24 of those points in 100.
+- **Good players get 40 cm further, and weak ones 15**: it is about timing and strength in the legs, and Jesse felt it above all at level 0.
+- **Nobody throws themselves at a ball that is beside them already**: with that, a ball from close by was easy to return again, and Jesse had asked for the opposite that morning.
+- **The way via their own glass is there more often** (Jesse: "a very great player would have been able to make an attempt"): the step counts 1.2 times as far for it. That makes about 30 attempts in a match at level 0, and it was 21.
+- **They stay down for up to 1.6 seconds longer**: without that the next ball was reached just as well, and whoever stretched won 3 in 10.
+- **A replay says how the point ended on its last picture, also when that is of the ball before the last**: when the other side still got a racket on the winner, the words never came.
+- **A block of a ball above the head is a stroke of its own, straight up** (`UP` in `motion.ts`): returns at full stretch come over the net high, so this happens more now, and with the racket aside people jumped 80 centimetres for it.
 - **One smash on the list, and its topspin makes it a kick** (Jesse, 29 December): the bar goes from flat to all the topspin there is, and the shot, the circle and the target follow it without a jump.
 - **The engine keeps a smash and a kick apart**: old points, signatures, computer players, the stroke of the body and the words all know them, and for whoever plays there is no difference, because the one ends where the other begins.
 - **The kick keeps its numbers and the smash with a lot of topspin gives way**: computer players play a kick in half of their smashes and hardly ever a smash with much topspin, so the balance stays what it was.

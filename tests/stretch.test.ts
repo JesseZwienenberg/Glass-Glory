@@ -1,0 +1,237 @@
+/** A last long step to a ball that is just out of reach (`Rules.Stretch`): who gets there, what comes of it, and what it looks like. */
+import * as THREE from 'three';
+import { describe, expect, test } from 'vitest';
+import { bodyOf, dress } from '../src/data/cast.ts';
+import { hurrySays } from '../src/match/explain.ts';
+import { ballAt, newFilm, shoot, type Film } from '../src/match/film.ts';
+import { feelOf } from '../src/match/options.ts';
+import { BEHIND, Contact, KINDS, Kind, LAST_DITCH, findContacts } from '../src/sim/contact.ts';
+import { contextOf, playBy, type PointContext } from '../src/sim/context.ts';
+import { CRAFT, NOW, Rules } from '../src/sim/craft.ts';
+import { LUNGE, legsOf, shortBy, timeToReach, type Body } from '../src/sim/movement.ts';
+import { Flight, simulate } from '../src/sim/physics.ts';
+import { makePlayer, mindOf, plainPlayer } from '../src/sim/players.ts';
+import { decide } from '../src/sim/policy.ts';
+import { previewShot } from '../src/sim/preview.ts';
+import { Rally, newChoice, recoverDelay } from '../src/sim/rally.ts';
+import { Rng } from '../src/sim/rng.ts';
+import { floatOf, gauge, legalShots, paceOf, spreadFactor, strokeOf } from '../src/sim/shots.ts';
+import type { SimPlayer } from '../src/sim/types.ts';
+import { B } from '../src/view/figure.ts';
+import { farTo } from '../src/view/lunge.ts';
+import { Troupe } from '../src/view/troupe.ts';
+import './on-disk.ts';
+
+const context = (rating: number, seed = 1, rules: Rules = NOW): PointContext => {
+  const p = (k: number): SimPlayer => makePlayer({ id: `l${seed}-${k}`, rating });
+  const ctx = contextOf([{ players: [p(0), p(1)], chemistry: 0.5, tactic: 'balanced' }, { players: [p(2), p(3)], chemistry: 0.5, tactic: 'balanced' }], mindOf);
+  if (rules !== NOW) playBy(ctx, rules);
+  return ctx;
+};
+/** A drive from the back of the court that goes past player 2, who stands at the net so many metres beside it. */
+function passes(ctx: PointContext, beside: number, vy = 15.5): Contact[] {
+  const seat = ctx.seats[2]!;
+  const f = simulate(new Flight(), ctx.physics, 0, { x: 0, y: -9, z: 1.2, vx: 0, vy, vz: 3.1, wx: 0, wy: 0, wz: 0 }, new Rng(1));
+  const b: Body = { x: beside, y: 2, vx: 0, vy: 0, delay: seat.legs.reaction, tx: beside, ty: 2, since: 0 } as Body;
+  const out = Array.from({ length: KINDS + 1 }, () => new Contact());
+  findContacts(f, 1, b, seat.legs, false, 0, 0, out);
+  for (const c of out) if (c.ok) gauge(seat.player, c, ctx.rules);
+  return out;
+}
+/** How far beside them a ball may pass at the most for them to get a racket on it: without a last long step, and with one. */
+function reach(ctx: PointContext): [number, number] {
+  let [plain, all] = [0, 0];
+  for (let x = 0.5; x < 5; x += 0.02) {
+    const list = passes(ctx, x).filter((c) => c.ok && c.y < 4);
+    if (list.some((c) => c.lunge === 0)) plain = x;
+    if (list.length > 0) all = x;
+  }
+  return [plain, all];
+}
+/** Points between computer players, with every ball that is played in them. */
+function points(rating: number, count: number, each: (r: Rally, c: Contact, film: Film) => void, rules: Rules = NOW): Film[] {
+  return Array.from({ length: count }, (_, seed) => {
+    const r = new Rally(context(rating, seed, rules)).start(seed, seed % 4, seed % 2 === 0);
+    r.history = [];
+    const film = newFilm(r);
+    while (!r.over) {
+      const ch = decide(r, newChoice());
+      each(r, r.contacts[ch.contact]!, film);
+      shoot(film, r, ch);
+    }
+    return film;
+  });
+}
+
+describe('a last long step', () => {
+  test('gets everybody to a ball that is a little further, and good players the furthest', () => {
+    const [best, weak] = [legsOf(plainPlayer('a', 0).attributes), legsOf(plainPlayer('a', 8).attributes)];
+    expect(best.lunge).toBeCloseTo(LUNGE.best, 1);
+    expect(weak.lunge).toBeCloseTo(LUNGE.least, 1);
+    expect(legsOf(plainPlayer('a', 0).attributes, 1).lunge).toBeLessThan(best.lunge * 0.75);
+    const more = [0, 4, 7.5].map((rating) => {
+      const [plain, all] = reach(context(rating));
+      return all - plain;
+    });
+    expect(more[0]).toBeGreaterThan(0.3);
+    expect(more[0]).toBeGreaterThan(more[1]!);
+    expect(more[1]).toBeGreaterThan(more[2]!);
+    expect(more[2]).toBeGreaterThan(0.08);
+  });
+
+  test('was not there before, and points from then have none', () => {
+    const ctx = context(0, 1, Rules.Ready);
+    expect(ctx.seats.every((s) => s.legs.lunge === 0)).toBe(true);
+    const [plain, all] = reach(ctx);
+    expect(all).toBe(plain);
+    points(0, 25, (_, c) => expect(c.lunge).toBe(0), Rules.Ready);
+  });
+
+  test('is only for a ball that they can not get in a better way', () => {
+    let seen = 0;
+    points(0, 60, (r) => {
+      if (!r.contacts.some((c) => c.ok && c.lunge > 0)) return;
+      seen++;
+      const { legs } = r.ctx.seats[r.hitter]!;
+      const b = r.bodies[r.hitter]!;
+      for (const c of r.contacts) {
+        if (!c.ok) continue;
+        if (c.lunge === 0) {
+          expect(c.comfort).toBeLessThanOrEqual(c.kind === Kind.Behind || c.kind === Kind.Legs ? LAST_DITCH.boast : LAST_DITCH.enough);
+          continue;
+        }
+        expect(c.lunge).toBeLessThanOrEqual(1);
+        expect(c.z).toBeLessThanOrEqual(LAST_DITCH.high);
+        // They have read it, and there is time to get the racket all the way out.
+        const most = legs.lunge * (c.kind === Kind.Behind ? BEHIND.lunge : 1);
+        expect(c.t - b.since).toBeGreaterThan(b.delay);
+        expect(timeToReach(b, legs, c.x, c.y)).toBeGreaterThan(c.t - b.since);
+        expect(shortBy(b, legs, c.x, c.y, c.t - b.since)).toBeLessThan(legs.stretch + most + (c.kind === Kind.Behind ? BEHIND.reach : 0) + 0.35);
+      }
+    });
+    expect(seen).toBeGreaterThan(20);
+  });
+
+  test('does not help with a ball from right in front of them that is too fast', () => {
+    const ctx = context(0);
+    const seat = ctx.seats[2]!;
+    for (let x = 0.3; x < 1.4; x += 0.1) {
+      const f = simulate(new Flight(), ctx.physics, 0, { x: 0, y: -1.4, z: 1.2, vx: 0, vy: 24, vz: 0.4, wx: 0, wy: 0, wz: 0 }, new Rng(1));
+      const out = Array.from({ length: KINDS + 1 }, () => new Contact());
+      findContacts(f, 1, { x, y: 2, vx: 0, vy: 0, delay: seat.legs.reaction, tx: x, ty: 2, since: 0 } as Body, seat.legs, false, 0, 0, out);
+      expect(out[Kind.Volley]!.ok && out[Kind.Volley]!.lunge > 0).toBe(false);
+    }
+  });
+
+  test('comes back loose, slow and high, and leaves them on the floor for longer', () => {
+    const ctx = context(0);
+    const [plain, all] = reach(ctx);
+    const own = passes(ctx, plain - 0.5).find((c) => c.ok && c.kind === Kind.Volley)!;
+    const far = passes(ctx, all).find((c) => c.ok && c.y < 4)!;
+    expect([own.lunge, own.floats]).toEqual([0, 0]);
+    expect(far.lunge).toBeGreaterThan(0.8);
+    const stroke = strokeOf(ctx.seats[2]!.skills, { shot: 'volley', risk: 'normal', power: 1, spin: 0 });
+    const lob = strokeOf(ctx.seats[2]!.skills, { shot: 'lob', risk: 'normal', power: 0, spin: 0 });
+    expect(spreadFactor(stroke, far, 1, 0, -7)).toBeGreaterThan(2 * spreadFactor(stroke, own, 1, 0, -7));
+    expect(paceOf(stroke, far)).toBeLessThan(CRAFT.lunge.pace + 1);
+    expect(paceOf(stroke, own)).toBeGreaterThan(paceOf(stroke, far) + 3);
+    expect(floatOf(far, stroke)).toBeGreaterThan(0.6);
+    expect(floatOf(far, lob)).toBe(0);
+    expect(recoverDelay(stroke, far)).toBeGreaterThan(recoverDelay(stroke, own) + 1);
+    // They get under it and no more.
+    for (const { name } of legalShots(far, false)) expect(['volley', 'lob', 'ground', 'boast']).toContain(name);
+  });
+
+  test('happens a lot at a high level and less below it, off their own glass too, and the others usually win the point', () => {
+    const count = (rating: number): { all: number; glass: number; won: number } => {
+      const n = { all: 0, glass: 0, won: 0 };
+      for (const film of points(rating, 150, () => {})) {
+        film.strokes.forEach((s) => {
+          if (!(s.contact.lunge > 0)) return;
+          n.all++;
+          if (s.contact.kind === Kind.Behind) n.glass++;
+          if (film.over!.winner === (s.hitter < 2 ? 0 : 1)) n.won++;
+        });
+      }
+      return n;
+    };
+    const [best, weak] = [count(0), count(7)];
+    expect(best.all).toBeGreaterThan(35);
+    expect(best.all).toBeGreaterThan(1.7 * weak.all);
+    expect(best.glass).toBeGreaterThan(5);
+    expect(best.won / best.all).toBeLessThan(0.4);
+    expect(best.won).toBeGreaterThan(0);
+  });
+});
+
+describe('on my screen', () => {
+  test('it says so, and the preview counts with it', () => {
+    const chances: number[] = [];
+    let seen = 0;
+    points(0, 60, (r, c) => {
+      if (!(c.lunge > 0) || seen > 20) return;
+      seen++;
+      expect(feelOf(c)).toBe('At full stretch');
+      const ch = decide(r, newChoice());
+      expect(hurrySays(r, ch)).toMatch(/^At full stretch/);
+      chances.push(previewShot(r, ch).chanceIn);
+    });
+    expect(seen).toBeGreaterThan(15);
+    // Most of them do go in: it is the next ball that they pay for.
+    const mean = chances.reduce((a, b) => a + b, 0) / seen;
+    expect(mean).toBeGreaterThan(0.65);
+    expect(mean).toBeLessThan(0.95);
+  });
+
+  test.each([false, true])('the racket is on the ball with one foot far ahead and the hips low, and no foot glides (left-handers: %s)', (left) => {
+    const films = points(0, 60, () => {}).filter((f) => f.strokes.some((s) => s.contact.lunge > 0)).slice(0, 12);
+    expect(films.length).toBe(12);
+    const troupe = new Troupe();
+    troupe.cast(['a', 'b', 'c', 'd'].map((id, i) => dress(id, bodyOf(id), i < 2)), [left, left, left, left], () => ({ group: new THREE.Group(), leave() {} }));
+    for (const f of films) {
+      f.left.fill(left);
+      const s = f.strokes.find((x) => x.contact.lunge > 0)!;
+      const { figure, puppet } = troupe.actors[s.hitter]!;
+      const bone = (b: number): THREE.Vector3 => new THREE.Vector3().setFromMatrixPosition(figure.bones[b]!.matrixWorld);
+      const sweet = (): THREE.Vector3 => new THREE.Vector3(0, figure.dims.sweet, 0).applyMatrix4(figure.bones[B.racket]!.matrixWorld);
+      let was: { racket: THREE.Vector3; hips: THREE.Vector3; feet: { x: number; z: number; k: number }[] } | null = null;
+      let hit = false;
+      for (let t = s.at - 1.1; t < s.at + 0.8;) {
+        const dt = t < s.at - 1e-6 && t + 1 / 60 > s.at ? s.at - t : 1 / 60;
+        t += dt;
+        const [, x, y, z] = ballAt(f, t);
+        troupe.update(f, t, dt, { x, y: z, z: -y });
+        const now = { racket: sweet(), hips: bone(B.pelvis), feet: puppet.feet!.map((q) => ({ ...q })) };
+        // No faster than people are, and nothing jumps when the stroke is over.
+        if (was && dt > 0.004 && t > s.at - 0.4) {
+          expect(now.hips.distanceTo(was.hips) / dt).toBeLessThan(9);
+          if (t > s.at + 0.3) expect(now.racket.distanceTo(was.racket) / dt).toBeLessThan(20);
+          now.feet.forEach((q, i) => {
+            const old = was!.feet[i]!;
+            if (q.k < 0 && old.k < 0) expect(Math.hypot(q.x - old.x, q.z - old.z)).toBeLessThan(0.01);
+          });
+        }
+        was = now;
+        if (Math.abs(t - s.at) > 1e-6) continue;
+        hit = true;
+        const { contact: c } = s;
+        expect(now.racket.distanceTo(new THREE.Vector3(c.x, c.z, -c.y))).toBeLessThan(0.01);
+        // The foot on the side of the racket is down, out there near the ball. The other one may come along with somebody who runs into it.
+        const front = now.feet[1]!;
+        if (c.z < 1.4) {
+          expect(front.k).toBeLessThan(0);
+          expect(Math.hypot(front.x - c.x, front.z + c.y)).toBeLessThan(0.95);
+          expect(Math.hypot(now.hips.x - c.x, now.hips.z + c.y)).toBeGreaterThan(0.85);
+        }
+        expect(now.hips.y).toBeLessThan(figure.dims.hipY + (c.z > 1.4 ? 0.4 : 0));
+      }
+      expect(hit).toBe(true);
+    }
+  });
+
+  test('the further it is, the further they are from it, and a high ball is taken from closer by', () => {
+    const to = { x: 1, z: 0 };
+    expect(farTo({ much: 1, to }, 0.5)).toBeGreaterThan(farTo({ much: 0.1, to }, 0.5) + 0.1);
+    expect(farTo({ much: 1, to }, 1.9)).toBeLessThan(farTo({ much: 1, to }, 1));
+  });
+});

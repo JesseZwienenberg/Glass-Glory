@@ -30,13 +30,20 @@ const depthOf = (c: Choice): string => (Math.abs(c.ty) > 6.6 ? 'deep' : Math.abs
 
 /** Why a hard swing does not give a hard ball, or nothing. */
 export const slowSays = (r: Rally, ch: Choice, { slowed }: ShotPreview): string =>
-  powerOf(ch) >= 0.4 && slowed > 0.3 && r.contacts[ch.contact]!.z < 1 ? 'Too low to hit it hard: it has to get up over the net first.' : '';
+  r.contacts[ch.contact]!.lunge === 0 && powerOf(ch) >= 0.4 && slowed > 0.3 && r.contacts[ch.contact]!.z < 1 ? 'Too low to hit it hard: it has to get up over the net first.' : '';
 
 /** From how hard a ball it is worth a word that it goes another way. */
 const HARD = 0.5;
+/** A ball that I only get to with a last long step. */
+const stretchSays = (ch: Choice): string =>
+  ch.shot === 'boast' ? 'At full stretch: you can only flick it into the glass, and hope that it comes over.'
+    : SHOT_SPECS[ch.shot].apex > 0 ? 'At full stretch: a lob gives you time to get back, but it can land anywhere.'
+      : powerOf(ch) >= 0.4 ? 'At full stretch there is no swing in it, so more power hardly makes it faster.'
+        : 'At full stretch: you only just get under it, so it goes loose and high over the net.';
 /** What a ball that comes hard, or too soon, does to this choice, or nothing. */
 export function hurrySays(r: Rally, ch: Choice): string {
   const c = r.contacts[ch.contact]!;
+  if (c.lunge > 0) return stretchSays(ch);
   if (c.kind === Kind.Overhead && c.time < Infinity && legalShots(c, r.isReturn).length === 1) return 'You are not ready for a bandeja or a víbora yet: only a quick smash.';
   if (c.stiff === 0 || ch.shot === 'boast' || ch.shot === 'sidewall') return '';
   // A ball from far aside can't go back quite the way it came: that would be into the side fence.

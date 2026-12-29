@@ -74,6 +74,11 @@ const OUT_THERE = [1.7, 0.6] as const;
 /** The air slows a ball that is so long on its way, and on paper it doesn't. */
 const LAGS = 0.93;
 
+/**
+ * A last long step (`Legs.lunge`) saves this many seconds for every metre of it, and an answer that takes one counts as this `share` of an answer: it comes back, but loose and high.
+ */
+export const STRETCHED = { saves: 0.22, share: 0.6 };
+
 /** See `Physics.arm`. */
 let arm = true;
 
@@ -351,6 +356,8 @@ export function foreseeReply(
   const fetched = soft(beyond);
   reply.over = over * (1 - early) * (1 - fetched);
   reply.reach = early + (1 - over) * Math.max(0, soft(Math.max(before, most)) - early) + over * (1 - early) * fetched;
+  const lunge = Math.max(seats[first]!.legs.lunge, seats[first + 1]!.legs.lunge) * STRETCHED.saves;
+  if (lunge > 0 && reply.reach < 1) reply.reach += STRETCHED.share * Math.max(0, (1 - over) * soft(Math.max(before, most) + lunge) + over * soft(before + lunge) - reply.reach);
   if (reply.score === 0) {
     reply.kind = Kind.Ground;
     reply.slack = 0;
