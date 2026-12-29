@@ -12,9 +12,20 @@ const POST = 0.36;
 const NET = 0.35;
 const BACK = 9.72;
 const FAR = 10.3;
-/** In the middle of the gate somebody may be past the line of the fence by this much for every metre from its sides, so that nothing jumps when they are through. */
-const WIDENS = 4;
-const past = (deep: number): number => Math.max(0, WIDENS * Math.min(deep - POST, GATE - BODY - deep));
+/** How far from the net somebody goes through the gate, and this much more or less is all right. */
+const MIDDLE = 0.48;
+const ASIDE = 0.05;
+
+/**
+ * How far from the line of the fence a body stays when it passes something round of size `r`, `u` metres before the middle of that: not right around
+ * it, but along a line that starts `from` metres before it. Right around it they would have to turn a corner in one picture.
+ */
+function around(u: number, r: number, from: number): number {
+  if (u <= 0) return r;
+  return u < (r * r) / from ? Math.sqrt(r * r - u * u) : ((from - u) * r) / Math.sqrt(from * from - r * r);
+}
+/** How far from the line of the fence a body is at the least, this deep in its own half: between the post of the net and the end of the wire. Less than 0 is on the other side of it. */
+const least = (deep: number): number => Math.max(around(GATE - Math.abs(deep), BODY, GATE - MIDDLE - ASIDE), around(deep, POST, MIDDLE - ASIDE));
 
 /** How much more room somebody needs than the middle of a body does, in metres: beside the wire and the glass at the side, at the net and at the glass behind them. */
 export interface Room { side: number; net: number; back: number }
@@ -40,28 +51,15 @@ export function giveRoom(is: Room, joints: Iterable<readonly [number, number, nu
 }
 
 /**
- * Keeps a body clear of net, glass, fence and posts, on the side of the fence where it is, and on its own `end` of the court: 1 or -1. Around the end of
- * the wire and around the post of the net it slides, by the shortest way.
+ * Keeps a body clear of net, glass, fence and posts, on the side of the fence where it is, and on its own `end` of the court: 1 or -1. Beside the
+ * end of the wire and the post of the net it only moves sideways: whoever walks along the fence goes on as they went.
  */
 export function clear(p: P2, out: boolean, end = Math.sign(p.z), more: Room = NONE): P2 {
   const way = out ? 1 : -1;
-  let deep = out ? clamp(p.z * end, -FAR, FAR) : clamp(p.z * end, NET + more.net, BACK - more.back);
-  /** Metres from the line of the fence, on the side where they are. */
-  let off = (Math.abs(p.x) - HALF_WIDTH) * way;
-  const beyond = Math.abs(deep) - GATE;
-  if (beyond >= 0) off = Math.max(off, BODY + more.side * smooth(beyond / 0.4));
-  else {
-    off = Math.max(off, -past(deep));
-    const far = Math.max(1e-6, Math.hypot(off, beyond));
-    if (far < BODY) {
-      off *= BODY / far;
-      deep = Math.sign(deep) * (GATE + (beyond * BODY) / far);
-    }
-    // Beside the court somebody may run on past the net, and that isn't their gate any more.
-    const post = Math.max(1e-6, Math.hypot(off, deep));
-    if (deep < 0) off = Math.max(off, POST);
-    else if (post < POST) [off, deep] = [(off * POST) / post, (deep * POST) / post];
-  }
+  // In the gate there is no net any more.
+  const net = NET + more.net * smooth((HALF_WIDTH - Math.abs(p.x)) / 0.5);
+  const deep = out ? clamp(p.z * end, -FAR, FAR) : clamp(p.z * end, net, BACK - more.back);
+  const off = Math.max((Math.abs(p.x) - HALF_WIDTH) * way, least(deep) + more.side * smooth((Math.abs(deep) - GATE) / 0.4));
   return { x: Math.sign(p.x) * (HALF_WIDTH + off * way), z: end * deep };
 }
 
@@ -78,31 +76,39 @@ function between(p: P2, beyond: boolean, end: number, more: Room): boolean {
 export function towards(now: P2, out: boolean, to: P2, beyond: boolean, end: number, most: number, more: Room = NONE): P2 & { out: boolean } {
   const is = out !== beyond && between(now, beyond, end, more) ? beyond : out;
   const goal = clear(is === beyond ? to : { x: Math.sign(beyond ? to.x : now.x) * HALF_WIDTH, z: end * clamp(now.z * end, MIDDLE - ASIDE, MIDDLE + ASIDE) }, is, end, more);
-  const far = Math.hypot(goal.x - now.x, goal.z - now.z) / most;
-  return { ...(far > 1 ? clear({ x: now.x + (goal.x - now.x) / far, z: now.z + (goal.z - now.z) / far }, is, end, more) : goal), out: is };
+  const step = (share: number): P2 => (share < 1 ? clear({ x: now.x + (goal.x - now.x) * share, z: now.z + (goal.z - now.z) * share }, is, end, more) : goal);
+  const far = (p: P2): number => Math.hypot(p.x - now.x, p.z - now.z);
+  let share = Math.min(1, most / Math.max(1e-6, far(goal)));
+  let next = step(share);
+  // Around the end of the wire the way is longer than the straight line that they wanted to go.
+  for (let i = 0; i < 2 && far(next) > most; i++) next = step((share *= most / far(next)));
+  return { ...next, out: is };
 }
-/** Metres from the net to the middle of what a gate leaves free for a body, and how far from there somebody may go through it. */
-const MIDDLE = (POST + GATE - BODY) / 2;
-const ASIDE = 0.1;
 
 /**
  * A body stands where its stroke wants it, and that can be a metre from where the engine has them. While the engine takes somebody through the
  * gate (`spot`, on the court), the body goes through there with them, and not through the wire beside it or over the net. `end` is their own end.
  */
-export function through(p: P2, spot: { x: number; y: number; out?: boolean }, end: number): P2 {
+export function through(p: P2, spot: { x: number; y: number }, end: number): P2 {
   const x = Math.abs(spot.x);
   const past = x - HALF_WIDTH;
-  const deep = -spot.y * end;
-  // Whoever goes on past the net turns around the post, so they are in the gate a little longer.
-  const turn = AROUND * smooth((0.5 - deep) / 0.4);
-  const k = 1 - smooth(past < 0 ? -past / 0.8 : spot.out ? (past - turn) / 0.38 : 0);
-  if (k === 0) return p;
+  const y = Math.abs(spot.y);
   const side = Math.sign(spot.x);
-  const near = smooth((1.6 - Math.abs(spot.y)) / 0.6);
-  // No further from the net than the engine has them yet, or they would shoot ahead. And right at the line where a body gets through without waiting.
-  const most = mix(Math.max(GATE - BODY, Math.abs(spot.y)), MIDDLE + ASIDE, smooth((past + 0.5) / 0.4) * smooth((GATE - Math.abs(spot.y)) / 0.3));
-  const least = mix(-most, Math.min(deep, most) - 0.3, near);
-  return { x: side * mix(p.x * side, clamp(p.x * side, x - 0.2, x + 0.2), k * near), z: end * mix(p.z * end, clamp(p.z * end, least, most), k) };
+  // Whoever goes on past the net turns around the post, so they are in the gate a little longer.
+  const turn = AROUND * smooth((0.5 + spot.y * end) / 0.4);
+  const k = 1 - smooth(past < 0 ? -past / 0.8 : (past - turn) / 0.38);
+  const near = smooth((1.6 - y) / 0.6);
+  /** 1 right at the line, where they are exactly as far as the engine has them, and in the middle of the gate. */
+  const at = smooth((past + 0.4) / 0.3);
+  const most = mix(Math.max(GATE - BODY, y), MIDDLE, at * smooth((1.5 - y) / 0.8));
+  const deep = clamp(p.z * end, mix(-most, Math.min(-spot.y * end, most) - 0.3 * (1 - at), near), most);
+  const wide = 0.2 * (1 - at);
+  const across = mix(p.x * side, clamp(p.x * side, x - wide, x + wide), k * near);
+  return {
+    // The stroke doesn't pull them back in when they are out, or out when they are in.
+    x: side * mix(across, past > 0 ? Math.max(across, x - 0.2) : Math.min(across, x + 0.2), near),
+    z: end * mix(p.z * end, deep, k),
+  };
 }
 /** How far beside the fence the way around the post turns, as in `gateFor` in `src/sim/movement.ts`. */
 const AROUND = 0.28;

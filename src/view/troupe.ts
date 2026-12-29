@@ -29,6 +29,8 @@ interface Actor {
   lunge: Step;
   /** Where they would be if nothing was in the way. */
   wish: P2;
+  /** Metres per second at which they moved in the last picture. */
+  pace: number;
   /** How much room their arms and legs need beside the fence, the glass and the net. */
   room: Room;
   /** The body is outside the fence. The engine may have somebody on the other side a moment earlier. */
@@ -104,7 +106,7 @@ export class Troupe {
         puppet: new Puppet(seat, left[seat] ?? false),
         cue: { t: 0, x: 0, z: 0, vx: 0, vz: 0, swings: [], splits: [], mood: 0, endAt: Infinity, ball: { x: 0, y: 1, z: 0 }, keen: false, them: { x: 0, z: 0 }, relaxed: false, skill: 0 },
         entry: enter(figure),
-        was: { x: 0, z: 0 }, shift: { ...STILL }, lunge: { ...STILL }, wish: { x: 0, z: 0 }, room: { side: 0, net: 0, back: 0 }, out: false,
+        was: { x: 0, z: 0 }, shift: { ...STILL }, lunge: { ...STILL }, wish: { x: 0, z: 0 }, pace: 0, room: { side: 0, net: 0, back: 0 }, out: false,
       });
     });
     this.film = null;
@@ -218,7 +220,7 @@ export class Troupe {
       const p = standing(film, seat, left, swings, t);
       for (const s of swings) if (Math.abs(s.t - t) < CLOSE_TO) s.stands = standing(film, seat, left, swings, s.t);
       const inPlay = { ...place(film, seat, t, spot) };
-      let out = inPlay.out ?? false;
+      let out = isOutside(inPlay.x);
       was.x = p.x;
       was.z = p.z;
       p.x += shift.x;
@@ -259,6 +261,7 @@ export class Troupe {
       if (cut) {
         a.out = isOutside(x);
         Object.assign(a.wish, { x, z });
+        a.pace = 0;
         Object.assign(a.room, { side: 0, net: 0, back: 0 });
         ({ x, z } = clear({ x, z }, a.out, -looks(seat)));
         c.vx = walk ? onWay.vx : 0;
@@ -266,11 +269,15 @@ export class Troupe {
         a.puppet.reset();
       } else if (dt > 1e-5) {
         // As fast as their place moves, and a little faster while they are behind.
-        const most = Math.min(AT_MOST, Math.hypot(x - a.wish.x, z - a.wish.z) / dt + CATCHES * Math.hypot(x - c.x, z - c.z));
+        const free = Math.min(AT_MOST, Math.hypot(x - a.wish.x, z - a.wish.z) / dt + CATCHES * Math.hypot(x - c.x, z - c.z));
+        // Right behind the gate their stroke wants them a metre further at once. There they set off like people do.
+        const calm = atGate(c);
+        const most = calm > 0 ? Math.min(free, mix(AT_MOST, RUNS, calm), Math.max(a.pace, SETS_OFF) + GAINS * dt) : free;
         Object.assign(a.wish, { x, z });
         const was = a.out;
         ({ x, z, out: a.out } = towards(c, was, { x, z }, out, -looks(seat), most * dt, a.room));
         if (a.out !== was) a.room.side = 0;
+        a.pace = Math.hypot(x - c.x, z - c.z) / dt;
         const k = 1 - Math.exp(-28 * dt);
         c.vx += ((x - c.x) / dt - c.vx) * k;
         c.vz += ((z - c.z) / dt - c.vz) * k;
@@ -541,12 +548,19 @@ const ROAMS = 0.15;
 export function standsAt(film: Film, seat: number, t: number): P2 {
   const p = standing(film, seat, film.left[seat] ?? false, swingsOf(strokesNear(film, t), seat), t);
   const at = place(film, seat, t, spot);
-  return clear(through(p, at, -looks(seat)), at.out ?? false, -looks(seat));
+  return clear(through(p, at, -looks(seat)), isOutside(at.x), -looks(seat));
 }
 /** Nobody moves faster than this in the picture, in m/s: where two rules about the fence meet, a body catches up instead of jumping. */
 const AT_MOST = 10.5;
 /** And for every metre that they are behind, this many metres per second faster than their place. */
 const CATCHES = 9;
+/** In the gate and right beside it nobody gets faster by more than this many m/s every second, from a walk of so many m/s on. */
+const GAINS = 22;
+const SETS_OFF = 3;
+/** And nobody goes faster there than this. */
+const RUNS = 7;
+/** 1 there and 0 a few steps further. */
+const atGate = (p: P2): number => 1 - smooth((Math.max(Math.abs(Math.abs(p.x) - HALF_WIDTH), Math.abs(p.z) - 1) - 1) / 1.5);
 /** Metres past the line of the fence from which a walk leads to the other side of it. */
 const BRUSHES = 0.3;
 /** Seconds before a hit in which a body starts to go the way of the take, and does so; and seconds after it in which that ends. */
