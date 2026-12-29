@@ -200,7 +200,10 @@ small { font-size: 15px; line-height: 1.2; }
 .ending.good .shout { color: var(--ball); }
 .see-again { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 16px 0 12px; background: var(--panel); font-size: 18px; font-weight: 700; pointer-events: auto; }
 .see-again .icon { width: 22px; height: 22px; color: var(--ball); }
-.rewinds { position: absolute; top: 0; right: 12px; }
+.see-again[aria-pressed='true'] { background: var(--text); color: var(--night); box-shadow: inset 0 -4px var(--accent); }
+.see-again:not(:has(.icon)) { padding-inline: 14px; }
+.see-again:has(.icon:only-child) { padding-inline: 13px; }
+.rewinds { position: absolute; top: 0; right: 12px; display: flex; gap: 6px; }
 .opening .see-again { justify-self: end; margin-right: 12px; }
 .replay .auto { width: fit-content; margin: 0 0 8px; padding: 3px 18px 4px 10px; background: var(--ball); color: #101a05; font-weight: 700; clip-path: polygon(0 0, 100% 0, calc(100% - var(--slant)) 100%, 0 100%); }
 .replay .go { margin-top: 12px; pointer-events: auto; }
@@ -392,6 +395,7 @@ th[scope='row'], th:first-child { padding-left: 0; text-align: left; color: var(
 
 .moment-view { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: space-between; }
 .moment-view .moment { margin: 0; padding-block: 11px 13px; }
+.moment-view .tools { margin-left: auto; }
 .card { display: grid; gap: 6px; padding: 14px 14px calc(14px + var(--safe-bottom)); background: var(--panel); pointer-events: auto; animation: rise 0.3s cubic-bezier(0.2, 0.9, 0.3, 1); }
 .card .title { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .card .title strong { font-size: 30px; font-weight: 800; line-height: 1; }
@@ -500,6 +504,10 @@ th[scope='row'], th:first-child { padding-left: 0; text-align: left; color: var(
 }
 @media (max-height: 700px) {
   .views { gap: 1px; }
+  /* Six cameras have to fit above the words. */
+  .views .named { min-height: 46px; gap: 0; }
+  .views .named .icon { width: 21px; height: 21px; }
+  .views .named small { font-size: 13px; }
   .rows { gap: 4px; }
   .row { min-height: 80px; }
   .home h1 { margin-bottom: 14px; }

@@ -71,11 +71,13 @@ export const Rules = {
   Skim: 28,
   /** Whoever gets a lob close to the net while the two who hit it have walked up behind it also thinks of a calm ball between them, at their feet. */
   Between: 29,
+  /** What one of a pair calls is a wish: they jog there ball by ball, as far as they get before the others hit, and nobody runs to their place any faster than they have to. */
+  Wish: 30,
   /**
    * What somebody can do with a ball depends on how long ago it was hit. With hardly any time it is a reflex: they get the racket in front of it, and that is
    * all. An overhead takes time to get ready for and a ball that comes down. And a hard ball goes back best the way it came.
    */
-  Reflex: 30,
+  Reflex: 31,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
 export const NOW: Rules = Rules.Reflex;

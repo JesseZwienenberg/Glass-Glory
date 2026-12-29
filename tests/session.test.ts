@@ -219,9 +219,11 @@ describe('running along', () => {
       if (frame++ % 4) return calls(x, t);
       const once = new Session(copy(x.save));
       const twice = new Session(copy(once.save));
-      if (x.agreed.line !== null || x.agreed.crossed) seen[x.film!.strokes.length ? 'rally' : 'serve']++;
-      expect(once.agreed).toEqual(x.agreed);
-      expect(twice.agreed).toEqual(x.agreed);
+      if (x.agreed.line !== null || x.agreed.crossed || x.agreed.waits) seen[x.film!.strokes.length ? 'rally' : 'serve']++;
+      // This ball is hit once more, so whether they have set off by now can differ. What they want does not.
+      const wants = ({ agreed: { line, crossed, waits } }: Session): unknown => [line, crossed !== waits];
+      expect(wants(once)).toEqual(wants(x));
+      expect(wants(twice)).toEqual(wants(x));
       return calls(x, t);
     }, undefined, (x) => expect(x.save.open!.waits).toBeUndefined());
     expect(seen.serve).toBeGreaterThan(5);
@@ -358,7 +360,7 @@ describe('running along', () => {
         if (last !== s.film) {
           last = s.film;
           points++;
-          expect(s.agreed).toEqual({ line: null, crossed: false });
+          expect(s.agreed).toEqual({ line: null, crossed: false, waits: false });
           line = null;
           return null;
         }
@@ -421,23 +423,24 @@ describe('running along', () => {
     }
     expect(stops).toBeGreaterThan(0);
     expect(s.call(s.film!.over!.at + 0.1, 'swap')).toBe(false);
-    expect(s.agreed).toEqual({ line: null, crossed: false });
+    expect(s.agreed).toEqual({ line: null, crossed: false, waits: false });
   });
 
-  test('the lines on the floor start where I called and end where we are when nothing else happens', () => {
-    let seen = 0;
-    for (const seed of [1, 2, 3, 4, 5]) whole(seed, 0, (s, t) => {
+  test('the lines on the floor start where I called and end where we are when they hit the ball', () => {
+    const off: number[] = [];
+    for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) whole(seed, 0, (s, t) => {
       const way = s.going(t);
-      if (way?.me && way.mate && s.taker > 1 && t - way.since > 1.9 && way.since >= s.since) {
-        seen++;
+      const hit = s.film!.strokes.at(-1)!;
+      if (way?.me && way.mate && s.taker > 1 && way.since >= s.since && hit.at > t && hit.at < t + 0.03) {
         for (const [seat, to] of [[0, way.me], [1, way.mate]] as const) {
           const at = place(s.film!, seat, t, spot);
-          expect(Math.hypot(at.x - to.x, at.y - to.y)).toBeLessThan(1.5);
+          off.push(Math.hypot(at.x - to.x, at.y - to.y));
         }
       }
       return s.taker > 1 && s.save.open!.steps.length > 1 && s.agreed.line === null ? 'up' : null;
     });
-    expect(seen).toBeGreaterThan(10);
+    expect(off.length).toBeGreaterThan(30);
+    expect(off.filter((d) => d < 1).length / off.length).toBeGreaterThan(0.7);
   });
 });
 

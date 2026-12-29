@@ -448,6 +448,8 @@ export class Chaser {
   readonly now = newShot();
   readonly goal = newShot();
   shake = 0;
+  /** The horizon stays level, however steep it looks down. */
+  level = false;
   private clock = 0;
 
   /** `k` is how eagerly it follows; `cut` jumps. */
@@ -468,14 +470,14 @@ export class Chaser {
     const from = now.pos.clone().sub(now.look);
     const away = from.length();
     // Nor does a low camera that looks straight at the side fence, because that isn't looking down at all.
-    const steep = clamp((from.y / Math.hypot(from.y, from.z) - 0.94) / 0.055, 0, 1) * smooth((from.y / away - 0.5) / 0.2);
+    const steep = this.level ? 0 : clamp((from.y / Math.hypot(from.y, from.z) - 0.94) / 0.055, 0, 1) * smooth((from.y / away - 0.5) / 0.2);
     camera.up.set(0, 1 - steep, -steep).normalize();
     camera.lookAt(now.look);
     camera.fov = now.fov;
     // From straight above, the roof and its lights are in the way: cut them off.
     // The same goes for the posts of our own back glass when a low camera stands just outside it.
     const out = now.pos.z - INSIDE;
-    camera.near = steep > 0.5 ? Math.max(0.3, away - 5.5) : out > 0 && out < 4 ? 0.3 + out * (Math.hypot(from.x, from.z) / away) : 0.3;
+    camera.near = steep > 0.5 ? Math.max(0.3, away - 5.5) : out > 0 && out < 4 && !this.level ? 0.3 + out * (Math.hypot(from.x, from.z) / away) : 0.3;
     // On a small screen it hangs hundreds of metres up, and still has to see the floor.
     camera.far = steep > 0.5 ? away + 12 : FAR;
     camera.updateProjectionMatrix();

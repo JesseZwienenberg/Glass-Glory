@@ -1,9 +1,11 @@
 /** A point once more, for whoever asked for it: right after it in a match, or from the page after a match. */
+import { signal } from '@preact/signals';
 import { shotText } from '../data/shots.ts';
 import type { Film } from '../match/film.ts';
 import { momentName, rerunOf } from '../match/replay.ts';
 import { endingOf, type Names } from '../match/story.ts';
-import type { Director } from '../view/director.ts';
+import type { Director, Watch } from '../view/director.ts';
+import { change, settings } from './settings.ts';
 
 /** The words that go with a replay. */
 export interface Again {
@@ -12,6 +14,36 @@ export interface Again {
   who: string;
   /** There was more of this point before what is shown now. */
   more?: boolean;
+}
+
+/** How a replay is watched: who films it, slowly from beginning to end or not, and whether it stands still. */
+export interface Watching {
+  who: Watch;
+  slow: boolean;
+  paused: boolean;
+  /** It is mine to turn, and I have not done that yet. */
+  tip: boolean;
+}
+export const watching = signal<Watching>({ who: 'film', slow: false, paused: false, tip: false });
+
+/** Changes how the replay on screen is watched. */
+export function watchWith(d: Director, o: Partial<Watching>): void {
+  watching.value = { ...watching.peek(), ...o };
+  const { who, slow, paused } = watching.peek();
+  Object.assign(d, { watch: who, slowly: slow, paused });
+  d.stay();
+}
+
+/** Somebody picks a camera, for this replay and for all that follow. A finger that turns the picture takes over only once: that also happens by accident. */
+export function pickCamera(d: Director, who: Watch): void {
+  change({ watch: who });
+  watchWith(d, { who, tip: who === 'free' });
+}
+
+/** Right before a replay, or a row of them: with the camera that I picked. */
+export function freshEyes(d: Director): void {
+  watchWith(d, { who: settings.peek().watch, slow: false, paused: false, tip: false });
+  d.on.takes = () => watchWith(d, { who: 'free', tip: false });
 }
 
 /** How far the picture of a replay is raised, as a share of the screen: the words are at the bottom. */
@@ -38,4 +70,6 @@ export function showAgain(d: Director, film: Film, names: Names, whole: boolean,
     }
   };
   d.rerun(film, what, lift);
+  // It starts right away, however the last one was left.
+  if (watching.peek().paused) watchWith(d, { paused: false });
 }

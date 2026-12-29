@@ -31,13 +31,16 @@ import { toScene } from '../view/space.ts';
 import type { Director, Live, Tag, View } from '../view/director.ts';
 import type { Stand } from '../view/guide.ts';
 import type { Layers } from '../view/overlay.ts';
-import { RAISED, showAgain, type Again } from './again.ts';
+import { RAISED, freshEyes, showAgain, watchWith, watching, type Again } from './again.ts';
 import { lab } from './lab.ts';
 import { TEMPOS, buzz, early, firstTime, settings } from './settings.ts';
 import { rising } from './taps.ts';
 
 /** The rally runs while it is `live`. Time only stands still for my `shot`, and to `tell` something new once. After a special point there is a `replay`, and after any other when I ask for it. */
 export type Phase = 'wait' | 'montage' | 'stakes' | 'live' | 'tell' | 'shot' | 'ending' | 'replay';
+
+/** What of my calls still holds: the line, that we are going to change sides as soon as there is time for it (or `home`, back again), or that we have. */
+export type Held = 'up' | 'back' | 'swap' | 'swapped' | 'home';
 
 export interface Decision {
   /** What I can do with the ball at this moment. */
@@ -171,8 +174,8 @@ export class Play {
   readonly coach = signal<'ready' | 'asking' | 'used'>('ready');
   /** What I called last in this point, and how many calls that makes. */
   readonly said = signal<{ what: Shout; nth: number } | null>(null);
-  /** What we do because I called that, until the end of the point or until I call something else: the line we hold, and that we have changed sides. */
-  readonly holds = signal<readonly Shout[]>([]);
+  /** What we do because I called that, until the end of the point or until I call something else. */
+  readonly holds = signal<readonly Held[]>([]);
   private shouts = 0;
   /** Seat the ball is flying to while a key point runs, or -1. */
   readonly next = signal(-1);
@@ -277,7 +280,7 @@ export class Play {
   stop(): void {
     this.stopped = true;
     this.clearTimers();
-    this.director.on = { ...this.director.on, freeze: undefined, over: undefined, end: undefined, again: undefined, drag: undefined, undrag: undefined, swipe: undefined };
+    this.director.on = { ...this.director.on, freeze: undefined, over: undefined, end: undefined, again: undefined, takes: undefined, drag: undefined, undrag: undefined, swipe: undefined };
     this.director.target = null;
     this.director.marks = null;
     this.director.invites = false;
@@ -302,7 +305,9 @@ export class Play {
 
   /** A tap skips whatever is only there to look at, but never the point itself. */
   tap(): void {
-    if (LOOKING.has(this.phase.value) || this.given.value) this.goOn();
+    // Whoever has stopped a replay wants to see the rest of it first.
+    if (this.phase.value === 'replay' && watching.peek().paused) watchWith(this.director, { paused: false });
+    else if (LOOKING.has(this.phase.value) || this.given.value) this.goOn();
   }
 
   private goOn(): void {
@@ -349,6 +354,7 @@ export class Play {
       };
       this.phase.value = 'replay';
       this.then = goOn;
+      freshEyes(this.director);
       this.director.replay(film, moments, RAISED);
     });
   }
@@ -412,6 +418,7 @@ export class Play {
     this.director.skip(() => {
       if (this.stopped) return;
       this.then = goOn;
+      if (!whole) freshEyes(this.director);
       showAgain(this.director, film, this.names, whole, (a) => { this.again.value = a; });
     }, held);
   }
@@ -562,6 +569,7 @@ export class Play {
     const s = this.session;
     if (this.news && t >= this.news.at && t < s.due) return true;
     const stop = s.tick(t);
+    this.agree();
     this.look();
     return stop;
   }
@@ -591,8 +599,11 @@ export class Play {
   }
 
   private agree(): void {
-    const { line, crossed } = this.session.agreed;
-    this.holds.value = [...(line === null ? [] : [line === BACK ? 'back' as const : 'up' as const]), ...(crossed ? ['swap' as const] : [])];
+    const { line, crossed, waits } = this.session.agreed;
+    const now: Held[] = line === null ? [] : [line === BACK ? 'back' : 'up'];
+    if (waits) now.push(crossed ? 'home' : 'swap');
+    else if (crossed) now.push('swapped');
+    if (now.join() !== this.holds.peek().join()) this.holds.value = now;
   }
 
   /** The clock is about to go on. */

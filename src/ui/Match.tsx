@@ -9,8 +9,8 @@ import { DROP_TEXT, HARD_OR_DROP, ONLY_LOB, POWER_TEXT, laterText, shotText } fr
 import { spinName, spinSays } from '../match/explain.ts';
 import type { Rise } from '../match/film.ts';
 import { describeContact, dialsOn, fromFoot, onlyLob, powerOf, shotsAt, usualSpin } from '../match/options.ts';
-import type { Again } from '../app/again.ts';
-import { LOOKING, type Decision, type Hint, type Play } from '../app/play.ts';
+import { watching, type Again } from '../app/again.ts';
+import { LOOKING, type Decision, type Held, type Hint, type Play } from '../app/play.ts';
 import { playedFor } from '../match/story.ts';
 import { change, settings } from '../app/settings.ts';
 import { endRetry, goHome, host, play, retry, settingsOpen, theDirector } from '../app/state.ts';
@@ -21,8 +21,9 @@ import { useBack } from './back.ts';
 import { Bars } from './Bars.tsx';
 import { HelpButton } from './Help.tsx';
 import { ScoreBoard } from './Score.tsx';
-import { VIEWS, type View } from '../view/director.ts';
-import { Arrow, Back, Close, Deep, Down, Eye, Flat, Forward, Head, Menu, Rewind, Sides, Up, Whistle } from './icons.tsx';
+import { VIEWS } from '../view/director.ts';
+import { Cameras, Clockwork, VIEW_ICONS, VIEW_NAMES } from './Cameras.tsx';
+import { Arrow, Back, Close, Down, Forward, Menu, Rewind, Sides, Up, Whistle } from './icons.tsx';
 
 export function MatchScreen() {
   const p = play.value;
@@ -30,11 +31,9 @@ export function MatchScreen() {
   return <Court p={p} />;
 }
 
-const VIEW_NAMES: Record<View, string> = { behind: 'From behind', head: 'Behind your head', above: 'From above', eyes: 'Through your own eyes' };
 /** What a swipe says, and what stays of it in the corner. */
 const SHOUTS: Record<Shout, string> = { up: 'Up', back: 'Back', swap: 'Swap' };
-const HOLDS = { up: [Up, 'Up'], back: [Down, 'Back'], swap: [Sides, 'Swapped'] } as const;
-const VIEW_ICONS = { behind: Deep, head: Head, above: Flat, eyes: Eye };
+const HOLDS = { up: [Up, 'Up'], back: [Down, 'Back'], swap: [Sides, 'Swap'], swapped: [Sides, 'Swapped'], home: [Sides, 'Swap back'] } as const satisfies Record<Held, unknown>;
 
 function Court({ p }: { p: Play }) {
   const score = useRef<HTMLDivElement>(null);
@@ -100,6 +99,9 @@ function Court({ p }: { p: Play }) {
   const again = p.again.value;
   const ask = p.asks.value && <button type="button" class="see-again" onClick={() => p.askAgain()}><Rewind />Watch again</button>;
   const skippable = LOOKING.has(phase) || p.given.value;
+  // It lies over the court, and in a replay a finger turns the camera there.
+  const skip = useRef<HTMLButtonElement>(null);
+  useEffect(() => (skippable && skip.current ? theDirector().handle(skip.current) : undefined), [skippable]);
   /** What I called with a swipe: a big word for a moment, and a small one for as long as it holds. */
   const plan = (
     <>
@@ -133,6 +135,7 @@ function Court({ p }: { p: Play }) {
               })}
             </div>
           )}
+          {phase === 'replay' && again && <Cameras />}
           {p.asks.value && (phase === 'live' || phase === 'shot' || (phase === 'montage' && !p.dead.value)) && p.shows('angle') && (
             <button type="button" class="tool named" aria-label="Watch the last point again" disabled={p.coach.value === 'asking'} onClick={() => p.askAgain()}><Rewind /><small>Replay</small></button>
           )}
@@ -144,7 +147,7 @@ function Court({ p }: { p: Play }) {
         </div>
       </div>
 
-      {skippable && <button type="button" class="skip" aria-label="Go on" onClick={() => p.tap()} />}
+      {skippable && <button type="button" class="skip" ref={skip} aria-label="Go on" onClick={() => { if (!theDirector().dragged) p.tap(); }} />}
 
       {phase === 'stakes' && stakes && (
         <div class="opening" role="status">
@@ -205,8 +208,11 @@ function Court({ p }: { p: Play }) {
 /** The words under a replay. */
 export const Replay = ({ again, whole, children }: { again: Again; whole: () => void; children?: ComponentChildren }) => (
   <div class="lower replay" role="status">
-    {again.more && <div class="rewinds"><button type="button" class="see-again" onClick={whole}><Rewind />From the serve</button></div>}
-    <p class="auto"><Rewind />Replay</p>
+    <div class="rewinds">
+      <Clockwork />
+      {again.more && <button type="button" class="see-again" onClick={whole}><Rewind />From the serve</button>}
+    </div>
+    <p class="auto"><Rewind />{watching.value.tip ? 'Drag to turn, pinch to zoom' : 'Replay'}</p>
     {again.what && <strong key={again.what}>{again.what}</strong>}
     <p class="line">{again.who}</p>
     {children}

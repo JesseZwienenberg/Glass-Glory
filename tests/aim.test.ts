@@ -30,7 +30,7 @@ function decisions(seed: number, at: (p: Play, on: Events, layers: () => Layers)
       for (let i = 1; i <= 12; i++) live?.drive(director.t + i / 4);
       then();
     },
-    roll: (_: unknown, o: PlayOptions) => { live = o.live ?? null; director.t = o.from ?? director.t; }, layers: (l: Layers | null) => { layers = l; }, setTags: () => {}, replay: () => {},
+    roll: (_: unknown, o: PlayOptions) => { live = o.live ?? null; director.t = o.from ?? director.t; }, layers: (l: Layers | null) => { layers = l; }, stay: () => {}, setTags: () => {}, replay: () => {},
   } as unknown as Director;
   const s = new Session(newSave(setupFor(seed), 0));
   kept = 0;
@@ -144,8 +144,9 @@ test('a swipe tells where we go and shows it for a moment, and nothing while tim
       // So that it is still there when the game is closed now.
       expect(kept).toBe(before + 1);
       expect(p.said.value!.what).toBe(what);
-      const { line, crossed } = s.agreed;
-      expect(p.holds.value).toEqual([...(line === null ? [] : [line === NET ? 'up' : 'back']), ...(crossed ? ['swap'] : [])]);
+      const { line, crossed, waits } = s.agreed;
+      const sides = waits ? [crossed ? 'home' : 'swap'] : crossed ? ['swapped'] : [];
+      expect(p.holds.value).toEqual([...(line === null ? [] : [line === NET ? 'up' : 'back']), ...sides]);
     });
   }
   expect(n.swiped).toBeGreaterThan(20);
