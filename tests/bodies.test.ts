@@ -27,7 +27,8 @@ function films(seed: number): Film[] {
 const reel = [1, 2].flatMap(films);
 
 describe('a ball that is going out', () => {
-  const outs = reel.filter((f) => ['long', 'wide'].includes(finishOf(f)));
+  // Two matches have about a hundred of them, and how far people run differs too much from one to the next for that.
+  const outs = [...reel, ...[3, 4].flatMap(films)].filter((f) => ['long', 'wide'].includes(finishOf(f)));
 
   test('is over when it is seen to be out, and not when it is hit', () => {
     expect(outs.length).toBeGreaterThan(10);
