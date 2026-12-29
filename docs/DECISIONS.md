@@ -599,3 +599,9 @@ One line each: what was chosen, and why.
 - **Everybody follows the way with the least pushing, and not a spring that runs after the engine** (part 2 of natural bodies): a spring is always late, and a body that is late at a hit misses the ball. This way starts earlier instead, and is exact where it has to be.
 - **`WEIGHS` is 0.2 seconds**: with that they push harder than 8 metres per second per second in 5% of the time that they move, and that was 21%. Longer looks calmer still, but then they set off before the other pair has hit the ball.
 - **They lean about as far as people who were measured** while they cut, stop and return a serve, and no further: 12 degrees in a sharp turn, 9 in a hard stop.
+- **Clothes and hair have a few loose ends on springs, and the video chip does the rest** (part 3 of natural bodies): real cloth is worked out point by point, which a phone can't do for four people. Seven ends per person cost nothing that can be measured, and what the eye sees is that the shirt comes a moment later.
+- **Cloth swings 3 to 5 cm, a skirt too**: more looked like a sail, and a skirt flew up in a sprint. Sports clothes are light and close to the body.
+- **A skirt has tight shorts under it that show when it swings**, like the ones that are worn on a padel court.
+- **Off at the lightest graphics setting, and shadows and mirrors have clothes at rest**: nobody sees the hem of a shadow move, and a phone that struggles should lose this first.
+- **A body cuts a corner at the gate instead of obeying the fence to the centimetre**: for a tenth of a second somebody may be up to a few decimetres off their way there, because turning on the spot at full speed is what looked wrong.
+- **An arm goes through the fence for a moment when the ball is hit right beside it**, and the racket stays on the ball: a racket that misses the ball is seen by everybody, and a hand in the wire by nobody.

@@ -1,9 +1,11 @@
 /** The way of a body that weighs something: close to where the engine wants it, never pushing harder than a person can, and exactly right at a hit. */
+import * as THREE from 'three';
 import { describe, expect, test } from 'vitest';
-import { ballAt, place, type Film } from '../src/match/film.ts';
+import { ballAt, type Film } from '../src/match/film.ts';
 import { Session, newSave } from '../src/match/session.ts';
 import { bodyOf, dress } from '../src/data/cast.ts';
-import { Course, settle } from '../src/view/heft.ts';
+import { B } from '../src/view/figure.ts';
+import { Course, rounds, settle } from '../src/view/heft.ts';
 import type { P2 } from '../src/view/space.ts';
 import { Troupe, standsAt } from '../src/view/troupe.ts';
 import { setupFor, stepOn } from './helpers.ts';
@@ -69,21 +71,54 @@ describe('a way with weight', () => {
   });
 });
 
+describe('around a corner', () => {
+  const corner = (left: (t: number) => number): { hard: number; off: number; end: number } => {
+    const s = { x: 0, z: 0, vx: 4, vz: 0 };
+    let [hard, off] = [0, 0];
+    for (let t = 0; t < 1; t += STEP) {
+      const { vx, vz } = s;
+      // Along the fence at 4 m/s, and then at once through the gate.
+      rounds(s, t < 0.3 ? { x: 4 * STEP, z: 0 } : { x: 0, z: 4 * STEP }, left(t), 8, STEP);
+      hard = Math.max(hard, Math.hypot(s.vx - vx, s.vz - vz) / STEP);
+      off = Math.max(off, Math.hypot(s.x, s.z));
+    }
+    return { hard, off, end: Math.hypot(s.x, s.z) };
+  };
+
+  test('somebody goes around it, and is on their way again soon after', () => {
+    const { hard, off, end } = corner(() => Infinity);
+    expect(hard).toBeLessThan(33);
+    expect(off).toBeGreaterThan(0.05);
+    expect(off).toBeLessThan(0.65);
+    expect(end).toBeLessThan(0.01);
+  });
+
+  test('and is right in their place for a hit', () => {
+    expect(corner((t) => Math.abs(1 - t)).end).toBeLessThan(0.002);
+  });
+});
+
 describe('bodies in a match', () => {
   const films: Film[] = [];
-  const s = new Session(newSave(setupFor(5, 1), 0));
-  while (films.length < 8 && !s.over) {
-    s.begin();
-    while (stepOn(s));
-    if (s.film && s.film.strokes.length > 3) films.push(s.film);
-    s.finish();
+  // In the matches of 4 and 6 somebody hits the ball right beside the glass, and then an arm has to give way.
+  for (const seed of [1, 4, 6]) {
+    const s = new Session(newSave(setupFor(5, seed), 0));
+    for (let n = 0; n < 7 && !s.over;) {
+      s.begin();
+      while (stepOn(s));
+      if (s.film && s.film.strokes.length > 3) {
+        films.push(s.film);
+        n++;
+      }
+      s.finish();
+    }
   }
 
   test('do not push harder than people can', () => {
     const all: number[] = [];
     for (const f of films) {
       for (let seat = 0; seat < 4; seat++) {
-        for (let t = 1.4; t < f.over!.at; t += 0.04) all.push(push((u) => standsAt(f, seat, u), t));
+        for (let t = 1.4; t < f.over!.at; t += 0.08) all.push(push((u) => standsAt(f, seat, u), t));
       }
     }
     expect(all.length).toBeGreaterThan(2000);
@@ -98,11 +133,6 @@ describe('bodies in a match', () => {
     for (const f of films) {
       // Who goes for the next ball, and where, is known when the one before is hit.
       const live: Film = { ...f, strokes: f.strokes.slice(0, 1), over: null, pending: null };
-      // On the way out through the gate the fence decides how they go: see `tests/solid.test.ts`.
-      const out = troupe.actors.map((_, seat) => {
-        for (let t = 0; t < f.over!.at; t += 0.1) if (Math.abs(place(f, seat, t, { x: 0, y: 0, vx: 0, vy: 0 }).x) > 5) return true;
-        return false;
-      });
       const was = troupe.actors.map(() => ({ x: 0, z: 0, vx: 0, vz: 0 }));
       let last = -1;
       for (let t = 0.6; t < f.strokes.at(-1)!.at; t += STEP) {
@@ -113,12 +143,12 @@ describe('bodies in a match', () => {
         troupe.actors.forEach(({ cue }, seat) => {
           const p = was[seat]!;
           const v = { vx: (cue.x - p.x) / STEP, vz: (cue.z - p.z) / STEP };
-          if (last >= 2 && !out[seat]) {
-            expect(Math.hypot(v.vx, v.vz), `${seat} at ${t.toFixed(2)}`).toBeLessThan(8);
+          if (last >= 2) {
+            expect(Math.hypot(v.vx, v.vz), `${seat} at ${t.toFixed(2)}`).toBeLessThan(8.5);
             seen++;
             const jolt = Math.hypot(v.vx - p.vx, v.vz - p.vz);
             // A volley a third of a second later, somewhere else than they thought, asks more than legs can do.
-            expect(jolt, `${seat} at ${t.toFixed(2)}`).toBeLessThan(1.25);
+            expect(jolt, `${seat} at ${t.toFixed(2)}`).toBeLessThan(1.1);
             if (jolt > 0.25) hard++;
           }
           was[seat] = { x: cue.x, z: cue.z, ...v };
@@ -129,5 +159,38 @@ describe('bodies in a match', () => {
     expect(seen).toBeGreaterThan(5000);
     // Harder than legs push at all: next to never.
     expect(hard / seen).toBeLessThan(0.01);
+  });
+
+  test('have quiet feet, and never swing the racket behind their back in a run', () => {
+    const troupe = new Troupe();
+    troupe.cast(['a', 'b', 'c', 'd'].map((id, i) => dress(id, bodyOf(id), i < 2)), [false, false, true, false], () => ({ group: {} as never, leave: () => {} }));
+    let [minutes, flicks, runs, behind] = [0, 0, 0, 0];
+    const [at, x, y, z] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+    for (const f of films.slice(0, 14)) {
+      const feet = troupe.actors.map(() => [[], []] as [THREE.Vector3[], THREE.Vector3[]]);
+      for (let t = 1.4; t < f.over!.at; t += STEP) {
+        const [, bx, by, bz] = ballAt(f, t);
+        troupe.update(f, t, STEP, { x: bx, y: bz, z: -by });
+        troupe.actors.forEach(({ figure: { bones, dims }, cue }, seat) => {
+          minutes += STEP / 60;
+          [B.footL, B.footR].forEach((bone, i) => {
+            const had = feet[seat]![i]!;
+            had.push(new THREE.Vector3().setFromMatrixPosition(bones[bone]!.matrixWorld));
+            if (had.length < 4) return;
+            const [a, b, c] = had.slice(-3) as [THREE.Vector3, THREE.Vector3, THREE.Vector3];
+            // There and back again within two pictures.
+            if (a.distanceTo(b) + b.distanceTo(c) - a.distanceTo(c) > 0.06) flicks++;
+          });
+          if (Math.hypot(cue.vx, cue.vz) < 2 || f.strokes.some((q) => q.hitter === seat && t > q.at - 0.8 && t < q.at + 0.7)) return;
+          runs++;
+          bones[B.chest]!.matrixWorld.extractBasis(x, y, z);
+          const face = at.set(0, dims.sweet, 0).applyMatrix4(bones[B.racket]!.matrixWorld).sub(new THREE.Vector3().setFromMatrixPosition(bones[B.chest]!.matrixWorld));
+          if (face.dot(z) < -0.1 && Math.abs(face.dot(x)) < 0.22) behind++;
+        });
+      }
+    }
+    expect(runs).toBeGreaterThan(2000);
+    expect(flicks / minutes).toBeLessThan(1.5);
+    expect(behind / runs).toBeLessThan(0.004);
   });
 });

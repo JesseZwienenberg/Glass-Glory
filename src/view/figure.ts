@@ -7,6 +7,7 @@ import type { Print } from '../data/outfits.ts';
 import type { RacketKind } from '../data/rackets.ts';
 import { hashText } from '../sim/rng.ts';
 import { BARE, EYE, LOOSE, MOODS, MOUTH, STUFF, bodies, type Baked } from './bodies.ts';
+import { Drape, loosen, mend, tuck } from './drape.ts';
 import { faceOf, skinOf } from './faces.ts';
 import { Gait } from './gait.ts';
 import { HEAD_MIDDLE, HOLE, headOutline } from './racket.ts';
@@ -80,6 +81,8 @@ export interface Figure {
   mood: THREE.Vector2; moves: THREE.Vector2;
   /** How they walk and run. */
   gait: Gait;
+  /** What hangs loose on them. */
+  drape: Drape;
 }
 
 export const isWoman = (l: Pick<Look, 'woman' | 'beard' | 'skirt' | 'hair' | 'shoulders'>): boolean =>
@@ -541,7 +544,11 @@ export function buildFigure(look: Look, left = false): Figure {
   const welds = new Uint32Array(count);
   for (let i = 0; i < total; i++) welds[i] = from.weld[src[i]!]!;
   for (let i = 0; i < more; i++) welds[total + i] = 65536 + i;
+  const faded = (i: number): number => from.fade[src[i]!]!;
+  mend(pos, si, sw, faded, index.slice(solid), rest);
   const nor = normals(pos, index, welds);
+  const parts = names.map((name) => { const [a, b] = range(name); return { name, stuff: from.parts[name]!.stuff, from: a, to: b }; });
+  tuck(pos, parts, rest);
   {
     // Loose hair looks away from the middle of the head, like the rest of the hair, and never down: long hair hangs.
     const [a, b] = range(head);
@@ -602,6 +609,8 @@ export function buildFigure(look: Look, left = false): Figure {
   g.setAttribute('color', new THREE.BufferAttribute(col, 3));
   g.setAttribute('stuff', new THREE.BufferAttribute(stuff, 4, true));
   g.setAttribute('print', new THREE.BufferAttribute(print, 2));
+  const loose = loosen(pos, si, sw, faded, parts, rest, index.slice(solid));
+  g.setAttribute('drape', new THREE.BufferAttribute(loose.at, 4, true));
   g.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4));
   g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4, true));
   g.setIndex(index);
@@ -628,7 +637,7 @@ export function buildFigure(look: Look, left = false): Figure {
     return bone;
   });
   const skeleton = new THREE.Skeleton(bones, restFrames(rest, left).map((m) => m.invert()));
-  return { look, face, dims, geometry: g, few, skeleton, bones, mood: new THREE.Vector2(), moves, gait: new Gait(isWoman(look)) };
+  return { look, face, dims, geometry: g, few, skeleton, bones, mood: new THREE.Vector2(), moves, gait: new Gait(isWoman(look)), drape: new Drape(loose, skeleton.boneInverses) };
 }
 
 const FRONT = V(0, 0.15, 1);
