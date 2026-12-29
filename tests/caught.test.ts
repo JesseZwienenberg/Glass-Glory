@@ -67,7 +67,7 @@ function caughtBy(rating: number, count: number): Rally[] {
   });
   return out;
 }
-const good = caughtBy(0, 110);
+const good = caughtBy(0, 160);
 const leaps = good.filter((r) => r.contacts[Kind.Leap]!.ok && !r.contacts[Kind.Leap]!.barely);
 const barely = good.filter((r) => r.contacts[Kind.Leap]!.ok && r.contacts[Kind.Leap]!.barely);
 const overs = good.filter((r) => r.contacts[Kind.Over]!.ok);

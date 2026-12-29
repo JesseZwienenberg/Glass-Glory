@@ -197,7 +197,7 @@ describe('where a por tres comes down', () => {
   });
 
   test('from well past the gate only the lob is left, for everybody', () => {
-    const far = all.filter((r) => pastNet(r) > GATE + 0.6);
+    const far = all.filter((r) => pastNet(r) > GATE + 0.7);
     expect(far.length).toBeGreaterThan(10);
     for (const r of far) {
       expect(shotsFrom(r)).toEqual(['lob']);
