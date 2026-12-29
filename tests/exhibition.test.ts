@@ -87,6 +87,28 @@ describe('a match that plays itself', () => {
     expect([s.director.paused, s.e.paused.value]).toEqual([false, false]);
   });
 
+  test('also stands still when I ask for it in the dark before the next point', () => {
+    let later = (): void => {};
+    s.director.skip = (then) => { later = then; };
+    s.e.skip();
+    s.e.pause();
+    later();
+    expect(s.shown.length).toBe(2);
+    expect([s.director.paused, s.e.paused.value]).toEqual([true, true]);
+  });
+
+  test('waits while the menu is open, and stays paused after it when it was', () => {
+    s.e.hold(true);
+    expect(s.director.paused).toBe(true);
+    s.e.hold(false);
+    expect([s.director.paused, s.e.paused.value]).toEqual([false, false]);
+    s.e.hold(false);
+    s.e.pause();
+    s.e.hold(true);
+    s.e.hold(false);
+    expect([s.director.paused, s.e.paused.value]).toEqual([true, true]);
+  });
+
   test('shows the last point again, and then goes on with the one on court', () => {
     s.e.askAgain();
     expect(s.reruns).toEqual([]);

@@ -237,6 +237,7 @@ small { font-size: 15px; line-height: 1.2; }
 .grade strong { font-size: 25px; font-weight: 800; line-height: 1; }
 .onward { display: flex; flex: 1; align-items: center; justify-content: center; gap: 8px; min-height: 52px; background: var(--panel); font-size: 20px; font-weight: 700; white-space: nowrap; }
 .onward .icon { width: 20px; height: 20px; color: var(--ball); }
+@media (max-width: 345px) { .watch .controls .tool { width: 40px; } .onward { padding: 0 6px; } .onward .icon { display: none; } }
 .watch .ending { padding-bottom: calc(80px + var(--safe-bottom)); }
 
 /* --- Deciding ---------------------------------------------------------------------------------- */

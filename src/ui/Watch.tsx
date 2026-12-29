@@ -36,7 +36,10 @@ function Court({ e }: { e: Exhibition }) {
   const paused = e.paused.value;
   const { view } = settings.value;
   const replays = phase === 'replay';
+  const over = e.score.value.winner !== null;
+  const menu = settingsOpen.value;
   useEffect(() => { theDirector().view = view; }, [view, e]);
+  useEffect(() => e.hold(menu), [menu, e]);
   useBack(replays ? () => e.leaveReplay() : undefined, LAYER.page);
   return (
     <div class={phase === 'live' ? 'match watch running' : 'match watch'}>
@@ -48,7 +51,7 @@ function Court({ e }: { e: Exhibition }) {
         <div class="tools">
           <button type="button" class="tool" aria-label="Stop watching" onClick={leaveExhibition}><Back /></button>
           <button type="button" class="tool" aria-label="Menu" onClick={() => { settingsOpen.value = true; }}><Menu /></button>
-          {replays ? <Cameras /> : <Views view={view} phase={phase} />}
+          {replays ? <Cameras /> : <Views view={view} />}
           {!replays && e.asks.value && <button type="button" class="tool named" aria-label="Watch the last point again" onClick={() => e.askAgain()}><Rewind /><small>Replay</small></button>}
         </div>
       </div>
@@ -60,13 +63,13 @@ function Court({ e }: { e: Exhibition }) {
       )}
       {replays ? (
         <Replay again={e.again.value} whole={() => e.fromStart()}>
-          <div class="go"><button type="button" class="play" onClick={() => e.leaveReplay()}>Back to the match</button></div>
+          <div class="go"><button type="button" class="play" onClick={() => e.leaveReplay()}>{over ? 'Next match' : 'Back to the match'}</button></div>
         </Replay>
       ) : (
         <div class="controls">
           <Level />
           <button type="button" class="tool" aria-label={paused ? 'Play' : 'Pause'} onClick={() => e.pause()}>{paused ? <Go /> : <Pause />}</button>
-          <button type="button" class="onward" onClick={() => e.skip()}>Next point<Forward /></button>
+          <button type="button" class="onward" onClick={() => e.skip()}>{over ? 'Next match' : 'Next point'}<Forward /></button>
         </div>
       )}
     </div>

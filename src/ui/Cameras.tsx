@@ -14,8 +14,8 @@ const NAMES: Record<Watch, string> = { film: 'TV cameras', ...VIEW_NAMES, free: 
 const SHORT: Record<Watch, string> = { film: 'TV', behind: 'Behind', head: 'Head', above: 'Above', eyes: 'Eyes', free: 'Free' };
 const ICONS = { film: Reel, ...VIEW_ICONS, free: Free };
 
-/** Where I look from in a rally: all four next to each other, or only the one of now until I tap it. They fold up again in every new `phase`. */
-export function Views({ view, all = false, phase }: { view: View; all?: boolean; phase: string }) {
+/** Where I look from in a rally: all four next to each other, or only the one of now until I tap it. They fold up again when I pick one, and in every new `phase` if there is one. */
+export function Views({ view, all = false, phase }: { view: View; all?: boolean; phase?: string }) {
   const [unfolded, unfold] = useState(false);
   useEffect(() => unfold(false), [phase, view]);
   const open = unfolded || all;
