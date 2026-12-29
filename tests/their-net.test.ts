@@ -183,6 +183,7 @@ describe('a ball into the net from the side of the opponents', () => {
 describe('where a por tres comes down', () => {
   /** Metres past the net where it can be hit, less than 0 short of it. */
   const pastNet = (r: Rally): number => r.contacts[Kind.Outside]!.y * facing(teamOf(r.hitter));
+  const besideFence = (r: Rally): number => Math.abs(r.contacts[Kind.Outside]!.x) - HALF_WIDTH;
   const all = collect(null, 5000);
   const shotsFrom = (r: Rally): string[] => waysOf(r).find((w) => w.kind === Kind.Outside)!.shots;
 
@@ -191,13 +192,14 @@ describe('where a por tres comes down', () => {
     expect(share(-9, -GATE)).toBeGreaterThan(0.05);
     expect(share(-GATE, GATE)).toBeGreaterThan(0.3);
     expect(share(GATE, 9)).toBeGreaterThan(0.1);
-    const beside = all.map((r) => Math.abs(r.contacts[Kind.Outside]!.x) - HALF_WIDTH).sort((a, b) => a - b);
+    const beside = all.map(besideFence).sort((a, b) => a - b);
     expect(beside[beside.length >> 1]).toBeGreaterThan(0.8);
     expect(beside[beside.length >> 1]).toBeLessThan(2);
   });
 
   test('from well past the gate only the lob is left, for everybody', () => {
-    const far = all.filter((r) => pastNet(r) > GATE + 0.7);
+    // From further out beside the fence more of the net is in sight.
+    const far = all.filter((r) => pastNet(r) > GATE + 0.6 + Math.max(0, besideFence(r) - 2.5));
     expect(far.length).toBeGreaterThan(10);
     for (const r of far) {
       expect(shotsFrom(r)).toEqual(['lob']);
