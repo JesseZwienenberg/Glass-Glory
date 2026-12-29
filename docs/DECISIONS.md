@@ -592,3 +592,6 @@ One line each: what was chosen, and why.
 - **Points from before keep what there was then**: all saved points of Rules 5 to 31 play back the same to the last bit.
 - **Whoever has the ball runs to it as without a swipe**: a swipe is about where the pair wants to be, and somebody who jogs to their own ball stops short of it and has to fly the last metres.
 - **When somebody looks up and takes the ball another way, that is not in the log, so nothing we call after it may depend on it**: otherwise about 1 in 200 points with a lot of calling can't be played again exactly, and the analysis or a reload has to give up on some of them.
+- **Everybody follows the way with the least pushing, and not a spring that runs after the engine** (part 2 of natural bodies): a spring is always late, and a body that is late at a hit misses the ball. This way starts earlier instead, and is exact where it has to be.
+- **`WEIGHS` is 0.2 seconds**: with that they push harder than 8 metres per second per second in 5% of the time that they move, and that was 21%. Longer looks calmer still, but then they set off before the other pair has hit the ball.
+- **They lean about as far as people who were measured** while they cut, stop and return a serve, and no further: 12 degrees in a sharp turn, 9 in a hard stop.
