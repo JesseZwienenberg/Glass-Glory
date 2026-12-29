@@ -674,3 +674,7 @@ One line each: what was chosen, and why.
 - **They look at how low their ball is before they walk up, and at nothing else**: how low it arrives at the net is what decides who hits down next, and everybody on court can see it.
 - **Their lobs stay as they were**: a good lob is the fair way to the net, and Jesse has judged that already.
 - **No better reward for a flat deep volley**: it comes back off the glass at the height of the hip, as on a real court, so the way to hold the net stays slice, or the feet of whoever walks up.
+- **A víbora pays for its spin as a bandeja does, and more for every metre from the net**: with only the bandeja made weaker, a full víbora became the best calm shot from far back at every level. A higher price at its dials alone would have made it a second bandeja. Now it is the sharper one from close enough, and a bandeja is as good from far back.
+- **Computer players play more bandejas, by hand**: it costs them nothing, it is what professionals do, and Jesse sees what a good bandeja is for.
+- **The rulo stays**: from far back it wins as much as the víbora did, but by the fence and with more mistakes, and Jesse likes to play it.
+- **An arm that reaches for a passing ball aims at the nearest place itself, not at the nearest of a few looks ahead** (29 December): those looks moved along with every picture, so the arm trembled. And when the same ball comes by again off the glass, the arm folds and stretches in a moment (`FOLDS_AT`) instead of in one picture.

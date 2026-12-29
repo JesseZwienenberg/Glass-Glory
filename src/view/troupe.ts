@@ -476,18 +476,29 @@ function passing(film: Film, seat: number, t: number, me: P2): { at: P3; much: n
   const age = t - s.at;
   if (taker === seat || age < SEEN) return null;
   const end = taker < 0 ? s.path.dead : next ? next.at - s.at : film.pending!.contact.t;
+  const last = Math.min(COMING, end - age);
+  const far = (u: number): number => {
+    const [, x, y] = ballOn(s.path, age + u);
+    return Math.hypot(x - me.x, -y - me.z);
+  };
   let near = TRIES;
-  let when = 0;
-  let at: P3 | null = null;
-  for (let u = 0; u <= COMING && age + u <= end; u += COMING / 7) {
-    const [, x, y, z] = ballOn(s.path, age + u);
-    const d = Math.hypot(x - me.x, -y - me.z);
-    if (d >= near) continue;
-    near = d;
-    when = u;
-    at = toScene(x, y, z);
+  let when = -1;
+  for (let u = 0; u <= last; u += COMING / 7) {
+    const d = far(u);
+    if (d < near) [near, when] = [d, u];
   }
-  if (!at) return null;
+  if (when < 0) return null;
+  // The looks ahead lie somewhere else in every picture. The nearest place itself does not, and an arm that goes to the looks trembles.
+  let [from, to] = [Math.max(0, when - COMING / 7), Math.min(last, when + COMING / 7)];
+  while (to - from > 0.002) {
+    const third = (to - from) / 3;
+    if (far(from + third) <= far(to - third)) to -= third;
+    else from += third;
+  }
+  const best = far(from);
+  if (best < near) [near, when] = [best, from];
+  const [, x, y, z] = ballOn(s.path, age + when);
+  const at = toScene(x, y, z);
   const much = smooth((TRIES - near) / 0.9) * smooth(1.2 - when / COMING) * smooth((3.7 - at.y) / 0.5) * (taker < 0 ? 1 : 0.6);
   return { at, much, step: taker < 0 ? clamp(near - 0.8, 0, 0.7) * much : 0 };
 }

@@ -47,6 +47,8 @@ export function reach(root: THREE.Vector3, end: THREE.Vector3, l1: number, l2: n
 const ROLLS = 15;
 /** And an arm that reaches for a ball that they don't get. */
 const FOLLOWS = 12;
+/** How fast that arm gets longer or shorter, in metres per second. */
+const FOLDS_AT = 4;
 /** Turns the way that `to` points to where it wants to, seen along `axis`, but not further than `most` from `was`. `both`: the other way around is as good. */
 function steady(was: N3 | null, to: THREE.Vector3, axis: THREE.Vector3, most: number, both = false): N3 {
   const along = fk.up.copy(axis).normalize();
@@ -845,15 +847,18 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean): Reaching['to'] {
     // A ball that comes by close to the shoulder is behind them in a moment, and an arm can't follow that.
     const [wx, wz] = toWorld(d.x, d.z);
     const way = V(wx, d.y, wz);
+    let long = clamp(far - D.sweet - SHORT, 0.25, D.upper + D.fore + D.fist * 0.7);
     if (p.reaches) {
       const was = tmp.b.set(...p.reaches);
+      // When the same ball comes by again off the glass, the arm folds and stretches in a moment, not in one picture.
+      long = clamp(long, was.length() - FOLDS_AT * p.dt, was.length() + FOLDS_AT * p.dt);
       const by = was.angleTo(way) - FOLLOWS * p.dt;
       if (by > 0) way.applyAxisAngle(tmp.a.crossVectors(way, was).normalize(), by);
     }
-    p.reaches = way.toArray();
+    p.reaches = [way.x * long, way.y * long, way.z * long];
     const [lx, lz] = toLocal(way.x, way.z);
     d.set(lx, way.y, lz);
-    j.grip.copy(j.shR).addScaledVector(d, clamp(far - D.sweet - SHORT, 0.25, D.upper + D.fore + D.fist * 0.7));
+    j.grip.copy(j.shR).addScaledVector(d, long);
     j.handR.lerp(j.grip, smooth(grab));
     j.dir.lerp(d, grab).normalize();
   } else p.reaches = null;
