@@ -213,6 +213,7 @@ describe('on the screen', () => {
         }
       }
     }
+    // The last rally may have more than one.
     expect(turned).toBeGreaterThanOrEqual(25);
   });
 

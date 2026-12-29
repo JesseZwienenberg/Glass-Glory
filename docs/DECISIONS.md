@@ -614,3 +614,10 @@ One line each: what was chosen, and why.
 - **They stay down for up to 1.6 seconds longer**: without that the next ball was reached just as well, and whoever stretched won 3 in 10.
 - **A replay says how the point ended on its last picture, also when that is of the ball before the last**: when the other side still got a racket on the winner, the words never came.
 - **A block of a ball above the head is a stroke of its own, straight up** (`UP` in `motion.ts`): returns at full stretch come over the net high, so this happens more now, and with the racket aside people jumped 80 centimetres for it.
+- **One smash on the list, and its topspin makes it a kick** (Jesse, 29 December): the bar goes from flat to all the topspin there is, and the shot, the circle and the target follow it without a jump.
+- **The engine keeps a smash and a kick apart**: old points, signatures, computer players, the stroke of the body and the words all know them, and for whoever plays there is no difference, because the one ends where the other begins.
+- **The kick keeps its numbers and the smash with a lot of topspin gives way**: computer players play a kick in half of their smashes and hardly ever a smash with much topspin, so the balance stays what it was.
+- **Kick is the last two fifths of the bar, with a mark at the usual kick**: flat smashes and kicks are played most, and between them there is room for one that only climbs a little.
+- **The target moves along with the topspin until I aim it myself**: a kick into the middle of the court is a gift, and a flat smash into the corner of the side fence as well.
+- **No time means no kick, and a bar that stops**: that rule was there already, and a bar that silently does nothing past some point would look broken.
+- **Halfway, a full swing is a little slower**: otherwise that one place on the bar brought the ball back over the net from anywhere for the very best, and Jesse wants that to be rare.

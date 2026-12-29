@@ -121,6 +121,7 @@ describe('a ball that has passed somebody', () => {
   });
 
   test('can only be boasted, and mostly comes back over the net when somebody good does it', () => {
+    // Enough of them for the shares below: 14 balls say nothing about 10 in 100.
     const many = passed(0, 2500);
     const tried = many.filter((r) => only(r) && !hard(r));
     expect(tried.length).toBeGreaterThan(250);
@@ -144,7 +145,7 @@ describe('a ball that has passed somebody', () => {
     expect(smashed.length).toBeGreaterThan(20);
     expect(back(smashed)).toBeLessThan(best - 0.15);
     expect(back(smashed)).toBeGreaterThan(0.15);
-    expect(back(passed(7, 200).filter((r) => only(r) && !hard(r)))).toBeLessThan(best - 0.15);
+    expect(back(passed(7, 240).filter((r) => only(r) && !hard(r)))).toBeLessThan(best - 0.15);
   });
 });
 

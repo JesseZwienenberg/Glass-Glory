@@ -8,6 +8,7 @@ import type { Shot } from '../sim/types.ts';
 import { DROP_TEXT, HARD_OR_DROP, ONLY_LOB, POWER_TEXT, laterText, shotText } from '../data/shots.ts';
 import { spinName, spinSays } from '../match/explain.ts';
 import type { Rise } from '../match/film.ts';
+import { FLAT, KICK, barOf, buttonOf, isSmash, mostBar, smashNote, smashSays } from '../match/smash.ts';
 import { describeContact, dialsOn, fromFoot, onlyLob, powerOf, shotsAt, usualSpin } from '../match/options.ts';
 import { watching, type Again } from '../app/again.ts';
 import { LOOKING, type Decision, type Held, type Hint, type Play } from '../app/play.ts';
@@ -244,7 +245,7 @@ const calledOf = (d: Decision, s: Shot): { name: string; note: string } => {
 function List({ p, d }: { p: Play; d: Decision }) {
   const shots = shotsAt(d.ways);
   const hint = p.hint.value;
-  const mark = (s: Shot): string => (d.advice?.choice.shot === s ? 'Coach' : !d.advice && d.safe === s ? 'Safe' : '');
+  const mark = (s: Shot): string => (d.advice && buttonOf(d.advice.choice.shot) === s ? 'Coach' : !d.advice && d.safe === s ? 'Safe' : '');
   return (
     <div class="panel list">
       {(d.advice || hint) && <div class="says">{d.advice ? <p class="advice">“{p.caption.value}”</p> : <Lesson hint={hint!} />}</div>}
@@ -265,7 +266,8 @@ function Panel({ p, d }: { p: Play; d: Decision }) {
   const serve = choice.contact === Kind.Serve;
   const hint = p.hint.value;
   const back = !serve;
-  const called = calledOf(d, choice.shot);
+  const called = calledOf(d, buttonOf(choice.shot));
+  const note = isSmash(choice.shot) ? smashNote(barOf(choice)) : called.note;
   useBack(back ? () => p.unpick() : undefined, LAYER.slip);
   return (
     <div class="panel">
@@ -287,7 +289,7 @@ function Panel({ p, d }: { p: Play; d: Decision }) {
             : d.fence ? <p class="info">{d.fence}</p>
             : d.high ? <p class="info">{d.high}</p>
             : d.foresee ? <p class={`info ${d.foresee}`}>{d.foresee === 'expected' ? 'They expect it there: you play it a lot.' : 'They don\'t expect it there.'}</p>
-              : <p class="info">{serve ? (d.fenced ? 'From the red part it bounces into the side fence, and that is a fault.' : 'Drag the target to where you want it.') : `${called.note}. ${describeContact(way.contact)}.`}</p>}
+              : <p class="info">{serve ? (d.fenced ? 'From the red part it bounces into the side fence, and that is a fault.' : 'Drag the target to where you want it.') : `${note}. ${describeContact(way.contact)}.`}</p>}
         <HelpButton topic="match" />
       </div>
       <div class="go">
@@ -313,7 +315,9 @@ function Dials({ p, d }: { p: Play; d: Decision }) {
   const { kind } = SPINS[choice.shot];
   const soft = powerOf(choice) <= -0.75 && (choice.shot === 'volley' || (choice.shot === 'ground' && dropsFrom(contact)));
   const usual = usualSpin(choice.shot, contact);
-  const says = { power: soft ? DROP_TEXT : lob ? power.lob : power.drive, spin: spinSays(choice, usual, contact.speed) };
+  const smash = isSmash(choice.shot);
+  const most = smash ? mostBar(p.session.rally!, choice.contact) : 1;
+  const says = { power: soft ? DROP_TEXT : lob ? power.lob : power.drive, spin: smash ? smashSays(barOf(choice), most) : spinSays(choice, usual, contact.speed) };
   return (
     <div class="dials">
       <Dial
@@ -323,7 +327,7 @@ function Dials({ p, d }: { p: Play; d: Decision }) {
       />
       {p.shows('spin') && (
         <Dial
-          id="spin" name={spinName(choice)} value={p.spin.value} usual={usual} both={kind === 'both'} says={says.spin}
+          id="spin" name={spinName(choice)} value={p.spin.value} usual={smash ? FLAT : usual} both={kind === 'both'} says={says.spin} smash={smash} most={most}
           amount={RISES[up.at](up.z.toFixed(1))}
           set={(v) => { touch('spin'); p.setSpin(v); }}
         />
@@ -333,20 +337,26 @@ function Dials({ p, d }: { p: Play; d: Decision }) {
   );
 }
 
-/** A slider to 1, from 0 or for `both` from -1, with a small mark at what is usual. */
-function Dial({ id, name, value, both, usual, amount, says, set }: { id: 'power' | 'spin'; name: string; value: number; both: boolean; usual: number; amount: string; says: string; set: (v: number) => void }) {
+/** A slider to 1, from 0 or for `both` from -1, with a small mark at what is usual. That of a `smash` has two, for a flat one and for a kick, and may end at `most`. */
+function Dial({ id, name, value, both, usual, amount, says, set, smash = false, most = 1 }: { id: 'power' | 'spin'; name: string; value: number; both: boolean; usual: number; amount: string; says: string; set: (v: number) => void; smash?: boolean; most?: number }) {
   const at = (v: number): number => (both ? (v + 1) / 2 : v);
   // Spin to both sides fills up from the middle: left of it is slice, right of it topspin.
   const middle = id === 'spin' && both ? 0.5 : 0;
   return (
-    <label class={`dial ${id} ${middle ? 'both' : ''}`}>
+    <label class={`dial ${id} ${middle ? 'both' : ''} ${most < 1 ? 'short' : ''}`}>
       <span class="amount"><b>{name}</b><output>{amount}</output></span>
-      <span class="track" style={{ '--lo': Math.min(middle, at(value)), '--hi': Math.max(middle, at(value)), '--usual': at(usual) }}>
+      <span class="track" style={{ '--lo': Math.min(middle, at(value)), '--hi': Math.max(middle, at(value)), '--usual': at(usual), '--most': most }}>
         <i />
+        {smash && most === 1 && <i style={{ '--usual': KICK }} />}
+        {smash && <span class="ends" aria-hidden="true"><small class={value <= 0.3 ? 'on' : ''}>Flat</small><small class={value > 0.6 ? 'on' : most < 1 ? 'off' : ''}>Kick</small></span>}
         {middle > 0 && <span class="ends" aria-hidden="true"><small class={value < 0 ? 'on' : ''}>Slice</small><small class={value > 0 ? 'on' : ''}>Topspin</small></span>}
         <input
           type="range" min={both ? -100 : 0} max={100} step={5} value={Math.round(value * 100)} aria-label={id === 'power' ? 'Power' : 'Spin'} aria-valuetext={`${name}, ${amount}. ${says}`}
-          onInput={(e) => set(Number(e.currentTarget.value) / 100)}
+          onInput={(e) => {
+            set(Number(e.currentTarget.value) / 100);
+            // Past the end of what this ball allows the thumb stays behind.
+            if (most < 1) e.currentTarget.value = String(Math.min(Number(e.currentTarget.value), Math.round(most * 100)));
+          }}
         />
       </span>
     </label>

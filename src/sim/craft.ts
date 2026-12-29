@@ -86,6 +86,8 @@ export const Rules = {
   Ready: 34,
   /** Whoever just misses a ball throws themselves at it: with a last long step and everything stretched they still get a racket on it, but it comes back loose, slow and high. */
   Stretch: 35,
+  /** A flat smash that gets more and more topspin turns into a kick by itself: at the end of its dial it is what a kick is at the start of its own. */
+  Rolled: 36,
   /** At the net a pair stays together: closer to each other, the one who is far from the ball a step inside and behind, and when one is pulled aside the other one goes along. */
   Together: 37,
 } as const;

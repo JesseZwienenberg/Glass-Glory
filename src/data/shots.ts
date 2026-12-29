@@ -15,7 +15,7 @@ export const SHOT_TEXT: Record<Shot, { name: string; note: string; verb: string 
   block: { name: 'Block', note: 'Takes the pace off', verb: 'blocked' },
   bandeja: { name: 'Bandeja', note: 'Sliced, keeps the net', verb: 'hit a bandeja' },
   vibora: { name: 'Víbora', note: 'Side spin, turns off the glass', verb: 'hit a víbora' },
-  smash: { name: 'Smash', note: 'Flat, as hard as you can', verb: 'smashed' },
+  smash: { name: 'Smash', note: 'Flat, or a kick with topspin', verb: 'smashed' },
   kick: { name: 'Kick smash', note: 'Jumps for the side fence', verb: 'hit a kick smash' },
   drop: { name: 'Drop shot', note: 'Just over the net', verb: 'dropped it short' },
   rulo: { name: 'Rulo', note: 'Spins into the side fence', verb: 'hit a rulo' },
