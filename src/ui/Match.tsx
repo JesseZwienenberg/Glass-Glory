@@ -10,7 +10,7 @@ import { spinName, spinSays } from '../match/explain.ts';
 import type { Rise } from '../match/film.ts';
 import { describeContact, dialsOn, fromFoot, onlyLob, powerOf, shotsAt, usualSpin } from '../match/options.ts';
 import { watching, type Again } from '../app/again.ts';
-import { LOOKING, type Decision, type Hint, type Play } from '../app/play.ts';
+import { LOOKING, type Decision, type Held, type Hint, type Play } from '../app/play.ts';
 import { playedFor } from '../match/story.ts';
 import { change, settings } from '../app/settings.ts';
 import { endRetry, goHome, host, play, retry, settingsOpen, theDirector } from '../app/state.ts';
@@ -33,7 +33,7 @@ export function MatchScreen() {
 
 /** What a swipe says, and what stays of it in the corner. */
 const SHOUTS: Record<Shout, string> = { up: 'Up', back: 'Back', swap: 'Swap' };
-const HOLDS = { up: [Up, 'Up'], back: [Down, 'Back'], swap: [Sides, 'Swapped'] } as const;
+const HOLDS = { up: [Up, 'Up'], back: [Down, 'Back'], swap: [Sides, 'Swap'], swapped: [Sides, 'Swapped'], home: [Sides, 'Swap back'] } as const satisfies Record<Held, unknown>;
 
 function Court({ p }: { p: Play }) {
   const score = useRef<HTMLDivElement>(null);

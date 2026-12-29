@@ -38,9 +38,18 @@ export type Shout = 'up' | 'back' | 'swap';
 export interface Called {
   line: Line | null;
   crossed: boolean;
+  /** They want to change sides (or back), and do it as soon as there is time for it. */
+  waits: boolean;
 }
 
-const AS_USUAL: Readonly<Called> = { line: null, crossed: false };
+const AS_USUAL: Readonly<Called> = { line: null, crossed: false, waits: false };
+
+/** A lob that lands closer to the net than this is a smash, and everybody can see it coming. */
+export const SHORT_LOB = 5.9;
+/** The line for a pair that has called one, where they would usually go to `usual`: nobody runs into a smash. */
+export const heldLine = (held: Line | null, usual: Line, exposed: boolean): Line => (held === null || (held === NET && exposed) ? usual : held);
+/** While one of them still has to play the ball, the other one doesn't leave them alone: no more than one step ahead or behind. */
+const besideMate = (held: Line, usual: Line): Line => (held === NET ? (usual === BACK ? MID : NET) : usual === NET ? MID : BACK);
 
 /** Where a player belongs across the court. Once the pair has changed sides that is where their partner did. */
 export const homeOf = (ctx: PointContext, seat: number, crossed: boolean): number => ctx.seats[crossed ? partnerOf(seat) : seat]!.homeX;
@@ -83,7 +92,7 @@ export function lineAfter(
       return NET;
     case 'lob':
     case 'boast':
-      if (landDepth < 5.9) return BACK;
+      if (landDepth < SHORT_LOB) return BACK;
       return time > 1.45 && landDepth > followedFrom(ctx, team) ? NET : fromDepth < 5 ? MID : BACK;
     case 'sidewall':
       return fromDepth > 7.6 && opponentsUp && time < 1.2 ? BACK : MID;
@@ -104,7 +113,8 @@ export function coverSpot(ctx: PointContext, seat: number, cx: number, cy: numbe
   const team = teamOf(seat);
   const dir = facing(team);
   const depth = -cy * dir;
-  const line: Line = held ?? (depth > 6.6 ? BACK : depth > 5 ? MID : NET);
+  const usual = depth > 6.6 ? BACK : depth > 5 ? MID : NET;
+  const line: Line = held === null ? usual : ctx.rules >= Rules.Wish ? besideMate(held, usual) : held;
   // Slide in behind a team-mate who is pulled wide, or away from one who came across.
   const width = line === NET ? NET_WIDTH : 1;
   const mate = homeOf(ctx, partnerOf(seat), crossed) * width;

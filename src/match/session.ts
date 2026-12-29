@@ -150,6 +150,8 @@ export class Session {
   private calls: Shout[] = [];
   /** Film time from which my last call counts, or null while it waits for that. */
   private heard: number | null = null;
+  /** And what it was. */
+  private last: Shout | null = null;
   /** Where I go by myself from film time `at` on, when an opponent has run out of the court for our ball: `guards` at the net, or behind my partner. */
   private post: { at: number; x: number; y: number; guards: boolean } | null = null;
 
@@ -463,10 +465,11 @@ export class Session {
     const { ahead } = this;
     const team = teamOf(this.me);
     this.heard = Math.max(t, this.hit);
+    this.last = what;
     if (r.over && !ahead) {
       r.call(team, 0, what);
       // The point is decided, but nobody can see that yet. Whoever runs for a ball that they won't get goes on with that.
-      if (teamOf(film.strokes.at(-1)!.hitter) === team) for (const seat of [this.me, this.mate]) wander(film, seat, t, ...usualLine(r, seat));
+      if (teamOf(film.strokes.at(-1)!.hitter) === team) for (const seat of [this.me, this.mate]) wander(film, seat, t, ...usualLine(r, seat), true);
       return;
     }
     const step = this.step!;
@@ -486,14 +489,26 @@ export class Session {
 
   /** What we have agreed on in this point. */
   get agreed(): Readonly<Called> {
-    const { line, crossed } = this.rally?.called[teamOf(this.me)] ?? { line: null, crossed: false };
+    const { line, crossed, waits } = this.now?.called[teamOf(this.me)] ?? { line: null, crossed: false, waits: false };
     const last = this.calls.findLast((what) => what !== 'swap');
-    return { line: last ? (last === 'up' ? NET : BACK) : line, crossed: crossed !== (this.calls.filter((what) => what === 'swap').length % 2 === 1) };
+    return { line: last ? (last === 'up' ? NET : BACK) : line, crossed, waits: waits !== (this.calls.filter((what) => what === 'swap').length % 2 === 1) };
   }
 
-  /** Since when my last call counts, and where the two of us are going at film time `t`: null for whoever is busy with the ball. Null when there is none. */
+  /** The rally as it is while this ball flies: what the others are going to do with it is only known in the film. */
+  private get now(): Rally | null {
+    return this.ahead ? this.before : this.rally;
+  }
+
+  /**
+   * Since when my last call counts, and where the two of us are going at film time `t`: null for whoever is busy with the ball. Null when there is
+   * none, or as long as we wait with it: for a smash, or for the time to change sides.
+   */
   going(t: number): { since: number; me: { x: number; y: number } | null; mate: { x: number; y: number } | null } | null {
     if (this.heard === null || t < this.heard) return null;
+    const team = teamOf(this.me);
+    const r = this.now;
+    if (!r) return null;
+    if (this.last === 'swap' ? r.called[team].waits : this.last === 'up' && r.line !== NET && teamOf(r.hitter) !== team && !r.over) return null;
     return { since: this.heard, me: headed(this.film!, this.me, t), mate: headed(this.film!, this.mate, t) };
   }
 
@@ -602,7 +617,8 @@ function lead(film: Film | null, r: Rally, me: number, [x, y]: readonly [number,
   r.lead(me, x, y);
   const s = film?.strokes.at(-1);
   if (!s) return;
-  Object.assign(s.after[me]!, { tx: x, ty: y });
+  const { tx, ty, over, bow } = r.bodies[me]!;
+  Object.assign(s.after[me]!, { tx, ty, over, bow });
   s.turns = waits(r);
 }
 

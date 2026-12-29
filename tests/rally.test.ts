@@ -1,9 +1,10 @@
 import { describe, expect, test } from 'vitest';
 import { BEHIND, Kind } from '../src/sim/contact.ts';
-import { contextOf, type PointContext } from '../src/sim/context.ts';
+import { contextOf, playBy, type PointContext } from '../src/sim/context.ts';
 import { SERVICE_LINE, facing, teamOf } from '../src/sim/court.ts';
+import { NOW, Rules } from '../src/sim/craft.ts';
 import { BACK, NET, lineDepth } from '../src/sim/formation.ts';
-import { STRETCH, bodyAt, legsOf, timeToReach, type Body, type Spot } from '../src/sim/movement.ts';
+import { JOG, STRETCH, bodyAt, legsOf, timeToReach, type Body, type Spot } from '../src/sim/movement.ts';
 import { End, Ev, Flight, losesPoint, simulate } from '../src/sim/physics.ts';
 import { makePlayer, mindOf, plainPlayer } from '../src/sim/players.ts';
 import { decide } from '../src/sim/policy.ts';
@@ -11,7 +12,7 @@ import { FENCE_ROWS, arrival, bodiesAfter, fenceEdge, previewShot } from '../src
 import { Rally, newChoice, readiness, type Choice } from '../src/sim/rally.ts';
 import { Rng } from '../src/sim/rng.ts';
 import { listOptions, rollOnce, search } from '../src/sim/rollout.ts';
-import { dropsFrom } from '../src/sim/shots.ts';
+import { dropsFrom, legalShots } from '../src/sim/shots.ts';
 import type { SimPair, SimPlayer } from '../src/sim/types.ts';
 
 const pairOf = (a: SimPlayer, b: SimPlayer): SimPair => ({ players: [a, b], chemistry: 0.5, tactic: 'balanced' });
@@ -366,12 +367,145 @@ describe('a rally', () => {
 });
 
 describe('calling out to a partner', () => {
-  const start = (seed: number): Rally => new Rally(contextAt(4.5, seed)).start(seed, seed % 4, seed % 2 === 0);
+  const start = (seed: number, rules: Rules = NOW): Rally => {
+    const ctx = contextAt(4.5, seed);
+    playBy(ctx, rules);
+    return new Rally(ctx).start(seed, seed % 4, seed % 2 === 0);
+  };
   const theirs = (r: Rally): boolean => r.hitter > 1 && !r.contacts[Kind.Serve]!.ok;
+  const NONE = { line: null, crossed: false, waits: false };
+  /** Where player `i` is and how fast they go, `t` seconds after the last hit. */
+  const at = (r: Rally, i: number, t: number): { depth: number; speed: number; x: number } => {
+    const s = bodyAt(r.bodyOf(i, t), r.ctx.seats[i]!.legs, t, { x: 0, y: 0, vx: 0, vy: 0 });
+    return { depth: Math.abs(s.y), speed: Math.hypot(s.vx, s.vy), x: s.x };
+  };
+  /** When they are going to hit it, at the earliest. */
+  const first = (r: Rally): number => Math.min(...r.contacts.filter((c) => c.ok).map((c) => c.t));
 
-  test('up and back send both of them to that line, and it stays like that until the next point', () => {
-    for (const [what, line] of [['up', NET], ['back', BACK]] as const) for (let seed = 1; seed <= 40; seed++) {
+  test('up is a wish: they get there ball by ball, and never faster than a jog', () => {
+    const steps: number[] = [];
+    let far = 0;
+    let there = 0;
+    for (let seed = 1; seed <= 150; seed++) {
       const r = start(seed);
+      const ch = newChoice();
+      let called = 0;
+      while (!r.over) {
+        r.play(decide(r, ch));
+        if (r.over || !theirs(r)) continue;
+        const t = first(r);
+        const now = called ? 0 : t * 0.4;
+        const was = [0, 1].map((i) => at(r, i, now));
+        if (!called) r.call(0, now, 'up');
+        called++;
+        if (r.later[0] || r.later[1] || r.line !== NET) continue;
+        for (const i of [0, 1]) {
+          // No jolt at the moment that I call.
+          expect(at(r, i, now + 0.02).speed).toBeLessThan(was[i]!.speed + 0.25);
+          for (let u = now + 0.5; u < t; u += 0.05) expect(at(r, i, u).speed).toBeLessThan(JOG.speed + 0.1);
+          if (called === 1 && was[i]!.depth > 7) steps.push(was[i]!.depth - at(r, i, t).depth);
+          if (called > 3) {
+            far++;
+            if (at(r, i, t).depth < 4.6) there++;
+          }
+        }
+      }
+      r.start(seed, 0, true);
+      expect(r.called[0]).toEqual(NONE);
+    }
+    expect(steps.length).toBeGreaterThan(20);
+    // One ball doesn't bring them from the glass to the net, but three do.
+    expect(steps.reduce((a, b) => a + b) / steps.length).toBeGreaterThan(0.6);
+    expect(steps.reduce((a, b) => a + b) / steps.length).toBeLessThan(2.5);
+    expect(there / far).toBeGreaterThan(0.8);
+  });
+
+  test('nobody goes up into a smash: behind a short lob they wait for the next ball', () => {
+    let seen = 0;
+    for (let seed = 1; seed <= 200; seed++) {
+      const r = start(seed);
+      const ch = newChoice();
+      while (!r.over && !(r.hitter < 2 && Math.abs(r.contacts.find((c) => c.ok)!.y) > 6 && r.shots > 2)) r.play(decide(r, ch));
+      if (r.over || !legalShots(r.contacts.find((c) => c.ok)!, false).some((x) => x.name === 'lob')) continue;
+      const c = r.contacts.find((k) => k.ok)!;
+      r.play({ ...newChoice(), contact: c.kind, shot: 'lob', risk: 'normal', tx: 0, ty: 4.6 });
+      // It may have gone further than it was meant to.
+      if (r.over || !(r as unknown as { exposed: boolean }).exposed) continue;
+      seen++;
+      r.call(0, 0.2, 'up');
+      expect(r.line).not.toBe(NET);
+      expect(r.called[0].line).toBe(NET);
+    }
+    expect(seen).toBeGreaterThan(20);
+  });
+
+  test('they change sides as soon as there is time for it, and not before', () => {
+    const n = { called: 0, now: 0, later: 0, went: 0, past: 0, near: 0 };
+    for (let seed = 1; seed <= 200; seed++) {
+      const r = start(seed);
+      const ch = newChoice();
+      let asked = false;
+      while (!r.over) {
+        r.play(decide(r, ch));
+        if (r.over || !theirs(r)) continue;
+        const t = first(r);
+        const had = asked && !r.called[0].waits;
+        if (!asked && r.shots > 2) {
+          r.call(0, 0.1, 'swap');
+          asked = true;
+          n.called++;
+          expect(r.called[0].waits).toBe(!r.called[0].crossed);
+          if (r.called[0].crossed) n.now++;
+        } else if (asked && !had) expect(r.called[0].waits).toBe(true);
+        else if (had) n.later++;
+        if (!r.called[0].crossed || had || r.later[0] || r.later[1]) continue;
+        n.went++;
+        // They are past each other when the ball is played.
+        const best = r.contacts.reduce((a, c) => (c.ok && (!a.ok || c.comfort > a.comfort) ? c : a));
+        const homes = [0, 1].map((i) => r.ctx.seats[i]!.homeX);
+        let near = 9;
+        for (let u = 0; u < best.t; u += 0.04) {
+          const [p, q] = [0, 1].map((i) => at(r, i, u)) as [ReturnType<typeof at>, ReturnType<typeof at>];
+          near = Math.min(near, Math.hypot(p.x - q.x, p.depth - q.depth));
+        }
+        if (near < 0.7) n.near++;
+        const [a, b] = [0, 1].map((i) => at(r, i, Math.max(t, best.t) + 0.3).x) as [number, number];
+        if (Math.sign(a - b) === Math.sign(homes[1]! - homes[0]!)) n.past++;
+      }
+    }
+    expect(n.called).toBeGreaterThan(80);
+    expect(n.now).toBeGreaterThan(10);
+    expect(n.now).toBeLessThan(n.called * 0.8);
+    expect(n.later).toBeGreaterThan(20);
+    expect(n.past / n.went).toBeGreaterThan(0.9);
+    // They go around each other, one in front and one behind.
+    expect(n.near / n.went).toBeLessThan(0.1);
+  });
+
+  test('a second swap before they have set off takes it back', () => {
+    const r = start(3);
+    r.call(0, 0, 'swap');
+    expect(r.called[0]).toEqual({ line: null, crossed: false, waits: true });
+    r.call(0, 0, 'swap');
+    expect(r.called[0]).toEqual(NONE);
+  });
+
+  test('without a call every point is the same as before there were wishes', () => {
+    for (let seed = 1; seed <= 60; seed++) {
+      const [a, b] = [start(seed), start(seed, Rules.Between)];
+      while (!a.over) {
+        a.play(decide(a, newChoice()));
+        b.play(decide(b, newChoice()));
+        expect(a.bodies.map((q) => [q.x, q.y, q.vx, q.vy, q.tx, q.ty])).toEqual(b.bodies.map((q) => [q.x, q.y, q.vx, q.vy, q.tx, q.ty]));
+      }
+      expect([b.winner, b.reason, ...b.run]).toEqual([a.winner, a.reason, ...a.run]);
+    }
+  });
+
+  // Until `Rules.Wish` they dropped everything and ran.
+  test('before that, up and back sent both of them to that line, and it stays like that until the next point', () => {
+    for (const [what, line] of [['up', NET], ['back', BACK]] as const) for (let seed = 1; seed <= 40; seed++) {
+      const r = start(seed, Rules.Between);
       const ch = newChoice();
       let called = false;
       while (!r.over) {
@@ -384,14 +518,14 @@ describe('calling out to a partner', () => {
         for (const i of [0, 1]) expect(-r.bodies[i]!.ty).toBeCloseTo(lineDepth(r.ctx, i, line), 5);
       }
       r.start(seed, 0, true);
-      expect(r.called[0]).toEqual({ line: null, crossed: false });
+      expect(r.called[0]).toEqual(NONE);
     }
   });
 
-  test('swap sends each of them to the side of the other, and a second one back again', () => {
+  test('and swap sent each of them to the side of the other at once, and a second one back again', () => {
     let seen = 0;
     for (let seed = 1; seed <= 40; seed++) {
-      const r = start(seed);
+      const r = start(seed, Rules.Between);
       const ch = newChoice();
       while (!r.over && !(theirs(r) && r.shots > 2)) r.play(decide(r, ch));
       if (r.over || r.later[0] || r.later[1]) continue;
@@ -407,6 +541,7 @@ describe('calling out to a partner', () => {
 
   test('while the ball comes to one of them only the other one goes, and the ball stays whose it is', () => {
     let seen = 0;
+    let went = 0;
     for (let seed = 1; seed <= 60; seed++) for (const what of ['up', 'back', 'swap'] as const) {
       const r = start(seed);
       const ch = newChoice();
@@ -416,13 +551,16 @@ describe('calling out to a partner', () => {
       const { hitter } = r;
       const was = { ...r.bodies[hitter]! };
       const ways = r.contacts.map((c) => c.ok && c.t);
-      expect(r.call(0, 0.1, what)).toEqual([hitter ^ 1]);
+      const goes = r.call(0, 0.1, what);
+      if (goes.length) expect(goes).toEqual([hitter ^ 1]);
+      went += goes.length;
       expect(r.hitter).toBe(hitter);
       expect({ ...r.bodies[hitter]! }).toEqual(was);
       expect(r.contacts.map((c) => c.ok && c.t)).toEqual(ways);
       expect(r.play(decide(r, ch))).not.toBeNull();
     }
     expect(seen).toBeGreaterThan(60);
+    expect(went).toBeGreaterThan(20);
   });
 
   test('a copy agrees on the same, and the other pair on nothing', () => {
@@ -431,7 +569,7 @@ describe('calling out to a partner', () => {
     r.call(0, 0, 'swap');
     const copy = new Rally(r.ctx);
     copy.copyFrom(r);
-    expect(copy.called).toEqual([{ line: NET, crossed: true }, { line: null, crossed: false }]);
+    expect(copy.called).toEqual([{ line: NET, crossed: false, waits: true }, NONE]);
     copy.call(0, 0, 'back');
     expect(r.called[0].line).toBe(NET);
   });

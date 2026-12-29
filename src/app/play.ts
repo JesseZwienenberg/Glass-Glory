@@ -39,6 +39,9 @@ import { rising } from './taps.ts';
 /** The rally runs while it is `live`. Time only stands still for my `shot`, and to `tell` something new once. After a special point there is a `replay`, and after any other when I ask for it. */
 export type Phase = 'wait' | 'montage' | 'stakes' | 'live' | 'tell' | 'shot' | 'ending' | 'replay';
 
+/** What of my calls still holds: the line, that we are going to change sides as soon as there is time for it (or `home`, back again), or that we have. */
+export type Held = 'up' | 'back' | 'swap' | 'swapped' | 'home';
+
 export interface Decision {
   /** What I can do with the ball at this moment. */
   ways: Way[];
@@ -171,8 +174,8 @@ export class Play {
   readonly coach = signal<'ready' | 'asking' | 'used'>('ready');
   /** What I called last in this point, and how many calls that makes. */
   readonly said = signal<{ what: Shout; nth: number } | null>(null);
-  /** What we do because I called that, until the end of the point or until I call something else: the line we hold, and that we have changed sides. */
-  readonly holds = signal<readonly Shout[]>([]);
+  /** What we do because I called that, until the end of the point or until I call something else. */
+  readonly holds = signal<readonly Held[]>([]);
   private shouts = 0;
   /** Seat the ball is flying to while a key point runs, or -1. */
   readonly next = signal(-1);
@@ -566,6 +569,7 @@ export class Play {
     const s = this.session;
     if (this.news && t >= this.news.at && t < s.due) return true;
     const stop = s.tick(t);
+    this.agree();
     this.look();
     return stop;
   }
@@ -595,8 +599,11 @@ export class Play {
   }
 
   private agree(): void {
-    const { line, crossed } = this.session.agreed;
-    this.holds.value = [...(line === null ? [] : [line === BACK ? 'back' as const : 'up' as const]), ...(crossed ? ['swap' as const] : [])];
+    const { line, crossed, waits } = this.session.agreed;
+    const now: Held[] = line === null ? [] : [line === BACK ? 'back' : 'up'];
+    if (waits) now.push(crossed ? 'home' : 'swap');
+    else if (crossed) now.push('swapped');
+    if (now.join() !== this.holds.peek().join()) this.holds.value = now;
   }
 
   /** The clock is about to go on. */
