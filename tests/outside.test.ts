@@ -2,8 +2,9 @@
 import * as THREE from 'three';
 import { describe, expect, test } from 'vitest';
 import { bodyOf, dress } from '../src/data/cast.ts';
-import { ballOn, comingUp, newFilm, place, shoot, type Film } from '../src/match/film.ts';
+import { ballOn, comingUp, finishOf, newFilm, place, riseOf, shoot, trace, type Film, type Finish } from '../src/match/film.ts';
 import { clampTarget, waysOf } from '../src/match/options.ts';
+import { endingOf } from '../src/match/story.ts';
 import { Contact, KINDS, Kind, findContacts, standAt } from '../src/sim/contact.ts';
 import { contextOf, playBy } from '../src/sim/context.ts';
 import { GATE, GATE_HEIGHT, HALF_WIDTH, OUTER_LENGTH, OUTER_WIDTH, facing, teamOf } from '../src/sim/court.ts';
@@ -17,7 +18,7 @@ import { previewShot } from '../src/sim/preview.ts';
 import { Rally, newChoice, type Choice } from '../src/sim/rally.ts';
 import { Rng } from '../src/sim/rng.ts';
 import { flightTime, gateAim, intoNet, legalShots, newStroke, spreadFactor, spreadOf, strokeOf } from '../src/sim/shots.ts';
-import type { SimPlayer } from '../src/sim/types.ts';
+import type { Shot, SimPlayer } from '../src/sim/types.ts';
 import { closes, type Step } from '../src/view/between.ts';
 import { backIn, clear, gateway, wayBack } from '../src/view/gate.ts';
 import { Troupe } from '../src/view/troupe.ts';
@@ -74,6 +75,38 @@ describe('a ball that leaves the court', () => {
     expect(fly(throwIt([0, -3, 2], [8, 3, 4], 0.4)).end).toBe(End.Out);
     const back = fly(throwIt([0, -1, 2.9], [0, 6.5, 0], 0.13));
     if (back.end === End.LeftCourt) expect(back.leftT).toBe(Infinity);
+  });
+});
+
+describe('what a ball that left the court is called', () => {
+  const over = fly(throwIt([2, -1, 2.8], [3, 1.5, 0], 0.15));
+  const low = fly(throwIt([1, -0.3, 1.6], [4.2, 0.5, 0], 0.3));
+  /** The last ball of a point, as far as the words about it go. */
+  const film = (f: Flight, shot: Shot, kind: number = Kind.Volley): Film =>
+    ({ strokes: [{ shot, hitter: 1, path: trace(f), contact: { kind }, trick: null }], over: { reason: 'leftCourt', winner: 0 } }) as unknown as Film;
+  const words = (f: Film): string => Object.values(endingOf(f, { me: 0, names: ['You', 'B', 'C', 'D'] })).join(' ');
+
+  test('goes over the fence, or through the gate below it', () => {
+    for (const f of [over, low]) expect(f.end).toBe(End.LeftCourt);
+    expect(trace(over).out!.gate).toBe(false);
+    expect(trace(low).out!.gate).toBe(true);
+    expect(Math.abs(trace(low).out!.y)).toBeLessThan(GATE);
+    expect(riseOf(over).at).toBe('over');
+    expect(riseOf(low).at).toBe('gate');
+  });
+
+  test('is only a por tres when it was hit down from above and went over the side', () => {
+    const calls: [Shot, Finish][] = [['kick', 'porTres'], ['smash', 'porTres'], ['bajada', 'porTres'], ['volley', 'overSide'], ['ground', 'overSide'], ['tapout', 'overSide']];
+    for (const [shot, finish] of calls) {
+      expect(finishOf(film(over, shot))).toBe(finish);
+      expect(/por tres/i.test(words(film(over, shot)))).toBe(finish === 'porTres');
+      expect(words(film(over, shot))).toContain('over the side');
+      expect(finishOf(film(low, shot))).toBe('byGate');
+      expect(words(film(low, shot))).not.toMatch(/por tres|over the side/i);
+      expect(words(film(low, shot))).toContain('through the gate');
+    }
+    expect(words(film(low, 'tapout'))).toContain('Tapped out!');
+    expect(words(film(low, 'ground', Kind.Outside))).toBe("In and out! B's ball goes in through one gate and out through the other");
   });
 });
 
