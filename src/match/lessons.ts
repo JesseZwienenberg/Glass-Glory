@@ -5,6 +5,7 @@
 import { facing, partnerOf, teamOf } from '../sim/court.ts';
 import { previewShot } from '../sim/preview.ts';
 import type { Choice, Rally } from '../sim/rally.ts';
+import { isSmash } from './smash.ts';
 import { JAMMED, dialsOn, noTime, shotsAt, withSpot, type Way } from './options.ts';
 import { WINDY, windOf } from './wind.ts';
 import { blurFor, dangerOf, lightOf, newField, newLight, takenBy, theirReach, traitsOf } from './read.ts';
@@ -125,7 +126,8 @@ export const LESSONS: readonly Lesson[] = [
     text: 'At your feet or body, a hard ball comes back high and loose: see the ring. Or let it go by.',
   },
   {
-    id: 'spin', title: 'Spin', at: 'spin', fits: dialled,
+    // The bar of a smash has no slice, and two marks.
+    id: 'spin', title: 'Spin', at: 'spin', fits: (x) => dialled(x) && !isSmash(x.choice.shot),
     text: 'Slice stays low, topspin jumps. More spin is harder to return, and harder to control.',
     tried: 'See the line after the bounce, and the ring. The small mark is your usual spin.',
   },

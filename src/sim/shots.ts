@@ -400,13 +400,16 @@ function roll(k: Skills, ch: Swing, share: number, out: Stroke): void {
   strokeOf(k, { ...ch, spin: SPINS.smash.usual }, flat);
   strokeOf(k, { ...ch, shot: 'kick', spin: 0 }, kicked);
   for (const part of ['pace', 'margin', 'spread', 'absorb', 'spin', 'read', 'recovery', 'dip', 'heavy', 'most', 'far'] as const) out[part] = mix(flat[part], kicked[part], share);
-  out.pace *= 1 - HALFWAY * Math.max(0, ch.power ?? 0) * 4 * share * (1 - share);
+  out.pace *= 1 - (k.rules >= Rules.Halfway ? MIDWAY * 16 * share * share * (1 - share) * (1 - share) : HALFWAY * Math.max(0, ch.power ?? 0) * 4 * share * (1 - share));
   out.pull = out.top * out.spin;
 }
 /**
- * What a full swing loses that goes half through the ball and half up it. Without it that was the one ball that came back over the net for the
- * very best from everywhere: 83 in 100 from 4.5 metres, against 14 when the flat smash and the kick were two shots. Now it is 25.
+ * What a swing loses that goes half through the ball and half up it. A ball with that much topspin comes back over the net the easiest: it climbs the
+ * glass already, and keeps more speed than a kick. For a level 0 on real balls, deep and straight ahead with the usual power, that is 40 times in 100
+ * from 3 to 4 metres, 31 from 4 to 5 and 5 from further. Without this it was 58, 47 and 28, and Jesse wants it to be rare.
  */
+const MIDWAY = 0.17;
+/** The same in points from before `Rules.Halfway`: only for a swing with more than the usual power. */
 const HALFWAY = 0.15;
 
 /** A ball that is hit just right goes this much faster than the hardest swing somebody plans. */

@@ -39,8 +39,14 @@ A `Choice` is `{ contact, shot, risk, power, spin, tx, ty, px, py }`: how to tak
 
 **A flat smash runs into a kick** (Jesse: "kick smash is just a smash with the topspin bar high"; `roll` in `shots.ts`, `Rules.Rolled`). They are still two kinds, because computer players, signatures, the words and the body tell them apart. But from the usual spin of a smash (0.1) on, its stroke moves evenly towards a kick with the least spin that a kick can have, and at 1 it is that kick: 200 rad/s, the same speed, circle and everything. There the dial of the kick goes on, to 300. Before that the end of the one was slower and far wilder than the beginning of the other (at level 7.6 a circle four times as wide). Two things to know:
 
-- *Halfway, a full swing gives less* (`HALFWAY`): half through the ball and half up it with everything in it was the one smash that came back over the net from everywhere, 83 times in 100 from 4.5 m at level 0. It is about 25 now, and going over the side stays a lot easier (`back.ts` from the smash checks measures it along the whole bar).
+- *Halfway it is slower* (`MIDWAY`, `Rules.Halfway`; up to 17%). A ball with that much topspin comes back over the net the easiest: it climbs the glass already and keeps more speed than a kick. The table below is for level 0, with the best place on the bar and the best target (deep and straight ahead), on smashes from real rallies (`real.ts` from the smash checks). It doesn't pay either: good opponents reach such a ball, so it wins 37 to 47, and over the side wins more.
 - *Without time there is no kick* (`mostRoll`), so then the dial of the smash stops at `HASTY_ROLL` too: up the back of the ball is a swing that has to be prepared. That is for the screen and for the analysis; the stroke itself doesn't know.
+
+| Comes back over the net, in 100, usual / full power | 3 to 4 m | 4 to 5 m | 5 to 6.5 m |
+|---|---|---|---|
+| A smash and a kick as two shots | 30 / 81 | 13 / 54 | 0 / 21 |
+| One bar, without the slower middle | 58 / 81 | 47 / 54 | 28 / 29 |
+| One bar, as it is | 40 / 83 | 31 / 53 | 5 / 24 |
 
 Computer players don't look for more spin on a smash any more, because they always think of a kick too. That keeps their play what it was: 2 to 11 in 100 points go another way, with the same length, winners and number of smashes.
 

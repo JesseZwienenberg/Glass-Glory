@@ -2,9 +2,10 @@
  * For me a smash is one stroke with one bar of topspin: flat on the left, and with a lot of it a kick that jumps over the side. The engine has
  * two kinds with a dial of their own, and those meet in the middle of the bar (`Rules.Rolled`), so nothing jumps while I slide along it.
  */
-import type { ContactKind } from '../sim/contact.ts';
+import { Kind, type ContactKind } from '../sim/contact.ts';
+import { climberOf } from '../sim/physics.ts';
 import type { Choice, Rally } from '../sim/rally.ts';
-import { SPINS, mostRoll } from '../sim/shots.ts';
+import { SPINS, mostRoll, strokeOf } from '../sim/shots.ts';
 import type { Shot } from '../sim/types.ts';
 import { clampTarget, plainTarget, spinOf, withSpin } from './options.ts';
 
@@ -42,16 +43,21 @@ export function mostBar(r: Rally, contact: ContactKind): number {
   return most < 1 ? FLAT + ((most - usual) / (1 - usual)) * (TURNS - FLAT) : 1;
 }
 
-/** Up to here the target stays where a flat smash goes. From there it moves along to where a kick leaves over the side. */
-const LEAVES = 0.3;
-/** Where a smash goes when I don't aim it, for a place on the bar. */
+/**
+ * Where a smash goes when I don't aim it, for a place on the bar. It moves from where a flat one goes to where a kick leaves over the side, as far
+ * as the ball climbs their glass with the topspin that I really get on it. So a strong player gets there soon after the middle of the bar, and for
+ * a weak one, whose kick never leaves, it hardly moves.
+ */
 export function smashTarget(r: Rally, contact: ContactKind, bar: number): [number, number] {
   const [x, y] = plainTarget(r, contact, 'smash');
   const [kx, ky] = plainTarget(r, contact, 'kick');
-  const k = Math.max(0, Math.min(1, (bar - LEAVES) / (KICK - LEAVES)));
+  const { top, spin } = strokeOf(r.ctx.seats[r.hitter]!.skills, withBar({ ...ANY, contact }, bar));
+  const k = climberOf(top * spin);
   const much = k * k * (3 - 2 * k);
   return [x + (kx - x) * much, y + (ky - y) * much];
 }
+
+const ANY: Choice = { contact: Kind.Overhead, shot: 'smash', risk: 'normal', power: 0, spin: usual, tx: 0, ty: 0, px: NaN, py: NaN };
 
 /** Turns the bar of a smash, no further than this ball allows. Unless I have `aimed` it myself, the target moves along. */
 export function turnBar(r: Rally, c: Choice, bar: number, aimed: boolean): Choice {
@@ -65,7 +71,7 @@ export function turnBar(r: Rally, c: Choice, bar: number, aimed: boolean): Choic
 
 /** What the smash is with this much topspin, in a few words. */
 export const smashNote = (bar: number): string =>
-  bar < 0.25 ? 'Flat, as hard as you can' : bar <= TURNS ? 'With topspin: safer, and it jumps a little' : 'A kick: it jumps for the side fence';
+  bar < 0.12 ? 'Flat, to finish the point' : bar <= TURNS ? 'Between flat and a kick' : 'A kick: it jumps for the side fence';
 
 /** What this place on the bar does, in one line. `most` is how far it goes for this ball. */
 export function smashSays(bar: number, most: number): string {

@@ -59,7 +59,7 @@ describe('the bar of a smash', () => {
         for (const v of BAR) {
           const now = at(withBar(smash(), v));
           if (last) {
-            expect(Math.abs(now.pace / last.pace - 1), `speed at ${v} for ${level}`).toBeLessThan(0.07);
+            expect(Math.abs(now.pace / last.pace - 1), `speed at ${v} for ${level}`).toBeLessThan(0.075);
             // Only a wild kick by somebody who has hardly any spin gets dear quickly.
             if (level < 6) expect(Math.abs(now.spread / last.spread - 1), `circle at ${v} for ${level}`).toBeLessThan(0.35);
             expect(now.top).toBeGreaterThanOrEqual(last.top);
@@ -85,17 +85,20 @@ describe('the bar of a smash', () => {
         let c = smash({ contact: at, tx, ty });
         for (const v of BAR) {
           const next = turnBar(r, c, v, false);
-          expect(Math.hypot(next.tx - c.tx, next.ty - c.ty)).toBeLessThan(0.9);
-          if (v < 0.3) expect(Math.hypot(next.tx - tx, next.ty - ty)).toBe(0);
+          expect(Math.hypot(next.tx - c.tx, next.ty - c.ty)).toBeLessThan(1.4);
+          if (v < 0.25) expect(Math.hypot(next.tx - tx, next.ty - ty)).toBe(0);
           expect(turnBar(r, c, v, true)).toMatchObject({ tx: c.tx, ty: c.ty });
           c = next;
         }
-        // At the end it is where a kick has always gone, and on the way back it comes home.
+        // The best get to where it leaves over the side soon after the middle, and whoever can't get it there keeps it near the middle of the court.
         const [kx, ky] = plainTarget(r, at, 'kick');
-        expect(Math.hypot(c.tx - kx, c.ty - ky)).toBeLessThan(0.05);
+        const there = (v: number): number => 1 - Math.hypot(smashTarget(r, at, v)[0] - kx, smashTarget(r, at, v)[1] - ky) / Math.hypot(tx - kx, ty - ky);
+        if (level === 0) expect(there(0.65)).toBeGreaterThan(0.8);
+        if (level === 7) expect(there(KICK)).toBeLessThan(0.4);
+        else expect(there(KICK)).toBeGreaterThan(0.45);
+        // On the way back it comes home.
         const home = turnBar(r, c, FLAT, false);
         expect(Math.hypot(home.tx - tx, home.ty - ty)).toBeLessThan(0.05);
-        expect(smashTarget(r, at, KICK)).toEqual([kx, ky]);
         seen++;
       }
     expect(seen).toBeGreaterThan(20);
@@ -157,6 +160,18 @@ describe('the list', () => {
       expect(smashNote(v).length).toBeLessThan(50);
       expect(smashSays(v, 1).length).toBeLessThan(70);
     }
+  });
+});
+
+describe('halfway from flat to a kick', () => {
+  test('a smash is slower, whatever the power, and in points of the hours before that only a hard one', () => {
+    const at = (power: number, bar: number, rules?: Rules): number => strokeOf(skillsOf(plainPlayer('x', 0).attributes, undefined, null, false, rules), withBar(smash({ power }), bar)).pace;
+    for (const power of [-1, 0, 1]) {
+      expect(at(power, 0.43)).toBeLessThan(0.95 * at(power, FLAT));
+      expect(at(power, 0.43)).toBeGreaterThan(0.8 * at(power, FLAT));
+    }
+    expect(at(0, 0.43, Rules.Rolled)).toBeGreaterThan(at(0, FLAT, Rules.Rolled));
+    for (const bar of [FLAT, 0.6, KICK]) expect(at(0.5, bar)).toBe(at(0.5, bar, Rules.Rolled));
   });
 });
 

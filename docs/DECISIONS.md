@@ -627,4 +627,6 @@ One line each: what was chosen, and why.
 - **Kick is the last two fifths of the bar, with a mark at the usual kick**: flat smashes and kicks are played most, and between them there is room for one that only climbs a little.
 - **The target moves along with the topspin until I aim it myself**: a kick into the middle of the court is a gift, and a flat smash into the corner of the side fence as well.
 - **No time means no kick, and a bar that stops**: that rule was there already, and a bar that silently does nothing past some point would look broken.
-- **Halfway, a full swing is a little slower**: otherwise that one place on the bar brought the ball back over the net from anywhere for the very best, and Jesse wants that to be rare.
+- **Halfway, a smash is slower**: otherwise that one place on the bar brought the ball back over the net from anywhere for the very best, and Jesse wants that to be rare. First that was so for a full swing only, and it turned out to be needed at every power.
+- **The target follows how much the ball climbs, and not the bar**: with one path for everybody it reached the side too late for the best (42 points in 100 with the bar at 60, now 53), and took weak players to a side that their ball never goes over (35 with a kick at level 7.6, now 53).
+- **The lesson about spin waits for another shot than a smash**: it is about slice and one small mark, and that bar has no slice and two marks.
