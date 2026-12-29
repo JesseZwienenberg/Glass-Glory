@@ -5,6 +5,7 @@
 import { facing, partnerOf, teamOf } from '../sim/court.ts';
 import { previewShot } from '../sim/preview.ts';
 import type { Choice, Rally } from '../sim/rally.ts';
+import type { Shot } from '../sim/types.ts';
 import { isSmash } from './smash.ts';
 import { JAMMED, dialsOn, noTime, shotsAt, withSpot, type Way } from './options.ts';
 import { WINDY, windOf } from './wind.ts';
@@ -32,6 +33,8 @@ export interface Lesson {
   tried?: string;
   at?: Spot;
   fits: (x: Situation) => boolean;
+  /** A shot that it says nothing true about. It waits for another one, also when it was already on its way. */
+  not?: (shot: Shot) => boolean;
 }
 
 export interface Situation {
@@ -127,7 +130,7 @@ export const LESSONS: readonly Lesson[] = [
   },
   {
     // The bar of a smash has no slice, and two marks.
-    id: 'spin', title: 'Spin', at: 'spin', fits: (x) => dialled(x) && !isSmash(x.choice.shot),
+    id: 'spin', title: 'Spin', at: 'spin', fits: dialled, not: isSmash,
     text: 'Slice stays low, topspin jumps. More spin is harder to return, and harder to control.',
     tried: 'See the line after the bounce, and the ring. The small mark is your usual spin.',
   },
@@ -178,4 +181,4 @@ export const ELSEWHERE = {
 export const LESSON_IDS: readonly string[] = [...LESSONS.map((l) => l.id), ...Object.keys(STOPS), ...Object.keys(ELSEWHERE)];
 
 export const lessonFor = (x: Situation, seen: readonly string[]): Lesson | undefined =>
-  LESSONS.find((l) => !seen.includes(l.id) && l.fits(x));
+  LESSONS.find((l) => !seen.includes(l.id) && !l.not?.(x.choice.shot) && l.fits(x));
