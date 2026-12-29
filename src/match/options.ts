@@ -218,6 +218,20 @@ export function withSpot(r: Rally, ch: Choice): Choice {
 export const powerOf = (c: Choice): number => c.power ?? POWER_OF[c.risk];
 export const withPower = (c: Choice, power: number): Choice => ({ ...c, risk: riskAt(power), power });
 
+/**
+ * Where a power is on the bar, from -1 to 1. A volley is a punch: its pace hardly changes between a drop and a firm one, and most of it is in the last
+ * bit of the swing. So the bar gives that more room, and every part of it adds about as many km/h as any other. The bars of the other shots do that by themselves.
+ */
+const PUNCH_BAR: readonly (readonly [power: number, bar: number])[] = [[-1, -1], [-0.5, -0.7], [0, -0.3], [0.5, 0.25], [1, 1]];
+const along = (v: number, from: 0 | 1): number => {
+  const i = Math.max(1, PUNCH_BAR.findIndex((p) => v <= p[from] + 1e-9));
+  const [a, b] = [PUNCH_BAR[i - 1]!, PUNCH_BAR[i]!];
+  return a[1 - from]! + ((b[1 - from]! - a[1 - from]!) * (v - a[from])) / (b[from] - a[from]);
+};
+export const powerBar = (shot: Shot, power: number): number => (shot === 'volley' ? along(Math.min(1, power), 0) : power);
+/** The power at a place on the bar. */
+export const powerAt = (shot: Shot, bar: number): number => (shot === 'volley' ? along(Math.min(1, bar), 1) : bar);
+
 /** How much spin, on the dial of this shot. A choice from before there was one has the usual spin. */
 export const spinOf = (c: Choice): number => c.spin ?? SPINS[c.shot].usual;
 /** Slice off our own glass, on the dial of spin. */

@@ -110,6 +110,8 @@ export interface Physics {
   settled: boolean;
   /** A ball above the head has to drop from high up for more than a smash, see `DROPS`. False for points from before that: then any ball that came down a little was enough. */
   drops: boolean;
+  /** A ball out of the air is taken above the net when there is time for it, see `ABOVE_NET`. False for points from before that: then nobody minded how low it had come. */
+  early: boolean;
   windX: number;
   windY: number;
 }
@@ -149,6 +151,7 @@ export function physicsOf(c: Conditions): Physics {
     human: true,
     ready: true,
     drops: true,
+    early: true,
     settled: true,
     windX: c.indoor ? 0 : c.windX,
     windY: c.indoor ? 0 : c.windY,
@@ -303,6 +306,8 @@ export class Flight {
   ready = true;
   /** `Physics.drops` of the point it was hit in. */
   drops = true;
+  /** `Physics.early` of the point it was hit in. */
+  early = true;
   /** `Physics.steep` of the point it was hit in. */
   steep = true;
   /** `Physics.settled` of the point it was hit in. */
@@ -764,6 +769,7 @@ export function simulate(out: Flight, ph: Physics, team: number, l: Launch, rng:
   out.human = ph.human;
   out.ready = ph.ready;
   out.drops = ph.drops;
+  out.early = ph.early;
   out.settled = ph.settled;
   out.steep = ph.steep;
   out.chased = ph.chased;

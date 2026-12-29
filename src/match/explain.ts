@@ -1,5 +1,5 @@
 /** Says in one or two sentences why a choice was good or what it gave away. */
-import { Kind } from '../sim/contact.ts';
+import { Kind, type Contact } from '../sim/contact.ts';
 import { SHOT_SPECS, SPINS, legalShots, straightBack, turnOf } from '../sim/shots.ts';
 import { facing, partnerOf, teamOf } from '../sim/court.ts';
 import type { ShotPreview } from '../sim/preview.ts';
@@ -38,6 +38,9 @@ const HARD = 0.5;
 const SLICES = 0.25;
 /** From how much of a volley from halfway up the court is worth one. */
 const HALFWAY_UP = 0.5;
+/** Whether a volley with this much power is as soft as this (in m/s) because the ball is below the net. */
+export const isLifted = (ch: Choice, c: Contact, speed: number): boolean => ch.shot === 'volley' && powerOf(ch) >= 0.4 && c.z < 0.95 && speed < SOFT;
+const SOFT = 19.5;
 /** A ball that I only get to with a last long step. */
 const stretchSays = (ch: Choice): string =>
   ch.shot === 'boast' ? 'At full stretch: you can only flick it into the glass, and hope that it comes over.'

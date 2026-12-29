@@ -110,9 +110,11 @@ export const Rules = {
   Earned: 43,
   /** A víbora is the sharper one of the two, from close enough. With everything in it, it is no longer the best shot from the back as well. */
   Viper: 44,
+  /** A volley is hit above the net when there is time for that, and a stretched arm has no full swing. */
+  Early: 45,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
-export const NOW: Rules = Rules.Viper;
+export const NOW: Rules = Rules.Early;
 
 /** The average attribute of a level 8 and of the very best, a level 0. */
 const NOVICE = 41;

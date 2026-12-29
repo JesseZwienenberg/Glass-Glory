@@ -241,6 +241,8 @@ export class Contact {
   forehand = true;
   /** How far beside the middle of the body it comes, in metres, before a step to the side. */
   beside = 1;
+  /** Out of the air: how far the arm is stretched out to it, 0 to 1. See `STRETCHED_OUT`. */
+  strained = 0;
   /** How much a hard ball gets stuck at the feet or against the body, 0 to about 1.5; filled in by `gauge`. */
   jam = 0;
   /** How much a ball that comes hard gets out of hand, and how much a low one does for whoever wants to lift it, both 0 to about 1; filled in by `gauge`. */
@@ -334,6 +336,7 @@ export class Contact {
     this.comfort = o.comfort;
     this.forehand = o.forehand;
     this.beside = o.beside;
+    this.strained = o.strained;
     this.jam = o.jam;
     this.hard = o.hard;
     this.low = o.low;
@@ -474,6 +477,20 @@ export function heightScore(kind: ContactKind, z: number, arm = true): number {
   }
 }
 
+/**
+ * How much less somebody likes a moment for a volley because the ball has to go up. What counts is how steep it has to go to get over the net: whatever is
+ * hit down or flat can be hit hard, and right behind the net a ball that has dropped 15 cm below the tape can only be lifted over it. `flat` and `steep` are metres up
+ * for every metre to the net, and `least` is what is left of a moment at `steep`. So whoever has the time takes a ball that floats over the net before it has dropped.
+ * All of that counts up to `near` metres from the net, and nothing of it from `far` on.
+ */
+export const ABOVE_NET = { flat: -0.05, steep: 0.2, least: 0.4, near: 2, far: 3.5 };
+const aboveNet = (z: number, depth: number): number => {
+  const { flat, steep, least, near, far } = ABOVE_NET;
+  return 1 - (1 - least) * share((far - depth) / (far - near)) * share(((OVER_TAPE - z) / depth - flat) / (steep - flat));
+};
+/** Metres above the floor of a ball that just gets over the net. */
+const OVER_TAPE = 0.97;
+
 /** Balls that hug the glass leave no room to swing. */
 export function roomScore(x: number, y: number): number {
   const back = (HALF_LENGTH - Math.abs(y)) / 0.75;
@@ -486,6 +503,8 @@ export function roomScore(x: number, y: number): number {
 const bestIndex = new Int32Array(KINDS);
 const bestScore = new Float64Array(KINDS);
 const bestSlack = new Float64Array(KINDS);
+/** The moment for a volley that they like the most so far, with how much the ball has to go up. */
+const liked = { pick: 0, i: 0, score: 0, slack: 0 };
 /** The same for what they only get to with a last long step, and how much of that they need. */
 const farIndex = new Int32Array(KINDS);
 const farScore = new Float64Array(KINDS);
@@ -513,6 +532,9 @@ export function findContacts(
   own = trail !== null,
 ): number {
   bestScore.fill(0);
+  liked.pick = 0;
+  // The best moment for a volley when the net doesn't count.
+  let comfiest = 0;
   farScore.fill(0);
   const lunges = legs.lunge > 0;
   // When and from where they would run out of the court.
@@ -630,7 +652,23 @@ export function findContacts(
     if (stage > 0) score *= roomScore(x, y) * (1 - 0.45 * half(f, i));
     // Everybody prefers to take the ball a little earlier and further forward.
     score *= 1 - 0.022 * Math.max(0, depth);
-    if (score > bestScore[kind]!) {
+    if (f.early && kind === Kind.Volley) {
+      const pick = score * aboveNet(z, depth);
+      // Nobody hurries forward for a ball that is still a reflex there.
+      if (pick > liked.pick && reflexOf(f.t[i]! - read - armTime(Math.min(legs.stretch, Math.hypot(x - body.x, y - body.y)), z), f.ready) === 0) {
+        liked.pick = pick;
+        liked.i = i;
+        liked.score = score;
+        liked.slack = slack;
+      }
+      // And it only makes them take it earlier: nobody lets a ball drop because it has to go up anyway.
+      if (score <= comfiest) continue;
+      comfiest = score;
+      const higher = liked.pick > pick;
+      bestScore[kind] = higher ? liked.score : score;
+      bestIndex[kind] = higher ? liked.i : i;
+      bestSlack[kind] = higher ? liked.slack : slack;
+    } else if (score > bestScore[kind]!) {
       bestScore[kind] = score;
       bestIndex[kind] = i;
       bestSlack[kind] = slack;
@@ -708,6 +746,7 @@ export function findContacts(
     const offset = (c.x - body.x - body.vx * body.delay) * right;
     const step = 0.15 + 0.7 * Math.min(1, c.slack / 0.7);
     c.beside = Math.abs(offset);
+    c.strained = f.early && k === Kind.Volley ? share((Math.min(Math.hypot(c.x - body.x, c.y - body.y), gapOf(c.slack, STRETCH)) - STRETCHED_OUT.from) / (STRETCHED_OUT.to - STRETCHED_OUT.from)) : 0;
     // Out of a jump, after a ball that flies away from them, it is always the back of the hand.
     c.forehand = k !== Kind.Leap && (offset > -step || k === Kind.Overhead || k === Kind.High || k === Kind.Legs);
   }
@@ -786,6 +825,13 @@ function offSide(f: Flight, t: number): boolean {
   return side;
 }
 
+/** How late somebody is for a ball, from 0 to 1. Late means stretched. */
+const lateness = (slack: number): number => (slack < 0.35 ? 1 - slack / 0.35 : 0);
+/** Metres from the body to the ball for somebody who had to run for it, and who can reach `most`. */
+const gapOf = (slack: number, most: number): number => COMFORT_REACH + (most - COMFORT_REACH) * lateness(slack);
+/** Metres between the body and a ball out of the air from which an arm is so straight that it can't swing any more, and at which nothing is left of that. */
+export const STRETCHED_OUT = { from: 0.9, to: 1.4 };
+
 /** Puts the body where it stands when it plays this contact. */
 export function standAt(body: Body, legs: Legs, c: Contact): void {
   const beyond = isOutside(c.x);
@@ -795,7 +841,7 @@ export function standAt(body: Body, legs: Legs, c: Contact): void {
   const dy = c.y - body.y;
   const dist = Math.sqrt(dx * dx + dy * dy);
   // Late means stretched, and stretched means still falling forward after the hit.
-  const late = c.slack < 0.35 ? 1 - c.slack / 0.35 : 0;
+  const late = lateness(c.slack);
   const most = c.kind === Kind.Legs ? LEGS.reach : STRETCH + (c.kind === Kind.Behind ? BEHIND.reach : 0) + c.lunge * legs.lunge * (c.kind === Kind.Behind ? BEHIND.lunge : 1);
   // Between the legs they stand over it.
   const least = c.kind === Kind.Legs ? 0 : COMFORT_REACH;
