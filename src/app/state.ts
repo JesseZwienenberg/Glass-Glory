@@ -24,7 +24,7 @@ import { workOut } from './odds.ts';
 import { renew, type Broken } from '../save/file.ts';
 import { claim, drop, getEntry, put, settled, wentOnElsewhere } from './store.ts';
 
-export type Screen = 'home' | 'sheet' | 'match' | 'review' | 'slots' | 'create' | 'career' | 'puzzles';
+export type Screen = 'home' | 'sheet' | 'match' | 'review' | 'slots' | 'create' | 'career' | 'puzzles' | 'watch';
 
 /**
  * Everything about one match: what has been played, and what the analysis found so far. Names and

@@ -1,9 +1,8 @@
 /** Turns a point of a team-mate's match into something the director can show. */
-import { comingUp, newFilm, shoot, type Film } from '../match/film.ts';
+import { playPoint } from '../match/auto.ts';
+import type { Film } from '../match/film.ts';
 import { stakesOf } from '../match/story.ts';
 import { currentServer } from '../sim/score.ts';
-import { decide } from '../sim/policy.ts';
-import { newChoice } from '../sim/rally.ts';
 import { Match } from '../sim/match.ts';
 import { apply } from '../team/watch.ts';
 import type { PreparedMatch } from '../team/day.ts';
@@ -20,14 +19,5 @@ export function stakesFor({ setup }: PreparedMatch, h: Pick<Highlight, 'state'>)
 export function filmOf({ setup }: PreparedMatch, h: Pick<Highlight, 'state' | 'call'>): Film {
   const m = new Match(setup, h.state);
   apply(m, h.call);
-  const { rally } = m;
-  rally.history = [];
-  const plan = m.plan();
-  plan.key = false;
-  m.startPoint(plan);
-  const film = newFilm(rally, m.turned);
-  while (!rally.over) shoot(film, rally, decide(rally, newChoice()));
-  m.finishPoint();
-  film.next = comingUp(m, film, m.score);
-  return film;
+  return playPoint(m);
 }

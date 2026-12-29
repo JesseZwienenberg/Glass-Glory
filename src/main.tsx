@@ -6,6 +6,7 @@ import { change, isCalm, loadSettings, settings } from './app/settings.ts';
 import { attract, begin, fresh, goHome, helpOpen, host, judgements, loadMatch, lookAgain, play, recast, screen, setDirector, settingsOpen, type Screen } from './app/state.ts';
 import { book, loadBook } from './app/book.ts';
 import { leavePuzzles, task } from './app/puzzles.ts';
+import { exhibition, leaveExhibition, watchMatch } from './app/exhibition.ts';
 import { career, goCareer, goSlots, leaveCareer, loadSlots, lookAtCareer, bench } from './app/career.ts';
 import { stayAwake } from './app/awake.ts';
 import { LAYER, watchBack } from './app/back.ts';
@@ -25,6 +26,7 @@ import { MatchScreen } from './ui/Match.tsx';
 import { Review } from './ui/Review.tsx';
 import { Settings } from './ui/Settings.tsx';
 import { Sheet } from './ui/Sheet.tsx';
+import { WatchScreen } from './ui/Watch.tsx';
 import { loadBodies } from './view/bodies.ts';
 import { Director } from './view/director.ts';
 
@@ -37,10 +39,11 @@ const UP: Record<Exclude<Screen, 'home'>, () => void> = {
   create: goSlots,
   career: leaveCareer,
   puzzles: leavePuzzles,
+  watch: leaveExhibition,
 };
 
 /** A match is on court that I play or watch. */
-const onCourt = computed(() => play.value !== null || bench.value !== null);
+const onCourt = computed(() => play.value !== null || bench.value !== null || exhibition.value !== null);
 
 function App() {
   const s = screen.value;
@@ -56,6 +59,7 @@ function App() {
         {s === 'create' && <Create />}
         {s === 'career' && <CareerScreen />}
         {s === 'puzzles' && <Puzzles />}
+        {s === 'watch' && <WatchScreen />}
       </main>
       {settingsOpen.value && <Settings />}
       {helpOpen.value && <Help />}
@@ -110,6 +114,22 @@ async function boot(): Promise<void> {
     mood(bench.value.mood);
     if (bench.value.cheer !== undefined) crowd(bench.value.cheer, 1);
   });
+  effect(() => {
+    const e = exhibition.value;
+    if (!e) {
+      hushVoice();
+      return;
+    }
+    const phase = e.phase.value;
+    mood(phase === 'live' ? 'live' : 'between');
+    if (phase !== 'ending') return;
+    crowd(e.shout.peek()?.good ?? false, 1);
+    const timer = setTimeout(() => {
+      const { sound, umpire } = settings.peek();
+      if (sound && umpire) say(callFor(e.score.peek()));
+    }, 1100);
+    return () => clearTimeout(timer);
+  });
   // Every score is called once: after the point, or when a new key point starts.
   let called = 0;
   effect(() => {
@@ -134,7 +154,7 @@ async function boot(): Promise<void> {
   });
   guardTaps();
   watchBack();
-  stayAwake(onCourt);
+  stayAwake(onCourt, computed(() => exhibition.value !== null));
   addEventListener('pointerdown', () => {
     wake();
     warmUp();
@@ -156,7 +176,7 @@ async function boot(): Promise<void> {
   const ask = new URLSearchParams(location.search);
   if (ask.has('lab')) {
     d.setQuality(Number(ask.get('quality') ?? 2));
-    Object.assign(window, { lab: { director: d, play, begin, fresh, screen, judgements, career, goCareer, book, task } });
+    Object.assign(window, { lab: { director: d, play, begin, fresh, screen, judgements, career, goCareer, book, task, exhibition, watchMatch } });
   } else d.start();
   document.body.dataset.ready = '1';
 }

@@ -112,6 +112,8 @@ export interface PlayOptions {
   opens?: number;
   /** See `raise`. */
   lift?: number;
+  /** The picture is mine although nobody waits for me: with the views that belong to one player. */
+  mine?: boolean;
 }
 
 const BALL = 0.033;
@@ -235,7 +237,7 @@ export class Director {
   private tags: { tag: Tag; el: HTMLElement; side: Side | null }[] = [];
   private rig: Rig;
   private film: Film | null = null;
-  private play: Required<Omit<PlayOptions, 'lift'>> = { from: 0, freezeAt: null, live: null, speed: 1, drama: false, tricks: true, linger: 1.6, opens: 0 };
+  private play: Required<Omit<PlayOptions, 'lift'>> = { from: 0, freezeAt: null, live: null, speed: 1, drama: false, tricks: true, linger: 1.6, opens: 0, mine: false };
   private frozen = false;
   /** The last moment of this film at which time stood still. */
   private halted = -Infinity;
@@ -291,8 +293,9 @@ export class Director {
   }
   private watching: Watch = 'film';
   private readonly orbit = new Orbit();
-  /** The replay stands still, or runs slowly from beginning to end. */
+  /** Whoever watches lets the film or the replay stand still. Until the next one starts. */
   paused = false;
+  /** The replay runs slowly from beginning to end. */
   slowly = false;
   private readonly hands = new Hands({
     watching: () => this.part !== null,
@@ -437,7 +440,7 @@ export class Director {
     const same = this.film === film && this.mode === 'film' && o.from === undefined;
     const jumps = this.mode === 'film' && this.film !== null && this.onward !== film && !(o.freezeAt ?? null);
     this.hall.weather.wind(film.wind.x, -film.wind.y);
-    this.play = { from: o.from ?? this.t, freezeAt: o.freezeAt ?? null, live: o.live ?? null, speed: o.speed ?? 1, drama: o.drama ?? false, tricks: o.tricks ?? true, linger: o.linger ?? 1.6, opens: o.opens ?? 0 };
+    this.play = { from: o.from ?? this.t, freezeAt: o.freezeAt ?? null, live: o.live ?? null, speed: o.speed ?? 1, drama: o.drama ?? false, tricks: o.tricks ?? true, linger: o.linger ?? 1.6, opens: o.opens ?? 0, mine: o.mine ?? false };
     this.film = film;
     this.mode = 'film';
     this.leaving = null;
@@ -837,6 +840,7 @@ export class Director {
       this.repeat(f, this.part, dt);
       return;
     }
+    if (this.paused) return;
     const { live, speed, linger } = this.play;
     live?.drive(this.t);
     this.plan(f);
@@ -1235,9 +1239,9 @@ export class Director {
     return this.part !== null && this.watching === 'free';
   }
 
-  /** The picture is mine: I play, or I watch a replay the way I play. */
+  /** The picture is mine: I play, or I watch a match or a replay the way I play. */
   private get mine(): boolean {
-    return this.play.live !== null || (this.part !== null && this.watching !== 'film');
+    return this.play.live !== null || this.play.mine || (this.part !== null && this.watching !== 'film');
   }
 
   /** A view that belongs to one player: my own eyes, or just behind my head. */
@@ -1550,7 +1554,7 @@ export class Director {
     // A frozen court hardly changes, and two people who stand and wait look the same at half the
     // speed: after a moment they are drawn less often, to save the battery.
     const posing = this.mode === 'parade';
-    const resting = posing || ((this.frozen || (this.part !== null && this.paused)) && now - this.touched > 1800);
+    const resting = posing || ((this.frozen || this.paused) && now - this.touched > 1800);
     if (resting && now - this.lastDraw < (posing ? 30 : 90)) return;
     const dt = Math.min(0.05, (now - this.previous) / 1000);
     this.previous = now;
