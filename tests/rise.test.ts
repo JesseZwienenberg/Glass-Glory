@@ -68,7 +68,7 @@ describe('how high a ball may come up', () => {
   test('costs no more balls than before, and gives the others a high one', () => {
     const count = (rules: Rules): { gone: number; high: number; n: number } => {
       const out = { gone: 0, high: 0, n: 0 };
-      for (let seed = 1; seed <= 500; seed++) {
+      for (let seed = 1; seed <= 1500; seed++) {
         const ctx = context(seed, 1);
         playBy(ctx, rules);
         const r = new Rally(ctx).start(seed, seed % 4, seed % 2 === 0);

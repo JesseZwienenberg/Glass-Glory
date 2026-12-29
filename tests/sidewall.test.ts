@@ -127,9 +127,9 @@ describe('a side wall boast', () => {
       next.play(decide(r, newChoice(), { shots: only }));
       return !next.over || next.winner === teamOf(r.hitter) ? 1 : 0;
     }));
-    const best = back(good);
+    const best = back(tight(0, 400));
     expect(best).toBeGreaterThan(0.85);
-    expect(back(tight(6, 120))).toBeLessThan(best - 0.1);
+    expect(back(tight(6, 300))).toBeLessThan(best - 0.1);
   });
 
   test('is harder to place than a drive from the same place, and makes the next ball harder for the others', () => {

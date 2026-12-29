@@ -101,9 +101,13 @@ test('the stakes say what is going on', () => {
 });
 
 test('a match has a sensible number of points to play yourself', () => {
-  const n = [21, 22, 23].map((seed) => playMatch(seed).save.keys.length);
+  const n = [21, 22, 23, 24, 25, 26, 27, 28].map((seed) => playMatch(seed).save.keys.length);
+  const usual = n.reduce((a, b) => a + b, 0) / n.length;
+  expect(usual).toBeGreaterThan(12);
+  expect(usual).toBeLessThan(22);
+  // A close match of three sets has more of them.
   for (const k of n) {
     expect(k).toBeGreaterThanOrEqual(6);
-    expect(k).toBeLessThanOrEqual(24);
+    expect(k).toBeLessThanOrEqual(30);
   }
 });

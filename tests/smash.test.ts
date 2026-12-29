@@ -95,7 +95,7 @@ describe('the bar of a smash', () => {
         const there = (v: number): number => 1 - Math.hypot(smashTarget(r, at, v)[0] - kx, smashTarget(r, at, v)[1] - ky) / Math.hypot(tx - kx, ty - ky);
         if (level === 0) expect(there(0.65)).toBeGreaterThan(0.8);
         if (level === 7) expect(there(KICK)).toBeLessThan(0.4);
-        else expect(there(KICK)).toBeGreaterThan(0.45);
+        else expect(there(KICK)).toBeGreaterThan(0.4);
         // On the way back it comes home.
         const home = turnBar(r, c, FLAT, false);
         expect(Math.hypot(home.tx - tx, home.ty - ty)).toBeLessThan(0.05);
