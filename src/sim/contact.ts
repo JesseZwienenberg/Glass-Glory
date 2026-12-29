@@ -80,9 +80,9 @@ export const BEHIND = {
 /**
  * A ball that is just out of reach: with a last long step and everything stretched they get a racket on it after all, `Legs.lunge` metres further than for a stroke. Only for a ball
  * that they can't get in any better way than `enough`, no higher than `high`, and the last bit of the way takes a second for every `speed` metres. It counts for `worth` of the comfort of any other
- * ball, and `less` of that is gone at the end of their reach. What comes of it is in `CRAFT.lunge`.
+ * ball, and `less` of that is gone at the end of their reach. That step stops them: they only fall on with `falls` of their speed. What comes of the stroke is in `CRAFT.lunge`.
  */
-export const LAST_DITCH = { enough: 0.15, boast: 0.02, high: 2.05, speed: 1.5, worth: 0.12, less: 0.7 };
+export const LAST_DITCH = { enough: 0.15, boast: 0.02, high: 2.05, speed: 1.2, worth: 0.12, less: 0.7, falls: 0.15 };
 /**
  * A ball that has passed somebody, between the legs: with the back to the net they run until they are over it, and hit it straight on over the
  * net. Only for whoever likes to show off (`Legs.showy`), and only when a boast is all that is left otherwise.
@@ -764,7 +764,7 @@ export function standAt(body: Body, legs: Legs, c: Contact): void {
     const k = (dist - gap) / dist;
     body.x += dx * k;
     body.y += dy * k;
-    const v = (late * legs.topSpeed * 0.8) / dist;
+    const v = (late * legs.topSpeed * (c.lunge > 0 ? LAST_DITCH.falls : 0.8)) / dist;
     body.vx = dx * v;
     body.vy = dy * v;
   } else {

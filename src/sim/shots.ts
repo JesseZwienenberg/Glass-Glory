@@ -955,6 +955,8 @@ export function flightTime(c: Contact, s: Stroke, tx: number, ty: number): numbe
   return time;
 }
 
+/** How many metres higher over the net this stroke goes every time: see `Contact.floats`. */
+export const floatOf = (c: Contact, s: Stroke): number => (s.apex > 0 ? 0 : c.floats);
 /** How much higher over the net than it was meant this stroke comes up, in metres, for a standard normal draw. */
 export const comesUp = (c: Contact, s: Stroke, luck: number): number => (c.rise === 0 || s.apex > 0 ? 0 : Math.min(HIGHEST_RISE, c.floats + c.rise * (1 - CRAFT.rise.through * s.through) * Math.max(0, luck)));
 const HIGHEST_RISE = 1.8;

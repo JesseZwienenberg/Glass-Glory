@@ -210,9 +210,9 @@ export const CRAFT = {
   /**
    * A ball that somebody only gets to with everything stretched (`Contact.lunge`, see `LUNGE`). There is no swing in it: they get the racket under it and up it goes. `wide` is the spread that comes on
    * top of what it already is, `lob` times that for a lob and `boast` times for a boast, and `up` how many metres higher over the net every one of them goes, with up to `rise` times more by luck. The ball leaves the
-   * racket at `pace` metres per second at the most. All of that counts in full at the end of their reach, and `least` of it for a ball that they only just miss without it.
+   * racket at `pace` metres per second at the most, and it takes them `down` seconds longer to get back on their feet and set off again. All of that counts in full at the end of their reach, and `least` of it for a ball that they only just miss without it.
    */
-  lunge: { wide: 5, lob: 1.3, boast: 0.6, up: 0.8, rise: 0.7, pace: 11, down: 1.2, least: 0.85 },
+  lunge: { wide: 6.5, lob: 1.3, boast: 0.6, up: 0.8, rise: 0.7, pace: 11, down: 1.6, least: 0.85 },
 };
 
 /** What counted before `Rules.Ready`. */
