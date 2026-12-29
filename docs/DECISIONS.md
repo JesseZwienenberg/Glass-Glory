@@ -537,6 +537,15 @@ One line each: what was chosen, and why.
 - **The setting for the controls is gone**: both ways to run by hand had the same trouble, and one way to play is easier to explain and to test. Points that were played with them still replay.
 - **I no longer take my partner's ball, and leave them none of mine**: that was for whoever ran into it with the stick. Who can hit it best takes it.
 - **Everybody is told about swiping once, with the ball hanging in the air**, also somebody who has played before: without a stick on the screen nothing else says that there is something to do.
+- **A hard ball comes up, and never out** (Jesse, 29 December: "a decent chance that the block is not necessarily gonna go out, but a little bit up"): it lands where it was meant to, so there are no more mistakes, and the punishment is up to whoever stands at the net.
+- **Half of the time it stays as low as it was meant**: good players would otherwise float every ball, and then it is a rule and not a risk.
+- **A swing right through the ball keeps it lower**: whoever does not want to give a high ball can pay with accuracy, so there is a choice.
+- **Walking up is not harder by itself**: a price for hitting on the run did nothing, because a lob takes so long that everybody stands still by then. What it needed was opponents who know what to do about it.
+- **A second table for overheads instead of new weights for everything**: the big fit looks at all shots at once and lost to the old one four times; this one repairs only what it got wrong.
+- **Computer players don't smash from far back any more at people who stayed back**: it won 49 points in 100 where a bandeja wins 59, and it made staying back too good.
+- **A kick from close by counts for a little more than its points**: Jesse wants to see a por tres often, and people running outside for it. Without that there were hardly any.
+- **A good pair waits behind a short lob**: they know that it costs them points, and it shows Jesse what to do. Against weak players they still walk up, because it works there.
+- **Arrows above the net, and only for a ball that can come up for real**: they are the sign that is on the fence already, and most balls have none.
 - **A hard ball loses speed at the glass in every direction, not only away from it** (Jesse, 29 December, with two films: a sliced volley that dropped "completely dead" and a ball that came off "completely to the side"): one rule was behind both. It took nearly all the speed straight off the glass from a hard ball and left what it had along it. Real glass does neither, so now such a ball comes off slower at the angle it would have had.
 - **It still comes off slower than real glass would send it back**: a flat smash with everything in it wins what it did (56 points in 100 at level 0). With all of its speed it would float back to the net as a gift, and hitting harder would make it a bigger one.
 - **With a lot of slice a hard ball keeps most of its speed off the glass** (Jesse: "really, really low, but still it would come back quite fast"): being low is what makes it hard, not being dead. It wins as often as before.
