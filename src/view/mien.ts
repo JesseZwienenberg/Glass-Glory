@@ -15,10 +15,10 @@ const TRIES: Record<SwingKind, number> = {
 const [BEFORE, AFTER] = [0.32, 0.5];
 /** Whoever has to run this fast gets it as well, in metres per second, and how much of it. */
 const RUNS = [3, 6.5, 0.35] as const;
-/** In a point nobody smiles like for a photo, and after one that they lost even less. */
-const [FOCUS, LOSES] = [-0.35, -0.8];
-/** For who looks at them before a match: from a hint of a smile to nearly half of one. */
-const GREETS = [0.08, 0.42] as const;
+/** In a point nobody smiles like for a photo, and after one that they lost even less. Much further down and a mouth hangs. */
+const [FOCUS, LOSES] = [-0.18, -0.55];
+/** For who looks at them before a match: hardly more than the friendly face they have by themselves. From about a quarter on the lips part, and half open they are a grin. */
+const GREETS = [0.02, 0.17] as const;
 /** Seconds that it takes to blink. */
 const BLINK = 0.16;
 

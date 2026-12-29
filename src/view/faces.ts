@@ -65,18 +65,13 @@ export function apart<T extends Build>(looks: readonly T[], order: readonly numb
 export function tintOf(face: Face, skin?: string): THREE.Color {
   if (!skin) return new THREE.Color(1, 1, 1);
   const want = light(skin);
-  const much = clamp(lum(want) / lum(face.skin), 0.45, 1.7);
-  const [r, g, b] = want.map((c, i) => THREE.MathUtils.lerp(much, clamp(c / face.skin[i]!, 0.35, 1.9), 0.45)) as [number, number, number];
+  const much = clamp(lum(want) / lum(face.skin), 0.4, 6);
+  const [r, g, b] = want.map((c, i) => THREE.MathUtils.lerp(much, clamp(c / face.skin[i]!, 0.3, 7), 0.45)) as [number, number, number];
   return new THREE.Color(r, g, b);
 }
 
-/** The skin of the body that goes with a face: between its cheeks and its neck, where a photo has shadow, and half of it in the colour that was asked for. */
-export function skinOf(face: Face, skin?: string): THREE.Color {
-  const own = new THREE.Color(...face.tone.map((c, i) => c + (face.skin[i]! - c) * 0.4) as [number, number, number]).multiply(tintOf(face, skin));
-  if (!skin) return own;
-  const want = new THREE.Color(skin);
-  return own.lerp(want.multiplyScalar(lum(own.toArray()) / lum(want.toArray())), 0.5);
-}
+/** The skin of the body is the skin of the face: the pictures have one colour from the crown to the collar (`even` in `tools/bodies/pictures.py`). */
+export const skinOf = (face: Face, skin?: string): THREE.Color => new THREE.Color(...face.skin).multiply(tintOf(face, skin));
 
 /** The colour that hair gets, and how much of its own is left: hair that nearly has the right colour stays as it was photographed. */
 export function dyeOf(face: Face, hairColor?: string): { color: THREE.Color; much: number } {

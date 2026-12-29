@@ -2,7 +2,7 @@
 from pathlib import Path
 
 """For whoever has a mouth or brows that hang down: more of a smile at rest than the others, see REST."""
-GRIM = {'SR_34_Mouth_Smile_Left': 0.85, 'SR_35_Mouth_Smile_Right': 0.85, 'AU_12_LipCornerPuller': 0.4, 'AK_03_BrowInnerUp': 0.3}
+GRIM = {'SR_34_Mouth_Smile_Left': 0.6, 'SR_35_Mouth_Smile_Right': 0.6, 'AU_12_LipCornerPuller': 0.25, 'AK_03_BrowInnerUp': 0.3}
 
 """
 Every face that a player can have: whom it is from, how the hair is worn, and if there is a beard. `old` are the older ones. Where hair and skin
@@ -55,13 +55,18 @@ HAIRLINE = {
     'w12': [0, 420, 100, 420, 190, 360, 200, 330, 240, 305, 275, 330, 300, 280, 330, 200, 380, 140, 500, 115, 600, 135, 660, 180, 700, 260, 720, 320, 750, 305, 790, 330, 810, 360, 900, 420, 1000, 420],
 }
 
+"""A grey beard is as light as skin as well: what is inside of this is beard, in the same measures."""
+BEARDS = {
+    'm03': [300, 328, 331, 380, 377, 410, 433, 420, 428, 395, 449, 374, 500, 362, 551, 374, 577, 395, 582, 415, 628, 400, 669, 369, 700, 323, 720, 400, 720, 461, 669, 507, 602, 554, 520, 579, 449, 559, 362, 523, 300, 487, 275, 431, 295, 390],
+}
+
 """
 Everybody was photographed with an empty face, like for a passport, and that looks grim on a court. The library has expressions for all of them, and
 these are made of those: how much of each. `REST` is what everybody looks like when nothing happens, and the game goes from there to MOODS.
 """
 REST = {
-    'SR_34_Mouth_Smile_Left': 0.5, 'SR_35_Mouth_Smile_Right': 0.5, 'AU_12_LipCornerPuller': 0.25, 'AK_07_CheekSquintLeft': 0.2, 'AK_08_CheekSquintRight': 0.2,
-    'AK_03_BrowInnerUp': 0.12,
+    'SR_34_Mouth_Smile_Left': 0.36, 'SR_35_Mouth_Smile_Right': 0.36, 'AU_12_LipCornerPuller': 0.16, 'AK_07_CheekSquintLeft': 0.2, 'AK_08_CheekSquintRight': 0.2,
+    'AK_03_BrowInnerUp': 0.2,
 }
 MOODS = {
     # Glad: a real smile, with the teeth, the cheeks and the eyes.

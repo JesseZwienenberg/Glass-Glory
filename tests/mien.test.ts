@@ -81,17 +81,19 @@ describe('a player', () => {
     const five = { from: 4, at: 5, hands: { x: 0, y: 2, z: 5 }, turn: 0, mate: { x: 1, y: 1.7, z: 5 } };
     const won = live(8, (t) => ({ endAt: 3, five: t > 3 ? five : null }));
     const at = (t: number) => won[Math.round(t / DT)]!;
-    expect(at(2.9).joy).toBeLessThan(-0.2);
+    expect(at(2.9).joy).toBeLessThan(-0.1);
     expect(at(5).joy).toBeGreaterThan(0.9);
     expect(at(7.9).joy).toBeGreaterThan(0.3);
-    expect(live(8, () => ({ endAt: 3, mood: -1 })).at(-1)!.joy).toBeLessThan(-0.7);
+    expect(live(8, () => ({ endAt: 3, mood: -1 })).at(-1)!.joy).toBeLessThan(-0.45);
   });
 
   test('looks friendly before a match, and never the same for long', () => {
     for (const seat of [0, 1, 2, 3]) {
       const all = live(20, () => ({ front: 0 }), seat).map((x) => x.joy);
       expect(Math.min(...all)).toBeGreaterThan(0);
-      expect(Math.max(...all) - Math.min(...all)).toBeGreaterThan(0.25);
+      expect(Math.max(...all) - Math.min(...all)).toBeGreaterThan(0.1);
+      // Half a smile is a grin with dark corners, and that is creepy.
+      expect(Math.max(...all)).toBeLessThan(0.25);
     }
   });
 

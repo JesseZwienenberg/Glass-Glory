@@ -94,7 +94,7 @@ const VERTEX = /* glsl */ `
  */
 const SHADE = /* glsl */ `
   float dim = gl_FrontFacing ? clamp(vStuff.x, 0.004, 1.0) : 0.45;
-  vec3 gets = mix(vec3(dim), pow(vec3(dim), vec3(0.68, 0.84, 0.92)), step(0.4, vStuff.w));
+  vec3 gets = mix(vec3(dim), pow(vec3(dim), vec3(0.56, 0.62, 0.66)), step(0.4, vStuff.w));
   reflectedLight.indirectDiffuse *= gets;
   reflectedLight.indirectSpecular *= dim;
   reflectedLight.directDiffuse *= mix(vec3(1.0), smoothstep(0.0, 0.75, gets), 0.6);
@@ -104,13 +104,13 @@ const SHADE = /* glsl */ `
 /** Light goes a little way into skin and comes out red: the edge between light and shadow is soft on a face. */
 export const SOFT = THREE.ShaderChunk.lights_physical_pars_fragment.replace(
   'reflectedLight.directDiffuse += irradiance * diffuseBRDF',
-  `vec3 round_ = saturate((dot(geometryNormal, directLight.direction) + vec3(0.42, 0.2, 0.14)) / vec3(1.42, 1.2, 1.14)) * directLight.color;
+  `vec3 round_ = saturate((dot(geometryNormal, directLight.direction) + vec3(0.5, 0.41, 0.37)) / vec3(1.5, 1.41, 1.37)) * directLight.color;
   reflectedLight.directDiffuse += mix(irradiance, round_, step(0.4, vStuff.w)) * diffuseBRDF`,
 );
 
 /** The light of a hall and the film on top of it make skin redder than it is, like that of a wax figure. This takes as much away before. */
 const PALE = /* glsl */ `
-  if (vStuff.w > 0.4) diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722))), diffuseColor.rgb, 0.82);
+  if (vStuff.w > 0.4) diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722))), diffuseColor.rgb, 0.85);
 `;
 
 /** Adds to what a material already does before it is made. */
@@ -168,7 +168,7 @@ export function wardrobe({ look, face, mood, moves }: Pick<Figure, 'look' | 'fac
     uHairs: { value: new THREE.Vector3(...known.hair_).dot(new THREE.Vector3(0.2126, 0.7152, 0.0722)) },
   };
   // Next to the picture of a face is one of how much of it is hair, and of loose hair how much of it is there.
-  const head = also(world(new THREE.MeshStandardMaterial({ map: p.map, normalMap: p.folds, alphaTest: 0.45, alphaToCoverage: true, ...common }), { still: true }), 'head', (s) => {
+  const head = also(world(new THREE.MeshStandardMaterial({ map: p.map, normalMap: p.folds, normalScale: new THREE.Vector2(0.55, 0.55), alphaTest: 0.45, alphaToCoverage: true, ...common }), { still: true }), 'head', (s) => {
     Object.assign(s.uniforms, own);
     s.vertexShader = `attribute vec4 joyGo, joyTurn, strainGo, strainTurn; uniform vec2 uMood, uMoves;\n${s.vertexShader}`
       .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal = normalize(objectNormal + 2.0 * (uMood.x * joyTurn.xyz + uMood.y * strainTurn.xyz));')
@@ -177,20 +177,22 @@ export function wardrobe({ look, face, mood, moves }: Pick<Figure, 'look' | 'fac
       .replace('vPrint = print;', 'vPrint = print;\nvStuff.x = min(1.0, vStuff.x + 0.7 * joyGo.w * smoothstep(0.1, 0.9, uMood.x + uMood.y));');
     s.fragmentShader = `varying vec4 vStuff; varying vec2 vPrint;
       uniform sampler2D uHair; uniform vec3 uTint, uSkin, uDye; uniform float uMuch, uHairs;\n${s.fragmentShader}`
+      // From a few metres the small versions of the picture mix the iris with the white around it, and everybody has pale grey eyes: eyes take a larger one.
+      .replace('#include <map_fragment>', 'diffuseColor *= texture2D(map, vMapUv, vStuff.z > 0.96 && vStuff.z < 0.99 ? -2.5 : 0.0);')
       .replace('#include <color_fragment>', /* glsl */ `
         bool loose = vStuff.z > 0.99, eye = vStuff.z > 0.9 && !loose;
         float there = texture2D(uHair, vMapUv).r, hair = eye ? 0.0 : loose ? 1.0 : there;
         vec3 seen = diffuseColor.rgb;
         // Another colour of hair keeps the light and dark of every hair.
-        vec3 dyed = uDye * pow(clamp(dot(seen, vec3(0.2126, 0.7152, 0.0722)) / uHairs, 0.05, 6.0), 0.65);
+        vec3 dyed = uDye * pow(clamp(dot(seen, vec3(0.2126, 0.7152, 0.0722)) / uHairs, 0.25, 1.5), 0.65);
         diffuseColor.rgb = eye ? seen : mix(seen * uTint, mix(seen, dyed, uMuch), hair);
         diffuseColor.rgb = mix(diffuseColor.rgb, uSkin, eye || loose ? 0.0 : clamp(vStuff.z / ${(200 / 255).toFixed(4)}, 0.0, 1.0));
-        if (!eye) {${PALE.replace('0.82', '0.82 + 0.1 * hair')}}
+        if (!eye) {${PALE.replace('0.85', '0.85 + 0.07 * hair')}}
         diffuseColor.a = loose ? there : 1.0;`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(vStuff.y, 0.72, hair);')
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(vStuff.y + 0.08, 0.72, hair);')
       .replace('#include <lights_physical_pars_fragment>', SOFT.replace('step(0.4, vStuff.w)', '(vStuff.z > 0.96 ? 0.0 : 1.0)'))
       // Hair hardly shines, or the sky would make it grey, and skin shines less than plastic.
-      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor *= vStuff.z > 0.96 ? 1.0 : 0.6 - 0.35 * hair;')
+      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor *= eye ? 1.0 : 0.4 - 0.2 * hair;\nmaterial.specularF90 = eye ? 1.0 : 0.5 - 0.4 * hair;')
       // A lock of hair is as light as the head it lies on, from both sides.
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif (loose) normal = normalize(vNormal);')
       .replace('#include <aomap_fragment>', SHADE.replace('gl_FrontFacing', '(gl_FrontFacing || hair > 0.5)').replace('step(0.4, vStuff.w)', '(eye ? 1.0 : 1.0 - hair)')
