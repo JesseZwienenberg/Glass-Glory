@@ -204,8 +204,7 @@ function spotAfter(r: Rally, ch: Choice, seat: number): [number, number] {
 export const usualSpot = (r: Rally, ch: Choice): [number, number] => spotAfter(r, ch, r.hitter);
 
 /** Where a sensible pair goes after the ball that is now on its way to the other side, for one of the two. */
-export const usualLine = (r: Rally, seat: number): [number, number] =>
-  clampSpot(teamOf(seat), spotX(r.ctx, seat, r.line, r.landX, r.called[teamOf(seat)].crossed), -facing(teamOf(seat)) * lineDepth(r.ctx, seat, r.line, r.landX, r.called[teamOf(seat)].crossed));
+export const usualLine = (r: Rally, seat: number): [number, number] => clampSpot(teamOf(seat), ...r.spotOf(seat));
 
 /** The usual spot of my partner after my shot. They decide for themselves, so this is a guess. */
 export const mateSpot = (r: Rally, ch: Choice): [number, number] => spotAfter(r, ch, r.hitter ^ 1);

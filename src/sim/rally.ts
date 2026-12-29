@@ -2,7 +2,7 @@ import { sideOf, zoneOf, type PointContext, type Seat } from './context.ts';
 import { Contact, KINDS, Kind, findContacts, standAt, type ContactKind } from './contact.ts';
 import { HALF_WIDTH, facing, partnerOf, teamOf, type Team } from './court.ts';
 import { CRAFT, Rules } from './craft.ts';
-import { BACK, LOOKOUT, MID, NET, SHORT_LOB, coverSpot, heldLine, homeOf, lineAfter, lineDepth, spotX, type Called, type Line, type Shout } from './formation.ts';
+import { BACK, LOOKOUT, MID, NET, SHORT_LOB, TOGETHER, coverSpot, heldLine, homeOf, lineAfter, lineDepth, spotX, type Called, type Line, type Shout } from './formation.ts';
 import { AFTER, JOG, SWITCH, bodyAt, brake, calmly, inHaste, isOutside, jog, setOff, swingOut, type Body, type Legs, type Spot } from './movement.ts';
 import { End, Flight, losesPoint, simulate, type EndKind, type Launch } from './physics.ts';
 import { Rng, hash } from './rng.ts';
@@ -206,6 +206,8 @@ const EARLY = 0.12;
 const LATE = 0.35;
 /** Metres between two places that are the same to them. */
 const SAME_PLACE = 0.6;
+/** Closer to the middle of the court than this, in metres, a ball is on nobody's side. */
+const CENTRAL = 0.5;
 /** Seconds before the hitter can move again. */
 export const recoverDelay = (s: Stroke, c: Contact): number => s.recovery + 0.22 * c.rush + CRAFT.lunge.down * lungeOf(c);
 /** Seconds before the partner moves along. Pairs who know each other need less. */
@@ -955,6 +957,26 @@ export class Rally {
       b.tx = Math.max(-4.2, Math.min(4.2, b.tx + spotX(ctx, i, line, this.landX, crossed) - spotX(ctx, i, line, from, crossed)));
       b.ty -= facing(team) * (lineDepth(ctx, i, line, this.landX, crossed) - lineDepth(ctx, i, line, from, crossed));
     }
+    for (const i of [team * 2, team * 2 + 1]) if (this.stands[i] !== null) bodies[i]!.tx = this.beside(i, bodies[i]!.tx);
+  }
+
+  /** `x`, or closer to the middle for whoever is far from the ball while their partner is still out at the side by the time that the others hit. */
+  private beside(i: number, x: number): number {
+    const { ctx, landX, called } = this;
+    if (ctx.rules < Rules.Together || this.line !== NET || this.over || Math.abs(landX) < CENTRAL) return x;
+    const side = Math.sign(homeOf(ctx, i, called[teamOf(i)].crossed));
+    if (side * landX > 0) return x;
+    const mate = partnerOf(i);
+    const { t } = this.bestOf();
+    bodyAt(this.bodyOf(mate, t), ctx.seats[mate]!.legs, t, spot);
+    return side * Math.min(side * x, Math.max(0, side * spot.x + TOGETHER.loose));
+  }
+
+  /** Where a sensible player of the pair that has just hit goes, without the little that people are off that place. */
+  spotOf(i: number): [number, number] {
+    const { ctx, line, landX } = this;
+    const { crossed } = this.called[teamOf(i)];
+    return [this.beside(i, spotX(ctx, i, line, landX, crossed)), -facing(teamOf(i)) * lineDepth(ctx, i, line, landX, crossed)];
   }
 
   /** The receiving pair remembers which side this ball went to. Sharp eyes need about four balls. */

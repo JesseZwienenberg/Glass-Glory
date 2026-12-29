@@ -17,9 +17,10 @@ const NET_WIDTH = 0.8;
  * `width` is how much closer that is than at the back, where the glass gives them time for the balls in between. `slide` is how far they both go
  * along with every metre that the ball is out of the middle. Whoever is far from it stands `behind` metres further back for each of those
  * metres more than `from`: a ball across the court takes longer to get there. And while one of them plays the ball, the other one is
- * never further away than the `rope`, at the net and one line back, but no more than `past` metres over the middle.
+ * never further away than the `rope`, at the net and one line back, but no more than `past` metres over the middle. After their stroke the rope is
+ * a bit longer, `loose`: then it only counts for whoever is far from the ball, while their partner is still on the way back from the side.
  */
-export const TOGETHER = { width: 0.72, slide: 0.22, behind: 0.1, from: 1, rope: [3.5, 3.8, Infinity], past: 0.8 };
+export const TOGETHER = { width: 0.72, slide: 0.22, behind: 0.1, from: 1, rope: [3.5, 3.8, Infinity], past: 0.8, loose: 4 };
 
 const widthOf = (ctx: PointContext, line: Line): number => (line !== NET ? 1 : ctx.rules >= Rules.Together ? TOGETHER.width : NET_WIDTH);
 
