@@ -5,7 +5,7 @@ import { Rules } from '../sim/craft.ts';
 import { SHORT_LOB, heldLine, lineAfter, lineDepth, spotX } from '../sim/formation.ts';
 import { outerX, outerY } from '../sim/movement.ts';
 import type { Choice, Rally } from '../sim/rally.ts';
-import { LIFT_DEEP, OVER_SIDE, POWER_OF, SERVE_TARGETS, SHOT_SPECS, SPINS, STRAIGHT, caught, caughtAim, clampSpin, dropsFrom, flightTime, gateAim, hookAim, intoNet, isLob, legalShots, meant, netAim, netOpen, overSide, riskAt, sideAim, straightBack, strokeOf } from '../sim/shots.ts';
+import { LIFT_DEEP, OVER_SIDE, POWER_OF, SERVE_TARGETS, SHOT_SPECS, SPINS, STRAIGHT, caught, caughtAim, clampSpin, dropsFrom, flightTime, gateAim, hookAim, intoNet, isLob, legalShots, meant, netAim, netOpen, overSide, riskAt, sideAim, straightBack, strokeOf, turnOf } from '../sim/shots.ts';
 import type { Shot } from '../sim/types.ts';
 
 /** One way of taking the ball, with the shots that go with it. */
@@ -145,7 +145,17 @@ const isGateNet = (c: Contact, shot: Shot): boolean => c.kind === Kind.Outside &
 export const isLift = (c: Contact, shot: Shot): boolean => shot === 'drop' && atFoot(c);
 export const LIFT_MOST = 3;
 
-/** Deep through the middle, or straight back when it comes hard: never silly, seldom the best. */
+/** Metres from the middle, at most, for the target that stands ready for a ball that comes hard or soon, and how deep it is. Right at the side line it won 5 points in 100 less. */
+const LEANS = { most: 1, deep: 6.5 };
+/** Across the court for that target. Only when a ball came in so much from the side that the middle would be another way altogether, it goes further to that side. */
+function leaning(c: Contact, dir: number): number {
+  const back = straightBack(c, LEANS.deep);
+  const side = Math.sign(back);
+  let x = Math.min(LEANS.most, Math.abs(back));
+  while (x < Math.abs(back) && turnOf(c, x * side, LEANS.deep * dir) > ANOTHER_WAY) x = Math.min(Math.abs(back), x + 0.25);
+  return x * side;
+}
+/** Deep through the middle, or a little to where it came from when it comes hard: never silly, seldom the best. */
 export function plainTarget(r: Rally, contact: ContactKind, shot: Shot): [number, number] {
   const dir = facing(teamOf(r.hitter));
   if (shot === 'serve') {
@@ -166,9 +176,9 @@ export function plainTarget(r: Rally, contact: ContactKind, shot: Shot): [number
     const { x } = r.contacts[contact]!;
     return [overSide(x, x > 0 ? -1 : 1), OVER_SIDE * dir];
   }
-  // A ball that comes too hard or too soon to do much with goes back the way it came.
+  // A ball that comes too hard or too soon to do much with goes back towards where it came from, but the circle is too big for the side of the court.
   const c = r.contacts[contact]!;
-  if (c.stiff > STRAIGHT.from && STRAIGHT.shots.includes(shot)) return [straightBack(c, STRAIGHT.deep), STRAIGHT.deep * dir];
+  if (c.stiff > STRAIGHT.from && STRAIGHT.shots.includes(shot)) return [leaning(c, dir), LEANS.deep * dir];
   const t = SHOT_SPECS[shot].targets;
   // Shots without a middle target go across the court, over the low part of the net.
   const middle = t.find(([x]) => x === 0) ?? [...t].sort((a, b) => a[0] * dir * r.contacts[contact]!.x - b[0] * dir * r.contacts[contact]!.x)[0]!;
@@ -266,6 +276,8 @@ export function clampSpot(team: number, x: number, y: number, side = 0): [number
   return [Math.max(-4.4, Math.min(4.4, x)), -dir * Math.max(0.9, Math.min(9.4, -y * dir))];
 }
 
+/** From how far away from straight back, as in `turnOf`, it is another way. */
+export const ANOTHER_WAY = 0.3;
 /** From this much of a reflex on, somebody has to know that all they can do is block it. */
 const REFLEXES = 0.5;
 export const noTime = (c: Contact): boolean => c.reflex >= REFLEXES;

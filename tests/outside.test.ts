@@ -315,7 +315,7 @@ describe('who goes after it', () => {
 
   test('whoever is steered sets off when they like, and gets to more of them', () => {
     let [alone, own, points] = [0, 0, 0];
-    for (let seed = 1; seed <= 500; seed++) {
+    for (let seed = 1; seed <= 650; seed++) {
       const r = new Rally(context(seed)).start(seed, seed % 4, true);
       while (!r.over) {
         const was = new Rally(r.ctx).copyFrom(r);

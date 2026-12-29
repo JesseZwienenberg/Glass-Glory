@@ -79,9 +79,10 @@ describe('more power', () => {
         expect(dial[i]!.kmh, name).toBeGreaterThan(dial[i - 1]!.kmh - 0.5);
       }
       // The last part of the dial is there for a reason, for whoever has the time and the room to swing.
+      // A reflex leaves the racket as fast as the ball lets it, whatever the dial says.
       // From the back a rulo is so short that only the net decides how fast it can go, and a drop shot always is.
       const room = shot !== 'drop' && (shot !== 'rulo' || Math.abs(c.y) < 7);
-      if (room && c.rush < 0.5 && c.jam < 0.5) expect(dial[8]!.time, name).toBeLessThan(0.997 * dial[6]!.time);
+      if (room && c.rush < 0.5 && c.jam < 0.5 && c.reflex < 0.5) expect(dial[8]!.time, name).toBeLessThan(0.997 * dial[6]!.time);
     };
     // After the first forty only people with flair: nobody else has a shot between the legs.
     for (let seed = 1; seed <= 90; seed++) {

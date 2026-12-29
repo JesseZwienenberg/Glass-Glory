@@ -74,7 +74,7 @@ describe('a ball from close by', () => {
   });
 
   test('is less and less of a reflex the more time there is, and blockers do more with it', () => {
-    const times = [0, 0.1, 0.2, 0.3, 0.4].map(reflexOf);
+    const times = [0, 0.1, 0.2, 0.3, 0.4].map((t) => reflexOf(t, true));
     expect(times).toEqual([...times].sort((a, b) => b - a));
     expect([times[0], times.at(-1)]).toEqual([1, 0]);
     const ctx = context(0);
@@ -101,23 +101,29 @@ describe('another way than it came from', () => {
     expect(at(close, 60) / at(close, 0)).toBeGreaterThan(at(far, 60) / at(far, 0));
   });
 
-  test('is not what the screen puts ready: straight back is', () => {
+  test('is not what the screen puts ready: the way back is, away from the side line', () => {
     const ctx = context(2, 3);
     let seen = 0;
-    for (let seed = 1; seen < 12; seed++) {
+    let aslant = 0;
+    for (let seed = 1; seen < 40; seed++) {
       const r = new Rally(ctx).start(seed, seed % 4, seed % 2 === 0);
       while (!r.over) {
         const c = r.contacts[Kind.Volley]!;
         if (c.ok && c.stiff > 0.3) {
           seen++;
           const [x, y] = plainTarget(r, Kind.Volley, 'volley');
-          expect(x).toBeCloseTo(straightBack(c, Math.abs(y)), 5);
-          expect(turnOf(c, x, y)).toBeLessThan(0.5);
+          // To the side that it came from, but not close to the side line: the circle is too big for that.
+          const back = straightBack(c, Math.abs(y));
+          if (Math.abs(x) > 1) aslant++;
+          else expect(x).toBeCloseTo(Math.sign(back) * Math.min(1, Math.abs(back)), 5);
+          expect(Math.abs(x)).toBeLessThanOrEqual(Math.abs(back));
+          expect(turnOf(c, x, y)).toBeLessThanOrEqual(Math.max(0.3, turnOf(c, back, y)));
           expect(hurrySays(r, { ...decide(r, newChoice()), contact: Kind.Volley, shot: 'volley', power: 0, tx: x, ty: y })).toBe(noTime(c) ? 'No time to swing: you can only block it.' : '');
         }
         r.play(decide(r, newChoice()));
       }
     }
+    expect(aslant / seen).toBeLessThan(0.3);
   });
 });
 
