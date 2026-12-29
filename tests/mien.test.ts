@@ -91,7 +91,9 @@ describe('a player', () => {
     for (const seat of [0, 1, 2, 3]) {
       const all = live(20, () => ({ front: 0 }), seat).map((x) => x.joy);
       expect(Math.min(...all)).toBeGreaterThan(0);
-      expect(Math.max(...all) - Math.min(...all)).toBeGreaterThan(0.25);
+      expect(Math.max(...all) - Math.min(...all)).toBeGreaterThan(0.1);
+      // Half a smile is a grin with dark corners, and that is creepy.
+      expect(Math.max(...all)).toBeLessThan(0.25);
     }
   });
 

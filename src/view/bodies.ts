@@ -48,8 +48,8 @@ export interface Baked {
 export interface Face {
   hair: 'crop' | 'ponytail' | 'bald' | 'curls' | 'bun';
   beard?: boolean; old?: boolean;
-  /** The colour of the cheeks, of the neck, and of the hair. */
-  skin: Rgb; tone: Rgb; hair_: Rgb;
+  /** The colour of the skin, everywhere, and of the hair. */
+  skin: Rgb; hair_: Rgb;
   /** How much wider than high the picture is. */
   wide: number;
 }

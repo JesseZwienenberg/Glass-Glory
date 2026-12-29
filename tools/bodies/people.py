@@ -2,7 +2,7 @@
 from pathlib import Path
 
 """For whoever has a mouth or brows that hang down: more of a smile at rest than the others, see REST."""
-GRIM = {'SR_34_Mouth_Smile_Left': 0.85, 'SR_35_Mouth_Smile_Right': 0.85, 'AU_12_LipCornerPuller': 0.4, 'AK_03_BrowInnerUp': 0.3}
+GRIM = {'SR_34_Mouth_Smile_Left': 0.6, 'SR_35_Mouth_Smile_Right': 0.6, 'AU_12_LipCornerPuller': 0.25, 'AK_03_BrowInnerUp': 0.3}
 
 """
 Every face that a player can have: whom it is from, how the hair is worn, and if there is a beard. `old` are the older ones. Where hair and skin
@@ -60,8 +60,8 @@ Everybody was photographed with an empty face, like for a passport, and that loo
 these are made of those: how much of each. `REST` is what everybody looks like when nothing happens, and the game goes from there to MOODS.
 """
 REST = {
-    'SR_34_Mouth_Smile_Left': 0.5, 'SR_35_Mouth_Smile_Right': 0.5, 'AU_12_LipCornerPuller': 0.25, 'AK_07_CheekSquintLeft': 0.2, 'AK_08_CheekSquintRight': 0.2,
-    'AK_03_BrowInnerUp': 0.12,
+    'SR_34_Mouth_Smile_Left': 0.36, 'SR_35_Mouth_Smile_Right': 0.36, 'AU_12_LipCornerPuller': 0.16, 'AK_07_CheekSquintLeft': 0.2, 'AK_08_CheekSquintRight': 0.2,
+    'AK_03_BrowInnerUp': 0.2,
 }
 MOODS = {
     # Glad: a real smile, with the teeth, the cheeks and the eyes.

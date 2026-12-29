@@ -126,7 +126,16 @@ def bodies(library, band, out):
             # Compared with the skin of the same person.
             lit = rgb @ GREY
             tone.setdefault(who, np.median(rgb[lit > np.percentile(lit, 25)], 0))
-            rel = rgb / tone[who]
+            # Without the light it was photographed in, as on the faces.
+            wide = rgb.shape[0] / 9
+            logs = np.log(np.maximum(rgb / tone[who], 0.05))
+            # Next to it on the photo are clothes and nothing at all, and those get the colour of the skin beside them.
+            lum = logs @ GREY
+            mine = (np.abs(lum) < 0.9) & (np.abs(logs[..., 0] - logs[..., 2]) < 0.7) & (np.abs(logs[..., 0] - logs[..., 1]) < 0.5)
+            mine = ndimage.binary_erosion(mine, iterations=3, border_value=1)
+            far, near = (np.stack([around(logs[..., c], s, mine) for c in range(3)], 2) for s in (wide, 3))
+            sure = np.clip(2 * ndimage.gaussian_filter(mine.astype(np.float32), 4) - 1, 0, 1)[..., None]
+            rel = np.exp(0.25 * far + sure * (0.5 * (near - far) + 0.5 * (logs - near)))
         elif what == 'shoe':
             lum = rgb @ GREY
             rel = (0.25 * rgb + 0.75 * lum[..., None]) / 0.62
@@ -181,6 +190,57 @@ def behind_lips(lin):
     return out
 
 
+"""
+How much of a photo is left on skin. `far` is light and dark over a whole cheek, `red` the colour there, `near` wrinkles and what is around the nose,
+`fine` pores and stubble.
+"""
+KEEPS = dict(far=0.12, red=0.3, near=0.42, fine=0.4)
+OLDER = dict(near=0.55, fine=0.5)
+
+
+def even(lin, skin, hairy, at, old, beard):
+    """
+    Skin without the light it was photographed in. On the photos the cheeks shine, there is a brown shadow under the chin, and every neck is more orange
+    than the face above it. The game puts its own light on top of that, and from a few metres that is a dirty mask on somebody else's neck. This makes one
+    colour of all skin, from the crown to the collar, and leaves the lips, the eyes and the brows as they are. `hairy` is how much of a place is hair.
+    """
+    keep = {**KEEPS, **(OLDER if old else {})}
+    x, y, z = np.abs(at[..., 0]), at[..., 1], at[..., 2]
+    there = np.abs(at).max(2) < 8
+    soft = lambda dx, dy, cx, cy: np.clip(1.6 - np.hypot((x - cx) / dx, (y - cy) / dy), 0, 1) / 0.6 * there * (z > -0.9)
+    eyes = np.clip(soft(0.17, 0.055, 0.32, -0.01), 0, 1)
+    lips = np.clip(soft(0.27, 0.1, 0, -0.72), 0, 1)
+    nose = np.clip(soft(0.15, 0.08, 0.06, -0.46), 0, 1)
+    logs = np.log(np.maximum(lin, 2e-3))
+    plain = (there & (hairy < 0.25)) * (1 - np.maximum(np.maximum(eyes, lips), nose))
+    blur = lambda a, s: np.stack([around(a[..., c], s, plain) for c in range(3)], 2)
+    far, near = blur(logs, 26), blur(logs, 3)
+    # Where only hair is there is no skin to compare with.
+    sure = np.clip(ndimage.gaussian_filter(plain.astype(np.float32), 26) * 6, 0, 1)[..., None]
+    goal = np.log(skin)
+    off = (far - goal) * sure
+    grey = (off @ GREY)[..., None]
+    # Next to hair, and on lips in a beard, what looks like shadow is partly hair: that stays, or there would be a light edge around it.
+    beside = ndimage.gaussian_filter(np.where(there, hairy, 0).astype(np.float32), 18 if beard else 9)[..., None] * (2 if beard else 1)
+    low = (np.clip(grey, -0.25 if beard else -0.9, 0.9) * (keep['far'] - 1) + (off - grey) * (keep['red'] - 1)) * (1 - 0.75 * np.clip(beside * 1.6, 0, 1)) * (1 - 0.35 * lips[..., None])
+    part = np.maximum(eyes * 0.85, np.maximum(lips, nose * 0.35))[..., None]
+    fine = logs - near
+    # A neck has no wrinkles worth keeping.
+    neck = smooth(-y, 1.0, 1.3)[..., None]
+    wrinkles = keep['near'] * (1 - 0.6 * neck)
+    out = goal + off + low + (near - far) * (wrinkles + (1 - wrinkles) * part) + fine * (keep['fine'] + (1 - keep['fine']) * part)
+    # A beard and brows move along with the skin they are on, and are not smoothed.
+    hair = logs + low * np.clip(there * smooth(z, -1.1, -0.6), 0, 1)[..., None]
+    k = np.clip(hairy, 0, 1)[..., None]
+    out = np.exp(out * (1 - k) + hair * k)
+    return np.where(there[..., None], out, lin)
+
+
+def smooth(a, lo, hi):
+    a = np.clip((a - lo) / (hi - lo), 0, 1)
+    return a * a * (3 - 2 * a)
+
+
 def head(library, key, where):
     """
     The picture of a face, and what the game has to know about it. `where` has for every place on it where that is on the head (x, y, z in decimetres
@@ -190,21 +250,19 @@ def head(library, key, where):
     who = face['who']
     rgb = np.asarray(Image.open(picture(library, who, 'head_color')).convert('RGB').resize((HEAD, HEAD), Image.LANCZOS))
     lin = behind_lips(alive(linear(rgb)))
-    rgb = screen(lin).round().astype(np.uint8)
     lum = lin @ GREY
     at, what = where
     x, y, z = np.abs(at[..., 0]), at[..., 1], at[..., 2]
     on = what == 1
     cheek = on & (y < -0.15) & (y > -0.45) & (x > 0.25) & (x < 0.5) & (z > -0.4)
-    neck = on & (y < -1.35) & (y > -1.9) & (z > -0.9)
     skin = np.median(lin[cheek], 0)
-    tone = np.median(lin[neck], 0)
     # Hair: for sure at the back and on top, and wherever it is much darker than skin. Not the eyes, the nose or the mouth.
     scalp = on & ((z < -1.35) & (y > -0.35) | (y > 0.85) & (z < -0.7))
     hair = np.median(lin[scalp], 0)
     line = np.log(np.maximum(hair, 1e-3)) - np.log(skin)
     like = (np.log(np.maximum(lin, 1e-3)) - np.log(skin)) @ line / max(1e-3, line @ line)
     like = np.clip((around(like.astype(np.float32), 1.2) - 0.25) / 0.45, 0, 1)
+    alike = like
     step = lambda a, lo, hi: np.clip((a - lo) / (hi - lo), 0, 1)
     top = np.maximum(step(y, 0.62, 0.9) * step(-z, 0.0, 0.5), step(-z, 0.8, 1.15) * step(y, -0.75, -0.4))
     face_ = (x < 0.62) & (z > -0.7) & (y < 0.55)
@@ -228,6 +286,10 @@ def head(library, key, where):
         hair = np.median(lin[on & (grow > 0.9)], 0)
     grow = np.where(on, np.clip(grow, 0, 1), np.where(what == 2, 1, 0))
     alpha = around(grow.astype(np.float32), 0.8)
+    # On a shaven head the picture can't tell hair from skin, and there is none.
+    hairy = np.zeros_like(alpha) if face.get('pale') else np.maximum(np.where(brow | beard & bool(face.get('beard')) | (z < -0.35) & (y > -0.9) | (y > 0.45), alike, 0), alpha)
+    lin = np.where((what == 1)[..., None], even(lin, skin, around(hairy.astype(np.float32), 1.5), at, bool(face.get('old')), bool(face.get('beard'))), lin)
+    rgb = screen(lin).round().astype(np.uint8)
 
     sheet = picture(library, who, 'opacity')
     picture_ = np.dstack([rgb, (alpha * 255).round().astype(np.uint8)])
@@ -249,7 +311,7 @@ def head(library, key, where):
         flat = np.zeros((HEAD // 2, LOOSE // 2, 3), np.uint8) + np.array([128, 128, 255], np.uint8)
         bump = np.concatenate([bump, flat], 1)
     light = lambda v: [round(float(c), 4) for c in v]
-    return picture_, bump, dict(skin=light(skin), tone=light(tone), hair_=light(hair), wide=1.5 if sheet else 1.0)
+    return picture_, bump, dict(skin=light(skin), hair_=light(hair), wide=1.5 if sheet else 1.0)
 
 
 """The small faces for whoever watches: so many in a row, and so large. Only what is above the shoulders."""
