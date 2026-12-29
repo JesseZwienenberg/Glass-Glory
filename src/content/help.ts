@@ -84,7 +84,7 @@ export const HELP: Record<Topic, Help> = {
       { part: 'court', needs: 'open', name: 'Green floor', sign: 'open', text: 'They arrive late there, as far as you can tell. Your Reading decides how sharp you see it.' },
       { part: 'court', name: 'Orange ring', sign: 'me', text: 'You. Just after a swipe a dashed line shows where you go, and a white one where your partner goes.' },
       { part: 'court', name: 'Yellow circle on your side', sign: 'stand', text: 'Where you take their lob, when the outer ring meets the inner one. At the net: for a smash that flies back, or for a ball into your net from outside.' },
-      { part: 'court', name: 'Yellow circle beside the court', sign: 'stand', text: 'Their smash left over the side and still counts, so you run after it. Lob it back in, or hit it through the gate or into their net. Past the gate only the lob is left.' },
+      { part: 'court', name: 'Yellow circle beside the court', sign: 'stand', text: 'Their ball left the court and still counts, so you run after it. Lob it back in, or hit it through the gate or into their net. Past the gate only the lob is left.' },
       { part: 'court', needs: 'open', name: 'They expect it', text: 'Opponents remember where you aim. The side you use least surprises them.' },
       { part: 'court', name: 'Wind', text: 'The arrow under the score shows where it blows to, seen from where you stand. Ring and paths already count with it. It turns when you change ends.' },
       { part: 'buttons', name: 'The list', text: 'What you can play from here. Pick one, then drag the target and set power and spin. You can also tap your target first. The bar with its name takes you back.' },

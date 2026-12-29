@@ -39,7 +39,7 @@ const WINNER: Range = [1.5, 2.2];
 const MOST = 3.2;
 /** A point that somebody just gives away is only worth it for what came before: a long rally with one save after the other. */
 const GIVEN = 0.55;
-const FINISH: Partial<Record<Finish, number>> = { porTres: 3.5, porCuatro: 4, cameBack: 3.5, dropped: 3, theirNet: 4, confusion: 1 };
+const FINISH: Partial<Record<Finish, number>> = { porTres: 3.5, porCuatro: 4, overSide: 3.5, byGate: 3.5, cameBack: 3.5, dropped: 3, theirNet: 4, confusion: 1 };
 /** Strokes that are shown at the least and at the most, and seconds: nobody waits half a minute for a point that isn't theirs. */
 const LEAST = 4;
 const LAST = 8;
