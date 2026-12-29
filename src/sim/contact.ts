@@ -290,6 +290,8 @@ export class Contact {
   walk = 0;
   /** How much higher over the net than it was meant this ball may come up, in metres: see `CRAFT.rise`; filled in by `gauge`. */
   rise = 0;
+  /** How much of a ball out of the air from halfway up the court it is, 0 to 1: see `midwayOf`. */
+  midway = 0;
   /** Seconds that they had for it once they had read it. Endless for points from before `Rules.Reflex`. */
   time = Infinity;
   /** How much of a reflex it is, 0 to 1: see `REFLEX`. */
@@ -360,6 +362,7 @@ export class Contact {
     this.heavy = o.heavy;
     this.walk = o.walk;
     this.rise = o.rise;
+    this.midway = o.midway;
     this.time = o.time;
     this.reflex = o.reflex;
     this.scant = o.scant;
@@ -438,6 +441,13 @@ export function awkwardOf(c: Contact, by: { from: number; to: number; feet: numb
 }
 /** Metres beside the body from which somebody has to reach for a ball. */
 const FAR = 0.8;
+
+/** How much of a ball out of the air, or right off the turf, from halfway up the court it is, from 0 to 1: see `CRAFT.midway`. */
+export function midwayOf(c: Contact, by: { from: number; to: number; high: number; low: number; slow: number; fast: number }): number {
+  const air = c.kind === Kind.Volley ? 1 : c.kind === Kind.Ground ? c.halfVolley : 0;
+  if (air === 0 || c.walls > 0) return 0;
+  return air * share((Math.abs(c.y) - by.from) / (by.to - by.from)) * share((by.high - c.z) / (by.high - by.low)) * share((c.speed - by.slow) / (by.fast - by.slow));
+}
 
 /** How low a ball is that has bounced, from 0 to 1. */
 export const lowOf = (kind: ContactKind, z: number, by: { from: number; to: number }): number =>

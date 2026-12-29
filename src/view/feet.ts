@@ -1,7 +1,8 @@
 /**
  * Where the feet are. A foot that stands on the floor stays exactly where it is, whatever the body does above it, until it
- * makes a step. In a run both follow the rhythm of `Puppet.phase`, in a stroke of somebody who plays well the steps of the take, and otherwise
- * a foot steps when it is too far from its place. However a step begins, `goes` plans its way: to the place where the body is going to need it.
+ * makes a step. When the body turns further than a leg can, the foot turns along on its ball, and the heel goes around that. In a run both follow
+ * the rhythm of `Puppet.phase`, in a stroke of somebody who plays well the steps of the take, and otherwise a foot steps when it is too far from its
+ * place. However a step begins, `goes` plans its way: to the place where the body is going to need it.
  * Everything here is on the floor of the court.
  */
 import { GATE, HALF_LENGTH, HALF_WIDTH } from '../sim/court.ts';
@@ -47,6 +48,8 @@ export interface Ground {
   /** How much faster the body goes than in the take, in metres per second. */
   drift: P2;
   s: number;
+  /** Metres from the ankle to the ball of the foot. */
+  ball: number;
   /** Both feet are off the floor. */
   air: boolean;
   /** No time for a small step: the racket is about to hit the ball. */
@@ -272,7 +275,12 @@ export function moveFeet(p: Puppet, g: Ground): [Foot, Foot] {
   }
   feet.forEach((f, i) => {
     const off = wrap(f.yaw - places[i]!.yaw);
-    f.yaw += clamp(off, -PIVOT, PIVOT) - off;
+    const turned = f.yaw + clamp(off, -PIVOT, PIVOT) - off;
+    if (f.k < 0 && !g.air) {
+      f.x += g.ball * (Math.sin(f.yaw) - Math.sin(turned));
+      f.z += g.ball * (Math.cos(f.yaw) - Math.cos(turned));
+    }
+    f.yaw = turned;
     const had = before[i]!;
     // Whatever goes over the floor is off the floor.
     if (f.k >= 0) f.up = Math.max(f.up, CLEAR.high * g.s * smooth(Math.hypot(f.vx, f.vz) / CLEAR.at) * smooth(f.left / CLEAR.down));
