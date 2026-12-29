@@ -88,9 +88,11 @@ export const Rules = {
   Stretch: 35,
   /** A flat smash that gets more and more topspin turns into a kick by itself: at the end of its dial it is what a kick is at the start of its own. */
   Rolled: 36,
+  /** At the net a pair stays together: closer to each other, the one who is far from the ball a step inside and behind, and when one is pulled aside the other one goes along. */
+  Together: 37,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
-export const NOW: Rules = Rules.Rolled;
+export const NOW: Rules = Rules.Together;
 
 /** The average attribute of a level 8 and of the very best, a level 0. */
 const NOVICE = 41;

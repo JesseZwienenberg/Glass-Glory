@@ -553,7 +553,7 @@ export function findContacts(
         const reach = legs.stretch + BEHIND.reach;
         const late = Math.min(seen, f.t[i]! - (trail ? reachedAt(trail, body, legs, x, y, reach) : timeToReach(body, legs, x, y, reach)) - hold);
         const score = late <= 0 ? 0 : BEHIND.worth * spare(Kind.Behind, late) * heightScore(Kind.Behind, z) * (1 - 0.45 * halfVolleyOf(f.t[i]! - f.bounceT));
-        if (late <= 0 && lunges && seen > 0) further(Kind.Behind, i, shortBy(body, legs, x, y, f.t[i]! - body.since - hold) - reach, legs.lunge * BEHIND.lunge, heightScore(Kind.Behind, z) * (1 - 0.45 * halfVolleyOf(f.t[i]! - f.bounceT)));
+        if (late <= 0 && lunges && seen > 0 && (!f.settled || f.t[i]! - body.since - hold > body.delay)) further(Kind.Behind, i, shortBy(body, legs, x, y, f.t[i]! - body.since - hold) - reach, legs.lunge * BEHIND.lunge, heightScore(Kind.Behind, z) * (1 - 0.45 * halfVolleyOf(f.t[i]! - f.bounceT)));
         if (score > bestScore[Kind.Behind]!) {
           bestScore[Kind.Behind] = score;
           bestIndex[Kind.Behind] = i;
@@ -649,7 +649,8 @@ export function findContacts(
     c.guarded = f.guarded;
     c.t = f.t[i]!;
     c.x = f.x[i]!;
-    c.y = f.y[i]!;
+    // Right above the net is no side at all, and then nobody knows which way they are playing.
+    c.y = f.y[i]! || (f.settled ? back * 1e-6 : f.y[i]!);
     c.z = f.z[i]!;
     c.vx = f.vx[i]!;
     c.vy = f.vy[i]!;
