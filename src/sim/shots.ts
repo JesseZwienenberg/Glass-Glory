@@ -159,6 +159,8 @@ const WILD: Partial<Record<Shot, number>> = { lob: 1.4, boast: 1.4, bandeja: 1.5
  * free: it was as fast as without, dead a quarter of a second after the glass, and won 67 points in 100 at level 0 where one with the usual slice won 53.
  */
 export const BANDEJA = { spread: [0.84, 0.89, 1, 1.25, 1.7], pace: [0.74, 0.86, 1, 1.09, 1.16], read: 0.8 };
+/** The same for a víbora since `Rules.Viper`. */
+export const VIBORA = { spread: [0.84, 0.89, 1, 1.25, 1.7], pace: [0.72, 0.84, 1, 1.1, 1.18], read: 1 };
 type Dials = Readonly<Record<Shot, readonly RiskSpec[]>>;
 const DIALS_BEFORE = Object.fromEntries(SHOTS.map((s) => [s, [...DIAL.slice(0, 4), { ...FULL, spread: WILD[s] ?? FULL.spread }]])) as unknown as Dials;
 /** The same dials with other prices, from soft to full. */
@@ -180,9 +182,12 @@ export const DIALS: Dials = {
   tapout: DIALS_BEFORE.tapout.map(() => RISK_SPECS.normal),
   // A cut under the ball with a short swing: whoever wants to hit it hard plays a smash.
   bandeja: priced('bandeja', BANDEJA.spread, BANDEJA.pace),
+  vibora: priced('vibora', VIBORA.spread, VIBORA.pace),
 };
 /** Before `Rules.Pinned` a bandeja could be hit a third harder as well. */
-const DIALS_HARD: Dials = { ...DIALS, bandeja: DIALS_BEFORE.bandeja };
+const DIALS_HARD: Dials = { ...DIALS, vibora: DIALS_BEFORE.vibora, bandeja: DIALS_BEFORE.bandeja };
+/** And before `Rules.Viper` a víbora. */
+const DIALS_SHARP: Dials = { ...DIALS, vibora: DIALS_BEFORE.vibora };
 
 /** The preset closest to a point on the dial. */
 export const riskAt = (power: number): Risk => (power < -0.25 ? 'safe' : power > 0.25 ? 'bold' : 'normal');
@@ -211,7 +216,7 @@ function find(power: number): typeof place {
 export function swingOf(ch: Swing, rules: Rules = NOW): RiskSpec {
   if (ch.power === undefined) return RISK_SPECS[ch.risk];
   const { i, k } = find(ch.power);
-  const steps = ch.spin === undefined ? DIAL : (rules < Rules.Fence ? DIALS_BEFORE : rules < Rules.Pinned ? DIALS_HARD : DIALS)[ch.shot];
+  const steps = ch.spin === undefined ? DIAL : (rules < Rules.Fence ? DIALS_BEFORE : rules < Rules.Pinned ? DIALS_HARD : rules < Rules.Viper ? DIALS_SHARP : DIALS)[ch.shot];
   const a = steps[i]!;
   const b = steps[i + 1]!;
   return {
@@ -293,7 +298,7 @@ export const SPINS: Record<Shot, SpinDial> = {
   volley: dial('slice', 0.25, -200, { cost: 0.04, soak: 3, drain: 0, tries: [0, 0.5, 1] }),
   block: dial('slice', 0.25, -100),
   bandeja: dial('slice', 0.5, -240, { side: 80, cost: 0.42, dear: 0.8, drain: 0.3 }),
-  vibora: dial('side', 0.6, -183.5, { side: 316.5, cost: 0.48 }),
+  vibora: dial('side', 0.6, -183.5, { side: 316.5, cost: 0.48, dear: 0.8, drain: 0.22 }),
   smash: dial('topspin', 0.1, 200, { cost: 0.45, dear: 0.7, drain: 0.24 }),
   kick: dial('topspin', 0.75, 300, { least: 200, cost: 0.4, dear: 3, drain: 0.06 }),
   drop: dial('slice', 0.4, -175),
@@ -306,8 +311,10 @@ export const SPINS: Record<Shot, SpinDial> = {
 };
 /** The slice of a drop shot, on the dial of a drive. */
 export const DROP_SLICE = -Math.round((100 * SPINS.drop.usual * SPINS.drop.top) / SPINS.ground.back) / 100;
-/** When all the slice of a bandeja was as good as free. */
-const SPINS_LIGHT: Readonly<Record<Shot, SpinDial>> = { ...SPINS, bandeja: dial('slice', 0.5, -260, { side: 80, cost: 0.42 }) };
+/** When all the spin of a víbora was as good as free. */
+const SPINS_SHARP: Readonly<Record<Shot, SpinDial>> = { ...SPINS, vibora: dial('side', 0.6, -183.5, { side: 316.5, cost: 0.48 }) };
+/** And all the slice of a bandeja. */
+const SPINS_LIGHT: Readonly<Record<Shot, SpinDial>> = { ...SPINS_SHARP, bandeja: dial('slice', 0.5, -260, { side: 80, cost: 0.42 }) };
 /** When the dial of a kick smash still went down to no topspin at all, and all that spin cost a lot of pace. */
 const SPINS_FLAT: Readonly<Record<Shot, SpinDial>> = { ...SPINS_LIGHT, kick: dial('topspin', 0.75, 350, { cost: 0.4, dear: 3, drain: 0.15 }) };
 /** The ones that used to be cheaper. */
@@ -402,7 +409,7 @@ export function strokeOf(k: Skills, ch: Swing, out: Stroke = newStroke(), soft =
     if (hard) out.most = (SWEET * harder(DIALS[ch.shot].at(-1)!.pace, k.stretch[id]!)) / pace;
     if (soft && ch.shot === 'ground' && ch.power !== undefined && ch.power < POWER_OF.safe) soften(k, (POWER_OF.safe - ch.power) / (1 + POWER_OF.safe), out);
   }
-  const d = (k.rules < Rules.Fence ? SPINS_BEFORE : k.rules < Rules.Outside ? SPINS_FLAT : k.rules < Rules.Pinned ? SPINS_LIGHT : SPINS)[ch.shot];
+  const d = (k.rules < Rules.Fence ? SPINS_BEFORE : k.rules < Rules.Outside ? SPINS_FLAT : k.rules < Rules.Pinned ? SPINS_LIGHT : k.rules < Rules.Viper ? SPINS_SHARP : SPINS)[ch.shot];
   const spin = clampSpin(ch.shot, ch.spin);
   const more = Math.abs(spin) - d.usual;
   out.spread *= 1 + (more > 0 ? d.dear : d.cost) * more * (more > 0 ? nerve : 1);
@@ -616,7 +623,7 @@ export function skillsOf(a: Attributes, racket?: Racket, flair: Flair | null = n
     for (const [attribute, share] of spec.skill) gain += SLOPES[attribute] * share * (a[attribute] - 50 - (rules >= Rules.Craft ? (1 - dials.steady) * (averageOf(a) - 50) : 0));
     out.spread[spec.id] = spec.spread * Math.exp(-gain);
     out.spin[spec.id] = 0.7 + 0.006 * skill;
-    out.read[spec.id] = (name === 'bandeja' && rules >= Rules.Pinned ? BANDEJA.read : spec.read) * (1 + (spec.disguise * (skill - 50)) / 100);
+    out.read[spec.id] = (name === 'bandeja' && rules >= Rules.Pinned ? BANDEJA.read : name === 'vibora' && rules >= Rules.Viper ? VIBORA.read : spec.read) * (1 + (spec.disguise * (skill - 50)) / 100);
     out.pace[spec.id] = spec.pace[0] + ((spec.pace[1] - spec.pace[0]) * skill) / 100;
     out.recovery[spec.id] = spec.recovery;
     out.nerve[spec.id] = nerveOf(skill);
