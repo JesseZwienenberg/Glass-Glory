@@ -155,12 +155,12 @@ What it does, at level 0: a hard volley from close to the net at a pair that sta
 
 What it does, per match of the four of them (24 matches a level):
 
-| Level | Last long steps | In | Points won after it | Strokes in a rally | Points that end untouched |
+| Level | Last long steps | In | Points won after it | Strokes in a rally (before) | Points that end untouched (before) |
 | --- | --- | --- | --- | --- | --- |
-| 0 | 52 | 80% | 24% | 10.1 (8.2) | 54% (65) |
-| 2 | 35 | 75% | 20% | 8.5 (7.8) | (52) |
-| 4 | 24 | 72% | 21% | 6.9 (6.2) | 29% (40) |
-| 7 | 15 | 64% | 22% | 6.0 (5.8) | (32) |
+| 0 | 52 | 80% | 24% | 10 (8.2) | 55% (65%) |
+| 2 | 35 | 75% | 20% | 8.6 (7.8) | 39% (52%) |
+| 4 | 24 | 72% | 21% | 6.9 (6.2) | 31% (40%) |
+| 7 | 15 | 64% | 22% | 5.8 (5.7) | 26% (32%) |
 
 **How high a hard ball comes back** (Jesse; `awkwardOf` in `contact.ts`, `Contact.rise`, `comesUp` and `raised` in `shots.ts`, dials in `CRAFT.rise`, `Rules.Rise`). An easy ball goes as low over the net as the hitter likes. A ball that comes really fast, full of spin, at the feet, far beside the body or while they still walk up makes it less certain: half of the time it is as low as it was meant, and otherwise it comes up by a random amount, `rise` metres or more for one in six of them. It is slower for that, and **lands in the same place**, so nobody makes more mistakes; what it gives away is a ball at shoulder height for whoever stands at the net. A swing at full power goes through the ball and takes 0.6 of it away, and pays with accuracy as before.
 
