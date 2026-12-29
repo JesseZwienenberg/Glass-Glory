@@ -4,15 +4,17 @@ import { heightSays, highOf, overNet } from '../src/match/height.ts';
 import { Contact, Kind } from '../src/sim/contact.ts';
 import { contextOf, playBy, type PointContext } from '../src/sim/context.ts';
 import { netHeight, teamOf } from '../src/sim/court.ts';
-import { Rules } from '../src/sim/craft.ts';
+import { NOW, Rules } from '../src/sim/craft.ts';
 import { BACK, NET, lineAfter } from '../src/sim/formation.ts';
 import { OVERHEADS } from '../src/sim/overheadWeights.ts';
 import { makePlayer, mindOf } from '../src/sim/players.ts';
-import { decide } from '../src/sim/policy.ts';
+import { bodyAt } from '../src/sim/movement.ts';
+import { decide, playOut } from '../src/sim/policy.ts';
 import { previewShot } from '../src/sim/preview.ts';
 import { QUALITIES } from '../src/sim/qualities.ts';
 import { Rally, newChoice } from '../src/sim/rally.ts';
-import { comesUp, flightTime, gauge, raised, strokeOf } from '../src/sim/shots.ts';
+import { hash } from '../src/sim/rng.ts';
+import { comesUp, flightTime, gauge, legalShots, raised, strokeOf } from '../src/sim/shots.ts';
 import type { SimPlayer } from '../src/sim/types.ts';
 
 const context = (seed: number, rating: number): PointContext => {
@@ -115,6 +117,64 @@ describe('a pair behind its own lob', () => {
   test('gets something else than a kick from too far back', () => {
     expect(OVERHEADS.back[0]).toBeLessThan(-0.05);
     expect(OVERHEADS.long[0] + OVERHEADS.long[1]).toBeLessThan(0);
+  });
+});
+
+describe('a lob with a pair that walks up behind it (`Rules.Between`)', () => {
+  type Spot = { x: number; y: number; vx: number; vy: number };
+  /** Lobs that land `lands` metres from the net and a pair that walks up behind them: what the others play, by the rules of before and by those of now, and how often they win the same point with it. */
+  const answers = (lands: number, points: number): { n: number; gap: [number, number]; won: [number, number] } => {
+    const out = { n: 0, gap: [0, 0] as [number, number], won: [0, 0] as [number, number] };
+    const w = newChoice();
+    for (let seed = 1; seed <= points; seed++) {
+      const r = new Rally(context(seed, 1)).start(seed, seed % 4, seed % 2 === 0);
+      while (!r.over) {
+        const own = { ...decide(r, newChoice()) };
+        const c = r.contacts[own.contact]!;
+        const team = teamOf(r.hitter);
+        const [a, b] = [2 - 2 * team, 3 - 2 * team].map((k) => {
+          const spot = { x: 0, y: 0, vx: 0, vy: 0 };
+          bodyAt(r.bodyOf(k, c.t), r.ctx.seats[k]!.legs, c.t, spot);
+          return spot;
+        }) as [Spot, Spot];
+        const up = Math.abs(a.y) < 5 && Math.abs(b.y) < 5;
+        const high = (c.kind === Kind.Overhead || c.kind === Kind.High) && c.walls === 0;
+        if (up && high && r.incoming === 'lob') {
+          out.n++;
+          playBy(r.ctx, Rules.Skim);
+          const then = { ...decide(r, newChoice()) };
+          playBy(r.ctx, NOW);
+          for (const [k, o] of [then, own].entries()) {
+            if (['bandeja', 'vibora'].includes(o.shot) && Math.abs(o.tx - (a.x + b.x) / 2) < 0.3 && Math.abs(o.ty) < 5.8) out.gap[k]!++;
+            for (let i = 0; i < 6; i++) {
+              const t = new Rally(r.ctx).copyFrom(r);
+              t.seed = hash(seed, i, 3);
+              t.play({ ...o });
+              if (playOut(t, w).winner === team) out.won[k]! += 1 / 6;
+            }
+          }
+        }
+        // Every ball from the back at two people at the net is a lob, and up they go.
+        const lob = up && Math.abs(c.y) > 6 && r.strokes > 1 && legalShots(c, r.isReturn).some((x) => x.name === 'lob');
+        r.play(lob ? { ...own, shot: 'lob', risk: 'normal', power: 0, spin: 0, tx: 0, ty: -Math.sign(c.y) * lands } : own);
+        if (lob && !r.over) r.call(team, 0.4, 'up');
+      }
+    }
+    return out;
+  };
+
+  test('gets a calm ball between the two when it is short, and that wins more than what the others played before', () => {
+    const { n, gap, won } = answers(5.4, 600);
+    expect(n).toBeGreaterThan(50);
+    expect(gap[0] / n).toBeLessThan(0.05);
+    expect(gap[1] / n).toBeGreaterThan(0.3);
+    expect(won[1] / n).toBeGreaterThan(won[0] / n + 0.03);
+  });
+
+  test('and hardly ever when it is deep: nobody sees that from far back', () => {
+    const { n, gap } = answers(8.8, 250);
+    expect(n).toBeGreaterThan(20);
+    expect(gap[1] / n).toBeLessThan(0.05);
   });
 });
 

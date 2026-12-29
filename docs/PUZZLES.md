@@ -15,7 +15,11 @@
 3. An invented crowd of 32 gives it a difficulty: right counts fully, close for half, and the right shot or the right spot for a little. They play the shot that comes to mind, aimed roughly at the light on the floor. What most of them get wrong becomes the tempting ball in the explanation.
 4. The tool picks a mix, so no shot is the answer too often and the explanations differ (`why`), and puts the days in an order by lot, with two days between puzzles with the same shot: anything neater becomes a rhythm that gives the shot away. Balls from the bounce or the glass are looked for on purpose (`FROM_THE_BACK`): there two or three balls are usually about as good, so a clear answer is rare.
 
-**After a change to the engine** the invented points run differently, so the stored answers mean nothing. Every puzzle holds a fingerprint of its position. `tests/puzzles/set.test.ts` fails when they no longer match: run `npm run puzzles` again. `npm run puzzles -- --check` tells how many still hold, `-- --count=60` makes a small set in about half an hour, and `-- --hits=file` can be stopped and goes on later.
+**After a change to the engine nothing has to be done.** Jesse, 29 December: no new puzzles until the gameplay is finished. So the set says which rules it was made with (`MADE_BY` in `set.ts`), and `pointOf` plays its points by those, like every saved point (`Rules` in `src/sim/craft.ts`). The answers stay right, and the player sees the same 60 puzzles as before. What the match does differently since then is not in them.
+
+This holds as long as a change to the engine gets its own number in `Rules`. Two things have none: what makes the players (`talent` and the draw in `src/sim/players.ts`) and the estimates behind `decide` that every rule shares (`policyWeights.ts`). Every puzzle holds a fingerprint of its position, and `tests/puzzles/set.test.ts` fails when that no longer matches. The game itself never shows such a puzzle (`placeOf` in `src/app/puzzles.ts`). Then keep the old numbers for the old rules, as `OVERHEADS_BEFORE` does, or make a new set.
+
+**When the gameplay is finished**: `npm run puzzles` makes a year of days with the rules of that day and writes `MADE_BY` itself. `npm run puzzles -- --check` tells how many answers still hold, `-- --count=60` makes a small set in about half an hour, and `-- --hits=file` can be stopped and goes on later.
 
 ## On the phone
 

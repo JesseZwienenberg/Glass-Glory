@@ -8,7 +8,7 @@ Read `docs/SPEC.md` first, then `docs/PROGRESS.md`. Log open choices in `docs/DE
 - The rackets are in `src/data/rackets.ts` and `src/career/rackets.ts`, explained in `docs/CAREER.md`. After changing what they do: `npm run calibrate:rackets -- --quick`.
 - The signatures are in `src/data/signatures.ts` and `src/career/signatures.ts`, explained in `docs/CAREER.md`. After changing what they do: `npm run calibrate:signatures` (it also writes what bots and estimates count with).
 - `src/story` and `src/content` are the events, the rivals and The Mirror, explained in `docs/STORY.md`. After changing them: `npm run story`.
-- `src/puzzles` is "find the best shot", explained in `docs/PUZZLES.md`. After every change to the engine: `npm run puzzles`.
+- `src/puzzles` is "find the best shot", explained in `docs/PUZZLES.md`. Don't make new ones until the gameplay is finished (Jesse, 29 December): the set is played by the rules it was made with, so a change to the engine leaves it alone.
 - The places to play are in `src/view/venues`, explained in `docs/ARCHITECTURE.md` under "The courts". They are only looks.
 - Everything in the game is in English.
 - One page: `index.html` starts `src/main.tsx`. Read `docs/ARCHITECTURE.md` before touching the screens, the 3D court, saves or the analysis: it says which file owns what.

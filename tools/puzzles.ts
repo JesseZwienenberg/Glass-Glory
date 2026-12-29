@@ -2,7 +2,7 @@
  * Makes the set of puzzles: npm run puzzles
  *
  * Plays invented points, keeps the moments with one clearly best idea, picks a varied set, and
- * writes src/puzzles/set.ts. Run it again after every change to the engine.
+ * writes src/puzzles/set.ts, with the rules they were found with. Not needed after a change to the engine: see docs/PUZZLES.md.
  *
  *   -- --count=60    another number of puzzles
  *   -- --hits=file   keeps what was found in a file, and goes on from there the next time
@@ -16,6 +16,7 @@ import { compare } from '../src/match/review.ts';
 import { flawOf, type Flaw } from '../src/match/explain.ts';
 import { offered, withSpot } from '../src/match/options.ts';
 import type { Choice } from '../src/sim/rally.ts';
+import { NOW } from '../src/sim/craft.ts';
 import { hash } from '../src/sim/rng.ts';
 import { Kind, type ContactKind } from '../src/sim/contact.ts';
 import type { Puzzle } from '../src/puzzles/types.ts';
@@ -38,7 +39,7 @@ type Checked = 'fine' | 'moved' | 'unclear';
 
 /** `back` only looks for balls to play from the bounce or the glass, and skips what I can smash. */
 function search(seed: number, back: boolean): Hit[] {
-  const p = pointOf(seed);
+  const p = pointOf(seed, NOW);
   const { steps } = p.log;
   const mine = steps.flatMap((s, i) => (s.hitter === p.me && s.choice.shot !== 'serve' ? [i] : []));
   // One moment of a point is enough: the others look a lot like it.
@@ -153,6 +154,10 @@ const n = (v: number, d = 2): string => String(Number(v.toFixed(d)));
 const choice = (c: Choice): string => `[${c.contact},'${c.shot}',${n(c.power ?? 0)},${n(c.tx)},${n(c.ty)}${c.spin === undefined ? '' : `,${n(c.spin)}`}]`;
 const print = (set: Hit[], rate = rater(set)): string => `/** Made by \`npm run puzzles\`. Do not edit by hand. */
 import { unpack, type Packed } from './unpack.ts';
+import type { Rules } from '../sim/craft.ts';
+
+/** \`Rules\` of the engine that these answers were found with. The puzzles keep being played by them. */
+export const MADE_BY: Rules = ${NOW};
 
 const PACKED: readonly Packed[] = [
 ${set.map((h) => `  [${h.seed},${h.at},${h.print},${choice(h.best)},${choice(h.tempting)},${n(h.room, 3)},${rate(h)}],`).join('\n')}
