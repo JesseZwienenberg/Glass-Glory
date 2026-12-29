@@ -69,7 +69,8 @@ export function lungeSwing(l: Lunge, { x, z }: P2, y: number, sweet: number, hs:
       // Up along the ball: that is all there is in it.
       { u: 0.12, r: part(0.93, 0.22), d: [d[0] * 0.8, d[1] + 0.55, d[2] * 0.8], l: free(1), ...body(1) },
       { u: 0.42, r: part(0.6, 0.02), d: [mix(-0.5, 0.5, over), 0.6, 0.45], l: free(0.6), ...body(0.8) },
-      { u: 0.8, r: part(0.1, -0.1), d: [mix(-0.2, 0.42, over), 0.8, 0.5], l: free(0.1), ...body(0.25) },
+      // From here it takes half a second until they stand ready, and 1.2 after the hit nobody remembers it (`strokesNear` in troupe.ts).
+      { u: 0.68, r: part(0.1, -0.1), d: [mix(-0.2, 0.42, over), 0.8, 0.5], l: free(0.1), ...body(0.25) },
     ],
   };
 }

@@ -613,3 +613,4 @@ One line each: what was chosen, and why.
 - **The way via their own glass is there more often** (Jesse: "a very great player would have been able to make an attempt"): the step counts 1.2 times as far for it. That makes about 30 attempts in a match at level 0, and it was 21.
 - **They stay down for up to 1.6 seconds longer**: without that the next ball was reached just as well, and whoever stretched won 3 in 10.
 - **A replay says how the point ended on its last picture, also when that is of the ball before the last**: when the other side still got a racket on the winner, the words never came.
+- **A block of a ball above the head is a stroke of its own, straight up** (`UP` in `motion.ts`): returns at full stretch come over the net high, so this happens more now, and with the racket aside people jumped 80 centimetres for it.

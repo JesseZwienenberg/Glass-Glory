@@ -217,6 +217,24 @@ const FUN: Record<Exclude<SwingKind, 'kick' | 'rulo'>, Swinging> = {
 /** For them a kick smash is one like any other, and a rulo a kind of víbora. */
 export const SWINGS: Record<SwingKind, Swinging> = { ...FUN, kick: FUN.overhead, rulo: FUN.vibora };
 
+/** A block of a ball above the head: there is no time to get under it for an overhead, so arm and racket go straight up to it. `at` is where the ball is then, as in `OFFSET`. */
+export const UP: Partial<Record<SwingKind, Swinging & { at: P2 }>> = {
+  block: {
+    at: { x: -0.24, z: 0.24 },
+    prep: [{ u: -0.16, r: [-0.34, 1.62, 0.32], d: [-0.2, 0.95, 0.12], l: [0.24, 1.22, 0.4], twist: -0.15, pitch: 0.06, low: 0.1 }],
+    hit: { d: [-0.05, 0.98, 0.2], l: [0.3, 1.14, 0.32], twist: -0.12, pitch: 0.03, low: 0, tilt: 0.26 },
+    after: [{ u: 0.16, r: [-0.32, 1.62, 0.26], d: [-0.16, 0.96, 0.0], l: [0.34, 1.14, 0.3], twist: -0.16, pitch: 0.06, low: 0.1 }],
+  },
+  bhblock: {
+    at: { x: -0.06, z: 0.27 },
+    prep: [{ u: -0.16, r: [0.02, 1.58, 0.4], d: [0.2, 0.95, 0.12], l: [0.4, 1.2, 0.3], twist: 0.3, pitch: 0.06, low: 0.1 }],
+    hit: { d: [0.05, 0.98, 0.2], l: [0.42, 1.08, 0.05], twist: 0.3, pitch: 0.03, low: 0, tilt: 0.24 },
+    after: [{ u: 0.16, r: [0.0, 1.58, 0.34], d: [0.16, 0.96, 0.0], l: [0.44, 1.12, 0.08], twist: 0.3, pitch: 0.06, low: 0.1 }],
+  },
+};
+/** From 0 to 1: how much of that a block of a ball at this height is. */
+export const upTo = (kind: SwingKind, y: number): number => (UP[kind] ? smooth((y - 1.5) / 0.7) : 0);
+
 /** What a body does at a hit because the arm doesn't reach the ball: the way the hips go, and the back around an axis as long as the angle. */
 export interface Reaching { t: number; for: string; hips: P3; back: P3; to: { hips: P3; back: P3 } }
 
@@ -301,6 +319,8 @@ export function meets(kind: SwingKind, y: number, skill: number, take?: number):
     return { x: mix(fun.x, x!, skill), z: mix(fun.z, z!, skill) };
   }
   const pro = PRO[kind];
+  const up = upTo(kind, y);
+  if (up > 0) return { x: mix(fun.x, UP[kind]!.at.x, up), z: mix(fun.z, UP[kind]!.at.z, up) };
   if (!pro || skill <= 0) return fun;
   const [low, high] = pro.at;
   const k = clamp((y - LOW) / (HIGH - LOW), 0, 1);
