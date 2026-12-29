@@ -422,7 +422,10 @@ export class Puppet {
   readonly clear = { is: { x: 0, y: 0, z: 0 }, by: { x: 0, y: 0, z: 0 } };
   /** How far they are outside, as far as it goes for their hands: 0 on the court and 1 behind the fence. On the way through the gate it takes a moment (`CROSSES`). */
   beyond = 0;
-  /** Where the knees were in the picture before, seen from the body: the left one first. */
+  /** From 0 to 1: how far they slump because they lost the point. They get over it bit by bit, also when the next film takes over. */
+  slump = 0;
+  /** Where the knees were in the picture before, seen from the body, and where they were on their way to: the left one first. */
+  readonly kneed: [N3, N3] = [[0.1, 0.5, 0.05], [-0.1, 0.5, 0.05]];
   readonly knees: [N3, N3] = [[0.1, 0.5, 0.05], [-0.1, 0.5, 0.05]];
   /** How far the eyes look past where the head points. */
   readonly eyes = { yaw: 0, pitch: 0 };
@@ -636,6 +639,8 @@ export class Puppet {
     const serves = c.swings.some((s) => s.kind === 'serve' && c.t < s.t) ? 1 : 0;
     this.serves = this.fresh ? serves : this.serves + clamp(serves - this.serves, -4 * dt, 4 * dt);
     this.beyond = clamp((this.fresh ? (c.out ? 1 : 0) : this.beyond) + (c.out ? dt : -dt) / CROSSES, 0, 1);
+    const slump = smooth((c.t - c.endAt) / 0.5) * Math.max(0, -c.mood);
+    this.slump = this.fresh ? slump : Math.max(slump, this.slump - STRAIGHTENS * dt);
     this.pace = this.fresh ? v : this.pace + (v - this.pace) * (1 - Math.exp(-NOTICES * dt));
     if (dt > 1e-5) {
       const soon = 1 - Math.exp(-11 * dt);
@@ -841,6 +846,8 @@ const LIVELY = 1.8;
 const HARD = 9;
 /** How soon the arms change over from carrying the racket to a run, and back: the higher, the sooner. */
 const NOTICES = 9;
+/** How fast somebody who has lost a point straightens up again at most, in parts a second. */
+const STRAIGHTENS = 2.5;
 /** So many seconds after somebody went through the gate, their hands have changed over to the other side of the fence. */
 const CROSSES = 0.35;
 

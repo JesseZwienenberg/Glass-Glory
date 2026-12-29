@@ -56,8 +56,8 @@ export const RIVALS: Rivals[] = [
   {
     id: 'bar', title: 'The bar committee', line: 'Here for the third half. Do not underestimate the lob.', chemistry: 0.9,
     players: [
-      { id: 'wim-blom', name: 'Wim', side: 'left', style: 'lobber', form: [-1.5, -2, -2.2], body: body({ face: 'm07', manner: 'heavy', height: 1.84, girth: 1.32, shoulders: 1.08, belly: 1, shoes: '#ff5a36', racketFace: '#2f6bff', stoop: 0.1, stance: 1.3 }) },
-      { id: 'ruben-kok', name: 'Ruben', side: 'right', style: 'bomber', form: [-1.5, -2, -2.2], body: body({ face: 'm15', manner: 'proud', height: 2.0, girth: 1.26, shoulders: 1.2, belly: 0.6, racketFace: '#ff5a36', stoop: 0.05, stance: 1.2 }) },
+      { id: 'wim-blom', name: 'Wim', side: 'left', style: 'lobber', form: [-2.1, -2, -2.2], body: body({ face: 'm07', manner: 'heavy', height: 1.84, girth: 1.32, shoulders: 1.08, belly: 1, shoes: '#ff5a36', racketFace: '#2f6bff', stoop: 0.1, stance: 1.3 }) },
+      { id: 'ruben-kok', name: 'Ruben', side: 'right', style: 'bomber', form: [-2.1, -2, -2.2], body: body({ face: 'm15', manner: 'proud', height: 2.0, girth: 1.26, shoulders: 1.2, belly: 0.6, racketFace: '#ff5a36', stoop: 0.05, stance: 1.2 }) },
     ],
   },
   {

@@ -177,18 +177,20 @@ describe('a last long step', () => {
         out.n++;
         [true, false].forEach((loose, i) => {
           r.loose = loose;
-          const { shot } = decide(r, newChoice());
+          const { shot, ty } = decide(r, newChoice());
           if (shot === 'kick') out.kicks[i]!++;
-          if (shot === 'bandeja' || shot === 'vibora') out.calm[i]!++;
+          // Deep ones go past them, and these land right behind them.
+          if ((shot === 'bandeja' || shot === 'vibora') && Math.abs(ty) < 5.8) out.calm[i]!++;
         });
         r.loose = true;
       }, rules);
       return out;
     };
-    const now = count(NOW, 800);
-    expect(now.n).toBeGreaterThan(120);
+    const now = count(NOW, 2400);
+    expect(now.n).toBeGreaterThan(360);
     expect(now.kicks[0]).toBeLessThan(0.7 * now.kicks[1]);
-    expect(now.calm[0]).toBeGreaterThan(1.3 * now.calm[1]);
+    expect(now.calm[0]).toBeGreaterThan(4);
+    expect(now.calm[1]).toBeLessThan(0.2 * now.calm[0]);
     const before = count(Rules.Rolled, 200);
     expect(before.n).toBeGreaterThan(40);
     expect([before.kicks[0], before.calm[0]]).toEqual([before.kicks[1], before.calm[1]]);

@@ -1,5 +1,5 @@
 import { GATE, HALF_LENGTH, HALF_WIDTH, facing, netHeight, sideFenceHeight, sideGlassHeight } from './court.ts';
-import { ARM, BY_NET, HOOK, Kind, LEAP, PREPARED, atFoot, awkwardOf, hardOf, jamOf, lowOf, rushOf, type Contact } from './contact.ts';
+import { ARM, BY_NET, HOOK, Kind, LEAP, PREPARED, atFoot, awkwardOf, hardOf, jamOf, lowOf, pinnedOf, rushOf, type Contact } from './contact.ts';
 import { CRAFT, NOW, Rules, averageOf, besides, dialsOf, greenIn, greenOf } from './craft.ts';
 import { freeFlight, type Launch, type Physics } from './physics.ts';
 import { NONE, qualitiesOf, qualityIn, type Qualities } from './qualities.ts';
@@ -154,6 +154,11 @@ const DIAL: readonly RiskSpec[] = [
  */
 const FULL: RiskSpec = { name: 'bold', pace: 1.34, margin: 0.45, apex: 0.7, spread: 1.2 };
 const WILD: Partial<Record<Shot, number>> = { lob: 1.4, boast: 1.4, bandeja: 1.5, vibora: 1.5, smash: 1.7, kick: 1.7 };
+/**
+ * What a bandeja is since `Rules.Pinned`: how wide it goes and how fast it is along the dial of power, and how much of their reaction time the others need to read it. All of its slice used to be
+ * free: it was as fast as without, dead a quarter of a second after the glass, and won 67 points in 100 at level 0 where one with the usual slice won 53.
+ */
+export const BANDEJA = { spread: [0.84, 0.89, 1, 1.25, 1.7], pace: [0.74, 0.86, 1, 1.09, 1.16], read: 0.8 };
 type Dials = Readonly<Record<Shot, readonly RiskSpec[]>>;
 const DIALS_BEFORE = Object.fromEntries(SHOTS.map((s) => [s, [...DIAL.slice(0, 4), { ...FULL, spread: WILD[s] ?? FULL.spread }]])) as unknown as Dials;
 /** The same dials with other prices, from soft to full. */
@@ -165,7 +170,7 @@ const priced = (s: Shot, spread: readonly number[], pace: readonly number[] = []
  * five. Now a smash with everything in it is for an easy ball or for somebody very good, and a lob gets harder to
  * place the higher it goes.
  */
-const DIALS: Dials = {
+export const DIALS: Dials = {
   ...DIALS_BEFORE,
   kick: priced('kick', [0.84, 0.89, 1, 2.1, 4.5], [0.72, 0.84, 1, 1.13, 1.24]),
   smash: priced('smash', [0.84, 0.89, 1, 1.45, 3.2]),
@@ -173,7 +178,11 @@ const DIALS: Dials = {
   lob: priced('lob', [1.9, 1.4, 1, 1.19, 1.4]),
   // They always hit it as hard as they can: anything less stays in the court.
   tapout: DIALS_BEFORE.tapout.map(() => RISK_SPECS.normal),
+  // A cut under the ball with a short swing: whoever wants to hit it hard plays a smash.
+  bandeja: priced('bandeja', BANDEJA.spread, BANDEJA.pace),
 };
+/** Before `Rules.Pinned` a bandeja could be hit a third harder as well. */
+const DIALS_HARD: Dials = { ...DIALS, bandeja: DIALS_BEFORE.bandeja };
 
 /** The preset closest to a point on the dial. */
 export const riskAt = (power: number): Risk => (power < -0.25 ? 'safe' : power > 0.25 ? 'bold' : 'normal');
@@ -202,7 +211,7 @@ function find(power: number): typeof place {
 export function swingOf(ch: Swing, rules: Rules = NOW): RiskSpec {
   if (ch.power === undefined) return RISK_SPECS[ch.risk];
   const { i, k } = find(ch.power);
-  const steps = ch.spin === undefined ? DIAL : (rules < Rules.Fence ? DIALS_BEFORE : DIALS)[ch.shot];
+  const steps = ch.spin === undefined ? DIAL : (rules < Rules.Fence ? DIALS_BEFORE : rules < Rules.Pinned ? DIALS_HARD : DIALS)[ch.shot];
   const a = steps[i]!;
   const b = steps[i + 1]!;
   return {
@@ -283,7 +292,7 @@ export const SPINS: Record<Shot, SpinDial> = {
   boast: dial('both', 0, 90, { back: -90 }),
   volley: dial('slice', 0.25, -200, { cost: 0.04, soak: 3, drain: 0, tries: [0, 0.5, 1] }),
   block: dial('slice', 0.25, -100),
-  bandeja: dial('slice', 0.5, -260, { side: 80, cost: 0.42 }),
+  bandeja: dial('slice', 0.5, -240, { side: 80, cost: 0.42, dear: 0.8, drain: 0.3 }),
   vibora: dial('side', 0.6, -183.5, { side: 316.5, cost: 0.48 }),
   smash: dial('topspin', 0.1, 200, { cost: 0.45, dear: 0.7, drain: 0.24 }),
   kick: dial('topspin', 0.75, 300, { least: 200, cost: 0.4, dear: 3, drain: 0.06 }),
@@ -297,11 +306,13 @@ export const SPINS: Record<Shot, SpinDial> = {
 };
 /** The slice of a drop shot, on the dial of a drive. */
 export const DROP_SLICE = -Math.round((100 * SPINS.drop.usual * SPINS.drop.top) / SPINS.ground.back) / 100;
+/** When all the slice of a bandeja was as good as free. */
+const SPINS_LIGHT: Readonly<Record<Shot, SpinDial>> = { ...SPINS, bandeja: dial('slice', 0.5, -260, { side: 80, cost: 0.42 }) };
 /** When the dial of a kick smash still went down to no topspin at all, and all that spin cost a lot of pace. */
-const SPINS_FLAT: Readonly<Record<Shot, SpinDial>> = { ...SPINS, kick: dial('topspin', 0.75, 350, { cost: 0.4, dear: 3, drain: 0.15 }) };
+const SPINS_FLAT: Readonly<Record<Shot, SpinDial>> = { ...SPINS_LIGHT, kick: dial('topspin', 0.75, 350, { cost: 0.4, dear: 3, drain: 0.15 }) };
 /** The ones that used to be cheaper. */
 const SPINS_BEFORE: Readonly<Record<Shot, SpinDial>> = {
-  ...SPINS,
+  ...SPINS_LIGHT,
   smash: dial('topspin', 0.1, 200, { cost: 0.45, drain: 0.24 }),
   kick: dial('topspin', 0.75, 400),
   lob: dial('both', 0.15, 133.5, { back: -130 }),
@@ -391,7 +402,7 @@ export function strokeOf(k: Skills, ch: Swing, out: Stroke = newStroke(), soft =
     if (hard) out.most = (SWEET * harder(DIALS[ch.shot].at(-1)!.pace, k.stretch[id]!)) / pace;
     if (soft && ch.shot === 'ground' && ch.power !== undefined && ch.power < POWER_OF.safe) soften(k, (POWER_OF.safe - ch.power) / (1 + POWER_OF.safe), out);
   }
-  const d = (k.rules < Rules.Fence ? SPINS_BEFORE : k.rules < Rules.Outside ? SPINS_FLAT : SPINS)[ch.shot];
+  const d = (k.rules < Rules.Fence ? SPINS_BEFORE : k.rules < Rules.Outside ? SPINS_FLAT : k.rules < Rules.Pinned ? SPINS_LIGHT : SPINS)[ch.shot];
   const spin = clampSpin(ch.shot, ch.spin);
   const more = Math.abs(spin) - d.usual;
   out.spread *= 1 + (more > 0 ? d.dear : d.cost) * more * (more > 0 ? nerve : 1);
@@ -605,7 +616,7 @@ export function skillsOf(a: Attributes, racket?: Racket, flair: Flair | null = n
     for (const [attribute, share] of spec.skill) gain += SLOPES[attribute] * share * (a[attribute] - 50 - (rules >= Rules.Craft ? (1 - dials.steady) * (averageOf(a) - 50) : 0));
     out.spread[spec.id] = spec.spread * Math.exp(-gain);
     out.spin[spec.id] = 0.7 + 0.006 * skill;
-    out.read[spec.id] = spec.read * (1 + (spec.disguise * (skill - 50)) / 100);
+    out.read[spec.id] = (name === 'bandeja' && rules >= Rules.Pinned ? BANDEJA.read : spec.read) * (1 + (spec.disguise * (skill - 50)) / 100);
     out.pace[spec.id] = spec.pace[0] + ((spec.pace[1] - spec.pace[0]) * skill) / 100;
     out.recovery[spec.id] = spec.recovery;
     out.nerve[spec.id] = nerveOf(skill);
@@ -661,6 +672,7 @@ export function gauge(p: SimPlayer, c: Contact, rules: Rules = NOW): Contact {
   c.jam = 0;
   c.hard = 0;
   c.low = 0;
+  c.pinned = 0;
   c.kept = 1;
   c.eased = 1;
   c.rise = 0;
@@ -738,6 +750,12 @@ export function gauge(p: SimPlayer, c: Contact, rules: Rules = NOW): Contact {
     c.loose = Math.max(c.loose, lunge.wide * much);
     c.floats = lunge.up * much;
     c.rise = Math.max(c.rise, lunge.rise * much);
+  }
+  if (rules >= Rules.Pinned && !c.served) {
+    const { pinned } = dials;
+    c.pinned = pinnedOf(c.kind, c.z, Math.abs(c.y), pinned) * Math.exp(-pinned.glass * qualitiesOf(p, rules).offGlass);
+    c.floats = Math.max(c.floats, pinned.up * c.pinned);
+    c.rise = Math.max(c.rise, pinned.rise * c.pinned);
   }
   if (c.flair) m *= signed(c, c.flair);
   if (c.heavy !== 0) m *= 1 + c.heavy;
@@ -836,7 +854,7 @@ export const troubleFor = (c: Contact, { spec, absorb, through, cut, drive }: Pi
   (1 + c.paceTrouble * absorb) *
   (spec.name === 'boast' ? 1 : c.room) *
   // Lifting a ball over them without a bounce is a matter of feeling, and one that comes hard or low hardly lets itself be lifted.
-  (spec.name === 'lob' ? (c.kind === Kind.Volley ? LOB_VOLLEY : 1) * (1 + CRAFT.hard.lob * c.hard + CRAFT.low.lob * c.low) : 1) *
+  (spec.name === 'lob' ? (c.kind === Kind.Volley ? LOB_VOLLEY : 1) * (1 + CRAFT.hard.lob * c.hard + CRAFT.low.lob * c.low + CRAFT.pinned.lob * c.pinned) : 1) *
   (c.kind === Kind.Outside && intoNet(c, spec.name) ? NARROW : 1);
 
 /** From what a volley at the usual power pays for a hard ball to all of it for one with everything in it. */

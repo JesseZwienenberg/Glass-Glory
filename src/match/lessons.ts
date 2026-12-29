@@ -140,7 +140,7 @@ export const LESSONS: readonly Lesson[] = [
   },
   {
     id: 'high', title: 'A high ball', at: 'shots', fits: (x) => canPlay(x, 'smash', 'bandeja'),
-    text: 'A smash wins the point or gives it away. A bandeja is calmer, and keeps you at the net.',
+    text: 'A smash wins the point or gives it away. A bandeja pins them back, for an easier next ball.',
   },
   {
     id: 'mate', title: 'You are one of two', fits: (x) => playing(x) && !x.quiz && x.rally.hits[partnerOf(x.rally.hitter)]! > 0,
