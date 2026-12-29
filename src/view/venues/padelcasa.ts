@@ -179,10 +179,10 @@ export function padelcasa(): Venue {
   const lamps: [number, number, number][] = [];
   const light = world(new THREE.MeshBasicMaterial({ color: new THREE.Color('#f4f6ff').multiplyScalar(5.5) }));
   const white = world(new THREE.MeshStandardMaterial({ color: '#dddee2', roughness: 0.88, envMapIntensity: 0.5 }));
+  const black = world(new THREE.MeshStandardMaterial({ color: '#17181b', roughness: 0.88, envMapIntensity: 0.5 }));
   for (const [s, z] of ARMS) {
-    lit.bar([s * 5.06, 3, z], [s * 5.06, 4, z], 0.1, '#17181b');
     const arm = mergeGeometries([barBetween([s * 5.06, 3.9, z], [s * 5.95, 5.7, z], 0.11), barBetween([s * 5.95, 5.65, z], [s * 5.45, 6.75, z], 0.09)]);
-    place.head(s * 5.3, 6.72, z, [new THREE.BoxGeometry(1.0, 0.1, 0.46).rotateZ(s * 0.18).translate(s * 5.3, 6.8, z), light], [arm, white]);
+    place.head(s * 5.3, 6.72, z, [new THREE.BoxGeometry(1.0, 0.1, 0.46).rotateZ(s * 0.18).translate(s * 5.3, 6.8, z), light], [arm, white], [barBetween([s * 5.06, 3, z], [s * 5.06, 4, z], 0.1), black]);
     lamps.push([s * 5.3, 6.72, z]);
   }
 

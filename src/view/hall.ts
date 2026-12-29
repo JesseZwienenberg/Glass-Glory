@@ -1,9 +1,10 @@
 /** The court itself: glass with true reflections, steel, wire, net and lines, and the light on it. What stands around it is a `Venue`. */
 import * as THREE from 'three';
 import { Reflector } from 'three/addons/objects/Reflector.js';
-import { glassRects, lines, meshRects, netPosts, netSheet, netTape, onWall, panes, steel, wireTexture, type Wall } from './court.ts';
+import { glassRects, lines, meshRects, netPosts, netSheet, netTape, onWall, panes, steel, wireTexture, type Steel, type Wall } from './court.ts';
 import type { CourtId } from '../data/courts.ts';
 import { figureMesh, type Figure } from './figure.ts';
+import { HALF_LENGTH, HALF_WIDTH } from '../sim/court.ts';
 import { CALM_GLSL, glowTexture, shared, world } from './fx.ts';
 import { buildLamplight, shaded } from './lamplight.ts';
 import { bend, type Dent } from './netting.ts';
@@ -73,6 +74,16 @@ function discard(o: THREE.Object3D): void {
   });
 }
 
+/** From 0 to 1: a lamp here would hang in front of the court for a camera at `eye`, because what is right behind it is our floor. */
+function covers(eye: THREE.Vector3, x: number, y: number, z: number): number {
+  const over = eye.y - y;
+  if (over < 0.2) return 0;
+  const k = y / over;
+  return smooth((HALF_WIDTH + LAMP - Math.abs(x + (x - eye.x) * k)) / LAMP) * smooth((HALF_LENGTH + LAMP - Math.abs(z + (z - eye.z) * k)) / LAMP);
+}
+/** How far beside the court that still counts, because a lamp is wide and players are tall, in metres. */
+const LAMP = 3;
+
 export function buildHall(scene: THREE.Scene, renderer: THREE.WebGLRenderer): Hall {
   const fog = new THREE.Fog('#000000', 30, 62);
   scene.fog = fog;
@@ -121,12 +132,21 @@ export function buildHall(scene: THREE.Scene, renderer: THREE.WebGLRenderer): Ha
   scene.add(line);
 
   const steelMat = world(new THREE.MeshStandardMaterial());
-  scene.add(new THREE.Mesh(steel('rest'), steelMat));
-  const nearSteel = world(new THREE.MeshStandardMaterial({ transparent: true }));
-  const nearFrame = new THREE.Mesh(steel('near', 0.055), nearSteel);
-  nearFrame.renderOrder = 20;
-  nearFrame.layers.set(1);
-  scene.add(nearFrame);
+  // What a camera looks through is hardly there: our own end, and any other one while it can be anywhere.
+  const thin = (): THREE.MeshStandardMaterial => world(new THREE.MeshStandardMaterial({ transparent: true }));
+  const thinSteel: Record<Wall, THREE.MeshStandardMaterial> = { far: thin(), left: thin(), right: thin(), near: thin() };
+  const frame = (part: Steel, k?: number): THREE.Mesh<THREE.BufferGeometry, THREE.Material> => {
+    const m = new THREE.Mesh<THREE.BufferGeometry, THREE.Material>(steel(part, k), steelMat);
+    scene.add(m);
+    return m;
+  };
+  const frames = { far: frame('far'), left: frame('left'), right: frame('right') };
+  const nearFrames = { near: frame('near', 0.055), left: frame('nearLeft', 0.055), right: frame('nearRight', 0.055) };
+  for (const m of Object.values(nearFrames)) {
+    m.material = thinSteel.near;
+    m.renderOrder = 20;
+    m.layers.set(1);
+  }
 
   // Wire mesh.
   const wire = wireTexture(0.08, 0.075);
@@ -264,7 +284,7 @@ export function buildHall(scene: THREE.Scene, renderer: THREE.WebGLRenderer): Ha
     line.material.color.set(v.line.color);
     line.material.emissive.set(v.line.emissive);
     line.material.emissiveIntensity = v.line.glow;
-    for (const m of [steelMat, nearSteel]) {
+    for (const m of [steelMat, ...Object.values(thinSteel)]) {
       m.color.set(v.steel.color);
       m.metalness = v.steel.metalness;
       m.roughness = v.steel.roughness;
@@ -380,11 +400,20 @@ export function buildHall(scene: THREE.Scene, renderer: THREE.WebGLRenderer): Ha
       // From right behind the glass a post would stand in front of whoever is filmed.
       const eye = f.camera.position;
       const against = eye.y < 3 && eye.z > 10 && eye.z < 14;
-      nearSteel.opacity = against ? 0.12 : 0.7 - 0.5 * hide;
       // Wire between the camera and the court is hardly there. That is our own end, unless the camera can be anywhere.
       const { wire } = venue!;
       const out: Record<Wall, number> = f.roams ? { far: -10 - eye.z, near: eye.z - 10, left: -5 - eye.x, right: eye.x - 5 } : { far: -9, near: 9, left: -9, right: -9 };
       for (const wall of ['far', 'left', 'right', 'near'] as const) wires[wall].opacity = mix(wire.opacity, wire.near * (1 - hide), smooth(out[wall] + 0.5));
+      // And so is its steel, above all from low and close by: there a post can cover a whole player.
+      const through = (wall: Wall): number => (f.roams ? smooth(out[wall] + 0.5) : 0);
+      const thinned = mix(0.15, 0.5, smooth((eye.y - 2) / 3));
+      for (const wall of ['far', 'left', 'right', 'near'] as const) thinSteel[wall].opacity = mix(1, thinned, through(wall));
+      if (!f.roams) thinSteel.near.opacity = against ? 0.12 : 0.7 - 0.5 * hide;
+      for (const wall of ['far', 'left', 'right'] as const) {
+        frames[wall].material = through(wall) > 0 ? thinSteel[wall] : steelMat;
+        frames[wall].renderOrder = through(wall) > 0 ? 20 : 0;
+      }
+      for (const wall of ['left', 'right'] as const) nearFrames[wall].material = f.roams ? thinSteel[wall] : thinSteel.near;
       nearGlass.material.uniforms.o!.value = 1 - 0.8 * hide;
       venue!.update?.(hide);
       // The lamps closest to a high camera would hang in front of whoever runs there.
@@ -392,10 +421,11 @@ export function buildHall(scene: THREE.Scene, renderer: THREE.WebGLRenderer): Ha
       for (const h of venue!.heads) {
         const { y } = h.position;
         const [x, z] = swapped ? [-h.position.x, -h.position.z] : [h.position.x, h.position.z];
-        // Seen from above them, the ones on the side of the camera hang in front of the players.
-        const near = (x * eye.x + z * eye.z) / (Math.hypot(eye.x, eye.z) || 1);
-        const far = f.roams ? 1 - smooth((eye.y - y + 1) / 1.5) * smooth((near + 1) / 3) : z > 0 ? lit : 1;
-        h.scale.setScalar(Math.max(1e-3, far));
+        // Those on the side of a free camera only stand in the way, also with the post or the arm that they hang on.
+        const ours = (x * eye.x + z * eye.z) / (Math.hypot(eye.x, eye.z) || 1);
+        const near = Math.max(smooth((ours - 2.5) / 1.5), smooth((eye.y - y + 1) / 1.5) * smooth((ours + 2) / 2));
+        const seen = f.roams ? 1 - Math.max(near, covers(eye, x, y, z)) : z > 0 ? lit : 1;
+        h.scale.setScalar(Math.max(1e-3, seen));
       }
       // The courts next door stand where players run, and now and then a low camera does too.
       for (const s of venue!.screens ?? []) {

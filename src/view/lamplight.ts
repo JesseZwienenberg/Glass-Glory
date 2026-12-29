@@ -4,7 +4,7 @@
  * sharp at the feet and softer further away, because a lamp is not a point, and it is darkest when it comes from the nearest lamp.
  */
 import * as THREE from 'three';
-import { netPosts, netSheet, netTape, steel } from './court.ts';
+import { netPosts, netSheet, netTape, allSteel } from './court.ts';
 import { B, type Figure } from './figure.ts';
 
 type Spot = readonly [number, number, number];
@@ -132,7 +132,7 @@ export function buildLamplight(renderer: THREE.WebGLRenderer, scene: THREE.Scene
     return mesh;
   };
   // Thin bars high up lose most of their shadow on the way down.
-  fixed.add(...[netTape(), netPosts()].map((g) => body(g, solid)), ...[steel('rest'), steel('near')].map((g) => body(g, flat(0.45))), body(netSheet(), flat(0.3)));
+  fixed.add(...[netTape(), netPosts()].map((g) => body(g, solid)), body(allSteel(), flat(0.45)), body(netSheet(), flat(0.3)));
 
   // Softens in two steps, one along each side, on a picture with few points.
   const blur = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({

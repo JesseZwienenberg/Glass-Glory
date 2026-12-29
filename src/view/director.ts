@@ -21,6 +21,8 @@ import { glowTexture, Ribbon, shared } from './fx.ts';
 import { Guide, type Marks } from './guide.ts';
 import { buildHall, type Hall } from './hall.ts';
 import { STILL, offNet, type Dent } from './netting.ts';
+import { follow } from './follow.ts';
+import { Hands } from './hands.ts';
 import { Orbit, type Scenery } from './orbit.ts';
 import { Overlay, type Layers } from './overlay.ts';
 import { Post } from './post.ts';
@@ -140,6 +142,10 @@ const HEAD_SPEED = 220;
 const LOOK_SPEED = 100;
 /** Seconds that a low camera looks ahead of a ball into the side fence, because it is always a little late. */
 const AHEAD = 0.12;
+/** In a replay a low view follows every ball: degrees per second at most, seconds that it is early and stays with each stroke, and how far from the middle that may be, 1 being the edge. */
+const BACK_SPEED = 150;
+const EARLY = 0.2;
+const WELL_IN = 0.4;
 /** Seconds in which the picture goes dark before the pairs change ends or the match skips ahead, and in which it comes back. */
 const DIP = { ends: 0.3, skips: 0.15, back: 0.4 } as const;
 /** Seconds that a walk to the next point may take at most. Whoever has further to go walks faster. */
@@ -172,8 +178,6 @@ const WISH = 1.8;
 const SLIDE = 38;
 /** Milliseconds after time has stopped in which a finger was still busy with the rally. */
 const BUSY = 350;
-/** Pixels that a finger has to move in a replay before it turns the camera and is no tap any more. */
-const TAKES = 8;
 /** Seconds that a replay still goes on at least after somebody has touched its camera. */
 const LINGERS = 1.2;
 
@@ -282,16 +286,26 @@ export class Director {
   }
   private watching: Watch = 'film';
   private readonly orbit = new Orbit();
-  /** The strokes that the replay is about. */
-  private about: Stroke[] = [];
   /** The replay stands still, or runs slowly from beginning to end. */
   paused = false;
   slowly = false;
-  /** The fingers that turn the camera of a replay, and whether they have moved. */
-  private readonly hands = new Map<number, Spot>();
-  private handled = false;
-  /** When the last one of them was gone, on the clock of the browser. */
-  private gone = -Infinity;
+  private readonly hands = new Hands({
+    watching: () => this.part !== null,
+    takes: () => {
+      if (this.watching !== 'free') {
+        // From where the camera is now, so nothing jumps.
+        this.orbit.take(this.chaser.now, new THREE.Vector3().setFromMatrixColumn(this.camera.matrixWorld, 0), this.scenery(this.film!), this.camera.aspect);
+        this.watching = 'free';
+      }
+      this.on.takes?.();
+    },
+    turn: (dx, dy) => {
+      this.touched = performance.now();
+      this.orbit.turn(dx, dy);
+    },
+    zoom: (k) => this.orbit.zoom(k),
+    leaves: () => this.stay(),
+  });
   /** Until when a replay goes on at least, on our own clock. */
   private stays = 0;
   /** How many strokes of this film have been looked at for tricks. */
@@ -449,14 +463,12 @@ export class Director {
   /** Shows these moments of a film that is over again, slowly and from close by. `on.end` says when that is done. */
   replay(film: Film, moments: readonly Moment[], lift = 0): void {
     this.load(film, { from: 0, lift });
-    this.about = moments.map((m) => film.strokes[m.stroke]!);
     this.begin(widened(film, scenesOf(film, moments, this.camera.aspect, this.still)));
   }
 
   /** The same for whoever asked for it: everything from stroke `from` on, with the ordinary camera in between. */
   rerun(film: Film, { moments, from }: Rerun, lift = 0): void {
     this.load(film, { from: 0, lift });
-    this.about = moments.map((m) => film.strokes[m.stroke]!);
     this.begin(rerun(film, moments, from, this.camera.aspect, this.still));
   }
 
@@ -487,7 +499,7 @@ export class Director {
   }
 
   private scenery(film: Film): Scenery {
-    return { film, t: this.t, about: this.about };
+    return { film, t: this.t };
   }
 
   /** Somebody is busy with the replay, so it doesn't end right now. */
@@ -802,62 +814,12 @@ export class Director {
 
   /** In a replay a finger on this element turns the camera, whoever was filming, and two of them bring it closer. The result lets go of the element. */
   handle(el: HTMLElement): () => void {
-    const off = new AbortController();
-    const on = (name: 'pointerdown' | 'pointermove' | 'pointerup' | 'pointercancel', f: (e: PointerEvent) => void): void => el.addEventListener(name, f, { signal: off.signal });
-    const { hands } = this;
-    /** How far apart two fingers are, and the middle between them. */
-    const span = (): { wide: number; x: number; y: number } => {
-      const [a, b] = [...hands.values()] as [Spot, Spot];
-      return { wide: Math.max(20, Math.hypot(a.x - b.x, a.y - b.y)), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
-    };
-    on('pointerdown', (e) => {
-      if (e.isPrimary) {
-        hands.clear();
-        this.handled = false;
-      }
-      if (!this.part || hands.size > 1) return;
-      el.setPointerCapture(e.pointerId);
-      hands.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    });
-    on('pointermove', (e) => {
-      const was = hands.get(e.pointerId);
-      if (!was || !this.part) return;
-      const now = { x: e.clientX, y: e.clientY };
-      if (!this.handled && hands.size < 2 && Math.hypot(now.x - was.x, now.y - was.y) <= TAKES) return;
-      if (this.watching !== 'free') {
-        // From where the camera is now, so nothing jumps.
-        this.orbit.take(this.chaser.now, new THREE.Vector3().setFromMatrixColumn(this.camera.matrixWorld, 0), this.scenery(this.film!), this.camera.aspect);
-        this.watching = 'free';
-      }
-      if (!this.handled) this.on.takes?.();
-      this.handled = true;
-      this.touched = performance.now();
-      if (hands.size < 2) this.orbit.turn(now.x - was.x, now.y - was.y);
-      else {
-        const before = span();
-        Object.assign(was, now);
-        const after = span();
-        this.orbit.zoom(after.wide / before.wide);
-        this.orbit.turn(after.x - before.x, after.y - before.y);
-      }
-      Object.assign(was, now);
-    });
-    const gone = (e: PointerEvent): void => {
-      if (!hands.delete(e.pointerId) || hands.size || !this.handled) return;
-      this.gone = performance.now();
-      this.stay();
-    };
-    on('pointerup', gone);
-    on('pointercancel', gone);
-    return () => {
-      off.abort();
-      hands.clear();
-    };
+    return this.hands.on(el);
   }
 
   /** The finger that has just left the screen turned the camera, so it was no tap. */
   get dragged(): boolean {
-    return performance.now() - this.gone < 120;
+    return this.hands.dragged;
   }
 
   /** Time stands still to tell about swiping, so a finger may do that right away. */
@@ -930,7 +892,7 @@ export class Director {
     if (this.told.end || this.t < part.to) return;
     const next = this.scenes.shift();
     if (next) this.turnTo(next);
-    else if (!this.hands.size && this.clock > this.stays) {
+    else if (!this.hands.busy && this.clock > this.stays) {
       this.told.end = true;
       this.on.end?.();
     }
@@ -1406,7 +1368,8 @@ export class Director {
       lookAside(this.rig, shot, { x: stand.x, z: -stand.y }, 2 * most);
       return shot;
     }
-    const fenced = outside ?? this.intoFence(f);
+    // Whoever plays looks at the two on the other side. Whoever looks back wants to see what everybody did, also my partner.
+    const fenced = this.part ? follow(f, this.t + EARLY, 0, this.me, EARLY) : outside ?? this.intoFence(f);
     const over = !fenced && f.over !== null && this.t >= f.over.at;
     // A ball that comes off the glass behind me stays in the picture, and so does one that goes up, as long as I also see the floor ahead.
     // Through my own eyes I look at where I am going when I run out of the court: it is a long way, and the ball comes down in front of me.
@@ -1421,8 +1384,8 @@ export class Director {
     shot.look.y = level + (shot.look.y - level) * free;
     if (!over && !fenced) lookAside(this.rig, shot, ball, most * free * (1 + leaves), eyes ? null : me);
     const five = fiveOf(f);
-    let fastest = HEAD_SPEED;
-    let by = fenced ? swingTo(this.rig, shot, fenced, eyes ? null : me) * free : 0;
+    let fastest = this.part ? BACK_SPEED : HEAD_SPEED;
+    let by = fenced ? swingTo(this.rig, shot, fenced, eyes ? null : me, this.part ? WELL_IN : undefined) * free : 0;
     const walk = this.parting(f);
     if (five && f.over!.winner === teamOf(this.me) && this.t > five.from) {
       // On the way to my partner for a high five I look at them, or the camera comes to stand behind the two of us.
