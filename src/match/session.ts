@@ -213,6 +213,8 @@ export class Session {
       const score = cloneScore(m.score);
       const r = m.rally;
       r.history = [];
+      // Here I am one of the computer's own, also right after a point that I played myself.
+      r.steerable = -1;
       m.startPoint(plan);
       const film = newFilm(r, m.turned);
       const ch = newChoice();

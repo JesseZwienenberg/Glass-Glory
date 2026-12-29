@@ -30,8 +30,8 @@ describe('the decision screen', () => {
     for (const { r } of moments(match)) {
       for (const w of waysOf(r)) {
         if (w.kind === Kind.Serve) continue;
-        // A ball that has passed me leaves the boast and nothing else.
-        expect(w.shots.length).toBeGreaterThanOrEqual(w.kind === Kind.Behind ? 1 : 2);
+        // A ball that has passed me leaves the boast and nothing else, and one overhead that doesn't drop yet the smash, with the kick on its bar.
+        expect(w.shots.length).toBeGreaterThanOrEqual(w.kind === Kind.Behind || (w.kind === Kind.Overhead && w.shots[0] === 'smash') ? 1 : 2);
         expect(w.shots.length).toBeLessThanOrEqual(6);
         ways++;
         const legal = legalShots(r.contacts[w.kind]!, r.shots === 1).map((x) => x.name);
