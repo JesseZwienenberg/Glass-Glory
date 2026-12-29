@@ -159,10 +159,11 @@ export function holdOf(ph: Physics, spin: number, into: number, along: number): 
  */
 export const HOLD = { most: 0.55, before: 0.85, springs: { from: 7, to: 10 }, sprang: { from: 11, to: 15 } };
 /**
- * Seconds of `Physics.doubts`: how long after the ball has met the glass somebody sees that it goes over the fence. `net` was that in points from
+ * Seconds of `Physics.doubts`: how long after the ball has met the glass somebody sees that it goes over the fence. Since `Rules.Rise` a good pair waits at
+ * the back when its lob is short, so it is further from the gate, and it knows what may come. `strewn` was that before, `net` in points from
  * before `Rules.Strewn`, and `chase` before `Rules.IntoNet`. From `Rules.Spring` until `Rules.Chase` it was `then`, and `before` that, both from the hit. Whoever is steered makes up their own mind.
  */
-export const DOUBTS = { now: 0.55, net: 0.6, chase: 0.5, then: 1, before: 0.5 };
+export const DOUBTS = { now: 0.28, strewn: 0.55, net: 0.6, chase: 0.5, then: 1, before: 0.5 };
 /** How much a ball climbs the glass, from 0 to 1, for the topspin it left the racket with. */
 export const climberOf = (top: number): number => ramp(top, CLIMB.from, CLIMB.to);
 /** How much slice it left the racket with, from 0 to 1: see `CLIMB.slices`. */

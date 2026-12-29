@@ -184,7 +184,7 @@ describe('the side fence', () => {
     let n = 0;
     let fooled = 0;
     const spot = { x: 0, y: 0, vx: 0, vy: 0 };
-    for (let seed = 1; seed < 260; seed++) {
+    for (let seed = 1; seed < 1200; seed++) {
       const r = new Rally(context(seed, 1)).start(seed, seed % 4, seed % 2 === 0);
       r.history = [];
       const film = newFilm(r);
@@ -203,8 +203,9 @@ describe('the side fence', () => {
         expect(Math.hypot(next.x - then.x, next.y - then.y)).toBeLessThan(0.02 * 9);
       });
     }
-    expect(n).toBeGreaterThan(15);
-    expect(fooled / n).toBeGreaterThan(0.6);
+    // The others were on their way to that side already, or could reach it from where they stood.
+    expect(n).toBeGreaterThan(80);
+    expect(fooled / n).toBeGreaterThan(0.42);
   });
 
   test('points from before `Rules.Rattle` keep the wire they had: a slow mirror that held a good rulo', () => {
@@ -261,8 +262,8 @@ describe('the side fence', () => {
     let quiet = 0;
     let gain = 0;
     let n = 0;
-    for (const { r, ch } of rulos(18, 0.3))
-      for (const [power, spin, tx, ty] of [[0, 0, 1, 1], [0.6, 0.6, 1, 1], [0, 0.4, 0.4, 2], [0, 0.4, -0.8, 1.6]] as const) {
+    for (const { r, ch } of rulos(27, 0.3))
+      for (const [power, spin, tx, ty] of [[0, 0, 1, 1], [0.6, 0.6, 1, 1], [0, 0.4, 0.4, 2], [0, 0.4, -0.8, 1.6], [0.6, 0.5, 0.85, 1.2]] as const) {
         const mine = { ...withPower(ch, power), spin, tx: ch.tx * tx, ty: ch.ty * ty };
         const p = previewShot(r, mine);
         const says = fenceSays(r, mine, p);

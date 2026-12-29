@@ -153,7 +153,7 @@ export function buildHall(scene: THREE.Scene, renderer: THREE.WebGLRenderer): Ha
       uniform vec3 color, uHit; uniform sampler2D tDiffuse; uniform float uCalm, uAge, mirror; uniform vec3 uChill; varying vec4 vR; varying vec2 vPane, vM; varying vec3 vW, vN;
       void main() {
         vec3 v = normalize(cameraPosition - vW);
-        float f = 0.12 + 0.88 * pow(1.0 - abs(dot(v, vN)), 3.0);
+        float f = 0.12 + 0.88 * pow(max(0.0, 1.0 - abs(dot(v, vN))), 3.0);
         vec4 q = vR;
         float d = distance(vW, uHit);
         float ripple = exp(-uAge * 9.0) * exp(-d * 1.5) * sin(d * 9.0 - uAge * 60.0);
