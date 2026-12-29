@@ -597,3 +597,9 @@ One line each: what was chosen, and why.
 - **Everybody follows the way with the least pushing, and not a spring that runs after the engine** (part 2 of natural bodies): a spring is always late, and a body that is late at a hit misses the ball. This way starts earlier instead, and is exact where it has to be.
 - **`WEIGHS` is 0.2 seconds**: with that they push harder than 8 metres per second per second in 5% of the time that they move, and that was 21%. Longer looks calmer still, but then they set off before the other pair has hit the ball.
 - **They lean about as far as people who were measured** while they cut, stop and return a serve, and no further: 12 degrees in a sharp turn, 9 in a hard stop.
+- **A last long step is a ball of its own kind of bad, and not a longer arm** (Jesse: they do reach it, but loose and high, and will be punished): with 40 cm more reach for every stroke players at level 0 would simply cover the court, and pressure would be worth nothing. This way they win 20 to 24 of those points in 100.
+- **Good players get 40 cm further, and weak ones 15**: it is about timing and strength in the legs, and Jesse felt it above all at level 0.
+- **Nobody throws themselves at a ball that is beside them already**: with that, a ball from close by was easy to return again, and Jesse had asked for the opposite that morning.
+- **The way via their own glass is there more often** (Jesse: "a very great player would have been able to make an attempt"): the step counts 1.2 times as far for it. That makes about 30 attempts in a match at level 0, and it was 21.
+- **They stay down for up to 1.6 seconds longer**: without that the next ball was reached just as well, and whoever stretched won 3 in 10.
+- **A replay says how the point ended on its last picture, also when that is of the ball before the last**: when the other side still got a racket on the winner, the words never came.
