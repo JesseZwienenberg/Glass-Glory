@@ -178,7 +178,7 @@ A night match on glowing blue, like a sports broadcast that belongs to a club ba
     - **The body gets up to speed in a turn** within a few pictures (`TURNS_IN`).
     - **Elbows, wrists and the face of the racket turn around their own axis no faster than `ROLLS`** (`steady` in `pose.ts`, with where they were in `Puppet.holds`). When an arm is straight, or the racket points right at somebody, the way they should look changes to the opposite in no time. At a hit there is no such limit. Both faces of a racket are the same, so it never turns more than a quarter for it.
     - **Where one arm of a recording points turns from the old piece to the new one** (`turnOf` in `flow.ts`) instead of going there in a straight line, because halfway between up and down there is nothing.
-    - **An arm never folds into its own shoulder** (`FOLDS`): the hand goes around in front of it. And beside the gate it gives way to the fence bit by bit (`OPENS`).
+    - **An arm never folds into its own shoulder** (`FOLDS`): the hand goes around in front of it. And beside the gate it gives way to the fence bit by bit (`OPENS`), and on the way through it takes a moment to change sides (`CROSSES`).
     - **From one side to the opposite one a hand goes around on its own side** (`AROUND`, and `OUT` for the racket): there is no shortest way then, and it jumped from one to the other.
     - **The racket goes around the body and the legs** on its way from one side to the other (`clears` in `pose.ts`, `ROOM`, `SWERVES`): in front of the back and over a bent leg. Not at a hit, and not for a trick between the legs.
     - `tests/jerks.test.ts` counts how often it still happens.

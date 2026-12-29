@@ -60,9 +60,9 @@ describe('a body on court', () => {
   const shown = reel.filter((_, i) => i % 3 === 0);
 
   /** Goes through some of the films as the screen does. */
-  function watch(each: (seat: number, t: number, f: Film, ball: { x: number; y: number; z: number }) => void, longer = 0): void {
+  function watch(each: (seat: number, t: number, f: Film, ball: { x: number; y: number; z: number }) => void, longer = 0, some = shown): void {
     const dt = 1 / 60;
-    for (const f of shown) {
+    for (const f of some) {
       for (let t = f.strokes[0]!.at - 1; t < f.over!.at + longer; t += dt) {
         const [, x, y, z] = ballAt(f, t);
         const b = { x, y: z, z: -y };
@@ -100,7 +100,7 @@ describe('a body on court', () => {
       seen.push(Math.abs(wrap(to - puppet.turn - puppet.gaze)) < 0.6);
       // The ball is on the side of their own glass.
       if (Math.abs(wrap(to)) > 2.2) around.push(Math.abs(wrap(to - puppet.turn)) < 1.6);
-    });
+    }, 0, reel);
     expect(share(seen)).toBeGreaterThan(0.95);
     expect(around.length).toBeGreaterThan(300);
     expect(share(around)).toBeGreaterThan(0.85);
