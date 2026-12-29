@@ -224,6 +224,8 @@ export class Contact {
   tidy = false;
   /** See `Physics.arm`. */
   arm = false;
+  /** See `Physics.skims`. */
+  skims = false;
   /** See `Physics.angles`. */
   angles = false;
   /** See `Flight.guarded`. */
@@ -281,6 +283,7 @@ export class Contact {
     this.posts = o.posts;
     this.tidy = o.tidy;
     this.arm = o.arm;
+    this.skims = o.skims;
     this.angles = o.angles;
     this.guarded = o.guarded;
     this.trouble = o.trouble;
@@ -548,6 +551,7 @@ export function findContacts(
     c.posts = f.posts;
     c.tidy = f.tidy;
     c.arm = f.arm;
+    c.skims = f.skims;
     c.angles = f.angles;
     c.guarded = f.guarded;
     c.t = f.t[i]!;

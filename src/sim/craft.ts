@@ -67,9 +67,11 @@ export const Rules = {
    * for whoever is still walking to the net when they hit it, and overheads and high balls are judged by what they do to a pair that walks up.
    */
   Rise: 27,
+  /** A hard ball comes off the glass slower, but the way it was going: with a lot of slice it stays low and keeps coming, and it never drops dead there or slides off to the side. */
+  Skim: 28,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
-export const NOW: Rules = Rules.Rise;
+export const NOW: Rules = Rules.Skim;
 
 /** The average attribute of a level 8 and of the very best, a level 0. */
 const NOVICE = 41;

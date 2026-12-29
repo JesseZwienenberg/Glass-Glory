@@ -6,7 +6,7 @@
 import { Contact, Kind, standAt } from '../sim/contact.ts';
 import { greenOf } from '../sim/craft.ts';
 import { coverSpot, homeOf, type Shout } from '../sim/formation.ts';
-import { BACK_FENCE, HALF_LENGTH, HALF_WIDTH, NET_POST, facing, netHeight, sideFenceHeight, teamOf, type Team } from '../sim/court.ts';
+import { BACK_FENCE, HALF_LENGTH, HALF_WIDTH, NET_POST, facing, netHeight, pastFence, sideFenceHeight, teamOf, type Team } from '../sim/court.ts';
 import { alongWith, bodyAt, isOutside, outerX, setOff, throughGate, timeToReach, type Body, type Legs, type Spot } from '../sim/movement.ts';
 import { BALL_RADIUS, DOUBTS, End, Ev, Flight, POST, STEP, losesPoint, simulate, type EndKind, type Physics } from '../sim/physics.ts';
 import type { Match } from '../sim/match.ts';
@@ -420,8 +420,28 @@ export function trace(f: Flight): Path {
   if (f.leftT < Infinity) {
     const i = f.t.subarray(0, f.n).findIndex((t) => t >= f.leftT);
     out = { t: f.leftT, x: f.x[i]!, y: f.y[i]! };
+    overTop(keys);
   }
   return { keys: Float32Array.from(keys), marks, dead: f.endT, out };
+}
+
+/** Seconds before and after the fence in which a ball is lifted over the top of it. */
+const LIFTS = 0.15;
+/**
+ * A ball that leaves over the side is past the fence for the engine as soon as it touches the plane of it. One that comes down steeply is a few
+ * centimetres lower by the time it gets to the middle of the wire, and would go through the top of it in the picture.
+ */
+function overTop(keys: number[]): void {
+  for (let k = 4; k < keys.length; k += 4) {
+    const [was, now] = [Math.abs(keys[k - 3]!) - HALF_WIDTH, Math.abs(keys[k + 1]!) - HALF_WIDTH];
+    if (was >= 0 || now < 0) continue;
+    const share = was / (was - now);
+    const at = (i: number): number => keys[k - 4 + i]! + (keys[k + i]! - keys[k - 4 + i]!) * share;
+    const [t, depth, z] = [at(0), Math.abs(at(2)), at(3)];
+    const short = sideFenceHeight(depth) - z;
+    if (!pastFence(depth, z)) for (let i = 0; i < keys.length; i += 4) keys[i + 3]! += short * Math.max(0, 1 - Math.abs(keys[i]! - t) / LIFTS);
+    return;
+  }
 }
 
 /** What a ball does after the bounce: how high it still comes, off their glass or their fence if it gets that far, or how it leaves them. */
@@ -486,6 +506,7 @@ function roll(f: Flight, side: number, keys: number[], marks: Mark[]): void {
     vz -= 9.81 * STEP;
     const px = x;
     const py = y;
+    const pz = z;
     x += vx * STEP;
     y += vy * STEP;
     z += vz * STEP;
@@ -521,7 +542,8 @@ function roll(f: Flight, side: number, keys: number[], marks: Mark[]): void {
           vy *= -0.55;
         }
       }
-      if (y * side < BALL_RADIUS && z < netHeight(x)) {
+      // On its way up or down it has to be over the tape on both sides of it.
+      if (y * side < BALL_RADIUS && Math.min(z, pz) < netHeight(x)) {
         y = side * BALL_RADIUS;
         if (vy * side < 0) vy *= -0.15;
       } else if (y * side < 0) side = -side;
