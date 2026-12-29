@@ -9,7 +9,7 @@ export const STRETCH = 1.45;
  * What a last long step and a stretched body add to that, in metres, for a ball that is out of reach otherwise: `best` at level 0, `least` at level 8, and a tired one gets `tired` of it less.
  * It is no longer a stroke, only a racket that gets there: see `Contact.lunge`.
  */
-export const LUNGE = { best: 0.45, least: 0.15, tired: 0.3 };
+export const LUNGE = { best: 0.4, least: 0.15, tired: 0.3 };
 /** Running back from the net is slower than running in: you turn, or you shuffle. */
 const RETREAT = 0.26;
 

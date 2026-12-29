@@ -74,15 +74,15 @@ export const BEHIND = {
   worth: 0.5,
   /** And with another way that is more comfortable than this, before or after the glass, nobody thinks of it. */
   enough: 0.25,
-  /** The share of `Legs.lunge` that comes on top of `reach`: most of the stretch is in there already. */
-  lunge: 0.6,
+  /** Their last long step (`Legs.lunge`) takes them this many times as far as for any other ball: they run on and only have to flick it back. */
+  lunge: 1.2,
 };
 /**
  * A ball that is just out of reach: with a last long step and everything stretched they get a racket on it after all, `Legs.lunge` metres further than for a stroke. Only for a ball
  * that they can't get in any better way than `enough`, no higher than `high`, and the last bit of the way takes a second for every `speed` metres. It counts for `worth` of the comfort of any other
  * ball, and `less` of that is gone at the end of their reach. What comes of it is in `CRAFT.lunge`.
  */
-export const LAST_DITCH = { enough: 0.15, boast: 0.06, high: 2.05, speed: 2, worth: 0.12, less: 0.7 };
+export const LAST_DITCH = { enough: 0.15, boast: 0.02, high: 2.05, speed: 1.5, worth: 0.12, less: 0.7 };
 /**
  * A ball that has passed somebody, between the legs: with the back to the net they run until they are over it, and hit it straight on over the
  * net. Only for whoever likes to show off (`Legs.showy`), and only when a boast is all that is left otherwise.
