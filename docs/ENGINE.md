@@ -144,7 +144,7 @@ Before `Rules.Rescue` a boast was only on offer less than 1.6 m from the glass, 
 - **Another way costs accuracy.** A ball that comes hard, or leaves no time (`Contact.stiff`), goes back best the way it came. `turnOf` measures the angle between that and the target: from 10 degrees on it costs, at 60 in full, and then the spread is 1.2 times wider on top. A quiet ball pays 15% of that. This goes for ground strokes and returns too, not for a ball off the glass, which has nothing left to turn.
 - **The AI knows.** `foreseeReply` counts with the reflexes of the others, `NO_TIME` in `policy.ts` says what a ball that leaves somebody no time is worth on top (the fit is from before), and with a stiff ball `decide` also thinks of straight back (`straightBack`). It leaves more of the hard ones for the glass.
 
-What it does, at level 0: a hard ball from two metres behind the net at a pair that stands at theirs has to be answered within 0.4 seconds one time in eight. The circle of that volley is 7.5 metres (it was 2), and whoever hit the ball wins 71 of those points in 100 (it was 34). At 0.45 seconds it is 3 to 4.5 metres (1.2 to 1.7), and from 0.6 on nearly what it was. Whoever volleys a ball that was hit less than 5 metres away wins 42 points in 100 (65), from 5 to 7 metres 57 (62), and from further away as many as before. A ball through the gate at whoever stands at the net wins 37 of the times it is in (21). Standing at the net is a little less of a fortress for it at level 0, where the drives are hard: staying back in every point is worth as much there as doing nothing. Below that the net is worth nearly what it was. Newly trained weights lost to the present ones again, so those stay.
+What it does, at level 0: a hard ball from two metres behind the net at a pair that stands at theirs has to be answered within 0.4 seconds one time in eight. The circle of that volley is 7.5 metres (it was 2), and whoever hit the ball wins 71 of those points in 100 (it was 34). At 0.45 seconds it is 3 to 4.5 metres (1.2 to 1.7), and from 0.6 on nearly what it was. Whoever volleys a ball that was hit less than 5 metres away wins 42 points in 100 (65), from 5 to 7 metres 57 (62), and from further away as many as before. A ball through the gate at whoever stands at the net wins 37 of the times it is in (21). Standing at the net is a little less of a fortress for it at level 0, where the drives are hard: staying back in every point costs 1 point in 100 there, where it was 3 or 4. Below that the net is worth nearly what it was. Newly trained weights lost to the present ones again, so those stay.
 
 **How high a hard ball comes back** (Jesse; `awkwardOf` in `contact.ts`, `Contact.rise`, `comesUp` and `raised` in `shots.ts`, dials in `CRAFT.rise`, `Rules.Rise`). An easy ball goes as low over the net as the hitter likes. A ball that comes really fast, full of spin, at the feet, far beside the body or while they still walk up makes it less certain: half of the time it is as low as it was meant, and otherwise it comes up by a random amount, `rise` metres or more for one in six of them. It is slower for that, and **lands in the same place**, so nobody makes more mistakes; what it gives away is a ball at shoulder height for whoever stands at the net. A swing at full power goes through the ball and takes 0.6 of it away, and pays with accuracy as before.
 
@@ -241,14 +241,14 @@ What a call is worth, between equals who all play like the AI, in points won out
 | Called | level 0 | level 1.5 | level 3 | level 7 |
 | --- | --- | --- | --- | --- |
 | nothing | 50 | 50 | 50 | 50 |
-| up, in every point | 49 | 50 | 51 | 51 |
-| back, in every point | 51 | 45 | 39 | 35 |
-| swap once, for no reason | 45 | 47 | 47 | 48 |
+| up, in every point | 50 | 51 | 51 | 53 |
+| back, in every point | 49 | 43 | 38 | 36 |
+| swap once, for no reason | 47 | 48 | 48 | 49 |
 | swap while the ball comes to whoever has crossed over | 51 | 51 | 50 | 50 |
-| swap at every ball | 44 | 46 | 47 | 48 |
-| anything at every ball | 45 | 44 | 45 | 45 |
+| swap at every ball | 43 | 46 | 47 | 50 |
+| anything at every ball | 46 | 45 | 46 | 46 |
 
-What makes it a choice is the ball, and above all among good players (level 0 is the best there is). When the others get to hit an overhead, staying back for that one ball wins 6 or 7 points in 100 at level 0 and about 3 at levels 2 and 5. After anything but a lob of their own it is 8 at level 0: that is a ball that came up too high, and close to the net there is no time for what they do with it. At level 0 staying back for the whole point is worth as much as doing nothing (`Rules.Reflex`: a full drive leaves the net little time); at every other level it costs. The net wins most points, as it does in real padel, so up is never far wrong.
+What makes it a choice is the ball, and above all among good players (level 0 is the best there is). When the others get to hit an overhead, staying back for that one ball wins 6 or 7 points in 100 at level 0 and about 3 at levels 2 and 5. After anything but a lob of their own it is 8 at level 0: that is a ball that came up too high, and close to the net there is no time for what they do with it. At level 0 staying back for the whole point costs hardly anything since `Rules.Reflex`, because a full drive leaves the net little time; at every other level it does. The net wins most points, as it does in real padel, so up is never far wrong.
 
 Once a pair that has swapped stands in its new places it is as good as before, apart from who has the forehand in the middle; what it costs is mostly the way there.
 

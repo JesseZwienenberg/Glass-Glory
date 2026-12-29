@@ -580,5 +580,5 @@ One line each: what was chosen, and why.
 - **The clock starts when they have read the ball, and running does not stop it**: whoever is still running has late legs, not late hands. Otherwise the server's first volley became a gamble again, which Jesse had us repair the day before.
 - **A bandeja and a víbora need more time than a smash**: in the last bit of time before they are possible there is a quick flat smash, as on a real court, and before that a ball above the head is a high volley.
 - **Straight back stands ready for a hard ball, and it is the cheapest**: that is what Jesse says real players do, and somebody who wants another corner sees what it costs in the circle.
-- **At level 0 staying back is as good as walking up now**: the drives there are so hard that the net has less time than anybody. Taking that away again would mean taking away the reflexes of people who stand 7 to 9 metres from a full drive, and lower levels keep the net as it was.
+- **At level 0 staying back is nearly as good as walking up now**: the drives there are so hard that the net has less time than anybody. Taking that away again would mean taking away the reflexes of people who stand 7 to 9 metres from a full drive, and lower levels keep the net as it was.
 - **Points from before keep what there was then**: all saved points of Rules 5 to 31 play back the same to the last bit.
