@@ -173,9 +173,17 @@ export const reflexOf = (time: number, ready: boolean): number => 1 - share((tim
  * or while it hardly comes down (`drops`), there is only the smash: a bandeja, a víbora, a rulo and a kick are for a ball that they have waited for.
  */
 export const PREPARED = { least: 0.4, calm: 0.55, all: 0.85, falls: 1, drops: 2, well: 3.2, high: 2.6 };
-/** How far somebody is from being ready for an overhead, from 0 to 1. `down` is how fast the ball falls. */
-export const scantOf = (time: number, down: number): number =>
-  Math.max(1 - share((time - PREPARED.least) / (PREPARED.all - PREPARED.least)), 0.6 * (1 - share((down - PREPARED.falls) / (PREPARED.well - PREPARED.falls))));
+/**
+ * And a bandeja, a víbora and a rulo ask for more than that: `time` seconds since they have read the ball, and out of the air a ball that comes down at `falls` metres per second or more.
+ * That is one that drops from almost two metres above the racket. A lob that is hit fast stays lower than that, and it is past before anybody has turned and stepped under it.
+ */
+export const DROPS = { time: 1.1, falls: 6 };
+/** How far somebody is from being ready for an overhead, from 0 to 1. `down` is how fast the ball falls. With `drops` that is measured against `DROPS`, or else against `PREPARED`. */
+export const scantOf = (time: number, down: number, drops: boolean): number =>
+  Math.max(
+    1 - share((time - PREPARED.least) / ((drops ? DROPS.time : PREPARED.all) - PREPARED.least)),
+    0.6 * (1 - share((down - PREPARED.falls) / ((drops ? DROPS.falls : PREPARED.well) - PREPARED.falls))),
+  );
 /** Whether there is an overhead at all. */
 export const ripe = (time: number, down: number): boolean => time >= PREPARED.least && down >= PREPARED.falls;
 
@@ -282,6 +290,8 @@ export class Contact {
   time = Infinity;
   /** How much of a reflex it is, 0 to 1: see `REFLEX`. */
   reflex = 0;
+  /** A ball above the head that comes too fast, or drops too little, to prepare more than a smash: see `DROPS`. */
+  brisk = false;
   /** How far they are from being ready for an overhead, 0 to 1: see `PREPARED`. */
   scant = 0;
   /** How much it costs to send it another way than it came from, 0 to about 1: see `CRAFT.turn`; filled in by `gauge`. */
@@ -347,6 +357,7 @@ export class Contact {
     this.time = o.time;
     this.reflex = o.reflex;
     this.scant = o.scant;
+    this.brisk = o.brisk;
     this.stiff = o.stiff;
     this.loose = o.loose;
     this.hasty = o.hasty;
@@ -595,7 +606,7 @@ export function findContacts(
       continue;
     }
     let score = spare(kind, slack) * heightScore(kind, z, f.arm);
-    if (over && !early && f.human) score *= 1 - 0.5 * scantOf(time, stage ? Infinity : -f.vz[i]!);
+    if (over && !early && f.human) score *= 1 - 0.5 * scantOf(time, stage ? Infinity : -f.vz[i]!, f.drops);
     if (stage > 0) score *= roomScore(x, y) * (1 - 0.45 * half(f, i));
     // Everybody prefers to take the ball a little earlier and further forward.
     score *= 1 - 0.022 * Math.max(0, depth);
@@ -669,7 +680,8 @@ export function findContacts(
     c.comfort = score;
     c.time = c.t - read;
     c.reflex = f.human && (k === Kind.Volley || k === Kind.Ground) ? reflexOf(c.time - armTime(Math.min(legs.stretch, Math.hypot(c.x - body.x, c.y - body.y)), c.z) - (c.lunge * legs.lunge) / LAST_DITCH.speed, f.ready) : 0;
-    c.scant = f.human && (k === Kind.Overhead || (k === Kind.High && c.walls === 0)) ? scantOf(c.time, k === Kind.High ? Infinity : -c.vz) : 0;
+    c.scant = f.human && (k === Kind.Overhead || (k === Kind.High && c.walls === 0)) ? scantOf(c.time, k === Kind.High ? Infinity : -c.vz, f.drops) : 0;
+    c.brisk = f.drops && ((k === Kind.Overhead && -c.vz < DROPS.falls) || ((k === Kind.Overhead || (k === Kind.High && c.walls === 0)) && c.time < DROPS.time));
     c.walk = walkingUp(trail?.[0] ?? body, trail ? body : null, legs, c.t, back);
     // With time to spare a player steps around the ball to use the forehand.
     const offset = (c.x - body.x - body.vx * body.delay) * right;

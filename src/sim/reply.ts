@@ -301,7 +301,7 @@ export function foreseeReply(
           if (z > PREPARED.high) continue;
           kind = Kind.Volley;
         }
-        if (kind === Kind.Overhead) scant = scantOf(time, -rise);
+        if (kind === Kind.Overhead) scant = scantOf(time, -rise, ph.drops);
         else {
           const arm = armTime(Math.min(legs.stretch, Math.hypot(x - b.x, d - own)), z);
           if (time + (1 - REFLEX.blink) * read < arm) continue;
