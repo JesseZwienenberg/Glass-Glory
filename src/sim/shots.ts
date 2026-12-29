@@ -618,6 +618,7 @@ export function gauge(p: SimPlayer, c: Contact, rules: Rules = NOW): Contact {
   c.rise = 0;
   c.stiff = 0;
   c.loose = 0;
+  c.floats = 0;
   c.flair = flairOf(p);
   if (c.kind === Kind.Serve) return c;
   const a = p.attributes;
@@ -674,6 +675,13 @@ export function gauge(p: SimPlayer, c: Contact, rules: Rules = NOW): Contact {
     if (c.kind !== Kind.Glass && c.kind !== Kind.Outside && !c.walls) c.stiff = Math.min(turn.most, Math.max(c.hard, c.reflex));
     m *= 1 + scant * c.scant;
   }
+  if (c.lunge > 0) {
+    const { lunge } = dials;
+    const much = lungeOf(c);
+    c.loose = Math.max(c.loose, lunge.wide * much);
+    c.floats = lunge.up * much;
+    c.rise = Math.max(c.rise, lunge.rise * much);
+  }
   if (c.flair) m *= signed(c, c.flair);
   if (c.heavy !== 0) m *= 1 + c.heavy;
   const z = c.z;
@@ -708,6 +716,8 @@ export function gauge(p: SimPlayer, c: Contact, rules: Rules = NOW): Contact {
   return c;
 }
 
+/** How much a last long step costs: what it asks of them at the least, up to all of it at the end of their reach. */
+export const lungeOf = (c: Contact): number => (c.lunge > 0 ? CRAFT.lunge.least + (1 - CRAFT.lunge.least) * c.lunge : 0);
 /** Outside nobody has a line to go by, and they come running. */
 const STRANGE = 1.15;
 /** Whoever plays a ball that has passed them has their back to the net. */
@@ -799,7 +809,9 @@ export interface Spread {
  */
 export function spreadFactor(s: Stroke, c: Contact, strain: number, tx?: number, ty?: number): number {
   const f = s.spread * troubleFor(c, s) * strain;
-  if (c.stiff === 0 || s.spec.name === 'boast' || s.spec.name === 'sidewall') return f;
+  // Off their own glass there is no way that it came from.
+  if (s.spec.name === 'boast' || s.spec.name === 'sidewall') return c.lunge > 0 ? Math.hypot(f, c.loose * CRAFT.lunge.boast) : f;
+  if (c.stiff === 0) return c.lunge > 0 ? Math.hypot(f, c.loose * (s.spec.name === 'lob' ? CRAFT.lunge.lob : 1)) : f;
   const turn = tx === undefined || ty === undefined ? 1 : turned(c, tx, ty);
   if (c.loose === 0) return f * turn;
   // Two things that go wrong apart from each other: what these hands do with a ball like this, and that they had no time to use them.
@@ -858,6 +870,7 @@ export function paceOf({ spec, pace, far, through }: Stroke, c: Contact): number
   if (c.kind === Kind.Outside) v *= intoNet(c, spec.name) ? INTO_NET : ON_THE_RUN;
   // Without the time to swing, how fast it goes back is up to the ball and not to the arm.
   if (c.reflex > 0) v = mix(v, Math.min(v, CRAFT.reflex.pace + CRAFT.reflex.back * Math.max(0, c.speed - CRAFT.reflex.from)), c.reflex);
+  if (c.lunge > 0) v = mix(v, Math.min(v, CRAFT.lunge.pace), lungeOf(c));
   return v;
 }
 
@@ -943,7 +956,7 @@ export function flightTime(c: Contact, s: Stroke, tx: number, ty: number): numbe
 }
 
 /** How much higher over the net than it was meant this stroke comes up, in metres, for a standard normal draw. */
-export const comesUp = (c: Contact, s: Stroke, luck: number): number => (c.rise === 0 || s.apex > 0 ? 0 : Math.min(HIGHEST_RISE, c.rise * (1 - CRAFT.rise.through * s.through) * Math.max(0, luck)));
+export const comesUp = (c: Contact, s: Stroke, luck: number): number => (c.rise === 0 || s.apex > 0 ? 0 : Math.min(HIGHEST_RISE, c.floats + c.rise * (1 - CRAFT.rise.through * s.through) * Math.max(0, luck)));
 const HIGHEST_RISE = 1.8;
 /** The flight time to the same place for a ball that goes over the net `up` metres higher than one of `time` seconds. */
 export function raised(time: number, c: Contact, s: Stroke, ty: number, up: number): number {
@@ -1093,6 +1106,9 @@ const GLASS_HIGH = specs(['bajada', 'ground', 'chiquita', 'lob']);
 const GLASS_TIGHT = specs(['ground', 'chiquita', 'lob', 'boast']);
 /** From outside the court: through the gate, or back over the fence. */
 const OUTSIDE = specs(['ground', 'lob']);
+/** With everything stretched, after the bounce: get under it, and send it back low or high. */
+const DUG = specs(['ground', 'lob']);
+const DUG_RETURN = specs(['return', 'lob']);
 /** For whoever has been passed. */
 const PASSED = specs(['boast']);
 /** And for whoever has caught up with it, and likes to show off. */
@@ -1117,13 +1133,14 @@ const LOB_DEEP = 7.5;
 const DROP_FROM = 6;
 /** Whether a drive with hardly any power is a drop shot from here: after the bounce, and not too far back, unless somebody is known for it. */
 export const dropsFrom = (c: Contact): boolean =>
-  c.tidy && (c.kind === Kind.Ground || c.kind === Kind.Glass || c.kind === Kind.High) && Math.abs(c.y) < Math.max(DROP_FROM, c.flair?.dropFrom ?? 0);
+  c.tidy && c.lunge === 0 && (c.kind === Kind.Ground || c.kind === Kind.Glass || c.kind === Kind.High) && Math.abs(c.y) < Math.max(DROP_FROM, c.flair?.dropFrom ?? 0);
 /** What a choice comes down to for where people go afterwards: a drive that soft is a drop shot. */
 export const meant = (ch: Swing, c: Contact): Shot => (ch.shot === 'ground' && (ch.power ?? 0) <= -0.75 && dropsFrom(c) ? 'drop' : ch.shot);
 /** For whoever can play a drop shot from the back. */
 const DROPS = new Map([GROUNDS, GLASS, GLASS_HIGH, GLASS_TIGHT].map((list) => [list, [...list.slice(0, 2), SHOT_SPECS.drop, ...list.slice(2)] as readonly ShotSpec[]]));
 
 export function legalShots(c: Contact, isReturn: boolean): readonly ShotSpec[] {
+  if (c.lunge > 0 && c.kind !== Kind.Behind) return c.kind === Kind.Volley ? VOLLEYS : isReturn ? DUG_RETURN : DUG;
   const usual = usualShots(c, isReturn);
   const list = c.flair && !isReturn && Math.abs(c.y) < c.flair.dropFrom ? (DROPS.get(usual) ?? usual) : usual;
   return besideGlass(c) ? withSide(list) : list;
@@ -1306,7 +1323,7 @@ export const netSpot = (c: Pick<Contact, 'kind' | 'z'>): number => (c.kind === K
 export const BESIDE = { near: 1, tight: 0.12, from: 6.5, high: 1.4 };
 /** Whether whoever takes this ball can play it off the glass beside them. */
 export function besideGlass(c: Contact): boolean {
-  if (!c.angles || (c.kind !== Kind.Ground && c.kind !== Kind.Glass && c.kind !== Kind.Behind)) return false;
+  if (!c.angles || c.lunge > 0 || (c.kind !== Kind.Ground && c.kind !== Kind.Glass && c.kind !== Kind.Behind)) return false;
   const room = HALF_WIDTH - Math.abs(c.x);
   return room <= BESIDE.near && room >= BESIDE.tight && c.z <= BESIDE.high && offSide(c, SHORT_SIDE) >= -WIDE_SIDE;
 }
