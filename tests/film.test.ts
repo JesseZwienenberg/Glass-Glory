@@ -104,6 +104,7 @@ test('a match has a sensible number of points to play yourself', () => {
   const n = [21, 22, 23].map((seed) => playMatch(seed).save.keys.length);
   for (const k of n) {
     expect(k).toBeGreaterThanOrEqual(6);
-    expect(k).toBeLessThanOrEqual(24);
+    // Of 45 matches the longest has 25.
+    expect(k).toBeLessThanOrEqual(26);
   }
 });

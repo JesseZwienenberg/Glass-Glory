@@ -293,6 +293,8 @@ export class Rally {
   readonly lastSide = new Int8Array(4).fill(-1);
   /** Shot that is on its way to the hitter. */
   incoming: Shot = 'serve';
+  /** They only just got to it, with a last long step: it is loose and high. */
+  loose = false;
   /** How that ball came, for whoever explains it: the factor on the reaction time, and from 0 to 1 how much it was between the two partners. */
   surprise = 1;
   between = 0;
@@ -366,6 +368,7 @@ export class Rally {
     this.winner = o.winner;
     this.reason = o.reason;
     this.incoming = o.incoming;
+    this.loose = o.loose;
     this.surprise = o.surprise;
     this.between = o.between;
     this.line = o.line;
@@ -468,6 +471,7 @@ export class Rally {
     this.place(other, ctx.seats[other]!.homeX * 0.95, dir * 8);
     this.hitter = server;
     this.incoming = 'serve';
+    this.loose = false;
     for (const c of this.contacts) c.ok = false;
     const c = this.contacts[Kind.Serve]!;
     c.ok = true;
@@ -558,6 +562,7 @@ export class Rally {
     this.shots++;
     if (!serving) this.lastSide[h] = sideOf(team, ch.tx);
     this.incoming = ch.shot;
+    this.loose = this.contacts[ch.contact]!.lunge > 0;
     const lob = isLob(stroke.spec);
     if (-c.y * dir > 6 && !serving) {
       this.fromBack[team] = this.fromBack[team]! + 1;

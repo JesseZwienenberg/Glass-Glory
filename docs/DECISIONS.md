@@ -628,3 +628,5 @@ One line each: what was chosen, and why.
 - **The target moves along with the topspin until I aim it myself**: a kick into the middle of the court is a gift, and a flat smash into the corner of the side fence as well.
 - **No time means no kick, and a bar that stops**: that rule was there already, and a bar that silently does nothing past some point would look broken.
 - **Halfway, a full swing is a little slower**: otherwise that one place on the bar brought the ball back over the net from anywhere for the very best, and Jesse wants that to be rare.
+- **Computer players answer a ball after a last long step like a lob**: it is as high and as slow, and with two at the net a calm ball between them wins more than a kick that has to leave the court. The kick stays for when somebody is at the back, where it is the best there is.
+- **At full stretch one tap plays the plain ball, also when it is a gift**: everything is a gift from there, and getting it back is what the step was for.
