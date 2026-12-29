@@ -106,6 +106,25 @@ describe('a body on court', () => {
     expect(share(around)).toBeGreaterThan(0.85);
   });
 
+  test('keeps its face to a ball that comes back from its own glass, until just before the hit', () => {
+    const off: number[] = [];
+    const face = new THREE.Vector3();
+    watch((seat, t, f, ball) => {
+      const { cue, figure } = troupe.actors[seat]!;
+      const s = f.strokes.find((x) => x.hitter === seat && x.at > t);
+      if (!s || s.at - t > 0.9 || s.at - t < 0.15 || s.contact.walls < 1) return;
+      const [dx, dz] = [ball.x - cue.x, ball.z - cue.z];
+      const to = Math.atan2(dx, dz);
+      // Only while it is behind them.
+      if (Math.abs(wrap(to - baseYaw(seat))) < 1.75 || Math.hypot(dx, dz) < 0.6) return;
+      face.set(0, 0, 1).transformDirection(figure.bones[B.head]!.matrixWorld);
+      off.push(Math.abs(wrap(to - Math.atan2(face.x, face.z))));
+      // Good players begin with a stroke long before the ball is there.
+    }, 0, reel.filter((_, i) => i % 4 === 0).map((f) => ({ ...f, green: [0, 0, 0, 0] })));
+    expect(off.length).toBeGreaterThan(300);
+    expect(share(off.map((x) => x < 1))).toBeGreaterThan(0.9);
+  });
+
   test('stays turned to the net for a ball that is for somebody else', () => {
     const open: boolean[] = [];
     let [taken, free] = [0, 0];

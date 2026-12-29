@@ -207,6 +207,8 @@ const SHUT = 0.55;
 export const LEG = 0.98;
 /** From how much of a professional on somebody has their footwork as well, from 0 to 1. */
 const DANCES = 0.35;
+/** Radians that they may be turned further after a ball that has gone past, and still make the steps of the take. */
+const STEPS_ALONG = 0.35;
 
 /** Strokes with a full swing, that go faster through a ball that is hit harder. */
 const DRIVES: ReadonlySet<SwingKind> = new Set(['fh', 'bh', 'dig', 'bhdig']);
@@ -439,7 +441,7 @@ function foresee(f: Figure, p: Puppet, a: Cue): void {
     let going = p.goes.find((g) => Math.abs(g.t - s.t) < 0.1);
     const is = [s.kind, s.take, s.t, s.at.x, s.at.y, s.at.z, s.stands.x, s.stands.z].map((x) => (typeof x === 'number' ? x.toFixed(2) : x)).join();
     if (!going || (going.for !== is && a.t < s.t)) {
-      const then: Puppet = Object.assign(Object.create(Object.getPrototypeOf(p) as object) as Puppet, p, { dt: 0, turn: p.want, sides: [new Map(), new Map()] satisfies Puppet['sides'] });
+      const then: Puppet = Object.assign(Object.create(Object.getPrototypeOf(p) as object) as Puppet, p, { dt: 0, turn: p.want - p.after, sides: [new Map(), new Map()] satisfies Puppet['sides'] });
       const to = pose(f, then, { ...a, t: s.t, ...s.stands }, true);
       going ??= { t: s.t, for: is, hips: { ...to.hips }, back: { ...to.back }, to };
       Object.assign(going, { t: s.t, for: is, to });
@@ -654,7 +656,8 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean): Reaching['to'] {
       hipTwist = key.twist + hipTwist * (1 - skill);
       chestTwist = key.twist + chestTwist * (1 - skill);
       busier = mix(calm, much, skill);
-      if (skill > DANCES && much > 0.5) dance = { ...momentOf(take, u), going: goingOf(take, u), faces: baseYaw(p.seat) + (s.yaw ?? 0) };
+      // The steps of the take are for somebody who is turned as they were then.
+      if (skill > DANCES && much > 0.5 && Math.abs(p.after) < STEPS_ALONG) dance = { ...momentOf(take, u), going: goingOf(take, u), faces: baseYaw(p.seat) + (s.yaw ?? 0) };
     }
     if (punch > 0) {
       const [x, z] = toLocal(s.to!.x, s.to!.z);
@@ -733,9 +736,9 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean): Reaching['to'] {
   key.twist += (0.3 * back - 0.25) * clap;
 
   // Somebody who is not swinging turns the shoulders along with the head.
-  const relative = wrap(p.gaze + spin * Math.PI * 2 * hand);
-  const eyes = clamp(relative, -NECK, NECK) * hand;
-  key.twist += clamp(eyes * 0.35, -0.45, 0.45) * (1 - inSwing) * (1 - slump);
+  const looks = p.gaze * hand + spin * Math.PI * 2;
+  key.twist += p.open * hand * (1 - inSwing) * (1 - slump);
+  const eyes = key.twist + clamp(wrap(looks - key.twist), -NECK, NECK);
   // A ball that comes by: they stretch, lean and jump for it, and fall just short.
   const grab = p.stretch * (1 - inSwing) * (1 - slump);
   const [gx, gz] = grab > 0.01 ? toLocal(p.to.x - a.x, p.to.z - a.z) : [0, 0];
