@@ -3,7 +3,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 from scipy import ndimage
 
-from people import FACES, HAIRLINE, picture
+from people import BEARDS, FACES, HAIRLINE, picture
 
 """
 The picture of the bodies: from which part of whose picture, and to where. Left and right arms and legs share a place.
@@ -275,7 +275,10 @@ def head(library, key, where):
     if face.get('pale'):
         grow = top + np.where(~face_, like, 0) * step(y, -0.9, -0.6) * step(-z, 0.35, 0.7)
     else:
-        grow = np.maximum(like * np.maximum(step(y, 0.42, 0.55), step(y, -0.9, -0.6) * step(-z, 0.35, 0.7)), top * 0.7)
+        # At the temples as well, and in the neck of who has hair down to there.
+        down = -1.0 if picture(library, who, 'opacity') and face['hair'] in ('curls', 'crop') else -0.1
+        low = step(y, -1.6, -1.3) * step(-z, 0.7, 1.0) if picture(library, who, 'opacity') else 0
+        grow = np.maximum(like * np.maximum(np.maximum(step(y, 0.42, 0.55), step(x, 0.6, 0.68) * step(y, down, down + 0.2)), np.maximum(step(y, -0.9, -0.6) * step(-z, 0.35, 0.7), low)), top * 0.7)
     grow = np.where(brow, 0 if face.get('pale') else like * 0.5, grow)
     if face.get('beard') and not face.get('old'):
         grow = np.where(beard & ~lips, like, grow)
@@ -288,6 +291,10 @@ def head(library, key, where):
     alpha = around(grow.astype(np.float32), 0.8)
     # On a shaven head the picture can't tell hair from skin, and there is none.
     hairy = np.zeros_like(alpha) if face.get('pale') else np.maximum(np.where(brow | beard & bool(face.get('beard')) | (z < -0.35) & (y > -0.9) | (y > 0.45), alike, 0), alpha)
+    if key in BEARDS:
+        inside_ = Image.new('L', (HEAD, HEAD))
+        ImageDraw.Draw(inside_).polygon([(x_ * HEAD / 1000, y_ * HEAD / 1000) for x_, y_ in zip(BEARDS[key][::2], BEARDS[key][1::2])], fill=255)
+        hairy = np.maximum(hairy, around(np.asarray(inside_, np.float32) / 255, 5) * ~lips)
     lin = np.where((what == 1)[..., None], even(lin, skin, around(hairy.astype(np.float32), 1.5), at, bool(face.get('old')), bool(face.get('beard'))), lin)
     rgb = screen(lin).round().astype(np.uint8)
 

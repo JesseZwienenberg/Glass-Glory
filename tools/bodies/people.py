@@ -55,6 +55,11 @@ HAIRLINE = {
     'w12': [0, 420, 100, 420, 190, 360, 200, 330, 240, 305, 275, 330, 300, 280, 330, 200, 380, 140, 500, 115, 600, 135, 660, 180, 700, 260, 720, 320, 750, 305, 790, 330, 810, 360, 900, 420, 1000, 420],
 }
 
+"""A grey beard is as light as skin as well: what is inside of this is beard, in the same measures."""
+BEARDS = {
+    'm03': [300, 328, 331, 380, 377, 410, 433, 420, 428, 395, 449, 374, 500, 362, 551, 374, 577, 395, 582, 415, 628, 400, 669, 369, 700, 323, 720, 400, 720, 461, 669, 507, 602, 554, 520, 579, 449, 559, 362, 523, 300, 487, 275, 431, 295, 390],
+}
+
 """
 Everybody was photographed with an empty face, like for a passport, and that looks grim on a court. The library has expressions for all of them, and
 these are made of those: how much of each. `REST` is what everybody looks like when nothing happens, and the game goes from there to MOODS.
