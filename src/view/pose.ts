@@ -4,7 +4,7 @@
  * and the bones on the way out.
  */
 import * as THREE from 'three';
-import { HALF_WIDTH } from '../sim/court.ts';
+import { GATE, HALF_LENGTH, HALF_WIDTH } from '../sim/court.ts';
 import { moveFeet, type Dancing, type Hip, type Place } from './feet.ts';
 import { B, holds, inside, orient, other, type Dims, type Figure, type Joints } from './figure.ts';
 import { ABOVE, OVER, CARRY, NECK, RAISED, READY, RELAXED, SHORT, SLUMP, SPIN, SPLIT_FROM, SPLIT_TOP, SWINGS, TOGETHER, meets, type Cue, type Key, type N3, type Puppet, type Reaching, type Swinging } from './motion.ts';
@@ -102,8 +102,15 @@ const FURTHER = 0.35;
 const LOWEST = 0.56;
 /** How far the hips come down at most for feet that stand far apart, in metres. */
 const SINKS = 0.12;
+/** And how many seconds before a foot comes down they begin with it. */
+const SOON = 0.1;
+/** How much closer a heel has to bring a leg that is too short to the floor to come up for it, in metres for every radian. */
+const HELPS = 0.05;
 /** How far somebody leans into speeding up and braking, in radians for every metre per second per second. */
 const LEAN = 0.03;
+/** From how many metres before the glass a hand slows down, and how far from it a hand stays: a little more than an arm needs by itself (`LIMB` in gate.ts). */
+const GIVES = 0.25;
+const THICK = 0.055;
 /** How much of that a recording already has in it, for somebody who stops and who sets off. In turns there is next to nothing: people were recorded on straight lines. */
 const HAS = { stop: 0.4, go: 0.7 } as const;
 /** How much of the turn that is still to come somebody makes before a foot comes down. */
@@ -189,6 +196,10 @@ function keyOf(m: Moment, { s, hipY, shoulderY, upper, fore, fist, rest }: Dims,
 
 /** Metres per second from which the racket arm begins to swing along with a run, and in how many more it does so all the way. The free arm does so sooner. */
 const SWINGS_ALONG = { racket: [1.3, 2.2], free: [0.5, 1.1] } as const;
+/** How far the head of the racket points ahead in a run, at least, and to the side that is away from the body when the hand is behind it. */
+const BESIDE = { ahead: 0.3, out: -0.2 } as const;
+/** Not more than `most`, and close to it already a bit less. */
+const notOver = (v: number, most: number): number => most - 0.12 * Math.log1p(Math.exp((most - v) / 0.12));
 /**
  * A moment of a recording as a pose of this body. Nobody in the recordings has a racket. So whoever stands or goes slowly carries it as in `ready`, in front
  * of the chest and along with it, and the faster they run, the more the arms do what the arms in the recording did. `hangs`: from 0 to 1, how much the racket hangs down.
@@ -207,7 +218,12 @@ function carried(m: Moment, D: Dims, left: boolean, ready: Key, speed: number, h
   const [r, l] = [along(ready.r), along(ready.l)];
   const still = fk.to.set(...ready.d).normalize().applyQuaternion(was.back).applyQuaternion(is.turn).toArray();
   // In a run the racket follows the forearm, with its head up a little. On a walk it hangs.
-  const runs = fk.to.set(...m.foreR).multiplyScalar(0.8).add(fk.d.set(0.15, mix(0.75, -0.3, hangs), mix(0.1, 0.35, hangs))).normalize().toArray();
+  const swings = fk.to.set(...m.foreR).multiplyScalar(0.8).add(fk.d.set(0.15, mix(0.75, -0.3, hangs), mix(0.1, 0.35, hangs))).normalize().applyQuaternion(is.back);
+  // But the head never swings behind the back: it keeps pointing ahead, and beside the body when the hand goes back.
+  const behind = smooth((0.2 - fk.d.set(key.r[0] * D.s, key.r[1] * hs, key.r[2] * D.s).sub(is.at).applyQuaternion(is.back).z / D.s) / 0.3);
+  swings.x = notOver(swings.x, mix(0.45, BESIDE.out, behind));
+  swings.z = -notOver(-swings.z, -BESIDE.ahead);
+  const runs = swings.normalize().applyQuaternion(is.turn).toArray();
   return {
     ...key, r: lerp(r, key.r, 0.08 + 0.62 * racket), l: lerp(l, key.l, free), d: lerp(still, runs, 0.08 + 0.62 * racket), hold: (ready.hold ?? 0) * (1 - free),
     elbow: lerp(ready.elbow ?? ELBOW, key.elbow ?? ELBOW, racket), bow: lerp(ready.bow ?? BOW, key.bow ?? BOW, free),
@@ -598,8 +614,8 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean): Reaching['to'] {
   const sinkable = clamp(deepest - low, 0, SINKS * D.s);
   let sinks = 0;
   p.feet?.forEach((foot, i) => {
-    if (foot.k >= 0) return;
-    const [x, z] = toLocal(foot.x - a.x, foot.z - a.z);
+    if (foot.k >= 0 && foot.left > SOON) return;
+    const [x, z] = foot.k < 0 ? toLocal(foot.x - a.x, foot.z - a.z) : toLocal(foot.to.x - a.x - a.vx * foot.left, foot.to.z - a.z - a.vz * foot.left);
     const hip = rest[i ? 'hipR' : 'hipL']!;
     const far = Math.hypot(Math.abs(x) - Math.abs(hip.x), z);
     // Whoever stands on their toes needs a shorter leg for it.
@@ -611,8 +627,10 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean): Reaching['to'] {
   p.sinking += (clamp(sinks, 0, sinkable) - p.sinking) * soft;
   p.sinks = Math.min(p.sinks + (p.sinking - p.sinks) * soft, sinkable);
   const arch = key.arch ?? 0;
-  const lean = tilt + (key.tilt ?? 0) + clamp(lvx * 0.012 * (1 - taken) + lpx * LEAN * (1 - 0.6 * inSwing), -0.26, 0.26) + clamp(gx * 0.28, -0.4, 0.4) * grab;
-  const pitch = mix(key.pitch, g.chest[0]!, trunkOf * 0.8) + bend + D.stoop * (1 - inSwing) + clamp(lvz * 0.008 * (1 - taken) + lpz * LEAN * (1 - 0.6 * inSwing) * (1 - taken * (lpz < 0 ? HAS.stop : HAS.go)), -0.2, 0.26) + clamp(gz * 0.15, -0.1, 0.25) * grab + breathe * 0.008
+  // For a high five they stand up straight, or the hands don't meet.
+  const leans = LEAN * (1 - 0.6 * inSwing) * (1 - clap);
+  const lean = tilt + (key.tilt ?? 0) + clamp(lvx * 0.012 * (1 - taken) + lpx * leans, -0.26, 0.26) + clamp(gx * 0.28, -0.4, 0.4) * grab;
+  const pitch = mix(key.pitch, g.chest[0]!, trunkOf * 0.8) + bend + D.stoop * (1 - inSwing) + clamp(lvz * 0.008 * (1 - taken) + lpz * leans * (1 - taken * (lpz < 0 ? HAS.stop : HAS.go)), -0.2, 0.26) + clamp(gz * 0.15, -0.1, 0.25) * grab + breathe * 0.008
     + idle[6]! * wait;
 
   rot.root.makeRotationY(yaw).setPosition(a.x, 0, a.z);
@@ -726,6 +744,22 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean): Reaching['to'] {
     side.normalize();
     out.copy(at).addScaledVector(j.dir, Math.cos(angle) * long).addScaledVector(side, Math.sin(angle) * long);
   };
+  // An arm gives way to the glass, the fence and the wire: it bends, instead of pushing the whole body away. At a hit nothing changes, because then the racket has to be on the ball.
+  const giving = smooth((a.swings.reduce((least, s) => Math.min(least, Math.abs(t - s.t)), 9) - 0.01) / 0.1);
+  const gives = (h: THREE.Vector3): void => {
+    let [x, z] = toWorld(h.x, h.z);
+    x += a.x;
+    z += a.z;
+    /** As far from a wall as this may be, closer and closer but never through it. */
+    const held = (far: number): number => (far < GIVES ? mix(far, GIVES * Math.exp(far / GIVES - 1), giving) : far);
+    const side = a.out ? -1 : 1;
+    const beside = Math.abs(z) > GATE && Math.abs(z) < HALF_LENGTH + 0.3 && (!a.out || Math.abs(x) > HALF_WIDTH - 0.6);
+    if (beside) x = Math.sign(x) * (HALF_WIDTH - side * (THICK + held(side * (HALF_WIDTH - Math.abs(x)) - THICK)));
+    if (!a.out) z = Math.sign(z) * (HALF_LENGTH - THICK - held(HALF_LENGTH - THICK - Math.abs(z)));
+    const [lx, lz] = toLocal(x - a.x, z - a.z);
+    h.x = lx;
+    h.z = lz;
+  };
   const Qs = { fore: Q(), hand: Q(), arm: Q(), d: Q() };
   /** Puts an arm and its hand in place. A turn of the hand is spread over the forearm, and one of the elbow over the upper arm. */
   const arm = (side: 1 | -1, shoulder: THREE.Vector3, elbow: THREE.Vector3, wrist: THREE.Vector3, l: Loose, turned: THREE.Matrix4 | null, much: number): void => {
@@ -791,6 +825,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean): Reaching['to'] {
   }
   if (asks) return went;
   const wanted = tmp.c.copy(j.handR).sub(j.fist).clone();
+  gives(j.handR);
   reach(j.shR, j.handR, D.upper, D.fore, j.pole, j.elR);
   j.fist.copy(j.handR).sub(wanted);
   const handle = orient(M(), j.handR, wanted, j.dir);
@@ -845,6 +880,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean): Reaching['to'] {
     palm = orient(M(), j.handL, tmp.a.set(0, -1, 0.12 - 0.3 * back), tmp.b.set(-1, 0, 0));
     much = clap;
   }
+  gives(j.handL);
   reach(j.shL, j.handL, D.upper, D.fore, j.pole, j.elL);
   arm(1, j.shL, j.elL, j.handL, looseL, palm, much);
 
@@ -908,9 +944,15 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean): Reaching['to'] {
       const f = long * (1 - Math.cos(h)) + high * Math.sin(h);
       return j.ankle.set(x + fs * f, bend.y + long * Math.sin(Math.max(0, h)) + high * Math.cos(h) + foot.up + hop * 0.96, z + fc * f);
     };
-    ankleFor(roll);
+    // A leg that is too short lifts the heel, as long as that helps: for a foot far in front it doesn't.
     const reachable = (D.thigh + D.shin) * 0.992;
-    for (let k = 0; k < 9 && roll < 1 && j.ankle.distanceTo(hip) > reachable; k++) ankleFor(roll += 0.1);
+    let short = ankleFor(roll).distanceTo(hip) - reachable;
+    while (short > 0 && roll < 1) {
+      const less = ankleFor(roll + 0.02).distanceTo(hip) - reachable;
+      if (short - less < 0.02 * HELPS * D.s) break;
+      [short, roll] = [less, roll + 0.02];
+    }
+    ankleFor(roll);
     // A knee goes the way of the toes, but not further from the way of the hips than it can.
     const knee = facing + clamp(wrap(way - facing), -0.9, 0.9) * 0.6;
     const ahead = (from: THREE.Vector3, to: THREE.Vector3, out: THREE.Vector3): THREE.Vector3 => {

@@ -10,6 +10,7 @@ import { buildLamplight, shaded } from './lamplight.ts';
 import { bend, type Dent } from './netting.ts';
 import type { Grade } from './post.ts';
 import { buildWeather, type Evening, type Weather } from './weather.ts';
+import { drapes } from './drape.ts';
 import { crowdPicture, wardrobe } from './skin.ts';
 import { mix, smooth, type P3 } from './space.ts';
 import { threaded } from './turf.ts';
@@ -361,6 +362,8 @@ export function buildHall(scene: THREE.Scene, renderer: THREE.WebGLRenderer): Ha
     weather,
     player(f) {
       const clothes = wardrobe(f);
+      drapes(clothes.body, f.drape, true);
+      drapes(clothes.head, f.drape, false);
       const body = figureMesh(f, [clothes.body, clothes.head]);
       body.layers.set(1);
       const image = figureMesh(f, plainMat, f.few);
