@@ -674,3 +674,5 @@ One line each: what was chosen, and why.
 - **They look at how low their ball is before they walk up, and at nothing else**: how low it arrives at the net is what decides who hits down next, and everybody on court can see it.
 - **Their lobs stay as they were**: a good lob is the fair way to the net, and Jesse has judged that already.
 - **No better reward for a flat deep volley**: it comes back off the glass at the height of the hip, as on a real court, so the way to hold the net stays slice, or the feet of whoever walks up.
+- **A hard volley gets a punch on top of the filmed stroke, and not other films**: the match that was measured has only a few hard volleys, and with those alone everybody would hit the same one.
+- **How hard a stroke looks comes from the ball, and not from the power I chose**: a full volley from below the tape leaves at 50 km/h, and a big swing for that would be the same fault the other way around.

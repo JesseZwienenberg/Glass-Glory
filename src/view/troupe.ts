@@ -15,6 +15,7 @@ import { lungeYaw, type Lunge } from './lunge.ts';
 import { KINDS, mannersOf } from './manner.ts';
 import { AWAY, Puppet, stanceFor, swingOf, yawFor, type Cue, type Swing } from './motion.ts';
 import { LEG, poseFigure } from './pose.ts';
+import { paceFor } from './punch.ts';
 import { techniqueOf } from './strokes.ts';
 import { EARLIER, LATER, rootOf, takeFor } from './take.ts';
 import { TAKES } from './takes.ts';
@@ -632,7 +633,7 @@ const guessed = new WeakMap<Film, { seat: number; kind: Swing['kind']; t: number
 /** Strokes of somebody who was steered to the ball. */
 const steered = new WeakSet<object>();
 /** Which take goes with a stroke. It stays the same, also when the film changes on the way there. */
-function takeOf(film: Film, of: object, seat: number, kind: Swing['kind'], at: P3, t: number, since: number): number | undefined {
+function takeOf(film: Film, of: object, seat: number, kind: Swing['kind'], at: P3, t: number, since: number, pace?: number): number | undefined {
   if (taken.has(of)) return taken.get(of);
   const guess = guessed.get(film);
   const was = guess && of !== film.pending && guess.seat === seat && (kind === 'serve' || Math.abs(guess.t - t) < 0.15) ? guess : null;
@@ -650,7 +651,7 @@ function takeOf(film: Film, of: object, seat: number, kind: Swing['kind'], at: P
     return { x: side * (spot.x - x), z: -dir * (spot.y - y) };
   };
   const luck = Math.abs(Math.sin(at.x * 12.9 + at.z * 78.2 + t * 37.7));
-  const take = takeFor({ kind, y: at.y, net: Math.abs(at.z), from: by(-Math.min(EARLIER, since)), to: by(LATER), luck, was: was?.take });
+  const take = takeFor({ kind, y: at.y, net: Math.abs(at.z), from: by(-Math.min(EARLIER, since)), to: by(LATER), luck, was: was?.take, pace });
   taken.set(of, take);
   if (of === film.pending) guessed.set(film, { seat, kind, t, take, steered: film.pending.steered ?? false });
   return take;
@@ -691,8 +692,8 @@ function strokesNear(film: Film, t: number, seat = -1): Near[] {
     const lunge = lungeOf(film, c, s.hitter, at, s.at);
     out.push({
       hitter: s.hitter, t: s.at, kind, at, serve: s.shot === 'serve', again: k > 0,
-      trick: s.trick, goes: down && down.x < c.x ? -1 : 1, yaw: lunge ? turnedTo(lunge, s.hitter, kind) : yawFor(s.shot, s.hitter, at.x), since, lunge, take: lunge ? undefined : takeOf(film, s, s.hitter, kind, at, s.at, since),
-      steered: steered.has(s), off: steeredFrom(s),
+      trick: s.trick, goes: down && down.x < c.x ? -1 : 1, yaw: lunge ? turnedTo(lunge, s.hitter, kind) : yawFor(s.shot, s.hitter, at.x), since, lunge, take: lunge ? undefined : takeOf(film, s, s.hitter, kind, at, s.at, since, paceFor(s)),
+      pace: paceFor(s), to: { x: s.path.keys[5]! - s.path.keys[1]!, z: s.path.keys[2]! - s.path.keys[6]! }, steered: steered.has(s), off: steeredFrom(s),
     });
   }
   const p = film.pending;
