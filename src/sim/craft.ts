@@ -87,7 +87,7 @@ export const Rules = {
   /** Whoever just misses a ball throws themselves at it: with a last long step and everything stretched they still get a racket on it, but it comes back loose, slow and high. */
   Stretch: 35,
   /** At the net a pair stays together: closer to each other, the one who is far from the ball a step inside and behind, and when one is pulled aside the other one goes along. */
-  Together: 36,
+  Together: 37,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
 export const NOW: Rules = Rules.Together;

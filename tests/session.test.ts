@@ -366,7 +366,7 @@ describe('running along', () => {
   /** Where the two of us are at the end of a flight after our own balls, when I called this right after the first one (a swap once it has begun), or null when that was no use. */
   const formation = (what: Shout | null): { x: number; y: number }[][] => {
     const seen: { x: number; y: number }[][] = [];
-    for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) whole(seed, 0, (s, t) => {
+    for (const seed of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]) whole(seed, 0, (s, t) => {
       const steps = s.save.open!.steps;
       const ours = steps.length > 1 && steps.at(-1)!.hitter < 2 && s.taker > 1;
       if (ours && t - s.since > 1.6 && !s.agreed.waits) seen.push([0, 1].map((i) => ({ ...place(s.film!, i, t, spot) })));
