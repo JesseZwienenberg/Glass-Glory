@@ -66,7 +66,9 @@ export function tintOf(face: Face, skin?: string): THREE.Color {
   if (!skin) return new THREE.Color(1, 1, 1);
   const want = light(skin);
   const much = clamp(lum(want) / lum(face.skin), 0.4, 6);
-  const [r, g, b] = want.map((c, i) => THREE.MathUtils.lerp(much, clamp(c / face.skin[i]!, 0.3, 7), 0.45)) as [number, number, number];
+  // Far from the skin of the photo its own colour shows too much: a light skin on a dark face would be yellow.
+  const own = clamp(0.45 + 0.12 * (much - 1.5), 0.45, 0.75);
+  const [r, g, b] = want.map((c, i) => THREE.MathUtils.lerp(much, clamp(c / face.skin[i]!, 0.3, 20), own)) as [number, number, number];
   return new THREE.Color(r, g, b);
 }
 

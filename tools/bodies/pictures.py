@@ -161,7 +161,8 @@ IRIS = (263.5, 931.5, 16.6, 5.1)
 def alive(lin):
     """
     Everybody was photographed in a bright light, so they have tiny pupils in pale eyes, and that is a stare. This gives them the pupils that people
-    have in a hall, a darker iris around them, and the shadow of the upper lid.
+    have in a hall, a darker iris around them, and the shadow of the upper lid. The lamps of the studio go out of the iris: from a few metres such a white
+    point is as large as one dot of the screen, and twinkles. The lamps of the game shine in the eyes as well, and those stay where they are.
     """
     cx, cy, iris, pupil = [k * HEAD / 1000 for k in IRIS]
     wide = pupil * 1.55
@@ -172,8 +173,13 @@ def alive(lin):
     k = np.where(r < iris, from_ / r, 1)
     out = np.stack([ndimage.map_coordinates(lin[..., c], [cy - 0.5 + dy * k, cx - 0.5 + dx * k], order=1, mode='nearest') for c in range(3)], 2)
     ring = (r > wide * 1.15) & (r < iris * 0.9)
+    for lo in np.arange(0, iris, 1.0):
+        here = (r >= lo) & (r < lo + 1)
+        usual = np.percentile(out[here & (dy > 0)], 40, axis=0)
+        k = np.clip((out @ GREY)[here] / max(1e-4, usual @ GREY) - 1, 0, 1)[:, None]
+        out[here] += (usual - out[here]) * k
     pale = float(np.median((out @ GREY)[ring]))
-    much = np.clip((0.045 / pale) ** 0.55, 0.5, 1)
+    much = np.clip((0.022 / pale) ** 0.7, 0.3, 1)
     inside_ = np.clip((iris * 1.04 - r) / 1.5, 0, 1)
     shadow = 1 - 0.45 * np.clip((-dy - 0.15 * iris) / (0.8 * iris), 0, 1) * (r < 3.4 * iris)
     return out * (1 - inside_ * (1 - much))[..., None] * shadow[..., None]
@@ -281,7 +287,8 @@ def head(library, key, where):
         grow = np.maximum(like * np.maximum(np.maximum(step(y, 0.42, 0.55), step(x, 0.6, 0.68) * step(y, down, down + 0.2)), np.maximum(step(y, -0.9, -0.6) * step(-z, 0.35, 0.7), low)), top * 0.7)
     grow = np.where(brow, 0 if face.get('pale') else like * 0.5, grow)
     if face.get('beard') and not face.get('old'):
-        grow = np.where(beard & ~lips, like, grow)
+        # Half of it: whoever dyes a beard keeps skin and dark hairs in it, and it has no edge.
+        grow = np.where(beard & ~lips, around(like.astype(np.float32), 4) * 0.6, grow)
     if key in HAIRLINE:
         above = Image.new('L', (HEAD, HEAD))
         ImageDraw.Draw(above).polygon([(0, 0), *[(x * HEAD / 1000, y * HEAD / 1000) for x, y in zip(HAIRLINE[key][::2], HAIRLINE[key][1::2])], (HEAD, 0)], fill=255)
@@ -296,6 +303,11 @@ def head(library, key, where):
         ImageDraw.Draw(inside_).polygon([(x_ * HEAD / 1000, y_ * HEAD / 1000) for x_, y_ in zip(BEARDS[key][::2], BEARDS[key][1::2])], fill=255)
         hairy = np.maximum(hairy, around(np.asarray(inside_, np.float32) / 255, 5) * ~lips)
     lin = np.where((what == 1)[..., None], even(lin, skin, around(hairy.astype(np.float32), 1.5), at, bool(face.get('old')), bool(face.get('beard'))), lin)
+    if key == 'm08':
+        # His lips are paler than his skin, and white as soon as he gets a lighter one: as dark as his skin, and redder.
+        k = smooth(1.06 - np.hypot(x / 0.34, (y + 0.72) / 0.18), 0, 0.2) * on * smooth(around((lin @ GREY) / (skin @ GREY), 2), 0.6, 0.95)
+        want = skin * (0.92, 0.7, 0.8)
+        lin = lin + (lin * want / np.maximum(1e-4, np.stack([around(lin[..., c], 6) for c in range(3)], 2)) - lin) * np.nan_to_num(k)[..., None]
     rgb = screen(lin).round().astype(np.uint8)
 
     sheet = picture(library, who, 'opacity')
