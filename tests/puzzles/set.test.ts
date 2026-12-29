@@ -13,10 +13,10 @@ import { markOf } from '../../src/puzzles/types.ts';
 import { aboutMe, whyNot, whyRight } from '../../src/puzzles/words.ts';
 
 test('the same number always gives the same position', () => {
-  expect(pointOf(12)).toEqual(pointOf(12));
-  const p = positionOf(12, 2);
-  expect(printOf(rallyAt(p))).toBe(printOf(rallyAt(positionOf(12, 2))));
-  expect(printOf(rallyAt(p))).not.toBe(printOf(rallyAt(positionOf(12, 3))));
+  expect(pointOf(11)).toEqual(pointOf(11));
+  const p = positionOf(11, 2);
+  expect(printOf(rallyAt(p))).toBe(printOf(rallyAt(positionOf(11, 2))));
+  expect(printOf(rallyAt(p))).not.toBe(printOf(rallyAt(positionOf(11, 3))));
 });
 
 describe('the set', () => {
