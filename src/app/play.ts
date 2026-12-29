@@ -102,6 +102,8 @@ const LOW = [[0.25, 'Low over the net: it often hits the tape.'], [0.1, 'Low ove
 const SHOWN = 0.35;
 /** Seconds that the lines to where the two of us go stay on the floor. */
 const NEWS = 1.1;
+/** Seconds of real time that the big word for a swipe is there. */
+const SAID = 1.1;
 /** How large the place to stand beside the court is, in metres. */
 const BESIDE = 0.8;
 /** What the place to stand is called, the first few times. */
@@ -169,8 +171,9 @@ export class Play {
   readonly coach = signal<'ready' | 'asking' | 'used'>('ready');
   /** What I called last in this point, and how many calls that makes. */
   readonly said = signal<{ what: Shout; nth: number } | null>(null);
-  /** The line we hold because I called that, until the end of the point or until I call something else. */
-  readonly holds = signal<'up' | 'back' | null>(null);
+  /** What we do because I called that, until the end of the point or until I call something else: the line we hold, and that we have changed sides. */
+  readonly holds = signal<readonly Shout[]>([]);
+  private shouts = 0;
   /** Seat the ball is flying to while a key point runs, or -1. */
   readonly next = signal(-1);
   /** How many points the montage is about. */
@@ -265,6 +268,7 @@ export class Play {
     if (this.session.rally) {
       this.announce();
       this.stakes.value = this.stakes.peek();
+      this.agree();
       // Somebody who comes in halfway needs a ball more to see what is going on.
       this.watch(Math.max(0, (this.session.film!.strokes.at(this.quiz ? -2 : -1)?.at ?? 0) - 0.4));
     } else this.between();
@@ -276,6 +280,7 @@ export class Play {
     this.director.on = { ...this.director.on, freeze: undefined, over: undefined, end: undefined, again: undefined, drag: undefined, undrag: undefined, swipe: undefined };
     this.director.target = null;
     this.director.marks = null;
+    this.director.invites = false;
     this.director.layers(null);
     this.director.setTags([]);
   }
@@ -380,6 +385,7 @@ export class Play {
         return;
       }
       batch(() => {
+        this.said.value = null;
         this.resumes.value = resumes;
         this.phase.value = 'live';
       });
@@ -497,8 +503,7 @@ export class Play {
 
   private opens(follows: boolean): void {
     this.session.begin();
-    this.said.value = null;
-    this.holds.value = null;
+    this.agree();
     this.lead.value = !settings.value.seen.includes('yours');
     this.director.target = null;
     this.hooks.changed();
@@ -523,6 +528,7 @@ export class Play {
   /** The rally runs, until I can hit the ball or the point is over. */
   private watch(from?: number): void {
     this.then = null;
+    this.said.value = null;
     this.resumes.value = null;
     this.phase.value = 'live';
     this.run(from);
@@ -562,15 +568,29 @@ export class Play {
 
   /** I swipe: up, back or swap. Returns whether that counts, because then the finger has done its work. */
   private call(what: Shout): boolean {
-    if (this.phase.peek() !== 'live' || this.resumes.peek() || !this.session.call(this.director.t, what)) return false;
+    const phase = this.phase.peek();
+    // Before the serve as well, as a plan for the point.
+    if (this.resumes.peek() || (phase !== 'live' && phase !== 'stakes' && this.telling !== 'swipe')) return false;
+    // It has just been explained, and here it is.
+    if (phase === 'tell') this.confirm();
+    if (!this.session.call(this.director.t, what)) return false;
     buzz(12);
     firstTime('swipe');
+    this.news = null;
+    const nth = ++this.shouts;
     batch(() => {
-      this.said.value = { what, nth: (this.said.peek()?.nth ?? 0) + 1 };
-      const { line } = this.session.agreed;
-      this.holds.value = line === null ? null : line === BACK ? 'back' : 'up';
+      this.said.value = { what, nth };
+      this.agree();
+    });
+    this.later(SAID, () => {
+      if (this.said.peek()?.nth === nth) this.said.value = null;
     });
     return true;
+  }
+
+  private agree(): void {
+    const { line, crossed } = this.session.agreed;
+    this.holds.value = [...(line === null ? [] : [line === BACK ? 'back' as const : 'up' as const]), ...(crossed ? ['swap' as const] : [])];
   }
 
   /** The clock is about to go on. */
@@ -719,16 +739,18 @@ export class Play {
       this.hint.value = { title: STOPS[id].title, text: STOPS[id].text };
       this.phase.value = 'tell';
     });
+    this.director.invites = id === 'swipe';
   }
 
   /** I let the ball go by, and take it at `when`. */
   letGo(when: When): void {
     if (this.phase.value !== 'shot') return;
     buzz(6);
-    this.learned();
     const { tx, ty } = this.decision.peek()!.choice;
     this.meant = this.movedTarget ? { ball: this.ball, x: tx, y: ty } : null;
     this.session.letGo(when);
+    // Only then: for somebody new it can take the later chances away.
+    this.learned();
     this.clear();
     this.watch();
   }
@@ -1051,6 +1073,7 @@ export class Play {
 
   /** Takes the questions off the screen. */
   private clear(): void {
+    this.director.invites = false;
     batch(() => {
       this.telling = null;
       this.lessonNow = null;

@@ -22,7 +22,7 @@ import { Bars } from './Bars.tsx';
 import { HelpButton } from './Help.tsx';
 import { ScoreBoard } from './Score.tsx';
 import { VIEWS, type View } from '../view/director.ts';
-import { Arrow, Back, Close, Deep, Down, Eye, Flat, Forward, Head, Menu, Rewind, Up, Whistle } from './icons.tsx';
+import { Arrow, Back, Close, Deep, Down, Eye, Flat, Forward, Head, Menu, Rewind, Sides, Up, Whistle } from './icons.tsx';
 
 export function MatchScreen() {
   const p = play.value;
@@ -31,8 +31,9 @@ export function MatchScreen() {
 }
 
 const VIEW_NAMES: Record<View, string> = { behind: 'From behind', head: 'Behind your head', above: 'From above', eyes: 'Through your own eyes' };
-/** What a swipe says. */
+/** What a swipe says, and what stays of it in the corner. */
 const SHOUTS: Record<Shout, string> = { up: 'Up', back: 'Back', swap: 'Swap' };
+const HOLDS = { up: [Up, 'Up'], back: [Down, 'Back'], swap: [Sides, 'Swapped'] } as const;
 const VIEW_ICONS = { behind: Deep, head: Head, above: Flat, eyes: Eye };
 
 function Court({ p }: { p: Play }) {
@@ -99,6 +100,14 @@ function Court({ p }: { p: Play }) {
   const again = p.again.value;
   const ask = p.asks.value && <button type="button" class="see-again" onClick={() => p.askAgain()}><Rewind />Watch again</button>;
   const skippable = LOOKING.has(phase) || p.given.value;
+  /** What I called with a swipe: a big word for a moment, and a small one for as long as it holds. */
+  const plan = (
+    <>
+      {p.holds.value.length > 0 && <p class="holds">{p.holds.value.map((what) => { const [Icon, text] = HOLDS[what]; return <span key={what}><Icon />{text}</span>; })}</p>}
+      {p.said.value && <p class="said" key={`said ${p.said.value.nth}`} role="status">{SHOUTS[p.said.value.what]}</p>}
+    </>
+  );
+
   return (
     <div class={running ? 'match running' : 'match'} data-teach={p.hint.value?.at}>
       <div class="head">
@@ -139,6 +148,7 @@ function Court({ p }: { p: Play }) {
 
       {phase === 'stakes' && stakes && (
         <div class="opening" role="status">
+          {plan}
           {ask}
           {p.meanwhile.value && <p class="auto"><Forward />{p.meanwhile.value}</p>}
           <div class="stakes">
@@ -152,8 +162,7 @@ function Court({ p }: { p: Play }) {
         <p class={next === me ? 'whose mine' : 'whose'} key={next}>{next === me ? 'Your ball' : `${names[next]}'s ball`}</p>
       )}
 
-      {phase === 'live' && p.holds.value && <p class="holds" key={p.said.value?.nth}>{p.holds.value === 'up' ? <Up /> : <Down />}{SHOUTS[p.holds.value]}</p>}
-      {phase === 'live' && p.said.value && <p class="said" key={`said ${p.said.value.nth}`} role="status">{SHOUTS[p.said.value.what]}</p>}
+      {phase === 'live' && plan}
 
       {phase === 'live' && p.resumes.value && (
         <div class="lower replay" role="status">

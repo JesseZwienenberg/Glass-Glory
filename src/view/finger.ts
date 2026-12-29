@@ -7,14 +7,14 @@ import type { Shout } from '../sim/formation.ts';
 export interface Track { x: number; y: number; t: number }
 
 /** Pixels that a finger moves in this many milliseconds before it is a swipe. Slower than that a thumb only lies there. */
-const LONG = 38;
+export const LONG = 38;
 const QUICK = 260;
 /**
- * How far it may lean before it is about something else, as height over width. A thumb goes around in an arc, so up and down get the most room:
- * that is what is called all the time, and changing sides by mistake is what costs the most. In between it says nothing yet.
+ * How far it may lean before it is about something else, as height over width. A thumb goes around in an arc, and one that goes aside
+ * bends the most. In between it says nothing yet.
  */
-const UPRIGHT = 0.8;
-const FLAT = 0.55;
+const UPRIGHT = 1.2;
+const FLAT = 0.9;
 
 /** What this way of a finger calls out, or null when that isn't clear. */
 export function swiped(track: readonly Track[]): Shout | null {

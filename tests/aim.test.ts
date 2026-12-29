@@ -10,10 +10,11 @@ import { setupFor } from './helpers.ts';
 vi.stubGlobal('matchMedia', () => ({ matches: false }));
 vi.stubGlobal('window', globalThis);
 const { Play } = await import('../src/app/play.ts');
+const { change, settings } = await import('../src/app/settings.ts');
 type Play = InstanceType<typeof Play>;
 
 /** Plays the points that matter, and calls `at` whenever I can hit the ball, and `runs` for every sixtieth of a second in between. */
-function decisions(seed: number, at: (p: Play, on: Events, layers: () => Layers) => void, runs?: (p: Play, director: Director) => void): void {
+function decisions(seed: number, at: (p: Play, on: Events, layers: () => Layers) => void, runs?: (p: Play, director: Director) => void, tells: (p: Play, on: Events) => void = (p) => p.confirm(), guided = false): void {
   vi.useFakeTimers();
   let live: Live | null = null;
   let layers: Layers | null = null;
@@ -29,13 +30,13 @@ function decisions(seed: number, at: (p: Play, on: Events, layers: () => Layers)
     roll: (_: unknown, o: PlayOptions) => { live = o.live ?? null; director.t = o.from ?? director.t; }, layers: (l: Layers | null) => { layers = l; }, setTags: () => {}, replay: () => {},
   } as unknown as Director;
   const s = new Session(newSave(setupFor(seed), 0));
-  const p = new Play(s, ['You', 'Bea', 'Cas', 'Dee'], director, { changed: () => {}, played: () => {}, done: () => {} });
+  const p = new Play(s, ['You', 'Bea', 'Cas', 'Dee'], director, { changed: () => {}, played: () => {}, done: () => {} }, null, null, guided);
   p.start();
   for (let n = 0; n < (runs ? 60000 : 3000) && !s.over; n++) {
     if (p.phase.value === 'shot') {
       at(p, director.on, () => layers!);
       if (p.phase.value === 'shot') p.confirm();
-    } else if (p.phase.value === 'tell') p.confirm();
+    } else if (p.phase.value === 'tell') tells(p, director.on);
     // The ball is already on its way while the screen still says what the point is worth.
     else if (['stakes', 'live'].includes(p.phase.value) && live && (s.moment().kind !== 'done' || (runs && director.t < s.film!.over!.at))) {
       const { due, tick, drive } = live as Live;
@@ -136,10 +137,82 @@ test('a swipe tells where we go and shows it for a moment, and nothing while tim
       if (!heard) return;
       n.swiped++;
       expect(p.said.value!.what).toBe(what);
-      expect(p.holds.value).toBe(s.agreed.line === null ? null : s.agreed.line === NET ? 'up' : 'back');
+      const { line, crossed } = s.agreed;
+      expect(p.holds.value).toEqual([...(line === null ? [] : [line === NET ? 'up' : 'back']), ...(crossed ? ['swap'] : [])]);
     });
   }
   expect(n.swiped).toBeGreaterThan(20);
   expect(n.shown).toBeGreaterThan(200);
   expect(n.deaf).toBeGreaterThan(20);
+});
+
+test('the big word for a swipe is there once, and not again when time goes on after my shot', () => {
+  let shots = 0;
+  let ball = -1;
+  let hit = false;
+  decisions(6, () => { hit = true; }, (p, d) => {
+    if (hit) {
+      shots++;
+      expect(p.said.value).toBeNull();
+    }
+    hit = false;
+    if (ball === p.session.since || d.t < p.session.since + 0.2) return;
+    ball = p.session.since;
+    if (d.on.swipe!('swap')) expect(p.said.value!.what).toBe('swap');
+  });
+  expect(shots).toBeGreaterThan(10);
+});
+
+test('a swipe while everybody walks to their places is a plan for the point', () => {
+  let planned = 0;
+  let point = -1;
+  decisions(7, () => {}, (p) => {
+    const { number } = p.session.save.open!;
+    if (point === number) {
+      if (p.session.rally!.shots > 1) expect(p.holds.value).toEqual(['up']);
+      return;
+    }
+    point = number;
+    p.phase.value = 'stakes';
+    expect(p.holds.value).toEqual([]);
+    expect(p.session.film!.strokes.length).toBeLessThan(2);
+    expect((p as unknown as { director: Director }).director.on.swipe!('up')).toBe(true);
+    planned++;
+  });
+  expect(planned).toBeGreaterThan(5);
+});
+
+test('whoever swipes at the lesson about it has done it, and time goes on', () => {
+  let told = 0;
+  change({ seen: settings.value.seen.filter((x) => x !== 'swipe') });
+  decisions(8, () => {}, () => {}, (p, on) => {
+    told++;
+    expect(p.hint.value!.title).toBe('Swipe to move');
+    expect(on.swipe!('up')).toBe(true);
+    expect(p.phase.value).toBe('live');
+    expect(p.said.value!.what).toBe('up');
+    expect(p.holds.value).toEqual(['up']);
+    expect(settings.value.seen).toContain('swipe');
+  });
+  expect(told).toBe(1);
+});
+
+test('letting the ball come on works, also when there is suddenly only one way left for somebody new', () => {
+  let waited = 0;
+  for (let seed = 1; seed <= 8; seed++) {
+    change({ seen: ['aim', 'later', 'power'] });
+    decisions(seed, (p) => {
+      const { later } = p.decision.value!;
+      if (!later.length) return;
+      waited++;
+      // From now on time only stands still for the easiest way.
+      change({ seen: ['aim', 'later'] });
+      p.letGo(later.at(-1)!);
+      expect(p.phase.value).toBe('live');
+      expect(p.session.moment().kind).toBe('run');
+      change({ seen: ['aim', 'later', 'power'] });
+    }, () => {}, undefined, true);
+  }
+  change({ seen: [] });
+  expect(waited).toBeGreaterThan(10);
 });
