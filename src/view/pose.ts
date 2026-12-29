@@ -9,7 +9,7 @@ import { moveFeet, type Coming, type Dancing, type Hip, type Place } from './fee
 import { B, holds, inside, orient, other, type Dims, type Figure, type Joints } from './figure.ts';
 import { farTo, lungeSteps, lungeSwing, lungeWay } from './lunge.ts';
 import { ACTS, type Act } from './manner.ts';
-import { ABOVE, AWAY, OVER, CARRIED, CARRY, NECK, RAISED, READY, RELAXED, SHORT, SLUMP, SPIN, SPLIT_FROM, SPLIT_TOP, SWINGS, TOGETHER, UP, comesBack, meets, upTo, type Cue, type Key, type N3, type Puppet, type Reaching, type Sides, type Swing, type SwingKind, type Swinging } from './motion.ts';
+import { ABOVE, AWAY, DOWN, OVER, CARRIED, CARRY, NECK, RAISED, READY, RELAXED, SHORT, SLUMP, SPIN, SPLIT_FROM, SPLIT_TOP, SWINGS, TOGETHER, UP, comesBack, downTo, meets, upTo, type Cue, type Key, type N3, type Puppet, type Reaching, type Sides, type Swing, type SwingKind, type Swinging } from './motion.ts';
 import { hurried, hurryFor, punchFor, punchOf, punches } from './punch.ts';
 import { baseYaw, mix, smooth, wrap, type P2 } from './space.ts';
 import { ALERT, PRO, SERVER, dip } from './strokes.ts';
@@ -137,12 +137,13 @@ function mixKey(a: Key, b: Key, s: number, d = s, of?: Sides): Key {
   return out;
 }
 
-/** The stroke for a ball at this height: a block goes straight up for one above the head. */
+/** The stroke for a ball at this height: a block goes straight up for one above the head, and is already down for one at the knees. */
 function swingAt(kind: SwingKind, y: number): Swinging {
-  const [usual, up, s] = [SWINGS[kind], UP[kind], upTo(kind, y)];
-  if (!up || s <= 0) return usual;
+  const [usual, up, down] = [SWINGS[kind], upTo(kind, y), downTo(kind, y)];
+  const [other, s] = up > 0 ? [UP[kind], up] : [DOWN[kind], down];
+  if (!other || s <= 0) return usual;
   const both = (a: Key, b: Key): Key => ({ ...mixKey(a, b, s), u: mix(a.u, b.u, s) });
-  return { prep: usual.prep.map((k, i) => both(k, up.prep[i]!)), hit: both({ ...usual.hit, u: 0, r: ZERO }, { ...up.hit, u: 0, r: ZERO }), after: usual.after.map((k, i) => both(k, up.after[i]!)) };
+  return { prep: usual.prep.map((k, i) => both(k, other.prep[i]!)), hit: both({ ...usual.hit, u: 0, r: ZERO }, { ...other.hit, u: 0, r: ZERO }), after: usual.after.map((k, i) => both(k, other.after[i]!)) };
 }
 
 /** Seconds from standing ready into a stroke, and back out of it. */

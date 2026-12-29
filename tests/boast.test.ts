@@ -27,10 +27,12 @@ const context = (seed: number, rating: number): ReturnType<typeof contextOf> => 
 };
 
 /** Moments in rallies of one level in which somebody has been passed and can still boast it. */
-function passed(rating: number, count: number): Rally[] {
+function passed(rating: number, count: number, rules: Rules = NOW): Rally[] {
   const out: Rally[] = [];
   for (let seed = 1; out.length < count && seed < 4000; seed++) {
-    const r = new Rally(context(seed, rating)).start(seed, seed % 4, seed % 2 === 0);
+    const ctx = context(seed, rating);
+    if (rules !== NOW) playBy(ctx, rules);
+    const r = new Rally(ctx).start(seed, seed % 4, seed % 2 === 0);
     while (!r.over) {
       if (r.contacts[Kind.Behind]!.ok) out.push(new Rally(r.ctx).copyFrom(r));
       r.play(decide(r, newChoice()));
@@ -41,7 +43,7 @@ function passed(rating: number, count: number): Rally[] {
 const good = passed(0, 240);
 /** Nothing else than the boast, or something between the legs for whoever has the flair. */
 const only = (r: Rally): boolean => r.contacts.every((c, k) => k === Kind.Behind || k === Kind.Legs || !c.ok);
-/** A smash that has only just bounced, and no ball that somebody ran after. */
+/** A smash that has only just bounced, and no ball that somebody ran after. Nobody boasts those any more, only in points from before `Rules.Braced`. */
 const hard = (r: Rally): boolean => r.contacts[Kind.Behind]!.speed > 12;
 /** Off one of the two glasses: a ball that is close to the one beside them can go off that one too. */
 const OFF_GLASS = ['boast', 'sidewall'];
@@ -51,7 +53,7 @@ describe('a ball that has passed somebody', () => {
   const out = Array.from({ length: KINDS + 1 }, () => new Contact());
   const legs = legsOf(makePlayer({ id: 'legs', rating: 2 }).attributes);
   /** A drive past somebody at the net, that bounces six metres from it and goes on to the glass. */
-  const drive = simulate(new Flight(), ph, 0, { x: 0, y: -3, z: 1.2, vx: 0, vy: 15, vz: 0.6, wx: 0, wy: 0, wz: 0 }, new Rng(1));
+  const drive = simulate(new Flight(), ph, 0, { x: 0, y: -3, z: 1.2, vx: 0, vy: 13, vz: 1, wx: 0, wy: 0, wz: 0 }, new Rng(1));
   const from = (x: number, y: number, delay = 0.25): Body => ({ x, y, vx: 0, vy: 0, delay, tx: x, ty: y, since: 0 });
   const find = (b: Body, f = drive): boolean => {
     findContacts(f, 1, b, legs, false, 0, 1, out);
@@ -81,7 +83,7 @@ describe('a ball that has passed somebody', () => {
     expect(old.physics.rescues).toBe(true);
     playBy(old, Rules.Spring);
     expect(old.physics.rescues).toBe(false);
-    const f = simulate(new Flight(), old.physics, 0, { x: 0, y: -3, z: 1.2, vx: 0, vy: 15, vz: 0.6, wx: 0, wy: 0, wz: 0 }, new Rng(1));
+    const f = simulate(new Flight(), old.physics, 0, { x: 0, y: -3, z: 1.2, vx: 0, vy: 13, vz: 1, wx: 0, wy: 0, wz: 0 }, new Rng(1));
     for (let x = 0; x < 6; x += 0.25) expect(find(from(x, 5), f)).toBe(false);
   });
 
@@ -103,7 +105,7 @@ describe('a ball that has passed somebody', () => {
 
   test('costs accuracy when it comes as hard as a smash, and only then', () => {
     let fast = 0;
-    for (const r of passed(0, 240)) {
+    for (const r of passed(0, 240, Rules.Astray)) {
       const { player } = r.ctx.seats[r.hitter]!;
       const c = r.contacts[Kind.Behind]!;
       const trouble = (rules: Rules): number => {
@@ -122,8 +124,8 @@ describe('a ball that has passed somebody', () => {
 
   test('can only be boasted, and mostly comes back over the net when somebody good does it', () => {
     // Enough of them for the shares below: 14 balls say nothing about 10 in 100.
-    const many = passed(0, 2500);
-    const tried = many.filter((r) => only(r) && !hard(r));
+    const many = passed(0, 2500, Rules.Astray);
+    const tried = passed(0, 1200).filter(only);
     expect(tried.length).toBeGreaterThan(250);
     const back = (list: readonly Rally[]): number => {
       let n = 0;
@@ -145,7 +147,7 @@ describe('a ball that has passed somebody', () => {
     expect(smashed.length).toBeGreaterThan(20);
     expect(back(smashed)).toBeLessThan(best - 0.1);
     expect(back(smashed)).toBeGreaterThan(0.15);
-    expect(back(passed(7, 240).filter((r) => only(r) && !hard(r)))).toBeLessThan(best - 0.15);
+    expect(back(passed(7, 240).filter((r) => only(r)))).toBeLessThan(best - 0.15);
   });
 });
 

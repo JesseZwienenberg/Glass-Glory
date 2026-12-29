@@ -114,6 +114,11 @@ export const Rules = {
   Early: 45,
   /** A ball that the fence threw off can be played by whoever it comes to, from where they stand by the time that they see it. */
   Astray: 46,
+  /**
+   * A boast off the own back glass is for a ball that somebody ran after. A smash or a hard volley at whoever is at the back is blocked before it gets
+   * to the glass, or left for after it.
+   */
+  Braced: 47,
   /** After a moment of "yours or mine?" the partner takes the ball when whoever goes for it is too late. */
   Shared: 48,
 } as const;

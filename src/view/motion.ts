@@ -241,6 +241,22 @@ export const UP: Partial<Record<SwingKind, Swinging & { at: P2 }>> = {
 /** From 0 to 1: how much of that a block of a ball at this height is. */
 export const upTo = (kind: SwingKind, y: number): number => (UP[kind] ? smooth((y - 1.5) / 0.7) : 0);
 
+/** A block of a ball at the knees: the racket is already down there, with the hand above it. From the chest it would have to go down and up again in no time. */
+export const DOWN: Partial<Record<SwingKind, Swinging>> = {
+  block: {
+    prep: [{ u: -0.16, r: [-0.4, 0.8, 0.46], d: [-0.68, 0.02, 0.42], l: [0.28, 1.02, 0.42], twist: -0.12, pitch: 0.28, low: 0.28 }],
+    hit: { d: [-0.72, -0.3, 0.42], l: [0.34, 0.98, 0.34], twist: -0.08, pitch: 0.3, low: 0.32 },
+    after: [{ u: 0.09, r: [-0.46, 0.72, 0.42], d: [-0.74, -0.1, 0.24], l: [0.36, 0.98, 0.32], twist: -0.14, pitch: 0.28, low: 0.32 }],
+  },
+  bhblock: {
+    prep: [{ u: -0.16, r: [0.18, 0.8, 0.48], d: [0.68, 0.02, 0.42], l: [0.42, 1.0, 0.32], twist: 0.16, pitch: 0.28, low: 0.28 }],
+    hit: { d: [0.72, -0.3, 0.42], l: [0.46, 0.96, 0.12], twist: 0.14, pitch: 0.3, low: 0.32 },
+    after: [{ u: 0.09, r: [0.24, 0.72, 0.42], d: [0.74, -0.1, 0.24], l: [0.46, 0.96, 0.14], twist: 0.2, pitch: 0.28, low: 0.32 }],
+  },
+};
+/** From 0 to 1: how much of that a block of a ball at this height is. */
+export const downTo = (kind: SwingKind, y: number): number => (DOWN[kind] ? 1 - smooth((y - 0.5) / 0.5) : 0);
+
 /** What a body does at a hit because the arm doesn't reach the ball: the way the hips go, and the back around an axis as long as the angle. */
 export interface Reaching { t: number; for: string; hips: P3; back: P3; to: { hips: P3; back: P3 } }
 

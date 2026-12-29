@@ -76,7 +76,21 @@ export const BEHIND = {
   enough: 0.25,
   /** Their last long step (`Legs.lunge`) takes them this many times as far as for any other ball: they run on and only have to flick it back. */
   lunge: 1.2,
+  /**
+   * It is a ball that they ran after: they need `turns` seconds since they have read it to turn around and get there, and one that is faster than `fast` metres per second
+   * at the racket is a smash or a hard volley on its way to the glass. That one is blocked before it (see `BRACE`), or left for after it.
+   */
+  turns: 0.8,
+  fast: 11,
 };
+/** Whether there is a boast in this ball, for one that has come this fast and this long after they had read it. */
+export const boastable = (speed: number, time: number): boolean => speed <= BEHIND.fast && time >= BEHIND.turns;
+/**
+ * A hard ball at whoever is at the back, `from` this many metres from the net. It is too fast for a stroke (see `lateFor`), but the racket is there in time, up to `high` metres: they put it in
+ * front of the ball before that gets to the glass, and that is all. So it is a reflex, `reflex` of one at the least. It counts for `worth` of the comfort of any other ball,
+ * and only when there is no way that is better than `LAST_DITCH.enough`: whoever can wait for it to come off the glass does that.
+ */
+export const BRACE = { from: 5.5, high: 1.5, low: 0.4, worth: 0.1, reflex: 0.8 };
 /**
  * A ball that is just out of reach: with a last long step and everything stretched they get a racket on it after all, `Legs.lunge` metres further than for a stroke. Only for a ball
  * that they can't get in any better way than `enough`, no higher than `high`, and the last bit of the way takes a second for every `speed` metres. It counts for `worth` of the comfort of any other
@@ -280,6 +294,8 @@ export class Contact {
   skims = false;
   /** See `Physics.angles`. */
   angles = false;
+  /** See `Physics.braced`: the rules, for every ball. The ones that are blocked like that are the volleys at the back with a `reflex` of `BRACE.reflex` or more. */
+  braced = false;
   /** See `Flight.guarded`. */
   guarded = false;
   /** What makes this ball hard for this player; filled in by `gauge` in shots.ts. */
@@ -359,6 +375,7 @@ export class Contact {
     this.arm = o.arm;
     this.skims = o.skims;
     this.angles = o.angles;
+    this.braced = o.braced;
     this.guarded = o.guarded;
     this.trouble = o.trouble;
     this.paceTrouble = o.paceTrouble;
@@ -511,6 +528,10 @@ const liked = { pick: 0, i: 0, score: 0, slack: 0 };
 const farIndex = new Int32Array(KINDS);
 const farScore = new Float64Array(KINDS);
 const farthest = new Float64Array(KINDS);
+/** And for a hard ball that they can only put the racket in front of, out of the air. */
+const stopIndex = new Int32Array(KINDS);
+const stopScore = new Float64Array(KINDS);
+const stopSlack = new Float64Array(KINDS);
 const lured: Body = { x: 0, y: 0, vx: 0, vy: 0, delay: 0, tx: 0, ty: 0, since: 0 };
 const waker: Body = { ...lured };
 const seer: Body = { ...lured };
@@ -539,6 +560,7 @@ export function findContacts(
   // The best moment for a volley when the net doesn't count.
   let comfiest = 0;
   farScore.fill(0);
+  stopScore.fill(0);
   const lunges = legs.lunge > 0;
   // When and from where they would run out of the court.
   const doubts = f.leftT < Infinity && !own;
@@ -608,7 +630,10 @@ export function findContacts(
     let seen = since < 0 ? Infinity : f.rattles ? strayedBy(f, since, legs, trail !== null) : since - legs.reaction;
     if (strays && seen < slack && f.t[i]! > seer.since) seen = Math.max(seen, f.t[i]! - seer.since - timeToReach(seer, legs, x, y, legs.stretch));
     if (slack > seen) slack = seen;
-    if (depth > behind && depth < HALF_LENGTH - BEHIND.glass && Math.abs(x) < HALF_WIDTH - BEHIND.glass && stage > 0 && z < BEHIND.high) {
+    if (
+      depth > behind && depth < HALF_LENGTH - BEHIND.glass && Math.abs(x) < HALF_WIDTH - BEHIND.glass && stage > 0 && z < BEHIND.high &&
+      (!f.braced || boastable(Math.hypot(f.vx[i]!, f.vy[i]!, f.vz[i]!), time))
+    ) {
       const deeper = depth - body.y * back;
       // How far away it still is when they get to it, and how much of that is behind them.
       const left = legs.stretch - Math.max(0, slack) * legs.topSpeed;
@@ -644,6 +669,16 @@ export function findContacts(
       slack -= late;
     }
     if (slack <= 0) {
+      // The legs are in time and the stroke is not: at the back they still get a racket in front of it.
+      if (f.braced && late > 0 && slack + late > 0 && stage === 0 && depth > BRACE.from && z < BRACE.high && z > BRACE.low) {
+        const score = BRACE.worth * heightScore(kind, z, f.arm);
+        if (score > stopScore[kind]!) {
+          stopScore[kind] = score;
+          stopIndex[kind] = i;
+          stopSlack[kind] = slack + late;
+        }
+        continue;
+      }
       if (!lunges || beyond || i >= goes || seen <= 0 || z > LAST_DITCH.high) continue;
       const left = f.t[i]! - body.since - hold - late;
       const short = shortBy(body, legs, x, y, left) - legs.stretch;
@@ -682,6 +717,7 @@ export function findContacts(
     }
   }
 
+  const easy = bestScore.some((v, k) => k !== Kind.Behind && k !== Kind.Legs && v > LAST_DITCH.enough);
   // Nobody throws themselves at a ball that they can also just hit.
   if (lunges && !bestScore.some((v, k) => v > (k === Kind.Behind || k === Kind.Legs ? LAST_DITCH.boast : LAST_DITCH.enough)))
     for (let k = 0; k < KINDS; k++) {
@@ -692,6 +728,17 @@ export function findContacts(
       bestSlack[k] = 0;
     }
   else farScore.fill(0);
+  // Nor in front of one that comes back to them off the glass.
+  if (easy) stopScore.fill(0);
+  else
+    for (let k = 0; k < KINDS; k++) {
+      if (stopScore[k]! <= bestScore[k]!) stopScore[k] = 0;
+      if (stopScore[k] === 0) continue;
+      farScore[k] = 0;
+      bestScore[k] = stopScore[k]!;
+      bestIndex[k] = stopIndex[k]!;
+      bestSlack[k] = stopSlack[k]!;
+    }
   if (bestScore[Kind.Behind]! > 0 && bestScore.some((v, k) => k !== Kind.Behind && k !== Kind.Legs && v > BEHIND.enough)) bestScore[Kind.Behind] = 0;
   // Nobody shows off with a ball that they can play at ease.
   if (bestScore[Kind.Behind] === 0) bestScore[Kind.Legs] = 0;
@@ -725,6 +772,7 @@ export function findContacts(
     c.arm = f.arm;
     c.skims = f.skims;
     c.angles = f.angles;
+    c.braced = f.braced;
     c.guarded = f.guarded;
     c.t = f.t[i]!;
     c.x = f.x[i]!;
@@ -746,6 +794,7 @@ export function findContacts(
     c.comfort = score;
     c.time = c.t - read;
     c.reflex = f.human && (k === Kind.Volley || k === Kind.Ground) ? reflexOf(c.time - armTime(Math.min(legs.stretch, Math.hypot(c.x - body.x, c.y - body.y)), c.z) - (c.lunge * legs.lunge) / LAST_DITCH.speed, f.ready) : 0;
+    if (stopScore[k]! > 0) c.reflex = Math.max(BRACE.reflex, c.reflex);
     c.scant = f.human && (k === Kind.Overhead || (k === Kind.High && c.walls === 0)) ? scantOf(c.time, k === Kind.High ? Infinity : -c.vz, f.drops) : 0;
     c.brisk = f.drops && ((k === Kind.Overhead && -c.vz < DROPS.falls) || ((k === Kind.Overhead || (k === Kind.High && c.walls === 0)) && c.time < DROPS.time));
     c.walk = walkingUp(trail?.[0] ?? body, trail ? body : null, legs, c.t, back);

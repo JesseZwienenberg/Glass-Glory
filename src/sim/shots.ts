@@ -1,5 +1,5 @@
 import { GATE, HALF_LENGTH, HALF_WIDTH, facing, netHeight, sideFenceHeight, sideGlassHeight } from './court.ts';
-import { ARM, BY_NET, HOOK, Kind, LEAP, PREPARED, atFoot, awkwardOf, hardOf, jamOf, lowOf, midwayOf, pinnedOf, rushOf, type Contact } from './contact.ts';
+import { ARM, BY_NET, HOOK, Kind, LEAP, PREPARED, atFoot, awkwardOf, boastable, hardOf, jamOf, lowOf, midwayOf, pinnedOf, rushOf, type Contact } from './contact.ts';
 import { CRAFT, NOW, Rules, averageOf, besides, dialsOf, greenIn, greenOf } from './craft.ts';
 import { freeFlight, type Launch, type Physics } from './physics.ts';
 import { NONE, qualitiesOf, qualityIn, type Qualities } from './qualities.ts';
@@ -1267,6 +1267,9 @@ const SIDES = new Map<readonly ShotSpec[], readonly ShotSpec[]>();
 const overheads = (c: Contact): readonly ShotSpec[] =>
   c.time < PREPARED.calm || (c.time < Infinity && c.kind === Kind.Overhead && -c.vz < PREPARED.drops) ? HASTY : c.brisk ? BRISK : c.arm && c.z > ARM.side ? JUMP : HIGH;
 
+/** Whether there is time to turn around with it and hit it into the glass. */
+const turnsAway = (c: Contact): boolean => !c.braced || boastable(c.speed, c.time);
+
 function usualShots(c: Contact, isReturn: boolean): readonly ShotSpec[] {
   const depth = Math.abs(c.y);
   if (atFoot(c)) return lobable(c) ? LIFTS : JUST_LIFT;
@@ -1293,13 +1296,13 @@ function usualShots(c: Contact, isReturn: boolean): readonly ShotSpec[] {
       return HOOKED;
     case Kind.Ground:
       if (isReturn) return RETURN;
-      if (depth > 8.4) return GLASS_TIGHT;
+      if (depth > 8.4) return turnsAway(c) ? GLASS_TIGHT : GROUNDS;
       return depth < DROP_FROM ? SHORT_GROUNDS : GROUNDS;
     default:
       if (isReturn) return RETURN;
       // A bajada is for a ball that comes back high off the glass behind them.
       if (c.z > 1.25 && depth < 8.6 && !c.aside) return GLASS_HIGH;
-      return depth > 8.4 ? GLASS_TIGHT : GLASS;
+      return depth > 8.4 && turnsAway(c) ? GLASS_TIGHT : GLASS;
   }
 }
 

@@ -114,6 +114,8 @@ export interface Physics {
   early: boolean;
   /** What the fence throws off can be played from wherever somebody stands when they see it, see `STRAY`. False for points from before that: then only by whoever caught up with it from where it should have come. */
   astray: boolean;
+  /** Nobody boasts a hard ball, and at the back they get a racket in front of one before the glass, see `BRACE`. False for points from before that: then a boast was all there was. */
+  braced: boolean;
   windX: number;
   windY: number;
 }
@@ -155,6 +157,7 @@ export function physicsOf(c: Conditions): Physics {
     drops: true,
     early: true,
     astray: true,
+    braced: true,
     settled: true,
     windX: c.indoor ? 0 : c.windX,
     windY: c.indoor ? 0 : c.windY,
@@ -313,6 +316,8 @@ export class Flight {
   early = true;
   /** `Physics.astray` of the point it was hit in. */
   astray = true;
+  /** `Physics.braced` of the point it was hit in. */
+  braced = true;
   /** `Physics.steep` of the point it was hit in. */
   steep = true;
   /** `Physics.settled` of the point it was hit in. */
@@ -780,6 +785,7 @@ export function simulate(out: Flight, ph: Physics, team: number, l: Launch, rng:
   out.drops = ph.drops;
   out.early = ph.early;
   out.astray = ph.astray;
+  out.braced = ph.braced;
   out.settled = ph.settled;
   out.steep = ph.steep;
   out.chased = ph.chased;
