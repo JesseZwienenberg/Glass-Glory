@@ -3,7 +3,6 @@ import * as THREE from 'three';
 import { describe, expect, test } from 'vitest';
 import { bodyOf, dress } from '../src/data/cast.ts';
 import { ballOn, comingUp, newFilm, place, shoot, type Film } from '../src/match/film.ts';
-import { Helm, wayOut } from '../src/match/helm.ts';
 import { clampTarget, waysOf } from '../src/match/options.ts';
 import { Contact, KINDS, Kind, findContacts, standAt } from '../src/sim/contact.ts';
 import { contextOf, playBy } from '../src/sim/context.ts';
@@ -394,30 +393,5 @@ describe('the bodies on screen', () => {
       }
     }
     expect(outside).toBeGreaterThan(400);
-  });
-});
-
-describe('my own player', () => {
-  const at = (x: number, y: number) => ({ x, y, vx: 0, vy: 0 });
-  const exit = { side: 1, x: 8, y: 2 } as const;
-
-  test('goes out to the ball when I push that way or to the gate, and not otherwise', () => {
-    expect(wayOut(0, at(2, -4), 1, 0, exit)).toEqual([8, 2, 1]);
-    expect(wayOut(0, at(2, -4), 0.6, 0.8, exit)).toEqual([8, 2, 1]);
-    expect(Math.abs(wayOut(0, at(2, -4), -1, 0, exit)[0])).toBeLessThan(HALF_WIDTH);
-    expect(Math.abs(wayOut(0, at(2, -4), 0, -1, exit)[0])).toBeLessThan(HALF_WIDTH);
-    // Without a ball out there the fence is the end.
-    expect(wayOut(0, at(2, -4), 1, 0)[0]).toBeLessThan(HALF_WIDTH);
-  });
-
-  test('stays outside when I let go there, and comes back in when I push back', () => {
-    const helm = new Helm(0);
-    helm.set({ kind: 'push', x: 1, y: 0 });
-    helm.next(1, 0.5, at(6, -1), exit);
-    helm.set({ kind: 'off' });
-    expect(isOutside(helm.next(1.2, 0.5, at(6.4, -1), exit)![0])).toBe(true);
-    const [x, y] = wayOut(0, at(8, 2), -1, 0, exit);
-    expect(isOutside(x)).toBe(false);
-    expect(y).toBeLessThan(0);
   });
 });

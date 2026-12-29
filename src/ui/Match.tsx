@@ -3,8 +3,9 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { Kind } from '../sim/contact.ts';
 import { teamOf } from '../sim/court.ts';
 import { SHOT_SPECS, SPINS, dropsFrom } from '../sim/shots.ts';
+import type { Shout } from '../sim/formation.ts';
 import type { Shot } from '../sim/types.ts';
-import { DROP_TEXT, HARD_OR_DROP, ONLY_LOB, POWER_TEXT, SHOT_TEXT, laterText, shotText } from '../data/shots.ts';
+import { DROP_TEXT, HARD_OR_DROP, ONLY_LOB, POWER_TEXT, laterText, shotText } from '../data/shots.ts';
 import { spinName, spinSays } from '../match/explain.ts';
 import type { Rise } from '../match/film.ts';
 import { describeContact, dialsOn, fromFoot, onlyLob, powerOf, shotsAt, usualSpin } from '../match/options.ts';
@@ -21,7 +22,7 @@ import { Bars } from './Bars.tsx';
 import { HelpButton } from './Help.tsx';
 import { ScoreBoard } from './Score.tsx';
 import { VIEWS, type View } from '../view/director.ts';
-import { Arrow, Back, Close, Deep, Eye, Flat, Forward, Head, Menu, Rewind, Whistle } from './icons.tsx';
+import { Arrow, Back, Close, Deep, Down, Eye, Flat, Forward, Head, Menu, Rewind, Up, Whistle } from './icons.tsx';
 
 export function MatchScreen() {
   const p = play.value;
@@ -30,6 +31,8 @@ export function MatchScreen() {
 }
 
 const VIEW_NAMES: Record<View, string> = { behind: 'From behind', head: 'Behind your head', above: 'From above', eyes: 'Through your own eyes' };
+/** What a swipe says. */
+const SHOUTS: Record<Shout, string> = { up: 'Up', back: 'Back', swap: 'Swap' };
 const VIEW_ICONS = { behind: Deep, head: Head, above: Flat, eyes: Eye };
 
 function Court({ p }: { p: Play }) {
@@ -55,7 +58,6 @@ function Court({ p }: { p: Play }) {
   const { me, names } = p.names;
   useBack(p.quiz ? goPuzzles : retry.value ? endRetry : undefined, LAYER.page);
 
-  const sticks = settings.value.controls === 'sticks';
   const { decision } = p;
   const listed = phase === 'shot' && decision.value !== null && !decision.value.picked;
 
@@ -69,12 +71,6 @@ function Court({ p }: { p: Play }) {
   }, [turnable]);
   const { numbers } = settings.value;
   useEffect(() => p.refresh(), [numbers, p]);
-  useEffect(() => {
-    theDirector().sticks = sticks;
-    // Changed while the list was on screen: the other controls have none.
-    if (!sticks && listed) p.pickShot(decision.peek()!.choice.shot);
-  }, [sticks, listed, p]);
-
   // The camera leaves room for exactly what the interface needs.
   useEffect(() => {
     if (!deciding || !score.current || !foot.current) return;
@@ -104,7 +100,7 @@ function Court({ p }: { p: Play }) {
   const ask = p.asks.value && <button type="button" class="see-again" onClick={() => p.askAgain()}><Rewind />Watch again</button>;
   const skippable = LOOKING.has(phase) || p.given.value;
   return (
-    <div class={running ? 'match running' : 'match'} data-teach={p.hint.value?.at} data-controls={settings.value.controls}>
+    <div class={running ? 'match running' : 'match'} data-teach={p.hint.value?.at}>
       <div class="head">
         <div class="corner">
           <div ref={score}>
@@ -139,7 +135,7 @@ function Court({ p }: { p: Play }) {
         </div>
       </div>
 
-      {skippable && <button type="button" class="skip" aria-label="Go on" onPointerDown={(e) => theDirector().rests(e)} onClick={() => p.tap()} />}
+      {skippable && <button type="button" class="skip" aria-label="Go on" onClick={() => p.tap()} />}
 
       {phase === 'stakes' && stakes && (
         <div class="opening" role="status">
@@ -155,6 +151,9 @@ function Court({ p }: { p: Play }) {
       {phase === 'live' && !p.practice && next >= 0 && teamOf(next) === teamOf(me) && (
         <p class={next === me ? 'whose mine' : 'whose'} key={next}>{next === me ? 'Your ball' : `${names[next]}'s ball`}</p>
       )}
+
+      {phase === 'live' && p.holds.value && <p class="holds" key={p.said.value?.nth}>{p.holds.value === 'up' ? <Up /> : <Down />}{SHOUTS[p.holds.value]}</p>}
+      {phase === 'live' && p.said.value && <p class="said" key={`said ${p.said.value.nth}`} role="status">{SHOUTS[p.said.value.what]}</p>}
 
       {phase === 'live' && p.resumes.value && (
         <div class="lower replay" role="status">
@@ -185,7 +184,7 @@ function Court({ p }: { p: Play }) {
       {phase === 'replay' && again && <Replay again={again} whole={() => p.fromStart()} />}
 
       <div class="foot" ref={foot}>
-        {phase === 'shot' && decision.value && (listed && sticks ? <List p={p} d={decision.value} /> : <Panel p={p} d={decision.value} sticks={sticks} />)}
+        {phase === 'shot' && decision.value && (listed ? <List p={p} d={decision.value} /> : <Panel p={p} d={decision.value} />)}
         {phase === 'tell' && p.hint.value && <Tell p={p} hint={p.hint.value} />}
       </div>
       {p.quiz && weighing.value && <p class="again" role="status">Weighing your answer</p>}
@@ -228,61 +227,37 @@ const calledOf = (d: Decision, s: Shot): { name: string; note: string } => {
 
 /** Time stands still, and first there is only this: what do I play? Where and how come after it. */
 function List({ p, d }: { p: Play; d: Decision }) {
-  const { shots } = shotsAt(d.ways);
+  const shots = shotsAt(d.ways);
   const hint = p.hint.value;
   const mark = (s: Shot): string => (d.advice?.choice.shot === s ? 'Coach' : !d.advice && d.safe === s ? 'Safe' : '');
   return (
     <div class="panel list">
       {(d.advice || hint) && <div class="says">{d.advice ? <p class="advice">“{p.caption.value}”</p> : <Lesson hint={hint!} />}</div>}
-      <div class={`shotlist ${shots.length + d.later.length + (d.mate ? 1 : 0) > 3 ? 'many' : ''}`} role="group" aria-label="What do you play?">
+      <div class={`shotlist ${shots.length + d.later.length > 3 ? 'many' : ''}`} role="group" aria-label="What do you play?">
         {shots.map((s) => {
           const { name, note } = calledOf(d, s);
           return <button type="button" key={s} onClick={() => p.pickShot(s)}><strong>{name}{mark(s) && <em>{mark(s)}</em>}</strong><small>{note}</small></button>;
         })}
         {d.later.map((w) => <button type="button" key={w} class="later" onClick={() => p.letGo(w)}><strong>{laterText(w, d.flies).name}</strong><small>{laterText(w, d.flies).note}</small></button>)}
-        {d.mate && <button type="button" class="later" onClick={() => p.letGo(null)}><strong>Leave it to {d.mate}</strong><small>It was coming to them</small></button>}
       </div>
     </div>
   );
 }
 
-function Panel({ p, d, sticks }: { p: Play; d: Decision; sticks: boolean }) {
+function Panel({ p, d }: { p: Play; d: Decision }) {
   const { choice, ways } = d;
   const way = ways.find((w) => w.kind === choice.contact)!;
   const serve = choice.contact === Kind.Serve;
   const hint = p.hint.value;
-  const back = sticks && !serve;
+  const back = !serve;
   const called = calledOf(d, choice.shot);
   useBack(back ? () => p.unpick() : undefined, LAYER.slip);
-  // What I can play first, then the ball I can still let go, then what is out of the question. More than five stand in two rows.
-  const { shots, blocked: no } = shotsAt(ways);
-  const free = shots.length + d.later.length + (d.mate ? 1 : 0);
-  const columns = free > 5 ? Math.ceil(free / 2) : 5;
-  const blocked = no.slice(0, Math.max(0, (free > 5 ? 2 * columns : 5) - free));
-  const cells = free > 5 ? columns : free + blocked.length;
   return (
     <div class="panel">
       {back && (
         <button type="button" class="unpick" aria-label={`${called.name}. Back to the list`} onClick={() => p.unpick()}>
           <Back /><strong>{called.name}</strong><small>Other shot</small>
         </button>
-      )}
-      {!serve && !sticks && (
-        <div class="shots" style={{ '--cells': cells }} role="group" aria-label="Shot">
-          {shots.map((s) => (
-            <button type="button" key={s} aria-pressed={s === choice.shot} onClick={() => p.pickShot(s)}>
-              <strong>{calledOf(d, s).name}</strong>
-            </button>
-          ))}
-          {d.later.map((w) => <button type="button" key={w} class="later" onClick={() => p.letGo(w)}>{laterText(w, d.flies).name}</button>)}
-          {d.mate && <button type="button" class="later" onClick={() => p.letGo(null)}>Leave it to {d.mate}</button>}
-          {blocked.map((b) => (
-            <div class="blocked" key={b.shot} aria-disabled="true">
-              <strong>{SHOT_TEXT[b.shot].name}</strong>
-              <small>{b.reason}</small>
-            </div>
-          ))}
-        </div>
       )}
       {d.signs.length > 0 && (
         <ul class="at-work" aria-label="Your signatures">

@@ -25,22 +25,20 @@ function* moments(s: Session) {
 }
 
 describe('the decision screen', () => {
-  test('offers two to six shots, and what it greys out is really impossible', () => {
-    let blocked = 0;
+  test('offers two to six shots, and all of them can be played', () => {
+    let ways = 0;
     for (const { r } of moments(match)) {
       for (const w of waysOf(r)) {
         if (w.kind === Kind.Serve) continue;
         // A ball that has passed me leaves the boast and nothing else.
         expect(w.shots.length).toBeGreaterThanOrEqual(w.kind === Kind.Behind ? 1 : 2);
         expect(w.shots.length).toBeLessThanOrEqual(6);
-        for (const b of w.blocked) {
-          blocked++;
-          expect(w.shots).not.toContain(b.shot);
-          expect(b.reason.length).toBeGreaterThan(4);
-        }
+        ways++;
+        const legal = legalShots(r.contacts[w.kind]!, r.shots === 1).map((x) => x.name);
+        for (const shot of w.shots) expect(legal).toContain(shot);
       }
     }
-    expect(blocked).toBeGreaterThan(0);
+    expect(ways).toBeGreaterThan(0);
   });
 
   test('starts from a choice that is legal and usually good enough', () => {
@@ -232,13 +230,6 @@ describe('the decision screen', () => {
     }
     expect(count.hard[1]! / count.hard[0]!).toBeLessThan(count.easy[1]! / count.easy[0]! - 0.05);
   });
-
-  test('never greys out a shot the engine allows', () => {
-    for (const { r } of moments(match)) for (const w of waysOf(r)) {
-      const legal = legalShots(r.contacts[w.kind]!, r.shots === 1).map((s) => s.name);
-      for (const b of w.blocked) expect(legal).not.toContain(b.shot);
-    }
-  });
 });
 
 describe('the analysis', () => {
@@ -302,9 +293,8 @@ describe('one thing at a time', () => {
       // Letting the first one go by leaves the rest.
       expect(chancesOf(r, new Set([all[0]!.when])).map((c) => c.when)).toEqual(all.slice(1).map((c) => c.when));
       for (const c of all) {
-        const { shots, blocked } = shotsAt(c.ways);
+        const shots = shotsAt(c.ways);
         for (const s of shots) expect(wayFor(c.ways, s, c.ways[0]!.kind).shots).toContain(s);
-        for (const b of blocked) expect(shots).not.toContain(b.shot);
         expect(plainChoice(r, c.ways.map((w) => w.contact)).contact).toBe(c.best.kind);
       }
     }

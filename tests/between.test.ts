@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { describe, expect, test } from 'vitest';
 import { bodyOf, dress } from '../src/data/cast.ts';
-import { place, type Film } from '../src/match/film.ts';
+import { place, type Film, wander } from '../src/match/film.ts';
 import { Session, newSave } from '../src/match/session.ts';
 import { HALF_WIDTH, teamOf } from '../src/sim/court.ts';
 import { endsSwapped } from '../src/sim/score.ts';
@@ -164,8 +164,8 @@ describe('after the ball that decides the point', () => {
   const ball = { x: 0, y: 1, z: 0 };
   const dt = 1 / 60;
 
-  test('nobody jumps when I go on steering, and once the ball is dead my player goes on alone', () => {
-    let steered = 0;
+  test('nobody jumps when I go on calling, and once the ball is dead nobody listens', () => {
+    let called = 0;
     for (const seed of [3, 4, 5]) {
       const s = new Session(newSave(setupFor(seed), 0));
       for (let n = 0; ; n++) {
@@ -177,13 +177,17 @@ describe('after the ball that decides the point', () => {
         const film = s.film!;
         const over = film.over!.at;
         const from = film.strokes.at(-1)!.at + 0.1;
-        // A thumb that keeps pushing the same way, as it does at the end of a rally.
-        const [x, y] = [n % 2 ? 4 : -4, n % 3 ? -1.5 : -8];
+        const whats = n % 3 ? (['up', 'swap'] as const) : (['back', 'up'] as const);
+        let next = from + 0.1;
         let was: Step[] | null = null;
         let dead: object | null = null;
         for (let t = from; t < closes(s.film!, LINGER); t += dt) {
-          if (t < over) steered++;
-          s.steer(t, x, y);
+          if (t >= next) {
+            const heard = s.call(t, whats[Math.floor(t * 3) % 2]!);
+            expect(heard).toBe(t < over);
+            if (heard) called++;
+            next += 0.3;
+          }
           if (t >= over) expect((dead ??= film.over!)).toBe(film.over);
           troupe.update(film, t, dt, ball);
           const now = troupe.steps();
@@ -196,10 +200,10 @@ describe('after the ball that decides the point', () => {
         s.finish();
       }
     }
-    expect(steered).toBeGreaterThan(500);
+    expect(called).toBeGreaterThan(20);
   });
 
-  test('where I ran to is where I walk from', () => {
+  test('where I was sent is where I walk from', () => {
     const s = new Session(newSave(setupFor(6), 0));
     s.skip();
     s.begin();
@@ -208,8 +212,7 @@ describe('after the ball that decides the point', () => {
     const film = s.film!;
     const before = { five: fiveOf(film)!, walk: walkAfter(film)! };
     const t = film.strokes.at(-1)!.at + 0.05;
-    place(film, 0, t, spot);
-    s.steer(t, spot.x > 0 ? -4 : 4, -5);
+    wander(film, 0, t, film.strokes.at(-1)!.after[0]!.x > 0 ? -4 : 4, -5);
     expect(fiveOf(film)).not.toBe(before.five);
     expect(walkAfter(film)).not.toBe(before.walk);
     expect(fiveOf(film)!.at).toBeGreaterThan(film.over!.at);

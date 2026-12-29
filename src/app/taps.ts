@@ -15,7 +15,7 @@ export const strayed = (last: Tap | null, now: Tap): boolean =>
 /** Milliseconds in which nobody can have seen what has just come up. */
 const RISING = 350;
 let risen = -Infinity;
-/** The buttons of a stop come up by themselves, and maybe right under a thumb that was running. */
+/** The buttons of a stop come up by themselves, and maybe right under a thumb that was swiping. */
 export const rising = (): void => {
   risen = performance.now();
 };
@@ -25,7 +25,7 @@ export const unseen = (at: number, since: number): boolean => at - since < RISIN
 const SLIP = 24;
 
 /**
- * A browser only makes a click for a finger that is alone on the screen. A thumb that is still steering should not keep the other one
+ * A browser only makes a click for a finger that is alone on the screen. A thumb that is still looking around should not keep the other one
  * from pressing a button, so with two of them we make the click ourselves.
  */
 function manyFingers(): void {
@@ -55,8 +55,6 @@ let last: Tap | null = null;
 let echo = false;
 /** A slider moves as soon as it is touched, so there is no click to stop. */
 const slides = (e: Event): boolean => e.target instanceof HTMLInputElement && e.target.type === 'range';
-/** Whether the finger that came down last was the second half of a double tap on a button that has gone since. */
-export const echoed = (): boolean => echo;
 
 export function guardTaps(): void {
   manyFingers();

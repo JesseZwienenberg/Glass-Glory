@@ -2,7 +2,7 @@ import { sideOf, zoneOf, type PointContext, type Seat } from './context.ts';
 import { Contact, KINDS, Kind, findContacts, standAt, type ContactKind } from './contact.ts';
 import { facing, partnerOf, teamOf, type Team } from './court.ts';
 import { CRAFT, Rules } from './craft.ts';
-import { BACK, LOOKOUT, MID, NET, coverSpot, lineAfter, lineDepth, spotX, type Line } from './formation.ts';
+import { BACK, LOOKOUT, MID, NET, coverSpot, homeOf, lineAfter, lineDepth, spotX, type Called, type Line, type Shout } from './formation.ts';
 import { bodyAt, brake, setOff, type Body, type Legs, type Spot } from './movement.ts';
 import { End, Flight, losesPoint, simulate, type EndKind, type Launch } from './physics.ts';
 import { Rng, hash } from './rng.ts';
@@ -190,6 +190,8 @@ const HOLE = 2.4;
 export const CAUGHT = 0.04;
 /** Seconds that somebody needs to see that their partner will not get to the ball after all. */
 const RESCUE = 0.15;
+/** Metres from the middle from which whoever plays the ball there is in the way of a partner who wants to change sides. */
+const IN_THE_WAY = 0.8;
 /** Seconds before the hitter can move again. */
 export const recoverDelay = (s: Stroke, c: Contact): number => s.recovery + 0.22 * c.rush;
 /** Seconds before the partner moves along. Pairs who know each other need less. */
@@ -286,6 +288,8 @@ export class Rally {
   /** The line on which the pair that hit last wants to be, and where their ball lands across the court. */
   line: Line = NET;
   landX = 0;
+  /** Per pair what one of them has called in this point: see `call`. */
+  readonly called: readonly [Called, Called] = [{ line: null, crossed: false }, { line: null, crossed: false }];
 
   constructor(ctx: PointContext) {
     this.ctx = ctx;
@@ -310,6 +314,7 @@ export class Rally {
     this.between = 0;
     this.wish.fill(NaN);
     this.later.fill(null);
+    for (const c of this.called) Object.assign(c, { line: null, crossed: false });
     this.ball = null;
     this.trail.length = 0;
     for (const team of [0, 1] as const) for (let k = 0; k < 6; k++) this.aims[6 * (1 - team) + k] = this.ctx.memory[team].aims[k]!;
@@ -346,6 +351,8 @@ export class Rally {
     this.aims.set(o.aims);
     this.lastSide.set(o.lastSide);
     for (let k = 0; k < 2; k++) {
+      this.called[k]!.line = o.called[k]!.line;
+      this.called[k]!.crossed = o.called[k]!.crossed;
       this.fromBack[k] = o.fromBack[k]!;
       this.lobsFromBack[k] = o.lobsFromBack[k]!;
       this.lastZone[k] = o.lastZone[k]!;
@@ -576,6 +583,46 @@ export class Rally {
     } else if (i === this.hitter && this.chances(i, this.contacts) === 0) this.rescue(at);
   }
 
+  /**
+   * One of a pair calls out, `at` seconds after the last hit, and until the end of the point that goes before what they would do by themselves:
+   * the line they go to after their own balls, or that they have changed sides. While their own ball is in the air they both go there at once.
+   * While a ball comes to them, whoever plays it does that first, and the other one makes room as always. Returns who goes somewhere else now.
+   */
+  call(team: Team, at: number, what: Shout): number[] {
+    const { ctx } = this;
+    const c = this.called[team];
+    if (what === 'swap') c.crossed = !c.crossed;
+    else c.line = what === 'up' ? NET : BACK;
+    if (this.contacts[Kind.Serve]!.ok) return [];
+    if (this.over) {
+      // Whoever hit last still thinks that there is more to come.
+      if (c.line !== null && teamOf(this.hitter) === team) this.line = c.line;
+      return [];
+    }
+    const a = team * 2;
+    if (teamOf(this.hitter) === team) {
+      const mate = partnerOf(this.hitter);
+      const o = this.contacts.reduce((best, k) => (k.ok && (!best.ok || k.comfort > best.comfort) ? k : best));
+      if (!o.ok) return [];
+      this.cover(mate, o);
+      this.turn(mate, at, cover.x, cover.y);
+      return [mate];
+    }
+    if (c.line !== null) this.line = c.line;
+    // Whoever is about to wait at the net for a ball from outside the court is up already, and has a better place there.
+    if (c.line !== BACK && (this.later[a] || this.later[a + 1])) return [];
+    for (const i of [a, a + 1]) this.turn(i, at, spotX(ctx, i, this.line, this.landX, c.crossed), -facing(team) * lineDepth(ctx, i, this.line));
+    return [a, a + 1];
+  }
+
+  /** Where the partner of whoever plays the ball from `o` goes. When they are about to change sides, but the ball is over there, they hold the side that is free. */
+  private cover(mate: number, o: Contact): void {
+    const { ctx } = this;
+    const { line, crossed } = this.called[teamOf(mate)];
+    const side = Math.sign(homeOf(ctx, mate, true));
+    coverSpot(ctx, mate, o.x, o.y, cover, { line, crossed: crossed && !(o.x * side > IN_THE_WAY && this.bodies[mate]!.x * side < 0) });
+  }
+
   /** What somebody who is steered can do with the ball that is on its way to their pair, as they run now. Returns the best comfort. */
   chances(i: number, out: Contact[]): number {
     const { seats } = this.ctx;
@@ -625,12 +672,12 @@ export class Rally {
 
   /** The one who is steered takes a ball that was their partner's, who makes room from `at` seconds after the last hit: until then they were on their way to it, `from` there. */
   claim(i: number, at: number, from: Spot): void {
-    const { contacts, ctx } = this;
+    const { contacts } = this;
     const mate = partnerOf(i);
     this.chances(i, contacts);
     this.hitter = i;
     const o = contacts.reduce((best, c) => (c.ok && (!best.ok || c.comfort > best.comfort) ? c : best));
-    coverSpot(ctx, mate, o.x, o.y, cover);
+    this.cover(mate, o);
     const { x, y, vx, vy, out = false } = from;
     const b: Body = { x, y, vx, vy, out, delay: 0, tx: cover.x, ty: cover.y, since: at };
     this.move(mate, b);
@@ -650,7 +697,8 @@ export class Rally {
     const up = (Math.abs(oa.y) + Math.abs(ob.y)) / 2 < 5;
     const landX = flight.bounced ? flight.bounceX : ch.tx;
     const landDepth = flight.bounced ? flight.bounceY * dir : ch.ty * dir;
-    const line = lineAfter(ctx, team, meant(ch, c), Math.max(0, -c.y * dir), landDepth, time, up);
+    const { line: called, crossed } = this.called[team];
+    const line = called ?? lineAfter(ctx, team, meant(ch, c), Math.max(0, -c.y * dir), landDepth, time, up);
     this.line = line;
     this.landX = landX;
     for (const i of [h, mate]) {
@@ -674,8 +722,9 @@ export class Rally {
         continue;
       }
       const lost = Math.max(0, mind.lost - CRAFT.sense.lost * sense);
-      const at = roll < lost ? MID : line;
-      b.tx = Math.max(-4.2, Math.min(4.2, spotX(ctx, i, at, landX) + wobble * (0.25 + lost * 2 + offOf(sense))));
+      // Whoever has heard where to go knows.
+      const at = called === null && roll < lost ? MID : line;
+      b.tx = Math.max(-4.2, Math.min(4.2, spotX(ctx, i, at, landX, crossed) + wobble * (0.25 + lost * 2 + offOf(sense))));
       b.ty = -dir * lineDepth(ctx, i, at);
     }
   }
@@ -797,7 +846,7 @@ export class Rally {
     this.hitter = taker;
     const mate = partnerOf(taker);
     const o = this.contacts[best]!;
-    coverSpot(ctx, mate, o.x, o.y, cover);
+    this.cover(mate, o);
     bodies[mate]!.tx = cover.x;
     bodies[mate]!.ty = cover.y;
     if (best === Kind.Outside && ctx.rules >= Rules.Guard) this.wait((1 - team) as Team, o);

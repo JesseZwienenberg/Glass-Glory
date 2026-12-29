@@ -345,7 +345,7 @@ export const ALONG = { on: 0.03, at: -0.06 };
 const USUAL_GAP = 0.27;
 
 /** What `OVERHEADS` looks at in the option in `F` and `reply`. `far` is how far everybody on court is from level 0, with level 5 and up as 1. */
-export const overheadSeen = { far: 0, past: 0, volley: 0, behind: 0, back: 0 };
+export const overheadSeen = { far: 0, past: 0, volley: 0, behind: 0, long: 0, back: 0 };
 const worthOf = ([top, more]: Worth): number => top + more * overheadSeen.far;
 
 /** What `OVERHEADS` adds to the option in `F` and `reply`, hit `from` metres from the net, which lands `land` metres from it and is for `them`. */
@@ -360,10 +360,12 @@ function overheadExtra(seats: readonly Seat[], shot: Shot, kind: ContactKind, fr
   o.past = F[1]!;
   o.volley = F[3]!;
   o.behind = p * Math.max(0, land - Math.abs(them.y) - BEHIND_THEM);
-  o.back = shot === 'kick' ? p * between(from, KICKED.near, KICKED.far) * between(Math.abs(them.y), KICKED.up, KICKED.back) : 0;
+  o.long = shot === 'kick' ? p * between(from, KICKED.near, KICKED.far) : 0;
+  o.back = o.long * between(Math.abs(them.y), KICKED.up, KICKED.back);
   return (
     p * (worthOf(own) + (kind === Kind.Overhead ? worthOf(OVERHEADS.air) : 0)) +
-    o.past * worthOf(OVERHEADS.past) + o.volley * worthOf(OVERHEADS.volley) + o.behind * worthOf(OVERHEADS.behind) + o.back * worthOf(OVERHEADS.back)
+    o.past * worthOf(OVERHEADS.past) + o.volley * worthOf(OVERHEADS.volley) + o.behind * worthOf(OVERHEADS.behind) + o.long * worthOf(OVERHEADS.long) +
+    o.back * worthOf(OVERHEADS.back)
   );
 }
 /** Metres behind somebody up to which a ball is still at their feet. */

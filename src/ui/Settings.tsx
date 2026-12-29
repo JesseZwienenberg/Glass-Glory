@@ -1,7 +1,7 @@
 import type { ComponentChildren } from 'preact';
 import { useState } from 'preact/hooks';
 import { COURTS, courtOf } from '../data/courts.ts';
-import { TEMPOS, change, isCalm, settings, type Controls, type Tempo } from '../app/settings.ts';
+import { TEMPOS, change, isCalm, settings, type Tempo } from '../app/settings.ts';
 import type { Play } from '../app/play.ts';
 import { file, giveUp, helpOpen, play, playTrial, saved, screen, settingsOpen, stuck, theDirector } from '../app/state.ts';
 import { unsaved } from '../app/store.ts';
@@ -24,7 +24,6 @@ function Switch({ on, set, children }: { on: boolean; set: (v: boolean) => void;
 /** The moment this version was put online: the server says so, and the offline copy remembers it. */
 const version = new Date(document.lastModified).toLocaleString('en-GB', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
 
-const CONTROLS: [string, Controls][] = [['Two joysticks', 'sticks'], ['Push anywhere', 'touch']];
 const LEVELS: [string, number | null][] = [['Auto', null], ['Best', 2], ['Lighter', 1], ['Lightest', 0]];
 
 /** The explanation and the first match, for who wants them again. */
@@ -92,12 +91,6 @@ export function Settings() {
         <Switch on={s.music} set={(music) => change({ music })}>Music</Switch>
         <Switch on={s.haptics} set={(haptics) => change({ haptics })}>Vibration</Switch>
         <Switch on={isCalm()} set={(calm) => { change({ calm }); theDirector().still = calm; }}>Less movement</Switch>
-        <div class="choice" role="group" aria-label="Controls">
-          <span>Controls</span>
-          <div class="ways">
-            {CONTROLS.map(([name, controls]) => <button type="button" key={controls} aria-pressed={s.controls === controls} onClick={() => change({ controls })}>{name}</button>)}
-          </div>
-        </div>
         <Switch on={s.numbers} set={(numbers) => change({ numbers })}>Chances in numbers</Switch>
         <div class="choice" role="group" aria-label="Speed of a rally">
           <span>Speed of a rally</span>
