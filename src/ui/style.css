@@ -206,7 +206,10 @@ small { font-size: 15px; line-height: 1.2; }
 .rewinds { position: absolute; top: 0; right: 12px; display: flex; gap: 6px; }
 .opening .see-again { justify-self: end; margin-right: 12px; }
 .replay .auto { width: fit-content; margin: 0 0 8px; padding: 3px 18px 4px 10px; background: var(--ball); color: #101a05; font-weight: 700; clip-path: polygon(0 0, 100% 0, calc(100% - var(--slant)) 100%, 0 100%); }
-.replay .go { margin-top: 12px; pointer-events: auto; }
+.lower.replay { padding-top: 30px; }
+.replay .rewinds { position: static; justify-content: flex-end; margin-top: 12px; }
+.replay .rewinds .see-again:not([aria-pressed='true']) { background: var(--raised); }
+.replay .go { margin-top: 10px; pointer-events: auto; }
 .replay .go .play { font-size: 25px; }
 .replay .go .tool { width: 56px; min-height: 60px; background: var(--raised); }
 .replay strong { display: block; font-size: 40px; font-weight: 800; line-height: 1; animation: shout 0.28s cubic-bezier(0.2, 0.9, 0.3, 1); }
@@ -506,6 +509,8 @@ th[scope='row'], th:first-child { padding-left: 0; text-align: left; color: var(
   .tool { width: 44px; min-height: 44px; }
 }
 @media (max-height: 700px) {
+  /* What happened takes the place of "Replay", or the two of them stand in front of the players. */
+  .replay .auto:has(+ strong) { display: none; }
   .views { gap: 1px; }
   /* Six cameras have to fit above the words. */
   .views .named { min-height: 46px; gap: 0; }

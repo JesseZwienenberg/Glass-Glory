@@ -47,7 +47,7 @@ export function freshEyes(d: Director): void {
 }
 
 /** How far the picture of a replay is raised, as a share of the screen: the words and the button to leave it are at the bottom. */
-export const RAISED = 0.1;
+export const RAISED = 0.05;
 
 /** Starts it. `whole`: from the serve and not only the end. `say` gets the words. It goes on over and over, until whoever watches leaves. */
 export function showAgain(d: Director, film: Film, names: Names, whole: boolean, say: (a: Again) => void): void {

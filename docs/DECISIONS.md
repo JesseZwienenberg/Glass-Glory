@@ -649,6 +649,9 @@ One line each: what was chosen, and why.
 - **It says "Back to the match" and not "Go on"**: next to a button for play and pause, "Go on" could just as well mean the replay.
 - **Where it starts over the picture blinks and doesn't go black**: a moment of three seconds would flash twenty times a minute.
 - **In the analysis the big button is "Done" and no longer "Watch again"**: that happens by itself now.
+- **The small buttons of a replay are right above the big one, and the words above those**: the words come and go every round, and the buttons moved up and down with them, just when somebody wanted to press pause. On short phones what happened takes the place of the word "Replay", or it stands in front of the players.
+- **The picture of a replay is raised by 5% and not 10%** (`RAISED`): with 10% the heads of the opponents were behind the score a fifth of the time on a phone of 360 by 640, and it freed next to nothing at the bottom.
+- **Whoever looks through their own eyes never sees their own body**, also when the camera steps back for a ball that has passed them: a back that suddenly stands in the picture belongs to somebody else. In points that play themselves it is there, because the camera is high then.
 - **Between two points the legs are nearly straight, whatever the recording says**: the recorded hips are a few centimetres too low for our bodies, and then they came down for every step as well, so each one looked like a small lunge.
 - **The racket makes a small detour on its way to a low ball**: it went through a leg for a quarter of a second, every few minutes. Only the way there changes, and never the hit.
 - **Halfway, a smash is slower**: otherwise that one place on the bar brought the ball back over the net from anywhere for the very best, and Jesse wants that to be rare. First that was so for a full swing only, and it turned out to be needed at every power.
