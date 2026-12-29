@@ -7,7 +7,8 @@ the same library.
 Changed: heads, arms, legs, hands and shoes of several people sewn to one man and one woman, a shirt with a collar of our own, wider shorts, the
 skirt is our own; a picture of where hair, beard and scalp are, so that hair can get another colour; clothes without a colour;
 hands closed around a racket; faces that are friendly by themselves and can smile and try hard, made of the expressions that come with every
-avatar, with darker eyes and wider pupils; the same bodies again with a tenth of the triangles for the mirrors, and with fewer than 1,000 for whoever watches.
+avatar, with darker eyes and wider pupils; skin without
+the light it was photographed in, smoother, and in one colour from the face to the arms; the same bodies again with a tenth of the triangles for the mirrors, and with fewer than 1,000 for whoever watches.
 
 How bodies move between two strokes (moves.bin) comes from three sources. The credits are in public/LICENSES.txt too:
   100STYLE, by Ian Mason, Sebastian Starke and Taku Komura, https://zenodo.org/records/8127870, CC BY 4.0: 100STYLE.zip
