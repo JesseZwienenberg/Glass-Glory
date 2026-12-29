@@ -5,7 +5,7 @@
  * the front, in metres for somebody of 1.8 m, and by somebody with the racket in the right hand.
  */
 import type { N3 } from './motion.ts';
-import { C, FINE, moves, rowOf, standOf, stepOf, WIDTH } from './moves.ts';
+import { C, FINE, moves, roundOf, rowOf, standOf, stepOf, WIDTH, type Piece } from './moves.ts';
 import { clamp, mix, smooth, wrap, type P2 } from './space.ts';
 import type { Going, Landing, Moment, Sole } from './take.ts';
 
@@ -34,8 +34,19 @@ const EVERY = 2;
 const ROWS = 20;
 const PICTURES = FINE / ROWS;
 
+/** What it costs somebody who waits to do so like somebody they are not like. */
+const WHOSE = 0.15;
 /** What it costs to move as on a walk when a ball is in play, or the other way around. */
 const CALM = 0.12;
+/** And to stand between two points like somebody who waits for a ball. */
+const STANDS = 0.5;
+/** What it costs to run between two points, and to walk no faster than people do by themselves, in m/s, and at most: somebody in a hurry makes quicker steps. */
+const RUNS = 0.6;
+const WALKS = { pace: 1.5, most: 1.3 } as const;
+/** Whoever walks has both feet on the floor at some moment in every step, and never both of them off it. Seconds around a moment in which the first has to be, and after it for the second. */
+const [BOTH, NEVER] = [0.3, 0.5];
+/** How much it counts between two points how far somebody leans forward: a walk doesn't begin like a sprint. */
+const UPRIGHT = 1.5;
 /** Seconds between two searches. */
 const SEARCHES = 0.1;
 /** Another piece has to be this much better than the one that plays: a part of what that costs, and a bit. */
@@ -65,6 +76,8 @@ export interface Wish {
   /** Where the feet are now and how fast they go over the floor, seen from the body: the left one first. */
   feet: readonly (P2 & { vx: number; vz: number })[] | null;
   habit: Habit;
+  /** The people in the recordings that they wait like: see `Choice.who`. */
+  whose?: number;
   /** From 0 to 1: they take their time, because nothing is being played. */
   calm: number;
   /** Seconds until they are to be in the air for a split step, if they are about to make one. */
@@ -78,11 +91,30 @@ interface Choice {
   /** For every moment that can be chosen: which piece, whether in a mirror, which picture. */
   piece: Uint16Array; mirrored: Uint8Array; at: Uint16Array;
   judged: Float32Array; habits: Float32Array; calm: Uint8Array;
+  /** 1 for somebody who runs, however slowly. */
+  runs: Uint8Array;
+  /** One bit for whoever was recorded, or 0 for anybody: see `whoIs`. */
+  who: Uint32Array;
   /** For every block of moments the least and the most of everything they are judged by. */
   least: Float32Array; most: Float32Array;
   /** The moments a little before a split step, with the picture in which they are off the floor. */
   jumps: readonly { i: number; top: number }[];
 }
+/** The people who wait for a serve are called `vp0`, `vp1` and so on. */
+export const whoIs = (name: string): number => { const who = /^vp(\d+)(_\d+_waits|$)/.exec(name); return who ? 1 << Number(who[1]) : 0; };
+/** And when they have just played it, their arms are still in a stroke: nobody waits like that. */
+const PLAYED = 1 << 31;
+
+/** Whether somebody in this piece runs at picture `t`, or is about to: one foot is off the floor before the other one is down. */
+function runs(p: Piece, t: number): boolean {
+  const up = (foot: 0 | 1, at: number): boolean => p.ups[foot]!.some(([a, b]) => at >= a && at < b);
+  for (let at = t; at <= Math.min(p.long - 1, t + NEVER * FINE); at += 2) if (up(0, at) && up(1, at)) return true;
+  for (let at = Math.max(0, t - BOTH * FINE); at <= Math.min(p.long - 1, t + BOTH * FINE); at += 2) {
+    if (!up(0, at) && !up(1, at)) return false;
+  }
+  return true;
+}
+
 let made: Choice | null = null;
 let madeOf: unknown = null;
 
@@ -93,7 +125,7 @@ export function choices(): Choice {
   const last = PLACES.at(-1)! * ROWS;
   const all = m.pieces.reduce((n, p) => n + 2 * Math.max(0, Math.ceil((p.n - last - 1) / EVERY)), 0);
   const out = {
-    piece: new Uint16Array(all), mirrored: new Uint8Array(all), at: new Uint16Array(all), judged: new Float32Array(all * MANY), habits: new Float32Array(all * HABITS), calm: new Uint8Array(all),
+    piece: new Uint16Array(all), mirrored: new Uint8Array(all), at: new Uint16Array(all), judged: new Float32Array(all * MANY), habits: new Float32Array(all * HABITS), calm: new Uint8Array(all), runs: new Uint8Array(all), who: new Uint32Array(all),
     least: new Float32Array(Math.ceil(all / BLOCK) * MANY).fill(Infinity), most: new Float32Array(Math.ceil(all / BLOCK) * MANY).fill(-Infinity),
     jumps: [] as { i: number; top: number }[],
   };
@@ -116,6 +148,8 @@ export function choices(): Choice {
         out.mirrored[i] = mirrored;
         out.at[i] = r * PICTURES;
         out.calm[i] = p.calm;
+        out.who[i] = whoIs(p.name) || (p.name.startsWith('vp') ? PLAYED : 0);
+        out.runs[i] = Number(runs(p, r * PICTURES));
         PLACES.forEach((u, k) => seen(2 * k, get(r + Math.round(u * ROWS), C.x) - x, get(r + Math.round(u * ROWS), C.z) - z));
         TURNS.forEach((u, k) => { out.judged[o + 8 + k] = sign * (get(r + Math.round(u * ROWS), C.front) - front); });
         const [a, b] = [Math.max(0, r - 1), Math.min(p.n - 1, r + 1)];
@@ -149,6 +183,34 @@ export function choices(): Choice {
 /** Hips, back and arms are blended when the recording changes. Feet make steps instead: `feet.ts`. */
 const [SOFT, SOFTEST] = [C.hip, C.footL];
 const MIXED = SOFTEST - SOFT;
+/** From here on it is where the parts of the arms point: those turn from one way to the other, because halfway in between there may be nothing. */
+const ARMS = C.upL - SOFT;
+
+type Row = Float32Array;
+/** The turn that takes `a` to `b`, two ways that somebody can point, as an axis that is as long as the angle. */
+function turnOf(a: Row, i: number, b: Row, k: number, out: N3): N3 {
+  const [ax, ay, az, bx, by, bz] = [a[i]!, a[i + 1]!, a[i + 2]!, b[k]!, b[k + 1]!, b[k + 2]!];
+  out[0] = ay * bz - az * by;
+  out[1] = az * bx - ax * bz;
+  out[2] = ax * by - ay * bx;
+  const sin = Math.hypot(...out);
+  const angle = Math.atan2(sin, ax * bx + ay * by + az * bz);
+  if (sin < 1e-4 && angle > 1) return ((out[0] = Math.PI), (out[1] = out[2] = 0), out);
+  for (let j = 0; j < 3; j++) out[j]! *= sin < 1e-6 ? 0 : angle / sin;
+  return out;
+}
+/** Turns what is at `i` in `row` like that. */
+function turned(row: Row, i: number, by: Row, k: number): void {
+  const angle = Math.hypot(by[k]!, by[k + 1]!, by[k + 2]!);
+  if (angle < 1e-6) return;
+  const [x, y, z, vx, vy, vz] = [by[k]! / angle, by[k + 1]! / angle, by[k + 2]! / angle, row[i]!, row[i + 1]!, row[i + 2]!];
+  const [s, c] = [Math.sin(angle), Math.cos(angle)];
+  const along = (x * vx + y * vy + z * vz) * (1 - c);
+  row[i] = vx * c + (y * vz - z * vy) * s + x * along;
+  row[i + 1] = vy * c + (z * vx - x * vz) * s + y * along;
+  row[i + 2] = vz * c + (x * vy - y * vx) * s + z * along;
+}
+const axis: N3 = [0, 0, 0];
 
 export class Mover {
   private piece = -1;
@@ -172,7 +234,7 @@ export class Mover {
   private readonly next = new Float32Array(WIDTH);
   /** What is looked for: see `Choice.judged`, and what somebody's habits are, with how much those count. */
   private readonly judged = new Float32Array(MANY);
-  private readonly aim = { many: 0, waits: 0, hip: 1, hipBy: 0, pitch: 0, pitchBy: 0, wide: 0, wideBy: 0, calm: 0, busy: 0 };
+  private readonly aim = { many: 0, waits: 0, hip: 1, hipBy: 0, pitch: 0, pitchBy: 0, wide: 0, wideBy: 0, calm: 0, busy: 0, runs: 0, whose: 0, whoseBy: 0 };
   /** How many times it changed to another piece. */
   changes = 0;
 
@@ -191,6 +253,9 @@ export class Mover {
   get splits(): boolean { return this.jump > 0; }
   /** Which piece plays, for tests. */
   get plays(): string { return this.piece < 0 ? '' : `${moves().pieces[this.piece]!.name}${this.mirrored ? '*' : ''} ${this.t.toFixed(0)}`; }
+
+  /** How far they are through a left and a right step. */
+  get round(): number { return this.piece < 0 ? 0 : roundOf(this.piece, this.mirrored, this.t); }
 
   /** One picture further. Says how far the body turned in the recording meanwhile. */
   step(dt: number, wish: Wish): number {
@@ -225,6 +290,16 @@ export class Mover {
       const j = this.offBy[k]! + this.off[k]! * y;
       this.off[k] = e * (this.off[k]! + j * dt);
       this.offBy[k] = e * (this.offBy[k]! - j * y * dt);
+    }
+    for (let k = ARMS; k < MIXED; k += 3) {
+      turned(this.row, SOFT + k, this.off, k);
+      turnOf(this.is, k, this.row, SOFT + k, axis);
+      for (let i = 0; i < 3; i++) {
+        this.by[k + i] = dt > 1e-5 && !fresh ? axis[i]! / dt : 0;
+        this.is[k + i] = this.row[SOFT + k + i]!;
+      }
+    }
+    for (let k = 0; k < ARMS; k++) {
       const value = this.row[SOFT + k]! + this.off[k]!;
       this.by[k] = dt > 1e-5 && !fresh ? (value - this.is[k]!) / dt : 0;
       this.is[k] = value;
@@ -250,15 +325,17 @@ export class Mover {
     const { judged: q, aim } = this;
     const { habit, calm, feet, v } = wish;
     let far = 0;
+    // A walk may play faster than it was: then somebody is looked for who goes slower.
+    const faster = mix(1, clamp(Math.hypot(v.x, v.z) / WALKS.pace, 1, WALKS.most), calm);
     PLACES.forEach((u, k) => {
-      const { x, z } = wish.at(u);
+      const { x, z } = wish.at(u / faster);
       q[2 * k] = x;
       q[2 * k + 1] = z;
       far = Math.max(far, Math.hypot(x, z) / u);
     });
-    TURNS.forEach((u, k) => { q[8 + k] = wish.turn(u); });
-    q[10] = v.x;
-    q[11] = v.z;
+    TURNS.forEach((u, k) => { q[8 + k] = wish.turn(u / faster); });
+    q[10] = v.x / faster;
+    q[11] = v.z / faster;
     feet?.forEach((f, k) => {
       q[FEET + 2 * k] = f.x;
       q[FEET + 2 * k + 1] = f.z;
@@ -273,11 +350,14 @@ export class Mover {
     aim.hip = mix(habit.hip, this.is[C.hip - SOFT]!, now);
     aim.hipBy = mix(1.6, 3.4, aim.waits) ** 2;
     aim.pitch = mix(habit.pitch, this.is[C.pitch - SOFT]!, now);
-    aim.pitchBy = mix(0.35, 0.75, aim.waits) ** 2;
+    aim.pitchBy = mix(mix(0.35, 0.75, aim.waits), UPRIGHT, calm) ** 2;
     aim.wide = habit.wide;
     aim.wideBy = aim.waits * 9;
     aim.calm = (1 - calm) * CALM;
-    aim.busy = calm * CALM;
+    aim.busy = calm * mix(CALM, STANDS, aim.waits);
+    aim.runs = calm * RUNS;
+    aim.whose = wish.whose ?? 0;
+    aim.whoseBy = wish.whose ? aim.waits * WHOSE : 0;
   }
 
   /** What it costs to go on with moment `i`, or something above `most`: nothing when it is exactly what was asked for. */
@@ -286,7 +366,8 @@ export class Mover {
     const { habits, judged } = all;
     const h = i * HABITS;
     const [hip, pitch, wide] = [habits[h]! - aim.hip, habits[h + 1]! - aim.pitch, habits[h + 2]! - aim.wide];
-    let sum = (all.calm[i] ? aim.calm : aim.busy) + hip * hip * aim.hipBy + pitch * pitch * aim.pitchBy + wide * wide * aim.wideBy;
+    const like = all.who[i]! === 0 || (all.who[i]! & aim.whose) !== 0;
+    let sum = (all.calm[i] ? aim.calm : aim.busy) + (like ? 0 : aim.whoseBy) + (all.runs[i] ? aim.runs : 0) + hip * hip * aim.hipBy + pitch * pitch * aim.pitchBy + wide * wide * aim.wideBy;
     for (let k = 0, o = i * MANY; k < aim.many && sum < most; k++, o++) {
       const d = judged[o]! - q[k]!;
       sum += d * d;
@@ -379,9 +460,14 @@ export class Mover {
     this.had.push({ piece, t, ago: 0 });
     rowOf(piece, mirrored, t, this.row);
     rowOf(piece, mirrored, t + 1, this.next);
-    for (let k = 0; k < MIXED; k++) {
+    for (let k = 0; k < ARMS; k++) {
       this.off[k] = this.is[k]! - this.row[SOFT + k]!;
       this.offBy[k] = clamp(this.by[k]! - (this.next[SOFT + k]! - this.row[SOFT + k]!) * FINE, -8, 8);
+    }
+    for (let k = ARMS; k < MIXED; k += 3) {
+      this.off.set(turnOf(this.row, SOFT + k, this.is, k, axis), k);
+      turnOf(this.row, SOFT + k, this.next, SOFT + k, axis);
+      for (let i = 0; i < 3; i++) this.offBy[k + i] = clamp(this.by[k + i]! - axis[i]! * FINE, -8, 8);
     }
   }
 
