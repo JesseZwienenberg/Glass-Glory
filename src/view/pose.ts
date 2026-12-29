@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { HALF_WIDTH } from '../sim/court.ts';
 import { moveFeet, type Dancing, type Hip, type Place } from './feet.ts';
 import { B, holds, inside, orient, other, type Dims, type Figure, type Joints } from './figure.ts';
+import { farTo, lungeSteps, lungeSwing } from './lunge.ts';
 import { ABOVE, OVER, CARRY, NECK, RAISED, READY, RELAXED, SHORT, SLUMP, SPIN, SPLIT_FROM, SPLIT_TOP, SWINGS, TOGETHER, meets, type Cue, type Key, type N3, type Puppet, type Reaching, type Swinging } from './motion.ts';
 import { baseYaw, mix, smooth, wrap, type P2 } from './space.ts';
 import { ALERT, PRO, SERVER, dip } from './strokes.ts';
@@ -358,9 +359,12 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean): Reaching['to'] {
     const free = earlier + Math.min(0.25, (s.t - earlier) * 0.4);
     earlier = s.t;
     if (t < free) continue;
-    const fun = SWINGS[s.kind];
+    // A last long step to a ball looks the same for everybody.
+    const { lunge } = s;
+    const [aside, ahead] = lunge ? toLocal(lunge.to.x, lunge.to.z) : [0, 0];
+    const fun = lunge ? lungeSwing(lunge, { x: aside, z: ahead }, s.at.y, D.sweet, hs, D.s) : SWINGS[s.kind];
     const take = s.take !== undefined && a.skill > 0 ? TAKES[s.take]! : null;
-    const pro = a.skill > 0 && !take ? PRO[s.kind] : undefined;
+    const pro = a.skill > 0 && !take && !lunge ? PRO[s.kind] : undefined;
     const skill = pro || take ? a.skill : 0;
     const both = pro ? [fun, pro] : [fun];
     const since = s.since ?? 9;
@@ -376,7 +380,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean): Reaching['to'] {
     const hit = pro ? mixKey(plain(fun), plain(pro), skill) : best ? mixKey(plain(fun), { ...best, r: ZERO }, skill) : plain(fun);
     if (pro) hit.d = arc(hit.d, dip(hit.d, s.at.y), skill, ZERO);
     // The hand must put the sweet spot on the ball at contact.
-    const off = { ...meets(s.kind, s.at.y, take ? 0 : skill) };
+    const off = lunge ? { x: aside * farTo(lunge, s.at.y), z: ahead * farTo(lunge, s.at.y) } : { ...meets(s.kind, s.at.y, take ? 0 : skill) };
     const d = tmp.c.set(...hit.d).normalize().clone();
     if (best) {
       off.x = mix(off.x, best.r[0] * D.s + d.x * D.sweet, skill);
@@ -883,7 +887,11 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean): Reaching['to'] {
       return { x: a.x + on.x, z: a.z + on.z, yaw: faces + to * hand, up: up * size, lift, k, land: { x: a.x + down.x, z: a.z + down.z }, left: lands[i]!.left };
     }) as [Dancing, Dancing];
   }
-  const feet = moveFeet(p, { dance: steps, led: flowing > 0.5, drift, x: a.x, z: a.z, vx: a.vx, vz: a.vz, left: { x: ex, z: ez }, places: [place(1), place(-1)], s: D.s, air, busy: near > 0.3 || a.keen, eager: a.relaxed || carry > 0 || after > 0 ? 0 : a.skill, gait, ahead: p.course, hips: [middleOf('hipL', 'ankleL'), middleOf('hipR', 'ankleR')], half: halfOf(a), out: a.out ?? false, low: smooth((low / deepest - 0.35) / 0.5) });
+  // A last long step to a ball has steps of its own.
+  const far = a.swings.find((s) => s.lunge && Math.abs(t - s.t) < 0.7);
+  const reaches = far ? lungeSteps(far.lunge!, far.at, t - far.t, D.s, yaw, { x: ex, z: ez }) : null;
+  if (reaches) drift.x = drift.z = 0;
+  const feet = moveFeet(p, { dance: reaches ?? steps, led: flowing > 0.5 && !reaches, drift, x: a.x, z: a.z, vx: a.vx, vz: a.vz, left: { x: ex, z: ez }, places: [place(1), place(-1)], s: D.s, air, busy: near > 0.3 || a.keen, eager: a.relaxed || carry > 0 || after > 0 ? 0 : a.skill, gait, ahead: p.course, hips: [middleOf('hipL', 'ankleL'), middleOf('hipR', 'ankleR')], half: halfOf(a), out: a.out ?? false, low: smooth((low / deepest - 0.35) / 0.5) });
   const facing = Math.atan2(rot.pelvis.elements[8]!, rot.pelvis.elements[10]!);
   feet.forEach((foot, i) => {
     const side = i ? -1 : 1;

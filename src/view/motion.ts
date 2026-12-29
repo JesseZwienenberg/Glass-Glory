@@ -3,6 +3,7 @@ import { Kind, type Contact } from '../sim/contact.ts';
 import type { Shot } from '../sim/types.ts';
 import type { Trick } from '../match/tricks.ts';
 import type { Foot } from './feet.ts';
+import { lungesFrom, type Lunge } from './lunge.ts';
 import { Mover, type Flow, type Habit } from './flow.ts';
 import { baseYaw, clamp, looks, mix, smooth, wrap, type P2, type P3 } from './space.ts';
 import { HIGH, LOW, PRO } from './strokes.ts';
@@ -234,6 +235,8 @@ export interface Swing {
   /** The take that goes with it, for people who play well, and how many seconds the ball is on its way. */
   take?: number | undefined;
   since?: number;
+  /** They only get to it with a last long step: see `lunge.ts`. */
+  lunge?: Lunge | undefined;
 }
 
 /** From this much of a reflex on there is no swing in it any more. Down at their feet the racket needs the way of a usual volley to get there. */
@@ -306,6 +309,7 @@ export function meets(kind: SwingKind, y: number, skill: number, take?: number):
 
 /** Where a body stands so that this swing meets the ball. */
 export function stanceFor(seat: number, left: boolean, s: Swing, skill: number): P2 {
+  if (s.lunge) return lungesFrom(s.lunge, s.at);
   const o = meets(s.kind, s.at.y, skill, s.take);
   const x = o.x * (left ? -1 : 1);
   if (s.yaw) {
