@@ -669,3 +669,8 @@ One line each: what was chosen, and why.
 - **The price for a lob from there is a wider circle and not a shorter one**: the circle is on the screen, so everybody can see it and choose something else.
 - **Slice costs a beginner only a little more accuracy than before**: at level 6 a bandeja was never too strong, and with twice this price they missed 22 in 100 of the hardest ones (12 before, 17 now).
 - **Two weights of the AI by hand, the others stay**: newly fitted ones lost once more (49 in 100 at levels 0 and 3).
+- **A volley from halfway up the court comes up more often, and not only lands wider** (Jesse: the others get to the net too easily behind a hard volley of ours): a wider circle alone gives a few more mistakes, and what was missing is a ball that whoever holds the net can hit down.
+- **It counts from 4.2 metres**: from closer, the first volley after a serve would have become a gamble, and Jesse asked for a decent circle there.
+- **They look at how low their ball is before they walk up, and at nothing else**: how low it arrives at the net is what decides who hits down next, and everybody on court can see it.
+- **Their lobs stay as they were**: a good lob is the fair way to the net, and Jesse has judged that already.
+- **No better reward for a flat deep volley**: it comes back off the glass at the height of the hip, as on a real court, so the way to hold the net stays slice, or the feet of whoever walks up.

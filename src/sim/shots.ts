@@ -1,5 +1,5 @@
 import { GATE, HALF_LENGTH, HALF_WIDTH, facing, netHeight, sideFenceHeight, sideGlassHeight } from './court.ts';
-import { ARM, BY_NET, HOOK, Kind, LEAP, PREPARED, atFoot, awkwardOf, hardOf, jamOf, lowOf, pinnedOf, rushOf, type Contact } from './contact.ts';
+import { ARM, BY_NET, HOOK, Kind, LEAP, PREPARED, atFoot, awkwardOf, hardOf, jamOf, lowOf, midwayOf, pinnedOf, rushOf, type Contact } from './contact.ts';
 import { CRAFT, NOW, Rules, averageOf, besides, dialsOf, greenIn, greenOf } from './craft.ts';
 import { freeFlight, type Launch, type Physics } from './physics.ts';
 import { NONE, qualitiesOf, qualityIn, type Qualities } from './qualities.ts';
@@ -676,6 +676,7 @@ export function gauge(p: SimPlayer, c: Contact, rules: Rules = NOW): Contact {
   c.kept = 1;
   c.eased = 1;
   c.rise = 0;
+  c.midway = 0;
   c.stiff = 0;
   c.loose = 0;
   c.hasty = 0;
@@ -728,6 +729,12 @@ export function gauge(p: SimPlayer, c: Contact, rules: Rules = NOW): Contact {
     const q = qualitiesOf(p, rules);
     const less = Math.exp(-rise.block * (c.kind === Kind.Volley ? q.blocking : c.kind === Kind.Glass ? q.offGlass : q.beforeGlass));
     c.rise = rise.most * (1 + rise.more * green) * less * Math.min(1.3, awkwardOf(c, rise, Math.min(1, costs * rise.plain * less * (1 + rise.green * green))));
+    if (rules >= Rules.Earned) {
+      const { midway } = dials;
+      c.midway = midwayOf(c, midway);
+      c.rise = Math.max(c.rise, midway.rise * rise.most * (1 + rise.more * green) * less * c.midway);
+      m *= 1 + midway.wide * c.midway;
+    }
   }
   if (rules >= Rules.Reflex) {
     const { rise, reflex, turn, scant } = dials;

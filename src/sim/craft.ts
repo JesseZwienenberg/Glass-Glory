@@ -106,9 +106,11 @@ export const Rules = {
    * out right in front of the back glass sends it back slow and high.
    */
   Pinned: 42,
+  /** A ball out of the air halfway up the court is hard to keep low and to place, and a pair only walks up behind a ball that the others have to lift. */
+  Earned: 43,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
-export const NOW: Rules = Rules.Pinned;
+export const NOW: Rules = Rules.Earned;
 
 /** The average attribute of a level 8 and of the very best, a level 0. */
 const NOVICE = 41;
@@ -234,6 +236,12 @@ export const CRAFT = {
    */
   rise: { most: 0.75, from: 11, to: 20, plain: 0.4, green: 1, more: 0.6, feet: 0.45, spin: 1.2, walk: 0.5, block: 0.03, through: 0.6 },
   /**
+   * Halfway up the court is the worst place to take a ball out of the air (see `midwayOf`): it has to get up over a net that is far away, and down again in front of whoever stands there. That counts `from` so many metres
+   * from their own net and in full at `to`, below `high` metres and in full at `low`, for a ball of `slow` metres per second not at all and in full at `fast`. `wide` is how much wider the spread gets, and `rise` how much
+   * higher over the net it may come up, as a share of the worst there is in `rise` above.
+   */
+  midway: { from: 4.2, to: 5.2, high: 1.5, low: 0.8, slow: 4, fast: 10, wide: 1, rise: 2 },
+  /**
    * A ball that comes back at them so soon that there is no time to do anything (see `REFLEX`). `wide` is the spread that comes on top of what it already is, the same for everybody, because nobody has
    * the time to use their hands: with less of a reflex less, along `bend`. A lob takes `lob` times that. There is no swing either: the ball leaves the racket at `pace` metres per second, and
    * `back` of every metre per second above `from` that it came with. `rise` is how much higher over the net it may come up, as a share of the worst there is in `rise` above. `block` is what a point of the quality takes away.
@@ -259,8 +267,10 @@ export const CRAFT = {
   pinned: { high: 0.62, low: 0.25, from: 7, to: 8.6, up: 0.6, rise: 1.2, lob: 1, glass: 0.02 },
 };
 
+/** What counted before `Rules.Earned`. */
+const TWELFTH: typeof CRAFT = { ...CRAFT, midway: { ...CRAFT.midway, wide: 0, rise: 0 } };
 /** What counted before `Rules.Pinned`. */
-const ELEVENTH: typeof CRAFT = { ...CRAFT, pinned: { ...CRAFT.pinned, up: 0, rise: 0 } };
+const ELEVENTH: typeof CRAFT = { ...TWELFTH, pinned: { ...CRAFT.pinned, up: 0, rise: 0 } };
 /** What counted before `Rules.Force`. */
 const TENTH: typeof CRAFT = { ...ELEVENTH, beat: { ...CRAFT.beat, wide: 0, loose: 0 }, seen: { ...CRAFT.seen, faster: 0, eases: 0 }, slice: { ...CRAFT.slice, wide: 0 }, drive: { wide: 0, low: 0 } };
 /** What counted before `Rules.Ready`. */
@@ -311,7 +321,7 @@ const FIRST: typeof CRAFT = {
 };
 /** What counted from then until `Rules.Master`. */
 const SECOND: typeof CRAFT = { ...THIRD, precise: { plain: 0.3, fine: 0.25, master: 0 } };
-export const dialsOf = (rules: Rules): typeof CRAFT => (rules === Rules.Craft ? FIRST : rules < Rules.Master ? SECOND : rules < Rules.Jam ? THIRD : rules < Rules.Climb ? FOURTH : rules < Rules.Outside ? FIFTH : rules < Rules.Press ? SIXTH : rules < Rules.Tempo ? SEVENTH : rules < Rules.Rise ? EIGHTH : rules < Rules.Ready ? NINTH : rules < Rules.Force ? TENTH : rules < Rules.Pinned ? ELEVENTH : CRAFT);
+export const dialsOf = (rules: Rules): typeof CRAFT => (rules === Rules.Craft ? FIRST : rules < Rules.Master ? SECOND : rules < Rules.Jam ? THIRD : rules < Rules.Climb ? FOURTH : rules < Rules.Outside ? FIFTH : rules < Rules.Press ? SIXTH : rules < Rules.Tempo ? SEVENTH : rules < Rules.Rise ? EIGHTH : rules < Rules.Ready ? NINTH : rules < Rules.Force ? TENTH : rules < Rules.Pinned ? ELEVENTH : rules < Rules.Earned ? TWELFTH : CRAFT);
 
 export const averageOf = (a: Attributes): number => {
   let sum = 0;

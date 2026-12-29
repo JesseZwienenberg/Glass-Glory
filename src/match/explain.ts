@@ -36,6 +36,8 @@ export const slowSays = (r: Rally, ch: Choice, { slowed }: ShotPreview): string 
 const HARD = 0.5;
 /** From how much wider a volley goes for its slice that is worth one. */
 const SLICES = 0.25;
+/** From how much of a volley from halfway up the court is worth one. */
+const HALFWAY_UP = 0.5;
 /** A ball that I only get to with a last long step. */
 const stretchSays = (ch: Choice): string =>
   ch.shot === 'boast' ? 'At full stretch: you can only flick it into the glass, and hope that it comes over.'
@@ -48,11 +50,13 @@ export function hurrySays(r: Rally, ch: Choice): string {
   if (c.lunge > 0) return stretchSays(ch);
   if (c.kind === Kind.Overhead && c.time < Infinity && legalShots(c, r.isReturn).length === 1) return 'You are not ready for a bandeja or a víbora yet: only a quick smash.';
   if (c.kind === Kind.Overhead && c.brisk) return 'Too fast for a bandeja or a víbora: those are for a ball that drops from high up.';
-  if (c.stiff === 0 || ch.shot === 'boast' || ch.shot === 'sidewall') return '';
+  if (ch.shot === 'boast' || ch.shot === 'sidewall') return '';
+  const low = c.midway >= HALFWAY_UP && ch.shot !== 'lob' ? 'From this far back a low ball is hard to keep down: it may come up for them.' : '';
+  if (c.stiff === 0) return low;
   // A ball from far aside can't go back quite the way it came: that would be into the side fence.
   const away = turnOf(c, ch.tx, ch.ty) > Math.max(ANOTHER_WAY, 0.05 + turnOf(c, straightBack(c, Math.abs(ch.ty)), ch.ty));
   if (!noTime(c) && ch.shot === 'volley' && c.hasty * (Math.abs(ch.spin ?? 0) - SPINS.volley.usual) > SLICES) return 'A ball this hard is past before the racket comes down behind it: this much slice costs accuracy.';
-  if (!noTime(c)) return c.stiff >= HARD && away ? 'A hard ball is difficult to send another way. Straight back costs the least accuracy.' : '';
+  if (!noTime(c)) return c.stiff >= HARD && away ? 'A hard ball is difficult to send another way. Straight back costs the least accuracy.' : low;
   if (powerOf(ch) >= 0.4) return 'No time to swing, so more power hardly makes it faster.';
   return away ? 'No time to swing. Straight back where it came from is the safest.' : 'No time to swing: you can only block it.';
 }

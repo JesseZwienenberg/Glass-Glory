@@ -246,6 +246,19 @@ const AROUND = 0.85;
 /** Nobody goes around any closer to the net or to the glass than this, in metres from the net. */
 const FREE = { from: 1, to: 9.3 };
 /**
+ * A pair only walks up behind a ball out of the air or off the turf that stays under `low` metres at the two at the net. From less than `near` metres from their own net they do anyway: they are nearly there. Behind a higher
+ * one they wait halfway if they are closer than `half`, unless it is over `high`: then a smash or a hard volley comes.
+ */
+export const EARNED = { near: 4.2, low: 0.65, half: 6.2, high: 1.3 };
+
+const FROM_HIGH: ReadonlySet<Shot> = new Set<Shot>(['bandeja', 'vibora', 'rulo', 'smash', 'kick']);
+/** How high the ball of `flight` is when it gets `depth` metres past the net, in the direction `dir`: 0 when it has bounced before. */
+function heightAt(depth: number, dir: number): number {
+  for (let i = 1; i < flight.n && flight.stage[i] === 0; i++) if (flight.y[i]! * dir >= depth) return flight.z[i]!;
+  return 0;
+}
+
+/**
  * A ball that comes off the glass and is hit at less than `near` metres from the net and more than `high` metres up is one that a pair at the net has to run back
  * for: they see that `sees` seconds after it came off the glass, and it takes `time` seconds to make any difference.
  */
@@ -931,8 +944,13 @@ export class Rally {
     const landX = flight.bounced ? flight.bounceX : ch.tx;
     const landDepth = flight.bounced ? flight.bounceY * dir : ch.ty * dir;
     const { line: called, crossed } = this.called[team];
-    const usual = lineAfter(ctx, team, meant(ch, c), Math.max(0, -c.y * dir), landDepth, time, up);
     const lob = isLob(SHOT_SPECS[ch.shot]);
+    const from = Math.max(0, -c.y * dir);
+    let usual = lineAfter(ctx, team, meant(ch, c), from, landDepth, time, up);
+    if (ctx.rules >= Rules.Earned && usual === NET && up && !lob && ch.shot !== 'serve' && !FROM_HIGH.has(ch.shot) && from > EARNED.near) {
+      const z = heightAt((Math.abs(oa.y) + Math.abs(ob.y)) / 2, dir);
+      if (z > EARNED.low) usual = z > EARNED.high || from > EARNED.half ? BACK : MID;
+    }
     this.usual = usual;
     this.exposed = ctx.rules >= Rules.Wish && lob && landDepth < SHORT_LOB;
     const line = heldLine(called, usual, this.exposed);
