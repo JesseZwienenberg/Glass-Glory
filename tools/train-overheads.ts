@@ -22,13 +22,13 @@ import { solve } from './solve.ts';
 
 const LEVELS = [0, 1, 2, 3, 5, 7];
 const SHOTS = Object.keys(OVERHEADS.shot) as Shot[];
-const SEEN = ['past', 'volley', 'behind'] as const;
+const SEEN = ['past', 'volley', 'behind', 'back'] as const;
 /** Every one of them twice: at level 0, and what level 5 adds. */
 const DIM = 2 * (SHOTS.length + SEEN.length);
 const ROLLOUTS = 24;
 /** Shots that also go at whoever is at the net, and how often a pair walks up behind a lob that they shouldn't walk up behind. */
 const AT_THEM: readonly Shot[] = ['smash', 'vibora', 'bandeja'];
-const WALKS = 0.9;
+const WALKS = 0.6;
 /** A por tres is what people come to watch: that is worth a kick more often than the points alone would say. */
 const SHOW = 0.035;
 
