@@ -67,12 +67,16 @@ const FACE = [0.16, 0.24, 0.32, 0.4] as const;
 const ROOM = [{ wide: 0.32, deep: 0.22, up: 0 }, { wide: 0.24, deep: 0.19, up: 0.8 }, { wide: 0.24, deep: 0.19, up: 0.8 }] as const;
 /** And past the end of the back or a leg less and less, over so many metres. How quickly the arm goes around them. */
 const ENDS = 0.12;
-const SWERVES = 60;
+const SWERVES = 45;
 /** The middle of the chest, for a body of 1.8 m: hands go around it, and not through it. */
 const HEART: N3 = [-0.04, 1.3, -0.04];
 
-/** From one direction to another along the shortest arc, with its length in between. */
-function arc(a: N3, b: N3, s: number, about: N3, up = 1): N3 {
+/** The way that the racket turns when there is none that is the shortest, and the same for a hand on the side of the racket and the free one. */
+const OUT: N3 = [-0.7, 0.7, 0.2];
+const AROUND: readonly [N3, N3] = [[-1, 0, 0.3], [1, 0, 0.3]];
+
+/** From one direction to another along the shortest arc, with its length in between. Between two that are nearly opposite there is no shortest one, and it goes `past`. */
+function arc(a: N3, b: N3, s: number, about: N3, past = OUT, up = 1): N3 {
   const p = tmp.a.set(a[0] - about[0], (a[1] - about[1]) * up, a[2] - about[2]);
   const q = tmp.b.set(b[0] - about[0], (b[1] - about[1]) * up, b[2] - about[2]);
   const [lp, lq] = [p.length(), q.length()];
@@ -80,8 +84,11 @@ function arc(a: N3, b: N3, s: number, about: N3, up = 1): N3 {
   p.divideScalar(lp || 1);
   q.divideScalar(lq || 1);
   const angle = Math.acos(clamp(p.dot(q), -1, 1));
-  if (angle > 0.02 && angle < 3) p.multiplyScalar(Math.sin((1 - s) * angle) / Math.sin(angle)).addScaledVector(q, Math.sin(s * angle) / Math.sin(angle));
+  const opposite = smooth((angle - 2.7) / 0.35);
+  if (opposite > 0) tmp.c.copy(p).multiplyScalar((1 - s) ** 2).addScaledVector(q, s * s).addScaledVector(tmp.d.set(...past), 2 * s * (1 - s)).normalize();
+  if (angle > 0.02 && opposite < 1) p.multiplyScalar(Math.sin((1 - s) * angle) / Math.sin(angle)).addScaledVector(q, Math.sin(s * angle) / Math.sin(angle));
   else p.lerp(q, s).normalize();
+  if (opposite > 0) p.lerp(tmp.c, opposite).normalize();
   return [about[0] + p.x * long, about[1] + (p.y * long) / up, about[2] + p.z * long];
 }
 
@@ -96,7 +103,7 @@ const ELBOWS = [['elbow', ELBOW], ['bow', BOW]] as const;
 /** `s` for the hands, `d` for the racket, which follows later. */
 function mixKey(a: Key, b: Key, s: number, d = s): Key {
   const out: Key = {
-    u: 0, r: arc(a.r, b.r, s, HEART), d: arc(a.d, b.d, d, ZERO), l: arc(a.l, b.l, s, HEART), twist: mix(a.twist, b.twist, s), pitch: mix(a.pitch, b.pitch, s), low: mix(a.low, b.low, s),
+    u: 0, r: arc(a.r, b.r, s, HEART, AROUND[0]), d: arc(a.d, b.d, d, ZERO), l: arc(a.l, b.l, s, HEART, AROUND[1]), twist: mix(a.twist, b.twist, s), pitch: mix(a.pitch, b.pitch, s), low: mix(a.low, b.low, s),
   };
   for (const k of EXTRAS) if (a[k] || b[k]) out[k] = mix(a[k] ?? 0, b[k] ?? 0, s);
   for (const [k, usual] of ELBOWS) {
@@ -150,6 +157,8 @@ const SOON = 0.1;
  * metres; how straight a leg gets, as a part of how long it is; and what `SINKS` and `PUSHES` are then.
  */
 const STROLL = { low: 0.012, tired: 0.02, long: 0.995, sinks: 0.1, pushes: 0.8 } as const;
+/** How close an ankle gets to the hip at the most, as a part of how long the leg is. */
+const HEEL = 0.3;
 /** How much closer a heel has to bring a leg that is too short to the floor to come up for it, in metres for every radian. */
 const HELPS = 0.05;
 /** How far somebody leans into speeding up and braking, in radians for every metre per second per second. */
@@ -308,7 +317,7 @@ function chestOf(key: Key, { hipY, s, rest }: Dims, left: boolean): Chest {
   return { at, turn, back: turn.clone().invert() };
 }
 
-const tmp = { a: V(), b: V(), c: V(), m: M(), q: Q(), r: Q() };
+const tmp = { a: V(), b: V(), c: V(), d: V(), m: M(), q: Q(), r: Q() };
 const j = {
   hips: V(), waist: V(), chest: V(), neck: V(), head: V(), shL: V(), shR: V(), hip: V(), handL: V(), handR: V(), elL: V(), elR: V(), swayL: V(), swayR: V(), knee: V(), ankle: V(), ball: V(),
   dir: V(), front: V(), up: V(), pole: V(), grip: V(), clav: V(), fist: V(),
@@ -876,6 +885,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean): Reaching['to'] {
       const by = (p.clear.by[i] + SWERVES * off) * p.dt;
       p.clear.is[i] = moved[i] + e * (off + by);
       p.clear.by[i] = e * (p.clear.by[i] - SWERVES * by);
+      if (Math.abs(p.clear.is[i]) + Math.abs(p.clear.by[i]) < 1e-6) p.clear.is[i] = p.clear.by[i] = 0;
       h[i] += free * p.clear.is[i];
     }
   };
@@ -1117,6 +1127,9 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean): Reaching['to'] {
       [short, roll] = [less, roll + 0.02];
     }
     ankleFor(roll);
+    // No knee bends so far that the heel is in the hip.
+    const [folded, aside] = [HEEL * (D.thigh + D.shin), Math.hypot(j.ankle.x - hip.x, j.ankle.z - hip.z)];
+    if (aside < folded) j.ankle.y = Math.min(j.ankle.y, hip.y - Math.sqrt(folded * folded - aside * aside));
     // A knee goes the way of the toes, but not further from the way of the hips than it can.
     const knee = facing + clamp(wrap(way - facing), -0.9, 0.9) * 0.6;
     const ahead = (from: THREE.Vector3, to: THREE.Vector3, out: THREE.Vector3): THREE.Vector3 => {
