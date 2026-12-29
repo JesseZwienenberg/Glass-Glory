@@ -1,7 +1,7 @@
 /** Which of my signatures matter for the ball in front of me, and how. */
 import { signOf } from '../data/signatures.ts';
 import { withKit } from '../data/kit.ts';
-import { Contact, spare } from '../sim/contact.ts';
+import { BEHIND, Contact, Kind, spare } from '../sim/contact.ts';
 import { seatOf, type Seat } from '../sim/context.ts';
 import { timeToReach } from '../sim/movement.ts';
 import { surpriseOf } from '../sim/preview.ts';
@@ -52,14 +52,17 @@ function effectOf(r: Rally, s: Seat, ch: Choice, me: Seat): Effect {
     const starts = ({ legs, flair }: Seat): number => legs.reaction * (r.surprise > 1 ? 1 + (r.surprise - 1) * (flair?.guess ?? 1) : 1);
     return timeToReach({ ...b, delay: (b.delay * starts(who)) / starts(me) }, who.legs, c.x, c.y, who.legs.stretch);
   };
-  const time = serve ? 1 : c.slack + needs(me) - needs(s);
-  c.slack = Math.max(0, time);
+  // At full stretch there is no time to spare, only the part of the last long step that is left.
+  const { lunge } = me.legs;
+  const step = c.lunge > 0 ? ((1 - c.lunge) * lunge * (c.kind === Kind.Behind ? BEHIND.lunge : 1)) / me.legs.topSpeed : 0;
+  const time = serve ? 1 : c.slack + step + needs(me) - needs(s);
+  c.slack = c.lunge > 0 ? 0 : Math.max(0, time);
   gauge(s.player, c, r.ctx.rules);
   const stroke = strokeOf(s.skills, ch, undefined, dropsFrom(c));
   return {
     spread: spreadFactor(stroke, c, strainOf(r, s, ch.tx), ch.tx, ch.ty), pace: paceOf(stroke, c), spin: stroke.top || stroke.side ? stroke.spin : 1,
     read: stroke.read * surpriseOf(r, ch, s.flair?.habits ?? 1), recovery: stroke.recovery, loft: ch.shot === 'lob' ? (s.flair?.loft ?? 1) : 1,
-    time: spare(ch.contact, c.slack), dip: stroke.dip, possible: serve || (legalShots(c, r.isReturn).includes(stroke.spec) && time > 0),
+    time: spare(ch.contact, c.slack), dip: stroke.dip, possible: serve || (legalShots(c, r.isReturn).includes(stroke.spec) && (time > 0 || (c.lunge > 0 && time >= 0))),
   };
 }
 

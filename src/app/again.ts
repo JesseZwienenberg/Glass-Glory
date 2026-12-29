@@ -58,9 +58,10 @@ export function showAgain(d: Director, film: Film, names: Names, whole: boolean,
   let [ended, was] = [false, false];
   d.target = null;
   d.marks = null;
-  d.on.again = (m, none) => {
-    // How it ended is for the last ball, or for what comes after the last thing from close by. When the other side still got a racket on the deciding ball, that comes first.
-    ended ||= m ? m.stroke === last : was;
+  d.on.again = (m, none, end) => {
+    // How it ended is for the last ball, or for what comes after the last thing from close by. When the other side still got a racket on the deciding ball, that comes first,
+    // unless nothing comes after it any more.
+    ended ||= end || (m ? m.stroke === last : was);
     was = m !== null && none;
     if (ended) say({ what: m && !m.plain ? momentName(film, m) : shout, who: line, more });
     else if (!m) say({ what: '', who: '', more });

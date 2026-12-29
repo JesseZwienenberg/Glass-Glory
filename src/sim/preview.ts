@@ -6,7 +6,7 @@ import { brake, timeToReach, type Body } from './movement.ts';
 import { BALL_RADIUS, End, Ev, Flight, free, freeFlight, losesPoint, simulate, type Launch, type OwnGlass, type Physics, type ServeBox } from './physics.ts';
 import { advance, awaited, followDelay, readDelay, readiness, recoverDelay, strainOf, type Choice, type Rally } from './rally.ts';
 import { Rng } from './rng.ts';
-import { comesUp, dropsFrom, flightTime, intoNet, newStroke, paceOf, perturb, solveLaunch, spreadFactor, spreadOf, startX, strokeOf, type Spread } from './shots.ts';
+import { comesUp, dropsFrom, flightTime, floatOf, intoNet, newStroke, paceOf, perturb, raised, solveLaunch, spreadFactor, spreadOf, startX, strokeOf, type Spread } from './shots.ts';
 
 /**
  * What the player may see while choosing. Everything here comes from the functions that also
@@ -105,7 +105,8 @@ function plan(r: Rally, ch: Choice, l: Launch): number {
   const { skills } = r.ctx.seats[r.hitter]!;
   const c = r.contacts[ch.contact]!;
   strokeOf(skills, ch, stroke, dropsFrom(c));
-  const time = flightTime(c, stroke, ch.tx, ch.ty);
+  // At full stretch it goes up in any case, and that is in the picture.
+  const time = raised(flightTime(c, stroke, ch.tx, ch.ty), c, stroke, ch.ty, floatOf(c, stroke));
   solveLaunch(r.ctx.physics, stroke, c, time, ch.tx, ch.ty, l);
   return time;
 }
@@ -220,7 +221,7 @@ export function previewShot(r: Rally, ch: Choice, out: Flight = new Flight()): S
     fence: counted ? fence / counted : 0,
     low: { x: net ? sum / net : 0, wide: net ? 1.6 * Math.sqrt(Math.max(0, squares / net - (sum / net) ** 2)) : 0 },
     into: counted ? into / counted : 0,
-    rise: comesUp(r.contacts[ch.contact]!, stroke, 1),
+    rise: comesUp(r.contacts[ch.contact]!, stroke, 1) - floatOf(r.contacts[ch.contact]!, stroke),
     speed: Math.hypot(nominal.vx, nominal.vy, nominal.vz),
     slowed: stroke.apex > 0 ? 0 : Math.max(0, 1 - Math.hypot(ch.tx - startX(nominal, ch.shot), ch.ty - nominal.y) / (paceOf(stroke, r.contacts[ch.contact]!) * time)),
   };

@@ -261,7 +261,7 @@ describe('how it is filmed', () => {
         rerun: (film: Film, { moments, from }: Rerun) => {
           const parts: (Scene | Plain)[] = rerun(film, moments, from, 0.46);
           parts.forEach((p, i) => {
-            on.again!(p.shoot ? p.moment : null, !parts.slice(i + 1).some((x) => x.shoot));
+            on.again!(p.shoot ? p.moment : null, !parts.slice(i + 1).some((x) => x.shoot), i === parts.length - 1);
             const { what, who } = say!;
             said.push({ what, who, last: (p.shoot ? p.moment.stroke : -1) === film.strokes.length - 1 || i === parts.length - 1 });
           });
@@ -451,7 +451,7 @@ describe('in a match', () => {
         // The one that has just been in the picture, and no other.
         expect(f).toBe(film);
         shown.push(moments);
-        on.again!(moments[0]!, moments.length === 1);
+        on.again!(moments[0]!, moments.length === 1, moments.length === 1);
       },
     } as unknown as Director;
     const s = new Session(newSave(setup, 0));
@@ -534,7 +534,7 @@ describe('in a match', () => {
         skip: (go: () => void) => go(), layers: () => {}, stay: () => {}, setTags: () => {}, replay: () => { own++; },
         rerun: (f: Film, { from }: Rerun) => {
           runs.push({ film: f, from });
-          on.again!(null, false);
+          on.again!(null, false, false);
         },
       } as unknown as Director;
       const s = new Session(newSave(setupFor(seed, 0), 0));
