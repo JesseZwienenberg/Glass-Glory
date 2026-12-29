@@ -621,3 +621,11 @@ One line each: what was chosen, and why.
 - **The target moves along with the topspin until I aim it myself**: a kick into the middle of the court is a gift, and a flat smash into the corner of the side fence as well.
 - **No time means no kick, and a bar that stops**: that rule was there already, and a bar that silently does nothing past some point would look broken.
 - **Halfway, a full swing is a little slower**: otherwise that one place on the bar brought the ball back over the net from anywhere for the very best, and Jesse wants that to be rare.
+- **A hard ball from the back and a smash are two kinds of hard** (Jesse: a full kick is blocked too easily, and a good player should volley a drive from the back with good accuracy, however hard it is): the difference is how long they have seen it coming, so that is what counts, and not which shot it was.
+- **The net is worth more because they see more, and not because the others miss more**: accuracy alone, on either side, moved the net by one point in 100. A third of the hard drives went past two people at the net, and that is what changed it.
+- **61 in 100 at level 0, and not more**: at level 6 it is 69, and with more there would be nothing left to do from the back but lob. Professionals hit about 80% of their winners at the net and we are at 72, so there is room if Jesse wants it.
+- **A hard volley skims the net instead of getting a stronger arm**: from below the tape the arm is not what holds it back.
+- **A full drive costs accuracy, the usual one does not** (Jesse on 28 December: an accurate drive off a low ball is fine): at level 0 the hardest swing cost next to nothing, so nobody had a reason to hit any other.
+- **The pair runs back by itself when its smash comes up to the net again**: staying there won 42 of those points in 100, running back 46. Whoever has called "up" stays, because that is what they asked for.
+- **Not when the ball is already on its way over the net**: then the others can only tip it, and whoever is at the net gets that one.
+- **The computer players keep their weights**: newly fitted ones lost at level 0 (45 in 100), for the seventh time.

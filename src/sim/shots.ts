@@ -461,6 +461,8 @@ export function plainStroke(k: Skills, spec: ShotSpec, swing: RiskSpec, out: Str
   out.most = Infinity;
   out.far = dialsOf(k.rules).far.less[spec.name] ?? 0;
   out.through = 0;
+  out.cut = 0;
+  out.drive = 0;
   out.rough = spec.rough ?? FINE;
   return out;
 }
