@@ -398,6 +398,9 @@ export interface Cue {
 /** The same landing, with the feet closer together or further apart. */
 const wider = (l: Landing, by: number): Landing => ({ ...l, x: l.x * by, next: l.next && { ...l.next, x: l.next.x * by } });
 
+/** Which way around the chest the racket hand and the free one go, and which way the racket turns, and how many radians that changes in this picture at the most. */
+export interface Sides { r: N3 | null; d: N3 | null; l: N3 | null; most: number }
+
 /** What a body remembers from one frame to the next. */
 export class Puppet {
   readonly seat: number;
@@ -418,6 +421,10 @@ export class Puppet {
   private readonly heads = { yaw: 0, pitch: 0 };
   /** Where the elbows stick out, the free arm first, which way the face of the racket looks, and on which side of the handle both wrists are: none of that spins around in one picture. */
   readonly holds: (N3 | null)[] = [null, null, null, null, null];
+  /** On which side the hands and the racket go past the chest, for every movement from one pose to another that is going on: in the picture before and in this one. */
+  sides: [was: Map<string, Sides>, is: Map<string, Sides>] = [new Map(), new Map()];
+  /** Where the arm points that reaches for a ball that they don't get. */
+  reaches: N3 | null = null;
   /** How far the racket goes around the body and the legs, and how fast that changes. */
   readonly clear = { is: { x: 0, y: 0, z: 0 }, by: { x: 0, y: 0, z: 0 } };
   /** How far they are outside, as far as it goes for their hands: 0 on the court and 1 behind the fence. On the way through the gate it takes a moment (`CROSSES`). */
@@ -628,10 +635,19 @@ export class Puppet {
     if (this.acting <= 0) this.act = null;
   }
 
+  /** The sides for a movement with this name. One that wasn't there in the picture before may still choose them. */
+  sidesOf(name: string): Sides {
+    const sides = this.sides[0].get(name) ?? { r: null, d: null, l: null, most: 0 };
+    this.sides[1].set(name, sides);
+    sides.most = SWITCHES * this.dt;
+    return sides;
+  }
+
   /** Steps and turns follow from how the body moves. `dt` in film time, `real` on the clock. */
   advance(c: Cue, dt: number, real: number): void {
     const v = Math.hypot(c.vx, c.vz);
     this.dt = dt;
+    this.sides = [this.fresh ? new Map() : this.sides[1], new Map()];
     this.winded = clamp((this.winded + (v > 2 ? (v * dt) / BREATH.metres : 0)) * Math.exp(-dt / BREATH.seconds), 0, 1);
     const tired = looksTired(c.fatigue ?? 0, this.winded);
     this.tired = this.fresh ? tired : this.tired + (tired - this.tired) * (1 - Math.exp(-1.5 * real));
@@ -846,6 +862,8 @@ const LIVELY = 1.8;
 const HARD = 9;
 /** How soon the arms change over from carrying the racket to a run, and back: the higher, the sooner. */
 const NOTICES = 9;
+/** Radians a second: how fast a hand that goes from one side of the chest to the other changes its mind about which way around. */
+const SWITCHES = 8;
 /** How fast somebody who has lost a point straightens up again at most, in parts a second. */
 const STRAIGHTENS = 2.5;
 /** So many seconds after somebody went through the gate, their hands have changed over to the other side of the fence. */

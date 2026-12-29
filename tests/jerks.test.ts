@@ -25,7 +25,8 @@ test('heads, bodies, hands and rackets never jerk, and no racket goes through it
   const through: string[] = [];
   let minutes = 0;
   const [q, p, chest] = [new THREE.Quaternion(), new THREE.Vector3(), new THREE.Vector3()];
-  for (const seed of [4, 21]) {
+  // Of the last two only the end: an arm that goes up to a high ball from the other side, and one that reaches for a ball that goes past.
+  for (const [seed, first] of [[4, 0], [21, 0], [5, 3], [6, 5]] as const) {
     const s = new Session(newSave(setupFor(seed, 1), 0));
     const films: Film[] = [];
     while (!s.over && films.length < 6) {
@@ -36,7 +37,7 @@ test('heads, bodies, hands and rackets never jerk, and no racket goes through it
       films.push(s.film!);
       s.finish();
     }
-    for (const film of films) {
+    for (const film of films.slice(first)) {
       const was = troupe.actors.map(() => new Map<string, { q: THREE.Quaternion; by: THREE.Vector3 | null }>());
       const hands = troupe.actors.map(() => new Map<string, { p: THREE.Vector3; by: THREE.Vector3 | null }>());
       const inside = [0, 0, 0, 0];
