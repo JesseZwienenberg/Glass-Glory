@@ -33,7 +33,7 @@ describe('a swipe', () => {
       expect(calls(track(aside, -90, 140, bends))).toBe('up');
       expect(calls(track(aside, 90, 140, bends))).toBe('back');
     }
-    for (const aside of [-25, 25]) for (const way of [-90, 90]) expect(calls(track(way, aside, 140))).toBe('swap');
+    for (const aside of [-25, 25]) for (const way of [-90, 90]) for (const bends of [-12, 0, 12]) expect(calls(track(way, aside, 140, bends))).toBe('swap');
   });
 
   test('is quick and not small, so a thumb that rests or slides along calls nothing', () => {
@@ -47,7 +47,7 @@ describe('a swipe', () => {
   });
 
   test('says nothing while it could still be either', () => {
-    expect(calls(track(70, -48, 120))).toBeNull();
+    expect(calls(track(60, -64, 120))).toBeNull();
   });
 });
 

@@ -6,6 +6,7 @@ const icon = (d: string) => () => (
 export const Back = icon('M15 5l-7 7 7 7');
 export const Up = icon('M5 15l7-7 7 7');
 export const Down = icon('M5 9l7 7 7-7');
+export const Sides = icon('M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4');
 export const Next = icon('M9 5l7 7-7 7');
 export const Menu = icon('M5 7h14M5 12h14M5 17h9');
 export const Close = icon('M6 6l12 12M18 6L6 18');

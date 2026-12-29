@@ -210,6 +210,21 @@ describe('running along', () => {
     expect(again).toBeGreaterThan(20);
   });
 
+  test('what I called while the last ball flew still holds after the game was closed', () => {
+    let seen = 0;
+    whole(6, 0, (x, t) => {
+      if (t < x.since + 0.2 || x.taker < 0 || x.save.open!.steps.length < 2) return null;
+      if (x.save.open!.steps.at(-1)!.calls) {
+        const back = new Session(copy(x.save));
+        seen++;
+        expect(back.agreed).toEqual(x.agreed);
+        return null;
+      }
+      return seen % 2 ? 'swap' : 'up';
+    });
+    expect(seen).toBeGreaterThan(10);
+  });
+
   test('nobody jumps in the film, however wildly I call', () => {
     let jumps = 0;
     let frames = 0;

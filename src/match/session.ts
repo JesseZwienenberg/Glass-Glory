@@ -158,8 +158,9 @@ export class Session {
     if (!save.open) return;
     const { plan, steps } = save.open;
     this.open(plan);
-    // The ball that was in the air is hit once more, and I start again from there.
+    // The ball that was in the air is hit once more, and I start again from there. What I called while it flew counts from that hit.
     const last = steps.at(-1);
+    this.calls = last?.calls?.map(([, what]) => what) ?? [];
     if (last) for (const k of ['calls', 'steer', 'claim', 'lead', 'moves'] as const) delete last[k];
     if (!replay(this.film, this.rally!, this.me, steps)) {
       // The engine has changed since: this one point starts again.

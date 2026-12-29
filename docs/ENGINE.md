@@ -215,17 +215,19 @@ Among themselves the computer players hardly ever smash like that: one ball in t
 
 **What a pair agrees on.** `r.call(team, at, what)` is one of a pair calling out to the other, `at` seconds after the last hit: `up` (both to the net), `back` (both stay at the glass) or `swap` (they change sides). `r.called[team]` keeps it until the next call or the next point: `line` takes the place of what `lineAfter` would choose, and `crossed` turns the two homes around in `spotX` and `coverSpot`. After their own hit both turn at once (`turn`). While the ball comes to them whoever takes it goes on with that, and `cover` sends the other one: to the line they called, and to the side that is free. A partner is never sent past a ball that comes through the middle (`IN_THE_WAY`). Whoever waits at the net for a ball from outside the court stays there, unless the call is `back`. It returns who turned, for the film. The AI never calls, so the balance, the puzzles and old points know nothing about it.
 
-What a call is worth, between equals who all play like the AI, in points won out of 100 (level 0 and level 7, about 0.6 either way, before `Rules` 27):
+What a call is worth, between equals who all play like the AI, in points won out of 100 (level 0 and level 7, about 0.6 either way):
 
 | Called | level 0 | level 7 |
 | --- | --- | --- |
-| nothing | 49 | 50 |
+| nothing | 52 | 50 |
 | up, in every point | 53 | 53 |
-| back, in every point | 41 | 30 |
-| swap once, for no reason | 41 | 46 |
-| swap while the ball comes to whoever has crossed over | 50 | 50 |
-| swap at every ball | 32 | 41 |
-| anything at every ball | 43 | 42 |
+| back, in every point | 44 | 32 |
+| swap once, for no reason | 42 | 47 |
+| swap while the ball comes to whoever has crossed over | 52 | 50 |
+| swap at every ball | 31 | 41 |
+| anything at every ball | 44 | 43 |
+
+What makes it a choice is the ball. At level 0 staying back until the end of the point wins 5 points in 100 when they get to hit an overhead, and 10 when they hit it close to the net; from level 4 on it only pays for that one ball (3 in 100 at level 4, 1 at the top), and then the net is worth more again. Going up behind a lob that lands halfway costs 3 at level 0 and 1 at level 4. The net wins most points, as it does in real padel, so up is never far wrong.
 
 Once a pair that has swapped stands in its new places it is as good as before; what it costs is the way there.
 

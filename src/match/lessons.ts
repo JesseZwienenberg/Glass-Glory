@@ -18,7 +18,7 @@ export type Extra = 'danger' | 'power' | 'spin' | 'open' | 'them' | 'angle' | 't
 /** What is told while the ball is in the air, once: time stands still for it. `after` is what somebody new has to know first. */
 export type Stop = 'swipe';
 export const STOPS: Record<Stop, { title: string; text: string; after: readonly string[] }> = {
-  swipe: { title: 'Swipe to move', text: 'Swipe up and you both go to the net, down and you both stay back, sideways and you swap sides. No swipe is fine too.', after: ['aim'] },
+  swipe: { title: 'Swipe to move', text: 'Try it: up and you both go to the net, down and you both stay back, sideways and you swap. It holds until the point ends.', after: ['aim'] },
 };
 
 export interface Lesson {

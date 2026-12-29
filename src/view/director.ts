@@ -14,7 +14,7 @@ import { Restraint, TRICK_TEXT } from '../match/tricks.ts';
 import { Chaser, FAR, eyesAt, headAt, inSight, lobAt, lookAside, lookRound, lookUp, pairAt, makeRoom, rigFor, roomFor, swing, swingTo, waiting, type Rig, type Room, type Shot } from './camera.ts';
 import { closes, outOf, walkTo } from './between.ts';
 import { paceOf, rerun, scenesOf, type Plain, type Scene } from './cinema.ts';
-import { doesFinger, overNet, pointed, swiped, type Spot, type Track } from './finger.ts';
+import { LONG, doesFinger, overNet, pointed, swiped, type Spot, type Track } from './finger.ts';
 import { fiveOf } from './five.ts';
 import type { Look } from './figure.ts';
 import { glowTexture, Ribbon, shared } from './fx.ts';
@@ -119,8 +119,8 @@ const STARTS = 0.16;
 /** Pixels that a thumb has to move on the stick before the camera goes along, and how far it pulls the middle of it along. */
 const DEAD = 9;
 const STICK = 52;
-/** Pixels from the right and the bottom of the screen to the middle of the stick when nobody touches it, and around that in which a thumb takes it. */
-const STICK_HOME = { x: 78, y: 92, near: 76 };
+/** Pixels from the right and the bottom of the screen to the middle of the stick when nobody touches it, and around that in which a thumb takes it. One that lands `beside` it can still swipe up or down. */
+const STICK_HOME = { x: 78, y: 92, near: 76, beside: 100 };
 /** Seconds that a swipe can still be seen after it has counted. */
 const STREAK = 0.35;
 /** How far the stick is tilted, from -1 to 1: with some rest in the middle, and gentle around it, so a thumb can also look a little aside. */
@@ -250,7 +250,7 @@ export class Director {
   /** When a rally stopped for me, on the clock of the browser. */
   private stopped = -Infinity;
   /** The finger that swipes: its way so far, and what that called out and when, on our own clock. One finger calls one thing. */
-  private stroke: { id: number; track: Track[]; what: Shout | null; at: number; up: boolean } | null = null;
+  private stroke: { id: number; track: Track[]; what: Shout | null; at: number; up: boolean; beside: boolean } | null = null;
   private readonly streak = document.createElement('div');
   /** The finger on the stick for the camera: where it went down, or where it pulled the middle to, and where it is now from there. */
   private peek: { id: number; x: number; y: number; dx: number; dy: number } | null = null;
@@ -628,8 +628,16 @@ export class Director {
       const s = this.stroke;
       if (!s || s.up || s.id !== e.pointerId) return false;
       s.track.push({ x: e.offsetX, y: e.offsetY, t: e.timeStamp });
-      const what = s.what === null && this.listens ? swiped(s.track) : null;
-      if (what && this.on.swipe!(what)) Object.assign(s, { what, at: this.clock });
+      if (s.what !== null || !this.listens) return true;
+      const what = swiped(s.track);
+      const { x, y } = s.track[0]!;
+      if (s.beside && (what === null || what === 'swap')) {
+        // This thumb was looking for the stick.
+        if (Math.hypot(e.offsetX - x, e.offsetY - y) < LONG || this.peek || this.frozen) return true;
+        this.stroke = null;
+        this.peek = { id: e.pointerId, x, y, dx: 0, dy: 0 };
+        drag(this.peek, e);
+      } else if (what && this.on.swipe!(what)) Object.assign(s, { what, at: this.clock });
       return true;
     };
     /** A finger comes down while the rally runs: on the stick it looks around, and anywhere else it is about to swipe. */
@@ -637,8 +645,9 @@ export class Director {
       if (!this.listens) return false;
       canvas.setPointerCapture(e.pointerId);
       const { offsetX: x, offsetY: y } = e;
-      if (Math.hypot(x - this.width + STICK_HOME.x, y - this.height + STICK_HOME.y) < STICK_HOME.near) this.peek ??= { id: e.pointerId, x, y, dx: 0, dy: 0 };
-      else this.stroke = { id: e.pointerId, track: [{ x, y, t: e.timeStamp }], what: null, at: 0, up: false };
+      const off = this.frozen ? Infinity : Math.hypot(x - this.width + STICK_HOME.x, y - this.height + STICK_HOME.y);
+      if (off < STICK_HOME.near) this.peek ??= { id: e.pointerId, x, y, dx: 0, dy: 0 };
+      else this.stroke = { id: e.pointerId, track: [{ x, y, t: e.timeStamp }], what: null, at: 0, up: false, beside: off < STICK_HOME.beside };
       return true;
     };
     canvas.addEventListener('pointerdown', (e) => {
@@ -727,9 +736,11 @@ export class Director {
     });
   }
 
+  /** Time stands still to tell about swiping, so a finger may do that right away. */
+  invites = false;
   /** A rally runs, and I have a say in it. */
   private get listens(): boolean {
-    return this.mode === 'film' && !this.frozen && this.play.live !== null && this.on.swipe !== undefined;
+    return this.mode === 'film' && (!this.frozen || this.invites) && this.play.live !== null && this.on.swipe !== undefined;
   }
 
   private get overlayLayers(): Layers | null {
@@ -903,7 +914,7 @@ export class Director {
   private drawFingers(): void {
     const { eye, peek, stroke, streak } = this;
     // Before a point what is at stake stands there. A thumb may already come down.
-    const on = this.listens && !this.told.over && (peek !== null || this.t >= this.play.opens);
+    const on = this.listens && !this.frozen && !this.told.over && (peek !== null || this.t >= this.play.opens);
     eye.classList.toggle('on', on);
     eye.classList.toggle('rest', on && peek === null);
     if (on) {

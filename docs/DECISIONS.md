@@ -533,7 +533,7 @@ One line each: what was chosen, and why.
 - **Swap lasts**: changing back by themselves after one ball would be two runs for one swipe, and the way there is what a swap costs.
 - **A wrong call costs points**: always back loses 8 to 20 points in 100, a needless swap 4 to 8. Without that there would be nothing to choose.
 - **No swipe, no difference**: the computer places us as it always did, so somebody who only wants to play shots misses nothing.
-- **Up and back get more room than sideways**: a thumb goes around in an arc, and a swap by mistake is the dearest one.
+- **Sideways gets as much room as up and back** (found by the tester): a thumb that goes aside bends the most, and with less room one in four strong arcs was read as up or back.
 - **The setting for the controls is gone**: both ways to run by hand had the same trouble, and one way to play is easier to explain and to test. Points that were played with them still replay.
 - **I no longer take my partner's ball, and leave them none of mine**: that was for whoever ran into it with the stick. Who can hit it best takes it.
 - **Everybody is told about swiping once, with the ball hanging in the air**, also somebody who has played before: without a stick on the screen nothing else says that there is something to do.
@@ -546,3 +546,6 @@ One line each: what was chosen, and why.
 - **A kick from close by counts for a little more than its points**: Jesse wants to see a por tres often, and people running outside for it. Without that there were hardly any.
 - **A good pair waits behind a short lob**: they know that it costs them points, and it shows Jesse what to do. Against weak players they still walk up, because it works there.
 - **Arrows above the net, and only for a ball that can come up for real**: they are the sign that is on the fence already, and most balls have none.
+- **A swipe before the serve counts**: "up behind my serve" is what pairs agree on before a point.
+- **The word for a swipe is there once, and "Swapped" stays in the corner like "Up" and "Back"**: a word that comes back looks as if we swap again, and without the small one nothing says that we have.
+- **Staying back for a whole point stays a poor plan**: the net wins in real padel too. It pays when they get to smash, and the help says to go up again after that ball.
