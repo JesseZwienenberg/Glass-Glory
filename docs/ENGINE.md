@@ -248,6 +248,25 @@ Among themselves the computer players hardly ever smash like that: one ball in t
 
 `px = NaN` leaves the position to the player's own judgement. `r.wish` sends a player somewhere while their partner plays the next ball.
 
+**A pair at the net stays together** (Jesse: "The AI leaves a gap that is a bit too big in the middle. My left player should have been more to the inside and maybe a bit further back, especially because the ball already came from the other side"; `TOGETHER` in `formation.ts`, `Rules.Together`). The measure is what professionals do: in the men's and the women's final of PadelTracker100 (856 strokes with everybody's place, see `public/LICENSES.txt`) a pair at the net stands 3.5 metres apart when the others hit, and more than 4.5 in 9 of 100 strokes. With a ball three metres aside the near one stands 2.4 m from the middle, the far one 1 m on the other side of it and 0.3 to 0.4 m further back. Ours stood 4.1 metres apart, and more than 4.5 in one of four. So there are four things:
+
+- **They stand closer** (`width`), and go along with the ball together (`slide`).
+- **Whoever is far from the ball stands further back** (`behind`, from `from` metres aside): a ball across the court takes longer to get there, and a step back covers more of the middle.
+- **When one of them plays a ball at the side, the other one comes along** (`rope`, in `coverSpot`), but not far over the middle (`past`), where a ball down the other side would be out of reach.
+- **When one of them is still out at the side as the others hit, the other one closes the middle** (`loose`, `Rally.beside`), at most as far as the middle itself.
+
+They go by where the others *play* the ball and not by where it lands (`Rally.follow`, `r.landX`): a ball across the court ends up a metre further aside. `r.spotOf(seat)` is the place that comes out of all this, for my own player as well.
+
+What it does, with a pair at the net when the others hit from within four metres of theirs, before and after:
+
+| | level 0 | level 3 | level 6 |
+| --- | --- | --- | --- |
+| Metres apart | 4.13, 3.56 | 4.05, 3.52 | 4.06, 3.55 |
+| More than 4.5 metres apart, in 100 | 27, 6 | 24, 4 | 25, 5 |
+| Through the middle and nobody touches it, in 100 | 3.8, 2.1 | 3.6, 1.8 | 3.7, 1.8 |
+
+Along the line somebody gets past them a little more often (3.3 and 4.8 in 100 at level 0), and that is the harder ball to play: there is less court to hit it into, and the net is higher there. All in all the new places are worth as much as the old ones when both meet (49 to 50 points in 100), and the net is worth what it was. Closer together than this loses: 47 in 100 with a `width` of 0.65. At the back nothing has changed: there professionals stand 5.0 to 5.4 metres apart and ours 4.8.
+
 **A change of mind.** `r.turn(seat, at, x, y)` sends a player whose pair has just hit somewhere else, from `at` seconds after that hit. `Body.since` is the moment the numbers of that body belong to, and `bodyAt` takes it into account, so nothing else has to know. Chances for the other pair that have gone by before `at` are closed, because time has passed. `r.line` (net, middle or back) and `r.landX` say where the hitting pair is going; `usualLine` in `src/match/options.ts` turns them into a spot for one seat. The AI does not use this: it decides once, at the hit. On average that is as good as the best of the three lines, a place 1.5 metres to the side costs 6 points of chance.
 
 **What a pair agrees on.** `r.call(team, at, what)` is one of a pair calling out to the other, `at` seconds after the last hit: `up` (both to the net), `back` (both stay at the glass) or `swap` (they change sides). It says what they want, and is not an order to drop everything and run (Jesse: "my player has the desire to go forwards, not that it should be forwards in like an instant"). `r.called[team]` keeps it until the next call or the next point: `line` takes the place of what `lineAfter` would choose, `crossed` turns the two homes around in `spotX` and `coverSpot`, and `waits` is a swap that they have not begun. It returns who turned, for the film. The AI never calls, so the balance, the puzzles and points without a call know nothing about it.
@@ -340,6 +359,7 @@ After a change to physics, movement, shots or formation: `npm run train` and `np
 | Whether the AI takes a ball out of the air | `IN_THE_AIR` in `policy.ts`, on top of what `npm run train` finds |
 | What a racket is worth | `STEP` and `MODELS` in `src/data/rackets.ts`; which shots power helps: `SWING` in `shots.ts` (it pays through volleys and the ball that leaves the court); what the evening does to it: `gripOn` and `strayOn` in `racket.ts`. Then `npm run calibrate:rackets` |
 | What a signature is worth | Its `gains` and `costs` in `src/data/signatures.ts` (the report tells them apart, and an effect grows about in proportion), and `STRONG_BY` in `src/data/kit.ts` for how much a strong point matters. Then `npm run calibrate:signatures` |
+| How far apart a pair at the net stands | `TOGETHER` in `formation.ts`: `width` for all of it, `behind` for how far back the far one stands, `rope` and `loose` for what happens when one of them is pulled aside. Look at the gaps and at what goes through them with `shape.sh`, and let the old and the new places meet with `ab.sh` (`levels/checks/together` on the project files). Then the styles and the pairs of the friendlies |
 | How often a ball from outside into the net or through the gate is reached | `LOOKOUT` in `formation.ts`: `sees` for when they set off (0.1 s is 3 points in 100 for whoever is outside), and the two places. Look at it with `dig.ts` and `form.ts` from `outside/guard` on the project files |
 | How a hard ball comes off the back glass | `slows` and `slices` of `CLIMB` in `physics.ts`: 0.04 more of `slows` makes a flat smash with everything in it win 4 points in 100 more at level 0. `scan.ts` from the glass checks (`levels/checks/glass`) hits every shot from everywhere and names the strangest angles, `same.ts` says what one stroke wins on the same balls. After that `smcz.ts`: smashes should come back over the net as seldom as before |
 | How often a smash comes back, or leaves over the side | `CLIMB` in `physics.ts` for all levels: `hard` and `rest` for the way back, `lift` and `spun` for the side, `along` for how far from the court it comes down. `CRAFT.heavy` and `muscle` per level, `CRAFT.far` per distance |
