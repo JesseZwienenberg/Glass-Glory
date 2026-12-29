@@ -6,7 +6,6 @@ import { SHELVES } from '../career/rackets.ts';
 import { ON_COURT } from '../career/signatures.ts';
 import { TRAIT_WORDS } from '../data/rackets.ts';
 import { shotText } from '../data/shots.ts';
-import type { Controls } from '../app/settings.ts';
 import type { Extra } from '../match/lessons.ts';
 import type { Label } from '../match/review.ts';
 import { Kind, type ContactKind } from '../sim/contact.ts';
@@ -15,7 +14,7 @@ import type { Shot } from '../sim/types.ts';
 export type Topic = 'match' | 'review' | 'week' | 'team' | 'league' | 'me' | 'rackets' | 'signatures' | 'lineup' | 'day' | 'cup' | 'break' | 'special';
 
 /** How something looks on court, drawn small in front of its name. */
-export type Sign = 'ring' | 'out' | 'cut' | 'come' | 'open' | 'me' | 'stand' | 'take' | 'wild' | 'turn';
+export type Sign = 'ring' | 'out' | 'cut' | 'come' | 'open' | 'me' | 'stand' | 'wild' | 'turn';
 
 /** The match has too much for one page. */
 export const PARTS = { ball: 'This ball', court: 'Court', buttons: 'Buttons', match: 'Match' } as const;
@@ -30,8 +29,6 @@ export interface Entry {
   part?: Part;
   /** The lesson that brings it on screen, in the first match of somebody new. */
   needs?: Extra;
-  /** Only true with these controls. */
-  only?: Controls;
 }
 
 export interface Help {
@@ -85,36 +82,27 @@ export const HELP: Record<Topic, Help> = {
       { part: 'buttons', needs: 'coach', name: 'Your signatures', text: 'Under the shots you read which ones matter for this ball: green helps, red is the price.' },
       { part: 'court', name: 'White line', sign: 'come', text: 'The ball on its way to you. The small yellow circle is where you hit it.' },
       { part: 'court', needs: 'open', name: 'Green floor', sign: 'open', text: 'They arrive late there, as far as you can tell. Your Reading decides how sharp you see it.' },
-      { part: 'court', needs: 'steer', only: 'touch', name: 'Orange ring', sign: 'me', text: 'You. The arrow shows where you push, and the orange dot is the place you tapped.' },
-      { part: 'court', needs: 'sticks', only: 'sticks', name: 'Orange ring', sign: 'me', text: 'You. The arrow shows where you run.' },
-      { part: 'court', needs: 'fetch', name: 'Thin yellow ring', sign: 'take', text: 'Where you are going to take the ball that comes to you. You set off for it the moment they hit it. Through your own eyes an arrow points to it.' },
-      { part: 'court', needs: 'under', name: 'Yellow circle on your side', sign: 'stand', text: 'Be there for their lob when the outer ring meets the inner one. At the net it is for a smash that flies back, or when one of them may hit it into your net from outside.' },
-      { part: 'court', needs: 'outside', name: 'Yellow circle beside the court', sign: 'stand', text: 'Their smash left over the side and still counts. Run out and lob it back in, or hit it through the gate or into their net. Past the gate only the lob is left.' },
+      { part: 'court', name: 'Orange ring', sign: 'me', text: 'You. Just after a swipe a dashed line shows where you go, and a white one where your partner goes.' },
+      { part: 'court', name: 'Yellow circle on your side', sign: 'stand', text: 'Where you take their lob, when the outer ring meets the inner one. At the net: for a smash that flies back, or for a ball into your net from outside.' },
+      { part: 'court', name: 'Yellow circle beside the court', sign: 'stand', text: 'Their smash left over the side and still counts, so you run after it. Lob it back in, or hit it through the gate or into their net. Past the gate only the lob is left.' },
       { part: 'court', needs: 'open', name: 'They expect it', text: 'Opponents remember where you aim. The side you use least surprises them.' },
       { part: 'court', name: 'Wind', text: 'The arrow under the score shows where it blows to, seen from where you stand. Ring and paths already count with it. It turns when you change ends.' },
-      { part: 'buttons', only: 'sticks', name: 'The list', text: 'What you can play from here. Pick one, then drag the target and set power and spin. You can also tap your target first. The bar with its name takes you back.' },
-      { part: 'buttons', only: 'sticks', name: 'Safe', text: 'With this one they don\'t get an easy ball. It is seldom the best one.' },
-      { part: 'buttons', only: 'touch', name: 'Struck through', text: 'Not with this ball. The reason stands below it.' },
-      { part: 'buttons', needs: 'later', name: 'Let it bounce', text: 'You let the ball go by and hit it after the bounce or the glass, or you leave it to your partner. More time for you and for them. Do that with a really hard ball.' },
+      { part: 'buttons', name: 'The list', text: 'What you can play from here. Pick one, then drag the target and set power and spin. You can also tap your target first. The bar with its name takes you back.' },
+      { part: 'buttons', name: 'Safe', text: 'With this one they don\'t get an easy ball. It is seldom the best one.' },
+      { part: 'buttons', needs: 'later', name: 'Let it bounce', text: 'You let the ball go by and hit it after the bounce or the glass. More time for you and for them. Do that with a really hard ball.' },
       { part: 'buttons', needs: 'power', name: 'Power', text: 'Harder gives them less time, and you a bigger ring. For a lob it is the height. The small mark is your usual swing.' },
       { part: 'buttons', needs: 'spin', name: 'Spin', text: 'Slice stays low, topspin jumps, side spin turns off the glass to your racket side. More is harder to control, above all on a fast ball.' },
       { part: 'buttons', needs: 'spin', name: 'Safe or risky', text: 'Little power and spin nearly always goes in. The better you are at a shot, the less control a risky one costs.' },
-      { part: 'buttons', needs: 'angle', name: 'Where you look from', text: 'From behind, behind your head, from above, or through your own eyes. Tap the button below the menu. That works at any time, also while you run.' },
+      { part: 'buttons', needs: 'angle', name: 'Where you look from', text: 'From behind, behind your head, from above, or through your own eyes. Tap the button below the menu. That works at any time, also during the rally.' },
       { part: 'buttons', needs: 'turn', name: 'A little from the side', sign: 'turn', text: 'While time stands still, drag left or right along the bottom of the court to turn the camera. Pick the same view again to look straight.' },
       { part: 'buttons', needs: 'coach', name: 'Coach', text: 'The whistle asks for the best shot. Once in every match.' },
-      { part: 'match', needs: 'steer', only: 'touch', name: 'Running', text: 'Put your thumb anywhere and push, or tap a place. Let go and you wait there for the next hit.' },
-      { part: 'match', needs: 'sticks', only: 'sticks', name: 'Left joystick', text: 'Runs, and with a small push you walk. Leave it alone and you walk by yourself, hold it in the middle and you stand still until a ball is yours.' },
-      { part: 'match', needs: 'sticks', only: 'sticks', name: 'Right joystick', text: 'Turns the camera a little, for some depth, while you run on the same way. Let go and it swings back. Your thumbs may come down anywhere: left half and right half.' },
-      ...(['steer', 'sticks'] as const).flatMap((needs): Entry[] => {
-        const how = { part: 'match', needs, only: needs === 'steer' ? 'touch' : 'sticks' } as const;
-        return [
-          { ...how, name: 'Where to run', text: 'The net wins most points, the back gives you time. Whoever still runs when they hit reacts later.' },
-          { ...how, name: 'Other controls', text: 'In the settings you choose between two joysticks and a thumb that pushes anywhere, with all shots and sliders at once.' },
-        ];
-      }),
-      { part: 'match', needs: 'fetch', name: 'A ball for you', text: 'You set off for it by yourself, to a place where you can take it. Push forward to take it early, back to wait for it, or another way to leave it.' },
+      { part: 'match', needs: 'swipe', name: 'Swipe up or down', text: 'While the ball flies. Up: you both go to the net. Down: you both stay back. It holds until you swipe again or the point ends, and the small word at the bottom says so.' },
+      { part: 'match', needs: 'swipe', name: 'Swipe sideways', text: 'You change sides. Best while the ball comes to one of you on the other one\'s side: then your partner covers the side that is free. Swipe again to change back.' },
+      { part: 'match', needs: 'swipe', name: 'When to go up', text: 'The net wins most points, the back gives you time. Go up behind a deep lob, and stay back behind a short one. Whoever still runs when they hit reacts later.' },
+      { part: 'match', name: 'Without a swipe', text: 'You two go where good players would. A ball of your own you always fetch by yourself.' },
+      { part: 'match', name: 'The round stick', text: 'Put your thumb on "Look" and move it to turn the camera a little during the rally. Let go and it swings back.' },
       { part: 'match', name: 'When time stands still', text: 'Only when you can hit the ball, and when you serve. The rest of the rally runs on.' },
-      { part: 'match', name: 'Your ball or not', text: 'Your partner plays their own balls, unless you get to one first. Run away from yours, and they try to get it.' },
+      { part: 'match', name: 'Your ball or not', text: 'Whoever can take it best plays it. You both run for your own balls by yourselves.' },
       { part: 'match', needs: 'them', name: 'What they are like', text: 'The menu says what the others are known for, good or bad, as far as you know. Keep the ball away from a "Huge smash".' },
       { part: 'match', name: 'Showing off', text: 'Whoever has very soft hands sometimes plays one through the legs or behind the back, you too. It is only for show: the ball does what you chose.' },
       { part: 'match', name: 'Points you don\'t play', text: 'A match has far more points than you would want to play. You get the ones that matter most, and the rest play themselves with the same four people.' },

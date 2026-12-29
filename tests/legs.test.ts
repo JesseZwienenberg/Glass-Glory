@@ -139,7 +139,7 @@ describe('on my screen', () => {
       expect(plainChoice(r).shot).not.toBe('tweener');
       const chance = chancesOf(r).find((c) => c.ways.includes(way) || c.ways.some((w) => w.kind === Kind.Legs))!;
       expect(way.contact.t).toBeGreaterThanOrEqual(chance.from);
-      expect(shotsAt(chance.ways).shots.at(-1)).toBe('tweener');
+      expect(shotsAt(chance.ways).at(-1)).toBe('tweener');
     }
   });
 

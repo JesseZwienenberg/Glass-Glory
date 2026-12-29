@@ -1,5 +1,5 @@
 /** What I can do with the ball in front of me, and what the screen starts with. */
-import { Kind, atFoot, LEAP, OVERHEAD_FROM, steepOf, type Contact, type ContactKind } from '../sim/contact.ts';
+import { Kind, atFoot, OVERHEAD_FROM, type Contact, type ContactKind } from '../sim/contact.ts';
 import { HALF_WIDTH, SERVICE_LINE, facing, teamOf } from '../sim/court.ts';
 import { lineAfter, lineDepth, spotX } from '../sim/formation.ts';
 import { outerX, outerY } from '../sim/movement.ts';
@@ -7,19 +7,12 @@ import type { Choice, Rally } from '../sim/rally.ts';
 import { LIFT_DEEP, OVER_SIDE, POWER_OF, SERVE_TARGETS, SHOT_SPECS, SPINS, caught, caughtAim, clampSpin, dropsFrom, flightTime, gateAim, hookAim, intoNet, legalShots, meant, netAim, netOpen, overSide, riskAt, sideAim, strokeOf } from '../sim/shots.ts';
 import type { Shot } from '../sim/types.ts';
 
-export interface Blocked {
-  shot: Shot;
-  reason: string;
-}
-
 /** One way of taking the ball, with the shots that go with it. */
 export interface Way {
   kind: ContactKind;
   name: string;
   contact: Contact;
   shots: Shot[];
-  /** Tempting, but it cannot be done. */
-  blocked: Blocked[];
 }
 
 const WAY_NAMES: Record<ContactKind, string> = {
@@ -41,29 +34,6 @@ const passed = (kind: ContactKind): boolean => kind === Kind.Behind || kind === 
 
 const height = (z: number): string => `${z.toFixed(1)}\u00a0m`;
 
-function blockedFor(c: Contact, isReturn: boolean, legal: readonly Shot[]): Blocked[] {
-  const out: Blocked[] = [];
-  const no = (shot: Shot, reason: string): void => {
-    if (!legal.includes(shot)) out.push({ shot, reason });
-  };
-  const depth = Math.abs(c.y);
-  if (c.kind === Kind.High && c.walls > 0) no('smash', 'Not off the glass');
-  else if (c.kind === Kind.Overhead || c.kind === Kind.High) {
-    if (!c.tidy) no('drop', 'Too high to drop');
-    no('vibora', `Too high, ${height(c.z)}`);
-  } else if (c.kind === Kind.Volley) no('smash', `Too low, ${height(c.z)}`);
-  else if (passed(c.kind)) no('ground', 'It is behind you');
-  else if (c.kind === Kind.Leap) no('tapout', c.slack < LEAP.time ? 'You barely reach it' : steepOf(depth, c.z) < LEAP.steep ? 'Too low for that far from the net' : 'Too high to hit it');
-  else if (c.kind === Kind.Over) return out;
-  else if (c.kind !== Kind.Outside) {
-    if (isReturn) return out;
-    if (c.z < OVERHEAD_FROM) no('smash', `Too low, ${height(c.z)}`);
-    if (c.kind === Kind.Glass && !c.aside && !legal.includes('boast')) no('bajada', c.z <= 1.25 ? 'Too low for it' : 'Too deep for it');
-    else if (depth >= 6 && !c.tidy) no('drop', 'Too far back');
-  }
-  return out.slice(0, 2);
-}
-
 /**
  * What the list on screen has for a ball that I take like this. From past the net hardly any ball through the gate wins the point,
  * and the one into their net nearly always does, so the first is not on it. A drop shot is not on it either: it is the soft end of a
@@ -82,7 +52,7 @@ export function waysOf(r: Rally): Way[] {
     .sort((a, b) => a.t - b.t)
     .map((c) => {
       const shots = listed(c, r.isReturn);
-      return { kind: c.kind, name: WAY_NAMES[c.kind === Kind.High && c.walls > 0 ? Kind.Glass : c.kind], contact: c, shots, blocked: c.kind === Kind.Serve ? [] : blockedFor(c, r.isReturn, shots) };
+      return { kind: c.kind, name: WAY_NAMES[c.kind === Kind.High && c.walls > 0 ? Kind.Glass : c.kind], contact: c, shots };
     });
 }
 
@@ -153,19 +123,14 @@ export function wayFor(ways: readonly Way[], shot: Shot, now: ContactKind): Way 
   return can.find((w) => w.kind === now) ?? can.reduce((a, b) => (b.contact.comfort > a.contact.comfort ? b : a));
 }
 
-/** Everything I can play at one moment, what comes to mind first in front, and what is out of the question. */
-export function shotsAt(ways: readonly Way[]): { shots: Shot[]; blocked: Blocked[] } {
-  const order = [...ways].sort((a, b) => eased(b.contact) - eased(a.contact));
-  const shots = [...new Set(order.flatMap((w) => w.shots))];
-  const blocked = order.flatMap((w) => w.blocked).filter((b, i, all) => !shots.includes(b.shot) && all.findIndex((x) => x.shot === b.shot) === i);
-  return { shots, blocked };
-}
+/** Everything I can play at one moment, what comes to mind first in front. */
+export const shotsAt = (ways: readonly Way[]): Shot[] => [...new Set([...ways].sort((a, b) => eased(b.contact) - eased(a.contact)).flatMap((w) => w.shots))];
 
 /** With this shot I get the ball from right in front of my own net. */
 export const fromFoot = (ways: readonly Way[], shot: Shot): boolean => ways.some((w) => w.shots.includes(shot) && atFoot(w.contact));
 
 /** The ball has gone so far past the gate that a lob is the only way back in. */
-export const onlyLob = (ways: readonly Way[], contact: ContactKind): boolean => contact === Kind.Outside && shotsAt(ways).shots.length === 1;
+export const onlyLob = (ways: readonly Way[], contact: ContactKind): boolean => contact === Kind.Outside && shotsAt(ways).length === 1;
 
 /** From outside the court a straight ball has to come in through the gate, so it cannot go everywhere. */
 export const isGate = (contact: ContactKind, shot: Shot): boolean => contact === Kind.Outside && shot === 'ground';
@@ -209,30 +174,23 @@ export function flightTimeOf(r: Rally, ch: Choice): number {
   return flightTime(r.contacts[ch.contact]!, strokeOf(seat.skills, ch, undefined, dropsFrom(r.contacts[ch.contact]!)), ch.tx, ch.ty);
 }
 
-/** Where most players would go after this shot. */
-export function usualSpot(r: Rally, ch: Choice): [number, number] {
-  const h = r.hitter;
-  const team = teamOf(h);
+/** Where one of the hitting pair goes after this shot: where most players would, or where they have been called to. */
+function spotAfter(r: Rally, ch: Choice, seat: number): [number, number] {
+  const team = teamOf(seat);
   const first = team === 0 ? 2 : 0;
   const up = (Math.abs(r.bodies[first]!.y) + Math.abs(r.bodies[first + 1]!.y)) / 2 < 5;
-  const line = lineAfter(r.ctx, team, meant(ch, r.contacts[ch.contact]!), Math.abs(r.contacts[ch.contact]!.y), Math.abs(ch.ty), flightTimeOf(r, ch), up);
-  return [spotX(r.ctx, h, line, ch.tx), -facing(team) * lineDepth(r.ctx, h, line)];
+  const { line: called, crossed } = r.called[team];
+  const line = called ?? lineAfter(r.ctx, team, meant(ch, r.contacts[ch.contact]!), Math.abs(r.contacts[ch.contact]!.y), Math.abs(ch.ty), flightTimeOf(r, ch), up);
+  return [spotX(r.ctx, seat, line, ch.tx, crossed), -facing(team) * lineDepth(r.ctx, seat, line)];
 }
+export const usualSpot = (r: Rally, ch: Choice): [number, number] => spotAfter(r, ch, r.hitter);
 
 /** Where a sensible pair goes after the ball that is now on its way to the other side, for one of the two. */
 export const usualLine = (r: Rally, seat: number): [number, number] =>
-  clampSpot(teamOf(seat), spotX(r.ctx, seat, r.line, r.landX), -facing(teamOf(seat)) * lineDepth(r.ctx, seat, r.line));
+  clampSpot(teamOf(seat), spotX(r.ctx, seat, r.line, r.landX, r.called[teamOf(seat)].crossed), -facing(teamOf(seat)) * lineDepth(r.ctx, seat, r.line));
 
 /** The usual spot of my partner after my shot. They decide for themselves, so this is a guess. */
-export function mateSpot(r: Rally, ch: Choice): [number, number] {
-  const h = r.hitter;
-  const team = teamOf(h);
-  const first = team === 0 ? 2 : 0;
-  const up = (Math.abs(r.bodies[first]!.y) + Math.abs(r.bodies[first + 1]!.y)) / 2 < 5;
-  const line = lineAfter(r.ctx, team, meant(ch, r.contacts[ch.contact]!), Math.abs(r.contacts[ch.contact]!.y), Math.abs(ch.ty), flightTimeOf(r, ch), up);
-  const mate = h ^ 1;
-  return [spotX(r.ctx, mate, line, ch.tx), -facing(team) * lineDepth(r.ctx, mate, line)];
-}
+export const mateSpot = (r: Rally, ch: Choice): [number, number] => spotAfter(r, ch, r.hitter ^ 1);
 
 export function withSpot(r: Rally, ch: Choice): Choice {
   const [px, py] = usualSpot(r, ch);

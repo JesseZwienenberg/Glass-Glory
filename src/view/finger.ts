@@ -1,6 +1,31 @@
-/** What a finger on the court does while time stands still. */
+/** What a finger on the court means: while the rally runs it swipes, and while time stands still it aims or turns the camera. */
 import * as THREE from 'three';
 import { HALF_LENGTH } from '../sim/court.ts';
+import type { Shout } from '../sim/formation.ts';
+
+/** Where a finger was, in pixels, and when, in milliseconds. */
+export interface Track { x: number; y: number; t: number }
+
+/** Pixels that a finger moves in this many milliseconds before it is a swipe. Slower than that a thumb only lies there. */
+const LONG = 38;
+const QUICK = 260;
+/**
+ * How far it may lean before it is about something else, as height over width. A thumb goes around in an arc, so up and down get the most room:
+ * that is what is called all the time, and changing sides by mistake is what costs the most. In between it says nothing yet.
+ */
+const UPRIGHT = 0.8;
+const FLAT = 0.55;
+
+/** What this way of a finger calls out, or null when that isn't clear. */
+export function swiped(track: readonly Track[]): Shout | null {
+  const now = track.at(-1);
+  const from = now && track.find((p) => now.t - p.t <= QUICK);
+  if (!now || !from) return null;
+  const [dx, dy] = [Math.abs(now.x - from.x), now.y - from.y];
+  if (Math.hypot(dx, dy) < LONG) return null;
+  if (Math.abs(dy) >= UPRIGHT * dx) return dy < 0 ? 'up' : 'back';
+  return Math.abs(dy) <= FLAT * dx ? 'swap' : null;
+}
 
 /** Pixels at the bottom of the picture, right above the interface, where a finger turns the camera. Everywhere else it aims. */
 export const STRIP = 80;

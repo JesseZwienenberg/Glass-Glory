@@ -442,7 +442,7 @@ describe('in a match', () => {
   test('looking back in the middle of the next point changes nothing in it', () => {
     vi.useFakeTimers();
     change({ seen: ['skipped', 'yours'] });
-    /** A whole match with a clock like that of the director, and a thumb that pushes somewhere else for every ball. `looks`: in which phase and how often I look back. */
+    /** A whole match with a clock like that of the director, and somebody who calls something else for every ball. `looks`: in which phase and how often I look back. */
     const match = (seed: number, looks: Record<string, number>): { save: string; shots: string[]; looked: Record<string, number> } => {
       const on: Events = {};
       let [film, o, t, frozen, over, clock] = [null as Film | null, {} as PlayOptions, 0, false, false, 0];
@@ -483,7 +483,7 @@ describe('in a match', () => {
           if (at > 0) {
             expect(t).toBeLessThanOrEqual(at);
             expect(at - t).toBeLessThan(2.6);
-            // Until I am back the screen says so, and no stick waits for a thumb.
+            // Until I am back the screen says so, and nobody listens to a swipe.
             if (phase !== 'montage') {
               expect(p.resumes.value!.at).toBeGreaterThanOrEqual(at);
               expect(o.opens).toBe(p.resumes.value!.at);
@@ -520,18 +520,17 @@ describe('in a match', () => {
           p.confirm();
           continue;
         }
-        // The thumb changes its mind halfway: what happened before that has to stay as it was.
-        const now = `${s.save.keys.length} ${s.since} ${ball.endsWith('late') && ball.startsWith(`${s.save.keys.length} ${s.since} `) || t > s.since + 0.5 ? 'late' : 'early'}`;
-        if (now !== ball && phase === 'live') {
-          ball = now;
-          const a = s.since * 7 + (now.endsWith('late') ? 2 : 0);
-          on.steer!({ kind: 'push', x: Math.sin(a), y: Math.cos(a), pace: 1 });
-        }
         step();
       }
       function step(): void {
         const { live } = o;
         live?.drive(t);
+        // I change my mind halfway: what happened before that has to stay as it was.
+        const now = `${s.save.keys.length} ${s.since} ${ball.endsWith('late') && ball.startsWith(`${s.save.keys.length} ${s.since} `) || t > s.since + 0.5 ? 'late' : 'early'}`;
+        if (now !== ball && p.phase.value === 'live' && !p.resumes.value) {
+          ball = now;
+          on.swipe!((['up', 'swap', 'back'] as const)[(Math.round(s.since * 7) + (now.endsWith('late') ? 2 : 0)) % 3]!);
+        }
         // The same moments in every match: what is in between is up to the phone.
         const before = t;
         t = Math.round((t + 0.02) * 50) / 50;

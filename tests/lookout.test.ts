@@ -1,6 +1,5 @@
 import { describe, expect, test } from 'vitest';
 import { newFilm, place, shoot, steer } from '../src/match/film.ts';
-import { Helm } from '../src/match/helm.ts';
 import { clampTarget, listed, plainTarget } from '../src/match/options.ts';
 import { Session, newSave } from '../src/match/session.ts';
 import { BY_NET, Kind, atFoot, type Contact } from '../src/sim/contact.ts';
@@ -214,16 +213,14 @@ describe('on the screen', () => {
     expect(turned).toBe(25);
   });
 
-  test('my own player goes there too when nobody touches the stick, and I see where', () => {
+  test('my own player goes there too', () => {
     let [asked, there] = [0, 0];
     for (let seed = 1; seed <= 60; seed++) {
       const s = new Session(newSave(setupFor(seed, 0), 0));
-      const helm = new Helm(0);
       for (;;) {
         s.skip();
         if (s.over) break;
         s.begin();
-        helm.begin();
         let t = 0;
         while (s.moment().kind !== 'done') {
           if (s.moment().kind === 'shot') {
@@ -243,9 +240,6 @@ describe('on the screen', () => {
             if (Math.hypot(me.x - to.x, me.y - to.y) < 0.6) there++;
           }
           s.tick(t);
-          if (s.moment().kind !== 'run' || !s.free || t < s.since) continue;
-          const way = helm.stroll(t, s.since, place(s.film!, 0, t, spot()), (slow) => s.way(t, slow), s.exit(t), s.takes(t), s.knows(t));
-          if (way) s.steer(t, ...way);
         }
         s.finish();
       }

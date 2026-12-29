@@ -526,3 +526,14 @@ One line each: what was chosen, and why.
 - **A replay begins at least a third of a second before the hit**: a volley right in front of whoever hit the ball before had no replay at all.
 - **The glow leaves out points that can't be right, besides the repair of what made them** (Jesse: "a flickering glow on all of the players' heads"): phones calculate differently from our computers, so the next fault of that kind should be one wrong point and not a light around somebody.
 - **Beside the gate a body gets there a little later rather than faster than people run** (found by the tester: they stopped on the line of the fence and shot on at 10 m/s and more): at the hit they are up to 40 cm from where the stroke wants them, and the arm makes up for it.
+- **Swipes instead of a stick to run with** (Jesse, 29 December: "you're better off just letting the computer do the movement for you", "big choices in the movement but let the computer do the movement itself"; chosen from three options with pictures): up, back and swap are what players call out to each other, and nothing in between is asked.
+- **Both of us go, not only me**: going up alone is worth one or two points in 100 and together two to four, and it is what pairs do.
+- **A call holds until the next one or the end of the point**: a plan for the point is one swipe, and nobody has to repeat it after every ball. A small word in the corner remembers it for you.
+- **The free one of us goes at once, also while the ball still comes to the other one**: waiting for the hit felt as if the swipe had not worked, and measured it costs nothing.
+- **Swap lasts**: changing back by themselves after one ball would be two runs for one swipe, and the way there is what a swap costs.
+- **A wrong call costs points**: always back loses 8 to 20 points in 100, a needless swap 4 to 8. Without that there would be nothing to choose.
+- **No swipe, no difference**: the computer places us as it always did, so somebody who only wants to play shots misses nothing.
+- **Up and back get more room than sideways**: a thumb goes around in an arc, and a swap by mistake is the dearest one.
+- **The setting for the controls is gone**: both ways to run by hand had the same trouble, and one way to play is easier to explain and to test. Points that were played with them still replay.
+- **I no longer take my partner's ball, and leave them none of mine**: that was for whoever ran into it with the stick. Who can hit it best takes it.
+- **Everybody is told about swiping once, with the ball hanging in the air**, also somebody who has played before: without a stick on the screen nothing else says that there is something to do.

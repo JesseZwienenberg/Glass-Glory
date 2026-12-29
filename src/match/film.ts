@@ -5,7 +5,7 @@
  */
 import { Contact, Kind, standAt } from '../sim/contact.ts';
 import { greenOf } from '../sim/craft.ts';
-import { coverSpot } from '../sim/formation.ts';
+import { coverSpot, homeOf, type Shout } from '../sim/formation.ts';
 import { BACK_FENCE, HALF_LENGTH, HALF_WIDTH, NET_POST, facing, netHeight, sideFenceHeight, teamOf, type Team } from '../sim/court.ts';
 import { alongWith, bodyAt, isOutside, outerX, setOff, throughGate, timeToReach, type Body, type Legs, type Spot } from '../sim/movement.ts';
 import { BALL_RADIUS, DOUBTS, End, Ev, Flight, POST, STEP, losesPoint, simulate, type EndKind, type Physics } from '../sim/physics.ts';
@@ -236,6 +236,13 @@ export function turn(film: Film | null, r: Rally, seat: number, at: number, x: n
   if (film) forget(film.strokes.at(-1)!, seat, at).push({ seat, body: copyBody(r.bodies[seat]!) });
 }
 
+/** One of a pair calls out to the other: see `Rally.call`. */
+export function call(film: Film | null, r: Rally, team: Team, at: number, what: Shout): void {
+  const seats = r.call(team, at, what);
+  const s = film?.strokes.at(-1);
+  if (s) for (const seat of seats) forget(s, seat, at).push({ seat, body: copyBody(r.bodies[seat]!) });
+}
+
 /** Somebody steers a player: see `Rally.steer`. */
 export function steer(film: Film | null, r: Rally, seat: number, at: number, x: number, y: number, pace = 1): void {
   const had = r.hitter;
@@ -302,7 +309,8 @@ function finish(film: Film, r: Rally, s: Stroke): void {
 function chase(film: Film, r: Rally, s: Stroke, seats: readonly number[]): void {
   const { dead } = s.path;
   const [, dx, dy] = ballOn(s.path, dead);
-  const back = -facing(teamOf(seats[0]!));
+  const other = teamOf(seats[0]!);
+  const back = -facing(other);
   // A ball that is on its way out may still drop in, and then it comes off the glass.
   const off = s.end === End.Out ? OFF_WALL : 0;
   let x = Math.sign(dx) * Math.min(4.4, Math.abs(dx), HALF_WIDTH - off);
@@ -333,7 +341,7 @@ function chase(film: Film, r: Rally, s: Stroke, seats: readonly number[]): void 
   }
   const runs = seats.map((seat) => {
     const b = bodyOf(seat);
-    const { homeX } = r.ctx.seats[seat]!;
+    const homeX = homeOf(r.ctx, seat, r.called[other].crossed);
     const across = homeX * x < 0;
     const off = offs[seat];
     return { seat, b, off, homeX, across, time: (off?.since ?? 0) + timeToReach(off ?? b, film.legs[seat]!, x, y) + (across ? THEIRS : 0) };
@@ -352,7 +360,7 @@ function chase(film: Film, r: Rally, s: Stroke, seats: readonly number[]): void 
     }
     if (seat === first.seat) [b.tx, b.ty] = [x, y];
     else {
-      coverSpot(r.ctx, seat, x, y, cover);
+      coverSpot(r.ctx, seat, x, y, cover, r.called[other]);
       // Whoever comes across leaves half a court empty.
       [b.tx, b.ty] = [first.across ? first.homeX : cover.x, cover.y];
     }
@@ -722,6 +730,15 @@ export function place(film: Film, who: number, t: number, out: Spot): Spot {
     if (film.pending.hitter === who && !film.pending.steered) return approach(b, legs, film.pending.contact, null, film.pending.thaw ?? null, t - s.at, out);
   }
   return bodyAt(b, legs, t - s.at, out);
+}
+
+/** Where player `who` is going at film time `t`, when that is not to a ball. */
+export function headed(film: Film, who: number, t: number): { x: number; y: number } | null {
+  const i = strokeAt(film, t);
+  const s = film.strokes[i];
+  if (!s || (film.strokes[i + 1] ?? film.pending)?.hitter === who || (film.over && !film.strokes[i + 1] && film.over.chaser === who)) return null;
+  const { tx, ty } = s.turns.findLast((q) => q.seat === who && q.body.since <= t - s.at)?.body ?? s.after[who]!;
+  return { x: tx, y: ty };
 }
 
 /** When a point is over, how the last ball ended, in words the audience would use. */
