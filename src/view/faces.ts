@@ -65,8 +65,8 @@ export function apart<T extends Build>(looks: readonly T[], order: readonly numb
 export function tintOf(face: Face, skin?: string): THREE.Color {
   if (!skin) return new THREE.Color(1, 1, 1);
   const want = light(skin);
-  const much = clamp(lum(want) / lum(face.skin), 0.45, 1.7);
-  const [r, g, b] = want.map((c, i) => THREE.MathUtils.lerp(much, clamp(c / face.skin[i]!, 0.35, 1.9), 0.45)) as [number, number, number];
+  const much = clamp(lum(want) / lum(face.skin), 0.4, 6);
+  const [r, g, b] = want.map((c, i) => THREE.MathUtils.lerp(much, clamp(c / face.skin[i]!, 0.3, 7), 0.45)) as [number, number, number];
   return new THREE.Color(r, g, b);
 }
 

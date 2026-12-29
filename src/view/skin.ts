@@ -177,12 +177,14 @@ export function wardrobe({ look, face, mood, moves }: Pick<Figure, 'look' | 'fac
       .replace('vPrint = print;', 'vPrint = print;\nvStuff.x = min(1.0, vStuff.x + 0.7 * joyGo.w * smoothstep(0.1, 0.9, uMood.x + uMood.y));');
     s.fragmentShader = `varying vec4 vStuff; varying vec2 vPrint;
       uniform sampler2D uHair; uniform vec3 uTint, uSkin, uDye; uniform float uMuch, uHairs;\n${s.fragmentShader}`
+      // From a few metres the small versions of the picture mix the iris with the white around it, and everybody has pale grey eyes: eyes take a larger one.
+      .replace('#include <map_fragment>', 'diffuseColor *= texture2D(map, vMapUv, vStuff.z > 0.96 && vStuff.z < 0.99 ? -2.5 : 0.0);')
       .replace('#include <color_fragment>', /* glsl */ `
         bool loose = vStuff.z > 0.99, eye = vStuff.z > 0.9 && !loose;
         float there = texture2D(uHair, vMapUv).r, hair = eye ? 0.0 : loose ? 1.0 : there;
         vec3 seen = diffuseColor.rgb;
         // Another colour of hair keeps the light and dark of every hair.
-        vec3 dyed = uDye * pow(clamp(dot(seen, vec3(0.2126, 0.7152, 0.0722)) / uHairs, 0.05, 6.0), 0.65);
+        vec3 dyed = uDye * pow(clamp(dot(seen, vec3(0.2126, 0.7152, 0.0722)) / uHairs, 0.25, 1.5), 0.65);
         diffuseColor.rgb = eye ? seen : mix(seen * uTint, mix(seen, dyed, uMuch), hair);
         diffuseColor.rgb = mix(diffuseColor.rgb, uSkin, eye || loose ? 0.0 : clamp(vStuff.z / ${(200 / 255).toFixed(4)}, 0.0, 1.0));
         if (!eye) {${PALE.replace('0.85', '0.85 + 0.07 * hair')}}
