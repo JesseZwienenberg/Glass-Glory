@@ -43,6 +43,8 @@ export interface Layers {
   low?: { x: number; wide: number; often: number } | null;
   /** Where it goes into the side fence, and how far that may throw it off: the arrows there point every way, and this is how many there are in a row. */
   wild?: { x: number; y: number; z: number; far: 1 | 2 | 3 } | null;
+  /** Where it crosses the net, and how far it may come up there: that many arrows point up from my line. */
+  high?: { x: number; z: number; far: 1 | 2 | 3 } | null;
   /** Before a shot is picked: where I want it to go, or null as long as I have not said so. Without this nobody can. */
   wish?: { x: number; y: number } | null;
   /** I have put the target there myself. */
@@ -105,6 +107,7 @@ export class Overlay {
   private readonly low: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
   /** Arrows on the fence, away from where the ball meets it. */
   private readonly wild: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
+  private readonly high: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
   private readonly targetMesh: THREE.Mesh;
   private layers: Layers | null = null;
 
@@ -279,6 +282,29 @@ export class Overlay {
     this.wild.renderOrder = 10;
     this.wild.frustumCulled = false;
     this.group.add(this.wild);
+    // The same arrows in a column above the net, as high as the ball may come.
+    this.high = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, depthTest: false,
+      uniforms: { show: { value: 0 }, far: { value: 0 }, ball: color(COLORS.target, 1.3), dark: color(COLORS.dark, 1) },
+      vertexShader: /* glsl */ `varying vec2 vQ; void main() { vQ = vec2(position.x * 0.4, position.y * 0.6 + 0.6); vec4 p = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0); p.xy += vQ; gl_Position = projectionMatrix * p; }`,
+      fragmentShader: /* glsl */ `uniform float show, far; uniform vec3 ball, dark; varying vec2 vQ;
+        void main() {
+          vec4 o = vec4(0.0);
+          for (int i = 0; i < 3; i++) {
+            if (float(i) + 0.5 > far) break;
+            float d = abs(vQ.y + abs(vQ.x) * 0.8 - (0.38 + 0.27 * float(i)));
+            float w = fwidth(d) + 1e-4;
+            float line = (1.0 - smoothstep(0.055 - w, 0.055 + w, d)) * (1.0 - smoothstep(0.19, 0.21, abs(vQ.x)));
+            float halo = (1.0 - smoothstep(0.095 - w, 0.095 + w, d)) * (1.0 - smoothstep(0.23, 0.26, abs(vQ.x)));
+            o = mix(o, vec4(mix(dark, ball, line), max(line, halo * 0.8)), max(line, halo));
+          }
+          gl_FragColor = vec4(o.rgb, o.a * show);
+          #include <colorspace_fragment>
+        }`,
+    }));
+    this.high.renderOrder = 10;
+    this.high.frustumCulled = false;
+    this.group.add(this.high);
     for (const [r, o] of [[this.come, 8], [this.beyond, 8], [this.rival, 8], [this.after, 9], [this.path, 9]] as const) {
       r.mesh.renderOrder = o;
       this.group.add(r.mesh);
@@ -389,6 +415,12 @@ export class Overlay {
       this.wild.position.set(l.wild.x, Math.max(0.6, l.wild.z), -l.wild.y);
       this.wild.material.uniforms.far!.value = l.wild.far;
       this.wild.material.uniforms.show!.value = shot;
+    }
+    this.high.visible = !!l.high;
+    if (l.high) {
+      this.high.position.set(l.high.x, l.high.z, 0);
+      this.high.material.uniforms.far!.value = l.high.far;
+      this.high.material.uniforms.show!.value = shot;
     }
     this.low.visible = !!l.low;
     if (l.low) {

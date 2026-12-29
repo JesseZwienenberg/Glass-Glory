@@ -32,7 +32,8 @@ describe('a bajada', () => {
     for (const r of moments(0, 250))
       for (const w of waysOf(r)) {
         const c = w.contact;
-        if (!c.walls) continue;
+        // What to do with a smash on its way back over the net is a list of its own.
+        if (!c.walls || w.kind === Kind.Leap || w.kind === Kind.Over) continue;
         if (c.aside) {
           seen.side++;
           expect(w.shots).not.toContain('bajada');

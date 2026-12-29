@@ -16,6 +16,8 @@ import {
   meant,
   newStroke,
   perturb,
+  raised,
+  comesUp,
   solveLaunch,
   spreadFactor,
   spreadOf,
@@ -484,7 +486,8 @@ export class Rally {
     const strokeSeed = hash(this.seed, this.strokes, 1);
     rng.reseed(strokeSeed);
     strokeOf(seat.skills, ch, stroke, dropsFrom(c));
-    const time = flightTime(c, stroke, ch.tx, ch.ty);
+    const meantTo = flightTime(c, stroke, ch.tx, ch.ty);
+    const time = c.rise > 0 ? raised(meantTo, c, stroke, ch.ty, comesUp(c, stroke, rng.gauss())) : meantTo;
     solveLaunch(ctx.physics, stroke, c, time, ch.tx, ch.ty, launch);
     spreadOf(spreadFactor(stroke, c, strainOf(this, seat, ch.tx)), spread, stroke);
     perturb(launch, spread, rng.gauss(), rng.gauss(), rng.gauss(), rng.gauss());

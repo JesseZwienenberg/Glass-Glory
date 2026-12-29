@@ -36,6 +36,8 @@ export interface Seat {
   skills: Skills;
   /** How good they are at being in the right place, in points above the usual. */
   sense: number;
+  /** How far they still have to come, from 0 for a level 0 to 1 for a level 8: see `greenOf`. */
+  green: number;
   /** How often they think of waiting at the net for a ball that an opponent fetches outside, from 0 to 1. */
   alert: number;
   /** What their signatures do, or null without any. */
@@ -111,6 +113,7 @@ export function seatOf(player: SimPlayer, index: number, mind: Mind, fatigue = 0
     mind,
     skills: skillsOf(player.attributes, player.racket, flair, player.leftHanded, rules, q),
     sense: rules >= Rules.Craft ? q.position : 0,
+    green: greenOf(player.attributes),
     alert: alertOf(player.attributes),
     taste,
     fatigue,
@@ -169,7 +172,7 @@ export function playBy(ctx: PointContext, rules: Rules): void {
   ctx.physics.lured = rules >= Rules.Chase;
   ctx.physics.netCounts = rules >= Rules.IntoNet;
   ctx.physics.strewn = rules >= Rules.Strewn;
-  ctx.physics.doubts = ctx.physics.strewn ? DOUBTS.now : ctx.physics.netCounts ? DOUBTS.net : ctx.physics.lured ? DOUBTS.chase : rules >= Rules.Spring ? DOUBTS.then : DOUBTS.before;
+  ctx.physics.doubts = rules >= Rules.Rise ? DOUBTS.now : ctx.physics.strewn ? DOUBTS.strewn : ctx.physics.netCounts ? DOUBTS.net : ctx.physics.lured ? DOUBTS.chase : rules >= Rules.Spring ? DOUBTS.then : DOUBTS.before;
   ctx.physics.springs = rules >= Rules.Spring ? HOLD.springs : HOLD.sprang;
   ctx.physics.rescues = rules >= Rules.Rescue;
   ctx.physics.tidy = rules >= Rules.Tempo;

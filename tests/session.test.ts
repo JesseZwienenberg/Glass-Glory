@@ -390,7 +390,7 @@ describe('running along', () => {
   });
 
   test('nobody listens while time stands still or once the ball is dead', () => {
-    const s = new Session(newSave(setupFor(4), 0));
+    const s = new Session(newSave(setupFor(5), 0));
     s.skip();
     s.begin();
     let stops = 0;

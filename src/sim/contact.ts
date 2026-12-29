@@ -1,5 +1,5 @@
 import { HALF_LENGTH, HALF_WIDTH, facing } from './court.ts';
-import { STRETCH, alongWith, isOutside, outerX, outerY, reachedAt, setOff, throughGate, timeToReach, type Body, type Legs } from './movement.ts';
+import { STRETCH, alongWith, bodyAt, isOutside, outerX, outerY, reachedAt, setOff, throughGate, timeToReach, type Body, type Legs, type Spot } from './movement.ts';
 import { Ev, STEP, type Flight } from './physics.ts';
 import type { Flair } from './signature.ts';
 
@@ -236,6 +236,10 @@ export class Contact {
   rush = 0;
   /** How much harder than usual the spin of this ball makes it, as a share. */
   heavy = 0;
+  /** How much they are still walking up to the net while they play it, from 0 to 1. */
+  walk = 0;
+  /** How much higher over the net than it was meant this ball may come up, in metres: see `CRAFT.rise`; filled in by `gauge`. */
+  rise = 0;
   /** The signatures of whoever plays this ball; filled in by `gauge`. */
   flair: Flair | null = null;
 
@@ -284,6 +288,8 @@ export class Contact {
     this.room = o.room;
     this.rush = o.rush;
     this.heavy = o.heavy;
+    this.walk = o.walk;
+    this.rise = o.rise;
     this.flair = o.flair;
   }
 
@@ -339,6 +345,22 @@ export function hardOf(kind: ContactKind, speed: number, flat: number, by: { fro
   return kind === Kind.Overhead ? share((flat - by.from) / (by.to - by.from)) : 0;
 }
 const TURF = 0.7;
+/**
+ * How awkward a ball is to keep low over the net, from 0 to about 1: because it comes hard and not straight at the racket, at the feet, with a lot of
+ * spin, or while they are still walking up. `plain` is what counts of a hard ball that comes straight at the racket. An easy ball is 0. A lob, an overhead and whatever is played from behind or outside go up anyway.
+ */
+export function awkwardOf(c: Contact, by: { from: number; to: number; feet: number; spin: number; walk: number }, plain: number): number {
+  if (c.kind !== Kind.Volley && c.kind !== Kind.Ground && c.kind !== Kind.Glass) return 0;
+  const hard = share((c.speed - by.from) / (by.to - by.from));
+  // Off the turf or the glass every ball is lower than out of the air.
+  const feet = Math.max(share(((c.kind === Kind.Volley ? 0.85 : 0.6) - c.z) / 0.5), c.halfVolley);
+  const reach = c.beside - ASIDE * c.slack;
+  const aside = Math.max(share(1 - (c.beside + ASIDE * c.slack) / FREE), share((reach - FAR) / FAR), rushOf(c.kind, c.slack));
+  return hard * (plain + (1 - plain) * Math.max(feet, aside)) + by.feet * feet * (1 - hard) + by.spin * Math.max(0, c.heavy) + by.walk * c.walk * (0.4 + 0.6 * Math.max(hard, feet));
+}
+/** Metres beside the body from which somebody has to reach for a ball. */
+const FAR = 0.8;
+
 /** How low a ball is that has bounced, from 0 to 1. */
 export const lowOf = (kind: ContactKind, z: number, by: { from: number; to: number }): number =>
   kind === Kind.Ground || kind === Kind.Glass ? share((by.from - z) / (by.from - by.to)) : 0;
@@ -543,6 +565,7 @@ export function findContacts(
     c.halfVolley = stage > 0 ? half(f, i) : 0;
     c.slack = bestSlack[k]!;
     c.comfort = score;
+    c.walk = walkingUp(trail?.[0] ?? body, trail ? body : null, legs, c.t, back);
     // With time to spare a player steps around the ball to use the forehand.
     const offset = (c.x - body.x - body.vx * body.delay) * right;
     const step = 0.15 + 0.7 * Math.min(1, c.slack / 0.7);
@@ -551,6 +574,23 @@ export function findContacts(
     c.forehand = k !== Kind.Leap && (offset > -step || k === Kind.Overhead || k === Kind.High || k === Kind.Legs);
   }
   return best;
+}
+
+/** Metres per second towards the net that is no more than a step, and at which somebody is really running. */
+const STEPS = 0.8;
+const RUNS = 3;
+/** Whoever was still walking up when it was hit has come to a stop again this many seconds later, and has not at all until the other. */
+const STOPPED = 1.1;
+const ROLLING = 0.55;
+const last: Spot = { x: 0, y: 0, vx: 0, vy: 0 };
+/**
+ * How much somebody is still walking up to the net while they play a ball that takes `t` seconds, from 0 to 1. `at` is where they were when it was hit:
+ * whoever stood still by then is ready for it. `now` is for somebody who is steered, who may just walk on until they have it.
+ */
+function walkingUp(at: Body, now: Body | null, legs: Legs, t: number, back: number): number {
+  const pace = (vy: number): number => share((-vy * back - STEPS) / (RUNS - STEPS));
+  const before = pace(at.vy) * share((STOPPED - t) / (STOPPED - ROLLING));
+  return now ? Math.max(before, pace(bodyAt(now, legs, Math.max(now.since, t - SWING), last).vy)) : before;
 }
 
 /** How much of a half-volley it is. One that only drops down from the net is so slow that there is nothing hard about that. */

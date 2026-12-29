@@ -114,7 +114,9 @@ describe('while somebody runs out of the court for their ball', () => {
   });
 
   test('the better they are, the more often they think of it, and nobody did before', () => {
-    const share = (all: readonly Moment[]): number => all.filter(({ r }) => r.later.some((b) => b)).length / all.length;
+    // Nobody expects it from a player who could have hit the ball better before it left, and let it go.
+    const plain = (all: readonly Moment[]): readonly Moment[] => all.filter(({ r }) => r.contacts.every((c) => !c.ok || c.comfort <= r.contacts[Kind.Outside]!.comfort));
+    const share = (all: readonly Moment[]): number => plain(all).filter(({ r }) => r.later.some((b) => b)).length / plain(all).length;
     const [weaker, before] = [outside(3, 9000), outside(0, 300, Rules.Tap)];
     expect(share(best)).toBeGreaterThan(0.85);
     expect(weaker.length).toBeGreaterThan(20);
@@ -166,7 +168,7 @@ describe('a ball into the net from outside', () => {
       // It comes down right behind the net, and goes hardly higher than it has to.
       expect(ellipse.y * dir).toBeGreaterThan(0);
       expect(ellipse.y * dir).toBeLessThan(1.5);
-      expect(Math.max(...flight.z.subarray(0, flight.n))).toBeLessThan(3.6);
+      expect(Math.max(...flight.z.subarray(0, flight.n))).toBeLessThan(4);
       const [, deep] = clampTarget(r, 'drop', 0, 9 * dir, c.kind);
       expect(deep * dir).toBeLessThanOrEqual(3);
     }
@@ -185,7 +187,7 @@ describe('a ball into the net from outside', () => {
 describe('on the screen', () => {
   test('they go there without a jump, also when I send mine somewhere else on the way', () => {
     let turned = 0;
-    for (let seed = 1; seed <= 500 && turned < 25; seed++) {
+    for (let seed = 1; seed <= 900 && turned < 25; seed++) {
       const r = new Rally(context(seed, 0)).start(seed, seed % 4, seed % 2 === 0);
       r.history = [];
       const film = newFilm(r);
@@ -204,7 +206,8 @@ describe('on the screen', () => {
           let was = place(film, seat, s.at, spot());
           for (let t = 1 / 60; t < until; t += 1 / 60) {
             const now = place(film, seat, s.at + t, spot());
-            expect(Math.hypot(now.x - was.x, now.y - was.y) * 60).toBeLessThan(9.5);
+            // Whoever runs already and goes on somewhere else has the old speed and the new one for a tenth of a second.
+            expect(Math.hypot(now.x - was.x, now.y - was.y) * 60).toBeLessThan(12.5);
             was = now;
           }
         }

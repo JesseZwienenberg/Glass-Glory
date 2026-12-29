@@ -2,9 +2,10 @@ import { sideOf, zoneOf, type PointContext, type Seat } from './context.ts';
 import { Contact, KINDS, Kind, jamOf, roomScore, rushOf, type ContactKind } from './contact.ts';
 import { GATE, GATE_HEIGHT, HALF_LENGTH, HALF_WIDTH, facing, SIDE_GLASS_FROM, netHeight, sideFenceHeight, teamOf } from './court.ts';
 import { bodyAt, timeToReach, type Body, type Spot } from './movement.ts';
+import { OVERHEADS, type Worth } from './overheadWeights.ts';
 import { WEIGHTS } from './policyWeights.ts';
 import { CAUGHT, awaited, readiness, strainOf, type Choice, type Rally } from './rally.ts';
-import { CRAFT } from './craft.ts';
+import { CRAFT, Rules } from './craft.ts';
 import { POST } from './physics.ts';
 import { qualitiesOf } from './qualities.ts';
 import { foreseeReply, reply, soft, type Arc } from './reply.ts';
@@ -30,6 +31,8 @@ import {
   newStroke,
   overSide,
   plainStroke,
+  raised,
+  comesUp,
   riskAt,
   shareToSide,
   spreadFactor,
@@ -315,6 +318,7 @@ function judge(ctx: PointContext, team: number, c: Contact, s: Stroke, kind: Con
   let v = p * (shotWeights[spec.id]! + WEIGHTS.kind[kind]! + IN_THE_AIR[kind]!);
   const w = WEIGHTS.features[spec.family]!;
   for (let j = 0; j < FEATURE_COUNT; j++) v += w[j]! * F[j]!;
+  if (ctx.rules >= Rules.Rise) v += overheadExtra(seats, spec.name, kind, Math.abs(c.y), land, foes[reply.who === first ? 0 : 1]);
   if (!c.strewn || kind !== Kind.Outside) return v;
   return isLob(spec) ? v + p * (ALONG.at + ALONG.on * tx * Math.sign(c.x)) : v - THROUGH;
 }
@@ -339,6 +343,36 @@ export const ALONG = { on: 0.03, at: -0.06 };
 
 /** The backhand of an average player: see `gapOf`. */
 const USUAL_GAP = 0.27;
+
+/** What `OVERHEADS` looks at in the option in `F` and `reply`. `far` is how far everybody on court is from level 0, with level 5 and up as 1. */
+export const overheadSeen = { far: 0, past: 0, volley: 0, behind: 0, long: 0, back: 0 };
+const worthOf = ([top, more]: Worth): number => top + more * overheadSeen.far;
+
+/** What `OVERHEADS` adds to the option in `F` and `reply`, hit `from` metres from the net, which lands `land` metres from it and is for `them`. */
+function overheadExtra(seats: readonly Seat[], shot: Shot, kind: ContactKind, from: number, land: number, them: Body): number {
+  const own = OVERHEADS.shot[shot];
+  if (!own) return 0;
+  let green = 0;
+  for (const s of seats) green += s.green / 4;
+  const p = F[0]!;
+  const o = overheadSeen;
+  o.far = Math.max(0, Math.min(1, green / (5 / 8)));
+  o.past = F[1]!;
+  o.volley = F[3]!;
+  o.behind = p * Math.max(0, land - Math.abs(them.y) - BEHIND_THEM);
+  o.long = shot === 'kick' ? p * between(from, KICKED.near, KICKED.far) : 0;
+  o.back = o.long * between(Math.abs(them.y), KICKED.up, KICKED.back);
+  return (
+    p * (worthOf(own) + (kind === Kind.Overhead ? worthOf(OVERHEADS.air) : 0)) +
+    o.past * worthOf(OVERHEADS.past) + o.volley * worthOf(OVERHEADS.volley) + o.behind * worthOf(OVERHEADS.behind) + o.long * worthOf(OVERHEADS.long) +
+    o.back * worthOf(OVERHEADS.back)
+  );
+}
+/** Metres behind somebody up to which a ball is still at their feet. */
+const BEHIND_THEM = 1.5;
+/** Metres from the net from where a kick doesn't leave the court any more, and where the others stand when they get to whatever comes back off the glass. */
+const KICKED = { near: 4.5, far: 5.5, up: 5, back: 7.5 };
+const between = (v: number, from: number, to: number): number => Math.max(0, Math.min(1, (v - from) / (to - from)));
 
 /** How ready the opponents are per side, for `judge`. */
 const ready = new Float64Array(3);
@@ -367,10 +401,13 @@ function meetsGlass(c: Contact, tx: number, ty: number, aim: number): number {
   return cdf((Math.abs(c.y) - along - SIDE_GLASS_FROM) / (((room * room + along * along) / room) * aim + 0.03));
 }
 
+/** What luck does to the height of an awkward ball on average. */
+const MEAN_RISE = 0.4;
+
 /** Fills `arc` for a stroke, chance to land in included. */
 function weighArc(c: Contact, s: Stroke, tx: number, ty: number, strain: number): void {
   spreadOf(spreadFactor(s, c, strain), spread, s);
-  const time = flightTime(c, s, tx, ty);
+  const time = raised(flightTime(c, s, tx, ty), c, s, ty, comesUp(c, s, MEAN_RISE));
   if (caught(c)) estimateCaught(c, s.spec.name, tx, ty, time, spread);
   else if (intoNet(c, s.spec.name)) estimateNet(c, tx, ty, time, spread);
   else {

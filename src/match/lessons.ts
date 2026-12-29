@@ -127,7 +127,7 @@ export const LESSONS: readonly Lesson[] = [
   },
   {
     id: 'lob', title: 'Both at the net', at: 'shots', fits: (x) => playing(x) && canPlay(x, 'lob') && theyHoldTheNet(x),
-    text: 'So nobody is behind them. A lob goes over their heads and gives you time to come forward.',
+    text: 'Nobody is behind them. A deep lob goes over their heads, and only that gives you time to come up.',
   },
   {
     id: 'high', title: 'A high ball', at: 'shots', fits: (x) => canPlay(x, 'smash', 'bandeja'),

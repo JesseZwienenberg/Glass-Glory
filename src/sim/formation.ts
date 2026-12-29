@@ -1,4 +1,5 @@
 import type { PointContext } from './context.ts';
+import { Rules } from './craft.ts';
 import { facing, partnerOf, teamOf } from './court.ts';
 import type { Shot } from './types.ts';
 
@@ -54,6 +55,18 @@ export function spotX(ctx: PointContext, seat: number, line: Line, ballX: number
   return Math.max(-3.9, Math.min(3.9, home + slide * ballX));
 }
 
+/** Metres from the net that a lob has to land for the pair to walk up behind it: against people who can't do much with it, and how much more against the best. */
+const FOLLOWED = { from: 6.5, best: 1.8 };
+/** Good players punish whoever walks up behind a lob that is not deep: they play it into the space behind them. */
+function followedFrom(ctx: PointContext, team: number): number {
+  if (ctx.rules < Rules.Rise) return FOLLOWED.from;
+  const [a, b] = team === 0 ? [2, 3] : [0, 1];
+  const green = (ctx.seats[a]!.green + ctx.seats[b]!.green) / 2;
+  return FOLLOWED.from + FOLLOWED.best * Math.max(0, Math.min(1, 1 - green / LEARNS));
+}
+/** How green somebody is who hardly does that: level 5. */
+const LEARNS = 5 / 8;
+
 /** The line a sensible pair moves to after its own shot. */
 export function lineAfter(
   ctx: PointContext,
@@ -71,7 +84,7 @@ export function lineAfter(
     case 'lob':
     case 'boast':
       if (landDepth < 5.9) return BACK;
-      return time > 1.45 && landDepth > 6.5 ? NET : fromDepth < 5 ? MID : BACK;
+      return time > 1.45 && landDepth > followedFrom(ctx, team) ? NET : fromDepth < 5 ? MID : BACK;
     case 'sidewall':
       return fromDepth > 7.6 && opponentsUp && time < 1.2 ? BACK : MID;
     case 'chiquita':
