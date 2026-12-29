@@ -431,8 +431,11 @@ export class Session {
     const r = this.rally!;
     const was = this.undo();
     // On their way to one moment there is no time left for an earlier one.
-    for (const c of r.contacts) if (c.t < was.contact.t) c.ok = false;
+    const past = r.contacts.filter((c) => c.ok && c.t < was.contact.t);
+    for (const c of past) c.ok = false;
     const choice = decide(r, newChoice());
+    // The log doesn't tell that they looked up, so whatever we call after this may not depend on it.
+    for (const c of past) c.ok = true;
     const same = choice.contact === was.contact.kind;
     // They turn from where they were for another way to take it.
     film.pending = { hitter: r.hitter, contact: was.contact, thaw: was.thaw };

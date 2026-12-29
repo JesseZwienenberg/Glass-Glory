@@ -434,6 +434,7 @@ export class Rally {
     const then = this.later[i];
     if (then) bodyAt(b, this.ctx.seats[i]!.legs, then.since, then);
     this.unhurried(i);
+    if (this.ctx.rules >= Rules.Aside && i !== this.hitter) this.makeRoom([i], 0);
   }
 
   private place(i: number, x: number, y: number): void {
@@ -448,6 +449,7 @@ export class Rally {
     b.since = 0;
     b.out = false;
     b.over = 0;
+    b.bow = 0;
   }
 
   private setUp(): void {
@@ -805,7 +807,8 @@ export class Rally {
       best = this.bestOf().t;
     }
     const until = b.since + b.delay;
-    if (c.line === null && !c.crossed && !c.waits && !this.changing) calmly(b, legs, first - EARLY - until);
+    const mine = i === this.hitter && !this.over && ctx.rules >= Rules.Aside;
+    if (mine || (c.line === null && !c.crossed && !c.waits && !this.changing)) calmly(b, legs, first - EARLY - until);
     else {
       const how = this.changing ? SWITCH : JOG;
       if (!calmly(b, legs, first - EARLY - until, how)) jog(b, legs, best + LATE - until, how);
