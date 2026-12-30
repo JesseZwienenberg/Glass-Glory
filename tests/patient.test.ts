@@ -107,13 +107,12 @@ describe('a ball that keeps coming', () => {
     }
   });
 
-  test('gets a line on the screen for a lob and a soft ball, and none for a drive', () => {
+  test('gets a line on the screen for a lob and a chiquita, and none for a drive', () => {
     const [r] = moments(0, 0.5, 2, 1) as [Rally];
     const said = (ch: Choice): string => hurrySays(r, from(r, ch));
     expect(said(lob(8))).toContain('falls short');
     expect(said(soft(3.4))).toContain('comes up');
-    expect(said({ ...drive(7), power: -0.6 })).toContain('comes up');
-    expect(said(drive(7))).toBe('');
+    for (const power of [-0.6, 0]) expect(said({ ...drive(7), power })).toBe('');
     const c = Object.assign(new Contact(), r.contacts[Kind.Glass]!, { pinned: 0 });
     expect(heightSays(c, previewShot(r, from(r, soft(3.4))))).toContain('low and fast');
   });

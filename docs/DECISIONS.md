@@ -756,3 +756,4 @@ One line each: what was chosen, and why.
 - **The stronger player with the tactic `protectPartner` still takes the balls of the partner**: they agreed on that before the match, and the partner covers for them all the same.
 - **The weights stay as they were**: new ones lose a point in 100 at level 0 and win one at level 4 and up, and new ones for the overheads come out even.
 - **The corner of the screen doesn't say "Swapped" for this**: it says what I called, and I didn't call this.
+- **The line about a low, fast ball sends a chiquita to the usual drive, and says nothing about a soft one** (found by the tester): off such a ball a soft drive wins as much as the usual one at level 0 and more from level 3 on, and a harder one loses 3 to 9 points in 100 there.

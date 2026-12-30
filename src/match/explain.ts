@@ -65,8 +65,8 @@ export function hurrySays(r: Rally, ch: Choice): string {
   if (ch.shot === 'boast' || ch.shot === 'sidewall') return '';
   const low = c.midway >= HALFWAY_UP && ch.shot !== 'lob' ? 'From this far back a low ball is hard to keep down: it may come up for them.' : '';
   if (c.kind === Kind.Outside && ch.shot === 'lob' && c.pressed > PRESSED) return 'On the run outside the court: a lob over the fence easily falls short.';
-  // Not in the words of the button that waits for the glass: off the glass it is hardly ever an easier one.
-  if (wantsEasier(c, ch)) return ch.shot === 'lob' ? 'It comes low and fast: a lob easily falls short. Keep it low now, and lob an easier one.' : 'It comes low and fast: a soft ball easily comes up. A firm drive is better off this one.';
+  // Not in the words of the button that waits for the glass: off the glass it is hardly ever an easier one. And no word that sounds like more power: that loses points here.
+  if (wantsEasier(c, ch)) return ch.shot === 'lob' ? 'It comes low and fast: a lob easily falls short. Keep it low now, and lob an easier one.' : 'It comes low and fast: a chiquita easily comes up. Your usual drive is better off this one.';
   if (c.stiff === 0) return low;
   // A ball from far aside can't go back quite the way it came: that would be into the side fence.
   const away = turnOf(c, ch.tx, ch.ty) > Math.max(ANOTHER_WAY, 0.05 + turnOf(c, straightBack(c, Math.abs(ch.ty)), ch.ty));
