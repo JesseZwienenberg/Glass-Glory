@@ -145,9 +145,11 @@ export const Rules = {
   Steps: 56,
   /** A pair that has changed sides to cover for each other only goes back when both can be in their own places by the time that the others can hit the ball, and not just past each other. */
   Settled: 57,
+  /** A pair at the back goes up when the two at the net have to let the ball through and play it from behind, instead of only when their own stroke was one to walk up behind: see `OPENED`. */
+  Opened: 58,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
-export const NOW: Rules = Rules.Settled;
+export const NOW: Rules = Rules.Opened;
 
 /** The average attribute of a level 8 and of the very best, a level 0. */
 const NOVICE = 41;

@@ -426,7 +426,7 @@ export const LOOSE = { lob: 1 };
 /** How ready the opponents are per side, for `judge`. */
 const ready = new Float64Array(3);
 
-/** How often somebody who is about to smash, with their eyes on the ball, doesn't see that one of the others is running to the net (`DASH`). So now and then the smash goes right to them, or out where they can get it. */
+/** How often somebody who is about to smash, with their eyes on the ball, doesn't see that one of the others is running to the net (`DASH`). So now and then the smash goes right to them, or out where they can get it. The same goes for two who walk up while somebody turns to their own back glass (`Rules.Opened`). */
 export const EYES = { onTheBall: 0.6 };
 /** Whether that is so for this ball: then the others are where they would have been without that. */
 const missesThem = (r: Rally, team: number): boolean => {

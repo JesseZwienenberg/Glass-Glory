@@ -180,5 +180,10 @@ export const ELSEWHERE = {
 
 export const LESSON_IDS: readonly string[] = [...LESSONS.map((l) => l.id), ...Object.keys(STOPS), ...Object.keys(ELSEWHERE)];
 
-export const lessonFor = (x: Situation, seen: readonly string[]): Lesson | undefined =>
-  LESSONS.find((l) => !seen.includes(l.id) && !l.not?.(x.choice.shot) && l.fits(x));
+/** What is told before the list of shots, and that list. */
+const BEFORE_SHOTS = new Set(['serve', 'aim', 'shot', 'danger']);
+export const lessonFor = (x: Situation, seen: readonly string[]): Lesson | undefined => {
+  const l = LESSONS.find((q) => !seen.includes(q.id) && !q.not?.(x.choice.shot) && q.fits(x));
+  // The list of shots comes before everything about one shot, also when my second ball can only be played one way: then that one is just played.
+  return l && !seen.includes('shot') && !BEFORE_SHOTS.has(l.id) ? undefined : l;
+};

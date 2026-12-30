@@ -98,7 +98,7 @@ export const HELP: Record<Topic, Help> = {
       { part: 'buttons', needs: 'coach', name: 'Coach', text: 'The whistle asks for the best shot. Once in every match.' },
       { part: 'match', needs: 'swipe', name: 'Swipe up or down', text: 'While the ball flies, or before the serve. Up: you both jog to the net, ball by ball. Down: you both stay back. It holds until you swipe again or the point ends.' },
       { part: 'match', needs: 'swipe', name: 'Swipe sideways', text: 'You change sides, once there is time. Best while a ball pulls one of you across: then your partner covers the side that is free. Swipe again to change back.' },
-      { part: 'match', needs: 'swipe', name: 'When to go up', text: 'The net wins most points. When good players get to smash, stay back for that ball, and swipe up again after it. Behind a short lob you wait by yourselves.' },
+      { part: 'match', needs: 'swipe', name: 'When to go up', text: 'After a deep lob, or a ball that gets past them, you both go up by yourselves. Swiping up every time wins nothing extra. When good players get to smash, stay back.' },
       { part: 'match', name: 'Without a swipe', text: 'You two go where good players would. A ball of your own you always fetch by yourself.' },
       { part: 'match', name: 'The round stick', text: 'Put your thumb on "Look" and move it to turn the camera a little during the rally. Let go and it swings back.' },
       { part: 'match', name: 'When time stands still', text: 'Only when you can hit the ball, and when you serve. The rest of the rally runs on.' },

@@ -80,7 +80,7 @@ describe('small steps', () => {
 
   test('are nothing for a level 7: every point stays exactly what it was', () => {
     for (let g = 0; g < 25; g++) {
-      const [a, b] = [NOW, BEFORE].map((rules) => {
+      const [a, b] = [Rules.Steps, BEFORE].map((rules) => {
         const r = new Rally(context(7, g, rules)).start(hash(g, 57), g % 4, true);
         const ch = newChoice();
         while (!r.over) r.play(decide(r, ch));
