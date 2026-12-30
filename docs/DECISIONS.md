@@ -756,6 +756,7 @@ One line each: what was chosen, and why.
 - **The stronger player with the tactic `protectPartner` still takes the balls of the partner**: they agreed on that before the match, and the partner covers for them all the same.
 - **The weights stay as they were**: new ones lose a point in 100 at level 0 and win one at level 4 and up, and new ones for the overheads come out even.
 - **The corner of the screen doesn't say "Swapped" for this**: it says what I called, and I didn't call this.
+- **The line about a low, fast ball sends a chiquita to the usual drive, and says nothing about a soft one** (found by the tester): off such a ball a soft drive wins as much as the usual one at level 0 and more from level 3 on, and a harder one loses 3 to 9 points in 100 there.
 - **Small steps are a rule of the engine and not only a picture** (Jesse, 30 December: "it feels like players are getting passed a lot because they're really initiating a run to a side"): slower legs for a metre, and less lost when the ball goes the other way. Only drawing smaller steps would have left them just as late.
 - **Good players also slow down on longer ways before the others hit**: small steps for a metre alone changed next to nothing in who gets passed, because those who were passed were mostly on a longer run.
 - **Nothing of it from level 6 on, and all of it from 1.5**: Jesse likes how weak players move now, and in between it is there now and then, as with people who are learning it.
