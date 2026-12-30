@@ -345,7 +345,9 @@ Measured with full smashes by hand from within 4.5 m, 350 balls a level that fly
 
 How often they do one of the three takes practice (`PRACTICE` in `movement.ts`, since `Rules.Practice`): whoever is not among the best needs up to half a second more than it takes to get there (`Legs.unsure`), and from level 4 on hardly anybody knows how. When a level 0 smashes at them, a level 0 does it for 54 of 100 such balls, level 1 for 31, level 2 for 27, level 3 for 23, level 4 for 5 and level 4.5 never. Before that it was 43 at level 3 and still 34 at level 5. Whoever doesn't make it can still hit the ball like any other one off the glass.
 
-Among themselves the computer players hardly ever smash like that: one ball in three or four matches flies back. Mine do more often.
+That was with kicks that took 2.5 seconds to get back to the net. Since `Rules.Home` it is 1.4, higher over the net, and whoever wants it has to be there already (`DASH`). On smashes like these, 65 a level: nobody gets there in 76, 53, 44 and 38 of 100 at levels 0 to 3, and the smasher wins 86, 70, 67 and 63. Whoever does get there does the same things with it as in the table, and wins about as often with them.
+
+Computer players do this among themselves now as well: at level 0 five smashes in 100 points come home untouched, at level 2 two and at level 4 hardly any. Before that it was one in three or four matches.
 
 **Side spin belongs to the arm** (`Skills.hand`, `Stroke.hand`, `setSpin`). A right-hander goes around the outside of an overhead, so a víbora and a bandeja turn against the clock seen from above, wherever they are aimed: a little to the left through the air, and off the back glass to the right, the side of the racket. A serve is cut from the outside in and turns the other way. For a left-hander everything is mirrored.
 

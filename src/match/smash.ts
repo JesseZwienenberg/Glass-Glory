@@ -51,11 +51,17 @@ export function climbOf(r: Rally, contact: ContactKind, bar: number): number {
   return climberOf(top * spin);
 }
 
-/** Whether my usual kick with full power comes all the way back to our half when I hit this ball straight on: that takes a strong player, close to the net and with time for it. */
-export function comesHome(r: Rally, contact: ContactKind): boolean {
-  const kick = { ...withBar({ ...ANY, contact }, KICK), power: 1, tx: homeward(r.contacts[contact]!.x), ty: HOMEWARD * facing(teamOf(r.hitter)) };
-  return perfectFlight(r, kick).backT < Infinity;
-}
+/** My usual kick straight on and deep: that is how one comes home. */
+const homeShot = (r: Rally, contact: ContactKind, power: number): Choice => ({ ...withBar({ ...ANY, contact }, KICK), power, tx: homeward(r.contacts[contact]!.x), ty: HOMEWARD * facing(teamOf(r.hitter)) });
+
+/** Whether that one flies all the way back to our half with this much power: it takes a strong player, close to the net and with time for it. */
+export const comesHome = (r: Rally, contact: ContactKind, power = 1): boolean => r.ctx.physics.homes && mostBar(r, contact) === 1 && perfectFlight(r, homeShot(r, contact, power)).backT < Infinity;
+
+/** The hard smash home, when even one at half power would get there: then this one nearly always does. It wins 8 to 12 points in 100 more than a flat one. Otherwise nothing, and a smash starts flat. */
+export const punishes = (r: Rally, contact: ContactKind): Choice | null => (comesHome(r, contact, 0.5) ? homeShot(r, contact, 1) : null);
+
+/** What `smashSays` wants to know about a smash that comes home. */
+export const homeOf = (r: Rally, c: Choice): 'does' | 'could' | null => (perfectFlight(r, c).backT < Infinity ? 'does' : comesHome(r, c.contact) ? 'could' : null);
 
 /**
  * From how much it climbs the target goes to the side, and where it is there. Before that the ball stays in the court, and after it one in three
@@ -81,7 +87,8 @@ const ANY: Choice = { contact: Kind.Overhead, shot: 'smash', risk: 'normal', pow
 /** Turns the bar of a smash, no further than this ball allows. Unless I have `aimed` it myself, the target moves along. */
 export function turnBar(r: Rally, c: Choice, bar: number, aimed: boolean): Choice {
   const next = withBar(c, Math.min(bar, mostBar(r, c.contact)));
-  if (aimed) return next;
+  const home = homeShot(r, c.contact, 1);
+  if (aimed || (c.tx === home.tx && c.ty === home.ty)) return next;
   const [x0, y0] = smashTarget(r, c.contact, barOf(c));
   const [x1, y1] = smashTarget(r, c.contact, barOf(next));
   const [tx, ty] = clampTarget(r, next.shot, c.tx + x1 - x0, c.ty + y1 - y0, c.contact);
@@ -92,9 +99,10 @@ export function turnBar(r: Rally, c: Choice, bar: number, aimed: boolean): Choic
 export const smashNote = (bar: number, climb: number): string =>
   bar < 0.12 ? 'Flat, to finish the point' : bar <= TURNS ? 'Between flat and a kick' : climb < SIDE.from ? 'A kick: better players jump it over the side' : 'A kick: it jumps for the side fence';
 
-/** What this place on the bar does, in one line. `most` is how far it goes for this ball, and `home` whether a hard one can come back to our half, see `comesHome`. */
-export function smashSays(bar: number, most: number, climb: number, home = false): string {
+/** What this place on the bar does, in one line. `most` is how far it goes for this ball, and `home` whether this one flies back to our half, or could when it is hit hard, see `comesHome`. */
+export function smashSays(bar: number, most: number, climb: number, home: 'does' | 'could' | null = null): string {
   if (most < 1 && bar >= most - 0.01) return 'No time for a kick: you have to be under a ball that drops.';
+  if (home === 'does') return 'It flies home: off their glass and back over the net.';
   if (bar < 0.08) return 'Flat: straight through, and it hardly jumps.';
   if (bar < 0.12) return 'Your usual flat smash.';
   if (bar <= TURNS) return climb <= 0 ? 'More topspin: safer over the net.' : climb < SIDE.from ? 'It climbs off the glass, but seldom over the side yet.' : 'Nearly a kick: it can jump over the side already.';
@@ -102,5 +110,5 @@ export function smashSays(bar: number, most: number, climb: number, home = false
   if (climb < SIDE.from) return `${light ? 'A light kick' : full ? 'All your topspin' : 'Your usual kick'}: too little spin yet to jump over the side.`;
   if (light) return 'A light kick: it jumps for the side, and it is easier to aim.';
   if (full) return 'All your topspin: it jumps the highest, if you keep it in.';
-  return home ? 'Your usual kick: out over the side, or home hard through the middle.' : 'Your usual kick: it jumps for the side.';
+  return home === 'could' ? 'Your usual kick: out over the side, or home hard through the middle.' : 'Your usual kick: it jumps for the side.';
 }

@@ -15,7 +15,7 @@ import { shotLine } from '../content/help.ts';
 import { TAP_TEXT, TRAIT_TEXT, laterText, shotText, waitsText } from '../data/shots.ts';
 import { riseOf, trace, type Film, type Rise } from '../match/film.ts';
 import { coachLine, describe, hurrySays, slowSays } from '../match/explain.ts';
-import { FLAT, KICK, barOf, buttonOf, dialOf, isSmash, mostBar, smashTarget, turnBar, withBar } from '../match/smash.ts';
+import { FLAT, KICK, barOf, buttonOf, dialOf, isSmash, mostBar, punishes, smashTarget, turnBar, withBar } from '../match/smash.ts';
 import { asPlayedNow, clampTarget, dialsOn, fromFoot, onlyLob, plainChoice, plainTarget, powerOf, shotsAt, spinOf, usualSpin, wayFor, waysOf, withPower, withSpin, type Chance, type Way, type When } from '../match/options.ts';
 import { inTheWay, under } from '../match/overhead.ts';
 import { blurFor, dangerOf, isSafe, lightOf, newField, newLight, remark, startChoice, takenBy, theirReach, traitsOf } from '../match/read.ts';
@@ -203,6 +203,8 @@ export class Play {
   /** The answer to a puzzle has been given, so the rest may be skipped. */
   readonly given = signal(false);
   private movedTarget = false;
+  /** The power is up because a smash stood ready like that, see `punishes`, and not because I put it there. */
+  private raised = false;
   /** Where I wanted this ball to go when I let it come on, for the next time that I can hit it. */
   private meant: { ball: string; x: number; y: number } | null = null;
   /** What the game put ready for this ball. */
@@ -804,6 +806,7 @@ export class Play {
     const better = this.lesson?.better;
     const mine = better && ways.some((w) => w.kind === better.contact) ? asPlayedNow(better) : null;
     this.movedTarget = mine !== null;
+    this.raised = false;
     // Where I go afterwards is up to me when the ball is on its way.
     // Somebody new has to see once what an easy ball for them looks like: that lesson needs one.
     const start = this.guided && !settings.value.seen.includes('danger') ? plainChoice : startChoice;
@@ -1014,11 +1017,22 @@ export class Play {
 
   private pick(contact: ContactKind, shot: Shot): void {
     const r = this.session.rally!;
+    // The power that a smash stood ready with is only for that smash.
+    if (this.raised && shot !== 'smash') this.usualPower();
     const { choice, advice } = this.decision.peek()!;
     const { ready } = this;
     if (shot === 'smash') {
       // As I left it, or as it was ready. Otherwise it starts flat, unless the coach thinks of a kick.
       const from = [choice, ready].find((c) => c && isSmash(c.shot) && c.contact === contact);
+      // A short lob that I have time for comes home, unless I want something else.
+      const home = from || this.movedTarget || powerOf(choice) !== 0 ? null : punishes(r, contact);
+      if (home) {
+        this.raised = true;
+        this.power.value = powerOf(home);
+        this.spin.value = barOf(home);
+        this.update(home);
+        return;
+      }
       const bar = Math.min(from ? barOf(from) : advice?.choice.shot === 'kick' ? KICK : FLAT, mostBar(r, contact));
       const smash = withBar({ ...choice, contact }, bar);
       const [tx, ty] = this.movedTarget ? clampTarget(r, smash.shot, choice.tx, choice.ty, contact) : from ? [from.tx, from.ty] : smashTarget(r, contact, bar);
@@ -1035,9 +1049,16 @@ export class Play {
     this.update({ contact, shot, spin, tx, ty });
   }
 
+  private usualPower(): void {
+    this.raised = false;
+    this.power.value = 0;
+    this.update(withPower(this.decision.peek()!.choice, 0));
+  }
+
   /** How hard: -1 is soft, 1 is everything I have. */
   setPower(power: number): void {
     this.tried('power');
+    this.raised = false;
     this.power.value = power;
     this.update(withPower(this.decision.peek()!.choice, power));
   }

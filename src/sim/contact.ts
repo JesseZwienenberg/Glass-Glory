@@ -47,11 +47,11 @@ export const ARM = { from: 2.2, best: 2.45, less: 1.3, least: 0.1, wild: 0.6, re
 /**
  * A kick smash that has been to the back glass (`Flight.kick`). Whoever stands at the back covers the stroke itself first: only `sees` seconds after the glass, or after the side when it goes on into
  * that, do they know where it goes. Until then nobody runs more than `ahead` metres forward for it, so nobody who still stood at the back when it was hit gets to it at the net. Whoever was already on
- * the way just runs on. And one that comes off the glass faster than `fast` m/s is past everybody who takes it less than `turn` seconds from there. Whoever is on their way to a place closer to the net
- * than `near` metres waits for it there (`DASH`). A ball that comes down for the second time more than `far` metres in front of them they take for gone: every metre more keeps them `slower` seconds longer.
- * The same goes for a hard flat smash (`Flight.smashed`).
+ * the way just runs on. Whoever is on their way to a place closer to the net than `near` metres waits for it there (`DASH`). One that comes off the glass faster than `fast` m/s is past everybody for the
+ * first `turn` seconds: nobody hits it on the run with their back to it, so whoever ran in catches it at the net or not at all. And a ball that comes down for the second time more than `far` metres in
+ * front of them they take for gone: every metre more keeps them `slower` seconds longer. That and the first rule also go for a hard flat smash (`Flight.smashed`).
  */
-export const FLIES = { sees: 0.2, ahead: 1.5, fast: 8.5, turn: 0.3, near: 2.2, far: 3, slower: 0.18 };
+export const FLIES = { sees: 0.2, ahead: 1.5, fast: 8.5, turn: 0.7, near: 2.2, far: 3, slower: 0.18 };
 /** How long after its last wall somebody runs forward for a smash that comes down for the second time `lands` metres from the net. */
 export const seesSmash = (b: Body, lands: number): number => FLIES.sees + FLIES.slower * Math.max(0, Math.min(Math.abs(b.y), Math.abs(b.ty)) - lands - FLIES.far);
 /** Whether somebody has gone to the net to wait for a smash, see `DASH`: they don't go along with it to the glass, but run out of the court from there when it goes out. */

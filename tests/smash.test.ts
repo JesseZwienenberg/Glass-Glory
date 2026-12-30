@@ -1,7 +1,7 @@
 /** One smash with one bar of topspin, from flat to a kick that leaves over the side. */
 import { describe, expect, test } from 'vitest';
 import { listed, plainTarget, shotsAt, spinOf, waysOf } from '../src/match/options.ts';
-import { FLAT, KICK, barOf, buttonOf, climbOf, comesHome, mostBar, smashNote, smashSays, smashTarget, turnBar, withBar } from '../src/match/smash.ts';
+import { FLAT, KICK, barOf, buttonOf, climbOf, comesHome, homeOf, mostBar, punishes, smashNote, smashSays, smashTarget, turnBar, withBar } from '../src/match/smash.ts';
 import { Kind } from '../src/sim/contact.ts';
 import { contextOf, playBy } from '../src/sim/context.ts';
 import { Rules } from '../src/sim/craft.ts';
@@ -166,7 +166,7 @@ describe('the list', () => {
       for (const climb of [0, 0.3, 1]) {
         expect(smashNote(v, climb).length).toBeLessThan(50);
         expect(smashSays(v, 1, climb).length).toBeLessThan(75);
-        expect(smashSays(v, 1, climb, true).length).toBeLessThan(75);
+        for (const home of ['does', 'could'] as const) expect(smashSays(v, 1, climb, home).length).toBeLessThan(75);
       }
   });
 
@@ -213,8 +213,28 @@ test('says that a kick can also come home, to strong players close to the net wh
   expect(share(0, 1.5, 4)).toBeGreaterThan(0.8);
   expect(share(0, 6.5, 9)).toBe(0);
   expect(share(5, 1.5, 9)).toBe(0);
-  expect(smashSays(KICK, 1, 1, true)).toContain('home hard through the middle');
-  expect(smashSays(KICK, 1, 0.2, true)).toContain('too little spin yet');
+  expect(smashSays(KICK, 1, 1, 'could')).toContain('home hard through the middle');
+  expect(smashSays(KICK, 1, 0.2, 'could')).toContain('too little spin yet');
+  expect(smashSays(KICK, 1, 1, 'does')).toContain('It flies home');
+});
+
+test('stands ready to come home on a short lob that somebody strong has time for, and starts flat otherwise', () => {
+  const [ready, all] = [[0, 0], [0, 0]];
+  for (const [k, level] of [0, 5].entries())
+    for (const { r, at } of smashes(level, 100, true)) {
+      all[k]!++;
+      const c = punishes(r, at);
+      if (!c) continue;
+      ready[k]!++;
+      expect(barOf(c)).toBeCloseTo(KICK, 6);
+      expect(c.power).toBe(1);
+      expect(homeOf(r, c)).toBe('does');
+      expect(previewShot(r, c).chanceIn).toBeGreaterThan(0.85);
+      // It stays straight on while I turn the spin off it.
+      expect(turnBar(r, c, FLAT, false)).toMatchObject({ shot: 'smash', tx: c.tx, ty: c.ty });
+    }
+  expect(ready[0]! / all[0]!).toBeGreaterThan(0.05);
+  expect(ready[1]).toBe(0);
 });
 
 describe('halfway from flat to a kick', () => {
