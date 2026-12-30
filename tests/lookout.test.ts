@@ -238,7 +238,7 @@ describe('on the screen', () => {
           const to = s.guards(t);
           const last = s.film!.strokes.at(-1);
           // They are about to hit it outside.
-          if (to && last && last.at - t < 1 / 60) {
+          if (to && last && last.contact.kind === Kind.Outside && last.at - t < 1 / 60) {
             asked++;
             const me = place(s.film!, 0, t, spot());
             if (Math.hypot(me.x - to.x, me.y - to.y) < 0.6) there++;

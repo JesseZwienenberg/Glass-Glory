@@ -110,13 +110,16 @@ export interface Body {
   bow?: number;
   /** On a calm run they go on with the speed that they already have, since `Rules.Stride`. */
   keeps?: boolean;
+  /** They were running there before the ball was hit and just run on, see `DASH`: no gliding and no turn. */
+  on?: boolean;
 }
 
 /** A player who is still moving glides on a little before turning. */
 const GLIDE = 0.7;
 const TURN = 0.1;
 /** Whoever is steered only takes along the speed they already have in the new direction: gliding on at every turn would make zigzagging the fastest way to run. */
-const turnOf = (b: Body): number => (b.steered ? 0 : TURN);
+const turnOf = (b: Body): number => (b.steered || b.on ? 0 : TURN);
+const glideOf = (b: Body): number => (b.on ? 1 : GLIDE);
 
 /** Share of the top speed for a run from depth `y` in direction (dx, dy). */
 const paceFor = (y: number, dy: number, dist: number, retreat: number): number =>
@@ -135,7 +138,7 @@ const legTime = (d: number, u0: number, top: number, acc: number): number => {
  */
 export function timeToReach(b: Body, legs: Legs, x: number, y: number, reach = 0): number {
   if (b.out || isOutside(x)) return timeAround(b, legs, x, y, reach);
-  const glide = b.delay * GLIDE + turnOf(b);
+  const glide = b.delay * glideOf(b) + turnOf(b);
   const dx = x - b.x - b.vx * glide;
   const dy = y - b.y - b.vy * glide;
   const dist = Math.sqrt(dx * dx + dy * dy);
@@ -151,7 +154,7 @@ export function timeToReach(b: Body, legs: Legs, x: number, y: number, reach = 0
 
 /** How many metres this body still is from a point `t` seconds after the last hit, running there flat out: `timeToReach` the other way around, on court. */
 export function shortBy(b: Body, legs: Legs, x: number, y: number, t: number): number {
-  const glide = b.delay * GLIDE + turnOf(b);
+  const glide = b.delay * glideOf(b) + turnOf(b);
   const dx = x - b.x - b.vx * glide;
   const dy = y - b.y - b.vy * glide;
   const dist = Math.sqrt(dx * dx + dy * dy);
@@ -271,7 +274,7 @@ export function throughGate(b: Pick<Body, 'x' | 'y' | 'out'>, x: number, y: numb
 const speedAfter = (d: number, u0: number, top: number, acc: number): number => Math.min(top, Math.sqrt(u0 * u0 + 2 * acc * d));
 
 function timeAround(b: Body, legs: Legs, x: number, y: number, reach: number): number {
-  if (!around(b, legs, x, y, b.delay * GLIDE + turnOf(b))) return FAR_AWAY;
+  if (!around(b, legs, x, y, b.delay * glideOf(b) + turnOf(b))) return FAR_AWAY;
   const { first, last, u0, top, acc, bend } = way;
   const d = last - reach;
   if (first === 0 && d <= 0) return b.delay * (reach > 0 ? 0.55 + (0.45 * last) / reach : 1);
@@ -284,7 +287,7 @@ const FAR_AWAY = 60;
 /** `bodyAt` for a way that goes through a gate, or that begins and ends outside. `dt` is in seconds after they started. */
 function bodyAround(b: Body, legs: Legs, dt: number, out: Spot): Spot {
   const whole = turnOf(b);
-  if (!around(b, legs, b.tx, b.ty, b.delay * GLIDE + whole)) {
+  if (!around(b, legs, b.tx, b.ty, b.delay * glideOf(b) + whole)) {
     out.x = b.x;
     out.y = b.y;
     out.vx = out.vy = 0;
@@ -321,12 +324,12 @@ export function bodyAt(b: Body, legs: Legs, after: number, out: Spot): Spot {
   const time = after - b.since;
   out.out = b.out ?? false;
   if (time <= b.delay) {
-    const g = time * GLIDE;
+    const g = time * glideOf(b);
     out.x = b.x + b.vx * g;
     out.y = b.y + b.vy * g;
     // Nobody glides through a fence.
     if (b.out) out.x = Math.sign(b.x) * Math.max(HALF_WIDTH, Math.abs(out.x));
-    const slow = b.delay > 0 ? 1 - 0.5 * (time / b.delay) : 1;
+    const slow = b.delay > 0 && !b.on ? 1 - 0.5 * (time / b.delay) : 1;
     out.vx = b.vx * slow;
     out.vy = b.vy * slow;
     return out;
@@ -334,7 +337,7 @@ export function bodyAt(b: Body, legs: Legs, after: number, out: Spot): Spot {
   const dt = time - b.delay;
   if (b.out || isOutside(b.tx)) return bodyAround(b, legs, dt, out);
   if (b.over) return bodyAtEase(b, dt, b.over, out);
-  const glide = b.delay * GLIDE;
+  const glide = b.delay * glideOf(b);
   // The turn is spread over the first moments, so nobody jumps.
   const whole = turnOf(b);
   const turn = Math.min(whole, dt);
@@ -586,7 +589,7 @@ const CLOSE = 0.35;
 export function brake(b: Body): void {
   if (b.out) return;
   const room = Math.max(0, Math.abs(b.y) - CLOSE);
-  const on = -b.vy * Math.sign(b.y) * (b.delay * GLIDE + turnOf(b));
+  const on = -b.vy * Math.sign(b.y) * (b.delay * glideOf(b) + turnOf(b));
   if (on > room) b.vy *= room / on;
 }
 
@@ -615,6 +618,7 @@ export function setOff(b: Body, legs: Legs, at: number, out: Body): Body {
   out.since = at;
   out.pace = 1;
   out.over = 0;
+  out.on = false;
   return out;
 }
 

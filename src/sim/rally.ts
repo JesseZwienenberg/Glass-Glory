@@ -1,9 +1,9 @@
 import { sideOf, zoneOf, type PointContext, type Seat } from './context.ts';
-import { Contact, KINDS, Kind, findContacts, placeFor, standAt, type ContactKind } from './contact.ts';
+import { Contact, FLIES, KINDS, Kind, findContacts, placeFor, standAt, type ContactKind } from './contact.ts';
 import { HALF_WIDTH, facing, partnerOf, teamOf, type Team } from './court.ts';
 import { CRAFT, Rules } from './craft.ts';
-import { BACK, LOOKOUT, MID, NET, SHORT_LOB, TOGETHER, coverSpot, heldLine, homeOf, lineAfter, lineDepth, spotX, type Called, type Line, type Shout } from './formation.ts';
-import { AFTER, JOG, SWITCH, bodyAt, brake, calmly, inHaste, isOutside, jog, setOff, swingOut, type Body, type Legs, type Spot } from './movement.ts';
+import { BACK, DASH, LOOKOUT, MID, NET, SHORT_LOB, TOGETHER, coverSpot, heldLine, homeOf, lineAfter, lineDepth, spotX, type Called, type Line, type Shout } from './formation.ts';
+import { AFTER, JOG, SWITCH, bodyAt, brake, calmly, inHaste, isOutside, jog, setOff, swingOut, timeToReach, type Body, type Legs, type Spot } from './movement.ts';
 import { End, Flight, losesPoint, simulate, type EndKind, type Launch } from './physics.ts';
 import { Rng, hash } from './rng.ts';
 import { rhythmOf } from './signature.ts';
@@ -73,6 +73,14 @@ export interface StrokeRecord {
   end: EndKind;
 }
 
+/** One of a pair whose ball is about to be smashed: where they would run to, and when they would be there. See `DASH`. */
+interface Dasher {
+  i: number;
+  then: Body;
+  side: number;
+  at: number;
+}
+
 /** The ball that is in the air, enough to let it fly again. */
 interface InAir {
   launch: Launch;
@@ -82,7 +90,7 @@ interface InAir {
   heavy: number;
 }
 
-const newBody = (): Body => ({ x: 0, y: 0, vx: 0, vy: 0, delay: 0, tx: 0, ty: 0, since: 0, steered: false, pace: 1, out: false, over: 0, bow: 0, keeps: false });
+const newBody = (): Body => ({ x: 0, y: 0, vx: 0, vy: 0, delay: 0, tx: 0, ty: 0, since: 0, steered: false, pace: 1, out: false, over: 0, bow: 0, keeps: false, on: false });
 
 function copyBody(a: Body, b: Body): void {
   a.x = b.x;
@@ -99,6 +107,7 @@ function copyBody(a: Body, b: Body): void {
   a.over = b.over ?? 0;
   a.bow = b.bow ?? 0;
   a.keeps = b.keeps ?? false;
+  a.on = b.on ?? false;
 }
 
 /** How much the best way to take this ball is a middle ball: 1 on the centre line, 0 near a side. */
@@ -563,6 +572,7 @@ export class Rally {
       }
       b.steered = false;
       b.pace = 1;
+      b.on = false;
       this.run[i] = this.run[i]! + Math.hypot(b.x - ox, b.y - oy);
     }
     this.time += c.t;
@@ -746,7 +756,9 @@ export class Rally {
   /** From `at` seconds after the last hit player `i` goes to (x, y), unless that is where they are going already. */
   private go(i: number, at: number, x: number, y: number): boolean {
     const b = this.bodyOf(i, at);
-    if (Math.hypot(b.tx - x, b.ty - y) < SAME_PLACE && !inHaste(b, this.ctx.seats[i]!.legs, at)) return false;
+    // Unless they were about to run in for a smash: that is off now.
+    const waits = this.ctx.rules >= Rules.Home && this.later[i] !== null;
+    if (!waits && Math.hypot(b.tx - x, b.ty - y) < SAME_PLACE && !inHaste(b, this.ctx.seats[i]!.legs, at)) return false;
     this.turn(i, at, x, y);
     this.unhurried(i);
     return true;
@@ -859,7 +871,10 @@ export class Rally {
     }
     const until = b.since + b.delay;
     const mine = i === this.hitter && !this.over && ctx.rules >= Rules.Aside;
-    if (mine || (c.line === null && !c.crossed && !c.waits && !this.changing)) calmly(b, legs, first - EARLY - until);
+    // And nobody jogs back in front of a smash.
+    const high = this.contacts[Kind.Overhead]!;
+    const hurries = ctx.rules >= Rules.Home && c.line === BACK && !c.waits && !this.changing && high.ok && Math.abs(high.y) < DASH.near && isLob(SHOT_SPECS[this.incoming]);
+    if (mine || hurries || (c.line === null && !c.crossed && !c.waits && !this.changing)) calmly(b, legs, first - EARLY - until);
     else {
       const how = this.changing ? SWITCH : JOG;
       if (!calmly(b, legs, first - EARLY - until, how)) jog(b, legs, best + LATE - until, how);
@@ -961,7 +976,7 @@ export class Rally {
       if (z > EARNED.low) usual = z > EARNED.high || from > EARNED.half ? BACK : MID;
     }
     this.usual = usual;
-    this.exposed = ctx.rules >= Rules.Wish && lob && landDepth < SHORT_LOB;
+    this.exposed = ctx.rules >= Rules.Wish && ctx.rules < Rules.Home && lob && landDepth < SHORT_LOB;
     const line = heldLine(called, usual, this.exposed);
     this.line = line;
     this.landX = landX;
@@ -1084,6 +1099,7 @@ export class Rally {
     for (const i of [a, b]) {
       const body = bodies[i]!;
       body.delay = readDelay(ctx, i, body, this.hitter, awaited(ctx, c, body, stroke.read), surprise);
+      body.on = ctx.rules >= Rules.Home && !serve && Math.abs(body.ty) < FLIES.near;
       if (ctx.rules >= Rules.Brake) brake(body);
     }
     if (!serve) this.notice(team, ch.tx);
@@ -1186,6 +1202,48 @@ export class Rally {
     if (ctx.rules >= Rules.Together) this.follow((1 - team) as Team, o.x);
     if (best === Kind.Outside && ctx.rules >= Rules.Guard) this.wait((1 - team) as Team, o);
     else if (ctx.rules >= Rules.Force) this.fallBack((1 - team) as Team, o);
+    if (ctx.rules >= Rules.Home) this.dash((1 - team) as Team);
+  }
+
+  /** Their own ball is about to be smashed: one of them runs to the net before it is, and the other one stays back. See `DASH`. */
+  private dash(team: Team): void {
+    const { bodies, ctx } = this;
+    const near = DASH.near - DASH.less * ctx.seats[this.hitter]!.green;
+    const o = [Kind.Overhead, Kind.High].map((k) => this.contacts[k]!).find((c) => c.ok && c.comfort >= DASH.comfort && Math.abs(c.y) <= near);
+    if (!o) return;
+    const { line } = this.called[team];
+    if (line === BACK) return;
+    const dir = facing(team);
+    // Off the glass nobody knows where it goes before it has been there.
+    const sees = o.walls ? Math.max(DASH.sees, flight.wallT + COMES_UP.sees) : DASH.sees;
+    const both = line === NET || (hash(this.seed, this.strokes, 12) >>> 0) / 2 ** 32 < DASH.both;
+    const on = [team * 2, team * 2 + 1].map((i) => {
+      const { legs } = ctx.seats[i]!;
+      const b = bodies[i]!;
+      const side = Math.sign(homeOf(ctx, i, this.called[team].crossed));
+      const [x, y] = [side * DASH.runs.x, -dir * DASH.runs.y];
+      const soon = Math.max(b.since + b.delay, sees);
+      const long = (at: number): number => timeToReach(setOff(b, legs, at, trial), legs, x, y);
+      const since = Math.max(soon, o.t + DASH.lands - long(soon));
+      const then = setOff(b, legs, since, newBody());
+      then.tx = x;
+      then.ty = y;
+      return { i, then, side, at: since + long(since) };
+    }) as [Dasher, Dasher];
+    const across = on[0].side * o.x < on[1].side * o.x ? 0 : 1;
+    const first = on[1 - across]!.at < on[across]!.at - DASH.sooner ? 1 - across : across;
+    const goes = ({ i, then, at }: Dasher): boolean =>
+      at <= o.t + DASH.before && then.since <= o.t - DASH.ahead && (i === this.steerable || (hash(this.seed, this.strokes, 13 + i) >>> 0) / 2 ** 32 < ctx.seats[i]!.alert);
+    const runs = on.map((d, k) => (k === first || both) && goes(d));
+    if (!runs.some(Boolean)) return;
+    on.forEach(({ i, then, side }, k) => {
+      if (!runs[k]) {
+        // Whoever stays has the whole back of the court.
+        then.tx = side * DASH.stays.x;
+        then.ty = -dir * DASH.stays.y;
+      }
+      this.later[i] = then;
+    });
   }
 
   /**

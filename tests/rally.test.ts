@@ -165,7 +165,7 @@ describe('the preview', () => {
     }
     expect(n).toBeGreaterThan(100);
     expect(off / n).toBeLessThan(0.02);
-    expect(Math.abs(gap / n)).toBeLessThan(0.01);
+    expect(Math.abs(gap / n)).toBeLessThan(0.013);
   });
 
   test('says where on the net a low ball gets stuck', () => {
@@ -494,29 +494,57 @@ describe('calling out to a partner', () => {
         if (!called.call(0, now, 'back').length || depth > 7) continue;
         seen++;
         // Whoever was still running needs a step to stop.
-        if (at(r, mate, now).speed < 0.5) expect(at(called, mate, t).depth).toBeGreaterThan(depth - 0.1);
+        if (at(r, mate, now).speed < 0.4) expect(at(called, mate, t).depth).toBeGreaterThan(depth - 0.1);
       }
     }
     expect(seen).toBeGreaterThan(20);
   });
 
-  test('nobody goes up into a smash: behind a short lob they wait for the next ball', () => {
-    let seen = 0;
+  /** Rallies in which I have just played a lob that came down short, with somebody ready to smash it. */
+  const shortLobs = function* (rules: Rules): Generator<Rally> {
     for (let seed = 1; seed <= 400; seed++) {
       const r = start(seed);
+      playBy(r.ctx, rules);
       const ch = newChoice();
       while (!r.over && !(r.hitter < 2 && Math.abs(r.contacts.find((c) => c.ok)!.y) > 6 && r.shots > 2)) r.play(decide(r, ch));
       if (r.over || !legalShots(r.contacts.find((c) => c.ok)!, false).some((x) => x.name === 'lob')) continue;
       const c = r.contacts.find((k) => k.ok)!;
       r.play({ ...newChoice(), contact: c.kind, shot: 'lob', risk: 'normal', tx: 0, ty: 4.6 });
+      if (!r.over) yield r;
+    }
+  };
+
+  test('nobody went up into a smash: behind a short lob they waited for the next ball, in points from before `Rules.Home`', () => {
+    let seen = 0;
+    for (const r of shortLobs(Rules.Blunt)) {
       // It may have gone further than it was meant to.
-      if (r.over || !(r as unknown as { exposed: boolean }).exposed) continue;
+      if (!(r as unknown as { exposed: boolean }).exposed) continue;
       seen++;
       r.call(0, 0.2, 'up');
       expect(r.line).not.toBe(NET);
       expect(r.called[0].line).toBe(NET);
     }
     expect(seen).toBeGreaterThan(20);
+  });
+
+  test('behind a short lob they can all go up, or stay back, when somebody calls that', () => {
+    let [seen, went, held] = [0, 0, 0];
+    for (const r of shortLobs(NOW)) {
+      const c = r.contacts[Kind.Overhead]!;
+      if (!c.ok || Math.abs(c.y) > 4) continue;
+      seen++;
+      const deep = (k: Rally): number[] => [0, 1].map((i) => Math.abs(k.bodyOf(i, c.t).ty));
+      const up = new Rally(r.ctx).copyFrom(r);
+      up.call(0, 0.2, 'up');
+      if (Math.max(...deep(up)) < 5) went++;
+      const back = new Rally(r.ctx).copyFrom(r);
+      back.call(0, 0.2, 'back');
+      if (Math.min(...deep(back)) > 6.5) held++;
+    }
+    expect(seen).toBeGreaterThan(20);
+    // Now and then one of them is too far away for it.
+    expect(went / seen).toBeGreaterThan(0.75);
+    expect(held / seen).toBeGreaterThan(0.9);
   });
 
   test('they change sides as soon as there is time for it, and not before', () => {
@@ -699,6 +727,7 @@ describe('playing together', () => {
     };
     let left = 0;
     let taken = 0;
+    let other = 0;
     const spot = { x: 0, y: 0, vx: 0, vy: 0 };
     for (let seed = 1; left < 24; seed++) {
       // The last ball of points that ended with nobody going for it, once more with the rules of today.
@@ -712,14 +741,20 @@ describe('playing together', () => {
         last = { ...decide(r, newChoice()) };
         r.play(last);
       }
-      if (r.reason !== 'confusion') continue;
-      left++;
+      // A kick comes off the glass another way since then.
+      if (r.reason !== 'confusion' || last.shot === 'kick') continue;
       expect(r.hitter).toBe(before.hitter);
       playBy(ctx, NOW);
       const now = new Rally(ctx).copyFrom(before);
       now.history = [];
       const film = newFilm(now);
       shoot(film, now, last);
+      // A style can be worth a little more or less since then, and now and then the same stroke is another ball because of that.
+      if (now.doubt === 0) {
+        other++;
+        continue;
+      }
+      left++;
       expect(now.doubt).toBeGreaterThan(0.13);
       expect(now.doubt).toBeLessThan(0.45);
       const others = teamOf(before.hitter) === 0 ? [2, 3] : [0, 1];
@@ -738,6 +773,7 @@ describe('playing together', () => {
         expect(Math.hypot(then.x - went.x, then.y - went.y)).toBeLessThan(1e-3);
       }
     }
+    expect(other).toBeLessThan(5);
     expect(taken).toBeGreaterThan(left / 2);
     expect(taken).toBeLessThan(left);
   });

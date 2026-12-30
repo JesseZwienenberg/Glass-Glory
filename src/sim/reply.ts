@@ -1,8 +1,8 @@
-import { ARM, Kind, MAX_HEIGHT, OVERHEAD_FROM, PREPARED, REFLEX, SHOOTS_UP, armTime, reflexOf, ripe, scantOf, lateFor, readBy, halfVolleyOf, heightOffGlass, heightScore, roomScore, spare, strayOf, type ContactKind } from './contact.ts';
+import { ARM, FLIES, Kind, LEAP, MAX_HEIGHT, OVERHEAD_FROM, PREPARED, REFLEX, SHOOTS_UP, armTime, awaits, reflexOf, ripe, scantOf, lateFor, seesSmash, readBy, halfVolleyOf, heightOffGlass, heightScore, roomScore, spare, strayOf, type ContactKind } from './contact.ts';
 import type { Seat } from './context.ts';
 import { HALF_WIDTH, OUTER_LENGTH, OUTER_WIDTH, facing, sideFenceHeight, sideGlassHeight } from './court.ts';
 import { alongWith, setOff, timeToReach, type Body } from './movement.ts';
-import { BALL_RADIUS, HELD_UP, WIRE, bites, climberOf, deadOf, glassAlong, glassBounceAt, glassLift, glassOn, glassShare, skimOf, slicerOf, type Physics } from './physics.ts';
+import { BALL_RADIUS, HELD_UP, WIRE, bites, climberOf, deadOf, glassAlong, glassBounceAt, glassLift, glassOn, glassShare, hardEnough, kicked, skimOf, slicerOf, type OffGlass, type Physics } from './physics.ts';
 
 const G = 9.81;
 
@@ -43,6 +43,8 @@ export const reply = {
   dropped: 0,
   /** Chance that the ball leaves the court over the side fence and that nobody gets to it out there either. */
   over: 0,
+  /** Chance that a kick comes off the back glass and flies back over the net, and that nobody jumps for it there. */
+  home: 0,
   /** Where and how that ball crosses the side fence, as long as `over` is more than 0: seconds after the hit, place, height, and speed across the court, away from the net and up. And when and where across the court it gets to its first wall. */
   exit: { t: 0, x: 0, depth: 0, z: 0, vx: 0, vd: 0, vz: 0, wallT: 0, wallX: 0 },
 };
@@ -59,6 +61,10 @@ const GLASS_GRIP = 0.22 * 1.72;
 const HAZE = 1.2;
 /** How much of that is left for somebody with a spread of 1: a kick that is a little off bounces too short, too deep or too flat. */
 const SLOPPY = 0.64;
+/** The same three for a kick of today (`KICK` in `physics.ts`), which goes over the fence as soon as it is hard enough. */
+const CLEARS = { under: 0.3, haze: 0.6, sloppy: 0.2 };
+/** And what the air does to one between the glass and the fence: the share of its speed along the side on the `way` there and `then`, and how much faster it still goes `up`, in m/s. */
+const SLOWS = { way: 0.88, then: 0.75, up: 0.5 };
 /** What the air leaves of the bounce, how spin bends a ball on paper (m/s2 per rad/s and m/s), and gravity for one that comes back off the glass with its spin turned around. */
 const AIR = 0.91;
 const BEND = 0.0012;
@@ -69,6 +75,8 @@ const bz = new Float64Array(3);
 const bt = new Float64Array(3);
 const bs = new Float64Array(3);
 const bk = new Uint8Array(3);
+/** Height of the ball that just gets back over the net. */
+const OVER_NET = 1;
 /** Heights at which somebody outside the court takes it, on its way down. */
 const OUT_THERE = [1.7, 0.6] as const;
 /** The air slows a ball that is so long on its way, and on paper it doesn't. */
@@ -81,6 +89,12 @@ export const STRETCHED = { saves: 0.22, share: 0.6 };
 
 /** See `Physics.arm`. */
 let arm = true;
+/** Metres per second that a kick goes slower into the glass than on paper, and that anybody can be off with it: `loose` more for somebody with a spread of 1. */
+const HEAVY = { drag: 1.2, room: 0.3, loose: 1.2 };
+/** Metres from the net at which somebody who waits there jumps for a ball that flies home. */
+const JUMPS = 1.1;
+/** The ball right after the back glass, see `kicked`. */
+const goes: OffGlass = { along: 0, back: 0, up: 0 };
 
 /** Chance to get there with this much time to spare: the landing point is never exact, so neither is the race to the ball. */
 export function soft(slack: number): number {
@@ -104,6 +118,7 @@ function offer(kind: ContactKind, who: number, slack: number, x: number, depth: 
   reply.reflex = reflex;
 }
 
+const chaser: Body = { x: 0, y: 0, vx: 0, vy: 0, delay: 0, tx: 0, ty: 0, since: 0 };
 const runner: Body = { x: 0, y: 0, vx: 0, vy: 0, delay: 0, tx: 0, ty: 0, since: 0 };
 
 /**
@@ -162,6 +177,8 @@ export function foreseeReply(
   let off = 0.68;
   let across = 1;
   let up = hop;
+  /** How likely it is that a kick is hard enough to fly home or out. */
+  let flies = 1;
   /** How high it hits the glass, and how fast it goes up from there. */
   let from = 0;
   let rise = 0;
@@ -175,28 +192,45 @@ export function foreseeReply(
       climb = glassLift(ph, 0.85 * climb, 0.85 * Math.abs(slide), climber, glassShare(ph, ux, climber));
       off = 0.94 * glassBounceAt(ph, ud, climber, slicerOf(top)) + glassOn(ph, ud, glassShare(ph, ux, climber), tx + ux * toGlass) / ud;
       across = 1 - Math.min(0.8, climb / (Math.abs(slide) + 0.1));
-      if (ux !== 0) across = glassAlong(ph, ux * across, climber) / ux;
+      const aside = ux * across;
+      if (ux !== 0) across = glassAlong(ph, aside, climber) / ux;
       rise = uz - dive * toGlass + climb;
       const keeps = skimOf(ph, ud, climber, slicerOf(top));
       if (keeps < 1) {
         across *= keeps;
         rise *= keeps;
       }
+      if (ph.homes && climber > 0) {
+        const at = tx + ux * toGlass;
+        goes.along = ux * across;
+        goes.back = (ud * off) / 0.94;
+        goes.up = rise;
+        const outwards = at < 0 ? -aside : aside;
+        // It is one of two things, and on paper the more likely one.
+        flies = climber * hardEnough(ud - HEAVY.drag, outwards, at, HEAVY.room + HEAVY.loose * loose);
+        kicked(climber, flies >= 0.5 ? 1 : 0, ud - HEAVY.drag, outwards, at, goes);
+        if (ux !== 0) across = goes.along / ux;
+        off = (0.94 * goes.back) / ud;
+        rise = goes.up;
+      }
       from = BALL_RADIUS + Math.max(0, uz * toGlass - 0.5 * dive * toGlass * toGlass);
       up = toGlass + (rise + Math.sqrt(Math.max(0, rise * rise + 2 * FLOATS * from))) / FLOATS;
     }
   }
+  const climbs = ph.homes && toGlass < hop ? climberOf(top) : 0;
+  const kick = climbs > 0;
+  const proper = climbs >= 0.5;
   let toSide = ux === 0 ? Infinity : ((ux > 0 ? 4.95 : -4.95) - tx) / ux;
   if (toSide > toGlass) toSide = toGlass + (toSide - toGlass) / across;
   // Does it clear the side fence on its way?
   let over = 0;
   if (ph.climbs && toSide > 0 && toSide < up) {
     const late = toSide > toGlass ? toSide - toGlass : 0;
-    const d = late ? 9.93 - late * ud * off : depth + ud * toSide;
+    const d = late ? 9.93 - late * ud * off * (proper ? SLOWS.way : 1) : depth + ud * toSide;
     const z = late ? from + rise * late - 0.5 * FLOATS * late * late : uz * toSide - 0.5 * G * toSide * toSide;
-    const more = (z - sideFenceHeight(Math.abs(d))) / HAZE;
+    const more = proper ? (z - sideFenceHeight(Math.abs(d)) + CLEARS.under) / CLEARS.haze : (z - sideFenceHeight(Math.abs(d))) / HAZE;
     // Past the net it can still go out, but only for points in which that ball can be fetched.
-    over = (d < 0 && !ph.outside) || more <= 0 ? 0 : (more >= 1 ? 1 : more) / (1 + SLOPPY * loose * loose);
+    over = ((d < 0 && !ph.outside) || more <= 0 ? 0 : (more >= 1 ? 1 : more) / (1 + (proper ? CLEARS.sloppy : SLOPPY) * loose * loose)) * (proper ? flies : 1);
     if (over > 0) {
       const { exit } = reply;
       exit.t = time + toSide;
@@ -204,10 +238,26 @@ export function foreseeReply(
       exit.depth = d;
       exit.z = z;
       exit.vx = late ? ux * across : ux;
-      exit.vd = late ? -ud * off : ud;
-      exit.vz = late ? rise - FLOATS * late : uz - G * toSide;
+      exit.vd = late ? -ud * off * (proper ? SLOWS.then : 1) : ud;
+      exit.vz = late ? rise - FLOATS * late + (proper ? SLOWS.up : 0) : uz - G * toSide;
       exit.wallT = time + Math.min(toGlass, toSide);
       exit.wallX = tx + ux * Math.min(toGlass, toSide);
+    }
+  }
+  // And does it get back over the net?
+  let home = 0;
+  let homeT = 0;
+  let homeX = 0;
+  let homeZ = 0;
+  if (flies >= 0.5 && proper && off > 0) {
+    const fly = (d: number): number => (9.93 - d) / (ud * off);
+    const s = fly(0);
+    if (toSide > toGlass + s && from + rise * s - 0.5 * FLOATS * s * s > OVER_NET) {
+      home = flies;
+      const near = fly(JUMPS);
+      homeT = time + toGlass + near;
+      homeX = tx + ux * (toGlass + near * across);
+      homeZ = from + rise * near - 0.5 * FLOATS * near * near;
     }
   }
   for (let j = 0; j < 3; j++) {
@@ -239,6 +289,7 @@ export function foreseeReply(
     bs[j] = Math.sqrt(speed * speed + vz2 * vz2);
     bk[j] = z > OVERHEAD_FROM && !(ph.climbs && kind === Kind.Glass) ? Kind.High : kind;
     if (after && ph.outside && rise - FLOATS * after > SHOOTS_UP) bz[j] = Infinity;
+    if (kick && after && after < FLIES.turn && ud * off > FLIES.fast) bz[j] = Infinity;
   }
 
   // Does it get to the wire of a side fence, and might that hold it? Then it falls straight down from there.
@@ -272,11 +323,23 @@ export function foreseeReply(
     dropD = vd * dropT - start;
   }
 
+  let leaps = -9;
+  /** Where a kick comes down for the second time. */
+  const lands = home > 0 ? 0 : Math.max(0, 9.93 - Math.max(0, up - toGlass) * ud * off);
+  const flight = ud * off;
   for (let k = 0; k < 2; k++) {
     const i = first + k;
     const b = foes[k as 0 | 1];
     const legs = seats[i]!.legs;
     const own = b.y < 0 ? -b.y : b.y;
+    // Nobody runs forward for a kick before it is off the glass, unless they were on the way.
+    const sees = kick ? Math.max(b.delay, time + (toSide > toGlass && toSide < up ? toSide : toGlass) + seesSmash(b, lands)) : 0;
+    if (kick) setOff(b, legs, sees, chaser);
+    if (home > 0 && legs.leap > 0 && homeZ < ARM.reach + LEAP.more * legs.leap) {
+      const slack = homeT - sees - timeToReach(chaser, legs, homeX, JUMPS * dir, LEAP.reach) - legs.unsure;
+      if (slack > leaps) leaps = slack;
+      if (slack > 0) offer(Kind.Overhead, i, slack, homeX, JUMPS, homeZ, flight, 1, 1);
+    }
     const read = ph.human ? readBy(b) : 0;
     // Out of the air: where they stand, or a few steps closer to the net to cut off the angle.
     for (let near = 0; near < 2; near++) {
@@ -325,7 +388,7 @@ export function foreseeReply(
       const d = by[j]!;
       if (z > (ph.climbs && bk[j] === Kind.Glass ? heightOffGlass(d) : highest) || z < 0.1 || d < 0.25) continue;
       const x = bx[j]!;
-      let slack = bt[j]! - timeToReach(b, legs, x, d * dir, legs.stretch);
+      let slack = bt[j]! - (kick && bk[j] === Kind.Glass && d < own - FLIES.ahead ? sees + timeToReach(chaser, legs, x, d * dir, legs.stretch) : timeToReach(b, legs, x, d * dir, legs.stretch));
       if (ph.outside && bt[j]! - time < toGlass) slack -= 2 * lateFor(d, z, Math.abs(x - b.x), bs[j]!) * halfVolleyOf(bt[j]! - time);
       if (bt[j]! - time > toSide) most = Math.max(most, slack);
       else if (slack > before) before = slack;
@@ -336,8 +399,9 @@ export function foreseeReply(
     if (over === 0 || !ph.outside) continue;
     const { exit } = reply;
     const falls = exit.vd < 0 ? FLOATS : G;
+    const waited = awaits(kick, b);
     const off = ph.lured ? Math.max(b.delay, exit.wallT + ph.doubts) : ph.doubts;
-    const from = ph.lured ? setOff(alongWith(b, exit.wallX, runner), legs, off, runner) : b;
+    const from = ph.lured ? setOff(waited ? b : alongWith(b, exit.wallX, runner), legs, off, runner) : b;
     for (const z of OUT_THERE) {
       const s = (exit.vz + Math.sqrt(Math.max(0, exit.vz * exit.vz + 2 * falls * (exit.z + BALL_RADIUS - z)))) / falls;
       const x = exit.x + exit.vx * s * LAGS;
@@ -354,10 +418,12 @@ export function foreseeReply(
   // And nothing drops down the fence when somebody stops it on the way there.
   if (ph.close) reply.dropped *= 1 - early;
   const fetched = soft(beyond);
+  const jumped = soft(leaps);
+  reply.home = home * (1 - early) * (1 - jumped);
   reply.over = over * (1 - early) * (1 - fetched);
-  reply.reach = early + (1 - over) * Math.max(0, soft(Math.max(before, most)) - early) + over * (1 - early) * fetched;
+  reply.reach = early + (1 - over - home) * Math.max(0, soft(Math.max(before, most)) - early) + (1 - early) * (over * fetched + home * jumped);
   const lunge = Math.max(seats[first]!.legs.lunge, seats[first + 1]!.legs.lunge) * STRETCHED.saves;
-  if (lunge > 0 && reply.reach < 1) reply.reach += STRETCHED.share * Math.max(0, (1 - over) * soft(Math.max(before, most) + lunge) + over * soft(before + lunge) - reply.reach);
+  if (lunge > 0 && reply.reach < 1) reply.reach += STRETCHED.share * Math.max(0, (1 - over - home) * soft(Math.max(before, most) + lunge) + (over + home) * soft(before + lunge) - reply.reach);
   if (reply.score === 0) {
     reply.kind = Kind.Ground;
     reply.slack = 0;

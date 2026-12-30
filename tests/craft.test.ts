@@ -8,7 +8,7 @@ import { End, Ev, Flight, NORMAL_CONDITIONS, holdOf, physicsOf, simulate, type L
 import { makePlayer, plainPlayer } from '../src/sim/players.ts';
 import { QUALITIES, qualitiesFor, qualitiesOf, worthAt } from '../src/sim/qualities.ts';
 import { Rng } from '../src/sim/rng.ts';
-import { OVER_SIDE, SHOT_SPECS, SPINS, flightTime, gauge, overSide, paceOf, perturb, skillsOf, solveLaunch, spreadFactor, spreadOf, strokeOf, type Spread } from '../src/sim/shots.ts';
+import { HOMEWARD, SHOT_SPECS, SPINS, flightTime, gauge, homeward, outOver, paceOf, perturb, skillsOf, solveLaunch, spreadFactor, spreadOf, strokeOf, type Spread } from '../src/sim/shots.ts';
 import { STYLES, type Shot, type SimPlayer } from '../src/sim/types.ts';
 import { setupFor } from './helpers.ts';
 
@@ -120,7 +120,7 @@ describe('a smash that nobody gets to', () => {
     for (const shot of ['smash', 'kick'] as const)
       for (const power of [0, 0.5, 1])
         for (const spin of [0, 0.4, 0.75, 1])
-          for (const [tx, deep] of [[0, 4], [0, 7], [-3, 5], [3, 5], [1.5, 7.5], [1.5, 8.4], [-1, 8.4], [3.8, 8.4], [overSide(1, -1), OVER_SIDE], [overSide(1, 1), OVER_SIDE]] as const) {
+          for (const [tx, deep] of [[0, 4], [0, 7], [-3, 5], [3, 5], [1.5, 7.5], [1.5, 8.4], [-1, 8.4], [3.8, 8.4], [homeward(1), HOMEWARD], outOver(1, -1), outOver(1, 1)] as const) {
             const s = strokeOf(hands(p), { shot, risk: 'normal', power, spin });
             const ty = deep * DIR;
             solveLaunch(physics, s, c, flightTime(c, s, tx, ty), tx, ty, l);
@@ -156,22 +156,20 @@ describe('a smash that nobody gets to', () => {
     for (const from of [GIFT, EASY, DEEPER]) expect(best(p, from).back).toBeLessThan(0.08);
   });
 
-  test('comes back for a 6 only now and then on a gift, for an average 5 more often, and from further back the better somebody gets', () => {
-    expect(best(average(6), GIFT).back).toBeGreaterThan(0.02);
-    expect(best(average(6), DEEPER).back).toBeLessThan(0.04);
-    expect(best(average(5), GIFT).back).toBeGreaterThan(best(average(6), GIFT).back);
-    expect(best(average(5), DEEPER).back).toBeLessThan(0.08);
-    const easy = [6, 5, 4, 3, 2].map((level) => best(average(level), EASY).back);
+  test('hardly comes back for a 6 or a 5, and from further back the better somebody gets', () => {
+    for (const level of [6, 5]) for (const from of [GIFT, EASY, DEEPER]) expect(best(average(level), from).back, `${level}`).toBeLessThan(0.08);
+    const easy = [5, 4, 3, 2].map((level) => best(average(level), EASY).back);
     for (let i = 1; i < easy.length; i++) expect(easy[i]!).toBeGreaterThan(easy[i - 1]!);
+    const deeper = [4, 3, 2, 1, 0].map((level) => best(average(level), DEEPER).back);
+    for (let i = 1; i < deeper.length; i++) expect(deeper[i]!).toBeGreaterThan(deeper[i - 1]!);
+    expect(best(average(2), DEEPER).back).toBeLessThan(0.25);
   });
 
-  test('is hard to bring back from further away even for a master, and never gets to their own back glass', () => {
-    expect(best(average(0), EASY).back).toBeGreaterThan(0.8);
-    // For a few hours in December every full kick to the back of the court came back from here, because it kept its speed along the court.
-    expect(best(average(0), DEEPER).back).toBeLessThan(0.45);
-    expect(best(average(0), [5.5, 2.6]).back).toBeLessThan(0.25);
-    expect(best(average(0), FAR).back).toBeLessThan(0.2);
-    for (const level of [0, 2, 4]) for (const from of [GIFT, EASY, DEEPER, FAR]) expect(best(average(level), from).glass, `${level}`).toBe(0);
+  test('comes back for a master with time for it from everywhere in front of halfway to the service line, and not from there', () => {
+    for (const from of [GIFT, EASY, [3.5, 2.7], DEEPER] as const) expect(best(average(0), from).back, `${from[0]}`).toBeGreaterThan(0.9);
+    // Not every lob in front of the service line is a smash home: that would be the only thing left to play.
+    expect(best(average(0), [5.5, 2.6]).back).toBeLessThan(0.45);
+    expect(best(average(0), FAR).back).toBeLessThan(0.3);
   });
 
   test('comes down close to the court when it leaves over the side', () => {
@@ -179,12 +177,13 @@ describe('a smash that nobody gets to', () => {
       const p = average(level);
       const c = ball(p, { x: 1, y: -3.5 * DIR, z: 2.7, slack: 0.7, comfort: 0.7 });
       const s = strokeOf(hands(p), { shot: 'kick', risk: 'normal', power: 1, spin: SPINS.kick.usual });
-      const [tx, ty] = [overSide(1, 1), OVER_SIDE * DIR];
+      const [tx, deep] = outOver(1, 1);
+      const ty = deep * DIR;
       solveLaunch(physics, s, c, flightTime(c, s, tx, ty), tx, ty, l);
       spreadOf(spreadFactor(s, c, 1), wide, s);
       const luck = new Rng(3);
       const beside: number[] = [];
-      for (let i = 0; i < 400; i++) {
+      for (let i = 0; i < 1000; i++) {
         Object.assign(v, l);
         perturb(v, wide, luck.gauss(), luck.gauss(), luck.gauss(), luck.gauss());
         if (simulate(f, physics, 0, v, luck).leftT === Infinity || Math.abs(f.x[f.n - 1]!) < HALF_WIDTH) continue;
@@ -197,15 +196,16 @@ describe('a smash that nobody gets to', () => {
     }
   });
 
-  test('leaves over the side a lot more easily than it comes back', () => {
-    for (const level of [6, 5, 4, 3, 2, 1, 0])
-      for (const from of [DEEPER, FAR]) {
-        const { back, side } = best(average(level), from);
-        expect(side, `${level}`).toBeGreaterThan(back);
-        if (level <= 4) expect(side, `${level}`).toBeGreaterThan(1.8 * back);
-      }
-    expect(best(average(0), FAR).side).toBeGreaterThan(0.6);
-    expect(best(average(2), DEEPER).side).toBeGreaterThan(0.4);
+  test('leaves over the side from further back than it comes back', () => {
+    for (const level of [6, 5, 4, 3, 2, 1, 0]) {
+      const { back, side } = best(average(level), FAR);
+      expect(side, `${level}`).toBeGreaterThan(2 * back);
+      if (!level) continue;
+      const deeper = best(average(level), DEEPER);
+      expect(deeper.side, `${level}`).toBeGreaterThan(1.3 * deeper.back);
+    }
+    expect(best(average(0), FAR).side).toBeGreaterThan(0.5);
+    expect(best(average(2), DEEPER).side).toBeGreaterThan(0.3);
   });
 });
 

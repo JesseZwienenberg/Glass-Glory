@@ -192,6 +192,7 @@ export function playBy(ctx: PointContext, rules: Rules): void {
   ctx.physics.astray = rules >= Rules.Astray;
   ctx.physics.braced = rules >= Rules.Braced;
   ctx.physics.blunt = rules >= Rules.Blunt;
+  ctx.physics.homes = rules >= Rules.Home;
   for (const s of ctx.seats) {
     if (s.skills.rules === rules) continue;
     const { player } = s;

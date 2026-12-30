@@ -123,9 +123,14 @@ export const Rules = {
   Shared: 48,
   /** Whoever only gets a racket in front of a smash at the back blocks it, and does not lob it. */
   Blunt: 49,
+  /**
+   * A hard smash with topspin is back over the net a second after the glass, so nobody who is still at the back when it is hit gets to it any more. And a pair that sees one coming doesn't wait
+   * for it: one of them is on the way to the net before it is hit, and the other one stays back.
+   */
+  Home: 50,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
-export const NOW: Rules = Rules.Blunt;
+export const NOW: Rules = Rules.Home;
 
 /** The average attribute of a level 8 and of the very best, a level 0. */
 const NOVICE = 41;

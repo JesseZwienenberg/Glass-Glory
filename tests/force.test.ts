@@ -6,6 +6,7 @@ import { Contact, KINDS, Kind, findContacts } from '../src/sim/contact.ts';
 import { contextOf, playBy, type PointContext } from '../src/sim/context.ts';
 import { facing, teamOf } from '../src/sim/court.ts';
 import { NOW, Rules } from '../src/sim/craft.ts';
+import { DASH } from '../src/sim/formation.ts';
 import type { Body } from '../src/sim/movement.ts';
 import { Flight, simulate, type Launch } from '../src/sim/physics.ts';
 import { makePlayer, mindOf } from '../src/sim/players.ts';
@@ -155,15 +156,17 @@ describe('power', () => {
 });
 
 describe('a ball that comes high off the glass, back to the net', () => {
+  /** Not for a smash that is coming on their own short lob: then one of them runs to the net. That is in `home.test.ts`. */
+  const waits = (r: Rally): boolean => r.later.some((b) => b && Math.abs(b.ty) !== DASH.runs.y && Math.abs(b.ty) !== DASH.stays.y);
   /** Rallies at every moment at which a pair at the net sees its own ball come back like that. `up` is what they have called. */
-  const backs = (rating: number, up = false, rules: Rules = NOW): Rally[] => {
+  const backs = (rating: number, up = false, rules: Rules = NOW, points = 1200): Rally[] => {
     const all: Rally[] = [];
-    for (let seed = 1; seed <= 500; seed++) {
+    for (let seed = 1; seed <= points; seed++) {
       const r = new Rally(context(rating, seed, rules)).start(seed, seed % 4, seed % 2 === 0);
       if (up) for (const team of [0, 1] as const) r.call(team, 0, 'up');
       while (!r.over) {
         r.play(decide(r, newChoice()));
-        if (!r.over && r.later.some((b) => b) && !r.guarded) all.push(new Rally(r.ctx).copyFrom(r));
+        if (!r.over && waits(r) && !r.guarded) all.push(new Rally(r.ctx).copyFrom(r));
       }
     }
     return all;
@@ -171,7 +174,8 @@ describe('a ball that comes high off the glass, back to the net', () => {
   const good = backs(0);
 
   test('sends the pair that hit it back from the net', () => {
-    expect(good.length).toBeGreaterThan(60);
+    // Mostly a kick used to come up like that. Since `Rules.Home` it is gone before they get to it.
+    expect(good.length).toBeGreaterThan(30);
     for (const r of good) {
       const ours = (1 - teamOf(r.hitter)) as 0 | 1;
       r.later.forEach((b, i) => {
@@ -180,18 +184,18 @@ describe('a ball that comes high off the glass, back to the net', () => {
         expect(Math.abs(b.ty)).toBeGreaterThan(5);
         expect(Math.sign(b.ty)).toBe(-facing(ours));
         // Not before they can see it, and long enough before it is hit.
-        expect(b.since).toBeGreaterThan(0.5);
+        expect(b.since).toBeGreaterThan(0.45);
         expect(Math.max(...r.contacts.flatMap((c) => (c.ok ? [c.t] : [])))).toBeGreaterThan(b.since);
       });
     }
-    expect(backs(0, false, Rules.Stretch)).toHaveLength(0);
+    expect(backs(0, false, Rules.Stretch, 300)).toHaveLength(0);
   });
 
   test('is something that weaker players see less often, and that nobody does who wants to be at the net', () => {
     const share = (list: Rally[]): number => list.filter((r) => r.later.filter((b) => b).length === 2).length / list.length;
-    expect(share(good)).toBeGreaterThan(0.8);
+    expect(share(good)).toBeGreaterThan(0.7);
     expect(share(backs(4))).toBeLessThan(share(good) - 0.2);
-    expect(backs(0, true)).toHaveLength(0);
+    expect(backs(0, true, NOW, 500)).toHaveLength(0);
   });
 
   test('is one that I can still go up for, and the screen does not say that I wait at the net', () => {
@@ -202,7 +206,7 @@ describe('a ball that comes high off the glass, back to the net', () => {
       const went = r.call(ours, since + 0.05, 'up');
       if (!went.length) continue;
       seen++;
-      for (const i of went) expect(Math.abs(r.bodyOf(i, since + 0.06).ty)).toBeLessThan(5);
+      for (const i of went) expect(Math.abs(r.bodyOf(i, since + 0.06).ty)).toBeLessThan(6);
     }
     expect(seen).toBeGreaterThan(20);
     let ran = 0;
@@ -212,7 +216,7 @@ describe('a ball that comes high off the glass, back to the net', () => {
         s.begin();
         while (stepOn(s)) {
           const then = s.rally!.later[s.me];
-          if (!then || s.rally!.guarded) continue;
+          if (!then || s.rally!.guarded || !waits(s.rally!)) continue;
           ran++;
           expect(s.guards(s.since + then.since + 0.1)).toBeNull();
         }

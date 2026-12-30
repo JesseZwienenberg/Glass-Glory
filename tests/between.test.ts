@@ -85,6 +85,19 @@ describe('the walk after a point', () => {
     }
   });
 
+  test('never goes through the fence, also when somebody was still running towards it', () => {
+    const p = step();
+    for (const { walk } of walks) for (const seat of SEATS) {
+      let inside = Math.abs(walk.at(seat, walk.begins(seat), p).x) < HALF_WIDTH;
+      for (let t = walk.begins(seat); t < walk.ends(seat); t += 1 / 30) {
+        walk.at(seat, t, p);
+        const out = Math.abs(p.x) > HALF_WIDTH;
+        if (out && inside) expect(Math.abs(p.z)).toBeLessThan(0.95);
+        inside = !out;
+      }
+    }
+  });
+
   test('goes to the next places, or through the opening beside the net to the benches', () => {
     const p = step();
     for (const { f, walk } of walks) for (const seat of SEATS) {

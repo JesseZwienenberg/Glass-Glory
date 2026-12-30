@@ -3,7 +3,7 @@
  * stops whenever I have to decide. It knows nothing about the screen.
  */
 import { partnerOf, teamOf, type Team } from '../sim/court.ts';
-import { Kind, placeFor, type ContactKind } from '../sim/contact.ts';
+import { Kind, awaits, placeFor, type ContactKind } from '../sim/contact.ts';
 import { BACK, NET, type Called, type Shout } from '../sim/formation.ts';
 import { Match, type MatchSetup, type MatchState, type PointPlan } from '../sim/match.ts';
 import { decide } from '../sim/policy.ts';
@@ -154,7 +154,7 @@ export class Session {
   private last: Shout | null = null;
   /** They had not begun with it yet when the ball that is in the air was hit. */
   private held = false;
-  /** Where I go by myself from film time `at` on, when an opponent has run out of the court for our ball: `guards` at the net, or behind my partner. */
+  /** Where I go by myself from film time `at` on, when an opponent has run out of the court for our ball, or is about to smash it: `guards` at the net, or behind my partner. */
   private post: { at: number; x: number; y: number; guards: boolean } | null = null;
 
   constructor(save: SessionSave) {
@@ -386,7 +386,8 @@ export class Session {
     else if (teamOf(r.hitter) !== teamOf(this.me)) {
       this.head(usualLine(r, this.me));
       const [then, his] = [r.later[this.me], r.later[this.mate]];
-      if (then) this.post = { at: this.hit + then.since, x: then.tx, y: then.ty, guards: r.guarded && (!his || Math.abs(then.ty) < Math.abs(his.ty)) };
+      // Or their smash is coming, and I am the one who runs to the net before it is hit.
+      if (then) this.post = { at: this.hit + then.since, x: then.tx, y: then.ty, guards: awaits(true, then) || (r.guarded && (!his || Math.abs(then.ty) < Math.abs(his.ty))) };
     }
     this.shoutOn();
     this.held = this.waitsWith(r);

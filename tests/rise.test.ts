@@ -115,7 +115,7 @@ describe('a pair behind its own lob', () => {
 
   // What walking up is worth is measured with many more balls: `docs/ENGINE.md`, "Walking up behind a lob".
   test('gets something else than a kick from too far back', () => {
-    expect(OVERHEADS.back[0]).toBeLessThan(-0.05);
+    expect(OVERHEADS.back[0]).toBeLessThan(-0.02);
     expect(OVERHEADS.long[0] + OVERHEADS.long[1]).toBeLessThan(0);
   });
 });

@@ -186,9 +186,9 @@ describe('a last long step', () => {
       }, rules);
       return out;
     };
-    const now = count(NOW, 2400);
-    expect(now.n).toBeGreaterThan(360);
-    // Over 18,000 points it is 0.65 to 0.69 of them, and here are only about a hundred kicks.
+    const now = count(NOW, 3600);
+    expect(now.n).toBeGreaterThan(540);
+    // Over 9,000 points it is 0.6 of them, and here are only about a hundred kicks.
     expect(now.kicks[0]).toBeLessThan(0.8 * now.kicks[1]);
     expect(now.calm[0]).toBeGreaterThan(4);
     expect(now.calm[1]).toBeLessThan(0.2 * now.calm[0]);

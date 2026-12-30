@@ -5,7 +5,7 @@ import { Rules } from '../sim/craft.ts';
 import { SHORT_LOB, heldLine, lineAfter, lineDepth, spotX } from '../sim/formation.ts';
 import { outerX, outerY } from '../sim/movement.ts';
 import type { Choice, Rally } from '../sim/rally.ts';
-import { LIFT_DEEP, OVER_SIDE, POWER_OF, SERVE_TARGETS, SHOT_SPECS, SPINS, STRAIGHT, caught, caughtAim, clampSpin, dropsFrom, flightTime, gateAim, hookAim, intoNet, isLob, legalShots, meant, netAim, netOpen, overSide, riskAt, sideAim, straightBack, strokeOf, turnOf } from '../sim/shots.ts';
+import { LIFT_DEEP, OVER_SIDE, POWER_OF, SERVE_TARGETS, SHOT_SPECS, SPINS, STRAIGHT, caught, caughtAim, clampSpin, dropsFrom, flightTime, gateAim, hookAim, intoNet, isLob, legalShots, meant, netAim, netOpen, outOver, overSide, riskAt, sideAim, straightBack, strokeOf, turnOf } from '../sim/shots.ts';
 import type { Shot } from '../sim/types.ts';
 
 /** One way of taking the ball, with the shots that go with it. */
@@ -175,7 +175,10 @@ export function plainTarget(r: Rally, contact: ContactKind, shot: Shot): [number
   // A kick smash goes to where it leaves over the side, on the far side of the court.
   if (shot === 'kick') {
     const { x } = r.contacts[contact]!;
-    return [overSide(x, x > 0 ? -1 : 1), OVER_SIDE * dir];
+    const far = x > 0 ? -1 : 1;
+    if (r.ctx.rules < Rules.Home) return [overSide(x, far), OVER_SIDE * dir];
+    const [tx, deep] = outOver(x, far);
+    return [tx, deep * dir];
   }
   // A ball that comes too hard or too soon to do much with goes back towards where it came from, but the circle is too big for the side of the court.
   const c = r.contacts[contact]!;
@@ -198,7 +201,7 @@ function spotAfter(r: Rally, ch: Choice, seat: number): [number, number] {
   const up = (Math.abs(r.bodies[first]!.y) + Math.abs(r.bodies[first + 1]!.y)) / 2 < 5;
   const { line: called, crossed } = r.called[team];
   const usual = lineAfter(r.ctx, team, meant(ch, r.contacts[ch.contact]!), Math.abs(r.contacts[ch.contact]!.y), Math.abs(ch.ty), flightTimeOf(r, ch), up);
-  const line = heldLine(called, usual, r.ctx.rules >= Rules.Wish && isLob(SHOT_SPECS[ch.shot]) && Math.abs(ch.ty) < SHORT_LOB);
+  const line = heldLine(called, usual, r.ctx.rules >= Rules.Wish && r.ctx.rules < Rules.Home && isLob(SHOT_SPECS[ch.shot]) && Math.abs(ch.ty) < SHORT_LOB);
   return [spotX(r.ctx, seat, line, ch.tx, crossed), -facing(team) * lineDepth(r.ctx, seat, line, ch.tx, crossed)];
 }
 export const usualSpot = (r: Rally, ch: Choice): [number, number] => spotAfter(r, ch, r.hitter);

@@ -686,6 +686,7 @@ export function gauge(p: SimPlayer, c: Contact, rules: Rules = NOW): Contact {
   c.pinned = 0;
   c.kept = 1;
   c.eased = 1;
+  c.unready = 0;
   c.rise = 0;
   c.midway = 0;
   c.stiff = 0;
@@ -775,6 +776,7 @@ export function gauge(p: SimPlayer, c: Contact, rules: Rules = NOW): Contact {
     c.floats = Math.max(c.floats, pinned.up * c.pinned);
     c.rise = Math.max(c.rise, pinned.rise * c.pinned);
   }
+  if (rules >= Rules.Home && c.kind === Kind.Overhead) c.unready = Math.min(1, Math.max(0, (READY.from - c.comfort) / (READY.from - READY.to), c.scant / READY.scant));
   if (c.flair) m *= signed(c, c.flair);
   if (c.heavy !== 0) m *= 1 + c.heavy;
   const z = c.z;
@@ -955,6 +957,9 @@ const INTO_NET = 1.5;
 /** What a volley with the arm stretched all the way out loses of the pace that it has more than a usual one. */
 export const STRAIN = { pace: 0.85 };
 
+/** A smash with everything behind it takes somebody who is under the ball in time: with a `comfort` below `from` it loses pace, up to the share `less` at `to`, and just as much for a ball that is as `scant` as this: it came fast, or it hardly drops yet. Then it seldom flies home or out any more, see `KICK`. */
+export const READY = { from: 0.65, to: 0.42, scant: 0.4, less: 0.22 };
+
 /** Speed over the ground this player gives the shot, in m/s. */
 export function paceOf({ spec, pace, far, through, extra }: Stroke, c: Contact): number {
   // An arm that is stretched all the way out can't swing, so more than the usual pace is not in it.
@@ -963,6 +968,7 @@ export function paceOf({ spec, pace, far, through, extra }: Stroke, c: Contact):
   v *= 1 - 0.35 * c.rush * (1 - through);
   const full = c.arm ? ARM.from : 2.5;
   if (c.z < full && smashed(spec.name)) v *= 1 - 0.35 * (full - c.z);
+  if (c.unready > 0 && smashed(spec.name)) v *= 1 - READY.less * c.unready;
   // Whoever is on the way back hits it from behind the head.
   if (far) v -= far * Math.max(0, v - CRAFT.far.above) * Math.max(0, Math.min(CRAFT.far.to, Math.abs(c.y) - (c.arm && c.kind !== Kind.Volley ? ARM.back : 0)) - CRAFT.far.from);
   if (c.skims && !c.forehand && spec.name === 'bajada') v *= HIGH_BACKHAND;
@@ -1559,11 +1565,22 @@ function netTargets(c: Contact): ShotSpec['targets'] {
 export const OVER_SIDE = 8.4;
 export const overSide = (x: number, side: 1 | -1): number => side * Math.max(2.7, Math.min(4, 3.15 + 0.22 * side * x));
 
-/** Every place worth aiming an idea at, on the court itself: the usual targets, and for a kick where it goes out over the side. */
-export function spotsFor({ shot, targets }: Idea, c: Contact): [number, number][] {
+/** The same since `Rules.Home`, as `[across, deep]`: less deep, because it has to get to the glass in the corner with speed along it, and not to the fence by itself. */
+export const outOver = (x: number, side: 1 | -1): [number, number] => [side * Math.max(1.9, Math.min(3.8, 2.55 + (x * side > 0 ? 0.32 : 0.16) * x * side)), 6.6];
+/** And where one has to bounce to fly back over the net from the glass: this deep, straight on, and not into a corner. */
+export const HOMEWARD = 7.6;
+export const homeward = (x: number): number => Math.max(-2, Math.min(2, x));
+
+/** Every place worth aiming an idea at, on the court itself: the usual targets, and for a kick where it goes out over the side, and with `homes` (`Rules.Home`) where it flies home. */
+export function spotsFor({ shot, targets }: Idea, c: Contact, homes = false): [number, number][] {
   const dir = (c.past ? 1 : -1) * Math.sign(c.y);
   const out = targets.map(([x, y]): [number, number] => [x * dir, y * dir]);
-  if (shot === 'kick') for (const side of [1, -1] as const) out.push([overSide(c.x, side), OVER_SIDE * dir]);
+  if (shot !== 'kick') return out;
+  for (const side of [1, -1] as const) {
+    const [x, deep] = homes ? outOver(c.x, side) : [overSide(c.x, side), OVER_SIDE];
+    out.push([x, deep * dir]);
+  }
+  if (homes) out.push([homeward(c.x), HOMEWARD * dir]);
   return out;
 }
 

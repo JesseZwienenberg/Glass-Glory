@@ -1,7 +1,7 @@
 /** One smash with one bar of topspin, from flat to a kick that leaves over the side. */
 import { describe, expect, test } from 'vitest';
 import { listed, plainTarget, shotsAt, spinOf, waysOf } from '../src/match/options.ts';
-import { FLAT, KICK, barOf, buttonOf, climbOf, mostBar, smashNote, smashSays, smashTarget, turnBar, withBar } from '../src/match/smash.ts';
+import { FLAT, KICK, barOf, buttonOf, climbOf, comesHome, homeOf, mostBar, punishes, smashNote, smashSays, smashTarget, turnBar, withBar } from '../src/match/smash.ts';
 import { Kind } from '../src/sim/contact.ts';
 import { contextOf, playBy } from '../src/sim/context.ts';
 import { Rules } from '../src/sim/craft.ts';
@@ -111,17 +111,18 @@ describe('the bar of a smash', () => {
 
   test('leaves over the side for the very best with a full kick from close to the net, and never flat', () => {
     const over = [0, 0, 0];
-    for (const { r, at } of smashes(0, 60, true)) {
-      if (Math.abs(r.contacts[at]!.y) > 4) continue;
+    for (const { r, at } of smashes(0, 200, true)) {
+      // Without the time to get under it nobody has the pace for that.
+      if (Math.abs(r.contacts[at]!.y) > 4 || r.contacts[at]!.unready > 0.3) continue;
       over[2]!++;
       for (const [i, v] of [FLAT, KICK].entries()) {
         const [tx, ty] = smashTarget(r, at, v);
-        if (previewShot(r, withBar(smash({ contact: at, tx, ty }), v)).flight.leftT < Infinity) over[i]!++;
+        if (previewShot(r, withBar(smash({ contact: at, tx, ty, power: 1 }), v)).flight.leftT < Infinity) over[i]!++;
       }
     }
     expect(over[2]).toBeGreaterThan(10);
     expect(over[0]).toBe(0);
-    expect(over[1]! / over[2]!).toBeGreaterThan(0.6);
+    expect(over[1]! / over[2]!).toBeGreaterThan(0.7);
   });
 });
 
@@ -165,6 +166,7 @@ describe('the list', () => {
       for (const climb of [0, 0.3, 1]) {
         expect(smashNote(v, climb).length).toBeLessThan(50);
         expect(smashSays(v, 1, climb).length).toBeLessThan(75);
+        for (const home of ['does', 'could'] as const) expect(smashSays(v, 1, climb, home).length).toBeLessThan(75);
       }
   });
 
@@ -194,6 +196,45 @@ describe('the list', () => {
     for (const level of [0, 2, 3]) expect(says(level), `${level}`).toBe('Your usual kick: it jumps for the side.');
     for (const level of [7, 7.6]) expect(says(level), `${level}`).toContain('too little spin yet');
   });
+});
+
+test('says that a kick can also come home, to strong players close to the net who have time for it', () => {
+  const share = (level: number, near: number, far: number): number => {
+    let [n, home] = [0, 0];
+    for (const { r, at } of smashes(level, 150, true)) {
+      const c = r.contacts[at]!;
+      if (Math.abs(c.y) < near || Math.abs(c.y) > far || c.unready > 0.3 || c.walls > 0) continue;
+      n++;
+      if (comesHome(r, at)) home++;
+    }
+    expect(n).toBeGreaterThan(5);
+    return home / n;
+  };
+  expect(share(0, 1.5, 4)).toBeGreaterThan(0.8);
+  expect(share(0, 6.5, 9)).toBe(0);
+  expect(share(5, 1.5, 9)).toBe(0);
+  expect(smashSays(KICK, 1, 1, 'could')).toContain('home hard through the middle');
+  expect(smashSays(KICK, 1, 0.2, 'could')).toContain('too little spin yet');
+  expect(smashSays(KICK, 1, 1, 'does')).toContain('It flies home');
+});
+
+test('stands ready to come home on a short lob that somebody strong has time for, and starts flat otherwise', () => {
+  const [ready, all] = [[0, 0], [0, 0]];
+  for (const [k, level] of [0, 5].entries())
+    for (const { r, at } of smashes(level, 100, true)) {
+      all[k]!++;
+      const c = punishes(r, at);
+      if (!c) continue;
+      ready[k]!++;
+      expect(barOf(c)).toBeCloseTo(KICK, 6);
+      expect(c.power).toBe(1);
+      expect(homeOf(r, c)).toBe('does');
+      expect(previewShot(r, c).chanceIn).toBeGreaterThan(0.85);
+      // It stays straight on while I turn the spin off it.
+      expect(turnBar(r, c, FLAT, false)).toMatchObject({ shot: 'smash', tx: c.tx, ty: c.ty });
+    }
+  expect(ready[0]! / all[0]!).toBeGreaterThan(0.05);
+  expect(ready[1]).toBe(0);
 });
 
 describe('halfway from flat to a kick', () => {
