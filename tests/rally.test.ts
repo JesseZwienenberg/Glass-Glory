@@ -381,7 +381,7 @@ describe('calling out to a partner', () => {
     return new Rally(ctx).start(seed, seed % 4, seed % 2 === 0);
   };
   const theirs = (r: Rally): boolean => r.hitter > 1 && !r.contacts[Kind.Serve]!.ok;
-  const NONE = { line: null, crossed: false, waits: false };
+  const NONE = { line: null, crossed: false, waits: false, covers: -1 };
   /** Where player `i` is and how fast they go, `t` seconds after the last hit. */
   const at = (r: Rally, i: number, t: number): { depth: number; speed: number; x: number } => {
     const s = bodyAt(r.bodyOf(i, t), r.ctx.seats[i]!.legs, t, { x: 0, y: 0, vx: 0, vy: 0 });
@@ -399,6 +399,7 @@ describe('calling out to a partner', () => {
       const ch = newChoice();
       let called = 0;
       while (!r.over) {
+        const { crossed } = r.called[0]!;
         r.play(decide(r, ch));
         if (r.over || !theirs(r)) continue;
         const t = first(r);
@@ -407,6 +408,8 @@ describe('calling out to a partner', () => {
         if (!called) r.call(0, now, 'up');
         called++;
         if (r.later[0] || r.later[1] || r.line !== NET) continue;
+        // Whoever fills the side that their partner just left open doesn't take their time, and changing back goes at its own pace.
+        if (r.called[0]!.crossed !== crossed) continue;
         for (const i of [0, 1]) {
           // No jolt at the moment that I call.
           expect(at(r, i, now + 0.02).speed).toBeLessThan(was[i]!.speed + 0.25);
@@ -595,7 +598,7 @@ describe('calling out to a partner', () => {
   test('a second swap before they have set off takes it back', () => {
     const r = start(3);
     r.call(0, 0, 'swap');
-    expect(r.called[0]).toEqual({ line: null, crossed: false, waits: true });
+    expect(r.called[0]).toEqual({ ...NONE, waits: true });
     r.call(0, 0, 'swap');
     expect(r.called[0]).toEqual(NONE);
   });
@@ -679,7 +682,7 @@ describe('calling out to a partner', () => {
     r.call(0, 0, 'swap');
     const copy = new Rally(r.ctx);
     copy.copyFrom(r);
-    expect(copy.called).toEqual([{ line: NET, crossed: false, waits: true }, NONE]);
+    expect(copy.called).toEqual([{ ...NONE, line: NET, waits: true }, NONE]);
     copy.call(0, 0, 'back');
     expect(r.called[0].line).toBe(NET);
   });
