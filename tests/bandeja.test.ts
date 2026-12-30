@@ -124,6 +124,7 @@ describe('a deep one with all the slice, through the middle', () => {
     expect(now.gone / now.n).toBeLessThan(0.4 * (then.gone / then.n));
   });
   test('and brings an easy ball more often than it did', () => {
-    expect(now.high / now.n).toBeGreaterThan(1.2 * (then.high / then.n));
+    // It was 1.2 times as often before `Rules.Steps`: whoever stands at the back has a foot under them now.
+    expect(now.high / now.n).toBeGreaterThan(1.12 * (then.high / then.n));
   });
 });
