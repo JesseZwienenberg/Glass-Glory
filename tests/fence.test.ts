@@ -371,7 +371,7 @@ test('a point that ends down the fence has its own name, and one that jumps off 
   let seen = 0;
   let off = 0;
   const names = { names: ['You', 'B', 'C', 'D'], me: 0 } as Parameters<typeof endingOf>[1];
-  for (const at of rulos(30, 2))
+  for (const at of rulos(45, 2))
     for (let i = 0; i < 40; i++) {
       const r = new Rally(at.r.ctx).copyFrom(at.r);
       r.history = [];

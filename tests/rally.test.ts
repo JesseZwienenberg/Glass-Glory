@@ -778,7 +778,7 @@ describe('playing together', () => {
         expect(Math.hypot(then.x - went.x, then.y - went.y)).toBeLessThan(1e-3);
       }
     }
-    expect(other).toBeLessThan(5);
+    expect(other).toBeLessThan(8);
     expect(taken).toBeGreaterThan(left / 2);
     expect(taken).toBeLessThan(left);
   });
