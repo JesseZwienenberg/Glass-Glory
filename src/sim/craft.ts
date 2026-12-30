@@ -139,9 +139,11 @@ export const Rules = {
   Hammer: 53,
   /** Whoever has run in for a smash goes along with it as soon as they see to which side it goes, and doesn't wait in the middle until it has been to the glass. */
   Follow: 54,
+  /** A ball belongs to whoever's side it is on, unless the other one is clearly better placed, and when they do take it their partner covers the side that they leave open: see `COVER`. */
+  Cover: 55,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
-export const NOW: Rules = Rules.Follow;
+export const NOW: Rules = Rules.Cover;
 
 /** The average attribute of a level 8 and of the very best, a level 0. */
 const NOVICE = 41;
