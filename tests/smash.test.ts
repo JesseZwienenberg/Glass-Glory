@@ -1,7 +1,8 @@
 /** One smash with one bar of topspin, from flat to a kick that leaves over the side. */
 import { describe, expect, test } from 'vitest';
-import { listed, plainTarget, shotsAt, spinOf, waysOf } from '../src/match/options.ts';
-import { FLAT, KICK, barOf, buttonOf, climbOf, comesHome, homeOf, mostBar, punishes, smashNote, smashSays, smashTarget, turnBar, withBar } from '../src/match/smash.ts';
+import { listed, plainTarget, runnersOf, shotsAt, spinOf, waysOf } from '../src/match/options.ts';
+import { FINISH, FLAT, KICK, barOf, buttonOf, climbOf, comesHome, homeOf, mostBar, punishes, smashNote, smashSays, smashTarget, turnBar, withBar } from '../src/match/smash.ts';
+import { startChoice } from '../src/match/read.ts';
 import { FLIES, Kind } from '../src/sim/contact.ts';
 import { contextOf, playBy } from '../src/sim/context.ts';
 import { teamOf } from '../src/sim/court.ts';
@@ -167,7 +168,7 @@ describe('the list', () => {
       for (const climb of [0, 0.3, 1]) {
         expect(smashNote(v, climb).length).toBeLessThan(50);
         expect(smashSays(v, 1, climb).length).toBeLessThan(75);
-        for (const home of ['does', 'could'] as const) expect(smashSays(v, 1, climb, home).length).toBeLessThan(75);
+        for (const home of ['does', 'out', 'could'] as const) expect(smashSays(v, 1, climb, home).length).toBeLessThan(75);
         // One that comes home doesn't jump for the side as well.
         expect(smashNote(v, climb, 'does')).toBe('Hard enough to come back to your side');
       }
@@ -219,25 +220,56 @@ test('says that a kick can also come home, to strong players close to the net wh
   expect(smashSays(KICK, 1, 1, 'could')).toContain('home hard through the middle');
   expect(smashSays(KICK, 1, 0.2, 'could')).toContain('too little spin yet');
   expect(smashSays(KICK, 1, 1, 'does')).toContain('It flies home');
+  expect(smashSays(KICK, 1, 1, 'out')).toContain('over the side fence');
 });
 
-test('stands ready to come home on a short lob that somebody strong has time for, and starts flat otherwise', () => {
-  const [ready, all] = [[0, 0], [0, 0]];
-  for (const [k, level] of [0, 5].entries())
-    for (const { r, at } of smashes(level, 100, true)) {
-      all[k]!++;
-      const c = punishes(r, at);
-      if (!c) continue;
-      ready[k]!++;
+test('stands ready as the one that wins the point: home, out over the side where nobody runs in, or hard and flat', () => {
+  const seen = { home: 0, out: 0, flat: 0, none: 0 };
+  let [started, says] = [0, 0];
+  for (const { r, at } of smashes(0, 300, true)) {
+    const far = Math.abs(r.contacts[at]!.y);
+    const runs = runnersOf(r);
+    const c = punishes(r, at);
+    if (!c) {
+      seen.none++;
+      expect(far > FINISH.far || !comesHome(r, at, FINISH.sure)).toBe(true);
+      continue;
+    }
+    expect(previewShot(r, c).chanceIn).toBeGreaterThan(0.7);
+    // It stands ready like that too when it is the first shot of the list, or a shot that I didn't choose myself.
+    const start = startChoice(r, [r.contacts[at]!]);
+    if (buttonOf(start.shot) === 'smash') {
+      started++;
+      expect(start).toMatchObject({ shot: c.shot, power: c.power, tx: c.tx, ty: c.ty });
+    }
+    if (homeOf(r, c) === 'does' && c.power === 1) {
+      seen.home++;
       expect(barOf(c)).toBeCloseTo(KICK, 6);
-      expect(c.power).toBe(1);
-      expect(homeOf(r, c)).toBe('does');
-      expect(previewShot(r, c).chanceIn).toBeGreaterThan(0.8);
+      expect(runs.length === 0 || far < FINISH.near).toBe(true);
       // It stays straight on while I turn the spin off it.
       expect(turnBar(r, c, FLAT, false)).toMatchObject({ shot: 'smash', tx: c.tx, ty: c.ty });
+    } else if (runs.length < 2) {
+      seen.out++;
+      expect(barOf(c)).toBeCloseTo(KICK, 6);
+      expect(c.power).toBe(FINISH.out);
+      if (homeOf(r, c) === 'out') says++;
+      if (runs.length) expect(Math.sign(c.tx)).toBe(-runs[0]!);
+      if (runs.length && comesHome(r, at, FINISH.sure)) expect(far).toBeGreaterThanOrEqual(FINISH.near);
+    } else {
+      seen.flat++;
+      expect([barOf(c), c.power]).toEqual([FLAT, 1]);
     }
-  expect(ready[0]! / all[0]!).toBeGreaterThan(0.05);
-  expect(ready[1]).toBe(0);
+  }
+  expect(seen.home).toBeGreaterThan(20);
+  expect(seen.out).toBeGreaterThan(40);
+  expect(says / seen.out).toBeGreaterThan(0.8);
+  expect(seen.flat).toBeGreaterThan(0);
+  expect(seen.none).toBeGreaterThan(20);
+  expect(started).toBeGreaterThan(20);
+  // Somebody weaker has none of that.
+  let weak = 0;
+  for (const { r, at } of smashes(6, 60, true)) if (punishes(r, at)) weak++;
+  expect(weak).toBe(0);
 });
 
 test('goes over the side first where no opponent is running to the net', () => {

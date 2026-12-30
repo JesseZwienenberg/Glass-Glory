@@ -64,7 +64,7 @@ export function hurrySays(r: Rally, ch: Choice): string {
   if (c.kind === Kind.Overhead && c.brisk) return 'Too fast for a bandeja or a víbora: those are for a ball that drops from high up.';
   if (ch.shot === 'boast' || ch.shot === 'sidewall') return '';
   const low = c.midway >= HALFWAY_UP && ch.shot !== 'lob' ? 'From this far back a low ball is hard to keep down: it may come up for them.' : '';
-  if (c.kind === Kind.Outside && ch.shot === 'lob' && c.pressed > PRESSED) return 'On the run outside the court: a lob over the fence easily falls short.';
+  if (c.kind === Kind.Outside && ch.shot === 'lob' && c.pressed > PRESSED) return 'The lob is the safest way back in, but on the run it easily falls short.';
   // Not in the words of the button that waits for the glass: off the glass it is hardly ever an easier one. And no word that sounds like more power: that loses points here.
   if (wantsEasier(c, ch)) return ch.shot === 'lob' ? 'It comes low and fast: a lob easily falls short. Keep it low now, and lob an easier one.' : 'It comes low and fast: a chiquita easily comes up. Your usual drive is better off this one.';
   if (c.stiff === 0) return low;

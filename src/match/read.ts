@@ -15,6 +15,7 @@ import { aimed } from '../sim/rollout.ts';
 import { SHOT_SPECS, SPINS, allIdeasFor, caught, flightTime, gauge, ideasFor, intoNet, legalShots, solveLaunch, strokeOf } from '../sim/shots.ts';
 import { ATTRIBUTES, type Attribute } from '../sim/types.ts';
 import { LIFT_MOST, isLift, listed, mateSpot, noTime, plainChoice, plainTarget, ready, usualPower, usualSpin, wantsEasier, withSpot } from './options.ts';
+import { punishes } from './smash.ts';
 
 /** Grid over one half of the court, for the zones that are drawn on it. */
 export const GRID_X = 28;
@@ -181,6 +182,8 @@ export function startChoice(r: Rally, contacts: readonly Contact[] = r.contacts)
   let safest: Choice | null = null;
   let most = 0;
   for (const shot of ready(c, r.isReturn)) {
+    const hard = shot === 'smash' ? punishes(r, c.kind) : null;
+    if (hard) return withSpot(r, hard);
     const spec = SHOT_SPECS[shot];
     const first = plainTarget(r, c.kind, shot);
     const others = ideasFor(spec, c)[0]!.targets.map(([x, y]): [number, number] => [x * dir, y * dir]).filter(([x, y]) => x !== first[0] || y !== first[1]);
