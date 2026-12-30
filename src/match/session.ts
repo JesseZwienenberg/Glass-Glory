@@ -4,7 +4,7 @@
  */
 import { partnerOf, teamOf, type Team } from '../sim/court.ts';
 import { Kind, awaits, placeFor, type ContactKind } from '../sim/contact.ts';
-import { BACK, NET, type Called, type Shout } from '../sim/formation.ts';
+import { AS_USUAL, BACK, NET, type Called, type Shout } from '../sim/formation.ts';
 import { Match, type MatchSetup, type MatchState, type PointPlan } from '../sim/match.ts';
 import { decide } from '../sim/policy.ts';
 import { Rally, newChoice, type Choice, type Reason } from '../sim/rally.ts';
@@ -504,10 +504,11 @@ export class Session {
   }
 
   /** What we have agreed on in this point. */
-  get agreed(): Readonly<Called> {
-    const { line, crossed, waits } = this.now?.called[teamOf(this.me)] ?? { line: null, crossed: false, waits: false };
+  get agreed(): Readonly<Omit<Called, 'covers'>> {
+    const { line, crossed, waits, covers } = this.now?.called[teamOf(this.me)] ?? AS_USUAL;
     const last = this.calls.findLast((what) => what !== 'swap');
-    return { line: last ? (last === 'up' ? NET : BACK) : line, crossed, waits: waits !== (this.calls.filter((what) => what === 'swap').length % 2 === 1) };
+    // That we cover for each other for a moment is not something that we agreed on.
+    return { line: last ? (last === 'up' ? NET : BACK) : line, crossed: crossed !== covers >= 0, waits: waits !== (this.calls.filter((what) => what === 'swap').length % 2 === 1) };
   }
 
   /** The rally as it is while this ball flies: what the others are going to do with it is only known in the film. */

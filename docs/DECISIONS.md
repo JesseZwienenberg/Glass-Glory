@@ -748,8 +748,16 @@ One line each: what was chosen, and why.
 - **The line about a low, fast ball doesn't say "wait"** (found by the tester): "Wait for the glass" is a button on the same list, and off the glass such a ball is easier only once in fifteen times. It says what to do now and what to keep the lob for.
 - **No "Safe" at all on some of those balls**: when the drive would be an easy volley for them and the lob falls short, nothing is safe, and saying so is more honest than marking the least bad one.
 - **A chiquita stands ready at a quarter of the way to full power, and only for good players**: more of it wins hardly more at level 0, and from level 6 on it only costs accuracy.
+- **A ball in the corner of the partner is theirs, unless the other one is clearly better placed** (Jesse, 30 December: "they should not both be standing exactly where the ball is gonna come"; `Rules.Cover`): in 8 of 10 of those balls the partner could have had it just as well, and leaving it to them wins as much.
+- **Up to 70 centimetres over the middle nothing changes**: those are the balls that a left player takes with the forehand, and Jesse calls that "completely fine".
+- **Whoever does cross keeps that side, and the partner covers the other one until there is time to go back**: running back straight away is what left half of the court open, and it is what pairs do on a real court.
+- **Everybody does this at every level, without having to think of it**: other habits come with the level (`alert`), but two people in one corner looks wrong at any level, and beginners are later there anyway.
+- **They run around each other, so the partner arrives when the others hit and not when we do**: with half a second less they ran through each other in one of eight changes.
+- **The stronger player with the tactic `protectPartner` still takes the balls of the partner**: they agreed on that before the match, and the partner covers for them all the same.
+- **The weights stay as they were**: new ones lose a point in 100 at level 0 and win one at level 4 and up, and new ones for the overheads come out even.
+- **The corner of the screen doesn't say "Swapped" for this**: it says what I called, and I didn't call this.
 - **"Smash" stands ready by who runs in, not by how far I am from the net** (found by the tester): from more than 3.5 metres the one who runs in has the smash home, and the kick over the side where nobody runs wins 10 to 30 points in 100 more.
-- **Over the side at three quarters of the way to full power**: it leaves the court as often as at full power, with a smaller circle.
+- **Over the side at three quarters of the way to full power**: it wins as much as at full power, and the circle is smaller.
 - **Beyond 7 metres nothing hard stands ready**: a good lob stays a good lob, and a smash from there loses more than it wins.
 - **"Safe" stays on the lob from outside, and its line says that it easily falls short**: Jesse said the lob back is always the safer option (28 December), and it still is, only less safe than it was.
 - **Computer players still smash a bit too eagerly from 5 to 7 metres when they are hurried**: it costs a level 0 less than half a point in 100, and Jesse wants to see those smashes.
