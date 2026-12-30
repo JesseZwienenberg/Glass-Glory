@@ -1,5 +1,5 @@
 import { sideOf, zoneOf, type PointContext, type Seat } from './context.ts';
-import { Contact, FLIES, KINDS, Kind, findContacts, placeFor, standAt, type ContactKind } from './contact.ts';
+import { FOLLOWS, Contact, FLIES, KINDS, Kind, followTo, awaits, findContacts, placeFor, standAt, type ContactKind } from './contact.ts';
 import { HALF_WIDTH, facing, partnerOf, teamOf, type Team } from './court.ts';
 import { CRAFT, Rules } from './craft.ts';
 import { BACK, DASH, dashedAt, LOOKOUT, MID, NET, SHORT_LOB, TOGETHER, coverSpot, heldLine, homeOf, lineAfter, lineDepth, spotX, type Called, type Line, type Shout } from './formation.ts';
@@ -1002,7 +1002,7 @@ export class Rally {
       if (z > EARNED.low) usual = z > EARNED.high || from > EARNED.half ? BACK : MID;
     }
     if (ctx.rules >= Rules.Patient && usual === NET && up && !lob && ch.shot !== 'serve' && !FROM_HIGH.has(ch.shot)) {
-      if (c.pressed > PATIENT.pressed) usual = BACK;
+      if (c.pressed > PATIENT.pressed && c.kind !== Kind.Outside) usual = BACK;
       else if (from > (ch.shot === 'volley' ? PATIENT.volley : PATIENT.near)) usual = MID;
     }
     this.usual = usual;
@@ -1114,6 +1114,7 @@ export class Rally {
     const b = this.bodies[who]!;
     [b.tx, b.ty] = place;
     b.over = 0;
+    if (this.ctx.rules >= Rules.Follow) b.pace = 1;
   }
 
   private receive(team: Team, ch: Choice, c: Contact, strays: boolean): void {
@@ -1131,6 +1132,12 @@ export class Rally {
       body.delay = readDelay(ctx, i, body, this.hitter, awaited(ctx, c, body, stroke.read), surprise);
       body.on = ctx.rules >= Rules.Home && !serve && Math.abs(body.ty) < FLIES.near;
       if (ctx.rules >= Rules.Brake) brake(body);
+      if (ctx.rules >= Rules.Follow && flight.smashed && !body.steered && awaits(true, body)) {
+        body.tx = followTo(launch.x, Math.abs(launch.y), launch.vx, Math.abs(launch.vy));
+        body.ty = Math.sign(body.ty) * FOLLOWS.y;
+        body.pace = FOLLOWS.pace;
+        body.on = false;
+      }
     }
     if (!serve) this.notice(team, ch.tx);
 
@@ -1222,6 +1229,8 @@ export class Rally {
     this.hitter = taker;
     const mate = partnerOf(taker);
     const o = this.contacts[best]!;
+    // Going along with a smash is over for whoever goes somewhere else now.
+    if (ctx.rules >= Rules.Follow) for (const i of [a, b]) if (i !== taker || i === this.steerable) bodies[i]!.pace = 1;
     this.changing = false;
     this.changeFor(o);
     this.cover(mate, o);
@@ -1285,10 +1294,12 @@ export class Rally {
     const side = Math.sign(o.x);
     const { bodies, ctx } = this;
     const dir = facing(team);
+    // Whoever goes along with the ball to the gate shows where they are going before they run out.
+    const shows = ctx.rules >= Rules.Follow && o.off > 0 && Number.isNaN(o.alongX) ? FOLLOWS.late : 0;
     const on = [team * 2, team * 2 + 1].map((i) => {
       const { legs } = ctx.seats[i]!;
       const b = bodies[i]!;
-      return setOff(b, legs, Math.max(b.since + b.delay, o.off + LOOKOUT.sees), newBody());
+      return setOff(b, legs, Math.max(b.since + b.delay, o.off - shows + LOOKOUT.sees), newBody());
     }) as [Body, Body];
     const near = on[0].x * side > on[1].x * side ? 0 : 1;
     const seat = ctx.seats[team * 2 + near]!;
