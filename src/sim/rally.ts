@@ -2,7 +2,7 @@ import { sideOf, zoneOf, type PointContext, type Seat } from './context.ts';
 import { Contact, FLIES, KINDS, Kind, findContacts, placeFor, standAt, type ContactKind } from './contact.ts';
 import { HALF_WIDTH, facing, partnerOf, teamOf, type Team } from './court.ts';
 import { CRAFT, Rules } from './craft.ts';
-import { BACK, DASH, LOOKOUT, MID, NET, SHORT_LOB, TOGETHER, coverSpot, heldLine, homeOf, lineAfter, lineDepth, spotX, type Called, type Line, type Shout } from './formation.ts';
+import { BACK, DASH, dashedAt, LOOKOUT, MID, NET, SHORT_LOB, TOGETHER, coverSpot, heldLine, homeOf, lineAfter, lineDepth, spotX, type Called, type Line, type Shout } from './formation.ts';
 import { AFTER, JOG, SWITCH, bodyAt, brake, calmly, inHaste, isOutside, jog, setOff, swingOut, timeToReach, type Body, type Legs, type Spot } from './movement.ts';
 import { End, Flight, losesPoint, simulate, type EndKind, type Launch } from './physics.ts';
 import { Rng, hash } from './rng.ts';
@@ -883,7 +883,7 @@ export class Rally {
     const mine = i === this.hitter && !this.over && ctx.rules >= Rules.Aside;
     // And nobody jogs back in front of a smash.
     const high = this.contacts[Kind.Overhead]!;
-    const hurries = ctx.rules >= Rules.Home && c.line === BACK && !c.waits && !this.changing && high.ok && Math.abs(high.y) < DASH.near && isLob(SHOT_SPECS[this.incoming]);
+    const hurries = ctx.rules >= Rules.Home && c.line === BACK && !c.waits && !this.changing && high.ok && Math.abs(high.y) < dashedAt(ctx.rules, 0) && isLob(SHOT_SPECS[this.incoming]);
     if (mine || hurries || (c.line === null && !c.crossed && !c.waits && !this.changing)) calmly(b, legs, first - EARLY - until);
     else {
       const how = this.changing ? SWITCH : JOG;
@@ -1222,7 +1222,7 @@ export class Rally {
   /** Their own ball is about to be smashed: one of them runs to the net before it is, and the other one stays back. See `DASH`. */
   private dash(team: Team): void {
     const { bodies, ctx } = this;
-    const near = DASH.near - DASH.less * ctx.seats[this.hitter]!.green;
+    const near = dashedAt(ctx.rules, ctx.seats[this.hitter]!.green);
     const o = [Kind.Overhead, Kind.High].map((k) => this.contacts[k]!).find((c) => c.ok && c.comfort >= DASH.comfort && Math.abs(c.y) <= near);
     if (!o) return;
     const { line } = this.called[team];

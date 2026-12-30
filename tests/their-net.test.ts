@@ -212,7 +212,8 @@ describe('where a por tres comes down', () => {
     }
     const only = all.filter((r) => shotsFrom(r).length === 1).length / all.length;
     expect(only).toBeGreaterThan(0.08);
-    expect(only).toBeLessThan(0.35);
+    // A little more of them since `Rules.Hammer`: a harder smash flies further.
+    expect(only).toBeLessThan(0.4);
   });
 
   test('was nearly always at the gate in points from before that, and those stay as they were', () => {

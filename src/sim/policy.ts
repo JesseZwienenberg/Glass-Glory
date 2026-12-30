@@ -2,7 +2,7 @@ import { sideOf, zoneOf, type PointContext, type Seat } from './context.ts';
 import { Contact, KINDS, Kind, jamOf, pinnedOf, pressedOf, roomScore, rushOf, type ContactKind } from './contact.ts';
 import { GATE, GATE_HEIGHT, HALF_LENGTH, HALF_WIDTH, facing, SIDE_GLASS_FROM, netHeight, sideFenceHeight, teamOf } from './court.ts';
 import { bodyAt, timeToReach, type Body, type Spot } from './movement.ts';
-import { OVERHEADS, OVERHEADS_HUNG, OVERHEADS_BEFORE, OVERHEADS_FREE, OVERHEADS_SELDOM, type Overheads, type Worth } from './overheadWeights.ts';
+import { OVERHEADS, OVERHEADS_CALM, OVERHEADS_HUNG, OVERHEADS_BEFORE, OVERHEADS_FREE, OVERHEADS_SELDOM, type Overheads, type Worth } from './overheadWeights.ts';
 import { WEIGHTS } from './policyWeights.ts';
 import { CAUGHT, awaited, readiness, strainOf, type Choice, type Rally } from './rally.ts';
 import { CRAFT, Rules } from './craft.ts';
@@ -43,6 +43,7 @@ import {
   startX,
   FAMILIES,
   STRAIGHT,
+  SWEET,
   straightBack,
   strays,
   strokeOf,
@@ -326,7 +327,7 @@ function judge(ctx: PointContext, team: number, c: Contact, s: Stroke, kind: Con
   const w = WEIGHTS.features[spec.family]!;
   for (let j = 0; j < FEATURE_COUNT; j++) v += w[j]! * F[j]!;
   if (ctx.rules >= Rules.Reflex) v += (FAMILIES[spec.family] === 'overhead' ? 0 : NO_TIME.theirs * q * reply.reflex) - NO_TIME.mine * p * c.reflex;
-  if (ctx.rules >= Rules.Rise) v += overheadExtra(ctx.rules >= Rules.Home ? OVERHEADS : ctx.rules >= Rules.Viper ? OVERHEADS_HUNG : ctx.rules >= Rules.Pinned ? OVERHEADS_SELDOM : ctx.rules >= Rules.Between ? OVERHEADS_FREE : OVERHEADS_BEFORE, seats, spec.name, kind, Math.abs(c.y), land, foes[reply.who === first ? 0 : 1]);
+  if (ctx.rules >= Rules.Rise) v += overheadExtra(ctx.rules >= Rules.Hammer ? OVERHEADS : ctx.rules >= Rules.Home ? OVERHEADS_CALM : ctx.rules >= Rules.Viper ? OVERHEADS_HUNG : ctx.rules >= Rules.Pinned ? OVERHEADS_SELDOM : ctx.rules >= Rules.Between ? OVERHEADS_FREE : OVERHEADS_BEFORE, seats, spec.name, kind, Math.abs(c.y), (1 - c.unready) * (HAMMERS.includes(spec.name) ? ON_IT.easy + (1 - ON_IT.easy) * between(SWEET / s.most, ON_IT.usual, 1) : 1), land, foes[reply.who === first ? 0 : 1]);
   if (ctx.rules >= Rules.Patient && FAMILIES[spec.family] === 'drive') v += q * (PRESSES.worth * pressedOf(reply.kind, z, depth, reply.speed, s.heavy, CRAFT.pressed) + (spec.name === 'volley' ? PRESSES.back * between(depth, PRESSES.from, PRESSES.to) : 0));
   if (ctx.rules >= Rules.Home && isLob(spec) && reply.kind === Kind.Overhead) v -= q * PUNISHED.costs * (1 - between(reply.depth, PUNISHED.short, PUNISHED.deep)) * Math.max(0, 1 - seats[reply.who]!.green / PUNISHED.green);
   if (!c.strewn || kind !== Kind.Outside) return v;
@@ -375,11 +376,11 @@ export const ALONG = { on: 0.03, at: -0.06 };
 const USUAL_GAP = 0.27;
 
 /** What `OVERHEADS` looks at in the option in `F` and `reply`. `far` is how far everybody on court is from level 0, with level 5 and up as 1. */
-export const overheadSeen = { far: 0, past: 0, volley: 0, behind: 0, long: 0, back: 0, met: 0, stopped: 0, slow: 0, pinned: 0 };
+export const overheadSeen = { far: 0, past: 0, volley: 0, behind: 0, long: 0, back: 0, met: 0, stopped: 0, slow: 0, pinned: 0, close: 0, calm: 0 };
 const worthOf = ([top, more]: Worth): number => top + more * overheadSeen.far;
 
 /** What `OVERHEADS` adds to the option in `F` and `reply`, hit `from` metres from the net, which lands `land` metres from it and is for `them`. */
-function overheadExtra(table: Overheads, seats: readonly Seat[], shot: Shot, kind: ContactKind, from: number, land: number, them: Body): number {
+function overheadExtra(table: Overheads, seats: readonly Seat[], shot: Shot, kind: ContactKind, from: number, ready: number, land: number, them: Body): number {
   const own = table.shot[shot];
   if (!own) return 0;
   let green = 0;
@@ -397,12 +398,19 @@ function overheadExtra(table: Overheads, seats: readonly Seat[], shot: Shot, kin
   o.stopped = shot === 'rulo' ? met : 0;
   o.slow = shot === 'bandeja' && lobbed ? lobbed * p * (1 - between(Math.max(Math.abs(foes[0].y), Math.abs(foes[1].y)), KICKED.up, KICKED.back)) : 0;
   o.pinned = p * reply.reach * (1 - reply.dropped) * pinnedOf(reply.kind, reply.z, reply.depth, CRAFT.pinned);
+  const on = p * ready * (1 - between(from, ON_IT.near, ON_IT.far));
+  o.close = HAMMERS.includes(shot) ? on * reply.leaves : 0;
+  o.calm = CALM.includes(shot) ? on : 0;
   return (
     p * (worthOf(own) + (kind === Kind.Overhead ? worthOf(table.air) : 0)) +
     o.past * worthOf(table.past) + o.volley * worthOf(table.volley) + o.behind * worthOf(table.behind) + o.long * worthOf(table.long) +
-    o.back * worthOf(table.back) + o.met * worthOf(table.met) + o.stopped * worthOf(table.stopped) + o.slow * worthOf(table.slow) + o.pinned * worthOf(table.pinned)
+    o.back * worthOf(table.back) + o.met * worthOf(table.met) + o.stopped * worthOf(table.stopped) + o.slow * worthOf(table.slow) + o.pinned * worthOf(table.pinned) +
+    o.close * worthOf(table.close) + o.calm * worthOf(table.calm)
   );
 }
+/** How close to the net a lob is one to smash: in full up to `near` metres from it, and from `far` on it is like any other. One at the `usual` share of full speed or less counts for this much (`easy`) of a hard one. */
+export const ON_IT = { near: 5, far: 7, usual: 0.8, easy: 0.5 };
+const HAMMERS: readonly Shot[] = ['smash', 'kick'];
 /** Metres behind somebody up to which a ball is still at their feet. */
 const BEHIND_THEM = 1.5;
 /** Metres from the net from where a kick doesn't leave the court any more, and where the others stand when they get to whatever comes back off the glass. */
