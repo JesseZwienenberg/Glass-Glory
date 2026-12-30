@@ -30,9 +30,38 @@ export interface Overheads {
   slow: Worth;
   /** A ball that has to be dug out right in front of the back glass: see `CRAFT.pinned`. By hand: in 24,000 points it changes nothing about who wins. */
   pinned: Worth;
+  /** Close enough to the net to smash it away, and with the time for it: a smash or a kick there, and one of the calm ones. */
+  close: Worth;
+  calm: Worth;
 }
 
+/** Before `Rules.Hammer` nobody looked at that. */
+const NOWHERE = { close: [0, 0], calm: [0, 0] } as const;
+
 export const OVERHEADS: Overheads = {
+  shot: {
+    smash: [-0.005, 0.088],
+    kick: [-0.025, 0.122],
+    rulo: [0.009, 0.006],
+    vibora: [0.023, 0.008],
+    bandeja: [0.077, 0.025],
+  },
+  air: [0.05, -0.05],
+  past: [0.005, -0.054],
+  volley: [-0.053, 0.01],
+  behind: [-0.02, -0.006],
+  long: [-0.018, -0.023],
+  back: [-0.056, 0.152],
+  met: [-0.1, 0.06],
+  stopped: [-0.02, 0],
+  slow: [-0.1, 0.06],
+  pinned: [0.05, 0],
+  close: [0.2, 0],
+  calm: [-0.07, 0.07],
+};
+
+/** From `Rules.Home` until `Rules.Hammer`, for old points: then they played a bandeja on half of the lobs that they could have smashed. */
+export const OVERHEADS_CALM: Overheads = {
   shot: {
     smash: [-0.012, 0.101],
     kick: [-0.019, 0.129],
@@ -50,6 +79,7 @@ export const OVERHEADS: Overheads = {
   stopped: [-0.02, 0],
   slow: [-0.1, 0.06],
   pinned: [0.05, 0],
+  ...NOWHERE,
 };
 
 /** From `Rules.Viper` until `Rules.Home`, for old points: then a kick hung in the air after the glass. */
@@ -71,6 +101,7 @@ export const OVERHEADS_HUNG: Overheads = {
   stopped: [-0.02, 0],
   slow: [-0.1, 0.06],
   pinned: [0.05, 0],
+  ...NOWHERE,
 };
 
 /** From `Rules.Pinned` until `Rules.Viper`, which old points still need: then they played a bandeja half as often. */
@@ -95,6 +126,7 @@ export const OVERHEADS_FREE: Overheads = {
   stopped: [-0.02, 0],
   slow: [0, 0],
   pinned: [0, 0],
+  ...NOWHERE,
 };
 
 /** The same in points of before `Rules.Between`. Saved points of that day need it, so it stays as it is. */
@@ -116,4 +148,5 @@ export const OVERHEADS_BEFORE: Overheads = {
   stopped: [0, 0],
   slow: [0, 0],
   pinned: [0, 0],
+  ...NOWHERE,
 };

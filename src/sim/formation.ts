@@ -38,8 +38,11 @@ export const LOOKOUT = { sees: 0.55, waits: { x: 3.5, y: 1.2 }, covers: { x: -1,
  * `both` is how often they both go. It counts for a ball that is taken at most `near` metres from the net, `less` closer for somebody as green as a level 8, with a `comfort` that allows a real smash: against a worse one whoever ran in wins less than whoever stayed.
  * And when it is too late they both stay: there have to be `before` seconds between the smash and the moment that they are at the net at the most, and `ahead` seconds to run before it. Whoever has time enough doesn't go before they have to: they are still running when it is hit, and there `lands` seconds later.
  * Since `Rules.Prompt` they also have to be closer to the net than `past` metres by then (Jesse: "if it's clearly too late, they can both stay back").
+ * And since `Rules.Hammer` they also go for one from further back, `further` metres from the net and `fewer` closer for a level 8, because the best also smash that one home or out.
  */
-export const DASH = { sees: 0.35, runs: { x: 1.1, y: 1.7 }, stays: { x: 1.7, y: 7.9 }, sooner: 0.35, both: 0.12, near: 6.1, less: 5.4, comfort: 0.5, before: 1.35, ahead: 0.15, lands: 0.6, past: 6 };
+export const DASH = { sees: 0.35, runs: { x: 1.1, y: 1.7 }, stays: { x: 1.7, y: 7.9 }, sooner: 0.35, both: 0.12, near: 6.1, less: 5.4, comfort: 0.5, before: 1.35, ahead: 0.15, lands: 0.6, past: 6, further: 6.7, fewer: 7 };
+/** How close to the net a smash has to be hit for that, by somebody as `green` as this. */
+export const dashedAt = (rules: Rules, green: number): number => (rules >= Rules.Hammer ? DASH.further - DASH.fewer * green : DASH.near - DASH.less * green);
 
 export const MID_DEPTH = 5.4;
 export const BACK_DEPTH = 8.2;

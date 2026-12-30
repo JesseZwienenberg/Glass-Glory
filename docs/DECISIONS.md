@@ -737,3 +737,8 @@ One line each: what was chosen, and why.
 - **It counts at every level and most at the top without a rule for it**: only good players hit those volleys often and well.
 - **Computer players like to press a bit more than it wins them, and only that much**: at level 0 they win 51 points in 100 with 0.12 against the ones without, and with 0.3 only 47 against the ones with 0.12. Not for overheads, where it won nothing.
 - **Two friendly pairs got a new `form`** (Wim and Ruben, Sanne and Joost), because net players and lobbers gain and lose a bit by it: all four pairs win 41 to 55 matches in 100 at levels 0, 4 and 7, as they did before.
+- **A lob within reach of the net is smashed** (Jesse, 30 December: "they are barely smashing"; `Rules.Hammer`): computer players thought far too much of a bandeja from close by, so what they choose changed more than what a smash can do.
+- **What a smash is worth to them goes by the chance that it leaves the court**, and not by how hard it is: with a bonus for speed alone they smashed as often, but also into the side where it stays in the court, and won less with it.
+- **Only up to 7 metres from the net and only with time**: a good lob stays a good lob, because Jesse also wrote "it would be a bit boring if any lob that is not over the service line is going to get smashed home".
+- **Only the best get more behind it**: Jesse asked it for level 0, and at level 5 a kick never leaves the court anyway.
+- **They still don't see a runner six times in ten** (`EYES`): seeing them more often wins them a point in 100, but then nobody ever runs out for a ball and gets there.

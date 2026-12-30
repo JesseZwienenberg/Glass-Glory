@@ -135,9 +135,11 @@ export const Rules = {
    * waits for an easier one before they go to the net.
    */
   Patient: 52,
+  /** The best get more behind a smash that they have the time for, from as far as halfway up the court, and computer players hit it: a lob that comes down in front of them there is one to smash, not one for a bandeja. */
+  Hammer: 53,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
-export const NOW: Rules = Rules.Patient;
+export const NOW: Rules = Rules.Hammer;
 
 /** The average attribute of a level 8 and of the very best, a level 0. */
 const NOVICE = 41;

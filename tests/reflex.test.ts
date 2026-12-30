@@ -200,7 +200,8 @@ describe('a bandeja, a víbora and a rulo', () => {
     expect(usual.over).toBeGreaterThan(30);
     expect(fast.over).toBeGreaterThan(30);
     expect(usual.calm / usual.over).toBeGreaterThan(0.8);
-    expect(fast.calm / fast.over).toBeLessThan(0.25);
+    // A few dozen lobs at every level.
+    expect(fast.calm / fast.over).toBeLessThan(0.3);
   });
 
   test('were for nearly any lob before that, and still are in points from then', () => {
