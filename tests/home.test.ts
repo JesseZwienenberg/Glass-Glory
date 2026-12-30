@@ -111,7 +111,7 @@ describe('whoever still stands at the back', () => {
       const b = m.bodies[m.hitter]!;
       const c = m.contacts[decide(m, newChoice()).contact]!;
       const comes = -Math.sign(b.y) * b.vy;
-      if (Math.abs(b.y) > 7 && comes < 1.5 && c.walls > 0 && Math.abs(c.y) < 2.5) far++;
+      if (Math.abs(b.y) > 7 && comes < 1.5 && c.walls > 0 && c.kind !== Kind.Outside && Math.abs(c.y) < 3.5) far++;
     }
     return [n, far];
   };
@@ -124,7 +124,7 @@ describe('whoever still stands at the back', () => {
       far += b!;
     }
     expect(n).toBeGreaterThan(400);
-    expect(far / n).toBeLessThan(0.004);
+    expect(far).toBe(0);
     // And that is what they did until then.
     const [was, reached] = caught(0, 120, Rules.Blunt);
     expect(reached! / was!).toBeGreaterThan(0.08);

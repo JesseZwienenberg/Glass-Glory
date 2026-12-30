@@ -39,14 +39,15 @@ A `Choice` is `{ contact, shot, risk, power, spin, tx, ty, px, py }`: how to tak
 
 **A flat smash runs into a kick** (Jesse: "kick smash is just a smash with the topspin bar high"; `roll` in `shots.ts`, `Rules.Rolled`). They are still two kinds, because computer players, signatures, the words and the body tell them apart. But from the usual spin of a smash (0.1) on, its stroke moves evenly towards a kick with the least spin that a kick can have, and at 1 it is that kick: 200 rad/s, the same speed, circle and everything. There the dial of the kick goes on, to 300. Before that the end of the one was slower and far wilder than the beginning of the other (at level 7.6 a circle four times as wide). Two things to know:
 
-- *Halfway it is slower* (`MIDWAY`, `Rules.Halfway`; up to 17%). A ball with that much topspin comes back over the net the easiest: it climbs the glass already and keeps more speed than a kick. The table below is for level 0, with the best place on the bar and the best target (deep and straight ahead), on smashes from real rallies (`real.ts` from the smash checks). It doesn't pay either: good opponents reach such a ball, so on the middle of the bar it wins 40 to 45 at usual power, and over the side wins more.
+- *Halfway it is slower* (`MIDWAY`, `Rules.Halfway`; up to 17%). A ball with that much topspin came back over the net the easiest: it climbed the glass already and kept more speed than a kick. Since `Rules.Home` more topspin is never worse for that. The table below is for level 0, with the best place on the bar and the best target (deep and straight ahead), on smashes from real rallies (`real.ts` from the smash checks). Many of these balls leave little time; on one that does it is 100 up to 4.5 metres, see the next table.
 - *Without time there is no kick* (`mostRoll`), so then the dial of the smash stops at `HASTY_ROLL` too: up the back of the ball is a swing that has to be prepared. That is for the screen and for the analysis; the stroke itself doesn't know.
 
 | Comes back over the net, in 100, usual / full power | 3 to 4 m | 4 to 5 m | 5 to 6.5 m |
 |---|---|---|---|
 | A smash and a kick as two shots (before `Rules.Force`) | 30 / 81 | 13 / 54 | 0 / 21 |
 | One bar, slower in the middle at a full swing only | 66 / 86 | 53 / 62 | 31 / 28 |
-| One bar, as it is | 42 / 86 | 36 / 62 | 6 / 26 |
+| One bar, slower in the middle (`Rules.Halfway`) | 42 / 86 | 36 / 62 | 6 / 26 |
+| As it is, with a kick that flies home when it is hit hard enough (`Rules.Home`) | 34 / 73 | 28 / 80 | 3 / 29 |
 
 Computer players don't look for more spin on a smash any more, because they always think of a kick too. That keeps their play what it was: 2 to 11 in 100 points go another way, with the same length, winners and number of smashes.
 
@@ -82,20 +83,22 @@ With the best way to hit an easy ball at 2.35 m this is how often it comes back 
 
 | Level | 1.5 m from the net | 2.5 m | 3.5 m | 4.5 m | 5.5 m | 6.5 m |
 | --- | --- | --- | --- | --- | --- | --- |
-| 0 | 96, 97 | 99, 86 | 94, 76 | 26, 73 | 9, 74 | 3, 74 |
-| 1 | 73, 100 | 83, 67 | 67, 64 | 19, 64 | 4, 60 | 1, 56 |
-| 2 | 46, 86 | 44, 63 | 39, 60 | 27, 54 | 11, 51 | 7, 50 |
-| 3 | 20, 63 | 20, 54 | 11, 57 | 10, 44 | 11, 40 | 9, 33 |
-| 4 | 11, 54 | 9, 51 | 6, 47 | 6, 40 | 4, 31 | 4, 21 |
-| 5 | 4, 29 | 4, 29 | 4, 23 | 3, 13 | 3, 11 | 1, 7 |
-| 6 | 1, 7 | 3, 9 | 1, 7 | 1, 4 | 1, 4 | 1, 3 |
-| 7 | 0, 3 | 0, 4 | 1, 1 | 1, 1 | 0, 3 | 0, 1 |
+| 0 | 100, 100 | 100, 100 | 100, 100 | 100, 94 | 74, 81 | 10, 59 |
+| 1 | 100, 100 | 100, 97 | 99, 87 | 80, 73 | 20, 54 | 1, 17 |
+| 2 | 93, 84 | 90, 74 | 63, 57 | 21, 39 | 4, 9 | 1, 3 |
+| 3 | 46, 46 | 33, 34 | 14, 27 | 4, 7 | 0, 3 | 1, 1 |
+| 4 | 10, 14 | 9, 11 | 1, 7 | 1, 3 | 1, 1 | 1, 1 |
+| 5 | 3, 10 | 1, 3 | 0, 3 | 1, 3 | 1, 1 | 1, 1 |
+| 6 | 1, 3 | 1, 1 | 1, 1 | 1, 1 | 1, 1 | 1, 1 |
+| 7 | 1, 1 | 1, 1 | 0, 0 | 0, 0 | 0, 0 | 0, 0 |
 
-Count it again (`smc.ts` from the outside checks) after every change to how a ball flies off the back glass. With `Rules.IntoNet` a kick kept a metre a second more along the court, and for one afternoon a level 0 got every full one from 4.5 m back over the net, and nearly every one from 5.5 m. Matches between computer players hardly showed it, because they never aim for that.
+That is a ball that they have all the time for. In a rally most smashes are on a ball that leaves less, see "A short lob that is about to be smashed". Until `Rules.Home` a level 0 had 94 and 76 from 3.5 m, 26 and 73 from 4.5 m and 9 and 74 from 5.5 m, a level 2 had 39 and 60 from 3.5 m, and a level 4 6 and 47: over the side was easy for everybody then, and slow.
 
-A ball that comes back is 2.5 to 4 m high two metres behind the net, so whoever jumps there gets to the lower ones, and it never reaches the smasher's own back glass. `tests/craft.test.ts` guards all of this. A kick goes to where it leaves over the side by itself (`overSide` and `spotsFor` in `shots.ts`: closer to the middle the more it goes across), for the bots and as the first target on screen. The AI knows the chance of it (`reply.over`) and how the ball leaves (`reply.exit`).
+Count it again (`smcz2.ts` from `levels/checks/home` on the project files) after every change to how a ball flies off the back glass. With `Rules.IntoNet` a kick kept a metre a second more along the court, and for one afternoon a level 0 got every full one from 4.5 m back over the net, and nearly every one from 5.5 m. Matches between computer players hardly showed it, because they never aim for that.
 
-What it is worth, at level 0 up to 5.5 m from the net and with time to spare, on balls from real rallies (`val.ts`): a por tres to the better side goes on to win 72% and one to either side 62%, a hard flat smash through the middle 52%, and what the bots choose 73%; they choose the por tres in one case out of two. From further back it is worth less with every step. In whole matches nobody gets to about 11 por tres a match at level 0, 10 at level 2 and 3 at level 4, and hardly any at level 6; about 5 a match are reached outside at level 0. Somebody who kicks at every chance at level 0, however far from the net, sees one in seven gone at once and one in five fetched; from 3.5 to 5 m that is 39 and 19 in 100, from further back 5 and 10. Judge a smash on balls from real rallies: on easy ones that somebody made up everything looks faster.
+A ball that comes back is 3 to 4 m high two metres behind the net, so whoever jumps there gets to the lower ones, and it never reaches the smasher's own back glass. `tests/craft.test.ts` guards all of this. A kick goes to where it leaves over the side by itself (`outOver` in `shots.ts`: short of the corner on the other side, or deep into the one on their own side), for the bots and as the first target on screen. The bots also think of the one through the middle that comes home (`homeward`). The AI knows the chance of it (`reply.over`) and how the ball leaves (`reply.exit`).
+
+What it is worth depends on the lob, see the table in the next part but one. Judge a smash on balls from real rallies: on easy ones that somebody made up everything looks faster.
 
 **A ball that has passed somebody** (`Kind.Behind`, dials in `BEHIND` in `contact.ts`) can still be boasted: they run after it and hit it on, into their own back glass and back over the net. It is there after the bounce, before or after the glass, for whoever still has the ball at least `past` (0.6 m) behind them when they get to it: no time to get around it. For a boast they don't have to, so they get `reach` (0.4 m) further than for any other stroke. It is the only shot for such a ball. With another way that is more comfortable than `enough` nobody thinks of it, so time never stops for a boast alone when an easy ball off the glass is on its way. It is played with the back to the net (`BLIND`), and what comes back is a high ball that the other pair can smash. The higher it goes the longer it takes, but above the glass is wire: from far away `onGlass` in `shots.ts` keeps it low enough to come off the glass (`UNDER_WIRE`).
 
@@ -112,10 +115,21 @@ Before `Rules.Rescue` a boast was only on offer less than 1.6 m from the glass, 
 
 **A short lob that is about to be smashed** (Jesse, 30 December, with a film in which somebody walks from the back to the net after the smash and still has it: "that can never happen"; `Rules.Home`). Four things go together:
 
-- **The smash is fast off the glass** (`KICK` in `physics.ts`). Until then every kick went up four or five metres behind the glass and hung in the air: 2.5 seconds after the hit it was back at the net, and somebody from the back had walked there with it. At level 0 that was one smash in four. Now it is one of two things. Hit hard enough (`from`, m/s straight into the glass) it flies on, and it is back over the net 1.4 seconds after the hit, or over the side fence before that. Otherwise it is an ordinary ball off the glass that comes to whoever stands there (`stays`). It goes home through the middle (`homeward`), which takes nearly everything somebody has, and out from a corner (`outOver`), which takes less.
+- **The smash is fast off the glass** (`KICK` in `physics.ts`). Until then every kick went up four or five metres behind the glass and hung in the air: 2.5 seconds after the hit it was back at the net, and somebody from the back had walked there with it. At level 0 one smash in six was taken close to the net by somebody who had still stood 7 metres back or more. Now it is one of two things. Hit hard enough (`from`, m/s straight into the glass) it flies on, and it is back over the net 1.4 seconds after the hit, or over the side fence before that. Otherwise it is an ordinary ball off the glass that comes to whoever stands there (`stays`). It goes home through the middle (`homeward`), which takes nearly everything somebody has, and out from a corner (`outOver`), which takes less.
 - **It takes a player who is under the ball in time** (`READY` in `shots.ts`, `Contact.unready`): a hurried smash, or one on a ball that comes fast or hardly drops, is up to 22% slower. So a slow lob in front of the service line is punished and a good one is not.
-- **Nobody who still stands at the back gets to it at the net** (`FLIES` in `contact.ts`). They cover the stroke itself first: only `sees` seconds after the glass do they know where it goes, and until then nobody runs more than `ahead` metres forward with it. Of 100 smashes at level 0 at most one in 300 is still taken like that, off two walls or by somebody who stood halfway.
+- **Nobody who still stands at the back gets to it at the net** (`FLIES` in `contact.ts`). They cover the stroke itself first: only `sees` seconds after the glass do they know where it goes, and until then nobody runs more than `ahead` metres forward with it. And what comes down for the second time more than `far` metres in front of them they take for gone, every metre more a bit longer (`slower`, `seesSmash`); that also goes for a hard flat smash (`Flight.smashed`). What is left are balls off two walls, two seconds after the hit, for somebody who stood 5.4 metres back: 4 in 1,000 smashes.
 - **One of the pair goes before it is hit** (`Rally.dash`, `DASH` in `formation.ts`; Jesse: "either the player in black is already running to the net [...] and the orange guy stays back"). They see it coming 0.35 seconds after the lob, and whoever is across from the smasher runs to the net, or their partner when that is a lot sooner. There they wait for the ball that comes home, and when it goes out on their side they run on through the gate after it (`awaits`). The other one stays back in the middle, for a block or for a smash that isn't one. One in eight times they both go, and always when somebody has called "up"; nobody goes when "back" is called, when it is too late (`before`, `ahead`), when the smasher is too far from the net (`near`), or hurried (`comfort`: against a bad smash whoever ran in wins less than whoever stayed). It is the second thing that somebody does during one ball, like waiting for an opponent outside (`Rally.later`), and how often they think of it is `Seat.alert` again.
+
+What becomes of a lob, by where it comes down (6,000 points a level, `lobfate.ts`): how many in 100 are gone at once behind the smash, and how many points the pair that smashes wins:
+
+| The lob lands, metres from the net | 4 to 6 | 6 to 7 | 7 to 8 | deeper |
+| --- | --- | --- | --- | --- |
+| Level 0 | 30, 78 | 21, 71 | 6, 63 | 2, 53 |
+| Level 0 before | 23, 74 | 11, 65 | 4, 61 | 2, 54 |
+| Level 3 | 12, 69 | 4, 60 | 4, 54 | 3, 47 |
+| Level 3 before | 9, 67 | 4, 62 | 4, 56 | 4, 50 |
+
+So a bad lob costs more at the top, and a good one costs nothing extra at any level. At level 0 there are 74 smashes in 100 points, and 20 of those end the point at once (13 out over the side, 5 home, 2 otherwise; it was 15, with nearly none home). When somebody has run in for it that is 43 in 100 of the smashes, otherwise 10, because they only do that when it is a good one. Behind a lob that is taken 3 to 5 metres from the net one of them runs in 6 out of 10 times, both in 1 out of 25. Nobody who still stood 7 metres back or more got to a smash within 3.5 metres of the net, in 15,600 smashes at levels 0 to 6; at level 0 that was 16 in 100 before. Who stays back blocks five balls in 100 points before the glass, nearly all of them right off the turf; three in four of those go in, and a quarter of them win the point.
 
 **A smash at whoever is at the back is blocked before the glass, or left for after it** (Jesse, 29 December, with a film: "you either block it before the glass, or you run forward and try to catch the smash at the net. But doing a back wall boast like this basically never happens"; `Rules.Braced`). A limit like that had been tried before and had ended the point at once, because there was no other way to play such a ball: at the feet of whoever is at the back it is too fast for a stroke (`lateFor`), so a boast half a second after the hit was the only thing left. At level 0 that was one in every five points. Now two things go together:
 
@@ -133,7 +147,7 @@ At level 0, in 100 points, before and after:
 | Smashes that leave over the side and nobody gets to | 13 | 13 |
 | Strokes in a rally | 10.6 | 10.4 |
 
-At the levels below that a kick is worth what it was as well (59 to 60 at 2 to 4). In the picture such a block has the racket down at the knees from the start (`DOWN` in `src/view/motion.ts`).
+At the levels below that a kick is worth what it was as well (59 to 60 at 2 to 4). Since `Rules.Home` there are 5 such blocks in 100 points and not 18, because a kick is past them sooner. In the picture such a block has the racket down at the knees from the start (`DOWN` in `src/view/motion.ts`).
 
 **Between the legs** (`Kind.Legs`, dials in `LEGS` in `contact.ts`, `Rules.Legs`). Somebody with flair (`flairIn` in `players.ts`, kept as `Legs.showy`) who runs back after a ball that has passed them can also hit it between their legs: the back to the net, and straight back over it instead of off the glass. It is a shot of its own, `tweener`, and the only one for that way of taking the ball. It is only there when the boast is, for a ball between `low` and `high` (0.18 to 0.62 m) that is at least `past` (0.7 m) behind them, with `glass` (1 m) and `side` (0.4 m) of room to the walls, and they stand over it, so they reach less far than for a boast (`reach`). Closer to the glass a racket or a hand went through it on the screen. And only for a ball that is slower than `fast` (12 m/s) by then: a chase takes 1.7 s and leaves a ball of 6 m/s, and what is faster is a smash that bounces at the feet of somebody who hardly has to move. Until `Rules.Passed` that was one in twelve. Five in six players have no flair at all, and for them nothing changes.
 
