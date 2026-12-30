@@ -135,9 +135,11 @@ export const Rules = {
    * waits for an easier one before they go to the net.
    */
   Patient: 52,
+  /** A ball belongs to whoever's side it is on, unless the other one is clearly better placed, and when they do take it their partner covers the side that they leave open: see `COVER`. */
+  Cover: 55,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
-export const NOW: Rules = Rules.Patient;
+export const NOW: Rules = Rules.Cover;
 
 /** The average attribute of a level 8 and of the very best, a level 0. */
 const NOVICE = 41;

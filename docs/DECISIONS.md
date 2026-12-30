@@ -737,3 +737,9 @@ One line each: what was chosen, and why.
 - **It counts at every level and most at the top without a rule for it**: only good players hit those volleys often and well.
 - **Computer players like to press a bit more than it wins them, and only that much**: at level 0 they win 51 points in 100 with 0.12 against the ones without, and with 0.3 only 47 against the ones with 0.12. Not for overheads, where it won nothing.
 - **Two friendly pairs got a new `form`** (Wim and Ruben, Sanne and Joost), because net players and lobbers gain and lose a bit by it: all four pairs win 41 to 55 matches in 100 at levels 0, 4 and 7, as they did before.
+- **A ball in the corner of the partner is theirs, unless the other one is clearly better placed** (Jesse, 30 December: "they should not both be standing exactly where the ball is gonna come"; `Rules.Cover`): in 8 of 10 of those balls the partner could have had it just as well, and leaving it to them wins as much.
+- **Up to 70 centimetres over the middle nothing changes**: those are the balls that a left player takes with the forehand, and Jesse calls that "completely fine".
+- **Whoever does cross keeps that side, and the partner covers the other one until there is time to go back**: running back straight away is what left half of the court open, and it is what pairs do on a real court.
+- **Everybody does this at every level, without having to think of it**: other habits come with the level (`alert`), but two people in one corner looks wrong at any level, and beginners are later there anyway.
+- **They run around each other, so the partner arrives when the others hit and not when we do**: with half a second less they ran through each other in one of eight changes.
+- **The corner of the screen doesn't say "Swapped" for this**: it says what I called, and I didn't call this.

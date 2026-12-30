@@ -41,6 +41,14 @@ export const LOOKOUT = { sees: 0.55, waits: { x: 3.5, y: 1.2 }, covers: { x: -1,
  */
 export const DASH = { sees: 0.35, runs: { x: 1.1, y: 1.7 }, stays: { x: 1.7, y: 7.9 }, sooner: 0.35, both: 0.12, near: 6.1, less: 5.4, comfort: 0.5, before: 1.35, ahead: 0.15, lands: 0.6, past: 6 };
 
+/**
+ * Whose ball it is, and who covers for whom (Jesse: "the left side player aborts plan and just lets the right side player get the ball, or the right side player goes and covers the left").
+ * A ball that comes more than `from` metres on the partner's side is worth `less` for every metre more, up to `most` of them: so it is the partner's, unless they are clearly worse placed for it.
+ * And whoever does take one `over` metres or more on that side leaves half of the court behind them. Their partner runs there, if they can be past the middle `time` seconds after the hit at the latest,
+ * and they stay changed until there is time to go back.
+ */
+export const COVER = { from: 0.7, less: 0.15, most: 2, over: 1.2, time: 0.6 };
+
 export const MID_DEPTH = 5.4;
 export const BACK_DEPTH = 8.2;
 
@@ -65,9 +73,16 @@ export interface Called {
   crossed: boolean;
   /** They want to change sides (or back), and do it as soon as there is time for it. */
   waits: boolean;
+  /**
+   * They are not on the sides that they agreed on, because one of them took a ball on the side of the other, who covers for them: the number of that ball in the point, and otherwise -1.
+   * Nobody called that, so they go back when there is time for it. See `COVER`.
+   */
+  covers: number;
 }
 
-const AS_USUAL: Readonly<Called> = { line: null, crossed: false, waits: false };
+export const AS_USUAL: Readonly<Called> = { line: null, crossed: false, waits: false, covers: -1 };
+/** Whether one of them has called something that still counts. */
+export const hasCalled = ({ line, crossed, waits, covers }: Readonly<Called>): boolean => line !== null || waits || crossed !== covers >= 0;
 
 /** A lob that lands closer to the net than this is a smash, and everybody can see it coming. */
 export const SHORT_LOB = 5.9;
@@ -134,7 +149,7 @@ export function lineAfter(
 }
 
 /** Where the partner goes while a team-mate at (cx, cy) plays the ball: `called` when the pair has agreed on something else than usual. */
-export function coverSpot(ctx: PointContext, seat: number, cx: number, cy: number, out: { x: number; y: number }, { line: held, crossed }: Readonly<Called> = AS_USUAL): void {
+export function coverSpot(ctx: PointContext, seat: number, cx: number, cy: number, out: { x: number; y: number }, { line: held, crossed }: Pick<Called, 'line' | 'crossed'> = AS_USUAL): void {
   const team = teamOf(seat);
   const dir = facing(team);
   const depth = -cy * dir;
