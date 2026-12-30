@@ -16,7 +16,7 @@ import { TAP_TEXT, TRAIT_TEXT, laterText, shotText, waitsText } from '../data/sh
 import { riseOf, trace, type Film, type Rise } from '../match/film.ts';
 import { coachLine, describe, hurrySays, slowSays } from '../match/explain.ts';
 import { FLAT, KICK, barOf, buttonOf, dialOf, isSmash, mostBar, punishes, smashTarget, turnBar, withBar } from '../match/smash.ts';
-import { asPlayedNow, clampTarget, dialsOn, fromFoot, onlyLob, plainChoice, plainTarget, powerOf, shotsAt, spinOf, usualSpin, wayFor, waysOf, withPower, withSpin, type Chance, type Way, type When } from '../match/options.ts';
+import { asPlayedNow, clampTarget, dialsOn, fromFoot, onlyLob, plainChoice, plainTarget, powerOf, shotsAt, spinOf, usualPower, usualSpin, wayFor, waysOf, withPower, withSpin, type Chance, type Way, type When } from '../match/options.ts';
 import { inTheWay, under } from '../match/overhead.ts';
 import { blurFor, dangerOf, isSafe, lightOf, newField, newLight, remark, startChoice, takenBy, theirReach, traitsOf } from '../match/read.ts';
 import { ELSEWHERE, STANDS_OUT, STOPS, lessonFor, type Extra, type Lesson as Teaching, type Spot, type Stop } from '../match/lessons.ts';
@@ -1017,8 +1017,9 @@ export class Play {
 
   private pick(contact: ContactKind, shot: Shot): void {
     const r = this.session.rally!;
-    // The power that a smash stood ready with is only for that smash.
-    if (this.raised && shot !== 'smash') this.usualPower();
+    // The power that a shot stood ready with is only for that shot. What I set myself stays.
+    const { choice: was } = this.decision.peek()!;
+    if (was.shot !== shot && (this.raised ? shot !== 'smash' : powerOf(was) === usualPower(r, was.shot))) this.standReady(usualPower(r, shot));
     const { choice, advice } = this.decision.peek()!;
     const { ready } = this;
     if (shot === 'smash') {
@@ -1049,10 +1050,10 @@ export class Play {
     this.update({ contact, shot, spin, tx, ty });
   }
 
-  private usualPower(): void {
+  private standReady(power: number): void {
     this.raised = false;
-    this.power.value = 0;
-    this.update(withPower(this.decision.peek()!.choice, 0));
+    this.power.value = power;
+    this.decision.value = { ...this.decision.peek()!, choice: withPower(this.decision.peek()!.choice, power) };
   }
 
   /** How hard: -1 is soft, 1 is everything I have. */

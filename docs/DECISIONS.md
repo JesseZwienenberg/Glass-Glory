@@ -745,3 +745,6 @@ One line each: what was chosen, and why.
 - **Whoever has run in goes along with the smash at a walk, and sprints when it leaves the court** (Jesse, 30 December: "we should immediately also walk left"; `Rules.Follow`): at a run they got to two out of three, and then a smash is not worth hitting.
 - **They run out through the gate also when they can't make it**: it looks like trying, and they are at least a metre short when it lands, so that nobody seems to let the ball drop beside them.
 - **A lob on the run from outside falls short more often, and nothing else out there changes**: missing more of them helped hardly at all, and Jesse didn't like players who miss the ball out there.
+- **The line about a low, fast ball doesn't say "wait"** (found by the tester): "Wait for the glass" is a button on the same list, and off the glass such a ball is easier only once in fifteen times. It says what to do now and what to keep the lob for.
+- **No "Safe" at all on some of those balls**: when the drive would be an easy volley for them and the lob falls short, nothing is safe, and saying so is more honest than marking the least bad one.
+- **A chiquita stands ready at a quarter of the way to full power, and only for good players**: more of it wins hardly more at level 0, and from level 6 on it only costs accuracy.
