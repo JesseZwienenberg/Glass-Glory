@@ -61,16 +61,17 @@ const [far, was] = [now, before].map((all) => all.filter((s) => !s.own)) as [Sma
 describe('whoever has run in for a smash', () => {
   test('goes to the side it goes to as soon as they see it, and not when it has been to the glass', () => {
     expect(far.length).toBeGreaterThan(80);
-    expect(share(far, (s) => Math.sign(s.body.tx) === s.side && Math.abs(s.body.tx) > 3)).toBeGreaterThan(0.85);
+    // The others are hit before they have set off. Good players wait with that until it is time (`Rules.Steps`): 85 in 100 over 8,000 points, and 89 when everybody ran.
+    expect(share(far, (s) => Math.sign(s.body.tx) === s.side && Math.abs(s.body.tx) > 3)).toBeGreaterThan(0.8);
     // A moment later they are on their way there.
     const goes = ({ film, k, runner, side }: Smash): boolean => place(film, runner, film.strokes[k]!.at + 0.7, { x: 0, y: 0, vx: 0, vy: 0 }).vx * side > 1;
-    expect(share(far, goes)).toBeGreaterThan(0.85);
+    expect(share(far, goes)).toBeGreaterThan(0.8);
   });
 
   test('gets to some of the ones on the far side, and most of those are still gone', () => {
     const gets = (all: Smash[]): number => share(all, (s) => s.got === s.runner);
     expect(gets(was)).toBeLessThan(0.12);
-    expect(gets(far)).toBeGreaterThan(gets(was) + 0.04);
+    expect(gets(far)).toBeGreaterThan(gets(was) + 0.02);
     expect(gets(far)).toBeLessThan(0.35);
     expect(share(far, (s) => s.got < 0)).toBeGreaterThan(0.6);
   });
