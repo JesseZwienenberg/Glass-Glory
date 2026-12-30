@@ -472,13 +472,18 @@ Along the line somebody gets past them a little more often (3.3 and 4.8 in 100 a
 - **On a longer way** they still run, but they are slowing down when the others hit (`brakes`): of all who wait, 12 in 100 go faster than 3 metres per second then.
 - **Whoever goes slowly at that moment** has a foot under them (`Body.light`): they read the ball sooner and glide on less, so they are on their way to the other side almost as fast as somebody who stood still (`less`).
 
-It is all of it down to level 1.5, half of the time at level 4 (`neat` throws for it at every ball), and nothing from level 6 on: there they walk and run as they did ("the way they're walking now is good at lower levels"). The one who plays the ball runs to it as before. Per 100 points, before and now:
+It is all of it down to level 1.5, half of the time at level 4 (`neat` throws for it at every ball), and nothing from level 6 on: there they walk and run as they did ("the way they're walking now is good at lower levels"). The one who plays the ball runs to it as before, and so does whoever covers for a partner on a way that is too long for small steps. In 4,800 points at every level, in 100 points where nothing else is said:
 
-| | level 0 | level 1.5 | level 3 | level 4.5 | level 6.5 |
+| Before and now | Level 0 | Level 1.5 | Level 3 | Level 4.5 | Level 6.5 |
 | --- | --- | --- | --- | --- | --- |
-STEPS_TABLE
+| Balls hit past or through two players at the net, of 100 | 3.4, 1.8 | 2.6, 1.5 | 2.8, 1.8 | 2.3, 1.7 | 2.9, 3.0 |
+| Balls that nobody touches | 28, 20 | 27, 20 | 25, 20 | 25, 21 | 23, 22 |
+| Last long steps | 23, 19 | 23, 18 | 18, 16 | 15, 14 | 10, 11 |
+| Won by the pair at the net, of 100 | 65, 66 | 64, 66 | 66, 65 | 68, 68 | 69, 69 |
+| Won by the pair that serves | 66, 66 | 65, 64 | 68, 66 | 70, 69 | 69, 69 |
+| Strokes in a point | 9.0, 10.2 | 9.0, 10.1 | 8.0, 8.8 | 7.2, 7.4 | 6.4, 6.4 |
 
-So the net is worth what it was, and points last a stroke longer at the top. Against a pair without small steps, one with them wins 52.5 points in 100 at level 0 and 50.6 at level 3.
+So the net is worth what it was, and points last a stroke longer at the top. Against a pair without small steps, one with them wins 53 points in 100 at level 0, 51 at level 3 and 50 at level 4.5. (`game.sh` and `ab.sh` from `levels/checks/steps` on the project files.)
 
 **A change of mind.** `r.turn(seat, at, x, y)` sends a player whose pair has just hit somewhere else, from `at` seconds after that hit. `Body.since` is the moment the numbers of that body belong to, and `bodyAt` takes it into account, so nothing else has to know. Chances for the other pair that have gone by before `at` are closed, because time has passed. `r.line` (net, middle or back) and `r.landX` say where the hitting pair is going; `usualLine` in `src/match/options.ts` turns them into a spot for one seat. The AI does not use this: it decides once, at the hit. On average that is as good as the best of the three lines, a place 1.5 metres to the side costs 6 points of chance.
 
