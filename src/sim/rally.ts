@@ -756,7 +756,9 @@ export class Rally {
   /** From `at` seconds after the last hit player `i` goes to (x, y), unless that is where they are going already. */
   private go(i: number, at: number, x: number, y: number): boolean {
     const b = this.bodyOf(i, at);
-    if (Math.hypot(b.tx - x, b.ty - y) < SAME_PLACE && !inHaste(b, this.ctx.seats[i]!.legs, at)) return false;
+    // Unless they were about to run in for a smash: that is off now.
+    const waits = this.ctx.rules >= Rules.Home && this.later[i] !== null;
+    if (!waits && Math.hypot(b.tx - x, b.ty - y) < SAME_PLACE && !inHaste(b, this.ctx.seats[i]!.legs, at)) return false;
     this.turn(i, at, x, y);
     this.unhurried(i);
     return true;
