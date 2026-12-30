@@ -1,7 +1,7 @@
 /** One smash with one bar of topspin, from flat to a kick that leaves over the side. */
 import { describe, expect, test } from 'vitest';
 import { listed, plainTarget, shotsAt, spinOf, waysOf } from '../src/match/options.ts';
-import { FLAT, KICK, barOf, buttonOf, climbOf, mostBar, smashNote, smashSays, smashTarget, turnBar, withBar } from '../src/match/smash.ts';
+import { FLAT, KICK, barOf, buttonOf, climbOf, comesHome, mostBar, smashNote, smashSays, smashTarget, turnBar, withBar } from '../src/match/smash.ts';
 import { Kind } from '../src/sim/contact.ts';
 import { contextOf, playBy } from '../src/sim/context.ts';
 import { Rules } from '../src/sim/craft.ts';
@@ -166,6 +166,7 @@ describe('the list', () => {
       for (const climb of [0, 0.3, 1]) {
         expect(smashNote(v, climb).length).toBeLessThan(50);
         expect(smashSays(v, 1, climb).length).toBeLessThan(75);
+        expect(smashSays(v, 1, climb, true).length).toBeLessThan(75);
       }
   });
 
@@ -195,6 +196,25 @@ describe('the list', () => {
     for (const level of [0, 2, 3]) expect(says(level), `${level}`).toBe('Your usual kick: it jumps for the side.');
     for (const level of [7, 7.6]) expect(says(level), `${level}`).toContain('too little spin yet');
   });
+});
+
+test('says that a kick can also come home, to strong players close to the net who have time for it', () => {
+  const share = (level: number, near: number, far: number): number => {
+    let [n, home] = [0, 0];
+    for (const { r, at } of smashes(level, 150, true)) {
+      const c = r.contacts[at]!;
+      if (Math.abs(c.y) < near || Math.abs(c.y) > far || c.unready > 0.3 || c.walls > 0) continue;
+      n++;
+      if (comesHome(r, at)) home++;
+    }
+    expect(n).toBeGreaterThan(5);
+    return home / n;
+  };
+  expect(share(0, 1.5, 4)).toBeGreaterThan(0.8);
+  expect(share(0, 6.5, 9)).toBe(0);
+  expect(share(5, 1.5, 9)).toBe(0);
+  expect(smashSays(KICK, 1, 1, true)).toContain('home hard through the middle');
+  expect(smashSays(KICK, 1, 0.2, true)).toContain('too little spin yet');
 });
 
 describe('halfway from flat to a kick', () => {
