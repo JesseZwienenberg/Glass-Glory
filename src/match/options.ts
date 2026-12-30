@@ -244,9 +244,9 @@ export function usualPower(r: Rally, shot: Shot): number {
 /** That power, for whoever has a rating of `full` or better, and from which rating on there is nothing of it. */
 export const FIRM = { power: 0.25, full: 3, none: 6 };
 
-/** Whether this is a ball to wait with that shot for an easier one: it comes low and fast, so a lob easily falls short and a soft ball comes up. */
+/** Whether this is a ball to wait with that shot for an easier one: it comes low and fast, so a lob easily falls short and a chiquita comes up. A soft drive does too, but nothing wins more off such a ball from level 3 on. */
 export const wantsEasier = (c: Contact, ch: Choice): boolean =>
-  c.lunge === 0 && c.kind !== Kind.Outside && c.pressed > PRESSED && (ch.shot === 'lob' || ch.shot === 'chiquita' || ((ch.shot === 'ground' || ch.shot === 'return') && powerOf(ch) <= POWER_OF.safe));
+  c.lunge === 0 && c.kind !== Kind.Outside && c.pressed > PRESSED && (ch.shot === 'lob' || ch.shot === 'chiquita');
 
 /**
  * Where a power is on the bar, from -1 to 1. A volley is a punch: its pace hardly changes between a drop and a firm one, and most of it is in the last
