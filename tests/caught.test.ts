@@ -174,13 +174,16 @@ describe('a smash that flies back over the net', () => {
       }
       return can / back;
     };
-    const [best, third, fair] = [often(0), often(3), often(4.5)];
-    console.log(best, third, fair, often(0, Rules.Blunt), often(3, Rules.Blunt));
+    const [best, third, fair] = [often(0, Rules.Blunt), often(3, Rules.Blunt), often(4.5)];
     // One in three: the others were too far away.
     expect(best).toBeGreaterThan(0.27);
     expect(third).toBeLessThan(0.8 * best);
     expect(third).toBeGreaterThan(0.08);
     expect(fair).toBe(0);
+    // Since `Rules.Home` the best smash home comes back so fast that even somebody who waits for it at the net can only jump for one in seven.
+    const now = often(0);
+    expect(now).toBeGreaterThan(0.08);
+    expect(now).toBeLessThan(best);
     expect(often(4.5, Rules.Passed)).toBeGreaterThan(0.1);
   });
 

@@ -97,9 +97,10 @@ export const boastable = (speed: number, time: number): boolean => speed <= BEHI
 /**
  * A hard ball at whoever is at the back, `from` this many metres from the net. It is too fast for a stroke (see `lateFor`), but the racket is there in time, up to `high` metres: they put it in
  * front of the ball before that gets to the glass, and that is all. So it is a reflex, `reflex` of one at the least. It counts for `worth` of the comfort of any other ball,
- * and only when there is no way that is better than `LAST_DITCH.enough`: whoever can wait for it to come off the glass does that.
+ * and only when there is no way that is better than `LAST_DITCH.enough`: whoever can wait for it to come off the glass does that. A kick that is hard enough to fly home or out (`KICK`) bounces in front of them
+ * and then goes up a little: right off the `turf` they get a racket on one that is higher than `low`, when they are there `spare` seconds before it.
  */
-export const BRACE = { from: 5.5, high: 1.5, low: 0.4, worth: 0.1, reflex: 0.8 };
+export const BRACE = { from: 5.5, high: 1.5, low: 0.4, turf: { low: 0.45, reflex: 1, spare: 0.22 }, worth: 0.1, reflex: 0.8 };
 /**
  * A ball that is just out of reach: with a last long step and everything stretched they get a racket on it after all, `Legs.lunge` metres further than for a stroke. Only for a ball
  * that they can't get in any better way than `enough`, no higher than `high`, and the last bit of the way takes a second for every `speed` metres. It counts for `worth` of the comfort of any other
@@ -692,12 +693,12 @@ export function findContacts(
     }
     if (slack <= 0) {
       // The legs are in time and the stroke is not: at the back they still get a racket in front of it.
-      if (f.braced && late > 0 && slack + late > 0 && stage === 0 && depth > BRACE.from && z < BRACE.high && z > BRACE.low) {
-        const score = BRACE.worth * heightScore(kind, z, f.arm);
-        if (score > stopScore[kind]!) {
-          stopScore[kind] = score;
-          stopIndex[kind] = i;
-          stopSlack[kind] = slack + late;
+      if (f.braced && late > 0 && slack + late > 0 && depth > BRACE.from && z < BRACE.high && (stage === 0 ? z > BRACE.low : f.kick && stage === 1 && z > BRACE.turf.low && slack + late > BRACE.turf.spare)) {
+        const score = BRACE.worth * heightScore(Kind.Volley, z, f.arm);
+        if (score > stopScore[Kind.Volley]!) {
+          stopScore[Kind.Volley] = score;
+          stopIndex[Kind.Volley] = i;
+          stopSlack[Kind.Volley] = slack + late;
         }
         continue;
       }
@@ -817,7 +818,7 @@ export function findContacts(
     c.comfort = score;
     c.time = c.t - read;
     c.reflex = f.human && (k === Kind.Volley || k === Kind.Ground) ? reflexOf(c.time - armTime(Math.min(legs.stretch, Math.hypot(c.x - body.x, c.y - body.y)), c.z) - (c.lunge * legs.lunge) / LAST_DITCH.speed, f.ready) : 0;
-    if (stopScore[k]! > 0) c.reflex = Math.max(BRACE.reflex, c.reflex);
+    if (stopScore[k]! > 0) c.reflex = Math.max(stage > 0 ? BRACE.turf.reflex : BRACE.reflex, c.reflex);
     c.scant = f.human && (k === Kind.Overhead || (k === Kind.High && c.walls === 0)) ? scantOf(c.time, k === Kind.High ? Infinity : -c.vz, f.drops) : 0;
     c.brisk = f.drops && ((k === Kind.Overhead && -c.vz < DROPS.falls) || ((k === Kind.Overhead || (k === Kind.High && c.walls === 0)) && c.time < DROPS.time));
     c.walk = walkingUp(trail?.[0] ?? body, trail ? body : null, legs, c.t, back);

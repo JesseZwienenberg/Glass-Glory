@@ -9,8 +9,8 @@ export type Worth = readonly [top: number, more: number];
  * Over people who had just come to the net a kick won 53 there, and a bandeja into the space behind them 70. Fitted on rollouts by
  * `npm run train:overheads`, which has to run again after `npm run train`.
  *
- * What a bandeja is worth is by hand since `Rules.Viper`: 0.05 more than the fit said. Computer players hit it twice as often with that, and win as much (28,000 points at
- * level 0 and at 3). With 0.12 more they lose (49 in 100 at level 0). Professional men hit it for 56 of 100 overheads.
+ * What a bandeja is worth is by hand: 0.05 more than the fit said since `Rules.Viper`, and 0.1 since `Rules.Home`. Computer players hit it four times as often with that (33 in
+ * 100 points at level 0, and 7 without it) and win as much (12,000 points at level 0 and at 3). Professional men hit it for 56 of 100 overheads.
  */
 export interface Overheads {
   shot: Partial<Record<Shot, Worth>>;
@@ -38,7 +38,7 @@ export const OVERHEADS: Overheads = {
     kick: [-0.019, 0.129],
     rulo: [0, 0.001],
     vibora: [0.037, 0.023],
-    bandeja: [0.003, 0.022],
+    bandeja: [0.103, 0.022],
   },
   air: [0.05, -0.05],
   past: [0.006, -0.045],

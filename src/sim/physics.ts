@@ -379,11 +379,11 @@ export function glassOn(ph: Physics, into: number, share: number, x: number): nu
 export const KICK = {
   /** Through the middle: it is back over the net a second after the glass. */
   home: { from: 18.2, over: 1.8, back: 12, up: 5.6 },
-  /** Into the corner, `middle` to `corner` metres from the middle of the court, and going that way (`goes`, m/s along the glass): out over the side, before it gets to the net. */
-  out: { from: 12.5, over: 3, back: 7.6, up: 7.2, middle: 2.6, corner: 3.2, goes: { from: 1, to: 2.5 } },
+  /** Into the corner, `middle` to `corner` metres from the middle of the court, and going that way (`goes`, m/s along the glass): out over the side, before it gets to the net. At `usual` m/s into the glass it comes down beside the gate; `harder` than that further on, up to `more` m/s, and softer short of it. */
+  out: { from: 12.5, over: 3, back: 7.1, up: 7.2, usual: 17, harder: { by: 0.8, less: 1.8, more: 1 }, middle: 2.6, corner: 3.2, goes: { from: 1, to: 2.5 } },
   /** What is not hit hard enough: no faster and no higher than this. */
   stays: { back: 6.5, up: 4 },
-  along: 1.9,
+  along: 1.4,
 };
 /** Speeds of a ball right after the back glass, in m/s: along the glass, away from it and up. */
 export interface OffGlass {
@@ -401,10 +401,10 @@ export function hardEnough(into: number, aside: number, x: number, room = 0): nu
   return ramp(Math.abs(into), from - room, from + mix(KICK.home.over, KICK.out.over, side) + room);
 }
 /** What `KICK` makes of a ball that would come off the glass with `v`, for one that got there going outwards with `aside`, `x` metres from the middle, and that is `hard` enough. */
-export function kicked(climber: number, hard: number, aside: number, x: number, v: OffGlass): void {
+export function kicked(climber: number, hard: number, into: number, aside: number, x: number, v: OffGlass): void {
   const { home, out, stays, along } = KICK;
   const side = sideways(x, aside);
-  v.back += climber * (mix(Math.min(v.back, stays.back), mix(home.back, out.back, side), hard) - v.back);
+  v.back += climber * (mix(Math.min(v.back, stays.back), mix(home.back, out.back + Math.max(-out.harder.less, Math.min(out.harder.more, out.harder.by * (Math.abs(into) - out.usual))), side), hard) - v.back);
   v.up += climber * (mix(Math.min(v.up, stays.up), mix(home.up, out.up, side), hard) - v.up);
   const most = Math.min(Math.abs(aside), along);
   if (Math.abs(v.along) < most) v.along += climber * hard * (Math.sign(aside) * Math.sign(x) * most - v.along);
@@ -761,7 +761,7 @@ function touch(out: Flight, ph: Physics, hit: number, dir: number, t: number, rn
       OFF.along = glassAlong(ph, B[0]!, climber);
       OFF.back = -(B[1]! + ny * glassOn(ph, speedIn, along, x)) * Math.sign(y);
       OFF.up = B[2]!;
-      if (ph.homes && climber > 0) kicked(climber, hardEnough(speedIn, aside, x), aside, x, OFF);
+      if (ph.homes && climber > 0) kicked(climber, hardEnough(speedIn, aside, x), speedIn, aside, x, OFF);
       B[0] = OFF.along;
       B[1] = ny * OFF.back;
       B[2] = OFF.up;

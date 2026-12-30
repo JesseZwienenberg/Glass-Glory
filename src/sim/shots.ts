@@ -957,7 +957,7 @@ const INTO_NET = 1.5;
 /** What a volley with the arm stretched all the way out loses of the pace that it has more than a usual one. */
 export const STRAIN = { pace: 0.85 };
 
-/** A smash with everything behind it takes somebody who is under the ball in time: with a `comfort` below `from` it loses pace, up to the share `less` at `to`. Then it seldom flies home or out any more, see `KICK`. */
+/** A smash with everything behind it takes somebody who is under the ball in time: with a `comfort` below `from` it loses pace, up to the share `less` at `to`, and just as much for a ball that is as `scant` as this: it came fast, or it hardly drops yet. Then it seldom flies home or out any more, see `KICK`. */
 export const READY = { from: 0.65, to: 0.42, scant: 0.4, less: 0.22 };
 
 /** Speed over the ground this player gives the shot, in m/s. */

@@ -208,7 +208,7 @@ export function foreseeReply(
         const outwards = at < 0 ? -aside : aside;
         // It is one of two things, and on paper the more likely one.
         flies = climber * hardEnough(ud - HEAVY.drag, outwards, at, HEAVY.room + HEAVY.loose * loose);
-        kicked(climber, flies >= 0.5 ? 1 : 0, outwards, at, goes);
+        kicked(climber, flies >= 0.5 ? 1 : 0, ud - HEAVY.drag, outwards, at, goes);
         if (ux !== 0) across = goes.along / ux;
         off = (0.94 * goes.back) / ud;
         rise = goes.up;

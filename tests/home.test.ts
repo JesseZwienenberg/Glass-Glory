@@ -163,8 +163,8 @@ describe('a pair whose lob is about to be smashed', () => {
   test('stays back when the smash comes from too far away for that, and among beginners', () => {
     for (const { r } of moments(0, 80)) {
       const c = r.contacts[Kind.Overhead]!;
-      if (r.incoming !== 'lob' || !c.ok || r.contacts[Kind.High]!.ok || Math.abs(c.y) <= DASH.near) continue;
-      expect(r.later.every((b) => !b)).toBe(true);
+      if (r.incoming !== 'lob' || r.guarded || !c.ok || r.contacts[Kind.High]!.ok || Math.abs(c.y) <= DASH.near + 0.6) continue;
+      expect(r.later.some((b) => b && Math.abs(b.ty) < FLIES.near)).toBe(false);
     }
     let [n, runs] = [0, 0];
     for (const { r } of moments(7.5, 200)) {

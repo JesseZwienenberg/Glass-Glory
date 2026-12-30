@@ -1,5 +1,5 @@
 import { sideOf, zoneOf, type PointContext, type Seat } from './context.ts';
-import { Contact, KINDS, Kind, findContacts, placeFor, standAt, type ContactKind } from './contact.ts';
+import { Contact, FLIES, KINDS, Kind, findContacts, placeFor, standAt, type ContactKind } from './contact.ts';
 import { HALF_WIDTH, facing, partnerOf, teamOf, type Team } from './court.ts';
 import { CRAFT, Rules } from './craft.ts';
 import { BACK, DASH, LOOKOUT, MID, NET, SHORT_LOB, TOGETHER, coverSpot, heldLine, homeOf, lineAfter, lineDepth, spotX, type Called, type Line, type Shout } from './formation.ts';
@@ -90,7 +90,7 @@ interface InAir {
   heavy: number;
 }
 
-const newBody = (): Body => ({ x: 0, y: 0, vx: 0, vy: 0, delay: 0, tx: 0, ty: 0, since: 0, steered: false, pace: 1, out: false, over: 0, bow: 0, keeps: false });
+const newBody = (): Body => ({ x: 0, y: 0, vx: 0, vy: 0, delay: 0, tx: 0, ty: 0, since: 0, steered: false, pace: 1, out: false, over: 0, bow: 0, keeps: false, on: false });
 
 function copyBody(a: Body, b: Body): void {
   a.x = b.x;
@@ -107,6 +107,7 @@ function copyBody(a: Body, b: Body): void {
   a.over = b.over ?? 0;
   a.bow = b.bow ?? 0;
   a.keeps = b.keeps ?? false;
+  a.on = b.on ?? false;
 }
 
 /** How much the best way to take this ball is a middle ball: 1 on the centre line, 0 near a side. */
@@ -571,6 +572,7 @@ export class Rally {
       }
       b.steered = false;
       b.pace = 1;
+      b.on = false;
       this.run[i] = this.run[i]! + Math.hypot(b.x - ox, b.y - oy);
     }
     this.time += c.t;
@@ -1092,6 +1094,7 @@ export class Rally {
     for (const i of [a, b]) {
       const body = bodies[i]!;
       body.delay = readDelay(ctx, i, body, this.hitter, awaited(ctx, c, body, stroke.read), surprise);
+      body.on = ctx.rules >= Rules.Home && !serve && Math.abs(body.ty) < FLIES.near;
       if (ctx.rules >= Rules.Brake) brake(body);
     }
     if (!serve) this.notice(team, ch.tx);
@@ -1201,7 +1204,7 @@ export class Rally {
   private dash(team: Team): void {
     const { bodies, ctx } = this;
     const near = DASH.near - DASH.less * ctx.seats[this.hitter]!.green;
-    const o = [Kind.Overhead, Kind.High].map((k) => this.contacts[k]!).find((c) => c.ok && !c.brisk && c.comfort >= DASH.comfort && Math.abs(c.y) <= near);
+    const o = [Kind.Overhead, Kind.High].map((k) => this.contacts[k]!).find((c) => c.ok && c.comfort >= DASH.comfort && Math.abs(c.y) <= near);
     if (!o) return;
     const { line } = this.called[team];
     if (line === BACK) return;

@@ -111,17 +111,18 @@ describe('the bar of a smash', () => {
 
   test('leaves over the side for the very best with a full kick from close to the net, and never flat', () => {
     const over = [0, 0, 0];
-    for (const { r, at } of smashes(0, 60, true)) {
-      if (Math.abs(r.contacts[at]!.y) > 4) continue;
+    for (const { r, at } of smashes(0, 200, true)) {
+      // Without the time to get under it nobody has the pace for that.
+      if (Math.abs(r.contacts[at]!.y) > 4 || r.contacts[at]!.unready > 0.3) continue;
       over[2]!++;
       for (const [i, v] of [FLAT, KICK].entries()) {
         const [tx, ty] = smashTarget(r, at, v);
-        if (previewShot(r, withBar(smash({ contact: at, tx, ty }), v)).flight.leftT < Infinity) over[i]!++;
+        if (previewShot(r, withBar(smash({ contact: at, tx, ty, power: 1 }), v)).flight.leftT < Infinity) over[i]!++;
       }
     }
     expect(over[2]).toBeGreaterThan(10);
     expect(over[0]).toBe(0);
-    expect(over[1]! / over[2]!).toBeGreaterThan(0.6);
+    expect(over[1]! / over[2]!).toBeGreaterThan(0.7);
   });
 });
 

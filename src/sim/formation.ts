@@ -35,10 +35,10 @@ export const LOOKOUT = { sees: 0.55, waits: { x: 3.5, y: 1.2 }, covers: { x: -1,
  * A short lob is about to be smashed, and everybody sees it `sees` seconds after it was hit (Jesse: "one of them is already running to the net, the other one stays back"). Hit hard enough that ball is back over the net, or out over the
  * side, a second after the glass, so whoever waits for it at the back never gets it. One of the pair runs to the net before it is hit: `runs` is where to, on their own side of the court, and from there they catch it at the net or go
  * out through the gate after it. That is whoever is across from the smasher, where most of them leave, unless their partner is there `sooner` seconds earlier. The other one stays back, `stays`, for a block or for a smash that isn't one.
- * `both` is how often they both go. It counts for a ball that is taken at most `near` metres from the net, `less` closer for somebody as green as a level 8, with a `comfort` that allows a real smash.
+ * `both` is how often they both go. It counts for a ball that is taken at most `near` metres from the net, `less` closer for somebody as green as a level 8, with a `comfort` that allows a real smash: against a worse one whoever ran in wins less than whoever stayed.
  * And when it is too late they both stay: there have to be `before` seconds between the smash and the moment that they are at the net at the most, and `ahead` seconds to run before it. Whoever has time enough doesn't go before they have to: they are still running when it is hit, and there `lands` seconds later.
  */
-export const DASH = { sees: 0.35, runs: { x: 1.1, y: 1.7 }, stays: { x: 1.7, y: 7.9 }, sooner: 0.35, both: 0.12, near: 6.1, less: 5.4, comfort: 0.35, before: 1.35, ahead: 0.15, lands: 0.6 };
+export const DASH = { sees: 0.35, runs: { x: 1.1, y: 1.7 }, stays: { x: 1.7, y: 7.9 }, sooner: 0.35, both: 0.12, near: 6.1, less: 5.4, comfort: 0.5, before: 1.35, ahead: 0.15, lands: 0.6 };
 
 export const MID_DEPTH = 5.4;
 export const BACK_DEPTH = 8.2;
