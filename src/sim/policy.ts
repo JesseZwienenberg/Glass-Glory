@@ -1,5 +1,5 @@
 import { sideOf, zoneOf, type PointContext, type Seat } from './context.ts';
-import { Contact, KINDS, Kind, jamOf, pinnedOf, roomScore, rushOf, type ContactKind } from './contact.ts';
+import { Contact, KINDS, Kind, jamOf, pinnedOf, pressedOf, roomScore, rushOf, type ContactKind } from './contact.ts';
 import { GATE, GATE_HEIGHT, HALF_LENGTH, HALF_WIDTH, facing, SIDE_GLASS_FROM, netHeight, sideFenceHeight, teamOf } from './court.ts';
 import { bodyAt, timeToReach, type Body, type Spot } from './movement.ts';
 import { OVERHEADS, OVERHEADS_HUNG, OVERHEADS_BEFORE, OVERHEADS_FREE, OVERHEADS_SELDOM, type Overheads, type Worth } from './overheadWeights.ts';
@@ -44,6 +44,7 @@ import {
   FAMILIES,
   STRAIGHT,
   straightBack,
+  strays,
   strokeOf,
   type Idea,
   type RiskSpec,
@@ -326,6 +327,7 @@ function judge(ctx: PointContext, team: number, c: Contact, s: Stroke, kind: Con
   for (let j = 0; j < FEATURE_COUNT; j++) v += w[j]! * F[j]!;
   if (ctx.rules >= Rules.Reflex) v += (FAMILIES[spec.family] === 'overhead' ? 0 : NO_TIME.theirs * q * reply.reflex) - NO_TIME.mine * p * c.reflex;
   if (ctx.rules >= Rules.Rise) v += overheadExtra(ctx.rules >= Rules.Home ? OVERHEADS : ctx.rules >= Rules.Viper ? OVERHEADS_HUNG : ctx.rules >= Rules.Pinned ? OVERHEADS_SELDOM : ctx.rules >= Rules.Between ? OVERHEADS_FREE : OVERHEADS_BEFORE, seats, spec.name, kind, Math.abs(c.y), land, foes[reply.who === first ? 0 : 1]);
+  if (ctx.rules >= Rules.Patient && FAMILIES[spec.family] === 'drive') v += q * (PRESSES.worth * pressedOf(reply.kind, z, depth, reply.speed, s.heavy, CRAFT.pressed) + (spec.name === 'volley' ? PRESSES.back * between(depth, PRESSES.from, PRESSES.to) : 0));
   if (ctx.rules >= Rules.Home && isLob(spec) && reply.kind === Kind.Overhead) v -= q * PUNISHED.costs * (1 - between(reply.depth, PUNISHED.short, PUNISHED.deep)) * Math.max(0, 1 - seats[reply.who]!.green / PUNISHED.green);
   if (!c.strewn || kind !== Kind.Outside) return v;
   return isLob(spec) ? v + p * (ALONG.at + ALONG.on * tx * Math.sign(c.x)) : v - THROUGH;
@@ -351,6 +353,12 @@ const IN_THE_AIR = [0.06, 0.04, -0.025, 0, -0.05, 0, 0, 0, 0, 0, 0];
  * smash at somebody they already thought enough.
  */
 const NO_TIME = { theirs: 0.1, mine: 0.05 };
+
+/**
+ * What a ball that isn't an overhead is `worth` when it keeps coming, low and fast (see `CRAFT.pressed`), so that they can hardly lob it or play it at the feet of the two at the net: the fit is from before `Rules.Patient`. And what a volley is worth that they
+ * have to play from far `back`, in full `to` metres from their net and nothing at `from`: by itself that wins as much as a short one, but whoever plays short every time soon has them at the net.
+ */
+export const PRESSES = { worth: 0.12, back: 0.06, from: 4, to: 7 };
 
 /**
  * The fit also misses that whoever plays it low through the gate is still outside when it comes back, and mostly too soon. They thought to win
@@ -446,8 +454,10 @@ function meetsGlass(c: Contact, tx: number, ty: number, aim: number): number {
   return cdf((Math.abs(c.y) - along - SIDE_GLASS_FROM) / (((room * room + along * along) / room) * aim + 0.03));
 }
 
-/** What luck does to the height of an awkward ball on average. */
+/** What luck does to the height of an awkward ball on average, and to how short a lob off a ball that keeps coming falls. */
 const MEAN_RISE = 0.4;
+/** Where a ball that is meant for `ty` comes down on average. */
+const comesDown = (c: Contact, s: Stroke, ty: number): number => (c.pressed === 0 ? ty : ty + Math.sign(ty) * strays(c, s, MEAN_RISE));
 
 /** Fills `arc` for a stroke, chance to land in included. */
 function weighArc(c: Contact, s: Stroke, tx: number, ty: number, strain: number): void {
@@ -468,8 +478,9 @@ export function estimate(r: Rally, ch: Choice): number {
   const c = r.contacts[ch.contact]!;
   foresee(r, team, c.t);
   strokeOf(seat.skills, ch, stroke, dropsFrom(c));
-  weighArc(c, stroke, ch.tx, ch.ty, strainOf(r, seat, ch.tx));
-  return judge(r.ctx, team, c, stroke, ch.contact, ch.tx, ch.ty);
+  const ty = comesDown(c, stroke, ch.ty);
+  weighArc(c, stroke, ch.tx, ty, strainOf(r, seat, ch.tx));
+  return judge(r.ctx, team, c, stroke, ch.contact, ch.tx, ty);
 }
 
 const shotNoise = new Float64Array(SHOTS.length);
@@ -626,14 +637,15 @@ export function decide(r: Rally, out: Choice, habit: Habit | null = null): Choic
           const over = i < spots || i >= spots + outs ? null : i === spots + 2 ? ([homeward(c.x), HOMEWARD] as const) : outs === 3 ? outOver(c.x, side) : ([overSide(c.x, side), OVER_SIDE] as const);
           const tx = back ? straightBack(c, STRAIGHT.deep) : inGap ? (foes[0].x + foes[1].x) / 2 : over ? over[0] : at ? at.x : targets[i]![0] * facing(team);
           const ty = back ? STRAIGHT.deep * facing(team) : inGap ? (foes[0].y + foes[1].y) / 2 + FEET * facing(team) : over ? over[1] * facing(team) : at ? at.y + FEET * facing(team) : (targets[i]![1] + (targets[i]![1] > 8 ? deeper : 0)) * facing(team);
-          weighArc(c, stroke, tx, ty, groove ? strainOf(r, seat, tx) : strain);
+          const lands = comesDown(c, stroke, ty);
+          weighArc(c, stroke, tx, lands, groove ? strainOf(r, seat, tx) : strain);
           let own =
             taste +
             noise * 0.45 * rng.tri() +
             memory.zones[zoneOf(team, tx, lob)]!;
           // Even a perfect answer to this ball would not make up for the chance to miss it.
           if (arc.inChance * BEST_CASE + own <= topValue[TOP - 1]!) continue;
-          const worth = judge(ctx, team, c, stroke, k as ContactKind, tx, ty);
+          const worth = judge(ctx, team, c, stroke, k as ContactKind, tx, lands);
           own += execution * tacticBonus(ctx, team, idea, tx, depth);
           const v = worth + own;
           if (v <= topValue[TOP - 1]!) continue;
@@ -685,9 +697,10 @@ export function decide(r: Rally, out: Choice, habit: Habit | null = null): Choic
       swing.power = power;
       swing.spin = spin;
       strokeOf(seat.skills, swing, stroke, dropsFrom(c));
-      weighArc(c, stroke, tx, ty, strain);
+      const lands = comesDown(c, stroke, ty);
+      weighArc(c, stroke, tx, lands, strain);
       const daring = power > from! ? mind.bold : power < from! ? -mind.bold * 0.5 : 0;
-      return judge(ctx, team, c, stroke, k, tx, ty) + topNoise[i]! + daring + noise * 0.35 * rng.tri();
+      return judge(ctx, team, c, stroke, k, tx, lands) + topNoise[i]! + daring + noise * 0.35 * rng.tri();
     };
     let own = topValue[i]!;
     let power = from!;

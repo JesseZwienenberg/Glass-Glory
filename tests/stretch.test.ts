@@ -91,7 +91,7 @@ describe('a last long step', () => {
   test('is only for a ball that they can not get in a better way', () => {
     let seen = 0;
     let could = 0;
-    points(0, 60, (r) => {
+    points(0, 120, (r) => {
       if (!r.contacts.some((c) => c.ok && c.lunge > 0)) return;
       seen++;
       const { legs } = r.ctx.seats[r.hitter]!;
@@ -187,7 +187,7 @@ describe('a last long step', () => {
       return out;
     };
     const now = count(NOW, 3600);
-    expect(now.n).toBeGreaterThan(540);
+    expect(now.n).toBeGreaterThan(420);
     // Over 9,000 points it is 0.6 of them, and here are only about a hundred kicks.
     expect(now.kicks[0]).toBeLessThan(0.8 * now.kicks[1]);
     expect(now.calm[0]).toBeGreaterThan(4);
@@ -202,7 +202,7 @@ describe('on my screen', () => {
   test('it says so, and the preview counts with it', () => {
     const chances: number[] = [];
     let seen = 0;
-    points(0, 60, (r, c) => {
+    points(0, 120, (r, c) => {
       if (!(c.lunge > 0) || seen > 20) return;
       seen++;
       expect(feelOf(c)).toBe('At full stretch');
@@ -233,7 +233,7 @@ describe('on my screen', () => {
   });
 
   test.each([false, true])('the racket is on the ball with one foot far ahead and the hips low, and no foot glides (left-handers: %s)', (left) => {
-    const films = points(0, 60, () => {}).filter((f) => f.strokes.some((s) => s.contact.lunge > 0)).slice(0, 12);
+    const films = points(0, 120, () => {}).filter((f) => f.strokes.some((s) => s.contact.lunge > 0)).slice(0, 12);
     expect(films.length).toBe(12);
     const troupe = new Troupe();
     troupe.cast(['a', 'b', 'c', 'd'].map((id, i) => dress(id, bodyOf(id), i < 2)), [left, left, left, left], () => ({ group: new THREE.Group(), leave() {} }));

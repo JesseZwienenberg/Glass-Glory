@@ -180,7 +180,8 @@ describe('a lob with a pair that walks up behind it (`Rules.Between`)', () => {
   test('and hardly ever when it is deep: nobody sees that from far back', () => {
     const { n, gap } = answers(8.8, 250);
     expect(n).toBeGreaterThan(20);
-    expect(gap[1] / n).toBeLessThan(0.05);
+    // Since `Rules.Patient` some of these lobs fall short.
+    expect(gap[1] / n).toBeLessThan(0.1);
   });
 });
 
@@ -204,7 +205,8 @@ describe('what I see of it before I choose', () => {
   test('arrows only for a ball that may come up for real, and most balls have none', () => {
     const marked = seen.filter((s) => s.high > 0);
     expect(marked.length).toBeGreaterThan(20);
-    expect(marked.length / seen.length).toBeLessThan(0.25);
+    // It was 0.17 before `Rules.Patient`: now a soft ball off a good volley has them too.
+    expect(marked.length / seen.length).toBeLessThan(0.3);
     for (const s of marked) {
       expect(s.rise).toBeGreaterThan(0.3);
       // They stand on the net, right above the tape or higher.

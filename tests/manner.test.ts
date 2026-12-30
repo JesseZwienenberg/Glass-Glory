@@ -129,7 +129,9 @@ describe.each([['right', false], ['left', true]] as const)('between two points, 
       if (now.free.distanceTo(now.chest) > long + 0.35) wrong.far++;
       const old = was[seat];
       if (old && t - before < 2 * STEP) {
-        for (const k of ['hand', 'free'] as const) if (now[k].clone().sub(now.chest).distanceTo(old[k].clone().sub(old.chest)) / STEP > 9) wrong.fast++;
+        // Playing the stroke again in the air is the fastest thing anybody does with their hands here.
+        const most = p.act?.what === 'swish' ? 11 : 9;
+        for (const k of ['hand', 'free'] as const) if (now[k].clone().sub(now.chest).distanceTo(old[k].clone().sub(old.chest)) / STEP > most) wrong.fast++;
       }
       if (old && t - before < 2 * STEP && Math.abs(now.turn - old.turn) / STEP > 5) walks.whirls++;
       if (speed > 0.6) {

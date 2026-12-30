@@ -6,7 +6,7 @@ import { brake, timeToReach, type Body } from './movement.ts';
 import { BALL_RADIUS, End, Ev, Flight, free, freeFlight, losesPoint, simulate, type Launch, type OwnGlass, type Physics, type ServeBox } from './physics.ts';
 import { advance, awaited, followDelay, readDelay, readiness, recoverDelay, strainOf, type Choice, type Rally } from './rally.ts';
 import { Rng } from './rng.ts';
-import { comesUp, dropsFrom, flightTime, floatOf, intoNet, newStroke, paceOf, perturb, raised, solveLaunch, spreadFactor, spreadOf, startX, strokeOf, type Spread } from './shots.ts';
+import { comesUp, dropsFrom, flightTime, floatOf, intoNet, newStroke, paceOf, perturb, raised, solveLaunch, spreadFactor, spreadOf, startX, strays, strokeOf, type Spread } from './shots.ts';
 
 /**
  * What the player may see while choosing. Everything here comes from the functions that also
@@ -72,9 +72,17 @@ const draws = new Float64Array(DRAWS * 4);
     }
 }
 
+/**
+ * What luck does to a ball that keeps coming (see `CRAFT.pressed`): in half of the cases nothing, and otherwise one of these standard normal draws, each as likely as the others. Every one of them gets as many of the draws above, side by side, so that they are as even as all together.
+ */
+const LUCK = [0, 0, 0, 0, 0, 0, 0, 0, 0.078, 0.237, 0.402, 0.579, 0.776, 1.01, 1.318, 1.863];
+const PER_LUCK = DRAWS / LUCK.length;
+
 const newLaunch = (): Launch => ({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, wx: 0, wy: 0, wz: 0 });
 const nominal = newLaunch();
 const varied = newLaunch();
+/** What is meant with this much luck: see `LUCK`. */
+const lucky = newLaunch();
 const spread: Spread = { speed: 0, lift: 0, aim: 0, spin: 0, dip: 0, most: Infinity };
 const trial = new Flight();
 const stroke = newStroke();
@@ -100,14 +108,15 @@ function landing(ph: Physics, l: Launch, guess: number, own: OwnGlass): { x: num
 const serveBoxOf = (r: Rally, ch: Choice): ServeBox | null =>
   ch.shot === 'serve' ? { side: (-facing(teamOf(r.hitter)) * (r.fromRight ? 1 : -1)) as 1 | -1 } : null;
 
-/** The launch this player is trying to produce, and `stroke`. Returns the planned time to the target. */
-function plan(r: Rally, ch: Choice, l: Launch): number {
+/** The launch this player is trying to produce, and `stroke`. Returns the planned time to the target. `luck` is what makes a ball that keeps coming fall short or come up. */
+function plan(r: Rally, ch: Choice, l: Launch, luck = 0): number {
   const { skills } = r.ctx.seats[r.hitter]!;
   const c = r.contacts[ch.contact]!;
   strokeOf(skills, ch, stroke, dropsFrom(c));
+  const ty = ch.ty + Math.sign(ch.ty) * strays(c, stroke, luck);
   // At full stretch it goes up in any case, and that is in the picture.
-  const time = raised(flightTime(c, stroke, ch.tx, ch.ty), c, stroke, ch.ty, floatOf(c, stroke));
-  solveLaunch(r.ctx.physics, stroke, c, time, ch.tx, ch.ty, l);
+  const time = raised(flightTime(c, stroke, ch.tx, ty), c, stroke, ty, luck > 0 ? comesUp(c, stroke, luck) : floatOf(c, stroke));
+  solveLaunch(r.ctx.physics, stroke, c, time, ch.tx, ty, l);
   return time;
 }
 
@@ -152,8 +161,16 @@ export function previewShot(r: Rally, ch: Choice, out: Flight = new Flight()): S
   let counted = 0;
   const behind = intoNet(r.contacts[ch.contact]!, ch.shot);
   const [atX, atY] = [new Moments(), new Moments()];
+  const { pressed } = r.contacts[ch.contact]!;
+  const astray = new Moments();
+  Object.assign(lucky, nominal);
   for (let i = 0; i < DRAWS; i++) {
-    Object.assign(varied, nominal);
+    if (pressed > 0 && i % PER_LUCK === 0) {
+      const luck = LUCK[i / PER_LUCK]!;
+      if (luck > 0) plan(r, ch, lucky, luck);
+      astray.add(strays(r.contacts[ch.contact]!, stroke, luck));
+    }
+    Object.assign(varied, lucky);
     perturb(varied, spread, draws[4 * i]!, draws[4 * i + 1]!, draws[4 * i + 2]!, draws[4 * i + 3]!);
     rng.reseed(i);
     simulate(trial, ph, team, varied, rng, serveBox);
@@ -197,6 +214,11 @@ export function previewShot(r: Rally, ch: Choice, out: Flight = new Flight()): S
     xx += dx * dx;
     xy += dx * dy;
     yy += dy * dy;
+  }
+  if (pressed > 0) {
+    // A lob off a ball that keeps coming falls short now and then, and a soft one goes long.
+    middle.y += Math.sign(ch.ty) * astray.mean;
+    yy += astray.spread ** 2;
   }
   if (behind && good) {
     // Into the net: where it gets there, or how close to it on the floor.

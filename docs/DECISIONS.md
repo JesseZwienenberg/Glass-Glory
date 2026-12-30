@@ -731,3 +731,8 @@ One line each: what was chosen, and why.
 - **A kick that I don't aim myself goes to the side where nobody runs**: they see that on the screen anyway, and the side of the runner won 20 points in 100 less.
 - **When a smash home is over the net again, everybody lets it go**: they ran to where it would have died on their own half, for a ball that was gone.
 - **Newly trained weights lost again** (`Rules.Prompt`): at level 0 the present ones win 52 points in 100 against them, at the other levels 49 to 50, and new weights for the overheads were no better either (50). All of them stay.
+- **A good volley is answered low, and no longer with a lob or a chiquita** (Jesse, 30 December: "it is difficult to do a good lob or good chiquita after those volleys. And the thing is to then wait on a relatively easy volley to lob or chiquita and walk up"; `Rules.Patient`): how short a lob landed didn't depend on the volley before it at all. A drive is hardly touched, because there has to be something left to wait with.
+- **Such a lob falls short and doesn't get a wider circle**: it is wide enough already off a low ball, and a lob that goes out ends the point at once, while a short one is something to punish.
+- **Behind a chiquita from the back glass a pair comes as far as the middle first**: from the same balls with the same luck they win as much, and it looks like what Jesse describes. From 6.5 metres and closer they walk on.
+- **It counts at every level and most at the top without a rule for it**: only good players hit those volleys often and well.
+- **Computer players like to press a bit more than it wins them, and only that much**: with 0.12 they win 50.6 points in 100 against the ones without, with 0.3 only 48.

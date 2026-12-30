@@ -1,5 +1,5 @@
 import { GATE, HALF_LENGTH, HALF_WIDTH, facing, netHeight, sideFenceHeight, sideGlassHeight } from './court.ts';
-import { ARM, BY_NET, HOOK, Kind, LEAP, PREPARED, atFoot, awkwardOf, boastable, hardOf, jamOf, lowOf, midwayOf, pinnedOf, rushOf, type Contact } from './contact.ts';
+import { ARM, BY_NET, HOOK, Kind, LEAP, PREPARED, atFoot, awkwardOf, boastable, hardOf, jamOf, lowOf, midwayOf, pinnedOf, pressedOf, rushOf, type Contact } from './contact.ts';
 import { CRAFT, NOW, Rules, averageOf, besides, dialsOf, greenIn, greenOf } from './craft.ts';
 import { freeFlight, type Launch, type Physics } from './physics.ts';
 import { NONE, qualitiesOf, qualityIn, type Qualities } from './qualities.ts';
@@ -381,13 +381,15 @@ export interface Stroke {
   cut: number;
   /** How much harder than usual a drive is, from 0 to 1. */
   drive: number;
+  /** How much of a soft ball it is, that has to come down at the feet of whoever is at the net, from 0 for a drive at the usual power to 1. */
+  gentle: number;
   /** See `ShotSpec.rough`. */
   rough: readonly [number, number, number];
 }
 /** Every other stroke. */
 const FINE = [1, 1, 1] as const;
 
-export const newStroke = (): Stroke => ({ spec: SHOT_SPECS.ground, pace: 0, margin: 0, apex: 0, spread: 1, absorb: 1, top: 0, side: 0, spin: 1, pull: 0, read: 1, recovery: 0, dip: 0, wobble: 1, heavy: 0, hand: 0, most: Infinity, far: 0, through: 0, extra: 0, cut: 0, drive: 0, rough: FINE });
+export const newStroke = (): Stroke => ({ spec: SHOT_SPECS.ground, pace: 0, margin: 0, apex: 0, spread: 1, absorb: 1, top: 0, side: 0, spin: 1, pull: 0, read: 1, recovery: 0, dip: 0, wobble: 1, heavy: 0, hand: 0, most: Infinity, far: 0, through: 0, extra: 0, cut: 0, drive: 0, gentle: 0, rough: FINE });
 
 /** What this swing becomes in these hands. `soft` says whether a drive with hardly any power is a drop shot, see `dropsFrom`. */
 export function strokeOf(k: Skills, ch: Swing, out: Stroke = newStroke(), soft = false): Stroke {
@@ -417,6 +419,7 @@ export function strokeOf(k: Skills, ch: Swing, out: Stroke = newStroke(), soft =
   out.spread *= 1 + (more > 0 ? d.dear : d.cost) * more * (more > 0 ? nerve : 1);
   out.cut = ch.shot === 'volley' ? Math.max(0, more) : 0;
   out.drive = ch.shot === 'ground' && k.rules >= Rules.Force ? Math.max(0, ch.power ?? POWER_OF[ch.risk]) : 0;
+  if (ch.shot === 'ground' || ch.shot === 'return') out.gentle = Math.max(0, Math.min(1, (ch.power ?? POWER_OF[ch.risk]) / POWER_OF.safe));
   out.absorb *= 1 + d.soak * more * (more > 0 ? nerve : 1);
   out.pace *= 1 - d.drain * more;
   out.top = topAt(d, spin);
@@ -487,6 +490,7 @@ export function plainStroke(k: Skills, spec: ShotSpec, swing: RiskSpec, out: Str
   out.extra = 0;
   out.cut = 0;
   out.drive = 0;
+  out.gentle = spec.name === 'chiquita' || spec.name === 'drop' ? 1 : 0;
   out.rough = spec.rough ?? FINE;
   return out;
 }
@@ -532,6 +536,7 @@ function punchOf(skills: Skills, power: number, nerve: number, out: Stroke): voi
   out.most = Infinity;
   out.far = dialsOf(skills.rules).far.less.volley ?? 0;
   out.through = 0;
+  out.gentle = 0;
   out.extra = Math.max(0, 1 - (skills.pace[SHOT_SPECS.volley.id]! * punches[2]!.pace) / out.pace);
   out.rough = FINE;
 }
@@ -684,6 +689,7 @@ export function gauge(p: SimPlayer, c: Contact, rules: Rules = NOW): Contact {
   c.hard = 0;
   c.low = 0;
   c.pinned = 0;
+  c.pressed = 0;
   c.kept = 1;
   c.eased = 1;
   c.unready = 0;
@@ -775,6 +781,10 @@ export function gauge(p: SimPlayer, c: Contact, rules: Rules = NOW): Contact {
     c.pinned = pinnedOf(c.kind, c.z, Math.abs(c.y), pinned) * Math.exp(-pinned.glass * qualitiesOf(p, rules).offGlass);
     c.floats = Math.max(c.floats, pinned.up * c.pinned);
     c.rise = Math.max(c.rise, pinned.rise * c.pinned);
+  }
+  if (rules >= Rules.Patient) {
+    const { pressed } = dials;
+    c.pressed = pressedOf(c.kind, c.z, Math.abs(c.y), c.speed, c.heavy, pressed) * (c.served ? pressed.served : 1) * Math.exp(-pressed.glass * qualitiesOf(p, rules).offGlass);
   }
   if (rules >= Rules.Home && c.kind === Kind.Overhead) c.unready = Math.min(1, Math.max(0, (READY.from - c.comfort) / (READY.from - READY.to), c.scant / READY.scant));
   if (c.flair) m *= signed(c, c.flair);
@@ -1064,7 +1074,16 @@ export function flightTime(c: Contact, s: Stroke, tx: number, ty: number): numbe
 /** How many metres higher over the net this stroke goes every time: see `Contact.floats`. */
 export const floatOf = (c: Contact, s: Stroke): number => (s.apex > 0 ? 0 : c.floats);
 /** How much higher over the net than it was meant this stroke comes up, in metres, for a standard normal draw. */
-export const comesUp = (c: Contact, s: Stroke, luck: number): number => (c.rise === 0 || s.apex > 0 ? 0 : Math.min(HIGHEST_RISE, c.floats + c.rise * (1 - CRAFT.rise.through * s.through) * Math.max(0, luck)));
+export const comesUp = (c: Contact, s: Stroke, luck: number): number => {
+  const soft = Math.max(s.gentle, s.spec.name === 'ground' || s.spec.name === 'return' ? CRAFT.pressed.drive : 0);
+  const rise = c.pressed > 0 ? Math.max(c.rise, CRAFT.pressed.up * c.pressed * soft) : c.rise;
+  return rise === 0 || s.apex > 0 ? 0 : Math.min(HIGHEST_RISE, c.floats + rise * (1 - CRAFT.rise.through * s.through) * Math.max(0, luck));
+};
+/** How many metres further than it was meant this ball comes down, for a standard normal draw: a lob off a ball that keeps coming falls short, and a soft ball goes long. See `CRAFT.pressed`. */
+export const strays = (c: Contact, s: Stroke, luck: number): number =>
+  c.pressed === 0 || luck <= 0 ? 0 : s.spec.name === 'lob' ? -Math.min(SHORTEST, CRAFT.pressed.short * c.pressed * luck) : Math.min(LONGEST, CRAFT.pressed.long * c.pressed * s.gentle * luck);
+const SHORTEST = 4;
+const LONGEST = 3;
 const HIGHEST_RISE = 1.8;
 /** The flight time to the same place for a ball that goes over the net `up` metres higher than one of `time` seconds. */
 export function raised(time: number, c: Contact, s: Stroke, ty: number, up: number): number {

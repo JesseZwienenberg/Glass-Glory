@@ -22,6 +22,7 @@ import {
   solveLaunch,
   spreadFactor,
   spreadOf,
+  strays,
   strokeOf,
   type Spread,
   type Stroke,
@@ -261,6 +262,12 @@ const FREE = { from: 1, to: 9.3 };
  * one they wait halfway if they are closer than `half`, unless it is over `high`: then a smash or a hard volley comes.
  */
 export const EARNED = { near: 4.2, low: 0.65, half: 6.2, high: 1.3 };
+
+/**
+ * Since `Rules.Patient` such a ball also has to be hit from close enough: from at most `near` metres, or `volley` for one out of the air. From further back they come as far as the middle behind it, and look what they get next.
+ * And whoever had to play a ball that kept coming (`Contact.pressed`, more than this) stays back for an easier one.
+ */
+export const PATIENT = { near: 6.5, volley: 4.8, pressed: 0.35 };
 
 const FROM_HIGH: ReadonlySet<Shot> = new Set<Shot>(['bandeja', 'vibora', 'rulo', 'smash', 'kick']);
 /** How high the ball of `flight` is when it gets `depth` metres past the net, in the direction `dir`: 0 when it has bounced before. */
@@ -581,9 +588,12 @@ export class Rally {
     const strokeSeed = hash(this.seed, this.strokes, 1);
     rng.reseed(strokeSeed);
     strokeOf(seat.skills, ch, stroke, dropsFrom(c));
-    const meantTo = flightTime(c, stroke, ch.tx, ch.ty);
-    const time = c.rise > 0 ? raised(meantTo, c, stroke, ch.ty, comesUp(c, stroke, rng.gauss())) : meantTo;
-    solveLaunch(ctx.physics, stroke, c, time, ch.tx, ch.ty, launch);
+    // One draw for both: a soft ball that comes up goes long as well.
+    const luck = c.rise > 0 || c.pressed > 0 ? rng.gauss() : 0;
+    const ty = ch.ty + dir * strays(c, stroke, luck);
+    const meantTo = flightTime(c, stroke, ch.tx, ty);
+    const time = luck ? raised(meantTo, c, stroke, ty, comesUp(c, stroke, luck)) : meantTo;
+    solveLaunch(ctx.physics, stroke, c, time, ch.tx, ty, launch);
     spreadOf(spreadFactor(stroke, c, strainOf(this, seat, ch.tx), ch.tx, ch.ty), spread, stroke);
     perturb(launch, spread, rng.gauss(), rng.gauss(), rng.gauss(), rng.gauss());
 
@@ -592,8 +602,8 @@ export class Rally {
     rng.reseed(flightSeed);
     if (serving) serveBox.side = (-dir * (this.fromRight ? 1 : -1)) as 1 | -1;
     simulate(flight, ctx.physics, team, launch, rng, serving ? serveBox : null);
-    const strays = ctx.physics.astray && ctx.physics.rattles && flight.stray > 0;
-    if (strays) simulate(expected, ctx.physics, team, launch, rng.reseed(flightSeed), serving ? serveBox : null, true);
+    const thrown = ctx.physics.astray && ctx.physics.rattles && flight.stray > 0;
+    if (thrown) simulate(expected, ctx.physics, team, launch, rng.reseed(flightSeed), serving ? serveBox : null, true);
     this.strokes++;
     this.hits[h]!++;
     if (this.history) this.remember(ch, c, flightSeed, serving ? serveBox.side : 0);
@@ -639,7 +649,7 @@ export class Rally {
     this.recoverTo(ch, c, team, dir, time);
 
     // 5. The other pair reads the ball and decides whose it is.
-    this.receive(other, ch, c, strays);
+    this.receive(other, ch, c, thrown);
 
     // 6. By now it is known how much time there is.
     if (ctx.rules >= Rules.Wish) this.settleIn(team);
@@ -974,6 +984,10 @@ export class Rally {
     if (ctx.rules >= Rules.Earned && usual === NET && up && !lob && ch.shot !== 'serve' && !FROM_HIGH.has(ch.shot) && from > EARNED.near) {
       const z = heightAt((Math.abs(oa.y) + Math.abs(ob.y)) / 2, dir);
       if (z > EARNED.low) usual = z > EARNED.high || from > EARNED.half ? BACK : MID;
+    }
+    if (ctx.rules >= Rules.Patient && usual === NET && up && !lob && ch.shot !== 'serve' && !FROM_HIGH.has(ch.shot)) {
+      if (c.pressed > PATIENT.pressed) usual = BACK;
+      else if (from > (ch.shot === 'volley' ? PATIENT.volley : PATIENT.near)) usual = MID;
     }
     this.usual = usual;
     this.exposed = ctx.rules >= Rules.Wish && ctx.rules < Rules.Home && lob && landDepth < SHORT_LOB;

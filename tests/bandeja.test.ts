@@ -64,7 +64,8 @@ describe('a ball that has to be dug out right in front of the back glass', () =>
   });
 
   test.each([['high enough', 0.8, 9], ['with room behind it', 0.35, 6]])('but not when it is %s', (_, z, depth) => {
-    const [now, then] = [context(0), context(0, 1, Rules.Dropping)];
+    // Since `Rules.Patient` such a ball can come up for another reason: see `patient.test.ts`.
+    const [now, then] = [context(0, 1, Rules.Prompt), context(0, 1, Rules.Dropping)];
     expect(ball(now, z, depth).pinned).toBe(0);
     expect(up(now, ball(now, z, depth))).toBeCloseTo(up(then, ball(then, z, depth)), 5);
   });
