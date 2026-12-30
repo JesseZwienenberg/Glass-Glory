@@ -9,7 +9,7 @@ import { DROP_TEXT, HARD_OR_DROP, ONLY_LOB, POWER_TEXT, laterText, shotText } fr
 import { softSays, spinName, spinSays } from '../match/explain.ts';
 import type { Rise } from '../match/film.ts';
 import { FLAT, KICK, barOf, buttonOf, climbOf, homeOf, isSmash, mostBar, smashNote, smashSays } from '../match/smash.ts';
-import { describeContact, dialsOn, fromFoot, onlyLob, powerAt, powerBar, powerOf, shotsAt, usualSpin } from '../match/options.ts';
+import { describeContact, dialsOn, fromFoot, onlyLob, powerAt, powerBar, powerOf, shotsAt, usualPower, usualSpin } from '../match/options.ts';
 import { watching, type Again } from '../app/again.ts';
 import { LOOKING, type Decision, type Held, type Hint, type Play } from '../app/play.ts';
 import { playedFor } from '../match/story.ts';
@@ -303,7 +303,8 @@ function Dials({ p, d }: { p: Play; d: Decision }) {
   const { choice, up } = d;
   const [last, touch] = useState<'power' | 'spin'>('power');
   const lob = SHOT_SPECS[choice.shot].apex > 0;
-  const power = POWER_TEXT.filter((t) => powerOf(choice) >= t.from).at(-1)!;
+  const middle = usualPower(p.session.rally!, choice.shot);
+  const power = POWER_TEXT.filter((t) => Math.max(-1, powerOf(choice) - middle) >= t.from).at(-1)!;
   const { contact } = d.ways.find((w) => w.kind === choice.contact)!;
   const { kind } = SPINS[choice.shot];
   const soft = powerOf(choice) <= -0.75 && (choice.shot === 'volley' || (choice.shot === 'ground' && dropsFrom(contact)));
@@ -315,7 +316,7 @@ function Dials({ p, d }: { p: Play; d: Decision }) {
   return (
     <div class="dials">
       <Dial
-        id="power" name="Power" value={powerBar(choice.shot, p.power.value)} usual={powerBar(choice.shot, 0)} both says={says.power}
+        id="power" name="Power" value={powerBar(choice.shot, p.power.value)} usual={powerBar(choice.shot, middle)} both says={says.power}
         amount={lob ? `${d.height.toFixed(1)} m high` : `${Math.round(d.speed * 3.6)} km/h`}
         set={(v) => { touch('power'); p.setPower(powerAt(choice.shot, v)); }}
       />
