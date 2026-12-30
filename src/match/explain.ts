@@ -9,6 +9,7 @@ import type { PointContext } from '../sim/context.ts';
 import { SOFT_TEXT, SPIN_CUT, SPIN_FAST, SPIN_FLAT, SPIN_TEXT, SPIN_UP, shotNoun } from '../data/shots.ts';
 import type { Judgement, Weighed } from './review.ts';
 import type { Names } from './story.ts';
+import { PRESSED } from './height.ts';
 import { ANOTHER_WAY, FIRM, noTime, powerOf, spinOf, wantsEasier } from './options.ts';
 import { foresee, traitsOf } from './read.ts';
 
@@ -63,6 +64,7 @@ export function hurrySays(r: Rally, ch: Choice): string {
   if (c.kind === Kind.Overhead && c.brisk) return 'Too fast for a bandeja or a víbora: those are for a ball that drops from high up.';
   if (ch.shot === 'boast' || ch.shot === 'sidewall') return '';
   const low = c.midway >= HALFWAY_UP && ch.shot !== 'lob' ? 'From this far back a low ball is hard to keep down: it may come up for them.' : '';
+  if (c.kind === Kind.Outside && ch.shot === 'lob' && c.pressed > PRESSED) return 'On the run outside the court: a lob over the fence easily falls short.';
   // Not in the words of the button that waits for the glass: off the glass it is hardly ever an easier one.
   if (wantsEasier(c, ch)) return ch.shot === 'lob' ? 'It comes low and fast: a lob easily falls short. Keep it low now, and lob an easier one.' : 'It comes low and fast: a soft ball easily comes up. A firm drive is better off this one.';
   if (c.stiff === 0) return low;

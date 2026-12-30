@@ -3,11 +3,11 @@
  * players are at any moment. The engine decided all of it; the film only fills in the time between
  * two strokes. Times are seconds since the film started, places are court coordinates.
  */
-import { Contact, FLIES, Kind, awaits, seesSmash, standAt } from '../sim/contact.ts';
+import { Contact, FLIES, FOLLOWS, Kind, awaits, seesSmash, standAt } from '../sim/contact.ts';
 import { greenOf } from '../sim/craft.ts';
 import { coverSpot, homeOf, type Shout } from '../sim/formation.ts';
 import { BACK_FENCE, GATE_HEIGHT, HALF_LENGTH, HALF_WIDTH, NET_POST, facing, netHeight, pastFence, sideFenceHeight, teamOf, type Team } from '../sim/court.ts';
-import { AFTER, JOG, alongWith, bodyAt, isOutside, jog, outerX, setOff, throughGate, timeToReach, type Body, type Legs, type Spot } from '../sim/movement.ts';
+import { AFTER, JOG, alongWith, bodyAt, isOutside, jog, outerX, outerY, setOff, throughGate, timeToReach, type Body, type Legs, type Spot } from '../sim/movement.ts';
 import { BALL_RADIUS, DOUBTS, End, Ev, Flight, POST, STEP, losesPoint, simulate, type EndKind, type Physics } from '../sim/physics.ts';
 import type { Match } from '../sim/match.ts';
 import { intoNet } from '../sim/shots.ts';
@@ -300,6 +300,8 @@ const THEIRS = 0.5;
 /** Metres from the middle and at least from the net at which somebody watches a ball go out over the side: behind the fence, and out of reach of where it lands. */
 const AT_FENCE = 4;
 const PAST_GATE = 2.6;
+/** Whoever had run in for it does run out after it, and is still this many metres short when it lands. */
+const SHORT_OF = 1.7;
 /** Seconds after the ball is dead before that sinks in, and to run out. */
 const SINKS_IN = 0.08;
 const REST = 0.6;
@@ -345,13 +347,20 @@ function chase(film: Film, r: Rally, s: Stroke, seats: readonly number[]): void 
   // It goes out over the side, and nobody gets there. They go along with it to the glass like whoever does get there, and then to where it leaves:
   // somebody who runs out for nothing ends up beside the ball, and seems to let it drop.
   if (leaves) [x, y] = [Math.sign(out.x) * AT_FENCE, back * Math.max(PAST_GATE, Math.min(9, Math.abs(out.y)))];
+  /** Whoever has gone along with it to that side (`FOLLOWS`) is the one who goes after it, and nobody has to come from the back for that. */
+  const follower = leaves && r.ctx.physics.follows ? seats.find((seat) => awaits(kick, bodyOf(seat))) : undefined;
+  if (follower !== undefined) {
+    const far = Math.max(1e-6, Math.hypot(dx - x, dy));
+    const share = Math.max(0, 1 - SHORT_OF / far);
+    [x, y] = [outerX(x + (dx - x) * share), outerY(dy * share)];
+  }
   for (const seat of seats) {
     const b = bodyOf(seat);
     const legs = film.legs[seat]!;
     const ready = b.since + b.delay + doubt;
     if (leaves) {
       const there = awaits(kick, b);
-      if (seat !== r.steerable) offs[seat] = setOff(there ? b : alongWith(b, wallOf(s).x, along), legs, Math.max(ready, wallOf(s).t + DOUBTS.now), { ...b });
+      if (seat !== r.steerable) offs[seat] = setOff(there ? b : alongWith(b, wallOf(s).x, along), legs, Math.max(ready, wallOf(s).t + DOUBTS.now + (seat === follower ? FOLLOWS.late : 0)), { ...b });
       continue;
     }
     const comes = seat === r.steerable ? 0 : wall && (goesBack || Math.abs(y) < Math.abs(b.y) - FLIES.ahead) ? wall.t + seesSmash(b, goesBack ? 0 : Math.abs(y), r.ctx.physics.prompt) : goesBack && legs.wonder >= 0 ? bounce!.t + legs.wonder : 0;
@@ -365,7 +374,7 @@ function chase(film: Film, r: Rally, s: Stroke, seats: readonly number[]): void 
     const off = offs[seat];
     return { seat, b, off, homeX, across, time: (off?.since ?? 0) + timeToReach(off ?? b, film.legs[seat]!, x, y) + (across ? THEIRS : 0) };
   });
-  const first = runs.reduce((p, q) => (q.time < p.time ? q : p));
+  const first = runs.find((q) => q.seat === follower) ?? runs.reduce((p, q) => (q.time < p.time ? q : p));
   if (gone) {
     const late = (first.off?.since ?? 0) >= gone.t;
     film.over!.chaser = late ? -1 : first.seat;

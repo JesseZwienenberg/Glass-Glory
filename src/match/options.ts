@@ -242,7 +242,7 @@ export const FIRM = { power: 0.25, full: 3, none: 6 };
 
 /** Whether this is a ball to wait with that shot for an easier one: it comes low and fast, so a lob easily falls short and a soft ball comes up. */
 export const wantsEasier = (c: Contact, ch: Choice): boolean =>
-  c.lunge === 0 && c.pressed > PRESSED && (ch.shot === 'lob' || ch.shot === 'chiquita' || ((ch.shot === 'ground' || ch.shot === 'return') && powerOf(ch) <= POWER_OF.safe));
+  c.lunge === 0 && c.kind !== Kind.Outside && c.pressed > PRESSED && (ch.shot === 'lob' || ch.shot === 'chiquita' || ((ch.shot === 'ground' || ch.shot === 'return') && powerOf(ch) <= POWER_OF.safe));
 
 /**
  * Where a power is on the bar, from -1 to 1. A volley is a punch: its pace hardly changes between a drop and a firm one, and most of it is in the last

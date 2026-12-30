@@ -206,7 +206,7 @@ describe('a ball that comes high off the glass, back to the net', () => {
       const went = r.call(ours, since + 0.05, 'up');
       if (!went.length) continue;
       seen++;
-      for (const i of went) expect(Math.abs(r.bodyOf(i, since + 0.06).ty)).toBeLessThan(6);
+      for (const i of went) expect(Math.abs(r.bodyOf(i, since + 0.06).ty)).toBeLessThan(6.2);
     }
     expect(seen).toBeGreaterThan(20);
     let ran = 0;

@@ -1,4 +1,4 @@
-import { ARM, FLIES, Kind, LEAP, MAX_HEIGHT, OVERHEAD_FROM, PREPARED, REFLEX, SHOOTS_UP, armTime, awaits, reflexOf, ripe, scantOf, lateFor, seesSmash, readBy, halfVolleyOf, heightOffGlass, heightScore, roomScore, spare, staysIn, strayOf, type ContactKind } from './contact.ts';
+import { ARM, FOLLOWS, FLIES, Kind, LEAP, MAX_HEIGHT, OVERHEAD_FROM, PREPARED, REFLEX, SHOOTS_UP, armTime, followTo, awaits, reflexOf, ripe, scantOf, lateFor, seesSmash, readBy, halfVolleyOf, heightOffGlass, heightScore, roomScore, spare, staysIn, strayOf, type ContactKind } from './contact.ts';
 import type { Seat } from './context.ts';
 import { HALF_WIDTH, OUTER_LENGTH, OUTER_WIDTH, facing, sideFenceHeight, sideGlassHeight } from './court.ts';
 import { alongWith, setOff, timeToReach, type Body } from './movement.ts';
@@ -121,6 +121,7 @@ function offer(kind: ContactKind, who: number, slack: number, x: number, depth: 
 }
 
 const chaser: Body = { x: 0, y: 0, vx: 0, vy: 0, delay: 0, tx: 0, ty: 0, since: 0 };
+const follower: Body = { x: 0, y: 0, vx: 0, vy: 0, delay: 0, tx: 0, ty: 0, since: 0 };
 const runner: Body = { x: 0, y: 0, vx: 0, vy: 0, delay: 0, tx: 0, ty: 0, since: 0 };
 
 /**
@@ -331,8 +332,16 @@ export function foreseeReply(
   const flight = ud * off;
   for (let k = 0; k < 2; k++) {
     const i = first + k;
-    const b = foes[k as 0 | 1];
+    let b = foes[k as 0 | 1];
     const legs = seats[i]!.legs;
+    // Whoever has run in for it goes along with it.
+    if (ph.follows && kick && awaits(kick, b)) {
+      b = Object.assign(follower, b);
+      b.tx = followTo(cx, start, vx, vd);
+      b.ty = Math.sign(b.ty) * FOLLOWS.y;
+      b.pace = FOLLOWS.pace;
+      b.on = false;
+    }
     const own = b.y < 0 ? -b.y : b.y;
     // Nobody runs forward for a kick before it is off the glass, unless they were on the way.
     const sees = kick ? Math.max(b.delay, time + (toSide > toGlass && toSide < up ? toSide : toGlass) + seesSmash(b, lands, ph.prompt)) : 0;
@@ -402,7 +411,7 @@ export function foreseeReply(
     const { exit } = reply;
     const falls = exit.vd < 0 ? FLOATS : G;
     const waited = awaits(kick, b);
-    const off = ph.lured ? Math.max(b.delay, exit.wallT + ph.doubts) : ph.doubts;
+    const off = ph.lured ? Math.max(b.delay, exit.wallT + ph.doubts + (waited && ph.follows ? FOLLOWS.late : 0)) : ph.doubts;
     const from = ph.lured ? setOff(waited ? b : alongWith(b, exit.wallX, runner), legs, off, runner) : b;
     for (const z of OUT_THERE) {
       const s = (exit.vz + Math.sqrt(Math.max(0, exit.vz * exit.vz + 2 * falls * (exit.z + BALL_RADIUS - z)))) / falls;
