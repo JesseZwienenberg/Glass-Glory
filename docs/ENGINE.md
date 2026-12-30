@@ -364,6 +364,24 @@ What it does, from 10,000 points between computer players without it and as many
 
 On the same balls at level 0, a lob that is meant to land 8.6 metres deep comes down at 8.2 off an easy volley and at 6.5 off one that presses (more than a half), and wins 36 and 23 points in 100; a drive wins 37 and 31. Somebody who volleys everything deep by hand, at a bit less than half power with a lot of slice, sees the others walk up behind their answer 15 times in 100, where it was 29. Such a volley from above 1.2 metres wins 65 in 100, and what computer players pick there 69 (66 before). Going past two at the net didn't get easier: 2 or 3 of 100 balls from behind do it without being touched, and it was 4.
 
+**A ball that gets past the two at the net is the moment to go up** (`goUp` and `OPENED` in `rally.ts`, `WAITS` in `formation.ts`, `Rules.Opened`). Whoever called "up" after every return won 4 to 8 points in 100 more than whoever left it to the pair (test of 30 December), and that is the opposite of waiting for an easy ball. While the others volley, walking up hardly wins or costs anything: from the same moments at level 0 36.6 points in 100 without it and 37.5 with it. All of it came from two other things that the pairs did wrong by themselves:
+
+- **They stayed back when the two at the net let a ball bounce**, because it was too hard, too low or too wide for them. Whether to go was decided at their own stroke, and then nobody can know that yet. Now they still stay back behind a stroke that isn't one to walk up behind, but as soon as the ball has bounced and has to be played from `from` metres from the net or further (5.5), they go (`Rally.later`, so whoever volleys it before the bounce sees them where they were). It has to be at least `time` seconds after the bounce, otherwise there is nothing to win. It happens 40 times in 100 points at level 0 and 18 at level 3, and wins 7 to 10 points in 100 each time. After the call `back` nobody goes.
+- **Against weak players they waited too far back.** At 8.2 metres from the net they are late for every short volley, and the volleys of weaker players come short and slow. Where they wait makes no difference against a level 0 or 1.5 (0.3 points in 100 either way between 8.2 and 5.8 metres). At level 3 a metre closer wins 0.7, at 4.5 1.7 and at 6 2.6. So a pair waits up to `most` metres closer (1.2, which is right behind the service line) against players who are greener than `from`, by how green they are.
+
+What it does, before and after:
+
+| | Level 0 | Level 3 | Level 6 |
+| --- | --- | --- | --- |
+| "Up" after every return, against leaving it to them, points in 100 | +5.9, +1.0 | +5.3, +3.1 | +8.7, +3.6 |
+| "Up" in every point that they serve | -1.6, -3.7 | -0.4, -0.9 | +0.1, -1.1 |
+| A pair gets to the net while the others hold it, times in 100 points | 68, 84 | 68, 75 | 52, 63 |
+| ... and right behind the return | 4, 4 | 3, 4 | 5, 6 |
+| Won by the pair at the net, of 100 | 65.6, 63.1 | 66.9, 64.9 | 69.3, 67.0 |
+| Balls from the back past two at the net that nobody touches, of 100 | 1.1, 1.0 | 0.9, 1.1 | |
+
+What is left after a return comes from the server, who is still on the way to the net then and volleys from halfway: at level 3 and weaker that is a ball to walk up behind. Computer players don't do it, because Jesse sees them walk up right after the return often enough. More costs for a volley from halfway up the court (`CRAFT.midway` twice as high) changed nothing.
+
 **A volley is hit above the net when there is time for it** (Jesse, after a volley at full power that left at 47 km/h: "This is a level 0 player. At full power, really?"; `aboveNet` and `STRETCHED_OUT` in `contact.ts`, `Contact.strained`, `STRAIN` in `shots.ts`, `Rules.Early`). A soft ball floated over, well above the net, and the player let it drop to 87 cm at 80 cm behind it. From there nobody can hit hard, because it has to go up. When somebody chooses a moment for a volley, a ball at 87 cm was only 6% worse than one at a metre, so a little more time to get there decided.
 
 - **What counts is how steep the ball has to go to get over the net** (`ABOVE_NET`). Flat or down costs nothing. 20 cm up for every metre to the net leaves 40% of that moment. So a ball at hip height is bad right behind the net and fine from three metres. It counts in full up to 2 metres from the net and not at all from 3.5: from further back a player who hurries forward for every ball wins less. It only makes them take the ball earlier, never later, because a ball that has to go up anyway is not better at the knees. And nobody hurries forward for a ball that is still a reflex there, so a hard drive from the back is volleyed where it was.
@@ -506,19 +524,18 @@ So the net is worth what it was, and points last a stroke longer at the top. Aga
 - **They change sides when there is time for it** (`timeToChange`): when both can be past each other (`PAST`) before the ball is played, or when the ball pulls one of them across anyway (`changeFor`). At level 0 that is at once in 57 of 100, one ball later in 17 and two or more later in 9, and at level 7 in 42, 13 and 8; in the rest the point is over first. On the way they go around each other, one in front and one behind (`makeRoom`, `Body.bow`), with 95 cm in between. That also goes for the place that the screen gives me after a hit (`Rally.lead`, since `Rules.Aside`); whoever has the ball doesn't jog to it but runs, as without a call.
 - Points from before `Rules.Wish` have what there was then: both dropped what they were doing and ran. In those of `Rules.Wish` itself a calm run always starts from nothing.
 
-What a call is worth, between equals who all play like the AI, in points won out of 100 (0.5 either way):
+What a call is worth, between equals who all play like the AI, in points won out of 100 (0.6 either way, with `Rules.Opened`):
 
 | Called | level 0 | level 1.5 | level 3 | level 7 |
 | --- | --- | --- | --- | --- |
 | nothing | 50 | 50 | 50 | 50 |
-| up, in every point | 50 | 51 | 51 | 53 |
-| back, in every point | 49 | 43 | 38 | 36 |
-| swap once, for no reason | 47 | 48 | 48 | 49 |
-| swap while the ball comes to whoever has crossed over | 51 | 51 | 50 | 50 |
-| swap at every ball | 43 | 46 | 47 | 50 |
-| anything at every ball | 46 | 45 | 46 | 46 |
+| up, in every point | 49 | 51 | 51 | 51 |
+| back, in every point | 23 | 27 | 32 | 38 |
+| swap once, for no reason | 45 | 46 | 48 | 49 |
+| swap while the ball comes to whoever has crossed over | 50 | 50 | 50 | 50 |
+| swap at every ball | 38 | 43 | 46 | 48 |
 
-What makes it a choice is the ball, and above all among good players (level 0 is the best there is). When the others get to hit an overhead, staying back for that one ball wins 6 or 7 points in 100 at level 0 and about 3 at levels 2 and 5. After anything but a lob of their own it is 8 at level 0: that is a ball that came up too high, and close to the net there is no time for what they do with it. At level 0 staying back for the whole point costs hardly anything since `Rules.Reflex`, because a full drive leaves the net little time; at every other level it does. The net wins most points, as it does in real padel, so up is never far wrong.
+What makes it a choice is the ball. The net wins most points, as it does in real padel, so staying back for a whole point is a poor plan, and most of all among good players. Going up in every point wins nothing any more: after a return it is still worth 1 point in 100 at level 0 and 3 or 4 at the others, and when they serve it costs 1 to 4. For one ball it is worth what the pair does by itself, or half a point more at level 0: behind a deep lob and behind a ball that the others let through they go anyway, and while the others volley it wins nothing.
 
 Once a pair that has swapped stands in its new places it is as good as before, apart from who has the forehand in the middle; what it costs is mostly the way there.
 
@@ -585,6 +602,7 @@ After a change to physics, movement, shots or formation: `npm run train` and `np
 | What sending a ball another way costs | `CRAFT.turn`: `dear` for a hard ball, `even` for a quiet one |
 | How high a hard ball comes back | `CRAFT.rise`: `most` for all of it, `plain` for a ball straight at the racket, `block` for what good blockers do better, `feet`, `spin` and `walk` for the rest. Then `FROM` in `src/match/height.ts` for the arrows. `rise.ts` from `levels/checks/walkup` on the project files counts what comes of it, `block.ts` compares blockers |
 | How often somebody is passed because they were running | `FOOTWORK` in `movement.ts`: `brakes` for how fast they still go when the others hit (0.2 instead of 0.65 loses 4 points in 100 at level 0, because they stop too early), `less` for what turning around costs them (0.4 instead of 0.6: passed 2.0 instead of 1.7 in 100), `all` and `none` for which levels. `mv.sh`, `game.sh` and `ab.sh` from `levels/checks/steps` on the project files |
+| Whether walking up at once pays | `OPENED` in `rally.ts` for when a pair goes up behind a ball that got through (a higher `from` is less often), `WAITS` in `formation.ts` for how far back they wait. Count with `upall.ts` from `levels/test-24/checks` on the project files. |
 | How often the net changes hands | `CRAFT.pressed`: `short`, `long` and `up` for what a good volley does to the answer, `high` and `slow` for which balls count. `PATIENT` in `rally.ts` for who walks up behind what, `PRESSES` in `policy.ts` for how much computer players press (0.3 instead of 0.12 loses 3 points in 100 at level 0). Look at it with `over.sh` from the levels checks (`patient`) |
 | What walking up behind a lob is worth | `GAP` in `policy.ts` (from how far they see the place between two people at the net), `met` in `OVERHEADS` (how little a kick from close by is worth against those two), the rest of `OVERHEADS` (`SHOW` in `tools/train-overheads.ts` is what a por tres is worth on top of the points, only from where the ball can leave the court) and `FOLLOWED`. `short.ts` from the test of 29 December plays every lob on twice, walking up and staying back. Count por tres and balls hit outside as well: `count.ts` |
 | Whether the AI takes a ball out of the air | `IN_THE_AIR` in `policy.ts`, on top of what `npm run train` finds |

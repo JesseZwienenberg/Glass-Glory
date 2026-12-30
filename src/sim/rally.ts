@@ -272,6 +272,13 @@ export const EARNED = { near: 4.2, low: 0.65, half: 6.2, high: 1.3 };
  */
 export const PATIENT = { near: 6.5, volley: 4.8, pressed: 0.35 };
 
+/**
+ * A ball that the two at the net let through, because it is too hard, too low or too wide for them, is the best moment to go up, whatever their own stroke was. Everybody knows that as soon as it has bounced. It counts when it has to be played
+ * from `from` metres from the net or further, and `time` seconds after the bounce or later.
+ */
+export const OPENED = { from: 5.5, time: 0.3 };
+const FROM_BEHIND: ReadonlySet<ContactKind> = new Set<ContactKind>([Kind.Ground, Kind.Glass, Kind.Behind, Kind.Legs]);
+
 const FROM_HIGH: ReadonlySet<Shot> = new Set<Shot>(['bandeja', 'vibora', 'rulo', 'smash', 'kick']);
 /** How high the ball of `flight` is when it gets `depth` metres past the net, in the direction `dir`: 0 when it has bounced before. */
 function heightAt(depth: number, dir: number): number {
@@ -879,6 +886,28 @@ export class Rally {
     }
     for (const i of [a, a + 1]) this.unhurried(i, by);
     this.makeRoom([a, a + 1], 0);
+    if (ctx.rules >= Rules.Opened) this.goUp(team);
+  }
+
+  /** The pair that has just hit stays back, unless the others let the ball bounce and have to play it from behind: from that bounce on they go up. See `OPENED`. */
+  private goUp(team: Team): void {
+    const { bodies, contacts, ctx } = this;
+    const { line, crossed } = this.called[team];
+    const on = [team * 2, team * 2 + 1];
+    if (this.over || this.line === NET || line !== null || on.some((i) => this.later[i])) return;
+    const o = contacts.reduce<Contact | null>((best, c) => (c.ok && FROM_BEHIND.has(c.kind) && (!best || c.comfort > best.comfort) ? c : best), null);
+    const at = flight.bounceT;
+    if (!o || Math.abs(o.y) < OPENED.from || o.t - at < OPENED.time) return;
+    for (const i of on) {
+      const { legs } = ctx.seats[i]!;
+      const b = bodies[i]!;
+      const then = setOff(b, legs, Math.max(b.since + b.delay, at), newBody());
+      then.tx = spotX(ctx, i, NET, this.landX, crossed);
+      then.ty = -facing(team) * lineDepth(ctx, i, NET, this.landX, crossed);
+      then.keeps = true;
+      if (!calmly(then, legs, o.t - EARLY - then.since)) jog(then, legs, o.t + FOOTWORK.brakes - then.since, sprint(legs));
+      this.later[i] = then;
+    }
   }
 
   /** Partners who change sides go around each other: one in front, one behind. Only those in `who`, who set off `at` seconds after the last hit, can still do that. */

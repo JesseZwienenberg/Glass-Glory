@@ -54,10 +54,20 @@ export const COVER = { from: 0.7, less: 0.15, most: 2, over: 1.2, time: 0.6 };
 
 export const MID_DEPTH = 5.4;
 export const BACK_DEPTH = 8.2;
+/**
+ * That far back is for whoever gets the volleys and smashes of the best. What weaker players hit comes shorter and slower, and whoever waits for it at the glass is late for every short one. So since `Rules.Opened` a pair waits closer to the net against two
+ * who are greener than `from`: `closer` metres for every bit of that, and `most` at the most, which is right behind the service line.
+ */
+export const WAITS = { from: 0.2, closer: 2.2, most: 1.2 };
+function backDepth(ctx: PointContext, team: number): number {
+  const [a, b] = team === 0 ? [2, 3] : [0, 1];
+  const green = (ctx.seats[a]!.green + ctx.seats[b]!.green) / 2;
+  return BACK_DEPTH - Math.max(0, Math.min(WAITS.most, WAITS.closer * (green - WAITS.from)));
+}
 
 /** How far from the net a player should stand on a line, given where across the court the next ball will come from. */
 export function lineDepth(ctx: PointContext, seat: number, line: Line, ballX = 0, crossed = false): number {
-  if (line === BACK) return BACK_DEPTH;
+  if (line === BACK) return ctx.rules >= Rules.Opened ? backDepth(ctx, teamOf(seat)) : BACK_DEPTH;
   if (line === MID) return MID_DEPTH;
   const team = teamOf(seat);
   // Against lobbers a step back, so the ball over the head is still a bandeja.
