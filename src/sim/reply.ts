@@ -45,6 +45,8 @@ export const reply = {
   over: 0,
   /** Chance that a kick comes off the back glass and flies back over the net, and that nobody jumps for it there. */
   home: 0,
+  /** Chance that it leaves the court over the side or flies home at all, also when somebody gets to it. */
+  leaves: 0,
   /** Where and how that ball crosses the side fence, as long as `over` is more than 0: seconds after the hit, place, height, and speed across the court, away from the net and up. And when and where across the court it gets to its first wall. */
   exit: { t: 0, x: 0, depth: 0, z: 0, vx: 0, vd: 0, vz: 0, wallT: 0, wallX: 0 },
 };
@@ -419,6 +421,7 @@ export function foreseeReply(
   if (ph.close) reply.dropped *= 1 - early;
   const fetched = soft(beyond);
   const jumped = soft(leaps);
+  reply.leaves = (over + home) * (1 - early);
   reply.home = home * (1 - early) * (1 - jumped);
   reply.over = over * (1 - early) * (1 - fetched);
   reply.reach = early + (1 - over - home) * Math.max(0, soft(Math.max(before, most)) - early) + (1 - early) * (over * fetched + home * jumped);

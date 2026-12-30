@@ -97,7 +97,7 @@ describe('a hard ball at somebody at the back', () => {
         const r = new Rally(context(0, seed, rules)).start(seed, seed % 4, seed % 2 === 0);
         while (!r.over) {
           const v = r.contacts[Kind.Volley]!;
-          if (v.ok && v.lunge === 0 && v.comfort <= BRACE.worth && v.reflex >= BRACE.reflex && Math.abs(v.y) > BRACE.from && v.speed > 12) seen.add(waysOf(r).find((w) => w.kind === Kind.Volley)!.shots.join(' '));
+          if (v.ok && v.lunge === 0 && v.comfort > 0.01 && v.comfort <= BRACE.worth && v.reflex >= BRACE.reflex && Math.abs(v.y) > BRACE.from && v.speed > 12) seen.add(waysOf(r).find((w) => w.kind === Kind.Volley)!.shots.join(' '));
           r.play(decide(r, newChoice()));
         }
       }

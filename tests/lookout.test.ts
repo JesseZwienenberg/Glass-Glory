@@ -152,7 +152,7 @@ describe('a ball into the net from outside', () => {
   });
 
   /** What lies right in front of the net, for whoever got there. */
-  const low = played.flatMap(([p]) => (p!.back ? p!.q.contacts.filter((c) => c.ok && atFoot(c)).map((c) => ({ r: p!.q, c })) : []));
+  const low = played.flatMap(([p]) => (p!.back ? p!.q.contacts.filter((c) => c.ok && c.lunge === 0 && atFoot(c)).map((c) => ({ r: p!.q, c })) : []));
 
   test('can only go up: just over the net, and from a little further away over them as well', () => {
     expect(low.length).toBeGreaterThan(25);

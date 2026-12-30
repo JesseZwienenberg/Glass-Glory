@@ -165,10 +165,14 @@ describe('a smash that nobody gets to', () => {
     expect(best(average(2), DEEPER).back).toBeLessThan(0.25);
   });
 
-  test('comes back for a master with time for it from everywhere in front of halfway to the service line, and not from there', () => {
+  test('comes back for a master with time for it from well in front of the service line, and not from right in front of it', () => {
     for (const from of [GIFT, EASY, [3.5, 2.7], DEEPER] as const) expect(best(average(0), from).back, `${from[0]}`).toBeGreaterThan(0.9);
     // Not every lob in front of the service line is a smash home: that would be the only thing left to play.
-    expect(best(average(0), [5.5, 2.6]).back).toBeLessThan(0.45);
+    // From 5.5 metres it did a third of the time until `Rules.Hammer`, on a ball that they are as ready for as this one.
+    const halfway = best(average(0), [5.5, 2.6]).back;
+    expect(halfway).toBeGreaterThan(0.5);
+    expect(halfway).toBeLessThan(0.9);
+    expect(best(average(2), [5.5, 2.6]).back).toBeLessThan(0.1);
     expect(best(average(0), FAR).back).toBeLessThan(0.3);
   });
 
@@ -200,7 +204,8 @@ describe('a smash that nobody gets to', () => {
     for (const level of [6, 5, 4, 3, 2, 1, 0]) {
       const { back, side } = best(average(level), FAR);
       expect(side, `${level}`).toBeGreaterThan(2 * back);
-      if (!level) continue;
+      // Somebody who gets nearly every one home from there.
+      if (level < 2) continue;
       const deeper = best(average(level), DEEPER);
       expect(deeper.side, `${level}`).toBeGreaterThan(1.3 * deeper.back);
     }

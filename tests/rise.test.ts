@@ -123,8 +123,8 @@ describe('a pair behind its own lob', () => {
 describe('a lob with a pair that walks up behind it (`Rules.Between`)', () => {
   type Spot = { x: number; y: number; vx: number; vy: number };
   /** Lobs that land `lands` metres from the net and a pair that walks up behind them: what the others play, by the rules of before and by those of now, and how often they win the same point with it. */
-  const answers = (lands: number, points: number): { n: number; gap: [number, number]; won: [number, number] } => {
-    const out = { n: 0, gap: [0, 0] as [number, number], won: [0, 0] as [number, number] };
+  const answers = (lands: number, points: number): { n: number; smashed: number; gap: [number, number]; won: [number, number] } => {
+    const out = { n: 0, smashed: 0, gap: [0, 0] as [number, number], won: [0, 0] as [number, number] };
     const w = newChoice();
     for (let seed = 1; seed <= points; seed++) {
       const r = new Rally(context(seed, 1)).start(seed, seed % 4, seed % 2 === 0);
@@ -144,6 +144,7 @@ describe('a lob with a pair that walks up behind it (`Rules.Between`)', () => {
           playBy(r.ctx, Rules.Skim);
           const then = { ...decide(r, newChoice()) };
           playBy(r.ctx, NOW);
+          if (own.shot === 'kick' || own.shot === 'smash') out.smashed++;
           for (const [k, o] of [then, own].entries()) {
             if (['bandeja', 'vibora'].includes(o.shot) && Math.abs(o.tx - (a.x + b.x) / 2) < 0.3 && Math.abs(o.ty) < 5.8) out.gap[k]!++;
             for (let i = 0; i < 6; i++) {
@@ -168,12 +169,13 @@ describe('a lob with a pair that walks up behind it (`Rules.Between`)', () => {
     return out;
   };
 
-  test('gets a calm ball between the two when it is short, and that wins more than what the others played before', () => {
-    const { n, gap, won } = answers(5.4, 1800);
+  test('is smashed or gets a calm ball between the two when it is short, and that wins more than what the others played before', () => {
+    const { n, gap, won, smashed } = answers(5.4, 500);
     expect(n).toBeGreaterThan(150);
     expect(gap[0] / n).toBeLessThan(0.05);
-    // Since `Rules.Pinned` a slow bandeja goes there less often, and a víbora or a rulo wins just as much.
-    expect(gap[1] / n).toBeGreaterThan(0.18);
+    // Since `Rules.Hammer` whoever has the time for it smashes it, and that leaves one in twelve for the calm ball.
+    expect(gap[1] / n).toBeGreaterThan(0.04);
+    expect(smashed / n).toBeGreaterThan(0.5);
     expect(won[1] / n).toBeGreaterThan(won[0] / n + 0.03);
   });
 

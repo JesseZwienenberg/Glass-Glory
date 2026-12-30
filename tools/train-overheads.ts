@@ -24,7 +24,7 @@ import { solve } from './solve.ts';
 
 const LEVELS = [0, 1, 2, 3, 5, 7];
 const SHOTS = Object.keys(OVERHEADS.shot) as Shot[];
-const SEEN = ['past', 'volley', 'behind', 'long', 'back'] as const;
+const SEEN = ['past', 'volley', 'behind', 'long', 'back', 'close', 'calm'] as const;
 /** Every one of them twice: at level 0, and what level 5 adds. */
 const DIM = 2 * (SHOTS.length + SEEN.length);
 const ROLLOUTS = 24;
