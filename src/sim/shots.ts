@@ -1203,6 +1203,7 @@ const HASTY = specs(['smash']);
 const BRISK = specs(['smash', 'kick']);
 /** How hard and with how much spin is up to whoever hits it: a block and a drop volley are volleys too. */
 const VOLLEYS = specs(['volley', 'lob']);
+const JUST_BLOCK = specs(['volley']);
 const GROUNDS = specs(['ground', 'chiquita', 'lob']);
 const SHORT_GROUNDS = specs(['ground', 'chiquita', 'drop', 'lob']);
 const GLASS = specs(['ground', 'chiquita', 'lob']);
@@ -1282,7 +1283,7 @@ function usualShots(c: Contact, isReturn: boolean): readonly ShotSpec[] {
       // Off the glass there is no overhead, however high it comes.
       return c.aside ? GLASS : c.walls ? GLASS_HIGH : overheads(c);
     case Kind.Volley:
-      return VOLLEYS;
+      return c.stops ? JUST_BLOCK : VOLLEYS;
     case Kind.Outside:
       if (netOpen(c)) return gateOpen(c) ? JUST_PAST : FAR_PAST;
       return gateOpen(c) ? OUTSIDE : OVER;

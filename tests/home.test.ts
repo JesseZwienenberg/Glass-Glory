@@ -88,7 +88,7 @@ describe('a smash from close to the net', () => {
 
   test('comes off the glass like it always did in older points', () => {
     let seen = 0;
-    for (const { r } of moments(0, 60, Rules.Shared)) {
+    for (const { r } of moments(0, 60, Rules.Blunt)) {
       expect(r.ctx.physics.homes).toBe(false);
       expect(r.later.every((b, i) => !b || teamOf(i) !== 1 - teamOf(r.hitter) || r.guarded)).toBe(true);
       if (!easy(r)) continue;
@@ -126,7 +126,7 @@ describe('whoever still stands at the back', () => {
     expect(n).toBeGreaterThan(400);
     expect(far / n).toBeLessThan(0.004);
     // And that is what they did until then.
-    const [was, reached] = caught(0, 120, Rules.Shared);
+    const [was, reached] = caught(0, 120, Rules.Blunt);
     expect(reached! / was!).toBeGreaterThan(0.08);
   });
 });

@@ -303,8 +303,10 @@ export class Contact {
   skims = false;
   /** See `Physics.angles`. */
   angles = false;
-  /** See `Physics.braced`: the rules, for every ball. The ones that are blocked like that are the volleys at the back with a `reflex` of `BRACE.reflex` or more. */
+  /** See `Physics.braced`: the rules, for every ball. */
   braced = false;
+  /** There is only a racket in front of it, see `BRACE`: a block and nothing else. Always false for points from before `Rules.Blunt`. */
+  stops = false;
   /** See `Flight.guarded`. */
   guarded = false;
   /** What makes this ball hard for this player; filled in by `gauge` in shots.ts. */
@@ -385,6 +387,7 @@ export class Contact {
     this.skims = o.skims;
     this.angles = o.angles;
     this.braced = o.braced;
+    this.stops = o.stops;
     this.guarded = o.guarded;
     this.trouble = o.trouble;
     this.paceTrouble = o.paceTrouble;
@@ -789,6 +792,7 @@ export function findContacts(
     c.skims = f.skims;
     c.angles = f.angles;
     c.braced = f.braced;
+    c.stops = f.blunt && stopScore[k]! > 0;
     c.guarded = f.guarded;
     c.t = f.t[i]!;
     c.x = f.x[i]!;

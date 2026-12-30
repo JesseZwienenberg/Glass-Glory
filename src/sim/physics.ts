@@ -116,6 +116,8 @@ export interface Physics {
   astray: boolean;
   /** Nobody boasts a hard ball, and at the back they get a racket in front of one before the glass, see `BRACE`. False for points from before that: then a boast was all there was. */
   braced: boolean;
+  /** That racket in front of it is a block and never a lob. False for points from before that. */
+  blunt: boolean;
   /** A hard smash with topspin keeps its speed off the back glass and flies home or out, see `KICK`. False for points from before that: then it hung in the air for two seconds and came down at the net. */
   homes: boolean;
   windX: number;
@@ -160,6 +162,7 @@ export function physicsOf(c: Conditions): Physics {
     early: true,
     astray: true,
     braced: true,
+    blunt: true,
     homes: true,
     settled: true,
     windX: c.indoor ? 0 : c.windX,
@@ -323,6 +326,8 @@ export class Flight {
   astray = true;
   /** `Physics.braced` of the point it was hit in. */
   braced = true;
+  /** `Physics.blunt` of the point it was hit in. */
+  blunt = true;
   /** A smash with topspin that climbs the glass, in a point with `Physics.homes`: see `KICK`. */
   kick = false;
   /** `Physics.steep` of the point it was hit in. */
@@ -840,6 +845,7 @@ export function simulate(out: Flight, ph: Physics, team: number, l: Launch, rng:
   out.early = ph.early;
   out.astray = ph.astray;
   out.braced = ph.braced;
+  out.blunt = ph.blunt;
   out.kick = ph.homes && flags.climber > 0;
   out.settled = ph.settled;
   out.steep = ph.steep;

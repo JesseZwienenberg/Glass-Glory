@@ -73,7 +73,8 @@ describe('a hard ball at somebody at the back', () => {
           braced++;
           // Whoever could wait for it to come back off the glass did that.
           expect(r.contacts.every((o) => !o.ok || o.kind === Kind.Behind || o.comfort <= LAST_DITCH.enough)).toBe(true);
-          expect(waysOf(r).some((w) => w.kind === Kind.Volley && w.shots.includes('volley'))).toBe(true);
+          expect(v.stops).toBe(true);
+          expect(waysOf(r).find((w) => w.kind === Kind.Volley)!.shots).toEqual(['volley']);
         }
         r.play(ch);
         if (stopped && (!r.over || r.winner === team)) back++;
@@ -86,6 +87,23 @@ describe('a hard ball at somebody at the back', () => {
       expect(back / braced).toBeGreaterThan(0.35);
       expect(back / braced).toBeLessThan(0.65);
     }
+  });
+
+  test('points from before `Rules.Blunt` could also lob it, and now it is a block', () => {
+    const shots = (rules: Rules): string[] => {
+      const seen = new Set<string>();
+      for (let seed = 1; seed <= 120; seed++) {
+        const r = new Rally(context(0, seed, rules)).start(seed, seed % 4, seed % 2 === 0);
+        while (!r.over) {
+          const v = r.contacts[Kind.Volley]!;
+          if (v.ok && v.lunge === 0 && v.comfort <= BRACE.worth && v.reflex >= BRACE.reflex && Math.abs(v.y) > BRACE.from && v.speed > 12) seen.add(waysOf(r).find((w) => w.kind === Kind.Volley)!.shots.join(' '));
+          r.play(decide(r, newChoice()));
+        }
+      }
+      return [...seen];
+    };
+    expect(shots(Rules.Shared)).toEqual(['volley lob']);
+    expect(shots(NOW)).toEqual(['volley']);
   });
 
   test('points from before still have that boast', () => {
