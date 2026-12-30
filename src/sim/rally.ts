@@ -1233,7 +1233,7 @@ export class Rally {
     const across = on[0].side * o.x < on[1].side * o.x ? 0 : 1;
     const first = on[1 - across]!.at < on[across]!.at - DASH.sooner ? 1 - across : across;
     const goes = ({ i, then, at }: Dasher): boolean =>
-      at <= o.t + DASH.before && then.since <= o.t - DASH.ahead && (i === this.steerable || (hash(this.seed, this.strokes, 13 + i) >>> 0) / 2 ** 32 < ctx.seats[i]!.alert);
+      at <= o.t + DASH.before && then.since <= o.t - DASH.ahead && (ctx.rules < Rules.Prompt || Math.abs(bodyAt(then, ctx.seats[i]!.legs, o.t, spot).y) <= DASH.past) && (i === this.steerable || (hash(this.seed, this.strokes, 13 + i) >>> 0) / 2 ** 32 < ctx.seats[i]!.alert);
     const runs = on.map((d, k) => (k === first || both) && goes(d));
     if (!runs.some(Boolean)) return;
     on.forEach(({ i, then, side }, k) => {

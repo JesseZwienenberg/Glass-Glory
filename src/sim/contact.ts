@@ -50,12 +50,15 @@ export const ARM = { from: 2.2, best: 2.45, less: 1.3, least: 0.1, wild: 0.6, re
  * the way just runs on. Whoever is on their way to a place closer to the net than `near` metres waits for it there (`DASH`). One that comes off the glass faster than `fast` m/s is past everybody for the
  * first `turn` seconds: nobody hits it on the run with their back to it, so whoever ran in catches it at the net or not at all. And a ball that comes down for the second time more than `far` metres in
  * front of them they take for gone: every metre more keeps them `slower` seconds longer. That and the first rule also go for a hard flat smash (`Flight.smashed`).
+ * One that goes out over the side is gone for everybody who is still `deep` metres or more from the net when it is hit, unless they were on their way to it already.
  */
-export const FLIES = { sees: 0.2, ahead: 1.5, fast: 8.5, turn: 0.7, near: 2.2, far: 3, slower: 0.18 };
-/** How long after its last wall somebody runs forward for a smash that comes down for the second time `lands` metres from the net. */
-export const seesSmash = (b: Body, lands: number): number => FLIES.sees + FLIES.slower * Math.max(0, Math.min(Math.abs(b.y), Math.abs(b.ty)) - lands - FLIES.far);
+export const FLIES = { sees: 0.2, ahead: 1.5, fast: 8.5, turn: 0.7, near: 2.2, far: 3, slower: 0.18, deep: 5.5 };
 /** Whether somebody has gone to the net to wait for a smash, see `DASH`: they don't go along with it to the glass, but run out of the court from there when it goes out. */
 export const awaits = (kick: boolean, b: Body): boolean => kick && Math.abs(b.ty) < FLIES.near;
+/** How long after its last wall somebody runs forward for a smash that comes down for the second time `lands` metres from the net. With `prompt` (`Rules.Prompt`) whoever is still at the back has to see it, also when they were on their way up. */
+export const seesSmash = (b: Body, lands: number, prompt: boolean): number => FLIES.sees + FLIES.slower * Math.max(0, (prompt && Math.abs(b.y) >= FLIES.deep && !awaits(true, b) ? Math.abs(b.y) : Math.min(Math.abs(b.y), Math.abs(b.ty))) - lands - FLIES.far);
+/** Whether somebody doesn't run out of the court any more for a kick that goes over the side: they were still at the back when it was hit. */
+export const staysIn = (kick: boolean, b: Body): boolean => kick && !b.out && Math.abs(b.y) >= FLIES.deep && !awaits(kick, b);
 /** The highest ball off the glass that somebody gets to, this far from the net: with the wall behind them there is no room to jump for it. */
 export const heightOffGlass = (depth: number): number => MAX_HEIGHT - 0.55 * share((depth - 4) / 3);
 /** Off the glass nobody times a ball that still goes up faster than this, in m/s: it is past the racket before they can swing. Only a kick smash climbs like that. */
@@ -584,6 +587,7 @@ export function findContacts(
   // When and from where they would run out of the court.
   const doubts = f.leftT < Infinity && !own;
   const waited = awaits(f.kick, body);
+  const inside = f.prompt && !own && staysIn(f.kick, body);
   const off = !doubts ? 0 : f.lured ? Math.max(body.delay + hold, Math.min(f.wallT, f.leftT) + f.doubts) : body.delay + f.doubts;
   const runner = doubts && f.lured ? setOff(waited ? body : alongWith(body, f.wallX, lured), legs, off, lured) : body;
   const back = -facing(team);
@@ -598,7 +602,7 @@ export function findContacts(
   const ready = body.delay + hold;
   // Whoever is steered runs where they are sent.
   const kick = f.smashed && !trail;
-  const seenAt = kick && f.wallT < Infinity ? Math.max(ready, (f.secondT < Infinity ? f.secondT : f.wallT) + seesSmash(body, goes < n ? 0 : Math.max(0, f.y[n - 1]! * back))) : goes < n && !own ? Math.max(ready, f.bounceT + legs.wonder) : ready;
+  const seenAt = kick && f.wallT < Infinity ? Math.max(ready, (f.secondT < Infinity ? f.secondT : f.wallT) + seesSmash(body, goes < n ? 0 : Math.max(0, f.y[n - 1]! * back), f.prompt)) : goes < n && !own ? Math.max(ready, f.bounceT + legs.wonder) : ready;
   /** Closer to the net than this nobody runs before they have seen it come off the glass. */
   const ahead = kick ? body.y * back - FLIES.ahead : -Infinity;
   const chaser = seenAt > ready ? setOff(body, legs, seenAt, waker) : body;
@@ -625,7 +629,7 @@ export function findContacts(
     const stage = f.stage[i]!;
     if (stage < fromStage) continue;
     // Out there is room for a full swing at the hip, and nobody smashes at a fence.
-    if (beyond && (z > OVERHEAD_FROM || stage === 0)) continue;
+    if (beyond && (inside || z > OVERHEAD_FROM || stage === 0)) continue;
     if (stage === 1 && sprung && !beyond && f.vz[i]! > SPRINGS_UP) continue;
     if (stage > 1 && !beyond && ((f.climbs && z > heightOffGlass(depth)) || (f.shoots && f.vz[i]! > SHOOTS_UP))) continue;
     if (f.kick && stage > 1 && !beyond && f.t[i]! < f.wallT + FLIES.turn && -f.vy[i]! * back > FLIES.fast) continue;

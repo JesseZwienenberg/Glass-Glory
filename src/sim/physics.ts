@@ -120,6 +120,8 @@ export interface Physics {
   blunt: boolean;
   /** A hard smash with topspin keeps its speed off the back glass and flies home or out, see `KICK`. False for points from before that: then it hung in the air for two seconds and came down at the net. */
   homes: boolean;
+  /** Whoever is at the back when a kick is hit doesn't get to it outside the court, see `FLIES.deep` in `contact.ts`. False for points from before that. */
+  prompt: boolean;
   windX: number;
   windY: number;
 }
@@ -164,6 +166,7 @@ export function physicsOf(c: Conditions): Physics {
     braced: true,
     blunt: true,
     homes: true,
+    prompt: true,
     settled: true,
     windX: c.indoor ? 0 : c.windX,
     windY: c.indoor ? 0 : c.windY,
@@ -332,6 +335,8 @@ export class Flight {
   kick = false;
   /** That, or a hard flat one: whoever is at the back when it is hit doesn't run after it all the way to the net, see `FLIES` in `contact.ts`. */
   smashed = false;
+  /** `Physics.prompt` of the point it was hit in. */
+  prompt = true;
   /** `Physics.steep` of the point it was hit in. */
   steep = true;
   /** `Physics.settled` of the point it was hit in. */
@@ -850,6 +855,7 @@ export function simulate(out: Flight, ph: Physics, team: number, l: Launch, rng:
   out.astray = ph.astray;
   out.braced = ph.braced;
   out.blunt = ph.blunt;
+  out.prompt = ph.prompt;
   out.kick = ph.homes && flags.climber > 0;
   out.smashed = out.kick || (ph.homes && top >= 0 && z > KICK.flat.high && Math.sqrt(vx * vx + vy * vy) > KICK.flat.fast);
   out.settled = ph.settled;

@@ -726,3 +726,8 @@ One line each: what was chosen, and why.
 - **Calling "back" behind a short lob means running, and it also stops whoever was about to run in**: it was a jog, and a smash was there first.
 - **Six styles got a little more or less talent**: a kick is worth more and a lob less, so a bomber won 52.5 points in 100 at level 2.
 - **After a point nobody walks through the side fence any more**: whoever still ran that way when it was over took it with them, and now they stop in time.
+- **Whoever would still be more than 6 metres from the net at the hit doesn't run in any more** (`Rules.Prompt`): Jesse wrote that they can both stay back when it is clearly too late, and with 6 metres one still runs in behind 7 in 10 short lobs. With 5.6 it was 6 in 10.
+- **Whoever is at the back at the hit doesn't run out of the court for a kick**: that is the same as walking to the net after it, which "can never happen".
+- **A kick that I don't aim myself goes to the side where nobody runs**: they see that on the screen anyway, and the side of the runner won 20 points in 100 less.
+- **When a smash home is over the net again, everybody lets it go**: they ran to where it would have died on their own half, for a ball that was gone.
+- **Newly trained weights lost again** (`Rules.Prompt`): at level 0 the present ones win 52 points in 100 against them, at the other levels 49 to 50, and new weights for the overheads were no better either (50). All of them stay.

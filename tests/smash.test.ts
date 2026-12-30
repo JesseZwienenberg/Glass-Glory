@@ -2,8 +2,9 @@
 import { describe, expect, test } from 'vitest';
 import { listed, plainTarget, shotsAt, spinOf, waysOf } from '../src/match/options.ts';
 import { FLAT, KICK, barOf, buttonOf, climbOf, comesHome, homeOf, mostBar, punishes, smashNote, smashSays, smashTarget, turnBar, withBar } from '../src/match/smash.ts';
-import { Kind } from '../src/sim/contact.ts';
+import { FLIES, Kind } from '../src/sim/contact.ts';
 import { contextOf, playBy } from '../src/sim/context.ts';
+import { teamOf } from '../src/sim/court.ts';
 import { Rules } from '../src/sim/craft.ts';
 import { makePlayer, mindOf, plainPlayer } from '../src/sim/players.ts';
 import { decide } from '../src/sim/policy.ts';
@@ -167,6 +168,8 @@ describe('the list', () => {
         expect(smashNote(v, climb).length).toBeLessThan(50);
         expect(smashSays(v, 1, climb).length).toBeLessThan(75);
         for (const home of ['does', 'could'] as const) expect(smashSays(v, 1, climb, home).length).toBeLessThan(75);
+        // One that comes home doesn't jump for the side as well.
+        expect(smashNote(v, climb, 'does')).toBe('Hard enough to come back to your side');
       }
   });
 
@@ -235,6 +238,22 @@ test('stands ready to come home on a short lob that somebody strong has time for
     }
   expect(ready[0]! / all[0]!).toBeGreaterThan(0.05);
   expect(ready[1]).toBe(0);
+});
+
+test('goes over the side first where no opponent is running to the net', () => {
+  const seen = { far: 0, near: 0 };
+  for (const { r, at } of smashes(0, 150, true)) {
+    const { x } = r.contacts[at]!;
+    const first = teamOf(r.hitter) === 0 ? 2 : 0;
+    const runs = [r.later[first], r.later[first + 1]].filter((b) => b && Math.abs(b.ty) < FLIES.near);
+    const [tx] = plainTarget(r, at, 'kick');
+    if (runs.length === 1) {
+      expect(Math.sign(tx)).toBe(-Math.sign(runs[0]!.tx));
+      seen[Math.sign(tx) === Math.sign(x) ? 'near' : 'far']++;
+    } else expect(Math.sign(tx)).toBe(x > 0 ? -1 : 1);
+  }
+  expect(seen.near).toBeGreaterThan(5);
+  expect(seen.far).toBeGreaterThan(0);
 });
 
 describe('halfway from flat to a kick', () => {
