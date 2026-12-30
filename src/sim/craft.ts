@@ -143,9 +143,11 @@ export const Rules = {
   Cover: 55,
   /** Good players put themselves right with small quick steps instead of a run, so they can go any way when the others hit. */
   Steps: 56,
+  /** A pair that has changed sides to cover for each other only goes back when both can be in their own places by the time that the others can hit the ball, and not just past each other. */
+  Settled: 57,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
-export const NOW: Rules = Rules.Steps;
+export const NOW: Rules = Rules.Settled;
 
 /** The average attribute of a level 8 and of the very best, a level 0. */
 const NOVICE = 41;

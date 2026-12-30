@@ -778,6 +778,11 @@ export class Rally {
     return true;
   }
 
+  /** The first moment that the ball in the air can be hit. */
+  private firstOf(): number {
+    return this.contacts.reduce((t, k) => (k.ok ? Math.min(t, k.t) : t), Infinity);
+  }
+
   private bestOf(): Contact {
     return bestIn(this.contacts);
   }
@@ -839,23 +844,40 @@ export class Rally {
     });
   }
 
+  /**
+   * Whether a pair that has changed sides to cover for each other can go back: both all the way to their own places, at an easy run, by the first moment that the others can hit the ball.
+   * Until then the places that they have are as good.
+   */
+  private timeToGoBack(team: Team): boolean {
+    const { ctx } = this;
+    return [team * 2, team * 2 + 1].every((i) => {
+      copyBody(trial, this.bodies[i]!);
+      trial.tx = spotX(ctx, i, this.line, this.landX, !this.called[team].crossed);
+      trial.ty = -facing(team) * lineDepth(ctx, i, this.line, this.landX, !this.called[team].crossed);
+      trial.keeps = true;
+      return calmly(trial, ctx.seats[i]!.legs, this.firstOf() + LATE - trial.since - trial.delay, SWITCH);
+    });
+  }
+
   /** The pair that has just hit goes to its places, or as far as there is time for. */
   private settleIn(team: Team): void {
     const { ctx } = this;
     const c = this.called[team];
     const a = team * 2;
+    let by = 0;
     this.changing = false;
     if (c.waits && !this.over && !this.later[a] && this.timeToChange(team, 0)) {
       this.change(c);
       for (const i of [a, a + 1]) this.bodies[i]!.tx = spotX(ctx, i, this.line, this.landX, c.crossed);
-    } else if (c.covers >= 0 && this.strokes > c.covers + 1 && !this.over && [a, a + 1].every((i) => !this.later[i] && this.stands[i] !== null) && this.timeToChange(team, 0)) {
+    } else if (c.covers >= 0 && this.strokes > c.covers + 1 && !this.over && [a, a + 1].every((i) => !this.later[i] && this.stands[i] !== null) && (ctx.rules >= Rules.Settled ? this.timeToGoBack(team) : this.timeToChange(team, 0))) {
       // There is time to go back to their own sides, nobody has been told to go anywhere else, and it is not right after the stroke for which they changed.
       c.covers = -1;
       c.crossed = !c.crossed;
       this.changing = true;
       for (const i of [a, a + 1]) this.bodies[i]!.tx = spotX(ctx, i, this.line, this.landX, c.crossed);
+      if (ctx.rules >= Rules.Settled) by = this.firstOf() + LATE;
     }
-    for (const i of [a, a + 1]) this.unhurried(i);
+    for (const i of [a, a + 1]) this.unhurried(i, by);
     this.makeRoom([a, a + 1], 0);
   }
 
@@ -899,8 +921,9 @@ export class Rally {
   /**
    * Player `i` is on their way to their place, with no more haste than the ball gives them: just in time for the first moment that it can be played.
    * For a pair that has called something that is a jog. When that doesn't get them there, they stop on the way when the ball is played.
+   * When they have looked how long it takes, they are there `by` then.
    */
-  private unhurried(i: number): void {
+  private unhurried(i: number, by = 0): void {
     const { ctx } = this;
     const b = this.bodies[i]!;
     b.over = 0;
@@ -911,7 +934,7 @@ export class Rally {
     let first = AFTER;
     let best = AFTER;
     if (!this.over) {
-      first = this.contacts.reduce((t, k) => (k.ok ? Math.min(t, k.t) : t), Infinity);
+      first = this.firstOf();
       best = this.bestOf().t;
     }
     const until = b.since + b.delay;
@@ -926,6 +949,7 @@ export class Rally {
       if (!this.neat(i) || !calmly(b, legs, time, FOOTWORK)) calmly(b, legs, time);
       return;
     }
+    if (by > 0 && calmly(b, legs, by - until, SWITCH)) return;
     if (!mine && !hurries && this.neat(i)) {
       const [time, hit] = [first - EARLY - until, best - until];
       if (calmly(b, legs, time, FOOTWORK)) return;

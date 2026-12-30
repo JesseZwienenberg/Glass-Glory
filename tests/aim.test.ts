@@ -263,7 +263,7 @@ test('the lesson about spin waits for a shot that has slice, so it never comes u
 
 test('a smash that can win the point stands ready hard, also after a look at another shot, and that one keeps its own power', () => {
   const n = { first: 0, tapped: 0 };
-  for (const seed of [1, 2, 3, 4, 5, 6]) {
+  for (const seed of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]) {
     decisions(seed, (p) => {
       const d = p.decision.value!;
       const way = d.ways.find((w) => w.shots.includes('smash'));

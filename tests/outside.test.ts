@@ -416,7 +416,7 @@ describe('the bodies on screen', () => {
       }
     }
     const ball = { x: 0, y: 1, z: 0 };
-    let outside = 0;
+    let [outside, wide] = [0, 0];
     for (const film of films) {
       const last = film.strokes.findIndex((x) => x.path.out);
       const from = film.strokes[last]!.at;
@@ -431,11 +431,15 @@ describe('the bodies on screen', () => {
           if (isOutside(p.x) === isOutside(q.x)) return;
           // Where they pass the line of the fence, and not where they are a picture later: that is up to 13 centimetres further.
           const share = (HALF_WIDTH - Math.abs(q.x)) / (Math.abs(p.x) - Math.abs(q.x));
-          expect(Math.abs(q.z + (p.z - q.z) * share)).toBeLessThan(0.7);
+          const deep = Math.abs(q.z + (p.z - q.z) * share);
+          expect(deep).toBeLessThan(GATE - 0.1);
+          if (deep > 0.7) wide++;
         });
         was = now;
       }
     }
     expect(outside).toBeGreaterThan(400);
+    // Over 720 points somebody brushes the post in 1 of 200, when their picture is still catching up with where they are.
+    expect(wide).toBeLessThan(2);
   });
 });

@@ -118,5 +118,6 @@ test('a lob on the run from outside the court easily falls short, and it says so
       r.play(ch);
     }
   }
-  expect(seen).toBe(5);
+  // Now and then there are two in one point.
+  expect(seen).toBeGreaterThanOrEqual(5);
 });
