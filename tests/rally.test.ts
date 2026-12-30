@@ -500,23 +500,50 @@ describe('calling out to a partner', () => {
     expect(seen).toBeGreaterThan(20);
   });
 
-  test('nobody goes up into a smash: behind a short lob they wait for the next ball', () => {
-    let seen = 0;
+  /** Rallies in which I have just played a lob that came down short, with somebody ready to smash it. */
+  const shortLobs = function* (rules: Rules): Generator<Rally> {
     for (let seed = 1; seed <= 400; seed++) {
       const r = start(seed);
+      playBy(r.ctx, rules);
       const ch = newChoice();
       while (!r.over && !(r.hitter < 2 && Math.abs(r.contacts.find((c) => c.ok)!.y) > 6 && r.shots > 2)) r.play(decide(r, ch));
       if (r.over || !legalShots(r.contacts.find((c) => c.ok)!, false).some((x) => x.name === 'lob')) continue;
       const c = r.contacts.find((k) => k.ok)!;
       r.play({ ...newChoice(), contact: c.kind, shot: 'lob', risk: 'normal', tx: 0, ty: 4.6 });
+      if (!r.over) yield r;
+    }
+  };
+
+  test('nobody went up into a smash: behind a short lob they waited for the next ball, in points from before `Rules.Home`', () => {
+    let seen = 0;
+    for (const r of shortLobs(Rules.Blunt)) {
       // It may have gone further than it was meant to.
-      if (r.over || !(r as unknown as { exposed: boolean }).exposed) continue;
+      if (!(r as unknown as { exposed: boolean }).exposed) continue;
       seen++;
       r.call(0, 0.2, 'up');
       expect(r.line).not.toBe(NET);
       expect(r.called[0].line).toBe(NET);
     }
     expect(seen).toBeGreaterThan(20);
+  });
+
+  test('behind a short lob they can all go up, or stay back, when somebody calls that', () => {
+    let [seen, went, held] = [0, 0, 0];
+    for (const r of shortLobs(NOW)) {
+      const c = r.contacts[Kind.Overhead]!;
+      if (!c.ok || Math.abs(c.y) > 4) continue;
+      seen++;
+      const deep = (k: Rally): number[] => [0, 1].map((i) => Math.abs(k.bodyOf(i, c.t).ty));
+      const up = new Rally(r.ctx).copyFrom(r);
+      up.call(0, 0.2, 'up');
+      if (Math.max(...deep(up)) < 5) went++;
+      const back = new Rally(r.ctx).copyFrom(r);
+      back.call(0, 0.2, 'back');
+      if (Math.min(...deep(back)) > 6.5) held++;
+    }
+    expect(seen).toBeGreaterThan(20);
+    expect(went / seen).toBeGreaterThan(0.9);
+    expect(held / seen).toBeGreaterThan(0.9);
   });
 
   test('they change sides as soon as there is time for it, and not before', () => {
@@ -712,7 +739,8 @@ describe('playing together', () => {
         last = { ...decide(r, newChoice()) };
         r.play(last);
       }
-      if (r.reason !== 'confusion') continue;
+      // A kick comes off the glass another way since then.
+      if (r.reason !== 'confusion' || last.shot === 'kick') continue;
       left++;
       expect(r.hitter).toBe(before.hitter);
       playBy(ctx, NOW);

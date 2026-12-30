@@ -380,7 +380,7 @@ export const KICK = {
   /** Through the middle: it is back over the net a second after the glass. */
   home: { from: 18.2, over: 1.8, back: 12, up: 5.6 },
   /** Into the corner, `middle` to `corner` metres from the middle of the court, and going that way (`goes`, m/s along the glass): out over the side, before it gets to the net. */
-  out: { from: 10.5, over: 3.5, back: 7.6, up: 7.2, middle: 2.6, corner: 3.2, goes: { from: 1, to: 2.5 } },
+  out: { from: 12.5, over: 3, back: 7.6, up: 7.2, middle: 2.6, corner: 3.2, goes: { from: 1, to: 2.5 } },
   /** What is not hit hard enough: no faster and no higher than this. */
   stays: { back: 6.5, up: 4 },
   along: 1.9,

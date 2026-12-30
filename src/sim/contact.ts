@@ -280,6 +280,8 @@ export class Contact {
   /** What is left of those first two for a volley at the usual power, as a share, and what is left of `trouble` then; filled in by `gauge`. */
   kept = 1;
   eased = 1;
+  /** How little they were ready for a smash, 0 to 1: see `READY` in `shots.ts`; filled in by `gauge`. */
+  unready = 0;
   /** The chance that this ball never came: it has been to the wire of the fence, and that could have held it. */
   gamble = 0;
   /** Outside the court: when they set off for it, in seconds after the hit, and where across the court they expected it off the glass until then. */
@@ -373,6 +375,7 @@ export class Contact {
     this.served = o.served;
     this.kept = o.kept;
     this.eased = o.eased;
+    this.unready = o.unready;
     this.gamble = o.gamble;
     this.off = o.off;
     this.alongX = o.alongX;

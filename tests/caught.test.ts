@@ -8,7 +8,7 @@ import { inTheWay } from '../src/match/overhead.ts';
 import { startChoice } from '../src/match/read.ts';
 import { momentName, momentsOf } from '../src/match/replay.ts';
 import { endingOf } from '../src/match/story.ts';
-import { HOOK, Kind, LEAP, MAX_HEIGHT } from '../src/sim/contact.ts';
+import { FLIES, HOOK, Kind, LEAP, MAX_HEIGHT, type Contact } from '../src/sim/contact.ts';
 import { contextOf, playBy } from '../src/sim/context.ts';
 import { HALF_WIDTH, facing, netHeight, partnerOf, teamOf } from '../src/sim/court.ts';
 import { NOW, Rules } from '../src/sim/craft.ts';
@@ -28,7 +28,13 @@ const context = (seed: number, rating: number): ReturnType<typeof contextOf> => 
   return contextOf([{ players: [p(0), p(1)], chemistry: 0.5, tactic: 'balanced' }, { players: [p(2), p(3)], chemistry: 0.5, tactic: 'balanced' }], mindOf);
 };
 
-/** Points in which somebody close to the net smashes as hard as they can, straight on. `after` gets the ones that fly back over the net, and can play the same smash `again` while one of the others is steered. */
+/**
+ * Whether one of the others is at the net for the smash of this ball `c`. Since `Rules.Home` a smash home is back there too fast for whoever still
+ * has to come from the back.
+ */
+const atTheNet = (r: Rally, c: Contact): boolean =>
+  r.ctx.rules < Rules.Home || [0, 1, 2, 3].some((i) => teamOf(i) !== teamOf(r.hitter) && (Math.abs(r.bodyOf(i, c.t).y) < 3.5 || Math.abs(r.later[i]?.ty ?? 9) < FLIES.near));
+/** Points in which somebody close to the net smashes as hard as they can, straight on, with one of the others at the net. `after` gets the ones that fly back over the net, and can play the same smash `again` while one of the others is steered. */
 function smashes(rating: number, after: (r: Rally, smasher: number, film: Film, again: (steered: number) => Rally) => boolean, points = 5000, rules: Rules = NOW): void {
   for (let seed = 1; seed < points; seed++) {
     const ctx = context(seed, rating);
@@ -40,7 +46,7 @@ function smashes(rating: number, after: (r: Rally, smasher: number, film: Film, 
       const own = decide(r, newChoice());
       const h = r.hitter;
       const c = r.contacts[Kind.Overhead]!;
-      const hard = own.shot !== 'serve' && c.ok && c.comfort > 0.4 && Math.abs(c.y) < 4.5 && legalShots(c, r.isReturn).some((s) => s.name === 'kick');
+      const hard = own.shot !== 'serve' && c.ok && c.comfort > 0.4 && Math.abs(c.y) < 4.5 && legalShots(c, r.isReturn).some((s) => s.name === 'kick') && atTheNet(r, c);
       const ch: Choice = hard ? { contact: Kind.Overhead, shot: 'kick', risk: 'bold', power: 1, spin: 1, tx: Math.max(-3, Math.min(3, c.x)), ty: facing(teamOf(h)) * 6.5, px: NaN, py: NaN } : { ...own };
       const flight = hard ? perfectFlight(r, ch) : null;
       const was = hard ? new Rally(r.ctx).copyFrom(r) : r;
@@ -55,7 +61,7 @@ function smashes(rating: number, after: (r: Rally, smasher: number, film: Film, 
   }
 }
 /** The moments in which the others can do something about it. */
-function caughtBy(rating: number, count: number): Rally[] {
+function caughtBy(rating: number, count: number, rules: Rules = NOW): Rally[] {
   const out: Rally[] = [];
   smashes(rating, (r) => {
     if (!r.over && (r.contacts[Kind.Leap]!.ok || r.contacts[Kind.Over]!.ok)) {
@@ -64,10 +70,11 @@ function caughtBy(rating: number, count: number): Rally[] {
       out.push(now);
     }
     return out.length < count;
-  });
+  }, 5000, rules);
   return out;
 }
-const good = caughtBy(0, 160);
+/** A low one, for an arm over the net, is rare since `Rules.Home`: what comes home comes fast. So many of these are from just before that. */
+const good = [...caughtBy(0, 100), ...caughtBy(0, 90, Rules.Blunt)];
 const leaps = good.filter((r) => r.contacts[Kind.Leap]!.ok && !r.contacts[Kind.Leap]!.barely);
 const barely = good.filter((r) => r.contacts[Kind.Leap]!.ok && r.contacts[Kind.Leap]!.barely);
 const overs = good.filter((r) => r.contacts[Kind.Over]!.ok);
@@ -153,7 +160,7 @@ describe('a smash that flies back over the net', () => {
         while (!r.over) {
           const own = { ...decide(r, newChoice()) };
           const c = r.contacts[Kind.Overhead]!;
-          if (r.hitter < 2 && own.shot !== 'serve' && c.ok && c.comfort > 0.4 && Math.abs(c.y) < 4.5 && legalShots(c, r.isReturn).some((s) => s.name === 'kick')) {
+          if (r.hitter < 2 && own.shot !== 'serve' && c.ok && c.comfort > 0.4 && Math.abs(c.y) < 4.5 && legalShots(c, r.isReturn).some((s) => s.name === 'kick') && atTheNet(r, c)) {
             const ch: Choice = { contact: Kind.Overhead, shot: 'kick', risk: 'bold', power: 1, spin: 1, tx: Math.max(-3, Math.min(3, c.x)), ty: 6.5, px: NaN, py: NaN };
             if (perfectFlight(r, ch).backT < Infinity) {
               const m = new Rally(ctx).copyFrom(r);
@@ -168,6 +175,7 @@ describe('a smash that flies back over the net', () => {
       return can / back;
     };
     const [best, third, fair] = [often(0), often(3), often(4.5)];
+    console.log(best, third, fair, often(0, Rules.Blunt), often(3, Rules.Blunt));
     // One in three: the others were too far away.
     expect(best).toBeGreaterThan(0.27);
     expect(third).toBeLessThan(0.8 * best);

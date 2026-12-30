@@ -13,7 +13,7 @@ import { decide } from '../src/sim/policy.ts';
 import { perfectFlight } from '../src/sim/preview.ts';
 import { Rally, newChoice, type Choice } from '../src/sim/rally.ts';
 import { Rng } from '../src/sim/rng.ts';
-import { HOMEWARD, OVER_SIDE, homeward, legalShots, overSide } from '../src/sim/shots.ts';
+import { HOMEWARD, homeward, legalShots, outOver } from '../src/sim/shots.ts';
 
 const spot = (): Spot => ({ x: 0, y: 0, vx: 0, vy: 0 });
 
@@ -38,11 +38,11 @@ const easy = (r: Rally, near = 5): boolean => {
   const c = r.contacts[Kind.Overhead]!;
   return r.incoming === 'lob' && c.ok && !c.brisk && c.comfort > 0.5 && Math.abs(c.y) < near && legalShots(c, r.isReturn).some((s) => s.name === 'kick');
 };
-const kick = (r: Rally, to: 'home' | 'out', o: Partial<Choice> = {}): Choice => {
+const kick = (r: Rally, to: 'home' | 'out', o: Partial<Choice> = {}, side?: 1 | -1): Choice => {
   const { x } = r.contacts[Kind.Overhead]!;
   const dir = facing(teamOf(r.hitter));
-  const [tx, ty] = to === 'home' ? [homeward(x), HOMEWARD * dir] : [overSide(x, x > 0 ? -1 : 1), OVER_SIDE * dir];
-  return { contact: Kind.Overhead, shot: 'kick', risk: 'normal', power: 1, spin: 0.75, tx, ty, px: NaN, py: NaN, ...o };
+  const [tx, deep] = to === 'home' ? [homeward(x), HOMEWARD] : outOver(x, side ?? (x > 0 ? -1 : 1));
+  return { contact: Kind.Overhead, shot: 'kick', risk: 'normal', power: 1, spin: 0.75, tx, ty: deep * dir, px: NaN, py: NaN, ...o };
 };
 /** This ball as if nobody touches it, played `n` times. */
 function flights(r: Rally, ch: Choice, n = 12): Flight[] {
@@ -90,7 +90,7 @@ describe('a smash from close to the net', () => {
     let seen = 0;
     for (const { r } of moments(0, 60, Rules.Blunt)) {
       expect(r.ctx.physics.homes).toBe(false);
-      expect(r.later.every((b, i) => !b || teamOf(i) !== 1 - teamOf(r.hitter) || r.guarded)).toBe(true);
+      if (r.incoming === 'lob') expect(r.later.every((b) => !b)).toBe(true);
       if (!easy(r)) continue;
       seen++;
       expect(perfectFlight(r, kick(r, 'home')).kick).toBe(false);
@@ -187,8 +187,7 @@ describe('a pair whose lob is about to be smashed', () => {
         const m = new Rally(r.ctx).copyFrom(r);
         m.history = [];
         m.seed = r.seed + 1000 * k;
-        const { x } = r.contacts[Kind.Overhead]!;
-        m.play(kick(r, 'out', { power: 0.5, tx: overSide(x, side as 1 | -1) }));
+        m.play(kick(r, 'out', { power: 0.5 }, side as 1 | -1));
         const s = m.history[0]!;
         const f = simulate(new Flight(), r.ctx.physics, teamOf(r.hitter), s.launch, new Rng(1).reseed(s.seed), null);
         if (f.leftT === Infinity || Math.sign(f.x[f.n - 1]!) !== side) continue;
@@ -210,7 +209,7 @@ describe('a pair whose lob is about to be smashed', () => {
       const film = newFilm(again);
       while (again.strokes < r.strokes) shoot(film, again, { ...decide(again, newChoice()) });
       const c = again.contacts[Kind.Overhead]!;
-      const hit = again.time + c.t;
+      const hit = film.strokes.at(-1)!.at + c.t;
       seen++;
       for (const i of [0, 1, 2, 3]) {
         if (teamOf(i) === teamOf(again.hitter)) continue;

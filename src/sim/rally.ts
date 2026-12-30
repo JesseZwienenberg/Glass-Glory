@@ -1206,13 +1206,15 @@ export class Rally {
     const { line } = this.called[team];
     if (line === BACK) return;
     const dir = facing(team);
+    // Off the glass nobody knows where it goes before it has been there.
+    const sees = o.walls ? Math.max(DASH.sees, flight.wallT + COMES_UP.sees) : DASH.sees;
     const both = line === NET || (hash(this.seed, this.strokes, 12) >>> 0) / 2 ** 32 < DASH.both;
     const on = [team * 2, team * 2 + 1].map((i) => {
       const { legs } = ctx.seats[i]!;
       const b = bodies[i]!;
       const side = Math.sign(homeOf(ctx, i, this.called[team].crossed));
       const [x, y] = [side * DASH.runs.x, -dir * DASH.runs.y];
-      const soon = Math.max(b.since + b.delay, DASH.sees);
+      const soon = Math.max(b.since + b.delay, sees);
       const long = (at: number): number => timeToReach(setOff(b, legs, at, trial), legs, x, y);
       const since = Math.max(soon, o.t + DASH.lands - long(soon));
       const then = setOff(b, legs, since, newBody());

@@ -31,6 +31,7 @@ import {
   legalShots,
   newStroke,
   homeward,
+  outOver,
   overSide,
   plainStroke,
   raised,
@@ -332,9 +333,10 @@ function judge(ctx: PointContext, team: number, c: Contact, s: Stroke, kind: Con
 
 /**
  * And what a lob costs that somebody strong takes close enough to the net to smash it home or out, in full up to `short` metres from it and nothing from `deep` on. Nobody as `green` as this does that often.
- * At level 0 a lob that is aimed a metre deeper wins 7 points in 100 more since `Rules.Home`, and they thought that it made no difference; at level 3 it still makes none.
+ * At level 0 a lob that is aimed a metre deeper wins 7 points in 100 more since `Rules.Home`, and they thought that it made no difference; at level 3 it still makes none. So the best also aim their deep ones
+ * `deeper`, in metres.
  */
-const PUNISHED = { costs: 0.09, short: 5.6, deep: 6.8, green: 0.35 };
+export const PUNISHED = { costs: 0.14, short: 5.6, deep: 6.8, green: 0.35, deeper: 0.5 };
 
 /**
  * What the fit on rollouts misses, per kind of contact: a lob that is let go looks almost as good as one that is taken
@@ -603,9 +605,10 @@ export function decide(r: Rally, out: Choice, habit: Habit | null = null): Choic
         const strain = strainOf(r, seat, 0);
         const taste = seat.taste[idea.as.id]! + shotNoise[idea.as.id]! + moment;
         const { targets } = idea;
+        const deeper = lob && ctx.rules >= Rules.Home ? PUNISHED.deeper * Math.max(0, 1 - seat.green / PUNISHED.green) : 0;
         // A hard ball also goes at somebody: to the feet of whoever is at the net.
         const spots = targets.length + (HARD.includes(idea.as.name) ? 2 : 0);
-        // And a kick goes to where it leaves over the side.
+        // And a kick goes to where it leaves over the side, or flies home.
         const outs = idea.as.name === 'kick' ? (ctx.rules >= Rules.Home ? 3 : 2) : 0;
         // And a calm overhead goes between two who are both there.
         const gap = ctx.rules >= Rules.Between && lobbed > 0 && CALM.includes(idea.as.name) && depth < GAP.to && Math.max(Math.abs(foes[0].y), Math.abs(foes[1].y)) < AT_NET ? 1 : 0;
@@ -619,9 +622,10 @@ export function decide(r: Rally, out: Choice, habit: Habit | null = null): Choic
           if (!caught(c) && rng.next() > sight) continue;
           const at = i < spots ? foes[(i - targets.length) as 0 | 1] : undefined;
           if (at && Math.abs(at.y) > AT_NET) continue;
-          const homes = outs === 3 && i === spots + 2;
-          const tx = back ? straightBack(c, STRAIGHT.deep) : homes ? homeward(c.x) : inGap ? (foes[0].x + foes[1].x) / 2 : i >= spots ? overSide(c.x, i === spots ? 1 : -1) : at ? at.x : targets[i]![0] * facing(team);
-          const ty = back ? STRAIGHT.deep * facing(team) : homes ? HOMEWARD * facing(team) : inGap ? (foes[0].y + foes[1].y) / 2 + FEET * facing(team) : i >= spots ? OVER_SIDE * facing(team) : at ? at.y + FEET * facing(team) : targets[i]![1] * facing(team);
+          const side = i === spots ? 1 : -1;
+          const over = i < spots || i >= spots + outs ? null : i === spots + 2 ? ([homeward(c.x), HOMEWARD] as const) : outs === 3 ? outOver(c.x, side) : ([overSide(c.x, side), OVER_SIDE] as const);
+          const tx = back ? straightBack(c, STRAIGHT.deep) : inGap ? (foes[0].x + foes[1].x) / 2 : over ? over[0] : at ? at.x : targets[i]![0] * facing(team);
+          const ty = back ? STRAIGHT.deep * facing(team) : inGap ? (foes[0].y + foes[1].y) / 2 + FEET * facing(team) : over ? over[1] * facing(team) : at ? at.y + FEET * facing(team) : (targets[i]![1] + (targets[i]![1] > 8 ? deeper : 0)) * facing(team);
           weighArc(c, stroke, tx, ty, groove ? strainOf(r, seat, tx) : strain);
           let own =
             taste +

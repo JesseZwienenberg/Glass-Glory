@@ -63,6 +63,8 @@ const HAZE = 1.2;
 const SLOPPY = 0.64;
 /** The same three for a kick of today (`KICK` in `physics.ts`), which goes over the fence as soon as it is hard enough. */
 const CLEARS = { under: 0.3, haze: 0.6, sloppy: 0.2 };
+/** And what the air does to one between the glass and the fence: the share of its speed along the side on the `way` there and `then`, and how much faster it still goes `up`, in m/s. */
+const SLOWS = { way: 0.88, then: 0.75, up: 0.5 };
 /** What the air leaves of the bounce, how spin bends a ball on paper (m/s2 per rad/s and m/s), and gravity for one that comes back off the glass with its spin turned around. */
 const AIR = 0.91;
 const BEND = 0.0012;
@@ -224,7 +226,7 @@ export function foreseeReply(
   let over = 0;
   if (ph.climbs && toSide > 0 && toSide < up) {
     const late = toSide > toGlass ? toSide - toGlass : 0;
-    const d = late ? 9.93 - late * ud * off : depth + ud * toSide;
+    const d = late ? 9.93 - late * ud * off * (proper ? SLOWS.way : 1) : depth + ud * toSide;
     const z = late ? from + rise * late - 0.5 * FLOATS * late * late : uz * toSide - 0.5 * G * toSide * toSide;
     const more = proper ? (z - sideFenceHeight(Math.abs(d)) + CLEARS.under) / CLEARS.haze : (z - sideFenceHeight(Math.abs(d))) / HAZE;
     // Past the net it can still go out, but only for points in which that ball can be fetched.
@@ -236,8 +238,8 @@ export function foreseeReply(
       exit.depth = d;
       exit.z = z;
       exit.vx = late ? ux * across : ux;
-      exit.vd = late ? -ud * off : ud;
-      exit.vz = late ? rise - FLOATS * late : uz - G * toSide;
+      exit.vd = late ? -ud * off * (proper ? SLOWS.then : 1) : ud;
+      exit.vz = late ? rise - FLOATS * late + (proper ? SLOWS.up : 0) : uz - G * toSide;
       exit.wallT = time + Math.min(toGlass, toSide);
       exit.wallX = tx + ux * Math.min(toGlass, toSide);
     }

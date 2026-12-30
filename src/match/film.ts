@@ -345,8 +345,8 @@ function chase(film: Film, r: Rally, s: Stroke, seats: readonly number[]): void 
     const legs = film.legs[seat]!;
     const ready = b.since + b.delay + doubt;
     if (leaves) {
-      const waits = awaits(kick, b);
-      if (seat !== r.steerable) offs[seat] = setOff(waits ? b : alongWith(b, wallOf(s).x, along), legs, Math.max(ready, wallOf(s).t + DOUBTS.now), { ...b });
+      const there = awaits(kick, b);
+      if (seat !== r.steerable) offs[seat] = setOff(there ? b : alongWith(b, wallOf(s).x, along), legs, Math.max(ready, wallOf(s).t + DOUBTS.now), { ...b });
       continue;
     }
     const comes = seat === r.steerable ? 0 : wall && (goesBack || Math.abs(y) < Math.abs(b.y) - FLIES.ahead) ? wall.t + FLIES.sees : goesBack && legs.wonder >= 0 ? bounce!.t + legs.wonder : 0;
