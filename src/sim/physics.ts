@@ -330,6 +330,8 @@ export class Flight {
   blunt = true;
   /** A smash with topspin that climbs the glass, in a point with `Physics.homes`: see `KICK`. */
   kick = false;
+  /** That, or a hard flat one: whoever is at the back when it is hit doesn't run after it all the way to the net, see `FLIES` in `contact.ts`. */
+  smashed = false;
   /** `Physics.steep` of the point it was hit in. */
   steep = true;
   /** `Physics.settled` of the point it was hit in. */
@@ -384,6 +386,8 @@ export const KICK = {
   /** What is not hit hard enough: no faster and no higher than this. */
   stays: { back: 6.5, up: 4 },
   along: 1.4,
+  /** A flat smash does none of this. It is one from this high and this fast (m/s) on, see `Flight.smashed`. */
+  flat: { high: 2, fast: 17 },
 };
 /** Speeds of a ball right after the back glass, in m/s: along the glass, away from it and up. */
 export interface OffGlass {
@@ -847,6 +851,7 @@ export function simulate(out: Flight, ph: Physics, team: number, l: Launch, rng:
   out.braced = ph.braced;
   out.blunt = ph.blunt;
   out.kick = ph.homes && flags.climber > 0;
+  out.smashed = out.kick || (ph.homes && top >= 0 && z > KICK.flat.high && Math.sqrt(vx * vx + vy * vy) > KICK.flat.fast);
   out.settled = ph.settled;
   out.steep = ph.steep;
   out.chased = ph.chased;

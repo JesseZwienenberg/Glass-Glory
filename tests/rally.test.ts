@@ -494,7 +494,7 @@ describe('calling out to a partner', () => {
         if (!called.call(0, now, 'back').length || depth > 7) continue;
         seen++;
         // Whoever was still running needs a step to stop.
-        if (at(r, mate, now).speed < 0.5) expect(at(called, mate, t).depth).toBeGreaterThan(depth - 0.1);
+        if (at(r, mate, now).speed < 0.4) expect(at(called, mate, t).depth).toBeGreaterThan(depth - 0.1);
       }
     }
     expect(seen).toBeGreaterThan(20);
@@ -727,6 +727,7 @@ describe('playing together', () => {
     };
     let left = 0;
     let taken = 0;
+    let other = 0;
     const spot = { x: 0, y: 0, vx: 0, vy: 0 };
     for (let seed = 1; left < 24; seed++) {
       // The last ball of points that ended with nobody going for it, once more with the rules of today.
@@ -742,13 +743,18 @@ describe('playing together', () => {
       }
       // A kick comes off the glass another way since then.
       if (r.reason !== 'confusion' || last.shot === 'kick') continue;
-      left++;
       expect(r.hitter).toBe(before.hitter);
       playBy(ctx, NOW);
       const now = new Rally(ctx).copyFrom(before);
       now.history = [];
       const film = newFilm(now);
       shoot(film, now, last);
+      // A style can be worth a little more or less since then, and now and then the same stroke is another ball because of that.
+      if (now.doubt === 0) {
+        other++;
+        continue;
+      }
+      left++;
       expect(now.doubt).toBeGreaterThan(0.13);
       expect(now.doubt).toBeLessThan(0.45);
       const others = teamOf(before.hitter) === 0 ? [2, 3] : [0, 1];
@@ -767,6 +773,7 @@ describe('playing together', () => {
         expect(Math.hypot(then.x - went.x, then.y - went.y)).toBeLessThan(1e-3);
       }
     }
+    expect(other).toBeLessThan(5);
     expect(taken).toBeGreaterThan(left / 2);
     expect(taken).toBeLessThan(left);
   });

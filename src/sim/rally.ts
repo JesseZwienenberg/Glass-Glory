@@ -871,7 +871,10 @@ export class Rally {
     }
     const until = b.since + b.delay;
     const mine = i === this.hitter && !this.over && ctx.rules >= Rules.Aside;
-    if (mine || (c.line === null && !c.crossed && !c.waits && !this.changing)) calmly(b, legs, first - EARLY - until);
+    // And nobody jogs back in front of a smash.
+    const high = this.contacts[Kind.Overhead]!;
+    const hurries = ctx.rules >= Rules.Home && c.line === BACK && !c.waits && !this.changing && high.ok && Math.abs(high.y) < DASH.near && isLob(SHOT_SPECS[this.incoming]);
+    if (mine || hurries || (c.line === null && !c.crossed && !c.waits && !this.changing)) calmly(b, legs, first - EARLY - until);
     else {
       const how = this.changing ? SWITCH : JOG;
       if (!calmly(b, legs, first - EARLY - until, how)) jog(b, legs, best + LATE - until, how);

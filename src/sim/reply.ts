@@ -1,4 +1,4 @@
-import { ARM, FLIES, Kind, LEAP, MAX_HEIGHT, OVERHEAD_FROM, PREPARED, REFLEX, SHOOTS_UP, armTime, awaits, reflexOf, ripe, scantOf, lateFor, readBy, halfVolleyOf, heightOffGlass, heightScore, roomScore, spare, strayOf, type ContactKind } from './contact.ts';
+import { ARM, FLIES, Kind, LEAP, MAX_HEIGHT, OVERHEAD_FROM, PREPARED, REFLEX, SHOOTS_UP, armTime, awaits, reflexOf, ripe, scantOf, lateFor, seesSmash, readBy, halfVolleyOf, heightOffGlass, heightScore, roomScore, spare, strayOf, type ContactKind } from './contact.ts';
 import type { Seat } from './context.ts';
 import { HALF_WIDTH, OUTER_LENGTH, OUTER_WIDTH, facing, sideFenceHeight, sideGlassHeight } from './court.ts';
 import { alongWith, setOff, timeToReach, type Body } from './movement.ts';
@@ -324,6 +324,8 @@ export function foreseeReply(
   }
 
   let leaps = -9;
+  /** Where a kick comes down for the second time. */
+  const lands = home > 0 ? 0 : Math.max(0, 9.93 - Math.max(0, up - toGlass) * ud * off);
   const flight = ud * off;
   for (let k = 0; k < 2; k++) {
     const i = first + k;
@@ -331,7 +333,7 @@ export function foreseeReply(
     const legs = seats[i]!.legs;
     const own = b.y < 0 ? -b.y : b.y;
     // Nobody runs forward for a kick before it is off the glass, unless they were on the way.
-    const sees = kick ? Math.max(b.delay, time + (toSide > toGlass && toSide < up ? toSide : toGlass) + FLIES.sees) : 0;
+    const sees = kick ? Math.max(b.delay, time + (toSide > toGlass && toSide < up ? toSide : toGlass) + seesSmash(b, lands)) : 0;
     if (kick) setOff(b, legs, sees, chaser);
     if (home > 0 && legs.leap > 0 && homeZ < ARM.reach + LEAP.more * legs.leap) {
       const slack = homeT - sees - timeToReach(chaser, legs, homeX, JUMPS * dir, LEAP.reach) - legs.unsure;

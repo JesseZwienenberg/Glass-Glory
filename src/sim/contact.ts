@@ -48,9 +48,12 @@ export const ARM = { from: 2.2, best: 2.45, less: 1.3, least: 0.1, wild: 0.6, re
  * A kick smash that has been to the back glass (`Flight.kick`). Whoever stands at the back covers the stroke itself first: only `sees` seconds after the glass, or after the side when it goes on into
  * that, do they know where it goes. Until then nobody runs more than `ahead` metres forward for it, so nobody who still stood at the back when it was hit gets to it at the net. Whoever was already on
  * the way just runs on. And one that comes off the glass faster than `fast` m/s is past everybody who takes it less than `turn` seconds from there. Whoever is on their way to a place closer to the net
- * than `near` metres waits for it there (`DASH`).
+ * than `near` metres waits for it there (`DASH`). A ball that comes down for the second time more than `far` metres in front of them they take for gone: every metre more keeps them `slower` seconds longer.
+ * The same goes for a hard flat smash (`Flight.smashed`).
  */
-export const FLIES = { sees: 0.2, ahead: 1.5, fast: 8.5, turn: 0.3, near: 2.2 };
+export const FLIES = { sees: 0.2, ahead: 1.5, fast: 8.5, turn: 0.3, near: 2.2, far: 3, slower: 0.18 };
+/** How long after its last wall somebody runs forward for a smash that comes down for the second time `lands` metres from the net. */
+export const seesSmash = (b: Body, lands: number): number => FLIES.sees + FLIES.slower * Math.max(0, Math.min(Math.abs(b.y), Math.abs(b.ty)) - lands - FLIES.far);
 /** Whether somebody has gone to the net to wait for a smash, see `DASH`: they don't go along with it to the glass, but run out of the court from there when it goes out. */
 export const awaits = (kick: boolean, b: Body): boolean => kick && Math.abs(b.ty) < FLIES.near;
 /** The highest ball off the glass that somebody gets to, this far from the net: with the wall behind them there is no room to jump for it. */
@@ -594,8 +597,8 @@ export function findContacts(
   const goes = f.backT < Infinity ? goesFrom(f, back) : n;
   const ready = body.delay + hold;
   // Whoever is steered runs where they are sent.
-  const kick = f.kick && !trail;
-  const seenAt = kick && f.wallT < Infinity ? Math.max(ready, (f.secondT < Infinity ? f.secondT : f.wallT) + FLIES.sees) : goes < n && !own ? Math.max(ready, f.bounceT + legs.wonder) : ready;
+  const kick = f.smashed && !trail;
+  const seenAt = kick && f.wallT < Infinity ? Math.max(ready, (f.secondT < Infinity ? f.secondT : f.wallT) + seesSmash(body, goes < n ? 0 : Math.max(0, f.y[n - 1]! * back))) : goes < n && !own ? Math.max(ready, f.bounceT + legs.wonder) : ready;
   /** Closer to the net than this nobody runs before they have seen it come off the glass. */
   const ahead = kick ? body.y * back - FLIES.ahead : -Infinity;
   const chaser = seenAt > ready ? setOff(body, legs, seenAt, waker) : body;
