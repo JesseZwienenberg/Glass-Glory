@@ -564,11 +564,14 @@ describe('calling out to a partner', () => {
         const t = first(r);
         const had = asked && !r.called[0].waits;
         if (!asked && r.shots > 2) {
+          // They may be on the side of the other already, because one of them covers.
+          const { crossed } = r.called[0];
           r.call(0, 0.1, 'swap');
           asked = true;
           n.called++;
-          expect(r.called[0].waits).toBe(!r.called[0].crossed);
-          if (r.called[0].crossed) n.now++;
+          const now = r.called[0].crossed !== crossed;
+          expect(r.called[0].waits).toBe(!now);
+          if (now) n.now++;
         } else if (asked && !had) expect(r.called[0].waits).toBe(true);
         else if (had) n.later++;
         if (!r.called[0].crossed || had || r.later[0] || r.later[1]) continue;

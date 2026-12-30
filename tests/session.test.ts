@@ -3,7 +3,7 @@ import { Session, newSave, rewind, type SessionSave } from '../src/match/session
 import { place, type Film } from '../src/match/film.ts';
 import { plainChoice } from '../src/match/options.ts';
 import { Kind } from '../src/sim/contact.ts';
-import { BACK, NET, type Shout } from '../src/sim/formation.ts';
+import { BACK, BACK_DEPTH, NET, WAITS, type Shout } from '../src/sim/formation.ts';
 import { isOutside } from '../src/sim/movement.ts';
 import { playMatch, setupFor, stepOn } from './helpers.ts';
 
@@ -381,7 +381,8 @@ describe('running along', () => {
     const [up, usual, back] = [formation('up'), formation(null), formation('back')];
     for (const i of [0, 1]) {
       expect(deep(up, i)).toBeLessThan(4.4);
-      expect(deep(back, i)).toBeGreaterThan(7.4);
+      // Against beginners the back is a step closer to the net, so nobody is late for their short volleys.
+      expect(deep(back, i)).toBeGreaterThan(BACK_DEPTH - WAITS.most - 0.4);
       expect(deep(usual, i)).toBeGreaterThan(deep(up, i) + 0.3);
       expect(deep(usual, i)).toBeLessThan(deep(back, i) - 0.3);
     }

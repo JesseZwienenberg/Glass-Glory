@@ -898,16 +898,22 @@ export class Rally {
     const o = contacts.reduce<Contact | null>((best, c) => (c.ok && FROM_BEHIND.has(c.kind) && (!best || c.comfort > best.comfort) ? c : best), null);
     const at = flight.bounceT;
     if (!o || Math.abs(o.y) < OPENED.from || o.t - at < OPENED.time) return;
-    for (const i of on) {
-      const { legs } = ctx.seats[i]!;
+    const go = on.map((i) => {
       const b = bodies[i]!;
-      const then = setOff(b, legs, Math.max(b.since + b.delay, at), newBody());
+      const then = setOff(b, ctx.seats[i]!.legs, Math.max(b.since + b.delay, at), newBody());
       then.tx = spotX(ctx, i, NET, this.landX, crossed);
       then.ty = -facing(team) * lineDepth(ctx, i, NET, this.landX, crossed);
       then.keeps = true;
+      return then;
+    }) as [Body, Body];
+    // Partners who are still changing sides do that first, and don't run into each other.
+    if ((go[0].x - go[1].x) * (go[0].tx - go[1].tx) <= 0) return;
+    on.forEach((i, k) => {
+      const { legs } = ctx.seats[i]!;
+      const then = go[k]!;
       if (!calmly(then, legs, o.t - EARLY - then.since)) jog(then, legs, o.t + FOOTWORK.brakes - then.since, sprint(legs));
       this.later[i] = then;
-    }
+    });
   }
 
   /** Partners who change sides go around each other: one in front, one behind. Only those in `who`, who set off `at` seconds after the last hit, can still do that. */

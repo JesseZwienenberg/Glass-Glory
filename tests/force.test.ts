@@ -6,7 +6,7 @@ import { Contact, KINDS, Kind, findContacts } from '../src/sim/contact.ts';
 import { contextOf, playBy, type PointContext } from '../src/sim/context.ts';
 import { facing, teamOf } from '../src/sim/court.ts';
 import { NOW, Rules } from '../src/sim/craft.ts';
-import { DASH } from '../src/sim/formation.ts';
+import { DASH, NET } from '../src/sim/formation.ts';
 import type { Body } from '../src/sim/movement.ts';
 import { Flight, simulate, type Launch } from '../src/sim/physics.ts';
 import { makePlayer, mindOf } from '../src/sim/players.ts';
@@ -156,8 +156,8 @@ describe('power', () => {
 });
 
 describe('a ball that comes high off the glass, back to the net', () => {
-  /** Not for a smash that is coming on their own short lob: then one of them runs to the net. That is in `home.test.ts`. */
-  const waits = (r: Rally): boolean => r.later.some((b) => b && Math.abs(b.ty) !== DASH.runs.y && Math.abs(b.ty) !== DASH.stays.y);
+  /** Not for a smash that is coming on their own short lob: then one of them runs to the net. That is in `home.test.ts`. And not for a pair that goes up from the back, see `opened.test.ts`. */
+  const waits = (r: Rally): boolean => r.line === NET && r.later.some((b) => b && Math.abs(b.ty) !== DASH.runs.y && Math.abs(b.ty) !== DASH.stays.y);
   /** Rallies at every moment at which a pair at the net sees its own ball come back like that. `up` is what they have called. */
   const backs = (rating: number, up = false, rules: Rules = NOW, points = 1200): Rally[] => {
     const all: Rally[] = [];
