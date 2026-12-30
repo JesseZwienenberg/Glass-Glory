@@ -735,4 +735,5 @@ One line each: what was chosen, and why.
 - **Such a lob falls short and doesn't get a wider circle**: it is wide enough already off a low ball, and a lob that goes out ends the point at once, while a short one is something to punish.
 - **Behind a chiquita from the back glass a pair comes as far as the middle first**: from the same balls with the same luck they win as much, and it looks like what Jesse describes. From 6.5 metres and closer they walk on.
 - **It counts at every level and most at the top without a rule for it**: only good players hit those volleys often and well.
-- **Computer players like to press a bit more than it wins them, and only that much**: with 0.12 they win 50.6 points in 100 against the ones without, with 0.3 only 48.
+- **Computer players like to press a bit more than it wins them, and only that much**: at level 0 they win 51 points in 100 with 0.12 against the ones without, and with 0.3 only 47 against the ones with 0.12. Not for overheads, where it won nothing.
+- **Two friendly pairs got a new `form`** (Wim and Ruben, Sanne and Joost), because net players and lobbers gain and lose a bit by it: all four pairs win 41 to 55 matches in 100 at levels 0, 4 and 7, as they did before.
