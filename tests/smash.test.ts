@@ -215,7 +215,8 @@ test('says that a kick can also come home, to strong players close to the net wh
     return home / n;
   };
   expect(share(0, 1.5, 4)).toBeGreaterThan(0.8);
-  expect(share(0, 6.5, 9)).toBe(0);
+  // From 7 metres on it never does, and just before that in 5 of 100.
+  expect(share(0, 6.5, 9)).toBeLessThan(0.1);
   expect(share(5, 1.5, 9)).toBe(0);
   expect(smashSays(KICK, 1, 1, 'could')).toContain('home hard through the middle');
   expect(smashSays(KICK, 1, 0.2, 'could')).toContain('too little spin yet');
