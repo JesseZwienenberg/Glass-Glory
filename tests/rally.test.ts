@@ -397,6 +397,7 @@ describe('calling out to a partner', () => {
       const ch = newChoice();
       let called = 0;
       while (!r.over) {
+        const { crossed } = r.called[0]!;
         r.play(decide(r, ch));
         if (r.over || !theirs(r)) continue;
         const t = first(r);
@@ -405,6 +406,8 @@ describe('calling out to a partner', () => {
         if (!called) r.call(0, now, 'up');
         called++;
         if (r.later[0] || r.later[1] || r.line !== NET) continue;
+        // Whoever fills the side that their partner just left open doesn't take their time, and changing back goes at its own pace.
+        if (r.called[0]!.crossed !== crossed) continue;
         for (const i of [0, 1]) {
           // No jolt at the moment that I call.
           expect(at(r, i, now + 0.02).speed).toBeLessThan(was[i]!.speed + 0.25);
