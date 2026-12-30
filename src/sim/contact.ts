@@ -282,6 +282,8 @@ export class Contact {
   low = 0;
   /** How much it has to be dug out right in front of the back glass, 0 to 1: see `CRAFT.pinned`; filled in by `gauge`. */
   pinned = 0;
+  /** How much it keeps coming, low and fast, so that it is hard to lob or to play softly, 0 to 1: see `CRAFT.pressed`; filled in by `gauge`. */
+  pressed = 0;
   /** It is a serve: whoever returns that stands ready for it. */
   served = false;
   /** What is left of those first two for a volley at the usual power, as a share, and what is left of `trouble` then; filled in by `gauge`. */
@@ -379,6 +381,7 @@ export class Contact {
     this.hard = o.hard;
     this.low = o.low;
     this.pinned = o.pinned;
+    this.pressed = o.pressed;
     this.served = o.served;
     this.kept = o.kept;
     this.eased = o.eased;
@@ -500,6 +503,13 @@ export const lowOf = (kind: ContactKind, z: number, by: { from: number; to: numb
 /** How much a ball that has bounced has to be dug out right in front of the back glass, from 0 to 1. */
 export const pinnedOf = (kind: ContactKind, z: number, depth: number, by: { high: number; low: number; from: number; to: number }): number =>
   kind === Kind.Ground || kind === Kind.Glass ? share((by.high - z) / (by.high - by.low)) * share((depth - by.from) / (by.to - by.from)) : 0;
+
+/** How much a ball that has bounced keeps coming, low and fast, from 0 to 1: see `CRAFT.pressed`. */
+export const pressedOf = (kind: ContactKind, z: number, depth: number, speed: number, heavy: number, by: Pressed): number =>
+  kind === Kind.Ground || kind === Kind.Glass
+    ? share((by.high - z) / (by.high - by.low)) * share((depth - by.from) / (by.to - by.from)) * share((speed - by.slow) / (by.fast - by.slow)) * (by.plain + (1 - by.plain) * share(heavy / by.spin))
+    : 0;
+type Pressed = Record<'high' | 'low' | 'from' | 'to' | 'slow' | 'fast' | 'plain' | 'spin', number>;
 
 /** Somebody who is steered needs this many seconds to get the racket to a ball that is already within reach. */
 const SWING = 0.05;

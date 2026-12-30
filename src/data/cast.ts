@@ -56,15 +56,15 @@ export const RIVALS: Rivals[] = [
   {
     id: 'bar', title: 'The bar committee', line: 'Here for the third half. Do not underestimate the lob.', chemistry: 0.9,
     players: [
-      { id: 'wim-blom', name: 'Wim', side: 'left', style: 'lobber', form: [-2.75, -2.7, -2.2], body: body({ face: 'm07', manner: 'heavy', height: 1.84, girth: 1.32, shoulders: 1.08, belly: 1, shoes: '#ff5a36', racketFace: '#2f6bff', stoop: 0.1, stance: 1.3 }) },
-      { id: 'ruben-kok', name: 'Ruben', side: 'right', style: 'bomber', form: [-2.75, -2.7, -2.2], body: body({ face: 'm15', manner: 'proud', height: 2.0, girth: 1.26, shoulders: 1.2, belly: 0.6, racketFace: '#ff5a36', stoop: 0.05, stance: 1.2 }) },
+      { id: 'wim-blom', name: 'Wim', side: 'left', style: 'lobber', form: [-2.75, -3, -3], body: body({ face: 'm07', manner: 'heavy', height: 1.84, girth: 1.32, shoulders: 1.08, belly: 1, shoes: '#ff5a36', racketFace: '#2f6bff', stoop: 0.1, stance: 1.3 }) },
+      { id: 'ruben-kok', name: 'Ruben', side: 'right', style: 'bomber', form: [-2.75, -3, -3], body: body({ face: 'm15', manner: 'proud', height: 2.0, girth: 1.26, shoulders: 1.2, belly: 0.6, racketFace: '#ff5a36', stoop: 0.05, stance: 1.2 }) },
     ],
   },
   {
     id: 'tennis', title: 'Straight from tennis', line: 'Heavy drives, new shoes, and a deep mistrust of glass.', chemistry: 0.4,
     players: [
-      { id: 'sanne-vos', name: 'Sanne', side: 'left', style: 'exTennis', form: [0.1, 0.45, -0.15], body: body({ face: 'w01', manner: 'proud', height: 1.88, girth: 0.86, shoulders: 0.88, skirt: true, racketFace: '#e6f23c', stoop: 0.02, stance: 0.95 }) },
-      { id: 'joost-prins', name: 'Joost', side: 'right', style: 'exTennis', form: [0.1, 0.45, -0.15], body: body({ face: 'm16', manner: 'cool', height: 2.05, girth: 0.92, shoulders: 1.05, cap: '#f3f6fb', racketFace: '#7fd4c1', stoop: 0, stance: 1 }) },
+      { id: 'sanne-vos', name: 'Sanne', side: 'left', style: 'exTennis', form: [-0.75, 0.2, -0.75], body: body({ face: 'w01', manner: 'proud', height: 1.88, girth: 0.86, shoulders: 0.88, skirt: true, racketFace: '#e6f23c', stoop: 0.02, stance: 0.95 }) },
+      { id: 'joost-prins', name: 'Joost', side: 'right', style: 'exTennis', form: [-0.75, 0.2, -0.75], body: body({ face: 'm16', manner: 'cool', height: 2.05, girth: 0.92, shoulders: 1.05, cap: '#f3f6fb', racketFace: '#7fd4c1', stoop: 0, stance: 1 }) },
     ],
   },
   {

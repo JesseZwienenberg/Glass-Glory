@@ -11,6 +11,7 @@ import { Contact, KINDS, findContacts } from '../src/sim/contact.ts';
 import { GRID_X, GRID_Y, SHARP, blurOf, coverage, dangerOf, foresee, gridDepth, gridX, lightOf, newField, newLight, openOptions, remark, startChoice, takenBy, theirReach } from '../src/match/read.ts';
 import { QUICK_REVIEW, accuracy, compare, judge, labelFor, luckOf, mySteps } from '../src/match/review.ts';
 import { explain, spinName, spinSays } from '../src/match/explain.ts';
+import { buttonOf } from '../src/match/smash.ts';
 import { asSeen } from '../src/match/review.ts';
 import { rewind, type Session } from '../src/match/session.ts';
 import { newestVersion, upgrade } from '../src/app/migrate.ts';
@@ -51,7 +52,8 @@ describe('the decision screen', () => {
       const c = startChoice(r);
       const way = waysOf(r).find((w) => w.kind === c.contact)!;
       expect(r.contacts[c.contact]!.ok).toBe(true);
-      expect(way.shots).toContain(c.shot);
+      // A smash that comes home stands ready as a kick, under the same button.
+      expect(way.shots).toContain(buttonOf(c.shot));
       const p = previewShot(r, c);
       sum += p.chanceIn;
       n++;

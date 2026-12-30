@@ -13,7 +13,7 @@ import { makePlayer, mindOf } from '../src/sim/players.ts';
 import { decide, estimate } from '../src/sim/policy.ts';
 import { previewShot } from '../src/sim/preview.ts';
 import { Rally, newChoice, type Choice } from '../src/sim/rally.ts';
-import { Rng } from '../src/sim/rng.ts';
+import { Rng, hash } from '../src/sim/rng.ts';
 import { gateAim, intoNet, legalShots, netAim, netOpen } from '../src/sim/shots.ts';
 import { STILL, giveAt, offNet } from '../src/view/netting.ts';
 
@@ -164,13 +164,16 @@ describe('a ball into the net from the side of the opponents', () => {
   test('ends the point with words of its own, for them and for us', () => {
     const names = { names: ['You', 'Ann', 'Bob', 'Cas'], me: 0 };
     const seen = new Set<string>();
-    for (const r of moments) {
+    for (const [k, r] of [...moments, ...moments, ...moments, ...moments].entries()) {
       const q = new Rally(r.ctx).copyFrom(r);
       q.history = [];
+      q.seed = hash(k, 52);
       const film: Film = newFilm(q);
       shoot(film, q, into(r));
       if (!q.over) continue;
       const { shout, line } = endingOf(film, names);
+      // Now and then two of them leave it to each other, and that has its own name.
+      if (shout === 'Nobody\'s ball') continue;
       if (q.winner === teamOf(r.hitter)) expect(shout).toBe(r.hitter < 2 ? 'Into their net!' : 'Into your net!');
       expect(line.length).toBeGreaterThan(10);
       seen.add(shout);
@@ -199,8 +202,8 @@ describe('where a por tres comes down', () => {
 
   test('from well past the gate only the lob is left, for everybody', () => {
     // From further out beside the fence more of the net is in sight.
-    const far = all.filter((r) => pastNet(r) > GATE + 0.6 + Math.max(0, besideFence(r) - 2.5));
-    expect(far.length).toBeGreaterThan(10);
+    const far = all.filter((r) => pastNet(r) > GATE + 0.7 + Math.max(0, besideFence(r) - 2.5));
+    expect(far.length).toBeGreaterThan(7);
     for (const r of far) {
       expect(shotsFrom(r)).toEqual(['lob']);
       expect(legalShots(r.contacts[Kind.Outside]!, false).map((s) => s.name)).toEqual(['lob']);

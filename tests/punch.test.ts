@@ -67,7 +67,8 @@ describe('how hard a ball is hit', () => {
       expect(Math.min(hard.length, soft.length)).toBeGreaterThan(6);
       expect(mean(hard.map((h) => h.into))).toBeGreaterThan(5.5);
       expect(mean(hard.map((h) => h.back))).toBeGreaterThan(0.4);
-      expect(mean(soft.map((h) => h.into))).toBeLessThan(2.5);
+      // A soft volley on a slow ball asks a bit more of the racket than one on a fast ball, and which of them there are depends on the points.
+      expect(mean(soft.map((h) => h.into))).toBeLessThan(0.5 * mean(hard.map((h) => h.into)));
       // Over 24 matches it is 0.72, but with 14 of them it went from 0.5 to 1.1.
       expect(mean(soft.map((h) => h.back))).toBeLessThan(0.9 * mean(hard.map((h) => h.back)));
       // And the ball is in the middle of the racket, however fast that goes.

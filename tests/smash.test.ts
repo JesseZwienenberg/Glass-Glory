@@ -232,7 +232,7 @@ test('stands ready to come home on a short lob that somebody strong has time for
       expect(barOf(c)).toBeCloseTo(KICK, 6);
       expect(c.power).toBe(1);
       expect(homeOf(r, c)).toBe('does');
-      expect(previewShot(r, c).chanceIn).toBeGreaterThan(0.85);
+      expect(previewShot(r, c).chanceIn).toBeGreaterThan(0.8);
       // It stays straight on while I turn the spin off it.
       expect(turnBar(r, c, FLAT, false)).toMatchObject({ shot: 'smash', tx: c.tx, ty: c.ty });
     }

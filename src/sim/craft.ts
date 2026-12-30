@@ -130,9 +130,14 @@ export const Rules = {
   Home: 50,
   /** Whoever runs in for that smash is well on the way when it is hit, or they both stay. And nobody who is at the back by then gets to it outside the court either. */
   Prompt: 51,
+  /**
+   * A volley or an overhead that comes fast and stays low is hard to lob or to play softly at the feet of the two at the net: the lob falls short and the soft ball comes up. So whoever is at the back
+   * waits for an easier one before they go to the net.
+   */
+  Patient: 52,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
-export const NOW: Rules = Rules.Prompt;
+export const NOW: Rules = Rules.Patient;
 
 /** The average attribute of a level 8 and of the very best, a level 0. */
 const NOVICE = 41;
@@ -287,6 +292,12 @@ export const CRAFT = {
    * at `low`, and `from` this many metres behind the net, in full at `to`. Then every one of them that is no lob goes `up` metres higher over the net, and by luck up to `rise` more. `glass` is what a point of the quality takes away.
    */
   pinned: { high: 0.62, low: 0.25, from: 7, to: 8.6, up: 0.6, rise: 1.2, lob: 1, glass: 0.02 },
+  /**
+   * A ball that has bounced and still keeps coming, low (see `pressedOf`). It counts below `high` metres and in full at `low`, `from` this many metres behind the net and in full at `to`, and from `slow` metres per second at the racket and in full at `fast`; without more slice than usual only `plain`
+   * of it does, and `spin` is how heavy the ball has to be for all of it. Of a serve, for which they stand ready, `served` counts. Half of the time a lob or a soft ball from it does what it was meant to, and otherwise, for one in six of them:
+   * a lob falls `short` metres short or more, a soft ball lands `long` metres further and goes `up` metres higher over the net, and a `drive` goes up by this share of that. `glass` is what a point of the quality takes away.
+   */
+  pressed: { high: 0.8, low: 0.35, from: 4, to: 6, slow: 4, fast: 7, plain: 0.7, spin: 0.25, served: 0.6, short: 4, long: 3, up: 1.8, drive: 0.6, glass: 0.02 },
 };
 
 /** What counted before `Rules.Viper`. */
