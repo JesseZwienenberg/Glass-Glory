@@ -750,4 +750,6 @@ One line each: what was chosen, and why.
 - **Whoever does cross keeps that side, and the partner covers the other one until there is time to go back**: running back straight away is what left half of the court open, and it is what pairs do on a real court.
 - **Everybody does this at every level, without having to think of it**: other habits come with the level (`alert`), but two people in one corner looks wrong at any level, and beginners are later there anyway.
 - **They run around each other, so the partner arrives when the others hit and not when we do**: with half a second less they ran through each other in one of eight changes.
+- **The stronger player with the tactic `protectPartner` still takes the balls of the partner**: they agreed on that before the match, and the partner covers for them all the same.
+- **The weights stay as they were**: new ones lose a point in 100 at level 0 and win one at level 4 and up, and new ones for the overheads come out even.
 - **The corner of the screen doesn't say "Swapped" for this**: it says what I called, and I didn't call this.
