@@ -721,3 +721,7 @@ One line each: what was chosen, and why.
 - **Whoever is about to smash often doesn't see who is running in** (six in ten times): their eyes are on the ball, and otherwise they would always hit it to where nobody runs.
 - **Computer players learned again what every overhead is worth, and a bandeja counts a tenth more by hand**: with only what they learned it nearly disappeared from level 0, and with that tenth they win just as much.
 - **Whoever ran in runs on when the ball is hit**: everybody else makes a split step then, and for somebody at full speed that looked like a jump.
+- **Whoever ran in catches a hard smash at the net or not at all**: they hit two in five of them halfway, on the run and with their back to the ball, and Jesse wants them "to try and catch the ball at the net before it returns".
+- **"Smash" stands ready as the hard one that comes home when that nearly always works**: Jesse expects that of a smash on a short lob, and it wins 24 points in 100 more than the flat one that stood there. One tap on another shot puts the power back where it was.
+- **Calling "back" behind a short lob means running, and it also stops whoever was about to run in**: it was a jog, and a smash was there first.
+- **Six styles got a little more or less talent**: a kick is worth more and a lob less, so a bomber won 52.5 points in 100 at level 2.

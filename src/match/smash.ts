@@ -57,7 +57,7 @@ const homeShot = (r: Rally, contact: ContactKind, power: number): Choice => ({ .
 /** Whether that one flies all the way back to our half with this much power: it takes a strong player, close to the net and with time for it. */
 export const comesHome = (r: Rally, contact: ContactKind, power = 1): boolean => r.ctx.physics.homes && mostBar(r, contact) === 1 && perfectFlight(r, homeShot(r, contact, power)).backT < Infinity;
 
-/** The hard smash home, when even one at half power would get there: then this one nearly always does. It wins 8 to 12 points in 100 more than a flat one. Otherwise nothing, and a smash starts flat. */
+/** The hard smash home, when even one at half power would get there: then this one nearly always does. At level 0 it wins 24 points in 100 more than a flat one. Otherwise nothing, and a smash starts flat. */
 export const punishes = (r: Rally, contact: ContactKind): Choice | null => (comesHome(r, contact, 0.5) ? homeShot(r, contact, 1) : null);
 
 /** What `smashSays` wants to know about a smash that comes home. */

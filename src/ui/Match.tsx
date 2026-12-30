@@ -310,7 +310,8 @@ function Dials({ p, d }: { p: Play; d: Decision }) {
   const usual = usualSpin(choice.shot, contact);
   const smash = isSmash(choice.shot);
   const most = smash ? mostBar(p.session.rally!, choice.contact) : 1;
-  const says = { power: soft ? DROP_TEXT : lob ? power.lob : softSays(choice, contact, d.speed) || power.drive, spin: smash ? smashSays(barOf(choice), most, climbOf(p.session.rally!, choice.contact, barOf(choice)), homeOf(p.session.rally!, choice)) : spinSays(choice, usual, contact.speed) };
+  const home = smash ? homeOf(p.session.rally!, choice) : null;
+  const says = { power: soft ? DROP_TEXT : lob ? power.lob : softSays(choice, contact, d.speed) || power.drive, spin: smash ? smashSays(barOf(choice), most, climbOf(p.session.rally!, choice.contact, barOf(choice)), home) : spinSays(choice, usual, contact.speed) };
   return (
     <div class="dials">
       <Dial
@@ -325,7 +326,7 @@ function Dials({ p, d }: { p: Play; d: Decision }) {
           set={(v) => { touch('spin'); p.setSpin(v); }}
         />
       )}
-      <span class="effect">{says[last]}</span>
+      <span class="effect">{home === 'does' ? says.spin : says[last]}</span>
     </div>
   );
 }
