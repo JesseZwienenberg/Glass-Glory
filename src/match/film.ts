@@ -7,7 +7,7 @@ import { Contact, FLIES, Kind, awaits, seesSmash, standAt } from '../sim/contact
 import { greenOf } from '../sim/craft.ts';
 import { coverSpot, homeOf, type Shout } from '../sim/formation.ts';
 import { BACK_FENCE, GATE_HEIGHT, HALF_LENGTH, HALF_WIDTH, NET_POST, facing, netHeight, pastFence, sideFenceHeight, teamOf, type Team } from '../sim/court.ts';
-import { AFTER, JOG, alongWith, bodyAt, isOutside, jog, outerX, setOff, throughGate, timeToReach, type Body, type Legs, type Spot } from '../sim/movement.ts';
+import { AFTER, FOOTWORK, JOG, alongWith, bodyAt, isOutside, jog, outerX, setOff, throughGate, timeToReach, type Body, type Legs, type Spot } from '../sim/movement.ts';
 import { BALL_RADIUS, DOUBTS, End, Ev, Flight, POST, STEP, losesPoint, simulate, type EndKind, type Physics } from '../sim/physics.ts';
 import type { Match } from '../sim/match.ts';
 import { intoNet } from '../sim/shots.ts';
@@ -803,6 +803,25 @@ export function headed(film: Film, who: number, t: number): { x: number; y: numb
   if (!s || (film.strokes[i + 1] ?? film.pending)?.hitter === who || (film.over && !film.strokes[i + 1] && film.over.chaser === who)) return null;
   const { tx, ty } = s.turns.findLast((q) => q.seat === who && q.body.since <= t - s.at)?.body ?? s.after[who]!;
   return { x: tx, y: ty };
+}
+
+/** Metres more than `FOOTWORK.way` from which a way is a run for everybody. */
+const LONGER = 0.6;
+/** From 0 to 1: how much what a player does at film time `t` is putting themselves right with a few small steps, and no run to somewhere else. Weak players hardly do that: see `FOOTWORK`. */
+export function shuffles(film: Film, who: number, t: number): number {
+  const nimble = film.legs[who]!.nimble ?? 0;
+  const i = strokeAt(film, t);
+  const s = film.strokes[i];
+  if (!s || nimble <= 0) return 0;
+  const b = s.turns.findLast((q) => q.seat === who && q.body.since <= t - s.at)?.body ?? s.after[who]!;
+  const next = film.strokes[i + 1];
+  const p = next ? null : film.pending;
+  let far: number;
+  if (next?.hitter === who && next.shot !== 'serve') far = Math.hypot(next.before[who]!.x - b.x, next.before[who]!.y - b.y);
+  // Nobody knows yet where they are going to stand for it exactly.
+  else if (p?.hitter === who && p.contact.kind !== Kind.Serve && !p.steered) far = Math.hypot(p.contact.x - b.x, p.contact.y - b.y) - 0.8;
+  else far = Math.hypot(b.tx - b.x, b.ty - b.y);
+  return b.out ? 0 : nimble * Math.max(0, Math.min(1, (FOOTWORK.way + LONGER - far) / LONGER));
 }
 
 /** When a point is over, how the last ball ended, in words the audience would use. */

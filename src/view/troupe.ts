@@ -4,7 +4,7 @@ import { Kind, type Contact, type ContactKind } from '../sim/contact.ts';
 import { HALF_WIDTH, teamOf } from '../sim/court.ts';
 import { isOutside, type Spot } from '../sim/movement.ts';
 import type { Shot } from '../sim/types.ts';
-import { REGROUP, ballAt, ballOn, place, strokeAt, type Film, type Stroke } from '../match/film.ts';
+import { REGROUP, ballAt, ballOn, place, shuffles, strokeAt, type Film, type Stroke } from '../match/film.ts';
 import { B, buildFigure, type Figure, type Look } from './figure.ts';
 import type { Entry } from './hall.ts';
 import { walkAfter, type Step, type Walk } from './between.ts';
@@ -239,6 +239,7 @@ export class Troupe {
       p.x += lunge.x;
       p.z += lunge.z;
       c.keen = keen(film, seat, t);
+      c.small = shuffles(film, seat, t);
       c.comes = comingTo(film, seat, left, t);
       Object.assign(p, through(p, inPlay, -looks(seat)));
       const mine = five && film.over!.winner === teamOf(seat) ? five.pair[seat % 2]! : null;
@@ -369,7 +370,7 @@ export class Troupe {
       const moving = !starts && real > 0;
       Object.assign(c, {
         t: clock, x, z, vx: moving ? (x - c.x) / real : 0, vz: moving ? (z - c.z) / real : 0, splits: [], mood: glad ? 0 : mood, endAt: 0.7,
-        ball: eye, keen: true, grab: null, strolls: false, carry: 0, relaxed: true, skill: 0, fatigue: 0, idle: !near && !five && clock > 1, front: seat < 2 ? Math.PI : 0, path: undefined, swings: [],
+        ball: eye, keen: true, grab: null, strolls: false, small: 0, carry: 0, relaxed: true, skill: 0, fatigue: 0, idle: !near && !five && clock > 1, front: seat < 2 ? Math.PI : 0, path: undefined, swings: [],
         five: five && stop ? { from: at - 0.7, at, turn: stop.turn, ...this.partners(seat, five.hands) } : null,
       });
       if (starts) a.puppet.reset();

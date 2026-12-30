@@ -35,6 +35,8 @@ export interface Legs {
   wonder: number;
   /** Seconds more than anybody needs to get there that they need for such a ball: see `PRACTICE`. */
   unsure: number;
+  /** How good their footwork is, 0 to 1: see `FOOTWORK`. */
+  nimble: number;
 }
 
 /** `by` is the quality of their legs, see `qualities.ts`. */
@@ -52,6 +54,7 @@ export function legsOf(a: Attributes, fatigue = 0, flair: Flair | null = null, r
     leap: 0,
     wonder: -Infinity,
     unsure: 0,
+    nimble: 0,
   };
   if (rules >= Rules.Craft) {
     const dials = dialsOf(rules);
@@ -65,6 +68,7 @@ export function legsOf(a: Attributes, fatigue = 0, flair: Flair | null = null, r
     legs.topSpeed = (legs.topSpeed + ((speed - 0.0198) * quick + own * by) * fresh) * (1 - slow.all.speed - slow.speed * green);
     legs.acceleration = (legs.acceleration + ((start - 0.028) * quick + (own * start * by) / speed) * fresh) * (1 - slow.all.start - slow.start * green);
   }
+  if (rules >= Rules.Steps) legs.nimble = nimbleOf(greenOf(a));
   if (rules >= Rules.Stretch) legs.lunge = (LUNGE.best - (LUNGE.best - LUNGE.least) * Math.max(0, Math.min(1, greenOf(a)))) * (1 - LUNGE.tired * tired);
   if (own) {
     legs.reaction *= own.reaction;
@@ -75,6 +79,18 @@ export function legsOf(a: Attributes, fatigue = 0, flair: Flair | null = null, r
   }
   return legs;
 }
+
+/**
+ * How a good player puts themselves right (Jesse: "if they want to go a little bit to the left, like just do a side step left, and then if the ball comes to the right, they can immediately go right again").
+ * For a place that is no further than `way` metres they don't start a run: they get there with small quick steps, looking at the ball, at `speed` metres per second at the most and starting and
+ * stopping up to `effort` times as fast as `EASY`, and when there is no time for all of it they stop as far as they are when the others hit. And whoever goes no faster than `from` metres per second at that moment
+ * has a foot under them to push off from: they lose `less` of what turning around costs (nothing of that is left from `to` on: that is a run). All of it from level `all` on, and nothing from level `none`: there everybody runs, as they
+ * always did.
+ */
+export const FOOTWORK = { way: 2, speed: 2.6, effort: 2.2, from: 2.6, to: 4, less: 0.6, all: 1.5, none: 6, brakes: 0.65 };
+export const nimbleOf = (green: number): number => Math.max(0, Math.min(1, (FOOTWORK.none / 8 - green) / ((FOOTWORK.none - FOOTWORK.all) / 8)));
+/** How light on their feet somebody is who goes this fast at the moment that a ball is hit, 0 to 1. */
+export const lightOf = (legs: Legs, speed: number): number => legs.nimble * Math.max(0, Math.min(1, (FOOTWORK.to - speed) / (FOOTWORK.to - FOOTWORK.from)));
 
 /**
  * How well somebody catches a smash that goes back over the net, from 1 at level 0 to 0 from `PRACTICE.most` on (as green as a level 4): whoever is
@@ -112,14 +128,17 @@ export interface Body {
   keeps?: boolean;
   /** They were running there before the ball was hit and just run on, see `DASH`: no gliding and no turn. */
   on?: boolean;
+  /** They were on small steps when the ball was hit, 0 to 1, and can go any way from there: see `FOOTWORK`. */
+  light?: number;
 }
 
 /** A player who is still moving glides on a little before turning. */
 const GLIDE = 0.7;
 const TURN = 0.1;
 /** Whoever is steered only takes along the speed they already have in the new direction: gliding on at every turn would make zigzagging the fastest way to run. */
-const turnOf = (b: Body): number => (b.steered || b.on ? 0 : TURN);
-const glideOf = (b: Body): number => (b.on ? 1 : GLIDE);
+const turnOf = (b: Body): number => (b.steered || b.on ? 0 : b.light ? TURN * (1 - FOOTWORK.less * b.light) : TURN);
+const slides = (b: Body): number => (b.light ? GLIDE * (1 - FOOTWORK.less * b.light) : GLIDE);
+const glideOf = (b: Body): number => (b.on ? 1 : slides(b));
 
 /** Share of the top speed for a run from depth `y` in direction (dx, dy). */
 const paceFor = (y: number, dy: number, dist: number, retreat: number): number =>
@@ -426,8 +445,8 @@ const strolls = (d: number, c: number, u: number, k = 1): number => d / c + c / 
 
 /** Fills `run`. */
 function wayOf(b: Body): typeof run {
-  const glide = b.delay * GLIDE;
-  const had = b.delay > 0 ? GLIDE : 1;
+  const glide = b.delay * slides(b);
+  const had = b.delay > 0 ? slides(b) : 1;
   const [fx, fy] = [b.tx - b.x - b.vx * glide, b.ty - b.y - b.vy * glide];
   run.x = fx;
   run.y = fy;
@@ -484,7 +503,7 @@ function bodyAtEase(b: Body, dt: number, over: number, out: Spot): Spot {
   }
   const nx = d > 1e-6 ? x / d : 0;
   const ny = d > 1e-6 ? y / d : 0;
-  const glide = b.delay * GLIDE;
+  const glide = b.delay * slides(b);
   const fades = b.keeps ? SWERVE : Math.min(SWERVE, over);
   const was = dt < fades ? 1 - dt / fades : 0;
   if (b.keeps) {
@@ -495,7 +514,7 @@ function bodyAtEase(b: Body, dt: number, over: number, out: Spot): Spot {
     out.vy = ny * v + wy * was * was;
   } else {
     // Before `Rules.Stride` it took them there and back again.
-    const had = b.delay > 0 ? GLIDE : 1;
+    const had = b.delay > 0 ? slides(b) : 1;
     const on = had * dt * was * was;
     const still = had * was * (1 - (3 * dt) / fades);
     out.x = b.x + b.vx * (glide + on) + nx * s;
@@ -544,6 +563,8 @@ export const JOG: Jog = { speed: 3.5, effort: 1.6 };
 export const SWITCH: Jog = { speed: 3.9, effort: 2.1 };
 /** Seconds that they take when the point is over. */
 export const AFTER = 1.6;
+/** As fast as these legs go, for whoever still wants to stop in time. */
+export const sprint = (legs: Legs): Jog => ({ speed: legs.topSpeed, effort: legs.acceleration / EASY.starts });
 /** They go to their place at a jog. When they can't be there in `time` seconds, they only go as far as that takes them. */
 export function jog(b: Body, legs: Legs, time: number, { speed, effort: hardest }: Jog): void {
   const way = wayOf(b);
@@ -619,6 +640,7 @@ export function setOff(b: Body, legs: Legs, at: number, out: Body): Body {
   out.pace = 1;
   out.over = 0;
   out.on = false;
+  out.light = 0;
   return out;
 }
 
