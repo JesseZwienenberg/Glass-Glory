@@ -95,9 +95,9 @@ export function turnBar(r: Rally, c: Choice, bar: number, aimed: boolean): Choic
   return { ...next, tx, ty };
 }
 
-/** What the smash is with this much topspin, in a few words. `climb` is what the ball does with it, see `climbOf`. */
-export const smashNote = (bar: number, climb: number): string =>
-  bar < 0.12 ? 'Flat, to finish the point' : bar <= TURNS ? 'Between flat and a kick' : climb < SIDE.from ? 'A kick: better players jump it over the side' : 'A kick: it jumps for the side fence';
+/** What the smash is with this much topspin, in a few words. `climb` is what the ball does with it, see `climbOf`, and `home` as for `smashSays`. */
+export const smashNote = (bar: number, climb: number, home: 'does' | 'could' | null = null): string =>
+  home === 'does' ? 'Hard enough to come back to your side' : bar < 0.12 ? 'Flat, to finish the point' : bar <= TURNS ? 'Between flat and a kick' : climb < SIDE.from ? 'A kick: better players jump it over the side' : 'A kick: it jumps for the side fence';
 
 /** What this place on the bar does, in one line. `most` is how far it goes for this ball, and `home` whether this one flies back to our half, or could when it is hit hard, see `comesHome`. */
 export function smashSays(bar: number, most: number, climb: number, home: 'does' | 'could' | null = null): string {

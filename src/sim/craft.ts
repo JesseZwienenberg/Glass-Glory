@@ -128,9 +128,11 @@ export const Rules = {
    * for it: one of them is on the way to the net before it is hit, and the other one stays back.
    */
   Home: 50,
+  /** Whoever runs in for that smash is well on the way when it is hit, or they both stay. And nobody who is at the back by then gets to it outside the court either. */
+  Prompt: 51,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
-export const NOW: Rules = Rules.Home;
+export const NOW: Rules = Rules.Prompt;
 
 /** The average attribute of a level 8 and of the very best, a level 0. */
 const NOVICE = 41;

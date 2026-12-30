@@ -1,5 +1,5 @@
 /** What I can do with the ball in front of me, and what the screen starts with. */
-import { Kind, atFoot, OVERHEAD_FROM, type Contact, type ContactKind } from '../sim/contact.ts';
+import { Kind, atFoot, awaits, OVERHEAD_FROM, type Contact, type ContactKind } from '../sim/contact.ts';
 import { HALF_WIDTH, SERVICE_LINE, facing, teamOf } from '../sim/court.ts';
 import { Rules } from '../sim/craft.ts';
 import { SHORT_LOB, heldLine, lineAfter, lineDepth, spotX } from '../sim/formation.ts';
@@ -156,6 +156,13 @@ function leaning(c: Contact, dir: number): number {
   while (x < Math.abs(back) && turnOf(c, x * side, LEANS.deep * dir) > ANOTHER_WAY) x = Math.min(Math.abs(back), x + 0.25);
   return x * side;
 }
+/** Whether one of the opponents is on the way to the net on this side of the court for my smash, and nobody on the other side, see `DASH`: that is also where they run out of the court. */
+function runsTo(r: Rally, side: number): boolean {
+  const first = teamOf(r.hitter) === 0 ? 2 : 0;
+  const runs = [r.later[first], r.later[first + 1]].flatMap((b) => (b && awaits(true, b) ? [Math.sign(b.tx)] : []));
+  return runs.length === 1 && runs[0] === side;
+}
+
 /** Deep through the middle, or a little to where it came from when it comes hard: never silly, seldom the best. */
 export function plainTarget(r: Rally, contact: ContactKind, shot: Shot): [number, number] {
   const dir = facing(teamOf(r.hitter));
@@ -172,12 +179,12 @@ export function plainTarget(r: Rally, contact: ContactKind, shot: Shot): [number
   if (caught(r.contacts[contact]!)) return caughtAim(r.contacts[contact]!, shot);
   if (isLift(r.contacts[contact]!, shot)) return [0, LIFT_DEEP * dir];
   if (shot === 'sidewall') return sideAim(r.contacts[contact]!, -2.8 * Math.sign(r.contacts[contact]!.x), 6);
-  // A kick smash goes to where it leaves over the side, on the far side of the court.
+  // A kick smash goes to where it leaves over the side, on the far side of the court, unless an opponent is running out there already.
   if (shot === 'kick') {
     const { x } = r.contacts[contact]!;
     const far = x > 0 ? -1 : 1;
     if (r.ctx.rules < Rules.Home) return [overSide(x, far), OVER_SIDE * dir];
-    const [tx, deep] = outOver(x, far);
+    const [tx, deep] = outOver(x, runsTo(r, far) ? (-far as 1 | -1) : far);
     return [tx, deep * dir];
   }
   // A ball that comes too hard or too soon to do much with goes back towards where it came from, but the circle is too big for the side of the court.

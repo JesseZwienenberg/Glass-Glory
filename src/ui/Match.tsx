@@ -260,7 +260,7 @@ function Panel({ p, d }: { p: Play; d: Decision }) {
   const hint = p.hint.value;
   const back = !serve;
   const called = calledOf(d, buttonOf(choice.shot));
-  const note = isSmash(choice.shot) ? smashNote(barOf(choice), climbOf(p.session.rally!, choice.contact, barOf(choice))) : called.note;
+  const note = isSmash(choice.shot) ? smashNote(barOf(choice), climbOf(p.session.rally!, choice.contact, barOf(choice)), homeOf(p.session.rally!, choice)) : called.note;
   useBack(back ? () => p.unpick() : undefined, LAYER.slip);
   return (
     <div class="panel">

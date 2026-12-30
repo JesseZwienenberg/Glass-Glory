@@ -336,6 +336,9 @@ function chase(film: Film, r: Rally, s: Stroke, seats: readonly number[]): void 
   const thrown = out ? undefined : s.path.marks.find((m) => m.t < dead && (m.strays ?? 0) > THROWN);
   /** "Yours or mine?" By the time that one of them goes it is too late. */
   const doubt = r.reason === 'confusion' ? r.doubt : 0;
+  /** Until it is back over the net, whoever sees it in time runs to where that happens. After that it is gone. */
+  const gone = goesBack ? homeOver(s.path, back) : null;
+  if (gone) [x, y] = [Math.max(-4.4, Math.min(4.4, gone.x)), back * 0.9];
   const kick = s.path.kick === true;
   /** Off which wall they see where a smash goes. */
   const wall = s.path.smashed && !leaves ? s.path.marks.filter((m) => (m.on === 'glass' || m.on === 'mesh') && m.t < dead)[1] ?? s.path.marks.find((m) => m.on === 'glass' && m.t < dead) : undefined;
@@ -351,7 +354,7 @@ function chase(film: Film, r: Rally, s: Stroke, seats: readonly number[]): void 
       if (seat !== r.steerable) offs[seat] = setOff(there ? b : alongWith(b, wallOf(s).x, along), legs, Math.max(ready, wallOf(s).t + DOUBTS.now), { ...b });
       continue;
     }
-    const comes = seat === r.steerable ? 0 : wall && (goesBack || Math.abs(y) < Math.abs(b.y) - FLIES.ahead) ? wall.t + seesSmash(b, goesBack ? 0 : Math.abs(y)) : goesBack && legs.wonder >= 0 ? bounce!.t + legs.wonder : 0;
+    const comes = seat === r.steerable ? 0 : wall && (goesBack || Math.abs(y) < Math.abs(b.y) - FLIES.ahead) ? wall.t + seesSmash(b, goesBack ? 0 : Math.abs(y), r.ctx.physics.prompt) : goesBack && legs.wonder >= 0 ? bounce!.t + legs.wonder : 0;
     const sees = Math.max(thrown ? thrown.t + legs.reaction : 0, comes);
     if (!b.steered && (sees > 0 || doubt > 0)) offs[seat] = setOff(b, legs, Math.max(ready, sees), { ...b });
   }
@@ -363,6 +366,18 @@ function chase(film: Film, r: Rally, s: Stroke, seats: readonly number[]): void 
     return { seat, b, off, homeX, across, time: (off?.since ?? 0) + timeToReach(off ?? b, film.legs[seat]!, x, y) + (across ? THEIRS : 0) };
   });
   const first = runs.reduce((p, q) => (q.time < p.time ? q : p));
+  if (gone) {
+    const late = (first.off?.since ?? 0) >= gone.t;
+    film.over!.chaser = late ? -1 : first.seat;
+    for (const { seat, b, off } of runs) {
+      const goes = seat === first.seat && !late;
+      const on = goes ? (off ?? b) : b;
+      if (goes) Object.assign(on, { tx: x, ty: y, over: 0 });
+      if (on !== b) s.turns.push({ seat, body: on });
+      runOut(film, s, seat, on, goes ? gone.t + film.legs[seat]!.reaction : s.path.dead + SINKS_IN);
+    }
+    return;
+  }
   film.over!.chaser = first.seat;
   for (const { seat, b: now, off } of runs) {
     const b = off && !leaves ? off : now;
@@ -389,9 +404,16 @@ const cover = { x: 0, y: 0 };
 /** When a ball that leaves over the side got to its first wall, and where. */
 const wallOf = (s: Stroke): { t: number; x: number } => s.path.marks.find((m) => (m.on === 'glass' || m.on === 'mesh') && m.t < s.path.out!.t) ?? s.path.out!;
 
-/** Nobody goes on running after a dead ball. */
-function runOut(film: Film, s: Stroke, seat: number, b: Body): void {
-  const at = Math.max(b.since, s.path.dead + SINKS_IN);
+/** When and where a ball that has bounced on the side of `back` is over the net again. */
+function homeOver(p: Path, back: number): { t: number; x: number } | null {
+  const from = p.marks.find((m) => m.on === 'turf')!.t;
+  for (let i = 0; i < p.keys.length; i += 4) if (p.keys[i]! > from && p.keys[i + 2]! * back < 0) return { t: p.keys[i]!, x: p.keys[i + 1]! };
+  return null;
+}
+
+/** Nobody goes on running after a dead ball, or one that is `gone`. */
+function runOut(film: Film, s: Stroke, seat: number, b: Body, gone = s.path.dead + SINKS_IN): void {
+  const at = Math.max(b.since, gone);
   const on = bodyAt(b, film.legs[seat]!, at, { x: 0, y: 0, vx: 0, vy: 0 });
   let tx = on.x + (on.vx * REST) / 2.5;
   // Nobody runs out through a fence.

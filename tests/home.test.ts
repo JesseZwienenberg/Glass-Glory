@@ -1,6 +1,6 @@
 /** A smash on a short lob (`Rules.Home`): it comes off the glass fast, nobody who still stood at the back gets to it at the net, and one of the pair is already running when it is hit. */
 import { describe, expect, test } from 'vitest';
-import { newFilm, place, shoot } from '../src/match/film.ts';
+import { ballOn, newFilm, place, shoot } from '../src/match/film.ts';
 import { FLIES, Kind } from '../src/sim/contact.ts';
 import { contextOf, playBy } from '../src/sim/context.ts';
 import { facing, teamOf } from '../src/sim/court.ts';
@@ -129,6 +129,57 @@ describe('whoever still stands at the back', () => {
     const [was, reached] = caught(0, 120, Rules.Blunt);
     expect(reached! / was!).toBeGreaterThan(0.08);
   });
+
+  test('doesn\'t get to it outside the court either, or by a run that began just before it', () => {
+    /** Smashes, and how many of them are taken outside by somebody who was at the back, or outside or at the net by somebody who was far back, running or not. */
+    const late = (rules: Rules): { n: number; outside: number; far: number } => {
+      const o = { n: 0, outside: 0, far: 0 };
+      for (const { r, ch } of moments(0, 900, rules)) {
+        if (ch.shot !== 'kick' && ch.shot !== 'smash') continue;
+        const m = new Rally(r.ctx).copyFrom(r);
+        m.play(ch);
+        o.n++;
+        if (m.over) continue;
+        const b = m.bodies[m.hitter]!;
+        const c = m.contacts[decide(m, newChoice()).contact]!;
+        const outside = c.kind === Kind.Outside && !b.out;
+        if (outside && Math.abs(b.y) > FLIES.deep && Math.abs(b.ty) > FLIES.near) o.outside++;
+        if (Math.abs(b.y) > 6.5 && c.walls > 0 && (outside || Math.abs(c.y) < 3.5)) o.far++;
+      }
+      return o;
+    };
+    const [now, before] = [late(NOW), late(Rules.Home)];
+    expect(now.n).toBeGreaterThan(400);
+    expect(now.outside).toBe(0);
+    expect(now.far).toBeLessThan(0.003 * now.n);
+    expect(before.far).toBeGreaterThan(3 * Math.max(1, now.far));
+  });
+});
+
+test('after a smash home that nobody gets, nobody runs back for it once it is over the net again', () => {
+  const [a, b] = [spot(), spot()];
+  let home = 0;
+  for (let seed = 1; seed <= 1500 && home < 40; seed++) {
+    const p = (k: number) => makePlayer({ id: `g${seed}-${k}`, rating: 0 });
+    const r = new Rally(contextOf([{ players: [p(0), p(1)], chemistry: 0.5, tactic: 'balanced' }, { players: [p(2), p(3)], chemistry: 0.5, tactic: 'balanced' }], mindOf)).start(seed, seed % 4, seed % 2 === 0);
+    r.history = [];
+    const film = newFilm(r);
+    while (!r.over) shoot(film, r, { ...decide(r, newChoice()) });
+    if (film.over!.reason !== 'cameBack') continue;
+    home++;
+    const s = film.strokes.at(-1)!;
+    const side = facing(teamOf(s.hitter));
+    const { t } = s.path.marks.findLast((m) => m.on === 'glass' || m.on === 'mesh')!;
+    let over = t;
+    while (over < s.path.dead && ballOn(s.path, over)[2] * side > 0) over += 0.02;
+    for (const seat of [0, 1, 2, 3]) {
+      if (teamOf(seat) === teamOf(s.hitter)) continue;
+      place(film, seat, s.at + over, a);
+      place(film, seat, film.over!.at + 1, b);
+      expect(Math.abs(b.y) - Math.abs(a.y), `${seed}`).toBeLessThan(1.6);
+    }
+  }
+  expect(home).toBeGreaterThan(10);
 });
 
 describe('a pair whose lob is about to be smashed', () => {
@@ -149,6 +200,7 @@ describe('a pair whose lob is about to be smashed', () => {
         expect(then!.since).toBeLessThanOrEqual(c.t - DASH.ahead + 0.001);
         const at = bodyAt(then!, r.ctx.seats[i]!.legs, c.t, spot());
         expect(Math.hypot(at.vx, at.vy) > 1 || Math.abs(at.y) < 3).toBe(true);
+        if (!r.contacts[Kind.High]!.ok) expect(Math.abs(at.y)).toBeLessThanOrEqual(DASH.past + 0.001);
       }
       if (runs.length !== 1) continue;
       const stays = pair.find(({ then }) => then !== runs[0]!.then)!;
