@@ -116,6 +116,8 @@ export interface Physics {
   astray: boolean;
   /** Nobody boasts a hard ball, and at the back they get a racket in front of one before the glass, see `BRACE`. False for points from before that: then a boast was all there was. */
   braced: boolean;
+  /** That racket in front of it is a block and never a lob. False for points from before that. */
+  blunt: boolean;
   windX: number;
   windY: number;
 }
@@ -158,6 +160,7 @@ export function physicsOf(c: Conditions): Physics {
     early: true,
     astray: true,
     braced: true,
+    blunt: true,
     settled: true,
     windX: c.indoor ? 0 : c.windX,
     windY: c.indoor ? 0 : c.windY,
@@ -318,6 +321,8 @@ export class Flight {
   astray = true;
   /** `Physics.braced` of the point it was hit in. */
   braced = true;
+  /** `Physics.blunt` of the point it was hit in. */
+  blunt = true;
   /** `Physics.steep` of the point it was hit in. */
   steep = true;
   /** `Physics.settled` of the point it was hit in. */
@@ -786,6 +791,7 @@ export function simulate(out: Flight, ph: Physics, team: number, l: Launch, rng:
   out.early = ph.early;
   out.astray = ph.astray;
   out.braced = ph.braced;
+  out.blunt = ph.blunt;
   out.settled = ph.settled;
   out.steep = ph.steep;
   out.chased = ph.chased;
