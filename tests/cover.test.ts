@@ -107,7 +107,35 @@ describe('partners cover for each other', () => {
     }
     expect(n.covers).toBeGreaterThan(25);
     expect(n.covers / n.over).toBeGreaterThan(0.6);
-    expect(n.back).toBeGreaterThan(8);
+    expect(n.back).toBeGreaterThan(0);
+  });
+
+  test('they only go back when they can both be there before the others hit it, and stay where they are until then', () => {
+    /** Of the times that a pair goes back: how often one of them is still on the wrong half when the others hit. */
+    const late = (rules: Rules, times: number): number => {
+      let [n, wrong] = [0, 0];
+      for (let seed = 1; seed <= 4000 && n < times; seed++) {
+        const r = start(seed, 0, rules);
+        let back = -1;
+        while (!r.over) {
+          const was = r.called.map((c) => c.covers);
+          const { hitter } = r;
+          r.play(decide(r, newChoice()));
+          const { bodies } = r.history!.at(-1)!;
+          if (back >= 0) {
+            n++;
+            if ([back * 2, back * 2 + 1].some((i) => bodies[i]!.x * r.ctx.seats[i]!.homeX < 0)) wrong++;
+          }
+          back = -1;
+          const own = teamOf(hitter);
+          if (!r.over && r.hitter !== hitter && was[own]! >= 0 && r.called[own].covers < 0) back = own;
+        }
+      }
+      expect(n).toBe(times);
+      return wrong / n;
+    };
+    expect(late(Rules.Cover, 25)).toBeGreaterThan(0.3);
+    expect(late(NOW, 12)).toBeLessThan(0.17);
   });
 
   test('a stronger player who has agreed to take every ball still does', () => {

@@ -761,3 +761,4 @@ One line each: what was chosen, and why.
 - **Nothing of it from level 6 on, and all of it from 1.5**: Jesse likes how weak players move now, and in between it is there now and then, as with people who are learning it.
 - **Not for whoever fetches the ball**: they have to be there in time, and only the picture shows small steps when it is close.
 - **The talents of the styles and the `form` of the friendly pairs were set again for small steps** (`TALENT_RAN` keeps the old ones for older points): whoever defends gets passed less, so a bomber won 53 points in 100 at level 2 and a wall 48 at level 0.
+- **A pair that covers for each other only goes back when both can be there before the others can hit it** (found by the tester; `Rules.Settled`): crossing with half the time they needed, they stood in the middle together again, and staying changed costs nothing.
