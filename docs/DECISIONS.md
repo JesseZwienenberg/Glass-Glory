@@ -742,3 +742,6 @@ One line each: what was chosen, and why.
 - **Only up to 7 metres from the net and only with time**: a good lob stays a good lob, because Jesse also wrote "it would be a bit boring if any lob that is not over the service line is going to get smashed home".
 - **Only the best get more behind it**: Jesse asked it for level 0, and at level 5 a kick never leaves the court anyway.
 - **They still don't see a runner six times in ten** (`EYES`): seeing them more often wins them a point in 100, but then nobody ever runs out for a ball and gets there.
+- **Whoever has run in goes along with the smash at a walk, and sprints when it leaves the court** (Jesse, 30 December: "we should immediately also walk left"; `Rules.Follow`): at a run they got to two out of three, and then a smash is not worth hitting.
+- **They run out through the gate also when they can't make it**: it looks like trying, and they are at least a metre short when it lands, so that nobody seems to let the ball drop beside them.
+- **A lob on the run from outside falls short more often, and nothing else out there changes**: missing more of them helped hardly at all, and Jesse didn't like players who miss the ball out there.

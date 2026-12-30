@@ -808,6 +808,7 @@ export function gauge(p: SimPlayer, c: Contact, rules: Rules = NOW): Contact {
   if (back < 0.7 && !beyond) c.room = 1 + 2.6 * (0.7 - back);
   if (atFoot(c)) c.room = 1 + BY_NET.tight * (1 - Math.abs(c.y) / BY_NET.foot);
   if (beyond) m *= STRANGE;
+  if (beyond && rules >= Rules.Follow) c.pressed = OUT_OF_BREATH.short;
   if (c.kind === Kind.Behind || c.kind === Kind.Legs) m *= BLIND;
   const side = Math.abs(HALF_WIDTH - Math.abs(c.x));
   if (side < 0.4) m *= 1 + 0.5 * (0.4 - side);
@@ -827,6 +828,8 @@ export function gauge(p: SimPlayer, c: Contact, rules: Rules = NOW): Contact {
 export const lungeOf = (c: Contact): number => (c.lunge > 0 ? CRAFT.lunge.least + (1 - CRAFT.lunge.least) * c.lunge : 0);
 /** Outside nobody has a line to go by, and they come running. */
 const STRANGE = 1.15;
+/** And a lob on the run from out there, back over the fence, easily falls short, so they can smash it again: `short` is what `Contact.pressed` is then, and only for a lob. */
+export const OUT_OF_BREATH = { short: 1.3 };
 /** Whoever plays a ball that has passed them has their back to the net. */
 const BLIND = 1.6;
 /** They hit a hard ball on the way that it goes already, so less of it counts than for whoever has to stop it. */
@@ -1085,12 +1088,12 @@ export const floatOf = (c: Contact, s: Stroke): number => (s.apex > 0 ? 0 : c.fl
 /** How much higher over the net than it was meant this stroke comes up, in metres, for a standard normal draw. */
 export const comesUp = (c: Contact, s: Stroke, luck: number): number => {
   const soft = Math.max(s.gentle, s.spec.name === 'ground' || s.spec.name === 'return' ? CRAFT.pressed.drive : 0);
-  const rise = c.pressed > 0 ? Math.max(c.rise, CRAFT.pressed.up * c.pressed * soft) : c.rise;
+  const rise = c.pressed > 0 && c.kind !== Kind.Outside ? Math.max(c.rise, CRAFT.pressed.up * c.pressed * soft) : c.rise;
   return rise === 0 || s.apex > 0 ? 0 : Math.min(HIGHEST_RISE, c.floats + rise * (1 - CRAFT.rise.through * s.through) * Math.max(0, luck));
 };
 /** How many metres further than it was meant this ball comes down, for a standard normal draw: a lob off a ball that keeps coming falls short, and a soft ball goes long. See `CRAFT.pressed`. */
 export const strays = (c: Contact, s: Stroke, luck: number): number =>
-  c.pressed === 0 || luck <= 0 ? 0 : s.spec.name === 'lob' ? -Math.min(SHORTEST, CRAFT.pressed.short * c.pressed * luck) : Math.min(LONGEST, CRAFT.pressed.long * c.pressed * s.gentle * luck);
+  c.pressed === 0 || luck <= 0 ? 0 : s.spec.name === 'lob' ? -Math.min(SHORTEST, CRAFT.pressed.short * c.pressed * luck) : c.kind === Kind.Outside ? 0 : Math.min(LONGEST, CRAFT.pressed.long * c.pressed * s.gentle * luck);
 const SHORTEST = 4;
 const LONGEST = 3;
 const HIGHEST_RISE = 1.8;

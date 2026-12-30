@@ -175,7 +175,8 @@ describe('taking the net', () => {
 
   test('has to wait after a ball that kept coming, and from far back it goes in two steps', () => {
     const drives = now.walks.filter((w) => (['ground', 'return', 'chiquita', 'volley'] as Shot[]).includes(w.shot));
-    const hard = drives.filter((w) => w.pressed > PATIENT.pressed);
+    // From outside the court it only says something about a lob, see `OUT_OF_BREATH`.
+    const hard = drives.filter((w) => w.pressed > PATIENT.pressed && w.pressed <= 1);
     expect(hard.length).toBeGreaterThan(100);
     expect(hard.filter((w) => w.line === NET)).toEqual([]);
     const far = drives.filter((w) => w.shot === 'chiquita' && w.pressed <= PATIENT.pressed && w.from > PATIENT.near);
