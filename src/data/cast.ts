@@ -63,8 +63,8 @@ export const RIVALS: Rivals[] = [
   {
     id: 'tennis', title: 'Straight from tennis', line: 'Heavy drives, new shoes, and a deep mistrust of glass.', chemistry: 0.4,
     players: [
-      { id: 'sanne-vos', name: 'Sanne', side: 'left', style: 'exTennis', form: [-0.75, -0.35, -1.2], body: body({ face: 'w01', manner: 'proud', height: 1.88, girth: 0.86, shoulders: 0.88, skirt: true, racketFace: '#e6f23c', stoop: 0.02, stance: 0.95 }) },
-      { id: 'joost-prins', name: 'Joost', side: 'right', style: 'exTennis', form: [-0.75, -0.35, -1.2], body: body({ face: 'm16', manner: 'cool', height: 2.05, girth: 0.92, shoulders: 1.05, cap: '#f3f6fb', racketFace: '#7fd4c1', stoop: 0, stance: 1 }) },
+      { id: 'sanne-vos', name: 'Sanne', side: 'left', style: 'exTennis', form: [-0.9, -0.15, -1.2], body: body({ face: 'w01', manner: 'proud', height: 1.88, girth: 0.86, shoulders: 0.88, skirt: true, racketFace: '#e6f23c', stoop: 0.02, stance: 0.95 }) },
+      { id: 'joost-prins', name: 'Joost', side: 'right', style: 'exTennis', form: [-0.9, -0.15, -1.2], body: body({ face: 'm16', manner: 'cool', height: 2.05, girth: 0.92, shoulders: 1.05, cap: '#f3f6fb', racketFace: '#7fd4c1', stoop: 0, stance: 1 }) },
     ],
   },
   {
@@ -77,8 +77,8 @@ export const RIVALS: Rivals[] = [
   {
     id: 'youth', title: 'The youth plan', line: 'Seventeen, tireless, and annoyingly polite.', chemistry: 0.6,
     players: [
-      { id: 'lotte-kuiper', name: 'Lotte', side: 'left', style: 'counterpuncher', form: [0.1, 0.4, -0.1], body: body({ face: 'w02', manner: 'lively', height: 1.8, girth: 0.82, shoulders: 0.86, skirt: true, racketFace: '#59e0ff', stoop: 0.03, stance: 1.15 }) },
-      { id: 'daan-visser', name: 'Daan', side: 'right', style: 'netHunter', form: [0.1, 0.4, -0.1], body: body({ face: 'm11', manner: 'proud', height: 1.96, girth: 0.86, shoulders: 0.98, headband: '#0f1c3a', racketFace: '#ff5a36', stoop: 0.02, stance: 1.05 }) },
+      { id: 'lotte-kuiper', name: 'Lotte', side: 'left', style: 'counterpuncher', form: [0, 0.4, -0.2], body: body({ face: 'w02', manner: 'lively', height: 1.8, girth: 0.82, shoulders: 0.86, skirt: true, racketFace: '#59e0ff', stoop: 0.03, stance: 1.15 }) },
+      { id: 'daan-visser', name: 'Daan', side: 'right', style: 'netHunter', form: [0, 0.4, -0.2], body: body({ face: 'm11', manner: 'proud', height: 1.96, girth: 0.86, shoulders: 0.98, headband: '#0f1c3a', racketFace: '#ff5a36', stoop: 0.02, stance: 1.05 }) },
     ],
   },
 ];
