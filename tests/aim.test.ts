@@ -1,7 +1,8 @@
 /** Where I want a ball to go, from the list of shots on: with a director who only remembers what he is asked to show. */
 import { expect, test, vi } from 'vitest';
 import { LESSON_IDS } from '../src/match/lessons.ts';
-import { dialsOn, shotsAt } from '../src/match/options.ts';
+import { dialsOn, powerOf, shotsAt, usualPower } from '../src/match/options.ts';
+import { isSmash, punishes } from '../src/match/smash.ts';
 import { NET } from '../src/sim/formation.ts';
 import { Session, newSave } from '../src/match/session.ts';
 import type { Layers } from '../src/view/overlay.ts';
@@ -19,7 +20,7 @@ type Play = InstanceType<typeof Play>;
 let kept = 0;
 
 /** Plays the points that matter, and calls `at` whenever I can hit the ball, and `runs` for every sixtieth of a second in between. */
-function decisions(seed: number, at: (p: Play, on: Events, layers: () => Layers) => void, runs?: (p: Play, director: Director) => void, tells: (p: Play, on: Events) => void = (p) => p.confirm(), guided = false): void {
+function decisions(seed: number, at: (p: Play, on: Events, layers: () => Layers) => void, runs?: (p: Play, director: Director) => void, tells: (p: Play, on: Events) => void = (p) => p.confirm(), guided = false, level?: number): void {
   vi.useFakeTimers();
   let live: Live | null = null;
   let layers: Layers | null = null;
@@ -34,7 +35,7 @@ function decisions(seed: number, at: (p: Play, on: Events, layers: () => Layers)
     },
     roll: (_: unknown, o: PlayOptions) => { live = o.live ?? null; director.t = o.from ?? director.t; }, layers: (l: Layers | null) => { layers = l; }, wake: () => {}, setTags: () => {}, replay: () => {},
   } as unknown as Director;
-  const s = new Session(newSave(setupFor(seed), 0));
+  const s = new Session(newSave(setupFor(seed, level), 0));
   kept = 0;
   const p = new Play(s, ['You', 'Bea', 'Cas', 'Dee'], director, { changed: () => { kept++; }, played: () => {}, done: () => {} }, null, null, guided);
   p.start();
@@ -258,4 +259,36 @@ test('the lesson about spin waits for a shot that has slice, so it never comes u
   change({ seen: [] });
   expect(smashed).toBeGreaterThan(5);
   expect(told).toBeGreaterThan(1);
+});
+
+test('a smash that can win the point stands ready hard, also after a look at another shot, and that one keeps its own power', () => {
+  const n = { first: 0, tapped: 0 };
+  for (const seed of [1, 2, 3, 4, 5, 6]) {
+    decisions(seed, (p) => {
+      const d = p.decision.value!;
+      const way = d.ways.find((w) => w.shots.includes('smash'));
+      const r = p.session.rally!;
+      const hard = way && !d.picked ? punishes(r, way.kind) : null;
+      if (!hard) return;
+      const ready = { shot: hard.shot, power: hard.power, tx: hard.tx, ty: hard.ty };
+      if (isSmash(d.choice.shot)) {
+        n.first++;
+        expect(d.choice).toMatchObject(ready);
+        expect(p.power.value).toBe(hard.power);
+      }
+      n.tapped++;
+      for (const other of way!.shots.filter((s) => s !== 'smash').slice(0, 2)) {
+        p.pickShot('smash');
+        expect(p.decision.value!.choice).toMatchObject(ready);
+        expect(p.power.value).toBe(hard.power);
+        p.unpick();
+        p.pickShot(other);
+        expect(powerOf(p.decision.value!.choice)).toBe(usualPower(r, other));
+        expect(p.power.value).toBe(usualPower(r, other));
+        p.unpick();
+      }
+    }, undefined, undefined, false, 0);
+  }
+  expect(n.first).toBeGreaterThan(3);
+  expect(n.tapped).toBeGreaterThan(15);
 });

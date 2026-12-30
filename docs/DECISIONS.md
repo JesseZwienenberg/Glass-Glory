@@ -748,3 +748,8 @@ One line each: what was chosen, and why.
 - **The line about a low, fast ball doesn't say "wait"** (found by the tester): "Wait for the glass" is a button on the same list, and off the glass such a ball is easier only once in fifteen times. It says what to do now and what to keep the lob for.
 - **No "Safe" at all on some of those balls**: when the drive would be an easy volley for them and the lob falls short, nothing is safe, and saying so is more honest than marking the least bad one.
 - **A chiquita stands ready at a quarter of the way to full power, and only for good players**: more of it wins hardly more at level 0, and from level 6 on it only costs accuracy.
+- **"Smash" stands ready by who runs in, not by how far I am from the net** (found by the tester): from more than 3.5 metres the one who runs in has the smash home, and the kick over the side where nobody runs wins 10 to 30 points in 100 more.
+- **Over the side at three quarters of the way to full power**: it leaves the court as often as at full power, with a smaller circle.
+- **Beyond 7 metres nothing hard stands ready**: a good lob stays a good lob, and a smash from there loses more than it wins.
+- **"Safe" stays on the lob from outside, and its line says that it easily falls short**: Jesse said the lob back is always the safer option (28 December), and it still is, only less safe than it was.
+- **Computer players still smash a bit too eagerly from 5 to 7 metres when they are hurried**: it costs a level 0 less than half a point in 100, and Jesse wants to see those smashes.

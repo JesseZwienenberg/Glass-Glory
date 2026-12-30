@@ -133,6 +133,16 @@ So a bad lob costs more at the top, and a good one costs nothing extra at any le
 
 On the screen two things follow from this. A kick that I don't aim myself goes over the side where nobody is running to the net (`runsTo` in `options.ts`), because whoever runs in goes out through the gate after it. A hard one from 4 to 5 metres, with time for it, wins 83 points in 100 there and 62 on the side of the runner. And when a smash home is over the net again it is gone: whoever could not see it in time stays where they are, and whoever runs for it stops (`homeOver` in `film.ts`). Before that they set off for the place where it died on the other side, mirrored to their own: often their own back corner.
 
+Which smash wins the point depends more on who runs in than on the distance. Points won in 100 at level 0, with time for it (level 1 gives the same picture):
+
+| Who runs in | Hard and home | Hard over the side where nobody runs in |
+| --- | --- | --- |
+| Nobody, up to 7 m from the net | 90 to 98 | 77 to 88 |
+| One, up to 3.5 m from the net | 82 to 91 | 82 to 87 |
+| One, at 4, 4.5 and 5 m | 75, 68, 54 | 86, 83, 85 |
+
+A smash home that is hit from further back is slower when it comes over the net again, so the one who stands there has it. With both on their way in, home is best up to 3.5 metres and hard and flat after that (81 against 65 at 4 metres). What stands ready on the screen follows this table (`punishes` and `FINISH` in `src/match/smash.ts`): it wins within 4 points in 100 of what the computer players pick. In whole points played by hand with what stands ready, level 0 wins 43 in 100 (38 before), and 66 of the ones with a smash in them (52).
+
 The weights of everything were trained again too (`npm run train`). They were no better: the ones of before win 52, 53, 50, 50, 49 and 49 points in 100 against them at levels 0, 1, 2, 4, 6 and 7.6. So they stayed, and only the overheads are new.
 
 **A lob within reach of the net is one to smash** (Jesse, 30 December, after watching four level 0 computer players: "they are barely smashing. [...] when a bad lob comes, even if it's like halfway to the court and it's not exactly at the net, as long as they have enough time, they should be able to do a kick smash with a decent chance of it going out or coming back to their own half. And close to the net, of course, a high ball should get smashed away almost every time at level 0"; `Rules.Hammer`). They could already do most of it, and didn't: they thought that a bandeja from 4 to 5 metres won 88 points in 100, where it wins 71 and a hard kick over the side without a runner 82. Three things changed:

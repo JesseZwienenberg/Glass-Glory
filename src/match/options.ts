@@ -157,10 +157,14 @@ function leaning(c: Contact, dir: number): number {
   while (x < Math.abs(back) && turnOf(c, x * side, LEANS.deep * dir) > ANOTHER_WAY) x = Math.min(Math.abs(back), x + 0.25);
   return x * side;
 }
-/** Whether one of the opponents is on the way to the net on this side of the court for my smash, and nobody on the other side, see `DASH`: that is also where they run out of the court. */
-function runsTo(r: Rally, side: number): boolean {
+/** The sides of the court on which opponents are on the way to the net for my smash, see `DASH`: that is also where they run out of the court. */
+export function runnersOf(r: Rally): number[] {
   const first = teamOf(r.hitter) === 0 ? 2 : 0;
-  const runs = [r.later[first], r.later[first + 1]].flatMap((b) => (b && awaits(true, b) ? [Math.sign(b.tx)] : []));
+  return [r.later[first], r.later[first + 1]].flatMap((b) => (b && awaits(true, b) ? [Math.sign(b.tx)] : []));
+}
+/** Whether one of them is, on this side, and nobody on the other. */
+function runsTo(r: Rally, side: number): boolean {
+  const runs = runnersOf(r);
   return runs.length === 1 && runs[0] === side;
 }
 
