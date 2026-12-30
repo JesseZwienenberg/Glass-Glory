@@ -2,7 +2,7 @@ import { sideOf, zoneOf, type PointContext, type Seat } from './context.ts';
 import { Contact, KINDS, Kind, jamOf, pinnedOf, roomScore, rushOf, type ContactKind } from './contact.ts';
 import { GATE, GATE_HEIGHT, HALF_LENGTH, HALF_WIDTH, facing, SIDE_GLASS_FROM, netHeight, sideFenceHeight, teamOf } from './court.ts';
 import { bodyAt, timeToReach, type Body, type Spot } from './movement.ts';
-import { OVERHEADS, OVERHEADS_BEFORE, OVERHEADS_FREE, OVERHEADS_SELDOM, type Overheads, type Worth } from './overheadWeights.ts';
+import { OVERHEADS, OVERHEADS_HUNG, OVERHEADS_BEFORE, OVERHEADS_FREE, OVERHEADS_SELDOM, type Overheads, type Worth } from './overheadWeights.ts';
 import { WEIGHTS } from './policyWeights.ts';
 import { CAUGHT, awaited, readiness, strainOf, type Choice, type Rally } from './rally.ts';
 import { CRAFT, Rules } from './craft.ts';
@@ -15,6 +15,7 @@ import {
   SERVE_TARGETS,
   AIM_SIGMA,
   SHOT_SPECS,
+  HOMEWARD,
   OVER_SIDE,
   POWER_OF,
   SPINS,
@@ -29,6 +30,7 @@ import {
   isLob,
   legalShots,
   newStroke,
+  homeward,
   overSide,
   plainStroke,
   raised,
@@ -243,7 +245,7 @@ function judge(ctx: PointContext, team: number, c: Contact, s: Stroke, kind: Con
     F.fill(0);
     F[0] = arc.inChance;
     F[1] = arc.inChance * down;
-    Object.assign(reply, { reach: 1 - down, dropped: 0, over: 0, who: -1 });
+    Object.assign(reply, { reach: 1 - down, dropped: 0, over: 0, home: 0, who: -1 });
     return arc.inChance * down;
   }
   const lean = ready[sideOf(team, tx)]!;
@@ -258,7 +260,7 @@ function judge(ctx: PointContext, team: number, c: Contact, s: Stroke, kind: Con
     F.fill(0);
     F[0] = arc.inChance;
     F[1] = arc.inChance * (1 - dug);
-    Object.assign(reply, { reach: dug, dropped: 0, over: 0, who: -1 });
+    Object.assign(reply, { reach: dug, dropped: 0, over: 0, home: 0, who: -1 });
     return arc.inChance * (EVEN + (BEST_CASE - dug * (BEST_CASE - DUG) - EVEN) * down);
   }
   const land = Math.abs(ty);
@@ -316,16 +318,23 @@ function judge(ctx: PointContext, team: number, c: Contact, s: Stroke, kind: Con
   F[19] = q * jamOf(reply.kind, reply.speed, z, Math.abs(reply.x - them.x), reply.slack, reply.halfVolley, CRAFT.jam) * Math.exp(-CRAFT.jam.block * eye * q1.blocking);
   F[20] = reply.kind === Kind.Outside ? q : 0;
   // A por tres is worth a lot when it is as good as sure, and nothing extra when it is a gamble.
-  F[21] = p * Math.max(0, reply.over - 0.5);
+  F[21] = p * Math.max(0, reply.over + reply.home - 0.5);
 
   let v = p * (shotWeights[spec.id]! + WEIGHTS.kind[kind]! + IN_THE_AIR[kind]!);
   const w = WEIGHTS.features[spec.family]!;
   for (let j = 0; j < FEATURE_COUNT; j++) v += w[j]! * F[j]!;
   if (ctx.rules >= Rules.Reflex) v += (FAMILIES[spec.family] === 'overhead' ? 0 : NO_TIME.theirs * q * reply.reflex) - NO_TIME.mine * p * c.reflex;
-  if (ctx.rules >= Rules.Rise) v += overheadExtra(ctx.rules >= Rules.Viper ? OVERHEADS : ctx.rules >= Rules.Pinned ? OVERHEADS_SELDOM : ctx.rules >= Rules.Between ? OVERHEADS_FREE : OVERHEADS_BEFORE, seats, spec.name, kind, Math.abs(c.y), land, foes[reply.who === first ? 0 : 1]);
+  if (ctx.rules >= Rules.Rise) v += overheadExtra(ctx.rules >= Rules.Home ? OVERHEADS : ctx.rules >= Rules.Viper ? OVERHEADS_HUNG : ctx.rules >= Rules.Pinned ? OVERHEADS_SELDOM : ctx.rules >= Rules.Between ? OVERHEADS_FREE : OVERHEADS_BEFORE, seats, spec.name, kind, Math.abs(c.y), land, foes[reply.who === first ? 0 : 1]);
+  if (ctx.rules >= Rules.Home && isLob(spec) && reply.kind === Kind.Overhead) v -= q * PUNISHED.costs * (1 - between(reply.depth, PUNISHED.short, PUNISHED.deep)) * Math.max(0, 1 - seats[reply.who]!.green / PUNISHED.green);
   if (!c.strewn || kind !== Kind.Outside) return v;
   return isLob(spec) ? v + p * (ALONG.at + ALONG.on * tx * Math.sign(c.x)) : v - THROUGH;
 }
+
+/**
+ * And what a lob costs that somebody strong takes close enough to the net to smash it home or out, in full up to `short` metres from it and nothing from `deep` on. Nobody as `green` as this does that often.
+ * At level 0 a lob that is aimed a metre deeper wins 7 points in 100 more since `Rules.Home`, and they thought that it made no difference; at level 3 it still makes none.
+ */
+const PUNISHED = { costs: 0.09, short: 5.6, deep: 6.8, green: 0.35 };
 
 /**
  * What the fit on rollouts misses, per kind of contact: a lob that is let go looks almost as good as one that is taken
@@ -399,19 +408,30 @@ export const LOOSE = { lob: 1 };
 /** How ready the opponents are per side, for `judge`. */
 const ready = new Float64Array(3);
 
-/** Puts the opponents where the hitter will see them at the moment of contact. */
-function foresee(r: Rally, team: number, t: number): void {
+/** How often somebody who is about to smash, with their eyes on the ball, doesn't see that one of the others is running to the net (`DASH`). So now and then the smash goes right to them, or out where they can get it. */
+export const EYES = { onTheBall: 0.6 };
+/** Whether that is so for this ball: then the others are where they would have been without that. */
+const missesThem = (r: Rally, team: number): boolean => {
+  const first = team === 0 ? 2 : 0;
+  return r.ctx.rules >= Rules.Home && (r.later[first] ?? r.later[first + 1]) !== null && (hash(r.seed, r.strokes, 16) >>> 0) / 2 ** 32 < EYES.onTheBall;
+};
+
+/** Puts the opponents where the hitter will see them at the moment of contact, or where they thought that they would be (`missed`). */
+function foresee(r: Rally, team: number, t: number, missed = false): void {
   lobbed = isLob(SHOT_SPECS[r.incoming]) ? 1 : r.loose && r.ctx.rules >= Rules.Punish ? LOOSE.lob : 0;
   const first = team === 0 ? 2 : 0;
   for (let k = 0; k < 2; k++) {
     const i = first + k;
     const legs = r.ctx.seats[i]!.legs;
-    bodyAt(r.bodyOf(i, t), legs, t, spot);
+    const b = missed ? r.bodies[i]! : r.bodyOf(i, t);
+    bodyAt(b, legs, t, spot);
     const f = foes[k as 0 | 1];
     f.x = spot.x;
     f.y = spot.y;
     f.vx = spot.vx;
     f.vy = spot.vy;
+    f.tx = b.tx;
+    f.ty = b.ty;
     f.out = spot.out ?? false;
   }
   readiness(r.aims, r.hitter, foes[0], foes[1], ready, r.ctx.seats[r.hitter]!.flair?.habits);
@@ -559,10 +579,11 @@ export function decide(r: Rally, out: Choice, habit: Habit | null = null): Choic
   const groove = seat.flair !== null && seat.flair.same !== seat.flair.other;
 
   const showing = !habit && showsOff(r, seat);
+  const missed = missesThem(r, team);
   for (let k = 0; k < KINDS; k++) {
     const c = r.contacts[k]!;
     if (!c.ok || (k === Kind.Legs) !== showing) continue;
-    foresee(r, team, c.t);
+    foresee(r, team, c.t, missed && k === Kind.Overhead);
     const depth = Math.abs(c.y);
     // Beginners hit the ball as soon as they can, also when the glass would give them time.
     const rush = k === Kind.Ground && depth > 6.8 && r.contacts[Kind.Glass]!.ok ? mind.rush : 0;
@@ -585,7 +606,7 @@ export function decide(r: Rally, out: Choice, habit: Habit | null = null): Choic
         // A hard ball also goes at somebody: to the feet of whoever is at the net.
         const spots = targets.length + (HARD.includes(idea.as.name) ? 2 : 0);
         // And a kick goes to where it leaves over the side.
-        const outs = idea.as.name === 'kick' ? 2 : 0;
+        const outs = idea.as.name === 'kick' ? (ctx.rules >= Rules.Home ? 3 : 2) : 0;
         // And a calm overhead goes between two who are both there.
         const gap = ctx.rules >= Rules.Between && lobbed > 0 && CALM.includes(idea.as.name) && depth < GAP.to && Math.max(Math.abs(foes[0].y), Math.abs(foes[1].y)) < AT_NET ? 1 : 0;
         // And a ball that comes too hard or too soon for anything else goes back the way it came.
@@ -598,8 +619,9 @@ export function decide(r: Rally, out: Choice, habit: Habit | null = null): Choic
           if (!caught(c) && rng.next() > sight) continue;
           const at = i < spots ? foes[(i - targets.length) as 0 | 1] : undefined;
           if (at && Math.abs(at.y) > AT_NET) continue;
-          const tx = back ? straightBack(c, STRAIGHT.deep) : inGap ? (foes[0].x + foes[1].x) / 2 : i >= spots ? overSide(c.x, i === spots ? 1 : -1) : at ? at.x : targets[i]![0] * facing(team);
-          const ty = back ? STRAIGHT.deep * facing(team) : inGap ? (foes[0].y + foes[1].y) / 2 + FEET * facing(team) : i >= spots ? OVER_SIDE * facing(team) : at ? at.y + FEET * facing(team) : targets[i]![1] * facing(team);
+          const homes = outs === 3 && i === spots + 2;
+          const tx = back ? straightBack(c, STRAIGHT.deep) : homes ? homeward(c.x) : inGap ? (foes[0].x + foes[1].x) / 2 : i >= spots ? overSide(c.x, i === spots ? 1 : -1) : at ? at.x : targets[i]![0] * facing(team);
+          const ty = back ? STRAIGHT.deep * facing(team) : homes ? HOMEWARD * facing(team) : inGap ? (foes[0].y + foes[1].y) / 2 + FEET * facing(team) : i >= spots ? OVER_SIDE * facing(team) : at ? at.y + FEET * facing(team) : targets[i]![1] * facing(team);
           weighArc(c, stroke, tx, ty, groove ? strainOf(r, seat, tx) : strain);
           let own =
             taste +

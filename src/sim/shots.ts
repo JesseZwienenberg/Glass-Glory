@@ -1558,11 +1558,16 @@ function netTargets(c: Contact): ShotSpec['targets'] {
 export const OVER_SIDE = 8.4;
 export const overSide = (x: number, side: 1 | -1): number => side * Math.max(2.7, Math.min(4, 3.15 + 0.22 * side * x));
 
-/** Every place worth aiming an idea at, on the court itself: the usual targets, and for a kick where it goes out over the side. */
-export function spotsFor({ shot, targets }: Idea, c: Contact): [number, number][] {
+/** And where one has to bounce to fly back over the net from the glass: this deep, straight on, and not into a corner. */
+export const HOMEWARD = 7.6;
+export const homeward = (x: number): number => Math.max(-2, Math.min(2, x));
+
+/** Every place worth aiming an idea at, on the court itself: the usual targets, and for a kick where it goes out over the side, and with `homes` (`Rules.Home`) where it flies home. */
+export function spotsFor({ shot, targets }: Idea, c: Contact, homes = false): [number, number][] {
   const dir = (c.past ? 1 : -1) * Math.sign(c.y);
   const out = targets.map(([x, y]): [number, number] => [x * dir, y * dir]);
   if (shot === 'kick') for (const side of [1, -1] as const) out.push([overSide(c.x, side), OVER_SIDE * dir]);
+  if (homes && shot === 'kick') out.push([homeward(c.x), HOMEWARD * dir]);
   return out;
 }
 

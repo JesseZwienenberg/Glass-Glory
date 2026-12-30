@@ -6,6 +6,7 @@ import { Flight, losesPoint } from './physics.ts';
 import { bodiesAfter, perfectFlight } from './preview.ts';
 import { Rally, newChoice, type Choice } from './rally.ts';
 import { hash } from './rng.ts';
+import { Rules } from './craft.ts';
 import { SERVE_TARGETS, allIdeasFor, intoNet, legalShots, spotsFor, type Idea } from './shots.ts';
 import { RISKS } from './types.ts';
 
@@ -31,7 +32,7 @@ export function listOptions(r: Rally): Choice[] {
     if (!c.ok) continue;
     for (const spec of legalShots(c, r.isReturn))
       for (const idea of allIdeasFor(spec, c))
-        for (const [x, y] of spotsFor(idea, c)) out.push(aimed(idea, k as ContactKind, x, y));
+        for (const [x, y] of spotsFor(idea, c, r.ctx.rules >= Rules.Home)) out.push(aimed(idea, k as ContactKind, x, y));
   }
   return out;
 }

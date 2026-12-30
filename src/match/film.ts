@@ -3,7 +3,7 @@
  * players are at any moment. The engine decided all of it; the film only fills in the time between
  * two strokes. Times are seconds since the film started, places are court coordinates.
  */
-import { Contact, Kind, standAt } from '../sim/contact.ts';
+import { Contact, FLIES, Kind, awaits, standAt } from '../sim/contact.ts';
 import { greenOf } from '../sim/craft.ts';
 import { coverSpot, homeOf, type Shout } from '../sim/formation.ts';
 import { BACK_FENCE, GATE_HEIGHT, HALF_LENGTH, HALF_WIDTH, NET_POST, facing, netHeight, pastFence, sideFenceHeight, teamOf, type Team } from '../sim/court.ts';
@@ -42,6 +42,8 @@ export interface Path {
   dead: number;
   /** When and where it left the court over the side or through a gate (`gate`), still in play. */
   out: { t: number; x: number; y: number; gate: boolean } | null;
+  /** A smash that climbs the glass, see `FLIES`: nobody runs forward for it before it is off there. */
+  kick?: true;
 }
 
 export interface Stroke {
@@ -332,6 +334,9 @@ function chase(film: Film, r: Rally, s: Stroke, seats: readonly number[]): void 
   const thrown = out ? undefined : s.path.marks.find((m) => m.t < dead && (m.strays ?? 0) > THROWN);
   /** "Yours or mine?" By the time that one of them goes it is too late. */
   const doubt = r.reason === 'confusion' ? r.doubt : 0;
+  const kick = s.path.kick === true;
+  /** Off which wall they see where a kick goes. */
+  const wall = kick && !leaves ? s.path.marks.filter((m) => (m.on === 'glass' || m.on === 'mesh') && m.t < dead)[1] ?? s.path.marks.find((m) => m.on === 'glass' && m.t < dead) : undefined;
   // It goes out over the side, and nobody gets there. They go along with it to the glass like whoever does get there, and then to where it leaves:
   // somebody who runs out for nothing ends up beside the ball, and seems to let it drop.
   if (leaves) [x, y] = [Math.sign(out.x) * AT_FENCE, back * Math.max(PAST_GATE, Math.min(9, Math.abs(out.y)))];
@@ -340,10 +345,12 @@ function chase(film: Film, r: Rally, s: Stroke, seats: readonly number[]): void 
     const legs = film.legs[seat]!;
     const ready = b.since + b.delay + doubt;
     if (leaves) {
-      if (seat !== r.steerable) offs[seat] = setOff(alongWith(b, wallOf(s).x, along), legs, Math.max(ready, wallOf(s).t + DOUBTS.now), { ...b });
+      const waits = awaits(kick, b);
+      if (seat !== r.steerable) offs[seat] = setOff(waits ? b : alongWith(b, wallOf(s).x, along), legs, Math.max(ready, wallOf(s).t + DOUBTS.now), { ...b });
       continue;
     }
-    const sees = Math.max(thrown ? thrown.t + legs.reaction : 0, goesBack && seat !== r.steerable && legs.wonder >= 0 ? bounce!.t + legs.wonder : 0);
+    const comes = seat === r.steerable ? 0 : wall && (goesBack || Math.abs(y) < Math.abs(b.y) - FLIES.ahead) ? wall.t + FLIES.sees : goesBack && legs.wonder >= 0 ? bounce!.t + legs.wonder : 0;
+    const sees = Math.max(thrown ? thrown.t + legs.reaction : 0, comes);
     if (!b.steered && (sees > 0 || doubt > 0)) offs[seat] = setOff(b, legs, Math.max(ready, sees), { ...b });
   }
   const runs = seats.map((seat) => {
@@ -359,7 +366,7 @@ function chase(film: Film, r: Rally, s: Stroke, seats: readonly number[]): void 
     const b = off && !leaves ? off : now;
     if (b !== now) s.turns.push({ seat, body: b });
     else if (seat === first.seat && off) {
-      alongWith(b, wallOf(s).x, b);
+      if (!awaits(kick, b)) alongWith(b, wallOf(s).x, b);
       Object.assign(off, { tx: x, ty: y });
       s.turns.push({ seat, body: off });
       runOut(film, s, seat, off);
@@ -430,7 +437,7 @@ export function trace(f: Flight): Path {
     out = { t: f.leftT, x: f.x[i]!, y: f.y[i]!, gate: byGate(f.z[i]!) };
     overTop(keys);
   }
-  return { keys: Float32Array.from(keys), marks, dead: f.endT, out };
+  return { keys: Float32Array.from(keys), marks, dead: f.endT, out, ...(f.kick ? { kick: true as const } : {}) };
 }
 
 /** Whether a ball that leaves the court at this height goes through the gate. Otherwise it goes over the fence, and there is a lot of wire between the two. */

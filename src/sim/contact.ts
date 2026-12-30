@@ -44,6 +44,15 @@ const MIN_HEIGHT = 0.1;
  * `back` metres of that don't count for how hard and how well they hit it.
  */
 export const ARM = { from: 2.2, best: 2.45, less: 1.3, least: 0.1, wild: 0.6, reach: 2.85, side: 2.6, back: 0.5 };
+/**
+ * A kick smash that has been to the back glass (`Flight.kick`). Whoever stands at the back covers the stroke itself first: only `sees` seconds after the glass, or after the side when it goes on into
+ * that, do they know where it goes. Until then nobody runs more than `ahead` metres forward for it, so nobody who still stood at the back when it was hit gets to it at the net. Whoever was already on
+ * the way just runs on. And one that comes off the glass faster than `fast` m/s is past everybody who takes it less than `turn` seconds from there. Whoever is on their way to a place closer to the net
+ * than `near` metres waits for it there (`DASH`).
+ */
+export const FLIES = { sees: 0.2, ahead: 1.5, fast: 8.5, turn: 0.3, near: 2.2 };
+/** Whether somebody has gone to the net to wait for a smash, see `DASH`: they don't go along with it to the glass, but run out of the court from there when it goes out. */
+export const awaits = (kick: boolean, b: Body): boolean => kick && Math.abs(b.ty) < FLIES.near;
 /** The highest ball off the glass that somebody gets to, this far from the net: with the wall behind them there is no room to jump for it. */
 export const heightOffGlass = (depth: number): number => MAX_HEIGHT - 0.55 * share((depth - 4) / 3);
 /** Off the glass nobody times a ball that still goes up faster than this, in m/s: it is past the racket before they can swing. Only a kick smash climbs like that. */
@@ -564,8 +573,9 @@ export function findContacts(
   const lunges = legs.lunge > 0;
   // When and from where they would run out of the court.
   const doubts = f.leftT < Infinity && !own;
+  const waited = awaits(f.kick, body);
   const off = !doubts ? 0 : f.lured ? Math.max(body.delay + hold, Math.min(f.wallT, f.leftT) + f.doubts) : body.delay + f.doubts;
-  const runner = doubts && f.lured ? setOff(alongWith(body, f.wallX, lured), legs, off, lured) : body;
+  const runner = doubts && f.lured ? setOff(waited ? body : alongWith(body, f.wallX, lured), legs, off, lured) : body;
   const back = -facing(team);
   const n = f.n;
   const highest = f.arm ? ARM.reach : MAX_HEIGHT;
@@ -576,7 +586,11 @@ export function findContacts(
   // From `goes` on it is a ball that goes back over the net. Nobody runs after that before they see it, and good players know what to do with it.
   const goes = f.backT < Infinity ? goesFrom(f, back) : n;
   const ready = body.delay + hold;
-  const seenAt = goes < n && !own ? Math.max(ready, f.bounceT + legs.wonder) : ready;
+  // Whoever is steered runs where they are sent.
+  const kick = f.kick && !trail;
+  const seenAt = kick && f.wallT < Infinity ? Math.max(ready, (f.secondT < Infinity ? f.secondT : f.wallT) + FLIES.sees) : goes < n && !own ? Math.max(ready, f.bounceT + legs.wonder) : ready;
+  /** Closer to the net than this nobody runs before they have seen it come off the glass. */
+  const ahead = kick ? body.y * back - FLIES.ahead : -Infinity;
   const chaser = seenAt > ready ? setOff(body, legs, seenAt, waker) : body;
   const wait = seenAt > ready ? seenAt : hold;
   const sprung = f.steep && Math.abs(f.bounceY) < SPRINGS_BY;
@@ -604,6 +618,7 @@ export function findContacts(
     if (beyond && (z > OVERHEAD_FROM || stage === 0)) continue;
     if (stage === 1 && sprung && !beyond && f.vz[i]! > SPRINGS_UP) continue;
     if (stage > 1 && !beyond && ((f.climbs && z > heightOffGlass(depth)) || (f.shoots && f.vz[i]! > SHOOTS_UP))) continue;
+    if (f.kick && stage > 1 && !beyond && f.t[i]! < f.wallT + FLIES.turn && -f.vy[i]! * back > FLIES.fast) continue;
     const time = f.t[i]! - read;
     const over = z > OVERHEAD_FROM && stage < 2 && !beyond;
     // Above the head without the time for more, or while it still goes up: out of the air that is a high volley, and after the bounce they wait for it.
@@ -624,7 +639,8 @@ export function findContacts(
     let late = 0;
     // What has gone by has gone by.
     if (trail && f.t[i]! < body.since + SWING) continue;
-    let slack = f.t[i]! - (trail ? reachedAt(trail, body, legs, x, y) : timeToReach(beyond ? runner : i < goes ? body : chaser, legs, x, y, legs.stretch)) - (i < goes ? hold : wait);
+    const after = i >= goes || (stage > 1 && !beyond && depth < ahead);
+    let slack = f.t[i]! - (trail ? reachedAt(trail, body, legs, x, y) : timeToReach(beyond ? runner : after ? chaser : body, legs, x, y, legs.stretch)) - (after ? wait : hold);
     // Everybody waits for a ball that comes off the wire. When it drops instead, nobody knows until it does.
     const since = f.held || f.stray > 0 ? f.t[i]! - f.wireT : -1;
     let seen = since < 0 ? Infinity : f.rattles ? strayedBy(f, since, legs, trail !== null) : since - legs.reaction;
@@ -679,7 +695,7 @@ export function findContacts(
         }
         continue;
       }
-      if (!lunges || beyond || i >= goes || seen <= 0 || z > LAST_DITCH.high) continue;
+      if (!lunges || beyond || after || seen <= 0 || z > LAST_DITCH.high) continue;
       const left = f.t[i]! - body.since - hold - late;
       const short = shortBy(body, legs, x, y, left) - legs.stretch;
       // Whoever is too late for a ball beside them doesn't get to it by stretching out, and nobody throws themselves at a ball before they have read it.
@@ -759,8 +775,8 @@ export function findContacts(
     c.kind = k as ContactKind;
     c.past = f.y[i]! * back < 0;
     c.barely = k === Kind.Leap && !cleanly(f, i, back, legs, bestSlack[k]!);
-    c.off = k === Kind.Outside ? off : i >= goes && seenAt > ready ? seenAt : 0;
-    c.alongX = k !== Kind.Outside ? NaN : f.lured ? f.wallX : body.x;
+    c.off = k === Kind.Outside ? off : (i >= goes || (stage > 1 && f.y[i]! * back < ahead)) && seenAt > ready ? seenAt : 0;
+    c.alongX = k !== Kind.Outside || waited ? NaN : f.lured ? f.wallX : body.x;
     const strayed = f.rattles && f.stray > 0 && f.t[i]! > f.wireT ? f.t[i]! - f.wireT : 0;
     c.turnT = strayed * f.stray < STRAY.blink ? 0 : f.wireT + legs.reaction;
     c.turnX = strayed * f.strayX;

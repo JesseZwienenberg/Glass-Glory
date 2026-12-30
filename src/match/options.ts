@@ -198,7 +198,7 @@ function spotAfter(r: Rally, ch: Choice, seat: number): [number, number] {
   const up = (Math.abs(r.bodies[first]!.y) + Math.abs(r.bodies[first + 1]!.y)) / 2 < 5;
   const { line: called, crossed } = r.called[team];
   const usual = lineAfter(r.ctx, team, meant(ch, r.contacts[ch.contact]!), Math.abs(r.contacts[ch.contact]!.y), Math.abs(ch.ty), flightTimeOf(r, ch), up);
-  const line = heldLine(called, usual, r.ctx.rules >= Rules.Wish && isLob(SHOT_SPECS[ch.shot]) && Math.abs(ch.ty) < SHORT_LOB);
+  const line = heldLine(called, usual, r.ctx.rules >= Rules.Wish && r.ctx.rules < Rules.Home && isLob(SHOT_SPECS[ch.shot]) && Math.abs(ch.ty) < SHORT_LOB);
   return [spotX(r.ctx, seat, line, ch.tx, crossed), -facing(team) * lineDepth(r.ctx, seat, line, ch.tx, crossed)];
 }
 export const usualSpot = (r: Rally, ch: Choice): [number, number] => spotAfter(r, ch, r.hitter);

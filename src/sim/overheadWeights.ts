@@ -34,6 +34,27 @@ export interface Overheads {
 
 export const OVERHEADS: Overheads = {
   shot: {
+    smash: [-0.029, 0.115],
+    kick: [-0.04, 0.153],
+    rulo: [-0.008, 0.01],
+    vibora: [0.041, 0.02],
+    bandeja: [0.002, 0.021],
+  },
+  air: [0.05, -0.05],
+  past: [-0.006, -0.023],
+  volley: [-0.074, 0.036],
+  behind: [-0.02, -0.005],
+  long: [-0.029, -0.005],
+  back: [-0.046, 0.093],
+  met: [-0.1, 0.06],
+  stopped: [-0.02, 0],
+  slow: [-0.1, 0.06],
+  pinned: [0.05, 0],
+};
+
+/** From `Rules.Viper` until `Rules.Home`, for old points: then a kick hung in the air after the glass. */
+export const OVERHEADS_HUNG: Overheads = {
+  shot: {
     smash: [-0.063, 0.148],
     kick: [-0.062, 0.225],
     rulo: [-0.049, 0.053],
@@ -53,7 +74,7 @@ export const OVERHEADS: Overheads = {
 };
 
 /** From `Rules.Pinned` until `Rules.Viper`, which old points still need: then they played a bandeja half as often. */
-export const OVERHEADS_SELDOM: Overheads = { ...OVERHEADS, shot: { ...OVERHEADS.shot, bandeja: [0.003, 0.02] } };
+export const OVERHEADS_SELDOM: Overheads = { ...OVERHEADS_HUNG, shot: { ...OVERHEADS_HUNG.shot, bandeja: [0.003, 0.02] } };
 
 /** From `Rules.Between` until `Rules.Pinned`, for the same reason. */
 export const OVERHEADS_FREE: Overheads = {

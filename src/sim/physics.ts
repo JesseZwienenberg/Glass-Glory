@@ -116,6 +116,8 @@ export interface Physics {
   astray: boolean;
   /** Nobody boasts a hard ball, and at the back they get a racket in front of one before the glass, see `BRACE`. False for points from before that: then a boast was all there was. */
   braced: boolean;
+  /** A hard smash with topspin keeps its speed off the back glass and flies home or out, see `KICK`. False for points from before that: then it hung in the air for two seconds and came down at the net. */
+  homes: boolean;
   windX: number;
   windY: number;
 }
@@ -158,6 +160,7 @@ export function physicsOf(c: Conditions): Physics {
     early: true,
     astray: true,
     braced: true,
+    homes: true,
     settled: true,
     windX: c.indoor ? 0 : c.windX,
     windY: c.indoor ? 0 : c.windY,
@@ -296,6 +299,8 @@ export class Flight {
   /** When it got to its first wall after the bounce, and where across the court. `wallX` is where it bounced when there was none. */
   wallT = Infinity;
   wallX = 0;
+  /** And to the second one, when there is one. */
+  secondT = Infinity;
   /** `Physics.rescues` of the point it was hit in. */
   rescues = true;
   /** `Physics.tidy` of the point it was hit in. */
@@ -318,6 +323,8 @@ export class Flight {
   astray = true;
   /** `Physics.braced` of the point it was hit in. */
   braced = true;
+  /** A smash with topspin that climbs the glass, in a point with `Physics.homes`: see `KICK`. */
+  kick = false;
   /** `Physics.steep` of the point it was hit in. */
   steep = true;
   /** `Physics.settled` of the point it was hit in. */
@@ -359,8 +366,48 @@ export function glassOn(ph: Physics, into: number, share: number, x: number): nu
   return share * on * (ph.strewn ? ramp(Math.abs(x), middle, corner) * Math.max(0, Math.min(furthest, 1 + harder * (Math.abs(into) - usual))) : 1);
 }
 
+/**
+ * A kick smash off the back glass, the way it goes on a real court (`Rules.Home`). It is one of two things, and nothing in between for long: hit hard enough it flies on, and otherwise it is an ordinary
+ * ball off the glass that comes to whoever stands there. Before that every one of them went up four or five metres and hung in the air for two seconds, until somebody from the back had walked to the net with it.
+ * Hard enough is `from` metres per second straight into the glass, and in full `over` more than that. Speeds are in m/s: `back` along the court, `up`, and `along` the glass at the most.
+ */
+export const KICK = {
+  /** Through the middle: it is back over the net a second after the glass. */
+  home: { from: 18.2, over: 1.8, back: 12, up: 5.6 },
+  /** Into the corner, `middle` to `corner` metres from the middle of the court, and going that way (`goes`, m/s along the glass): out over the side, before it gets to the net. */
+  out: { from: 10.5, over: 3.5, back: 7.6, up: 7.2, middle: 2.6, corner: 3.2, goes: { from: 1, to: 2.5 } },
+  /** What is not hit hard enough: no faster and no higher than this. */
+  stays: { back: 6.5, up: 4 },
+  along: 1.9,
+};
+/** Speeds of a ball right after the back glass, in m/s: along the glass, away from it and up. */
+export interface OffGlass {
+  along: number;
+  back: number;
+  up: number;
+}
+const mix = (a: number, b: number, by: number): number => a + (b - a) * by;
+/** How much a kick goes out over the side rather than home, 0 to 1, when it gets to the glass `x` metres from the middle and goes outwards with `aside`. */
+const sideways = (x: number, aside: number): number => ramp(Math.abs(x), KICK.out.middle, KICK.out.corner) * ramp(aside, KICK.out.goes.from, KICK.out.goes.to);
+/** How hard enough a kick is that gets to the back glass with `into`, 0 to 1. `room` is for whoever only guesses at that: the metres per second that they can be off either way. */
+export function hardEnough(into: number, aside: number, x: number, room = 0): number {
+  const side = sideways(x, aside);
+  const from = mix(KICK.home.from, KICK.out.from, side);
+  return ramp(Math.abs(into), from - room, from + mix(KICK.home.over, KICK.out.over, side) + room);
+}
+/** What `KICK` makes of a ball that would come off the glass with `v`, for one that got there going outwards with `aside`, `x` metres from the middle, and that is `hard` enough. */
+export function kicked(climber: number, hard: number, aside: number, x: number, v: OffGlass): void {
+  const { home, out, stays, along } = KICK;
+  const side = sideways(x, aside);
+  v.back += climber * (mix(Math.min(v.back, stays.back), mix(home.back, out.back, side), hard) - v.back);
+  v.up += climber * (mix(Math.min(v.up, stays.up), mix(home.up, out.up, side), hard) - v.up);
+  const most = Math.min(Math.abs(aside), along);
+  if (Math.abs(v.along) < most) v.along += climber * hard * (Math.sign(aside) * Math.sign(x) * most - v.along);
+}
+
 /** Ball state handed to and from `bounce`: velocity and spin. */
 const B = new Float64Array(6);
+const OFF: OffGlass = { along: 0, back: 0, up: 0 };
 
 /** Bounces the ball in B on a plane with inward normal n. `climber` is for the glass, see `CLIMB`. */
 function bounce(nx: number, ny: number, nz: number, e: number, mu: number, climber = 0, ph: Physics | null = null, along = 0): void {
@@ -705,8 +752,14 @@ function touch(out: Flight, ph: Physics, hit: number, dir: number, t: number, rn
       B[2] = B[2]! * keeps;
     }
     if (!side && ph.close) {
-      B[1] = B[1]! + ny * glassOn(ph, speedIn, along, x);
-      B[0] = glassAlong(ph, B[0]!, climber);
+      const aside = B[0]! * Math.sign(x);
+      OFF.along = glassAlong(ph, B[0]!, climber);
+      OFF.back = -(B[1]! + ny * glassOn(ph, speedIn, along, x)) * Math.sign(y);
+      OFF.up = B[2]!;
+      if (ph.homes && climber > 0) kicked(climber, hardEnough(speedIn, aside, x), aside, x, OFF);
+      B[0] = OFF.along;
+      B[1] = ny * OFF.back;
+      B[2] = OFF.up;
       // The spin that made it curve that way stays there as well.
       const left = 1 + (CLIMB.curl - 1) * climber;
       B[4] = B[4]! * left;
@@ -731,7 +784,7 @@ function touch(out: Flight, ph: Physics, hit: number, dir: number, t: number, rn
   if (stage === 1) {
     out.wallT = t;
     out.wallX = x;
-  }
+  } else if (stage === 2) out.secondT = t;
   if (stage > 0 && stage < 15) flags.stage = stage + 1;
   storeSpin(out);
   return -1;
@@ -775,6 +828,7 @@ export function simulate(out: Flight, ph: Physics, team: number, l: Launch, rng:
   out.posts = ph.posts;
   out.wallT = Infinity;
   out.wallX = 0;
+  out.secondT = Infinity;
   out.rescues = ph.rescues;
   out.tidy = ph.tidy;
   out.arm = ph.arm;
@@ -786,6 +840,7 @@ export function simulate(out: Flight, ph: Physics, team: number, l: Launch, rng:
   out.early = ph.early;
   out.astray = ph.astray;
   out.braced = ph.braced;
+  out.kick = ph.homes && flags.climber > 0;
   out.settled = ph.settled;
   out.steep = ph.steep;
   out.chased = ph.chased;
