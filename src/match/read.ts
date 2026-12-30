@@ -14,7 +14,7 @@ import { Rng } from '../sim/rng.ts';
 import { aimed } from '../sim/rollout.ts';
 import { SHOT_SPECS, SPINS, allIdeasFor, caught, flightTime, gauge, ideasFor, intoNet, legalShots, solveLaunch, strokeOf } from '../sim/shots.ts';
 import { ATTRIBUTES, type Attribute } from '../sim/types.ts';
-import { LIFT_MOST, isLift, listed, mateSpot, noTime, plainChoice, plainTarget, ready, usualSpin, withSpot } from './options.ts';
+import { LIFT_MOST, isLift, listed, mateSpot, noTime, plainChoice, plainTarget, ready, usualPower, usualSpin, wantsEasier, withSpot } from './options.ts';
 
 /** Grid over one half of the court, for the zones that are drawn on it. */
 export const GRID_X = 28;
@@ -169,7 +169,7 @@ const FAIRLY_SURE = 0.7;
 /**
  * What the screen starts with, so that one tap is always a sensible way to go on: the plain choice,
  * unless they would get that one out of the air at ease. Then it is the first ball that they don't,
- * at another usual target or with another shot. Never silly and seldom the best: that part is mine.
+ * at another usual target or with another shot, but no lob or chiquita off a ball that they come up short or high from. Never silly and seldom the best: that part is mine.
  */
 export function startChoice(r: Rally, contacts: readonly Contact[] = r.contacts): Choice {
   const plain = plainChoice(r, contacts);
@@ -185,7 +185,8 @@ export function startChoice(r: Rally, contacts: readonly Contact[] = r.contacts)
     const first = plainTarget(r, c.kind, shot);
     const others = ideasFor(spec, c)[0]!.targets.map(([x, y]): [number, number] => [x * dir, y * dir]).filter(([x, y]) => x !== first[0] || y !== first[1]);
     for (const [tx, ty] of [first, ...others]) {
-      const ch = withSpot(r, { ...plain, shot, spin: usualSpin(shot, c), tx, ty });
+      const ch = withSpot(r, { ...plain, shot, power: usualPower(r, shot), spin: usualSpin(shot, c), tx, ty });
+      if (wantsEasier(c, ch)) break;
       const { flight, chanceIn } = previewShot(r, ch);
       if (chanceIn <= most || dangerOf(takenBy(r, ch, flight))) continue;
       if (chanceIn >= FAIRLY_SURE) return ch;
@@ -199,7 +200,7 @@ export function startChoice(r: Rally, contacts: readonly Contact[] = r.contacts)
 export function isSafe(r: Rally, ch: Choice): boolean {
   if (ch.contact === Kind.Outside) return ch.shot === 'lob';
   const { flight, chanceIn } = previewShot(r, ch);
-  return chanceIn >= FAIRLY_SURE && !dangerOf(takenBy(r, ch, flight));
+  return chanceIn >= FAIRLY_SURE && !wantsEasier(r.contacts[ch.contact]!, ch) && !dangerOf(takenBy(r, ch, flight));
 }
 
 /**
