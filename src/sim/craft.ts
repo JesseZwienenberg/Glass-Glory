@@ -121,9 +121,11 @@ export const Rules = {
   Braced: 47,
   /** After a moment of "yours or mine?" the partner takes the ball when whoever goes for it is too late. */
   Shared: 48,
+  /** Whoever only gets a racket in front of a smash at the back blocks it, and does not lob it. */
+  Blunt: 49,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
-export const NOW: Rules = Rules.Shared;
+export const NOW: Rules = Rules.Blunt;
 
 /** The average attribute of a level 8 and of the very best, a level 0. */
 const NOVICE = 41;
