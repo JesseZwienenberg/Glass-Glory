@@ -23,8 +23,8 @@ export function overNet(f: Flight): { x: number; z: number } | null {
 
 /** From how much of `Contact.pinned` that is the reason. */
 const PINNED = 0.3;
-/** And from how much of `Contact.pressed`. */
-export const PRESSED = 0.3;
+/** And from how much of `Contact.pressed`. Nine in ten returns are below it: there a lob is worth what it was. */
+export const PRESSED = 0.5;
 /** What makes this ball hard to keep low, the worst first. */
 function whyOf(c: Contact): string {
   if (c.lunge > 0) return 'you only just get under it';

@@ -742,3 +742,6 @@ One line each: what was chosen, and why.
 - **Only up to 7 metres from the net and only with time**: a good lob stays a good lob, because Jesse also wrote "it would be a bit boring if any lob that is not over the service line is going to get smashed home".
 - **Only the best get more behind it**: Jesse asked it for level 0, and at level 5 a kick never leaves the court anyway.
 - **They still don't see a runner six times in ten** (`EYES`): seeing them more often wins them a point in 100, but then nobody ever runs out for a ball and gets there.
+- **The line about a low, fast ball doesn't say "wait"** (found by the tester): "Wait for the glass" is a button on the same list, and off the glass such a ball is easier only once in fifteen times. It says what to do now and what to keep the lob for.
+- **No "Safe" at all on some of those balls**: when the drive would be an easy volley for them and the lob falls short, nothing is safe, and saying so is more honest than marking the least bad one.
+- **A chiquita stands ready at a quarter of the way to full power, and only for good players**: more of it wins hardly more at level 0, and from level 6 on it only costs accuracy.

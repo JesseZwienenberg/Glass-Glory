@@ -1,6 +1,6 @@
 /** Says in one or two sentences why a choice was good or what it gave away. */
 import { Kind, type Contact } from '../sim/contact.ts';
-import { POWER_OF, SHOT_SPECS, SPINS, legalShots, straightBack, turnOf } from '../sim/shots.ts';
+import { SHOT_SPECS, SPINS, legalShots, straightBack, turnOf } from '../sim/shots.ts';
 import { facing, partnerOf, teamOf } from '../sim/court.ts';
 import type { ShotPreview } from '../sim/preview.ts';
 import type { Choice, Rally } from '../sim/rally.ts';
@@ -9,8 +9,7 @@ import type { PointContext } from '../sim/context.ts';
 import { SOFT_TEXT, SPIN_CUT, SPIN_FAST, SPIN_FLAT, SPIN_TEXT, SPIN_UP, shotNoun } from '../data/shots.ts';
 import type { Judgement, Weighed } from './review.ts';
 import type { Names } from './story.ts';
-import { PRESSED } from './height.ts';
-import { ANOTHER_WAY, noTime, powerOf, spinOf } from './options.ts';
+import { ANOTHER_WAY, FIRM, noTime, powerOf, spinOf, wantsEasier } from './options.ts';
 import { foresee, traitsOf } from './read.ts';
 
 const pct = (v: number): string => `${Math.round(v * 100)}%`;
@@ -64,8 +63,8 @@ export function hurrySays(r: Rally, ch: Choice): string {
   if (c.kind === Kind.Overhead && c.brisk) return 'Too fast for a bandeja or a víbora: those are for a ball that drops from high up.';
   if (ch.shot === 'boast' || ch.shot === 'sidewall') return '';
   const low = c.midway >= HALFWAY_UP && ch.shot !== 'lob' ? 'From this far back a low ball is hard to keep down: it may come up for them.' : '';
-  if (c.pressed > PRESSED && ch.shot === 'lob') return 'It comes low and fast: a lob easily falls short from here. Better wait for an easier ball.';
-  if (c.pressed > PRESSED && (ch.shot === 'chiquita' || ((ch.shot === 'ground' || ch.shot === 'return') && powerOf(ch) <= POWER_OF.safe))) return 'It comes low and fast: a soft ball easily comes up from here. Better wait for an easier ball.';
+  // Not in the words of the button that waits for the glass: off the glass it is hardly ever an easier one.
+  if (wantsEasier(c, ch)) return ch.shot === 'lob' ? 'It comes low and fast: a lob easily falls short. Keep it low now, and lob an easier one.' : 'It comes low and fast: a soft ball easily comes up. A firm drive is better off this one.';
   if (c.stiff === 0) return low;
   // A ball from far aside can't go back quite the way it came: that would be into the side fence.
   const away = turnOf(c, ch.tx, ch.ty) > Math.max(ANOTHER_WAY, 0.05 + turnOf(c, straightBack(c, Math.abs(ch.ty)), ch.ty));
@@ -92,7 +91,7 @@ const TOUCH: readonly Shot[] = ['drop', 'chiquita', 'block'];
 /** The power in a word, for whatever is not my usual swing. */
 function force(c: Choice): string {
   if (isDrop(c)) return '';
-  const p = powerOf(c);
+  const p = powerOf(c) - (c.shot === 'chiquita' ? FIRM.power / 2 : 0);
   if (Math.abs(p) < 0.25) return cut(c);
   const [less, more] = SHOT_SPECS[c.shot].apex > 0 ? ['high', 'low'] : TOUCH.includes(c.shot) ? ['soft', 'quick'] : ['soft', 'hard'];
   return `${Math.abs(p) > 0.75 ? 'very ' : ''}${p < 0 ? less : more} ${cut(c)}`;

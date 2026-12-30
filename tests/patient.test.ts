@@ -2,6 +2,8 @@
 import { beforeAll, describe, expect, test } from 'vitest';
 import { hurrySays } from '../src/match/explain.ts';
 import { heightSays } from '../src/match/height.ts';
+import { usualPower, wantsEasier } from '../src/match/options.ts';
+import { isSafe, startChoice } from '../src/match/read.ts';
 import { Contact, Kind, pressedOf, type ContactKind } from '../src/sim/contact.ts';
 import { contextOf, playBy, type PointContext } from '../src/sim/context.ts';
 import { teamOf } from '../src/sim/court.ts';
@@ -114,6 +116,42 @@ describe('a ball that keeps coming', () => {
     expect(said(drive(7))).toBe('');
     const c = Object.assign(new Contact(), r.contacts[Kind.Glass]!, { pinned: 0 });
     expect(heightSays(c, previewShot(r, from(r, soft(3.4))))).toContain('low and fast');
+  });
+
+  test('never has a shot ready, or marked as safe, that the line is about, and the line is not there for most returns', () => {
+    const [seen, lines] = [{ hard: 0, returns: 0 }, { returns: 0 }];
+    for (const rating of [0, 3]) for (let g = 0; g < 60; g++) {
+      const r = new Rally(context(rating, g)).start(hash(g, 53), g % 4, g % 2 === 0);
+      while (!r.over) {
+        const c = r.contacts[decide(r, newChoice()).contact]!;
+        if (r.shots > 0 && c.lunge === 0 && (c.kind === Kind.Ground || c.kind === Kind.Glass) && Math.abs(c.y) > 5) {
+          const [high, low] = [lob(8), soft(3.4)].map((ch) => from(r, { ...ch, contact: c.kind }));
+          const said = hurrySays(r, high!).includes('falls short');
+          if (r.isReturn) {
+            seen.returns++;
+            if (said) lines.returns++;
+          }
+          if (said) {
+            seen.hard++;
+            expect(isSafe(r, high!) || isSafe(r, low!)).toBe(false);
+            // "Wait for the glass" is a button on the same list.
+            expect(hurrySays(r, high!) + hurrySays(r, low!)).not.toMatch(/wait/i);
+            const ready = startChoice(r, [c]);
+            expect(wantsEasier(c, ready), ready.shot).toBe(false);
+          }
+        }
+        r.play(decide(r, newChoice()));
+      }
+    }
+    expect(seen.hard).toBeGreaterThan(15);
+    expect(seen.returns).toBeGreaterThan(40);
+    expect(lines.returns / seen.returns).toBeLessThan(0.3);
+  });
+
+  test('a chiquita stands ready firmer for good players, and as it was in older points and for beginners', () => {
+    const power = (rating: number, rules: Rules = NOW): number => usualPower(new Rally(context(rating, 1, rules)).start(1, 0, true), 'chiquita');
+    expect([power(0), power(3), power(6), power(8), power(0, Rules.Prompt)]).toEqual([0.25, 0.25, 0, 0, 0]);
+    expect(usualPower(new Rally(context(0)).start(1, 0, true), 'ground')).toBe(0);
   });
 });
 

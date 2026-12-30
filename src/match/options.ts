@@ -7,6 +7,7 @@ import { outerX, outerY } from '../sim/movement.ts';
 import type { Choice, Rally } from '../sim/rally.ts';
 import { LIFT_DEEP, OVER_SIDE, POWER_OF, SERVE_TARGETS, SHOT_SPECS, SPINS, STRAIGHT, caught, caughtAim, clampSpin, dropsFrom, flightTime, gateAim, hookAim, intoNet, isLob, legalShots, meant, netAim, netOpen, outOver, overSide, riskAt, sideAim, straightBack, strokeOf, turnOf } from '../sim/shots.ts';
 import type { Shot } from '../sim/types.ts';
+import { PRESSED } from './height.ts';
 
 /** One way of taking the ball, with the shots that go with it. */
 export interface Way {
@@ -229,6 +230,21 @@ export const powerOf = (c: Choice): number => c.power ?? POWER_OF[c.risk];
 export const withPower = (c: Choice, power: number): Choice => ({ ...c, risk: riskAt(power), power });
 
 /**
+ * The power that a shot stands ready with. Good players hit a chiquita a bit firmer than halfway: whoever waits for an easy ball and then plays it like that wins 5 points in 100
+ * more at level 0 than with half a swing, and 2 more at level 3. At level 6 it only costs them accuracy.
+ */
+export function usualPower(r: Rally, shot: Shot): number {
+  if (shot !== 'chiquita' || r.ctx.rules < Rules.Patient) return 0;
+  return FIRM.power * Math.max(0, Math.min(1, (FIRM.none - r.ctx.seats[r.hitter]!.player.rating) / (FIRM.none - FIRM.full)));
+}
+/** That power, for whoever has a rating of `full` or better, and from which rating on there is nothing of it. */
+export const FIRM = { power: 0.25, full: 3, none: 6 };
+
+/** Whether this is a ball to wait with that shot for an easier one: it comes low and fast, so a lob easily falls short and a soft ball comes up. */
+export const wantsEasier = (c: Contact, ch: Choice): boolean =>
+  c.lunge === 0 && c.pressed > PRESSED && (ch.shot === 'lob' || ch.shot === 'chiquita' || ((ch.shot === 'ground' || ch.shot === 'return') && powerOf(ch) <= POWER_OF.safe));
+
+/**
  * Where a power is on the bar, from -1 to 1. A volley is a punch: its pace hardly changes between a drop and a firm one, and most of it is in the last
  * bit of the swing. So the bar gives that more room, and every part of it adds about as many km/h as any other. The bars of the other shots do that by themselves.
  */
@@ -271,7 +287,7 @@ export function plainChoice(r: Rally, contacts: readonly Contact[] = r.contacts)
   const contact = best!.kind;
   const shot = ready(best!, r.isReturn)[0]!;
   const [tx, ty] = plainTarget(r, contact, shot);
-  return withSpot(r, { contact, shot, risk: 'normal', power: 0, spin: usualSpin(shot, best!), tx, ty, px: NaN, py: NaN });
+  return withSpot(r, { contact, shot, risk: 'normal', power: usualPower(r, shot), spin: usualSpin(shot, best!), tx, ty, px: NaN, py: NaN });
 }
 
 /** Keeps a target inside what a shot can sensibly aim for. `contact` is how the ball is taken. */
