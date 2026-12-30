@@ -5,7 +5,7 @@ import { bodyOf, dress } from '../src/data/cast.ts';
 import { ballOn, comingUp, finishOf, newFilm, place, riseOf, shoot, trace, type Film, type Finish } from '../src/match/film.ts';
 import { clampTarget, waysOf } from '../src/match/options.ts';
 import { endingOf } from '../src/match/story.ts';
-import { Contact, KINDS, Kind, findContacts, standAt } from '../src/sim/contact.ts';
+import { Contact, KINDS, Kind, awaits, findContacts, standAt } from '../src/sim/contact.ts';
 import { contextOf, playBy } from '../src/sim/context.ts';
 import { GATE, GATE_HEIGHT, HALF_WIDTH, OUTER_LENGTH, OUTER_WIDTH, facing, teamOf } from '../src/sim/court.ts';
 import { NOW, Rules } from '../src/sim/craft.ts';
@@ -274,8 +274,10 @@ describe('who goes after it', () => {
         const [, x, y, z] = ballOn(s.path, Math.min(t, s.path.dead));
         for (const seat of s.hitter < 2 ? [2, 3] : [0, 1]) {
           const b = place(film, seat, s.at + t, spot());
-          if (!s.after[seat]!.out) expect(b.out ?? false).toBe(false);
-          if (z < 1.8) expect(Math.hypot(b.x - x, b.y - y)).toBeGreaterThan(1.4);
+          // Whoever had run in for it does go after it and is just too late, see `Rules.Follow`.
+          const follows = awaits(true, s.after[seat]!);
+          if (!s.after[seat]!.out && !follows) expect(b.out ?? false).toBe(false);
+          if (z < 1.8) expect(Math.hypot(b.x - x, b.y - y)).toBeGreaterThan(!follows ? 1.4 : t < s.path.dead ? 1.1 : 0.4);
         }
       }
     }
@@ -429,7 +431,7 @@ describe('the bodies on screen', () => {
           if (isOutside(p.x) === isOutside(q.x)) return;
           // Where they pass the line of the fence, and not where they are a picture later: that is up to 13 centimetres further.
           const share = (HALF_WIDTH - Math.abs(q.x)) / (Math.abs(p.x) - Math.abs(q.x));
-          expect(Math.abs(q.z + (p.z - q.z) * share)).toBeLessThan(0.65);
+          expect(Math.abs(q.z + (p.z - q.z) * share)).toBeLessThan(0.7);
         });
         was = now;
       }

@@ -137,6 +137,8 @@ export const Rules = {
   Patient: 52,
   /** The best get more behind a smash that they have the time for, from as far as halfway up the court, and computer players hit it: a lob that comes down in front of them there is one to smash, not one for a bandeja. */
   Hammer: 53,
+  /** Whoever has run in for a smash goes along with it as soon as they see to which side it goes, and doesn't wait in the middle until it has been to the glass. */
+  Follow: 54,
   /** A ball belongs to whoever's side it is on, unless the other one is clearly better placed, and when they do take it their partner covers the side that they leave open: see `COVER`. */
   Cover: 55,
 } as const;

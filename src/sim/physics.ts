@@ -122,6 +122,8 @@ export interface Physics {
   homes: boolean;
   /** Whoever is at the back when a kick is hit doesn't get to it outside the court, see `FLIES.deep` in `contact.ts`. False for points from before that. */
   prompt: boolean;
+  /** Whoever has run in for a smash goes along with it to its side, see `FOLLOWS` in `contact.ts`. False for points from before that: then they waited until it had been to the glass. */
+  follows: boolean;
   windX: number;
   windY: number;
 }
@@ -167,6 +169,7 @@ export function physicsOf(c: Conditions): Physics {
     blunt: true,
     homes: true,
     prompt: true,
+    follows: true,
     settled: true,
     windX: c.indoor ? 0 : c.windX,
     windY: c.indoor ? 0 : c.windY,
@@ -337,6 +340,8 @@ export class Flight {
   smashed = false;
   /** `Physics.prompt` of the point it was hit in. */
   prompt = true;
+  /** `Physics.follows` of the point it was hit in. */
+  follows = true;
   /** `Physics.steep` of the point it was hit in. */
   steep = true;
   /** `Physics.settled` of the point it was hit in. */
@@ -856,6 +861,7 @@ export function simulate(out: Flight, ph: Physics, team: number, l: Launch, rng:
   out.braced = ph.braced;
   out.blunt = ph.blunt;
   out.prompt = ph.prompt;
+  out.follows = ph.follows;
   out.kick = ph.homes && flags.climber > 0;
   out.smashed = out.kick || (ph.homes && top >= 0 && z > KICK.flat.high && Math.sqrt(vx * vx + vy * vy) > KICK.flat.fast);
   out.settled = ph.settled;

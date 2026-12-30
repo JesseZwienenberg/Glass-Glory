@@ -742,6 +742,9 @@ One line each: what was chosen, and why.
 - **Only up to 7 metres from the net and only with time**: a good lob stays a good lob, because Jesse also wrote "it would be a bit boring if any lob that is not over the service line is going to get smashed home".
 - **Only the best get more behind it**: Jesse asked it for level 0, and at level 5 a kick never leaves the court anyway.
 - **They still don't see a runner six times in ten** (`EYES`): seeing them more often wins them a point in 100, but then nobody ever runs out for a ball and gets there.
+- **Whoever has run in goes along with the smash at a walk, and sprints when it leaves the court** (Jesse, 30 December: "we should immediately also walk left"; `Rules.Follow`): at a run they got to two out of three, and then a smash is not worth hitting.
+- **They run out through the gate also when they can't make it**: it looks like trying, and they are at least a metre short when it lands, so that nobody seems to let the ball drop beside them.
+- **A lob on the run from outside falls short more often, and nothing else out there changes**: missing more of them helped hardly at all, and Jesse didn't like players who miss the ball out there.
 - **A ball in the corner of the partner is theirs, unless the other one is clearly better placed** (Jesse, 30 December: "they should not both be standing exactly where the ball is gonna come"; `Rules.Cover`): in 8 of 10 of those balls the partner could have had it just as well, and leaving it to them wins as much.
 - **Up to 70 centimetres over the middle nothing changes**: those are the balls that a left player takes with the forehand, and Jesse calls that "completely fine".
 - **Whoever does cross keeps that side, and the partner covers the other one until there is time to go back**: running back straight away is what left half of the court open, and it is what pairs do on a real court.

@@ -64,8 +64,8 @@ export function hurrySays(r: Rally, ch: Choice): string {
   if (c.kind === Kind.Overhead && c.brisk) return 'Too fast for a bandeja or a víbora: those are for a ball that drops from high up.';
   if (ch.shot === 'boast' || ch.shot === 'sidewall') return '';
   const low = c.midway >= HALFWAY_UP && ch.shot !== 'lob' ? 'From this far back a low ball is hard to keep down: it may come up for them.' : '';
-  if (c.pressed > PRESSED && ch.shot === 'lob') return 'It comes low and fast: a lob easily falls short from here. Better wait for an easier ball.';
-  if (c.pressed > PRESSED && (ch.shot === 'chiquita' || ((ch.shot === 'ground' || ch.shot === 'return') && powerOf(ch) <= POWER_OF.safe))) return 'It comes low and fast: a soft ball easily comes up from here. Better wait for an easier ball.';
+  if (c.pressed > PRESSED && ch.shot === 'lob') return c.kind === Kind.Outside ? 'On the run outside the court: a lob over the fence easily falls short.' : 'It comes low and fast: a lob easily falls short from here. Better wait for an easier ball.';
+  if (c.pressed > PRESSED && c.kind !== Kind.Outside && (ch.shot === 'chiquita' || ((ch.shot === 'ground' || ch.shot === 'return') && powerOf(ch) <= POWER_OF.safe))) return 'It comes low and fast: a soft ball easily comes up from here. Better wait for an easier ball.';
   if (c.stiff === 0) return low;
   // A ball from far aside can't go back quite the way it came: that would be into the side fence.
   const away = turnOf(c, ch.tx, ch.ty) > Math.max(ANOTHER_WAY, 0.05 + turnOf(c, straightBack(c, Math.abs(ch.ty)), ch.ty));

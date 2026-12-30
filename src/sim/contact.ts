@@ -55,6 +55,13 @@ export const ARM = { from: 2.2, best: 2.45, less: 1.3, least: 0.1, wild: 0.6, re
 export const FLIES = { sees: 0.2, ahead: 1.5, fast: 8.5, turn: 0.7, near: 2.2, far: 3, slower: 0.18, deep: 5.5 };
 /** Whether somebody has gone to the net to wait for a smash, see `DASH`: they don't go along with it to the glass, but run out of the court from there when it goes out. */
 export const awaits = (kick: boolean, b: Body): boolean => kick && Math.abs(b.ty) < FLIES.near;
+/**
+ * Whoever waits there goes along with it as soon as they see which way it goes (Jesse: "we can already see that the smash is going to the left, so we should immediately also walk left"): to where it would be back at the net,
+ * `most` metres from the middle at the most, right in front of the gate, and `y` metres from the net. From there they catch it at the net, or they are outside with a few steps.
+ */
+export const FOLLOWS = { most: 4.2, y: 1.2, pace: 0.4, late: 0.4 };
+/** Where that is, for a smash from `far` metres behind the net at `x` that goes `vx` to the side while it goes `vd` forward: straight on, and off the glass as in a mirror. */
+export const followTo = (x: number, far: number, vx: number, vd: number): number => Math.max(-FOLLOWS.most, Math.min(FOLLOWS.most, x + (vx / vd) * (far + 2 * HALF_LENGTH - FOLLOWS.y)));
 /** How long after its last wall somebody runs forward for a smash that comes down for the second time `lands` metres from the net. With `prompt` (`Rules.Prompt`) whoever is still at the back has to see it, also when they were on their way up. */
 export const seesSmash = (b: Body, lands: number, prompt: boolean): number => FLIES.sees + FLIES.slower * Math.max(0, (prompt && Math.abs(b.y) >= FLIES.deep && !awaits(true, b) ? Math.abs(b.y) : Math.min(Math.abs(b.y), Math.abs(b.ty))) - lands - FLIES.far);
 /** Whether somebody doesn't run out of the court any more for a kick that goes over the side: they were still at the back when it was hit. */
@@ -282,7 +289,7 @@ export class Contact {
   low = 0;
   /** How much it has to be dug out right in front of the back glass, 0 to 1: see `CRAFT.pinned`; filled in by `gauge`. */
   pinned = 0;
-  /** How much it keeps coming, low and fast, so that it is hard to lob or to play softly, 0 to 1: see `CRAFT.pressed`; filled in by `gauge`. */
+  /** How much it keeps coming, low and fast, so that it is hard to lob or to play softly, 0 to 1: see `CRAFT.pressed`; filled in by `gauge`. Outside the court it is only for a lob, see `OUT_OF_BREATH`. */
   pressed = 0;
   /** It is a serve: whoever returns that stands ready for it. */
   served = false;
@@ -601,7 +608,7 @@ export function findContacts(
   const doubts = f.leftT < Infinity && !own;
   const waited = awaits(f.kick, body);
   const inside = f.prompt && !own && staysIn(f.kick, body);
-  const off = !doubts ? 0 : f.lured ? Math.max(body.delay + hold, Math.min(f.wallT, f.leftT) + f.doubts) : body.delay + f.doubts;
+  const off = !doubts ? 0 : f.lured ? Math.max(body.delay + hold, Math.min(f.wallT, f.leftT) + f.doubts + (waited && f.follows ? FOLLOWS.late : 0)) : body.delay + f.doubts;
   const runner = doubts && f.lured ? setOff(waited ? body : alongWith(body, f.wallX, lured), legs, off, lured) : body;
   const back = -facing(team);
   const n = f.n;
