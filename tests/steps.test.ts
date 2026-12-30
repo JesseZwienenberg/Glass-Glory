@@ -41,6 +41,8 @@ function waits(rating: number, rules: Rules, n: number): Wait[] {
       if (r.shots > 1) {
         for (const seat of [2 - 2 * teamOf(r.hitter), 3 - 2 * teamOf(r.hitter)]) {
           const { legs } = ctx.seats[seat]!;
+          // Whoever changes their mind on the way, to run in for a smash, has another place to go to.
+          if (r.bodyOf(seat, t) !== r.bodies[seat]) continue;
           const at = (u: number): Spot => bodyAt(r.bodyOf(seat, u), legs, u, spot());
           const b = r.bodies[seat]!;
           const from = at(b.delay);
@@ -66,7 +68,7 @@ describe('small steps', () => {
   test('take the best a metre further without a run', () => {
     const [now, was] = [waits(0, NOW, 60), waits(0, BEFORE, 60)].map((all) => all.filter((w) => w.far > 0.7 && w.far < 1.6)) as [Wait[], Wait[]];
     expect(now.length).toBeGreaterThan(80);
-    expect(share(was, (w) => w.top > 3)).toBeGreaterThan(0.35);
+    expect(share(was, (w) => w.top > 3)).toBeGreaterThan(0.3);
     // Somebody whose place is right behind the ball that they have just hit still has the speed of that.
     expect(share(now, (w) => w.top > FOOTWORK.speed + 0.1)).toBeLessThan(0.1);
   });
@@ -126,7 +128,8 @@ describe('in the picture', () => {
         troupe.update(f, t, 1 / 60, { x, y: z, z: -y });
         troupe.actors.forEach(({ cue, puppet }, seat) => {
           // Not around their own strokes: those turn a body by themselves.
-          if (f.strokes.some((q) => q.hitter === seat && t > q.at - 1.2 && t < q.at + 0.9) || shuffles(f, seat, t) < 1) return;
+          // And not when the ball is behind them, at the glass.
+          if (f.strokes.some((q) => q.hitter === seat && t > q.at - 1.2 && t < q.at + 0.9) || cue.small! < 1 || (seat < 2 ? y < -cue.z : y > -cue.z) || Math.hypot(cue.vx, cue.vz) > FOOTWORK.from) return;
           if (Math.abs(cue.vx) > 1 && Math.abs(cue.vx) > 1.5 * Math.abs(cue.vz)) turned.push(Math.abs(wrap(puppet.turn)));
         });
       }

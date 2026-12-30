@@ -922,13 +922,14 @@ export class Rally {
     const called = hasCalled(c) || this.changing;
     // Whoever covers for a partner has to be there when the others hit it back, and that leaves time to go around them.
     if (!this.over && c.covers === this.strokes && i !== this.hitter && teamOf(i) === teamOf(this.hitter)) {
-      calmly(b, legs, best + LATE - until);
+      const time = best + LATE - until;
+      if (!this.neat(i) || !calmly(b, legs, time, FOOTWORK)) calmly(b, legs, time);
       return;
     }
     if (!mine && !hurries && this.neat(i)) {
       const [time, hit] = [first - EARLY - until, best - until];
       if (calmly(b, legs, time, FOOTWORK)) return;
-      if (Math.hypot(b.tx - b.x, b.ty - b.y) <= FOOTWORK.way) return jog(b, legs, hit, FOOTWORK);
+      if (!this.changing && Math.hypot(b.tx - b.x, b.ty - b.y) <= FOOTWORK.way) return jog(b, legs, hit, FOOTWORK);
       if (!called) return calmly(b, legs, time) ? undefined : jog(b, legs, hit + FOOTWORK.brakes, sprint(legs));
     }
     if (mine || hurries || !called) calmly(b, legs, first - EARLY - until);
