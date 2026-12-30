@@ -767,3 +767,4 @@ One line each: what was chosen, and why.
 - **Nothing of it from level 6 on, and all of it from 1.5**: Jesse likes how weak players move now, and in between it is there now and then, as with people who are learning it.
 - **Not for whoever fetches the ball**: they have to be there in time, and only the picture shows small steps when it is close.
 - **The talents of the styles and the `form` of the friendly pairs were set again for small steps** (`TALENT_RAN` keeps the old ones for older points): whoever defends gets passed less, so a bomber won 53 points in 100 at level 2 and a wall 48 at level 0.
+- **The weights stay as they were for now, although new ones are a little better this time** (50.4 to 51.7 points in 100 at every level): nobody would see it in how computer players choose, and it asks for new talents and a new `form` for everybody. They are kept with the checks, for the next change to the engine.
