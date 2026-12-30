@@ -364,9 +364,11 @@ describe('a rally', () => {
       next.play(ch);
       if (next.over || next.shots === r.shots) continue;
       seen++;
-      expect(next.bodies[mate]!.tx).toBe(-2);
+      // Or on the way there, when they can't be there before the others hit (see `FOOTWORK`), and nobody stops on the spot.
+      const goes = (seat: number, x: number): boolean => Math.abs(next.bodies[seat]!.tx - x) < Math.abs(next.bodies[seat]!.x - x) + 0.5;
+      expect(goes(mate, -2)).toBe(true);
       expect(next.wish[2 * mate]).toBeNaN();
-      expect(next.bodies[r.hitter]!.tx === 1.5 || ch.shot === 'lob' || ch.shot === 'boast').toBe(true);
+      expect(goes(r.hitter, 1.5) || ch.shot === 'lob' || ch.shot === 'boast').toBe(true);
     }
     expect(seen).toBeGreaterThan(20);
   });

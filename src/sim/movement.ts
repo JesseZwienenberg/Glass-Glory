@@ -83,9 +83,10 @@ export function legsOf(a: Attributes, fatigue = 0, flair: Flair | null = null, r
 /**
  * How a good player puts themselves right (Jesse: "if they want to go a little bit to the left, like just do a side step left, and then if the ball comes to the right, they can immediately go right again").
  * For a place that is no further than `way` metres they don't start a run: they get there with small quick steps, looking at the ball, at `speed` metres per second at the most and starting and
- * stopping up to `effort` times as fast as `EASY`, and when there is no time for all of it they stop as far as they are when the others hit. And whoever goes no faster than `from` metres per second at that moment
- * has a foot under them to push off from: they lose `less` of what turning around costs (nothing of that is left from `to` on: that is a run). All of it from level `all` on, and nothing from level `none`: there everybody runs, as they
- * always did.
+ * stopping up to `effort` times as fast as `EASY`. When there is no time for all of it they stop as far as they are when the others hit.
+ * On a longer way they run, but not flat out into the next ball: they go as if they wanted to stand still `brakes` seconds after the others hit, so by then they are slowing down.
+ * And whoever goes no faster than `from` metres per second at that moment has a foot under them to push off from: they lose `less` of what turning around costs, and from `to` on nothing of that, because that is a run.
+ * All of it from level `all` on, less and less often down to level `none`: there everybody runs, as they always did (Jesse: "the way they're walking now is good at lower levels").
  */
 export const FOOTWORK = { way: 2, speed: 2.6, effort: 2.2, from: 2.6, to: 4, less: 0.6, all: 1.5, none: 6, brakes: 0.65 };
 export const nimbleOf = (green: number): number => Math.max(0, Math.min(1, (FOOTWORK.none / 8 - green) / ((FOOTWORK.none - FOOTWORK.all) / 8)));
@@ -599,7 +600,11 @@ export function jog(b: Body, legs: Legs, time: number, { speed, effort: hardest 
 /** Whether somebody still has a run ahead of them that is faster than a jog, `at` seconds after the last hit. */
 export function inHaste(b: Body, legs: Legs, at: number): boolean {
   const { x, y } = bodyAt(b, legs, at, stop);
-  return !b.over && Math.hypot(b.tx - x, b.ty - y) > 1;
+  if (Math.hypot(b.tx - x, b.ty - y) <= 1) return false;
+  if (!b.over) return true;
+  // Whoever wants to stop in time still runs before that, see `FOOTWORK`.
+  const { d, u } = wayOf(b);
+  return legs.nimble > 0 && cruise(d, b.over, u) > JOG.speed;
 }
 /** Nobody stops in less than this many seconds. */
 const LEAST = 0.35;

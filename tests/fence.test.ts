@@ -218,7 +218,7 @@ describe('the side fence', () => {
     let missed = 0;
     let watched = 0;
     const spot = { x: 0, y: 0, vx: 0, vy: 0 };
-    for (let seed = 1; seed < 1100; seed++) {
+    for (let seed = 1; seed < 1500; seed++) {
       const r = new Rally(context(seed, 1)).start(seed, seed % 4, seed % 2 === 0);
       r.history = [];
       const film = newFilm(r);

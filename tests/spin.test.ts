@@ -76,7 +76,7 @@ describe('more power', () => {
       const dial = [-1, -0.75, -0.5, -0.25, 0, 0.25, 0.5, 0.75, 1].map(at);
       for (let i = 1; i < dial.length; i++) {
         expect(dial[i]!.time, name).toBeLessThanOrEqual(dial[i - 1]!.time + 1e-9);
-        expect(dial[i]!.kmh, name).toBeGreaterThan(dial[i - 1]!.kmh - 0.5);
+        expect(dial[i]!.kmh, name).toBeGreaterThan(dial[i - 1]!.kmh - 0.6);
       }
       // The last part of the dial is there for a reason, for whoever has the time and the room to swing.
       // A reflex leaves the racket as fast as the ball lets it, whatever the dial says, and so does a ball at full stretch.

@@ -742,3 +742,7 @@ One line each: what was chosen, and why.
 - **Only up to 7 metres from the net and only with time**: a good lob stays a good lob, because Jesse also wrote "it would be a bit boring if any lob that is not over the service line is going to get smashed home".
 - **Only the best get more behind it**: Jesse asked it for level 0, and at level 5 a kick never leaves the court anyway.
 - **They still don't see a runner six times in ten** (`EYES`): seeing them more often wins them a point in 100, but then nobody ever runs out for a ball and gets there.
+- **Small steps are a rule of the engine and not only a picture** (Jesse, 30 December: "it feels like players are getting passed a lot because they're really initiating a run to a side"): slower legs for a metre, and less lost when the ball goes the other way. Only drawing smaller steps would have left them just as late.
+- **Good players also slow down on longer ways before the others hit**: small steps for a metre alone changed next to nothing in who gets passed, because those who were passed were mostly on a longer run.
+- **Nothing of it from level 6 on, and all of it from 1.5**: Jesse likes how weak players move now, and in between it is there now and then, as with people who are learning it.
+- **Not for whoever fetches the ball**: they have to be there in time, and only the picture shows small steps when it is close.

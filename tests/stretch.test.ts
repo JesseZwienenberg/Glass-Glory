@@ -186,7 +186,7 @@ describe('a last long step', () => {
       }, rules);
       return out;
     };
-    const now = count(NOW, 3600);
+    const now = count(NOW, 4400);
     expect(now.n).toBeGreaterThan(340);
     // Over 9,000 points it is 0.6 of them, and here are only about a hundred kicks.
     expect(now.kicks[0]).toBeLessThan(0.8 * now.kicks[1]);
@@ -220,8 +220,8 @@ describe('on my screen', () => {
 
   test('one tap plays the ball that goes in most, and not a corner or a lob', () => {
     let [n, sure] = [0, 0];
-    // Over 600 points it is 0.804 with Rules 43 and with 44. Over 60 it was 0.804 and 0.777, which is only luck.
-    points(0, 600, (r, c) => {
+    // Fewer balls need it since `Rules.Steps`. Over 600 points it is 0.804 with Rules 43 and with 44. Over 60 it was 0.804 and 0.777, which is only luck.
+    points(0, 700, (r, c) => {
       if (!(c.lunge > 0)) return;
       const start = startChoice(r);
       if (!(r.contacts[start.contact]!.lunge > 0)) return;
