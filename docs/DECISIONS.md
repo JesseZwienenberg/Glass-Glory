@@ -756,6 +756,12 @@ One line each: what was chosen, and why.
 - **The stronger player with the tactic `protectPartner` still takes the balls of the partner**: they agreed on that before the match, and the partner covers for them all the same.
 - **The weights stay as they were**: new ones lose a point in 100 at level 0 and win one at level 4 and up, and new ones for the overheads come out even.
 - **The corner of the screen doesn't say "Swapped" for this**: it says what I called, and I didn't call this.
+- **The line about a low, fast ball sends a chiquita to the usual drive, and says nothing about a soft one** (found by the tester): off such a ball a soft drive wins as much as the usual one at level 0 and more from level 3 on, and a harder one loses 3 to 9 points in 100 there.
+- **"Smash" stands ready by who runs in, not by how far I am from the net** (found by the tester): from more than 3.5 metres the one who runs in has the smash home, and the kick over the side where nobody runs wins 10 to 30 points in 100 more.
+- **Over the side at three quarters of the way to full power**: it wins as much as at full power, and the circle is smaller.
+- **Beyond 7 metres nothing hard stands ready**: a good lob stays a good lob, and a smash from there loses more than it wins.
+- **"Safe" stays on the lob from outside, and its line says that it easily falls short**: Jesse said the lob back is always the safer option (28 December), and it still is, only less safe than it was.
+- **Computer players still smash a bit too eagerly from 5 to 7 metres when they are hurried**: it costs a level 0 less than half a point in 100, and Jesse wants to see those smashes.
 - **Small steps are a rule of the engine and not only a picture** (Jesse, 30 December: "it feels like players are getting passed a lot because they're really initiating a run to a side"): slower legs for a metre, and less lost when the ball goes the other way. Only drawing smaller steps would have left them just as late.
 - **Good players also slow down on longer ways before the others hit**: small steps for a metre alone changed next to nothing in who gets passed, because those who were passed were mostly on a longer run.
 - **Nothing of it from level 6 on, and all of it from 1.5**: Jesse likes how weak players move now, and in between it is there now and then, as with people who are learning it.
