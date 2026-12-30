@@ -112,7 +112,7 @@ test('a lob on the run from outside the court easily falls short, and it says so
         seen++;
         expect(c.pressed).toBeGreaterThan(1);
         const dir = facing(teamOf(r.hitter));
-        expect(hurrySays(r, { ...ch, contact: Kind.Outside, shot: 'lob', power: 0, spin: 0, tx: 0, ty: 7 * dir })).toMatch(/outside the court/);
+        expect(hurrySays(r, { ...ch, contact: Kind.Outside, shot: 'lob', power: 0, spin: 0, tx: 0, ty: 7 * dir })).toMatch(/safest way back in, but/);
       }
       r.play(ch);
     }

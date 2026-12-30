@@ -806,12 +806,12 @@ export class Play {
     const better = this.lesson?.better;
     const mine = better && ways.some((w) => w.kind === better.contact) ? asPlayedNow(better) : null;
     this.movedTarget = mine !== null;
-    this.raised = false;
     // Where I go afterwards is up to me when the ball is on its way.
     // Somebody new has to see once what an easy ball for them looks like: that lesson needs one.
     const start = this.guided && !settings.value.seen.includes('danger') ? plainChoice : startChoice;
     const choice = { ...(mine ?? start(r, ways.map((w) => w.contact))), px: NaN, py: NaN };
     this.ready = choice;
+    this.raised = !mine && isSmash(choice.shot) && powerOf(choice) !== 0;
     this.hooks.changed();
     batch(() => {
       this.next.value = -1;
@@ -1023,15 +1023,14 @@ export class Play {
     const { choice, advice } = this.decision.peek()!;
     const { ready } = this;
     if (shot === 'smash') {
-      // As I left it, or as it was ready. Otherwise it starts flat, unless the coach thinks of a kick.
+      // As I left it, or as it was ready. Otherwise it starts flat, unless there is time for a hard one or the coach thinks of a kick.
       const from = [choice, ready].find((c) => c && isSmash(c.shot) && c.contact === contact);
-      // A short lob that I have time for comes home, unless I want something else.
-      const home = from || this.movedTarget || powerOf(choice) !== 0 ? null : punishes(r, contact);
-      if (home) {
+      const hard = from === choice || this.movedTarget || powerOf(choice) !== 0 ? null : punishes(r, contact);
+      if (hard) {
         this.raised = true;
-        this.power.value = powerOf(home);
-        this.spin.value = barOf(home);
-        this.update(home);
+        this.power.value = powerOf(hard);
+        this.spin.value = barOf(hard);
+        this.update(hard);
         return;
       }
       const bar = Math.min(from ? barOf(from) : advice?.choice.shot === 'kick' ? KICK : FLAT, mostBar(r, contact));
