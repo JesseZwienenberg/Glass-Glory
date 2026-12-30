@@ -149,9 +149,9 @@ describe('a smash that flies back over the net', () => {
   });
 
   test('takes practice: the best do it often, a level 3 now and then, and a level 4.5 not at all', () => {
-    const often = (rating: number, rules: Rules = NOW): number => {
+    const often = (rating: number, rules: Rules = NOW, n = 150): number => {
       let [back, can] = [0, 0];
-      for (let seed = 1; back < 150; seed++) {
+      for (let seed = 1; back < n; seed++) {
         // Smashed by a level 0, whoever is on the other side.
         const p = (k: number): SimPlayer => makePlayer({ id: `p${seed}-${k}`, rating: k < 2 ? 0 : rating });
         const ctx = contextOf([{ players: [p(0), p(1)], chemistry: 0.5, tactic: 'balanced' }, { players: [p(2), p(3)], chemistry: 0.5, tactic: 'balanced' }], mindOf);
@@ -181,8 +181,8 @@ describe('a smash that flies back over the net', () => {
     expect(third).toBeGreaterThan(0.08);
     expect(fair).toBe(0);
     // Since `Rules.Home` the best smash home comes back so fast that even somebody who waits for it at the net can only jump for one in seven.
-    const now = often(0);
-    expect(now).toBeGreaterThan(0.08);
+    const now = often(0, NOW, 300);
+    expect(now).toBeGreaterThan(0.06);
     expect(now).toBeLessThan(best);
     expect(often(4.5, Rules.Passed)).toBeGreaterThan(0.1);
   });

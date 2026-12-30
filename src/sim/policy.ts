@@ -1,7 +1,7 @@
 import { sideOf, zoneOf, type PointContext, type Seat } from './context.ts';
 import { Contact, KINDS, Kind, jamOf, pinnedOf, pressedOf, roomScore, rushOf, type ContactKind } from './contact.ts';
 import { GATE, GATE_HEIGHT, HALF_LENGTH, HALF_WIDTH, facing, SIDE_GLASS_FROM, netHeight, sideFenceHeight, teamOf } from './court.ts';
-import { bodyAt, timeToReach, type Body, type Spot } from './movement.ts';
+import { FOOTWORK, lightOf, bodyAt, timeToReach, type Body, type Spot } from './movement.ts';
 import { OVERHEADS, OVERHEADS_CALM, OVERHEADS_HUNG, OVERHEADS_BEFORE, OVERHEADS_FREE, OVERHEADS_SELDOM, type Overheads, type Worth } from './overheadWeights.ts';
 import { WEIGHTS } from './policyWeights.ts';
 import { CAUGHT, awaited, readiness, strainOf, type Choice, type Rally } from './rally.ts';
@@ -255,7 +255,7 @@ function judge(ctx: PointContext, team: number, c: Contact, s: Stroke, kind: Con
   const first = team === 0 ? 2 : 0;
   for (let k = 0; k < 2; k++) {
     const f = foes[k as 0 | 1];
-    f.delay = seats[first + k]!.legs.reaction * awaited(ctx, c, f, s.read) * lean + CAUGHT * (Math.abs(f.vx) + Math.abs(f.vy));
+    f.delay = seats[first + k]!.legs.reaction * awaited(ctx, c, f, s.read) * lean + CAUGHT * (Math.abs(f.vx) + Math.abs(f.vy)) * (1 - FOOTWORK.less * (f.light ?? 0));
   }
   if (intoNet(c, spec.name)) {
     // Off the net it drops right there, and nobody gets to that in time, unless they were waiting for it.
@@ -451,6 +451,7 @@ function foresee(r: Rally, team: number, t: number, missed = false): void {
     f.tx = b.tx;
     f.ty = b.ty;
     f.out = spot.out ?? false;
+    f.light = f.out ? 0 : lightOf(legs, Math.hypot(f.vx, f.vy));
   }
   readiness(r.aims, r.hitter, foes[0], foes[1], ready, r.ctx.seats[r.hitter]!.flair?.habits);
 }

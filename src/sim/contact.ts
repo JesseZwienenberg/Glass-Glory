@@ -1,5 +1,5 @@
 import { HALF_LENGTH, HALF_WIDTH, facing } from './court.ts';
-import { STRETCH, alongWith, bodyAt, isOutside, outerX, outerY, reachedAt, setOff, shortBy, throughGate, timeToReach, type Body, type Legs, type Spot } from './movement.ts';
+import { FOOTWORK, STRETCH, alongWith, bodyAt, isOutside, outerX, outerY, reachedAt, setOff, shortBy, throughGate, timeToReach, type Body, type Legs, type Spot } from './movement.ts';
 import { Ev, STEP, type Flight } from './physics.ts';
 import type { Flair } from './signature.ts';
 
@@ -201,7 +201,7 @@ export const BY_NET = { near: 0.07, foot: 0.9, high: 0.8, tight: 1, slow: 5 };
  */
 export const REFLEX = { near: 0.4, high: 1.1, arm: 6.5, none: 0.1, all: 0.3, once: 0.36, blink: 0.55, run: 0.03 };
 /** Seconds until these eyes and hands have read the ball. Whoever is still running is late with the legs (`CAUGHT` in `rally.ts`), but most of that, `run` seconds for every metre per second, is not true for the racket. */
-export const readBy = (b: Body): number => Math.max(0, b.delay - REFLEX.run * Math.hypot(b.vx, b.vy));
+export const readBy = (b: Body): number => Math.max(0, b.delay - REFLEX.run * Math.hypot(b.vx, b.vy) * (1 - FOOTWORK.less * (b.light ?? 0)));
 /** Seconds that a racket takes to a ball this far from the body across the floor, and this high. */
 export const armTime = (away: number, z: number): number => Math.max(0, Math.sqrt(away * away + (z - REFLEX.high) ** 2) - REFLEX.near) / REFLEX.arm;
 /** How much of a reflex it is, 0 to 1, for whoever has had this many seconds since they had read the ball and got the racket there. */

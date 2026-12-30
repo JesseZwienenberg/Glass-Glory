@@ -5,7 +5,7 @@ import { FLIES, Kind } from '../src/sim/contact.ts';
 import { contextOf, playBy } from '../src/sim/context.ts';
 import { facing, teamOf } from '../src/sim/court.ts';
 import { NOW, Rules } from '../src/sim/craft.ts';
-import { DASH } from '../src/sim/formation.ts';
+import { DASH, dashedAt } from '../src/sim/formation.ts';
 import { bodyAt, type Spot } from '../src/sim/movement.ts';
 import { KICK, Flight, simulate } from '../src/sim/physics.ts';
 import { makePlayer, mindOf } from '../src/sim/players.ts';
@@ -215,7 +215,7 @@ describe('a pair whose lob is about to be smashed', () => {
   test('stays back when the smash comes from too far away for that, and among beginners', () => {
     for (const { r } of moments(0, 80)) {
       const c = r.contacts[Kind.Overhead]!;
-      if (r.incoming !== 'lob' || r.guarded || !c.ok || r.contacts[Kind.High]!.ok || Math.abs(c.y) <= DASH.near + 0.6) continue;
+      if (r.incoming !== 'lob' || r.guarded || !c.ok || r.contacts[Kind.High]!.ok || Math.abs(c.y) <= dashedAt(NOW, r.ctx.seats[r.hitter]!.green)) continue;
       expect(r.later.some((b) => b && Math.abs(b.ty) < FLIES.near)).toBe(false);
     }
     let [n, runs] = [0, 0];

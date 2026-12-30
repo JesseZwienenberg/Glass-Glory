@@ -141,9 +141,11 @@ export const Rules = {
   Follow: 54,
   /** A ball belongs to whoever's side it is on, unless the other one is clearly better placed, and when they do take it their partner covers the side that they leave open: see `COVER`. */
   Cover: 55,
+  /** Good players put themselves right with small quick steps instead of a run, so they can go any way when the others hit. */
+  Steps: 56,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
-export const NOW: Rules = Rules.Cover;
+export const NOW: Rules = Rules.Steps;
 
 /** The average attribute of a level 8 and of the very best, a level 0. */
 const NOVICE = 41;

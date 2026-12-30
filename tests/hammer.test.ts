@@ -92,7 +92,8 @@ describe('the extra behind a smash', () => {
     expect(Math.max(...loaded(2))).toBeLessThan(0.6);
     expect(Math.max(...loaded(5))).toBe(0);
     expect(Math.max(...loaded(0, Rules.Patient))).toBe(0);
-    const { r } = between(best, 3, 6).find((b) => b.r.contacts[Kind.Overhead]!.loaded > 0.9)!;
+    // From further back some of it is lost again.
+    const { r } = between(best, 2.5, 4.5).find((b) => b.r.contacts[Kind.Overhead]!.loaded > 0.9)!;
     const c = r.contacts[Kind.Overhead]!;
     const [tx, deep] = outOver(c.x, 1);
     const hard = strokeOf(r.ctx.seats[r.hitter]!.skills, { shot: 'kick', risk: 'normal', power: 1, spin: 0.75, tx, ty: deep * facing(teamOf(r.hitter)) } as Choice);

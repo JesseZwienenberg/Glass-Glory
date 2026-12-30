@@ -3,7 +3,7 @@ import { FOLLOWS, Contact, FLIES, KINDS, Kind, followTo, awaits, findContacts, p
 import { HALF_WIDTH, facing, partnerOf, teamOf, type Team } from './court.ts';
 import { CRAFT, Rules } from './craft.ts';
 import { AS_USUAL, BACK, COVER, DASH, dashedAt, LOOKOUT, MID, NET, SHORT_LOB, TOGETHER, coverSpot, hasCalled, heldLine, homeOf, lineAfter, lineDepth, spotX, type Called, type Line, type Shout } from './formation.ts';
-import { AFTER, JOG, SWITCH, bodyAt, brake, calmly, inHaste, isOutside, jog, setOff, swingOut, timeToReach, type Body, type Legs, type Spot } from './movement.ts';
+import { AFTER, JOG, SWITCH, bodyAt, brake, calmly, inHaste, isOutside, jog, lightOf, sprint, FOOTWORK, setOff, swingOut, timeToReach, type Body, type Legs, type Spot } from './movement.ts';
 import { End, Flight, losesPoint, simulate, type EndKind, type Launch } from './physics.ts';
 import { Rng, hash } from './rng.ts';
 import { rhythmOf } from './signature.ts';
@@ -91,7 +91,7 @@ interface InAir {
   heavy: number;
 }
 
-const newBody = (): Body => ({ x: 0, y: 0, vx: 0, vy: 0, delay: 0, tx: 0, ty: 0, since: 0, steered: false, pace: 1, out: false, over: 0, bow: 0, keeps: false, on: false });
+const newBody = (): Body => ({ x: 0, y: 0, vx: 0, vy: 0, delay: 0, tx: 0, ty: 0, since: 0, steered: false, pace: 1, out: false, over: 0, bow: 0, keeps: false, on: false, light: 0 });
 
 function copyBody(a: Body, b: Body): void {
   a.x = b.x;
@@ -109,6 +109,7 @@ function copyBody(a: Body, b: Body): void {
   a.bow = b.bow ?? 0;
   a.keeps = b.keeps ?? false;
   a.on = b.on ?? false;
+  a.light = b.light ?? 0;
 }
 
 /** How much the best way to take this ball is a middle ball: 1 on the centre line, 0 near a side. */
@@ -136,6 +137,7 @@ export function advance(b: Body, legs: Legs, time: number): void {
   b.delay = Math.max(0, b.delay - (time - b.since));
   b.since = 0;
   b.over = 0;
+  b.light = b.out ? 0 : lightOf(legs, Math.hypot(b.vx, b.vy));
 }
 
 /** How often two partners both wait for a ball that either could take. `gap`: how much better it is for one of them. */
@@ -151,7 +153,7 @@ export function readDelay(ctx: PointContext, i: number, b: Body, hitter: number,
   // Whoever starts running before they hit has to turn around when the ball goes the other way.
   if (seat.flair && surprise > 1) surprise = 1 + (surprise - 1) * seat.flair.guess;
   const react = seat.legs.reaction * read * watched * surprise;
-  return Math.max(b.delay, react) + CAUGHT * Math.hypot(b.vx, b.vy);
+  return Math.max(b.delay, react) + CAUGHT * Math.hypot(b.vx, b.vy) * (1 - FOOTWORK.less * (b.light ?? 0));
 }
 
 /** How much of a surprise it still is, on the scale of `ShotSpec.read`, for whoever waits at the net for a ball from outside, and within how many metres of it that is. */
@@ -577,6 +579,7 @@ export class Rally {
         standAt(b, seat.legs, c);
         b.since = 0;
         b.over = 0;
+        b.light = 0;
       }
       b.steered = false;
       b.pace = 1;
@@ -916,13 +919,30 @@ export class Rally {
     // And nobody jogs back in front of a smash.
     const high = this.contacts[Kind.Overhead]!;
     const hurries = ctx.rules >= Rules.Home && c.line === BACK && !c.waits && !this.changing && high.ok && Math.abs(high.y) < dashedAt(ctx.rules, 0) && isLob(SHOT_SPECS[this.incoming]);
+    const called = hasCalled(c) || this.changing;
     // Whoever covers for a partner has to be there when the others hit it back, and that leaves time to go around them.
-    if (!this.over && c.covers === this.strokes && i !== this.hitter && teamOf(i) === teamOf(this.hitter)) calmly(b, legs, best + LATE - until);
-    else if (mine || hurries || (!hasCalled(c) && !this.changing)) calmly(b, legs, first - EARLY - until);
+    if (!this.over && c.covers === this.strokes && i !== this.hitter && teamOf(i) === teamOf(this.hitter)) {
+      const time = best + LATE - until;
+      if (!this.neat(i) || !calmly(b, legs, time, FOOTWORK)) calmly(b, legs, time);
+      return;
+    }
+    if (!mine && !hurries && this.neat(i)) {
+      const [time, hit] = [first - EARLY - until, best - until];
+      if (calmly(b, legs, time, FOOTWORK)) return;
+      if (!this.changing && Math.hypot(b.tx - b.x, b.ty - b.y) <= FOOTWORK.way) return jog(b, legs, hit, FOOTWORK);
+      if (!called) return calmly(b, legs, time) ? undefined : jog(b, legs, hit + FOOTWORK.brakes, sprint(legs));
+    }
+    if (mine || hurries || !called) calmly(b, legs, first - EARLY - until);
     else {
       const how = this.changing ? SWITCH : JOG;
       if (!calmly(b, legs, first - EARLY - until, how)) jog(b, legs, best + LATE - until, how);
     }
+  }
+
+  /** Whether the feet of player `i` are where they should be while this ball flies, see `FOOTWORK`: always for the best, and now and then for somebody who is halfway there. */
+  private neat(i: number): boolean {
+    const { nimble } = this.ctx.seats[i]!.legs;
+    return nimble > 0 && (hash(this.seed, this.strokes, 20 + i) >>> 0) / 2 ** 32 < nimble;
   }
 
   /** Where the partner of whoever plays the ball from `o` goes. When they are about to change sides, but the ball is over there, they hold the side that is free. */

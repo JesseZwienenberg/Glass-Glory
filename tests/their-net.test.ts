@@ -173,7 +173,8 @@ describe('a ball into the net from the side of the opponents', () => {
       if (!q.over) continue;
       const { shout, line } = endingOf(film, names);
       // Now and then two of them leave it to each other, and that has its own name.
-      if (shout === 'Nobody\'s ball') continue;
+      // And one that is too hard comes home over the net.
+      if (shout === 'Nobody\'s ball' || q.reason === 'cameBack') continue;
       if (q.winner === teamOf(r.hitter)) expect(shout).toBe(r.hitter < 2 ? 'Into their net!' : 'Into your net!');
       expect(line.length).toBeGreaterThan(10);
       seen.add(shout);

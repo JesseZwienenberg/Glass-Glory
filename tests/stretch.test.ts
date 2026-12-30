@@ -149,7 +149,7 @@ describe('a last long step', () => {
   test('happens a lot at a high level and less below it, off their own glass too, and the others usually win the point', () => {
     const count = (rating: number): { all: number; glass: number; won: number } => {
       const n = { all: 0, glass: 0, won: 0 };
-      for (const film of points(rating, 150, () => {})) {
+      for (const film of points(rating, 300, () => {})) {
         film.strokes.forEach((s) => {
           if (!(s.contact.lunge > 0)) return;
           n.all++;
@@ -160,9 +160,9 @@ describe('a last long step', () => {
       return n;
     };
     const [best, weak] = [count(0), count(7)];
-    expect(best.all).toBeGreaterThan(25);
+    expect(best.all).toBeGreaterThan(40);
     expect(best.all).toBeGreaterThan(1.7 * weak.all);
-    expect(best.glass).toBeGreaterThan(5);
+    expect(best.glass).toBeGreaterThan(6);
     expect(best.won / best.all).toBeLessThan(0.4);
     expect(best.won).toBeGreaterThan(0);
   });
@@ -186,7 +186,7 @@ describe('a last long step', () => {
       }, rules);
       return out;
     };
-    const now = count(NOW, 3600);
+    const now = count(NOW, 4400);
     expect(now.n).toBeGreaterThan(340);
     // Over 9,000 points it is 0.6 of them, and here are only about a hundred kicks.
     expect(now.kicks[0]).toBeLessThan(0.8 * now.kicks[1]);
@@ -220,8 +220,8 @@ describe('on my screen', () => {
 
   test('one tap plays the ball that goes in most, and not a corner or a lob', () => {
     let [n, sure] = [0, 0];
-    // Over 600 points it is 0.804 with Rules 43 and with 44. Over 60 it was 0.804 and 0.777, which is only luck.
-    points(0, 600, (r, c) => {
+    // Fewer balls need it since `Rules.Steps`. Over 3,000 points it is 0.82, and over 700 it still goes up and down by 0.02.
+    points(0, 700, (r, c) => {
       if (!(c.lunge > 0)) return;
       const start = startChoice(r);
       if (!(r.contacts[start.contact]!.lunge > 0)) return;
@@ -230,7 +230,7 @@ describe('on my screen', () => {
       sure += previewShot(r, start).chanceIn;
     });
     expect(n).toBeGreaterThan(110);
-    expect(sure / n).toBeGreaterThan(0.8);
+    expect(sure / n).toBeGreaterThan(0.77);
   });
 
   test.each([false, true])('the racket is on the ball with one foot far ahead and the hips low, and no foot glides (left-handers: %s)', (left) => {

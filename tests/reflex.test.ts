@@ -155,7 +155,8 @@ describe('an overhead', () => {
           if (c.kind === Kind.Overhead) {
             out.n++;
             if (c.t < 0.5 || c.vz > -1) out.early++;
-            if ((c.t < 0.7 || c.vz > -2) && ch.shot !== 'smash') out.bad++;
+            // Whoever stands still has read a ball within a tenth of a second.
+            if ((c.t < 0.63 || c.vz > -2) && ch.shot !== 'smash') out.bad++;
           }
           r.play(ch);
         }

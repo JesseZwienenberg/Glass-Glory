@@ -762,3 +762,8 @@ One line each: what was chosen, and why.
 - **Beyond 7 metres nothing hard stands ready**: a good lob stays a good lob, and a smash from there loses more than it wins.
 - **"Safe" stays on the lob from outside, and its line says that it easily falls short**: Jesse said the lob back is always the safer option (28 December), and it still is, only less safe than it was.
 - **Computer players still smash a bit too eagerly from 5 to 7 metres when they are hurried**: it costs a level 0 less than half a point in 100, and Jesse wants to see those smashes.
+- **Small steps are a rule of the engine and not only a picture** (Jesse, 30 December: "it feels like players are getting passed a lot because they're really initiating a run to a side"): slower legs for a metre, and less lost when the ball goes the other way. Only drawing smaller steps would have left them just as late.
+- **Good players also slow down on longer ways before the others hit**: small steps for a metre alone changed next to nothing in who gets passed, because those who were passed were mostly on a longer run.
+- **Nothing of it from level 6 on, and all of it from 1.5**: Jesse likes how weak players move now, and in between it is there now and then, as with people who are learning it.
+- **Not for whoever fetches the ball**: they have to be there in time, and only the picture shows small steps when it is close.
+- **The talents of the styles and the `form` of the friendly pairs were set again for small steps** (`TALENT_RAN` keeps the old ones for older points): whoever defends gets passed less, so a bomber won 53 points in 100 at level 2 and a wall 48 at level 0.
