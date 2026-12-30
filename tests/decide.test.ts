@@ -73,7 +73,8 @@ describe('the decision screen', () => {
     for (const { r } of [match, playMatch(5), playMatch(6)].flatMap((s) => [...moments(s)])) {
       const c = startChoice(r);
       const ball = r.contacts[c.contact]!;
-      if (SPINS[c.shot].kind !== 'both' || c.shot === 'boast') continue;
+      // A boast off the glass is hit flat.
+      if (SPINS[c.shot].kind !== 'both' || c.shot === 'boast' || c.shot === 'sidewall') continue;
       const off = ball.walls > 0;
       expect(Math.sign(c.spin!)).toBe(off ? -1 : 1);
       expect(spinName(c)).toBe(off ? 'Slice' : 'Topspin');

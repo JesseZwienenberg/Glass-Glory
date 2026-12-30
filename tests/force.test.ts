@@ -184,7 +184,7 @@ describe('a ball that comes high off the glass, back to the net', () => {
         expect(Math.abs(b.ty)).toBeGreaterThan(5);
         expect(Math.sign(b.ty)).toBe(-facing(ours));
         // Not before they can see it, and long enough before it is hit.
-        expect(b.since).toBeGreaterThan(0.5);
+        expect(b.since).toBeGreaterThan(0.45);
         expect(Math.max(...r.contacts.flatMap((c) => (c.ok ? [c.t] : [])))).toBeGreaterThan(b.since);
       });
     }

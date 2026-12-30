@@ -31,6 +31,8 @@ const STARTS = 2.6;
 const STOPS = 1.3;
 /** Somebody who was still running after the ball brakes harder than that. */
 const BRAKES = 5;
+/** And this hard with the fence in front of them. */
+const HARDEST = 7;
 /** Metres from which two people make room for each other, and between which they would touch. */
 const ROOM = 1.3;
 const TOUCH = 0.75;
@@ -160,6 +162,13 @@ function stride(p: Step & { at: number }, w: Way, mate: Step): void {
   const k = by > most ? most / by : 1;
   p.vx += (vx - p.vx) * k;
   p.vz += (vz - p.vz) * k;
+  // Whoever still runs to the side when it is over stops in time for the fence, and so does somebody at the bench who steps around their partner.
+  const beside = Math.abs(p.x);
+  const inside = beside < HALF_WIDTH;
+  if (Math.abs(to.x) < HALF_WIDTH === inside && Math.abs(p.z) > OPENING && p.vx * p.x > 0 === inside) {
+    const room = Math.max(0, inside ? FENCE[0] - beside : beside - FENCE[1]);
+    p.vx = Math.sign(p.vx) * Math.min(Math.abs(p.vx), Math.sqrt(2 * HARDEST * room));
+  }
   p.x += p.vx * TICK;
   p.z += p.vz * TICK;
   const near = Math.max(0.05, Math.hypot(p.x - mate.x, p.z - mate.z));

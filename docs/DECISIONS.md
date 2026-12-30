@@ -725,3 +725,4 @@ One line each: what was chosen, and why.
 - **"Smash" stands ready as the hard one that comes home when that nearly always works**: Jesse expects that of a smash on a short lob, and it wins 24 points in 100 more than the flat one that stood there. One tap on another shot puts the power back where it was.
 - **Calling "back" behind a short lob means running, and it also stops whoever was about to run in**: it was a jog, and a smash was there first.
 - **Six styles got a little more or less talent**: a kick is worth more and a lob less, so a bomber won 52.5 points in 100 at level 2.
+- **After a point nobody walks through the side fence any more**: whoever still ran that way when it was over took it with them, and now they stop in time.
