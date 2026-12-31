@@ -1,8 +1,9 @@
 import { describe, expect, test } from 'vitest';
+import { MY_TRAITS } from '../../src/data/traits.ts';
 import { NORMAL_CONDITIONS, physicsOf } from '../../src/sim/physics.ts';
 import { ratingChange } from '../../src/sim/rating.ts';
 import { makePlayer } from '../../src/sim/players.ts';
-import { ATTRIBUTES, STYLES, type Attributes } from '../../src/sim/types.ts';
+import { ATTRIBUTES, type Attributes } from '../../src/sim/types.ts';
 import { chemistryOf, trueLevel } from '../../src/team/squad.ts';
 import { clubOf, meIn, mySquad, withMe } from '../../src/career/clubs.ts';
 import { conditionsOn, forecastOf } from '../../src/career/conditions.ts';
@@ -131,9 +132,9 @@ describe('a plan', () => {
     }
   });
 
-  test('takes every style equally far, also those that need more points for a level', () => {
-    const climb = STYLES.map((style) => {
-      let c = withMe(start(), (m) => ({ ...m, player: makePlayer({ id: ME, rating: 5, style }) }));
+  test('takes everybody equally far, whatever they are known for, also when they need more points for a level', () => {
+    const climb = MY_TRAITS.map((t) => {
+      let c = withMe(start(), (m) => ({ ...m, player: makePlayer({ id: ME, rating: 5, traits: [t] }) }));
       const from = trueLevel(meIn(c).player);
       for (let i = 0; i < 48; i++) c = { ...spendWeek({ ...c, phase: 'week', day: null, fatigue: 0, calendar: { ...c.calendar, count: i } }, least(SESSIONS)(c)).career };
       return from - trueLevel(meIn(c).player);

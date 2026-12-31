@@ -84,7 +84,8 @@ describe('a smash that is brought back', () => {
     const halfway = share(between(now, 5, 6.5), (s) => s.home);
     expect(halfway).toBeGreaterThan(0.65);
     expect(halfway).toBeGreaterThan(share(between(before, 5, 6.5), (s) => s.home) + 0.12);
-    expect(share(between(now, 7, 9), (s) => s.home)).toBeLessThan(0.45);
+    // 24 in 100 for people without traits. A Smasher or a Hard Hitter does it nearly always, somebody Quick 17 times in 100.
+    expect(share(between(now, 7, 9), (s) => s.home)).toBeLessThan(0.6);
   });
 
   test('takes a master: from halfway up the court it stays out of reach for a level 3, and for a level 5 from anywhere', () => {

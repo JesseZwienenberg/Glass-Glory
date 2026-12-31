@@ -86,13 +86,13 @@ export const rivalLevel = (id: RivalId, p: SimPlayer): number => trueLevel(p) + 
 export function makeRival(id: RivalId, rating: number, mySide: 'left' | 'right'): Member {
   const spec = RIVALS[id];
   const side = spec.side === 'other' ? (mySide === 'left' ? 'right' : 'left') : spec.side;
-  const base = makePlayer({ id, name: spec.name, rating: round2(clamp(rating, LEVELS.best, LEVELS.worst)), style: spec.style, side });
+  const base = makePlayer({ id, name: spec.name, rating: round2(clamp(rating, LEVELS.best, LEVELS.worst)), style: spec.style, traits: spec.traits, side });
   let player = base;
   if (spec.shape) {
     const flat = attributeLevel(base.rating);
     player = shaped({ ...base, attributes: Object.fromEntries(ATTRIBUTES.map((k) => [k, flat])) as SimPlayer['attributes'] }, spec.shape);
   }
-  // A style may need more or less talent for the same results; this makes the rating honest.
+  // A shape may need more or less talent for the same results; this makes the rating honest.
   player = shifted(player, (rivalLevel(id, player) - base.rating) * POINTS_PER_LEVEL);
   return newMember(player, { personality: spec.personality, expects: 1, availability: 1, growth: round2(spec.pace), oneSided: 0.6 });
 }

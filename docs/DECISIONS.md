@@ -904,3 +904,22 @@ One line each: what was chosen, and why.
 - **Between the legs happens about once in a match**: only for a low ball that goes nearly under them anyway, when they haven't come running and have half a second before and after it. More often it looks like a trick.
 - **The room is for the ball as it is drawn**, which is nearly twice as large as a real one: what you see has to be free.
 - **An arm may still be touched in the last 0.05 seconds before the hit**: then the racket is on its way to that ball.
+
+## Traits and stats (31 December)
+
+- **Traits have no price** (Jesse): what a trait is worth comes off everything somebody can do alike. A price on one thing would make every Wall bad in attack, and that is what Tame is for.
+- **Traits replace the eight styles on every screen**, and `style` stays inside, because plans, rackets and bots ask for a kind of player and because people from before have nothing else.
+- **Glass Shy is a trait of its own**, next to the 31 that Jesse approved: a Tennis Player who is bad after the glass is only one kind of tennis player, the same way as with Wall and Tame.
+- **Most people have one or two traits, and nobody more than three** (`SECOND`, `THIRD`): with more nobody stands out any more.
+- **Whoever plays by hand can't choose traits that only choose for them** (Aggressive, Net Rusher, Stationary and six more): for them it would be a label that does nothing.
+- **Stats are shown on a curve** (`shown`): in attribute points a beginner has 41 and the best 73, and then nobody would ever be "very, very good" at anything. A stat of 50 is that of an average level 4.
+- **People without traits play as they always did**, so traits need no new number in `Rules`: whether somebody has them is in the save of a match.
+- **What an attribute counts for is measured too** (`COUNTS`): with the plain average somebody quick was better than their level at level 0, whatever they were known for.
+- **The weights of the AI were not trained again** (`npm run train`): the physics didn't change, traits are wishes on top of the same judgement, and new weights lost the last twelve times that they met the old ones.
+- **`form` of the friendlies is measured at four levels** and not at three: a pair that is even at levels 2 and 8 could still be 6 points in 100 off at 5. Whoever gets other traits on the match sheet has no `form`, so that friendly can be a few points off; the chance on the sheet says so.
+- **Stats by hand keep the rating honest**: what isn't set moves up or down together, at most 14 points. With a great smash and a rating of 6 the rest has to be a bit less.
+- **Two signatures have another name**: Glass Whisperer is now Double Glass and Ice Cold is Cold Blood, because Jesse's traits have those names and both stand on the same page of a career.
+- **What somebody is known for doesn't fade and grows on past the usual top** (`gifted` in `training.ts`), and a year of training takes everybody equally far: somebody Quick lost speed every week from level 3 on, and climbed half as fast as others.
+- **At level 0 a habit that costs points is weaker** (`HABIT` in `traits.ts`) instead of making up for it with better hands: with every stat near 100 a Stationary still lost 6 points in 100 too many there.
+- **The tap on the net goes by somebody's level and not by their hands** (`MASTERS` in `film.ts`): a Stationary of level 1 has the arm of a level better, so that a level stays an even match, and Jesse wants that tap only at level 0.
+- **Time never makes a ball off the glass harder** (`gauge` in `shots.ts`): with time to spare it became as easy as a normal ball, and for a Glass Whisperer, a Wall or a Stationary that was a step back from what they can do on the run. Only for people with traits, so that old points stay what they were; on who wins it has no effect that can be measured.

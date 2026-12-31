@@ -3,7 +3,8 @@ import { PARTNER, type Person, type Rivals } from '../data/cast.ts';
 import type { MatchSetup } from '../sim/match.ts';
 import { attributesFor, makePlayer, plainPlayer, raised } from '../sim/players.ts';
 import { hashText } from '../sim/rng.ts';
-import type { SimPair, SimPlayer, Style, Tactic } from '../sim/types.ts';
+import { styleFrom, type Trait } from '../sim/traits.ts';
+import type { SimPair, SimPlayer, Tactic } from '../sim/types.ts';
 
 /** The level of a friendly when nothing was chosen. */
 export const USUAL = 7.6;
@@ -22,26 +23,40 @@ export const FRIENDLY_LEVELS: readonly { level: number; line: string }[] = [
   { level: 0, line: 'As good as it gets: smashes up to 140 km/h, tiny circles.' },
 ];
 
+/** What people are known for in this friendly, by id, for whoever is not left as they are. */
+export type Changes = Readonly<Record<string, readonly Trait[]>>;
+/** What I am known for when nothing was chosen. */
+export const MY_USUAL: readonly Trait[] = ['counterpuncher'];
+
+/** The levels of `Person.form`. */
+const FORM_AT = [0, 2, 5, 8] as const;
+function formAt(form: NonNullable<Person['form']>, level: number): number {
+  const up = Math.max(1, FORM_AT.findIndex((l) => l >= level));
+  const [low, high] = [FORM_AT[up - 1]!, FORM_AT[up]!];
+  return form[up - 1]! + ((form[up]! - form[up - 1]!) * (level - low)) / (high - low);
+}
+
 /** Everybody plays at the level that was chosen, so whoever is on the other side: it is an even match. */
-function simOf(p: Person, level: number): SimPlayer {
-  const made = makePlayer({ id: p.id, name: p.name, rating: level, side: p.side, style: p.style });
-  const [best, good, worst] = p.form ?? [0, 0, 0];
-  const extra = level < 2 ? best + ((good - best) * level) / 2 : good + ((worst - good) * (level - 2)) / 6;
-  return { ...made, attributes: raised(made.attributes, extra) };
+export function simOf(p: Person, level: number, changed: Changes = {}): SimPlayer {
+  const traits = changed[p.id];
+  if (traits) return makePlayer({ id: p.id, name: p.name, rating: level, side: p.side, style: styleFrom(traits), traits });
+  const made = makePlayer({ id: p.id, name: p.name, rating: level, side: p.side, style: p.style, traits: p.traits });
+  return p.form ? { ...made, attributes: raised(made.attributes, formAt(p.form, level)) } : made;
 }
 
-/** Me: right-handed, on the left, and exactly what my style says, without the luck of the draw. */
-function mySelf(style: Style, level: number): SimPlayer {
+/** Me: right-handed, on the left, and exactly what my traits say, without the luck of the draw. */
+export function mySelf(traits: readonly Trait[], level: number): SimPlayer {
   const base = plainPlayer('you', level);
-  return { ...base, name: 'You', style, attributes: attributesFor(level, style, hashText('you')), backhandGap: 0.2 };
+  const plays = { style: styleFrom(traits), traits };
+  return { ...base, name: 'You', ...plays, attributes: attributesFor(level, plays, hashText('you')), backhandGap: 0.2 };
 }
 
-export const ourPair = (style: Style, tactic: Tactic, level = USUAL): SimPair =>
-  ({ players: [mySelf(style, level), simOf(PARTNER, level)], chemistry: 0.45, tactic });
+export const ourPair = (mine: readonly Trait[], tactic: Tactic, level = USUAL, changed: Changes = {}): SimPair =>
+  ({ players: [mySelf(mine, level), simOf(PARTNER, level, changed)], chemistry: 0.45, tactic });
 
-export function friendly(rivals: Rivals, style: Style, tactic: Tactic, seed: number, level = USUAL): MatchSetup {
-  const ours: SimPair = { ...ourPair(style, tactic, level), target: 0 };
-  const theirs: SimPair = { players: [simOf(rivals.players[0], level), simOf(rivals.players[1], level)], chemistry: rivals.chemistry, tactic: 'balanced' };
+export function friendly(rivals: Rivals, mine: readonly Trait[], tactic: Tactic, seed: number, level = USUAL, changed: Changes = {}): MatchSetup {
+  const ours: SimPair = { ...ourPair(mine, tactic, level, changed), target: 0 };
+  const theirs: SimPair = { players: [simOf(rivals.players[0], level, changed), simOf(rivals.players[1], level, changed)], chemistry: rivals.chemistry, tactic: 'balanced' };
   // A coin toss decides who serves first.
   return { seed, pairs: [ours, theirs], serveOrder: seed % 2 ? [2, 0, 3, 1] : [0, 2, 1, 3] };
 }

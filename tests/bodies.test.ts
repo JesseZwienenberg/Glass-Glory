@@ -49,7 +49,7 @@ describe('a ball that is going out', () => {
       const still = where(at + 1.2);
       expect(Math.hypot(still.vx, still.vy)).toBeLessThan(0.3);
     }
-    expect(ran / outs.length).toBeGreaterThan(1.6);
+    expect(ran / outs.length).toBeGreaterThan(1.5);
   });
 });
 

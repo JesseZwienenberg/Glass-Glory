@@ -340,6 +340,8 @@ export class Contact {
   moved = 0;
   /** It is a serve: whoever returns that stands ready for it. */
   served = false;
+  /** It is a smash, and a hard one. */
+  smashed = false;
   /** What is left of those first two for a volley at the usual power, as a share, and what is left of `trouble` then; filled in by `gauge`. */
   kept = 1;
   eased = 1;
@@ -445,6 +447,7 @@ export class Contact {
     this.chased = o.chased;
     this.moved = o.moved;
     this.served = o.served;
+    this.smashed = o.smashed;
     this.kept = o.kept;
     this.eased = o.eased;
     this.unready = o.unready;
@@ -665,8 +668,9 @@ export function findContacts(
   // When and from where they would run out of the court.
   const doubts = f.leftT < Infinity && !own;
   const waited = awaits(f.kick, body);
-  const inside = f.prompt && !own && staysIn(f.kick, body);
-  const off = !doubts ? 0 : f.lured ? Math.max(body.delay + hold, Math.min(f.wallT, f.leftT) + f.doubts + (waited && f.follows ? (f.eager ? EAGER : FOLLOWS).late : 0)) : body.delay + f.doubts;
+  const inside = f.prompt && !own && !legs.bold && staysIn(f.kick, body);
+  const wary = f.doubts * (1 - legs.eager);
+  const off = !doubts ? 0 : f.lured ? Math.max(body.delay + hold, Math.min(f.wallT, f.leftT) + wary + (waited && f.follows ? (f.eager ? EAGER : FOLLOWS).late * (1 - legs.eager) : 0)) : body.delay + wary;
   const runner = doubts && f.lured ? setOff(waited ? body : alongWith(body, f.wallX, lured), legs, off, lured) : body;
   const back = -facing(team);
   const n = f.n;
@@ -793,7 +797,7 @@ export function findContacts(
     }
     if (beyond) {
       // Whatever kept them busy may be over by the time that they see it go.
-      if (doubts) slack -= f.lured ? off - hold : f.doubts;
+      if (doubts) slack -= f.lured ? off - hold : wary;
     } else if (stage < 2 && f.shoots) {
       late = lateFor(depth, z, Math.abs(x - body.x), Math.sqrt(f.vx[i]! ** 2 + f.vy[i]! ** 2 + f.vz[i]! ** 2)) * (stage ? 2 * halfVolleyOf(f.t[i]! - f.bounceT) : 1);
       slack -= late;
@@ -924,6 +928,7 @@ export function findContacts(
     c.wz = f.wz[stage]!;
     c.walls = stage > 1 ? stage - 1 : 0;
     c.served = fromStage > 0;
+    c.smashed = f.smashed;
     c.aside = c.walls > 0 && f.tidy && offSide(f, c.t);
     c.halfVolley = stage > 0 ? half(f, i) : 0;
     c.slack = bestSlack[k]!;

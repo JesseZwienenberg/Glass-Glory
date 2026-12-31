@@ -4,6 +4,8 @@ import { inventPerson } from '../src/career/people.ts';
 import { ME, type Career } from '../src/career/types.ts';
 import { mySquad } from '../src/career/clubs.ts';
 import { InventedPlayerSource, type Listing, type PlayerSource } from '../src/players/source.ts';
+import { STATS, statsOf } from '../src/data/stats.ts';
+import { styleFrom } from '../src/sim/traits.ts';
 import { idsIn, newcomers, peopleFor, playerFrom, retouch } from '../src/players/people.ts';
 import { start } from './career/helpers.ts';
 
@@ -21,6 +23,34 @@ class ListSource implements PlayerSource {
 }
 const crowd = (n: number, from: number, step: number): Listing[] => Array.from({ length: n }, (_, i) => ({ id: `list-${i}`, name: `Test${i} Person${i}`, rating: from + i * step }));
 const everybody = (c: Career) => Object.values(c.clubs).flatMap((x) => x.squad.members.map((m) => m.player));
+
+describe('stats and traits by hand', () => {
+  const who: Listing = { id: 'list-9', name: 'Somebody', rating: 3 };
+
+  test('are what I said, and the rest is drawn', () => {
+    const plain = playerFrom(who);
+    const p = playerFrom(who, { traits: ['wall', 'slicer'], stats: { offGlass: 92, smash: 20, speed: 35, consistency: 85, backhand: 80 } });
+    expect(p.traits).toEqual(['wall', 'slicer']);
+    const stats = statsOf(p);
+    for (const [id, v] of Object.entries({ offGlass: 92, smash: 20, speed: 35, consistency: 85, backhand: 80 })) expect(Math.abs(stats[id as keyof typeof stats] - v), id).toBeLessThanOrEqual(1);
+    expect(p).toMatchObject({ rating: 3, side: plain.side, leftHanded: plain.leftHanded });
+    expect(playerFrom(who, { stats: {} })).toEqual(plain);
+    expect(playerFrom(who, { traits: plain.traits! })).toEqual({ ...plain, style: styleFrom(plain.traits!) });
+  });
+
+  test('leave the rating honest: with a great smash the rest is a bit less', () => {
+    const plain = playerFrom(who);
+    const p = playerFrom(who, { stats: { smash: 95, serve: 95 } });
+    expect(p.attributes.lob).toBeLessThan(plain.attributes.lob);
+    expect(p.attributes.lob).toBeGreaterThan(plain.attributes.lob - 14.1);
+  });
+
+  test('can all be set: then somebody is exactly that', () => {
+    const wish = Object.fromEntries(STATS.map((s, i) => [s.id, 40 + ((i * 7) % 50)]));
+    const stats = statsOf(playerFrom(who, { stats: wish }));
+    for (const s of STATS) expect(Math.abs(stats[s.id] - wish[s.id]!), s.name).toBeLessThanOrEqual(1);
+  });
+});
 
 describe('people from a source', () => {
   test('the invented source gives the same people as the career itself', () => {

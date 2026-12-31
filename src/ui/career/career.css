@@ -78,6 +78,24 @@
 .skills li { display: grid; grid-template-columns: 82px 1fr 30px 34px; align-items: center; gap: 8px; min-height: 26px; }
 .skills b { text-align: right; }
 
+/* --- Players: traits and stats ----------------------------------------------------------------- */
+
+.stats { display: grid; gap: 10px; }
+.stats .skills { margin-top: 2px; }
+.stats .skills li { grid-template-columns: 118px 1fr 30px; }
+.stats .skills li:has(small) { grid-template-columns: 118px 1fr 30px 30px; }
+.trait-lines { display: grid; gap: 5px; font-size: 19px; line-height: 1.2; }
+.trait-lines li { padding-left: 12px; border-left: 4px solid var(--accent); }
+.player-card { display: grid; gap: 3px; width: 100%; padding: 9px 12px 10px; background: var(--raised); border-left: 5px solid #5b8cff; font-size: 19px; line-height: 1.15; text-align: left; }
+.player-card:is(.me, .us) { border-left-color: var(--accent); }
+.player-card .who small { flex: none; }
+.player-card .who svg { flex: none; }
+.player-card small { color: var(--soft); font-size: 16px; }
+.trait-choice { display: grid; gap: 3px; margin-top: 6px; }
+.trait-choice button { width: 100%; padding: 8px 12px 9px; background: var(--raised); text-align: left; line-height: 1.15; }
+.trait-choice strong { display: block; font-size: 20px; }
+.trait-choice small { display: block; margin-top: 2px; color: var(--soft); font-size: 16px; }
+
 .verdict { padding: 14px 0 6px; }
 .verdict strong { display: block; font-size: min(52px, 13vw); font-weight: 800; line-height: 0.95; }
 .verdict.won strong { color: var(--ball); }

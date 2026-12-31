@@ -6,13 +6,14 @@ import { DIVISIONS, SPIRIT_SPECS } from '../../career/content/league.ts';
 import { divisionName, tableOf } from '../../career/league.ts';
 import { ME, type Career } from '../../career/types.ts';
 import { outfitOf } from '../../data/outfits.ts';
-import { STYLE_TEXT } from '../../data/shots.ts';
+import { knownFor } from '../../data/traits.ts';
 import { rivalCards } from '../../story/rivals.ts';
 import { chemistryOf } from '../../team/squad.ts';
 import { Next } from '../icons.tsx';
 import { Outfits } from '../Outfits.tsx';
+import { Stats, TraitLines } from '../Players.tsx';
 import { ClubSlip, Marks, MemberSlip, RivalSlip, coachLine, recordWith } from './people.tsx';
-import { Hint, Meter, Page, SideMark, Skills, Top } from './parts.tsx';
+import { Hint, Meter, Page, SideMark, Top } from './parts.tsx';
 import { MyRacket } from './Rackets.tsx';
 import { MySigns } from './Signatures.tsx';
 import { TabBar } from './TabBar.tsx';
@@ -32,7 +33,7 @@ export function Team({ c }: { c: Career }) {
             <li key={m.player.id}>
               <button type="button" class={me ? 'mine' : ''} onClick={() => (me ? (tab.value = 'me') : setOpen(m.player.id))}>
                 <SideMark side={m.player.side} />
-                <span class="about"><strong>{m.player.name}</strong><small>{me ? 'You' : STYLE_TEXT[m.player.style].name}</small><Marks m={m} /></span>
+                <span class="about"><strong>{m.player.name}</strong><small>{me ? 'You' : knownFor(m.player)}</small><Marks m={m} /></span>
                 {!me && <Meter value={chemistryOf(squad, ME, m.player.id)} />}
                 <b class="rating">{rated(m.player.rating)}</b>
               </button>
@@ -149,13 +150,15 @@ export function Me({ c }: { c: Career }) {
   const last = c.seasons.at(-1);
   const kit = teamKit(c);
   return (
-    <Page top={<Top title={player.name} sub={`${STYLE_TEXT[player.style].name}, ${player.side} side`} back={leaveCareer} label="Front page" help="me" />} base={<TabBar />}>
+    <Page top={<Top title={player.name} sub={`${knownFor(player)}, ${player.side} side`} back={leaveCareer} label="Front page" help="me" />} base={<TabBar />}>
       <div class="figures3">
         <div><strong>{rated(player.rating)}</strong><span>Rating</span></div>
         <div><strong>{won}–{c.matches.length - won}</strong><span>Won and lost</span></div>
         <div><strong>{c.bestLevel}</strong><span>Best level</span></div>
       </div>
       <RatingLine c={c} />
+      <h2>What you are known for</h2>
+      <TraitLines player={player} />
       <h2>Your signatures</h2>
       <MySigns c={c} />
       <h2>Your racket</h2>
@@ -166,7 +169,7 @@ export function Me({ c }: { c: Career }) {
       {kit && <p class="note">In the league your whole team wears the {outfitOf(kit).name} kit. Everywhere else you wear what you choose here.</p>}
       <h2>What you can do</h2>
       {last && <p class="soft">The yellow part is new since {SEASON_WORDS[last.season]}.</p>}
-      <Skills now={player.attributes} before={last?.attributes} />
+      <Stats player={player} before={last && { ...player, attributes: last.attributes }} />
       {recent.length > 0 && (
         <>
           <h2>Matches</h2>

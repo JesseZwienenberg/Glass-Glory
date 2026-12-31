@@ -4,7 +4,6 @@ import { useEffect, useState } from 'preact/hooks';
 import { bodyIn } from '../../app/career.ts';
 import { firstTime } from '../../app/settings.ts';
 import { castMe, settingsOpen, theDirector } from '../../app/state.ts';
-import type { Attributes } from '../../sim/types.ts';
 import { meIn } from '../../career/clubs.ts';
 import { SHELVES, VOUCHERS } from '../../career/rackets.ts';
 import type { Career } from '../../career/types.ts';
@@ -17,8 +16,7 @@ import { HELP, PART_HINTS, type Topic } from '../../content/help.ts';
 import { LAYER } from '../../app/back.ts';
 import { useBack } from '../back.ts';
 import { HelpButton } from '../Help.tsx';
-import { SKILL_LABELS } from '../../content/skills.ts';
-import { SKILL_ORDER, changeWords, rated } from './words.ts';
+import { changeWords, rated } from './words.ts';
 
 /** The strip at the top: where you are, a way back, and the settings. */
 export function Top({ title, sub, back, label = 'Back', help }: { title: string; sub?: string | undefined; back?: (() => void) | undefined; label?: string; help?: Topic }) {
@@ -97,23 +95,6 @@ export const SideMark = ({ side }: { side: 'left' | 'right' }) => <b class={`sid
 export const Changes = ({ list }: { list: readonly Change[] }) => (
   <ul class="changes">
     {list.map((x) => <li key={x.line} class={x.good ? 'good' : 'bad'}><b aria-hidden="true">{x.good ? '+' : '−'}</b>{x.line}</li>)}
-  </ul>
-);
-
-/** All twelve attributes. `before` shows where they came from. */
-export const Skills = ({ now, before }: { now: Attributes; before?: Attributes | undefined }) => (
-  <ul class="skills">
-    {SKILL_ORDER.map((k) => {
-      const d = before ? now[k] - before[k] : 0;
-      return (
-        <li key={k}>
-          <span>{SKILL_LABELS[k]}</span>
-          <Meter value={(before ? Math.min(before[k], now[k]) : now[k]) / 100} then={before ? Math.max(before[k], now[k]) / 100 : undefined} />
-          <b>{Math.round(now[k])}</b>
-          {before && <small class={d >= 0.5 ? 'good' : d <= -0.5 ? 'bad' : ''}>{Math.abs(d) >= 0.5 ? `${d > 0 ? '+' : '−'}${Math.abs(d).toFixed(0)}` : ''}</small>}
-        </li>
-      );
-    })}
   </ul>
 );
 

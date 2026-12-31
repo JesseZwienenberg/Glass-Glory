@@ -6,6 +6,7 @@
 import type { Conditions } from '../sim/physics.ts';
 import type { SessionSave } from '../match/session.ts';
 import type { StoryMemory } from '../story/types.ts';
+import type { Trait as KnownFor } from '../sim/traits.ts';
 import type { Attribute, Attributes, Style, Tactic } from '../sim/types.ts';
 import type { Trait, Weight } from '../data/rackets.ts';
 import type { Desk } from './desk.ts';
@@ -13,7 +14,7 @@ import type { Trial } from './trial.ts';
 import type { Calls, Candidate, DayResult, Knowledge, LineUp, MatchResult, Side, Squad, SquadNews } from '../team/types.ts';
 
 /** Raise this when an existing field changes meaning. New fields only need a default in the migration. */
-export const CAREER_VERSION = 1;
+export const CAREER_VERSION = 2;
 
 /** Id of the player's own character in every squad they ever join. */
 export const ME = 'me';
@@ -348,7 +349,9 @@ export type Effect =
 export interface NewPlayer {
   name: string;
   side: Side;
-  style: Style;
+  /** What they are known for, or only the kind of player: then it is what goes with that. */
+  traits?: readonly KnownFor[];
+  style?: Style;
   leftHanded?: boolean;
   /** Extra attribute points, at most `START_POINTS` in total. */
   points?: Partial<Attributes>;
