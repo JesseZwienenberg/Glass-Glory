@@ -8,9 +8,11 @@ import { REGROUP, ballAt, ballOn, place, shuffles, strokeAt, tryOf, type Film, t
 import type { Try } from '../match/tries.ts';
 import { B, buildFigure, type Figure, type Look } from './figure.ts';
 import type { Entry } from './hall.ts';
-import { walkAfter, type Step, type Walk } from './between.ts';
+import { pauseAfter, type Step, type Walk } from './between.ts';
+import { falls, hasIt, lies, through as flies, type Bring } from './bring.ts';
 import { fiveOf, meet, walked } from './five.ts';
 import { backIn, beside, clear, giveRoom, through, towards, type Room } from './gate.ts';
+import { handling, type Handling } from './handing.ts';
 import { Course, rounds, settle } from './heft.ts';
 import { lungeYaw, type Lunge } from './lunge.ts';
 import { KINDS, mannersOf } from './manner.ts';
@@ -43,6 +45,9 @@ interface Actor {
   room: Room;
   /** The body is outside the fence. The engine may have somebody on the other side a moment earlier. */
   out: boolean;
+  /** How far they are bent down to a ball, and how much their free hand is taken up by one, from 0 to 1. */
+  stoop: number;
+  full: number;
 }
 
 /** How much of a professional there is in the strokes of somebody. */
@@ -55,6 +60,12 @@ const DROPS = 0.66;
 const LANDS = 0.44;
 /** Film time by which everybody has to stand where a point starts: the server bounces the ball by then. */
 const IN_PLACE = { server: 0.35, others: 1.15 } as const;
+/** Film time at which the server can still catch the ball for the serve, at which nobody minds any more how it got there, and the seconds in which it is in a hand all the way. */
+const HANDED = 0;
+const FORGOTTEN = 0.7;
+const CLOSES = 0.09;
+/** So much faster than this, in parts a second, nobody bends down for a ball. */
+const BENDS = 3.6;
 const onWay: Step = { x: 0, z: 0, vx: 0, vz: 0 };
 const ahead: Step = { x: 0, z: 0, vx: 0, vz: 0 };
 
@@ -92,7 +103,7 @@ export class Troupe {
   /** Whether clothes and long hair swing. */
   loose = true;
   /** The walk that leads into a film. */
-  private coming: { film: Film; walk: Walk } | null = null;
+  private coming: { film: Film; walk: Walk; bring: Bring | null; pocket: boolean } | null = null;
 
   cast(looks: readonly Look[], left: readonly boolean[], enter: (f: Figure) => Entry): void {
     for (const a of this.actors) a.entry.leave();
@@ -107,7 +118,7 @@ export class Troupe {
         puppet,
         cue: { t: 0, x: 0, z: 0, vx: 0, vz: 0, swings: [], splits: [], mood: 0, endAt: Infinity, ball: { x: 0, y: 1, z: 0 }, keen: false, them: { x: 0, z: 0 }, relaxed: false, skill: 0 },
         entry: enter(figure),
-        was: { ...STILL }, course: null, shift: { ...STILL }, lunge: { ...STILL }, wish: { x: 0, z: 0 }, goal: { x: 0, z: 0 }, pace: 0, corner: { ...STILL }, room: { side: 0, net: 0, back: 0 }, out: false,
+        was: { ...STILL }, course: null, shift: { ...STILL }, lunge: { ...STILL }, wish: { x: 0, z: 0 }, goal: { x: 0, z: 0 }, pace: 0, corner: { ...STILL }, room: { side: 0, net: 0, back: 0 }, out: false, stoop: 0, full: 0,
       });
     });
     this.film = null;
@@ -133,9 +144,14 @@ export class Troupe {
     return this.actors.map(({ cue: { x, z, vx, vz } }) => ({ x, z, vx, vz }));
   }
 
-  /** Everybody walks to their places in this film. `on`: from where they are now, so nothing in the picture jumps when it starts at `t`. */
-  enter(film: Film, walk: Walk, t: number, on: boolean): void {
-    this.coming = { film, walk };
+  /**
+   * Everybody walks to their places in this film. `on`: from where they are now, so nothing in the picture jumps when it starts at `t`. `bring` is what happens to
+   * the ball of the point before it. Without that the server has another one in a pocket, or in the hand when nobody saw where the last one went.
+   */
+  enter(film: Film, walk: Walk, t: number, on: boolean, bring: Bring | null = null): void {
+    this.coming = { film, walk, bring, pocket: on && !bring };
+    // A ball that is in the air already goes on as it went.
+    if (bring?.flight && bring.flight.goes <= t && this.lets) this.lets = { ...this.lets, flight: bring.flight };
     if (!on) return;
     this.film = film;
     this.t = t;
@@ -148,15 +164,54 @@ export class Troupe {
     });
   }
 
-  /** Seconds that this walk has to start before the film does. */
-  needs(film: Film, walk: Walk): number {
+  /** Seconds that this walk has to start before the film does, and that the ball needs to get to the server. */
+  needs(film: Film, walk: Walk, bring: Bring | null = null): number {
     const server = serverOf(film);
-    return Math.max(...walk.takes.map((s, seat) => s - (seat === server ? 0 : IN_PLACE.others)));
+    return Math.max(...walk.takes.map((s, seat) => s - (seat === server ? 0 : IN_PLACE.others)), bring ? hasIt(bring) - HANDED : 0);
   }
+
+  /** What happens to the ball between two points, at this moment: on the way out of a film, or into it. */
+  bringing(film: Film, t: number): Bring | null {
+    if (film.over && t > film.over.at) return pauseAfter(film)?.bring ?? null;
+    return this.coming?.film === film && t < FORGOTTEN ? this.coming.bring : null;
+  }
+
+  /** Where the free hand of somebody has a ball. */
+  private palm(seat: number): P3 {
+    const { figure, puppet } = this.actors[seat]!;
+    const e = figure.bones[puppet.left ? B.handR : B.handL]!.matrixWorld.elements;
+    const k = figure.dims.palm / (Math.hypot(e[4]!, e[5]!, e[6]!) || 1);
+    return { x: e[12]! - e[4]! * k, y: e[13]! - e[5]! * k, z: e[14]! - e[6]! * k };
+  }
+
+  /** Where the ball is while it is brought to the server, or null when that is not going on. `posed`: the bodies are where they are at this moment, and not in the picture before it. */
+  brought(film: Film, t: number, posed = true): P3 | null {
+    const b = this.bringing(film, t);
+    // From then on it goes with the serve: see `held`.
+    if (!b || (!film.over && t > IN_PLACE.server)) return null;
+    const { flight } = b;
+    if (t < b.takes) return lies(b, t);
+    /** At `is`, and bit by bit as much further as the hand is from where it would be. */
+    const into = (seat: number, is: P3, meant: P3, k: number): P3 => {
+      const to = this.palm(seat);
+      return { x: is.x + (to.x - meant.x) * k, y: is.y + (to.y - meant.y) * k, z: is.z + (to.z - meant.z) * k };
+    };
+    if (!flight || t < flight.goes) {
+      const from = lies(b, b.takes);
+      const at = into(b.seat, from, from, smooth((t - b.takes) / CLOSES));
+      if (flight && posed) this.lets = { flight, at };
+      return at;
+    }
+    // From where the hand really was.
+    const from = this.lets?.flight === flight ? this.lets.at : flight.from;
+    if (t < flight.hit) return falls(flight, from, t);
+    return into(flight.to, flies(flight, flight.how === 'send' ? flight.from : from, t), flight.at, smooth((t - flight.there + CLOSES) / CLOSES));
+  }
+  private lets: { flight: NonNullable<Bring['flight']>; at: P3 } | null = null;
 
   /** From 1 to 0: the server is on the way, with the ball in a pocket, until just before it is bounced. For a second serve another ball comes out of it, and nobody looks at the first one any more. */
   pocketed(film: Film, t: number): number {
-    if (this.coming?.film === film && t < 0) return 1 - smooth((t + 0.15) / 0.15);
+    if (this.coming?.film === film && t < 0) return this.coming.pocket ? 1 - smooth((t + 0.15) / 0.15) : 0;
     const i = strokeAt(film, t);
     const next = film.strokes[i + 1];
     const last = film.strokes[i];
@@ -180,11 +235,8 @@ export class Troupe {
       return at;
     }
     if (before > DROPS) {
-      const { figure, puppet } = this.actors[seat]!;
-      const e = figure.bones[puppet.left ? B.handR : B.handL]!.matrixWorld.elements;
-      const { palm } = figure.dims;
-      const y = Math.hypot(e[4]!, e[5]!, e[6]!) || 1;
-      this.hand = { x: e[12]! - (e[4]! / y) * palm - at.x, y: e[13]! - (e[5]! / y) * palm - at.y, z: e[14]! - (e[6]! / y) * palm - at.z };
+      const { x, y, z } = this.palm(seat);
+      this.hand = { x: x - at.x, y: y - at.y, z: z - at.z };
     }
     const k = clamp(1 - (DROPS - before) / LANDS, 0, 1);
     return this.hand && k > 0 ? { x: at.x + this.hand.x * Math.min(1, k), y: at.y + this.hand.y * k, z: at.z + this.hand.z * k } : at;
@@ -201,7 +253,10 @@ export class Troupe {
     this.t = t;
     const near = strokesNear(film, t);
     const five = fiveOf(film);
-    const after = walkAfter(film);
+    const after = pauseAfter(film)?.walk ?? null;
+    const bring = this.bringing(film, t);
+    /** Where the ball really is while somebody brings it. */
+    const loose = this.brought(film, t, false) ?? ball;
     const come = this.coming?.film === film ? this.coming.walk : null;
     this.actors.forEach((a, seat) => {
       const c = a.cue;
@@ -328,11 +383,17 @@ export class Troupe {
       // Whoever lost the point has forgotten it when they walk.
       c.mood = film.over && !mine ? (after ? smooth((t - after.begins(seat)) / 0.9) : 0) - 1 : 0;
       c.endAt = film.over ? film.over.at + 0.35 : Infinity;
-      c.ball = ball;
+      c.ball = loose;
+      const does = bring && handling(bring, seat, t, c, { s: a.puppet.size, left, ball: loose });
+      a.stoop = cut ? (does?.stoop ?? 0) : a.stoop + clamp((does?.stoop ?? 0) - a.stoop, -BENDS * dt, BENDS * dt);
+      a.full = cut ? (does?.full ?? 0) : a.full + clamp((does?.full ?? 0) - a.full, -BENDS * dt, BENDS * dt);
+      c.does = does || a.stoop > 0 || a.full > 0 ? { grips: [], ...does, stoop: a.stoop, full: a.full } satisfies Handling : null;
+      if (does?.swing) c.swings = [...swings, does.swing];
+      if (does?.front !== undefined) c.strolls = false;
       c.grab = by;
       c.relaxed = false;
       c.fatigue = film.tired?.[seat] ?? 0;
-      c.idle = walk !== null && c.carry > 0.97;
+      c.idle = walk !== null && c.carry > 0.97 && !c.does;
       c.front = undefined;
       c.them = between(film, seat, t);
       c.five = five && mine && { from: five.from, at: five.at, turn: mine.turn, ...this.partners(seat, five.hands) };
@@ -375,7 +436,7 @@ export class Troupe {
       const moving = !starts && real > 0;
       Object.assign(c, {
         t: clock, x, z, vx: moving ? (x - c.x) / real : 0, vz: moving ? (z - c.z) / real : 0, splits: [], mood: glad ? 0 : mood, endAt: 0.7,
-        ball: eye, keen: true, grab: null, strolls: false, small: 0, carry: 0, relaxed: true, skill: 0, fatigue: 0, idle: !near && !five && clock > 1, front: seat < 2 ? Math.PI : 0, path: undefined, swings: [],
+        ball: eye, keen: true, grab: null, does: null, strolls: false, small: 0, carry: 0, relaxed: true, skill: 0, fatigue: 0, idle: !near && !five && clock > 1, front: seat < 2 ? Math.PI : 0, path: undefined, swings: [],
         five: five && stop ? { from: at - 0.7, at, turn: stop.turn, ...this.partners(seat, five.hands) } : null,
       });
       if (starts) a.puppet.reset();

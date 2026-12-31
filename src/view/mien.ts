@@ -9,7 +9,7 @@ import { smooth } from './space.ts';
 /** How hard somebody tries for each kind of shot. */
 const TRIES: Record<SwingKind, number> = {
   overhead: 0.9, kick: 1, rulo: 0.85, vibora: 0.7, bandeja: 0.4, serve: 0.35, fh: 0.4, bh: 0.4, dig: 0.6, bhdig: 0.6, lob: 0.2, bhlob: 0.2, vol: 0.3, bhvol: 0.3,
-  boast: 0.65, bhboast: 0.65, tweener: 0.9, under: 0.5, back: 0.6, tapout: 0.8, touch: 0.9, hook: 0.5, bhhook: 0.5, block: 0.75, bhblock: 0.75, tap: 0,
+  boast: 0.65, bhboast: 0.65, tweener: 0.9, under: 0.5, feed: 0, back: 0.6, tapout: 0.8, touch: 0.9, hook: 0.5, bhhook: 0.5, block: 0.75, bhblock: 0.75, tap: 0,
 };
 /** Seconds before a hit that it starts to show, and after it until it is gone. */
 const [BEFORE, AFTER] = [0.32, 0.5];

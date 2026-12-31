@@ -1,0 +1,232 @@
+/**
+ * How the ball gets back to whoever serves next: the one who is nearest to it picks it up, and throws it to the server or hits it there when that is far.
+ * Whoever serves keeps the one that they picked up. A ball that has left the court is left where it is. Like the walk between two points this is worked
+ * out from the film, so every camera sees the same. Only looks: the engine knows nothing of it.
+ */
+import { ballAt, place, type Film } from '../match/film.ts';
+import { HALF_LENGTH, HALF_WIDTH, facing, netHeight } from '../sim/court.ts';
+import type { Spot } from '../sim/movement.ts';
+import { clear } from './gate.ts';
+import { clamp, toScene, wrap, type P2, type P3 } from './space.ts';
+
+/** What somebody has to do on their way to the next point. Times are in seconds of the film, or of the walk it belongs to. */
+export interface Errand {
+  seat: number;
+  /** The film in which it was played, and the moment of that film at 0: until somebody has it, the ball is where that says. */
+  film: Film;
+  since: number;
+  ball: P2;
+  /** From when on it lies still, and they have had the time to turn to it. */
+  rests: number;
+  /** Where they stand to pick it up. */
+  stand: P2;
+  /** Who gets it and how, or null for whoever keeps it. The server has no hand free before `soonest`. */
+  gives: { to: number; how: How; soonest: number } | null;
+  /** Seconds that they need to turn to the server with it. */
+  turn: number;
+}
+type How = 'toss' | 'send';
+
+/** The same with the moments at which everything happens. */
+export interface Bring extends Errand {
+  /** They are at the ball, their hand closes around it, and they walk on. */
+  arrives: number;
+  takes: number;
+  leaves: number;
+  flight: Flight | null;
+}
+/** The way through the air. */
+export interface Flight {
+  to: number;
+  how: How;
+  /** It leaves the hand, and the racket hits it, which is the same moment for one that is thrown. */
+  goes: number;
+  hit: number;
+  /** About where that is, and when and where the server catches it. */
+  from: P3;
+  there: number;
+  at: P3;
+}
+
+/** How far in front of them somebody picks up a ball, and to the side of the free hand, in metres. */
+const AHEAD = 0.4;
+const ASIDE = 0.14;
+/** Seconds from when they are there until they have it, and until they go on with it. */
+const TAKES = 0.12;
+const RISES = 0.28;
+/** Seconds between that and letting it go at the least, how long they need to look up, and how fast they turn around, in radians per second. */
+const READY = 0.55;
+const LOOKS_UP = 0.25;
+const TURNS = 4.6;
+/** And how many more it takes to start with that and to stop. */
+const SWAYS = 0.3;
+/** Seconds that a ball falls from their hand before the racket hits it. */
+const FALLS = 0.28;
+/** From how many metres on they take the racket for it. */
+const FAR = 6.5;
+/** Where the racket meets it: in front of them, and to the side of the racket. */
+const MEETS = { ahead: 0.4, aside: 0.6 } as const;
+/** How far from the body of the server it is caught, and how high. */
+const ARM = 0.42;
+const CATCH = 1.12;
+/** How high it leaves a hand, and a racket. */
+const THROWN = 1.05;
+const HIT = 0.92;
+/** Seconds that the way through the air takes: at least, and more for every metre. */
+const FLIES = [0.34, 0.048] as const;
+const LONGEST = 1.5;
+/** How far it goes over the net and over somebody who stands in between, in metres, and how close to them that counts. */
+const OVER = 0.3;
+const HEAD = 2;
+const NEAR = 0.6;
+/** Metres that count for the way back in of somebody who is outside. */
+const OUTSIDE = 4;
+
+/** So near to where it stops a ball is slow enough to be picked up, in metres. */
+const SLOW = 0.05;
+/** Nobody waits longer than this for a ball that still bounces around, in seconds after the point. */
+const PATIENCE = 3.4;
+
+const spot: Spot = { x: 0, y: 0, vx: 0, vy: 0 };
+
+/** Where the ball of a point that is over comes to rest, or null when that is not on the court, or takes too long. */
+export function liesAt(film: Film): (P2 & { from: number }) | null {
+  const { over } = film;
+  const s = film.strokes.at(-1);
+  if (!over || !s) return null;
+  const { keys } = s.path;
+  const end = keys.length - 4;
+  const [x, y] = [keys[end + 1]!, keys[end + 2]!];
+  if (Math.abs(x) > HALF_WIDTH || Math.abs(y) > HALF_LENGTH) return null;
+  let i = end;
+  while (i > 0 && Math.hypot(keys[i - 3]! - x, keys[i - 2]! - y) < SLOW && keys[i - 1]! < 0.05) i -= 4;
+  const from = Math.max(over.at, s.at + keys[i]!);
+  return from - over.at < PATIENCE ? { x, z: -y, from } : null;
+}
+
+/**
+ * Who goes for it, or null when nobody does. `from` says where somebody is when they set off, how they are turned then, and when the server has a hand free. Nobody goes around the net for it:
+ * it is picked up by one of the two on whose side it lies.
+ */
+export function errandOf(film: Film, from: (seat: number) => P2 & { at: number; yaw: number }): Errand | null {
+  const { next, over } = film;
+  const ball = next && liesAt(film);
+  if (!ball) return null;
+  const pair = facing(0) * -ball.z > 0 ? [2, 3] : [0, 1];
+  const far = (seat: number): number => {
+    const { x, y, out } = place(film, seat, over!.at + 0.6, spot);
+    return Math.hypot(x - ball.x, -y - ball.z) + (out ? OUTSIDE : 0);
+  };
+  const seat = far(pair[0]!) <= far(pair[1]!) ? pair[0]! : pair[1]!;
+  const start = from(seat);
+  const way = Math.hypot(ball.x - start.x, ball.z - start.z);
+  const yaw = way > 0.15 ? Math.atan2(ball.x - start.x, ball.z - start.z) : ball.z > 0 ? Math.PI : 0;
+  const side = film.left[seat] ? -ASIDE : ASIDE;
+  const [sin, cos] = [Math.sin(yaw), Math.cos(yaw)];
+  const stand = clear({ x: ball.x - side * cos - AHEAD * sin, z: ball.z + side * sin - AHEAD * cos }, false, Math.sign(ball.z));
+  // Whoever has only a step to go still has to turn around for it.
+  const turned = start.at + Math.abs(wrap(yaw - start.yaw)) / TURNS + SWAYS;
+  const { server, places } = next;
+  const gives = seat !== server && !next.change;
+  const [dx, dz] = [places[server]!.x - stand.x, -places[server]!.y - stand.z];
+  return {
+    seat, film, since: 0, ball: { x: ball.x, z: ball.z }, rests: Math.max(ball.from, turned), stand, turn: gives ? Math.abs(wrap(Math.atan2(dx, dz) - yaw)) / TURNS : 0,
+    gives: gives ? { to: server, how: Math.hypot(dx, dz) > FAR ? 'send' : 'toss', soonest: from(server).at + 0.4 } : null,
+  };
+}
+
+/** When everything happens for somebody who gets to the ball at `arrives`. */
+function times(e: Errand, arrives: number): { takes: number; goes: number; hit: number; leaves: number } {
+  const takes = Math.max(arrives + TAKES, e.rests);
+  const leaves = takes + RISES;
+  if (!e.gives) return { takes, goes: Infinity, hit: Infinity, leaves };
+  const falls = e.gives.how === 'send' ? FALLS : 0;
+  const goes = Math.max(takes + Math.max(READY, LOOKS_UP + e.turn), e.gives.soonest - falls);
+  return { takes, goes, hit: goes + falls, leaves };
+}
+/** When they walk on from there, and when they have nothing more to do with it. */
+export const leavesAt = (e: Errand, arrives: number): number => times(e, arrives).leaves;
+export const doneAt = (e: Errand, arrives: number): number => {
+  const { hit, leaves } = times(e, arrives);
+  return e.gives ? hit : leaves;
+};
+
+/** All of it, once it is known where everybody walks: `at` is where somebody is at a moment. */
+export function bringOf(e: Errand, arrives: number, at: (seat: number, t: number) => P2): Bring {
+  const { takes, goes, hit, leaves } = times(e, arrives);
+  const bring: Bring = { ...e, arrives, takes, leaves, flight: null };
+  if (!e.gives) return bring;
+  const { to, how } = e.gives;
+  /** They go on while they do it. */
+  const stand = at(e.seat, hit);
+  let flies: number = FLIES[0];
+  let end = at(to, hit + flies);
+  const towards = (): P2 => {
+    const far = Math.max(0.01, Math.hypot(end.x - stand.x, end.z - stand.z));
+    return { x: (end.x - stand.x) / far, z: (end.z - stand.z) / far };
+  };
+  // The longer it is on its way, the further the server is by then.
+  for (let i = 0; i < 3; i++) {
+    flies = clamp(FLIES[0] + FLIES[1] * Math.hypot(end.x - stand.x, end.z - stand.z), FLIES[0], LONGEST);
+    end = { ...at(to, hit + flies) };
+  }
+  const flight = (): Flight => {
+    const u = towards();
+    const [ahead, aside] = how === 'send' ? [MEETS.ahead, e.film.left[e.seat] ? -MEETS.aside : MEETS.aside] : [0.5, 0];
+    return {
+      to, how, goes, hit, there: hit + flies, from: { x: stand.x + ahead * u.x - aside * u.z, y: how === 'send' ? HIT : THROWN, z: stand.z + ahead * u.z + aside * u.x },
+      at: { x: end.x - ARM * u.x, y: CATCH, z: end.z - ARM * u.z },
+    };
+  };
+  const clears = (f: Flight): boolean => {
+    for (let k = 0.05; k < 0.96; k += 0.05) {
+      const t = hit + k * flies;
+      const p = through(f, f.from, t);
+      if (Math.abs(p.z) < Math.abs(f.at.z - f.from.z) * 0.03 && f.at.z * f.from.z < 0 && p.y < netHeight(p.x) + OVER) return false;
+      for (let seat = 0; seat < 4; seat++) {
+        if (seat === e.seat || seat === to || p.y > HEAD) continue;
+        const o = at(seat, t);
+        if (Math.hypot(o.x - p.x, o.z - p.z) < NEAR) return false;
+      }
+    }
+    return true;
+  };
+  let f = flight();
+  // Higher, until it goes over everything.
+  while (!clears(f) && flies < LONGEST) {
+    flies += 0.08;
+    end = { ...at(to, hit + flies) };
+    f = flight();
+  }
+  bring.flight = f;
+  return bring;
+}
+
+/** Where the ball is on its way through the air, when it set off at `from`. */
+export function through(f: Flight, from: P3, t: number): P3 {
+  const long = f.there - f.hit;
+  const k = clamp((t - f.hit) / long, 0, 1);
+  return { x: from.x + (f.at.x - from.x) * k, y: from.y + (f.at.y - from.y) * k + 4.905 * long * long * k * (1 - k), z: from.z + (f.at.z - from.z) * k };
+}
+
+/** Where it is as long as nobody has it. */
+export const lies = (e: Errand, t: number): P3 => {
+  const [, x, y, z] = ballAt(e.film, t + e.since);
+  return toScene(x, y, z);
+};
+
+/** Where it is on its way from the hand that let it fall at `from` to the racket. */
+export function falls(f: Flight, from: P3, t: number): P3 {
+  const long = f.hit - f.goes;
+  const k = clamp((t - f.goes) / long, 0, 1);
+  return { x: from.x + (f.from.x - from.x) * k, y: from.y + (f.from.y - from.y) * k + 4.905 * long * long * k * (1 - k), z: from.z + (f.from.z - from.z) * k };
+}
+
+/** The same on another clock. */
+export const shifted = (b: Bring, by: number): Bring => ({
+  ...b, since: b.since - by, rests: b.rests + by, gives: b.gives && { ...b.gives, soonest: b.gives.soonest + by }, arrives: b.arrives + by, takes: b.takes + by, leaves: b.leaves + by,
+  flight: b.flight && { ...b.flight, goes: b.flight.goes + by, hit: b.flight.hit + by, there: b.flight.there + by },
+});
+
+/** From when on the server has it, or whoever keeps it. */
+export const hasIt = (b: Bring): number => b.flight?.there ?? b.takes;

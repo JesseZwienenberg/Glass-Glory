@@ -1,15 +1,16 @@
 /**
- * What the four on court do between two points: after the high five they walk to where they start the next one. When the pairs
- * change ends first, they walk off the court to the bench beside the net instead, and come back from there at the other end.
+ * What the four on court do between two points: after the high five they walk to where they start the next one, and one of them fetches the ball
+ * on the way (`bring.ts`). When the pairs change ends first, they walk off the court to the bench beside the net instead, and come back from there at the other end.
  * A walk is worked out once, step by step, so that nobody walks through somebody else. Only looks: the engine starts every point
  * with everybody in place.
  */
 import { place, type Film, type Next } from '../match/film.ts';
 import { HALF_WIDTH, facing, teamOf } from '../sim/court.ts';
 import { isOutside, type Spot } from '../sim/movement.ts';
+import { bringOf, doneAt, errandOf, leavesAt, type Bring, type Errand } from './bring.ts';
 import { fiveOf } from './five.ts';
 import { gateway } from './gate.ts';
-import { clamp, looks, smooth, type P2 } from './space.ts';
+import { baseYaw, clamp, looks, smooth, type P2 } from './space.ts';
 
 export interface Step extends P2 { vx: number; vz: number }
 
@@ -19,6 +20,8 @@ interface Way {
   from: number;
   via: readonly P2[];
   pace: number;
+  /** They stop at one of these places, until the moment that this says for when they got there, and go on from there at another pace. */
+  halt?: { at: number; until: (arrives: number) => number; pace: (t: number) => number } | undefined;
 }
 
 /** Nobody hurries: the slowest and the fastest pace, and the seconds in which somebody likes to be there. */
@@ -29,6 +32,19 @@ const OUT = 1.9;
 /** How quickly a walk gets going, and how gently it stops, in m/s². */
 const STARTS = 2.6;
 const STOPS = 1.3;
+/**
+ * Everybody waits for whoever fetches the ball, so they are quicker. The seconds in which they like to be at the ball and at their place after it, and how
+ * fast they go at the most on the way there and on the way back. Until they have got rid of the ball they walk.
+ */
+const FETCH = 1.2;
+const RETURN = 1.8;
+const FETCHES = 3;
+const RETURNS = 2.8;
+const GIVES = 1.4;
+/** How quickly they get going, and how hard they brake for the ball and at the end. */
+const SETS_OFF = 3.6;
+const HALTS = 4;
+const ARRIVES = 2;
 /** Somebody who was still running after the ball brakes harder than that. */
 const BRAKES = 5;
 /** And this hard with the fence in front of them. */
@@ -42,6 +58,8 @@ const BODY = 0.45;
 const CORNER = 0.4;
 /** A shorter way than this is a step back or aside, with the eyes on the net. */
 const SHORT = 1.7;
+/** So many metres from where they stop on the way they are there. */
+const THERE = 0.07;
 const TICK = 1 / 30;
 const LONGEST = 15;
 
@@ -50,34 +68,48 @@ export const paceFor = (metres: number): number => clamp(metres / EASY, ...PACE)
 
 /** All four on their way, as they are at every moment. */
 export class Walk {
-  /** x, z, vx, vz and the metres that are left, of every seat in every step. */
+  /** x, z, vx, vz and the metres that are left, or first those to where they stop on the way, of every seat in every step. */
   private readonly keys: number[] = [];
+  /** When each of them got to where they stop on the way, or infinity. */
+  private readonly halted = [Infinity, Infinity, Infinity, Infinity];
   /** Seconds after the first one starts to walk until each of them is there. */
   readonly takes = [0, 0, 0, 0];
   /** Seconds that everything is moved by. */
   private shift = 0;
   private readonly first: number;
   private readonly from: readonly number[];
-  private readonly long: readonly number[];
+  /** Metres of the whole way, or of the parts before and after that place. */
+  private readonly long: readonly (readonly [number, number])[];
 
   constructor(ways: readonly Way[]) {
     this.first = Math.min(...ways.map((w) => w.from));
     this.from = ways.map((w) => w.from);
-    this.long = ways.map((w) => wayOf(w.start, w.via));
+    this.long = ways.map(({ start, via, halt }) => (halt ? [wayOf(start, via.slice(0, halt.at + 1)), wayOf(via[halt.at]!, via.slice(halt.at + 1))] : [0, wayOf(start, via)]));
     const now = ways.map((w) => ({ ...w.start, at: 0 }));
     const there = [false, false, false, false];
+    const leaves = ways.map((w) => (w.halt ? Infinity : -Infinity));
     for (let t = this.first; t < this.first + LONGEST; t += TICK) {
       now.forEach((p, i) => {
-        const left = Math.hypot(ways[i]!.via[p.at]!.x - p.x, ways[i]!.via[p.at]!.z - p.z);
-        this.keys.push(p.x, p.z, p.vx, p.vz, left + wayOf(ways[i]!.via[p.at]!, ways[i]!.via.slice(p.at + 1)));
+        const { via, halt } = ways[i]!;
+        const left = Math.hypot(via[p.at]!.x - p.x, via[p.at]!.z - p.z);
+        const until = halt && p.at <= halt.at ? halt.at + 1 : via.length;
+        this.keys.push(p.x, p.z, p.vx, p.vz, left + wayOf(via[p.at]!, via.slice(p.at + 1, until)));
+        if (halt && p.at === halt.at) {
+          if (this.halted[i] === Infinity && left < THERE && Math.hypot(p.vx, p.vz) < 0.4) {
+            this.halted[i] = t;
+            leaves[i] = halt.until(t);
+          }
+          if (t >= leaves[i]!) p.at++;
+          return;
+        }
         // Whoever still runs only comes past it.
-        if (!there[i] && p.at === ways[i]!.via.length - 1 && left < 0.04 && Math.hypot(p.vx, p.vz) < 0.4) {
+        if (!there[i] && p.at === via.length - 1 && left < 0.04 && Math.hypot(p.vx, p.vz) < 0.4) {
           there[i] = true;
           this.takes[i] = t - this.first;
         }
       });
       if (there.every(Boolean)) break;
-      now.forEach((p, i) => t >= ways[i]!.from && stride(p, ways[i]!, now.filter((_, j) => teamOf(j) === teamOf(i) && j !== i)[0]!));
+      now.forEach((p, i) => t >= ways[i]!.from && stride(p, t, ways[i]!, now.filter((_, j) => teamOf(j) === teamOf(i) && j !== i)[0]!));
     }
     there.forEach((yes, i) => {
       if (!yes) this.takes[i] = LONGEST;
@@ -88,6 +120,11 @@ export class Walk {
   starting(at: number): this {
     this.shift = at - this.first;
     return this;
+  }
+
+  /** Film time at which somebody got to the place where they stop on the way. */
+  arrives(seat: number): number {
+    return this.halted[seat]! + this.shift;
   }
 
   /** Film time at which somebody starts to walk. */
@@ -113,7 +150,7 @@ export class Walk {
 
   /** Whether they walk with their back to where they came from, and not a step or two with their eyes on the net. */
   turned(seat: number, t: number): boolean {
-    if (this.long[seat]! < SHORT || t < this.begins(seat)) return false;
+    if (this.long[seat]![t < this.arrives(seat) && this.halted[seat]! < Infinity ? 0 : 1] < SHORT || t < this.begins(seat)) return false;
     const [i, j, s] = this.find(seat, t);
     return this.keys[i + 4]! + (this.keys[j + 4]! - this.keys[i + 4]!) * s > 0.55;
   }
@@ -133,16 +170,18 @@ export class Walk {
 }
 
 /** One step on the way, around `mate`. */
-function stride(p: Step & { at: number }, w: Way, mate: Step): void {
+function stride(p: Step & { at: number }, t: number, w: Way, mate: Step): void {
   let to = w.via[p.at]!;
   let left = Math.hypot(to.x - p.x, to.z - p.z);
-  if (left < CORNER && p.at < w.via.length - 1) {
+  const halts = w.halt?.at === p.at;
+  if (left < CORNER && p.at < w.via.length - 1 && !halts) {
     p.at++;
     to = w.via[p.at]!;
     left = Math.hypot(to.x - p.x, to.z - p.z);
   }
   const last = p.at === w.via.length - 1;
-  const pace = last ? Math.min(w.pace, Math.sqrt(2 * STOPS * left), left * 4) : w.pace;
+  const goes = w.halt && p.at > w.halt.at ? w.halt.pace(t) : w.pace;
+  const pace = last || halts ? Math.min(goes, Math.sqrt(2 * (halts ? HALTS : w.halt ? ARRIVES : STOPS) * left), left * 4) : goes;
   let vx = left > 1e-4 ? ((to.x - p.x) / left) * pace : 0;
   let vz = left > 1e-4 ? ((to.z - p.z) / left) * pace : 0;
   const dx = p.x - mate.x;
@@ -158,7 +197,8 @@ function stride(p: Step & { at: number }, w: Way, mate: Step): void {
     [vx, vz] = [(vx - vz * aside) / long + (dx / off) * apart, (vz + vx * aside) / long + (dz / off) * apart];
   }
   const by = Math.hypot(vx - p.vx, vz - p.vz);
-  const most = (Math.hypot(p.vx, p.vz) > w.pace + 0.2 ? BRAKES : STARTS) * TICK;
+  const speed = Math.hypot(p.vx, p.vz);
+  const most = (speed > goes + 0.2 || (halts && speed > pace) ? BRAKES : w.halt ? SETS_OFF : STARTS) * TICK;
   const k = by > most ? most / by : 1;
   p.vx += (vx - p.vx) * k;
   p.vz += (vz - p.vz) * k;
@@ -198,41 +238,74 @@ export const outOf = ({ swapped }: Pick<Film, 'swapped'>): 1 | -1 => (swapped ? 
 const onSide = (seat: number, side: 1 | -1, p: P2): P2 => ({ x: p.x * side, z: -p.z * looks(seat) });
 
 const spot: Spot = { x: 0, y: 0, vx: 0, vy: 0 };
-const known = new WeakMap<Next, Walk>();
+/** All four on their way, and what happens to the ball meanwhile: null when it stays where it is. */
+export interface Pause { walk: Walk; bring: Bring | null }
+const known = new WeakMap<Next, Pause>();
 
 /** The walk after a point that is over, to the places of the next one or to the bench. Null when nothing comes after it. */
-export function walkAfter(film: Film): Walk | null {
+export const walkAfter = (film: Film): Walk | null => pauseAfter(film)?.walk ?? null;
+
+/** That walk, and who fetches the ball. */
+export function pauseAfter(film: Film): Pause | null {
   const { over, next } = film;
   if (!over || !next) return null;
   const had = known.get(next);
   if (had) return had;
   const five = fiveOf(film)!;
   const side = outOf(film);
-  // Whoever stands nearest to the way out goes first, and to the end of the bench.
+  const wins = (seat: number): boolean => over.winner === teamOf(seat);
+  const ready = (seat: number): number => (wins(seat) ? five.at + PARTS : over.at + LOST);
+  const startOf = (seat: number, at: number): Step & { out: boolean } => {
+    const mine = five.pair[seat % 2]!;
+    if (wins(seat)) return { x: mine.x, z: mine.z, vx: 0, vz: 0, out: false };
+    const { x, y, vx, vy, out = false } = place(film, seat, at, spot);
+    return { x, z: -y, vx, vz: -vy, out };
+  };
+  const errand = errandOf(film, (seat) => ({ ...startOf(seat, ready(seat)), at: ready(seat), yaw: baseYaw(seat) + (wins(seat) ? five.pair[seat % 2]!.turn : 0) }));
+  // Whoever stands nearest to the way out goes first, and to the end of the bench. But not whoever fetches the ball.
   const nearest = [0, 2].map((a) => {
-    const x = (seat: number): number => place(film, seat, over.at + 0.6, spot).x * side;
+    const x = (seat: number): number => (seat === errand?.seat ? -9 : place(film, seat, over.at + 0.6, spot).x * side);
     return x(a) > x(a + 1) ? a : a + 1;
   });
   const walk = new Walk([0, 1, 2, 3].map((seat): Way => {
-    const mine = over.winner === teamOf(seat) ? five.pair[seat % 2]! : null;
     const first = nearest.includes(seat);
-    const late = first ? 0 : 0.25;
-    const from = (mine ? five.at + PARTS : over.at + LOST) + late;
-    place(film, seat, from, spot);
-    const start = mine ? { x: mine.x, z: mine.z, vx: 0, vz: 0 } : { x: spot.x, z: -spot.y, vx: spot.vx, vz: -spot.vy };
+    const fetches = seat === errand?.seat;
+    const from = ready(seat) + (fetches && wins(seat) ? -0.15 : first || fetches ? 0 : 0.25);
+    const { out, ...start } = startOf(seat, from);
     const to = next.places[seat]!;
-    const out = !mine && (spot.out ?? false);
     const bench = onSide(seat, side, BENCH[first ? 1 : 0]!);
     // Whoever is still outside comes back in through the gate, except when the bench is on that side.
-    const via = [
-      ...(out && !(next.change && start.x * side > 0) ? gateway(Math.sign(start.x), facing(teamOf(seat))) : []),
-      ...(!next.change ? [{ x: to.x, z: -to.y }] : out && start.x * side > 0 ? [bench] : [...EXIT.map((p) => onSide(seat, side, p)), bench]),
-    ];
-    return { start, from, via, pace: next.change ? clamp(wayOf(start, via.slice(0, 2)) / OUT, ...PACE) : paceFor(wayOf(start, via)) };
+    const beside = out && next.change && start.x * side > 0 && !fetches;
+    const gate = out && !beside ? gateway(Math.sign(start.x), facing(teamOf(seat))) : [];
+    const on = !next.change ? [{ x: to.x, z: -to.y }] : beside ? [bench] : [...EXIT.map((p) => onSide(seat, side, p)), bench];
+    const pace = (at: P2, on: readonly P2[]): number => (next.change ? clamp(wayOf(at, on.slice(0, 2)) / OUT, ...PACE) : paceFor(wayOf(at, on)));
+    if (fetches) return fetching(errand!, start, from, gate, on, next.change ? pace : homeFor(1));
+    const via = [...gate, ...on];
+    return { start, from, via, pace: pace(start, via) };
   }));
-  known.set(next, walk);
-  return walk;
+  const pause = { walk, bring: errand && broughtOn(errand, walk) };
+  known.set(next, pause);
+  return pause;
 }
+
+/** How fast they go back from the ball. */
+const homeFor = (hurry: number) => (at: P2, on: readonly P2[]): number => Math.min(clamp(wayOf(at, on) / RETURN, PACE[0], RETURNS) * hurry, FETCHES);
+
+/** The way of somebody who goes past the ball first, and through the gate before that when they are outside. */
+function fetching(e: Errand, start: Step, from: number, gate: readonly P2[], on: readonly P2[], pace: (at: P2, on: readonly P2[]) => number, hurry = 1): Way {
+  const to = [...gate, e.stand];
+  const then = pace(e.stand, on);
+  let done = Infinity;
+  return {
+    start, from, via: [...to, ...on], pace: clamp((wayOf(start, to) / FETCH) * hurry, PACE[0], FETCHES),
+    halt: { at: gate.length, until: (t) => ((done = doneAt(e, t)), leavesAt(e, t)), pace: (t) => (t < done ? Math.min(then, GIVES) : then) },
+  };
+}
+const at: Step = { x: 0, z: 0, vx: 0, vz: 0 };
+const broughtOn = (e: Errand, walk: Walk): Bring | null => {
+  const arrives = walk.arrives(e.seat);
+  return arrives < Infinity ? bringOf(e, arrives, (seat, t) => ({ x: walk.at(seat, t, at).x, z: at.z })) : null;
+};
 
 /**
  * Film time at which a point has been shown: everybody has seen how it ended, and where they are going. The next one picks them up on the
@@ -254,11 +327,11 @@ const IN_VIEW = 2.3;
 
 /**
  * The walk to the places where a point starts. `now` is where everybody is, or null when we come back to them later: then they are on
- * the last part of the way from the bench.
+ * the last part of the way from the bench. `was` is what was happening to the ball, with the moment that is now at 0.
  */
-export function walkTo(places: readonly P2[], now: readonly Step[] | null, film: Pick<Film, 'swapped'>, hurry = 1): Walk {
+export function pauseTo(places: readonly P2[], now: readonly Step[] | null, film: Pick<Film, 'swapped'>, hurry = 1, was: Bring | null = null): Pause {
   const side = outOf(film);
-  return new Walk(places.map((to, seat): Way => {
+  const walk = new Walk(places.map((to, seat): Way => {
     let start = now?.[seat];
     if (!start) {
       const door = onSide(seat, side, EXIT[1]);
@@ -267,8 +340,21 @@ export function walkTo(places: readonly P2[], now: readonly Step[] | null, film:
       const [ux, uz] = [(to.x - door.x) / far, (to.z - door.z) / far];
       start = { x: to.x - ux * far * k, z: to.z - uz * far * k, vx: ux * 1.3, vz: uz * 1.3 };
     }
+    const pace = (at: P2, on: readonly P2[]): number => paceFor(wayOf(at, on)) * hurry;
+    if (was?.seat === seat && was.leaves > 0) {
+      // Still on the way to the ball, or busy with it.
+      const way = fetching(was, start, 0, [], [to], homeFor(hurry), hurry);
+      return was.arrives > 0 ? way : { ...way, via: [start, to], halt: { ...way.halt!, until: () => way.halt!.until(was.arrives) } };
+    }
     // Whoever is still outside from the last point comes in through the gate.
     const via = isOutside(start.x) ? [...gateway(Math.sign(start.x), Math.sign(to.z)), to] : [to];
-    return { start, from: 0, via, pace: paceFor(wayOf(start, via)) * hurry };
+    return { start, from: 0, via, pace: pace(start, via) };
   }));
+  if (!was) return { walk, bring: null };
+  // A ball that is in the air already goes on as it went.
+  if (!was.flight ? was.takes <= 0 : was.flight.goes <= 0) return { walk, bring: was };
+  return { walk, bring: was.arrives > 0 ? broughtOn(was, walk) : bringOf(was, was.arrives, (seat, t) => ({ x: walk.at(seat, t, at).x, z: at.z })) };
 }
+
+/** That walk, when nobody has a ball to bring. */
+export const walkTo = (...of: Parameters<typeof pauseTo>): Walk => pauseTo(...of).walk;

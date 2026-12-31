@@ -14,7 +14,7 @@ import { intoNet } from '../sim/shots.ts';
 import type { Choice, Rally, Reason, StrokeRecord } from '../sim/rally.ts';
 import { flairIn } from '../sim/players.ts';
 import { Rng } from '../sim/rng.ts';
-import { endsSwapped, type Score } from '../sim/score.ts';
+import { currentServer, endsSwapped, type Score } from '../sim/score.ts';
 import type { Risk, Shot } from '../sim/types.ts';
 import { trickFor, type Trick } from './tricks.ts';
 import { tryFor, type Try } from './tries.ts';
@@ -125,9 +125,10 @@ export interface Film {
   next: Next | null;
 }
 
-/** The next point: where everybody stands at the start of it, seat by seat, and whether the pairs change ends first. */
+/** The next point: where everybody stands at the start of it, seat by seat, who serves, and whether the pairs change ends first. */
 export interface Next {
   places: { x: number; y: number }[];
+  server: number;
   change: boolean;
 }
 
@@ -159,7 +160,7 @@ export function newFilm(r: Rally, swapped = false): Film {
 
 /** What comes after a point of this match that brings the score to `score`. */
 export function comingUp(m: Match, film: Film, score: Score): Next | null {
-  return score.winner === null ? { places: m.lineUp(score), change: endsSwapped(score) !== film.swapped } : null;
+  return score.winner === null ? { places: m.lineUp(score), server: currentServer(score), change: endsSwapped(score) !== film.swapped } : null;
 }
 
 /** Plays a choice in the rally and adds the stroke to the film. The rally must keep its history. */
@@ -542,7 +543,10 @@ export function riseOf(f: Flight): Rise {
   return { at: 'bounce', z: bounce };
 }
 
-const TAIL = 2.6;
+/** Seconds after it is dead in which a ball comes to rest, at the most. */
+const TAIL = 8;
+/** How hard the turf brakes a ball that rolls, in metres per second per second. */
+const ROLLS = 2.4;
 /** Closer to the net than this a ball is in it, and its place doesn't say any more from which side it came. */
 const AT_NET = 1e-4;
 
@@ -599,9 +603,11 @@ function roll(f: Flight, side: number, keys: number[], marks: Mark[]): void {
         [vx, vy] = [(vx - k * sx) / 0.78, (vy - k * sy) / 0.78];
         bites = false;
       }
+      const rolls = pz <= BALL_RADIUS && vz > -0.6;
+      const slower = rolls ? Math.max(0, 1 - (ROLLS * STEP) / Math.max(1e-6, Math.hypot(vx, vy))) : 0.78;
       vz = vz < -0.6 ? -vz * 0.6 : 0;
-      vx *= 0.78;
-      vy *= 0.78;
+      vx *= slower;
+      vy *= slower;
     }
     if (outside && inPost(x, y, z)) {
       [x, y] = [px, py];
@@ -635,6 +641,7 @@ function roll(f: Flight, side: number, keys: number[], marks: Mark[]): void {
       } else if (y * side < 0) side = -side;
     }
     keys.push(f.endT + t, x, y, z);
+    if (z <= BALL_RADIUS && Math.hypot(vx, vy, vz) < 1e-3) break;
   }
 }
 
