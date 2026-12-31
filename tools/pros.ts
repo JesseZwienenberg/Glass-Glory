@@ -4,7 +4,7 @@
  *   node tools/pros.ts --sheet [name]            every stat of everybody (or of one of them); what was set by hand has a *
  *   node tools/pros.ts <points> [part]           points between professionals, mixed with people of a known level without anything special, one line per four people
  *   node tools/pros.ts --fit <files...>          at which level somebody plays, at which they should, and the new `fit`
- *   node tools/pros.ts --pairs <matches> [part]  whole matches between the pairs that really play together
+ *   node tools/pros.ts --pairs <matches> [part] [name]   whole matches between the pairs that really play together, or only those of the pair with this name in it
  *
  * 120,000 points say it to about a point in a hundred, and take ten minutes on two cores. Whole matches between the pairs say more
  * about what is seen in the game: 18 of each, on three cores, take five minutes.
@@ -30,7 +30,7 @@ const goalOf = (k: Known): number => Math.round(100 * (k.level! - (PRO_FITS[k.id
 const [first, ...rest] = process.argv.slice(2);
 if (first === '--sheet') sheet(rest[0]);
 else if (first === '--fit') fit(rest);
-else if (first === '--pairs') pairs(Number(rest[0]), Number(rest[1] ?? 0));
+else if (first === '--pairs') pairs(Number(rest[0]), Number(rest[1] ?? 0), rest[2]);
 else play(Number(first), Number(rest[0] ?? 0));
 
 function sheet(name?: string): void {
@@ -142,14 +142,14 @@ function fit(files: string[]): void {
   }
 }
 
-function pairs(matches: number, part: number): void {
+function pairs(matches: number, part: number, name = ''): void {
   const by = new Map(PROFESSIONALS.map((k) => [k.id, k]));
   const list = PROFESSIONALS.filter((k) => k.partner && k.side === 'left').map((k) => ({ woman: k.woman, name: `${k.last} / ${by.get(k.partner!)!.last}`, pair: pairOf(personFrom(k), personFrom(by.get(k.partner!)!)) }));
   for (const women of [false, true]) {
     const those = list.filter((x) => !!x.woman === women);
     for (const [i, one] of those.entries())
       for (const [j, two] of those.entries()) {
-        if (j <= i) continue;
+        if (j <= i || !(one.name + two.name).includes(name)) continue;
         let won = 0;
         for (let n = 0; n < matches; n++) {
           const flip = n % 2 === 1;
