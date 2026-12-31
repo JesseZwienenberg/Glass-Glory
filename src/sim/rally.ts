@@ -1,8 +1,8 @@
 import { sideOf, zoneOf, type PointContext, type Seat } from './context.ts';
-import { FOLLOWS, Contact, FLIES, KINDS, Kind, followTo, awaits, findContacts, placeFor, scrambled, standAt, type ContactKind } from './contact.ts';
+import { EAGER, FOLLOWS, FRESH, Contact, FLIES, KINDS, Kind, followTo, awaits, findContacts, placeFor, scrambled, standAt, type ContactKind } from './contact.ts';
 import { HALF_WIDTH, facing, partnerOf, teamOf, type Team } from './court.ts';
 import { CRAFT, Rules } from './craft.ts';
-import { AS_USUAL, BACK, COVER, DASH, dashedAt, LOOKOUT, MID, NET, SHORT_LOB, TOGETHER, coverSpot, hasCalled, heldLine, homeOf, lineAfter, lineDepth, spotX, type Called, type Line, type Shout } from './formation.ts';
+import { AS_USUAL, BACK, COVER, DASH, SOONER, dashedAt, LOOKOUT, MID, NET, SHORT_LOB, TOGETHER, coverSpot, hasCalled, heldLine, homeOf, lineAfter, lineDepth, spotX, type Called, type Line, type Shout } from './formation.ts';
 import { AFTER, JOG, SWITCH, bodyAt, brake, calmly, inHaste, isOutside, jog, lightOf, sprint, FOOTWORK, setOff, swingOut, timeToReach, type Body, type Legs, type Spot } from './movement.ts';
 import { End, Flight, losesPoint, simulate, type EndKind, type Launch } from './physics.ts';
 import { Rng, hash } from './rng.ts';
@@ -27,6 +27,7 @@ import {
   type Spread,
   type Stroke,
   WORN,
+  MOVED,
 } from './shots.ts';
 import type { Risk, Shot } from './types.ts';
 
@@ -393,6 +394,8 @@ export class Rally {
   private readonly stands: (Line | null)[] = [null, null, null, null];
   /** How many balls in a row each pair has only just got back, see `WORN`. */
   readonly worn: [number, number] = [0, 0];
+  /** For every player how many balls in a row they have just had to run for, or `FRESH` when their partner played the last one of their pair: see `MOVED`. */
+  readonly chased = new Int32Array(4).fill(FRESH);
   /** Metres that the pair at the net steps in behind their last ball. */
   private closer = 0;
   /** Where they would be without a call, and whether everybody can see that their ball is going to be smashed. */
@@ -425,6 +428,7 @@ export class Rally {
     this.lastZone.fill(-1);
     this.lastSide.fill(-1);
     this.worn.fill(0);
+    this.chased.fill(FRESH);
     this.surprise = 1;
     this.between = 0;
     this.doubt = 0;
@@ -479,6 +483,7 @@ export class Rally {
     this.wish.set(o.wish);
     this.aims.set(o.aims);
     this.lastSide.set(o.lastSide);
+    this.chased.set(o.chased);
     for (let k = 0; k < 2; k++) {
       Object.assign(this.called[k]!, o.called[k]!);
       this.fromBack[k] = o.fromBack[k]!;
@@ -683,6 +688,10 @@ export class Rally {
     this.incoming = ch.shot;
     this.loose = this.contacts[ch.contact]!.lunge > 0;
     if (ctx.rules >= Rules.Tapped) this.worn[team] = Math.min(WORN.most, (this.worn[team] + 1) * inFull((scrambled(c) - WORN.from) / (WORN.to - WORN.from)));
+    if (ctx.rules >= Rules.Moved) {
+      this.chased[h] = c.moved > MOVED.counts ? Math.max(0, this.chased[h]!) + 1 : 0;
+      this.chased[partnerOf(h)] = FRESH;
+    }
     const lob = isLob(stroke.spec);
     if (-c.y * dir > 6 && !serving) {
       this.fromBack[team] = this.fromBack[team]! + 1;
@@ -1149,6 +1158,7 @@ export class Rally {
       if (!c.ok) continue;
       c.heavy = heavy;
       c.worn = this.worn[teamOf(i)];
+      c.chased = this.chased[i]!;
       gauge(player, c, this.ctx.rules);
     }
     return best;
@@ -1182,6 +1192,7 @@ export class Rally {
       if (!c.ok) continue;
       c.heavy = heavy;
       c.worn = this.worn[teamOf(mate)];
+      c.chased = this.chased[mate]!;
       gauge(player, c, this.ctx.rules);
     }
     this.move(mate, b);
@@ -1450,6 +1461,7 @@ export class Rally {
       if (o.ok) {
         o.heavy = stroke.heavy;
         o.worn = this.worn[team];
+        o.chased = this.chased[taker]!;
         this.contacts[k]!.copy(gauge(seats[taker]!.player, o, ctx.rules));
         if (o.comfort > bestScore) {
           bestScore = o.comfort;
@@ -1480,7 +1492,7 @@ export class Rally {
   /** The smash that somebody of the pair that waits runs in for, if there is one: see `DASH`. */
   private smashFor(): Contact | undefined {
     const near = dashedAt(this.ctx.rules, this.ctx.seats[this.hitter]!.green);
-    return [Kind.Overhead, Kind.High].map((k) => this.contacts[k]!).find((c) => c.ok && c.comfort >= DASH.comfort && Math.abs(c.y) <= near);
+    return [Kind.Overhead, Kind.High].map((k) => this.contacts[k]!).find((c) => c.ok && c.comfort >= (this.ctx.rules >= Rules.Eager && Math.abs(c.y) < SOONER.near ? SOONER.comfort : DASH.comfort) && Math.abs(c.y) <= near);
   }
   /** Whether one of this pair does that now. */
   private dashes(team: Team): boolean {
@@ -1505,7 +1517,7 @@ export class Rally {
       const [x, y] = [side * DASH.runs.x, -dir * DASH.runs.y];
       const soon = Math.max(b.since + b.delay, sees);
       const long = (at: number): number => timeToReach(setOff(b, legs, at, trial), legs, x, y);
-      const since = Math.max(soon, o.t + DASH.lands - long(soon));
+      const since = Math.max(soon, o.t + (ctx.rules >= Rules.Eager ? SOONER : DASH).lands - long(soon));
       const then = setOff(b, legs, since, newBody());
       then.tx = x;
       then.ty = y;
@@ -1514,7 +1526,7 @@ export class Rally {
     const across = on[0].side * o.x < on[1].side * o.x ? 0 : 1;
     const first = on[1 - across]!.at < on[across]!.at - DASH.sooner ? 1 - across : across;
     const goes = ({ i, then, at }: Dasher): boolean =>
-      at <= o.t + DASH.before && then.since <= o.t - DASH.ahead && (ctx.rules < Rules.Prompt || Math.abs(bodyAt(then, ctx.seats[i]!.legs, o.t, spot).y) <= DASH.past) && (i === this.steerable || (hash(this.seed, this.strokes, 13 + i) >>> 0) / 2 ** 32 < ctx.seats[i]!.alert);
+      at <= o.t + DASH.before && then.since <= o.t - DASH.ahead && (ctx.rules < Rules.Prompt || Math.abs(bodyAt(then, ctx.seats[i]!.legs, o.t, spot).y) <= (ctx.rules >= Rules.Eager ? SOONER : DASH).past) && (i === this.steerable || (hash(this.seed, this.strokes, 13 + i) >>> 0) / 2 ** 32 < ctx.seats[i]!.alert);
     const runs = on.map((d, k) => (k === first || both) && goes(d));
     if (!runs.some(Boolean)) return;
     on.forEach(({ i, then, side }, k) => {
@@ -1537,7 +1549,7 @@ export class Rally {
     const { bodies, ctx } = this;
     const dir = facing(team);
     // Whoever goes along with the ball to the gate shows where they are going before they run out.
-    const shows = ctx.rules >= Rules.Follow && o.off > 0 && Number.isNaN(o.alongX) ? FOLLOWS.late : 0;
+    const shows = ctx.rules >= Rules.Follow && o.off > 0 && Number.isNaN(o.alongX) ? (flight.eager ? EAGER : FOLLOWS).late : 0;
     const on = [team * 2, team * 2 + 1].map((i) => {
       const { legs } = ctx.seats[i]!;
       const b = bodies[i]!;

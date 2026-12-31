@@ -155,6 +155,10 @@ export const Rules = {
   Tapped: 61,
   /** A pair that waits sees when the others let a chance go by, above all the smash that one of them ran in for, and goes on to where it should be for what is left. See `ONWARD`. */
   Onward: 62,
+  /** A ball that somebody has to run for is harder to play well than one that comes to them, so the open side of the court is worth aiming at: see `MOVED`. */
+  Moved: 63,
+  /** Whoever stands at the back runs for a smash as soon as it is hit, and not after it has been to the glass. And one of the pair runs in before it more often, above all behind a really short lob. See `EAGER`. */
+  Eager: 64,
   /** A ball that is very low over the net clips the tape: it hops on another way than it was hit, or it drops down on either side, and nobody knows that before it does. See `TAPE`. */
   Tape: 65,
 } as const;

@@ -71,8 +71,10 @@ describe('whoever has run in for a smash', () => {
   test('gets to some of the ones on the far side, and most of those are still gone', () => {
     const gets = (all: Smash[]): number => share(all, (s) => s.got === s.runner);
     expect(gets(was)).toBeLessThan(0.12);
-    expect(gets(far)).toBeGreaterThan(gets(was) + 0.02);
-    expect(gets(far)).toBeLessThan(0.35);
+    expect(gets(smashes(0, 1500, Rules.Follow).filter((s) => !s.own))).toBeGreaterThan(gets(was) + 0.02);
+    // Since `Rules.Eager` they run in more often, and get to as many of them in all.
+    expect(gets(far)).toBeGreaterThan(0.03);
+    expect(gets(far)).toBeLessThan(0.2);
     expect(share(far, (s) => s.got < 0)).toBeGreaterThan(0.6);
   });
 

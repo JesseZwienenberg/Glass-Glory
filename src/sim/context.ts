@@ -199,6 +199,7 @@ export function playBy(ctx: PointContext, rules: Rules): void {
   ctx.physics.homes = rules >= Rules.Home;
   ctx.physics.prompt = rules >= Rules.Prompt;
   ctx.physics.follows = rules >= Rules.Follow;
+  ctx.physics.eager = rules >= Rules.Eager;
   ctx.physics.lands = rules >= Rules.Returns;
   ctx.physics.gated = rules >= Rules.Onward;
   ctx.physics.clips = rules >= Rules.Tape;
