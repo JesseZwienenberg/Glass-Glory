@@ -299,12 +299,14 @@ export interface Swing {
   from?: number;
 }
 
-/** After the first tap at `contact` another one, a bit softer, and then the racket stays there for a moment. */
+/** After the first tap at `contact` the racket comes well up again, or nobody sees it from behind the court, and down for a second one. There it stays for a moment. */
 export const tapsOn = (contact: Key): Key[] => [
-  { ...contact, u: 0.17, r: [contact.r[0], contact.r[1] + 0.1, contact.r[2] - 0.03], d: [contact.d[0], contact.d[1] + 0.42, contact.d[2]] },
-  { ...contact, u: 0.32 },
-  { ...contact, u: 0.5, r: [contact.r[0], contact.r[1] + 0.04, contact.r[2] - 0.03] },
+  { ...contact, u: SECOND * 0.5, r: [contact.r[0], contact.r[1] + 0.2, contact.r[2] - 0.06], d: [contact.d[0], contact.d[1] + 0.75, contact.d[2]] },
+  { ...contact, u: SECOND },
+  { ...contact, u: SECOND + 0.2, r: [contact.r[0], contact.r[1] + 0.04, contact.r[2] - 0.03] },
 ];
+/** Seconds between the two. */
+export const SECOND = 0.36;
 
 /** Seconds from the top at which an arm goes up in a jump for a ball that they don't get. The arm is up before they are at the top, and still up there when they come down again. It is made of the block of a high ball. */
 export const JUMPS_UP = -0.28;
