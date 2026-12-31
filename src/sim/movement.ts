@@ -137,6 +137,8 @@ export interface Body {
   keeps?: boolean;
   /** They were running there before the ball was hit and just run on, see `DASH`: no gliding and no turn. */
   on?: boolean;
+  /** That goes for a calm run as well. In points from before people had traits they stood somewhere else at once when that run began, half a metre away. */
+  whole?: boolean;
   /** They were on small steps when the ball was hit, 0 to 1, and can go any way from there: see `FOOTWORK`. */
   light?: number;
 }
@@ -148,6 +150,7 @@ const TURN = 0.1;
 const turnOf = (b: Body): number => (b.steered || b.on ? 0 : b.light ? TURN * (1 - FOOTWORK.less * b.light) : TURN);
 const slides = (b: Body): number => (b.light ? GLIDE * (1 - FOOTWORK.less * b.light) : GLIDE);
 const glideOf = (b: Body): number => (b.on ? 1 : slides(b));
+const easesOff = (b: Body): number => (b.on && b.whole ? 1 : slides(b));
 
 /** Share of the top speed for a run from depth `y` in direction (dx, dy). */
 const paceFor = (y: number, dy: number, dist: number, retreat: number): number =>
@@ -454,8 +457,8 @@ const strolls = (d: number, c: number, u: number, k = 1): number => d / c + c / 
 
 /** Fills `run`. */
 function wayOf(b: Body): typeof run {
-  const glide = b.delay * slides(b);
-  const had = b.delay > 0 ? slides(b) : 1;
+  const glide = b.delay * easesOff(b);
+  const had = b.delay > 0 ? easesOff(b) : 1;
   const [fx, fy] = [b.tx - b.x - b.vx * glide, b.ty - b.y - b.vy * glide];
   run.x = fx;
   run.y = fy;
@@ -512,7 +515,7 @@ function bodyAtEase(b: Body, dt: number, over: number, out: Spot): Spot {
   }
   const nx = d > 1e-6 ? x / d : 0;
   const ny = d > 1e-6 ? y / d : 0;
-  const glide = b.delay * slides(b);
+  const glide = b.delay * easesOff(b);
   const fades = b.keeps ? SWERVE : Math.min(SWERVE, over);
   const was = dt < fades ? 1 - dt / fades : 0;
   if (b.keeps) {
@@ -523,7 +526,7 @@ function bodyAtEase(b: Body, dt: number, over: number, out: Spot): Spot {
     out.vy = ny * v + wy * was * was;
   } else {
     // Before `Rules.Stride` it took them there and back again.
-    const had = b.delay > 0 ? slides(b) : 1;
+    const had = b.delay > 0 ? easesOff(b) : 1;
     const on = had * dt * was * was;
     const still = had * was * (1 - (3 * dt) / fades);
     out.x = b.x + b.vx * (glide + on) + nx * s;
@@ -653,6 +656,7 @@ export function setOff(b: Body, legs: Legs, at: number, out: Body): Body {
   out.pace = 1;
   out.over = 0;
   out.on = false;
+  out.whole = false;
   out.light = 0;
   return out;
 }
