@@ -427,9 +427,23 @@ The low ones that are left are mostly hit from 3.6 metres and further. **A ball 
 
 `Mind.sharp` is how much of a master's eye somebody has: all of it at level 0, none at level 8, and in between in proportion (`sharpnessOf` in `players.ts`). It does three things: they misjudge less (`noise`), think of more shots (`sight`), and look twice at every option that comes within `within` of the best one so far. The second look is a small neural network of 121 numbers in (the ball, the swing, the target, the best answer, where all four are and how good they are) and one out: what the option is worth. It adds and multiplies and nothing else, so it says the same on every device. Styles, nerves, tactics and what a pair has noticed count on top of it as before.
 
-It learns from what happens (`npm run train:insight`): positions from rallies at levels 0 to 6.5, 16 options in each, and every option played out twice with the same luck. Then it is fitted on the differences within a position, because the rest is luck. The second round plays the rallies with what the first one has learned. The more positions the better: NUMBERS.
+It learns from what happens (`npm run train:insight`): positions from rallies at levels 0 to 6.5, 16 options in each, and every option played out twice with the same luck. Then it is fitted on the differences within a position, because the rest is luck. The second round plays the rallies with what the first one has learned. The more positions the better, up to a point: a pair of level 0 with the network of 5,000 positions wins 63 points in 100 against the same pair without the eye, with 18,000 it is 68, and with 100,000 it still is. It learned from 34,000 positions with the rule of thumb and 65,000 with itself.
 
-TABLE
+Two things are not left to it. A boast off the own side glass counts for `sidewall` less than it wins, or they play it off nearly every ball beside the glass (80 times in 100 points), and an overhead that somebody has the time for close to the net is one to smash (`hammer`), and hard (`full`), because Jesse wants to see that. Neither costs them a point.
+
+| Between equals, before / now | Level 0 | Level 3 |
+| --- | --- | --- |
+| A pair with the eye of its level wins against the same pair without it | 68 in 100 points | 60 in 100 |
+| Strokes in a point | 9.0 / 10.3 | 8.5 / 9.0 |
+| Lobs that are smashed away at once, in 100 points | 13.6 / 6.4 | |
+| A lob within 5 m of the net that they have the time for: smashed | 96 / 94% | 60 / 71% |
+| Smashes that end the point at once, in 100 points | 39 / 29 | 7 / 9 |
+| How often the pair at the back gets to the net, in 100 points | 75 / 84 | 71 / 71 |
+| What "up" after every return wins more than waiting, in 100 points | 1 / 2 | 3 / 1 |
+| The better of two pairs a level apart (0 and 1, 3 and 4) | 61 / 63 | 61 / 64 |
+
+Levels 1, 2, 4, 5 and 6 win 65, 63, 57, 56 and 54 points in 100 against themselves without it. There are fewer smashes at level 0 because there are fewer bad lobs.
+
 
 **Qualities** (`qualities.ts`) are what makes two players of the same rating different: 19 numbers between -24 and 24, in points of an attribute, for the forehand and the backhand, balls before and after the glass, blocking hard balls (from 9 m/s at the racket, in full from 15: a bad blocker's ring is then almost twice as wide), legs, positional sense, and twelve shots apart. They follow from somebody's id and style, so nothing has to be stored and players in old careers have them too; `SimPlayer.qualities` overrules that. Better at one thing is worse at another, weighed by what each is worth in points at their level (`WORTH` and `worthAt`: quick legs count for four times as much at level 0 as at 5, a serve most at 2), so a rating keeps meaning the same. Measure `WORTH` again after every change to what a stroke costs: with the old numbers two pairs of one level could be 6 points in 100 apart, because a hard ball had become hard to block and blocking still counted for little. Whoever is played by hand has none: they are what their training made of them. Opponents find out during a match (`Memory.known`), and the AI aims at what it has found. No screen shows them.
 

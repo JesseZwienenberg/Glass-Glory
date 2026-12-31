@@ -246,7 +246,7 @@ if (!serve((job: Job) => ('look' in job ? look(job.look) : fit(job.fit))) && pro
       at += p.n;
     }
     console.log(`round ${round}: ${n / OPTIONS} positions`);
-    const [best] = (await parallel<Job, Fitted>(file, [1, 2].map((seed): Job => ({ fit: { x, y, seed, sizes: [LOOKS, 64, 32, 1], epochs, rate: 0.002 } })))).sort((a, b) => a.unknown - b.unknown);
+    const [best] = (await parallel<Job, Fitted>(file, [1, 2].map((seed): Job => ({ fit: { x, y, seed, sizes: [LOOKS, 32, 16, 1], epochs, rate: 0.002 } })))).sort((a, b) => a.unknown - b.unknown);
     console.log(`  error on the positions it learned from ${best!.known.toFixed(5)}, on new ones ${best!.unknown.toFixed(5)}`);
     net = best!.net;
   }

@@ -21,10 +21,10 @@ interface StyleSpec {
 
 /** The characters you meet on court. Each one is strong somewhere and beatable somewhere else. */
 export const STYLE_SPECS: Record<Style, StyleSpec> = {
-  allRounder: { attributes: {}, talent: [1.72, -0.002], taste: {}, bold: 0, rush: 0, netDepth: 3.2 },
+  allRounder: { attributes: {}, talent: [1.62, 0.011], taste: {}, bold: 0, rush: 0, netDepth: 3.2 },
   wall: {
     attributes: { glass: 16, stamina: 10, composure: 7, lob: 6, smash: -16, overhead: -9, net: -10, speed: -6 },
-    talent: [1.17, -0.381],
+    talent: [1.06, -0.253],
     taste: { lob: 0.03, smash: -0.04, kick: -0.04, drop: -0.03 },
     bold: -0.01,
     rush: -0.015,
@@ -32,7 +32,7 @@ export const STYLE_SPECS: Record<Style, StyleSpec> = {
   },
   netHunter: {
     attributes: { net: 16, overhead: 8, anticipation: 5, speed: 3, glass: -16, lob: -6, ground: -6 },
-    talent: [2.19, 0.195],
+    talent: [2.14, 0.064],
     taste: { volley: 0.03, chiquita: 0.03, bandeja: 0.02 },
     bold: 0.01,
     rush: 0.04,
@@ -40,7 +40,7 @@ export const STYLE_SPECS: Record<Style, StyleSpec> = {
   },
   lobber: {
     attributes: { lob: 18, touch: 6, composure: 6, glass: 4, smash: -14, ground: -10, speed: -4 },
-    talent: [1.19, -0.5],
+    talent: [1.39, -0.355],
     taste: { lob: 0.045, smash: -0.03 },
     bold: -0.01,
     rush: -0.02,
@@ -48,7 +48,7 @@ export const STYLE_SPECS: Record<Style, StyleSpec> = {
   },
   bomber: {
     attributes: { smash: 22, ground: 8, serve: 4, glass: -12, touch: -10, composure: -6, speed: -4 },
-    talent: [1.91, 0.248],
+    talent: [1.77, 0.148],
     taste: { smash: 0.06, kick: 0.05, ground: 0.02, chiquita: -0.03 },
     bold: 0.03,
     rush: 0.02,
@@ -56,7 +56,7 @@ export const STYLE_SPECS: Record<Style, StyleSpec> = {
   },
   exTennis: {
     attributes: { ground: 18, serve: 10, speed: 4, smash: 4, glass: -22, lob: -6, touch: -6 },
-    talent: [0.9, 0.207],
+    talent: [0.88, 0.043],
     taste: { ground: 0.05, bajada: 0.02, lob: -0.04, bandeja: -0.02 },
     bold: 0.01,
     rush: 0.06,
@@ -64,7 +64,7 @@ export const STYLE_SPECS: Record<Style, StyleSpec> = {
   },
   counterpuncher: {
     attributes: { speed: 14, anticipation: 10, glass: 5, smash: -14, net: -8, serve: -8, overhead: -6 },
-    talent: [0.93, -0.1],
+    talent: [1.27, -0.022],
     taste: { block: 0.02, chiquita: 0.03, smash: -0.02 },
     bold: -0.01,
     rush: -0.01,
@@ -72,7 +72,7 @@ export const STYLE_SPECS: Record<Style, StyleSpec> = {
   },
   magician: {
     attributes: { touch: 20, overhead: 10, lob: 5, net: 3, stamina: -12, composure: -6, speed: -5, ground: -5 },
-    talent: [2.52, -0.055],
+    talent: [2.67, -0.035],
     taste: { drop: 0.035, vibora: 0.03, rulo: 0.03, chiquita: 0.025 },
     bold: 0.01,
     rush: 0,
@@ -108,10 +108,15 @@ const TALENT_RAN: Record<Style, readonly [number, number]> = {
   allRounder: [1.75, -0.031], wall: [1.4, -0.221], netHunter: [1.6, 0.081], lobber: [1.3, -0.343],
   bomber: [2.2, 0.13], exTennis: [0.75, 0.105], counterpuncher: [1.17, -0.03], magician: [2.34, -0.08],
 };
+/** And until `Rules.Sharp`, when good players judged a ball hardly better than beginners. */
+const TALENT_DULL: Record<Style, readonly [number, number]> = {
+  allRounder: [1.72, -0.002], wall: [1.17, -0.381], netHunter: [2.19, 0.195], lobber: [1.19, -0.5],
+  bomber: [1.91, 0.248], exTennis: [0.9, 0.207], counterpuncher: [0.93, -0.1], magician: [2.52, -0.055],
+};
 
 /** What this style gets on top of the average attribute, so that a rating means the same for everybody. */
 export function talentOf(style: Style, rating: number, rules: Rules = NOW): number {
-  const [middle, perLevel] = rules < Rules.Reflex ? TALENT_BEFORE[style] : rules < Rules.Together ? TALENT_APART[style] : rules < Rules.Force ? TALENT_PASSED[style] : rules < Rules.Home ? TALENT_HUNG[style] : rules < Rules.Steps ? TALENT_RAN[style] : STYLE_SPECS[style].talent;
+  const [middle, perLevel] = rules < Rules.Reflex ? TALENT_BEFORE[style] : rules < Rules.Together ? TALENT_APART[style] : rules < Rules.Force ? TALENT_PASSED[style] : rules < Rules.Home ? TALENT_HUNG[style] : rules < Rules.Steps ? TALENT_RAN[style] : rules < Rules.Sharp ? TALENT_DULL[style] : STYLE_SPECS[style].talent;
   return middle + perLevel * (rating - 5);
 }
 

@@ -792,3 +792,5 @@ One line each: what was chosen, and why.
 - **A boast off the own side glass counts for a bit less than it wins** (`SHARP.sidewall`): otherwise they play it 80 times in 100 points, off nearly every ball beside the glass, and no real pair does that. It costs them nothing.
 - **A high ball close to the net counts for a bit more when it is smashed** (`SHARP.hammer`): at level 3 they had found out that a volley wins as much there, and Jesse wants bad lobs smashed. It costs them nothing either.
 - **They think longer, but only about options that look good at first**: a match between computer players of level 0 takes about twice as long to work out, one of level 6 a third more, and one of level 8 the same.
+- **Their smashes stay hard** (`SHARP.full`): they had also found out that a soft one from close to the net often wins as much. Jesse asked for the opposite, and it costs them nothing.
+- **The talents of the styles were set again** (`TALENT_DULL` keeps the old ones for older points): with a better judgement a patient style is worth a bit more, so a wall won 52 points in 100 at level 0 and an ex-tennis player 48.
