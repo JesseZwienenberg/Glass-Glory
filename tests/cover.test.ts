@@ -72,7 +72,8 @@ describe('partners cover for each other', () => {
 
   test('whoever takes a ball in the corner of the partner has that side from then on, until there is time to go back', () => {
     const n = { over: 0, covers: 0, back: 0 };
-    for (let seed = 1; seed <= 500; seed++) {
+    // Going back is rare: three times in 1,000 points.
+    for (let seed = 1; seed <= 1600; seed++) {
       const r = start(seed, 1);
       const homes = [0, 1, 2, 3].map((i) => Math.sign(r.ctx.seats[i]!.homeX));
       while (!r.over) {

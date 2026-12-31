@@ -1,8 +1,8 @@
-import { ARM, FOLLOWS, FLIES, HANGS, Kind, LEAP, MAX_HEIGHT, OVERHEAD_FROM, PREPARED, REFLEX, SHOOTS_UP, armTime, followTo, awaits, reflexOf, ripe, scantOf, lateFor, seesSmash, readBy, halfVolleyOf, heightOffGlass, heightScore, roomScore, spare, staysIn, steepOf, strayOf, type ContactKind } from './contact.ts';
+import { ARM, EAGER, FOLLOWS, FLIES, HANGS, Kind, LEAP, MAX_HEIGHT, OVERHEAD_FROM, PREPARED, REFLEX, SHOOTS_UP, armTime, followTo, awaits, reflexOf, ripe, scantOf, lateFor, seesSmash, readBy, halfVolleyOf, heightOffGlass, heightScore, roomScore, spare, staysIn, steepOf, strayOf, type ContactKind } from './contact.ts';
 import type { Seat } from './context.ts';
 import { HALF_WIDTH, OUTER_LENGTH, OUTER_WIDTH, facing, sideFenceHeight, sideGlassHeight } from './court.ts';
 import { alongWith, setOff, timeToReach, type Body } from './movement.ts';
-import { BALL_RADIUS, HELD_UP, WIRE, bites, climberOf, deadOf, glassAlong, glassBounceAt, glassLift, glassOn, glassShare, hardEnough, kicked, skimOf, slicerOf, type OffGlass, type Physics } from './physics.ts';
+import { BALL_RADIUS, HELD_UP, KICK, WIRE, bites, climberOf, deadOf, glassAlong, glassBounceAt, glassLift, glassOn, glassShare, hardEnough, kicked, skimOf, slicerOf, type OffGlass, type Physics } from './physics.ts';
 
 const G = 9.81;
 
@@ -345,7 +345,7 @@ export function foreseeReply(
       b.on = false;
     }
     const own = b.y < 0 ? -b.y : b.y;
-    // Nobody runs forward for a kick before it is off the glass, unless they were on the way.
+    // Nobody gets to a kick sooner than if they ran forward for it once it is off the glass, unless they were on the way.
     const sees = kick ? Math.max(b.delay, time + (toSide > toGlass && toSide < up ? toSide : toGlass) + seesSmash(b, lands, ph.prompt)) : 0;
     if (kick) setOff(b, legs, sees, chaser);
     if (home > 0 && legs.leap > 0 && homeZ < ARM.reach + LEAP.more * legs.leap) {
@@ -427,7 +427,7 @@ export function foreseeReply(
     const falls = exit.vd < 0 ? FLOATS : G;
     const waited = awaits(kick, b);
     const wary = ph.doubts * (1 - legs.eager);
-    const off = ph.lured ? Math.max(b.delay, exit.wallT + wary + (waited && ph.follows ? FOLLOWS.late * (1 - legs.eager) : 0)) : wary;
+    const off = ph.lured ? Math.max(b.delay, exit.wallT + wary + (waited && ph.follows ? (ph.eager && kick && cz > KICK.flat.high ? EAGER : FOLLOWS).late * (1 - legs.eager) : 0)) : wary;
     const from = ph.lured ? setOff(waited ? b : alongWith(b, exit.wallX, runner), legs, off, runner) : b;
     for (const z of OUT_THERE) {
       const s = (exit.vz + Math.sqrt(Math.max(0, exit.vz * exit.vz + 2 * falls * (exit.z + BALL_RADIUS - z)))) / falls;
