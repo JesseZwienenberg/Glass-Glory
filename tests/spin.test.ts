@@ -85,7 +85,7 @@ describe('more power', () => {
       if (room && c.rush < 0.5 && c.jam < 0.5 && c.reflex < 0.5 && c.lunge === 0) expect(dial[8]!.time, name).toBeLessThan(0.997 * dial[6]!.time);
     };
     // After the first forty only people with flair: nobody else has a shot between the legs.
-    for (let seed = 1; seed <= 90; seed++) {
+    for (let seed = 1; seed <= 140; seed++) {
       const r = new Rally(contextFor([8, 6, 4, 2][seed % 4]!, seed, seed > 40 ? 'magician' : undefined)).start(seed, seed % 4, seed % 2 === 0);
       while (!r.over) {
         const own = decide(r, newChoice());

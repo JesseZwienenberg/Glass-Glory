@@ -256,6 +256,8 @@ export function lateFor(depth: number, z: number, beside: number, speed: number)
 /** Where a player likes to have the ball. */
 const COMFORT_REACH = 0.7;
 
+/** Somebody whose partner played the last ball of their pair, see `Contact.chased`. */
+export const FRESH = -1;
 export class Contact {
   ok = false;
   kind: ContactKind = Kind.Ground;
@@ -302,6 +304,12 @@ export class Contact {
   pressed = 0;
   /** How many such balls in a row, low and fast or at full stretch, they and their partner have just had to get back before this one: see `WORN`. */
   worn = 0;
+  /** How many metres they had to run for it from where they were when it was hit, see `ranFor`. As long as nobody has worked that out it is neither a step nor a run. */
+  ran = 1.4;
+  /** How many balls in a row they have just had to run for before this one, or `FRESH` when their partner played the last one. */
+  chased = FRESH;
+  /** How much they are still on the run when they play it, 0 to about 1: see `MOVED` in `shots.ts`; filled in by `gauge`. */
+  moved = 0;
   /** It is a serve: whoever returns that stands ready for it. */
   served = false;
   /** What is left of those first two for a volley at the usual power, as a share, and what is left of `trouble` then; filled in by `gauge`. */
@@ -403,6 +411,9 @@ export class Contact {
     this.pinned = o.pinned;
     this.pressed = o.pressed;
     this.worn = o.worn;
+    this.ran = o.ran;
+    this.chased = o.chased;
+    this.moved = o.moved;
     this.served = o.served;
     this.kept = o.kept;
     this.eased = o.eased;
@@ -868,6 +879,7 @@ export function findContacts(
     const offset = (c.x - body.x - body.vx * body.delay) * right;
     const step = 0.15 + 0.7 * Math.min(1, c.slack / 0.7);
     c.beside = Math.abs(offset);
+    c.ran = ranFor(c.x - (trail?.[0] ?? body).x, c.y - (trail?.[0] ?? body).y);
     if (strays && c.turnT > 0 && strayedBy(f, strayed, legs, false) < c.t - seer.since - timeToReach(seer, legs, c.x, c.y, legs.stretch)) {
       const [goalX, goalY] = placeFor(body, legs, c);
       c.turnX = goalX - seer.x;
@@ -902,6 +914,9 @@ const RUNS = 3;
 const STOPPED = 1.1;
 const ROLLING = 0.55;
 const last: Spot = { x: 0, y: 0, vx: 0, vy: 0 };
+/** How far they have to run for a ball so far `across` the court and so far up or down it. Of a step into the ball or back from it only this share counts: that is still a stroke with both feet behind it. */
+const ALONG = 0.5;
+export const ranFor = (across: number, along: number): number => Math.hypot(across, ALONG * along);
 /**
  * How much somebody is still walking up to the net while they play a ball that takes `t` seconds, from 0 to 1. `at` is where they were when it was hit:
  * whoever stood still by then is ready for it. `now` is for somebody who is steered, who may just walk on until they have it.

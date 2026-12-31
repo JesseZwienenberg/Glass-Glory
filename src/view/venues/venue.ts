@@ -29,6 +29,10 @@ export interface Venue {
   wire: { color: string; opacity: number; near: number };
   glass: string;
   tape: { emissive: string; glow: number };
+  /** What is printed on the net, seen from either side: the picture is 10 metres wide and as high as the net. Without it the net is plain. */
+  print?: THREE.Texture;
+  /** The posts of the net, when they have a colour of their own. */
+  posts?: string;
   background: string;
   fog: string;
   /** Three lamps, brightest first, and the light from all around: from above, from below, how much. */
@@ -45,8 +49,8 @@ export interface Venue {
   day?: boolean;
   /** Shadows that lie on the court as long as the sun shines. */
   shade?: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
-  /** `hide` is 1 when nothing may stand in the way of the court. */
-  update?(hide: number): void;
+  /** `hide` is 1 when nothing may stand in the way of the court. `eye` is where the camera is, with ourselves always at z > 0. */
+  update?(hide: number, eye: THREE.Vector3): void;
   /** We look at the other end from now on, or at the first one again. */
   turn?(swapped: boolean): void;
   evening?(e: Evening): void;

@@ -1,5 +1,5 @@
 import { sideOf, zoneOf, type PointContext, type Seat } from './context.ts';
-import { Contact, KINDS, Kind, jamOf, pinnedOf, pressedOf, roomScore, rushOf, type ContactKind } from './contact.ts';
+import { Contact, FRESH, KINDS, Kind, jamOf, pinnedOf, pressedOf, ranFor, roomScore, rushOf, type ContactKind } from './contact.ts';
 import { GATE, GATE_HEIGHT, HALF_LENGTH, HALF_WIDTH, facing, SIDE_GLASS_FROM, netHeight, sideFenceHeight, teamOf } from './court.ts';
 import { FOOTWORK, lightOf, bodyAt, timeToReach, type Body, type Spot } from './movement.ts';
 import { OVERHEADS, OVERHEADS_CALM, OVERHEADS_HUNG, OVERHEADS_BEFORE, OVERHEADS_FREE, OVERHEADS_SELDOM, type Overheads, type Worth } from './overheadWeights.ts';
@@ -36,6 +36,9 @@ import {
   overSide,
   plainStroke,
   raised,
+  movedOf,
+  runsFor,
+  standsOf,
   comesUp,
   riskAt,
   shareToSide,
@@ -484,8 +487,28 @@ function weighArc(c: Contact, s: Stroke, tx: number, ty: number, strain: number)
   }
 }
 
+/**
+ * What it is worth that somebody has to run for the ball that `judge` has just looked at, and what it costs to play it to where they stand already (see `MOVED` in `shots.ts`): measured in rollouts, on top of what both looks see in it. Without this
+ * they kept volleying into the same corner, four times in a row in about three of 100 points.
+ */
+export const OPEN = { run: 0.09, stand: 0.035 };
+function openness(r: Rally): number {
+  const team = teamOf(r.hitter);
+  if (r.ctx.rules < Rules.Moved || reply.who < 0) return 0;
+  const runs = runsFor(reply.kind, reply.depth);
+  if (runs === 0) return 0;
+  const them = foes[(reply.who - (team === 0 ? 2 : 0)) as 0 | 1];
+  const ran = ranFor(reply.x - them.x, reply.depth - Math.abs(them.y));
+  return arc.inChance * reply.reach * (1 - reply.dropped) * (OPEN.run * runs * movedOf(ran, reply.slack, r.chased[reply.who]!) - (reply.kind === Kind.Volley ? 0 : OPEN.stand * standsOf(ran, reply.slack)));
+}
+
 /** The AI's own estimate for one option: the chance to win the point with it. */
 export function estimate(r: Rally, ch: Choice): number {
+  const v = firstLook(r, ch);
+  return v + openness(r);
+}
+/** The same without `openness`: what `insight.ts` was trained with. */
+function firstLook(r: Rally, ch: Choice): number {
   const seat = r.ctx.seats[r.hitter]!;
   const team = teamOf(r.hitter);
   const c = r.contacts[ch.contact]!;
@@ -521,7 +544,7 @@ const plain = (c: Contact, shot: Shot): boolean => caught(c) || intoNet(c, shot)
 export function notice(r: Rally, ch: Choice): boolean {
   const c = r.contacts[ch.contact]!;
   if (plain(c, ch.shot)) return false;
-  const first = estimate(r, ch);
+  const first = firstLook(r, ch);
   watch(r, c);
   lookAgain(stroke, ch.power ?? POWER_OF[ch.risk], ch.tx, comesDown(c, stroke, ch.ty), first);
   return true;
@@ -550,11 +573,11 @@ export const eyeOf = (r: Rally): number => (r.ctx.rules >= Rules.Sharp ? r.ctx.s
 export function estimateTwice(r: Rally, ch: Choice): number {
   const eye = eyeOf(r);
   const c = r.contacts[ch.contact]!;
-  const first = estimate(r, ch);
-  if (eye === 0 || plain(c, ch.shot)) return first;
+  const first = firstLook(r, ch);
+  if (eye === 0 || plain(c, ch.shot)) return first + openness(r);
   watch(r, c);
   const power = ch.power ?? POWER_OF[ch.risk];
-  return first + eye * (lookAgain(stroke, power, ch.tx, comesDown(c, stroke, ch.ty), first) + rather(r, c, stroke.spec, power) - first);
+  return openness(r) + first + eye * (lookAgain(stroke, power, ch.tx, comesDown(c, stroke, ch.ty), first) + rather(r, c, stroke.spec, power) - first);
 }
 
 const shotNoise = new Float64Array(SHOTS.length);
@@ -574,6 +597,13 @@ const FEET = 0.8;
  */
 const CALM: readonly Shot[] = ['bandeja', 'vibora'];
 const GAP = { from: 4.25, to: 5.5 };
+/** Where the open side is of whoever of the two at the back has played their last ball: this share of the way to their partner, and so many metres behind the net. */
+const INSIDE = { way: 0.4, deep: 6.8 };
+function insideOf(r: Rally, team: number): number {
+  const first = team === 0 ? 2 : 0;
+  const one = r.chased[first] === FRESH ? 1 : 0;
+  return foes[one].x + INSIDE.way * (foes[1 - one as 0 | 1].x - foes[one].x);
+}
 /** How close to the net both of them have to be for that. */
 const AT_NET = 5.5;
 
@@ -674,11 +704,13 @@ export function decide(r: Rally, out: Choice, habit: Habit | null = null): Choic
   const within = SHARP.within * (1 + 2 * sharp) / 3;
   let brightest = -9;
   const weighed = (c: Contact, k: ContactKind, power: number, tx: number, ty: number): number => {
-    const first = judge(ctx, team, c, stroke, k, tx, ty);
+    const raw = judge(ctx, team, c, stroke, k, tx, ty);
+    const open = openness(r);
+    const first = raw + open;
     if (first > brightest) brightest = first;
     if (deep === 0 || plain(c, stroke.spec.name)) return first;
     if (first < brightest - within) return first * (1 - deep) + (first - within / 2) * deep;
-    const more = lookAgain(stroke, power, tx, ty, first) + rather(r, c, stroke.spec, power);
+    const more = open + lookAgain(stroke, power, tx, ty, raw) + rather(r, c, stroke.spec, power);
     return first + deep * (more - first);
   };
   for (let k = 0; k < KINDS; k++) {
@@ -714,9 +746,12 @@ export function decide(r: Rally, out: Choice, habit: Habit | null = null): Choic
         const gap = ctx.rules >= Rules.Between && lobbed > 0 && CALM.includes(idea.as.name) && depth < GAP.to && Math.max(Math.abs(foes[0].y), Math.abs(foes[1].y)) < AT_NET ? 1 : 0;
         // And a ball that comes too hard or too soon for anything else goes back the way it came.
         const straight = c.stiff > STRAIGHT.from && STRAIGHT.shots.includes(idea.as.name) ? 1 : 0;
-        for (let i = 0; i < spots + outs + gap + straight; i++) {
+        // And a volley goes into the open side of whoever has just hit from a corner, so that they have to run again.
+        const inside = ctx.rules >= Rules.Moved && idea.as.name === 'volley' && Math.min(Math.abs(foes[0].y), Math.abs(foes[1].y)) > AT_NET ? 1 : 0;
+        for (let i = 0; i < spots + outs + gap + straight + inside; i++) {
           const inGap = gap === 1 && i === spots + outs;
           const back = straight === 1 && i === spots + outs + gap;
+          const past = inside === 1 && i === spots + outs + gap + straight;
           const sight = inGap ? sees * (1 - between(depth, GAP.from, GAP.to)) : sees;
           // There is only one thing to do with a ball that flies back, and nobody overlooks that.
           if (!caught(c) && rng.next() > sight) continue;
@@ -724,8 +759,8 @@ export function decide(r: Rally, out: Choice, habit: Habit | null = null): Choic
           if (at && Math.abs(at.y) > AT_NET) continue;
           const side = i === spots ? 1 : -1;
           const over = i < spots || i >= spots + outs ? null : i === spots + 2 ? ([homeward(c.x), HOMEWARD] as const) : outs === 3 ? outOver(c.x, side) : ([overSide(c.x, side), OVER_SIDE] as const);
-          const tx = back ? straightBack(c, STRAIGHT.deep) : inGap ? (foes[0].x + foes[1].x) / 2 : over ? over[0] : at ? at.x : targets[i]![0] * facing(team);
-          const ty = back ? STRAIGHT.deep * facing(team) : inGap ? (foes[0].y + foes[1].y) / 2 + FEET * facing(team) : over ? over[1] * facing(team) : at ? at.y + FEET * facing(team) : (targets[i]![1] + (targets[i]![1] > 8 ? deeper : 0)) * facing(team);
+          const tx = back ? straightBack(c, STRAIGHT.deep) : past ? insideOf(r, team) : inGap ? (foes[0].x + foes[1].x) / 2 : over ? over[0] : at ? at.x : targets[i]![0] * facing(team);
+          const ty = back ? STRAIGHT.deep * facing(team) : past ? INSIDE.deep * facing(team) : inGap ? (foes[0].y + foes[1].y) / 2 + FEET * facing(team) : over ? over[1] * facing(team) : at ? at.y + FEET * facing(team) : (targets[i]![1] + (targets[i]![1] > 8 ? deeper : 0)) * facing(team);
           const lands = comesDown(c, stroke, ty);
           weighArc(c, stroke, tx, lands, groove ? strainOf(r, seat, tx) : strain);
           let own =
