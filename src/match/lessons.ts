@@ -2,6 +2,7 @@
  * What there is to learn about a match, one thing at a time. A lesson waits for a ball that shows
  * what it is about, so it works in every match and with every version of the engine.
  */
+import { Kind } from '../sim/contact.ts';
 import { facing, partnerOf, teamOf } from '../sim/court.ts';
 import { previewShot } from '../sim/preview.ts';
 import type { Choice, Rally } from '../sim/rally.ts';
@@ -117,7 +118,8 @@ export const LESSONS: readonly Lesson[] = [
     tried: 'You see it in the ring. The small mark is your usual swing.',
   },
   {
-    id: 'later', title: 'You can wait', at: 'later', fits: (x) => playing(x) && x.later,
+    // Not with a weak ball that hangs above the net: that is the one to take at once.
+    id: 'later', title: 'You can wait', at: 'later', fits: (x) => playing(x) && x.later && !x.ways.some((w) => w.kind === Kind.Tap),
     text: 'Let it go by, and you hit it after the bounce or the glass. More time for you, and for them.',
   },
   {

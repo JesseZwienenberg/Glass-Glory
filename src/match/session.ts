@@ -11,7 +11,7 @@ import { Rally, newChoice, type Choice, type Reason } from '../sim/rally.ts';
 import { addPoint, cloneScore, currentServer, type Score } from '../sim/score.ts';
 import type { Shot } from '../sim/types.ts';
 import { call, claim, comingUp, expect, headed, newFilm, shoot, shootAgain, steer, turn, waits, wander, type Film, type Stroke } from './film.ts';
-import { WHENS, chancesOf, usualLine, whenOf, worthWaiting, type Chance, type When } from './options.ts';
+import { WHENS, chancesOf, easiestOf, usualLine, whenOf, worthWaiting, type Chance, type When } from './options.ts';
 
 /** Somebody steered me: when, in seconds after the hit, the place I went to from then on, and the share of my speed if I didn't run. */
 type Steered = [at: number, x: number, y: number, pace?: number];
@@ -541,7 +541,7 @@ export class Session {
   chances(r: Rally = this.rally!): Chance[] {
     const all = worthWaiting(chancesOf(r, this.gone));
     if (!this.easiest || all.length < 2) return all;
-    return [all.reduce((a, b) => (b.best.comfort > a.best.comfort ? b : a))];
+    return [easiestOf(all)];
   }
 
   /** Where I can wait at the net at film time `t`, because an opponent is out of the court for our ball and may hit it into that. */

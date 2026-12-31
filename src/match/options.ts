@@ -116,9 +116,13 @@ export function chancesOf(r: Rally, gone: ReadonlySet<When> = new Set()): Chance
 /** How much better a later moment has to be to wait for it without asking. */
 const CLEARLY = 0.15;
 
+/** A weak ball that I can tap out: there is little time for it, so it never looks easy, and still nothing that comes later is as good. */
+export const isTap = (c: Chance): boolean => c.best.kind === Kind.Tap;
 /** Without the moments that nobody would stop for: a racket that just gets to it, while the same ball is a lot easier a little later. */
 export const worthWaiting = (all: readonly Chance[]): Chance[] =>
-  all.filter((c, i) => c.best.comfort >= HARDLY || !all.slice(i + 1).some((x) => x.best.comfort > c.best.comfort + CLEARLY));
+  all.filter((c, i) => c.best.comfort >= HARDLY || isTap(c) || !all.slice(i + 1).some((x) => x.best.comfort > c.best.comfort + CLEARLY));
+/** The one of these for somebody who only stops once. */
+export const easiestOf = (all: readonly Chance[]): Chance => all.find(isTap) ?? all.reduce((a, b) => (b.best.comfort > a.best.comfort ? b : a));
 
 /** Whether I am asked about a ball taken this way: what I am never offered cannot be the answer to a puzzle. */
 export const offered = (r: Rally, kind: ContactKind): boolean =>
@@ -348,7 +352,7 @@ export function feelOf(c: Contact): 'Comfortable' | 'At full stretch' | 'No time
 export function describeContact(c: Contact): string {
   if (c.kind === Kind.Serve) return '';
   if (c.kind === Kind.Over) return `Just past the net, ${feelOf(c).toLowerCase()}`;
-  const side = c.kind === Kind.Overhead || (c.kind === Kind.High && !c.walls) ? 'Above your head' : passed(c.kind) ? 'Behind you' : c.kind === Kind.Leap ? 'With a jump' : c.forehand ? 'Forehand' : 'Backhand';
+  const side = c.kind === Kind.Overhead || (c.kind === Kind.High && !c.walls) ? 'Above your head' : passed(c.kind) ? 'Behind you' : c.kind === Kind.Leap ? 'With a jump' : c.kind === Kind.Tap ? 'Above the net' : c.forehand ? 'Forehand' : 'Backhand';
   const where = c.kind === Kind.Volley && c.z > OVERHEAD_FROM ? 'above your head' : c.z < 0.5 ? 'very low' : c.z < 0.85 ? 'low' : c.z > 1.5 && c.z <= OVERHEAD_FROM ? 'shoulder high' : height(c.z);
   return `${side}, ${where}, ${feelOf(c).toLowerCase()}`;
 }
