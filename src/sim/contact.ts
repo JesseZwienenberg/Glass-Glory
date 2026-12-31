@@ -311,6 +311,9 @@ export class Contact {
   unready = 0;
   /** And how much more than usual the best get behind one that they are ready for, as a share: see `LOADED` in `shots.ts`; filled in by `gauge`. */
   loaded = 0;
+  /** How little pace it brings that a stroke can use, 0 to 1, and how much weaker the side is that they hit it on, 0 on the forehand: see `UNAIDED` in `shots.ts`; filled in by `gauge`. */
+  dead = 0;
+  weak = 0;
   /** The chance that this ball never came: it has been to the wire of the fence, and that could have held it. */
   gamble = 0;
   /** Outside the court: when they set off for it, in seconds after the hit, and where across the court they expected it off the glass until then. */
@@ -408,6 +411,8 @@ export class Contact {
     this.eased = o.eased;
     this.unready = o.unready;
     this.loaded = o.loaded;
+    this.dead = o.dead;
+    this.weak = o.weak;
     this.gamble = o.gamble;
     this.off = o.off;
     this.alongX = o.alongX;

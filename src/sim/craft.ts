@@ -155,9 +155,14 @@ export const Rules = {
   Tapped: 61,
   /** A pair that waits sees when the others let a chance go by, above all the smash that one of them ran in for, and goes on to where it should be for what is left. See `ONWARD`. */
   Onward: 62,
+  /**
+   * A ball that has lost its pace gives nothing back, so a hard drive or bajada is only as hard as the arm makes it: a lot less on the backhand, and least of all on a backhand at the height of the chest.
+   * See `UNAIDED`.
+   */
+  Unaided: 66,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
-export const NOW: Rules = Rules.Onward;
+export const NOW: Rules = Rules.Unaided;
 
 /** The average attribute of a level 8 and of the very best, a level 0. */
 const NOVICE = 41;

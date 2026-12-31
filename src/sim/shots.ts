@@ -375,8 +375,10 @@ export interface Stroke {
   far: number;
   /** How much of a full swing it is for somebody who swings through a hard ball, 0 to 1: what that costs is where it goes, not how fast. */
   through: number;
-  /** The share of its pace that a volley has because it is hit harder than usual. */
+  /** The share of its pace that a volley has because it is hit harder than usual, and since `Rules.Unaided` everything else that has a dial of power. */
   extra: number;
+  /** The share of the pace of a bajada that it has more than a drive, and 0 for everything else. */
+  over: number;
   /** How much more slice there is on a volley than usual, from 0 to 1. */
   cut: number;
   /** How much harder than usual a drive is, from 0 to 1. */
@@ -389,7 +391,7 @@ export interface Stroke {
 /** Every other stroke. */
 const FINE = [1, 1, 1] as const;
 
-export const newStroke = (): Stroke => ({ spec: SHOT_SPECS.ground, pace: 0, margin: 0, apex: 0, spread: 1, absorb: 1, top: 0, side: 0, spin: 1, pull: 0, read: 1, recovery: 0, dip: 0, wobble: 1, heavy: 0, hand: 0, most: Infinity, far: 0, through: 0, extra: 0, cut: 0, drive: 0, gentle: 0, rough: FINE });
+export const newStroke = (): Stroke => ({ spec: SHOT_SPECS.ground, pace: 0, margin: 0, apex: 0, spread: 1, absorb: 1, top: 0, side: 0, spin: 1, pull: 0, read: 1, recovery: 0, dip: 0, wobble: 1, heavy: 0, hand: 0, most: Infinity, far: 0, through: 0, extra: 0, over: 0, cut: 0, drive: 0, gentle: 0, rough: FINE });
 
 /** What this swing becomes in these hands. `soft` says whether a drive with hardly any power is a drop shot, see `dropsFrom`. */
 export function strokeOf(k: Skills, ch: Swing, out: Stroke = newStroke(), soft = false): Stroke {
@@ -407,6 +409,8 @@ export function strokeOf(k: Skills, ch: Swing, out: Stroke = newStroke(), soft =
     plainStroke(k, SHOT_SPECS[ch.shot], swing, out);
     const pace = harder(swing.pace, k.stretch[id]!);
     out.pace = k.pace[id]! * pace;
+    if (k.rules >= Rules.Unaided && pace > 1) out.extra = 1 - 1 / pace;
+    if (ch.shot === 'bajada') out.over = Math.max(0, 1 - k.pace[SHOT_SPECS.ground.id]! / k.pace[id]!);
     // The price of a hard smash is for how hard it is, so an arm that does not get that far pays less of it.
     const hard = k.rules >= Rules.Craft && smashed(ch.shot);
     out.spread = k.spread[id]! * dearer(swing.spread, hard ? nerve * k.stretch[id]! : nerve);
@@ -488,6 +492,7 @@ export function plainStroke(k: Skills, spec: ShotSpec, swing: RiskSpec, out: Str
   out.far = dialsOf(k.rules).far.less[spec.name] ?? 0;
   out.through = 0;
   out.extra = 0;
+  out.over = 0;
   out.cut = 0;
   out.drive = 0;
   out.gentle = spec.name === 'chiquita' || spec.name === 'drop' ? 1 : 0;
@@ -537,6 +542,7 @@ function punchOf(skills: Skills, power: number, nerve: number, out: Stroke): voi
   out.far = dialsOf(skills.rules).far.less.volley ?? 0;
   out.through = 0;
   out.gentle = 0;
+  out.over = 0;
   out.extra = Math.max(0, 1 - (skills.pace[SHOT_SPECS.volley.id]! * punches[2]!.pace) / out.pace);
   out.rough = FINE;
 }
@@ -694,6 +700,8 @@ export function gauge(p: SimPlayer, c: Contact, rules: Rules = NOW): Contact {
   c.eased = 1;
   c.unready = 0;
   c.loaded = 0;
+  c.dead = 0;
+  c.weak = 0;
   c.rise = 0;
   c.midway = 0;
   c.stiff = 0;
@@ -796,6 +804,10 @@ export function gauge(p: SimPlayer, c: Contact, rules: Rules = NOW): Contact {
   }
   if (rules >= Rules.Home && c.kind === Kind.Overhead) c.unready = Math.min(1, Math.max(0, (READY.from - c.comfort) / (READY.from - READY.to), c.scant / READY.scant));
   if (rules >= Rules.Hammer && c.kind === Kind.Overhead) c.loaded = (rules >= Rules.Returns ? LOADED.more : LOADED.before) * (Math.max(0, 1 - green / LOADED.green) * (1 - c.unready));
+  if (rules >= Rules.Unaided && (c.kind === Kind.Ground || c.kind === Kind.Glass || c.kind === Kind.High)) {
+    c.dead = deadOf(c);
+    c.weak = c.forehand ? 0 : Math.min(UNAIDED.weak[1], Math.max(UNAIDED.weak[0], 1 + UNAIDED.gap * (gapOf(p, qualitiesOf(p, rules)) - UNAIDED.usual)));
+  }
   if (c.flair) m *= signed(c, c.flair);
   if (c.heavy !== 0) m *= 1 + c.heavy;
   const z = c.z;
@@ -975,8 +987,46 @@ export function spreadOf(factor: number, out: Spread, s: Pick<Stroke, 'dip' | 'w
 }
 const PLAINLY = { dip: 0, wobble: 1, most: Infinity, rough: FINE };
 
-/** A bajada is a smash on the forehand. On the backhand, at the height of the chest, nobody has that much to hit it with. */
+/** The same on the backhand in points from before `Rules.Unaided`: only for a bajada, and for every ball the same. */
 const HIGH_BACKHAND = 0.78;
+
+/**
+ * What a drive, a return or a bajada loses on a ball that brings no pace of its own (Jesse: "players should not be able to generate so much power out of nothing with a backhand bajada"). A ball that comes at them at `from` m/s or
+ * less gives nothing, and one that comes at `to` gives back the share `gives` of the loss. Off the back glass it goes the same way as the stroke, so there it never gives anything.
+ *
+ * Every pair is what goes off the usual pace, and what goes off everything that they hit it harder than that. On the forehand there is a full swing in any ball, `forehand`, and for a bajada from `above` on, where it is hit down from
+ * over the shoulder; `level` is what goes off that further down. On the backhand it depends on the height: `backhand` up to the first height of `hip`, `chest` from the second one up, where a one-handed arm has the least. There a
+ * bajada is a high drive with hardly more behind it, so `flat` of what it is faster than a drive is gone as well.
+ *
+ * Whoever has a bigger gap between the two sides than `usual` loses more, `gap` times as much for every point of it, and a player with a good backhand less, but never less or more than the two of `weak`. And a bit of what a harder
+ * swing gives is always left: nobody loses more of it than `most`, so the bar of the power never does nothing.
+ */
+export const UNAIDED = {
+  from: 5, to: 12, gives: 0.7,
+  forehand: [0, 0.12], level: [0.08, 0.3], above: 1.9,
+  backhand: [0.05, 0.5], chest: [0.18, 0.75], hip: [0.85, 1.2], flat: 0.8,
+  gap: 1.2, usual: 0.2, weak: [0.6, 1.3], most: 0.85,
+} as const;
+
+/** From this high off the glass it can be a bajada. */
+const BAJADA_FROM = 1.25;
+
+/** How little pace a ball brings that they can use, 0 to 1. */
+function deadOf(c: Contact): number {
+  const comes = c.vy * Math.sign(c.y);
+  return 1 - UNAIDED.gives * Math.min(1, Math.max(0, (comes - UNAIDED.from) / (UNAIDED.to - UNAIDED.from)));
+}
+
+/** The strokes that are a full swing at a ball after the bounce. */
+const swings = (shot: Shot): boolean => shot === 'ground' || shot === 'return' || shot === 'bajada';
+
+/** What a ball that brings too little pace of its own takes off a stroke, as a share: off a usual swing (`i` 0), or off all that they hit it harder than that (1). */
+export function missing(c: Contact, shot: Shot, i: 0 | 1): number {
+  if (c.dead === 0 || !swings(shot)) return 0;
+  const { forehand, level, above, backhand, chest, hip, most } = UNAIDED;
+  if (c.forehand) return c.dead * mix(forehand[i], level[i], shot === 'bajada' ? Math.min(1, Math.max(0, (above - c.z) / (above - BAJADA_FROM))) : 0);
+  return Math.min(most, c.dead * c.weak * mix(backhand[i], chest[i], Math.min(1, Math.max(0, (c.z - hip[0]) / (hip[1] - hip[0])))));
+}
 /** Outside they come running, and hit it as they pass it. */
 const ON_THE_RUN = 0.75;
 /** Into the net from behind it is a punch, because the net stops the ball: this many times as fast as a drop shot. */
@@ -998,7 +1048,7 @@ export const LOADED = { more: 0.12, before: 0.05, green: 0.4 };
 const STEPPED_IN = 1.15;
 
 /** Speed over the ground this player gives the shot, in m/s. */
-export function paceOf({ spec, pace, far, through, extra }: Stroke, c: Contact): number {
+export function paceOf({ spec, pace, far, through, extra, over }: Stroke, c: Contact): number {
   // An arm that is stretched all the way out can't swing, so more than the usual pace is not in it.
   let v = c.strained > 0 ? pace * (1 - STRAIN.pace * c.strained * extra) : pace;
   // No time means no swing, but a volley with everything in it hardly needs one.
@@ -1009,7 +1059,8 @@ export function paceOf({ spec, pace, far, through, extra }: Stroke, c: Contact):
   if (c.loaded > 0 && smashed(spec.name)) v *= 1 + c.loaded;
   // Whoever is on the way back hits it from behind the head.
   if (far) v -= far * Math.max(0, v - CRAFT.far.above) * Math.max(0, Math.min(CRAFT.far.to, Math.abs(c.y) - (c.arm && c.kind !== Kind.Volley ? ARM.back : 0)) - CRAFT.far.from);
-  if (c.skims && !c.forehand && spec.name === 'bajada') v *= HIGH_BACKHAND;
+  if (c.dead > 0) v *= (1 - (1 - extra) * missing(c, spec.name, 0) - extra * missing(c, spec.name, 1)) * (c.forehand ? 1 : 1 - UNAIDED.flat * over);
+  else if (c.skims && !c.forehand && spec.name === 'bajada') v *= HIGH_BACKHAND;
   if (c.flair && c.kind === Kind.Volley && Math.abs(c.y) < AT_NET) v *= c.flair.net.pace;
   if (c.kind === Kind.Outside) v *= intoNet(c, spec.name) ? INTO_NET : ON_THE_RUN;
   if (c.kind === Kind.Tap) v *= STEPPED_IN;
@@ -1360,7 +1411,7 @@ function usualShots(c: Contact, isReturn: boolean): readonly ShotSpec[] {
     default:
       if (isReturn) return RETURN;
       // A bajada is for a ball that comes back high off the glass behind them.
-      if (c.z > 1.25 && depth < 8.6 && !c.aside) return GLASS_HIGH;
+      if (c.z > BAJADA_FROM && depth < 8.6 && !c.aside) return GLASS_HIGH;
       return depth > 8.4 && turnsAway(c) ? GLASS_TIGHT : GLASS;
   }
 }
