@@ -243,7 +243,7 @@ test('the lesson about spin waits for a shot that has slice, so it never comes u
       const shots = shotsAt(d.ways);
       const other = shots.find((x) => ['bandeja', 'volley', 'ground'].includes(x));
       // The lesson comes with what stands ready, and waits until I have picked something.
-      if (!shots.includes('smash') || !other || p.hint.value || d.choice.shot === 'smash' || !dialsOn(d.choice.shot)) return;
+      if (!shots.includes('smash') || !other || p.hint.value || isSmash(d.choice.shot) || !dialsOn(d.choice.shot)) return;
       p.pickShot('smash');
       expect(title(p)).not.toBe('Spin');
       p.setSpin(0.5);
