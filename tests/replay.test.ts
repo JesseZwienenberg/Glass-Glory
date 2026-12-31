@@ -48,11 +48,11 @@ function points(setup: MatchSetup): Film[] {
 const magicians = (seed: number): MatchSetup => {
   const setup = setupFor(seed);
   const pair = (p: typeof setup.pairs[0]): typeof p => ({ ...p, players: [show(p.players[0]), show(p.players[1])] });
-  const show = ({ id, name, side }: typeof setup.pairs[0]['players'][0]): typeof setup.pairs[0]['players'][0] => makePlayer({ id, name, rating: 6.5, side, style: 'magician' });
+  const show = ({ id, name, side }: typeof setup.pairs[0]['players'][0]): typeof setup.pairs[0]['players'][0] => makePlayer({ id, name, rating: 6.5, side, traits: ['flair'] });
   return { ...setup, pairs: [pair(setup.pairs[0]), pair(setup.pairs[1])] };
 };
 const ordinary = [1, 2].flatMap((seed) => points(setupFor(seed, 0)));
-const special = [...[9, 10, 11, 12, 14, 15, 16, 17].flatMap((seed) => points(setupFor(seed, 0))), ...[1, 2, 3].flatMap((seed) => points(magicians(seed)))].filter((f) => momentsOf(f).length > 0);
+const special = [...[9, 10, 11, 12, 13, 14, 15, 16].flatMap((seed) => points(setupFor(seed, 0))), ...[1, 2, 3].flatMap((seed) => points(magicians(seed)))].filter((f) => momentsOf(f).length > 0);
 
 describe('what is worth seeing again', () => {
   const stroke = (trick: Trick | null = null, kind: number = Kind.Glass, hitter = 0): Stroke => ({ hitter, trick, contact: { kind } } as unknown as Stroke);

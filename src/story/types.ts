@@ -2,6 +2,7 @@
  * The data of the story: what an event looks like in `src/content`, and what a career remembers.
  * Everything under "In the save" is plain JSON. See `docs/STORY.md`.
  */
+import type { Trait } from '../sim/traits.ts';
 import type { SimPlayer } from '../sim/types.ts';
 import type { SessionSave } from '../match/session.ts';
 import type { Attribute, Effect, Side } from '../career/types.ts';
@@ -146,11 +147,13 @@ export interface RivalSpec {
   about: string;
   /** When they turn up, for whom it matters. `{age}` in a text is how old they are by now. */
   age?: number;
+  /** The kind of player, and what they are known for. */
   style: SimPlayer['style'];
+  traits: readonly Trait[];
   /** 'mine' and 'other' depend on the side of the player. */
   side: Side | 'other';
   personality: Personality;
-  /** Attribute points around their own average, instead of what the style says. */
+  /** Attribute points around their own average, instead of what the traits say. */
   shape?: Partial<Record<Attribute, number>>;
   /** Attribute points on top, when a shape wins less than its average promises. Measured with the engine. */
   talent?: number;

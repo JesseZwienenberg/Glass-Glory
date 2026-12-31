@@ -48,6 +48,7 @@ describe('the decision screen', () => {
     let n = 0;
     let warned = 0;
     let other = 0;
+    let [fine, better] = [0, 0];
     for (const { r } of moments(match)) {
       const c = startChoice(r);
       const way = waysOf(r).find((w) => w.kind === c.contact)!;
@@ -63,8 +64,14 @@ describe('the decision screen', () => {
       // At full stretch, or off my own glass when it has passed me, it is about getting the ball back, and any ball is a gift from there.
       if (easy(c) && r.contacts[c.contact]!.lunge === 0 && c.contact !== Kind.Behind) warned++;
       if (easy(plain)) other++;
-      else if (previewShot(r, plain).chanceIn >= 0.7) expect(c).toEqual(plain);
+      else if (previewShot(r, plain).chanceIn >= 0.7) {
+        fine++;
+        // Even at this level they have a bit of an eye for a better one, see `STANDS`.
+        if (c.shot !== plain.shot || c.tx !== plain.tx || c.ty !== plain.ty) better++;
+        else expect(c).toEqual(plain);
+      }
     }
+    expect(better).toBeLessThan(0.1 * fine);
     expect(sum / n).toBeGreaterThan(0.75);
     expect(other).toBeGreaterThan(0);
     expect(warned).toBeLessThanOrEqual(Math.max(1, 0.02 * n));

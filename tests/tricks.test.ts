@@ -6,7 +6,8 @@ import { Restraint, TRICK_TEXT, trickFor, tricksFor, type Occasion, type Trick }
 import { Kind } from '../src/sim/contact.ts';
 import type { MatchSetup } from '../src/sim/match.ts';
 import { flairIn, makePlayer } from '../src/sim/players.ts';
-import { STYLES, type Shot, type SimPlayer } from '../src/sim/types.ts';
+import { TRAITS } from '../src/sim/traits.ts';
+import type { Shot, SimPlayer } from '../src/sim/types.ts';
 import { setupFor, stepOn } from './helpers.ts';
 
 const names = { me: 0, names: ['You', 'Bea', 'Cas', 'Dee'] };
@@ -30,18 +31,18 @@ const everybody = (seed: number, change: (p: SimPlayer) => SimPlayer): MatchSetu
   const pair = (p: typeof a): typeof a => ({ ...p, players: [change(p.players[0]), change(p.players[1])] });
   return { ...setup, pairs: [pair(a), pair(b)] };
 };
-const magician = (p: SimPlayer): SimPlayer => makePlayer({ id: p.id, name: p.name, rating: 6.5, side: p.side, style: 'magician' });
+const magician = (p: SimPlayer): SimPlayer => makePlayer({ id: p.id, name: p.name, rating: 6.5, side: p.side, traits: ['flair'] });
 const shows = Array.from({ length: 12 }, (_, i) => i + 1).map((seed) => films(everybody(seed, magician)));
 /** What is only for show. A ball between the legs is a shot of its own: see `legs.test.ts`. */
 const tricksIn = (f: Film): Trick[] => f.strokes.flatMap((s) => (s.shot === 'tweener' ? [] : s.trick ?? []));
 
 describe('who shows off', () => {
-  test('magicians always have flair, and nobody else without a touch far above the rest', () => {
-    for (const style of STYLES) {
-      const p = makePlayer({ id: 'p', name: 'P', rating: 6.5, side: 'left', style });
-      if (style === 'magician') expect(flairIn(p)).toBeGreaterThan(0.7);
+  test('whoever is known for it always has flair, and nobody else without a touch far above the rest', () => {
+    for (const t of TRAITS) {
+      const p = makePlayer({ id: 'p', name: 'P', rating: 6.5, side: 'left', traits: [t] });
+      if (t === 'flair') expect(flairIn(p)).toBeGreaterThan(0.7);
       const plain = { ...p, attributes: { ...p.attributes, touch: 40 } };
-      if (style !== 'magician') expect(flairIn(plain)).toBe(0);
+      if (t !== 'flair') expect(flairIn(plain)).toBe(0);
       expect(flairIn({ ...p, attributes: { ...p.attributes, touch: 100 } })).toBeGreaterThan(0.5);
     }
   });

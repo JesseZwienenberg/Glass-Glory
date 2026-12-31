@@ -66,8 +66,9 @@ describe('a ball that somebody only just does not get', () => {
   });
 
   test('is also one that drops dead off the side fence in front of whoever ran to it: they don\'t stand and look', () => {
-    const fence = tried.get(0)!.filter((t) => t.last && t.it.how === 'reach' && diesOffFence(t.film, t.i));
-    expect((100 * fence.length) / POINTS).toBeGreaterThan(1);
+    const fence = all.filter((t) => t.last && t.it.how === 'reach' && diesOffFence(t.film, t.i));
+    expect((100 * fence.length) / all.length).toBeGreaterThan(1);
+    expect(fence.length).toBeGreaterThan(5);
     // Not at one that is already at their feet.
     for (const { film, seat, at, it } of fence) {
       place(film, seat, at, spot);

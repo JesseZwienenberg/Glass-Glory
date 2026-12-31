@@ -105,7 +105,7 @@ export const POINTS_PER_LEVEL = attributeLevel(0) - attributeLevel(1);
  * How strong somebody really is, on the scale of the rating. The rating follows from results and
  * may lag behind.
  */
-export const trueLevel = (p: SimPlayer): number => levelOf(p.attributes, p.style);
+export const trueLevel = (p: SimPlayer): number => levelOf(p.attributes, p);
 
 /** The same player with every attribute moved by `points`. */
 export function shifted(p: SimPlayer, points: number, only: (k: keyof Attributes) => boolean = () => true): SimPlayer {

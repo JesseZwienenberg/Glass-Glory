@@ -75,7 +75,7 @@ describe('estimates', () => {
 });
 
 describe('scouting', () => {
-  const p = makePlayer({ id: 'somebody', rating: 5, style: 'exTennis' });
+  const p = makePlayer({ id: 'somebody', rating: 5, style: 'exTennis', traits: ['tennisPlayer', 'glassShy'] });
 
   test('fills in the picture step by step', () => {
     expect(notesOn(p, 0)).toEqual([]);

@@ -422,11 +422,12 @@ export function foreseeReply(
       const reflex = ph.human && bk[j] === Kind.Ground ? reflexOf(bt[j]! - read - armTime(Math.min(legs.stretch, Math.hypot(x - b.x, d - own)), z), ph.ready) : 0;
       offer(bk[j]! as ContactKind, i, slack, x, d, z, bs[j]!, roomScore(x, d), bt[j]! - time, reflex);
     }
-    if (over === 0 || !ph.outside || (ph.prompt && staysIn(kick, b))) continue;
+    if (over === 0 || !ph.outside || (ph.prompt && !legs.bold && staysIn(kick, b))) continue;
     const { exit } = reply;
     const falls = exit.vd < 0 ? FLOATS : G;
     const waited = awaits(kick, b);
-    const off = ph.lured ? Math.max(b.delay, exit.wallT + ph.doubts + (waited && ph.follows ? (ph.eager && kick && cz > KICK.flat.high ? EAGER : FOLLOWS).late : 0)) : ph.doubts;
+    const wary = ph.doubts * (1 - legs.eager);
+    const off = ph.lured ? Math.max(b.delay, exit.wallT + wary + (waited && ph.follows ? (ph.eager && kick && cz > KICK.flat.high ? EAGER : FOLLOWS).late * (1 - legs.eager) : 0)) : wary;
     const from = ph.lured ? setOff(waited ? b : alongWith(b, exit.wallX, runner), legs, off, runner) : b;
     for (const z of OUT_THERE) {
       const s = (exit.vz + Math.sqrt(Math.max(0, exit.vz * exit.vz + 2 * falls * (exit.z + BALL_RADIUS - z)))) / falls;

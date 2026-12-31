@@ -3,7 +3,7 @@ import { callNames, firstName } from '../../career/people.ts';
 import type { Career, Season } from '../../career/types.ts';
 import { ME } from '../../career/types.ts';
 import type { Attribute } from '../../sim/types.ts';
-import { TRAIT_TEXT } from '../../data/shots.ts';
+import { ATTRIBUTE_TEXT } from '../../data/shots.ts';
 import type { Member } from '../../team/types.ts';
 import type { ScoutNote } from '../../team/scouting.ts';
 
@@ -40,7 +40,7 @@ export const moodWords = (v: number): { text: string; good: boolean } | null =>
 export const formWords = (v: number): { text: string; good: boolean } | null =>
   v >= 0.25 ? { text: 'In form', good: true } : v <= -0.25 ? { text: 'Out of form', good: false } : null;
 
-export const noteWords = (n: ScoutNote): string => (n.strong ? TRAIT_TEXT[n.attribute].strong : TRAIT_TEXT[n.attribute].weak);
+export const noteWords = (n: ScoutNote): string => (n.strong ? ATTRIBUTE_TEXT[n.attribute].strong : ATTRIBUTE_TEXT[n.attribute].weak);
 
 export const nth = (n: number): string => `${n}${n === 1 ? 'st' : n === 2 ? 'nd' : n === 3 ? 'rd' : 'th'}`;
 

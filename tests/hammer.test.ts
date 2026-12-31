@@ -21,10 +21,10 @@ interface Ball {
 }
 
 /** Every lob that somebody had the time to smash, in points between equals, with what they did and who won the point. */
-function lobs(rating: number, points: number, rules: Rules = NOW): Ball[] {
+function lobs(rating: number, points: number, rules: Rules = NOW, plain = false): Ball[] {
   const out: Ball[] = [];
   for (let seed = 1; seed <= points; seed++) {
-    const p = (k: number) => makePlayer({ id: `s${seed}-${k}`, rating });
+    const p = (k: number) => makePlayer({ id: `s${seed}-${k}`, rating, ...(plain && { traits: null }) });
     const ctx = contextOf([{ players: [p(0), p(1)], chemistry: 0.5, tactic: 'balanced' }, { players: [p(2), p(3)], chemistry: 0.5, tactic: 'balanced' }], mindOf);
     playBy(ctx, rules);
     const r = new Rally(ctx).start(seed, seed % 4, seed % 2 === 0);
@@ -88,7 +88,8 @@ describe('a lob that a level 0 has time for', () => {
 
 describe('the extra behind a smash', () => {
   test('is for the best, for a ball that they are ready for, and not in older points', () => {
-    const loaded = (rating: number, rules: Rules = NOW, points = 80): number[] => between(lobs(rating, points, rules), 0, 7).map((b) => b.r.contacts[Kind.Overhead]!.loaded);
+    // Of people without traits: a Smasher has the arm of somebody better.
+    const loaded = (rating: number, rules: Rules = NOW, points = 80): number[] => between(lobs(rating, points, rules, true), 0, 7).map((b) => b.r.contacts[Kind.Overhead]!.loaded);
     expect(Math.max(...loaded(0))).toBeGreaterThan(0.9 * LOADED.more);
     expect(Math.max(...loaded(2))).toBeLessThan(0.6 * LOADED.more);
     expect(Math.max(...loaded(5))).toBe(0);

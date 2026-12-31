@@ -4,10 +4,11 @@ import { HANGS } from './contact.ts';
 import { PRACTICE, WONDER, leapOf, legsOf, type Legs } from './movement.ts';
 import { DOUBTS, HOLD, NORMAL_CONDITIONS, physicsOf, type Conditions, type Physics } from './physics.ts';
 import { flairIn } from './players.ts';
-import { qualitiesOf, qualityIn } from './qualities.ts';
+import { qualitiesOf, qualityIn, type Qualities } from './qualities.ts';
 import { racketOn } from './racket.ts';
 import { flairOf, signaturesOn, type Flair } from './signature.ts';
 import { SHOT_SPECS, skillsOf, strainFactor, type Skills } from './shots.ts';
+import { mannerAt, mannerOf, type Manner } from './traits.ts';
 import { SHOTS, type Attributes, type Shot, type SimPair, type SimPlayer, type Tactic } from './types.ts';
 
 /** How somebody thinks. Good players see the right shot more often; styles have a favourite answer. */
@@ -43,8 +44,12 @@ export interface Seat {
   green: number;
   /** How often they think of waiting at the net for a ball that an opponent fetches outside, from 0 to 1. */
   alert: number;
-  /** What their signatures do, or null without any. */
+  /** What their signatures and their traits do with their body, or null without any. */
   flair: Flair | null;
+  /** How they play because of what they are known for, or null for somebody who isn't known for anything. */
+  manner: Manner | null;
+  /** How far somebody who can't stand losing is beside themselves, 0 to 1: see `Course`. */
+  hot: number;
   /** The appetites from `mind`, by shot id. */
   taste: Float64Array;
   fatigue: number;
@@ -84,6 +89,22 @@ export function sideOf(team: number, tx: number): 0 | 1 | 2 {
 
 export const newMemory = (): Memory => ({ lobRate: 0.35, zones: new Array<number>(ZONES).fill(0), known: [0, 0], aims: new Array<number>(6).fill(1 / 3) });
 
+/** How the match went so far, for whoever lets that get to them: how many points there were, and how many of them each pair has just lost in a row. */
+export interface Course {
+  played: number;
+  lost: readonly [number, number];
+}
+/** Nothing special: warm, and not on a bad run. */
+export const HALFWAY: Course = { played: 45, lost: [0, 0] };
+/** In points: when somebody who starts slowly has got going, and from when to when somebody who can go on forever gets better than they were. */
+const GOING = { slow: 45, from: 60, to: 130 };
+/** How many points in a row somebody loses before they mind, and at how many they have lost their head. And how much wider their strokes go then. */
+const STEAMS = { from: 1, to: 4, wide: 0.12 };
+const heatOf = (m: Manner | null, course: Course, team: number): number => (m && m.hot > 0 ? m.hot * Math.max(0, Math.min(1, (course.lost[team as 0 | 1] - STEAMS.from) / (STEAMS.to - STEAMS.from))) : 0);
+/** What that does to the spread. */
+const moodOf = (m: Manner | null, course: Course, hot: number): number =>
+  m ? (1 + STEAMS.wide * hot) * (1 + m.cold * Math.max(0, 1 - course.played / GOING.slow)) * (1 - m.warm * Math.max(0, Math.min(1, (course.played - GOING.from) / (GOING.to - GOING.from)))) : 1;
+
 /** Everything that stays the same during one point. */
 export interface PointContext {
   physics: Physics;
@@ -100,43 +121,60 @@ export interface PointContext {
   beliefs: [Attributes[], Attributes[]];
   /** Leverage of this point, 0 to 1. */
   pressure: number;
+  course: Course;
 }
 
-export function seatOf(player: SimPlayer, index: number, mind: Mind, fatigue = 0, pressure = 0, rules: Rules = NOW): Seat {
+export function seatOf(player: SimPlayer, index: number, mind: Mind, fatigue = 0, pressure = 0, rules: Rules = NOW, course: Course = HALFWAY): Seat {
   const q = qualitiesOf(player, rules);
   const taste = new Float64Array(SHOTS.length);
   for (const name of SHOTS) taste[SHOT_SPECS[name].id] = (mind.taste[name] ?? 0) + CRAFT.taste * qualityIn(q, name);
   const claim = player.side === 'left' ? 1 : -1;
   const flair = flairOf(player);
+  const manner = mannerAt(mannerOf(player), player.level ?? player.rating);
+  const hot = heatOf(manner, course, teamOf(index));
   return {
     index,
     player,
     flair,
+    manner,
+    hot,
     claim,
     mind,
     skills: skillsOf(player.attributes, player.racket, flair, player.leftHanded, rules, q),
     sense: rules >= Rules.Craft ? q.position : 0,
     green: greenOf(player.attributes),
-    alert: alertOf(player.attributes),
+    alert: alertOf(player.attributes, q.smashDefence) * (1 - (manner?.rooted ?? 0)),
     taste,
     fatigue,
-    legs: legsWith(player, fatigue, flair, rules, q.legs),
-    strain: strainWith(player.attributes, fatigue, pressure, flair, rules),
+    legs: legsWith(player, fatigue, flair, rules, q, manner),
+    strain: strainWith(player.attributes, fatigue, pressure, flair, rules) * moodOf(manner, course, hot),
     // A step towards the backhand side, so more balls arrive on the forehand.
     homeX: facing(teamOf(index)) * ((index % 2 === 0 ? -1 : 1) * (2.45 - 0.08 * claim) - (player.leftHanded ? -0.15 : 0.15)),
   };
 }
 
-/** Nearly always at level 0, half of the time at level 4 and hardly ever at level 8. */
-const alertOf = (a: Attributes): number => Math.max(0.05, Math.min(0.95, 1 - 0.95 * greenOf(a)));
+/** Nearly always at level 0, half of the time at level 4 and hardly ever at level 8, and more often for whoever is `good` at getting a smash back. */
+const alertOf = (a: Attributes, good: number): number => Math.max(0.05, Math.min(0.95, 1 - 0.95 * greenOf(a) + 0.012 * good));
 
+/** How much of the doubt about a ball that may leave the court 20 points of getting smashes back take away, and the most and the least that anybody has left of it. */
+const EAGER = { by: 0.25, most: 0.9, least: -0.4 };
+
+/** What somebody who is known for it has more of a master's way with a weak ball that hangs over the net, and how much sooner they see it. */
+const SURE = { leaps: 0.5, sooner: 0.6 };
 /** The legs of a player, and what they dare to do with them. */
-const legsWith = (p: SimPlayer, fatigue: number, flair: Flair | null, rules: Rules, by: number): Seat['legs'] => {
-  const legs = legsOf(p.attributes, fatigue, flair, rules, by);
+const legsWith = (p: SimPlayer, fatigue: number, flair: Flair | null, rules: Rules, q: Qualities, m: Manner | null): Seat['legs'] => {
+  const legs = legsOf(p.attributes, fatigue, flair, rules, q.legs);
   if (rules >= Rules.Legs) legs.showy = flairIn(p);
   if (rules >= Rules.Tap) [legs.leap, legs.wonder] = [leapOf(p.attributes, rules), WONDER.now];
+  if (m && legs.leap >= 0) legs.leap += (1 - legs.leap) * SURE.leaps * m.taps;
   if (rules >= Rules.Practice) legs.unsure = PRACTICE.takes * (1 - legs.leap);
   if (rules >= Rules.Tapped && legs.leap > 0) legs.taps = HANGS.sees + HANGS.more * (1 - legs.leap);
+  legs.eager = Math.max(EAGER.least, Math.min(EAGER.most, (m?.eager ?? 0) + (EAGER.by * q.smashDefence) / 20));
+  if (m) {
+    legs.bold = m.runsOut;
+    legs.taps *= 1 - SURE.sooner * m.taps;
+    legs.nimble = Math.max(legs.nimble, m.nimble);
+  }
   return legs;
 };
 
@@ -147,18 +185,25 @@ const strainWith = (a: Attributes, fatigue: number, pressure: number, flair: Fla
     : strainFactor(a, { fatigue, pressure }, rules);
 
 /** Updates what changes from point to point. */
-export function refreshSeat(s: Seat, fatigue: number, pressure: number): void {
+export function refreshSeat(s: Seat, fatigue: number, pressure: number, course: Course = HALFWAY): void {
   s.fatigue = fatigue;
-  s.legs = legsWith(s.player, fatigue, s.flair, s.skills.rules, qualitiesOf(s.player, s.skills.rules).legs);
-  s.strain = strainWith(s.player.attributes, fatigue, pressure, s.flair, s.skills.rules);
+  s.legs = legsWith(s.player, fatigue, s.flair, s.skills.rules, qualitiesOf(s.player, s.skills.rules), s.manner);
+  s.hot = heatOf(s.manner, course, teamOf(s.index));
+  s.strain = strainWith(s.player.attributes, fatigue, pressure, s.flair, s.skills.rules) * moodOf(s.manner, course, s.hot);
 }
 
 /** A lower rating is a better player. */
 const guardOf = (p: SimPair, first: number): number =>
   p.tactic === 'protectPartner' ? first + (p.players[1].rating < p.players[0].rating ? 1 : 0) : -1;
 
+/** What a point of teamwork adds to that, for the two of them together. */
+const FITS_IN = 0.008;
 /** How well a pair plays together. Some people fit in with anybody. */
-const bondOf = (p: SimPair): number => Math.max(p.chemistry, ...p.players.map((x) => flairOf(x)?.bond ?? 0));
+function bondOf(p: SimPair): number {
+  const bond = Math.max(p.chemistry, ...p.players.map((x) => flairOf(x)?.bond ?? 0));
+  const good = (qualitiesOf(p.players[0]).teamwork + qualitiesOf(p.players[1]).teamwork) / 2;
+  return good === 0 ? bond : Math.max(0, Math.min(1, bond + FITS_IN * good));
+}
 
 /** A player with what they brought, as it is on this evening. */
 const tonight = (p: SimPlayer, c: Conditions): SimPlayer =>
@@ -209,7 +254,7 @@ export function playBy(ctx: PointContext, rules: Rules): void {
     const q = qualitiesOf(player, rules);
     s.skills = skillsOf(player.attributes, player.racket, s.flair, player.leftHanded, rules, q);
     s.sense = rules >= Rules.Craft ? q.position : 0;
-    refreshSeat(s, s.fatigue, ctx.pressure);
+    refreshSeat(s, s.fatigue, ctx.pressure, ctx.course);
   }
 }
 
@@ -234,5 +279,6 @@ export function contextOf(
     memory: [newMemory(), newMemory()],
     beliefs: [[...attributes], [...attributes]],
     pressure: 0,
+    course: HALFWAY,
   };
 }

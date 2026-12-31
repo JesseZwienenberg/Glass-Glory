@@ -5,13 +5,16 @@
  * A match holds a `SessionSave`, and so does a career in every place of `LIVES` in `src/save/file.ts`
  * (`day`, `tournament`, `story.showdown`): a change to that format needs a step in both lists. The number of a career is also `CAREER_VERSION`, and its steps set `version`.
  */
+import { withTraits } from '../career/older.ts';
+import type { Career } from '../career/types.ts';
+
 type Step = (old: unknown) => unknown;
 
 /** Step i turns version i + 1 into version i + 2. */
 const STEPS: Record<string, readonly Step[]> = {
   match: [],
   settings: [],
-  career: [],
+  career: [(old) => withTraits(old as Career)],
   puzzles: [],
 };
 

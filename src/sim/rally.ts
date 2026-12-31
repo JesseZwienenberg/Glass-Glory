@@ -2,7 +2,7 @@ import { sideOf, zoneOf, type PointContext, type Seat } from './context.ts';
 import { EAGER, FOLLOWS, FRESH, Contact, FLIES, KINDS, Kind, followTo, awaits, chanceOf, findContacts, placeFor, scrambled, standAt, type ContactKind } from './contact.ts';
 import { HALF_WIDTH, facing, partnerOf, teamOf, type Team } from './court.ts';
 import { CRAFT, Rules } from './craft.ts';
-import { AS_USUAL, BACK, COVER, DASH, SOONER, dashedAt, LOOKOUT, MID, NET, SHORT_LOB, TOGETHER, coverSpot, hasCalled, heldLine, homeOf, lineAfter, lineDepth, spotX, type Called, type Line, type Shout } from './formation.ts';
+import { AS_USUAL, BACK, COVER, DASH, SOONER, dashedAt, LOOKOUT, MID, MID_DEPTH, NET, SHORT_LOB, TOGETHER, coverSpot, hasCalled, heldLine, homeOf, lineAfter, lineDepth, spotX, type Called, type Line, type Shout } from './formation.ts';
 import { AFTER, JOG, SWITCH, bodyAt, brake, calmly, inHaste, isOutside, jog, lightOf, sprint, FOOTWORK, setOff, swingOut, timeToReach, type Body, type Legs, type Spot } from './movement.ts';
 import { End, Flight, losesPoint, simulate, type EndKind, type Launch } from './physics.ts';
 import { Rng, hash } from './rng.ts';
@@ -175,6 +175,10 @@ export function awaited(ctx: PointContext, c: Contact, b: Pick<Body, 'x' | 'y'>,
 
 /** How much more of the middle belongs to somebody who calls every ball. */
 const CALLED = 0.12;
+/** How much closer to the middle somebody stands who stays at the back when their partner goes to the net, as a share. */
+const ALONE = 0.55;
+/** How much less of a ball is theirs for somebody who hardly moves, when it is `to` metres away or more and their partner can get there too. */
+const LAZY = { from: 1, to: 3.5, less: 0.5 };
 /** How comfortable a ball has to be before the stronger player takes it from the partner. */
 const MINE = 0.65;
 
@@ -578,7 +582,8 @@ export class Rally {
     const x = dir * side * 1.15;
     this.place(server, x, -dir * SERVE_DEPTH);
     const mate = partnerOf(server);
-    this.place(mate, spotX(ctx, mate, NET, 0), -dir * lineDepth(ctx, mate, NET));
+    const line = this.ownLine(mate, NET);
+    this.place(mate, spotX(ctx, mate, line, 0), -dir * lineDepth(ctx, mate, line));
     const receiver = this.receiver;
     this.place(receiver, ctx.seats[receiver]!.homeX * 1.12, dir * 8.4);
     const other = partnerOf(receiver);
@@ -875,7 +880,7 @@ export class Rally {
     const { ctx, hitter } = this;
     const c = this.called[teamOf(hitter)];
     const mate = partnerOf(hitter);
-    if (-Math.sign(homeOf(ctx, hitter, c.crossed)) * o.x < COVER.over) return;
+    if (-Math.sign(homeOf(ctx, hitter, c.crossed)) * o.x < COVER.over || (ctx.seats[mate]!.manner?.still && mate !== this.steerable)) return;
     const b = this.bodies[mate]!;
     if (timeToReach(b, ctx.seats[mate]!.legs, 0, b.y) > o.t + COVER.time) return;
     c.crossed = !c.crossed;
@@ -888,6 +893,16 @@ export class Rally {
     const { x } = bestIn(list);
     const over = -Math.sign(homeOf(this.ctx, i, this.called[teamOf(i)].crossed)) * x - COVER.from;
     return 1 - COVER.less * Math.max(0, Math.min(COVER.most, over));
+  }
+
+  /** How much more or less than anybody player `i` wants a ball that their partner can take as well: some take everything in the middle, and some don't run for what isn't theirs. */
+  private fancies(i: number, list: readonly Contact[]): number {
+    const { manner } = this.ctx.seats[i]!;
+    if (!manner || i === this.steerable) return 1;
+    const b = this.bodies[i]!;
+    const o = bestIn(list);
+    const far = manner.rooted ? manner.rooted * inFull((Math.hypot(o.x - b.x, o.y - b.y) - LAZY.from) / (LAZY.to - LAZY.from)) : 0;
+    return (1 + manner.claims * middleness(list)) * (1 - LAZY.less * far);
   }
 
   /** A ball that takes one of them across is the best moment of all to change sides. */
@@ -1146,6 +1161,13 @@ export class Rally {
     const { line, crossed } = this.called[teamOf(mate)];
     const side = Math.sign(homeOf(ctx, mate, true));
     coverSpot(ctx, mate, o.x, o.y, cover, { line, crossed: crossed && !(o.x * side > IN_THE_WAY && this.bodies[mate]!.x * side < 0) });
+    const { manner } = ctx.seats[mate]!;
+    if (manner && mate !== this.steerable && line === null) {
+      const near = Math.abs(bodyAt(this.bodyOf(mate, at), ctx.seats[mate]!.legs, at, spot).y);
+      const own = manner.still ? (near < MID_DEPTH ? NET : BACK) : manner.stays > 0 && near > MID_DEPTH ? BACK : manner.up > 0 && near < MID_DEPTH ? NET : null;
+      if (own !== null) cover.y = Math.sign(cover.y) * lineDepth(ctx, mate, own);
+      if (manner.still) cover.x = homeOf(ctx, mate, crossed) * (own === NET ? TOGETHER.width : 1);
+    }
     if (ctx.rules < Rules.Stride || line !== BACK) return;
     // Who wants to stay back doesn't come forward because the other one has to.
     const depth = Math.min(Math.abs(bodyAt(this.bodyOf(mate, at), ctx.seats[mate]!.legs, at, spot).y), lineDepth(ctx, mate, BACK));
@@ -1272,11 +1294,29 @@ export class Rally {
       }
       const lost = Math.max(0, mind.lost - CRAFT.sense.lost * sense);
       // Whoever has heard where to go knows.
-      const at = called === null && roll < lost ? MID : line;
-      b.tx = Math.max(-4.2, Math.min(4.2, spotX(ctx, i, at, landX, crossed) + wobble * (0.25 + lost * 2 + offOf(sense))));
+      const sent = called === null && roll < lost ? MID : line;
+      const at = called === null ? this.ownLine(i, sent, lob && landDepth < SHORT_LOB) : line;
+      const still = ctx.seats[i]!.manner?.still === true;
+      // Alone at the back somebody has to be able to get to both corners.
+      const alone = at === BACK && sent !== BACK ? ALONE : 1;
+      b.tx = Math.max(-4.2, Math.min(4.2, spotX(ctx, i, at, landX, crossed) * alone + (still ? 0 : wobble * (0.25 + lost * 2 + offOf(sense)))));
       b.ty = -dir * lineDepth(ctx, i, at, landX, crossed);
       this.stands[i] = at;
     }
+  }
+
+  /**
+   * The line that player `i` goes to when their pair goes to `line`: most people go along, but some are always at the net, some never leave the back, and whoever hardly moves goes nowhere in between. Not behind a lob that is
+   * `exposed`: nobody runs into a smash. Whoever is played by hand has that in their own hands.
+   */
+  private ownLine(i: number, line: Line, exposed = false): Line {
+    const { manner } = this.ctx.seats[i]!;
+    if (!manner || i === this.steerable) return line;
+    const luck = (): number => (hash(this.seed, this.strokes, 40 + i) >>> 0) / 2 ** 32;
+    if (manner.still && line === MID) return Math.abs(this.bodies[i]!.y) < MID_DEPTH ? NET : BACK;
+    if (line !== BACK && manner.stays > 0 && luck() < manner.stays) return BACK;
+    if (line !== NET && !exposed && manner.up > 0 && luck() < manner.up) return NET;
+    return line;
   }
 
   /** The pair that has just hit sees where the others are going to play the ball, and goes along with it: a ball across the court ends up further aside than where it lands. */
@@ -1429,6 +1469,10 @@ export class Rally {
       sameHabit = middle > 0.3 && seats[a]!.claim === seats[b]!.claim;
       ua *= 1 + CALLED * voices[0] * middle;
       ub *= 1 + CALLED * voices[1] * middle;
+    }
+    if (receiver < 0 && ua > 0 && ub > 0) {
+      ua *= this.fancies(a, optionsA);
+      ub *= this.fancies(b, optionsB);
     }
     // A ball in the corner of the partner is theirs, unless somebody has agreed to take them all.
     if (ctx.rules >= Rules.Cover && receiver < 0 && guard < 0 && ua > 0 && ub > 0) {

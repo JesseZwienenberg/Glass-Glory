@@ -62,6 +62,8 @@ export interface MatchState {
   zones: [number[], number[]];
   known: [[number, number], [number, number]];
   aims?: [number[], number[]];
+  /** How many points each pair has just lost in a row. */
+  lost?: [number, number];
 }
 
 /** Chance per point for team 0 from the ratings. Only used to measure how much a point matters. */
@@ -121,6 +123,7 @@ export class Match {
   readonly rally: Rally;
   private readonly conditions: Conditions;
   private readonly fatigue = [0, 0, 0, 0];
+  private lost: [number, number] = [0, 0];
   private readonly choice = newChoice();
   private swapped = false;
   private counted = false;
@@ -203,6 +206,7 @@ export class Match {
       this.fatigue[i] = Math.min(1, this.fatigue[i]! + rally.run[i]! * 0.00025 * cost * heat);
     }
     this.learn();
+    this.lost = rally.winner === 0 ? [0, this.lost[1] + 1] : [this.lost[0] + 1, 0];
     addPoint(this.score, rally.winner);
     this.updateBeliefs();
   }
@@ -261,7 +265,8 @@ export class Match {
 
   private refresh(pressure: number, rules: Rules = NOW): void {
     this.ctx.pressure = pressure;
-    this.ctx.seats.forEach((s, i) => refreshSeat(s, this.fatigue[i]!, pressure));
+    this.ctx.course = { played: this.score.played, lost: this.lost };
+    this.ctx.seats.forEach((s, i) => refreshSeat(s, this.fatigue[i]!, pressure, this.ctx.course));
     // The wind stays where it is while the players change ends.
     const swapped = (rules < Rules.Ends ? endsBefore : endsSwapped)(this.score);
     if (swapped !== this.swapped) {
@@ -281,6 +286,7 @@ export class Match {
       zones: [[...memory[0].zones], [...memory[1].zones]],
       known: [[...memory[0].known], [...memory[1].known]],
       aims: [[...memory[0].aims], [...memory[1].aims]],
+      lost: [...this.lost],
     };
   }
 
@@ -288,6 +294,7 @@ export class Match {
     this.score = cloneScore(s.score);
     this.keyPoints = s.keyPoints;
     s.fatigue.forEach((f, i) => (this.fatigue[i] = f));
+    if (s.lost) this.lost = [...s.lost];
     for (const t of [0, 1] as const) {
       const m = this.ctx.memory[t];
       m.lobRate = s.lobRate[t];
@@ -320,7 +327,7 @@ export function asKnownBy(ctx: PointContext, team: Team): PointContext {
     seats: ctx.seats.map((s, i) => {
       if (i < first || i > first + 1) return s;
       const player = { ...s.player, attributes: ctx.beliefs[team][i]!, qualities: faded(qualitiesOf(s.player), ctx.memory[team].known[(i - first) as 0 | 1]) };
-      return seatOf(player, i, s.mind, s.fatigue, ctx.pressure, ctx.rules);
+      return seatOf(player, i, s.mind, s.fatigue, ctx.pressure, ctx.rules, ctx.course);
     }),
   };
 }

@@ -58,6 +58,7 @@ import {
   type Stroke,
   type Swing,
 } from './shots.ts';
+import { never, spinBy, type Manner } from './traits.ts';
 import { SHOTS, type Shot } from './types.ts';
 
 const G = 9.81;
@@ -680,6 +681,60 @@ const showsOff = (r: Rally, { legs }: Seat): boolean => r.contacts[Kind.Legs]!.o
 /** How often somebody with all the flair in the world does. */
 const DARES = 0.5;
 
+/** Shots that somebody really hits, so that hitting them harder says something. */
+const DRIVEN: ReadonlySet<Shot> = new Set<Shot>(['ground', 'return', 'bajada', 'volley', 'bandeja', 'vibora', 'smash', 'kick']);
+/** From how far from the net on a ball is one from the back, for whoever only wants to keep it in play there. */
+const FROM_THE_BACK = 5.5;
+/** What somebody wants on top of that who is beside themselves, like the same things in `Manner`, and how much more they misjudge. */
+const FUMES = { swing: 0.12, punch: 0.1, winner: 0.12, noise: 0.5 };
+/** Hitting softer than this is another kind of shot, and says nothing about how hard somebody likes to hit. */
+const SOFTEST = -0.5;
+/** How fast a ball has to come, in m/s at the racket, for somebody who lives from the pace of others, and from when it counts in full. */
+const FED = { from: 8, to: 14 };
+/** How close to somebody a ball has to go past to be one at the body, in metres, and which part of the room between two people is the middle of it. They have to be more than `least` metres apart for that. */
+const AIMED = { body: 0.9, middle: 0.35, least: 1.6 };
+/** Where across the court the ball from `c` to (tx, ty) is when it is as far as somebody at `y`. */
+const passes = (c: Contact, tx: number, ty: number, y: number): number => {
+  const share = (y - c.y) / (ty - c.y || 1);
+  return share > 0 && share < 1 ? c.x + (tx - c.x) * share : tx;
+};
+
+/** The one of the opponents of `team` who is easier to beat, as far as they know. */
+function weakerOf(ctx: PointContext, team: 0 | 1): number {
+  const first = team === 0 ? 2 : 0;
+  const good = (i: number): number => {
+    const a = ctx.beliefs[team][i]!;
+    return a.glass + a.ground + a.net + 0.5 * (a.overhead + a.speed) - 40 * ctx.seats[i]!.player.backhandGap;
+  };
+  return good(first) < good(first + 1) ? first : first + 1;
+}
+
+/**
+ * What the option that `judge` has just looked at is worth to somebody who plays like this, on top of the chance to win the point: see `Manner`. That is what makes two people of the same level play the same ball in another way. `weak` is
+ * the opponent who is easier to beat, or -1 when it makes no difference to them.
+ */
+function wants(m: Manner, hot: number, c: Contact, kind: ContactKind, shot: Shot, power: number, tx: number, ty: number, weak: number): number {
+  let v = 0;
+  if (DRIVEN.has(shot)) v += (kind === Kind.Ground || kind === Kind.Glass ? m.swing + FUMES.swing * hot : m.punch + FUMES.punch * hot) * Math.max(SOFTEST, power);
+  if (m.feeds) v += m.feeds * power * between(c.speed, FED.from, FED.to);
+  v += (m.winner + FUMES.winner * hot) * F[1]!;
+  if (m.steady && Math.abs(c.y) > FROM_THE_BACK) v += m.steady * (F[0]! - 1);
+  if (m.weaker && reply.who === weak) v += m.weaker * F[0]!;
+  if ((m.atBody || m.between) && !isLob(SHOT_SPECS[shot])) {
+    const [a, b] = foes;
+    const [atA, atB] = [passes(c, tx, ty, a.y), passes(c, tx, ty, b.y)];
+    if (m.atBody) v += m.atBody * Math.max(0, 1 - Math.min(Math.abs(atA - a.x), Math.abs(atB - b.x)) / AIMED.body);
+    const apart = Math.abs(a.x - b.x);
+    if (m.between && apart > AIMED.least) v += m.between * Math.max(0, 1 - Math.abs((atA + atB) / 2 - (a.x + b.x) / 2) / (AIMED.middle * apart));
+  }
+  return v;
+}
+/** The most that can be. */
+const mostOf = (m: Manner, hot: number): number =>
+  Math.max(0, m.swing + FUMES.swing * hot, m.punch + FUMES.punch * hot, -m.swing, -m.punch) + m.feeds + Math.max(0, m.winner + FUMES.winner * hot) + m.weaker + m.atBody + m.between;
+/** Where people aim at who like to play between two opponents: past them when they are at the net, and else deep. */
+const MIDDLE_DEEP = 8;
+
 /** Limits a player to some shots or to one risk. Used by the bots that test for dominant habits. */
 export interface Habit {
   shots?: readonly ShotSpec[];
@@ -703,7 +758,10 @@ export function decide(r: Rally, out: Choice, habit: Habit | null = null): Choic
   const execution = 0.55 + 0.45 * ctx.chemistry[team];
   // Nerves blur the picture.
   const sharp = ctx.rules >= Rules.Sharp ? mind.sharp : 0;
-  const noise = (mind.noise + (SHARP.noise - mind.noise) * sharp) * (1 + ctx.pressure * (0.6 - 0.006 * player.attributes.composure));
+  const { manner, hot } = seat;
+  const noise = (mind.noise + (SHARP.noise - mind.noise) * sharp) * (1 + ctx.pressure * (0.6 - 0.006 * player.attributes.composure)) * (1 + FUMES.noise * hot);
+  const weak = manner && manner.weaker > 0 ? weakerOf(ctx, team) : -1;
+  const hope = manner ? mostOf(manner, hot) : 0;
   // A misjudgement is about a shot, a moment or a spot. Drawing it per option would favour the
   // shots with the most options.
   for (let i = 0; i < shotNoise.length; i++) shotNoise[i] = noise * 0.9 * rng.tri();
@@ -720,9 +778,16 @@ export function decide(r: Rally, out: Choice, habit: Habit | null = null): Choic
   const within = SHARP.within * (1 + 2 * sharp) / 3;
   let brightest = -9;
   const weighed = (c: Contact, k: ContactKind, power: number, tx: number, ty: number): number => {
+    const good = seen(c, k, power, tx, ty);
+    return manner ? good + extra : good;
+  };
+  /** What somebody of this kind wants from it besides that, see `wants`. */
+  let extra = 0;
+  const seen = (c: Contact, k: ContactKind, power: number, tx: number, ty: number): number => {
     const raw = judge(ctx, team, c, stroke, k, tx, ty);
     const open = openness(r) + crossing(r, c, stroke, tx);
     const first = raw + open;
+    if (manner) extra = wants(manner, hot, c, k, stroke.spec.name, power, tx, ty, weak);
     if (first > brightest) brightest = first;
     if (deep === 0 || plain(c, stroke.spec.name)) return first;
     if (first < brightest - within) return first * (1 - deep) + (first - within / 2) * deep;
@@ -737,34 +802,38 @@ export function decide(r: Rally, out: Choice, habit: Habit | null = null): Choic
     const depth = Math.abs(c.y);
     // Beginners hit the ball as soon as they can, also when the glass would give them time.
     const rush = k === Kind.Ground && depth > 6.8 && r.contacts[Kind.Glass]!.ok ? mind.rush : 0;
-    const moment = rush - WAIT_AND_SEE * c.gamble + noise * 0.6 * rng.tri();
+    const moment = rush - WAIT_AND_SEE * c.gamble + noise * 0.6 * rng.tri() + (manner ? fondOf(manner, c) : 0);
     const shots = legalShots(c, r.isReturn);
     const soft = dropsFrom(c);
     for (let s = 0; s < shots.length; s++) {
       const spec = shots[s]!;
       if (habit?.shots && !habit.shots.includes(spec)) continue;
+      if (manner && !habit && never(manner, spec.name)) continue;
       const ideas = ideasFor(spec, c);
       const lob = isLob(spec);
       for (let n = 0; n < ideas.length; n++) {
         const idea = ideas[n]!;
         // Whoever knows only one way to hit has one kind of volley.
         if (only !== undefined && n > 0) break;
-        strokeOf(seat.skills, only === undefined ? idea : { ...idea, power: only }, stroke, soft);
+        strokeOf(seat.skills, only !== undefined ? { ...idea, power: only } : manner ? { ...idea, spin: spinOf(manner, idea.shot, idea.spin!) } : idea, stroke, soft);
         const strain = strainOf(r, seat, 0);
         const taste = seat.taste[idea.as.id]! + shotNoise[idea.as.id]! + moment;
         const { targets } = idea;
         const deeper = lob && ctx.rules >= Rules.Home ? PUNISHED.deeper * Math.max(0, 1 - seat.green / PUNISHED.green) : 0;
         // A hard ball also goes at somebody: to the feet of whoever is at the net.
-        const spots = targets.length + (HARD.includes(idea.as.name) ? 2 : 0);
+        const spots = targets.length + (HARD.includes(idea.as.name) || (manner && manner.atBody > 0 && DRIVEN.has(idea.as.name)) ? 2 : 0);
         // And a kick goes to where it leaves over the side, or flies home.
         const outs = idea.as.name === 'kick' ? (ctx.rules >= Rules.Home ? 3 : 2) : 0;
         // And a calm overhead goes between two who are both there.
         const gap = ctx.rules >= Rules.Between && lobbed > 0 && CALM.includes(idea.as.name) && depth < GAP.to && Math.max(Math.abs(foes[0].y), Math.abs(foes[1].y)) < AT_NET ? 1 : 0;
         // And a ball that comes too hard or too soon for anything else goes back the way it came.
         const straight = c.stiff > STRAIGHT.from && STRAIGHT.shots.includes(idea.as.name) ? 1 : 0;
+        // And some people always see the room between two others.
+        const mid = manner && manner.between > 0 && DRIVEN.has(idea.as.name) && !caught(c) && c.kind !== Kind.Outside ? 1 : 0;
         // And a volley goes into the open side of whoever has just hit from a corner, so that they have to run again.
         const inside = ctx.rules >= Rules.Moved && idea.as.name === 'volley' && Math.min(Math.abs(foes[0].y), Math.abs(foes[1].y)) > AT_NET ? 1 : 0;
-        for (let i = 0; i < spots + outs + gap + straight + inside; i++) {
+        for (let i = 0; i < spots + outs + gap + straight + inside + mid; i++) {
+          const middle = mid === 1 && i === spots + outs + gap + straight + inside;
           const inGap = gap === 1 && i === spots + outs;
           const back = straight === 1 && i === spots + outs + gap;
           const past = inside === 1 && i === spots + outs + gap + straight;
@@ -775,8 +844,8 @@ export function decide(r: Rally, out: Choice, habit: Habit | null = null): Choic
           if (at && Math.abs(at.y) > AT_NET) continue;
           const side = i === spots ? 1 : -1;
           const over = i < spots || i >= spots + outs ? null : i === spots + 2 ? ([homeward(c.x), HOMEWARD] as const) : outs === 3 ? outOver(c.x, side) : ([overSide(c.x, side), OVER_SIDE] as const);
-          const tx = back ? straightBack(c, STRAIGHT.deep) : past ? insideOf(r, team) : inGap ? (foes[0].x + foes[1].x) / 2 : over ? over[0] : at ? at.x : targets[i]![0] * facing(team);
-          const ty = back ? STRAIGHT.deep * facing(team) : past ? INSIDE.deep * facing(team) : inGap ? (foes[0].y + foes[1].y) / 2 + FEET * facing(team) : over ? over[1] * facing(team) : at ? at.y + FEET * facing(team) : (targets[i]![1] + (targets[i]![1] > 8 ? deeper : 0)) * facing(team);
+          const tx = middle ? (foes[0].x + foes[1].x) / 2 : back ? straightBack(c, STRAIGHT.deep) : past ? insideOf(r, team) : inGap ? (foes[0].x + foes[1].x) / 2 : over ? over[0] : at ? at.x : targets[i]![0] * facing(team);
+          const ty = middle ? facing(team) * (Math.max(Math.abs(foes[0].y), Math.abs(foes[1].y)) < AT_NET ? Math.abs(foes[0].y + foes[1].y) / 2 + FEET : MIDDLE_DEEP) : back ? STRAIGHT.deep * facing(team) : past ? INSIDE.deep * facing(team) : inGap ? (foes[0].y + foes[1].y) / 2 + FEET * facing(team) : over ? over[1] * facing(team) : at ? at.y + FEET * facing(team) : (targets[i]![1] + (targets[i]![1] > 8 ? deeper : 0)) * facing(team);
           const lands = comesDown(c, stroke, ty);
           weighArc(c, stroke, tx, lands, groove ? strainOf(r, seat, tx) : strain);
           let own =
@@ -784,7 +853,7 @@ export function decide(r: Rally, out: Choice, habit: Habit | null = null): Choic
             noise * 0.45 * rng.tri() +
             memory.zones[zoneOf(team, tx, lob)]!;
           // Even a perfect answer to this ball would not make up for the chance to miss it.
-          if (arc.inChance * BEST_CASE + own <= topValue[TOP - 1]!) continue;
+          if (arc.inChance * BEST_CASE + own + hope <= topValue[TOP - 1]!) continue;
           const worth = weighed(c, k as ContactKind, only ?? idea.power!, tx, lands);
           own += execution * tacticBonus(ctx, team, idea, tx, depth);
           const v = worth + own;
@@ -818,7 +887,7 @@ export function decide(r: Rally, out: Choice, habit: Habit | null = null): Choic
   out.shot = first.shot;
   out.power = only ?? first.power;
   out.risk = riskAt(out.power!);
-  out.spin = first.spin;
+  out.spin = manner ? spinOf(manner, first.shot, first.spin!) : first.spin;
   out.tx = topX[0]!;
   out.ty = topY[0]!;
   if (only !== undefined) return out;
@@ -845,7 +914,7 @@ export function decide(r: Rally, out: Choice, habit: Habit | null = null): Choic
     };
     let own = topValue[i]!;
     let power = from!;
-    let spin = usual!;
+    let spin = manner ? spinOf(manner, shot, usual!) : usual!;
     for (const step of caught(c) ? [] : [-0.5, 0.5, 1]) {
       const p = from! + step;
       // Full power only comes to mind when a hard swing already looked good.
@@ -856,7 +925,9 @@ export function decide(r: Rally, out: Choice, habit: Habit | null = null): Choic
       power = p;
     }
     // Whoever wants topspin on a smash has already thought of a kick.
-    for (const s of shot === 'smash' && ctx.rules >= Rules.Rolled ? [] : SPINS[shot].tries) {
+    for (const t of shot === 'smash' && ctx.rules >= Rules.Rolled ? [] : SPINS[shot].tries) {
+      const s = manner ? spinOf(manner, shot, t) : t;
+      if (manner && s === spin) continue;
       const v = weigh(power, s);
       if (v <= own) continue;
       own = v;
@@ -874,6 +945,10 @@ export function decide(r: Rally, out: Choice, habit: Habit | null = null): Choic
   }
   return out;
 }
+const spinOf = (m: Manner, shot: Shot, spin: number): number => spinBy(m, shot, spin, SPINS[shot].kind === 'both');
+/** What somebody thinks of this moment to hit it, whatever they do with it. */
+const fondOf = (m: Manner, { kind, walls }: Contact): number =>
+  kind === Kind.Glass || (kind === Kind.High && walls > 0) ? m.glass : kind === Kind.Volley || kind === Kind.Overhead || kind === Kind.Tap ? m.air : kind === Kind.Outside ? m.outside : 0;
 const again: Swing = { shot: 'volley', risk: 'normal', power: 0, spin: 0 };
 
 /** The safest version of the first shot in the book. Only when a player sees no option at all. */
@@ -896,6 +971,8 @@ function firstThought(r: Rally, out: Choice): Choice {
 
 const SERVE = SHOT_SPECS.serve;
 const SERVE_RISKS: readonly RiskSpec[] = [SAFE, NORMAL, BOLD];
+/** The slice of whoever slices everything, on the dial of a serve. */
+const CUT_SERVE = 0.9;
 
 function decideServe(r: Rally, seat: Seat, team: number, out: Choice, only?: RiskSpec): Choice {
   const { ctx } = r;
@@ -907,9 +984,13 @@ function decideServe(r: Rally, seat: Seat, team: number, out: Choice, only?: Ris
   let best = -9;
   out.contact = Kind.Serve;
   out.shot = 'serve';
+  const cuts = seat.manner?.cuts === true;
+  const wish = seat.manner ? seat.manner.swing + FUMES.swing * seat.hot : 0;
+  if (cuts) out.spin = CUT_SERVE;
   for (const risk of SERVE_RISKS) {
     if (only && risk !== only) continue;
-    plainStroke(seat.skills, SERVE, risk, stroke);
+    if (cuts) strokeOf(seat.skills, { shot: 'serve', risk: risk.name, power: POWER_OF[risk.name], spin: CUT_SERVE }, stroke);
+    else plainStroke(seat.skills, SERVE, risk, stroke);
     const strain = strainOf(r, seat, 0);
     for (let i = 0; i < SERVE_TARGETS.length; i++) {
       const tx = SERVE_TARGETS[i]![0] * side;
@@ -921,7 +1002,7 @@ function decideServe(r: Rally, seat: Seat, team: number, out: Choice, only?: Ris
         cdf((6.95 - Math.abs(ty)) / (Math.abs(ty) * 0.09 * (spread.speed / 0.04))) *
         cdf(Math.abs(tx) / (13 * spread.aim));
       const toBackhand = (tx - receiver.homeX * 1.12) * back > 0 ? receiver.player.backhandGap * 0.12 : 0;
-      const gain = 0.53 + toBackhand + (risk === BOLD ? 0.045 : risk === SAFE ? -0.03 : 0) + (i === 2 ? 0.012 : 0);
+      const gain = 0.53 + toBackhand + (risk === BOLD ? 0.045 : risk === SAFE ? -0.03 : 0) + (i === 2 ? 0.012 : 0) + wish * POWER_OF[risk.name];
       const v = p * gain + (r.second ? 0 : (1 - p) * 0.44) + seat.mind.noise * 0.35 * rng.tri();
       if (v > best) {
         best = v;

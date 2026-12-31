@@ -107,7 +107,7 @@ export const SPIN_UP = 'Topspin: dips in, and comes up higher after the bounce.'
 export const SPIN_FAST = 'This ball comes in fast: more spin costs a lot of control.';
 
 /** What somebody with a lot or very little of this is known for. Fits behind a name in the menu. */
-export const TRAIT_TEXT: Record<Attribute, { strong: string; weak: string }> = {
+export const ATTRIBUTE_TEXT: Record<Attribute, { strong: string; weak: string }> = {
   speed: { strong: 'Very quick', weak: 'Slow to move' },
   anticipation: { strong: 'Reads everything', weak: 'Reacts late' },
   stamina: { strong: 'Never tires', weak: 'Runs out of breath' },

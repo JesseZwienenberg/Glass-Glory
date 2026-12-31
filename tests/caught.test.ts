@@ -152,8 +152,8 @@ describe('a smash that flies back over the net', () => {
     const often = (rating: number, rules: Rules = NOW, n = 150): number => {
       let [back, can] = [0, 0];
       for (let seed = 1; back < n; seed++) {
-        // Smashed by a level 0, whoever is on the other side.
-        const p = (k: number): SimPlayer => makePlayer({ id: `p${seed}-${k}`, rating: k < 2 ? 0 : rating });
+        // Smashed by a level 0, whoever is on the other side. Nobody has traits: somebody who is good at smashes for a 4.5 does it once in 150.
+        const p = (k: number): SimPlayer => makePlayer({ id: `p${seed}-${k}`, rating: k < 2 ? 0 : rating, traits: null });
         const ctx = contextOf([{ players: [p(0), p(1)], chemistry: 0.5, tactic: 'balanced' }, { players: [p(2), p(3)], chemistry: 0.5, tactic: 'balanced' }], mindOf);
         playBy(ctx, rules);
         const r = new Rally(ctx).start(seed, seed % 4, seed % 2 === 0);
