@@ -1,6 +1,6 @@
 /** Says in one or two sentences why a choice was good or what it gave away. */
 import { Kind, type Contact } from '../sim/contact.ts';
-import { SHOT_SPECS, SPINS, legalShots, missing, straightBack, turnOf } from '../sim/shots.ts';
+import { SHOT_SPECS, SPINS, lacking, legalShots, straightBack, turnOf } from '../sim/shots.ts';
 import { facing, partnerOf, teamOf } from '../sim/court.ts';
 import type { ShotPreview } from '../sim/preview.ts';
 import type { Choice, Rally } from '../sim/rally.ts';
@@ -44,7 +44,7 @@ export function softSays(ch: Choice, c: Contact, speed: number): string {
   if (powerOf(ch) < 0.4 || SHOT_SPECS[ch.shot].apex > 0) return '';
   if (c.lunge > 0) return SOFT_TEXT.reach;
   if (noTime(c)) return SOFT_TEXT.hurry;
-  if (!c.forehand && missing(c, ch.shot, 1) >= FEEBLE) return SOFT_TEXT.weak;
+  if (!c.forehand && lacking(c, ch.shot, 1) >= FEEBLE) return SOFT_TEXT.weak;
   if (ch.shot !== 'volley' || c.z >= 0.95 || speed >= SOFT) return '';
   return Math.abs(ch.ty) < DEEP ? SOFT_TEXT.short : SOFT_TEXT.low;
 }

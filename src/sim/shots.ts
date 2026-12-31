@@ -375,7 +375,7 @@ export interface Stroke {
   far: number;
   /** How much of a full swing it is for somebody who swings through a hard ball, 0 to 1: what that costs is where it goes, not how fast. */
   through: number;
-  /** The share of its pace that a volley has because it is hit harder than usual, and since `Rules.Unaided` everything else that has a dial of power. */
+  /** The share of its pace that a volley has because it is hit harder than usual, and since `Rules.Unaided` a drive, a return and a bajada. */
   extra: number;
   /** The share of the pace of a bajada that it has more than a drive, and 0 for everything else. */
   over: number;
@@ -409,7 +409,7 @@ export function strokeOf(k: Skills, ch: Swing, out: Stroke = newStroke(), soft =
     plainStroke(k, SHOT_SPECS[ch.shot], swing, out);
     const pace = harder(swing.pace, k.stretch[id]!);
     out.pace = k.pace[id]! * pace;
-    if (k.rules >= Rules.Unaided && pace > 1) out.extra = 1 - 1 / pace;
+    if (k.rules >= Rules.Unaided && pace > 1 && swings(ch.shot)) out.extra = 1 - 1 / pace;
     if (ch.shot === 'bajada') out.over = Math.max(0, 1 - k.pace[SHOT_SPECS.ground.id]! / k.pace[id]!);
     // The price of a hard smash is for how hard it is, so an arm that does not get that far pays less of it.
     const hard = k.rules >= Rules.Craft && smashed(ch.shot);
@@ -1023,7 +1023,7 @@ const HIGH_BACKHAND = 0.78;
  *
  * Every pair is what goes off the usual pace, and what goes off everything that they hit it harder than that. On the forehand there is a full swing in any ball, `forehand`, and for a bajada from `above` on, where it is hit down from
  * over the shoulder; `level` is what goes off that further down. On the backhand it depends on the height: `backhand` up to the first height of `hip`, `chest` from the second one up, where a one-handed arm has the least. There a
- * bajada is a high drive with hardly more behind it, so `flat` of what it is faster than a drive is gone as well.
+ * bajada is a high drive with hardly more behind it, so `flat` of what it is faster than a drive is gone as well. A ball of `push` m/s takes no arm at all, so nothing goes off that, and the first of a pair counts in full from `swung`.
  *
  * Whoever has a bigger gap between the two sides than `usual` loses more, `gap` times as much for every point of it, and a player with a good backhand less, but never less or more than the two of `weak`. And a bit of what a harder
  * swing gives is always left: nobody loses more of it than `most`, so the bar of the power never does nothing.
@@ -1031,7 +1031,7 @@ const HIGH_BACKHAND = 0.78;
 export const UNAIDED = {
   from: 5, to: 12, gives: 0.7,
   forehand: [0, 0.12], level: [0.08, 0.3], above: 1.9,
-  backhand: [0.05, 0.5], chest: [0.18, 0.75], hip: [0.85, 1.2], flat: 0.8,
+  backhand: [0.05, 0.5], chest: [0.18, 0.75], hip: [0.85, 1.2], flat: 0.8, push: 9, swung: 18,
   gap: 1.2, usual: 0.2, weak: [0.6, 1.3], most: 0.85,
 } as const;
 
@@ -1048,7 +1048,7 @@ function deadOf(c: Contact): number {
 const swings = (shot: Shot): boolean => shot === 'ground' || shot === 'return' || shot === 'bajada';
 
 /** What a ball that brings too little pace of its own takes off a stroke, as a share: off a usual swing (`i` 0), or off all that they hit it harder than that (1). */
-export function missing(c: Contact, shot: Shot, i: 0 | 1): number {
+export function lacking(c: Contact, shot: Shot, i: 0 | 1): number {
   if (c.dead === 0 || !swings(shot)) return 0;
   const { forehand, level, above, backhand, chest, hip, most } = UNAIDED;
   if (c.forehand) return c.dead * mix(forehand[i], level[i], shot === 'bajada' ? Math.min(1, Math.max(0, (above - c.z) / (above - BAJADA_FROM))) : 0);
@@ -1086,7 +1086,11 @@ export function paceOf({ spec, pace, far, through, extra, over }: Stroke, c: Con
   if (c.loaded > 0 && smashed(spec.name)) v *= 1 + c.loaded;
   // Whoever is on the way back hits it from behind the head.
   if (far) v -= far * Math.max(0, v - CRAFT.far.above) * Math.max(0, Math.min(CRAFT.far.to, Math.abs(c.y) - (c.arm && c.kind !== Kind.Volley ? ARM.back : 0)) - CRAFT.far.from);
-  if (c.dead > 0) v *= (1 - (1 - extra) * missing(c, spec.name, 0) - extra * missing(c, spec.name, 1)) * (c.forehand ? 1 : 1 - UNAIDED.flat * over);
+  if (c.dead > 0) {
+    const swing = pace * (1 - extra);
+    const { push, swung } = UNAIDED;
+    v *= (1 - (1 - extra) * lacking(c, spec.name, 0) * Math.min(1, Math.max(0, (swing - push) / (swung - push))) - extra * lacking(c, spec.name, 1)) * (c.forehand ? 1 : 1 - UNAIDED.flat * over);
+  }
   else if (c.skims && !c.forehand && spec.name === 'bajada') v *= HIGH_BACKHAND;
   if (c.flair && c.kind === Kind.Volley && Math.abs(c.y) < AT_NET) v *= c.flair.net.pace;
   if (c.kind === Kind.Outside) v *= intoNet(c, spec.name) ? INTO_NET : ON_THE_RUN;
