@@ -73,3 +73,39 @@ describe('a point that plays itself', () => {
     expect(moved).toBeGreaterThan(3);
   });
 });
+
+describe('the walk to my own next point', () => {
+  test('is over with a tap, and the point itself is still there', () => {
+    vi.useFakeTimers();
+    change({ seen: ['skipped', 'yours'] });
+    const walks: { film: Film; follows: boolean }[] = [];
+    const on: Events = {};
+    const director = {
+      on, untricked: false, me: 0, t: 0, target: null, marks: null, view: 'behind', flows: true,
+      roll(_: Film, o: PlayOptions) { this.t = o.from!; }, approach: (film: Film, least: number, follows: boolean) => { walks.push({ film, follows }); return follows ? 5 : least; },
+      skip: (then: () => void) => then(), layers: () => {}, wake: () => {}, setTags: () => {}, replay: () => {},
+    };
+    const s = new Session(newSave(setupFor(1), 0));
+    const p = new Play(s, names, director as unknown as Director, { changed: () => {}, played: () => {}, done: () => {} });
+    p.start();
+    while (p.phase.value === 'montage') { on.over!(); on.end!(); if ((p.phase.value as string) === 'replay') p.tap(); }
+    expect(p.phase.value).toBe('stakes');
+    // The first point of a match has no walk before it when it comes after the dark: this one follows another.
+    (p as unknown as { walkOn: (follows: boolean) => void }).walkOn(true);
+    const { film } = walks.at(-1)!;
+    const n = walks.length;
+    on.tap!();
+    expect(walks.slice(n)).toEqual([{ film, follows: false }]);
+    expect(p.phase.value).toBe('stakes');
+    expect(p.score.value.played).toBe(s.score.played);
+    // They are nearly there: another tap changes nothing.
+    on.tap!();
+    expect(walks.length).toBe(n + 1);
+    vi.advanceTimersByTime(3000);
+    expect(p.phase.value).toBe('live');
+    on.tap!();
+    expect(walks.length).toBe(n + 1);
+    p.stop();
+    vi.useRealTimers();
+  });
+});

@@ -116,6 +116,8 @@ const STAND_TEXT = { out: 'Run out', net: 'To the net', under: 'Overhead' } as c
 const BRISKLY = 1.25;
 /** Seconds of a point that come by once more when I have looked back at the one before it: the last hit is in it when that was not too long ago. */
 const RUN_UP = { least: 1, most: 2.5, hit: 0.4 };
+/** Seconds that a walk to the next point has to last longer than the shortest one, or a tap doesn't make the serve come sooner. */
+const WORTH = 0.2;
 /** Parts of a match in which there is nothing to do but look. */
 export const LOOKING: ReadonlySet<Phase> = new Set<Phase>(['montage', 'ending', 'replay']);
 /** Far from the court, for what is not drawn yet. */
@@ -236,6 +238,8 @@ export class Play {
   /** What a second try starts from, until it has been used. */
   private lesson: Lesson | null;
   private stopped = false;
+  /** Everybody comes from the last point, so there is a walk that I may not want to wait for. */
+  private strolls = false;
   /** The lesson on screen, until it has been tried. */
   private lessonNow: Teaching | null = null;
   /** The lesson of this decision. It counts as told once I have decided, so closing the game doesn't lose it. */
@@ -265,6 +269,7 @@ export class Play {
     director.on.undrag = () => this.undrag();
     // A puzzle is about one ball.
     director.on.swipe = quiz ? undefined : (what) => this.call(what);
+    director.on.tap = () => this.hurry();
     director.me = session.me;
     this.ease();
   }
@@ -283,7 +288,7 @@ export class Play {
   stop(): void {
     this.stopped = true;
     this.clearTimers();
-    this.director.on = { ...this.director.on, freeze: undefined, over: undefined, end: undefined, again: undefined, takes: undefined, drag: undefined, undrag: undefined, swipe: undefined };
+    this.director.on = { ...this.director.on, freeze: undefined, over: undefined, end: undefined, again: undefined, takes: undefined, drag: undefined, undrag: undefined, swipe: undefined, tap: undefined };
     this.director.target = null;
     this.director.marks = null;
     this.director.invites = false;
@@ -526,17 +531,32 @@ export class Play {
     this.walkOn(follows);
   }
 
-  /** Everybody walks to their places, and the server takes a breath: long enough to read what is at stake. */
+  /** Seconds before a point in which I can read what is at stake. */
+  private get breath(): number {
+    return this.lead.value ? 3.6 : this.meanwhile.value ? 2 : 1.4;
+  }
+
+  /** Everybody walks to their places, and the server takes a breath, for at least that long. */
   private walkOn(follows: boolean): void {
+    this.strolls = follows;
     this.director.target = null;
     const film = this.session.film!;
-    const breath = this.director.approach(film, this.lead.value ? 3.6 : this.meanwhile.value ? 2 : 1.4, follows);
+    const breath = this.director.approach(film, this.breath, follows);
     this.watch(-breath);
     this.phase.value = 'stakes';
     this.later(breath + 0.2, () => {
       firstTime('yours');
       if (this.phase.value === 'stakes') this.phase.value = 'live';
     });
+  }
+
+  /** Whoever taps doesn't want to see everybody walk back and somebody bring the ball: the next serve comes right away. */
+  private hurry(): void {
+    if (this.phase.peek() !== 'stakes' || !this.strolls || this.director.t > -this.breath - WORTH) return;
+    this.strolls = false;
+    buzz(6);
+    this.clearTimers();
+    this.skipTo(() => this.walkOn(false));
   }
 
   /** The rally runs, until I can hit the ball or the point is over. */

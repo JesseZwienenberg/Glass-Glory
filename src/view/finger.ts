@@ -27,6 +27,14 @@ export function swiped(track: readonly Track[]): Shout | null {
   return Math.abs(dy) <= FLAT * dx ? 'swap' : null;
 }
 
+/** Pixels that a finger may move in a tap. */
+const STILL = 12;
+/** Whether this whole way of a finger, from where it came down to where it went up, is only a tap. */
+export function tapped(track: readonly Track[]): boolean {
+  const [from, to] = [track[0], track.at(-1)];
+  return !!from && !!to && to.t - from.t <= QUICK && track.every((p) => Math.hypot(p.x - from.x, p.y - from.y) < STILL);
+}
+
 /** Pixels at the bottom of the picture, right above the interface, where a finger turns the camera. Everywhere else it aims. */
 export const STRIP = 80;
 /** Pixels around the target where a finger takes hold of it, and the same inside that strip: there it has to be nearly on it. */
