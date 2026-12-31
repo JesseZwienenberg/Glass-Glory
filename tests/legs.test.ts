@@ -140,8 +140,10 @@ describe('on my screen', () => {
       expect(plainChoice(r).shot).not.toBe('tweener');
       const chance = chancesOf(r).find((c) => c.ways.includes(way) || c.ways.some((w) => w.kind === Kind.Legs))!;
       expect(way.contact.t).toBeGreaterThanOrEqual(chance.from);
-      // Once in 700 times the boast is even harder, and stands behind it.
-      expect(shotsAt(chance.ways).slice(-2)).toContain('tweener');
+      // Once in 700 times a boast is even harder, off the back glass or off the side, and stands behind it.
+      const shots = shotsAt(chance.ways);
+      expect(shots).toContain('tweener');
+      expect(['boast', 'sidewall']).toEqual(expect.arrayContaining(shots.slice(shots.indexOf('tweener') + 1)));
     }
   });
 

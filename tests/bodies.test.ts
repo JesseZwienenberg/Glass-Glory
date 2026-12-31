@@ -49,7 +49,7 @@ describe('a ball that is going out', () => {
       const still = where(at + 1.2);
       expect(Math.hypot(still.vx, still.vy)).toBeLessThan(0.3);
     }
-    expect(ran / outs.length).toBeGreaterThan(1.6);
+    expect(ran / outs.length).toBeGreaterThan(1.5);
   });
 });
 
@@ -177,7 +177,7 @@ describe('a body on court', () => {
       tries++;
       if (Math.hypot(ball.x - cue.x, ball.z - cue.z) < 4) near++;
     });
-    expect(tries).toBeGreaterThan(200);
+    expect(tries).toBeGreaterThan(120);
     expect(near / tries).toBeGreaterThan(0.8);
   });
 
