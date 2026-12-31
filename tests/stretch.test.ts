@@ -254,7 +254,7 @@ describe('on my screen', () => {
   });
 
   test.each([false, true])('the racket is on the ball with one foot far ahead and the hips low, and no foot glides (left-handers: %s)', (left) => {
-    const films = points(0, 120, () => {}).filter((f) => f.strokes.some((s) => s.contact.lunge > 0)).slice(0, 12);
+    const films = points(0, 200, () => {}).filter((f) => f.strokes.some((s) => s.contact.lunge > 0)).slice(0, 12);
     expect(films.length).toBe(12);
     const troupe = new Troupe();
     troupe.cast(['a', 'b', 'c', 'd'].map((id, i) => dress(id, bodyOf(id), i < 2)), [left, left, left, left], () => ({ group: new THREE.Group(), leave() {} }));
