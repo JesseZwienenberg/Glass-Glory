@@ -39,6 +39,9 @@ export interface Legs {
   taps: number;
   /** How good their footwork is, 0 to 1: see `FOOTWORK`. */
   nimble: number;
+  /** The share of the wait before they run out of the court after a ball that they don't need, and whether they also go when a smash finds them right at the back. */
+  eager: number;
+  bold: boolean;
 }
 
 /** `by` is the quality of their legs, see `qualities.ts`. */
@@ -58,6 +61,8 @@ export function legsOf(a: Attributes, fatigue = 0, flair: Flair | null = null, r
     unsure: 0,
     taps: Infinity,
     nimble: 0,
+    eager: 0,
+    bold: false,
   };
   if (rules >= Rules.Craft) {
     const dials = dialsOf(rules);

@@ -56,7 +56,7 @@ describe('a new career', () => {
     expect(() => newCareer(5, { ...WHO, points: { lob: 6, glass: 6, net: 1 } })).toThrow(`${START_POINTS}`);
     expect(() => newCareer(5, { ...WHO, points: { lob: 7 } })).toThrow();
     const mean = ATTRIBUTES.reduce((s, k) => s + meIn(c).player.attributes[k], 0) / ATTRIBUTES.length;
-    expect(Math.abs(mean - attributeLevel(8.4) - talentOf(WHO.style, 8.4))).toBeLessThan(1.5);
+    expect(Math.abs(mean - attributeLevel(8.4) - talentOf(meIn(c).player, 8.4))).toBeLessThan(1.5);
   });
 });
 

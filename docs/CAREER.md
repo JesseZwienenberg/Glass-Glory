@@ -7,7 +7,7 @@ Everything in `src/career` is pure and seeded, like the engine and the team. The
 Four competitions a year. Each one goes `week`, `matchDay` five times, then `week`, `tournament`, `break`. `career.phase` says what the game is waiting for, `career.calendar` when it is. `calendar.count` only goes up, so use it to measure how long ago something was.
 
 ```ts
-let c = newCareer(seed, { name, side, style, points });
+let c = newCareer(seed, { name, side, traits, points });
 
 // week: at most one event, one plan
 conditionsOf(c); opponentOf(c); specialOf(c);                 // what is coming, for the screen
@@ -110,8 +110,12 @@ signFeel(sign, me);                // what it brings and costs in your own hands
 
 ## How it works
 
+- **Everybody has traits** (`docs/ENGINE.md`, "Traits"). I choose up to three of mine when I make my player, only from those that change my shots and my legs, and keep them. The rivals of the story have theirs in `src/content/rivals.ts`, and everybody else gets them from their id. What an opponent is known for is a secret until you have seen enough of them (`KNOWS_STYLE` in `src/team/scouting.ts`): until then the estimates count with somebody who isn't known for anything. `style` still says which kind of player somebody is, for the plans that captains like, the kind of racket and the bots.
+- **All numbers about skills are shown from 0 to 100** (`shown` in `src/data/stats.ts`), also what a training adds. Inside they are attribute points, where a beginner has about 41 and the best 73.
+- **Careers from before there were traits** get them when they are opened (`src/career/older.ts`, version 2 of the save). Everybody stays exactly as good as they were, and a match that was being played goes on with the people it began with.
+
 - **Training** gives a bit less than one point on one attribute, and four points on all of them are a level. It gives more for what you keep working on (`habits`), with the right trainer, good form and a bond with the club. It gives less for what already stands out, when your whole level is above that of your team, and close to the top. A plan is therefore about as good as patching your weakest skill, and makes you a different player (a defender gains a little, a pure attacker pays about 0.1 level in four years). A stronger team is a better school.
-- **The top** is hard to reach and hard to keep: skills above 66 fade a little every week. Styles that need more points for the same level, such as an ex-tennis player, learn faster and fade later (`styleOf`), so every style climbs equally fast. The rating stops at 0.0; everything from 1.5 down is level 1. `TRAINING` in `training.ts` holds the dials.
+- **The top** is hard to reach and hard to keep: skills above 66 fade a little every week. What a trait gives on top of that stays (`gifted`), and whoever needs more points for the same level learns faster and fades later (`talentIn`), so whatever you are known for, you climb equally fast. The rating stops at 0.0; everything from 1.5 down is level 1. `TRAINING` in `training.ts` holds the dials.
 - **Proof** after a training is a number from the engine's own functions, before and after: metres reached, or the width of the spread. Draw the two on the court.
 - **Fatigue** mostly stays until you rest. Above 0.2 you learn less, and what is left on match day becomes tired legs in the engine. About one week of rest in three or four gives the most.
 - **Rating** changes come with a `RatingStory` that explains them, also when a win earns nothing.

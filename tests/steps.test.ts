@@ -19,8 +19,9 @@ import './on-disk.ts';
 /** How it was the day before. */
 const BEFORE = (Rules.Steps - 1) as Rules;
 
+/** Without traits, as everybody was by the older rules that these are compared with. */
 const context = (rating: number, seed: number, rules: Rules = NOW): PointContext => {
-  const p = (k: number) => makePlayer({ id: `s${seed}-${k}`, rating });
+  const p = (k: number) => makePlayer({ id: `s${seed}-${k}`, rating, traits: null });
   const ctx = contextOf([{ players: [p(0), p(1)], chemistry: 0.5, tactic: 'balanced' }, { players: [p(2), p(3)], chemistry: 0.5, tactic: 'balanced' }], mindOf);
   if (rules !== NOW) playBy(ctx, rules);
   return ctx;
@@ -106,9 +107,9 @@ describe('small steps', () => {
 });
 
 describe('in the picture', () => {
-  const films = (rating: number, n: number): Film[] => {
+  const films = (rating: number, n: number, plain = false): Film[] => {
     const out: Film[] = [];
-    const s = new Session(newSave(setupFor(3, rating), 0));
+    const s = new Session(newSave(setupFor(3, rating, plain), 0));
     while (out.length < n && !s.over) {
       s.begin();
       while (stepOn(s));
@@ -139,7 +140,8 @@ describe('in the picture', () => {
     expect(turned[Math.floor(0.95 * turned.length)]!, `of ${turned.length}`).toBeLessThan(0.8);
   });
 
+  // Somebody who is known for it can be quick on their feet at any level.
   test('and weak players walk as they did', () => {
-    for (const f of films(7, 3)) for (let t = 1; t < f.over!.at; t += 0.2) for (let seat = 0; seat < 4; seat++) expect(shuffles(f, seat, t)).toBe(0);
+    for (const f of films(7, 3, true)) for (let t = 1; t < f.over!.at; t += 0.2) for (let seat = 0; seat < 4; seat++) expect(shuffles(f, seat, t)).toBe(0);
   });
 });

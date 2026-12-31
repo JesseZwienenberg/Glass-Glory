@@ -12,7 +12,8 @@ import { ROUND_NAMES } from '../../career/content/tournaments.ts';
 import { Changes, Meter, Page, RatingCard, Top, useMe } from './parts.tsx';
 import { RatingLine } from './tabs.tsx';
 import { SKILL_LABELS } from '../../content/skills.ts';
-import { STYLE_TEXT } from '../../data/shots.ts';
+import { shown } from '../../data/stats.ts';
+import { knownFor } from '../../data/traits.ts';
 import { notesOn } from '../../team/scouting.ts';
 import { SEASON_WORDS, chemistryWords, legsWords, noteWords, nth, pairNames, rated, setsText, short, whenWords } from './words.ts';
 
@@ -105,13 +106,16 @@ function Week({ report, c }: { report: WeekReport; c: Career }) {
       {proof && <Drawing proof={proof} />}
       {gains.length > 0 && (
         <ul class="gains">
-          {gains.map((g) => (
-            <li key={g.attribute}>
-              <span>{SKILL_LABELS[g.attribute]}</span>
-              <Meter value={Math.min(g.from, g.to) / 100} then={Math.max(g.from, g.to) / 100} />
-              <b class={g.to >= g.from ? 'good' : 'bad'}>{g.to >= g.from ? '+' : '−'}{Math.abs(g.to - g.from).toFixed(1)}</b>
-            </li>
-          ))}
+          {gains.map((g) => {
+            const [from, to] = [shown(g.from), shown(g.to)];
+            return (
+              <li key={g.attribute}>
+                <span>{SKILL_LABELS[g.attribute]}</span>
+                <Meter value={Math.min(from, to) / 100} then={Math.max(from, to) / 100} />
+                <b class={to >= from ? 'good' : 'bad'}>{to >= from ? '+' : '−'}{Math.abs(to - from).toFixed(1)}</b>
+              </li>
+            );
+          })}
         </ul>
       )}
       {chemistry && mate && (
@@ -134,7 +138,7 @@ function Learned({ c, ids }: { c: Career; ids: readonly string[] }) {
         {people.map(({ m, known }) => (
           <li key={m.player.id}>
             <strong>{m.player.name}</strong><b>{rated(m.player.rating)}</b>
-            <span>{[STYLE_TEXT[m.player.style].name, ...notesOn(m.player, known).map((n) => noteWords(n).toLowerCase())].join(', ')}</span>
+            <span>{[knownFor(m.player), ...notesOn(m.player, known).map((n) => noteWords(n).toLowerCase())].join(', ')}</span>
           </li>
         ))}
       </ul>

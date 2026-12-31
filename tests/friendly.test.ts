@@ -5,7 +5,7 @@ import { tryOut } from '../src/match/tryout.ts';
 import { autoMatch } from '../src/sim/match.ts';
 import { ATTRIBUTES } from '../src/sim/types.ts';
 
-const at = (level?: number, rivals = RIVALS[0]!) => friendly(rivals, 'counterpuncher', 'balanced', 4, level).pairs.flatMap((p) => p.players);
+const at = (level?: number, rivals = RIVALS[0]!) => friendly(rivals, ['counterpuncher'], 'balanced', 4, level).pairs.flatMap((p) => p.players);
 
 describe('a friendly', () => {
   test('is played at the usual level when nothing was chosen', () => {
@@ -20,7 +20,7 @@ describe('a friendly', () => {
   test('is an even match against every pair', () => {
     for (const r of RIVALS)
       for (const level of [0, 4]) {
-        const { won, played } = tryOut(friendly(r, 'allRounder', 'balanced', 5, level), 0, 30);
+        const { won, played } = tryOut(friendly(r, [], 'balanced', 5, level), 0, 30);
         expect(won / played, `${r.id} at ${level}`).toBeGreaterThan(0.455);
         expect(won / played, `${r.id} at ${level}`).toBeLessThan(0.545);
       }
@@ -34,6 +34,6 @@ describe('a friendly', () => {
   });
 
   test('can be played to the end at every level', () => {
-    for (const { level } of FRIENDLY_LEVELS) expect(autoMatch(friendly(RIVALS[3]!, 'bomber', 'balanced', 9, level)).score.winner).not.toBeNull();
+    for (const { level } of FRIENDLY_LEVELS) expect(autoMatch(friendly(RIVALS[3]!, ['smasher'], 'balanced', 9, level)).score.winner).not.toBeNull();
   });
 });
