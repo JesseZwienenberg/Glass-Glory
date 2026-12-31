@@ -90,7 +90,8 @@ describe('who brings the ball', () => {
         const p = through(flight, flight.from, t);
         if (was.z * p.z < 0) expect(p.y).toBeGreaterThan(netHeight(p.x) + 0.1);
         was = p;
-        if (flight.there - flight.hit > 1.45) continue;
+        // Once in 900 points their partner just walks past when they hit it. `bringOf` looks at it from there on.
+        if (flight.there - flight.hit > 1.45 || t < flight.hit + 0.05 * (flight.there - flight.hit)) continue;
         for (const seat of SEATS) if (seat !== pause.bring!.seat && seat !== flight.to && p.y < 1.8) {
           const { x, z } = pause.walk.at(seat, t, at);
           expect(Math.hypot(x - p.x, z - p.z)).toBeGreaterThan(0.35);
@@ -110,8 +111,17 @@ describe('in the picture', () => {
     return { x: at.x, y: at.y, z: at.z };
   };
 
+  /** Both hands of everybody, as seen from where they stand. */
+  const hands = (): P3[] => troupe.actors.flatMap(({ figure, cue }) => [B.handL, B.handR].map((b) => {
+    const e = figure.bones[b]!.matrixWorld.elements;
+    return { x: e[12]! - cue.x, y: e[13]!, z: e[14]! - cue.z };
+  }));
+
   test('the ball goes from the floor to a hand and to the server, without a jump, and is there for the serve', () => {
     const seen = { toss: 0, send: 0, keep: 0 };
+    /** Once in about 50 points a hand goes faster than this for a moment, when somebody bends down or takes the ball. */
+    const quick: string[] = [];
+    let held: P3[] | null = null;
     for (const m of matches) m.slice(0, -1).forEach((f, i) => {
       const old = pauseAfter(f)?.bring;
       if (i % 5 || !old || f.next!.change) return;
@@ -123,6 +133,14 @@ describe('in the picture', () => {
         // A ball that is caught or hit changes its speed at once, but it is never suddenly somewhere else.
         if (was) expect(apart(at, was) / dt, `point ${i} at ${t}, taken at ${b.takes}`).toBeLessThan(t < b.takes ? 30 : 17);
         was = at;
+        const are = hands();
+        // At first they still get used to being in this film.
+        if (held && (film !== f || t > f.over!.at + 0.8)) are.forEach((h, k) => {
+          const fast = apart(h, held![k]!) / dt;
+          expect(fast, `hand ${k} in point ${i} at ${t}`).toBeLessThan(17);
+          if (fast > 9) quick.push(`hand ${k} in point ${i} at ${t}`);
+        });
+        held = are;
         const [hit, there] = [b.flight?.hit ?? Infinity, b.flight?.there ?? Infinity];
         if (t > b.takes + 0.12 && t < (b.flight?.goes ?? Infinity)) expect(apart(at, palm(b.seat))).toBeLessThan(0.01);
         if (t > there) expect(apart(at, palm(b.flight!.to))).toBeLessThan(0.01);
@@ -133,6 +151,7 @@ describe('in the picture', () => {
           expect(apart(racket, b.flight!.from), 'the racket is at the ball').toBeLessThan(0.2);
         }
       };
+      held = null;
       let t = f.over!.at + 0.3;
       for (; t < closes(f, LINGER); t += dt) look(f, t, old);
       const now = troupe.steps();
@@ -149,6 +168,7 @@ describe('in the picture', () => {
       seen[bring.flight?.how ?? 'keep']++;
     });
     for (const n of Object.values(seen)) expect(n).toBeGreaterThan(2);
+    expect(quick.length, quick.join(', ')).toBeLessThan(3);
   });
 
   test('it does not hold up the match', () => {

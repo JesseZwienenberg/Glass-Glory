@@ -339,7 +339,9 @@ export class Troupe {
         return { x: to.x - here.x, z: to.z - here.z };
       };
       c.strolls = walk !== null && walk.turned(seat, t);
-      const carry = walk === null ? 0 : walk === after ? smooth((t - after.begins(seat)) / 0.6) : 1 - smooth((t - walk.ends(seat) + 0.7) / 0.7);
+      const strolling = walk === null ? 0 : walk === after ? smooth((t - after.begins(seat)) / 0.6) : 1 - smooth((t - walk.ends(seat) + 0.7) / 0.7);
+      // For a high five the racket hangs down as well, and it stays down when the next film takes over.
+      const carry = Math.max(strolling, five && mine ? smooth((t - five.from) / 0.5) : 0);
       // Whoever had only just set off when the next film took over goes on from there.
       c.carry = cut ? carry : clamp(carry, (c.carry ?? 0) - LOWERS * dt, (c.carry ?? 0) + LOWERS * dt);
       if (cut) {

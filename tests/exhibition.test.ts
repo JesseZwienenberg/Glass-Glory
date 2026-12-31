@@ -77,6 +77,20 @@ describe('a match that plays itself', () => {
     expect(s.done).toHaveBeenCalledOnce();
   });
 
+  test('does not lose the next point when I only want to skip the walk to it', () => {
+    s.dies();
+    s.director.on.end!();
+    const { film } = s.shown.at(-1)!;
+    expect(s.shown.length).toBe(2);
+    s.e.skip();
+    expect(s.shown.at(-1)!.film).toBe(film);
+    expect([s.shown.length, s.e.phase.value, s.e.score.value.played]).toEqual([3, 'walk', 1]);
+    // They are nearly there now, so whoever asks again has no need for that point either.
+    s.e.skip();
+    expect(s.shown.at(-1)!.film).not.toBe(film);
+    expect(s.e.score.value.played).toBe(2);
+  });
+
   test('stands still until I want it to go on, and never into the next point', () => {
     s.e.pause();
     expect([s.director.paused, s.e.paused.value]).toEqual([true, true]);

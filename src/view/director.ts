@@ -15,7 +15,7 @@ import { Chaser, FAR, eyesAt, headAt, inSight, lobAt, lookAside, lookRound, look
 import { closes, outOf, pauseAfter, pauseTo } from './between.ts';
 import { shifted } from './bring.ts';
 import { SLOW, paceOf, partAfter, rerun, scenesOf, widened, type Plain, type Scene } from './cinema.ts';
-import { LONG, doesFinger, overNet, pointed, swiped, type Spot, type Track } from './finger.ts';
+import { LONG, doesFinger, overNet, pointed, swiped, tapped, type Spot, type Track } from './finger.ts';
 import { fiveOf } from './five.ts';
 import type { Look } from './figure.ts';
 import { glowTexture, Ribbon, shared } from './fx.ts';
@@ -75,6 +75,8 @@ export interface Events {
   clap?: (x: number, y: number) => void;
   /** Between two points somebody hits the ball to the server, from here and this fast. */
   feed?: (seat: number, x: number, y: number, speed: number) => void;
+  /** A finger taps on the court while the film runs. */
+  tap?: () => void;
   /** The target is dragged during a decision, in court coordinates. `done` is true on release. */
   drag?: (x: number, y: number, done: boolean) => void;
   /** The browser has taken a finger away that had put down a target where there was none. */
@@ -809,7 +811,11 @@ export class Director {
     canvas.addEventListener('pointerup', (e) => {
       // A quick finger is gone before it has told all of its way.
       busy(e);
-      if (lift(e) || e.pointerId !== finger) return;
+      const s = this.stroke;
+      const taps = s !== null && !s.up && s.id === e.pointerId && s.what === null && this.listens && tapped(s.track);
+      const lifts = lift(e);
+      if (taps) this.on.tap?.();
+      if (lifts || e.pointerId !== finger) return;
       if (grab && this.frozen) {
         if (!grab.moved) {
           if (grab.tap) this.on.drag?.(grab.tap.x, grab.tap.y, true);

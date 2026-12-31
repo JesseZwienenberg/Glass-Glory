@@ -41,7 +41,7 @@ const collect = (rules: Rules | null, seeds: number): Rally[] => {
   }
   return all;
 };
-const outside = collect(null, 4000);
+const outside = collect(null, 7000);
 const moments = outside.filter((r) => netOpen(r.contacts[Kind.Outside]!));
 const into = (r: Rally): Choice => {
   const [tx, ty] = plainTarget(r, Kind.Outside, 'drop');
@@ -164,7 +164,7 @@ describe('a ball into the net from the side of the opponents', () => {
   test('ends the point with words of its own, for them and for us', () => {
     const names = { names: ['You', 'Ann', 'Bob', 'Cas'], me: 0 };
     const seen = new Set<string>();
-    for (const [k, r] of [...moments, ...moments, ...moments, ...moments].entries()) {
+    for (const [k, r] of Array.from({ length: 10 }, () => moments).flat().entries()) {
       const q = new Rally(r.ctx).copyFrom(r);
       q.history = [];
       q.seed = hash(k, 52);

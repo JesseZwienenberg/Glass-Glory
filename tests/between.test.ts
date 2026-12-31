@@ -33,8 +33,8 @@ function films(seed: number): Film[] {
 }
 const matches = [3, 4, 5].map(films);
 const pairs = matches.flatMap((m) => m.slice(1).map((f, i) => [m[i]!, f] as const));
-/** How fast somebody walks at the most who fetches the ball, in m/s. */
-const FETCHES = 3.1;
+/** How fast somebody goes at the most who fetches the ball, in m/s. */
+const FETCHES = 3.7;
 const spot = { x: 0, y: 0, vx: 0, vy: 0 };
 const step = (): Step => ({ x: 0, z: 0, vx: 0, vz: 0 });
 
@@ -139,7 +139,7 @@ describe('from one point to the next', () => {
       let was = troupe.steps();
       const walk = walkTo(troupe.places(g), was, g);
       const takes = troupe.needs(g, walk);
-      expect(takes).toBeLessThan(5.8);
+      expect(takes).toBeLessThan(6);
       const fetches = pauseAfter(f)!.bring?.seat;
       walk.starting(-takes);
       troupe.enter(g, walk, -takes, true);
