@@ -21,6 +21,9 @@ export type End = -1 | 0 | 1;
 export const END = 8.5;
 /** Where something belongs that reaches from `z0` to `z1`: only the ends that we look at are drawn. */
 export const partOf = (z0: number, z1: number): End => (z1 < -END ? -1 : z0 > END ? 1 : 0);
+/** What isn't always drawn has a bit of its own: the two ends, and every lamp over the court. Added up they say what can't be seen now. */
+export const endBit = (end: End): number => (end < 0 ? 1 : end > 0 ? 2 : 0);
+export const lampBit = (i: number): number => 4 << i;
 const cell = (v: number): number => Math.max(0, Math.min(ROW - 1, Math.floor((v + FAR) / CELL)));
 
 /** The place as a ball meets it, in court coordinates, and what it did to the paths that were worked out before. */
@@ -31,12 +34,12 @@ export class Solids {
   private corners: number[] = [];
   private planes: number[] = [];
   private readonly stuff: Stuff[] = [];
-  private readonly part: End[] = [];
+  private readonly bits: number[] = [];
   private grid: { at: Float32Array; planes: Float32Array; from: Uint32Array; which: Uint32Array } | null = null;
   private readonly found: Meets = { share: 2, nx: 0, ny: 0, nz: 0, stuff: 'hard' };
 
-  /** `at` is where the shape stands, when it is not in its place yet, and `part` where it belongs, when that doesn't follow from where it stands. */
-  add(shape: THREE.BufferGeometry, stuff: Stuff, at?: THREE.Matrix4, part?: End): void {
+  /** `at` is where the shape stands, when it is not in its place yet, and `bit` when it can be seen, if that doesn't follow from where it stands. */
+  add(shape: THREE.BufferGeometry, stuff: Stuff, at?: THREE.Matrix4, bit?: number): void {
     const pos = shape.getAttribute('position');
     const { index } = shape;
     const n = index ? index.count : pos.count;
@@ -61,7 +64,7 @@ export class Solids {
       this.planes.push(face.x, face.y, face.z, face.dot(a));
       this.stuff.push(stuff);
     }
-    for (let i = had; i < this.size; i++) this.part.push(part ?? partOf(z0, z1));
+    for (let i = had; i < this.size; i++) this.bits.push(bit ?? endBit(partOf(z0, z1)));
   }
 
   /** How many triangles there are. */
@@ -93,9 +96,9 @@ export class Solids {
   }
 
   /** In the coordinates of the place itself: x across, y up, z along the court. What is `unseen` isn't there for a ball either. */
-  first(ax: number, ay: number, az: number, bx: number, by: number, bz: number, unseen: End): Meets | null {
+  first(ax: number, ay: number, az: number, bx: number, by: number, bz: number, unseen: number): Meets | null {
     const { at, planes, from, which } = this.sort();
-    const { found, part } = this;
+    const { found, bits } = this;
     found.share = 2;
     const [x0, x1] = [cell(Math.min(ax, bx)), cell(Math.max(ax, bx))];
     const [z0, z1] = [cell(Math.min(az, bz)), cell(Math.max(az, bz))];
@@ -103,7 +106,7 @@ export class Solids {
       const s = z * ROW + x;
       for (let j = from[s]!; j < from[s + 1]!; j++) {
         const i = which[j]!;
-        if (unseen !== 0 && part[i] === unseen) continue;
+        if (bits[i]! & unseen) continue;
         const p = 4 * i;
         const [nx, ny, nz, d] = [planes[p]!, planes[p + 1]!, planes[p + 2]!, planes[p + 3]!];
         const da = nx * ax + ny * ay + nz * az - d;
@@ -127,8 +130,8 @@ export class Solids {
   }
 
   private readonly sides = new Map<string, Side>();
-  /** The place around a court on which the pairs have `changed` ends or not, without the end that isn't drawn. The same one every time. */
-  around(changed: boolean, unseen: End = 0): Side {
+  /** The place around a court on which the pairs have `changed` ends or not, without what is `unseen` (`endBit` and `lampBit`). The same one every time. */
+  around(changed: boolean, unseen = 0): Side {
     const key = `${changed} ${unseen}`;
     const had = this.sides.get(key);
     if (had) return had;

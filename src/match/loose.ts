@@ -95,11 +95,15 @@ function court(ax: number, ay: number, az: number, bx: number, by: number, bz: n
 
 const isOut = (x: number, y: number): boolean => Math.abs(x) > HALF_WIDTH || Math.abs(y) > HALF_LENGTH;
 
-/** The first thing that this ball meets outside the court: when, how it gets there and what it is. Null when it meets nothing there. */
-function first({ keys }: Path, around: Around): { t: number; at: [number, number, number]; v: [number, number, number]; m: Meets } | null {
+/**
+ * The first thing that this ball meets outside the court, or high over it: when, how it gets there and what it is. Null when it meets nothing there. As long
+ * as it still has to come down on our court it goes past a lamp and through a roof, because the engine lets it.
+ */
+function first({ keys, marks, dead }: Path, around: Around): { t: number; at: [number, number, number]; v: [number, number, number]; m: Meets } | null {
+  const free = marks.reduce((t, m) => (m.t <= dead && !isOut(m.x, m.y) ? Math.max(t, m.t) : t), -1);
   for (let i = 4; i < keys.length; i += 4) {
     const [ta, ax, ay, az, tb, bx, by, bz] = keys.subarray(i - 4, i + 4) as unknown as [number, number, number, number, number, number, number, number];
-    if (!isOut(ax, ay) || tb - ta < 1e-6) continue;
+    if ((ta < free && !isOut(ax, ay)) || tb - ta < 1e-6) continue;
     const m = around.meets(ax, ay, az, bx, by, bz);
     if (!m) continue;
     const [dt, k] = [tb - ta, m.share];
