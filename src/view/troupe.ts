@@ -11,7 +11,7 @@ import type { Entry } from './hall.ts';
 import { pauseAfter, type Step, type Walk } from './between.ts';
 import { falls, hasIt, lies, through as flies, type Bring } from './bring.ts';
 import { fiveOf, meet, walked } from './five.ts';
-import { beside, clear, giveRoom, through, towards, type Room } from './gate.ts';
+import { beside, clear, giveRoom, towards, type Room } from './gate.ts';
 import { handling, type Handling } from './handing.ts';
 import { dash, dashesOf, type Dash } from './dash.ts';
 import { Course, rounds, settle } from './heft.ts';
@@ -304,7 +304,6 @@ export class Troupe {
       c.small = shuffles(film, seat, t);
       c.runs = 1 - beforeOrAfter(film, seat, left, t, 0.3);
       c.comes = comingTo(film, seat, left, t);
-      Object.assign(p, past(film, seat, left, t, p, inPlay));
       const mine = five && film.over!.winner === teamOf(seat) ? five.pair[seat % 2]! : null;
       const { home } = wayOf(film, seat, left);
       if (five && mine) {
@@ -737,12 +736,6 @@ const dashAt = (film: Film, seat: number, left: boolean, t: number): Dash | unde
 /** 0 during such a run, and 1 from so many seconds before and after it. */
 const beforeOrAfter = (film: Film, seat: number, left: boolean, t: number, seconds: number): number =>
   wayOf(film, seat, left).dashes.reduce((k, d) => k * smooth(Math.max(d.from - t, t - d.to) / seconds), 1);
-/** Where a place is allowed to be beside the gate while the engine has somebody at `is`. A run through it is worked out around everything there already. */
-function past(film: Film, seat: number, left: boolean, t: number, p: P2, is: Spot): P2 {
-  const k = beforeOrAfter(film, seat, left, t, 0.35);
-  const q = k > 0 ? through(p, is, -looks(seat)) : p;
-  return { x: mix(p.x, q.x, k), z: mix(p.z, q.z, k) };
-}
 /** Where the engine has somebody, and on which side of the fence. In a run of `dash.ts` they are where that has them. */
 function whereIs(film: Film, seat: number, left: boolean, t: number): Spot {
   const is = { ...place(film, seat, t, spot) };
@@ -760,7 +753,7 @@ function wayOf(film: Film, seat: number, left: boolean): Way {
   // Whoever runs up to the glass or the net knows that it is there, and is slowing down when they reach it.
   const free = (p: P2, t: number): P2 => {
     const is = place(film, seat, t, spot);
-    return clear(through(p, is, -looks(seat)), beside(is), -looks(seat));
+    return clear(p, beside(is), -looks(seat));
   };
   const p = film.pending;
   const hits = film.strokes.filter((s) => s.hitter === seat).map((s) => s.at);
@@ -805,7 +798,7 @@ const ROAMS = 0.15;
 export function standsAt(film: Film, seat: number, t: number): P2 {
   const p = standing(film, seat, film.left[seat] ?? false, t);
   const at = whereIs(film, seat, film.left[seat] ?? false, t);
-  return clear(past(film, seat, film.left[seat] ?? false, t, p, at), beside(at), -looks(seat));
+  return clear(p, beside(at), -looks(seat));
 }
 /** Nobody moves faster than this in the picture, in m/s: where two rules about the fence meet, a body catches up instead of jumping. */
 const AT_MOST = 10.5;

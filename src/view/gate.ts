@@ -3,7 +3,7 @@
  * comes back in through there, and never through the wire. The engine has its own rules for the run itself, in `src/sim/movement.ts`.
  */
 import { GATE, HALF_LENGTH, HALF_WIDTH, netHeight, sideFenceHeight } from '../sim/court.ts';
-import { clamp, mix, smooth, type P2 } from './space.ts';
+import { clamp, smooth, type P2 } from './space.ts';
 
 /**
  * Whether the engine has somebody outside the fence. Where they are doesn't say that by itself: whoever brakes or turns beside the fence comes up to
@@ -106,34 +106,6 @@ export function towards(now: P2, out: boolean, to: P2, beyond: boolean, end: num
   for (let i = 0; i < 2 && far(next) > most; i++) next = step((share *= most / far(next)));
   return { ...next, out: is };
 }
-
-/**
- * A body stands where its stroke wants it, and that can be a metre from where the engine has them. While the engine takes somebody through the
- * gate (`spot`, on the court), the body goes through there with them, and not through the wire beside it or over the net. `end` is their own end.
- */
-export function through(p: P2, spot: { x: number; y: number }, end: number): P2 {
-  const x = Math.abs(spot.x);
-  const past = x - HALF_WIDTH;
-  const y = Math.abs(spot.y);
-  const side = Math.sign(spot.x);
-  // Whoever goes on past the net turns around the post, so they are in the gate a little longer.
-  const turn = AROUND * smooth((0.5 + spot.y * end) / 0.4);
-  const k = 1 - smooth(past < 0 ? -past / 0.8 : (past - turn) / 0.38);
-  const near = smooth((1.6 - y) / 0.6);
-  /** 1 right at the line, where they are exactly as far as the engine has them, and in the middle of the gate. */
-  const at = smooth((past + 0.4) / 0.3);
-  const most = mix(Math.max(GATE - BODY, y), MIDDLE, at * smooth((1.5 - y) / 0.8));
-  const deep = clamp(p.z * end, mix(-most, Math.min(-spot.y * end, most) - 0.3 * (1 - at), near), most);
-  const wide = 0.2 * (1 - at);
-  const across = mix(p.x * side, clamp(p.x * side, x - wide, x + wide), k * near);
-  return {
-    // The stroke doesn't pull them back in when they are out, or out when they are in.
-    x: side * mix(across, past > 0 ? Math.max(across, x - 0.2) : Math.min(across, x + 0.2), k * near),
-    z: end * mix(p.z * end, deep, k * near),
-  };
-}
-/** How far beside the fence the way around the post turns, as in `gateFor` in `src/sim/movement.ts`. */
-const AROUND = 0.28;
 
 /** The first step inside for whoever comes in on this `side` of the court and at this `end` of it: 1 or -1. */
 export const doorstep = (side: number, end: number): P2 => ({ x: 4.5 * side, z: 0.55 * end });

@@ -72,7 +72,7 @@ test('nobody stops in the gate, not after a smash, not on the way back in and no
   const troupe = new Troupe();
   troupe.cast(['a', 'b', 'c', 'd'].map((id, i) => dress(id, bodyOf(id), i < 2)), [false, true, false, true], () => ({ group: new THREE.Group(), leave: () => {} }));
   const films: Film[] = [];
-  const left = { smash: 24, change: 8 };
+  const left = { smash: 36, change: 14 };
   for (let seed = 21; left.smash + left.change > 0; seed++) {
     const m = new Match(setupFor(seed, 0));
     while (!m.over && left.smash + left.change > 0) {
@@ -108,6 +108,7 @@ test('nobody stops in the gate, not after a smash, not on the way back in and no
   }
   expect(dips.length).toBeGreaterThan(20);
   dips.sort((a, b) => a - b);
-  // It was 1.6 for half of them, and 4 for the worst.
-  expect(dips[Math.floor(dips.length * 0.9)]).toBeLessThan(1);
+  // It was 1.6 for half of them, and 4 for the worst. Whoever turns back along the fence slows down for it, like above.
+  expect(dips[Math.floor(dips.length * 0.5)]).toBeLessThan(0.6);
+  expect(dips[Math.floor(dips.length * 0.9)]).toBeLessThan(1.4);
 });
