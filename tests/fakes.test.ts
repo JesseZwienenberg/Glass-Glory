@@ -1,6 +1,6 @@
 /** Running to the net with both is dangerous against somebody who sees it (`Rules.Fakes`): the ball goes behind them. And behind a really short lob weaker players think of running in more often. */
 import { describe, expect, test } from 'vitest';
-import { newFilm, place, shoot } from '../src/match/film.ts';
+import { waitedFor, type Mark, type Path } from '../src/match/film.ts';
 import { awaits } from '../src/sim/contact.ts';
 import { contextOf, playBy } from '../src/sim/context.ts';
 import { teamOf } from '../src/sim/court.ts';
@@ -74,24 +74,11 @@ test('level 3 runs in behind most really short lobs', () => {
   expect(share(now, (o) => o.ran > 0)).toBeGreaterThan(share(before, (o) => o.ran > 0) + 0.08);
 });
 
-test('somebody always goes after a smash that flies home, also when the fence on the other side throws it off', () => {
-  const spot = { x: 0, y: 0, vx: 0, vy: 0 };
-  let seen = 0;
-  for (const seed of [2111, 3570, 100176, 103769]) {
-    const r = pointOf(seed, 0, Rules.Eager);
-    r.history = [];
-    const film = newFilm(r);
-    while (!r.over) shoot(film, r, { ...decide(r, newChoice()) });
-    const s = film.strokes.at(-1)!;
-    const them = teamOf(s.hitter) === 0 ? [2, 3] : [0, 1];
-    if (film.over!.reason !== 'cameBack' || them.some((k) => awaits(true, s.after[k]!))) continue;
-    seen++;
-    const nearer = them.map((k) => {
-      const y = (t: number): number => Math.abs((place(film, k, t, spot), spot.y));
-      return y(s.at) - y(film.over!.at);
-    });
-    expect(Math.max(...nearer)).toBeGreaterThan(1);
-  }
-  // These points were found by looking for it. When players change, look for others.
-  expect(seen).toBeGreaterThan(2);
+test('nobody waits at the back to see how a smash that flies home comes off the fence beside the net', () => {
+  const marks: Mark[] = [{ t: 0.34, x: 1, y: 8, z: 0, on: 'turf', speed: 20 }, { t: 0.53, x: 1.5, y: 10, z: 1, on: 'glass', speed: 20 }, { t: 2.05, x: 5, y: 0.6, z: 3.4, on: 'mesh', speed: 20, strays: 3 }];
+  const path: Path = { keys: new Float32Array(), marks, dead: 2.59, out: null, eager: true };
+  expect(waitedFor(path, true)).toBeUndefined();
+  // Any other ball they do wait for, and one that comes back softly.
+  expect(waitedFor(path, false)).toBe(2.05);
+  expect(waitedFor({ ...path, eager: undefined }, true)).toBe(2.05);
 });
