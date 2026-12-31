@@ -569,7 +569,7 @@ export const POST = 0.04 + BALL_RADIUS;
  * How deep it sits, from 0 (it only just skims the tape) to 1, and a little `luck`, say what is left of it. Of its speed over the net the tape leaves `(1 - deep) ** holds`, and at least `drop`, so one that sits deep has none left and
  * falls down right there. Up to `back` of those fall back on the side that they came from: none of the ones that sit less deep than `falls.from`, and all of that from `falls.to` on. Any ball hops up: `hop` for every m/s that it went, along `bend` with how deep it sits,
  * up to `most`, and less for one that sits deep (`dead`). What it was falling with is gone, up to the share `soft`. And it goes up to `aside` of its pace to either side. `spin` of its spin stays there with a ball that sits deep.
- * A `fast` ball, one of more than `to` m/s, keeps more of its speed (`holds`) and goes up less (`hop`), and one up to `from` m/s doesn't: with half its pace gone and a hop it was an easier ball for them than without the tape (Jesse: "making the opponent miss the ball or miss hit").
+ * A `fast` ball, one of more than `to` m/s, keeps more of its speed (`holds`) and goes up less (`hop`), and one up to `from` m/s doesn't. That is for one that only skims the tape: in full up to `skims` deep, and not at all from `sits` on. With half its pace gone and a hop it was an easier ball for them than without the tape (Jesse: "making the opponent miss the ball or miss hit").
  * And by the time that it is down to the edge again it is `clear` metres beside the net, or it would lie on top of it, as large as it is drawn.
  */
 export const TAPE = {

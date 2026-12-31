@@ -889,7 +889,7 @@ const unit = (v: number): number => (v < 0 ? 0 : v > 1 ? 1 : v);
 /** For how much a run to such a ball counts: in full after the bounce, and out of the air as far as they are away from the net. */
 export const runsFor = (kind: ContactKind, depth: number): number =>
   kind === Kind.Ground || kind === Kind.Glass || kind === Kind.High ? 1 : kind === Kind.Volley ? MOVED.air * unit((depth - 4) / 1.6) : 0;
-/** The spread of a stroke at a ball that clipped the tape right in front of them: `least` for one that is hardly off its way, and `wide` for one that they just still get the edge of the racket on. `shaken` is for one that went another way altogether, and that they have to hit the moment they see where. */
+/** The spread of a stroke at a ball that clipped the tape right in front of them: `least` for one that is hardly off its way, and `wide` for one that they just still get the edge of the racket on. `shaken` is for one that went another way altogether, and that they have to hit the moment they see where, and `up` is how many metres higher than they mean that one can go over the net. */
 export const FOOLED = { least: 5, wide: 14, shaken: 8, up: 1.6 };
 /** How much a last long step costs: what it asks of them at the least, up to all of it at the end of their reach. */
 export const lungeOf = (c: Contact): number => (c.lunge > 0 ? CRAFT.lunge.least + (1 - CRAFT.lunge.least) * c.lunge : 0);
