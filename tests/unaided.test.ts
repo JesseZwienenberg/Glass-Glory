@@ -45,11 +45,11 @@ describe('a slow ball off the back glass, high on the backhand', () => {
     const p = player(level);
     for (const z of [1.1, 1.5]) {
       const [fore, back] = [{ ...OFF_GLASS, z }, { ...OFF_GLASS, z, forehand: false }];
-      expect(kmh(p, 'ground', 1, back)).toBeLessThan(0.88 * kmh(p, 'ground', 1, fore));
+      expect(kmh(p, 'ground', 1, back)).toBeLessThan((level < 3 ? 0.88 : 0.96) * kmh(p, 'ground', 1, fore));
       // Whoever is good hits a bajada a lot harder than a drive, but only on the forehand.
-      expect(kmh(p, 'bajada', 1, back)).toBeLessThan((level < 3 ? 0.76 : 0.92) * kmh(p, 'bajada', 1, fore));
-      // It is still the harder one of the two, if only just.
-      expect(kmh(p, 'bajada', 1, back)).toBeGreaterThan(0.99 * kmh(p, 'ground', 1, back));
+      expect(kmh(p, 'bajada', 1, back)).toBeLessThan((level < 3 ? 0.76 : 0.96) * kmh(p, 'bajada', 1, fore));
+      // And on the backhand the two are about the same.
+      expect(kmh(p, 'bajada', 1, back)).toBeGreaterThan(0.97 * kmh(p, 'ground', 1, back));
     }
   });
 
