@@ -155,6 +155,8 @@ export const Rules = {
   Tapped: 61,
   /** A pair that waits sees when the others let a chance go by, above all the smash that one of them ran in for, and goes on to where it should be for what is left. See `ONWARD`. */
   Onward: 62,
+  /** A ball that somebody has to run for is harder to play well than one that comes to them, so the open side of the court is worth aiming at: see `MOVED`. */
+  Moved: 63,
   /**
    * A ball that has lost its pace gives nothing back, so a hard drive or bajada is only as hard as the arm makes it: a lot less on the backhand, and least of all on a backhand at the height of the chest.
    * See `UNAIDED`.

@@ -12,6 +12,8 @@ import { hash } from '../src/sim/rng.ts';
 import { SPINS, gauge, paceOf, skillsOf, strokeOf } from '../src/sim/shots.ts';
 import type { Shot, SimPlayer } from '../src/sim/types.ts';
 
+/** The rules of the points from right before this. */
+const BEFORE = Rules.Moved;
 const LEVELS = [0, 2, 4, 6, 8];
 /** Somebody with a usual gap between their two sides. */
 const player = (level: number, backhandGap = 0.2): SimPlayer => ({ ...plainPlayer(`u${level}`, level), backhandGap });
@@ -31,7 +33,7 @@ describe('a slow ball off the back glass, high on the backhand', () => {
     const p = player(0);
     for (const z of [1.1, 1.3, 1.6]) {
       const at = { ...OFF_GLASS, z, forehand: false };
-      expect(kmh(p, 'ground', 1, at, Rules.Onward)).toBeGreaterThan(80);
+      expect(kmh(p, 'ground', 1, at, BEFORE)).toBeGreaterThan(80);
       expect(kmh(p, 'ground', 1, at)).toBeLessThan(68);
       expect(kmh(p, 'bajada', 1, at)).toBeLessThan(68);
       // A ball that comes back over the net, not a push.
@@ -77,19 +79,19 @@ describe('what the ball brings', () => {
 
   test('hardly matters for a forehand, and a bajada from above the shoulder stays what it was', () => {
     const p = player(0);
-    expect(kmh(p, 'bajada', 0, { ...OFF_GLASS, z: 2.1 })).toBeCloseTo(kmh(p, 'bajada', 0, { ...OFF_GLASS, z: 2.1 }, Rules.Onward), 5);
-    expect(kmh(p, 'bajada', 1, { ...OFF_GLASS, z: 2.1 })).toBeGreaterThan(0.95 * kmh(p, 'bajada', 1, { ...OFF_GLASS, z: 2.1 }, Rules.Onward));
+    expect(kmh(p, 'bajada', 0, { ...OFF_GLASS, z: 2.1 })).toBeCloseTo(kmh(p, 'bajada', 0, { ...OFF_GLASS, z: 2.1 }, BEFORE), 5);
+    expect(kmh(p, 'bajada', 1, { ...OFF_GLASS, z: 2.1 })).toBeGreaterThan(0.95 * kmh(p, 'bajada', 1, { ...OFF_GLASS, z: 2.1 }, BEFORE));
     expect(kmh(p, 'bajada', 1, { ...OFF_GLASS, z: 1.3 })).toBeLessThan(0.9 * kmh(p, 'bajada', 1, { ...OFF_GLASS, z: 2.1 }));
-    expect(kmh(p, 'ground', 1, { ...OFF_GLASS, z: 0.7 })).toBeGreaterThan(0.95 * kmh(p, 'ground', 1, { ...OFF_GLASS, z: 0.7 }, Rules.Onward));
+    expect(kmh(p, 'ground', 1, { ...OFF_GLASS, z: 0.7 })).toBeGreaterThan(0.95 * kmh(p, 'ground', 1, { ...OFF_GLASS, z: 0.7 }, BEFORE));
   });
 
   test('leaves the soft shots, the volleys and the overheads alone', () => {
     const p = player(0);
     for (const forehand of [true, false]) {
-      expect(kmh(p, 'chiquita', 1, { ...OFF_GLASS, forehand })).toBe(kmh(p, 'chiquita', 1, { ...OFF_GLASS, forehand }, Rules.Onward));
-      expect(kmh(p, 'volley', 1, { kind: Kind.Volley, y: -2, vy: -7, z: 1.3, forehand })).toBe(kmh(p, 'volley', 1, { kind: Kind.Volley, y: -2, vy: -7, z: 1.3, forehand }, Rules.Onward));
+      expect(kmh(p, 'chiquita', 1, { ...OFF_GLASS, forehand })).toBe(kmh(p, 'chiquita', 1, { ...OFF_GLASS, forehand }, BEFORE));
+      expect(kmh(p, 'volley', 1, { kind: Kind.Volley, y: -2, vy: -7, z: 1.3, forehand })).toBe(kmh(p, 'volley', 1, { kind: Kind.Volley, y: -2, vy: -7, z: 1.3, forehand }, BEFORE));
     }
-    expect(kmh(p, 'smash', 1, { kind: Kind.Overhead, y: -3, vy: -5, vz: -6, z: 2.5 })).toBe(kmh(p, 'smash', 1, { kind: Kind.Overhead, y: -3, vy: -5, vz: -6, z: 2.5 }, Rules.Onward));
+    expect(kmh(p, 'smash', 1, { kind: Kind.Overhead, y: -3, vy: -5, vz: -6, z: 2.5 })).toBe(kmh(p, 'smash', 1, { kind: Kind.Overhead, y: -3, vy: -5, vz: -6, z: 2.5 }, BEFORE));
   });
 });
 
@@ -119,7 +121,7 @@ test('in a rally nobody hits a slow ball hard on the backhand', () => {
     all.sort((a, b) => a - b);
     return [all[Math.floor(0.9 * all.length)]!, all.length];
   };
-  const [[now, n], [then, m], [fore]] = [hardest(NOW, false), hardest(Rules.Onward, false), hardest(NOW, true)];
+  const [[now, n], [then, m], [fore]] = [hardest(NOW, false), hardest(BEFORE, false), hardest(NOW, true)];
   expect(Math.min(n, m)).toBeGreaterThan(20);
   expect(now).toBeLessThan(78);
   expect(then).toBeGreaterThan(82);

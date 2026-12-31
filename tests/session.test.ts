@@ -187,7 +187,7 @@ describe('running along', () => {
   test('a point that is played again shows everybody where they were, also when somebody chose another way to take the ball', () => {
     const at = (film: Film): unknown[] => film.strokes.map((x) => [x.at, x.hitter, x.shot, x.after.map((b) => [b.x, b.y, b.tx, b.ty])]);
     let points = 0;
-    for (const seed of [7, 8]) {
+    for (const seed of [7, 8, 9]) {
       whole(seed, seed % 2, restless(seed, 0.5), undefined, (x) => {
         points++;
         expect(at(rewind(x.save.setup, x.me, copy(x.save.open!), x.save.open!.steps.length, true).film!)).toEqual(at(x.film!));
@@ -448,8 +448,8 @@ describe('running along', () => {
       }
     }
     expect(balls).toBeGreaterThan(20);
-    // In twelve matches the fastest frames of all are 8 to 9 m/s: a sprint that catches up.
-    expect(fastest).toBeLessThan(9.5);
+    // In twenty-four matches the fastest frames of all are 8 to 9.6 m/s: a sprint that catches up.
+    expect(fastest).toBeLessThan(9.8);
   });
 
   test('a call holds until the next one or the end of the point', () => {
