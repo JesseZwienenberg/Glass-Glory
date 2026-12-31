@@ -1,10 +1,11 @@
 /** The four players on court: puts each body where the film says, with the right swing at the right time. */
 import * as THREE from 'three';
 import { Kind, type Contact, type ContactKind } from '../sim/contact.ts';
-import { HALF_WIDTH, teamOf } from '../sim/court.ts';
+import { HALF_WIDTH, netHeight, teamOf } from '../sim/court.ts';
 import { isOutside, type Spot } from '../sim/movement.ts';
 import type { Shot } from '../sim/types.ts';
-import { REGROUP, ballAt, ballOn, place, shuffles, strokeAt, type Film, type Path, type Stroke } from '../match/film.ts';
+import { REGROUP, ballAt, ballOn, place, shuffles, strokeAt, tryOf, type Film, type Stroke } from '../match/film.ts';
+import type { Try } from '../match/tries.ts';
 import { B, buildFigure, type Figure, type Look } from './figure.ts';
 import type { Entry } from './hall.ts';
 import { pauseAfter, type Step, type Walk } from './between.ts';
@@ -279,7 +280,11 @@ export class Troupe {
       }
       const p = standing(film, seat, left, t);
       const here = { ...p };
-      for (const s of swings) if (Math.abs(s.t - t) < CLOSE_TO) s.stands = standing(film, seat, left, s.t);
+      for (const s of swings) {
+        if (Math.abs(s.t - t) < CLOSE_TO) s.stands = standing(film, seat, left, s.t);
+        // Nobody jumps higher than they can for a ball that they don't get anyway.
+        if (s.missed) s.at.y = Math.min(s.at.y, a.figure.dims.shoulderY + ARM_UP * a.figure.dims.s + JUMPS);
+      }
       const inPlay = { ...place(film, seat, t, spot) };
       let out = beside(inPlay);
       const soon = standing(film, seat, left, t + JUST);
@@ -374,7 +379,7 @@ export class Troupe {
       c.t = t;
       c.swings = swings;
       c.skill = skillIn(film, seat);
-      c.splits = near.filter((s) => teamOf(s.hitter) !== teamOf(seat)).map((s) => s.t);
+      c.splits = near.filter((s) => !s.missed && teamOf(s.hitter) !== teamOf(seat)).map((s) => s.t);
       // Whoever lost the point has forgotten it when they walk.
       c.mood = film.over && !mine ? (after ? smooth((t - after.begins(seat)) / 0.9) : 0) - 1 : 0;
       c.endAt = film.over ? film.over.at + 0.35 : Infinity;
@@ -472,6 +477,8 @@ interface Near extends Swing {
   steered?: boolean;
   /** From when on somebody steers them after it. */
   off?: number | undefined;
+  /** They don't get this one: see `tries.ts`. */
+  missed?: boolean;
 }
 
 /** Who serves in the first point of a film. */
@@ -485,14 +492,17 @@ const BESIDE = 1;
 /** How far from the front a ball is right behind them. */
 const BEHIND = 2.5;
 const coming = new WeakMap<Film, (Incoming & { of: string })[]>();
-/** The ball that is on its way to somebody who is going to hit it. */
+/** The ball that is on its way to somebody who is going to hit it, or tries to. */
 function comingTo(film: Film, seat: number, left: boolean, t: number): Incoming | null {
   const i = strokeAt(film, t);
-  if (i < 0 || takerOf(film, i) !== seat) return null;
+  if (i < 0) return null;
   const from = film.strokes[i]!.at;
   const next = film.strokes[i + 1];
-  const contact = next?.contact ?? film.pending!.contact;
-  const hit = next?.at ?? from + contact.t;
+  const mine = takerOf(film, i) === seat;
+  const tried = mine ? null : tryOf(film, i, seat);
+  if (!mine && !tried) return null;
+  const contact = tried ? { ...tried.ball, forehand: onRacketSide(film, seat, left, from + tried.u, tried.ball.x) } : (next?.contact ?? film.pending!.contact);
+  const hit = tried ? from + tried.u : (next?.at ?? from + film.pending!.contact.t);
   let all = coming.get(film);
   if (!all) coming.set(film, (all = []));
   const of = [hit, contact.x, contact.y].join();
@@ -522,12 +532,17 @@ function comingTo(film: Film, seat: number, left: boolean, t: number): Incoming 
   return found;
 }
 
-/** Metres from which somebody makes a try for a ball that comes by, and how long before it does, in seconds. */
-const TRIES = 2.9;
+/** Whether something at `x` is on the side of the racket for this player at that moment. */
+function onRacketSide(film: Film, seat: number, left: boolean, t: number, x: number): boolean {
+  place(film, seat, t, spot);
+  return (x - spot.x) * looks(seat) * (left ? -1 : 1) <= 0;
+}
+
+/** Metres from which a hand goes out to a ball that comes by, and how long before it does, in seconds. */
+const GOES_OUT = 2.2;
 const COMING = 0.35;
-/** From this high on, in metres, nobody jumps for it any more. For a smash that flies home over whoever ran in for it, they do: it is the last chance. That is about how high it is when it passes them, see `passesAt`. */
-const PASSES = 3.7;
-const SAILS = 4.6;
+/** From this high on, in metres, no arm goes up for it. */
+const PASSES = 3.5;
 /** So many metres over the net, on its way to the other pair, a ball is gone: no arm goes after it any more. */
 const GONE = 0.9;
 /** Metres from them and from the floor in which a ball is at their feet, and over how many more. */
@@ -556,6 +571,8 @@ function keen(film: Film, seat: number, t: number): boolean {
   if (!s || teamOf(s.hitter) === teamOf(seat)) return false;
   const taker = takerOf(film, i);
   if (taker === seat || (taker < 0 && film.over?.chaser === seat)) return true;
+  const tried = tryOf(film, i, seat);
+  if (tried && t - s.at < tried.u + LATE) return true;
   // When nobody gets it, they look after it until it is dead.
   const age = Math.min(t - s.at, s.path.dead);
   const end = Math.min(age + EARLY, s.path.dead, taker < 0 ? Infinity : (film.strokes[i + 1]?.at ?? s.at + film.pending!.contact.t) - s.at);
@@ -577,25 +594,8 @@ function between(film: Film, seat: number, t: number): P2 {
 }
 
 /**
- * How high a ball that comes back off the glass is when it goes past somebody who stands at `y`, and when it starts to come back. They see that coming. Its height of the moment is no use: one that is far too high for them comes
- * down on the other side of the net, and then an arm would go up for a ball that is gone.
- */
-function passesAt({ keys: k }: Path, y: number): { z: number; from: number } | null {
-  const home = Math.sign(k[2]!);
-  const there = Math.min(-0.1, y * home);
-  let from = -1;
-  for (let i = 4; i < k.length; i += 4) {
-    const [was, is] = [k[i - 2]! * home, k[i + 2]! * home];
-    if (from < 0 && is < 0 && is > was) from = k[i - 4]!;
-    if (from >= 0 && was <= there && is > there) return { z: mix(k[i - 1]!, k[i + 3]!, (there - was) / (is - was)), from };
-  }
-  return null;
-}
-
-/**
- * A ball of the other pair that comes past somebody who is not the one to play it: where it is nearest, how much they try for it, and how
- * far they step out. A ball that nobody gets is worth a lunge. One for their partner only gets a hand out, and one that they let go
- * by themselves nothing at all.
+ * A ball of the other pair that comes past within reach of somebody who is not the one to play it: where it is nearest, how far their hand goes out to it, and
+ * how far they step out. One that they only just don't get is a swing of its own (`missedBy`), and for one that is further away they do nothing.
  */
 export function passing(film: Film, seat: number, t: number, me: P2): { at: P3; much: number; step: number } | null {
   const i = strokeAt(film, t);
@@ -604,14 +604,14 @@ export function passing(film: Film, seat: number, t: number, me: P2): { at: P3; 
   const next = film.strokes[i + 1];
   const taker = takerOf(film, i);
   const age = t - s.at;
-  if (taker === seat || age < SEEN) return null;
+  if (taker === seat || age < SEEN || tryOf(film, i, seat)) return null;
   const end = taker < 0 ? s.path.dead : next ? next.at - s.at : film.pending!.contact.t;
   const last = Math.min(COMING, end - age);
   const far = (u: number): number => {
     const [, x, y] = ballOn(s.path, age + u);
     return Math.hypot(x - me.x, -y - me.z);
   };
-  let near = TRIES;
+  let near = GOES_OUT;
   let when = -1;
   for (let u = 0; u <= last; u += COMING / 7) {
     const d = far(u);
@@ -632,9 +632,8 @@ export function passing(film: Film, seat: number, t: number, me: P2): { at: P3; 
   /** Nobody gets an arm around their own legs for a ball that comes down at their feet. */
   const feet = smooth((AT_FEET.near - near) / AT_FEET.fades) * smooth((AT_FEET.high - at.y) / AT_FEET.fades);
   const gone = smooth((y * (teamOf(seat) === 0 ? 1 : -1)) / GONE);
-  const back = taker < 0 && s.path.kick ? passesAt(s.path, -me.z) : null;
-  const high = back && age + when >= back.from ? smooth((SAILS - back.z) / 0.12) : smooth((PASSES - at.y) / 0.5);
-  const much = (1 - gone) * smooth((TRIES - near) / 0.9) * smooth(1.2 - when / COMING) * high * (taker < 0 ? 1 : 0.6) * (1 - feet);
+  const high = smooth((PASSES - at.y) / 0.4);
+  const much = (1 - gone) * smooth((GOES_OUT - near) / 0.5) * smooth(1.2 - when / COMING) * high * (taker < 0 ? 1 : 0.6) * (1 - feet);
   return { at, much, step: taker < 0 ? clamp(near - 0.8, 0, 0.7) * much : 0 };
 }
 
@@ -645,7 +644,9 @@ function wanted(film: Film, seat: number, left: boolean, swings: readonly Near[]
   for (const s of swings) {
     const u = t - s.t;
     // For a serve they are already in their place; for a second one they step back into it.
-    const w = s.serve && u < 0 ? (s.again ? smooth((u + AHEAD) / 0.7) : 1) : u < 0 ? smooth((u + 0.6) / 0.52) : 1 - smooth(u / 0.7);
+    // Nobody sets off for a ball that they don't get before they have seen where it goes.
+    const sets = s.from === undefined ? 0.6 : Math.min(0.6, s.t - s.from);
+    const w = s.serve && u < 0 ? (s.again ? smooth((u + AHEAD) / 0.7) : 1) : u < 0 ? smooth((u + sets) / (s.from === undefined ? 0.52 : sets)) : 1 - smooth(u / 0.7);
     if (w <= 0) continue;
     const to = stanceFor(seat, left, s, skillIn(film, seat));
     place(film, seat, s.t, spot);
@@ -697,7 +698,7 @@ function stateOf(film: Film, seat: number, left: boolean): unknown[] {
   const { strokes, pending: p, over } = film;
   const s = strokes.at(-1);
   const b = s?.turns.findLast((q) => q.seat === seat)?.body ?? s?.after[seat];
-  return [left, film.green[seat], strokes.length, s, s?.thaw, s?.turns.length, b, b?.x, b?.y, b?.tx, b?.ty, b?.delay, b?.since, b?.over, b?.bow, b?.keeps, b?.out, p, p?.steered, p?.thaw, p?.contact.t, over?.chaser, over?.at];
+  return [left, film.green[seat], strokes.length, s, s?.thaw, s?.turns.length, b, b?.x, b?.y, b?.tx, b?.ty, b?.delay, b?.since, b?.over, b?.bow, b?.keeps, b?.out, p, p?.steered, p?.thaw, p?.contact.t, over?.chaser, over?.at, s && tryOf(film, strokes.length - 1, seat)];
 }
 
 const courses = new WeakMap<Film, { state: unknown[]; course: Course }[]>();
@@ -719,6 +720,11 @@ function courseOf(film: Film, seat: number, left: boolean): Course {
   const p = film.pending;
   const hits = film.strokes.filter((s) => s.hitter === seat).map((s) => s.at);
   if (p && p.hitter === seat && p.contact.kind !== Kind.Serve) hits.push((film.strokes.at(-1)?.at ?? 0) + p.contact.t);
+  film.strokes.forEach((s, i) => {
+    const tried = tryOf(film, i, seat);
+    if (tried) hits.push(s.at + tried.u);
+  });
+  hits.sort((a, b) => a - b);
   const course = new Course((t) => free(led(film, seat, left, strokesNear(film, t, seat), t), t), hits, free);
   all[seat] = { state, course };
   return course;
@@ -817,7 +823,7 @@ function lungeOf(film: Film, c: Contact, seat: number, at: P3, t: number): Lunge
   return { much: c.lunge, to: { x: x / far, z: z / far } };
 }
 /** How far they turn for it: whoever has their back to the net is turned already. */
-const turnedTo = ({ to }: Lunge, seat: number, kind: Swing['kind']): number => (AWAY.has(kind) ? 0 : lungeYaw(wrap(Math.atan2(to.x, to.z) - baseYaw(seat))));
+const turnedTo = ({ x, z }: P2, seat: number, kind?: Swing['kind']): number => (kind && AWAY.has(kind) ? 0 : lungeYaw(wrap(Math.atan2(x, z) - baseYaw(seat))));
 
 /** What somebody gets ready for while the stroke is not known yet. */
 const LIKELY: Readonly<Partial<Record<ContactKind, Shot>>> = { [Kind.Volley]: 'volley', [Kind.Behind]: 'boast', [Kind.Legs]: 'tweener', [Kind.Leap]: 'tapout', [Kind.Over]: 'hook' };
@@ -837,11 +843,20 @@ function strokesNear(film: Film, t: number, seat = -1): Near[] {
     const lunge = lungeOf(film, c, s.hitter, at, s.at);
     out.push({
       hitter: s.hitter, t: s.at, kind, at, serve: s.shot === 'serve', again: k > 0,
-      trick: s.trick, goes: down && down.x < c.x ? -1 : 1, yaw: lunge ? turnedTo(lunge, s.hitter, kind) : yawFor(s.shot, s.hitter, at.x), since, lunge, take: lunge ? undefined : takeOf(film, s, s.hitter, kind, at, s.at, since, paceFor(s)),
+      trick: s.trick, goes: down && down.x < c.x ? -1 : 1, yaw: lunge ? turnedTo(lunge.to, s.hitter, kind) : yawFor(s.shot, s.hitter, at.x), since, lunge, take: lunge ? undefined : takeOf(film, s, s.hitter, kind, at, s.at, since, paceFor(s)),
       pace: paceFor(s), to: { x: s.path.keys[5]! - s.path.keys[1]!, z: s.path.keys[2]! - s.path.keys[6]! }, steered: steered.has(s), off: steeredFrom(s),
     });
   }
   const p = film.pending;
+  let tries = false;
+  for (let k = Math.max(0, i - 2); k < film.strokes.length && film.strokes[k]!.at < t + AHEAD; k++) {
+    for (let who = 0; who < 4; who++) {
+      const tried = seat < 0 || seat === who ? tryOf(film, k, who) : null;
+      if (!tried || t - film.strokes[k]!.at - tried.u > 1.2) continue;
+      out.push(missedBy(film, film.strokes[k]!, who, tried));
+      tries = true;
+    }
+  }
   if (p && (seat < 0 || p.hitter === seat)) {
     const c = p.contact;
     const last = film.strokes.at(-1);
@@ -851,9 +866,38 @@ function strokesNear(film: Film, t: number, seat = -1): Near[] {
     const spot3 = toScene(c.x, c.y, c.z);
     const lunge = lungeOf(film, c, p.hitter, spot3, at);
     out.push({
-      hitter: p.hitter, t: at, kind, at: spot3, serve, trick: null, goes: 1, since: serve ? 9 : c.t, lunge, yaw: lunge ? turnedTo(lunge, p.hitter, kind) : 0,
+      hitter: p.hitter, t: at, kind, at: spot3, serve, trick: null, goes: 1, since: serve ? 9 : c.t, lunge, yaw: lunge ? turnedTo(lunge.to, p.hitter, kind) : 0,
       take: lunge ? undefined : takeOf(film, p, p.hitter, kind, spot3, serve ? 0 : at, serve ? 9 : c.t), steered: p.steered ?? false,
     });
   }
-  return out;
+  return tries ? out.sort((a, b) => a.t - b.t) : out;
+}
+
+/** Seconds after a ball was hit, or was thrown off by the fence, in which nobody has seen yet where it goes. */
+const SURPRISED = 0.1;
+/** Metres from the shoulder to the middle of a racket that somebody of 1.8 m holds straight up on their toes, and how much further it gets in a jump at the most. */
+const ARM_UP = 0.98;
+const JUMPS = 0.5;
+/** Metres that the middle of a racket is above the tape when it lies on it. */
+const ON_TAPE = 0.025;
+/** Metres beside them in which a ball is right over their head, and the arm goes straight up. */
+const OVERHEAD = 0.35;
+/** What somebody does for a ball that they only just don't get, as a swing at the place where the racket gets. */
+function missedBy(film: Film, s: Stroke, seat: number, { how, u, at, much, ball, knows }: Try): Near {
+  const left = film.left[seat] ?? false;
+  const t = s.at + u;
+  const usual = { hitter: seat, t, serve: false, missed: true, trick: null, since: u, from: s.at + knows + SURPRISED };
+  if (how === 'tap') {
+    const x = at.x + stanceFor(seat, left, { t, kind: 'tap', at: { x: 0, y: 1, z: 0 } }, 0).x * -1;
+    return { ...usual, kind: 'tap', at: toScene(x, 0, netHeight(x) + ON_TAPE) };
+  }
+  const racket = onRacketSide(film, seat, left, t, ball.x);
+  const [x, z] = [at.x - spot.x, spot.y - at.y];
+  const far = Math.max(0.01, Math.hypot(x, z));
+  if (how === 'jump') {
+    const over = far < OVERHEAD;
+    return { ...usual, kind: racket || over ? 'block' : 'bhblock', at: toScene(at.x, at.y, at.z), yaw: over ? 0 : turnedTo({ x: x / far, z: z / far }, seat) };
+  }
+  const lunge = { much, to: { x: x / far, z: z / far }, missed: true, soon: s === film.strokes.at(-1) && film.over ? 0 : 1 };
+  return { ...usual, kind: 'touch', at: toScene(at.x, at.y, at.z), lunge, yaw: turnedTo(lunge.to, seat) };
 }

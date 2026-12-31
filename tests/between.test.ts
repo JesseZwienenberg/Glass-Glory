@@ -120,7 +120,8 @@ describe('the walk after a point', () => {
       const end = closes(f, LINGER);
       // Their hands have met, and somebody is on the way.
       expect(end).toBeGreaterThan(five.at + 0.5);
-      expect(end - f.over!.at).toBeLessThan(f.next!.change ? 5 : 2.7);
+      // Two partners who end up far apart take the longest there is, and that is 5 seconds.
+      expect(end - f.over!.at).toBeLessThan(f.next!.change ? 5.01 : 2.7);
     }
   });
 });

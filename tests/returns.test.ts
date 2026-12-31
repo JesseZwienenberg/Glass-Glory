@@ -1,6 +1,6 @@
 /** A smash that is brought back (`Rules.Returns`): it comes down in front of the smasher and not in their own back glass, a master also does it from halfway up the court, and whoever has run in can jump for it. */
 import { describe, expect, test } from 'vitest';
-import { ballOn, newFilm, place, shoot } from '../src/match/film.ts';
+import { ballOn, newFilm, place, shoot, tryOf } from '../src/match/film.ts';
 import { Kind } from '../src/sim/contact.ts';
 import { contextOf, playBy } from '../src/sim/context.ts';
 import { HALF_LENGTH, facing, teamOf } from '../src/sim/court.ts';
@@ -139,10 +139,10 @@ test('in the picture the turf holds it on the smasher\'s side: it doesn\'t roll 
   expect(seen).toBeGreaterThan(10);
 });
 
-test('in the picture whoever stands under it jumps when it passes, and not after it, or not at all when it is far too high', () => {
+test('in the picture nobody puts an arm up for one that flies home over them: they jump for it, tap the net or look after it', () => {
   let [jumped, stood] = [0, 0];
   const spot = { x: 0, y: 0, vx: 0, vy: 0 };
-  for (let seed = 1; seed <= 4000 && (jumped < 25 || stood < 3); seed++) {
+  for (let seed = 1; seed <= 4000 && (jumped < 12 || stood < 12); seed++) {
     const r = new Rally(context(seed, 0, NOW)).start(seed, seed % 4, seed % 2 === 0);
     r.history = [];
     const film = newFilm(r);
@@ -157,26 +157,25 @@ test('in the picture whoever stands under it jumps when it passes, and not after
       place(film, seat, s.at + back, spot);
       const [, x, y, z] = ballOn(s.path, back - 0.1);
       if (Math.abs(spot.y) > 1.6 || Math.hypot(spot.x - x, spot.y - y) > 1) continue;
-      const tries = (from: number, to: number): number => {
-        let most = 0;
-        for (let t = from; t < to; t += 0.02) {
-          place(film, seat, s.at + t, spot);
-          most = Math.max(most, passing(film, seat, s.at + t, { x: spot.x, z: -spot.y })?.much ?? 0);
-        }
-        return most;
-      };
-      if (z > 3.5 && z < 4.2) {
+      const tried = tryOf(film, film.strokes.length - 1, seat);
+      if (z > 3.2 && z < 3.7) {
         jumped++;
-        expect(tries(back - 0.4, back)).toBeGreaterThan(0.8);
-      } else if (z > 4.9) {
+        // When it passes them, and not after it.
+        expect(tried?.how).toBe('jump');
+        expect(tried!.u).toBeGreaterThan(back - 0.5);
+        expect(tried!.u).toBeLessThan(back + 0.02);
+      } else if (z > 4) {
         stood++;
-        expect(tries(back - 0.8, back + 0.5)).toBeLessThan(0.05);
+        expect(tried?.how).not.toBe('jump');
       }
-      expect(tries(back + 0.2, s.path.dead)).toBeLessThan(0.05);
+      for (let t = back - 0.8; t < s.path.dead; t += 0.02) {
+        place(film, seat, s.at + t, spot);
+        if (ballOn(s.path, t)[3] > 3.5) expect(passing(film, seat, s.at + t, { x: spot.x, z: -spot.y })?.much ?? 0).toBeLessThan(0.05);
+      }
     }
   }
-  expect(jumped).toBeGreaterThan(10);
-  expect(stood).toBeGreaterThan(0);
+  expect(jumped).toBeGreaterThan(5);
+  expect(stood).toBeGreaterThan(5);
 });
 
 test('when both have run in for one that comes home, one goes for it and the other stops beside them', () => {
