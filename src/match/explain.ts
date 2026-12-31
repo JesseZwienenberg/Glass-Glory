@@ -60,6 +60,7 @@ const stretchSays = (ch: Choice): string =>
 export function hurrySays(r: Rally, ch: Choice): string {
   const c = r.contacts[ch.contact]!;
   if (c.lunge > 0) return stretchSays(ch);
+  if (c.fooled > 0) return 'It clipped the tape: you only just get your racket on it.';
   if (c.kind === Kind.Overhead && c.time < Infinity && legalShots(c, r.isReturn).length === 1) return 'You are not ready for a bandeja or a víbora yet: only a quick smash.';
   if (c.kind === Kind.Overhead && c.brisk) return 'Too fast for a bandeja or a víbora: those are for a ball that drops from high up.';
   if (ch.shot === 'boast' || ch.shot === 'sidewall') return '';

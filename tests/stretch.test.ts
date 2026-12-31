@@ -108,7 +108,8 @@ describe('a last long step', () => {
         const most = legs.lunge * (c.kind === Kind.Behind ? BEHIND.lunge : 1);
         expect(c.t - b.since).toBeGreaterThan(b.delay);
         if (timeToReach(b, legs, c.x, c.y) <= c.t - b.since) could++;
-        expect(shortBy(b, legs, c.x, c.y, c.t - b.since)).toBeLessThan(legs.stretch + most + (c.kind === Kind.Behind ? BEHIND.reach : 0) + 0.35);
+        // After a ball that the wire or the tape sent another way they didn't run there in one go.
+        if (c.turnT === 0) expect(shortBy(b, legs, c.x, c.y, c.t - b.since)).toBeLessThan(legs.stretch + most + (c.kind === Kind.Behind ? BEHIND.reach : 0) + 0.35);
       }
     });
     expect(seen).toBeGreaterThan(20);
