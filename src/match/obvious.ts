@@ -16,6 +16,8 @@ const SEES = 0.35;
  */
 const PAST = 1;
 const DOUBT = { metre: 0.15, second: 0.6 } as const;
+/** A flat ball that gets to the glass lower than this was nearly on the floor before it: that one is never obvious, however far it would have flown on. */
+const LOW = 1;
 /** So many metres the other pair has to be short of it, when they run as fast as they can. */
 const SHORT = 2;
 /** This high up they still get to a ball in a jump, and so far over the net it is still theirs. */
@@ -39,6 +41,7 @@ export function clearlyOut(ball: Ball, from: number, dead: number): number | nul
   const [vx, vy, vz] = [x1 - x0, y1 - y0, z1 - z0].map((d) => d / (0.9 * LAST)) as [number, number, number];
   const falls = (vz + Math.sqrt(vz * vz + 2 * G * Math.max(0, z1))) / G;
   const [x, y] = [x1 + vx * falls, y1 + vy * falls];
+  if (z1 < LOW) return null;
   const past = Math.max(Math.abs(x) - HALF_WIDTH, Math.abs(y) - HALF_LENGTH);
   for (let u = from + SEES; u <= dead - SOONER; u += EVERY) {
     const [, bx, by] = ball(u);
