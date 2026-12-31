@@ -8,7 +8,7 @@ import { CAUGHT, awaited, readiness, strainOf, type Choice, type Rally } from '.
 import { CRAFT, Rules } from './craft.ts';
 import { POST } from './physics.ts';
 import { qualitiesOf } from './qualities.ts';
-import { insight, lookAt } from './insight.ts';
+import { insight, lookAtBall, lookAtOption } from './insight.ts';
 import { foreseeReply, reply, soft, type Arc } from './reply.ts';
 import { Rng, hash } from './rng.ts';
 import {
@@ -495,19 +495,20 @@ export function estimate(r: Rally, ch: Choice): number {
 
 /**
  * What a master's eye is (`Mind.sharp`), since `Rules.Sharp`: how much they still misjudge, which share of the shots there are they think of, how much they go by a second look at an option as a
- * whole (`insight.ts`) instead of by the first, and how much worse than the best so far an option may look at first to be worth that second look. What wins as much isn't always what somebody
+ * whole (`insight.ts`) instead of by the first, and how much worse than the best so far an option may look at first to be worth that second look (a third of that for whoever has hardly any of the eye). What wins as much isn't always what somebody
  * would do: a boast off the own side glass is for when there is nothing better (`sidewall`), and a high ball that they have the time for close to the net is one to smash (`hammer`, up to where `ON_IT` says).
  */
-export const SHARP = { noise: 0.015, sight: 0.95, look: 1, within: 0.16, sidewall: 0.05, hammer: 0.1 };
+export const SHARP = { noise: 0.015, sight: 0.95, look: 1, within: 0.12, sidewall: 0.05, hammer: 0.1 };
 const mateSpot: Spot = { x: 0, y: 0, vx: 0, vy: 0 };
-/** Where the partner of whoever hits is at that moment. */
-function findMate(r: Rally, t: number): void {
+/** Has `insight.ts` look at a ball, after `foresee` for the same moment. */
+function watch(r: Rally, c: Contact): void {
   const mate = r.hitter ^ 1;
-  bodyAt(r.bodyOf(mate, t), r.ctx.seats[mate]!.legs, t, mateSpot);
+  bodyAt(r.bodyOf(mate, c.t), r.ctx.seats[mate]!.legs, c.t, mateSpot);
+  lookAtBall(r.ctx.seats, r.hitter, facing(teamOf(r.hitter)), c, lobbed, mateSpot);
 }
 /** What the option that `judge` has just looked at is worth to somebody who sees the whole of it: see `insight.ts`. `first` is what it looked like. */
-function lookAgain(ctx: PointContext, who: number, c: Contact, s: Stroke, power: number, tx: number, ty: number, first: number): number {
-  lookAt({ ctx, team: teamOf(who), who, c, stroke: s, power, tx, ty, arc, spread, reply, features: F, estimate: first, foes, mate: mateSpot, lobbed });
+function lookAgain(s: Stroke, power: number, tx: number, ty: number, first: number): number {
+  lookAtOption(F, first, s, power, tx, ty, arc, spread, reply, foes);
   return insight();
 }
 /** Whether there is anything to look at twice: a ball that nobody can answer speaks for itself. */
@@ -517,8 +518,8 @@ export function notice(r: Rally, ch: Choice): boolean {
   const c = r.contacts[ch.contact]!;
   if (plain(c, ch.shot)) return false;
   const first = estimate(r, ch);
-  findMate(r, c.t);
-  lookAgain(r.ctx, r.hitter, c, stroke, ch.power ?? POWER_OF[ch.risk], ch.tx, comesDown(c, stroke, ch.ty), first);
+  watch(r, c);
+  lookAgain(stroke, ch.power ?? POWER_OF[ch.risk], ch.tx, comesDown(c, stroke, ch.ty), first);
   return true;
 }
 
@@ -636,13 +637,14 @@ export function decide(r: Rally, out: Choice, habit: Habit | null = null): Choic
   const missed = missesThem(r, team);
   /** How much they go by what they see at a second look, and how good the best option looked at the first. */
   const deep = sharp * SHARP.look;
+  const within = SHARP.within * (1 + 2 * sharp) / 3;
   let brightest = -9;
   const weighed = (c: Contact, k: ContactKind, power: number, tx: number, ty: number): number => {
     const first = judge(ctx, team, c, stroke, k, tx, ty);
     if (first > brightest) brightest = first;
     if (deep === 0 || plain(c, stroke.spec.name)) return first;
-    if (first < brightest - SHARP.within) return first * (1 - deep) + (first - SHARP.within / 2) * deep;
-    let more = lookAgain(ctx, r.hitter, c, stroke, power, tx, ty, first);
+    if (first < brightest - within) return first * (1 - deep) + (first - within / 2) * deep;
+    let more = lookAgain(stroke, power, tx, ty, first);
     if (stroke.spec === SHOT_SPECS.sidewall) more -= SHARP.sidewall;
     if (k === Kind.Overhead && HAMMERS.includes(stroke.spec.name)) more += SHARP.hammer * (1 - c.unready) * (1 - between(Math.abs(c.y), ON_IT.near, ON_IT.far));
     return first + deep * (more - first);
@@ -651,7 +653,7 @@ export function decide(r: Rally, out: Choice, habit: Habit | null = null): Choic
     const c = r.contacts[k]!;
     if (!c.ok || (k === Kind.Legs) !== showing) continue;
     foresee(r, team, c.t, missed && k === Kind.Overhead);
-    if (deep > 0) findMate(r, c.t);
+    if (deep > 0) watch(r, c);
     const depth = Math.abs(c.y);
     // Beginners hit the ball as soon as they can, also when the glass would give them time.
     const rush = k === Kind.Ground && depth > 6.8 && r.contacts[Kind.Glass]!.ok ? mind.rush : 0;
@@ -742,7 +744,7 @@ export function decide(r: Rally, out: Choice, habit: Habit | null = null): Choic
     const k = topKind[i]! as ContactKind;
     const c = r.contacts[k]!;
     foresee(r, team, c.t);
-    if (deep > 0) findMate(r, c.t);
+    if (deep > 0) watch(r, c);
     const { shot, power: from, spin: usual } = topIdea[i]!;
     const tx = topX[i]!;
     const ty = topY[i]!;
