@@ -20,7 +20,7 @@ const NEXT = { x: Math.exp(-RATE * EVERY) * Math.cos(RATE * EVERY), y: Math.exp(
 const echo = (u: number): number => Math.SQRT2 * Math.exp(-RATE * Math.abs(u)) * Math.sin(RATE * Math.abs(u) + Math.PI / 4);
 
 /** A moment at which the way goes exactly through where the body is wanted, and where that is or how hard it pulls. */
-interface Pin extends P2 { t: number }
+interface Pin extends P2 { t: number; /** It is on the way, and nobody stops there. */ on?: boolean }
 /** Seconds from which on a pin is too far away to be felt. */
 const FEELS = 2.4;
 const ZERO: P2 = { x: 0, z: 0 };
@@ -39,11 +39,11 @@ export class Course {
   /** How hard each pin has to pull, for the first and the last one that count at a moment. */
   private readonly pulls = new Map<string, readonly Pin[]>();
 
-  /** `pins` in the order of time. Nothing is worked out until it is asked for: a film is long, and this one may change in a moment. */
-  constructor(wish: (t: number) => P2, pins: readonly number[], clear: (p: P2, t: number) => P2 = (p) => p) {
+  /** `pins` in the order of time, and `gates` where they go through a gate. Nothing is worked out until it is asked for: a film is long, and this one may change in a moment. */
+  constructor(wish: (t: number) => P2, pins: readonly number[], clear: (p: P2, t: number) => P2 = (p) => p, gates: readonly number[] = []) {
     this.wish = wish;
     this.clear = clear;
-    this.pins = pins.map((t) => ({ t, ...ZERO }));
+    this.pins = [...pins.map((t) => ({ t, ...ZERO })), ...gates.map((t) => ({ t, ...ZERO, on: true }))].sort((a, b) => a.t - b.t);
   }
 
   /** The pins that count at this moment, all of them together: they are close enough to feel each other. */
@@ -54,10 +54,11 @@ export class Course {
     const key = `${from} ${to}`;
     const had = this.pulls.get(key);
     if (had) return had;
-    const hits = this.pins.slice(from, to + 1).map(({ t: at }) => ({ t: at, ...this.wish(at) }));
+    const hits: Pin[] = this.pins.slice(from, to + 1).map((p) => ({ ...p, ...this.wish(p.t) }));
     let out = this.solved(hits);
     // Whoever hits a ball at full speed right before the glass would run through it: they stop there.
     const stops = hits.flatMap((hit, i): Pin[] => {
+      if (hit.on) return [];
       let far = NEAR;
       let stop: Pin | null = null;
       for (let u = PAST; u < STOPS && hit.t + u < (hits[i + 1]?.t ?? Infinity) - PAST; u += PAST) {
