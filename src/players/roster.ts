@@ -1,0 +1,151 @@
+/** Everybody of the groups that are on, and who of them suits a place. Pure. */
+import { PARTNER, RIVALS, type Person, type Rivals } from '../data/cast.ts';
+import { hash, hashText } from '../sim/rng.ts';
+import type { SimPlayer } from '../sim/types.ts';
+import { CROWD } from './crowd.ts';
+import { calledOf, levelIn, nameIn, personFrom, type Known } from './known.ts';
+import type { Listing, PlayerSource, Vacancy } from './source.ts';
+
+const made = new WeakMap<Known, SimPlayer>();
+/** Somebody as a player, made once. Never change it. */
+export function playerOf(k: Known): SimPlayer {
+  let p = made.get(k);
+  if (!p) made.set(k, (p = personFrom(k)));
+  return p;
+}
+
+/** Somebody gets a place in a career when they are this near to the level it asks for: the strength of the league is built from it. */
+const NEAR = 0.3;
+/** And who of them gets it is chance more than anything else, so that every career has other people. */
+const CHANCE = 0.4;
+/** This far from the level of a friendly somebody still belongs there. */
+export const AROUND = 0.5;
+
+export class Roster implements PlayerSource {
+  /** The strongest first. */
+  readonly people: readonly Known[];
+  private readonly byId: ReadonlyMap<string, Known>;
+
+  constructor(people: readonly Known[]) {
+    this.people = [...people].sort((a, b) => levelIn(a) - levelIn(b));
+    this.byId = new Map(this.people.map((k) => [k.id, k]));
+  }
+
+  get(id: string): Known | undefined {
+    return this.byId.get(id);
+  }
+
+  find(place: Vacancy, taken: ReadonlySet<string>): Listing | null {
+    const { people } = this;
+    // The list can be long, and a career asks often.
+    let from = 0;
+    for (let to = people.length; from < to;) {
+      const mid = (from + to) >> 1;
+      if (levelIn(people[mid]!) < place.rating - NEAR) from = mid + 1;
+      else to = mid;
+    }
+    let best: Known | null = null;
+    let least = Infinity;
+    for (let i = from; i < people.length && levelIn(people[i]!) <= place.rating + NEAR; i++) {
+      const k = people[i]!;
+      if (taken.has(k.id) || (place.side && k.side && k.side !== place.side)) continue;
+      const off = Math.abs(levelIn(k) - place.rating) + (CHANCE * (hash(hashText(place.id), hashText(k.id), 61) >>> 0)) / 2 ** 32;
+      if (off < least) [best, least] = [k, off];
+    }
+    return best && { id: best.id, name: nameIn(best), rating: best.rating, known: best, ...(best.side ? { side: best.side } : {}), ...(best.club ? { club: best.club } : {}) };
+  }
+
+  /** Who you would meet at this level, the best fit first. What counts is the level that everybody sees. */
+  around(level: number, within = AROUND): Known[] {
+    return this.people.filter((k) => Math.abs(k.rating - level) <= within + 1e-9).sort((a, b) => Math.abs(a.rating - level) - Math.abs(b.rating - level));
+  }
+}
+
+/** The people of a friendly from before there were groups. They play at any level. */
+const REGULARS: ReadonlyMap<string, Person> = new Map([PARTNER, ...RIVALS.flatMap((r) => r.players)].map((p) => [p.id, p]));
+export const isRegular = (id: string): boolean => REGULARS.has(id);
+
+/** Somebody of a group, or one of the regulars, as a friendly wants them. `whole`: with their full name. */
+export function personOf(id: string, all: Roster, whole = false): Person | null {
+  const regular = REGULARS.get(id);
+  if (regular) return regular;
+  const known = all.get(id);
+  if (!known) return null;
+  const { side, style, traits = [] } = playerOf(known);
+  return { id, name: calledOf(known, whole) ?? known.first, side, style, traits, known };
+}
+
+/** People who play together for years, and people who have only just met. */
+const TOGETHER = 0.9;
+const STRANGERS = 0.5;
+
+const rankWords = (a: number, b: number): string => (a === b ? `Number ${a} of the world.` : `Numbers ${Math.min(a, b)} and ${Math.max(a, b)} of the world.`);
+
+function lineOf(a: Person, b: Person): string {
+  const [x, y] = [a.known, b.known];
+  const own = [x?.line, y?.line].filter(Boolean);
+  if (own.length) return own.join(' ');
+  if (x?.rank && y?.rank) return rankWords(x.rank, y.rank);
+  return [a, b].flatMap((p) => (p.known ? [`${p.name} is a ${p.known.rating.toFixed(1)}`] : [])).join(', ').replace(/, (.*) is a /, ', $1 a ') + (x || y ? '.' : '');
+}
+
+/** The name of a pair, on the match sheet and in what it remembers. */
+export const pairId = (a: string, b: string): string => RIVALS.find((r) => r.players[0].id === a && r.players[1].id === b)?.id ?? `${a}+${b}`;
+
+/** Two people as opponents, the left one first, or null when one of them isn't there any more. */
+export function pairOf(id: string, all: Roster, whole = false): Rivals | null {
+  const regulars = RIVALS.find((r) => r.id === id);
+  if (regulars) return regulars;
+  const [a, b] = id.split('+').map((x) => personOf(x, all, whole));
+  if (!a || !b || a.id === b.id) return null;
+  return { id, title: `${a.name} & ${b.name}`, line: lineOf(a, b), chemistry: a.known?.partner === b.id || b.known?.partner === a.id ? TOGETHER : STRANGERS, players: [a, b] };
+}
+
+/** Who stands on the left. Two for the same side keep the order they have. */
+const seated = (a: Known, b: Known): string => {
+  const [x, y] = [playerOf(a), playerOf(b)];
+  return x.side === y.side || x.side === 'left' ? pairId(a.id, b.id) : pairId(b.id, a.id);
+};
+
+/** So many pairs of a group there are to choose from at a time. Professionals all have a partner of their own. */
+const PAIRS = 6;
+/** With fewer pairs than this, random players fill up. */
+const FEWEST = 3;
+
+function pairsIn(people: readonly Known[], seed: number): string[] {
+  const out: string[] = [];
+  const free = new Map(people.map((k) => [k.id, k]));
+  const real = (k: Known): Known | undefined => (k.partner ? free.get(k.partner) : undefined);
+  for (const k of people) {
+    const mate = free.has(k.id) ? real(k) : undefined;
+    if (!mate) continue;
+    out.push(seated(k, mate));
+    free.delete(k.id);
+    free.delete(mate.id);
+  }
+  const most = Math.max(PAIRS, out.length);
+  // The others play with whoever suits their side, and on another day with somebody else.
+  const rest = [...free.values()].map((k) => ({ k, at: hash(seed, hashText(k.id), 67) >>> 0 })).sort((a, b) => a.at - b.at).map(({ k }) => k);
+  while (out.length < most && rest.length > 1) {
+    const a = rest.shift()!;
+    const other = rest.findIndex((k) => playerOf(k).side !== playerOf(a).side);
+    out.push(seated(a, rest.splice(Math.max(0, other), 1)[0]!));
+  }
+  return out;
+}
+
+/**
+ * The pairs you can play a friendly against at this level: the regulars of the club with the random players, and pairs from every group that is on. `on` holds everybody
+ * who is on, and `random` says if the random ones are. A level that has too few gets them anyway.
+ */
+export function pairsAt(on: Roster, random: boolean, level: number, seed: number): string[] {
+  const near = on.around(level);
+  const of = (group: Known['group']): string[] => {
+    const list = near.filter((k) => k.group === group);
+    return pairsIn(group === 'pros' ? list.sort((a, b) => (a.rank ?? 99) - (b.rank ?? 99)) : list, seed);
+  };
+  const others = [...of('pros'), ...of('own')];
+  if (!random && others.length >= FEWEST) return others;
+  return [...RIVALS.map((r) => r.id), ...others, ...(random ? of('random') : pairsIn(FILL.around(level), seed))];
+}
+const FILL = new Roster(CROWD);

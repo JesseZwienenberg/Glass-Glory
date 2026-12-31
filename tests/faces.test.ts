@@ -32,9 +32,9 @@ describe('faces', () => {
   });
 
   test('are never the same for two people on court, and whoever comes first keeps their own', () => {
-    const pairs = [...RIVALS, TRIAL_PAIR].map((r) => r.players.map((p) => p.body));
+    const pairs = [...RIVALS, TRIAL_PAIR].map((r) => r.players.map((p) => p.body!));
     for (const pair of pairs) {
-      const four = [YOU, PARTNER.body, ...pair];
+      const four = [YOU, PARTNER.body!, ...pair];
       const [a, b] = [apart(four, [0, 1, 2, 3]), apart([YOU, YOU, YOU, YOU], [2, 0, 1, 3])];
       expect(new Set(a.map((l) => l.face)).size).toBe(4);
       expect(new Set(b.map((l) => l.face)).size).toBe(4);
