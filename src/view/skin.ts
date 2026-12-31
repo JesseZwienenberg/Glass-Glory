@@ -1,6 +1,6 @@
 /** What the players are made of for the light: skin, cloth with folds, seams and prints, and faces with their hair. */
 import * as THREE from 'three';
-import { bodies, facePictures, paint } from './bodies.ts';
+import { facePictures, infoOf, paint } from './bodies.ts';
 import { dyeOf, skinOf, tintOf } from './faces.ts';
 import type { Figure } from './figure.ts';
 import { world } from './fx.ts';
@@ -47,7 +47,7 @@ function portrait(name: string): Portrait {
       t.needsUpdate = true;
       return t;
     };
-    const { skin } = bodies().faces[name]!;
+    const { skin } = infoOf(name)!;
     const c = new THREE.Color(...skin).convertLinearToSRGB();
     had = { map: spot([c.r * 255, c.g * 255, c.b * 255], true), hair: spot([0, 0, 0]), folds: spot([128, 128, 255]), users: 0 };
     portraits.set(name, had);
@@ -158,7 +158,7 @@ export function wardrobe({ look, face, mood, moves }: Pick<Figure, 'look' | 'fac
       .replace('#include <aomap_fragment>', SHADE);
   });
 
-  const known = bodies().faces[face]!;
+  const known = infoOf(face)!;
   const p = portrait(face);
   p.users++;
   const dye = dyeOf(known, look.hairColor);

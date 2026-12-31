@@ -7,7 +7,7 @@ import type { Side, Style } from '../sim/types.ts';
 import type { Known } from '../players/known.ts';
 import type { Look } from '../view/figure.ts';
 import { FIRST_NAMES, HER_NAMES } from '../career/content/names.ts';
-import { FACES, facesOf } from './faces.ts';
+import { faceInfo, facesOf } from './faces.ts';
 import { OUTFITS, THEIRS, type Clothes } from './outfits.ts';
 
 /** What somebody looks like, whatever they wear. A racket of their own has its own frame. */
@@ -35,7 +35,7 @@ export interface Person {
 const body = (o: Partial<Body>): Body => ({
   height: 1.92, girth: 1, shoulders: 1, belly: 0, hair: 'crop',
   shoes: '#ffffff', racketFace: '#f3f6fb', stoop: 0.03, stance: 1.05,
-  ...(o.face ? { hair: FACES.find((f) => f.id === o.face)!.hair, woman: o.face[0] === 'w' } : {}), ...o,
+  ...(o.face ? { hair: faceInfo(o.face)!.hair, woman: o.face[0] === 'w' } : {}), ...o,
 });
 
 export const YOU: Body = body({ face: 'm01', manner: 'easy', girth: 0.94, headband: '#ffffff', racketFace: '#ff7a4f', stoop: 0.04, stance: 1.1 });
@@ -136,7 +136,7 @@ export function bodyOf(id: string, name = '', given: Partial<Body> = {}): Body {
     shoes: pick(['#ffffff', '#ffffff', '#ff5a36', '#e6f23c']), racketFace: pick(PAINTS), stoop: rng.range(0, 0.1), stance: rng.range(0.95, 1.3),
   });
   // Another face comes with its own hair.
-  return { ...made, ...(given.face && !given.hairColor ? { hairColor: undefined } : {}), ...(given.face ? { hair: FACES.find((f) => f.id === given.face)?.hair ?? hair } : {}), ...given };
+  return { ...made, ...(given.face && !given.hairColor ? { hairColor: undefined } : {}), ...(given.face ? { hair: faceInfo(given.face)?.hair ?? hair } : {}), ...given };
 }
 
 /** Kits: ours differ from theirs in brightness as well as in colour. */

@@ -247,14 +247,14 @@ def smooth(a, lo, hi):
     return a * a * (3 - 2 * a)
 
 
-def head(library, key, where):
+def head(library, key, where, face=None, photo=None):
     """
-    The picture of a face, and what the game has to know about it. `where` has for every place on it where that is on the head (x, y, z in decimetres
+    The picture of a face, and what the game has to know about it. `photo` is another picture than that of `who`, for likeness.py. `where` has for every place on it where that is on the head (x, y, z in decimetres
     from the middle between the eyes, not a number where nothing is), and what it is: 1 the head, 2 other hair, 3 an eye, 4 the mouth.
     """
-    face = FACES[key]
+    face = face or FACES[key]
     who = face['who']
-    rgb = np.asarray(Image.open(picture(library, who, 'head_color')).convert('RGB').resize((HEAD, HEAD), Image.LANCZOS))
+    rgb = photo if photo is not None else np.asarray(Image.open(picture(library, who, 'head_color')).convert('RGB').resize((HEAD, HEAD), Image.LANCZOS))
     lin = behind_lips(alive(linear(rgb)))
     lum = lin @ GREY
     at, what = where
@@ -289,9 +289,10 @@ def head(library, key, where):
     if face.get('beard') and not face.get('old'):
         # Half of it: whoever dyes a beard keeps skin and dark hairs in it, and it has no edge.
         grow = np.where(beard & ~lips, around(like.astype(np.float32), 4) * 0.6, grow)
-    if key in HAIRLINE:
+    ends = HAIRLINE.get(face.get('hairline', key))
+    if ends:
         above = Image.new('L', (HEAD, HEAD))
-        ImageDraw.Draw(above).polygon([(0, 0), *[(x * HEAD / 1000, y * HEAD / 1000) for x, y in zip(HAIRLINE[key][::2], HAIRLINE[key][1::2])], (HEAD, 0)], fill=255)
+        ImageDraw.Draw(above).polygon([(0, 0), *[(x * HEAD / 1000, y * HEAD / 1000) for x, y in zip(ends[::2], ends[1::2])], (HEAD, 0)], fill=255)
         grow = around(np.asarray(above, np.float32) / 255, 9)
         hair = np.median(lin[on & (grow > 0.9)], 0)
     grow = np.where(on, np.clip(grow, 0, 1), np.where(what == 2, 1, 0))

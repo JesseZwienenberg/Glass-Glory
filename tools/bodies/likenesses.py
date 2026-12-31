@@ -1,0 +1,71 @@
+"""
+The faces of the forty professionals in `src/data/professionals.ts`, in words and numbers. Nobody's photo was used: every head is made from people of the Rocketbox library.
+
+  who      whose head it is, with the hair                       hair     which kind of hair the game should call it
+  face     whose face goes under that hair, on the picture       shape    whose faces the shape is made of, and how much of each (without it: `face`)
+  sculpt   what is different from that shape, in decimetres, or as a share for the width of something: see `sculpt` in likeness.py
+  hair_    the colour of the hair, `streaks` of another colour (which, how much, from and to which height above the eyes)
+  skin, eyes                                                     colours
+  brows    how much thicker, and how much darker                 beard    whose beard, how much of it, and perhaps only from this height down and this far to the side
+"""
+
+from people import GRIM
+
+"""Whoever is known for a big smile also has a bit of it when nothing happens."""
+HAPPY = {'SR_34_Mouth_Smile_Left': 0.66, 'SR_35_Mouth_Smile_Right': 0.66, 'AK_07_CheekSquintLeft': 0.35, 'AK_08_CheekSquintRight': 0.35}
+
+MEN = {
+    'm-coello': dict(who='Male_Adult_06', hair='curls', trim=0.15, face='Sports_Male_04', shape={'Business_Male_01': 0.6, 'Male_Adult_06': 0.4}, hair_='#1b1310', skin='#cb987a', brows=(3, 1.3),
+                     beard=[('Male_Adult_20', 0.25)], sculpt=dict(long=0.1, wide=-0.03, lips=0.35, top=0.2, front=0.16, low=0.14, sides=-0.03, curl=(0.09, 0.28))),
+    'm-tapia': dict(who='Male_Adult_01', hair='crop', trim=-0.1, face='Male_Adult_07', hair_='#17100e', skin='#d4a386', brows=(3, 1.4), beard=[('Male_Adult_21', 0.4)],
+                    sculpt=dict(top=0.15, front=0.12, sides=-0.05, curl=(0.09, 0.3), nose=0.02, lips=0.2)),
+    'm-galan': dict(who='Sports_Male_02', hair='crop', face='Business_Male_06', hair_='#231813', skin='#c08b69', brows=(2, 1.3), beard=[('Male_Adult_21', 0.8)], sculpt=dict(long=0.09, wide=-0.05, jaw=-0.01, noseLong=0.03)),
+    'm-chingotto': dict(who='Police_Male_06', hair='crop', face='Military_Male_02', shape={'Military_Male_02': 0.6, 'Male_Adult_10': 0.4}, hair_='#120e0d', skin='#9d6a4c', brows=(2, 1.2),
+                        rest=HAPPY, sculpt=dict(cheekbone=0.05, top=0.14, front=0.08, long=-0.02, nose=0.03, curl=(0.05, 0.18))),
+    'm-lebron': dict(who='Sports_Male_04', hair='crop', face='Sports_Male_04', hair_='#211713', skin='#c28d6c', brows=(2, 1.2), beard=[('Male_Adult_21', 0.55)], sculpt=dict(jaw=0.05, chin=0.03, chinOut=0.03)),
+    'm-augsburger': dict(who='Male_Adult_12', hair='curls', face='Military_Male_05', hair_='#130e0d', skin='#cd9775', brows=(3, 1.3),
+                         rest=HAPPY, sculpt=dict(top=0.24, front=0.1, low=0.24, sides=-0.02, lips=0.3, nose=0.02, curl=(0.09, 0.2))),
+    'm-stupaczuk': dict(who='Male_Adult_01', hair='crop', trim=-0.12, face='Business_Male_03', shape={'Business_Male_01': 1}, hair_='#2c1e18', skin='#dfb399', brows=(1, 1.2), beard=[('Male_Adult_21', 0.35)],
+                        sculpt=dict(long=0.12, wide=-0.08, noseLong=0.03, noseOut=0.03, sides=-0.07, front=0.04, ears=0.03)),
+    'm-yanguas': dict(who='Male_Adult_06', hair='curls', face='Male_Adult_06', hair_='#291a13', skin='#dcaf94', brows=(2, 1.2), beard=[('Male_Adult_21', 1.5)],
+                      sculpt=dict(long=0.08, top=0.15, front=0.12, low=0.08, curl=(0.09, 0.33), noseLong=0.03)),
+    'm-sanz': dict(who='Male_Adult_02', hair='crop', trim=0, face='Police_Male_07', hair_='#16100f', skin='#e2b69b', brows=(3, 1.2), beard=[('Male_Adult_21', 0.35)], sculpt=dict(ears=0.07, jaw=0.05, front=-0.02, top=0.04)),
+    'm-paquito': dict(who='Business_Male_06', hair='crop', face='Pilot_Male_03', hair_='#33241b', skin='#d9a186', sculpt=dict(wide=0.06, jaw=0.05, cheek=0.03, top=0.08, front=0.08, curl=(0.04, 0.3))),
+    'm-di-nenno': dict(who='Business_Male_03', hair='crop', face='Police_Male_06', hair_='#281b15', skin='#dfb297', brows=(2, 1.3), eyes='#4c5747', beard=[('Male_Adult_20', 0.3)],
+                       rest=HAPPY, sculpt=dict(wide=-0.06, long=0.03, cheekbone=0.02, cheek=-0.03, top=0.03, front=0.04)),
+    'm-guerrero': dict(who='Male_Adult_06', hair='curls', trim=0.1, face='Male_Adult_08', shape={'Male_Adult_01': 1}, hair_='#181110', skin='#dbad91', brows=(2, 1.3),
+                       sculpt=dict(wide=0.05, long=-0.03, top=0.1, front=0.14, low=0.2, sides=-0.05, curl=(0.11, 0.26), lips=0.15)),
+    'm-alfonso': dict(who='Male_Adult_08', hair='crop', face='Male_Adult_11', hair_='#4b3424', skin='#e7bea6', eyes='#46525b', brows=(2, 1.2), beard=[('Male_Adult_21', 0.95)], sculpt=dict(jaw=0.05, wide=0.03)),
+    'm-libaak': dict(who='Business_Male_06', hair='crop', face='Male_Adult_08', hair_='#21160f', skin='#cb9878', brows=(3, 1.2), sculpt=dict(jaw=0.07, chin=0.03, top=0.12, front=0.14, low=0.06)),
+    'm-tello': dict(who='Police_Male_07', hair='crop', face='Military_Male_03', shape={'Military_Male_03': 0.5, 'Male_Adult_13': 0.5}, hair_='#17100e', skin='#c5906f', brows=(2, 1.3), rest=HAPPY, sculpt=dict(wide=0.09, jaw=0.06, cheek=0.04, top=0.08, curl=(0.05, 0.13))),
+    'm-arce': dict(who='Sports_Male_01', hair='crop', face='Military_Male_04', hair_='#130e0c', skin='#ca9778', brows=(4, 1.5), beard=[('Male_Adult_20', 0.3)], sculpt=dict(long=0.03, lips=0.2)),
+    'm-bergamini': dict(who='Male_Adult_20', hair='crop', face='Police_Male_07', hair_='#2d1e16', skin='#e3b89f', brows=(2, 1.1), beard=[('Male_Adult_21', 0.8)], sculpt=dict(top=0.07, low=-0.04, curl=(0.05, 0.3))),
+    'm-leal': dict(who='Male_Adult_01', hair='crop', face='Sports_Male_02', hair_='#412c1f', streaks=('#a07a50', 0.22, 0.75, 1.15), skin='#c99675', brows=(2, 1.2), sculpt=dict(sides=-0.12, top=0.05, front=0.03, jaw=0.03, wide=-0.02)),
+    'm-esbri': dict(who='Male_Adult_20', hair='crop', face='Male_Adult_06', hair_='#2c1d15', skin='#e4b9a0', brows=(2, 1.1), beard=[('Male_Adult_21', 0.3)], sculpt=dict(long=0.1, wide=-0.04, front=0.15, low=0.2, top=0.08, curl=(0.05, 0.22))),
+    'm-momo': dict(who='Sports_Male_04', hair='crop', face='Business_Male_03', hair_='#33231a', skin='#dfb297', brows=(1, 1.1), beard=[('Male_Adult_21', 0.4)], sculpt=dict(long=0.08, top=0.1, front=0.08, noseLong=0.02, curl=(0.03, 0.35))),
+}
+
+WOMEN = {
+    'w-triay': dict(who='Female_Adult_02', hair='ponytail', face='Business_Female_04', hair_='#33211a', skin='#c69373', brows=(1, 1.2), sculpt=dict(long=0.1, wide=-0.05, cheek=-0.03, noseLong=0.02)),
+    'w-brea': dict(who='Female_Adult_11', hair='ponytail', face='Female_Adult_09', hair_='#16100f', skin='#d6a587', brows=(3, 1.4), rest=HAPPY, sculpt=dict(jaw=0.02, mouth=0.06)),
+    'w-bea-gonzalez': dict(who='Female_Adult_04', hair='bun', hairline='w01', trim=-0.1, face='Female_Adult_04', hair_='#74543a', streaks=('#a27d55', 0.25, 0.7, 1.1), skin='#ca967a', eyes='#6f8391', brows=(1, 1.2), sculpt=dict(long=0.05, jaw=0.02)),
+    'w-josemaria': dict(who='Medical_Female_02', hair='ponytail', face='Security_Female_01', shape={'Female_Adult_09': 1}, hair_='#33221a', skin='#e2b59b', brows=(1, 1.2), sculpt=dict(wide=0.05, cheek=0.05, long=-0.03, top=0.04)),
+    'w-ustero': dict(who='Business_Female_04', hair='ponytail', face='Female_Adult_05', within=(0.52, 0.36), shape={'Female_Adult_01': 1}, hair_='#1f1613', skin='#e0b297', brows=(2, 1.2), rest=HAPPY, sculpt=dict(wide=0.05, cheek=0.04, long=-0.02, chin=0.02)),
+    'w-ari-sanchez': dict(who='Sports_Female_01', hair='bun', hairline='w12', face='Sports_Female_01', hair_='#80613f', skin='#e4b79c', brows=(2, 1.2), rest=HAPPY, sculpt=dict(jaw=0.05, long=0.03, mouth=0.1)),
+    'w-claudia-fernandez': dict(who='Female_Adult_01', hair='ponytail', hairline='w01', face='Medical_Female_03', within=(0.56, 0.4), hair_='#1d1512', skin='#d9a98c', brows=(3, 1.6), sculpt=dict(cheek=-0.02, lips=0.2)),
+    'w-martina-calvo': dict(who='Female_Adult_11', hair='ponytail', face='Female_Adult_07', hair_='#432b20', skin='#e8bfa9', brows=(1, 1.1), sculpt=dict(wide=0.04, cheek=0.04, top=0.03)),
+    'w-araujo': dict(who='Female_Adult_02', hair='ponytail', face='Female_Adult_15', within=(0.55, 0.4), shape={'Female_Adult_01': 1}, hair_='#120d0d', skin='#c38e6e', brows=(2, 1.5), sculpt=dict(jaw=0.05, long=0.04, lips=0.2, top=0.03)),
+    'w-jensen': dict(who='Female_Adult_01', hair='ponytail', hairline='w01', face='Business_Female_01', within=(0.55, 0.36), shape={'Female_Adult_11': 0.5, 'Female_Adult_01': 0.5}, hair_='#54392a', streaks=('#b78f60', 0.16, -0.5, 0.6), ends=0.9, skin='#c58f70', brows=(3, 1.5), rest=HAPPY, sculpt=dict(cheekbone=0.02, lips=0.3)),
+    'w-icardo': dict(who='Pilot_Female_01', hair='bun', face='Female_Adult_17', hair_='#1c1413', skin='#e4b89e', brows=(2, 1.7), rest=HAPPY, sculpt=dict(long=0.06, wide=-0.04, cheekbone=0.03, mouth=0.1)),
+    'w-ortega': dict(who='Female_Adult_02', hair='ponytail', face='Medical_Female_02', hair_='#38251c', skin='#e3b69e', eyes='#66788a', brows=(3, 1.4), sculpt=dict(long=0.08, wide=-0.02, jaw=0.02, top=0.02)),
+    'w-guinart': dict(who='Female_Adult_17', hair='bun', hairline='w02', face='Female_Adult_11', within=(0.56, 0.4), shape={'Female_Adult_02': 0.6, 'Female_Adult_09': 0.4}, hair_='#17100f', skin='#dbab8e', brows=(2, 1.3), sculpt=dict(wide=0.04, jaw=0.02, cheek=0.02, lips=0.2)),
+    'w-alonso': dict(who='Security_Female_01', hair='ponytail', hairline='w12', face='Female_Adult_13', within=(0.5, 0.34), shape={'Business_Female_04': 1}, hair_='#80603f', skin='#e5baa0', brows=(1, 1.2), sculpt=dict(long=0.08, jaw=0.02)),
+    'w-salazar': dict(who='Female_Adult_07', hair='ponytail', face='Female_Adult_02', hair_='#523827', skin='#e0b297', rest=GRIM, brows=(1, 1.1), sculpt=dict(cheek=-0.04, long=0.03, cheekbone=0.03)),
+    'w-osoro': dict(who='Female_Adult_01', hair='ponytail', hairline='w01', face='Female_Adult_01', hair_='#97733f', skin='#e5b69b', brows=(1, 1.1), sculpt=dict(wide=0.1, jaw=0.07, cheek=0.07, chin=0.03)),
+    'w-virseda': dict(who='Business_Female_04', hair='ponytail', face='Military_Female_02', within=(0.55, 0.36), shape={'Business_Female_04': 1}, hair_='#120d0c', skin='#bb8563', brows=(2, 1.3), sculpt=dict(long=0.08, wide=-0.04, cheekbone=0.05, cheek=-0.05, noseLong=0.02)),
+    'w-caldera': dict(who='Pilot_Female_01', hair='bun', face='Female_Adult_09', hair_='#15100f', skin='#daa98c', brows=(3, 1.8), rest=HAPPY, sculpt=dict(long=0.02, top=0.02)),
+    'w-eugenio': dict(who='Security_Female_01', hair='ponytail', hairline='w12', face='Female_Adult_17', hair_='#8b6440', skin='#efcbb6', eyes='#6b8799', brows=(0, 0.9), sculpt=dict(wide=0.05, cheek=0.04, long=-0.02)),
+    'w-nuria-rodriguez': dict(who='Female_Adult_04', hair='bun', hairline='w01', trim=-0.1, face='Female_Adult_15', within=(0.55, 0.4), shape={'Female_Adult_07': 1}, hair_='#35221a', streaks=('#74512f', 0.35, 0.85, 1.25), ends=1.2, skin='#d29f81', brows=(2, 1.3), rest=HAPPY, sculpt=dict(cheekbone=0.02, mouth=0.05)),
+}
+
+LIKENESSES = {**MEN, **WOMEN}

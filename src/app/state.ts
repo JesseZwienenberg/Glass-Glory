@@ -8,6 +8,7 @@ import type { MatchSetup } from '../sim/match.ts';
 import type { Trait } from '../sim/traits.ts';
 import type { SimPlayer, Tactic } from '../sim/types.ts';
 import { PARTNER, RIVALS, TRIAL_PAIR, bodyOf, dress, meAs, type Body, type Person, type Rivals } from '../data/cast.ts';
+import { fetchHeads } from '../view/bodies.ts';
 import { apart } from '../view/faces.ts';
 import { THEIRS, THEIRS_DARK, outfitOf, type OutfitId } from '../data/outfits.ts';
 import { kindOf, modelOf } from '../data/rackets.ts';
@@ -182,6 +183,9 @@ function enter(s: MatchSetup, me: number, look: Partial<Body>, kit?: OutfitId | 
   const own = apart(looks, order);
   theDirector().cast(own.map((x, i) => (people[i]!.id === MIRROR && own[me] ? { ...x, face: own[me].face } : x)), people.map((p) => p.leftHanded));
   setRackets(looks.map((x) => x.shape!));
+  // A professional has a face of their own, which is fetched the first time. Everybody goes on court once more when it is there, unless others are there by then.
+  const now = again;
+  void fetchHeads(looks.map((x) => x.face)).then((came) => { if (came && again === now) again(); });
 }
 
 /** The match this window has let go of, because it went on in another one. Never saved again. */

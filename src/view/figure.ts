@@ -7,7 +7,7 @@ import type { Print } from '../data/outfits.ts';
 import type { RacketKind } from '../data/rackets.ts';
 import type { Sort } from './manner.ts';
 import { hashText } from '../sim/rng.ts';
-import { BARE, EYE, LOOSE, MOODS, MOUTH, STUFF, bodies, type Baked } from './bodies.ts';
+import { BARE, EYE, LOOSE, MOODS, MOUTH, STUFF, bodyWith, infoOf, type Baked } from './bodies.ts';
 import { Drape, loosen, mend, tuck } from './drape.ts';
 import { faceOf, skinOf } from './faces.ts';
 import { Gait } from './gait.ts';
@@ -377,9 +377,9 @@ export interface Grown {
 
 /** `grip` is the hand that is closed around a racket. */
 export function grow(look: Build, grip: 'L' | 'R' | null = null): Grown {
-  const all = bodies();
   const woman = isWoman(look);
-  const from: Baked = woman ? all.woman : all.man;
+  const face = faceOf(look, woman);
+  const from: Baked = bodyWith(face, woman);
   const shape = shaper(look, from);
   // From decimetres to metres, and to the length they have. The people of this game are measured a little too tall.
   const k = (look.height * 0.955) / from.joints.crown![1];
@@ -392,7 +392,7 @@ export function grow(look: Build, grip: 'L' | 'R' | null = null): Grown {
   }
   const p = V();
   return {
-    from, face: faceOf(look, woman), rest,
+    from, face, rest,
     corners(src) {
       const p3 = new Float32Array(3 * src.length);
       const hand = grip && from.grips[grip];
@@ -493,7 +493,7 @@ export function buildFigure(look: Look, left = false): Figure {
   const print = new Float32Array(2 * count).fill(-1);
   const si = new Uint8Array(4 * count);
   const sw = new Uint8Array(4 * count);
-  const skin = skinOf(bodies().faces[face]!, look.skin);
+  const skin = skinOf(infoOf(face)!, look.skin);
   const colors: Record<number, THREE.Color> = {
     [STUFF.skin]: skin, [STUFF.head]: skin, [STUFF.sock]: new THREE.Color(look.socks), [STUFF.shirt]: new THREE.Color(look.shirt), [STUFF.shorts]: new THREE.Color(look.shorts), [STUFF.shoe]: new THREE.Color(look.shoes),
   };
