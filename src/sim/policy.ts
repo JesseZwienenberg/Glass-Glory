@@ -495,9 +495,10 @@ export function estimate(r: Rally, ch: Choice): number {
 
 /**
  * What a master's eye is (`Mind.sharp`), since `Rules.Sharp`: how much they still misjudge, which share of the shots there are they think of, how much they go by a second look at an option as a
- * whole (`insight.ts`) instead of by the first, and how much worse than the best so far an option may look at first to be worth that second look.
+ * whole (`insight.ts`) instead of by the first, and how much worse than the best so far an option may look at first to be worth that second look. What wins as much isn't always what somebody
+ * would do: a boast off the own side glass is for when there is nothing better (`sidewall`), and a high ball that they have the time for close to the net is one to smash (`hammer`, up to where `ON_IT` says).
  */
-export const SHARP = { noise: 0.015, sight: 0.95, look: 1, within: 0.16, sidewall: 0.05 };
+export const SHARP = { noise: 0.015, sight: 0.95, look: 1, within: 0.16, sidewall: 0.05, hammer: 0.1 };
 const mateSpot: Spot = { x: 0, y: 0, vx: 0, vy: 0 };
 /** Where the partner of whoever hits is at that moment. */
 function findMate(r: Rally, t: number): void {
@@ -505,9 +506,7 @@ function findMate(r: Rally, t: number): void {
   bodyAt(r.bodyOf(mate, t), r.ctx.seats[mate]!.legs, t, mateSpot);
 }
 /** What the option that `judge` has just looked at is worth to somebody who sees the whole of it: see `insight.ts`. `first` is what it looked like. */
-export let looks = 0;
 function lookAgain(ctx: PointContext, who: number, c: Contact, s: Stroke, power: number, tx: number, ty: number, first: number): number {
-  looks++;
   lookAt({ ctx, team: teamOf(who), who, c, stroke: s, power, tx, ty, arc, spread, reply, features: F, estimate: first, foes, mate: mateSpot, lobbed });
   return insight();
 }
@@ -643,7 +642,10 @@ export function decide(r: Rally, out: Choice, habit: Habit | null = null): Choic
     if (first > brightest) brightest = first;
     if (deep === 0 || plain(c, stroke.spec.name)) return first;
     if (first < brightest - SHARP.within) return first * (1 - deep) + (first - SHARP.within / 2) * deep;
-    return first + deep * (lookAgain(ctx, r.hitter, c, stroke, power, tx, ty, first) - first - (stroke.spec === SHOT_SPECS.sidewall ? SHARP.sidewall : 0));
+    let more = lookAgain(ctx, r.hitter, c, stroke, power, tx, ty, first);
+    if (stroke.spec === SHOT_SPECS.sidewall) more -= SHARP.sidewall;
+    if (k === Kind.Overhead && HAMMERS.includes(stroke.spec.name)) more += SHARP.hammer * (1 - c.unready) * (1 - between(Math.abs(c.y), ON_IT.near, ON_IT.far));
+    return first + deep * (more - first);
   };
   for (let k = 0; k < KINDS; k++) {
     const c = r.contacts[k]!;
