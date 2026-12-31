@@ -23,6 +23,8 @@ const LINGER = 1.5;
 const LAST = 7;
 /** Seconds that the walk to the next point takes at least. */
 const BREATH = 1.4;
+/** Seconds before the start of a point from which the way through the dark doesn't make the serve come sooner any more. */
+const NEARLY = 0.4;
 /** Seconds of a point that come by once more after I have looked back at the one before it. */
 const RUN_UP = 1;
 /** Seconds before the last ball is dead at which I come in when I skip the point that decides the match. */
@@ -187,11 +189,19 @@ export class Exhibition {
     this.rest(on);
   }
 
-  /** On to the next point: while they still walk to it that is the one they walk to. Of the one that decides the match I still see the end. */
+  /** On to the next point: while they still walk to it that is the one they walk to, and whoever asks again goes past it. Of the one that decides the match I still see the end. */
   skip(): void {
     if (this.phase.peek() === 'replay' || !this.film) return;
     if (this.phase.peek() === 'walk' && this.strolls) {
-      this.cut(() => this.walk(false));
+      // There is nothing to read here, so the server stands ready to serve.
+      if (this.director.t < -NEARLY) this.cut(() => {
+        this.strolls = false;
+        this.roll(0);
+      });
+      else {
+        this.strolls = false;
+        this.rest(false);
+      }
       return;
     }
     if (this.match.over) {
