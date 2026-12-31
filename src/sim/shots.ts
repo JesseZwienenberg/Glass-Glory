@@ -817,7 +817,8 @@ export function gauge(p: SimPlayer, c: Contact, rules: Rules = NOW): Contact {
     c.floats = Math.max(c.floats, MOVED.up * c.moved);
     c.rise = Math.max(c.rise * eased, dials.pinned.rise * c.pinned, MOVED.rise * c.moved);
     c.pressed = Math.max(c.pressed * eased, Math.min(1, MOVED.pressed * c.moved));
-    m = (1 + (m - 1) * eased) * (1 + MOVED.wide * c.moved);
+    // Time makes a hard ball easy. For whoever plays one better than others anyway, like a Glass Whisperer, it stays at least that easy.
+    m = (p.traits && m < 1 ? m : 1 + (m - 1) * eased) * (1 + MOVED.wide * c.moved);
   }
   if (rules >= Rules.Home && c.kind === Kind.Overhead) c.unready = Math.min(1, Math.max(0, (READY.from - c.comfort) / (READY.from - READY.to), c.scant / READY.scant));
   if (rules >= Rules.Hammer && c.kind === Kind.Overhead) c.loaded = (rules >= Rules.Returns ? LOADED.more : LOADED.before) * (Math.max(0, 1 - green / LOADED.green) * (1 - c.unready));
