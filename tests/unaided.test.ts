@@ -13,7 +13,7 @@ import { SPINS, gauge, paceOf, skillsOf, strokeOf } from '../src/sim/shots.ts';
 import type { Shot, SimPlayer } from '../src/sim/types.ts';
 
 /** The rules of the points from right before this. */
-const BEFORE = Rules.Moved;
+const BEFORE = Rules.Eager;
 const LEVELS = [0, 2, 4, 6, 8];
 /** Somebody with a usual gap between their two sides. */
 const player = (level: number, backhandGap = 0.2): SimPlayer => ({ ...plainPlayer(`u${level}`, level), backhandGap });

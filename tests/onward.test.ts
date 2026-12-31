@@ -5,7 +5,7 @@ import { Kind, awaits } from '../src/sim/contact.ts';
 import { contextOf, playBy } from '../src/sim/context.ts';
 import { teamOf } from '../src/sim/court.ts';
 import { NOW, Rules } from '../src/sim/craft.ts';
-import { DASH, NET, spotX } from '../src/sim/formation.ts';
+import { DASH, NET, SOONER, spotX } from '../src/sim/formation.ts';
 import { bodyAt, type Body } from '../src/sim/movement.ts';
 import { makePlayer, mindOf } from '../src/sim/players.ts';
 import { decide } from '../src/sim/policy.ts';
@@ -40,8 +40,12 @@ function balls(rating: number, n: number, ran: boolean, rules: Rules = NOW): Ral
   }
   return out;
 }
-/** The smash that they ran in for. */
-const smash = (r: Rally): number => (r.contacts[Kind.Overhead]!.ok ? r.contacts[Kind.Overhead]! : r.contacts[Kind.High]!).t;
+/** The smash that they ran in for: when the one out of the air is too hurried, that is the one after the bounce. */
+const smash = (r: Rally): number => {
+  const [air, bounced] = [r.contacts[Kind.Overhead]!, r.contacts[Kind.High]!];
+  const easy = r.ctx.rules >= Rules.Eager && Math.abs(air.y) < SOONER.near ? SOONER.comfort : DASH.comfort;
+  return (air.ok && (air.comfort >= easy || !bounced.ok) ? air : bounced).t;
+};
 
 describe('a smash that somebody ran in for and that does not come', () => {
   let [now, before]: Rally[][] = [[], []];

@@ -306,6 +306,8 @@ export interface Swing {
   /** The take that goes with it, for people who play well, and how many seconds the ball is on its way. */
   take?: number | undefined;
   since?: number;
+  /** They come out through the gate for it, and turn around there. */
+  calmly?: boolean;
   /** How fast the racket has to go for the ball to go as fast as it does, in metres per second, and which way it goes in the scene. Not known yet for a stroke that still has to be chosen. */
   pace?: number;
   to?: P2;
@@ -857,7 +859,7 @@ export class Puppet {
       }
     }
     const swing = c.swings.find((s) => c.t > (s.from ?? -Infinity) && (s.take === undefined || c.skill <= 0 ? c.t > s.t - (AWAY.has(s.kind) ? 0.75 : SQUARE) && c.t < s.t + 0.35
-      : muchOf(c.t - s.t, s.since ?? 9) > 0 && c.t < s.t + LASTS - 0.2));
+      : muchOf(c.t - s.t, s.since ?? 9, s.calmly) > 0 && c.t < s.t + LASTS - 0.2));
     const racket = this.left ? 1 : -1;
     const base = baseYaw(this.seat);
     const to = (p: P2): number => wrap(Math.atan2(p.x - c.x, p.z - c.z) - base);
@@ -871,10 +873,13 @@ export class Puppet {
     const goes = Math.hypot(toX, toZ);
     /** Which way around they go, when it is not the short one. */
     let around = 0;
+    /** On a run to where they had their back, over which shoulder: on the side where the run is going to take them, or they would be turned all the way around by the time they hit. */
+    const on = (c.runs ?? 0) > 0.5 && c.path ? c.path(FURTHER) : null;
+    const back = on && Math.hypot(on.x, on.z) > 1 ? Math.sign(wrap(Math.atan2(on.x, on.z) - base)) : 0;
     /** Whoever runs turns the hips that way, and looks over the shoulder. */
     const hips = (front: number): number => {
       const run = goes > 0.8 ? wrap(Math.atan2(toX, toZ) - base - front) : 0;
-      const side = Math.abs(run) > 2.2 && around ? -around * Math.abs(run) : Math.abs(run) > 2.6 ? (Math.abs(this.turn) > 0.3 ? Math.sign(this.turn) : racket) * Math.abs(run) : run;
+      const side = Math.abs(run) > 2.2 && around ? -around * Math.abs(run) : Math.abs(run) > 2.6 ? (Math.abs(this.turn) > 0.3 ? Math.sign(this.turn) : back || racket) * Math.abs(run) : run;
       // By the rules the legs turn further than the hips. In a recording everything turns, and nobody was recorded who ran fast sideways.
       const dashes = c.runs ?? 0;
       const most = mix(this.flowing > 0.5 ? mix(HIPS, ALONG, smooth((goes - 1.6) / 1.2)) : HIPS, Math.PI, dashes);
@@ -922,6 +927,7 @@ export class Puppet {
       const far = high - wrap(this.turn);
       if (Math.abs(far) < AROUND_FRONT) turn = far;
     } else if (along === null && Math.abs(turn) > 2.9) turn = Math.abs(turn) * (away ? over : racket);
+    if (back && along === null && high === null && Math.abs(turn) > 2.6 && Math.sign(turn) !== back) turn += back * 2 * Math.PI;
     if (around && Math.abs(turn) > 1.6 && Math.sign(turn) !== around) turn += around * 2 * Math.PI;
     const calm = c.strolls ? 1 : (c.carry ?? 0);
     const led = this.follows(c, dt);
@@ -1055,6 +1061,8 @@ const SEES = 0.18;
 const THERE = 0.35;
 /** Seconds in which the racket goes up for it, long before the stroke. */
 const SETS = 0.4;
+/** Seconds after which the way of a run says over which shoulder they turn to go there. */
+const FURTHER = 0.7;
 /** Radians: further than this somebody turns the other way around, behind the back. */
 const AROUND_FRONT = 4;
 /** This quickly somebody can still go on around before the hit, in radians a second. */

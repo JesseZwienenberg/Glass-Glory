@@ -66,6 +66,14 @@ export const FOLLOWS = { most: 4.2, y: 1.2, pace: 0.4, late: 0.4 };
 export const followTo = (x: number, far: number, vx: number, vd: number): number => Math.max(-FOLLOWS.most, Math.min(FOLLOWS.most, x + (vx / vd) * (far + 2 * HALF_LENGTH - FOLLOWS.y)));
 /** How long after its last wall somebody runs forward for a smash that comes down for the second time `lands` metres from the net. With `prompt` (`Rules.Prompt`) whoever is still at the back has to see it, also when they were on their way up. */
 export const seesSmash = (b: Body, lands: number, prompt: boolean): number => FLIES.sees + FLIES.slower * Math.max(0, (prompt && Math.abs(b.y) >= FLIES.deep && !awaits(true, b) ? Math.abs(b.y) : Math.min(Math.abs(b.y), Math.abs(b.ty))) - lands - FLIES.far);
+/**
+ * Since `Rules.Eager` nobody waits for the glass with a smash (Jesse: "as soon as they see him actually smashing, their reaction should be faster"): `sees` seconds after the hit whoever is at the back runs forward for it, whether they get there or not.
+ * What they get to is still decided by `FLIES`, because somebody who only sets off after the smash must never have it at the net. So they are on their way sooner and run less hard, or they are too late for it all the same.
+ * More of them run in before it now (`SOONER`), so it takes the ones who do `late` seconds instead of `FOLLOWS.late` to turn for the gate: otherwise a smash over the side would be fetched more often than before.
+ */
+export const EAGER = { sees: 0.35, green: 0.4, late: 0.55 };
+/** So many seconds after the hit somebody runs for a smash. Whoever hardly ever gets one back (`Legs.unsure`) takes longer to see what it does. */
+export const sprints = (legs: Legs): number => EAGER.sees + EAGER.green * legs.unsure;
 /** Whether somebody doesn't run out of the court any more for a kick that goes over the side: they were still at the back when it was hit. */
 export const staysIn = (kick: boolean, b: Body): boolean => kick && !b.out && Math.abs(b.y) >= FLIES.deep && !awaits(kick, b);
 /** The highest ball off the glass that somebody gets to, this far from the net: with the wall behind them there is no room to jump for it. */
@@ -638,7 +646,7 @@ export function findContacts(
   const doubts = f.leftT < Infinity && !own;
   const waited = awaits(f.kick, body);
   const inside = f.prompt && !own && staysIn(f.kick, body);
-  const off = !doubts ? 0 : f.lured ? Math.max(body.delay + hold, Math.min(f.wallT, f.leftT) + f.doubts + (waited && f.follows ? FOLLOWS.late : 0)) : body.delay + f.doubts;
+  const off = !doubts ? 0 : f.lured ? Math.max(body.delay + hold, Math.min(f.wallT, f.leftT) + f.doubts + (waited && f.follows ? (f.eager ? EAGER : FOLLOWS).late : 0)) : body.delay + f.doubts;
   const runner = doubts && f.lured ? setOff(waited ? body : alongWith(body, f.wallX, lured), legs, off, lured) : body;
   const back = -facing(team);
   const n = f.n;
@@ -840,7 +848,7 @@ export function findContacts(
     c.kind = k as ContactKind;
     c.past = f.y[i]! * back < 0;
     c.barely = k === Kind.Leap && !cleanly(f, i, back, legs, bestSlack[k]!);
-    c.off = k === Kind.Outside ? off : (i >= goes || (stage > 1 && f.y[i]! * back < ahead)) && seenAt > ready ? seenAt : 0;
+    c.off = k === Kind.Outside ? off : (i >= goes || (stage > 1 && f.y[i]! * back < ahead)) && seenAt > ready ? (kick && f.eager ? Math.min(seenAt, Math.max(ready, sprints(legs))) : seenAt) : 0;
     c.alongX = k !== Kind.Outside || waited ? NaN : f.lured ? f.wallX : body.x;
     const strayed = f.rattles && f.stray > 0 && f.t[i]! > f.wireT ? f.t[i]! - f.wireT : 0;
     c.turnT = strayed * f.stray < STRAY.blink ? 0 : f.wireT + legs.reaction;

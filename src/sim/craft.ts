@@ -157,6 +157,8 @@ export const Rules = {
   Onward: 62,
   /** A ball that somebody has to run for is harder to play well than one that comes to them, so the open side of the court is worth aiming at: see `MOVED`. */
   Moved: 63,
+  /** Whoever stands at the back runs for a smash as soon as it is hit, and not after it has been to the glass. And one of the pair runs in before it more often, above all behind a really short lob. See `EAGER`. */
+  Eager: 64,
   /**
    * A ball that has lost its pace gives nothing back, so a hard drive or bajada is only as hard as the arm makes it: a lot less on the backhand, and least of all on a backhand at the height of the chest.
    * See `UNAIDED`.

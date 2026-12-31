@@ -150,6 +150,8 @@ const BEHIND_ME = 1.6;
 const HEAD_SPEED = 220;
 /** And how fast it turns to my partner after a point. */
 const LOOK_SPEED = 100;
+/** Degrees that the camera behind my head turns at the most to keep me in the picture when I am outside the court. */
+const OUTSIDE = 60;
 /** Seconds that a low camera looks ahead of a ball into the side fence, because it is always a little late. */
 const AHEAD = 0.12;
 /**
@@ -1363,7 +1365,7 @@ export class Director {
   private nearby(f: Film, ball: P3, swung: number, dt: number): Shot | null {
     const me = this.troupe.at(this.me);
     // I walk off the court to change ends, but a camera behind my head stays inside the cage.
-    if (f.next?.change && this.from === 'head') me.x = clamp(me.x, -4.1, 4.1);
+    if (f.next?.change && this.from === 'head') me.x = mix(me.x, clamp(me.x, -4.1, 4.1), this.parting(f));
     const l = this.overlayLayers;
     const contact = l?.contact;
     const eyes = this.from === 'eyes';
@@ -1453,7 +1455,10 @@ export class Director {
     }
     // Never faster than a head turns, also when the ball flies past my ears.
     this.swung = this.cut ? by : swung + clamp(by - swung, -fastest * dt, fastest * dt);
-    return swing(shot, this.swung, eyes ? null : me);
+    const swings = swing(shot, this.swung, eyes ? null : me);
+    // The fence keeps the camera from going all the way around me. Then it turns to me where it is, or I run out of my own picture at the gate.
+    if (!eyes) lookAside(this.rig, swings, me, OUTSIDE * smooth((Math.abs(me.x) - 4.3) / 0.7));
+    return swings;
   }
 
   /** 1 when our ball has bounced and nobody gets it any more: if it flies out of the court or back to us, the sky is all there is to see. */

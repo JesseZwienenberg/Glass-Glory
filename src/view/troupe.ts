@@ -282,6 +282,7 @@ export class Troupe {
       const p = standing(film, seat, left, t);
       const here = { ...p };
       for (const s of swings) {
+        s.calmly = wayOf(film, seat, left).dashes.some((d) => d.gate !== null && d.out && Math.abs(d.to - s.t) < 0.1);
         if (Math.abs(s.t - t) < CLOSE_TO) s.stands = standing(film, seat, left, s.t);
         // Nobody jumps higher than they can for a ball that they don't get anyway.
         if (s.missed) s.at.y = Math.min(s.at.y, a.figure.dims.shoulderY + ARM_UP * a.figure.dims.s + JUMPS);

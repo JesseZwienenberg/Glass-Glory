@@ -232,8 +232,12 @@ export function takeFor(a: Asked): number | undefined {
 const WHILE = { from: 0.95, in: 0.3, to: 0.38, out: 0.4 } as const;
 /** When that begins, for a ball that comes `since` seconds from the other side: nobody can get ready for a ball that hasn't been hit yet. */
 export const startOf = (since: number): number => -Math.min(WHILE.from, Math.max(0.34, since));
-/** How much of the take is in the body, `u` seconds from the hit, when the ball comes `since` seconds from the other side. */
-export function muchOf(u: number, since: number): number {
-  return smooth((u - startOf(since)) / WHILE.in) * (1 - smooth((u - WHILE.to) / WHILE.out));
+/** How much of the take is in the body, `u` seconds from the hit, when the ball comes `since` seconds from the other side. `calmly`: it takes longer to begin, for whoever has to turn far for it. */
+export function muchOf(u: number, since: number, calmly = false): number {
+  const from = startOf(since);
+  return smooth((u - from) / (calmly ? Math.max(WHILE.in, Math.min(CALMLY, -from - READY)) : WHILE.in)) * (1 - smooth((u - WHILE.to) / WHILE.out));
 }
+/** Seconds that it takes to begin then, and before the hit at which it is all there. */
+const CALMLY = 0.6;
+const READY = 0.3;
 export const LASTS = WHILE.to + WHILE.out;
