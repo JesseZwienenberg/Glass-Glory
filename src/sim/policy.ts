@@ -507,7 +507,7 @@ function openness(r: Rally): number {
  * What somebody would rather do with an overhead that is no real chance to score (Jesse: "a bigger percentage needs to be a víbora cross-court"): a víbora across the court is `worth` more, in full when it lands `wide` metres on the other side, and a smash
  * or a kick `big` less. In full when there is no chance at all, and nothing from a chance of `real` on (see `chanceOf`). It takes skill, so it is less for whoever is greener and nothing for somebody as green as `green`.
  */
-export const CROSS = { worth: 0.17, greener: 0.2, wide: 3, spin: 0.3, big: 0.1, real: 0.4, near: 6.6, far: 9, from: 0.3, green: 0.8 };
+export const CROSS = { worth: 0.17, greener: 0.1, wide: 3, spin: 0.3, big: 0.1, real: 0.4, near: 6.6, far: 9, from: 0.3, green: 0.8 };
 function crossing(r: Rally, c: Contact, s: Stroke, tx: number): number {
   if (r.ctx.rules < Rules.Crossed || c.kind !== Kind.Overhead) return 0;
   const { green } = r.ctx.seats[r.hitter]!;
