@@ -266,7 +266,7 @@ At the levels below that a kick is worth what it was as well (59 to 60 at 2 to 4
 **A slow ball gives a backhand little to hit with** (Jesse, 31 December, with a film of a level 0: "players should not be able to generate so much power out of nothing with a backhand bajada"; `UNAIDED` and `lacking` in `shots.ts`, `Contact.dead` and `weak`, `Rules.Unaided`). A ball that hung in the air off the back glass went back at 80 to 95 km/h from the height of the chest, whatever it was called: a bajada was already a fifth slower on the backhand, but a drive on the same ball was as hard as on the forehand, and nothing depended on how fast the ball came. Now the pace of a drive, a return and a bajada is what the arm can make, and what the ball brings:
 
 - **What the ball brings.** One that comes at them at 12 m/s gives back most of what a slow one costs, and one under 5 m/s nothing. Off the back glass it goes the same way as the stroke, so there it never helps.
-- **The side.** A forehand has a full swing in any ball and hardly loses anything. A backhand loses half of what full power has more than the usual swing at the height of the hip, and three quarters of it from the chest up, where the usual swing is a fifth slower as well. Whoever has a good backhand loses less, and whoever has a poor one more.
+- **The side.** A forehand has a full swing in any ball and hardly loses anything. A backhand loses half of what full power has more than the usual swing at the height of the hip, and three quarters of it from the chest up, where the usual swing is slower as well. The less there is in somebody's usual swing, the less of it is lost: a push takes no arm (`push` and `swung`). Whoever has a good backhand loses less, and whoever has a poor one more.
 - **The height, for a bajada on the forehand.** Hit down from above the shoulder it is as hard as it was. At 1.4 metres it is about a tenth slower.
 - **A bajada on the backhand** is hardly harder than a drive there (`flat`). It still comes steeper over the net, but it is no weapon: that is why professionals turn around it, and hit nine of ten with the forehand.
 
@@ -274,14 +274,14 @@ A chiquita, a lob, volleys and overheads don't change. A volley is as hard on bo
 
 | Level 0, computer players, before / now | Usual power | Full power | The hardest tenth they hit |
 | --- | --- | --- | --- |
-| Backhand off the glass, from 1.25 m up | 65 / 55 km/h | 87 / 62 | 91 / 65 |
-| Backhand off the glass, 0.95 to 1.25 m | 66 / 57 | 88 / 64 | 89 / 68 |
-| Backhand off the glass, 0.5 to 0.95 m | 64 / 61 | 86 / 73 | 85 / 74 |
-| Backhand after the bounce, 0.5 to 0.95 m | 63 / 60 | 83 / 73 | 85 / 75 |
-| Forehand off the glass, 0.5 to 0.95 m | 65 / 65 | 87 / 84 | 91 / 88 |
-| Forehand bajada from above the shoulder | 77 / 77 | 103 / 100 | 107 / 104 |
+| Backhand off the glass, from 1.25 m up | 62 / 54 km/h | 83 / 60 | 89 / 65 |
+| Backhand off the glass, 0.95 to 1.25 m | 63 / 57 | 84 / 66 | 88 / 71 |
+| Backhand off the glass, 0.5 to 0.95 m | 64 / 61 | 86 / 73 | 87 / 74 |
+| Backhand after the bounce, 0.5 to 0.95 m | 61 / 59 | 82 / 72 | 81 / 75 |
+| Forehand off the glass, 0.5 to 0.95 m | 65 / 65 | 87 / 84 | 91 / 89 |
+| Forehand bajada from above the shoulder | 77 / 77 | 103 / 100 | 105 / 104 |
 
-With everything in it such a high backhand used to win 40 to 45 points in 100, more than a chiquita or a lob on the same ball (38). It wins 33 to 37 now, so those two are the better answer. Computer players lob it in 27 of 100 cases instead of 4. On the screen a line under the bar of the power says so.
+With everything in it a backhand from above 1 metre used to win 35 points in 100, played out, and a lob on the same ball 34. It wins 30 now and the lob 33, so with a slow ball up there the lob is the better answer. Computer players do that: around the height of the chest they lob 39 of 100 such balls instead of 26. On the screen a line under the bar of the power says so.
 
 **Where a por tres comes down.** At levels 0 and 2 half of them bounce within 1.4 m of the side of the court and one in ten more than 2 m from it, at level 4 within 1.9 m and nearly one in two. Over 3 m is rare: never at level 0, one in ten at level 4. The top of the way is about 4.4 m high. Before `Rules.Press` it was 4 m from the court, with some at 7. Count it with `wide.ts` from the levels checks: from the bounce that nobody reaches, not from where it goes over the fence.
 
@@ -574,6 +574,24 @@ Computer players do this among themselves now as well: at level 0 six smashes in
 
 **The rulo** is the overhead for that fence: an easy swing with much topspin, short and across the court, which everybody sees coming. `SPINS.rulo.least` is the topspin that it has at 0 on its dial, because without any it is no rulo. Firm, full of spin and straight into the wire it is the ball that the fence does the most to, so that is what makes it a good one, and the fence decides which way it goes. Before `Rules.Rattle` it was meant to drop straight down, and going harder made it worse; now power helps, and costs accuracy as it does everywhere. On the same balls a rulo with the usual swing wins 50 points in 100 at level 0 and 53 at level 3 (47 and 49 before), and one at full power 54 and 53 (40 and 49 before). That is about what a víbora wins on them. The same rulo on every high ball wins a quarter to a third of the matches between equals, so it asks for the right moment.
 
+**The tape of the net.** Jesse: "sometimes the ball touches the top of the net and it falls just over the net. Either on the opponent's side or your own side. I feel like this should happen like 1 or 2% of the time" (`TAPE` and `clip` in `physics.ts`, `CLIPPED` and `offLine` in `contact.ts`, `FOOLED` in `shots.ts`, `Rules.Tape`). There was a clip before, but it was rare (0.6 in 100 balls at level 0, and 0.3 went over), it always took most of the pace off, and everybody knew at the hit where the ball would come down. Now:
+
+- *Which balls.* One that goes over the net with less than 4 centimetres to spare. Nobody can aim for it: the path on the screen is the one without luck, and that never touches the tape.
+- *What it does.* How deep it sits decides that, with some luck. Deep: nothing is left of its speed, it hops up and drops down right beside the net, on the side that it came from (up to 85 in 100 of the deepest) or on the other one. A skim: it keeps most of its speed and is thrown up, higher when it came fast, so it comes down later and elsewhere, or flies out.
+- *Nobody knows it before it does.* Until the tape they all go for where it should have come (`Rally.expect`, as for the fence). A racket that already waits for it corrects up to 12 centimetres without thinking, and up to half a metre with a reflex that easily goes wrong (`Contact.fooled`). For anything further they start again from where they are, once they have seen where it goes (`Contact.turnT`), and that takes longer when it hangs above the net.
+- *For whoever steers* time never stands still before the ball has touched the tape.
+
+| Level | 0 | 3 | 7 |
+| --- | --- | --- | --- |
+| Balls that clip the tape, in 100 (before) | 1.2 (0.6) | 1.2 | 0.9 |
+| Of those: fall back, in 100 | 22 | 24 | 28 |
+| Drop within 3.5 m behind the net | 26 | 35 | 52 |
+| Go on further than that | 45 | 38 | 19 |
+| Fly out | 8 | 2 | 2 |
+| Whoever hit it wins the point, of the ones that land in | 62 | 61 | 61 |
+
+All in all it wins the hitter 43 to 45 points in 100 at every level: luck now and then, and no way to play. Serving is worth what it was (68.7 points in 100 at level 0, 68.6 before), and so is the length of a rally. Of the serves about 1 in 100 is a let now, and up to 3 at level 3: the umpire says so, and "Let" stands on the screen (`callLet` in `src/app/let.ts`).
+
 **Out of the court.** A ball that has bounced and leaves over the side fence, or through the gate beside the net (`GATE`: a metre on either side of it, `GATE_HEIGHT` high), is still in play until it bounces again or gets to the end of the free floor (`OUTER_WIDTH`, `OUTER_LENGTH`). Over the back it is over at once, as in the rules. `Flight.leftT` is the moment at which it leaves, and `touchOutside` in `physics.ts` has the rules out there: a ball that comes from outside has to get in over the fence or through a gate, and bounce on the half of the opponents first.
 
 - **Whoever runs after it** goes through their own gate (`Body.out` says that somebody is outside; `around` in `movement.ts` makes the way with one corner in it, and `timeToReach` and `bodyAt` both use that). Outside there is no net, so they may run on past it, beside the half of the opponents: nothing in the official rules forbids that. Without a finger on them they go along with the ball to the glass first (`alongWith`), and turn and run 0.28 seconds after it got there (`DOUBTS` in `physics.ts`, `Contact.off`; it was 0.55 before a good pair waited at the back behind its short lobs, `Rules.Rise`), when they see that it goes over the fence. Whoever is steered goes when they like. **The film shows exactly this run** (`approach` and `chase` in `src/match/film.ts`): when the engine waited a second and the picture did not, people stood at the ball in time and let it drop. Whoever cannot make it stops inside at the fence, two metres or more from where it lands. On the other side of the court nobody gets there.
@@ -746,6 +764,7 @@ After a change to physics, movement, shots or formation: `npm run train` and `np
 | How often somebody shows off with a ball between the legs, and what comes of it | `DARES` in `policy.ts`, `LEGS` in `contact.ts` for which balls it is there, and the line `tweener` in `shots.ts`. Count with `legs.ts`, compare on the same ball with `same.ts` (both in `match/between-legs`) |
 | What the others do with a smash that flies back over the net | `WONDER` in `movement.ts` for how often they get there (0.1 second moves about 10 of 100 such points), `PRACTICE` for how much sooner the best do than the rest, `LEAP` and `HOOK` in `contact.ts` for which balls, the lines `tapout`, `touch` and `hook` in `shots.ts` for what they are worth. Compare on the same ball with `catch.ts` (`net-catch/checks`), and run `f.sh` from the outside checks: other smashes should win what they did |
 | How far the side fence throws a ball off, and what that is worth | `WIRE` in `physics.ts` (`tilt` for all balls, `spun` for the ones with much spin, `keeps` for how far they come off it) and `DEAD` for how often one drops; `STRAY` in `contact.ts` for how hard that is to play. After `spun` or `tilt`: `FROM` in `src/match/wire.ts` for the arrows. `fence.ts` from the levels checks says what the wire does to every shot, `rv.ts` compares a rulo on the same ball |
+| How often a ball clips the tape, and what it does then | `TAPE` in `physics.ts`: `to` for how often (a centimetre is about 0.2 in 100 balls), `back` and `falls` for how many fall back, `hop` and `most` for how high it jumps (more of it flies out). `CLIPPED` in `contact.ts` for how much it surprises them. Count with `clips.ts` from `tape/` in the levels checks |
 | What a boast off the side glass is worth, and how often it is played | The line `sidewall` in `shots.ts` (`spread`, `pace`) and `GRIPPED` for what it does to the answer; `sidewall` in `policyWeights.ts` for how often the AI thinks of it. `side.ts` from the levels checks compares it on the same ball |
 | How much time somebody needs | `REFLEX` in `contact.ts`: `all` for from when on it is an ordinary ball (0.02 seconds more takes about 1 point in 100 away from the net at level 0), `CRAFT.reflex` for how loose a block is. `PREPARED` for overheads. Look at the circles by time with `react.ts`, at who wins after a ball from close by with `ca.sh`, and by the distance it was hit from with `whence.ts` (`levels/checks/reflex` on the project files), and check that the first volley after a serve is left alone with `first.ts` |
 | What somebody at the back does with a smash | `BRACE` in `contact.ts`: `low` decides how many smashes still leave over the side (at 0.3 instead of 0.4 m it is 9 in 100 points instead of 13, at 0.5 m 17), `reflex` how loose the block is. `BEHIND.turns` and `fast` for which balls are boasted. Count with `s.sh` from `levels/checks/braced` on the project files |

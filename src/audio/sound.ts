@@ -226,7 +226,8 @@ export function touch(m: Mark, slow: boolean): void {
   else if (m.on === 'glass') put(glassOf(m.speed > 13, turn('glass', 3)), { ...at, gain: LOUD.glass * v });
   // A ball that the wire holds sounds deeper: it gives, and doesn't spring back.
   else if (m.on === 'mesh') put(meshOf(turn('mesh', 3)), { ...at, pitch: at.pitch * (m.held ? 0.72 : 1), gain: LOUD.mesh * v * (m.held ? 1.35 : 1) });
-  else put(netOf(turn('net', 3)), { ...at, gain: LOUD.net * v });
+  // One that clips the tape gives a short tick, and one in the net a dull thud.
+  else put(netOf(turn('net', 3)), { ...at, pitch: at.pitch * (m.tape ? 1.5 : 1), gain: LOUD.net * v * (m.tape ? 1.4 : 1) });
 }
 
 /** A running foot lands. `speed` is how fast its owner moves, in m/s. */

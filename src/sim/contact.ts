@@ -157,6 +157,26 @@ export const LEGS = {
  * should have come by then, and anybody else to their own place, see `Rally.expect`.
  */
 export const STRAY = { blink: 0.2, arm: 0.55, from: 2, to: 9, most: 0.4 };
+/**
+ * A ball that clips the tape (`Flight.clipT`) goes another way than everybody expected, and nobody knows that until it does. `offLine` says how far it is from where a racket waited for it, in metres. Up to `blink` the arm
+ * corrects that without thinking. Up to `arm` they still get to it from where they stand, once `sees` of the time that they need to see something has gone by, but what is left of their time counts from there: it is a reflex, and
+ * mostly a bad one. For anything further they first have to see where it goes, and they start from where they are by then, on their way to where it should have come. A ball that comes later than expected counts for `waits` metres
+ * for every second. And while a ball hangs above the tape nobody knows on which side it comes down: that takes them up to `hangs` seconds longer, in full for one that has hardly any speed left, and nothing from `on` m/s over the net.
+ */
+export const CLIPPED = { blink: 0.12, arm: 0.5, sees: 0.55, waits: 1.2, hangs: 0.3, on: { from: 1, to: 4 } };
+/** Seconds that a ball which clipped the tape hangs above it, before anybody can say where it goes. */
+export const hangsFor = (f: Flight): number => CLIPPED.hangs * (1 - share((Math.abs(f.clipOn) - CLIPPED.on.from) / (CLIPPED.on.to - CLIPPED.on.from)));
+function offLine(f: Flight, i: number): number {
+  const since = f.t[i]! - f.clipT;
+  if (since <= 0) return 0;
+  const most = since * f.clip;
+  // Where it would have been at the same distance from the net. Once it would have bounced, or has, it is another ball altogether.
+  const then = Math.abs(f.y[i]! / f.clipVy);
+  const z = f.clipZ + f.clipVz * then - 4.9 * then * then;
+  if (z < 0 || f.stage[i]! > 0) return most;
+  return Math.min(most, Math.hypot(f.x[i]! - f.clipX - f.clipVx * then, f.z[i]! - z) + CLIPPED.waits * Math.abs(since - then));
+}
+
 /** Seconds to spare for a ball that came off the wire this long ago, for whoever caught up with it from where it should have come. Whoever is steered is where they are, and only has to see it. */
 function strayedBy(f: Flight, since: number, legs: Legs, steered: boolean): number {
   const off = since * f.stray;
@@ -381,6 +401,8 @@ export class Contact {
   brisk = false;
   /** How far they are from being ready for an overhead, 0 to 1: see `PREPARED`. */
   scant = 0;
+  /** How far this ball was from where their racket waited for it when it had clipped the tape, 0 to 1: see `CLIPPED`. */
+  fooled = 0;
   /** How much it costs to send it another way than it came from, 0 to about 1: see `CRAFT.turn`; filled in by `gauge`. */
   stiff = 0;
   /** How much wider a volley with all the slice there is goes, as a share, because the ball comes hard: see `CRAFT.slice`; filled in by `gauge`. */
@@ -459,6 +481,7 @@ export class Contact {
     this.time = o.time;
     this.reflex = o.reflex;
     this.scant = o.scant;
+    this.fooled = o.fooled;
     this.brisk = o.brisk;
     this.stiff = o.stiff;
     this.loose = o.loose;
@@ -615,6 +638,8 @@ const stopSlack = new Float64Array(KINDS);
 const lured: Body = { x: 0, y: 0, vx: 0, vy: 0, delay: 0, tx: 0, ty: 0, since: 0 };
 const waker: Body = { ...lured };
 const seer: Body = { ...lured };
+const fooled: Body = { ...lured };
+const flinching: Body = { ...lured };
 
 /**
  * Finds the best moment to take the ball in each possible way.
@@ -667,7 +692,18 @@ export function findContacts(
   const wait = seenAt > ready ? seenAt : hold;
   const sprung = f.steep && Math.abs(f.bounceY) < SPRINGS_BY;
   // When they have read it: what they do from then on is getting ready.
-  const read = f.human ? readBy(trail?.[0] ?? body) + hold : -Infinity;
+  let read = f.human ? readBy(trail?.[0] ?? body) + hold : -Infinity;
+  // Where they are when they see what the tape did to it, and when that is. Until then they were on their way to where it should have come.
+  const clipped = f.clipT < Infinity;
+  const sees = f.clipT + legs.reaction + hangsFor(f);
+  const soonest = trail ? 0 : body.since + body.delay + hold;
+  const flinches = Math.max(soonest, f.clipT + CLIPPED.sees * legs.reaction);
+  const again = Math.max(soonest, sees);
+  if (clipped && !trail) {
+    setOff(body, legs, again, fooled).since = 0;
+    setOff(body, legs, flinches, flinching).since = 0;
+  }
+  const [stood, held, known] = [body, hold, read];
   // Where they are when they see that the fence threw it off.
   const strays = f.astray && f.rattles && f.stray > 0 && !trail;
   if (strays) setOff(body, legs, Math.max(body.since, f.wireT + legs.reaction), seer);
@@ -675,7 +711,7 @@ export function findContacts(
   // Whoever is not that used to it, and doesn't get there in time for that, still hits it like any other ball if they can.
   const caught = bestScore[Kind.Leap]! > 0 || bestScore[Kind.Over]! > 0;
   const last = legs.leap > 0 && (caught || legs.unsure === 0) ? goes : n;
-  if (legs.taps < Infinity && fromStage === 0) stepIn(f, back, body, legs, hold, read, trail);
+  if (legs.taps < Infinity && fromStage === 0 && !clipped) stepIn(f, back, body, legs, hold, read, trail);
   for (let i = 3; i < last; i += 2) {
     const z = f.z[i]!;
     if (z > highest || z < MIN_HEIGHT) continue;
@@ -692,6 +728,15 @@ export function findContacts(
     if (stage === 1 && sprung && !beyond && f.vz[i]! > SPRINGS_UP) continue;
     if (stage > 1 && !beyond && ((f.climbs && z > heightOffGlass(depth)) || (f.shoots && f.vz[i]! > SHOOTS_UP))) continue;
     if (f.kick && stage > 1 && !beyond && f.t[i]! < f.wallT + FLIES.turn && -f.vy[i]! * back > FLIES.fast) continue;
+    // What the tape did to it: whether they still get to it from where they stood ready for it, or have to start again.
+    const strange = clipped ? offLine(f, i) : 0;
+    const anew = strange > CLIPPED.arm;
+    if (clipped) {
+      const off = strange > CLIPPED.blink;
+      body = !off || trail ? stood : anew ? fooled : flinching;
+      hold = !off || trail ? held : anew ? again : flinches;
+      read = off ? Math.max(known, anew ? again : flinches) : known;
+    }
     const time = f.t[i]! - read;
     const over = z > OVERHEAD_FROM && stage < 2 && !beyond;
     // Above the head without the time for more, or while it still goes up: out of the air that is a high volley, and after the bounce they wait for it.
@@ -718,6 +763,7 @@ export function findContacts(
     const since = f.held || f.stray > 0 ? f.t[i]! - f.wireT : -1;
     let seen = since < 0 ? Infinity : f.rattles ? strayedBy(f, since, legs, trail !== null) : since - legs.reaction;
     if (strays && seen < slack && f.t[i]! > seer.since) seen = Math.max(seen, f.t[i]! - seer.since - timeToReach(seer, legs, x, y, legs.stretch));
+    if (strange > CLIPPED.blink) seen = Math.min(seen, f.t[i]! - (anew ? sees : flinches));
     if (slack > seen) slack = seen;
     if (
       depth > behind && depth < HALF_LENGTH - BEHIND.glass && Math.abs(x) < HALF_WIDTH - BEHIND.glass && stage > 0 && z < BEHIND.high &&
@@ -840,6 +886,12 @@ export function findContacts(
     c.ok = score > 0;
     if (!c.ok) continue;
     const i = bestIndex[k]!;
+    const strange = clipped ? offLine(f, i) : 0;
+    const anew = strange > CLIPPED.arm;
+    if (clipped) {
+      body = strange <= CLIPPED.blink || trail ? stood : anew ? fooled : flinching;
+      read = strange > CLIPPED.blink ? Math.max(known, anew ? again : flinches) : known;
+    }
     c.gamble = !f.doubted || f.t[i]! <= f.wireT ? 0 : f.rattles ? f.hold + (1 - f.hold) * strayOf(f.into) : f.hold;
     // Whoever can take it before the fence goes for it, rather than wait and see whether it comes back.
     const sure = score * (1 - c.gamble);
@@ -883,6 +935,7 @@ export function findContacts(
     c.lunge = farScore[k]! > 0 ? farthest[k]! : 0;
     c.comfort = score;
     c.time = c.t - read;
+    c.fooled = strange > CLIPPED.blink && !anew ? strange / CLIPPED.arm : 0;
     c.reflex = f.human && (k === Kind.Volley || k === Kind.Ground) ? reflexOf(c.time - armTime(Math.min(legs.stretch, Math.hypot(c.x - body.x, c.y - body.y)), c.z) - (c.lunge * legs.lunge) / LAST_DITCH.speed, f.ready) : 0;
     if (stopScore[k]! > 0) c.reflex = Math.max(stage > 0 ? BRACE.turf.reflex : BRACE.reflex, c.reflex);
     c.scant = f.human && (k === Kind.Overhead || (k === Kind.High && c.walls === 0)) ? scantOf(c.time, k === Kind.High ? Infinity : -c.vz, f.drops) : 0;
@@ -897,6 +950,11 @@ export function findContacts(
       const [goalX, goalY] = placeFor(body, legs, c);
       c.turnX = goalX - seer.x;
       c.turnY = goalY - seer.y;
+    } else if (strange > CLIPPED.blink && !trail && c.turnT === 0) {
+      const [goalX, goalY] = placeFor(body, legs, c);
+      c.turnT = anew ? again : flinches;
+      c.turnX = goalX - body.x;
+      c.turnY = goalY - body.y;
     }
     c.strained = f.early && k === Kind.Volley ? share((Math.min(Math.hypot(c.x - body.x, c.y - body.y), gapOf(c.slack, STRETCH)) - STRETCHED_OUT.from) / (STRETCHED_OUT.to - STRETCHED_OUT.from)) : 0;
     // Out of a jump, after a ball that flies away from them, it is always the back of the hand.
