@@ -904,6 +904,8 @@ One line each: what was chosen, and why.
 - **Between the legs happens about once in a match**: only for a low ball that goes nearly under them anyway, when they haven't come running and have half a second before and after it. More often it looks like a trick.
 - **The room is for the ball as it is drawn**, which is nearly twice as large as a real one: what you see has to be free.
 - **An arm may still be touched in the last 0.05 seconds before the hit**: then the racket is on its way to that ball.
+- **They also step aside for a ball that flies on after the point** (found by the tester): letting it bounce off them would need the engine or a second way of the ball for every body, and stepping aside is what people do. A slow ball at their feet may touch a shoe.
+- **A low ball right beside the body may still end at their own knee** (5 of 1,570 balls): to repair that everybody would have to stand differently for every low ball.
 
 ## Traits and stats (31 December)
 
