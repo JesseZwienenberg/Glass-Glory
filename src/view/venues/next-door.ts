@@ -3,7 +3,9 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { canvasTexture, glassRects, lines, meshRects, netTape, onWall, panes, allSteel, wireTexture, type Rect, type Wall } from '../court.ts';
 import { world } from '../fx.ts';
+import { BACK_FENCE } from '../../sim/court.ts';
 import { partOf } from '../solids.ts';
+import { smooth } from '../space.ts';
 import { onlyDirect, type Place, type Props } from './kit.ts';
 
 /** A wall that makes way for a camera that stands behind it: part of a cage close beside our court. */
@@ -14,6 +16,18 @@ export interface Screen {
   at: number;
   /** 0 is as it is, 1 is gone. */
   fade(gone: number): void;
+}
+
+/** How far a wall fades that the camera looks through: 1 is gone. */
+const HINT = 0.75;
+/** Somebody who runs beside our court: how far from the middle, and where to look at them. In metres. */
+const RUNS = 6.5;
+const CHEST = 1;
+/** How far a wall fades that stands `at` this far from the middle, for a camera that is so far `aside` and so `high`. */
+export function givesWay(at: number, aside: number, high: number): number {
+  // Where it looks through the wall at them, or over it.
+  const over = CHEST + ((high - CHEST) * (at - RUNS)) / Math.max(0.1, aside - RUNS);
+  return HINT * smooth((aside - at) / 0.6 + 1) * smooth(BACK_FENCE + 0.5 - over);
 }
 
 export interface NextDoor {
