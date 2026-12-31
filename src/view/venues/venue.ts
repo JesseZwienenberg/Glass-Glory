@@ -33,6 +33,10 @@ export interface Venue {
   print?: THREE.Texture;
   /** The posts of the net, when they have a colour of their own. */
   posts?: string;
+  /** The frames around the gates beside the net, when they have a colour of their own. */
+  gates?: string;
+  /** Who sits at the ends is a flat picture, of which only the edge can be seen from straight above. So from there our own end is not drawn. */
+  flat?: boolean;
   background: string;
   fog: string;
   /** Three lamps, brightest first, and the light from all around: from above, from below, how much. */
