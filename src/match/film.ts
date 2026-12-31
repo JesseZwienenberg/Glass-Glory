@@ -17,6 +17,7 @@ import { Rng } from '../sim/rng.ts';
 import { currentServer, endsSwapped, type Score } from '../sim/score.ts';
 import type { Risk, Shot } from '../sim/types.ts';
 import { ROLLS, TAIL } from './loose.ts';
+import { clearlyGone, clearlyOut } from './obvious.ts';
 import { trickFor, type Trick } from './tricks.ts';
 import { tryFor, type Try } from './tries.ts';
 
@@ -126,8 +127,11 @@ export interface Film {
   green: number[];
   strokes: Stroke[];
   pending: Pending | null;
-  /** `at` is when everybody can see it, and until then `chaser` runs for a ball that nobody will get. */
-  over: { winner: Team; reason: Reason; at: number; chaser: number } | null;
+  /**
+   * `at` is when everybody can see it, and until then `chaser` runs for a ball that nobody will get. `early` is there when it is obvious long before that, and
+   * from then on whoever wins the point is glad: see `obvious.ts`.
+   */
+  over: { winner: Team; reason: Reason; at: number; chaser: number; early?: number } | null;
   /** They play at the other end than at the start of the match. We always stay on the near side: the place around the court turns. */
   swapped: boolean;
   /** What comes after this point, as soon as that is known. Null when it was the last one, or a point by itself. */
@@ -333,9 +337,35 @@ function finish(film: Film, r: Rally, s: Stroke): void {
   film.over = { winner: r.winner as Team, reason: r.reason, at: s.at + (short ? Math.min(dead, 0.9) : dead), chaser: -1 };
   if (short) return;
   const seats = s.shot === 'serve' ? [r.receiver] : [other * 2, other * 2 + 1];
+  // Whoever sees that it flies out doesn't run for it, or throw themselves at it.
+  if (s.end === End.Out) knows(film, clearlyOut((u) => ballOn(s.path, u), s.path.marks.findLast((m) => m.t < dead - 0.01)?.t ?? 0, dead));
   chase(film, r, s, seats);
   for (const seat of seats) throws(film, s, seat);
+  if (s.end !== End.Out && SMASHES.has(s.shot)) smashedHome(film, s, seats);
 }
+
+/** Film time from which somebody knows that the point is over: whoever wins it may see that before the ball is dead. */
+export const overFor = ({ over }: Film, seat: number): number => (over ? (over.winner === teamOf(seat) ? (over.early ?? over.at) : over.at) : Infinity);
+
+/** Tells the film from when on after the last hit it is obvious how the point ends. */
+function knows(film: Film, after: number | null): void {
+  if (after !== null) film.over!.early = film.strokes.at(-1)!.at + after;
+}
+
+/** A smash that nobody gets to: from the moment that this is obvious, whoever hit it stops where they are, and so does their partner. */
+function smashedHome(film: Film, s: Stroke, foes: readonly number[]): void {
+  const { path } = s;
+  const bounce = path.marks.find((m) => m.on === 'turf')?.t;
+  if (bounce === undefined) return;
+  const at: Spot = { x: 0, y: 0, vx: 0, vy: 0 };
+  // Whoever still jumps for it thinks that they have a chance.
+  const tries = foes.map((seat) => tryOf(film, film.strokes.length - 1, seat)).filter((q) => q && q.how !== 'tap').map((q) => q!.u + MISSED);
+  knows(film, clearlyGone((u) => ballOn(path, u), bounce, path.dead, facing(film.over!.winner), foes.map((seat) => ({ at: (u) => place(film, seat, s.at + u, at), speed: film.legs[seat]!.topSpeed })), Math.max(0, ...tries)));
+  if (film.over!.early === undefined) return;
+  for (const seat of [film.over!.winner * 2, film.over!.winner * 2 + 1]) runOut(film, s, seat, s.turns.findLast((q) => q.seat === seat)?.body ?? s.after[seat]!);
+}
+/** Seconds after somebody just didn't get to a ball in which they see that. */
+const MISSED = 0.06;
 
 /** Seconds in which somebody who threw themselves at a ball stops, and metres that they still go on at the most. */
 const STOPS = 0.5;
@@ -461,8 +491,11 @@ function homeOver(p: Path, back: number): { t: number; x: number } | null {
   return null;
 }
 
+/** Seconds after the last hit from which somebody stops for that. */
+const quits = (film: Film, s: Stroke, seat: number): number => (film.over?.early !== undefined && film.over.winner === teamOf(seat) ? film.over.early - s.at : s.path.dead) + SINKS_IN;
+
 /** Nobody goes on running after a dead ball, or one that is `gone`. */
-function runOut(film: Film, s: Stroke, seat: number, b: Body, gone = s.path.dead + SINKS_IN): void {
+function runOut(film: Film, s: Stroke, seat: number, b: Body, gone = quits(film, s, seat)): void {
   const at = Math.max(b.since, gone);
   const on = bodyAt(b, film.legs[seat]!, at, { x: 0, y: 0, vx: 0, vy: 0 });
   let tx = on.x + (on.vx * REST) / 2.5;
@@ -886,6 +919,8 @@ function findTry(film: Film, i: number, seat: number, until: number): Try | null
   const last = i === film.strokes.length - 1 && film.over !== null;
   // A ball in the net goes past nobody, and an ace only past whoever stood ready for it.
   if ((losesPoint(s.end) && s.end !== End.Out) || (s.shot === 'serve' && !(last && film.over!.chaser === seat))) return null;
+  // Nobody throws themselves at a ball that everybody can see is going out.
+  if (last && film.over!.early !== undefined && film.over!.winner === teamOf(seat)) return null;
   const { path } = s;
   const me = (u: number): Spot => place(film, seat, s.at + u, on);
   const ball = (u: number): readonly [number, number, number, number] => ballOn(path, u);
@@ -951,6 +986,8 @@ export type Finish = 'net' | 'long' | 'wide' | 'doubleFault' | 'winner' | 'dropp
 
 /** Only a ball that is hit down from above and leaves over the side is a por tres. */
 const FROM_ABOVE: ReadonlySet<Shot> = new Set<Shot>(['smash', 'kick', 'vibora', 'rulo', 'bandeja', 'bajada']);
+/** Everything that looks like a smash to whoever watches. */
+const SMASHES: ReadonlySet<Shot> = new Set<Shot>([...FROM_ABOVE, 'tapout']);
 
 /** From this many metres per second off its way everybody sees that the fence sent a ball somewhere else. */
 const THROWN = 1.5;

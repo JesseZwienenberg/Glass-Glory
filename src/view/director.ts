@@ -1434,14 +1434,16 @@ export class Director {
       by = clamp(by, -far, far);
     }
     const walk = this.parting(f);
-    if (five && f.over!.winner === teamOf(this.me) && this.t > five.from) {
+    // Also when we know it before the ball is dead: until then the ball is what I want to see.
+    const turnsAt = five ? Math.max(five.from, f.over!.at) : Infinity;
+    if (five && f.over!.winner === teamOf(this.me) && this.t > turnsAt) {
       // On the way to my partner for a high five I look at them, or the camera comes to stand behind the two of us.
       const mine = five.pair[this.me % 2]!;
       by = eyes && walk < 0.5 ? swingTo(this.rig, eyesAt(this.rig, mine.x, mine.z, false, this.turns.eyes), five.pair[1 - (this.me % 2)]!) * free : 0;
       fastest = LOOK_SPEED;
       if (!eyes) {
         const both = pairAt(this.rig, five.hands.x, five.hands.z, this.turns.head);
-        const k = smooth((this.t - five.from) / (five.at - five.from)) * (1 - walk);
+        const k = smooth((this.t - turnsAt) / (five.at - turnsAt)) * (1 - walk);
         shot.pos.lerp(both.pos, k);
         shot.look.lerp(both.look, k);
         shot.fov += (both.fov - shot.fov) * k;

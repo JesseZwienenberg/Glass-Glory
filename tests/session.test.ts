@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { Session, newSave, rewind, type SessionSave } from '../src/match/session.ts';
-import { place, type Film } from '../src/match/film.ts';
+import { overFor, place, type Film } from '../src/match/film.ts';
 import { plainChoice } from '../src/match/options.ts';
 import { Kind } from '../src/sim/contact.ts';
 import { BACK, BACK_DEPTH, NET, WAITS, type Shout } from '../src/sim/formation.ts';
@@ -337,7 +337,8 @@ describe('running along', () => {
       const last = s.film!.strokes.at(-1)!;
       expect(s.chaser(over!.at + 0.01)).toBe(-1);
       if (over!.reason !== 'out') return;
-      const seat = s.chaser(over!.at - 0.05);
+      // Far out they can see that sooner.
+      const seat = s.chaser(overFor(s.film!, 2 * (1 - (last.hitter >> 1))) - 0.05);
       by[seat]!++;
       expect(seat >> 1).toBe(1 - (last.hitter >> 1));
     });
