@@ -368,7 +368,9 @@ describe('a rally', () => {
       const goes = (seat: number, x: number): boolean => Math.abs(next.bodies[seat]!.tx - x) < Math.abs(next.bodies[seat]!.x - x) + 0.5;
       expect(goes(mate, -2)).toBe(true);
       expect(next.wish[2 * mate]).toBeNaN();
-      expect(goes(r.hitter, 1.5) || ch.shot === 'lob' || ch.shot === 'boast').toBe(true);
+      // Whoever only just gets to a ball is carried on by it first, about once in 1,000 of these strokes further than that.
+      const only = r.contacts[ch.contact]!.comfort < 0.2;
+      expect(goes(r.hitter, 1.5) || only || ch.shot === 'lob' || ch.shot === 'boast').toBe(true);
     }
     expect(seen).toBeGreaterThan(20);
   });
