@@ -487,6 +487,7 @@ th[scope='row'], th:first-child { padding-left: 0; text-align: left; color: var(
 .courts .padelcasa { --turf: #77787c; }
 .courts .plaza { --turf: #1a4fa8; }
 .courts .tch { --turf: #5f8f3a; }
+.courts .ahoy { --turf: #1282dc; }
 .courts .floodlight { --turf: #1f66ff; }
 .settings .courts + .note { padding-top: 6px; text-align: left; font-size: 16px; }
 .outfits { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; margin-top: 8px; }
