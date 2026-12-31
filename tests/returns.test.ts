@@ -1,6 +1,6 @@
 /** A smash that is brought back (`Rules.Returns`): it comes down in front of the smasher and not in their own back glass, a master also does it from halfway up the court, and whoever has run in can jump for it. */
 import { describe, expect, test } from 'vitest';
-import { ballOn, newFilm, shoot } from '../src/match/film.ts';
+import { ballOn, newFilm, place, shoot } from '../src/match/film.ts';
 import { Kind } from '../src/sim/contact.ts';
 import { contextOf, playBy } from '../src/sim/context.ts';
 import { HALF_LENGTH, facing, teamOf } from '../src/sim/court.ts';
@@ -11,6 +11,7 @@ import { decide } from '../src/sim/policy.ts';
 import { Rally, newChoice, type Choice } from '../src/sim/rally.ts';
 import { Rng } from '../src/sim/rng.ts';
 import { HOMEWARD, homeward, legalShots } from '../src/sim/shots.ts';
+import { passing } from '../src/view/troupe.ts';
 
 const context = (seed: number, rating: number, rules: Rules) => {
   const p = (k: number) => makePlayer({ id: `b${seed}-${k}`, rating });
@@ -136,4 +137,44 @@ test('in the picture the turf holds it on the smasher\'s side: it doesn\'t roll 
     for (let t = path.dead; t < path.dead + 3; t += 0.05) expect(-ballOn(path, t)[2] * dir).toBeLessThan(HALF_LENGTH - 0.3);
   }
   expect(seen).toBeGreaterThan(10);
+});
+
+test('in the picture whoever stands under it jumps when it passes, and not after it, or not at all when it is far too high', () => {
+  let [jumped, stood] = [0, 0];
+  const spot = { x: 0, y: 0, vx: 0, vy: 0 };
+  for (let seed = 1; seed <= 4000 && (jumped < 25 || stood < 3); seed++) {
+    const r = new Rally(context(seed, 0, NOW)).start(seed, seed % 4, seed % 2 === 0);
+    r.history = [];
+    const film = newFilm(r);
+    while (!r.over) shoot(film, r, { ...decide(r, newChoice()) });
+    const s = film.strokes.at(-1)!;
+    if (film.over?.reason !== 'cameBack' || !s.path.kick) continue;
+    const dir = facing(teamOf(s.hitter));
+    // When it is over the net again.
+    let back = s.path.dead;
+    while (back > 0 && ballOn(s.path, back)[2] * dir < 0) back -= 0.01;
+    for (const seat of s.hitter < 2 ? [2, 3] : [0, 1]) {
+      place(film, seat, s.at + back, spot);
+      const [, x, y, z] = ballOn(s.path, back - 0.1);
+      if (Math.abs(spot.y) > 1.6 || Math.hypot(spot.x - x, spot.y - y) > 1) continue;
+      const tries = (from: number, to: number): number => {
+        let most = 0;
+        for (let t = from; t < to; t += 0.02) {
+          place(film, seat, s.at + t, spot);
+          most = Math.max(most, passing(film, seat, s.at + t, { x: spot.x, z: -spot.y })?.much ?? 0);
+        }
+        return most;
+      };
+      if (z > 3.5 && z < 4.2) {
+        jumped++;
+        expect(tries(back - 0.4, back)).toBeGreaterThan(0.8);
+      } else if (z > 4.9) {
+        stood++;
+        expect(tries(back - 0.8, back + 0.5)).toBeLessThan(0.05);
+      }
+      expect(tries(back + 0.2, s.path.dead)).toBeLessThan(0.05);
+    }
+  }
+  expect(jumped).toBeGreaterThan(10);
+  expect(stood).toBeGreaterThan(0);
 });
