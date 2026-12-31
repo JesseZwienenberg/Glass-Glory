@@ -11,7 +11,7 @@ import type { Grip } from './handing.ts';
 import { farTo, lungeSteps, lungeSwing, lungeWay } from './lunge.ts';
 import { ACTS, type Act } from './manner.ts';
 import { ABOVE, AWAY, DOWN, OVER, CARRIED, CARRY, NECK, RAISED, READY, RELAXED, SET, SHORT, SLUMP, SPIN, SPLIT_FROM, SPLIT_TOP, SWINGS, TOGETHER, UP, JUMPS_UP, downTo, jumpsOn, meets, tapsOn, upTo, type Cue, type Key, type N3, type Puppet, type Reaching, type Sides, type Swing, type SwingKind, type Swinging } from './motion.ts';
-import { hurried, hurryFor, punchFor, punchOf, punches } from './punch.ts';
+import { chopFor, hurried, hurryFor, punchFor, punches, volleyOf } from './punch.ts';
 import { baseYaw, mix, smooth, wrap, type P2 } from './space.ts';
 import { ALERT, PRO, SERVER, dip } from './strokes.ts';
 import { LASTS, goingOf, momentOf, muchOf, paceOf, startOf, type Going, type Landing, type Moment } from './take.ts';
@@ -556,7 +556,10 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean): Reaching['to'] {
     const since = s.since ?? 9;
     /** How hard this ball is hit: a volley becomes a punch, and a drive goes faster through the ball. */
     const has = take ? paceOf(take) : 1.5;
-    const punch = s.pace && s.to && !lunge && (s.kind === 'vol' || s.kind === 'bhvol') ? punchFor(s.pace, has, since) : 0;
+    const volleys = s.pace && s.to && !lunge && (s.kind === 'vol' || s.kind === 'bhvol');
+    const punch = volleys ? punchFor(s.pace!, has, since) : 0;
+    /** And with how much slice: then the racket comes down through it. */
+    const chop = volleys ? chopFor(s.cut ?? 0, s.at.y / hs, Math.abs(s.at.z)) : 0;
     const hurry = s.pace && take && DRIVES.has(s.kind) ? hurryFor(s.pace) : 1;
     /** Up to a ball that they don't get. */
     const jumps = s.from !== undefined && !lunge && s.kind !== 'tap';
@@ -684,11 +687,11 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean): Reaching['to'] {
         dance = { ...momentOf(take, u), going: goingOf(take, u), faces: front + p.after, lands: (left) => front + p.turnedAt(t + left, s.t) };
       }
     }
-    if (punch > 0) {
+    if (punch > 0 || chop > 0) {
       const [x, z] = toLocal(s.to!.x, s.to!.z);
-      const spec = punchOf(contact, s.kind === 'vol' ? 1 : -1, { x, z });
-      const [own, much] = [key, punch * punches(u, since)];
-      const hits = (when: number): Key => during(spec, contact, own, when, PUNCHING);
+      const spec = volleyOf(contact, s.kind === 'vol' ? 1 : -1, { x, z }, punch, chop);
+      const [own, much] = [key, Math.max(punch, chop) * punches(u, since)];
+      const hits = (when: number): Key => during(spec, spec.hit as Key, own, when, PUNCHING);
       hipTwist += much * (hits(u + 0.05).twist - key.twist);
       chestTwist += much * (hits(u + 0.02).twist - key.twist);
       key = mixKey(key, hits(u), much, much, p.sidesOf(`punch ${name}`));

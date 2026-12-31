@@ -69,6 +69,8 @@ export interface Stroke {
   end: EndKind;
   /** Speed off the racket in m/s. */
   speed: number;
+  /** Topspin off the racket in rad/s; negative is slice. */
+  top: number;
   /** Everybody at the moment of the hit. */
   before: Body[];
   /** The same moment, but now with where everybody goes next. */
@@ -192,6 +194,7 @@ export function shoot(film: Film, r: Rally, ch: Choice, freeze: number | null = 
     path: pathOf(rec, r.ctx.physics),
     end: rec.end,
     speed: Math.hypot(rec.launch.vx, rec.launch.vy, rec.launch.vz),
+    top: (rec.launch.wy * rec.launch.vx - rec.launch.wx * rec.launch.vy) / Math.hypot(rec.launch.vx, rec.launch.vy),
     before: rec.bodies,
     after: r.bodies.map(copyBody),
     thaw,
