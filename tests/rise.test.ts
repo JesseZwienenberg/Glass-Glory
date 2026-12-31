@@ -209,7 +209,10 @@ describe('what I see of it before I choose', () => {
     expect(marked.length).toBeGreaterThan(20);
     // It was 0.17 before `Rules.Patient`: now a soft ball off a good volley has them too. And the best volley better since `Rules.Sharp`.
     expect(marked.length / seen.length).toBeLessThan(0.36);
-    for (const s of marked) {
+    // Once in a few thousand balls somebody hits so hard that the plan itself ends in the net: then there is no place for arrows.
+    const over = marked.filter((s) => s.net !== null);
+    expect(over.length).toBeGreaterThan(0.98 * marked.length);
+    for (const s of over) {
       expect(s.rise).toBeGreaterThan(0.3);
       // They stand on the net, right above the tape or higher.
       expect(s.net!.z).toBeGreaterThan(netHeight(s.net!.x) - 0.1);

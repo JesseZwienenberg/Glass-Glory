@@ -17,10 +17,10 @@ import { HOMEWARD, homeward, legalShots, outOver } from '../src/sim/shots.ts';
 
 const spot = (): Spot => ({ x: 0, y: 0, vx: 0, vy: 0 });
 
-/** Points between equals, just before every ball. */
+/** Points between equals, just before every ball. By older rules nobody had traits. */
 function* moments(rating: number, points: number, rules: Rules = NOW): Generator<{ r: Rally; ch: Choice; seed: number }> {
   for (let seed = 1; seed <= points; seed++) {
-    const p = (k: number) => makePlayer({ id: `h${seed}-${k}`, rating });
+    const p = (k: number) => makePlayer({ id: `h${seed}-${k}`, rating, ...(rules !== NOW && { traits: null }) });
     const ctx = contextOf([{ players: [p(0), p(1)], chemistry: 0.5, tactic: 'balanced' }, { players: [p(2), p(3)], chemistry: 0.5, tactic: 'balanced' }], mindOf);
     playBy(ctx, rules);
     const r = new Rally(ctx).start(seed, seed % 4, seed % 2 === 0);
