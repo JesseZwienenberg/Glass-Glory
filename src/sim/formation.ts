@@ -104,6 +104,9 @@ export const heldLine = (held: Line | null, usual: Line, exposed: boolean): Line
 /** While one of them still has to play the ball, the other one doesn't leave them alone: no more than one step ahead or behind. */
 const besideMate = (held: Line, usual: Line): Line => (held === NET ? (usual === BACK ? MID : NET) : usual === NET ? MID : BACK);
 
+/** How much closer to the middle somebody waits at the net who takes every ball there, as a share, for all of `Manner.claims`. */
+const LURKS = 0.6;
+
 /** Where a player belongs across the court. Once the pair has changed sides that is where their partner did. */
 export const homeOf = (ctx: PointContext, seat: number, crossed: boolean): number => ctx.seats[crossed ? partnerOf(seat) : seat]!.homeX;
 
@@ -112,7 +115,9 @@ export const homeOf = (ctx: PointContext, seat: number, crossed: boolean): numbe
  * The pair slides towards the ball together and closes the middle on the far side.
  */
 export function spotX(ctx: PointContext, seat: number, line: Line, ballX: number, crossed = false): number {
-  const home = homeOf(ctx, seat, crossed) * widthOf(ctx, line);
+  const { manner } = ctx.seats[seat]!;
+  const home = homeOf(ctx, seat, crossed) * widthOf(ctx, line) * (manner && line === NET ? 1 - LURKS * manner.claims : 1);
+  if (manner?.still) return home;
   const slide = line === BACK ? 0.16 : line === NET && ctx.rules >= Rules.Together ? TOGETHER.slide : 0.27;
   return Math.max(-3.9, Math.min(3.9, home + slide * ballX));
 }

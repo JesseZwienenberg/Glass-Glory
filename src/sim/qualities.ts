@@ -1,8 +1,8 @@
 /**
  * What somebody is better or worse at than their attributes say. An attribute is a whole part of the game; here
  * are the things that people on court know each other by: a backhand you can lean on, hands that block anything,
- * always standing in the right place, a víbora that never comes off. Nobody sees them as numbers: they show in
- * where the ball goes.
+ * always standing in the right place, a víbora that never comes off. They show in
+ * where the ball goes. Together with the attributes they are the stats that everybody can see, see `src/data/stats.ts`.
  *
  * They are in attribute points, 0 is what the attributes say, and what somebody gains here they lose there, so a
  * rating means the same for everybody. A player who has none stored gets the ones that belong to their id, always
@@ -10,6 +10,7 @@
  */
 import { NOW, Rules } from './craft.ts';
 import { Rng, hash, hashText } from './rng.ts';
+import { bumpsOf, type Trait } from './traits.ts';
 import type { Shot, SimPlayer, Style } from './types.ts';
 
 export const QUALITIES = [
@@ -23,12 +24,24 @@ export const QUALITIES = [
   'legs', 'position',
   /** One shot. */
   'serve', 'return', 'chiquita', 'lob', 'volley', 'bajada', 'bandeja', 'vibora', 'rulo', 'smash', 'kick', 'drop',
+  /** How hard they hit, and how much spin they get on a ball. Until there were traits both only followed from the level. */
+  'power', 'spin',
+  /** How seldom they miss a ball that they shouldn't, and how well they choose what to do with one. */
+  'consistency', 'choice',
+  /** How well they fit in with whoever stands next to them. */
+  'teamwork',
+  /** Getting a smash back. */
+  'smashDefence',
 ] as const;
 export type Quality = (typeof QUALITIES)[number];
 export type Qualities = Readonly<Record<Quality, number>>;
 
-/** The most that anybody is better or worse at something. */
+/** The ones that were there before there were traits, in the order in which luck gives them out. */
+const FIRST: readonly Quality[] = QUALITIES.slice(0, 19);
+
+/** The most that anybody is better or worse at something, by luck and with what they are known for. */
 const MOST = 24;
+const KNOWN_FOR = 36;
 
 /** The levels at which it was measured what a quality is worth. */
 const RUNGS = [0, 2, 5, 7.2] as const;
@@ -43,6 +56,7 @@ const WORTH: Readonly<Record<Quality, readonly [number, number, number, number]>
   return: [1.6, 2.7, 1.2, 0.7], chiquita: [2.5, 3.5, 2.1, 1.2], lob: [1.9, 5, 2.9, 2.9], volley: [3, 5.2, 3.3, 3],
   bajada: [0.8, 0.1, 0.2, 0.1], bandeja: [0.9, 1, 0.1, 0.2], vibora: [0.6, 0.7, 0.1, 0.1], rulo: [0.5, 0.6, 0.1, 0.1],
   smash: [1.5, 4.8, 2.2, 3], kick: [0.1, 0.4, 0.1, 0.1], drop: [1, 2.2, 0.6, 0.3],
+  power: [3, 3, 2, 2], spin: [0.5, 0.5, 0.3, 0.3], consistency: [4, 4, 4, 4], choice: [3, 3, 2, 2], teamwork: [1, 1, 1, 1], smashDefence: [1.5, 1, 0.5, 0.5],
 };
 /** The same for one level. */
 export function worthAt(rating: number): Qualities {
@@ -52,18 +66,20 @@ export function worthAt(rating: number): Qualities {
   const share = Math.max(0, Math.min(1, (rating - low) / (high - low)));
   return Object.fromEntries(QUALITIES.map((k) => [k, WORTH[k][up - 1]! * (1 - share) + WORTH[k][up]! * share])) as Record<Quality, number>;
 }
+/** What nobody had before there were traits. */
+const NOT_YET = { power: 0, spin: 0, consistency: 0, choice: 0, teamwork: 0, smashDefence: 0 };
 /** The same until `Rules.Press`, when a hard ball could still be lobbed at ease, so that points from then find the same people. */
 const WORTH_THEN: Qualities = {
   forehand: 3.3, backhand: 3.5, beforeGlass: 1.5, offGlass: 2.8, blocking: 2, legs: 1.5, position: 0.9,
-  serve: 3.4, return: 0.5, chiquita: 0.4, lob: 3.8, volley: 4.3, bajada: 0.2, bandeja: 0.3, vibora: 0.3, rulo: 0.2, smash: 1.2, kick: 0.3, drop: 0.3,
+  serve: 3.4, return: 0.5, chiquita: 0.4, lob: 3.8, volley: 4.3, bajada: 0.2, bandeja: 0.3, vibora: 0.3, rulo: 0.2, smash: 1.2, kick: 0.3, drop: 0.3, ...NOT_YET,
 };
 /** And by the rules of `Rules.Craft`. */
 const WORTH_FIRST: Qualities = {
   forehand: 3.5, backhand: 3.5, beforeGlass: 1.8, offGlass: 2.8, blocking: 0.8, legs: 1.8, position: 0.8,
-  serve: 2.4, return: 0.5, chiquita: 0.4, lob: 1.8, volley: 4.6, bajada: 0.1, bandeja: 0.6, vibora: 0.3, rulo: 0.1, smash: 0.6, kick: 0.3, drop: 0.1,
+  serve: 2.4, return: 0.5, chiquita: 0.4, lob: 1.8, volley: 4.6, bajada: 0.1, bandeja: 0.6, vibora: 0.3, rulo: 0.1, smash: 0.6, kick: 0.3, drop: 0.1, ...NOT_YET,
 };
 
-/** What goes with a way to play. The rest is luck. */
+/** What goes with a way to play, for somebody from before there were traits. The rest is luck. */
 const TENDS: Readonly<Record<Style, Partial<Record<Quality, number>>>> = {
   allRounder: {},
   wall: { offGlass: 8, position: 6, legs: -4, vibora: -5, kick: -5 },
@@ -77,19 +93,31 @@ const TENDS: Readonly<Record<Style, Partial<Record<Quality, number>>>> = {
 
 export const NONE: Qualities = Object.fromEntries(QUALITIES.map((k) => [k, 0])) as Record<Quality, number>;
 
-export function qualitiesFor(id: string, style: Style, worth: Qualities): Qualities {
-  const rng = new Rng(hash(hashText(id), 13));
-  const whole = QUALITIES.reduce((s, k) => s + worth[k], 0);
-  let q = QUALITIES.map((k) => MOST * rng.tri() + (TENDS[style][k] ?? 0));
-  // Good at one thing is worse at another, so that a rating means the same for everybody. A few rounds, because nobody goes past `MOST`.
+/** Good at one thing is worse at another, so that a rating means the same for everybody. A few rounds, because nobody goes past `most`. */
+function even(list: readonly Quality[], raw: number[], worth: Qualities, most: number): Qualities {
+  const whole = list.reduce((s, k) => s + worth[k], 0);
+  let q = raw;
   for (let round = 0; round < 4; round++) {
-    const luck = QUALITIES.reduce((s, k, i) => s + worth[k] * q[i]!, 0) / whole;
-    q = q.map((v) => Math.max(-MOST, Math.min(MOST, v - luck)));
+    const luck = list.reduce((s, k, i) => s + worth[k] * q[i]!, 0) / whole;
+    q = q.map((v) => Math.max(-most, Math.min(most, v - luck)));
   }
-  return Object.fromEntries(QUALITIES.map((k, i) => [k, Math.round(10 * q[i]!) / 10])) as Record<Quality, number>;
+  return { ...NONE, ...Object.fromEntries(list.map((k, i) => [k, Math.round(10 * q[i]!) / 10])) };
 }
 
-/** Whoever is played by hand is what their training made of them. */
+/** What somebody from before there were traits is better and worse at. */
+export function qualitiesFor(id: string, style: Style, worth: Qualities): Qualities {
+  const rng = new Rng(hash(hashText(id), 13));
+  return even(FIRST, FIRST.map((k) => MOST * rng.tri() + (TENDS[style][k] ?? 0)), worth, MOST);
+}
+
+/** And what somebody is who is known for these traits. Without `luck` there is nothing else. */
+export function qualitiesWith(id: string, traits: readonly Trait[], worth: Qualities, luck = 1): Qualities {
+  const rng = new Rng(hash(hashText(id), 13));
+  const more = bumpsOf(traits, 'qualities');
+  return even(QUALITIES, QUALITIES.map((k) => luck * MOST * rng.tri() + (more[k] ?? 0)), worth, KNOWN_FOR);
+}
+
+/** Whoever is played by hand is what their training made of them, and what they are known for. */
 const BY_HAND: readonly string[] = ['me', 'you'];
 /** What everybody has, by the rules of `Rules.Craft`, by those until `Rules.Press`, and by those of today. */
 const made = [0, 1, 2].map(() => new WeakMap<SimPlayer, Qualities>());
@@ -99,7 +127,9 @@ export function qualitiesOf(p: SimPlayer, rules: Rules = NOW): Qualities {
   const known = made[age]!;
   let q = known.get(p);
   if (!q) {
-    q = p.qualities ? { ...NONE, ...p.qualities } : BY_HAND.includes(p.id) ? NONE : qualitiesFor(p.id, p.style, age === 0 ? WORTH_FIRST : age === 1 ? WORTH_THEN : worthAt(p.rating));
+    if (p.qualities) q = { ...NONE, ...p.qualities };
+    else if (p.traits) q = qualitiesWith(p.id, p.traits, worthAt(p.rating), BY_HAND.includes(p.id) ? 0 : 1);
+    else q = BY_HAND.includes(p.id) ? NONE : qualitiesFor(p.id, p.style, age === 0 ? WORTH_FIRST : age === 1 ? WORTH_THEN : worthAt(p.rating));
     known.set(p, q);
   }
   return q;
