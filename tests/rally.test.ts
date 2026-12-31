@@ -17,8 +17,9 @@ import { dropsFrom, legalShots } from '../src/sim/shots.ts';
 import type { SimPair, SimPlayer } from '../src/sim/types.ts';
 
 const pairOf = (a: SimPlayer, b: SimPlayer): SimPair => ({ players: [a, b], chemistry: 0.5, tactic: 'balanced' });
-const contextAt = (rating: number, seed: number): PointContext => {
-  const p = (k: number): SimPlayer => makePlayer({ id: `t${seed}-${k}`, rating });
+/** `plain` is for people without traits, as everybody was in points by older rules. */
+const contextAt = (rating: number, seed: number, plain = false): PointContext => {
+  const p = (k: number): SimPlayer => makePlayer({ id: `t${seed}-${k}`, rating, ...(plain && { traits: null }) });
   return contextOf([pairOf(p(0), p(1)), pairOf(p(2), p(3))], mindOf);
 };
 const play = (r: Rally): Choice[] => {
@@ -187,7 +188,7 @@ describe('the preview', () => {
 
   test('says why a serve can miss that lands in the box', () => {
     // Aimed near the side: the box holds nearly all of the spread, but the fence is right behind it.
-    const r = new Rally(contextAt(8.5, 1)).start(5, 0, false);
+    const r = new Rally(contextAt(8.5, 1, true)).start(5, 0, false);
     const ch: Choice = { ...newChoice(), contact: 5, shot: 'serve', power: 0, spin: 0.4, tx: 3.7, ty: 4.6 };
     const p = previewShot(r, ch);
     const edge = fenceEdge(r, ch);
@@ -376,7 +377,7 @@ describe('a rally', () => {
 
 describe('calling out to a partner', () => {
   const start = (seed: number, rules: Rules = NOW): Rally => {
-    const ctx = contextAt(4.5, seed);
+    const ctx = contextAt(4.5, seed, rules !== NOW);
     playBy(ctx, rules);
     return new Rally(ctx).start(seed, seed % 4, seed % 2 === 0);
   };

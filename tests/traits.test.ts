@@ -10,6 +10,7 @@ import type { Career } from '../src/career/types.ts';
 import { trueLevel } from '../src/team/squad.ts';
 import { Kind } from '../src/sim/contact.ts';
 import { contextOf, refreshSeat } from '../src/sim/context.ts';
+import { bodyAt, type Spot } from '../src/sim/movement.ts';
 import { makePlayer, mindOf } from '../src/sim/players.ts';
 import { decide } from '../src/sim/policy.ts';
 import { QUALITIES, qualitiesOf, worthAt } from '../src/sim/qualities.ts';
@@ -232,6 +233,28 @@ describe('on court', () => {
     expect(middle.middle / middle.strokes).toBeGreaterThan(plain.middle / plain.strokes + 0.2);
     const [cool, hot] = [habitsOf(['hothead'], LEVEL), habitsOf(['hothead'], LEVEL, 240, { played: 60, lost: [4, 0] })];
     expect(hot.hard / hot.strokes).toBeGreaterThan(cool.hard / cool.strokes + 0.1);
+  });
+});
+
+describe('somebody who was running to the net', () => {
+  test('goes on without a jump when they walk calmly from there', () => {
+    let calm = 0;
+    for (let seed = 1; seed <= 500; seed++) {
+      const p = (k: number): SimPlayer => makePlayer({ id: `w${seed}-${k}`, rating: 0 });
+      const r = new Rally(contextOf([{ players: [p(0), p(1)], chemistry: 0.5, tactic: 'balanced' }, { players: [p(2), p(3)], chemistry: 0.5, tactic: 'balanced' }], mindOf)).start(seed, seed % 4, seed % 2 === 0);
+      while (!r.over) {
+        r.play(decide(r, newChoice()));
+        for (const { seat, b } of r.bodies.map((b, seat) => ({ seat, b }))) {
+          if (!b.on || !b.over) continue;
+          calm++;
+          const at = (t: number): Spot => bodyAt(b, r.ctx.seats[seat]!.legs, b.since + b.delay + t, { x: 0, y: 0, vx: 0, vy: 0 });
+          const [before, after] = [at(-1e-5), at(1e-5)];
+          // It was up to 0.7 metres.
+          expect(Math.hypot(after.x - before.x, after.y - before.y)).toBeLessThan(0.01);
+        }
+      }
+    }
+    expect(calm).toBeGreaterThan(20);
   });
 });
 

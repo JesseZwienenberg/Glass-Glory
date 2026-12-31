@@ -866,6 +866,7 @@ One line each: what was chosen, and why.
 - **The weights of the AI were not trained again** (`npm run train`): the physics didn't change, traits are wishes on top of the same judgement, and new weights lost the last twelve times that they met the old ones.
 - **`form` of the friendlies is measured at four levels** and not at three: a pair that is even at levels 2 and 8 could still be 6 points in 100 off at 5. Whoever gets other traits on the match sheet has no `form`, so that friendly can be a few points off; the chance on the sheet says so.
 - **Stats by hand keep the rating honest**: what isn't set moves up or down together, at most 14 points. With a great smash and a rating of 6 the rest has to be a bit less.
+- **The jump of somebody who was running to the net is only repaired for people with traits** (`Body.whole`): about once in 27 points a partner stood up to 0.7 metres further when they began to walk to their next place. Old points were played with that jump, and nobody in a new match is without traits.
 
 ## The groups of players (31 December)
 
@@ -873,3 +874,4 @@ One line each: what was chosen, and why.
 - **Careers and matches only store a first name and a letter of people Jesse knows.** The full name is looked up when it is drawn, so logging out takes it off every screen and no file ever holds it.
 - **The random players also fill up a level when they are switched off**: otherwise a level could have nobody to play against.
 - **Who isn't described gets one mild trait or none**: with the traits and the luck that a career hands out stats went from 17 to 80, and Jesse wants "not a huge variance".
+- **Balanced people get a little less of everything at the top** (`EVEN_PAYS`), instead of more luck in their stats: they won 55 points in 100 at level 0, where Jesse plays, and balanced is what Jesse asked for. The quick estimates of a career don't know this, so near level 0 they see somebody from a group as up to half a level weaker than they play.
