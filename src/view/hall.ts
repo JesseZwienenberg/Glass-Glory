@@ -1,7 +1,7 @@
 /** The court itself: glass with true reflections, steel, wire, net and lines, and the light on it. What stands around it is a `Venue`. */
 import * as THREE from 'three';
 import { Reflector } from 'three/addons/objects/Reflector.js';
-import { glassRects, lines, meshRects, netPosts, netSheet, netTape, onWall, panes, steel, wireTexture, type Steel, type Wall } from './court.ts';
+import { gate, glassRects, lines, meshRects, netPosts, netSheet, netTape, onWall, panes, steel, wireTexture, type Steel, type Wall } from './court.ts';
 import type { CourtId } from '../data/courts.ts';
 import { figureMesh, type Figure } from './figure.ts';
 import { HALF_LENGTH, HALF_WIDTH, netHeight } from '../sim/court.ts';
@@ -147,6 +147,12 @@ export function buildHall(scene: THREE.Scene, renderer: THREE.WebGLRenderer): Ha
   };
   const frames = { far: frame('far'), left: frame('left'), right: frame('right') };
   const nearFrames = { near: frame('near', 0.055), left: frame('nearLeft', 0.055), right: frame('nearRight', 0.055) };
+  // Around the gates, where a place has a colour for that. They fade along with the steel.
+  const gates = (['left', 'right'] as const).map((wall) => {
+    const m = new THREE.Mesh(gate(wall), world(new THREE.MeshStandardMaterial()));
+    scene.add(m);
+    return { m, wall };
+  });
   for (const m of Object.values(nearFrames)) {
     m.material = thinSteel.near;
     m.renderOrder = 20;
@@ -315,6 +321,10 @@ export function buildHall(scene: THREE.Scene, renderer: THREE.WebGLRenderer): Ha
       m.roughness = v.steel.roughness;
     }
     if (v.posts) postMat.color.set(v.posts);
+    for (const { m } of gates) {
+      m.visible = !!v.gates;
+      if (v.gates) m.material.color.set(v.gates);
+    }
     print(v.print);
     v.print?.dispose();
     for (const w of Object.values(wires)) w.color.set(v.wire.color);
@@ -446,6 +456,13 @@ export function buildHall(scene: THREE.Scene, renderer: THREE.WebGLRenderer): Ha
         frames[wall].material = through(wall) > 0 ? thinSteel[wall] : steelMat;
         frames[wall].renderOrder = through(wall) > 0 ? 20 : 0;
       }
+      for (const { m, wall } of gates) {
+        const { opacity } = thinSteel[wall];
+        if (m.material.transparent !== opacity < 1) m.material.needsUpdate = true;
+        m.material.transparent = opacity < 1;
+        m.material.opacity = opacity;
+        m.renderOrder = opacity < 1 ? 20 : 0;
+      }
       for (const wall of ['left', 'right'] as const) nearFrames[wall].material = f.roams ? thinSteel[wall] : thinSteel.near;
       nearGlass.material.uniforms.o!.value = 1 - 0.8 * hide;
       venue!.update?.(hide, eye);
@@ -468,7 +485,8 @@ export function buildHall(scene: THREE.Scene, renderer: THREE.WebGLRenderer): Ha
       }
       // From inside the court the end behind us can be looked at, and stands in nobody's way.
       venue!.ends.forEach((end, i) => {
-        end.visible = ((i === 1) === swapped ? -eye.z : eye.z) < BEHIND;
+        const ours = (i === 1) !== swapped;
+        end.visible = (ours ? eye.z : -eye.z) < BEHIND && !(ours && venue!.flat && f.top > 0);
         if (!end.visible) unseen |= endBit(i ? 1 : -1);
       });
     },

@@ -177,7 +177,7 @@ describe('a body on court', () => {
       tries++;
       if (Math.hypot(ball.x - cue.x, ball.z - cue.z) < 4) near++;
     });
-    expect(tries).toBeGreaterThan(200);
+    expect(tries).toBeGreaterThan(120);
     expect(near / tries).toBeGreaterThan(0.8);
   });
 

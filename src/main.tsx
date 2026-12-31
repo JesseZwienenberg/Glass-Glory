@@ -9,6 +9,7 @@ import { leavePuzzles, task } from './app/puzzles.ts';
 import { exhibition, leaveExhibition, watchMatch } from './app/exhibition.ts';
 import { career, goCareer, goSlots, leaveCareer, loadSlots, lookAtCareer, bench } from './app/career.ts';
 import { stayAwake } from './app/awake.ts';
+import { callLet } from './app/let.ts';
 import { LAYER, watchBack } from './app/back.ts';
 import { guardTaps } from './app/taps.ts';
 import { stayFresh } from './app/update.ts';
@@ -96,6 +97,12 @@ async function boot(): Promise<void> {
   Object.assign(d.on, {
     hit: racket,
     mark: touch,
+    let: () => {
+      if (!onCourt.peek()) return;
+      callLet();
+      const { sound, umpire } = settings.peek();
+      if (sound && umpire) say('Let.');
+    },
     trick: () => onCourt.peek() && crowd(true, 0.6),
     step: (x: number, y: number, speed: number, slow: boolean) => onCourt.peek() && step(x, y, speed, slow),
     clap: (x: number, y: number) => onCourt.peek() && clap(x, y),

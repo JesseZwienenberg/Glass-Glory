@@ -109,7 +109,8 @@ describe('another way than it came from', () => {
       const r = new Rally(ctx).start(seed, seed % 4, seed % 2 === 0);
       while (!r.over) {
         const c = r.contacts[Kind.Volley]!;
-        if (c.ok && c.stiff > 0.3) {
+        // One that clips the tape is not only too fast: that has words of its own.
+        if (c.ok && c.stiff > 0.3 && c.fooled === 0) {
           seen++;
           const [x, y] = plainTarget(r, Kind.Volley, 'volley');
           // To the side that it came from, but not close to the side line: the circle is too big for that.
