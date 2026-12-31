@@ -87,6 +87,26 @@ describe('the walk after a point', () => {
     }
   });
 
+  test('takes two partners apart after their high five, and not through each other', () => {
+    const [a, b] = [step(), step()];
+    let [close, all] = [0, 0];
+    for (const { f, walk, five } of walks) {
+      if (f.next!.change) continue;
+      const pair = f.over!.winner * 2;
+      let least = Infinity;
+      for (let t = five.at + 0.3; t < five.at + 2; t += 1 / 30) {
+        walk.at(pair, t, a);
+        walk.at(pair + 1, t, b);
+        least = Math.min(least, Math.hypot(a.x - b.x, a.z - b.z));
+      }
+      all++;
+      // Nearer than this a racket touches the other one.
+      if (least < 0.78) close++;
+    }
+    expect(all).toBeGreaterThan(150);
+    expect(close / all).toBeLessThan(0.02);
+  });
+
   test('never goes through the fence, also when somebody was still running towards it', () => {
     const p = step();
     for (const { walk } of walks) for (const seat of SEATS) {
