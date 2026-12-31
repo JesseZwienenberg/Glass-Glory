@@ -173,6 +173,8 @@ export function awaited(ctx: PointContext, c: Contact, b: Pick<Body, 'x' | 'y'>,
 
 /** How much more of the middle belongs to somebody who calls every ball. */
 const CALLED = 0.12;
+/** How much closer to the middle somebody stands who stays at the back when their partner goes to the net, as a share. */
+const ALONE = 0.55;
 /** How much less of a ball is theirs for somebody who hardly moves, when it is `to` metres away or more and their partner can get there too. */
 const LAZY = { from: 1, to: 3.5, less: 0.5 };
 /** How comfortable a ball has to be before the stronger player takes it from the partner. */
@@ -1039,7 +1041,6 @@ export class Rally {
     on.forEach((i, k) => {
       const { legs } = ctx.seats[i]!;
       const then = go[k]!;
-      if (this.ownLine(i, NET) === BACK) return;
       if (!calmly(then, legs, o.t - EARLY - then.since)) jog(then, legs, o.t + FOOTWORK.brakes - then.since, sprint(legs));
       this.later[i] = then;
     });
@@ -1142,7 +1143,7 @@ export class Rally {
     const { manner } = ctx.seats[mate]!;
     if (manner && mate !== this.steerable && line === null) {
       const near = Math.abs(bodyAt(this.bodyOf(mate, at), ctx.seats[mate]!.legs, at, spot).y);
-      const own = manner.still ? (near < MID_DEPTH ? NET : BACK) : manner.stays > 0 ? BACK : manner.up > 0 && near < MID_DEPTH ? NET : null;
+      const own = manner.still ? (near < MID_DEPTH ? NET : BACK) : manner.stays > 0 && near > MID_DEPTH ? BACK : manner.up > 0 && near < MID_DEPTH ? NET : null;
       if (own !== null) cover.y = Math.sign(cover.y) * lineDepth(ctx, mate, own);
       if (manner.still) cover.x = homeOf(ctx, mate, crossed) * (own === NET ? TOGETHER.width : 1);
     }
@@ -1271,7 +1272,9 @@ export class Rally {
       const sent = called === null && roll < lost ? MID : line;
       const at = called === null ? this.ownLine(i, sent, lob && landDepth < SHORT_LOB) : line;
       const still = ctx.seats[i]!.manner?.still === true;
-      b.tx = Math.max(-4.2, Math.min(4.2, spotX(ctx, i, at, landX, crossed) + (still ? 0 : wobble * (0.25 + lost * 2 + offOf(sense)))));
+      // Alone at the back somebody has to be able to get to both corners.
+      const alone = at === BACK && sent !== BACK ? ALONE : 1;
+      b.tx = Math.max(-4.2, Math.min(4.2, spotX(ctx, i, at, landX, crossed) * alone + (still ? 0 : wobble * (0.25 + lost * 2 + offOf(sense)))));
       b.ty = -dir * lineDepth(ctx, i, at, landX, crossed);
       this.stands[i] = at;
     }

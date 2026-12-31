@@ -626,7 +626,7 @@ export function findContacts(
   const waited = awaits(f.kick, body);
   const inside = f.prompt && !own && !legs.bold && staysIn(f.kick, body);
   const wary = f.doubts * (1 - legs.eager);
-  const off = !doubts ? 0 : f.lured ? Math.max(body.delay + hold, Math.min(f.wallT, f.leftT) + wary + (waited && f.follows ? FOLLOWS.late : 0)) : body.delay + wary;
+  const off = !doubts ? 0 : f.lured ? Math.max(body.delay + hold, Math.min(f.wallT, f.leftT) + wary + (waited && f.follows ? FOLLOWS.late * (1 - legs.eager) : 0)) : body.delay + wary;
   const runner = doubts && f.lured ? setOff(waited ? body : alongWith(body, f.wallX, lured), legs, off, lured) : body;
   const back = -facing(team);
   const n = f.n;

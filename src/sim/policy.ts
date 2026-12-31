@@ -641,6 +641,10 @@ const DRIVEN: ReadonlySet<Shot> = new Set<Shot>(['ground', 'return', 'bajada', '
 const FROM_THE_BACK = 5.5;
 /** What somebody wants on top of that who is beside themselves, like the same things in `Manner`, and how much more they misjudge. */
 const FUMES = { swing: 0.12, punch: 0.1, winner: 0.12, noise: 0.5 };
+/** Hitting softer than this is another kind of shot, and says nothing about how hard somebody likes to hit. */
+const SOFTEST = -0.5;
+/** How fast a ball has to come, in m/s at the racket, for somebody who lives from the pace of others, and from when it counts in full. */
+const FED = { from: 8, to: 14 };
 /** How close to somebody a ball has to go past to be one at the body, in metres, and which part of the room between two people is the middle of it. They have to be more than `least` metres apart for that. */
 const AIMED = { body: 0.9, middle: 0.35, least: 1.6 };
 /** Where across the court the ball from `c` to (tx, ty) is when it is as far as somebody at `y`. */
@@ -665,7 +669,8 @@ function weakerOf(ctx: PointContext, team: 0 | 1): number {
  */
 function wants(m: Manner, hot: number, c: Contact, kind: ContactKind, shot: Shot, power: number, tx: number, ty: number, weak: number): number {
   let v = 0;
-  if (DRIVEN.has(shot)) v += (kind === Kind.Ground || kind === Kind.Glass ? m.swing + FUMES.swing * hot : m.punch + FUMES.punch * hot) * power;
+  if (DRIVEN.has(shot)) v += (kind === Kind.Ground || kind === Kind.Glass ? m.swing + FUMES.swing * hot : m.punch + FUMES.punch * hot) * Math.max(SOFTEST, power);
+  if (m.feeds) v += m.feeds * power * between(c.speed, FED.from, FED.to);
   v += (m.winner + FUMES.winner * hot) * F[1]!;
   if (m.steady && Math.abs(c.y) > FROM_THE_BACK) v += m.steady * (F[0]! - 1);
   if (m.weaker && reply.who === weak) v += m.weaker * F[0]!;
@@ -680,7 +685,7 @@ function wants(m: Manner, hot: number, c: Contact, kind: ContactKind, shot: Shot
 }
 /** The most that can be. */
 const mostOf = (m: Manner, hot: number): number =>
-  Math.max(0, m.swing + FUMES.swing * hot, m.punch + FUMES.punch * hot, -m.swing, -m.punch) + Math.max(0, m.winner + FUMES.winner * hot) + m.weaker + m.atBody + m.between;
+  Math.max(0, m.swing + FUMES.swing * hot, m.punch + FUMES.punch * hot, -m.swing, -m.punch) + m.feeds + Math.max(0, m.winner + FUMES.winner * hot) + m.weaker + m.atBody + m.between;
 /** Where people aim at who like to play between two opponents: past them when they are at the net, and else deep. */
 const MIDDLE_DEEP = 8;
 

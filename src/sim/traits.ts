@@ -45,6 +45,8 @@ export interface Manner {
   /** Every bit harder than usual that they hit it: from the back, and out of the air. */
   swing: number;
   punch: number;
+  /** The same for a ball that comes hard itself. */
+  feeds: number;
   /** A ball that nobody gets to. */
   winner: number;
   /** A ball that lands in, from the back. */
@@ -77,7 +79,7 @@ export interface Manner {
 }
 
 const CALM: Readonly<Manner> = {
-  flat: false, cuts: false, rolls: false, glass: 0, air: 0, outside: 0, swing: 0, punch: 0, winner: 0, steady: 0, atBody: 0, between: 0, weaker: 0,
+  flat: false, cuts: false, rolls: false, glass: 0, air: 0, outside: 0, swing: 0, punch: 0, feeds: 0, winner: 0, steady: 0, atBody: 0, between: 0, weaker: 0,
   up: 0, stays: 0, still: false, claims: 0, eager: 0, runsOut: false, taps: 0, nimble: 0, shows: 0, cold: 0, warm: 0, hot: 0,
 };
 
@@ -99,39 +101,39 @@ export interface TraitSpec {
 
 export const TRAIT_SPECS: Readonly<Record<Trait, TraitSpec>> = {
   smasher: { attributes: { smash: 18 }, qualities: { smash: 10, kick: 8, power: 4 }, taste: { smash: 0.13, kick: 0.12, bandeja: -0.03 }, manner: { punch: 0.03 } },
-  flatOverhead: { attributes: { smash: 5, overhead: 3 }, qualities: { smash: 8 }, body: { shots: { smash: { spread: 0.88, pace: 1.03 } } }, taste: { smash: 0.05 }, manner: { flat: true } },
-  hardHitter: { attributes: { ground: 5, smash: 4 }, qualities: { power: 20 }, taste: { ground: 0.03, chiquita: -0.05, lob: -0.03 }, manner: { swing: 0.12, punch: 0.1 } },
-  aggressive: { qualities: { power: 4 }, taste: { lob: -0.04, smash: 0.03, vibora: 0.03 }, bold: 0.05, rush: 0.04, depth: -0.4, manner: { winner: 0.14, air: 0.05, swing: 0.04, punch: 0.04 } },
+  flatOverhead: { attributes: { smash: 5, overhead: 3 }, qualities: { smash: 8 }, body: { shots: { smash: { spread: 0.88, pace: 1.03 } } }, taste: { smash: 0.1 }, manner: { flat: true } },
+  hardHitter: { attributes: { ground: 5, smash: 4 }, qualities: { power: 20 }, taste: { ground: 0.03, chiquita: -0.05, lob: -0.03 }, manner: { swing: 0.065, punch: 0.06 } },
+  aggressive: { qualities: { power: 4 }, taste: { lob: -0.04, smash: 0.03, vibora: 0.03 }, bold: 0.02, rush: 0.03, depth: -0.4, manner: { winner: 0.12, air: 0.05, swing: 0.015, punch: 0.02 } },
   tapOutMerchant: { attributes: { net: 8 }, qualities: { volley: 10 }, taste: { tapout: 0.1 }, depth: -0.5, manner: { taps: 0.7 } },
-  dropshotKing: { attributes: { touch: 10 }, qualities: { drop: 20 }, body: { dropFrom: 8.6, shots: { drop: { spread: 0.75, read: 1.15 } } }, taste: { drop: 0.13 } },
-  serviceMaster: { attributes: { serve: 20 }, qualities: { serve: 18 }, body: { shots: { serve: { spread: 0.85, pace: 1.06, read: 1.2 } } } },
+  dropshotKing: { attributes: { touch: 10 }, qualities: { drop: 20 }, body: { dropFrom: 8.6, shots: { drop: { spread: 0.7, read: 1.35 } } }, taste: { drop: 0.08 } },
+  serviceMaster: { attributes: { serve: 20 }, qualities: { serve: 18 }, body: { shots: { serve: { spread: 0.8, pace: 1.08, spin: 1.35, read: 1.25 } } } },
   tame: { attributes: { smash: -14, overhead: -6 }, qualities: { power: -14, smash: -8, kick: -8, vibora: -8, volley: -5 }, taste: { smash: -0.2, kick: -0.2, vibora: -0.1, rulo: -0.08, bandeja: 0.04, drop: -0.06 }, manner: { punch: -0.16, winner: -0.12 } },
 
   wall: { attributes: { glass: 12, stamina: 8, composure: 6, lob: 5 }, qualities: { consistency: 14, offGlass: 8, blocking: 6, position: 8, smashDefence: 8 }, body: { ball: { hurried: 0.8 } }, taste: { lob: 0.02 }, manner: { steady: 0.25 } },
   glassWhisperer: { attributes: { glass: 18 }, qualities: { offGlass: 18, bajada: 10, smashDefence: 5 }, body: { ball: { offGlass: 0.88, twoWalls: 0.8 } }, taste: { bajada: 0.04 }, manner: { glass: 0.1 } },
   glassShy: { attributes: { glass: -18 }, qualities: { offGlass: -16, bajada: -8 }, body: { ball: { offGlass: 1.2, twoWalls: 1.3 } }, rush: 0.05, manner: { glass: -0.12 } },
   blocker: { attributes: { net: 5 }, qualities: { blocking: 20, beforeGlass: 12 }, body: { ball: { beforeGlass: 0.85 } }, manner: { glass: -0.45, air: 0.04 } },
-  counterpuncher: { attributes: { anticipation: 8 }, qualities: { blocking: 12, return: 8, beforeGlass: 6 }, body: { ball: { fast: 0.5 } }, taste: { block: 0.02, ground: 0.02 } },
-  boaster: { attributes: { glass: 5, touch: 5 }, body: { shots: { boast: { spread: 0.7, read: 1.1 }, sidewall: { spread: 0.7, read: 1.1 } } }, taste: { boast: 0.25, sidewall: 0.16 } },
-  lobber: { attributes: { lob: 18 }, qualities: { lob: 12 }, taste: { lob: 0.16 } },
-  chiquitaArtist: { attributes: { touch: 9 }, qualities: { chiquita: 20 }, body: { shots: { chiquita: { spread: 0.85 } } }, taste: { chiquita: 0.14 } },
+  counterpuncher: { attributes: { anticipation: 8 }, qualities: { blocking: 12, return: 8, beforeGlass: 6 }, body: { ball: { fast: 0.5 } }, taste: { lob: -0.01 }, manner: { feeds: 0.12 } },
+  boaster: { attributes: { glass: 5, touch: 5 }, body: { shots: { boast: { spread: 0.7, read: 1.1 }, sidewall: { spread: 0.7, read: 1.1 } } }, taste: { boast: 0.16, sidewall: 0.1 } },
+  lobber: { attributes: { lob: 18 }, qualities: { lob: 12 }, taste: { lob: 0.09 } },
+  chiquitaArtist: { attributes: { touch: 9 }, qualities: { chiquita: 20 }, body: { shots: { chiquita: { spread: 0.85 } } }, taste: { chiquita: 0.085 } },
   slicer: { attributes: { touch: 5 }, qualities: { spin: 12, bandeja: 6 }, taste: { bandeja: 0.05, vibora: 0.02, smash: -0.06, kick: -0.12, rulo: -0.1 }, manner: { cuts: true } },
-  tennisPlayer: { attributes: { ground: 15, serve: 7 }, qualities: { forehand: 8, backhand: 5, beforeGlass: 8 }, taste: { ground: 0.07, lob: -0.05, chiquita: -0.02 }, rush: 0.04, manner: { rolls: true, swing: 0.07, glass: -0.04 } },
+  tennisPlayer: { attributes: { ground: 15, serve: 7 }, qualities: { forehand: 8, backhand: 5, beforeGlass: 8 }, taste: { ground: 0.06, lob: -0.02, chiquita: -0.02 }, rush: 0.04, manner: { rolls: true, swing: 0.07, glass: -0.04 } },
 
-  quick: { attributes: { speed: 18, anticipation: 8 }, qualities: { legs: 14, position: 8 }, body: { legs: { reaction: 0.9, speed: 1.04, tired: 0.85 } }, manner: { nimble: 0.8 } },
-  stationary: { attributes: { speed: -14 }, qualities: { legs: -10 }, body: { legs: { speed: 0.74 } }, manner: { still: true } },
+  quick: { attributes: { speed: 18, anticipation: 8 }, qualities: { legs: 14, position: 8 }, body: { legs: { reaction: 0.85, speed: 1.07, reach: 0.08, tired: 0.85 } }, manner: { nimble: 0.8 } },
+  stationary: { attributes: { speed: -14 }, qualities: { legs: -10 }, body: { spread: 0.93, legs: { speed: 0.86 } }, manner: { still: true } },
   netRusher: { attributes: { net: 6 }, qualities: { volley: 5 }, taste: { volley: 0.02, chiquita: 0.02 }, rush: 0.04, depth: -0.4, manner: { up: 0.85, air: 0.06 } },
-  backliner: { attributes: { ground: 5, glass: 4, lob: 4 }, manner: { stays: 0.85, air: -0.04 } },
-  poacher: { attributes: { anticipation: 5, net: 5 }, qualities: { legs: 5 }, manner: { claims: 0.35, air: 0.03 } },
-  escapeArtist: { attributes: { speed: 7, stamina: 5 }, qualities: { smashDefence: 20 }, manner: { eager: 0.8, runsOut: true, outside: 0.3 } },
+  backliner: { attributes: { ground: 5, glass: 4, lob: 4 }, body: { ball: { beforeGlass: 0.92, offGlass: 0.92 }, shots: { lob: { spread: 0.88 }, ground: { spread: 0.9 } } }, manner: { stays: 0.45, air: -0.02 } },
+  poacher: { attributes: { anticipation: 5, net: 5 }, qualities: { legs: 5 }, manner: { claims: 0.5, air: 0.04 } },
+  escapeArtist: { attributes: { speed: 7, stamina: 5 }, qualities: { smashDefence: 20 }, body: { legs: { reach: 0.05 } }, manner: { eager: 0.8, runsOut: true, outside: 0.3 } },
 
-  bodyHunter: { qualities: { power: 4 }, taste: { volley: 0.02, smash: 0.03, lob: -0.03 }, manner: { atBody: 0.12 } },
-  middleMan: { manner: { between: 0.12 } },
+  bodyHunter: { qualities: { power: 4 }, taste: { lob: -0.01 }, manner: { atBody: 0.09 } },
+  middleMan: { manner: { between: 0.07 } },
   targetFinder: { attributes: { anticipation: 4 }, manner: { weaker: 0.1 } },
   flair: { attributes: { touch: 12 }, qualities: { vibora: 4, rulo: 8, drop: 6 }, taste: { rulo: 0.06, vibora: 0.04, drop: 0.05, sidewall: 0.05 }, manner: { shows: 1 } },
-  iceCold: { attributes: { composure: 20 }, body: { nerves: { big: 0.85 } } },
+  iceCold: { attributes: { composure: 20 }, body: { nerves: { big: 0.72 } } },
   choker: { attributes: { composure: -18 }, body: { nerves: { big: 1.35 } } },
-  slowStarter: { attributes: { stamina: 6 }, manner: { cold: 0.25, warm: 0.12 } },
+  slowStarter: { attributes: { stamina: 6 }, manner: { cold: 0.5, warm: 0.2 } },
   hothead: { attributes: { composure: -6 }, manner: { hot: 1 } },
 };
 

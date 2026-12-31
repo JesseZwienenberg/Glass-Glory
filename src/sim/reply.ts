@@ -427,7 +427,7 @@ export function foreseeReply(
     const falls = exit.vd < 0 ? FLOATS : G;
     const waited = awaits(kick, b);
     const wary = ph.doubts * (1 - legs.eager);
-    const off = ph.lured ? Math.max(b.delay, exit.wallT + wary + (waited && ph.follows ? FOLLOWS.late : 0)) : wary;
+    const off = ph.lured ? Math.max(b.delay, exit.wallT + wary + (waited && ph.follows ? FOLLOWS.late * (1 - legs.eager) : 0)) : wary;
     const from = ph.lured ? setOff(waited ? b : alongWith(b, exit.wallX, runner), legs, off, runner) : b;
     for (const z of OUT_THERE) {
       const s = (exit.vz + Math.sqrt(Math.max(0, exit.vz * exit.vz + 2 * falls * (exit.z + BALL_RADIUS - z)))) / falls;

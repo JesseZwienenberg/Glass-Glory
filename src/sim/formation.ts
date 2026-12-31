@@ -105,7 +105,7 @@ export const heldLine = (held: Line | null, usual: Line, exposed: boolean): Line
 const besideMate = (held: Line, usual: Line): Line => (held === NET ? (usual === BACK ? MID : NET) : usual === NET ? MID : BACK);
 
 /** How much closer to the middle somebody waits at the net who takes every ball there, as a share, for all of `Manner.claims`. */
-const LURKS = 0.6;
+const LURKS = 0.2;
 
 /** Where a player belongs across the court. Once the pair has changed sides that is where their partner did. */
 export const homeOf = (ctx: PointContext, seat: number, crossed: boolean): number => ctx.seats[crossed ? partnerOf(seat) : seat]!.homeX;
