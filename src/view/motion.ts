@@ -463,6 +463,8 @@ export interface Cue {
   strolls?: boolean;
   /** From 0 to 1: they only put themselves right with a few small steps, and stay turned to where they were looking. */
   small?: number;
+  /** From 0 to 1: they are on a run to a smash or through the gate (`dash.ts`), and turn all the way to where they go. */
+  runs?: number;
   /** From 0 to 1: the racket hangs down along the leg. */
   carry?: number;
   /** They are beside the court, on the other side of the fence. */
@@ -874,8 +876,9 @@ export class Puppet {
       const run = goes > 0.8 ? wrap(Math.atan2(toX, toZ) - base - front) : 0;
       const side = Math.abs(run) > 2.2 && around ? -around * Math.abs(run) : Math.abs(run) > 2.6 ? (Math.abs(this.turn) > 0.3 ? Math.sign(this.turn) : racket) * Math.abs(run) : run;
       // By the rules the legs turn further than the hips. In a recording everything turns, and nobody was recorded who ran fast sideways.
-      const most = this.flowing > 0.5 ? mix(HIPS, ALONG, smooth((goes - 1.6) / 1.2)) : HIPS;
-      return front + clamp(side, -most, most) * clamp((goes - 0.8) / (this.flowing > 0.5 ? 1.8 : 2.4), 0, 1) * (1 - SHUFFLES * (c.small ?? 0) * clamp((RUNNING - goes) / (RUNNING - STEPPING), 0, 1));
+      const dashes = c.runs ?? 0;
+      const most = mix(this.flowing > 0.5 ? mix(HIPS, ALONG, smooth((goes - 1.6) / 1.2)) : HIPS, Math.PI, dashes);
+      return front + clamp(side, -most, most) * Math.max(dashes * smooth((goes - 0.5) / 0.7), clamp((goes - 0.8) / (this.flowing > 0.5 ? 1.8 : 2.4), 0, 1)) * (1 - SHUFFLES * (c.small ?? 0) * clamp((RUNNING - goes) / (RUNNING - STEPPING), 0, 1));
     };
     const away = swing !== undefined && AWAY.has(swing.kind);
     /** How far around from the net the ball is, counted from where it is at the hit. */

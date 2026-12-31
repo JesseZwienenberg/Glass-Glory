@@ -11,8 +11,9 @@ import type { Entry } from './hall.ts';
 import { pauseAfter, type Step, type Walk } from './between.ts';
 import { falls, hasIt, lies, through as flies, type Bring } from './bring.ts';
 import { fiveOf, meet, walked } from './five.ts';
-import { backIn, beside, clear, giveRoom, through, towards, type Room } from './gate.ts';
+import { beside, clear, giveRoom, towards, type Room } from './gate.ts';
 import { handling, type Handling } from './handing.ts';
+import { dash, dashesOf, type Dash } from './dash.ts';
 import { Course, rounds, settle } from './heft.ts';
 import { lungeYaw, type Lunge } from './lunge.ts';
 import { KINDS, mannersOf } from './manner.ts';
@@ -285,7 +286,7 @@ export class Troupe {
         // Nobody jumps higher than they can for a ball that they don't get anyway.
         if (s.missed) s.at.y = Math.min(s.at.y, a.figure.dims.shoulderY + ARM_UP * a.figure.dims.s + JUMPS);
       }
-      const inPlay = { ...place(film, seat, t, spot) };
+      const inPlay = whereIs(film, seat, left, t);
       let out = beside(inPlay);
       const soon = standing(film, seat, left, t + JUST);
       Object.assign(was, { ...here, vx: (soon.x - p.x) / JUST, vz: (soon.z - p.z) / JUST });
@@ -294,36 +295,48 @@ export class Troupe {
       p.z += shift.z;
       const by = passing(film, seat, t, p);
       const { lunge } = a;
-      const step = by ? by.step / Math.max(0.01, Math.hypot(by.at.x - p.x, by.at.z - p.z)) : 0;
+      // Whoever is on a run of their own to the ball or through the gate goes on with it.
+      const step = by && !dashAt(film, seat, left, t) ? by.step / Math.max(0.01, Math.hypot(by.at.x - p.x, by.at.z - p.z)) : 0;
       if (!cut) spring(lunge, by ? (by.at.x - p.x) * step : 0, by ? (by.at.z - p.z) * step : 0, by ? 10 : 4, dt);
       p.x += lunge.x;
       p.z += lunge.z;
       c.keen = keen(film, seat, t);
       c.small = shuffles(film, seat, t);
+      c.runs = 1 - beforeOrAfter(film, seat, left, t, 0.3);
       c.comes = comingTo(film, seat, left, t);
-      Object.assign(p, through(p, inPlay, -looks(seat)));
       const mine = five && film.over!.winner === teamOf(seat) ? five.pair[seat % 2]! : null;
+      const { home } = wayOf(film, seat, left);
       if (five && mine) {
         const k = walked(five.from, five.at, t);
         // Whoever was outside at the end comes in through the gate, also when the engine has them inside a moment later.
-        if (out || place(film, seat, five.from, spot).out) Object.assign(p, backIn(clear(p, out, -looks(seat)), mine, k));
-        else {
+        if (home) {
+          if (t > home.from) {
+            Object.assign(p, home.at(t));
+            out = t < (home.gate ?? 0);
+          }
+        } else {
           p.x = mix(p.x, mine.x, k);
           p.z = mix(p.z, mine.z, k);
+          out &&= isOutside(p.x);
         }
-        out &&= isOutside(p.x);
       }
       let { x, z } = clear(p, out, -looks(seat));
       // Between two points they walk, and nothing else counts.
       const until = seat === serverOf(film) ? IN_PLACE.server : IN_PLACE.others;
       const walk = after && t > after.begins(seat) ? after : come && t < until ? come : null;
       if (walk) {
+        let k = smooth((until - t) / 0.4);
+        if (walk === after) {
+          // Whoever is still a bit behind the engine by then takes longer to get to where that has them.
+          const begins = after.begins(seat);
+          const [is, its] = [mine ?? standing(film, seat, left, begins), walk.at(seat, begins, onWay)];
+          k = smooth((t - begins) / (0.35 + 0.8 * Math.hypot(its.x - is.x, its.z - is.z)));
+        }
         walk.at(seat, t, onWay);
-        const k = smooth(walk === after ? (t - after.begins(seat)) / 0.35 : (until - t) / 0.4);
         x = mix(x, onWay.x, k);
         z = mix(z, onWay.z, k);
         // Whoever brushes along the fence on a walk is still on the same side of it.
-        out = Math.abs(x) > HALF_WIDTH + (a.out ? -BRUSHES : BRUSHES);
+        out = Math.abs(x) > HALF_WIDTH + (a.out ? -BRUSHES : BRUSHES) * smooth((Math.abs(z) - 0.8) / 0.3);
       }
       a.puppet.size = a.figure.dims.hipY / LEG;
       c.path = (u) => {
@@ -331,8 +344,12 @@ export class Troupe {
           walk.at(seat, t + u, ahead);
           return { x: ahead.x - onWay.x, z: ahead.z - onWay.z };
         }
+        if (home && t + u > home.from) {
+          const [a, b] = [t > home.from ? home.at(t) : here, home.at(t + u)];
+          return { x: b.x - a.x, z: b.z - a.z };
+        }
         const to = standing(film, seat, left, t + u);
-        if (five && mine) {
+        if (five && mine && !home) {
           const [k0, k1] = [walked(five.from, five.at, t), walked(five.from, five.at, t + u)];
           return { x: mix(to.x, mine.x, k1) - mix(here.x, mine.x, k0), z: mix(to.z, mine.z, k1) - mix(here.z, mine.z, k0) };
         }
@@ -701,24 +718,42 @@ function stateOf(film: Film, seat: number, left: boolean): unknown[] {
   const { strokes, pending: p, over } = film;
   const s = strokes.at(-1);
   const b = s?.turns.findLast((q) => q.seat === seat)?.body ?? s?.after[seat];
-  return [left, film.green[seat], strokes.length, s, s?.thaw, s?.turns.length, b, b?.x, b?.y, b?.tx, b?.ty, b?.delay, b?.since, b?.over, b?.bow, b?.keeps, b?.out, p, p?.steered, p?.thaw, p?.contact.t, over?.chaser, over?.at, s && tryOf(film, strokes.length - 1, seat)];
+  return [left, film.green[seat], strokes.length, s, s?.thaw, s?.turns.length, b, b?.x, b?.y, b?.tx, b?.ty, b?.delay, b?.since, b?.over, b?.bow, b?.keeps, b?.out, p, p?.steered, p?.thaw, p?.contact.t, over?.chaser, over?.at, film.next, s && tryOf(film, strokes.length - 1, seat)];
 }
 
-const courses = new WeakMap<Film, { state: unknown[]; course: Course }[]>();
+/** Moments at which a body is exactly where its run through the gate has it: any other way would lead through the post or the wire. */
+const turnsOf = ({ from, to, gate }: Dash): number[] => (gate === null ? [] : HELD.map((u) => gate + u).filter((t) => t > from + 0.1 && t < to - 0.1));
+const HELD = [-0.36, -0.24, -0.12, 0, 0.12, 0.24, 0.36] as const;
+interface Way { state: unknown[]; course: Course; dashes: Dash[]; /** The run back in to the high five, for whoever was outside at the end. */ home: Dash | null }
+const courses = new WeakMap<Film, Way[]>();
 /**
  * The way of a body through a film. The engine lets somebody go from standing to running at once, but a body has weight: see `heft.ts`. At a hit it
  * stands where that stroke wants it.
  */
-function courseOf(film: Film, seat: number, left: boolean): Course {
+const courseOf = (film: Film, seat: number, left: boolean): Course => wayOf(film, seat, left).course;
+/** The runs in it that are made in one piece: see `dash.ts`. */
+const dashAt = (film: Film, seat: number, left: boolean, t: number): Dash | undefined => wayOf(film, seat, left).dashes.find((d) => t > d.from && t < d.to);
+/** 0 during such a run, and 1 from so many seconds before and after it. */
+const beforeOrAfter = (film: Film, seat: number, left: boolean, t: number, seconds: number): number =>
+  wayOf(film, seat, left).dashes.reduce((k, d) => k * smooth(Math.max(d.from - t, t - d.to) / seconds), 1);
+/** Where the engine has somebody, and on which side of the fence. In a run of `dash.ts` they are where that has them. */
+function whereIs(film: Film, seat: number, left: boolean, t: number): Spot {
+  const is = { ...place(film, seat, t, spot) };
+  const d = dashAt(film, seat, left, t);
+  if (!d) return is;
+  const { x, z } = d.at(t);
+  return { ...is, x, y: -z, out: d.gate !== null && t < d.gate ? !d.out : d.out };
+}
+function wayOf(film: Film, seat: number, left: boolean): Way {
   let all = courses.get(film);
   if (!all) courses.set(film, (all = []));
   const state = stateOf(film, seat, left);
   const had = all[seat];
-  if (had?.state.every((v, i) => v === state[i])) return had.course;
+  if (had?.state.every((v, i) => v === state[i])) return had;
   // Whoever runs up to the glass or the net knows that it is there, and is slowing down when they reach it.
   const free = (p: P2, t: number): P2 => {
     const is = place(film, seat, t, spot);
-    return clear(through(p, is, -looks(seat)), beside(is), -looks(seat));
+    return clear(p, beside(is), -looks(seat));
   };
   const p = film.pending;
   const hits = film.strokes.filter((s) => s.hitter === seat).map((s) => s.at);
@@ -728,9 +763,20 @@ function courseOf(film: Film, seat: number, left: boolean): Course {
     if (tried) hits.push(s.at + tried.u);
   });
   hits.sort((a, b) => a - b);
-  const course = new Course((t) => free(led(film, seat, left, strokesNear(film, t, seat), t), t), hits, free);
-  all[seat] = { state, course };
-  return course;
+  const stands = (t: number): P2 => free(led(film, seat, left, strokesNear(film, t, seat), t), t);
+  const dashes = dashesOf(film, seat, stands, hits, pauseAfter(film)?.walk.begins(seat));
+  const course = new Course((t) => dashes.find((d) => t > d.from && t < d.to)?.at(t) ?? stands(t), hits, free, dashes.flatMap(turnsOf));
+  return (all[seat] = { state, course, dashes, home: homeward(film, seat, course, dashes) });
+}
+/** From where the body is by then: it can be behind the engine. */
+function homeward(film: Film, seat: number, course: Course, dashes: readonly Dash[]): Dash | null {
+  const five = fiveOf(film);
+  if (!five || film.over!.winner !== teamOf(seat) || !place(film, seat, five.from, spot).out) return null;
+  const mine = five.pair[seat % 2]!;
+  const [a, b] = [course.at(five.from), course.at(five.from + JUST)];
+  const run = dashes.find((d) => five.from > d.from && five.from < d.to);
+  const out = !run || (run.gate !== null && five.from < run.gate ? !run.out : run.out);
+  return dash({ ...a, vx: (b.x - a.x) / JUST, vz: (b.z - a.z) / JUST }, five.from, { x: mine.x, z: mine.z, vx: 0, vz: 0 }, five.at - 0.06, -looks(seat), out ? Math.sign(a.x) : 0, false);
 }
 
 function standing(film: Film, seat: number, left: boolean, t: number): P2 {
@@ -741,7 +787,7 @@ function standing(film: Film, seat: number, left: boolean, t: number): P2 {
   const first = film.strokes[0]?.at ?? Infinity;
   const plays = skill * smooth((t - first) / 0.8) * (1 - smooth((t - (film.over?.at ?? Infinity)) / 0.8));
   if (plays > 0) {
-    const calm = strokesNear(film, t, seat).reduce((k, s) => k * smooth((Math.abs(t - s.t) - SETTLED) / 0.6), plays);
+    const calm = strokesNear(film, t, seat).reduce((k, s) => k * smooth((Math.abs(t - s.t) - SETTLED) / 0.6), plays) * beforeOrAfter(film, seat, left, t, 0.6);
     for (const [way, by] of [['x', 0], ['z', 2.4]] as const) out[way] += calm * ROAMS * (0.6 * Math.sin(t * 2.1 + seat * 2.3 + by) + 0.4 * Math.sin(t * 1.2 + seat * 1.1 - by));
   }
   return out;
@@ -751,8 +797,8 @@ const ROAMS = 0.15;
 /** Where somebody is going to stand at a moment of a film, for a camera that has to know it beforehand. */
 export function standsAt(film: Film, seat: number, t: number): P2 {
   const p = standing(film, seat, film.left[seat] ?? false, t);
-  const at = place(film, seat, t, spot);
-  return clear(through(p, at, -looks(seat)), beside(at), -looks(seat));
+  const at = whereIs(film, seat, film.left[seat] ?? false, t);
+  return clear(p, beside(at), -looks(seat));
 }
 /** Nobody moves faster than this in the picture, in m/s: where two rules about the fence meet, a body catches up instead of jumping. */
 const AT_MOST = 10.5;
@@ -765,7 +811,7 @@ const SETS_OFF = 3;
 const RUNS = 7;
 /** 1 there and 0 a few steps further. */
 const atGate = (p: P2): number => 1 - smooth((Math.max(Math.abs(Math.abs(p.x) - HALF_WIDTH), Math.abs(p.z) - 1) - 1) / 1.5);
-/** Metres past the line of the fence from which a walk leads to the other side of it. */
+/** Metres past the line of the fence, where there is one, from which a walk leads to the other side of it. */
 const BRUSHES = 0.3;
 /** Seconds before a hit in which a body starts to go the way of the take, and does so; and seconds after it in which that ends. */
 const INTO = { from: 1.35, to: 0.75 } as const;

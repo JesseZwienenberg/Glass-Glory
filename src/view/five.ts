@@ -5,7 +5,7 @@
 import { place, type Film } from '../match/film.ts';
 import { facing } from '../sim/court.ts';
 import type { Spot } from '../sim/movement.ts';
-import { gateway, wayBack } from './gate.ts';
+import { doorstep } from './gate.ts';
 import { baseYaw, clamp, mix, smooth, wrap, type P2 } from './space.ts';
 
 /** Where a body stops, and how far it has to turn from the net to face the other one. */
@@ -71,9 +71,10 @@ export function fiveOf(film: Film): Five | null {
   const first = over.winner * 2;
   const [a, b] = [stand(first), stand(first + 1)];
   // Whoever is outside the court is met near the gate.
-  const near = (p: P2 & { out: boolean }): P2 => (p.out ? gateway(Math.sign(p.x), facing(over.winner))[1] : p);
+  const near = (p: P2 & { out: boolean }): P2 => (p.out ? doorstep(Math.sign(p.x), facing(over.winner)) : p);
+  const long = (a: P2, b: P2): number => Math.hypot(b.x - a.x, b.z - a.z);
   const { hands, pair } = meet(first, near(a), near(b), film.left);
-  const far = Math.max(...[a, b].map((p, i) => (p.out ? wayBack(p, pair[i as 0 | 1]) : Math.hypot(pair[i as 0 | 1].x - p.x, pair[i as 0 | 1].z - p.z))));
+  const far = Math.max(...[a, b].map((p, i) => long(p, near(p)) + long(near(p), pair[i as 0 | 1])));
   const five = { from, at: from + clamp(far / WALK + 0.25, TIME[0], a.out || b.out ? LONGEST : TIME[1]), hands, pair };
   known.set(over, five);
   return five;
