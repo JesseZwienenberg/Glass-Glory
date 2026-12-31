@@ -615,6 +615,7 @@ const lured: Body = { x: 0, y: 0, vx: 0, vy: 0, delay: 0, tx: 0, ty: 0, since: 0
 const waker: Body = { ...lured };
 const seer: Body = { ...lured };
 const fooled: Body = { ...lured };
+const flinching: Body = { ...lured };
 
 /**
  * Finds the best moment to take the ball in each possible way.
@@ -671,11 +672,12 @@ export function findContacts(
   // Where they are when they see what the tape did to it, and when that is. Until then they were on their way to where it should have come.
   const clipped = f.clipT < Infinity;
   const sees = f.clipT + legs.reaction + hangsFor(f);
-  const flinches = f.clipT + CLIPPED.sees * legs.reaction;
-  const again = clipped ? Math.max(trail ? 0 : body.since + body.delay + hold, sees) : 0;
+  const soonest = trail ? 0 : body.since + body.delay + hold;
+  const flinches = Math.max(soonest, f.clipT + CLIPPED.sees * legs.reaction);
+  const again = Math.max(soonest, sees);
   if (clipped && !trail) {
-    setOff(body, legs, again, fooled);
-    fooled.since = 0;
+    setOff(body, legs, again, fooled).since = 0;
+    setOff(body, legs, flinches, flinching).since = 0;
   }
   const [stood, held, known] = [body, hold, read];
   // Where they are when they see that the fence threw it off.
@@ -706,9 +708,10 @@ export function findContacts(
     const strange = clipped ? offLine(f, i) : 0;
     const anew = strange > CLIPPED.arm;
     if (clipped) {
-      body = anew && !trail ? fooled : stood;
-      hold = anew && !trail ? again : held;
-      read = strange > CLIPPED.blink ? Math.max(known, anew ? again : flinches) : known;
+      const off = strange > CLIPPED.blink;
+      body = !off || trail ? stood : anew ? fooled : flinching;
+      hold = !off || trail ? held : anew ? again : flinches;
+      read = off ? Math.max(known, anew ? again : flinches) : known;
     }
     const time = f.t[i]! - read;
     const over = z > OVERHEAD_FROM && stage < 2 && !beyond;
@@ -862,7 +865,7 @@ export function findContacts(
     const strange = clipped ? offLine(f, i) : 0;
     const anew = strange > CLIPPED.arm;
     if (clipped) {
-      body = anew && !trail ? fooled : stood;
+      body = strange <= CLIPPED.blink || trail ? stood : anew ? fooled : flinching;
       read = strange > CLIPPED.blink ? Math.max(known, anew ? again : flinches) : known;
     }
     c.gamble = !f.doubted || f.t[i]! <= f.wireT ? 0 : f.rattles ? f.hold + (1 - f.hold) * strayOf(f.into) : f.hold;
@@ -922,9 +925,9 @@ export function findContacts(
       const [goalX, goalY] = placeFor(body, legs, c);
       c.turnX = goalX - seer.x;
       c.turnY = goalY - seer.y;
-    } else if (anew && !trail && c.turnT === 0) {
+    } else if (strange > CLIPPED.blink && !trail && c.turnT === 0) {
       const [goalX, goalY] = placeFor(body, legs, c);
-      c.turnT = again;
+      c.turnT = anew ? again : flinches;
       c.turnX = goalX - body.x;
       c.turnY = goalY - body.y;
     }

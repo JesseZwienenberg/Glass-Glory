@@ -1,6 +1,9 @@
 import { describe, expect, test } from 'vitest';
-import { ballAt, finishOf, place, type Film } from '../src/match/film.ts';
+import { ballAt, finishOf, newFilm, place, shoot, type Film } from '../src/match/film.ts';
 import { endingOf, montageOf, stakesOf, whenOf } from '../src/match/story.ts';
+import { Match } from '../src/sim/match.ts';
+import { decide } from '../src/sim/policy.ts';
+import { newChoice } from '../src/sim/rally.ts';
 import { currentServer, newScore } from '../src/sim/score.ts';
 import { Session, newSave } from '../src/match/session.ts';
 import { playMatch, setupFor, stepOn } from './helpers.ts';
@@ -21,6 +24,7 @@ function films(seed: number): Film[] {
   }
 }
 const reel = [1, 2].flatMap(films);
+const spot = { x: 0, y: 0, vx: 0, vy: 0 };
 
 describe('the film of a point', () => {
   test('players are always somewhere, on their own side, and never jump', () => {
@@ -44,6 +48,35 @@ describe('the film of a point', () => {
       }
     }
     expect(worst).toBeLessThan(11);
+  });
+
+  test('nobody who runs on when the others hit jumps back when they slow down', () => {
+    let [jumps, points] = [0, 0];
+    for (let seed = 1; points < 500; seed++) {
+      const m = new Match(setupFor(seed, 0));
+      m.rally.history = [];
+      while (!m.over && points < 500) {
+        m.rally.history.length = 0;
+        const r = m.startPoint(m.plan());
+        const film = newFilm(r);
+        while (!r.over) shoot(film, r, decide(r, newChoice()));
+        m.finishPoint();
+        points++;
+        film.strokes.forEach((s, i) => {
+          const end = film.strokes[i + 1]?.at ?? film.over!.at;
+          for (let who = 0; who < 4; who++) {
+            const was = { ...place(film, who, s.at, spot) };
+            for (let t = s.at + 1 / 60; t < end; t += 1 / 60) {
+              place(film, who, t, spot);
+              if (Math.hypot(spot.x - was.x, spot.y - was.y) * 60 > 12) jumps++;
+              Object.assign(was, spot);
+            }
+          }
+        });
+      }
+    }
+    // It was 60: a third of a metre in one frame, each time that somebody on their way to the net saw that they had to wait.
+    expect(jumps).toBeLessThan(8);
   });
 
   test('the ball is where the racket is at every stroke', () => {

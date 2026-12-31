@@ -385,7 +385,8 @@ export class Session {
     const clip = this.clip;
     if (mine) {
       // Nobody knows that it is going to clip the tape: until then I go to where it should have come, like anybody else.
-      if (clip === undefined) this.head(this.toTake(this.chances()[0]!));
+      const first = this.chances()[0]!;
+      if (clip === undefined || first.best.turnT === 0) this.head(this.toTake(first));
     }
     else if (teamOf(r.hitter) !== teamOf(this.me)) {
       this.head(usualLine(r, this.me));

@@ -92,7 +92,7 @@ interface InAir {
   heavy: number;
 }
 
-const newBody = (): Body => ({ x: 0, y: 0, vx: 0, vy: 0, delay: 0, tx: 0, ty: 0, since: 0, steered: false, pace: 1, out: false, over: 0, bow: 0, keeps: false, on: false, light: 0 });
+const newBody = (): Body => ({ x: 0, y: 0, vx: 0, vy: 0, delay: 0, tx: 0, ty: 0, since: 0, steered: false, pace: 1, out: false, over: 0, bow: 0, keeps: false, on: false, flows: false, light: 0 });
 
 function copyBody(a: Body, b: Body): void {
   a.x = b.x;
@@ -110,6 +110,7 @@ function copyBody(a: Body, b: Body): void {
   a.bow = b.bow ?? 0;
   a.keeps = b.keeps ?? false;
   a.on = b.on ?? false;
+  a.flows = b.flows ?? false;
   a.light = b.light ?? 0;
 }
 
@@ -631,6 +632,7 @@ export class Rally {
       b.steered = false;
       b.pace = 1;
       b.on = false;
+      b.flows = false;
       this.run[i] = this.run[i]! + Math.hypot(b.x - ox, b.y - oy);
     }
     this.time += c.t;
@@ -1354,6 +1356,7 @@ export class Rally {
       const body = bodies[i]!;
       body.delay = readDelay(ctx, i, body, this.hitter, awaited(ctx, c, body, stroke.read), surprise);
       body.on = ctx.rules >= Rules.Home && !serve && Math.abs(body.ty) < FLIES.near;
+      body.flows = body.on && ctx.rules >= Rules.Tape;
       if (ctx.rules >= Rules.Brake) brake(body);
       if (ctx.rules >= Rules.Follow && flight.smashed && !body.steered && awaits(true, body)) {
         body.tx = followTo(launch.x, Math.abs(launch.y), launch.vx, Math.abs(launch.vy));

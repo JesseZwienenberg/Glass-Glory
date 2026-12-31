@@ -124,7 +124,7 @@ describe('in a match', () => {
       const clip = clipOf(s.path)!;
       expect(c.t).toBeGreaterThan(clip);
       // They only have the time that is left after it, unless it came as good as where they waited for it.
-      if (c.turnT > 0) expect(c.turnT).toBeGreaterThan(clip + 0.1);
+      if (c.turnT > 0) expect(c.turnT).toBeGreaterThan(clip + (c.fooled > 0 ? 0.05 : 0.1));
       if (c.fooled > 0) expect(c.loose).toBeGreaterThan(4);
       // And until then they are on their way to somewhere else.
       const at = place(film, hitter, s.at + clip, { x: 0, y: 0, vx: 0, vy: 0 });
@@ -175,7 +175,7 @@ test('time stands still for me after it touched the tape, never before, and the 
             const moves = s.save.open!.steps.at(-1)!.moves ?? [];
             for (const [at] of moves) {
               turned++;
-              expect(at).toBeGreaterThan(clip + 0.1);
+              expect(at).toBeGreaterThan(clip + 0.05);
               expect(s.since + at).toBeLessThan(stop!);
             }
           }
