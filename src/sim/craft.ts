@@ -159,9 +159,11 @@ export const Rules = {
   Moved: 63,
   /** Whoever stands at the back runs for a smash as soon as it is hit, and not after it has been to the glass. And one of the pair runs in before it more often, above all behind a really short lob. See `EAGER`. */
   Eager: 64,
+  /** Whoever is about to smash hardly ever overlooks it when both of the others run to the net, and then plays the ball behind them more often: see `EYES` and `FAKE`. */
+  Fakes: 69,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
-export const NOW: Rules = Rules.Eager;
+export const NOW: Rules = Rules.Fakes;
 
 /** The average attribute of a level 8 and of the very best, a level 0. */
 const NOVICE = 41;

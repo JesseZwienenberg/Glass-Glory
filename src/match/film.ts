@@ -403,8 +403,11 @@ function chase(film: Film, r: Rally, s: Stroke, seats: readonly number[]): void 
   /** It flies back over the net, and nobody sets off before they see that. */
   const goesBack = s.end === End.CameBack && bounce !== undefined;
   const leaves = !goesBack && out !== null && Math.abs(out.y) < HALF_LENGTH;
-  /** The fence threw it off: until they see that, whoever wanted it goes for where it should have come. */
-  const thrown = out ? undefined : s.path.marks.find((m) => m.t < dead && (m.strays ?? 0) > THROWN);
+  /**
+   * The fence threw it off: until they see that, whoever wanted it goes for where it should have come. But a smash that flies home often takes the fence right beside the net on its way, two seconds after it was hit, and nobody waits at the back for that:
+   * they run to the net for it, wherever it is there.
+   */
+  const thrown = out || (goesBack && s.path.eager) ? undefined : s.path.marks.find((m) => m.t < dead && (m.strays ?? 0) > THROWN);
   /** "Yours or mine?" By the time that one of them goes it is too late. */
   const doubt = r.reason === 'confusion' ? r.doubt : 0;
   /** Until it is back over the net, whoever sees it in time runs to where that happens. After that it is gone. */

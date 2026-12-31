@@ -1,5 +1,5 @@
 import { sideOf, zoneOf, type PointContext, type Seat } from './context.ts';
-import { Contact, FRESH, KINDS, Kind, jamOf, pinnedOf, pressedOf, ranFor, roomScore, rushOf, type ContactKind } from './contact.ts';
+import { Contact, FRESH, KINDS, Kind, jamOf, pinnedOf, pressedOf, ranFor, roomScore, rushOf, awaits, type ContactKind } from './contact.ts';
 import { GATE, GATE_HEIGHT, HALF_LENGTH, HALF_WIDTH, facing, SIDE_GLASS_FROM, netHeight, sideFenceHeight, teamOf } from './court.ts';
 import { FOOTWORK, lightOf, bodyAt, timeToReach, type Body, type Spot } from './movement.ts';
 import { OVERHEADS, OVERHEADS_CALM, OVERHEADS_HUNG, OVERHEADS_BEFORE, OVERHEADS_FREE, OVERHEADS_SELDOM, type Overheads, type Worth } from './overheadWeights.ts';
@@ -433,17 +433,30 @@ export const LOOSE = { lob: 1 };
 /** How ready the opponents are per side, for `judge`. */
 const ready = new Float64Array(3);
 
-/** How often somebody who is about to smash, with their eyes on the ball, doesn't see that one of the others is running to the net (`DASH`). So now and then the smash goes right to them, or out where they can get it. The same goes for two who walk up while somebody turns to their own back glass (`Rules.Opened`). */
-export const EYES = { onTheBall: 0.6 };
+/** How often somebody who is about to smash, with their eyes on the ball, doesn't see that one of the others is running to the net (`DASH`). So now and then the smash goes right to them, or out where they can get it. The same goes for two who walk up while somebody turns to their own back glass (`Rules.Opened`). `two` is how often since `Rules.Fakes` when they both run in for the smash. */
+export const EYES = { onTheBall: 0.6, two: 0.2 };
 /** Whether that is so for this ball: then the others are where they would have been without that. */
 const missesThem = (r: Rally, team: number): boolean => {
   const first = team === 0 ? 2 : 0;
-  return r.ctx.rules >= Rules.Home && (r.later[first] ?? r.later[first + 1]) !== null && (hash(r.seed, r.strokes, 16) >>> 0) / 2 ** 32 < EYES.onTheBall;
+  return r.ctx.rules >= Rules.Home && (r.later[first] ?? r.later[first + 1]) !== null && (hash(r.seed, r.strokes, 16) >>> 0) / 2 ** 32 < (bothRun(r, team) ? EYES.two : EYES.onTheBall);
 };
+/** Whether both of the others are running to the net for the smash that they expect. */
+const bothRun = (r: Rally, team: number): boolean => {
+  const first = team === 0 ? 2 : 0;
+  return r.ctx.rules >= Rules.Fakes && [r.later[first], r.later[first + 1]].every((b) => b && awaits(true, b));
+};
+/**
+ * Jesse: "or they both run to the net, but that is dangerous against a fake smash". With nobody left at the back a `calm` overhead behind them is worth that much more than it looks like, and `hammer` is what is left of how much a master would rather
+ * smash (`SHARP.hammer`).
+ */
+export const FAKE = { calm: 0.06, hammer: 0 };
+/** Whether that goes for the ball that `foresee` was last about. */
+let nobodyBack = false;
 
 /** Puts the opponents where the hitter will see them at the moment of contact, or where they thought that they would be (`missed`). */
 function foresee(r: Rally, team: number, t: number, missed = false): void {
   lobbed = isLob(SHOT_SPECS[r.incoming]) ? 1 : r.loose && r.ctx.rules >= Rules.Punish ? LOOSE.lob : 0;
+  nobodyBack = !missed && bothRun(r, team);
   const first = team === 0 ? 2 : 0;
   for (let k = 0; k < 2; k++) {
     const i = first + k;
@@ -494,12 +507,13 @@ function weighArc(c: Contact, s: Stroke, tx: number, ty: number, strain: number)
 export const OPEN = { run: 0.09, stand: 0.035 };
 function openness(r: Rally): number {
   const team = teamOf(r.hitter);
-  if (r.ctx.rules < Rules.Moved || reply.who < 0) return 0;
+  const behind = nobodyBack && CALM.includes(stroke.spec.name) ? FAKE.calm * arc.inChance : 0;
+  if (r.ctx.rules < Rules.Moved || reply.who < 0) return behind;
   const runs = runsFor(reply.kind, reply.depth);
-  if (runs === 0) return 0;
+  if (runs === 0) return behind;
   const them = foes[(reply.who - (team === 0 ? 2 : 0)) as 0 | 1];
   const ran = ranFor(reply.x - them.x, reply.depth - Math.abs(them.y));
-  return arc.inChance * reply.reach * (1 - reply.dropped) * (OPEN.run * runs * movedOf(ran, reply.slack, r.chased[reply.who]!) - (reply.kind === Kind.Volley ? 0 : OPEN.stand * standsOf(ran, reply.slack)));
+  return behind + arc.inChance * reply.reach * (1 - reply.dropped) * (OPEN.run * runs * movedOf(ran, reply.slack, r.chased[reply.who]!) - (reply.kind === Kind.Volley ? 0 : OPEN.stand * standsOf(ran, reply.slack)));
 }
 
 /** The AI's own estimate for one option: the chance to win the point with it. */
@@ -553,7 +567,7 @@ export function notice(r: Rally, ch: Choice): boolean {
 /** What somebody would rather do or not do than what wins the most, see `SHARP`. */
 function rather(r: Rally, c: Contact, spec: ShotSpec, power: number): number {
   let by = spec === SHOT_SPECS.sidewall ? -SHARP.sidewall : 0;
-  if (c.kind === Kind.Overhead && HAMMERS.includes(spec.name)) by += SHARP.hammer * (1 + SHARP.full * power) * (1 - c.unready) * (1 - between(Math.abs(c.y), ON_IT.near, ON_IT.far));
+  if (c.kind === Kind.Overhead && HAMMERS.includes(spec.name)) by += SHARP.hammer * (nobodyBack ? FAKE.hammer : 1) * (1 + SHARP.full * power) * (1 - c.unready) * (1 - between(Math.abs(c.y), ON_IT.near, ON_IT.far));
   if (c.kind === Kind.Ground || c.kind === Kind.Glass || c.kind === Kind.High) by -= SHARP.leaves * easyOf(r);
   if (spec === SHOT_SPECS.volley && c.kind === Kind.Volley) by += SHARP.punch * power * easyOf(r);
   return by;

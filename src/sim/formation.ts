@@ -43,9 +43,10 @@ export const LOOKOUT = { sees: 0.55, waits: { x: 3.5, y: 1.2 }, covers: { x: -1,
 export const DASH = { sees: 0.35, runs: { x: 1.1, y: 1.7 }, stays: { x: 1.7, y: 7.9 }, sooner: 0.35, both: 0.12, near: 6.1, less: 5.4, comfort: 0.5, before: 1.35, ahead: 0.15, lands: 0.6, past: 6, further: 6.7, fewer: 7 };
 /**
  * What of that counts since `Rules.Eager` (Jesse: "Especially when the lob is really short, and an opponent has a good smash, then at least one of them should go"). Whoever is still `past` metres from the net when it is hit goes as well, if they are on the way by then,
- * they are there `lands` seconds after the hit, and for a smash from less than `near` metres a `comfort` that is a bit worse will do.
+ * they are there `lands` seconds after the hit, and for a smash from less than `near` metres a `comfort` that is a bit worse will do. Weaker players don't always think of it, but since `Rules.Fakes` a lob that will be smashed from less than `short` metres
+ * is so `obvious` that it takes away that share of the times that they don't.
  */
-export const SOONER = { past: 7, lands: 0.45, near: 5.5, comfort: 0.4 };
+export const SOONER = { past: 7, lands: 0.45, near: 5.5, comfort: 0.4, short: 4, obvious: 0.6 };
 /** How close to the net a smash has to be hit for that, by somebody as `green` as this. */
 export const dashedAt = (rules: Rules, green: number): number => (rules >= Rules.Hammer ? DASH.further - DASH.fewer * green : DASH.near - DASH.less * green);
 
