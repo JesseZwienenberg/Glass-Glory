@@ -8,8 +8,9 @@ import { place, type Film, type Next } from '../match/film.ts';
 import { HALF_WIDTH, facing, teamOf } from '../sim/court.ts';
 import { isOutside, type Spot } from '../sim/movement.ts';
 import { bringOf, doneAt, errandOf, leavesAt, type Bring, type Errand } from './bring.ts';
+import { pastPost } from './dash.ts';
 import { fiveOf } from './five.ts';
-import { gateway } from './gate.ts';
+import { clear } from './gate.ts';
 import { baseYaw, clamp, looks, smooth, type P2 } from './space.ts';
 
 export interface Step extends P2 { vx: number; vz: number }
@@ -56,6 +57,8 @@ const TOUCH = 0.75;
 const BODY = 0.45;
 /** Metres from a corner of the way at which the next part begins. */
 const CORNER = 0.4;
+/** Around the post of the net that is nearer, and there they turn quicker and go no faster than this. */
+const POST = { corner: 0.22, turns: 8, pace: 1.8 } as const;
 /** A shorter way than this is a step back or aside, with the eyes on the net. */
 const SHORT = 1.7;
 /** Seconds. */
@@ -176,14 +179,17 @@ function stride(p: Step & { at: number }, t: number, w: Way, mate: Step): void {
   let to = w.via[p.at]!;
   let left = Math.hypot(to.x - p.x, to.z - p.z);
   const halts = w.halt?.at === p.at;
-  if (left < CORNER && p.at < w.via.length - 1 && !halts) {
+  // Around the post they go exactly where the way goes, and not too fast for that.
+  const tight = Math.abs(Math.abs(p.x) - HALF_WIDTH) < 1 && Math.abs(p.z) < 1.4 && w.via.some((q) => Math.abs(q.x) > HALF_WIDTH !== Math.abs(w.start.x) > HALF_WIDTH || Math.abs(q.x) > HALF_WIDTH);
+  while (left < (tight ? POST.corner : CORNER) && p.at < w.via.length - 1 && w.halt?.at !== p.at) {
     p.at++;
     to = w.via[p.at]!;
     left = Math.hypot(to.x - p.x, to.z - p.z);
   }
   const last = p.at === w.via.length - 1;
   const goes = w.halt && p.at > w.halt.at ? w.halt.pace(t) : w.pace;
-  const pace = last || halts ? Math.min(goes, Math.sqrt(2 * (halts ? HALTS : w.halt ? ARRIVES : STOPS) * left), left * 4) : goes;
+  const free = tight ? Math.min(goes, POST.pace) : goes;
+  const pace = last || halts ? Math.min(free, Math.sqrt(2 * (halts ? HALTS : w.halt ? ARRIVES : STOPS) * left), left * 4) : free;
   let vx = left > 1e-4 ? ((to.x - p.x) / left) * pace : 0;
   let vz = left > 1e-4 ? ((to.z - p.z) / left) * pace : 0;
   const dx = p.x - mate.x;
@@ -200,7 +206,7 @@ function stride(p: Step & { at: number }, t: number, w: Way, mate: Step): void {
   }
   const by = Math.hypot(vx - p.vx, vz - p.vz);
   const speed = Math.hypot(p.vx, p.vz);
-  const most = (speed > goes + 0.2 || (halts && speed > pace) ? BRAKES : w.halt ? SETS_OFF : STARTS) * TICK;
+  const most = (speed > goes + 0.2 || (halts && speed > pace) ? BRAKES : Math.max(w.halt ? SETS_OFF : STARTS, tight ? POST.turns * smooth((speed - 0.7) / 0.7) : 0)) * TICK;
   const k = by > most ? most / by : 1;
   p.vx += (vx - p.vx) * k;
   p.vz += (vz - p.vz) * k;
@@ -230,7 +236,9 @@ const PARTS = 0.3;
 const LOST = 0.75;
 
 /** The way out: through the opening beside the net, on the side where the benches are, and to a place in front of the bench. */
-const EXIT = [{ x: 4.1, z: 0.8 }, { x: 5.4, z: 0.6 }] as const;
+const EXIT = { x: 5.4, z: 0.6 } as const;
+/** And where somebody is well inside again. */
+const INSIDE = { x: 3.6, z: 1.4 } as const;
 /** Between these the fence is beside them, and this far from the net there is an opening in it. */
 const FENCE = [HALF_WIDTH - 0.35, HALF_WIDTH + 0.35] as const;
 const OPENING = 0.9;
@@ -260,8 +268,13 @@ export function pauseAfter(film: Film): Pause | null {
   const startOf = (seat: number, at: number): Step & { out: boolean } => {
     const mine = five.pair[seat % 2]!;
     if (wins(seat)) return { x: mine.x, z: mine.z, vx: 0, vz: 0, out: false };
+    const wasIn = !place(film, seat, at - 0.6, spot).out;
     const { x, y, vx, vy, out = false } = place(film, seat, at, spot);
-    return { x, z: -y, vx, vz: -vy, out };
+    // Whoever just came in through the gate has slowed down for that.
+    const k = wasIn ? 1 : Math.min(1, POST.pace / Math.max(0.01, Math.hypot(vx, vy)));
+    // Whoever is still inside can be a little past the line there.
+    const is = out || Math.abs(x) < HALF_WIDTH ? { x, z: -y } : clear({ x, z: -y }, false, facing(teamOf(seat)));
+    return { ...is, vx: vx * k, vz: -vy * k, out };
   };
   const errand = errandOf(film, (seat) => ({ ...startOf(seat, ready(seat)), at: ready(seat), yaw: baseYaw(seat) + (wins(seat) ? five.pair[seat % 2]!.turn : 0) }));
   // Whoever stands nearest to the way out goes first, and to the end of the bench. But not whoever fetches the ball.
@@ -278,11 +291,16 @@ export function pauseAfter(film: Film): Pause | null {
     const bench = onSide(seat, side, BENCH[first ? 1 : 0]!);
     // Whoever is still outside comes back in through the gate, except when the bench is on that side.
     const beside = out && next.change && start.x * side > 0 && !fetches;
-    const gate = out && !beside ? gateway(Math.sign(start.x), facing(teamOf(seat))) : [];
-    const on = !next.change ? [{ x: to.x, z: -to.y }] : beside ? [bench] : [...EXIT.map((p) => onSide(seat, side, p)), bench];
-    const pace = (at: P2, on: readonly P2[]): number => (next.change ? clamp(wayOf(at, on.slice(0, 2)) / OUT, ...PACE) : paceFor(wayOf(at, on)));
-    if (fetches) return fetching(errand!, start, from, gate, on, next.change ? pace : homeFor(1));
-    const via = [...gate, ...on];
+    const end = facing(teamOf(seat));
+    const comes = out && !beside;
+    const on = (at: Step | P2): P2[] => (!next.change ? [{ x: to.x, z: -to.y }] : beside ? [bench] : pastPost(at, bench, end, true));
+    const door = onSide(seat, side, EXIT);
+    const pace = (at: P2, on: readonly P2[]): number => (next.change ? clamp((beside ? wayOf(at, on) : wayOf(at, [door])) / OUT, ...PACE) : paceFor(wayOf(at, on)));
+    if (fetches) return fetching(errand!, start, from, comes ? pastPost(start, errand!.stand, end, false).slice(0, -1) : [], on(errand!.stand), next.change ? pace : homeFor(1));
+    if (!comes) return { start, from, via: on(start), pace: pace(start, on(start)) };
+    // Whoever is on the wrong side for the bench first comes all the way in.
+    const inside = next.change ? { x: Math.sign(start.x) * INSIDE.x, z: end * INSIDE.z } : { x: to.x, z: -to.y };
+    const via = [...pastPost(start, inside, end, false), ...(next.change ? on(inside) : [])];
     return { start, from, via, pace: pace(start, via) };
   }));
   const pause = { walk, bring: errand && broughtOn(errand, walk) };
@@ -339,7 +357,7 @@ export function pauseTo(places: readonly P2[], now: readonly Step[] | null, film
   const walk = new Walk(places.map((to, seat): Way => {
     let start = now?.[seat];
     if (!start) {
-      const door = onSide(seat, side, EXIT[1]);
+      const door = onSide(seat, side, EXIT);
       const far = Math.hypot(door.x - to.x, door.z - to.z);
       const k = Math.min(1, (IN_VIEW - 0.5 * (seat % 2)) / far);
       const [ux, uz] = [(to.x - door.x) / far, (to.z - door.z) / far];
@@ -352,7 +370,7 @@ export function pauseTo(places: readonly P2[], now: readonly Step[] | null, film
       return was.arrives > 0 ? way : { ...way, via: [start, to], halt: { ...way.halt!, until: () => way.halt!.until(was.arrives) } };
     }
     // Whoever is still outside from the last point comes in through the gate.
-    const via = isOutside(start.x) ? [...gateway(Math.sign(start.x), Math.sign(to.z)), to] : [to];
+    const via = isOutside(start.x) ? pastPost(start, to, Math.sign(to.z), false) : [to];
     return { start, from: 0, via, pace: pace(start, via) };
   }));
   if (!was) return { walk, bring: null };

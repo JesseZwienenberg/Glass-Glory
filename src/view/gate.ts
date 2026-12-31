@@ -19,7 +19,7 @@ const NET = 0.35;
 const BACK = 9.72;
 const FAR = 10.3;
 /** How far from the net somebody goes through the gate, and this much more or less is all right. */
-const MIDDLE = 0.48;
+export const MIDDLE = 0.48;
 const ASIDE = 0.05;
 
 /**
@@ -88,7 +88,7 @@ export function clear(p: P2, out: boolean, end = Math.sign(p.z), room: Room = NO
 /** Whether a body is so far in the gate that it can stand on the other side of the line where it is. */
 function between(p: P2, beyond: boolean, end: number, more: Room): boolean {
   const there = clear(p, beyond, end, more);
-  return Math.abs(there.x - p.x) + Math.abs(there.z - p.z) < 0.02;
+  return Math.abs(there.x - p.x) + Math.abs(there.z - p.z) < 0.07;
 }
 
 /**
@@ -135,37 +135,5 @@ export function through(p: P2, spot: { x: number; y: number }, end: number): P2 
 /** How far beside the fence the way around the post turns, as in `gateFor` in `src/sim/movement.ts`. */
 const AROUND = 0.28;
 
-/** The last step outside and the first one inside, on this `side` of the court and at this `end` of it: 1 or -1. */
-export const gateway = (side: number, end: number): readonly [P2, P2] => [{ x: 5.4 * side, z: MIDDLE * end }, { x: 4.5 * side, z: 0.55 * end }];
-
-/** From somewhere outside the court, through the gate, to a place inside. Whoever is on the way in already doesn't step out again first. */
-function wayIn(from: P2, to: P2): P2[] {
-  const side = Math.sign(from.x);
-  const x = Math.abs(from.x);
-  const [last, first] = gateway(side, Math.sign(to.z));
-  return [
-    from,
-    // The closer they are to the line already, the less they still have to go along the fence.
-    { x: side * Math.min(x, Math.abs(last.x)), z: mix(from.z, last.z, clamp((x - HALF_WIDTH) / (Math.abs(last.x) - HALF_WIDTH), 0, 1)) },
-    { x: side * Math.min(x, Math.abs(first.x)), z: first.z },
-    to,
-  ];
-}
-
-/** The place at share `k` of that way. */
-export function backIn(from: P2, to: P2, k: number): P2 {
-  const way = wayIn(from, to);
-  let left = k * wayBack(from, to);
-  for (let i = 1; i < way.length; i++) {
-    const [a, b] = [way[i - 1]!, way[i]!];
-    const long = Math.hypot(b.x - a.x, b.z - a.z);
-    if (left <= long && long > 0) return { x: mix(a.x, b.x, left / long), z: mix(a.z, b.z, left / long) };
-    left -= long;
-  }
-  return to;
-}
-/** Metres of that way. */
-export const wayBack = (from: P2, to: P2): number => {
-  const way = wayIn(from, to);
-  return way.slice(1).reduce((sum, p, i) => sum + Math.hypot(p.x - way[i]!.x, p.z - way[i]!.z), 0);
-};
+/** The first step inside for whoever comes in on this `side` of the court and at this `end` of it: 1 or -1. */
+export const doorstep = (side: number, end: number): P2 => ({ x: 4.5 * side, z: 0.55 * end });

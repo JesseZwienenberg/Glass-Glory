@@ -1,0 +1,113 @@
+/** Runs that are made in one piece in the picture: after a smash, and through the gate beside the net. */
+import * as THREE from 'three';
+import { describe, expect, test } from 'vitest';
+import { bodyOf, dress } from '../src/data/cast.ts';
+import { comingUp, newFilm, shoot, type Film } from '../src/match/film.ts';
+import { GATE, HALF_WIDTH } from '../src/sim/court.ts';
+import { Match } from '../src/sim/match.ts';
+import { decide } from '../src/sim/policy.ts';
+import { newChoice } from '../src/sim/rally.ts';
+import { closes, type Step } from '../src/view/between.ts';
+import { dash, type Going } from '../src/view/dash.ts';
+import { clear } from '../src/view/gate.ts';
+import type { P2 } from '../src/view/space.ts';
+import { Troupe } from '../src/view/troupe.ts';
+import { setupFor } from './helpers.ts';
+import './on-disk.ts';
+
+const going = (x: number, z: number, vx = 0, vz = 0): Going => ({ x, z, vx, vz });
+const apart = (a: P2, b: P2): number => Math.hypot(b.x - a.x, b.z - a.z);
+/** How much somebody slows down on the way before they are faster again, in m/s. */
+function dip(speeds: readonly number[]): number {
+  let [top, most] = [0, 0];
+  const after = speeds.map((_, i) => Math.max(...speeds.slice(i)));
+  speeds.forEach((v, i) => {
+    top = Math.max(top, v);
+    most = Math.max(most, Math.min(top, after[i]!) - v);
+  });
+  return most;
+}
+
+describe('a run in one piece', () => {
+  const runs: [string, Going, Going, number, number][] = [
+    ['from the back of the court and on past the net', going(1, 6, 0, -2), going(5.7, -1.5, 0, -2), 2.6, 1],
+    ['from beside the net', going(3, 1.5), going(6.5, 0.8), 1.6, 1],
+    ['along their own side of the fence', going(3.5, 5, 0, -3), going(6, 3), 2.8, 1],
+    ['back in', going(5.8, -1.2), going(3, 3, -2, 2), 2, -1],
+  ];
+  for (const [name, a, b, takes, way] of runs) for (const side of [1, -1]) for (const end of [1, -1]) {
+    test(`${name}, at ${side} and ${end}, bends through the gate without a stop`, () => {
+      const turn = (p: Going): Going => going(p.x * side, p.z * end, p.vx * side, p.vz * end);
+      const run = dash(turn(a), 10, turn(b), 10 + takes, end, side, way > 0);
+      expect(apart(run.at(10), turn(a))).toBeLessThan(1e-6);
+      expect(apart(run.at(10 + takes), turn(b))).toBeLessThan(0.02);
+      const gate = run.at(run.gate!);
+      expect(Math.abs(gate.x)).toBeCloseTo(HALF_WIDTH, 1);
+      expect(Math.abs(gate.z)).toBeLessThan(GATE - 0.35);
+      const dt = 1 / 60;
+      const speeds: number[] = [];
+      for (let t = 10; t < 10 + takes; t += dt) {
+        const [p, q] = [run.at(t), run.at(t + dt)];
+        speeds.push(apart(p, q) / dt);
+        // Clear of the net, the post and the wire, on the side where they are by then.
+        if (Math.abs(t - run.gate!) > 0.05) expect(apart(p, clear(p, t < run.gate! ? way < 0 : way > 0, end))).toBeLessThan(0.03);
+      }
+      expect(Math.max(...speeds)).toBeLessThan(6);
+      // Around the end of the wire and back along the other side is half a turn: that takes some speed out of anybody.
+      expect(dip(speeds)).toBeLessThan(name.startsWith('along') ? 1.4 : 1);
+    });
+  }
+
+  test('never goes faster than they have to', () => {
+    const [a, b] = [going(1, 5), going(6, 0.5)];
+    const top = (takes: number): number => {
+      const run = dash(a, 0, b, takes, 1, 1, true);
+      return Math.max(...Array.from({ length: Math.ceil(takes * 30) }, (_, i) => apart(run.at(i / 30), run.at((i + 1) / 30)) * 30));
+    };
+    expect(top(4)).toBeLessThan(top(2.4) - 1);
+  });
+});
+
+test('nobody stops in the gate, not after a smash, not on the way back in and not when they change ends', () => {
+  const troupe = new Troupe();
+  troupe.cast(['a', 'b', 'c', 'd'].map((id, i) => dress(id, bodyOf(id), i < 2)), [false, true, false, true], () => ({ group: new THREE.Group(), leave: () => {} }));
+  const films: Film[] = [];
+  const left = { smash: 24, change: 8 };
+  for (let seed = 21; left.smash + left.change > 0; seed++) {
+    const m = new Match(setupFor(seed, 0));
+    while (!m.over && left.smash + left.change > 0) {
+      const r = m.rally;
+      r.history = [];
+      m.startPoint();
+      const film = newFilm(r, m.turned);
+      while (r.winner === -1) shoot(film, r, decide(r, newChoice()));
+      m.finishPoint();
+      film.next = comingUp(m, film, m.score);
+      const why = film.strokes.some((x) => x.path.out && x.path.smashed) ? 'smash' : film.next?.change ? 'change' : null;
+      if (why && left[why]-- > 0) films.push(film);
+      else if (why) left[why] = 0;
+    }
+  }
+  const ball = { x: 0, y: 1, z: 0 };
+  const dt = 1 / 60;
+  const dips: number[] = [];
+  for (const film of films) {
+    const first = film.strokes.find((x) => x.path.out && x.path.smashed);
+    const ways: { p: P2; v: number }[][] = [[], [], [], []];
+    let was: Step[] | null = null;
+    for (let t = (first?.at ?? film.over!.at) - 0.5; t < closes(film, 1.5); t += dt) {
+      troupe.update(film, t, dt, ball);
+      const now = troupe.steps();
+      if (was) now.forEach((p, i) => ways[i]!.push({ p: { x: p.x, z: p.z }, v: apart(p, was![i]!) / dt }));
+      was = now;
+    }
+    for (const way of ways) way.forEach(({ p }, i) => {
+      if (i < 30 || i > way.length - 20 || Math.abs(p.x) > HALF_WIDTH === Math.abs(way[i - 1]!.p.x) > HALF_WIDTH) return;
+      dips.push(dip(way.slice(i - 24, i + 24).map((s) => s.v)));
+    });
+  }
+  expect(dips.length).toBeGreaterThan(20);
+  dips.sort((a, b) => a - b);
+  // It was 1.6 for half of them, and 4 for the worst.
+  expect(dips[Math.floor(dips.length * 0.9)]).toBeLessThan(1);
+});
