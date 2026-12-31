@@ -124,6 +124,8 @@ export interface Film {
   flair: number[];
   /** How far each of them still has to go: 0 for a master, 1 for a level 8. */
   green: number[];
+  /** Whether a pair plays at level 0. */
+  masters: [boolean, boolean];
   strokes: Stroke[];
   pending: Pending | null;
   /** `at` is when everybody can see it, and until then `chaser` runs for a ball that nobody will get. */
@@ -150,6 +152,15 @@ const copyBody = (b: Body): Body => ({ ...b });
 const flight = new Flight();
 const rng = new Rng();
 
+/** Two partners who are less green than this together play at level 0, or who have a lower level than this when they have traits: those can make somebody's hands a lot better than their level. */
+const MASTERS = { green: 0.035, level: 0.75 };
+function together(r: Rally, first: number): boolean {
+  const [a, b] = [r.ctx.seats[first]!.player, r.ctx.seats[first + 1]!.player];
+  if (a.traits && b.traits) return (a.level ?? a.rating) + (b.level ?? b.rating) < 2 * MASTERS.level;
+  const green = (p: typeof a): number => Math.max(0, Math.min(1, greenOf(p.attributes)));
+  return green(a) + green(b) < 2 * MASTERS.green;
+}
+
 export function newFilm(r: Rally, swapped = false): Film {
   return {
     start: r.bodies.map(copyBody),
@@ -159,6 +170,7 @@ export function newFilm(r: Rally, swapped = false): Film {
     tired: r.ctx.seats.map((s) => s.fatigue),
     flair: r.ctx.seats.map((s) => flairIn(s.player)),
     green: r.ctx.seats.map((s) => Math.max(0, Math.min(1, greenOf(s.player.attributes)))),
+    masters: [together(r, 0), together(r, 2)],
     strokes: [],
     pending: null,
     over: null,
@@ -878,8 +890,6 @@ export function tryOf(film: Film, i: number, seat: number): Try | null {
   return found;
 }
 
-/** Two partners who are less green than this together play at level 0. */
-const MASTERS = 0.035;
 const on: Spot = { x: 0, y: 0, vx: 0, vy: 0 };
 function findTry(film: Film, i: number, seat: number, until: number): Try | null {
   const s = film.strokes[i]!;
@@ -906,7 +916,7 @@ function findTry(film: Film, i: number, seat: number, until: number): Try | null
   const thrown = s.turns.findLast((q) => q.seat === seat && q.thrown)?.body.since;
   return tryFor({
     ball, me, last, flies: s.end === End.Out, from: wall ?? 0, knows: drops ? 0 : (strays ?? 0), drops, until: Math.min(until, touches ?? Infinity, thrown ?? Infinity), bounce: path.marks.find((m) => m.on === 'turf')?.t ?? Infinity,
-    home: home && home.t, green: film.green[seat] ?? 1, leap: film.legs[seat]!.leap, masters: (film.green[seat]! + film.green[seat ^ 1]!) / 2 < MASTERS,
+    home: home && home.t, green: film.green[seat] ?? 1, leap: film.legs[seat]!.leap, masters: film.masters[teamOf(seat)],
   });
 }
 
