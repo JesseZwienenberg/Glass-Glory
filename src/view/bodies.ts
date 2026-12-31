@@ -111,7 +111,7 @@ export function bodies(): Bodies {
 export const paint = (): typeof pictures => pictures;
 
 /** Straight from the file. A picture may not be see-through: many phones forget the colour there, whatever is asked for here. */
-async function picture(url: string): Promise<ImageBitmap> {
+export async function picture(url: string): Promise<ImageBitmap> {
   const r = await fetch(url);
   if (!r.ok) throw new Error(`${url}: ${r.status}`);
   return createImageBitmap(await r.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });

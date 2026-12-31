@@ -34,6 +34,7 @@ bodies.webp          the skin of arms and legs, hands, shoes, and how light the 
 edge.webp            how far a place on the clothes is from the hem or the collar: white at the collar, black at a hem
 folds.webp           the folds in the clothes, and the skin from nearby
 crowd.webp           small faces for whoever watches
+stand.webp           sixteen people in their seats, from three sides, quiet and clapping, for the stands of the Ahoy: tools/bodies/stands.cjs
 faces/<name>.webp    the head of one person. Only the four on court are loaded
 faces/<name>-hair.webp    how much of it is hair, and of loose hair how much of it is there
 faces/<name>-folds.webp   its wrinkles and pores
