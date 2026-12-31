@@ -51,7 +51,7 @@ describe('somebody who is not described', () => {
   });
 
   test('is as good as the rating says', () => {
-    for (const k of list(60)) if (k.rating >= 2) expect(Math.abs(trueLevel(personFrom(k)) - k.rating), k.id).toBeLessThan(0.4);
+    for (const k of list(60)) expect(Math.abs(trueLevel(personFrom(k)) - k.rating), k.id).toBeLessThan(0.4);
     for (let r = 0; r < 9; r++) {
       const at = (rating: number): number => list(30, rating, rating + 0.01).reduce((s, k) => s + mean(k), 0) / 30;
       expect(at(r)).toBeGreaterThan(at(r + 1) + 3);
@@ -152,7 +152,7 @@ describe('friendlies against people of the groups', () => {
     expect(PARTNER.known).toBeUndefined();
   });
 
-  test('the random ones are an even match at level 0, where it pays to have no weak side', () => {
+  test('the random ones are an even match at level 0 as well', () => {
     const top = new Roster(CROWD.slice(0, 40).map((k) => ({ ...k, rating: 0 })));
     let [won, played] = [0, 0];
     for (let i = 0; i < 4; i++) {

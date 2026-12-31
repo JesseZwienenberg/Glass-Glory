@@ -890,7 +890,6 @@ One line each: what was chosen, and why.
 - **Careers and matches only store a first name and a letter of people Jesse knows.** The full name is looked up when it is drawn, so logging out takes it off every screen and no file ever holds it.
 - **The random players also fill up a level when they are switched off**: otherwise a level could have nobody to play against.
 - **Who isn't described gets one mild trait or none**: with the traits and the luck that a career hands out stats went from 17 to 80, and Jesse wants "not a huge variance".
-- **Balanced people get a little less of everything at the top** (`EVEN_PAYS`), instead of more luck in their stats: they won 55 points in 100 at level 0, where Jesse plays, and balanced is what Jesse asked for. The quick estimates of a career don't know this, so near level 0 they see somebody from a group as up to half a level weaker than they play.
 
 ## The forty professionals (31 December)
 

@@ -4,7 +4,7 @@
  * `crowd.ts`, and the people I know are only on the phone, never in this repository (`docs/REAL_PLAYERS.md`).
  */
 import type { Body } from '../data/cast.ts';
-import { attributesFor, makePlayer, raised } from '../sim/players.ts';
+import { attributesFor, makePlayer } from '../sim/players.ts';
 import { qualitiesWith, worthAt, type Quality } from '../sim/qualities.ts';
 import { hash, hashText } from '../sim/rng.ts';
 import { bumpsOf, strengthOf, styleFrom, type Trait } from '../sim/traits.ts';
@@ -73,13 +73,6 @@ const EVEN = { attributes: 0.7, qualities: 0.3 };
 const MILD = 0.45;
 /** How many of those who aren't described are known for something. */
 const KNOWN_FOR = 0.75;
-/**
- * At the top it pays to have no weak side: people this even won 55 points in 100 there against the regulars of the club, and 50 from level 2 on. So they get this much
- * less of everything at level 0, and nothing less from `EVEN_FROM` on. Then an even match is one.
- */
-const EVEN_PAYS = 1.9;
-const EVEN_FROM = 2;
-const evenPays = (level: number): number => EVEN_PAYS * Math.max(0, Math.min(1, 1 - level / EVEN_FROM));
 
 /** The attributes of `attributesFor` with less luck in them and `share` of what the traits give, exactly as strong. */
 function evened(rating: number, traits: readonly Trait[], share: number, id: string): Attributes {
@@ -103,7 +96,7 @@ export function personFrom(k: Known): SimPlayer {
   const qualities = qualitiesWith(k.id, traits, worthAt(level), EVEN.qualities / share);
   const made: SimPlayer = {
     ...drawn, traits, style: styleFrom(traits),
-    attributes: raised(evened(level, traits, share, k.id), -evenPays(level)),
+    attributes: evened(level, traits, share, k.id),
     qualities: Object.fromEntries(Object.entries(qualities).map(([q, v]) => [q, Math.round(10 * share * v) / 10])) as Record<Quality, number>,
     ...(k.leftHanded === undefined ? {} : { leftHanded: k.leftHanded }),
   };
