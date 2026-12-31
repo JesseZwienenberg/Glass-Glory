@@ -832,3 +832,8 @@ One line each: what was chosen, and why.
 - **The slowest pace that is in time, and not the fastest that they can**: people pace a run to a ball that they can already see coming, and nobody then has to stand still and wait beside it.
 - **My own player only follows the curve right around the gate**: further away the thumb decides, and a picture that runs ahead of the thumb feels wrong.
 - **Whoever walks through the gate slows down to 1.8 m/s around the post**: at the pace of the rest of the walk they would need a wider bend than the gate has room for.
+- **What stands around a court is solid in the picture only** (31 December, Jesse: the ball "just goes straight through the glass of those courts"): by the rules of padel a ball that touches anything outside is dead at once, and in 160 matches at levels 0 to 7.6 nobody hit a ball further than 7.2 metres from the middle, so the engine would never notice. A point is worth the same at every place.
+- **The hitboxes are the drawn triangles themselves** and not boxes around them: then what you see is what the ball hits, a new place gets them by itself, and looking them up takes about a millisecond for a ball.
+- **The walls next door no longer disappear when a ball or a player comes near them**: a ball that bounces off nothing looks worse than a wall in front of a runner. Only a camera that stands behind them still looks through them, and then a quarter of them stays visible.
+- **Leaves slow a ball down and don't stop it**, because it lay still in mid-air on a palm tree. A hedge is dense and does stop it.
+- **What isn't drawn stops no ball**: the end behind the camera, and the lamps over our court, which fold away.
