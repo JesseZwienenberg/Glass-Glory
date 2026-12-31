@@ -17,7 +17,7 @@ import { dash, dashesOf, type Dash } from './dash.ts';
 import { Course, rounds, settle } from './heft.ts';
 import { lungeYaw, type Lunge } from './lunge.ts';
 import { KINDS, mannersOf } from './manner.ts';
-import { ABOVE, AWAY, Puppet, stanceFor, swingOf, yawFor, type Cue, type Incoming, type Swing } from './motion.ts';
+import { ABOVE, AWAY, Puppet, stanceFor, swingOf, waitsFor, yawFor, type Cue, type Incoming, type Swing } from './motion.ts';
 import { LEG, poseFigure } from './pose.ts';
 import { paceFor } from './punch.ts';
 import { techniqueOf } from './strokes.ts';
@@ -524,8 +524,9 @@ function comingTo(film: Film, seat: number, left: boolean, t: number): Incoming 
   const hit = tried ? from + tried.u : (next?.at ?? from + film.pending!.contact.t);
   let all = coming.get(film);
   if (!all) coming.set(film, (all = []));
-  const high = !tried && !(next ?? film.pending!).contact.walls && ABOVE.has(next ? swingOf(next.shot, next.contact, next.trick, left) : awaits(film.pending!.contact, left));
-  const of = [hit, contact.x, contact.y, high].join();
+  const kind = tried ? null : next ? swingOf(next.shot, next.contact, next.trick, left) : awaits(film.pending!.contact, left);
+  const high = kind !== null && !(next ?? film.pending!).contact.walls && ABOVE.has(kind);
+  const of = [hit, contact.x, contact.y, high, kind].join();
   const had = all[seat];
   if (had?.of === of) return had;
   const course = courseOf(film, seat, left);
@@ -547,7 +548,8 @@ function comingTo(film: Film, seat: number, left: boolean, t: number): Incoming 
     const off = (Math.abs(wrap(seen)) > BEHIND ? Math.PI * turns + wrap(seen - Math.PI) : wrap(seen)) - seen;
     if (Math.abs(off) > 0.01) angles.forEach((a, i) => (angles[i] = a + off));
   }
-  const found = { of, t: hit, from, high, around: (at: number) => angles[clamp(Math.round((hit - at) / LOOKS), 0, angles.length - 1)] ?? 0 };
+  const wall = film.strokes[i]!.path.marks.find((m) => (m.on === 'glass' || m.on === 'mesh') && m.t < hit - from);
+  const found = { of, t: hit, from, high, waits: kind && waitsFor(kind), y: contact.z, wall: wall ? from + wall.t : hit, around: (at: number) => angles[clamp(Math.round((hit - at) / LOOKS), 0, angles.length - 1)] ?? 0 };
   all[seat] = found;
   return found;
 }
