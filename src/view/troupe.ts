@@ -464,6 +464,11 @@ function comingTo(film: Film, seat: number, left: boolean, t: number): Incoming 
 /** Metres from which somebody makes a try for a ball that comes by, and how long before it does, in seconds. */
 const TRIES = 2.9;
 const COMING = 0.35;
+/** From this high on, in metres, nobody jumps for it any more. For a smash that flies home over whoever ran in for it, they do: it is the last chance. */
+const PASSES = 3.7;
+const SAILS = 4.8;
+/** So many metres over the net, on its way to the other pair, a ball is gone: no arm goes after it any more. */
+const GONE = 0.9;
 /** Metres from them and from the floor in which a ball is at their feet, and over how many more. */
 const AT_FEET = { near: 0.8, high: 0.6, fades: 0.4 } as const;
 /** Seconds that everybody needs to see a ball at all. */
@@ -549,7 +554,8 @@ function passing(film: Film, seat: number, t: number, me: P2): { at: P3; much: n
   const at = toScene(x, y, z);
   /** Nobody gets an arm around their own legs for a ball that comes down at their feet. */
   const feet = smooth((AT_FEET.near - near) / AT_FEET.fades) * smooth((AT_FEET.high - at.y) / AT_FEET.fades);
-  const much = smooth((TRIES - near) / 0.9) * smooth(1.2 - when / COMING) * smooth((3.7 - at.y) / 0.5) * (taker < 0 ? 1 : 0.6) * (1 - feet);
+  const gone = smooth((y * (teamOf(seat) === 0 ? 1 : -1)) / GONE);
+  const much = (1 - gone) * smooth((TRIES - near) / 0.9) * smooth(1.2 - when / COMING) * smooth(((taker < 0 && s.path.kick ? SAILS : PASSES) - at.y) / 0.5) * (taker < 0 ? 1 : 0.6) * (1 - feet);
   return { at, much, step: taker < 0 ? clamp(near - 0.8, 0, 0.7) * much : 0 };
 }
 

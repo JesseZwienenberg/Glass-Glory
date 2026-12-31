@@ -553,6 +553,8 @@ function roll(f: Flight, side: number, keys: number[], marks: Mark[]): void {
     vy *= -0.12;
     vz *= 0.2;
   }
+  /** It comes home with all its topspin turned into backspin, so the first time that it is down the turf nearly stops it. */
+  let bites = f.end === End.CameBack;
   for (let t = STEP; t < TAIL; t += STEP) {
     vz -= 9.81 * STEP;
     const px = x;
@@ -564,6 +566,13 @@ function roll(f: Flight, side: number, keys: number[], marks: Mark[]): void {
     if (z < BALL_RADIUS) {
       z = BALL_RADIUS;
       if (vz < -1) marks.push({ t: f.endT + t, on: 'turf', x, y, z, speed: Math.hypot(vx, vy, vz) });
+      if (bites) {
+        const s = f.stage[n]!;
+        const [sx, sy] = [vx - BALL_RADIUS * f.wy[s]!, vy + BALL_RADIUS * f.wx[s]!];
+        const k = Math.min(0.355, (0.85 * Math.abs(vz)) / Math.max(1e-6, Math.hypot(sx, sy)));
+        [vx, vy] = [(vx - k * sx) / 0.78, (vy - k * sy) / 0.78];
+        bites = false;
+      }
       vz = vz < -0.6 ? -vz * 0.6 : 0;
       vx *= 0.78;
       vy *= 0.78;

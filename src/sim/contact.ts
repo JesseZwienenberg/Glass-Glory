@@ -298,7 +298,7 @@ export class Contact {
   eased = 1;
   /** How little they were ready for a smash, 0 to 1: see `READY` in `shots.ts`; filled in by `gauge`. */
   unready = 0;
-  /** And how much more than usual the best get behind one that they are ready for, 0 to 1: see `LOADED` in `shots.ts`; filled in by `gauge`. */
+  /** And how much more than usual the best get behind one that they are ready for, as a share: see `LOADED` in `shots.ts`; filled in by `gauge`. */
   loaded = 0;
   /** The chance that this ball never came: it has been to the wire of the fence, and that could have held it. */
   gamble = 0;
