@@ -563,8 +563,9 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean): Reaching['to'] {
     if (u < first || u > last || t < (s.from ?? -Infinity)) continue;
     // It takes over bit by bit from the one before it, and for a take from how somebody stands ready. And for a ball that they didn't see coming from how they are then.
     const start = Math.max(free, s.t + first, s.from ?? -Infinity);
-    // Whoever hits a ball to the server is still on the way up from the floor by then.
-    const over = heading === '' && !take && s.kind !== 'feed' && start === s.t + first ? 1 : smooth((t - start) / Math.min(s.kind === 'feed' ? COMES_UP : 0.2, Math.max(0.03, 0.6 * (s.t - start))));
+    /** How long that takes. Whoever hits a ball to the server is still on the way up from the floor by then, and whoever throws themselves at a ball that they don't get doesn't go down faster than people fall. */
+    const takes = lunge?.missed ? clamp(1.1 * (s.t - start), 0.12, 0.4) : Math.min(s.kind === 'feed' ? COMES_UP : 0.2, Math.max(0.03, 0.6 * (s.t - start)));
+    const over = heading === '' && !take && s.kind !== 'feed' && start === s.t + first ? 1 : smooth((t - start) / takes);
     const before = { key, hips: hipTwist, chest: chestTwist };
     const plain = (x: Swinging): Key => ({ ...x.hit, u: 0, r: ZERO });
     const best = take ? keyOf(momentOf(take, 0), D, p.left) : null;
@@ -631,7 +632,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean): Reaching['to'] {
     if (lift > toes) hop += over * (lift - toes) * Math.max(0, 1 - u ** 2 / Math.max(0.026, (lift - toes) / 4.9));
     if (above) tilt += over * 0.24 * smooth(1.5 - Math.abs(u + 0.02) / 0.2) * (1 - skill);
     const deep = smooth(1 - Math.abs(u) / 0.45) * over;
-    extraLow += (Math.min(drop, 0.36 * D.s) * (1 - skill) + (knees * down + clamp(-higher, 0, 0.3) / D.s) * skill) * deep;
+    extraLow += (Math.min(drop, 0.36 * D.s) * (1 - skill) * (lunge?.ready ?? 1) + (knees * down + clamp(-higher, 0, 0.3) / D.s) * skill) * deep;
     bend += (clamp((drop - 0.3 * D.s) * 2, 0, 0.4) * (1 - skill) + STOOP * down * skill) * deep;
     const contact: Key = { ...hit, u: 0, pitch, r: [grip[0] / D.s, grip[1] / hs, grip[2] / D.s] };
     // It starts from what is left of the stroke before it.
@@ -908,8 +909,8 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean): Reaching['to'] {
 
   // Hands. The one with the racket is where the handle is.
   const ys = (y: number): number => y * hs - low + hop + key.low * D.s;
-  /** In a stroke a hand is as high as it says, and otherwise it goes down with the body. Whoever still comes up from the floor goes from one to the other. */
-  const exact = inSwing > 0 ? (heading.startsWith('feed') ? smooth(inSwing) : 1) : 0;
+  /** In a stroke a hand is as high as it says, and otherwise it goes down with the body. Whoever comes up from the floor, or goes down to a ball there, goes from one to the other. */
+  const exact = inSwing > 0 ? mix(1, smooth(inSwing), heading.startsWith('feed') ? 1 : smooth(stoop / 0.3)) : 0;
   const high = (y: number, hops: number): number => mix(ys(y) - key.low * D.s * 0.6, y * hs + hop * hops, exact);
   j.handR.set(key.r[0] * D.s, high(key.r[1], mix(key.r[1] > 1.4 ? 0 : 1 - missed.much, 1 - missed.much, trained)), key.r[2] * D.s);
   j.handL.set(key.l[0] * D.s, high(key.l[1], mix(0.6, 1, trained)), key.l[2] * D.s);

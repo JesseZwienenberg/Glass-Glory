@@ -332,7 +332,9 @@ const SLIDES = 0.7;
 function throws(film: Film, s: Stroke, seat: number): void {
   const tried = tryOf(film, film.strokes.length - 1, seat);
   if (tried?.how !== 'reach') return;
-  const { u } = tried;
+  // Whoever goes after a ball off the fence only sees then where that sends it, also when they are down for it already.
+  const wire = s.path.marks.find((m) => (m.strays ?? 0) > THROWN && m.t <= tried.u)?.t;
+  const u = Math.max(tried.u, wire === undefined ? 0 : wire + film.legs[seat]!.reaction);
   const on = place(film, seat, s.at + u, { x: 0, y: 0, vx: 0, vy: 0 });
   const speed = Math.hypot(on.vx, on.vy);
   const slide = Math.min(1, SLIDES / Math.max(0.01, speed * STOPS * 0.4)) * STOPS * 0.4;
@@ -888,15 +890,24 @@ function findTry(film: Film, i: number, seat: number, until: number): Try | null
   }
   // They see a hard smash coming back off the glass, so nobody throws themselves at it before that.
   const wall = path.smashed || path.kick ? path.marks.find((m) => m.on === 'glass' || m.on === 'mesh')?.t : undefined;
-  // The fence threw it off, and nobody could know where to.
+  // The fence threw it off, and nobody could know where to. But when it dies right there, whoever went to where it bounced went the right way.
   const strays = path.marks.find((m) => (m.strays ?? 0) > THROWN)?.t;
+  const drops = last && strays !== undefined && diesAt(path, strays);
   // A ball that flies out is dead as soon as it touches something.
   const touches = s.end === End.Out ? path.marks[0]?.t : undefined;
   const thrown = s.turns.findLast((q) => q.seat === seat && q.thrown)?.body.since;
   return tryFor({
-    ball, me, last, flies: s.end === End.Out, from: wall ?? 0, knows: strays ?? 0, until: Math.min(until, touches ?? Infinity, thrown ?? Infinity), bounce: path.marks.find((m) => m.on === 'turf')?.t ?? Infinity,
+    ball, me, last, flies: s.end === End.Out, from: wall ?? 0, knows: drops ? 0 : (strays ?? 0), drops, until: Math.min(until, touches ?? Infinity, thrown ?? Infinity), bounce: path.marks.find((m) => m.on === 'turf')?.t ?? Infinity,
     home: home && home.t, green: film.green[seat] ?? 1, leap: film.legs[seat]!.leap, masters: (film.green[seat]! + film.green[seat ^ 1]!) / 2 < MASTERS,
   });
+}
+
+/** Metres from where it touches the fence within which a ball that dies there hasn't gone anywhere. */
+const THERE = 1.5;
+function diesAt(path: Path, touched: number): boolean {
+  const [, x, y] = ballOn(path, touched);
+  const [, x1, y1] = ballOn(path, path.dead);
+  return Math.hypot(x1 - x, y1 - y) < THERE;
 }
 
 /** Where player `who` is going at film time `t`, when that is not to a ball. */

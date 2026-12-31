@@ -18,7 +18,7 @@ export interface Try {
   /** Where the ball is then, and where the racket gets. */
   ball: Place;
   at: Place;
-  /** How many metres they were short. */
+  /** How many metres they were short, or 0 when it died within their reach. */
   short: number;
   /** How much of their last long step they need, from 0 to 1. */
   much: number;
@@ -42,6 +42,8 @@ export interface Passing {
   last: boolean;
   /** It flies out. */
   flies: boolean;
+  /** It dies where it touched the fence. Then nobody gets it, however near to it they stand: it drops before they have seen that. */
+  drops: boolean;
   /** A smash that flies back over the net: when it is over it. Only for whoever is the nearest one to it. */
   home: number | null;
   /** 0 for a master and 1 for a level 8, and how much of a master they are at jumping for a ball like that. */
@@ -53,6 +55,8 @@ export interface Passing {
 
 /** Up to so many metres short a ball is only just out of reach. */
 const BARELY = 0.65;
+/** A ball that drops so many metres closer than that is at their feet, and nobody makes a long step for it. */
+const AT_FEET = 0.3;
 /** Metres between the middle of the racket and the ball, at least. */
 const MISSES = 0.3;
 /** The shoulder of the racket, and how much of the way down to a low ball somebody gets for nothing by bending over. */
@@ -100,7 +104,7 @@ export function tryFor(p: Passing): Try | null {
     const short = shortOf(me, x, y, z);
     if (short < least) [least, u] = [short, v];
   }
-  if (least <= 0 || least > BARELY || (!p.last && p.until - u < LATER)) return null;
+  if (least <= (p.drops ? -AT_FEET : 0) || least > BARELY || (!p.last && p.until - u < LATER)) return null;
   const me = { ...p.me(u) };
   if (p.flies && u - p.knows > LETS_GO.after && Math.hypot(me.vx, me.vy) < LETS_GO.slow) return null;
   const [, x, y, z] = p.ball(u);
@@ -112,13 +116,13 @@ export function tryFor(p: Passing): Try | null {
   const ball = { x, y, z };
   if (z - SHOULDER < far) {
     const d = Math.min(far - MISSES, STRETCH - 0.15 + goes);
-    return { u, how: 'reach', ball, at: aside(p, u, to(d, Math.max(0.12, Math.min(z, BESIDE)))), short: least, much: clamp((d - 1.2) / 0.6), home: false, knows: p.knows };
+    return { u, how: 'reach', ball, at: aside(p, u, to(d, Math.max(0.12, Math.min(z, BESIDE)))), short: Math.max(0, least), much: clamp((d - 1.2) / 0.6), home: false, knows: p.knows };
   }
   const d = Math.min(far, ASIDE + 0.6 * goes);
   // As close to it as the arm gets, and short of it in any case.
   const top = Math.min(z, TOP.best - TOP.green * p.green - 0.3 * (d / ASIDE) ** 2);
   const off = Math.hypot(far - d, z - top);
-  return { u, how: 'jump', ball, at: to(d, off < MISSES ? top - (MISSES - off) : top), short: least, much: 0, home: false, knows: p.knows };
+  return { u, how: 'jump', ball, at: to(d, off < MISSES ? top - (MISSES - off) : top), short: Math.max(0, least), much: 0, home: false, knows: p.knows };
 }
 
 /** The same for a smash that flies back over the net, over whoever ran in for it: they jump when that makes sense. When it doesn't, a master taps the net, and anybody else looks after it. */
@@ -170,5 +174,6 @@ function aside(p: Passing, u: number, at: Place): Place {
 }
 
 const clamp = (v: number): number => Math.max(0, Math.min(1, v));
-/** The racket stays off the glass and the fence. */
-const inside = (v: number, half: number): number => Math.max(0.15 - half, Math.min(half - 0.15, v));
+/** The racket stays off the glass and the fence: metres from its middle, with half a head and a bit more around it. */
+const HEAD = 0.2;
+const inside = (v: number, half: number): number => Math.max(HEAD - half, Math.min(half - HEAD, v));
