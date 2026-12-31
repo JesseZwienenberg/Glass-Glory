@@ -3,7 +3,9 @@ import { NOW, Rules } from './craft.ts';
 import { LEVELS } from './levels.ts';
 import { Rng, hash, hashText } from './rng.ts';
 import { flairOf } from './signature.ts';
-import { ATTRIBUTES, STYLES, type Attribute, type Attributes, type Shot, type SimPlayer, type Side, type Style } from './types.ts';
+import { TRAIT_SPECS, bumpsOf, mannerOf, strengthOf, traitsFor, worthOf, type Trait } from './traits.ts';
+import { qualitiesOf } from './qualities.ts';
+import { ATTRIBUTES, STYLES, type Attribute, type Attributes, type Plays, type Shot, type SimPlayer, type Side, type Style } from './types.ts';
 
 interface StyleSpec {
   /** Strengths and weaknesses around the level's average. */
@@ -19,7 +21,10 @@ interface StyleSpec {
   netDepth: number;
 }
 
-/** The characters you meet on court. Each one is strong somewhere and beatable somewhere else. */
+/**
+ * The kinds of players there are. For everybody since there are traits it only says which of those they are likely to have, and which racket and which plan they like. Whoever is from
+ * before that plays by it.
+ */
 export const STYLE_SPECS: Record<Style, StyleSpec> = {
   allRounder: { attributes: {}, talent: [1.62, 0.011], taste: {}, bold: 0, rush: 0, netDepth: 3.2 },
   wall: {
@@ -80,8 +85,12 @@ export const STYLE_SPECS: Record<Style, StyleSpec> = {
   },
 };
 
+/** What somebody without any traits has more than the average attribute, for level 5 and per level: what they are good at counts for more than what they are bad at costs them. */
+const ANYBODY = [1.62, 0.011] as const;
+/** How much less of everything goes with one level. */
+const PER_LEVEL = 3.95;
 /** The average attribute of somebody with this rating. */
-export const attributeLevel = (rating: number): number => 72.6 - 3.95 * rating;
+export const attributeLevel = (rating: number): number => 72.6 - PER_LEVEL * rating;
 
 /** The `talent` of every style before `Rules.Reflex`, from when they had time for everything. The puzzles need the same people as when they were made. */
 const TALENT_BEFORE: Record<Style, readonly [number, number]> = {
@@ -114,28 +123,35 @@ const TALENT_DULL: Record<Style, readonly [number, number]> = {
   bomber: [1.91, 0.248], exTennis: [0.9, 0.207], counterpuncher: [0.93, -0.1], magician: [2.52, -0.055],
 };
 
-/** What this style gets on top of the average attribute, so that a rating means the same for everybody. */
-export function talentOf(style: Style, rating: number, rules: Rules = NOW): number {
+/** What whoever plays like this gets on top of the average attribute, so that a rating means the same for everybody. */
+export function talentOf({ style, traits }: Plays, rating: number, rules: Rules = NOW): number {
+  if (traits) return ANYBODY[0] + ANYBODY[1] * (rating - 5) - worthOf(traits, rating);
   const [middle, perLevel] = rules < Rules.Reflex ? TALENT_BEFORE[style] : rules < Rules.Together ? TALENT_APART[style] : rules < Rules.Force ? TALENT_PASSED[style] : rules < Rules.Home ? TALENT_HUNG[style] : rules < Rules.Steps ? TALENT_RAN[style] : rules < Rules.Sharp ? TALENT_DULL[style] : STYLE_SPECS[style].talent;
   return middle + perLevel * (rating - 5);
 }
 
 /** The other way around: the level that belongs to these attributes, whatever the rating says. */
-export function levelOf(attributes: Attributes, style: Style, rules: Rules = NOW): number {
+export function levelOf(attributes: Attributes, plays: Plays, rules: Rules = NOW): number {
+  if (plays.traits) {
+    // What a trait and an attribute are worth changes a little with the level: a few rounds and it is right.
+    let level = 5;
+    for (let round = 0; round < 16; round++) level += (0.8 * (attributeLevel(level) + talentOf(plays, level) - strengthOf(attributes, level))) / PER_LEVEL;
+    return level;
+  }
   const mean = ATTRIBUTES.reduce((s, k) => s + attributes[k], 0) / ATTRIBUTES.length;
   // The average is a straight line in the level, so two points are enough to read it backwards.
-  const at = (level: number): number => attributeLevel(level) + talentOf(style, level, rules);
+  const at = (level: number): number => attributeLevel(level) + talentOf(plays, level, rules);
   return (at(0) - mean) / (at(0) - at(1));
 }
 
 /**
- * How much somebody likes to show off, 0 to 1. Magicians do, and so does anybody whose touch is far
+ * How much somebody likes to show off, 0 to 1. Somebody known for it does, and so does anybody whose touch is far
  * better than the rest of their game. Whoever is plain solid never does.
  */
-export function flairIn(p: Pick<SimPlayer, 'attributes' | 'style'>): number {
+export function flairIn(p: Pick<SimPlayer, 'attributes'> & Plays): number {
   const mean = ATTRIBUTES.reduce((s, k) => s + p.attributes[k], 0) / ATTRIBUTES.length;
   const hands = (p.attributes.touch - mean - 7) / 16;
-  return Math.max(0, Math.min(1, p.style === 'magician' ? 0.75 + hands * 0.25 : hands * 0.7));
+  return Math.max(0, Math.min(1, (p.traits ? (mannerOf(p)?.shows ?? 0) > 0 : p.style === 'magician') ? 0.75 + hands * 0.25 : hands * 0.7));
 }
 
 /** 0 for a beginner, 1 for a level 1, and a little more for the few above that. */
@@ -150,13 +166,15 @@ const clamp = (v: number): number => Math.max(1, Math.min(99, v));
 export const raised = (a: Attributes, by: number): Attributes =>
   Object.fromEntries(ATTRIBUTES.map((k) => [k, Math.round(clamp(a[k] + by) * 10) / 10])) as Attributes;
 
-export function attributesFor(rating: number, style: Style, seed: number, rules: Rules = NOW): Attributes {
+const asAttributes = (list: readonly number[]): Attributes => Object.fromEntries(ATTRIBUTES.map((k, i) => [k, list[i]!])) as Attributes;
+
+export function attributesFor(rating: number, plays: Plays, seed: number, rules: Rules = NOW): Attributes {
   const rng = new Rng(hash(seed, 11));
-  const spec = STYLE_SPECS[style];
-  const base = attributeLevel(rating) + talentOf(style, rating, rules);
-  const raw = ATTRIBUTES.map((k) => (spec.attributes[k] ?? 0) + rng.tri() * 9);
+  const more = plays.traits ? bumpsOf(plays.traits, 'attributes') : STYLE_SPECS[plays.style].attributes;
+  const base = attributeLevel(rating) + talentOf(plays, rating, rules);
+  const raw = ATTRIBUTES.map((k) => (more[k] ?? 0) + rng.tri() * 9);
   // Luck moves talent from one place to another, but never makes the player better overall.
-  const mean = raw.reduce((s, v) => s + v, 0) / raw.length;
+  const mean = plays.traits ? strengthOf(asAttributes(raw), rating) : raw.reduce((s, v) => s + v, 0) / raw.length;
   const out = {} as Attributes;
   ATTRIBUTES.forEach((k, i) => {
     out[k] = Math.round(clamp(base + raw[i]! - mean) * 10) / 10;
@@ -170,7 +188,9 @@ export interface PlayerSeed {
   rating: number;
   style?: Style;
   side?: Side;
-  /** The rules that they are for. People from before have the talent of then. */
+  /** What they are known for, when that is not left to who they are, or null for somebody from before there were traits. */
+  traits?: readonly Trait[] | null;
+  /** The rules that they are for. People from before have the talent of then, and no traits. */
   rules?: Rules;
 }
 
@@ -181,16 +201,28 @@ export function makePlayer(from: PlayerSeed): SimPlayer {
   const style = from.style ?? rng.pick(STYLES);
   const side = from.side ?? (rng.next() < 0.5 ? 'left' : 'right');
   const wisdom = wisdomOf(from.rating);
+  const traits = from.traits === null || from.rules !== undefined ? undefined : (from.traits ?? traitsFor(from.id, style));
   return {
     id: from.id,
     name: from.name ?? from.id,
     rating: from.rating,
-    attributes: attributesFor(from.rating, style, seed, from.rules),
+    attributes: attributesFor(from.rating, { style, ...(traits ? { traits } : {}) }, seed, from.rules),
     style,
+    ...(traits ? { traits } : {}),
     side,
     leftHanded: rng.next() < 0.11,
     backhandGap: Math.round((0.12 + 0.3 * rng.next() * (1.2 - 0.5 * wisdom)) * 100) / 100,
   };
+}
+
+/** Somebody from before there were traits, exactly as good as they were, but now known for something. `reshaped`: what their style gave them makes place for what the traits give. */
+export function knownAs(p: SimPlayer, traits: readonly Trait[], reshaped = true): SimPlayer {
+  const level = levelOf(p.attributes, { style: p.style });
+  const less = STYLE_SPECS[p.style].attributes;
+  const more = bumpsOf(traits, 'attributes');
+  const shape = asAttributes(ATTRIBUTES.map((k) => p.attributes[k] + (reshaped ? (more[k] ?? 0) - (less[k] ?? 0) : 0)));
+  const off = attributeLevel(level) + talentOf({ style: p.style, traits }, level) - strengthOf(shape, level);
+  return { ...p, traits, attributes: raised(shape, off) };
 }
 
 /** Somebody without any profile: every attribute at the level's average. */
@@ -200,10 +232,28 @@ export function plainPlayer(id: string, rating: number, side: Side = 'left'): Si
   return { id, name: id, rating, attributes, style: 'allRounder', side, leftHanded: false, backhandGap: 0.25 };
 }
 
-/** The way a player thinks follows from level and style. */
+/** What somebody likes and doesn't like, with all their traits together. */
+function likingsOf(traits: readonly Trait[]): Pick<StyleSpec, 'taste' | 'bold' | 'rush' | 'netDepth'> {
+  const taste: Partial<Record<Shot, number>> = {};
+  const all = { taste, bold: 0, rush: 0, netDepth: STYLE_SPECS.allRounder.netDepth };
+  for (const t of traits) {
+    const spec = TRAIT_SPECS[t];
+    for (const [shot, v] of Object.entries(spec.taste ?? {}) as [Shot, number][]) taste[shot] = (taste[shot] ?? 0) + v;
+    all.bold += spec.bold ?? 0;
+    all.rush += spec.rush ?? 0;
+    all.netDepth += spec.depth ?? 0;
+  }
+  return all;
+}
+
+/** What 20 points of choosing well are: this much less misjudgement, more of the shots there are that they think of, and of the eye of a master. */
+const CHOOSES = { noise: 0.25, sight: 0.08, sharp: 0.16 };
+
+/** The way a player thinks follows from their level and from what they are known for. */
 export function mindOf(p: SimPlayer): Mind {
   const w = wisdomOf(p.level ?? p.rating);
-  const spec = STYLE_SPECS[p.style];
+  const spec = p.traits ? likingsOf(p.traits) : STYLE_SPECS[p.style];
+  const good = qualitiesOf(p).choice / 20;
   const raw = 1 - w;
   const taste: Partial<Record<Shot, number>> = { ...spec.taste };
   // An 8 smashes balls he shouldn't.
@@ -211,9 +261,9 @@ export function mindOf(p: SimPlayer): Mind {
   taste.kick = (taste.kick ?? 0) + 0.05 * raw;
   const flair = flairOf(p);
   return {
-    noise: (0.116 + 0.033 * raw) * (flair ? flair.noise : 1),
-    sight: 0.59 - 0.13 * raw,
-    sharp: sharpnessOf(p.level ?? p.rating),
+    noise: (0.116 + 0.033 * raw) * (flair ? flair.noise : 1) * Math.exp(-CHOOSES.noise * good),
+    sight: 0.59 - 0.13 * raw + CHOOSES.sight * good,
+    sharp: Math.max(0, Math.min(1, sharpnessOf(p.level ?? p.rating) + CHOOSES.sharp * good)),
     taste,
     bold: spec.bold + 0.015 * raw,
     rush: Math.max(-0.04, spec.rush + 0.05 * raw),

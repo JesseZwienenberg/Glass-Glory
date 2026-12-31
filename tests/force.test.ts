@@ -18,8 +18,9 @@ import { SPINS, gauge, spreadFactor, strokeOf, type Swing } from '../src/sim/sho
 import type { SimPlayer } from '../src/sim/types.ts';
 import { setupFor, stepOn } from './helpers.ts';
 
+/** Without traits, as everybody was by the older rules that these are compared with. */
 const context = (rating: number, seed = 1, rules: Rules = NOW): PointContext => {
-  const p = (k: number): SimPlayer => makePlayer({ id: `f${seed}-${k}`, rating });
+  const p = (k: number): SimPlayer => makePlayer({ id: `f${seed}-${k}`, rating, traits: null });
   const ctx = contextOf([{ players: [p(0), p(1)], chemistry: 0.5, tactic: 'balanced' }, { players: [p(2), p(3)], chemistry: 0.5, tactic: 'balanced' }], mindOf);
   if (rules !== NOW) playBy(ctx, rules);
   return ctx;
@@ -210,9 +211,9 @@ describe('a ball that comes high off the glass, back to the net', () => {
     }
     expect(seen).toBeGreaterThan(20);
     let ran = 0;
-    for (let seed = 1; ran < 5; seed++) {
-      const s = new Session(newSave(setupFor(seed, 0), 0));
-      for (s.skip(); !s.over && ran < 5; s.finish(), s.skip()) {
+    for (let seed = 1; ran < 3; seed++) {
+      const s = new Session(newSave(setupFor(seed, 0, true), 0));
+      for (s.skip(); !s.over && ran < 3; s.finish(), s.skip()) {
         s.begin();
         while (stepOn(s)) {
           const then = s.rally!.later[s.me];

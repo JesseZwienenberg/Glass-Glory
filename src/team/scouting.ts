@@ -1,10 +1,11 @@
 /** What we know about somebody, and what we have to guess. */
 import { attributeLevel, talentOf } from '../sim/players.ts';
+import type { Trait } from '../sim/traits.ts';
 import { ATTRIBUTES, type Attribute, type Attributes, type SimPair } from '../sim/types.ts';
 import { clamp, round3 } from './squad.ts';
 import type { Knowledge, SimPlayer } from './types.ts';
 
-/** From this much knowledge on, you have seen somebody play often enough to name the style. */
+/** From this much knowledge on, you have seen somebody play often enough to know what they are known for. */
 export const KNOWS_STYLE = 0.25;
 const KNOWS_NOTES = [0.4, 0.55, 0.7, 0.85] as const;
 
@@ -35,19 +36,23 @@ export function notesOn(p: SimPlayer, known: number): ScoutNote[] {
  */
 export const AT_HOME = 0.9;
 
+const NONE: readonly Trait[] = [];
 /**
  * The player as we picture them: average for the rating where we have not looked yet.
  * Estimates are made with this picture, so they never give away a secret.
  */
 export function pictured(p: SimPlayer, known: number): SimPlayer {
   const style = known >= KNOWS_STYLE ? p.style : 'allRounder';
-  const base = attributeLevel(p.rating) + talentOf(style, p.rating) + AT_HOME;
+  // Until then nobody is known for anything.
+  const traits = p.traits && (known >= KNOWS_STYLE ? p.traits : NONE);
+  const base = attributeLevel(p.rating) + talentOf({ style, ...(traits ? { traits } : {}) }, p.rating) + AT_HOME;
   const attributes = {} as Attributes;
   for (const k of ATTRIBUTES) attributes[k] = base + (p.attributes[k] - base) * known;
   return {
     ...p,
     attributes,
     style,
+    ...(traits ? { traits } : {}),
     level: p.rating + ((p.level ?? p.rating) - p.rating) * known,
     leftHanded: known > 0 && p.leftHanded,
     backhandGap: 0.25 + (p.backhandGap - 0.25) * known,

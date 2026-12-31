@@ -22,7 +22,7 @@ const LINGER = 1.5;
 const LEFT = [false, true, true, false];
 /** Every point of a match, in order. */
 function films(seed: number, level: number): Film[] {
-  const setup = friendly(RIVALS[seed % RIVALS.length]!, 'allRounder', 'balanced', seed * 77, level);
+  const setup = friendly(RIVALS[seed % RIVALS.length]!, [], 'balanced', seed * 77, level);
   setup.pairs.forEach((pair, i) => pair.players.forEach((p, k) => (p.leftHanded = LEFT[i * 2 + k]!)));
   const m = new Match(setup);
   const out: Film[] = [];

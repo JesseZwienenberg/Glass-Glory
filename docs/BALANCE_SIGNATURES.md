@@ -25,9 +25,9 @@ From 56000 matches with a random set of four, each with its upside and its price
 | Vanishing Act | +0.13 ± 0.05 | +0.74 ± 0.07 | −0.61 | pass | +0.1 | +0.1 | +0.3 | −0.2 | −0.1 | +0.2 | +0.6 | +0.1 | 22% |
 | Shadow | +0.12 ± 0.05 | +0.53 ± 0.07 | −0.41 | pass | +0.1 | +0.3 | +0.1 | +0.1 | +0.3 | +0.3 | +0.1 | +0.2 | 7% |
 | First Strike | +0.12 ± 0.05 | +0.68 ± 0.07 | −0.56 | pass | +0.1 | +0.1 | +0.1 | +0.2 | +0.3 | −0.1 | +0.0 | +0.1 | 12% |
-| Ice Cold | +0.12 ± 0.05 | +0.74 ± 0.07 | −0.62 | pass | +0.3 | +0.1 | +0.3 | −0.1 | +0.1 | +0.1 | −0.1 | +0.2 | 23% |
+| Cold Blood | +0.12 ± 0.05 | +0.74 ± 0.07 | −0.62 | pass | +0.3 | +0.1 | +0.3 | −0.1 | +0.1 | +0.1 | −0.1 | +0.2 | 23% |
 | Foul Weather | +0.11 ± 0.05 | +0.70 ± 0.07 | −0.58 | pass | +0.3 | +0.1 | +0.3 | −0.1 | +0.1 | +0.1 | −0.1 | +0.2 | 17% |
-| Glass Whisperer | +0.10 ± 0.05 | +0.54 ± 0.07 | −0.44 | pass | +0.4 | −0.1 | +0.2 | −0.1 | −0.1 | +0.3 | +0.1 | +0.1 | 13% |
+| Double Glass | +0.10 ± 0.05 | +0.54 ± 0.07 | −0.44 | pass | +0.4 | −0.1 | +0.2 | −0.1 | −0.1 | +0.3 | +0.1 | +0.1 | 13% |
 | Big Mouth | +0.08 ± 0.05 | +0.63 ± 0.07 | −0.55 | pass | +0.3 | +0.1 | +0.2 | −0.1 | +0.1 | +0.1 | −0.1 | +0.1 | 5% |
 | Long Arm | +0.07 ± 0.05 | +0.66 ± 0.07 | −0.60 | pass | +0.1 | +0.2 | +0.1 | +0.1 | +0.3 | +0.3 | +0.0 | +0.1 | 8% |
 | Long Story | +0.06 ± 0.05 | +0.68 ± 0.07 | −0.62 | pass | +0.3 | +0.2 | +0.1 | +0.1 | +0.1 | +0.2 | −0.1 | +0.1 | 4% |
@@ -45,11 +45,11 @@ Everybody with the four that suit them best out of all of them, played for real:
 
 |  | Points | Added up |  | Matches won | Most often |
 | --- | --- | --- | --- | --- | --- |
-| The wall | +2.36 ± 0.17 | +2.02 | pass | 47% to 68% | Diesel 64%, Ice Cold 47%, Glass Whisperer 37%, Foul Weather 36%, Moonball 25% |
+| The wall | +2.36 ± 0.17 | +2.02 | pass | 47% to 68% | Diesel 64%, Cold Blood 47%, Double Glass 37%, Foul Weather 36%, Moonball 25% |
 | Net hunter | +2.07 ± 0.17 | +2.12 | pass | 47% to 65% | Nose to the Net 77%, Dead Corner 43%, Dead Fish 39%, Diesel 35%, Same Old Swing 27% |
-| The lobber | +2.42 ± 0.17 | +2.01 | pass | 45% to 69% | Moonball 59%, Low Blow 53%, Ice Cold 38%, Vanishing Act 34%, Diesel 33% |
+| The lobber | +2.42 ± 0.17 | +2.01 | pass | 45% to 69% | Moonball 59%, Low Blow 53%, Cold Blood 38%, Vanishing Act 34%, Diesel 33% |
 | The bomber | +3.08 ± 0.17 | +2.13 | **miss** | 44% to 68% | Heavy Hand 97%, Broken Record 36%, Diesel 33%, Dead Corner 29%, Over the Fence 25% |
 | Ex-tennis player | +2.35 ± 0.17 | +2.15 | pass | 48% to 70% | Broken Record 66%, Heavy Hand 40%, Diesel 35%, Dead Corner 26%, First Strike 26% |
-| Counterpuncher | +2.49 ± 0.17 | +2.06 | **miss** | 47% to 67% | Eagle Eye 67%, Head Start 62%, Diesel 40%, Low Blow 24%, Glass Whisperer 22% |
+| Counterpuncher | +2.49 ± 0.17 | +2.06 | **miss** | 47% to 67% | Eagle Eye 67%, Head Start 62%, Diesel 40%, Low Blow 24%, Double Glass 22% |
 | The magician | +2.61 ± 0.17 | +2.27 | **miss** | 44% to 65% | Low Blow 93%, Vanishing Act 78%, Dead Corner 45%, Nose to the Net 42%, Same Old Swing 24% |
 | All-rounder | +2.06 ± 0.17 | +1.93 | pass | 42% to 58% | Diesel 41%, Dead Corner 32%, Nose to the Net 31%, Heavy Hand 29%, Low Blow 29% |

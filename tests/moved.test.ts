@@ -17,7 +17,7 @@ import { setupFor } from './helpers.ts';
 import './on-disk.ts';
 
 const context = (rating: number): PointContext => {
-  const p = (k: number) => makePlayer({ id: `t${k}`, rating });
+  const p = (k: number) => makePlayer({ id: `t${k}`, rating, traits: null });
   return contextOf([{ players: [p(0), p(1)], chemistry: 0.5, tactic: 'balanced' }, { players: [p(2), p(3)], chemistry: 0.5, tactic: 'balanced' }], mindOf);
 };
 /** Every ball of `n` points out of matches, right before it is played. */

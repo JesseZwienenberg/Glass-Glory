@@ -54,7 +54,11 @@ test('the trial starts with my own serve, and is one tiebreak to ten', () => {
 });
 
 test('the first lessons always come first, whatever the engine does with the rally', () => {
-  for (const { told } of evenings) expect(told.filter((id) => id !== 'danger').slice(0, 4)).toEqual(['serve', 'aim', 'shot', 'power']);
+  const first = evenings.map(({ told }) => told.filter((id) => id !== 'danger'));
+  for (const ids of first) expect(ids.slice(0, 3)).toEqual(['serve', 'aim', 'shot']);
+  // A ball that is tapped out has no power to choose: one in 80 evenings has one right there, and hears about the partner before it.
+  for (const ids of first) expect(ids.slice(0, 5)).toContain('power');
+  expect(first.filter((ids) => ids[3] === 'power').length).toBeGreaterThan(75);
 });
 
 test('almost everything is told in one evening, and it is winnable without knowing anything', () => {

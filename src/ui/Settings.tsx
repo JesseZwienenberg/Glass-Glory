@@ -3,7 +3,9 @@ import { useState } from 'preact/hooks';
 import { COURTS, courtOf } from '../data/courts.ts';
 import { TEMPOS, change, isCalm, settings, type Tempo } from '../app/settings.ts';
 import type { Play } from '../app/play.ts';
-import { file, giveUp, helpOpen, play, playTrial, saved, screen, settingsOpen, stuck, theDirector } from '../app/state.ts';
+import { ME, file, giveUp, helpOpen, host, peopleOf, play, playTrial, saved, screen, settingsOpen, stuck, theDirector, type OnCourt } from '../app/state.ts';
+import { exhibition } from '../app/exhibition.ts';
+import { knownFor } from '../data/traits.ts';
 import { unsaved } from '../app/store.ts';
 import { offlineReady } from '../app/update.ts';
 import { leaveMatch } from './Match.tsx';
@@ -12,6 +14,7 @@ import { useBack } from './back.ts';
 import { Saves } from './Saves.tsx';
 import { Close } from './icons.tsx';
 import { Outfits } from './Outfits.tsx';
+import { PlayersSlip } from './Players.tsx';
 
 function Switch({ on, set, children }: { on: boolean; set: (v: boolean) => void; children: ComponentChildren }) {
   return (
@@ -57,18 +60,33 @@ function Known({ p }: { p: Play }) {
   );
 }
 
+/** Everybody of a match in which nobody has secrets: a friendly that I play or watch. */
+function onCourt(): OnCourt[] | null {
+  if (screen.value === 'watch') return exhibition.value && peopleOf(exhibition.value.setup, ME);
+  const f = file.value;
+  return screen.value === 'match' && f && !host.value ? peopleOf(f.save.setup, f.save.me) : null;
+}
+
 export function Settings() {
   const s = settings.value;
+  const [looking, setLooking] = useState(false);
+  const people = onCourt();
   const close = (): void => {
     settingsOpen.value = false;
   };
-  useBack(close, LAYER.menu);
+  useBack(looking ? undefined : close, LAYER.menu);
+  if (looking && people) return <PlayersSlip people={people} close={() => setLooking(false)} />;
   return (
     <div class="overlay" onClick={(e) => e.target === e.currentTarget && close()}>
       <div class="settings" role="dialog" aria-modal="true" aria-label="Settings">
         <header><h2>Settings</h2><button type="button" class="tool" aria-label="Close" onClick={close}><Close /></button></header>
         {screen.value === 'home' && <Learn />}
-        {screen.value === 'match' && play.value && <Known p={play.value} />}
+        {people ? (
+          <button type="button" class="known" onClick={() => setLooking(true)}>
+            {people.filter((p) => p.role !== 'me').map((p) => <span key={p.player.id} class={p.role}><b>{p.name}</b> {knownFor(p.player)}</span>)}
+            <small>All stats and traits</small>
+          </button>
+        ) : screen.value === 'match' && play.value && <Known p={play.value} />}
         <div class="choice" role="group" aria-label="Court">
           <span>Court</span>
           <div class="courts">

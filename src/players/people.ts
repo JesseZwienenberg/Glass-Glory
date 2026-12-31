@@ -1,9 +1,12 @@
 /** Turns the listings of a source into players, and fills up with invented ones. Pure. */
 import { withSquad } from '../career/clubs.ts';
 import type { Career } from '../career/types.ts';
-import { makePlayer } from '../sim/players.ts';
+import { attributesFor, makePlayer } from '../sim/players.ts';
+import { hashText } from '../sim/rng.ts';
+import { styleFrom, type Trait } from '../sim/traits.ts';
 import type { Attributes, Side, SimPlayer, Style } from '../sim/types.ts';
 import type { Newcomer } from '../team/recruit.ts';
+import { withStats, type StatsByHand } from './byHand.ts';
 import { InventedPlayerSource, type Listing, type PlayerSource } from './source.ts';
 
 /** What I have decided about somebody by hand. The rest follows from their id and rating. */
@@ -12,6 +15,11 @@ export interface ByHand {
   side?: Side;
   style?: Style;
   leftHanded?: boolean;
+  /** What they are known for. Without it that is drawn like everything else. */
+  traits?: readonly Trait[];
+  /** Any of the stats, from 0 to 100, as on the screens. The rest is drawn, and moves a little so that the rating stays honest. */
+  stats?: StatsByHand;
+  /** The numbers behind them, for whoever wants exactly those. */
   attributes?: Partial<Attributes>;
 }
 
@@ -24,8 +32,10 @@ const TRIES = 40;
 
 /** The player with some things changed by hand. */
 export function retouched(p: SimPlayer, hand: ByHand): SimPlayer {
-  const { attributes, ...rest } = hand;
-  const next: SimPlayer = { ...p, ...rest, attributes: { ...p.attributes } };
+  const { attributes, stats, traits, ...rest } = hand;
+  // Other traits come with other stats, at the same level.
+  const base = traits ? { ...p, traits, attributes: attributesFor(p.rating, { style: hand.style ?? styleFrom(traits), traits }, hashText(p.id)), style: hand.style ?? styleFrom(traits) } : p;
+  const next: SimPlayer = withStats({ ...base, ...rest, attributes: { ...base.attributes } }, stats ?? {});
   for (const [k, v] of Object.entries(attributes ?? {})) next.attributes[k as keyof Attributes] = Math.max(1, Math.min(99, v));
   return next;
 }
