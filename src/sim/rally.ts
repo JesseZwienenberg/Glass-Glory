@@ -1,5 +1,5 @@
 import { sideOf, zoneOf, type PointContext, type Seat } from './context.ts';
-import { FOLLOWS, Contact, FLIES, KINDS, Kind, followTo, awaits, findContacts, placeFor, scrambled, standAt, type ContactKind } from './contact.ts';
+import { FOLLOWS, FRESH, Contact, FLIES, KINDS, Kind, followTo, awaits, findContacts, placeFor, scrambled, standAt, type ContactKind } from './contact.ts';
 import { HALF_WIDTH, facing, partnerOf, teamOf, type Team } from './court.ts';
 import { CRAFT, Rules } from './craft.ts';
 import { AS_USUAL, BACK, COVER, DASH, dashedAt, LOOKOUT, MID, NET, SHORT_LOB, TOGETHER, coverSpot, hasCalled, heldLine, homeOf, lineAfter, lineDepth, spotX, type Called, type Line, type Shout } from './formation.ts';
@@ -27,6 +27,7 @@ import {
   type Spread,
   type Stroke,
   WORN,
+  MOVED,
 } from './shots.ts';
 import type { Risk, Shot } from './types.ts';
 
@@ -382,6 +383,8 @@ export class Rally {
   private readonly stands: (Line | null)[] = [null, null, null, null];
   /** How many balls in a row each pair has only just got back, see `WORN`. */
   readonly worn: [number, number] = [0, 0];
+  /** For every player how many balls in a row they have just had to run for, or `FRESH` when their partner played the last one of their pair: see `MOVED`. */
+  readonly chased = new Int32Array(4).fill(FRESH);
   /** Metres that the pair at the net steps in behind their last ball. */
   private closer = 0;
   /** Where they would be without a call, and whether everybody can see that their ball is going to be smashed. */
@@ -414,6 +417,7 @@ export class Rally {
     this.lastZone.fill(-1);
     this.lastSide.fill(-1);
     this.worn.fill(0);
+    this.chased.fill(FRESH);
     this.surprise = 1;
     this.between = 0;
     this.doubt = 0;
@@ -463,6 +467,7 @@ export class Rally {
     this.wish.set(o.wish);
     this.aims.set(o.aims);
     this.lastSide.set(o.lastSide);
+    this.chased.set(o.chased);
     for (let k = 0; k < 2; k++) {
       Object.assign(this.called[k]!, o.called[k]!);
       this.fromBack[k] = o.fromBack[k]!;
@@ -660,6 +665,10 @@ export class Rally {
     this.incoming = ch.shot;
     this.loose = this.contacts[ch.contact]!.lunge > 0;
     if (ctx.rules >= Rules.Tapped) this.worn[team] = Math.min(WORN.most, (this.worn[team] + 1) * inFull((scrambled(c) - WORN.from) / (WORN.to - WORN.from)));
+    if (ctx.rules >= Rules.Moved) {
+      this.chased[h] = c.moved > MOVED.counts ? Math.max(0, this.chased[h]!) + 1 : 0;
+      this.chased[partnerOf(h)] = FRESH;
+    }
     const lob = isLob(stroke.spec);
     if (-c.y * dir > 6 && !serving) {
       this.fromBack[team] = this.fromBack[team]! + 1;
@@ -1066,6 +1075,7 @@ export class Rally {
       if (!c.ok) continue;
       c.heavy = heavy;
       c.worn = this.worn[teamOf(i)];
+      c.chased = this.chased[i]!;
       gauge(player, c, this.ctx.rules);
     }
     return best;
@@ -1099,6 +1109,7 @@ export class Rally {
       if (!c.ok) continue;
       c.heavy = heavy;
       c.worn = this.worn[teamOf(mate)];
+      c.chased = this.chased[mate]!;
       gauge(player, c, this.ctx.rules);
     }
     this.move(mate, b);
@@ -1364,6 +1375,7 @@ export class Rally {
       if (o.ok) {
         o.heavy = stroke.heavy;
         o.worn = this.worn[team];
+        o.chased = this.chased[taker]!;
         this.contacts[k]!.copy(gauge(seats[taker]!.player, o, ctx.rules));
         if (o.comfort > bestScore) {
           bestScore = o.comfort;

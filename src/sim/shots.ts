@@ -1,5 +1,5 @@
 import { GATE, HALF_LENGTH, HALF_WIDTH, facing, netHeight, sideFenceHeight, sideGlassHeight } from './court.ts';
-import { ARM, BY_NET, HOOK, Kind, LEAP, PREPARED, atFoot, awkwardOf, boastable, hardOf, jamOf, lowOf, midwayOf, pinnedOf, pressedOf, rushOf, scrambled, type Contact } from './contact.ts';
+import { ARM, BY_NET, FRESH, HOOK, Kind, LEAP, PREPARED, atFoot, awkwardOf, boastable, hardOf, jamOf, lowOf, midwayOf, pinnedOf, pressedOf, rushOf, scrambled, type Contact } from './contact.ts';
 import { CRAFT, NOW, Rules, averageOf, besides, dialsOf, greenIn, greenOf } from './craft.ts';
 import { freeFlight, type Launch, type Physics } from './physics.ts';
 import { NONE, qualitiesOf, qualityIn, type Qualities } from './qualities.ts';
@@ -700,6 +700,7 @@ export function gauge(p: SimPlayer, c: Contact, rules: Rules = NOW): Contact {
   c.loose = 0;
   c.hasty = 0;
   c.floats = 0;
+  c.moved = 0;
   c.flair = flairOf(p);
   if (c.kind === Kind.Serve) return c;
   const a = p.attributes;
@@ -791,8 +792,17 @@ export function gauge(p: SimPlayer, c: Contact, rules: Rules = NOW): Contact {
     const nth = c.worn - WORN.first;
     const much = nth * Math.min(1, scrambled(c));
     c.pressed = Math.min(1, c.pressed * (1 + WORN.more * nth));
-    c.floats = Math.max(c.floats, WORN.up * much);
-    m *= 1 + WORN.wide * much;
+    const { up, wide } = rules >= Rules.Moved ? WORN : WORN.before;
+    c.floats = Math.max(c.floats, up * much);
+    m *= 1 + wide * much;
+  }
+  if (rules >= Rules.Moved && runsFor(c)) {
+    c.moved = movedOf(c.ran, c.slack, c.chased);
+    const eased = 1 - MOVED.stands * standsOf(c.ran, c.slack);
+    c.floats = Math.max(c.floats, MOVED.up * c.moved);
+    c.rise = Math.max(c.rise * eased, dials.pinned.rise * c.pinned, MOVED.rise * c.moved);
+    c.pressed = Math.max(c.pressed * eased, Math.min(1, MOVED.pressed * c.moved));
+    m = (1 + (m - 1) * eased) * (1 + MOVED.wide * c.moved);
   }
   if (rules >= Rules.Home && c.kind === Kind.Overhead) c.unready = Math.min(1, Math.max(0, (READY.from - c.comfort) / (READY.from - READY.to), c.scant / READY.scant));
   if (rules >= Rules.Hammer && c.kind === Kind.Overhead) c.loaded = (rules >= Rules.Returns ? LOADED.more : LOADED.before) * (Math.max(0, 1 - green / LOADED.green) * (1 - c.unready));
@@ -836,7 +846,20 @@ export function gauge(p: SimPlayer, c: Contact, rules: Rules = NOW): Contact {
  * a point, or that they force such a bad return that it is an easy tap out or easy smash"). `Rally.worn` counts them, up to `most`: a ball that is a scramble for less than `from` starts all over, and one for more than `to` counts in full. The second one is
  * still theirs (`first`); for every one after that the next is that much `more` of a scramble, comes `up` metres higher over the net, and is `wide` harder to hit well.
  */
-export const WORN = { from: 0.15, to: 0.45, most: 3, first: 1, more: 0.8, up: 0.8, wide: 2.5 };
+export const WORN = { from: 0.15, to: 0.45, most: 3, first: 1, more: 0.8, before: { up: 0.8, wide: 2.5 }, up: 0.6, wide: 1 };
+/**
+ * Whoever has to run for a ball plays it on the run, and whoever has it come to them has all the time to set themselves (Jesse: "it should be made strong to play where the opponent is not standing, because he has to move before he can play the ball"). A run
+ * counts `from` so many metres and in full from `to`, as long as they are only just there: with `ample` seconds to spare they have stopped again, with `scant` or less they are still going. Every ball in a row that the same one has to run for counts that much
+ * `more`, up to `most` ("and then to the corner again because then he will need to move again"), and it counts for nothing when their partner played the last one, because then they had the time to get set. What it costs in full: that much `wide`r, `up` metres
+ * higher over the net every time and up to `rise` more by bad luck, and as much of a scramble as a ball that is `pressed` so much. A ball within `still` metres of where they stand is an easy one, when they have `calm` seconds for it: it is what they make of it.
+ */
+export const MOVED = { from: 1.4, to: 2.7, scant: 0.7, ample: 1.4, wide: 1, up: 1, rise: 1.1, pressed: 0.8, stands: 1, still: 1.2, calm: 0.4, more: 0.5, most: 1.6, counts: 0.3 };
+export const movedOf = (ran: number, slack: number, chased: number): number =>
+  chased === FRESH ? 0 : Math.min(MOVED.most, unit((ran - MOVED.from) / (MOVED.to - MOVED.from)) * unit((MOVED.ample - slack) / (MOVED.ample - MOVED.scant)) * (1 + MOVED.more * chased));
+/** How much they could stay where they were for it, 0 to 1. */
+export const standsOf = (ran: number, slack: number): number => unit((MOVED.from - ran) / (MOVED.from - MOVED.still)) * unit(slack / MOVED.calm);
+const unit = (v: number): number => (v < 0 ? 0 : v > 1 ? 1 : v);
+const runsFor = (c: Contact): boolean => !c.served && (c.kind === Kind.Ground || c.kind === Kind.Glass || c.kind === Kind.High);
 /** How much a last long step costs: what it asks of them at the least, up to all of it at the end of their reach. */
 export const lungeOf = (c: Contact): number => (c.lunge > 0 ? CRAFT.lunge.least + (1 - CRAFT.lunge.least) * c.lunge : 0);
 /** Outside nobody has a line to go by, and they come running. */

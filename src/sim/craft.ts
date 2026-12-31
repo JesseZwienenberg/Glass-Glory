@@ -153,9 +153,11 @@ export const Rules = {
   Sharp: 60,
   /** A weak ball that hangs above the net is one to step in for: whoever stands at the net meets it right behind it, before it drops, and taps it down and out over the side. See `HANGS`. */
   Tapped: 61,
+  /** A ball that somebody has to run for is harder to play well than one that comes to them, so the open side of the court is worth aiming at: see `MOVED`. */
+  Moved: 63,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
-export const NOW: Rules = Rules.Tapped;
+export const NOW: Rules = Rules.Moved;
 
 /** The average attribute of a level 8 and of the very best, a level 0. */
 const NOVICE = 41;
