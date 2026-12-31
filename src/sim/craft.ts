@@ -147,9 +147,11 @@ export const Rules = {
   Settled: 57,
   /** A pair at the back goes up when the two at the net have to let the ball through and play it from behind, instead of only when their own stroke was one to walk up behind: see `OPENED`. */
   Opened: 58,
+  /** The best players think of nearly every shot there is, hardly misjudge any and see an option as a whole instead of by a rule of thumb: see `insight.ts` and `SHARP`. */
+  Sharp: 60,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
-export const NOW: Rules = Rules.Opened;
+export const NOW: Rules = Rules.Sharp;
 
 /** The average attribute of a level 8 and of the very best, a level 0. */
 const NOVICE = 41;

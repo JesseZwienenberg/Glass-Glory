@@ -1,0 +1,79 @@
+/** How the very best judge a ball (`Rules.Sharp`, `insight.ts`). */
+import { describe, expect, test } from 'vitest';
+import { contextOf, playBy, type PointContext } from '../src/sim/context.ts';
+import { teamOf } from '../src/sim/court.ts';
+import { NOW, Rules } from '../src/sim/craft.ts';
+import { LOOKS, insight, seen } from '../src/sim/insight.ts';
+import { INSIGHT } from '../src/sim/insightWeights.ts';
+import { makePlayer, mindOf, sharpnessOf } from '../src/sim/players.ts';
+import { decide, notice } from '../src/sim/policy.ts';
+import { Rally, newChoice, type Choice } from '../src/sim/rally.ts';
+import { hash } from '../src/sim/rng.ts';
+
+const context = (rating: number, seed = 1, rules: Rules = NOW): PointContext => {
+  const p = (k: number) => makePlayer({ id: `e${seed}-${k}`, rating });
+  const ctx = contextOf([{ players: [p(0), p(1)], chemistry: 0.5, tactic: 'balanced' }, { players: [p(2), p(3)], chemistry: 0.5, tactic: 'balanced' }], mindOf);
+  if (rules !== NOW) playBy(ctx, rules);
+  return ctx;
+};
+/** Takes the eye away from one of the pairs. */
+const dull = (ctx: PointContext, team: number): PointContext => {
+  for (const s of ctx.seats) if (teamOf(s.index) === team) s.mind = { ...s.mind, sharp: 0 };
+  return ctx;
+};
+/** Plays `n` points and shows every choice. */
+const play = (n: number, rating: number, look: (r: Rally, ch: Choice) => void, of = (g: number) => context(rating, g >> 1)): Rally[] => {
+  const ch = newChoice();
+  return Array.from({ length: n }, (_, g) => {
+    const r = new Rally(of(g)).start(hash(g, 60), g % 4, g % 2 === 0);
+    while (!r.over) {
+      decide(r, ch);
+      look(r, ch);
+      r.play(ch);
+    }
+    return r;
+  });
+};
+const nothing = (): void => undefined;
+
+describe('a master\'s eye', () => {
+  test('the best have all of it, and it fades with the level', () => {
+    expect(sharpnessOf(0)).toBe(1);
+    for (let level = 0; level < 8; level += 0.5) expect(sharpnessOf(level + 0.5)).toBeLessThanOrEqual(sharpnessOf(level));
+    expect(sharpnessOf(8)).toBe(0);
+    expect(mindOf(makePlayer({ id: 'x', rating: 0 })).sharp).toBe(1);
+  });
+
+  test('the network fits what it looks at', () => {
+    const { sizes, layers } = INSIGHT;
+    expect(sizes[0]).toBe(LOOKS);
+    expect(sizes[sizes.length - 1]).toBe(1);
+    layers.forEach((l, k) => expect(l).toHaveLength((sizes[k]! + 1) * sizes[k + 1]!));
+    let looked = 0;
+    play(8, 0, (r, ch) => {
+      if (ch.shot === 'serve' || !notice(r, ch)) return;
+      looked++;
+      for (const v of seen) expect(Math.abs(v)).toBeLessThanOrEqual(3);
+      expect(Number.isFinite(insight())).toBe(true);
+    });
+    expect(looked).toBeGreaterThan(20);
+  });
+
+  test('it wins a lot of points for a pair of level 0', () => {
+    let won = 0;
+    const n = 1200;
+    play(n, 0, nothing, (g) => dull(context(0, g >> 2), (g >> 1) % 2)).forEach((r, g) => { if (r.winner !== (g >> 1) % 2) won++; });
+    expect(won / n).toBeGreaterThan(0.6);
+  });
+
+  test('the same ball gives the same choice, and by the rules of before nobody has it', () => {
+    const list = (rules: Rules, eye: boolean): string[] => {
+      const out: string[] = [];
+      play(12, 0, (_, ch) => out.push(JSON.stringify(ch)), (g) => (eye ? context(0, g, rules) : dull(dull(context(0, g, rules), 0), 1)));
+      return out;
+    };
+    expect(list(NOW, true)).toEqual(list(NOW, true));
+    expect(list(NOW, true)).not.toEqual(list(NOW, false));
+    expect(list(Rules.Opened, true)).toEqual(list(Rules.Opened, false));
+  });
+});

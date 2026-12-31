@@ -136,6 +136,9 @@ export function flairIn(p: Pick<SimPlayer, 'attributes' | 'style'>): number {
 /** 0 for a beginner, 1 for a level 1, and a little more for the few above that. */
 export const wisdomOf = (rating: number): number => Math.max(0, (8.6 - Math.max(LEVELS.best, rating)) / 7.6);
 
+/** How much of a master's eye somebody of this level has: all of it at level 0, a bit less with every level after it, and nothing at level 8. */
+export const sharpnessOf = (rating: number): number => Math.max(0, 1 - Math.max(LEVELS.best, rating) / LEVELS.bottom);
+
 const clamp = (v: number): number => Math.max(1, Math.min(99, v));
 
 /** The same with this much more of everything. */
@@ -205,6 +208,7 @@ export function mindOf(p: SimPlayer): Mind {
   return {
     noise: (0.116 + 0.033 * raw) * (flair ? flair.noise : 1),
     sight: 0.59 - 0.13 * raw,
+    sharp: sharpnessOf(p.level ?? p.rating),
     taste,
     bold: spec.bold + 0.015 * raw,
     rush: Math.max(-0.04, spec.rush + 0.05 * raw),

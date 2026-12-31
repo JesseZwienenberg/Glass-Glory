@@ -15,6 +15,8 @@ export interface Mind {
   noise: number;
   /** Share of the possible targets this player even thinks of. */
   sight: number;
+  /** How much of a master's eye they have, 0 to 1: see `SHARP` and `insight.ts`. Counts since `Rules.Sharp`. */
+  sharp: number;
   /** Extra appetite per shot, in the same unit. */
   taste: Partial<Record<Shot, number>>;
   /** Appetite for bold shots. */
