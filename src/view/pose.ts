@@ -188,6 +188,8 @@ const STROLL = { low: 0.012, tired: 0.02, long: 0.995, sinks: 0.1, pushes: 0.8 }
 const STOOPS = { low: 0.33, pitch: 1.2, lean: 0.24, nod: 0.5 } as const;
 /** For every metre that the hand is still too high: how much further the back bends, in radians, and the hips go down, in metres, how quickly they do, and how low hips get, as a part of how high they are. */
 const FURTHER_DOWN = { bows: 1.1, sinks: 0.6, quick: 30, lowest: 0.48 } as const;
+/** Seconds in which the arm goes on from there to the stroke with which they hit the ball to the server. */
+const COMES_UP = 0.35;
 /** And the racket goes back for it, out of the way. */
 const OUT_OF_THE_WAY: Pick<Key, 'r' | 'd' | 'elbow'> = { r: [-0.42, 0.95, -0.12], d: [-0.3, -0.25, -0.9], elbow: [-0.6, 0.2, -0.75] };
 /** How close an ankle gets to the hip at the most, as a part of how long the leg is. */
@@ -561,7 +563,8 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean): Reaching['to'] {
     if (u < first || u > last || t < (s.from ?? -Infinity)) continue;
     // It takes over bit by bit from the one before it, and for a take from how somebody stands ready. And for a ball that they didn't see coming from how they are then.
     const start = Math.max(free, s.t + first, s.from ?? -Infinity);
-    const over = heading === '' && !take && start === s.t + first ? 1 : smooth((t - start) / Math.min(0.2, Math.max(0.03, 0.6 * (s.t - start))));
+    // Whoever hits a ball to the server is still on the way up from the floor by then.
+    const over = heading === '' && !take && s.kind !== 'feed' && start === s.t + first ? 1 : smooth((t - start) / Math.min(s.kind === 'feed' ? COMES_UP : 0.2, Math.max(0.03, 0.6 * (s.t - start))));
     const before = { key, hips: hipTwist, chest: chestTwist };
     const plain = (x: Swinging): Key => ({ ...x.hit, u: 0, r: ZERO });
     const best = take ? keyOf(momentOf(take, 0), D, p.left) : null;
@@ -905,8 +908,11 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean): Reaching['to'] {
 
   // Hands. The one with the racket is where the handle is.
   const ys = (y: number): number => y * hs - low + hop + key.low * D.s;
-  j.handR.set(key.r[0] * D.s, inSwing > 0 ? key.r[1] * hs + hop * mix(key.r[1] > 1.4 ? 0 : 1 - missed.much, 1 - missed.much, trained) : ys(key.r[1]) - key.low * D.s * 0.6, key.r[2] * D.s);
-  j.handL.set(key.l[0] * D.s, inSwing > 0 ? key.l[1] * hs + hop * mix(0.6, 1, trained) : ys(key.l[1]) - key.low * D.s * 0.6, key.l[2] * D.s);
+  /** In a stroke a hand is as high as it says, and otherwise it goes down with the body. Whoever still comes up from the floor goes from one to the other. */
+  const exact = inSwing > 0 ? (heading.startsWith('feed') ? smooth(inSwing) : 1) : 0;
+  const high = (y: number, hops: number): number => mix(ys(y) - key.low * D.s * 0.6, y * hs + hop * hops, exact);
+  j.handR.set(key.r[0] * D.s, high(key.r[1], mix(key.r[1] > 1.4 ? 0 : 1 - missed.much, 1 - missed.much, trained)), key.r[2] * D.s);
+  j.handL.set(key.l[0] * D.s, high(key.l[1], mix(0.6, 1, trained)), key.l[2] * D.s);
   j.dir.set(...key.d).normalize();
   if (free > 0.01) {
     // From the shoulder, as far as the arm in the recording.

@@ -52,6 +52,8 @@ export class Exhibition {
   /** The point on court, and whether its score has been told. */
   private film: Film | null = null;
   private told = false;
+  /** They come from the last point, so there is a walk that I may not want to wait for. */
+  private strolls = false;
   /** The last point that ended. */
   private seen: Film | null = null;
   /** Where a replay goes on when I have seen enough of it. */
@@ -129,6 +131,7 @@ export class Exhibition {
 
   private walk(follows: boolean): void {
     this.phase.value = 'walk';
+    this.strolls = follows;
     this.roll(-this.director.approach(this.film!, BREATH, follows));
   }
 
@@ -184,9 +187,13 @@ export class Exhibition {
     this.rest(on);
   }
 
-  /** On to the next point. Of the one that decides the match I still see the end. */
+  /** On to the next point: while they still walk to it that is the one they walk to. Of the one that decides the match I still see the end. */
   skip(): void {
     if (this.phase.peek() === 'replay' || !this.film) return;
+    if (this.phase.peek() === 'walk' && this.strolls) {
+      this.cut(() => this.walk(false));
+      return;
+    }
     if (this.match.over) {
       if (this.told) this.done();
       else this.cut(() => {
