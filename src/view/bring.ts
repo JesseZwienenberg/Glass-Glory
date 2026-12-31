@@ -20,6 +20,8 @@ export interface Errand {
   rests: number;
   /** Where they stand to pick it up. */
   stand: P2;
+  /** How fast they go there, in m/s, once they are on their way: the next film doesn't change that. */
+  pace?: number;
   /** Who gets it and how, or null for whoever keeps it. The server has no hand free before `soonest`. */
   gives: { to: number; how: How; soonest: number } | null;
   /** Seconds that they need to turn to the server with it. */
@@ -46,6 +48,8 @@ export interface Flight {
   from: P3;
   there: number;
   at: P3;
+  /** Which way that is, from the one who gives it to the one who gets it. */
+  yaw: number;
 }
 
 /** How far in front of them somebody picks up a ball, and to the side of the free hand, in metres. */
@@ -66,6 +70,8 @@ const FALLS = 0.28;
 const FAR = 6.5;
 /** Where the racket meets it: in front of them, and to the side of the racket. */
 const MEETS = { ahead: 0.4, aside: 0.6 } as const;
+/** How far in front of them somebody lets go of a ball that they throw. */
+const LETS_GO = 0.5;
 /** How far from the body of the server it is caught, and how high. */
 const ARM = 0.42;
 const CATCH = 1.12;
@@ -79,6 +85,8 @@ const LONGEST = 1.5;
 const OVER = 0.3;
 const HEAD = 2;
 const NEAR = 0.6;
+/** Seconds that somebody waits with it for whoever stands right there, and in which steps they look. */
+const WAITS = { step: 0.1, most: 0.8 } as const;
 /** Metres that count for the way back in of somebody who is outside. */
 const OUTSIDE = 4;
 
@@ -153,33 +161,44 @@ export const doneAt = (e: Errand, arrives: number): number => {
 
 /** All of it, once it is known where everybody walks: `at` is where somebody is at a moment. */
 export function bringOf(e: Errand, arrives: number, at: (seat: number, t: number) => P2): Bring {
-  const { takes, goes, hit, leaves } = times(e, arrives);
+  const { takes, leaves, ...soon } = times(e, arrives);
   const bring: Bring = { ...e, arrives, takes, leaves, flight: null };
   if (!e.gives) return bring;
-  const { to, how } = e.gives;
+  // Whoever has their partner right in front of them waits until they have walked on.
+  for (let late = 0; late < WAITS.most; late += WAITS.step) {
+    const { flight, free } = flightOf(e, soon.goes + late, soon.hit + late, at);
+    if (free) return { ...bring, flight };
+    bring.flight ??= flight;
+  }
+  return bring;
+}
+
+/** The flight when they let go of it at `goes` and it is hit at `hit`, and whether it gets there without touching anybody. */
+function flightOf(e: Errand, goes: number, hit: number, at: (seat: number, t: number) => P2): { flight: Flight; free: boolean } {
+  const { to, how } = e.gives!;
   /** They go on while they do it. */
   const stand = at(e.seat, hit);
   let flies: number = FLIES[0];
   let end = at(to, hit + flies);
-  const towards = (): P2 => {
-    const far = Math.max(0.01, Math.hypot(end.x - stand.x, end.z - stand.z));
-    return { x: (end.x - stand.x) / far, z: (end.z - stand.z) / far };
-  };
   // The longer it is on its way, the further the server is by then.
   for (let i = 0; i < 3; i++) {
     flies = clamp(FLIES[0] + FLIES[1] * Math.hypot(end.x - stand.x, end.z - stand.z), FLIES[0], LONGEST);
     end = { ...at(to, hit + flies) };
   }
   const flight = (): Flight => {
-    const u = towards();
-    const [ahead, aside] = how === 'send' ? [MEETS.ahead, e.film.left[e.seat] ? -MEETS.aside : MEETS.aside] : [0.5, 0];
+    const [dx, dz] = [end.x - stand.x, end.z - stand.z];
+    const far = Math.max(0.01, Math.hypot(dx, dz));
+    const u = { x: dx / far, z: dz / far };
+    const [ahead, aside] = how === 'send' ? [MEETS.ahead, e.film.left[e.seat] ? -MEETS.aside : MEETS.aside] : [LETS_GO, 0];
+    // Two who stand close together don't reach past each other.
+    const k = Math.min(1, far / (ahead + ARM));
     return {
-      to, how, goes, hit, there: hit + flies, from: { x: stand.x + ahead * u.x - aside * u.z, y: how === 'send' ? HIT : THROWN, z: stand.z + ahead * u.z + aside * u.x },
-      at: { x: end.x - ARM * u.x, y: CATCH, z: end.z - ARM * u.z },
+      to, how, goes, hit, there: hit + flies, from: { x: stand.x + k * ahead * u.x - aside * u.z, y: how === 'send' ? HIT : THROWN, z: stand.z + k * ahead * u.z + aside * u.x },
+      at: { x: end.x - k * ARM * u.x, y: CATCH, z: end.z - k * ARM * u.z }, yaw: Math.atan2(u.x, u.z),
     };
   };
   const clears = (f: Flight): boolean => {
-    for (let k = 0.05; k < 0.96; k += 0.05) {
+    for (let k = 0; k < 0.96; k += 0.05) {
       const t = hit + k * flies;
       const p = through(f, f.from, t);
       if (Math.abs(p.z) < Math.abs(f.at.z - f.from.z) * 0.03 && f.at.z * f.from.z < 0 && p.y < netHeight(p.x) + OVER) return false;
@@ -198,8 +217,7 @@ export function bringOf(e: Errand, arrives: number, at: (seat: number, t: number
     end = { ...at(to, hit + flies) };
     f = flight();
   }
-  bring.flight = f;
-  return bring;
+  return { flight: f, free: clears(f) };
 }
 
 /** Where the ball is on its way through the air, when it set off at `from`. */

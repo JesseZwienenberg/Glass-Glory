@@ -58,6 +58,8 @@ const BODY = 0.45;
 const CORNER = 0.4;
 /** A shorter way than this is a step back or aside, with the eyes on the net. */
 const SHORT = 1.7;
+/** Seconds. */
+const BLINK = 0.1;
 /** So many metres from where they stop on the way they are there. */
 const THERE = 0.07;
 const TICK = 1 / 30;
@@ -295,15 +297,18 @@ const homeFor = (hurry: number) => (at: P2, on: readonly P2[]): number => Math.m
 function fetching(e: Errand, start: Step, from: number, gate: readonly P2[], on: readonly P2[], pace: (at: P2, on: readonly P2[]) => number, hurry = 1): Way {
   const to = [...gate, e.stand];
   const then = pace(e.stand, on);
+  e.pace ??= clamp(wayOf(start, to) / FETCH, PACE[0], FETCHES);
   let done = Infinity;
   return {
-    start, from, via: [...to, ...on], pace: clamp((wayOf(start, to) / FETCH) * hurry, PACE[0], FETCHES),
+    start, from, via: [...to, ...on], pace: Math.min(e.pace * hurry, FETCHES),
     halt: { at: gate.length, until: (t) => ((done = doneAt(e, t)), leavesAt(e, t)), pace: (t) => (t < done ? Math.min(then, GIVES) : then) },
   };
 }
 const at: Step = { x: 0, z: 0, vx: 0, vz: 0 };
-const broughtOn = (e: Errand, walk: Walk): Bring | null => {
-  const arrives = walk.arrives(e.seat);
+/** `planned`: when they were going to be at the ball before this walk was worked out. A blink more or less changes nothing, or their arms jump. */
+const broughtOn = (e: Errand, walk: Walk, planned = -Infinity): Bring | null => {
+  const now = walk.arrives(e.seat);
+  const arrives = Math.abs(now - planned) < BLINK ? planned : now;
   return arrives < Infinity ? bringOf(e, arrives, (seat, t) => ({ x: walk.at(seat, t, at).x, z: at.z })) : null;
 };
 
@@ -353,7 +358,7 @@ export function pauseTo(places: readonly P2[], now: readonly Step[] | null, film
   if (!was) return { walk, bring: null };
   // A ball that is in the air already goes on as it went.
   if (!was.flight ? was.takes <= 0 : was.flight.goes <= 0) return { walk, bring: was };
-  return { walk, bring: was.arrives > 0 ? broughtOn(was, walk) : bringOf(was, was.arrives, (seat, t) => ({ x: walk.at(seat, t, at).x, z: at.z })) };
+  return { walk, bring: was.arrives > 0 ? broughtOn(was, walk, was.arrives) : bringOf(was, was.arrives, (seat, t) => ({ x: walk.at(seat, t, at).x, z: at.z })) };
 }
 
 /** That walk, when nobody has a ball to bring. */
