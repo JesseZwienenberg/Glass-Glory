@@ -7,7 +7,7 @@ import { figureMesh, type Figure } from './figure.ts';
 import { HALF_LENGTH, HALF_WIDTH } from '../sim/court.ts';
 import { CALM_GLSL, glowTexture, shared, world } from './fx.ts';
 import { buildLamplight, shaded } from './lamplight.ts';
-import type { End, Side } from './solids.ts';
+import { endBit, lampBit, type Side } from './solids.ts';
 import { bend, type Dent } from './netting.ts';
 import type { Grade } from './post.ts';
 import { buildWeather, type Evening, type Weather } from './weather.ts';
@@ -16,6 +16,7 @@ import { crowdPicture, wardrobe } from './skin.ts';
 import { mix, smooth, type P3 } from './space.ts';
 import { threaded } from './turf.ts';
 import { VENUES } from './venues/index.ts';
+import { givesWay } from './venues/next-door.ts';
 import type { Venue } from './venues/venue.ts';
 
 export interface Frame {
@@ -51,8 +52,8 @@ export interface Hall {
   turn(swapped: boolean): boolean;
   /** How the picture of this place is finished. */
   readonly grade: Grade;
-  /** What a ball meets around the court, in a film in which the pairs play at the other end or not: whatever can be seen now. */
-  around(swapped: boolean): Side;
+  /** What a ball meets around the court, in a film in which the pairs play at the other end or not: whatever can be seen now, and with `lamps` also the ones over the court. */
+  around(swapped: boolean, lamps: boolean): Side;
   /** By day the floor is light, and what shines needs more than its shine. */
   readonly day: boolean;
   readonly weather: Pick<Weather, 'wind' | 'update'>;
@@ -85,8 +86,6 @@ function covers(eye: THREE.Vector3, x: number, y: number, z: number): number {
 }
 /** From this far from the net on a camera stands behind an end of the court. */
 const BEHIND = 9.5;
-/** How far a wall fades that the camera looks through: 1 is gone. */
-const HINT = 0.75;
 /** How far beside the court that still counts, because a lamp is wide and players are tall, in metres. */
 const LAMP = 3;
 
@@ -343,8 +342,8 @@ export function buildHall(scene: THREE.Scene, renderer: THREE.WebGLRenderer): Ha
     weather.set(e, v.day ? 'day' : e.indoor ? 'roof' : 'night');
   };
 
-  /** The end behind the camera, -1 or 1 along the z axis of the scene, when it isn't drawn. */
-  let unseen: End = 0;
+  /** What isn't drawn now: the end behind the camera, and the lamps that make way for it. */
+  let unseen = 0;
   /** When everybody who watches last looked at the ball. */
   let seen = 0;
 
@@ -363,7 +362,7 @@ export function buildHall(scene: THREE.Scene, renderer: THREE.WebGLRenderer): Ha
     get grade() {
       return venue!.grade;
     },
-    around: (now) => venue!.solids.around(now, now ? (-unseen as End) : unseen),
+    around: (now, lamps) => venue!.solids.around(now, lamps ? unseen : venue!.heads.reduce((all, _, i) => all | lampBit(i), unseen)),
     get day() {
       return venue!.day ?? false;
     },
@@ -429,7 +428,8 @@ export function buildHall(scene: THREE.Scene, renderer: THREE.WebGLRenderer): Ha
       venue!.update?.(hide);
       // The lamps closest to a high camera would hang in front of whoever runs there.
       const lit = Math.max(1e-3, 1 - f.beside);
-      for (const h of venue!.heads) {
+      unseen = 0;
+      venue!.heads.forEach((h, i) => {
         const { y } = h.position;
         const [x, z] = swapped ? [-h.position.x, -h.position.z] : [h.position.x, h.position.z];
         // Those on the side of a free camera only stand in the way, also with the post or the arm that they hang on.
@@ -437,15 +437,17 @@ export function buildHall(scene: THREE.Scene, renderer: THREE.WebGLRenderer): Ha
         const near = Math.max(smooth((ours - 2.5) / 1.5), smooth((eye.y - y + 1) / 1.5) * smooth((ours + 2) / 2));
         const seen = f.roams ? 1 - Math.max(near, covers(eye, x, y, z)) : z > 0 ? lit : 1;
         h.scale.setScalar(Math.max(1e-3, seen));
-      }
+        if (seen < 0.5) unseen |= lampBit(i);
+      });
       // A camera can stand behind the glass of the court next door. From there it is only a hint, so that nothing bounces off thin air.
       for (const s of venue!.screens ?? []) {
-        const aside = s.side > 0 !== swapped ? eye.x : -eye.x;
-        s.fade(HINT * smooth((aside - s.at) / 0.6 + 1) * smooth((12 - eye.y) / 3));
+        s.fade(givesWay(s.at, s.side > 0 !== swapped ? eye.x : -eye.x, eye.y));
       }
       // From inside the court the end behind us can be looked at, and stands in nobody's way.
-      unseen = eye.z >= BEHIND ? 1 : eye.z <= -BEHIND ? -1 : 0;
-      venue!.ends.forEach((end, i) => { end.visible = ((i === 1) === swapped ? -1 : 1) !== unseen; });
+      venue!.ends.forEach((end, i) => {
+        end.visible = ((i === 1) === swapped ? -eye.z : eye.z) < BEHIND;
+        if (!end.visible) unseen |= endBit(i ? 1 : -1);
+      });
     },
     light: lamplight.draw,
     quality(level) {
