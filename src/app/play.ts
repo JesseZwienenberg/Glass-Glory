@@ -101,7 +101,7 @@ const theirLight = newLight();
 /** From this chance on, a way to miss that the circle on the floor doesn't show is worth telling. */
 const UNSEEN = 0.03;
 /** From here on the red on the net is put in words as well. */
-const LOW = [[0.25, 'Low over the net: it often hits the tape.'], [0.1, 'Low over the net: now and then it hits the tape.']] as const;
+const LOW = [[0.25, 'Low over the net: it often ends up in it.'], [0.1, 'Low over the net: now and then it ends up in it.']] as const;
 /** Seconds after a hit that something new is told: long enough to see what it is about. */
 const SHOWN = 0.35;
 /** Seconds that the lines to where the two of us go stay on the floor. */

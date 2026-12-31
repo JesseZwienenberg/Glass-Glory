@@ -10,7 +10,7 @@ import { decide } from '../sim/policy.ts';
 import { Rally, newChoice, type Choice, type Reason } from '../sim/rally.ts';
 import { addPoint, cloneScore, currentServer, type Score } from '../sim/score.ts';
 import type { Shot } from '../sim/types.ts';
-import { call, claim, comingUp, expect, headed, newFilm, overFor, shoot, shootAgain, steer, turn, waits, wander, type Film, type Stroke } from './film.ts';
+import { call, claim, clipOf, comingUp, expect, headed, newFilm, overFor, shoot, shootAgain, steer, turn, waits, wander, type Film, type Stroke } from './film.ts';
 import { WHENS, chancesOf, easiestOf, usualLine, whenOf, worthWaiting, type Chance, type When } from './options.ts';
 
 /** Somebody steered me: when, in seconds after the hit, the place I went to from then on, and the share of my speed if I didn't run. */
@@ -382,7 +382,12 @@ export class Session {
     }
     // Until somebody steers me I go where a sensible player goes: to the ball when it is mine, and after our own ball to
     // the line that goes with it.
-    if (mine) this.head(this.toTake(this.chances()[0]!));
+    const clip = this.clip;
+    if (mine) {
+      // Nobody knows that it is going to clip the tape: until then I go to where it should have come, like anybody else.
+      const first = this.chances()[0]!;
+      if (clip === undefined || first.best.turnT === 0) this.head(this.toTake(first));
+    }
     else if (teamOf(r.hitter) !== teamOf(this.me)) {
       this.head(usualLine(r, this.me));
       const [then, his] = [r.later[this.me], r.later[this.mate]];
@@ -391,8 +396,10 @@ export class Session {
     }
     this.shoutOn();
     this.held = this.waitsWith(r);
-    if (mine) this.prepare();
-    else this.foresee(decide(r, newChoice()));
+    if (mine) {
+      this.prepare();
+      if (clip !== undefined) this.turnBack();
+    } else this.foresee(decide(r, newChoice()));
   }
 
   /** Gives me a place to run to from the moment of the hit. */
@@ -402,6 +409,22 @@ export class Session {
     const to: [number, number] = [round(x, 100), round(y, 100)];
     this.step!.lead = to;
     lead(this.film, this.rally!, this.me, to);
+  }
+
+  /** When the ball that is in the air clips the tape of the net, in seconds after the hit. */
+  private get clip(): number | undefined {
+    const s = this.film!.strokes.at(-1);
+    return s && clipOf(s.path);
+  }
+
+  /** I have seen what the tape did to this ball, and go to where it comes now, unless time stands still before that. */
+  private turnBack(): void {
+    const [first] = this.chances();
+    const at = first ? Math.ceil(first.best.turnT * 1000) / 1000 : 0;
+    if (!at || this.hit + at >= this.stop) return;
+    const [x, y] = this.toTake(first!).map((v) => round(v, 100)) as [number, number];
+    this.step!.moves = [[at, x, y]];
+    turn(this.film, this.rally!, this.me, at, x, y);
   }
 
   /** Puts the stroke that somebody else is going to play in the film. */
@@ -562,7 +585,7 @@ export class Session {
     if (first) expect(this.film!, r, first.best, true);
     // What I let go by can still be hit for a moment.
     const last = Math.max(...r.contacts.filter((c) => c.ok).map((c) => c.t));
-    this.stop = this.hit + (first ? Math.max(SEE, first.from - LEAD) : last + BLINK);
+    this.stop = this.hit + (first ? Math.max(SEE, first.from - LEAD, Math.min((this.clip ?? -SEE) + SEE, first.from - BLINK)) : last + BLINK);
   }
 
   /** I let the ball go by, and wait for a later chance: the next one, or `until` that one. */
