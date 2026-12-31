@@ -2,6 +2,7 @@
 import { useEffect } from 'preact/hooks';
 import { LAYER } from '../app/back.ts';
 import { exhibition, leaveExhibition, shownLevel, watchAt, type Exhibition } from '../app/exhibition.ts';
+import { letCall } from '../app/let.ts';
 import { settings } from '../app/settings.ts';
 import { settingsOpen, theDirector } from '../app/state.ts';
 import { FRIENDLY_LEVELS } from '../match/friendly.ts';
@@ -55,6 +56,7 @@ function Court({ e }: { e: Exhibition }) {
           {!replays && e.asks.value && <button type="button" class="tool named" aria-label="Watch the last point again" onClick={() => e.askAgain()}><Rewind /><small>Replay</small></button>}
         </div>
       </div>
+      {letCall.value > 0 && phase !== 'ending' && <p class="said" key={`let ${letCall.value}`} role="status">Let</p>}
       {phase === 'ending' && shout && (
         <div class={`lower ending ${shout.good ? 'good' : 'bad'}`} role="status">
           <strong class="shout">{shout.text}</strong>

@@ -13,6 +13,7 @@ import { describeContact, dialsOn, fromFoot, onlyLob, powerAt, powerBar, powerOf
 import { watching, type Again } from '../app/again.ts';
 import { LOOKING, type Decision, type Held, type Hint, type Play } from '../app/play.ts';
 import { playedFor } from '../match/story.ts';
+import { letCall } from '../app/let.ts';
 import { settings } from '../app/settings.ts';
 import { endRetry, goHome, host, play, retry, settingsOpen, theDirector } from '../app/state.ts';
 import { goPuzzles, weighing } from '../app/puzzles.ts';
@@ -103,6 +104,7 @@ function Court({ p }: { p: Play }) {
     <>
       {p.holds.value.length > 0 && <p class="holds">{p.holds.value.map((what) => { const [Icon, text] = HOLDS[what]; return <span key={what}><Icon />{text}</span>; })}</p>}
       {p.said.value && <p class="said" key={`said ${p.said.value.nth}`} role="status">{SHOUTS[p.said.value.what]}</p>}
+      {letCall.value > 0 && <p class="said" key={`let ${letCall.value}`} role="status">Let</p>}
     </>
   );
 

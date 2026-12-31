@@ -6,7 +6,7 @@ import { intoNet } from '../sim/shots.ts';
 import { addPoint, cloneScore, gamesTotal, isGoldenPoint, pointsText, setsWon, type Score } from '../sim/score.ts';
 import type { Shot } from '../sim/types.ts';
 import { SHOT_TEXT, shotNoun } from '../data/shots.ts';
-import { finishOf, offFence, type Film } from './film.ts';
+import { clipOf, finishOf, offFence, type Film } from './film.ts';
 import { TRICK_TEXT } from './tricks.ts';
 import type { QuickPoint } from './session.ts';
 import { WATCH, worthOf, type Worth } from './worth.ts';
@@ -188,6 +188,8 @@ export interface Ending {
   line: string;
 }
 
+/** A ball off the tape that bounces within this many metres of the net just dropped over it. */
+const SHORT = 2;
 /** How a point ended. */
 export function endingOf(film: Film, n: Names): Ending {
   const s = film.strokes.at(-1)!;
@@ -196,6 +198,7 @@ export function endingOf(film: Film, n: Names): Ending {
   const { trick, contact: c } = s;
   const shot = shotNoun(s.shot, s.contact.kind) + (trick ? ` ${TRICK_TEXT[trick].how}` : '');
   const you = p === n.me;
+  const clipped = clipOf(s.path) !== undefined;
   switch (finish) {
     case 'theirNet':
       if (s.contact.kind === Kind.Over) return { shout: teamOf(p) === teamOf(n.me) ? 'Into their net!' : 'Into your net!', line: you ? 'You reach over the net and put it in there' : `${who(n, p)} reaches over the net and puts it in there` };
@@ -204,11 +207,12 @@ export function endingOf(film: Film, n: Names): Ending {
     case 'net':
       if (s.contact.kind === Kind.Over) return { shout: 'Over the net', line: you ? 'You reach over it, but the ball comes back with you' : `${who(n, p)} reaches over it, but the ball comes back` };
       if (intoNet(s.contact, s.shot)) return { shout: 'Over the net', line: `${whose(n, p)} ball flies over it, back to where it came from` };
+      if (clipped) return { shout: 'Off the tape', line: `${whose(n, p)} ${shot} clips the tape and drops back` };
       return { shout: 'Into the net', line: `${whose(n, p)} ${shot} stays on this side` };
     case 'long':
-      return { shout: 'Long', line: `${whose(n, p)} ${shot} hits the glass first` };
+      return { shout: 'Long', line: `${whose(n, p)} ${shot} ${clipped ? 'clips the tape and flies out' : 'hits the glass first'}` };
     case 'wide':
-      return { shout: 'Wide', line: `${whose(n, p)} ${shot} hits the side first` };
+      return { shout: 'Wide', line: `${whose(n, p)} ${shot} ${clipped ? 'clips the tape and flies out' : 'hits the side first'}` };
     case 'cage':
       return s.contact.kind === Kind.Outside ? { shout: 'Into the fence', line: `${whose(n, p)} ${shot} does not make it back in` }
         : { shout: 'Off the fence', line: `${whose(n, p)} ${shot} never crosses the net` };
@@ -235,6 +239,7 @@ export function endingOf(film: Film, n: Names): Ending {
     case 'winner': {
       const over = c.kind === Kind.Overhead || (c.kind === Kind.High && !c.walls);
       if (c.kind === Kind.Outside) return { shout: 'From outside!', line: `${whose(n, p)} ${shot} does not come back` };
+      if (!trick && clipped) return { shout: teamOf(p) === teamOf(n.me) ? 'Off the tape!' : 'Unlucky', line: `${whose(n, p)} ${shot} clips the tape and ${s.path.marks.some((m) => m.on === 'turf' && Math.abs(m.y) < SHORT) ? 'drops over' : 'hops away'}` };
       if (!trick && offFence(s)) return { shout: teamOf(p) === teamOf(n.me) ? 'Off the fence!' : 'Too good', line: `${whose(n, p)} ${shot} jumps off the fence, out of reach` };
       return { shout: teamOf(p) === teamOf(n.me) ? (trick ? 'Magic!' : 'Winner') : 'Too good', line: `${whose(n, p)} ${shot} ${over ? 'does not come back' : 'finds the gap'}` };
     }

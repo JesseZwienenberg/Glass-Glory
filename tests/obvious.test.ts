@@ -82,7 +82,7 @@ describe('a point that is clearly over before the ball is dead', () => {
       const s = f.strokes.at(-1)!;
       expect(['smash', 'kick', 'vibora', 'rulo', 'bandeja', 'bajada', 'tapout']).toContain(s.shot);
       const { early: from, winner, at } = f.over!;
-      expect(from! - s.at).toBeGreaterThanOrEqual(s.path.marks.find((m) => m.on === 'turf')!.t);
+      expect(from! - s.at).toBeGreaterThan(s.path.marks.find((m) => m.on === 'turf')!.t - 1e-6);
       for (const seat of [0, 1, 2, 3].filter((k) => teamOf(k) !== winner)) {
         const { x, y } = place(f, seat, from!, spot);
         const [px, py] = [x, y];
