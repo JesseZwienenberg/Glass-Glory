@@ -157,9 +157,11 @@ export const Rules = {
   Onward: 62,
   /** A ball that somebody has to run for is harder to play well than one that comes to them, so the open side of the court is worth aiming at: see `MOVED`. */
   Moved: 63,
+  /** Whoever stands at the back runs for a smash as soon as it is hit, and not after it has been to the glass. And one of the pair runs in before it more often, above all behind a really short lob. See `EAGER`. */
+  Eager: 64,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
-export const NOW: Rules = Rules.Moved;
+export const NOW: Rules = Rules.Eager;
 
 /** The average attribute of a level 8 and of the very best, a level 0. */
 const NOVICE = 41;
