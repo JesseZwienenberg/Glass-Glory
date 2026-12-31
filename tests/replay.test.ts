@@ -19,6 +19,7 @@ import { closes } from '../src/view/between.ts';
 import type { Shot } from '../src/view/camera.ts';
 import { paceOf, partAfter, rerun, scenesOf, widened, type Plain, type Scene } from '../src/view/cinema.ts';
 import type { Director, Events, PlayOptions } from '../src/view/director.ts';
+import { fiveOf } from '../src/view/five.ts';
 import { follow } from '../src/view/follow.ts';
 import { Orbit } from '../src/view/orbit.ts';
 import { playMatch, setupFor, stepOn } from './helpers.ts';
@@ -213,7 +214,12 @@ describe('how it is filmed', () => {
           expect(p.to).toBeGreaterThan(p.from);
           if (i) expect(p.from).toBe(parts[i - 1]!.to);
         });
-        expect(parts.at(-1)!.to).toBeGreaterThan(f.over!.at);
+        const end = parts.at(-1)!.to;
+        expect(end).toBeGreaterThan(f.over!.at);
+        // It never stops with their hands up: they have had their high five by then, or are still on their way to each other.
+        const { at } = fiveOf(f)!;
+        expect(end < at - 0.55 || end > at + 0.4).toBe(true);
+        expect(end - f.over!.at).toBeLessThan(3);
         if (whole) expect(parts[0]!.from).toBe(0);
       }
     }

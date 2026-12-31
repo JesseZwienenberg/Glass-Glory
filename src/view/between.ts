@@ -261,6 +261,8 @@ function roundMate(via: readonly P2[], mate: P2, end: number): P2[] {
 }
 /** Metres that they keep from them. */
 const AROUND = 1;
+/** And from a partner who is still standing right there after a high five. */
+const PASSES = 1.2;
 
 /** Seconds after the hands have met, and after the end of the point for the pair that lost it, before somebody walks off. */
 const PARTS = 0.3;
@@ -322,10 +324,26 @@ export function pauseAfter(film: Film): Pause | null {
     const x = (seat: number): number => (seat === errand?.seat ? -9 : place(film, seat, over.at + 0.6, spot).x * side);
     return x(a) > x(a + 1) ? a : a + 1;
   });
+  /** Where the partner of somebody stands when they set off, seen along their way: how far ahead, how far to the right of it, and a place to go around them, on the right as everybody does. */
+  const seen = (seat: number): { ahead: number; right: number; round: P2 } => {
+    const [is, mate, place] = [startOf(seat, ready(seat)), startOf(seat ^ 1, ready(seat ^ 1)), next.places[seat]!];
+    const to = seat === errand?.seat ? errand.stand : { x: place.x, z: -place.y };
+    const long = Math.max(0.01, Math.hypot(to.x - is.x, to.z - is.z));
+    const [ux, uz] = [(to.x - is.x) / long, (to.z - is.z) / long];
+    const [dx, dz] = [mate.x - is.x, mate.z - is.z];
+    return { ahead: dx * ux + dz * uz, right: dz * ux - dx * uz, round: { x: mate.x - uz * PASSES, z: mate.z + ux * PASSES } };
+  };
+  /** Who sets off first: on the way to the bench the nearest, and otherwise whoever goes away from their partner, because the other one would walk right through them. */
+  const leads = (seat: number): boolean => (next.change ? nearest.includes(seat) : seen(seat).ahead < seen(seat ^ 1).ahead || (seen(seat).ahead === seen(seat ^ 1).ahead && seat % 2 === 0));
+  /** After a high five both can have to go past the other one. Then they go around each other. */
+  const rounds = (seat: number): P2[] => {
+    const [mine, theirs] = [seen(seat), seen(seat ^ 1)];
+    return !next.change && wins(seat) && Math.min(mine.ahead, theirs.ahead) > 0.15 && Math.abs(mine.right) < TOUCH + 0.1 ? [mine.round] : [];
+  };
   const walk = new Walk([0, 1, 2, 3].map((seat): Way => {
     const first = nearest.includes(seat);
     const fetches = seat === errand?.seat;
-    const from = ready(seat) + (fetches && wins(seat) ? -0.15 : first || fetches ? 0 : 0.25);
+    const from = ready(seat) + (fetches && wins(seat) ? -0.15 : fetches || leads(seat) ? 0 : 0.25);
     const { out, ...start } = startOf(seat, from);
     const to = next.places[seat]!;
     const bench = onSide(seat, side, BENCH[first ? 1 : 0]!);
@@ -336,8 +354,8 @@ export function pauseAfter(film: Film): Pause | null {
     const on = (at: Step | P2): P2[] => (!next.change ? [{ x: to.x, z: -to.y }] : beside ? [bench] : pastPost(at, bench, end, true));
     const door = onSide(seat, side, EXIT);
     const pace = (at: P2, on: readonly P2[]): number => (next.change ? clamp((beside ? wayOf(at, on) : wayOf(at, [door])) / OUT, ...PACE) : paceFor(wayOf(at, on)));
-    if (fetches) return fetching(errand!, start, from, comes ? pastPost(start, errand!.stand, end, false).slice(0, -1) : [], on(errand!.stand), next.change ? pace : homeFor(1));
-    if (!comes) return { start, from, via: on(start), pace: pace(start, on(start)) };
+    if (fetches) return fetching(errand!, start, from, comes ? pastPost(start, errand!.stand, end, false).slice(0, -1) : rounds(seat), on(errand!.stand), next.change ? pace : homeFor(1));
+    if (!comes) return { start, from, via: [...rounds(seat), ...on(start)], pace: pace(start, on(start)) };
     // Whoever is on the wrong side for the bench first comes all the way in.
     const inside = next.change ? { x: Math.sign(start.x) * INSIDE.x, z: end * INSIDE.z } : { x: to.x, z: -to.y };
     const mate = next.places[seat ^ 1]!;
