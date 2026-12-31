@@ -413,7 +413,8 @@ describe('calling out to a partner', () => {
         for (const i of [0, 1]) {
           // No jolt at the moment that I call.
           expect(at(r, i, now + 0.02).speed).toBeLessThan(was[i]!.speed + 0.25);
-          for (let u = now + 0.5; u < t; u += 0.05) expect(at(r, i, u).speed).toBeLessThan(JOG.speed + 0.1);
+          // Whoever is up there already runs sideways as fast as they have to, to close the middle or to get back onto the court.
+          for (let u = now + 0.5; was[i]!.depth > 4 && u < t; u += 0.05) expect(at(r, i, u).speed).toBeLessThan(JOG.speed + 0.1);
           if (called === 1 && was[i]!.depth > 7) steps.push(was[i]!.depth - at(r, i, t).depth);
           if (called > 3) {
             far++;

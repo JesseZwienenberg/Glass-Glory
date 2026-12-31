@@ -171,7 +171,7 @@ describe('a ball that comes high off the glass, back to the net', () => {
     }
     return all;
   };
-  const good = backs(0, false, NOW, 2200);
+  const good = backs(0, false, NOW, 3000);
 
   test('sends the pair that hit it back from the net', () => {
     // Mostly a kick used to come up like that. Since `Rules.Home` it is gone before they get to it.

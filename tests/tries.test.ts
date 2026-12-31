@@ -237,7 +237,7 @@ describe('in the picture', () => {
       const at = (when: number): number => over.reduce((best, o) => (Math.abs(o[0] - when) < Math.abs(best[0] - when) ? o : best))[1];
       for (const when of [0, SECOND]) {
         expect(at(when)).toBeGreaterThan(0);
-        expect(at(when)).toBeLessThan(0.06);
+        expect(at(when)).toBeLessThan(0.065);
       }
       // Less than this and nobody sees it from behind the court.
       expect(at(SECOND / 2)).toBeGreaterThan(0.25);

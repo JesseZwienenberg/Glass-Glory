@@ -1,5 +1,5 @@
 import { sideOf, zoneOf, type PointContext, type Seat } from './context.ts';
-import { Contact, FRESH, KINDS, Kind, jamOf, pinnedOf, pressedOf, ranFor, roomScore, rushOf, type ContactKind } from './contact.ts';
+import { Contact, FRESH, KINDS, Kind, chanceOf, jamOf, pinnedOf, pressedOf, ranFor, roomScore, rushOf, type ContactKind } from './contact.ts';
 import { GATE, GATE_HEIGHT, HALF_LENGTH, HALF_WIDTH, facing, SIDE_GLASS_FROM, netHeight, sideFenceHeight, teamOf } from './court.ts';
 import { FOOTWORK, lightOf, bodyAt, timeToReach, type Body, type Spot } from './movement.ts';
 import { OVERHEADS, OVERHEADS_CALM, OVERHEADS_HUNG, OVERHEADS_BEFORE, OVERHEADS_FREE, OVERHEADS_SELDOM, type Overheads, type Worth } from './overheadWeights.ts';
@@ -502,6 +502,22 @@ function openness(r: Rally): number {
   return arc.inChance * reply.reach * (1 - reply.dropped) * (OPEN.run * runs * movedOf(ran, reply.slack, r.chased[reply.who]!) - (reply.kind === Kind.Volley ? 0 : OPEN.stand * standsOf(ran, reply.slack)));
 }
 
+/**
+ * What somebody would rather do with an overhead that is no real chance to score (Jesse: "a bigger percentage needs to be a víbora cross-court"): a víbora across the court is `worth` more, in full when it lands `wide` metres on the other side, and a smash
+ * or a kick `big` less. In full when there is no chance at all, and nothing from a chance of `real` on (see `chanceOf`). It takes skill, so it is less for whoever is greener and nothing for somebody as green as `green`.
+ */
+export const CROSS = { worth: 0.13, greener: 0.25, wide: 3, spin: 0.3, big: 0.1, real: 0.4, near: 6.6, far: 9, from: 0.3, green: 0.8 };
+function crossing(r: Rally, c: Contact, s: Stroke, tx: number): number {
+  if (r.ctx.rules < Rules.Crossed || c.kind !== Kind.Overhead) return 0;
+  const { green } = r.ctx.seats[r.hitter]!;
+  const shot = s.spec.name;
+  const quiet = Math.max(0, 1 - chanceOf(c, green) / CROSS.real) * (1 - between(green, CROSS.from, CROSS.green));
+  if (HAMMERS.includes(shot)) return -CROSS.big * quiet;
+  if (shot !== 'vibora') return 0;
+  const worth = (CROSS.worth + CROSS.greener * Math.max(0, green)) * (1 + CROSS.spin * s.heavy) * (1 - between(Math.abs(c.y), CROSS.near, CROSS.far));
+  return worth * quiet * between(-tx * Math.sign(c.x), 0, CROSS.wide);
+}
+
 /** The AI's own estimate for one option: the chance to win the point with it. */
 export function estimate(r: Rally, ch: Choice): number {
   const v = firstLook(r, ch);
@@ -705,7 +721,7 @@ export function decide(r: Rally, out: Choice, habit: Habit | null = null): Choic
   let brightest = -9;
   const weighed = (c: Contact, k: ContactKind, power: number, tx: number, ty: number): number => {
     const raw = judge(ctx, team, c, stroke, k, tx, ty);
-    const open = openness(r);
+    const open = openness(r) + crossing(r, c, stroke, tx);
     const first = raw + open;
     if (first > brightest) brightest = first;
     if (deep === 0 || plain(c, stroke.spec.name)) return first;
