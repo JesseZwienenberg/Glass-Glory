@@ -3,7 +3,7 @@
  * players are at any moment. The engine decided all of it; the film only fills in the time between
  * two strokes. Times are seconds since the film started, places are court coordinates.
  */
-import { Contact, FLIES, FOLLOWS, Kind, awaits, seesSmash, standAt } from '../sim/contact.ts';
+import { Contact, EAGER, FLIES, FOLLOWS, Kind, awaits, seesSmash, sprints, standAt } from '../sim/contact.ts';
 import { greenOf } from '../sim/craft.ts';
 import { coverSpot, homeOf, type Shout } from '../sim/formation.ts';
 import { BACK_FENCE, GATE_HEIGHT, HALF_LENGTH, HALF_WIDTH, NET_POST, facing, netHeight, pastFence, sideFenceHeight, teamOf, type Team } from '../sim/court.ts';
@@ -17,6 +17,7 @@ import { Rng } from '../sim/rng.ts';
 import { currentServer, endsSwapped, type Score } from '../sim/score.ts';
 import type { Risk, Shot } from '../sim/types.ts';
 import { ROLLS, TAIL } from './loose.ts';
+import { clearlyGone, clearlyOut } from './obvious.ts';
 import { trickFor, type Trick } from './tricks.ts';
 import { tryFor, type Try } from './tries.ts';
 
@@ -50,6 +51,8 @@ export interface Path {
   kick?: true;
   /** That, or a hard flat one, see `Flight.smashed`. */
   smashed?: true;
+  /** A smash that everybody sets off for as soon as it is hit, see `EAGER`. */
+  eager?: true;
   /** What it does in the picture from the moment on that it meets something beside or behind this court. The picture puts it there (`surround` in `src/view/solids.ts`), and how a point ends never depends on it. */
   then?: Tail | null;
 }
@@ -126,8 +129,11 @@ export interface Film {
   green: number[];
   strokes: Stroke[];
   pending: Pending | null;
-  /** `at` is when everybody can see it, and until then `chaser` runs for a ball that nobody will get. */
-  over: { winner: Team; reason: Reason; at: number; chaser: number } | null;
+  /**
+   * `at` is when everybody can see it, and until then `chaser` runs for a ball that nobody will get. `early` is there when it is obvious long before that, and
+   * from then on whoever wins the point is glad: see `obvious.ts`.
+   */
+  over: { winner: Team; reason: Reason; at: number; chaser: number; early?: number } | null;
   /** They play at the other end than at the start of the match. We always stay on the near side: the place around the court turns. */
   swapped: boolean;
   /** What comes after this point, as soon as that is known. Null when it was the last one, or a point by itself. */
@@ -333,9 +339,35 @@ function finish(film: Film, r: Rally, s: Stroke): void {
   film.over = { winner: r.winner as Team, reason: r.reason, at: s.at + (short ? Math.min(dead, 0.9) : dead), chaser: -1 };
   if (short) return;
   const seats = s.shot === 'serve' ? [r.receiver] : [other * 2, other * 2 + 1];
+  // Whoever sees that it flies out doesn't run for it, or throw themselves at it.
+  if (s.end === End.Out) knows(film, clearlyOut((u) => ballOn(s.path, u), s.path.marks.findLast((m) => m.t < dead - 0.01)?.t ?? 0, dead));
   chase(film, r, s, seats);
   for (const seat of seats) throws(film, s, seat);
+  if (s.end !== End.Out && SMASHES.has(s.shot)) smashedHome(film, s, seats);
 }
+
+/** Film time from which somebody knows that the point is over: whoever wins it may see that before the ball is dead. */
+export const overFor = ({ over }: Film, seat: number): number => (over ? (over.winner === teamOf(seat) ? (over.early ?? over.at) : over.at) : Infinity);
+
+/** Tells the film from when on after the last hit it is obvious how the point ends. */
+function knows(film: Film, after: number | null): void {
+  if (after !== null) film.over!.early = film.strokes.at(-1)!.at + after;
+}
+
+/** A smash that nobody gets to: from the moment that this is obvious, whoever hit it stops where they are, and so does their partner. */
+function smashedHome(film: Film, s: Stroke, foes: readonly number[]): void {
+  const { path } = s;
+  const bounce = path.marks.find((m) => m.on === 'turf')?.t;
+  if (bounce === undefined) return;
+  const at: Spot = { x: 0, y: 0, vx: 0, vy: 0 };
+  // Whoever still jumps for it thinks that they have a chance.
+  const tries = foes.map((seat) => tryOf(film, film.strokes.length - 1, seat)).filter((q) => q && q.how !== 'tap').map((q) => q!.u + MISSED);
+  knows(film, clearlyGone((u) => ballOn(path, u), bounce, path.dead, facing(film.over!.winner), foes.map((seat) => ({ at: (u) => place(film, seat, s.at + u, at), speed: film.legs[seat]!.topSpeed })), Math.max(0, ...tries)));
+  if (film.over!.early === undefined) return;
+  for (const seat of [film.over!.winner * 2, film.over!.winner * 2 + 1]) runOut(film, s, seat, s.turns.findLast((q) => q.seat === seat)?.body ?? s.after[seat]!);
+}
+/** Seconds after somebody just didn't get to a ball in which they see that. */
+const MISSED = 0.06;
 
 /** Seconds in which somebody who threw themselves at a ball stops, and metres that they still go on at the most. */
 const STOPS = 0.5;
@@ -397,10 +429,10 @@ function chase(film: Film, r: Rally, s: Stroke, seats: readonly number[]): void 
     const ready = b.since + b.delay + doubt;
     if (leaves) {
       const there = awaits(kick, b);
-      if (seat !== r.steerable) offs[seat] = setOff(there ? b : alongWith(b, wallOf(s).x, along), legs, Math.max(ready, wallOf(s).t + DOUBTS.now + (seat === follower ? FOLLOWS.late : 0)), { ...b });
+      if (seat !== r.steerable) offs[seat] = setOff(there ? b : alongWith(b, wallOf(s).x, along), legs, Math.max(ready, s.path.eager && follower === undefined ? sprints(legs) : wallOf(s).t + DOUBTS.now + (seat === follower ? (s.path.eager ? EAGER : FOLLOWS).late : 0)), { ...b });
       continue;
     }
-    const comes = seat === r.steerable ? 0 : wall && (goesBack || Math.abs(y) < Math.abs(b.y) - FLIES.ahead) ? wall.t + seesSmash(b, goesBack ? 0 : Math.abs(y), r.ctx.physics.prompt) : goesBack && legs.wonder >= 0 ? bounce!.t + legs.wonder : 0;
+    const comes = seat === r.steerable ? 0 : s.path.eager && !leaves ? sprints(legs) : wall && (goesBack || Math.abs(y) < Math.abs(b.y) - FLIES.ahead) ? wall.t + seesSmash(b, goesBack ? 0 : Math.abs(y), r.ctx.physics.prompt) : goesBack && legs.wonder >= 0 ? bounce!.t + legs.wonder : 0;
     const sees = Math.max(thrown ? thrown.t + legs.reaction : 0, comes);
     if (!b.steered && (sees > 0 || doubt > 0)) offs[seat] = setOff(b, legs, Math.max(ready, sees), { ...b });
   }
@@ -423,6 +455,7 @@ function chase(film: Film, r: Rally, s: Stroke, seats: readonly number[]): void 
       const goes = seat === first.seat && !late;
       const on = goes ? (off ?? b) : b;
       if (goes) Object.assign(on, { tx: x, ty: y, over: 0 });
+      if (goes && s.path.eager && off && !awaits(kick, b)) tooLate(on, film.legs[seat]!, gone.t);
       if (on !== b) s.turns.push({ seat, body: on });
       runOut(film, s, seat, on, goes ? gone.t + film.legs[seat]!.reaction : s.path.dead + SINKS_IN);
     }
@@ -440,8 +473,10 @@ function chase(film: Film, r: Rally, s: Stroke, seats: readonly number[]): void 
       continue;
     }
     b.over = 0;
-    if (seat === first.seat) [b.tx, b.ty] = [x, y];
-    else {
+    if (seat === first.seat) {
+      [b.tx, b.ty] = [x, y];
+      if (s.path.eager && b === off && !awaits(kick, now)) tooLate(b, film.legs[seat]!, dead);
+    } else {
       coverSpot(r.ctx, seat, x, y, cover, r.called[other]);
       // Whoever comes across leaves half a court empty.
       [b.tx, b.ty] = [first.across ? first.homeX : cover.x, cover.y];
@@ -450,6 +485,16 @@ function chase(film: Film, r: Rally, s: Stroke, seats: readonly number[]): void 
   }
 }
 const cover = { x: 0, y: 0 };
+/**
+ * Who hadn't set off yet when a smash was hit doesn't get to it at the net (`FLIES`), also when they start to run at once (`EAGER`). When that would be soon enough at full speed they don't run that hard,
+ * so that nobody stands beside a ball that they leave: they are still `SHORT_OF` metres away when it is gone.
+ */
+function tooLate(b: Body, legs: Legs, gone: number): void {
+  if (Math.hypot(b.tx - b.x, b.ty - b.y) < SHORT_OF) return;
+  for (b.pace = 1; b.pace > LEAST; b.pace -= 0.05) if (Math.hypot(b.tx - bodyAt(b, legs, gone, short).x, b.ty - short.y) >= SHORT_OF) return;
+}
+const short: Spot = { x: 0, y: 0, vx: 0, vy: 0 };
+const LEAST = 0.4;
 
 /** When a ball that leaves over the side got to its first wall, and where. */
 const wallOf = (s: Stroke): { t: number; x: number } => s.path.marks.find((m) => (m.on === 'glass' || m.on === 'mesh') && m.t < s.path.out!.t) ?? s.path.out!;
@@ -461,8 +506,11 @@ function homeOver(p: Path, back: number): { t: number; x: number } | null {
   return null;
 }
 
+/** Seconds after the last hit from which somebody stops for that. */
+const quits = (film: Film, s: Stroke, seat: number): number => (film.over?.early !== undefined && film.over.winner === teamOf(seat) ? film.over.early - s.at : s.path.dead) + SINKS_IN;
+
 /** Nobody goes on running after a dead ball, or one that is `gone`. */
-function runOut(film: Film, s: Stroke, seat: number, b: Body, gone = s.path.dead + SINKS_IN): void {
+function runOut(film: Film, s: Stroke, seat: number, b: Body, gone = quits(film, s, seat)): void {
   const at = Math.max(b.since, gone);
   const on = bodyAt(b, film.legs[seat]!, at, { x: 0, y: 0, vx: 0, vy: 0 });
   let tx = on.x + (on.vx * REST) / 2.5;
@@ -511,7 +559,7 @@ export function trace(f: Flight): Path {
     out = { t: f.leftT, x: f.x[i]!, y: f.y[i]!, gate: byGate(f.z[i]!) };
     overTop(keys);
   }
-  return { keys: Float32Array.from(keys), marks, dead: f.endT, out, ...(f.kick ? { kick: true as const } : {}), ...(f.smashed ? { smashed: true as const } : {}) };
+  return { keys: Float32Array.from(keys), marks, dead: f.endT, out, ...(f.kick ? { kick: true as const } : {}), ...(f.smashed ? { smashed: true as const } : {}), ...(f.eager ? { eager: true as const } : {}) };
 }
 
 /** Whether a ball that leaves the court at this height goes through the gate. Otherwise it goes over the fence, and there is a lot of wire between the two. */
@@ -886,6 +934,8 @@ function findTry(film: Film, i: number, seat: number, until: number): Try | null
   const last = i === film.strokes.length - 1 && film.over !== null;
   // A ball in the net goes past nobody, and an ace only past whoever stood ready for it.
   if ((losesPoint(s.end) && s.end !== End.Out) || (s.shot === 'serve' && !(last && film.over!.chaser === seat))) return null;
+  // Nobody throws themselves at a ball that everybody can see is going out.
+  if (last && film.over!.early !== undefined && film.over!.winner === teamOf(seat)) return null;
   const { path } = s;
   const me = (u: number): Spot => place(film, seat, s.at + u, on);
   const ball = (u: number): readonly [number, number, number, number] => ballOn(path, u);
@@ -951,6 +1001,8 @@ export type Finish = 'net' | 'long' | 'wide' | 'doubleFault' | 'winner' | 'dropp
 
 /** Only a ball that is hit down from above and leaves over the side is a por tres. */
 const FROM_ABOVE: ReadonlySet<Shot> = new Set<Shot>(['smash', 'kick', 'vibora', 'rulo', 'bandeja', 'bajada']);
+/** Everything that looks like a smash to whoever watches. */
+const SMASHES: ReadonlySet<Shot> = new Set<Shot>([...FROM_ABOVE, 'tapout']);
 
 /** From this many metres per second off its way everybody sees that the fence sent a ball somewhere else. */
 const THROWN = 1.5;
