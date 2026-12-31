@@ -3,7 +3,7 @@
  * players are at any moment. The engine decided all of it; the film only fills in the time between
  * two strokes. Times are seconds since the film started, places are court coordinates.
  */
-import { Contact, FLIES, FOLLOWS, Kind, awaits, seesSmash, standAt } from '../sim/contact.ts';
+import { Contact, EAGER, FLIES, FOLLOWS, Kind, awaits, seesSmash, sprints, standAt } from '../sim/contact.ts';
 import { greenOf } from '../sim/craft.ts';
 import { coverSpot, homeOf, type Shout } from '../sim/formation.ts';
 import { BACK_FENCE, GATE_HEIGHT, HALF_LENGTH, HALF_WIDTH, NET_POST, facing, netHeight, pastFence, sideFenceHeight, teamOf, type Team } from '../sim/court.ts';
@@ -47,6 +47,8 @@ export interface Path {
   kick?: true;
   /** That, or a hard flat one, see `Flight.smashed`. */
   smashed?: true;
+  /** A smash that everybody sets off for as soon as it is hit, see `EAGER`. */
+  eager?: true;
 }
 
 export interface Stroke {
@@ -388,10 +390,10 @@ function chase(film: Film, r: Rally, s: Stroke, seats: readonly number[]): void 
     const ready = b.since + b.delay + doubt;
     if (leaves) {
       const there = awaits(kick, b);
-      if (seat !== r.steerable) offs[seat] = setOff(there ? b : alongWith(b, wallOf(s).x, along), legs, Math.max(ready, wallOf(s).t + DOUBTS.now + (seat === follower ? FOLLOWS.late : 0)), { ...b });
+      if (seat !== r.steerable) offs[seat] = setOff(there ? b : alongWith(b, wallOf(s).x, along), legs, Math.max(ready, s.path.eager && follower === undefined ? sprints(legs) : wallOf(s).t + DOUBTS.now + (seat === follower ? (s.path.eager ? EAGER : FOLLOWS).late : 0)), { ...b });
       continue;
     }
-    const comes = seat === r.steerable ? 0 : wall && (goesBack || Math.abs(y) < Math.abs(b.y) - FLIES.ahead) ? wall.t + seesSmash(b, goesBack ? 0 : Math.abs(y), r.ctx.physics.prompt) : goesBack && legs.wonder >= 0 ? bounce!.t + legs.wonder : 0;
+    const comes = seat === r.steerable ? 0 : s.path.eager && !leaves ? sprints(legs) : wall && (goesBack || Math.abs(y) < Math.abs(b.y) - FLIES.ahead) ? wall.t + seesSmash(b, goesBack ? 0 : Math.abs(y), r.ctx.physics.prompt) : goesBack && legs.wonder >= 0 ? bounce!.t + legs.wonder : 0;
     const sees = Math.max(thrown ? thrown.t + legs.reaction : 0, comes);
     if (!b.steered && (sees > 0 || doubt > 0)) offs[seat] = setOff(b, legs, Math.max(ready, sees), { ...b });
   }
@@ -502,7 +504,7 @@ export function trace(f: Flight): Path {
     out = { t: f.leftT, x: f.x[i]!, y: f.y[i]!, gate: byGate(f.z[i]!) };
     overTop(keys);
   }
-  return { keys: Float32Array.from(keys), marks, dead: f.endT, out, ...(f.kick ? { kick: true as const } : {}), ...(f.smashed ? { smashed: true as const } : {}) };
+  return { keys: Float32Array.from(keys), marks, dead: f.endT, out, ...(f.kick ? { kick: true as const } : {}), ...(f.smashed ? { smashed: true as const } : {}), ...(f.eager ? { eager: true as const } : {}) };
 }
 
 /** Whether a ball that leaves the court at this height goes through the gate. Otherwise it goes over the fence, and there is a lot of wire between the two. */

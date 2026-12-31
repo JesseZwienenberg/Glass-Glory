@@ -1,8 +1,8 @@
-import { ARM, FOLLOWS, FLIES, HANGS, Kind, LEAP, MAX_HEIGHT, OVERHEAD_FROM, PREPARED, REFLEX, SHOOTS_UP, armTime, followTo, awaits, reflexOf, ripe, scantOf, lateFor, seesSmash, readBy, halfVolleyOf, heightOffGlass, heightScore, roomScore, spare, staysIn, steepOf, strayOf, type ContactKind } from './contact.ts';
+import { ARM, EAGER, FOLLOWS, FLIES, HANGS, Kind, LEAP, MAX_HEIGHT, OVERHEAD_FROM, PREPARED, REFLEX, SHOOTS_UP, armTime, followPace, followTo, awaits, reflexOf, ripe, scantOf, lateFor, seesSmash, readBy, halfVolleyOf, heightOffGlass, heightScore, roomScore, spare, sprints, staysIn, steepOf, strayOf, type ContactKind } from './contact.ts';
 import type { Seat } from './context.ts';
 import { HALF_WIDTH, OUTER_LENGTH, OUTER_WIDTH, facing, sideFenceHeight, sideGlassHeight } from './court.ts';
 import { alongWith, setOff, timeToReach, type Body } from './movement.ts';
-import { BALL_RADIUS, HELD_UP, WIRE, bites, climberOf, deadOf, glassAlong, glassBounceAt, glassLift, glassOn, glassShare, hardEnough, kicked, skimOf, slicerOf, type OffGlass, type Physics } from './physics.ts';
+import { BALL_RADIUS, HELD_UP, KICK, WIRE, bites, climberOf, deadOf, glassAlong, glassBounceAt, glassLift, glassOn, glassShare, hardEnough, kicked, skimOf, slicerOf, type OffGlass, type Physics } from './physics.ts';
 
 const G = 9.81;
 
@@ -225,6 +225,7 @@ export function foreseeReply(
   const climbs = ph.homes && toGlass < hop ? climberOf(top) : 0;
   const kick = climbs > 0;
   const proper = climbs >= 0.5;
+  const eager = ph.eager && kick && cz > KICK.flat.high;
   let toSide = ux === 0 ? Infinity : ((ux > 0 ? 4.95 : -4.95) - tx) / ux;
   if (toSide > toGlass) toSide = toGlass + (toSide - toGlass) / across;
   // Does it clear the side fence on its way?
@@ -341,12 +342,12 @@ export function foreseeReply(
       b = Object.assign(follower, b);
       b.tx = followTo(cx, start, vx, vd);
       b.ty = Math.sign(b.ty) * FOLLOWS.y;
-      b.pace = FOLLOWS.pace;
+      b.pace = followPace(b, legs.topSpeed, eager);
       b.on = false;
     }
     const own = b.y < 0 ? -b.y : b.y;
-    // Nobody runs forward for a kick before it is off the glass, unless they were on the way.
-    const sees = kick ? Math.max(b.delay, time + (toSide > toGlass && toSide < up ? toSide : toGlass) + seesSmash(b, lands, ph.prompt)) : 0;
+    // Before `Rules.Eager` nobody ran forward for a kick before it was off the glass, unless they were on the way.
+    const sees = eager ? Math.max(b.delay, sprints(legs)) : kick ? Math.max(b.delay, time + (toSide > toGlass && toSide < up ? toSide : toGlass) + seesSmash(b, lands, ph.prompt)) : 0;
     if (kick) setOff(b, legs, sees, chaser);
     if (home > 0 && legs.leap > 0 && homeZ < ARM.reach + LEAP.more * legs.leap) {
       const slack = homeT - sees - timeToReach(chaser, legs, homeX, JUMPS * dir, LEAP.reach) - legs.unsure;
@@ -426,7 +427,7 @@ export function foreseeReply(
     const { exit } = reply;
     const falls = exit.vd < 0 ? FLOATS : G;
     const waited = awaits(kick, b);
-    const off = ph.lured ? Math.max(b.delay, exit.wallT + ph.doubts + (waited && ph.follows ? FOLLOWS.late : 0)) : ph.doubts;
+    const off = ph.lured ? Math.max(b.delay, exit.wallT + ph.doubts + (waited && ph.follows ? (eager ? EAGER : FOLLOWS).late : 0)) : ph.doubts;
     const from = ph.lured ? setOff(waited ? b : alongWith(b, exit.wallX, runner), legs, off, runner) : b;
     for (const z of OUT_THERE) {
       const s = (exit.vz + Math.sqrt(Math.max(0, exit.vz * exit.vz + 2 * falls * (exit.z + BALL_RADIUS - z)))) / falls;
