@@ -113,7 +113,7 @@ describe('a ball that keeps coming', () => {
     expect(said(lob(8))).toContain('falls short');
     expect(said(soft(3.4))).toContain('comes up');
     for (const power of [-0.6, 0]) expect(said({ ...drive(7), power })).toBe('');
-    const c = Object.assign(new Contact(), r.contacts[Kind.Glass]!, { pinned: 0 });
+    const c = Object.assign(new Contact(), r.contacts[Kind.Glass]!, { pinned: 0, moved: 0 });
     expect(heightSays(c, previewShot(r, from(r, soft(3.4))))).toContain('low and fast');
   });
 

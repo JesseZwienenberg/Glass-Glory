@@ -37,6 +37,7 @@ import {
   plainStroke,
   raised,
   movedOf,
+  runsFor,
   standsOf,
   comesUp,
   riskAt,
@@ -493,10 +494,12 @@ function weighArc(c: Contact, s: Stroke, tx: number, ty: number, strain: number)
 export const OPEN = { run: 0.09, stand: 0.035 };
 function openness(r: Rally): number {
   const team = teamOf(r.hitter);
-  if (r.ctx.rules < Rules.Moved || reply.who < 0 || (reply.kind !== Kind.Ground && reply.kind !== Kind.Glass && reply.kind !== Kind.High)) return 0;
+  if (r.ctx.rules < Rules.Moved || reply.who < 0) return 0;
+  const runs = runsFor(reply.kind, reply.depth);
+  if (runs === 0) return 0;
   const them = foes[(reply.who - (team === 0 ? 2 : 0)) as 0 | 1];
   const ran = ranFor(reply.x - them.x, reply.depth - Math.abs(them.y));
-  return arc.inChance * reply.reach * (1 - reply.dropped) * (OPEN.run * movedOf(ran, reply.slack, r.chased[reply.who]!) - OPEN.stand * standsOf(ran, reply.slack));
+  return arc.inChance * reply.reach * (1 - reply.dropped) * (OPEN.run * runs * movedOf(ran, reply.slack, r.chased[reply.who]!) - (reply.kind === Kind.Volley ? 0 : OPEN.stand * standsOf(ran, reply.slack)));
 }
 
 /** The AI's own estimate for one option: the chance to win the point with it. */

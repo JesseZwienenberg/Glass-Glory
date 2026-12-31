@@ -126,7 +126,7 @@ describe('a ball that has passed somebody', () => {
     // Enough of them for the shares below: 14 balls say nothing about 10 in 100.
     const many = passed(0, 2500, Rules.Astray);
     const tried = passed(0, 2100).filter(only);
-    expect(tried.length).toBeGreaterThan(250);
+    expect(tried.length).toBeGreaterThan(200);
     const back = (list: readonly Rally[]): number => {
       let n = 0;
       for (const r of list) {

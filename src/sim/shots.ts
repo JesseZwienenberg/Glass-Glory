@@ -1,5 +1,5 @@
 import { GATE, HALF_LENGTH, HALF_WIDTH, facing, netHeight, sideFenceHeight, sideGlassHeight } from './court.ts';
-import { ARM, BY_NET, FRESH, HOOK, Kind, LEAP, PREPARED, atFoot, awkwardOf, boastable, hardOf, jamOf, lowOf, midwayOf, pinnedOf, pressedOf, rushOf, scrambled, type Contact } from './contact.ts';
+import { ARM, BY_NET, FRESH, HOOK, Kind, LEAP, PREPARED, atFoot, awkwardOf, boastable, hardOf, jamOf, lowOf, midwayOf, pinnedOf, pressedOf, rushOf, scrambled, type Contact, type ContactKind } from './contact.ts';
 import { CRAFT, NOW, Rules, averageOf, besides, dialsOf, greenIn, greenOf } from './craft.ts';
 import { freeFlight, type Launch, type Physics } from './physics.ts';
 import { NONE, qualitiesOf, qualityIn, type Qualities } from './qualities.ts';
@@ -796,9 +796,10 @@ export function gauge(p: SimPlayer, c: Contact, rules: Rules = NOW): Contact {
     c.floats = Math.max(c.floats, up * much);
     m *= 1 + wide * much;
   }
-  if (rules >= Rules.Moved && runsFor(c)) {
-    c.moved = movedOf(c.ran, c.slack, c.chased);
-    const eased = 1 - MOVED.stands * standsOf(c.ran, c.slack);
+  const runs = rules < Rules.Moved || c.served || atFoot(c) ? 0 : runsFor(c.kind, Math.abs(c.y));
+  if (runs > 0) {
+    c.moved = runs * movedOf(c.ran + MOVED.walks * c.walk, c.slack, c.walk > 0 ? Math.max(0, c.chased) : c.chased);
+    const eased = c.kind === Kind.Volley ? 1 : 1 - MOVED.stands * standsOf(c.ran, c.slack);
     c.floats = Math.max(c.floats, MOVED.up * c.moved);
     c.rise = Math.max(c.rise * eased, dials.pinned.rise * c.pinned, MOVED.rise * c.moved);
     c.pressed = Math.max(c.pressed * eased, Math.min(1, MOVED.pressed * c.moved));
@@ -852,14 +853,17 @@ export const WORN = { from: 0.15, to: 0.45, most: 3, first: 1, more: 0.8, before
  * counts `from` so many metres and in full from `to`, as long as they are only just there: with `ample` seconds to spare they have stopped again, with `scant` or less they are still going. Every ball in a row that the same one has to run for counts that much
  * `more`, up to `most` ("and then to the corner again because then he will need to move again"), and it counts for nothing when their partner played the last one, because then they had the time to get set. What it costs in full: that much `wide`r, `up` metres
  * higher over the net every time and up to `rise` more by bad luck, and as much of a scramble as a ball that is `pressed` so much. A ball within `still` metres of where they stand is an easy one, when they have `calm` seconds for it: it is what they make of it.
+ * Out of the air it only counts away from the net, `air` times. Whoever is still walking up to the net is on the run too, as if they had come `walks` metres more: without that it paid to walk up behind every return, because then nobody has to run for balls after the bounce.
  */
-export const MOVED = { from: 1.4, to: 2.7, scant: 0.7, ample: 1.4, wide: 1, up: 1, rise: 1.1, pressed: 0.8, stands: 1, still: 1.2, calm: 0.4, more: 0.5, most: 1.6, counts: 0.3 };
+export const MOVED = { from: 1.4, to: 2.7, scant: 0.7, ample: 1.4, wide: 1, up: 1, rise: 1.1, pressed: 0.8, stands: 1, still: 1.2, calm: 0.4, more: 0.5, most: 1.6, counts: 0.3, air: 1, walks: 3 };
 export const movedOf = (ran: number, slack: number, chased: number): number =>
   chased === FRESH ? 0 : Math.min(MOVED.most, unit((ran - MOVED.from) / (MOVED.to - MOVED.from)) * unit((MOVED.ample - slack) / (MOVED.ample - MOVED.scant)) * (1 + MOVED.more * chased));
 /** How much they could stay where they were for it, 0 to 1. */
 export const standsOf = (ran: number, slack: number): number => unit((MOVED.from - ran) / (MOVED.from - MOVED.still)) * unit(slack / MOVED.calm);
 const unit = (v: number): number => (v < 0 ? 0 : v > 1 ? 1 : v);
-const runsFor = (c: Contact): boolean => !c.served && (c.kind === Kind.Ground || c.kind === Kind.Glass || c.kind === Kind.High);
+/** For how much a run to such a ball counts: in full after the bounce, and out of the air as far as they are away from the net. */
+export const runsFor = (kind: ContactKind, depth: number): number =>
+  kind === Kind.Ground || kind === Kind.Glass || kind === Kind.High ? 1 : kind === Kind.Volley ? MOVED.air * unit((depth - 4) / 1.6) : 0;
 /** How much a last long step costs: what it asks of them at the least, up to all of it at the end of their reach. */
 export const lungeOf = (c: Contact): number => (c.lunge > 0 ? CRAFT.lunge.least + (1 - CRAFT.lunge.least) * c.lunge : 0);
 /** Outside nobody has a line to go by, and they come running. */

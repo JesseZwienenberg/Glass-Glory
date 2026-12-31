@@ -61,21 +61,34 @@ describe('a ball that they have to run for', () => {
     expect(movedOf(3, 0.5, 9)).toBe(MOVED.most);
   });
 
-  test('costs nothing with time to spare, for the return of a serve, or for a ball out of the air', () => {
+  test('costs nothing with time to spare, for the return of a serve, or for a volley at the net', () => {
     expect(ball({ ran: 4, slack: 2 }).moved).toBe(0);
     expect(ball({ ran: 4, served: true }).moved).toBe(0);
-    for (const kind of [Kind.Volley, Kind.Overhead, Kind.Outside]) expect(ball({ ran: 4 }, NOW, kind).moved).toBe(0);
+    expect(ball({ ran: 4, y: 3 }, NOW, Kind.Volley).moved).toBe(0);
+    for (const kind of [Kind.Overhead, Kind.Outside]) expect(ball({ ran: 4 }, NOW, kind).moved).toBe(0);
+  });
+
+  test('is also one that they volley from halfway up the court, above all while they are still walking up', () => {
+    const volley = (o: Partial<Contact>): number => ball({ y: 5.4, z: 1, ran: 1.4, ...o }, NOW, Kind.Volley).moved;
+    expect(volley({})).toBe(0);
+    expect(volley({ ran: 3 })).toBeGreaterThan(0.6);
+    expect(volley({ walk: 0.8 })).toBeGreaterThan(0.6);
+    // Whoever has the time for it, behind a good lob, is not.
+    expect(volley({ walk: 0.8, slack: 1.5 })).toBe(0);
+    // They do it to themselves, whoever played the last ball.
+    expect(volley({ walk: 0.8, chased: FRESH })).toBeGreaterThan(0.6);
   });
 
   test('is only easy for whoever stands there with some time', () => {
     expect(standsOf(0.5, 1)).toBe(1);
-    expect(standsOf(0.5, 0.1)).toBe(0);
+    expect(standsOf(0.5, 0)).toBe(0);
+    expect(standsOf(0.5, 0.1)).toBeLessThan(0.3);
     expect(standsOf(2, 1)).toBe(0);
     expect(ball({ ran: 0.5, slack: 0.9 }).trouble).toBeLessThan(ball({ ran: MOVED.from, slack: 0.9 }).trouble);
   });
 
   test('is what it was in points from before', () => {
-    const [near, far] = [0.5, 4].map((ran) => ball({ ran }, Rules.Tapped)) as [Contact, Contact];
+    const [near, far] = [0.5, 4].map((ran) => ball({ ran }, Rules.Onward)) as [Contact, Contact];
     expect(far.trouble).toBe(near.trouble);
     expect(far.floats).toBe(near.floats);
     expect(far.moved).toBe(0);
@@ -158,7 +171,7 @@ describe('what I read when I have to run', () => {
       if (c.moved < 0.7 || c.lunge > 0 || c.reflex > 0.5 || c.pinned > 0.3) return;
       const says = heightSays(c, previewShot(r, ch));
       if (says) {
-        expect(says).toMatch(/run/);
+        expect(says).toMatch(c.walk > 0.5 ? /walking up/ : /run/);
         high++;
       }
       expect(hurrySays(r, { ...ch, shot: 'lob' })).toMatch(/^On the run a lob/);

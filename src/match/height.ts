@@ -32,7 +32,7 @@ function whyOf(c: Contact): string {
   if (c.lunge > 0) return 'you only just get under it';
   if (c.reflex > 0.5) return 'there is no time to swing';
   if (c.pinned > PINNED) return 'it is low, right at your glass';
-  if (c.moved > RAN) return c.chased > 1 ? 'you keep having to run' : 'you have to run for it';
+  if (c.moved > RAN) return c.walk > 0.5 ? 'you are still walking up' : c.chased > 1 ? 'you keep having to run' : 'you have to run for it';
   if (c.pressed > PRESSED && c.kind !== Kind.Outside) return 'it comes low and fast';
   if (c.z < 0.5 || c.halfVolley > 0.4) return 'it is at your feet';
   if (c.walk > 0.5) return 'you are still walking up';

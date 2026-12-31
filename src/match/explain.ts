@@ -224,7 +224,7 @@ export function explain(j: Judgement, n: Names, r: Rally): string {
     return say(name ? `it lands in ${name}'s hands with time to spare` : 'they have all the time they need for the answer');
   }
   const stands = standsThere(r, a.choice);
-  if (stands >= 0 && standsThere(r, b.choice) < 0) return say(`${n.names[stands]} already stands there, and would have to run for the better one`);
+  if (stands >= 0 && b.choice.shot === 'volley' && standsThere(r, b.choice) < 0) return say(`${n.names[stands]} already stands there, and would have to run for the better one`);
   if (!Number.isNaN(b.choice.px) && lineOf(a.choice) !== lineOf(b.choice) && lineOf(b.choice) === 'net') return say('it leaves the net to them');
   // It costs a little time, so it only explains what nothing else does.
   if (foresee(r, a.choice) === 'expected' && foresee(r, b.choice) !== 'expected') return say('they were waiting for it there, because you play it a lot');

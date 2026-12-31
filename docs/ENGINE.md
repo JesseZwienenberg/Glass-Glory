@@ -464,15 +464,26 @@ Levels 1, 2, 4, 5 and 6 win 65, 63, 57, 56 and 54 points in 100 against themselv
 
 How volleys that the others only just get back add up at level 0: after the first the point is decided within one more ball in 31 of 100, after the second in 30, after the third in 37 and after the fourth in 49 (22 after any of them before), and the pair at the net wins 80, 82, 83 and 87 of those points in the end (75). A level 5 never taps a ball out like this, so there only the third in a row and the harder volleys count.
 
-**A ball that somebody has to run for** (Jesse, 31 December, about level 0 matches: "they keep volleying in the same corner for 4 bals in a row or something. It should be made strong to play where the opponent is not standing, because he has to move before he can play the ball so he has less time to play a good ball back. So they should want to play in the corner and then in the middle so that same player has to go there and get it and then to the corner again because then he will need to move again"; `Rules.Moved`). Running cost the defender nothing before this: the pair at the net won 73 points in 100 when the answer was three metres away and 75 when they stood there already, so there was no reason to aim anywhere else. Three things together change that:
+**A ball that somebody has to run for** (Jesse, 31 December, about level 0 matches: "they keep volleying in the same corner for 4 bals in a row or something. It should be made strong to play where the opponent is not standing, because he has to move before he can play the ball so he has less time to play a good ball back. So they should want to play in the corner and then in the middle so that same player has to go there and get it and then to the corner again because then he will need to move again"; `Rules.Moved`). Running cost the defender nothing before this: the pair at the net won 72 points in 100 when the answer was three metres away and 75 when they stood there already, so there was no reason to aim anywhere else. Three things together change that:
 
-- **On the run it is a harder ball** (`MOVED` and `movedOf` in `shots.ts`, `Contact.ran` and `moved`). `ranFor` in `contact.ts` is how far they had to come since the hit, where a step into the ball or back counts for half of one to the side. From 1.4 metres it starts to count and from 2.7 in full, unless they were there with more than a second to spare. Such a ball comes back up to a metre higher over the net, is harder to hit well, and a lob off it falls short. It is for balls after the bounce, not for the return of a serve.
+- **On the run it is a harder ball** (`MOVED` and `movedOf` in `shots.ts`, `Contact.ran` and `moved`). `ranFor` in `contact.ts` is how far they had to come since the hit, where a step into the ball or back counts for half of one to the side. From 1.4 metres it starts to count and from 2.7 in full, unless they were there with more than a second to spare. Such a ball comes back up to a metre higher over the net, is harder to hit well, and a lob off it falls short. It is for balls after the bounce, not for the return of a serve or a ball right in front of the net, which can only go up anyway.
 - **The same one again is worse** (`Rally.chased`). It only counts for whoever played the last ball of their pair, because their partner had the time to get set, and every ball in a row that they have to run for counts half as much more. That is what makes corner, middle, corner stronger than one corner and then the other.
 - **A ball that comes to them is an easy one** (`standsOf`): within 1.2 metres, with 0.4 seconds to spare, there is nothing hard about it but what it does by itself, right in front of the glass for example (`pinned`). Without this the pair at the net would win too much. For the same reason `WORN` costs less than it did: a third strong volley in a row mostly makes them run as well.
 
 Computer players know both (`OPEN` and `openness` in `policy.ts`), on top of what they see at a first and at a second look, and a volley has one target more: the open side of whoever has just hit from the corner, 40% of the way to their partner (`INSIDE`). `OPEN` was measured on 450 volleys at level 0, each aimed at seven places and played out: with these numbers nothing is left that they overlook.
 
-TABLE
+| Between equals, before / now | Level 0 | Level 3 | Level 6 |
+| --- | --- | --- | --- |
+| Four or more volleys in a row into the same corner, in 100 points | 2.9 / 0.2 | 0.7 / 0 | 0.1 / 0 |
+| Three or more | 8.0 / 1.4 | 2.9 / 0.7 | 0.9 / 0.4 |
+| The next volley makes the same defender run again | 28 / 56% | 31 / 54% | 31 / 44% |
+| The defender hardly had to move: the pair at the net wins | 76 / 71 | 68 / 64 | 63 / 58 |
+| The defender ran 2 to 3 metres | 73 / 77 | 68 / 75 | 72 / 74 |
+| Tap outs, in 100 points | 12.8 / 11.0 | 1.5 / 1.3 | 0 / 0 |
+| Strokes in a point | 8.9 / 8.2 | 8.1 / 7.8 | 6.9 / 7.0 |
+| The server's pair wins | 71 / 72 | 67 / 70 | 68 / 67 |
+
+At level 0 the pair at the net now wins 74 points in 100 when the same defender has to run once, 79 when it is twice in a row and 81 when it is three times (72, 73 and 74 before), and then 27, 33 and 39 of them are decided within one more ball (23, 22 and 26).
 
 On the screen the arrows over the net say "you have to run for it" or "you keep having to run", a lob or a chiquita on the run warns that it easily goes wrong, and the coach says so when a volley went to where somebody already stood and the better one didn't.
 
