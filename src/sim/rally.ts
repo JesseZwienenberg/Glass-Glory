@@ -1,5 +1,5 @@
 import { sideOf, zoneOf, type PointContext, type Seat } from './context.ts';
-import { EAGER, FOLLOWS, Contact, FLIES, KINDS, Kind, followTo, awaits, findContacts, followPace, placeFor, scrambled, standAt, type ContactKind } from './contact.ts';
+import { EAGER, FOLLOWS, Contact, FLIES, KINDS, Kind, followTo, awaits, findContacts, placeFor, scrambled, standAt, type ContactKind } from './contact.ts';
 import { HALF_WIDTH, facing, partnerOf, teamOf, type Team } from './court.ts';
 import { CRAFT, Rules } from './craft.ts';
 import { AS_USUAL, BACK, COVER, DASH, SOONER, dashedAt, LOOKOUT, MID, NET, SHORT_LOB, TOGETHER, coverSpot, hasCalled, heldLine, homeOf, lineAfter, lineDepth, spotX, type Called, type Line, type Shout } from './formation.ts';
@@ -1350,7 +1350,7 @@ export class Rally {
       if (ctx.rules >= Rules.Follow && flight.smashed && !body.steered && awaits(true, body)) {
         body.tx = followTo(launch.x, Math.abs(launch.y), launch.vx, Math.abs(launch.vy));
         body.ty = Math.sign(body.ty) * FOLLOWS.y;
-        body.pace = followPace(body, seats[i]!.legs.topSpeed, flight.eager);
+        body.pace = FOLLOWS.pace;
         body.on = false;
       }
     }

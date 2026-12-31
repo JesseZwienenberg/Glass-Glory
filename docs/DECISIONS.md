@@ -852,4 +852,4 @@ One line each: what was chosen, and why.
 - **Behind a short lob at least one of them runs in 94 in 100 times** (85 before), and for any smash from close to the net that somebody has some time for 84 (59), not always: Jesse says "it doesn't have to happen every time", and a fake has to stay worth something. Both go 7 in 100 times (4 before).
 - **Whoever would still be 7 metres from the net when it is hit stays** (`SOONER.past`, 6 before): with 7.4 one in 250 smashes was caught at the net by somebody who was still that far away.
 - **Weaker players take a bit longer to set off** (`EAGER.green`, up to 0.4 seconds): they read a smash later, and at level 6 it still looks like a level 6.
-- **The runner goes along with the ball a bit slower than before once they are there** (`EAGER.pace` and `late`): otherwise the smash over the side was fetched twice as often, and it is the reward for a bad lob.
+- **It takes the runner a bit longer to turn for the gate** (`EAGER.late`): more of them run in now, and without that more smashes over the side were fetched. A smash is the reward for a bad lob and has to stay that.

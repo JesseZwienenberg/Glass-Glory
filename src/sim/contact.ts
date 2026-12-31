@@ -69,13 +69,11 @@ export const seesSmash = (b: Body, lands: number, prompt: boolean): number => FL
 /**
  * Since `Rules.Eager` nobody waits for the glass with a smash (Jesse: "as soon as they see him actually smashing, their reaction should be faster"): `sees` seconds after the hit whoever is at the back runs forward for it, whether they get there or not.
  * What they get to is still decided by `FLIES`, because somebody who only sets off after the smash must never have it at the net. So they are on their way sooner and run less hard, or they are too late for it all the same.
- * And whoever had run in for it already, but is still on the way when it is hit, doesn't slow down to go along with it (`FOLLOWS`) before they are at the net: they want to be there `there` seconds after the hit.
+ * More of them run in before it now (`SOONER`), so it takes the ones who do `late` seconds instead of `FOLLOWS.late` to turn for the gate: otherwise a smash over the side would be fetched more often than before.
  */
-export const EAGER = { sees: 0.35, green: 0.4, there: 3, pace: 0.35, late: 0.5 };
+export const EAGER = { sees: 0.35, green: 0.4, late: 0.55 };
 /** So many seconds after the hit somebody runs for a smash. Whoever hardly ever gets one back (`Legs.unsure`) takes longer to see what it does. */
 export const sprints = (legs: Legs): number => EAGER.sees + EAGER.green * legs.unsure;
-/** The share of their speed with which somebody who has run in goes along with a smash. */
-export const followPace = (b: Body, top: number, eager: boolean): number => (eager ? Math.min(1, Math.max(EAGER.pace, (Math.abs(b.y) - FOLLOWS.y) / (EAGER.there * top))) : FOLLOWS.pace);
 /** Whether somebody doesn't run out of the court any more for a kick that goes over the side: they were still at the back when it was hit. */
 export const staysIn = (kick: boolean, b: Body): boolean => kick && !b.out && Math.abs(b.y) >= FLIES.deep && !awaits(kick, b);
 /** The highest ball off the glass that somebody gets to, this far from the net: with the wall behind them there is no room to jump for it. */

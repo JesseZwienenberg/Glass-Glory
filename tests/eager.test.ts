@@ -1,7 +1,7 @@
 /** Everybody sets off for a smash in time (`Rules.Eager`): one of the pair runs in before it, above all behind a really short lob, and whoever stayed back goes as soon as it is hit and not after it has been to the glass. */
 import { describe, expect, test } from 'vitest';
 import { newFilm, place, shoot, type Film } from '../src/match/film.ts';
-import { EAGER, awaits, followPace, FOLLOWS } from '../src/sim/contact.ts';
+import { awaits } from '../src/sim/contact.ts';
 import { contextOf, playBy } from '../src/sim/context.ts';
 import { teamOf } from '../src/sim/court.ts';
 import { NOW, Rules } from '../src/sim/craft.ts';
@@ -100,13 +100,6 @@ describe('a smash of a level 0', () => {
     expect(share(best, (s) => s.won)).toBeGreaterThan(0.65);
     expect(share(short(best), (s) => s.won)).toBeGreaterThan(0.75);
   });
-});
-
-test('whoever is still far from the net when it is hit runs on, and only goes along with it once they are there', () => {
-  const at = (y: number) => ({ x: 0, y, vx: 0, vy: 0, delay: 0, tx: 0, ty: 1.2, since: 0 });
-  expect(followPace(at(2), 4.8, true)).toBe(EAGER.pace);
-  expect(followPace(at(7.2), 4.8, true)).toBeGreaterThan(EAGER.pace);
-  expect(followPace(at(7.2), 4.8, false)).toBe(FOLLOWS.pace);
 });
 
 test('weaker players take longer to see what a smash does', () => {
