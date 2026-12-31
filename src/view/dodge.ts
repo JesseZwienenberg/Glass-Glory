@@ -80,7 +80,7 @@ const UPRIGHT = 0.06;
 /** Metres per second per second with which legs push for it at most. */
 const PUSHES = 14;
 /** A ball goes between the legs when it is no higher than this over so many metres before and behind them, for somebody who is close to its way already, stands nearly still and has so many seconds before and after it. */
-const LEGS = { high: 0.5, long: 0.28, near: 0.7, slow: 2.2, sees: 0.42, after: 0.5 } as const;
+const LEGS = { high: 0.5, long: 0.28, near: 0.5, slow: 1.9, sees: 0.42, after: 0.5 } as const;
 
 /** What there is to know about the ball that somebody lets go by. */
 export interface Going {
@@ -137,13 +137,18 @@ export function asidesFor({ ball, body, end, hit, may }: Going): Aside[] {
     a = b;
   }
   passes();
-  return out;
+  // Under them it can bounce and come close a second time.
+  const under = out.find((a) => a.legs);
+  return under ? out.filter((a) => a === under || Math.abs(a.t - under.t) > 0.3) : out;
 }
 
 /** Whether a ball can go between the legs of somebody whose body it passes at `u`, and where. */
 function between(ball: (u: number) => P3, body: (u: number) => P2, u: number, way: P2): Legs | null {
-  const [is, soon] = [body(u), body(u + 0.05)];
-  if (Math.hypot(soon.x - is.x, soon.z - is.z) / 0.05 > LEGS.slow) return null;
+  // Whoever is still on their way has the hips turned to where they go, and no time to turn them back.
+  for (const before of [0.45, 0.25, 0]) {
+    const [is, soon] = [{ ...body(u - before) }, body(u - before + 0.05)];
+    if (Math.hypot(soon.x - is.x, soon.z - is.z) / 0.05 > LEGS.slow) return null;
+  }
   const at = { ...ball(u) };
   const [b, c] = [{ ...ball(u - 0.01) }, { ...ball(u + 0.01) }];
   const v = Math.hypot(c.x - b.x, c.z - b.z) / 0.02;

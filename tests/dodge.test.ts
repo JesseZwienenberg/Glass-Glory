@@ -119,6 +119,9 @@ describe('a ball on its way to the glass', () => {
     expect(feet[1].x - 0.2).toBeLessThan(-0.3);
     expect(asidesFor({ ball: flies(0.3, 0.2), body: still, end: 2, hit: 3, may: false })[0]!.legs).toBeNull();
     expect(asidesFor({ ball: flies(0.8, 0.2), body: still, end: 2, hit: 3, may: true })[0]!.legs).toBeNull();
+    // Not for somebody who comes running, also when they have stopped by then.
+    const runs = (u: number): { x: number; z: number } => ({ x: Math.min(0, (u - 0.75) * 3), z: 0 });
+    expect(asidesFor({ ball: flies(0.3, 0.2), body: runs, end: 2, hit: 3, may: true })[0]!.legs).toBeNull();
   });
 });
 

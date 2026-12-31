@@ -905,12 +905,14 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
   );
   // In a run the hips turn along with the leg that goes forward, and the shoulders against it.
   const sideOn = key.side ?? 0;
+  /** With a ball between their legs they stand square to its way, also when their stroke has begun. */
+  const square = a.astride ? astride(a.astride.u) : 0;
   rot.pelvis.makeRotationFromEuler(euler.set(
-    pitch * 0.45 + arch * 0.2 + idle[3]! * wait, (key.twist + hipTwist) * (0.5 + 0.35 * sideOn) * (1 - taken) + (key.hips ?? 0) + 0.75 * under * (1 - taken) + g.pelvis[1]! * legs + idle[4]! * wait,
+    pitch * 0.45 + arch * 0.2 + idle[3]! * wait, ((key.twist + hipTwist) * (0.5 + 0.35 * sideOn) * (1 - taken) + (key.hips ?? 0)) * (1 - square) + 0.75 * under * (1 - taken) + g.pelvis[1]! * legs + idle[4]! * wait,
     -lean * 0.5 + g.pelvis[2]! * legs + (sway * 0.018 * (still - wait) + idle[5]! * wait), 'YXZ',
   ));
   rot.chest.makeRotationFromEuler(euler.set(
-    pitch - arch, key.twist + chestTwist + 0.2 * under * (1 - inSwing) + g.chest[1]! * trunkOf + idle[7]! * wait, -lean + g.chest[2]! * trunkOf - sway * 0.012 * (still - wait) + idle[8]! * wait, 'YXZ',
+    pitch - arch, (key.twist + chestTwist) * (1 - 0.5 * square) + 0.2 * under * (1 - inSwing) + g.chest[1]! * trunkOf + idle[7]! * wait, -lean + g.chest[2]! * trunkOf - sway * 0.012 * (still - wait) + idle[8]! * wait, 'YXZ',
   ));
   rot.spine.makeRotationFromQuaternion(tmp.q.setFromRotationMatrix(rot.pelvis).slerp(tmp.r.setFromRotationMatrix(rot.chest), 0.5));
 
