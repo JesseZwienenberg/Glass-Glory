@@ -16,6 +16,7 @@ const STEPS: Record<string, readonly Step[]> = {
   settings: [],
   career: [(old) => withTraits(old as Career)],
   puzzles: [],
+  people: [],
 };
 
 /** `career-2` is a save of the kind `career`. */

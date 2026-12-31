@@ -40,11 +40,12 @@ export function withoutDoubles(people: Newcomer, taken: Set<string>): Newcomer {
 
 export const firstName = (name: string): string => name.split(' ')[0]!;
 
-/** What to call everybody in a group: the first name, and a letter or the whole name where that is not enough. */
-export function callNames(people: readonly { id: string; name: string }[]): Record<string, string> {
+/** What to call everybody in a group: the first name, and a letter or the whole name where that is not enough. Whoever has a name of their own for this (`called`) keeps it. */
+export function callNames(people: readonly { id: string; name: string; called?: string | undefined }[]): Record<string, string> {
   const lettered = (name: string): string => (name.includes(' ') ? `${firstName(name)} ${name.split(' ').at(-1)![0]}.` : name);
-  const others = (id: string): { id: string; name: string }[] => people.filter((o) => o.id !== id);
-  return Object.fromEntries(people.map(({ id, name }) => [id,
+  const others = (id: string): typeof people => people.filter((o) => o.id !== id);
+  return Object.fromEntries(people.map(({ id, name, called }) => [id,
+    called && !others(id).some((o) => (o.called ?? firstName(o.name)) === called) ? called :
     !others(id).some((o) => firstName(o.name) === firstName(name)) ? firstName(name) : !others(id).some((o) => lettered(o.name) === lettered(name)) ? lettered(name) : name,
   ]));
 }

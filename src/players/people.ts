@@ -7,6 +7,7 @@ import { styleFrom, type Trait } from '../sim/traits.ts';
 import type { Attributes, Side, SimPlayer, Style } from '../sim/types.ts';
 import type { Newcomer } from '../team/recruit.ts';
 import { withStats, type StatsByHand } from './byHand.ts';
+import { personFrom } from './known.ts';
 import { InventedPlayerSource, type Listing, type PlayerSource } from './source.ts';
 
 /** What I have decided about somebody by hand. The rest follows from their id and rating. */
@@ -42,6 +43,7 @@ export function retouched(p: SimPlayer, hand: ByHand): SimPlayer {
 
 /** The same listing always becomes the same player. A style chosen by hand also shapes the attributes. */
 export function playerFrom(who: Listing, hand: ByHand = {}, style?: Style): SimPlayer {
+  if (who.known) return retouched(personFrom(who.known), hand);
   const wanted = hand.style ?? style;
   const side = hand.side ?? who.side;
   return retouched(makePlayer({ id: who.id, name: who.name, rating: who.rating, ...(side ? { side } : {}), ...(wanted ? { style: wanted } : {}) }), hand);

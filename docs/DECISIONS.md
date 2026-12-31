@@ -929,6 +929,13 @@ One line each: what was chosen, and why.
 - **At level 0 a habit that costs points is weaker** (`HABIT` in `traits.ts`) instead of making up for it with better hands: with every stat near 100 a Stationary still lost 6 points in 100 too many there.
 - **The tap on the net goes by somebody's level and not by their hands** (`MASTERS` in `film.ts`): a Stationary of level 1 has the arm of a level better, so that a level stays an even match, and Jesse wants that tap only at level 0.
 - **Time never makes a ball off the glass harder** (`gauge` in `shots.ts`): with time to spare it became as easy as a normal ball, and for a Glass Whisperer, a Wall or a Stationary that was a step back from what they can do on the run. Only for people with traits, so that old points stay what they were; on who wins it has no effect that can be measured.
+
+## The groups of players (31 December)
+
+- **Somebody from a group plays at their own level in a friendly**, and the regulars of the club still at the one that was chosen: a person with a rating who adapts to me would not be that person.
+- **Careers and matches only store a first name and a letter of people Jesse knows.** The full name is looked up when it is drawn, so logging out takes it off every screen and no file ever holds it.
+- **The random players also fill up a level when they are switched off**: otherwise a level could have nobody to play against.
+- **Who isn't described gets one mild trait or none**: with the traits and the luck that a career hands out stats went from 17 to 80, and Jesse wants "not a huge variance".
 - **A víbora across the court is a push by hand, like the bandeja before it** (31 December, Jesse: "a bigger percentage needs to be a Vibora cross-court than it is right now"; `CROSS`): left to themselves computer players find it a bit worse than a kick or a bandeja, and what they learned again always lost. It costs them at most 0.7 points in 100 against the same pair without it, and more than 3 in 10 cost more.
 - **What "not a point scoring opportunity" means is measured and the same for the stroke and for the others** (`chanceOf`): how often a hard kick from there ends the point at once. So a player who isn't ready, or who plays at level 3, has fewer of them.
 - **Nobody runs in for an overhead from more than 5.5 metres that hardly ever ends the point** (`DASH.chance`): the one across the court always did, and that is where this víbora goes. Within 5.5 metres nothing changed, because Jesse wants somebody to go there.

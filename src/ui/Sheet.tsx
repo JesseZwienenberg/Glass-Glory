@@ -6,10 +6,11 @@ import { TACTIC_TEXT } from '../data/shots.ts';
 import { knownFor, traitNames } from '../data/traits.ts';
 import { COURTS, courtOf } from '../data/courts.ts';
 import { change, settings } from '../app/settings.ts';
-import { RIVALS } from '../data/cast.ts';
+import { pairsFor } from '../app/people.ts';
+import { pairId } from '../players/roster.ts';
 import { letGo, odds } from '../app/odds.ts';
-import { FRIENDLY_LEVELS } from '../match/friendly.ts';
-import { ME, askOdds, friendlyLevel, goHome, myTraits, newMatch, onSheet, pick, rivalsOf, showRivals } from '../app/state.ts';
+import { FRIENDLY_LEVELS, USUAL } from '../match/friendly.ts';
+import { ME, askOdds, friendlyLevel, goHome, mateOf, myTraits, newMatch, onSheet, pick, rivalsOf, showRivals } from '../app/state.ts';
 import { Back, Next } from './icons.tsx';
 import { NextOutfit } from './Outfits.tsx';
 import { PlayersSlip } from './Players.tsx';
@@ -48,6 +49,16 @@ function Players() {
   const change = (id: string, traits: Trait[]): void => {
     pick.value = id === people[ME]!.player.id ? { ...p, traits } : { ...p, changed: { ...p.changed, [id]: traits } };
   };
+  const swap = (id: string, next: string): void => {
+    // Whoever comes in is themselves, and whoever leaves is as they were.
+    const { [id]: _, ...changed } = p.changed;
+    if (id === people[1]!.player.id) pick.value = { ...p, mate: next, changed };
+    else {
+      const [a, b] = [people[2]!, people[3]!].map((x) => (x.player.id === id ? next : x.player.id));
+      pick.value = { ...p, rivals: pairId(a!, b!), changed };
+    }
+    showRivals();
+  };
   const others = people.filter((x) => x.role !== 'me');
   return (
     <>
@@ -60,7 +71,7 @@ function Players() {
         <Next />
       </button>
       {open && (
-        <PlayersSlip people={people} change={change} close={() => setOpen(false)}
+        <PlayersSlip people={people} change={change} swap={swap} close={() => setOpen(false)}
           usual={Object.keys(p.changed).length ? () => { pick.value = { ...p, changed: {} }; } : undefined} />
       )}
     </>
@@ -71,18 +82,28 @@ function Players() {
 export function Sheet() {
   const p = pick.value;
   const r = rivalsOf(p.rivals);
-  const level = FRIENDLY_LEVELS.find((l) => l.level === friendlyLevel()) ?? FRIENDLY_LEVELS[1]!;
+  const level = FRIENDLY_LEVELS.find((l) => l.level === friendlyLevel()) ?? FRIENDLY_LEVELS.find((l) => l.level === USUAL)!;
   const chance = odds.value;
+  const mate = mateOf(p.mate);
+  // The regulars go along with the level. Whoever comes from a group has their own.
+  const plays = mate.known ? 'You play at' : r.players.some((x) => x.known) ? `You and ${mate.name} play at` : 'Everybody plays at';
   const court = courtOf(settings.value.court);
-  useEffect(askOdds, [p.rivals, p.traits, p.changed, level]);
+  useEffect(askOdds, [p.rivals, p.mate, p.traits, p.changed, level]);
   useEffect(() => letGo, []);
   const rival = (by: number): void => {
-    const next = step(RIVALS, r, by);
-    pick.value = { ...p, rivals: next.id };
+    const pairs = pairsFor(level.level);
+    const at = pairs.indexOf(r.id);
+    // From somebody of another level the arrows lead back to who is near this one.
+    pick.value = { ...p, rivals: at < 0 ? pairs.at(by > 0 ? 0 : -1)! : step(pairs, r.id, by) };
     showRivals();
   };
   const grade = (by: number): void => {
-    pick.value = { ...p, level: step(FRIENDLY_LEVELS, level, by).level };
+    const next = step(FRIENDLY_LEVELS, level, by).level;
+    const [from, to] = [pairsFor(level.level), pairsFor(next)];
+    // Who came by with the arrows makes place for somebody of the new level. Whoever was picked by name stays, and so do the regulars, who play at any level.
+    const moves = r.players.some((x) => x.known) && from.includes(r.id) && !to.includes(r.id);
+    pick.value = { ...p, level: next, ...(moves ? { rivals: to[Math.min(from.indexOf(r.id), to.length - 1)]! } : {}) };
+    if (moves) showRivals();
   };
   return (
     <div class="sheet">
@@ -94,7 +115,7 @@ export function Sheet() {
         <Row label="Against" value={r.title} back={() => rival(-1)} next={() => rival(1)}>
           {r.line}<em>{chance && `${chance.label}, ${chance.low} to ${chance.high}% to win`}</em>
         </Row>
-        <Row label="Everybody plays at" value={`Level ${level.level}`} back={() => grade(-1)} next={() => grade(1)}>{level.line}</Row>
+        <Row label={plays} value={`Level ${level.level}`} back={() => grade(-1)} next={() => grade(1)}>{level.line}</Row>
         <Players />
         <Row label="The plan" value={TACTIC_TEXT[p.tactic].name} back={() => { pick.value = { ...p, tactic: step(MY_TACTICS, p.tactic, -1) }; }} next={() => { pick.value = { ...p, tactic: step(MY_TACTICS, p.tactic, 1) }; }}>
           {TACTIC_TEXT[p.tactic].line}
