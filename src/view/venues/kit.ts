@@ -4,6 +4,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { box, canvasTexture } from '../court.ts';
 import { glowTexture, world } from '../fx.ts';
 import { shaded } from '../lamplight.ts';
+import type { Stuff } from '../../match/loose.ts';
+import { END, Solids, partOf } from '../solids.ts';
 import { watchers, type Watcher } from '../watchers.ts';
 
 /** How much light falls on a place, times its colour. */
@@ -17,9 +19,6 @@ export const dice = (seed: number): (() => number) => {
   };
 };
 
-/** Metres from the net beyond which something belongs to an end of the place, and not to what stands around the court. */
-const END = 8.5;
-
 /**
  * Everything around a court, in three parts: beside it, behind the far glass and behind our own. What is put in goes to the right part
  * by itself. Of the ends only the one that we look at is drawn, because behind us the cameras need the room, see `Venue.ends`.
@@ -29,23 +28,27 @@ export class Place {
   readonly ends = [new THREE.Group(), new THREE.Group()] as const;
   /** The lamps over the court, one by one: see `Venue.heads`. */
   readonly heads: THREE.Object3D[] = [];
+  /** What a ball bounces off: see `Venue.solids`. */
+  readonly solids = new Solids();
 
   constructor() {
     this.group.add(...this.ends);
   }
 
-  /** Where something belongs that reaches from `z0` to `z1`: -1 and 1 are the ends, 0 is what stands beside the court. */
-  part(z0: number, z1: number): -1 | 0 | 1 {
-    return z1 < -END ? -1 : z0 > END ? 1 : 0;
-  }
-
   /** Something that reaches from `z0` to `z1`. */
   put(o: THREE.Object3D, z0 = o.position.z, z1 = z0): void {
-    const part = this.part(z0, z1);
+    const part = partOf(z0, z1);
     (part < 0 ? this.ends[0] : part > 0 ? this.ends[1] : this.group).add(o);
   }
 
-  /** A lamp over the court with its light at this place, together with the arm that it hangs on. */
+  /** The same for a piece of its own that a ball bounces off. What `Props` and `people` make does that by itself. */
+  solid(m: THREE.Mesh, stuff: Stuff, z0?: number): void {
+    this.put(m, z0);
+    m.updateMatrix();
+    this.solids.add(m.geometry, stuff, m.matrix);
+  }
+
+  /** A lamp over the court with its light at this place, together with the arm that it hangs on. It folds away when somebody runs under it, so a ball goes past it. */
   head(x: number, y: number, z: number, ...parts: readonly (readonly [THREE.BufferGeometry, THREE.Material])[]): void {
     const o = new THREE.Group();
     o.position.set(x, y, z);
@@ -55,9 +58,20 @@ export class Place {
   }
 }
 
-/** Collects coloured shapes. `lit` ones catch the light of the lamps, the others shine by themselves. */
+/** Collects coloured shapes. `lit` ones catch the light of the lamps, the others shine by themselves. A ball bounces off all of them. */
 export class Props {
   private readonly parts: THREE.BufferGeometry[] = [];
+  private readonly stuff: (Stuff | null)[] = [];
+  private is: Stuff | null = 'hard';
+
+  /** Everything that `build` puts in here is made of this, and not of wood, stone or steel. With null a ball goes right past it. */
+  of(stuff: Stuff | null, build: () => void): this {
+    const was = this.is;
+    this.is = stuff;
+    build();
+    this.is = was;
+    return this;
+  }
 
   add(shape: THREE.BufferGeometry, color: THREE.ColorRepresentation, shade?: Shade, strength = 1): this {
     const g = shape.index ? shape.toNonIndexed() : shape;
@@ -71,6 +85,7 @@ export class Props {
     }
     g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
     this.parts.push(g);
+    this.stuff.push(this.is);
     return this;
   }
 
@@ -93,10 +108,14 @@ export class Props {
 
   private build(to: Place, material: THREE.Material): void {
     const parts = new Map<number, THREE.BufferGeometry[]>();
+    this.parts.forEach((g, i) => {
+      const stuff = this.stuff[i]!;
+      if (stuff) to.solids.add(g, stuff);
+    });
     for (const g of this.parts) {
       g.computeBoundingBox();
       const { min, max } = g.boundingBox!;
-      const at = to.part(min.z, max.z);
+      const at = partOf(min.z, max.z);
       parts.set(at, [...(parts.get(at) ?? []), g]);
     }
     for (const [at, all] of parts) to.put(onlyDirect(new THREE.Mesh(mergeGeometries(all), material)), at * 2 * END);
@@ -147,7 +166,7 @@ export function palm(lit: Props, x: number, z: number, tall: number, seed = 5, b
       at.setY(j, at.getY(j) * (1 - 0.35 * k * k));
     }
     leaf.rotateX(0.25 + 0.35 * rnd()).rotateY(i * 2.4 + rnd()).translate(x, 0.45 + tall * 0.5, z);
-    lit.add(leaf, i % 3 ? '#3f7a3a' : '#5c9444', (_x, y) => 0.65 + 0.35 * Math.min(1, y / (tall + 0.4)));
+    lit.of('leaves', () => lit.add(leaf, i % 3 ? '#3f7a3a' : '#5c9444', (_x, y) => 0.65 + 0.35 * Math.min(1, y / (tall + 0.4))));
   }
 }
 
@@ -171,14 +190,14 @@ export function steps(lit: Props, x: number, z: number, wide: number, rows: numb
   }
 }
 
-/** Little lamps on a wire that sags between two places. */
+/** Little lamps on a wire that sags between two places. From the court nobody sees what a ball would bounce off there, so it doesn't. */
 export function fairyLights(glow: Props, lit: Props, a: readonly [number, number, number], b: readonly [number, number, number], sag: number, every = 0.45): void {
   const n = Math.round(Math.hypot(b[0] - a[0], b[2] - a[2]) / every);
   const at = (k: number): [number, number, number] => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k - sag * 4 * k * (1 - k), a[2] + (b[2] - a[2]) * k];
   for (let i = 0; i <= n; i++) {
     const [x, y, z] = at(i / n);
-    glow.add(new THREE.OctahedronGeometry(0.06).translate(x, y - 0.06, z), i % 4 ? '#ffb45a' : '#ff8038', undefined, 2.4);
-    if (i % 4 === 0 && i < n) lit.bar(at(i / n), at(Math.min(1, (i + 4) / n)), 0.018, '#1a1714');
+    glow.of(null, () => glow.add(new THREE.OctahedronGeometry(0.06).translate(x, y - 0.06, z), i % 4 ? '#ffb45a' : '#ff8038', undefined, 2.4));
+    if (i % 4 === 0 && i < n) lit.of(null, () => lit.bar(at(i / n), at(Math.min(1, (i + 4) / n)), 0.018, '#1a1714'));
   }
 }
 
@@ -186,8 +205,21 @@ export function fairyLights(glow: Props, lit: Props, a: readonly [number, number
 export function people(to: Place, spots: readonly Watcher[], coats: readonly string[], o: { long?: number; seed?: number } = {}): void {
   const rnd = dice(o.seed ?? 11);
   for (const side of [-1, 0, 1]) {
-    const here = spots.filter(({ z }) => (z < -END ? -1 : z > END ? 1 : 0) === side);
-    if (here.length) to.put(onlyDirect(watchers(here, coats, rnd, o.long)), side * 2 * END);
+    const here = spots.filter(({ z }) => partOf(z, z) === side);
+    if (!here.length) continue;
+    const crowd = onlyDirect(watchers(here, coats, rnd, o.long));
+    crowd.name = 'people';
+    to.put(crowd, side * 2 * END);
+  }
+  // Nobody can tell a head from a shoulder when a ball bounces off somebody that far away.
+  for (const { x, y, z, turn, seat } of spots) {
+    const at = new THREE.Matrix4().makeRotationY(turn).setPosition(x, y, z);
+    const part = (h0: number, h1: number, ahead: number, deep: number): void => to.solids.add(box(0, (h0 + h1) / 2, ahead, 0.44, h1 - h0, deep), 'people', at);
+    if (seat === undefined) part(0, 1.72, 0, 0.3);
+    else {
+      part(seat, seat + 0.86, 0, 0.3);
+      part(0, seat + 0.14, 0.32, 0.4);
+    }
   }
 }
 

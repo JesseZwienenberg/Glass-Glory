@@ -82,8 +82,10 @@ export function plaza(): Venue {
       lit.add(planks.clone().scale(3.18, 1, 0.94).translate(x, 0.05, -11.9 - i * 0.3), ['#9b7a4e', '#8d6d44', '#a68557', '#93734a'][(i * 3 + j * 5) % 4]!);
     }
   }
-  parasol(lit, -4.4, -14.7, 3.9, 0.12);
-  parasol(lit, 3.5, -14.6, 4.1, -0.14);
+  lit.of('cloth', () => {
+    parasol(lit, -4.4, -14.7, 3.9, 0.12);
+    parasol(lit, 3.5, -14.6, 4.1, -0.14);
+  });
   for (const [x, z] of [[-4.4, -13.4], [3.4, -15.9]] as const) {
     lit.box(x, 0.86, z, 3.2, 0.07, 0.8, '#6f5134').box(x, 0.56, z + 0.75, 3.2, 0.06, 0.32, '#6f5134').box(x, 0.56, z - 0.75, 3.2, 0.06, 0.32, '#6f5134');
     for (const s of [-1.3, 1.3]) lit.box(x + s, 0.48, z, 0.1, 0.74, 1.5, '#1b1c20');
@@ -144,7 +146,7 @@ export function plaza(): Venue {
     }, 0.95);
     m.position.set(x, y, z);
     if (z > 0) m.rotation.y = Math.PI;
-    place.put(m);
+    place.solid(m, 'cloth');
   };
   banner(4.4, 7.6, -17.2, 4.6);
   banner(-9.6, 8, -21, 4.2);
@@ -172,6 +174,7 @@ export function plaza(): Venue {
     group: place.group,
     ends: place.ends,
     heads: place.heads,
+    solids: place.solids,
     screens,
     turf: turfTexture({ base: '#1450b8', pool: '96,160,240', bright: 0.36, edge: '4,12,44', grain: ['rgba(4,16,70,.12)', 'rgba(220,232,255,.11)'] }),
     line: { color: '#ffffff', emissive: '#dfe6f2', glow: 0.32 },

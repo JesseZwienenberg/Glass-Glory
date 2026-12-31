@@ -832,3 +832,8 @@ One line each: what was chosen, and why.
 - **The racket goes up with that turn**, and not only when the recorded stroke begins, a second before the hit. That is also how the professionals who were measured hold it at that moment.
 - **Whoever was already running back over the other shoulder comes around the front, and turns less far** (`all` in `SIDE_ON`): on around the back is shorter, but looks like the same spin.
 - **Whoever taps out a smash that comes back over them may still go all the way around with it**: that ball does go past them and comes back.
+- **What stands around a court is solid in the picture only** (31 December, Jesse: the ball "just goes straight through the glass of those courts"): by the rules of padel a ball that touches anything outside is dead at once, and in 160 matches at levels 0 to 7.6 nobody hit a ball further than 7.2 metres from the middle, so the engine would never notice. A point is worth the same at every place.
+- **The hitboxes are the drawn triangles themselves** and not boxes around them: then what you see is what the ball hits, a new place gets them by itself, and looking them up takes about a millisecond for a ball.
+- **The walls next door no longer disappear when a ball or a player comes near them**: a ball that bounces off nothing looks worse than a wall in front of a runner. Only a camera that stands behind them still looks through them, and then a quarter of them stays visible.
+- **Leaves slow a ball down and don't stop it**, because it lay still in mid-air on a palm tree. A hedge is dense and does stop it.
+- **What isn't drawn stops no ball**: the end behind the camera, and the lamps over our court, which fold away.

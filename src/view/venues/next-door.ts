@@ -3,12 +3,15 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { canvasTexture, glassRects, lines, meshRects, netTape, onWall, panes, allSteel, wireTexture, type Rect, type Wall } from '../court.ts';
 import { world } from '../fx.ts';
+import { partOf } from '../solids.ts';
 import { onlyDirect, type Place, type Props } from './kit.ts';
 
-/** A wall that makes way: part of a cage where players of our court may have to run. */
+/** A wall that makes way for a camera that stands behind it: part of a cage close beside our court. */
 export interface Screen {
   /** On which side of our court it stands: -1 is x < 0, before the hall has turned. */
   side: -1 | 1;
+  /** How far from the middle of our court it stands, in metres. */
+  at: number;
   /** 0 is as it is, 1 is gone. */
   fade(gone: number): void;
 }
@@ -22,7 +25,7 @@ export interface NextDoor {
   strength?: number;
 }
 
-/** Metres beside the middle of our court where players may run and cameras may stand. */
+/** Metres beside the middle of our court where cameras may stand. */
 const FREE = 11.6;
 const WALLS: Wall[] = ['far', 'near', 'left', 'right'];
 
@@ -52,7 +55,7 @@ function sheets(rects: (wall: Wall) => Rect[], whole: boolean): THREE.BufferGeom
   }));
 }
 
-/** The triangles of a cage in two: what stays, and what stands where our players run. */
+/** The triangles of a cage in two: what stays, and what a camera may have to look through. */
 function split(cage: THREE.BufferGeometry, free: (x: number, z: number) => boolean): [THREE.BufferGeometry | null, THREE.BufferGeometry | null] {
   const g = cage.toNonIndexed();
   const at = g.getAttribute('position');
@@ -73,7 +76,7 @@ function split(cage: THREE.BufferGeometry, free: (x: number, z: number) => boole
   return [made[0]!, made[1]!];
 }
 
-/** Puts these courts around ours. The result makes way for whoever runs there, see `Venue.screens`. */
+/** Puts these courts around ours. The result makes way for a camera, see `Venue.screens`. */
 export function nextDoor(place: Place, lit: Props, glow: Props, courts: readonly NextDoor[], look: { turf: string; steel: string; wire: string; glass: string }): Screen[] {
   const pane = paneTexture();
   const wire = wireTexture(0.08, 0.075);
@@ -81,8 +84,13 @@ export function nextDoor(place: Place, lit: Props, glow: Props, courts: readonly
   const wireMat = (): THREE.Material => world(new THREE.MeshBasicMaterial({ map: wire, color: look.wire, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true }));
   const steelMat = (): THREE.Material => world(new THREE.MeshStandardMaterial({ color: look.steel, roughness: 0.88, transparent: true, envMapIntensity: 0.5 }));
   const parts = { glass: new Map<string, THREE.BufferGeometry[]>(), wire: new Map<string, THREE.BufferGeometry[]>(), steel: new Map<string, THREE.BufferGeometry[]>() };
-  const keep = (kind: keyof typeof parts, key: string, g: THREE.BufferGeometry): void => { parts[kind].set(key, [...(parts[kind].get(key) ?? []), g]); };
+  const keep = (kind: keyof typeof parts, key: string, g: THREE.BufferGeometry): void => {
+    parts[kind].set(key, [...(parts[kind].get(key) ?? []), g]);
+    // What a camera may have to look through is always drawn.
+    place.solids.add(g, kind === 'steel' ? 'hard' : kind, undefined, key.startsWith('stay') ? undefined : 0);
+  };
 
+  const closest = new Map<string, number>();
   for (const { x, z, turned, strength = 0.8 } of courts) {
     const there = <T extends THREE.BufferGeometry>(g: T, y = 0): T => (turned ? g.rotateY(Math.PI / 2) : g).translate(x, y, z) as T;
     const pool = (px: number, _y: number, pz: number): number => {
@@ -91,11 +99,11 @@ export function nextDoor(place: Place, lit: Props, glow: Props, courts: readonly
     };
     glow.add(there(new THREE.PlaneGeometry(10, 20, 6, 12).rotateX(-Math.PI / 2), -0.012), look.turf, pool);
     glow.add(there(lines(0.09, 0)), '#dfe8f5', undefined, 0.75);
-    lit.add(there(new THREE.BoxGeometry(10, 0.84, 0.02), 0.45), '#1b2436');
-    glow.add(there(netTape(0.08, 0.04)), '#e8edf5', undefined, 0.8);
+    lit.of('net', () => lit.add(there(new THREE.BoxGeometry(10, 0.84, 0.02), 0.45), '#1b2436'));
+    glow.of('net', () => glow.add(there(netTape(0.08, 0.04)), '#e8edf5', undefined, 0.8));
 
     const side = x < 0 ? -1 : 1;
-    // Beside our court players run after a ball, and nobody runs behind its glass.
+    // No camera stands behind the glass of our own court there.
     const free = (px: number, pz: number): boolean => px * side < FREE && Math.abs(pz) < 10;
     const [stay, go] = split(there(allSteel(0.08)), free);
     if (stay) lit.add(stay, look.steel);
@@ -105,7 +113,9 @@ export function nextDoor(place: Place, lit: Props, glow: Props, courts: readonly
         there(g).computeBoundingBox();
         const { min, max } = g.boundingBox!;
         // What stays belongs to an end of the hall or to neither, like everything else.
-        keep(kind, free((min.x + max.x) / 2, (min.z + max.z) / 2) ? String(side) : `stay ${place.part(min.z, max.z)}`, g);
+        const gives = free((min.x + max.x) / 2, (min.z + max.z) / 2);
+        keep(kind, gives ? String(side) : `stay ${partOf(min.z, max.z)}`, g);
+        if (gives) closest.set(String(side), Math.min(closest.get(String(side)) ?? Infinity, Math.abs(min.x), Math.abs(max.x)));
       }
     }
   }
@@ -125,6 +135,7 @@ export function nextDoor(place: Place, lit: Props, glow: Props, courts: readonly
   }
   return [...screens].map(([key, meshes]) => ({
     side: key === '1' ? 1 : -1,
+    at: closest.get(key)!,
     fade: (gone) => {
       for (const m of meshes) {
         m.visible = gone < 0.99;

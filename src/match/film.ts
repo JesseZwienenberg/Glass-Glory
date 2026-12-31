@@ -16,6 +16,7 @@ import { flairIn } from '../sim/players.ts';
 import { Rng } from '../sim/rng.ts';
 import { currentServer, endsSwapped, type Score } from '../sim/score.ts';
 import type { Risk, Shot } from '../sim/types.ts';
+import { ROLLS, TAIL } from './loose.ts';
 import { trickFor, type Trick } from './tricks.ts';
 import { tryFor, type Try } from './tries.ts';
 
@@ -33,6 +34,8 @@ export interface Mark {
   strays?: number;
   /** The wire of the fence held it, so from here it drops. */
   held?: true;
+  /** It is something that stands around the court, and not the court itself. */
+  thing?: true;
 }
 
 /** A ball path as [t, x, y, z] quadruples, with an extra entry at every touch, so nothing is cut off. */
@@ -47,7 +50,13 @@ export interface Path {
   kick?: true;
   /** That, or a hard flat one, see `Flight.smashed`. */
   smashed?: true;
+  /** What it does in the picture from the moment on that it meets something beside or behind this court. The picture puts it there (`surround` in `src/view/solids.ts`), and how a point ends never depends on it. */
+  then?: Tail | null;
 }
+/** The end of a path from `t` on. */
+export interface Tail { t: number; keys: Float32Array; marks: Mark[] }
+/** Everything that a ball touches, as it is seen. */
+export const touchesOf = ({ marks, then }: Path): readonly Mark[] => (then ? [...marks.filter((m) => m.t < then.t), ...then.marks] : marks);
 
 export interface Stroke {
   /** When the ball is hit. */
@@ -545,10 +554,6 @@ export function riseOf(f: Flight): Rise {
   return { at: 'bounce', z: bounce };
 }
 
-/** Seconds after it is dead in which a ball comes to rest, at the most. */
-const TAIL = 8;
-/** How hard the turf brakes a ball that rolls, in metres per second per second. */
-const ROLLS = 2.4;
 /** Closer to the net than this a ball is in it, and its place doesn't say any more from which side it came. */
 const AT_NET = 1e-4;
 
@@ -651,7 +656,7 @@ const point: [number, number, number, number] = [0, 0, 0, 0];
 
 /** The ball `t` seconds after the hit, as [t, x, y, z]. The same array is reused. */
 export function ballOn(p: Path, t: number): readonly [number, number, number, number] {
-  const { keys } = p;
+  const { keys } = p.then && t >= p.then.t ? p.then : p;
   const n = keys.length / 4;
   let lo = 0;
   let hi = n - 1;
@@ -962,7 +967,8 @@ export function finishOf(film: Film): Finish {
       return 'cage';
     case 'leftCourt': {
       if (s.path.out?.gate) return 'byGate';
-      const [, x] = ballOn(s.path, s.path.dead);
+      // As the engine has it, whatever it may bounce off out there.
+      const [, x] = ballOn({ ...s.path, then: null }, s.path.dead);
       if (Math.abs(x) <= HALF_WIDTH - 0.15) return 'porCuatro';
       return FROM_ABOVE.has(s.shot) ? 'porTres' : 'overSide';
     }
