@@ -496,9 +496,9 @@ export function estimate(r: Rally, ch: Choice): number {
 /**
  * What a master's eye is (`Mind.sharp`), since `Rules.Sharp`: how much they still misjudge, which share of the shots there are they think of, how much they go by a second look at an option as a
  * whole (`insight.ts`) instead of by the first, and how much worse than the best so far an option may look at first to be worth that second look (a third of that for whoever has hardly any of the eye). What wins as much isn't always what somebody
- * would do: a boast off the own side glass is for when there is nothing better (`sidewall`), and a high ball that they have the time for close to the net is one to smash (`hammer`, up to where `ON_IT` says).
+ * would do: a boast off the own side glass is for when there is nothing better (`sidewall`), and a high ball that they have the time for close to the net is one to smash (`hammer`, up to where `ON_IT` says), and hard (`full`).
  */
-export const SHARP = { noise: 0.015, sight: 0.95, look: 1, within: 0.12, sidewall: 0.05, hammer: 0.1 };
+export const SHARP = { noise: 0.015, sight: 0.95, look: 1, within: 0.12, sidewall: 0.05, hammer: 0.08, full: 1 };
 const mateSpot: Spot = { x: 0, y: 0, vx: 0, vy: 0 };
 /** Has `insight.ts` look at a ball, after `foresee` for the same moment. */
 function watch(r: Rally, c: Contact): void {
@@ -646,7 +646,7 @@ export function decide(r: Rally, out: Choice, habit: Habit | null = null): Choic
     if (first < brightest - within) return first * (1 - deep) + (first - within / 2) * deep;
     let more = lookAgain(stroke, power, tx, ty, first);
     if (stroke.spec === SHOT_SPECS.sidewall) more -= SHARP.sidewall;
-    if (k === Kind.Overhead && HAMMERS.includes(stroke.spec.name)) more += SHARP.hammer * (1 - c.unready) * (1 - between(Math.abs(c.y), ON_IT.near, ON_IT.far));
+    if (k === Kind.Overhead && HAMMERS.includes(stroke.spec.name)) more += SHARP.hammer * (1 + SHARP.full * power) * (1 - c.unready) * (1 - between(Math.abs(c.y), ON_IT.near, ON_IT.far));
     return first + deep * (more - first);
   };
   for (let k = 0; k < KINDS; k++) {
