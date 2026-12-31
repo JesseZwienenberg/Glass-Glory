@@ -9,7 +9,7 @@ import type { PointContext } from '../sim/context.ts';
 import { SOFT_TEXT, SPIN_CUT, SPIN_FAST, SPIN_FLAT, SPIN_TEXT, SPIN_UP, shotNoun } from '../data/shots.ts';
 import type { Judgement, Weighed } from './review.ts';
 import type { Names } from './story.ts';
-import { PRESSED } from './height.ts';
+import { PRESSED, RAN } from './height.ts';
 import { ANOTHER_WAY, FIRM, noTime, powerOf, spinOf, wantsEasier } from './options.ts';
 import { foresee, traitsOf } from './read.ts';
 
@@ -66,6 +66,7 @@ export function hurrySays(r: Rally, ch: Choice): string {
   const low = c.midway >= HALFWAY_UP && ch.shot !== 'lob' ? 'From this far back a low ball is hard to keep down: it may come up for them.' : '';
   if (c.kind === Kind.Outside && ch.shot === 'lob' && c.pressed > PRESSED) return 'The lob is the safest way back in, but on the run it easily falls short.';
   // Not in the words of the button that waits for the glass: off the glass it is hardly ever an easier one. And no word that sounds like more power: that loses points here.
+  if (wantsEasier(c, ch) && c.moved > RAN) return ch.shot === 'lob' ? 'On the run a lob easily falls short. Keep it low now, and lob an easier one.' : 'On the run a chiquita easily comes up. Your usual drive is better off this one.';
   if (wantsEasier(c, ch)) return ch.shot === 'lob' ? 'It comes low and fast: a lob easily falls short. Keep it low now, and lob an easier one.' : 'It comes low and fast: a chiquita easily comes up. Your usual drive is better off this one.';
   if (c.stiff === 0) return low;
   // A ball from far aside can't go back quite the way it came: that would be into the side fence.
@@ -222,11 +223,24 @@ export function explain(j: Judgement, n: Names, r: Rally): string {
     const { name } = answerer(a, n);
     return say(name ? `it lands in ${name}'s hands with time to spare` : 'they have all the time they need for the answer');
   }
+  const stands = standsThere(r, a.choice);
+  if (stands >= 0 && b.choice.shot === 'volley' && standsThere(r, b.choice) < 0) return say(`${n.names[stands]} already stands there, and would have to run for the better one`);
   if (!Number.isNaN(b.choice.px) && lineOf(a.choice) !== lineOf(b.choice) && lineOf(b.choice) === 'net') return say('it leaves the net to them');
   // It costs a little time, so it only explains what nothing else does.
   if (foresee(r, a.choice) === 'expected' && foresee(r, b.choice) !== 'expected') return say('they were waiting for it there, because you play it a lot');
   return say('it asks them nothing difficult');
 }
+
+/** The opponent at the back who hardly has to move for a volley that goes there, or -1. */
+function standsThere(r: Rally, ch: Choice): number {
+  if (ch.shot !== 'volley') return -1;
+  const first = teamOf(r.hitter) === 0 ? 2 : 0;
+  const at = [first, first + 1].map((i) => r.bodyOf(i, r.contacts[ch.contact]!.t));
+  const k = Math.abs(at[0]!.x - ch.tx) < Math.abs(at[1]!.x - ch.tx) ? 0 : 1;
+  return Math.abs(at[k]!.y) > 5.5 && Math.abs(at[k]!.x - ch.tx) < STANDS ? first + k : -1;
+}
+/** Metres across the court that are only a step. */
+const STANDS = 1.2;
 
 /** Who plays most of the answers to this ball. No name when they share them. */
 export function answerer(w: Weighed, n: Names): { seat: number; name: string | null } {

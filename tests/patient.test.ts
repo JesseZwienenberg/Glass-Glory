@@ -113,7 +113,7 @@ describe('a ball that keeps coming', () => {
     expect(said(lob(8))).toContain('falls short');
     expect(said(soft(3.4))).toContain('comes up');
     for (const power of [-0.6, 0]) expect(said({ ...drive(7), power })).toBe('');
-    const c = Object.assign(new Contact(), r.contacts[Kind.Glass]!, { pinned: 0 });
+    const c = Object.assign(new Contact(), r.contacts[Kind.Glass]!, { pinned: 0, moved: 0 });
     expect(heightSays(c, previewShot(r, from(r, soft(3.4))))).toContain('low and fast');
   });
 
@@ -207,7 +207,8 @@ describe('taking the net', () => {
   test('takes a quarter less often at the top, and whoever serves gets only a little more out of it', () => {
     expect(now.taken).toBeLessThan(0.78 * then.taken);
     expect(now.served).toBeGreaterThan(0.58);
-    expect(now.served).toBeLessThan(0.69);
+    // Since `Rules.Moved` it is 0.69 to 0.7: whoever has to run at the back wins less.
+    expect(now.served).toBeLessThan(0.72);
   });
 
   test('has to wait after a ball that kept coming, and from far back it goes in two steps', () => {

@@ -338,11 +338,12 @@ const AT_FEET = 0.4;
 /**
  * Whether a ball that is tapped out from here goes across the body, to the side of the free hand (`left`: they hold the racket in that one). It always leaves
  * over the side that is nearest, so the place on the court says which hand it is and not where the ball comes: a forehand goes across, a backhand to the side
- * of the racket. The other way around the ball goes against the swing.
+ * of the racket. The other way around the ball goes against the swing. Only by hand it can be aimed at the other side: `goes` says which way across the court it
+ * really went, when that is known.
  */
-export const across = (c: Contact, left: boolean): boolean => (tapAim(c)[0] > c.x) === (c.y > 0) !== left;
+export const across = (c: Contact, left: boolean, goes = 0): boolean => (goes || tapAim(c)[0] - c.x) > 0 === c.y > 0 !== left;
 /** The swing that goes with a shot, from the ball it is played on, for somebody with the racket in the right hand or in the `left` one. */
-export function swingOf(shot: Shot, c: Contact, trick: Trick | null = null, left = false): SwingKind {
+export function swingOf(shot: Shot, c: Contact, trick: Trick | null = null, left = false, goes = 0): SwingKind {
   if (trick === 'under' || trick === 'tweener' || trick === 'back') return trick;
   switch (shot) {
     case 'serve': return 'serve';
@@ -351,7 +352,7 @@ export function swingOf(shot: Shot, c: Contact, trick: Trick | null = null, left
     // Turned around, a ball on the side of the racket is on the other one.
     case 'boast': return c.forehand ? 'bhboast' : 'boast';
     // No smash: that goes through the net from this close, and some of them brush the ball to the other side first.
-    case 'tapout': return across(c, left) ? 'fhtap' : shot;
+    case 'tapout': return across(c, left, goes) ? 'fhtap' : shot;
     case 'tweener': case 'touch': return shot;
     case 'hook': return c.forehand ? 'hook' : 'bhhook';
     case 'lob': return c.kind === Kind.Overhead ? 'bandeja' : c.forehand ? 'lob' : 'bhlob';
