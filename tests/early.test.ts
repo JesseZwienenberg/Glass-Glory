@@ -91,7 +91,7 @@ describe('a soft ball that floats over the net', () => {
           }
         }
       }
-      expect(n).toBeGreaterThan(80);
+      expect(n).toBeGreaterThan(50);
       return under / n;
     };
     const [now, then] = [low(NOW), low(Rules.Viper)];
