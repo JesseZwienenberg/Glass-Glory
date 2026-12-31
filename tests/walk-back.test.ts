@@ -3,29 +3,14 @@ import * as THREE from 'three';
 import { describe, expect, test } from 'vitest';
 import { bodyOf, dress } from '../src/data/cast.ts';
 import { ballAt, place, type Film } from '../src/match/film.ts';
-import { Session, newSave } from '../src/match/session.ts';
 import { B } from '../src/view/figure.ts';
 import { baseYaw, wrap } from '../src/view/space.ts';
 import { Troupe } from '../src/view/troupe.ts';
-import { setupFor, stepOn } from './helpers.ts';
+import { films } from './helpers.ts';
 import './on-disk.ts';
 
 const HIGH = ['smash', 'kick', 'bandeja', 'vibora', 'rulo'];
 
-/** Points of whole matches, one match after the other. */
-function* films(rating: number): Generator<Film> {
-  for (let seed = 1; ; seed++) {
-    const s = new Session(newSave(setupFor(seed, rating), 0));
-    for (;;) {
-      for (const p of s.skip()) yield p.film;
-      if (s.over) break;
-      s.begin();
-      while (stepOn(s));
-      yield s.film!;
-      s.finish();
-    }
-  }
-}
 /** Metres that somebody has to go back for a ball to count, and how many of those are looked at. */
 const BACK = 1.2;
 const MANY = 18;

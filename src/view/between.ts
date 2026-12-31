@@ -4,10 +4,10 @@
  * A walk is worked out once, step by step, so that nobody walks through somebody else. Only looks: the engine starts every point
  * with everybody in place.
  */
-import { place, type Film, type Next } from '../match/film.ts';
+import { place, type Film, type Next, type Path } from '../match/film.ts';
 import { HALF_WIDTH, facing, teamOf } from '../sim/court.ts';
 import { isOutside, type Spot } from '../sim/movement.ts';
-import { bringOf, doneAt, errandOf, leavesAt, type Bring, type Errand } from './bring.ts';
+import { bringOf, doneAt, errandOf, leavesAt, liesAt, type Bring, type Errand } from './bring.ts';
 import { pastPost } from './dash.ts';
 import { fiveOf } from './five.ts';
 import { clear } from './gate.ts';
@@ -275,7 +275,9 @@ const onSide = (seat: number, side: 1 | -1, p: P2): P2 => ({ x: p.x * side, z: -
 const spot: Spot = { x: 0, y: 0, vx: 0, vy: 0 };
 /** All four on their way, and what happens to the ball meanwhile: null when it stays where it is. */
 export interface Pause { walk: Walk; bring: Bring | null }
-const known = new WeakMap<Next, Pause>();
+/** What has been worked out, and the way of the ball that it was worked out for. */
+interface Known { pause: Pause; then: Path['then']; lies: ReturnType<typeof liesAt> }
+const known = new WeakMap<Next, Known>();
 
 /** The walk after a point that is over, to the places of the next one or to the bench. Null when nothing comes after it. */
 export const walkAfter = (film: Film): Walk | null => pauseAfter(film)?.walk ?? null;
@@ -285,7 +287,14 @@ export function pauseAfter(film: Film): Pause | null {
   const { over, next } = film;
   if (!over || !next) return null;
   const had = known.get(next);
-  if (had) return had;
+  const then = film.strokes.at(-1)?.path.then;
+  if (had && had.then === then) return had.pause;
+  const lies = liesAt(film);
+  // Until the point is over the ball can still get another way, see `surround`. Most of the time nobody has to walk differently for that.
+  if (had && had.lies?.x === lies?.x && had.lies?.z === lies?.z && had.lies?.from === lies?.from) {
+    had.then = then;
+    return had.pause;
+  }
   const five = fiveOf(film)!;
   const side = outOf(film);
   const wins = (seat: number): boolean => over.winner === teamOf(seat);
@@ -331,7 +340,7 @@ export function pauseAfter(film: Film): Pause | null {
     return { start, from, via, pace: pace(start, via) };
   }));
   const pause = { walk, bring: errand && broughtOn(errand, walk) };
-  known.set(next, pause);
+  known.set(next, { pause, then, lies });
   return pause;
 }
 

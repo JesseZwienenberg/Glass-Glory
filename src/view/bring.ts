@@ -101,9 +101,11 @@ const spot: Spot = { x: 0, y: 0, vx: 0, vy: 0 };
 export function liesAt(film: Film): (P2 & { from: number }) | null {
   const { over } = film;
   const s = film.strokes.at(-1);
-  // What bounced off something beside the court is left where it is too.
-  if (!over || !s || s.path.then) return null;
-  const { keys } = s.path;
+  if (!over || !s) return null;
+  // A ball can bounce back onto the court from what stands around it. What it meets after the point can still change with the camera, and by then they are on their way.
+  const { then } = s.path;
+  if (then && s.at + then.t > over.at) return null;
+  const { keys } = then ?? s.path;
   const end = keys.length - 4;
   const [x, y] = [keys[end + 1]!, keys[end + 2]!];
   if (Math.abs(x) > HALF_WIDTH || Math.abs(y) > HALF_LENGTH) return null;
