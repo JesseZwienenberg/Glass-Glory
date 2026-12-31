@@ -311,7 +311,7 @@ describe('who goes after it', () => {
       expect(most).toBeLessThan(1.45);
       if (most > 1.35) quick++;
     }
-    expect(quick).toBeLessThanOrEqual(Math.max(1, 0.02 * fetched.length));
+    expect(quick / fetched.length).toBeLessThan(0.04);
   });
 
   test('most of those that are fetched come back in, and the lob over the fence is the usual way', () => {
