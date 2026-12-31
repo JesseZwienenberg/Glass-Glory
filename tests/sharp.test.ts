@@ -1,5 +1,9 @@
 /** How the very best judge a ball (`Rules.Sharp`, `insight.ts`). */
 import { describe, expect, test } from 'vitest';
+import { isSmash, punishes } from '../src/match/smash.ts';
+import { STANDS, startChoice } from '../src/match/read.ts';
+import { FULL_REVIEW, planFor } from '../src/match/review.ts';
+import { Kind } from '../src/sim/contact.ts';
 import { contextOf, playBy, type PointContext } from '../src/sim/context.ts';
 import { teamOf } from '../src/sim/court.ts';
 import { NOW, Rules } from '../src/sim/craft.ts';
@@ -9,6 +13,7 @@ import { makePlayer, mindOf, sharpnessOf } from '../src/sim/players.ts';
 import { decide, notice } from '../src/sim/policy.ts';
 import { Rally, newChoice, type Choice } from '../src/sim/rally.ts';
 import { hash } from '../src/sim/rng.ts';
+import { rollOnce } from '../src/sim/rollout.ts';
 
 const context = (rating: number, seed = 1, rules: Rules = NOW): PointContext => {
   const p = (k: number) => makePlayer({ id: `e${seed}-${k}`, rating });
@@ -76,5 +81,57 @@ describe('a master\'s eye', () => {
     expect(list(NOW, true)).toEqual(list(NOW, true));
     expect(list(NOW, true)).not.toEqual(list(NOW, false));
     expect(list(Rules.Opened, true)).toEqual(list(Rules.Opened, false));
+  });
+
+  test('two at the net hardly ever let an easy volley go by', () => {
+    let [easy, gone] = [0, 0];
+    play(500, 0, (r, ch) => {
+      const v = r.contacts[Kind.Volley]!;
+      const near = [r.hitter, r.hitter ^ 1].every((i) => Math.abs(r.bodies[i]!.y) < 4.5);
+      if (!near || !v.ok || v.comfort < 0.5 || v.z < 1 || Math.abs(v.y) > 5) return;
+      easy++;
+      if (ch.contact === Kind.Ground || ch.contact === Kind.Glass || ch.contact === Kind.High) gone++;
+    });
+    expect(easy).toBeGreaterThan(300);
+    // It was 7 in 100 of them, 8 times in 100 points.
+    expect(gone / easy).toBeLessThan(0.04);
+  });
+});
+
+describe('for my own player', () => {
+  test('a smash that can win the point stands ready when there is time for it', () => {
+    let seen = 0;
+    play(400, 0, (r) => {
+      const c = r.contacts[Kind.Overhead]!;
+      if (!c.ok || c.unready >= STANDS.time || Math.abs(c.y) >= STANDS.far || c.lunge > 0 || !punishes(r, c.kind)) return;
+      seen++;
+      expect(isSmash(startChoice(r, [c]).shot)).toBe(true);
+    });
+    expect(seen).toBeGreaterThan(20);
+  });
+
+  test('what stands ready is better for somebody with that eye', () => {
+    let [n, gain] = [0, 0];
+    play(60, 0, (r) => {
+      if (r.shots === 0) return;
+      const seat = r.ctx.seats[r.hitter]!;
+      const { mind } = seat;
+      const now = startChoice(r);
+      seat.mind = { ...mind, sharp: 0 };
+      const before = startChoice(r);
+      seat.mind = mind;
+      if (JSON.stringify(now) === JSON.stringify(before)) return;
+      n++;
+      for (let k = 0; k < 12; k++) gain += (rollOnce(r, now, hash(n, k)) - rollOnce(r, before, hash(n, k))) / 12;
+    });
+    expect(n).toBeGreaterThan(80);
+    expect(gain / n).toBeGreaterThan(0.02);
+  });
+
+  test('the coach tries out less for a master, and as much as ever for a beginner', () => {
+    const [best, weak] = [0, 8].map((rating) => planFor(new Rally(context(rating)).start(1, 0, true), FULL_REVIEW));
+    expect(weak).toEqual(FULL_REVIEW);
+    expect(best!.field).toBeLessThan(0.6 * FULL_REVIEW.field);
+    best!.rounds.forEach((n, i) => expect(n).toBeLessThan(0.8 * FULL_REVIEW.rounds[i]!));
   });
 });

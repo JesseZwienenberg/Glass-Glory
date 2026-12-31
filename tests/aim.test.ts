@@ -4,6 +4,7 @@ import { LESSON_IDS } from '../src/match/lessons.ts';
 import { dialsOn, powerOf, shotsAt, usualPower } from '../src/match/options.ts';
 import { isSmash, punishes } from '../src/match/smash.ts';
 import { NET } from '../src/sim/formation.ts';
+import type { Weighed } from '../src/match/review.ts';
 import { Session, newSave } from '../src/match/session.ts';
 import type { Layers } from '../src/view/overlay.ts';
 import type { Director, Events, Live, PlayOptions } from '../src/view/director.ts';
@@ -14,6 +15,7 @@ vi.stubGlobal('matchMedia', () => ({ matches: false }));
 vi.stubGlobal('window', globalThis);
 const { Play } = await import('../src/app/play.ts');
 const { change, settings } = await import('../src/app/settings.ts');
+const { lab } = await import('../src/app/lab.ts');
 type Play = InstanceType<typeof Play>;
 
 /** How often the match has been saved. */
@@ -291,4 +293,23 @@ test('a smash that can win the point stands ready hard, also after a look at ano
   }
   expect(n.first).toBeGreaterThan(3);
   expect(n.tapped).toBeGreaterThan(15);
+});
+
+test('the coach still owes me a hint when I play on before it is there', async () => {
+  let answer: (a: Weighed | null) => void = () => {};
+  const asked = vi.spyOn(lab, 'advise').mockImplementation(() => new Promise((done) => { answer = done; }));
+  let play: Play | null = null;
+  let thinking: Promise<void> | null = null;
+  decisions(1, (p) => {
+    if (play) return;
+    play = p;
+    thinking = p.askCoach();
+    expect(p.coach.value).toBe('asking');
+    answer({} as Weighed);
+  });
+  await thinking;
+  expect(asked).toHaveBeenCalledTimes(1);
+  expect(play!.coach.value).toBe('ready');
+  expect(play!.session.save.hintUsed).toBe(false);
+  asked.mockRestore();
 });

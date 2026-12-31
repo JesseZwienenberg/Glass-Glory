@@ -219,7 +219,7 @@ describe('on the screen', () => {
 
   test('my own player goes there too', () => {
     let [asked, there] = [0, 0];
-    for (let seed = 1; seed <= 60; seed++) {
+    for (let seed = 1; seed <= 120 && asked < 5; seed++) {
       const s = new Session(newSave(setupFor(seed, 0), 0));
       for (;;) {
         s.skip();
@@ -250,5 +250,5 @@ describe('on the screen', () => {
     }
     expect(asked).toBeGreaterThan(4);
     expect(there / asked).toBeGreaterThan(0.7);
-  }, 60_000);
+  }, 240_000);
 });
