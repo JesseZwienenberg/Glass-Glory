@@ -855,3 +855,7 @@ One line each: what was chosen, and why.
 - **The high five still waits for the ball to be dead**, because until then the point isn't theirs.
 - **No word on the screen says it sooner**: the score and the reason come when the ball is dead. Only "Your ball" goes away when my own player already lets it go.
 - **An arm that hangs keeps its elbow outside of the body** (`BESIDE.elbow` in `pose.ts`): some recordings are of people with crossed arms, and with a racket in the hand that elbow went through the belly on the way to a high five.
+- **Rotterdam Ahoy has real advertisements, the other courts have none** (31 December, Jesse: "Keep the advertisements if possible"): they are drawn in code after the photos. The names of players and the logo of the television channel in those pictures stay out.
+- **Its floor is blue and it says "Rotterdam P2"**, as in the two television pictures; the third photo is of another year, with a grey floor and "P1". From that one come the stands, the lamps, the ring of names and Heineken on the boards.
+- **The people in the stands are pictures and not bodies**: 4,200 bodies would be more than 3 million triangles. From where the cameras are nobody can tell, and it draws as fast as the other courts in our test browser (124 ms against 128 for Plaza Padel and 129 for Floodlight, without a graphics chip).
+- **The boards change while a ball is in play, but not while I choose a shot**: then nothing in the picture should move by itself.
