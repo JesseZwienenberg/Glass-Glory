@@ -162,7 +162,7 @@ describe('a ball into the net from the side of the opponents', () => {
   });
 
   test('ends the point with words of its own, for them and for us', () => {
-    const names = { names: ['You', 'Ann', 'Bob', 'Cas'], me: 0 };
+    const names = ['You', 'Ann', 'Bob', 'Cas'];
     const seen = new Set<string>();
     for (const [k, r] of Array.from({ length: 10 }, () => moments).flat().entries()) {
       const q = new Rally(r.ctx).copyFrom(r);
@@ -171,13 +171,16 @@ describe('a ball into the net from the side of the opponents', () => {
       const film: Film = newFilm(q);
       shoot(film, q, into(r));
       if (!q.over) continue;
-      const { shout, line } = endingOf(film, names);
-      // Now and then two of them leave it to each other, and that has its own name.
-      // And one that is too hard comes home over the net.
-      if (shout === 'Nobody\'s ball' || q.reason === 'cameBack') continue;
-      if (q.winner === teamOf(r.hitter)) expect(shout).toBe(r.hitter < 2 ? 'Into their net!' : 'Into your net!');
-      expect(line.length).toBeGreaterThan(10);
-      seen.add(shout);
+      // For whoever hit it, and for the others.
+      for (const me of [r.hitter, r.hitter ^ 2]) {
+        const { shout, line } = endingOf(film, { names, me });
+        // Now and then two of them leave it to each other, and that has its own name.
+        // And one that is too hard comes home over the net.
+        if (shout === 'Nobody\'s ball' || q.reason === 'cameBack') continue;
+        if (q.winner === teamOf(r.hitter)) expect(shout).toBe(me === r.hitter ? 'Into their net!' : 'Into your net!');
+        expect(line.length).toBeGreaterThan(10);
+        seen.add(shout);
+      }
     }
     expect(seen.has('Into their net!')).toBe(true);
     expect(seen.has('Into your net!')).toBe(true);
