@@ -178,3 +178,26 @@ test('in the picture whoever stands under it jumps when it passes, and not after
   expect(jumped).toBeGreaterThan(10);
   expect(stood).toBeGreaterThan(0);
 });
+
+test('when both have run in for one that comes home, one goes for it and the other stops beside them', () => {
+  let both = 0;
+  const [a, b] = [{ x: 0, y: 0, vx: 0, vy: 0 }, { x: 0, y: 0, vx: 0, vy: 0 }];
+  for (let seed = 1; seed <= 4000 && both < 8; seed++) {
+    const r = new Rally(context(seed, 0, NOW)).start(seed, seed % 4, seed % 2 === 0);
+    r.history = [];
+    const film = newFilm(r);
+    while (!r.over) shoot(film, r, { ...decide(r, newChoice()) });
+    const s = film.strokes.at(-1)!;
+    const [one, other] = s.hitter < 2 ? [2, 3] : [0, 1];
+    if (film.over?.reason !== 'cameBack' || !s.path.kick || [one, other].some((seat) => Math.abs(s.after[seat]!.ty) > 2)) continue;
+    both++;
+    let closest = Infinity;
+    for (let t = s.at; t < film.over.at + 2; t += 0.04) {
+      place(film, one, t, a);
+      place(film, other, t, b);
+      closest = Math.min(closest, Math.hypot(a.x - b.x, a.y - b.y));
+    }
+    expect(closest).toBeGreaterThan(0.9);
+  }
+  expect(both).toBeGreaterThan(3);
+});
