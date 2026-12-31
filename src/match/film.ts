@@ -208,7 +208,7 @@ export function shoot(film: Film, r: Rally, ch: Choice, freeze: number | null = 
 }
 
 /** Who goes to wait at the net, and who covers the rest, once an opponent runs out of the court for the last ball: see `Rally.later`. */
-export const waits = (r: Rally): Turn[] => r.later.flatMap((b, seat) => (b ? [{ seat, body: copyBody(b) }] : []));
+export const waits = (r: Rally): Turn[] => r.later.flatMap((b, seat) => [...(b ? [b] : []), ...r.onward[seat]!].map((then) => ({ seat, body: copyBody(then) })));
 
 /** What a player would have done after `at` no longer counts. */
 const forget = (s: Stroke, seat: number, at: number): Turn[] => (s.turns = s.turns.filter((q) => q.seat !== seat || q.body.since <= at));
@@ -260,7 +260,10 @@ export function turn(film: Film | null, r: Rally, seat: number, at: number, x: n
 export function call(film: Film | null, r: Rally, team: Team, at: number, what: Shout): void {
   const seats = r.call(team, at, what);
   const s = film?.strokes.at(-1);
-  if (s) for (const seat of seats) forget(s, seat, at).push({ seat, body: copyBody(r.bodies[seat]!) });
+  if (!s) return;
+  for (const seat of seats) forget(s, seat, at).push({ seat, body: copyBody(r.bodies[seat]!) });
+  // And where they go when the others let the ball go by after that.
+  for (const seat of [2 * team, 2 * team + 1]) if (r.onward[seat]!.length) forget(s, seat, at).push(...waits(r).filter((q) => q.seat === seat && q.body.since > at));
 }
 
 /** Somebody steers a player: see `Rally.steer`. */

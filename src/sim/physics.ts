@@ -124,6 +124,8 @@ export interface Physics {
   prompt: boolean;
   /** Whoever has run in for a smash goes along with it to its side, see `FOLLOWS` in `contact.ts`. False for points from before that: then they waited until it had been to the glass. */
   follows: boolean;
+  /** Whoever is still outside the court only gets to a ball inside through the gate, also with a last long step. False for points from before that: then that step went straight through the fence. */
+  gated: boolean;
   /** A smash that flies home comes down in front of the smasher, see `KICK`. False for points from before that: then it flew on into their own back glass, see `KICK_BEFORE`. */
   lands: boolean;
   windX: number;
@@ -172,6 +174,7 @@ export function physicsOf(c: Conditions): Physics {
     homes: true,
     prompt: true,
     follows: true,
+    gated: true,
     lands: true,
     settled: true,
     windX: c.indoor ? 0 : c.windX,
@@ -345,6 +348,8 @@ export class Flight {
   prompt = true;
   /** `Physics.follows` of the point it was hit in. */
   follows = true;
+  /** `Physics.gated` of the point it was hit in. */
+  gated = true;
   /** `Physics.steep` of the point it was hit in. */
   steep = true;
   /** `Physics.settled` of the point it was hit in. */
@@ -877,6 +882,7 @@ export function simulate(out: Flight, ph: Physics, team: number, l: Launch, rng:
   out.blunt = ph.blunt;
   out.prompt = ph.prompt;
   out.follows = ph.follows;
+  out.gated = ph.gated;
   out.kick = ph.homes && flags.climber > 0;
   out.smashed = out.kick || (ph.homes && top >= 0 && z > KICK.flat.high && Math.sqrt(vx * vx + vy * vy) > KICK.flat.fast);
   out.settled = ph.settled;

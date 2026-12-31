@@ -279,8 +279,8 @@ describe('who goes after it', () => {
           // Whoever had run in for it does go after it and is just too late, see `Rules.Follow`.
           const follows = awaits(true, s.after[seat]!);
           if (!s.after[seat]!.out && !follows) expect(b.out ?? false).toBe(false);
-          // Once it is dead they may run on to it.
-          if (z < 1.8 && (!follows || t < s.path.dead)) expect(Math.hypot(b.x - x, b.y - y)).toBeGreaterThan(follows ? 0.95 : 1.4);
+          // Once it is dead they may run on to it, and the others walk away past it.
+          if (z < 1.8 && (!follows || t < s.path.dead)) expect(Math.hypot(b.x - x, b.y - y)).toBeGreaterThan(follows ? 0.95 : t < s.path.dead ? 1.4 : 1.2);
         }
       }
     }
