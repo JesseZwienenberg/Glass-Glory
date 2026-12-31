@@ -250,5 +250,5 @@ describe('on the screen', () => {
     }
     expect(asked).toBeGreaterThan(4);
     expect(there / asked).toBeGreaterThan(0.7);
-  }, 240_000);
+  });
 });

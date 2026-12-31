@@ -1,5 +1,6 @@
 import { defineConfig } from 'vitest/config';
 import { offlineCopy } from './tools/offline.ts';
+import { Parts } from './tools/test-parts.ts';
 
 // The site is served from https://jessezwienenberg.github.io/Glass-Glory/
 const BASE = '/Glass-Glory/';
@@ -16,6 +17,6 @@ export default defineConfig({
     },
   },
   worker: { format: 'es' },
-  // The slowest tests take 50 seconds here, and more than twice that on a slow day at GitHub.
-  test: { include: ['tests/**/*.test.ts'], testTimeout: 180_000, hookTimeout: 180_000 },
+  // The slowest tests take a minute and a half here, and three minutes on a slow day at GitHub. No test has a shorter limit of its own.
+  test: { include: ['tests/**/*.test.ts'], testTimeout: 360_000, hookTimeout: 360_000, sequence: { sequencer: Parts } },
 });
