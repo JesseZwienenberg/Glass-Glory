@@ -10,7 +10,7 @@ import { B, holds, inside, orient, other, type Dims, type Figure, type Joints } 
 import type { Grip } from './handing.ts';
 import { farTo, lungeSteps, lungeSwing, lungeWay } from './lunge.ts';
 import { ACTS, type Act } from './manner.ts';
-import { ABOVE, AWAY, DOWN, OVER, CARRIED, CARRY, NECK, RAISED, READY, RELAXED, SHORT, SLUMP, SPIN, SPLIT_FROM, SPLIT_TOP, SWINGS, TOGETHER, UP, JUMPS_UP, comesBack, downTo, jumpsOn, meets, tapsOn, upTo, type Cue, type Key, type N3, type Puppet, type Reaching, type Sides, type Swing, type SwingKind, type Swinging } from './motion.ts';
+import { ABOVE, AWAY, DOWN, OVER, CARRIED, CARRY, NECK, RAISED, READY, RELAXED, SET, SHORT, SLUMP, SPIN, SPLIT_FROM, SPLIT_TOP, SWINGS, TOGETHER, UP, JUMPS_UP, downTo, jumpsOn, meets, tapsOn, upTo, type Cue, type Key, type N3, type Puppet, type Reaching, type Sides, type Swing, type SwingKind, type Swinging } from './motion.ts';
 import { hurried, hurryFor, punchFor, punchOf, punches } from './punch.ts';
 import { baseYaw, mix, smooth, wrap, type P2 } from './space.ts';
 import { ALERT, PRO, SERVER, dip } from './strokes.ts';
@@ -499,12 +499,14 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean): Reaching['to'] {
   const carrying = held <= 0 ? { u: 0, ...CARRY } : held < 0.5 ? mixKey({ u: 0, ...CARRY }, { u: 0, ...via }, 2 * held) : mixKey({ u: 0, ...via }, { u: 0, ...holds }, 2 * held - 1);
   const usual: Omit<Key, 'u'> = a.relaxed ? (held > 0 ? { ...holds, low: RELAXED.low, pitch: RELAXED.pitch } : RELAXED) : p.serves > 0 ? mixKey(alert, { u: 0, ...SERVER }, smooth(p.serves)) : alert;
   const carry = Math.max(a.carry ?? 0, five ? smooth((t - five.from) / 0.5) * (a.relaxed ? smooth((five.at + TOGETHER + 0.5 - t) / 0.5) : 1) : 0);
-  const ready = carry > 0 ? mixKey({ u: 0, ...usual }, carrying, carry) : usual;
+  /** How much the racket is up already for a high ball. Whoever plays for fun thinks of that less, and in a sprint nobody runs like that. */
+  const up = smooth(p.sets) * mix(0.6, 1, a.skill) * (1 - 0.5 * smooth((p.pace - 3.4) / 2));
+  const ready = carry > 0 ? mixKey({ u: 0, ...usual }, carrying, carry) : up > 0 ? mixKey({ u: 0, ...usual }, { u: 0, ...SET }, up) : usual;
   let key: Key = { ...ready, u: 0 };
   /** How much of the body goes along with a recording, and how much by the rules below. */
   const flowing = p.flow ? smooth(p.flowing) : 0;
   const rules = 1 - flowing;
-  if (p.flow && flowing > 0) key = mixKey(key, carried(p.flow.moment, D, p.left, key, p.pace, carry * (1 - held), [0.85 * carry * held, p.carries === 'across' ? carry * held : 0]), flowing);
+  if (p.flow && flowing > 0) key = mixKey(key, carried(p.flow.moment, D, p.left, key, p.pace, carry * (1 - held), [Math.max(0.85 * carry * held, up), Math.max(p.carries === 'across' ? carry * held : 0, 0.7 * up)]), flowing);
   /** What they do to pass the time, and how much of it is to be seen. */
   const passes = p.acting > 0 && p.act ? smooth(p.acting) : 0;
   const act = passes > 0 ? ACTS[p.act!.what].at(clamp(p.act!.u / ACTS[p.act!.what].long, 0, 1)) : null;
@@ -679,7 +681,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean): Reaching['to'] {
       // Whoever is turned further after a ball that has gone past makes the same steps, turned as far as the body is, and will be when the foot comes down.
       if (skill > DANCES && much > 0.5) {
         const front = baseYaw(p.seat) + (s.yaw ?? 0);
-        dance = { ...momentOf(take, u), going: goingOf(take, u), faces: front + p.after, lands: (left) => front + comesBack(p.after, -u - left) };
+        dance = { ...momentOf(take, u), going: goingOf(take, u), faces: front + p.after, lands: (left) => front + p.turnedAt(t + left, s.t) };
       }
     }
     if (punch > 0) {
