@@ -37,7 +37,7 @@ export function floodlight(): Venue {
   const stepMat = world(new THREE.MeshStandardMaterial({ color: '#0e1930', roughness: 0.9 }));
   // Every row has a bench on its step.
   const step = (r: number): number => 0.245 + r * 0.5;
-  place.put(new THREE.Mesh(mergeGeometries([0, 1, 2, 3].flatMap((r) => [box(0, 0.12 + r * 0.25, -13.2 - r * 0.95, 19, 0.25 + r * 0.5, 0.95), box(0, step(r) + 0.4, -13.46 - r * 0.95, 18.6, 0.05, 0.3)])), stepMat), -13);
+  place.solid(new THREE.Mesh(mergeGeometries([0, 1, 2, 3].flatMap((r) => [box(0, 0.12 + r * 0.25, -13.2 - r * 0.95, 19, 0.25 + r * 0.5, 0.95), box(0, step(r) + 0.4, -13.46 - r * 0.95, 18.6, 0.05, 0.3)])), stepMat), 'hard', -13);
   const coats = ['#24385f', '#1b2a4a', '#3a4d78', '#5b2b2b', '#6f7f9f', '#2c4a63', '#a34a34', '#cfd7e6'];
   people(place, seats().map(({ x, row, turn }) => ({ x, y: step(row), z: -13.44 - row * 0.95, turn, seat: 0.425 })), coats);
   const board = canvasTexture(2048, 128, (c) => {
@@ -52,7 +52,7 @@ export function floodlight(): Venue {
   });
   const boards = onlyDirect(new THREE.Mesh(new THREE.PlaneGeometry(15, 0.92), world(new THREE.MeshBasicMaterial({ map: board }))));
   boards.position.set(0, 0.46, -12.3);
-  place.put(boards);
+  place.solid(boards, 'hard');
 
   const club = canvasTexture(1024, 256, (c) => {
     c.fillStyle = '#081226';
@@ -79,7 +79,7 @@ export function floodlight(): Venue {
   });
   const bar = onlyDirect(new THREE.Mesh(new THREE.PlaneGeometry(30, 7.5), world(new THREE.MeshBasicMaterial({ map: club, color: '#b9b2ad', fog: false }))));
   bar.position.set(0, 5.4, -20);
-  place.put(bar);
+  place.solid(bar, 'hard');
   // Roof trusses with small warm lamps, so the hall has a ceiling.
   const beams: THREE.BufferGeometry[] = [];
   const pins: THREE.BufferGeometry[] = [];
@@ -148,6 +148,7 @@ export function floodlight(): Venue {
     group,
     ends: place.ends,
     heads: place.heads,
+    solids: place.solids,
     screens,
     turf: turfTexture({ base: '#1452d8', pool: '84,150,255', bright: 0.5, edge: '3,14,60', grain: ['rgba(4,20,90,.10)', 'rgba(214,226,255,.13)'] }),
     line: { color: '#ffffff', emissive: '#c9dcff', glow: 0.32 },
