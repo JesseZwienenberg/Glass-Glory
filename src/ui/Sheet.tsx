@@ -3,13 +3,13 @@ import { useEffect, useState } from 'preact/hooks';
 import type { Trait } from '../sim/traits.ts';
 import type { Tactic } from '../sim/types.ts';
 import { TACTIC_TEXT } from '../data/shots.ts';
-import { knownFor, traitNames } from '../data/traits.ts';
+import { knownFor } from '../data/traits.ts';
 import { COURTS, courtOf } from '../data/courts.ts';
 import { change, settings } from '../app/settings.ts';
 import { RIVALS } from '../data/cast.ts';
 import { letGo, odds } from '../app/odds.ts';
 import { FRIENDLY_LEVELS } from '../match/friendly.ts';
-import { ME, askOdds, friendlyLevel, goHome, myTraits, newMatch, onSheet, pick, rivalsOf, showRivals } from '../app/state.ts';
+import { ME, askOdds, friendlyLevel, goHome, newMatch, onSheet, pick, rivalsOf, showRivals } from '../app/state.ts';
 import { Back, Next } from './icons.tsx';
 import { NextOutfit } from './Outfits.tsx';
 import { PlayersSlip } from './Players.tsx';
@@ -54,7 +54,7 @@ function Players() {
       <button type="button" class="row whole" onClick={() => setOpen(true)}>
         <div>
           <span class="label">You play as</span>
-          <strong>{traitNames(myTraits())}</strong>
+          <strong>{knownFor(people[ME]!.player)}</strong>
           <small>{others.map((x) => <span key={x.player.id}><b>{x.name}</b> {knownFor(x.player)}</span>)}</small>
         </div>
         <Next />
