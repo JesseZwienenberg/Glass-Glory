@@ -1,4 +1,5 @@
 /** The week: what is coming up, what has happened, and what to do with it. */
+import { shownName } from '../../app/people.ts';
 import { useState } from 'preact/hooks';
 import { answer, leaveCareer, spend } from '../../app/career.ts';
 import { meIn, clubOf, mySquad, strongest } from '../../career/clubs.ts';
@@ -131,7 +132,7 @@ export function Week({ c }: { c: Career }) {
               return (
                 <li key={m.player.id}>
                   <button type="button" onClick={() => { setPlan({ kind: 'practise', with: m.player.id }); setOpen(null); }}>
-                    <SideMark side={m.player.side} /><span class="about"><strong>{m.player.name}</strong><small>{chemistryWords(k)}</small></span><Meter value={k} /><b class="rating">{rated(m.player.rating)}</b>
+                    <SideMark side={m.player.side} /><span class="about"><strong>{shownName(m.player)}</strong><small>{chemistryWords(k)}</small></span><Meter value={k} /><b class="rating">{rated(m.player.rating)}</b>
                   </button>
                 </li>
               );

@@ -22,8 +22,6 @@ import { bodyFrom } from '../data/looks.ts';
 import { kitAt, type OutfitId } from '../data/outfits.ts';
 import { LOANER, modelOf, type Trait, type Weight } from '../data/rackets.ts';
 import { newSave, type SessionSave } from '../match/session.ts';
-import { InventedPlayerSource } from '../players/source.ts';
-import { newcomers, peopleFor } from '../players/people.ts';
 import { cardOf, keepCareer, openCareer, slotKey, viewSlots, type Slot, type SlotView } from '../save/careers.ts';
 import { answerEvent, eventOf } from '../story/events.ts';
 import { followStory, readNews } from '../story/follow.ts';
@@ -37,6 +35,7 @@ import { problemsWith } from '../team/lineup.ts';
 import type { Calls, LineUp, MatchDay } from '../team/types.ts';
 import { BenchMatch } from '../team/watch.ts';
 import { otherMatches, otherTies, restOfDraw, stopEstimating } from './backstage.ts';
+import { folk, folkForNew } from './people.ts';
 import { attract, begin, endMatch, judgements, notice, screen, theDirector, type MatchFile } from './state.ts';
 import { schooled, settings } from './settings.ts';
 import { settled, wentOnElsewhere } from './store.ts';
@@ -108,7 +107,7 @@ export const note = (o: Partial<Desk>): void => keep({ ...now(), desk: { ...now(
 /** Every step of the career ends here: my signatures follow what I can do now, the story follows, the news is collected, and it is saved. */
 function step(from: Career, o: Partial<Desk> = {}): void {
   const c = signed(from);
-  const { career: next, news } = readNews(followStory(c, peopleFor(c)));
+  const { career: next, news } = readNews(followStory(c, folk(c)));
   const desk = { ...next.desk, ...o };
   if (news.length > 0) desk.news = [...(desk.news ?? []), ...news];
   keep(signed({ ...next, desk }));
@@ -138,7 +137,7 @@ export function goCreate(s: Slot): void {
 export const newSeed = (): number => (Date.now() ^ (Math.random() * 0x7fffffff)) | 0;
 
 export function startCareer(seed: number, who: NewPlayer): void {
-  const c = newCareer(seed, who, newcomers(new InventedPlayerSource()));
+  const c = newCareer(seed, who, folkForNew());
   // Somebody who never saw a week gets to know it bit by bit, and who has not learned to play a match starts with one.
   const first = !settings.value.seen.includes('career-week');
   const fresh = first && !schooled() && slots.value.every((x) => x.state === 'empty');
@@ -403,7 +402,7 @@ export const endCup = (): Promise<void> =>
     const t = drawOf(before);
     const c = t && reachedIn(t) ? await restOfDraw(before) : before;
     if (now() !== before) return;
-    step(closeTournament(c, peopleFor(c)), { read: undefined, staying: undefined });
+    step(closeTournament(c, folk(c)), { read: undefined, staying: undefined });
   });
 
 /** Plays the matches after the player went out, so there is a winner to look at. */
@@ -434,11 +433,11 @@ export function playSpecial(plan: NonNullable<Showdown['plan']>): void {
 
 // ---- Between two competitions --------------------------------------------------------------
 
-export const move = (club: string): void => step(acceptOffer(now(), club, peopleFor(now())), { staying: true, lineUp: undefined });
+export const move = (club: string): void => step(acceptOffer(now(), club, folk(now())), { staying: true, lineUp: undefined });
 
 export function talkTo(id: string, ask: boolean): void {
   const name = mySquad(now()).members.find((m) => m.player.id === id)!.player.name;
-  const { career: c, line } = answerMate(now(), id, ask, peopleFor(now()));
+  const { career: c, line } = answerMate(now(), id, ask, folk(now()));
   step(c, page({ kind: 'talk', title: name, line }));
 }
 
@@ -447,7 +446,7 @@ export const choose = (ids: readonly string[]): void => step(chooseCandidates(no
 
 export function nextCompetition(): void {
   tab.value = 'week';
-  step(startCompetition(now(), peopleFor(now())), { read: undefined, staying: undefined, news: undefined });
+  step(startCompetition(now(), folk(now())), { read: undefined, staying: undefined, news: undefined });
 }
 
 /** My own rating, as the scoreboard writes it. */

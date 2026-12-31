@@ -4,6 +4,7 @@
 import { Rng, hashText } from '../sim/rng.ts';
 import type { Trait } from '../sim/traits.ts';
 import type { Side, Style } from '../sim/types.ts';
+import type { Known } from '../players/known.ts';
 import type { Look } from '../view/figure.ts';
 import { FIRST_NAMES, HER_NAMES } from '../career/content/names.ts';
 import { FACES, facesOf } from './faces.ts';
@@ -19,7 +20,10 @@ export interface Person {
   /** The kind of player, for the few things that only ask for that, see `styleFrom` in `src/sim/traits.ts`. How they play is in the traits. */
   style: Style;
   traits: readonly Trait[];
-  body: Body;
+  /** How a regular looks. For somebody from a group that is in `known`. */
+  body?: Body;
+  /** Somebody from one of the groups (`src/players`), who plays at their own level instead of the one that was chosen. */
+  known?: Known;
   /**
    * Attribute points on top of what the level gives, at levels 0, 2, 5 and 8, because two players of one level are never exactly as good together as two others: with these every pair is an even match
    * for me and my partner, at every level. Measured with `form.sh` from the traits checks, over ten kinds of player that I can be.
@@ -105,22 +109,24 @@ const STORY: [string, Body][] = [
   ['rival-mirror', { ...YOU, racketFace: '#59e0ff', headband: '#10131b' }],
 ];
 
-const KNOWN = new Map<string, Body>([['you', YOU], ...STORY, ...[PARTNER, ...TRIAL_PAIR.players, ...RIVALS.flatMap((r) => r.players)].map((p) => [p.id, p.body] as const)]);
+const KNOWN = new Map<string, Body>([['you', YOU], ...STORY, ...[PARTNER, ...TRIAL_PAIR.players, ...RIVALS.flatMap((r) => r.players)].map((p) => [p.id, p.body!] as const)]);
 
 const HAIRS = ['#1d1512', '#3b2417', '#6b4a2c', '#8a6a48', '#b08a5a', '#8a4526'];
 const PAINTS = ['#f3f6fb', '#ff7a4f', '#59e0ff', '#e6f23c', '#ff9ac1', '#7fd4c1', '#2f6bff'];
 
-/** The same id always gives the same person, also for people the career makes up. The name says if it is a man or a woman. */
-export function bodyOf(id: string, name = ''): Body {
+/** The same id always gives the same person, also for people the career makes up. The name says if it is a man or a woman, unless that is in `given`: what was said about how they look. */
+export function bodyOf(id: string, name = '', given: Partial<Body> = {}): Body {
   const known = KNOWN.get(id);
   if (known) return known;
   const rng = new Rng(hashText(id));
   const pick = <T,>(list: readonly T[]): T => list[rng.int(list.length)]!;
   const first = name.split(' ')[0]!;
-  const woman = (FIRST_NAMES as readonly string[]).includes(first) ? HER_NAMES.has(first) : rng.next() < 0.4;
+  const drawn = (FIRST_NAMES as readonly string[]).includes(first) ? HER_NAMES.has(first) : rng.next() < 0.4;
+  // The order of the draws stays the same, so nobody from before looks different now.
+  const woman = given.woman ?? (given.face ? given.face[0] === 'w' : drawn);
   const { id: face, hair, old } = pick(facesOf(woman));
   const heavy = rng.next() ** 2;
-  return body({
+  const made = body({
     face, hair, woman, belly: heavy, girth: rng.range(0.84, 1) + heavy * 0.32,
     height: woman ? rng.range(1.74, 1.92) : rng.range(1.84, 2.08), shoulders: woman ? rng.range(0.84, 0.98) : rng.range(0.96, 1.16),
     // Some have hair of another colour than on the picture.
@@ -129,6 +135,8 @@ export function bodyOf(id: string, name = ''): Body {
     ...(rng.next() < 0.18 ? { headband: '#ffffff' } : rng.next() < 0.12 ? { cap: '#f3f6fb' } : {}),
     shoes: pick(['#ffffff', '#ffffff', '#ff5a36', '#e6f23c']), racketFace: pick(PAINTS), stoop: rng.range(0, 0.1), stance: rng.range(0.95, 1.3),
   });
+  // Another face comes with its own hair.
+  return { ...made, ...(given.face && !given.hairColor ? { hairColor: undefined } : {}), ...(given.face ? { hair: FACES.find((f) => f.id === given.face)?.hair ?? hair } : {}), ...given };
 }
 
 /** Kits: ours differ from theirs in brightness as well as in colour. */

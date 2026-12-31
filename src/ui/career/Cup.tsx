@@ -1,10 +1,11 @@
 /** The knock-out weekend: a partner, the draw, and up to three matches. */
+import { callThem, shownName } from '../../app/people.ts';
 import { useEffect, useState } from 'preact/hooks';
 import { busy, endCup, enter, leaveCareer, lookBack, playCup, pullOut, seeTheRest, spendBreather } from '../../app/career.ts';
 import { estimate, estimates, keyFor } from '../../app/backstage.ts';
 import { forecastOf } from '../../career/conditions.ts';
 import { BREATHER_SPECS, ROUND_NAMES } from '../../career/content/tournaments.ts';
-import { callNames, firstName } from '../../career/people.ts';
+import { firstName } from '../../career/people.ts';
 import { championsOf, cupMatchOf, drawOf, fixtureOf, partnersFor, reachedIn, tournamentOf, usualSide, type CupPlan, type Partner } from '../../career/tournament.ts';
 import { BREATHERS, ME, type Career, type Side, type Tournament } from '../../career/types.ts';
 import { greetingOf, isRival, rivalsAround } from '../../story/rivals.ts';
@@ -34,7 +35,7 @@ function Partners({ c }: { c: Career }) {
     return (
       <li key={player.id}>
         <button type="button" class="offer-card" aria-pressed={on} onClick={() => setPicked(on ? null : player.id)}>
-          <span class="who"><SideMark side={player.side} /><strong>{player.name}</strong><b>{rated(player.rating)}</b></span>
+          <span class="who"><SideMark side={player.side} /><strong>{shownName(player)}</strong><b>{rated(player.rating)}</b></span>
           <small>{p.outside ? `${p.club.squad.name}. ` : ''}{chemistryWords(p.chemistry)}.</small>
           <span class="plus">{p.pitch}</span><span class="minus">{p.catch}</span>
           {p.hopes && <span class="quote">{p.hopes}</span>}
@@ -57,12 +58,12 @@ function Partners({ c }: { c: Career }) {
 }
 
 const nameIn = (c: Career, id: string): string => {
-  for (const x of Object.values(c.clubs)) for (const m of x.squad.members) if (m.player.id === id) return m.player.name;
+  for (const x of Object.values(c.clubs)) for (const m of x.squad.members) if (m.player.id === id) return shownName(m.player);
   return 'Somebody';
 };
 
 function Draw({ c, t }: { c: Career; t: Tournament }) {
-  const names = callNames(t.pairs.flatMap((p) => p.players).filter((id) => id !== ME).map((id) => ({ id, name: nameIn(c, id) })));
+  const names = callThem(t.pairs.flatMap((p) => p.players).filter((id) => id !== ME).map((id) => ({ id, name: nameIn(c, id) })));
   const pairName = (i: number): string => t.pairs[i]!.players.map((id) => (id === ME ? 'You' : names[id])).join(' / ');
   return (
     <div class="draw">

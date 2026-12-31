@@ -3,6 +3,7 @@ import { computed, effect } from '@preact/signals';
 import './ui/style.css';
 import './ui/career/career.css';
 import { change, isCalm, loadSettings, settings } from './app/settings.ts';
+import { loadPeople } from './app/people.ts';
 import { attract, begin, fresh, goHome, helpOpen, host, judgements, loadMatch, lookAgain, play, recast, screen, setDirector, settingsOpen, type Screen } from './app/state.ts';
 import { book, loadBook } from './app/book.ts';
 import { leavePuzzles, task } from './app/puzzles.ts';
@@ -73,7 +74,8 @@ async function boot(): Promise<void> {
   const tags = document.querySelector<HTMLElement>('#tags')!;
   // Twice, because one lost file would mean no game at all.
   const people = loadBodies().catch(loadBodies);
-  await loadSettings();
+  // The people first: a match on the phone may be against one of them.
+  await Promise.all([loadSettings(), loadPeople()]);
   // The boards around the court use the same type as the interface.
   await Promise.race([document.fonts.load('800 88px "Barlow Condensed"'), new Promise((r) => setTimeout(r, 1200))]);
   try {
