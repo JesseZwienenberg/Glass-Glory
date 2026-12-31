@@ -127,6 +127,23 @@ describe('a last long step', () => {
     }
   });
 
+  test('does not go straight through the fence for whoever is still outside the court', () => {
+    /** Seconds too late that they are for the ball that they think they get, on their way back in along the fence. */
+    const late = (rules: Rules): number[] => {
+      const ctx = context(0, 1, rules);
+      const { legs } = ctx.seats[1]!;
+      const b: Body = { x: 5.06, y: 0, vx: -0.8, vy: -4.9, delay: 0.33, tx: 3.8, ty: -4.7, since: 0, out: true };
+      return [2.6, 3, 3.4, 3.8].flatMap((x) => {
+        const f = simulate(new Flight(), ctx.physics, 1, { x, y: 5.5, z: 2.2, vx: 0, vy: -13, vz: 0.6, wx: 0, wy: 0, wz: 0 }, new Rng(1));
+        const out = Array.from({ length: KINDS + 1 }, () => new Contact());
+        findContacts(f, 0, b, legs, false, 0, 0, out);
+        return out.filter((c) => c.ok && c.lunge > 0).map((c) => timeToReach(b, legs, c.x, c.y, legs.stretch + legs.lunge + BEHIND.reach) - c.t);
+      });
+    };
+    expect(Math.max(...late(Rules.Tapped))).toBeGreaterThan(0.4);
+    expect(Math.max(0, ...late(NOW))).toBeLessThan(0.1);
+  });
+
   test('comes back loose, slow and high, and leaves them on the floor for longer', () => {
     const ctx = context(0);
     const [plain, all] = reach(ctx);

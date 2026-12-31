@@ -153,9 +153,11 @@ export const Rules = {
   Sharp: 60,
   /** A weak ball that hangs above the net is one to step in for: whoever stands at the net meets it right behind it, before it drops, and taps it down and out over the side. See `HANGS`. */
   Tapped: 61,
+  /** A pair that waits sees when the others let a chance go by, above all the smash that one of them ran in for, and goes on to where it should be for what is left. See `ONWARD`. */
+  Onward: 62,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
-export const NOW: Rules = Rules.Tapped;
+export const NOW: Rules = Rules.Onward;
 
 /** The average attribute of a level 8 and of the very best, a level 0. */
 const NOVICE = 41;
