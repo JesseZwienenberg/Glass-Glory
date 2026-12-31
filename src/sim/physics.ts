@@ -398,15 +398,19 @@ export const KICK = {
    */
   home: { from: 17, over: 1.6, back: 9, up: 6.8, usual: 19, harder: { back: 0.1, up: 0.05, most: 5 } },
   /** Into the corner, `middle` to `corner` metres from the middle of the court, and going that way (`goes`, m/s along the glass): out over the side, before it gets to the net. At `usual` m/s into the glass it comes down beside the gate; `harder` than that further on, up to `more` m/s, and softer short of it. */
-  out: { from: 12.5, over: 3, back: 7.1, up: 7.2, usual: 17, harder: { by: 0.8, less: 1.8, more: 1 }, middle: 2.6, corner: 3.2, goes: { from: 1, to: 2.5 } },
+  out: { from: 12.5, over: 3, back: 7.1, up: 7.2, usual: 18.3, harder: { by: 0.7, less: 1.8, more: 0.9 }, middle: 2.6, corner: 3.2, goes: { from: 1, to: 2.5 } },
   /** What is not hit hard enough: no faster and no higher than this. */
   stays: { back: 6.5, up: 4 },
   along: 1.4,
   /** A flat smash does none of this. It is one from this high and this fast (m/s) on, see `Flight.smashed`. */
   flat: { high: 2, fast: 17 },
 };
-/** What counted before `Rules.Returns`: every one that was hard enough went as fast as the others, and landed at the foot of the smasher's own back glass or in it. */
-const KICK_BEFORE: typeof KICK = { ...KICK, home: { from: 18.2, over: 1.8, back: 12, up: 5.6, usual: 0, harder: { back: 0, up: 0, most: 0 } } };
+/** What counted before `Rules.Returns`: every one through the middle that was hard enough went as fast as the others, and landed at the foot of the smasher's own back glass or in it. And the best hit one over the side less hard. */
+const KICK_BEFORE: typeof KICK = {
+  ...KICK,
+  home: { from: 18.2, over: 1.8, back: 12, up: 5.6, usual: 0, harder: { back: 0, up: 0, most: 0 } },
+  out: { ...KICK.out, usual: 17, harder: { by: 0.8, less: 1.8, more: 1 } },
+};
 const kickOf = (ph: Physics): typeof KICK => (ph.lands ? KICK : KICK_BEFORE);
 /** Speeds of a ball right after the back glass, in m/s: along the glass, away from it and up. */
 export interface OffGlass {

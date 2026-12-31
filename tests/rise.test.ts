@@ -173,8 +173,8 @@ describe('a lob with a pair that walks up behind it (`Rules.Between`)', () => {
     const { n, gap, won, smashed } = answers(5.4, 500);
     expect(n).toBeGreaterThan(150);
     expect(gap[0] / n).toBeLessThan(0.05);
-    // Since `Rules.Hammer` whoever has the time for it smashes it, and that leaves one in twelve for the calm ball.
-    expect(gap[1] / n).toBeGreaterThan(0.04);
+    // Since `Rules.Hammer` whoever has the time for it smashes it, and that leaves one in twelve for the calm ball, and one in thirty since `Rules.Returns`.
+    expect(gap[1] / n).toBeGreaterThan(0.015);
     expect(smashed / n).toBeGreaterThan(0.5);
     expect(won[1] / n).toBeGreaterThan(won[0] / n + 0.03);
   });
