@@ -4,6 +4,7 @@
  */
 import { nameFor } from '../career/people.ts';
 import type { Side } from '../sim/types.ts';
+import type { Known } from './known.ts';
 
 /** Somebody, as a source knows them. */
 export interface Listing {
@@ -14,6 +15,8 @@ export interface Listing {
   rating: number;
   side?: Side;
   club?: string;
+  /** What else there is to say about somebody from a group. */
+  known?: Known;
 }
 
 /** The place in the game that has to be filled. */

@@ -29,7 +29,7 @@ export function ScoreBoard({ score, server, names, me, slim }: Props) {
     const pair = names.slice(team * 2, team * 2 + 2);
     return (
       <div class={team === us ? 'us' : 'them'}>
-        <span class={`who${live && Math.floor(server / 2) === team ? ' serving' : ''}`}>{pair.join(' / ')}</span>
+        <span class={`who${live && Math.floor(server / 2) === team ? ' serving' : ''}`}><i>{pair[0]}</i>{' / '}<i>{pair[1]}</i></span>
         {score.sets.map((s, i) => (
           <span key={i} class={s[team]! > s[1 - team]! ? 'set won' : 'set'}>{s[team]}</span>
         ))}

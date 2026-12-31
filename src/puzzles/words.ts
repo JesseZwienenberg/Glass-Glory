@@ -7,7 +7,7 @@ import { SHOT_SPECS } from '../sim/shots.ts';
 import { levelOf } from '../sim/levels.ts';
 import { modelOf, type RacketKind } from '../data/rackets.ts';
 import { signOf } from '../data/signatures.ts';
-import { TRAIT_TEXT } from '../data/shots.ts';
+import { ATTRIBUTE_TEXT } from '../data/shots.ts';
 import { answerer, describe, flawOf } from '../match/explain.ts';
 import { traitsOf } from '../match/read.ts';
 import type { Weighed } from '../match/review.ts';
@@ -27,7 +27,7 @@ export const MARK_TEXT: Record<Mark, string> = { solved: 'Solved', close: 'Close
 /** "Level 5. You: huge smash, lost at the glass. Outdoors, 6 degrees, windy." What is right depends on it. */
 export function aboutMe(r: Rally, me: number, weather?: Conditions): string {
   const traits = traitsOf(r.ctx, teamOf(me) as 0 | 1, me, 5);
-  const said = [traits.find((t) => t.strong), traits.find((t) => !t.strong)].flatMap((t) => (t ? [small(TRAIT_TEXT[t.attribute][t.strong ? 'strong' : 'weak'])] : []));
+  const said = [traits.find((t) => t.strong), traits.find((t) => !t.strong)].flatMap((t) => (t ? [small(ATTRIBUTE_TEXT[t.attribute][t.strong ? 'strong' : 'weak'])] : []));
   const { racket, signatures } = r.ctx.seats[me]!.player;
   if (racket) said.push(`${RACKET_WORDS[modelOf(racket.id).kind]} racket`);
   const signs = (signatures ?? []).flatMap((s) => signOf(s.id)?.name ?? []);

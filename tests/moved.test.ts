@@ -17,7 +17,7 @@ import { setupFor } from './helpers.ts';
 import './on-disk.ts';
 
 const context = (rating: number): PointContext => {
-  const p = (k: number) => makePlayer({ id: `t${k}`, rating });
+  const p = (k: number) => makePlayer({ id: `t${k}`, rating, traits: null });
   return contextOf([{ players: [p(0), p(1)], chemistry: 0.5, tactic: 'balanced' }, { players: [p(2), p(3)], chemistry: 0.5, tactic: 'balanced' }], mindOf);
 };
 /** Every ball of `n` points out of matches, right before it is played. */
@@ -108,6 +108,8 @@ describe('a ball that they have to run for', () => {
       const before = r.chased[h]!;
       expect(ch.shot === 'serve' ? before : c.chased).toBe(before);
       next.play(ch);
+      // A first serve that is a fault or a let is served again.
+      if (ch.shot === 'serve' && next.hitter === h && !next.over) return;
       expect(next.chased[partnerOf(h)]).toBe(FRESH);
       expect(next.chased[h]).toBe(c.moved > MOVED.counts ? Math.max(0, before) + 1 : 0);
       if (c.moved > MOVED.counts) seen++;

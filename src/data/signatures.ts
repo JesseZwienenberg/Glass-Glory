@@ -39,7 +39,7 @@ const OVERHEADS = ['bandeja', 'vibora', 'rulo', ...SMASHES] as const;
  */
 export const SIGNS: readonly Sign[] = [
   {
-    id: 'whisperer', name: 'Glass Whisperer', way: 'back',
+    id: 'whisperer', name: 'Double Glass', way: 'back',
     gain: 'Balls off the back glass come easy to you, and you see their whole path after the glass.',
     price: 'A deep ball that you take before the glass goes wilder, and so does one in a hurry.',
     about: 'You and the glass have an understanding.',
@@ -219,7 +219,7 @@ export const SIGNS: readonly Sign[] = [
     costs: { spread: 1.021 },
   },
   {
-    id: 'ice', name: 'Ice Cold', way: 'head',
+    id: 'ice', name: 'Cold Blood', way: 'head',
     gain: 'The bigger the point, the steadier your hand.',
     price: 'When little is at stake you get careless.',
     about: 'Your pulse is fine. Theirs is visible from here.',

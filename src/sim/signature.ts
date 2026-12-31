@@ -1,5 +1,6 @@
 import type { Conditions } from './physics.ts';
 import { strayOn } from './racket.ts';
+import { bodyIn } from './traits.ts';
 import { SHOTS, type BallMoment, type Signature, type SimPlayer, type Twist } from './types.ts';
 
 /** From this stroke of the rally on, the start counts for less and less, and from `LATE` on it is over. */
@@ -7,8 +8,8 @@ const EARLY = 3;
 const LATE = 9;
 
 /**
- * All signatures of one player rolled into one, ready for the engine. Factors are multiplied: 1
- * changes nothing. Whoever has no signature has no `Flair` at all, and then the engine does not
+ * All signatures of one player rolled into one, with what the body does because of their traits, ready for the engine. Factors are multiplied: 1
+ * changes nothing. Whoever has none has no `Flair` at all, and then the engine does not
  * change by a single bit.
  */
 export interface Flair {
@@ -92,14 +93,18 @@ function roll(list: readonly Signature[]): Flair {
   return f;
 }
 
-const rolled = new WeakMap<readonly Signature[], Flair>();
+const rolled = new WeakMap<readonly Signature[], WeakMap<readonly Signature[], Flair>>();
+const NONE: readonly Signature[] = [];
 
-/** What this player's signatures do together, or null for somebody without any. */
-export function flairOf(p: Pick<SimPlayer, 'signatures'>): Flair | null {
-  const list = p.signatures;
-  if (!list || list.length === 0) return null;
-  let f = rolled.get(list);
-  if (!f) rolled.set(list, (f = roll(list)));
+/** What this player's signatures and traits do together, or null for somebody without any. */
+export function flairOf(p: Pick<SimPlayer, 'signatures' | 'traits'>): Flair | null {
+  const list = p.signatures ?? NONE;
+  const body = bodyIn(p);
+  if (list.length === 0 && body.length === 0) return null;
+  let both = rolled.get(list);
+  if (!both) rolled.set(list, (both = new WeakMap()));
+  let f = both.get(body);
+  if (!f) both.set(body, (f = roll([...list, ...body])));
   return f;
 }
 

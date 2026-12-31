@@ -10,20 +10,20 @@ Each layer only knows the ones above it.
 | --- | --- | --- |
 | `src/sim` | The engine | know about anything else |
 | `src/match` | One match as a series of decisions, what can be read from the court, the analysis, the words | touch the DOM or Three.js |
-| `src/data` | Names of shots, styles and tactics; the opponents and what people look like | contain logic |
+| `src/data` | Names of shots, traits, stats and tactics; the opponents and what people look like | contain logic |
 | `src/view` | The court, the players, the camera, the layers on the court | know the rules or the score |
 | `src/audio` | All sound, made with Web Audio | know why something sounds |
 | `src/app` | Which screen is open, leading a match, saving, settings, workers, new versions | draw |
 | `src/save` | The three careers, and saves as a file | know how a career works |
 | `src/puzzles` | Find the best shot: the set, the rating, the answers (`docs/PUZZLES.md`) | know about screens |
-| `src/players` | Where people come from (`docs/REAL_PLAYERS.md`) | decide who is needed |
+| `src/players` | Where people come from: the three groups, and what is said about somebody by hand (`docs/REAL_PLAYERS.md`) | decide who is needed |
 | `src/offline` | The offline copy, a script of its own | import anything |
 | `src/ui` | The interface, in Preact; the career in `src/ui/career` | calculate anything about padel |
 | `src/team`, `src/career`, `src/story` with `src/content` | See their own pages (`docs/TEAM.md`, `docs/CAREER.md`, `docs/STORY.md`) | |
 
 ## One match, step by step
 
-1. `begin(file)` in `src/app/state.ts` starts or resumes a match. **This is the way in for every other part of the game.** A `MatchFile` is a title, an optional `look` for me, a `SessionSave` and the finished judgements. `newSave(setup, me)` makes the save from any `MatchSetup`; names and faces follow from the players in it. A match that belongs to something else takes a `Host` as second argument: it says where the match is kept, where leaving goes, and what the button under the analysis does. A match without a host is a friendly and lives under `match`. Who plays in one, and at which level (8 to 0, `MatchFile.level`), is in `src/match/friendly.ts`: all four play at that level, and nothing outside that match changes.
+1. `begin(file)` in `src/app/state.ts` starts or resumes a match. **This is the way in for every other part of the game.** A `MatchFile` is a title, an optional `look` for me, a `SessionSave` and the finished judgements. `newSave(setup, me)` makes the save from any `MatchSetup`; names and faces follow from the players in it. A match that belongs to something else takes a `Host` as second argument: it says where the match is kept, where leaving goes, and what the button under the analysis does. A match without a host is a friendly and lives under `match`. Who plays in one, and at which level (9 to 0, `MatchFile.level`), is in `src/match/friendly.ts`: I and the regulars of the club play at that level, somebody from a group (`src/app/people.ts`) at their own, and nothing outside that match changes. `pick.rivals` is the id of a regular pair or two ids with a `+` (`pairOf`), and `pick.mate` my partner.
 2. `Session` (`src/match/session.ts`) plays the engine. `skip()` runs to the next key point and returns the points in between. `begin()` starts the key point. From there the session goes along with a clock: `due` is the film time at which something happens next, and `tick(t)` says that the clock has come there; it answers true when time has to stand still. `moment()` says what is going on: the rally runs (`run`), I can hit the ball (`shot`), or the point is over (`done`). At a `shot`, answer with `play(choice)` or `letGo(when)`; while it runs, `call(t, what)` is what I call to my partner; close with `finish()`. `run()` goes on to my next ball without a call, for tests and tools.
 3. Every stroke is added to a `Film` (`src/match/film.ts`): exact flights, contacts and runs against a clock. `ballAt(film, t)` and `place(film, seat, t)` give any moment of it.
 4. `Play` (`src/app/play.ts`) leads: it hands films to the director, goes along with its clock (`clock`, a `Live`), and keeps the signals the interface draws. Phases: `montage`, `stakes`, `live`, `tell`, `shot`, `ending`.
@@ -59,6 +59,8 @@ Saved in IndexedDB by `src/app/store.ts` as `{ version, at, data }` under a key 
 
 `src/data/outfits.ts` has everything I can wear: colours, and what is printed on the front and the back. It is only looks. A new outfit is one entry in `OUTFITS`; an id is kept in the settings, so never change or reuse one.
 
+- **The players and their stats** (`src/ui/Players.tsx`): one slip with the four on court, what each of them is known for, and one tap further all 29 stats from 0 to 100. On the match sheet it also changes them: my own traits (`pick.traits`) and those of the other three (`pick.changed`), so any of them can be tried in a friendly. During a friendly, also one that I only watch, the same slip is behind the names in the settings. In a career match the settings only say what we have found out about the opponents. The career shows the same lists on the page about me and about a team-mate.
+- **A stat** (`src/data/stats.ts`) is an attribute, a quality, or what a shot is made of, on one scale (`shown`): 50 is what a level 4 is on average, a level 0 has about 76 and a level 8 about 27. The words of the traits are in `src/data/traits.ts`.
 - **What I wear** is `settings.outfit`, one choice for the whole game: in the settings (also during a match), on the match sheet, when making a new player and on the page about me. `recast` in `src/app/state.ts` puts it on at once.
 - **The kit of a team** is worn by the whole team in league matches, whatever I chose: `kitAt` says which hall has one, `teamKit` in `src/app/career.ts` whether that hall is our home, and `MatchFile.kit` brings it to court. Now only the Padelcasa team has one. Tournaments and friendlies are in my own outfit, next to a partner in the club shirt.
 - **The others wear white**, and dark blue when I am in white (`light`).
@@ -381,4 +383,4 @@ Measured per picture, mirrors, shadows and glow included: about 100 draw calls a
 
 ## Looking at it without a phone
 
-`npm run build && npm run preview`, then open the page with `?lab`: the loop stands still and `window.lab` has `director`, `play`, `begin`, `fresh(rivals, style, tactic, seed)`, and the signals `career` and `screen`: put any career in the first and `'career'` in the second to see its screen. Step with `lab.director.step(1 / 60)`, draw with `lab.director.draw()`. That gives the same picture every time, also on a machine without a graphics card. `&quality=0` to `2` sets the level.
+`npm run build && npm run preview`, then open the page with `?lab`: the loop stands still and `window.lab` has `director`, `play`, `begin`, `fresh(rivals, traits, tactic, seed)`, and the signals `career` and `screen`: put any career in the first and `'career'` in the second to see its screen. Step with `lab.director.step(1 / 60)`, draw with `lab.director.draw()`. That gives the same picture every time, also on a machine without a graphics card. `&quality=0` to `2` sets the level.

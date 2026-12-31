@@ -24,7 +24,7 @@ function stage(seed = 3, level = 2) {
     approach: (_: Film, least: number) => least, skip: (then: () => void) => then(), wake: () => {},
   };
   const done = vi.fn();
-  const e = new Exhibition(friendly(RIVALS[0]!, 'counterpuncher', 'balanced', seed, level), names, director as unknown as Director, done);
+  const e = new Exhibition(friendly(RIVALS[0]!, ['counterpuncher'], 'balanced', seed, level), names, director as unknown as Director, done);
   const enter = vi.fn();
   e.start(enter);
   /** The film runs up to the last ball, and then on to its end. */

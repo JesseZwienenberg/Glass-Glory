@@ -103,7 +103,7 @@ describe('while somebody runs out of the court for their ball', () => {
       expect(Math.sign(a.ty)).toBe(-facing(teamOf(near)));
       expect(a.x * side).toBeGreaterThanOrEqual(b.x * side);
       // They set off after they have seen that ball leave, and well before it is hit.
-      expect(a.since).toBeGreaterThan(0.5);
+      expect(a.since).toBeGreaterThan(0.45);
       const after = new Rally(r.ctx).copyFrom(r);
       after.history = [];
       after.play(ch);

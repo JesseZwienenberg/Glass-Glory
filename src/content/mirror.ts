@@ -3,7 +3,7 @@ import type { Ending } from '../story/types.ts';
 import { club, form, learn, mood, regard, tired, together } from './effects.ts';
 
 /** Who plays next to him. */
-export const MIRROR_SECOND = { id: 'mirror-second', name: 'Meindert Stil', style: 'wall', side: 'right' } as const;
+export const MIRROR_SECOND = { id: 'mirror-second', name: 'Meindert Stil', style: 'wall', traits: ['wall', 'tame'], side: 'right' } as const;
 
 export const AFTER_MIRROR: Record<'win' | 'closeWin' | 'closeLoss' | 'loss', Ending> = {
   win: {

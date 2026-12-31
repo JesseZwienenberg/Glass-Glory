@@ -1,4 +1,5 @@
 /** The week: what is coming up, what has happened, and what to do with it. */
+import { shownName } from '../../app/people.ts';
 import { useState } from 'preact/hooks';
 import { answer, leaveCareer, spend } from '../../app/career.ts';
 import { meIn, clubOf, mySquad, strongest } from '../../career/clubs.ts';
@@ -20,6 +21,7 @@ import { SignNews } from './Signatures.tsx';
 import { TabBar } from './TabBar.tsx';
 import { showing } from './Special.tsx';
 import { SKILL_LABELS } from '../../content/skills.ts';
+import { shown } from '../../data/stats.ts';
 import { chemistryWords, legsWords, nth, rated, whenWords } from './words.ts';
 
 /** Rows of four: body and head, at the net, at the back. */
@@ -100,10 +102,11 @@ export function Week({ c }: { c: Career }) {
         <div class="tiles" role="group" aria-label="Train">
           {PLAN.map((s) => {
             const [k, by] = gainsOf(c, SESSION_SPECS[s].trains)[0]!;
+            const now = shown(me.player.attributes[k]);
             return (
               <button type="button" class="tile" key={s} aria-pressed={plan.kind === 'train' && plan.session === s} onClick={() => setPlan({ kind: 'train', session: s })}>
-                <span>{SKILL_LABELS[k]}</span><b>{Math.round(me.player.attributes[k])}<i>+{by.toFixed(1)}</i></b>
-                <Meter value={me.player.attributes[k] / 100} />
+                <span>{SKILL_LABELS[k]}</span><b>{Math.round(now)}<i>+{(shown(me.player.attributes[k] + by) - now).toFixed(1)}</i></b>
+                <Meter value={now / 100} />
               </button>
             );
           })}
@@ -129,7 +132,7 @@ export function Week({ c }: { c: Career }) {
               return (
                 <li key={m.player.id}>
                   <button type="button" onClick={() => { setPlan({ kind: 'practise', with: m.player.id }); setOpen(null); }}>
-                    <SideMark side={m.player.side} /><span class="about"><strong>{m.player.name}</strong><small>{chemistryWords(k)}</small></span><Meter value={k} /><b class="rating">{rated(m.player.rating)}</b>
+                    <SideMark side={m.player.side} /><span class="about"><strong>{shownName(m.player)}</strong><small>{chemistryWords(k)}</small></span><Meter value={k} /><b class="rating">{rated(m.player.rating)}</b>
                   </button>
                 </li>
               );

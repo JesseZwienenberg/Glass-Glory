@@ -5,7 +5,7 @@ export const LEVELS = {
   bottom: 8,
   /** The best and the worst rating there is. */
   best: 0,
-  worst: 8.95,
+  worst: 9,
   halfWidth: 0.5,
 } as const;
 

@@ -9,7 +9,7 @@ import { firstName } from '../../career/people.ts';
 import { ME, type Career } from '../../career/types.ts';
 import { remindersOf } from '../../story/events.ts';
 import { comfortOf, fieldedPair } from '../../team/comfort.ts';
-import { STYLE_TEXT } from '../../data/shots.ts';
+import { knownFor } from '../../data/traits.ts';
 import { benchOf, matchOf } from '../../team/lineup.ts';
 import { mySeat } from '../../team/day.ts';
 import { granted } from '../../team/requests.ts';
@@ -135,7 +135,7 @@ function Slot({ m, side, picked, blocked, asks, name, tap }: SlotProps) {
 function Seen({ m, known }: { m: Member; known: number }) {
   const notes = notesOn(m.player, known).slice(0, 2);
   if (notes.length > 0) return <>{notes.map((n) => <small key={n.attribute} class={n.strong ? 'strong' : 'weak'}>{noteWords(n)}</small>)}</>;
-  return known >= KNOWS_STYLE ? <small>{STYLE_TEXT[m.player.style].name}</small> : null;
+  return known >= KNOWS_STYLE ? <small>{knownFor(m.player)}</small> : null;
 }
 
 /** Whoever was tapped: what they want, and the way to everything else about them. */
