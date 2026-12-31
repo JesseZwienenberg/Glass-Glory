@@ -10,7 +10,7 @@ import { B, holds, inside, orient, other, type Dims, type Figure, type Joints } 
 import type { Grip } from './handing.ts';
 import { farTo, lungeSteps, lungeSwing, lungeWay } from './lunge.ts';
 import { ACTS, type Act } from './manner.ts';
-import { ABOVE, AWAY, DOWN, OVER, CARRIED, CARRY, NECK, RAISED, READY, RELAXED, SET, SHORT, SLUMP, SPIN, SPLIT_FROM, SPLIT_TOP, SWINGS, TOGETHER, UP, JUMPS_UP, downTo, jumpsOn, meets, tapsOn, upTo, type Cue, type Key, type N3, type Puppet, type Reaching, type Sides, type Swing, type SwingKind, type Swinging } from './motion.ts';
+import { ABOVE, AWAY, COILED, WAITS, waitsFor, DOWN, OVER, CARRIED, CARRY, NECK, RAISED, READY, RELAXED, SET, SHORT, SLUMP, SPIN, SPLIT_FROM, SPLIT_TOP, SWINGS, TOGETHER, UP, JUMPS_UP, downTo, jumpsOn, meets, tapsOn, upTo, type Cue, type Key, type N3, type Puppet, type Waits, type Reaching, type Sides, type Swing, type SwingKind, type Swinging } from './motion.ts';
 import { clapAt, fistAt } from './five.ts';
 import { chopFor, hurried, hurryFor, punchFor, punches, volleyOf } from './punch.ts';
 import { baseYaw, mix, smooth, wrap, type P2 } from './space.ts';
@@ -148,6 +148,10 @@ function swingAt(kind: SwingKind, y: number): Swinging {
   return { prep: usual.prep.map((k, i) => both(k, other.prep[i]!)), hit: both({ ...usual.hit, u: 0, r: ZERO }, { ...other.hit, u: 0, r: ZERO }), after: usual.after.map((k, i) => both(k, other.after[i]!)) };
 }
 
+/** When whoever had the racket ready begins to swing, in seconds from the hit, and how long it takes until all of that is the stroke. */
+const GOES_OFF: Record<Waits, { from: number; time: number }> = { high: { from: -0.42, time: 0.22 }, fh: { from: -0.52, time: 0.27 }, bh: { from: -0.52, time: 0.27 } };
+/** How much of the turn of the shoulders there is in the hips. */
+const HIPS_TOO = 0.35;
 /** Seconds from standing ready into a stroke, and back out of it. */
 const BEFORE = 0.34;
 const AFTER = 0.5;
@@ -352,7 +356,7 @@ function carried(m: Moment, D: Dims, left: boolean, ready: Key, speed: number, h
   // Nor does an elbow go into the body while the arm hangs: whoever was recorded may have had their arms crossed.
   const outside = ([x, y, z]: N3, side: 1 | -1): N3 => [mix(x, side * -notOver(-side * x, -BESIDE.elbow), hangs), y, z];
   return {
-    ...key, r: lerp(r, key.r, 0.08 + 0.62 * racket), l: lerp(l, key.l, free), d: lerp(still, runs, 0.08 + 0.62 * racket), hold: (ready.hold ?? 0) * (1 - free),
+    ...key, r: lerp(r, key.r, 0.08 + 0.62 * racket), l: lerp(l, key.l, free), d: lerp(still, runs, 0.08 + 0.62 * racket), hold: (ready.hold ?? 0) * (1 - free), aim: ready.aim ?? 0,
     elbow: outside(lerp(ready.elbow ?? ELBOW, key.elbow ?? ELBOW, racket), -1), bow: outside(lerp(ready.bow ?? BOW, key.bow ?? BOW, free), 1),
   };
 }
@@ -376,6 +380,21 @@ function bodyOf(from: Key, to: Key, D: Dims, left: boolean): { is: Chest; was: C
   };
   return { is, was, along };
 }
+/** Hands, elbows and racket of a pose, for a chest somewhere else. */
+function armsOf(key: Key, { at, back }: Chest, to: Chest, D: Dims): Pick<Key, 'r' | 'l' | 'd' | 'elbow' | 'bow'> {
+  const hs = D.shoulderY / 1.42;
+  const turned = (d: N3): N3 => fk.to.set(...d).applyQuaternion(back).applyQuaternion(to.turn).toArray();
+  const moved = ([x, y, z]: N3): N3 => {
+    fk.to.set(x * D.s, y * hs, z * D.s).sub(at).applyQuaternion(back).applyQuaternion(to.turn).add(to.at);
+    return [fk.to.x / D.s, fk.to.y / hs, fk.to.z / D.s];
+  };
+  return { r: moved(key.r), l: moved(key.l), d: turned(key.d), elbow: key.elbow ?? ELBOW, bow: key.bow ?? BOW };
+}
+/** The same pose with the shoulders turned further, and the arms along with them. */
+const coiled = (key: Key, twist: number, D: Dims, left: boolean): Key => {
+  const to = { ...key, twist };
+  return { ...to, ...armsOf(key, chestOf(key, D, left), chestOf(to, D, left), D) };
+};
 interface Chest { at: THREE.Vector3; turn: THREE.Quaternion; back: THREE.Quaternion }
 /** Where the chest of a pose is, and how it is turned. */
 function chestOf(key: Key, { hipY, s, rest }: Dims, left: boolean): Chest {
@@ -517,14 +536,19 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean): Reaching['to'] {
   const carrying = held <= 0 ? { u: 0, ...CARRY } : held < 0.5 ? mixKey({ u: 0, ...CARRY }, { u: 0, ...via }, 2 * held) : mixKey({ u: 0, ...via }, { u: 0, ...holds }, 2 * held - 1);
   const usual: Omit<Key, 'u'> = a.relaxed ? (held > 0 ? { ...holds, low: RELAXED.low, pitch: RELAXED.pitch } : RELAXED) : p.serves > 0 ? mixKey(alert, { u: 0, ...SERVER }, smooth(p.serves)) : alert;
   const carry = Math.max(a.carry ?? 0, five ? smooth((t - (five.glad ?? five.from)) / 0.5) * (a.relaxed ? smooth((five.at + TOGETHER + 0.5 - t) / 0.5) : 1) : 0);
-  /** How much the racket is up already for a high ball. Whoever plays for fun thinks of that less, and in a sprint nobody runs like that. */
-  const up = smooth(p.sets) * mix(0.6, 1, a.skill) * (1 - 0.5 * smooth((p.pace - 3.4) / 2));
-  const ready = carry > 0 ? mixKey({ u: 0, ...usual }, carrying, carry) : up > 0 ? mixKey({ u: 0, ...usual }, { u: 0, ...SET }, up) : usual;
+  /** How much the racket is ready already for a ball that is still far away. In a sprint nobody runs like that. */
+  const sets = WAITS.map((k) => smooth(p.sets[k]) * mix(0.85, 1, a.skill) * (1 - 0.45 * smooth((p.pace - 3.8) / 2)));
+  const up = Math.max(...sets);
+  const setFor = (k: Waits): Key => mixKey({ u: 0, ...SET[k][0] }, { u: 0, ...SET[k][1] }, smooth((p.meets - 0.7) / 0.9));
+  const waits = WAITS.reduce<Key>((k, w, i) => (sets[i]! > 0 ? mixKey(k, setFor(w), sets[i]!) : k), { u: 0, ...usual });
+  const ready = carry > 0 ? mixKey(waits, carrying, carry) : waits;
   let key: Key = { ...ready, u: 0 };
   /** How much of the body goes along with a recording, and how much by the rules below. */
   const flowing = p.flow ? smooth(p.flowing) : 0;
   const rules = 1 - flowing;
   if (p.flow && flowing > 0) key = mixKey(key, carried(p.flow.moment, D, p.left, key, p.pace, carry * (1 - held), [Math.max(0.85 * carry * held, up), Math.max(p.carries === 'across' ? carry * held : 0, 0.7 * up)]), flowing);
+  const coil = (1 - carry) * WAITS.reduce((sum, w, i) => sum + COILED[w] * sets[i]!, 0);
+  if (coil) key = { ...coiled(key, key.twist + coil, D, p.left), hips: (key.hips ?? 0) + HIPS_TOO * coil };
   /** What they do to pass the time, and how much of it is to be seen. */
   const passes = p.acting > 0 && p.act ? smooth(p.acting) : 0;
   const act = passes > 0 ? ACTS[p.act!.what].at(clamp(p.act!.u / ACTS[p.act!.what].long, 0, 1)) : null;
@@ -660,6 +684,17 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean): Reaching['to'] {
     const contact: Key = { ...hit, u: 0, pitch, r: [grip[0] / D.s, grip[1] / hs, grip[2] / D.s] };
     // It starts from what is left of the stroke before it.
     const from: Key = { ...key, u: 0 };
+    /** Until the stroke really begins the racket stays where it is ready for it, and so do the shoulders. */
+    const own = waitsFor(s.kind);
+    const waited = own ? sets[WAITS.indexOf(own)]! : 0;
+    const waiting = (key: Key, when: number): Key => {
+      const much = own ? waited * (1 - smooth((when - GOES_OFF[own].from) / GOES_OFF[own].time)) : 0;
+      if (!own || much <= 0) return key;
+      const [set, coil] = [setFor(own), (key.hips ?? 0) + COILED[own]];
+      const twist = coil < 0 ? Math.min(key.twist, coil) : Math.max(key.twist, coil);
+      const to: Key = own === 'high' ? key : { ...key, twist };
+      return mixKey(key, { ...to, ...armsOf(set, chestOf(set, D, p.left), chestOf(to, D, p.left), D), hold: set.hold ?? 0, aim: set.aim ?? 0 }, much, much, p.sidesOf(`waits ${name}`));
+    };
     /** The take as it was, but for the hand with the racket, that has to get to this ball. */
     const taken = (when: number): Key => {
       const key = keyOf(momentOf(take!, when), D, p.left);
@@ -671,7 +706,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean): Reaching['to'] {
       // For a ball that is higher than it was then they lean over less.
       if (above) key.tilt = (key.tilt ?? 0) * (1 - clamp(higher * 2.5, 0, 0.6) * near);
       const much = muchOf(when, since, s.calmly);
-      return mixKey(from, key, much, much, p.sidesOf(`take ${name}`));
+      return mixKey(from, waiting(key, when), much, much, p.sidesOf(`take ${name}`));
     };
     const all = s.kind === 'tap' ? { ...fun, after: tapsOn(contact) } : jumps ? jumpsOn(contact, fun) : fun;
     const at = (when: number): Key => {
