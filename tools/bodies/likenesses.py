@@ -48,7 +48,7 @@ MEN = {
 WOMEN = {
     'w-triay': dict(who='Female_Adult_02', hair='ponytail', face='Business_Female_04', hair_='#33211a', skin='#c69373', brows=(1, 1.2), sculpt=dict(long=0.1, wide=-0.05, cheek=-0.03, noseLong=0.02)),
     'w-brea': dict(who='Female_Adult_11', hair='ponytail', face='Female_Adult_09', hair_='#16100f', skin='#d29e7e', brows=(3, 1.4), rest=HAPPY, sculpt=dict(jaw=0.02, mouth=0.06)),
-    'w-bea-gonzalez': dict(who='Female_Adult_04', hair='bun', hairline='w01', trim=-0.1, face='Female_Adult_04', hair_='#74543a', streaks=('#a27d55', 0.25, 0.7, 1.1), skin='#c99578', eyes='#6f8391', brows=(1, 1.2), sculpt=dict(long=0.05, jaw=0.02)),
+    'w-bea-gonzalez': dict(who='Female_Adult_04', hair='bun', hairline='w01', trim=-0.1, face='Female_Adult_04', hair_='#74543a', streaks=('#a27d55', 0.25, 0.7, 1.1), skin='#c99578', eyes='#6f8391', brows=(1, 1.2), rest=HAPPY, sculpt=dict(long=0.05, jaw=0.02)),
     'w-josemaria': dict(who='Medical_Female_02', hair='ponytail', face='Security_Female_01', within=(0.56, 0.36), shape={'Female_Adult_09': 1}, hair_='#33221a', skin='#dba98c', brows=(1, 1.2), sculpt=dict(wide=0.05, cheek=0.05, long=-0.03, top=0.04)),
     'w-ustero': dict(who='Business_Female_04', hair='ponytail', face='Female_Adult_05', within=(0.5, 0.28), shape={'Female_Adult_01': 1}, hair_='#1f1613', skin='#d9a789', brows=(2, 1.2), rest=HAPPY, sculpt=dict(wide=0.05, cheek=0.04, long=-0.02, chin=0.02)),
     'w-ari-sanchez': dict(who='Sports_Female_01', hair='bun', hairline='w12', face='Sports_Female_01', hair_='#80613f', skin='#dcaa8c', brows=(2, 1.2), rest=HAPPY, sculpt=dict(jaw=0.05, long=0.03, mouth=0.1)),

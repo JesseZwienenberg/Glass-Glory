@@ -6,7 +6,8 @@
  *   node tools/pros.ts --fit <files...>          at which level somebody plays, at which they should, and the new `fit`
  *   node tools/pros.ts --pairs <matches> [part]  whole matches between the pairs that really play together
  *
- * About 200,000 points say it to a tenth of a level: four minutes on four cores, twice.
+ * 120,000 points say it to about a point in a hundred, and take ten minutes on two cores. Whole matches between the pairs say more
+ * about what is seen in the game: 18 of each, on three cores, take five minutes.
  */
 import { readFileSync } from 'node:fs';
 import { PRO_FITS, PROFESSIONALS } from '../src/data/professionals.ts';

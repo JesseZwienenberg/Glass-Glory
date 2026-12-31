@@ -12,4 +12,4 @@ Read `docs/SPEC.md` first, then `docs/PROGRESS.md`. Log open choices in `docs/DE
 - The places to play are in `src/view/venues`, explained in `docs/ARCHITECTURE.md` under "The courts". They are only looks.
 - Everything in the game is in English.
 - One page: `index.html` starts `src/main.tsx`. Read `docs/ARCHITECTURE.md` before touching the screens, the 3D court, saves or the analysis: it says which file owns what.
-- **Real players:** never put real names, ratings or passwords in this repository. That includes tests, examples and commit messages.
+- **Real players:** never put real names, ratings or passwords in this repository. That includes tests, examples and commit messages. The only exception are the forty professionals of `src/data/professionals.ts`, whom Jesse asked for by name; also of them no photo, and nothing made from one, may be in here.

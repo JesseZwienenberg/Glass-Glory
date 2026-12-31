@@ -876,3 +876,12 @@ One line each: what was chosen, and why.
 - **The random players also fill up a level when they are switched off**: otherwise a level could have nobody to play against.
 - **Who isn't described gets one mild trait or none**: with the traits and the luck that a career hands out stats went from 17 to 80, and Jesse wants "not a huge variance".
 - **Balanced people get a little less of everything at the top** (`EVEN_PAYS`), instead of more luck in their stats: they won 55 points in 100 at level 0, where Jesse plays, and balanced is what Jesse asked for. The quick estimates of a career don't know this, so near level 0 they see somebody from a group as up to half a level weaker than they play.
+
+## The forty professionals (31 December)
+
+- **The ranking is the one of the International Padel Federation of 28 December 2026** (padelfip.com), points included. Hand, side, height and partner are from the same place; one pair is listed with two players for the right.
+- **Everybody shows a 0, and the scale goes on below it** (`PRO_LEVELS`): the points of the ranking decide how far, on a logarithmic scale, so the gaps are the largest at the top. Number 1 is at -1.35 and beats the last pairs of the twenty about 9 times in 10; one step further down adds hardly anything, because several dials of the engine stop there. Men and women are on the same scale.
+- **`fit` makes the results right, not the stats**: no combination of traits and stats is worth exactly the same, so everybody has a small correction, measured with `tools/pros.ts` in about 540,000 points and 2,000 matches between the real pairs. What is written about somebody decides the stats and traits, and `fit` that they win as often as their points say.
+- **Likenesses made from the library, without photos**: a real face on a public page is somebody's, and a picture from the internet belongs to a photographer. Looking at portraits and writing down in words what somebody looks like was enough to recognise most of them.
+- **Their own head is fetched when they come on court**: in the file with all bodies it would cost everybody 1.6 MB before the first match.
+- **Until a head is in, somebody who looks like them stands there**: better than an empty face, and it is over in a moment.

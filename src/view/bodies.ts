@@ -121,9 +121,15 @@ export async function picture(url: string): Promise<ImageBitmap> {
 const FACES = import.meta.glob<string>(['./bodies/faces/*.webp', './bodies/pros/*.webp', './bodies/pros/*.bin'], { eager: true, query: '?url', import: 'default' });
 const urlOf = (face: string, end: string): string => FACES[`./bodies/${isPro(face) ? 'pros' : 'faces'}/${face}${end}`]!;
 
+type Pictures = [ImageBitmap, ImageBitmap, ImageBitmap];
+/** Pictures of professionals that came in with their head, until they are used. */
+const early = new Map<string, Pictures>();
 /** The picture of a face, where its hair is, and its relief. They are fetched when somebody with that face comes on court. */
-export const facePictures = (face: string): Promise<[ImageBitmap, ImageBitmap, ImageBitmap]> =>
-  Promise.all([picture(urlOf(face, '.webp')), picture(urlOf(face, '-hair.webp')), picture(urlOf(face, '-folds.webp'))]);
+export async function facePictures(face: string): Promise<Pictures> {
+  const had = early.get(face);
+  early.delete(face);
+  return had ?? Promise.all([picture(urlOf(face, '.webp')), picture(urlOf(face, '-hair.webp')), picture(urlOf(face, '-folds.webp'))]);
+}
 
 /**
  * The professionals each have a head of their own, that nobody else ever gets: `tools/bodies/likeness.py` makes them. Forty more heads would make the file with the bodies
@@ -194,9 +200,11 @@ const coming = new Map<string, Promise<boolean>>();
 export async function fetchHeads(faces: readonly (string | undefined)[]): Promise<boolean> {
   const missing = faces.filter((f): f is string => f !== undefined && isPro(f) && !heads.has(f));
   const get = async (face: string): Promise<boolean> => {
-    const r = await fetch(urlOf(face, '.bin'));
+    // The pictures come along, or there would be somebody without a face for a moment.
+    const [r, seen] = await Promise.all([fetch(urlOf(face, '.bin')), facePictures(face).catch(() => null)]);
     if (!r.ok) return false;
     await useHead(face, await r.blob());
+    if (seen) early.set(face, seen);
     return true;
   };
   const all = await Promise.all(missing.map((face) => {
