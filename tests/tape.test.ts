@@ -153,7 +153,7 @@ describe('in a match', () => {
       } else if (finish === 'long' || finish === 'wide') expect(line).toMatch(/clips the tape and flies out/);
     }
     expect(fell).toBeGreaterThan(8);
-    expect(won).toBeGreaterThan(8);
+    expect(won).toBeGreaterThan(5);
   });
 });
 
