@@ -137,7 +137,7 @@ export function qualitiesOf(p: SimPlayer, rules: Rules = NOW): Qualities {
   let q = known.get(p);
   if (!q) {
     if (p.qualities) q = { ...NONE, ...p.qualities };
-    else if (p.traits) q = qualitiesWith(p.id, p.traits, worthAt(p.rating), BY_HAND.includes(p.id) ? 0 : 1);
+    else if (p.traits) q = qualitiesWith(p.id, p.traits, worthAt(p.level ?? p.rating), BY_HAND.includes(p.id) ? 0 : 1);
     else q = BY_HAND.includes(p.id) ? NONE : qualitiesFor(p.id, p.style, age === 0 ? WORTH_FIRST : age === 1 ? WORTH_THEN : worthAt(p.rating, WORTH));
     known.set(p, q);
   }

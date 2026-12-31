@@ -16,8 +16,9 @@ import { Rng, hash } from '../src/sim/rng.ts';
 import { STRAIN, gauge, newStroke, paceOf, strokeOf } from '../src/sim/shots.ts';
 import type { Shot } from '../src/sim/types.ts';
 
+/** Without traits, as everybody was by the older rules that these are compared with. */
 const context = (rating: number, rules: Rules = NOW, seed = 1): PointContext => {
-  const p = (k: number) => makePlayer({ id: `y${seed}-${k}`, rating });
+  const p = (k: number) => makePlayer({ id: `y${seed}-${k}`, rating, traits: null });
   const ctx = contextOf([{ players: [p(0), p(1)], chemistry: 0.5, tactic: 'balanced' }, { players: [p(2), p(3)], chemistry: 0.5, tactic: 'balanced' }], mindOf);
   if (rules !== NOW) playBy(ctx, rules);
   return ctx;

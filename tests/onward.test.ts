@@ -83,14 +83,20 @@ describe('a smash that somebody ran in for and that does not come', () => {
 
   test('brings the one who stayed back up as well', () => {
     let up = 0;
+    let there = 0;
     for (const r of now!) {
       const [c, i] = [r.contacts[Kind.Glass]!, waiting(r).find((k) => !awaits(true, r.later[k]!))];
       if (i === undefined || !c.ok || c.t - smash(r) < 1.3 || r.onward[i]!.length === 0) continue;
+      // Some people never leave the back.
+      const { manner } = r.ctx.seats[i]!;
+      if (manner?.still || (manner?.stays ?? 0) > 0) continue;
       up++;
       expect(Math.abs(r.later[i]!.ty)).toBe(DASH.stays.y);
-      expect(Math.abs(at(r, i, c.t).y)).toBeLessThan(DASH.stays.y - 2);
+      if (Math.abs(at(r, i, c.t).y) < DASH.stays.y - 2) there++;
     }
     expect(up).toBeGreaterThan(20);
+    // Once in a while somebody only sees it when it is nearly too late.
+    expect(there / up).toBeGreaterThan(0.9);
   });
 
   test('finds them as far apart as always when both ran in', () => {

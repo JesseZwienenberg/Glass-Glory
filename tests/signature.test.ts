@@ -198,7 +198,8 @@ describe('on court', () => {
     const spread = (o: Partial<typeof NORMAL_CONDITIONS>): number => signaturesOn([sign('foul')], { ...NORMAL_CONDITIONS, ...o })[0]!.spread!;
     expect(spread({ indoor: true, damp: 0, temperature: 22 })).toBeGreaterThan(1);
     expect(spread({ indoor: false, windX: 4, damp: 0.7, temperature: 5 })).toBeLessThan(0.95);
-    const { pairs } = setupWith(1, [sign('shadow')]);
+    // Without traits, because good team-mates add something of their own.
+    const { pairs } = setupWith(1, [sign('shadow')], setupFor(1, 7.5, true));
     const strangers = [{ ...pairs[0], chemistry: 0 }, pairs[1]] as const;
     expect(contextOf(strangers, mindOf).chemistry).toEqual([sign('shadow').bond, 0.5]);
   });
