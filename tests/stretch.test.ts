@@ -166,7 +166,7 @@ describe('a last long step', () => {
   test('happens a lot at a high level and less below it, off their own glass too, and the others usually win the point', () => {
     const count = (rating: number): { all: number; glass: number; won: number } => {
       const n = { all: 0, glass: 0, won: 0 };
-      for (const film of points(rating, 500, () => {})) {
+      for (const film of points(rating, 1200, () => {})) {
         film.strokes.forEach((s) => {
           if (!(s.contact.lunge > 0)) return;
           n.all++;
@@ -177,9 +177,10 @@ describe('a last long step', () => {
       return n;
     };
     const [best, weak] = [count(0), count(7)];
-    expect(best.all).toBeGreaterThan(40);
-    expect(best.all).toBeGreaterThan(1.5 * weak.all);
-    expect(best.glass).toBeGreaterThan(6);
+    expect(best.all).toBeGreaterThan(120);
+    // It was twice as often until good players began to volley where nobody stands (`Rules.Moved`).
+    expect(best.all).toBeGreaterThan(1.25 * weak.all);
+    expect(best.glass).toBeGreaterThan(15);
     expect(best.won / best.all).toBeLessThan(0.4);
     expect(best.won).toBeGreaterThan(0);
   });
