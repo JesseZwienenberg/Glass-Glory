@@ -1,5 +1,5 @@
 /** Where in the app we are, and the match that is being played. */
-import { callNames, firstName } from '../career/people.ts';
+import { firstName } from '../career/people.ts';
 import { trialMatch } from '../career/trial.ts';
 import { batch, signal } from '@preact/signals';
 import { teamOf } from '../sim/court.ts';
@@ -7,7 +7,7 @@ import { hashText } from '../sim/rng.ts';
 import type { MatchSetup } from '../sim/match.ts';
 import type { Trait } from '../sim/traits.ts';
 import type { SimPlayer, Tactic } from '../sim/types.ts';
-import { RIVALS, TRIAL_PAIR, bodyOf, dress, meAs, type Body, type Rivals } from '../data/cast.ts';
+import { PARTNER, RIVALS, TRIAL_PAIR, bodyOf, dress, meAs, type Body, type Person, type Rivals } from '../data/cast.ts';
 import { apart } from '../view/faces.ts';
 import { THEIRS, THEIRS_DARK, outfitOf, type OutfitId } from '../data/outfits.ts';
 import { kindOf, modelOf } from '../data/rackets.ts';
@@ -17,6 +17,7 @@ import { mySteps, type Judgement } from '../match/review.ts';
 import { Session, newSave, unpackChoice, type SessionSave } from '../match/session.ts';
 import { Director } from '../view/director.ts';
 import type { Look } from '../view/figure.ts';
+import { callThem, looksBy, matePerson, rivalsBy } from './people.ts';
 import { Play } from './play.ts';
 import { remember } from './book.ts';
 import { lab } from './lab.ts';
@@ -74,14 +75,17 @@ export const retry = signal<{ index: number } | null>(null);
 
 /** What was chosen last time on the match sheet. */
 export interface Pick {
+  /** One of `RIVALS`, or two people from the groups: `pairOf` in `src/players/roster.ts`. */
   rivals: string;
+  /** Who plays next to me. */
+  mate: string;
   tactic: Tactic;
   level: number | null;
   /** What I am known for, and what the others are for whom something else was chosen. */
   traits: readonly Trait[] | null;
   changed: Changes;
 }
-export const pick = signal<Pick>({ rivals: 'bar', tactic: 'balanced', level: null, traits: null, changed: {} });
+export const pick = signal<Pick>({ rivals: 'bar', mate: PARTNER.id, tactic: 'balanced', level: null, traits: null, changed: {} });
 
 export const ME = 0;
 
@@ -91,11 +95,12 @@ export const setDirector = (d: Director): void => {
   director = d;
 };
 
-export const rivalsOf = (id: string): Rivals => RIVALS.find((r) => r.id === id) ?? RIVALS[0]!;
+export const rivalsOf = (id: string): Rivals => rivalsBy(id) ?? RIVALS[0]!;
+export const mateOf = (id: string): Person => matePerson(id) ?? PARTNER;
 
 export function showRivals(): void {
   const r = rivalsOf(pick.value.rivals);
-  castFor(friendly(r, myTraits(), pick.value.tactic, 0), ME);
+  castFor(friendly(r, myTraits(), pick.value.tactic, 0, friendlyLevel(), {}, mateOf(pick.value.mate)), ME);
   theDirector().parade(1, { lift: 0.2 });
   theDirector().setTags(r.players.map((p, i) => ({ seat: 2 + i, text: p.name, tone: 'them' })));
 }
@@ -104,7 +109,7 @@ const seats = (s: MatchSetup): SimPlayer[] => s.pairs.flatMap((p) => p.players);
 
 /** First names by seat, with a letter when two of them are the same; I am always "You". */
 export const namesOf = (s: MatchSetup, me: number): string[] => {
-  const names = callNames(seats(s).filter((_, i) => i !== me));
+  const names = callThem(seats(s).filter((_, i) => i !== me));
   return seats(s).map((p, i) => (i === me ? 'You' : names[p.id]!));
 };
 
@@ -121,14 +126,14 @@ export function peopleOf(s: MatchSetup, me: number): OnCourt[] {
 }
 /** The four of the friendly on the sheet. */
 export const onSheet = (): OnCourt[] =>
-  peopleOf(friendly(rivalsOf(pick.value.rivals), myTraits(), 'balanced', 0, friendlyLevel(), pick.value.changed), ME);
+  peopleOf(friendly(rivalsOf(pick.value.rivals), myTraits(), 'balanced', 0, friendlyLevel(), pick.value.changed, mateOf(pick.value.mate)), ME);
 
 /** Works out my chances against the pair on the sheet. The plan is left out: that is mine to find out. */
 export function askOdds(): void {
-  const { rivals, changed } = pick.value;
+  const { rivals, mate, changed } = pick.value;
   const level = friendlyLevel();
-  const setup = friendly(rivalsOf(rivals), myTraits(), 'balanced', hashText(rivals), level, changed);
-  void workOut([rivals, level, ...seats(setup).map((p) => p.traits)].join(' '), setup);
+  const setup = friendly(rivalsOf(rivals), myTraits(), 'balanced', hashText(rivals), level, changed, mateOf(mate));
+  void workOut([rivals, mate, level, ...seats(setup).map((p) => p.traits)].join(' '), setup);
 }
 
 /** Me, in what I chose or in the kit of my team. My name is on the shirt, if I have one. */
@@ -166,7 +171,7 @@ function enter(s: MatchSetup, me: number, look: Partial<Body>, kit?: OutfitId | 
     const model = p.racket && modelOf(p.racket.id);
     const racket = { shape: kindOf(p), ...(model ? { frame: model.frame } : {}) };
     if (i === me) return dressMe(names[i]!, { ...racket, ...(model ? { racketFace: model.face } : {}), ...look }, kit, p.name);
-    const body = bodyOf(p.id, p.name);
+    const body = bodyOf(p.id, p.name, looksBy(p.id));
     // The Mirror looks like me, until you see the racket.
     const twin = p.id === MIRROR ? { ...meAs(look), racketFace: body.racketFace, headband: body.headband, cap: undefined } : {};
     return dress(names[i]!, { ...body, ...twin, ...racket }, i < 2, i < 2 ? outfitOf(kit ?? 'club') : theirs);
@@ -259,8 +264,8 @@ function study(f: MatchFile, key: number): void {
 }
 
 export function newMatch(): void {
-  const { rivals, tactic, changed } = pick.value;
-  const f = fresh(rivals, myTraits(), tactic, (Date.now() ^ (Math.random() * 0x7fffffff)) | 0, friendlyLevel(), changed);
+  const { rivals, mate, tactic, changed } = pick.value;
+  const f = fresh(rivals, myTraits(), tactic, (Date.now() ^ (Math.random() * 0x7fffffff)) | 0, friendlyLevel(), changed, mateOf(mate));
   begin(schooled() ? f : { ...f, guided: true });
 }
 
@@ -291,9 +296,9 @@ export function begin(f: MatchFile, owner: Host | null = null): void {
   else lead(f);
 }
 
-export const fresh = (rivals: string, mine: readonly Trait[], tactic: Tactic, seed: number, level = USUAL, changed: Changes = {}): MatchFile => ({
+export const fresh = (rivals: string, mine: readonly Trait[], tactic: Tactic, seed: number, level = USUAL, changed: Changes = {}, mate: Person = PARTNER): MatchFile => ({
   title: rivalsOf(rivals).title + (level === USUAL ? '' : `, level ${level}`), ...(level === USUAL ? {} : { level }),
-  save: newSave(friendly(rivalsOf(rivals), mine, tactic, seed, level, changed), ME), judgements: [],
+  save: newSave(friendly(rivalsOf(rivals), mine, tactic, seed, level, changed, mate), ME), judgements: [],
 });
 
 export const saved = signal<MatchFile | null>(null);

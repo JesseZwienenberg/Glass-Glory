@@ -152,6 +152,9 @@ small { font-size: 15px; line-height: 1.2; }
 .score > div { display: contents; }
 .score span { min-width: 27px; text-align: center; }
 .score .who { min-width: 0; padding: 0 22px 0 10px; overflow: hidden; text-align: left; text-overflow: ellipsis; white-space: nowrap; border-left: 5px solid #5b8cff; position: relative; }
+/* Two long names share the room, so that neither of them is gone. */
+.score .who { display: flex; gap: 0.25em; }
+.score .who i { min-width: 0; overflow: hidden; font-style: normal; text-overflow: ellipsis; }
 .score .us .who { border-left-color: var(--accent); }
 .score .who.serving::after { content: ''; position: absolute; right: 7px; top: 12px; width: 10px; height: 10px; border-radius: 50%; background: var(--ball); }
 .score .set { color: var(--soft); }
@@ -473,6 +476,7 @@ th[scope='row'], th:first-child { padding-left: 0; text-align: left; color: var(
 .switch i::after { content: ''; position: absolute; inset: 4px auto 4px 6px; width: 20px; background: var(--text); transition: transform 0.15s; }
 .switch[aria-checked='true'] i { background: var(--accent); }
 .switch[aria-checked='true'] i::after { transform: translateX(20px); }
+.switch small { display: block; margin-top: 1px; color: var(--soft); font-size: 16px; text-align: left; }
 .settings .choice { padding: 12px 0 16px; font-size: 20px; }
 .settings .choice .ways { margin-top: 8px; }
 .settings [aria-pressed='true'] { background: var(--text); color: #0b1a38; }
@@ -488,7 +492,7 @@ th[scope='row'], th:first-child { padding-left: 0; text-align: left; color: var(
 .outfits { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; margin-top: 8px; }
 .outfits button { display: grid; justify-items: center; gap: 4px; min-height: 92px; padding: 8px 4px; background: var(--raised); font-size: 17px; font-weight: 700; line-height: 1; color: var(--soft); }
 .outfits [aria-pressed='true'] { background: var(--text); color: #0b1a38; box-shadow: inset 0 -5px var(--accent); }
-.settings .outfits ~ .note, .outfits ~ .note { padding-top: 6px; text-align: left; font-size: 16px; }
+.settings .switch ~ .note:not(.settings > .note), .settings .outfits ~ .note, .outfits ~ .note { padding-top: 6px; text-align: left; font-size: 16px; }
 .shirt { flex: none; width: 66px; height: 52px; }
 .shirt path, .shirt text { stroke: none; font-weight: 800; }
 .shirt > path:first-child { stroke: rgb(140 150 170 / 0.6); stroke-width: 1.5; }

@@ -862,3 +862,7 @@ One line each: what was chosen, and why.
 - **The weights of the AI were not trained again** (`npm run train`): the physics didn't change, traits are wishes on top of the same judgement, and new weights lost the last twelve times that they met the old ones.
 - **`form` of the friendlies is measured at four levels** and not at three: a pair that is even at levels 2 and 8 could still be 6 points in 100 off at 5. Whoever gets other traits on the match sheet has no `form`, so that friendly can be a few points off; the chance on the sheet says so.
 - **Stats by hand keep the rating honest**: what isn't set moves up or down together, at most 14 points. With a great smash and a rating of 6 the rest has to be a bit less.
+- **Somebody from a group plays at their own level in a friendly**, and the regulars of the club still at the one that was chosen: a person with a rating who adapts to me would not be that person.
+- **Careers and matches only store a first name and a letter of people Jesse knows.** The full name is looked up when it is drawn, so logging out takes it off every screen and no file ever holds it.
+- **The random players also fill up a level when they are switched off**: otherwise a level could have nobody to play against.
+- **Who isn't described gets one mild trait or none**: with the traits and the luck that a career hands out stats went from 17 to 80, and Jesse wants "not a huge variance".

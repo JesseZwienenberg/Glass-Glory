@@ -1,19 +1,24 @@
-# Real players, later
+# Real players, and the three groups
 
-The game only has invented players now. This page says how real opponents can be added from the database of another app, through a small server. Nothing of that server exists yet.
+People come from three groups, and the settings on the front page switch each of them on or off (Jesse, 31 December):
 
-**Never put real names, ratings or passwords in this repository**, also not in tests, examples and commit messages.
+| Group | Who | Where they are |
+| --- | --- | --- |
+| `pros` | Professionals | `src/data/professionals.ts`. They are public figures, so they may be in the repository |
+| `own` | People Jesse knows, from the database of another app | Only on the phone, after logging in. **Nothing of that server exists yet** |
+| `random` | 60 made-up people, six of every level | `src/players/crowd.ts` |
+
+**Never put names, ratings or descriptions of people Jesse knows, or passwords, in this repository**, also not in tests, examples and commit messages. The page is public: whatever is in the build can be read by anybody.
 
 ## What is ready
 
-- `PlayerSource` (`src/players/source.ts`) stands between the game and its people. A source answers one question: who fits this place, and is not around already? It gives a `Listing`: id, name, rating, and perhaps a side and a club.
-- `InventedPlayerSource` is the only source. It makes somebody up for every place.
-- `peopleFor(career, source, hands)` (`src/players/people.ts`) turns a source into the `Newcomer` that the career asks for. It
-  - makes style, side and attributes from the id and the rating, so a person always plays the same way;
-  - never sends somebody who is already in the career;
-  - invents somebody when the source has nobody who fits.
-- `ByHand` is what you decide about somebody yourself: name, side, hand, `traits` (what they are known for) and `stats` (any of the 29, from 0 to 100, as the screens show them). What you leave out is drawn from the id and the rating. Stats that aren't set move a little so that the rating still says how good somebody is (`withStats` in `src/players/byHand.ts`); with all of them set somebody is exactly that. `retouch(career, id, hand)` changes somebody who already plays in a career.
-- The career stores the complete player. It never needs the source again for somebody who is in it.
+- **`Known`** (`src/players/known.ts`) is somebody of a group: id, first and last name, rating, and everything that may be said about them by hand, all of it optional: `traits`, `stats` (0 to 100, as on the screens), `body` (face, height, headband and so on), side, left-handed, partner, club, a line for the match sheet. `level` is how good they really are when the rating says something else.
+- **`personFrom(known)`** makes the player. What isn't said is drawn from the id and the level, so it is always the same. Who isn't described is balanced: stats differ about 6 to 8 points around their own average (about 18 for the people that a career makes up), they have at most one trait, and it adds less than half of what it does for somebody who was given it. What is said counts in full, and the rest moves so that all of it together fits the level.
+- **Names**: of the `own` group a career, a match and a file only ever hold the first name and one letter (`nameIn`). The full name is looked up by id when a screen draws it (`shownName`, `callThem` in `src/app/people.ts`), and only with "Full names" on. That switch is there when the list holds full last names, so **the server decides**: it sends `last: "B."` to everybody but Jesse's own account. A switch in a web page protects nothing.
+- **`Roster`** (`src/players/roster.ts`) is everybody of the groups that are on. It is a `PlayerSource`, so new people in a career come out of it, and it makes the pairs for friendlies: real partners together, the others with somebody else every day. Whoever is asked for by a career place has to be within 0.3 of it. Where a group has nobody, a career invents somebody and a friendly gets random players.
+- **The list** is read by `readPeople` (`src/players/list.ts`), which only lets through what the game knows, and is kept on the phone under `people`: `keepPeople(list)` stores what the server sent, `forgetPeople()` is for logging out. It is no save, so it never goes into a file. Ids have to start with `own-`. 100,000 people were tried in a browser: the game still starts in two seconds.
+- A career stores the complete player and never needs the list again for somebody who is in it. `retouch(career, id, hand)` changes somebody who already plays in one.
+- **The four pairs of the club and Milan** are nobody's group: they play at any level, which nobody from a group does.
 
 ## What to build
 
@@ -22,22 +27,22 @@ The game only has invented players now. This page says how real opponents can be
 A small program with its own login, between the other app's database and the game.
 
 - **The secrets stay on the server**: the address and password of the database are in its environment, never in the game. Everything in the game can be read by anybody, because it is a public web page.
-- **Read-only, twice**: a database user that may only read, and only a view with the five fields of a `Listing`. A mistake in the server can then not change or show anything else.
+- **Read-only, twice**: a database user that may only read, and only a view with the few fields that the game needs. A mistake in the server can then not change or show anything else.
 - **Its own login** for the few people who may see the list. The server checks it at every request, limits the number of attempts, and gives a session that ends by itself.
 - It answers only to the address of the game (`Access-Control-Allow-Origin`), over HTTPS.
-- One request is enough: `GET /players?from=5.5&to=7.5` gives a list of `Listing`s. The ids are made for the game, for example a keyed hash of the real one, so they cannot be used to look somebody up.
+- One request is enough: `GET /players?from=5.5&to=7.5` gives a list of `Known`s: `[{ "id": "own-…", "first": "…", "last": "…", "rating": 6.4, "woman": true }]`. The ids are made for the game: `own-` and a keyed hash of the real one, so they cannot be used to look somebody up.
+- **Full last names only go to Jesse's account.** Anybody else gets the letter, made on the server with the rule of `letterOf`.
+- **What Jesse says about people** (stats, traits, looks) is kept on the server too, by id, and comes with the list.
 - It keeps no careers. Those stay on the phone.
 
 ### In the game
 
-1. A screen to log in and fetch the list. Keep the list in the store under a key of its own, for example `people`, with a kind and a version in `src/app/migrate.ts`. Do not add it to the save file.
-2. A `ListSource` that implements `PlayerSource` with that list. `find` answers at once from the phone, so a career goes on without a connection. The one in `tests/players.test.ts` shows how small it is.
-3. Keep `find` predictable: the same place and the same people around give the same answer. Stay within about 0.3 of the asked rating, because the strength of the league is built from it.
-4. Store the `Handbook` next to the list, and add a screen to edit it.
-5. Pass the source to `peopleFor` in the screens. Nothing in `src/career` has to change.
+1. A screen to log in, which gives the answer of the server to `keepPeople`, and calls `forgetPeople` after logging out. The people in the settings, on the match sheet and in careers follow by themselves.
+2. Perhaps a screen to describe somebody, that sends it to the server.
+3. The line "Your list is not connected yet" in `Groups` (`src/ui/Settings.tsx`) becomes the way to that screen.
 
 ## Think about first
 
-- **The people in the list.** They did not ask to be in a game. Keep it to people who agree, or show a first name and an initial, and make it easy to take somebody out.
+- **The people in the list.** They did not ask to be in a game. They are shown with a first name and a letter; make it easy to take somebody out.
 - **Save files hold names.** A career with real opponents in it does too when it is saved to a file. Say so on the screen that saves.
 - **Taking the list away.** After logging out the list has to go from the phone. People who are already in a career stay there, so offer to rename them.
