@@ -17,6 +17,7 @@ import { Rng } from '../sim/rng.ts';
 import { endsSwapped, type Score } from '../sim/score.ts';
 import type { Risk, Shot } from '../sim/types.ts';
 import { trickFor, type Trick } from './tricks.ts';
+import { tryFor, type Try } from './tries.ts';
 
 export type Surface = 'turf' | 'glass' | 'mesh' | 'net';
 export interface Mark {
@@ -78,6 +79,8 @@ interface Turn {
   ran?: true;
   /** They see that the ball is dead, and run out. */
   rest?: true;
+  /** They threw themselves at a ball that they didn't get, and that was the end of their run. */
+  thrown?: true;
 }
 
 interface Thaw {
@@ -315,7 +318,24 @@ function finish(film: Film, r: Rally, s: Stroke): void {
   const short = losesPoint(s.end) && s.end !== End.Out;
   const other = (1 - teamOf(s.hitter)) as Team;
   film.over = { winner: r.winner as Team, reason: r.reason, at: s.at + (short ? Math.min(dead, 0.9) : dead), chaser: -1 };
-  if (!short) chase(film, r, s, s.shot === 'serve' ? [r.receiver] : [other * 2, other * 2 + 1]);
+  if (short) return;
+  const seats = s.shot === 'serve' ? [r.receiver] : [other * 2, other * 2 + 1];
+  chase(film, r, s, seats);
+  for (const seat of seats) throws(film, s, seat);
+}
+
+/** Seconds in which somebody who threw themselves at a ball stops, and metres that they still go on at the most. */
+const STOPS = 0.5;
+const SLIDES = 0.7;
+/** Whoever throws themselves at a ball doesn't run on after it as if nothing had happened. */
+function throws(film: Film, s: Stroke, seat: number): void {
+  const tried = tryOf(film, film.strokes.length - 1, seat);
+  if (tried?.how !== 'reach') return;
+  const { u } = tried;
+  const on = place(film, seat, s.at + u, { x: 0, y: 0, vx: 0, vy: 0 });
+  const speed = Math.hypot(on.vx, on.vy);
+  const slide = Math.min(1, SLIDES / Math.max(0.01, speed * STOPS * 0.4)) * STOPS * 0.4;
+  forget(s, seat, u).push({ seat, rest: true, thrown: true, body: { ...on, delay: 0, tx: on.x + on.vx * slide, ty: on.y + on.vy * slide, since: u } });
 }
 
 /** Whoever of these gets there first runs for it in vain, and the other one covers. When the ball is dead they both run out. */
@@ -818,6 +838,58 @@ export function place(film: Film, who: number, t: number, out: Spot): Spot {
     if (film.pending.hitter === who && !film.pending.steered) return approach(b, legs, film.pending.contact, null, film.pending.thaw ?? null, t - s.at, out);
   }
   return bodyAt(b, legs, t - s.at, out);
+}
+
+const triesOf = new WeakMap<Stroke, { state: unknown[]; found: Try | null }[]>();
+/** What this player does for the ball after stroke `i`, when that comes past them and they only just don't get it: see `tries.ts`. */
+export function tryOf(film: Film, i: number, seat: number): Try | null {
+  const s = film.strokes[i];
+  if (!s || teamOf(s.hitter) === teamOf(seat)) return null;
+  const next = film.strokes[i + 1];
+  const over = next ? null : film.over;
+  const p = next ? null : film.pending;
+  if (next ? next.hitter === seat || next.shot === 'serve' : !over && (!p || p.hitter === seat || p.contact.kind === Kind.Serve)) return null;
+  const b = s.after[seat]!;
+  const q = s.turns.findLast((k) => k.seat === seat)?.body;
+  const state = [next, over, p, p?.contact.t, s.turns.length, b.tx, b.ty, q, q?.tx, q?.ty, q?.since];
+  let all = triesOf.get(s);
+  if (!all) triesOf.set(s, (all = []));
+  const had = all[seat];
+  if (had?.state.every((v, k) => v === state[k])) return had.found;
+  const found = findTry(film, i, seat, next ? next.at - s.at : p ? p.contact.t : s.path.dead);
+  all[seat] = { state, found };
+  return found;
+}
+
+/** Two partners who are less green than this together play at level 0. */
+const MASTERS = 0.035;
+const on: Spot = { x: 0, y: 0, vx: 0, vy: 0 };
+function findTry(film: Film, i: number, seat: number, until: number): Try | null {
+  const s = film.strokes[i]!;
+  const last = i === film.strokes.length - 1 && film.over !== null;
+  // A ball in the net goes past nobody, and an ace only past whoever stood ready for it.
+  if ((losesPoint(s.end) && s.end !== End.Out) || (s.shot === 'serve' && !(last && film.over!.chaser === seat))) return null;
+  const { path } = s;
+  const me = (u: number): Spot => place(film, seat, s.at + u, on);
+  const ball = (u: number): readonly [number, number, number, number] => ballOn(path, u);
+  const back = -facing(teamOf(seat));
+  const home = last && s.end === End.CameBack ? homeOver(path, back) : null;
+  if (home) {
+    // One of the two: whoever is nearer to it.
+    const off = (who: number): number => Math.abs(place(film, who, s.at + home.t, on).x - home.x) + (who === seat ? 0 : who * 1e-3);
+    if (off(seat) > off(seat ^ 1)) return null;
+  }
+  // They see a hard smash coming back off the glass, so nobody throws themselves at it before that.
+  const wall = path.smashed || path.kick ? path.marks.find((m) => m.on === 'glass' || m.on === 'mesh')?.t : undefined;
+  // The fence threw it off, and nobody could know where to.
+  const strays = path.marks.find((m) => (m.strays ?? 0) > THROWN)?.t;
+  // A ball that flies out is dead as soon as it touches something.
+  const touches = s.end === End.Out ? path.marks[0]?.t : undefined;
+  const thrown = s.turns.findLast((q) => q.seat === seat && q.thrown)?.body.since;
+  return tryFor({
+    ball, me, last, flies: s.end === End.Out, from: wall ?? 0, knows: strays ?? 0, until: Math.min(until, touches ?? Infinity, thrown ?? Infinity), bounce: path.marks.find((m) => m.on === 'turf')?.t ?? Infinity,
+    home: home && home.t, green: film.green[seat] ?? 1, leap: film.legs[seat]!.leap, masters: (film.green[seat]! + film.green[seat ^ 1]!) / 2 < MASTERS,
+  });
 }
 
 /** Where player `who` is going at film time `t`, when that is not to a ball. */

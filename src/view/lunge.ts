@@ -12,6 +12,10 @@ export interface Lunge {
   much: number;
   /** Which way the ball is from where they come, along the floor of the scene: as long as 1. */
   to: P2;
+  /** They don't get it, so there is no ball to go along with. */
+  missed?: boolean;
+  /** From 0 to 1: how soon they push themselves back up, because their partner still plays that ball. */
+  soon?: number;
 }
 
 /** Metres from the hips to the ball: for one they only just miss without it, how many more for the furthest, and how many less for every metre that it is higher than `level`. */
@@ -56,9 +60,10 @@ export function lungeSwing(l: Lunge, { x, z }: P2, y: number, sweet: number, hs:
   const far = farTo(l, y);
   /** Where the hand is at the ball. */
   const hand: N3 = [(x * far - d[0] * sweet) / s, (y - d[1] * sweet) / hs, (z * far - d[2] * sweet) / s];
-  // The free arm goes out to the other side, or they would fall over.
-  const free = (k: number): N3 => [mix(mix(0.3, 0.66, k), 0.42, over), mix(1.12, 1.18 - down * 0.5, k), mix(0.22, mix(-0.12 - 0.3 * Math.max(0, z), -0.46, over), k)];
+  // The free arm goes out to the other side, or they would fall over. The lower they are, the further their shoulder is on its way there.
+  const free = (k: number): N3 => [mix(mix(0.3, 0.66, k), 0.42, over), mix(1.12, 1.18 - down * 0.5, k), mix(0.22, mix(-0.12 - 0.3 * Math.max(0, z), -0.46 - 0.28 * (1 - low), over), k)];
   const part = (k: number, lift: number): N3 => [mix(mix(-0.3, 0.12, over), hand[0], k), mix(1.08, hand[1], k) + lift, mix(0.38, hand[2], k)];
+  const later = 1 - SOONER * (l.soon ?? 0);
   return {
     prep: [
       { u: -0.26, r: part(0.35, 0.05), d: [mix(-0.4, 0.45, over), 0.75, 0.35], l: free(0.2), ...body(0.35) },
@@ -66,23 +71,26 @@ export function lungeSwing(l: Lunge, { x, z }: P2, y: number, sweet: number, hs:
     ],
     hit: { d, l: free(1), ...body(1) },
     after: [
-      // Up along the ball: that is all there is in it.
-      { u: 0.12, r: part(0.93, 0.22), d: [d[0] * 0.8, d[1] + 0.55, d[2] * 0.8], l: free(1), ...body(1) },
-      { u: 0.42, r: part(0.6, 0.02), d: [mix(-0.5, 0.5, over), 0.6, 0.45], l: free(0.6), ...body(0.8) },
+      // Up along the ball: that is all there is in it. An arm that got nothing hangs out there for a moment.
+      l.missed ? { u: 0.2 * later, r: part(0.97, -0.05), d: [d[0], d[1] - 0.12, d[2]], l: free(1), ...body(1) } : { u: 0.12, r: part(0.93, 0.22), d: [d[0] * 0.8, d[1] + 0.55, d[2] * 0.8], l: free(1), ...body(1) },
+      { u: 0.42 * later, r: part(0.6, 0.02), d: [mix(-0.5, 0.5, over), 0.6, 0.45], l: free(0.6), ...body(0.8) },
       // From here it takes half a second until they stand ready, and 1.2 after the hit nobody remembers it (`strokesNear` in troupe.ts).
-      { u: 0.68, r: part(0.1, -0.1), d: [mix(-0.2, 0.42, over), 0.8, 0.5], l: free(0.1), ...body(0.25) },
+      { u: 0.68 * later, r: part(0.1, -0.1), d: [mix(-0.2, 0.42, over), 0.8, 0.5], l: free(0.1), ...body(0.25) },
     ],
   };
 }
 
 /** Seconds from the hit at which the foot behind comes down, the one in front goes and comes down, and both are free again. */
 const STEPS = { plants: -0.27, goes: -0.3, lands: -0.03, ends: 0.62 } as const;
+/** How much sooner all of that is over for somebody who has to go on. */
+const SOONER = 0.5;
 /** How far the ankles are from the hips along the way to the ball: in front and behind, for the furthest one, and how much less for one that is near. And how far they are out of line. */
 const APART = { front: 0.66, back: 0.62, near: 0.18, wide: 0.1 };
 
 /** Where the feet go, or nothing when there is no lunge at this moment, `u` seconds from the hit. `free` is the way to the side of the free hand, and `yaw` how the body is turned. The foot on that side first. */
 export function lungeSteps(l: Lunge, at: P3, u: number, s: number, yaw: number, free: P2): [Dancing, Dancing] | null {
-  if (u < STEPS.plants - 0.2 || u > STEPS.ends) return null;
+  const later = 1 - SOONER * (l.soon ?? 0);
+  if (u < STEPS.plants - 0.2 || u > STEPS.ends * later) return null;
   const hips = lungesFrom(l, at);
   const less = 1 - APART.near * (1 - l.much);
   const foot = (along: number, side: number): P2 => ({ x: hips.x + (l.to.x * along * less + free.x * side) * s, z: hips.z + (l.to.z * along * less + free.z * side) * s });
@@ -93,7 +101,7 @@ export function lungeSteps(l: Lunge, at: P3, u: number, s: number, yaw: number, 
   const [f, b] = [goes(STEPS.goes, STEPS.lands), goes(STEPS.plants - 0.2, STEPS.plants)];
   return [
     // On the toes, and more so the longer they hang on it.
-    { ...back, yaw: yaw + 0.35 * (turned - yaw), up: b.k < 0 ? 0 : 0.05 * s * Math.sin(Math.PI * b.k), lift: 0.75 * smooth((u - STEPS.plants) / 0.25) * (1 - smooth((u - 0.4) / 0.2)), ...b, land: back },
+    { ...back, yaw: yaw + 0.35 * (turned - yaw), up: b.k < 0 ? 0 : 0.05 * s * Math.sin(Math.PI * b.k), lift: 0.75 * smooth((u - STEPS.plants) / 0.25) * (1 - smooth((u / later - 0.4) / 0.2)), ...b, land: back },
     // The heel comes down first.
     { ...front, yaw: turned, up: f.k < 0 ? 0 : 0.09 * s * Math.sin(Math.PI * f.k), lift: f.k < 0 ? 0 : -0.25 * smooth((f.k - 0.5) / 0.4), ...f, land: front },
   ];
