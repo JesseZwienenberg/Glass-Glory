@@ -144,7 +144,7 @@ describe('on court', () => {
     expect(tries(having(sign('corner')), 'bandeja', HIGH, [4, 7.6])).toEqual(tries(me, 'bandeja', HIGH, [4, 7.6]));
   });
 
-  test('Glass Whisperer trades balls before the glass for balls after it, and sees the whole path', () => {
+  test('Double Glass trades balls before the glass for balls after it, and sees the whole path', () => {
     const p = having(sign('whisperer'));
     const trouble = (who: SimPlayer, o: Partial<Contact>): number => gauge(who, contact(o)).trouble;
     expect(trouble(p, { kind: Kind.Glass, walls: 1 })).toBeLessThan(trouble(me, { kind: Kind.Glass, walls: 1 }));

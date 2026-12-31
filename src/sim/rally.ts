@@ -894,7 +894,7 @@ export class Rally {
     if (!manner || i === this.steerable) return 1;
     const b = this.bodies[i]!;
     const o = bestIn(list);
-    const far = manner.still ? inFull((Math.hypot(o.x - b.x, o.y - b.y) - LAZY.from) / (LAZY.to - LAZY.from)) : 0;
+    const far = manner.rooted ? manner.rooted * inFull((Math.hypot(o.x - b.x, o.y - b.y) - LAZY.from) / (LAZY.to - LAZY.from)) : 0;
     return (1 + manner.claims * middleness(list)) * (1 - LAZY.less * far);
   }
 
