@@ -561,7 +561,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean): Reaching['to'] {
     if (u < first || u > last || t < (s.from ?? -Infinity)) continue;
     // It takes over bit by bit from the one before it, and for a take from how somebody stands ready. And for a ball that they didn't see coming from how they are then.
     const start = Math.max(free, s.t + first, s.from ?? -Infinity);
-    const over = heading === '' && !take && start === s.t + first ? 1 : smooth((t - start) / Math.min(0.2, Math.max(0.03, 0.6 * (s.t - start))));
+    const over = heading === '' && !take && start === s.t + first ? 1 : smooth((t - start) / (lunge?.missed ? clamp(1.1 * (s.t - start), 0.12, 0.4) : Math.min(0.2, Math.max(0.03, 0.6 * (s.t - start)))));
     const before = { key, hips: hipTwist, chest: chestTwist };
     const plain = (x: Swinging): Key => ({ ...x.hit, u: 0, r: ZERO });
     const best = take ? keyOf(momentOf(take, 0), D, p.left) : null;
@@ -628,7 +628,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean): Reaching['to'] {
     if (lift > toes) hop += over * (lift - toes) * Math.max(0, 1 - u ** 2 / Math.max(0.026, (lift - toes) / 4.9));
     if (above) tilt += over * 0.24 * smooth(1.5 - Math.abs(u + 0.02) / 0.2) * (1 - skill);
     const deep = smooth(1 - Math.abs(u) / 0.45) * over;
-    extraLow += (Math.min(drop, 0.36 * D.s) * (1 - skill) + (knees * down + clamp(-higher, 0, 0.3) / D.s) * skill) * deep;
+    extraLow += (Math.min(drop, 0.36 * D.s) * (1 - skill) * (lunge?.ready ?? 1) + (knees * down + clamp(-higher, 0, 0.3) / D.s) * skill) * deep;
     bend += (clamp((drop - 0.3 * D.s) * 2, 0, 0.4) * (1 - skill) + STOOP * down * skill) * deep;
     const contact: Key = { ...hit, u: 0, pitch, r: [grip[0] / D.s, grip[1] / hs, grip[2] / D.s] };
     // It starts from what is left of the stroke before it.

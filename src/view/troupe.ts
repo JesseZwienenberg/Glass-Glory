@@ -880,6 +880,8 @@ const ARM_UP = 0.98;
 const JUMPS = 0.5;
 /** Metres that the middle of a racket is above the tape when it lies on it. */
 const ON_TAPE = 0.025;
+/** Seconds in which somebody gets all the way down for a last long step. */
+const GETS_DOWN = 0.6;
 /** Metres beside them in which a ball is right over their head, and the arm goes straight up. */
 const OVERHEAD = 0.35;
 /** What somebody does for a ball that they only just don't get, as a swing at the place where the racket gets. */
@@ -898,6 +900,6 @@ function missedBy(film: Film, s: Stroke, seat: number, { how, u, at, much, ball,
     const over = far < OVERHEAD;
     return { ...usual, kind: racket || over ? 'block' : 'bhblock', at: toScene(at.x, at.y, at.z), yaw: over ? 0 : turnedTo({ x: x / far, z: z / far }, seat) };
   }
-  const lunge = { much, to: { x: x / far, z: z / far }, missed: true, soon: s === film.strokes.at(-1) && film.over ? 0 : 1 };
+  const lunge = { much, to: { x: x / far, z: z / far }, missed: true, ready: smooth((u - knows - SURPRISED) / GETS_DOWN), soon: s === film.strokes.at(-1) && film.over ? 0 : 1 };
   return { ...usual, kind: 'touch', at: toScene(at.x, at.y, at.z), lunge, yaw: turnedTo(lunge.to, seat) };
 }
