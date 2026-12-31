@@ -649,7 +649,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean): Reaching['to'] {
       if (above) key.aim = POINTS * smooth((key.l[1] - 1.15) / 0.45) * (1 - smooth((when + 0.32) / 0.2));
       // For a ball that is higher than it was then they lean over less.
       if (above) key.tilt = (key.tilt ?? 0) * (1 - clamp(higher * 2.5, 0, 0.6) * near);
-      const much = muchOf(when, since);
+      const much = muchOf(when, since, s.calmly);
       return mixKey(from, key, much, much, p.sidesOf(`take ${name}`));
     };
     const all = s.kind === 'tap' ? { ...fun, after: tapsOn(contact) } : jumps ? jumpsOn(contact, fun) : fun;
@@ -664,7 +664,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean): Reaching['to'] {
     let busier = calm;
     const whip = V();
     if (take) {
-      const much = muchOf(u, since);
+      const much = muchOf(u, since, s.calmly);
       hipTwist -= key.twist;
       chestTwist -= key.twist;
       const filmed = taken(u);
