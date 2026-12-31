@@ -513,14 +513,14 @@ Computer players do this among themselves now as well: at level 0 six smashes in
 
 | Level | 0 | 3 | 7 |
 | --- | --- | --- | --- |
-| Balls that clip the tape, in 100 | 1.3 | 1.2 | 0.8 |
-| Of those: fall back, in 100 | 24 | 31 | 25 |
-| Drop within 3.5 m behind the net | 25 | 33 | 59 |
-| Go on further than that | 44 | 34 | 14 |
-| Fly out | 7 | 2 | 1 |
-| Whoever hit it wins the point, of the ones that land in | 55 | 58 | 69 |
+| Balls that clip the tape, in 100 (before) | 1.4 (0.8) | 1.1 | 0.8 |
+| Of those: fall back, in 100 | 23 | 25 | 30 |
+| Drop within 3.5 m behind the net | 25 | 39 | 52 |
+| Go on further than that | 45 | 33 | 15 |
+| Fly out | 6 | 2 | 2 |
+| Whoever hit it wins the point, of the ones that land in | 61 | 62 | 66 |
 
-All in all it wins the hitter 39 points in 100 at levels 0 and 3, and 51 at level 7: a ball that low is a bad idea for most, and lucky now and then.
+All in all it wins the hitter 43 to 45 points in 100 at every level: luck now and then, and no way to play. Serving is worth what it was (67.6 points in 100 at level 0, 67.0 before), and so is the length of a rally. Of the serves 1 to 2 in 100 are a let now: the umpire says so, and "Let" stands on the screen (`callLet` in `src/app/let.ts`).
 
 **Out of the court.** A ball that has bounced and leaves over the side fence, or through the gate beside the net (`GATE`: a metre on either side of it, `GATE_HEIGHT` high), is still in play until it bounces again or gets to the end of the free floor (`OUTER_WIDTH`, `OUTER_LENGTH`). Over the back it is over at once, as in the rules. `Flight.leftT` is the moment at which it leaves, and `touchOutside` in `physics.ts` has the rules out there: a ball that comes from outside has to get in over the fence or through a gate, and bounce on the half of the opponents first.
 
