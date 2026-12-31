@@ -49,4 +49,4 @@ Open the address above in Chrome on Android and choose "Put the game on your hom
 
 ## Deploy
 
-Every merge into `main` runs `.github/workflows/pages.yml`: type check, tests, build, then GitHub Pages. For this to work, the repository setting Pages > Source must be "GitHub Actions".
+Every merge into `main` runs `.github/workflows/pages.yml`: type check, build and the tests, which are split over three machines that run at the same time (`tools/test-parts.ts` divides them). GitHub Pages only gets the new version when all of that has passed. For this to work, the repository setting Pages > Source must be "GitHub Actions".

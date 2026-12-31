@@ -15,8 +15,16 @@ concurrency:
 
 jobs:
   test:
+    name: test ${{ matrix.part }} of ${{ strategy.job-total }}
     runs-on: ubuntu-latest
-    # The tests take 10 to 19 minutes, depending on the machine they get.
+    # The parts run at the same time, each with its own share of the test files (tools/test-parts.ts).
+    # For more parts, only add their numbers here.
+    strategy:
+      # One run shows everything that fails, not only what fails first.
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
+    # All tests together took 15 to 27 minutes, depending on the machine.
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v7
@@ -25,8 +33,19 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+      - run: npm test -- --shard=${{ matrix.part }}/${{ strategy.job-total }}
+
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
       - run: npm run typecheck
-      - run: npm test
       - run: npm run build
       - if: github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@v5
@@ -35,7 +54,8 @@ jobs:
 
   deploy:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-    needs: test
+    # Only when every part of the tests has passed: a part that fails, is stopped or is skipped keeps the page as it is.
+    needs: [test, build]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
