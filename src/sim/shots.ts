@@ -782,6 +782,7 @@ export function gauge(p: SimPlayer, c: Contact, rules: Rules = NOW): Contact {
       c.loose = reflex.wide * much * Math.exp(-reflex.block * blocking) * (1 + dials.beat.loose * beaten);
       c.rise = Math.max(c.rise, reflex.rise * rise.most * (1 + rise.more * green) * much * Math.exp(-rise.block * blocking));
     }
+    if (c.fooled > 0) c.loose = Math.max(c.loose, FOOLED.least + (FOOLED.wide - FOOLED.least) * c.fooled);
     if (c.kind !== Kind.Glass && c.kind !== Kind.Outside && !c.walls) c.stiff = Math.min(turn.most, Math.max(costs * c.hard, c.reflex));
     m *= 1 + scant * c.scant;
   }
@@ -817,7 +818,8 @@ export function gauge(p: SimPlayer, c: Contact, rules: Rules = NOW): Contact {
     c.floats = Math.max(c.floats, MOVED.up * c.moved);
     c.rise = Math.max(c.rise * eased, dials.pinned.rise * c.pinned, MOVED.rise * c.moved);
     c.pressed = Math.max(c.pressed * eased, Math.min(1, MOVED.pressed * c.moved));
-    m = (1 + (m - 1) * eased) * (1 + MOVED.wide * c.moved);
+    // Time makes a hard ball easy. For whoever plays one better than others anyway, like a Glass Whisperer, it stays at least that easy.
+    m = (p.traits && m < 1 ? m : 1 + (m - 1) * eased) * (1 + MOVED.wide * c.moved);
   }
   if (rules >= Rules.Home && c.kind === Kind.Overhead) c.unready = Math.min(1, Math.max(0, (READY.from - c.comfort) / (READY.from - READY.to), c.scant / READY.scant));
   if (rules >= Rules.Hammer && c.kind === Kind.Overhead) c.loaded = (rules >= Rules.Returns ? LOADED.more : LOADED.before) * (Math.max(0, 1 - green / LOADED.green) * (1 - c.unready));
@@ -883,6 +885,8 @@ const unit = (v: number): number => (v < 0 ? 0 : v > 1 ? 1 : v);
 /** For how much a run to such a ball counts: in full after the bounce, and out of the air as far as they are away from the net. */
 export const runsFor = (kind: ContactKind, depth: number): number =>
   kind === Kind.Ground || kind === Kind.Glass || kind === Kind.High ? 1 : kind === Kind.Volley ? MOVED.air * unit((depth - 4) / 1.6) : 0;
+/** The spread of a stroke at a ball that clipped the tape right in front of them: `least` for one that is hardly off its way, and `wide` for one that they just still get the edge of the racket on. */
+export const FOOLED = { least: 5, wide: 14 };
 /** How much a last long step costs: what it asks of them at the least, up to all of it at the end of their reach. */
 export const lungeOf = (c: Contact): number => (c.lunge > 0 ? CRAFT.lunge.least + (1 - CRAFT.lunge.least) * c.lunge : 0);
 /** Outside nobody has a line to go by, and they come running. */

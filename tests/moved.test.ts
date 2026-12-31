@@ -1,7 +1,8 @@
 /** A ball that somebody has to run for (`Rules.Moved`): it is harder to play well, more so for whoever has to run again, and good players at the net volley to where nobody stands. */
 import { describe, expect, test } from 'vitest';
-import { hurrySays } from '../src/match/explain.ts';
+import { explain, hurrySays } from '../src/match/explain.ts';
 import { heightSays } from '../src/match/height.ts';
+import type { Aftermath, Judgement } from '../src/match/review.ts';
 import { Contact, FRESH, Kind, ranFor, type ContactKind } from '../src/sim/contact.ts';
 import { contextOf, type PointContext } from '../src/sim/context.ts';
 import { facing, partnerOf, teamOf } from '../src/sim/court.ts';
@@ -16,7 +17,7 @@ import { setupFor } from './helpers.ts';
 import './on-disk.ts';
 
 const context = (rating: number): PointContext => {
-  const p = (k: number) => makePlayer({ id: `t${k}`, rating });
+  const p = (k: number) => makePlayer({ id: `t${k}`, rating, traits: null });
   return contextOf([{ players: [p(0), p(1)], chemistry: 0.5, tactic: 'balanced' }, { players: [p(2), p(3)], chemistry: 0.5, tactic: 'balanced' }], mindOf);
 };
 /** Every ball of `n` points out of matches, right before it is played. */
@@ -107,6 +108,8 @@ describe('a ball that they have to run for', () => {
       const before = r.chased[h]!;
       expect(ch.shot === 'serve' ? before : c.chased).toBe(before);
       next.play(ch);
+      // A first serve that is a fault or a let is served again.
+      if (ch.shot === 'serve' && next.hitter === h && !next.over) return;
       expect(next.chased[partnerOf(h)]).toBe(FRESH);
       expect(next.chased[h]).toBe(c.moved > MOVED.counts ? Math.max(0, before) + 1 : 0);
       if (c.moved > MOVED.counts) seen++;
@@ -179,5 +182,30 @@ describe('what I read when I have to run', () => {
     });
     expect(high).toBeGreaterThan(3);
     expect(lob).toBeGreaterThan(3);
+  });
+});
+
+describe('what the coach says about a volley', () => {
+  test('is that somebody already stood there, before that it came off the glass, but not before that it missed', () => {
+    const names = { me: 0, names: ['You', 'Bea', 'Cas', 'Dee'] };
+    let seen = 0;
+    balls(0, 60, (r, ch) => {
+      const c = r.contacts[ch.contact]!;
+      if (ch.shot !== 'volley' || r.hitter !== 0 || !besieged(r, c)) return;
+      const [cas, dee] = [2, 3].map((i) => r.bodyOf(i, c.t).x) as [number, number];
+      if (Math.abs(cas - dee) < 3) return;
+      const to = (tx: number, value: number, after: Partial<Aftermath>): Judgement['mine'] => ({
+        choice: { ...ch, tx, ty: 6.8, px: NaN, py: NaN }, value, after: { miss: 0, winner: 0, next: [0.9, 0.1], overhead: 0, volley: 0, glass: 0, comfort: 0.5, ...after },
+      });
+      const says = (mine: Partial<Aftermath>, next: [number, number], winner = 0, where = cas): string =>
+        explain({ key: 0, step: 0, label: 'Mistake', mine: to(where, 0.4, mine), best: to((cas + dee) / 2, 0.7, { next, winner }), loss: 0.3, se: 0, cost: 0, n: 1 }, names, r);
+      expect(says({}, [0.6, 0.1])).toContain('Cas already stands there, and would have to run for the better one');
+      expect(says({ glass: 0.8, next: [1, 0] }, [0.1, 0.6], 0.3)).toContain('Cas already stands there, and the better one makes Dee run');
+      expect(says({ comfort: 0.9 }, [0.35, 0.35])).toContain('Cas already stands there, and nobody does where the better one goes');
+      expect(says({ miss: 0.5 }, [0.6, 0.1])).toContain('misses 50% of the time');
+      expect(says({ glass: 0.8, next: [1, 0] }, [0.6, 0.1], 0.3, (cas + dee) / 2)).toContain('can play it off the glass');
+      seen++;
+    });
+    expect(seen).toBeGreaterThan(5);
   });
 });

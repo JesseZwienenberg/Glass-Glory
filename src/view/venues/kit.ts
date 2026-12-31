@@ -57,6 +57,16 @@ export class Place {
     this.heads.push(o);
     this.group.add(o);
   }
+
+  /** Somebody who sits on the last `head`, and comes and goes with it. */
+  rides(who: Watcher, coat: string, seed: number): void {
+    const o = this.heads.at(-1)!;
+    const m = onlyDirect(watchers([who], [coat], dice(seed), 1));
+    m.name = 'people';
+    m.position.copy(o.position).negate();
+    o.add(m);
+    blocks(this.solids, who, lampBit(this.heads.length - 1));
+  }
 }
 
 /** Collects coloured shapes. `lit` ones catch the light of the lamps, the others shine by themselves. A ball bounces off all of them. */
@@ -212,15 +222,17 @@ export function people(to: Place, spots: readonly Watcher[], coats: readonly str
     crowd.name = 'people';
     to.put(crowd, side * 2 * END);
   }
-  // Nobody can tell a head from a shoulder when a ball bounces off somebody that far away.
-  for (const { x, y, z, turn, seat } of spots) {
-    const at = new THREE.Matrix4().makeRotationY(turn).setPosition(x, y, z);
-    const part = (h0: number, h1: number, ahead: number, deep: number): void => to.solids.add(box(0, (h0 + h1) / 2, ahead, 0.44, h1 - h0, deep), 'people', at);
-    if (seat === undefined) part(0, 1.72, 0, 0.3);
-    else {
-      part(seat, seat + 0.86, 0, 0.3);
-      part(0, seat + 0.14, 0.32, 0.4);
-    }
+  for (const s of spots) blocks(to.solids, s);
+}
+
+/** Nobody can tell a head from a shoulder when a ball bounces off somebody that far away. */
+function blocks(solids: Solids, { x, y, z, turn, seat }: Watcher, bit?: number): void {
+  const at = new THREE.Matrix4().makeRotationY(turn).setPosition(x, y, z);
+  const part = (h0: number, h1: number, ahead: number, deep: number): void => solids.add(box(0, (h0 + h1) / 2, ahead, 0.44, h1 - h0, deep), 'people', at, bit);
+  if (seat === undefined) part(0, 1.72, 0, 0.3);
+  else {
+    part(seat, seat + 0.86, 0, 0.3);
+    part(0, seat + 0.14, 0.32, 0.4);
   }
 }
 
@@ -300,9 +312,9 @@ export function floor(dark: string, glow: readonly [string, string], o: { roughn
   return m;
 }
 
-/** Words on a wall or a banner. */
-export function sign(w: number, h: number, draw: (c: CanvasRenderingContext2D, w: number, h: number) => void, strength = 1): THREE.Mesh {
-  const px = 1024 / Math.max(w, h);
+/** Words on a wall or a banner, `points` on its longest side. What hangs in more than one place is a `clone()`, so that its picture is in memory once. */
+export function sign(w: number, h: number, draw: (c: CanvasRenderingContext2D, w: number, h: number) => void, strength = 1, points = 1024): THREE.Mesh {
+  const px = points / Math.max(w, h);
   const [cw, ch] = [Math.round(w * px), Math.round(h * px)];
   return onlyDirect(new THREE.Mesh(new THREE.PlaneGeometry(w, h), world(new THREE.MeshBasicMaterial({
     map: canvasTexture(cw, ch, (c) => draw(c, cw, ch)), color: new THREE.Color(strength, strength, strength), transparent: true, side: THREE.DoubleSide,

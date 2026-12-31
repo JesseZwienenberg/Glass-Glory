@@ -3,6 +3,7 @@ import { Kind, type Contact } from '../sim/contact.ts';
 import { tapAim } from '../sim/shots.ts';
 import type { Shot } from '../sim/types.ts';
 import type { Trick } from '../match/tricks.ts';
+import { Aways, astride, type Legs } from './dodge.ts';
 import type { Foot } from './feet.ts';
 import type { Handling } from './handing.ts';
 import { Mover, whoIs, type Flow, type Habit } from './flow.ts';
@@ -43,8 +44,23 @@ export interface Swinging { prep: Key[]; hit: Omit<Key, 'u' | 'r'>; after: Key[]
 
 export const READY: Omit<Key, 'u'> = { r: [-0.13, 1.08, 0.4], d: [0.42, 0.8, 0.42], l: [0.12, 1.12, 0.43], twist: 0, pitch: 0.2, low: 0.12, hold: 1 };
 
-/** Ready for a high ball, long before it comes down: the racket up beside the shoulder with the elbow out, and the other hand in front of the chest. */
-export const SET: typeof READY = { r: [-0.34, 1.32, 0.28], d: [0.16, 0.92, 0.16], l: [0.14, 1.26, 0.32], twist: 0, pitch: 0.12, low: 0.1, elbow: [-0.9, -0.35, 0.05] };
+/** What somebody has the racket ready for while the ball is still on its way: a high one, or one that they let bounce and then play with the forehand or the backhand. */
+export type Waits = 'high' | 'fh' | 'bh';
+export const WAITS: readonly Waits[] = ['high', 'fh', 'bh'];
+/**
+ * How they do that, seen from the chest. For a high ball the racket is up beside the head with the elbow out, and the free hand points at the ball. For any other
+ * the racket is back on the side where they are going to hit it, with its head up: for a low ball and for a high one.
+ */
+export const SET: Record<Waits, readonly [low: typeof READY, high: typeof READY]> = (() => {
+  const up: typeof READY = { r: [-0.4, 1.54, 0.08], d: [-0.06, 0.96, -0.26], l: [0.15, 1.46, 0.4], twist: 0, pitch: 0.08, low: 0.1, aim: 0.9, elbow: [-1, -0.1, -0.1] };
+  const fh: typeof READY = { r: [-0.47, 1.06, 0.1], d: [-0.3, 0.88, -0.22], l: [0.06, 1.14, 0.42], twist: 0, pitch: 0.17, low: 0.15, elbow: [-0.75, -0.5, -0.55] };
+  const bh: typeof READY = { r: [0.17, 1.12, 0.35], d: [0.62, 0.72, -0.3], l: [0.3, 1.26, 0.25], twist: 0, pitch: 0.17, low: 0.15, hold: 1, elbow: [-0.7, -0.55, 0.45] };
+  return { high: [up, up], fh: [fh, { ...fh, r: [-0.45, 1.4, 0.06], d: [-0.12, 0.94, -0.3], elbow: [-0.95, -0.25, -0.3] }], bh: [bh, { ...bh, r: [0.17, 1.32, 0.33], l: [0.31, 1.44, 0.23] }] };
+})();
+/** How far the shoulders are turned for it, further than the hips. */
+export const COILED: Record<Waits, number> = { high: 0, fh: -0.6, bh: 0.8 };
+/** Which of these goes with a stroke. */
+export const waitsFor = (kind: SwingKind): Waits | null => (ABOVE.has(kind) ? 'high' : kind === 'fh' || kind === 'lob' || kind === 'dig' ? 'fh' : kind === 'bh' || kind === 'bhlob' || kind === 'bhdig' ? 'bh' : null);
 
 export const RELAXED: typeof READY = { r: [-0.3, 0.92, 0.3], d: [-0.42, 0.8, 0.3], l: [0.24, 0.9, 0.2], twist: 0, pitch: 0.06, low: 0.04 };
 /** Between two points: the racket hangs beside the leg. */
@@ -303,12 +319,18 @@ export interface Swing {
   goes?: number;
   /** How far they turn from the net to hit it, when that is not straight ahead: into the glass beside them. */
   yaw?: number;
+  /** How much further from the ball they stand than usual, in metres, because it comes past them from the glass: see `dodge.ts`. */
+  far?: number;
   /** The take that goes with it, for people who play well, and how many seconds the ball is on its way. */
   take?: number | undefined;
   since?: number;
+  /** They come out through the gate for it, and turn around there. */
+  calmly?: boolean;
   /** How fast the racket has to go for the ball to go as fast as it does, in metres per second, and which way it goes in the scene. Not known yet for a stroke that still has to be chosen. */
   pace?: number;
   to?: P2;
+  /** How fast it has to come down along the ball for the slice that this one gets. */
+  cut?: number;
   /** They only get to it with a last long step: see `lunge.ts`. */
   lunge?: Lunge | undefined;
   /** They don't get it, and it starts at this moment at the earliest: until then nobody knew. `at` is where the racket gets. */
@@ -413,10 +435,16 @@ export function meets(kind: SwingKind, y: number, skill: number, take?: number):
   return { x: mix(fun.x, mix(low.x, high.x, k), skill), z: mix(fun.z, mix(low.z, high.z, k), skill) };
 }
 
+/** The same place, seen by somebody who stands so many metres further away from it. */
+export function further({ x, z }: P2, far = 0): P2 {
+  const k = 1 + far / Math.max(0.2, Math.hypot(x, z));
+  return { x: x * k, z: z * k };
+}
+
 /** Where a body stands so that this swing meets the ball. */
 export function stanceFor(seat: number, left: boolean, s: Swing, skill: number): P2 {
   if (s.lunge) return lungesFrom(s.lunge, s.at);
-  const o = meets(s.kind, s.at.y, skill, s.take);
+  const o = further(meets(s.kind, s.at.y, skill, s.take), s.far);
   const x = o.x * (left ? -1 : 1);
   if (s.yaw) {
     const [sin, cos] = [Math.sin(baseYaw(seat) + s.yaw), Math.cos(baseYaw(seat) + s.yaw)];
@@ -453,10 +481,17 @@ export interface Cue {
   keen: boolean;
   /** The next ball that they hit themselves, from the moment it is on its way. */
   comes?: Incoming | null;
+  /** They let a ball go between their legs, and so many seconds ago: less than 0 before it does. */
+  astride?: { legs: Legs; u: number } | null;
+  /** Where a ball that is on its way is so many seconds from now, as long as nobody has hit it by then: their arms and knees make room for it. */
+  past?: ((u: number) => P3 | null) | null;
   /** The middle of the other pair. */
   them: P2;
-  /** The high five after a point that they won: from when, when and where the hands meet, which way they turn for it, and the eyes of their partner. */
-  five?: { from: number; at: number; hands: P3; turn: number; mate: P3 } | null;
+  /**
+   * The high five after a point that they won: from when, when and where the hands meet, which way they turn for it, and the eyes of their partner. `glad` is there
+   * when they know it before that, with how much of a fist they make then. `first` holds up a hand and the other one slaps it, and `same`: both use their left hand, or both their right.
+   */
+  five?: { from: number; at: number; hands: P3; turn: number; mate: P3; first?: boolean; same?: boolean; glad?: number; fist?: number } | null;
   /** A ball that comes by and that somebody else will play, or nobody: where it is nearest, and from 0 to 1 how much they try for it. */
   grab?: { at: P3; much: number } | null;
   /** They walk from one place to another between two points: then they look where they go. */
@@ -493,6 +528,10 @@ export interface Incoming {
   from: number;
   /** They hit it above their head, before it gets to their own glass: then it is in front of them all the way. */
   high: boolean;
+  /** What they have the racket ready for, how high the ball is then, and when it touches the glass or the fence on its way. */
+  waits: Waits | null;
+  y: number;
+  wall: number;
 }
 
 /** The same landing, with the feet closer together or further apart. */
@@ -521,8 +560,9 @@ export class Puppet {
    * they are turned until the stroke begins.
    */
   private back: { t: number; from: number; coils: number; side: number; most: number; far: number; much: number; is: number } | null = null;
-  /** From 0 to 1: how much the racket is up already for a high ball that is still far away. */
-  sets = 0;
+  /** From 0 to 1: how much the racket is ready for a ball that is still far away, and how high that is going to be. */
+  readonly sets: Record<Waits, number> = { high: 0, fh: 0, bh: 0 };
+  meets = 1;
   /** Film time. */
   private at = 0;
   /** Where the body wants to turn to, and where the head looks, both seen from what is under it. */
@@ -538,6 +578,8 @@ export class Puppet {
   private readonly heads = { yaw: 0, pitch: 0 };
   /** Where the elbows stick out, the free arm first, which way the face of the racket looks, and on which side of the handle both wrists are: none of that spins around in one picture. */
   readonly holds: (N3 | null)[] = [null, null, null, null, null];
+  /** How the free hand is turned in its wrist during a high five, as a quaternion. */
+  palm: [number, number, number, number] | null = null;
   /** On which side the hands and the racket go past the chest, for every movement from one pose to another that is going on: in the picture before and in this one. */
   sides: [was: Map<string, Sides>, is: Map<string, Sides>] = [new Map(), new Map()];
   /** Where the arm points that reaches for a ball that they don't get, as long as it is from the shoulder to the hand. */
@@ -555,6 +597,8 @@ export class Puppet {
   readonly knees: [N3, N3] = [[0.1, 0.5, 0.05], [-0.1, 0.5, 0.05]];
   /** How far a knee opens or closes to make room for a ball that they hit right there, in radians, and how fast that changes: the left one first. */
   readonly opens = [{ is: 0, by: 0 }, { is: 0, by: 0 }];
+  /** How far the arms and the trunk are out of the way of a ball that goes by. */
+  readonly aways = new Aways();
   /** How far the eyes look past where the head points. */
   readonly eyes = { yaw: 0, pitch: 0 };
   /** What is on their face. */
@@ -648,7 +692,8 @@ export class Puppet {
     this.turn = 0;
     this.follow = null;
     this.back = null;
-    this.sets = 0;
+    this.aways.clear();
+    for (const k of WAITS) this.sets[k] = 0;
     this.legs = 0;
     this.heading = '';
     this.from = null;
@@ -656,6 +701,7 @@ export class Puppet {
     this.settle = 0;
     this.goes = [];
     this.holds.fill(null);
+    this.palm = null;
     this.sinks = 0;
     this.sinking = 0;
     this.further = 0;
@@ -733,6 +779,25 @@ export class Puppet {
     if (-left < back.coils) back.is = mix(front(), back.side, back.much);
     this.after = this.turnedAt(c.t + LAGS);
     return yaw + this.after;
+  }
+
+  /** How far they are turned in `u` seconds, if they go on turning like this. */
+  soon(u: number): number {
+    return this.turn + (this.dt > 1e-4 && this.flowing > 0 ? (this.turned / this.dt) * u * (1 - u) : 0);
+  }
+
+  /** The racket goes up or back as soon as they can see what they are going to do with the ball. When that takes long they first run there, but it is back before the ball gets to the glass. */
+  private prepares(c: Cue, five: boolean, dt: number): void {
+    const { comes } = c;
+    const waits = comes && comes.t > c.t && !five && !c.strolls ? comes.waits : null;
+    let from = Infinity;
+    if (waits) {
+      from = comes!.from + SEES + mix(NOTICES_LATER, 0, c.skill);
+      if (!comes!.high) from = Math.max(from, Math.min(comes!.t - LONGEST, comes!.wall - BEFORE_GLASS));
+      this.meets = comes!.y;
+    }
+    // After a cut to a moment on the way it is there already.
+    for (const k of WAITS) this.sets[k] = clamp(this.fresh ? (k === waits ? c.t - from : 0) / SETS[k] : this.sets[k] + (k === waits && c.t > from ? dt : -dt) / SETS[k], 0, 1);
   }
 
   /** How much further than at their `hit` they are turned at this moment. */
@@ -857,24 +922,27 @@ export class Puppet {
       }
     }
     const swing = c.swings.find((s) => c.t > (s.from ?? -Infinity) && (s.take === undefined || c.skill <= 0 ? c.t > s.t - (AWAY.has(s.kind) ? 0.75 : SQUARE) && c.t < s.t + 0.35
-      : muchOf(c.t - s.t, s.since ?? 9) > 0 && c.t < s.t + LASTS - 0.2));
+      : muchOf(c.t - s.t, s.since ?? 9, s.calmly) > 0 && c.t < s.t + LASTS - 0.2));
     const racket = this.left ? 1 : -1;
     const base = baseYaw(this.seat);
     const to = (p: P2): number => wrap(Math.atan2(p.x - c.x, p.z - c.z) - base);
     const far = Math.hypot(c.ball.x - c.x, c.ball.z - c.z);
     const ball = to(c.ball);
     this.ahead = far > CLOSE && Math.abs(ball) < (this.ahead ? 1.4 : 1.1);
-    const five = c.five && c.t > c.five.from && c.t < c.five.at + TOGETHER ? c.five : null;
+    const five = c.five && c.t > (c.five.glad ?? c.five.from) && c.t < c.five.at + TOGETHER ? c.five : null;
     /** Which way they run, and how fast. In a recording somebody turns before they are up to speed. */
     const soonTo = this.flowing > 0.5 && c.path ? c.path(SETS_OFF) : null;
     const [toX, toZ] = soonTo ? [(c.vx + soonTo.x / SETS_OFF) / 2, (c.vz + soonTo.z / SETS_OFF) / 2] : [c.vx, c.vz];
     const goes = Math.hypot(toX, toZ);
     /** Which way around they go, when it is not the short one. */
     let around = 0;
+    /** On a run to where they had their back, over which shoulder: on the side where the run is going to take them, or they would be turned all the way around by the time they hit. */
+    const on = (c.runs ?? 0) > 0.5 && c.path ? c.path(FURTHER) : null;
+    const back = on && Math.hypot(on.x, on.z) > 1 ? Math.sign(wrap(Math.atan2(on.x, on.z) - base)) : 0;
     /** Whoever runs turns the hips that way, and looks over the shoulder. */
     const hips = (front: number): number => {
       const run = goes > 0.8 ? wrap(Math.atan2(toX, toZ) - base - front) : 0;
-      const side = Math.abs(run) > 2.2 && around ? -around * Math.abs(run) : Math.abs(run) > 2.6 ? (Math.abs(this.turn) > 0.3 ? Math.sign(this.turn) : racket) * Math.abs(run) : run;
+      const side = Math.abs(run) > 2.2 && around ? -around * Math.abs(run) : Math.abs(run) > 2.6 ? (Math.abs(this.turn) > 0.3 ? Math.sign(this.turn) : back || racket) * Math.abs(run) : run;
       // By the rules the legs turn further than the hips. In a recording everything turns, and nobody was recorded who ran fast sideways.
       const dashes = c.runs ?? 0;
       const most = mix(this.flowing > 0.5 ? mix(HIPS, ALONG, smooth((goes - 1.6) / 1.2)) : HIPS, Math.PI, dashes);
@@ -887,14 +955,18 @@ export class Puppet {
     const high = away || five || c.strolls ? (this.back = null) : this.goesBack(c, () => hips(ball), swing?.yaw ?? 0);
     const along = high === null && swing && !away && !swing.trick && !swing.lunge ? this.goesAlong(swing, comes, swing.yaw ?? 0) : null;
     if (along === null && high === null) this.after = 0;
-    this.sets = clamp(this.sets + (high !== null && c.t > this.back!.from + SEES ? dt : -dt) / SETS, 0, 1);
+    this.prepares(c, five !== null, dt);
     /** Around over the shoulder of the side where the ball is going to be. */
     const over = swing?.kind === 'bhboast' ? racket : -racket;
     if (away) this.want = over * Math.PI;
     else if (high !== null) this.want = high;
     else if (along !== null) this.want = along;
     else if (swing) this.want = swing.yaw ?? 0;
-    else if (five) this.want = v > 0.7 && c.t < five.at - 0.4 ? wrap(Math.atan2(c.vx, c.vz) - base) : five.turn;
+    else if (five) {
+      const way = v > 0.7 && c.t < five.at - 0.4 ? wrap(Math.atan2(c.vx, c.vz) - base) : five.turn;
+      // Whoever still runs the other way when they know that they have won turns to their partner at once, and not all the way around.
+      this.want = five.fist && Math.abs(wrap(way - five.turn)) > ELSEWHERE ? five.turn : way;
+    }
     else if (c.does?.front !== undefined) this.want = c.does.front;
     else if (c.strolls) {
       // Nobody walks off before they have turned that way.
@@ -922,7 +994,14 @@ export class Puppet {
       const far = high - wrap(this.turn);
       if (Math.abs(far) < AROUND_FRONT) turn = far;
     } else if (along === null && Math.abs(turn) > 2.9) turn = Math.abs(turn) * (away ? over : racket);
+    if (back && along === null && high === null && Math.abs(turn) > 2.6 && Math.sign(turn) !== back) turn += back * 2 * Math.PI;
     if (around && Math.abs(turn) > 1.6 && Math.sign(turn) !== around) turn += around * 2 * Math.PI;
+    if (c.astride) {
+      // It goes between their legs from the front to the back, or the other way around, and they don't turn until it has.
+      const { way } = c.astride.legs;
+      const square = wrap(Math.atan2(way.x, way.z) - base - this.turn);
+      turn = mix(turn, Math.abs(square) > Math.PI / 2 ? wrap(square + Math.PI) : square, astride(c.astride.u));
+    }
     const calm = c.strolls ? 1 : (c.carry ?? 0);
     const led = this.follows(c, dt);
     this.spare = 0;
@@ -1054,7 +1133,14 @@ const SIDE_ON = { fun: 1.15, pro: 1.7, most: 2.5, slow: 2, faster: 2, quick: 9, 
 const SEES = 0.18;
 const THERE = 0.35;
 /** Seconds in which the racket goes up for it, long before the stroke. */
-const SETS = 0.4;
+const SETS: Readonly<Record<Waits, number>> = { high: 0.3, fh: 0.36, bh: 0.36 };
+/** How much later somebody does so who plays for fun. */
+const NOTICES_LATER = 0.1;
+/** For a ball that bounces first: at most so long before the hit, but always so long before it touches the glass. */
+const LONGEST = 1.4;
+const BEFORE_GLASS = 0.6;
+/** Seconds after which the way of a run says over which shoulder they turn to go there. */
+const FURTHER = 0.7;
 /** Radians: further than this somebody turns the other way around, behind the back. */
 const AROUND_FRONT = 4;
 /** This quickly somebody can still go on around before the hit, in radians a second. */
@@ -1068,7 +1154,9 @@ const CLOSE = 0.8;
 /** How far a body turns from the net to a ball that is for somebody else, and to the other pair. */
 const OPEN = 0.5;
 /** Seconds that two partners stay with each other after their hands have met. */
-export const TOGETHER = 0.5;
+export const TOGETHER = 0.4;
+/** From how far aside, in radians, a way doesn't lead to their partner. */
+const ELSEWHERE = 1.2;
 /** How much less than that they turn for a few small steps. */
 const SHUFFLES = 0.85;
 /** Metres per second: as fast as anybody goes on small steps, and from where they still are in a run, also when their new place is near. */

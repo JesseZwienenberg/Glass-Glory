@@ -2,6 +2,7 @@
 import type { MatchSetup } from '../src/sim/match.ts';
 import { makePlayer } from '../src/sim/players.ts';
 import type { SimPlayer } from '../src/sim/types.ts';
+import type { Film } from '../src/match/film.ts';
 import { plainChoice } from '../src/match/options.ts';
 import { Session, newSave } from '../src/match/session.ts';
 
@@ -36,5 +37,20 @@ export function playMatch(seed: number, onPoint: (s: Session) => void = () => {}
     while (stepOn(s));
     onPoint(s);
     s.finish();
+  }
+}
+
+/** Points of whole matches, one match after the other. */
+export function* films(rating: number): Generator<Film> {
+  for (let seed = 1; ; seed++) {
+    const s = new Session(newSave(setupFor(seed, rating), 0));
+    for (;;) {
+      for (const p of s.skip()) yield p.film;
+      if (s.over) break;
+      s.begin();
+      while (stepOn(s));
+      yield s.film!;
+      s.finish();
+    }
   }
 }

@@ -4,22 +4,23 @@ import { Kind, type Contact, type ContactKind } from '../sim/contact.ts';
 import { HALF_LENGTH, HALF_WIDTH, netHeight, teamOf } from '../sim/court.ts';
 import { isOutside, type Spot } from '../sim/movement.ts';
 import type { Shot } from '../sim/types.ts';
-import { REGROUP, ballAt, ballOn, place, shuffles, strokeAt, tryOf, type Film, type Stroke } from '../match/film.ts';
+import { REGROUP, ballAt, ballOn, overFor, place, shuffles, strokeAt, tryOf, type Film, type Path, type Stroke } from '../match/film.ts';
 import type { Try } from '../match/tries.ts';
 import { B, buildFigure, type Figure, type Look } from './figure.ts';
 import type { Entry } from './hall.ts';
 import { pauseAfter, type Step, type Walk } from './between.ts';
 import { falls, hasIt, lies, through as flies, type Bring } from './bring.ts';
-import { fiveOf, meet, walked } from './five.ts';
+import { RISE, fiveOf, meet, walked } from './five.ts';
 import { beside, clear, giveRoom, towards, type Room } from './gate.ts';
 import { handling, type Handling } from './handing.ts';
 import { dash, dashesOf, type Dash } from './dash.ts';
+import { asideAt, asidesFor, standsFor, type Aside, type Stands } from './dodge.ts';
 import { Course, rounds, settle } from './heft.ts';
 import { lungeYaw, type Lunge } from './lunge.ts';
 import { KINDS, mannersOf } from './manner.ts';
-import { ABOVE, AWAY, Puppet, stanceFor, swingOf, yawFor, type Cue, type Incoming, type Swing } from './motion.ts';
+import { ABOVE, AWAY, Puppet, stanceFor, swingOf, waitsFor, yawFor, type Cue, type Incoming, type Swing } from './motion.ts';
 import { LEG, poseFigure } from './pose.ts';
-import { paceFor } from './punch.ts';
+import { cutFor, paceFor } from './punch.ts';
 import { techniqueOf } from './strokes.ts';
 import { EARLIER, LATER, rootOf, takeFor } from './take.ts';
 import { TAKES } from './takes.ts';
@@ -282,6 +283,7 @@ export class Troupe {
       const p = standing(film, seat, left, t);
       const here = { ...p };
       for (const s of swings) {
+        s.calmly = wayOf(film, seat, left).dashes.some((d) => d.gate !== null && d.out && Math.abs(d.to - s.t) < 0.1);
         if (Math.abs(s.t - t) < CLOSE_TO) s.stands = standing(film, seat, left, s.t);
         // Nobody jumps higher than they can for a ball that they don't get anyway.
         if (s.missed) s.at.y = Math.min(s.at.y, a.figure.dims.shoulderY + ARM_UP * a.figure.dims.s + JUMPS);
@@ -304,10 +306,12 @@ export class Troupe {
       c.small = shuffles(film, seat, t);
       c.runs = 1 - beforeOrAfter(film, seat, left, t, 0.3);
       c.comes = comingTo(film, seat, left, t);
+      const under = asidesAt(film, seat, left, t).find((a) => a.legs);
+      c.past = pastFor(film, seat, t);
+      c.astride = under ? { legs: under.legs!, u: t - under.t } : null;
       const mine = five && film.over!.winner === teamOf(seat) ? five.pair[seat % 2]! : null;
       const { home } = wayOf(film, seat, left);
       if (five && mine) {
-        const k = walked(five.from, five.at, t);
         // Whoever was outside at the end comes in through the gate, also when the engine has them inside a moment later.
         if (home) {
           if (t > home.from) {
@@ -315,8 +319,7 @@ export class Troupe {
             out = t < (home.gate ?? 0);
           }
         } else {
-          p.x = mix(p.x, mine.x, k);
-          p.z = mix(p.z, mine.z, k);
+          Object.assign(p, walked(five, mine, t, p));
           out &&= isOutside(p.x);
         }
       }
@@ -350,15 +353,15 @@ export class Troupe {
         }
         const to = standing(film, seat, left, t + u);
         if (five && mine && !home) {
-          const [k0, k1] = [walked(five.from, five.at, t), walked(five.from, five.at, t + u)];
-          return { x: mix(to.x, mine.x, k1) - mix(here.x, mine.x, k0), z: mix(to.z, mine.z, k1) - mix(here.z, mine.z, k0) };
+          const [a, b] = [walked(five, mine, t, here), walked(five, mine, t + u, to)];
+          return { x: b.x - a.x, z: b.z - a.z };
         }
         return { x: to.x - here.x, z: to.z - here.z };
       };
       c.strolls = walk !== null && walk.turned(seat, t);
       const strolling = walk === null ? 0 : walk === after ? smooth((t - after.begins(seat)) / 0.6) : 1 - smooth((t - walk.ends(seat) + 0.7) / 0.7);
       // For a high five the racket hangs down as well, and it stays down when the next film takes over.
-      const carry = Math.max(strolling, five && mine ? smooth((t - five.from) / 0.5) : 0);
+      const carry = Math.max(strolling, five && mine ? smooth((t - five.glad) / 0.5) : 0);
       // Whoever had only just set off when the next film took over goes on from there.
       c.carry = cut ? carry : clamp(carry, (c.carry ?? 0) - LOWERS * dt, (c.carry ?? 0) + LOWERS * dt);
       if (cut) {
@@ -415,7 +418,7 @@ export class Troupe {
       c.idle = walk !== null && c.carry > 0.97 && !c.does;
       c.front = undefined;
       c.them = between(film, seat, t);
-      c.five = five && mine && { from: five.from, at: five.at, turn: mine.turn, ...this.partners(seat, five.hands) };
+      c.five = five && mine && { glad: five.glad, fist: five.fists[seat % 2]!, from: five.from, at: five.at, turn: mine.turn, first: five.first === seat, ...this.partners(seat, five.hands, five.rise) };
       const flew = a.puppet.feet?.map((f) => f.k >= 0);
       a.puppet.advance(c, cut ? 0 : dt, real);
       poseFigure(a.figure, a.puppet, c);
@@ -427,11 +430,14 @@ export class Troupe {
     });
   }
 
-  /** How high the hands of somebody and their partner meet, and where the eyes of that partner are. */
-  private partners(seat: number, { x, z }: P2): { hands: P3; mate: P3 } {
-    const { figure: { dims }, cue } = this.actors[seat ^ 1]!;
-    const mine = this.actors[seat]!.figure.dims;
-    return { hands: { x, y: (mine.shoulderY + dims.shoulderY) / 2 + 0.22, z }, mate: { x: cue.x, y: dims.eyeY, z: cue.z } };
+  /** Where the hands of somebody and their partner meet, `rise` above their shoulders and a little more for the smaller one of the two, whether it is the same hand of both, and where the eyes of that partner are. */
+  private partners(seat: number, { x, z }: P2, rise: number): { hands: P3; same: boolean; mate: P3 } {
+    const { figure: { dims }, cue, puppet } = this.actors[seat ^ 1]!;
+    const mine = this.actors[seat]!;
+    const [low, high] = [mine.figure.dims.shoulderY, dims.shoulderY].sort((a, b) => a - b) as [number, number];
+    const same = mine.puppet.left === puppet.left;
+    // A left and a right hand can only meet with both palms to the front, and nobody does that at the height of the chest.
+    return { hands: { x, y: mix(low, high, RISE.tall) + (same ? rise : Math.max(rise, RISE.mixed)), z }, same, mate: { x: cue.x, y: dims.eyeY, z: cue.z } };
   }
 
   /** One pair at the net, facing the camera; the other pair is out of the picture. A pair that is glad about it gives a high five now and then. */
@@ -448,15 +454,16 @@ export class Troupe {
       if (!a.entry.group.visible) return;
       const stop = five?.pair[seat % 2];
       const stand = stands[seat % 2]!;
-      const k = stop ? walked(at - 0.7, at, clock) * (1 - smooth((clock - at - 0.9) / 0.7)) : 0;
-      const x = mix(stand.x, stop?.x ?? 0, k);
-      const z = mix(stand.z, stop?.z ?? 0, k);
+      const met = stop ? walked({ from: at - 0.7, at }, stop, clock, stand) : stand;
+      const k = smooth((clock - at - 0.9) / 0.7);
+      const x = mix(met.x, stand.x, k);
+      const z = mix(met.z, stand.z, k);
       const c = a.cue;
       const moving = !starts && real > 0;
       Object.assign(c, {
         t: clock, x, z, vx: moving ? (x - c.x) / real : 0, vz: moving ? (z - c.z) / real : 0, splits: [], mood: glad ? 0 : mood, endAt: 0.7,
         ball: eye, keen: true, grab: null, does: null, strolls: false, small: 0, carry: 0, relaxed: true, skill: 0, fatigue: 0, idle: !near && !five && clock > 1, front: seat < 2 ? Math.PI : 0, path: undefined, swings: [],
-        five: five && stop ? { from: at - 0.7, at, turn: stop.turn, ...this.partners(seat, five.hands) } : null,
+        five: five && stop ? { from: at - 0.7, at, turn: stop.turn, first: seat % 2 === 0, ...this.partners(seat, five.hands, RISE.won) } : null,
       });
       if (starts) a.puppet.reset();
       // Now and then somebody loosens up with a practice swing, but not in front of a camera that is there for the face.
@@ -524,20 +531,22 @@ function comingTo(film: Film, seat: number, left: boolean, t: number): Incoming 
   const hit = tried ? from + tried.u : (next?.at ?? from + film.pending!.contact.t);
   let all = coming.get(film);
   if (!all) coming.set(film, (all = []));
-  const high = !tried && !(next ?? film.pending!).contact.walls && ABOVE.has(next ? swingOf(next.shot, next.contact, next.trick, left) : awaits(film.pending!.contact, left));
-  const of = [hit, contact.x, contact.y, high].join();
+  const kind = tried ? null : next ? swingOf(next.shot, next.contact, next.trick, left) : awaits(film.pending!.contact, left);
+  const high = kind !== null && !(next ?? film.pending!).contact.walls && ABOVE.has(kind);
+  const of = [hit, contact.x, contact.y, high, kind].join();
   const had = all[seat];
   if (had?.of === of) return had;
-  const course = courseOf(film, seat, left);
   const angles: number[] = [];
+  /** One that went between their legs came from the front, whatever side it comes back on. */
+  const under = asidesOf(film, seat, left, i).find((a) => a.legs)?.t ?? -Infinity;
   /** Where it was when it still had a direction. */
   let seen: number | null = null;
   // Backwards from the hit, when it is in front of them.
   for (let u = 0; u < hit - from; u += LOOKS) {
     const [, x, y] = ballAt(film, hit - u);
-    const me = course.at(hit - u);
+    const me = wayAt(film, seat, left, hit - u);
     const is = Math.atan2(x - me.x, -y - me.z) - baseYaw(seat);
-    const last = angles.at(-1) ?? 0;
+    const last = hit - u > under || hit - u + LOOKS < under ? (angles.at(-1) ?? 0) : 0;
     angles.push(last + wrap(is - last));
     if (Math.hypot(x - me.x, -y - me.z) > BESIDE) seen ??= angles.at(-1)!;
   }
@@ -547,7 +556,8 @@ function comingTo(film: Film, seat: number, left: boolean, t: number): Incoming 
     const off = (Math.abs(wrap(seen)) > BEHIND ? Math.PI * turns + wrap(seen - Math.PI) : wrap(seen)) - seen;
     if (Math.abs(off) > 0.01) angles.forEach((a, i) => (angles[i] = a + off));
   }
-  const found = { of, t: hit, from, high, around: (at: number) => angles[clamp(Math.round((hit - at) / LOOKS), 0, angles.length - 1)] ?? 0 };
+  const wall = film.strokes[i]!.path.marks.find((m) => (m.on === 'glass' || m.on === 'mesh') && m.t < hit - from);
+  const found = { of, t: hit, from, high, waits: kind && waitsFor(kind), y: contact.z, wall: wall ? from + wall.t : hit, around: (at: number) => angles[clamp(Math.round((hit - at) / LOOKS), 0, angles.length - 1)] ?? 0 };
   all[seat] = found;
   return found;
 }
@@ -569,6 +579,21 @@ const GONE = 0.9;
 const AT_FEET = { near: 0.8, high: 0.6, fades: 0.4 } as const;
 /** Seconds that everybody needs to see a ball at all. */
 const SEEN = 0.15;
+
+/** The ball in the air, for whoever didn't hit it themselves: until somebody hits it, or until it is dead. */
+function pastFor(film: Film, seat: number, t: number): ((u: number) => P3 | null) | null {
+  const i = strokeAt(film, t);
+  const s = film.strokes[i];
+  // Whoever is glad already doesn't look out for it any more.
+  if (!s || s.hitter === seat || t > Math.min(s.at + s.path.dead, overFor(film, seat))) return null;
+  const next = film.strokes[i + 1];
+  const ends = next ? next.at : film.pending ? s.at + film.pending.contact.t : s.at + s.path.dead;
+  return (u) => {
+    if (t + u > ends || t + u < s.at) return null;
+    const [, x, y, z] = ballOn(s.path, t + u - s.at);
+    return toScene(x, y, z);
+  };
+}
 
 /** Who is going to play the ball after stroke `i`, or -1. */
 function takerOf(film: Film, i: number): number {
@@ -624,7 +649,8 @@ export function passing(film: Film, seat: number, t: number, me: P2): { at: P3; 
   const next = film.strokes[i + 1];
   const taker = takerOf(film, i);
   const age = t - s.at;
-  if (taker === seat || age < SEEN || tryOf(film, i, seat)) return null;
+  // A ball that everybody can see is going out goes past them, and that is all.
+  if (taker === seat || age < SEEN || t > overFor(film, seat) || tryOf(film, i, seat)) return null;
   const end = taker < 0 ? s.path.dead : next ? next.at - s.at : film.pending!.contact.t;
   const last = Math.min(COMING, end - age);
   const far = (u: number): number => {
@@ -718,13 +744,13 @@ function stateOf(film: Film, seat: number, left: boolean): unknown[] {
   const { strokes, pending: p, over } = film;
   const s = strokes.at(-1);
   const b = s?.turns.findLast((q) => q.seat === seat)?.body ?? s?.after[seat];
-  return [left, film.green[seat], strokes.length, s, s?.thaw, s?.turns.length, b, b?.x, b?.y, b?.tx, b?.ty, b?.delay, b?.since, b?.over, b?.bow, b?.keeps, b?.out, p, p?.steered, p?.thaw, p?.contact.t, over?.chaser, over?.at, film.next, s && tryOf(film, strokes.length - 1, seat)];
+  return [left, film.green[seat], strokes.length, s, s?.thaw, s?.turns.length, b, b?.x, b?.y, b?.tx, b?.ty, b?.delay, b?.since, b?.over, b?.bow, b?.keeps, b?.out, p, p?.steered, p?.thaw, p?.contact.t, over?.chaser, over?.at, over?.early, film.next, pauseAfter(film), s && tryOf(film, strokes.length - 1, seat)];
 }
 
 /** Moments at which a body is exactly where its run through the gate has it: any other way would lead through the post or the wire. */
 const turnsOf = ({ from, to, gate }: Dash): number[] => (gate === null ? [] : HELD.map((u) => gate + u).filter((t) => t > from + 0.1 && t < to - 0.1));
 const HELD = [-0.36, -0.24, -0.12, 0, 0.12, 0.24, 0.36] as const;
-interface Way { state: unknown[]; course: Course; dashes: Dash[]; /** The run back in to the high five, for whoever was outside at the end. */ home: Dash | null }
+interface Way { state: unknown[]; course: Course; dashes: Dash[]; /** The run back in to the high five, for whoever was outside at the end. */ home: Dash | null; /** Where they step aside for a ball that they let go by, stroke by stroke. */ asides: (Aside[] | undefined)[] }
 const courses = new WeakMap<Film, Way[]>();
 /**
  * The way of a body through a film. The engine lets somebody go from standing to running at once, but a body has weight: see `heft.ts`. At a hit it
@@ -766,8 +792,46 @@ function wayOf(film: Film, seat: number, left: boolean): Way {
   const stands = (t: number): P2 => free(led(film, seat, left, strokesNear(film, t, seat), t), t);
   const dashes = dashesOf(film, seat, stands, hits, pauseAfter(film)?.walk.begins(seat));
   const course = new Course((t) => dashes.find((d) => t > d.from && t < d.to)?.at(t) ?? stands(t), hits, free, dashes.flatMap(turnsOf));
-  return (all[seat] = { state, course, dashes, home: homeward(film, seat, course, dashes) });
+  return (all[seat] = { state, course, dashes, home: homeward(film, seat, course, dashes), asides: [] });
 }
+/** Every time that the ball of stroke `i` comes too close to somebody who lets it go by, in film time. It isn't worked out before somebody asks for it. */
+function asidesOf(film: Film, seat: number, left: boolean, i: number): readonly Aside[] {
+  const s = film.strokes[i];
+  if (!s || s.hitter === seat) return NOBODY;
+  const { course, dashes, asides } = wayOf(film, seat, left);
+  const had = asides[i];
+  if (had) return had;
+  const next = film.strokes[i + 1];
+  const { pending: p } = film;
+  const ends = next ? next.at - s.at : p && p.contact.kind !== Kind.Serve ? p.contact.t : s.path.dead;
+  const mine = takerOf(film, i) === seat;
+  const tried = mine ? null : tryOf(film, i, seat);
+  // What they do for a ball that they are about to hit is up to that stroke.
+  const own = film.strokes.find((q) => q.at > s.at && q.hitter === seat);
+  const hit = Math.min(own ? own.at - s.at : Infinity, mine ? ends : Infinity, tried ? tried.u : Infinity);
+  const walls = mine && (next?.contact ?? p!.contact).walls > 0;
+  const found = asidesFor({
+    ball: (u) => { const [, x, y, z] = ballOn(s.path, u); return toScene(x, y, z); }, body: (u) => course.at(s.at + u),
+    end: Math.min(ends, s.path.dead, hit - LETS), hit, may: walls && SOMETIMES > chance(s.at * 41.3 + s.path.keys[1]! * 17.9 + seat),
+  }).map((a): Aside => ({ ...a, t: a.t + s.at, from: a.from + s.at, to: a.to + s.at }));
+  // In the gate there is no room for it, and whoever knows that they have won doesn't care for it any more.
+  return (asides[i] = found.filter((a) => a.t < overFor(film, seat) && !dashes.some((d) => d.gate !== null && a.to > d.gate - NARROW && a.from < d.gate + NARROW)));
+}
+const NOBODY: readonly Aside[] = [];
+/** So many seconds before and after somebody is in the gate they step aside for no ball. */
+const NARROW = 0.5;
+/** So many seconds before their own hit nobody lets a ball go by any more. */
+const LETS = 0.3;
+/** How often somebody lets a ball go between the legs that can go there. */
+const SOMETIMES = 0.8;
+/** Any number from 0 to 1 that stays the same for the same number. */
+const chance = (seed: number): number => { const x = Math.sin(seed) * 43758.5453; return x - Math.floor(x); };
+/** Everything of that at this moment. */
+const asidesAt = (film: Film, seat: number, left: boolean, t: number): Aside[] => {
+  const i = strokeAt(film, t);
+  return [i - 1, i].flatMap((k) => asidesOf(film, seat, left, k).filter((a) => t > a.from && t < a.to));
+};
+
 /** From where the body is by then: it can be behind the engine. */
 function homeward(film: Film, seat: number, course: Course, dashes: readonly Dash[]): Dash | null {
   const five = fiveOf(film);
@@ -779,13 +843,24 @@ function homeward(film: Film, seat: number, course: Course, dashes: readonly Das
   return dash({ ...a, vx: (b.x - a.x) / JUST, vz: (b.z - a.z) / JUST }, five.from, { x: mine.x, z: mine.z, vx: 0, vz: 0 }, five.at - 0.06, -looks(seat), out ? Math.sign(a.x) : 0, false);
 }
 
-function standing(film: Film, seat: number, left: boolean, t: number): P2 {
+/** The way of a body, with the steps aside for balls that go by. */
+function wayAt(film: Film, seat: number, left: boolean, t: number): P2 {
   const out = courseOf(film, seat, left).at(t);
+  for (const a of asidesAt(film, seat, left, t)) {
+    const k = asideAt(a, t);
+    out.x += a.x * k;
+    out.z += a.z * k;
+  }
+  return out;
+}
+
+function standing(film: Film, seat: number, left: boolean, t: number): P2 {
+  const out = wayAt(film, seat, left, t);
   const skill = skillIn(film, seat);
   if (skill <= 0) return out;
   // Whoever waits for the ball is never quite still.
   const first = film.strokes[0]?.at ?? Infinity;
-  const plays = skill * smooth((t - first) / 0.8) * (1 - smooth((t - (film.over?.at ?? Infinity)) / 0.8));
+  const plays = skill * smooth((t - first) / 0.8) * (1 - smooth((t - overFor(film, seat)) / 0.8));
   if (plays > 0) {
     const calm = strokesNear(film, t, seat).reduce((k, s) => k * smooth((Math.abs(t - s.t) - SETTLED) / 0.6), plays) * beforeOrAfter(film, seat, left, t, 0.6);
     for (const [way, by] of [['x', 0], ['z', 2.4]] as const) out[way] += calm * ROAMS * (0.6 * Math.sin(t * 2.1 + seat * 2.3 + by) + 0.4 * Math.sin(t * 1.2 + seat * 1.1 - by));
@@ -829,7 +904,7 @@ const SETTLED = 0.4;
 
 const taken = new WeakMap<object, number | undefined>();
 /** What was chosen for the ball that is still on its way, film by film. */
-const guessed = new WeakMap<Film, { seat: number; kind: Swing['kind']; t: number; take: number | undefined; steered: boolean }>();
+const guessed = new WeakMap<Film, { seat: number; kind: Swing['kind']; t: number; take: number | undefined; steered: boolean; stands?: Stands }>();
 /** Strokes of somebody who was steered to the ball. */
 const steered = new WeakSet<object>();
 /** Which take goes with a stroke. It stays the same, also when the film changes on the way there. */
@@ -856,6 +931,29 @@ function takeOf(film: Film, of: object, seat: number, kind: Swing['kind'], at: P
   if (of === film.pending) guessed.set(film, { seat, kind, t, take, steered: film.pending.steered ?? false });
   return take;
 }
+
+const stood = new WeakMap<object, Stands>();
+/**
+ * How somebody stands for a ball that comes back from the glass, so that it doesn't go through them on its way to the racket. `s` is that stroke, and `path` the way
+ * of the ball that it meets, from `since` seconds before it. It stays the same, as the take does.
+ */
+function standsAside(film: Film, of: object, s: Near, path: Path, since: number): Stands {
+  const had = stood.get(of);
+  if (had) return had;
+  const { hitter: seat } = s;
+  const guess = guessed.get(film);
+  const was = guess && of !== film.pending && guess.seat === seat && Math.abs(guess.t - s.t) < 0.15 ? guess : null;
+  const left = film.left[seat] ?? false;
+  const now = was?.kind === s.kind && was.stands ? was.stands : standsFor(
+    (u) => { const [, x, y, z] = ballOn(path, since - u); return toScene(x, y, z); },
+    (stands, u) => led(film, seat, left, [{ ...s, ...stands }], s.t - u), since, was?.stands,
+  );
+  stood.set(of, now);
+  if (of === film.pending && guess) guess.stands = now;
+  return now;
+}
+/** Only a ball from the glass comes from behind. For the others, and for strokes that are about something else, they stand as always. */
+const comesBack = (c: Contact, s: Near): boolean => c.walls > 0 && !s.lunge && !s.trick && !s.yaw && !AWAY.has(s.kind);
 
 /** When somebody starts to steer whoever played this stroke, if they do. */
 function steeredFrom(s: Stroke): number | undefined {
@@ -896,8 +994,10 @@ function strokesNear(film: Film, t: number, seat = -1): Near[] {
     out.push({
       hitter: s.hitter, t: s.at, kind, at, serve: s.shot === 'serve', again: k > 0,
       trick: s.trick, goes: down && down.x < c.x ? -1 : 1, yaw: lunge ? turnedTo(lunge.to, s.hitter, kind) : yawFor(s.shot, s.hitter, at.x), since, lunge, take: lunge ? undefined : takeOf(film, s, s.hitter, kind, at, s.at, since, paceFor(s)),
-      pace: paceFor(s), to: { x: s.path.keys[5]! - s.path.keys[1]!, z: s.path.keys[2]! - s.path.keys[6]! }, steered: steered.has(s), off: steeredFrom(s),
+      pace: paceFor(s), cut: cutFor(s), to: { x: s.path.keys[5]! - s.path.keys[1]!, z: s.path.keys[2]! - s.path.keys[6]! }, steered: steered.has(s), off: steeredFrom(s),
     });
+    const near = out.at(-1)!;
+    if (k > 0 && comesBack(c, near)) Object.assign(near, standsAside(film, s, near, film.strokes[k - 1]!.path, since));
   }
   const p = film.pending;
   let tries = false;
@@ -921,6 +1021,8 @@ function strokesNear(film: Film, t: number, seat = -1): Near[] {
       hitter: p.hitter, t: at, kind, at: spot3, serve, trick: null, goes: 1, since: serve ? 9 : c.t, lunge, yaw: lunge ? turnedTo(lunge.to, p.hitter, kind) : 0,
       take: lunge ? undefined : takeOf(film, p, p.hitter, kind, spot3, serve ? 0 : at, serve ? 9 : c.t), steered: p.steered ?? false,
     });
+    const near = out.at(-1)!;
+    if (last && comesBack(c, near)) Object.assign(near, standsAside(film, p, near, last.path, c.t));
   }
   return tries ? out.sort((a, b) => a.t - b.t) : out;
 }

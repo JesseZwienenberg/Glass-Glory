@@ -1,7 +1,7 @@
 /** Small steps (`Rules.Steps`): a good player puts themselves right with a few quick ones, and can go any way when the others hit. Weak players run, as they always did. */
 import { describe, expect, test } from 'vitest';
 import { bodyOf, dress } from '../src/data/cast.ts';
-import { ballAt, shuffles, type Film } from '../src/match/film.ts';
+import { ballAt, overFor, shuffles, type Film } from '../src/match/film.ts';
 import { Session, newSave } from '../src/match/session.ts';
 import { contextOf, playBy, type PointContext } from '../src/sim/context.ts';
 import { teamOf } from '../src/sim/court.ts';
@@ -129,8 +129,8 @@ describe('in the picture', () => {
         troupe.update(f, t, 1 / 60, { x, y: z, z: -y });
         troupe.actors.forEach(({ cue, puppet }, seat) => {
           // Not around their own strokes: those turn a body by themselves.
-          // And not when the ball is behind them, at the glass.
-          if (f.strokes.some((q) => q.hitter === seat && t > q.at - 1.2 && t < q.at + 0.9) || cue.small! < 1 || (seat < 2 ? y < -cue.z : y > -cue.z) || Math.hypot(cue.vx, cue.vz) > FOOTWORK.from) return;
+          // And not when the ball is behind them, at the glass, or once they walk to their partner because the point is clearly theirs.
+          if (t > overFor(f, seat) || f.strokes.some((q) => q.hitter === seat && t > q.at - 1.2 && t < q.at + 0.9) || cue.small! < 1 || (seat < 2 ? y < -cue.z : y > -cue.z) || Math.hypot(cue.vx, cue.vz) > FOOTWORK.from) return;
           if (Math.abs(cue.vx) > 1 && Math.abs(cue.vx) > 1.5 * Math.abs(cue.vz)) turned.push(Math.abs(wrap(puppet.turn)));
         });
       }

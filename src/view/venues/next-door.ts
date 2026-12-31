@@ -20,8 +20,8 @@ export interface Screen {
 
 /** How far a wall fades that the camera looks through: 1 is gone. */
 const HINT = 0.75;
-/** Somebody who runs beside our court: how far from the middle, and where to look at them. In metres. */
-const RUNS = 6.5;
+/** Somebody who runs beside our court: how far from the middle they get at the most, and where to look at them. In metres. */
+const RUNS = 7.4;
 const CHEST = 1;
 /** How far a wall fades that stands `at` this far from the middle, for a camera that is so far `aside` and so `high`. */
 export function givesWay(at: number, aside: number, high: number): number {
