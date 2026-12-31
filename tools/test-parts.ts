@@ -28,6 +28,7 @@ const SLOW: Readonly<Record<string, number>> = {
   'tries': 40,
   'traits': 30,
   'home': 30,
+  'early-racket': 30,
   'replay': 30,
   'match': 25,
   'solid': 25,

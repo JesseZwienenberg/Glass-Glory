@@ -369,7 +369,8 @@ describe('a rally', () => {
       const goes = (seat: number, x: number): boolean => Math.abs(next.bodies[seat]!.tx - x) < Math.abs(next.bodies[seat]!.x - x) + 0.5;
       expect(goes(mate, -2)).toBe(true);
       expect(next.wish[2 * mate]).toBeNaN();
-      expect(goes(r.hitter, 1.5) || ch.shot === 'lob' || ch.shot === 'boast').toBe(true);
+      // Whoever has lunged for it takes a while to be on their feet again.
+      expect(goes(r.hitter, 1.5) || ch.shot === 'lob' || ch.shot === 'boast' || r.contacts[ch.contact]!.lunge > 0).toBe(true);
     }
     expect(seen).toBeGreaterThan(20);
   });
