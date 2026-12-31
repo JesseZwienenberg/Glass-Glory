@@ -6,7 +6,7 @@ import { place, type Film, wander } from '../src/match/film.ts';
 import { Session, newSave } from '../src/match/session.ts';
 import { HALF_WIDTH, teamOf } from '../src/sim/court.ts';
 import { endsSwapped } from '../src/sim/score.ts';
-import { closes, outOf, walkAfter, walkTo, type Step } from '../src/view/between.ts';
+import { closes, outOf, pauseAfter, walkAfter, walkTo, type Step } from '../src/view/between.ts';
 import { fiveOf } from '../src/view/five.ts';
 import { looks } from '../src/view/space.ts';
 import { Troupe } from '../src/view/troupe.ts';
@@ -33,6 +33,8 @@ function films(seed: number): Film[] {
 }
 const matches = [3, 4, 5].map(films);
 const pairs = matches.flatMap((m) => m.slice(1).map((f, i) => [m[i]!, f] as const));
+/** How fast somebody walks at the most who fetches the ball, in m/s. */
+const FETCHES = 3.1;
 const spot = { x: 0, y: 0, vx: 0, vy: 0 };
 const step = (): Step => ({ x: 0, z: 0, vx: 0, vz: 0 });
 
@@ -59,17 +61,17 @@ describe('what a film knows about the next point', () => {
 });
 
 describe('the walk after a point', () => {
-  const walks = pairs.map(([f]) => ({ f, walk: walkAfter(f)!, five: fiveOf(f)! }));
+  const walks = pairs.map(([f]) => ({ f, walk: walkAfter(f)!, five: fiveOf(f)!, fetches: pauseAfter(f)!.bring?.seat }));
 
   test('starts after the high five, or when the pair that lost has seen it', () => {
-    for (const { f, walk, five } of walks) for (const seat of SEATS) {
-      expect(walk.begins(seat)).toBeGreaterThan(teamOf(seat) === f.over!.winner ? five.at + 0.2 : f.over!.at + 0.6);
+    for (const { f, walk, five, fetches } of walks) for (const seat of SEATS) {
+      expect(walk.begins(seat)).toBeGreaterThan(teamOf(seat) === f.over!.winner ? five.at + (seat === fetches ? 0.1 : 0.2) : f.over!.at + 0.6);
     }
   });
 
-  test('is a walk: nobody hurries, and nobody walks through a partner', () => {
+  test('is a walk: nobody hurries but whoever fetches the ball, and nobody walks through a partner', () => {
     const [a, b] = [step(), step()];
-    for (const { walk } of walks) {
+    for (const { walk, fetches } of walks) {
       const from = Math.min(...SEATS.map((s) => walk.begins(s)));
       const until = Math.max(...SEATS.map((s) => walk.ends(s)));
       for (const pair of [0, 2]) {
@@ -79,7 +81,7 @@ describe('the walk after a point', () => {
           walk.at(pair + 1, t, b);
           expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeGreaterThan(Math.min(near - 0.05, 0.42));
           // Whoever was still running has a moment to slow down.
-          if (t > from + 1.5) for (const p of [a, b]) expect(Math.hypot(p.vx, p.vz)).toBeLessThan(2.3);
+          if (t > from + 1.5) [a, b].forEach((p, i) => expect(Math.hypot(p.vx, p.vz)).toBeLessThan(pair + i === fetches ? FETCHES : 2.3));
         }
       }
     }
@@ -136,14 +138,15 @@ describe('from one point to the next', () => {
       let was = troupe.steps();
       const walk = walkTo(troupe.places(g), was, g);
       const takes = troupe.needs(g, walk);
-      expect(takes).toBeLessThan(5.2);
+      expect(takes).toBeLessThan(5.8);
+      const fetches = pauseAfter(f)!.bring?.seat;
       walk.starting(-takes);
       troupe.enter(g, walk, -takes, true);
       const serve = g.strokes[0]!;
       for (t = -takes + dt; t < serve.at; t += dt) {
         troupe.update(g, t, dt, ball);
         const now = troupe.steps();
-        now.forEach((p, seat) => expect(Math.hypot(p.x - was[seat]!.x, p.z - was[seat]!.z) / dt, `seat ${seat} at ${t}`).toBeLessThan(2.6));
+        now.forEach((p, seat) => expect(Math.hypot(p.x - was[seat]!.x, p.z - was[seat]!.z) / dt, `seat ${seat} at ${t}`).toBeLessThan(seat === fetches ? FETCHES + 0.3 : 2.6));
         was = now;
         // The ball is not in play yet, so whoever walks stands still in time for it.
         if (t > 1.2) for (const p of now) expect(Math.hypot(p.vx, p.vz)).toBeLessThan(0.9);
@@ -249,7 +252,7 @@ describe('after the ball that decides the point', () => {
       let was: Step | null = null;
       for (let t = walk.begins(loser); t < walk.ends(loser); t += dt) {
         walk.at(loser, t, p);
-        if (was) expect(Math.hypot(p.x - was.x, p.z - was.z) / dt).toBeLessThan(2.6);
+        if (was) expect(Math.hypot(p.x - was.x, p.z - was.z) / dt).toBeLessThan(pauseAfter(g)!.bring?.seat === loser ? FETCHES : 2.6);
         else near += Math.abs(p.x) > HALF_WIDTH - 0.35 ? 1 : 0;
         was = { ...p };
       }

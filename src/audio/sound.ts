@@ -201,17 +201,20 @@ export function setRackets(bySeat: readonly RacketKind[]): void {
 /** What a stroke does to the crack of a hit, in dB: a soft touch hardly has any. */
 export const crackOf = (power: number): number => -11 * (1 - Math.min(1, power / 0.6));
 
-export function racket(s: Stroke, slow: boolean): void {
+export const racket = (s: Stroke, slow: boolean): void => knock(s.hitter, s.contact.x, s.contact.y, s.speed, slow);
+
+/** Somebody hits a ball, that is all there is to hear of it. */
+export function knock(seat: number, x: number, y: number, speed: number, slow = false): void {
   if (!ready()) return;
-  const power = powerOf(s.speed);
+  const power = powerOf(speed);
   const crack = ctx!.createBiquadFilter();
   crack.type = 'highshelf';
   crack.frequency.value = 2500;
   crack.gain.value = crackOf(power);
   crack.connect(hits);
-  put(hitOf(kinds[s.hitter] ?? 'allround', turn('racket', TAKES)), {
-    gain: LOUD.racket * nearness(s.contact.y) * (0.38 + 0.62 * power), x: s.contact.x, slow,
-    pitch: (TUNES[s.hitter] ?? 1) * (0.96 + 0.08 * power) * loose(),
+  put(hitOf(kinds[seat] ?? 'allround', turn('racket', TAKES)), {
+    gain: LOUD.racket * nearness(y) * (0.38 + 0.62 * power), x, slow,
+    pitch: (TUNES[seat] ?? 1) * (0.96 + 0.08 * power) * loose(),
   }, crack);
 }
 

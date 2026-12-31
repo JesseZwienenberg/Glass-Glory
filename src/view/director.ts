@@ -12,7 +12,8 @@ import { ballAt, ballOn, strokeAt, type Film, type Mark, type Path, type Stroke 
 import type { Moment, Rerun } from '../match/replay.ts';
 import { Restraint, TRICK_TEXT } from '../match/tricks.ts';
 import { Chaser, FAR, eyesAt, headAt, inSight, lobAt, lookAside, lookRound, lookUp, pairAt, makeRoom, rigFor, roomFor, swing, swingTo, waiting, type Rig, type Room, type Shot } from './camera.ts';
-import { closes, outOf, walkTo } from './between.ts';
+import { closes, outOf, pauseAfter, pauseTo } from './between.ts';
+import { shifted } from './bring.ts';
 import { SLOW, paceOf, partAfter, rerun, scenesOf, widened, type Plain, type Scene } from './cinema.ts';
 import { LONG, doesFinger, overNet, pointed, swiped, type Spot, type Track } from './finger.ts';
 import { fiveOf } from './five.ts';
@@ -72,6 +73,8 @@ export interface Events {
   step?: (x: number, y: number, speed: number, slow: boolean) => void;
   /** The hands of two partners meet, in court coordinates. */
   clap?: (x: number, y: number) => void;
+  /** Between two points somebody hits the ball to the server, from here and this fast. */
+  feed?: (seat: number, x: number, y: number, speed: number) => void;
   /** The target is dragged during a decision, in court coordinates. `done` is true on release. */
   drag?: (x: number, y: number, done: boolean) => void;
   /** The browser has taken a finger away that had put down a target where there was none. */
@@ -158,6 +161,8 @@ const DIP = { ends: 0.3, skips: 0.15, back: 0.4 } as const;
 const BLINK = 0.6;
 /** Seconds that a walk to the next point may take at most. Whoever has further to go walks faster. */
 const APPROACH = 3;
+/** The same when somebody still has to bring the ball to the server on the way. */
+const BRINGS = 3;
 /** `beside` from which somebody runs past the benches, where a court next door may stand. */
 const PAST = 2.5;
 /** How far from the middle of a low view the net is when I aim at it from their side: 1 is the edge. */
@@ -401,15 +406,17 @@ export class Director {
     const on = follows && this.flows;
     const now = on ? troupe.steps() : null;
     const places = troupe.places(film);
-    let walk = walkTo(places, now, film);
-    let needs = troupe.needs(film, walk);
-    if (needs > APPROACH) {
-      walk = walkTo(places, now, film, needs / APPROACH);
-      needs = troupe.needs(film, walk);
+    const bring = on ? pauseAfter(this.film!)?.bring : null;
+    const was = bring ? shifted(bring, -this.t) : null;
+    const [so, most] = [(hurry: number) => pauseTo(places, now, film, hurry, was), was ? BRINGS : APPROACH];
+    let pause = so(1);
+    let needs = troupe.needs(film, pause.walk, pause.bring);
+    if (needs > most) {
+      pause = so(needs / most);
+      needs = troupe.needs(film, pause.walk, pause.bring);
     }
     const takes = Math.max(least, needs);
-    walk.starting(-takes);
-    troupe.enter(film, walk, -takes, on);
+    troupe.enter(film, pause.walk.starting(-takes), -takes, on, pause.bring && shifted(pause.bring, -takes));
     this.onward = on ? film : null;
     return takes;
   }
@@ -924,6 +931,16 @@ export class Director {
     });
     const five = fiveOf(f);
     if (five && a < five.at && b >= five.at) this.on.clap?.(five.hands.x, -five.hands.z);
+    const bring = this.troupe.bringing(f, b);
+    if (!bring) return;
+    const { flight, seat, film, since, takes } = bring;
+    if (flight?.how === 'send' && a < flight.hit && b >= flight.hit) this.on.feed?.(seat, flight.from.x, -flight.from.z, Math.hypot(flight.at.x - flight.from.x, flight.at.z - flight.from.z) / (flight.there - flight.hit));
+    // The old ball may still bounce when the next film has begun.
+    const s = film.strokes.at(-1);
+    if (film !== f && s) for (const m of s.path.marks) {
+      const t = s.at + m.t - since;
+      if (a < t && b >= t && t < takes) this.on.mark?.(m, slow);
+    }
   }
 
   // --- The picture -----------------------------------------------------------------------------
@@ -1064,14 +1081,16 @@ export class Director {
 
     // The ball grows a little in the high camera, so it never gets lost. From close by it doesn't need to.
     const { ball: mesh } = this.hall;
-    const seen = this.troupe.held(f, t, ball);
+    const held = this.troupe.held(f, t, ball);
+    const brought = this.troupe.brought(f, t);
+    const seen = brought ?? held;
     const size = BALL_SCALE * (filming ? 0.8 : this.roams ? mix(0.8, 1, smooth((this.orbit.away - 5) / 8)) : 1 + 0.5 * this.calm + 0.4 * this.top);
     mesh.position.set(seen.x, Math.max(seen.y, BALL * BALL_SCALE), seen.z);
     const dent = s ? dentOf(s, age) : null;
     this.hall.net(dent);
     offNet(mesh.position, BALL * size, dent);
-    // Between two points nobody needs it: the old one is left behind, and the server takes the next one out of a pocket.
-    const pocket = Math.max(this.troupe.pocketed(f, t), f.next ? smooth((t - fiveOf(f)!.at - 0.3) / 0.5) : 0);
+    // When nobody can bring it to the server it is left behind, and the server takes another one out of a pocket.
+    const pocket = brought ? 0 : Math.max(this.troupe.pocketed(f, t), f.next ? smooth((t - fiveOf(f)!.at - 0.3) / 0.5) : 0);
     mesh.visible = pocket < 1;
     mesh.scale.setScalar(size * (1 - pocket));
     this.drawTrail(s ?? null, age, BALL * size, dent);
