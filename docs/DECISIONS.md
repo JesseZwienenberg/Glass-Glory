@@ -876,6 +876,10 @@ One line each: what was chosen, and why.
 - **Whoever would still be 7 metres from the net when it is hit stays** (`SOONER.past`, 6 before): with 7.4 one in 250 smashes was caught at the net by somebody who was still that far away.
 - **Weaker players take a bit longer to set off** (`EAGER.green`, up to 0.4 seconds): they read a smash later, and at level 6 it still looks like a level 6.
 - **It takes the runner a bit longer to turn for the gate** (`EAGER.late`): more of them run in now, and without that more smashes over the side were fetched. A smash is the reward for a bad lob and has to stay that.
+- **The high five looks like the one of professionals after a point** (31 December, Jesse: "High fives do not really look very human"): theirs could be measured from the same final as the strokes. Ours had the elbow at the height of the head, a wrist bent by 85 degrees, and hands that stuck to each other for a fifth of a second while both stood still.
+- **After a ball they won themselves the hands meet in front of the face, and after a mistake of the others at the chest**: professionals nearly always do the second, but Jesse asked for a high five, and a winner is worth a bit more.
+- **They walk into it and don't walk past each other**: professionals do that too, but here they stand still for a moment, so that the camera sees both and nobody walks through a partner.
+- **No other greetings** (rackets that touch, a fist against a fist): Jesse asked for a better high five, not for something else.
 - **The racket is ready earlier in the picture only** (Jesse, 31 December: "Players should prepare their racket earlier. On overheads and on glass defense mostly."): who gets to which ball and how well they hit it stays the same, so nothing had to be balanced again.
 - **At every level, also for whoever plays for fun**: it is the first thing that everybody learns, and Jesse didn't ask for it at one level. Weak players do it 0.1 seconds later and a little less far.
 - **Back before the ball touches the glass, and not as soon as it leaves the other racket**: on a slow lob they would run for two seconds with the racket behind them. Nobody does that.
