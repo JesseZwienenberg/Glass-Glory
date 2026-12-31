@@ -155,16 +155,19 @@ export function padelcasa(): Venue {
 
   // The curtain behind the court, light at eye level and lost in the dark above, up to the roof.
   const up = (y: number): number => 1 - 0.62 * Math.min(1, Math.max(0, (y - 2.5) / 6));
-  lit.add(folds(46, ROOF, 0.34, 0.26, 1, 6).translate(-8, 0, FAR), '#a39c92', (_x, y) => up(y) * (0.8 + 0.2 * Math.min(1, y)));
-  // Left: the same curtain further off.
-  lit.add(folds(34, ROOF, 0.5, 0.3, 1, 4).rotateY(Math.PI / 2).translate(LEFT, 0, 0), '#80796f', (_x, y) => up(y));
+  lit.of('cloth', () => {
+    lit.add(folds(46, ROOF, 0.34, 0.26, 1, 6).translate(-8, 0, FAR), '#a39c92', (_x, y) => up(y) * (0.8 + 0.2 * Math.min(1, y)));
+    // Left: the same curtain further off.
+    lit.add(folds(34, ROOF, 0.5, 0.3, 1, 4).rotateY(Math.PI / 2).translate(LEFT, 0, 0), '#80796f', (_x, y) => up(y));
+  });
   // Rusty columns, and beams that carry the roof.
   for (const z of [-14.2, -10.8, 10.8]) {
     lit.box(-7, 6, z, 0.36, 12, 0.36, '#6e3b2a', (_x, y) => 1 - 0.55 * Math.min(1, y / 11));
     lit.box(-7, 0.12, z, 0.62, 0.24, 0.62, '#4b4a4c');
   }
   for (const z of BEAMS) if (Math.abs(z) > 8.5) lit.box(-7, ROOF - 0.35, z, 48, 0.5, 0.3, '#4a241d');
-  place.put(roof(), FAR, NEAR);
+  const above = roof();
+  place.solid(above, 'hard', 0);
 
   // Two blue courts next door, side by side. They lie across: their short ends look at our long side.
   const screens = nextDoor(place, lit, glow, [5.1, -6.7].map((z) => ({ x: -17.5, z, turned: true, strength: 0.62 })), { turf: '#1f5fe0', steel: '#12151b', wire: '#4a4d55', glass: '#b4c2cf' });
@@ -221,7 +224,7 @@ export function padelcasa(): Venue {
   lit.add(new THREE.CylinderGeometry(0.24, 0.2, 0.8, 10).translate(-6.9, 0.4, 10.9), '#1a1b1f').add(new THREE.CylinderGeometry(0.24, 0.2, 0.8, 10).translate(6.6, 0.4, -10.9), '#1a1b1f');
 
   // The other end: the curtain hangs close behind the glass, and where it is open there is a white wall with a fire hose on it.
-  for (const [a, b] of [[LEFT, 3.6], [4.6, 6.3], [7.6, RIGHT]] as const) drape(lit, a, b);
+  lit.of('cloth', () => { for (const [a, b] of [[LEFT, 3.6], [4.6, 6.3], [7.6, RIGHT]] as const) drape(lit, a, b); });
   const blocks = (_x: number, y: number): number => 1 - 0.6 * Math.min(1, Math.max(0, (y - 3) / 7));
   lit.add(new THREE.PlaneGeometry(5.6, ROOF, 1, 8).rotateY(Math.PI).translate(5.8, ROOF / 2, NEAR + 0.32), '#c4c3ba', blocks);
   for (let y = 0.4; y < ROOF; y += 0.4) lit.box(5.8, y, NEAR + 0.31, 5.6, 0.02, 0.02, '#8f8e86', blocks);
@@ -262,6 +265,7 @@ export function padelcasa(): Venue {
     group: place.group,
     ends: place.ends,
     heads: place.heads,
+    solids: place.solids,
     screens,
     turf: turfTexture({ base: '#5a5b60', pool: '186,188,196', bright: 0.12, edge: '20,21,26', wear, grain: ['rgba(20,21,26,.16)', 'rgba(240,238,230,.13)'] }),
     line: { color: '#f4f1e2', emissive: '#e8e4d2', glow: 0.3 },

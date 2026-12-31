@@ -8,7 +8,8 @@ import { GATE, HALF_WIDTH, teamOf } from '../sim/court.ts';
 import { isOutside } from '../sim/movement.ts';
 import { intoNet, netSpot } from '../sim/shots.ts';
 import type { Shout } from '../sim/formation.ts';
-import { ballAt, ballOn, strokeAt, tryOf, type Film, type Mark, type Path, type Stroke } from '../match/film.ts';
+import { inPlay } from '../match/loose.ts';
+import { ballAt, ballOn, strokeAt, touchesOf, tryOf, type Film, type Mark, type Path, type Stroke } from '../match/film.ts';
 import type { Moment, Rerun } from '../match/replay.ts';
 import { Restraint, TRICK_TEXT } from '../match/tricks.ts';
 import { Chaser, FAR, eyesAt, headAt, inSight, lobAt, lookAside, lookRound, lookUp, pairAt, makeRoom, rigFor, roomFor, swing, swingTo, waiting, type Rig, type Room, type Shot } from './camera.ts';
@@ -28,6 +29,7 @@ import { SECOND } from './motion.ts';
 import { Orbit, type Scenery } from './orbit.ts';
 import { Overlay, type Layers } from './overlay.ts';
 import { Post } from './post.ts';
+import { surround } from './solids.ts';
 import { clamp, mix, smooth, toScene, type P3 } from './space.ts';
 import { arrange, type Placed, type Rect, type Side } from './tags.ts';
 import { Troupe } from './troupe.ts';
@@ -166,8 +168,6 @@ const BLINK = 0.6;
 const APPROACH = 3;
 /** The same when somebody still has to bring the ball to the server on the way. */
 const BRINGS = 3;
-/** `beside` from which somebody runs past the benches, where a court next door may stand. */
-const PAST = 2.5;
 /** How far from the middle of a low view the net is when I aim at it from their side: 1 is the edge. */
 const TO_NET = 0.3;
 /** From this height the place where I hit a ball has to be in the picture of the view from behind my head, in metres. */
@@ -454,6 +454,7 @@ export class Director {
     this.hall.weather.wind(film.wind.x, -film.wind.y);
     this.play = { from: o.from ?? this.t, freezeAt: o.freezeAt ?? null, live: o.live ?? null, speed: o.speed ?? 1, drama: o.drama ?? false, tricks: o.tricks ?? true, linger: o.linger ?? 1.6, opens: o.opens ?? 0, mine: o.mine ?? false };
     this.film = film;
+    this.surround(film);
     this.mode = 'film';
     this.leaving = null;
     this.held = false;
@@ -512,6 +513,11 @@ export class Director {
     if (this.watching === 'free') this.orbit.reset();
     else this.turns[this.shown] = 0;
     this.wake();
+  }
+
+  /** Lets a ball that nobody gets bounce off whatever stands around this court. */
+  private surround(film: Film): void {
+    surround(film, this.hall.around(film.swapped), this.t);
   }
 
   private scenery(film: Film): Scenery {
@@ -597,9 +603,14 @@ export class Director {
 
   /** Decision layers, or null to take them off. */
   layers(l: Layers | null): void {
-    if (l) this.overlay.set(l);
+    if (l) this.overlay.set(this.upTo(l));
     this.showing = l !== null;
     this.touched = performance.now();
+  }
+  /** No line goes on through what stands around this court. */
+  private upTo(l: Layers): Layers {
+    const around = this.hall.around(this.film?.swapped ?? false);
+    return { ...l, path: l.path && { ...l.path, dead: inPlay(l.path, around) }, beyond: l.beyond && l.incoming ? Math.min(l.beyond, inPlay(l.incoming, around)) : l.beyond };
   }
   private showing = false;
   private tagsStay = false;
@@ -925,6 +936,7 @@ export class Director {
 
   /** Tells the sound what was touched between two moments. */
   private report(f: Film, a: number, b: number, slow: boolean): void {
+    this.surround(f);
     f.strokes.forEach((s, i) => {
       if (a < s.at && b >= s.at) {
         if (!this.filming && !this.roams) this.chaser.shake = Math.max(this.chaser.shake, clamp((s.speed - 17) / 16, 0, 1));
@@ -933,7 +945,7 @@ export class Director {
         this.on.next?.(f.strokes[i + 1]?.hitter ?? f.pending?.hitter ?? -1);
       }
       const until = f.strokes[i + 1]?.at ?? Infinity;
-      for (const m of s.path.marks) {
+      for (const m of touchesOf(s.path)) {
         const t = s.at + m.t;
         if (a < t && b >= t && t < until) this.on.mark?.(m, slow);
       }
@@ -956,7 +968,7 @@ export class Director {
     if (flight?.how === 'send' && a < flight.hit && b >= flight.hit) this.on.feed?.(seat, flight.from.x, -flight.from.z, Math.hypot(flight.at.x - flight.from.x, flight.at.z - flight.from.z) / (flight.there - flight.hit));
     // The old ball may still bounce when the next film has begun.
     const s = film.strokes.at(-1);
-    if (film !== f && s) for (const m of s.path.marks) {
+    if (film !== f && s) for (const m of touchesOf(s.path)) {
       const t = s.at + m.t - since;
       if (a < t && b >= t && t < takes) this.on.mark?.(m, slow);
     }
@@ -1081,11 +1093,13 @@ export class Director {
     this.chaser.update(this.camera, dt, 5, this.cut, this.still);
     this.hall.net(null);
     this.overlay.update(0, this.camera.position);
-    this.hall.update({ ball: eye, calm: 0, top: 0, camera: this.camera, glass: { age: 9, p: eye }, beside: 0, runs: [0, 0], roams: false });
+    this.hall.update({ ball: eye, calm: 0, top: 0, camera: this.camera, glass: { age: 9, p: eye }, beside: 0, roams: false });
   }
 
   private drawFilm(f: Film, dt: number): void {
     const { t } = this;
+    // Also when I choose another court while time stands still.
+    this.surround(f);
     const { filming } = this;
     this.announce(f);
     const [, bx, by, bz] = ballAt(f, t);
@@ -1126,8 +1140,9 @@ export class Director {
     let turf: Mark | undefined;
     let glass: Mark | undefined;
     let wire = false;
-    for (const m of s?.path.marks ?? []) {
+    for (const m of s ? touchesOf(s.path) : []) {
       if (m.t > age) break;
+      if (m.thing) continue;
       // The ring also shows on the fence, when that holds the ball, and on the net.
       if (m.on === 'turf' || m.on === 'net' || m.held) [turf, wire] = [m, m.on !== 'turf'];
       if (m.on === 'glass') glass = m;
@@ -1171,7 +1186,7 @@ export class Director {
     });
     this.hall.update({
       ball, calm: this.calm, top: this.top, camera: this.camera,
-      glass: { age: glass ? age - glass.t : 9, p: glass ? toScene(glass.x, glass.y, glass.z) : ball }, beside: this.aside, runs: this.runs, roams: this.roams,
+      glass: { age: glass ? age - glass.t : 9, p: glass ? toScene(glass.x, glass.y, glass.z) : ball }, beside: this.aside, roams: this.roams,
     });
   }
 
@@ -1205,20 +1220,16 @@ export class Director {
     this.swung = 0;
     if (this.filming) {
       this.filming.shoot(this.t, goal);
-      const { side } = this.filming;
-      this.aside = Math.abs(side);
-      this.runs[0] = side < 0 ? 1 : 0;
-      this.runs[1] = side > 0 ? 1 : 0;
+      this.aside = Math.abs(this.filming.side);
       return;
     }
     if (this.roams) {
       this.orbit.shoot(this.scenery(f), this.paused, this.camera.aspect, dt, goal);
-      this.aside = this.runs[0] = this.runs[1] = 0;
+      this.aside = 0;
       return;
     }
     const beside = this.beside(f);
     this.aside += ((beside !== 0 && this.shown !== 'eyes' && this.shown !== 'head' ? 1 : 0) - this.aside) * (this.cut ? 1 : 1 - Math.exp(-9 * dt));
-    for (const i of [0, 1] as const) this.runs[i] += ((beside * (i ? 1 : -1) > PAST ? 1 : 0) - this.runs[i]) * (this.cut ? 1 : 1 - Math.exp(-9 * dt));
     const rig = this.rig.at(this.turns[this.shown], beside);
     const above = this.from === 'above';
     const near = this.low ? this.lingers(f, this.nearby(f, ball, swung, dt)) : null;
@@ -1301,8 +1312,6 @@ export class Director {
 
   /** From 0 to 1: the camera has gone along to the floor beside the court. */
   private aside = 0;
-  /** From 0 to 1: somebody runs far out on the left, or on the right. */
-  private readonly runs: [number, number] = [0, 0];
   /** What a low view keeps in the picture while I aim. */
   private aimedAt: { x: number; y: number } | null = null;
   /** How far a low camera has swung aside after a ball into the side fence, in degrees. */
