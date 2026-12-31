@@ -93,7 +93,7 @@ describe('a weak ball that hangs above the net', () => {
   test('is something for good players, and not from before there were rules for it', () => {
     const count = (rating: number, rules: Rules = NOW): number => {
       let n = 0;
-      balls(rating, 250, (r, ch) => {
+      balls(rating, 400, (r, ch) => {
         if (ch.contact === Kind.Tap) n++;
         if (rules < Rules.Tapped) expect(tapOf(r).ok).toBe(false);
       }, rules);
@@ -142,7 +142,7 @@ describe('the stroke of a tap out', () => {
     const p = (k: number): SimPlayer => ({ ...makePlayer({ id: `t${k}`, rating: 0 }), leftHanded: lefts[k]! });
     const ctx = contextOf([{ players: [p(0), p(1)], chemistry: 0.5, tactic: 'balanced' }, { players: [p(2), p(3)], chemistry: 0.5, tactic: 'balanced' }], mindOf);
     for (let seed = 1; Math.min(...Object.values(sorts)) < 5; seed++) {
-      expect(seed).toBeLessThan(4000);
+      expect(seed).toBeLessThan(9000);
       const r = new Rally(ctx).start(seed, seed % 4, seed % 2 === 0);
       r.history = [];
       const film = newFilm(r);

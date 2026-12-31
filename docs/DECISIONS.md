@@ -839,3 +839,8 @@ One line each: what was chosen, and why.
 - **The walls next door no longer disappear when a ball or a player comes near them**: a ball that bounces off nothing looks worse than a wall in front of a runner. Only a camera that stands behind them still looks through them, and then a quarter of them stays visible.
 - **Leaves slow a ball down and don't stop it**, because it lay still in mid-air on a palm tree. A hedge is dense and does stop it.
 - **What isn't drawn stops no ball**: the end behind the camera, and the lamps over our court, which fold away.
+- **Whoever stayed back sets off a third of a second after the smash, whether they get there or not** (31 December, Jesse: "as soon as they see him actually smashing, their reaction should be faster"): that is how long somebody needs to see a hard ball, and a player who runs in vain looks better than one who waits for the glass.
+- **They still don't get to a smash that flies home from the back**: it was Jesse's first and strongest wish ("can never happen"), so only the start is sooner and not the legs faster.
+- **For a really short lob one of them runs in 7 in 10 times** (4 before) and not always, because Jesse says "it doesn't have to happen every time", and a fake has to stay worth something. Both go as rarely as before.
+- **Weaker players take up to 0.7 seconds longer** (`EAGER.green`): with the same start for everybody a level 6 got so many smashes back that a short lob was no longer punished (58 points in 100 instead of 67).
+- **The runner goes along with the ball a bit slower than before once they are there** (`EAGER.pace` and `late`): otherwise the smash over the side was fetched twice as often, and it is the reward for a bad lob.

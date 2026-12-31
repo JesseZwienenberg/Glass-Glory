@@ -425,6 +425,7 @@ function chase(film: Film, r: Rally, s: Stroke, seats: readonly number[]): void 
       const goes = seat === first.seat && !late;
       const on = goes ? (off ?? b) : b;
       if (goes) Object.assign(on, { tx: x, ty: y, over: 0 });
+      if (goes && s.path.eager && off && !awaits(kick, b)) tooLate(on, film.legs[seat]!, gone.t);
       if (on !== b) s.turns.push({ seat, body: on });
       runOut(film, s, seat, on, goes ? gone.t + film.legs[seat]!.reaction : s.path.dead + SINKS_IN);
     }
@@ -442,8 +443,10 @@ function chase(film: Film, r: Rally, s: Stroke, seats: readonly number[]): void 
       continue;
     }
     b.over = 0;
-    if (seat === first.seat) [b.tx, b.ty] = [x, y];
-    else {
+    if (seat === first.seat) {
+      [b.tx, b.ty] = [x, y];
+      if (s.path.eager && b === off && !awaits(kick, now)) tooLate(b, film.legs[seat]!, dead);
+    } else {
       coverSpot(r.ctx, seat, x, y, cover, r.called[other]);
       // Whoever comes across leaves half a court empty.
       [b.tx, b.ty] = [first.across ? first.homeX : cover.x, cover.y];
@@ -452,6 +455,16 @@ function chase(film: Film, r: Rally, s: Stroke, seats: readonly number[]): void 
   }
 }
 const cover = { x: 0, y: 0 };
+/**
+ * Who hadn't set off yet when a smash was hit doesn't get to it at the net (`FLIES`), also when they start to run at once (`EAGER`). When that would be soon enough at full speed they don't run that hard,
+ * so that nobody stands beside a ball that they leave: they are still `SHORT_OF` metres away when it is gone.
+ */
+function tooLate(b: Body, legs: Legs, gone: number): void {
+  if (Math.hypot(b.tx - b.x, b.ty - b.y) < SHORT_OF) return;
+  for (b.pace = 1; b.pace > LEAST; b.pace -= 0.05) if (Math.hypot(b.tx - bodyAt(b, legs, gone, short).x, b.ty - short.y) >= SHORT_OF) return;
+}
+const short: Spot = { x: 0, y: 0, vx: 0, vy: 0 };
+const LEAST = 0.4;
 
 /** When a ball that leaves over the side got to its first wall, and where. */
 const wallOf = (s: Stroke): { t: number; x: number } => s.path.marks.find((m) => (m.on === 'glass' || m.on === 'mesh') && m.t < s.path.out!.t) ?? s.path.out!;

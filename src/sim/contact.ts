@@ -68,9 +68,10 @@ export const followTo = (x: number, far: number, vx: number, vd: number): number
 export const seesSmash = (b: Body, lands: number, prompt: boolean): number => FLIES.sees + FLIES.slower * Math.max(0, (prompt && Math.abs(b.y) >= FLIES.deep && !awaits(true, b) ? Math.abs(b.y) : Math.min(Math.abs(b.y), Math.abs(b.ty))) - lands - FLIES.far);
 /**
  * Since `Rules.Eager` nobody waits for the glass with a smash (Jesse: "as soon as they see him actually smashing, their reaction should be faster"): `sees` seconds after the hit whoever is at the back runs forward for it, whether they get there or not.
+ * What they get to is still decided by `FLIES`, because somebody who only sets off after the smash must never have it at the net. So they are on their way sooner and run less hard, or they are too late for it all the same.
  * And whoever had run in for it already, but is still on the way when it is hit, doesn't slow down to go along with it (`FOLLOWS`) before they are at the net: they want to be there `there` seconds after the hit.
  */
-export const EAGER = { sees: 0.35, green: 0.7, there: 3, pace: 0.35, late: 0.5 };
+export const EAGER = { sees: 0.35, green: 0.4, there: 3, pace: 0.35, late: 0.5 };
 /** So many seconds after the hit somebody runs for a smash. Whoever hardly ever gets one back (`Legs.unsure`) takes longer to see what it does. */
 export const sprints = (legs: Legs): number => EAGER.sees + EAGER.green * legs.unsure;
 /** The share of their speed with which somebody who has run in goes along with a smash. */
@@ -645,7 +646,7 @@ export function findContacts(
   const ready = body.delay + hold;
   // Whoever is steered runs where they are sent.
   const kick = f.smashed && !trail;
-  const seenAt = kick && f.eager ? Math.max(ready, sprints(legs)) : kick && f.wallT < Infinity ? Math.max(ready, (f.secondT < Infinity ? f.secondT : f.wallT) + seesSmash(body, goes < n ? 0 : Math.max(0, f.y[n - 1]! * back), f.prompt)) : goes < n && !own ? Math.max(ready, f.bounceT + legs.wonder) : ready;
+  const seenAt = kick && f.wallT < Infinity ? Math.max(ready, (f.secondT < Infinity ? f.secondT : f.wallT) + seesSmash(body, goes < n ? 0 : Math.max(0, f.y[n - 1]! * back), f.prompt)) : goes < n && !own ? Math.max(ready, f.bounceT + legs.wonder) : ready;
   /** Closer to the net than this nobody runs before they have seen it come off the glass. */
   const ahead = kick ? body.y * back - FLIES.ahead : -Infinity;
   const chaser = seenAt > ready ? setOff(body, legs, seenAt, waker) : body;
@@ -833,7 +834,7 @@ export function findContacts(
     c.kind = k as ContactKind;
     c.past = f.y[i]! * back < 0;
     c.barely = k === Kind.Leap && !cleanly(f, i, back, legs, bestSlack[k]!);
-    c.off = k === Kind.Outside ? off : (i >= goes || (stage > 1 && f.y[i]! * back < ahead)) && seenAt > ready ? seenAt : 0;
+    c.off = k === Kind.Outside ? off : (i >= goes || (stage > 1 && f.y[i]! * back < ahead)) && seenAt > ready ? (kick && f.eager ? Math.min(seenAt, Math.max(ready, sprints(legs))) : seenAt) : 0;
     c.alongX = k !== Kind.Outside || waited ? NaN : f.lured ? f.wallX : body.x;
     const strayed = f.rattles && f.stray > 0 && f.t[i]! > f.wireT ? f.t[i]! - f.wireT : 0;
     c.turnT = strayed * f.stray < STRAY.blink ? 0 : f.wireT + legs.reaction;
