@@ -329,6 +329,8 @@ export interface Swing {
   /** How fast the racket has to go for the ball to go as fast as it does, in metres per second, and which way it goes in the scene. Not known yet for a stroke that still has to be chosen. */
   pace?: number;
   to?: P2;
+  /** How fast it has to come down along the ball for the slice that this one gets. */
+  cut?: number;
   /** They only get to it with a last long step: see `lunge.ts`. */
   lunge?: Lunge | undefined;
   /** They don't get it, and it starts at this moment at the earliest: until then nobody knew. `at` is where the racket gets. */
