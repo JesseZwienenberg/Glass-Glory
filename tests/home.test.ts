@@ -131,10 +131,10 @@ describe('whoever still stands at the back', () => {
   });
 
   test('doesn\'t get to it outside the court either, or by a run that began just before it', () => {
-    /** Smashes, and how many of them are taken outside by somebody who was at the back, or outside or at the net by somebody who was far back, running or not. */
-    const late = (rules: Rules): { n: number; outside: number; far: number } => {
-      const o = { n: 0, outside: 0, far: 0 };
-      for (const { r, ch } of moments(0, 900, rules)) {
+    /** Smashes, and how many of them are taken outside by somebody who was at the back, or outside or at the net by somebody who was far back, running (`on`) or not. */
+    const late = (rules: Rules): { n: number; outside: number; far: number; on: number } => {
+      const o = { n: 0, outside: 0, far: 0, on: 0 };
+      for (const { r, ch } of moments(0, 1600, rules)) {
         if (ch.shot !== 'kick' && ch.shot !== 'smash') continue;
         const m = new Rally(r.ctx).copyFrom(r);
         m.play(ch);
@@ -144,7 +144,7 @@ describe('whoever still stands at the back', () => {
         const c = m.contacts[decide(m, newChoice()).contact]!;
         const outside = c.kind === Kind.Outside && !b.out;
         if (outside && Math.abs(b.y) > FLIES.deep && Math.abs(b.ty) > FLIES.near) o.outside++;
-        if (Math.abs(b.y) > 6.5 && c.walls > 0 && (outside || Math.abs(c.y) < 3.5)) o.far++;
+        if (Math.abs(b.y) > 6.5 && c.walls > 0 && (outside || Math.abs(c.y) < 3.5)) o[Math.abs(b.ty) < FLIES.near && -Math.sign(b.y) * b.vy > 3 ? 'on' : 'far']++;
       }
       return o;
     };
@@ -152,7 +152,9 @@ describe('whoever still stands at the back', () => {
     expect(now.n).toBeGreaterThan(400);
     expect(now.outside).toBe(0);
     expect(now.far).toBeLessThan(0.003 * now.n);
-    expect(before.far).toBeGreaterThan(3 * Math.max(1, now.far));
+    expect(before.far + before.on).toBeGreaterThan(3 * Math.max(1, now.far));
+    // Since `Rules.Eager` somebody who already runs in at full speed by then now and then does.
+    expect(now.on).toBeLessThan(0.01 * now.n);
   });
 });
 

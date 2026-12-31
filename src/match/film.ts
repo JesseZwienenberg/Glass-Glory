@@ -3,7 +3,7 @@
  * players are at any moment. The engine decided all of it; the film only fills in the time between
  * two strokes. Times are seconds since the film started, places are court coordinates.
  */
-import { Contact, FLIES, FOLLOWS, Kind, awaits, seesSmash, standAt } from '../sim/contact.ts';
+import { Contact, EAGER, FLIES, FOLLOWS, Kind, awaits, seesSmash, sprints, standAt } from '../sim/contact.ts';
 import { greenOf } from '../sim/craft.ts';
 import { coverSpot, homeOf, type Shout } from '../sim/formation.ts';
 import { BACK_FENCE, GATE_HEIGHT, HALF_LENGTH, HALF_WIDTH, NET_POST, facing, netHeight, pastFence, sideFenceHeight, teamOf, type Team } from '../sim/court.ts';
@@ -50,6 +50,8 @@ export interface Path {
   kick?: true;
   /** That, or a hard flat one, see `Flight.smashed`. */
   smashed?: true;
+  /** A smash that everybody sets off for as soon as it is hit, see `EAGER`. */
+  eager?: true;
   /** What it does in the picture from the moment on that it meets something beside or behind this court. The picture puts it there (`surround` in `src/view/solids.ts`), and how a point ends never depends on it. */
   then?: Tail | null;
 }
@@ -400,10 +402,10 @@ function chase(film: Film, r: Rally, s: Stroke, seats: readonly number[]): void 
     const ready = b.since + b.delay + doubt;
     if (leaves) {
       const there = awaits(kick, b);
-      if (seat !== r.steerable) offs[seat] = setOff(there ? b : alongWith(b, wallOf(s).x, along), legs, Math.max(ready, wallOf(s).t + DOUBTS.now + (seat === follower ? FOLLOWS.late : 0)), { ...b });
+      if (seat !== r.steerable) offs[seat] = setOff(there ? b : alongWith(b, wallOf(s).x, along), legs, Math.max(ready, s.path.eager && follower === undefined ? sprints(legs) : wallOf(s).t + DOUBTS.now + (seat === follower ? (s.path.eager ? EAGER : FOLLOWS).late : 0)), { ...b });
       continue;
     }
-    const comes = seat === r.steerable ? 0 : wall && (goesBack || Math.abs(y) < Math.abs(b.y) - FLIES.ahead) ? wall.t + seesSmash(b, goesBack ? 0 : Math.abs(y), r.ctx.physics.prompt) : goesBack && legs.wonder >= 0 ? bounce!.t + legs.wonder : 0;
+    const comes = seat === r.steerable ? 0 : s.path.eager && !leaves ? sprints(legs) : wall && (goesBack || Math.abs(y) < Math.abs(b.y) - FLIES.ahead) ? wall.t + seesSmash(b, goesBack ? 0 : Math.abs(y), r.ctx.physics.prompt) : goesBack && legs.wonder >= 0 ? bounce!.t + legs.wonder : 0;
     const sees = Math.max(thrown ? thrown.t + legs.reaction : 0, comes);
     if (!b.steered && (sees > 0 || doubt > 0)) offs[seat] = setOff(b, legs, Math.max(ready, sees), { ...b });
   }
@@ -426,6 +428,7 @@ function chase(film: Film, r: Rally, s: Stroke, seats: readonly number[]): void 
       const goes = seat === first.seat && !late;
       const on = goes ? (off ?? b) : b;
       if (goes) Object.assign(on, { tx: x, ty: y, over: 0 });
+      if (goes && s.path.eager && off && !awaits(kick, b)) tooLate(on, film.legs[seat]!, gone.t);
       if (on !== b) s.turns.push({ seat, body: on });
       runOut(film, s, seat, on, goes ? gone.t + film.legs[seat]!.reaction : s.path.dead + SINKS_IN);
     }
@@ -443,8 +446,10 @@ function chase(film: Film, r: Rally, s: Stroke, seats: readonly number[]): void 
       continue;
     }
     b.over = 0;
-    if (seat === first.seat) [b.tx, b.ty] = [x, y];
-    else {
+    if (seat === first.seat) {
+      [b.tx, b.ty] = [x, y];
+      if (s.path.eager && b === off && !awaits(kick, now)) tooLate(b, film.legs[seat]!, dead);
+    } else {
       coverSpot(r.ctx, seat, x, y, cover, r.called[other]);
       // Whoever comes across leaves half a court empty.
       [b.tx, b.ty] = [first.across ? first.homeX : cover.x, cover.y];
@@ -453,6 +458,16 @@ function chase(film: Film, r: Rally, s: Stroke, seats: readonly number[]): void 
   }
 }
 const cover = { x: 0, y: 0 };
+/**
+ * Who hadn't set off yet when a smash was hit doesn't get to it at the net (`FLIES`), also when they start to run at once (`EAGER`). When that would be soon enough at full speed they don't run that hard,
+ * so that nobody stands beside a ball that they leave: they are still `SHORT_OF` metres away when it is gone.
+ */
+function tooLate(b: Body, legs: Legs, gone: number): void {
+  if (Math.hypot(b.tx - b.x, b.ty - b.y) < SHORT_OF) return;
+  for (b.pace = 1; b.pace > LEAST; b.pace -= 0.05) if (Math.hypot(b.tx - bodyAt(b, legs, gone, short).x, b.ty - short.y) >= SHORT_OF) return;
+}
+const short: Spot = { x: 0, y: 0, vx: 0, vy: 0 };
+const LEAST = 0.4;
 
 /** When a ball that leaves over the side got to its first wall, and where. */
 const wallOf = (s: Stroke): { t: number; x: number } => s.path.marks.find((m) => (m.on === 'glass' || m.on === 'mesh') && m.t < s.path.out!.t) ?? s.path.out!;
@@ -514,7 +529,7 @@ export function trace(f: Flight): Path {
     out = { t: f.leftT, x: f.x[i]!, y: f.y[i]!, gate: byGate(f.z[i]!) };
     overTop(keys);
   }
-  return { keys: Float32Array.from(keys), marks, dead: f.endT, out, ...(f.kick ? { kick: true as const } : {}), ...(f.smashed ? { smashed: true as const } : {}) };
+  return { keys: Float32Array.from(keys), marks, dead: f.endT, out, ...(f.kick ? { kick: true as const } : {}), ...(f.smashed ? { smashed: true as const } : {}), ...(f.eager ? { eager: true as const } : {}) };
 }
 
 /** Whether a ball that leaves the court at this height goes through the gate. Otherwise it goes over the fence, and there is a lot of wire between the two. */
