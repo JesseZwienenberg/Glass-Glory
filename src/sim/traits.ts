@@ -60,6 +60,8 @@ export interface Manner {
   stays: number;
   /** They stand where they stand: they don't go along with the ball or with their partner, and only walk up to the net. */
   still: boolean;
+  /** How far that goes, 0 to 1: how little they run for a ball that a partner can get to as well, and how seldom they see a smash coming in time. */
+  rooted: number;
   /** How much more of the middle is theirs. */
   claims: number;
   /** How much of the doubt about a ball that may leave the court they don't have, and whether they also run out for a smash from right at the back. */
@@ -80,7 +82,7 @@ export interface Manner {
 
 const CALM: Readonly<Manner> = {
   flat: false, cuts: false, rolls: false, glass: 0, air: 0, outside: 0, swing: 0, punch: 0, feeds: 0, winner: 0, steady: 0, atBody: 0, between: 0, weaker: 0,
-  up: 0, stays: 0, still: false, claims: 0, eager: 0, runsOut: false, taps: 0, nimble: 0, shows: 0, cold: 0, warm: 0, hot: 0,
+  up: 0, stays: 0, still: false, rooted: 0, claims: 0, eager: 0, runsOut: false, taps: 0, nimble: 0, shows: 0, cold: 0, warm: 0, hot: 0,
 };
 
 export interface TraitSpec {
@@ -121,7 +123,7 @@ export const TRAIT_SPECS: Readonly<Record<Trait, TraitSpec>> = {
   tennisPlayer: { attributes: { ground: 15, serve: 7 }, qualities: { forehand: 8, backhand: 5, beforeGlass: 8 }, taste: { ground: 0.06, lob: -0.02, chiquita: -0.02 }, rush: 0.04, manner: { rolls: true, swing: 0.07, glass: -0.04 } },
 
   quick: { attributes: { speed: 18, anticipation: 8 }, qualities: { legs: 14, position: 8 }, body: { legs: { reaction: 0.85, speed: 1.07, reach: 0.08, tired: 0.85 } }, manner: { nimble: 0.8 } },
-  stationary: { attributes: { speed: -14 }, qualities: { legs: -10 }, body: { spread: 0.93, legs: { speed: 0.86 } }, manner: { still: true } },
+  stationary: { attributes: { speed: -14 }, qualities: { legs: -10 }, body: { spread: 0.93, legs: { speed: 0.86 } }, manner: { still: true, rooted: 1 } },
   netRusher: { attributes: { net: 6 }, qualities: { volley: 5 }, taste: { volley: 0.02, chiquita: 0.02 }, rush: 0.04, depth: -0.4, manner: { up: 0.85, air: 0.06 } },
   backliner: { attributes: { ground: 5, glass: 4, lob: 4 }, body: { ball: { beforeGlass: 0.92, offGlass: 0.92 }, shots: { lob: { spread: 0.88 }, ground: { spread: 0.9 } } }, manner: { stays: 0.45, air: -0.02 } },
   poacher: { attributes: { anticipation: 5, net: 5 }, qualities: { legs: 5 }, manner: { claims: 0.5, air: 0.04 } },
@@ -226,15 +228,15 @@ export function between(row: Rungs, rating: number, most = 1.2): number {
  */
 export const TRAIT_WORTH: Readonly<Record<Trait, Rungs>> = {
   smasher: [-1.3, -0.3, -0.9, -0.1], flatOverhead: [-0.8, -0.5, 0.3, 0.3], hardHitter: [-1.4, -1.2, -1.9, -1.7],
-  aggressive: [-1, -0.8, -1.6, -2.2], tapOutMerchant: [0.7, 0.2, 0.1, 0.1], dropshotKing: [-0.7, 0.4, 1.7, 1.7],
-  serviceMaster: [0.1, 0.1, -0.4, 0.7], tame: [-7.4, -2.1, -1.9, -0.8], wall: [0.8, 0.2, 1.5, 1.6],
-  glassWhisperer: [0.3, 0.2, 0.7, 0.4], glassShy: [-1.9, -0.7, -0.7, -0.5], blocker: [-2.4, -0.7, -0.6, 0.3],
-  counterpuncher: [-1.5, -1, -1.1, -0.5], boaster: [-0.8, 0.2, 0.7, 0.5], lobber: [-1.6, -0.7, 0.4, 0.6],
-  chiquitaArtist: [-0.5, 0.3, -0.3, -0.8], slicer: [-2.4, -1.1, -1.8, -5], tennisPlayer: [-1.7, -0.6, -1, -1.1],
-  quick: [0.8, 1, 2.1, 2.4], stationary: [-12.1, -4.8, -3.9, -4.4], netRusher: [1.5, 0.6, -0.2, 0.5],
-  backliner: [-10.9, -3.8, -3.3, -3.5], poacher: [-0.8, -0.3, -0.1, -0.4], escapeArtist: [0.3, 0.6, 0.2, 0],
-  bodyHunter: [-4.3, -1.9, -1.5, -1.3], middleMan: [-0.6, 0, -0.8, -0.1], targetFinder: [-2.8, -0.8, -0.9, -0.3],
-  flair: [0.1, 0.3, 0, -0.1], iceCold: [0.4, 0.2, 0.2, 0.5], choker: [-0.5, -0.1, -0.4, -1],
+  aggressive: [-1, -0.8, -1.6, -2.2], tapOutMerchant: [-0.8, 0.2, 0.1, 0.1], dropshotKing: [-0.7, 0.4, 1.7, 1.7],
+  serviceMaster: [0.1, 0.1, -0.4, 0.7], tame: [-4, -3, -1.9, -0.8], wall: [0.8, 0.2, 1.5, 1.9],
+  glassWhisperer: [0.3, 0.2, 0.7, 0.4], glassShy: [0.9, 0.2, -0.7, -0.5], blocker: [-2.4, -0.3, -0.6, -0.4],
+  counterpuncher: [-1.5, -1, -1.1, -0.5], boaster: [-0.8, 0.2, 0.4, 0.5], lobber: [-0.9, -0.7, 0.4, 0.6],
+  chiquitaArtist: [-4.7, 0.3, -0.3, -1.4], slicer: [-3.6, -1.3, -1.8, -2.6], tennisPlayer: [-1.7, -0.4, -1, -1.1],
+  quick: [1.7, 1, 2.1, 2.4], stationary: [-16, -6, -5.6, -4.4], netRusher: [1.5, 0.6, -0.2, 0.5],
+  backliner: [-10, -6.2, -4.4, -3.5], poacher: [-0.8, 0.3, -0.1, -0.4], escapeArtist: [0.3, 0.6, 0.2, 0],
+  bodyHunter: [-4.3, -1.9, -1.7, -1.3], middleMan: [-0.6, 0, -0.8, -0.1], targetFinder: [-4.1, -0.8, -0.9, -0.3],
+  flair: [0.1, 0.3, 0, -0.1], iceCold: [0.4, 0.5, 0.2, 0.5], choker: [-0.5, 0.2, -0.4, 0.2],
   slowStarter: [-0.5, -0.3, -1, -0.6], hothead: [0.1, -0.1, -0.5, -0.3],
 };
 
@@ -282,6 +284,18 @@ export function mannerOf({ traits }: Pick<SimPlayer, 'traits'>): Manner | null {
     manners.set(traits, m);
   }
   return m;
+}
+
+/**
+ * At the very top somebody knows what such a habit costs, and gives in to it less: this share of it is left at level 0, and all of it from level 2 on. Hands that are as good as
+ * perfect already can't make up for it any more, and a level has to mean the same for everybody.
+ */
+const HABIT = { left: 0.35, from: 2 };
+/** How somebody of this level plays who is like that. */
+export function mannerAt(m: Manner | null, level: number): Manner | null {
+  if (!m || level >= HABIT.from) return m;
+  const share = HABIT.left + (1 - HABIT.left) * Math.max(0, level / HABIT.from);
+  return { ...m, stays: m.stays * share, rooted: m.rooted * share, punch: m.punch < 0 ? m.punch * share : m.punch, winner: m.winner < 0 ? m.winner * share : m.winner };
 }
 
 const bodies = new WeakMap<readonly Trait[], readonly Signature[]>();

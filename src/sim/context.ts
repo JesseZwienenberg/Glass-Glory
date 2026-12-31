@@ -8,7 +8,7 @@ import { qualitiesOf, qualityIn, type Qualities } from './qualities.ts';
 import { racketOn } from './racket.ts';
 import { flairOf, signaturesOn, type Flair } from './signature.ts';
 import { SHOT_SPECS, skillsOf, strainFactor, type Skills } from './shots.ts';
-import { mannerOf, type Manner } from './traits.ts';
+import { mannerAt, mannerOf, type Manner } from './traits.ts';
 import { SHOTS, type Attributes, type Shot, type SimPair, type SimPlayer, type Tactic } from './types.ts';
 
 /** How somebody thinks. Good players see the right shot more often; styles have a favourite answer. */
@@ -130,7 +130,7 @@ export function seatOf(player: SimPlayer, index: number, mind: Mind, fatigue = 0
   for (const name of SHOTS) taste[SHOT_SPECS[name].id] = (mind.taste[name] ?? 0) + CRAFT.taste * qualityIn(q, name);
   const claim = player.side === 'left' ? 1 : -1;
   const flair = flairOf(player);
-  const manner = mannerOf(player);
+  const manner = mannerAt(mannerOf(player), player.level ?? player.rating);
   const hot = heatOf(manner, course, teamOf(index));
   return {
     index,
@@ -143,7 +143,7 @@ export function seatOf(player: SimPlayer, index: number, mind: Mind, fatigue = 0
     skills: skillsOf(player.attributes, player.racket, flair, player.leftHanded, rules, q),
     sense: rules >= Rules.Craft ? q.position : 0,
     green: greenOf(player.attributes),
-    alert: manner?.still ? 0 : alertOf(player.attributes, q.smashDefence),
+    alert: alertOf(player.attributes, q.smashDefence) * (1 - (manner?.rooted ?? 0)),
     taste,
     fatigue,
     legs: legsWith(player, fatigue, flair, rules, q, manner),
@@ -244,6 +244,7 @@ export function playBy(ctx: PointContext, rules: Rules): void {
   ctx.physics.homes = rules >= Rules.Home;
   ctx.physics.prompt = rules >= Rules.Prompt;
   ctx.physics.follows = rules >= Rules.Follow;
+  ctx.physics.eager = rules >= Rules.Eager;
   ctx.physics.lands = rules >= Rules.Returns;
   ctx.physics.gated = rules >= Rules.Onward;
   for (const s of ctx.seats) {
