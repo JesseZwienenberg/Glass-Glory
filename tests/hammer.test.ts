@@ -1,6 +1,6 @@
 /** A lob that comes down close enough to the net is one to smash (`Rules.Hammer`): the best get more behind it when they have the time, and computer players choose it. */
 import { describe, expect, test } from 'vitest';
-import { Kind } from '../src/sim/contact.ts';
+import { Kind, awaits } from '../src/sim/contact.ts';
 import { contextOf, playBy } from '../src/sim/context.ts';
 import { facing, teamOf } from '../src/sim/court.ts';
 import { NOW, Rules } from '../src/sim/craft.ts';
@@ -59,7 +59,9 @@ const best = lobs(0, 3600);
 
 describe('a lob that a level 0 has time for', () => {
   test('is smashed nearly always close to the net, and mostly from halfway up the court', () => {
-    const [close, halfway] = [between(best, 0, 5), between(best, 5, 6)];
+    // With both of the others on their way in it may also go behind them (`Rules.Fakes`).
+    const all = best.filter(({ r }) => !(teamOf(r.hitter) === 0 ? [2, 3] : [0, 1]).every((k) => r.later[k] && awaits(true, r.later[k]!)));
+    const [close, halfway] = [between(all, 0, 5), between(all, 5, 6)];
     expect(close.length).toBeGreaterThan(150);
     expect(halfway.length).toBeGreaterThan(100);
     expect(share(close, smashes)).toBeGreaterThan(0.82);

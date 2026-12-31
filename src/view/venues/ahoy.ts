@@ -1,10 +1,10 @@
 /** Rotterdam Ahoy as it is for the P2: a bright blue court on a blue floor in a dark arena, with full stands on all sides, boards of light and a car. After photos of the tournament. */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { canvasTexture } from '../court.ts';
+import { box, canvasTexture } from '../court.ts';
 import { shared, world } from '../fx.ts';
 import { brand, type Brand } from './brands.ts';
-import { benches, floor, halos, onlyDirect, people, Place, Props, sign, turfTexture } from './kit.ts';
+import { barBetween, benches, floor, halos, onlyDirect, people, Place, Props, sign, turfTexture } from './kit.ts';
 import { stands, type Block } from './stands.ts';
 import type { Venue } from './venue.ts';
 
@@ -62,7 +62,7 @@ function hull(at: readonly (readonly [number, number, number, number, number])[]
 }
 
 /** The car of the sponsor, with its nose towards `turn` (0 is positive x). */
-function car(place: Place, lit: Props, glow: Props, x: number, z: number, turn: number, paint: string): void {
+function car(place: Place, lit: Props, glow: Props, x: number, z: number, turn: number, paint: string, plate: THREE.Mesh): void {
   const there = <T extends THREE.BufferGeometry>(g: T): T => g.rotateY(turn).translate(x, 0, z) as T;
   const light = (_x: number, y: number): number => 0.55 + 0.6 * Math.min(1, y / 1.3);
   lit.add(there(hull([[-2.3, 0.8, 0.72, 0.42, 1.0], [-2.1, 0.92, 0.84, 0.3, 1.08], [-1.2, 0.95, 0.88, 0.26, 1.04], [0.75, 0.95, 0.86, 0.26, 0.98], [1.55, 0.94, 0.8, 0.27, 0.9], [2.15, 0.88, 0.7, 0.3, 0.76], [2.34, 0.72, 0.6, 0.36, 0.62]])), paint, light);
@@ -79,14 +79,10 @@ function car(place: Place, lit: Props, glow: Props, x: number, z: number, turn: 
     lit.add(there(new THREE.BoxGeometry(0.14, 0.1, 0.2).translate(0.75, 1.06, s * 0.98)), paint);
   }
   glow.add(there(new THREE.BoxGeometry(0.05, 0.05, 1.5).translate(-2.3, 0.86, 0)), '#ff2a22', undefined, 1.3);
-  const plate = sign(0.52, 0.12, (c, w, h) => {
-    c.fillStyle = '#e9ecef';
-    c.fillRect(0, 0, w, h);
-    brand(c, 'cupra', w / 2, h / 2, w * 0.8, h * 0.56, '#0a0b0d', '#e9ecef');
-  });
-  plate.geometry.rotateY(Math.PI / 2).translate(2.37, 0.44, 0);
-  there(plate.geometry);
-  place.put(plate, z);
+  const m = plate.clone();
+  m.rotation.y = turn;
+  m.position.set(x, 0, z);
+  place.put(m);
 }
 
 export function ahoy(): Venue {
@@ -151,13 +147,20 @@ export function ahoy(): Venue {
     lamps.push(at);
   }
 
-  // Beside the floor: the car, a stand with balls, blue seats for the players, and a camera.
-  car(place, lit, glow, -9.6, -11.4, -0.95, '#3f5a4c');
-  car(place, lit, glow, 9.6, 11.4, Math.PI - 0.95, '#aeb9c4');
+  // Beside the floor: the car, a stand with balls, blue seats for the players with the umpire between them, and a camera.
+  const plate = sign(0.52, 0.12, (c, w, h) => {
+    c.fillStyle = '#e9ecef';
+    c.fillRect(0, 0, w, h);
+    brand(c, 'cupra', w / 2, h / 2, w * 0.8, h * 0.56, '#0a0b0d', '#e9ecef');
+  }, 1, 256);
+  plate.geometry.rotateY(Math.PI / 2).translate(2.37, 0.44, 0);
+  car(place, lit, glow, -9.6, -11.4, -0.95, '#3f5a4c', plate);
+  car(place, lit, glow, 9.6, 11.4, Math.PI - 0.95, '#aeb9c4', plate);
+  const balls = sign(0.5, 0.6, (c, w, h) => brand(c, 'bullpadel', w / 2, h / 2, w * 0.9, h * 0.8), 0.9, 256);
   for (const [x, z] of [[9.1, -9.7], [-9.1, 9.7]] as const) {
     lit.box(x, 0.62, z, 0.62, 1.24, 0.62, '#0b0c10').box(x, 1.3, z, 0.7, 0.1, 0.7, '#1a1d26');
     lit.box(x - 0.14, 1.44, z, 0.16, 0.22, 0.2, '#5c86c8').box(x + 0.14, 1.44, z, 0.16, 0.22, 0.2, '#5c86c8');
-    const label = sign(0.5, 0.6, (c, w, h) => brand(c, 'bullpadel', w / 2, h / 2, w * 0.9, h * 0.8), 0.9);
+    const label = balls.clone();
     label.position.set(x, 0.72, z + Math.sign(-z) * 0.32);
     if (z > 0) label.rotation.y = Math.PI;
     place.put(label);
@@ -171,19 +174,30 @@ export function ahoy(): Venue {
     lit.add(new THREE.BoxGeometry(0.3, 0.32, 0.85).rotateY(Math.atan2(x, z)).translate(x, 1.5, z), '#17181d');
   }
   benches(lit, '#1f3fae', '#0d1020');
+  // The high chair beside the net, on four legs that stand wide. It makes way for a camera on that side.
+  const [cx, up] = [-12.2, 1.86];
+  const legs = [-1, 1].flatMap((s) => [
+    barBetween([cx - 0.24, up, s * 0.25], [cx - 0.55, 0, s * 0.48], 0.05), barBetween([cx + 0.24, up, s * 0.25], [cx + 0.68, 0, s * 0.42], 0.05),
+    barBetween([cx - 0.24, up, s * 0.27], [cx - 0.3, up + 0.62, s * 0.27], 0.045), barBetween([cx - 0.27, up + 0.26, s * 0.27], [cx + 0.26, up + 0.26, s * 0.27], 0.05),
+  ]);
+  // The steps on the side of the court.
+  const steps = [0.3, 0.62, 0.94, 1.26].map((y) => { const k = 1 - y / up; return box(cx + 0.24 + 0.44 * k, y, 0, 0.07, 0.035, 2 * (0.25 + 0.17 * k)); });
+  const white = world(new THREE.MeshStandardMaterial({ color: '#b9c0cc', roughness: 0.5, metalness: 0.2 }));
+  place.head(cx, 1.3, 0, [mergeGeometries([...legs, ...steps]), white], [mergeGeometries([box(cx, up, 0, 0.54, 0.06, 0.56), box(cx - 0.28, up + 0.42, 0, 0.05, 0.4, 0.56), box(cx + 0.42, 1.4, 0, 0.3, 0.04, 0.52)]), black]);
+  place.rides({ x: cx - 0.02, y: 1.43, z: 0, turn: Math.PI / 2, seat: 0.46 }, '#15171c', 3);
 
   // On the floor, readable for our own camera, whatever end we are at: they turn along with us, as does the long board at the foot of our glass.
   const front = new THREE.Group();
-  const flat = (id: Brand, x: number, z: number, w: number, turn: number): void => {
-    const m = sign(w, w * 0.24, (c, cw, ch) => brand(c, id, cw / 2, ch / 2, cw, ch * 0.94, '#ffffff', '#0b0d14'), 0.86);
-    m.geometry.rotateX(-Math.PI / 2).rotateY(turn);
-    m.position.set(x, -0.012, z);
-    front.add(m);
-  };
-  for (const s of [-1, 1]) {
-    flat('dentons', s * 6.6, 8.6, 1.5, 0);
-    flat('cupra', s * 6.7, 3.4, 2.6, -s * Math.PI / 2);
-    flat('decathlon', s * 6.7, -4.2, 2.6, -s * Math.PI / 2);
+  // The first stands past the end of the benches, or they would lie on top of it.
+  for (const [id, x, z, w, along] of [['dentons', 6.25, 10.05, 1.5, false], ['cupra', 6.7, 3.4, 2.6, true], ['decathlon', 6.7, -4.2, 2.6, true]] as const) {
+    const m = sign(w, w * 0.24, (c, cw, ch) => brand(c, id, cw / 2, ch / 2, cw, ch * 0.94, '#ffffff', '#0b0d14'), 0.86, 512);
+    m.geometry.rotateX(-Math.PI / 2);
+    for (const s of [-1, 1]) {
+      const one = m.clone();
+      one.rotation.y = along ? (-s * Math.PI) / 2 : 0;
+      one.position.set(s * x, -0.012, z);
+      front.add(one);
+    }
   }
   const foot = rolls(3.55, 0.62, { heineken: '#10185e' });
   const FOOT = 10.75;
@@ -195,21 +209,22 @@ export function ahoy(): Venue {
 
   // Names around the ring above, and large ones over the ends.
   const ribbon: readonly Brand[] = ['premier', 'decathlon', 'premier', 'decathlon'];
-  for (const s of [-1, 1]) for (const [z, long] of [[-16.4, 15.2], [0, 16.8], [16.4, 15.2]] as const) {
-    const m = sign(long, 1.05, (c, w, h) => {
-      const g = c.createLinearGradient(0, 0, w, 0);
-      for (const [k, color] of [[0, '#15123c'], [0.3, '#241a5a'], [0.6, '#12153a'], [1, '#1d1750']] as const) g.addColorStop(k, color);
-      c.fillStyle = g;
-      c.fillRect(0, 0, w, h);
-      ribbon.forEach((id, i) => brand(c, id, ((i + 0.5) * w) / 4, h / 2, w * 0.17, h * 0.62, '#b9b6d6', '#1a1648'));
-    }, 0.8);
+  const [short, middle] = [15.2, 16.8].map((long) => sign(long, 1.05, (c, w, h) => {
+    const g = c.createLinearGradient(0, 0, w, 0);
+    for (const [k, color] of [[0, '#15123c'], [0.3, '#241a5a'], [0.6, '#12153a'], [1, '#1d1750']] as const) g.addColorStop(k, color);
+    c.fillStyle = g;
+    c.fillRect(0, 0, w, h);
+    ribbon.forEach((id, i) => brand(c, id, ((i + 0.5) * w) / 4, h / 2, w * 0.17, h * 0.62, '#b9b6d6', '#1a1648'));
+  }, 0.8)) as [THREE.Mesh, THREE.Mesh];
+  for (const s of [-1, 1]) for (const z of [-16.4, 0, 16.4]) {
+    const m = (z ? short : middle).clone();
     m.position.set(s * 28.3, 9.5, z);
     m.rotation.y = (-s * Math.PI) / 2;
     place.solid(m, 'hard', z);
   }
-  /** A cloth with names below each other, or in the middle one of the players, all light and shade. */
-  const cloth = (x: number, side: number, w: number, names: readonly Brand[]): void => {
-    const m = sign(w, 5.4, (c, cw, ch) => {
+  /** A cloth with names below each other, or in the middle one of the players, all light and shade. It hangs at both ends. */
+  const cloth = (x: number, w: number, names: readonly Brand[]): void => {
+    const one = sign(w, 5.4, (c, cw, ch) => {
       const g = c.createLinearGradient(0, 0, cw, ch);
       g.addColorStop(0, '#141a5c');
       g.addColorStop(0.55, names.length ? '#1c1a66' : '#4a2a94');
@@ -247,18 +262,19 @@ export function ahoy(): Venue {
       c.shadowColor = 'transparent';
       c.shadowOffsetX = 0;
       brand(c, 'premier', cw * 0.76, ch * 0.5, cw * 0.36, ch * 0.2, 'rgba(236,232,255,.85)');
-    }, 0.62);
-    m.position.set(side * -x, 10.4, side * 25);
-    if (side > 0) m.rotation.y = Math.PI;
-    place.solid(m, 'cloth');
+    }, 0.62, 512);
+    for (const side of [-1, 1]) {
+      const m = one.clone();
+      m.position.set(side * -x, 10.4, side * 25);
+      if (side > 0) m.rotation.y = Math.PI;
+      place.solid(m, 'cloth');
+    }
   };
-  for (const e of [-1, 1]) {
-    cloth(-10.1, e, 3.8, ['decathlon', 'ey']);
-    cloth(-5.8, e, 3.8, ['cupra', 'qatar', 'heineken', 'audemars']);
-    cloth(0, e, 6.8, []);
-    cloth(5.8, e, 3.8, ['dentons', 'bullpadel', 'cupra', 'premier']);
-    cloth(10.1, e, 3.8, ['rotterdam', 'decathlon']);
-  }
+  cloth(-10.1, 3.8, ['decathlon', 'ey']);
+  cloth(-5.8, 3.8, ['cupra', 'qatar', 'heineken', 'audemars']);
+  cloth(0, 6.8, []);
+  cloth(5.8, 3.8, ['dentons', 'bullpadel', 'cupra', 'premier']);
+  cloth(10.1, 3.8, ['rotterdam', 'decathlon']);
 
   lit.lit(place);
   glow.bright(place);
@@ -309,6 +325,8 @@ export function ahoy(): Venue {
     tape: { emissive: '#b9c6de', glow: 0.28 },
     print,
     posts: '#1b2f9c',
+    gates: '#1b2f9c',
+    flat: true,
     background: '#030308',
     fog: '#06050d',
     lamps: [{ at: [6, 8, 7], color: '#fbfaff', strength: 2.2 }, { at: [-6, 8, -7], color: '#f2f4ff', strength: 1.8 }, { at: [6, 7, -8], color: '#c9c4ff', strength: 1.1 }],

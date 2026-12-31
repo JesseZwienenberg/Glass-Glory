@@ -89,6 +89,12 @@ export function steel(part: Steel, k = 0.07): THREE.BufferGeometry {
   return mergeGeometries(g);
 }
 
+/** What stands around the gate in this side wall: a little thicker than the steel, so it covers that. */
+export function gate(wall: 'left' | 'right', k = 0.1): THREE.BufferGeometry {
+  const x = (wall === 'left' ? -1 : 1) * (5 + 0.047);
+  return mergeGeometries([box(x, 1.075, -1, k * 0.9, 2.15, k), box(x, 1.075, 1, k * 0.9, 2.15, k), box(x, 2.1, 0, k * 0.9, k, 2)]);
+}
+
 /** All of it in one piece. */
 export const allSteel = (k = 0.07): THREE.BufferGeometry =>
   mergeGeometries((['far', 'left', 'right', 'near', 'nearLeft', 'nearRight'] as const).map((part) => steel(part, k)));
