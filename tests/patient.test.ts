@@ -202,7 +202,7 @@ describe('taking the net', () => {
   beforeAll(() => {
     now = played(NOW, 0, 1500);
     then = played(Rules.Prompt, 0, 1500);
-  }, 120_000);
+  });
 
   test('takes a quarter less often at the top, and whoever serves gets only a little more out of it', () => {
     expect(now.taken).toBeLessThan(0.78 * then.taken);

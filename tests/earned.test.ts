@@ -109,7 +109,7 @@ describe('walking up', () => {
     // Since `Rules.Patient` there is more to it: see `patient.test.ts`.
     now = played(Rules.Prompt, 1500);
     then = played(Rules.Pinned, 1500);
-  }, 120_000);
+  });
   const up = ({ walks }: ReturnType<typeof played>, low: number, high: number): number => {
     const of = walks.filter((w) => w.z >= low && w.z < high);
     expect(of.length).toBeGreaterThan(40);

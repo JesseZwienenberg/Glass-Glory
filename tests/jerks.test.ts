@@ -81,4 +81,4 @@ test('heads, bodies, hands and rackets never jerk, and no racket goes through it
   expect(jumps).toEqual([]);
   // Over 40 matches it happens about once an hour, with a low ball right at the body, and any change to the engine can bring one of those in here.
   expect(through.length, through.join(', ')).toBeLessThan(2);
-}, 90000);
+});
