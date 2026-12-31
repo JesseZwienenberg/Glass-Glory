@@ -5,7 +5,7 @@ import { FLIES, Kind } from '../src/sim/contact.ts';
 import { contextOf, playBy } from '../src/sim/context.ts';
 import { facing, teamOf } from '../src/sim/court.ts';
 import { NOW, Rules } from '../src/sim/craft.ts';
-import { DASH, dashedAt } from '../src/sim/formation.ts';
+import { DASH, SOONER, dashedAt } from '../src/sim/formation.ts';
 import { bodyAt, type Spot } from '../src/sim/movement.ts';
 import { KICK, Flight, simulate } from '../src/sim/physics.ts';
 import { makePlayer, mindOf } from '../src/sim/players.ts';
@@ -203,7 +203,7 @@ describe('a pair whose lob is about to be smashed', () => {
         const at = bodyAt(then!, r.ctx.seats[i]!.legs, c.t, spot());
         // One in 300 sets off at the last possible moment, and is at 0.97 metres a second then.
         expect(Math.hypot(at.vx, at.vy) > 0.9 || Math.abs(at.y) < 3).toBe(true);
-        if (!r.contacts[Kind.High]!.ok) expect(Math.abs(at.y)).toBeLessThanOrEqual(DASH.past + 0.001);
+        if (!r.contacts[Kind.High]!.ok) expect(Math.abs(at.y)).toBeLessThanOrEqual(SOONER.past + 0.001);
       }
       if (runs.length !== 1) continue;
       const stays = pair.find(({ then }) => then !== runs[0]!.then)!;

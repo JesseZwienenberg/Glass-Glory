@@ -622,7 +622,8 @@ const CLOSE = 0.35;
 export function brake(b: Body): void {
   if (b.out) return;
   const room = Math.max(0, Math.abs(b.y) - CLOSE);
-  const on = -b.vy * Math.sign(b.y) * (b.delay * glideOf(b) + turnOf(b));
+  // Whoever ran on and then slows down calmly, takes longer for that.
+  const on = -b.vy * Math.sign(b.y) * (b.delay * glideOf(b) + (b.flows ? SWERVE / 3 : turnOf(b)));
   if (on > room) b.vy *= room / on;
 }
 
