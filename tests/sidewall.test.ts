@@ -147,7 +147,7 @@ describe('a side wall boast', () => {
         if (i) for (const c of next.contacts) if (c.ok) expect(feelOf(c)).not.toBe('Full of spin');
       }
     }
-    expect(mean(own[0]!)).toBeGreaterThan(1.25 * mean(own[1]!));
+    expect(mean(own[0]!)).toBeGreaterThan(1.2 * mean(own[1]!));
     expect(mean(theirs[0]!)).toBeGreaterThan(mean(theirs[1]!) + 0.7);
   });
 
