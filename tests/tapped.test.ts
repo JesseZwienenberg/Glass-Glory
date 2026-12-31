@@ -1,13 +1,16 @@
 /** Strong volleys that tell (`Rules.Tapped`): the pair at the net steps in behind them, taps a weak ball out over the side, and every next one in a row is harder to get back. */
+import * as THREE from 'three';
 import { beforeAll, describe, expect, test } from 'vitest';
-import { newFilm, shoot } from '../src/match/film.ts';
-import { chancesOf, clampTarget, describeContact, dialsOn, plainTarget, whenOf } from '../src/match/options.ts';
+import { bodyOf, dress } from '../src/data/cast.ts';
+import { ballAt, newFilm, shoot } from '../src/match/film.ts';
+import { lessonFor } from '../src/match/lessons.ts';
+import { chancesOf, clampTarget, describeContact, dialsOn, easiestOf, plainTarget, whenOf, worthWaiting } from '../src/match/options.ts';
 import { startChoice } from '../src/match/read.ts';
 import { momentsOf } from '../src/match/replay.ts';
 import { endingOf } from '../src/match/story.ts';
 import { ARM, Contact, HANGS, Kind, SHORT_OF_NET, scrambled } from '../src/sim/contact.ts';
 import { contextOf, type PointContext } from '../src/sim/context.ts';
-import { facing, teamOf } from '../src/sim/court.ts';
+import { facing, netHeight, teamOf } from '../src/sim/court.ts';
 import { NOW, Rules } from '../src/sim/craft.ts';
 import { NET, lineDepth } from '../src/sim/formation.ts';
 import { Match } from '../src/sim/match.ts';
@@ -15,8 +18,12 @@ import { makePlayer, mindOf } from '../src/sim/players.ts';
 import { decide } from '../src/sim/policy.ts';
 import { CLOSES, Rally, newChoice, type Choice } from '../src/sim/rally.ts';
 import { WORN, gauge } from '../src/sim/shots.ts';
+import type { SimPlayer } from '../src/sim/types.ts';
+import { B } from '../src/view/figure.ts';
 import { swingOf } from '../src/view/motion.ts';
+import { Troupe } from '../src/view/troupe.ts';
 import { setupFor } from './helpers.ts';
+import './on-disk.ts';
 
 const context = (rating: number): PointContext => {
   const p = (k: number) => makePlayer({ id: `t${k}`, rating });
@@ -106,11 +113,10 @@ describe('a weak ball that hangs above the net', () => {
       const [now] = chancesOf(r);
       expect(now!.best.kind).toBe(Kind.Tap);
       expect(startChoice(r, now!.ways.map((w) => w.contact))).toMatchObject({ contact: Kind.Tap, shot: 'tapout' });
-      expect(describeContact(c)).toMatch(/^(Forehand|Backhand)/);
+      expect(describeContact(c)).toMatch(/^Above the net, /);
       expect(dialsOn('tapout')).toBe(false);
       const [, y] = clampTarget(r, 'tapout', 0, 9 * facing(teamOf(r.hitter)), Kind.Tap);
       expect(Math.abs(y)).toBeLessThan(5.01);
-      expect(swingOf('tapout', c)).toBe(!c.forehand ? 'tapout' : c.z > 1.95 ? 'overhead' : 'vol');
       const mine = new Rally(r.ctx).copyFrom(r);
       mine.history = [];
       const film = newFilm(mine);
@@ -122,6 +128,69 @@ describe('a weak ball that hangs above the net', () => {
       expect(line).toContain('step in');
     }
   });
+});
+
+/** Jesse, 31 December: "he is doing a backhand tapout yet the ball is going the way as if he is doing a forehand tapout". */
+describe('the stroke of a tap out', () => {
+  /** Ways to hit it, by where the ball goes for whoever hits it: to the side of the free hand or to that of the racket, out of a jump or with a step. */
+  const sorts = { 'jump free': 0, 'jump racket': 0, 'step free': 0, 'step racket': 0 };
+
+  test('goes the same way as the ball, for right-handers and left-handers, and not through the net', () => {
+    const troupe = new Troupe();
+    const lefts = [false, true, false, true];
+    troupe.cast(['a', 'b', 'c', 'd'].map((id, i) => dress(id, bodyOf(id), i < 2)), lefts, () => ({ group: new THREE.Group(), leave: () => {} }));
+    const p = (k: number): SimPlayer => ({ ...makePlayer({ id: `t${k}`, rating: 0 }), leftHanded: lefts[k]! });
+    const ctx = contextOf([{ players: [p(0), p(1)], chemistry: 0.5, tactic: 'balanced' }, { players: [p(2), p(3)], chemistry: 0.5, tactic: 'balanced' }], mindOf);
+    for (let seed = 1; Math.min(...Object.values(sorts)) < 5; seed++) {
+      expect(seed).toBeLessThan(4000);
+      const r = new Rally(ctx).start(seed, seed % 4, seed % 2 === 0);
+      r.history = [];
+      const film = newFilm(r);
+      while (!r.over) shoot(film, r, { ...decide(r, newChoice()) });
+      for (const s of film.strokes) {
+        if (s.shot !== 'tapout') continue;
+        const c = s.contact;
+        const [own, left] = [facing(teamOf(s.hitter)), lefts[s.hitter]!];
+        // Along the scene's x axis, from the net to where it comes down.
+        const goes = Math.sign(s.path.marks[0]!.x - c.x);
+        const free = goes * own < 0 !== left;
+        const sort = `${c.kind === Kind.Tap ? 'step' : 'jump'} ${free ? 'free' : 'racket'}` as keyof typeof sorts;
+        if (sorts[sort]++ >= 8) continue;
+        expect(swingOf('tapout', c, null, left)).toBe(free ? 'fhtap' : 'tapout');
+        const { bones, dims } = troupe.actors[s.hitter]!.figure;
+        const on = (much: number): THREE.Vector3 => new THREE.Vector3(0, dims.sweet * much, 0).applyMatrix4(bones[B.racket]!.matrixWorld);
+        const from = new THREE.Vector3();
+        for (let k = -50; k <= 30; k++) {
+          const [, x, y, z] = ballAt(film, s.at + k / 60);
+          troupe.update(film, s.at + k / 60, 1 / 60, { x, y: z, z: -y });
+          if (k === 0) expect(from.copy(on(1)).distanceTo(new THREE.Vector3(c.x, c.z, -c.y))).toBeLessThan(0.02);
+          if (k === 15) expect((on(1).x - from.x) * goes, `${sort} ${seed}`).toBeGreaterThan(0.05);
+          for (const end of [on(0), on(1), on(1.45)]) if (end.y < netHeight(end.x)) expect(end.z * own, `${sort} ${seed}`).toBeGreaterThan(0);
+        }
+      }
+    }
+  });
+});
+
+/** Test 27: one in six was never offered, because there is little time for it and the same ball is easier off my own back glass. */
+test('time always stops for it, also with hardly any time, and nobody is told to wait then', () => {
+  let [seen, hasty] = [0, 0];
+  for (const [rating, n] of [[0, 700], [3, 900]] as const) {
+    balls(rating, n, (r) => {
+      if (!tapOf(r).ok || r.isReturn) return;
+      const all = chancesOf(r);
+      const worth = worthWaiting(all);
+      expect(worth[0]!.best.kind).toBe(Kind.Tap);
+      expect(easiestOf(all).best.kind).toBe(Kind.Tap);
+      seen++;
+      if (tapOf(r).comfort < 0.25 && all.some((c) => c.best.comfort > tapOf(r).comfort + 0.15)) hasty++;
+      const { ways } = worth[0]!;
+      const lesson = lessonFor({ rally: r, ways, choice: startChoice(r, ways.map((w) => w.contact)), later: true, quiz: false }, ['serve', 'aim', 'shot', 'danger', 'power']);
+      expect(lesson?.id).not.toBe('later');
+    });
+  }
+  expect(seen).toBeGreaterThan(80);
+  expect(hasty).toBeGreaterThan(10);
 });
 
 describe('behind a strong volley', () => {

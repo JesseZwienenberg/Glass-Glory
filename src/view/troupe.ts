@@ -839,7 +839,7 @@ function strokesNear(film: Film, t: number, seat = -1): Near[] {
     if (t - s.at > 1.2 || (seat >= 0 && s.hitter !== seat)) continue;
     const c = s.contact;
     const down = s.path.marks[0];
-    const kind = swingOf(s.shot, c, s.trick);
+    const kind = swingOf(s.shot, c, s.trick, film.left[s.hitter]);
     const at = toScene(c.x, c.y, c.z);
     const since = k > 0 && s.shot !== 'serve' ? s.at - film.strokes[k - 1]!.at : 9;
     const lunge = lungeOf(film, c, s.hitter, at, s.at);
@@ -864,7 +864,7 @@ function strokesNear(film: Film, t: number, seat = -1): Near[] {
     const last = film.strokes.at(-1);
     const serve = c.kind === Kind.Serve;
     const at = serve ? t + 9 : (last?.at ?? 0) + c.t;
-    const kind = serve ? 'serve' : c.kind === Kind.Overhead || (c.kind === Kind.High && !c.walls) ? 'bandeja' : swingOf(c.barely ? 'touch' : LIKELY[c.kind] ?? 'ground', c);
+    const kind = serve ? 'serve' : c.kind === Kind.Overhead || (c.kind === Kind.High && !c.walls) ? 'bandeja' : swingOf(c.barely ? 'touch' : LIKELY[c.kind] ?? 'ground', c, null, film.left[p.hitter]);
     const spot3 = toScene(c.x, c.y, c.z);
     const lunge = lungeOf(film, c, p.hitter, spot3, at);
     out.push({
