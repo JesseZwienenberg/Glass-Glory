@@ -302,6 +302,8 @@ const AT_FENCE = 4;
 const PAST_GATE = 2.6;
 /** Whoever had run in for it does run out after it, and is still this many metres short when it lands. */
 const SHORT_OF = 1.7;
+/** When both have run in for a smash that comes home, whoever is nearer goes for it, and the other one stops this many metres beside them. */
+const BESIDE = 1.6;
 /** Seconds after the ball is dead before that sinks in, and to run out. */
 const SINKS_IN = 0.08;
 const REST = 0.6;
@@ -374,8 +376,12 @@ function chase(film: Film, r: Rally, s: Stroke, seats: readonly number[]): void 
     const off = offs[seat];
     return { seat, b, off, homeX, across, time: (off?.since ?? 0) + timeToReach(off ?? b, film.legs[seat]!, x, y) + (across ? THEIRS : 0) };
   });
-  const first = runs.find((q) => q.seat === follower) ?? runs.reduce((p, q) => (q.time < p.time ? q : p));
+  const bothIn = gone !== null && runs.length === 2 && runs.every((q) => awaits(kick, q.b));
+  const first = runs.find((q) => q.seat === follower) ?? runs.reduce((p, q) => ((bothIn ? Math.abs(q.b.x - x) < Math.abs(p.b.x - x) : q.time < p.time) ? q : p));
   if (gone) {
+    const { b: beside } = runs.find((q) => q !== first) ?? first;
+    // They would both go along with it to the same place.
+    if (beside !== first.b && !beside.steered && awaits(kick, beside) && Math.abs(beside.tx - x) < BESIDE) beside.tx = Math.max(-4.4, Math.min(4.4, x + (Math.sign(beside.x - x) || 1) * BESIDE));
     const late = (first.off?.since ?? 0) >= gone.t;
     film.over!.chaser = late ? -1 : first.seat;
     for (const { seat, b, off } of runs) {
