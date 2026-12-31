@@ -77,7 +77,8 @@ export function hurrySays(r: Rally, ch: Choice): string {
   return away ? 'No time to swing. Straight back where it came from is the safest.' : 'No time to swing: you can only block it.';
 }
 
-const WAYS = ['overhead', 'out of the air', 'after the bounce', 'off the glass', 'high after the bounce', '', 'once it is out of the court', 'off your own back glass', 'between the legs', 'out of a jump', 'once it is past the net'];
+/** When a ball is taken, in the order of `Kind`. */
+export const WAYS = ['overhead', 'out of the air', 'after the bounce', 'off the glass', 'high after the bounce', '', 'once it is out of the court', 'off your own back glass', 'between the legs', 'out of a jump', 'once it is past the net', 'right behind the net'];
 
 /** "Low lob, deep on Ruben's side" */
 export function describe(c: Choice, team: number, n: Names): string {
@@ -212,6 +213,13 @@ export function explain(j: Judgement, n: Names, r: Rally): string {
     if (smash) return say(`${name}'s ${smash.attribute === 'smash' ? 'smash' : 'overhead'} is their best shot and you fed it`);
     if (a.choice.shot === 'lob' && Math.abs(a.choice.ty) < 7.4) return say(`the lob was too short, and ${flaw.text}`);
   }
+  // Before what follows from it, such as a ball that they take off the glass or have all the time for: this is what to do about it.
+  const [stands, open] = [nearestTo(r, a.choice), nearestTo(r, b.choice)];
+  if (stands && open && stands.away < STANDS && open.away > stands.away + STEP && (!flaw || (flaw.kind === 'reach' && a.after.glass > 0.5))) {
+    const runs = answerer(b, n);
+    const other = runs.name === null ? 'nobody does where the better one goes' : runs.seat === stands.seat ? 'would have to run for the better one' : `the better one makes ${runs.name} run`;
+    return say(`${n.names[stands.seat]} already stands there, and ${other}`);
+  }
   if (flaw) return say(flaw.text);
   if (a.choice.contact !== b.choice.contact) {
     const later = r.contacts[b.choice.contact]!.t > r.contacts[a.choice.contact]!.t;
@@ -223,24 +231,27 @@ export function explain(j: Judgement, n: Names, r: Rally): string {
     const { name } = answerer(a, n);
     return say(name ? `it lands in ${name}'s hands with time to spare` : 'they have all the time they need for the answer');
   }
-  const stands = standsThere(r, a.choice);
-  if (stands >= 0 && b.choice.shot === 'volley' && standsThere(r, b.choice) < 0) return say(`${n.names[stands]} already stands there, and would have to run for the better one`);
   if (!Number.isNaN(b.choice.px) && lineOf(a.choice) !== lineOf(b.choice) && lineOf(b.choice) === 'net') return say('it leaves the net to them');
   // It costs a little time, so it only explains what nothing else does.
   if (foresee(r, a.choice) === 'expected' && foresee(r, b.choice) !== 'expected') return say('they were waiting for it there, because you play it a lot');
   return say('it asks them nothing difficult');
 }
 
-/** The opponent at the back who hardly has to move for a volley that goes there, or -1. */
-function standsThere(r: Rally, ch: Choice): number {
-  if (ch.shot !== 'volley') return -1;
+/** The opponent at the back who is nearest to where a volley goes, and how far to the side it is for them. */
+function nearestTo(r: Rally, ch: Choice): { seat: number; away: number } | null {
+  if (ch.shot !== 'volley') return null;
   const first = teamOf(r.hitter) === 0 ? 2 : 0;
-  const at = [first, first + 1].map((i) => r.bodyOf(i, r.contacts[ch.contact]!.t));
-  const k = Math.abs(at[0]!.x - ch.tx) < Math.abs(at[1]!.x - ch.tx) ? 0 : 1;
-  return Math.abs(at[k]!.y) > 5.5 && Math.abs(at[k]!.x - ch.tx) < STANDS ? first + k : -1;
+  const [one, two] = [first, first + 1].map((seat) => {
+    const { x, y } = r.bodyOf(seat, r.contacts[ch.contact]!.t);
+    return { seat, away: Math.abs(x - ch.tx), y };
+  }) as [{ seat: number; away: number; y: number }, { seat: number; away: number; y: number }];
+  const near = one.away < two.away ? one : two;
+  return Math.abs(near.y) > 5.5 ? near : null;
 }
 /** Metres across the court that are only a step. */
 const STANDS = 1.2;
+/** So much further is the better one at least, or it is about something else. */
+const STEP = 0.8;
 
 /** Who plays most of the answers to this ball. No name when they share them. */
 export function answerer(w: Weighed, n: Names): { seat: number; name: string | null } {

@@ -876,3 +876,9 @@ One line each: what was chosen, and why.
 - **Whoever would still be 7 metres from the net when it is hit stays** (`SOONER.past`, 6 before): with 7.4 one in 250 smashes was caught at the net by somebody who was still that far away.
 - **Weaker players take a bit longer to set off** (`EAGER.green`, up to 0.4 seconds): they read a smash later, and at level 6 it still looks like a level 6.
 - **It takes the runner a bit longer to turn for the gate** (`EAGER.late`): more of them run in now, and without that more smashes over the side were fetched. A smash is the reward for a bad lob and has to stay that.
+
+## The coach says that somebody already stood there (Rules 63, words only)
+
+- **"Ruben already stands there" goes before "it lands in their hands" and "can play it off the glass"** (`explain`): those follow from it, and only this one says what to do about it. A fresh test found it in 2 of 107 wrong volleys; aimed on purpose at whoever stands there it is now 6 in 10. A volley that misses, or feeds a smash or somebody at the net, still says that first.
+- **It only counts when the better one goes at least 0.8 m further from them** (`STEP`), or the reason is something else. Who runs for the better one is whoever mostly answers it; when they share that, it says that nobody stands there.
+- **A tap out is taken "right behind the net"**: that way of taking a ball was new in Rules 61 and had no words, so the coach said "Better, undefined: a tap out". A test counts the words now.
