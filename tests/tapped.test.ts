@@ -141,8 +141,8 @@ describe('the stroke of a tap out', () => {
     troupe.cast(['a', 'b', 'c', 'd'].map((id, i) => dress(id, bodyOf(id), i < 2)), lefts, () => ({ group: new THREE.Group(), leave: () => {} }));
     const p = (k: number): SimPlayer => ({ ...makePlayer({ id: `t${k}`, rating: 0 }), leftHanded: lefts[k]! });
     const ctx = contextOf([{ players: [p(0), p(1)], chemistry: 0.5, tactic: 'balanced' }, { players: [p(2), p(3)], chemistry: 0.5, tactic: 'balanced' }], mindOf);
-    for (let seed = 1; Math.min(...Object.values(sorts)) < 5; seed++) {
-      expect(seed).toBeLessThan(9000);
+    for (let seed = 1; Math.min(...Object.values(sorts)) < 4; seed++) {
+      expect(seed).toBeLessThan(8000);
       const r = new Rally(ctx).start(seed, seed % 4, seed % 2 === 0);
       r.history = [];
       const film = newFilm(r);

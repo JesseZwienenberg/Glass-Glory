@@ -20,7 +20,9 @@ import { Rng } from '../src/sim/rng.ts';
 import { flightTime, gateAim, intoNet, legalShots, newStroke, spreadFactor, spreadOf, strokeOf } from '../src/sim/shots.ts';
 import type { Shot, SimPlayer } from '../src/sim/types.ts';
 import { closes, type Step } from '../src/view/between.ts';
-import { backIn, clear, gateway, wayBack } from '../src/view/gate.ts';
+import { pastPost } from '../src/view/dash.ts';
+import { clear, doorstep } from '../src/view/gate.ts';
+import { wrap } from '../src/view/space.ts';
 import { Troupe } from '../src/view/troupe.ts';
 import { setupFor } from './helpers.ts';
 import './on-disk.ts';
@@ -277,8 +279,8 @@ describe('who goes after it', () => {
           // Whoever had run in for it does go after it and is just too late, see `Rules.Follow`.
           const follows = awaits(true, s.after[seat]!);
           if (!s.after[seat]!.out && !follows) expect(b.out ?? false).toBe(false);
-          // Once it is dead they may run on to it.
-          if (z < 1.8 && (!follows || t < s.path.dead)) expect(Math.hypot(b.x - x, b.y - y)).toBeGreaterThan(follows ? 0.95 : 1.4);
+          // Once it is dead they may run on to it, and the others walk away past it.
+          if (z < 1.8 && (!follows || t < s.path.dead)) expect(Math.hypot(b.x - x, b.y - y)).toBeGreaterThan(follows ? 0.95 : t < s.path.dead ? 1.4 : 1.2);
         }
       }
     }
@@ -361,19 +363,19 @@ describe('the bodies on screen', () => {
   test('go back in through their own gate, with steps and not with jumps', () => {
     for (const end of [1, -1]) for (const from of [{ x: 7, z: 4 * end }, { x: -9, z: -3 * end }, { x: 6, z: 9 * end }]) {
       const to = { x: 1, z: 5 * end };
-      const long = wayBack(from, to);
-      let p = backIn(from, to, 0);
-      expect(p).toEqual(from);
-      for (let k = 0.01; k <= 1; k += 0.01) {
-        const q = backIn(from, to, k);
-        expect(Math.hypot(q.x - p.x, q.z - p.z)).toBeLessThan(0.011 * long);
+      const way = [from, ...pastPost(from, to, end, false)];
+      expect(way.at(-1)).toEqual(to);
+      way.slice(1).forEach((q, i) => {
+        const p = way[i]!;
+        expect(Math.hypot(q.x - p.x, q.z - p.z)).toBeLessThan(0.5);
         if (Math.abs(p.x) > HALF_WIDTH !== Math.abs(q.x) > HALF_WIDTH) {
           expect(Math.abs(q.z)).toBeLessThan(GATE);
           expect(q.z * end).toBeGreaterThan(0);
         }
-        p = q;
-      }
-      expect(Math.hypot(p.x - to.x, p.z - to.z)).toBeLessThan(0.02 * long);
+        // And nowhere a corner.
+        const o = way[i - 1];
+        if (o) expect(Math.abs(wrap(Math.atan2(q.x - p.x, q.z - p.z) - Math.atan2(p.x - o.x, p.z - o.z)))).toBeLessThan(0.8);
+      });
     }
   });
 
@@ -389,9 +391,8 @@ describe('the bodies on screen', () => {
     }
     expect(clear({ x: 5.2, z: 0 }, true).x).toBeGreaterThan(5.22);
     for (const side of [1, -1]) for (const end of [1, -1]) {
-      const [a, b] = gateway(side, end);
-      expect(clear(a, true)).toEqual(a);
-      expect(clear(b, false)).toEqual(b);
+      const p = doorstep(side, end);
+      expect(clear(p, false)).toEqual(p);
     }
   });
 

@@ -315,7 +315,8 @@ describe('a body on court', () => {
       const wins = over!.winner === teamOf(seat);
       const mate = troupe.actors[seat + 1]!;
       if (wins) {
-        expect(Math.hypot(cue.vx, cue.vz)).toBeLessThan(5);
+        // Also not when the walk to the next point begins: 3.6 at the most.
+        expect(Math.hypot(cue.vx, cue.vz)).toBeLessThan(4);
         // Nobody jumps. On the toes of a jog the hips come up a little: 4 centimetres in nearly every film, and 9 in 1 of 330.
         const hips = new THREE.Vector3().setFromMatrixPosition(figure.bones[B.pelvis]!.matrixWorld).y;
         expect(hips).toBeLessThan(figure.dims.hipY + 0.1);

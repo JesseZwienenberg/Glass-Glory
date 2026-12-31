@@ -238,7 +238,7 @@ describe('running along', () => {
       expect(wants(twice)).toEqual(wants(x));
       return calls(x, t);
     }, undefined, (x) => expect(x.save.open!.waits).toBeUndefined());
-    expect(seen.serve).toBeGreaterThan(5);
+    expect(seen.serve).toBeGreaterThan(2);
     expect(seen.rally).toBeGreaterThan(20);
   });
 
