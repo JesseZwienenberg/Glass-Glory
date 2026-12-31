@@ -1,7 +1,7 @@
 /** One smash with one bar of topspin, from flat to a kick that leaves over the side. */
 import { describe, expect, test } from 'vitest';
 import { listed, plainTarget, runnersOf, shotsAt, spinOf, waysOf } from '../src/match/options.ts';
-import { FINISH, FLAT, KICK, barOf, buttonOf, climbOf, comesHome, homeOf, mostBar, punishes, smashNote, smashSays, smashTarget, turnBar, withBar } from '../src/match/smash.ts';
+import { FINISH, FLAT, KICK, barOf, buttonOf, climbOf, comesHome, homeOf, mostBar, overNetOf, punishes, smashNote, smashSays, smashTarget, turnBar, withBar } from '../src/match/smash.ts';
 import { startChoice } from '../src/match/read.ts';
 import { FLIES, Kind } from '../src/sim/contact.ts';
 import { contextOf, playBy } from '../src/sim/context.ts';
@@ -247,7 +247,7 @@ test('stands ready as the one that wins the point: home, out over the side where
     if (homeOf(r, c) === 'does' && c.power === 1) {
       seen.home++;
       expect(barOf(c)).toBeCloseTo(KICK, 6);
-      expect(runs.length === 0 || far < FINISH.near).toBe(true);
+      expect(runs.length === 0 || overNetOf(r, at) >= FINISH.over).toBe(true);
       // It stays straight on while I turn the spin off it.
       expect(turnBar(r, c, FLAT, false)).toMatchObject({ shot: 'smash', tx: c.tx, ty: c.ty });
     } else if (runs.length < 2) {
@@ -256,7 +256,7 @@ test('stands ready as the one that wins the point: home, out over the side where
       expect(c.power).toBe(FINISH.out);
       if (homeOf(r, c) === 'out') says++;
       if (runs.length) expect(Math.sign(c.tx)).toBe(-runs[0]!);
-      if (runs.length && comesHome(r, at, FINISH.sure)) expect(far).toBeGreaterThanOrEqual(FINISH.near);
+      if (runs.length) expect(overNetOf(r, at)).toBeLessThan(FINISH.over);
     } else {
       seen.flat++;
       expect([barOf(c), c.power]).toEqual([FLAT, 1]);

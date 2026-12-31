@@ -65,18 +65,25 @@ function sideShot(r: Rally, contact: ContactKind, power: number): Choice {
 /** And whether that one jumps out over the side. */
 export const goesOut = (r: Rally, contact: ContactKind, power = 1): boolean => r.ctx.physics.homes && mostBar(r, contact) === 1 && perfectFlight(r, sideShot(r, contact, power)).leftT < Infinity;
 
-/** How a smash stands ready that can win the point at once: `near` is up to how many metres from the net one of them who runs in is too late for a ball that flies home, `out` how hard one over the side goes and `far` from where they stand waiting for that one as well. */
-export const FINISH = { sure: 0.5, near: 3.5, out: 0.75, far: 7 };
+/** How high my hardest one that flies home is when it is over the net again, in metres. 0 when it doesn't get there. */
+export function overNetOf(r: Rally, contact: ContactKind): number {
+  if (!r.ctx.physics.homes || mostBar(r, contact) < 1) return 0;
+  const { backT, t, z, n } = perfectFlight(r, homeShot(r, contact, 1));
+  return backT < Infinity ? z[t.subarray(0, n).findIndex((at) => at >= backT)] ?? 0 : 0;
+}
+
+/** How a smash stands ready that can win the point at once: `over` is how high over the net one that flies home goes over whoever runs in, in metres, `out` how hard one over the side goes and `far` from where they stand waiting for that one as well. */
+export const FINISH = { sure: 0.5, over: 3.3, out: 0.75, far: 7 };
 /**
  * The smash that stands ready when I have the time for a hard one, and nothing when it wins no more than a flat one. Only when one at half power would get there as well, because then this one nearly always does.
- * When nobody runs in, or I am right at the net, it flies home. When one of them runs in, they take that one at the net from further away, so it goes out over the other side. When both do, it is hard and flat.
+ * When nobody runs in, or when it flies over whoever does, it flies home. When it comes low enough for the one who runs in, it goes out over the other side. When both do, it is hard and flat.
  */
 export function punishes(r: Rally, contact: ContactKind): Choice | null {
   const runs = runnersOf(r).length;
   const far = Math.abs(r.contacts[contact]!.y);
   if (far > FINISH.far) return null;
   const home = comesHome(r, contact, FINISH.sure);
-  if (home && (runs === 0 || far < FINISH.near)) return homeShot(r, contact, 1);
+  if (runs === 0 ? home : overNetOf(r, contact) >= FINISH.over) return homeShot(r, contact, 1);
   if (runs < 2) return home || goesOut(r, contact, FINISH.sure) ? sideShot(r, contact, FINISH.out) : null;
   if (!home) return null;
   const [tx, ty] = smashTarget(r, contact, FLAT);

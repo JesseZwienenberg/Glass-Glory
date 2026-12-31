@@ -133,15 +133,14 @@ So a bad lob costs more at the top, and a good one costs nothing extra at any le
 
 On the screen two things follow from this. A kick that I don't aim myself goes over the side where nobody is running to the net (`runsTo` in `options.ts`), because whoever runs in goes out through the gate after it. A hard one from 4 to 5 metres, with time for it, wins 83 points in 100 there and 62 on the side of the runner. And when a smash home is over the net again it is gone: whoever could not see it in time stays where they are, and whoever runs for it stops (`homeOver` in `film.ts`). Before that they set off for the place where it died on the other side, mirrored to their own: often their own back corner.
 
-Which smash wins the point depends more on who runs in than on the distance. Points won in 100 at level 0, with time for it (level 1 gives the same picture):
+Which smash wins the point depends on who runs in, and since `Rules.Returns` on how high the one that flies home is when it is over the net again (`overNetOf` in `src/match/smash.ts`), because over their head it is gone. Points won in 100 at level 0, with one of them on their way in (levels 1 and 2 give the same picture, only fewer of theirs get that high):
 
-| Who runs in | Hard and home | Hard over the side where nobody runs in |
-| --- | --- | --- |
-| Nobody, up to 7 m from the net | 90 to 98 | 77 to 88 |
-| One, up to 3.5 m from the net | 82 to 91 | 82 to 87 |
-| One, at 4, 4.5 and 5 m | 75, 68, 54 | 86, 83, 85 |
+| Metres over the net | 2.6 to 3 | 3 to 3.2 | 3.2 to 3.4 | 3.4 to 3.6 | 3.6 to 4 | higher |
+| --- | --- | --- | --- | --- | --- | --- |
+| Hard and home | 31 | 64 | 81 | 91 | 97 | 99 |
+| Hard over the side where nobody runs in | 63 | 71 | 80 | 84 | 83 | 82 |
 
-A smash home that is hit from further back is slower when it comes over the net again, so the one who stands there has it. With both on their way in, home is best up to 3.5 metres and hard and flat after that (81 against 65 at 4 metres). What stands ready on the screen follows this table (`punishes` and `FINISH` in `src/match/smash.ts`): it wins within 4 points in 100 of what the computer players pick. In whole points played by hand with what stands ready, level 0 wins 43 in 100 (38 before), and 66 of the ones with a smash in them (52).
+That is 4 metres high from right at the net, 3.6 from 4 to 5 metres and 3.2 from 5 to 6. With nobody on their way in, home is best up to 6 metres from the net, and with both of them it is home when it goes over them and hard and flat when it doesn't (90 against 76 at 3.4 to 3.6 metres high, 70 against 78 below that). What stands ready on the screen follows this (`punishes` and `FINISH.over` in `src/match/smash.ts`): it wins at least as much as what the computer players pick. In whole points played by hand with what stands ready, level 0 wins 45 in 100, and 75 of the ones with a smash in them (43 and 70 before).
 
 The weights of everything were trained again too (`npm run train`). They were no better: the ones of before win 52, 53, 50, 50, 49 and 49 points in 100 against them at levels 0, 1, 2, 4, 6 and 7.6. So they stayed, and only the overheads are new.
 
@@ -176,22 +175,23 @@ At level 0 whoever has run in now gets to 16 of 100 on the far side and 86 on th
 
 - **How far it comes depends on how hard it goes in** (`KICK.home` in `physics.ts`; `KICK_BEFORE` for older points). It takes a little less to bring it home (`from`), it comes off slower (`back`, 9 m/s) and higher (`up`), and every m/s above `usual` adds to both (`harder`). So the one from right at the net flies over whoever has run in and comes down halfway the smasher's own side, and the one from halfway up the court comes lower and shorter. It is back over the net 1.8 to 2 seconds after the hit, and that is still too soon for anybody at the back (`FLIES`).
 - **The best have the arm for it from there** (`LOADED.more` in `shots.ts`: 12% more speed on a ball that they are completely ready for, 5% before). Peak speeds are 144 to 158 km/h close to the net and 133 from 5 to 6 metres. Without time nothing changes, and nothing from level 3 on.
-- **Whoever has run in jumps for it**: 5.8 times in 100 points instead of 3.3. When it sails just over them they jump all the same (`SAILS` in `troupe.ts`), at the moment that it passes and not after it (`GONE`).
+- **Whoever has run in jumps for it**: 5.3 times in 100 points instead of 3. When it sails just over them they jump all the same (`SAILS` in `troupe.ts`), at the moment that it passes and not after it (`GONE`).
+- **Over the side it stays what it was** (`KICK.out`: `usual` and `harder`): with that arm and the old numbers a por tres came down too far past the gate, and only the lob was left for whoever fetched it 7 times in 10. Now it is 6 in 10 again, with 20 in 100 right at the gate and 64 past it. Count with `gate.ts` from `levels/checks/returns`.
 - **The turf holds it** (`roll` in `film.ts`, only in the picture): all its topspin has become backspin by then, so it nearly stops where it comes down, and it doesn't roll on into their own back glass.
 
 What becomes of a smash that they have time for (`unready` below 0.25), at level 0, before and now (8,000 points each):
 
 | Metres from the net | up to 3 | 3 to 4 | 4 to 5 | 5 to 6 | 6 to 7 | 7 to 8 |
 | --- | --- | --- | --- | --- | --- | --- |
-| Smashed, in 100 | 87 / 94 | 88 / 93 | 88 / 94 | 77 / 90 | 48 / 64 | 43 / 59 |
-| Flies home when nobody touches it | 38 / 58 | 40 / 57 | 35 / 54 | 29 / 54 | 11 / 42 | 4 / 12 |
-| Flies out over the side | 57 / 39 | 54 / 41 | 55 / 41 | 50 / 35 | 39 / 32 | 30 / 25 |
-| One that comes home lands so far behind the net | 9.6 / 5.7 | 9.6 / 5.5 | 8.6 / 5.0 | 7.0 / 4.3 | 3.6 / 3.9 | 1.7 / 2.7 |
+| Smashed, in 100 | 87 / 94 | 88 / 93 | 88 / 94 | 77 / 89 | 48 / 64 | 43 / 53 |
+| Flies home when nobody touches it | 38 / 61 | 40 / 57 | 35 / 55 | 29 / 54 | 11 / 40 | 4 / 12 |
+| Flies out over the side | 57 / 36 | 54 / 40 | 55 / 40 | 50 / 34 | 39 / 32 | 30 / 24 |
+| One that comes home lands so far behind the net | 9.6 / 5.7 | 9.6 / 5.5 | 8.6 / 5.0 | 7.0 / 4.4 | 3.6 / 3.8 | 1.7 / 3.2 |
 | And flies straight into their own back glass | 59 / 0 | 41 / 0 | 12 / 0 | 1 / 0 | 0 / 0 | 0 / 0 |
-| Somebody still gets a racket to that one | 15 / 2 | 26 / 13 | 45 / 26 | 62 / 49 | 77 / 73 | 100 / 81 |
-| Points won with the smash | 87 / 92 | 85 / 90 | 79 / 85 | 71 / 78 | 62 / 66 | 50 / 52 |
+| Somebody still gets a racket to that one | 15 / 2 | 26 / 13 | 45 / 27 | 62 / 49 | 77 / 75 | 100 / 62 |
+| Points won with the smash | 87 / 94 | 85 / 89 | 79 / 85 | 71 / 76 | 62 / 64 | 50 / 53 |
 
-There are as many smashes as before (100 in 100 points), 40 of them end the point at once (33), and a smash wins 74 points in 100 (70). The one that comes home from 5 to 7.5 metres is touched by nobody 42 times in 100, blocked before the glass 27 times and caught in a jump at the net 27 times (16). A lob that lands 6 to 7 metres from the net loses 84 points in 100 (76), one between 7 and 8 metres 71 (65), and behind that it stays 60 and 51 (61 and 50): a good lob is worth what it was. At level 3 a smash wins 61 points in 100 (60), at level 5 the same. Styles win 48 to 51 points in 100 at levels 0 and 3, and the friendly pairs are an even match (49 to 50) at level 0. The overheads were trained again (`npm run train:overheads`). The new weights were as good (50.5, 49.5, 50.5 and 50.1 in 100 at levels 0, 1, 3 and 5) and smashed a sixth less, so the ones of before stayed. Count with `see.ts` from `levels/checks/returns` on the project files, and look at it with `watch.cjs`.
+There are as many smashes as before (100 in 100 points), 40 of them end the point at once (33), and a smash wins 73 points in 100 (70). The one that comes home from 5 to 7.5 metres is touched by nobody 42 times in 100, blocked before the glass 27 times and caught in a jump at the net 27 times (16). A lob that lands 6 to 7 metres from the net loses 84 points in 100 (76), one between 7 and 8 metres 71 (65), and behind that it stays 60 and 51 (61 and 50): a good lob is worth what it was. At level 3 a smash wins 61 points in 100 (60), at level 5 the same. Styles win 48 to 51 points in 100 at levels 0 and 3, and the friendly pairs are an even match (49 to 50) at level 0. The overheads were trained again (`npm run train:overheads`). The new weights were as good (50.5, 49.5, 50.5 and 50.1 in 100 at levels 0, 1, 3 and 5) and smashed a sixth less, so the ones of before stayed. Count with `see.ts` from `levels/checks/returns` on the project files, and look at it with `watch.cjs`.
 
 **A smash at whoever is at the back is blocked before the glass, or left for after it** (Jesse, 29 December, with a film: "you either block it before the glass, or you run forward and try to catch the smash at the net. But doing a back wall boast like this basically never happens"; `Rules.Braced`). A limit like that had been tried before and had ended the point at once, because there was no other way to play such a ball: at the feet of whoever is at the back it is too fast for a stroke (`lateFor`), so a boast half a second after the hit was the only thing left. At level 0 that was one in every five points. Now two things go together:
 
@@ -444,7 +444,7 @@ Measured with full smashes by hand from within 4.5 m, 350 balls a level that fly
 
 How often they do one of the three takes practice (`PRACTICE` in `movement.ts`, since `Rules.Practice`): whoever is not among the best needs up to half a second more than it takes to get there (`Legs.unsure`), and from level 4 on hardly anybody knows how. When a level 0 smashes at them, a level 0 does it for 54 of 100 such balls, level 1 for 31, level 2 for 27, level 3 for 23, level 4 for 5 and level 4.5 never. Before that it was 43 at level 3 and still 34 at level 5. Whoever doesn't make it can still hit the ball like any other one off the glass.
 
-That was with kicks that took 2.5 seconds to get back to the net. Since `Rules.Home` it is 1.4, higher over the net, and whoever wants it has to be there already (`DASH`). On smashes like these, 65 a level: nobody gets there in 79, 75, 63 and 56 of 100 at levels 0 to 3, and the smasher wins 89, 83, 77 and 75. Whoever does get there does the same things with it as in the table, and wins about as often with them.
+That was with kicks that took 2.5 seconds to get back to the net. Since `Rules.Home` it is 1.4 (1.8 to 2 since `Rules.Returns`), higher over the net, and whoever wants it has to be there already (`DASH`). On smashes like these, 65 a level: nobody gets there in 79, 75, 63 and 56 of 100 at levels 0 to 3, and the smasher wins 89, 83, 77 and 75. Whoever does get there does the same things with it as in the table, and wins about as often with them.
 
 Computer players do this among themselves now as well: at level 0 six smashes in 100 points come home untouched, at level 2 three and at level 4 hardly any. Before that it was one in three or four matches.
 
