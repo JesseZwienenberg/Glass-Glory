@@ -151,9 +151,11 @@ export const Rules = {
   Returns: 59,
   /** The best players think of nearly every shot there is, hardly misjudge any and see an option as a whole instead of by a rule of thumb: see `insight.ts` and `SHARP`. */
   Sharp: 60,
+  /** A weak ball that hangs above the net is one to step in for: whoever stands at the net meets it right behind it, before it drops, and taps it down and out over the side. See `HANGS`. */
+  Tapped: 61,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
-export const NOW: Rules = Rules.Sharp;
+export const NOW: Rules = Rules.Tapped;
 
 /** The average attribute of a level 8 and of the very best, a level 0. */
 const NOVICE = 41;

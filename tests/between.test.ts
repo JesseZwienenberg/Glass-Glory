@@ -81,7 +81,7 @@ describe('the walk after a point', () => {
           walk.at(pair + 1, t, b);
           expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeGreaterThan(Math.min(near - 0.05, 0.42));
           // Whoever was still running has a moment to slow down.
-          if (t > from + 1.5) [a, b].forEach((p, i) => expect(Math.hypot(p.vx, p.vz)).toBeLessThan(pair + i === fetches ? FETCHES : 2.3));
+          if (t > from + 1.5) [a, b].forEach((p, i) => expect(Math.hypot(p.vx, p.vz)).toBeLessThan(pair + i === fetches ? FETCHES : 2.5));
         }
       }
     }

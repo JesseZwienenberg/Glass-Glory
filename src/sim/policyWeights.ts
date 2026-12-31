@@ -117,6 +117,7 @@ export const WEIGHTS: {
     0,
     0,
     0,
+    0,
     0
   ]
 };

@@ -909,10 +909,13 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean): Reaching['to'] {
 
   // Hands. The one with the racket is where the handle is.
   const ys = (y: number): number => y * hs - low + hop + key.low * D.s;
-  /** In a stroke a hand is as high as it says, and otherwise it goes down with the body. Whoever comes up from the floor, or goes down to a ball there, goes from one to the other. */
-  const exact = inSwing > 0 ? mix(1, smooth(inSwing), heading.startsWith('feed') ? 1 : smooth(stoop / 0.3)) : 0;
+  /**
+   * In a stroke a hand is as high as it says, and otherwise it goes down and up with the body. It goes from one to the other bit by bit, slowest for whoever comes up from the floor or goes down to a ball there.
+   * A short swing at a high ball starts in the middle of a hop, and without this the racket was half a metre lower in one picture.
+   */
+  const exact = smooth(inSwing / mix(0.5, 1, heading.startsWith('feed') ? 1 : smooth(stoop / 0.3)));
   const high = (y: number, hops: number): number => mix(ys(y) - key.low * D.s * 0.6, y * hs + hop * hops, exact);
-  j.handR.set(key.r[0] * D.s, high(key.r[1], mix(key.r[1] > 1.4 ? 0 : 1 - missed.much, 1 - missed.much, trained)), key.r[2] * D.s);
+  j.handR.set(key.r[0] * D.s, high(key.r[1], (1 - missed.much) * mix(1 - smooth((key.r[1] - 1.2) / 0.6), 1, trained)), key.r[2] * D.s);
   j.handL.set(key.l[0] * D.s, high(key.l[1], mix(0.6, 1, trained)), key.l[2] * D.s);
   j.dir.set(...key.d).normalize();
   if (free > 0.01) {

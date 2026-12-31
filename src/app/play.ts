@@ -9,7 +9,7 @@ import { fenceEdge, previewShot, type ShotPreview } from '../sim/preview.ts';
 import { BACK, type Shout } from '../sim/formation.ts';
 import type { Choice } from '../sim/rally.ts';
 import { addPoint, cloneScore, currentServer, type Score } from '../sim/score.ts';
-import { caught, intoNet } from '../sim/shots.ts';
+import { flewBack, intoNet } from '../sim/shots.ts';
 import type { Shot } from '../sim/types.ts';
 import { shotLine } from '../content/help.ts';
 import { TAP_TEXT, TRAIT_TEXT, laterText, shotText, waitsText } from '../data/shots.ts';
@@ -669,7 +669,7 @@ export class Play {
     const [first] = mine ? s.chances() : [];
     const out = first?.when === 'outside' ? first.best : null;
     // Their smash flies back to them, and I have to be there before it does.
-    const net = first && caught(first.best) ? first.best : null;
+    const net = first && flewBack(first.best) ? first.best : null;
     // Also for a lob that is on its way out: without the circle everybody would know.
     const above = mine || s.chaser(this.director.t) === s.me;
     // One of them is out of the court for our ball, and I am the one to wait at the net.
@@ -812,7 +812,7 @@ export class Play {
     const [now, ...rest] = this.session.chances();
     const has = (c: Chance | undefined): boolean => c !== undefined && c.ways.some((w) => w.kind === contact);
     const later = has(now) ? undefined : rest.find(has);
-    return later ? laterText(later.when, caught(later.best)).name : null;
+    return later ? laterText(later.when, flewBack(later.best)).name : null;
   }
 
   /** I can hit the ball: what do I play? */
@@ -853,7 +853,7 @@ export class Play {
       // What is about aiming can wait until there is something to aim.
       if (!picked && !hint && !BEFORE.has(this.telling ?? '')) [this.held, this.hint.value] = [lesson, null];
       this.first = this.hint.peek();
-      this.decision.value = { ...this.decision.peek()!, picked, later, flies: rest.some((c) => caught(c.best)) };
+      this.decision.value = { ...this.decision.peek()!, picked, later, flies: rest.some((c) => flewBack(c.best)) };
     });
     // After the lesson, because that may be the one that brings the light.
     this.name(this.shows('open'));

@@ -60,8 +60,8 @@ describe('the decision screen', () => {
       // It only leaves the plain shot when they would put that one away, or when it is out too often.
       const plain = plainChoice(r);
       const easy = (x: Choice): boolean => dangerOf(takenBy(r, x, previewShot(r, x).flight)) !== '';
-      // At full stretch it is about getting the ball back, and any ball is a gift from there.
-      if (easy(c) && r.contacts[c.contact]!.lunge === 0) warned++;
+      // At full stretch, or off my own glass when it has passed me, it is about getting the ball back, and any ball is a gift from there.
+      if (easy(c) && r.contacts[c.contact]!.lunge === 0 && c.contact !== Kind.Behind) warned++;
       if (easy(plain)) other++;
       else if (previewShot(r, plain).chanceIn >= 0.7) expect(c).toEqual(plain);
     }

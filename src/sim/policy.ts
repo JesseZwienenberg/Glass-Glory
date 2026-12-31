@@ -156,7 +156,8 @@ function estimateCaught(c: Contact, shot: Shot, tx: number, ty: number, time: nu
     return arc.inChance;
   }
   const good = estimateIn(c, tx, ty, time, s);
-  down = shot === 'tapout' ? TAPS.stays + (TAPS.out - TAPS.stays) * leaves(tx, ty, s) : TOUCH_WORTH;
+  const { out, stays } = c.kind === Kind.Tap ? HANGING : TAPS;
+  down = shot === 'tapout' ? stays + (out - stays) * leaves(tx, ty, s) : TOUCH_WORTH;
   return good;
 }
 /** The chance that the ball in `arc` bounces out over the side fence: how high it is when it gets there. */
@@ -171,6 +172,8 @@ function leaves(tx: number, ty: number, s: Spread): number {
 const LIVELY = 0.91;
 /** What a tap is worth when it leaves the court and when it doesn't, and how far the height at the fence is off, in metres: always, and for every bit of spread. */
 const TAPS = { out: 0.8, stays: 0.28, loose: 0.1, spread: 12 };
+/** The same for a weak ball that hangs above the net: the others are far back, so nobody gets to it outside the court, and half of the time not to one that stays in either. */
+const HANGING = { out: 0.97, stays: 0.5 };
 const TOUCH_WORTH = 0.37;
 const CAUGHT_IN_NET = 0.95;
 
@@ -347,7 +350,7 @@ export const PUNISHED = { costs: 0.14, short: 5.6, deep: 6.8, green: 0.35, deepe
  * out of the air, and it is worth about ten points in a hundred less. Without this they let two out of five bounce that
  * they could have smashed, and lobbing every ball won three matches out of four.
  */
-const IN_THE_AIR = [0.06, 0.04, -0.025, 0, -0.05, 0, 0, 0, 0, 0, 0];
+const IN_THE_AIR = [0.06, 0.04, -0.025, 0, -0.05, 0, 0, 0, 0, 0, 0, 0];
 
 /**
  * And what a ball is worth that leaves somebody no time: from close by at whoever is at the net. The fit is from before `Rules.Reflex`, when they had an answer to
@@ -499,7 +502,7 @@ export function estimate(r: Rally, ch: Choice): number {
  * would do: a boast off the own side glass is for when there is nothing better (`sidewall`), and a high ball that they have the time for close to the net is one to smash (`hammer`, up to where `ON_IT` says), and hard (`full`),
  * and an easy volley at the net is not one to let go by for the glass (`leaves`).
  */
-export const SHARP = { noise: 0.015, sight: 0.95, look: 1, within: 0.12, sidewall: 0.05, hammer: 0.08, full: 1, leaves: 0.06 };
+export const SHARP = { noise: 0.015, sight: 0.95, look: 1, within: 0.12, sidewall: 0.05, hammer: 0.08, full: 1, leaves: 0.06, punch: 0.08 };
 const mateSpot: Spot = { x: 0, y: 0, vx: 0, vy: 0 };
 /** Has `insight.ts` look at a ball, after `foresee` for the same moment. */
 function watch(r: Rally, c: Contact): void {
@@ -529,6 +532,7 @@ function rather(r: Rally, c: Contact, spec: ShotSpec, power: number): number {
   let by = spec === SHOT_SPECS.sidewall ? -SHARP.sidewall : 0;
   if (c.kind === Kind.Overhead && HAMMERS.includes(spec.name)) by += SHARP.hammer * (1 + SHARP.full * power) * (1 - c.unready) * (1 - between(Math.abs(c.y), ON_IT.near, ON_IT.far));
   if (c.kind === Kind.Ground || c.kind === Kind.Glass || c.kind === Kind.High) by -= SHARP.leaves * easyOf(r);
+  if (spec === SHOT_SPECS.volley && c.kind === Kind.Volley) by += SHARP.punch * power * easyOf(r);
   return by;
 }
 /** How easy the volley is that somebody at the net lets go by when they take this ball after the bounce, from 0 to 1. */

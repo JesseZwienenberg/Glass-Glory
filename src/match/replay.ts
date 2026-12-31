@@ -27,10 +27,10 @@ export function momentsOf(film: Film): Moment[] {
   // One that came back rather than one that did not, and the last one of those.
   const best = outside.findLast((i) => i < strokes.length - 1 || over?.winner === teamOf(strokes[i]!.hitter)) ?? outside.at(-1);
   const trick = strokes.findLastIndex((s) => s.trick !== null && AGAIN.has(s.trick));
-  // There can only be one of those: after it the point is over, or goes on as any other. A tap that they got back was not worth much.
+  // There can only be one of those: after it the point is over, or goes on as any other. A tap that they got back was not worth much, and one after a step in is not that rare a sight.
   const caught = strokes.findLastIndex((s, i) => {
     const won = i === strokes.length - 1 && over?.winner === teamOf(s.hitter);
-    return s.shot === 'tapout' ? won || leaves(film, i) : s.shot === 'hook' && (won || i < strokes.length - 1);
+    return s.shot === 'tapout' ? s.contact.kind !== Kind.Tap && (won || leaves(film, i)) : s.shot === 'hook' && (won || i < strokes.length - 1);
   });
   return [...new Set([caught < 0 ? best ?? -1 : -1, trick, caught])].filter((i) => i >= 0).sort((a, b) => a - b)
     .map((stroke) => ({ stroke, outside: strokes[stroke]!.contact.kind === Kind.Outside }));

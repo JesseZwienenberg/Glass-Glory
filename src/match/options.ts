@@ -29,6 +29,7 @@ const WAY_NAMES: Record<ContactKind, string> = {
   [Kind.Legs]: 'Between the legs',
   [Kind.Leap]: 'Jump for it',
   [Kind.Over]: 'Over the net',
+  [Kind.Tap]: 'Step in',
 };
 
 /** The ways to take a ball that has gone by: off the own glass, or between the legs. */
@@ -64,19 +65,20 @@ export type When = 'air' | 'bounce' | 'glass' | 'outside';
 /** In the order in which they come by. */
 export const WHENS: readonly When[] = ['air', 'bounce', 'glass', 'outside'];
 export const whenOf = (c: Contact): When =>
-  c.kind === Kind.Outside ? 'outside' : c.kind === Kind.Overhead || c.kind === Kind.Volley ? 'air' : c.walls > 0 ? 'glass' : 'bounce';
+  c.kind === Kind.Outside ? 'outside' : c.kind === Kind.Overhead || c.kind === Kind.Volley || c.kind === Kind.Tap ? 'air' : c.walls > 0 ? 'glass' : 'bounce';
 
 /** Metres per second down: this fast, a ball has come from high above. */
 const FALLING = -3.5;
 /** A ball that can still be driven or lobbed wins more points that way, so a boast only comes to mind first when there is nothing else. Between the legs never does. */
 const LAST = 0.01;
 const NEVER = 0.001;
-/** Whoever reaches over the net hardly ever misses, so that comes to mind before a jump. */
+/** Whoever reaches over the net hardly ever misses, so that comes to mind before a jump. And a weak ball that hangs above it is one to step in for at once, however soon it comes: waiting for it is never better. */
 const FIRST = 3;
+const AT_ONCE = 20;
 /** How much less a ball comes to mind that leaves no time to do anything with it. */
 const HASTE = 0.4;
 /** Under a lob nobody waits until it is low enough for a volley, unless that is a lot easier. */
-const eased = (c: Contact): number => c.comfort * (1 - HASTE * c.reflex) * (c.kind === Kind.Legs ? NEVER : c.kind === Kind.Behind ? LAST : c.kind === Kind.Over ? FIRST : c.kind === Kind.Overhead && c.vz < FALLING ? 1.2 : 1);
+const eased = (c: Contact): number => c.comfort * (1 - HASTE * c.reflex) * (c.kind === Kind.Legs ? NEVER : c.kind === Kind.Behind ? LAST : c.kind === Kind.Over ? FIRST : c.kind === Kind.Tap ? AT_ONCE : c.kind === Kind.Overhead && c.vz < FALLING ? 1.2 : 1);
 
 /** One moment to take the ball, with everything I can do at that moment. */
 export interface Chance {
@@ -300,8 +302,8 @@ export function clampTarget(r: Rally, shot: Shot, x: number, y: number, contact?
   if (contact !== undefined && isGate(contact, shot)) return gateAim(r.contacts[contact]!, x, y);
   if (contact !== undefined && isGateNet(r.contacts[contact]!, shot)) return netAim(r.contacts[contact]!, x);
   if (contact === Kind.Over) return hookAim(r.contacts[contact]!, x);
-  // From a jump at the net it goes down at once.
-  if (contact === Kind.Leap) return [Math.max(-4.7, Math.min(4.7, x)), dir * Math.max(0.3, Math.min(5, y * dir))];
+  // From right behind the net it goes down at once.
+  if (contact === Kind.Leap || contact === Kind.Tap) return [Math.max(-4.7, Math.min(4.7, x)), dir * Math.max(0.3, Math.min(5, y * dir))];
   if (contact !== undefined && shot === 'sidewall') return sideAim(r.contacts[contact]!, x, y);
   if (shot === 'serve') {
     const side = -Math.sign(r.contacts[Kind.Serve]!.x);

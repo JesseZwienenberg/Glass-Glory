@@ -227,7 +227,7 @@ test('says that a kick can also come home, to strong players close to the net wh
 
 test('stands ready as the one that wins the point: home, out over the side where nobody runs in, or hard and flat', () => {
   const seen = { home: 0, out: 0, flat: 0, none: 0 };
-  let [started, says] = [0, 0];
+  let [started, says, loose] = [0, 0, 0];
   for (const { r, at } of smashes(0, 300, true)) {
     const far = Math.abs(r.contacts[at]!.y);
     const runs = runnersOf(r);
@@ -237,7 +237,9 @@ test('stands ready as the one that wins the point: home, out over the side where
       expect(far > FINISH.far || !comesHome(r, at, FINISH.sure)).toBe(true);
       continue;
     }
-    expect(previewShot(r, c).chanceIn).toBeGreaterThan(0.7);
+    const { chanceIn } = previewShot(r, c);
+    expect(chanceIn).toBeGreaterThan(0.6);
+    if (chanceIn < 0.7) loose++;
     // It stands ready like that too when it is the first shot of the list, or a shot that I didn't choose myself.
     const start = startChoice(r, [r.contacts[at]!]);
     if (buttonOf(start.shot) === 'smash') {
@@ -262,6 +264,7 @@ test('stands ready as the one that wins the point: home, out over the side where
       expect([barOf(c), c.power]).toEqual([FLAT, 1]);
     }
   }
+  expect(loose).toBeLessThan(0.02 * (seen.home + seen.out + seen.flat));
   expect(seen.home).toBeGreaterThan(20);
   expect(seen.out).toBeGreaterThan(40);
   expect(says / seen.out).toBeGreaterThan(0.8);

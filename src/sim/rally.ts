@@ -1,5 +1,5 @@
 import { sideOf, zoneOf, type PointContext, type Seat } from './context.ts';
-import { FOLLOWS, Contact, FLIES, KINDS, Kind, followTo, awaits, findContacts, placeFor, standAt, type ContactKind } from './contact.ts';
+import { FOLLOWS, Contact, FLIES, KINDS, Kind, followTo, awaits, findContacts, placeFor, scrambled, standAt, type ContactKind } from './contact.ts';
 import { HALF_WIDTH, facing, partnerOf, teamOf, type Team } from './court.ts';
 import { CRAFT, Rules } from './craft.ts';
 import { AS_USUAL, BACK, COVER, DASH, dashedAt, LOOKOUT, MID, NET, SHORT_LOB, TOGETHER, coverSpot, hasCalled, heldLine, homeOf, lineAfter, lineDepth, spotX, type Called, type Line, type Shout } from './formation.ts';
@@ -26,6 +26,7 @@ import {
   strokeOf,
   type Spread,
   type Stroke,
+  WORN,
 } from './shots.ts';
 import type { Risk, Shot } from './types.ts';
 
@@ -277,6 +278,12 @@ export const PATIENT = { near: 6.5, volley: 4.8, pressed: 0.35 };
  * from `from` metres from the net or further, and `time` seconds after the bounce or later.
  */
 export const OPENED = { from: 5.5, time: 0.3 };
+/**
+ * Two at the net who have hit a ball that the others only just get back, low, fast or at full stretch (`Contact.pressed`, `pinned` and `lunge`), step in (Jesse: "the attacking team has stepped in"): what comes back is often weak, and hangs above the net.
+ * It counts `from` this much of it and in full at `to`, and then the best stand `step` metres closer, but never closer than `least`.
+ */
+export const CLOSES = { from: 0.25, to: 0.6, step: 0.9, least: 1.7 };
+const inFull = (v: number): number => Math.max(0, Math.min(1, v));
 const FROM_BEHIND: ReadonlySet<ContactKind> = new Set<ContactKind>([Kind.Ground, Kind.Glass, Kind.Behind, Kind.Legs]);
 
 const FROM_HIGH: ReadonlySet<Shot> = new Set<Shot>(['bandeja', 'vibora', 'rulo', 'smash', 'kick']);
@@ -373,6 +380,10 @@ export class Rally {
   landX = 0;
   /** The line that each of them goes to by their own judgement, or null for whoever goes to a place that was chosen. Only for `follow`. */
   private readonly stands: (Line | null)[] = [null, null, null, null];
+  /** How many balls in a row each pair has only just got back, see `WORN`. */
+  readonly worn: [number, number] = [0, 0];
+  /** Metres that the pair at the net steps in behind their last ball. */
+  private closer = 0;
   /** Where they would be without a call, and whether everybody can see that their ball is going to be smashed. */
   private usual: Line = NET;
   private exposed = false;
@@ -402,6 +413,7 @@ export class Rally {
     this.lobsFromBack.fill(0);
     this.lastZone.fill(-1);
     this.lastSide.fill(-1);
+    this.worn.fill(0);
     this.surprise = 1;
     this.between = 0;
     this.doubt = 0;
@@ -436,6 +448,7 @@ export class Rally {
     this.doubt = o.doubt;
     this.line = o.line;
     this.landX = o.landX;
+    this.closer = o.closer;
     this.usual = o.usual;
     this.exposed = o.exposed;
     this.changing = o.changing;
@@ -455,6 +468,7 @@ export class Rally {
       this.fromBack[k] = o.fromBack[k]!;
       this.lobsFromBack[k] = o.lobsFromBack[k]!;
       this.lastZone[k] = o.lastZone[k]!;
+      this.worn[k] = o.worn[k]!;
     }
     this.steerable = o.steerable;
     this.ball = o.ball;
@@ -504,8 +518,14 @@ export class Rally {
     const b = this.bodies[i]!;
     [b.tx, b.ty] = [x, y];
     const then = this.later[i];
+    // How fast they walk there is known first. Before `Rules.Tapped` that was forgotten afterwards: they ran, waited, and in the picture they were suddenly back where the walk would have brought them.
+    if (then && this.ctx.rules >= Rules.Tapped) {
+      this.later[i] = null;
+      this.unhurried(i);
+      this.later[i] = then;
+    }
     if (then) bodyAt(b, this.ctx.seats[i]!.legs, then.since, then);
-    this.unhurried(i);
+    if (!then || this.ctx.rules < Rules.Tapped) this.unhurried(i);
     if (this.ctx.rules >= Rules.Aside && i !== this.hitter) this.makeRoom([i], 0);
   }
 
@@ -639,6 +659,7 @@ export class Rally {
     if (!serving) this.lastSide[h] = sideOf(team, ch.tx);
     this.incoming = ch.shot;
     this.loose = this.contacts[ch.contact]!.lunge > 0;
+    if (ctx.rules >= Rules.Tapped) this.worn[team] = Math.min(WORN.most, (this.worn[team] + 1) * inFull((scrambled(c) - WORN.from) / (WORN.to - WORN.from)));
     const lob = isLob(stroke.spec);
     if (-c.y * dir > 6 && !serving) {
       this.fromBack[team] = this.fromBack[team]! + 1;
@@ -884,9 +905,28 @@ export class Rally {
       for (const i of [a, a + 1]) this.bodies[i]!.tx = spotX(ctx, i, this.line, this.landX, c.crossed);
       if (ctx.rules >= Rules.Settled) by = this.firstOf() + LATE;
     }
+    if (ctx.rules >= Rules.Tapped) this.closeIn(team);
     for (const i of [a, a + 1]) this.unhurried(i, by);
     this.makeRoom([a, a + 1], 0);
     if (ctx.rules >= Rules.Opened) this.goUp(team);
+  }
+
+  /** The pair at the net has just hit a ball that the others can only just get back: they step in for what comes. See `CLOSES`. */
+  private closeIn(team: Team): void {
+    const { bodies } = this;
+    this.closer = 0;
+    if (this.over || this.line !== NET) return;
+    const o = this.bestOf();
+    this.closer = CLOSES.step * inFull((scrambled(o) - CLOSES.from) / (CLOSES.to - CLOSES.from));
+    if (!this.closer) return;
+    for (const i of [team * 2, team * 2 + 1]) {
+      const b = bodies[i]!;
+      if (this.stands[i] === NET) b.ty = Math.sign(b.ty) * this.nearer(i, Math.abs(b.ty));
+    }
+  }
+  /** How far from the net somebody stands who would be at `depth` and steps in. */
+  private nearer(i: number, depth: number): number {
+    return Math.min(depth, Math.max(CLOSES.least, depth - this.closer * this.ctx.seats[i]!.legs.leap));
   }
 
   /** The pair that has just hit stays back, unless the others let the ball bounce and have to play it from behind: from that bounce on they go up. See `OPENED`. */
@@ -1025,6 +1065,7 @@ export class Rally {
     for (const c of out) {
       if (!c.ok) continue;
       c.heavy = heavy;
+      c.worn = this.worn[teamOf(i)];
       gauge(player, c, this.ctx.rules);
     }
     return best;
@@ -1057,6 +1098,7 @@ export class Rally {
     for (const c of contacts) {
       if (!c.ok) continue;
       c.heavy = heavy;
+      c.worn = this.worn[teamOf(mate)];
       gauge(player, c, this.ctx.rules);
     }
     this.move(mate, b);
@@ -1169,7 +1211,8 @@ export class Rally {
   spotOf(i: number): [number, number] {
     const { ctx, line, landX } = this;
     const { crossed } = this.called[teamOf(i)];
-    return [this.beside(i, spotX(ctx, i, line, landX, crossed)), -facing(teamOf(i)) * lineDepth(ctx, i, line, landX, crossed)];
+    const depth = lineDepth(ctx, i, line, landX, crossed);
+    return [this.beside(i, spotX(ctx, i, line, landX, crossed)), -facing(teamOf(i)) * (line === NET && this.closer ? this.nearer(i, depth) : depth)];
   }
 
   /** The receiving pair remembers which side this ball went to. Sharp eyes need about four balls. */
@@ -1320,6 +1363,7 @@ export class Rally {
       const o = list[k]!;
       if (o.ok) {
         o.heavy = stroke.heavy;
+        o.worn = this.worn[team];
         this.contacts[k]!.copy(gauge(seats[taker]!.player, o, ctx.rules));
         if (o.comfort > bestScore) {
           bestScore = o.comfort;

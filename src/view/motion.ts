@@ -319,6 +319,8 @@ export const jumpsOn = (contact: Key, { prep, after, hit }: Swinging): Swinging 
 const NO_SWING = 0.55;
 const AT_FEET = 0.4;
 
+/** From this high on, in metres, a ball right behind the net is hit from above. */
+const SMASHED = 1.95;
 /** The swing that goes with a shot, from the ball it is played on. */
 export function swingOf(shot: Shot, c: Contact, trick: Trick | null = null): SwingKind {
   if (trick === 'under' || trick === 'tweener' || trick === 'back') return trick;
@@ -328,7 +330,9 @@ export function swingOf(shot: Shot, c: Contact, trick: Trick | null = null): Swi
     case 'kick': case 'bandeja': case 'vibora': case 'rulo': return shot;
     // Turned around, a ball on the side of the racket is on the other one.
     case 'boast': return c.forehand ? 'bhboast' : 'boast';
-    case 'tweener': case 'tapout': case 'touch': return shot;
+    // Stepped in for a weak ball: with the forehand it is a short smash, or a volley down when it isn't that high.
+    case 'tapout': return c.kind === Kind.Tap && c.forehand ? (c.z > SMASHED ? 'overhead' : 'vol') : shot;
+    case 'tweener': case 'touch': return shot;
     case 'hook': return c.forehand ? 'hook' : 'bhhook';
     case 'lob': return c.kind === Kind.Overhead ? 'bandeja' : c.forehand ? 'lob' : 'bhlob';
     case 'volley': case 'block': case 'drop':
