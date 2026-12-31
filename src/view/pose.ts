@@ -482,8 +482,10 @@ function looksOut(f: Figure, p: Puppet, a: Cue): void {
     const seen = LOOKS.sees.findLastIndex((q) => u < q);
     if ((aways.rooms.get(n)?.seen ?? -1) >= seen) continue;
     const at = past(u);
+    // Most of the time it is far away, and then nothing has to be worked out.
+    if (!at || at.y > 2.6 || Math.hypot(at.x - a.x, at.z - a.z) > LOOKS.near + LOOKS.runs * u) continue;
     const by = path(u);
-    if (!at || Math.hypot(at.x - a.x - by.x, at.z - a.z - by.z) > LOOKS.near || at.y > 2.6) continue;
+    if (Math.hypot(at.x - a.x - by.x, at.z - a.z - by.z) > LOOKS.near) continue;
     const then: Puppet = Object.assign(Object.create(Object.getPrototypeOf(p) as object) as Puppet, p, {
       dt: 0, turn: p.soon(u), sides: [new Map(), new Map()] satisfies Puppet['sides'], holds: [...p.holds], clear: { is: { ...p.clear.is }, by: { ...p.clear.by } },
     });
@@ -498,8 +500,8 @@ function looksOut(f: Figure, p: Puppet, a: Cue): void {
   }
   aways.goOn(a.t, p.dt, LOOKS.every);
 }
-/** How often that is looked at and how many seconds before. And how near the ball is then, in metres. */
-const LOOKS = { every: 0.025, sees: [0.27, 0.16, 0.08], near: 1.35 } as const;
+/** How often that is looked at and how many seconds before. And how near the ball is then, in metres, for somebody who runs so many metres per second at most. */
+const LOOKS = { every: 0.025, sees: [0.27, 0.16, 0.08], near: 1.35, runs: 8 } as const;
 
 export function poseFigure(f: Figure, p: Puppet, a: Cue): void {
   foresee(f, p, a);
@@ -1396,8 +1398,10 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
       let wants = much > 0 ? much * yields(hip, j.ankle, D.thigh, D.shin, j.pole, down, V(...local(s!.at)), YIELDS.room * D.s, side > 0 ? -1 : 1, opens.is) : 0;
       // The same for a ball that goes by, from a moment before it is there.
       for (let u = 0; u < KNEES_SEE && a.past && a.path && kick === 0; u += KNEES_SEE / 6) {
-        const [at, by] = [a.past(u), a.path(u)];
-        if (!at || Math.hypot(at.x - a.x - by.x, at.z - a.z - by.z) > 0.8 || at.y > 1.1 * D.s) continue;
+        const at = a.past(u);
+        if (!at || at.y > 1.1 * D.s || Math.hypot(at.x - a.x, at.z - a.z) > 0.8 + LOOKS.runs * u) continue;
+        const by = a.path(u);
+        if (Math.hypot(at.x - a.x - by.x, at.z - a.z - by.z) > 0.8) continue;
         const turn = (1 - smooth(u / KNEES_SEE - 0.4)) * yields(hip, j.ankle, D.thigh, D.shin, j.pole, down, V(...local({ x: at.x - by.x, y: at.y, z: at.z - by.z })), YIELDS.room * D.s, side > 0 ? -1 : 1, opens.is);
         if (Math.abs(turn) > Math.abs(wants)) wants = turn;
       }
