@@ -93,7 +93,7 @@ describe('a weak ball that hangs above the net', () => {
   test('is something for good players, and not from before there were rules for it', () => {
     const count = (rating: number, rules: Rules = NOW): number => {
       let n = 0;
-      balls(rating, 400, (r, ch) => {
+      balls(rating, 600, (r, ch) => {
         if (ch.contact === Kind.Tap) n++;
         if (rules < Rules.Tapped) expect(tapOf(r).ok).toBe(false);
       }, rules);
@@ -157,6 +157,9 @@ describe('the stroke of a tap out', () => {
         const sort = `${c.kind === Kind.Tap ? 'step' : 'jump'} ${free ? 'free' : 'racket'}` as keyof typeof sorts;
         if (sorts[sort]++ >= 8) continue;
         expect(swingOf('tapout', c, null, left)).toBe(free ? 'fhtap' : 'tapout');
+        // By hand it can be sent to the other side as well.
+        expect(swingOf('tapout', c, null, left, goes)).toBe(free ? 'fhtap' : 'tapout');
+        expect(swingOf('tapout', c, null, left, -goes)).toBe(free ? 'tapout' : 'fhtap');
         const { bones, dims } = troupe.actors[s.hitter]!.figure;
         const on = (much: number): THREE.Vector3 => new THREE.Vector3(0, dims.sweet * much, 0).applyMatrix4(bones[B.racket]!.matrixWorld);
         const from = new THREE.Vector3();

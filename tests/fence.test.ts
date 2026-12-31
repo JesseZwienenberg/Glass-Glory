@@ -229,10 +229,10 @@ describe('the side fence', () => {
       const wire = s.path.marks.find((m) => m.strays !== undefined)!.t;
       for (const i of teamOf(s.hitter) ? [0, 1] : [2, 3]) {
         const sees = wire + film.legs[i]!.reaction;
-        // Until then they go where they were going when it was hit.
+        // Until then they go where they were going when it was hit, unless they have seen something else in the meantime, such as opponents who let it go by.
         const then = place(film, i, s.at + sees - 1e-6, { ...spot });
         const went = bodyAt(s.after[i]!, film.legs[i]!, sees - 1e-6, { ...spot });
-        if (s.after[i]!.delay < sees) expect(Math.hypot(then.x - went.x, then.y - went.y)).toBeLessThan(1e-3);
+        if (s.after[i]!.delay < sees && !s.turns.some((q) => q.seat === i && q.body.since < sees)) expect(Math.hypot(then.x - went.x, then.y - went.y)).toBeLessThan(1e-3);
         let near = 0;
         for (let t = wire + 0.45; t < s.path.dead; t += 0.02) {
           const [, x, y, z] = ballOn(s.path, t);
