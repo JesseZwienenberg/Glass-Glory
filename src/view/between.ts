@@ -53,6 +53,8 @@ const HARDEST = 7;
 /** Metres from which two people make room for each other, and between which they would touch. */
 const ROOM = 1.3;
 const TOUCH = 0.75;
+/** Whoever goes no faster than this stays where they are. */
+const STANDS = 0.3;
 /** Nobody steps closer to somebody else than this. */
 const BODY = 0.45;
 /** Metres from a corner of the way at which the next part begins. */
@@ -181,10 +183,14 @@ function stride(p: Step & { at: number }, t: number, w: Way, mate: Step): void {
   const halts = w.halt?.at === p.at;
   // Around the post they go exactly where the way goes, and not too fast for that.
   const tight = Math.abs(Math.abs(p.x) - HALF_WIDTH) < 1 && Math.abs(p.z) < 1.4 && w.via.some((q) => Math.abs(q.x) > HALF_WIDTH !== Math.abs(w.start.x) > HALF_WIDTH || Math.abs(q.x) > HALF_WIDTH);
-  while (left < (tight ? POST.corner : CORNER) && p.at < w.via.length - 1 && w.halt?.at !== p.at) {
+  while (p.at < w.via.length - 1 && w.halt?.at !== p.at) {
+    const next = w.via[p.at + 1]!;
+    const on = Math.hypot(next.x - p.x, next.z - p.z);
+    // Whoever has to go around their partner never gets to a place where that one stands: the next one is nearer by then.
+    const taken = !tight && Math.hypot(mate.vx, mate.vz) < STANDS && Math.hypot(to.x - mate.x, to.z - mate.z) < TOUCH && Math.abs(next.x) > HALF_WIDTH === Math.abs(p.x) > HALF_WIDTH;
+    if (left > (tight ? POST.corner : CORNER) && on > left && !taken) break;
     p.at++;
-    to = w.via[p.at]!;
-    left = Math.hypot(to.x - p.x, to.z - p.z);
+    [to, left] = [next, on];
   }
   const last = p.at === w.via.length - 1;
   const goes = w.halt && p.at > w.halt.at ? w.halt.pace(t) : w.pace;
@@ -230,6 +236,25 @@ function stride(p: Step & { at: number }, t: number, w: Way, mate: Step): void {
   const was = w.via[p.at - 1];
   if (was && Math.abs(was.x) > HALF_WIDTH !== Math.abs(w.via[p.at]!.x) > HALF_WIDTH && side > FENCE[0] && side < FENCE[1]) p.z = clamp(p.z, -OPENING, OPENING);
 }
+
+/** The way in from the gate, with a bend around where their partner is standing by then. */
+function roundMate(via: readonly P2[], mate: P2, end: number): P2[] {
+  const off = via.map((p) => Math.hypot(p.x - mate.x, p.z - mate.z));
+  const near = off.indexOf(Math.min(...off));
+  const [a, b] = [via[near - 1], via[near + 1]];
+  if (!a || !b) return [...via];
+  const long = Math.max(0.01, Math.hypot(b.x - a.x, b.z - a.z));
+  const [ux, uz] = [(b.x - a.x) / long, (b.z - a.z) / long];
+  const side = Math.sign((via[near]!.z - mate.z) * ux - (via[near]!.x - mate.x) * uz) || 1;
+  return via.map((p, i) => {
+    if (off[i]! >= AROUND || i === via.length - 1) return p;
+    const on = (p.x - mate.x) * ux + (p.z - mate.z) * uz;
+    const aside = side * Math.sqrt(AROUND ** 2 - on ** 2);
+    return clear({ x: mate.x + ux * on - uz * aside, z: mate.z + uz * on + ux * aside }, false, end);
+  });
+}
+/** Metres that they keep from them. */
+const AROUND = 1;
 
 /** Seconds after the hands have met, and after the end of the point for the pair that lost it, before somebody walks off. */
 const PARTS = 0.3;
@@ -300,7 +325,9 @@ export function pauseAfter(film: Film): Pause | null {
     if (!comes) return { start, from, via: on(start), pace: pace(start, on(start)) };
     // Whoever is on the wrong side for the bench first comes all the way in.
     const inside = next.change ? { x: Math.sign(start.x) * INSIDE.x, z: end * INSIDE.z } : { x: to.x, z: -to.y };
+    const mate = next.places[seat ^ 1]!;
     const via = [...pastPost(start, inside, end, false), ...(next.change ? on(inside) : [])];
+    if (!next.change) return { start, from, via: roundMate(via, { x: mate.x, z: -mate.y }, end), pace: pace(start, via) };
     return { start, from, via, pace: pace(start, via) };
   }));
   const pause = { walk, bring: errand && broughtOn(errand, walk) };
@@ -370,7 +397,7 @@ export function pauseTo(places: readonly P2[], now: readonly Step[] | null, film
       return was.arrives > 0 ? way : { ...way, via: [start, to], halt: { ...way.halt!, until: () => way.halt!.until(was.arrives) } };
     }
     // Whoever is still outside from the last point comes in through the gate.
-    const via = isOutside(start.x) ? pastPost(start, to, Math.sign(to.z), false) : [to];
+    const via = isOutside(start.x) ? roundMate(pastPost(start, to, Math.sign(to.z), false), places[seat ^ 1]!, Math.sign(to.z)) : [to];
     return { start, from: 0, via, pace: pace(start, via) };
   }));
   if (!was) return { walk, bring: null };

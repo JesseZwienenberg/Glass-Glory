@@ -77,7 +77,7 @@ export class Mien {
     this.strain += (tries - this.strain) * soon(26);
 
     const over = c.t > c.endAt;
-    const met = c.five && c.t > c.five.from ? 1 - 0.55 * smooth((c.t - c.five.at - 1) / 1.6) : 0;
+    const met = c.five && c.t > (c.five.glad ?? c.five.from) ? 1 - 0.55 * smooth((c.t - c.five.at - 1) / 1.6) : 0;
     const greets = GREETS[0] + (GREETS[1] - GREETS[0]) * (0.5 + 0.5 * Math.sin(this.clock * 0.55 + this.seat * 2.4));
     const glad = c.mood < 0 ? LOSES * -c.mood : Math.max(met, over ? 0.9 * c.mood : 0) || (poses ? greets : c.strolls ? 0 : FOCUS);
     this.joy += (glad - this.joy) * soon(glad > this.joy ? 5 : 2.2);
