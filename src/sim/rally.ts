@@ -1,8 +1,8 @@
 import { sideOf, zoneOf, type PointContext, type Seat } from './context.ts';
-import { FOLLOWS, FRESH, Contact, FLIES, KINDS, Kind, followTo, awaits, findContacts, placeFor, scrambled, standAt, type ContactKind } from './contact.ts';
+import { EAGER, FOLLOWS, FRESH, Contact, FLIES, KINDS, Kind, followTo, awaits, findContacts, placeFor, scrambled, standAt, type ContactKind } from './contact.ts';
 import { HALF_WIDTH, facing, partnerOf, teamOf, type Team } from './court.ts';
 import { CRAFT, Rules } from './craft.ts';
-import { AS_USUAL, BACK, COVER, DASH, dashedAt, LOOKOUT, MID, NET, SHORT_LOB, TOGETHER, coverSpot, hasCalled, heldLine, homeOf, lineAfter, lineDepth, spotX, type Called, type Line, type Shout } from './formation.ts';
+import { AS_USUAL, BACK, COVER, DASH, SOONER, dashedAt, LOOKOUT, MID, NET, SHORT_LOB, TOGETHER, coverSpot, hasCalled, heldLine, homeOf, lineAfter, lineDepth, spotX, type Called, type Line, type Shout } from './formation.ts';
 import { AFTER, JOG, SWITCH, bodyAt, brake, calmly, inHaste, isOutside, jog, lightOf, sprint, FOOTWORK, setOff, swingOut, timeToReach, type Body, type Legs, type Spot } from './movement.ts';
 import { End, Flight, losesPoint, simulate, type EndKind, type Launch } from './physics.ts';
 import { Rng, hash } from './rng.ts';
@@ -1481,7 +1481,7 @@ export class Rally {
   /** The smash that somebody of the pair that waits runs in for, if there is one: see `DASH`. */
   private smashFor(): Contact | undefined {
     const near = dashedAt(this.ctx.rules, this.ctx.seats[this.hitter]!.green);
-    return [Kind.Overhead, Kind.High].map((k) => this.contacts[k]!).find((c) => c.ok && c.comfort >= DASH.comfort && Math.abs(c.y) <= near);
+    return [Kind.Overhead, Kind.High].map((k) => this.contacts[k]!).find((c) => c.ok && c.comfort >= (this.ctx.rules >= Rules.Eager && Math.abs(c.y) < SOONER.near ? SOONER.comfort : DASH.comfort) && Math.abs(c.y) <= near);
   }
   /** Whether one of this pair does that now. */
   private dashes(team: Team): boolean {
@@ -1506,7 +1506,7 @@ export class Rally {
       const [x, y] = [side * DASH.runs.x, -dir * DASH.runs.y];
       const soon = Math.max(b.since + b.delay, sees);
       const long = (at: number): number => timeToReach(setOff(b, legs, at, trial), legs, x, y);
-      const since = Math.max(soon, o.t + DASH.lands - long(soon));
+      const since = Math.max(soon, o.t + (ctx.rules >= Rules.Eager ? SOONER : DASH).lands - long(soon));
       const then = setOff(b, legs, since, newBody());
       then.tx = x;
       then.ty = y;
@@ -1515,7 +1515,7 @@ export class Rally {
     const across = on[0].side * o.x < on[1].side * o.x ? 0 : 1;
     const first = on[1 - across]!.at < on[across]!.at - DASH.sooner ? 1 - across : across;
     const goes = ({ i, then, at }: Dasher): boolean =>
-      at <= o.t + DASH.before && then.since <= o.t - DASH.ahead && (ctx.rules < Rules.Prompt || Math.abs(bodyAt(then, ctx.seats[i]!.legs, o.t, spot).y) <= DASH.past) && (i === this.steerable || (hash(this.seed, this.strokes, 13 + i) >>> 0) / 2 ** 32 < ctx.seats[i]!.alert);
+      at <= o.t + DASH.before && then.since <= o.t - DASH.ahead && (ctx.rules < Rules.Prompt || Math.abs(bodyAt(then, ctx.seats[i]!.legs, o.t, spot).y) <= (ctx.rules >= Rules.Eager ? SOONER : DASH).past) && (i === this.steerable || (hash(this.seed, this.strokes, 13 + i) >>> 0) / 2 ** 32 < ctx.seats[i]!.alert);
     const runs = on.map((d, k) => (k === first || both) && goes(d));
     if (!runs.some(Boolean)) return;
     on.forEach(({ i, then, side }, k) => {
@@ -1538,7 +1538,7 @@ export class Rally {
     const { bodies, ctx } = this;
     const dir = facing(team);
     // Whoever goes along with the ball to the gate shows where they are going before they run out.
-    const shows = ctx.rules >= Rules.Follow && o.off > 0 && Number.isNaN(o.alongX) ? FOLLOWS.late : 0;
+    const shows = ctx.rules >= Rules.Follow && o.off > 0 && Number.isNaN(o.alongX) ? (flight.eager ? EAGER : FOLLOWS).late : 0;
     const on = [team * 2, team * 2 + 1].map((i) => {
       const { legs } = ctx.seats[i]!;
       const b = bodies[i]!;
