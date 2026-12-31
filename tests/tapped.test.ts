@@ -93,7 +93,7 @@ describe('a weak ball that hangs above the net', () => {
   test('is something for good players, and not from before there were rules for it', () => {
     const count = (rating: number, rules: Rules = NOW): number => {
       let n = 0;
-      balls(rating, 250, (r, ch) => {
+      balls(rating, 600, (r, ch) => {
         if (ch.contact === Kind.Tap) n++;
         if (rules < Rules.Tapped) expect(tapOf(r).ok).toBe(false);
       }, rules);

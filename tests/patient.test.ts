@@ -207,7 +207,8 @@ describe('taking the net', () => {
   test('takes a quarter less often at the top, and whoever serves gets only a little more out of it', () => {
     expect(now.taken).toBeLessThan(0.78 * then.taken);
     expect(now.served).toBeGreaterThan(0.58);
-    expect(now.served).toBeLessThan(0.69);
+    // Since `Rules.Moved` it is 0.69 to 0.7: whoever has to run at the back wins less.
+    expect(now.served).toBeLessThan(0.72);
   });
 
   test('has to wait after a ball that kept coming, and from far back it goes in two steps', () => {
