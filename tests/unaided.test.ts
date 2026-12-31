@@ -97,7 +97,7 @@ describe('what the ball brings', () => {
 
 test('in a rally nobody hits a slow ball hard on the backhand', () => {
   const context = (rules: Rules, seed: number): PointContext => {
-    const p = (k: number) => makePlayer({ id: `v${seed}-${k}`, rating: 0 });
+    const p = (k: number) => makePlayer({ id: `v${seed}-${k}`, rating: 0, traits: null });
     const ctx = contextOf([{ players: [p(0), p(1)], chemistry: 0.5, tactic: 'balanced' }, { players: [p(2), p(3)], chemistry: 0.5, tactic: 'balanced' }], mindOf);
     if (rules !== NOW) playBy(ctx, rules);
     return ctx;
