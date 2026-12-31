@@ -28,7 +28,7 @@ import { Review } from './ui/Review.tsx';
 import { Settings } from './ui/Settings.tsx';
 import { Sheet } from './ui/Sheet.tsx';
 import { WatchScreen } from './ui/Watch.tsx';
-import { loadBodies } from './view/bodies.ts';
+import { fetchHeads, loadBodies } from './view/bodies.ts';
 import { Director } from './view/director.ts';
 
 /** What the back button of the phone does when nothing lies on top. On the front page it closes the game. */
@@ -179,7 +179,7 @@ async function boot(): Promise<void> {
   const ask = new URLSearchParams(location.search);
   if (ask.has('lab')) {
     d.setQuality(Number(ask.get('quality') ?? 2));
-    Object.assign(window, { lab: { director: d, play, begin, fresh, screen, judgements, career, goCareer, book, task, exhibition, watchMatch } });
+    Object.assign(window, { lab: { director: d, fetchHeads, play, begin, fresh, screen, judgements, career, goCareer, book, task, exhibition, watchMatch } });
   } else d.start();
   document.body.dataset.ready = '1';
 }

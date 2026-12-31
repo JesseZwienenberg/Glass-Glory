@@ -7,6 +7,7 @@ brows, a short beard. Writes src/view/bodies/pros/: a picture, a picture of the 
 
 Every head goes with the collar and the neck of the bodies in bake.py: after a change to those, make these again as well.
 """
+import fcntl
 import gzip
 import json
 import sys
@@ -24,6 +25,8 @@ from people import MOODS, picture
 from pictures import GREY, HEAD, around, linear, screen, smooth
 
 OUT = Path(__file__).resolve().parents[2] / 'src/view/bodies/pros'
+
+BROWN = '#432a1b'
 
 """So many places on a map of where everything on a head is."""
 MAP = 512
@@ -164,7 +167,7 @@ class Maker:
         head = np.nonzero(who.of == who.stuff.index('head'))[0]
         t = who.tri[head]
         uv = who.uv[head].reshape(-1, 2) * [1, -1] + [0, 1]
-        eyeball = np.abs(uv - [0.265, 0.93]).max(1) < 0.035
+        eyeball = np.repeat((np.abs(uv - [0.265, 0.93]).max(1) < 0.062).reshape(-1, 3).all(1), 3)
         faces = one.get('shape', {one.get('face', one['who']): 1})
         goal, sure = np.zeros((len(uv), 3)), np.ones(len(uv), bool)
         for name, much in faces.items():
@@ -291,13 +294,14 @@ class Maker:
             bare = (1 - np.clip(np.maximum(mask, np.where(on, amount[..., 0], 0)), 0, 1))[..., None]
             head = np.where((on | (what == 0))[..., None], head * (goal / skin) ** bare, head)
             skin = goal
-        if one.get('eyes'):
+        # Dark brown, when nothing was said about them.
+        if one.get('eyes', BROWN):
             cx, cy, iris, _ = [k * HEAD / 1000 for k in pictures.IRIS]
             v, u = np.mgrid[0:HEAD, 0:HEAD] + 0.5
             r = np.hypot(u - cx, v - cy)
             k = (smooth(r, iris * 0.36, iris * 0.5) * (1 - smooth(r, iris * 0.92, iris * 1.02)))[..., None]
             lum = (head @ GREY)[..., None]
-            head = head * (1 - k) + k * want(one['eyes']) * np.clip(lum / np.median(lum[(r > iris * 0.5) & (r < iris * 0.9)]), 0.4, 2)
+            head = head * (1 - k) + k * want(one.get('eyes', BROWN)) * np.clip(lum / np.median(lum[(r > iris * 0.5) & (r < iris * 0.9)]), 0.4, 2)
         # Another colour of hair keeps the light and dark of every hair, and can be lighter at the ends.
         if one.get('hair_'):
             strong = (mask > 0.75) & on & (y > -0.2)
@@ -316,6 +320,8 @@ class Maker:
             beardless = np.where((y < -0.42) & (z > -0.6) | ((near > 0.02) & (z > -0.4)), 0, mask)
             # A parting is a line of hair as well, not a patch of the old colour.
             whole = np.where((y > 0.45) & on, ndimage.grey_closing(beardless, size=(41, 41)), beardless)
+            # The back of the head is hair, and a band around it gets the same colour.
+            whole = np.maximum(whole, smooth(-z, 1.0, 1.25) * smooth(y, -0.3, 0.0) * on)
             head = dye(head, np.where(what == 3, 0, whole), y)
             if loose.size:
                 there = hair_[:, HEAD:] > 0.5
@@ -332,7 +338,7 @@ def main(library, folder, names):
     OUT.mkdir(parents=True, exist_ok=True)
     make = Maker(library, folder)
     dressed = {sex: bake.dress(folder, sex)[:2] for sex in ('man', 'woman') if any((n[0] == 'm') == (sex == 'man') for n in names)}
-    known = json.loads((OUT / 'pros.json').read_text()) if (OUT / 'pros.json').exists() else {}
+    known = {}
     for key in names:
         one = LIKENESSES[key]
         sex = 'man' if key[0] == 'm' else 'woman'
@@ -362,7 +368,13 @@ def main(library, folder, names):
         light = lit(part, parts['shirt'], joints, np.asarray(Image.open(OUT / f'{key}-hair.webp').convert('L'), np.float32) / 255)
         write(OUT / f'{key}.bin', part, light, joints, wide)
         print(key, len(part.pos), 'corners', len(part.tri), 'triangles', *(f.stat().st_size for f in sorted(OUT.glob(f'{key}[.-]*'))), flush=True)
-    (OUT / 'pros.json').write_text(json.dumps(dict(sorted(known.items())), separators=(',', ':')) + '\n')
+    # Several of these can run at the same time, each with their own names.
+    with open(OUT / 'pros.json', 'a+') as f:
+        fcntl.flock(f, fcntl.LOCK_EX)
+        f.seek(0)
+        all_ = {**json.loads(f.read() or '{}'), **known}
+        f.truncate(0)
+        f.write(json.dumps({k: v for k, v in sorted(all_.items()) if k in LIKENESSES}, separators=(',', ':')) + '\n')
 
 
 def lit(part, shirt, joints, sheet):
