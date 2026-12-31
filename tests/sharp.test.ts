@@ -62,7 +62,8 @@ describe('a master\'s eye', () => {
   test('it wins a lot of points for a pair of level 0', () => {
     let won = 0;
     const n = 1200;
-    play(n, 0, nothing, (g) => dull(context(0, g >> 2), (g >> 1) % 2)).forEach((r, g) => { if (r.winner !== (g >> 1) % 2) won++; });
+    // Every pair serves as often with it as without.
+    play(n, 0, nothing, (g) => dull(context(0, g >> 3), (g >> 2) % 2)).forEach((r, g) => { if (r.winner !== (g >> 2) % 2) won++; });
     expect(won / n).toBeGreaterThan(0.6);
   });
 

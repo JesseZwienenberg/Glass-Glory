@@ -65,7 +65,8 @@ const between = (all: Smash[], from: number, to: number): Smash[] => all.filter(
 const share = <T>(all: T[], is: (one: T) => boolean): number => all.filter(is).length / all.length;
 
 describe('a smash that is brought back', () => {
-  const now = smashes(0, 700);
+  // Hardly any lob of theirs falls short since `Rules.Sharp`, so it takes more points to see enough of them.
+  const now = smashes(0, 1500);
   const before = smashes(0, 700, Rules.Opened);
 
   test('comes down in the front half of the smasher\'s own side, and hardly ever flies into their own back glass', () => {

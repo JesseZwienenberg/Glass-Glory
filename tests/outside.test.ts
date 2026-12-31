@@ -277,7 +277,8 @@ describe('who goes after it', () => {
           // Whoever had run in for it does go after it and is just too late, see `Rules.Follow`.
           const follows = awaits(true, s.after[seat]!);
           if (!s.after[seat]!.out && !follows) expect(b.out ?? false).toBe(false);
-          if (z < 1.8) expect(Math.hypot(b.x - x, b.y - y)).toBeGreaterThan(!follows ? 1.4 : t < s.path.dead ? 0.95 : 0.1);
+          // Once it is dead they may run on to it.
+          if (z < 1.8 && (!follows || t < s.path.dead)) expect(Math.hypot(b.x - x, b.y - y)).toBeGreaterThan(follows ? 0.95 : 1.4);
         }
       }
     }
@@ -317,7 +318,8 @@ describe('who goes after it', () => {
     const lobs = shots.filter((x) => x.next.shot === 'lob').length;
     const net = shots.filter((x) => x.next.shot === 'drop').length;
     const gate = shots.length - lobs - net;
-    expect(lobs).toBeGreaterThan(1.3 * Math.max(net, gate));
+    // The best also hit it through the gate a lot since `Rules.Sharp`.
+    expect(lobs).toBeGreaterThan(Math.max(net, gate));
     expect(net + gate).toBeGreaterThan(shots.length / 8);
   });
 

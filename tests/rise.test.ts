@@ -207,8 +207,8 @@ describe('what I see of it before I choose', () => {
   test('arrows only for a ball that may come up for real, and most balls have none', () => {
     const marked = seen.filter((s) => s.high > 0);
     expect(marked.length).toBeGreaterThan(20);
-    // It was 0.17 before `Rules.Patient`: now a soft ball off a good volley has them too.
-    expect(marked.length / seen.length).toBeLessThan(0.3);
+    // It was 0.17 before `Rules.Patient`: now a soft ball off a good volley has them too. And the best volley better since `Rules.Sharp`.
+    expect(marked.length / seen.length).toBeLessThan(0.36);
     for (const s of marked) {
       expect(s.rise).toBeGreaterThan(0.3);
       // They stand on the net, right above the tape or higher.
