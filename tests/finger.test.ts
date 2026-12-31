@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { describe, expect, test } from 'vitest';
 import { eyesAt, headAt, rigFor, type Shot } from '../src/view/camera.ts';
-import { doesFinger, pointed, STRIP, swiped, type Track } from '../src/view/finger.ts';
+import { doesFinger, pointed, STRIP, swiped, tapped, type Track } from '../src/view/finger.ts';
 
 describe('a swipe', () => {
   /** A thumb that goes this far in so many milliseconds, a place for every 16 of them, along an arc that `bends` it so many pixels aside halfway. */
@@ -34,6 +34,12 @@ describe('a swipe', () => {
       expect(calls(track(aside, 90, 140, bends))).toBe('back');
     }
     for (const aside of [-25, 25]) for (const way of [-90, 90]) for (const bends of [-12, 0, 12]) expect(calls(track(way, aside, 140, bends))).toBe('swap');
+  });
+
+  test('is something else than a tap, which is short and stays where it is', () => {
+    expect(tapped(track(3, -5, 90))).toBe(true);
+    expect(tapped(track(0, 0, 20))).toBe(true);
+    for (const t of [track(0, -30, 90), track(2, 2, 700), track(0, 90, 120), []]) expect(tapped(t)).toBe(false);
   });
 
   test('is quick and not small, so a thumb that rests or slides along calls nothing', () => {

@@ -38,13 +38,13 @@ const STOPS = 1.3;
  */
 const FETCH = 1.2;
 const RETURN = 1.8;
-const FETCHES = 3;
-const RETURNS = 2.8;
-const GIVES = 1.4;
+const FETCHES = 3.6;
+const RETURNS = 3.4;
+const GIVES = 1.8;
 /** How quickly they get going, and how hard they brake for the ball and at the end. */
-const SETS_OFF = 3.6;
+const SETS_OFF = 5;
 const HALTS = 4;
-const ARRIVES = 2;
+const ARRIVES = 3;
 /** Somebody who was still running after the ball brakes harder than that. */
 const BRAKES = 5;
 /** And this hard with the fence in front of them. */
