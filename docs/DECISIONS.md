@@ -848,3 +848,17 @@ One line each: what was chosen, and why.
 - **Two who both run in stand as far apart as a pair at the net always does**: in the middle, 2.2 metres apart, they lost the point at once to any ball at the side. It makes running in with both better than Jesse meant with "dangerous" (40 points in 100 instead of 21), but it still happens only one in eight times.
 - **After a call ("up", "back") they go on at a jog**, like everything that is called.
 - **A last long step from outside the court goes through the gate as well** (`missing` in `contact.ts`): once in 1,000 points somebody who was still outside got to a ball inside straight through the fence, and in the picture they flew there at 15 metres per second. Old points keep it.
+
+## Traits and stats (31 December)
+
+- **Traits have no price** (Jesse): what a trait is worth comes off everything somebody can do alike. A price on one thing would make every Wall bad in attack, and that is what Tame is for.
+- **Traits replace the eight styles on every screen**, and `style` stays inside, because plans, rackets and bots ask for a kind of player and because people from before have nothing else.
+- **Glass Shy is a trait of its own**, next to the 31 that Jesse approved: a Tennis Player who is bad after the glass is only one kind of tennis player, the same way as with Wall and Tame.
+- **Most people have one or two traits, and nobody more than three** (`SECOND`, `THIRD`): with more nobody stands out any more.
+- **Whoever plays by hand can't choose traits that only choose for them** (Aggressive, Net Rusher, Stationary and six more): for them it would be a label that does nothing.
+- **Stats are shown on a curve** (`shown`): in attribute points a beginner has 41 and the best 73, and then nobody would ever be "very, very good" at anything. A stat of 50 is that of an average level 4.
+- **People without traits play as they always did**, so traits need no new number in `Rules`: whether somebody has them is in the save of a match.
+- **What an attribute counts for is measured too** (`COUNTS`): with the plain average somebody quick was better than their level at level 0, whatever they were known for.
+- **The weights of the AI were not trained again** (`npm run train`): the physics didn't change, traits are wishes on top of the same judgement, and new weights lost the last twelve times that they met the old ones.
+- **`form` of the friendlies is measured at four levels** and not at three: a pair that is even at levels 2 and 8 could still be 6 points in 100 off at 5. Whoever gets other traits on the match sheet has no `form`, so that friendly can be a few points off; the chance on the sheet says so.
+- **Stats by hand keep the rating honest**: what isn't set moves up or down together, at most 14 points. With a great smash and a rating of 6 the rest has to be a bit less.

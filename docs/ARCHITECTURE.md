@@ -10,7 +10,7 @@ Each layer only knows the ones above it.
 | --- | --- | --- |
 | `src/sim` | The engine | know about anything else |
 | `src/match` | One match as a series of decisions, what can be read from the court, the analysis, the words | touch the DOM or Three.js |
-| `src/data` | Names of shots, styles and tactics; the opponents and what people look like | contain logic |
+| `src/data` | Names of shots, traits, stats and tactics; the opponents and what people look like | contain logic |
 | `src/view` | The court, the players, the camera, the layers on the court | know the rules or the score |
 | `src/audio` | All sound, made with Web Audio | know why something sounds |
 | `src/app` | Which screen is open, leading a match, saving, settings, workers, new versions | draw |
@@ -59,6 +59,8 @@ Saved in IndexedDB by `src/app/store.ts` as `{ version, at, data }` under a key 
 
 `src/data/outfits.ts` has everything I can wear: colours, and what is printed on the front and the back. It is only looks. A new outfit is one entry in `OUTFITS`; an id is kept in the settings, so never change or reuse one.
 
+- **The players and their stats** (`src/ui/Players.tsx`): one slip with the four on court, what each of them is known for, and one tap further all 29 stats from 0 to 100. On the match sheet it also changes them: my own traits (`pick.traits`) and those of the other three (`pick.changed`), so any of them can be tried in a friendly. During a friendly, also one that I only watch, the same slip is behind the names in the settings. In a career match the settings only say what we have found out about the opponents. The career shows the same lists on the page about me and about a team-mate.
+- **A stat** (`src/data/stats.ts`) is an attribute, a quality, or what a shot is made of, on one scale (`shown`): 50 is what a level 4 is on average, a level 0 has about 76 and a level 8 about 27. The words of the traits are in `src/data/traits.ts`.
 - **What I wear** is `settings.outfit`, one choice for the whole game: in the settings (also during a match), on the match sheet, when making a new player and on the page about me. `recast` in `src/app/state.ts` puts it on at once.
 - **The kit of a team** is worn by the whole team in league matches, whatever I chose: `kitAt` says which hall has one, `teamKit` in `src/app/career.ts` whether that hall is our home, and `MatchFile.kit` brings it to court. Now only the Padelcasa team has one. Tournaments and friendlies are in my own outfit, next to a partner in the club shirt.
 - **The others wear white**, and dark blue when I am in white (`light`).
@@ -356,4 +358,4 @@ Measured per picture, mirrors, shadows and glow included: about 100 draw calls a
 
 ## Looking at it without a phone
 
-`npm run build && npm run preview`, then open the page with `?lab`: the loop stands still and `window.lab` has `director`, `play`, `begin`, `fresh(rivals, style, tactic, seed)`, and the signals `career` and `screen`: put any career in the first and `'career'` in the second to see its screen. Step with `lab.director.step(1 / 60)`, draw with `lab.director.draw()`. That gives the same picture every time, also on a machine without a graphics card. `&quality=0` to `2` sets the level.
+`npm run build && npm run preview`, then open the page with `?lab`: the loop stands still and `window.lab` has `director`, `play`, `begin`, `fresh(rivals, traits, tactic, seed)`, and the signals `career` and `screen`: put any career in the first and `'career'` in the second to see its screen. Step with `lab.director.step(1 / 60)`, draw with `lab.director.draw()`. That gives the same picture every time, also on a machine without a graphics card. `&quality=0` to `2` sets the level.

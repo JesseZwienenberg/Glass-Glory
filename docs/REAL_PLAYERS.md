@@ -12,7 +12,7 @@ The game only has invented players now. This page says how real opponents can be
   - makes style, side and attributes from the id and the rating, so a person always plays the same way;
   - never sends somebody who is already in the career;
   - invents somebody when the source has nobody who fits.
-- `ByHand` is what you decide about somebody yourself: name, side, style, hand or single attributes. `retouch(career, id, hand)` changes somebody who already plays in a career.
+- `ByHand` is what you decide about somebody yourself: name, side, hand, `traits` (what they are known for) and `stats` (any of the 29, from 0 to 100, as the screens show them). What you leave out is drawn from the id and the rating. Stats that aren't set move a little so that the rating still says how good somebody is (`withStats` in `src/players/byHand.ts`); with all of them set somebody is exactly that. `retouch(career, id, hand)` changes somebody who already plays in a career.
 - The career stores the complete player. It never needs the source again for somebody who is in it.
 
 ## What to build
