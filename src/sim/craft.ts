@@ -147,6 +147,8 @@ export const Rules = {
   Settled: 57,
   /** A pair at the back goes up when the two at the net have to let the ball through and play it from behind, instead of only when their own stroke was one to walk up behind: see `OPENED`. */
   Opened: 58,
+  /** A smash that is brought back comes down in the front half of the court and not in the smasher's own back glass, and from halfway up the court the best have the arm for it, when there is time: see `KICK` and `LOADED`. */
+  Returns: 59,
   /** The best players think of nearly every shot there is, hardly misjudge any and see an option as a whole instead of by a rule of thumb: see `insight.ts` and `SHARP`. */
   Sharp: 60,
 } as const;

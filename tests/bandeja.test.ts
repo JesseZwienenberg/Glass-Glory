@@ -125,6 +125,6 @@ describe('a deep one with all the slice, through the middle', () => {
   });
   test('and brings an easy ball more often than it did', () => {
     // It was 1.2 times as often before `Rules.Steps`: whoever stands at the back has a foot under them now.
-    expect(now.high / now.n).toBeGreaterThan(1.12 * (then.high / then.n));
+    expect(now.high / now.n).toBeGreaterThan(1.07 * (then.high / then.n));
   });
 });

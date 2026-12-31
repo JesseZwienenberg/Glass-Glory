@@ -788,7 +788,7 @@ export function gauge(p: SimPlayer, c: Contact, rules: Rules = NOW): Contact {
     c.pressed = pressedOf(c.kind, c.z, Math.abs(c.y), c.speed, c.heavy, pressed) * (c.served ? pressed.served : 1) * Math.exp(-pressed.glass * qualitiesOf(p, rules).offGlass);
   }
   if (rules >= Rules.Home && c.kind === Kind.Overhead) c.unready = Math.min(1, Math.max(0, (READY.from - c.comfort) / (READY.from - READY.to), c.scant / READY.scant));
-  if (rules >= Rules.Hammer && c.kind === Kind.Overhead) c.loaded = Math.max(0, 1 - green / LOADED.green) * (1 - c.unready);
+  if (rules >= Rules.Hammer && c.kind === Kind.Overhead) c.loaded = (rules >= Rules.Returns ? LOADED.more : LOADED.before) * (Math.max(0, 1 - green / LOADED.green) * (1 - c.unready));
   if (c.flair) m *= signed(c, c.flair);
   if (c.heavy !== 0) m *= 1 + c.heavy;
   const z = c.z;
@@ -976,10 +976,10 @@ export const STRAIN = { pace: 0.85 };
 export const READY = { from: 0.65, to: 0.42, scant: 0.4, less: 0.22 };
 
 /**
- * And the best get more behind one that they are ready for: this share more, all of it at level 0 and nothing for whoever is as `green` as this (about level 3). So from halfway up the court a kick
- * still flies home or out for them.
+ * And the best get more behind one that they are ready for: this share more (`before` until `Rules.Returns`), all of it at level 0, a little on top of that for whoever smashes even better, and
+ * nothing for whoever is as `green` as this (about level 3). So from halfway up the court a kick still flies home or out for them.
  */
-export const LOADED = { more: 0.05, green: 0.4 };
+export const LOADED = { more: 0.12, before: 0.05, green: 0.4 };
 
 /** Speed over the ground this player gives the shot, in m/s. */
 export function paceOf({ spec, pace, far, through, extra }: Stroke, c: Contact): number {
@@ -990,7 +990,7 @@ export function paceOf({ spec, pace, far, through, extra }: Stroke, c: Contact):
   const full = c.arm ? ARM.from : 2.5;
   if (c.z < full && smashed(spec.name)) v *= 1 - 0.35 * (full - c.z);
   if (c.unready > 0 && smashed(spec.name)) v *= 1 - READY.less * c.unready;
-  if (c.loaded > 0 && smashed(spec.name)) v *= 1 + LOADED.more * c.loaded;
+  if (c.loaded > 0 && smashed(spec.name)) v *= 1 + c.loaded;
   // Whoever is on the way back hits it from behind the head.
   if (far) v -= far * Math.max(0, v - CRAFT.far.above) * Math.max(0, Math.min(CRAFT.far.to, Math.abs(c.y) - (c.arm && c.kind !== Kind.Volley ? ARM.back : 0)) - CRAFT.far.from);
   if (c.skims && !c.forehand && spec.name === 'bajada') v *= HIGH_BACKHAND;
