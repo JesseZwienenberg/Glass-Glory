@@ -1,0 +1,213 @@
+/** Balls that somebody only just doesn't get: they throw themselves at those, jump for them, or tap the net when a smash is too good, and do nothing for all others. */
+import * as THREE from 'three';
+import { describe, expect, test } from 'vitest';
+import { bodyOf, dress } from '../src/data/cast.ts';
+import { ballAt, ballOn, newFilm, place, shoot, tryOf, type Film } from '../src/match/film.ts';
+import type { Try } from '../src/match/tries.ts';
+import { contextOf, playBy } from '../src/sim/context.ts';
+import { facing, netHeight, teamOf } from '../src/sim/court.ts';
+import { NOW } from '../src/sim/craft.ts';
+import { STRETCH } from '../src/sim/movement.ts';
+import { makePlayer, mindOf } from '../src/sim/players.ts';
+import { decide } from '../src/sim/policy.ts';
+import { Rally, newChoice } from '../src/sim/rally.ts';
+import { B } from '../src/view/figure.ts';
+import { Troupe, passing } from '../src/view/troupe.ts';
+import './on-disk.ts';
+
+const LEVELS = [0, 1, 4, 7] as const;
+const POINTS = 260;
+
+function point(seed: number, rating: number): Film {
+  const p = (k: number) => makePlayer({ id: `t${seed}-${k}`, rating });
+  const ctx = contextOf([{ players: [p(0), p(1)], chemistry: 0.5, tactic: 'balanced' }, { players: [p(2), p(3)], chemistry: 0.5, tactic: 'balanced' }], mindOf);
+  playBy(ctx, NOW);
+  const r = new Rally(ctx).start(seed, seed % 4, seed % 2 === 0);
+  r.history = [];
+  const film = newFilm(r);
+  while (!r.over) shoot(film, r, { ...decide(r, newChoice()) });
+  return film;
+}
+
+interface Tried { film: Film; i: number; seat: number; at: number; it: Try; last: boolean }
+const others = (seat: number): readonly number[] => (seat < 2 ? [2, 3] : [0, 1]);
+const reels = new Map(LEVELS.map((level) => [level, Array.from({ length: POINTS }, (_, k) => point(k + 1, level))]));
+const tried = new Map<number, Tried[]>(LEVELS.map((level) => [level, reels.get(level)!.flatMap((film) => film.strokes.flatMap((s, i) => others(s.hitter).flatMap((seat): Tried[] => {
+  const it = tryOf(film, i, seat);
+  return it ? [{ film, i, seat, at: s.at + it.u, it, last: i === film.strokes.length - 1 }] : [];
+})))]));
+const all = [...tried.values()].flat();
+const spot = { x: 0, y: 0, vx: 0, vy: 0 };
+const share = (level: number, which: (t: Tried) => boolean): number => (100 * tried.get(level)!.filter(which).length) / POINTS;
+
+describe('a ball that somebody only just does not get', () => {
+  test('makes them reach for it at every level, a few times in every game', () => {
+    for (const level of LEVELS) {
+      expect(share(level, (t) => t.it.how === 'reach'), `level ${level}`).toBeGreaterThan(8);
+      expect(share(level, (t) => t.it.how === 'reach'), `level ${level}`).toBeLessThan(45);
+    }
+  });
+
+  test('is out of reach, but not by more than an arm, and nobody hits it', () => {
+    for (const { film, i, seat, at, it, last } of all) {
+      if (it.how === 'tap') continue;
+      expect(it.short).toBeGreaterThan(0);
+      expect(it.short).toBeLessThan(0.7);
+      if (it.home) continue;
+      place(film, seat, at, spot);
+      const [, x, y] = ballOn(film.strokes[i]!.path, it.u);
+      expect(Math.hypot(x - spot.x, y - spot.y)).toBeLessThan(STRETCH + 0.7);
+      if (!last) expect(film.strokes[i + 1]!.hitter).toBe(seat ^ 1);
+    }
+  });
+
+  test('is the only one that they do something for: nothing happens for a ball that is further away', () => {
+    let [far, hands] = [0, 0];
+    for (const film of [...reels.values()].flat()) {
+      film.strokes.forEach((s, i) => {
+        if (film.strokes[i + 1]?.shot === 'serve') return;
+        const end = (film.strokes[i + 1]?.at ?? s.at + s.path.dead) - s.at;
+        for (const seat of others(s.hitter)) {
+          let near = Infinity;
+          for (let u = 0; u <= end; u += 0.02) {
+            const [, x, y] = ballOn(s.path, u);
+            place(film, seat, s.at + u, spot);
+            near = Math.min(near, Math.hypot(x - spot.x, y - spot.y));
+          }
+          if (near < STRETCH + 0.8) continue;
+          far++;
+          expect(tryOf(film, i, seat)).toBeNull();
+          let hand = 0;
+          for (let u = 0.1; u < end; u += 0.1) {
+            place(film, seat, s.at + u, spot);
+            hand = Math.max(hand, passing(film, seat, s.at + u, { x: spot.x, z: -spot.y })?.much ?? 0);
+          }
+          // Whoever runs away from where it comes by may have begun to put a hand out.
+          if (hand > 0.1) hands++;
+        }
+      });
+    }
+    expect(far).toBeGreaterThan(500);
+    expect(hands / far).toBeLessThan(0.02);
+  });
+
+  test('ends their run when the point is lost, and the point ends when it did', () => {
+    let stopped = 0;
+    for (const { film, seat, at, it, last } of all) {
+      if (!last || it.how !== 'reach') continue;
+      place(film, seat, at, spot);
+      const { x, y } = spot;
+      place(film, seat, at + 1.5, spot);
+      expect(Math.hypot(spot.x - x, spot.y - y)).toBeLessThan(0.9);
+      const s = film.strokes.at(-1)!;
+      expect(film.over!.at).toBeCloseTo(s.at + s.path.dead, 5);
+      stopped++;
+    }
+    expect(stopped).toBeGreaterThan(50);
+  });
+});
+
+describe('a smash that flies home over whoever ran in for it', () => {
+  const home = (level: number): Tried[] => tried.get(level)!.filter((t) => t.it.home);
+
+  test('makes them jump when it is just too high, and tap the net at level 0 when it is far too high', () => {
+    const best = home(0);
+    expect(best.filter((t) => t.it.how === 'jump').length).toBeGreaterThan(2);
+    expect(best.filter((t) => t.it.how === 'tap').length).toBeGreaterThan(2);
+    const highest = Math.max(...best.filter((t) => t.it.how === 'jump').map((t) => t.it.short));
+    for (const t of best) if (t.it.how === 'tap') expect(t.it.short).toBeGreaterThan(highest);
+  });
+
+  test('is never answered with a tap at any other level', () => {
+    for (const level of LEVELS) if (level > 0) expect(home(level).filter((t) => t.it.how === 'tap')).toEqual([]);
+    expect(home(1).length).toBeGreaterThan(2);
+  });
+
+  test('is already past them when they tap the net, and only one of the two does it', () => {
+    for (const { film, i, seat, it } of home(0)) {
+      expect(tryOf(film, i, seat ^ 1)?.home ?? false).toBe(false);
+      if (it.how !== 'tap') continue;
+      const s = film.strokes[i]!;
+      const dir = facing(teamOf(s.hitter));
+      place(film, seat, s.at + it.u, spot);
+      // Closer to the smasher than they are.
+      expect(ballOn(s.path, it.u)[2] * dir).toBeLessThan(spot.y * dir);
+      expect(it.at.y).toBe(0);
+    }
+  });
+});
+
+describe('in the picture', () => {
+  const troupe = new Troupe();
+  const looks = ['a', 'b', 'c', 'd'].map((id, i) => dress(id, bodyOf(id), i < 2));
+  const actors = (left: boolean): void => troupe.cast(looks, [left, left, left, left], () => ({ group: new THREE.Group(), leave: () => {} }));
+  /** Goes through the moments around a try as the screen does. */
+  function watch({ film, seat, at }: Tried, left: boolean, each: (u: number, racket: THREE.Vector3, ball: THREE.Vector3, low: number) => void): void {
+    film.left = [left, left, left, left];
+    for (let t = Math.max(0, at - 1.2); t < at + 0.9; t += 1 / 60) {
+      const [, x, y, z] = ballAt(film, t);
+      troupe.update(film, t, 1 / 60, { x, y: z, z: -y });
+      const { figure: { bones, dims } } = troupe.actors[seat]!;
+      const foot = (k: number): number => bones[k]!.matrixWorld.elements[13]!;
+      each(t - at, new THREE.Vector3(0, dims.sweet, 0).applyMatrix4(bones[B.racket]!.matrixWorld), new THREE.Vector3(x, z, -y), Math.min(foot(B.footL), foot(B.footR)));
+    }
+  }
+  const some = (how: Try['how'], most: number): Tried[] => LEVELS.flatMap((level) => tried.get(level)!.filter((t) => t.it.how === how).slice(0, most));
+
+  test.each([false, true])('the racket goes to the ball, but never through it (left-handed: %s)', (left) => {
+    actors(left);
+    const ends: number[] = [];
+    for (const t of some('reach', 9)) {
+      let [least, then] = [Infinity, 0];
+      watch(t, left, (u, racket, ball) => {
+        if (Math.abs(u) < 0.6) least = Math.min(least, racket.distanceTo(ball));
+        if (Math.abs(u) < 1 / 100) then = racket.distanceTo(new THREE.Vector3(t.it.at.x, t.it.at.z, -t.it.at.y));
+      });
+      expect(least).toBeGreaterThan(0.13);
+      expect(then).toBeLessThan(0.35);
+      ends.push(least);
+    }
+    // Most of them miss it by a racket or so.
+    expect(ends.filter((far) => far < 0.65).length / ends.length).toBeGreaterThan(0.8);
+  });
+
+  test('whoever jumps for a smash is off the floor when it flies over them, but not higher than people jump', () => {
+    actors(false);
+    const jumps = some('jump', 40).filter((t) => t.it.home).slice(0, 10);
+    expect(jumps.length).toBeGreaterThan(4);
+    for (const t of jumps) {
+      let [high, standing] = [0, Infinity];
+      let top = 0;
+      watch(t, false, (u, racket, _ball, low) => {
+        standing = Math.min(standing, low);
+        if (Math.abs(u) > 0.02) return;
+        high = Math.max(high, low);
+        top = Math.max(top, racket.y);
+      });
+      // A foot that hangs down is a bit higher than one that stands.
+      expect(high - standing).toBeGreaterThan(0.25);
+      expect(high - standing).toBeLessThan(0.8);
+      expect(top).toBeGreaterThan(2.3);
+    }
+  });
+
+  test('whoever taps the net has the racket on the tape twice, and up in between', () => {
+    actors(false);
+    const taps = some('tap', 6);
+    expect(taps.length).toBeGreaterThan(2);
+    for (const t of taps) {
+      const over: [u: number, high: number][] = [];
+      watch(t, false, (u, racket) => {
+        over.push([u, racket.y - netHeight(racket.x)]);
+        if (u > -0.01 && u < 0.5) expect(Math.abs(racket.z)).toBeLessThan(0.3);
+      });
+      const at = (when: number): number => over.reduce((best, o) => (Math.abs(o[0] - when) < Math.abs(best[0] - when) ? o : best))[1];
+      for (const when of [0, 0.32]) {
+        expect(at(when)).toBeGreaterThan(0);
+        expect(at(when)).toBeLessThan(0.06);
+      }
+      expect(at(0.17)).toBeGreaterThan(0.1);
+      expect(at(-0.2)).toBeGreaterThan(0.15);
+    }
+  });
+});
