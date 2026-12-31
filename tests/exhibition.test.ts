@@ -84,11 +84,22 @@ describe('a match that plays itself', () => {
     expect(s.shown.length).toBe(2);
     s.e.skip();
     expect(s.shown.at(-1)!.film).toBe(film);
-    expect([s.shown.length, s.e.phase.value, s.e.score.value.played]).toEqual([3, 'walk', 1]);
-    // They are nearly there now, so whoever asks again has no need for that point either.
+    expect([s.shown.length, s.shown.at(-1)!.from, s.e.phase.value, s.e.score.value.played]).toEqual([3, 0, 'walk', 1]);
+    // The server is ready now, so whoever asks again has no need for that point either.
     s.e.skip();
     expect(s.shown.at(-1)!.film).not.toBe(film);
     expect(s.e.score.value.played).toBe(2);
+  });
+
+  test('does not make the serve come later when they are nearly there', () => {
+    s.dies();
+    s.director.on.end!();
+    s.e.pause();
+    s.director.t = -0.2;
+    s.e.skip();
+    expect([s.shown.length, s.director.paused, s.e.score.value.played]).toEqual([2, false, 1]);
+    s.e.skip();
+    expect([s.shown.length, s.e.score.value.played]).toEqual([3, 2]);
   });
 
   test('stands still until I want it to go on, and never into the next point', () => {
