@@ -522,7 +522,7 @@ export class Director {
 
   /** Lets a ball that nobody gets bounce off whatever stands around this court. */
   private surround(film: Film): void {
-    surround(film, this.hall.around(film.swapped), this.t);
+    surround(film, this.hall.around(film.swapped, true), this.t);
   }
 
   private scenery(film: Film): Scenery {
@@ -612,9 +612,9 @@ export class Director {
     this.showing = l !== null;
     this.touched = performance.now();
   }
-  /** No line goes on through what stands around this court. */
+  /** No line goes on through what stands around this court. It does go past the lamps over it: whoever runs outside may still get to a ball there. */
   private upTo(l: Layers): Layers {
-    const around = this.hall.around(this.film?.swapped ?? false);
+    const around = this.hall.around(this.film?.swapped ?? false, false);
     return { ...l, path: l.path && { ...l.path, dead: inPlay(l.path, around) }, beyond: l.beyond && l.incoming ? Math.min(l.beyond, inPlay(l.incoming, around)) : l.beyond };
   }
   private showing = false;
