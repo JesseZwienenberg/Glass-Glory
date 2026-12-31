@@ -12,7 +12,7 @@ import { stayAwake } from './app/awake.ts';
 import { LAYER, watchBack } from './app/back.ts';
 import { guardTaps } from './app/taps.ts';
 import { stayFresh } from './app/update.ts';
-import { clap, crowd, mood, racket, scene, setSound, sleep, step, touch, wake } from './audio/sound.ts';
+import { clap, crowd, knock, mood, racket, scene, setSound, sleep, step, touch, wake } from './audio/sound.ts';
 import { hushVoice, say, warmUp } from './audio/voice.ts';
 import { callFor } from './match/call.ts';
 import { useBack } from './ui/back.ts';
@@ -99,6 +99,7 @@ async function boot(): Promise<void> {
     trick: () => onCourt.peek() && crowd(true, 0.6),
     step: (x: number, y: number, speed: number, slow: boolean) => onCourt.peek() && step(x, y, speed, slow),
     clap: (x: number, y: number) => onCourt.peek() && clap(x, y),
+    feed: (seat: number, x: number, y: number, speed: number) => onCourt.peek() && knock(seat, x, y, speed),
     quality: (level: number) => change({ found: level }),
   });
   const court = computed(() => settings.value.court);

@@ -1,0 +1,173 @@
+/** Between two points the one who is nearest to the ball picks it up, and gives it to whoever serves next. */
+import * as THREE from 'three';
+import { describe, expect, test } from 'vitest';
+import { RIVALS, bodyOf, dress } from '../src/data/cast.ts';
+import { playPoint } from '../src/match/auto.ts';
+import { ballAt, place, type Film } from '../src/match/film.ts';
+import { friendly } from '../src/match/friendly.ts';
+import { HALF_LENGTH, HALF_WIDTH, netHeight, teamOf } from '../src/sim/court.ts';
+import { Match } from '../src/sim/match.ts';
+import { isOutside } from '../src/sim/movement.ts';
+import { closes, pauseAfter, pauseTo } from '../src/view/between.ts';
+import { hasIt, liesAt, shifted, through, type Bring } from '../src/view/bring.ts';
+import { B } from '../src/view/figure.ts';
+import { toScene, type P3 } from '../src/view/space.ts';
+import { Troupe } from '../src/view/troupe.ts';
+import './on-disk.ts';
+
+const SEATS = [0, 1, 2, 3];
+const LINGER = 1.5;
+/** The hand of everybody on court, and that of the people who are looked at. */
+const LEFT = [false, true, true, false];
+/** Every point of a match, in order. */
+function films(seed: number, level: number): Film[] {
+  const setup = friendly(RIVALS[seed % RIVALS.length]!, 'allRounder', 'balanced', seed * 77, level);
+  setup.pairs.forEach((pair, i) => pair.players.forEach((p, k) => (p.leftHanded = LEFT[i * 2 + k]!)));
+  const m = new Match(setup);
+  const out: Film[] = [];
+  while (!m.over) out.push(playPoint(m));
+  return out;
+}
+const matches = [films(1, 4), films(2, 0), films(3, 7)];
+const points = matches.flat().filter((f) => f.next);
+const spot = { x: 0, y: 0, vx: 0, vy: 0 };
+const ballOf = (f: Film, t: number): P3 => {
+  const [, x, y, z] = ballAt(f, t);
+  return toScene(x, y, z);
+};
+const apart = (a: P3, b: P3): number => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+
+describe('who brings the ball', () => {
+  test('is the nearest of the two on whose side it lies, and nobody goes after a ball outside', () => {
+    let [brought, left] = [0, 0];
+    for (const f of points) {
+      const b = pauseAfter(f)!.bring;
+      const end = ballOf(f, 1e6);
+      if (Math.abs(end.x) > HALF_WIDTH || Math.abs(end.z) > HALF_LENGTH) {
+        expect(b).toBe(null);
+        expect(liesAt(f)).toBe(null);
+        left++;
+      }
+      if (!b) continue;
+      brought++;
+      expect(Math.hypot(b.ball.x - end.x, b.ball.z - end.z)).toBeLessThan(0.01);
+      expect(teamOf(b.seat)).toBe(end.z > 0 ? 0 : 1);
+      const far = (seat: number): number => {
+        const { x, y } = place(f, seat, f.over!.at + 0.6, spot);
+        return Math.hypot(x - end.x, -y - end.z);
+      };
+      if (!isOutside(place(f, b.seat ^ 1, f.over!.at + 0.6, spot).x)) expect(far(b.seat)).toBeLessThanOrEqual(far(b.seat ^ 1));
+    }
+    expect(brought / points.length).toBeGreaterThan(0.7);
+    expect(left).toBeGreaterThan(10);
+  });
+
+  test('gives it to the server, or keeps it when that is themselves or when they change ends', () => {
+    const kinds = { toss: 0, send: 0, keep: 0 };
+    for (const f of points) {
+      const b = pauseAfter(f)!.bring;
+      if (!b) continue;
+      kinds[b.flight?.how ?? 'keep']++;
+      expect(b.flight === null).toBe(b.seat === f.next!.server || f.next!.change);
+      if (!b.flight) continue;
+      expect(b.flight.to).toBe(f.next!.server);
+      // Nobody throws it further than people do, and nobody takes a racket for somebody right beside them.
+      const far = Math.hypot(b.flight.at.x - b.flight.from.x, b.flight.at.z - b.flight.from.z);
+      if (b.flight.how === 'toss') expect(far).toBeLessThan(7.5);
+      else expect(far).toBeGreaterThan(4);
+    }
+    for (const n of Object.values(kinds)) expect(n).toBeGreaterThan(20);
+  });
+
+  test('never throws or hits it through the net or against somebody', () => {
+    for (const f of points) {
+      const pause = pauseAfter(f)!;
+      const flight = pause.bring?.flight;
+      if (!flight) continue;
+      const at = { x: 0, z: 0, vx: 0, vz: 0 };
+      let was = flight.from;
+      for (let t = flight.hit; t < flight.there; t += 1 / 120) {
+        const p = through(flight, flight.from, t);
+        if (was.z * p.z < 0) expect(p.y).toBeGreaterThan(netHeight(p.x) + 0.1);
+        was = p;
+        if (flight.there - flight.hit > 1.45) continue;
+        for (const seat of SEATS) if (seat !== pause.bring!.seat && seat !== flight.to && p.y < 1.8) {
+          const { x, z } = pause.walk.at(seat, t, at);
+          expect(Math.hypot(x - p.x, z - p.z)).toBeGreaterThan(0.35);
+        }
+      }
+    }
+  });
+});
+
+describe('in the picture', () => {
+  const troupe = new Troupe();
+  troupe.cast(['a', 'b', 'c', 'd'].map((id, i) => dress(id, bodyOf(id), i < 2)), LEFT, () => ({ group: new THREE.Group(), leave: () => {} }));
+  const dt = 1 / 60;
+  const palm = (seat: number): P3 => {
+    const e = troupe.actors[seat]!.figure.bones[LEFT[seat] ? B.handR : B.handL]!.matrixWorld;
+    const at = new THREE.Vector3(0, -troupe.actors[seat]!.figure.dims.palm, 0).applyMatrix4(e);
+    return { x: at.x, y: at.y, z: at.z };
+  };
+
+  test('the ball goes from the floor to a hand and to the server, without a jump, and is there for the serve', () => {
+    const seen = { toss: 0, send: 0, keep: 0 };
+    for (const m of matches) m.slice(0, -1).forEach((f, i) => {
+      const old = pauseAfter(f)?.bring;
+      if (i % 5 || !old || f.next!.change) return;
+      const g = m[i + 1]!;
+      let was: P3 | null = null;
+      const look = (film: Film, t: number, b: Bring): void => {
+        troupe.update(film, t, dt, ballOf(film, t));
+        const at = troupe.brought(film, t) ?? troupe.held(film, t, ballOf(film, t));
+        // A ball that is caught or hit changes its speed at once, but it is never suddenly somewhere else.
+        if (was) expect(apart(at, was) / dt, `point ${i} at ${t}, taken at ${b.takes}`).toBeLessThan(t < b.takes ? 30 : 17);
+        was = at;
+        const [hit, there] = [b.flight?.hit ?? Infinity, b.flight?.there ?? Infinity];
+        if (t > b.takes + 0.12 && t < (b.flight?.goes ?? Infinity)) expect(apart(at, palm(b.seat))).toBeLessThan(0.01);
+        if (t > there) expect(apart(at, palm(b.flight!.to))).toBeLessThan(0.01);
+        if (t >= b.takes && t - dt < b.takes) expect(apart(ballOf(b.film, t + b.since), palm(b.seat)), 'the hand is at the ball').toBeLessThan(0.12);
+        if (t >= hit && t - dt < hit && b.flight!.how === 'send') {
+          const { figure } = troupe.actors[b.seat]!;
+          const racket = new THREE.Vector3(0, figure.dims.sweet, 0).applyMatrix4(figure.bones[B.racket]!.matrixWorld);
+          expect(apart(racket, b.flight!.from), 'the racket is at the ball').toBeLessThan(0.2);
+        }
+      };
+      let t = f.over!.at + 0.3;
+      for (; t < closes(f, LINGER); t += dt) look(f, t, old);
+      const now = troupe.steps();
+      if (now.some((p) => isOutside(p.x))) return;
+      const pause = pauseTo(troupe.places(g), now, g, 1, shifted(old, dt - t));
+      const takes = Math.max(1.4, troupe.needs(g, pause.walk, pause.bring));
+      expect(takes).toBeLessThan(7);
+      const bring = shifted(pause.bring!, -takes);
+      expect(hasIt(bring)).toBeLessThan(0.01);
+      troupe.enter(g, pause.walk.starting(-takes), -takes, true, bring);
+      const serve = g.strokes[0]!;
+      for (t = -takes + dt; t < serve.at - 0.7; t += dt) look(g, t, bring);
+      expect(apart(was!, palm(serve.hitter))).toBeLessThan(0.01);
+      seen[bring.flight?.how ?? 'keep']++;
+    });
+    for (const n of Object.values(seen)) expect(n).toBeGreaterThan(2);
+  });
+
+  test('it does not hold up the match', () => {
+    let [more, n] = [0, 0];
+    for (const m of matches) m.slice(0, -1).forEach((f, i) => {
+      const { bring, walk } = pauseAfter(f)!;
+      if (!f.next || f.next.change) return;
+      const g = m[i + 1]!;
+      const t = closes(f, LINGER);
+      const now = SEATS.map((seat) => walk.at(seat, t, { x: 0, z: 0, vx: 0, vz: 0 }));
+      if (now.some((p) => isOutside(p.x))) return;
+      const places = f.next.places.map((p) => toScene(p.x, p.y));
+      const needs = (b: Bring | null): number => {
+        const pause = pauseTo(places, now, g, 1, b);
+        return Math.max(1.4, troupe.needs(g, pause.walk, pause.bring));
+      };
+      more += needs(bring && shifted(bring, -t)) - needs(null);
+      n++;
+    });
+    expect(more / n).toBeLessThan(0.95);
+  });
+});
