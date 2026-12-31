@@ -434,8 +434,8 @@ Two things are not left to it. A boast off the own side glass counts for `sidewa
 | Between equals, before / now | Level 0 | Level 3 |
 | --- | --- | --- |
 | A pair with the eye of its level wins against the same pair without it | 68 in 100 points | 60 in 100 |
-| Strokes in a point | 9.0 / 10.3 | 8.5 / 9.0 |
-| Lobs that are smashed away at once, in 100 points | 13.6 / 6.4 | |
+| Strokes in a point | 9.1 / 10.3 | 8.0 / 8.2 |
+| Lobs that are smashed away at once, in 100 points | 13.6 / 6.4 | 2.9 / 4.1 |
 | A lob within 5 m of the net that they have the time for: smashed | 96 / 94% | 60 / 71% |
 | Smashes that end the point at once, in 100 points | 39 / 29 | 7 / 9 |
 | How often the pair at the back gets to the net, in 100 points | 75 / 84 | 71 / 71 |
@@ -443,7 +443,6 @@ Two things are not left to it. A boast off the own side glass counts for `sidewa
 | The better of two pairs a level apart (0 and 1, 3 and 4) | 61 / 63 | 61 / 64 |
 
 Levels 1, 2, 4, 5 and 6 win 65, 63, 57, 56 and 54 points in 100 against themselves without it. There are fewer smashes at level 0 because there are fewer bad lobs.
-
 
 **Qualities** (`qualities.ts`) are what makes two players of the same rating different: 19 numbers between -24 and 24, in points of an attribute, for the forehand and the backhand, balls before and after the glass, blocking hard balls (from 9 m/s at the racket, in full from 15: a bad blocker's ring is then almost twice as wide), legs, positional sense, and twelve shots apart. They follow from somebody's id and style, so nothing has to be stored and players in old careers have them too; `SimPlayer.qualities` overrules that. Better at one thing is worse at another, weighed by what each is worth in points at their level (`WORTH` and `worthAt`: quick legs count for four times as much at level 0 as at 5, a serve most at 2), so a rating keeps meaning the same. Measure `WORTH` again after every change to what a stroke costs: with the old numbers two pairs of one level could be 6 points in 100 apart, because a hard ball had become hard to block and blocking still counted for little. Whoever is played by hand has none: they are what their training made of them. Opponents find out during a match (`Memory.known`), and the AI aims at what it has found. No screen shows them.
 
