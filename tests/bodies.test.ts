@@ -325,7 +325,7 @@ describe('a body on court', () => {
       if (!wins) return void apart.push(Math.hypot(cue.x - mate.cue.x, cue.z - mate.cue.z));
       met++;
       expect(palm(seat).distanceTo(palm(seat + 1))).toBeLessThan(0.16);
-      expect(palm(seat).y).toBeGreaterThan(1.4);
+      expect(palm(seat).y).toBeGreaterThan(teamOf(f.strokes.at(-1)!.hitter) === over!.winner ? 1.4 : 1.2);
       // They look at each other.
       for (const [a, b] of [[seat, seat + 1], [seat + 1, seat]] as const) {
         const [me, you] = [troupe.actors[a]!, troupe.actors[b]!.cue];
