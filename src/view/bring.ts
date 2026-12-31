@@ -101,7 +101,8 @@ const spot: Spot = { x: 0, y: 0, vx: 0, vy: 0 };
 export function liesAt(film: Film): (P2 & { from: number }) | null {
   const { over } = film;
   const s = film.strokes.at(-1);
-  if (!over || !s) return null;
+  // What bounced off something beside the court is left where it is too.
+  if (!over || !s || s.path.then) return null;
   const { keys } = s.path;
   const end = keys.length - 4;
   const [x, y] = [keys[end + 1]!, keys[end + 2]!];
