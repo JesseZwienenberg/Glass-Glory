@@ -51,13 +51,13 @@ export const WAITS: readonly Waits[] = ['high', 'fh', 'bh'];
  * the racket is back on the side where they are going to hit it, with its head up: for a low ball and for a high one.
  */
 export const SET: Record<Waits, readonly [low: typeof READY, high: typeof READY]> = (() => {
-  const up: typeof READY = { r: [-0.4, 1.54, 0.08], d: [-0.06, 0.96, -0.26], l: [0.15, 1.46, 0.4], twist: 0, pitch: 0.08, low: 0.1, aim: 0.7, elbow: [-1, -0.1, -0.1] };
+  const up: typeof READY = { r: [-0.4, 1.54, 0.08], d: [-0.06, 0.96, -0.26], l: [0.15, 1.46, 0.4], twist: 0, pitch: 0.08, low: 0.1, aim: 0.9, elbow: [-1, -0.1, -0.1] };
   const fh: typeof READY = { r: [-0.47, 1.06, 0.1], d: [-0.3, 0.88, -0.22], l: [0.06, 1.14, 0.42], twist: 0, pitch: 0.17, low: 0.15, elbow: [-0.75, -0.5, -0.55] };
-  const bh: typeof READY = { r: [0.18, 1.1, 0.22], d: [0.55, 0.8, -0.22], l: [0.28, 1.24, 0.16], twist: 0, pitch: 0.17, low: 0.15, hold: 1 };
-  return { high: [up, up], fh: [fh, { ...fh, r: [-0.45, 1.4, 0.06], d: [-0.12, 0.94, -0.3], elbow: [-0.95, -0.25, -0.3] }], bh: [bh, { ...bh, r: [0.2, 1.32, 0.2], l: [0.3, 1.42, 0.14] }] };
+  const bh: typeof READY = { r: [0.17, 1.12, 0.35], d: [0.62, 0.72, -0.3], l: [0.3, 1.26, 0.25], twist: 0, pitch: 0.17, low: 0.15, hold: 1, elbow: [-0.7, -0.55, 0.45] };
+  return { high: [up, up], fh: [fh, { ...fh, r: [-0.45, 1.4, 0.06], d: [-0.12, 0.94, -0.3], elbow: [-0.95, -0.25, -0.3] }], bh: [bh, { ...bh, r: [0.17, 1.32, 0.33], l: [0.31, 1.44, 0.23] }] };
 })();
 /** How far the shoulders are turned for it, further than the hips. */
-export const COILED: Record<Waits, number> = { high: 0, fh: -0.6, bh: 0.7 };
+export const COILED: Record<Waits, number> = { high: 0, fh: -0.6, bh: 0.8 };
 /** Which of these goes with a stroke. */
 export const waitsFor = (kind: SwingKind): Waits | null => (ABOVE.has(kind) ? 'high' : kind === 'fh' || kind === 'lob' || kind === 'dig' ? 'fh' : kind === 'bh' || kind === 'bhlob' || kind === 'bhdig' ? 'bh' : null);
 
