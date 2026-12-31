@@ -457,8 +457,11 @@ export interface Cue {
   comes?: Incoming | null;
   /** The middle of the other pair. */
   them: P2;
-  /** The high five after a point that they won: from when, when and where the hands meet, which way they turn for it, and the eyes of their partner. */
-  five?: { from: number; at: number; hands: P3; turn: number; mate: P3 } | null;
+  /**
+   * The high five after a point that they won: from when, when and where the hands meet, which way they turn for it, and the eyes of their partner. `glad` is there
+   * when they know it before that, with how much of a fist they make then. `first` holds up a hand and the other one slaps it, and `same`: both use their left hand, or both their right.
+   */
+  five?: { from: number; at: number; hands: P3; turn: number; mate: P3; first?: boolean; same?: boolean; glad?: number; fist?: number } | null;
   /** A ball that comes by and that somebody else will play, or nobody: where it is nearest, and from 0 to 1 how much they try for it. */
   grab?: { at: P3; much: number } | null;
   /** They walk from one place to another between two points: then they look where they go. */
@@ -540,6 +543,8 @@ export class Puppet {
   private readonly heads = { yaw: 0, pitch: 0 };
   /** Where the elbows stick out, the free arm first, which way the face of the racket looks, and on which side of the handle both wrists are: none of that spins around in one picture. */
   readonly holds: (N3 | null)[] = [null, null, null, null, null];
+  /** How the free hand is turned in its wrist during a high five, as a quaternion. */
+  palm: [number, number, number, number] | null = null;
   /** On which side the hands and the racket go past the chest, for every movement from one pose to another that is going on: in the picture before and in this one. */
   sides: [was: Map<string, Sides>, is: Map<string, Sides>] = [new Map(), new Map()];
   /** Where the arm points that reaches for a ball that they don't get, as long as it is from the shoulder to the hand. */
@@ -658,6 +663,7 @@ export class Puppet {
     this.settle = 0;
     this.goes = [];
     this.holds.fill(null);
+    this.palm = null;
     this.sinks = 0;
     this.sinking = 0;
     this.further = 0;
@@ -866,7 +872,7 @@ export class Puppet {
     const far = Math.hypot(c.ball.x - c.x, c.ball.z - c.z);
     const ball = to(c.ball);
     this.ahead = far > CLOSE && Math.abs(ball) < (this.ahead ? 1.4 : 1.1);
-    const five = c.five && c.t > c.five.from && c.t < c.five.at + TOGETHER ? c.five : null;
+    const five = c.five && c.t > (c.five.glad ?? c.five.from) && c.t < c.five.at + TOGETHER ? c.five : null;
     /** Which way they run, and how fast. In a recording somebody turns before they are up to speed. */
     const soonTo = this.flowing > 0.5 && c.path ? c.path(SETS_OFF) : null;
     const [toX, toZ] = soonTo ? [(c.vx + soonTo.x / SETS_OFF) / 2, (c.vz + soonTo.z / SETS_OFF) / 2] : [c.vx, c.vz];
@@ -899,7 +905,11 @@ export class Puppet {
     else if (high !== null) this.want = high;
     else if (along !== null) this.want = along;
     else if (swing) this.want = swing.yaw ?? 0;
-    else if (five) this.want = v > 0.7 && c.t < five.at - 0.4 ? wrap(Math.atan2(c.vx, c.vz) - base) : five.turn;
+    else if (five) {
+      const way = v > 0.7 && c.t < five.at - 0.4 ? wrap(Math.atan2(c.vx, c.vz) - base) : five.turn;
+      // Whoever still runs the other way when they know that they have won turns to their partner at once, and not all the way around.
+      this.want = five.fist && Math.abs(wrap(way - five.turn)) > ELSEWHERE ? five.turn : way;
+    }
     else if (c.does?.front !== undefined) this.want = c.does.front;
     else if (c.strolls) {
       // Nobody walks off before they have turned that way.
@@ -1076,7 +1086,9 @@ const CLOSE = 0.8;
 /** How far a body turns from the net to a ball that is for somebody else, and to the other pair. */
 const OPEN = 0.5;
 /** Seconds that two partners stay with each other after their hands have met. */
-export const TOGETHER = 0.5;
+export const TOGETHER = 0.4;
+/** From how far aside, in radians, a way doesn't lead to their partner. */
+const ELSEWHERE = 1.2;
 /** How much less than that they turn for a few small steps. */
 const SHUFFLES = 0.85;
 /** Metres per second: as fast as anybody goes on small steps, and from where they still are in a run, also when their new place is near. */
