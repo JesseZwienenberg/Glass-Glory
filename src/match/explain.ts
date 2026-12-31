@@ -56,11 +56,14 @@ const stretchSays = (ch: Choice): string =>
     : SHOT_SPECS[ch.shot].apex > 0 ? 'At full stretch: a lob gives you time to get back, but it can land anywhere.'
       : powerOf(ch) >= 0.4 ? 'At full stretch there is no swing in it, so more power hardly makes it faster.'
         : 'At full stretch: you only just get under it, so it goes loose and high over the net.';
+/** From how little time to set myself on, see `Contact.shaken`, it is worth a word. */
+const UNSET = 0.35;
 /** What a ball that comes hard, or too soon, does to this choice, or nothing. */
 export function hurrySays(r: Rally, ch: Choice): string {
   const c = r.contacts[ch.contact]!;
   if (c.lunge > 0) return stretchSays(ch);
   if (c.fooled > 0) return 'It clipped the tape: you only just get your racket on it.';
+  if (c.shaken > UNSET) return 'It clipped the tape and went another way: you are not set for it.';
   if (c.kind === Kind.Overhead && c.time < Infinity && legalShots(c, r.isReturn).length === 1) return 'You are not ready for a bandeja or a víbora yet: only a quick smash.';
   if (c.kind === Kind.Overhead && c.brisk) return 'Too fast for a bandeja or a víbora: those are for a ball that drops from high up.';
   if (ch.shot === 'boast' || ch.shot === 'sidewall') return '';
