@@ -767,6 +767,7 @@ export function gauge(p: SimPlayer, c: Contact, rules: Rules = NOW): Contact {
       c.loose = reflex.wide * much * Math.exp(-reflex.block * blocking) * (1 + dials.beat.loose * beaten);
       c.rise = Math.max(c.rise, reflex.rise * rise.most * (1 + rise.more * green) * much * Math.exp(-rise.block * blocking));
     }
+    if (c.fooled > 0) c.loose = Math.max(c.loose, FOOLED.least + (FOOLED.wide - FOOLED.least) * c.fooled);
     if (c.kind !== Kind.Glass && c.kind !== Kind.Outside && !c.walls) c.stiff = Math.min(turn.most, Math.max(costs * c.hard, c.reflex));
     m *= 1 + scant * c.scant;
   }
@@ -837,6 +838,8 @@ export function gauge(p: SimPlayer, c: Contact, rules: Rules = NOW): Contact {
  * still theirs (`first`); for every one after that the next is that much `more` of a scramble, comes `up` metres higher over the net, and is `wide` harder to hit well.
  */
 export const WORN = { from: 0.15, to: 0.45, most: 3, first: 1, more: 0.8, up: 0.8, wide: 2.5 };
+/** The spread of a stroke at a ball that clipped the tape right in front of them: `least` for one that is hardly off its way, and `wide` for one that they just still get the edge of the racket on. */
+export const FOOLED = { least: 5, wide: 14 };
 /** How much a last long step costs: what it asks of them at the least, up to all of it at the end of their reach. */
 export const lungeOf = (c: Contact): number => (c.lunge > 0 ? CRAFT.lunge.least + (1 - CRAFT.lunge.least) * c.lunge : 0);
 /** Outside nobody has a line to go by, and they come running. */

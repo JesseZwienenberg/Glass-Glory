@@ -137,10 +137,10 @@ class Calm extends Rng {
 const letsGo = new Calm(1 - 1e-9);
 const holds = new Calm(0);
 
-/** The path of a choice if the player hits it perfectly. When the wire might hold the ball, `held` says whether it does, and `out.hold` is the chance. */
+/** The path of a choice if the player hits it perfectly: whatever the tape would do to it is luck. When the wire might hold the ball, `held` says whether it does, and `out.hold` is the chance. */
 export function perfectFlight(r: Rally, ch: Choice, out: Flight = new Flight(), held = false): Flight {
   plan(r, ch, nominal);
-  return simulate(out, r.ctx.physics, teamOf(r.hitter), nominal, held ? holds : letsGo, serveBoxOf(r, ch));
+  return simulate(out, r.ctx.physics, teamOf(r.hitter), nominal, held ? holds : letsGo, serveBoxOf(r, ch), false, true);
 }
 
 export function previewShot(r: Rally, ch: Choice, out: Flight = new Flight()): ShotPreview {
@@ -183,9 +183,10 @@ export function previewShot(r: Rally, ch: Choice, out: Flight = new Flight()): S
         atX.add(trial.evX[0]!);
         atY.add(trial.evY[0]!);
       }
-    } else if (trial.end === End.Net) {
+    } else if (trial.end === End.Net || (trial.clipT < Infinity && trial.clipOn < 0)) {
+      // Or it falls back off the tape.
       net++;
-      const x = trial.evX[trial.events - 1]!;
+      const x = trial.end === End.Net ? trial.evX[trial.events - 1]! : trial.clipX;
       sum += x;
       squares += x * x;
     } else if (trial.events > 1 && trial.evKind[trial.events - 1] === Ev.Mesh && trial.bounced) fence++;
@@ -261,7 +262,7 @@ export function fenceEdge(r: Rally, ch: Choice): number[] {
   const team = teamOf(r.hitter);
   const hits = (across: number, depth: number): boolean => {
     plan(r, { ...ch, tx: across * box.side, ty: depth * facing(team) }, nominal);
-    simulate(trial, r.ctx.physics, team, nominal, letsGo, box);
+    simulate(trial, r.ctx.physics, team, nominal, letsGo, box, false, true);
     return trial.bounced && trial.end === End.Fault && trial.evKind[trial.events - 1] === Ev.Mesh;
   };
   return Array.from({ length: FENCE_ROWS }, (_, i) => {

@@ -155,9 +155,11 @@ export const Rules = {
   Tapped: 61,
   /** A pair that waits sees when the others let a chance go by, above all the smash that one of them ran in for, and goes on to where it should be for what is left. See `ONWARD`. */
   Onward: 62,
+  /** A ball that is very low over the net clips the tape: it hops on another way than it was hit, or it drops down on either side, and nobody knows that before it does. See `TAPE`. */
+  Tape: 65,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
-export const NOW: Rules = Rules.Onward;
+export const NOW: Rules = Rules.Tape;
 
 /** The average attribute of a level 8 and of the very best, a level 0. */
 const NOVICE = 41;

@@ -3,7 +3,7 @@
  * players are at any moment. The engine decided all of it; the film only fills in the time between
  * two strokes. Times are seconds since the film started, places are court coordinates.
  */
-import { Contact, FLIES, FOLLOWS, Kind, awaits, seesSmash, standAt } from '../sim/contact.ts';
+import { Contact, FLIES, FOLLOWS, Kind, awaits, hangsFor, seesSmash, standAt } from '../sim/contact.ts';
 import { greenOf } from '../sim/craft.ts';
 import { coverSpot, homeOf, type Shout } from '../sim/formation.ts';
 import { BACK_FENCE, GATE_HEIGHT, HALF_LENGTH, HALF_WIDTH, NET_POST, facing, netHeight, pastFence, sideFenceHeight, teamOf, type Team } from '../sim/court.ts';
@@ -34,6 +34,8 @@ export interface Mark {
   strays?: number;
   /** The wire of the fence held it, so from here it drops. */
   held?: true;
+  /** It clipped the tape of the net, and nobody knew that it would: metres per second that this sent it another way, and seconds that it hangs above the net before anybody can say where to. */
+  tape?: { off: number; hangs: number };
   /** It is something that stands around the court, and not the court itself. */
   thing?: true;
 }
@@ -329,8 +331,11 @@ function finish(film: Film, r: Rally, s: Stroke): void {
   const { dead } = s.path;
   // A ball in the net or in their own cage stops right there.
   const short = losesPoint(s.end) && s.end !== End.Out;
+  const tape = short ? swerves(s.path.marks) : undefined;
   const other = (1 - teamOf(s.hitter)) as Team;
-  film.over = { winner: r.winner as Team, reason: r.reason, at: s.at + (short ? Math.min(dead, 0.9) : dead), chaser: -1 };
+  film.over = { winner: r.winner as Team, reason: r.reason, at: s.at + (short && tape === undefined ? Math.min(dead, 0.9) : dead), chaser: -1 };
+  // They were on their way for it until it fell back.
+  if (tape !== undefined) for (const seat of [other * 2, other * 2 + 1]) runOut(film, s, seat, s.after[seat]!, tape + film.legs[seat]!.reaction);
   if (short) return;
   const seats = s.shot === 'serve' ? [r.receiver] : [other * 2, other * 2 + 1];
   chase(film, r, s, seats);
@@ -344,8 +349,8 @@ const SLIDES = 0.7;
 function throws(film: Film, s: Stroke, seat: number): void {
   const tried = tryOf(film, film.strokes.length - 1, seat);
   if (tried?.how !== 'reach') return;
-  // Whoever goes after a ball off the fence only sees then where that sends it, also when they are down for it already.
-  const wire = s.path.marks.find((m) => (m.strays ?? 0) > THROWN && m.t <= tried.u)?.t;
+  // Whoever goes after a ball off the fence or the tape only sees then where that sends it, also when they are down for it already.
+  const wire = swerves(s.path.marks, tried.u);
   const u = Math.max(tried.u, wire === undefined ? 0 : wire + film.legs[seat]!.reaction);
   const on = place(film, seat, s.at + u, { x: 0, y: 0, vx: 0, vy: 0 });
   const speed = Math.hypot(on.vx, on.vy);
@@ -371,8 +376,8 @@ function chase(film: Film, r: Rally, s: Stroke, seats: readonly number[]): void 
   /** It flies back over the net, and nobody sets off before they see that. */
   const goesBack = s.end === End.CameBack && bounce !== undefined;
   const leaves = !goesBack && out !== null && Math.abs(out.y) < HALF_LENGTH;
-  /** The fence threw it off: until they see that, whoever wanted it goes for where it should have come. */
-  const thrown = out ? undefined : s.path.marks.find((m) => m.t < dead && (m.strays ?? 0) > THROWN);
+  /** The fence or the tape threw it off: until they see that, whoever wanted it goes for where it should have come. */
+  const thrown = out ? undefined : swerves(s.path.marks, dead - 1e-6);
   /** "Yours or mine?" By the time that one of them goes it is too late. */
   const doubt = r.reason === 'confusion' ? r.doubt : 0;
   /** Until it is back over the net, whoever sees it in time runs to where that happens. After that it is gone. */
@@ -401,7 +406,7 @@ function chase(film: Film, r: Rally, s: Stroke, seats: readonly number[]): void 
       continue;
     }
     const comes = seat === r.steerable ? 0 : wall && (goesBack || Math.abs(y) < Math.abs(b.y) - FLIES.ahead) ? wall.t + seesSmash(b, goesBack ? 0 : Math.abs(y), r.ctx.physics.prompt) : goesBack && legs.wonder >= 0 ? bounce!.t + legs.wonder : 0;
-    const sees = Math.max(thrown ? thrown.t + legs.reaction : 0, comes);
+    const sees = Math.max(thrown === undefined ? 0 : thrown + legs.reaction, comes);
     if (!b.steered && (sees > 0 || doubt > 0)) offs[seat] = setOff(b, legs, Math.max(ready, sees), { ...b });
   }
   const runs = seats.map((seat) => {
@@ -498,6 +503,7 @@ export function trace(f: Flight): Path {
         t: f.evT[e]!, on: surface(f.evKind[e]!), x: f.evX[e]!, y: f.evY[e]!, z: Math.max(BALL_RADIUS, f.evZ[e]!),
         speed: Math.hypot(f.vx[j]!, f.vy[j]!, f.vz[j]!), ...(f.held && f.evT[e] === f.wireT ? { held: true as const } : {}),
         ...(f.rattles && f.evT[e] === f.wireT ? { strays: f.stray } : {}),
+        ...(f.evT[e] === f.clipT ? { tape: { off: f.clip, hangs: hangsFor(f) } } : {}),
       });
       add(f.evT[e]!, f.evX[e]!, f.evY[e]!, f.evZ[e]!);
       e++;
@@ -898,9 +904,10 @@ function findTry(film: Film, i: number, seat: number, until: number): Try | null
   }
   // They see a hard smash coming back off the glass, so nobody throws themselves at it before that.
   const wall = path.smashed || path.kick ? path.marks.find((m) => m.on === 'glass' || m.on === 'mesh')?.t : undefined;
-  // The fence threw it off, and nobody could know where to. But when it dies right there, whoever went to where it bounced went the right way.
-  const strays = path.marks.find((m) => (m.strays ?? 0) > THROWN)?.t;
-  const drops = last && strays !== undefined && diesAt(path, strays);
+  // The fence or the tape threw it off, and nobody could know where to. But when it dies right at the fence, whoever went to where it bounced went the right way.
+  const strays = swerves(path.marks);
+  const fence = path.marks.find((m) => (m.strays ?? 0) > THROWN)?.t;
+  const drops = last && fence !== undefined && diesAt(path, fence);
   // A ball that flies out is dead as soon as it touches something.
   const touches = s.end === End.Out ? path.marks[0]?.t : undefined;
   const thrown = s.turns.findLast((q) => q.seat === seat && q.thrown)?.body.since;
@@ -954,6 +961,13 @@ const FROM_ABOVE: ReadonlySet<Shot> = new Set<Shot>(['smash', 'kick', 'vibora', 
 
 /** From this many metres per second off its way everybody sees that the fence sent a ball somewhere else. */
 const THROWN = 1.5;
+/** When anybody can see where the fence or the tape sent a ball last, in seconds after the hit and up to `until`. Undefined for a ball that just goes on its way. */
+function swerves(marks: readonly Mark[], until = Infinity): number | undefined {
+  const m = marks.findLast((q) => q.t <= until && (q.tape !== undefined || (q.strays ?? 0) > THROWN));
+  return m && m.t + (m.tape?.hangs ?? 0);
+}
+/** When this ball clipped the tape of the net, in seconds after the hit, or undefined. */
+export const clipOf = (p: Path): number | undefined => p.marks.find((m) => m.tape && m.t < p.dead)?.t;
 /** Whether the wire of the fence threw this ball off, and didn't hold it. */
 export const offFence = (s: Stroke): boolean => s.path.marks.some((m) => !m.held && (m.strays ?? 0) > THROWN && m.t < s.path.dead);
 

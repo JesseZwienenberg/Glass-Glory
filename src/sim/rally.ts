@@ -293,9 +293,9 @@ const inFull = (v: number): number => Math.max(0, Math.min(1, v));
 const FROM_BEHIND: ReadonlySet<ContactKind> = new Set<ContactKind>([Kind.Ground, Kind.Glass, Kind.Behind, Kind.Legs]);
 
 const FROM_HIGH: ReadonlySet<Shot> = new Set<Shot>(['bandeja', 'vibora', 'rulo', 'smash', 'kick']);
-/** How high the ball of `flight` is when it gets `depth` metres past the net, in the direction `dir`: 0 when it has bounced before. */
-function heightAt(depth: number, dir: number): number {
-  for (let i = 1; i < flight.n && flight.stage[i] === 0; i++) if (flight.y[i]! * dir >= depth) return flight.z[i]!;
+/** How high the ball of `f` is when it gets `depth` metres past the net, in the direction `dir`: 0 when it has bounced before. */
+function heightAt(f: Flight, depth: number, dir: number): number {
+  for (let i = 1; i < f.n && f.stage[i] === 0; i++) if (f.y[i]! * dir >= depth) return f.z[i]!;
   return 0;
 }
 
@@ -653,7 +653,8 @@ export class Rally {
     rng.reseed(flightSeed);
     if (serving) serveBox.side = (-dir * (this.fromRight ? 1 : -1)) as 1 | -1;
     simulate(flight, ctx.physics, team, launch, rng, serving ? serveBox : null);
-    const thrown = ctx.physics.astray && ctx.physics.rattles && flight.stray > 0;
+    const clipped = flight.clipT < Infinity;
+    const thrown = clipped || (ctx.physics.astray && ctx.physics.rattles && flight.stray > 0);
     if (thrown) simulate(expected, ctx.physics, team, launch, rng.reseed(flightSeed), serving ? serveBox : null, true);
     this.strokes++;
     this.hits[h]!++;
@@ -687,6 +688,11 @@ export class Rally {
     }
     this.lastZone[team] = losesPoint(flight.end) || serving ? -1 : zoneOf(team, ch.tx, lob);
     if (flight.end === End.Net || flight.end === End.OwnFloor) {
+      // Until it touches the tape they go for it as for any other.
+      if (clipped) {
+        for (const i of [other * 2, other * 2 + 1]) bodies[i]!.delay = readDelay(ctx, i, bodies[i]!, h, awaited(ctx, c, bodies[i]!, stroke.read));
+        this.expect(other);
+      }
       this.finish(other, 'net');
       return;
     }
@@ -1205,14 +1211,16 @@ export class Rally {
     const oa = bodies[team === 0 ? 2 : 0]!;
     const ob = bodies[team === 0 ? 3 : 1]!;
     const up = (Math.abs(oa.y) + Math.abs(ob.y)) / 2 < 5;
-    const landX = flight.bounced ? flight.bounceX : ch.tx;
-    const landDepth = flight.bounced ? flight.bounceY * dir : ch.ty * dir;
+    // What the tape does to it nobody knows yet, they no more than the others.
+    const seen = flight.clipT < Infinity ? expected : flight;
+    const landX = seen.bounced ? seen.bounceX : ch.tx;
+    const landDepth = seen.bounced ? seen.bounceY * dir : ch.ty * dir;
     const { line: called, crossed } = this.called[team];
     const lob = isLob(SHOT_SPECS[ch.shot]);
     const from = Math.max(0, -c.y * dir);
     let usual = lineAfter(ctx, team, meant(ch, c), from, landDepth, time, up);
     if (ctx.rules >= Rules.Earned && usual === NET && up && !lob && ch.shot !== 'serve' && !FROM_HIGH.has(ch.shot) && from > EARNED.near) {
-      const z = heightAt((Math.abs(oa.y) + Math.abs(ob.y)) / 2, dir);
+      const z = heightAt(seen, (Math.abs(oa.y) + Math.abs(ob.y)) / 2, dir);
       if (z > EARNED.low) usual = z > EARNED.high || from > EARNED.half ? BACK : MID;
     }
     if (ctx.rules >= Rules.Patient && usual === NET && up && !lob && ch.shot !== 'serve' && !FROM_HIGH.has(ch.shot)) {
@@ -1307,7 +1315,7 @@ export class Rally {
     return i === this.steerable && this.ctx.physics.lured;
   }
 
-  /** The fence is about to throw this ball off, and nobody knows that yet: whoever would have had it sets off for where it should have come. */
+  /** The fence or the tape is about to throw this ball off, and nobody knows that yet: whoever would have had it sets off for where it should have come. */
   private expect(team: Team): void {
     let much = 0;
     let who = -1;

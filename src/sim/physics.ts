@@ -128,6 +128,8 @@ export interface Physics {
   gated: boolean;
   /** A smash that flies home comes down in front of the smasher, see `KICK`. False for points from before that: then it flew on into their own back glass, see `KICK_BEFORE`. */
   lands: boolean;
+  /** What the tape of the net does with a ball that touches it, see `TAPE`, and nobody knows that beforehand. False for points from before that: then it was rarer, took most of the pace off, and everybody saw it coming. */
+  clips: boolean;
   windX: number;
   windY: number;
 }
@@ -176,6 +178,7 @@ export function physicsOf(c: Conditions): Physics {
     follows: true,
     gated: true,
     lands: true,
+    clips: true,
     settled: true,
     windX: c.indoor ? 0 : c.windX,
     windY: c.indoor ? 0 : c.windY,
@@ -364,6 +367,16 @@ export class Flight {
   strayX = 0;
   strayY = 0;
   into = 0;
+  /** When it clipped the tape of the net, in a point with `Physics.clips`: where that was, how it was going until then, and how many metres per second that sent it another way. */
+  clipT = Infinity;
+  clipX = 0;
+  clipZ = 0;
+  clipVx = 0;
+  clipVy = 0;
+  clipVz = 0;
+  clip = 0;
+  /** And how fast it still went over the net after that: below 0 when it fell back on their own side. */
+  clipOn = 0;
   /** It was hit from outside the court, in a point with `Physics.guards`. */
   guarded = false;
 }
@@ -540,10 +553,53 @@ const WALL_Y = HALF_LENGTH - BALL_RADIUS;
 /** Half the width of the post of the net, with the ball. */
 export const POST = 0.04 + BALL_RADIUS;
 
+/**
+ * The tape of the net (Jesse: "sometimes the ball touches the top of the net and it falls just over the net. Either on the opponent's side or your own side"). A ball whose lowest point goes over it between `from`
+ * and `to` metres above the edge touches it, and one that is lower than that is in the net. It is drawn two to three times as large as it is, so these are the balls that everybody sees touch it.
+ * How deep it sits, from 0 (it only just skims the tape) to 1, and a little `luck`, say what is left of it. Of its speed over the net the tape leaves `(1 - deep) ** holds`, and at least `drop`, so one that sits deep has none left and
+ * falls down right there. Up to `back` of those fall back on the side that they came from: none of the ones that sit less deep than `falls.from`, and all of that from `falls.to` on. Any ball hops up: `hop` for every m/s that it went, along `bend` with how deep it sits,
+ * up to `most`, and less for one that sits deep (`dead`). What it was falling with is gone, up to the share `soft`. And it goes up to `aside` of its pace to either side. `spin` of its spin stays there with a ball that sits deep.
+ * And by the time that it is down to the edge again it is `clear` metres beside the net, or it would lie on top of it, as large as it is drawn.
+ */
+export const TAPE = {
+  from: -0.035, to: 0.03, luck: 0.12, holds: 1.7, drop: { from: 0.3, more: 0.8 }, back: 0.85, falls: { from: 0.25, to: 0.95 },
+  hop: 0.34, bend: 0.72, most: 3.6, dead: 0.35, soft: 0.5, aside: 0.09, spin: 0.7, clear: 0.11,
+};
+
+/** The ball in B touches the tape, `over` metres above the edge. Returns whether it goes on over the net. */
+function clip(out: Flight, t: number, over: number, rng: Rng): boolean {
+  const [vx, vy, vz] = B as unknown as [number, number, number];
+  const pace = Math.abs(vy);
+  const deep = 1 - (over - TAPE.from) / (TAPE.to - TAPE.from);
+  const [luck, side, turns, high, slow] = [rng.tri(), rng.next(), rng.tri(), rng.next(), rng.next()];
+  const bite = Math.max(0, Math.min(1, deep + TAPE.luck * luck));
+  const back = side < TAPE.back * ramp(deep, TAPE.falls.from, TAPE.falls.to);
+  const keeps = (1 - bite) ** TAPE.holds;
+  B[0] = vx * keeps + turns * TAPE.aside * pace * Math.sqrt(bite);
+  B[2] = vz * (1 - bite) * (vz < 0 ? TAPE.soft : 1) + Math.min(TAPE.most, TAPE.hop * pace * bite ** TAPE.bend) * (1 - TAPE.dead * bite) * (0.7 + 0.6 * high);
+  const up = Math.max(0, over + BALL_RADIUS);
+  const drop = Math.max(TAPE.drop.from + TAPE.drop.more * slow, (TAPE.clear * GRAVITY) / (B[2]! + Math.sqrt(B[2]! ** 2 + 2 * GRAVITY * up) + 1e-6));
+  B[1] = Math.sign(vy) * (back ? -drop : Math.max(drop, pace * keeps));
+  for (let i = 3; i < 6; i++) B[i] = B[i]! * (1 - TAPE.spin * bite);
+  flags.climber *= 1 - bite;
+  flags.slicer *= 1 - bite;
+  // Whatever it was, it is no smash any more.
+  out.kick = out.smashed = false;
+  out.clipT = t;
+  out.clipX = P[0]!;
+  out.clipZ = P[2]!;
+  out.clipVx = vx;
+  out.clipVy = vy;
+  out.clipVz = vz;
+  out.clipOn = back ? -drop : Math.abs(B[1]!);
+  out.clip = Math.sqrt((B[0]! - vx) ** 2 + (B[1]! - vy) ** 2 + (B[2]! - vz) ** 2);
+  return !back;
+}
+
 const Hit = { None: 0, Floor: 1, Side: 2, Back: 3, NetPlane: 4, Far: 5 } as const;
 
 /** Flags that only matter when the ball touches something. */
-const flags = { stage: 0, crossed: false, cord: false, returned: false, spin: 0, climber: 0, slicer: 0, outside: false, calm: false };
+const flags = { stage: 0, crossed: false, cord: false, returned: false, spin: 0, climber: 0, slicer: 0, outside: false, calm: false, passes: false };
 
 function mark(out: Flight, kind: EvKind, t: number, x: number, y: number, z: number): void {
   const i = out.events;
@@ -710,8 +766,17 @@ function touch(out: Flight, ph: Physics, hit: number, dir: number, t: number, rn
       }
       return stage > 0 ? End.SecondBounce : End.Net;
     }
-    if (over < 0.012 && stage === 0) {
-      // The tape: the ball loses pace and drops on one side or the other.
+    if (ph.clips) {
+      if (over < TAPE.to && stage === 0 && !flags.passes) {
+        mark(out, Ev.NetCord, t, x, 0, z);
+        flags.cord = true;
+        if (!clip(out, t, over, rng)) {
+          P[1] = Math.sign(B[1]!) * 1e-6;
+          return -1;
+        }
+      }
+    } else if (over < 0.012 && stage === 0) {
+      // As it was until the last day of 2026: the ball loses pace and drops on one side or the other.
       mark(out, Ev.NetCord, t, x, 0, z);
       flags.cord = true;
       const keep = 0.35 + 0.35 * rng.next();
@@ -833,9 +898,9 @@ function touch(out: Flight, ph: Physics, hit: number, dir: number, t: number, rn
  * Plays a ball struck by `team` until it is dead, as if nobody touches it.
  * The flight formula is written out here and in `freeFlight`, because this is the hottest loop
  * of the game: keep the two the same.
- * `calm` is the same ball with a fence that does nothing out of the ordinary: what everybody expects of it.
+ * `calm` is the same ball with a fence that does nothing out of the ordinary: what everybody expects of it. And one that `passes` doesn't touch the tape.
  */
-export function simulate(out: Flight, ph: Physics, team: number, l: Launch, rng: Rng, serve: ServeBox | null = null, calm = false): Flight {
+export function simulate(out: Flight, ph: Physics, team: number, l: Launch, rng: Rng, serve: ServeBox | null = null, calm = false, passes = calm): Flight {
   let { x, y, z, vx, vy, vz, wx, wy, wz } = l;
   const { drag, lift, windX, windY } = ph;
   const dir = facing(team);
@@ -845,6 +910,7 @@ export function simulate(out: Flight, ph: Physics, team: number, l: Launch, rng:
   flags.cord = false;
   flags.returned = false;
   flags.calm = calm;
+  flags.passes = passes;
   flags.outside = Math.abs(x) > HALF_WIDTH;
   flags.spin = Math.sqrt(wx * wx + wy * wy + wz * wz);
   const top = (wy * vx - wx * vy) / Math.sqrt(vx * vx + vy * vy);
@@ -893,6 +959,8 @@ export function simulate(out: Flight, ph: Physics, team: number, l: Launch, rng:
   out.strayX = 0;
   out.strayY = 0;
   out.into = 0;
+  out.clipT = Infinity;
+  out.clip = 0;
   out.guarded = ph.guards && flags.outside;
   B[3] = wx;
   B[4] = wy;

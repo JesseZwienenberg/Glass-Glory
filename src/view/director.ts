@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { HOME_COURT, courtFor, type CourtId } from '../data/courts.ts';
 import { GATE, HALF_WIDTH, teamOf } from '../sim/court.ts';
 import { isOutside } from '../sim/movement.ts';
+import { End } from '../sim/physics.ts';
 import { intoNet, netSpot } from '../sim/shots.ts';
 import type { Shout } from '../sim/formation.ts';
 import { inPlay } from '../match/loose.ts';
@@ -68,6 +69,8 @@ export interface Events {
   takes?: () => void;
   hit?: (s: Stroke, slow: boolean) => void;
   mark?: (m: Mark, slow: boolean) => void;
+  /** A serve that clipped the tape comes down in the box, so it is played again. */
+  let?: () => void;
   /** Somebody hits a trick shot in a point that matters. */
   trick?: (s: Stroke) => void;
   /** The ball is on its way to this seat, or to nobody (-1). */
@@ -203,7 +206,9 @@ const straight = (): Record<View, number> => ({ behind: 0, head: 0, above: 0, ey
 function dentOf(s: Stroke, age: number): Dent | null {
   const m = s.path.marks.findLast((q) => q.on === 'net' && q.t <= age);
   if (!m || age - m.t > STILL) return null;
-  return { x: m.x, y: m.z, speed: m.speed, side: -Math.sign(ballOn(s.path, m.t)[2]) || 1, age: age - m.t };
+  // On the tape it is on neither side, and takes it along the way that it goes.
+  const from = m.tape ? s.contact.y : ballOn(s.path, m.t)[2];
+  return { x: m.x, y: m.z, speed: m.tape ? m.tape.off : m.speed, side: -Math.sign(from) || 1, age: age - m.t };
 }
 
 export class Director {
@@ -947,7 +952,9 @@ export class Director {
       const until = f.strokes[i + 1]?.at ?? Infinity;
       for (const m of touchesOf(s.path)) {
         const t = s.at + m.t;
-        if (a < t && b >= t && t < until) this.on.mark?.(m, slow);
+        if (a >= t || b < t || t >= until) continue;
+        this.on.mark?.(m, slow);
+        if (s.end === End.Let && m === s.path.marks.find((q) => q.on === 'turf')) this.on.let?.();
       }
     });
     // Whoever taps the net for a ball that was too good is heard as well: softly, like a ball that touches the tape.
