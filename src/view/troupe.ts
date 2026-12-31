@@ -4,7 +4,7 @@ import { Kind, type Contact, type ContactKind } from '../sim/contact.ts';
 import { HALF_WIDTH, teamOf } from '../sim/court.ts';
 import { isOutside, type Spot } from '../sim/movement.ts';
 import type { Shot } from '../sim/types.ts';
-import { REGROUP, ballAt, ballOn, place, shuffles, strokeAt, type Film, type Stroke } from '../match/film.ts';
+import { REGROUP, ballAt, ballOn, place, shuffles, strokeAt, type Film, type Path, type Stroke } from '../match/film.ts';
 import { B, buildFigure, type Figure, type Look } from './figure.ts';
 import type { Entry } from './hall.ts';
 import { walkAfter, type Step, type Walk } from './between.ts';
@@ -464,9 +464,9 @@ function comingTo(film: Film, seat: number, left: boolean, t: number): Incoming 
 /** Metres from which somebody makes a try for a ball that comes by, and how long before it does, in seconds. */
 const TRIES = 2.9;
 const COMING = 0.35;
-/** From this high on, in metres, nobody jumps for it any more. For a smash that flies home over whoever ran in for it, they do: it is the last chance. */
+/** From this high on, in metres, nobody jumps for it any more. For a smash that flies home over whoever ran in for it, they do: it is the last chance. That is about how high it is when it passes them, see `passesAt`. */
 const PASSES = 3.7;
-const SAILS = 4.8;
+const SAILS = 4.6;
 /** So many metres over the net, on its way to the other pair, a ball is gone: no arm goes after it any more. */
 const GONE = 0.9;
 /** Metres from them and from the floor in which a ball is at their feet, and over how many more. */
@@ -516,11 +516,27 @@ function between(film: Film, seat: number, t: number): P2 {
 }
 
 /**
+ * How high a ball that comes back off the glass is when it goes past somebody who stands at `y`, and when it starts to come back. They see that coming. Its height of the moment is no use: one that is far too high for them comes
+ * down on the other side of the net, and then an arm would go up for a ball that is gone.
+ */
+function passesAt({ keys: k }: Path, y: number): { z: number; from: number } | null {
+  const home = Math.sign(k[2]!);
+  const there = Math.min(-0.1, y * home);
+  let from = -1;
+  for (let i = 4; i < k.length; i += 4) {
+    const [was, is] = [k[i - 2]! * home, k[i + 2]! * home];
+    if (from < 0 && is < 0 && is > was) from = k[i - 4]!;
+    if (from >= 0 && was <= there && is > there) return { z: mix(k[i - 1]!, k[i + 3]!, (there - was) / (is - was)), from };
+  }
+  return null;
+}
+
+/**
  * A ball of the other pair that comes past somebody who is not the one to play it: where it is nearest, how much they try for it, and how
  * far they step out. A ball that nobody gets is worth a lunge. One for their partner only gets a hand out, and one that they let go
  * by themselves nothing at all.
  */
-function passing(film: Film, seat: number, t: number, me: P2): { at: P3; much: number; step: number } | null {
+export function passing(film: Film, seat: number, t: number, me: P2): { at: P3; much: number; step: number } | null {
   const i = strokeAt(film, t);
   const s = film.strokes[i];
   if (!s || teamOf(s.hitter) === teamOf(seat)) return null;
@@ -555,7 +571,9 @@ function passing(film: Film, seat: number, t: number, me: P2): { at: P3; much: n
   /** Nobody gets an arm around their own legs for a ball that comes down at their feet. */
   const feet = smooth((AT_FEET.near - near) / AT_FEET.fades) * smooth((AT_FEET.high - at.y) / AT_FEET.fades);
   const gone = smooth((y * (teamOf(seat) === 0 ? 1 : -1)) / GONE);
-  const much = (1 - gone) * smooth((TRIES - near) / 0.9) * smooth(1.2 - when / COMING) * smooth(((taker < 0 && s.path.kick ? SAILS : PASSES) - at.y) / 0.5) * (taker < 0 ? 1 : 0.6) * (1 - feet);
+  const back = taker < 0 && s.path.kick ? passesAt(s.path, -me.z) : null;
+  const high = back && age + when >= back.from ? smooth((SAILS - back.z) / 0.12) : smooth((PASSES - at.y) / 0.5);
+  const much = (1 - gone) * smooth((TRIES - near) / 0.9) * smooth(1.2 - when / COMING) * high * (taker < 0 ? 1 : 0.6) * (1 - feet);
   return { at, much, step: taker < 0 ? clamp(near - 0.8, 0, 0.7) * much : 0 };
 }
 
