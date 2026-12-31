@@ -11,7 +11,7 @@ import type { RivalId, RivalSpec } from '../story/types.ts';
  */
 export const RIVALS: Record<RivalId, RivalSpec> = {
   'rival-merel': {
-    name: 'Merel Drost', pronoun: 'she', style: 'counterpuncher', side: 'other', personality: 'ambitious',
+    name: 'Merel Drost', pronoun: 'she', style: 'counterpuncher', traits: ['quick', 'targetFinder'], side: 'other', personality: 'ambitious',
     about: 'Started in the same week as you, at the same level. Runs everything down and writes everything down.',
     from: 0, lead: [-0.05, 0], pace: 0.75,
     words: {
@@ -34,7 +34,7 @@ export const RIVALS: Record<RivalId, RivalSpec> = {
     },
   },
   'rival-guus': {
-    name: 'Guus Baltus', pronoun: 'he', style: 'bomber', side: 'left', personality: 'proud',
+    name: 'Guus Baltus', pronoun: 'he', style: 'bomber', traits: ['smasher', 'bodyHunter'], side: 'left', personality: 'proud',
     about: 'Wears sunglasses indoors. Announces his smashes, then hits them, then tells you about them.',
     from: 1, lead: [-0.45, 0.25], pace: 0.6,
     words: {
@@ -57,7 +57,7 @@ export const RIVALS: Record<RivalId, RivalSpec> = {
     },
   },
   'rival-truus': {
-    name: 'Truus Akkerman', pronoun: 'she', style: 'lobber', side: 'right', personality: 'calm',
+    name: 'Truus Akkerman', pronoun: 'she', style: 'lobber', traits: ['lobber', 'stationary'], side: 'right', personality: 'calm',
     age: 67, about: '{age}, a new hip, and a lob that comes down with snow on it. Has never been seen running.',
     from: 1, lead: [-0.75, 0.3], pace: 0.08, until: 5,
     words: {
@@ -75,7 +75,7 @@ export const RIVALS: Record<RivalId, RivalSpec> = {
     works: ['Has been sitting next to the court, watching others work on {what}. Nodding.', 'Tried out something new with {what}, and then had tea.', 'Had one look at {what} and said: "Oh, is that all?"'],
   },
   'rival-evertjan': {
-    name: 'Evert-Jan Bolhuis', pronoun: 'he', style: 'exTennis', side: 'right', personality: 'fiery',
+    name: 'Evert-Jan Bolhuis', pronoun: 'he', style: 'exTennis', traits: ['tennisPlayer', 'glassShy', 'hothead'], side: 'right', personality: 'fiery',
     about: 'Six identical rackets, twenty years of tennis, and a personal conflict with the back glass.',
     from: 3, lead: [-0.15, 0.1], pace: 0.7,
     words: {
@@ -98,7 +98,7 @@ export const RIVALS: Record<RivalId, RivalSpec> = {
     },
   },
   'rival-bo': {
-    name: 'Bo Wijnands', pronoun: 'she', style: 'netHunter', side: 'other', personality: 'ambitious',
+    name: 'Bo Wijnands', pronoun: 'she', style: 'netHunter', traits: ['tapOutMerchant', 'iceCold'], side: 'other', personality: 'ambitious',
     age: 17, about: '{age}, extremely polite, and better every time you look. Does homework between sets.',
     from: 4, lead: [0.45, -0.35], pace: 1.05,
     words: {
@@ -132,7 +132,7 @@ export const RIVALS: Record<RivalId, RivalSpec> = {
   },
   'rival-mirror': {
     // A placeholder: the player can change it, see `renameRival`.
-    name: 'Sven Spiegel', pronoun: 'he', style: 'allRounder', side: 'left', personality: 'fiery',
+    name: 'Sven Spiegel', pronoun: 'he', style: 'allRounder', traits: ['quick', 'wall', 'hothead'], side: 'left', personality: 'fiery',
     about: 'Left side, very fast, gets everything back. A víbora that hisses and a smash that leaves the building. On a good day.',
     // Everything you can want from a left-side player, except peace of mind.
     shape: { speed: 15, anticipation: 6, glass: 11, stamina: 2, overhead: 12, smash: 10, composure: -22, touch: -8, serve: -8, net: -6, ground: -6, lob: -6 },

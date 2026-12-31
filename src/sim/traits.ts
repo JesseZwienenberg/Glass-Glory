@@ -192,6 +192,11 @@ export function traitsFor(id: string, style: Style): Trait[] {
   return out;
 }
 
+/** What somebody is known for when only the kind of player was chosen, and nobody rolls the dice: for whoever plays by hand. */
+export const PLAINLY: Readonly<Record<Style, readonly Trait[]>> = {
+  wall: ['wall'], netHunter: ['tapOutMerchant'], lobber: ['lobber'], bomber: ['smasher'], exTennis: ['tennisPlayer'], counterpuncher: ['counterpuncher'], magician: ['flair'], allRounder: [],
+};
+
 /** The kind of player that is closest to these traits: for the few things that only ask for that, like which racket and which plan somebody likes. */
 export function styleFrom(traits: readonly Trait[]): Style {
   let best: Style = 'allRounder';
@@ -211,7 +216,19 @@ const RUNGS = [0, 2, 5, 7.2] as const;
  * What everybody with this trait has less of everything there, in attribute points, so that a rating means the same for them: about 0.4 of a point won out of a hundred each. Below 0 they get
  * more. Measured with `tools/traits.ts` over people who have them in the combinations that there are.
  */
-export const TRAIT_WORTH: Record<Trait, readonly [number, number, number, number]> = Object.fromEntries(TRAITS.map((t) => [t, [0, 0, 0, 0]])) as unknown as Record<Trait, readonly [number, number, number, number]>;
+export const TRAIT_WORTH: Readonly<Record<Trait, readonly [number, number, number, number]>> = {
+  smasher: [-1.5, -0.4, -1.3, -0.9], flatOverhead: [-0.8, -0.9, -0.1, -0.3], hardHitter: [-1.2, -1.5, -1.8, -1.6],
+  aggressive: [-0.7, -0.4, -1.4, -2.3], tapOutMerchant: [1.1, 0.4, 0.7, 0.4], dropshotKing: [-0.7, 0.1, 1.6, 1.7],
+  serviceMaster: [-0.8, -0.9, -0.6, 0.1], tame: [-5.2, -1.9, -1.4, 0.2], wall: [0.1, 0.3, 1.2, 0.6],
+  glassWhisperer: [1.2, 1.3, 1.3, 1.2], glassShy: [-2.1, -1.4, -0.9, -0.7], blocker: [-0.2, -0.1, -0.4, 1.4],
+  counterpuncher: [0, -1, -1, 0.4], boaster: [-1, 0.2, 0.6, 0.5], lobber: [-2.1, -0.8, 0.1, 0.2],
+  chiquitaArtist: [-0.9, 0.1, -0.7, -0.9], slicer: [-1.5, -0.8, -1.8, -5.5], tennisPlayer: [-0.3, -0.2, -0.3, -0.2],
+  quick: [2.6, 2.1, 3.1, 3.9], stationary: [-9, -4.9, -4.5, -4.6], netRusher: [1.4, 0.6, 0.5, 0.7],
+  backliner: [-7.5, -3.6, -3.2, -3.4], poacher: [-0.2, 0, 0.3, 0], escapeArtist: [0.4, 1.2, 0.7, 0.2],
+  bodyHunter: [-3, -1.9, -1.4, -1.3], middleMan: [-0.9, 0.1, -0.7, 0.1], targetFinder: [-2.2, -0.8, -1.1, 0],
+  flair: [0.3, 0, -0.2, 0.2], iceCold: [0.1, 0.1, 0.2, 0.1], choker: [-0.4, -0.1, -0.4, -0.6],
+  slowStarter: [-0.9, -0.2, -0.9, -0.8], hothead: [-0.1, -0.2, -0.4, 0],
+};
 
 /** What these traits are worth together at this level, in attribute points. */
 export function worthOf(traits: readonly Trait[], rating: number): number {

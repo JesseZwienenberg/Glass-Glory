@@ -3,7 +3,7 @@ import { legsOf } from '../sim/movement.ts';
 import { attributeLevel, levelOf, talentOf } from '../sim/players.ts';
 import { Rng, hash, hashText } from '../sim/rng.ts';
 import { AIM_SIGMA, SHOT_SPECS, skillsOf, strainFactor } from '../sim/shots.ts';
-import { ATTRIBUTES, type Attribute, type Attributes, type Racket, type Shot, type SimPlayer, type Style } from '../sim/types.ts';
+import { ATTRIBUTES, type Attribute, type Attributes, type Racket, type Shot, type Plays, type SimPlayer } from '../sim/types.ts';
 import { SHOT_TEXT } from '../data/shots.ts';
 import { learned } from '../team/scouting.ts';
 import { POINTS_PER_LEVEL, chemistryOf, clamp, memberOf, passWeek, practise, round3 } from '../team/squad.ts';
@@ -41,12 +41,12 @@ export const TRAINING = {
 } as const;
 
 /**
- * Some styles need more attribute points than others to play at the same level, and at the top even
- * more. Without this an ex-tennis player would need years longer than a lobber for the same climb.
+ * Some traits need more attribute points than others to play at the same level, and at the top even
+ * more. Without this somebody who barely moves would need years longer than somebody quick for the same climb.
  */
-const styleOf = (style: Style): { pace: number; crest: number } => ({
-  pace: 1 + (talentOf(style, 0) - talentOf(style, 1)) / POINTS_PER_LEVEL,
-  crest: talentOf(style, 2),
+const talentIn = (plays: Plays): { pace: number; crest: number } => ({
+  pace: 1 + (talentOf(plays, 0) - talentOf(plays, 1)) / POINTS_PER_LEVEL,
+  crest: talentOf(plays, 2),
 });
 
 const averageOf = (a: Attributes): number => ATTRIBUTES.reduce((s, k) => s + a[k], 0) / ATTRIBUTES.length;
@@ -58,10 +58,10 @@ const averageOf = (a: Attributes): number => ATTRIBUTES.reduce((s, k) => s + a[k
  */
 export function receptive(c: Career, attribute: Attribute, me: Attributes = meIn(c).player.attributes): number {
   const { school } = TRAINING;
-  const { style } = meIn(c).player;
-  const { pace, crest } = styleOf(style);
+  const { player } = meIn(c);
+  const { pace, crest } = talentIn(player);
   const mean = averageOf(me);
-  const ahead = attributeLevel(levelOf(me, style)) - attributeLevel(bestSix(mySquad(c)));
+  const ahead = attributeLevel(levelOf(me, player)) - attributeLevel(bestSix(mySquad(c)));
   const teaches = clamp(1 - (ahead - school.free) / school.fades, school.least, 1);
   const now = me[attribute];
   const room = clamp(1 - (now - mean - TRAINING.free) / TRAINING.fades, 0.08, 1);
@@ -165,8 +165,9 @@ function practised(c: Career, attribute: Attribute): NonNullable<Career['habits'
 }
 
 /** What a week does to somebody at the top who does not practise it. */
-function fading({ attributes: a, style }: SimPlayer): Effect[] {
-  const from = TRAINING.upkeep.from + styleOf(style).crest;
+function fading(p: SimPlayer): Effect[] {
+  const { attributes: a } = p;
+  const from = TRAINING.upkeep.from + talentIn(p).crest;
   return (Object.keys(a) as Attribute[]).filter((k) => a[k] > from).map((attribute) => ({ kind: 'attribute', who: ME, attribute, by: -TRAINING.upkeep.share * (a[attribute] - from) }));
 }
 

@@ -213,6 +213,17 @@ export function makePlayer(from: PlayerSeed): SimPlayer {
   };
 }
 
+/** Somebody from before there were traits, exactly as good as they were, but now known for something. `reshaped`: what their style gave them makes place for what the traits give. */
+export function knownAs(p: SimPlayer, traits: readonly Trait[], reshaped = true): SimPlayer {
+  const level = levelOf(p.attributes, { style: p.style });
+  const less = STYLE_SPECS[p.style].attributes;
+  const more = bumpsOf(traits, 'attributes');
+  const shape = ATTRIBUTES.map((k) => p.attributes[k] + (reshaped ? (more[k] ?? 0) - (less[k] ?? 0) : 0));
+  const mean = shape.reduce((s, v) => s + v, 0) / shape.length;
+  const off = attributeLevel(level) + talentOf({ style: p.style, traits }, level) - mean;
+  return { ...p, traits, attributes: raised(Object.fromEntries(ATTRIBUTES.map((k, i) => [k, shape[i]!])) as Attributes, off) };
+}
+
 /** Somebody without any profile: every attribute at the level's average. */
 export function plainPlayer(id: string, rating: number, side: Side = 'left'): SimPlayer {
   const v = attributeLevel(rating);

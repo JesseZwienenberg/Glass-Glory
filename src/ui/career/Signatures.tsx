@@ -7,6 +7,7 @@ import { signFeel, type Feel } from '../../career/signFeel.ts';
 import { ON_COURT, isOnCourt, offerOf, signsOf, signsOnCourt, type SignOffer } from '../../career/signatures.ts';
 import type { Career } from '../../career/types.ts';
 import { SKILL_LABELS } from '../../content/skills.ts';
+import { attributeShown } from '../../data/stats.ts';
 import { fitOf } from '../../data/kit.ts';
 import { WAY_NAMES, signOf, type Sign } from '../../data/signatures.ts';
 import { Next } from '../icons.tsx';
@@ -30,7 +31,7 @@ function Card({ s, c, under }: { s: Sign; c: Career; under?: ComponentChildren }
       <span class="about">
         <strong>{s.name}</strong>
         <small>{WAY_NAMES[s.way]}</small>
-        <span class={`leans ${tone}`}>Leans on {SKILL_LABELS[s.leansOn]} {Math.round(player.attributes[s.leansOn])}{point && <>, <b>{point}</b></>}</span>
+        <span class={`leans ${tone}`}>Leans on {SKILL_LABELS[s.leansOn]} {attributeShown(player.attributes, s.leansOn)}{point && <>, <b>{point}</b></>}</span>
         <span class="plus">{s.gain}{feel && <em>{told(feel.gain)}</em>}</span>
         <span class="minus">{s.price}{feel && <em>{told(feel.price)}</em>}</span>
         {under}

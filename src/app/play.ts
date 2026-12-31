@@ -12,7 +12,9 @@ import { addPoint, cloneScore, currentServer, type Score } from '../sim/score.ts
 import { flewBack, intoNet } from '../sim/shots.ts';
 import type { Shot } from '../sim/types.ts';
 import { shotLine } from '../content/help.ts';
-import { TAP_TEXT, TRAIT_TEXT, laterText, shotText, waitsText } from '../data/shots.ts';
+import { TAP_TEXT, ATTRIBUTE_TEXT, laterText, shotText, waitsText } from '../data/shots.ts';
+import { traitName } from '../data/traits.ts';
+import { KNOWS_STYLE } from '../team/scouting.ts';
 import { riseOf, trace, type Film, type Rise } from '../match/film.ts';
 import { coachLine, describe, hurrySays, slowSays } from '../match/explain.ts';
 import { FLAT, KICK, barOf, buttonOf, dialOf, isSmash, mostBar, punishes, smashTarget, turnBar, withBar } from '../match/smash.ts';
@@ -969,14 +971,19 @@ export class Play {
     return { incoming: last.path, freeze: this.director.t - last.at, contact: this.session.rally!.contacts[kind]!.t };
   }
 
-  /** The other three, and what stands out about them as far as we have found out. It stands in the menu, because names on court are in the way. */
+  /** The other three, what they are known for and what else stands out about them, as far as we have found out. It stands in the menu, because names on court are in the way. */
   others(): { seat: number; name: string; us: boolean; traits: string[] }[] {
     const s = this.session;
     const team = teamOf(s.me);
-    return [s.mate, ...[0, 1, 2, 3].filter((seat) => teamOf(seat) !== team)].map((seat) => ({
-      seat, name: this.names.names[seat]!, us: teamOf(seat) === team,
-      traits: traitsOf(s.match.ctx, team, seat, STANDS_OUT).slice(0, 3).map((t) => TRAIT_TEXT[t.attribute][t.strong ? 'strong' : 'weak']),
-    }));
+    const { ctx } = s.match;
+    return [s.mate, ...[0, 1, 2, 3].filter((seat) => teamOf(seat) !== team)].map((seat) => {
+      const us = teamOf(seat) === team;
+      const { traits = [] } = ctx.seats[seat]!.player;
+      const seen = us || ctx.memory[team].known[(seat % 2) as 0 | 1] >= KNOWS_STYLE;
+      const known = seen ? traits.map(traitName) : [];
+      const more = traitsOf(ctx, team, seat, STANDS_OUT).slice(0, 3 - known.length).map((t) => ATTRIBUTE_TEXT[t.attribute][t.strong ? 'strong' : 'weak']);
+      return { seat, name: this.names.names[seat]!, us, traits: [...known, ...more] };
+    });
   }
 
   /** Words on the court. As few as possible: the ring, the lines and the light have to tell it. */

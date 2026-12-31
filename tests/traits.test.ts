@@ -1,0 +1,258 @@
+import { describe, expect, test } from 'vitest';
+import { STAT_GROUPS, shown, statsOf } from '../src/data/stats.ts';
+import { MY_TRAITS, TRAIT_GROUPS, TRAIT_TEXT, tapped } from '../src/data/traits.ts';
+import { PARTNER, RIVALS, TRIAL_PAIR } from '../src/data/cast.ts';
+import { RIVALS as STORY } from '../src/content/rivals.ts';
+import { friendly, mySelf } from '../src/match/friendly.ts';
+import { withTraits } from '../src/career/older.ts';
+import { mySquad } from '../src/career/clubs.ts';
+import type { Career } from '../src/career/types.ts';
+import { trueLevel } from '../src/team/squad.ts';
+import { Kind } from '../src/sim/contact.ts';
+import { contextOf, refreshSeat } from '../src/sim/context.ts';
+import { makePlayer, mindOf } from '../src/sim/players.ts';
+import { decide } from '../src/sim/policy.ts';
+import { QUALITIES, qualitiesOf, worthAt } from '../src/sim/qualities.ts';
+import { Rally, newChoice } from '../src/sim/rally.ts';
+import { hash } from '../src/sim/rng.ts';
+import { MOST_TRAITS, TRAITS, goTogether, styleFrom, traitsFor, type Trait } from '../src/sim/traits.ts';
+import { STYLES, type Shot, type SimPlayer } from '../src/sim/types.ts';
+import { start } from './career/helpers.ts';
+
+const LEVELS = [0, 1, 2.5, 4, 6, 7.6, 9];
+
+describe('traits', () => {
+  test('all have words, and a place in the list', () => {
+    const listed = TRAIT_GROUPS.flatMap((g) => g.traits);
+    expect([...listed].sort()).toEqual([...TRAITS].sort());
+    for (const t of TRAITS) expect(`${TRAIT_TEXT[t].name}: ${TRAIT_TEXT[t].line}`).toMatch(/^[A-Z][\w ]+: [A-Z].+\.$/);
+    expect(new Set(TRAITS.map((t) => TRAIT_TEXT[t].name)).size).toBe(TRAITS.length);
+    // Whoever is played by hand can only be known for what does not choose for them.
+    for (const t of ['aggressive', 'stationary', 'tame'] as const) expect(MY_TRAITS).not.toContain(t);
+  });
+
+  test('belong to a person: the same ones every time, one to three, and never two that contradict each other', () => {
+    const many = [0, 0, 0, 0];
+    for (let i = 0; i < 600; i++) {
+      const traits = traitsFor(`p${i}`, STYLES[i % STYLES.length]!);
+      expect(traitsFor(`p${i}`, STYLES[i % STYLES.length]!)).toEqual(traits);
+      many[traits.length]!++;
+      traits.forEach((a, k) => traits.slice(k + 1).forEach((b) => expect(goTogether(a, b), `${a} and ${b}`).toBe(true)));
+    }
+    expect(many[0]).toBe(0);
+    // Most people have one or two.
+    expect(many[1]! + many[2]!).toBeGreaterThan(480);
+    expect(many[3]).toBeGreaterThan(20);
+  });
+
+  test('everybody by name has some, that go together', () => {
+    const people = [PARTNER, ...TRIAL_PAIR.players, ...RIVALS.flatMap((r) => r.players), ...Object.values(STORY)];
+    for (const { name, traits } of people) {
+      expect(traits.length, name).toBeGreaterThan(0);
+      expect(traits.length, name).toBeLessThanOrEqual(MOST_TRAITS);
+      traits.forEach((a, k) => traits.slice(k + 1).forEach((b) => expect(goTogether(a, b), `${name}: ${a} and ${b}`).toBe(true)));
+    }
+  });
+
+  test('a wall can be tame, and does not have to be', () => {
+    expect(goTogether('wall', 'tame')).toBe(true);
+    const both = makePlayer({ id: 'w', rating: 3, traits: ['wall', 'tame'] });
+    const wall = makePlayer({ id: 'w', rating: 3, traits: ['wall'] });
+    expect(statsOf(both).smash).toBeLessThan(statsOf(wall).smash - 15);
+    expect(statsOf(wall).offGlass).toBeGreaterThan(70);
+    expect(statsOf(both).offGlass).toBeGreaterThan(70);
+  });
+
+  test('leave a level what it is', () => {
+    for (const rating of LEVELS)
+      for (let i = 0; i < 40; i++) {
+        const p = makePlayer({ id: `l${i}`, rating });
+        expect(trueLevel(p), `${p.traits} at ${rating}`).toBeCloseTo(rating, 0);
+        // And whoever is better at one thing is worse at another.
+        const worth = worthAt(rating);
+        const q = qualitiesOf(p);
+        const whole = QUALITIES.reduce((s, k) => s + worth[k], 0);
+        expect(Math.abs(QUALITIES.reduce((s, k) => s + worth[k] * q[k], 0) / whole)).toBeLessThan(2);
+      }
+  });
+
+  test('can be chosen, at most three, and the opposite makes place', () => {
+    expect(tapped(['wall'], 'tame', 3)).toEqual(['wall', 'tame']);
+    expect(tapped(['wall', 'tame'], 'wall', 3)).toEqual(['tame']);
+    expect(tapped(['wall', 'tame'], 'smasher', 3)).toEqual(['wall', 'smasher']);
+    expect(tapped(['wall', 'quick', 'flair'], 'smasher', 3)).toEqual(['quick', 'flair', 'smasher']);
+    const [ours, theirs] = friendly(RIVALS[0]!, ['flair'], 'balanced', 1, 2, { 'wim-blom': ['quick'] }).pairs;
+    expect([ours, theirs].flatMap((p) => p.players.map((x) => x.traits))).toEqual([['flair'], PARTNER.traits, ['quick'], RIVALS[0]!.players[1].traits]);
+  });
+
+  test('say what kind of player somebody is, for whatever still asks for that', () => {
+    expect(styleFrom([])).toBe('allRounder');
+    expect(styleFrom(['lobber', 'stationary'])).toBe('lobber');
+    expect(styleFrom(['smasher'])).toBe('bomber');
+    expect(styleFrom(['wall', 'tame'])).toBe('wall');
+  });
+});
+
+describe('stats', () => {
+  test('run from 0 to 100, and all of it is used', () => {
+    let [low, high] = [100, 0];
+    for (const rating of LEVELS)
+      for (let i = 0; i < 100; i++)
+        for (const v of Object.values(statsOf(makePlayer({ id: `s${i}`, rating })))) {
+          expect(v).toBeGreaterThanOrEqual(0);
+          expect(v).toBeLessThanOrEqual(100);
+          low = Math.min(low, v);
+          high = Math.max(high, v);
+        }
+    expect(low).toBeLessThan(5);
+    expect(high).toBeGreaterThan(95);
+  });
+
+  test('rise with the level, on average about 27 for a beginner, 50 for a level 4 and 76 for the best', () => {
+    const mean = (rating: number): number => {
+      const all = Array.from({ length: 150 }, (_, i) => Object.values(statsOf(makePlayer({ id: `m${i}`, rating })))).flat();
+      return all.reduce((s, v) => s + v, 0) / all.length;
+    };
+    expect(Math.abs(mean(8) - 27)).toBeLessThan(4);
+    expect(Math.abs(mean(4) - 50)).toBeLessThan(4);
+    expect(Math.abs(mean(0) - 76)).toBeLessThan(4);
+  });
+
+  test('show what somebody is known for', () => {
+    // Me: nobody rolled the dice for what I am good at.
+    const of = (...traits: Trait[]) => statsOf(mySelf(traits, 4));
+    const plain = of();
+    expect(of('smasher').smash).toBeGreaterThan(plain.smash + 15);
+    expect(of('quick').speed).toBeGreaterThan(plain.speed + 15);
+    expect(of('serviceMaster').serve).toBeGreaterThan(plain.serve + 15);
+    expect(of('dropshotKing').drop).toBeGreaterThan(plain.drop + 15);
+    expect(of('hardHitter').power).toBeGreaterThan(plain.power + 15);
+    expect(of('iceCold').composure).toBeGreaterThan(of('choker').composure + 40);
+    expect(new Set(STAT_GROUPS.flatMap((g) => g.stats.map((s) => s.name))).size).toBe(Object.keys(plain).length);
+    expect(shown(57)).toBe(50);
+  });
+});
+
+/** What somebody with these traits does in a number of points, in a pair with somebody plain, against two others. The same four people without and with them. */
+interface Habits {
+  shots: Partial<Record<Shot, number>>;
+  back: number;
+  offGlass: number;
+  overheads: number;
+  strokes: number;
+  hard: number;
+  middle: number;
+  spun: number;
+  atNet: number;
+  looks: number;
+  run: number;
+}
+function habitsOf(traits: Trait[], level: number, points = 240, course = { played: 60, lost: [0, 0] as [number, number] }): Habits {
+  const h: Habits = { shots: {}, back: 0, offGlass: 0, overheads: 0, strokes: 0, hard: 0, middle: 0, spun: 0, atNet: 0, looks: 0, run: 0 };
+  const ch = newChoice();
+  for (let n = 0; n < points; n++) {
+    const g = Math.floor(n / 40);
+    const p = (k: number): SimPlayer => makePlayer({ id: `h${g}-${k}`, rating: level, side: k % 2 ? 'right' : 'left', style: 'allRounder', traits: k ? [] : traits });
+    const ctx = contextOf([{ players: [p(0), p(1)], chemistry: 0.5, tactic: 'balanced' }, { players: [p(2), p(3)], chemistry: 0.5, tactic: 'balanced' }], mindOf);
+    ctx.course = course;
+    ctx.seats.forEach((s) => refreshSeat(s, 0.1, 0, course));
+    const r = new Rally(ctx);
+    r.history = [];
+    r.start(hash(n, 61), [0, 2, 1, 3][n % 4]!, n % 8 < 4);
+    while (r.winner === -1) {
+      decide(r, ch);
+      r.play(ch);
+    }
+    h.run += r.run[0]!;
+    r.history.forEach((s, i) => {
+      if (i > 0 && s.hitter >= 2) {
+        const me = r.history![i + 1]?.bodies[0];
+        if (me) {
+          h.looks++;
+          if (Math.abs(me.y) < 4.8) h.atNet++;
+        }
+      }
+      if (s.hitter !== 0 || s.choice.shot === 'serve') return;
+      const { shot, power = 0, spin = 0, tx } = s.choice;
+      h.strokes++;
+      h.shots[shot] = (h.shots[shot] ?? 0) + 1;
+      if (power >= 0.5) h.hard++;
+      if (Math.abs(tx) < 1.3) h.middle++;
+      if (['bandeja', 'vibora', 'rulo', 'smash', 'kick'].includes(shot)) {
+        h.overheads++;
+        if (spin > 0.05) h.spun++;
+      }
+      if (Math.abs(s.contact.y) > 5.5) {
+        h.back++;
+        if (s.contact.kind === Kind.Glass) h.offGlass++;
+      }
+    });
+  }
+  return h;
+}
+
+describe('on court', () => {
+  const LEVEL = 3;
+  const plain = habitsOf([], LEVEL);
+  const share = (h: Habits, of: 'back' | 'strokes' | 'overheads', ...shots: Shot[]): number => shots.reduce((s, k) => s + (h.shots[k] ?? 0), 0) / h[of];
+
+  test('a lobber lobs, a chiquita artist plays at the feet, a boaster boasts and a dropshot king drops', () => {
+    expect(share(habitsOf(['lobber'], LEVEL), 'back', 'lob')).toBeGreaterThan(share(plain, 'back', 'lob') + 0.3);
+    expect(share(habitsOf(['chiquitaArtist'], LEVEL), 'back', 'chiquita')).toBeGreaterThan(share(plain, 'back', 'chiquita') + 0.25);
+    expect(share(habitsOf(['boaster'], LEVEL), 'back', 'boast', 'sidewall')).toBeGreaterThan(share(plain, 'back', 'boast', 'sidewall') + 0.15);
+    expect(share(habitsOf(['dropshotKing'], LEVEL), 'strokes', 'drop')).toBeGreaterThan(share(plain, 'strokes', 'drop') * 2);
+  });
+
+  test('a blocker hardly uses the glass, and a glass whisperer wants nothing else', () => {
+    const [blocker, whisperer] = [habitsOf(['blocker'], LEVEL), habitsOf(['glassWhisperer'], LEVEL)];
+    expect(blocker.offGlass / blocker.back).toBeLessThan(0.65 * (plain.offGlass / plain.back));
+    expect(whisperer.offGlass / whisperer.back).toBeGreaterThan(1.15 * (plain.offGlass / plain.back));
+  });
+
+  test('a smasher smashes, somebody tame does not, and a flat overhead has no spin', () => {
+    const smashes = (h: Habits): number => share(h, 'overheads', 'smash', 'kick');
+    expect(smashes(habitsOf(['smasher'], LEVEL))).toBeGreaterThan(smashes(plain) + 0.15);
+    const tame = habitsOf(['tame'], LEVEL);
+    expect(smashes(tame)).toBeLessThan(smashes(plain) / 2);
+    expect(tame.hard / tame.strokes).toBeLessThan((plain.hard / plain.strokes) * 0.75);
+    const flat = habitsOf(['flatOverhead'], LEVEL);
+    expect(flat.spun).toBe(0);
+    expect(share(flat, 'overheads', 'vibora', 'rulo', 'kick')).toBeLessThan(0.02);
+  });
+
+  test('a net rusher is at the net, a backline player is not, and somebody stationary hardly runs', () => {
+    const near = (h: Habits): number => h.atNet / h.looks;
+    expect(near(habitsOf(['netRusher'], LEVEL))).toBeGreaterThan(near(plain) + 0.08);
+    expect(near(habitsOf(['backliner'], LEVEL))).toBeLessThan(near(plain) - 0.15);
+    expect(habitsOf(['stationary'], LEVEL).run).toBeLessThan(0.7 * plain.run);
+  });
+
+  test('a middle man plays between the two of them, and a hothead hits harder after a few lost points', () => {
+    const middle = habitsOf(['middleMan'], LEVEL);
+    expect(middle.middle / middle.strokes).toBeGreaterThan(plain.middle / plain.strokes + 0.2);
+    const [cool, hot] = [habitsOf(['hothead'], LEVEL), habitsOf(['hothead'], LEVEL, 240, { played: 60, lost: [4, 0] })];
+    expect(hot.hard / hot.strokes).toBeGreaterThan(cool.hard / cool.strokes + 0.1);
+  });
+});
+
+describe('a career from before there were traits', () => {
+  const c = start(3);
+  const old = JSON.parse(JSON.stringify({ ...c, version: 1 }), (k, v: unknown) => (k === 'traits' && Array.isArray(v) && v.every((t) => (TRAITS as readonly unknown[]).includes(t)) ? undefined : v)) as Career;
+
+  test('gives everybody theirs, and leaves them as good as they were', () => {
+    const now = withTraits(old);
+    expect(now.version).toBe(2);
+    for (const [id, club] of Object.entries(old.clubs))
+      club.squad.members.forEach((m, i) => {
+        const p = now.clubs[id]!.squad.members[i]!.player;
+        expect(m.player.traits).toBeUndefined();
+        expect(p.traits, p.name).toBeDefined();
+        expect(trueLevel(p), `${p.traits}`).toBeCloseTo(trueLevel(m.player), 1);
+      });
+    expect(mySquad(now).members).toHaveLength(mySquad(c).members.length);
+  });
+
+  test('does nothing to somebody who has them already', () => {
+    expect(withTraits(c)).toEqual(c);
+  });
+});

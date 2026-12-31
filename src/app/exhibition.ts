@@ -13,7 +13,7 @@ import { cloneScore, currentServer, type Score } from '../sim/score.ts';
 import type { Director } from '../view/director.ts';
 import { freshEyes, showAgain, type Again } from './again.ts';
 import { TEMPOS, settings } from './settings.ts';
-import { ME, castFor, friendlyLevel, goHome, namesOf, pick, rivalsOf, screen, theDirector } from './state.ts';
+import { ME, castFor, friendlyLevel, goHome, myTraits, namesOf, pick, rivalsOf, screen, theDirector } from './state.ts';
 
 /** They walk to their places, the ball is in play, the point is over, or it is shown once more because I asked for that. */
 export type Stage = 'walk' | 'live' | 'ending' | 'replay';
@@ -71,6 +71,11 @@ export class Exhibition {
     this.done = done;
     this.score.value = cloneScore(this.match.score);
     this.server.value = currentServer(this.match.score);
+  }
+
+  /** Who plays. */
+  get setup(): MatchSetup {
+    return this.match.setup;
   }
 
   /** `enter` puts the four on court, once nobody can see that. */
@@ -269,8 +274,8 @@ let settles = 0;
 function open(): void {
   clearTimeout(settles);
   exhibition.peek()?.stop();
-  const { style, tactic } = pick.peek();
-  const setup = friendly(rivals, style, tactic, (Date.now() ^ (Math.random() * 0x7fffffff)) | 0, shownLevel());
+  const { tactic, changed } = pick.peek();
+  const setup = friendly(rivals, myTraits(), tactic, (Date.now() ^ (Math.random() * 0x7fffffff)) | 0, shownLevel(), changed);
   const e = new Exhibition(setup, namesOf(setup, ME), theDirector(), () => {
     // Somebody else has a turn.
     rivals = RIVALS[(RIVALS.indexOf(rivals) + 1) % RIVALS.length]!;

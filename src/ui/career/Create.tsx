@@ -5,24 +5,27 @@ import { START_POINTS, START_POINTS_EACH, firstPlayer } from '../../career/creat
 import { FIRST_NAMES } from '../../career/content/names.ts';
 import type { NewPlayer } from '../../career/types.ts';
 import { bodyFrom, complete, type Looks } from '../../data/looks.ts';
-import { STYLE_TEXT } from '../../data/shots.ts';
-import { ATTRIBUTES, type Attribute, type Attributes, type Side, type Style } from '../../sim/types.ts';
-import { Row } from '../Sheet.tsx';
+import { shown } from '../../data/stats.ts';
+import { MY_TRAITS, TRAIT_TEXT, traitNames } from '../../data/traits.ts';
+import { MOST_TRAITS, type Trait } from '../../sim/traits.ts';
+import { ATTRIBUTES, type Attribute, type Attributes, type Side } from '../../sim/types.ts';
+import { TraitChoice } from '../Players.tsx';
+import { Next } from '../icons.tsx';
 import { Parts } from './Looks.tsx';
-import { Meter, Page, Top } from './parts.tsx';
+import { Meter, Page, Slip, Top } from './parts.tsx';
 import { SKILL_LABELS } from '../../content/skills.ts';
 import { SKILL_ORDER } from './words.ts';
 
-const STYLES_HERE: Style[] = ['counterpuncher', 'wall', 'netHunter', 'lobber', 'bomber', 'magician', 'exTennis', 'allRounder'];
+/** What stands there until something else is chosen. */
+const AT_FIRST: readonly Trait[] = ['counterpuncher'];
 /** Points per tap. */
 const TAP = 2;
 
 const any = <T,>(list: readonly T[]): T => list[Math.floor(Math.random() * list.length)]!;
-const step = <T,>(list: readonly T[], at: T, by: number): T => list[(list.indexOf(at) + by + list.length) % list.length]!;
 
 /** A new player is good at two things. That is a start; change it as you like. */
-function usual(seed: number, style: Style): Partial<Attributes> {
-  const a = firstPlayer(seed, { name: '', side: 'left', style }).attributes;
+function usual(seed: number, traits: readonly Trait[]): Partial<Attributes> {
+  const a = firstPlayer(seed, { name: '', side: 'left', traits }).attributes;
   const [first, second] = [...ATTRIBUTES].sort((x, y) => a[y] - a[x]);
   return { [first!]: START_POINTS_EACH, [second!]: START_POINTS_EACH };
 }
@@ -39,8 +42,9 @@ export function Create() {
   const [near, setNear] = useState(false);
   const [side, setSide] = useState<Side>('left');
   const [left, setLeft] = useState(false);
-  const [style, setStyle] = useState<Style>('counterpuncher');
-  const [points, setPoints] = useState<Partial<Attributes>>(() => usual(seed, 'counterpuncher'));
+  const [traits, setTraits] = useState<readonly Trait[]>(AT_FIRST);
+  const [choosing, setChoosing] = useState(false);
+  const [points, setPoints] = useState<Partial<Attributes>>(() => usual(seed, AT_FIRST));
 
   useEffect(() => {
     const d = theDirector();
@@ -50,7 +54,7 @@ export function Create() {
   }, [look, near, left, part, printed]);
 
   const spent = Object.values(points).reduce((s, v) => s + v, 0);
-  const who: NewPlayer = { name: name.trim() || idea, side, style, leftHanded: left, points, look };
+  const who: NewPlayer = { name: name.trim() || idea, side, traits, leftHanded: left, points, look };
   const now = firstPlayer(seed, { ...who, points: {} }).attributes;
   const add = (k: Attribute): void => {
     const has = points[k] ?? 0;
@@ -58,9 +62,8 @@ export function Create() {
     if (has >= START_POINTS_EACH || spent >= START_POINTS) setPoints({ ...points, [k]: 0 });
     else setPoints({ ...points, [k]: has + TAP });
   };
-  const pickStyle = (by: number): void => {
-    const next = step(STYLES_HERE, style, by);
-    setStyle(next);
+  const known = (next: readonly Trait[]): void => {
+    setTraits(next);
     setPoints(usual(seed, next));
   };
 
@@ -78,7 +81,14 @@ export function Create() {
     <Page key="how" open top={<Top title="How do you play?" back={() => setPart('who')} />}
       base={<button type="button" class="play" disabled={spent < START_POINTS} onClick={() => startCareer(seed, who)}>{spent < START_POINTS ? `${START_POINTS - spent} points left to spend` : 'Join the club'}</button>}>
       <div class="maker">
-        <Row label="Style" value={STYLE_TEXT[style].name} back={() => pickStyle(-1)} next={() => pickStyle(1)}>{STYLE_TEXT[style].line}</Row>
+        <button type="button" class="row whole" onClick={() => setChoosing(true)}>
+          <div>
+            <span class="label">What are you known for?</span>
+            <strong>{traitNames(traits)}</strong>
+            <small>{traits.length ? traits.map((t) => TRAIT_TEXT[t].line).join(' ') : 'A bit of everything.'}</small>
+          </div>
+          <Next />
+        </button>
         <div class="two">
           <div class="ways" role="group" aria-label="Side">
             {(['left', 'right'] as const).map((s) => <button type="button" key={s} aria-pressed={side === s} onClick={() => setSide(s)}>{s === 'left' ? 'Left side' : 'Right side'}</button>)}
@@ -93,13 +103,19 @@ export function Create() {
             const extra = points[k] ?? 0;
             return (
               <button type="button" key={k} class="tile" aria-pressed={extra > 0} onClick={() => add(k)}>
-                <span>{SKILL_LABELS[k]}</span><b>{Math.round(now[k] + extra)}</b>
-                <Meter value={now[k] / 100} then={(now[k] + extra) / 100} />
+                <span>{SKILL_LABELS[k]}</span><b>{Math.round(shown(now[k] + extra))}</b>
+                <Meter value={shown(now[k]) / 100} then={shown(now[k] + extra) / 100} />
               </button>
             );
           })}
         </div>
       </div>
+      {choosing && (
+        <Slip title="What are you known for?" close={() => setChoosing(false)} base={<button type="button" class="play" onClick={() => setChoosing(false)}>{traitNames(traits)}</button>}>
+          <p class="note">At most {MOST_TRAITS}, for your whole career. They change your shots and your legs: where you stand and what you play stays up to you.</p>
+          <TraitChoice has={traits} from={MY_TRAITS} set={known} />
+        </Slip>
+      )}
     </Page>
   );
 }

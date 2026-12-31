@@ -46,7 +46,7 @@ const KNOWN_FOR = 36;
 /** The levels at which it was measured what a quality is worth. */
 const RUNGS = [0, 2, 5, 7.2] as const;
 /**
- * What 20 points of each are worth there, in points won out of a hundred, for a pair that has them both. Measured with
+ * What 20 points of each are worth there, in points won out of a hundred, for a pair that has them both, for people from before there were traits. Measured with
  * `worth.ts`; what counts is how they compare. Quick legs decide most among the very best, and a soft serve or lob costs
  * a level 2 more than anybody.
  */
@@ -56,15 +56,25 @@ const WORTH: Readonly<Record<Quality, readonly [number, number, number, number]>
   return: [1.6, 2.7, 1.2, 0.7], chiquita: [2.5, 3.5, 2.1, 1.2], lob: [1.9, 5, 2.9, 2.9], volley: [3, 5.2, 3.3, 3],
   bajada: [0.8, 0.1, 0.2, 0.1], bandeja: [0.9, 1, 0.1, 0.2], vibora: [0.6, 0.7, 0.1, 0.1], rulo: [0.5, 0.6, 0.1, 0.1],
   smash: [1.5, 4.8, 2.2, 3], kick: [0.1, 0.4, 0.1, 0.1], drop: [1, 2.2, 0.6, 0.3],
-  power: [3, 3, 2, 2], spin: [0.5, 0.5, 0.3, 0.3], consistency: [4, 4, 4, 4], choice: [3, 3, 2, 2], teamwork: [1, 1, 1, 1], smashDefence: [1.5, 1, 0.5, 0.5],
+  power: [0, 0, 0, 0], spin: [0, 0, 0, 0], consistency: [0, 0, 0, 0], choice: [0, 0, 0, 0], teamwork: [0, 0, 0, 0], smashDefence: [0, 0, 0, 0],
+};
+/** And for whoever has traits: measured again, all of them at once, out of the 376,000 points that `tools/traits.ts` played. A good block decides most among the best, and choosing well among beginners. */
+const WORTH_NOW: Readonly<Record<Quality, readonly [number, number, number, number]>> = {
+  forehand: [2.7, 3.5, 3.4, 3.4], backhand: [3.1, 3.8, 3.3, 2.7], beforeGlass: [2, 2.3, 1.8, 2.3], offGlass: [3.9, 4.2, 2.8, 2.3],
+  blocking: [8.5, 7.2, 3.8, 2.7], legs: [5.5, 4.6, 2.3, 1.8], position: [1.5, 1.6, 1.9, 2.1], serve: [1.3, 3, 1.8, 1.6],
+  return: [0.6, 2.1, 1.6, 0.9], chiquita: [1.2, 2, 1, 0.5], lob: [1.2, 2.8, 1.9, 1.6], volley: [4.8, 6.7, 4.1, 2.9],
+  bajada: [0.9, 0.9, 0.6, 0.5], bandeja: [0.8, 0.2, 0.8, 0.6], vibora: [0.1, 0.1, 0.1, 0.1], rulo: [0.1, 0.5, 0.1, 0.3],
+  smash: [0.1, 2.3, 0.9, 1.4], kick: [0.9, 3, 0.1, 0.1], drop: [0.6, 0.9, 0.6, 0.8], power: [1.3, 2.2, 0.7, 1.8],
+  spin: [1.3, 1.1, 0.1, 0.1], consistency: [3.3, 3.2, 2.5, 2.1], choice: [1.6, 3.2, 4, 5.6], teamwork: [0.1, 0.7, 0.1, 0.6],
+  smashDefence: [2.6, 1.6, 0.4, 0.7],
 };
 /** The same for one level. */
-export function worthAt(rating: number): Qualities {
+export function worthAt(rating: number, table = WORTH_NOW): Qualities {
   let up = 1;
   while (up < RUNGS.length - 1 && RUNGS[up]! < rating) up++;
   const [low, high] = [RUNGS[up - 1]!, RUNGS[up]!];
   const share = Math.max(0, Math.min(1, (rating - low) / (high - low)));
-  return Object.fromEntries(QUALITIES.map((k) => [k, WORTH[k][up - 1]! * (1 - share) + WORTH[k][up]! * share])) as Record<Quality, number>;
+  return Object.fromEntries(QUALITIES.map((k) => [k, table[k][up - 1]! * (1 - share) + table[k][up]! * share])) as Record<Quality, number>;
 }
 /** What nobody had before there were traits. */
 const NOT_YET = { power: 0, spin: 0, consistency: 0, choice: 0, teamwork: 0, smashDefence: 0 };
@@ -129,7 +139,7 @@ export function qualitiesOf(p: SimPlayer, rules: Rules = NOW): Qualities {
   if (!q) {
     if (p.qualities) q = { ...NONE, ...p.qualities };
     else if (p.traits) q = qualitiesWith(p.id, p.traits, worthAt(p.rating), BY_HAND.includes(p.id) ? 0 : 1);
-    else q = BY_HAND.includes(p.id) ? NONE : qualitiesFor(p.id, p.style, age === 0 ? WORTH_FIRST : age === 1 ? WORTH_THEN : worthAt(p.rating));
+    else q = BY_HAND.includes(p.id) ? NONE : qualitiesFor(p.id, p.style, age === 0 ? WORTH_FIRST : age === 1 ? WORTH_THEN : worthAt(p.rating, WORTH));
     known.set(p, q);
   }
   return q;
