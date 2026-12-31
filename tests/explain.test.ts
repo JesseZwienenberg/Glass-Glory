@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
-import { flawOf } from '../src/match/explain.ts';
+import { WAYS, flawOf } from '../src/match/explain.ts';
 import type { Aftermath, Weighed } from '../src/match/review.ts';
+import { KINDS, Kind } from '../src/sim/contact.ts';
 
 const names = { me: 0, names: ['You', 'Bea', 'Cas', 'Dee'] };
 const ball = (value: number, after: Partial<Aftermath>): Weighed => ({
@@ -24,4 +25,10 @@ test('a volley is only the reason when it happens in most points, and a name is 
 
 test('says nothing when no single thing explains the loss', () => {
   expect(flawOf(ball(0.3, { next: [0.5, 0.5], volley: 0.3 }), ball(0.6, { next: [0.5, 0.5], volley: 0.25 }), 0.3, names)).toBeNull();
+});
+
+test('has words for every moment at which a ball can be taken', () => {
+  expect(WAYS).toHaveLength(KINDS);
+  expect(WAYS[Kind.Tap]).toBe('right behind the net');
+  expect(WAYS.filter((w) => !w)).toHaveLength(1); // Only the serve has none.
 });
