@@ -5,7 +5,7 @@ import { box, canvasTexture } from '../court.ts';
 import { glowTexture, world } from '../fx.ts';
 import { shaded } from '../lamplight.ts';
 import type { Stuff } from '../../match/loose.ts';
-import { END, Solids, partOf } from '../solids.ts';
+import { END, Solids, lampBit, partOf } from '../solids.ts';
 import { watchers, type Watcher } from '../watchers.ts';
 
 /** How much light falls on a place, times its colour. */
@@ -48,10 +48,11 @@ export class Place {
     this.solids.add(m.geometry, stuff, m.matrix);
   }
 
-  /** A lamp over the court with its light at this place, together with the arm that it hangs on. It folds away when somebody runs under it, so a ball goes past it. */
+  /** A lamp over the court with its light at this place, together with the arm that it hangs on. It folds away when it is in the way of a camera, and then a ball goes past it too. */
   head(x: number, y: number, z: number, ...parts: readonly (readonly [THREE.BufferGeometry, THREE.Material])[]): void {
     const o = new THREE.Group();
     o.position.set(x, y, z);
+    for (const [shape] of parts) this.solids.add(shape, 'hard', undefined, lampBit(this.heads.length));
     o.add(...parts.map(([shape, material]) => onlyDirect(new THREE.Mesh(shape.translate(-x, -y, -z), material))));
     this.heads.push(o);
     this.group.add(o);

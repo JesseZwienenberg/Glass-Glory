@@ -9,8 +9,9 @@ import { BALL_RADIUS } from '../src/sim/physics.ts';
 import { decide } from '../src/sim/policy.ts';
 import { newChoice } from '../src/sim/rally.ts';
 import { Rng } from '../src/sim/rng.ts';
-import { surround } from '../src/view/solids.ts';
+import { endBit, lampBit, surround } from '../src/view/solids.ts';
 import { VENUES } from '../src/view/venues/index.ts';
+import { givesWay } from '../src/view/venues/next-door.ts';
 import { setupFor } from './helpers.ts';
 import './on-disk.ts';
 import './page.ts';
@@ -37,11 +38,11 @@ function flights(n: number, seed: number): Path[] {
   });
 }
 
-/** Everything of a place that is drawn and that a ball can meet: not the lamps over the court, which fold away, not the light that falls from them, and not the people, who are blocks for a ball. */
+/** Everything of a place that is drawn and that a ball can meet: not the light that falls from the lamps, and not the people, who are blocks for a ball. */
 function drawn(venue: ReturnType<(typeof VENUES)[keyof typeof VENUES]>): THREE.Mesh[] {
   const all: THREE.Mesh[] = [];
   const look = (o: THREE.Object3D): void => {
-    if (venue.heads.includes(o) || o.name === 'people') return;
+    if (o.name === 'people') return;
     if (o instanceof THREE.Mesh && !(o.material instanceof THREE.ShaderMaterial)) {
       o.material.side = THREE.DoubleSide;
       all.push(o);
@@ -127,11 +128,46 @@ test('an end that is not drawn stops no ball', () => {
   // Over the glass behind us, to the wall there.
   const long = flight(0, -HALF_LENGTH - 0.5, 4, 0, -14, 2);
   expect(meets(long, solids.around(false))).not.toBeNull();
-  expect(meets(long, solids.around(false, 1))).toBeNull();
-  expect(meets(long, solids.around(false, -1))).not.toBeNull();
+  expect(meets(long, solids.around(false, endBit(1)))).toBeNull();
+  expect(meets(long, solids.around(false, endBit(-1)))).not.toBeNull();
   // And not the other end after a change of ends.
   expect(meets(long, solids.around(true))).not.toBeNull();
-  expect(meets(long, solids.around(true, -1))).toBeNull();
+  expect(meets(long, solids.around(true, endBit(-1)))).toBeNull();
+});
+
+test('the lamps over our court are solid as long as they can be seen', () => {
+  for (const { id, venue: { solids, heads } } of places) {
+    // Every lamp has a bit of its own.
+    expect(heads.length).toBeLessThan(28);
+    if (id !== 'floodlight') continue;
+    // Along the glass outside, against the post at the corner.
+    const low = flight(5.2, 0, 1, 0, 12, 3);
+    const met = meets(low, solids.around(false))!;
+    expect(ballOn(low, met.t)[2]).toBeCloseTo(6.34 - BALL_RADIUS, 1);
+    const all = heads.map((_, i) => i).filter((i) => !meets(low, solids.around(false, lampBit(i))));
+    expect(all).toHaveLength(1);
+  }
+});
+
+test('a ball bounces off the roof from below, unless it still has to come down on our court', () => {
+  const { solids } = places.find(({ id }) => id === 'padelcasa')!.venue;
+  const side = solids.around(false);
+  const high = flight(0, 0, 2, 1, 2, 16);
+  const met = meets({ ...high, dead: 0.1 }, side)!;
+  expect(ballOn(high, met.t)[3]).toBeCloseTo(12.3 - BALL_RADIUS, 1);
+  for (let k = 3; k < met.keys.length; k += 4) expect(met.keys[k]).toBeLessThan(12.3);
+  // A lob that lands in, whatever the roof says.
+  const [, x, y] = ballOn(high, high.dead);
+  expect(meets({ ...high, marks: [{ t: high.dead, on: 'turf', x, y, z: BALL_RADIUS, speed: 16 }] }, side)).toBeNull();
+});
+
+test('a wall next door gives way to a camera that looks through it at somebody beside our court', () => {
+  // From our side, and from high above it, nothing is in the way.
+  expect(givesWay(7.5, 6, 3)).toBe(0);
+  expect(givesWay(7.5, 7.6, 14)).toBe(0);
+  for (const [aside, high] of [[8, 2], [12, 6], [14, 11], [16, 13]] as const) expect(givesWay(7.5, aside, high)).toBeGreaterThan(0.6);
+  // Something of it can always be seen, because a ball bounces off it.
+  expect(givesWay(7.5, 20, 1.5)).toBeLessThan(0.8);
 });
 
 describe('in a match', () => {
@@ -198,7 +234,7 @@ describe('in a match', () => {
     film.strokes.at(-1)!.path = path;
     const { at } = film.strokes.at(-1)!;
     const k = film.swapped ? -1 : 1;
-    const [all, less] = [solids.around(film.swapped), solids.around(film.swapped, k as 1 | -1)];
+    const [all, less] = [solids.around(film.swapped), solids.around(film.swapped, endBit(k as 1 | -1))];
     surround(film, all, at);
     const { t } = path.then!;
     const there = [...ballAt(film, at + t + 0.3)];
