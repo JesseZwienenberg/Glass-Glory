@@ -1,4 +1,5 @@
 import type { Quality } from './qualities.ts';
+import type { Trait } from './traits.ts';
 
 /** The twelve attributes, 0 to 100. */
 export const ATTRIBUTES = [
@@ -162,7 +163,12 @@ export interface SimPlayer {
   /** An ordinary club racket when it is missing. */
   racket?: Racket;
   signatures?: readonly Signature[];
+  /** What they are known for, and how they play because of it: see `traits.ts`. Somebody without is from before there were any, and plays by their style. */
+  traits?: readonly Trait[];
 }
+
+/** What says how somebody plays. */
+export type Plays = Pick<SimPlayer, 'style' | 'traits'>;
 
 /** Two players on court together. The first plays on the left, the second on the right. */
 export interface SimPair {

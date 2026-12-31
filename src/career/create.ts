@@ -2,6 +2,7 @@
 import { LEVELS, levelOf } from '../sim/levels.ts';
 import { attributesFor, makePlayer } from '../sim/players.ts';
 import { hash } from '../sim/rng.ts';
+import { PLAINLY, styleFrom } from '../sim/traits.ts';
 import { ATTRIBUTES, type SimPlayer } from '../sim/types.ts';
 import type { Newcomer } from '../team/recruit.ts';
 import { clamp, newMember, pairKey } from '../team/squad.ts';
@@ -11,7 +12,7 @@ import { makePool } from './league.ts';
 import { inventPerson, withoutDoubles } from './people.ts';
 import { CAREER_VERSION, ME, type Career, type Club, type NewPlayer } from './types.ts';
 
-/** Attribute points to spend on top of the archetype. */
+/** Attribute points to spend on top of what the traits give. */
 export const START_POINTS = 12;
 /** At most this many on one attribute. */
 export const START_POINTS_EACH = 6;
@@ -22,8 +23,9 @@ export function firstPlayer(seed: number, who: NewPlayer): SimPlayer {
   const spent = ATTRIBUTES.map((k) => points[k] ?? 0);
   if (spent.some((v) => v < 0 || v > START_POINTS_EACH) || spent.reduce((s, v) => s + v, 0) > START_POINTS)
     throw new Error(`Spend at most ${START_POINTS} points, and ${START_POINTS_EACH} on one attribute`);
-  const base = makePlayer({ id: ME, name: who.name, rating: LEVELS.start, style: who.style, side: who.side });
-  const attributes = attributesFor(LEVELS.start, who.style, hash(seed, 321));
+  const traits = who.traits ?? PLAINLY[who.style ?? 'allRounder'];
+  const base = makePlayer({ id: ME, name: who.name, rating: LEVELS.start, style: who.style ?? styleFrom(traits), traits, side: who.side });
+  const attributes = attributesFor(LEVELS.start, base, hash(seed, 321));
   for (const k of ATTRIBUTES) attributes[k] = clamp(attributes[k] + (points[k] ?? 0), 1, 99);
   return { ...base, attributes, leftHanded: who.leftHanded ?? false, backhandGap: 0.3 };
 }

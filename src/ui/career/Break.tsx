@@ -1,4 +1,5 @@
 /** Between two competitions: how it went, who wants you, who goes and who comes. */
+import { shownName } from '../../app/people.ts';
 import { useState } from 'preact/hooks';
 import { choose, leaveCareer, move, nextCompetition, note, talkTo } from '../../app/career.ts';
 import { clubOf, mySquad, strongest } from '../../career/clubs.ts';
@@ -6,7 +7,7 @@ import { COACH_WORDS, SPIRIT_SPECS } from '../../career/content/league.ts';
 import { divisionName } from '../../career/league.ts';
 import { firstName } from '../../career/people.ts';
 import { ME, type Break as Between, type Career } from '../../career/types.ts';
-import { STYLE_TEXT } from '../../data/shots.ts';
+import { knownFor } from '../../data/traits.ts';
 import { picksFor } from '../../team/recruit.ts';
 import { chemistryOf } from '../../team/squad.ts';
 import { TRAIT_SPECS } from '../../team/content/traits.ts';
@@ -98,7 +99,7 @@ function Asking({ c, id }: { c: Career; id: string }) {
     <Page top={top(c, `${name} has an offer`)}>
       <SignNews c={c} />
       <div class="told">
-        <p class="who big"><SideMark side={m.player.side} /><strong>{m.player.name}</strong><b>{rated(m.player.rating)}</b></p>
+        <p class="who big"><SideMark side={m.player.side} /><strong>{shownName(m.player)}</strong><b>{rated(m.player.rating)}</b></p>
         <Marks m={m} />
         <p class="line">Another club has called, and {name} wants to hear what you think.</p>
         <p class="line"><b>{PERSONALITY_SPECS[m.personality].label}.</b> {PERSONALITY_SPECS[m.personality].about}</p>
@@ -132,8 +133,8 @@ function Candidates({ c, b }: { c: Career; b: Between }) {
           return (
             <li key={p.id}>
               <button type="button" class="offer-card" disabled={max === 0} aria-pressed={picked.includes(p.id)} onClick={() => toggle(p.id)}>
-                <span class="who"><SideMark side={p.side} /><strong>{p.name}</strong><b>{rated(p.rating)}</b></span>
-                <small>{STYLE_TEXT[p.style].name}, {PERSONALITY_SPECS[m.personality].label.toLowerCase()}{friends.length ? `. Knows ${friends.join(' and ')}` : ''}.</small>
+                <span class="who"><SideMark side={p.side} /><strong>{shownName(p)}</strong><b>{rated(p.rating)}</b></span>
+                <small>{knownFor(p)}, {PERSONALITY_SPECS[m.personality].label.toLowerCase()}{friends.length ? `. Knows ${friends.join(' and ')}` : ''}.</small>
                 <span class="plus">{pitch}</span><span class="minus">{less}</span>
                 {(m.traits ?? []).map((t) => <span class="minus" key={t}><b>{TRAIT_SPECS[t].label}.</b> {TRAIT_SPECS[t].about}</span>)}
               </button>
@@ -151,7 +152,7 @@ const Squad = ({ c, open }: { c: Career; open: (id: string) => void }) => (
   <ul class="people">
     {strongest(mySquad(c), 9).map((m) => {
       const me = m.player.id === ME;
-      const inside = <><SideMark side={m.player.side} /><span class="about"><strong>{m.player.name}</strong><small>{me ? 'You' : STYLE_TEXT[m.player.style].name}</small><Marks m={m} /></span><b class="rating">{rated(m.player.rating)}</b></>;
+      const inside = <><SideMark side={m.player.side} /><span class="about"><strong>{shownName(m.player)}</strong><small>{me ? 'You' : knownFor(m.player)}</small><Marks m={m} /></span><b class="rating">{rated(m.player.rating)}</b></>;
       return <li key={m.player.id}>{me ? <div class="mine">{inside}</div> : <button type="button" onClick={() => open(m.player.id)}>{inside}</button>}</li>;
     })}
   </ul>

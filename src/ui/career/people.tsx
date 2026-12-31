@@ -1,7 +1,8 @@
 /** Everything about one person or one club, on a slip that any screen can put up. */
+import { shownName } from '../../app/people.ts';
 import { rename, sendAway } from '../../app/career.ts';
 import { useState } from 'preact/hooks';
-import { STYLE_TEXT } from '../../data/shots.ts';
+import { knownFor } from '../../data/traits.ts';
 import { canLetGo } from '../../career/market.ts';
 import { clubOf, mySquad, strongest } from '../../career/clubs.ts';
 import { COACH_WORDS, SPIRIT_SPECS } from '../../career/content/league.ts';
@@ -13,7 +14,8 @@ import { TRAIT_SPECS } from '../../team/content/traits.ts';
 import { KNOWS_STYLE, notesOn } from '../../team/scouting.ts';
 import { chemistryOf } from '../../team/squad.ts';
 import type { Member } from '../../team/types.ts';
-import { Meter, SideMark, Skills, Slip } from './parts.tsx';
+import { Stats, TraitLines } from '../Players.tsx';
+import { Meter, SideMark, Slip } from './parts.tsx';
 import { chemistryWords, formWords, knownWords, moodWords, noteWords, rated, short } from './words.ts';
 
 /** Good and bad words behind a name, only when there is something to say. */
@@ -27,8 +29,8 @@ export function Scouted({ m, known, who }: { m: Member; known: number; who?: str
   const notes = notesOn(m.player, known);
   return (
     <div class="scouted">
-      <p class="who"><SideMark side={m.player.side} /><strong>{m.player.name}</strong><b>{rated(m.player.rating)}</b></p>
-      {known >= KNOWS_STYLE && <p>{STYLE_TEXT[m.player.style].name}{m.player.leftHanded ? ', left-handed' : ''}{who ? `. ${who}` : ''}</p>}
+      <p class="who"><SideMark side={m.player.side} /><strong>{shownName(m.player)}</strong><b>{rated(m.player.rating)}</b></p>
+      {known >= KNOWS_STYLE && <p>{knownFor(m.player)}{m.player.leftHanded ? ', left-handed' : ''}{who ? `. ${who}` : ''}</p>}
       {notes.length > 0 ? <ul class="notes">{notes.map((n) => <li key={n.attribute} class={n.strong ? 'strong' : 'weak'}>{noteWords(n)}</li>)}</ul> : <p class="soft">{knownWords(known)}</p>}
     </div>
   );
@@ -49,9 +51,10 @@ export function MemberSlip({ c, id, close }: { c: Career; id: string; close: () 
   const sore = name(m.sore);
   const near = squad.members.filter((x) => x.player.id !== id).map((x) => ({ x, k: chemistryOf(squad, id, x.player.id) })).sort((a, b) => b.k - a.k);
   return (
-    <Slip title={p.name} close={close}>
-      <p class="who big"><SideMark side={p.side} /><strong>{STYLE_TEXT[p.style].name}</strong><b>{rated(p.rating)}</b></p>
+    <Slip title={shownName(p)} close={close}>
+      <p class="who big"><SideMark side={p.side} /><strong>{knownFor(p)}</strong><b>{rated(p.rating)}</b></p>
       <Marks m={m} />
+      <TraitLines player={p} />
       <p class="line"><b>{who.label}.</b> {who.about}</p>
       {(m.traits ?? []).map((t) => <p class="line" key={t}><b class="bad">{TRAIT_SPECS[t].label}.</b> {TRAIT_SPECS[t].about}</p>)}
       <ul class="facts">
@@ -64,7 +67,7 @@ export function MemberSlip({ c, id, close }: { c: Career; id: string; close: () 
       <h3>With whom it clicks</h3>
       {near.slice(0, 5).map(({ x, k }) => <div class="fact" key={x.player.id}><span>{short(x)}</span><Meter value={k} /><b>{chemistryWords(k)}</b></div>)}
       <h3>What {firstName(p.name)} can do</h3>
-      <Skills now={p.attributes} />
+      <Stats player={p} />
       {c.phase === 'break' && canLetGo(c) && !sure && <button type="button" class="wide" onClick={() => setSure(true)}>Let {firstName(p.name)} go</button>}
       {sure && (
         <>

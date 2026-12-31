@@ -151,7 +151,7 @@ describe('invented players', () => {
 
   test('are stronger when their rating is lower', () => {
     const mean = (rating: number): number => {
-      const a = attributesFor(rating, 'allRounder', 3);
+      const a = attributesFor(rating, { style: 'allRounder' }, 3);
       return ATTRIBUTES.reduce((s, k) => s + a[k], 0) / ATTRIBUTES.length;
     };
     for (let r = 1; r < 8; r++) expect(mean(r)).toBeGreaterThan(mean(r + 1));
@@ -168,15 +168,17 @@ describe('invented players', () => {
           expect(p.attributes[k]).toBeLessThanOrEqual(99);
         }
       }
-    const a = attributesFor(4, 'wall', 1);
-    const b = attributesFor(4, 'bomber', 1);
+    const a = attributesFor(4, { style: 'wall' }, 1);
+    const b = attributesFor(4, { style: 'bomber' }, 1);
     expect(a.glass).toBeGreaterThan(b.glass);
     expect(b.smash).toBeGreaterThan(a.smash + 15);
   });
 
   test('judge by their true level when the rating lags behind', () => {
-    const p = makePlayer({ id: 'm', rating: 6, style: 'lobber' });
-    expect(levelOf(p.attributes, p.style)).toBeCloseTo(6, 1);
+    const p = makePlayer({ id: 'm', rating: 6, style: 'lobber', traits: null });
+    expect(levelOf(p.attributes, p)).toBeCloseTo(6, 1);
+    const known = makePlayer({ id: 'm', rating: 6, style: 'lobber' });
+    expect(levelOf(known.attributes, known)).toBeCloseTo(6, 1);
     expect(mindOf({ ...p, level: 4 })).toEqual(mindOf({ ...p, rating: 4 }));
     expect(mindOf({ ...p, level: 6 })).toEqual(mindOf(p));
   });

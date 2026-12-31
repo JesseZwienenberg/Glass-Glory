@@ -90,13 +90,16 @@ describe('a smash that somebody ran in for and that does not come', () => {
     for (const r of now!) {
       const [c, i] = [r.contacts[Kind.Glass]!, waiting(r).find((k) => !awaits(true, r.later[k]!))];
       if (i === undefined || !c.ok || c.t - smash(r) < 1.3 || r.onward[i]!.length === 0) continue;
+      // Some people never leave the back.
+      const { manner } = r.ctx.seats[i]!;
+      if (manner?.still || (manner?.stays ?? 0) > 0) continue;
       up++;
       expect(Math.abs(r.later[i]!.ty)).toBe(DASH.stays.y);
       if (Math.abs(at(r, i, c.t).y) > DASH.stays.y - 2) short++;
     }
     expect(up).toBeGreaterThan(20);
-    // One in 150 of them has only just set off, because the others let two chances go by.
-    expect(short / up).toBeLessThan(0.02);
+    // A few have only just set off, because the others let two chances go by, or because they see it late.
+    expect(short / up).toBeLessThan(0.05);
   });
 
   test('finds them as far apart as always when both ran in', () => {

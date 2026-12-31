@@ -602,6 +602,18 @@ const SWING: Record<Shot, number> = {
   chiquita: 0, lob: 0, boast: 0, drop: 0, tweener: 0, sidewall: 0, tapout: 0.5, touch: 0, hook: 0,
 };
 
+/** How much faster a point of power makes every shot: most in a real swing, and less in a smash, which is a skill of its own. A ball that has to land softly gets nothing. */
+const MIGHT: Record<Shot, number> = {
+  volley: 0.0035, block: 0.0015, smash: 0.0018, kick: 0.0018, bajada: 0.0035, vibora: 0.0025, serve: 0.003, ground: 0.004, return: 0.0035, bandeja: 0.002, rulo: 0.0015,
+  chiquita: 0, lob: 0, boast: 0, drop: 0, tweener: 0, sidewall: 0, tapout: 0, touch: 0, hook: 0,
+};
+/** And how much more of the spin that they mean to give a ball a point of spin gets on it. */
+const BRUSH = 0.006;
+/** What a point of consistency takes off the spread of a ball that asks nothing of them. One that is `hard` times as difficult as that is another matter: there it counts for nothing. */
+const STEADY_HAND = { by: 0.011, hard: 2.2 };
+/** What a point of getting smashes back takes off the trouble that such a ball gives. */
+const UNSMASHED = 0.012;
+
 /** From this much in `CRAFT.muscle` a shot is a real swing. */
 const SWUNG = 0.12;
 
@@ -651,6 +663,8 @@ export function skillsOf(a: Attributes, racket?: Racket, flair: Flair | null = n
       const mean = 72.6 - 31.6 * greenOf(a);
       out.nerve[spec.id] = Math.min(most, Math.max(least, Math.exp(-slope * (mean + dials.ownNerve * (skill + good - mean) - one))));
     }
+    out.pace[spec.id]! *= 1 + MIGHT[name] * q.power;
+    out.spin[spec.id]! *= 1 + BRUSH * q.spin;
     if (racket) {
       out.spread[spec.id]! *= 1 - racket.control;
       out.pace[spec.id]! *= 1 + SWING[name] * racket.power;
@@ -804,11 +818,17 @@ export function gauge(p: SimPlayer, c: Contact, rules: Rules = NOW): Contact {
     c.floats = Math.max(c.floats, MOVED.up * c.moved);
     c.rise = Math.max(c.rise * eased, dials.pinned.rise * c.pinned, MOVED.rise * c.moved);
     c.pressed = Math.max(c.pressed * eased, Math.min(1, MOVED.pressed * c.moved));
-    m = (1 + (m - 1) * eased) * (1 + MOVED.wide * c.moved);
+    // Time makes a hard ball easy. For whoever plays one better than others anyway, like a Glass Whisperer, it stays at least that easy.
+    m = (p.traits && m < 1 ? m : 1 + (m - 1) * eased) * (1 + MOVED.wide * c.moved);
   }
   if (rules >= Rules.Home && c.kind === Kind.Overhead) c.unready = Math.min(1, Math.max(0, (READY.from - c.comfort) / (READY.from - READY.to), c.scant / READY.scant));
   if (rules >= Rules.Hammer && c.kind === Kind.Overhead) c.loaded = (rules >= Rules.Returns ? LOADED.more : LOADED.before) * (Math.max(0, 1 - green / LOADED.green) * (1 - c.unready));
   if (c.flair) m *= signed(c, c.flair);
+  if (now) {
+    const q = qualitiesOf(p, rules);
+    if (c.smashed && q.smashDefence !== 0) m *= Math.exp(-UNSMASHED * q.smashDefence);
+    if (q.consistency !== 0) m *= Math.exp(-STEADY_HAND.by * q.consistency * Math.max(0, Math.min(1, (STEADY_HAND.hard - m) / (STEADY_HAND.hard - 1))));
+  }
   if (c.heavy !== 0) m *= 1 + c.heavy;
   const z = c.z;
   if (caught(c)) {

@@ -15,6 +15,7 @@ import { decide } from '../src/sim/policy.ts';
 import { Rally, newChoice, type Choice } from '../src/sim/rally.ts';
 import { legalShots } from '../src/sim/shots.ts';
 import type { MatchSetup } from '../src/sim/match.ts';
+import { PLAINLY } from '../src/sim/traits.ts';
 import type { SimPlayer, Style } from '../src/sim/types.ts';
 import type { Step } from '../src/view/between.ts';
 import { Troupe } from '../src/view/troupe.ts';
@@ -22,7 +23,7 @@ import { setupFor } from './helpers.ts';
 import './on-disk.ts';
 
 const context = (seed: number, rating: number, style: Style): ReturnType<typeof contextOf> => {
-  const p = (k: number): SimPlayer => makePlayer({ id: `l${seed}-${k}`, rating, style });
+  const p = (k: number): SimPlayer => makePlayer({ id: `l${seed}-${k}`, rating, style, traits: PLAINLY[style] });
   return contextOf([{ players: [p(0), p(1)], chemistry: 0.5, tactic: 'balanced' }, { players: [p(2), p(3)], chemistry: 0.5, tactic: 'balanced' }], mindOf);
 };
 
@@ -81,7 +82,7 @@ describe('a ball between the legs', () => {
   });
 
   test('is not for whoever has no flair', () => {
-    expect(flairIn(makePlayer({ id: 'x', rating: 0, style: 'magician' }))).toBeGreaterThan(0.5);
+    expect(flairIn(makePlayer({ id: 'x', rating: 0, traits: ['flair'] }))).toBeGreaterThan(0.5);
     const plain = moments(0, 1, 'exTennis', 300);
     for (const r of plain) expect(flairIn(r.ctx.seats[r.hitter]!.player)).toBeGreaterThan(0);
     for (const r of good) expect(r.ctx.seats[r.hitter]!.legs.showy).toBe(flairIn(r.ctx.seats[r.hitter]!.player));
@@ -129,7 +130,7 @@ describe('on my screen', () => {
   const mine = (seed: number, style: Style): MatchSetup => {
     const setup = setupFor(seed, 0);
     const [me, mate] = setup.pairs[0].players;
-    return { ...setup, pairs: [{ ...setup.pairs[0], players: [makePlayer({ id: me.id, name: me.name, rating: 0, side: 'left', style }), mate] }, setup.pairs[1]] };
+    return { ...setup, pairs: [{ ...setup.pairs[0], players: [makePlayer({ id: me.id, name: me.name, rating: 0, side: 'left', style, traits: PLAINLY[style] }), mate] }, setup.pairs[1]] };
   };
 
   test('it is on the list next to the boast, and never the first idea', () => {

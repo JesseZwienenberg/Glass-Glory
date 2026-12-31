@@ -1,0 +1,80 @@
+/** The list of people I know, as it comes in from outside or from the phone: only what we know how to use gets through. Pure. */
+import type { Body } from '../data/cast.ts';
+import { FACES } from '../data/faces.ts';
+import { STATS, type StatId } from '../data/stats.ts';
+import { LEVELS } from '../sim/levels.ts';
+import { MOST_TRAITS, TRAITS, goTogether, type Trait } from '../sim/traits.ts';
+import type { StatsByHand } from './byHand.ts';
+import type { Known } from './known.ts';
+
+type Loose = Record<string, unknown>;
+const isObject = (v: unknown): v is Loose => typeof v === 'object' && v !== null && !Array.isArray(v);
+
+/** Ids of this group start with this, so that nobody can take the place of somebody else in the game. */
+export const OWN = 'own-';
+const ID = /^own-[\w-]{1,60}$/;
+const COLOR = /^#[0-9a-f]{6}$/i;
+
+const text = (v: unknown, most: number): string | undefined => (typeof v === 'string' && v.trim() ? v.trim().replace(/\s+/g, ' ').slice(0, most) : undefined);
+const between = (v: unknown, low: number, high: number): number | undefined => (typeof v === 'number' && Number.isFinite(v) ? Math.max(low, Math.min(high, v)) : undefined);
+const flag = (v: unknown): boolean | undefined => (typeof v === 'boolean' ? v : undefined);
+
+/** What a body may be made of, and within which bounds it still looks like somebody. */
+const SIZES = { height: [1.6, 2.2], girth: [0.75, 1.4], shoulders: [0.8, 1.25], belly: [0, 1], stoop: [0, 0.12], stance: [0.9, 1.35] } as const satisfies Partial<Record<keyof Body, readonly [number, number]>>;
+const COLORS = ['hairColor', 'skin', 'headband', 'cap', 'shoes', 'racketFace'] as const satisfies readonly (keyof Body)[];
+const FLAGS = ['beard', 'skirt'] as const satisfies readonly (keyof Body)[];
+const MANNERS: readonly NonNullable<Body['manner']>[] = ['easy', 'proud', 'swagger', 'heavy', 'cool', 'lively', 'stiff'];
+
+function bodyIn(v: unknown): Partial<Body> | undefined {
+  if (!isObject(v)) return undefined;
+  const out: Loose = {};
+  for (const [k, [low, high]] of Object.entries(SIZES)) out[k] = between(v[k], low, high);
+  for (const k of COLORS) if (typeof v[k] === 'string' && COLOR.test(v[k])) out[k] = v[k];
+  for (const k of FLAGS) out[k] = flag(v[k]);
+  if (FACES.some((f) => f.id === v.face)) out.face = v.face;
+  if (MANNERS.some((m) => m === v.manner)) out.manner = v.manner;
+  return tidy(out) as Partial<Body>;
+}
+
+function statsIn(v: unknown): StatsByHand | undefined {
+  if (!isObject(v)) return undefined;
+  const out: Partial<Record<StatId, number | undefined>> = {};
+  for (const { id } of STATS) out[id] = between(v[id], 0, 100);
+  return tidy(out) as StatsByHand;
+}
+
+function traitsIn(v: unknown): Trait[] | undefined {
+  if (!Array.isArray(v)) return undefined;
+  const out: Trait[] = [];
+  for (const t of TRAITS) if (v.includes(t) && out.length < MOST_TRAITS && out.every((x) => goTogether(x, t))) out.push(t);
+  return out;
+}
+
+/** Without what is not there: a field that is `undefined` would hide what is drawn. */
+const tidy = (o: Loose): Loose => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined));
+
+function personIn(v: unknown): Known | null {
+  if (!isObject(v) || typeof v.id !== 'string' || !ID.test(v.id)) return null;
+  const first = text(v.first, 30);
+  const rating = between(v.rating, LEVELS.best, LEVELS.worst);
+  if (!first || rating === undefined) return null;
+  return {
+    id: v.id, group: 'own', first, last: text(v.last, 50) ?? '', rating,
+    ...tidy({
+      level: between(v.level, LEVELS.best, LEVELS.worst), woman: flag(v.woman), leftHanded: flag(v.leftHanded), side: v.side === 'left' || v.side === 'right' ? v.side : undefined,
+      club: text(v.club, 60), line: text(v.line, 120), partner: typeof v.partner === 'string' && ID.test(v.partner) ? v.partner : undefined,
+      traits: traitsIn(v.traits), stats: statsIn(v.stats), body: bodyIn(v.body),
+    }),
+  };
+}
+
+/** Whoever can't be read is left out, and so is a second one with the same id. */
+export function readPeople(data: unknown): Known[] {
+  if (!Array.isArray(data)) return [];
+  const out = new Map<string, Known>();
+  for (const v of data) {
+    const k = personIn(v);
+    if (k && !out.has(k.id)) out.set(k.id, k);
+  }
+  return [...out.values()];
+}

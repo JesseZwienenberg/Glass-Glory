@@ -47,7 +47,7 @@ export function pointOf(seed: number, rules: Rules = MADE_BY): Omit<Position, 'a
       id: `puzzle-${seed}-${i}`, name, side: i % 2 ? 'right' : 'left', style: rng.pick(STYLES),
       rating: Math.round((level + rng.range(-0.4, 0.4)) * 10) / 10, rules,
     });
-    return { ...p, id, level: levelOf(p.attributes, p.style, rules), ...(i === me ? { name: 'You', leftHanded: false } : {}) };
+    return { ...p, id, level: levelOf(p.attributes, p, rules), ...(i === me ? { name: 'You', leftHanded: false } : {}) };
   });
   const pair = (a: number): SimPair => ({ players: [people[a]!, people[a + 1]!], chemistry: Math.round(rng.range(0.4, 0.9) * 100) / 100, tactic: 'balanced' });
   const order = rng.pick<[number, number, number, number]>([[0, 2, 1, 3], [2, 0, 3, 1], [1, 3, 0, 2], [3, 1, 2, 0]]);

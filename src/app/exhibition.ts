@@ -12,8 +12,9 @@ import { Match, type MatchSetup } from '../sim/match.ts';
 import { cloneScore, currentServer, type Score } from '../sim/score.ts';
 import type { Director } from '../view/director.ts';
 import { freshEyes, showAgain, type Again } from './again.ts';
+import { pairsFor } from './people.ts';
 import { TEMPOS, settings } from './settings.ts';
-import { ME, castFor, friendlyLevel, goHome, namesOf, pick, rivalsOf, screen, theDirector } from './state.ts';
+import { ME, castFor, friendlyLevel, goHome, mateOf, myTraits, namesOf, pick, rivalsOf, screen, theDirector } from './state.ts';
 
 /** They walk to their places, the ball is in play, the point is over, or it is shown once more because I asked for that. */
 export type Stage = 'walk' | 'live' | 'ending' | 'replay';
@@ -71,6 +72,11 @@ export class Exhibition {
     this.done = done;
     this.score.value = cloneScore(this.match.score);
     this.server.value = currentServer(this.match.score);
+  }
+
+  /** Who plays. */
+  get setup(): MatchSetup {
+    return this.match.setup;
   }
 
   /** `enter` puts the four on court, once nobody can see that. */
@@ -269,20 +275,26 @@ let settles = 0;
 function open(): void {
   clearTimeout(settles);
   exhibition.peek()?.stop();
-  const { style, tactic } = pick.peek();
-  const setup = friendly(rivals, style, tactic, (Date.now() ^ (Math.random() * 0x7fffffff)) | 0, shownLevel());
+  const { tactic, mate, changed } = pick.peek();
+  const setup = friendly(rivals, myTraits(), tactic, (Date.now() ^ (Math.random() * 0x7fffffff)) | 0, shownLevel(), changed, mateOf(mate));
   const e = new Exhibition(setup, namesOf(setup, ME), theDirector(), () => {
     // Somebody else has a turn.
-    rivals = RIVALS[(RIVALS.indexOf(rivals) + 1) % RIVALS.length]!;
+    const pairs = pairsFor(shownLevel());
+    rivals = rivalsOf(pairs[(pairs.indexOf(rivals.id) + 1) % pairs.length]!);
     open();
   });
   exhibition.value = e;
   e.start(() => castFor(setup, ME));
 }
 
-/** From the front page: straight on court, against the pair of the match sheet. */
+/** From the front page: straight on court. */
 export function watchMatch(): void {
   rivals = rivalsOf(pick.peek().rivals);
+  // The pair from the match sheet when that was chosen there, and otherwise anybody who plays at this level.
+  if (!rivals.players.some((p) => p.known)) {
+    const pairs = pairsFor(shownLevel());
+    rivals = rivalsOf(pairs[Math.floor(Math.random() * pairs.length)]!);
+  }
   batch(() => {
     open();
     screen.value = 'watch';
@@ -292,6 +304,8 @@ export function watchMatch(): void {
 /** Everybody plays at this level, in a new match. */
 export function watchAt(level: number): void {
   chosen.value = level;
+  // Whoever comes from a group doesn't go along to another level: somebody from there takes over.
+  if (rivals.players.some((p) => p.known)) rivals = rivalsOf(pairsFor(level).find((id) => rivalsOf(id).players.some((p) => p.known)) ?? RIVALS[0]!.id);
   clearTimeout(settles);
   settles = window.setTimeout(open, SETTLES);
 }

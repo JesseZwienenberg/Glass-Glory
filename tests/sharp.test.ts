@@ -46,7 +46,9 @@ describe('a master\'s eye', () => {
     expect(sharpnessOf(0)).toBe(1);
     for (let level = 0; level < 8; level += 0.5) expect(sharpnessOf(level + 0.5)).toBeLessThanOrEqual(sharpnessOf(level));
     expect(sharpnessOf(8)).toBe(0);
-    expect(mindOf(makePlayer({ id: 'x', rating: 0 })).sharp).toBe(1);
+    expect(mindOf(makePlayer({ id: 'x', rating: 0, traits: null })).sharp).toBe(1);
+    // With traits some choose a little better or worse than that.
+    for (let i = 0; i < 200; i++) expect(mindOf(makePlayer({ id: `x${i}`, rating: 0 })).sharp).toBeGreaterThan(0.75);
   });
 
   test('the network fits what it looks at', () => {
