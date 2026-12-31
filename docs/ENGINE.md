@@ -176,25 +176,25 @@ At level 0 whoever has run in now gets to 16 of 100 on the far side and 86 on th
 - **They go when it is hit, and not after the glass** (`EAGER` and `sprints` in `contact.ts`): `sees` seconds after the hit (0.35, and up to `green` more for somebody who hardly ever gets a smash back) whoever is at the back runs forward for a smash that is hit from above 2 metres (`Flight.eager`, `Contact.off`, and `chase` in `film.ts` when nobody gets there).
 - **What they get to stays the same** (`FLIES`). Whoever only starts after the smash must never have it at the net, that is Jesse's oldest wish about it. With the sooner start counted in they had it there after 1 in 100 smashes at level 0 and 2 at level 4. So the engine still counts from the glass: a ball that they do get to they reach with an easier run, and one that they don't get to they are too late for, if need be because they run less hard (`tooLate` in `film.ts`, still `SHORT_OF` metres away when it is gone).
 - **One of them runs in before it more often** (`SOONER` in `formation.ts`): also when they are still on their way when it is hit (`past`, 7 m from the net instead of 6, and `lands`), and for a smash from close to the net that isn't quite so easy (`near`, `comfort`).
-- **It takes the runner a bit longer to turn for the gate** (`EAGER.late`, 0.55 s instead of 0.4), because there are more of them: otherwise a smash over the side was fetched 5.4 times in 100 points instead of 4, and a smash won 69 points in 100 instead of 72. On the far side they now get to 8 in 100 (13), and on their own to 88 (95).
+- **It takes the runner a bit longer to turn for the gate** (`EAGER.late`, 0.55 s instead of 0.4), because there are more of them: otherwise a smash over the side was fetched a third more often, and a smash won 3 points in 100 less. On the far side they now get to 9 in 100 (13), and on their own to 77 (95).
 
-At level 0, before and now (20,000 points):
+At level 0, before (`Rules.Moved`) and now (20,000 points):
 
 | | before | now |
 | --- | --- | --- |
-| Nobody runs in for a smash from within 4 m, in 100 | 61 | 38 |
-| From 4 to 5.5 m | 52 | 38 |
-| Nobody runs in for one with some time (`comfort` from 0.4) from within 5.5 m | 41 | 16 |
-| And when that is behind a lob | 15 | 6 |
+| Nobody runs in for a smash from within 4 m, in 100 | 56 | 32 |
+| From 4 to 5.5 m | 53 | 38 |
+| Nobody runs in for one with some time (`comfort` from 0.4) from within 5.5 m | 40 | 13 |
+| And when that is behind a lob | 18 | 5 |
 | Seconds from the hit until the first one is on their way, when it flies home and nobody had run in | 2.0 | 0.8 |
 | The same at level 3 | 1.6 | 0.9 |
-| A smash that is caught at the net, in 100 points | 5.4 | 5.7 |
+| A smash that is caught at the net, in 100 points | 5.0 | 5.6 |
 | By somebody who was at the back when it was hit and not on their way | 0 | 0 |
-| A smash over the side that is fetched outside, in 100 points | 4.0 | 3.9 |
-| Points won with a smash, in 100 | 72 | 71 |
-| Points that end with a smash at once, in 100 | 29.5 | 28.4 |
+| A smash over the side that is fetched outside, in 100 points | 4.2 | 4.2 |
+| Points won with a smash, in 100 | 75 | 74 |
+| Points that end with a smash at once, in 100 | 36.3 | 35.5 |
 
-Short lobs are punished as before: smashed with time from within 4 metres they win 90 points in 100 (91), and from 4 to 5.5 metres 82 (83). A pair that runs in like this wins as much as one that does it as before (50.6 in 100). Levels 3 and 6 don't change. Count with `go.sh`, `behind.ts`, `far.ts` and `duel.sh` from `levels/checks/eager` on the project files.
+Short lobs are punished as before: smashed with time from within 4 metres they win 91 points in 100 (91), and from 4 to 5.5 metres 83 (83). A pair that runs in like this wins as much as one that does it as before (50.7 in 100). Levels 3 and 6 don't change. Count with `go.sh`, `behind.ts`, `farside.ts`, `far.ts` and `duel.sh` from `levels/checks/eager` on the project files.
 
 **A smash that is brought back comes down in front of the smasher, and a master also does it from halfway up the court** (Jesse, 31 December, after watching level 0 computer players: "if they're standing at the net, they easily bring it back and it even hits their own back [glass], which should almost never happen. But when they smash from half court, yeah, it does not even get close to coming back. [...] if they have a lot of time and they stand half court, they should be able to bring it back. And [...] if the opponent runs fast enough to the net and jumps, [...] they should maybe be able to reach it"; `Rules.Returns`). Both were true: every smash that was hard enough left the glass at the same 12 m/s, so from within 4 metres of the net half of them flew straight into the smasher's own back glass, and from 6 metres one in ten came home.
 
