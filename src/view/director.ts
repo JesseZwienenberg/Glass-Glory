@@ -8,7 +8,7 @@ import { GATE, HALF_WIDTH, teamOf } from '../sim/court.ts';
 import { isOutside } from '../sim/movement.ts';
 import { intoNet, netSpot } from '../sim/shots.ts';
 import type { Shout } from '../sim/formation.ts';
-import { ballAt, ballOn, strokeAt, type Film, type Mark, type Path, type Stroke } from '../match/film.ts';
+import { ballAt, ballOn, strokeAt, tryOf, type Film, type Mark, type Path, type Stroke } from '../match/film.ts';
 import type { Moment, Rerun } from '../match/replay.ts';
 import { Restraint, TRICK_TEXT } from '../match/tricks.ts';
 import { Chaser, FAR, eyesAt, headAt, inSight, lobAt, lookAside, lookRound, lookUp, pairAt, makeRoom, rigFor, roomFor, swing, swingTo, waiting, type Rig, type Room, type Shot } from './camera.ts';
@@ -24,6 +24,7 @@ import { buildHall, type Hall } from './hall.ts';
 import { STILL, offNet, type Dent } from './netting.ts';
 import { follow } from './follow.ts';
 import { Hands } from './hands.ts';
+import { SECOND } from './motion.ts';
 import { Orbit, type Scenery } from './orbit.ts';
 import { Overlay, type Layers } from './overlay.ts';
 import { Post } from './post.ts';
@@ -185,6 +186,8 @@ const ownSide = (path: Path): Path['marks'][number] | null => {
 };
 /** Metres inside the gate in which somebody who comes back in still counts as outside. */
 const IN_THE_GATE = 0.6;
+/** Seconds after the first pat of a racket on the net that each of them is heard, and how fast a ball would go that sounds like it, in metres per second. */
+const TAPS = [[0, 8], [SECOND, 6]] as const;
 /** Pixels to swipe from the middle to the furthest angle: slowly, because it takes only a few degrees to see depth. */
 const SWIPE = 300;
 /** How much bigger the ring for my target is while there is no shot that goes with it. */
@@ -935,6 +938,16 @@ export class Director {
         if (a < t && b >= t && t < until) this.on.mark?.(m, slow);
       }
     });
+    // Whoever taps the net for a ball that was too good is heard as well: softly, like a ball that touches the tape.
+    const k = f.strokes.length - 1;
+    for (let seat = 0; f.over && seat < 4; seat++) {
+      const tried = tryOf(f, k, seat);
+      if (tried?.how !== 'tap') continue;
+      for (const [later, speed] of TAPS) {
+        const t = tried.u + later;
+        if (a < f.strokes[k]!.at + t && b >= f.strokes[k]!.at + t) this.on.mark?.({ t, ...tried.at, on: 'net', speed }, slow);
+      }
+    }
     const five = fiveOf(f);
     if (five && a < five.at && b >= five.at) this.on.clap?.(five.hands.x, -five.hands.z);
     const bring = this.troupe.bringing(f, b);

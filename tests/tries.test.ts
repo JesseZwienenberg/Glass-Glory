@@ -5,13 +5,14 @@ import { bodyOf, dress } from '../src/data/cast.ts';
 import { ballAt, ballOn, newFilm, place, shoot, tryOf, type Film } from '../src/match/film.ts';
 import type { Try } from '../src/match/tries.ts';
 import { contextOf, playBy } from '../src/sim/context.ts';
-import { facing, netHeight, teamOf } from '../src/sim/court.ts';
+import { HALF_LENGTH, HALF_WIDTH, facing, netHeight, teamOf } from '../src/sim/court.ts';
 import { NOW } from '../src/sim/craft.ts';
-import { STRETCH } from '../src/sim/movement.ts';
+import { STRETCH, isOutside } from '../src/sim/movement.ts';
 import { makePlayer, mindOf } from '../src/sim/players.ts';
 import { decide } from '../src/sim/policy.ts';
 import { Rally, newChoice } from '../src/sim/rally.ts';
 import { B } from '../src/view/figure.ts';
+import { SECOND } from '../src/view/motion.ts';
 import { Troupe, passing } from '../src/view/troupe.ts';
 import './on-disk.ts';
 
@@ -38,6 +39,8 @@ const tried = new Map<number, Tried[]>(LEVELS.map((level) => [level, reels.get(l
 })))]));
 const all = [...tried.values()].flat();
 const spot = { x: 0, y: 0, vx: 0, vy: 0 };
+/** The fence threw it off, and nobody was there in time. */
+const diesOffFence = (film: Film, i: number): boolean => i === film.strokes.length - 1 && film.strokes[i]!.path.marks.some((m) => m.strays !== undefined);
 const share = (level: number, which: (t: Tried) => boolean): number => (100 * tried.get(level)!.filter(which).length) / POINTS;
 
 describe('a ball that somebody only just does not get', () => {
@@ -51,13 +54,24 @@ describe('a ball that somebody only just does not get', () => {
   test('is out of reach, but not by more than an arm, and nobody hits it', () => {
     for (const { film, i, seat, at, it, last } of all) {
       if (it.how === 'tap') continue;
-      expect(it.short).toBeGreaterThan(0);
+      // Within reach is only a ball that dropped dead off the fence before they were there.
+      if (it.short === 0) expect(diesOffFence(film, i), `stroke ${i}`).toBe(true);
       expect(it.short).toBeLessThan(0.7);
       if (it.home) continue;
       place(film, seat, at, spot);
       const [, x, y] = ballOn(film.strokes[i]!.path, it.u);
       expect(Math.hypot(x - spot.x, y - spot.y)).toBeLessThan(STRETCH + 0.7);
       if (!last) expect(film.strokes[i + 1]!.hitter).toBe(seat ^ 1);
+    }
+  });
+
+  test('is also one that drops dead off the side fence in front of whoever ran to it: they don\'t stand and look', () => {
+    const fence = tried.get(0)!.filter((t) => t.last && t.it.how === 'reach' && diesOffFence(t.film, t.i));
+    expect((100 * fence.length) / POINTS).toBeGreaterThan(2);
+    // Not at one that is already at their feet.
+    for (const { film, seat, at, it } of fence) {
+      place(film, seat, at, spot);
+      expect(Math.hypot(it.ball.x - spot.x, it.ball.y - spot.y)).toBeGreaterThan(STRETCH - 0.8);
     }
   });
 
@@ -142,14 +156,15 @@ describe('in the picture', () => {
   const looks = ['a', 'b', 'c', 'd'].map((id, i) => dress(id, bodyOf(id), i < 2));
   const actors = (left: boolean): void => troupe.cast(looks, [left, left, left, left], () => ({ group: new THREE.Group(), leave: () => {} }));
   /** Goes through the moments around a try as the screen does. */
-  function watch({ film, seat, at }: Tried, left: boolean, each: (u: number, racket: THREE.Vector3, ball: THREE.Vector3, low: number) => void): void {
+  function watch({ film, seat, at }: Tried, left: boolean, each: (u: number, racket: THREE.Vector3, ball: THREE.Vector3, low: number, hips: number, tip: THREE.Vector3) => void): void {
     film.left = [left, left, left, left];
     for (let t = Math.max(0, at - 1.2); t < at + 0.9; t += 1 / 60) {
       const [, x, y, z] = ballAt(film, t);
       troupe.update(film, t, 1 / 60, { x, y: z, z: -y });
       const { figure: { bones, dims } } = troupe.actors[seat]!;
       const foot = (k: number): number => bones[k]!.matrixWorld.elements[13]!;
-      each(t - at, new THREE.Vector3(0, dims.sweet, 0).applyMatrix4(bones[B.racket]!.matrixWorld), new THREE.Vector3(x, z, -y), Math.min(foot(B.footL), foot(B.footR)));
+      each(t - at, new THREE.Vector3(0, dims.sweet, 0).applyMatrix4(bones[B.racket]!.matrixWorld), new THREE.Vector3(x, z, -y), Math.min(foot(B.footL), foot(B.footR)),
+        foot(B.pelvis), new THREE.Vector3(0, dims.sweet * 1.45, 0).applyMatrix4(bones[B.racket]!.matrixWorld));
     }
   }
   const some = (how: Try['how'], most: number): Tried[] => LEVELS.flatMap((level) => tried.get(level)!.filter((t) => t.it.how === how).slice(0, most));
@@ -169,6 +184,24 @@ describe('in the picture', () => {
     }
     // Most of them miss it by a racket or so.
     expect(ends.filter((far) => far < 0.65).length / ends.length).toBeGreaterThan(0.8);
+  });
+
+  test.each([false, true])('nobody falls into a reach like a stone, or puts the racket through a wall (left-handed: %s)', (left) => {
+    actors(left);
+    const through: number[] = [];
+    for (const t of some('reach', 14)) {
+      const hips: number[] = [];
+      let out = 0;
+      watch(t, left, (u, _racket, _ball, _low, hip, tip) => {
+        hips.push(hip);
+        const from = hips.at(-7);
+        // The hardest strokes of the game go down 19 centimetres in that time, 0.1 seconds.
+        if (u > -0.45 && u < 0.15 && from !== undefined) expect(from - hip).toBeLessThan(0.28);
+        if (Math.abs(u) < 0.6 && !isOutside(tip.x - Math.sign(tip.x) * 0.5)) out = Math.max(out, Math.abs(tip.x) - HALF_WIDTH, Math.abs(tip.z) - HALF_LENGTH);
+      });
+      through.push(out);
+    }
+    expect(through.filter((far) => far > 0.05).length / through.length).toBeLessThan(0.05);
   });
 
   test('whoever jumps for a smash is off the floor when it flies over them, but not higher than people jump', () => {
@@ -202,11 +235,12 @@ describe('in the picture', () => {
         if (u > -0.01 && u < 0.5) expect(Math.abs(racket.z)).toBeLessThan(0.3);
       });
       const at = (when: number): number => over.reduce((best, o) => (Math.abs(o[0] - when) < Math.abs(best[0] - when) ? o : best))[1];
-      for (const when of [0, 0.32]) {
+      for (const when of [0, SECOND]) {
         expect(at(when)).toBeGreaterThan(0);
         expect(at(when)).toBeLessThan(0.06);
       }
-      expect(at(0.17)).toBeGreaterThan(0.1);
+      // Less than this and nobody sees it from behind the court.
+      expect(at(SECOND / 2)).toBeGreaterThan(0.25);
       expect(at(-0.2)).toBeGreaterThan(0.15);
     }
   });

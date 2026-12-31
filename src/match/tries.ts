@@ -174,5 +174,6 @@ function aside(p: Passing, u: number, at: Place): Place {
 }
 
 const clamp = (v: number): number => Math.max(0, Math.min(1, v));
-/** The racket stays off the glass and the fence. */
-const inside = (v: number, half: number): number => Math.max(0.15 - half, Math.min(half - 0.15, v));
+/** The racket stays off the glass and the fence: metres from its middle, with half a head and a bit more around it. */
+const HEAD = 0.2;
+const inside = (v: number, half: number): number => Math.max(HEAD - half, Math.min(half - HEAD, v));
