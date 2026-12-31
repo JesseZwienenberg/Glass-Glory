@@ -7,7 +7,7 @@ import { GATE, HALF_WIDTH } from '../src/sim/court.ts';
 import { Match } from '../src/sim/match.ts';
 import { decide } from '../src/sim/policy.ts';
 import { newChoice } from '../src/sim/rally.ts';
-import { closes, type Step } from '../src/view/between.ts';
+import { closes, walkAfter, type Step } from '../src/view/between.ts';
 import { dash, type Going } from '../src/view/dash.ts';
 import { clear } from '../src/view/gate.ts';
 import type { P2 } from '../src/view/space.ts';
@@ -88,6 +88,8 @@ test('nobody stops in the gate, not after a smash, not on the way back in and no
       else if (why) left[why] = 0;
     }
   }
+  // And everybody gets to their place after it, also when their partner stands in the way.
+  for (const film of films) for (const takes of walkAfter(film)?.takes ?? []) expect(takes).toBeLessThan(15);
   const ball = { x: 0, y: 1, z: 0 };
   const dt = 1 / 60;
   const dips: number[] = [];
