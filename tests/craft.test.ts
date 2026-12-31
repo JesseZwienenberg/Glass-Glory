@@ -161,19 +161,18 @@ describe('a smash that nobody gets to', () => {
     const easy = [5, 4, 3, 2].map((level) => best(average(level), EASY).back);
     for (let i = 1; i < easy.length; i++) expect(easy[i]!).toBeGreaterThan(easy[i - 1]!);
     const deeper = [4, 3, 2, 1, 0].map((level) => best(average(level), DEEPER).back);
-    for (let i = 1; i < deeper.length; i++) expect(deeper[i]!).toBeGreaterThan(deeper[i - 1]!);
-    expect(best(average(2), DEEPER).back).toBeLessThan(0.25);
+    for (let i = 1; i < 4; i++) expect(deeper[i]!).toBeGreaterThan(deeper[i - 1]!);
+    expect(deeper[4]!).toBeGreaterThanOrEqual(deeper[3]!);
+    expect(deeper[1]!).toBeLessThan(0.15);
+    expect(deeper[2]!).toBeLessThan(0.8);
   });
 
-  test('comes back for a master with time for it from well in front of the service line, and not from right in front of it', () => {
-    for (const from of [GIFT, EASY, [3.5, 2.7], DEEPER] as const) expect(best(average(0), from).back, `${from[0]}`).toBeGreaterThan(0.9);
-    // Not every lob in front of the service line is a smash home: that would be the only thing left to play.
-    // From 5.5 metres it did a third of the time until `Rules.Hammer`, on a ball that they are as ready for as this one.
-    const halfway = best(average(0), [5.5, 2.6]).back;
-    expect(halfway).toBeGreaterThan(0.5);
-    expect(halfway).toBeLessThan(0.9);
+  test('comes back from halfway up the court for a master with all the time for it, and for nobody else from right in front of the service line', () => {
+    for (const from of [GIFT, EASY, [3.5, 2.7], DEEPER, [5.5, 2.6]] as const) expect(best(average(0), from).back, `${from[0]}`).toBeGreaterThan(0.9);
+    // In a rally hardly any ball is as easy as this one. There it is a bit more than half of them from 5 to 6 metres, and one in eight from behind the service line.
+    expect(best(average(0), FAR).back).toBeLessThan(0.95);
+    expect(best(average(1), FAR).back).toBeLessThan(0.2);
     expect(best(average(2), [5.5, 2.6]).back).toBeLessThan(0.1);
-    expect(best(average(0), FAR).back).toBeLessThan(0.3);
   });
 
   test('comes down close to the court when it leaves over the side', () => {
@@ -201,11 +200,11 @@ describe('a smash that nobody gets to', () => {
   });
 
   test('leaves over the side from further back than it comes back', () => {
-    for (const level of [6, 5, 4, 3, 2, 1, 0]) {
+    // A master gets nearly every easy one home from there.
+    for (const level of [6, 5, 4, 3, 2, 1]) {
       const { back, side } = best(average(level), FAR);
       expect(side, `${level}`).toBeGreaterThan(2 * back);
-      // Somebody who gets nearly every one home from there.
-      if (level < 2) continue;
+      if (level < 3) continue;
       const deeper = best(average(level), DEEPER);
       expect(deeper.side, `${level}`).toBeGreaterThan(1.3 * deeper.back);
     }

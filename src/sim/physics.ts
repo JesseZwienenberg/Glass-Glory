@@ -124,6 +124,8 @@ export interface Physics {
   prompt: boolean;
   /** Whoever has run in for a smash goes along with it to its side, see `FOLLOWS` in `contact.ts`. False for points from before that: then they waited until it had been to the glass. */
   follows: boolean;
+  /** A smash that flies home comes down in front of the smasher, see `KICK`. False for points from before that: then it flew on into their own back glass, see `KICK_BEFORE`. */
+  lands: boolean;
   windX: number;
   windY: number;
 }
@@ -170,6 +172,7 @@ export function physicsOf(c: Conditions): Physics {
     homes: true,
     prompt: true,
     follows: true,
+    lands: true,
     settled: true,
     windX: c.indoor ? 0 : c.windX,
     windY: c.indoor ? 0 : c.windY,
@@ -389,16 +392,26 @@ export function glassOn(ph: Physics, into: number, share: number, x: number): nu
  * Hard enough is `from` metres per second straight into the glass, and in full `over` more than that. Speeds are in m/s: `back` along the court, `up`, and `along` the glass at the most.
  */
 export const KICK = {
-  /** Through the middle: it is back over the net a second after the glass. */
-  home: { from: 18.2, over: 1.8, back: 12, up: 5.6 },
+  /**
+   * Through the middle: back over the net, and down in front of the smasher. That is at `usual` m/s into the glass; every m/s more than that brings it further and higher, `harder`, up to `most` m/s of them. So the one that was hit
+   * right at the net comes down halfway their own side and flies over whoever has run in, and the one from halfway up the court comes lower and shorter, so somebody who is there in time can jump for it.
+   */
+  home: { from: 17, over: 1.6, back: 9, up: 6.8, usual: 19, harder: { back: 0.1, up: 0.05, most: 5 } },
   /** Into the corner, `middle` to `corner` metres from the middle of the court, and going that way (`goes`, m/s along the glass): out over the side, before it gets to the net. At `usual` m/s into the glass it comes down beside the gate; `harder` than that further on, up to `more` m/s, and softer short of it. */
-  out: { from: 12.5, over: 3, back: 7.1, up: 7.2, usual: 17, harder: { by: 0.8, less: 1.8, more: 1 }, middle: 2.6, corner: 3.2, goes: { from: 1, to: 2.5 } },
+  out: { from: 12.5, over: 3, back: 7.1, up: 7.2, usual: 18.3, harder: { by: 0.7, less: 1.8, more: 0.9 }, middle: 2.6, corner: 3.2, goes: { from: 1, to: 2.5 } },
   /** What is not hit hard enough: no faster and no higher than this. */
   stays: { back: 6.5, up: 4 },
   along: 1.4,
   /** A flat smash does none of this. It is one from this high and this fast (m/s) on, see `Flight.smashed`. */
   flat: { high: 2, fast: 17 },
 };
+/** What counted before `Rules.Returns`: every one through the middle that was hard enough went as fast as the others, and landed at the foot of the smasher's own back glass or in it. And the best hit one over the side less hard. */
+const KICK_BEFORE: typeof KICK = {
+  ...KICK,
+  home: { from: 18.2, over: 1.8, back: 12, up: 5.6, usual: 0, harder: { back: 0, up: 0, most: 0 } },
+  out: { ...KICK.out, usual: 17, harder: { by: 0.8, less: 1.8, more: 1 } },
+};
+const kickOf = (ph: Physics): typeof KICK => (ph.lands ? KICK : KICK_BEFORE);
 /** Speeds of a ball right after the back glass, in m/s: along the glass, away from it and up. */
 export interface OffGlass {
   along: number;
@@ -409,17 +422,19 @@ const mix = (a: number, b: number, by: number): number => a + (b - a) * by;
 /** How much a kick goes out over the side rather than home, 0 to 1, when it gets to the glass `x` metres from the middle and goes outwards with `aside`. */
 const sideways = (x: number, aside: number): number => ramp(Math.abs(x), KICK.out.middle, KICK.out.corner) * ramp(aside, KICK.out.goes.from, KICK.out.goes.to);
 /** How hard enough a kick is that gets to the back glass with `into`, 0 to 1. `room` is for whoever only guesses at that: the metres per second that they can be off either way. */
-export function hardEnough(into: number, aside: number, x: number, room = 0): number {
+export function hardEnough(ph: Physics, into: number, aside: number, x: number, room = 0): number {
+  const { home, out } = kickOf(ph);
   const side = sideways(x, aside);
-  const from = mix(KICK.home.from, KICK.out.from, side);
-  return ramp(Math.abs(into), from - room, from + mix(KICK.home.over, KICK.out.over, side) + room);
+  const from = mix(home.from, out.from, side);
+  return ramp(Math.abs(into), from - room, from + mix(home.over, out.over, side) + room);
 }
 /** What `KICK` makes of a ball that would come off the glass with `v`, for one that got there going outwards with `aside`, `x` metres from the middle, and that is `hard` enough. */
-export function kicked(climber: number, hard: number, into: number, aside: number, x: number, v: OffGlass): void {
-  const { home, out, stays, along } = KICK;
+export function kicked(ph: Physics, climber: number, hard: number, into: number, aside: number, x: number, v: OffGlass): void {
+  const { home, out, stays, along } = kickOf(ph);
   const side = sideways(x, aside);
-  v.back += climber * (mix(Math.min(v.back, stays.back), mix(home.back, out.back + Math.max(-out.harder.less, Math.min(out.harder.more, out.harder.by * (Math.abs(into) - out.usual))), side), hard) - v.back);
-  v.up += climber * (mix(Math.min(v.up, stays.up), mix(home.up, out.up, side), hard) - v.up);
+  const more = Math.max(0, Math.min(home.harder.most, Math.abs(into) - home.usual));
+  v.back += climber * (mix(Math.min(v.back, stays.back), mix(home.back + home.harder.back * more, out.back + Math.max(-out.harder.less, Math.min(out.harder.more, out.harder.by * (Math.abs(into) - out.usual))), side), hard) - v.back);
+  v.up += climber * (mix(Math.min(v.up, stays.up), mix(home.up + home.harder.up * more, out.up, side), hard) - v.up);
   const most = Math.min(Math.abs(aside), along);
   if (Math.abs(v.along) < most) v.along += climber * hard * (Math.sign(aside) * Math.sign(x) * most - v.along);
 }
@@ -775,7 +790,7 @@ function touch(out: Flight, ph: Physics, hit: number, dir: number, t: number, rn
       OFF.along = glassAlong(ph, B[0]!, climber);
       OFF.back = -(B[1]! + ny * glassOn(ph, speedIn, along, x)) * Math.sign(y);
       OFF.up = B[2]!;
-      if (ph.homes && climber > 0) kicked(climber, hardEnough(speedIn, aside, x), speedIn, aside, x, OFF);
+      if (ph.homes && climber > 0) kicked(ph, climber, hardEnough(ph, speedIn, aside, x), speedIn, aside, x, OFF);
       B[0] = OFF.along;
       B[1] = ny * OFF.back;
       B[2] = OFF.up;

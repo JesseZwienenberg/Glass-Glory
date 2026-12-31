@@ -83,7 +83,7 @@ describe('how hard a ball is hit', () => {
   });
 
   test('makes the arm of a drive faster through the ball, and never moves it at the ball itself', () => {
-    const [hard, soft] = [pick(['fh', 'bh'], 80, 999, 12), pick(['fh', 'bh'], 0, 55, 12)].map((l) => mean(l.map(({ f, s }) => hit(f, s, false).into)));
+    const [hard, soft] = [pick(['fh', 'bh'], 80, 999, 30), pick(['fh', 'bh'], 0, 55, 30)].map((l) => mean(l.map(({ f, s }) => hit(f, s, false).into)));
     expect(hard!).toBeGreaterThan(soft! + 1.5);
     for (const times of [1, 1.5, 2.1]) {
       expect(hurried(0, times)).toBe(0);

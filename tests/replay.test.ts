@@ -6,6 +6,7 @@ import { ballAt, comingUp, newFilm, place, shoot, type Film, type Stroke } from 
 import { nicest, playedIn } from '../src/match/played.ts';
 import { momentName, momentsOf, rerunOf, type Moment, type Rerun } from '../src/match/replay.ts';
 import { Session, newSave } from '../src/match/session.ts';
+import { buttonOf } from '../src/match/smash.ts';
 import { endingOf } from '../src/match/story.ts';
 import type { Trick } from '../src/match/tricks.ts';
 import { Kind } from '../src/sim/contact.ts';
@@ -688,7 +689,7 @@ describe('in a match', () => {
           // First I change something, and then I may look back before I play it.
           if (set !== s.film!.strokes.length) {
             set = s.film!.strokes.length;
-            if (!p.decision.value!.picked) p.pickShot(p.decision.value!.choice.shot);
+            if (!p.decision.value!.picked) p.pickShot(buttonOf(p.decision.value!.choice.shot));
             p.setPower(((shots.length % 5) - 2) / 2);
             continue;
           }

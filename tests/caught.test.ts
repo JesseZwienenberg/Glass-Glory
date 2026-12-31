@@ -180,9 +180,10 @@ describe('a smash that flies back over the net', () => {
     expect(third).toBeLessThan(0.8 * best);
     expect(third).toBeGreaterThan(0.08);
     expect(fair).toBe(0);
-    // Since `Rules.Home` the best smash home comes back so fast that even somebody who waits for it at the net can only jump for one in seven.
+    // Since `Rules.Home` the best smash home comes back so fast that even somebody who waits for it at the net can only jump for one in seven. And since `Rules.Returns` the hardest one
+    // from close by flies over them: one in sixteen. The ones from halfway up the court come lower, see `returns.test.ts`.
     const now = often(0, NOW, 300);
-    expect(now).toBeGreaterThan(0.06);
+    expect(now).toBeGreaterThan(0.03);
     expect(now).toBeLessThan(best);
     expect(often(4.5, Rules.Passed)).toBeGreaterThan(0.1);
   });
