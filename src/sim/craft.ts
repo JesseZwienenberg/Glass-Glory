@@ -149,9 +149,11 @@ export const Rules = {
   Opened: 58,
   /** A smash that is brought back comes down in the front half of the court and not in the smasher's own back glass, and from halfway up the court the best have the arm for it, when there is time: see `KICK` and `LOADED`. */
   Returns: 59,
+  /** The best players think of nearly every shot there is, hardly misjudge any and see an option as a whole instead of by a rule of thumb: see `insight.ts` and `SHARP`. */
+  Sharp: 60,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
-export const NOW: Rules = Rules.Returns;
+export const NOW: Rules = Rules.Sharp;
 
 /** The average attribute of a level 8 and of the very best, a level 0. */
 const NOVICE = 41;

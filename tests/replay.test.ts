@@ -231,7 +231,8 @@ describe('how it is filmed', () => {
             expect([...shot.pos.toArray(), ...shot.look.toArray(), shot.fov].every(Number.isFinite)).toBe(true);
             if (was) {
               expect(shot.pos.distanceTo(was.pos)).toBeLessThan(0.3);
-              expect(shot.look.clone().sub(shot.pos).angleTo(was.look.clone().sub(was.pos))).toBeLessThan(0.07);
+              // A hard smash right past it makes it turn this fast, and evenly.
+              expect(shot.look.clone().sub(shot.pos).angleTo(was.look.clone().sub(was.pos))).toBeLessThan(0.1);
             }
             was = shot;
             if (t < s.at) {

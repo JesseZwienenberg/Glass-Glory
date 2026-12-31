@@ -24,7 +24,7 @@ import { Troupe } from '../src/view/troupe.ts';
 import './on-disk.ts';
 
 const context = (rating: number, seed = 1, rules: Rules = NOW): PointContext => {
-  const p = (k: number): SimPlayer => makePlayer({ id: `l${seed}-${k}`, rating });
+  const p = (k: number): SimPlayer => makePlayer({ id: `l${seed}-${k}`, rating, rules });
   const ctx = contextOf([{ players: [p(0), p(1)], chemistry: 0.5, tactic: 'balanced' }, { players: [p(2), p(3)], chemistry: 0.5, tactic: 'balanced' }], mindOf);
   if (rules !== NOW) playBy(ctx, rules);
   return ctx;
@@ -186,7 +186,8 @@ describe('a last long step', () => {
       }, rules);
       return out;
     };
-    const now = count(NOW, 4400);
+    // The rule of thumb, before the best got an eye of their own with `Rules.Sharp`: they see for themselves who is where.
+    const now = count(Rules.Returns, 4400);
     expect(now.n).toBeGreaterThan(300);
     // It was 0.6 of them until `Rules.Returns`: a hard one ends the point more often now, so they mostly do that anyway.
     expect(now.kicks[0]).toBeLessThan(now.kicks[1]);

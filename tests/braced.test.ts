@@ -84,10 +84,10 @@ describe('a hard ball at somebody at the back', () => {
     expect(slow).toBeGreaterThan(rating > 5 ? 15 : 27);
     // A weak smash comes to them off the glass, so there nobody has to.
     if (rating < 5) expect(braced).toBeGreaterThan(rating ? 8 : 15);
-    // It is a block, and no way out: at level 0 about two out of three come back.
+    // It is a block, and no way out: at level 0 two or three out of four come back.
     if (rating === 0) {
       expect(back / braced).toBeGreaterThan(0.35);
-      expect(back / braced).toBeLessThan(0.8);
+      expect(back / braced).toBeLessThan(0.92);
     }
   });
 

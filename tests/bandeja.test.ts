@@ -84,6 +84,8 @@ describe('a deep one with all the slice, through the middle', () => {
     for (let seed = 1; seen.n < 1500; seed++) {
       const ctx = context(0, seed);
       const other = context(0, seed, rules);
+      // What the best make of it with the eye they have since `Rules.Sharp` is another matter.
+      for (const s of other.seats) s.mind = { ...s.mind, sharp: 0 };
       for (let p = 0; p < 8; p++) {
         const r = new Rally(ctx).start(hash(seed, p), p % 4, p % 2 === 0);
         while (!r.over) {

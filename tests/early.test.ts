@@ -75,6 +75,8 @@ describe('a soft ball that floats over the net', () => {
       let [n, under] = [0, 0];
       for (let g = 0; g < 160; g++) {
         const ctx = context(0, rules, g + 1);
+        // By the rule of thumb of before `Rules.Sharp`: with an eye of their own hardly any of their soft balls floats any more.
+        for (const s of ctx.seats) s.mind = { ...s.mind, sharp: 0 };
         for (let p = 0; p < 6; p++) {
           const r = new Rally(ctx).start(hash(g, p, 5), p % 4, p % 2 === 0);
           const ch = newChoice();

@@ -54,7 +54,8 @@ const leaves = (r: Rally, ch: Choice, n = 6): number =>
     return simulate(new Flight(), r.ctx.physics, teamOf(r.hitter), s.launch, new Rng(1).reseed(s.seed), null);
   }), (f) => f.leftT < Infinity || f.backT < Infinity);
 
-const best = lobs(0, 2400);
+// Since `Rules.Sharp` hardly any lob of theirs falls short, so it takes more points to see enough of them.
+const best = lobs(0, 3600);
 
 describe('a lob that a level 0 has time for', () => {
   test('is smashed nearly always close to the net, and mostly from halfway up the court', () => {
@@ -87,14 +88,14 @@ describe('a lob that a level 0 has time for', () => {
 
 describe('the extra behind a smash', () => {
   test('is for the best, for a ball that they are ready for, and not in older points', () => {
-    const loaded = (rating: number, rules: Rules = NOW): number[] => between(lobs(rating, 80, rules), 0, 7).map((b) => b.r.contacts[Kind.Overhead]!.loaded);
+    const loaded = (rating: number, rules: Rules = NOW, points = 80): number[] => between(lobs(rating, points, rules), 0, 7).map((b) => b.r.contacts[Kind.Overhead]!.loaded);
     expect(Math.max(...loaded(0))).toBeGreaterThan(0.9 * LOADED.more);
     expect(Math.max(...loaded(2))).toBeLessThan(0.6 * LOADED.more);
     expect(Math.max(...loaded(5))).toBe(0);
     expect(Math.max(...loaded(0, Rules.Patient))).toBe(0);
-    expect(Math.max(...loaded(0, Rules.Opened))).toBeCloseTo((Math.max(...loaded(0)) * LOADED.before) / LOADED.more, 2);
+    expect(Math.max(...loaded(0, Rules.Opened, 400))).toBeCloseTo((Math.max(...loaded(0, NOW, 400)) * LOADED.before) / LOADED.more, 2);
     // From further back some of it is lost again.
-    const { r } = between(best, 2.5, 4.5).find((b) => b.r.contacts[Kind.Overhead]!.loaded > 0.9 * LOADED.more)!;
+    const { r } = between(best, 2.5, 3.8).find((b) => b.r.contacts[Kind.Overhead]!.loaded > 0.9 * LOADED.more)!;
     const c = r.contacts[Kind.Overhead]!;
     const [tx, deep] = outOver(c.x, 1);
     const hard = strokeOf(r.ctx.seats[r.hitter]!.skills, { shot: 'kick', risk: 'normal', power: 1, spin: 0.75, tx, ty: deep * facing(teamOf(r.hitter)) } as Choice);

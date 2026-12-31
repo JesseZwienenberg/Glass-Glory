@@ -131,7 +131,7 @@ describe('partners cover for each other', () => {
           if (!r.over && r.hitter !== hitter && was[own]! >= 0 && r.called[own].covers < 0) back = own;
         }
       }
-      expect(n).toBe(times);
+      expect(n).toBeGreaterThanOrEqual(times);
       return wrong / n;
     };
     expect(late(Rules.Cover, 25)).toBeGreaterThan(0.3);

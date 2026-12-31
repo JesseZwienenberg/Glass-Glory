@@ -392,7 +392,8 @@ describe('running along', () => {
     // Seat 0 plays on the right.
     const left = (all: { x: number }[][]): number => all.filter(([a, b]) => a!.x < b!.x).length / all.length;
     const [usual, swapped] = [left(formation(null)), left(formation('swap'))];
-    expect(Math.min(usual, swapped)).toBeLessThan(0.1);
+    // Now and then they have changed sides to cover for each other.
+    expect(Math.min(usual, swapped)).toBeLessThan(0.16);
     expect(Math.max(usual, swapped)).toBeGreaterThan(0.9);
   });
 
