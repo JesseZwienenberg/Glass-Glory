@@ -166,6 +166,8 @@ test('a wall next door gives way to a camera that looks through it at somebody b
   expect(givesWay(7.5, 6, 3)).toBe(0);
   expect(givesWay(7.5, 7.6, 14)).toBe(0);
   for (const [aside, high] of [[8, 2], [12, 6], [14, 11], [16, 13]] as const) expect(givesWay(7.5, aside, high)).toBeGreaterThan(0.6);
+  // Also when they run far out, nearly up to the wall: nobody has a post in front of them.
+  for (const [aside, high] of [[8.6, 4], [9, 6], [11, 8]] as const) expect(givesWay(8.2, aside, high)).toBeGreaterThan(0.6);
   // Something of it can always be seen, because a ball bounces off it.
   expect(givesWay(7.5, 20, 1.5)).toBeLessThan(0.8);
 });
