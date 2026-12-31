@@ -326,7 +326,7 @@ describe('qualities', () => {
   });
 
   test('of whoever holds the phone do not exist until training gives them: they start with none', () => {
-    expect(Object.values(qualitiesOf({ ...makePlayer({ id: 'me', rating: 7 }), qualities: undefined } as unknown as SimPlayer)).every((v) => v === 0)).toBe(true);
+    expect(Object.values(qualitiesOf({ ...makePlayer({ id: 'me', rating: 7, traits: [] }), qualities: undefined } as unknown as SimPlayer)).every((v) => v === 0)).toBe(true);
   });
 });
 

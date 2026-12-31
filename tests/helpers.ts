@@ -5,8 +5,9 @@ import type { SimPlayer } from '../src/sim/types.ts';
 import { plainChoice } from '../src/match/options.ts';
 import { Session, newSave } from '../src/match/session.ts';
 
-export const setupFor = (seed: number, rating = 7.5): MatchSetup => {
-  const player = (id: string, side: 'left' | 'right'): SimPlayer => makePlayer({ id, name: id.toUpperCase(), rating, side });
+/** `plain` is for people without traits. */
+export const setupFor = (seed: number, rating = 7.5, plain = false): MatchSetup => {
+  const player = (id: string, side: 'left' | 'right'): SimPlayer => makePlayer({ id, name: id.toUpperCase(), rating, side, ...(plain && { traits: null }) });
   return {
     seed,
     pairs: [
