@@ -807,9 +807,12 @@ function asidesOf(film: Film, seat: number, left: boolean, i: number): readonly 
     ball: (u) => { const [, x, y, z] = ballOn(s.path, u); return toScene(x, y, z); }, body: (u) => course.at(s.at + u),
     end: Math.min(ends, s.path.dead, hit - LETS), hit, may: walls && SOMETIMES > chance(s.at * 41.3 + s.path.keys[1]! * 17.9 + seat),
   }).map((a): Aside => ({ ...a, t: a.t + s.at, from: a.from + s.at, to: a.to + s.at }));
-  return (asides[i] = found.filter((a) => !dashes.some((d) => a.to > d.from && a.from < d.to)));
+  // In the gate there is no room for it.
+  return (asides[i] = found.filter((a) => !dashes.some((d) => d.gate !== null && a.to > d.gate - NARROW && a.from < d.gate + NARROW)));
 }
 const NOBODY: readonly Aside[] = [];
+/** So many seconds before and after somebody is in the gate they step aside for no ball. */
+const NARROW = 0.5;
 /** So many seconds before their own hit nobody lets a ball go by any more. */
 const LETS = 0.3;
 /** How often somebody lets a ball go between the legs that can go there. */

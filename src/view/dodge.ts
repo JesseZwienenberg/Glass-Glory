@@ -73,7 +73,7 @@ export interface Legs { at: P2; way: P2 }
 /** Seconds before and after a ball goes by in which somebody steps aside for it and back, and in which they are there all the way. */
 const STEPS = { from: 0.55, to: 0.6, stays: 0.07 } as const;
 /** Nobody knows sooner than this many seconds after the hit where a ball is going to go. */
-const SEES = 0.12;
+const SEES = 0.06;
 /** Metres that somebody goes aside at most, and how much less room a body needs that isn't bent over to a ball. */
 const FURTHEST = 0.45;
 const UPRIGHT = 0.06;

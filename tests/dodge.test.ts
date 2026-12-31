@@ -50,6 +50,8 @@ function free({ bones }: Figure, ball: THREE.Vector3): number {
 
 /** How many balls that somebody takes after the glass are looked at. */
 const MANY = 45;
+/** The ball is drawn 2.9 cm larger all around than a real one: one that goes in less deep than this only grazes them. */
+const GRAZES = 0.025;
 /** Of each of them, how far it stays from the body of whoever takes it, from when it is hit until just before they do. */
 function watched(level: number, left: boolean): number[] {
   const troupe = new Troupe();
@@ -82,8 +84,8 @@ function watched(level: number, left: boolean): number[] {
 describe.each([['the right hand', false], ['the left hand', true]])('whoever lets a ball go to the glass and plays with %s', (_, left) => {
   test('is not in its way', () => {
     const all = watched(1, left);
-    // It was 11 of 45, and 5 of 45 for left-handers. The one that is left here hardly touches them.
-    expect(all.filter((d) => d < 0).length / all.length).toBeLessThan(0.08);
+    // It was 7 of 45, and 8 of 45 for left-handers.
+    expect(all.filter((d) => d < -GRAZES).length / all.length).toBeLessThan(0.07);
   });
 });
 
