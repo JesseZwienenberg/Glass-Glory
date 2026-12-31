@@ -567,7 +567,7 @@ export const POST = 0.04 + BALL_RADIUS;
  * And by the time that it is down to the edge again it is `clear` metres beside the net, or it would lie on top of it, as large as it is drawn.
  */
 export const TAPE = {
-  from: -0.035, to: 0.03, luck: 0.12, holds: 1.7, drop: { from: 0.3, more: 0.8 }, back: 0.85, falls: { from: 0.25, to: 0.95 },
+  from: -0.035, to: 0.04, luck: 0.12, holds: 1.7, drop: { from: 0.3, more: 0.8 }, back: 0.85, falls: { from: 0.25, to: 0.95 },
   hop: 0.34, bend: 0.72, most: 3.6, dead: 0.35, soft: 0.5, aside: 0.09, spin: 0.7, clear: 0.11,
 };
 

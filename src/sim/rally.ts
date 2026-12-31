@@ -1013,7 +1013,11 @@ export class Rally {
     if (!this.closer) return;
     for (const i of [team * 2, team * 2 + 1]) {
       const b = bodies[i]!;
-      if (this.stands[i] === NET) b.ty = Math.sign(b.ty) * this.nearer(i, Math.abs(b.ty));
+      if (this.stands[i] !== NET) continue;
+      b.ty = Math.sign(b.ty) * this.nearer(i, Math.abs(b.ty));
+      const then = this.later[i];
+      // What they do after that starts from here as well. Before `Rules.Tape` they were suddenly back where they would have been without stepping in.
+      if (then && this.ctx.rules >= Rules.Tape) bodyAt(b, this.ctx.seats[i]!.legs, then.since, then);
     }
   }
   /** How far from the net somebody stands who would be at `depth` and steps in. */

@@ -50,8 +50,8 @@ describe('the film of a point', () => {
     expect(worst).toBeLessThan(11);
   });
 
-  test('nobody who runs on when the others hit jumps back when they slow down', () => {
-    let [jumps, points] = [0, 0];
+  test('nobody who runs on when the others hit, or steps in for a weak ball, is suddenly somewhere else', () => {
+    let [jumps, far, points] = [0, 0, 0];
     for (let seed = 1; points < 500; seed++) {
       const m = new Match(setupFor(seed, 0));
       m.rally.history = [];
@@ -68,7 +68,9 @@ describe('the film of a point', () => {
             const was = { ...place(film, who, s.at, spot) };
             for (let t = s.at + 1 / 60; t < end; t += 1 / 60) {
               place(film, who, t, spot);
-              if (Math.hypot(spot.x - was.x, spot.y - was.y) * 60 > 12) jumps++;
+              const step = Math.hypot(spot.x - was.x, spot.y - was.y);
+              if (step * 60 > 12) jumps++;
+              if (step > 0.4) far++;
               Object.assign(was, spot);
             }
           }
@@ -77,6 +79,8 @@ describe('the film of a point', () => {
     }
     // It was 60: a third of a metre in one frame, each time that somebody on their way to the net saw that they had to wait.
     expect(jumps).toBeLessThan(8);
+    // And 2 of up to 0.9 metres: whoever stepped in for a weak ball and then ran in for a smash, was back where they would have been without that step first.
+    expect(far).toBe(0);
   });
 
   test('the ball is where the racket is at every stroke', () => {

@@ -48,7 +48,7 @@ describe('a ball that touches the tape', () => {
     const over = deep.filter((f) => f.bounced);
     expect(middle(over.map((f) => f.bounceY))).toBeLessThan(1.2);
     expect(middle(over.map((f) => f.bounceT - f.clipT))).toBeGreaterThan(0.4);
-    expect(share(low(0.02, 12), back)).toBe(0);
+    expect(share(low(0.032, 12), back)).toBe(0);
   });
 
   test('hops up when it came fast, and comes down a lot later than it would have', () => {
