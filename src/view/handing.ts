@@ -100,7 +100,7 @@ export function handling(b: Bring, seat: number, t: number, me: P2 & { vx: numbe
     if (picks > 0) out.grips.push({ at: t < b.takes ? ball : { ...b.ball, y: FLOOR }, much: picks, wrist: seen(way, 0.05, 0.82, -0.56), thumb: seen(way, -0.7, 0, 0.7) });
     if (!flight || t < b.takes) return out;
     const { how, goes, hit } = flight;
-    const there = to(flight.at);
+    const there = flight.yaw;
     if (t < hit + 0.35) {
       out.front = turned(there, TURNS[how]);
       out.eyes = flight.at;
@@ -120,15 +120,15 @@ export function handling(b: Bring, seat: number, t: number, me: P2 & { vx: numbe
     return out;
   }
   if (!flight || seat !== flight.to || t < flight.goes - 0.35) return null;
-  const from0 = Math.atan2(flight.from.x - me.x, flight.from.z - me.z);
+  const giver = wrap(flight.yaw + Math.PI);
   const got = t - flight.there;
   const out: Handling = { stoop: 0, grips: [], full: smooth((got + REACHES) / REACHES) };
   if (got < 0.15) {
-    out.front = turned(from0, TURNS.catches);
+    out.front = turned(giver, TURNS.catches);
     out.eyes = ball;
   }
   if (got > 0.55) return out;
   const at = { ...flight.at, y: flight.at.y - 0.12 * smooth(got / SOFT) };
-  out.grips.push({ at, much: smooth((got + REACHES) / (REACHES - 0.06)) * (1 - smooth((got - 0.1) / 0.4)), wrist: seen(from0, 0.1, -0.3, -0.9), thumb: seen(from0, 0.8, 0.6, 0) });
+  out.grips.push({ at, much: smooth((got + REACHES) / (REACHES - 0.06)) * (1 - smooth((got - 0.1) / 0.4)), wrist: seen(giver, 0.1, -0.3, -0.9), thumb: seen(giver, 0.8, 0.6, 0) });
   return out;
 }
