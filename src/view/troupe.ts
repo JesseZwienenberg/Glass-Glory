@@ -330,8 +330,8 @@ export class Troupe {
         if (walk === after) {
           // Whoever is still a bit behind the engine by then takes longer to get to where that has them.
           const begins = after.begins(seat);
-          const [mine, its] = [standing(film, seat, left, begins), walk.at(seat, begins, onWay)];
-          k = smooth((t - begins) / (0.35 + 0.8 * Math.hypot(its.x - mine.x, its.z - mine.z)));
+          const [is, its] = [mine ?? standing(film, seat, left, begins), walk.at(seat, begins, onWay)];
+          k = smooth((t - begins) / (0.35 + 0.8 * Math.hypot(its.x - is.x, its.z - is.z)));
         }
         walk.at(seat, t, onWay);
         x = mix(x, onWay.x, k);
