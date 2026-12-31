@@ -1,4 +1,5 @@
 /** Everything there is to read after something has happened. */
+import { callThem, shownName } from '../../app/people.ts';
 import { career, turnPage } from '../../app/career.ts';
 import { ME, type Career } from '../../career/types.ts';
 import type { Page as Sheet } from '../../career/desk.ts';
@@ -7,7 +8,7 @@ import type { RoundReport } from '../../career/tournament.ts';
 import type { Proof, WeekReport } from '../../career/training.ts';
 import { clubOf, mySquad } from '../../career/clubs.ts';
 import { summitOf } from '../../career/summit.ts';
-import { callNames, firstName } from '../../career/people.ts';
+import { firstName } from '../../career/people.ts';
 import { ROUND_NAMES } from '../../career/content/tournaments.ts';
 import { Changes, Meter, Page, RatingCard, Top, useMe } from './parts.tsx';
 import { RatingLine } from './tabs.tsx';
@@ -137,7 +138,7 @@ function Learned({ c, ids }: { c: Career; ids: readonly string[] }) {
       <ul class="learned">
         {people.map(({ m, known }) => (
           <li key={m.player.id}>
-            <strong>{m.player.name}</strong><b>{rated(m.player.rating)}</b>
+            <strong>{shownName(m.player)}</strong><b>{rated(m.player.rating)}</b>
             <span>{[knownFor(m.player), ...notesOn(m.player, known).map((n) => noteWords(n).toLowerCase())].join(', ')}</span>
           </li>
         ))}
@@ -183,7 +184,7 @@ function Drawing({ proof }: { proof: Proof }) {
 
 function Day({ report, names, first }: { report: DayReport; names: Record<string, string>; first: boolean }) {
   const { result, mine, place } = report;
-  const called = callNames(Object.entries(names).filter(([id]) => id !== ME).map(([id, name]) => ({ id, name })));
+  const called = callThem(Object.entries(names).filter(([id]) => id !== ME).map(([id, name]) => ({ id, name })));
   const name = (id: string): string => (id === ME ? 'You' : (called[id] ?? 'Somebody'));
   const moods = result.moods.filter((m) => m.id !== ME && Math.abs(m.delta) >= 0.04).sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta));
   // One line per person: the reason that weighed most.

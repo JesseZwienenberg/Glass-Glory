@@ -923,3 +923,10 @@ One line each: what was chosen, and why.
 - **At level 0 a habit that costs points is weaker** (`HABIT` in `traits.ts`) instead of making up for it with better hands: with every stat near 100 a Stationary still lost 6 points in 100 too many there.
 - **The tap on the net goes by somebody's level and not by their hands** (`MASTERS` in `film.ts`): a Stationary of level 1 has the arm of a level better, so that a level stays an even match, and Jesse wants that tap only at level 0.
 - **Time never makes a ball off the glass harder** (`gauge` in `shots.ts`): with time to spare it became as easy as a normal ball, and for a Glass Whisperer, a Wall or a Stationary that was a step back from what they can do on the run. Only for people with traits, so that old points stay what they were; on who wins it has no effect that can be measured.
+
+## The groups of players (31 December)
+
+- **Somebody from a group plays at their own level in a friendly**, and the regulars of the club still at the one that was chosen: a person with a rating who adapts to me would not be that person.
+- **Careers and matches only store a first name and a letter of people Jesse knows.** The full name is looked up when it is drawn, so logging out takes it off every screen and no file ever holds it.
+- **The random players also fill up a level when they are switched off**: otherwise a level could have nobody to play against.
+- **Who isn't described gets one mild trait or none**: with the traits and the luck that a career hands out stats went from 17 to 80, and Jesse wants "not a huge variance".

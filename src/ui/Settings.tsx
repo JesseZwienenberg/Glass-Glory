@@ -15,6 +15,9 @@ import { Saves } from './Saves.tsx';
 import { Close } from './icons.tsx';
 import { Outfits } from './Outfits.tsx';
 import { PlayersSlip } from './Players.tsx';
+import { GROUP_NAMES } from './Picker.tsx';
+import { GROUP_PEOPLE, canShowNames } from '../app/people.ts';
+import { GROUPS, type Group } from '../players/known.ts';
 
 function Switch({ on, set, children }: { on: boolean; set: (v: boolean) => void; children: ComponentChildren }) {
   return (
@@ -45,6 +48,27 @@ function Learn() {
     <div class="ways learn">
       <button type="button" onClick={() => { settingsOpen.value = false; helpOpen.value = 'match'; }}>How it works</button>
       <button type="button" onClick={go}>{sure ? 'Leave the running match behind?' : 'Play the trial evening'}</button>
+    </div>
+  );
+}
+
+/** Which people there are to meet, and how much of a name there is to see. */
+function Groups() {
+  const { groups, fullNames } = settings.value;
+  const people = GROUP_PEOPLE.value;
+  const lines: Record<Group, string> = {
+    pros: `${people.pros.length} of the best in the world`,
+    own: people.own.length ? `${people.own.length.toLocaleString('en')} players from your own list` : 'Your list is not connected yet',
+    random: `${people.random.length} made-up players, from level 9 to 0`,
+  };
+  return (
+    <div class="choice" role="group" aria-label="Players">
+      <span>Players</span>
+      {GROUPS.filter((g) => g !== 'pros' || people.pros.length > 0).map((g) => (
+        <Switch key={g} on={groups[g]} set={(on) => change({ groups: { ...groups, [g]: on } })}>{GROUP_NAMES[g]}<small>{lines[g]}</small></Switch>
+      ))}
+      {canShowNames.value && <Switch on={fullNames} set={(on) => change({ fullNames: on })}>Full names<small>Without it: a first name and one letter</small></Switch>}
+      <p class="note">You meet them in friendlies, when you watch a match, and as new people in a career. When a level has too few, random players fill it up.</p>
     </div>
   );
 }
@@ -103,6 +127,7 @@ export function Settings() {
           <Outfits />
           {screen.value === 'match' && file.value?.kit && <p class="note">In this match you wear the kit of your team.</p>}
         </div>
+        {screen.value === 'home' && <Groups />}
         <Switch on={s.sound} set={(sound) => change({ sound })}>Sound</Switch>
         <Switch on={s.crowd} set={(crowd) => change({ crowd })}>Crowd</Switch>
         <Switch on={s.umpire} set={(umpire) => change({ umpire })}>Score call</Switch>

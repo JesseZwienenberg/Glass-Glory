@@ -1,4 +1,5 @@
 /** Everything about one person or one club, on a slip that any screen can put up. */
+import { shownName } from '../../app/people.ts';
 import { rename, sendAway } from '../../app/career.ts';
 import { useState } from 'preact/hooks';
 import { knownFor } from '../../data/traits.ts';
@@ -28,7 +29,7 @@ export function Scouted({ m, known, who }: { m: Member; known: number; who?: str
   const notes = notesOn(m.player, known);
   return (
     <div class="scouted">
-      <p class="who"><SideMark side={m.player.side} /><strong>{m.player.name}</strong><b>{rated(m.player.rating)}</b></p>
+      <p class="who"><SideMark side={m.player.side} /><strong>{shownName(m.player)}</strong><b>{rated(m.player.rating)}</b></p>
       {known >= KNOWS_STYLE && <p>{knownFor(m.player)}{m.player.leftHanded ? ', left-handed' : ''}{who ? `. ${who}` : ''}</p>}
       {notes.length > 0 ? <ul class="notes">{notes.map((n) => <li key={n.attribute} class={n.strong ? 'strong' : 'weak'}>{noteWords(n)}</li>)}</ul> : <p class="soft">{knownWords(known)}</p>}
     </div>
@@ -50,7 +51,7 @@ export function MemberSlip({ c, id, close }: { c: Career; id: string; close: () 
   const sore = name(m.sore);
   const near = squad.members.filter((x) => x.player.id !== id).map((x) => ({ x, k: chemistryOf(squad, id, x.player.id) })).sort((a, b) => b.k - a.k);
   return (
-    <Slip title={p.name} close={close}>
+    <Slip title={shownName(p)} close={close}>
       <p class="who big"><SideMark side={p.side} /><strong>{knownFor(p)}</strong><b>{rated(p.rating)}</b></p>
       <Marks m={m} />
       <TraitLines player={p} />

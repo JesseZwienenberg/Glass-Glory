@@ -7,7 +7,9 @@ import { MOST_TRAITS, goTogether, type Trait } from '../sim/traits.ts';
 import type { SimPlayer } from '../sim/types.ts';
 import { LAYER } from '../app/back.ts';
 import type { OnCourt } from '../app/state.ts';
+import { knownBy, shownName } from '../app/people.ts';
 import { useBack } from './back.ts';
+import { Picker } from './Picker.tsx';
 import { Next } from './icons.tsx';
 import { Meter, SideMark, Slip } from './career/parts.tsx';
 
@@ -76,32 +78,38 @@ export function TraitChoice({ has, from, set }: { has: readonly Trait[]; from?: 
 
 const ROLE = { me: 'You', us: 'Your partner', them: 'Opponent' } as const;
 
+/** On a page there is room for more of a name than on court. */
+const nameOf = (p: OnCourt): string => (p.role === 'me' ? p.name : shownName(p.player));
+
 const few = (p: SimPlayer, ids: readonly StatId[]): string => {
   const all = statsOf(p);
   return ids.map((id) => `${statName(id)} ${all[id]}`).join(', ');
 };
 
 /** The four on court. `change` is there when it can still be chosen what they are known for, and `usual` when that has happened. */
-export function PlayersSlip({ people, change, usual, close }: {
+export function PlayersSlip({ people, change, swap, usual, close }: {
   people: readonly OnCourt[];
   change?: ((id: string, traits: Trait[]) => void) | undefined;
+  /** Puts somebody else in the place of `id`. */
+  swap?: ((id: string, next: string) => void) | undefined;
   usual?: (() => void) | undefined;
   close: () => void;
 }) {
   const [id, setId] = useState<string | null>(null);
   const [choosing, setChoosing] = useState(false);
+  const [swapping, setSwapping] = useState(false);
   const who = people.find((p) => p.player.id === id);
-  const up = (): void => (choosing ? setChoosing(false) : setId(null));
+  const up = (): void => (choosing ? setChoosing(false) : swapping ? setSwapping(false) : setId(null));
   useBack(who ? up : undefined, LAYER.menu);
   if (!who)
     return (
       <Slip title="The players" close={close} part="all">
-        {change && <p class="note">Everybody is about equally good. What they are known for decides how they play. Tap somebody for all stats, or to change them.</p>}
+        {change && <p class="note">{new Set(people.map((p) => p.player.rating)).size === 1 ? 'Everybody is about equally good. ' : ''}What they are known for decides how they play. Tap somebody for all stats, or to change them.</p>}
         {people.map((p) => {
           const { best, worst } = extremes(p.player);
           return (
             <button type="button" key={p.player.id} class={`player-card ${p.role}`} onClick={() => setId(p.player.id)}>
-              <span class="who"><SideMark side={p.player.side} /><strong>{p.name}</strong><small>{p.role === 'me' ? '' : ROLE[p.role]}</small><Next /></span>
+              <span class="who"><SideMark side={p.player.side} /><strong>{nameOf(p)}</strong><small>{p.role === 'me' ? '' : ROLE[p.role]}</small><Next /></span>
               <b>{knownFor(p.player)}</b>
               <small>Best: {few(p.player, best)}</small>
               <small>Weakest: {few(p.player, worst.slice(0, 2))}</small>
@@ -121,10 +129,19 @@ export function PlayersSlip({ people, change, usual, close }: {
         <TraitChoice has={has} {...(who.role === 'me' ? { from: MY_TRAITS } : {})} set={(next) => change(player.id, next)} />
       </Slip>
     );
+  if (swapping && swap)
+    return (
+      <Slip title={who.role === 'us' ? 'Who is your partner?' : `Who plays instead of ${who.name}?`} close={close} part={`swap ${player.id}`}>
+        <Picker not={new Set(people.map((p) => p.player.id))} choose={(next) => { swap(player.id, next); setSwapping(false); setId(next); }} />
+      </Slip>
+    );
+  const known = knownBy(player.id);
+  const about = [known?.rank ? `Number ${known.rank} of the world` : '', known?.club ?? ''].filter(Boolean).join(', ');
   return (
-    <Slip title={who.name} close={close} part={player.id}
-      base={<div class="ways"><button type="button" onClick={() => setId(null)}>All players</button>{change && <button type="button" onClick={() => setChoosing(true)}>Change traits</button>}</div>}>
+    <Slip title={nameOf(who)} close={close} part={player.id}
+      base={<div class="ways"><button type="button" onClick={() => setId(null)}>All players</button>{change && <button type="button" onClick={() => setChoosing(true)}>{swap ? 'Traits' : 'Change traits'}</button>}{swap && who.role !== 'me' && <button type="button" onClick={() => setSwapping(true)}>Somebody else</button>}</div>}>
       <p class="who big"><SideMark side={player.side} /><strong>{ROLE[who.role]}{player.leftHanded ? ', left-handed' : ''}</strong><b>{player.rating.toFixed(1)}</b></p>
+      {about && <p class="soft">{about}</p>}
       <TraitLines player={player} />
       <Stats player={player} />
     </Slip>
