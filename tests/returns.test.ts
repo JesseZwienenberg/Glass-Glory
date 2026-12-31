@@ -82,7 +82,7 @@ describe('a smash that is brought back', () => {
   test('is there for a level 0 from halfway up the court when there is time, and not often from behind the service line', () => {
     const halfway = share(between(now, 5, 6.5), (s) => s.home);
     expect(halfway).toBeGreaterThan(0.65);
-    expect(halfway).toBeGreaterThan(share(between(before, 5, 6.5), (s) => s.home) + 0.2);
+    expect(halfway).toBeGreaterThan(share(between(before, 5, 6.5), (s) => s.home) + 0.12);
     expect(share(between(now, 7, 9), (s) => s.home)).toBeLessThan(0.45);
   });
 

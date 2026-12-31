@@ -255,7 +255,7 @@ describe('a pair whose lob is about to be smashed', () => {
 
   test('is where the engine has them on the screen as well', () => {
     let seen = 0;
-    for (const { r, seed } of moments(0, 60)) {
+    for (const { r, seed } of moments(0, 200)) {
       if (!easy(r, 5.8) || !r.later.some((b) => b)) continue;
       // The same point again, filmed.
       const again = new Rally(r.ctx).start(seed, seed % 4, seed % 2 === 0);

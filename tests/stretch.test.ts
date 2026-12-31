@@ -24,7 +24,7 @@ import { Troupe } from '../src/view/troupe.ts';
 import './on-disk.ts';
 
 const context = (rating: number, seed = 1, rules: Rules = NOW): PointContext => {
-  const p = (k: number): SimPlayer => makePlayer({ id: `l${seed}-${k}`, rating });
+  const p = (k: number): SimPlayer => makePlayer({ id: `l${seed}-${k}`, rating, rules });
   const ctx = contextOf([{ players: [p(0), p(1)], chemistry: 0.5, tactic: 'balanced' }, { players: [p(2), p(3)], chemistry: 0.5, tactic: 'balanced' }], mindOf);
   if (rules !== NOW) playBy(ctx, rules);
   return ctx;
