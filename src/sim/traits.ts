@@ -11,7 +11,7 @@
  */
 import type { Quality } from './qualities.ts';
 import { Rng, hash, hashText } from './rng.ts';
-import type { Attributes, Shot, Signature, SimPlayer, Style } from './types.ts';
+import { ATTRIBUTES, type Attribute, type Attributes, type Shot, type Signature, type SimPlayer, type Style } from './types.ts';
 
 export const TRAITS = [
   // What they win points with.
@@ -210,34 +210,57 @@ export function styleFrom(traits: readonly Trait[]): Style {
   return best;
 }
 
-/** The levels at which it was measured what a trait is worth. */
+/** The levels at which it was measured what a trait is worth, and what an attribute. */
 const RUNGS = [0, 2, 5, 7.2] as const;
+type Rungs = readonly [number, number, number, number];
+/** What a measured number is at a level in between, and up to `most` of the last step further than that. */
+export function between(row: Rungs, rating: number, most = 1.2): number {
+  let up = 1;
+  while (up < RUNGS.length - 1 && RUNGS[up]! < rating) up++;
+  const [low, high] = [RUNGS[up - 1]!, RUNGS[up]!];
+  return row[up - 1]! + (row[up]! - row[up - 1]!) * Math.max(0, Math.min(most, (rating - low) / (high - low)));
+}
 /**
  * What everybody with this trait has less of everything there, in attribute points, so that a rating means the same for them: about 0.4 of a point won out of a hundred each. Below 0 they get
  * more. Measured with `tools/traits.ts` over people who have them in the combinations that there are.
  */
-export const TRAIT_WORTH: Readonly<Record<Trait, readonly [number, number, number, number]>> = {
-  smasher: [-1.5, -0.4, -1.3, -0.9], flatOverhead: [-0.8, -0.9, -0.1, -0.3], hardHitter: [-1.2, -1.5, -1.8, -1.6],
-  aggressive: [-0.7, -0.4, -1.4, -2.3], tapOutMerchant: [1.1, 0.4, 0.7, 0.4], dropshotKing: [-0.7, 0.1, 1.6, 1.7],
-  serviceMaster: [-0.8, -0.9, -0.6, 0.1], tame: [-5.2, -1.9, -1.4, 0.2], wall: [0.1, 0.3, 1.2, 0.6],
-  glassWhisperer: [1.2, 1.3, 1.3, 1.2], glassShy: [-2.1, -1.4, -0.9, -0.7], blocker: [-0.2, -0.1, -0.4, 1.4],
-  counterpuncher: [0, -1, -1, 0.4], boaster: [-1, 0.2, 0.6, 0.5], lobber: [-2.1, -0.8, 0.1, 0.2],
-  chiquitaArtist: [-0.9, 0.1, -0.7, -0.9], slicer: [-1.5, -0.8, -1.8, -5.5], tennisPlayer: [-0.3, -0.2, -0.3, -0.2],
-  quick: [2.6, 2.1, 3.1, 3.9], stationary: [-9, -4.9, -4.5, -4.6], netRusher: [1.4, 0.6, 0.5, 0.7],
-  backliner: [-7.5, -3.6, -3.2, -3.4], poacher: [-0.2, 0, 0.3, 0], escapeArtist: [0.4, 1.2, 0.7, 0.2],
-  bodyHunter: [-3, -1.9, -1.4, -1.3], middleMan: [-0.9, 0.1, -0.7, 0.1], targetFinder: [-2.2, -0.8, -1.1, 0],
-  flair: [0.3, 0, -0.2, 0.2], iceCold: [0.1, 0.1, 0.2, 0.1], choker: [-0.4, -0.1, -0.4, -0.6],
-  slowStarter: [-0.9, -0.2, -0.9, -0.8], hothead: [-0.1, -0.2, -0.4, 0],
+export const TRAIT_WORTH: Readonly<Record<Trait, Rungs>> = {
+  smasher: [-1.3, -0.3, -0.9, -0.1], flatOverhead: [-0.8, -0.5, 0.3, 0.3], hardHitter: [-1.4, -1.2, -1.9, -1.7],
+  aggressive: [-1, -0.8, -1.6, -2.2], tapOutMerchant: [0.7, 0.2, 0.1, 0.1], dropshotKing: [-0.7, 0.4, 1.7, 1.7],
+  serviceMaster: [0.1, 0.1, -0.4, 0.7], tame: [-7.4, -2.1, -1.9, -0.8], wall: [0.8, 0.2, 1.5, 1.6],
+  glassWhisperer: [0.3, 0.2, 0.7, 0.4], glassShy: [-1.9, -0.7, -0.7, -0.5], blocker: [-2.4, -0.7, -0.6, 0.3],
+  counterpuncher: [-1.5, -1, -1.1, -0.5], boaster: [-0.8, 0.2, 0.7, 0.5], lobber: [-1.6, -0.7, 0.4, 0.6],
+  chiquitaArtist: [-0.5, 0.3, -0.3, -0.8], slicer: [-2.4, -1.1, -1.8, -5], tennisPlayer: [-1.7, -0.6, -1, -1.1],
+  quick: [0.8, 1, 2.1, 2.4], stationary: [-12.1, -4.8, -3.9, -4.4], netRusher: [1.5, 0.6, -0.2, 0.5],
+  backliner: [-10.9, -3.8, -3.3, -3.5], poacher: [-0.8, -0.3, -0.1, -0.4], escapeArtist: [0.3, 0.6, 0.2, 0],
+  bodyHunter: [-4.3, -1.9, -1.5, -1.3], middleMan: [-0.6, 0, -0.8, -0.1], targetFinder: [-2.8, -0.8, -0.9, -0.3],
+  flair: [0.1, 0.3, 0, -0.1], iceCold: [0.4, 0.2, 0.2, 0.5], choker: [-0.5, -0.1, -0.4, -1],
+  slowStarter: [-0.5, -0.3, -1, -0.6], hothead: [0.1, -0.1, -0.5, -0.3],
+};
+
+/**
+ * How much each attribute counts for how good somebody is, compared with the average one: quick legs decide twice as much as anything else at the top, and stamina hardly anything.
+ * Measured at the same time as the traits.
+ */
+const COUNTS: Readonly<Record<Attribute, Rungs>> = {
+  speed: [2, 1.3, 1.3, 1.5], anticipation: [1.3, 0.8, 1, 1.3], stamina: [0.5, 0.9, 0.7, 0.3], composure: [0.7, 0.8, 0.9, 0.9],
+  net: [1.5, 1.2, 1.1, 0.8], lob: [0.4, 0.9, 0.8, 1], glass: [0.7, 1.1, 1, 1], ground: [1.7, 1.3, 1.4, 1.1],
+  overhead: [0.6, 0.6, 0.8, 0.8], smash: [0.9, 1.2, 0.9, 0.9], serve: [0.7, 0.9, 1.3, 1.3], touch: [1, 1.1, 0.8, 1],
+};
+/** The average of somebody's attributes, in which each one counts for what it is worth on court at this level. */
+export const strengthOf = (a: Attributes, rating: number): number => {
+  let sum = 0;
+  let whole = 0;
+  for (const k of ATTRIBUTES) {
+    const counts = between(COUNTS[k], rating);
+    sum += counts * a[k];
+    whole += counts;
+  }
+  return sum / whole;
 };
 
 /** What these traits are worth together at this level, in attribute points. */
-export function worthOf(traits: readonly Trait[], rating: number): number {
-  let up = 1;
-  while (up < RUNGS.length - 1 && RUNGS[up]! < rating) up++;
-  const [low, high] = [RUNGS[up - 1]!, RUNGS[up]!];
-  const share = Math.max(0, Math.min(1.2, (rating - low) / (high - low)));
-  return traits.reduce((s, t) => s + TRAIT_WORTH[t][up - 1]! * (1 - share) + TRAIT_WORTH[t][up]! * share, 0);
-}
+export const worthOf = (traits: readonly Trait[], rating: number): number => traits.reduce((s, t) => s + between(TRAIT_WORTH[t], rating), 0);
 
 /** What these traits add to the stats, all together. */
 export function bumpsOf<K extends 'attributes' | 'qualities'>(traits: readonly Trait[], what: K): Partial<Record<keyof NonNullable<TraitSpec[K]>, number>> {

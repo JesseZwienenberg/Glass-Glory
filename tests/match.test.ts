@@ -175,8 +175,10 @@ describe('invented players', () => {
   });
 
   test('judge by their true level when the rating lags behind', () => {
-    const p = makePlayer({ id: 'm', rating: 6, style: 'lobber' });
+    const p = makePlayer({ id: 'm', rating: 6, style: 'lobber', traits: null });
     expect(levelOf(p.attributes, p)).toBeCloseTo(6, 1);
+    const known = makePlayer({ id: 'm', rating: 6, style: 'lobber' });
+    expect(levelOf(known.attributes, known)).toBeCloseTo(6, 1);
     expect(mindOf({ ...p, level: 4 })).toEqual(mindOf({ ...p, rating: 4 }));
     expect(mindOf({ ...p, level: 6 })).toEqual(mindOf(p));
   });

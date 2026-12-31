@@ -28,14 +28,20 @@ export type Changes = Readonly<Record<string, readonly Trait[]>>;
 /** What I am known for when nothing was chosen. */
 export const MY_USUAL: readonly Trait[] = ['counterpuncher'];
 
+/** The levels of `Person.form`. */
+const FORM_AT = [0, 2, 5, 8] as const;
+function formAt(form: NonNullable<Person['form']>, level: number): number {
+  const up = Math.max(1, FORM_AT.findIndex((l) => l >= level));
+  const [low, high] = [FORM_AT[up - 1]!, FORM_AT[up]!];
+  return form[up - 1]! + ((form[up]! - form[up - 1]!) * (level - low)) / (high - low);
+}
+
 /** Everybody plays at the level that was chosen, so whoever is on the other side: it is an even match. */
 export function simOf(p: Person, level: number, changed: Changes = {}): SimPlayer {
   const traits = changed[p.id];
   if (traits) return makePlayer({ id: p.id, name: p.name, rating: level, side: p.side, style: styleFrom(traits), traits });
   const made = makePlayer({ id: p.id, name: p.name, rating: level, side: p.side, style: p.style, traits: p.traits });
-  const [best, good, worst] = p.form ?? [0, 0, 0];
-  const extra = level < 2 ? best + ((good - best) * level) / 2 : good + ((worst - good) * (level - 2)) / 6;
-  return { ...made, attributes: raised(made.attributes, extra) };
+  return p.form ? { ...made, attributes: raised(made.attributes, formAt(p.form, level)) } : made;
 }
 
 /** Me: right-handed, on the left, and exactly what my traits say, without the luck of the draw. */

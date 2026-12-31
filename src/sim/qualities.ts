@@ -10,7 +10,7 @@
  */
 import { NOW, Rules } from './craft.ts';
 import { Rng, hash, hashText } from './rng.ts';
-import { bumpsOf, type Trait } from './traits.ts';
+import { between, bumpsOf, type Trait } from './traits.ts';
 import type { Shot, SimPlayer, Style } from './types.ts';
 
 export const QUALITIES = [
@@ -43,8 +43,6 @@ const FIRST: readonly Quality[] = QUALITIES.slice(0, 19);
 const MOST = 24;
 const KNOWN_FOR = 36;
 
-/** The levels at which it was measured what a quality is worth. */
-const RUNGS = [0, 2, 5, 7.2] as const;
 /**
  * What 20 points of each are worth there, in points won out of a hundred, for a pair that has them both, for people from before there were traits. Measured with
  * `worth.ts`; what counts is how they compare. Quick legs decide most among the very best, and a soft serve or lob costs
@@ -58,24 +56,25 @@ const WORTH: Readonly<Record<Quality, readonly [number, number, number, number]>
   smash: [1.5, 4.8, 2.2, 3], kick: [0.1, 0.4, 0.1, 0.1], drop: [1, 2.2, 0.6, 0.3],
   power: [0, 0, 0, 0], spin: [0, 0, 0, 0], consistency: [0, 0, 0, 0], choice: [0, 0, 0, 0], teamwork: [0, 0, 0, 0], smashDefence: [0, 0, 0, 0],
 };
-/** And for whoever has traits: measured again, all of them at once, out of the 376,000 points that `tools/traits.ts` played. A good block decides most among the best, and choosing well among beginners. */
+/** And for whoever has traits: measured again, all of them at once, out of the 656,000 points that `tools/traits.ts` played. A good block decides most among the best, and choosing well among beginners. */
 const WORTH_NOW: Readonly<Record<Quality, readonly [number, number, number, number]>> = {
-  forehand: [2.7, 3.5, 3.4, 3.4], backhand: [3.1, 3.8, 3.3, 2.7], beforeGlass: [2, 2.3, 1.8, 2.3], offGlass: [3.9, 4.2, 2.8, 2.3],
-  blocking: [8.5, 7.2, 3.8, 2.7], legs: [5.5, 4.6, 2.3, 1.8], position: [1.5, 1.6, 1.9, 2.1], serve: [1.3, 3, 1.8, 1.6],
-  return: [0.6, 2.1, 1.6, 0.9], chiquita: [1.2, 2, 1, 0.5], lob: [1.2, 2.8, 1.9, 1.6], volley: [4.8, 6.7, 4.1, 2.9],
-  bajada: [0.9, 0.9, 0.6, 0.5], bandeja: [0.8, 0.2, 0.8, 0.6], vibora: [0.1, 0.1, 0.1, 0.1], rulo: [0.1, 0.5, 0.1, 0.3],
-  smash: [0.1, 2.3, 0.9, 1.4], kick: [0.9, 3, 0.1, 0.1], drop: [0.6, 0.9, 0.6, 0.8], power: [1.3, 2.2, 0.7, 1.8],
-  spin: [1.3, 1.1, 0.1, 0.1], consistency: [3.3, 3.2, 2.5, 2.1], choice: [1.6, 3.2, 4, 5.6], teamwork: [0.1, 0.7, 0.1, 0.6],
-  smashDefence: [2.6, 1.6, 0.4, 0.7],
+  forehand: [2.4, 3.4, 3.3, 3.1], backhand: [2.6, 3.6, 3.1, 2.9], beforeGlass: [1.5, 1.9, 1.7, 2.1], offGlass: [4.2, 4.4, 2.7, 2.4],
+  blocking: [8.4, 6.6, 3.7, 2.7], legs: [5.1, 4.7, 2.3, 1.9], position: [1.6, 1.6, 1.7, 2.1], serve: [0.7, 2.1, 1.3, 1.3],
+  return: [0.8, 1.7, 1.3, 1], chiquita: [0.8, 1.6, 0.7, 0.4], lob: [1.3, 2.6, 1.7, 1.4], volley: [4.7, 6.4, 3.9, 2.9],
+  bajada: [0.7, 0.7, 0.3, 0.4], bandeja: [0.6, 0.3, 0.6, 0.4], vibora: [0.1, 0.1, 0.1, 0.1], rulo: [0.1, 0.3, 0.4, 0.2],
+  smash: [0.1, 1.4, 0.9, 1], kick: [0.8, 3, 0.1, 0.1], drop: [0.3, 0.7, 0.5, 0.8], power: [1.3, 1.7, 0.7, 1.6],
+  spin: [1.4, 1.2, 0.4, 0.1], consistency: [2.4, 2.5, 1.8, 1.7], choice: [1.3, 2.9, 4.1, 5.4], teamwork: [0.1, 0.7, 0.3, 0.4],
+  smashDefence: [2.3, 1.7, 0.6, 0.6],
 };
 /** The same for one level. */
-export function worthAt(rating: number, table = WORTH_NOW): Qualities {
-  let up = 1;
-  while (up < RUNGS.length - 1 && RUNGS[up]! < rating) up++;
-  const [low, high] = [RUNGS[up - 1]!, RUNGS[up]!];
-  const share = Math.max(0, Math.min(1, (rating - low) / (high - low)));
-  return Object.fromEntries(QUALITIES.map((k) => [k, table[k][up - 1]! * (1 - share) + table[k][up]! * share])) as Record<Quality, number>;
-}
+export const worthAt = (rating: number, table = WORTH_NOW): Qualities => Object.fromEntries(QUALITIES.map((k) => [k, between(table[k], rating, 1)])) as Record<Quality, number>;
+/** What one attribute point is worth at those levels when somebody has it on everything, in the same points won out of a hundred, for one of a pair. */
+const PER_POINT = [0.92, 1.9, 1.26, 0.98] as const;
+/** What these qualities are worth together at this level, in points on every attribute. For anybody who is drawn that is nothing, see `even`. */
+export const pointsIn = (q: Qualities, rating: number): number => {
+  const worth = worthAt(rating);
+  return QUALITIES.reduce((s, k) => s + worth[k] * q[k], 0) / 40 / between(PER_POINT, rating);
+};
 /** What nobody had before there were traits. */
 const NOT_YET = { power: 0, spin: 0, consistency: 0, choice: 0, teamwork: 0, smashDefence: 0 };
 /** The same until `Rules.Press`, when a hard ball could still be lobbed at ease, so that points from then find the same people. */

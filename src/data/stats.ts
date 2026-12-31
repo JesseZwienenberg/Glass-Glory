@@ -10,6 +10,8 @@ import { ATTRIBUTES, type Attribute, type Attributes, type Shot, type SimPlayer 
  */
 const SCALE = { middle: 57, wide: 12 };
 export const shown = (points: number): number => 100 / (1 + Math.exp((SCALE.middle - points) / SCALE.wide));
+/** And back. */
+export const pointsFor = (stat: number): number => SCALE.middle - SCALE.wide * Math.log(100 / Math.max(1, Math.min(99, stat)) - 1);
 
 interface Known {
   a: Attributes;
@@ -33,68 +35,74 @@ interface Stat {
   id: StatId;
   name: string;
   of: (k: Known) => number;
+  /** What decides it most, and what makes the difference on top of that: for whoever sets a stat by hand. */
+  attribute?: Attribute;
+  quality?: Quality;
 }
 export const STAT_GROUPS: readonly { title: string; stats: readonly Stat[] }[] = [
   {
     title: 'Legs and head',
     stats: [
-      { id: 'speed', name: 'Speed', of: ({ a, q }) => a.speed + q.legs },
-      { id: 'stamina', name: 'Stamina', of: ({ a }) => a.stamina },
-      { id: 'position', name: 'Positioning', of: ({ a, q, all }) => (a.anticipation + all) / 2 + q.position },
-      { id: 'reading', name: 'Reading', of: ({ a }) => a.anticipation },
-      { id: 'composure', name: 'Nerves', of: ({ a }) => a.composure },
-      { id: 'choice', name: 'Shot choice', of: ownOf('choice') },
-      { id: 'consistency', name: 'Consistency', of: ownOf('consistency') },
-      { id: 'teamwork', name: 'Teamwork', of: ownOf('teamwork') },
+      { id: 'speed', name: 'Speed', of: ({ a, q }) => a.speed + q.legs, attribute: 'speed', quality: 'legs' },
+      { id: 'stamina', name: 'Stamina', of: ({ a }) => a.stamina, attribute: 'stamina' },
+      { id: 'position', name: 'Positioning', of: ({ a, q, all }) => (a.anticipation + all) / 2 + q.position, quality: 'position' },
+      { id: 'reading', name: 'Reading', of: ({ a }) => a.anticipation, attribute: 'anticipation' },
+      { id: 'composure', name: 'Nerves', of: ({ a }) => a.composure, attribute: 'composure' },
+      { id: 'choice', name: 'Shot choice', of: ownOf('choice'), quality: 'choice' },
+      { id: 'consistency', name: 'Consistency', of: ownOf('consistency'), quality: 'consistency' },
+      { id: 'teamwork', name: 'Teamwork', of: ownOf('teamwork'), quality: 'teamwork' },
     ],
   },
   {
     title: 'In every stroke',
     stats: [
-      { id: 'power', name: 'Power', of: ownOf('power') },
-      { id: 'spin', name: 'Spin', of: ownOf('spin') },
-      { id: 'touch', name: 'Touch', of: ({ a }) => a.touch },
+      { id: 'power', name: 'Power', of: ownOf('power'), quality: 'power' },
+      { id: 'spin', name: 'Spin', of: ownOf('spin'), quality: 'spin' },
+      { id: 'touch', name: 'Touch', of: ({ a }) => a.touch, attribute: 'touch' },
     ],
   },
   {
     title: 'From the back',
     stats: [
-      { id: 'forehand', name: 'Forehand', of: ({ a, q }) => a.ground + q.forehand },
-      { id: 'backhand', name: 'Backhand', of: ({ a, q, gap }) => a.ground + q.backhand + (USUAL_GAP - gap) / CRAFT.quality.backhand },
-      { id: 'beforeGlass', name: 'Before the glass', of: ({ a, q }) => a.ground + q.beforeGlass },
-      { id: 'offGlass', name: 'Off the glass', of: ({ a, q }) => a.glass + q.offGlass },
-      { id: 'lob', name: 'Lob', of: shot('lob') },
-      { id: 'chiquita', name: 'Chiquita', of: shot('chiquita') },
-      { id: 'bajada', name: 'Bajada', of: shot('bajada') },
-      { id: 'smashDefence', name: 'Smash defence', of: ({ a, q }) => (a.glass + a.speed) / 2 + q.smashDefence },
+      { id: 'forehand', name: 'Forehand', of: ({ a, q }) => a.ground + q.forehand, quality: 'forehand' },
+      { id: 'backhand', name: 'Backhand', of: ({ a, q, gap }) => a.ground + q.backhand + (USUAL_GAP - gap) / CRAFT.quality.backhand, quality: 'backhand' },
+      { id: 'beforeGlass', name: 'Before the glass', of: ({ a, q }) => a.ground + q.beforeGlass, quality: 'beforeGlass' },
+      { id: 'offGlass', name: 'Off the glass', of: ({ a, q }) => a.glass + q.offGlass, attribute: 'glass', quality: 'offGlass' },
+      { id: 'lob', name: 'Lob', of: shot('lob'), attribute: 'lob', quality: 'lob' },
+      { id: 'chiquita', name: 'Chiquita', of: shot('chiquita'), quality: 'chiquita' },
+      { id: 'bajada', name: 'Bajada', of: shot('bajada'), quality: 'bajada' },
+      { id: 'smashDefence', name: 'Smash defence', of: ({ a, q }) => (a.glass + a.speed) / 2 + q.smashDefence, quality: 'smashDefence' },
     ],
   },
   {
     title: 'At the net',
     stats: [
-      { id: 'volley', name: 'Volley', of: shot('volley') },
-      { id: 'blocking', name: 'Blocking', of: ({ a, q }) => a.net + q.blocking },
-      { id: 'drop', name: 'Drop shot', of: shot('drop') },
-      { id: 'bandeja', name: 'Bandeja', of: shot('bandeja') },
-      { id: 'vibora', name: 'Víbora', of: shot('vibora') },
-      { id: 'rulo', name: 'Rulo', of: shot('rulo') },
-      { id: 'smash', name: 'Smash', of: shot('smash') },
-      { id: 'kick', name: 'Kick smash', of: shot('kick') },
+      { id: 'volley', name: 'Volley', of: shot('volley'), attribute: 'net', quality: 'volley' },
+      { id: 'blocking', name: 'Blocking', of: ({ a, q }) => a.net + q.blocking, quality: 'blocking' },
+      { id: 'drop', name: 'Drop shot', of: shot('drop'), quality: 'drop' },
+      { id: 'bandeja', name: 'Bandeja', of: shot('bandeja'), attribute: 'overhead', quality: 'bandeja' },
+      { id: 'vibora', name: 'Víbora', of: shot('vibora'), quality: 'vibora' },
+      { id: 'rulo', name: 'Rulo', of: shot('rulo'), quality: 'rulo' },
+      { id: 'smash', name: 'Smash', of: shot('smash'), attribute: 'smash', quality: 'smash' },
+      { id: 'kick', name: 'Kick smash', of: shot('kick'), quality: 'kick' },
     ],
   },
   {
     title: 'Serve and return',
     stats: [
-      { id: 'serve', name: 'Serve', of: shot('serve') },
-      { id: 'return', name: 'Return', of: shot('return') },
+      { id: 'serve', name: 'Serve', of: shot('serve'), attribute: 'serve', quality: 'serve' },
+      { id: 'return', name: 'Return', of: shot('return'), quality: 'return' },
     ],
   },
 ];
-const STATS = STAT_GROUPS.flatMap((g) => g.stats);
+export const STATS = STAT_GROUPS.flatMap((g) => g.stats);
+
+/** Everything the stats are made of. */
+export const madeOf = (p: SimPlayer, q = qualitiesOf(p)): Known => ({ a: p.attributes, q, all: ATTRIBUTES.reduce((s, k) => s + p.attributes[k], 0) / ATTRIBUTES.length, gap: p.backhandGap });
 
 /** Every stat of somebody, 0 to 100. */
 export function statsOf(p: SimPlayer): Record<StatId, number> {
-  const known: Known = { a: p.attributes, q: qualitiesOf(p), all: ATTRIBUTES.reduce((s, k) => s + p.attributes[k], 0) / ATTRIBUTES.length, gap: p.backhandGap };
+  const known = madeOf(p);
   return Object.fromEntries(STATS.map(({ id, of }) => [id, Math.round(shown(of(known)))])) as Record<StatId, number>;
 }
 export const statName = (id: StatId): string => STATS.find((s) => s.id === id)!.name;

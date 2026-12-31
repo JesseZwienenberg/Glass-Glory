@@ -3,7 +3,7 @@ import { NOW, Rules } from './craft.ts';
 import { LEVELS } from './levels.ts';
 import { Rng, hash, hashText } from './rng.ts';
 import { flairOf } from './signature.ts';
-import { TRAIT_SPECS, bumpsOf, mannerOf, traitsFor, worthOf, type Trait } from './traits.ts';
+import { TRAIT_SPECS, bumpsOf, mannerOf, strengthOf, traitsFor, worthOf, type Trait } from './traits.ts';
 import { qualitiesOf } from './qualities.ts';
 import { ATTRIBUTES, STYLES, type Attribute, type Attributes, type Plays, type Shot, type SimPlayer, type Side, type Style } from './types.ts';
 
@@ -132,13 +132,13 @@ export function talentOf({ style, traits }: Plays, rating: number, rules: Rules 
 
 /** The other way around: the level that belongs to these attributes, whatever the rating says. */
 export function levelOf(attributes: Attributes, plays: Plays, rules: Rules = NOW): number {
-  const mean = ATTRIBUTES.reduce((s, k) => s + attributes[k], 0) / ATTRIBUTES.length;
   if (plays.traits) {
-    // What a trait is worth changes a little with the level: a few rounds and it is right.
+    // What a trait and an attribute are worth changes a little with the level: a few rounds and it is right.
     let level = 5;
-    for (let round = 0; round < 12; round++) level += (attributeLevel(level) + talentOf(plays, level) - mean) / PER_LEVEL;
+    for (let round = 0; round < 16; round++) level += (0.8 * (attributeLevel(level) + talentOf(plays, level) - strengthOf(attributes, level))) / PER_LEVEL;
     return level;
   }
+  const mean = ATTRIBUTES.reduce((s, k) => s + attributes[k], 0) / ATTRIBUTES.length;
   // The average is a straight line in the level, so two points are enough to read it backwards.
   const at = (level: number): number => attributeLevel(level) + talentOf(plays, level, rules);
   return (at(0) - mean) / (at(0) - at(1));
@@ -166,13 +166,15 @@ const clamp = (v: number): number => Math.max(1, Math.min(99, v));
 export const raised = (a: Attributes, by: number): Attributes =>
   Object.fromEntries(ATTRIBUTES.map((k) => [k, Math.round(clamp(a[k] + by) * 10) / 10])) as Attributes;
 
+const asAttributes = (list: readonly number[]): Attributes => Object.fromEntries(ATTRIBUTES.map((k, i) => [k, list[i]!])) as Attributes;
+
 export function attributesFor(rating: number, plays: Plays, seed: number, rules: Rules = NOW): Attributes {
   const rng = new Rng(hash(seed, 11));
   const more = plays.traits ? bumpsOf(plays.traits, 'attributes') : STYLE_SPECS[plays.style].attributes;
   const base = attributeLevel(rating) + talentOf(plays, rating, rules);
   const raw = ATTRIBUTES.map((k) => (more[k] ?? 0) + rng.tri() * 9);
   // Luck moves talent from one place to another, but never makes the player better overall.
-  const mean = raw.reduce((s, v) => s + v, 0) / raw.length;
+  const mean = plays.traits ? strengthOf(asAttributes(raw), rating) : raw.reduce((s, v) => s + v, 0) / raw.length;
   const out = {} as Attributes;
   ATTRIBUTES.forEach((k, i) => {
     out[k] = Math.round(clamp(base + raw[i]! - mean) * 10) / 10;
@@ -218,10 +220,9 @@ export function knownAs(p: SimPlayer, traits: readonly Trait[], reshaped = true)
   const level = levelOf(p.attributes, { style: p.style });
   const less = STYLE_SPECS[p.style].attributes;
   const more = bumpsOf(traits, 'attributes');
-  const shape = ATTRIBUTES.map((k) => p.attributes[k] + (reshaped ? (more[k] ?? 0) - (less[k] ?? 0) : 0));
-  const mean = shape.reduce((s, v) => s + v, 0) / shape.length;
-  const off = attributeLevel(level) + talentOf({ style: p.style, traits }, level) - mean;
-  return { ...p, traits, attributes: raised(Object.fromEntries(ATTRIBUTES.map((k, i) => [k, shape[i]!])) as Attributes, off) };
+  const shape = asAttributes(ATTRIBUTES.map((k) => p.attributes[k] + (reshaped ? (more[k] ?? 0) - (less[k] ?? 0) : 0)));
+  const off = attributeLevel(level) + talentOf({ style: p.style, traits }, level) - strengthOf(shape, level);
+  return { ...p, traits, attributes: raised(shape, off) };
 }
 
 /** Somebody without any profile: every attribute at the level's average. */

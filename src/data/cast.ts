@@ -21,11 +21,10 @@ export interface Person {
   traits: readonly Trait[];
   body: Body;
   /**
-   * Attribute points on top of what the level gives, at levels 0, 2 and 8, because the draw was kinder to one than to another:
-   * with these every pair is an even match for me and my partner, at every level. The very best need a number of their own,
-   * because at level 0 the smashes that leave the court change what a style is worth. Measured with `form.sh` from the levels checks, over all my styles.
+   * Attribute points on top of what the level gives, at levels 0, 2, 5 and 8, because two players of one level are never exactly as good together as two others: with these every pair is an even match
+   * for me and my partner, at every level. Measured with `form.sh` from the traits checks, over ten kinds of player that I can be.
    */
-  form?: readonly [number, number, number];
+  form?: readonly [number, number, number, number];
 }
 
 /** Without a colour, hair and skin are what they are on the picture of the face. Which faces there are: `faces.ts`. */
@@ -41,7 +40,7 @@ export const YOU: Body = body({ face: 'm01', manner: 'easy', girth: 0.94, headba
 export const meAs = (body: Partial<Body>): Body => ({ ...YOU, ...(body.hair && !body.face ? { face: undefined, woman: undefined } : {}), ...body });
 
 export const PARTNER: Person = {
-  id: 'milan-de-wit', name: 'Milan', side: 'right', style: 'netHunter', traits: ['tapOutMerchant', 'smasher'], form: [-2.4, -2.65, -3.3],
+  id: 'milan-de-wit', name: 'Milan', side: 'right', style: 'netHunter', traits: ['tapOutMerchant', 'smasher'], form: [-1.9, 0.8, 1.35, 3.1],
   body: body({ face: 'm13', manner: 'swagger', height: 2.07, girth: 1.12, shoulders: 1.14, belly: 0.25 }),
 };
 
@@ -59,29 +58,29 @@ export const RIVALS: Rivals[] = [
   {
     id: 'bar', title: 'The bar committee', line: 'Here for the third half. Do not underestimate the lob.', chemistry: 0.9,
     players: [
-      { id: 'wim-blom', name: 'Wim', side: 'left', style: 'lobber', traits: ['lobber', 'stationary'], form: [-2.7, -2.45, -2.6], body: body({ face: 'm07', manner: 'heavy', height: 1.84, girth: 1.32, shoulders: 1.08, belly: 1, shoes: '#ff5a36', racketFace: '#2f6bff', stoop: 0.1, stance: 1.3 }) },
-      { id: 'ruben-kok', name: 'Ruben', side: 'right', style: 'bomber', traits: ['smasher', 'hardHitter'], form: [-2.7, -2.45, -2.6], body: body({ face: 'm15', manner: 'proud', height: 2.0, girth: 1.26, shoulders: 1.2, belly: 0.6, racketFace: '#ff5a36', stoop: 0.05, stance: 1.2 }) },
+      { id: 'wim-blom', name: 'Wim', side: 'left', style: 'lobber', traits: ['lobber', 'stationary'], form: [1.25, -1, -1.6, -0.6], body: body({ face: 'm07', manner: 'heavy', height: 1.84, girth: 1.32, shoulders: 1.08, belly: 1, shoes: '#ff5a36', racketFace: '#2f6bff', stoop: 0.1, stance: 1.3 }) },
+      { id: 'ruben-kok', name: 'Ruben', side: 'right', style: 'bomber', traits: ['smasher', 'hardHitter'], form: [1.25, -1, -1.6, -0.6], body: body({ face: 'm15', manner: 'proud', height: 2.0, girth: 1.26, shoulders: 1.2, belly: 0.6, racketFace: '#ff5a36', stoop: 0.05, stance: 1.2 }) },
     ],
   },
   {
     id: 'tennis', title: 'Straight from tennis', line: 'Heavy drives, new shoes, and a deep mistrust of glass.', chemistry: 0.4,
     players: [
-      { id: 'sanne-vos', name: 'Sanne', side: 'left', style: 'exTennis', traits: ['tennisPlayer', 'serviceMaster'], form: [-1.1, -0.15, -1.2], body: body({ face: 'w01', manner: 'proud', height: 1.88, girth: 0.86, shoulders: 0.88, skirt: true, racketFace: '#e6f23c', stoop: 0.02, stance: 0.95 }) },
-      { id: 'joost-prins', name: 'Joost', side: 'right', style: 'exTennis', traits: ['tennisPlayer', 'flatOverhead', 'glassShy'], form: [-1.1, -0.15, -1.2], body: body({ face: 'm16', manner: 'cool', height: 2.05, girth: 0.92, shoulders: 1.05, cap: '#f3f6fb', racketFace: '#7fd4c1', stoop: 0, stance: 1 }) },
+      { id: 'sanne-vos', name: 'Sanne', side: 'left', style: 'exTennis', traits: ['tennisPlayer', 'serviceMaster'], form: [-1.35, 0.4, 0.3, 0.5], body: body({ face: 'w01', manner: 'proud', height: 1.88, girth: 0.86, shoulders: 0.88, skirt: true, racketFace: '#e6f23c', stoop: 0.02, stance: 0.95 }) },
+      { id: 'joost-prins', name: 'Joost', side: 'right', style: 'exTennis', traits: ['tennisPlayer', 'flatOverhead', 'glassShy'], form: [-1.35, 0.4, 0.3, 0.5], body: body({ face: 'm16', manner: 'cool', height: 2.05, girth: 0.92, shoulders: 1.05, cap: '#f3f6fb', racketFace: '#7fd4c1', stoop: 0, stance: 1 }) },
     ],
   },
   {
     id: 'thursday', title: 'Thursday night, court 3', line: 'Same court, same time, eleven years. They no longer need to talk.', chemistry: 1,
     players: [
-      { id: 'anouk-bos', name: 'Anouk', side: 'left', style: 'magician', traits: ['flair', 'dropshotKing'], form: [-3.45, -2.2, -0.7], body: body({ face: 'w05', manner: 'cool', height: 1.82, girth: 0.92, shoulders: 0.9, racketFace: '#ff9ac1', stoop: 0.05, stance: 1.1 }) },
-      { id: 'koen-smit', name: 'Koen', side: 'right', style: 'wall', traits: ['wall', 'tame'], form: [-3.45, -2.2, -0.7], body: body({ face: 'm08', manner: 'heavy', height: 1.93, girth: 1.08, shoulders: 1.02, belly: 0.35, racketFace: '#f3f6fb', stoop: 0.09, stance: 1.25 }) },
+      { id: 'anouk-bos', name: 'Anouk', side: 'left', style: 'magician', traits: ['flair', 'dropshotKing'], form: [-1, -0.75, 0.2, -0.95], body: body({ face: 'w05', manner: 'cool', height: 1.82, girth: 0.92, shoulders: 0.9, racketFace: '#ff9ac1', stoop: 0.05, stance: 1.1 }) },
+      { id: 'koen-smit', name: 'Koen', side: 'right', style: 'wall', traits: ['wall', 'tame'], form: [-1, -0.75, 0.2, -0.95], body: body({ face: 'm08', manner: 'heavy', height: 1.93, girth: 1.08, shoulders: 1.02, belly: 0.35, racketFace: '#f3f6fb', stoop: 0.09, stance: 1.25 }) },
     ],
   },
   {
     id: 'youth', title: 'The youth plan', line: 'Seventeen, tireless, and annoyingly polite.', chemistry: 0.6,
     players: [
-      { id: 'lotte-kuiper', name: 'Lotte', side: 'left', style: 'counterpuncher', traits: ['quick', 'counterpuncher'], form: [-0.4, 0.15, -0.3], body: body({ face: 'w02', manner: 'lively', height: 1.8, girth: 0.82, shoulders: 0.86, skirt: true, racketFace: '#59e0ff', stoop: 0.03, stance: 1.15 }) },
-      { id: 'daan-visser', name: 'Daan', side: 'right', style: 'netHunter', traits: ['netRusher', 'aggressive'], form: [-0.4, 0.15, -0.3], body: body({ face: 'm11', manner: 'proud', height: 1.96, girth: 0.86, shoulders: 0.98, headband: '#0f1c3a', racketFace: '#ff5a36', stoop: 0.02, stance: 1.05 }) },
+      { id: 'lotte-kuiper', name: 'Lotte', side: 'left', style: 'counterpuncher', traits: ['quick', 'counterpuncher'], form: [1.2, 1.25, 1.15, 0.95], body: body({ face: 'w02', manner: 'lively', height: 1.8, girth: 0.82, shoulders: 0.86, skirt: true, racketFace: '#59e0ff', stoop: 0.03, stance: 1.15 }) },
+      { id: 'daan-visser', name: 'Daan', side: 'right', style: 'netHunter', traits: ['netRusher', 'aggressive'], form: [1.2, 1.25, 1.15, 0.95], body: body({ face: 'm11', manner: 'proud', height: 1.96, girth: 0.86, shoulders: 0.98, headband: '#0f1c3a', racketFace: '#ff5a36', stoop: 0.02, stance: 1.05 }) },
     ],
   },
 ];
