@@ -80,8 +80,8 @@ export interface Figure {
   few: THREE.BufferGeometry;
   skeleton: THREE.Skeleton;
   bones: THREE.Bone[];
-  /** What is on their face, from 0 to 1 for each of the `MOODS`, and how many metres the furthest corner goes for each. */
-  mood: THREE.Vector2; moves: THREE.Vector2;
+  /** What is on their face, from 0 to 1 for each of the `MOODS`, and last how far the hand without the racket is closed. And how many metres the furthest corner goes for each. */
+  mood: THREE.Vector3; moves: THREE.Vector3;
   /** How they walk and run. */
   gait: Gait;
   /** What hangs loose on them. */
@@ -576,7 +576,7 @@ export function buildFigure(look: Look, left = false): Figure {
 
   const g = new THREE.BufferGeometry();
   // For each mood where the corners of the face go, and how much further they look another way then.
-  const moves = new THREE.Vector2();
+  const moves = new THREE.Vector3();
   {
     const [a, b] = range(head);
     const tris = index.slice(solid);
@@ -605,6 +605,27 @@ export function buildFigure(look: Look, left = false): Figure {
       g.setAttribute(`${mood}Go`, new THREE.BufferAttribute(go, 4, true));
       g.setAttribute(`${mood}Turn`, new THREE.BufferAttribute(turn, 4, true));
     });
+  }
+  {
+    // The hand without the racket closes into a fist.
+    const way = from.grips[left ? 'R' : 'L'];
+    const size = way.size * (look.height * 0.955) / from.joints.crown![1];
+    moves.z = size;
+    const [go, turn] = [new Int8Array(4 * count), new Int8Array(4 * count)];
+    const hand: number[] = [];
+    for (let i = 0; i < src.length; i++) if (src[i]! >= way.from && src[i]! < way.from + way.n) hand.push(i);
+    const its = new Set(hand);
+    const tris: number[] = [];
+    for (let i = 0; i < solid; i += 3) if (its.has(index[i]!) || its.has(index[i + 1]!) || its.has(index[i + 2]!)) tris.push(index[i]!, index[i + 1]!, index[i + 2]!);
+    const there = pos.slice();
+    for (const i of hand) for (let c = 0; c < 3; c++) {
+      go[4 * i + c] = way.at[3 * (src[i]! - way.from) + c]!;
+      there[3 * i + c]! += (go[4 * i + c]! / 127) * size;
+    }
+    const [now, then] = [normals(pos, tris, welds), normals(there, tris, welds)];
+    for (const i of hand) for (let c = 0; c < 3; c++) turn[4 * i + c] = Math.round(63.5 * (then[3 * i + c]! - now[3 * i + c]!));
+    g.setAttribute('fistGo', new THREE.BufferAttribute(go, 4, true));
+    g.setAttribute('fistTurn', new THREE.BufferAttribute(turn, 4, true));
   }
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
@@ -640,7 +661,7 @@ export function buildFigure(look: Look, left = false): Figure {
     return bone;
   });
   const skeleton = new THREE.Skeleton(bones, restFrames(rest, left).map((m) => m.invert()));
-  return { look, face, dims, geometry: g, few, skeleton, bones, mood: new THREE.Vector2(), moves, gait: new Gait(isWoman(look)), drape: new Drape(loose, skeleton.boneInverses) };
+  return { look, face, dims, geometry: g, few, skeleton, bones, mood: new THREE.Vector3(), moves, gait: new Gait(isWoman(look)), drape: new Drape(loose, skeleton.boneInverses) };
 }
 
 const FRONT = V(0, 0.15, 1);

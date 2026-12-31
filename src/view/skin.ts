@@ -131,11 +131,15 @@ export interface Wardrobe { body: THREE.MeshStandardMaterial; head: THREE.MeshSt
 export function wardrobe({ look, face, mood, moves }: Pick<Figure, 'look' | 'face' | 'mood' | 'moves'>): Wardrobe {
   const t = textures();
   const print = look.print ? printTexture(look) : null;
-  const uniforms = { uEdge: { value: t.edge }, uPrint: { value: print ?? t.blank }, uTrim: { value: new THREE.Color(look.trim) }, uCollar: { value: new THREE.Color(look.collar ?? look.shirt) } };
+  const uniforms = { uEdge: { value: t.edge }, uPrint: { value: print ?? t.blank }, uTrim: { value: new THREE.Color(look.trim) }, uCollar: { value: new THREE.Color(look.collar ?? look.shirt) }, uMood: { value: mood }, uMoves: { value: moves } };
   const common = { vertexColors: true, side: THREE.DoubleSide, envMapIntensity: 0.9 } as const;
   // On the picture of the bodies is how light something is compared to its colour, up to twice as much. Another one says how far the hem or the collar is.
   const body = also(world(new THREE.MeshStandardMaterial({ map: t.skin, normalMap: t.folds, ...common }), { still: true }), 'body', (s) => {
     Object.assign(s.uniforms, uniforms);
+    // The hand without the racket closes.
+    s.vertexShader = `attribute vec4 fistGo, fistTurn; uniform vec3 uMood, uMoves;\n${s.vertexShader}`
+      .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal = normalize(objectNormal + 2.0 * uMood.z * fistTurn.xyz);')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed += uMood.z * uMoves.z * fistGo.xyz;');
     s.fragmentShader = `varying vec4 vStuff; varying vec2 vPrint;
       uniform sampler2D uEdge, uPrint; uniform vec3 uTrim, uCollar;\n${s.fragmentShader}`
       .replace('#include <map_fragment>', '#include <map_fragment>\nfloat edge = gl_FrontFacing ? texture2D(uEdge, vMapUv).r : 0.5;')
@@ -170,7 +174,7 @@ export function wardrobe({ look, face, mood, moves }: Pick<Figure, 'look' | 'fac
   // Next to the picture of a face is one of how much of it is hair, and of loose hair how much of it is there.
   const head = also(world(new THREE.MeshStandardMaterial({ map: p.map, normalMap: p.folds, normalScale: new THREE.Vector2(0.55, 0.55), alphaTest: 0.45, alphaToCoverage: true, ...common }), { still: true }), 'head', (s) => {
     Object.assign(s.uniforms, own);
-    s.vertexShader = `attribute vec4 joyGo, joyTurn, strainGo, strainTurn; uniform vec2 uMood, uMoves;\n${s.vertexShader}`
+    s.vertexShader = `attribute vec4 joyGo, joyTurn, strainGo, strainTurn; uniform vec3 uMood, uMoves;\n${s.vertexShader}`
       .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal = normalize(objectNormal + 2.0 * (uMood.x * joyTurn.xyz + uMood.y * strainTurn.xyz));')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed += uMood.x * uMoves.x * joyGo.xyz + uMood.y * uMoves.y * strainGo.xyz;')
       // It gets light in a mouth that opens.

@@ -10,7 +10,7 @@ import { decide } from '../sim/policy.ts';
 import { Rally, newChoice, type Choice, type Reason } from '../sim/rally.ts';
 import { addPoint, cloneScore, currentServer, type Score } from '../sim/score.ts';
 import type { Shot } from '../sim/types.ts';
-import { call, claim, comingUp, expect, headed, newFilm, shoot, shootAgain, steer, turn, waits, wander, type Film, type Stroke } from './film.ts';
+import { call, claim, comingUp, expect, headed, newFilm, overFor, shoot, shootAgain, steer, turn, waits, wander, type Film, type Stroke } from './film.ts';
 import { WHENS, chancesOf, easiestOf, usualLine, whenOf, worthWaiting, type Chance, type When } from './options.ts';
 
 /** Somebody steered me: when, in seconds after the hit, the place I went to from then on, and the share of my speed if I didn't run. */
@@ -305,10 +305,10 @@ export class Session {
     return r.over || this.swinging ? -1 : r.hitter;
   }
 
-  /** Who runs for a ball that is on its way out or that nobody gets, as long as that cannot be seen at film time `t`, or -1. */
+  /** Who runs for a ball that is on its way out or that nobody gets, as long as they cannot see that at film time `t`, or -1. */
   chaser(t: number): number {
     const { over } = this.film!;
-    return over && this.moment().kind === 'done' && t < over.at ? over.chaser : -1;
+    return over && over.chaser >= 0 && this.moment().kind === 'done' && t < overFor(this.film!, over.chaser) ? over.chaser : -1;
   }
 
   /** The ways to take this ball that I let go by. */
@@ -452,11 +452,11 @@ export class Session {
 
   /**
    * I call out to my partner at film time `t`: we both go up, we both stay back, or we change sides. False when it makes no sense: time stands
-   * still, or the ball is dead.
+   * still, or the ball is dead, or we can see already that the point is ours.
    */
   call(t: number, what: Shout): boolean {
     const r = this.rally;
-    if (!r || this.waiting || (this.moment().kind === 'done' && t >= this.film!.over!.at)) return false;
+    if (!r || this.waiting || (this.moment().kind === 'done' && t >= overFor(this.film!, this.me))) return false;
     // They know, and whoever is impatient doesn't want to take it back.
     if (what === 'swap' && this.agreed.waits) return true;
     // While I swing or somebody is about to serve, it is about the ball after that.
