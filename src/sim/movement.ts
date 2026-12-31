@@ -524,6 +524,12 @@ function bodyAtEase(b: Body, dt: number, over: number, out: Spot): Spot {
     out.y = b.y + b.vy * glide + wy * on + ny * s;
     out.vx = nx * v + wx * was * was;
     out.vy = ny * v + wy * was * was;
+    // And not into the net, see `brake`.
+    const side = Math.sign(b.y);
+    if (b.whole && out.y * side < CLOSE) {
+      out.y = CLOSE * side;
+      out.vy = 0;
+    }
   } else {
     // Before `Rules.Stride` it took them there and back again.
     const had = b.delay > 0 ? easesOff(b) : 1;
