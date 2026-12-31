@@ -1,5 +1,6 @@
 /** What a body is doing: its swings as a few poses each, and where it turns and looks. `pose.ts` makes a body of it. */
 import { Kind, type Contact } from '../sim/contact.ts';
+import { tapAim } from '../sim/shots.ts';
 import type { Shot } from '../sim/types.ts';
 import type { Trick } from '../match/tricks.ts';
 import type { Foot } from './feet.ts';
@@ -13,7 +14,7 @@ import { Mien } from './mien.ts';
 import { LASTS, muchOf, type Landing } from './take.ts';
 import { TAKES } from './takes.ts';
 
-export type SwingKind = 'fh' | 'bh' | 'lob' | 'bhlob' | 'dig' | 'bhdig' | 'vol' | 'bhvol' | 'bandeja' | 'vibora' | 'rulo' | 'overhead' | 'kick' | 'serve' | 'boast' | 'bhboast' | 'under' | 'tweener' | 'back' | 'tapout' | 'touch' | 'hook' | 'bhhook' | 'block' | 'bhblock' | 'feed' | 'tap';
+export type SwingKind = 'fh' | 'bh' | 'lob' | 'bhlob' | 'dig' | 'bhdig' | 'vol' | 'bhvol' | 'bandeja' | 'vibora' | 'rulo' | 'overhead' | 'kick' | 'serve' | 'boast' | 'bhboast' | 'under' | 'tweener' | 'back' | 'tapout' | 'fhtap' | 'touch' | 'hook' | 'bhhook' | 'block' | 'bhblock' | 'feed' | 'tap';
 export type N3 = [number, number, number];
 /** Hands in metres for a 1.8 m player (x = left, y = up, z = forward). */
 export interface Key {
@@ -164,7 +165,7 @@ const FUN: Record<Exclude<SwingKind, 'kick' | 'rulo'>, Swinging> = {
       { u: 0.44, r: [-0.16, 0.92, 0.5], d: [0.05, -0.1, 0.95], l: [0.4, 1.08, 0.3], twist: -0.05, pitch: 0.3, low: 0.14, wide: 0.06 },
     ],
   },
-  // Out of a jump, with the back of the hand: from behind the head over the ball, and down.
+  // Right behind the net, with the back of the hand: from behind the head over the ball, and down. For a ball that goes out on the side of the racket: see `across`.
   tapout: {
     prep: [
       { u: -0.46, r: [0.2, 1.42, 0.24], d: [0.45, 0.75, -0.3], l: [0.36, 1.35, 0.26], twist: 0.7, pitch: 0.04, low: 0.2 },
@@ -176,7 +177,19 @@ const FUN: Record<Exclude<SwingKind, 'kick' | 'rulo'>, Swinging> = {
       { u: 0.36, r: [-0.34, 1.12, 0.42], d: [-0.4, 0.15, 0.8], l: [0.42, 1.1, 0.12], twist: -0.2, pitch: 0.24, low: 0.18 },
     ],
   },
-  // The same jump, and just too late: the racket only gets in the way of it, as far up as the arm goes.
+  // The same with the forehand, for a ball that goes out on the side of the free hand: the racket comes over the ball and down across the body.
+  fhtap: {
+    prep: [
+      { u: -0.46, r: [-0.34, 1.46, 0.1], d: [-0.12, 0.92, -0.3], l: [0.14, 1.5, 0.4], twist: -0.7, pitch: 0.02, low: 0.2 },
+      { u: -0.15, r: [-0.34, 1.74, -0.08], d: [0.1, 0.35, -0.9], l: [0.24, 1.72, 0.34], twist: -0.85, pitch: -0.12, low: 0.02 },
+    ],
+    hit: { d: [-0.12, 0.88, 0.42], l: [0.36, 1.25, 0.2], twist: -0.15, pitch: 0.06, low: 0 },
+    after: [
+      { u: 0.13, r: [0.06, 1.6, 0.6], d: [0.25, -0.2, 0.95], l: [0.38, 1.1, 0.15], twist: 0.25, pitch: 0.2, low: 0 },
+      { u: 0.36, r: [0.3, 1.1, 0.42], d: [0.45, 0.1, 0.8], l: [0.36, 1.05, 0.08], twist: 0.45, pitch: 0.24, low: 0.18 },
+    ],
+  },
+  // A jump, and just too late: the racket only gets in the way of it, as far up as the arm goes.
   touch: {
     prep: [
       { u: -0.42, r: [0.05, 1.45, 0.3], d: [0.2, 0.9, 0.1], l: [0.36, 1.3, 0.24], twist: 0.45, pitch: 0.06, low: 0.18 },
@@ -319,10 +332,14 @@ export const jumpsOn = (contact: Key, { prep, after, hit }: Swinging): Swinging 
 const NO_SWING = 0.55;
 const AT_FEET = 0.4;
 
-/** From this high on, in metres, a ball right behind the net is hit from above. */
-const SMASHED = 1.95;
-/** The swing that goes with a shot, from the ball it is played on. */
-export function swingOf(shot: Shot, c: Contact, trick: Trick | null = null): SwingKind {
+/**
+ * Whether a ball that is tapped out from here goes across the body, to the side of the free hand (`left`: they hold the racket in that one). It always leaves
+ * over the side that is nearest, so the place on the court says which hand it is and not where the ball comes: a forehand goes across, a backhand to the side
+ * of the racket. The other way around the ball goes against the swing.
+ */
+export const across = (c: Contact, left: boolean): boolean => (tapAim(c)[0] > c.x) === (c.y > 0) !== left;
+/** The swing that goes with a shot, from the ball it is played on, for somebody with the racket in the right hand or in the `left` one. */
+export function swingOf(shot: Shot, c: Contact, trick: Trick | null = null, left = false): SwingKind {
   if (trick === 'under' || trick === 'tweener' || trick === 'back') return trick;
   switch (shot) {
     case 'serve': return 'serve';
@@ -330,8 +347,8 @@ export function swingOf(shot: Shot, c: Contact, trick: Trick | null = null): Swi
     case 'kick': case 'bandeja': case 'vibora': case 'rulo': return shot;
     // Turned around, a ball on the side of the racket is on the other one.
     case 'boast': return c.forehand ? 'bhboast' : 'boast';
-    // Stepped in for a weak ball: with the forehand it is a short smash, or a volley down when it isn't that high.
-    case 'tapout': return c.kind === Kind.Tap && c.forehand ? (c.z > SMASHED ? 'overhead' : 'vol') : shot;
+    // No smash: that goes through the net from this close, and some of them brush the ball to the other side first.
+    case 'tapout': return across(c, left) ? 'fhtap' : shot;
     case 'tweener': case 'touch': return shot;
     case 'hook': return c.forehand ? 'hook' : 'bhhook';
     case 'lob': return c.kind === Kind.Overhead ? 'bandeja' : c.forehand ? 'lob' : 'bhlob';
@@ -367,6 +384,7 @@ const OFFSET: Record<SwingKind, P2> = {
   tweener: { x: 0, z: -0.06 },
   back: { x: 0.44, z: -0.12 },
   tapout: { x: 0.14, z: 0.5 },
+  fhtap: { x: -0.2, z: 0.46 },
   touch: { x: 0.02, z: 0.52 },
   hook: { x: -0.26, z: 0.84 },
   bhhook: { x: 0.2, z: 0.84 },
