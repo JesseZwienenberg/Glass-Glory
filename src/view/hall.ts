@@ -4,7 +4,7 @@ import { Reflector } from 'three/addons/objects/Reflector.js';
 import { glassRects, lines, meshRects, netPosts, netSheet, netTape, onWall, panes, steel, wireTexture, type Steel, type Wall } from './court.ts';
 import type { CourtId } from '../data/courts.ts';
 import { figureMesh, type Figure } from './figure.ts';
-import { HALF_LENGTH, HALF_WIDTH } from '../sim/court.ts';
+import { HALF_LENGTH, HALF_WIDTH, netHeight } from '../sim/court.ts';
 import { CALM_GLSL, glowTexture, shared, world } from './fx.ts';
 import { buildLamplight, shaded } from './lamplight.ts';
 import { endBit, lampBit, type Side } from './solids.ts';
@@ -254,7 +254,27 @@ export function buildHall(scene: THREE.Scene, renderer: THREE.WebGLRenderer): Ha
   net.renderOrder = 7;
   let hangs = true;
   scene.add(net, new THREE.Mesh(netTape(), world(tape)));
-  scene.add(new THREE.Mesh(netPosts(), steelMat));
+  // Letters on the net, once for each side of it. They are on the same sheet, so they give along with it.
+  const prints = [THREE.FrontSide, THREE.BackSide].map((side) => {
+    const m = new THREE.Mesh(net.geometry, world(new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.38, side, depthWrite: false })));
+    m.renderOrder = 7;
+    m.visible = false;
+    scene.add(m);
+    return m;
+  });
+  const print = (map: THREE.Texture | undefined): void => prints.forEach((m, i) => {
+    m.material.map?.dispose();
+    m.material.map = null;
+    m.visible = !!map;
+    if (!map) return;
+    const own = map.clone();
+    own.repeat.set((i ? -1 : 1) / (2 * HALF_WIDTH), 1 / netHeight(0));
+    own.offset.x = 0.5;
+    m.material.map = own;
+    m.material.needsUpdate = true;
+  });
+  const postMat = world(new THREE.MeshStandardMaterial());
+  scene.add(new THREE.Mesh(netPosts(), postMat));
 
   const weather = buildWeather(scene);
   // Players have a soft shadow for every lamp. In a mirror nobody sees more than their colours.
@@ -289,11 +309,14 @@ export function buildHall(scene: THREE.Scene, renderer: THREE.WebGLRenderer): Ha
     line.material.color.set(v.line.color);
     line.material.emissive.set(v.line.emissive);
     line.material.emissiveIntensity = v.line.glow;
-    for (const m of [steelMat, ...Object.values(thinSteel)]) {
+    for (const m of [steelMat, postMat, ...Object.values(thinSteel)]) {
       m.color.set(v.steel.color);
       m.metalness = v.steel.metalness;
       m.roughness = v.steel.roughness;
     }
+    if (v.posts) postMat.color.set(v.posts);
+    print(v.print);
+    v.print?.dispose();
     for (const w of Object.values(wires)) w.color.set(v.wire.color);
     for (const m of mirrorMats) (m.uniforms.color!.value as THREE.Color).set(v.glass);
     (nearGlass.material.uniforms.color!.value as THREE.Color).set(v.glass);
@@ -425,7 +448,7 @@ export function buildHall(scene: THREE.Scene, renderer: THREE.WebGLRenderer): Ha
       }
       for (const wall of ['left', 'right'] as const) nearFrames[wall].material = f.roams ? thinSteel[wall] : thinSteel.near;
       nearGlass.material.uniforms.o!.value = 1 - 0.8 * hide;
-      venue!.update?.(hide);
+      venue!.update?.(hide, eye);
       // The lamps closest to a high camera would hang in front of whoever runs there.
       const lit = Math.max(1e-3, 1 - f.beside);
       unseen = 0;
