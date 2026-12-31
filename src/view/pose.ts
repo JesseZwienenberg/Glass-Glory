@@ -5,12 +5,13 @@
  */
 import * as THREE from 'three';
 import { GATE, HALF_LENGTH, HALF_WIDTH } from '../sim/court.ts';
+import { STRADDLES, astride, givesWay, straddles, type Parts } from './dodge.ts';
 import { moveFeet, type Coming, type Dancing, type Hip, type Place } from './feet.ts';
 import { B, holds, inside, orient, other, type Dims, type Figure, type Joints } from './figure.ts';
 import type { Grip } from './handing.ts';
 import { farTo, lungeSteps, lungeSwing, lungeWay } from './lunge.ts';
 import { ACTS, type Act } from './manner.ts';
-import { ABOVE, AWAY, DOWN, OVER, CARRIED, CARRY, NECK, RAISED, READY, RELAXED, SET, SHORT, SLUMP, SPIN, SPLIT_FROM, SPLIT_TOP, SWINGS, TOGETHER, UP, JUMPS_UP, downTo, jumpsOn, meets, tapsOn, upTo, type Cue, type Key, type N3, type Puppet, type Reaching, type Sides, type Swing, type SwingKind, type Swinging } from './motion.ts';
+import { ABOVE, AWAY, DOWN, OVER, CARRIED, CARRY, NECK, RAISED, READY, RELAXED, SET, SHORT, SLUMP, SPIN, SPLIT_FROM, SPLIT_TOP, SWINGS, TOGETHER, UP, JUMPS_UP, downTo, further, jumpsOn, meets, tapsOn, upTo, type Cue, type Key, type N3, type Puppet, type Reaching, type Sides, type Swing, type SwingKind, type Swinging } from './motion.ts';
 import { hurried, hurryFor, punchFor, punchOf, punches } from './punch.ts';
 import { baseYaw, mix, smooth, wrap, type P2 } from './space.ts';
 import { ALERT, PRO, SERVER, dip } from './strokes.ts';
@@ -79,6 +80,10 @@ const SWERVES = 45;
  * radians, and how much further it may be to the outside than to the inside; how quickly, and how many seconds around the hit.
  */
 const YIELDS = { room: 0.17, most: 1, rather: 0.5, quick: 22, around: 0.22 } as const;
+/** Of every metre that the trunk makes room, how much the hips do, and how many radians the back bends. */
+const SWAYS = { hips: 0.45, back: 1.6 } as const;
+/** So many seconds ahead a knee knows where a ball goes by. */
+const KNEES_SEE = 0.12;
 /** So many seconds ahead it looks at where the knees are. */
 const KNEES_IN = 0.045;
 /** The middle of the chest, for a body of 1.8 m: hands go around it, and not through it. */
@@ -464,13 +469,46 @@ function foresee(f: Figure, p: Puppet, a: Cue): void {
   }
 }
 
+/** Works out beforehand where the trunk, an arm or the racket is in the way of a ball that goes by, and how far it has to make room for that. */
+function looksOut(f: Figure, p: Puppet, a: Cue): void {
+  const { aways } = p;
+  const { past, path } = a;
+  if (!(p.dt > 0)) return;
+  const [now, soon] = past ? [past(0), past(0.01)] : [];
+  if (now && soon) aways.flies.set(soon.x - now.x, soon.y - now.y, soon.z - now.z).normalize();
+  for (let n = Math.ceil(a.t / LOOKS.every); past && path && n * LOOKS.every < a.t + LOOKS.sees[0]; n++) {
+    const u = n * LOOKS.every - a.t;
+    // Again when it comes nearer: by then it is clearer how they will stand.
+    const seen = LOOKS.sees.findLastIndex((q) => u < q);
+    if ((aways.rooms.get(n)?.seen ?? -1) >= seen) continue;
+    const at = past(u);
+    const by = path(u);
+    if (!at || Math.hypot(at.x - a.x - by.x, at.z - a.z - by.z) > LOOKS.near || at.y > 2.6) continue;
+    const then: Puppet = Object.assign(Object.create(Object.getPrototypeOf(p) as object) as Puppet, p, {
+      dt: 0, turn: p.soon(u), sides: [new Map(), new Map()] satisfies Puppet['sides'], holds: [...p.holds], clear: { is: { ...p.clear.is }, by: { ...p.clear.by } },
+    });
+    pose(f, then, { ...a, t: a.t + u, x: a.x + by.x, z: a.z + by.z }, false, (parts, local) => {
+      const balls = [-0.5, -0.25, 0, 0.25, 0.5].flatMap((q) => {
+        const [b, me] = [past(u + q * LOOKS.every), path(u + q * LOOKS.every)];
+        return b ? [V(...local({ x: b.x - me.x + by.x, y: b.y, z: b.z - me.z + by.z }))] : [];
+      });
+      const hit = a.swings.reduce((least, s) => (s.t > a.t && s.from === undefined ? Math.min(least, s.t - a.t - u) : least), 9);
+      if (balls.length > 1) aways.add(n, givesWay(parts, balls, f.dims.s, hit), seen);
+    });
+  }
+  aways.goOn(a.t, p.dt, LOOKS.every);
+}
+/** How often that is looked at and how many seconds before. And how near the ball is then, in metres. */
+const LOOKS = { every: 0.025, sees: [0.27, 0.16, 0.08], near: 1.35 } as const;
+
 export function poseFigure(f: Figure, p: Puppet, a: Cue): void {
   foresee(f, p, a);
+  looksOut(f, p, a);
   pose(f, p, a, false);
 }
 
-/** `asks`: only how much further than by themselves the hips have to go for the ball at this moment. */
-function pose(f: Figure, p: Puppet, a: Cue, asks: boolean): Reaching['to'] {
+/** `asks`: only how much further than by themselves the hips have to go for the ball at this moment. `tells`: only where everything is then. */
+function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts, local: (at: Swing['at']) => N3) => void): Reaching['to'] {
   const D: Dims = f.dims;
   const { rest } = D;
   const { t, five } = a;
@@ -580,6 +618,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean): Reaching['to'] {
       off.x = mix(off.x, best.r[0] * D.s + d.x * D.sweet, skill);
       off.z = mix(off.z, best.r[2] * D.s + d.z * D.sweet, skill);
     }
+    if (s.far) Object.assign(off, further(off, s.far));
     const armLen = (D.upper + D.fore) * 0.985 + D.fist * 0.7;
     const grip: N3 = [off.x - d.x * D.sweet, s.at.y - d.y * D.sweet, off.z - d.z * D.sweet];
     // Whoever had hardly any time for a ball that they don't get, gets even less close to it.
@@ -820,7 +859,8 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean): Reaching['to'] {
   const crouch = key.low * (1 - rules * run * (1 - inSwing) * mix(0.25, 0.7, forward));
   const braking = clamp(-(lpx * lvx + lpz * lvz) / Math.max(0.5, speed), 0, 9);
   const wish = (crouch + SPLIT.deep * split + extraLow + rules * (0.02 * run + 0.011 * braking * (1 - inSwing))) * D.s - breathe * 0.003 * (1 - run)
-    - (g.hips[1]! * legs + idle[1]! * wait + mix(0.011, 0.02, a.skill) * lively * Math.abs(Math.sin(beat))) * D.s;
+    - (g.hips[1]! * legs + idle[1]! * wait + mix(0.011, 0.02, a.skill) * lively * Math.abs(Math.sin(beat))) * D.s
+    + (a.astride ? STRADDLES * D.s * astride(a.astride.u) : 0);
   const deepest = (1 - LOWEST) * D.hipY;
   // Not suddenly: the last bit goes slower and slower.
   const wished = wish < 0.7 * deepest ? wish : deepest * (0.7 + 0.3 * Math.tanh((wish / deepest - 0.7) / 0.3));
@@ -891,12 +931,24 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean): Reaching['to'] {
     axis.divideScalar(angle);
     for (const [r, much] of [[rot.chest, 1], [rot.spine, 0.7], [rot.pelvis, 0.35]] as const) r.premultiply(tmp.m.makeRotationAxis(axis, angle * much));
   };
+  /** How far that part of them is out of the way of a ball that goes by. */
+  const aways = (part: 'r' | 'l' | 'trunk', out: THREE.Vector3): THREE.Vector3 => {
+    const { x, y, z } = p.aways.flies;
+    const [lx, lz] = toLocal(x, z);
+    return p.aways.of(part, t, LOOKS.every, tmp.c.set(lx, y, lz), out);
+  };
   if (!asks) {
     for (const g of p.goes) {
       const k = smooth(1 - Math.abs(t - g.t) / GOES);
       hips.add(tmp.a.copy(g.hips as THREE.Vector3).multiplyScalar(k));
       hop += Math.max(0, g.hips.y * k);
       bow(tmp.b.copy(g.back as THREE.Vector3).multiplyScalar(k));
+    }
+    if (!tells) {
+      // For a ball that goes past them the hips go aside a bit, and the back bends away from it.
+      const gives = aways('trunk', tmp.a);
+      hips.addScaledVector(gives, SWAYS.hips);
+      bow(tmp.b.set(gives.z, 0, -gives.x).multiplyScalar(SWAYS.back / D.s));
     }
   }
   const trunk = (): void => {
@@ -1138,6 +1190,11 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean): Reaching['to'] {
   const wanted = tmp.c.copy(j.handR).sub(j.fist).clone();
   unfolds(j.handR, j.shR, -1);
   clears(j.handR);
+  if (!tells) {
+    // At the hit the racket is on the ball.
+    const hit = a.swings.reduce((least, s) => (s.from === undefined ? Math.min(least, Math.abs(t - s.t)) : least), 9);
+    j.handR.add(aways('r', tmp.a).multiplyScalar(smooth((hit - 0.012) / 0.05)));
+  }
   gives(j.handR);
   p.holds[1] = steady(p.holds[1]!, j.pole, tmp.a.subVectors(j.handR, j.shR), most);
   reach(j.shR, j.handR, D.upper, D.fore, j.pole, j.elR);
@@ -1150,6 +1207,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean): Reaching['to'] {
   if (key.flat) j.front.lerp(tmp.a.set(0, 1, 0), key.flat);
   p.holds[2] = steady(p.holds[2]!, j.front, j.dir, most, true);
   put(B.racket, j.fist, orient(M(), j.fist, j.dir, j.front));
+  const racket = j.front.clone();
 
   let ly = eyes;
   for (const s of a.swings) {
@@ -1217,9 +1275,15 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean): Reaching['to'] {
     if (g.much > 0.001) [palm, much] = [holds, Math.max(much, g.much)];
   }
   unfolds(j.handL, j.shL, 1);
+  if (!tells) j.handL.add(aways('l', tmp.a).multiplyScalar(1 - smooth(hold)));
   gives(j.handL);
   p.holds[0] = steady(p.holds[0]!, j.pole, tmp.a.subVectors(j.handL, j.shL), most);
   reach(j.shL, j.handL, D.upper, D.fore, j.pole, j.elL);
+  if (tells) {
+    const face = racket.addScaledVector(j.dir, -racket.dot(j.dir)).normalize();
+    tells({ r: [j.shR, j.elR, j.handR], l: [j.shL, j.elL, j.handL], racket: { at: j.fist.clone().addScaledVector(j.dir, 0.27 * D.s), face }, back: [waist, neck, tmp.a.subVectors(head, neck).setLength(0.1 * D.s).add(head).clone()] }, local);
+    return went;
+  }
   arm(1, j.shL, j.elL, j.handL, looseL, palm, much);
 
   // Legs, from where the feet are.
@@ -1265,7 +1329,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean): Reaching['to'] {
   }
   // A last long step to a ball has steps of its own.
   const far = a.swings.find((s) => s.lunge && Math.abs(t - s.t) < 0.7 && t >= (s.from ?? -Infinity));
-  const reaches = far ? lungeSteps(far.lunge!, far.at, t - far.t, D.s, yaw, { x: ex, z: ez }) : null;
+  const reaches = far ? lungeSteps(far.lunge!, far.at, t - far.t, D.s, yaw, { x: ex, z: ez }) : a.astride ? straddles(a.astride.legs, a.astride.u, D.s, yaw, { x: ex, z: ez }) : null;
   if (reaches) drift.x = drift.z = 0;
   const [heelAt, ballAt] = [joint('ankleL', tmp.a).clone(), joint('ballL', tmp.b)];
   const feet = moveFeet(p, { ball: Math.hypot(ballAt.x - heelAt.x, ballAt.z - heelAt.z), dance: reaches ?? steps, led: flowing > 0.5 && !reaches, drift, x: a.x, z: a.z, vx: a.vx, vz: a.vz, left: { x: ex, z: ez }, places: [place(1), place(-1)], s: D.s, air, busy: near > 0.3 || a.keen, eager: a.relaxed ? 0 : carry > 0 ? SETTLES * carry : after > 0 ? 0 : a.skill, gait, ahead: p.course, calm: strolls, hips: [middleOf('hipL', 'ankleL'), middleOf('hipR', 'ankleR')], half: halfOf(a), out: a.out ?? false, low: smooth((low / deepest - 0.35) / 0.5) });
@@ -1329,7 +1393,14 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean): Reaching['to'] {
     {
       const s = a.swings.reduce<Swing | null>((near, o) => (o.trick || (near && Math.abs(t - near.t) < Math.abs(t - o.t)) ? near : o), null);
       const much = s && kick === 0 ? 1 - smooth(Math.abs(t - s.t) / YIELDS.around - 0.5) : 0;
-      const wants = much > 0 ? much * yields(hip, j.ankle, D.thigh, D.shin, j.pole, down, V(...local(s!.at)), YIELDS.room * D.s, side > 0 ? -1 : 1, opens.is) : 0;
+      let wants = much > 0 ? much * yields(hip, j.ankle, D.thigh, D.shin, j.pole, down, V(...local(s!.at)), YIELDS.room * D.s, side > 0 ? -1 : 1, opens.is) : 0;
+      // The same for a ball that goes by, from a moment before it is there.
+      for (let u = 0; u < KNEES_SEE && a.past && a.path && kick === 0; u += KNEES_SEE / 6) {
+        const [at, by] = [a.past(u), a.path(u)];
+        if (!at || Math.hypot(at.x - a.x - by.x, at.z - a.z - by.z) > 0.8 || at.y > 1.1 * D.s) continue;
+        const turn = (1 - smooth(u / KNEES_SEE - 0.4)) * yields(hip, j.ankle, D.thigh, D.shin, j.pole, down, V(...local({ x: at.x - by.x, y: at.y, z: at.z - by.z })), YIELDS.room * D.s, side > 0 ? -1 : 1, opens.is);
+        if (Math.abs(turn) > Math.abs(wants)) wants = turn;
+      }
       const e = Math.exp(-YIELDS.quick * p.dt);
       const off = opens.is - wants;
       const by = (opens.by + YIELDS.quick * off) * p.dt;

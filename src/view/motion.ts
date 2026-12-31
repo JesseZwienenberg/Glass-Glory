@@ -3,6 +3,7 @@ import { Kind, type Contact } from '../sim/contact.ts';
 import { tapAim } from '../sim/shots.ts';
 import type { Shot } from '../sim/types.ts';
 import type { Trick } from '../match/tricks.ts';
+import { Aways, astride, type Legs } from './dodge.ts';
 import type { Foot } from './feet.ts';
 import type { Handling } from './handing.ts';
 import { Mover, whoIs, type Flow, type Habit } from './flow.ts';
@@ -303,6 +304,8 @@ export interface Swing {
   goes?: number;
   /** How far they turn from the net to hit it, when that is not straight ahead: into the glass beside them. */
   yaw?: number;
+  /** How much further from the ball they stand than usual, in metres, because it comes past them from the glass: see `dodge.ts`. */
+  far?: number;
   /** The take that goes with it, for people who play well, and how many seconds the ball is on its way. */
   take?: number | undefined;
   since?: number;
@@ -412,10 +415,16 @@ export function meets(kind: SwingKind, y: number, skill: number, take?: number):
   return { x: mix(fun.x, mix(low.x, high.x, k), skill), z: mix(fun.z, mix(low.z, high.z, k), skill) };
 }
 
+/** The same place, seen by somebody who stands so many metres further away from it. */
+export function further({ x, z }: P2, far = 0): P2 {
+  const k = 1 + far / Math.max(0.2, Math.hypot(x, z));
+  return { x: x * k, z: z * k };
+}
+
 /** Where a body stands so that this swing meets the ball. */
 export function stanceFor(seat: number, left: boolean, s: Swing, skill: number): P2 {
   if (s.lunge) return lungesFrom(s.lunge, s.at);
-  const o = meets(s.kind, s.at.y, skill, s.take);
+  const o = further(meets(s.kind, s.at.y, skill, s.take), s.far);
   const x = o.x * (left ? -1 : 1);
   if (s.yaw) {
     const [sin, cos] = [Math.sin(baseYaw(seat) + s.yaw), Math.cos(baseYaw(seat) + s.yaw)];
@@ -452,6 +461,10 @@ export interface Cue {
   keen: boolean;
   /** The next ball that they hit themselves, from the moment it is on its way. */
   comes?: Incoming | null;
+  /** They let a ball go between their legs, and so many seconds ago: less than 0 before it does. */
+  astride?: { legs: Legs; u: number } | null;
+  /** Where a ball that is on its way is so many seconds from now, as long as nobody has hit it by then: their arms and knees make room for it. */
+  past?: ((u: number) => P3 | null) | null;
   /** The middle of the other pair. */
   them: P2;
   /** The high five after a point that they won: from when, when and where the hands meet, which way they turn for it, and the eyes of their partner. */
@@ -554,6 +567,8 @@ export class Puppet {
   readonly knees: [N3, N3] = [[0.1, 0.5, 0.05], [-0.1, 0.5, 0.05]];
   /** How far a knee opens or closes to make room for a ball that they hit right there, in radians, and how fast that changes: the left one first. */
   readonly opens = [{ is: 0, by: 0 }, { is: 0, by: 0 }];
+  /** How far the arms and the trunk are out of the way of a ball that goes by. */
+  readonly aways = new Aways();
   /** How far the eyes look past where the head points. */
   readonly eyes = { yaw: 0, pitch: 0 };
   /** What is on their face. */
@@ -647,6 +662,7 @@ export class Puppet {
     this.turn = 0;
     this.follow = null;
     this.back = null;
+    this.aways.clear();
     this.sets = 0;
     this.legs = 0;
     this.heading = '';
@@ -732,6 +748,11 @@ export class Puppet {
     if (-left < back.coils) back.is = mix(front(), back.side, back.much);
     this.after = this.turnedAt(c.t + LAGS);
     return yaw + this.after;
+  }
+
+  /** How far they are turned in `u` seconds, if they go on turning like this. */
+  soon(u: number): number {
+    return this.turn + (this.dt > 1e-4 && this.flowing > 0 ? (this.turned / this.dt) * u * (1 - u) : 0);
   }
 
   /** How much further than at their `hit` they are turned at this moment. */
@@ -922,6 +943,12 @@ export class Puppet {
       if (Math.abs(far) < AROUND_FRONT) turn = far;
     } else if (along === null && Math.abs(turn) > 2.9) turn = Math.abs(turn) * (away ? over : racket);
     if (around && Math.abs(turn) > 1.6 && Math.sign(turn) !== around) turn += around * 2 * Math.PI;
+    if (c.astride) {
+      // It goes between their legs from the front to the back, or the other way around, and they don't turn until it has.
+      const { way } = c.astride.legs;
+      const square = wrap(Math.atan2(way.x, way.z) - base - this.turn);
+      turn = mix(turn, Math.abs(square) > Math.PI / 2 ? wrap(square + Math.PI) : square, astride(c.astride.u));
+    }
     const calm = c.strolls ? 1 : (c.carry ?? 0);
     const led = this.follows(c, dt);
     this.spare = 0;
