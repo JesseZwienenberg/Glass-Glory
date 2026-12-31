@@ -459,9 +459,9 @@ export interface Cue {
   them: P2;
   /**
    * The high five after a point that they won: from when, when and where the hands meet, which way they turn for it, and the eyes of their partner. `glad` is there
-   * when they know it before that, with how much of a fist they make then.
+   * when they know it before that, with how much of a fist they make then. `first` holds up a hand and the other one slaps it, and `same`: both use their left hand, or both their right.
    */
-  five?: { from: number; at: number; hands: P3; turn: number; mate: P3; glad?: number; fist?: number } | null;
+  five?: { from: number; at: number; hands: P3; turn: number; mate: P3; first?: boolean; same?: boolean; glad?: number; fist?: number } | null;
   /** A ball that comes by and that somebody else will play, or nobody: where it is nearest, and from 0 to 1 how much they try for it. */
   grab?: { at: P3; much: number } | null;
   /** They walk from one place to another between two points: then they look where they go. */
@@ -543,6 +543,8 @@ export class Puppet {
   private readonly heads = { yaw: 0, pitch: 0 };
   /** Where the elbows stick out, the free arm first, which way the face of the racket looks, and on which side of the handle both wrists are: none of that spins around in one picture. */
   readonly holds: (N3 | null)[] = [null, null, null, null, null];
+  /** How the free hand is turned in its wrist during a high five, as a quaternion. */
+  palm: [number, number, number, number] | null = null;
   /** On which side the hands and the racket go past the chest, for every movement from one pose to another that is going on: in the picture before and in this one. */
   sides: [was: Map<string, Sides>, is: Map<string, Sides>] = [new Map(), new Map()];
   /** Where the arm points that reaches for a ball that they don't get, as long as it is from the shoulder to the hand. */
@@ -661,6 +663,7 @@ export class Puppet {
     this.settle = 0;
     this.goes = [];
     this.holds.fill(null);
+    this.palm = null;
     this.sinks = 0;
     this.sinking = 0;
     this.further = 0;
@@ -1083,7 +1086,7 @@ const CLOSE = 0.8;
 /** How far a body turns from the net to a ball that is for somebody else, and to the other pair. */
 const OPEN = 0.5;
 /** Seconds that two partners stay with each other after their hands have met. */
-export const TOGETHER = 0.5;
+export const TOGETHER = 0.4;
 /** From how far aside, in radians, a way doesn't lead to their partner. */
 const ELSEWHERE = 1.2;
 /** How much less than that they turn for a few small steps. */
