@@ -161,6 +161,11 @@ export const Rules = {
   Eager: 64,
   /** A ball that is very low over the net clips the tape: it hops on another way than it was hit, or it drops down on either side, and nobody knows that before it does. See `TAPE`. */
   Tape: 65,
+  /**
+   * A ball that has lost its pace gives nothing back, so a hard drive or bajada is only as hard as the arm makes it: a lot less on the backhand, and least of all on a backhand at the height of the chest.
+   * See `UNAIDED`.
+   */
+  Unaided: 66,
   /** An overhead that is no real chance to score is one to keep the net with, and most of all a víbora across the court: see `CROSS`. And the others only run in for a smash that can end the point: see `chanceOf`. */
   Crossed: 67,
 } as const;

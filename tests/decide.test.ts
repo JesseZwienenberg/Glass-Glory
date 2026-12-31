@@ -31,13 +31,12 @@ describe('the decision screen', () => {
     for (const { r } of moments(match)) {
       for (const w of waysOf(r)) {
         if (w.kind === Kind.Serve) continue;
-        // A ball that has passed me leaves the boast and nothing else, and one above my head for which I have no time to get ready the smash.
-        // And a low ball that they only just get to in the air leaves the volley.
-        const only = w.kind === Kind.Behind || (w.kind === Kind.Overhead && w.shots[0] === 'smash');
-        const legal = legalShots(r.contacts[w.kind]!, r.shots === 1).map((x) => x.name);
-        expect(w.shots.length).toBeGreaterThanOrEqual(only || legal.length === 1 ? 1 : 2);
+        // A ball that has passed me leaves the boast and nothing else, one above my head for which I have no time to get ready the smash, and a smash that I stop in front of the glass the block.
+        const only = w.kind === Kind.Behind || (w.kind === Kind.Overhead && w.shots[0] === 'smash') || (w.kind === Kind.Volley && w.contact.stops);
+        expect(w.shots.length).toBeGreaterThanOrEqual(only ? 1 : 2);
         expect(w.shots.length).toBeLessThanOrEqual(6);
         ways++;
+        const legal = legalShots(r.contacts[w.kind]!, r.shots === 1).map((x) => x.name);
         for (const shot of w.shots) expect(legal).toContain(shot);
       }
     }

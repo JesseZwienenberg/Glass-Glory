@@ -160,6 +160,22 @@ describe('from one point to the next', () => {
     }
   });
 
+  test('whoever runs into the opening beside the net after the ball comes back in through it, and not through the fence', () => {
+    const [f, g] = pairs.find(([a]) => !a.next!.change)!;
+    const places = troupe.places(g);
+    const p = step();
+    for (const seat of SEATS) for (const side of [-1, 1]) for (const [x, z, vx] of [[3.8, 1.2, 2.6], [4.4, 0.8, 2], [4.2, 0.6, 3.5]] as const) {
+      const was = f.next!.places.map((q, i) => (i === seat ? { x: side * x, z: -z * looks(seat), vx: side * vx, vz: 0.8 * looks(seat) } : { x: q.x, z: -q.y, vx: 0, vz: 0 }));
+      const walk = walkTo(places, was, g);
+      const starts = walk.begins(seat);
+      for (let t = starts; t < walk.ends(seat); t += dt) {
+        walk.at(seat, t, p);
+        if (Math.abs(p.z) > 0.95) expect(Math.abs(p.x), `seat ${seat}, ${t - starts} s after they were at ${side * x}`).toBeLessThan(HALF_WIDTH - 0.3);
+        expect(Math.hypot(p.vx, p.vz)).toBeLessThan(FETCHES + 0.3);
+      }
+    }
+  });
+
   test('after a cut they are nearly there, at both ends', () => {
     for (const [, g] of pairs.filter((_, i) => i % 9 === 0)) {
       const places = troupe.places(g);

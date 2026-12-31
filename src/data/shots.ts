@@ -74,6 +74,8 @@ export const SOFT_TEXT = {
   low: 'Below the net it has to go up first, so it stays soft.',
   /** The same with a target that leaves it even less room. */
   short: 'Below the net it stays soft. Aim deeper for more speed.',
+  /** A ball that has lost its pace, high on the backhand. */
+  weak: 'Your backhand gets little pace out of a ball this slow.',
 };
 
 /** What less and more spin than usual does, for every kind of dial. Each fits on two short lines. */
