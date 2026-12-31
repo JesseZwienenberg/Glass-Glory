@@ -2,7 +2,7 @@
 import { useState } from 'preact/hooks';
 import { STAT_GROUPS, extremes, statName, statsOf, type StatId } from '../data/stats.ts';
 import { STYLE_TEXT } from '../data/shots.ts';
-import { MY_TRAITS, TRAIT_GROUPS, TRAIT_TEXT, tapped, knownFor, traitNames } from '../data/traits.ts';
+import { MY_TRAITS, TRAIT_GROUPS, TRAIT_TEXT, byTelling, tapped, knownFor, traitNames, traitsChosen } from '../data/traits.ts';
 import { MOST_TRAITS, goTogether, type Trait } from '../sim/traits.ts';
 import type { SimPlayer } from '../sim/types.ts';
 import { LAYER } from '../app/back.ts';
@@ -13,9 +13,10 @@ import { Picker } from './Picker.tsx';
 import { Next } from './icons.tsx';
 import { Meter, SideMark, Slip } from './career/parts.tsx';
 
-/** What somebody is known for, and what that means. */
-export function TraitLines({ player: { traits, style } }: { player: SimPlayer }) {
-  if (traits?.length) return <ul class="trait-lines">{traits.map((t) => <li key={t}><b>{TRAIT_TEXT[t].name}.</b> {TRAIT_TEXT[t].line}</li>)}</ul>;
+/** Everything somebody is known for, and what that means. */
+export function TraitLines({ player }: { player: SimPlayer }) {
+  const { traits, style } = player;
+  if (traits?.length) return <ul class="trait-lines">{byTelling(player).map((t) => <li key={t}><b>{TRAIT_TEXT[t].name}.</b> {TRAIT_TEXT[t].line}</li>)}</ul>;
   const { name, line } = STYLE_TEXT[traits ? 'allRounder' : style];
   return <ul class="trait-lines"><li><b>{name}.</b> {line}</li></ul>;
 }
@@ -124,7 +125,7 @@ export function PlayersSlip({ people, change, swap, usual, close }: {
   if (choosing && change)
     return (
       <Slip title={who.role === 'me' ? 'What are you known for?' : `What is ${who.name} known for?`} close={close} part={`choose ${player.id}`}
-        base={<button type="button" class="play" onClick={() => setChoosing(false)}>{traitNames(has)}</button>}>
+        base={<button type="button" class="play" onClick={() => setChoosing(false)}>{traitsChosen(has)}</button>}>
         <p class="note">At most {MOST_TRAITS}. {who.role === 'me' ? 'You steer yourself, so here is only what changes your shots and your legs.' : 'The level stays the same: only the way of playing changes.'}</p>
         <TraitChoice has={has} {...(who.role === 'me' ? { from: MY_TRAITS } : {})} set={(next) => change(player.id, next)} />
       </Slip>

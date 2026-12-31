@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { STAT_GROUPS, shown, statsOf } from '../src/data/stats.ts';
-import { MY_TRAITS, TRAIT_GROUPS, TRAIT_TEXT, tapped } from '../src/data/traits.ts';
+import { MY_TRAITS, TRAIT_GROUPS, TRAIT_TEXT, byTelling, knownFor, standouts, tapped } from '../src/data/traits.ts';
 import { PARTNER, RIVALS, TRIAL_PAIR } from '../src/data/cast.ts';
 import { RIVALS as STORY } from '../src/content/rivals.ts';
 import { friendly, mySelf } from '../src/match/friendly.ts';
@@ -77,7 +77,35 @@ describe('traits', () => {
       }
   });
 
-  test('can be chosen, at most three, and the opposite makes place', () => {
+  test('come down to the two that describe somebody best, whoever has more of them', () => {
+    const made = (traits: Trait[], id = 'x'): SimPlayer => makePlayer({ id, rating: 0, traits });
+    let clear = 0;
+    for (let i = 0; i < 40; i++) {
+      const p = made(['aggressive', 'quick', 'smasher', 'flair'], `s${i}`);
+      const two = standouts(p);
+      expect(two).toHaveLength(2);
+      if (two.includes('smasher') && two.includes('quick')) clear++;
+      expect(knownFor(p).split(', ')).toHaveLength(2);
+      // On their own page they have all of them.
+      expect([...byTelling(p)].sort()).toEqual([...p.traits!].sort());
+      expect(byTelling(p).slice(0, 2)).toEqual(two);
+    }
+    expect(clear).toBeGreaterThan(30);
+    // Something that nobody sees comes after something that everybody sees, and otherwise the first of the list comes first.
+    expect(standouts(made(['targetFinder', 'iceCold', 'lobber']))).toContain('lobber');
+    expect(standouts(made(['lobber', 'stationary']))).toHaveLength(2);
+    expect(standouts(made(['choker']))).toEqual(['choker']);
+    expect(knownFor(made([]))).toBe('All-rounder');
+  });
+
+  test('can be up to six, and the level stays what it is', () => {
+    expect(MOST_TRAITS).toBe(6);
+    const many: Trait[] = ['aggressive', 'quick', 'smasher', 'flair', 'poacher', 'iceCold'];
+    for (const rating of LEVELS) expect(trueLevel(makePlayer({ id: 'm', rating, traits: many })), `${rating}`).toBeCloseTo(rating, 0);
+    expect(many.reduce((list: Trait[], t) => tapped(list, t, MOST_TRAITS), [])).toEqual(many);
+  });
+
+  test('can be chosen up to a number, and the opposite makes place', () => {
     expect(tapped(['wall'], 'tame', 3)).toEqual(['wall', 'tame']);
     expect(tapped(['wall', 'tame'], 'wall', 3)).toEqual(['tame']);
     expect(tapped(['wall', 'tame'], 'smasher', 3)).toEqual(['wall', 'smasher']);
