@@ -219,7 +219,7 @@ export function endingOf(film: Film, n: Names): Ending {
     case 'overSide':
     case 'byGate': {
       const way = finish === 'byGate' ? 'through the gate' : 'over the side';
-      if (s.shot === 'tapout') return { shout: 'Tapped out!', line: you ? `You jump and tap it out ${way}` : `${who(n, p)} jumps and taps it out ${way}` };
+      if (s.shot === 'tapout') return { shout: 'Tapped out!', line: s.contact.kind === Kind.Tap ? (you ? `You step in and tap it out ${way}` : `${who(n, p)} steps in and taps it out ${way}`) : you ? `You jump and tap it out ${way}` : `${who(n, p)} jumps and taps it out ${way}` };
       // That one is called a ball through the gate already.
       if (finish === 'byGate' && c.kind === Kind.Outside && s.shot === 'ground') return { shout: 'In and out!', line: `${whose(n, p)} ball goes in through one gate and out through the other` };
       return { shout: finish === 'byGate' ? 'Out the gate!' : 'Over the side!', line: `${whose(n, p)} ${shot} bounces and leaves ${way}` };

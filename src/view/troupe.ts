@@ -759,7 +759,7 @@ function lungeOf(film: Film, c: Contact, seat: number, at: P3, t: number): Lunge
 const turnedTo = ({ to }: Lunge, seat: number, kind: Swing['kind']): number => (AWAY.has(kind) ? 0 : lungeYaw(wrap(Math.atan2(to.x, to.z) - baseYaw(seat))));
 
 /** What somebody gets ready for while the stroke is not known yet. */
-const LIKELY: Readonly<Partial<Record<ContactKind, Shot>>> = { [Kind.Volley]: 'volley', [Kind.Behind]: 'boast', [Kind.Legs]: 'tweener', [Kind.Leap]: 'tapout', [Kind.Over]: 'hook' };
+const LIKELY: Readonly<Partial<Record<ContactKind, Shot>>> = { [Kind.Volley]: 'volley', [Kind.Behind]: 'boast', [Kind.Legs]: 'tweener', [Kind.Leap]: 'tapout', [Kind.Over]: 'hook', [Kind.Tap]: 'tapout' };
 
 /** Strokes around this moment, including the one that is still to be decided: of everybody, or only of one `seat`. */
 function strokesNear(film: Film, t: number, seat = -1): Near[] {

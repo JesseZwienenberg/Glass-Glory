@@ -889,8 +889,11 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean): Reaching['to'] {
 
   // Hands. The one with the racket is where the handle is.
   const ys = (y: number): number => y * hs - low + hop + key.low * D.s;
-  j.handR.set(key.r[0] * D.s, inSwing > 0 ? key.r[1] * hs + hop * mix(key.r[1] > 1.4 ? 0 : 1 - missed.much, 1 - missed.much, trained) : ys(key.r[1]) - key.low * D.s * 0.6, key.r[2] * D.s);
-  j.handL.set(key.l[0] * D.s, inSwing > 0 ? key.l[1] * hs + hop * mix(0.6, 1, trained) : ys(key.l[1]) - key.low * D.s * 0.6, key.l[2] * D.s);
+  // A short swing at a high ball starts in the middle of a hop. The hands go over from the body to the ball bit by bit, or the racket is half a metre lower in one picture.
+  const takes = smooth(inSwing / 0.5);
+  const handAt = (y: number, up: number): number => mix(ys(y) - key.low * D.s * 0.6, y * hs + hop * up, takes);
+  j.handR.set(key.r[0] * D.s, handAt(key.r[1], (1 - missed.much) * mix(1 - smooth((key.r[1] - 1.2) / 0.6), 1, trained)), key.r[2] * D.s);
+  j.handL.set(key.l[0] * D.s, handAt(key.l[1], mix(0.6, 1, trained)), key.l[2] * D.s);
   j.dir.set(...key.d).normalize();
   if (free > 0.01) {
     // From the shoulder, as far as the arm in the recording.

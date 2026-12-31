@@ -1,5 +1,5 @@
 import { GATE, HALF_LENGTH, HALF_WIDTH, facing, netHeight, sideFenceHeight, sideGlassHeight } from './court.ts';
-import { ARM, BY_NET, HOOK, Kind, LEAP, PREPARED, atFoot, awkwardOf, boastable, hardOf, jamOf, lowOf, midwayOf, pinnedOf, pressedOf, rushOf, type Contact } from './contact.ts';
+import { ARM, BY_NET, HOOK, Kind, LEAP, PREPARED, atFoot, awkwardOf, boastable, hardOf, jamOf, lowOf, midwayOf, pinnedOf, pressedOf, rushOf, scrambled, type Contact } from './contact.ts';
 import { CRAFT, NOW, Rules, averageOf, besides, dialsOf, greenIn, greenOf } from './craft.ts';
 import { freeFlight, type Launch, type Physics } from './physics.ts';
 import { NONE, qualitiesOf, qualityIn, type Qualities } from './qualities.ts';
@@ -787,6 +787,13 @@ export function gauge(p: SimPlayer, c: Contact, rules: Rules = NOW): Contact {
     const { pressed } = dials;
     c.pressed = pressedOf(c.kind, c.z, Math.abs(c.y), c.speed, c.heavy, pressed) * (c.served ? pressed.served : 1) * Math.exp(-pressed.glass * qualitiesOf(p, rules).offGlass);
   }
+  if (rules >= Rules.Tapped && c.worn > WORN.first) {
+    const nth = c.worn - WORN.first;
+    const much = nth * Math.min(1, scrambled(c));
+    c.pressed = Math.min(1, c.pressed * (1 + WORN.more * nth));
+    c.floats = Math.max(c.floats, WORN.up * much);
+    m *= 1 + WORN.wide * much;
+  }
   if (rules >= Rules.Home && c.kind === Kind.Overhead) c.unready = Math.min(1, Math.max(0, (READY.from - c.comfort) / (READY.from - READY.to), c.scant / READY.scant));
   if (rules >= Rules.Hammer && c.kind === Kind.Overhead) c.loaded = (rules >= Rules.Returns ? LOADED.more : LOADED.before) * (Math.max(0, 1 - green / LOADED.green) * (1 - c.unready));
   if (c.flair) m *= signed(c, c.flair);
@@ -794,8 +801,8 @@ export function gauge(p: SimPlayer, c: Contact, rules: Rules = NOW): Contact {
   const z = c.z;
   if (caught(c)) {
     // The way that the ball flies away from them is in `rough` and in how steep it can go. What is left is the jump.
-    c.paceTrouble = 0;
-    c.trouble = 1 + (m * (1 + (c.kind === Kind.Leap ? ARM.wild * Math.max(0, z - ARM.best) : 0)) - 1) * (1 - (p.racket?.sweet ?? 0));
+    if (c.kind !== Kind.Tap) c.paceTrouble = 0;
+    c.trouble = 1 + (m * (1 + (c.kind !== Kind.Over ? ARM.wild * Math.max(0, z - ARM.best) : 0)) - 1) * (1 - (p.racket?.sweet ?? 0));
     return c;
   }
   // Overheads get harder with every step back from the net.
@@ -824,6 +831,12 @@ export function gauge(p: SimPlayer, c: Contact, rules: Rules = NOW): Contact {
   return c;
 }
 
+/**
+ * One strong ball that they can only just get back is one thing, but by the third in a row they are always too late: they never get back to where they should be (Jesse: "after like the third strong volley it's either such a good volley that it is
+ * a point, or that they force such a bad return that it is an easy tap out or easy smash"). `Rally.worn` counts them, up to `most`: a ball that is a scramble for less than `from` starts all over, and one for more than `to` counts in full. The second one is
+ * still theirs (`first`); for every one after that the next is that much `more` of a scramble, comes `up` metres higher over the net, and is `wide` harder to hit well.
+ */
+export const WORN = { from: 0.15, to: 0.45, most: 3, first: 1, more: 0.8, up: 0.8, wide: 2.5 };
 /** How much a last long step costs: what it asks of them at the least, up to all of it at the end of their reach. */
 export const lungeOf = (c: Contact): number => (c.lunge > 0 ? CRAFT.lunge.least + (1 - CRAFT.lunge.least) * c.lunge : 0);
 /** Outside nobody has a line to go by, and they come running. */
@@ -981,6 +994,9 @@ export const READY = { from: 0.65, to: 0.42, scant: 0.4, less: 0.22 };
  */
 export const LOADED = { more: 0.12, before: 0.05, green: 0.4 };
 
+/** A tap out with a step into it is this many times as fast as one out of a jump, after a ball that flies away from them. */
+const STEPPED_IN = 1.15;
+
 /** Speed over the ground this player gives the shot, in m/s. */
 export function paceOf({ spec, pace, far, through, extra }: Stroke, c: Contact): number {
   // An arm that is stretched all the way out can't swing, so more than the usual pace is not in it.
@@ -996,6 +1012,7 @@ export function paceOf({ spec, pace, far, through, extra }: Stroke, c: Contact):
   if (c.skims && !c.forehand && spec.name === 'bajada') v *= HIGH_BACKHAND;
   if (c.flair && c.kind === Kind.Volley && Math.abs(c.y) < AT_NET) v *= c.flair.net.pace;
   if (c.kind === Kind.Outside) v *= intoNet(c, spec.name) ? INTO_NET : ON_THE_RUN;
+  if (c.kind === Kind.Tap) v *= STEPPED_IN;
   // Without the time to swing, how fast it goes back is up to the ball and not to the arm.
   if (c.reflex > 0) v = mix(v, Math.min(v, CRAFT.reflex.pace + CRAFT.reflex.back * Math.max(0, c.speed - CRAFT.reflex.from)), c.reflex);
   if (c.lunge > 0) v = mix(v, Math.min(v, CRAFT.lunge.pace), lungeOf(c));
@@ -1083,13 +1100,15 @@ export function flightTime(c: Contact, s: Stroke, tx: number, ty: number): numbe
   return time;
 }
 
+/** A ball that goes off the own side glass first may not float higher than this after a few strong volleys in a row (see `WORN`), or it only gets to the wire above that glass. */
+const UNDER_THE_FENCE = 0.8;
 /** How many metres higher over the net this stroke goes every time: see `Contact.floats`. */
-export const floatOf = (c: Contact, s: Stroke): number => (s.apex > 0 ? 0 : c.floats);
+export const floatOf = (c: Contact, s: Stroke): number => (s.apex > 0 ? 0 : s.spec.name === 'sidewall' && c.worn > 0 ? Math.min(c.floats, UNDER_THE_FENCE) : c.floats);
 /** How much higher over the net than it was meant this stroke comes up, in metres, for a standard normal draw. */
 export const comesUp = (c: Contact, s: Stroke, luck: number): number => {
   const soft = Math.max(s.gentle, s.spec.name === 'ground' || s.spec.name === 'return' ? CRAFT.pressed.drive : 0);
   const rise = c.pressed > 0 && c.kind !== Kind.Outside ? Math.max(c.rise, CRAFT.pressed.up * c.pressed * soft) : c.rise;
-  return rise === 0 || s.apex > 0 ? 0 : Math.min(HIGHEST_RISE, c.floats + rise * (1 - CRAFT.rise.through * s.through) * Math.max(0, luck));
+  return rise === 0 || s.apex > 0 ? 0 : Math.min(HIGHEST_RISE, floatOf(c, s) + rise * (1 - CRAFT.rise.through * s.through) * Math.max(0, luck));
 };
 /** How many metres further than it was meant this ball comes down, for a standard normal draw: a lob off a ball that keeps coming falls short, and a soft ball goes long. See `CRAFT.pressed`. */
 export const strays = (c: Contact, s: Stroke, luck: number): number =>
@@ -1328,6 +1347,8 @@ function usualShots(c: Contact, isReturn: boolean): readonly ShotSpec[] {
       return PASSED;
     case Kind.Legs:
       return BETWEEN_LEGS;
+    case Kind.Tap:
+      return TAPPED;
     case Kind.Leap:
       return c.barely ? TOUCHED : TAPPED;
     case Kind.Over:
@@ -1510,8 +1531,10 @@ function sideTargets(c: Contact): ShotSpec['targets'] {
 
 /** Whether this one goes into the net from behind. */
 export const intoNet = (c: Pick<Contact, 'kind'>, shot: Shot): boolean => c.kind === Kind.Over || (c.kind === Kind.Outside && shot === 'drop');
-/** A smash that goes back over the net by itself, just before or after it does. */
-export const caught = (c: Pick<Contact, 'kind'>): boolean => c.kind === Kind.Leap || c.kind === Kind.Over;
+/** A smash that goes back over the net by itself, just before or after it does, and a weak ball that hangs above it: for those there is one thing to do. */
+export const caught = (c: Pick<Contact, 'kind'>): boolean => flewBack(c) || c.kind === Kind.Tap;
+/** Only the first of those: a ball that was on its way home. */
+export const flewBack = (c: Pick<Contact, 'kind'>): boolean => c.kind === Kind.Leap || c.kind === Kind.Over;
 
 /**
  * Where a ball from here has to come down to go out over the side that is nearest: as close behind the net as it can, and that much to the side

@@ -1,4 +1,4 @@
-import { ARM, FOLLOWS, FLIES, Kind, LEAP, MAX_HEIGHT, OVERHEAD_FROM, PREPARED, REFLEX, SHOOTS_UP, armTime, followTo, awaits, reflexOf, ripe, scantOf, lateFor, seesSmash, readBy, halfVolleyOf, heightOffGlass, heightScore, roomScore, spare, staysIn, strayOf, type ContactKind } from './contact.ts';
+import { ARM, FOLLOWS, FLIES, HANGS, Kind, LEAP, MAX_HEIGHT, OVERHEAD_FROM, PREPARED, REFLEX, SHOOTS_UP, armTime, followTo, awaits, reflexOf, ripe, scantOf, lateFor, seesSmash, readBy, halfVolleyOf, heightOffGlass, heightScore, roomScore, spare, staysIn, steepOf, strayOf, type ContactKind } from './contact.ts';
 import type { Seat } from './context.ts';
 import { HALF_WIDTH, OUTER_LENGTH, OUTER_WIDTH, facing, sideFenceHeight, sideGlassHeight } from './court.ts';
 import { alongWith, setOff, timeToReach, type Body } from './movement.ts';
@@ -95,6 +95,8 @@ let arm = true;
 const HEAVY = { drag: 1.2, room: 0.3, loose: 1.2 };
 /** Metres from the net at which somebody who waits there jumps for a ball that flies home. */
 const JUMPS = 1.1;
+/** Metres from the net at which somebody steps in for a weak ball that hangs above it (`HANGS`), and how much better that answer is than it looks. */
+const STEPS_IN = { at: 0.95, better: 2 };
 /** The ball right after the back glass, see `kicked`. */
 const goes: OffGlass = { along: 0, back: 0, up: 0 };
 
@@ -352,6 +354,19 @@ export function foreseeReply(
       if (slack > 0) offer(Kind.Overhead, i, slack, homeX, JUMPS, homeZ, flight, 1, 1);
     }
     const read = ph.human ? readBy(b) : 0;
+    // A weak ball that hangs above the net, for whoever steps in.
+    if (legs.taps < Infinity && own < HANGS.from && depth > STEPS_IN.at + 0.3) {
+      const t = (start + STEPS_IN.at) / vd;
+      const z = cz + vz * t - 0.5 * g * t * t;
+      const x = cx + vx * t;
+      const rise = vz - g * t;
+      const speed = Math.sqrt(flat * flat * 0.9 + rise * rise);
+      if (z < ARM.reach && steepOf(STEPS_IN.at, z) > HANGS.steep && speed < HANGS.fast && x < HALF_WIDTH && x > -HALF_WIDTH) {
+        const slack = t - timeToReach(b, legs, x, STEPS_IN.at * dir, legs.stretch) - legs.taps;
+        if (slack > before) before = slack;
+        if (slack > HANGS.time) offer(Kind.Overhead, i, slack, x, STEPS_IN.at, z, speed, STEPS_IN.better, 1);
+      }
+    }
     // Out of the air: where they stand, or a few steps closer to the net to cut off the angle.
     for (let near = 0; near < 2; near++) {
       const d = near ? own * STEP_IN : own;

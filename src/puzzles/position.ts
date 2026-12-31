@@ -3,6 +3,7 @@
  * Everything follows from one number, so a puzzle takes a few bytes and always looks the same.
  */
 import { FIRST_NAMES } from '../career/content/names.ts';
+import { Kind } from '../sim/contact.ts';
 import { newMemory } from '../sim/context.ts';
 import type { Rules } from '../sim/craft.ts';
 import { Match, type MatchSetup, type MatchState } from '../sim/match.ts';
@@ -91,6 +92,9 @@ export function printOf(r: Rally): number {
     h = hash(h, Math.round(v * 100));
   };
   for (const b of r.bodies) for (const v of [b.x, b.y, b.vx, b.vy]) add(v);
-  for (const c of r.contacts) for (const v of c.ok ? [c.t, c.x, c.y, c.z] : [-1]) add(v);
+  r.contacts.forEach((c, k) => {
+    // Stepping in for a tap came after the set was made: it only counts for a position that has it.
+    if (c.ok || k !== Kind.Tap) for (const v of c.ok ? [c.t, c.x, c.y, c.z] : [-1]) add(v);
+  });
   return h >>> 0;
 }

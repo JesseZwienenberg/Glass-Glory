@@ -35,6 +35,8 @@ export interface Legs {
   wonder: number;
   /** Seconds more than anybody needs to get there that they need for such a ball: see `PRACTICE`. */
   unsure: number;
+  /** Seconds after they have read a ball before they see that it is one to step in for and tap out: see `HANGS` in `contact.ts`. Endless for whoever never does that. */
+  taps: number;
   /** How good their footwork is, 0 to 1: see `FOOTWORK`. */
   nimble: number;
 }
@@ -54,6 +56,7 @@ export function legsOf(a: Attributes, fatigue = 0, flair: Flair | null = null, r
     leap: 0,
     wonder: -Infinity,
     unsure: 0,
+    taps: Infinity,
     nimble: 0,
   };
   if (rules >= Rules.Craft) {

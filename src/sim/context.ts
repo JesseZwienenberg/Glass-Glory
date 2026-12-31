@@ -1,5 +1,6 @@
 import { facing, teamOf } from './court.ts';
 import { CRAFT, NOW, Rules, greenOf } from './craft.ts';
+import { HANGS } from './contact.ts';
 import { PRACTICE, WONDER, leapOf, legsOf, type Legs } from './movement.ts';
 import { DOUBTS, HOLD, NORMAL_CONDITIONS, physicsOf, type Conditions, type Physics } from './physics.ts';
 import { flairIn } from './players.ts';
@@ -135,6 +136,7 @@ const legsWith = (p: SimPlayer, fatigue: number, flair: Flair | null, rules: Rul
   if (rules >= Rules.Legs) legs.showy = flairIn(p);
   if (rules >= Rules.Tap) [legs.leap, legs.wonder] = [leapOf(p.attributes, rules), WONDER.now];
   if (rules >= Rules.Practice) legs.unsure = PRACTICE.takes * (1 - legs.leap);
+  if (rules >= Rules.Tapped && legs.leap > 0) legs.taps = HANGS.sees + HANGS.more * (1 - legs.leap);
   return legs;
 };
 

@@ -72,6 +72,7 @@ function look({ seed, seconds, net, deep }: Look): Looked {
           });
           picked.forEach((o, k) => {
             notice(rally, o);
+            if (filled !== LOOKS) throw new Error(`insight.ts looks at ${filled} things and says ${LOOKS}`);
             for (let j = 0; j < LOOKS; j++) xs.push(seen[j]!);
             ys.push(wins[k]!);
           });
@@ -81,7 +82,6 @@ function look({ seed, seconds, net, deep }: Look): Looked {
       }
     }
   }
-  if (filled !== LOOKS) throw new Error(`insight.ts looks at ${filled} things and says ${LOOKS}`);
   return { x: Float32Array.from(xs), y: Float32Array.from(ys), n };
 }
 
