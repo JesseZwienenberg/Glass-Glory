@@ -7,6 +7,13 @@ The faces of the forty professionals in `src/data/professionals.ts`, in words an
   hair_    the colour of the hair, `streaks` of another colour (which, how much, from and to which height above the eyes)
   skin, eyes                                                     colours
   brows    how much thicker, and how much darker                 beard    whose beard, how much of it, and perhaps only from this height down and this far to the side
+
+Somebody who has to be recognised at once is shaped and drawn by hand instead (Galán is the first):
+
+  points   where the points of the face have to be (`POINTS` in shape.py), in decimetres from the middle, from the height of the eyes and from there to the front; comes before `sculpt`
+  drawn    what is drawn on the picture of the face, hair by hair: brows, beard, lashes, moles, shadow (draw.py), in dots of that picture from its middle and its top
+  locks    hair made of loose locks (locks.py): `tufts` say how many, where on the head, which way they fall, how long, broad and high
+  within   how much of the face `face` comes in the place of the one of `who`            keeps    what `KEEPS` in pictures.py is for this face alone
 """
 
 from people import GRIM
@@ -14,12 +21,36 @@ from people import GRIM
 """Whoever is known for a big smile also has a bit of it when nothing happens."""
 HAPPY = {'SR_34_Mouth_Smile_Left': 0.66, 'SR_35_Mouth_Smile_Right': 0.66, 'AK_07_CheekSquintLeft': 0.35, 'AK_08_CheekSquintRight': 0.35}
 
+GALAN = {
+    'forehead': (0, 0.43, 0.3), 'glabella': (0, 0.15, 0.39), 'nasion': (0, 0.0, 0.35), 'bridge': (0, -0.19, 0.485), 'tip': (0, -0.415, 0.61), 'under': (0, -0.53, 0.45), 'nostril': (0.1, -0.525, 0.36),
+    'wing': (0.185, -0.45, 0.27), 'lipTop': (0, -0.675, 0.45), 'peak': (0.05, -0.665, 0.45), 'lips': (0, -0.73, 0.385), 'lipLow': (0, -0.835, 0.41), 'mouth': (0.3, -0.712, 0.24), 'fold': (0, -0.905, 0.35),
+    'chin': (0, -1.09, 0.36), 'menton': (0, -1.23, 0.17), 'throat': (0, -1.36, -0.13), 'chinSide': (0.22, -1.19, 0.1), 'jaw': (0.5, -1.05, -0.22), 'corner': (0.7, -0.8, -0.48), 'cheekbone': (0.655, -0.24, 0.0),
+    'cheek': (0.55, -0.62, 0.03), 'laugh': (0.31, -0.59, 0.26), 'browIn': (0.14, 0.1, 0.345), 'browTop': (0.44, 0.17, 0.24), 'browOut': (0.6, 0.07, 0), 'eyeIn': (0.165, -0.028, 0.16),
+    'eyeOut': (0.535, 0.012, 0.1), 'lidTop': (0.33, 0.038, 0.215), 'lidLow': (0.35, -0.062, 0.19), 'side': (0.48, 0.61, -0.02), 'temple': (0.685, 0.35, -0.2), 'earFront': (0.745, -0.3, -0.36),
+}
+GALAN_DRAWN = [
+    # Deep eyes, the colour of somebody who is outside a lot, and hollow cheeks.
+    ('glow', '#5a2c1c', dict(spots=[(40, 270, 15, 11, 0.32), (72, 272, 34, 6, 0.2), (72, 311, 26, 8, 0.2), (46, 330, 9, 22, 0.14), (118, 398, 30, 26, 0.12)])),
+    ('glow', '#b04a35', dict(spots=[(0, 350, 24, 16, 0.2), (108, 345, 40, 24, 0.17), (0, 432, 40, 6, 0.0)])),
+    ('moles', '#3a2016', dict(spots=[(122, 352, 1.5, 0.5), (-96, 366, 1.4, 0.42), (-54, 330, 1.1, 0.25), (88, 226, 1.3, 0.3)])),
+    ('lashes', '#20140f', dict(much=0.7)),
+    ('brows', '#21160f', dict(low=[(27, 270), (50, 270), (72, 265), (92, 263), (112, 267), (128, 275)], high=[(27, 254), (50, 247), (72, 243), (92, 243), (112, 250), (128, 268)])),
+    ('beard', '#1d130d', dict(lip=1.25, edge=[(0, 446), (40, 440), (62, 424), (80, 418), (110, 412), (150, 392), (176, 350), (190, 300), (214, 280)], bare=[(27, 441, 15, 12, 0.85)])),
+]
+GALAN_LOCKS = dict(tones=((0.9, 0.82, 0.72), (5, 4, 3.2)), tufts=[
+    # The crown, the top, the fringe that falls over the forehead, and the sides.
+    dict(many=18, down=(0, 16), way=(-180, 180), go=(30, 42), turn=(-10, 10), wide=(0.3, 0.42), lift=(0.16, 0.26), end=(0.03, 0.08), wave=(3, 7)),
+    dict(many=34, down=(18, 44), way=(-95, 95), go=(28, 42), turn=(2, 16), wide=(0.26, 0.4), lift=(0.16, 0.3), end=(0.03, 0.1), wave=(4, 10)),
+    dict(many=26, down=(50, 64), way=(-56, 56), go=(20, 36), turn=(2, 20), wide=(0.22, 0.34), lift=(0.12, 0.2), end=(0.01, 0.05), wave=(4, 10)),
+    dict(many=34, down=(44, 72), way=(60, 300), go=(18, 28), turn=(-6, 6), wide=(0.26, 0.36), lift=(0.02, 0.05), end=(-0.01, 0.02), wave=(2, 5)),
+])
 MEN = {
     'm-coello': dict(who='Male_Adult_06', hair='curls', trim=0.15, face='Sports_Male_04', shape={'Business_Male_01': 0.6, 'Male_Adult_06': 0.4}, hair_='#1b1310', skin='#ca9678', brows=(3, 1.3),
                      beard=[('Male_Adult_20', 0.25)], sculpt=dict(long=0.1, wide=-0.03, lips=0.35, top=0.2, front=0.16, low=0.14, sides=-0.03, curl=(0.09, 0.28))),
     'm-tapia': dict(who='Male_Adult_01', hair='crop', trim=-0.1, face='Male_Adult_07', hair_='#17100e', skin='#d19d7f', brows=(3, 1.4), beard=[('Male_Adult_21', 0.4)],
                     sculpt=dict(top=0.15, front=0.12, sides=-0.05, curl=(0.09, 0.3), nose=0.02, lips=0.2)),
-    'm-galan': dict(who='Sports_Male_02', hair='crop', face='Business_Male_06', hair_='#231813', skin='#c08b69', brows=(2, 1.3), beard=[('Male_Adult_21', 0.8)], sculpt=dict(long=0.09, wide=-0.05, jaw=-0.01, noseLong=0.03)),
+    'm-galan': dict(who='Business_Male_06', hair='crop', face='Male_Adult_08', hair_='#241913', skin='#c28a68', eyes='#4a3220', brows=(0, 0), within=(0.62, 0.62), keeps=dict(near=0.7, fine=0.9, red=0.45), points=GALAN, drawn=GALAN_DRAWN, locks=GALAN_LOCKS,
+                    sculpt=dict(top=0.06, front=0.0, sides=-0.03)),
     'm-chingotto': dict(who='Police_Male_06', hair='crop', face='Military_Male_02', shape={'Military_Male_02': 0.6, 'Male_Adult_10': 0.4}, hair_='#120e0d', skin='#9d6a4c', brows=(2, 1.2),
                         rest=HAPPY, sculpt=dict(cheekbone=0.05, top=0.14, front=0.08, long=-0.02, nose=0.03, curl=(0.05, 0.18))),
     'm-lebron': dict(who='Sports_Male_04', hair='crop', face='Sports_Male_04', hair_='#211713', skin='#c28d6c', brows=(2, 1.2), beard=[('Male_Adult_21', 0.55)], sculpt=dict(jaw=0.05, chin=0.03, chinOut=0.03)),

@@ -18,11 +18,14 @@ from PIL import Image
 from scipy import ndimage
 
 import bake
+import draw
+import locks
 import pictures
 from bake import BONES, EYE, LOOSE, MOUTH, Part, Somebody, faces_out, smooth01, unit
 from likenesses import LIKENESSES
 from people import MOODS, picture
 from pictures import GREY, HEAD, around, linear, screen, smooth
+from shape import POINTS, clay, places
 
 OUT = Path(__file__).resolve().parents[2] / 'src/view/bodies/pros'
 
@@ -210,6 +213,15 @@ class Maker:
         moving[hairy > 0] = True
         high = new[:, 1] > -2.2
         k = moving & high
+        if one.get('points'):
+            # Point by point, with the eyes, the back of the head and the neck where they are.
+            who.pos = new + mid
+            marks = dict(zip(POINTS, look_up(map_of(who), places())[0]))
+            still = new[k & ((new[:, 2] < -1.05) | (new[:, 1] < -1.75))][::7]
+            stay = {n: (None, None, None) for n in ('eyeIn', 'eyeOut', 'lidTop', 'lidLow')}
+            ball = np.zeros(n, bool)
+            ball[np.unique(t.ravel()[eyeball])] = True
+            new[k & ~ball] += clay(marks, {**stay, **one['points']}, still)(new[k & ~ball])
         new[k] = sculpt(new[k], hairy[k], one.get('sculpt', {}))
         who.pos = new + mid
         return who
@@ -294,6 +306,14 @@ class Maker:
             bare = (1 - np.clip(np.maximum(mask, np.where(on, amount[..., 0], 0)), 0, 1))[..., None]
             head = np.where((on | (what == 0))[..., None], head * (goal / skin) ** bare, head)
             skin = goal
+        # What was drawn by hand goes over the skin: how much of every dot it covers, in the colour of the hair or another one.
+        for how, tint, more in one.get('drawn', ()):
+            cover = getattr(draw, how)(**more)
+            cover, grown = cover if isinstance(cover, tuple) else (cover, None)
+            k = (cover * on)[..., None]
+            head = np.exp(np.log(np.maximum(head, 2e-3)) * (1 - k) + np.log(np.maximum(want(tint), 2e-3)) * k)
+            if grown is not None:
+                mask = np.maximum(mask, 0.5 * cover * on)
         # Dark brown, when nothing was said about them.
         if one.get('eyes', BROWN):
             cx, cy, iris, _ = [k * HEAD / 1000 for k in pictures.IRIS]
@@ -344,7 +364,7 @@ def main(library, folder, names):
         sex = 'man' if key[0] == 'm' else 'woman'
         parts, joints = dressed[sex]
         who = make.body(one)
-        face = {k: one[k] for k in ('who', 'hair', 'beard_', 'old', 'pale', 'hairline', 'rest') if k in one}
+        face = {k: one[k] for k in ('who', 'hair', 'beard_', 'old', 'pale', 'hairline', 'rest', 'keeps') if k in one}
         part = bake.with_moods(folder, who, face, lambda: bake.head_of(who, who.bones, parts['shirt'], joints, 14.55 if sex == 'man' else None))
         eyes = (joints['eyeL'] + joints['eyeR']) / 2
         # The map is of the head as it was before it was sculpted: a brow is a brow, however low it hangs.
@@ -362,10 +382,28 @@ def main(library, folder, names):
         photo = make.face_photo(one, (spots[0], np.where(iris, 3, what)))
         picture_, bump_, info = pictures.head(library, key, spots, face, screen(photo).round().astype(np.uint8))
         picture_, info = make.paint(one, picture_, info, (spots[0], np.where(iris, 3, what)))
+        more = None
+        if one.get('locks') and wide == 1:
+            # Locks of their own, with their pictures next to that of the head.
+            wide = 1.5
+            tone = [screen(np.array(c) * np.array(info['hair_'])) for c in one['locks'].get('tones', (0.6, 3.2))]
+            picture_ = np.concatenate([picture_, locks.sheet(*tone)], 1)
+            bump_ = np.concatenate([bump_, np.full((HEAD // 2, pictures.LOOSE // 2, 3), (128, 128, 255), np.uint8)], 1)
+            info['wide'] = wide
+            part.uv = part.uv / [wide, 1]
+            skin_ = part.tri[part.fade[part.tri].max(1) <= 200]
+            pos, uv, tri, more = locks.grow(locks.Scalp(part.pos, skin_, eyes + [0, 0.15, -0.75], one['locks'].get('crown', (0, 0.9, -0.42))), one['locks']['tufts'])
+            w = np.zeros((len(pos), part.w.shape[1]))
+            w[:, BONES.index('head')] = 1
+            hair = Part('head', pos, (uv * [0.5, 1] + [1, 0]) / [wide, 1], w, tri, np.full(len(pos), float(LOOSE)))
+            bare, part = part, bake.join(part, hair)
+            part.moods = np.concatenate([bare.moods, np.zeros((len(pos), bare.moods.shape[1]))])
         pictures.save(picture_, OUT / f'{key}.webp', OUT / f'{key}-hair.webp', 74, 70)
         Image.fromarray(bump_).save(OUT / f'{key}-folds.webp', quality=64, method=6)
         known[key] = {'hair': one['hair'], **({'beard': True} if one.get('beard_') else {}), **({'old': True} if one.get('old') else {}), **info}
         light = lit(part, parts['shirt'], joints, np.asarray(Image.open(OUT / f'{key}-hair.webp').convert('L'), np.float32) / 255)
+        if more is not None:
+            light[-len(more):] = np.clip(0.35 + 0.65 * more, 0, 1)
         write(OUT / f'{key}.bin', part, light, joints, wide)
         print(key, len(part.pos), 'corners', len(part.tri), 'triangles', *(f.stat().st_size for f in sorted(OUT.glob(f'{key}[.-]*'))), flush=True)
     # Several of these can run at the same time, each with their own names.
