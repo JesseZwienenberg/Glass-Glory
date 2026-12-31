@@ -457,8 +457,11 @@ export interface Cue {
   comes?: Incoming | null;
   /** The middle of the other pair. */
   them: P2;
-  /** The high five after a point that they won: from when, when and where the hands meet, which way they turn for it, and the eyes of their partner. */
-  five?: { from: number; at: number; hands: P3; turn: number; mate: P3 } | null;
+  /**
+   * The high five after a point that they won: from when, when and where the hands meet, which way they turn for it, and the eyes of their partner. `glad` is there
+   * when they know it before that, with how much of a fist they make then.
+   */
+  five?: { from: number; at: number; hands: P3; turn: number; mate: P3; glad?: number; fist?: number } | null;
   /** A ball that comes by and that somebody else will play, or nobody: where it is nearest, and from 0 to 1 how much they try for it. */
   grab?: { at: P3; much: number } | null;
   /** They walk from one place to another between two points: then they look where they go. */
@@ -866,7 +869,7 @@ export class Puppet {
     const far = Math.hypot(c.ball.x - c.x, c.ball.z - c.z);
     const ball = to(c.ball);
     this.ahead = far > CLOSE && Math.abs(ball) < (this.ahead ? 1.4 : 1.1);
-    const five = c.five && c.t > c.five.from && c.t < c.five.at + TOGETHER ? c.five : null;
+    const five = c.five && c.t > (c.five.glad ?? c.five.from) && c.t < c.five.at + TOGETHER ? c.five : null;
     /** Which way they run, and how fast. In a recording somebody turns before they are up to speed. */
     const soonTo = this.flowing > 0.5 && c.path ? c.path(SETS_OFF) : null;
     const [toX, toZ] = soonTo ? [(c.vx + soonTo.x / SETS_OFF) / 2, (c.vz + soonTo.z / SETS_OFF) / 2] : [c.vx, c.vz];
@@ -899,7 +902,11 @@ export class Puppet {
     else if (high !== null) this.want = high;
     else if (along !== null) this.want = along;
     else if (swing) this.want = swing.yaw ?? 0;
-    else if (five) this.want = v > 0.7 && c.t < five.at - 0.4 ? wrap(Math.atan2(c.vx, c.vz) - base) : five.turn;
+    else if (five) {
+      const way = v > 0.7 && c.t < five.at - 0.4 ? wrap(Math.atan2(c.vx, c.vz) - base) : five.turn;
+      // Whoever still runs the other way when they know that they have won turns to their partner at once, and not all the way around.
+      this.want = five.fist && Math.abs(wrap(way - five.turn)) > ELSEWHERE ? five.turn : way;
+    }
     else if (c.does?.front !== undefined) this.want = c.does.front;
     else if (c.strolls) {
       // Nobody walks off before they have turned that way.
@@ -1077,6 +1084,8 @@ const CLOSE = 0.8;
 const OPEN = 0.5;
 /** Seconds that two partners stay with each other after their hands have met. */
 export const TOGETHER = 0.5;
+/** From how far aside, in radians, a way doesn't lead to their partner. */
+const ELSEWHERE = 1.2;
 /** How much less than that they turn for a few small steps. */
 const SHUFFLES = 0.85;
 /** Metres per second: as fast as anybody goes on small steps, and from where they still are in a run, also when their new place is near. */

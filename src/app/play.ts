@@ -642,7 +642,8 @@ export class Play {
       this.look();
     }
     const s = this.session;
-    if (this.stand ? t > this.stand.at : s.guards(t)) this.look();
+    // It is nobody's ball any more as soon as everybody sees that it flies far out.
+    if ((this.stand ? t > this.stand.at : s.guards(t)) || (this.next.peek() >= 0 && s.taker < 0 && s.chaser(t) < 0)) this.look();
     const going = s.going(t);
     this.director.marks = { stand: this.stand, going: going && t - going.since < NEWS ? going : null };
   }

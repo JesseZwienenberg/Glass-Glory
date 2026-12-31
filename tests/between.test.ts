@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { describe, expect, test } from 'vitest';
 import { bodyOf, dress } from '../src/data/cast.ts';
-import { place, type Film, wander } from '../src/match/film.ts';
+import { overFor, place, type Film, wander } from '../src/match/film.ts';
 import { Session, newSave } from '../src/match/session.ts';
 import { HALF_WIDTH, teamOf } from '../src/sim/court.ts';
 import { endsSwapped } from '../src/sim/score.ts';
@@ -181,7 +181,7 @@ describe('after the ball that decides the point', () => {
   const ball = { x: 0, y: 1, z: 0 };
   const dt = 1 / 60;
 
-  test('nobody jumps when I go on calling, and once the ball is dead nobody listens', () => {
+  test('nobody jumps when I go on calling, and once the ball is dead or the point is clearly ours nobody listens', () => {
     let called = 0;
     for (const seed of [3, 4, 5]) {
       const s = new Session(newSave(setupFor(seed), 0));
@@ -201,7 +201,7 @@ describe('after the ball that decides the point', () => {
         for (let t = from; t < closes(s.film!, LINGER); t += dt) {
           if (t >= next) {
             const heard = s.call(t, whats[Math.floor(t * 3) % 2]!);
-            expect(heard).toBe(t < over);
+            expect(heard).toBe(t < overFor(film, s.me));
             if (heard) called++;
             next += 0.3;
           }
