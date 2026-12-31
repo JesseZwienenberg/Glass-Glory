@@ -30,7 +30,7 @@ function tree(lit: Props, x: number, z: number, tall: number, rnd: () => number)
       const k = 0.86 + 0.26 * Math.abs(Math.sin(px * 7.1 + py * 5.3 + pz * 9.7 + i));
       at.setXYZ(j, px * k, py * k * 0.82, pz * k);
     }
-    lit.add(g.translate(cx, cy, cz), i % 3 ? color : LEAVES[(i + n) % LEAVES.length]!, (_x, y) => 0.55 + 0.55 * Math.min(1, Math.max(0, (y - cy + r) / (2 * r))));
+    lit.of('leaves', () => lit.add(g.translate(cx, cy, cz), i % 3 ? color : LEAVES[(i + n) % LEAVES.length]!, (_x, y) => 0.55 + 0.55 * Math.min(1, Math.max(0, (y - cy + r) / (2 * r)))));
   }
 }
 
@@ -42,7 +42,8 @@ function hedge(lit: Props, x: number, z: number, w: number, h: number, d: number
     const j = (k: number): number => Math.sin(px * 5.1 * k + py * 7.7 + pz * 6.3 * k + seed) * 0.13;
     at.setXYZ(i, px + j(1), py + (py > -h / 2 + 0.01 ? j(1.7) : 0), pz + j(2.3));
   }
-  lit.add(g.translate(x, h / 2, z), '#46622a', (px, y, pz) => (0.5 + 0.6 * (y / h)) * (0.86 + 0.2 * Math.sin(px * 3.1 + pz * 2.7 + y * 4)));
+  // So thick that no ball gets into it.
+  lit.of('cloth', () => lit.add(g.translate(x, h / 2, z), '#46622a', (px, y, pz) => (0.5 + 0.6 * (y / h)) * (0.86 + 0.2 * Math.sin(px * 3.1 + pz * 2.7 + y * 4))));
 }
 
 /** Long soft shadows of trees and posts that lie across the court. */
@@ -131,7 +132,7 @@ export function tch(): Venue {
   }
   lit.box(1, 1.25, HOUSE - 0.05, 1.5, 2.5, 0.08, '#2f5a43');
   // Stripes of the awning, and white tables under it.
-  for (let i = 0; i < 18; i++) lit.add(new THREE.BoxGeometry(0.5, 0.04, 2.7).rotateX(-0.24).translate(-3.25 + i * 0.5, 3.15, HOUSE - 1.35), i % 2 ? '#f3efe4' : '#b8402f');
+  lit.of('cloth', () => { for (let i = 0; i < 18; i++) lit.add(new THREE.BoxGeometry(0.5, 0.04, 2.7).rotateX(-0.24).translate(-3.25 + i * 0.5, 3.15, HOUSE - 1.35), i % 2 ? '#f3efe4' : '#b8402f'); });
   for (const x of [-3.4, 1, 5.4]) lit.box(x, 1.42, HOUSE - 2.6, 0.07, 2.84, 0.07, '#e9e7df');
   lit.box(1, 0.02, HOUSE - 2, 17, 0.08, 4, '#a39d90');
   // A low hedge with a gap in it, the trees behind the house, and a flag.
@@ -185,6 +186,7 @@ export function tch(): Venue {
     group,
     ends: place.ends,
     heads: place.heads,
+    solids: place.solids,
     turf: turfTexture({ base: '#4f7038', pool: '176,192,110', bright: 0.08, edge: '30,52,18', wear: (c) => {
       for (let i = 0; i < 9000; i++) {
         c.fillStyle = ['rgba(54,78,34,.28)', 'rgba(146,166,92,.2)', 'rgba(196,190,140,.16)'][i % 3]!;

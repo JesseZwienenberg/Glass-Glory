@@ -155,7 +155,7 @@ export class Session {
   /** They had not begun with it yet when the ball that is in the air was hit. */
   private held = false;
   /** Where I go by myself from film time `at` on, when an opponent has run out of the court for our ball, or is about to smash it: `guards` at the net, or behind my partner. */
-  private post: { at: number; x: number; y: number; guards: boolean } | null = null;
+  private post: { at: number; until: number; x: number; y: number; guards: boolean } | null = null;
 
   constructor(save: SessionSave) {
     this.save = save;
@@ -387,7 +387,7 @@ export class Session {
       this.head(usualLine(r, this.me));
       const [then, his] = [r.later[this.me], r.later[this.mate]];
       // Or their smash is coming, and I am the one who runs to the net before it is hit.
-      if (then) this.post = { at: this.hit + then.since, x: then.tx, y: then.ty, guards: awaits(true, then) || (r.guarded && (!his || Math.abs(then.ty) < Math.abs(his.ty))) };
+      if (then) this.post = { at: this.hit + then.since, until: this.hit + (r.onward[this.me]![0]?.since ?? Infinity), x: then.tx, y: then.ty, guards: awaits(true, then) || (r.guarded && (!his || Math.abs(then.ty) < Math.abs(his.ty))) };
     }
     this.shoutOn();
     this.held = this.waitsWith(r);
@@ -546,7 +546,7 @@ export class Session {
 
   /** Where I can wait at the net at film time `t`, because an opponent is out of the court for our ball and may hit it into that. */
   guards(t: number): { x: number; y: number } | null {
-    return this.post?.guards && t >= this.post.at && this.moment().kind === 'run' ? this.post : null;
+    return this.post?.guards && t >= this.post.at && t < this.post.until && this.moment().kind === 'run' ? this.post : null;
   }
 
   private toTake(c: Chance): [number, number] {

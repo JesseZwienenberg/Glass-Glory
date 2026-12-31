@@ -11,7 +11,7 @@ import { ACTS, BREATH, HANDS, KINDS, OFTEN, PAUSE, WAY, chanceOf, habitFor, look
 import { baseYaw, clamp, looks, mix, smooth, wrap, type P2, type P3 } from './space.ts';
 import { HIGH, LOW, PRO } from './strokes.ts';
 import { Mien } from './mien.ts';
-import { LASTS, muchOf, type Landing } from './take.ts';
+import { LASTS, muchOf, startOf, type Landing } from './take.ts';
 import { TAKES } from './takes.ts';
 
 export type SwingKind = 'fh' | 'bh' | 'lob' | 'bhlob' | 'dig' | 'bhdig' | 'vol' | 'bhvol' | 'bandeja' | 'vibora' | 'rulo' | 'overhead' | 'kick' | 'serve' | 'boast' | 'bhboast' | 'under' | 'tweener' | 'back' | 'tapout' | 'fhtap' | 'touch' | 'hook' | 'bhhook' | 'block' | 'bhblock' | 'feed' | 'tap';
@@ -42,6 +42,9 @@ export interface Key {
 export interface Swinging { prep: Key[]; hit: Omit<Key, 'u' | 'r'>; after: Key[] }
 
 export const READY: Omit<Key, 'u'> = { r: [-0.13, 1.08, 0.4], d: [0.42, 0.8, 0.42], l: [0.12, 1.12, 0.43], twist: 0, pitch: 0.2, low: 0.12, hold: 1 };
+
+/** Ready for a high ball, long before it comes down: the racket up beside the shoulder with the elbow out, and the other hand in front of the chest. */
+export const SET: typeof READY = { r: [-0.34, 1.32, 0.28], d: [0.16, 0.92, 0.16], l: [0.14, 1.26, 0.32], twist: 0, pitch: 0.12, low: 0.1, elbow: [-0.9, -0.35, 0.05] };
 
 export const RELAXED: typeof READY = { r: [-0.3, 0.92, 0.3], d: [-0.42, 0.8, 0.3], l: [0.24, 0.9, 0.2], twist: 0, pitch: 0.06, low: 0.04 };
 /** Between two points: the racket hangs beside the leg. */
@@ -484,6 +487,10 @@ export interface Incoming {
   t: number;
   /** How far around from the net it is at a moment before that, without a jump on the way: one that still comes all the way around them is further than half a circle away. */
   around: (t: number) => number;
+  /** When the other pair hit it. */
+  from: number;
+  /** They hit it above their head, before it gets to their own glass: then it is in front of them all the way. */
+  high: boolean;
 }
 
 /** The same landing, with the feet closer together or further apart. */
@@ -506,6 +513,14 @@ export class Puppet {
   after = 0;
   /** The stroke for which they do that, and what `turn` is when they face the net at the hit: they may be a circle further by then. */
   private follow: { t: number; front: number } | null = null;
+  /**
+   * A high ball that they are going to hit: when, when the other pair hit it, and how long before the hit the stroke begins to turn the shoulders. How far they
+   * turn to the side of the racket to go back for it, and may at the most, how far they had to go, how much of that turn there is, from 0 to 1, and how far
+   * they are turned until the stroke begins.
+   */
+  private back: { t: number; from: number; coils: number; side: number; most: number; far: number; much: number; is: number } | null = null;
+  /** From 0 to 1: how much the racket is up already for a high ball that is still far away. */
+  sets = 0;
   /** Film time. */
   private at = 0;
   /** Where the body wants to turn to, and where the head looks, both seen from what is under it. */
@@ -630,6 +645,8 @@ export class Puppet {
   reset(): void {
     this.turn = 0;
     this.follow = null;
+    this.back = null;
+    this.sets = 0;
     this.legs = 0;
     this.heading = '';
     this.from = null;
@@ -667,15 +684,59 @@ export class Puppet {
     const left = Math.max(0, swing.t - this.at - SETTLED);
     const off = comes - yaw - (this.left ? -1 : 1) * (this.last?.twist ?? 0);
     if (this.follow?.t !== swing.t) {
-      // On around with it when there is time for that before the hit, or else back over the other shoulder, to where it will come from.
+      // On around with it when there is time for that before the hit, or else back over the other shoulder, to where it will come from. With a ball in front of them there is nothing to go around with.
       const now = wrap(this.turn - yaw);
       const beside = off + wrap(now - off);
-      this.follow = { t: swing.t, front: this.turn - (Math.abs(beside) < IN_TIME * left ? beside : now) };
+      this.follow = { t: swing.t, front: this.turn - (Math.abs(comes) > BESIDE_THEM && Math.abs(beside) < IN_TIME * left ? beside : now) };
     }
     const { front } = this.follow;
     const most = Math.min(Math.max(AROUND, Math.abs(this.turn - front)), COMES_BACK * left);
-    this.after = Math.sign(off) * clamp(Math.abs(off) - BESIDE, 0, most) * smooth((Math.abs(comes) - 1.5) / 0.5);
+    this.after = Math.sign(off) * clamp(Math.abs(off) - BESIDE, 0, most) * smooth((Math.abs(comes) - BESIDE_THEM) / 0.5);
     return front + this.after;
+  }
+
+  /**
+   * Whoever goes back for a high ball turns to the side of the racket at once and goes back like that, with the ball in front of them all the way. The further
+   * and the faster they have to go, the more they turn to where they run, but never over the other shoulder: from there they would have to turn all the way
+   * around for the stroke. `front`: how far from the net they would be turned without that. Says how far they are now, or nothing when this is no such ball.
+   */
+  private goesBack(c: Cue, front: () => number, yaw: number): number | null {
+    const { comes, path } = c;
+    if (!comes?.high || !path || c.t >= comes.t) {
+      this.back = null;
+      return null;
+    }
+    const since = comes.t - comes.from;
+    if (this.back?.from !== comes.from) this.back = { t: comes.t, from: comes.from, coils: startOf(since), side: 0, most: 0, far: 0, much: 0, is: 0 };
+    const { back } = this;
+    back.t = comes.t;
+    const left = comes.t - c.t;
+    const to = path(left);
+    const far = Math.hypot(to.x, to.z);
+    back.far = Math.max(back.far, far);
+    // In the last few steps, and when the stroke has begun, they stay as they are.
+    if (c.t > comes.from + SEES && far > THERE && -left < back.coils) {
+      const run = wrap(Math.atan2(to.x, to.z) - baseYaw(this.seat));
+      const racket = this.left ? 1 : -1;
+      const over = racket * run < 0 ? 2 * Math.PI - Math.abs(run) : Math.abs(run);
+      const least = mix(SIDE_ON.fun, SIDE_ON.pro, c.skill);
+      if (!back.most) {
+        // Whoever was running back over the other shoulder already comes around the front, but not all the way around.
+        const other = -racket * wrap(this.turn);
+        back.most = other > 0 && other < SIDE_ON.turned ? Math.max(least, SIDE_ON.all - other) : SIDE_ON.most;
+      }
+      back.side = racket * clamp(over, least, Math.max(least, Math.min(back.most, mix(least, SIDE_ON.most, smooth((far / left - SIDE_ON.slow) / SIDE_ON.faster)))));
+      back.much = smooth((0.25 - Math.cos(run)) / 0.75) * smooth((back.far - THERE) / 0.5);
+    }
+    if (-left < back.coils) back.is = mix(front(), back.side, back.much);
+    this.after = this.turnedAt(c.t + LAGS);
+    return yaw + this.after;
+  }
+
+  /** How much further than at their `hit` they are turned at this moment. */
+  turnedAt(t: number, hit = t): number {
+    // The stroke turns the shoulders away from the net by itself: as much as it does that, they turn back.
+    return this.back ? this.back.is * (1 - smooth((t - this.back.t - this.back.coils) / COILS)) : comesBack(this.after, hit - t);
   }
 
   /** Goes along with somebody who was recorded. Says how far they turn, or nothing when this is a moment for the rules. */
@@ -820,11 +881,14 @@ export class Puppet {
     /** How far around from the net the ball is, counted from where it is at the hit. */
     const known = c.comes && c.comes.t >= c.t ? c.comes.around(c.t) : ball;
     const comes = known + wrap(ball - known);
-    const along = swing && !away && !swing.trick && !swing.lunge ? this.goesAlong(swing, comes, swing.yaw ?? 0) : null;
-    if (along === null) this.after = 0;
+    const high = away || five || c.strolls ? (this.back = null) : this.goesBack(c, () => hips(ball), swing?.yaw ?? 0);
+    const along = high === null && swing && !away && !swing.trick && !swing.lunge ? this.goesAlong(swing, comes, swing.yaw ?? 0) : null;
+    if (along === null && high === null) this.after = 0;
+    this.sets = clamp(this.sets + (high !== null && c.t > this.back!.from + SEES ? dt : -dt) / SETS, 0, 1);
     /** Around over the shoulder of the side where the ball is going to be. */
     const over = swing?.kind === 'bhboast' ? racket : -racket;
     if (away) this.want = over * Math.PI;
+    else if (high !== null) this.want = high;
     else if (along !== null) this.want = along;
     else if (swing) this.want = swing.yaw ?? 0;
     else if (five) this.want = v > 0.7 && c.t < five.at - 0.4 ? wrap(Math.atan2(c.vx, c.vz) - base) : five.turn;
@@ -850,16 +914,21 @@ export class Puppet {
     else this.want = hips(clamp(this.ahead ? ball : to(c.them), -OPEN, OPEN));
     // The short way around, or the way of the racket when both are as long.
     let turn = along !== null ? along - this.turn : wrap(this.want - this.turn);
-    if (along === null && Math.abs(turn) > 2.9) turn = Math.abs(turn) * (away ? over : racket);
+    if (high !== null) {
+      // In front of them along the net, and not around the back, or it would be half a turn for nothing.
+      const far = high - wrap(this.turn);
+      if (Math.abs(far) < AROUND_FRONT) turn = far;
+    } else if (along === null && Math.abs(turn) > 2.9) turn = Math.abs(turn) * (away ? over : racket);
     if (around && Math.abs(turn) > 1.6 && Math.sign(turn) !== around) turn += around * 2 * Math.PI;
     const calm = c.strolls ? 1 : (c.carry ?? 0);
     const led = this.follows(c, dt);
     this.spare = 0;
     if (this.fresh) this.turn = this.want;
     else if (led !== null) {
-      const quick = swing ? 13 : mix(SWAYED, 9, smooth((goes - 1.5) / 1.5));
-      const [most, soon] = [mix(SPINS_AT, STROLLS.turns, calm) * dt, mix(TURNS_IN, STROLLS.starts, calm) * dt * dt];
-      const by = clamp((swing ? 0 : led) + turn * (1 - Math.exp(-quick * dt)), -most, most);
+      const coils = high !== null && c.t + LAGS > this.back!.t + this.back!.coils;
+      const quick = swing || coils ? 13 : high !== null ? SIDE_ON.quick : mix(SWAYED, 9, smooth((goes - 1.5) / 1.5));
+      const [most, soon] = [mix(high !== null && !coils ? SIDE_ON.turns : SPINS_AT, STROLLS.turns, calm) * dt, mix(TURNS_IN, STROLLS.starts, calm) * dt * dt];
+      const by = clamp((swing || coils ? 0 : led) + turn * (1 - Math.exp(-quick * dt)), -most, most);
       const was = clamp(this.turned, -most, most);
       this.turned = clamp(by, was - soon, was + soon);
       this.turn += this.turned;
@@ -966,7 +1035,25 @@ const AROUND = 2.6;
 const COMES_BACK = 6;
 const SETTLED = 0.12;
 /** How much further they are still turned `left` seconds before the hit. */
-export const comesBack = (after: number, left: number): number => Math.sign(after) * Math.min(Math.abs(after), COMES_BACK * Math.max(0, left - SETTLED));
+const comesBack = (after: number, left: number): number => Math.sign(after) * Math.min(Math.abs(after), COMES_BACK * Math.max(0, left - SETTLED));
+/** From how far around from the net a ball is beside them, or further. */
+const BESIDE_THEM = 1.5;
+/** Seconds in which a stroke turns the shoulders away from the net for a high ball, and how much later than it wants to a body turns. */
+const COILS = 0.32;
+const LAGS = 0.075;
+/**
+ * How far from the net somebody is turned who goes back for a high ball, in radians: for fun, as a professional, and at the most, for whoever has to run for
+ * it. From how many metres per second on they turn further, and in how many more they do so all the way. How soon and how fast they turn. And how far they
+ * turn in all when they were turned to the other side, unless that was so far that it is nearer around the back.
+ */
+const SIDE_ON = { fun: 1.15, pro: 1.7, most: 2.5, slow: 2, faster: 2, quick: 9, turns: 7.5, all: 3.6, turned: 2.6 } as const;
+/** Seconds after the other pair hit it in which nobody knows yet that it is a high one, and metres from the place where they hit it in which they are there. */
+const SEES = 0.18;
+const THERE = 0.35;
+/** Seconds in which the racket goes up for it, long before the stroke. */
+const SETS = 0.4;
+/** Radians: further than this somebody turns the other way around, behind the back. */
+const AROUND_FRONT = 4;
 /** This quickly somebody can still go on around before the hit, in radians a second. */
 const IN_TIME = 8;
 /** From how far around somebody rather goes on than back. */

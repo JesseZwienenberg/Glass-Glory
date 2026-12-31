@@ -284,6 +284,12 @@ export const OPENED = { from: 5.5, time: 0.3 };
  * It counts `from` this much of it and in full at `to`, and then the best stand `step` metres closer, but never closer than `least`.
  */
 export const CLOSES = { from: 0.25, to: 0.6, step: 0.9, least: 1.7 };
+/**
+ * A pair that has just hit is in its places for the first moment that the others can hit the ball. When they let it go by, everybody can see that: `sees` seconds later, and up to `slower` more for somebody who is slow to think of such things, they go on to
+ * where they should be for what is left, when that is more than `same` metres from where they were going and the next chance is more than `soon` seconds away. The same goes for whoever has run in for a smash that doesn't come (Jesse: they "had super long to position. Yet the player in orange is standing way
+ * too far in the middle").
+ */
+export const ONWARD = { sees: 0.05, slower: 0.3, soon: 0.1, same: 0.3 };
 const inFull = (v: number): number => Math.max(0, Math.min(1, v));
 const FROM_BEHIND: ReadonlySet<ContactKind> = new Set<ContactKind>([Kind.Ground, Kind.Glass, Kind.Behind, Kind.Legs]);
 
@@ -340,6 +346,10 @@ export class Rally {
    * the glass of the others, the pair runs back. Null when nothing changes.
    */
   readonly later: (Body | null)[] = [null, null, null, null];
+  /** And what they do after that, every time that the others let a chance to hit the ball go by: see `ONWARD`. In order, and mostly empty. */
+  readonly onward: Body[][] = [[], [], [], []];
+  /** Where each of them wants to be when their ball is hit back, as x and y per seat. They stop earlier when there is no time for that. */
+  private readonly aim = new Float64Array(8);
   /** Metres run by each player in this point. */
   readonly run = new Float64Array(4);
   /**
@@ -423,6 +433,7 @@ export class Rally {
     this.doubt = 0;
     this.wish.fill(NaN);
     this.later.fill(null);
+    for (const on of this.onward) on.length = 0;
     for (const c of this.called) Object.assign(c, AS_USUAL);
     this.mixed = false;
     this.ball = null;
@@ -463,7 +474,11 @@ export class Rally {
       this.hits[i] = o.hits[i]!;
       const then = o.later[i];
       this.later[i] = then ? { ...then } : null;
+      this.onward[i]!.length = 0;
+      for (const b of o.onward[i]!) this.onward[i]!.push({ ...b });
+      this.stands[i] = o.stands[i]!;
     }
+    this.aim.set(o.aim);
     this.wish.set(o.wish);
     this.aims.set(o.aims);
     this.lastSide.set(o.lastSide);
@@ -502,6 +517,8 @@ export class Rally {
 
   /** The body of player `i` that counts at this moment, in seconds after the last hit: see `later`. */
   bodyOf(i: number, at: number): Body {
+    const on = this.onward[i]!;
+    for (let k = on.length - 1; k >= 0; k--) if (at >= on[k]!.since) return on[k]!;
     const then = this.later[i];
     return then && at >= then.since ? then : this.bodies[i]!;
   }
@@ -516,6 +533,7 @@ export class Rally {
     const b = this.bodyOf(i, at);
     if (b !== this.bodies[i]) copyBody(this.bodies[i]!, b);
     this.later[i] = null;
+    this.onward[i]!.length = 0;
   }
 
   /** From the hit on player `i` goes to (x, y), and whatever they do later starts from where they are by then. */
@@ -532,6 +550,8 @@ export class Rally {
     if (then) bodyAt(b, this.ctx.seats[i]!.legs, then.since, then);
     if (!then || this.ctx.rules < Rules.Tapped) this.unhurried(i);
     if (this.ctx.rules >= Rules.Aside && i !== this.hitter) this.makeRoom([i], 0);
+    [this.aim[2 * i], this.aim[2 * i + 1]] = [x, y];
+    if (teamOf(i) !== teamOf(this.hitter)) this.goOn([i]);
   }
 
   private place(i: number, x: number, y: number): void {
@@ -799,8 +819,13 @@ export class Rally {
     const a = team * 2;
     if (this.line !== BACK && this.guarded) return [];
     if (c.waits && this.timeToChange(team, at)) this.change(c);
-    const go = [a, a + 1].filter((i) => this.go(i, at, spotX(ctx, i, this.line, this.landX, c.crossed), -facing(team) * lineDepth(ctx, i, this.line, this.landX, c.crossed)));
+    const go = [a, a + 1].filter((i) => {
+      [this.aim[2 * i], this.aim[2 * i + 1]] = [spotX(ctx, i, this.line, this.landX, c.crossed), -facing(team) * lineDepth(ctx, i, this.line, this.landX, c.crossed)];
+      this.stands[i] = this.line;
+      return this.go(i, at, this.aim[2 * i]!, this.aim[2 * i + 1]!);
+    });
     this.makeRoom(go, at);
+    this.goOn([a, a + 1], at);
     return go;
   }
 
@@ -808,7 +833,7 @@ export class Rally {
   private go(i: number, at: number, x: number, y: number): boolean {
     const b = this.bodyOf(i, at);
     // Unless they were about to run in for a smash: that is off now.
-    const waits = this.ctx.rules >= Rules.Home && this.later[i] !== null;
+    const waits = this.ctx.rules >= Rules.Home && (this.later[i] !== null || this.onward[i]!.length > 0);
     if (!waits && Math.hypot(b.tx - x, b.ty - y) < SAME_PLACE && !inHaste(b, this.ctx.seats[i]!.legs, at)) return false;
     this.turn(i, at, x, y);
     this.unhurried(i);
@@ -915,9 +940,59 @@ export class Rally {
       if (ctx.rules >= Rules.Settled) by = this.firstOf() + LATE;
     }
     if (ctx.rules >= Rules.Tapped) this.closeIn(team);
-    for (const i of [a, a + 1]) this.unhurried(i, by);
+    for (const i of [a, a + 1]) {
+      const b = this.bodies[i]!;
+      [this.aim[2 * i], this.aim[2 * i + 1]] = [b.tx, b.ty];
+      this.unhurried(i, by);
+    }
     this.makeRoom([a, a + 1], 0);
     if (ctx.rules >= Rules.Opened) this.goUp(team);
+    this.goOn([a, a + 1]);
+  }
+
+  /** What those in `who`, of the pair that has just hit, do each time that the others let the ball go by instead of hitting it, from `since` seconds after the last hit on: see `ONWARD`. */
+  private goOn(who: readonly number[], since = 0): void {
+    const { ctx, bodies, contacts, later, landX } = this;
+    for (const i of who) this.onward[i]!.length = 0;
+    const team = teamOf(who[0]!);
+    // Partners who are going around each other do that first.
+    if (ctx.rules < Rules.Onward || this.over || this.changing || contacts[Kind.Outside]!.ok || bodies[team * 2]!.bow || bodies[team * 2 + 1]!.bow) return;
+    const smash = this.smashFor()?.t ?? 0;
+    const dir = facing(team);
+    const { crossed } = this.called[team];
+    const how = hasCalled(this.called[team]) ? JOG : undefined;
+    const chances = contacts.flatMap((c) => (c.ok ? [c.t] : [])).sort((p, q) => p - q);
+    for (const i of who) {
+      const ran = later[i];
+      // Whoever goes up or back because of what the ball does, knows where to be already.
+      if (ran && !this.dashes(team)) continue;
+      const { alert, legs } = ctx.seats[i]!;
+      const stands = this.stands[i] ?? null;
+      // Whoever has stayed back for the smash comes up as well: a ball that the others let drop is one to take the net behind.
+      const line = ran ? NET : stands;
+      if (line === null) continue;
+      for (const t of chances) {
+        const left = contacts.filter((c) => c.ok && c.t > t);
+        if (!left.length || (ran && t < smash)) continue;
+        const o = bestIn(left);
+        const next = Math.min(...left.map((c) => c.t));
+        const at = Math.max(t + ONWARD.sees + ONWARD.slower * (1 - alert), bodies[i]!.since + bodies[i]!.delay);
+        // There is another chance before this makes any difference.
+        if (at < since || at > next - ONWARD.soon) continue;
+        const b = this.bodyOf(i, at);
+        const then = setOff(b, legs, at, newBody());
+        [then.tx, then.ty] = [spotX(ctx, i, line, o.x, crossed), -dir * lineDepth(ctx, i, line, o.x, crossed)];
+        if (stands === line) {
+          // As far from it as they were going to be.
+          then.tx = Math.max(-4.2, Math.min(4.2, then.tx + this.aim[2 * i]! - spotX(ctx, i, line, landX, crossed)));
+          then.ty += this.aim[2 * i + 1]! + dir * lineDepth(ctx, i, line, landX, crossed);
+        }
+        if (Math.hypot(then.tx - b.tx, then.ty - b.ty) < ONWARD.same) continue;
+        then.keeps = true;
+        if (!calmly(then, legs, next - EARLY - at, how)) jog(then, legs, o.t + FOOTWORK.brakes - at, how ?? sprint(legs));
+        this.onward[i]!.push(then);
+      }
+    }
   }
 
   /** The pair at the net has just hit a ball that the others can only just get back: they step in for what comes. See `CLOSES`. */
@@ -1403,11 +1478,20 @@ export class Rally {
     if (ctx.rules >= Rules.Home) this.dash((1 - team) as Team);
   }
 
+  /** The smash that somebody of the pair that waits runs in for, if there is one: see `DASH`. */
+  private smashFor(): Contact | undefined {
+    const near = dashedAt(this.ctx.rules, this.ctx.seats[this.hitter]!.green);
+    return [Kind.Overhead, Kind.High].map((k) => this.contacts[k]!).find((c) => c.ok && c.comfort >= DASH.comfort && Math.abs(c.y) <= near);
+  }
+  /** Whether one of this pair does that now. */
+  private dashes(team: Team): boolean {
+    return [team * 2, team * 2 + 1].some((i) => this.later[i] && awaits(true, this.later[i]!));
+  }
+
   /** Their own ball is about to be smashed: one of them runs to the net before it is, and the other one stays back. See `DASH`. */
   private dash(team: Team): void {
     const { bodies, ctx } = this;
-    const near = dashedAt(ctx.rules, ctx.seats[this.hitter]!.green);
-    const o = [Kind.Overhead, Kind.High].map((k) => this.contacts[k]!).find((c) => c.ok && c.comfort >= DASH.comfort && Math.abs(c.y) <= near);
+    const o = this.smashFor();
     if (!o) return;
     const { line } = this.called[team];
     if (line === BACK) return;
@@ -1439,7 +1523,7 @@ export class Rally {
         // Whoever stays has the whole back of the court.
         then.tx = side * DASH.stays.x;
         then.ty = -dir * DASH.stays.y;
-      }
+      } else if (runs.every(Boolean) && ctx.rules >= Rules.Onward) then.tx = spotX(ctx, i, NET, o.x, this.called[team].crossed);
       this.later[i] = then;
     });
   }

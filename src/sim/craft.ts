@@ -153,6 +153,8 @@ export const Rules = {
   Sharp: 60,
   /** A weak ball that hangs above the net is one to step in for: whoever stands at the net meets it right behind it, before it drops, and taps it down and out over the side. See `HANGS`. */
   Tapped: 61,
+  /** A pair that waits sees when the others let a chance go by, above all the smash that one of them ran in for, and goes on to where it should be for what is left. See `ONWARD`. */
+  Onward: 62,
   /** A ball that somebody has to run for is harder to play well than one that comes to them, so the open side of the court is worth aiming at: see `MOVED`. */
   Moved: 63,
 } as const;

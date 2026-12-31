@@ -16,7 +16,7 @@ import { handling, type Handling } from './handing.ts';
 import { Course, rounds, settle } from './heft.ts';
 import { lungeYaw, type Lunge } from './lunge.ts';
 import { KINDS, mannersOf } from './manner.ts';
-import { AWAY, Puppet, stanceFor, swingOf, yawFor, type Cue, type Incoming, type Swing } from './motion.ts';
+import { ABOVE, AWAY, Puppet, stanceFor, swingOf, yawFor, type Cue, type Incoming, type Swing } from './motion.ts';
 import { LEG, poseFigure } from './pose.ts';
 import { paceFor } from './punch.ts';
 import { techniqueOf } from './strokes.ts';
@@ -507,7 +507,8 @@ function comingTo(film: Film, seat: number, left: boolean, t: number): Incoming 
   const hit = tried ? from + tried.u : (next?.at ?? from + film.pending!.contact.t);
   let all = coming.get(film);
   if (!all) coming.set(film, (all = []));
-  const of = [hit, contact.x, contact.y].join();
+  const high = !tried && !(next ?? film.pending!).contact.walls && ABOVE.has(next ? swingOf(next.shot, next.contact, next.trick, left) : awaits(film.pending!.contact, left));
+  const of = [hit, contact.x, contact.y, high].join();
   const had = all[seat];
   if (had?.of === of) return had;
   const course = courseOf(film, seat, left);
@@ -523,13 +524,13 @@ function comingTo(film: Film, seat: number, left: boolean, t: number): Incoming 
     angles.push(last + wrap(is - last));
     if (Math.hypot(x - me.x, -y - me.z) > BESIDE) seen ??= angles.at(-1)!;
   }
-  // One that comes straight over their head has no side. They turn the way their stroke does.
+  // One that comes straight over their head has no side. They turn the way their stroke does. And right above them a ball has no direction: what counts is where it was before that.
   const turns = contact.forehand === left ? 1 : -1;
-  if (seen !== null && Math.abs(wrap(seen)) > BEHIND) {
-    const off = Math.PI * turns + wrap(seen - Math.PI) - seen;
-    angles.forEach((a, i) => (angles[i] = a + off));
+  if (seen !== null) {
+    const off = (Math.abs(wrap(seen)) > BEHIND ? Math.PI * turns + wrap(seen - Math.PI) : wrap(seen)) - seen;
+    if (Math.abs(off) > 0.01) angles.forEach((a, i) => (angles[i] = a + off));
   }
-  const found = { of, t: hit, around: (at: number) => angles[clamp(Math.round((hit - at) / LOOKS), 0, angles.length - 1)] ?? 0 };
+  const found = { of, t: hit, from, high, around: (at: number) => angles[clamp(Math.round((hit - at) / LOOKS), 0, angles.length - 1)] ?? 0 };
   all[seat] = found;
   return found;
 }
@@ -830,6 +831,9 @@ const turnedTo = ({ x, z }: P2, seat: number, kind?: Swing['kind']): number => (
 /** What somebody gets ready for while the stroke is not known yet. */
 const LIKELY: Readonly<Partial<Record<ContactKind, Shot>>> = { [Kind.Volley]: 'volley', [Kind.Behind]: 'boast', [Kind.Legs]: 'tweener', [Kind.Leap]: 'tapout', [Kind.Over]: 'hook', [Kind.Tap]: 'tapout' };
 
+/** And which swing that is, for a ball that they get. */
+const awaits = (c: Contact, left?: boolean): Swing['kind'] => (c.kind === Kind.Overhead || (c.kind === Kind.High && !c.walls) ? 'bandeja' : swingOf(c.barely ? 'touch' : LIKELY[c.kind] ?? 'ground', c, null, left));
+
 /** Strokes around this moment, including the one that is still to be decided: of everybody, or only of one `seat`. */
 function strokesNear(film: Film, t: number, seat = -1): Near[] {
   const out: Near[] = [];
@@ -864,7 +868,7 @@ function strokesNear(film: Film, t: number, seat = -1): Near[] {
     const last = film.strokes.at(-1);
     const serve = c.kind === Kind.Serve;
     const at = serve ? t + 9 : (last?.at ?? 0) + c.t;
-    const kind = serve ? 'serve' : c.kind === Kind.Overhead || (c.kind === Kind.High && !c.walls) ? 'bandeja' : swingOf(c.barely ? 'touch' : LIKELY[c.kind] ?? 'ground', c, null, film.left[p.hitter]);
+    const kind = serve ? 'serve' : awaits(c, film.left[p.hitter]);
     const spot3 = toScene(c.x, c.y, c.z);
     const lunge = lungeOf(film, c, p.hitter, spot3, at);
     out.push({

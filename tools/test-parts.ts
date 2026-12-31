@@ -32,6 +32,7 @@ const SLOW: Readonly<Record<string, number>> = {
   'between': 25,
   'opened': 25,
   'decide': 20,
+  'walk-back': 20,
 };
 const OTHER = 5;
 

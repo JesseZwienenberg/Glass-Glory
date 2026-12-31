@@ -717,7 +717,7 @@ export function findContacts(
         const reach = legs.stretch + BEHIND.reach;
         const late = Math.min(seen, f.t[i]! - (trail ? reachedAt(trail, body, legs, x, y, reach) : timeToReach(body, legs, x, y, reach)) - hold);
         const score = late <= 0 ? 0 : BEHIND.worth * spare(Kind.Behind, late) * heightScore(Kind.Behind, z) * (1 - 0.45 * halfVolleyOf(f.t[i]! - f.bounceT));
-        if (late <= 0 && lunges && seen > 0 && (!f.settled || f.t[i]! - body.since - hold > body.delay)) further(Kind.Behind, i, shortBy(body, legs, x, y, f.t[i]! - body.since - hold) - reach, legs.lunge * BEHIND.lunge, heightScore(Kind.Behind, z) * (1 - 0.45 * halfVolleyOf(f.t[i]! - f.bounceT)));
+        if (late <= 0 && lunges && seen > 0 && (!f.settled || f.t[i]! - body.since - hold > body.delay)) further(Kind.Behind, i, missing(f, body, legs, x, y, f.t[i]! - body.since - hold, reach), legs.lunge * BEHIND.lunge, heightScore(Kind.Behind, z) * (1 - 0.45 * halfVolleyOf(f.t[i]! - f.bounceT)));
         if (score > bestScore[Kind.Behind]!) {
           bestScore[Kind.Behind] = score;
           bestIndex[Kind.Behind] = i;
@@ -757,7 +757,7 @@ export function findContacts(
       }
       if (!lunges || beyond || after || seen <= 0 || z > LAST_DITCH.high) continue;
       const left = f.t[i]! - body.since - hold - late;
-      const short = shortBy(body, legs, x, y, left) - legs.stretch;
+      const short = missing(f, body, legs, x, y, left, legs.stretch);
       // Whoever is too late for a ball beside them doesn't get to it by stretching out, and nobody throws themselves at a ball before they have read it.
       if (short <= 0 || left - body.delay < short / LAST_DITCH.speed) continue;
       // The racket has to get all the way out there as well.
@@ -891,6 +891,10 @@ export function findContacts(
   }
   return best;
 }
+
+/** How many metres they still are from being within `reach` of a ball, `t` seconds after they last changed their mind. Whoever is outside has to come in through the gate first. */
+const missing = (f: Flight, body: Body, legs: Legs, x: number, y: number, t: number, reach: number): number =>
+  f.gated && body.out ? (timeToReach(body, legs, x, y, reach) - t) * legs.topSpeed : shortBy(body, legs, x, y, t) - reach;
 
 /** Remembers the best ball that they still get to with a last long step: `short` metres out of reach of a stroke, of the `most` that they can add to it. */
 function further(kind: ContactKind, i: number, short: number, most: number, good: number): void {
