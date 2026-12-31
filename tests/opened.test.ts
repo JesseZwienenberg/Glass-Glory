@@ -103,13 +103,17 @@ describe('a ball that gets past the two at the net', () => {
 describe('where a pair waits', () => {
   const back = (us: number, them: number, rules: Rules = NOW): number => lineDepth(context(us, them, 1, rules), 0, BACK);
 
-  test('is as far back as it was against good players, and up to a metre closer against weak ones', () => {
-    for (const them of [0, 1.5]) expect(back(6, them)).toBeCloseTo(BACK_DEPTH, 1);
-    expect(back(3, 3)).toBeGreaterThan(back(3, 4.5) + 0.2);
-    expect(back(3, 3)).toBeLessThan(BACK_DEPTH - 0.2);
-    expect(back(0, 7)).toBeCloseTo(BACK_DEPTH - WAITS.most, 5);
-    // Behind the service line, also then.
+  test('is closer to the net against weak players than against good ones, and always behind the service line', () => {
+    for (const them of [0, 1.5]) expect(back(6, them)).toBeCloseTo(BACK_DEPTH - WAITS.least, 1);
+    expect(back(3, 3)).toBeLessThan(back(3, 0) - 0.2);
+    for (const them of [4.5, 7]) expect(back(0, them)).toBeCloseTo(BACK_DEPTH - WAITS.most, 5);
     expect(back(0, 8)).toBeGreaterThan(6.95);
+  });
+
+  test('was further back in points from before', () => {
+    for (const them of [0, 1.5]) expect(back(6, them, Rules.Eager)).toBeCloseTo(BACK_DEPTH, 1);
+    expect(back(3, 3, Rules.Eager)).toBeGreaterThan(back(3, 4.5, Rules.Eager) + 0.2);
+    expect(back(0, 7, Rules.Eager)).toBeCloseTo(BACK_DEPTH - WAITS.most, 5);
     expect(back(3, 7, Rules.Settled)).toBe(BACK_DEPTH);
   });
 });

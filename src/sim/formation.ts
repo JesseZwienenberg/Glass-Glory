@@ -62,12 +62,13 @@ export const BACK_DEPTH = 8.2;
 /**
  * That far back is for whoever gets the volleys and smashes of the best. What weaker players hit comes shorter and slower, and whoever waits for it at the glass is late for every short one. So since `Rules.Opened` a pair waits closer to the net against two
  * who are greener than `from`: `closer` metres for every bit of that, and `most` at the most, which is right behind the service line.
+ * And since `Rules.Forward` they wait `least` metres closer against anybody: near the glass they let nearly every first volley of the server bounce, and somebody who called "up" right after the return took it out of the air on the way.
  */
-export const WAITS = { from: 0.2, closer: 2.2, most: 1.2 };
+export const WAITS = { from: 0.2, closer: 2.2, most: 1.2, least: 0.8 };
 function backDepth(ctx: PointContext, team: number): number {
   const [a, b] = team === 0 ? [2, 3] : [0, 1];
   const green = (ctx.seats[a]!.green + ctx.seats[b]!.green) / 2;
-  return BACK_DEPTH - Math.max(0, Math.min(WAITS.most, WAITS.closer * (green - WAITS.from)));
+  return BACK_DEPTH - Math.min(WAITS.most, (ctx.rules >= Rules.Forward ? WAITS.least : 0) + WAITS.closer * Math.max(0, green - WAITS.from));
 }
 
 /** How far from the net a player should stand on a line, given where across the court the next ball will come from. */

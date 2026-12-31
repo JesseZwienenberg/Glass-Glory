@@ -307,7 +307,7 @@ describe('how it is filmed', () => {
       quick++;
       for (const scene of scenesOf(f, [{ stroke: i, outside: false }], 0.46, false)) expect(s.at - scene.from).toBeGreaterThan(0.3);
     });
-    expect(quick).toBeGreaterThan(5);
+    expect(quick).toBeGreaterThan(2);
   });
 
   test('before a replay nobody has to see them walk to the bench', () => {

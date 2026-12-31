@@ -107,6 +107,8 @@ describe('a ball that they have to run for', () => {
       const before = r.chased[h]!;
       expect(ch.shot === 'serve' ? before : c.chased).toBe(before);
       next.play(ch);
+      // A let or a fault is served again, and nobody has played a ball yet.
+      if (next.shots === r.shots) return;
       expect(next.chased[partnerOf(h)]).toBe(FRESH);
       expect(next.chased[h]).toBe(c.moved > MOVED.counts ? Math.max(0, before) + 1 : 0);
       if (c.moved > MOVED.counts) seen++;

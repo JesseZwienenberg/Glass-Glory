@@ -382,7 +382,7 @@ describe('running along', () => {
     const [up, usual, back] = [formation('up'), formation(null), formation('back')];
     for (const i of [0, 1]) {
       expect(deep(up, i)).toBeLessThan(4.4);
-      // Against beginners the back is a step closer to the net, so nobody is late for their short volleys.
+      // The back is just behind the service line, and against beginners closest to it, so nobody is late for their short volleys.
       expect(deep(back, i)).toBeGreaterThan(BACK_DEPTH - WAITS.most - 0.4);
       expect(deep(usual, i)).toBeGreaterThan(deep(up, i) + 0.3);
       expect(deep(usual, i)).toBeLessThan(deep(back, i) - 0.3);
