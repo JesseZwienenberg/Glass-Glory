@@ -496,9 +496,10 @@ export function estimate(r: Rally, ch: Choice): number {
 /**
  * What a master's eye is (`Mind.sharp`), since `Rules.Sharp`: how much they still misjudge, which share of the shots there are they think of, how much they go by a second look at an option as a
  * whole (`insight.ts`) instead of by the first, and how much worse than the best so far an option may look at first to be worth that second look (a third of that for whoever has hardly any of the eye). What wins as much isn't always what somebody
- * would do: a boast off the own side glass is for when there is nothing better (`sidewall`), and a high ball that they have the time for close to the net is one to smash (`hammer`, up to where `ON_IT` says), and hard (`full`).
+ * would do: a boast off the own side glass is for when there is nothing better (`sidewall`), and a high ball that they have the time for close to the net is one to smash (`hammer`, up to where `ON_IT` says), and hard (`full`),
+ * and an easy volley at the net is not one to let go by for the glass (`leaves`).
  */
-export const SHARP = { noise: 0.015, sight: 0.95, look: 1, within: 0.12, sidewall: 0.05, hammer: 0.08, full: 1 };
+export const SHARP = { noise: 0.015, sight: 0.95, look: 1, within: 0.12, sidewall: 0.05, hammer: 0.08, full: 1, leaves: 0.06 };
 const mateSpot: Spot = { x: 0, y: 0, vx: 0, vy: 0 };
 /** Has `insight.ts` look at a ball, after `foresee` for the same moment. */
 function watch(r: Rally, c: Contact): void {
@@ -521,6 +522,35 @@ export function notice(r: Rally, ch: Choice): boolean {
   watch(r, c);
   lookAgain(stroke, ch.power ?? POWER_OF[ch.risk], ch.tx, comesDown(c, stroke, ch.ty), first);
   return true;
+}
+
+/** What somebody would rather do or not do than what wins the most, see `SHARP`. */
+function rather(r: Rally, c: Contact, spec: ShotSpec, power: number): number {
+  let by = spec === SHOT_SPECS.sidewall ? -SHARP.sidewall : 0;
+  if (c.kind === Kind.Overhead && HAMMERS.includes(spec.name)) by += SHARP.hammer * (1 + SHARP.full * power) * (1 - c.unready) * (1 - between(Math.abs(c.y), ON_IT.near, ON_IT.far));
+  if (c.kind === Kind.Ground || c.kind === Kind.Glass || c.kind === Kind.High) by -= SHARP.leaves * easyOf(r);
+  return by;
+}
+/** How easy the volley is that somebody at the net lets go by when they take this ball after the bounce, from 0 to 1. */
+function easyOf(r: Rally): number {
+  const v = r.contacts[Kind.Volley]!;
+  if (!v.ok) return 0;
+  return between(v.comfort, EASY_ONE.comfort[0], EASY_ONE.comfort[1]) * between(v.z, EASY_ONE.high[0], EASY_ONE.high[1]) * (1 - between(Math.abs(v.y), EASY_ONE.near, EASY_ONE.far));
+}
+/** What such an easy volley is: how much at ease, how high in metres, and how far from the net. */
+const EASY_ONE = { comfort: [0.35, 0.55], high: [0.8, 1.1], near: 5, far: 6 } as const;
+
+/** How much of a master's eye whoever plays this ball has. */
+export const eyeOf = (r: Rally): number => (r.ctx.rules >= Rules.Sharp ? r.ctx.seats[r.hitter]!.mind.sharp * SHARP.look : 0);
+/** What `estimate` says, looked at twice as far as this player has an eye for it. */
+export function estimateTwice(r: Rally, ch: Choice): number {
+  const eye = eyeOf(r);
+  const c = r.contacts[ch.contact]!;
+  const first = estimate(r, ch);
+  if (eye === 0 || plain(c, ch.shot)) return first;
+  watch(r, c);
+  const power = ch.power ?? POWER_OF[ch.risk];
+  return first + eye * (lookAgain(stroke, power, ch.tx, comesDown(c, stroke, ch.ty), first) + rather(r, c, stroke.spec, power) - first);
 }
 
 const shotNoise = new Float64Array(SHOTS.length);
@@ -644,9 +674,7 @@ export function decide(r: Rally, out: Choice, habit: Habit | null = null): Choic
     if (first > brightest) brightest = first;
     if (deep === 0 || plain(c, stroke.spec.name)) return first;
     if (first < brightest - within) return first * (1 - deep) + (first - within / 2) * deep;
-    let more = lookAgain(stroke, power, tx, ty, first);
-    if (stroke.spec === SHOT_SPECS.sidewall) more -= SHARP.sidewall;
-    if (k === Kind.Overhead && HAMMERS.includes(stroke.spec.name)) more += SHARP.hammer * (1 + SHARP.full * power) * (1 - c.unready) * (1 - between(Math.abs(c.y), ON_IT.near, ON_IT.far));
+    const more = lookAgain(stroke, power, tx, ty, first) + rather(r, c, stroke.spec, power);
     return first + deep * (more - first);
   };
   for (let k = 0; k < KINDS; k++) {

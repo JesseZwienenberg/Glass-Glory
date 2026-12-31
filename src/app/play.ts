@@ -1147,8 +1147,14 @@ export class Play {
     s.save.hintUsed = true;
     this.hooks.changed();
     const advice = await lab.advise(s.save.setup, s.me, structuredClone(s.save.open!), s.passed);
+    if (!advice || this.stopped || this.phase.value !== 'shot' || this.decision.peek()!.ways !== asked) {
+      // I played on before the coach was ready, so there is still one to ask.
+      this.coach.value = 'ready';
+      s.save.hintUsed = false;
+      if (!this.stopped) this.hooks.changed();
+      return;
+    }
     this.coach.value = 'used';
-    if (!advice || this.stopped || this.phase.value !== 'shot' || this.decision.peek()!.ways !== asked) return;
     this.advice = advice;
     const wait = this.waitFor(advice.choice.contact);
     this.caption.value = `${wait ? `${wait}. ` : ''}${coachLine(advice, this.names, asSeen(s.rally!).ctx)}`;

@@ -8,6 +8,7 @@ import { HALF_LENGTH, HALF_WIDTH, facing, partnerOf, teamOf, type Team } from '.
 import type { Body } from '../sim/movement.ts';
 import { Flight, losesPoint, simulate, type Launch } from '../sim/physics.ts';
 import { attributeLevel } from '../sim/players.ts';
+import { estimateTwice, eyeOf } from '../sim/policy.ts';
 import { bodiesAfter, perfectFlight, previewShot, surpriseOf } from '../sim/preview.ts';
 import { advance, awaited, readDelay, type Choice, type Rally } from '../sim/rally.ts';
 import { Rng } from '../sim/rng.ts';
@@ -15,7 +16,7 @@ import { aimed } from '../sim/rollout.ts';
 import { SHOT_SPECS, SPINS, allIdeasFor, caught, flightTime, gauge, ideasFor, intoNet, legalShots, solveLaunch, strokeOf } from '../sim/shots.ts';
 import { ATTRIBUTES, type Attribute } from '../sim/types.ts';
 import { LIFT_MOST, isLift, listed, mateSpot, noTime, plainChoice, plainTarget, ready, usualPower, usualSpin, wantsEasier, withSpot } from './options.ts';
-import { punishes } from './smash.ts';
+import { isSmash, punishes } from './smash.ts';
 
 /** Grid over one half of the court, for the zones that are drawn on it. */
 export const GRID_X = 28;
@@ -167,10 +168,14 @@ export function dangerOf(t: Take | null): string {
 /** How often a shot has to land in before the game puts it ready. */
 const FAIRLY_SURE = 0.7;
 
+/** What stands ready: with `time` for it and no further than `far` from the net a smash that can win the point goes before anything calmer. The better my own `eye`, the more it goes by what wins, and otherwise by the `order` of the list. */
+export const STANDS = { time: 0.3, far: 6, eye: 1, order: 0.02 };
+
 /**
  * What the screen starts with, so that one tap is always a sensible way to go on: the plain choice,
  * unless they would get that one out of the air at ease. Then it is the first ball that they don't,
  * at another usual target or with another shot, but no lob or chiquita off a ball that they come up short or high from. Never silly and seldom the best: that part is mine.
+ * Somebody with a master's eye (`Rules.Sharp`) thinks of the better ones first, or it would fall behind what the computer players do.
  */
 export function startChoice(r: Rally, contacts: readonly Contact[] = r.contacts): Choice {
   const plain = plainChoice(r, contacts);
@@ -178,23 +183,39 @@ export function startChoice(r: Rally, contacts: readonly Contact[] = r.contacts)
   const c = r.contacts[plain.contact]!;
   // At full stretch every target is a gift to them. Then it is about getting the ball back, and the plain choice does that most often.
   if (c.lunge > 0) return plain;
+  const finish = c.kind === Kind.Overhead && c.unready < STANDS.time && Math.abs(c.y) < STANDS.far ? punishes(r, c.kind) : null;
+  if (finish) return withSpot(r, finish);
   const dir = facing(teamOf(r.hitter));
-  let safest: Choice | null = null;
-  let most = 0;
+  const eye = eyeOf(r) * STANDS.eye;
+  const all: { ch: Choice; worth: number; sure: boolean }[] = [];
+  const add = (ch: Choice, sure = false): void => {
+    all.push({ ch, sure, worth: (eye === 0 ? 0 : eye * estimateTwice(r, ch)) - (1 - eye) * STANDS.order * all.length });
+  };
   for (const shot of ready(c, r.isReturn)) {
-    const hard = shot === 'smash' ? punishes(r, c.kind) : null;
-    if (hard) return withSpot(r, hard);
+    const hard = isSmash(shot) ? punishes(r, c.kind) : null;
+    if (hard) {
+      // A kick is the same button, so that goes with it.
+      if (shot === 'smash') add(withSpot(r, hard), true);
+      continue;
+    }
     const spec = SHOT_SPECS[shot];
     const first = plainTarget(r, c.kind, shot);
     const others = ideasFor(spec, c)[0]!.targets.map(([x, y]): [number, number] => [x * dir, y * dir]).filter(([x, y]) => x !== first[0] || y !== first[1]);
     for (const [tx, ty] of [first, ...others]) {
       const ch = withSpot(r, { ...plain, shot, power: usualPower(r, shot), spin: usualSpin(shot, c), tx, ty });
       if (wantsEasier(c, ch)) break;
-      const { flight, chanceIn } = previewShot(r, ch);
-      if (chanceIn <= most || dangerOf(takenBy(r, ch, flight))) continue;
-      if (chanceIn >= FAIRLY_SURE) return ch;
-      [safest, most] = [ch, chanceIn];
+      add(ch);
     }
+  }
+  let safest: Choice | null = null;
+  let most = 0;
+  // The ones that come to mind first are looked at first, because it takes a while to see whether somebody gets to a ball at ease.
+  for (const { ch, sure } of all.sort((a, b) => b.worth - a.worth)) {
+    if (sure) return ch;
+    const { flight, chanceIn } = previewShot(r, ch);
+    if (chanceIn <= most || dangerOf(takenBy(r, ch, flight))) continue;
+    if (chanceIn >= FAIRLY_SURE) return ch;
+    [safest, most] = [ch, chanceIn];
   }
   return safest ?? plain;
 }

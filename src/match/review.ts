@@ -6,7 +6,7 @@
 import { Kind, type ContactKind } from '../sim/contact.ts';
 import { teamOf } from '../sim/court.ts';
 import { asKnownBy, type MatchSetup } from '../sim/match.ts';
-import { estimate, playOut } from '../sim/policy.ts';
+import { estimateTwice, eyeOf, playOut } from '../sim/policy.ts';
 import { Rally, newChoice, type Choice } from '../sim/rally.ts';
 import { hash } from '../sim/rng.ts';
 import { LINES, listOptions, withLine } from '../sim/rollout.ts';
@@ -157,6 +157,18 @@ export interface ReviewPlan {
 export const FULL_REVIEW: ReviewPlan = { field: 18, rounds: [36, 100, 220], step: 240, steps: 4 };
 export const QUICK_REVIEW: ReviewPlan = { field: 10, rounds: [16, 40, 80], step: 100, steps: 2 };
 
+/**
+ * What a master needs less of: they think twice as long about every ball that is played on, but their first look at an option is that much better
+ * (`estimateTwice`), so fewer options have to be played out, and less often, to find one that wins as much.
+ */
+export const LESS = { field: 0.55, runs: 0.35 };
+/** The plan for whoever plays this ball. */
+export function planFor(r: Rally, { field, rounds: [a, b, c], step, steps }: ReviewPlan): ReviewPlan {
+  const runs = 1 - LESS.runs * eyeOf(r);
+  const less = (n: number): number => Math.round(n * runs);
+  return { field: Math.round(field * (1 - LESS.field * eyeOf(r))), rounds: [less(a), less(b), less(c)], step: less(step), steps };
+}
+
 /** The position as my team understood it. */
 export function asSeen(r: Rally): Rally {
   const ctx = asKnownBy(r.ctx, teamOf(r.hitter));
@@ -170,7 +182,7 @@ function sift(bench: Bench, plan: ReviewPlan, keep: Candidate[]): Candidate[] {
   const { r } = bench;
   const by = (a: Candidate, b: Candidate): number => b.value - a.value;
   const promising = (options: Choice[]): Candidate[] => options
-    .map((o) => new Candidate(o, estimate(r, o)))
+    .map((o) => new Candidate(o, estimateTwice(r, o)))
     .sort((a, b) => b.prior - a.prior)
     .slice(0, plan.field);
   // Only what is on the list: the usual targets, and for each shot the place where they are least at ease.
@@ -217,15 +229,16 @@ export function labelFor(loss: number, se: number, chosen: boolean, overPlain: n
 }
 
 /** Judges one of my decisions. */
-export function judge(setup: MatchSetup, me: number, log: PointLog, key: number, step: number, plan: ReviewPlan = FULL_REVIEW): Judgement {
+export function judge(setup: MatchSetup, me: number, log: PointLog, key: number, step: number, full: ReviewPlan = FULL_REVIEW): Judgement {
   const { rally } = rewind(setup, me, log, step);
   const r = asSeen(rally);
+  const plan = planFor(r, full);
   const choice = unpackChoice(log.steps[step]!.choice);
   const bench = new Bench(r, hash(setup.seed, log.number, step));
-  const mine = new Candidate(choice, estimate(r, choice));
+  const mine = new Candidate(choice, estimateTwice(r, choice));
   const ready = startChoice(r);
   const plainOne = Number.isNaN(choice.px) ? { ...ready, px: NaN, py: NaN } : ready;
-  const plain = same(plainOne, choice) ? mine : new Candidate(plainOne, estimate(r, plainOne));
+  const plain = same(plainOne, choice) ? mine : new Candidate(plainOne, estimateTwice(r, plainOne));
   const ranked = sift(bench, plan, plain === mine ? [mine] : [mine, plain]);
   const best = ranked[0]!;
   // The winner of a selection has been lucky, so the comparison itself uses fresh runs only.
@@ -272,7 +285,7 @@ export function advise(setup: MatchSetup, me: number, log: PointLog, gone: reado
   for (const k of gone) rally.contacts[k]!.ok = false;
   const r = asSeen(rally);
   const bench = new Bench(r, hash(setup.seed, log.number, log.steps.length));
-  return weigh(sift(bench, plan, [])[0]!);
+  return weigh(sift(bench, planFor(r, plan), [])[0]!);
 }
 
 /** My decisions in a key point, as step numbers. */

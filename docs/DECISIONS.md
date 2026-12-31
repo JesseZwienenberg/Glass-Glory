@@ -794,3 +794,7 @@ One line each: what was chosen, and why.
 - **They think longer, but only about options that look good at first**: a match between computer players of level 0 takes about twice as long to work out, one of level 6 a third more, and one of level 8 the same.
 - **Their smashes stay hard** (`SHARP.full`): they had also found out that a soft one from close to the net often wins as much. Jesse asked for the opposite, and it costs them nothing.
 - **The talents of the styles were set again** (`TALENT_DULL` keeps the old ones for older points): with a better judgement a patient style is worth a bit more, so a wall won 52 points in 100 at level 0 and an ex-tennis player 48.
+- **An easy volley at the net counts for more than the same ball off the glass** (`SHARP.leaves`, found by the tester): letting it go wins 69 points in 100 and the volley 65, but Jesse has complained before about players who leave a ball that is right for them.
+- **What stands ready looks twice too, but only among what is safe and hit the usual way** (`STANDS`, found by the tester): otherwise my own player falls behind whenever the computer players learn something. It still wins 3 to 5 points in 100 less per ball than what they do, because choosing better is the game.
+- **The coach and the analysis try out less for good players** (`planFor`): a master thinks twice as long about every ball that is played on, but their first look is that much better.
+- **A hint that comes too late is not used up**: there is only one per match, and I can't see how long the coach is going to think.
