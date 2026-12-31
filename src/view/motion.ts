@@ -578,6 +578,8 @@ export class Puppet {
   readonly holds: (N3 | null)[] = [null, null, null, null, null];
   /** How the free hand is turned in its wrist during a high five, as a quaternion. */
   palm: [number, number, number, number] | null = null;
+  /** From 0 to 1: how far the racket is out of the way for a high five. */
+  away = 0;
   /** On which side the hands and the racket go past the chest, for every movement from one pose to another that is going on: in the picture before and in this one. */
   sides: [was: Map<string, Sides>, is: Map<string, Sides>] = [new Map(), new Map()];
   /** Where the arm points that reaches for a ball that they don't get, as long as it is from the shoulder to the hand. */
@@ -700,6 +702,7 @@ export class Puppet {
     this.goes = [];
     this.holds.fill(null);
     this.palm = null;
+    this.away = 0;
     this.sinks = 0;
     this.sinking = 0;
     this.further = 0;

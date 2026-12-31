@@ -885,6 +885,9 @@ One line each: what was chosen, and why.
 - **After a ball they won themselves the hands meet in front of the face, and after a mistake of the others at the chest**: professionals nearly always do the second, but Jesse asked for a high five, and a winner is worth a bit more.
 - **They walk into it and don't walk past each other**: professionals do that too, but here they stand still for a moment, so that the camera sees both and nobody walks through a partner.
 - **No other greetings** (rackets that touch, a fist against a fist): Jesse asked for a better high five, not for something else.
+- **A racket that hangs down is turned flat beside the leg everywhere, not only at a high five**: that is how a hand holds it, and it went through the thigh in every walk.
+- **Who sets off first after a high five follows from where they have to go**, and no longer from who is nearest to the benches: otherwise one of them walked right through the other. On the way to the benches the nearest still goes first.
+- **"Watch again" lasts until after the high five**, about 0.6 seconds longer: it stopped with both hands up in 39 of 100 points. Replays that come by themselves stay as short as they were, because the match waits for those.
 - **The racket is ready earlier in the picture only** (Jesse, 31 December: "Players should prepare their racket earlier. On overheads and on glass defense mostly."): who gets to which ball and how well they hit it stays the same, so nothing had to be balanced again.
 - **At every level, also for whoever plays for fun**: it is the first thing that everybody learns, and Jesse didn't ask for it at one level. Weak players do it 0.1 seconds later and a little less far.
 - **Back before the ball touches the glass, and not as soon as it leaves the other racket**: on a slow lob they would run for two seconds with the racket behind them. Nobody does that.

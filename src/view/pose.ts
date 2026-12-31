@@ -72,6 +72,10 @@ function steady(was: N3 | null, to: THREE.Vector3, axis: THREE.Vector3, most: nu
 
 /** Metres along the racket, from the hand, where its face is; and how much room the back and both legs need for it, to both sides and to the front or `up`. */
 const FACE = [0.16, 0.24, 0.32, 0.4] as const;
+/** How far a racket points down before it turns flat beside the leg, and how much further until it is. */
+const HANGS_FLAT = { from: 0.3, more: 0.4 } as const;
+/** Metres: how thick a thigh is from its middle, how much is left between it and the middle of a racket that hangs beside it, and how wide that racket is to both sides. */
+const BESIDE_LEG = { thigh: 0.075, free: 0.04, wide: [-0.11, 0, 0.11] } as const;
 const ROOM = [{ wide: 0.32, deep: 0.22, up: 0 }, { wide: 0.24, deep: 0.21, up: 0.8 }, { wide: 0.24, deep: 0.21, up: 0.8 }] as const;
 /** And past the end of the back or a leg less and less, over so many metres. How quickly the arm goes around them. */
 const ENDS = 0.12;
@@ -355,7 +359,7 @@ function carried(m: Moment, D: Dims, left: boolean, ready: Key, speed: number, h
   const swings = fk.to.set(...m.foreR).multiplyScalar(0.8).add(fk.d.set(0.15, mix(0.75, -0.3, hangs), mix(0.1, 0.35, hangs))).normalize().applyQuaternion(is.back);
   // But the head never swings behind the back: it keeps pointing ahead, and beside the body when the hand goes back.
   const behind = smooth((0.2 - fk.d.set(key.r[0] * D.s, key.r[1] * hs, key.r[2] * D.s).sub(is.at).applyQuaternion(is.back).z / D.s) / 0.3);
-  swings.x = notOver(swings.x, mix(0.45, BESIDE.out, behind));
+  swings.x = notOver(swings.x, mix(0.45, BESIDE.out, Math.max(behind, hangs)));
   swings.z = -notOver(-swings.z, -BESIDE.ahead);
   const runs = swings.normalize().applyQuaternion(is.turn).toArray();
   // Nor does an elbow go into the body while the arm hangs: whoever was recorded may have had their arms crossed.
@@ -475,11 +479,11 @@ const FIST = { side: 0.03, at: -0.27, ahead: 0.27, up: 0.27, down: 0.09, elbow: 
  * A high five. In radians: how far that shoulder goes back before it and forward with it, how far they lean into it, how much they nod afterwards, how far a low and a high palm is turned to
  * the inside, how far the fingers point outside there, how far a wrist bends, and how fast a hand turns over in it, a second. In metres from the shoulder: where the hand waits (aside, lower
  * than where it goes, and ahead), how far it is pulled back, and how far it falls and comes back then. The elbow stays low.
- * The hand with the racket goes back by `against`, and the racket hangs down more.
+ * The hand with the racket goes back by `against`, and the racket hangs down more, and when the next film takes over it comes back this fast (`returns`, a second).
  */
 const CLAP = {
   back: 0.16, strike: 0.26, leans: 0.07, nods: 0.13, inward: [1, 0.25], over: [0.6, -0.2],
-  bends: 1.1, turns: 16, side: 0.05, under: 0.05, ahead: 0.33, pulls: 0.1, drops: 0.26, leaves: 0.16, thick: 0.022, against: 0.07, hangs: 0.5, elbow: V(0.45, -0.85, -0.25).normalize(),
+  bends: 1.1, turns: 16, side: 0.05, under: 0.05, ahead: 0.33, pulls: 0.1, drops: 0.26, leaves: 0.16, thick: 0.022, against: 0.07, hangs: 0.5, returns: 4, elbow: V(0.45, -0.85, -0.25).normalize(),
 } as const;
 const [fingers, palmTo] = [V(), V()];
 
@@ -1063,9 +1067,12 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
     j.grip.set(hx, five.hands.y, hz).addScaledVector(fingers, -D.palm).addScaledVector(palmTo, -CLAP.thick);
     j.grip.lerpVectors(waits, j.grip, slap.meets);
     j.handL.lerp(j.grip, clap);
-    // The other arm swings back against it, and takes the racket out from between the two.
-    j.handR.z -= CLAP.against * D.s * clap;
-    j.dir.z *= 1 - CLAP.hangs * clap;
+  }
+  // The other arm swings back against it, and takes the racket out from between the two until they walk off.
+  p.away = Math.max(slap.away, p.away - CLAP.returns * p.dt);
+  if (p.away > 0) {
+    j.handR.z -= CLAP.against * D.s * p.away;
+    j.dir.z *= 1 - CLAP.hangs * p.away;
     j.dir.normalize();
   }
   // It goes to a ball that lies there, or that they throw or catch.
@@ -1149,6 +1156,9 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
     const least = FOLDS * (D.upper + D.fore);
     h.addScaledVector(tmp.a.set(0.35 * side, -0.2, 0.9).applyMatrix4(rot.chest), (side > 0 ? 1 : giving) * least * Math.exp(-((h.distanceTo(shoulder) / least) ** 2)));
   };
+  /** How much the racket hangs down. Then it is flat beside the leg, as a hand holds it: with its face to the front it would go through that leg at every step. */
+  const flat = smooth((-j.dir.y - HANGS_FLAT.from) / HANGS_FLAT.more) * (1 - inSwing);
+  const facesTo = (out: THREE.Vector3): THREE.Vector3 => out.set(mix(0.15, 1, flat), 0.1, 1 - flat);
   /** On its way from one side to the other the racket goes around in front of the body and over the legs, and not through them. */
   const clears = (h: THREE.Vector3): void => {
     // Between or behind the legs it has to go for some tricks.
@@ -1172,6 +1182,22 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
         if (side < 1) most = Math.max(most, beyond * smooth((far + 0.25) / 0.15) * (deep * D.s * (1 - side * side) ** 2 - far));
       }
       moved.addScaledVector(way, most);
+      if (i < 2 || flat <= 0) continue;
+      // A leg that comes forward pushes a racket that hangs beside it to the outside.
+      const across = V().crossVectors(j.dir, facesTo(tmp.b)).normalize();
+      const out = V(-1, 0, 0).addScaledVector(along, along.x).normalize();
+      const thick = (BESIDE_LEG.thigh * f.look.girth + BESIDE_LEG.free) * D.s;
+      let aside = 0;
+      for (const u of FACE) for (const w of BESIDE_LEG.wide) {
+        const at = tmp.a.copy(j.fist).add(moved).addScaledVector(j.dir, u * D.s).addScaledVector(across, w * D.s).sub(from);
+        const k = at.dot(along);
+        const beyond = clamp(1 - Math.max(-k, k - long) / (ENDS * D.s), 0, 1);
+        at.addScaledVector(along, -k);
+        const side = at.dot(out);
+        const far = Math.sqrt(Math.max(0, at.lengthSq() - side * side)) / thick;
+        if (far < 1) aside = Math.max(aside, beyond * smooth((side / thick + 1.5) / 0.5) * (thick * Math.sqrt(1 - far * far) - side));
+      }
+      moved.addScaledVector(out, flat * aside);
     }
     // The arm swings around them, and doesn't jump.
     const e = Math.exp(-SWERVES * p.dt);
@@ -1291,7 +1317,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
   j.fist.copy(j.handR).sub(wanted);
   const handle = orient(M(), j.handR, wanted, j.dir);
   arm(-1, j.shR, j.elR, j.handR, looseR, handle, 1);
-  j.front.set(0.15, 0.1, 1);
+  facesTo(j.front);
   if (act?.face) j.front.lerp(tmp.a.set(...act.face).applyMatrix4(rot.chest), passes);
   if (act?.roll) j.front.applyAxisAngle(j.dir, act.roll);
   if (key.flat) j.front.lerp(tmp.a.set(0, 1, 0), key.flat);
