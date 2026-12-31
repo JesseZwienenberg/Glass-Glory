@@ -744,7 +744,7 @@ function stateOf(film: Film, seat: number, left: boolean): unknown[] {
   const { strokes, pending: p, over } = film;
   const s = strokes.at(-1);
   const b = s?.turns.findLast((q) => q.seat === seat)?.body ?? s?.after[seat];
-  return [left, film.green[seat], strokes.length, s, s?.thaw, s?.turns.length, b, b?.x, b?.y, b?.tx, b?.ty, b?.delay, b?.since, b?.over, b?.bow, b?.keeps, b?.out, p, p?.steered, p?.thaw, p?.contact.t, over?.chaser, over?.at, over?.early, film.next, s && tryOf(film, strokes.length - 1, seat)];
+  return [left, film.green[seat], strokes.length, s, s?.thaw, s?.turns.length, b, b?.x, b?.y, b?.tx, b?.ty, b?.delay, b?.since, b?.over, b?.bow, b?.keeps, b?.out, p, p?.steered, p?.thaw, p?.contact.t, over?.chaser, over?.at, over?.early, film.next, pauseAfter(film), s && tryOf(film, strokes.length - 1, seat)];
 }
 
 /** Moments at which a body is exactly where its run through the gate has it: any other way would lead through the post or the wire. */
