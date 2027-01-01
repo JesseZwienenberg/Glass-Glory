@@ -526,17 +526,17 @@ What was tried first and left out: letting nobody run in from more than 5.5 metr
 
 **As professionals do on television** (Jesse, 1 January, with a video of the best points of 2026: "Try to use this video for the entire gameplay experience"; `Rules.Measured`). The 18 rallies of its first 15 minutes were measured, and the same things in the game between the professionals in it.
 
-- **From 6 metres and further good players play a bandeja or a víbora** (`PATIENT` in `policy.ts`). On television nearly all overheads from there are one, and in the game a level 0 still smashed or kicked 44 in 100 of those from 6 to 7 metres. Up to about 5.5 metres nothing changes, although a smash is rarer there on television too: Jesse wants bad lobs punished, "even about halfway up the court", and rallies that are more spectacular than on television.
+- **From 6 metres and further good players mostly play a bandeja or a víbora** (`PATIENT` in `policy.ts`). On television nearly all overheads from there are one, and in the game a level 0 still smashed or kicked 43 in 100 of those from 6 to 7 metres. Up to about 6 metres hardly anything changes, although a smash is rarer there on television too: Jesse wants bad lobs punished, "even about halfway up the court", and rallies that are more spectacular than on television. That is also why some are left: with `big` at 0.45 and `real` at 0.65 only 9 in 100 were smashed from there, but then a third of the balls that somebody saves from outside the court were gone (7.7 instead of 11.4 in 100 points), and now it is 10.3.
 - **And they don't leave that ball for the glass instead** (`holds`): without it more of them did, and gave up the net.
 - **Only the best do it** (in full at level 0, three quarters at 1, hardly at 2, nothing from 2.5 down). Further down such a smash is brought back less often, and leaving it out cost them up to a point in 100.
 - **The pair at the net stands half a metre further from it** (`FURTHER` in `formation.ts`), at every level. On television the middle one of all moments there is at 3.4 metres; here it was 2.6 and is 2.9 now.
 
-Against the same pair without all this they win 49.9 points in 100 at level 0, 49.3 at 1 and 49.7 at 2, give or take 0.5.
+Against the same pair without all this they win 49.6 points in 100 at level 0, 49.4 at 1, 49.5 at 2 and 49.1 at 3, give or take 0.3. At level 3 that is the place at the net alone.
 
 | A kick or a smash, of 100 overheads at level 0, by metres from the net | up to 4 | 4 to 5 | 5 to 6 | 6 to 7 | further |
 | --- | --- | --- | --- | --- | --- |
-| Before | 96 | 94 | 84 | 44 | 18 |
-| Now | 94 | 91 | 69 | 9 | 1 |
+| Before | 97 | 93 | 83 | 43 | 15 |
+| Now | 97 | 94 | 80 | 25 | 2 |
 
 What is still different: 65 in 100 overheads on television are a bandeja or a víbora and 32 here between professionals (16 before), because lobs are deeper there: the middle one of the overheads is hit 6 metres from the net, and here 4.5. And everybody covers a fifth more metres on television.
 

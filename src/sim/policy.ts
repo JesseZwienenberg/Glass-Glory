@@ -572,8 +572,8 @@ function openness(r: Rally): number {
  */
 export const CROSS = { worth: 0.1, greener: 0.2, wide: 3, spin: 0.3, big: 0.06, real: 0.4, near: 6.6, far: 9, from: 0.3, green: 0.8 };
 /**
- * A smash or a kick is up to `big` less and a bandeja or a víbora up to `holds` more, or they would leave the ball for the glass and the net to the others. From a chance of `real` on, about 5.5 metres from the net, nothing changes: a bad lob has to be
- * punished. In full for whoever is at most as green as `from` (a level 0 and the professionals), and not for `to` and greener (a level 2.5): a smash from far back is brought back less often there, so leaving it out costs them up to a point in 100.
+ * A smash or a kick is up to `big` less and a bandeja or a víbora up to `holds` more, or they would leave the ball for the glass and the net to the others. From a chance of `real` on, about 6 metres from the net, nothing changes: a bad lob has to be
+ * punished. In full for whoever is at most as green as `from` (a level 0 and the professionals), and not for `to` and greener (a level 2.5): a smash from far back is brought back less often there, so leaving it out costs them up to a point in 100. More than this (`big` 0.45) costs the best a point as well, and a third of the balls that are saved from outside the court.
  */
 export const PATIENT = { big: 0.25, holds: 0.05, real: 0.5, from: 0, to: 0.2 };
 /**
