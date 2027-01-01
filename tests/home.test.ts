@@ -5,7 +5,7 @@ import { FLIES, Kind } from '../src/sim/contact.ts';
 import { contextOf, playBy } from '../src/sim/context.ts';
 import { facing, teamOf } from '../src/sim/court.ts';
 import { NOW, Rules } from '../src/sim/craft.ts';
-import { DASH, SOONER, dashedAt } from '../src/sim/formation.ts';
+import { DASH, RUSH, SOONER } from '../src/sim/formation.ts';
 import { bodyAt, type Spot } from '../src/sim/movement.ts';
 import { KICK, Flight, simulate } from '../src/sim/physics.ts';
 import { makePlayer, mindOf } from '../src/sim/players.ts';
@@ -211,15 +211,15 @@ describe('a pair whose lob is about to be smashed', () => {
       expect(Math.abs(stays.then!.ty)).toBe(DASH.stays.y);
     }
     expect(n.smashed).toBeGreaterThan(50);
-    expect(n.one / n.smashed).toBeGreaterThan(0.6);
-    expect(n.both / n.smashed).toBeLessThan(0.2);
-    expect(n.both).toBeGreaterThan(0);
+    // Always one of them, and not both (`Rules.Rushes`).
+    expect(n.one / n.smashed).toBeGreaterThan(0.85);
+    expect(n.both / n.smashed).toBeLessThan(0.05);
   });
 
   test('stays back when the smash comes from too far away for that, and among beginners', () => {
     for (const { r } of moments(0, 80)) {
       const c = r.contacts[Kind.Overhead]!;
-      if (r.incoming !== 'lob' || r.guarded || !c.ok || r.contacts[Kind.High]!.ok || Math.abs(c.y) <= dashedAt(NOW, r.ctx.seats[r.hitter]!.green)) continue;
+      if (r.incoming !== 'lob' || r.guarded || !c.ok || r.contacts[Kind.High]!.ok || Math.abs(c.y) <= RUSH.further - RUSH.fewer * r.ctx.seats[r.hitter]!.green) continue;
       expect(r.later.some((b) => b && Math.abs(b.ty) < FLIES.near)).toBe(false);
     }
     let [n, runs] = [0, 0];

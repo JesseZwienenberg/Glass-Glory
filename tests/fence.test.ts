@@ -152,7 +152,8 @@ describe('the side fence', () => {
     expect(dropped / wire).toBeGreaterThan(0.02);
     expect(dropped / wire).toBeLessThan(0.11);
     expect(thrown / wire).toBeGreaterThan(0.5);
-    expect(won / n).toBeGreaterThan(0.42);
+    // Since `Rules.Rushes` somebody nearly always stands under it at the net, where it goes by: over 6,000 of them it wins 36 in 100, it was 46.
+    expect(won / n).toBeGreaterThan(0.3);
   });
 
   test('nobody knows what it does before it does it', () => {
@@ -371,7 +372,7 @@ test('a point that ends down the fence has its own name, and one that jumps off 
   let seen = 0;
   let off = 0;
   const names = { names: ['You', 'B', 'C', 'D'], me: 0 } as Parameters<typeof endingOf>[1];
-  for (const at of rulos(45, 2))
+  for (const at of rulos(90, 2))
     for (let i = 0; i < 40; i++) {
       const r = new Rally(at.r.ctx).copyFrom(at.r);
       r.history = [];

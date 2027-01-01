@@ -168,8 +168,12 @@ export const Rules = {
   Unaided: 66,
   /** A fast ball that clips the tape goes on nearly as fast and hardly hops up, and whoever has to hit any ball that went another way soon after that is not set for it yet. See `TAPE.fast` and `Contact.shaken`. */
   Skips: 67,
+  /** Whoever is about to smash hardly ever overlooks it when both of the others run to the net, and then plays the ball behind them more often: see `EYES` and `FAKE`. */
+  Fakes: 68,
+  /** One of the pair always runs in for a smash that they see coming, also for one from further back, and as soon as they see it. Hardly ever both. See `RUSH`. */
+  Rushes: 69,
   /** A ball that they would have missed more often comes back after all, but weakly: high over the net, or as a short lob. See `KEPT` in `weak.ts`. */
-  Kept: 68,
+  Kept: 70,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
 export const NOW: Rules = Rules.Kept;

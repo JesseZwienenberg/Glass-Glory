@@ -428,7 +428,7 @@ function chase(film: Film, r: Rally, s: Stroke, seats: readonly number[]): void 
   const goesBack = s.end === End.CameBack && bounce !== undefined;
   const leaves = !goesBack && out !== null && Math.abs(out.y) < HALF_LENGTH;
   /** The fence or the tape threw it off: until they see that, whoever wanted it goes for where it should have come. */
-  const thrown = out ? undefined : swerves(s.path.marks, dead - 1e-6);
+  const thrown = waitedFor(s.path, goesBack);
   /** "Yours or mine?" By the time that one of them goes it is too late. */
   const doubt = r.reason === 'confusion' ? r.doubt : 0;
   /** Until it is back over the net, whoever sees it in time runs to where that happens. After that it is gone. */
@@ -1035,6 +1035,11 @@ function swerves(marks: readonly Mark[], until = Infinity): number | undefined {
   const m = marks.findLast((q) => q.t <= until && (q.tape !== undefined || (q.strays ?? 0) > THROWN));
   return m && m.t + (m.tape?.hangs ?? 0);
 }
+/**
+ * When the last ball of a point is thrown off its way, for whoever runs after it, in seconds after the hit. But a smash that flies `home` often takes the fence right beside the net on its way, two seconds after it was hit, and nobody waits at the back for that:
+ * they run to the net for it, wherever it is there.
+ */
+export const waitedFor = (p: Path, home: boolean): number | undefined => (p.out || (home && p.eager) ? undefined : swerves(p.marks, p.dead - 1e-6));
 /** When this ball clipped the tape of the net, in seconds after the hit, or undefined. */
 export const clipOf = (p: Path): number | undefined => p.marks.find((m) => m.tape && m.t < p.dead)?.t;
 /** Whether the wire of the fence threw this ball off, and didn't hold it. */

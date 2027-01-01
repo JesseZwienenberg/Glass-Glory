@@ -952,6 +952,12 @@ One line each: what was chosen, and why.
 - **Who isn't described gets one mild trait or none**: with the traits and the luck that a career hands out stats went from 17 to 80, and Jesse wants "not a huge variance".
 - **The tap goes into the net and not on top of it, once, and then they walk back** (Jesse, 1 January: "players should just tap in the net with a racket and not on it, and do it just once and then walk back to their starting position"). It was two pats on the tape, and then they stood there for a second and a half. Only whoever taps leaves early: their partner still looks after the ball, as before.
 - **The net gives when a racket is tapped into it**, as much as for a slow ball: from behind the court that shows better than the racket, which their own body hides.
+- **Two who both run in are overlooked twice in ten times and one still six times** (`EYES.two`, 31 December, after the test of `Rules.Eager`): Jesse called both running in "dangerous against a fake smash", and it was the best thing that a pair could do. Seeing one runner more often would mean that nobody ever gets to a smash outside, and those are the best points to watch.
+- **The fake is a bandeja or a víbora behind them, and only there does a master not prefer the smash** (`FAKE.hammer`): with somebody left at the back a ball to smash is still one to smash.
+- **Somebody of level 3 runs in more often only behind a really short lob** (`SOONER.obvious`): Jesse says "especially when the lob is really short". It hardly changes who wins there (the smasher 75 in 100 with a runner and 79 without), and for other balls a weaker player may overlook it.
+- **One of them runs in for every smash off a slow ball, and hardly ever both** (`Rules.Rushes`, 1 January, Jesse: "Always at least one of the players should walk up. Preferably just one"). A ball is slow when it takes a second or more to come down: for a faster one it is too late to go, as Jesse said on 30 December.
+- **They leave when they see the lob, and not at the last moment**: what Jesse sees is somebody lining up while the other two stand at the back, and that was so for most of a slow lob, also when somebody did go in the end.
+- **They also go when it may become a bandeja or a víbora**: nobody can tell that from the other side before the hit. It costs them nothing at level 0 (the one who plays it wins 65 in 100, and 66 before).
 
 ## Fewer mistakes on difficult balls (1 January)
 
