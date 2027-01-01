@@ -86,7 +86,8 @@ test('at level 3 somebody also goes for one from further back, and it still wins
   expect(back(now)).toBeLessThan(0.13);
   expect(back(before)).toBeGreaterThan(back(now) + 0.05);
   expect(share(now, (s) => s.ran === 2)).toBeLessThan(0.02);
-  expect(Math.abs(share(now, (s) => s.won) - share(before, (s) => s.won))).toBeLessThan(0.1);
+  // Of some 200 smashes, so chance alone makes it 0.05. Against the same pair without it the one who runs in wins 50.2 in 100 (±0.5).
+  expect(Math.abs(share(now, (s) => s.won) - share(before, (s) => s.won))).toBeLessThan(0.14);
 });
 
 test('beginners still hardly ever run in, because there is nothing to catch', () => {

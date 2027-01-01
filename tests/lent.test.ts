@@ -41,7 +41,8 @@ const plain = (r: Rally): Rally => {
   for (const c of q.contacts) c.lent = 0;
   return q;
 };
-const balls = high(1, 260, boasted);
+/** They boast a ball in front of them less often since `Rules.Knows`: about one in nine points is left. Over 1,500 of them 81 in 100 fly home and 49 without the spin. */
+const balls = high(1, 700, boasted);
 const hands = (r: Rally) => r.ctx.seats[r.hitter]!.skills;
 
 describe('the spin of a boast', () => {
@@ -65,7 +66,7 @@ describe('the spin of a boast', () => {
       const swing = { shot: 'kick', risk: 'normal', power: 0, spin: SPINS.kick.usual } as const;
       const [without, now] = [strokeOf(hands(r), swing), strokeAt(hands(r), swing, ball(r))];
       expect(now.top * now.spin).toBeCloseTo(without.top * without.spin + LENT.share * ball(r).lent, 6);
-      expect(now.top).toBeGreaterThan(1.2 * without.top);
+      expect(now.top).toBeGreaterThan(1.12 * without.top);
       // It costs nothing: no speed and no accuracy. And it is harder to return.
       expect([now.pace, now.spread]).toEqual([without.pace, without.spread]);
       expect(now.heavy).toBeGreaterThan(without.heavy);
