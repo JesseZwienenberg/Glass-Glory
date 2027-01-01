@@ -1,4 +1,5 @@
 /** The start of a career. */
+import { twoHanded } from '../data/looks.ts';
 import { LEVELS, levelOf } from '../sim/levels.ts';
 import { attributesFor, makePlayer } from '../sim/players.ts';
 import { hash } from '../sim/rng.ts';
@@ -27,8 +28,11 @@ export function firstPlayer(seed: number, who: NewPlayer): SimPlayer {
   const base = makePlayer({ id: ME, name: who.name, rating: LEVELS.start, style: who.style ?? styleFrom(traits), traits, side: who.side });
   const attributes = attributesFor(LEVELS.start, base, hash(seed, 321));
   for (const k of ATTRIBUTES) attributes[k] = clamp(attributes[k] + (points[k] ?? 0), 1, 99);
-  return { ...base, attributes, leftHanded: who.leftHanded ?? false, backhandGap: 0.3 };
+  return restyled({ ...base, attributes, leftHanded: who.leftHanded ?? false, backhandGap: 0.3 }, who.look ?? {});
 }
+
+/** The same player with another look: what of it shows in the strokes belongs to the player. */
+export const restyled = ({ twoHanded: _, ...p }: SimPlayer, look: Career['look']): SimPlayer => (twoHanded(look) ? { ...p, twoHanded: true } : p);
 
 export function newCareer(seed: number, who: NewPlayer, source: Newcomer = inventPerson): Career {
   const people = withoutDoubles(source, new Set([who.name]));

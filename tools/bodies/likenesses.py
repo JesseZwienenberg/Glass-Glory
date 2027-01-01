@@ -242,4 +242,13 @@ WOMEN = {
         'AK_19_EyeSquintLeft': 0.34, 'AK_20_EyeSquintRight': 0.34}, sculpt={}),
 }
 
-LIKENESSES = {**MEN, **WOMEN}
+"""
+Men with long hair, which the library doesn't have: the face of a man under the hair of a woman of the library. They are nobody in particular, so anybody can choose them
+(`src/data/faces.ts`). `within` leaves her hairline alone.
+"""
+LONG_HAIR = {
+    'm17': dict(who='Female_Adult_02', face='Sports_Male_04', hair='ponytail', within=(0.6, 0.44), brows=(0, 1.1), sculpt=dict(jaw=0.04, chin=0.03, brow=0.03)),
+    'm18': dict(who='Medical_Female_02', face='Male_Adult_16', hair='ponytail', within=(0.6, 0.44), brows=(1, 1.1), sculpt=dict(jaw=0.04, chin=0.04, brow=0.03)),
+    'm19': dict(who='Female_Adult_15', face='Male_Adult_20', hair='curls', trim=-1.5, within=(0.6, 0.44), brows=(0, 1.2), sculpt=dict(jaw=0.05, chin=0.04, brow=0.03)),
+}
+LIKENESSES = {**MEN, **WOMEN, **LONG_HAIR}

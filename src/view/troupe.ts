@@ -24,6 +24,7 @@ import { ABOVE, AWAY, Puppet, TAP_LASTS, stanceFor, swingOf, waitsFor, yawFor, t
 import { LEG, poseFigure } from './pose.ts';
 import { cutFor, paceFor } from './punch.ts';
 import { techniqueOf } from './strokes.ts';
+import { BOTH } from './strokes.ts';
 import { EARLIER, LATER, rootOf, takeFor } from './take.ts';
 import { TAKES } from './takes.ts';
 import { baseYaw, clamp, looks, mix, smooth, toScene, wrap, type P2, type P3 } from './space.ts';
@@ -368,6 +369,9 @@ export class Troupe {
         return { x: by.x + to.x - late.x, z: by.z + to.z - late.z };
       };
       c.strolls = walk !== null && walk.turned(seat, t);
+      // Until they have the ball they look out for it.
+      c.starts = seat === serverOf(film) && t < (film.strokes[0]?.at ?? Infinity) && !(bring?.flight?.to === seat && t < bring.flight.there);
+      c.shoulder = (film.over ? film.next?.server : serverOf(film)) === seat ? shoulderOf(seat, left, bring) : 0;
       const strolling = walk === null ? 0 : walk === after ? smooth((t - after.begins(seat)) / 0.6) : 1 - smooth((t - walk.ends(seat) + 0.7) / 0.7);
       // For a high five the racket hangs down as well, and it stays down when the next film takes over.
       const carry = Math.max(strolling, five && mine ? smooth((t - five.glad) / 0.5) : 0);
@@ -418,7 +422,7 @@ export class Troupe {
       c.mood = film.over && !mine ? (after ? smooth((t - after.begins(seat)) / 0.9) : 0) - 1 : 0;
       c.endAt = film.over ? film.over.at + 0.35 : Infinity;
       c.ball = loose;
-      const does = bring && handling(bring, seat, t, c, { s: a.puppet.size, left, ball: loose });
+      const does = bring && handling(bring, seat, t, c, { s: a.puppet.size, left, ball: loose, turn: a.puppet.wound });
       a.stoop = cut ? (does?.stoop ?? 0) : a.stoop + clamp((does?.stoop ?? 0) - a.stoop, -BENDS * dt, BENDS * dt);
       a.way = does?.way ?? a.way;
       a.full = cut ? (does?.full ?? 0) : a.full + clamp((does?.full ?? 0) - a.full, -BENDS * dt, BENDS * dt);
@@ -545,6 +549,16 @@ interface Near extends Swing {
   missed?: boolean;
 }
 
+/**
+ * Over which shoulder the next server would rather turn around: where the ball comes from when somebody gives it to them, and otherwise the one of the racket. Then they turn
+ * back to the net the other way, and the wind-up of the serve doesn't go on in the same direction.
+ */
+function shoulderOf(seat: number, left: boolean, bring: Bring | null): number {
+  const from = bring?.flight?.to === seat ? wrap(bring.flight.yaw + Math.PI - baseYaw(seat)) : 0;
+  return Math.abs(from) > FROM_SIDE ? Math.sign(from) : left ? 1 : -1;
+}
+/** From this many radians on a ball comes from the side, and nobody can catch it turned to the other one. */
+const FROM_SIDE = 0.9;
 /** Who serves in the first point of a film. */
 const serverOf = (film: Film): number => film.strokes[0]?.hitter ?? film.pending?.hitter ?? -1;
 
@@ -1075,7 +1089,7 @@ const guessed = new WeakMap<Film, { seat: number; kind: Swing['kind']; t: number
 /** Strokes of somebody who was steered to the ball. */
 const steered = new WeakSet<object>();
 /** Which take goes with a stroke. It stays the same, also when the film changes on the way there. */
-function takeOf(film: Film, of: object, seat: number, kind: Swing['kind'], at: P3, t: number, since: number, pace?: number): number | undefined {
+function takeOf(film: Film, of: object, seat: number, kind: Swing['kind'], at: P3, t: number, since: number, both: boolean, pace?: number): number | undefined {
   if (taken.has(of)) return taken.get(of);
   const guess = guessed.get(film);
   const was = guess && of !== film.pending && guess.seat === seat && (kind === 'serve' || Math.abs(guess.t - t) < 0.15) ? guess : null;
@@ -1093,7 +1107,7 @@ function takeOf(film: Film, of: object, seat: number, kind: Swing['kind'], at: P
     return { x: side * (spot.x - x), z: -dir * (spot.y - y) };
   };
   const luck = Math.abs(Math.sin(at.x * 12.9 + at.z * 78.2 + t * 37.7));
-  const take = takeFor({ kind, y: at.y, net: Math.abs(at.z), from: by(-Math.min(EARLIER, since)), to: by(LATER), luck, was: was?.take, pace });
+  const take = both ? undefined : takeFor({ kind, y: at.y, net: Math.abs(at.z), from: by(-Math.min(EARLIER, since)), to: by(LATER), luck, was: was?.take, pace });
   taken.set(of, take);
   if (of === film.pending) guessed.set(film, { seat, kind, t, take, steered: film.pending.steered ?? false });
   return take;
@@ -1157,6 +1171,9 @@ const LIKELY: Readonly<Partial<Record<ContactKind, Shot>>> = { [Kind.Volley]: 'v
 /** And which swing that is, for a ball that they get. */
 const awaits = (c: Contact, left?: boolean): Swing['kind'] => (c.kind === Kind.Overhead || (c.kind === Kind.High && !c.walls) ? 'bandeja' : swingOf(c.barely ? 'touch' : LIKELY[c.kind] ?? 'ground', c, null, left));
 
+/** Whether this stroke is one that they play with both hands. */
+const withBoth = (film: Film, seat: number, kind: Swing['kind']): boolean => (film.both?.[seat] ?? false) && BOTH[kind] !== undefined;
+
 /** Strokes around this moment, including the one that is still to be decided: of everybody, or only of one `seat`. */
 function strokesNear(film: Film, t: number, seat = -1): Near[] {
   const out: Near[] = [];
@@ -1171,9 +1188,10 @@ function strokesNear(film: Film, t: number, seat = -1): Near[] {
     const since = k > 0 && s.shot !== 'serve' ? s.at - film.strokes[k - 1]!.at : 9;
     const lunge = lungeOf(film, c, s.hitter, at, s.at);
     const dive = diveOf(film, c, s.hitter, at, s.at);
+    const both = withBoth(film, s.hitter, kind) && !lunge && !dive && !s.trick;
     out.push({
       hitter: s.hitter, t: s.at, kind, at, serve: s.shot === 'serve', again: k > 0,
-      trick: s.trick, goes: down && down.x < c.x ? -1 : 1, yaw: lunge ? turnedTo(lunge.to, s.hitter, kind) : dive ? facing(dive.to, s.hitter) : yawFor(s.shot, s.hitter, at), since, lunge, dive, take: lunge || dive ? undefined : takeOf(film, s, s.hitter, kind, at, s.at, since, paceFor(s)),
+      trick: s.trick, goes: down && down.x < c.x ? -1 : 1, yaw: lunge ? turnedTo(lunge.to, s.hitter, kind) : dive ? facing(dive.to, s.hitter) : yawFor(s.shot, s.hitter, at), since, lunge, dive, take: lunge || dive ? undefined : takeOf(film, s, s.hitter, kind, at, s.at, since, both, paceFor(s)), both,
       pace: paceFor(s), cut: s.shot === 'block' ? 0 : cutFor(s), to: { x: s.path.keys[5]! - s.path.keys[1]!, z: s.path.keys[2]! - s.path.keys[6]! }, steered: steered.has(s), off: steeredFrom(s),
     });
     const near = out.at(-1)!;
@@ -1198,9 +1216,10 @@ function strokesNear(film: Film, t: number, seat = -1): Near[] {
     const spot3 = toScene(c.x, c.y, c.z);
     const lunge = lungeOf(film, c, p.hitter, spot3, at);
     const dive = diveOf(film, c, p.hitter, spot3, at);
+    const both = withBoth(film, p.hitter, kind) && !lunge && !dive;
     out.push({
       hitter: p.hitter, t: at, kind, at: spot3, serve, trick: null, goes: 1, since: serve ? 9 : c.t, lunge, dive, yaw: lunge ? turnedTo(lunge.to, p.hitter, kind) : dive ? facing(dive.to, p.hitter) : serve ? 0 : yawFor(null, p.hitter, spot3),
-      take: lunge || dive ? undefined : takeOf(film, p, p.hitter, kind, spot3, serve ? 0 : at, serve ? 9 : c.t), steered: p.steered ?? false,
+      take: lunge || dive ? undefined : takeOf(film, p, p.hitter, kind, spot3, serve ? 0 : at, serve ? 9 : c.t, both), both, steered: p.steered ?? false,
     });
     const near = out.at(-1)!;
     if (last && comesBack(c, near)) Object.assign(near, standsAside(film, p, near, last.path, c.t));

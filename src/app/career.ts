@@ -3,8 +3,8 @@
  * `src/team` and `src/story`; the screens only call what is here.
  */
 import { batch, effect, signal } from '@preact/signals';
-import { clubOf, meIn, mySquad } from '../career/clubs.ts';
-import { newCareer } from '../career/create.ts';
+import { clubOf, meIn, mySquad, withMe } from '../career/clubs.ts';
+import { newCareer, restyled } from '../career/create.ts';
 import { bookResult, confirmLineUp, finishMatchDay, matchDayOf, opponentOf, type OtherTie } from '../career/day.ts';
 import type { Desk, Page } from '../career/desk.ts';
 import { acceptOffer, answerMate, chooseCandidates, letGo, startCompetition } from '../career/market.ts';
@@ -214,7 +214,7 @@ export function spend(plan: WeekPlan): void {
 }
 
 /** From now on I look like this. */
-export const restyle = (look: Career['look']): void => keep({ ...now(), look });
+export const restyle = (look: Career['look']): void => keep(withMe({ ...now(), look }, (me) => ({ ...me, player: restyled(me.player, look) })));
 
 export const rename = (id: RivalId, name: string): void => keep(renameRival(now(), id, name));
 
