@@ -134,10 +134,10 @@ export const BRACE = { from: 5.5, high: 1.5, low: 0.4, turf: { low: 0.45, reflex
 export const LAST_DITCH = { enough: 0.15, boast: 0.02, high: 2.05, speed: 1.6, worth: 0.12, less: 0.7, falls: 0.15 };
 /**
  * A ball that is too far for that as well: now and then somebody throws themselves at it (`Legs.dives`, and `Flight.dare` for this ball), `Legs.dive` metres further than their last long step. Only when there is no other way at all, for a ball between `low` and `high` metres up that is beside them or in front of them: no more than `back` of the way goes away from
- * the net. They see `sees` seconds after they have read it that it is too far, and after that the last metres take a second for every `speed`. Whoever dives needs room for it: `net`, `side` and `glass` are the metres between
+ * the net. They see `sees` seconds after they have read it that it is too far, and after that the last metres take a second for every `speed`. On average nobody gets there faster than `runs` metres per second (`flightOf`), because from a stand that is a sprint already. Whoever dives needs room for it: `net`, `side` and `glass` are the metres between
  * the ball and those. They lie `gap` metres from where the ball was when they stop sliding. It counts for `worth` of the comfort of any other ball, and `less` of that is gone for the furthest one.
  */
-export const DIVES = { low: 0.15, high: 1, back: 0.3, sees: 0.15, speed: 3.8, net: 1, side: 0.3, glass: 0.7, gap: 1.05, worth: 0.05, less: 0.5 };
+export const DIVES = { low: 0.15, high: 1, back: 0.3, sees: 0.15, speed: 3.8, runs: 5.4, net: 1, side: 0.3, glass: 0.7, gap: 1.05, worth: 0.05, less: 0.5 };
 /**
  * A ball that has passed somebody, between the legs: with the back to the net they run until they are over it, and hit it straight on over the
  * net. Only for whoever likes to show off (`Legs.showy`), and only when a boast is all that is left otherwise.
@@ -877,7 +877,7 @@ export function findContacts(
       if (!lunges || beyond || after || seen <= 0 || z > LAST_DITCH.high) continue;
       const left = f.t[i]! - body.since - hold - late;
       const short = missing(f, body, legs, x, y, left, legs.stretch);
-      if (dives && short > legs.lunge && left - body.delay > DIVES.sees + short / DIVES.speed) throwAt(kind, i, short, body, x, y, z, back, legs);
+      if (dives && short > legs.lunge && left - body.delay > Math.max(DIVES.sees + short / DIVES.speed, flightOf(body, x, y) / DIVES.runs)) throwAt(kind, i, short, body, x, y, z, back, legs);
       // Whoever is too late for a ball beside them doesn't get to it by stretching out, and nobody throws themselves at a ball before they have read it.
       if (short <= 0 || left - body.delay < short / LAST_DITCH.speed) continue;
       // The racket has to get all the way out there as well.
@@ -1049,6 +1049,15 @@ function further(kind: ContactKind, i: number, short: number, most: number, good
   farScore[kind] = score;
   farIndex[kind] = i;
   farthest[kind] = lunge;
+}
+
+/** Metres to where somebody lies after a dive for a ball at this spot. Whoever is still running the other way while they read it also has to turn around (`TURNS` times what they ran by then). */
+const TURNS = 1.4;
+function flightOf(b: Body, x: number, y: number): number {
+  const [dx, dy] = [x - b.x, y - b.y];
+  const k = Math.max(0, 1 - DIVES.gap / Math.hypot(dx, dy));
+  const ran = TURNS * b.delay;
+  return Math.max(k * Math.hypot(dx, dy), Math.hypot(k * dx - b.vx * ran, k * dy - b.vy * ran));
 }
 
 /** Remembers the best ball to throw themselves at, `short` metres out of reach of a stroke: see `DIVES`. */

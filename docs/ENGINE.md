@@ -419,16 +419,16 @@ What it does, per match of the four of them (24 matches a level):
 **A dive** (Jesse, 1 January: "You can add front tweener and div"; `DIVES` and `throwAt` in `contact.ts`, `LEAPS` in `movement.ts`, `DARING` in `context.ts`, dials in `CRAFT.dive`, `Contact.dive`, `Rules.Thrown`). For a ball that is too far for that step as well, somebody now and then throws themselves at it.
 
 - **Only when there is nothing else**: a dive is offered when no other way of taking any part of the flight is left, for a ball between 0.15 and 1 m up that is beside them or in front of them. Nobody dives backwards, in the net, or into the glass or the fence (`net`, `glass`, `side`), nor from outside the court.
-- **How far**: up to 0.9 m further than the long step at level 0 and 0.4 at level 8, less with tired legs. They have to see first that it is too far (`sees`), and then the last metres take a second for every 3.8 (`speed`).
+- **How far**: up to 0.9 m further than the long step at level 0 and 0.4 at level 8, less with tired legs. They have to see first that it is too far (`sees`), and then the last metres take a second for every 3.8 (`speed`). And nobody dives for a ball that they can only get to at more than 5.4 m/s on average from where they stand (`runs`, `flightOf`), or a little less when they still run the other way: in the picture that is 8 at the most, where it was up to 10 for one dive in ten.
 - **Who does it when**: `Flight.dare` is drawn once for every ball from the seed and the number of the stroke, and whoever has more `Legs.dives` than that goes for it. That is one ball in four at level 0 (`plain`), and more for somebody with flair, somebody who runs for everything and everybody on a point that matters; a lot less at level 8, with tired legs, or for somebody who hardly runs at all. Whoever thinks ahead (`reply.ts`, the second look, the light) counts with nobody diving, because nobody can know it.
 - **What comes of it**: as a long step, but wider (`wide`), higher (`up`) and softer (`pace`, 10 m/s at the most). One that goes wrong comes back weakly only 0.4 times as often as any other miss (`KEPT.dives` in `weak.ts`). They lie on the floor for 0.7 seconds on top of what a long step costs (`down`), and their partner has the whole court until then and moves over to the middle (`DOWN` in `rally.ts`).
 - **When it is a ball for me**, the panel says "In a dive", and it is the only way that it offers.
 
 | Level | Dives in a match of the four of them | In | Points won after it | Last long steps | In |
 | --- | --- | --- | --- | --- | --- |
-| 0 | 3.8 | 75% | 15% | 22 | 88% |
-| 3 | 4.4 | 68% | 17% | 24 | 84% |
-| 7 | 1.7 | 62% | 17% | 15 | 75% |
+| 0 | 3.3 | 76% | 15% | 21 | 89% |
+| 3 | 4.2 | 68% | 14% | 23 | 82% |
+| 7 | 1.3 | 59% | 21% | 15 | 75% |
 
 Before this every one of those balls was lost, so the longest rallies got a little longer and nothing else moved: Quick, Stationary, Backline Player and Flair win what they did at levels 0 and 4 (± 0.4 points in 100). In a match that is only watched 12 points get a replay by themselves at level 0 (9 before), 7 at level 3 (4) and 3 at level 7 (1).
 
