@@ -241,7 +241,7 @@ small { font-size: 15px; line-height: 1.2; }
 .onward { display: flex; flex: 1; align-items: center; justify-content: center; gap: 8px; min-height: 52px; background: var(--panel); font-size: 20px; font-weight: 700; white-space: nowrap; }
 .onward .icon { width: 20px; height: 20px; color: var(--ball); }
 @media (max-width: 345px) { .watch .controls .tool { width: 40px; } .onward { padding: 0 6px; } .onward .icon { display: none; } }
-.watch .ending { padding-bottom: calc(80px + var(--safe-bottom)); }
+.watch :is(.ending, .encore) { padding-bottom: calc(80px + var(--safe-bottom)); }
 
 /* --- Deciding ---------------------------------------------------------------------------------- */
 
@@ -541,7 +541,7 @@ button.known { width: 100%; text-align: left; line-height: 1.2; }
 }
 @media (max-height: 700px) {
   /* What happened takes the place of "Replay", or the two of them stand in front of the players. */
-  .replay .auto:has(+ strong) { display: none; }
+  .replay:not(.encore) .auto:has(+ strong) { display: none; }
   .views { gap: 1px; }
   /* Six cameras have to fit above the words. */
   .views .named { min-height: 46px; gap: 0; }
