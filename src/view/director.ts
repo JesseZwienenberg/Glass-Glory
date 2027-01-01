@@ -10,7 +10,7 @@ import { End } from '../sim/physics.ts';
 import { intoNet, netSpot } from '../sim/shots.ts';
 import type { Shout } from '../sim/formation.ts';
 import { inPlay } from '../match/loose.ts';
-import { ballAt, ballOn, strokeAt, touchesOf, tryOf, type Film, type Mark, type Path, type Stroke } from '../match/film.ts';
+import { ballAt, ballOn, strokeAt, touchesOf, type Film, type Mark, type Path, type Stroke } from '../match/film.ts';
 import type { Moment, Rerun } from '../match/replay.ts';
 import { Restraint, TRICK_TEXT } from '../match/tricks.ts';
 import { Chaser, FAR, eyesAt, headAt, inSight, lobAt, lookAside, lookRound, lookUp, pairAt, makeRoom, rigFor, roomFor, swing, swingTo, waiting, type Rig, type Room, type Shot } from './camera.ts';
@@ -26,14 +26,13 @@ import { buildHall, type Hall } from './hall.ts';
 import { STILL, offNet, type Dent } from './netting.ts';
 import { follow } from './follow.ts';
 import { Hands } from './hands.ts';
-import { SECOND } from './motion.ts';
 import { Orbit, type Scenery } from './orbit.ts';
 import { Overlay, type Layers } from './overlay.ts';
 import { Post } from './post.ts';
 import { surround } from './solids.ts';
 import { clamp, mix, smooth, toScene, type P3 } from './space.ts';
 import { arrange, type Placed, type Rect, type Side } from './tags.ts';
-import { Troupe } from './troupe.ts';
+import { Troupe, tapOf } from './troupe.ts';
 import { INDOORS, type Evening } from './weather.ts';
 
 export type Mode = 'parade' | 'film';
@@ -191,8 +190,8 @@ const ownSide = (path: Path): Path['marks'][number] | null => {
 };
 /** Metres inside the gate in which somebody who comes back in still counts as outside. */
 const IN_THE_GATE = 0.6;
-/** Seconds after the first pat of a racket on the net that each of them is heard, and how fast a ball would go that sounds like it, in metres per second. */
-const TAPS = [[0, 8], [SECOND, 6]] as const;
+/** How fast a ball would go that hits the net as hard as a racket that is tapped into it, in metres per second. */
+const TAPS = 8;
 /** Pixels to swipe from the middle to the furthest angle: slowly, because it takes only a few degrees to see depth. */
 const SWIPE = 300;
 /** How much bigger the ring for my target is while there is no shot that goes with it. */
@@ -211,6 +210,12 @@ function dentOf(s: Stroke, age: number): Dent | null {
   // On the tape it is on neither side, and takes it along the way that it goes.
   const from = m.tape ? s.contact.y : ballOn(s.path, m.t)[2];
   return { x: m.x, y: m.z, speed: m.tape ? m.tape.off : m.speed, side: -Math.sign(from) || 1, age: age - m.t };
+}
+
+/** And where a racket was tapped into it. */
+function tapDent(f: Film, t: number): Dent | null {
+  const tap = tapOf(f);
+  return tap && t >= tap.t && t - tap.t <= STILL ? { x: tap.at.x, y: tap.at.y, speed: TAPS, side: Math.sign(tap.at.z), age: t - tap.t } : null;
 }
 
 export class Director {
@@ -959,16 +964,9 @@ export class Director {
         if (s.end === End.Let && m === s.path.marks.find((q) => q.on === 'turf')) this.on.let?.();
       }
     });
-    // Whoever taps the net for a ball that was too good is heard as well: softly, like a ball that touches the tape.
-    const k = f.strokes.length - 1;
-    for (let seat = 0; f.over && seat < 4; seat++) {
-      const tried = tryOf(f, k, seat);
-      if (tried?.how !== 'tap') continue;
-      for (const [later, speed] of TAPS) {
-        const t = tried.u + later;
-        if (a < f.strokes[k]!.at + t && b >= f.strokes[k]!.at + t) this.on.mark?.({ t, ...tried.at, on: 'net', speed }, slow);
-      }
-    }
+    // Whoever taps a racket into the net for a ball that was too good is heard as well.
+    const tap = tapOf(f);
+    if (tap && a < tap.t && b >= tap.t) this.on.mark?.({ t: tap.t, x: tap.at.x, y: -tap.at.z, z: tap.at.y, on: 'net', speed: TAPS }, slow);
     const five = fiveOf(f);
     if (five && a < five.at && b >= five.at) this.on.clap?.(five.hands.x, -five.hands.z);
     const bring = this.troupe.bringing(f, b);
@@ -1128,7 +1126,7 @@ export class Director {
     const seen = brought ?? held;
     const size = BALL_SCALE * (filming ? 0.8 : this.roams ? mix(0.8, 1, smooth((this.orbit.away - 5) / 8)) : 1 + 0.5 * this.calm + 0.4 * this.top);
     mesh.position.set(seen.x, Math.max(seen.y, BALL * BALL_SCALE), seen.z);
-    const dent = s ? dentOf(s, age) : null;
+    const dent = (s ? dentOf(s, age) : null) ?? tapDent(f, t);
     this.hall.net(dent);
     offNet(mesh.position, BALL * size, dent);
     // When nobody can bring it to the server it is left behind, and the server takes another one out of a pocket.
