@@ -57,7 +57,7 @@
 
 /* --- A photo --- */
 .in-photo { position: absolute; inset: 0; border: 12px solid #f7f7f4; border-bottom-width: 84px; box-shadow: inset 0 0 50px rgb(0 0 0 / 0.35); animation: intro-photo calc(var(--holds) + 0.3s) both; }
-.in-photo p { position: absolute; inset: auto 0 -62px; color: #1b1e26; font-size: 32px; font-weight: 800; line-height: 1; text-align: center; text-transform: uppercase; letter-spacing: 0.04em; }
+.in-photo p { position: absolute; inset: auto 0 -62px 14px; color: #1b1e26; font-size: 32px; font-weight: 800; line-height: 1; text-transform: uppercase; letter-spacing: 0.04em; }
 .in-photo i { position: absolute; inset: -12px -12px -84px; background: #fff; animation: intro-flash 0.55s both; }
 
 /* --- At a club nothing shines: a card on the table, and a hand that wrote on it --- */

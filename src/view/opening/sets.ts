@@ -263,12 +263,14 @@ export class Fans extends Scenery {
       m.position.set(x, 0.27, STAND.z + 0.67);
       this.add(m);
     }
-    // Lamps and phones far behind them, out of focus.
+    // Lamps and phones far away, out of focus.
     const blur = glowTexture([[0, 'rgba(255,255,255,.55)'], [0.72, 'rgba(255,255,255,.42)'], [0.86, 'rgba(255,255,255,.12)'], [1, 'rgba(255,255,255,0)']]);
-    for (let i = 0; i < 22; i++) {
+    for (let i = 0; i < 76; i++) {
       const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: blur, color: i % 3 ? accent : glow, transparent: true, opacity: 0.16 + 0.3 * rnd(), depthWrite: false, fog: false, blending: THREE.AdditiveBlending }));
-      s.position.set((rnd() - 0.5) * 11, 1.8 + 5 * rnd(), STAND.z - 7 - 3 * rnd());
-      s.scale.setScalar(0.35 + 0.6 * rnd());
+      // Behind them, and on both sides for who is seen from there.
+      if (i < 22) s.position.set((rnd() - 0.5) * 11, 1.8 + 5 * rnd(), STAND.z - 7 - 3 * rnd());
+      else s.position.set((i % 2 ? 1 : -1) * (6.5 + 2 * rnd()), 0.3 + 4.2 * rnd(), STAND.z - 0.5 + 6.5 * rnd());
+      s.scale.setScalar((i < 22 ? 0.35 : 0.5) + 0.6 * rnd());
       this.add(s);
     }
     const g = new THREE.PlaneGeometry(1.62, 1.02, 18, 10);
