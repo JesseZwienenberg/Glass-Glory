@@ -42,6 +42,8 @@ export interface Passing {
   last: boolean;
   /** It flies out. */
   flies: boolean;
+  /** A smash that they can only stop on its way to the glass, because it goes home or out from there: when it gets there. Until then they also try for it in the air at the back, and only what they couldn't try for before the glass they try for after it. */
+  stabs?: number;
   /** It dies where it touched the fence. Then nobody gets it, however near to it they stand: it drops before they have seen that. */
   drops: boolean;
   /** A smash that flies back over the net: when it is over it. Only for whoever is the nearest one to it. */
@@ -100,15 +102,16 @@ export function tryFor(p: Passing): Try | null {
   let least = Infinity;
   let u = -1;
   for (let v = Math.max(p.knows + SEES, p.from); v <= p.until; v += EVERY) {
+    if (p.stabs !== undefined && v > p.stabs && least <= BARELY) break;
     const [, x, y, z] = p.ball(v);
     const me = p.me(v);
     if (me.out || isOutside(x) || isOutside(me.x) || y * me.y <= 0) continue;
     // Nobody at the back takes it out of the air, and what bounces at their partner's feet is not theirs.
-    if (v < p.bounce ? Math.abs(me.y) > VOLLEYS : !p.last) continue;
+    if (v < p.bounce ? p.stabs === undefined && Math.abs(me.y) > VOLLEYS : !p.last) continue;
     const short = shortOf(me, x, y, z);
     if (short < least) [least, u] = [short, v];
   }
-  if (least <= (p.drops ? -AT_FEET : 0) || least > BARELY || (!p.last && p.until - u < LATER)) return null;
+  if (least <= (p.drops || p.stabs !== undefined ? -AT_FEET : 0) || least > BARELY || (!p.last && p.until - u < LATER)) return null;
   const me = { ...p.me(u) };
   if (p.flies && u - p.knows > LETS_GO.after && Math.hypot(me.vx, me.vy) < LETS_GO.slow) return null;
   const [, x, y, z] = p.ball(u);
