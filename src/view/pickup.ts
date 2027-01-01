@@ -16,7 +16,7 @@ export interface Pickup {
 }
 
 /** How often somebody of this level or better does it in which way. The rest of the time, and at every level below these, they use their hand. 0 is the best there is, and level 5 begins at 5.5. */
-const HABITS = [{ level: 2.5, tap: 0.8, foot: 0.12 }, { level: 5.5, tap: 0.08, foot: 0.62 }] as const;
+const HABITS = [{ level: 2.5, tap: 0.8, foot: 0.12 }, { level: 5.5, tap: 0.08, foot: 0.7 }] as const;
 /** How often one hit is enough. */
 const AT_ONCE = 0.65;
 /** So many metres from the glass, the fence and the net there is room for a racket outside of a foot, and on top of a ball. */

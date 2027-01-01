@@ -643,9 +643,11 @@ function roll(f: Flight, side: number, keys: number[], marks: Mark[]): void {
   const [x, y, z] = at;
   const hit = f.events > 0 && f.evT[f.events - 1] === f.endT ? f.evKind[f.events - 1]! : -1;
   const [wide, long] = [Math.abs(x) - HALF_WIDTH, Math.abs(y) - HALF_LENGTH];
-  if (Math.abs(wide) < 2 * BALL_RADIUS && Math.abs(y) < POST && z < NET_POST + BALL_RADIUS && side !== 0) {
+  if (isOutside(x) && wide < POST && Math.abs(y) < POST && z < NET_POST + BALL_RADIUS && side !== 0) {
     // Into the post on the way around the net: that sends it back to where it came from.
-    at[1] = side * POST;
+    const far = (POST + 1e-4) / Math.max(1e-6, Math.hypot(v[0], v[1]));
+    at[0] = Math.sign(x) * HALF_WIDTH - v[0] * far;
+    at[1] = side * Math.abs(v[1] * far);
   } else if (Math.abs(wide) < 2 * BALL_RADIUS && hit !== Ev.Bounce) {
     // Over the side fence, or against it from the outside: it stays out there.
     const past = hit === -1 || x * v[0] < 0;
