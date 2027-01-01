@@ -108,15 +108,20 @@ export function Spotlight({ start, close }: { start: number; close: () => void }
   const usual = matesOf(mate);
   const first = (): Tab => tabOf(follows && usual[0] ? usual[0].id : now);
   const [tab, setTab] = useState<Tab>(first);
+  /** Whoever was found by name, who stays first in the list. */
+  const [found, setFound] = useState<string>();
   const [searching, setSearching] = useState(false);
   const [query, setQuery] = useState('');
-  const { list, all } = useMemo(() => listFor(tab, query, four, place, follows ? undefined : now), [tab, query, four, place, follows]);
+  const { list, all } = useMemo(() => listFor(tab, query, four, place, found ?? (follows ? undefined : now)), [tab, query, four, place, follows, found]);
   const [at, setAt] = useState(0);
   const i = Math.min(at, list.length - 1);
   const id = list[i];
   const ours = place < 2;
   const name = id === undefined ? '' : calledIn(id);
   const under = useRoom(searching);
+  // What a keyboard leaves decides what is there besides the face and the button.
+  const left = theDirector().height - under;
+  const room = !searching || wide.value || left >= 540 ? '' : left >= 420 ? ' tight' : ' tight tiny';
   const field = useRef<HTMLInputElement>(null);
   // Right after the tap, or a phone keeps its keyboard away.
   useLayoutEffect(() => { if (searching) field.current!.focus(); }, [searching]);
@@ -136,23 +141,26 @@ export function Spotlight({ start, close }: { start: number; close: () => void }
     const { bottom } = title.current!.getBoundingClientRect();
     // In a wide window the name is beside them.
     theDirector().raise(wide.value ? CROWN - 0.2 : CROWN - bottom / theDirector().height);
-  }, [searching, under, name.length, wide.value]);
+  }, [searching, under, room, name.length, wide.value]);
 
   /** How many people in a group have this name. */
-  const found = (t: Tab, name: string): number => peopleIn(t, { query: name, not: mate, level: friendlyLevel() }).all;
-  const counts = useMemo(() => (query.trim() ? tabs.value.map((t) => found(t, query)) : null), [query, mate, tabs.value]);
+  const count = (t: Tab, name: string): number => peopleIn(t, { query: name, not: mate, level: friendlyLevel() }).all;
+  const counts = useMemo(() => (query.trim() ? tabs.value.map((t) => count(t, query)) : null), [query, mate, tabs.value]);
   /** Whoever types a name needn't know which group it is in: where nobody here has it, the first group that does comes up. */
   const look = (name: string): void => {
     setQuery(name);
     setAt(0);
-    if (name.trim() && !found(tab, name)) setTab(tabs.value.find((t) => found(t, name)) ?? tab);
+    if (name.trim() && !count(tab, name)) setTab(tabs.value.find((t) => count(t, name)) ?? tab);
   };
-  const show = (next: Tab): void => { setTab(next); setAt(0); };
+  const show = (next: Tab): void => { setTab(next); setAt(0); setFound(undefined); };
   const stopSearching = (): void => {
     // Whoever was found stays in the picture.
     setSearching(false);
     setQuery('');
-    setAt(Math.max(0, id === undefined ? 0 : listFor(tab, '', four, place, follows ? undefined : now).list.indexOf(id)));
+    if (query.trim()) {
+      setFound(id);
+      setAt(0);
+    }
   };
   useBack(searching ? stopSearching : close, LAYER.page);
 
@@ -162,6 +170,7 @@ export function Spotlight({ start, close }: { start: number; close: () => void }
     setFour(now);
     setStep({ place: to, follows: after });
     setTab(tabOf(after && best ? best.id : now[to]!));
+    setFound(undefined);
     setAt(0);
     setSearching(false);
     setQuery('');
@@ -175,8 +184,9 @@ export function Spotlight({ start, close }: { start: number; close: () => void }
     const fits = next.four[next.place ^ 1] === best?.id;
     if (both && best) next = { ...next, four: putIn(next.four, next.place ^ 1, best.id).four };
     choose(next.four);
-    // Whoever plays with somebody most is the next one to look at. After that, and for whoever has nobody, the pair is complete.
-    if (!both && !follows && best && !fits) goTo(next.place ^ 1, true, next.four);
+    // Whoever plays with somebody most is the next one to look at. After that, and for whoever has nobody, the pair is complete. So it is with me in it: I chose who plays with me.
+    const withMe = id === YOU || next.four[next.place ^ 1] === YOU;
+    if (!both && !follows && best && !fits && !withMe) goTo(next.place ^ 1, true, next.four);
     else close();
   };
 
@@ -218,7 +228,7 @@ export function Spotlight({ start, close }: { start: number; close: () => void }
   const most = played !== undefined && played.id === usual[0]!.id;
   const level = known ? (known.rank ? `World No. ${known.rank}` : `Rating ${known.rating.toFixed(1)}`) : 'Any level';
   return (
-    <div class={`spotlight${searching ? ' searching' : ''}`} style={{ '--kb': `${under}px` }}>
+    <div class={`spotlight${searching ? ' searching' : ''}${room}`} style={{ '--kb': `${under}px` }}>
       <div class="pull" {...drag} />
       <div class="over">
         {searching ? (

@@ -2,7 +2,7 @@ import { sideOf, zoneOf, type PointContext, type Seat } from './context.ts';
 import { EAGER, FOLLOWS, FRESH, Contact, FLIES, KINDS, Kind, followTo, awaits, findContacts, placeFor, scrambled, standAt, type ContactKind } from './contact.ts';
 import { HALF_WIDTH, facing, partnerOf, teamOf, type Team } from './court.ts';
 import { CRAFT, Rules } from './craft.ts';
-import { AS_USUAL, BACK, COVER, DASH, HOLDS, RUSH, SOONER, dashedAt, rushedAt, HUNTS, LOOKOUT, MID, MID_DEPTH, NET, SHORT_LOB, STAYS, TOGETHER, coverSpot, goesFor, hasCalled, heldLine, homeOf, hunterOf, lineAfter, lineDepth, spotX, waitFor, type Called, type Line, type Shout } from './formation.ts';
+import { AS_USUAL, BACK, COVER, DASH, HOLDS, RUSH, SOONER, dashedAt, rushedAt, HUNTS, LOOKOUT, MID, MID_DEPTH, NET, SHORT_LOB, STAYS, TOGETHER, VENTURE, coverSpot, goesFor, hasCalled, heldLine, homeOf, hunterOf, lineAfter, lineDepth, spotX, waitFor, type Called, type Line, type Shout } from './formation.ts';
 import { AFTER, JOG, SWITCH, bodyAt, brake, calmly, inHaste, isOutside, jog, lightOf, sprint, FOOTWORK, setOff, swingOut, timeToReach, type Body, type Legs, type Spot } from './movement.ts';
 import { End, Flight, losesPoint, simulate, type EndKind, type Launch } from './physics.ts';
 import { Rng, hash } from './rng.ts';
@@ -276,6 +276,12 @@ const launch: Launch = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, wx: 0, wy: 0, wz
 const missed: Launch = { ...launch };
 const spread: Spread = { speed: 0, lift: 0, aim: 0, spin: 0, dip: 0, most: Infinity, tops: Infinity };
 const stroke = newStroke();
+/** Whether somebody is about to go through the gate for a tap out (`VENTURE`) when that is hit. They don't stop there to see what becomes of it. */
+export const leavesNow = (rules: Rules, b: Body): boolean => rules >= Rules.Ventures && !b.out && isOutside(b.tx);
+/** Whether somebody is out there for it already. They run on while they look where it goes, without a turn on the way. */
+export const runsOn = (rules: Rules, b: Body): boolean => rules >= Rules.Ventures && b.out === true && isOutside(b.tx);
+/** Somebody who may walk out of the court, and when they are in the gate. */
+interface Goer { i: number; then: Body; gate: number }
 const spot: Spot = { x: 0, y: 0, vx: 0, vy: 0 };
 const cover = { x: 0, y: 0 };
 const trial = newBody();
@@ -1531,12 +1537,20 @@ export class Rally {
     this.surprise = surprise;
     this.between = 0;
     const lob = isLob(SHOT_SPECS[ch.shot]);
+    /** Who is still on the way to the gate, and how long it takes them to see that they are not needed out there. */
+    let [leaves, reads] = [-1, 0];
     for (const i of [a, b]) {
       const body = bodies[i]!;
       body.delay = readDelay(ctx, i, body, this.hitter, awaited(ctx, c, body, stroke.read), surprise) * waitFor(ctx, i, lob);
       body.on = ctx.rules >= Rules.Home && !serve && Math.abs(body.ty) < FLIES.near;
       body.flows = body.on && ctx.rules >= Rules.Tape;
       if (ctx.rules >= Rules.Brake) brake(body);
+      if (leavesNow(ctx.rules, body)) {
+        reads = body.delay;
+        leaves = i;
+        body.delay = 0;
+        body.on = true;
+      } else if (runsOn(ctx.rules, body)) body.on = true;
       if (ctx.rules >= Rules.Follow && flight.smashed && !body.steered && awaits(true, body)) {
         body.tx = followTo(launch.x, Math.abs(launch.y), launch.vx, Math.abs(launch.vy));
         body.ty = Math.sign(body.ty) * FOLLOWS.y;
@@ -1657,6 +1671,7 @@ export class Rally {
     this.cover(mate, o);
     bodies[mate]!.tx = cover.x;
     bodies[mate]!.ty = cover.y;
+    if (mate === leaves) Object.assign(bodies[mate]!, { delay: reads, on: false, vx: 0, vy: 0 });
     this.unhurried(mate);
     this.makeRoom([mate], 0);
     if (hunter >= 0) this.letBy(mate, o);
@@ -1664,6 +1679,30 @@ export class Rally {
     if (best === Kind.Outside && ctx.rules >= Rules.Guard) this.wait((1 - team) as Team, o);
     else if (ctx.rules >= Rules.Force) this.fallBack((1 - team) as Team, o);
     if (ctx.rules >= Rules.Home) this.dash((1 - team) as Team);
+    if (ctx.rules >= Rules.Ventures && best === Kind.Leap) this.venture((1 - team) as Team, o);
+  }
+
+  /** Their own smash is about to be caught at the net: one of them is on the way out of the court already for the tap out that is coming, and the other one covers the whole court. See `VENTURE`. */
+  private venture(team: Team, o: Contact): void {
+    const { bodies, ctx } = this;
+    if (o.barely) return;
+    const side = Math.sign(o.x) || 1;
+    const dir = facing(team);
+    const at = flight.wallT + VENTURE.sees;
+    const on = [team * 2, team * 2 + 1].map((i) => {
+      const { legs } = ctx.seats[i]!;
+      const b = bodies[i]!;
+      const then = setOff(b, legs, Math.max(b.since + b.delay, at), newBody());
+      [then.tx, then.ty] = [side * VENTURE.x, -dir * VENTURE.y];
+      return { i, then, gate: then.since + timeToReach(then, legs, side * (HALF_WIDTH + 0.01), -dir * 0.5) };
+    }) as [Goer, Goer];
+    const k = on[0].gate <= on[1].gate ? 0 : 1;
+    const { i, gate } = on[k];
+    if (gate > o.t + VENTURE.gate) return;
+    if (i !== this.steerable && (hash(this.seed, this.strokes, 17) >>> 0) / 2 ** 32 >= ctx.seats[i]!.alert * VENTURE.often) return;
+    const { then: stays } = on[1 - k]!;
+    [stays.tx, stays.ty] = [side * VENTURE.covers.x, -dir * VENTURE.covers.y];
+    for (const { i: who, then } of on) this.later[who] = then;
   }
 
   /** The smash that somebody of the pair that waits runs in for, if there is one: see `DASH`. */

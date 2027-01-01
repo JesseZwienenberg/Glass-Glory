@@ -209,6 +209,8 @@ export const Rules = {
   Lively: 88,
   /** And more of the balls that they would have missed come back, above all at level 0 and after a hard swing: see `KEPT` in `weak.ts`. */
   Surer: 89,
+  /** When a smash is clearly going to be caught at the net, one of the two who hit it walks out through the gate already, for the tap out that is coming. See `VENTURE` in `formation.ts`. */
+  Ventures: 90,
   /** In a long rally everybody gets into it: a little more accurate, and a little sooner in for something special. See `FLOW` in `rally.ts`. */
   Flow: 92,
 } as const;

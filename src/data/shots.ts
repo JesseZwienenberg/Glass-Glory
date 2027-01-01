@@ -63,6 +63,8 @@ export const POWER_TEXT: readonly { from: number; drive: string; lob: string }[]
   { from: 0.7, drive: 'Full power: least time for them, least control for you.', lob: 'Very low: it has to be perfect to get past them.' },
 ];
 
+/** When one of them has walked out of the court for a tap to this side before it was hit. */
+export const outThereText = (name: string): string => `${name} has run out for this one already.`;
 /** A tap out has no dial: it is always as hard as they can, and where it comes down decides how high it jumps. */
 export const TAP_TEXT = { out: 'From there it jumps out over the side.', stays: 'From there it stays in the court. Closer to the net it jumps higher.' };
 

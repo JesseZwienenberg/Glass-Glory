@@ -8,6 +8,7 @@ import { AS_USUAL, BACK, NET, type Called, type Shout } from '../sim/formation.t
 import { Match, type MatchSetup, type MatchState, type PointPlan } from '../sim/match.ts';
 import { decide } from '../sim/policy.ts';
 import { Rally, newChoice, type Choice, type Reason } from '../sim/rally.ts';
+import { isOutside } from '../sim/movement.ts';
 import { addPoint, cloneScore, currentServer, type Score } from '../sim/score.ts';
 import { SHOT_SPECS, isLob } from '../sim/shots.ts';
 import type { Shot } from '../sim/types.ts';
@@ -158,8 +159,8 @@ export class Session {
   private last: Shout | null = null;
   /** They had not begun with it yet when the ball that is in the air was hit. */
   private held = false;
-  /** Where I go by myself from film time `at` on, when an opponent has run out of the court for our ball, or is about to smash it: `guards` at the net, or behind my partner. */
-  private post: { at: number; until: number; x: number; y: number; guards: boolean } | null = null;
+  /** Where I go by myself from film time `at` on, when an opponent has run out of the court for our ball, or is about to smash it: `guards` at the net, or behind my partner. Or `out` of the court, when they are about to tap our smash out (`VENTURE`). */
+  private post: { at: number; until: number; x: number; y: number; guards: boolean; out: boolean } | null = null;
 
   constructor(save: SessionSave) {
     this.save = save;
@@ -403,7 +404,7 @@ export class Session {
       this.head(usualLine(r, this.me));
       const [then, his] = [r.later[this.me], r.later[this.mate]];
       // Or their smash is coming, and I am the one who runs to the net before it is hit.
-      if (then) this.post = { at: this.hit + then.since, until: this.hit + (r.onward[this.me]![0]?.since ?? Infinity), x: then.tx, y: then.ty, guards: awaits(true, then) || (r.guarded && (!his || Math.abs(then.ty) < Math.abs(his.ty))) };
+      if (then) this.post = { at: this.hit + then.since, until: this.hit + (r.onward[this.me]![0]?.since ?? Infinity), x: then.tx, y: then.ty, guards: awaits(true, then) || isOutside(then.tx) || (r.guarded && (!his || Math.abs(then.ty) < Math.abs(his.ty))), out: isOutside(then.tx) };
     }
     this.shoutOn();
     this.held = this.waitsWith(r);
@@ -578,8 +579,8 @@ export class Session {
     return [easiestOf(all)];
   }
 
-  /** Where I can wait at the net at film time `t`, because an opponent is out of the court for our ball and may hit it into that. */
-  guards(t: number): { x: number; y: number } | null {
+  /** Where I can wait at the net at film time `t`, because an opponent is out of the court for our ball and may hit it into that. Or `out` of the court, for a tap out that is coming. */
+  guards(t: number): { x: number; y: number; out: boolean } | null {
     return this.post?.guards && t >= this.post.at && t < this.post.until && this.moment().kind === 'run' ? this.post : null;
   }
 

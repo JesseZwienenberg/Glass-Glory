@@ -163,9 +163,7 @@ const TURNING = 3.2;
 const BEHIND_ME = 1.6;
 /** Degrees per second: how fast a low camera swings after a ball into the side fence, at most. */
 const HEAD_SPEED = 220;
-/** The camera of a broadcast goes up with a high lob, and keeps the floor in the picture from so many degrees below the horizon. */
-const TV_FLOOR = 23;
-/** And how fast a low one turns to my partner after a point. */
+/** And how fast it turns to my partner after a point. */
 const LOOK_SPEED = 100;
 /** Degrees that the camera behind my head turns at the most to keep me in the picture when I am outside the court. */
 const OUTSIDE = 60;
@@ -205,6 +203,8 @@ const ownSide = (path: Path): Path['marks'][number] | null => {
   const first = path.marks[0];
   return first?.on === 'glass' && first.y < 0 && Math.abs(first.x) > HALF_WIDTH - 0.1 ? first : null;
 };
+/** The camera goes along with somebody beside the court by this many metres at most. The free floor ends at 6, and whoever runs out before the tap takes the ball almost there. */
+const FURTHEST = 6.5;
 /** Metres inside the gate in which somebody who comes back in still counts as outside. */
 const IN_THE_GATE = 0.6;
 /** Below this speed, in metres per second, a bounce leaves a fainter ring on the floor. */
@@ -1531,9 +1531,8 @@ export class Director {
       turned();
       return;
     }
-    // On television the camera stays where it is, and only goes up with a high lob.
-    if (tv) lookUp(goal, ball, TV_FLOOR);
-    else if (!near) {
+    // On television the camera doesn't follow the ball, also not when a high lob leaves the picture.
+    if (!near && !tv) {
       // I have to see where I am, wherever the ball is. When they walk to the next point, all four count.
       const walk = this.parting(f);
       const middle = walk > 0 ? this.troupe.steps().reduce((sum, p) => sum + p.x / 4, 0) : 0;
@@ -1562,7 +1561,7 @@ export class Director {
     if (stand && isOutside(stand.x)) all.push(stand.x + Math.sign(stand.x) * stand.r);
     const x = all.reduce((a, b) => (Math.abs(b) > Math.abs(a) ? b : a), 0);
     // In steps of half a metre: the camera itself makes that smooth.
-    return Math.abs(x) > HALF_WIDTH ? Math.sign(x) * Math.min(5, Math.ceil(2 * (Math.abs(x) - HALF_WIDTH + 0.5)) / 2) : 0;
+    return Math.abs(x) > HALF_WIDTH ? Math.sign(x) * Math.min(FURTHEST, Math.ceil(2 * (Math.abs(x) - HALF_WIDTH + 0.5)) / 2) : 0;
   }
 
   /** The view that counts now: a replay can have one of its own. */

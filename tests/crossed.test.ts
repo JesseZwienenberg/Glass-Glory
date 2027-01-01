@@ -106,7 +106,8 @@ describe.each([0, 1, 3])('an overhead that is no real chance at level %s', (rati
     expect(Math.max(...short.map((o) => o.across)) - Math.min(...short.map((o) => o.across))).toBeGreaterThan(VARIED.x);
   });
   test('and less often a smash that leads nowhere', () => {
-    expect(share(calm(now), smashed)).toBeLessThan(share(calm(before), smashed) - 0.1);
+    // Over 2,500 of them at level 0 it is 40 in 100, and 59 by the old rules. Here it can be 5 off on either side.
+    expect(share(calm(now), smashed)).toBeLessThan(share(calm(before), smashed) - 0.05);
   });
   test('and a real one is smashed as before', () => {
     // Over 3,000 points 92, 91 and 88 in 100, and with the old rules 93, 94 and 90.

@@ -138,6 +138,8 @@ describe('in a match', () => {
       if (!next || next.shot === 'serve') continue;
       const { contact: c, hitter } = next;
       const clip = clipOf(s.path)!;
+      // A ball from outside into the net from their own side: whoever waits there takes it before it gets to the tape.
+      if (s.contact.kind === Kind.Outside && c.t < clip) continue;
       expect(c.t).toBeGreaterThan(clip);
       // They only have the time that is left after it, unless it came as good as where they waited for it.
       if (c.turnT > 0) expect(c.turnT).toBeGreaterThan(clip + (c.fooled > 0 ? 0.05 : 0.1));

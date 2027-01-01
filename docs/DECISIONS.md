@@ -495,6 +495,10 @@ One line each: what was chosen, and why.
 - **It needs a metre of room to the back glass**: nearer the racket, a hand or a foot went through the glass. A boast is there for those balls, and that one belongs close to the glass.
 - **A boast from a smash at the feet stays possible, but half of them fail** (28 December): Jesse asked for the chance to boast for whoever has been passed, and also that even good players are not accurate on a really hard ball. 92 in 100 came back at level 0. A limit on the speed took the chance away and gave the smash nine points in ten, so it pays for the speed instead, like any other hard ball.
 - **A tap out that they get back is not shown again, and one that stays in the court is called "Tapped down!"**: the replay said "Tapped out!" for every one of them, also when the point was lost after it. One that was on its way out but was hit back before the fence counts as got back (1 in 6 at level 0).
+- **One of the pair that smashed runs out before the tap, and the other one covers** (Jesse, 1 January: "one of the players of Team A can choose to preemptively walk outside of the court to try and still play back the tap out"): whoever is at the gate first, and only when that is in time. Going later is what they did already, and that is never in time for a good tap.
+- **Whoever taps it may go to the other side for that**: without it three out of four taps came back at level 0, and a tap out that nobody can reach is what makes it worth jumping for. Now it is a guess for both, and 45 in 100 come back.
+- **The runner doesn't know where the tap goes before it is hit**: they run to one place outside, 3 m from the fence and 5 m from the net, and from there to the ball. Waiting further away or closer by made hardly any difference, and setting off sooner did.
+- **My own player always goes, and the warning comes after the first tap to that side**: like at the net when they run out, it is my player's good sense, and "swap", "up" and "back" still change it. The line "has run out for this one already" stands in the list when I am the one who taps.
 - **The net keeps the feet on their own half in every stroke, not only in these**: it is one line where a step is planned, and a step of the body in the take can always go too far this close to the net.
 - **"Watch again" is a button and never comes by itself** (Jesse, 28 December: "watch the replay of any point if you think something cool happened"): replays of ordinary points made the match slow before, so only a tap costs time. It stays until the next serve, because you often only think of it when everybody walks back.
 - **It shows the last five strokes first, and "From the serve" the rest**: what was cool is nearly always at the end, and a rally of twenty strokes takes half a minute. Something rare earlier in the point is always in it.
@@ -966,6 +970,7 @@ One line each: what was chosen, and why.
 - **It is a view of its own, and the usual one stays the first**: Jesse wants to keep that camera and have this one beside it.
 - **It stands exactly where the camera of a broadcast stands, also on a tall phone**: closer by or higher would make the players bigger, but it would not look like television any more. So players are smaller here than in the usual view.
 - **It doesn't walk along with me or the ball**: the one on television doesn't either, and the whole court is in the picture anyway.
+- **It doesn't go up with a high lob either** (Jesse, later that day): on television the ball leaves the picture too. The ring on the floor says where it comes down.
 - **"Low" in a replay, because "TV" is the film crew there.** Its sign is a court on a screen.
 - **On a small phone "Replay" and "Coach" make way while the views are unfolded**: with five of them they would stand in front of "Other shot".
 
@@ -1229,6 +1234,11 @@ Jesse asked for a menu like the team selection of FIFA, with a search, suggested
 - **A rematch follows a simulated match**, not the next pair: these four were chosen on purpose.
 - **No mistakes for the puzzle book when I play as somebody else**: a slip of Galán's stats says nothing about my own game.
 - **The small faces are one baked picture** (140 kB) and not drawn on the phone: a hundred faces would take seconds while somebody swipes.
+- **Chances show after 50 matches of the computer** (from the test): before that the number jumped up to 20 points and looked as certain as the last one.
+- **My own pair is complete after one choice** (from the test): two taps on the same big button put somebody else in my place.
+- **A last name is found although only its letter is shown** (from the test): in a list of hundreds with the same first name there is no other way, and it gives nothing away to whoever doesn't know the name.
+- **The clip before a match has music of our own, not that of Premier Padel** (1 January, Jesse: "Can you add the Premiere Pedal intro music to the intro video?"): that recording and its melody belong to somebody else, and this page and repository are public. Ours has the same kind of energy: deep hits on the cuts, slow heavy drums under fast strings.
+- **The music is written by the game for every clip**, not one file: no clip is the same as the one before, the cuts stay on the beat however long a take lasts, and there is nothing to download.
 
 ## A smash keeps its speed off the glass (1 January)
 

@@ -17,7 +17,7 @@ import { Match } from '../src/sim/match.ts';
 import { makePlayer, mindOf } from '../src/sim/players.ts';
 import { decide } from '../src/sim/policy.ts';
 import { CLOSES, Rally, newChoice, type Choice } from '../src/sim/rally.ts';
-import { WORN, gauge } from '../src/sim/shots.ts';
+import { WORN, gauge, tapAim } from '../src/sim/shots.ts';
 import type { SimPlayer } from '../src/sim/types.ts';
 import { B } from '../src/view/figure.ts';
 import { swingOf } from '../src/view/motion.ts';
@@ -160,8 +160,8 @@ describe('the stroke of a tap out', () => {
         const free = goes * own < 0 !== left;
         const sort = `${c.kind === Kind.Tap ? 'step' : 'jump'} ${free ? 'free' : 'racket'}` as keyof typeof sorts;
         if (sorts[sort]++ >= 8) continue;
-        expect(swingOf('tapout', c, null, left)).toBe(free ? 'fhtap' : 'tapout');
-        // By hand it can be sent to the other side as well.
+        // Nearly always over the nearest side. By hand, and with somebody waiting out there, it can be sent to the other one as well.
+        if (goes > 0 === tapAim(c)[0] > c.x) expect(swingOf('tapout', c, null, left)).toBe(free ? 'fhtap' : 'tapout');
         expect(swingOf('tapout', c, null, left, goes)).toBe(free ? 'fhtap' : 'tapout');
         expect(swingOf('tapout', c, null, left, -goes)).toBe(free ? 'tapout' : 'fhtap');
         const { bones, dims } = troupe.actors[s.hitter]!.figure;

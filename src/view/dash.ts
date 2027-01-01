@@ -313,7 +313,8 @@ export function dashesOf(film: Film, seat: number, stands: (t: number) => P2, hi
         // And on to the ball, or for as long as they go away from the gate.
         const rests = turns.findLast((q) => q.rest);
         let to = crosses;
-        if (now) to = Math.min(hit, rests ? s.at + rests.body.since : Infinity, crosses + (by.steered ? after : before));
+        // Whoever goes out for a tap that hasn't been hit yet (`VENTURE`) doesn't know where it will come, so the rest of the way is another run.
+        if (now) to = Math.min(hit, rests ? s.at + rests.body.since : Infinity, crosses + (by.steered ? after : before), next && next.hitter !== seat && next.at > crosses ? next.at : Infinity);
         else {
           far = 0;
           for (let u = crosses; u <= Math.min(hit, crosses + after); u += LOOKS) {
@@ -326,6 +327,12 @@ export function dashesOf(film: Film, seat: number, stands: (t: number) => P2, hi
         // Whoever runs out for a ball that they don't get is beside it when it drops, and not before.
         add(later(from, crosses), to, Math.sign(gate.x), now, by.steered, !by.steered && (!now || to === hit) ? fastest : 0);
       }
+    }
+    // They were outside for it already.
+    if (is(s.at).out && !bodies.some((q) => q.steered) && (all.at(-1)?.to ?? -Infinity) <= Math.max(done, s.at)) {
+      const rests = turns.find((q) => q.rest);
+      const [x, to] = contact ? [contact.x, contact.t] : rests && !next && film.over?.chaser === seat ? [rests.body.x, rests.body.since] : [0, 0];
+      if (isOutside(x)) add(s.at, s.at + to, 0, true, false, contact ? fastest : 0);
     }
     // A smash that comes home: they go along with it to that side, and catch it at the net.
     const b = bodies[0]!;
