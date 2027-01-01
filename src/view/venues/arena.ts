@@ -246,10 +246,11 @@ export function arena(a: Arena): Venue {
     brand(c, 'cupra', w / 2, h / 2, w * 0.8, h * 0.56, '#0a0b0d', '#e9ecef');
   }, 1, 256);
   plate.geometry.rotateY(Math.PI / 2).translate(2.37, 0.44, 0);
-  car(place, lit, glow, -9.6, -11.4, -0.95, a.cars[0], plate);
-  car(place, lit, glow, 9.6, 11.4, Math.PI - 0.95, a.cars[1], plate);
+  // All of it past where anybody runs: 11.6 metres from the middle, and 10.3 behind the net.
+  car(place, lit, glow, -9.6, -12.1, -0.2, a.cars[0], plate);
+  car(place, lit, glow, 9.6, 12.1, Math.PI - 0.2, a.cars[1], plate);
   const balls = sign(0.5, 0.6, (c, w, h) => brand(c, 'bullpadel', w / 2, h / 2, w * 0.9, h * 0.8), 0.9, 256);
-  for (const [x, z] of [[9.1, -9.7], [-9.1, 9.7]] as const) {
+  for (const [x, z] of [[9.1, -11.9], [-9.1, 11.9]] as const) {
     lit.box(x, 0.62, z, 0.62, 1.24, 0.62, '#0b0c10').box(x, 1.3, z, 0.7, 0.1, 0.7, '#1a1d26');
     lit.box(x - 0.14, 1.44, z, 0.16, 0.22, 0.2, '#5c86c8').box(x + 0.14, 1.44, z, 0.16, 0.22, 0.2, '#5c86c8');
     const label = balls.clone();
