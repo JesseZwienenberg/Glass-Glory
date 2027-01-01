@@ -1,5 +1,6 @@
 /** Plain words about somebody. All of them are made up here: what Jesse wrote is never in this repository. */
 import { describe, expect, test } from 'vitest';
+import { bodyOf } from '../src/data/cast.ts';
 import { faceInfo } from '../src/data/faces.ts';
 import { statsOf } from '../src/data/stats.ts';
 import { described, type Said } from '../src/players/describe.ts';
@@ -8,6 +9,8 @@ import { readPeople } from '../src/players/list.ts';
 import { Roster, pairsAt, seated } from '../src/players/roster.ts';
 
 const of = (said: Said, woman?: boolean, id = 'own-x') => described(said, { id, rating: 5, woman });
+/** Without the looks, which everybody who is described has. */
+const game = (said: Said) => { const { body: _, ...rest } = of(said); return rest; };
 const face = (looks: string, woman?: boolean) => faceInfo(of({ looks }, woman).body?.face);
 
 describe('looks in words', () => {
@@ -84,10 +87,28 @@ describe('looks in words', () => {
   });
 });
 
+test('whoever is described without a skin or a country is white', () => {
+  const others = ['m08', 'm09', 'm10', 'w04', 'w05', 'w08', 'w11'];
+  const all: Said[] = [{ looks: 'Tall' }, { looks: 'Wears a cap' }, { looks: 'Bald, beard' }, { looks: 'Black curly hair, beard' }, { looks: 'Black hair, 52' }, { looks: 'Short black hair' }, { traits: 'Quick' }, { side: 'Left' }];
+  for (const said of all) for (const woman of [true, false]) for (let i = 0; i < 40; i++) {
+    const { face, skin } = of(said, woman, `own-${i}`).body!;
+    expect(face![0]).toBe(woman ? 'w' : 'm');
+    expect(others).not.toContain(face);
+    expect(skin).toBeUndefined();
+  }
+  // When nobody knows whose face to give, it is drawn later.
+  for (const first of ['Testa', 'Emma', 'Daan']) for (let i = 0; i < 40; i++) expect(others).not.toContain(bodyOf(`own-${i}`, first, of({ looks: 'Tall' }, undefined, `own-${i}`).body).face);
+  // What was said counts.
+  expect(of({ looks: 'Man, brown skin' }).body!.skin).toBe('#8f6242');
+  expect(of({ looks: 'Woman, Chinese' }).body!.skin).toBe('#dcae88');
+  // Whoever is 31 doesn't look 60.
+  for (let i = 0; i < 40; i++) expect(faceInfo(of({ looks: 'Man, 31' }, false, `own-${i}`).body!.face)!.old).toBeFalsy();
+});
+
 test('the game in words gives traits, a side, a hand and stats', () => {
-  expect(of({ traits: 'Netrusher, Glass Whisperer, Target Finder', side: 'Always left', other: 'Left-handed, makes a lot of errors' })).toEqual({ traits: ['netRusher', 'glassWhisperer', 'targetFinder'], side: 'left', insists: 2, leftHanded: true, stats: { consistency: 28 } });
-  expect(of({ side: 'Strong right' })).toEqual({ side: 'right', insists: 1 });
-  expect(of({ side: 'Right', other: 'Right-handed' })).toEqual({ side: 'right', insists: 0, leftHanded: false });
+  expect(game({ traits: 'Netrusher, Glass Whisperer, Target Finder', side: 'Always left', other: 'Left-handed, makes a lot of errors' })).toEqual({ traits: ['netRusher', 'glassWhisperer', 'targetFinder'], side: 'left', insists: 2, leftHanded: true, stats: { consistency: 28 } });
+  expect(game({ side: 'Strong right' })).toEqual({ side: 'right', insists: 1 });
+  expect(game({ side: 'Right', other: 'Right-handed' })).toEqual({ side: 'right', insists: 0, leftHanded: false });
   expect(of({ traits: 'Good Víbora, Weak lob' }).stats).toEqual({ vibora: 64, lob: 28 });
   expect(of({ other: 'Not so nice technique' }).stats!.touch).toBeLessThan(of({ other: 'Very nice technique' }).stats!.touch!);
   // Two that can't go together: the first one counts.
@@ -95,9 +116,9 @@ test('the game in words gives traits, a side, a hand and stats', () => {
 });
 
 test('a backhand with two hands, a formation and a shirt, wherever they were written', () => {
-  for (const other of ['Double-handed backhand', 'Always plays a two handed backhand', 'Backhand with both hands']) expect(of({ other })).toEqual({ twoHanded: true });
-  for (const other of ['Likes the non-Australian formation when serving', 'Never plays Australian', 'Prefers the normal formation']) expect(of({ other })).toEqual({ formation: 'normal' });
-  for (const other of ['Likes the Australian formation', 'Likes to lob', 'Plays at Padelcasa']) expect(of({ other })).toEqual({});
+  for (const other of ['Double-handed backhand', 'Always plays a two handed backhand', 'Backhand with both hands']) expect(game({ other })).toEqual({ twoHanded: true });
+  for (const other of ['Likes the non-Australian formation when serving', 'Never plays Australian', 'Prefers the normal formation']) expect(game({ other })).toEqual({ formation: 'normal' });
+  for (const other of ['Likes the Australian formation', 'Likes to lob', 'Plays at Padelcasa']) expect(game({ other })).toEqual({});
   for (const looks of ['Always wears Padelcasa clothes', 'Padel Casa clothing']) expect(of({ looks })).toMatchObject({ outfit: 'padelcasa' });
   const [k] = readPeople([{ id: 'own-x', first: 'Testa', last: 'Probeer', rating: 5, said: { other: 'Double-handed backhand, never Australian formation', looks: 'Guy, goatee, glasses' } }]) as [Known];
   expect(readPeople([k])).toEqual([k]);
