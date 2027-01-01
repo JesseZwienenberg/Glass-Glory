@@ -69,8 +69,8 @@ describe('how hard a ball is hit', () => {
   test('shows in a volley: the racket goes back and through a hard ball, and hardly moves for a soft one', () => {
     for (const late of [false, true]) {
       const hard = pick(['vol', 'bhvol'], 80, 999, 60).map(({ f, s }) => hit(f, s, late));
-      // A soft one with a lot of slice is chopped, and that asks for more of the racket: see the next test.
-      const soft = pick(['vol', 'bhvol'], 0, 45, 60).filter(({ s }) => s.top > -120).map(({ f, s }) => hit(f, s, late));
+      // A soft one with a lot of slice is chopped, and that asks for more of the racket: see the next test. Sixty of them come from four matches, and then the racket goes back 0.9 to 1.5 times as far as for a hard one. Over 32 matches it is 1.1.
+      const soft = pick(['vol', 'bhvol'], 0, 45, 140).filter(({ s }) => s.top > -120).map(({ f, s }) => hit(f, s, late));
       expect(Math.min(hard.length, soft.length)).toBeGreaterThan(6);
       expect(mean(hard.map((h) => h.into))).toBeGreaterThan(5.5);
       // In 12 matches it is 0.46 to 0.49, and in 4 of them it went from 0.35 to 0.54.

@@ -177,7 +177,7 @@ describe('on my screen', () => {
 
   test('time stands still for it in a match, and what I play then is played', () => {
     let stops = 0;
-    for (let seed = 1; stops < 3 && seed < 30; seed++) {
+    for (let seed = 1; stops < 3 && seed < 60; seed++) {
       const s = new Session(newSave(setupFor(seed, 0), 0));
       for (s.skip(); !s.over && stops < 3; s.skip()) {
         s.begin();

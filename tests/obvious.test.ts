@@ -36,6 +36,8 @@ const early = all.filter((f) => f.over!.early !== undefined);
 const theirs = (f: Film): boolean => teamOf(f.strokes.at(-1)!.hitter) === f.over!.winner;
 const won = early.filter(theirs);
 const out = early.filter((f) => !theirs(f));
+/** Their ball bounced and then flew out of the court, over the side or through the gate. */
+const leaves = all.filter((f) => theirs(f) && f.strokes.at(-1)!.path.out);
 const spot = { x: 0, y: 0, vx: 0, vy: 0 };
 
 /** Metres past the nearest line at which a ball would have come down that never got there. */
@@ -46,6 +48,22 @@ function past(f: Film): number {
   const [vx, vy, vz] = [(x - x0) / 0.04, (y - y0) / 0.04, (z - z0) / 0.04];
   const falls = (vz + Math.sqrt(vz * vz + 19.6 * Math.max(0, z))) / 9.8;
   return Math.max(Math.abs(x + vx * falls) - HALF_WIDTH, Math.abs(y + vy * falls) - HALF_LENGTH);
+}
+
+/** Seconds in which one of the losers still runs to the gate after they have seen that the ball is out of the court. */
+function runsOut(f: Film): number {
+  const s = f.strokes.at(-1)!;
+  const { winner, at } = f.over!;
+  const side = Math.sign(s.path.out!.x);
+  return Math.max(...[0, 1, 2, 3].filter((k) => teamOf(k) !== winner).map((seat) => {
+    const far = (t: number): number => {
+      const { x, y } = place(f, seat, t, spot);
+      return Math.hypot(x - side * HALF_WIDTH, y + facing(teamOf(seat)) * 0.5);
+    };
+    let runs = 0;
+    for (let t = s.at + s.path.out!.t + 0.4; t < at; t += 0.02) if (place(f, seat, t, spot).out || far(t) - far(t + 0.02) > 0.05) runs += 0.02;
+    return runs;
+  }));
 }
 
 describe('a point that is clearly over before the ball is dead', () => {
@@ -82,7 +100,7 @@ describe('a point that is clearly over before the ball is dead', () => {
   });
 
   test('or one with a smash that has bounced, and that neither of them gets anywhere near', () => {
-    for (const f of won) {
+    for (const f of won.filter((q) => !q.strokes.at(-1)!.path.out)) {
       const s = f.strokes.at(-1)!;
       expect(['smash', 'kick', 'vibora', 'rulo', 'bandeja', 'bajada', 'tapout']).toContain(s.shot);
       const { early: from, winner, at } = f.over!;
@@ -100,6 +118,20 @@ describe('a point that is clearly over before the ball is dead', () => {
         if (it && it.how !== 'tap') expect(s.at + it.u).toBeLessThan(from!);
       }
     }
+  });
+
+  test('or one with a ball that leaves the court while nobody goes after it, as soon as it is over the fence', () => {
+    const [letGo, chased] = [leaves.filter((f) => f.over!.early !== undefined), leaves.filter((f) => f.over!.early === undefined)];
+    expect(letGo.length).toBeGreaterThan(40);
+    expect(chased.length).toBeGreaterThan(20);
+    for (const f of letGo) {
+      const s = f.strokes.at(-1)!;
+      expect(fiveOf(f)!.glad).toBeLessThan(s.at + s.path.out!.t + 0.25);
+      expect(runsOut(f)).toBeLessThan(0.1);
+      for (const seat of [0, 1, 2, 3]) expect(place(f, seat, f.over!.at, spot).out ?? false).toBe(false);
+    }
+    // And nobody is glad while one of the others still runs out for it.
+    for (const f of chased) expect(runsOut(f)).toBeGreaterThan(0.1);
   });
 
   test('is only over for the pair that wins it', () => {
