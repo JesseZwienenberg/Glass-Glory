@@ -8,7 +8,7 @@ import { playPoint } from '../match/auto.ts';
 import type { Film } from '../match/film.ts';
 import { friendly } from '../match/friendly.ts';
 import { endingOf, stakesOf, type Names } from '../match/story.ts';
-import { Match, type MatchSetup } from '../sim/match.ts';
+import { Match, type MatchSetup, type PointPlan } from '../sim/match.ts';
 import { cloneScore, currentServer, type Score } from '../sim/score.ts';
 import type { Director } from '../view/director.ts';
 import { freshEyes, showAgain, type Again } from './again.ts';
@@ -39,6 +39,8 @@ export class Exhibition {
   readonly server = signal(0);
   /** What this point is about when it has a name, such as a set point. */
   readonly about = signal('');
+  /** Why it matters, as the plan of the point has it. */
+  why: PointPlan['why'] = 'swing';
   readonly shout = signal<{ text: string; good: boolean } | null>(null);
   readonly caption = signal('');
   readonly paused = signal(false);
@@ -125,6 +127,7 @@ export class Exhibition {
     const { score } = match;
     const server = currentServer(score);
     const plan = match.plan();
+    this.why = plan.why;
     batch(() => {
       this.score.value = cloneScore(score);
       this.server.value = server;

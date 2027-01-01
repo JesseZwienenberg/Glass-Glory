@@ -15,8 +15,11 @@ import { LAYER, watchBack } from './app/back.ts';
 import { guardTaps } from './app/taps.ts';
 import { stayFresh } from './app/update.ts';
 import { clap, crowd, knock, mood, racket, scene, setSound, sleep, step, touch, wake } from './audio/sound.ts';
-import { hushVoice, say, warmUp } from './audio/voice.ts';
+import { call, callOut, comment, exclaim, hush, invite, onward, remark } from './audio/talk.ts';
+import { warmUp } from './audio/voice.ts';
 import { callFor } from './match/call.ts';
+import { Commentator } from './match/commentary.ts';
+import { LET, marcador } from './match/marcador.ts';
 import { useBack } from './ui/back.ts';
 import { CareerScreen } from './ui/career/Career.tsx';
 import { Create } from './ui/career/Create.tsx';
@@ -31,6 +34,10 @@ import { Sheet } from './ui/Sheet.tsx';
 import { WatchScreen } from './ui/Watch.tsx';
 import { loadBodies } from './view/bodies.ts';
 import { Director } from './view/director.ts';
+import type { Play } from './app/play.ts';
+import type { Film, Stroke } from './match/film.ts';
+import type { PointPlan } from './sim/match.ts';
+import type { Score } from './sim/score.ts';
 
 /** What the back button of the phone does when nothing lies on top. On the front page it closes the game. */
 const UP: Record<Exclude<Screen, 'home'>, () => void> = {
@@ -69,6 +76,28 @@ function App() {
   );
 }
 
+const commentator = new Commentator();
+/** Whether somebody comments on what is on court now. A second try and a puzzle are for thinking. */
+const commented = (): boolean => settings.peek().sound && settings.peek().commentary && onCourt.peek() && !play.peek()?.practice;
+/** What is on court has happened already, and has been talked about. */
+const watchesAgain = (): boolean => play.peek()?.phase.peek() === 'replay' || exhibition.peek()?.phase.peek() === 'replay';
+
+/** The umpire says what the score is, and after the last point the commentator has the last word. */
+function callScore(score: Score): void {
+  const { sound, umpire, umpireIn } = settings.peek();
+  if (sound && umpire) {
+    if (umpireIn === 'es') call(marcador(score));
+    else callOut(callFor(score));
+  }
+  if (score.winner !== null && commented()) comment(commentator.around('over'));
+}
+
+/** What there is to say before a point: hello, or what is at stake. */
+function lookAhead(starts: boolean, why: PointPlan['why']): void {
+  const line = !commented() ? null : starts ? commentator.around('start') : commentator.stakes(why);
+  if (line) comment(line);
+}
+
 async function boot(): Promise<void> {
   const canvas = document.querySelector<HTMLCanvasElement>('#stage')!;
   const tags = document.querySelector<HTMLElement>('#tags')!;
@@ -97,13 +126,22 @@ async function boot(): Promise<void> {
   d.fixed = settings.value.quality;
   d.level = settings.value.quality ?? settings.value.found ?? 2;
   Object.assign(d.on, {
-    hit: racket,
+    hit: (s: Stroke, slow: boolean) => {
+      racket(s, slow);
+      if (!onCourt.peek()) return;
+      if (s.shot === 'serve') onward();
+      const word = commented() && !watchesAgain() ? commentator.hit(s) : null;
+      if (word) remark(word);
+    },
+    point: (f: Film) => commented() && exclaim(commentator.end(f)),
     mark: touch,
     let: () => {
       if (!onCourt.peek()) return;
       callLet();
-      const { sound, umpire } = settings.peek();
-      if (sound && umpire) say('Let.');
+      const { sound, umpire, umpireIn } = settings.peek();
+      if (!sound || !umpire) return;
+      if (umpireIn === 'es') call([LET]);
+      else callOut('Let.');
     },
     trick: () => onCourt.peek() && crowd(true, 0.6),
     step: (x: number, y: number, speed: number, slow: boolean) => onCourt.peek() && step(x, y, speed, slow),
@@ -118,6 +156,14 @@ async function boot(): Promise<void> {
     if (outfit.value) recast();
   });
   effect(() => setSound(settings.value.sound, settings.value.crowd, settings.value.music));
+  // Only who is going to speak comes along, and only for a match.
+  effect(() => {
+    const { sound, umpire, umpireIn, commentary } = settings.value;
+    if (!sound) hush();
+    if (!sound || !onCourt.value) return;
+    if (umpire && umpireIn === 'es') invite('umpire');
+    if (commentary) invite('commentator');
+  });
   effect(() => scene(screen.value === 'match' || onCourt.value));
   effect(() => {
     if (!bench.value) return;
@@ -127,38 +173,52 @@ async function boot(): Promise<void> {
   effect(() => {
     const e = exhibition.value;
     if (!e) {
-      hushVoice();
+      hush();
       return;
     }
     const phase = e.phase.value;
     mood(phase === 'live' ? 'live' : 'between');
-    if (phase !== 'ending') return;
-    crowd(e.shout.peek()?.good ?? false, 1);
+    if (phase === 'ending') crowd(e.shout.peek()?.good ?? false, 1);
+    if (phase !== 'ending' && phase !== 'walk') return;
     const timer = setTimeout(() => {
-      const { sound, umpire } = settings.peek();
-      if (sound && umpire) say(callFor(e.score.peek()));
-    }, 1100);
+      if (phase === 'ending') callScore(e.score.peek());
+      else lookAhead(e.score.peek().played === 0, e.why);
+    }, phase === 'ending' ? 1100 : 150);
     return () => clearTimeout(timer);
   });
   // Every score is called once: after the point, or when a new key point starts.
   let called = 0;
+  let decided = false;
+  let greeted: Play | null = null;
   effect(() => {
     const p = play.value;
     if (!p) {
-      hushVoice();
+      // The page after a match comes soon, and the last words may go on there.
+      if (!decided) hush();
+      decided = false;
       return;
     }
     const phase = p.phase.value;
     mood(phase === 'shot' || phase === 'tell' ? 'still' : phase === 'live' ? 'live' : 'between');
     if (phase === 'ending') crowd(p.shout.peek()?.good ?? false, 1);
     const score = p.score.peek();
-    const time = phase === 'ending' ? 1100 : phase === 'stakes' ? 150 : 0;
-    if (!time || p.practice || score.played === called) return;
+    decided = phase === 'ending' && score.winner !== null && !p.practice;
+    const time = phase === 'ending' ? 1100 : phase === 'stakes' || (phase === 'montage' && greeted !== p) ? 150 : 0;
+    if (!time || p.practice) return;
+    // The first points may have gone by already when there is something to see.
+    const starts = greeted !== p && !score.sets.length && score.games[0] + score.games[1] === 0;
+    greeted = p;
     const timer = setTimeout(() => {
-      called = score.played;
-      const { sound, umpire } = settings.peek();
-      const text = callFor(score);
-      if (text && sound && umpire) say(text);
+      // In a point that plays itself the score is not called, and nothing is said about what it is worth.
+      if (phase === 'montage') {
+        if (starts) lookAhead(true, 'swing');
+        return;
+      }
+      if (score.played !== called) {
+        called = score.played;
+        callScore(score);
+      }
+      if (phase === 'stakes') lookAhead(starts, p.session.plan?.why ?? 'swing');
     }, time);
     return () => clearTimeout(timer);
   });
@@ -172,7 +232,7 @@ async function boot(): Promise<void> {
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
       sleep();
-      hushVoice();
+      hush();
     } else {
       wake();
       void lookAgain();

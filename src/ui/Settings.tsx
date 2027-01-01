@@ -131,6 +131,14 @@ export function Settings() {
         <Switch on={s.sound} set={(sound) => change({ sound })}>Sound</Switch>
         <Switch on={s.crowd} set={(crowd) => change({ crowd })}>Crowd</Switch>
         <Switch on={s.umpire} set={(umpire) => change({ umpire })}>Score call</Switch>
+        {s.umpire && (
+          <div class="choice" role="group" aria-label="Language of the score call">
+            <div class="ways">
+              {([['en', 'English'], ['es', 'Español']] as const).map(([id, name]) => <button type="button" key={id} aria-pressed={s.umpireIn === id} onClick={() => change({ umpireIn: id })}>{name}</button>)}
+            </div>
+          </div>
+        )}
+        <Switch on={s.commentary} set={(commentary) => change({ commentary })}>Commentary<small>In Spanish</small></Switch>
         <Switch on={s.music} set={(music) => change({ music })}>Music</Switch>
         <Switch on={s.haptics} set={(haptics) => change({ haptics })}>Vibration</Switch>
         <Switch on={isCalm()} set={(calm) => { change({ calm }); theDirector().still = calm; }}>Less movement</Switch>
