@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { facePictures, infoOf, marksPicture, paint } from './bodies.ts';
 import { dyeOf, facialColorOf, skinOf, tintOf } from './faces.ts';
-import { FACIAL, type Figure } from './figure.ts';
+import { FACIAL, ON_ARM, SLEEVE, type Figure } from './figure.ts';
 import { world } from './fx.ts';
 import { printTexture } from './print.ts';
 
@@ -124,6 +124,9 @@ const MARKS = /* glsl */ `
   vec2 neck = (vec2(abs(dots.x - 512.0) + 512.0, dots.y) - vec2(612.0, 476.0)) / 256.0;
   // Where the skin goes on under the collar the picture is a few streaks.
   float ink = uInk * (1.0 - smoothstep(0.35, 0.7, vStuff.z)) * WITHIN(neck) * PART(vec2((clamp(neck.x, 0.01, 0.99) + step(512.0, dots.x)) * 0.5, neck.y), 0.0, 2.0);
+  // And one that goes all around it, from behind to behind.
+  vec2 round_ = vec2(dots.x, dots.y - 400.0) / vec2(1024.0, 340.0);
+  ink = max(ink, uRound * (1.0 - hair) * step(round_.x, 1.0) * step(0.0, round_.y) * step(round_.y, 1.0) * PART(0.02 + 0.96 * round_, 1.0, 2.0));
   vec3 covers = uFacial * vec3(PART(jaw, 0.0, 0.0), PART(jaw, 1.0, 0.0), PART(jaw, 0.0, 1.0));
   // A little skin between dark hairs already makes them brown.
   float grows = smoothstep(0.05, 1.0, 1.0 - (1.0 - covers.x) * (1.0 - covers.y) * (1.0 - covers.z)) * WITHIN(jaw);
@@ -131,6 +134,22 @@ const MARKS = /* glsl */ `
     diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.05, 0.08, 0.11) + vec3(0.004, 0.006, 0.009), 0.92 * ink);
     diffuseColor.rgb = mix(diffuseColor.rgb, uFacialColor * (0.45 + 1.1 * PART(jaw, 1.0, 1.0)), 0.94 * grows);
     hair = max(hair, grows);
+  }
+`;
+
+/** A compression sleeve: tight cloth with a hem at both ends and a wider band that holds it above the elbow. The skin of the arm is where it stops. */
+const ON = /* glsl */ `
+  float sleeved = 0.0;
+  if (vPrint.x < ${(ON_ARM + 0.5).toFixed(1)}) {
+    float up = vPrint.y, fine = max(fwidth(up), 0.003);
+    vec2 ends = vec2(${SLEEVE.map((x) => x.toFixed(3)).join(', ')});
+    sleeved = smoothstep(ends.x - fine, ends.x + fine, up) * (1.0 - smoothstep(ends.y - fine, ends.y + fine, up));
+    float line = 2.0 - smoothstep(0.008, 0.008 + fine, abs(up - ends.x - 0.05)) - smoothstep(0.008, 0.008 + fine, abs(up - ends.y + 0.15));
+    float edge_ = 1.0 - smoothstep(0.0, 0.03, min(up - ends.x, ends.y - up));
+    vec3 worn = uSleeve * (1.0 - 0.35 * edge_) * mix(1.0, uSleeve.g > 0.3 ? 0.72 : 2.2, min(line, 1.0));
+    // Of the light and dark on the skin below only the muscles are seen.
+    folds_ = mix(folds_, vec3(mix(1.0, dot(folds_, vec3(0.333)), 0.6)), sleeved);
+    cloth = mix(uBare, worn, sleeved);
   }
 `;
 
@@ -203,16 +222,18 @@ export function wardrobe({ look, face, mood, moves, lenses }: Pick<Figure, 'look
   const t = textures();
   const print = look.print ? printTexture(look) : null;
   const uniforms = { uEdge: { value: t.edge }, uPrint: { value: print ?? t.blank }, uTrim: { value: new THREE.Color(look.trim) }, uCollar: { value: new THREE.Color(look.collar ?? look.shirt) }, uMood: { value: mood }, uMoves: { value: moves } };
+  const sleeve = look.sleeve !== undefined;
+  const arm = { uSleeve: { value: new THREE.Color(look.sleeve) }, uBare: { value: skinOf(infoOf(face)!, look.skin) } };
   const common = { vertexColors: true, side: THREE.DoubleSide, envMapIntensity: 0.9 } as const;
   // On the picture of the bodies is how light something is compared to its colour, up to twice as much. Another one says how far the hem or the collar is.
-  const body = also(world(new THREE.MeshStandardMaterial({ map: t.skin, normalMap: t.folds, ...common }), { still: true }), 'body', (s) => {
-    Object.assign(s.uniforms, uniforms);
+  const body = also(world(new THREE.MeshStandardMaterial({ map: t.skin, normalMap: t.folds, ...common }), { still: true }), sleeve ? 'sleeved' : 'body', (s) => {
+    Object.assign(s.uniforms, uniforms, sleeve ? arm : {});
     // The hand without the racket closes.
     s.vertexShader = `attribute vec4 fistGo, fistTurn; uniform vec3 uMood, uMoves;\n${s.vertexShader}`
       .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal = normalize(objectNormal + 2.0 * uMood.z * fistTurn.xyz);')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed += uMood.z * uMoves.z * fistGo.xyz;');
     s.fragmentShader = `varying vec4 vStuff; varying vec2 vPrint;
-      uniform sampler2D uEdge, uPrint; uniform vec3 uTrim, uCollar;\n${s.fragmentShader}`
+      uniform sampler2D uEdge, uPrint; uniform vec3 uTrim, uCollar${sleeve ? ', uSleeve, uBare' : ''};\n${s.fragmentShader}`
       .replace('#include <map_fragment>', '#include <map_fragment>\nfloat edge = gl_FrontFacing ? texture2D(uEdge, vMapUv).r : 0.5;')
       .replace('#include <color_fragment>', /* glsl */ `
         vec3 cloth = vColor.rgb, folds_ = diffuseColor.rgb * 2.0;
@@ -227,8 +248,9 @@ export function wardrobe({ look, face, mood, moves, lenses }: Pick<Figure, 'look
           vec4 ink = texture2D(uPrint, vec2((clamp(at, 0.005, 0.995) + half_) * 0.5, 1.0 - vPrint.y));
           if (vPrint.x > 0.0 && vPrint.x < 2.0) cloth = mix(cloth, ink.rgb, ink.a);
         }
+        ${sleeve ? ON : ''}
         diffuseColor.rgb = cloth * folds_;${PALE}`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vStuff.y;')
+      .replace('#include <roughnessmap_fragment>', sleeve ? 'float roughnessFactor = mix(vStuff.y, 0.8, sleeved);' : 'float roughnessFactor = vStuff.y;')
       .replace('#include <lights_physical_pars_fragment>', SOFT)
       .replace('#include <aomap_fragment>', SHADE);
   });
@@ -247,7 +269,7 @@ export function wardrobe({ look, face, mood, moves, lenses }: Pick<Figure, 'look
   if (marked) bringMarks();
   const facial = look.facial ? FACIAL.indexOf(look.facial) : -1;
   const over = {
-    uMarks: { value: marks.map ?? t.blank }, uWide: { value: known.wide }, uInk: { value: look.tattoo ? 1 : 0 },
+    uMarks: { value: marks.map ?? t.blank }, uWide: { value: known.wide }, uInk: { value: look.tattoo === 'neck' ? 1 : 0 }, uRound: { value: look.tattoo === 'whole neck' ? 1 : 0 },
     uFacial: { value: new THREE.Vector3(...[0, 1, 2].map((i) => (facial >= i ? 1 : 0))) }, uFacialColor: { value: facialColorOf(known, look) },
   };
   const head = also(world(new THREE.MeshStandardMaterial({ map: p.map, normalMap: p.folds, normalScale: new THREE.Vector2(0.55, 0.55), alphaTest: 0.45, alphaToCoverage: true, ...common }), { still: true }), marked ? 'marked' : 'head', (s) => {
@@ -260,7 +282,7 @@ export function wardrobe({ look, face, mood, moves, lenses }: Pick<Figure, 'look
       .replace('vPrint = print;', 'vPrint = print;\nvStuff.x = min(1.0, vStuff.x + 0.7 * joyGo.w * smoothstep(0.1, 0.9, uMood.x + uMood.y));');
     s.fragmentShader = `varying vec4 vStuff; varying vec2 vPrint;
       uniform sampler2D uHair; uniform vec3 uTint, uSkin, uDye; uniform float uMuch, uHairs;
-      ${marked ? 'uniform sampler2D uMarks; uniform vec3 uFacial, uFacialColor; uniform float uWide, uInk;' : ''}\n${s.fragmentShader}`
+      ${marked ? 'uniform sampler2D uMarks; uniform vec3 uFacial, uFacialColor; uniform float uWide, uInk, uRound;' : ''}\n${s.fragmentShader}`
       // From a few metres the small versions of the picture mix the iris with the white around it, and everybody has pale grey eyes: eyes take a larger one.
       .replace('#include <map_fragment>', 'diffuseColor *= texture2D(map, vMapUv, vStuff.z > 0.96 && vStuff.z < 0.99 ? -1.0 : 0.0);')
       .replace('#include <color_fragment>', /* glsl */ `

@@ -41,7 +41,7 @@ export interface Look {
   woman?: boolean | undefined;
   beard?: boolean; headband?: string | undefined; /** Worn with the peak to the back, by everybody. */ cap?: string | undefined; skirt?: boolean;
   /** Without a colour it is that of the hair. */
-  facial?: Facial | undefined; facialColor?: string | undefined; glasses?: Glasses | undefined; /** Where there is one. */ tattoo?: 'neck' | undefined;
+  facial?: Facial | undefined; facialColor?: string | undefined; glasses?: Glasses | undefined; /** One on each side of the neck, or all around it. */ tattoo?: 'neck' | 'whole neck' | undefined; /** The colour of a compression sleeve on the arm with the racket. */ sleeve?: string | undefined;
   shirt: string; trim: string; shorts: string; socks: string; shoes: string; collar?: string;
   /** What is on the shirt. The name on it is `wearer`, or nothing. */
   print?: Print; wearer?: string;
@@ -408,6 +408,10 @@ const wears = (l: Look, face: string): string[] =>
 
 const ROUGH: Record<number, number> = { [STUFF.skin]: 0.55, [STUFF.sock]: 0.95, [STUFF.shirt]: 0.84, [STUFF.shorts]: 0.78, [STUFF.shoe]: 0.55, [STUFF.head]: 0.52 };
 
+/** What the first number of `print` is on an arm with a sleeve, where the second is how far along it is. And from where to where the sleeve goes. */
+export const ON_ARM = -3;
+export const SLEEVE = [0.05, 1.56] as const;
+
 /** Metres on the shirt from the middle to the edge of what is printed on it. */
 const PRINT = 0.19;
 
@@ -520,9 +524,9 @@ export function buildFigure(look: Look, left = false): Figure {
       lens: (rows) => glass.skin(rows.map((row) => row.map((p) => glass.vert(p.x, p.y, p.z, WHITE, B.head, 0.05))), false, false),
     });
   }
-  // A wristband on the arm with the racket.
+  // A wristband on the arm with the racket, when there is no sleeve.
   const S = left ? 'L' : 'R';
-  {
+  if (!look.sleeve) {
     const [wrist, elbow] = [rest[`wrist${S}`]!, rest[`elbow${S}`]!];
     const along = elbow.clone().sub(wrist).normalize();
     const x = V(0, 0, 1).cross(along).normalize();
@@ -633,6 +637,26 @@ export function buildFigure(look: Look, left = false): Figure {
       if (Math.abs(x) < half / 2 && side * (pos[3 * i + 2]! - rest.shoulderL!.z) < 0) continue;
       print[2 * i] = (side > 0 ? 0 : 1) + 0.5 + (side * x) / (2 * half);
       print[2 * i + 1] = (collarY - y) / (2 * half);
+    }
+  }
+
+  if (look.sleeve) {
+    // How far along the arm: 0 at the wrist, 1 at the elbow and 2 at the shoulder. The edges are drawn by `skin.ts`, so that they are sharp between two corners as well.
+    const [a, b] = range('arms');
+    const [wrist, elbow, shoulder] = [rest[`wrist${S}`]!, rest[`elbow${S}`]!, rest[`shoulder${S}`]!];
+    const [low, high] = [elbow.clone().sub(wrist), shoulder.clone().sub(elbow)];
+    const c = new THREE.Color(look.sleeve);
+    const p = V();
+    for (let i = a; i < b; i++) {
+      p.fromArray(pos, 3 * i);
+      if (p.x * elbow.x < 0) continue;
+      const up = clamp(p.clone().sub(wrist).dot(low) / low.lengthSq(), -1, 1) + Math.max(0, p.sub(elbow).dot(high) / high.lengthSq());
+      print[2 * i] = ON_ARM;
+      print[2 * i + 1] = up;
+      if (up < SLEEVE[0] || up > SLEEVE[1]) continue;
+      c.toArray(col, 3 * i);
+      stuff[4 * i + 3] = 0;
+      for (let k = 0; k < 3; k++) pos[3 * i + k]! += 0.0015 * nor[3 * i + k]!;
     }
   }
 
