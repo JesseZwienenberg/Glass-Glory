@@ -4,7 +4,7 @@ People come from three groups, and the settings on the front page switch each of
 
 | Group | Who | Where they are |
 | --- | --- | --- |
-| `pros` | The twenty best men and women of the world ranking of 28 December 2026 | `src/data/professionals.ts`. They are public figures, so they may be in the repository. Their faces are likenesses made from the library, and may be made from photos with a free licence as well (`docs/ARCHITECTURE.md`, "The forty professionals have a head of their own") |
+| `pros` | The twenty best men and women of the world ranking of 28 December 2026 | `src/data/professionals.ts`. They are public figures, so they may be in the repository. Their faces are likenesses made from the library, or from photos with a free licence (`docs/ARCHITECTURE.md`, "The forty professionals have a head of their own") |
 | `own` | People Jesse knows, from the database of another app | Only on the phone, after logging in. **Nothing of that server exists yet** |
 | `random` | 60 made-up people, six of every level | `src/players/crowd.ts` |
 

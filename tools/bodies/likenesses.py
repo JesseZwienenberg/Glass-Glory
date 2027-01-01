@@ -1,5 +1,5 @@
 """
-The faces of the forty professionals in `src/data/professionals.ts`, in words and numbers. Nobody's photo was used: every head is made from people of the Rocketbox library.
+The faces of the forty professionals in `src/data/professionals.ts`, in words and numbers. Every head is made from people of the Rocketbox library, and has nothing of a photo of the player unless `measured` is there.
 
   who      whose head it is, with the hair                       hair     which kind of hair the game should call it
   face     whose face goes under that hair, on the picture       shape    whose faces the shape is made of, and how much of each (without it: `face`)
@@ -8,12 +8,15 @@ The faces of the forty professionals in `src/data/professionals.ts`, in words an
   skin, eyes                                                     colours
   brows    how much thicker, and how much darker                 beard    whose beard, how much of it, and perhaps only from this height down and this far to the side
 
-Somebody who has to be recognised at once is shaped and drawn by hand instead (Galán is the first):
+Somebody who is made from photos (Galán is the first) has these as well. The measures themselves are in measured/, and who took the photos is in public/LICENSES.txt:
 
-  points   where the points of the face have to be (`POINTS` in shape.py), in decimetres from the middle, from the height of the eyes and from there to the front; comes before `sculpt`
-  drawn    what is drawn on the picture of the face, hair by hair: brows, beard, lashes, moles, shadow (draw.py), in dots of that picture from its middle and its top
-  locks    hair made of loose locks (locks.py): `tufts` say how many, where on the head, which way they fall, how long, broad and high
-  within   how much of the face `face` comes in the place of the one of `who`            keeps    what `KEEPS` in pictures.py is for this face alone
+  measured   the shape: points all over the face that go to where the photos have them; comes before `sculpt`
+  skinned    the skin, the brows, the beard and the hair on the head; `lashes` are drawn over it, this dark
+  slit, shut, lip, edge    how much further the eyes are open to both sides, how firmly the lips touch, and a thinner upper lip (how much its edge comes down, how much the seam goes up, where that edge is)
+  smile      how much of the smile that was measured they have when they are happy, next to what `joy` says
+  teeth      the colour of their own teeth; whites: that of the white of the eyes
+  locks      loose locks of hair (locks.py): `tufts` say how many, where on the head, which way they fall, how long, broad and high
+  keeps      what `KEEPS` in pictures.py is for this face alone
 """
 
 from people import GRIM
@@ -24,21 +27,6 @@ HAPPY = {'SR_34_Mouth_Smile_Left': 0.66, 'SR_35_Mouth_Smile_Right': 0.66, 'AK_07
 """Nobody smiles on a card of a player who is known for a stern look: takes away what REST in people.py gives everybody."""
 STERN = {'AU_25_LipsPart': -0.12, 'AK_34_MouthLowerDownLeft': -0.04, 'AK_35_MouthLowerDownRight': -0.04, 'SR_34_Mouth_Smile_Left': 0.04, 'SR_35_Mouth_Smile_Right': 0.04, 'AU_12_LipCornerPuller': 0.05, 'AK_07_CheekSquintLeft': 0.1, 'AK_08_CheekSquintRight': 0.1,
          'AK_03_BrowInnerUp': 0, 'AK_01_BrowDownLeft': 0.05, 'AK_02_BrowDownRight': 0.05, 'AK_19_EyeSquintLeft': 0.65, 'AK_20_EyeSquintRight': 0.65}
-"""How thick his beard is: full on the jaw and under the chin, thin on the cheeks, a narrow moustache, and bare around the lips."""
-GALAN_BEARD = [
-    (0, 366, 0), (30, 366, 0.05), (45, 366, 0), (100, 340, 0), (150, 340, 0.02), (172, 340, 0.55), (186, 340, 1), (225, 340, 0.9), (150, 300, 0), (166, 300, 0.25), (180, 300, 0.95), (225, 300, 0.9),
-    (146, 250, 0), (158, 250, 0.2), (172, 250, 0.95), (225, 250, 0.9), (150, 200, 0), (165, 200, 0.95), (225, 200, 0.9),
-    (0, 380, 0.25), (10, 382, 0.5), (24, 380, 0.75), (42, 384, 0.7), (58, 390, 0.3), (72, 386, 0), (110, 380, 0), (145, 380, 0.12), (172, 380, 0.5), (195, 380, 0.85), (222, 380, 0.7),
-    (30, 394, 0.6), (52, 400, 0.65), (64, 404, 0.5), (75, 400, 0.05), (95, 404, 0.02), (130, 404, 0.15), (165, 404, 0.5), (195, 404, 0.8),
-    (60, 418, 0.4), (72, 418, 0.35), (90, 424, 0.1), (130, 424, 0.3), (165, 424, 0.6), (195, 424, 0.8), (220, 424, 0.6),
-    (0, 438, 0.2), (12, 440, 0.15), (35, 440, 0.02), (56, 440, 0.1), (76, 440, 0.3), (100, 444, 0.35), (130, 444, 0.5), (165, 444, 0.7), (195, 444, 0.75), (222, 444, 0.3),
-    (0, 460, 0.1), (25, 460, 0.1), (48, 460, 0.3), (70, 460, 0.6), (100, 462, 0.7), (140, 464, 0.8), (180, 464, 0.75), (210, 464, 0.4),
-    (0, 474, 0.45), (30, 474, 0.5), (60, 478, 0.8), (100, 482, 0.9), (150, 484, 0.8), (190, 484, 0.45), (0, 500, 0.62), (50, 500, 0.66), (100, 505, 0.66), (150, 505, 0.55), (190, 500, 0.15),
-    (0, 528, 0.3), (60, 528, 0.28), (110, 528, 0.18), (150, 525, 0.2), (0, 552, 0.15), (60, 550, 0.12), (110, 545, 0.1), (0, 580, 0), (70, 575, 0), (130, 560, 0), (190, 525, 0), (230, 480, 0), (232, 200, 0.9), (0, 350, 0)]
-GALAN_DRAWN = [
-    # Everything else is on the photos; the lashes are sharper than those.
-    ('lashes', '#120a07', dict(much=0.8)),
-]
 GALAN_LOCKS = dict(tones=((0.75, 0.74, 0.72), (5.5, 5.1, 4.7)), tufts=[
     # His hair is that of the photo, on the head itself; these only break the edge of it, on top and at the back.
     dict(many=26, down=(4, 24), way=(90, 270), go=(16, 26), turn=(-6, 6), wide=(0.16, 0.24), lift=(0.02, 0.03), end=(-0.03, -0.01), wave=(1, 4)),
@@ -49,7 +37,7 @@ MEN = {
     'm-tapia': dict(who='Male_Adult_01', hair='crop', trim=-0.1, face='Male_Adult_07', hair_='#17100e', skin='#d19d7f', brows=(3, 1.4), beard=[('Male_Adult_21', 0.4)],
                     sculpt=dict(top=0.15, front=0.12, sides=-0.05, curl=(0.09, 0.3), nose=0.02, lips=0.2)),
     'm-galan': dict(who='Police_Male_07', hair='crop', measured='galan', hair_='#1e1815', skin='#cc8c6e', eyes='#452413', whites='#725a50', slit=0.26, lip=(0.03, 0.012), edge=383, smile=1.0, teeth='#cfc2b2', brows=(0, 0), rest={**STERN, 'AK_19_EyeSquintLeft': 0.85, 'AK_20_EyeSquintRight': 0.85}, joy={'AU_25_LipsPart': 0.45, 'AK_34_MouthLowerDownLeft': 0.3, 'AK_35_MouthLowerDownRight': 0.3, 'SR_34_Mouth_Smile_Left': 1.0, 'SR_35_Mouth_Smile_Right': 1.0, 'AK_50_NoseSneerLeft': 0.15, 'AK_51_NoseSneerRight': 0.15, 'AK_19_EyeSquintLeft': 1.3, 'AK_20_EyeSquintRight': 1.3}, stubble=0, shut=0.006,
-                    sculpt=dict(skull=(0.91, 0.8, 0.95, 0.06), ear=(0.08, 0.11), nose=-0.03, noseLong=0.025, long=0.025, jaw=0.02, chin=0.02, cheek=-0.035, cheekbone=0.015, low=-0.05, sides=0.09, top=0.2, front=0.03), keeps=dict(far=0.3, near=0.85, fine=1.0, red=0.5), drawn=GALAN_DRAWN, skinned='galan', locks=GALAN_LOCKS),
+                    sculpt=dict(skull=(0.91, 0.8, 0.95, 0.06), ear=(0.08, 0.11), nose=-0.03, noseLong=0.025, long=0.025, jaw=0.02, chin=0.02, cheek=-0.035, cheekbone=0.015, low=-0.05, sides=0.09, top=0.2, front=0.03), keeps=dict(far=0.3, near=0.85, fine=1.0, red=0.5), lashes=0.8, skinned='galan', locks=GALAN_LOCKS),
     'm-chingotto': dict(who='Police_Male_06', hair='crop', face='Military_Male_02', shape={'Military_Male_02': 0.6, 'Male_Adult_10': 0.4}, hair_='#120e0d', skin='#9d6a4c', brows=(2, 1.2),
                         rest=HAPPY, sculpt=dict(cheekbone=0.05, top=0.14, front=0.08, long=-0.02, nose=0.03, curl=(0.05, 0.18))),
     'm-lebron': dict(who='Sports_Male_04', hair='crop', face='Sports_Male_04', hair_='#211713', skin='#c28d6c', brows=(2, 1.2), beard=[('Male_Adult_21', 0.55)], sculpt=dict(jaw=0.05, chin=0.03, chinOut=0.03)),

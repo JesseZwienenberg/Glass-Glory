@@ -3,7 +3,7 @@
  * name; nobody else who really exists may be in this repository (`docs/REAL_PLAYERS.md`).
  *
  * Ranking: International Padel Federation (padelfip.com), 28 December 2026. Hand, side, height and partner are from the same place. How they play is our reading of what is
- * written about them, and what they look like is made with the faces and bodies of the game, never with a photo.
+ * written about them, and what they look like is made with the faces and bodies of the game, for Galán from photos too (`public/LICENSES.txt`).
  */
 import type { Body } from './cast.ts';
 import type { Known } from '../players/known.ts';

@@ -1,9 +1,9 @@
 """
 Makes heads that look like somebody who isn't in the library: python3 tools/bodies/likeness.py <folder of microsoft-rocketbox> <what rocketbox.py wrote> [names]
 
-For the professionals, see `LIKENESSES` in likenesses.py. No photo of them is used for it. All heads of the library lie on their pictures in the same way,
-so the face of one can go under the hair of another, and what makes somebody who they are is said in words and numbers there: a longer chin, thicker
-brows, a short beard. Writes src/view/bodies/pros/: a picture, a picture of the hair, folds and a small .bin for everybody, and pros.json.
+For the professionals, see `LIKENESSES` in likenesses.py. All heads of the library lie on their pictures in the same way, so the face of one can go under
+the hair of another, and what makes somebody who they are is said in words and numbers there: a longer chin, thicker brows, a short beard. Somebody who was
+measured has the shape and the skin of photos instead (`measured/`; who took them is in public/LICENSES.txt), and teeth of their own (teeth.py). Writes src/view/bodies/pros/: a picture, a picture of the hair, folds and a small .bin for everybody, and pros.json.
 
 Every head goes with the collar and the neck of the bodies in bake.py: after a change to those, make these again as well.
 """
@@ -19,7 +19,6 @@ from scipy import ndimage
 from scipy.spatial import cKDTree
 
 import bake
-import draw
 import locks
 import pictures
 import teeth
@@ -27,11 +26,11 @@ from bake import BONES, EYE, LOOSE, MOUTH, Part, Somebody, faces_out, smooth01, 
 from likenesses import LIKENESSES
 from people import MOODS, picture
 from pictures import GREY, HEAD, around, linear, screen, smooth
-from shape import POINTS, clay, moved, places
+from shape import moved
 
 OUT = Path(__file__).resolve().parents[2] / 'src/view/bodies/pros'
 
-"""Faces that were measured: where points of the head of `who` have to go."""
+"""Faces that were measured on photos: where points of the head of `who` have to go, at rest and with a smile (.npz), and the skin, brows, beard and hair of those photos without their light (-skin.png)."""
 MEASURED = Path(__file__).parent / 'measured'
 
 BROWN = '#432a1b'
@@ -311,15 +310,6 @@ class Maker:
         moving[hairy > 0] = True
         high = new[:, 1] > -2.2
         k = moving & high
-        if one.get('points'):
-            # Point by point, with the eyes, the back of the head and the neck where they are.
-            who.pos = new + mid
-            marks = dict(zip(POINTS, look_up(map_of(who), places())[0]))
-            still = new[k & ((new[:, 2] < -1.05) | (new[:, 1] < -1.75))][::7]
-            stay = {n: (None, None, None) for n in ('eyeIn', 'eyeOut', 'lidTop', 'lidLow')}
-            ball = np.zeros(n, bool)
-            ball[np.unique(t.ravel()[eyeball])] = True
-            new[k & ~ball] += clay(marks, {**stay, **one['points']}, still)(new[k & ~ball])
         if one.get('measured'):
             # The eyes stay round, and below the collar nothing moves.
             ball = np.zeros(n, bool)
@@ -457,14 +447,9 @@ class Maker:
             own = np.asarray(Image.open(MEASURED / f"{one['skinned']}-skin.png").convert('RGBA'), np.float32)
             k = own[..., 3:] / 255 * on[..., None]
             head = np.exp(np.log(np.maximum(head, 2e-3)) * (1 - k) + np.log(np.maximum(linear(own[..., :3]), 2e-3)) * k)
-        # What was drawn by hand goes over the skin: how much of every dot it covers, in the colour of the hair or another one.
-        for how, tint, more in one.get('drawn', ()):
-            cover = getattr(draw, how)(**more)
-            cover, grown = cover if isinstance(cover, tuple) else (cover, None)
-            k = (cover * on)[..., None]
-            head = np.exp(np.log(np.maximum(head, 2e-3)) * (1 - k) + np.log(np.maximum(want(tint), 2e-3)) * k)
-            if grown is not None:
-                mask = np.maximum(mask, 0.5 * cover * on)
+        if one.get('lashes'):
+            k = (lashes() * one['lashes'] * on)[..., None]
+            head = np.exp(np.log(np.maximum(head, 2e-3)) * (1 - k) + np.log(want('#120a07')) * k)
         # Dark brown, when nothing was said about them.
         if one.get('eyes', BROWN):
             cx, cy, iris, _ = [k * HEAD / 1000 for k in pictures.IRIS]
@@ -516,6 +501,19 @@ class Maker:
         out[:, :HEAD, 3] = (np.clip(mask, 0, 1) * 255).round().astype(np.uint8)
         light = lambda v: [round(float(c), 4) for c in v]
         return out, {**info, 'skin': light(skin), 'hair_': light(hair)}
+
+
+def lashes(hole=(46, 98, 279, 301)):
+    """A dark line on the edge of the upper lid, and a thin one below. `hole` is where the eye is on the picture: from, to, top, bottom."""
+    a, b, top, low = hole
+    v, u = np.mgrid[0:HEAD, 0:HEAD] + 0.5
+    d = np.abs(u - HEAD / 2)
+    t = (d - (a + b) / 2) / ((b - a) / 2)
+    curve = np.sqrt(np.clip(1 - t ** 2, 0, 1))
+    mid = (top + low) / 2 + 1.5 * t
+    upper = np.exp(-(((v - (mid - (mid - top) * curve)) / 2.0) ** 2)) * np.clip((1.12 - np.abs(t)) / 0.15, 0, 1) * (0.7 + 0.3 * np.clip(t, 0, 1))
+    under = np.exp(-(((v - (mid + (low - mid) * curve)) / 1.6) ** 2)) * np.clip((1.05 - np.abs(t)) / 0.2, 0, 1) * (0.25 + 0.3 * np.clip(t, 0, 1))
+    return np.maximum(upper, under)
 
 
 def main(library, folder, names):
