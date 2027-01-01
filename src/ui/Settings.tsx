@@ -20,6 +20,7 @@ import { GROUP_NAMES } from '../app/find.ts';
 import { askPadel, post, readFrom } from '../app/fetchPeople.ts';
 import { GROUP_PEOPLE, canShowNames, forgetPeople } from '../app/people.ts';
 import { GROUPS, type Group } from '../players/known.ts';
+import { MOST, forgetSong, keepSong, song, type Answer } from '../app/song.ts';
 
 function Switch({ on, set, children }: { on: boolean; set: (v: boolean) => void; children: ComponentChildren }) {
   return (
@@ -116,6 +117,37 @@ function OwnList({ there }: { there: number }) {
   );
 }
 
+const HEARD: Record<Answer, string> = {
+  kept: '',
+  large: `That file is too large. It can be ${MOST} MB.`,
+  strange: 'This browser can’t play that file. Try an MP3.',
+  refused: 'This browser doesn’t keep it, so you have to pick it again next time.',
+};
+
+/** Another song under the clip before a match at the tour. */
+function OwnSong() {
+  const [heard, setHeard] = useState<Answer>('kept');
+  const pick = useRef<HTMLInputElement>(null);
+  const read = async (from: HTMLInputElement): Promise<void> => {
+    const f = from.files?.[0];
+    from.value = '';
+    if (f) setHeard(await keepSong(f));
+  };
+  const there = song.value;
+  return (
+    <div class="choice own-song" role="group" aria-label="Your own intro music">
+      <span>Your own intro music</span>
+      {there && <p class="song">{there.name}</p>}
+      <div class="ways">
+        <button type="button" onClick={() => pick.current!.click()}>{there ? 'Pick another one' : 'Pick a file'}</button>
+        {there && <button type="button" onClick={() => { setHeard('kept'); void forgetSong(); }}>Remove</button>}
+      </div>
+      <p class="note" role="status">{HEARD[heard] || 'Plays under the intro on a Premier Padel court instead of ours. The file stays in this browser and is never sent anywhere.'}</p>
+      <input ref={pick} type="file" accept="audio/*,video/mp4" hidden onChange={(e) => void read(e.currentTarget)} />
+    </div>
+  );
+}
+
 /** Which people there are to meet, and how much of a name there is to see. */
 function Groups() {
   const { groups, fullNames } = settings.value;
@@ -202,6 +234,7 @@ export function Settings() {
         )}
         <Switch on={s.commentary} set={(commentary) => change({ commentary })}>Commentary<small>In Spanish</small></Switch>
         <Switch on={s.music} set={(music) => change({ music })}>Music</Switch>
+        {s.music && screen.value !== 'match' && <OwnSong />}
         <Switch on={s.haptics} set={(haptics) => change({ haptics })}>Vibration</Switch>
         <Switch on={isCalm()} set={(calm) => { change({ calm }); theDirector().still = calm; }}>Less movement</Switch>
         <Switch on={s.numbers} set={(numbers) => change({ numbers })}>Chances in numbers</Switch>

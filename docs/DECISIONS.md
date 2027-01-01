@@ -1219,6 +1219,7 @@ Jesse asked for a menu like the team selection of FIFA, with a search, suggested
 - **No mistakes for the puzzle book when I play as somebody else**: a slip of Galán's stats says nothing about my own game.
 - **The small faces are one baked picture** (140 kB) and not drawn on the phone: a hundred faces would take seconds while somebody swipes.
 - **The clip before a match has music of our own, not that of Premier Padel** (1 January, Jesse: "Can you add the Premiere Pedal intro music to the intro video?"): that recording and its melody belong to somebody else, and this page and repository are public. Ours is in the same style, after measuring Jesse's recording of a broadcast (Jesse: "make it sound a bit similar"): its tempo, its kinds of sounds, how full it is and how it builds up. Notes, chords and rhythms are drawn by the game itself, and nothing of the recording is in here.
+- **Whoever wants other music picks a file of their own** (1 January, Jesse: "Can you not just use the original Premiere Padel music?"): this page is public, so a recording of somebody else can't be in it, but what somebody has on their own phone they may play there. It stays in that browser.
 - **The music is written by the game for every clip**, not one file: no clip is the same as the one before, the cuts stay on the beat however long a take lasts, and there is nothing to download.
 
 ## A smash keeps its speed off the glass (1 January)

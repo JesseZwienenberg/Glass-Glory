@@ -11,6 +11,7 @@ import type { Portrait } from '../view/opening/opening.ts';
 import { isWoman, type Look } from '../view/figure.ts';
 import { callThem, knownBy } from './people.ts';
 import { settings } from './settings.ts';
+import { song } from './song.ts';
 
 export interface Clip {
   /** On an arena of the tour, and not at a club. */
@@ -66,7 +67,7 @@ export function introduce(setup: MatchSetup, looks: readonly Look[], director: D
   /** Somebody in the stands came for one of them: with a flag, if there is one, and otherwise with a name on a banner. "You" is no name. */
   const order = [0, 1, 2, 3].map((i) => (i + seed) % 4);
   const fan = order.find((i) => nations[i]) ?? order.find((i) => names[i] !== 'You')!;
-  const music = tune(takes, tour, seed);
+  const music = tune(takes, tour, seed, tour ? song.peek()?.url : null);
   let gone = false;
   const ends = (): boolean => {
     if (gone) return false;

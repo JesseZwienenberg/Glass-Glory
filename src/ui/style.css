@@ -586,7 +586,8 @@ th[scope='row'], th:first-child { padding-left: 0; text-align: left; color: var(
 .settings .choice { padding: 12px 0 16px; font-size: 20px; }
 .settings .choice .ways { margin-top: 8px; }
 .settings [aria-pressed='true'] { background: var(--text); color: #0b1a38; }
-.settings .scoring .note { padding-top: 6px; text-align: left; font-size: 16px; }
+.own-song .song { margin-top: 6px; overflow: hidden; color: var(--text); font-weight: 800; text-overflow: ellipsis; white-space: nowrap; }
+.settings .own-song .note, .settings .scoring .note { padding-top: 6px; text-align: left; font-size: 16px; }
 .courts { display: grid; gap: 3px; }
 .courts.one { margin-top: 8px; }
 .courts h3 { margin: 10px 0 5px; font-size: 20px; font-weight: 800; }
