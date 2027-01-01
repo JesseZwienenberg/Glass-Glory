@@ -162,7 +162,7 @@ export const LEGS = {
  * from it at the most, and the racket comes from behind them. So there has to be room, `net`, `glass` and `side` metres of it, it may not come faster than `fast` metres per second, it is no more than `past` metres behind where they
  * stood when it was hit, and they need `time` seconds after they have read it. Nobody does it with a ball that they can play at ease: with another way that is better than `enough` there is none.
  */
-export const FRONT = { reach: 0.5, low: 0.2, high: 0.6, net: 1.5, glass: 1, side: 0.5, past: 0.5, fast: 14, time: 0.3, worth: 0.5, enough: 0.45 };
+export const FRONT = { reach: 0.5, low: 0.2, high: 0.52, net: 1.5, glass: 1, side: 0.5, past: 0.5, fast: 14, time: 0.3, worth: 0.5, enough: 0.45 };
 /**
  * A ball that comes off the wire goes its own way, and nobody knows which way until it does. What it is off by then an arm corrects without
  * thinking, up to `blink` metres. For more they first have to see it, and for what is further than the racket reaches from where it should have come (`arm`)
@@ -324,6 +324,8 @@ export class Contact {
   dive = 0;
   /** Walls touched since the bounce. */
   walls = 0;
+  /** It has bounced on their own side by then. */
+  bounced = false;
   /** The last of those was at the side, glass or fence, and not the glass at the back. */
   aside = false;
   /** 1 is a half-volley right off the turf, 0 a ball that had time to come up. */
@@ -450,6 +452,7 @@ export class Contact {
     this.lunge = o.lunge;
     this.dive = o.dive;
     this.walls = o.walls;
+    this.bounced = o.bounced;
     this.aside = o.aside;
     this.halfVolley = o.halfVolley;
     this.slack = o.slack;
@@ -974,6 +977,7 @@ export function findContacts(
     c.wy = f.wy[stage]!;
     c.wz = f.wz[stage]!;
     c.walls = stage > 1 ? stage - 1 : 0;
+    c.bounced = stage > 0;
     c.served = fromStage > 0;
     c.smashed = f.smashed;
     c.aside = c.walls > 0 && f.tidy && offSide(f, c.t);

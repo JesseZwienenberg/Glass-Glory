@@ -7,6 +7,7 @@ import { Aways, astride, type Legs } from './dodge.ts';
 import type { Foot } from './feet.ts';
 import type { Handling } from './handing.ts';
 import { Mover, whoIs, type Flow, type Habit } from './flow.ts';
+import { DOWN_FOR, divesFrom, type Dive } from './dive.ts';
 import { lungesFrom, type Lunge } from './lunge.ts';
 import { ACTS, BREATH, HANDS, KINDS, OFTEN, PAUSE, WAY, chanceOf, habitFor, looksTired, walksLike, wayOf, type Carries, type Habit as Does, type Manner } from './manner.ts';
 import { baseYaw, clamp, looks, mix, smooth, wrap, type P2, type P3 } from './space.ts';
@@ -15,7 +16,7 @@ import { Mien } from './mien.ts';
 import { LASTS, muchOf, startOf, type Landing } from './take.ts';
 import { TAKES } from './takes.ts';
 
-export type SwingKind = 'fh' | 'bh' | 'lob' | 'bhlob' | 'dig' | 'bhdig' | 'vol' | 'bhvol' | 'bandeja' | 'vibora' | 'rulo' | 'overhead' | 'kick' | 'serve' | 'boast' | 'bhboast' | 'under' | 'tweener' | 'back' | 'tapout' | 'fhtap' | 'touch' | 'hook' | 'bhhook' | 'block' | 'bhblock' | 'feed' | 'tap';
+export type SwingKind = 'fh' | 'bh' | 'lob' | 'bhlob' | 'dig' | 'bhdig' | 'vol' | 'bhvol' | 'bandeja' | 'vibora' | 'rulo' | 'overhead' | 'kick' | 'serve' | 'boast' | 'bhboast' | 'under' | 'tweener' | 'front' | 'back' | 'tapout' | 'fhtap' | 'touch' | 'hook' | 'bhhook' | 'block' | 'bhblock' | 'feed' | 'tap';
 export type N3 = [number, number, number];
 /** Hands in metres for a 1.8 m player (x = left, y = up, z = forward). */
 export interface Key {
@@ -184,6 +185,20 @@ const FUN: Record<Exclude<SwingKind, 'kick' | 'rulo'>, Swinging> = {
       { u: 0.44, r: [-0.16, 0.92, 0.5], d: [0.05, -0.1, 0.95], l: [0.4, 1.08, 0.3], twist: -0.05, pitch: 0.3, low: 0.14, wide: 0.06 },
     ],
   },
+  // Face to the net: down astride over the ball, with the racket around behind the leg and forward between the two. It goes back out the way it came in.
+  front: {
+    prep: [
+      { u: -0.46, r: [-0.52, 1.02, 0.1], d: [-0.55, 0.25, -0.1], l: [0.4, 1.15, 0.36], twist: -0.25, pitch: 0.2, low: 0.14, wide: 0.06 },
+      { u: -0.17, r: [-0.38, 0.74, -0.3], d: [-0.1, -0.85, -0.15], l: [0.58, 1.12, 0.3], twist: -0.3, pitch: 0.45, low: 0.28, wide: 0.2 },
+    ],
+    hit: { d: [0.22, -0.18, 0.96], l: [0.66, 1.02, 0.28], twist: -0.25, pitch: 0.55, low: 0.34, wide: 0.24 },
+    after: [
+      { u: 0.09, r: [-0.13, 0.5, -0.16], d: [0.2, 0.06, 0.98], l: [0.66, 1.03, 0.26], twist: -0.22, pitch: 0.58, low: 0.35, wide: 0.24 },
+      { u: 0.24, r: [-0.28, 0.56, -0.36], d: [0.12, -0.5, 0.7], l: [0.6, 1.05, 0.28], twist: -0.3, pitch: 0.5, low: 0.32, wide: 0.22 },
+      { u: 0.38, r: [-0.44, 0.72, -0.2], d: [-0.25, -0.85, 0.1], l: [0.5, 1.06, 0.32], twist: -0.26, pitch: 0.38, low: 0.24, wide: 0.14 },
+      { u: 0.54, r: [-0.5, 0.96, 0.12], d: [-0.6, 0.1, 0.4], l: [0.36, 1.08, 0.36], twist: -0.15, pitch: 0.25, low: 0.16, wide: 0.06 },
+    ],
+  },
   // Right behind the net, with the back of the hand: from behind the head over the ball, and down. For a ball that goes out on the side of the racket: see `across`.
   tapout: {
     prep: [
@@ -293,7 +308,9 @@ export const UP: Partial<Record<SwingKind, Swinging & { at: P2 }>> = {
 export const upTo = (kind: SwingKind, y: number): number => (UP[kind] ? smooth((y - 1.5) / 0.7) : 0);
 
 /** A block of a ball at the knees: the racket is already down there, with the hand above it. From the chest it would have to go down and up again in no time. */
-export const DOWN: Partial<Record<SwingKind, Swinging>> = {
+export const DOWN: Partial<Record<SwingKind, Swinging & { at?: P2 }>> = {
+  // Between the legs the racket points to the floor then, and the hand stays above it.
+  front: { ...FUN.front, hit: { ...FUN.front.hit, d: [0.22, -0.5, 0.84] }, at: { x: 0.02, z: 0.08 } },
   block: {
     prep: [{ u: -0.16, r: [-0.4, 0.8, 0.46], d: [-0.68, 0.02, 0.42], l: [0.28, 1.02, 0.42], twist: -0.12, pitch: 0.28, low: 0.28 }],
     hit: { d: [-0.72, -0.3, 0.42], l: [0.34, 0.98, 0.34], twist: -0.08, pitch: 0.3, low: 0.32 },
@@ -306,7 +323,7 @@ export const DOWN: Partial<Record<SwingKind, Swinging>> = {
   },
 };
 /** From 0 to 1: how much of that a block of a ball at this height is. */
-export const downTo = (kind: SwingKind, y: number): number => (DOWN[kind] ? 1 - smooth((y - 0.5) / 0.5) : 0);
+export const downTo = (kind: SwingKind, y: number): number => (DOWN[kind] ? 1 - smooth(kind === 'front' ? (y - 0.2) / 0.25 : (y - 0.5) / 0.5) : 0);
 
 /** What a body does at a hit because the arm doesn't reach the ball: the way the hips go, and the back around an axis as long as the angle. */
 export interface Reaching { t: number; for: string; hips: P3; back: P3; to: { hips: P3; back: P3 } }
@@ -337,6 +354,8 @@ export interface Swing {
   cut?: number;
   /** They only get to it with a last long step: see `lunge.ts`. */
   lunge?: Lunge | undefined;
+  /** And only when they throw themselves at it: see `dive.ts`. */
+  dive?: Dive | undefined;
   /** They don't get it, and it starts at this moment at the earliest: until then nobody knew. `at` is where the racket gets. */
   from?: number;
 }
@@ -370,7 +389,7 @@ const AT_FEET = 0.4;
 export const across = (c: Contact, left: boolean, goes = 0): boolean => (goes || tapAim(c)[0] - c.x) > 0 === c.y > 0 !== left;
 /** The swing that goes with a shot, from the ball it is played on, for somebody with the racket in the right hand or in the `left` one. */
 export function swingOf(shot: Shot, c: Contact, trick: Trick | null = null, left = false, goes = 0): SwingKind {
-  if (trick === 'under' || trick === 'tweener' || trick === 'back') return trick;
+  if (trick === 'under' || trick === 'tweener' || trick === 'front' || trick === 'back') return trick;
   switch (shot) {
     case 'serve': return 'serve';
     case 'smash': return 'overhead';
@@ -379,7 +398,7 @@ export function swingOf(shot: Shot, c: Contact, trick: Trick | null = null, left
     case 'boast': return c.forehand ? 'bhboast' : 'boast';
     // No smash: that goes through the net from this close, and some of them brush the ball to the other side first.
     case 'tapout': return across(c, left, goes) ? 'fhtap' : shot;
-    case 'tweener': case 'touch': return shot;
+    case 'tweener': case 'front': case 'touch': return shot;
     case 'hook': return c.forehand ? 'hook' : 'bhhook';
     case 'lob': return c.kind === Kind.Overhead ? 'bandeja' : c.forehand ? 'lob' : 'bhlob';
     case 'volley': case 'block': case 'drop':
@@ -412,6 +431,7 @@ const OFFSET: Record<SwingKind, P2> = {
   bhboast: { x: 0.68, z: 0.42 },
   under: { x: -0.1, z: 0.2 },
   tweener: { x: 0, z: -0.06 },
+  front: { x: 0.02, z: 0.14 },
   back: { x: 0.44, z: -0.12 },
   tapout: { x: 0.14, z: 0.5 },
   fhtap: { x: -0.2, z: 0.46 },
@@ -433,6 +453,8 @@ export function meets(kind: SwingKind, y: number, skill: number, take?: number):
   const pro = PRO[kind];
   const up = upTo(kind, y);
   if (up > 0) return { x: mix(fun.x, UP[kind]!.at.x, up), z: mix(fun.z, UP[kind]!.at.z, up) };
+  const at = DOWN[kind]?.at;
+  if (at) return { x: mix(fun.x, at.x, downTo(kind, y)), z: mix(fun.z, at.z, downTo(kind, y)) };
   if (!pro || skill <= 0) return fun;
   const [low, high] = pro.at;
   const k = clamp((y - LOW) / (HIGH - LOW), 0, 1);
@@ -447,6 +469,7 @@ export function further({ x, z }: P2, far = 0): P2 {
 
 /** Where a body stands so that this swing meets the ball. */
 export function stanceFor(seat: number, left: boolean, s: Swing, skill: number): P2 {
+  if (s.dive) return divesFrom(s.dive, s.at);
   if (s.lunge) return lungesFrom(s.lunge, s.at);
   const o = further(meets(s.kind, s.at.y, skill, s.take), s.far);
   const x = o.x * (left ? -1 : 1);
@@ -928,7 +951,7 @@ export class Puppet {
         this.went[k] = now;
       }
     }
-    const swing = c.swings.find((s) => c.t > (s.from ?? -Infinity) && (s.take === undefined || c.skill <= 0 ? c.t > s.t - (AWAY.has(s.kind) ? 0.75 : SQUARE) && c.t < s.t + 0.35
+    const swing = c.swings.find((s) => c.t > (s.from ?? -Infinity) && (s.take === undefined || c.skill <= 0 ? c.t > s.t - (AWAY.has(s.kind) ? 0.75 : SQUARE) && c.t < s.t + (s.dive ? DOWN_FOR : 0.35)
       : muchOf(c.t - s.t, s.since ?? 9, s.calmly) > 0 && c.t < s.t + LASTS - 0.2));
     const racket = this.left ? 1 : -1;
     const base = baseYaw(this.seat);
@@ -960,7 +983,7 @@ export class Puppet {
     const known = c.comes && c.comes.t >= c.t ? c.comes.around(c.t) : ball;
     const comes = known + wrap(ball - known);
     const high = away || five || c.strolls ? (this.back = null) : this.goesBack(c, () => hips(ball), swing?.yaw ?? 0);
-    const along = high === null && swing && !away && !swing.trick && !swing.lunge ? this.goesAlong(swing, comes, swing.yaw ?? 0) : null;
+    const along = high === null && swing && !away && !swing.trick && !swing.lunge && !swing.dive ? this.goesAlong(swing, comes, swing.yaw ?? 0) : null;
     if (along === null && high === null) this.after = 0;
     this.prepares(c, five !== null, dt);
     /** Around over the shoulder of the side where the ball is going to be. */

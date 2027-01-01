@@ -16,6 +16,7 @@ import { handling, type Handling } from './handing.ts';
 import { dash, dashesOf, type Dash } from './dash.ts';
 import { asideAt, asidesFor, standsFor, type Aside, type Stands } from './dodge.ts';
 import { Course, rounds, settle } from './heft.ts';
+import { DIVE_LASTS, divesFrom, plunge, type Dive, type Going } from './dive.ts';
 import { lungeYaw, type Lunge } from './lunge.ts';
 import { KINDS, mannersOf } from './manner.ts';
 import { ABOVE, AWAY, Puppet, TAP_LASTS, stanceFor, swingOf, waitsFor, yawFor, type Cue, type Incoming, type Swing } from './motion.ts';
@@ -702,6 +703,8 @@ function wanted(film: Film, seat: number, left: boolean, swings: readonly Near[]
   place(film, seat, t, spot);
   const p = toScene(spot.x, spot.y);
   for (const s of swings) {
+    // Where that one has them is in `dashes`.
+    if (s.dive) continue;
     const u = t - s.t;
     // For a serve they are already in their place; for a second one they step back into it.
     // Nobody sets off for a ball that they don't get before they have seen where it goes.
@@ -804,10 +807,29 @@ function wayOf(film: Film, seat: number, left: boolean): Way {
   });
   hits.sort((a, b) => a - b);
   const stands = (t: number): P2 => free(led(film, seat, left, strokesNear(film, t, seat), t), t);
-  const dashes = dashesOf(film, seat, stands, hits, pauseAfter(film)?.walk.begins(seat));
+  const dives = divesOf(film, seat);
+  const dashes = [...dashesOf(film, seat, stands, hits, pauseAfter(film)?.walk.begins(seat)).filter((d) => !dives.some((q) => d.from < q.to && d.to > q.from)), ...dives].sort((a, b) => a.from - b.from);
   const course = new Course((t) => dashes.find((d) => t > d.from && t < d.to)?.at(t) ?? stands(t), hits, free, dashes.flatMap(turnsOf));
   return (all[seat] = { state, course, dashes, home: homeward(film, seat, course, dashes), asides: [], lates: null });
 }
+/** Everywhere that somebody throws themselves at a ball: from when on, and the way of their hips there and until they stand again. */
+function divesOf(film: Film, seat: number): Dash[] {
+  const { strokes, pending: p } = film;
+  return [...strokes.map((s) => ({ c: s.contact, hitter: s.hitter, hit: s.at })), ...(p ? [{ c: p.contact, hitter: p.hitter, hit: (strokes.at(-1)?.at ?? 0) + p.contact.t }] : [])].flatMap(({ c, hitter, hit }) => {
+    if (hitter !== seat || !(c.dive > 0)) return [];
+    const at = toScene(c.x, c.y, c.z);
+    const dive = diveOf(film, c, seat, at, hit)!;
+    const is = (t: number): Going => { const q = place(film, seat, t, spot); return { x: q.x, z: -q.y, vx: q.vx, vz: -q.vy }; };
+    // As late as leaves them time to get up to speed for it.
+    const first = divesFrom(dive, at);
+    let u = THROWS.latest;
+    while (u < THROWS.soonest && hit - u > (strokes.findLast((s) => s.at < hit - 0.01)?.at ?? 0) && apart(is(hit - u), first) < THROWS.pace * u) u += 0.05;
+    return [{ ...plunge(dive, at, hit, is(hit - u), hit - u), gate: null, out: false }];
+  });
+}
+const apart = (a: P2, b: P2): number => Math.hypot(a.x - b.x, a.z - b.z);
+/** Seconds before the hit at which the run to a dive begins at the latest and at the soonest, and how fast it goes on the way at the least, in metres per second. */
+const THROWS = { latest: 0.4, soonest: 1.1, pace: 2.2 } as const;
 /** Every time that the ball of stroke `i` comes too close to somebody who lets it go by, in film time. It isn't worked out before somebody asks for it. */
 function asidesOf(film: Film, seat: number, left: boolean, i: number): readonly Aside[] {
   const s = film.strokes[i];
@@ -1031,7 +1053,7 @@ function standsAside(film: Film, of: object, s: Near, path: Path, since: number)
   return now;
 }
 /** Only a ball from the glass comes from behind. For the others, and for strokes that are about something else, they stand as always. */
-const comesBack = (c: Contact, s: Near): boolean => c.walls > 0 && !s.lunge && !s.trick && !s.yaw && !AWAY.has(s.kind);
+const comesBack = (c: Contact, s: Near): boolean => c.walls > 0 && !s.lunge && !s.dive && !s.trick && !s.yaw && !AWAY.has(s.kind);
 
 /** When somebody starts to steer whoever played this stroke, if they do. */
 function steeredFrom(s: Stroke): number | undefined {
@@ -1041,17 +1063,26 @@ function steeredFrom(s: Stroke): number | undefined {
 
 /** The last long step that somebody needs to get to a ball, from where the engine has them. */
 function lungeOf(film: Film, c: Contact, seat: number, at: P3, t: number): Lunge | undefined {
-  if (!(c.lunge > 0)) return undefined;
+  if (!(c.lunge > 0) || c.dive > 0) return undefined;
   place(film, seat, t, spot);
   const [x, z] = [at.x - spot.x, at.z + spot.y];
   const far = Math.max(0.01, Math.hypot(x, z));
   return { much: c.lunge, to: { x: x / far, z: z / far } };
 }
+/** And which way they throw themselves at it, when even that is not enough. */
+function diveOf(film: Film, c: Contact, seat: number, at: P3, t: number): Dive | undefined {
+  if (!(c.dive > 0)) return undefined;
+  place(film, seat, t, spot);
+  const [x, z] = [at.x - spot.x, at.z + spot.y];
+  const far = Math.max(0.01, Math.hypot(x, z));
+  return { to: { x: x / far, z: z / far }, hand: film.left[seat] ? -1 : 1 };
+}
 /** How far they turn for it: whoever has their back to the net is turned already. */
+const facing = ({ x, z }: P2, seat: number): number => wrap(Math.atan2(x, z) - baseYaw(seat));
 const turnedTo = ({ x, z }: P2, seat: number, kind?: Swing['kind']): number => (kind && AWAY.has(kind) ? 0 : lungeYaw(wrap(Math.atan2(x, z) - baseYaw(seat))));
 
 /** What somebody gets ready for while the stroke is not known yet. */
-const LIKELY: Readonly<Partial<Record<ContactKind, Shot>>> = { [Kind.Volley]: 'volley', [Kind.Behind]: 'boast', [Kind.Legs]: 'tweener', [Kind.Leap]: 'tapout', [Kind.Over]: 'hook', [Kind.Tap]: 'tapout' };
+const LIKELY: Readonly<Partial<Record<ContactKind, Shot>>> = { [Kind.Volley]: 'volley', [Kind.Behind]: 'boast', [Kind.Legs]: 'tweener', [Kind.Front]: 'front', [Kind.Leap]: 'tapout', [Kind.Over]: 'hook', [Kind.Tap]: 'tapout' };
 
 /** And which swing that is, for a ball that they get. */
 const awaits = (c: Contact, left?: boolean): Swing['kind'] => (c.kind === Kind.Overhead || (c.kind === Kind.High && !c.walls) ? 'bandeja' : swingOf(c.barely ? 'touch' : LIKELY[c.kind] ?? 'ground', c, null, left));
@@ -1062,16 +1093,17 @@ function strokesNear(film: Film, t: number, seat = -1): Near[] {
   const i = strokeAt(film, t);
   for (let k = Math.max(0, i - 2); k < film.strokes.length && film.strokes[k]!.at < t + AHEAD; k++) {
     const s = film.strokes[k]!;
-    if (t - s.at > 1.2 || (seat >= 0 && s.hitter !== seat)) continue;
+    if (t - s.at > (s.contact.dive > 0 ? DIVE_LASTS : 1.2) || (seat >= 0 && s.hitter !== seat)) continue;
     const c = s.contact;
     const down = s.path.marks[0];
     const kind = swingOf(s.shot, c, s.trick, film.left[s.hitter], s.path.keys[5]! - s.path.keys[1]!);
     const at = toScene(c.x, c.y, c.z);
     const since = k > 0 && s.shot !== 'serve' ? s.at - film.strokes[k - 1]!.at : 9;
     const lunge = lungeOf(film, c, s.hitter, at, s.at);
+    const dive = diveOf(film, c, s.hitter, at, s.at);
     out.push({
       hitter: s.hitter, t: s.at, kind, at, serve: s.shot === 'serve', again: k > 0,
-      trick: s.trick, goes: down && down.x < c.x ? -1 : 1, yaw: lunge ? turnedTo(lunge.to, s.hitter, kind) : yawFor(s.shot, s.hitter, at.x), since, lunge, take: lunge ? undefined : takeOf(film, s, s.hitter, kind, at, s.at, since, paceFor(s)),
+      trick: s.trick, goes: down && down.x < c.x ? -1 : 1, yaw: lunge ? turnedTo(lunge.to, s.hitter, kind) : dive ? facing(dive.to, s.hitter) : yawFor(s.shot, s.hitter, at.x), since, lunge, dive, take: lunge || dive ? undefined : takeOf(film, s, s.hitter, kind, at, s.at, since, paceFor(s)),
       pace: paceFor(s), cut: cutFor(s), to: { x: s.path.keys[5]! - s.path.keys[1]!, z: s.path.keys[2]! - s.path.keys[6]! }, steered: steered.has(s), off: steeredFrom(s),
     });
     const near = out.at(-1)!;
@@ -1095,9 +1127,10 @@ function strokesNear(film: Film, t: number, seat = -1): Near[] {
     const kind = serve ? 'serve' : awaits(c, film.left[p.hitter]);
     const spot3 = toScene(c.x, c.y, c.z);
     const lunge = lungeOf(film, c, p.hitter, spot3, at);
+    const dive = diveOf(film, c, p.hitter, spot3, at);
     out.push({
-      hitter: p.hitter, t: at, kind, at: spot3, serve, trick: null, goes: 1, since: serve ? 9 : c.t, lunge, yaw: lunge ? turnedTo(lunge.to, p.hitter, kind) : 0,
-      take: lunge ? undefined : takeOf(film, p, p.hitter, kind, spot3, serve ? 0 : at, serve ? 9 : c.t), steered: p.steered ?? false,
+      hitter: p.hitter, t: at, kind, at: spot3, serve, trick: null, goes: 1, since: serve ? 9 : c.t, lunge, dive, yaw: lunge ? turnedTo(lunge.to, p.hitter, kind) : dive ? facing(dive.to, p.hitter) : 0,
+      take: lunge || dive ? undefined : takeOf(film, p, p.hitter, kind, spot3, serve ? 0 : at, serve ? 9 : c.t), steered: p.steered ?? false,
     });
     const near = out.at(-1)!;
     if (last && comesBack(c, near)) Object.assign(near, standsAside(film, p, near, last.path, c.t));

@@ -18,7 +18,7 @@ import { currentServer, endsSwapped, type Score } from '../sim/score.ts';
 import type { Risk, Shot } from '../sim/types.ts';
 import { ROLLS, TAIL } from './loose.ts';
 import { clearlyGone, clearlyOut } from './obvious.ts';
-import { trickFor, type Trick } from './tricks.ts';
+import { realTrick, trickFor, type Trick } from './tricks.ts';
 import { tryFor, type Try } from './tries.ts';
 
 export type Surface = 'turf' | 'glass' | 'mesh' | 'net';
@@ -221,8 +221,9 @@ export function shoot(film: Film, r: Rally, ch: Choice, freeze: number | null = 
     turns: waits(r),
     trick: null,
   };
-  // Between the legs is a shot of its own, and not only what it looks like.
-  if (stroke.shot === 'tweener') stroke.trick = 'tweener';
+  // Between the legs and a dive are for real, and not only what it looks like.
+  const real = realTrick(stroke.shot, stroke.contact);
+  if (real) stroke.trick = real;
   else if (!film.strokes.some((s) => s.trick)) stroke.trick = showOff(film, r, stroke);
   film.strokes.push(stroke);
   film.pending = null;

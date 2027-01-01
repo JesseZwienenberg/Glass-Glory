@@ -2,23 +2,31 @@
  * Showing off: a stroke that is played from under a leg or behind the back because its owner feels
  * like it. It is only what the stroke looks like. The engine never hears of it, so it changes
  * nothing about the ball, and the same stroke always gets the same answer. A ball between the legs
- * is the exception: that is a shot of the engine, and the film says that it is one of these too.
+ * and a dive are the exceptions: those come from the engine, and the film says that they are one of
+ * these too. See `realTrick`.
  */
 import { Kind, type Contact } from '../sim/contact.ts';
 import { hash } from '../sim/rng.ts';
 import type { Shot } from '../sim/types.ts';
 
-export const TRICKS = ['under', 'tweener', 'back', 'blind', 'spin'] as const;
+export const TRICKS = ['under', 'tweener', 'front', 'back', 'dive', 'blind', 'spin'] as const;
 export type Trick = (typeof TRICKS)[number];
 
 /** What it is called, and how the end of a point tells it. */
 export const TRICK_TEXT: Record<Trick, { name: string; how: string }> = {
   under: { name: 'Under the leg!', how: 'from under a leg' },
   tweener: { name: 'Between the legs!', how: 'between the legs' },
+  front: { name: 'Front tweener!', how: 'between the legs' },
+  dive: { name: 'What a dive!', how: 'in a dive' },
   back: { name: 'Behind the back!', how: 'from behind the back' },
   blind: { name: 'No look!', how: 'without looking' },
   spin: { name: 'Full spin!', how: 'after a full spin' },
 };
+
+/** The trick that a stroke is in the engine as well, or null: nobody takes those away. */
+export const realTrick = (shot: Shot, c: Pick<Contact, 'dive'>): Trick | null => (shot === 'tweener' || shot === 'front' ? shot : c.dive > 0 ? 'dive' : null);
+
+const REAL: ReadonlySet<Trick> = new Set<Trick>(['tweener', 'front', 'dive']);
 
 /** The ball a trick is wanted for. */
 export interface Occasion {
@@ -34,7 +42,7 @@ const HANDS: ReadonlySet<Shot> = new Set<Shot>(['ground', 'chiquita', 'lob', 'vo
 const DARE = { under: 0.06, back: 0.13, blind: 0.05, spin: 0.08 } as const;
 type Dare = keyof typeof DARE;
 
-/** The tricks that go with this ball. Between the legs is not one of them: that is a shot of its own, see `Kind.Legs`. */
+/** The tricks that go with this ball. Between the legs is not one of them: those are shots of their own, see `Kind.Legs` and `Kind.Front`. */
 export function tricksFor({ contact: c, shot, back }: Occasion): Dare[] {
   if (!HANDS.has(shot) || c.kind === Kind.Overhead || c.kind === Kind.High || c.kind === Kind.Serve || c.speed > 19) return [];
   const deep = Math.abs(c.y);
@@ -95,7 +103,7 @@ export class Restraint {
       const s = film.strokes[this.seen]!;
       if (!s.trick) continue;
       // That one is not only for show.
-      const real = s.shot === 'tweener';
+      const real = REAL.has(s.trick);
       if (!real && (!matters || this.shown >= MOST || this.since <= REST)) s.trick = null;
       else if (matters) {
         this.shown++;

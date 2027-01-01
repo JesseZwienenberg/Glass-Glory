@@ -18,7 +18,7 @@ export interface Moment {
 }
 
 /** The tricks that come back. A ball without looking and a full spin are nice as well, but not that rare a sight. */
-const AGAIN: ReadonlySet<Trick> = new Set<Trick>(['under', 'tweener', 'back']);
+const AGAIN: ReadonlySet<Trick> = new Set<Trick>(['under', 'tweener', 'front', 'back', 'dive']);
 
 /** The moments of a point that is over, in the order in which they happened. Two at the most: of all balls from outside only the best one. */
 export function momentsOf(film: Film): Moment[] {

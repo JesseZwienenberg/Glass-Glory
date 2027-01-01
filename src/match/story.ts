@@ -196,7 +196,7 @@ export function endingOf(film: Film, n: Names): Ending {
   const p = s.hitter;
   const finish = finishOf(film);
   const { trick, contact: c } = s;
-  const shot = shotNoun(s.shot, s.contact.kind) + (trick ? ` ${TRICK_TEXT[trick].how}` : '');
+  const shot = shotNoun(s.shot, s.contact.kind) + (trick && trick !== s.shot ? ` ${TRICK_TEXT[trick].how}` : '');
   const you = p === n.me;
   const clipped = clipOf(s.path) !== undefined;
   switch (finish) {

@@ -96,7 +96,7 @@ const HIGH = [1.6, 1.05] as const;
  * the free hand. The camera walks from the first to the second. Between the legs the ball comes out on the side of the net. Behind a
  * back there is only something to see from behind.
  */
-const ANGLES: Partial<Record<Trick, readonly [number, number]>> = { under: [-20, 45], tweener: [45, -10], back: [165, 215] };
+const ANGLES: Partial<Record<Trick, readonly [number, number]>> = { under: [-20, 45], tweener: [45, -10], front: [50, 5], back: [165, 215] };
 
 /** How far to stand back so that this many metres fit across the screen. */
 const awayFor = (across: number, aspect: number): number => Math.max(3.4, across / (2 * Math.tan(rad(FOV / 2)) * Math.min(1.1, aspect)));
