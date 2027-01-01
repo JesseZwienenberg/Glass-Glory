@@ -7,7 +7,7 @@ import { tapAim } from '../sim/shots.ts';
 import type { Shot } from '../sim/types.ts';
 import type { Trick } from '../match/tricks.ts';
 import { Aways, astride, type Legs } from './dodge.ts';
-import type { Foot } from './feet.ts';
+import type { Foot, Place } from './feet.ts';
 import type { Handling } from './handing.ts';
 import { Mover, whoIs, type Flow, type Habit } from './flow.ts';
 import { DOWN_FOR, divesFrom, type Dive } from './dive.ts';
@@ -19,6 +19,7 @@ import { Mien } from './mien.ts';
 import { LASTS, muchOf, startOf, type Landing } from './take.ts';
 import { TAKES } from './takes.ts';
 import type { Tumble } from './tumble.ts';
+import type { Flying } from './landing.ts';
 import { MEETS, TURNS_BACK, type Between } from './tweener.ts';
 
 export type SwingKind = 'fh' | 'bh' | 'lob' | 'bhlob' | 'dig' | 'bhdig' | 'vol' | 'bhvol' | 'bandeja' | 'vibora' | 'rulo' | 'overhead' | 'kick' | 'serve' | 'boast' | 'bhboast' | 'under' | 'tweener' | 'front' | 'back' | 'tapout' | 'fhtap' | 'touch' | 'hook' | 'bhhook' | 'block' | 'bhblock' | 'feed' | 'tap';
@@ -640,8 +641,12 @@ export class Puppet {
   sides: [was: Map<string, Sides>, is: Map<string, Sides>] = [new Map(), new Map()];
   /** Where the arm points that reaches for a ball that they don't get, as long as it is from the shoulder to the hand. */
   reaches: N3 | null = null;
+  /** Where both feet stand when somebody goes down at the hit of `t`: they stay there until they get up. */
+  holdsOn: { t: number; feet: Place[] } | null = null;
+  /** To which side of that leg the knee goes that somebody is down on, 1 or -1, and 0 when they are not. */
+  kneesTo = 0;
   /** The last full smash, and how high the leg goes that swings out after it. */
-  lands: { t: number; much: number } | null = null;
+  lands: { t: number; much: number; swings: boolean; foot: Flying | null; place: P2 | null } | null = null;
   /** How much further than usual they bend down for a ball on the floor, in metres that their hand was too high without it. */
   further = 0;
   /** How far the racket goes around the body and the legs, and how fast that changes. */
@@ -793,6 +798,8 @@ export class Puppet {
     this.sinking = 0;
     this.further = 0;
     this.lands = null;
+    this.kneesTo = 0;
+    this.holdsOn = null;
     this.want = 0;
     this.stretch = 0;
     this.tries = 0;

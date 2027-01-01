@@ -3,6 +3,7 @@
  * hears of it: after a last long step (`CRAFT.lunge` in craft.ts) it keeps somebody in place for longer than this takes. What it looks like is in `src/view/tumble.ts`.
  */
 import { facing, HALF_LENGTH, HALF_WIDTH, teamOf } from '../sim/court.ts';
+import { End, losesPoint, type EndKind } from '../sim/physics.ts';
 import { hash } from '../sim/rng.ts';
 import type { Shot } from '../sim/types.ts';
 
@@ -16,6 +17,7 @@ export interface Stretched {
   shot: Shot;
   hitter: number;
   trick: unknown;
+  end: EndKind;
   contact: { lunge: number; dive: number; x: number; y: number; z: number; t: number };
   before: readonly { x: number; y: number }[];
 }
@@ -24,7 +26,7 @@ export interface Stretched {
 const LOW = 0.62;
 const LONG = [0.3, 0.75] as const;
 /** How often it does then, for somebody who plays well. Whoever is as green as `GREEN` doesn't go that far for a ball. */
-const OFTEN = 0.6;
+const OFTEN = 0.45;
 const GREEN = [0.45, 0.8] as const;
 /** From how far to how far to the side of the racket somebody can sit down behind that foot, in radians from the net. Further back than `BACK` they have their back to where they would fall, and do neither. */
 const ASIDE = [0.55, 1.95] as const;
@@ -35,7 +37,9 @@ const ROOM = { back: 1.45, feet: 0.95, ahead: 1.25, side: 0.75 } as const;
 const OTHERS: ReadonlySet<Shot> = new Set<Shot>(['boast', 'tweener', 'front', 'sidewall', 'serve']);
 
 /** How somebody goes down after this stroke, or null for whoever stays on their feet. The same stroke always gets the same answer. `green` is how little they can, and `left` whether the racket is in their left hand. */
-export function fallOf({ shot, hitter, trick, contact: c, before }: Stretched, green: number, left: boolean): Fall | null {
+export function fallOf({ shot, hitter, trick, end, contact: c, before }: Stretched, green: number, left: boolean): Fall | null {
+  // Whoever sees their own ball die on their own side runs on right away.
+  if (losesPoint(end) && end !== End.Out) return null;
   if (!(c.lunge > LONG[0]) || c.dive > 0 || c.z > LOW || trick || OTHERS.has(shot) || green >= GREEN[1]) return null;
   const often = OFTEN * Math.min(1, (c.lunge - LONG[0]) / (LONG[1] - LONG[0])) * Math.min(1, (GREEN[1] - green) / (GREEN[1] - GREEN[0]));
   const seed = hash(hash(Math.round(c.x * 1e4), Math.round(c.y * 1e4), Math.round(c.t * 1e4)), 73);

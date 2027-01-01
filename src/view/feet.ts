@@ -227,7 +227,7 @@ const PASSES = { beside: 0.1, ahead: 0.17, quick: 36, sees: 0.05, lands: 0.07 } 
  * How far a foot has to go aside for the leg of the other one: either it stays on its own side of that, or it is clearly in front of it or behind it. `was`:
  * which of the two it was in the picture before, so that it goes on like that.
  */
-function past(at: P2, other: P2, i: number, { left, s }: Pick<Ground, 'left' | 's'>, was: P2 = NONE): P2 {
+export function past(at: P2, other: P2, i: number, { left, s }: Pick<Ground, 'left' | 's'>, was: P2 = NONE): P2 {
   const own = i ? -1 : 1;
   const [dx, dz] = [at.x - other.x, at.z - other.z];
   const side = (dx * left.x + dz * left.z) * own;

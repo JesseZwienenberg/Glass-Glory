@@ -767,7 +767,7 @@ export function passing(film: Film, seat: number, t: number, me: P2): { at: P3; 
   const taker = takerOf(film, i);
   const age = t - s.at;
   // Nobody goes for it while they get up from the floor.
-  const stands = smooth((t - standsAgain(film, seat, t)) / 0.3);
+  const stands = smooth((t - standsAgain(film, seat, t, true)) / 0.3);
   // A ball that everybody can see is going out goes past them, and that is all.
   if (taker === seat || stands <= 0 || age < SEEN || t > overFor(film, seat) || tryOf(film, i, seat)) return null;
   const end = taker < 0 ? s.path.dead : next ? next.at - s.at : film.pending!.contact.t;

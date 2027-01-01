@@ -1082,18 +1082,19 @@ function findTry(film: Film, i: number, seat: number, until: number): Try | null
     home: home && home.t, green: film.green[seat] ?? 1, leap: film.legs[seat]!.leap, masters: film.masters[teamOf(seat)],
   });
   // Whoever is still on the floor after a dive or a fall has to let it go.
-  return found && s.at + found.u < standsAgain(film, seat, s.at) + PUSHES_OFF ? null : found;
+  return found && s.at + found.u < standsAgain(film, seat, s.at, true) ? null : found;
 }
 
-/** Seconds after the hit of a dive at which they stand again, and in which somebody can go for the next ball from there. */
+/** Seconds after the hit of a dive at which they stand again, and in which somebody can go for the next ball from there. After a fall they were on their feet more slowly, and jump for nothing so soon. */
 const STANDS_AGAIN = 1.5;
-const PUSHES_OFF = 0.34;
+const PUSHES_OFF = { dive: 0.34, fall: 0.7 } as const;
 /** How whoever played this stroke goes down after it, if they do. */
 export const downAfter = (film: Film, s: Stroke): Fall | null => fallOf(s, film.green[s.hitter] ?? 1, film.left[s.hitter] ?? false);
-/** From when on player `who` stands on their feet again after the last time before film time `t` that they dived or fell. Long ago when they never did. */
-export const standsAgain = (film: Film, who: number, t = Infinity): number => {
+/** From when on player `who` stands on their feet again after the last time before film time `t` that they dived or fell, or can go for a ball again when `goes`. Long ago when they never did. */
+export const standsAgain = (film: Film, who: number, t = Infinity, goes = false): number => {
   const s = film.strokes.findLast((q) => q.hitter === who && q.at < t && (q.contact.dive > 0 || downAfter(film, q) !== null));
-  return s ? s.at + (s.contact.dive > 0 ? STANDS_AGAIN : FALLEN) : -Infinity;
+  if (!s) return -Infinity;
+  return s.at + (s.contact.dive > 0 ? STANDS_AGAIN + (goes ? PUSHES_OFF.dive : 0) : FALLEN + (goes ? PUSHES_OFF.fall : 0));
 };
 
 /** Metres from where it touches the fence within which a ball that dies there hasn't gone anywhere. */
