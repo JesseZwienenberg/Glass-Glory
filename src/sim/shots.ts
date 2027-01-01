@@ -383,13 +383,15 @@ export interface Stroke {
   drive: number;
   /** How much of a soft ball it is, that has to come down at the feet of whoever is at the net, from 0 for a drive at the usual power to 1. */
   gentle: number;
+  /** How much of `top` the ball had already, in rad/s as it leaves the racket: see `LENT`. */
+  lent: number;
   /** See `ShotSpec.rough`. */
   rough: readonly [number, number, number];
 }
 /** Every other stroke. */
 const FINE = [1, 1, 1] as const;
 
-export const newStroke = (): Stroke => ({ spec: SHOT_SPECS.ground, pace: 0, margin: 0, apex: 0, spread: 1, absorb: 1, top: 0, side: 0, spin: 1, pull: 0, read: 1, recovery: 0, dip: 0, wobble: 1, heavy: 0, hand: 0, most: Infinity, far: 0, through: 0, extra: 0, cut: 0, drive: 0, gentle: 0, rough: FINE });
+export const newStroke = (): Stroke => ({ spec: SHOT_SPECS.ground, pace: 0, margin: 0, apex: 0, spread: 1, absorb: 1, top: 0, side: 0, spin: 1, pull: 0, read: 1, recovery: 0, dip: 0, wobble: 1, heavy: 0, hand: 0, most: Infinity, far: 0, through: 0, extra: 0, cut: 0, drive: 0, gentle: 0, lent: 0, rough: FINE });
 
 /** What this swing becomes in these hands. `soft` says whether a drive with hardly any power is a drop shot, see `dropsFrom`. */
 export function strokeOf(k: Skills, ch: Swing, out: Stroke = newStroke(), soft = false): Stroke {
@@ -432,6 +434,25 @@ export function strokeOf(k: Skills, ch: Swing, out: Stroke = newStroke(), soft =
   out.heavy = Math.max(LIGHTEST, HEAVY * out.spin * (Math.hypot(out.top, out.side) - Math.hypot(d.top, d.side) * d.usual - d.least * (1 - d.usual)));
   if (ch.shot === 'sidewall') out.heavy += GRIPPED;
   if (ch.shot === 'smash' && more > 0 && k.rules >= Rules.Rolled) roll(k, ch, more / (1 - d.usual), out);
+  return out;
+}
+
+/**
+ * A boast gets its spin from the hitter's own back glass (Jesse: "after a backwall boost, a following kick smash should have a lot of added topspin because of the spin that is already on the ball"). The ball goes up that glass, so the glass turns it backwards,
+ * about 220 rad/s, and seen from the net that is just the way that a kick turns it: whoever brushes up the back of it doesn't have to stop that spin first. This `share` of it comes on top of what they give the ball themselves. A flat smash goes straight
+ * through it and gets none of it (`none`, its topspin in rad/s), and from the lightest kick on it is `all` of that.
+ */
+export const LENT = { share: 0.5, none: SPINS.smash.usual * SPINS.smash.top, all: SPINS.kick.least };
+
+/** What this swing becomes in these hands with this very ball: `strokeOf`, a drive that is so soft that it is a drop shot from here, and the spin that the ball has already. */
+export function strokeAt(k: Skills, ch: Swing, c: Contact, out: Stroke = newStroke()): Stroke {
+  strokeOf(k, ch, out, dropsFrom(c));
+  if (c.lent > 0 && smashed(ch.shot)) {
+    out.lent = LENT.share * c.lent * unit((out.top - LENT.none) / (LENT.all - LENT.none));
+    out.top += out.lent / out.spin;
+    out.pull = out.top * out.spin;
+    out.heavy += HEAVY * out.lent;
+  }
   return out;
 }
 
@@ -491,6 +512,7 @@ export function plainStroke(k: Skills, spec: ShotSpec, swing: RiskSpec, out: Str
   out.cut = 0;
   out.drive = 0;
   out.gentle = spec.name === 'chiquita' || spec.name === 'drop' ? 1 : 0;
+  out.lent = 0;
   out.rough = spec.rough ?? FINE;
   return out;
 }
@@ -537,6 +559,7 @@ function punchOf(skills: Skills, power: number, nerve: number, out: Stroke): voi
   out.far = dialsOf(skills.rules).far.less.volley ?? 0;
   out.through = 0;
   out.gentle = 0;
+  out.lent = 0;
   out.extra = Math.max(0, 1 - (skills.pace[SHOT_SPECS.volley.id]! * punches[2]!.pace) / out.pace);
   out.rough = FINE;
 }
@@ -1194,6 +1217,7 @@ export function solveLaunch(ph: Physics, s: Stroke, c: Contact, time: number, tx
   l.x = c.x;
   l.y = c.y;
   l.z = c.z;
+  l.lent = s.lent;
   const dx = tx - c.x;
   const dy = ty - c.y;
   if (s.spec.name === 'boast') {

@@ -6,7 +6,7 @@ import { brake, timeToReach, type Body } from './movement.ts';
 import { BALL_RADIUS, End, Ev, Flight, free, freeFlight, losesPoint, simulate, type Launch, type OwnGlass, type Physics, type ServeBox } from './physics.ts';
 import { advance, awaited, followDelay, readDelay, readiness, recoverDelay, strainOf, type Choice, type Rally } from './rally.ts';
 import { Rng } from './rng.ts';
-import { comesUp, dropsFrom, flightTime, floatOf, intoNet, newStroke, paceOf, perturb, raised, solveLaunch, spreadFactor, spreadOf, startX, strays, strokeOf, type Spread } from './shots.ts';
+import { comesUp, flightTime, floatOf, intoNet, newStroke, paceOf, perturb, raised, solveLaunch, spreadFactor, spreadOf, startX, strays, strokeAt, type Spread } from './shots.ts';
 
 /**
  * What the player may see while choosing. Everything here comes from the functions that also
@@ -112,7 +112,7 @@ const serveBoxOf = (r: Rally, ch: Choice): ServeBox | null =>
 function plan(r: Rally, ch: Choice, l: Launch, luck = 0): number {
   const { skills } = r.ctx.seats[r.hitter]!;
   const c = r.contacts[ch.contact]!;
-  strokeOf(skills, ch, stroke, dropsFrom(c));
+  strokeAt(skills, ch, c, stroke);
   const ty = ch.ty + Math.sign(ch.ty) * strays(c, stroke, luck);
   // At full stretch it goes up in any case, and that is in the picture.
   const time = raised(flightTime(c, stroke, ch.tx, ty), c, stroke, ty, luck > 0 ? comesUp(c, stroke, luck) : floatOf(c, stroke));
@@ -289,7 +289,7 @@ export function bodiesAfter(r: Rally, ch: Choice): Body[] {
   const { skills } = seats[h]!;
   const team = teamOf(h);
   const c = r.contacts[ch.contact]!;
-  const { read } = strokeOf(skills, ch, stroke, dropsFrom(c));
+  const { read } = strokeAt(skills, ch, c, stroke);
   const bodies = r.bodies.map((_, i) => {
     const b = { ...r.bodyOf(i, c.t) };
     const legs = seats[i]!.legs;

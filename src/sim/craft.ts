@@ -161,9 +161,11 @@ export const Rules = {
   Eager: 64,
   /** A ball that is very low over the net clips the tape: it hops on another way than it was hit, or it drops down on either side, and nobody knows that before it does. See `TAPE`. */
   Tape: 65,
+  /** A ball that comes off somebody's own back glass already turns the way that a kick smash turns it, so a kick after a boast has a lot more topspin: see `LENT`. */
+  Lent: 72,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
-export const NOW: Rules = Rules.Tape;
+export const NOW: Rules = Rules.Lent;
 
 /** The average attribute of a level 8 and of the very best, a level 0. */
 const NOVICE = 41;
