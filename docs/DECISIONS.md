@@ -942,3 +942,7 @@ One line each: what was chosen, and why.
 - **Careers and matches only store a first name and a letter of people Jesse knows.** The full name is looked up when it is drawn, so logging out takes it off every screen and no file ever holds it.
 - **The random players also fill up a level when they are switched off**: otherwise a level could have nobody to play against.
 - **Who isn't described gets one mild trait or none**: with the traits and the luck that a career hands out stats went from 17 to 80, and Jesse wants "not a huge variance".
+- **In a match that only is watched a special moment comes by once more by itself, once** (Jesse, 1 January: "in simulated matches, I want to see short replays"): in a match of your own it goes on until you press a button, but here nobody is playing and the match has to go on by itself. Whoever wants to look longer taps "Replay" or turns the camera.
+- **A shot without looking and a full spin get a replay too, in every match** (Jesse: "or any cool flair things"): together with the others that is still no more than a handful, because tricks are kept rare.
+- **Of the points that play themselves one with a special moment is always the one that is shown**: at level 0 two out of three of them never got on screen, because another point of the same stretch was longer.
+- **No replay by itself for a por tres**: at level 0 there are more than ten in a match, and Jesse took the cameras for winners out because they made the game slow.
