@@ -8,6 +8,7 @@ import { qualitiesOf } from '../src/sim/qualities.ts';
 import { newChoice } from '../src/sim/rally.ts';
 import { Rng } from '../src/sim/rng.ts';
 import { SPINS, flightTime, gauge, legalShots, paceOf, skillsOf, solveLaunch, strokeOf } from '../src/sim/shots.ts';
+import { Rules } from '../src/sim/craft.ts';
 import { Match } from '../src/sim/match.ts';
 import type { Shot, SimPlayer } from '../src/sim/types.ts';
 
@@ -142,11 +143,12 @@ describe('after your own back glass', () => {
     expect(behind).toBeGreaterThan(200);
   });
 
-  test('a bajada on the backhand is no smash', () => {
+  // What it is now depends on the ball as well: see `unaided.test.ts`.
+  test('a bajada on the backhand was no smash any more in points from before `Rules.Unaided`', () => {
     for (const level of LEVELS) {
       const p = plainPlayer(`b${level}`, level);
-      const s = (shot: Shot) => strokeOf(skillsOf(p.attributes), { shot, risk: 'normal', power: 1, spin: SPINS[shot].usual });
-      const c = (forehand: boolean, skims = true) => gauge(p, Object.assign(new Contact(), { ok: true, kind: Kind.Glass, t: 1, x: 0, y: -6 * facing(0), z: 1.4, vy: 4 * facing(0), walls: 1, slack: 1, comfort: 1, forehand, skims }));
+      const s = (shot: Shot) => strokeOf(skillsOf(p.attributes, undefined, null, false, Rules.Onward), { shot, risk: 'normal', power: 1, spin: SPINS[shot].usual });
+      const c = (forehand: boolean, skims = true) => gauge(p, Object.assign(new Contact(), { ok: true, kind: Kind.Glass, t: 1, x: 0, y: -6 * facing(0), z: 1.4, vy: 4 * facing(0), walls: 1, slack: 1, comfort: 1, forehand, skims }), Rules.Onward);
       expect(paceOf(s('bajada'), c(false)), `${level}`).toBeLessThan(0.85 * paceOf(s('bajada'), c(true)));
       expect(paceOf(s('ground'), c(false)), `${level}`).toBe(paceOf(s('ground'), c(true)));
       expect(paceOf(s('bajada'), c(false, false)), `${level}`).toBe(paceOf(s('bajada'), c(true, false)));

@@ -1,7 +1,8 @@
 /** What everybody can be known for, in words: see `src/sim/traits.ts` for what it does. */
-import { TRAITS, goTogether, type Trait } from '../sim/traits.ts';
+import { TRAITS, TRAIT_SPECS, goTogether, type Trait } from '../sim/traits.ts';
 import type { SimPlayer } from '../sim/types.ts';
 import { STYLE_TEXT } from './shots.ts';
+import { STATS, statsOf, type StatId } from './stats.ts';
 
 export const TRAIT_TEXT: Record<Trait, { name: string; line: string }> = {
   smasher: { name: 'Smasher', line: 'Sees a smash in every high ball.' },
@@ -51,11 +52,48 @@ const BY_CHOICE: ReadonlySet<Trait> = new Set<Trait>(['aggressive', 'tame', 'sta
 /** What I can be known for myself. */
 export const MY_TRAITS: readonly Trait[] = TRAITS.filter((t) => !BY_CHOICE.has(t));
 
+/** How much somebody else notices of a trait during a match, from 0 to 1. */
+const TELLS: Readonly<Record<Trait, number>> = {
+  smasher: 1, flatOverhead: 0.8, hardHitter: 0.8, aggressive: 0.6, tapOutMerchant: 0.7, dropshotKing: 0.9, serviceMaster: 0.6, tame: 0.8,
+  wall: 1, glassWhisperer: 0.9, glassShy: 0.7, blocker: 0.8, counterpuncher: 0.7, boaster: 0.8, lobber: 1, chiquitaArtist: 0.8, slicer: 0.8, tennisPlayer: 0.8,
+  quick: 0.9, stationary: 1, netRusher: 0.8, backliner: 0.9, poacher: 0.6, escapeArtist: 0.8,
+  bodyHunter: 0.6, middleMan: 0.4, targetFinder: 0.4, flair: 1, iceCold: 0.5, choker: 0.5, slowStarter: 0.4, hothead: 0.5,
+};
+/** How much their own stats say in that, and how much the place in the list: whoever makes somebody by hand puts what is most like them first. */
+const STANDS = { stats: 1, order: 0.12 };
+
+/** How far their stats go along with a trait, compared with the rest of their game: about -1 to 1. */
+function backs(stats: Readonly<Record<StatId, number>>, usual: number, t: Trait): number {
+  const { attributes = {}, qualities = {} } = TRAIT_SPECS[t];
+  let sum = 0;
+  let whole = 0;
+  for (const { id, attribute, quality } of STATS) {
+    const by = (attribute ? attributes[attribute] ?? 0 : 0) + (quality ? qualities[quality] ?? 0 : 0);
+    sum += by * (stats[id] - usual);
+    whole += Math.abs(by);
+  }
+  return whole ? sum / whole / 50 : 0;
+}
+
+/** Everything somebody is known for, what describes them best first. */
+export function byTelling(p: SimPlayer): readonly Trait[] {
+  const { traits = null } = p;
+  if (!traits || traits.length < 2) return traits ?? [];
+  const stats = statsOf(p);
+  const usual = STATS.reduce((s, { id }) => s + stats[id], 0) / STATS.length;
+  const worth = new Map(traits.map((t, i) => [t, TELLS[t] + STANDS.stats * backs(stats, usual, t) - STANDS.order * i]));
+  return [...traits].sort((a, b) => worth.get(b)! - worth.get(a)!);
+}
+/** The two that describe somebody best, for wherever there is no room for all of them (Jesse: "pick 2 standout traits that describe them the best"). */
+export const standouts = (p: SimPlayer): readonly Trait[] => byTelling(p).slice(0, 2);
+
 export const traitName = (t: Trait): string => TRAIT_TEXT[t].name;
-/** Everything somebody is known for on one line. */
+/** Traits on one line. */
 export const traitNames = (list: readonly Trait[], none = 'All-rounder'): string => (list.length ? list.map(traitName).join(', ') : none);
-/** The same for somebody who may be from before there were traits. */
-export const knownFor = ({ traits, style }: Pick<SimPlayer, 'traits' | 'style'>): string => (traits ? traitNames(traits) : STYLE_TEXT[style].name);
+/** For a button, where six names don't fit. */
+export const traitsChosen = (list: readonly Trait[]): string => (list.length > 2 ? `These ${list.length} traits` : traitNames(list));
+/** What somebody is known for, in short. They may also be from before there were traits. */
+export const knownFor = (p: SimPlayer): string => (p.traits ? traitNames(standouts(p)) : STYLE_TEXT[p.style].name);
 
 /** The list after a tap on one: off again when it was there, and otherwise in place of what doesn't go with it, and of the first one when there are more than fit. */
 export function tapped(list: readonly Trait[], t: Trait, most: number): Trait[] {

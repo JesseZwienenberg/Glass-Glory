@@ -13,7 +13,7 @@ import { flewBack, intoNet } from '../sim/shots.ts';
 import type { Shot } from '../sim/types.ts';
 import { shotLine } from '../content/help.ts';
 import { TAP_TEXT, ATTRIBUTE_TEXT, laterText, shotText, waitsText } from '../data/shots.ts';
-import { traitName } from '../data/traits.ts';
+import { standouts, traitName } from '../data/traits.ts';
 import { KNOWS_STYLE } from '../team/scouting.ts';
 import { riseOf, trace, type Film, type Rise } from '../match/film.ts';
 import { coachLine, describe, hurrySays, slowSays } from '../match/explain.ts';
@@ -982,9 +982,9 @@ export class Play {
     const { ctx } = s.match;
     return [s.mate, ...[0, 1, 2, 3].filter((seat) => teamOf(seat) !== team)].map((seat) => {
       const us = teamOf(seat) === team;
-      const { traits = [] } = ctx.seats[seat]!.player;
+      const { player } = ctx.seats[seat]!;
       const seen = us || ctx.memory[team].known[(seat % 2) as 0 | 1] >= KNOWS_STYLE;
-      const known = seen ? traits.map(traitName) : [];
+      const known = seen ? standouts(player).map(traitName) : [];
       const more = traitsOf(ctx, team, seat, STANDS_OUT).slice(0, 3 - known.length).map((t) => ATTRIBUTE_TEXT[t.attribute][t.strong ? 'strong' : 'weak']);
       return { seat, name: this.names.names[seat]!, us, traits: [...known, ...more] };
     });

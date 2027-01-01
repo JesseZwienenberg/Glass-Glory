@@ -150,8 +150,8 @@ export const goTogether = (a: Trait, b: Trait): boolean => a !== b && !OPPOSITE.
 /** The same list with one more, without whatever is its opposite. */
 export const withTrait = (list: readonly Trait[], t: Trait): Trait[] => [...list.filter((x) => goTogether(x, t)), t];
 
-/** The most that anybody is known for. */
-export const MOST_TRAITS = 3;
+/** The most that anybody is known for (Jesse: "I want to allow more than 2 traits for the professional players and for any player at all"). Whoever is drawn has one or two, and now and then three. */
+export const MOST_TRAITS = 6;
 
 /** What goes with a kind of player, and how often: the first list is what they are, and the rest is what else they may be. */
 const OFTEN: Readonly<Record<Style, { is: Partial<Record<Trait, number>>; also: Partial<Record<Trait, number>> }>> = {
