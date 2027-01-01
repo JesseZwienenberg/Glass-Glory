@@ -23,7 +23,7 @@ const isGrey = ([r, g, b]: readonly number[]): boolean => Math.max(r!, g!, b!) -
 function wishOf(l: Build): Wish {
   const f = l.face ? infoOf(l.face) : undefined;
   const color = l.hairColor ? light(l.hairColor) : (f?.hair_ ?? light('#3b2417'));
-  return { hair: f?.hair ?? l.hair, beard: f ? !!f.beard : !!l.beard, old: f ? !!f.old : isGrey(color), skin: l.skin ? light(l.skin) : (f?.skin ?? light('#d99f78')), color };
+  return { hair: f?.hair ?? l.hair, beard: l.facial ? false : f ? !!f.beard : !!l.beard, old: f ? !!f.old : isGrey(color), skin: l.skin ? light(l.skin) : (f?.skin ?? light('#d99f78')), color };
 }
 
 /** How much a face is unlike a wish. */

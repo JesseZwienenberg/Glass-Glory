@@ -11,7 +11,7 @@ import type { SimPlayer, Tactic } from '../sim/types.ts';
 import { PARTNER, RIVALS, TRIAL_PAIR, bodyOf, dress, meAs, type Body, type Person, type Rivals } from '../data/cast.ts';
 import { fetchHeads } from '../view/bodies.ts';
 import { apart } from '../view/faces.ts';
-import { THEIRS, THEIRS_DARK, outfitOf, type OutfitId } from '../data/outfits.ts';
+import { THEIRS, THEIRS_DARK, outfitOf, type Clothes, type OutfitId } from '../data/outfits.ts';
 import { kindOf, modelOf } from '../data/rackets.ts';
 import { setRackets } from '../audio/sound.ts';
 import { MY_USUAL, USUAL, friendly, ourPair, type Changes } from '../match/friendly.ts';
@@ -19,7 +19,7 @@ import { mySteps, type Judgement } from '../match/review.ts';
 import { Session, newSave, unpackChoice, type SessionSave } from '../match/session.ts';
 import { Director } from '../view/director.ts';
 import type { Look } from '../view/figure.ts';
-import { callThem, joins, looksBy, matePerson, rivalsBy, titleToKeep } from './people.ts';
+import { callThem, joins, looksBy, matePerson, outfitBy, rivalsBy, titleToKeep } from './people.ts';
 import { Play } from './play.ts';
 import { remember } from './book.ts';
 import { lab } from './lab.ts';
@@ -155,11 +155,18 @@ export const dressMe = (name: string, body: Partial<Body>, kit?: OutfitId | null
 let again: () => void = () => {};
 export const recast = (): void => again();
 
+/** Some have a head in a file of its own, which is fetched the first time. Everybody goes on court once more when it is there, unless others are there by then. */
+function fetchFaces(looks: readonly Look[]): void {
+  const now = again;
+  void fetchHeads(looks.map((x) => x.face)).then((came) => { if (came && again === now) again(); });
+}
+
 /** Only me, for a page where I stand alone. */
 export function castMe(name: string, body: Partial<Body>, leftHanded: boolean, kit?: OutfitId | null): void {
   again = () => {
     const me = dressMe(name, body, kit);
     theDirector().cast([me, me, me, me], [leftHanded, leftHanded, leftHanded, leftHanded]);
+    fetchFaces([me]);
   };
   again();
 }
@@ -176,6 +183,9 @@ const MIRROR = 'rival-mirror';
 function enter(s: MatchSetup, me: number, look: Partial<Body>, kit?: OutfitId | null): void {
   const people = seatsOf(s);
   const theirs = me >= 0 && outfitOf(kit ?? settings.value.outfit).light ? THEIRS_DARK : THEIRS;
+  // Whoever always wears the same also does against us, unless we are in it.
+  const mine = me >= 0 ? (kit ?? settings.value.outfit) : 'club';
+  const theirsOf = (id: string): Clothes => { const own = outfitBy(id); return own && own !== mine ? outfitOf(own) : theirs; };
   const names = namesOf(s, me);
   const looks = people.map((p, i) => {
     const model = p.racket && modelOf(p.racket.id);
@@ -184,7 +194,7 @@ function enter(s: MatchSetup, me: number, look: Partial<Body>, kit?: OutfitId | 
     const body = bodyOf(p.id, p.name, looksBy(p.id));
     // The Mirror looks like me, until you see the racket.
     const twin = p.id === MIRROR ? { ...meAs(look), racketFace: body.racketFace, headband: body.headband, cap: undefined } : {};
-    return dress(names[i]!, { ...body, ...twin, ...racket }, i < 2, i < 2 ? outfitOf(kit ?? 'club') : theirs);
+    return dress(names[i]!, { ...body, ...twin, ...racket }, i < 2, i < 2 ? outfitOf(kit ?? outfitBy(p.id) ?? 'club') : theirsOf(p.id));
   });
   // I keep my own face. A face that was given to somebody comes next, and then my partner's. Whoever comes after them gets another one when it is taken.
   const far = (i: number): number => (i === me ? 0 : looksBy(people[i]!.id).face ? 0.5 : i < 2 === me < 2 ? 1 : 2);
@@ -192,9 +202,7 @@ function enter(s: MatchSetup, me: number, look: Partial<Body>, kit?: OutfitId | 
   const own = apart(looks, order);
   theDirector().cast(own.map((x, i) => (people[i]!.id === MIRROR && own[me] ? { ...x, face: own[me].face } : x)), people.map((p) => p.leftHanded));
   setRackets(looks.map((x) => x.shape!));
-  // A professional has a face of their own, which is fetched the first time. Everybody goes on court once more when it is there, unless others are there by then.
-  const now = again;
-  void fetchHeads(looks.map((x) => x.face)).then((came) => { if (came && again === now) again(); });
+  fetchFaces(looks);
 }
 
 /** The match this window has let go of, because it went on in another one. Never saved again. */

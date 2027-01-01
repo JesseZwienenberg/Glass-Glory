@@ -16,7 +16,7 @@ describe('looks in words', () => {
     expect(of({ looks: 'Small, fat guy' }).body).toMatchObject({ height: 1.77, belly: 1 });
     expect(of({ looks: 'Small woman' }).body!.height).toBeCloseTo(1.63);
     expect(face('Bald guy')).toMatchObject({ hair: 'bald' });
-    expect(face('Bald, small beard', false)).toMatchObject({ hair: 'bald', beard: true });
+    expect(face('Bald, beard', false)).toMatchObject({ hair: 'bald', beard: true });
     expect(face('Guy, 62, bald')).toMatchObject({ hair: 'bald', old: true });
     expect(face('Woman, blonde hair, ponytail')).toMatchObject({ hair: 'ponytail' });
     expect(face('Short curly red hair', false)).toMatchObject({ hair: 'curls' });
@@ -28,6 +28,31 @@ describe('looks in words', () => {
     for (let i = 0; i < 40; i++) expect(['m08', 'm09', 'm10']).not.toContain(of({ looks: 'Short brown hair' }, false, `own-${i}`).body!.face);
     expect(of({ looks: 'Wears a cap' }).body).toMatchObject({ cap: '#f3f6fb' });
     expect(of({ looks: 'Woman, does not wear dresses' }).body).toMatchObject({ skirt: false });
+  });
+
+  test('say what grows on a face, and in which colour', () => {
+    const grows = (looks: string) => { const { facial, facialColor, hairColor } = of({ looks }, false).body!; return [facial, facialColor, hairColor]; };
+    expect(grows('Short brown hair, moustache')).toEqual(['moustache', undefined, '#5a3a22']);
+    expect(grows('Short black hair, mustache with goatee')).toEqual(['goatee', undefined, '#1d1512']);
+    expect(grows('Short light brown hair and a small red beard')).toEqual(['beard', '#9a4a24', '#8a6a48']);
+    expect(grows('Short hair, grey goatee')).toEqual(['goatee', '#8d8a86', undefined]);
+    // A full beard is that of a face, and then nothing grows on top of it.
+    expect(grows('Short hair, light brown beard')[0]).toBeUndefined();
+    expect(face('Short hair, beard', false)!.beard).toBe(true);
+    for (const looks of ['Bald, small beard', 'Short hair, goatee']) expect(face(looks, false)!.beard).toBeFalsy();
+  });
+
+  test('give a man long hair or a ponytail', () => {
+    expect(['m17', 'm18']).toContain(of({ looks: 'Blonde hair, ponytail' }, false).body!.face);
+    expect(of({ looks: 'Long brown hair, beard' }, false).body).toMatchObject({ face: 'm19', facial: 'beard', hairColor: '#5a3a22' });
+    for (let i = 0; i < 40; i++) for (const looks of ['Curly hair', 'Short hair', 'Bald']) expect(faceInfo(of({ looks }, false, `own-${i}`).body!.face)).not.toMatchObject({ id: expect.stringMatching(/m1[789]/) });
+  });
+
+  test('give glasses, and a tattoo in the neck', () => {
+    expect(of({ looks: 'Woman, glasses' }).body).toMatchObject({ glasses: 'clear' });
+    expect(of({ looks: 'Tall guy, wears sports glasses, neck tattoo' }).body).toMatchObject({ glasses: 'sport', tattoo: 'neck' });
+    expect(of({ looks: 'Guy, tattoo in the neck, no glasses' }).body).toMatchObject({ tattoo: 'neck' });
+    for (const looks of ['Guy, no glasses', 'Woman, tattoo on the arm']) for (const k of ['glasses', 'tattoo']) expect(of({ looks }).body).not.toHaveProperty(k);
   });
 
   test('short hair makes nobody short', () => {
@@ -50,6 +75,20 @@ test('the game in words gives traits, a side, a hand and stats', () => {
   expect(of({ other: 'Not so nice technique' }).stats!.touch).toBeLessThan(of({ other: 'Very nice technique' }).stats!.touch!);
   // Two that can't go together: the first one counts.
   expect(of({ traits: 'Quick, Stationary' }).traits).toEqual(['quick']);
+});
+
+test('a backhand with two hands, a formation and a shirt, wherever they were written', () => {
+  for (const other of ['Double-handed backhand', 'Always plays a two handed backhand', 'Backhand with both hands']) expect(of({ other })).toEqual({ twoHanded: true });
+  for (const other of ['Likes the non-Australian formation when serving', 'Never plays Australian', 'Prefers the normal formation']) expect(of({ other })).toEqual({ formation: 'normal' });
+  for (const other of ['Likes the Australian formation', 'Likes to lob', 'Plays at Padelcasa']) expect(of({ other })).toEqual({});
+  expect(of({ looks: 'Always wears Padelcasa clothes' })).toMatchObject({ outfit: 'padelcasa' });
+  const [k] = readPeople([{ id: 'own-x', first: 'Testa', last: 'Probeer', rating: 5, said: { other: 'Double-handed backhand, never Australian formation', looks: 'Guy, goatee, glasses' } }]) as [Known];
+  expect(readPeople([k])).toEqual([k]);
+  expect(personFrom(k)).toMatchObject({ twoHanded: true, formation: 'normal' });
+  expect(personFrom({ ...k, twoHanded: false })).not.toHaveProperty('twoHanded');
+  // By hand, without the words, and only what the game knows.
+  expect(readPeople([{ id: 'own-y', first: 'Testa', rating: 5, twoHanded: true, formation: 'strange', outfit: 'pyjamas', body: { glasses: 'sport', tattoo: 'arm', facial: 'goatee', facialColor: '#112233' } }])[0])
+    .toEqual({ id: 'own-y', group: 'own', first: 'Testa', last: '', rating: 5, twoHanded: true, body: { glasses: 'sport', facial: 'goatee', facialColor: '#112233' } });
 });
 
 test('somebody on the list becomes that player, and the words come along for a next version', () => {

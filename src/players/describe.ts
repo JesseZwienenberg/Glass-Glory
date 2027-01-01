@@ -4,7 +4,7 @@
  * The examples here and in the tests are made up: what was really written is only in the Padel app and on the phone (`docs/REAL_PLAYERS.md`).
  */
 import type { Body } from '../data/cast.ts';
-import { FACES } from '../data/faces.ts';
+import { CHOICE, faceInfo, type FaceInfo } from '../data/faces.ts';
 import { STATS } from '../data/stats.ts';
 import { TRAIT_TEXT } from '../data/traits.ts';
 import { hash, hashText } from '../sim/rng.ts';
@@ -15,7 +15,7 @@ import type { Known } from './known.ts';
 /** The columns of the list. */
 export interface Said { looks?: string; traits?: string; side?: string; other?: string }
 
-type Described = Partial<Pick<Known, 'woman' | 'leftHanded' | 'side' | 'insists' | 'traits' | 'stats' | 'body'>>;
+type Described = Partial<Pick<Known, 'woman' | 'leftHanded' | 'side' | 'insists' | 'traits' | 'stats' | 'body' | 'twoHanded' | 'formation' | 'outfit'>>;
 
 const plain = (s: string): string => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 const letters = (s: string): string => plain(s).replace(/[^a-z]/g, '');
@@ -44,7 +44,7 @@ function statsIn(words: string[], rating: number): StatsByHand {
   const at = (by: number): number => Math.round(Math.max(3, Math.min(97, usual(rating) + by)));
   for (const w of words) {
     const [, how, what] = /^(?:very )?(good|great|strong|bad|weak|poor) (.+)$/.exec(w) ?? [];
-    const stat = what && STAT_BY.get(letters(what));
+    const stat = what && STAT_BY.get(letters(what.replace(/^(two|double)[- ]?handed /, '')));
     if (stat) out[stat] = at(/good|great|strong/.test(how!) ? CLEAR : -CLEAR);
     if (/(lot|lots|many) .*(error|mistake)s/.test(w)) out.consistency = at(-CLEAR);
     if (/(few|hardly any|no) (error|mistake)s/.test(w)) out.consistency = at(CLEAR);
@@ -61,6 +61,12 @@ const HAIR_COLORS: Words<string> = [
   [/black hair/, '#1d1512'], [/dark brown hair/, '#2f1d13'], [/light brown hair/, '#8a6a48'], [/brown hair/, '#5a3a22'], [/dark(er)? blond/, '#94744a'], [/blond/, '#c3a06a'],
   [/(red|ginger) hair/, '#9a4a24'], [/gr[ea]y hair/, '#8d8a86'], [/white hair/, '#cfccc6'],
 ];
+/** What grows on a face. */
+const BEARD = /beard|goatee|mou?sta(?:ch|sh)/;
+/** Where one remark about somebody ends and the next one starts: "short brown hair and a small red beard". */
+const REMARKS = /[,;.]|\band\b|\bwith\b|\bbut\b|(?<=\bhair\b)/;
+/** A beard that isn't said to be small is the full one that some faces have. */
+const SMALL = /small|short|light(?! brown)|little|trimmed|thin/;
 /** Where somebody is from says something about skin and hair, when nothing else was said about those, and which of the faces come nearest. */
 const FROM: Words<{ skin: string; hair: string; faces: string }> = [
   [/indonesian/, { skin: '#b5835c', hair: '#1d1512', faces: 'm12 m09 w04 w08' }], [/chinese/, { skin: '#dcae88', hair: '#1d1512', faces: 'm12 w11 w04 w03' }],
@@ -82,7 +88,8 @@ function bodyIn(text: string, id: string, woman: boolean | undefined): Partial<B
   const chance = (k: number): number => (hash(hashText(id), k) >>> 0) / 2 ** 32;
   const age = Number(/\b([1-9]\d)\b/.exec(text)?.[1] ?? NaN);
   const from = first(text, FROM);
-  const color = first(text, HAIR_COLORS);
+  const remarks = text.split(REMARKS);
+  const color = first(remarks.filter((r) => !BEARD.test(r)).join(','), HAIR_COLORS);
   const old = age >= 50 || (!(age < 50) && /(gr[ea]y|white) hair/.test(text));
   const skin = first(text, SKINS) ?? from?.skin;
   const height = first(text, HEIGHTS);
@@ -90,6 +97,16 @@ function bodyIn(text: string, id: string, woman: boolean | undefined): Partial<B
   const [girth, belly] = first(text, SIZES) ?? [0.88 + 0.12 * chance(71), 0.2 * chance(72)];
   // Or that somebody wears nothing on their head.
   const out: Partial<Body> = { girth, belly, cap: undefined, headband: undefined };
+  // What grows on the face has a colour of its own, which says nothing about the hair.
+  const grows = remarks.filter((r) => BEARD.test(r));
+  const has = (r: RegExp): boolean => grows.some((g) => r.test(g));
+  const facial = has(/goatee/) ? 'goatee' : has(/beard/) ? (has(SMALL) || has(/mou?sta/) ? 'beard' : undefined) : grows.length ? 'moustache' : undefined;
+  const dyed = first(grows.map((g) => g.replace(BEARD, 'hair')).join(','), HAIR_COLORS);
+  if (facial) out.facial = facial;
+  if (dyed) out.facialColor = dyed;
+  if (/glasses|goggles/.test(text) && !/\b(no|without|not wear|never wears?)\b[^,]*(glasses|goggles)/.test(text)) out.glasses = /sports?\b[^,]*(glasses|goggles)/.test(text) ? 'sport' : 'clear';
+  // The neck is the only place for one so far.
+  if (/tattoo[^,]*neck|neck[^,]*tattoo/.test(text)) out.tattoo = 'neck';
   if (height) out.height = height - (woman ? SHORTER : 0);
   if (skin) out.skin = skin;
   if (/\b(wears|with) a cap\b/.test(text)) out.cap = '#f3f6fb';
@@ -97,19 +114,22 @@ function bodyIn(text: string, id: string, woman: boolean | undefined): Partial<B
   if (/(not|never) wears? (a )?(dress|skirt)/.test(text)) out.skirt = false;
 
   // A face only when something was said about it, and only when it is known whose: otherwise the one that is drawn is as good.
-  const about = /hair|bald|beard|goatee|ponytail|skin/.test(text) || old || from;
+  const about = /hair|bald|beard|goatee|mou?sta|ponytail|skin/.test(text) || old || from;
   if (!about || woman === undefined) return out;
   const bald = /\bbald\b/.test(text);
-  const hair = bald ? 'bald' : /curly|curls/.test(text) ? 'curls' : /ponytail/.test(text) ? (woman ? 'ponytail' : 'curls') : /\bbun\b/.test(text) ? 'bun' : /\blong\b[^,]*hair/.test(text) ? 'curls' : /\bshort\b[^,]*hair/.test(text) || !woman ? 'crop' : undefined;
-  const beard = /beard|goatee/.test(text);
+  const hair = bald ? 'bald' : /curly|curls/.test(text) ? 'curls' : /ponytail/.test(text) ? 'ponytail' : /\bbun\b/.test(text) ? 'bun' : /\blong\b[^,]*hair/.test(text) ? 'curls' : /\bshort\b[^,]*hair/.test(text) || !woman ? 'crop' : undefined;
+  const beard = grows.length > 0 && !facial;
+  const long = !woman && hair === 'curls' && /\blong\b[^,]*hair/.test(text);
   const brown = /(brown|dark|black) skin/.test(text);
-  const fits = ({ id: face, ...f }: (typeof FACES)[number]): number =>
-    (hair && f.hair !== hair ? 4 : 0) + (!!f.beard === beard ? 0 : 2) + (!!f.old === old ? 0 : 1)
+  const fits = ({ id: face, ...f }: FaceInfo): number =>
+    (hair && f.hair !== hair ? 4 : 0) + (!!f.long === long ? 0 : 4) + (!!f.beard === beard ? 0 : 2) + (!!f.old === old ? 0 : 1)
     + (from ? (from.faces.includes(face) ? 0 : 1.5) : BROWN.includes(face) === brown ? 0 : 3) + (face === THIN && !/thin/.test(text) ? 1.2 : 0);
-  const all = FACES.filter((f) => (f.id[0] === 'w') === woman);
+  const all = CHOICE.filter((f) => (f.id[0] === 'w') === woman);
   const least = Math.min(...all.map(fits));
   const best = all.filter((f) => fits(f) === least);
   out.face = best[Math.floor(chance(73) * best.length)]!.id;
+  // Nobody with long hair has a beard of their own.
+  if (beard && !woman && !faceInfo(out.face)!.beard) out.facial = 'beard';
   const dye = color ?? (bald ? undefined : from?.hair);
   if (dye) out.hairColor = dye;
   return out;
@@ -125,6 +145,10 @@ export function described(said: Said, k: { id: string; rating: number; woman?: b
   const stats = statsIn(extra, k.rating);
   const hand = /\b(left|right)[- ]handed/.exec(plain(said.other ?? ''))?.[1];
   const body = bodyIn(looks, k.id, woman);
+  // Wherever it was written.
+  const all = [looks, ...extra].join(', ');
+  const both = /(two|double|2)[- ]?hand(ed|s)?\b[^,]*backhand|backhand[^,]*(two|double|2|both)[- ]?hand/.test(all);
+  const usualPlace = /(\bnon?\b|\bnot\b|\bnever\b|n't|\bdislikes\b|\bhates\b)[^,]*australian|\b(normal|regular|standard)\b[^,]*formation/.test(all);
   return {
     ...(woman === undefined ? {} : { woman }),
     ...(hand ? { leftHanded: hand === 'left' } : {}),
@@ -132,5 +156,8 @@ export function described(said: Said, k: { id: string; rating: number; woman?: b
     ...(traits.length ? { traits } : {}),
     ...(Object.keys(stats).length ? { stats } : {}),
     ...(Object.keys(body).length ? { body } : {}),
+    ...(both ? { twoHanded: true } : {}),
+    ...(usualPlace ? { formation: 'normal' } : {}),
+    ...(/wear[^,]*padelcasa|padelcasa[^,]*(cloth|shirt|outfit|kit|gear)/.test(all) ? { outfit: 'padelcasa' } : {}),
   };
 }

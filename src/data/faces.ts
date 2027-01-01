@@ -10,11 +10,15 @@ const row = (ids: string, hair: Hair, o: Partial<FaceInfo> = {}): FaceInfo[] => 
 
 export const FACES: readonly FaceInfo[] = [
   ...row('m01 m02 m08 m09 m12 m14 m16', 'crop'), ...row('m13', 'crop', { beard: true }), ...row('m03', 'crop', { beard: true, old: true }), ...row('m04 m05', 'crop', { old: true }),
-  // Long hair. These three have a head in a file of its own, as the professionals do: `tools/bodies/likeness.py` puts them together.
-  ...row('m17 m18', 'ponytail'), ...row('m19', 'curls', { long: true }),
   ...row('m06', 'bald'), ...row('m07', 'bald', { old: true }), ...row('m15', 'bald', { beard: true }), ...row('m10', 'curls', { beard: true }), ...row('m11', 'curls'),
   ...row('w01 w03 w10', 'ponytail'), ...row('w07', 'ponytail', { old: true }), ...row('w02 w04 w12', 'bun'), ...row('w05 w06', 'curls'), ...row('w08 w09 w11', 'crop'), ...row('w13', 'crop', { old: true }),
 ].sort((a, b) => (a.id < b.id ? -1 : 1));
+
+/**
+ * Men with long hair, whom the library doesn't have: `tools/bodies/likeness.py` puts them together. Each has a head in a file of its own, as the professionals do, so only whoever was
+ * given one has it: nobody who is made up does.
+ */
+export const LONG_HAIR: readonly FaceInfo[] = [...row('m17 m18', 'ponytail'), ...row('m19', 'curls', { long: true })];
 
 /**
  * The faces of the forty professionals of `professionals.ts`, made by `tools/bodies/likeness.py`. They belong to one person each: nobody can choose them, and nobody who is
@@ -27,7 +31,12 @@ export const PRO_FACES: readonly FaceInfo[] = [
   ...row('w-bea-gonzalez w-ari-sanchez w-guinart w-nuria-rodriguez', 'bun'),
 ];
 
-const ALL = new Map([...FACES, ...PRO_FACES].map((f) => [f.id, f]));
+const ALL = new Map([...FACES, ...LONG_HAIR, ...PRO_FACES].map((f) => [f.id, f]));
 export const faceInfo = (id: string | undefined): FaceInfo | undefined => (id === undefined ? undefined : ALL.get(id));
 
-export const facesOf = (woman: boolean): readonly FaceInfo[] => FACES.filter((f) => (f.id[0] === 'w') === woman);
+const of = (all: readonly FaceInfo[], woman: boolean): readonly FaceInfo[] => all.filter((f) => (f.id[0] === 'w') === woman);
+/** What somebody who is made up can get. */
+export const facesOf = (woman: boolean): readonly FaceInfo[] => of(FACES, woman);
+/** What can be given to somebody, or chosen. */
+export const CHOICE: readonly FaceInfo[] = [...FACES, ...LONG_HAIR];
+export const choiceOf = (woman: boolean): readonly FaceInfo[] => of(CHOICE, woman);

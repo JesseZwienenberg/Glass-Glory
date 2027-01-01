@@ -53,7 +53,7 @@ export interface Look {
 }
 
 /** What of it says how somebody's body is made. */
-export type Build = Pick<Look, 'height' | 'girth' | 'shoulders' | 'belly' | 'hair' | 'hairColor' | 'skin' | 'face' | 'woman' | 'beard' | 'skirt' | 'stance'>;
+export type Build = Pick<Look, 'height' | 'girth' | 'shoulders' | 'belly' | 'hair' | 'hairColor' | 'skin' | 'face' | 'woman' | 'beard' | 'facial' | 'skirt' | 'stance'>;
 
 /** A number that goes with somebody's build, for everything about them that is left to chance. */
 export const seedOf = (l: Pick<Look, 'height' | 'hairColor' | 'skin' | 'shoulders' | 'stance'>): number => hashText([l.height, l.skin, l.hairColor, l.shoulders, l.stance].join());

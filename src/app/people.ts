@@ -3,6 +3,7 @@ import { computed, signal } from '@preact/signals';
 import { callNames } from '../career/people.ts';
 import type { Career } from '../career/types.ts';
 import type { Body, Person, Rivals } from '../data/cast.ts';
+import type { OutfitId } from '../data/outfits.ts';
 import { PROFESSIONALS } from '../data/professionals.ts';
 import { CROWD } from '../players/crowd.ts';
 import { calledOf, hasWholeName, looksOf, nameIn, type Group, type Known } from '../players/known.ts';
@@ -61,6 +62,9 @@ export const looksBy = (id: string): Partial<Body> => {
   const known = knownBy(id);
   return known ? looksOf(known) : {};
 };
+
+/** What somebody always wears, if that was said. */
+export const outfitBy = (id: string): OutfitId | undefined => knownBy(id)?.outfit;
 
 // ---- Friendlies ----------------------------------------------------------------------------
 
