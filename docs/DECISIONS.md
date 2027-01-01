@@ -1191,6 +1191,7 @@ One line each: what was chosen, and why.
 - **Who doesn't like the Australian formation goes back to their own side when there is time**, not at all costs: the pair is as strong as before, so it is a habit and no advantage.
 - **Somebody who always wears Padelcasa also does against me, unless I wear it**: two pairs in the same shirt can't be told apart.
 - **Three men with long hair have heads of their own instead of being in the file with all bodies**: nobody has to download them who never meets one.
+- **Everybody wears their cap backwards** (Jesse, 1 January: "in professional play they do it with the cap to the back"), the professionals and the people in the film at the start too: one way to make a cap, so there is nothing to choose.
 
 ## The friendly match menu (1 January)
 
