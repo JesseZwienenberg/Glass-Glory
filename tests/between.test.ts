@@ -136,6 +136,26 @@ describe('the walk after a point', () => {
     }
   });
 
+  test('to the benches never goes along right beside the net, with the racket in it', () => {
+    const at = step();
+    let walks = 0;
+    for (const film of matches.flatMap((m) => m.slice(0, -1))) {
+      const { walk, bring } = pauseAfter({ ...film, next: { ...film.next!, change: true } })!;
+      for (const seat of SEATS) {
+        const from = walk.begins(seat);
+        walk.at(seat, from, at);
+        // Whoever stands there has to get away from it first, and the ball can lie there.
+        if (Math.abs(at.z) < 0.7 || bring?.seat === seat) continue;
+        walks++;
+        for (let t = from; t < from + 6; t += 1 / 30) {
+          walk.at(seat, t, at);
+          if (Math.abs(at.x) < 3.8) expect(Math.abs(at.z)).toBeGreaterThan(0.6);
+        }
+      }
+    }
+    expect(walks).toBeGreaterThan(500);
+  });
+
   test('is seen for a while, but does not hold up the match', () => {
     for (const { f, five } of walks) {
       const end = closes(f, LINGER);

@@ -11,7 +11,7 @@ export const AFTER_MIRROR: Record<'win' | 'closeWin' | 'closeLoss' | 'loss', End
     effects: [regard(0.15), learn('composure', 1), club(0.06), mood('everybody', 0.15), together('mate', 0.08)],
   },
   closeWin: {
-    line: 'Two hundred people, one tiebreak, and at the end you both sit on the same bench with the same look. He pays for the drinks. "Next time you do."',
+    line: 'Two hundred people, one set all, and at the end you both sit on the same bench with the same look. He pays for the drinks. "Next time you do."',
     effects: [regard(0.3), learn('composure', 1.3), club(0.08), mood('everybody', 0.2), together('mate', 0.1), tired(0.05)],
   },
   closeLoss: {
