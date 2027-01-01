@@ -40,6 +40,7 @@ export const SHOTS = [
   'tapout',
   'touch',
   'hook',
+  'front',
 ] as const;
 export type Shot = (typeof SHOTS)[number];
 

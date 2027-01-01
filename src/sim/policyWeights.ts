@@ -104,7 +104,8 @@ export const WEIGHTS: {
     sidewall: -0.03,
     tapout: 0,
     touch: 0,
-    hook: 0
+    hook: 0,
+    front: 0
   },
   kind: [
     0.0031,
@@ -114,6 +115,7 @@ export const WEIGHTS: {
     -0.0132,
     0,
     -0.0232,
+    0,
     0,
     0,
     0,

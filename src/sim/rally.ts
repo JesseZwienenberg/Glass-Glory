@@ -177,6 +177,8 @@ export function awaited(ctx: PointContext, c: Contact, b: Pick<Body, 'x' | 'y'>,
 const CALLED = 0.12;
 /** How much closer to the middle somebody stands who stays at the back when their partner goes to the net, as a share. */
 const ALONE = 0.55;
+/** The share of that which is left for the partner of somebody who lies on the floor: they have the whole court to themselves for a moment. */
+const DOWN = 0.4;
 /** How much less of a ball is theirs for somebody who hardly moves, when it is `to` metres away or more and their partner can get there too. */
 const LAZY = { from: 1, to: 3.5, less: 0.5 };
 /** How comfortable a ball has to be before the stronger player takes it from the partner. */
@@ -236,7 +238,7 @@ const SAME_PLACE = 0.6;
 /** Closer to the middle of the court than this, in metres, a ball is on nobody's side. */
 const CENTRAL = 0.5;
 /** Seconds before the hitter can move again. */
-export const recoverDelay = (s: Stroke, c: Contact): number => s.recovery + 0.22 * c.rush + CRAFT.lunge.down * lungeOf(c);
+export const recoverDelay = (s: Stroke, c: Contact): number => s.recovery + 0.22 * c.rush + CRAFT.lunge.down * lungeOf(c) + (c.dive > 0 ? CRAFT.dive.down : 0);
 /** Seconds before the partner moves along. Pairs who know each other need less. */
 export const followDelay = (b: Body, chemistry: number, sense = 0): number => Math.max(b.delay, 0.27 - 0.2 * chemistry - CRAFT.sense.late * sense);
 /** Metres that somebody without much sense of position is off the right spot. Nobody is better than right. */
@@ -671,6 +673,7 @@ export class Rally {
     this.strokes++;
     this.hits[h]!++;
     if (this.history) this.remember(ch, c, flightSeed, serving ? serveBox.side : 0);
+    if (ctx.rules >= Rules.Thrown && !serving) flight.dare = this.dare();
     this.ball = this.steerable >= 0 ? { launch: { ...launch }, seed: flightSeed, side: serving ? serveBox.side : 0, heavy: stroke.heavy } : null;
 
     if (serving) {
@@ -1196,7 +1199,13 @@ export class Rally {
     rng.reseed(ball.seed);
     if (ball.side) serveBox.side = ball.side;
     simulate(flight, this.ctx.physics, 1 - teamOf(this.hitter), ball.launch, rng, ball.side ? serveBox : null);
+    if (this.ctx.rules >= Rules.Thrown && !ball.side) flight.dare = this.dare();
     return ball;
+  }
+
+  /** How much somebody has to feel like it to throw themselves at the ball in the air. It hangs on the rally alone, so the same ball always gets the same answer. */
+  private dare(): number {
+    return (hash(this.seed, this.strokes, 51) >>> 0) / 2 ** 32;
   }
 
   /** The one who had the ball cannot get there any more: their partner tries. */
@@ -1298,7 +1307,7 @@ export class Rally {
       const at = called === null ? this.ownLine(i, sent, lob && landDepth < SHORT_LOB) : line;
       const still = ctx.seats[i]!.manner?.still === true;
       // Alone at the back somebody has to be able to get to both corners.
-      const alone = at === BACK && sent !== BACK ? ALONE : 1;
+      const alone = i === mate && c.dive > 0 ? DOWN : at === BACK && sent !== BACK ? ALONE : 1;
       b.tx = Math.max(-4.2, Math.min(4.2, spotX(ctx, i, at, landX, crossed) * alone + (still ? 0 : wobble * (0.25 + lost * 2 + offOf(sense)))));
       b.ty = -dir * lineDepth(ctx, i, at, landX, crossed);
       this.stands[i] = at;

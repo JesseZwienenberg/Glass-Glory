@@ -97,6 +97,9 @@ const DATA: Record<Shot, ShotData> = {
   // Past the net: they reach over it and hook the ball back into it from the other side.
   hook: { pace: [5, 5.5], top: 0, side: 0, margin: 0, spread: 1, skill: [['touch', 1]], recovery: 0.3, read: 2, disguise: 0,
     targets: [[0, 0.06]], rough: [3, 30, 5] },
+  // Between the legs with the face to the net: from behind the knees, so it goes up before it goes anywhere, and nobody sees which way.
+  front: { pace: [10.5, 14], top: 0, side: 0, margin: 0.35, spread: 1.15, skill: [['touch', 1]], recovery: 0.34, read: 2, disguise: 0.6,
+    targets: [[-3.2, 6.6], [3.2, 6.6], [0, 6.4]] },
 };
 
 const smashed = (s: Shot): boolean => s === 'smash' || s === 'kick';
@@ -308,6 +311,7 @@ export const SPINS: Record<Shot, SpinDial> = {
   tapout: dial('slice', 0, -60, { tries: [] }),
   touch: dial('slice', 0, -60, { tries: [] }),
   hook: dial('slice', 0, -60, { tries: [] }),
+  front: dial('both', 0, 80, { back: -80 }),
 };
 /** The slice of a drop shot, on the dial of a drive. */
 export const DROP_SLICE = -Math.round((100 * SPINS.drop.usual * SPINS.drop.top) / SPINS.ground.back) / 100;
@@ -605,13 +609,13 @@ export interface Skills {
  */
 const SWING: Record<Shot, number> = {
   volley: 1, block: 1, smash: 0.75, kick: 0.75, bajada: 0.75, vibora: 0.75, serve: 0.7, ground: 0.7, return: 0.7, bandeja: 0.5, rulo: 0.5,
-  chiquita: 0, lob: 0, boast: 0, drop: 0, tweener: 0, sidewall: 0, tapout: 0.5, touch: 0, hook: 0,
+  chiquita: 0, lob: 0, boast: 0, drop: 0, tweener: 0, sidewall: 0, tapout: 0.5, touch: 0, hook: 0, front: 0,
 };
 
 /** How much faster a point of power makes every shot: most in a real swing, and less in a smash, which is a skill of its own. A ball that has to land softly gets nothing. */
 const MIGHT: Record<Shot, number> = {
   volley: 0.0035, block: 0.0015, smash: 0.0018, kick: 0.0018, bajada: 0.0035, vibora: 0.0025, serve: 0.003, ground: 0.004, return: 0.0035, bandeja: 0.002, rulo: 0.0015,
-  chiquita: 0, lob: 0, boast: 0, drop: 0, tweener: 0, sidewall: 0, tapout: 0, touch: 0, hook: 0,
+  chiquita: 0, lob: 0, boast: 0, drop: 0, tweener: 0, sidewall: 0, tapout: 0, touch: 0, hook: 0, front: 0,
 };
 /** And how much more of the spin that they mean to give a ball a point of spin gets on it. */
 const BRUSH = 0.006;
@@ -800,6 +804,10 @@ export function gauge(p: SimPlayer, c: Contact, rules: Rules = NOW): Contact {
     c.loose = Math.max(c.loose, lunge.wide * much);
     c.floats = lunge.up * much;
     c.rise = Math.max(c.rise, lunge.rise * much);
+    if (c.dive > 0) {
+      c.loose *= 1 + dials.dive.wide * c.dive;
+      c.floats += dials.dive.up;
+    }
   }
   if (rules >= Rules.Pinned && !c.served) {
     const { pinned } = dials;
@@ -1120,7 +1128,7 @@ export function paceOf({ spec, pace, far, through, extra, over }: Stroke, c: Con
   if (c.kind === Kind.Tap) v *= STEPPED_IN;
   // Without the time to swing, how fast it goes back is up to the ball and not to the arm.
   if (c.reflex > 0) v = mix(v, Math.min(v, CRAFT.reflex.pace + CRAFT.reflex.back * Math.max(0, c.speed - CRAFT.reflex.from)), c.reflex);
-  if (c.lunge > 0) v = mix(v, Math.min(v, CRAFT.lunge.pace), lungeOf(c));
+  if (c.lunge > 0) v = mix(v, Math.min(v, c.dive > 0 ? CRAFT.dive.pace : CRAFT.lunge.pace), lungeOf(c));
   return v;
 }
 
@@ -1379,6 +1387,7 @@ const DUG_RETURN = specs(['return', 'lob']);
 const PASSED = specs(['boast']);
 /** And for whoever has caught up with it, and likes to show off. */
 const BETWEEN_LEGS = specs(['tweener']);
+const WILLY = specs(['front']);
 /** For a smash that goes back over the net by itself: before it does, when they barely get to it, and once it has. */
 const TAPPED = specs(['tapout']);
 const TOUCHED = specs(['touch']);
@@ -1452,6 +1461,8 @@ function usualShots(c: Contact, isReturn: boolean): readonly ShotSpec[] {
       return PASSED;
     case Kind.Legs:
       return BETWEEN_LEGS;
+    case Kind.Front:
+      return WILLY;
     case Kind.Tap:
       return TAPPED;
     case Kind.Leap:

@@ -384,6 +384,8 @@ export class Flight {
   clipOn = 0;
   /** It was hit from outside the court, in a point with `Physics.guards`. */
   guarded = false;
+  /** How much somebody has to feel like it to dive for this ball, 0 to 1. Only the rally knows: whoever looks ahead sees nobody dive. */
+  dare = 1;
 }
 
 /** What the glass gives a ball that climbs it, in m/s, when it would give any other ball `plain`. */
@@ -968,6 +970,7 @@ export function simulate(out: Flight, ph: Physics, team: number, l: Launch, rng:
   out.clipT = Infinity;
   out.clip = 0;
   out.guarded = ph.guards && flags.outside;
+  out.dare = 1;
   B[3] = wx;
   B[4] = wy;
   B[5] = wz;

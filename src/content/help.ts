@@ -53,6 +53,7 @@ const WHEN: Partial<Record<Shot, string>> = {
   smash: 'For a short, high ball. From far back their glass makes it a gift.',
   drop: 'When they are both deep, and the ball is easy.',
   tweener: 'Back to the net, and straight over it.',
+  front: 'Face to the net, racket from behind. For the show, more than for the point.',
   tapout: 'A weak ball above the net. Close behind it is best.',
   touch: 'Nobody knows where it goes, but you may stay in the point.',
   hook: 'It counts once it has passed the net: it falls on their side.',

@@ -331,7 +331,7 @@ function judge(ctx: PointContext, team: number, c: Contact, s: Stroke, kind: Con
   // A por tres is worth a lot when it is as good as sure, and nothing extra when it is a gamble.
   F[21] = p * Math.max(0, reply.over + reply.home - 0.5);
 
-  let v = p * (shotWeights[spec.id]! + WEIGHTS.kind[kind]! + IN_THE_AIR[kind]!);
+  let v = p * (shotWeights[spec.id]! + WEIGHTS.kind[kind]! + IN_THE_AIR[kind]);
   const w = WEIGHTS.features[spec.family]!;
   for (let j = 0; j < FEATURE_COUNT; j++) v += w[j]! * F[j]!;
   if (ctx.rules >= Rules.Reflex) v += (FAMILIES[spec.family] === 'overhead' ? 0 : NO_TIME.theirs * q * reply.reflex) - NO_TIME.mine * p * c.reflex;
@@ -354,7 +354,7 @@ export const PUNISHED = { costs: 0.14, short: 5.6, deep: 6.8, green: 0.35, deepe
  * out of the air, and it is worth about ten points in a hundred less. Without this they let two out of five bounce that
  * they could have smashed, and lobbing every ball won three matches out of four.
  */
-const IN_THE_AIR = [0.06, 0.04, -0.025, 0, -0.05, 0, 0, 0, 0, 0, 0, 0];
+const IN_THE_AIR: Record<ContactKind, number> = { [Kind.Overhead]: 0.06, [Kind.Volley]: 0.04, [Kind.Ground]: -0.025, [Kind.Glass]: 0, [Kind.High]: -0.05, [Kind.Serve]: 0, [Kind.Outside]: 0, [Kind.Behind]: 0, [Kind.Legs]: 0, [Kind.Leap]: 0, [Kind.Over]: 0, [Kind.Tap]: 0, [Kind.Front]: 0 };
 
 /**
  * And what a ball is worth that leaves somebody no time: from close by at whoever is at the net. The fit is from before `Rules.Reflex`, when they had an answer to
@@ -658,12 +658,14 @@ function tacticBonus(ctx: PointContext, team: 0 | 1, idea: Idea, tx: number, con
 const { safe: SAFE, normal: NORMAL, bold: BOLD } = RISK_SPECS;
 
 /**
- * Whether somebody feels like it: a ball between the legs, now that they can. It is not weighed against a boast, because nobody does it for the
- * points. The answer hangs on the rally alone, so the same ball always gets the same one.
+ * Whether somebody feels like it: a ball between the legs, now that they can, with the back to the net or with the face to it. It is not weighed against a boast or a volley, because nobody does it for the
+ * points. The answer hangs on the rally alone, so the same ball always gets the same one. It is the kind of contact that they take then, or -1.
  */
-const showsOff = (r: Rally, { legs }: Seat): boolean => r.contacts[Kind.Legs]!.ok && (hash(r.seed, r.strokes, 7) >>> 0) / 2 ** 32 < DARES * legs.showy;
-/** How often somebody with all the flair in the world does. */
-const DARES = 0.5;
+const showsOff = (r: Rally, { legs }: Seat): number =>
+  r.contacts[Kind.Legs]!.ok && (hash(r.seed, r.strokes, 7) >>> 0) / 2 ** 32 < DARES.back * legs.showy ? Kind.Legs
+    : r.contacts[Kind.Front]!.ok && (hash(r.seed, r.strokes, 50) >>> 0) / 2 ** 32 < DARES.front * legs.fronts ? Kind.Front : -1;
+/** How often somebody with all the flair in the world does. A ball at the feet is not half as rare as one to run after. */
+const DARES = { back: 0.5, front: 0.1 };
 
 /** Shots that somebody really hits, so that hitting them harder says something. */
 const DRIVEN: ReadonlySet<Shot> = new Set<Shot>(['ground', 'return', 'bajada', 'volley', 'bandeja', 'vibora', 'smash', 'kick']);
@@ -755,7 +757,7 @@ export function decide(r: Rally, out: Choice, habit: Habit | null = null): Choic
   // For somebody in a groove the side matters as well.
   const groove = seat.flair !== null && seat.flair.same !== seat.flair.other;
 
-  const showing = !habit && showsOff(r, seat);
+  const showing = habit ? -1 : showsOff(r, seat);
   const missed = missesThem(r, team);
   /** How much they go by what they see at a second look, and how good the best option looked at the first. */
   const deep = sharp * SHARP.look;
@@ -780,7 +782,7 @@ export function decide(r: Rally, out: Choice, habit: Habit | null = null): Choic
   };
   for (let k = 0; k < KINDS; k++) {
     const c = r.contacts[k]!;
-    if (!c.ok || (k === Kind.Legs) !== showing) continue;
+    if (!c.ok || (showing < 0 ? k === Kind.Legs || k === Kind.Front : k !== showing)) continue;
     foresee(r, team, c.t, missed && k === Kind.Overhead);
     if (deep > 0) watch(r, c);
     const depth = Math.abs(c.y);

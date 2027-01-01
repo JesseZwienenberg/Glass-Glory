@@ -30,6 +30,7 @@ const WAY_NAMES: Record<ContactKind, string> = {
   [Kind.Leap]: 'Jump for it',
   [Kind.Over]: 'Over the net',
   [Kind.Tap]: 'Step in',
+  [Kind.Front]: 'At your feet',
 };
 
 /** The ways to take a ball that has gone by: off the own glass, or between the legs. */
@@ -78,7 +79,7 @@ const AT_ONCE = 20;
 /** How much less a ball comes to mind that leaves no time to do anything with it. */
 const HASTE = 0.4;
 /** Under a lob nobody waits until it is low enough for a volley, unless that is a lot easier. */
-const eased = (c: Contact): number => c.comfort * (1 - HASTE * c.reflex) * (c.kind === Kind.Legs ? NEVER : c.kind === Kind.Behind ? LAST : c.kind === Kind.Over ? FIRST : c.kind === Kind.Tap ? AT_ONCE : c.kind === Kind.Overhead && c.vz < FALLING ? 1.2 : 1);
+const eased = (c: Contact): number => c.comfort * (1 - HASTE * c.reflex) * (c.kind === Kind.Legs || c.kind === Kind.Front ? NEVER : c.kind === Kind.Behind ? LAST : c.kind === Kind.Over ? FIRST : c.kind === Kind.Tap ? AT_ONCE : c.kind === Kind.Overhead && c.vz < FALLING ? 1.2 : 1);
 
 /** One moment to take the ball, with everything I can do at that moment. */
 export interface Chance {

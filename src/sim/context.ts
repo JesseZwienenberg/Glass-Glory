@@ -146,7 +146,7 @@ export function seatOf(player: SimPlayer, index: number, mind: Mind, fatigue = 0
     alert: alertOf(player.attributes, q.smashDefence) * (1 - (manner?.rooted ?? 0)),
     taste,
     fatigue,
-    legs: legsWith(player, fatigue, flair, rules, q, manner),
+    legs: legsWith(player, fatigue, pressure, flair, rules, q, manner),
     strain: strainWith(player.attributes, fatigue, pressure, flair, rules) * moodOf(manner, course, hot),
     // A step towards the backhand side, so more balls arrive on the forehand.
     homeX: facing(teamOf(index)) * ((index % 2 === 0 ? -1 : 1) * (2.45 - 0.08 * claim) - (player.leftHanded ? -0.15 : 0.15)),
@@ -161,8 +161,16 @@ const EAGER = { by: 0.25, most: 0.9, least: -0.4 };
 
 /** What somebody who is known for it has more of a master's way with a weak ball that hangs over the net, and how much sooner they see it. */
 const SURE = { leaps: 0.5, sooner: 0.6 };
+/**
+ * How often somebody dives for a ball that is too far for a long step, as a share of those balls: `plain` for anybody at level 0, and with `tired` legs or as somebody of level 8 (`green`) that share of it less. Whoever has flair, whoever runs for
+ * everything (`Legs.eager`) and everybody on a point that matters does it that much more often, and somebody who hardly runs (`Manner.rooted`) hardly ever.
+ */
+const DARING = { plain: 0.32, showy: 0.25, eager: 0.25, big: 0.35, tired: 0.5, green: 0.6, rooted: 0.8 };
+const daresTo = (legs: Seat['legs'], p: SimPlayer, fatigue: number, pressure: number, m: Manner | null): number =>
+  (DARING.plain + DARING.showy * legs.showy + DARING.eager * Math.max(0, legs.eager) + DARING.big * pressure) *
+  (1 - DARING.tired * fatigue) * (1 - DARING.green * Math.max(0, Math.min(1, greenOf(p.attributes)))) * (1 - DARING.rooted * (m?.rooted ?? 0));
 /** The legs of a player, and what they dare to do with them. */
-const legsWith = (p: SimPlayer, fatigue: number, flair: Flair | null, rules: Rules, q: Qualities, m: Manner | null): Seat['legs'] => {
+const legsWith = (p: SimPlayer, fatigue: number, pressure: number, flair: Flair | null, rules: Rules, q: Qualities, m: Manner | null): Seat['legs'] => {
   const legs = legsOf(p.attributes, fatigue, flair, rules, q.legs);
   if (rules >= Rules.Legs) legs.showy = flairIn(p);
   if (rules >= Rules.Tap) [legs.leap, legs.wonder] = [leapOf(p.attributes, rules), WONDER.now];
@@ -174,6 +182,10 @@ const legsWith = (p: SimPlayer, fatigue: number, flair: Flair | null, rules: Rul
     legs.bold = m.runsOut;
     legs.taps *= 1 - SURE.sooner * m.taps;
     legs.nimble = Math.max(legs.nimble, m.nimble);
+  }
+  if (rules >= Rules.Thrown) {
+    legs.fronts = legs.showy;
+    legs.dives = daresTo(legs, p, fatigue, pressure, m);
   }
   return legs;
 };
@@ -187,7 +199,7 @@ const strainWith = (a: Attributes, fatigue: number, pressure: number, flair: Fla
 /** Updates what changes from point to point. */
 export function refreshSeat(s: Seat, fatigue: number, pressure: number, course: Course = HALFWAY): void {
   s.fatigue = fatigue;
-  s.legs = legsWith(s.player, fatigue, s.flair, s.skills.rules, qualitiesOf(s.player, s.skills.rules), s.manner);
+  s.legs = legsWith(s.player, fatigue, pressure, s.flair, s.skills.rules, qualitiesOf(s.player, s.skills.rules), s.manner);
   s.hot = heatOf(s.manner, course, teamOf(s.index));
   s.strain = strainWith(s.player.attributes, fatigue, pressure, s.flair, s.skills.rules) * moodOf(s.manner, course, s.hot);
 }
