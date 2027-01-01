@@ -8,12 +8,12 @@ import { facing, teamOf } from '../src/sim/court.ts';
 import { NOW, Rules } from '../src/sim/craft.ts';
 import { RICOCHET, ricochet, ricochetOf } from '../src/sim/physics.ts';
 import { makePlayer, mindOf } from '../src/sim/players.ts';
-import { decide } from '../src/sim/policy.ts';
+import { SHARP, decide } from '../src/sim/policy.ts';
 import { perfectFlight } from '../src/sim/preview.ts';
 import { Rally, newChoice, type Choice } from '../src/sim/rally.ts';
-import { SPINS, strokeOf } from '../src/sim/shots.ts';
+import { SPINS, paceOf, strokeAt, strokeOf } from '../src/sim/shots.ts';
 
-interface Hit { shot: string; power: number; kmh: number; from: number; won: boolean; once: boolean }
+interface Hit { shot: string; power: number; pace: number; kmh: number; from: number; won: boolean; once: boolean }
 /** High balls that somebody has the time for, from `from` to `to` metres from the net, and what computer players do with them. `own` sees them before that. */
 function chances(rating: number, points: number, from: number, to: number, rules: Rules = NOW, own?: (r: Rally) => void): Hit[] {
   const out: Hit[] = [];
@@ -31,7 +31,7 @@ function chances(rating: number, points: number, from: number, to: number, rules
       const chance = c.kind === Kind.Overhead && c.unready < 0.3 && far >= from && far < to;
       if (chance) own?.(r);
       const { vx, vy, vz } = perfectFlight(r, ch);
-      if (chance) mine.push({ hit: { shot: ch.shot, power: ch.power ?? 0, kmh: 3.6 * Math.hypot(vx[0]!, vy[0]!, vz[0]!), from: far, won: false, once: false }, team, stroke: r.strokes });
+      if (chance) mine.push({ hit: { shot: ch.shot, power: ch.power ?? 0, pace: paceOf(strokeAt(ctx.seats[r.hitter]!.skills, ch, c), c), kmh: 3.6 * Math.hypot(vx[0]!, vy[0]!, vz[0]!), from: far, won: false, once: false }, team, stroke: r.strokes });
       r.play(ch);
     }
     for (const { hit, team, stroke } of mine) {
@@ -90,6 +90,18 @@ describe('a level 0 really close to the net', () => {
 test('further back a kick is still the one to choose', () => {
   const all = chances(0, 900, 4.5, 6);
   expect(all.filter((h) => h.shot === 'kick').length).toBeGreaterThan(flat(all).filter((h) => h.power > 0.5).length * 2);
+});
+
+test('who cannot hit it hard enough to fly home plays a kick, since `Rules.Knows`', () => {
+  const [now, before] = [Rules.Knows, Rules.Everywhere].map((rules) => chances(2, 1100, 0, 3, rules)) as [Hit[], Hit[]];
+  const hards = (all: Hit[]): Hit[] => flat(all).filter((h) => h.power > 0.6);
+  // Between these two a flat one comes off the glass too low to fly over anybody, and too high to drop dead.
+  const half = (all: Hit[]): number => share(hards(all), (h) => h.pace > SHARP.flat.slow[1]! && h.pace < SHARP.flat.fast[0]!) * hards(all).length / all.length;
+  expect(half(before)).toBeGreaterThan(0.08);
+  expect(half(now)).toBeLessThan(0.4 * half(before));
+  expect(share(now, (h) => h.shot === 'kick')).toBeGreaterThan(share(before, (h) => h.shot === 'kick') + 0.1);
+  // And whoever can, still does.
+  expect(share(now, (h) => h.shot === 'smash')).toBeGreaterThan(0.2);
 });
 
 test('is faster for everybody, but only flies back for who hits it hard enough from close enough', () => {

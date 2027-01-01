@@ -199,9 +199,11 @@ export const Rules = {
    * see `DIVES` and `FRONT` in `contact.ts`.
    */
   Thrown: 83,
+  /** Computer players know what their boast and their flat smash are worth. A boast gives the others topspin for a kick, so somebody who has the ball in front of them plays fewer: see `SPOILS`. And a flat smash that is only nearly hard enough to fly home sits up for the others, so whoever can't hit it that hard plays a kick: see `SHARP.flat`. */
+  Knows: 84,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
-export const NOW: Rules = Rules.Thrown;
+export const NOW: Rules = Rules.Knows;
 
 /** The average attribute of a level 8 and of the very best, a level 0. */
 const NOVICE = 41;

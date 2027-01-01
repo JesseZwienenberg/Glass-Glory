@@ -1022,6 +1022,7 @@ One line each: what was chosen, and why.
 - **Only from close to the net**, by how fast it still is when it gets there. So nobody has to be told where it works, and further back a kick is still the better one.
 - **After the point the turf holds it a bit more than a kick** (`HOLDS` in `film.ts`, only for the eye): it comes home a bit faster and deeper, and one in eight rolled on into the smasher's own back glass. Now that is one in 100.
 - **The best are nudged towards it** (`SHARP.flat`): a kick from there wins as much, and then they would go on choosing that. Jesse wants to see flat ones.
+- **Whether computer players like a flat smash goes by how hard they hit it, not by their level** (`Rules.Knows`): a strong smasher of level 3 may do what an average one shouldn't, and the one that is only nearly hard enough is as bad for a level 1 as for a level 4.
 - **On my screen it stands ready within 3 metres of the net**, where a kick home did. It wins 92 to 98 points in 100 there at level 0 and a kick home 99, and it is what Jesse wants to see there.
 - **A foot that is late in a sprint gets a fixed place to come down** (`LATE` in `feet.ts`): once in 30,000 steps it ran along with the body for more than a second and never touched the ground.
 - **A hand turns over along the forearm and bends apart from that** (`turnOver` in `pose.ts`): half a turn taken the shortest way can go through a wrist that is bent double, as it did once in 500 high fives. A limit on the wrist alone would have left the hand standing still halfway.
@@ -1059,6 +1060,8 @@ One line each: what was chosen, and why.
 - **It shows in what the ball does at the glass** and not only in the number: a kick had all the topspin that the glass minds already, so without `KICK.lent` a third more of it did next to nothing.
 - **The words say it, and no new button**: with such a ball the line under the bar names the spin of their boast, also for a flat smash that leaves it unused.
 - **The weights of the AI were not trained again**: one ball in a hundred is another one, and new weights lost every time that they met the old ones. What they misjudged about it is one number (`SPUN`).
+- **They boast less when the ball is still in front of them, and not less when they have been passed** (`SPOILS`, `Rules.Knows`): a fresh test found that a boast at levels 1 to 4 now wins less than the other shots there are. A save off the own back glass would win a bit more as something else too, but Jesse asked for those saves (29 December and 1 January), so they stay.
+- **"Hit well, ..." in the lines about a smash that flies home or out**: they come from a ball that is hit just right, and of those shots 92 in 100 leave the court at level 0 but 48 at level 4.
 
 ## The arenas of Premier Padel (1 January)
 
