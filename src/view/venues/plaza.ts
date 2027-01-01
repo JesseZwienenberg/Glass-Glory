@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { world } from '../fx.ts';
-import { barBetween, benches, fairyLights, floor, folds, halos, lettering, palm, people, Place, Props, sign, steps, turfTexture } from './kit.ts';
+import { barBetween, fairyLights, floor, folds, halos, lettering, palm, people, Place, Props, sign, steps, turfTexture } from './kit.ts';
 import { nextDoor } from './next-door.ts';
 import { partOf } from '../solids.ts';
 import type { Watcher } from '../watchers.ts';
@@ -135,7 +135,6 @@ export function plaza(): Venue {
   palm(lit, -7.2, 13.1, 2.3, 4);
   palm(lit, -1.6, 13.4, 2.2, 12);
   palm(lit, 8.9, 12.9, 2.1, 6);
-  benches(lit, '#8d6d44', '#0f1013');
 
   // Banners, each on two cords from a beam.
   const BANNERS = [[4.4, 7.6, -17, 4.6], [-9.6, 8, -24, 4.2], [-5.6, 7.9, 23, 4.8], [7.6, 7.9, 23, 4.8]] as const;

@@ -121,7 +121,7 @@ describe('the walk after a point', () => {
     }
   });
 
-  test('goes to the next places, or through the opening beside the net to the benches', () => {
+  test('goes to the next places, or through the opening beside the net to their seats', () => {
     const p = step();
     for (const { f, walk } of walks) for (const seat of SEATS) {
       walk.at(seat, walk.ends(seat) + 1, p);
@@ -136,7 +136,7 @@ describe('the walk after a point', () => {
     }
   });
 
-  test('to the benches never goes along right beside the net, with the racket in it', () => {
+  test('to the seats never goes along right beside the net, with the racket in it', () => {
     const at = step();
     let walks = 0;
     for (const film of matches.flatMap((m) => m.slice(0, -1))) {

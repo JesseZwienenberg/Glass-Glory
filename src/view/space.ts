@@ -1,8 +1,3 @@
-/**
- * Where the benches of the players stand: near the corners and against the glass, so that whoever runs after a ball there goes around one side of them (`gate.ts`). The rest of
- * the floor beside the court has to stay free. In metres from the middle, and how broad and how long they are.
- */
-export const BENCH = { x: 5.45, z: 8.1, wide: 0.48, long: 2.4 } as const;
 /** From court coordinates (x across, y along, z up) to the scene (x across, y up, z towards us). */
 export interface P2 { x: number; z: number }
 export interface P3 { x: number; y: number; z: number }

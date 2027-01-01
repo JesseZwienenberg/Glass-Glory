@@ -3,7 +3,6 @@ import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { describe, expect, test } from 'vitest';
 import { shared } from '../src/view/fx.ts';
-import { BENCH } from '../src/view/space.ts';
 import { ahoy } from '../src/view/venues/ahoy.ts';
 import { SHEET } from '../src/view/venues/stands.ts';
 import './on-disk.ts';
@@ -67,17 +66,6 @@ describe('Rotterdam Ahoy', () => {
       venue.group.updateMatrixWorld(true);
       const board = meshes.find((m) => (m.material as THREE.MeshBasicMaterial).map?.wrapT === THREE.RepeatWrapping && m.parent?.parent === venue.group && !venue.ends.includes(m.parent as THREE.Group))!;
       expect(new THREE.Box3().setFromObject(board).min.z).toBeGreaterThan(10);
-    }
-  });
-
-  test('no name on the floor lies under a bench', () => {
-    const names = meshes.filter((m) => m.position.y === -0.012);
-    expect(names).toHaveLength(6);
-    for (const m of names) {
-      const b = new THREE.Box3().setFromObject(m);
-      for (const x of [-BENCH.x, BENCH.x]) for (const z of [-BENCH.z, BENCH.z]) {
-        expect(b.min.x > x + 0.25 || b.max.x < x - 0.25 || b.min.z > z + 1.25 || b.max.z < z - 1.25).toBe(true);
-      }
     }
   });
 

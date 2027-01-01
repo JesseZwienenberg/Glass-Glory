@@ -6,7 +6,6 @@ import { glowTexture, world } from '../fx.ts';
 import { shaded } from '../lamplight.ts';
 import type { Stuff } from '../../match/loose.ts';
 import { END, Solids, endBit, lampBit, partOf, type End } from '../solids.ts';
-import { BENCH } from '../space.ts';
 import { watchers, type Watcher } from '../watchers.ts';
 
 /** Where the lamps of a court next door belong that stands beside ours: with that court, although they hang a little past the end of ours. */
@@ -213,18 +212,6 @@ export function palm(lit: Props, x: number, z: number, tall: number, seed = 5, b
     leaf.rotateX(0.25 + 0.35 * rnd()).rotateY(i * 2.4 + rnd()).translate(x, 0.45 + tall * 0.5, z);
     lit.of('leaves', () => lit.add(leaf, i % 3 ? '#3f7a3a' : '#5c9444', (_x, y) => 0.65 + 0.35 * Math.min(1, y / (tall + 0.4))));
   }
-}
-
-/** A place to sit beside the court, for two: a plank on two blocks. */
-function bench(lit: Props, x: number, z: number, long: number, plank: string, blocks: string): void {
-  lit.whole(() => {
-    lit.box(x, 0.47, z, BENCH.wide, 0.07, long, plank);
-    for (const s of [-1, 1]) lit.box(x, 0.22, z + s * (long / 2 - 0.2), 0.46, 0.44, 0.36, blocks);
-  });
-}
-/** Two for each side of the court, on either side of the net. */
-export function benches(lit: Props, plank: string, blocks: string): void {
-  for (const x of [-BENCH.x, BENCH.x]) for (const z of [-BENCH.z, BENCH.z]) bench(lit, x, z, BENCH.long, plank, blocks);
 }
 
 /** Wide steps to sit on, `rows` of them, with the lowest in front. They look at negative z. */
