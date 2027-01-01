@@ -471,13 +471,13 @@ The rulo is left as it is: at full power it wins 63 from far back at level 0, 18
 
 - **They know where it has to go** (`ANGLED`). One of the others runs in for an overhead (`DASH`, `RUSH`), and it is the one across the court, so a víbora deep into that corner goes right into their racket: it wins 35 to 40 points in 100 then. Short and wide, 3.6 metres from the net and 4.3 from the middle, it goes past them into the fence, and wins 50 to 57, about as much as what they chose themselves. With nobody running in it is the better one as well (about 50 against 33). Nobody thought of it, because computer players only aimed at 6 metres and deeper.
 - **They play it more often** (`CROSS`). By itself that aim brought it to 28 in 100 at level 0, but only to 9 at level 2. Now it counts a bit more for them when there is no real chance, and a smash a bit less. It fades from a level 3 on, because it takes skill, and from 6.6 metres back, because a víbora is for closer to the net than that.
-- **Never twice to the same spot** (`VARIED`, `Rules.Varied`). With that one aim 85 of 100 víboras went to exactly the same place at level 0, about 14 in a match. Everything from 3.5 to 4.6 metres wide and from 2.4 to 4.4 deep wins about as much at level 0, and half a metre further inside at level 3, so now they pick a new spot in there for every ball: 6 in 100 go to the same one. It costs them nothing (49.9, 49.9, 50.2 and 50.1 points in 100 against the same pair with one spot at levels 0, 2, 3 and 4). At levels 2 to 4 they play a few more of them, because there 4.3 metres was a bit too close to the fence.
+- **Never twice to the same spot** (`VARIED`, `Rules.Varied`). With that one aim 85 of 100 víboras went to exactly the same place at level 0, about 14 in a match. Everything from 3.5 to 4.6 metres wide and from 2.4 to 4.4 deep wins about as much at level 0, and half a metre further inside at level 3, so now they pick a new spot in there for every ball: 6 in 100 go to the same one. It costs them next to nothing (49.7, 49.9, 50.3 and 50.1 points in 100 against the same pair with one spot at levels 0, 2, 3 and 4). At levels 2 to 4 they play a few more of them, because there 4.3 metres was a bit too close to the fence.
 
 | Overheads without a real chance (`chanceOf` below 0.25), before / now | Level 0 | Level 1 | Level 2 | Level 3 | Level 4 | Level 6 |
 | --- | --- | --- | --- | --- | --- | --- |
-| In 100 points | 47 / 52 | 57 / 60 | 71 / 72 | 76 / 83 | 85 / 99 | 88 / 122 |
-| Of 100 a víbora across the court | 5 / 44 | 3 / 40 | 1 / 39 | 0 / 38 | 0 / 31 | 0 / 7 |
-| Of 100 a kick or a smash | 59 / 38 | 66 / 44 | 75 / 46 | 82 / 50 | 87 / 58 | 88 / 82 |
+| In 100 points | 47 / 52 | 57 / 61 | 71 / 74 | 76 / 80 | 85 / 95 | 88 / 124 |
+| Of 100 a víbora across the court | 5 / 42 | 3 / 38 | 1 / 37 | 0 / 32 | 0 / 25 | 0 / 5 |
+| Of 100 a kick or a smash | 59 / 41 | 66 / 47 | 75 / 50 | 82 / 58 | 87 / 66 | 88 / 85 |
 | Points in 100 against the same pair without all this | 50.2 | 50.2 | 50.0 | 50.1 | 50.0 | 50.1 |
 
 Of all overheads that is 19 to 22 in 100 at levels 0 to 4 instead of 2 or less. There are more of these balls now because a pair at the net stays there more often (`Rules.Stays`, `Rules.Holds`). What is a real chance is smashed as before (91 to 95 in 100), and who runs in is as before too. A smash wins 74 points in 100 at level 0 instead of 72, because the hopeless ones are gone. Rallies are a bit shorter (8.3 strokes instead of 8.7 at level 0), and the four pairs of the friendlies are still an even match.
