@@ -56,6 +56,8 @@ const ROOM = 1.3;
 const TOUCH = 0.75;
 /** Whoever goes no faster than this stays where they are. */
 const STANDS = 0.3;
+/** Metres from the net in which there is no room for somebody else between whoever stands there and the net. */
+const BY_NET = 2.1;
 /** Nobody steps closer to somebody else than this. */
 const BODY = 0.45;
 /** Metres from a corner of the way at which the next part begins. */
@@ -210,7 +212,9 @@ function stride(p: Step & { at: number }, t: number, w: Way, mate: Step): void {
     const meets = clamp(-(vx * dx + vz * dz) / (off * Math.max(0.1, pace)), 0, 1);
     // Whoever goes the same way lets the one in front go first. Everybody else keeps to the right, so two who meet go around each other.
     const behind = vx * mate.vx + vz * mate.vz > 0.4;
-    const aside = behind ? 0 : meets * smooth((ROOM - off) / (ROOM - TOUCH)) * 1.3;
+    // Around somebody who stands close to the net they go on the side of the court, because between the two there is no room for a racket.
+    const right = !tight && Math.hypot(mate.vx, mate.vz) < STANDS && Math.abs(mate.z) < BY_NET ? Math.sign(vx * p.z) || 1 : 1;
+    const aside = behind ? 0 : right * meets * smooth((ROOM - off) / (ROOM - TOUCH)) * 1.3;
     const long = behind ? 1 + 2.5 * meets * smooth((1.05 - off) / 0.4) : Math.hypot(1, aside);
     const apart = clamp((TOUCH - off) / 0.3, 0, 1) * 0.9;
     const straight = vz;

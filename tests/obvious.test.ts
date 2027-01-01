@@ -121,7 +121,9 @@ describe('a point that is clearly over before the ball is dead', () => {
   });
 
   test('or one with a ball that leaves the court while nobody goes after it, as soon as it is over the fence', () => {
-    const [letGo, chased] = [leaves.filter((f) => f.over!.early !== undefined), leaves.filter((f) => f.over!.early === undefined)];
+    // A soft one that is on the floor right after it went through the gate is over before anybody can be glad early, or run.
+    const time = (f: Film): number => f.over!.at - f.strokes.at(-1)!.at - f.strokes.at(-1)!.path.out!.t;
+    const [letGo, chased] = [leaves.filter((f) => f.over!.early !== undefined), leaves.filter((f) => f.over!.early === undefined && time(f) > 0.5)];
     expect(letGo.length).toBeGreaterThan(15);
     expect(chased.length).toBeGreaterThan(8);
     for (const f of letGo) {

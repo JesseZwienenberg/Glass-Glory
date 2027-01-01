@@ -188,8 +188,9 @@ test('after a smash home that nobody gets, nobody runs back for it once it is ov
 describe('a pair whose lob is about to be smashed', () => {
   test('sends one of them to the net before the smash, and the other one stays at the back', () => {
     const n = { smashed: 0, one: 0, both: 0 };
-    for (const { r, ch } of moments(0, 500)) {
-      if (r.incoming !== 'lob' || ch.shot !== 'kick' || !easy(r, 5.8)) continue;
+    for (const { r, ch } of moments(0, 700)) {
+      // With topspin, or flat and hard from really close to the net.
+      if (r.incoming !== 'lob' || !(ch.shot === 'kick' || (ch.shot === 'smash' && ch.power! >= 0.5)) || !easy(r, 5.8)) continue;
       const c = r.contacts[Kind.Overhead]!;
       const first = 2 * (1 - teamOf(r.hitter));
       const pair = [first, first + 1].map((i) => ({ i, then: r.later[i] }));

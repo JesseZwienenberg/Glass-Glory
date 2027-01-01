@@ -508,6 +508,16 @@ function flip(m: THREE.Matrix4): void {
 /** How far `q` turns around its own y axis. */
 const twistOf = (q: THREE.Quaternion): number => wrap(2 * Math.atan2(q.y, q.w));
 const TURN = V(0, 1, 0);
+/**
+ * Takes a hand, as its forearm sees it, this `share` of the way to how it is in `to`. It turns over along the forearm and bends apart from that: the shortest way for half a turn can be to fold it back onto the arm. Changes both.
+ */
+function turnOver(hand: THREE.Quaternion, to: THREE.Quaternion, share: number): void {
+  const [from, until] = [twistOf(hand), twistOf(to)];
+  hand.multiply(turn.setFromAxisAngle(TURN, -from));
+  to.multiply(turn.setFromAxisAngle(TURN, -until));
+  hand.slerp(to, share).multiply(turn.setFromAxisAngle(TURN, from + wrap(until - from) * share));
+}
+const turn = new THREE.Quaternion();
 /** How far the skin of an arm goes along with a turn of `r`. Half a turn to the left is half a turn to the right as well, so near there it goes back. */
 const skinOf = (r: number): number => r * (1 - smooth((Math.abs(r) - 2.3) / (Math.PI - 2.3)));
 
@@ -1338,16 +1348,22 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
     orient(tmp.m, elbow, j.up.subVectors(elbow, wrist), front);
     Qs.fore.setFromRotationMatrix(tmp.m);
     Qs.hand.copy(Qs.fore).multiply(l.hand);
-    if (turned) Qs.hand.slerp(tmp.q.setFromRotationMatrix(turned), much);
     // On its way up for a high five a hand turns over like a hand, also when that is half a turn.
     if (side > 0 && clap > 0) {
-      const now = Qs.d.copy(Qs.fore).invert().multiply(Qs.hand);
+      const now = Qs.d.copy(l.hand);
+      if (turned) turnOver(now, tmp.q.copy(Qs.fore).invert().multiply(tmp.r.setFromRotationMatrix(turned)), much);
       const was = p.palm ? tmp.q.fromArray(p.palm) : now;
       const [by, most] = [was.angleTo(now), CLAP.turns * p.dt];
-      if (by > most) now.copy(was.slerp(now, most / by));
+      if (by > most) {
+        turnOver(was, now, most / by);
+        now.copy(was);
+      }
       p.palm = [now.x, now.y, now.z, now.w];
       Qs.hand.copy(Qs.fore).multiply(now);
-    } else if (side > 0) p.palm = null;
+    } else {
+      if (turned) Qs.hand.slerp(tmp.q.setFromRotationMatrix(turned), much);
+      if (side > 0) p.palm = null;
+    }
     Qs.d.copy(Qs.fore).invert().multiply(Qs.hand).multiply(tmp.q.copy(l.hand).invert());
     const wind = skinOf(twistOf(Qs.d));
     set(F, tmp.m.makeRotationFromQuaternion(tmp.q.copy(Qs.fore).multiply(tmp.r.setFromAxisAngle(TURN, wind * 0.2))).setPosition(elbow));
