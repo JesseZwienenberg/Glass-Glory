@@ -63,8 +63,9 @@ describe('a body on court', () => {
   /** Points of good players, who begin with a stroke long before the ball is there. */
   const good = reel.filter((_, i) => i % 4 === 0).map((f): Film => ({ ...f, green: [0, 0, 0, 0] }));
 
-  /** Goes through some of the films as the screen does. */
-  function watch(each: (seat: number, t: number, f: Film, ball: { x: number; y: number; z: number }) => void, longer = 0, some = shown): void {
+  type Look = (seat: number, t: number, f: Film, ball: { x: number; y: number; z: number }) => void;
+  /** Goes through some of the films as the screen does, until so many seconds after the point. */
+  function watch(each: Look, longer: number, some: readonly Film[]): void {
     const dt = 1 / 60;
     for (const f of some) {
       for (let t = f.strokes[0]!.at - 1; t < f.over!.at + longer; t += dt) {
@@ -75,26 +76,62 @@ describe('a body on court', () => {
       }
     }
   }
+  /**
+   * Films that are shown once, for every test that has something to look at in them: moving four bodies takes by far the most time. `see` is a test: `look` gets
+   * every moment, until `longer` seconds after the point, and `check` says afterwards what it has to have seen.
+   */
+  function showing(some: readonly Film[], longest = 0): (name: string, look: Look, check: () => void, longer?: number) => void {
+    const all: { look: Look; longer: number; wrong?: unknown }[] = [];
+    let done = false;
+    const show = (): void => {
+      if (done) return;
+      done = true;
+      watch((seat, t, f, ball) => {
+        for (const one of all) {
+          if (one.wrong || t >= f.over!.at + one.longer) continue;
+          // What one of them finds wrong is a fault of that test only.
+          try {
+            one.look(seat, t, f, ball);
+          } catch (wrong) {
+            one.wrong = wrong;
+          }
+        }
+      }, longest, some);
+    };
+    return (name, look, check, longer = 0) => {
+      const one: (typeof all)[number] = { look, longer };
+      all.push(one);
+      test(name, () => {
+        show();
+        if (one.wrong) throw one.wrong;
+        check();
+      });
+    };
+  }
+  const see = showing(shown, 2.4);
+  const seeGood = showing(good);
   const share = (list: readonly boolean[]): number => list.filter(Boolean).length / list.length;
 
-  test('looks over at the other pair while its partner serves', () => {
+  {
     const over: boolean[] = [];
-    watch((seat, t, f) => {
+    see('looks over at the other pair while its partner serves', (seat, t, f) => {
       const { hitter, at } = f.strokes[0]!;
       if (seat !== (hitter ^ 1) || t > at + 0.1) return;
       const { turn, gaze } = troupe.actors[seat]!.puppet;
       over.push(Math.abs(turn) < 0.6 && Math.abs(turn + gaze) < 0.8);
+    }, () => {
+      expect(over.length).toBeGreaterThan(500);
+      expect(share(over)).toBe(1);
     });
-    expect(over.length).toBeGreaterThan(500);
-    expect(share(over)).toBe(1);
-  });
+  }
 
-  test('turns to a ball that it may hit, all the way around when that goes by to the glass', () => {
+  // All films count here. It is one test for every third of them, because together they take too long on a slow machine.
+  for (const [third, seeThird] of [see, showing(reel.filter((_, i) => i % 3 === 1)), showing(reel.filter((_, i) => i % 3 === 2))].entries()) {
     const seen: boolean[] = [];
     const around: boolean[] = [];
     // How long each of them has been waiting for this ball.
     const since = [0, 0, 0, 0];
-    watch((seat, t, f, ball) => {
+    seeThird(`turns to a ball that it may hit, all the way around when that goes by to the glass (${third + 1} of 3)`, (seat, t, f, ball) => {
       const { cue, puppet } = troupe.actors[seat]!;
       if (!cue.keen) since[seat] = t;
       const dx = ball.x - cue.x;
@@ -104,16 +141,17 @@ describe('a body on court', () => {
       seen.push(Math.abs(wrap(to - puppet.turn - puppet.gaze)) < 0.6);
       // The ball is on the side of their own glass.
       if (Math.abs(wrap(to)) > 2.2) around.push(Math.abs(wrap(to - puppet.turn)) < 1.6);
-    }, 0, reel);
-    expect(share(seen)).toBeGreaterThan(0.95);
-    expect(around.length).toBeGreaterThan(300);
-    expect(share(around)).toBeGreaterThan(0.85);
-  });
+    }, () => {
+      expect(share(seen)).toBeGreaterThan(0.95);
+      expect(around.length).toBeGreaterThan(100);
+      expect(share(around)).toBeGreaterThan(0.85);
+    });
+  }
 
-  test('keeps its face to a ball that comes back from its own glass, until just before the hit', () => {
+  {
     const off: number[] = [];
     const face = new THREE.Vector3();
-    watch((seat, t, f, ball) => {
+    seeGood('keeps its face to a ball that comes back from its own glass, until just before the hit', (seat, t, f, ball) => {
       const { cue, figure } = troupe.actors[seat]!;
       const s = f.strokes.find((x) => x.hitter === seat && x.at > t);
       if (!s || s.at - t > 0.9 || s.at - t < 0.15 || s.contact.walls < 1) return;
@@ -123,17 +161,18 @@ describe('a body on court', () => {
       if (Math.abs(wrap(to - baseYaw(seat))) < 1.75 || Math.hypot(dx, dz) < 0.6) return;
       face.set(0, 0, 1).transformDirection(figure.bones[B.head]!.matrixWorld);
       off.push(Math.abs(wrap(to - Math.atan2(face.x, face.z))));
-    }, 0, good);
-    expect(off.length).toBeGreaterThan(300);
-    expect(share(off.map((x) => x < 1))).toBeGreaterThan(0.9);
-  });
+    }, () => {
+      expect(off.length).toBeGreaterThan(300);
+      expect(share(off.map((x) => x < 1))).toBeGreaterThan(0.9);
+    });
+  }
 
-  test('keeps the arms out of the belly while the shoulders turn after a ball', () => {
+  {
     const [low, high, elbow, hand, at] = [0, 0, 0, 0, 0].map(() => new THREE.Vector3()) as [THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3];
     const [trunk, near] = [new THREE.Line3(), new THREE.Vector3()];
     const inside: number[] = new Array(8).fill(0);
     let long = 0;
-    watch((seat) => {
+    seeGood('keeps the arms out of the belly while the shoulders turn after a ball', (seat) => {
       const { bones } = troupe.actors[seat]!.figure;
       const where = (bone: number, to: THREE.Vector3): THREE.Vector3 => to.setFromMatrixPosition(bones[bone]!.matrixWorld);
       trunk.set(where(B.pelvis, low).lerp(where(B.chest, high), 0.2), high);
@@ -145,16 +184,17 @@ describe('a body on court', () => {
         // Longer than 0.15 seconds.
         if (inside[seat * 2 + i] === 10) long++;
       });
-    }, 0, good);
-    // It was 13 when only the shoulders turned.
-    expect(long).toBeLessThan(9);
-  });
+    }, () => {
+      // It was 13 when only the shoulders turned.
+      expect(long).toBeLessThan(9);
+    });
+  }
 
-  test('stays turned to the net for a ball that is for somebody else', () => {
+  {
     const open: boolean[] = [];
     let [taken, free] = [0, 0];
     const since = [0, 0, 0, 0];
-    watch((seat, t, f) => {
+    see('stays turned to the net for a ball that is for somebody else', (seat, t, f) => {
       const { cue, puppet } = troupe.actors[seat]!;
       if (cue.keen || f.strokes.some((s) => s.hitter === seat && t > s.at - 0.75 && t < s.at + 0.6)) since[seat] = t;
       else if (t - since[seat]! > 0.6) {
@@ -163,33 +203,35 @@ describe('a body on court', () => {
         if (Math.hypot(cue.vx, cue.vz) < 2) open.push(Math.abs(wrap(puppet.turn)) < 1.4);
       }
       if (cue.keen) taken++;
+    }, () => {
+      expect(share(open)).toBeGreaterThan(0.97);
+      // Most of the time a ball is not for you.
+      expect(taken / (taken + free)).toBeLessThan(0.5);
     });
-    expect(share(open)).toBeGreaterThan(0.97);
-    // Most of the time a ball is not for you.
-    expect(taken / (taken + free)).toBeLessThan(0.5);
-  });
+  }
 
-  test('tries for a ball that comes by, with the racket towards it', () => {
+  {
     let tries = 0;
     let near = 0;
-    watch((seat, _t, _f, ball) => {
+    see('tries for a ball that comes by, with the racket towards it', (seat, _t, _f, ball) => {
       const { cue, puppet } = troupe.actors[seat]!;
       if (puppet.stretch < 0.5) return;
       tries++;
       if (Math.hypot(ball.x - cue.x, ball.z - cue.z) < 4) near++;
+    }, () => {
+      expect(tries).toBeGreaterThan(120);
+      expect(near / tries).toBeGreaterThan(0.8);
     });
-    expect(tries).toBeGreaterThan(120);
-    expect(near / tries).toBeGreaterThan(0.8);
-  });
+  }
 
   const placeOf = (seat: number, bone: number): THREE.Vector3 => new THREE.Vector3().setFromMatrixPosition(troupe.actors[seat]!.figure.bones[bone]!.matrixWorld);
 
-  test('keeps a foot where it is until it makes a step, also in a run', () => {
+  {
     const before = new Map<string, { x: number; z: number; k: number; t: number }>();
     let stood = 0;
     let slid = 0;
     let stepped = 0;
-    watch((seat, t) => {
+    see('keeps a foot where it is until it makes a step, also in a run', (seat, t) => {
       const { puppet } = troupe.actors[seat]!;
       puppet.feet!.forEach((f, i) => {
         const key = `${seat}${i}`;
@@ -204,15 +246,16 @@ describe('a body on court', () => {
         }
         before.set(key, { x: ball.x, z: ball.z, k: f.k, t });
       });
+    }, () => {
+      expect(stepped).toBeGreaterThan(300);
+      expect(slid / stood).toBeLessThan(0.03);
     }, 1);
-    expect(stepped).toBeGreaterThan(300);
-    expect(slid / stood).toBeLessThan(0.03);
-  });
+  }
 
-  test('has weight: it sets off and brakes no harder than legs can push', () => {
+  {
     const last = new Map<number, { x: number; z: number; t: number; f: Film }[]>();
     const pushes: number[] = [];
-    watch((seat, t, f) => {
+    see('has weight: it sets off and brakes no harder than legs can push', (seat, t, f) => {
       const { x, z } = troupe.actors[seat]!.cue;
       const all = (last.get(seat) ?? []).filter((p) => p.f === f && t - p.t < 0.21);
       all.push({ x, z, t, f });
@@ -220,36 +263,38 @@ describe('a body on court', () => {
       if (all.length < 13) return;
       const [a, b, c] = [all.at(-13)!, all.at(-7)!, all.at(-1)!];
       pushes.push(Math.hypot(a.x - 2 * b.x + c.x, a.z - 2 * b.z + c.z) / 0.01);
+    }, () => {
+      pushes.sort((a, b) => a - b);
+      // A sprinter reaches about 10 metres per second per second. A last lunge is a little more.
+      expect(pushes[Math.floor(pushes.length * 0.97)]).toBeLessThan(11);
+      expect(pushes[Math.floor(pushes.length * 0.999)]).toBeLessThan(25);
     });
-    pushes.sort((a, b) => a - b);
-    // A sprinter reaches about 10 metres per second per second. A last lunge is a little more.
-    expect(pushes[Math.floor(pushes.length * 0.97)]).toBeLessThan(11);
-    expect(pushes[Math.floor(pushes.length * 0.999)]).toBeLessThan(25);
-  });
+  }
 
-  test('runs with both feet off the floor for a moment, and with the heels up behind it', () => {
+  {
     let [ran, flew, high] = [0, 0, 0];
-    watch((seat) => {
+    see('runs with both feet off the floor for a moment, and with the heels up behind it', (seat) => {
       const { puppet, cue } = troupe.actors[seat]!;
       const v = Math.hypot(cue.vx, cue.vz);
       if (v < 3 || !(puppet.running || puppet.flowing === 1)) return;
       ran++;
       if (puppet.feet!.every((f) => f.k >= 0)) flew++;
       high = Math.max(high, placeOf(seat, B.footL).y, placeOf(seat, B.footR).y);
+    }, () => {
+      expect(ran).toBeGreaterThan(300);
+      expect(flew / ran).toBeGreaterThan(0.12);
+      expect(flew / ran).toBeLessThan(0.6);
+      expect(high).toBeGreaterThan(0.3);
     });
-    expect(ran).toBeGreaterThan(300);
-    expect(flew / ran).toBeGreaterThan(0.12);
-    expect(flew / ran).toBeLessThan(0.6);
-    expect(high).toBeGreaterThan(0.3);
-  });
+  }
 
-  test('has legs that go like legs: to where it runs, not across each other, never near the floor, and without jumps', () => {
+  {
     const at = (seat: number, bone: number): THREE.Vector3 => new THREE.Vector3().setFromMatrixPosition(troupe.actors[seat]!.figure.bones[bone]!.matrixWorld);
     const was = new Map<string, { t: number; knee: THREE.Vector3; ankle: THREE.Vector3 }>();
     const [along, runs, crossed]: [boolean[], boolean[], boolean[]] = [[], [], []];
     let lowest = 1;
     const speeds: number[] = [];
-    watch((seat, t, f) => {
+    see('has legs that go like legs: to where it runs, not across each other, never near the floor, and without jumps', (seat, t, f) => {
       const { cue, figure: { bones, dims }, puppet } = troupe.actors[seat]!;
       const v = Math.hypot(cue.vx, cue.vz);
       // Somebody in a dive has other things to do with them: see `thrown.test.ts`.
@@ -267,25 +312,26 @@ describe('a body on court', () => {
         if (old && t > old.t && t - old.t < 0.02) speeds.push(Math.max(now.knee.distanceTo(old.knee), now.ankle.distanceTo(old.ankle)) / (t - old.t));
         was.set(seat + side, now);
       }
+    }, () => {
+      expect(lowest).toBeGreaterThan(0.5);
+      // A foot that came down while they were still turning stays as it is until its next step.
+      expect(share(along)).toBeGreaterThan(0.7);
+      expect(share(runs)).toBeGreaterThan(0.85);
+      // Somebody who turns around in a run puts one leg in front of the other, once.
+      expect(share(crossed)).toBeLessThan(0.065);
+      // The foot of a sprinter goes nearly three times as fast as the sprinter. Once in many thousands of pictures one goes a little faster.
+      speeds.sort((a, b) => b - a);
+      expect(speeds[Math.floor(speeds.length / 10_000)]).toBeLessThan(21);
+      // The fastest of 2.5 million is the last bit of a step at a ball that is dug up from 14 cm: 27.3.
+      expect(speeds[0]).toBeLessThan(28);
     });
-    expect(lowest).toBeGreaterThan(0.5);
-    // A foot that came down while they were still turning stays as it is until its next step.
-    expect(share(along)).toBeGreaterThan(0.7);
-    expect(share(runs)).toBeGreaterThan(0.85);
-    // Somebody who turns around in a run puts one leg in front of the other, once.
-    expect(share(crossed)).toBeLessThan(0.065);
-    // The foot of a sprinter goes nearly three times as fast as the sprinter. Once in many thousands of pictures one goes a little faster.
-    speeds.sort((a, b) => b - a);
-    expect(speeds[Math.floor(speeds.length / 10_000)]).toBeLessThan(21);
-    // The fastest of 2.5 million is the last bit of a step at a ball that is dug up from 14 cm: 27.3.
-    expect(speeds[0]).toBeLessThan(28);
-  });
+  }
 
-  test('has the ball in the middle of the racket when it is hit, and never moves faster than an arm can', () => {
+  {
     const off: number[] = [];
     const last = new Map<number, { hand: THREE.Vector3; t: number; f: Film }>();
     let fastest = 0;
-    watch((seat, t, f, ball) => {
+    see('has the ball in the middle of the racket when it is hit, and never moves faster than an arm can', (seat, t, f, ball) => {
       const hand = placeOf(seat, B.racket);
       const was = last.get(seat);
       if (was && was.f === f && t > was.t) fastest = Math.max(fastest, hand.distanceTo(was.hand) / (t - was.t));
@@ -294,15 +340,16 @@ describe('a body on court', () => {
       if (!s || s.trick) return;
       const { figure: { bones, dims } } = troupe.actors[seat]!;
       off.push(new THREE.Vector3(0, dims.sweet, 0).applyMatrix4(bones[B.racket]!.matrixWorld).distanceTo(new THREE.Vector3(ball.x, ball.y, ball.z)));
+    }, () => {
+      off.sort((a, b) => a - b);
+      expect(off.length).toBeGreaterThan(60);
+      expect(off[Math.floor(off.length * 0.95)]).toBeLessThan(0.02);
+      expect(off.at(-1)).toBeLessThan(0.2);
+      expect(fastest).toBeLessThan(28);
     });
-    off.sort((a, b) => a - b);
-    expect(off.length).toBeGreaterThan(60);
-    expect(off[Math.floor(off.length * 0.95)]).toBeLessThan(0.02);
-    expect(off.at(-1)).toBeLessThan(0.2);
-    expect(fastest).toBeLessThan(28);
-  });
+  }
 
-  test('walks to its partner after a point they win, and gives a high five with both feet on the floor', () => {
+  {
     /** The palm of the hand without a racket. */
     const palm = (seat: number): THREE.Vector3 => {
       const { figure: { bones, dims }, puppet } = troupe.actors[seat]!;
@@ -311,7 +358,7 @@ describe('a body on court', () => {
     let met = 0;
     const apart: number[] = [];
     const looks: boolean[] = [];
-    watch((seat, t, f) => {
+    see('walks to its partner after a point they win, and gives a high five with both feet on the floor', (seat, t, f) => {
       const { over } = f;
       const { cue, figure } = troupe.actors[seat]!;
       if (t < over!.at + 0.7 || seat % 2) return;
@@ -335,13 +382,14 @@ describe('a body on court', () => {
         const to = Math.atan2(you.x - me.cue.x, you.z - me.cue.z) - baseYaw(a);
         looks.push(Math.abs(wrap(to - me.puppet.turn)) < 0.7);
       }
+    }, () => {
+      // After a ball that was clearly out 4 in 100 have theirs before it is looked at here.
+      const later = shown.filter((f) => fiveOf(f)!.at > f.over!.at + 0.72);
+      expect(later.length).toBeGreaterThan(shown.length * 0.8);
+      expect(met).toBeGreaterThan(later.length * 0.97);
+      // Once in about 100 points one of them is still turned to a ball that flies out.
+      expect(share(looks)).toBeGreaterThan(0.95);
+      expect(apart.reduce((a, b) => a + b, 0) / apart.length).toBeGreaterThan(2);
     }, 2.4);
-    // After a ball that was clearly out 4 in 100 have theirs before it is looked at here.
-    const later = shown.filter((f) => fiveOf(f)!.at > f.over!.at + 0.72);
-    expect(later.length).toBeGreaterThan(shown.length * 0.8);
-    expect(met).toBeGreaterThan(later.length * 0.97);
-    // Once in about 100 points one of them is still turned to a ball that flies out.
-    expect(share(looks)).toBeGreaterThan(0.95);
-    expect(apart.reduce((a, b) => a + b, 0) / apart.length).toBeGreaterThan(2);
-  });
+  }
 });
