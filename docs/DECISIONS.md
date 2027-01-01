@@ -1288,3 +1288,12 @@ Jesse asked why a flat smash slows down so much, and that it doesn't look realis
 - **Behind a low ball they hold their ground instead of going on**: going on wins a bit more, but then the net changes hands more often again, and professionals mostly stay where they are.
 - **A lob that can be smashed from within 5.5 metres still sends one of them back**: that is the fear of getting punished that Jesse calls a good reason, and one runs in while the other one stays back, as they asked on 30 December.
 - **The same 5.5 metres for weak smashers**: for level 6 it was 3.5 at first, and then whoever stayed lost 4 points in 100.
+
+## A last-ditch block instead of a run that is too late (1 January)
+
+- **When nobody can be at the net for a smash, whoever is at the back tries to block it before the glass whenever a racket gets there** (`Rules.Blocks`, 1 January, Jesse: "they would be better off just blocking it"): every one of those balls was a lost point, so a block that mostly fails only gains.
+- **Somebody counts as up for it within 4 metres of the net, or when they can be there 0.6 seconds before the ball is**: with less than that the jump worked once in 100 times, so waiting for it was no choice.
+- **With somebody up for it nothing changes**: Jesse calls letting it go to the glass and hoping for the jump a fine choice then.
+- **The runner who goes in before the smash stays** (Jesse, 31 December: "Always at least one of the players should walk up"): only the one at the back does something else now.
+- **A last-ditch block comes back 2 times in 3 and wins 15 points in 100**: it is an effort and no way out, and a good smash has to stay worth hitting.
+- **In the picture they only run when they could just make it at a sprint**: the run is a hope then, and otherwise it is what Jesse saw and didn't believe.

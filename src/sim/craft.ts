@@ -217,9 +217,11 @@ export const Rules = {
   Flow: 92,
   /** As professionals do on television: a pair at the net stands half a metre further from it, and good players play a bandeja or a víbora from 6 metres and further. See `FURTHER` in `formation.ts` and `PATIENT` in `policy.ts`. */
   Measured: 93,
+  /** Nobody waits for the glass any more with a smash that nobody can be at the net for: whoever is at the back tries to block it before that, see `LAST_BLOCK` in `contact.ts`. */
+  Blocks: 96,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
-export const NOW: Rules = Rules.Measured;
+export const NOW: Rules = Rules.Blocks;
 
 /** The average attribute of a level 8 and of the very best, a level 0. */
 const NOVICE = 41;

@@ -433,8 +433,51 @@ function throws(film: Film, s: Stroke, seat: number): void {
   forget(s, seat, u).push({ seat, rest: true, thrown: true, body: { ...on, delay: 0, tx: slides(on.x, on.vx * slide, TIGHT.x), ty: slides(on.y, on.vy * slide, TIGHT.y), since: u } });
 }
 
+/** At the back they see a smash go past up to this high, and this close to it they let it go past their racket: metres from the middle of the body. */
+const STABS = { high: 2.1, near: 1.1 } as const;
+/**
+ * A smash that is on its way home or out at `gone`, past (x, y). Whoever was still at the back when it was hit, and can't even be there by then at a sprint, doesn't run for it (Jesse, 1 January: "it's clearly way too late. So they would be better off just blocking it").
+ * The one who is nearest to it on its way to the glass goes for it there, as far as that gets them, and the other one goes on with what they did. Returns who still runs.
+ */
+function letsGo(film: Film, s: Stroke, seats: readonly number[], x: number, y: number, gone: number): readonly number[] {
+  const bodyOf = (seat: number): Body => s.turns.findLast((q) => q.seat === seat)?.body ?? s.after[seat]!;
+  const late = seats.filter((seat) => {
+    const b = bodyOf(seat);
+    if (b.steered || b.out || isOutside(b.tx) || Math.abs(b.y) < FLIES.deep || awaits(true, b)) return false;
+    const legs = film.legs[seat]!;
+    const on = setOff(b, legs, Math.max(b.since + b.delay, sprints(legs)), sooner);
+    return on.since + timeToReach(on, legs, x, y) > gone;
+  });
+  if (!late.length) return seats;
+  const wall = s.path.marks.find((m) => m.on !== 'turf')?.t ?? gone;
+  let least = Infinity;
+  let goes = { seat: -1, tx: 0, ty: 0 };
+  for (const seat of late) {
+    const b = bodyOf(seat);
+    const legs = film.legs[seat]!;
+    for (let t = b.since + b.delay; t < wall; t += 0.02) {
+      const [, bx, by, z] = ballOn(s.path, t);
+      if (z > STABS.high || by * y <= 0) continue;
+      const short = timeToReach(b, legs, bx, by, legs.stretch) - t;
+      if (short >= least) continue;
+      least = short;
+      const far = Math.max(1e-6, Math.hypot(bx - b.x, by - b.y));
+      const k = Math.max(0, 1 - STABS.near / far);
+      goes = { seat, tx: Math.max(-ROOM.x, Math.min(ROOM.x, b.x + (bx - b.x) * k)), ty: Math.max(-ROOM.y, Math.min(ROOM.y, b.y + (by - b.y) * k)) };
+    }
+  }
+  for (const seat of late) {
+    let b = bodyOf(seat);
+    const legs = film.legs[seat]!;
+    if (seat === goes.seat) s.turns.push({ seat, body: (b = Object.assign(setOff(b, legs, b.since + b.delay, { ...b }), { tx: goes.tx, ty: goes.ty })) });
+    runOut(film, s, seat, b, seat === goes.seat ? wall + legs.reaction : undefined);
+  }
+  return seats.filter((seat) => !late.includes(seat));
+}
+
 /** Whoever of these gets there first runs for it in vain, and the other one covers. When the ball is dead they both run out. */
-function chase(film: Film, r: Rally, s: Stroke, seats: readonly number[]): void {
+function chase(film: Film, r: Rally, s: Stroke, all: readonly number[]): void {
+  let seats = all;
   const { dead } = s.path;
   const [, dx, dy] = ballOn(s.path, dead);
   const other = teamOf(seats[0]!);
@@ -464,6 +507,8 @@ function chase(film: Film, r: Rally, s: Stroke, seats: readonly number[]): void 
   // It goes out over the side, and nobody gets there. They go along with it to the glass like whoever does get there, and then to where it leaves:
   // somebody who runs out for nothing ends up beside the ball, and seems to let it drop.
   if (leaves) [x, y] = [Math.sign(out.x) * AT_FENCE, back * Math.max(PAST_GATE, Math.min(9, Math.abs(out.y)))];
+  if (s.path.smashed && (gone || leaves)) seats = letsGo(film, s, seats, x, y, gone ? gone.t : out!.t);
+  if (!seats.length) return;
   /** They had already gone out for it on that side, before it was tapped (`VENTURE`). */
   const ventures = (b: Body): boolean => r.ctx.physics.ventures && leaves && isOutside(b.tx) && b.tx * out.x > 0;
   /** Whoever has gone along with it to that side (`FOLLOWS`) is the one who goes after it, and nobody has to come from the back for that. */
@@ -1012,14 +1057,16 @@ function findTry(film: Film, i: number, seat: number, until: number): Try | null
   const me = (u: number): Spot => place(film, seat, s.at + u, on);
   const ball = (u: number): readonly [number, number, number, number] => ballOn(path, u);
   const back = -facing(teamOf(seat));
-  const home = last && s.end === End.CameBack ? homeOver(path, back) : null;
+  // They see a hard smash coming back off the glass, so nobody throws themselves at it before that.
+  const wall = path.smashed || path.kick ? path.marks.find((m) => (m.on === 'glass' || m.on === 'mesh') && m.t <= path.dead)?.t : undefined;
+  // Unless it doesn't stay there: who is at the back then has to stop it before the glass, or nobody does (`letsGo`).
+  const stabs = last && path.smashed === true && wall !== undefined && (s.end === End.CameBack || path.out !== null) && Math.abs(me(wall).y) >= FLIES.deep;
+  const home = last && s.end === End.CameBack && !stabs ? homeOver(path, back) : null;
   if (home) {
     // One of the two: whoever is nearer to it.
     const off = (who: number): number => Math.abs(place(film, who, s.at + home.t, on).x - home.x) + (who === seat ? 0 : who * 1e-3);
     if (off(seat) > off(seat ^ 1)) return null;
   }
-  // They see a hard smash coming back off the glass, so nobody throws themselves at it before that.
-  const wall = path.smashed || path.kick ? path.marks.find((m) => (m.on === 'glass' || m.on === 'mesh') && m.t <= path.dead)?.t : undefined;
   // The fence or the tape threw it off, and nobody could know where to. But when it dies right at the fence, whoever went to where it bounced went the right way.
   const strays = swerves(path.marks);
   const fence = path.marks.find((m) => (m.strays ?? 0) > THROWN)?.t;
@@ -1028,7 +1075,7 @@ function findTry(film: Film, i: number, seat: number, until: number): Try | null
   const touches = s.end === End.Out ? path.marks[0]?.t : undefined;
   const thrown = s.turns.findLast((q) => q.seat === seat && q.thrown)?.body.since;
   const found = tryFor({
-    ball, me, last, flies: s.end === End.Out, from: wall ?? 0, knows: drops ? 0 : (strays ?? 0), drops, until: Math.min(until, touches ?? Infinity, thrown ?? Infinity), bounce: path.marks.find((m) => m.on === 'turf')?.t ?? Infinity,
+    ball, me, last, flies: s.end === End.Out, stabs, from: stabs ? 0 : (wall ?? 0), knows: drops ? 0 : (strays ?? 0), drops, until: Math.min(until, touches ?? Infinity, thrown ?? Infinity), bounce: path.marks.find((m) => m.on === 'turf')?.t ?? Infinity,
     home: home && home.t, green: film.green[seat] ?? 1, leap: film.legs[seat]!.leap, masters: film.masters[teamOf(seat)],
   });
   // Whoever still lies on the floor after a dive has to let it go.

@@ -42,6 +42,8 @@ export interface Passing {
   last: boolean;
   /** It flies out. */
   flies: boolean;
+  /** A smash that they can only stop on its way to the glass, because it goes home or out from there: then they also try for it in the air at the back. */
+  stabs?: boolean;
   /** It dies where it touched the fence. Then nobody gets it, however near to it they stand: it drops before they have seen that. */
   drops: boolean;
   /** A smash that flies back over the net: when it is over it. Only for whoever is the nearest one to it. */
@@ -104,7 +106,7 @@ export function tryFor(p: Passing): Try | null {
     const me = p.me(v);
     if (me.out || isOutside(x) || isOutside(me.x) || y * me.y <= 0) continue;
     // Nobody at the back takes it out of the air, and what bounces at their partner's feet is not theirs.
-    if (v < p.bounce ? Math.abs(me.y) > VOLLEYS : !p.last) continue;
+    if (v < p.bounce ? !p.stabs && Math.abs(me.y) > VOLLEYS : !p.last) continue;
     const short = shortOf(me, x, y, z);
     if (short < least) [least, u] = [short, v];
   }
