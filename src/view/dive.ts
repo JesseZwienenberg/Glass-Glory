@@ -172,7 +172,7 @@ export function plunging({ room }: Dive, y: number, u: number, far: number, { s,
   r.z -= pulls;
   r.x -= 0.5 * pulls;
   return {
-    much: smooth((u - SEEN.from) / (off - SEEN.from)) * (1 - smooth((u - 1.34) / (SEEN.to - 1.34))), legs: smooth((u - off + 0.07) / 0.15) * (1 - smooth((u - 1.24) / 0.2)),
+    much: smooth((u - SEEN.from) / (off - SEEN.from)) * (1 - smooth((u - 1.34) / (SEEN.to - 1.34))), legs: smooth((u - off + 0.12) / 0.21) * (1 - smooth((u - 1.24) / 0.2)),
     hits: smooth(1.5 - Math.abs(u) / 0.05), hips: v(1) * s, ahead, goes: slides(y, u) + FAR.hits, pelvis: v(2), chest: v(3), rolls: v(4), nods: v(5), r, d, flat: v(12), l: at(13), feet: [foot(16), foot(21)],
   };
 }
