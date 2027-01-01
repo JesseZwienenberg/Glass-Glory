@@ -3,6 +3,7 @@
  * During a rally it only looks at balls that have been hit, never at how the point ends, because the film knows that before the ball is dead.
  */
 import { Kind } from '../sim/contact.ts';
+import { teamOf } from '../sim/court.ts';
 import type { PointPlan } from '../sim/match.ts';
 import type { Shot } from '../sim/types.ts';
 import { clipOf, finishOf, type Film, type Finish, type Stroke } from './film.ts';
@@ -18,7 +19,7 @@ const RALLY = {
   lob: ['Globo.', 'Arriba, el globo.', 'Tiran el globo.'],
   bajada: ['¡Bajada!', '¡Bajada de pared!'],
   drop: ['¡Dejada!'],
-  chiquita: ['Chiquita.'],
+  chiquita: ['¡Chiquita y a la red!', '¡Con la chiquita ganan la red!', '¡Qué buena chiquita! ¡Ya están arriba!'],
   boast: ['¡Contrapared!'],
   outside: ['¡Desde fuera de la pista!', '¡La saca desde fuera!'],
   legs: ['¡Por debajo de las piernas!'],
@@ -68,12 +69,14 @@ type Moment = keyof typeof AROUND;
 export const COMMENTATOR: readonly string[] = [RALLY, END, AROUND].flatMap((part) => Object.values(part).flat());
 
 const WORDS: Partial<Record<Shot, Word>> = {
-  smash: 'smash', kick: 'smash', vibora: 'vibora', bandeja: 'bandeja', rulo: 'rulo', lob: 'lob', bajada: 'bajada', drop: 'drop', chiquita: 'chiquita', tweener: 'legs', front: 'legs', boast: 'boast',
+  smash: 'smash', kick: 'smash', vibora: 'vibora', bandeja: 'bandeja', rulo: 'rulo', lob: 'lob', bajada: 'bajada', drop: 'drop', tweener: 'legs', front: 'legs', boast: 'boast',
 };
 /** Out of a hundred balls like this, so many get a word. What happens all the time would only be noise. */
-const OFTEN: Record<Word, number> = { smash: 50, vibora: 50, bandeja: 30, rulo: 90, lob: 30, bajada: 50, drop: 80, chiquita: 30, boast: 70, outside: 100, legs: 100, long: 60 };
+const OFTEN: Record<Word, number> = { smash: 50, vibora: 50, bandeja: 30, rulo: 90, lob: 30, bajada: 50, drop: 80, chiquita: 100, boast: 70, outside: 100, legs: 100, long: 60 };
 /** Seconds of the rally without a word after the last one. */
 const QUIET = 2.6;
+/** Metres from the net within which both of a pair have to be, to have the net. */
+const UP = 4.5;
 /** Strokes after which it is a long rally, and again every so many. */
 const LONG = 12;
 const AGAIN = 7;
@@ -109,6 +112,8 @@ function closeOf(film: Film, chance: () => number): Close {
   return WINNERS[s.shot] ?? 'winner';
 }
 
+const hasNet = (before: Stroke['before'], team: number): boolean => before.every((b, seat) => teamOf(seat) !== team || Math.abs(b.y) < UP);
+
 export class Commentator {
   private readonly last = new Map<string, string>();
   /** The last line of all, and the last one about the end of a point. */
@@ -116,6 +121,8 @@ export class Commentator {
   private closing = '';
   private readonly chance: () => number;
   private strokes = 0;
+  /** Which stroke was a chiquita by a pair that didn't have the net. It is only worth a word once it has won them the net (Jesse, 1 January). */
+  private chiquita = -Infinity;
   /** Film time before which there is nothing more to say about this rally. */
   private quiet = -Infinity;
   private before = -Infinity;
@@ -138,17 +145,23 @@ export class Commentator {
   }
 
   /** Somebody hits the ball. Null when that is not worth a word. */
-  hit({ shot, contact, at }: Pick<Stroke, 'shot' | 'contact' | 'at'>): string | null {
+  hit({ shot, contact, at, hitter, before }: Pick<Stroke, 'shot' | 'contact' | 'at' | 'hitter' | 'before'>): string | null {
     // Another point, or the same one from earlier on.
     if (shot === 'serve' || at < this.before) {
       this.strokes = 0;
       this.quiet = -Infinity;
+      this.chiquita = -Infinity;
     }
     this.before = at;
     const n = ++this.strokes;
+    const us = teamOf(hitter);
+    const up = hasNet(before, us);
+    // Their next ball after it: now they have the net, and the others don't.
+    const took = n === this.chiquita + 2 && up && !hasNet(before, 1 - us);
+    if (shot === 'chiquita' && !up) this.chiquita = n;
     if (at < this.quiet) return null;
     const long = n >= LONG && (n - LONG) % AGAIN === 0;
-    const word: Word | undefined = contact.kind === Kind.Outside ? 'outside' : long ? 'long' : WORDS[shot];
+    const word: Word | undefined = contact.kind === Kind.Outside ? 'outside' : took ? 'chiquita' : long ? 'long' : WORDS[shot];
     if (!word || this.chance() * 100 >= OFTEN[word]) return null;
     this.quiet = at + QUIET;
     return this.pick(word, RALLY[word]);

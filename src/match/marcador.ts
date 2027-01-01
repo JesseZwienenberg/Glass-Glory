@@ -2,7 +2,7 @@
 import { teamOf } from '../sim/court.ts';
 import { advantageOf, currentServer, deciderOf, deuceOf, setsWon, type Score } from '../sim/score.ts';
 
-const POINTS = ['Nada', 'Quince', 'Treinta', 'Cuarenta'];
+const POINTS = ['Cero', 'Quince', 'Treinta', 'Cuarenta'];
 const NUMBER = ['cero', 'uno', 'dos', 'tres', 'cuatro', 'cinco', 'seis', 'siete', 'ocho', 'nueve', 'diez', 'once', 'doce', 'trece', 'catorce', 'quince'];
 const big = (s: string): string => s[0]!.toUpperCase() + s.slice(1);
 
