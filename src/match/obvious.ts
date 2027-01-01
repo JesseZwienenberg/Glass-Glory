@@ -26,8 +26,8 @@ const OVER = 0.5;
 /** When a ball is dead sooner than this after it was obvious, they simply wait for that. */
 const SOONER = 0.25;
 const EVERY = 0.03;
-/** Seconds before a ball is over the fence in which everybody sees that it goes there. Whoever needs as long to be glad is that when it leaves. */
-const COMES = 0.2;
+/** Seconds before a ball is over the fence in which everybody sees that it goes there. Whoever needs as long to be glad, or to give it up, does that when it leaves. */
+export const COMES = 0.2;
 /** Seconds before it is dead in which it is measured where a ball goes. */
 const LAST = 0.03;
 const G = 9.81;
