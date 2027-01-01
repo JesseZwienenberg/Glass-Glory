@@ -4,12 +4,15 @@ import { MY_TRAITS, TRAIT_GROUPS, TRAIT_TEXT, byTelling, knownFor, standouts, ta
 import { PARTNER, RIVALS, TRIAL_PAIR } from '../src/data/cast.ts';
 import { RIVALS as STORY } from '../src/content/rivals.ts';
 import { friendly, mySelf } from '../src/match/friendly.ts';
+import { plainChoice } from '../src/match/options.ts';
+import { Session, newSave } from '../src/match/session.ts';
 import { withTraits } from '../src/career/older.ts';
 import { mySquad } from '../src/career/clubs.ts';
 import type { Career } from '../src/career/types.ts';
 import { trueLevel } from '../src/team/squad.ts';
 import { Contact, Kind } from '../src/sim/contact.ts';
-import { contextOf, refreshSeat, type PointContext } from '../src/sim/context.ts';
+import { contextOf, refreshSeat, seatOf, type PointContext } from '../src/sim/context.ts';
+import { Rules } from '../src/sim/craft.ts';
 import { goesFor, homeOf, hunterOf } from '../src/sim/formation.ts';
 import { bodyAt, type Spot } from '../src/sim/movement.ts';
 import { makePlayer, mindOf } from '../src/sim/players.ts';
@@ -17,9 +20,11 @@ import { decide } from '../src/sim/policy.ts';
 import { QUALITIES, qualitiesOf, worthAt } from '../src/sim/qualities.ts';
 import { Rally, newChoice } from '../src/sim/rally.ts';
 import { hash } from '../src/sim/rng.ts';
+import { strokeOf } from '../src/sim/shots.ts';
 import { MOST_TRAITS, TRAITS, goTogether, styleFrom, traitsFor, type Trait } from '../src/sim/traits.ts';
 import { STYLES, type Shot, type SimPlayer } from '../src/sim/types.ts';
 import { start } from './career/helpers.ts';
+import { setupFor } from './helpers.ts';
 
 const LEVELS = [0, 1, 2.5, 4, 6, 7.6, 9];
 
@@ -97,6 +102,35 @@ describe('traits', () => {
     expect(standouts(made(['lobber', 'stationary']))).toHaveLength(2);
     expect(standouts(made(['choker']))).toEqual(['choker']);
     expect(knownFor(made([]))).toBe('All-rounder');
+    // Whoever slices every ball is known for that, and not for what shows on a few points.
+    for (let i = 0; i < 20; i++) expect(standouts(made(['dropshotKing', 'counterpuncher', 'hothead', 'slicer'], `c${i}`))).toContain('slicer');
+  });
+
+  test('leave somebody who stands still slow, and not the best there is at everything else', () => {
+    const [still, plain] = [['stationary'], []].map((traits) => {
+      const all = Array.from({ length: 60 }, (_, i) => statsOf(makePlayer({ id: `st${i}`, rating: 0, traits: traits as Trait[] })));
+      const mean = (of: (s: (typeof all)[number]) => number): number => all.reduce((a, s) => a + of(s), 0) / all.length;
+      return { speed: mean((s) => s.speed), all: mean((s) => Object.values(s).reduce((a, b) => a + b, 0) / Object.values(s).length) };
+    }) as [{ speed: number; all: number }, { speed: number; all: number }];
+    // It was 93 before `Rules.Planted`, with a speed of 70.
+    expect(still.all).toBeLessThan(88);
+    expect(still.speed).toBeLessThan(60);
+    expect(plain.speed).toBeGreaterThan(70);
+  });
+
+  test('do what they do now only in points of now', () => {
+    const at = (traits: Trait[], rules: Rules): ReturnType<typeof seatOf> => {
+      const p = makePlayer({ id: 'then', rating: 2, traits });
+      return seatOf(p, 0, mindOf(p), 0, 0, rules);
+    };
+    const [then, now] = [at(['stationary'], Rules.Crossed), at(['stationary'], Rules.Planted)];
+    expect(now.legs.reaction).toBeCloseTo(0.8 * then.legs.reaction, 6);
+    expect(now.legs.stretch).toBeGreaterThan(then.legs.stretch);
+    expect(at(['quick'], Rules.Planted).legs).toEqual(at(['quick'], Rules.Crossed).legs);
+    const heavy = (rules: Rules, traits: Trait[] = ['serviceMaster']): number => strokeOf(at(traits, rules).skills, { shot: 'serve', risk: 'normal' }).heavy;
+    expect(heavy(Rules.Planted)).toBeGreaterThan(0.3);
+    expect(heavy(Rules.Crossed)).toBe(0);
+    expect(heavy(Rules.Planted, [])).toBe(0);
   });
 
   test('can be up to six, and the level stays what it is', () => {
@@ -138,14 +172,14 @@ describe('stats', () => {
     expect(high).toBeGreaterThan(95);
   });
 
-  test('rise with the level, on average about 27 for a beginner, 50 for a level 4 and 76 for the best', () => {
+  test('rise with the level, on average about 26 for a beginner, 54 for a level 4 and 79 for the best', () => {
     const mean = (rating: number): number => {
       const all = Array.from({ length: 150 }, (_, i) => Object.values(statsOf(makePlayer({ id: `m${i}`, rating })))).flat();
       return all.reduce((s, v) => s + v, 0) / all.length;
     };
-    expect(Math.abs(mean(8) - 27)).toBeLessThan(4);
-    expect(Math.abs(mean(4) - 50)).toBeLessThan(4);
-    expect(Math.abs(mean(0) - 76)).toBeLessThan(4);
+    expect(Math.abs(mean(8) - 26)).toBeLessThan(4);
+    expect(Math.abs(mean(4) - 54)).toBeLessThan(4);
+    expect(Math.abs(mean(0) - 79)).toBeLessThan(4);
   });
 
   test('show what somebody is known for', () => {
@@ -333,6 +367,34 @@ describe('a lob hunter', () => {
     expect(goesFor(ctx, 0, ball({ x: -side * 2 }), false, 0.5)).toBe(false);
     expect(goesFor(ctx, 0, ball({ x: -side * 2 }), true, 0.5)).toBe(true);
     expect(goesFor(seat([]), 0, ball({}), false, 0)).toBe(false);
+  });
+
+  test('is told about on the screen when they come over to my side for a lob', () => {
+    const heard = (seed: number, traits: Trait[]): number => {
+      const setup = setupFor(seed, 0, true);
+      const [me, mate] = setup.pairs[0].players;
+      const s = new Session(newSave({ ...setup, pairs: [{ ...setup.pairs[0], players: [me, makePlayer({ id: mate.id, rating: 0, side: 'right', traits })] }, setup.pairs[1]] }, 0));
+      const balls = new Set<number>();
+      for (let point = 0; point < 40; point++) {
+        s.skip();
+        if (s.over) break;
+        s.begin();
+        for (let { kind } = s.moment(); kind !== 'done'; { kind } = s.moment()) {
+          if (kind === 'shot') s.play({ ...plainChoice(s.rally!), px: NaN, py: NaN });
+          else s.tick(s.due);
+          if (!s.hunted || balls.has(s.since)) continue;
+          balls.add(s.since);
+          expect(s.taker).toBe(s.mate);
+          // Nearly always it is a smash, but once they are there they can still let it bounce.
+          expect(['lob', 'boast', 'sidewall', 'tweener']).toContain(s.film!.strokes.at(-2)!.shot);
+        }
+        s.finish();
+      }
+      return balls.size;
+    };
+    // About once in every match, because only the points that matter are played by hand.
+    expect([1, 2, 3, 4, 5].reduce((n, seed) => n + heard(seed, ['lobHunter']), 0)).toBeGreaterThan(2);
+    expect(heard(4, [])).toBe(0);
   });
 
   test('leaves the lobs of somebody else who does that alone', () => {

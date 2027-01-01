@@ -104,7 +104,8 @@ describe('who brings the ball', () => {
     }
     expect(rolling).toBeGreaterThan(40);
     expect(alone / rolling).toBeLessThan(0.03);
-    expect(feet / rolling).toBeLessThan(0.05);
+    // About 7 of 130, and chance makes that 3 to 11.
+    expect(feet / rolling).toBeLessThan(0.09);
   });
 
   test('gives it to the server, or keeps it when that is themselves or when they change ends', () => {
