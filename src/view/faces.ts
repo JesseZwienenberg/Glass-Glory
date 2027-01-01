@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { hashText } from '../sim/rng.ts';
 import { bodies, hasHead, infoOf, type Face } from './bodies.ts';
-import { isWoman, seedOf, type Build } from './figure.ts';
+import { isWoman, seedOf, type Build, type Look } from './figure.ts';
 
 const clamp = THREE.MathUtils.clamp;
 const lum = ([r, g, b]: readonly number[]): number => 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
@@ -85,4 +85,12 @@ export function dyeOf(face: Face, hairColor?: string): { color: THREE.Color; muc
   const [a, b] = [color.toArray(), face.hair_];
   const off = Math.hypot(...a.map((c, i) => Math.log((c + 0.02) / (b[i]! + 0.02))));
   return { color, much: clamp((off - 0.35) / 0.5, 0, 1) };
+}
+
+/** Facial hair of whoever has no hair to take the colour from. */
+const SHAVEN = { young: '#4a3526', old: '#8d8a86' } as const;
+/** The colour of facial hair: that of the hair, unless something else was said. */
+export function facialColorOf(face: Face, { facialColor, hairColor }: Pick<Look, 'facialColor' | 'hairColor'>): THREE.Color {
+  const hex = facialColor ?? hairColor ?? (face.hair === 'bald' && lum(face.hair_) > 0.15 ? SHAVEN[face.old ? 'old' : 'young'] : undefined);
+  return hex ? new THREE.Color(hex) : new THREE.Color(...face.hair_);
 }

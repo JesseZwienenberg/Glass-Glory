@@ -11,6 +11,7 @@ import { BARE, EYE, LOOSE, MOODS, MOUTH, STUFF, bodyWith, infoOf, type Baked } f
 import { Drape, loosen, mend, tuck } from './drape.ts';
 import { faceOf, skinOf } from './faces.ts';
 import { Gait } from './gait.ts';
+import { glassesOn, type Glasses } from './glasses.ts';
 import { HEAD_MIDDLE, HOLE, headOutline } from './racket.ts';
 
 /** In the order of the file with the bodies. The arms are cut in four, so that they twist like real ones. */
@@ -25,6 +26,9 @@ const BONES = 30;
 export const other = (bone: number): number => (bone < 6 || bone > B.eyeR ? bone : bone > B.toeR ? 2 * B.eyeL + 1 - bone : bone < 16 ? bone + 10 : bone - 10);
 
 export type Hair = 'crop' | 'ponytail' | 'bald' | 'curls' | 'bun';
+/** Facial hair that goes over any face: a moustache alone, that with a goatee, or a short beard. Faces that were photographed with a beard have `beard`. */
+export const FACIAL = ['moustache', 'goatee', 'beard'] as const;
+export type Facial = (typeof FACIAL)[number];
 
 export interface Look {
   name: string;
@@ -36,6 +40,8 @@ export interface Look {
   /** Which of the two bodies. Without it the rest of the look decides. */
   woman?: boolean | undefined;
   beard?: boolean; headband?: string | undefined; cap?: string | undefined; /** Worn backwards. */ capBack?: boolean | undefined; skirt?: boolean;
+  /** Without a colour it is that of the hair. */
+  facial?: Facial | undefined; facialColor?: string | undefined; glasses?: Glasses | undefined; /** Where there is one. */ tattoo?: 'neck' | undefined;
   shirt: string; trim: string; shorts: string; socks: string; shoes: string; collar?: string;
   /** What is on the shirt. The name on it is `wearer`, or nothing. */
   print?: Print; wearer?: string;
@@ -76,6 +82,8 @@ export interface Figure {
   dims: Dims;
   /** Everything but the head in the first group, and the head with its hair in the second. */
   geometry: THREE.BufferGeometry;
+  /** There is a third group: what they look through. */
+  lenses: boolean;
   /** The same body with few triangles, for mirrors and shadows. */
   few: THREE.BufferGeometry;
   skeleton: THREE.Skeleton;
@@ -512,6 +520,16 @@ export function buildFigure(look: Look, left = false): Figure {
       p.toArray(p3, 3 * i);
     }
   }
+  const glass = new Builder();
+  if (look.glasses) {
+    const [a, b] = range(head);
+    const face: THREE.Vector3[] = [];
+    for (let i = a; i < b; i++) if (from.fade[src[i]!]! < MOUTH) face.push(V(p3[3 * i], p3[3 * i + 1], p3[3 * i + 2]));
+    glassesOn(look.glasses, face, skull(), rest.eyeL!, rest.head!.z, look.height / 1.8, {
+      frame: (rows, color, closed) => extra.skin(rows.map((row) => row.map((p) => extra.vert(p.x, p.y, p.z, color, B.head, 0.35))), closed, false),
+      lens: (rows) => glass.skin(rows.map((row) => row.map((p) => glass.vert(p.x, p.y, p.z, WHITE, B.head, 0.05))), false, false),
+    });
+  }
   // A wristband on the arm with the racket.
   const S = left ? 'L' : 'R';
   {
@@ -532,6 +550,8 @@ export function buildFigure(look: Look, left = false): Figure {
   }
 
   // Everything together, with the head last.
+  const framed = extra.pos.length / 3;
+  for (const key of ['pos', 'col', 'stuff', 'si', 'sw'] as const) for (const x of glass[key]) extra[key].push(x);
   const more = extra.pos.length / 3;
   const count = total + more;
   const pos = new Float32Array(3 * count);
@@ -599,7 +619,9 @@ export function buildFigure(look: Look, left = false): Figure {
   for (let i = 0; i < more; i++) welds[total + i] = 65536 + i;
   const faded = (i: number): number => from.fade[src[i]!]!;
   mend(pos, si, sw, faded, index.slice(solid), rest);
-  const nor = normals(pos, index, welds);
+  // What they look through comes after everything else, and nothing below may take it for a part of the head.
+  const lens = glass.idx.map((i) => total + framed + i);
+  const nor = normals(pos, [...index, ...lens], welds);
   const parts = names.map((name) => { const [a, b] = range(name); return { name, stuff: from.parts[name]!.stuff, from: a, to: b }; });
   tuck(pos, parts, rest);
   {
@@ -687,9 +709,10 @@ export function buildFigure(look: Look, left = false): Figure {
   g.setAttribute('drape', new THREE.BufferAttribute(loose.at, 4, true));
   g.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4));
   g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4, true));
-  g.setIndex(index);
+  g.setIndex([...index, ...lens]);
   g.addGroup(0, solid, 0);
   g.addGroup(solid, index.length - solid, 1);
+  if (lens.length) g.addGroup(index.length, lens.length, 2);
   const few = new THREE.BufferGeometry();
   for (const name of ['position', 'normal', 'color', 'skinIndex', 'skinWeight']) few.setAttribute(name, g.getAttribute(name));
   few.setIndex(small);
@@ -711,10 +734,11 @@ export function buildFigure(look: Look, left = false): Figure {
     return bone;
   });
   const skeleton = new THREE.Skeleton(bones, restFrames(rest, left).map((m) => m.invert()));
-  return { look, face, dims, geometry: g, few, skeleton, bones, mood: new THREE.Vector3(), moves, gait: new Gait(isWoman(look)), drape: new Drape(loose, skeleton.boneInverses) };
+  return { look, face, dims, geometry: g, lenses: lens.length > 0, few, skeleton, bones, mood: new THREE.Vector3(), moves, gait: new Gait(isWoman(look)), drape: new Drape(loose, skeleton.boneInverses) };
 }
 
 const FRONT = V(0, 0.15, 1);
+const WHITE = new THREE.Color('#ffffff');
 
 /** How much larger than a real one the racket is, so that it shows from the other side of the court. */
 const RACKET = 1.1;
