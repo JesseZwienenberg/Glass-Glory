@@ -205,8 +205,10 @@ export const Rules = {
   Seen: 85,
   /** They run out of the court a lot faster still, see `OUT_THERE` in `movement.ts`. */
   Bolts: 86,
+  /** A hard ball without topspin comes off the back glass faster the harder it goes in, as on a real court: see `LIVELY` in `physics.ts`. */
+  Lively: 88,
   /** And more of the balls that they would have missed come back, above all at level 0 and after a hard swing: see `KEPT` in `weak.ts`. */
-  Surer: 87,
+  Surer: 89,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
 export const NOW: Rules = Rules.Surer;

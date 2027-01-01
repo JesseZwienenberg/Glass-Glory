@@ -1074,6 +1074,8 @@ One line each: what was chosen, and why.
 - **The real arenas of the tour, whatever court was chosen**: they are the places where these pairs play, and it shows what there is to choose from.
 - **The blur is given up before the quality of a match**: the front page asks for more than a match, and says nothing about how well that will go.
 - **A film as high as the menu leaves room for**: Jesse asked for more space for the menu, so the menu decides, and a small phone gets a smaller film instead of smaller buttons.
+- **It stays dark until everybody has their face and hair**: those are pictures that take a moment to come, and somebody bald is worse than a second of nothing.
+- **In a low window the title goes on one line**: with a career and a running friendly there is no room for two.
 
 ## The Spanish umpire and the commentator (1 January)
 
@@ -1224,3 +1226,12 @@ Jesse asked for a menu like the team selection of FIFA, with a search, suggested
 - **A rematch follows a simulated match**, not the next pair: these four were chosen on purpose.
 - **No mistakes for the puzzle book when I play as somebody else**: a slip of Galán's stats says nothing about my own game.
 - **The small faces are one baked picture** (140 kB) and not drawn on the phone: a hundred faces would take seconds while somebody swipes.
+
+## A smash keeps its speed off the glass (1 January)
+
+Jesse asked why a flat smash slows down so much, and that it doesn't look realistic because it starts so fast.
+
+- **The glass gives a hard flat ball about half more speed back, and a harder one comes off faster**: that it came off slower was our own rule, to keep a smash that doesn't fly home from being a gift, and it showed.
+- **Not as much as real glass does**: 9.5 m/s is the speed of one that flies home, and with more than that the hardest ones would land in the smasher's own back glass, which Jesse doesn't want.
+- **It stays lower for it**, so that a flat smash wins what it did: only faster it won 12 to 15 points in 100 less.
+- **On my screen a flat one within 3 metres only stands ready when it comes home above 2.6 metres**: a few more of them fly home now, and lower than that somebody who runs in has it.

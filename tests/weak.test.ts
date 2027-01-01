@@ -50,7 +50,7 @@ describe('a ball that goes wrong', () => {
     for (const level of [0, 3, 7]) {
       now.set(level, strokes(level, N, NOW));
       before.set(level, strokes(level, N, Rules.Tape));
-      first.set(level, strokes(level, N, Rules.Bolts));
+      first.set(level, strokes(level, N, Rules.Lively));
     }
   });
 
@@ -225,6 +225,7 @@ describe('how often it comes back', () => {
         m.finishPoint();
       }
     }
-    expect(found).toBe(5);
+    // The last rally may have two.
+    expect(found).toBeGreaterThanOrEqual(5);
   });
 });
