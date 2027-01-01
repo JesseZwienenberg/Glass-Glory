@@ -247,10 +247,30 @@ At level 0, smashes off a ball that was in the air for 1.3 seconds or more, befo
 | Nobody within 5.5 metres of the net 0.4 seconds before the hit | 54 | 24 |
 | Both run in | 7 | 0 |
 | Points won with a smash (all of them) | 72 | 72 |
-| A smash that is caught at the net, in 100 points | 5.7 | 6.5 |
-| A smash over the side that is fetched outside, in 100 points | 4.1 | 5.0 |
+| A smash that is caught at the net, in 100 points | 5.7 | 6.7 |
+| A smash over the side that is fetched outside, in 100 points | 4.1 | 5.5 |
 
-What is left are fast balls that are smashed within a second, where it is too late to go. At level 3 nobody goes for 28 of 100, because from further than 4.5 metres such a smash doesn't come home. Count with `cen.sh` from `levels/checks/eager` on the project files.
+What is left are fast balls that are smashed within a second, where it is too late to go. Count with `cen.sh` from `levels/checks/eager` on the project files.
+
+At level 3 that wasn't enough: nobody went for a smash from further than 4.5 metres, because from there it hardly ever comes home, and both stood at the back for one slow lob in six. Since `Rules.Everywhere` somebody goes there too (`good`, `rushedAt`): both still further than 5.5 metres from the net at the hit, for smashes from 4 metres and further back, went from 20 to 9 in 100 at level 3 and from 31 to 19 at level 4. Against the same pair without it that wins 50.2 points in 100 at level 3 and 49.2 at level 4 (±0.5), and at level 5 it would lose 1.8, so from there on (`from`, `to`) everything is as it was: a smash of theirs doesn't come home, and whoever stays back alone has the whole court.
+
+**A smash without topspin goes a lot faster, and from really close to the net it flies back** (Jesse, 1 January: "smashes without topspin should go a lot faster. So this should especially be effective when very close to the net. The ball doesn't necessarily go very high, but it will go a lot faster. High-level players should do flat smashes when really close to the net. They can still go high"; `Rules.Bullet`). The hardest flat smash of a level 0 was as fast as a kick (138 km/h on average, over all distances), and from close to the net it ended the point at once 1 in 8 times: it went into the back glass at 22 m/s and dropped down in front of it at 6.
+
+- **A flat one is a fifth faster** (`BULLET.faster` in `shots.ts`), for everybody and at every power. With more topspin that runs down to the pace of a kick, which is what it was (`roll`). Somebody who isn't ready for it only loses half of what a kick loses (`hurried`).
+- **Hard enough into the back glass it flies back** (`RICOCHET` in `physics.ts`): from 22.5 m/s on and in full from 25 (`from`, `over`), at 9.5 m/s (`back`) and 6.2 m/s up (`up`), and a little more for every m/s on top of that (`harder`). It comes back over the net some 3.6 metres high, where a kick is 4.3 metres high, and like a kick it comes down in front of the smasher: 5.6 metres behind the net, and 2 in 100 roll on into their own back glass. With 11.5 back and 5.2 up it was lower, and half of them flew into that glass. That takes a hard hit from close by: after a longer way to the glass the ball is too slow, and it drops down as it did. Like a kick nobody hits it on the run right after the glass (`driven` in `contact.ts`), and nobody who stood at the back gets to it at the net.
+- **The best choose it there** (`HARD_FLAT` in `shots.ts`, `SHARP.flat` in `policy.ts`): within 2.8 metres of the net, and less and less up to 3.8, a good player thinks of a hard flat one to either side, and likes it a little better. Not through the middle, where whoever runs in is waiting: there it won 50 points in 100.
+- **On my screen** it stands ready like that within 3 metres of the net (`fliesFlat` in `options.ts`, `punishes` in `smash.ts`), down the side that I am on, when it flies back at half power as well.
+
+Level 0, smashes with time for them from within 3 metres of the net, before (`Rules.Crossed`) and now:
+
+| | before | now |
+| --- | --- | --- |
+| Flat / kick, in 100 | 4 / 86 | 80 / 11 |
+| How fast a flat one goes | 172 km/h | 201 km/h |
+| Ends the point at once / wins it, flat | 18 / 91 | 91 / 93 |
+| Points won with a smash, from everywhere | 74 | 75 |
+
+Level 3 hits them at 156 km/h there (120 before), and half of them fly home or out, and level 6 at 119 (89 before) and none. A smash wins 61 and 57 points in 100 there, 1 and 3 more than before, and the pair that serves wins as much as it did (1 in 100 of difference at the most).
 
 **A smash that is brought back comes down in front of the smasher, and a master also does it from halfway up the court** (Jesse, 31 December, after watching level 0 computer players: "if they're standing at the net, they easily bring it back and it even hits their own back [glass], which should almost never happen. But when they smash from half court, yeah, it does not even get close to coming back. [...] if they have a lot of time and they stand half court, they should be able to bring it back. And [...] if the opponent runs fast enough to the net and jumps, [...] they should maybe be able to reach it"; `Rules.Returns`). Both were true: every smash that was hard enough left the glass at the same 12 m/s, so from within 4 metres of the net half of them flew straight into the smasher's own back glass, and from 6 metres one in ten came home.
 

@@ -49,9 +49,9 @@ export interface Path {
   dead: number;
   /** When and where it left the court over the side or through a gate (`gate`), still in play. */
   out: { t: number; x: number; y: number; gate: boolean } | null;
-  /** A smash that climbs the glass, see `FLIES`: nobody runs forward for it before it is off there. */
+  /** A smash that climbs the glass, see `FLIES`, or a flat one that flies back off it, see `RICOCHET`: nobody runs forward for it before it is off there. */
   kick?: true;
-  /** That, or a hard flat one, see `Flight.smashed`. */
+  /** That, or any other hard flat one, see `Flight.smashed`. */
   smashed?: true;
   /** A smash that everybody sets off for as soon as it is hit, see `EAGER`. */
   eager?: true;
@@ -497,7 +497,9 @@ function chase(film: Film, r: Rally, s: Stroke, seats: readonly number[]): void 
       if (goes) Object.assign(on, { tx: x, ty: y, over: 0 });
       if (goes && s.path.eager && off && !awaits(kick, b)) tooLate(on, film.legs[seat]!, gone.t);
       if (on !== b) s.turns.push({ seat, body: on });
-      runOut(film, s, seat, on, goes ? gone.t + film.legs[seat]!.reaction : s.path.dead + SINKS_IN);
+      // Nobody goes on to the back for a ball that is over the net again, either.
+      const backwards = Math.abs(on.ty) > Math.abs(bodyAt(on, film.legs[seat]!, Math.max(on.since, gone.t), short).y);
+      runOut(film, s, seat, on, goes || backwards ? gone.t + film.legs[seat]!.reaction : s.path.dead + SINKS_IN);
     }
     return;
   }
@@ -618,7 +620,7 @@ export function trace(f: Flight): Path {
     out = { t: f.leftT, x: f.x[i]!, y: f.y[i]!, gate: byGate(f.z[i]!) };
     overTop(keys);
   }
-  return { keys: Float32Array.from(keys), marks, dead: f.endT, out, ...(f.kick ? { kick: true as const } : {}), ...(f.smashed ? { smashed: true as const } : {}), ...(f.eager ? { eager: true as const } : {}) };
+  return { keys: Float32Array.from(keys), marks, dead: f.endT, out, ...(f.kick || f.driven ? { kick: true as const } : {}), ...(f.smashed ? { smashed: true as const } : {}), ...(f.eager ? { eager: true as const } : {}) };
 }
 
 /** Whether a ball that leaves the court at this height goes through the gate. Otherwise it goes over the fence, and there is a lot of wire between the two. */
@@ -670,6 +672,12 @@ const AT_NET = 1e-4;
 /** Metres past the middle of the wire, or before it, at which a ball just doesn't touch it. */
 const BESIDE_IT = BALL_RADIUS + 1e-4;
 
+/**
+ * A flat smash that comes home is a bit faster and lands a bit deeper than a kick, and one in eight rolled on into the smasher's own back glass, which Jesse said "should almost never happen". So the turf takes this many times as much of it as of a kick, and it lies
+ * still as far from there.
+ */
+const HOLDS = 1.15;
+
 /** What the ball does after it is dead. Only for the eye. `side`: on which side of the net it is, 1 or -1. */
 function roll(f: Flight, side: number, keys: number[], marks: Mark[]): void {
   const n = f.n - 1;
@@ -691,7 +699,7 @@ function roll(f: Flight, side: number, keys: number[], marks: Mark[]): void {
   else if (Math.abs(y) < AT_NET && !isOutside(x) && z < netHeight(x)) at[1] = side * BALL_RADIUS;
   const s = f.stage[n]!;
   // A smash comes home with all its topspin turned into backspin, so the first time that it is down the turf nearly stops it.
-  const then = after(at, v, f.endT, [BALL_RADIUS * f.wy[s]!, -BALL_RADIUS * f.wx[s]!], f.end === End.CameBack);
+  const then = after(at, v, f.endT, [BALL_RADIUS * f.wy[s]!, -BALL_RADIUS * f.wx[s]!], f.end === End.CameBack ? (f.driven ? HOLDS : 1) : 0);
   for (let i = 4; i < then.keys.length; i++) keys.push(then.keys[i]!);
   // What it touches as it dies is in there already.
   marks.push(...then.marks.filter((m) => m.t > f.endT + STEP));

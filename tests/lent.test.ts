@@ -113,7 +113,7 @@ describe('a kick after a boast', () => {
       const ctx = contextOf([{ players: [p(0), p(1)], chemistry: 0.5, tactic: 'balanced' }, { players: [p(2), p(3)], chemistry: 0.5, tactic: 'balanced' }], mindOf);
       const r = new Rally(ctx).start(seed, seed % 4, seed % 2 === 0);
       while (!r.over) {
-        const [then, now] = [Rules.Wears, NOW].map((rules) => {
+        const [then, now] = [(Rules.Knows - 1) as Rules, Rules.Knows].map((rules) => {
           playBy(ctx, rules);
           return { ...decide(r, newChoice()) };
         }) as [Choice, Choice];

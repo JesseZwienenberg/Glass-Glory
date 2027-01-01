@@ -184,6 +184,10 @@ export const Rules = {
   Lent: 74,
   /** The turf takes some of the slice off a flat ball, so it is a little longer in play after the glass and somebody who has been passed can just get to it: see `WEARS`. And a harder swing gives a backhand less on a slow ball at the height of the hip: see `UNAIDED`. */
   Wears: 75,
+  /** A smash without topspin is a lot faster, and a hard one from close to the net also flies back off the glass. The best choose it there. See `BULLET` and `RICOCHET`. */
+  Bullet: 76,
+  /** One of the pair also runs in for a smash from further back when good players below the very top hit it, as they did at level 0. See `RUSH`. */
+  Everywhere: 77,
   /** Computer players know what their boast and their flat smash are worth: a boast gives the others topspin for a kick, so somebody who has the ball in front of them plays fewer: see `SPOILS`. */
   Knows: 82,
 } as const;

@@ -9,7 +9,7 @@ import { perfectFlight } from '../sim/preview.ts';
 import type { Choice, Rally } from '../sim/rally.ts';
 import { HOMEWARD, SPINS, homeward, mostRoll, strokeAt } from '../sim/shots.ts';
 import type { Shot } from '../sim/types.ts';
-import { clampTarget, plainTarget, runnersOf, spinOf, withSpin } from './options.ts';
+import { clampTarget, fliesFlat, plainTarget, runnersOf, spinOf, withSpin } from './options.ts';
 
 /** Places on the bar, from 0 to 1: a flat smash as it is usually hit, where it becomes a kick, and a kick as it is usually hit. */
 export const FLAT = 0.1;
@@ -74,27 +74,36 @@ export function overNetOf(r: Rally, contact: ContactKind): number {
 
 /** How a smash stands ready that can win the point at once: `over` is how high over the net one that flies home goes over whoever runs in, in metres, `out` how hard one over the side goes and `far` from where they stand waiting for that one as well. */
 export const FINISH = { sure: 0.5, over: 3.3, out: 0.75, far: 7 };
+/** My usual flat one. */
+function flatShot(r: Rally, contact: ContactKind, power: number): Choice {
+  const [tx, ty] = smashTarget(r, contact, FLAT);
+  return { ...withBar({ ...ANY, contact }, FLAT), power, tx, ty };
+}
 /**
  * The smash that stands ready when I have the time for a hard one, and nothing when it wins no more than a flat one. Only when one at half power would get there as well, because then this one nearly always does.
- * When nobody runs in, or when it flies over whoever does, it flies home. When it comes low enough for the one who runs in, it goes out over the other side. When both do, it is hard and flat.
+ * Really close to the net that is a flat one, as fast as I can. Further back: when nobody runs in, or when it flies over whoever does, it flies home. When it comes low enough for the one who runs in, it goes out over the other side. When both do, it is hard and flat.
  */
 export function punishes(r: Rally, contact: ContactKind): Choice | null {
   const runs = runnersOf(r).length;
   const far = Math.abs(r.contacts[contact]!.y);
   if (far > FINISH.far) return null;
+  if (fliesFlat(r, contact) && flies(r, flatShot(r, contact, FINISH.sure))) return flatShot(r, contact, 1);
   const home = comesHome(r, contact, FINISH.sure);
   if (runs === 0 ? home : overNetOf(r, contact) >= FINISH.over) return homeShot(r, contact, 1);
   if (runs < 2) return home || goesOut(r, contact, FINISH.sure) ? sideShot(r, contact, FINISH.out) : null;
-  if (!home) return null;
-  const [tx, ty] = smashTarget(r, contact, FLAT);
-  return { ...withBar({ ...ANY, contact }, FLAT), power: 1, tx, ty };
+  return home ? flatShot(r, contact, 1) : null;
 }
 
 /** What `smashSays` wants to know about where a smash ends up: it `does` come home, it goes `out` over the side, or it `could` come home when it is hit hard. */
 type Ends = 'does' | 'out' | 'could' | null;
+/** Whether it comes home or leaves over the side. */
+function flies(r: Rally, c: Choice): boolean {
+  const { backT, leftT } = perfectFlight(r, c);
+  return backT < Infinity || leftT < Infinity;
+}
 export function homeOf(r: Rally, c: Choice): Ends {
   const { backT, leftT } = perfectFlight(r, c);
-  return backT < Infinity ? 'does' : c.shot === 'kick' && leftT < Infinity ? 'out' : comesHome(r, c.contact) ? 'could' : null;
+  return backT < Infinity ? 'does' : (c.shot === 'kick' || r.ctx.physics.drives) && leftT < Infinity ? 'out' : comesHome(r, c.contact) ? 'could' : null;
 }
 
 /**
