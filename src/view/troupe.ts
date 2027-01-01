@@ -1,7 +1,7 @@
 /** The four players on court: puts each body where the film says, with the right swing at the right time. */
 import * as THREE from 'three';
 import { Kind, type Contact, type ContactKind } from '../sim/contact.ts';
-import { HALF_LENGTH, HALF_WIDTH, netHeight, teamOf } from '../sim/court.ts';
+import { HALF_LENGTH, HALF_WIDTH, teamOf } from '../sim/court.ts';
 import { isOutside, type Spot } from '../sim/movement.ts';
 import type { Shot } from '../sim/types.ts';
 import { REGROUP, ballAt, ballOn, overFor, place, shuffles, strokeAt, tryOf, type Film, type Path, type Stroke } from '../match/film.ts';
@@ -19,7 +19,7 @@ import { asideAt, asidesFor, standsFor, type Aside, type Stands } from './dodge.
 import { Course, rounds, settle } from './heft.ts';
 import { lungeYaw, type Lunge } from './lunge.ts';
 import { KINDS, mannersOf } from './manner.ts';
-import { ABOVE, AWAY, Puppet, stanceFor, swingOf, waitsFor, yawFor, type Cue, type Incoming, type Swing } from './motion.ts';
+import { ABOVE, AWAY, Puppet, TAP_LASTS, stanceFor, swingOf, waitsFor, yawFor, type Cue, type Incoming, type Swing } from './motion.ts';
 import { LEG, poseFigure } from './pose.ts';
 import { cutFor, paceFor } from './punch.ts';
 import { techniqueOf } from './strokes.ts';
@@ -1085,7 +1085,7 @@ function strokesNear(film: Film, t: number, seat = -1): Near[] {
   for (let k = Math.max(0, i - 2); k < film.strokes.length && film.strokes[k]!.at < t + AHEAD; k++) {
     for (let who = 0; who < 4; who++) {
       const tried = seat < 0 || seat === who ? tryOf(film, k, who) : null;
-      if (!tried || t - film.strokes[k]!.at - tried.u > 1.2) continue;
+      if (!tried || t - film.strokes[k]!.at - tried.u > (tried.how === 'tap' ? TAP_LASTS : 1.2)) continue;
       out.push(missedBy(film, film.strokes[k]!, who, tried));
       tries = true;
     }
@@ -1113,14 +1113,26 @@ const SURPRISED = 0.1;
 /** Metres from the shoulder to the middle of a racket that somebody of 1.8 m holds straight up on their toes, and how much further it gets in a jump at the most. */
 const ARM_UP = 0.98;
 const JUMPS = 0.5;
-/** Metres that the middle of a racket is above the tape when it lies on it. */
-const ON_TAPE = 0.025;
+/** Metres before the net that the middle of a racket is when it begins to touch it. */
+const AT_NET = 0.08;
 /** Seconds in which somebody gets all the way down for a last long step. */
 const GETS_DOWN = 0.6;
 /** Metres from the glass or the fence in which there is no room to swing a racket back up. */
 const TIGHT = 0.8;
 /** Metres beside them in which a ball is right over their head, and the arm goes straight up. */
 const OVERHEAD = 0.35;
+/** The racket that somebody taps into the net for a ball that was too good: when, on which side of the net, and where. */
+export function tapOf(film: Film): { t: number; seat: number; at: P3 } | null {
+  const k = film.strokes.length - 1;
+  for (let seat = 0; film.over && seat < 4; seat++) {
+    const tried = tryOf(film, k, seat);
+    if (tried?.how !== 'tap') continue;
+    const { t, at } = missedBy(film, film.strokes[k]!, seat, tried);
+    return { t, seat, at };
+  }
+  return null;
+}
+
 /** What somebody does for a ball that they only just don't get, as a swing at the place where the racket gets. */
 function missedBy(film: Film, s: Stroke, seat: number, { how, u, at, much, ball, knows }: Try): Near {
   const left = film.left[seat] ?? false;
@@ -1128,7 +1140,7 @@ function missedBy(film: Film, s: Stroke, seat: number, { how, u, at, much, ball,
   const usual = { hitter: seat, t, serve: false, missed: true, trick: null, since: u, from: s.at + knows + SURPRISED };
   if (how === 'tap') {
     const x = at.x + stanceFor(seat, left, { t, kind: 'tap', at: { x: 0, y: 1, z: 0 } }, 0).x * -1;
-    return { ...usual, kind: 'tap', at: toScene(x, 0, netHeight(x) + ON_TAPE) };
+    return { ...usual, kind: 'tap', at: { x, y: at.z, z: AT_NET * looks(seat) * -1 } };
   }
   const racket = onRacketSide(film, seat, left, t, ball.x);
   const [x, z] = [at.x - spot.x, spot.y - at.y];
