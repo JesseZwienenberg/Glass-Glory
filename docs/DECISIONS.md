@@ -1289,3 +1289,5 @@ Jesse asked why a flat smash slows down so much, and that it doesn't look realis
 - **Behind a low ball they hold their ground instead of going on**: going on wins a bit more, but then the net changes hands more often again, and professionals mostly stay where they are.
 - **A lob that can be smashed from within 5.5 metres still sends one of them back**: that is the fear of getting punished that Jesse calls a good reason, and one runs in while the other one stays back, as they asked on 30 December.
 - **The same 5.5 metres for weak smashers**: for level 6 it was 3.5 at first, and then whoever stayed lost 4 points in 100.
+- **Behind their own smash that comes back low off the glass the pair stays at the net** (`Rules.Braves`, found by the test of `Rules.Gains`): running back was our own choice of 29 December, it loses 4 points in 100 by now, and two who leave the net for no visible reason is what Jesse keeps seeing.
+- **Only behind one that the others can hit down, from 1.05 metres up, they still run**: Jesse calls the fear of getting punished a good reason, and staying wins nothing there.
