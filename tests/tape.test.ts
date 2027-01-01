@@ -35,7 +35,7 @@ const top = (f: Flight): number => Math.max(...f.z.subarray(0, f.n).filter((_, i
 describe('a ball that touches the tape', () => {
   test('is only one that is very, very low over the net', () => {
     for (const pace of [6, 14, 24]) {
-      expect(share(low(0.05, pace), clips), `${pace} m/s, five centimetres over it`).toBe(0);
+      expect(share(low(0.06, pace), clips), `${pace} m/s, six centimetres over it`).toBe(0);
       expect(share(low(0, pace), clips), `${pace} m/s, right on the edge`).toBe(1);
       expect(share(low(-0.06, pace), (f) => f.end === End.Net), `${pace} m/s, under the edge`).toBe(1);
     }
@@ -49,7 +49,7 @@ describe('a ball that touches the tape', () => {
     const over = deep.filter((f) => f.bounced);
     expect(middle(over.map((f) => f.bounceY))).toBeLessThan(1.2);
     expect(middle(over.map((f) => f.bounceT - f.clipT))).toBeGreaterThan(0.4);
-    expect(share(low(0.032, 12), back)).toBe(0);
+    expect(share(low(0.045, 12), back)).toBe(0);
   });
 
   test('hops up when it sits deep and came fast, and comes down a lot later than it would have', () => {
@@ -63,12 +63,12 @@ describe('a ball that touches the tape', () => {
   test('keeps most of its pace when it is fast and only skims the tape, so it is no gift for whoever gets it', () => {
     const before = { ...ph, skips: false };
     const goes = (pace: number, over: number, physics: typeof ph): number => middle(low(over, pace, TRIES, physics).filter((f) => !back(f)).map((f) => f.clipOn)) / pace;
-    expect(goes(18, 0.02, ph)).toBeGreaterThan(goes(18, 0.02, before) + 0.12);
-    expect(goes(18, 0.02, ph)).toBeGreaterThan(0.7);
-    const hops = (physics: typeof ph): number => middle(low(0.02, 18, TRIES, physics).map(top));
+    expect(goes(18, 0.03, ph)).toBeGreaterThan(goes(18, 0.03, before) + 0.12);
+    expect(goes(18, 0.03, ph)).toBeGreaterThan(0.7);
+    const hops = (physics: typeof ph): number => middle(low(0.03, 18, TRIES, physics).map(top));
     expect(hops(ph)).toBeLessThan(hops(before) - 0.1);
     // A slow one is what it was, and so is one that sits deep.
-    expect(goes(8, 0.02, ph)).toBe(goes(8, 0.02, before));
+    expect(goes(8, 0.03, ph)).toBe(goes(8, 0.03, before));
     expect(goes(18, -0.03, ph)).toBeCloseTo(goes(18, -0.03, before), 1);
   });
 
@@ -120,7 +120,7 @@ describe('in a match', () => {
   test('one or two in a hundred balls do it, and most of those go over', () => {
     clipped.forEach((list, k) => {
       const often = list.length / strokes[k]!.length;
-      // It is 0.8 to 0.9 in a hundred, and with about forty of them chance alone makes it 0.6 to 1.1.
+      // It is 0.8 to 0.9 in a hundred, and with about seventy of them chance alone makes it 0.6 to 1.1.
       expect(often).toBeGreaterThan(0.005);
       expect(often).toBeLessThan(0.02);
     });

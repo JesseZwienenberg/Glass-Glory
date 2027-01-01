@@ -671,8 +671,8 @@ Computer players don't count with it when they choose. That was tried, with what
 
 | Friendlies between equals, before / `Kept` / `Surer` | Level 0 | Level 3 | Level 5.5 | Level 7.6 |
 | --- | --- | --- | --- | --- |
-| Points that end with a miss, in 100 | 40 / 24 / 15 | 63 / 45 / 36 | 78 / 67 / 60 | 82 / 74 / 71 |
-| Strokes that miss, in 100 | 5.7 / 3.1 / 1.7 | 9.8 / 5.9 / 4.2 | 13.5 / 8.7 / 7.0 | 15.7 / 11.0 / 9.8 |
+| Points that end with a miss, in 100 | 40 / 24 / 16 | 63 / 45 / 37 | 78 / 67 / 60 | 82 / 74 / 71 |
+| Strokes that miss, in 100 | 5.7 / 3.1 / 1.9 | 9.8 / 5.9 / 4.2 | 13.5 / 8.7 / 7.0 | 15.7 / 11.0 / 9.8 |
 | Weak balls instead, in 100 points | 0 / 24 / 30 | 0 / 37 / 46 | 0 / 45 / 57 | 0 / 39 / 48 |
 | Whoever hits one wins the point now | 23% | 31% | 38% | 42% |
 | Strokes in a point | 8.0 / 8.7 / 9.8 | 7.6 / 8.8 / 9.7 | 6.9 / 8.8 / 9.7 | 6.3 / 7.9 / 8.3 |
@@ -777,7 +777,7 @@ Computer players do this among themselves now as well: at level 0 six smashes in
 
 **The tape of the net.** Jesse: "sometimes the ball touches the top of the net and it falls just over the net. Either on the opponent's side or your own side. I feel like this should happen like 1 or 2% of the time" (`TAPE` and `clip` in `physics.ts`, `CLIPPED` and `offLine` in `contact.ts`, `FOOLED` in `shots.ts`, `Rules.Tape` and `Rules.Skips`). There was a clip before, but it was rare (0.6 in 100 balls at level 0, and 0.3 went over), it always took most of the pace off, and everybody knew at the hit where the ball would come down. Now:
 
-- *Which balls.* One that goes over the net with less than 4 centimetres to spare. Nobody can aim for it: the path on the screen is the one without luck, and that never touches the tape.
+- *Which balls.* One that goes over the net with less than 5.5 centimetres to spare. Until `Rules.Surer` it was 4, but since then difficult balls go higher, and at level 0 it was only 0.9 in 100 any more. On the screen the ball is twice as large as it is, so it still looks like touching. Nobody can aim for it: the path on the screen is the one without luck, and that never touches the tape.
 - *What it does.* How deep it sits decides that, with some luck. Deep: nothing is left of its speed, it hops up and drops down right beside the net, on the side that it came from (up to 85 in 100 of the deepest) or on the other one. A skim: it is thrown up and goes on, so it comes down later and elsewhere, or flies out. A slow one loses about half of its speed. A fast one (`TAPE.fast`, in full from 14 m/s) keeps most of it and goes up less.
 - *Nobody knows it before it does.* Until the tape they all go for where it should have come (`Rally.expect`, as for the fence). A racket that already waits for it corrects up to 12 centimetres without thinking, and up to half a metre with a reflex that easily goes wrong (`Contact.fooled`). For anything further they start again from where they are, once they have seen where it goes (`Contact.turnT`), and that takes longer when it hangs above the net.
 - *And then they are not set for it yet* (`Contact.shaken`): the first 0.9 seconds after they have seen where it goes, the stroke is less sure and comes back higher, most at first. Jesse: "making the opponent miss the ball or miss hit".
@@ -785,7 +785,7 @@ Computer players do this among themselves now as well: at level 0 six smashes in
 
 | Level | 0 | 3 | 7 |
 | --- | --- | --- | --- |
-| Balls that clip the tape, in 100 (before) | 1.3 (0.6) | 1.1 | 0.7 |
+| Balls that clip the tape, in 100 (before) | 1.4 (0.6) | 1.6 | 1.2 |
 | Of those: fall back, in 100 | 22 | 33 | 28 |
 | Drop within 3.5 m behind the net | 18 | 30 | 46 |
 | Go on further than that | 53 | 36 | 25 |
