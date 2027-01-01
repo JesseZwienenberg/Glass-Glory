@@ -927,6 +927,17 @@ One line each: what was chosen, and why.
 - **An arm may still be touched in the last 0.05 seconds before the hit**: then the racket is on its way to that ball.
 - **They also step aside for a ball that flies on after the point** (found by the tester): letting it bounce off them would need the engine or a second way of the ball for every body, and stepping aside is what people do. A slow ball at their feet may touch a shoe.
 - **A low ball right beside the body may still end at their own knee** (5 of 1,570 balls): to repair that everybody would have to stand differently for every low ball.
+- **Whoever runs out for a smash sprints in the picture, whatever their speed is** (Jesse, 1 January: "at least they should look like they are running"): they go 3.3 metres per second on average and 4.4 at the most, which for real people is a jog, and the recording that fitted best was a jog too: upright, with the feet low. The speed is the engine's, so the look had to change: long steps, a body that leans forward 13 degrees, arms that pump.
+- **One recording for every sprint**: the only other one that is fast enough has hips that shake at 8 metres per second, which is a mistake in the recording.
+- **They are early for a ball that they get, and not for one that they don't**: running hard and then waiting for it is what people do, but somebody who stands beside a ball that drops dead looks like they gave up.
+
+## A lower camera, as on television (1 January)
+
+- **It is a view of its own, and the usual one stays the first**: Jesse wants to keep that camera and have this one beside it.
+- **It stands exactly where the camera of a broadcast stands, also on a tall phone**: closer by or higher would make the players bigger, but it would not look like television any more. So players are smaller here than in the usual view.
+- **It doesn't walk along with me or the ball**: the one on television doesn't either, and the whole court is in the picture anyway.
+- **"Low" in a replay, because "TV" is the film crew there.** Its sign is a court on a screen.
+- **On a small phone "Replay" and "Coach" make way while the views are unfolded**: with five of them they would stand in front of "Other shot".
 
 ## Traits and stats (31 December)
 
@@ -1014,6 +1025,18 @@ One line each: what was chosen, and why.
 - **Only six arenas are in the open air**: Cancún, Italy, Mexico, NewGiza, Paris and Valladolid. Brussels has a tent, and that counts as a roof: no wind and no rain.
 - **A tournament in the career isn't played in these arenas by itself**: Jesse asked for the looks, and the tournaments of the career have names of their own.
 - **The slow test of balls around the court leaves out nineteen arenas** that differ from others only in colour. All of them passed it once.
+
+
+## Scoring to choose (1 January)
+
+- **Golden point, star point or deuce, and a third set or a super tiebreak, are two choices in the settings** (Jesse, 1 January), with star point and a third set as the default, also for whoever had settings already. It is one choice for the whole game, a career too: everybody in a league plays by the same rules.
+- **The third choice at 40-40 is called "Deuce"**, because that is what Jesse calls it. The line below it says that it is about advantage.
+- **What has started keeps its own scoring**: a running match, a match day with a confirmed line-up, the puzzles and every old analysis. Otherwise a score that was golden point yesterday could be a deuce today.
+- **A third set brings five more key points**, 20 instead of 15: it is as long as the sets before it, and with 15 half of it would play itself. Without a third set nothing changes, and the last point of a match is now played by hand more often (93 in 100 instead of 86).
+- **All games of a third set count for the rating**, where a super tiebreak is one game: the formula counts games, and these are games.
+- **That tournaments are harder to win stays as it is**: 11 in 100 for the average player against 18, still inside the target of 10 to 35. The likely reason is that luck counts for less in a longer match, while three matches have to be won in a row. Whoever wants it easier can choose the short scoring.
+- **"Star point" goes before "Break point" as the name of a point**, and so does "Golden point" now: that it decides the game is the special thing about it. What else it is stands in the line below. Set point and match point still go first.
+- **The points on the scoreboard turn yellow when this one decides the game**: at a star point the board says 40-40 for the third time, and during a point there are no words in the picture.
 
 - **The partner of whoever is lobbed stays at the net** (`Rules.Stays`, 1 January, Jesse: "he could stay at the net way more often than the players do now"): up to an overhead from 7.6 metres, which is a good lob but not a super deep one, and it wins as much as going back did.
 - **When the others stay back themselves that is 8.6 metres**: Jesse wants them to go back together "if the lob is really deep and the opponents are walking up", so both have to be true.

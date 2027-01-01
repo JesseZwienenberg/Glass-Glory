@@ -5,6 +5,7 @@
 import { LEVELS } from '../sim/levels.ts';
 import { Rng, hash, hashText } from '../sim/rng.ts';
 import { attributeLevel, makePlayer } from '../sim/players.ts';
+import { wasSuper } from '../sim/score.ts';
 import { ATTRIBUTES, type SimPlayer } from '../sim/types.ts';
 import { bestSix, clubOf, meIn, mySquad, namesIn, withSquad } from '../career/clubs.ts';
 import { divisionName, divisionRating } from '../career/league.ts';
@@ -287,7 +288,7 @@ export function termsWith(c: Career, id: RivalId): Terms {
     const start = c.calendar.count - c.calendar.week;
     return c.calendar.count - (seen < start ? seen : before) > LONG ? 'longAgo' : 'passing';
   }
-  if (last.sets.length === 3) return 'close';
+  if (last.sets.length === 3) return wasSuper(last.sets[2]!) ? 'close' : 'third';
   if (won >= lost + 3) return 'beatenOften';
   if (lost >= won + 3) return 'winsOften';
   if (regard >= 0.5) return 'friend';
@@ -299,7 +300,7 @@ export function greetingOf(c: Career, id: RivalId): string {
   const { words } = voiceOf(c, id);
   const { won, lost, last } = tallyWith(c, id);
   const terms = termsWith(c, id);
-  const lines = words[terms] ?? (last ? (last.won ? words.lost : words.won) : words.first);
+  const lines = words[terms] ?? (terms === 'third' ? words.close : undefined) ?? (last ? (last.won ? words.lost : words.won) : words.first);
   const line = new Rng(hash(c.seed, c.calendar.count, hashText(id))).pick(lines);
   return line.replace(/\{(\w+)\}/g, (_, k: string) => (k === 'won' ? `${won}` : k === 'lost' ? `${lost}` : meIn(c).player.name));
 }
