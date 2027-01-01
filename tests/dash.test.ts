@@ -9,6 +9,7 @@ import { decide } from '../src/sim/policy.ts';
 import { newChoice } from '../src/sim/rally.ts';
 import { closes, walkAfter, type Step } from '../src/view/between.ts';
 import { dash, type Going } from '../src/view/dash.ts';
+import { B } from '../src/view/figure.ts';
 import { clear } from '../src/view/gate.ts';
 import type { P2 } from '../src/view/space.ts';
 import { Troupe } from '../src/view/troupe.ts';
@@ -68,7 +69,7 @@ describe('a run in one piece', () => {
   });
 });
 
-test('nobody stops in the gate, not after a smash, not on the way back in and not when they change ends', () => {
+test('nobody stops in the gate, not after a smash, not on the way back in and not when they change ends, and a run for a smash looks like one', () => {
   const troupe = new Troupe();
   troupe.cast(['a', 'b', 'c', 'd'].map((id, i) => dress(id, bodyOf(id), i < 2)), [false, true, false, true], () => ({ group: new THREE.Group(), leave: () => {} }));
   const films: Film[] = [];
@@ -93,6 +94,9 @@ test('nobody stops in the gate, not after a smash, not on the way back in and no
   const ball = { x: 0, y: 1, z: 0 };
   const dt = 1 / 60;
   const dips: number[] = [];
+  /** How far forward somebody leans who runs out, in metres, and how high their feet come. */
+  const [leans, lifts]: [number[], number[]] = [[], []];
+  const at = (seat: number, bone: number): THREE.Vector3 => new THREE.Vector3().setFromMatrixPosition(troupe.actors[seat]!.figure.bones[bone]!.matrixWorld);
   for (const film of films) {
     const first = film.strokes.find((x) => x.path.out && x.path.smashed);
     const ways: { p: P2; v: number }[][] = [[], [], [], []];
@@ -102,6 +106,13 @@ test('nobody stops in the gate, not after a smash, not on the way back in and no
       const now = troupe.steps();
       if (was) now.forEach((p, i) => ways[i]!.push({ p: { x: p.x, z: p.z }, v: apart(p, was![i]!) / dt }));
       was = now;
+      if (t < film.over!.at) troupe.actors.forEach(({ cue }, i) => {
+        const v = Math.hypot(cue.vx, cue.vz);
+        if (!film.strokes.some((x) => x.path.out) || (cue.runs ?? 0) < 1 || v < 3) return;
+        const [hips, head] = [at(i, B.pelvis), at(i, B.head)];
+        leans.push(((head.x - hips.x) * cue.vx + (head.z - hips.z) * cue.vz) / v);
+        lifts.push(Math.max(at(i, B.footL).y, at(i, B.footR).y));
+      });
     }
     for (const way of ways) way.forEach(({ p }, i) => {
       if (i < 30 || i > way.length - 20 || Math.abs(p.x) > HALF_WIDTH === Math.abs(way[i - 1]!.p.x) > HALF_WIDTH) return;
@@ -113,4 +124,10 @@ test('nobody stops in the gate, not after a smash, not on the way back in and no
   // It was 1.6 for half of them, and 4 for the worst. Whoever turns back along the fence slows down for it, like above.
   expect(dips[Math.floor(dips.length * 0.5)]).toBeLessThan(0.6);
   expect(dips[Math.floor(dips.length * 0.9)]).toBeLessThan(1.4);
+  // They were as good as upright (3 cm), and lifted their feet 33 cm, like somebody on a jog.
+  for (const list of [leans, lifts]) list.sort((a, b) => a - b);
+  expect(leans.length).toBeGreaterThan(1000);
+  expect(leans[Math.floor(leans.length * 0.5)]).toBeGreaterThan(0.1);
+  expect(lifts[Math.floor(lifts.length * 0.5)]).toBeGreaterThan(0.4);
+  expect(lifts[Math.floor(lifts.length * 0.9)]).toBeGreaterThan(0.53);
 });

@@ -1,14 +1,14 @@
 /** The right stick: the camera swings around me. */
 import * as THREE from 'three';
 import { describe, expect, test } from 'vitest';
-import { Chaser, acrossOf, eyesAt, headAt, inSight, lobAt, lookAside, lookRound, makeRoom, rigFor, roomFor, swing, swingTo, waiting, type Shot } from '../src/view/camera.ts';
+import { Chaser, acrossOf, eyesAt, headAt, inSight, lobAt, lookAside, lookRound, makeRoom, rigFor, roomFor, swing, swingTo, TV, waiting, type Shot } from '../src/view/camera.ts';
 
 const rig = rigFor(412, 840, 90, 240);
 const me = { x: 1.5, z: 6 };
-const shots = (): Record<'behind' | 'above' | 'head' | 'eyes', Shot> => {
+const shots = (): Record<'behind' | 'tv' | 'above' | 'head' | 'eyes', Shot> => {
   const { live, flat } = rig.at(0);
   const copy = (s: Shot): Shot => ({ pos: s.pos.clone(), look: s.look.clone(), fov: s.fov });
-  return { behind: copy(live), above: copy(flat), head: headAt(rig, me.x, me.z, false, 0), eyes: eyesAt(rig, me.x, me.z, false, 0) };
+  return { behind: copy(live), tv: copy(rig.tv(0).live), above: copy(flat), head: headAt(rig, me.x, me.z, false, 0), eyes: eyesAt(rig, me.x, me.z, false, 0) };
 };
 /** Where a place in the hall is on the screen, from -1 to 1. */
 function seen(s: Shot, x: number, y: number, z: number): THREE.Vector3 {
@@ -20,7 +20,7 @@ function seen(s: Shot, x: number, y: number, z: number): THREE.Vector3 {
 }
 
 describe('the right stick', () => {
-  for (const view of ['behind', 'head'] as const) {
+  for (const view of ['behind', 'tv', 'head'] as const) {
     test(`turns the view "${view}" around me, and I stay where I am on the screen`, () => {
       const plain = shots()[view];
       const at = seen(plain, me.x, view === 'head' ? 1.4 : 0.8, me.z);
@@ -37,7 +37,7 @@ describe('the right stick', () => {
   }
 
   test('shows more of what is on the right, and up shows more of the sky', () => {
-    for (const view of ['behind', 'head', 'eyes'] as const) {
+    for (const view of ['behind', 'tv', 'head', 'eyes'] as const) {
       const ahead = (s: Shot): THREE.Vector3 => s.look.clone().sub(s.pos).normalize();
       const plain = ahead(shots()[view]);
       const right = shots()[view];
@@ -60,7 +60,7 @@ describe('the right stick', () => {
   });
 
   test('has a right hand side of its own in every view, which is always the same from above', () => {
-    for (const view of ['behind', 'head', 'above', 'eyes'] as const) {
+    for (const view of ['behind', 'tv', 'head', 'above', 'eyes'] as const) {
       const right = acrossOf(shots()[view], view, new THREE.Vector3());
       expect(right.length()).toBeCloseTo(1);
       expect(right.y).toBe(0);
@@ -73,11 +73,55 @@ describe('the right stick', () => {
   });
 
   test('that is let go changes nothing', () => {
-    for (const view of ['behind', 'head', 'above', 'eyes'] as const) {
+    for (const view of ['behind', 'tv', 'head', 'above', 'eyes'] as const) {
       const s = shots()[view];
       lookRound(s, view, me, 0, 0);
       expect(s.pos.distanceTo(shots()[view].pos)).toBeLessThan(1e-9);
     }
+  });
+});
+
+describe('the camera of a broadcast', () => {
+  const on = (r: ReturnType<typeof rigFor>, s: Shot, x: number, y: number, z: number): THREE.Vector3 => {
+    const cam = new THREE.PerspectiveCamera(s.fov, r.aspect, 0.1, 500);
+    cam.position.copy(s.pos);
+    cam.lookAt(s.look);
+    cam.updateMatrixWorld();
+    return new THREE.Vector3(x, y, z).project(cam);
+  };
+
+  test('shows the court as in a picture of a real tournament', () => {
+    const [w, h] = [1591, 895];
+    const wide = rigFor(w, h, 100, 200);
+    const { watch } = wide.tv(0);
+    // Where these places are in that picture, in pixels.
+    for (const [x, y, z, px, py] of [[-5, 0, 10, 190, 798], [5, 0, 10, 1420, 799], [0, 0, 6.95, 801, 662], [0, 0.88, 0, 800, 381], [0, 0, -6.95, 798, 319], [-5, 0, -10, 492, 276]] as const) {
+      const p = on(wide, watch, x, y, z);
+      expect(Math.hypot(((p.x + 1) / 2) * w - px, ((1 - p.y) / 2) * h - py), `${x} ${z}`).toBeLessThan(25);
+    }
+  });
+
+  test('stays where it is, with the whole floor in the part of the screen that is free', () => {
+    for (const [w, h, head, foot] of [[412, 840, 90, 240], [360, 640, 100, 300], [844, 390, 60, 120]] as const) for (const turn of [-1, 0, 1]) {
+      const r = rigFor(w, h, head, foot);
+      const { live, watch, decide } = r.tv(turn);
+      for (const s of [live, watch, decide]) {
+        expect(s.pos.y).toBe(TV.high);
+        expect(Math.hypot(s.pos.x, s.pos.z)).toBeCloseTo(TV.back);
+      }
+      for (const x of [-5, 5]) for (const z of [-10, 10]) {
+        const p = on(r, decide, x, 0, z);
+        expect(Math.abs(p.x)).toBeLessThan(1);
+        expect(p.y).toBeGreaterThan(r.low);
+        expect(p.y).toBeLessThan(r.high);
+      }
+    }
+  });
+
+  test('zooms out for a ball beside the court', () => {
+    const { live } = rig.tv(0, 3);
+    expect(Math.abs(on(rig, live, 7.5, 0, 0).x)).toBeLessThan(1);
+    expect(live.pos.distanceTo(rig.tv(0).live.pos)).toBeLessThan(1e-9);
   });
 });
 

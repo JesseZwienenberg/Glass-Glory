@@ -139,7 +139,7 @@ export const RIVAL_IDS = ['rival-merel', 'rival-guus', 'rival-truus', 'rival-eve
 export type RivalId = (typeof RIVAL_IDS)[number];
 
 /** How the last matches between us went, for what they say when we meet again. */
-export type Terms = 'first' | 'lost' | 'won' | 'close' | 'beatenOften' | 'winsOften' | 'longAgo' | 'passing' | 'friend' | 'grudge';
+export type Terms = 'first' | 'lost' | 'won' | 'close' | 'third' | 'beatenOften' | 'winsOften' | 'longAgo' | 'passing' | 'friend' | 'grudge';
 
 export interface RivalSpec {
   name: string;
