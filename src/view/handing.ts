@@ -4,7 +4,7 @@
  */
 import { EARLY, knocks, liftOf, type Bring } from './bring.ts';
 import type { Swing } from './motion.ts';
-import { facesIt, footAt, racketAt, type Held, type Stepped, type Technique } from './pickup.ts';
+import { facesIt, footAt, racketAt, swingsInto, type Held, type Stepped, type Technique } from './pickup.ts';
 import { baseYaw, clamp, mix, smooth, wrap, type P2, type P3 } from './space.ts';
 
 /** Where the free hand goes. */
@@ -37,6 +37,8 @@ export interface Handling {
 /** Seconds in which somebody bends down to a ball, and stands up again with it. */
 const DOWN = { hand: 0.5, tap: 0.44, foot: 0.46 } as const;
 const UP = { hand: 0.55, tap: 0.42, foot: 0.74 } as const;
+/** As long as they are bent down further than this, from 0 to 1, their head would be in the glass when they turn around right beside it. */
+const UPRIGHT = 0.7;
 /** How high the middle of a ball is that lies on the floor. */
 const FLOOR = 0.045;
 /** From this close to it they are turned to the ball, in metres. */
@@ -120,8 +122,11 @@ export function handling(b: Bring, seat: number, t: number, me: P2 & { vx: numbe
     const { how: gives, goes, hit } = flight;
     const there = flight.yaw;
     if (t < hit + 0.35) {
-      out.front = turned(there, TURNS[gives]);
-      if (t >= b.takes) out.eyes = flight.at;
+      // Right beside the glass or the net whoever is still bent down comes up first.
+      const waits = stoop > UPRIGHT && !lift && swingsInto(b.stand, way, turned(there, TURNS[gives]) + base);
+      out.front = waits ? wrap(way - base) : turned(there, TURNS[gives]);
+      if (waits) out.eyes = ball;
+      else if (t >= b.takes) out.eyes = flight.at;
     }
     const u = t - goes;
     const has = smooth((t - b.takes) / SOON);

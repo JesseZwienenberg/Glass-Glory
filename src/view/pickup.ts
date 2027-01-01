@@ -3,7 +3,7 @@
  * that it bounces up into the other hand. This file knows where the ball, the racket and that foot are at every moment, and `handing.ts` and `pose.ts` make a body of it.
  */
 import { HALF_LENGTH, HALF_WIDTH } from '../sim/court.ts';
-import { clamp, mix, smooth, type P2, type P3 } from './space.ts';
+import { clamp, mix, smooth, wrap, type P2, type P3 } from './space.ts';
 
 export type Technique = 'hand' | 'foot' | 'tap';
 export interface Pickup {
@@ -97,6 +97,18 @@ export function besideWall(ball: P2, yaw: number, left: boolean, fits: (yaw: num
     best = { yaw: p.yaw, off };
   }
   return best;
+}
+
+/** Whether somebody who stands there, still bent down, would swing their head through the glass or the net when they turn around from one way to another. */
+export function swingsInto(stand: P2, from: number, to: number): boolean {
+  const { x, z, wide } = STICKS_OUT.head;
+  const long = Math.hypot(x, z);
+  const turn = wrap(to - from);
+  for (let k = 0; k <= 1; k += 0.1) {
+    const at = { x: stand.x + long * Math.sin(from + k * turn), z: stand.z + long * Math.cos(from + k * turn) };
+    if (Math.max(Math.abs(at.x) - HALF_WIDTH, Math.abs(at.z) - HALF_LENGTH, -at.z * Math.sign(stand.z)) > -wide) return true;
+  }
+  return false;
 }
 
 /** Which way somebody of that level does it. `lots` are two numbers from 0 to 1 that decide it, and `ball` is where it lies. */
