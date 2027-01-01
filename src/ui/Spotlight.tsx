@@ -4,6 +4,7 @@ import { LAYER } from '../app/back.ts';
 import { TAB_NAMES, calledIn, matesOf, peopleIn, sizeOf, tabOf, tabs, wholeNameOf, type Tab } from '../app/find.ts';
 import { knownBy } from '../app/people.ts';
 import { faceFor, waitWithFaces, wantFaces } from '../app/portraits.ts';
+import { wide } from '../app/shape.ts';
 import { closeSpotlight, lightOut, lightUp, openSpotlight } from '../app/spotlight.ts';
 import { candidate, choose, fourNow, friendlyLevel, putIn, theDirector } from '../app/state.ts';
 import { threeOf } from '../data/stats.ts';
@@ -54,7 +55,8 @@ function Strip({ list, at, go, more }: { list: readonly string[]; at: number; go
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = box.current?.children[at] as HTMLElement | undefined;
-    if (el) box.current!.scrollTo({ left: el.offsetLeft - (box.current!.clientWidth - el.offsetWidth) / 2, behavior: 'smooth' });
+    const { clientWidth, clientHeight } = box.current!;
+    if (el) box.current!.scrollTo({ left: el.offsetLeft - (clientWidth - el.offsetWidth) / 2, top: el.offsetTop - (clientHeight - el.offsetHeight) / 2, behavior: 'smooth' });
   }, [at, list]);
   useEffect(() => {
     // From the middle outwards.
@@ -62,10 +64,15 @@ function Strip({ list, at, go, more }: { list: readonly string[]; at: number; go
   }, [at, list]);
   const looksAt = (): void => {
     const el = box.current!;
-    const middle = Math.round((el.scrollLeft + el.clientWidth / 2) / ((el.children[0] as HTMLElement | undefined)?.offsetWidth || 64));
+    // Whoever is in sight, and who is next. In a wide window they stand in rows.
+    const near = (at: number, from: number, size: number): boolean => at > from - 260 && at < from + size + 200;
     waitWithFaces(200);
-    wantFaces(list.slice(Math.max(0, middle - AROUND), middle + AROUND));
+    wantFaces(list.filter((_, i) => {
+      const { offsetLeft, offsetTop } = el.children[i] as HTMLElement;
+      return near(offsetLeft, el.scrollLeft, el.clientWidth) && near(offsetTop, el.scrollTop, el.clientHeight);
+    }));
   };
+  useEffect(() => { if (wide.value) looksAt(); }, [list, wide.value]);
   return (
     <div class="strip-of-faces" ref={box} onScroll={looksAt}>
       {list.map((id, i) => <button type="button" key={id} aria-pressed={i === at} aria-label={wholeNameOf(id)} onClick={() => go(i)}><FaceOf id={id} /><span>{calledIn(id)}</span></button>)}
@@ -127,8 +134,9 @@ export function Spotlight({ start, close }: { start: number; close: () => void }
   const title = useRef<HTMLHeadingElement>(null);
   useLayoutEffect(() => {
     const { bottom } = title.current!.getBoundingClientRect();
-    theDirector().raise(CROWN - bottom / theDirector().height);
-  }, [searching, under, name.length]);
+    // In a wide window the name is beside them.
+    theDirector().raise(wide.value ? CROWN - 0.2 : CROWN - bottom / theDirector().height);
+  }, [searching, under, name.length, wide.value]);
 
   /** How many people in a group have this name. */
   const found = (t: Tab, name: string): number => peopleIn(t, { query: name, not: mate, level: friendlyLevel() }).all;
@@ -175,12 +183,19 @@ export function Spotlight({ start, close }: { start: number; close: () => void }
   // A finger pulls the row along.
   const pull = useRef<{ x: number; at: number } | null>(null);
   const step = (by: number): void => { if (list[i + by] !== undefined) setAt(i + by); };
-  const wide = (): number => theDirector().width;
+  // With a keyboard the arrows do the same.
+  useEffect(() => {
+    const key = (e: KeyboardEvent): void => {
+      if (!(e.target instanceof HTMLInputElement) && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) step(e.key === 'ArrowLeft' ? -1 : 1);
+    };
+    addEventListener('keydown', key);
+    return () => removeEventListener('keydown', key);
+  });
   const drag = {
     onPointerDown: (e: PointerEvent) => { pull.current = { x: e.clientX, at: e.timeStamp }; (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); },
     onPointerMove: (e: PointerEvent) => {
       if (!pull.current) return;
-      const dx = (e.clientX - pull.current.x) / wide();
+      const dx = (e.clientX - pull.current.x) / theDirector().width;
       waitWithFaces(300);
       // Where there is nobody the row gives a little.
       theDirector().pull = dx * (list[i - Math.sign(dx)] === undefined ? 0.25 : 1);
@@ -191,7 +206,7 @@ export function Spotlight({ start, close }: { start: number; close: () => void }
       theDirector().pull = 0;
       if (!from) return;
       const dx = e.clientX - from.x;
-      if (Math.abs(dx) > FAR * wide() || (Math.abs(dx) > 14 && Math.abs(dx) / Math.max(1, e.timeStamp - from.at) > FAST)) step(dx > 0 ? -1 : 1);
+      if (Math.abs(dx) > FAR * theDirector().width || (Math.abs(dx) > 14 && Math.abs(dx) / Math.max(1, e.timeStamp - from.at) > FAST)) step(dx > 0 ? -1 : 1);
     },
     onPointerCancel: () => { pull.current = null; theDirector().pull = 0; },
   };

@@ -101,11 +101,11 @@ const LOWERS = 3;
 const JUST = 0.02;
 
 /** How a pair stands when nothing is played: see `parade`. */
-export interface Posing { solo?: boolean; near?: boolean; all?: boolean; row?: readonly (number | null)[] | null }
+export interface Posing { solo?: boolean; near?: boolean; all?: boolean; row?: readonly (number | null)[] | null; /** Metres between two of a row. */ apart?: number }
 /** Where all four stand together: the second pair behind the first, and a little further apart, so that everybody can be seen. */
 const ALL: readonly P2[] = [{ x: -0.42, z: 2.95 }, { x: 0.44, z: 2.85 }, { x: -0.66, z: 0.95 }, { x: 0.7, z: 0.85 }];
 /** Whoever is not in the middle of a row stands further back. */
-const inRow = (at: number): P2 => ({ x: at * 0.43, z: 2.9 - Math.min(1, Math.abs(at)) * 0.95 });
+const inRow = (at: number, apart: number): P2 => ({ x: at * apart, z: 2.9 - Math.min(1, Math.abs(at)) * 0.95 });
 
 export class Troupe {
   readonly actors: Actor[] = [];
@@ -486,11 +486,11 @@ export class Troupe {
    * One pair at the net, facing the camera; the other pair is out of the picture. A pair that is glad about it gives a high five now and then. `all`: the other pair stands behind them.
    * `row`: a row of people of whom one is looked at, with for every seat the place in it. 0 is the middle, and null is nobody.
    */
-  parade(pair: 0 | 1, mood: number, clock: number, real: number, eye: P3, { solo = false, near = false, all = false, row = null }: Posing = {}): void {
+  parade(pair: 0 | 1, mood: number, clock: number, real: number, eye: P3, { solo = false, near = false, all = false, row = null, apart = 0.43 }: Posing = {}): void {
     const starts = this.t > clock || this.film !== null;
     this.film = null;
     this.t = clock;
-    const stands: readonly P2[] = row ? row.map((at) => inRow(at ?? 0)) : all ? ALL : solo ? [{ x: 0, z: 2.9 }] : [{ x: -0.6, z: 2.7 }, { x: 0.62, z: 2.45 }];
+    const stands: readonly P2[] = row ? row.map((at) => inRow(at ?? 0, apart)) : all ? ALL : solo ? [{ x: 0, z: 2.9 }] : [{ x: -0.6, z: 2.7 }, { x: 0.62, z: 2.45 }];
     const glad = mood > 0 && !solo;
     const five = glad ? meet(pair * 2, stands[0]!, stands[1]!, this.actors.map((a) => a.puppet.left)) : null;
     const at = 1.7 + Math.max(0, Math.floor((clock - 3) / 9)) * 9;

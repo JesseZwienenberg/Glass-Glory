@@ -647,8 +647,62 @@ button.known { width: 100%; text-align: left; line-height: 1.2; }
   .home h1 { margin-bottom: 14px; }
 }
 
-/* The game is made for one hand on an upright phone; wide screens show the same picture in the middle. */
+/* A phone on its side is too low for either layout. */
 @media (max-height: 480px) and (orientation: landscape) {
   #frame { visibility: hidden; }
   #turn { display: grid; }
 }
+
+/* --- A wide window ------------------------------------------------------------------------------ */
+
+/*
+ * On a computer a match fills the window, as on television, with the score in the corner. What I have to choose stands beside
+ * the court. Everything else is a menu: a column on the left, with the court next to it. See src/app/shape.ts.
+ */
+.wide #frame { max-width: none; }
+@media (hover: hover) {
+  button:not(.skip) { cursor: pointer; }
+  button:hover:not(:disabled, .skip) { filter: brightness(1.15); }
+  button:active:not(:disabled, .skip) { filter: brightness(1.3); }
+}
+
+.wide .screen.menu { right: auto; width: var(--column); }
+.wide .screen.menu::before { content: ''; position: absolute; inset: 0 -70px 0 0; background: linear-gradient(90deg, rgb(5 11 22 / 0.94) calc(100% - 70px), transparent); pointer-events: none; }
+.wide .menu :is(.home, .rows, .over-court, .week, .puzzle-list, .shouting, .card, .puzzle-rating, .review header), .wide .menu .career, .wide .menu .career.open :is(.strip, .maker) { background: none; }
+.wide .menu .review { padding-top: 0; }
+.wide .menu .review > :not(.stay) { background: none; }
+.wide .overlay > :is(.settings, .slip) { width: var(--column); max-height: 100%; }
+.wide .home h1 { font-size: 112px; }
+
+.wide .match .head, .wide .screen:not(.menu) .career .head { inset: 20px 20px auto; }
+.wide .match .corner { display: block; }
+.wide .screen:not(.menu) .score { width: 340px; font-size: 22px; line-height: 38px; }
+.wide .screen:not(.menu) .score .who.serving::after { top: 14px; }
+.wide .match .corner .moment { margin-top: 4px; }
+.wide .tools { gap: 8px; }
+.wide .flourish { top: 116px; }
+
+.wide .match .foot { inset: auto auto 20px 20px; width: calc(var(--column) - 40px); }
+.wide .match .panel { padding: 12px; background: var(--panel); }
+.wide .match .panel.tell { padding-top: 14px; }
+/* From the corner, so the players at the back stay in the light. */
+.wide .lower { right: auto; width: min(760px, 62%); padding: 90px 28px 28px; background: radial-gradient(ellipse 100% 100% at 0 100%, rgb(5 11 22 / 0.92), rgb(5 11 22 / 0.7) 45%, transparent); }
+.wide .lower > :is(.go, .rewinds, .bars) { max-width: 420px; }
+.wide .ending .rewinds { top: auto; right: auto; bottom: 100%; left: 28px; }
+.wide .opening { bottom: 28px; }
+.wide .whose { bottom: 76px; }
+.wide .controls { inset: auto 20px 20px auto; width: 430px; }
+.wide .watch :is(.ending, .encore) { padding-bottom: 28px; }
+.wide .shouting { max-width: var(--column); margin: 0; background: var(--panel); padding: 16px; }
+
+/* The four of a friendly stand beside the menu, with their names on them, and whoever is looked at does too. */
+.wide .menu .on-court { inset: 0 auto 0 0; width: 100vw; pointer-events: none; }
+.wide .menu .on-court button { pointer-events: auto; }
+.wide .menu .spotlight { justify-content: flex-start; }
+.wide .menu .spotlight::before { display: none; }
+.wide .menu .spotlight .under { flex: 1; min-height: 0; padding-top: 10px; grid-template-rows: auto auto auto minmax(0, 1fr) auto; background: none; }
+.wide .menu .spotlight .under > .strip-of-faces { grid-row: 4; }
+.wide .menu .spotlight .under > .go { grid-row: 5; }
+.wide .menu .spotlight h2 { margin-top: 10px; font-size: clamp(44px, calc(var(--column) * 1.6 / var(--n)), 92px); }
+.wide .menu .strip-of-faces { display: grid; grid-template-columns: repeat(auto-fill, 62px); grid-auto-rows: 92px; justify-content: space-between; align-content: start; margin-top: 8px; padding: 4px 12px; overflow: hidden auto; scrollbar-width: thin; touch-action: pan-y; }
+.wide .menu .aside { display: none; }

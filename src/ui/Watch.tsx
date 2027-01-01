@@ -3,7 +3,8 @@ import { useEffect } from 'preact/hooks';
 import { LAYER } from '../app/back.ts';
 import { exhibition, leaveExhibition, shownLevel, watchAt, type Exhibition } from '../app/exhibition.ts';
 import { letCall } from '../app/let.ts';
-import { settings } from '../app/settings.ts';
+import { change, settings } from '../app/settings.ts';
+import { wide } from '../app/shape.ts';
 import { bendsTo, fourNow, settingsOpen, theDirector } from '../app/state.ts';
 import { FRIENDLY_LEVELS } from '../match/friendly.ts';
 import { useBack } from './back.ts';
@@ -35,7 +36,8 @@ function Court({ e }: { e: Exhibition }) {
   const phase = e.phase.value;
   const shout = e.shout.value;
   const paused = e.paused.value;
-  const { view } = settings.value;
+  const big = wide.value;
+  const view = big ? settings.value.wideView : settings.value.view;
   const replays = phase === 'replay';
   const over = e.score.value.winner !== null;
   const menu = settingsOpen.value;
@@ -46,13 +48,13 @@ function Court({ e }: { e: Exhibition }) {
     <div class={phase === 'live' ? 'match watch running' : 'match watch'}>
       <div class="head">
         <div class="corner">
-          <ScoreBoard score={e.score.value} server={e.server.value} names={e.names.names} me={e.names.me} slim={phase === 'live'} />
+          <ScoreBoard score={e.score.value} server={e.server.value} names={e.names.names} me={e.names.me} slim={phase === 'live' && !big} />
           {e.about.value && (phase === 'walk' || phase === 'live') && <p class="moment"><strong>{e.about.value}</strong></p>}
         </div>
         <div class="tools">
           <button type="button" class="tool" aria-label="Stop watching" onClick={leaveExhibition}><Back /></button>
           <button type="button" class="tool" aria-label="Menu" onClick={() => { settingsOpen.value = true; }}><Menu /></button>
-          {replays ? <Cameras /> : <Views view={view} />}
+          {replays ? <Cameras /> : <Views view={view} pick={(v) => change(big ? { wideView: v } : { view: v })} />}
           {!replays && e.asks.value && <button type="button" class="tool named" aria-label="Watch the last point again" onClick={() => e.askAgain()}><Rewind /><small>Replay</small></button>}
         </div>
       </div>
