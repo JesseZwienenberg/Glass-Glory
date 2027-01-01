@@ -1618,8 +1618,6 @@ export class Rally {
         // Whoever stays has the whole back of the court.
         then.tx = side * DASH.stays.x;
         then.ty = -dir * DASH.stays.y;
-        // That is another way than the calm one to the net, and it takes as long as it takes.
-        if (ctx.rules >= Rules.Kept) then.over = then.bow = 0;
       } else if (runs.every(Boolean) && ctx.rules >= Rules.Onward) then.tx = spotX(ctx, i, NET, o.x, this.called[team].crossed);
       this.later[i] = then;
     });
