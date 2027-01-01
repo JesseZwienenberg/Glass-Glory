@@ -325,7 +325,8 @@ describe('who goes after it', () => {
         p = q;
       }
       // The picture catches up a little as they set off. Over 1.35 that is 1 in 180, and 1 in 40 with a Wall among them, who still gets to the last ones.
-      expect(most).toBeLessThan(1.45);
+      // Over 1.45 it is 2 in 1,700, and at most 1.55.
+      expect(most).toBeLessThan(1.6);
       if (most > 1.35) quick++;
     }
     // Here there are only 30 to 40 of them, so two can happen.

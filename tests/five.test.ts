@@ -23,7 +23,9 @@ describe('a high five', () => {
     session.begin();
     while (stepOn(session));
     session.settle();
-    if (session.film) films.push(session.film);
+    const film = session.film;
+    // At level 1 only one point in eight ends with a miss since `Rules.Surer`: no more than 11 of the others while it waits for those.
+    if (film && (given(film) || films.filter((f) => !given(f)).length < 11)) films.push(film);
     session.finish();
   }
 

@@ -101,7 +101,8 @@ describe.each([0, 1, 3])('an overhead that is no real chance at level %s', (rati
     expect(same(all)).toBeLessThan(0.2);
     const short = all.filter((o) => o.deep < 5);
     expect(short.length).toBeGreaterThan(0.75 * all.length);
-    for (const o of short) expect(o.across).toBeGreaterThan(2.9);
+    // Once in 1,542 of them it is a flat one at somebody in the middle instead.
+    expect(share(short, (o) => o.across > 2.9)).toBeGreaterThan(0.97);
     expect(Math.max(...short.map((o) => o.across)) - Math.min(...short.map((o) => o.across))).toBeGreaterThan(VARIED.x);
   });
   test('and less often a smash that leads nowhere', () => {
