@@ -4,14 +4,15 @@ import type { Trait } from '../sim/traits.ts';
 import type { Tactic } from '../sim/types.ts';
 import { TACTIC_TEXT } from '../data/shots.ts';
 import { knownFor } from '../data/traits.ts';
-import { COURTS, courtOf } from '../data/courts.ts';
-import { change, settings } from '../app/settings.ts';
+import { courtOf } from '../data/courts.ts';
+import { settings } from '../app/settings.ts';
 import { pairsFor } from '../app/people.ts';
 import { seated } from '../players/roster.ts';
 import { letGo, odds } from '../app/odds.ts';
 import { FRIENDLY_LEVELS, USUAL } from '../match/friendly.ts';
 import { ME, askOdds, friendlyLevel, goHome, mateOf, newMatch, onSheet, pick, rivalsOf, showRivals } from '../app/state.ts';
 import { Back, Next } from './icons.tsx';
+import { CourtSlip } from './Courts.tsx';
 import { NextOutfit } from './Outfits.tsx';
 import { PlayersSlip } from './Players.tsx';
 
@@ -89,6 +90,7 @@ export function Sheet() {
   // The regulars go along with the level. Whoever comes from a group has their own.
   const plays = mate.known ? 'You play at' : r.players.some((x) => x.known) ? `You and ${mate.name} play at` : 'Everybody plays at';
   const court = courtOf(settings.value.court);
+  const [moving, setMoving] = useState(false);
   useEffect(askOdds, [p.rivals, p.mate, p.traits, p.changed, level]);
   useEffect(() => letGo, []);
   const rival = (by: number): void => {
@@ -110,7 +112,7 @@ export function Sheet() {
     <div class="sheet">
       <div class="top"><button type="button" class="tool" aria-label="Front page" onClick={goHome}><Back /></button>
         <NextOutfit class="where" />
-        <button type="button" class="where" onClick={() => change({ court: step(COURTS, court, 1).id })}><span><small>Court</small>{court.name}</span><Next /></button>
+        <button type="button" class="where" aria-haspopup="dialog" onClick={() => setMoving(true)}><span><small>Court</small>{court.name}</span><Next /></button>
       </div>
       <div class="rows">
         <Row label="Against" value={r.title} back={() => rival(-1)} next={() => rival(1)}>
@@ -123,6 +125,7 @@ export function Sheet() {
         </Row>
         <button type="button" class="play" onClick={newMatch}>Walk on court</button>
       </div>
+      {moving && <CourtSlip close={() => setMoving(false)} />}
     </div>
   );
 }

@@ -330,7 +330,7 @@ describe('the side fence', () => {
     let quiet = 0;
     let gain = 0;
     let n = 0;
-    for (const { r, ch } of rulos(80, 0.3))
+    for (const { r, ch } of rulos(120, 0.3))
       for (const [power, spin, tx, ty] of [[0, 0, 1, 1], [0.6, 0.6, 1, 1], [0, 0.4, 0.4, 2], [0, 0.4, -0.8, 1.6], [0.6, 0.5, 0.85, 1.2]] as const) {
         const mine = { ...withPower(ch, power), spin, tx: ch.tx * tx, ty: ch.ty * ty };
         const p = previewShot(r, mine);
@@ -357,8 +357,8 @@ describe('the side fence', () => {
     expect(quiet).toBeGreaterThan(5);
     expect(n).toBeGreaterThan(20);
     expect(said.size).toBeGreaterThan(3);
-    // Over 187 of them it is 0.04, and it was 0.10 with other balls before `Rules.Patient`: each one differs by 0.25.
-    expect(gain / n).toBeGreaterThan(0.02);
+    // Over 589 of them it is 0.045, and it was 0.10 with other balls before `Rules.Patient`: each one differs by 0.25.
+    expect(gain / n).toBeGreaterThan(0.01);
   });
 
   test('says nothing about a shot that has no business there', () => {

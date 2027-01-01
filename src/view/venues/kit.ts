@@ -117,6 +117,11 @@ export class Props {
     this.build(to, world(new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })));
   }
 
+  /** What stands so far away that the haze of the hall would swallow it: a town, hills. It brings its own light. */
+  distant(to: Place): void {
+    this.build(to, world(new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, side: THREE.DoubleSide })));
+  }
+
   private build(to: Place, material: THREE.Material): void {
     const parts = new Map<number, THREE.BufferGeometry[]>();
     this.parts.forEach((g, i) => {
