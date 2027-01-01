@@ -4,6 +4,7 @@
  * `crowd.ts`, and the people I know are only on the phone, never in this repository (`docs/REAL_PLAYERS.md`).
  */
 import type { Body } from '../data/cast.ts';
+import type { OutfitId } from '../data/outfits.ts';
 import { attributesFor, makePlayer } from '../sim/players.ts';
 import { qualitiesWith, worthAt, type Quality } from '../sim/qualities.ts';
 import { hash, hashText } from '../sim/rng.ts';
@@ -14,6 +15,9 @@ import type { Said } from './describe.ts';
 
 export const GROUPS = ['pros', 'own', 'random'] as const;
 export type Group = (typeof GROUPS)[number];
+
+/** Somebody to play with, and how many matches it has been. */
+export interface Mate { id: string; times: number }
 
 export interface Known {
   /** Never changes, and is never used for somebody else. Everything that is drawn follows from it. */
@@ -41,6 +45,8 @@ export interface Known {
   nation?: Nation;
   /** The id of who they play with. */
   partner?: string;
+  /** Who they have played matches with, and how many: whoever comes first here is suggested when they are chosen for a friendly. Without it that is `partner`. */
+  mates?: readonly Mate[];
   club?: string;
   /** One short sentence for the match sheet. */
   line?: string;
@@ -48,6 +54,12 @@ export interface Known {
   /** Only what stands out, from 0 to 100 as on the screens. The rest moves a little, so that all of it together still fits the level. */
   stats?: StatsByHand;
   body?: Partial<Body>;
+  /** Plays the backhand with both hands on the racket. */
+  twoHanded?: boolean;
+  /** 'normal': when they serve, their partner always starts on the other half, so never in the Australian formation. */
+  formation?: 'normal';
+  /** What they always wear, whatever the others on their side have on. */
+  outfit?: OutfitId;
   /** What was written about them in plain words. All of the above that it says something about follows from it: see `describe.ts`. Never shown. */
   said?: Said;
 }
@@ -112,6 +124,8 @@ export function personFrom(k: Known): SimPlayer {
     attributes: evened(level, traits, share, k.id),
     qualities: Object.fromEntries(Object.entries(qualities).map(([q, v]) => [q, Math.round(10 * share * v) / 10])) as Record<Quality, number>,
     ...(k.leftHanded === undefined ? {} : { leftHanded: k.leftHanded }),
+    ...(k.twoHanded ? { twoHanded: true } : {}),
+    ...(k.formation ? { formation: k.formation } : {}),
   };
   return { ...withStats(made, k.stats ?? {}), rating: k.rating, ...(level === k.rating ? {} : { level }), ...(k.strength === undefined ? {} : { strength: k.strength }) };
 }

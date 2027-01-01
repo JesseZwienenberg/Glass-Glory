@@ -262,8 +262,15 @@ class Maker:
         self.library, self.folder = library, folder
         self.maps, self.photos = {}, {}
 
-    def get(self, name):
-        return Somebody(self.folder, name, bake.upright if 'Female' in name else None)
+    def get(self, name, man=False):
+        who = Somebody(self.folder, name, bake.upright if 'Female' in name else None)
+        if man and 'Female' in name:
+            # The head of a woman for a man: on his height.
+            his = self.get('Male_Adult_11')
+            go = middle(his) - middle(who)
+            who.pos = who.pos + go
+            who.bones = {k: v + go if k in ('LEye', 'REye') else his.bones.get(k, v) for k, v in who.bones.items()}
+        return who
 
     def map(self, name):
         if name not in self.maps:
@@ -281,9 +288,9 @@ class Maker:
             self.photos[name] = lin, skin, hair, like_hair(lin, skin, hair), at
         return self.photos[name]
 
-    def body(self, one):
+    def body(self, one, man=False):
         """Whoever has the hair, with the face that goes under it, in the shape that was asked for."""
-        who = self.get(one['who'])
+        who = self.get(one['who'], man)
         mid = middle(who)
         if 'trim' in one:
             # Loose hair below this height, from the eyes, was cut off.
@@ -311,6 +318,9 @@ class Maker:
         mean = np.stack([np.bincount(t.ravel()[sure], goal[sure, c], minlength=n) for c in range(3)], 1) / np.maximum(1, count)[:, None]
         p = who.pos - mid
         much = is_face(p) * (count > 0)
+        if man and 'Female' in one['who']:
+            # His neck and his jaw as well.
+            much = np.maximum(much, smooth01((-0.55 - p[:, 1]) / 0.3) * (count > 0))
         # The eyes and what is in the mouth belong to the face as well, and everything of them.
         flat = np.zeros(n)
         np.maximum.at(flat, t.ravel(), (eyeball | (uv[:, 0] < 0.17) & (uv[:, 1] > 0.695)).astype(float))
@@ -575,14 +585,14 @@ def main(library, folder, names):
         one = LIKENESSES[key]
         sex = 'man' if key[0] == 'm' else 'woman'
         parts, joints = dressed[sex]
-        who = make.body(one)
+        who = make.body(one, sex == 'man')
         face = {k: one[k] for k in ('who', 'hair', 'beard_', 'old', 'pale', 'hairline', 'rest', 'joy', 'keeps') if k in one}
         if one.get('smile'):
             face['smile'] = smile(folder, who, one)
-        part = bake.with_moods(folder, who, face, lambda: bake.head_of(who, who.bones, parts['shirt'], joints, 14.55 if sex == 'man' else None), make.get(one['who']).pos if one.get('measured') else None)
+        part = bake.with_moods(folder, who, face, lambda: bake.head_of(who, who.bones, parts['shirt'], joints, 14.55 if sex == 'man' else None), make.get(one['who'], sex == 'man').pos if one.get('measured') else None)
         eyes = (joints['eyeL'] + joints['eyeR']) / 2
         # The map is of the head as it was before it was sculpted: a brow is a brow, however low it hangs.
-        plain = make.get(one['who'])
+        plain = make.get(one['who'], sex == 'man')
         flat = bake.with_moods(folder, plain, face, lambda: bake.head_of(plain, plain.bones, parts['shirt'], joints, 14.55 if sex == 'man' else None))
         wide = 1.5 if 'opacity' in who.stuff else 1.0
         flat.uv = flat.uv * [wide, 1]

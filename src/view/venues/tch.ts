@@ -118,7 +118,7 @@ export function tch(): Venue {
   for (const [x, z, tall] of [
     [-8.8, -19, 12], [-3.6, -25, 10], [7.4, -20.5, 12], [12.8, -18, 11], [-14, -17, 13], [-18, -11.5, 12], [18.6, -10, 12], [-19.5, -2, 11], [19, 1, 12], [-20, 7, 12],
     [-11.5, -32, 12], [2.2, -38, 10], [6.8, -35, 9], [13.4, -33, 12], [21, -28, 11], [-19, -28, 12], [-26, -20, 12], [27, -18, 12],
-  ] as const) tree(lit, x, z, tall, rnd);
+  ] as const) lit.whole(() => tree(lit, x, z, tall, rnd));
 
   // The other end: the white club house under a red roof, with an awning over its terrace, in the full light of the sun.
   const HOUSE = 19;
@@ -138,9 +138,9 @@ export function tch(): Venue {
   // A low hedge with a gap in it, the trees behind the house, and a flag.
   hedge(lit, -8.6, 13.6, 9.4, 1.2, 1.1, 2);
   hedge(lit, 8.8, 13.6, 8.2, 1.2, 1.1, 9);
-  hedge(lit, 14.2, 16, 1.5, 1.9, 14, 12);
+  hedge(lit, 14.2, 14.7, 1.5, 1.9, 16.6, 12);
   const more = dice(77);
-  for (const [x, z, tall] of [[-12.5, 19, 12], [-16, 27, 13], [-8, 29, 11], [-1.5, 31, 13], [5, 29.5, 12], [12.5, 28, 13], [16.5, 19.5, 11], [22, 26, 12], [-22, 17, 12], [-26, 28, 12], [28, 14, 12]] as const) tree(lit, x, z, tall, more);
+  for (const [x, z, tall] of [[-12.5, 19, 12], [-16, 27, 13], [-8, 29, 11], [-1.5, 31, 13], [5, 29.5, 12], [12.5, 28, 13], [16.5, 19.5, 11], [22, 26, 12], [-22, 17, 12], [-26, 28, 12], [28, 14, 12]] as const) lit.whole(() => tree(lit, x, z, tall, more));
   lit.box(-6.3, 3.6, 15.4, 0.08, 7.2, 0.08, '#eceae4').box(-5.6, 6.55, 15.4, 1.4, 0.3, 0.03, '#b8402f').box(-5.6, 6.25, 15.4, 1.4, 0.3, 0.03, '#f3efe4').box(-5.6, 5.95, 15.4, 1.4, 0.3, 0.03, '#2a4f8f');
   benches(lit, '#8a6a48', '#2a2b2d');
 
@@ -176,7 +176,8 @@ export function tch(): Venue {
     c.fillRect(w * 0.02, h * 0.06, w * 0.96, h * 0.88);
     lettering(c, 'TCH', w / 2, h * 0.55, w * 0.46, '#23402f');
   });
-  name.position.set(1, 4.6, HOUSE - 1);
+  // It stands on the gutter.
+  name.position.set(1, 4.62, HOUSE - 0.25);
   name.rotation.y = Math.PI;
   place.put(name);
   const shade = shadeOf();

@@ -1101,6 +1101,14 @@ One line each: what was chosen, and why.
 - **A tournament in the career isn't played in these arenas by itself**: Jesse asked for the looks, and the tournaments of the career have names of their own.
 - **The slow test of balls around the court leaves out nineteen arenas** that differ from others only in colour. All of them passed it once.
 
+## Silly things around the courts (1 January)
+
+- **"All courts" is all 32, the four clubs too**: the fault behind the missing legs was in what every court is built with.
+- **A test watches over it from now on, instead of eyes alone** (`tests/stands-on.test.ts`): the legs were only gone from some cameras, so pictures missed it.
+- **Brussels got the roof of its tent**, white and only visible from below: it said "in a tent" under an open sky, and a camera from above still has to see the court.
+- **Screens hang on cables, or stand on posts in the open air**, and the guests in white robes got armchairs: our own idea, the photos don't show how it is done there.
+- **The courts next door are always drawn as a whole**, also when the camera stands beside them: half a cage looks worse than what it costs.
+
 ## Scoring to choose (1 January)
 
 - **Golden point, star point or deuce, and a third set or a super tiebreak, are two choices in the settings** (Jesse, 1 January), with star point and a third set as the default, also for whoever had settings already. It is one choice for the whole game, a career too: everybody in a league plays by the same rules.
@@ -1174,3 +1182,23 @@ One line each: what was chosen, and why.
 - **A volley never becomes a short lob and never gets higher than 2.7 metres**, at any level (Jesse: "A volley should not become a lob"): 4 in 100 did at level 0, a few because of `Rules.Kept` and most because being late, a low ball and bad luck all added height.
 - **Going for the line on a hard ball still wins less than a safe shot**: measured by hand at level 0 before this was chosen, because an error that costs nothing would make full power the answer to everything.
 - **No lob ready out of the air that could land anywhere, also when they can volley the plain volley at ease**: the ring went over the whole court then, at the very moment that Jesse wants a bit of control. With the volley ready as many points are won by hand (43 in 100).
+- **Only what Jesse's list asks for** (1 January): clear and sports glasses, tattoos in the neck only, and three kinds of facial hair. More kinds can follow when somebody has them.
+- **Glasses, moustaches and tattoos never come by chance**: on somebody Jesse knows they would be wrong, and the faces of people who are made up stay as careers know them.
+- **A backhand with two hands changes nothing about the ball**: Jesse said how people play it, not that it is better or worse. What is good or bad about a backhand is in the stats.
+- **Who doesn't like the Australian formation goes back to their own side when there is time**, not at all costs: the pair is as strong as before, so it is a habit and no advantage.
+- **Somebody who always wears Padelcasa also does against me, unless I wear it**: two pairs in the same shirt can't be told apart.
+- **Three men with long hair have heads of their own instead of being in the file with all bodies**: nobody has to download them who never meets one.
+
+## The friendly match menu (1 January)
+
+Jesse asked for a menu like the team selection of FIFA, with a search, suggested partners and a way to simulate, and chose the design with one big player at a time.
+
+- **"Simulate" takes the place of "Watch a match"** on the front page: it is the same thing, and now with players to choose.
+- **Any of the four can be played by me**, not only my own player: in FIFA you are your team, and who chooses Galán wants to play as Galán.
+- **My own player needn't be in it**, but is when nothing has been chosen, so a first friendly is still one tap away.
+- **A suggestion is the first one in the row, not a choice made for you**: somebody else is one swipe away. The button with both names is for whoever wants the pair.
+- **The number of matches together is shown only when it is known.** The professionals have a partner and no count.
+- **Whoever is chosen twice swaps places**, instead of a message that it can't be done.
+- **A rematch follows a simulated match**, not the next pair: these four were chosen on purpose.
+- **No mistakes for the puzzle book when I play as somebody else**: a slip of Galán's stats says nothing about my own game.
+- **The small faces are one baked picture** (140 kB) and not drawn on the phone: a hundred faces would take seconds while somebody swipes.

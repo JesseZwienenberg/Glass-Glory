@@ -602,7 +602,13 @@ export class Rally {
     this.place(server, x, -dir * SERVE_DEPTH);
     const mate = partnerOf(server);
     const line = this.ownLine(mate, NET);
-    this.place(mate, spotX(ctx, mate, line, 0), -dir * lineDepth(ctx, mate, line));
+    const c = this.called[team];
+    if (ctx.seats[server]!.player.formation === 'normal' && x * ctx.seats[server]!.homeX < 0) {
+      // Each on their own half, also when that is the side of the other. They go back when there is time for it, as after they covered for each other.
+      c.crossed = true;
+      c.covers = this.strokes;
+    }
+    this.place(mate, spotX(ctx, mate, line, 0, c.crossed), -dir * lineDepth(ctx, mate, line, 0, c.crossed));
     const receiver = this.receiver;
     this.place(receiver, ctx.seats[receiver]!.homeX * 1.12, dir * 8.4);
     const other = partnerOf(receiver);
@@ -610,20 +616,20 @@ export class Rally {
     this.hitter = server;
     this.incoming = 'serve';
     this.loose = false;
-    for (const c of this.contacts) c.ok = false;
-    const c = this.contacts[Kind.Serve]!;
-    c.ok = true;
-    c.kind = Kind.Serve;
-    c.t = 0;
-    c.x = x + dir * 0.3;
-    c.y = -dir * (SERVE_DEPTH - 0.1);
-    c.z = SERVE_HEIGHT;
-    c.vx = c.vy = c.vz = c.wx = c.wy = c.wz = 0;
-    c.walls = 0;
-    c.slack = 2;
-    c.comfort = 0.9;
-    c.forehand = true;
-    gauge(ctx.seats[server]!.player, c, ctx.rules);
+    for (const o of this.contacts) o.ok = false;
+    const o = this.contacts[Kind.Serve]!;
+    o.ok = true;
+    o.kind = Kind.Serve;
+    o.t = 0;
+    o.x = x + dir * 0.3;
+    o.y = -dir * (SERVE_DEPTH - 0.1);
+    o.z = SERVE_HEIGHT;
+    o.vx = o.vy = o.vz = o.wx = o.wy = o.wz = 0;
+    o.walls = 0;
+    o.slack = 2;
+    o.comfort = 0.9;
+    o.forehand = true;
+    gauge(ctx.seats[server]!.player, o, ctx.rules);
   }
 
   private finish(winner: Team, reason: Reason): void {

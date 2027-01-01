@@ -1,12 +1,13 @@
 /** The list of people I know, as it comes in from outside or from the phone: only what we know how to use gets through. Pure. */
 import type { Body } from '../data/cast.ts';
-import { FACES } from '../data/faces.ts';
+import { CHOICE } from '../data/faces.ts';
+import { OUTFITS } from '../data/outfits.ts';
 import { STATS, type StatId } from '../data/stats.ts';
 import { LEVELS } from '../sim/levels.ts';
 import { MOST_TRAITS, TRAITS, goTogether, type Trait } from '../sim/traits.ts';
 import type { StatsByHand } from './byHand.ts';
 import { described, type Said } from './describe.ts';
-import type { Known } from './known.ts';
+import type { Known, Mate } from './known.ts';
 
 type Loose = Record<string, unknown>;
 const isObject = (v: unknown): v is Loose => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -22,8 +23,10 @@ const flag = (v: unknown): boolean | undefined => (typeof v === 'boolean' ? v : 
 
 /** What a body may be made of, and within which bounds it still looks like somebody. */
 const SIZES = { height: [1.6, 2.2], girth: [0.75, 1.4], shoulders: [0.8, 1.25], belly: [0, 1], stoop: [0, 0.12], stance: [0.9, 1.35] } as const satisfies Partial<Record<keyof Body, readonly [number, number]>>;
-const COLORS = ['hairColor', 'skin', 'headband', 'cap', 'shoes', 'racketFace'] as const satisfies readonly (keyof Body)[];
+const COLORS = ['hairColor', 'facialColor', 'skin', 'headband', 'cap', 'shoes', 'racketFace'] as const satisfies readonly (keyof Body)[];
 const FLAGS = ['beard', 'skirt'] as const satisfies readonly (keyof Body)[];
+/** Each of these is one of a few words. */
+const WORDS = { facial: ['moustache', 'goatee', 'beard'], glasses: ['clear', 'sport'], tattoo: ['neck'] } as const satisfies Partial<Record<keyof Body, readonly string[]>>;
 const MANNERS: readonly NonNullable<Body['manner']>[] = ['easy', 'proud', 'swagger', 'heavy', 'cool', 'lively', 'stiff'];
 
 function bodyIn(v: unknown): Partial<Body> | undefined {
@@ -32,7 +35,8 @@ function bodyIn(v: unknown): Partial<Body> | undefined {
   for (const [k, [low, high]] of Object.entries(SIZES)) out[k] = between(v[k], low, high);
   for (const k of COLORS) if (typeof v[k] === 'string' && COLOR.test(v[k])) out[k] = v[k];
   for (const k of FLAGS) out[k] = flag(v[k]);
-  if (FACES.some((f) => f.id === v.face)) out.face = v.face;
+  for (const [k, can] of Object.entries(WORDS)) out[k] = can.find((w) => w === v[k]);
+  if (CHOICE.some((f) => f.id === v.face)) out.face = v.face;
   if (MANNERS.some((m) => m === v.manner)) out.manner = v.manner;
   return tidy(out) as Partial<Body>;
 }
@@ -53,6 +57,20 @@ function traitsIn(v: unknown): Trait[] | undefined {
     if (t && out.length < MOST_TRAITS && out.every((y) => goTogether(y, t))) out.push(t);
   }
   return out;
+}
+
+/** So many of the people somebody has played with are kept. */
+const MATES = 12;
+/** The most matches first. Nobody plays with themselves, and nobody comes twice. */
+function matesIn(v: unknown, self: string): Mate[] | undefined {
+  if (!Array.isArray(v)) return undefined;
+  const most = new Map<string, number>();
+  for (const x of v as unknown[]) {
+    if (!isObject(x) || typeof x.id !== 'string' || !ID.test(x.id) || x.id === self) continue;
+    const times = Math.round(between(x.times, 0, 1e6) ?? 0);
+    if (times > 0) most.set(x.id, Math.max(times, most.get(x.id) ?? 0));
+  }
+  return [...most].map(([id, times]) => ({ id, times })).sort((a, b) => b.times - a.times).slice(0, MATES);
 }
 
 /** Without what is not there: a field that is `undefined` would hide what is drawn. */
@@ -76,7 +94,8 @@ function personIn(v: unknown): Known | null {
     ...tidy({
       level: between(v.level, LEVELS.best, LEVELS.worst), woman, leftHanded: flag(v.leftHanded), side: v.side === 'left' || v.side === 'right' ? v.side : undefined,
       club: text(v.club, 60), line: text(v.line, 120), partner: typeof v.partner === 'string' && ID.test(v.partner) ? v.partner : undefined,
-      traits: traitsIn(v.traits), stats: statsIn(v.stats), body: bodyIn(v.body),
+      mates: matesIn(v.mates, v.id), traits: traitsIn(v.traits), stats: statsIn(v.stats), body: bodyIn(v.body),
+      twoHanded: flag(v.twoHanded), formation: v.formation === 'normal' ? 'normal' : undefined, outfit: OUTFITS.find((o) => o.id === v.outfit)?.id,
       // Read again every time: the game may have learnt new words since.
       said, ...(said ? described(said, { id: v.id, rating, woman }) : {}),
     }),

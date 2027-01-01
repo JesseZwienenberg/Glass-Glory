@@ -24,6 +24,7 @@ import { ABOVE, AWAY, Puppet, TAP_LASTS, stanceFor, swingOf, waitsFor, yawFor, t
 import { LEG, poseFigure } from './pose.ts';
 import { cutFor, paceFor } from './punch.ts';
 import { techniqueOf } from './strokes.ts';
+import { BOTH } from './strokes.ts';
 import { EARLIER, LATER, rootOf, takeFor } from './take.ts';
 import { TAKES } from './takes.ts';
 import { baseYaw, clamp, looks, mix, smooth, toScene, wrap, type P2, type P3 } from './space.ts';
@@ -100,6 +101,13 @@ const LOWERS = 3;
 /** Seconds in which the speed of a way is measured. */
 const JUST = 0.02;
 
+/** How a pair stands when nothing is played: see `parade`. */
+export interface Posing { solo?: boolean; near?: boolean; all?: boolean; row?: readonly (number | null)[] | null; /** Metres between two of a row. */ apart?: number }
+/** Where all four stand together: the second pair behind the first, and a little further apart, so that everybody can be seen. */
+const ALL: readonly P2[] = [{ x: -0.42, z: 2.95 }, { x: 0.44, z: 2.85 }, { x: -0.66, z: 0.95 }, { x: 0.7, z: 0.85 }];
+/** Whoever is not in the middle of a row stands further back. */
+const inRow = (at: number, apart: number): P2 => ({ x: at * apart, z: 2.9 - Math.min(1, Math.abs(at)) * 0.95 });
+
 export class Troupe {
   readonly actors: Actor[] = [];
   /** Film the bodies were last posed for; another film means a cut. */
@@ -112,21 +120,29 @@ export class Troupe {
 
   cast(looks: readonly Look[], left: readonly boolean[], enter: (f: Figure) => Entry): void {
     for (const a of this.actors) a.entry.leave();
-    this.actors.length = 0;
     const manners = mannersOf(looks);
-    looks.forEach((look, seat) => {
-      const figure = buildFigure(look, left[seat]);
-      const puppet = new Puppet(seat, left[seat] ?? false);
-      puppet.manner = KINDS[manners[seat]!];
-      this.actors.push({
-        figure,
-        puppet,
-        cue: { t: 0, x: 0, z: 0, vx: 0, vz: 0, swings: [], splits: [], mood: 0, endAt: Infinity, ball: { x: 0, y: 1, z: 0 }, keen: false, them: { x: 0, z: 0 }, relaxed: false, skill: 0 },
-        entry: enter(figure),
-        was: { ...STILL }, course: null, shift: { ...STILL }, lunge: { ...STILL }, wish: { x: 0, z: 0 }, goal: { x: 0, z: 0 }, pace: 0, corner: { ...STILL }, room: { side: 0, net: 0, back: 0 }, out: false, stoop: 0, way: 'hand', full: 0,
-      });
-    });
+    this.actors.length = 0;
+    looks.forEach((look, seat) => this.actors.push(this.made(seat, look, left[seat] ?? false, manners[seat]!, enter)));
     this.film = null;
+  }
+
+  /** Somebody else in this seat. */
+  replace(seat: number, look: Look, left: boolean, enter: (f: Figure) => Entry): void {
+    this.actors[seat]?.entry.leave();
+    this.actors[seat] = this.made(seat, look, left, mannersOf([look])[0]!, enter);
+  }
+
+  private made(seat: number, look: Look, left: boolean, manner: ReturnType<typeof mannersOf>[number], enter: (f: Figure) => Entry): Actor {
+    const figure = buildFigure(look, left);
+    const puppet = new Puppet(seat, left);
+    puppet.manner = KINDS[manner];
+    return {
+      figure,
+      puppet,
+      cue: { t: 0, x: 0, z: 0, vx: 0, vz: 0, swings: [], splits: [], mood: 0, endAt: Infinity, ball: { x: 0, y: 1, z: 0 }, keen: false, them: { x: 0, z: 0 }, relaxed: false, skill: 0 },
+      entry: enter(figure),
+      was: { ...STILL }, course: null, shift: { ...STILL }, lunge: { ...STILL }, wish: { x: 0, z: 0 }, goal: { x: 0, z: 0 }, pace: 0, corner: { ...STILL }, room: { side: 0, net: 0, back: 0 }, out: false, stoop: 0, way: 'hand', full: 0,
+    };
   }
 
   /** Height just above a player's head. */
@@ -467,35 +483,39 @@ export class Troupe {
     this.drape(figure, real, starts);
   }
 
-  /** One pair at the net, facing the camera; the other pair is out of the picture. A pair that is glad about it gives a high five now and then. */
-  parade(pair: 0 | 1, mood: number, clock: number, real: number, eye: P3, { solo = false, near = false } = {}): void {
+  /**
+   * One pair at the net, facing the camera; the other pair is out of the picture. A pair that is glad about it gives a high five now and then. `all`: the other pair stands behind them.
+   * `row`: a row of people of whom one is looked at, with for every seat the place in it. 0 is the middle, and null is nobody.
+   */
+  parade(pair: 0 | 1, mood: number, clock: number, real: number, eye: P3, { solo = false, near = false, all = false, row = null, apart = 0.43 }: Posing = {}): void {
     const starts = this.t > clock || this.film !== null;
     this.film = null;
     this.t = clock;
-    const stands: readonly P2[] = solo ? [{ x: 0, z: 2.9 }] : [{ x: -0.6, z: 2.7 }, { x: 0.62, z: 2.45 }];
+    const stands: readonly P2[] = row ? row.map((at) => inRow(at ?? 0, apart)) : all ? ALL : solo ? [{ x: 0, z: 2.9 }] : [{ x: -0.6, z: 2.7 }, { x: 0.62, z: 2.45 }];
     const glad = mood > 0 && !solo;
     const five = glad ? meet(pair * 2, stands[0]!, stands[1]!, this.actors.map((a) => a.puppet.left)) : null;
     const at = 1.7 + Math.max(0, Math.floor((clock - 3) / 9)) * 9;
     this.actors.forEach((a, seat) => {
-      a.entry.group.visible = teamOf(seat) === pair && !(solo && seat % 2);
+      a.entry.group.visible = row ? row[seat] != null : all || (teamOf(seat) === pair && !(solo && seat % 2));
       if (!a.entry.group.visible) return;
       const stop = five?.pair[seat % 2];
-      const stand = stands[seat % 2]!;
+      const stand = stands[row || all ? seat : seat % 2]!;
       const met = stop ? walked({ from: at - 0.7, at }, stop, clock, stand) : stand;
       const k = smooth((clock - at - 0.9) / 0.7);
       const x = mix(met.x, stand.x, k);
       const z = mix(met.z, stand.z, k);
       const c = a.cue;
-      const moving = !starts && real > 0;
+      // In a row they don't walk: the row itself goes by.
+      const moving = !starts && real > 0 && !row;
       Object.assign(c, {
         t: clock, x, z, vx: moving ? (x - c.x) / real : 0, vz: moving ? (z - c.z) / real : 0, splits: [], mood: glad ? 0 : mood, endAt: 0.7,
-        ball: eye, keen: true, grab: null, does: null, strolls: false, small: 0, carry: 0, relaxed: true, skill: 0, fatigue: 0, acts: null, joy: undefined, out: false, idle: !near && !five && clock > 1, front: seat < 2 ? Math.PI : 0, path: undefined, swings: [],
+        ball: eye, keen: true, grab: null, does: null, strolls: false, small: 0, carry: 0, relaxed: true, skill: 0, fatigue: 0, acts: null, joy: undefined, out: false, idle: !near && !row && !five && clock > 1, front: seat < 2 ? Math.PI : 0, path: undefined, swings: [],
         five: five && stop ? { from: at - 0.7, at, turn: stop.turn, first: seat % 2 === 0, ...this.partners(seat, five.hands, RISE.won) } : null,
       });
       if (starts) a.puppet.reset();
       // Now and then somebody loosens up with a practice swing, but not in front of a camera that is there for the face.
       const n = Math.floor((clock - 2 - seat * 1.6) / 6.4);
-      if (n >= 0 && !mood && !near) {
+      if (n >= 0 && !mood && !near && !all && !row) {
         const kind = (['overhead', 'fh', 'vibora', 'bh'] as const)[seat]!;
         const m = a.puppet.left ? -1 : 1;
         const side = kind === 'bh' ? 0.62 : kind === 'fh' ? -0.72 : -0.3;
@@ -1088,7 +1108,7 @@ const guessed = new WeakMap<Film, { seat: number; kind: Swing['kind']; t: number
 /** Strokes of somebody who was steered to the ball. */
 const steered = new WeakSet<object>();
 /** Which take goes with a stroke. It stays the same, also when the film changes on the way there. */
-function takeOf(film: Film, of: object, seat: number, kind: Swing['kind'], at: P3, t: number, since: number, pace?: number): number | undefined {
+function takeOf(film: Film, of: object, seat: number, kind: Swing['kind'], at: P3, t: number, since: number, both: boolean, pace?: number): number | undefined {
   if (taken.has(of)) return taken.get(of);
   const guess = guessed.get(film);
   const was = guess && of !== film.pending && guess.seat === seat && (kind === 'serve' || Math.abs(guess.t - t) < 0.15) ? guess : null;
@@ -1106,7 +1126,7 @@ function takeOf(film: Film, of: object, seat: number, kind: Swing['kind'], at: P
     return { x: side * (spot.x - x), z: -dir * (spot.y - y) };
   };
   const luck = Math.abs(Math.sin(at.x * 12.9 + at.z * 78.2 + t * 37.7));
-  const take = takeFor({ kind, y: at.y, net: Math.abs(at.z), from: by(-Math.min(EARLIER, since)), to: by(LATER), luck, was: was?.take, pace });
+  const take = both ? undefined : takeFor({ kind, y: at.y, net: Math.abs(at.z), from: by(-Math.min(EARLIER, since)), to: by(LATER), luck, was: was?.take, pace });
   taken.set(of, take);
   if (of === film.pending) guessed.set(film, { seat, kind, t, take, steered: film.pending.steered ?? false });
   return take;
@@ -1170,6 +1190,9 @@ const LIKELY: Readonly<Partial<Record<ContactKind, Shot>>> = { [Kind.Volley]: 'v
 /** And which swing that is, for a ball that they get. */
 const awaits = (c: Contact, left?: boolean): Swing['kind'] => (c.kind === Kind.Overhead || (c.kind === Kind.High && !c.walls) ? 'bandeja' : swingOf(c.barely ? 'touch' : LIKELY[c.kind] ?? 'ground', c, null, left));
 
+/** Whether this stroke is one that they play with both hands. */
+const withBoth = (film: Film, seat: number, kind: Swing['kind']): boolean => (film.both?.[seat] ?? false) && BOTH[kind] !== undefined;
+
 /** Strokes around this moment, including the one that is still to be decided: of everybody, or only of one `seat`. */
 function strokesNear(film: Film, t: number, seat = -1): Near[] {
   const out: Near[] = [];
@@ -1184,9 +1207,10 @@ function strokesNear(film: Film, t: number, seat = -1): Near[] {
     const since = k > 0 && s.shot !== 'serve' ? s.at - film.strokes[k - 1]!.at : 9;
     const lunge = lungeOf(film, c, s.hitter, at, s.at);
     const dive = diveOf(film, c, s.hitter, at, s.at);
+    const both = withBoth(film, s.hitter, kind) && !lunge && !dive && !s.trick;
     out.push({
       hitter: s.hitter, t: s.at, kind, at, serve: s.shot === 'serve', again: k > 0,
-      trick: s.trick, goes: down && down.x < c.x ? -1 : 1, yaw: lunge ? turnedTo(lunge.to, s.hitter, kind) : dive ? facing(dive.to, s.hitter) : yawFor(s.shot, s.hitter, at), since, lunge, dive, take: lunge || dive ? undefined : takeOf(film, s, s.hitter, kind, at, s.at, since, paceFor(s)),
+      trick: s.trick, goes: down && down.x < c.x ? -1 : 1, yaw: lunge ? turnedTo(lunge.to, s.hitter, kind) : dive ? facing(dive.to, s.hitter) : yawFor(s.shot, s.hitter, at), since, lunge, dive, take: lunge || dive ? undefined : takeOf(film, s, s.hitter, kind, at, s.at, since, both, paceFor(s)), both,
       pace: paceFor(s), cut: s.shot === 'block' ? 0 : cutFor(s), to: { x: s.path.keys[5]! - s.path.keys[1]!, z: s.path.keys[2]! - s.path.keys[6]! }, steered: steered.has(s), off: steeredFrom(s),
     });
     const near = out.at(-1)!;
@@ -1211,9 +1235,10 @@ function strokesNear(film: Film, t: number, seat = -1): Near[] {
     const spot3 = toScene(c.x, c.y, c.z);
     const lunge = lungeOf(film, c, p.hitter, spot3, at);
     const dive = diveOf(film, c, p.hitter, spot3, at);
+    const both = withBoth(film, p.hitter, kind) && !lunge && !dive;
     out.push({
       hitter: p.hitter, t: at, kind, at: spot3, serve, trick: null, goes: 1, since: serve ? 9 : c.t, lunge, dive, yaw: lunge ? turnedTo(lunge.to, p.hitter, kind) : dive ? facing(dive.to, p.hitter) : serve ? 0 : yawFor(null, p.hitter, spot3),
-      take: lunge || dive ? undefined : takeOf(film, p, p.hitter, kind, spot3, serve ? 0 : at, serve ? 9 : c.t), steered: p.steered ?? false,
+      take: lunge || dive ? undefined : takeOf(film, p, p.hitter, kind, spot3, serve ? 0 : at, serve ? 9 : c.t, both), both, steered: p.steered ?? false,
     });
     const near = out.at(-1)!;
     if (last && comesBack(c, near)) Object.assign(near, standsAside(film, p, near, last.path, c.t));

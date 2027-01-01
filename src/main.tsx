@@ -3,8 +3,9 @@ import { computed, effect } from '@preact/signals';
 import './ui/style.css';
 import './ui/career/career.css';
 import { change, isCalm, loadSettings, settings } from './app/settings.ts';
-import { loadPeople } from './app/people.ts';
-import { attract, begin, fresh, goHome, helpOpen, host, judgements, loadMatch, lookAgain, mateOf, play, recast, screen, setDirector, settingsOpen, type Screen } from './app/state.ts';
+import { keepPeople, loadPeople, mine } from './app/people.ts';
+import { drawFace } from './app/portraits.ts';
+import { attract, begin, fresh, goHome, goSheet, helpOpen, host, judgements, loadMatch, lookAgain, pick, play, recast, screen, setDirector, settingsOpen, type Screen } from './app/state.ts';
 import { book, loadBook } from './app/book.ts';
 import { leavePuzzles, task } from './app/puzzles.ts';
 import { exhibition, leaveExhibition, watchMatch } from './app/exhibition.ts';
@@ -257,7 +258,7 @@ async function boot(): Promise<void> {
   if (ask.has('lab')) {
     showsIntros.on = ask.has('intro');
     d.setQuality(Number(ask.get('quality') ?? 2));
-    Object.assign(window, { lab: { director: d, fetchHeads, play, begin, fresh, screen, judgements, career, goCareer, book, task, exhibition, watchMatch, intro, showsIntros, mateOf, settings: change } });
+    Object.assign(window, { lab: { director: d, fetchHeads, play, begin, fresh, screen, judgements, career, goCareer, book, task, exhibition, watchMatch, pick, goSheet, drawFace, mine, keepPeople, intro, showsIntros, settings: change } });
   } else d.start();
   document.body.dataset.ready = '1';
 }
