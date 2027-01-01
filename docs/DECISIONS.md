@@ -820,9 +820,12 @@ One line each: what was chosen, and why.
 - **Whoever has little time doesn't get all the way down**: a full lunge out of nothing dropped the hips 41 centimetres in a tenth of a second, and nobody falls that fast. A racket that ends a bit further from the ball is what really happens.
 - **The tap on the net is heard**: from the camera behind the court the racket is a few pixels, and the sound tells what they do.
 - **The nearest one still goes when that is the server**, although the tester's idea was to send the partner when they are hardly further away: it is what Jesse asked for, and measured over 649 points it doesn't make the long pauses rarer (27 instead of 26 in 100), because then the ball has to be given as well.
+- **After the point a ball rolls as far as a real one** (Jesse, 1 January: it "comes to a full stop like pretty soon"): measured from the ball in two professional finals, because a guess had made the turf brake four times too hard. Only the picture changes, so no point ends differently.
+- **The pair stops a ball that still rolls instead of waiting for it**: a real one rolls for up to ten seconds, and the time between two points was fine (Jesse, 31 December). It takes 0.2 seconds more on average now.
+- **A smash that comes home still bites in the turf, also after the point**: it is full of backspin, and Jesse didn't want to see it roll back to the glass.
 - **"Next point" during the walk goes to the serve of that point, and only skips the point when it is pressed again** (found by the tester): whoever presses it then has seen enough of somebody who fetches a ball, not of a point that hasn't begun.
 - **In a match that I play a tap on the court skips the walk to the next point**: a swipe there is already a plan for the point, and a button for it would only be in the way.
-- **Who picks the ball up with a racket** (Jesse, 1 January: from level 5 on "often" with the side of the foot and the racket, from level 2 on "most of the time" with the racket on top of the ball): 62 and 80 times in 100, and the rest mostly by hand, because nobody does it the same way every time. Nobody below level 5 does it at all.
+- **Who picks the ball up with a racket** (Jesse, 1 January: from level 5 on "often" with the side of the foot and the racket, from level 2 on "most of the time" with the racket on top of the ball): both 80 times in 100, and the rest mostly by hand, because nobody does it the same way every time. A foot needs half a metre of room, and since the ball rolls on half of them end up closer to the net or the glass than that, so from level 5 on it is 4 in 10 of all balls. Nobody below level 5 does it at all.
 - **With the outside of the foot on the side of the racket**: the ball is between the two then, and nobody has to cross their legs. It needs half a metre around the ball, so beside the glass level 5 to 3 use a hand.
 - **The ball that bounces up is caught with the other hand**: everything after that, the throw and the hit to the server, stays as it was. A second hit comes in a third of the cases and costs a quarter of a second.
 - **It may cost a tenth of a second per point**: Jesse finds the time between two points fine, so they turn to the server while the ball still comes up, and walk on as soon as they have it.
@@ -930,6 +933,9 @@ One line each: what was chosen, and why.
 - **Traits have no price** (Jesse): what a trait is worth comes off everything somebody can do alike. A price on one thing would make every Wall bad in attack, and that is what Tame is for.
 - **Traits replace the eight styles on every screen**, and `style` stays inside, because plans, rackets and bots ask for a kind of player and because people from before have nothing else.
 - **Glass Shy is a trait of its own**, next to the 31 that Jesse approved: a Tennis Player who is bad after the glass is only one kind of tennis player, the same way as with Wall and Tame.
+- **Lob Hunter is a trait of its own and not a part of Poacher** (Jesse, 1 January): a Poacher takes balls in the middle, and this is about leaving your own side for a smash on the other one.
+- **A Lob Hunter only leaves for a ball that they can really smash** (`HUNTS`): running across for a bandeja from far back leaves half the court open for nothing. Waiting closer to the middle was tried as well and left out: it cost 2 points in 100 at level 0 and brought no more smashes.
+- **Random people get Lob Hunter by a draw of its own** (`HUNTERS` in `traits.ts`): in the list of the others it would have changed what many people who are there already are known for.
 - **Whoever is drawn has one or two traits, and now and then three** (`SECOND`, `THIRD`), **but anybody can have up to six** (`MOST_TRAITS`; Jesse, 1 January: "I want to allow more than 2 traits for the professional players and for any player at all, really"): with six for everybody nobody would stand out any more. Pairs in which somebody has 3, 5 or 6 of them win 48 to 52 points in 100 at levels 0, 2, 5 and 7.6, so what they are worth together is the sum of what each is worth.
 - **Short overviews show the two that describe somebody best** (`standouts` in `src/data/traits.ts`), worked out and not written down: how much others notice of a trait (`TELLS`), how far the stats of that player go along with it, and a bit the order in the list. So whoever gets another trait on the match sheet gets the right two as well.
 - **Whoever plays by hand can't choose traits that only choose for them** (Aggressive, Net Rusher, Stationary and six more): for them it would be a label that does nothing.
@@ -971,6 +977,14 @@ One line each: what was chosen, and why.
 - **Not more than half of them**: with a bigger push it was 58 in 100 at level 0, and then everybody knows what comes.
 - **What "not a point scoring opportunity" means is measured** (`chanceOf`): how often a hard kick from there ends the point at once. So a player who isn't ready, or who plays at level 3, has fewer of them.
 - **The víbora itself is not made stronger**: by hand it was the best answer to nearly everything until 29 December. Computer players only know a better place for it.
+
+## The Spanish umpire and the commentator (1 January)
+
+- **Spanish is recorded and not spoken by the phone**, as the English call is: many phones have no Spanish voice, and a phone's voice can't shout. Two made-up voices, recorded with an open model, sound the same on every phone and work offline.
+- **The call stays English until somebody chooses Spanish, and the commentary is on**: Jesse asked for the first as an option, and for the second "right now".
+- **The commentator names no players**: every line is a recording, and there are too many names for that. This is the simple first version.
+- **The commentator says only now and then what shot it is** (`OFTEN`), and never two things within 2.6 seconds: every ball would only be noise.
+- **The umpire waits until the commentator has finished**, and a new serve ends whatever still had to be said: the match never waits for a voice.
 
 ## Fewer mistakes on difficult balls (1 January)
 

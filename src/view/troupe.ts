@@ -335,7 +335,7 @@ export class Troupe {
           // Whoever is still a bit behind the engine by then takes longer to get to where that has them.
           const begins = after.begins(seat);
           const [is, its] = [mine ?? standing(film, seat, left, begins), walk.at(seat, begins, onWay)];
-          k = smooth((t - begins) / (0.35 + 0.8 * Math.hypot(its.x - is.x, its.z - is.z)));
+          k = smooth((t - begins) / joins(film, seat, begins, Math.hypot(its.x - is.x, its.z - is.z)));
         }
         walk.at(seat, t, onWay);
         x = mix(x, onWay.x, k);
@@ -599,7 +599,7 @@ function pastFor(film: Film, seat: number, t: number): ((u: number) => P3 | null
   const late = !next && film.over;
   // The last one can come back to whoever hit it.
   if (!s || (s.hitter === seat && (!late || t < s.at + LEAVES))) return null;
-  const ends = next ? next.at : film.pending ? s.at + film.pending.contact.t : late ? late.at + AFTER : s.at + s.path.dead;
+  const ends = next ? next.at : film.pending ? s.at + film.pending.contact.t : late ? comesBy(film, seat) : s.at + s.path.dead;
   if (t > ends) return null;
   // These hands are for the partner.
   const five = late && late.winner === teamOf(seat) ? fiveOf(film) : null;
@@ -861,14 +861,15 @@ function latesOf(film: Film, seat: number, left: boolean): readonly Aside[] {
   const meets = five && film.over.winner === teamOf(seat) ? five.at : -Infinity;
   const from = Math.max(knows, s.hitter === seat ? s.at + LEAVES : 0, tried ? s.at + tried.u + LEAVES : 0);
   const ball = (u: number): P3 => { const [, x, y, z] = ballOn(s.path, u); return toScene(x, y, z); };
-  const found = asidesFor({ ball, body: (u) => goesAfter(film, seat, left, s.at + u), end: film.over.at - s.at + AFTER, hit: Infinity, may: false }).filter((a) => {
+  const ends = comesBy(film, seat);
+  const found = asidesFor({ ball, body: (u) => goesAfter(film, seat, left, s.at + u), end: ends - s.at, hit: Infinity, may: false }).filter((a) => {
     const [b, c] = [ball(a.t - 0.02), ball(a.t + 0.02)];
     return Math.hypot(c.x - b.x, c.z - b.z) > ROLLING * 0.04;
   });
   return (way.lates = found.map((a): Aside => {
     // At a high five they are where their partner expects them. With less time for it they don't get as far.
     const t = a.t + s.at;
-    const [first, last] = [Math.max(a.from + s.at, t > meets ? meets + 0.05 : 0), Math.min(a.to + s.at, t < meets ? meets - 0.05 : Infinity)];
+    const [first, last] = [Math.max(a.from + s.at, t > meets ? meets + 0.05 : 0), Math.min(a.to + s.at, t < meets ? meets - 0.05 : Infinity, fetches(film, seat) ? ends : Infinity)];
     const k = Math.min(1, Math.max(0, t - first) / (a.t - a.from), Math.max(0, last - t) / (a.to - a.t)) ** 2;
     return { ...a, t, from: first, to: last, x: a.x * k, z: a.z * k };
   }).filter((a) => a.t >= from && a.t > a.from && a.to > a.t && !narrow(a, way.home ? [...way.dashes, way.home] : way.dashes)));
@@ -876,8 +877,16 @@ function latesOf(film: Film, seat: number, left: boolean): readonly Aside[] {
 /** So many seconds after somebody hit or missed a ball it can come by them again. */
 const LEAVES = 0.5;
 /** So many seconds after the point is over they still look out for the ball, unless it goes slower than this, in m/s: then it just rolls against a shoe. */
-const AFTER = 2.4;
+const AFTER = 4;
 const ROLLING = 1.5;
+/** So many seconds before somebody stops the ball to pick it up they no longer step out of its way. */
+const STOPS = 0.4;
+const fetches = (film: Film, seat: number): boolean => pauseAfter(film)?.bring?.seat === seat;
+/** Until when they look out for the ball of a point that is over. Once somebody has it, it comes by nobody any more. */
+function comesBy(film: Film, seat: number): number {
+  const rests = pauseAfter(film)?.bring?.rests ?? Infinity;
+  return Math.min(film.over!.at + AFTER, rests - (fetches(film, seat) ? STOPS : 0));
+}
 /** How far aside they are for such a ball. */
 function lateAt(film: Film, seat: number, left: boolean, t: number): P2 {
   const out = { x: 0, z: 0 };
@@ -905,11 +914,18 @@ function goesAfter(film: Film, seat: number, left: boolean, t: number): P2 {
   if (!walk || t <= begins) return p;
   const its = { ...walk.at(seat, begins, along) };
   const is = mine ?? met(begins);
-  const k = smooth((t - begins) / (0.35 + 0.8 * Math.hypot(its.x - is.x, its.z - is.z)));
+  const k = smooth((t - begins) / joins(film, seat, begins, Math.hypot(its.x - is.x, its.z - is.z)));
   walk.at(seat, t, along);
   return { x: mix(p.x, along.x, k), z: mix(p.z, along.z, k) };
 }
 const along: Step = { x: 0, z: 0, vx: 0, vz: 0 };
+
+/** How long (s) somebody that far (m) from their walk takes to get to it. Whoever has to be at the ball is there in time. */
+function joins(film: Film, seat: number, begins: number, far: number): number {
+  const b = pauseAfter(film)?.bring;
+  const long = 0.35 + 0.8 * far;
+  return b?.seat === seat ? Math.min(long, Math.max(0.35, b.touches - 0.1 - begins)) : long;
+}
 
 /** Everything of that at this moment. */
 const asidesAt = (film: Film, seat: number, left: boolean, t: number): Aside[] => {
