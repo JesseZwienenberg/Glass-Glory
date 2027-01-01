@@ -4,10 +4,10 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { CLIPS } from '../src/audio/voices/clips.ts';
 import { COMMENTATOR, Commentator } from '../src/match/commentary.ts';
 import { UMPIRE, marcador } from '../src/match/marcador.ts';
-import { addPoint, newScore, type Score } from '../src/sim/score.ts';
+import { addPoint, newScore, type Format, type Score } from '../src/sim/score.ts';
 import { films } from './helpers.ts';
 
-const after = (points: string): string => marcador([...points].reduce<Score>((s, p) => addPoint(s, p === 'a' ? 0 : 1), newScore())).join(' ');
+const after = (points: string, format?: Format): string => marcador([...points].reduce<Score>((s, p) => addPoint(s, p === 'a' ? 0 : 1), newScore(undefined, format))).join(' ');
 const SETS = 'a'.repeat(24) + 'b'.repeat(24);
 
 describe('the score in Spanish', () => {
@@ -31,10 +31,19 @@ describe('the score in Spanish', () => {
     expect(after(`${SETS}aaa`)).toMatch(/^(Cero, tres|Tres, cero)\.$/);
   });
 
-  test('every call of a match was recorded', () => {
+  test('follows the scoring that was chosen', () => {
+    const star: Format = { deuce: 'star', third: 'set' };
+    const calls = [...'ababababab'].map((_, i, all) => after(all.slice(0, i + 1).join(''), star)).slice(5);
+    expect(calls).toEqual(['Iguales.', 'Ventaja al saque.', 'Iguales.', 'Ventaja al saque.', 'Star point.']);
+    expect(after('abababb', star)).toBe('Ventaja al resto.');
+    expect(after('ababababab', { ...star, deuce: 'advantage' })).toBe('Iguales.');
+    expect(after(SETS, star)).toBe('Juego y set. Un set iguales. Tercer set.');
+  });
+
+  test.each<Format>([{ deuce: 'golden', third: 'super' }, { deuce: 'star', third: 'set' }, { deuce: 'advantage', third: 'super' }])('every call of a match was recorded: $deuce, $third', (format) => {
     let calls = 0;
     for (let seed = 1; seed <= 300; seed++) {
-      const s = newScore();
+      const s = newScore(undefined, format);
       let x = seed;
       while (s.winner === null) {
         x = (x * 48271) % 2147483647;

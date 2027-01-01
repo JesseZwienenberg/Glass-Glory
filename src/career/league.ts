@@ -1,5 +1,6 @@
 /** The league: divisions, a pool of six, the table, and who goes up or down. */
 import { hash, Rng } from '../sim/rng.ts';
+import { gamesOf } from '../sim/score.ts';
 import { DIVISIONS, MATCH_DAYS, POOL_SIZE } from './content/league.ts';
 import type { Outcome, Pool, TableRow, Tie } from './types.ts';
 import type { DayResult } from '../team/types.ts';
@@ -39,8 +40,9 @@ export function tieResult(r: DayResult): NonNullable<Tie['result']> {
     m.sets.forEach(([a, b], i) => {
       sets[a > b ? 0 : 1]++;
       // A super tiebreak counts as one game, as in the rating.
-      games[0] += i === 2 ? Number(a > b) : a;
-      games[1] += i === 2 ? Number(b > a) : b;
+      const [home, away] = gamesOf([a, b], i);
+      games[0] += home;
+      games[1] += away;
     });
   return { points: [r.points.us, r.points.them], matches: [r.matchesWon, 3 - r.matchesWon], sets, games };
 }

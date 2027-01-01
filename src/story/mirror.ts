@@ -130,7 +130,7 @@ export function showdownMatch(c: Career): { setup: MatchSetup; state: MatchState
   };
   const fatigue: [number, number, number, number] = [0, 0, 0, 0];
   fatigue[seat] = startFatigue(c.fatigue);
-  const setup: MatchSetup = { seed, pairs: [ours, theirs], conditions: FRIDAY, fatigue, serveOrder: seed & 1 ? [2, 0, 3, 1] : [0, 2, 1, 3] };
+  const setup: MatchSetup = { seed, pairs: [ours, theirs], conditions: FRIDAY, fatigue, serveOrder: seed & 1 ? [2, 0, 3, 1] : [0, 2, 1, 3], ...(c.format && { format: c.format }) };
   const state = new Match(setup).save();
   const know = c.knowledge[rival] ?? 0;
   // He has watched you as well.

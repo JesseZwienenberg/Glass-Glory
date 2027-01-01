@@ -14,17 +14,21 @@ import {
   currentServer,
   endsBefore,
   endsSwapped,
-  isGoldenPoint,
+  deciderOf,
+  formatOf,
   minPointsToEnd,
   newScore,
   servesFromRight,
+  type Format,
   type Score,
 } from './score.ts';
 import { ATTRIBUTES, type Attributes, type SimPair } from './types.ts';
 
 export const KEY_POINT_CAP = 15;
+/** A third set is a set like the others, so there is more of a match to play. A super tiebreak makes do with what is left of the 15. */
+export const THIRD_SET_KEY_POINTS = 5;
 export const KEY_POINT_FLOOR = 5;
-/** Kept back until the super tiebreak, so the end of a close match is played and not watched. */
+/** Kept back until one set all, so the end of a close match is played and not watched. */
 export const KEY_POINT_RESERVE = 4;
 
 export interface MatchSetup {
@@ -32,6 +36,8 @@ export interface MatchSetup {
   pairs: [SimPair, SimPair];
   conditions?: Conditions;
   serveOrder?: [number, number, number, number];
+  /** What happens at deuce and at one set all. Missing in matches from before there was a choice: `FIRST_FORMAT`. */
+  format?: Format;
   /** Tired legs from an earlier match on the same day, 0 to 1 per seat. */
   fatigue?: [number, number, number, number];
   /** The seat that is played by hand. A key point without a stroke from this seat is not counted. */
@@ -44,7 +50,7 @@ export interface PointPlan {
   key: boolean;
   /** How much this point swings the chance to win the match. */
   leverage: number;
-  why: 'matchPoint' | 'setPoint' | 'breakPoint' | 'goldenPoint' | 'superTiebreak' | 'tiebreak' | 'swing';
+  why: 'matchPoint' | 'setPoint' | 'breakPoint' | 'goldenPoint' | 'starPoint' | 'superTiebreak' | 'tiebreak' | 'swing';
   /** The rules it is played by. Missing in saved points from before there were numbers for that: see `rulesOf`. */
   rules?: Rules;
   /** How a point says that it was played by `Rules.Fence`. */
@@ -81,12 +87,19 @@ export function isMatchPoint(s: Score): boolean {
 const gamesForKeys = (s: Score): number =>
   s.gameIndex + (s.mode === 'super' ? 0.25 * (s.points[0] + s.points[1]) : 0);
 
+/** One set all: the match is decided here, by another set or by a super tiebreak. */
+const isLastSet = (s: Score): boolean => s.mode === 'super' || (s.sets.length === 2 && formatOf(s).third === 'set');
+
+/** How many key points there can have been by the end of the set that is being played. */
+export const keyPointCap = (s: Score): number => KEY_POINT_CAP + (isLastSet(s) && s.mode !== 'super' ? THIRD_SET_KEY_POINTS : 0);
+
 /** Decides whether the player gets to play this point shot by shot. */
 export function isKeyPoint(s: Score, leverage: number, keyPointsSoFar: number): boolean {
-  if (keyPointsSoFar >= KEY_POINT_CAP) return false;
+  const cap = keyPointCap(s);
+  if (keyPointsSoFar >= cap) return false;
   if (isMatchPoint(s)) return true;
-  // The last two in a super tiebreak are for match points.
-  if (keyPointsSoFar >= KEY_POINT_CAP - (s.mode === 'super' ? 2 : KEY_POINT_RESERVE)) return false;
+  // The last two of the match are for match points.
+  if (keyPointsSoFar >= cap - (isLastSet(s) ? 2 : KEY_POINT_RESERVE)) return false;
   const threshold = 0.1 * Math.exp(0.35 * (keyPointsSoFar - 0.52 * (gamesForKeys(s) + 0.5)));
   if (leverage >= threshold) return true;
   // In a walkover the last chances are used, so there are always a few points to play.
@@ -100,9 +113,10 @@ function reasonFor(s: Score, server: number): PointPlan['why'] {
   if (([0, 1] as const).some((t) => addPoint(cloneScore(s), t).sets.length > sets)) return 'setPoint';
   if (s.mode === 'super') return 'superTiebreak';
   if (s.mode === 'tiebreak') return 'tiebreak';
+  const decider = deciderOf(s);
+  if (decider) return decider === 'star' ? 'starPoint' : 'goldenPoint';
   const receiver = (1 - teamOf(server)) as Team;
-  if (s.points[receiver] === 3) return 'breakPoint';
-  return isGoldenPoint(s) ? 'goldenPoint' : 'swing';
+  return addPoint(cloneScore(s), receiver).gameIndex > s.gameIndex ? 'breakPoint' : 'swing';
 }
 
 /** What somebody expects from an opponent they know nothing about: average for the level. */
@@ -132,10 +146,11 @@ export class Match {
     this.setup = setup;
     this.conditions = setup.conditions ?? NORMAL_CONDITIONS;
     this.ctx = contextOf(setup.pairs, mindOf, this.conditions);
-    this.model = new MatchModel(expectedPoint(setup.pairs));
-    this.score = newScore(setup.serveOrder);
+    this.score = newScore(setup.serveOrder, setup.format);
     setup.fatigue?.forEach((f, i) => (this.fatigue[i] = f));
     if (state) this.restore(state);
+    const p = expectedPoint(setup.pairs);
+    this.model = new MatchModel(p, p, formatOf(this.score));
     this.rally = new Rally(this.ctx);
     this.refresh(0);
     this.updateBeliefs();
@@ -185,9 +200,9 @@ export class Match {
     return this.swapped;
   }
 
-  /** On a golden point the receivers choose who returns: the better returner. */
+  /** On a golden point and a star point the receivers choose who returns: the better returner. */
   private serveSide(score: Score, server: number): boolean {
-    if (!isGoldenPoint(score)) return servesFromRight(score);
+    if (!deciderOf(score)) return servesFromRight(score);
     const first = server < 2 ? 2 : 0;
     const left = this.ctx.seats[first]!.player.attributes.serve;
     const right = this.ctx.seats[first + 1]!.player.attributes.serve;

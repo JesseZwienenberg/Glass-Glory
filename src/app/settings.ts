@@ -4,6 +4,7 @@ import { outfitOf, type OutfitId } from '../data/outfits.ts';
 import { LESSON_IDS, STOPS } from '../match/lessons.ts';
 import type { View, Watch } from '../view/director.ts';
 import type { Group } from '../players/known.ts';
+import { USUAL_FORMAT, type Format } from '../sim/score.ts';
 import { get, put } from './store.ts';
 
 /** How fast a rally runs while I run along: 1 is real time. */
@@ -39,6 +40,8 @@ export interface Settings {
   court: CourtId;
   /** What I wear, except when my team has a kit. */
   outfit: OutfitId;
+  /** How the matches that I start from now on are scored, see `Format`. */
+  scoring: Format;
   /** Say how often a shot is in as a number too. Without it the ring tells. */
   numbers: boolean;
   /** Which groups of players take part. */
@@ -51,7 +54,7 @@ export interface Settings {
   school?: boolean;
 }
 
-const START: Settings = { sound: true, crowd: true, umpire: true, umpireIn: 'en', commentary: true, music: true, haptics: true, calm: null, quality: null, found: null, view: 'behind', watch: 'film', tempo: 'normal', court: HOME_COURT, outfit: 'club', numbers: false, groups: { pros: true, own: true, random: true }, fullNames: false, seen: [], school: true };
+const START: Settings = { sound: true, crowd: true, umpire: true, umpireIn: 'en', commentary: true, music: true, haptics: true, calm: null, quality: null, found: null, view: 'behind', watch: 'film', tempo: 'normal', court: HOME_COURT, outfit: 'club', scoring: USUAL_FORMAT, numbers: false, groups: { pros: true, own: true, random: true }, fullNames: false, seen: [], school: true };
 
 export const settings = signal<Settings>(START);
 
@@ -84,7 +87,7 @@ export async function loadSettings(): Promise<void> {
     const seen = saved.seen ?? [];
     // Whoever played before the tutorial existed has found out by now. Running came later.
     const old = !saved.school && seen.includes('yours');
-    settings.value = { ...START, ...saved, groups: { ...START.groups, ...saved.groups }, tempo: tempoOf(saved.tempo), court: courtOf(saved.court ?? HOME_COURT).id, outfit: outfitOf(saved.outfit ?? 'club').id, school: true, seen: old ? [...new Set([...seen, ...LESSON_IDS.filter((id) => !(id in STOPS))])] : seen };
+    settings.value = { ...START, ...saved, groups: { ...START.groups, ...saved.groups }, scoring: { ...START.scoring, ...saved.scoring }, tempo: tempoOf(saved.tempo), court: courtOf(saved.court ?? HOME_COURT).id, outfit: outfitOf(saved.outfit ?? 'club').id, school: true, seen: old ? [...new Set([...seen, ...LESSON_IDS.filter((id) => !(id in STOPS))])] : seen };
   }
   let first = true;
   effect(() => {
