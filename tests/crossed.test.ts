@@ -1,11 +1,11 @@
-/** Overheads that are no real chance to score (`Rules.Crossed`): most often a víbora across the court, past whoever runs in. */
+/** Overheads that are no real chance to score (`Rules.Crossed`): most often a víbora across the court, past whoever runs in, and never twice to the same spot (`Rules.Varied`). */
 import { describe, expect, test } from 'vitest';
 import { CHANCE, Kind, awaits, chanceOf } from '../src/sim/contact.ts';
 import { contextOf, playBy, type PointContext } from '../src/sim/context.ts';
 import { facing, teamOf } from '../src/sim/court.ts';
 import { NOW, Rules } from '../src/sim/craft.ts';
 import { makePlayer, mindOf } from '../src/sim/players.ts';
-import { ANGLED, decide } from '../src/sim/policy.ts';
+import { ANGLED, VARIED, decide } from '../src/sim/policy.ts';
 import { Rally, newChoice } from '../src/sim/rally.ts';
 import { hash } from '../src/sim/rng.ts';
 import { rollOnce } from '../src/sim/rollout.ts';
@@ -19,6 +19,8 @@ interface Overhead {
   chance: number;
   /** Metres that it is aimed to the other side of the court. */
   across: number;
+  /** And metres from the net. */
+  deep: number;
   /** Which side of the court it is hit from, seen by whoever hits it. */
   right: boolean;
 }
@@ -42,7 +44,7 @@ function overheads(rating: number, points: number, rules: Rules = NOW): Overhead
       const c = r.contacts[ch.contact]!;
       if (ch.contact === Kind.Overhead) {
         out.push({
-          shot: ch.shot, from: Math.abs(c.y), chance: chanceOf(c, ctx.seats[r.hitter]!.green), across: -ch.tx * Math.sign(c.x), right: c.x * c.y > 0,
+          shot: ch.shot, from: Math.abs(c.y), chance: chanceOf(c, ctx.seats[r.hitter]!.green), across: -ch.tx * Math.sign(c.x), deep: Math.abs(ch.ty), right: c.x * c.y > 0,
         });
       }
       r.play(ch);
@@ -53,6 +55,15 @@ function overheads(rating: number, points: number, rules: Rules = NOW): Overhead
 const share = <T>(all: T[], is: (one: T) => boolean): number => all.filter(is).length / all.length;
 const crossed = (o: Overhead): boolean => o.shot === 'vibora' && o.across > 1.5;
 const smashed = (o: Overhead): boolean => o.shot === 'smash' || o.shot === 'kick';
+/** The share of the víboras that go to the spot that is chosen most often, in centimetres. */
+const same = (all: Overhead[]): number => {
+  const spots = new Map<string, number>();
+  for (const o of all) {
+    const spot = `${o.across.toFixed(2)} ${o.deep.toFixed(2)}`;
+    spots.set(spot, (spots.get(spot) ?? 0) + 1);
+  }
+  return Math.max(...spots.values()) / all.length;
+};
 const calm = (all: Overhead[]): Overhead[] => all.filter((o) => o.chance < 0.25);
 const real = (all: Overhead[]): Overhead[] => all.filter((o) => o.chance > 0.5);
 
@@ -74,7 +85,7 @@ describe.each([0, 1, 3])('an overhead that is no real chance at level %s', (rati
   const before = overheads(rating, 700, Rules.Rushes);
   test('is a víbora across the court about two times in five', () => {
     expect(calm(now).length).toBeGreaterThan(200);
-    // Over 1,500 to 2,200 of them 47, 40 and 32 in 100.
+    // Over 1,500 to 2,200 of them 45, 40 and 39 in 100.
     expect(share(calm(now), crossed)).toBeGreaterThan(0.22);
     expect(share(calm(now), crossed)).toBeLessThan(0.58);
     expect(share(calm(before), crossed)).toBeLessThan(0.1);
@@ -82,13 +93,24 @@ describe.each([0, 1, 3])('an overhead that is no real chance at level %s', (rati
   test('from both sides of the court', () => {
     for (const right of [true, false]) expect(share(calm(now).filter((o) => o.right === right), crossed)).toBeGreaterThan(0.12);
   });
+  test('and nearly every time to another spot, all of them short and wide', () => {
+    const fixed = overheads(rating, 700, Rules.Crossed).filter(crossed);
+    const all = now.filter(crossed);
+    // Over 3,500 overheads 86, 85 and 81 in 100 with one spot, and 6, 5 and 4 now.
+    expect(same(fixed)).toBeGreaterThan(0.6);
+    expect(same(all)).toBeLessThan(0.2);
+    const short = all.filter((o) => o.deep < 5);
+    expect(short.length).toBeGreaterThan(0.75 * all.length);
+    for (const o of short) expect(o.across).toBeGreaterThan(2.9);
+    expect(Math.max(...short.map((o) => o.across)) - Math.min(...short.map((o) => o.across))).toBeGreaterThan(VARIED.x);
+  });
   test('and less often a smash that leads nowhere', () => {
     expect(share(calm(now), smashed)).toBeLessThan(share(calm(before), smashed) - 0.1);
   });
   test('and a real one is smashed as before', () => {
-    // Over 4,000 points 94, 94 and 92 in 100, with these rules and with the old ones.
-    expect(share(real(now), smashed)).toBeGreaterThan(0.85);
-    expect(share(real(now), smashed)).toBeGreaterThan(share(real(before), smashed) - 0.08);
+    // Over 4,000 points 94 in 100 at levels 0 and 1, and over 8,000 90 at level 3, with these rules and with the old ones. Here it is about 130 of them, so chance alone moves it by 5.
+    expect(share(real(now), smashed)).toBeGreaterThan(0.8);
+    expect(share(real(now), smashed)).toBeGreaterThan(share(real(before), smashed) - 0.12);
   });
 });
 

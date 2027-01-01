@@ -969,3 +969,5 @@ One line each: what was chosen, and why.
 - **Not more than half of them**: with a bigger push it was 58 in 100 at level 0, and then everybody knows what comes.
 - **What "not a point scoring opportunity" means is measured** (`chanceOf`): how often a hard kick from there ends the point at once. So a player who isn't ready, or who plays at level 3, has fewer of them.
 - **The víbora itself is not made stronger**: by hand it was the best answer to nearly everything until 29 December. Computer players only know a better place for it.
+- **A new spot for every víbora** (1 January, from the test of the above: "it is the same víbora too often"; `VARIED`): drawn at random around the best spot, because everything within half a metre to the side and a metre in depth wins about as much. Going for the best spot every time is what made them all the same.
+- **No extra víboras down the line or through the middle**: the bandejas already go there, and Jesse wants more of them across the court.
