@@ -386,9 +386,10 @@ function knows(film: Film, after: number | null): void {
   if (after !== null) film.over!.early = film.strokes.at(-1)!.at + after;
 }
 
-/** Whether somebody is on their way out of the court for the last ball when it is dead, also when they haven't got to the gate by then. */
+/** Whether somebody is on their way out of the court for the last ball when it is dead, also when they haven't got to the gate by then. Whoever had gone out on the other side of it (`VENTURE`) is not. */
 function runsAfter(film: Film, s: Stroke, seat: number): boolean {
   const b = s.turns.findLast((q) => q.seat === seat && q.body.since < s.path.dead)?.body ?? s.after[seat]!;
+  if (isOutside(b.tx) && s.path.out && b.tx * s.path.out.x < 0) return false;
   return b.out === true || isOutside(b.tx) || place(film, seat, s.at + s.path.dead, { x: 0, y: 0, vx: 0, vy: 0 }).out === true;
 }
 
@@ -462,8 +463,10 @@ function chase(film: Film, r: Rally, s: Stroke, seats: readonly number[]): void 
   // It goes out over the side, and nobody gets there. They go along with it to the glass like whoever does get there, and then to where it leaves:
   // somebody who runs out for nothing ends up beside the ball, and seems to let it drop.
   if (leaves) [x, y] = [Math.sign(out.x) * AT_FENCE, back * Math.max(PAST_GATE, Math.min(9, Math.abs(out.y)))];
+  /** They had already gone out for it on that side, before it was tapped (`VENTURE`). */
+  const ventures = (b: Body): boolean => r.ctx.physics.ventures && leaves && isOutside(b.tx) && b.tx * out.x > 0;
   /** Whoever has gone along with it to that side (`FOLLOWS`) is the one who goes after it, and nobody has to come from the back for that. */
-  const follower = leaves && r.ctx.physics.follows ? seats.find((seat) => awaits(kick, bodyOf(seat))) : undefined;
+  const follower = leaves && r.ctx.physics.follows ? seats.find((seat) => awaits(kick, bodyOf(seat)) || ventures(bodyOf(seat))) : undefined;
   /** So many metres short of where it lands, for whoever comes from where it leaves. */
   const before = (metres: number): { tx: number; ty: number } => {
     const far = Math.max(1e-6, Math.hypot(dx - Math.sign(out!.x) * AT_FENCE, dy));
@@ -476,14 +479,15 @@ function chase(film: Film, r: Rally, s: Stroke, seats: readonly number[]): void 
     const legs = film.legs[seat]!;
     const ready = b.since + b.delay + doubt;
     if (leaves) {
-      const there = awaits(kick, b);
-      if (seat !== r.steerable) {
+      const goes = ventures(b);
+      const there = goes || awaits(kick, b);
+      if (seat !== r.steerable || goes) {
         const from = there ? b : alongWith(b, wallOf(s).x, along);
-        const latest = Math.max(ready, s.path.eager && follower === undefined ? sprints(legs) : wallOf(s).t + DOUBTS.now + (seat === follower ? (s.path.eager ? EAGER : FOLLOWS).late : 0));
+        const latest = goes ? ready : Math.max(ready, s.path.eager && follower === undefined ? sprints(legs) : wallOf(s).t + DOUBTS.now + (seat === follower ? (s.path.eager ? EAGER : FOLLOWS).late : 0));
         const off = (offs[seat] = setOff(from, legs, latest, { ...b }));
         // Whoever gets to one has to wait for the glass first (`EAGER.late`), or too many smashes would come back. Nobody gets to this one, so they may run for it sooner, as long as it doesn't come past them on the way.
-        if (seat === follower && s.path.eager) search: for (const metres of [1, 1.5, 2, 3].map((k) => k * SHORT_OF)) {
-          for (let at = Math.min(latest, Math.max(ready, sprints(legs))); at <= latest; at += 0.1) {
+        if (seat === follower && (goes || s.path.eager)) search: for (const metres of [1, 1.5, 2, 3].map((k) => k * SHORT_OF)) {
+          for (let at = Math.min(latest, Math.max(ready, goes ? 0 : sprints(legs))); at <= latest; at += 0.1) {
             keepsOn(Object.assign(setOff(from, legs, at, sooner), before(metres)), legs, quits(film, s, seat));
             if (meets(s.path, from, sooner, legs, quits(film, s, seat))) continue;
             Object.assign(off, sooner);
@@ -534,7 +538,7 @@ function chase(film: Film, r: Rally, s: Stroke, seats: readonly number[]): void 
     const b = off && !leaves ? off : now;
     if (b !== now) s.turns.push({ seat, body: b });
     else if (seat === first.seat && off) {
-      if (!awaits(kick, b)) alongWith(b, wallOf(s).x, b);
+      if (!awaits(kick, b) && !ventures(b)) alongWith(b, wallOf(s).x, b);
       if (until === undefined || off.since < until) {
         Object.assign(off, { tx: x, ty: y });
         s.turns.push({ seat, body: off });
@@ -600,11 +604,11 @@ function keepsOn(b: Body, legs: Legs, gone: number): void {
 const CLEAR_OF = { near: 1.5, low: 1.8, ahead: 0.25 } as const;
 /**
  * Whether somebody who stood at `from` when a ball was hit that leaves over the side, and who runs out after it as `b`, comes that close to it before it is dead. They don't play it, so that would look like somebody who lets it go.
- * It counts for where the film has them, and for the one even run that the picture makes of it (`dash.ts`): through the gate to where they are when it is dead.
+ * It counts for where the film has them, and for the one even run that the picture makes of it (`dash.ts`): through the gate, unless they are outside already, to where they are when it is dead.
  */
 function meets(p: Path, from: Body, b: Body, legs: Legs, gone: number): boolean {
   const end = bodyAt(b, legs, gone, { x: 0, y: 0, vx: 0, vy: 0 });
-  const gate = { x: Math.sign(b.tx) * HALF_WIDTH, y: Math.sign(from.y) * IN_GATE };
+  const gate = from.out ? from : { x: Math.sign(b.tx) * HALF_WIDTH, y: Math.sign(from.y) * IN_GATE };
   const first = Math.hypot(gate.x - from.x, gate.y - from.y);
   const all = first + Math.hypot(end.x - gate.x, end.y - gate.y);
   for (let t = p.out!.t; t < p.dead; t += 0.04) {
