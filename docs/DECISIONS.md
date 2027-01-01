@@ -943,6 +943,13 @@ One line each: what was chosen, and why.
 - **They are up to 0.7 seconds early for a ball that they get, and never faster in the picture than their own legs are out there** (`EARLY`, `fastest` in `dash.ts`): a level 5 doesn't sprint like a level 0.
 - **Only on a way through the gate, and for everybody the same share**: on court the speed of every level was weighed many times, and nobody asked for another one there.
 
+## The short replays from beside the court (1 January)
+
+- **Everything that is shown again because it was special is filmed from beside the court** (Jesse: "from a camera's perspective that is next to the court at the side"), tricks as well: the camera that walked around the player is gone. It holds for a match that I watch, my own matches and the analysis alike, because it is the same replay.
+- **The ball that decided an ordinary point keeps its camera on the court**: that only comes when somebody asks for it, and Jesse spoke of the cool moments.
+- **It stands right behind the fence and not further back**: from further back it would look through the glass of the courts next door at Padelcasa and Plaza Padel.
+- **It picks one of the two sides by itself**: from a fixed side somebody else is often in front of it, or a trick is hidden behind a back.
+
 ## A lower camera, as on television (1 January)
 
 - **It is a view of its own, and the usual one stays the first**: Jesse wants to keep that camera and have this one beside it.
@@ -1146,6 +1153,7 @@ One line each: what was chosen, and why.
 - **No switch in the settings for the clips**: one tap skips them, and a switch is one more thing to find.
 - **No clip where a match doesn't begin**: after a break, for a second try or a puzzle. Nor before the first match ever, which has enough to explain.
 - **No applause during a point, only a short shout** (1 January, Jesse: "they should not clap during the point"): every dive and trick was clapped for at the moment of the stroke, also when the rally went on. In a replay it is a shout as well, because there the ball is in play too.
+- **A server stands side-on as soon as they are in place** and no longer looks straight at the net first: the wind-up turns them away from it again, and together that was most of the spin that Jesse saw. Whoever still has to catch the ball looks out for it first.
 - **No server and no password for the people Jesse knows** (1 January, Jesse chose it): the Padel app is already online behind a Google sign-in that only lets Jesse in, so it hands the list to the game in the tab that opened it. A server of our own would be a second login to keep safe.
 - **What Jesse wrote about people travels as plain words, and the game makes sense of them** (`describe.ts`): when it learns to show glasses, nobody has to change the other app or send the list again.
 - **Whoever was described wears nothing on their head unless that was said, and isn't heavy either**: a cap or a belly that chance gave somebody would be wrong in the eyes of who knows them.

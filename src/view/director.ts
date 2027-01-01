@@ -1253,7 +1253,7 @@ export class Director {
     this.chaser.update(this.camera, dt, quick, this.cut, this.still);
     this.hall.net(null);
     this.overlay.update(0, this.camera.position);
-    this.hall.update({ ball: eye, calm: 0, top: 0, camera: this.camera, glass: { age: 9, p: eye }, beside: 0, roams: false });
+    this.hall.update({ ball: eye, calm: 0, top: 0, camera: this.camera, glass: { age: 9, p: eye }, beside: 0, roams: false, crew: false });
   }
 
   /** One of a row, from the chest up, and the ones next to them at the edges. */
@@ -1363,7 +1363,7 @@ export class Director {
     });
     this.hall.update({
       ball, calm: this.calm, top: this.top, camera: this.camera,
-      glass: { age: glass ? age - glass.t : 9, p: glass ? toScene(glass.x, glass.y, glass.z) : ball }, beside: this.aside, roams: this.roams,
+      glass: { age: glass ? age - glass.t : 9, p: glass ? toScene(glass.x, glass.y, glass.z) : ball }, beside: this.aside, roams: this.roams || filming !== null, crew: filming !== null,
     });
   }
 
