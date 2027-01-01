@@ -261,7 +261,8 @@ describe('running along', () => {
           news = -9;
         }
         waited = waits && s.film!.strokes.length > 0;
-        if (waits) {
+        // Once everybody can see that the point is over there is nothing to call any more.
+        if (waits && s.moment().kind !== 'done') {
           expect(s.call(t, 'swap')).toBe(true);
           expect(s.agreed.waits).toBe(true);
           expect(s.agreed.crossed).toBe(crossed);

@@ -27,7 +27,8 @@ function high(rating: number, points: number, after: (r: Rally) => boolean, rule
   }
   return out;
 }
-const boasted = (r: Rally): boolean => r.incoming === 'boast';
+/** Not one that has clipped the tape of the net: that takes the spin off it. */
+const boasted = (r: Rally): boolean => r.incoming === 'boast' && ball(r).lent > 0;
 const ball = (r: Rally): Contact => r.contacts[Kind.Overhead]!;
 const kick = (r: Rally, to: 'home' | 'out', o: Partial<Choice> = {}): Choice => {
   const { x } = ball(r);
@@ -143,7 +144,7 @@ describe('a kick after a boast', () => {
 });
 
 test('points from before that keep a kick like any other', () => {
-  const old = high(1, 120, boasted, Rules.Tape);
+  const old = high(1, 120, (r) => r.incoming === 'boast', Rules.Tape);
   expect(old.length).toBeGreaterThan(5);
   for (const r of old) expect(ball(r).lent).toBe(0);
 });
