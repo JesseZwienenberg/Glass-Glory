@@ -189,7 +189,7 @@ test('after a smash home that nobody gets, nobody runs back for it once it is ov
 
 describe('a pair whose lob is about to be smashed', () => {
   test('sends one of them to the net before the smash, and the other one stays at the back', () => {
-    const n = { smashed: 0, one: 0, both: 0 };
+    const n = { smashed: 0, one: 0, both: 0, back: 0 };
     for (const { r, ch } of moments(0, 700)) {
       // With topspin, or flat and hard from really close to the net.
       if (r.incoming !== 'lob' || !(ch.shot === 'kick' || (ch.shot === 'smash' && ch.power! >= 0.5)) || !easy(r, 5.8)) continue;
@@ -211,12 +211,15 @@ describe('a pair whose lob is about to be smashed', () => {
       }
       if (runs.length !== 1) continue;
       const stays = pair.find(({ then }) => then !== runs[0]!.then)!;
-      expect(Math.abs(stays.then!.ty)).toBe(DASH.stays.y);
+      // Since `Rules.Gains` whoever stays back goes no further back than they are, behind a lob that the others can only smash from far.
+      expect(Math.abs(stays.then!.ty)).toBeLessThanOrEqual(DASH.stays.y);
+      if (Math.abs(stays.then!.ty) === DASH.stays.y) n.back++;
     }
     expect(n.smashed).toBeGreaterThan(50);
     // Always one of them, and not both (`Rules.Rushes`).
     expect(n.one / n.smashed).toBeGreaterThan(0.85);
     expect(n.both / n.smashed).toBeLessThan(0.05);
+    expect(n.back / n.one).toBeGreaterThan(0.8);
   });
 
   test('stays back when the smash comes from too far away for that, and among beginners', () => {

@@ -8,7 +8,7 @@ import { makePlayer, mindOf } from '../src/sim/players.ts';
 import { decide } from '../src/sim/policy.ts';
 import { Rally, newChoice } from '../src/sim/rally.ts';
 
-const BEFORE = Rules.Ventures;
+const BEFORE = Rules.Gains;
 const fourOf = (seed: number, rating: number, rules: Rules): PointContext => {
   const p = (k: number) => makePlayer({ id: `m${seed >> 3}-${k}`, rating });
   const ctx = contextOf([{ players: [p(0), p(1)], chemistry: 0.5, tactic: 'balanced' }, { players: [p(2), p(3)], chemistry: 0.5, tactic: 'balanced' }], mindOf);
