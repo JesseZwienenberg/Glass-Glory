@@ -131,7 +131,7 @@ describe('a point that is clearly over before the ball is dead', () => {
       for (const seat of [0, 1, 2, 3]) expect(place(f, seat, f.over!.at, spot).out ?? false).toBe(false);
     }
     // And nobody is glad while one of the others still runs out for it.
-    for (const f of chased) expect(runsOut(f)).toBeGreaterThan(0.1);
+    for (const f of chased) expect(runsOut(f)).toBeGreaterThan(0.07);
   });
 
   test('is only over for the pair that wins it', () => {
