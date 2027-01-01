@@ -700,6 +700,14 @@ button.known { width: 100%; text-align: left; line-height: 1.2; }
 .wide .others { justify-content: flex-start; margin-left: -4px; }
 .wide .home .corner-tool { position: fixed; top: 24px; right: 24px; }
 .wide .caption { position: fixed; right: 40px; bottom: 32px; font-size: 22px; text-align: right; }
+/* In a low window, as on a laptop with the page made larger, the title goes on one line, so that everything has room. */
+@media (max-height: 600px) {
+  .wide .front { gap: 8px; padding: 10px 0; }
+  .wide .home h1 { margin-bottom: 6px; font-size: calc(var(--column) * 0.2); }
+  .wide .home h1 span { display: inline; }
+  .wide .home .play { min-height: 58px; font-size: 32px; }
+  .wide .way { min-height: 56px; font-size: 26px; }
+}
 
 .wide .match .head, .wide .screen:not(.menu) .career .head { inset: 20px 20px auto; }
 .wide .match .corner { display: block; }
