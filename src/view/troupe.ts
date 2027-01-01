@@ -54,8 +54,8 @@ interface Actor {
   stoop: number;
   way: Technique;
   full: number;
-  /** The tap in the net that they turned to, how far they are turned for it, and where along the net it is. */
-  taps: { t: number; yaw: number; x: number } | null;
+  /** The tap in the net that they turned to, how far they are turned for it, where along the net it is, and since when they know that. */
+  taps: { t: number; yaw: number; x: number; since: number } | null;
 }
 
 /** How much of a professional there is in the strokes of somebody. */
@@ -406,14 +406,16 @@ export class Troupe {
       // And they turn beside the net on the side where they were looking already.
       if (taps && a.taps?.t !== taps.t && (gives > 0.5 || t > taps.t - TURNED_BY)) {
         const side = !cut && Math.abs(a.puppet.wound) > SURELY ? a.puppet.wound : !cut && t < taps.t - TURNED_BY ? (c.ball.x - c.x) * looks(seat) : taps.yaw!;
-        a.taps = { t: taps.t, ...besideNet(seat, left, side > 0 ? 1 : -1, taps.taps!) };
+        a.taps = { t: taps.t, since: cut ? -Infinity : t, ...besideNet(seat, left, side > 0 ? 1 : -1, taps.taps!) };
       }
       if (taps && a.taps?.t === taps.t) {
         taps.yaw = a.taps.yaw;
         taps.at.x = a.taps.x;
+        // The arm doesn't begin before they know on which side it is going to be.
+        taps.from = Math.max(taps.from!, a.taps.since);
         // After it they rather turn away from the net than past it.
         c.shoulder = Math.sign(a.taps.yaw);
-      }
+      } else if (taps) taps.from = Infinity;
       const carry = Math.max(strolling, five && mine ? smooth((t - five.glad) / 0.5) : 0, gives);
       // Whoever had only just set off when the next film took over goes on from there.
       c.carry = cut ? carry : clamp(carry, (c.carry ?? 0) - LOWERS * dt, (c.carry ?? 0) + LOWERS * dt);
