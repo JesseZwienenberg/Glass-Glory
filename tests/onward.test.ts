@@ -127,7 +127,7 @@ describe('a pair at the net whose ball the others let go by', () => {
         return two.map((i) => Math.abs(at(r, i, c.t).x - spotX(r.ctx, i, NET, c.x, crossed)));
       });
     const mean = (list: number[]): number => list.reduce((a, b) => a + b, 0) / list.length;
-    const [now, before] = [off(balls(0, 250, false)), off(balls(0, 250, false, Rules.Tapped))];
+    const [now, before] = [off(balls(0, 300, false)), off(balls(0, 300, false, Rules.Tapped))];
     expect(now.length).toBeGreaterThan(40);
     expect(mean(now)).toBeLessThan(mean(before));
   });

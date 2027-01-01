@@ -551,9 +551,10 @@ At level 3 somebody with the trait does this, and the same person without it tha
 | Level | 0 | 3 | 6 |
 | --- | --- | --- | --- |
 | Lobs on the side of the partner, per 100 points | 8 | 12 | 12 |
-| The hunter takes them with an overhead, in 100 (somebody else at that place) | 50 (27) | 50 (27) | 44 (25) |
+| The hunter takes them with an overhead, in 100 (the same person without the trait) | 50 (28) | 50 (20) | 44 (13) |
 | Of those a smash or a kick, in 100 | 80 | 98 | 97 |
-| The partner is on the other half when the others play that ball and it came more than 0.6 m over, in 100 | 98 | 100 | 96 |
+| The pair changes sides for it, in 100 | 61 | 69 | 72 |
+| And then has somebody on each half when the others play the smash, in 100 | 98 | 100 | 96 |
 | Closer than 0.6 m to each other on the way, in 100 | 0 | 1 | 2 |
 
 What it leaves open is the time that both of them are on their way, and the side of the hunter when the lob is only just over the middle and nobody changes sides. Over all a pair wins as many points with one as without.

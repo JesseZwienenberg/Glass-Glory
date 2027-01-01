@@ -89,7 +89,7 @@ describe('a smash that is brought back', () => {
   });
 
   test('takes a master: from halfway up the court it stays out of reach for a level 3, and for a level 5 from anywhere', () => {
-    expect(share(between(smashes(3, 300), 5, 7), (s) => s.home)).toBeLessThan(0.12);
+    expect(share(between(smashes(3, 600), 5, 7), (s) => s.home)).toBeLessThan(0.12);
     expect(share(between(smashes(5, 300), 2, 7), (s) => s.home)).toBeLessThan(0.06);
   });
 

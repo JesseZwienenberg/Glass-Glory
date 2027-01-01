@@ -311,7 +311,7 @@ describe('a lob hunter', () => {
   test('runs across to smash lobs that go over the partner, who covers the side that is left open', () => {
     const [hunter, plain] = [lobsOver(['lobHunter'], 900), lobsOver([], 900)];
     expect(hunter.lobs).toBeGreaterThan(60);
-    // In 3,000 points it is 50 in 100 of them, and 27 for anybody else.
+    // In 3,000 points it is 50 in 100 of them, and 20 without the trait.
     expect(hunter.taken / hunter.lobs).toBeGreaterThan(1.3 * (plain.taken / plain.lobs));
     expect(hunter.played).toBeGreaterThan(10);
     expect(hunter.covered / hunter.played).toBeGreaterThan(0.7);
