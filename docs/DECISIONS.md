@@ -990,6 +990,7 @@ One line each: what was chosen, and why.
 - **One of them runs in for every smash off a slow ball, and hardly ever both** (`Rules.Rushes`, 1 January, Jesse: "Always at least one of the players should walk up. Preferably just one"). A ball is slow when it takes a second or more to come down: for a faster one it is too late to go, as Jesse said on 30 December.
 - **They leave when they see the lob, and not at the last moment**: what Jesse sees is somebody lining up while the other two stand at the back, and that was so for most of a slow lob, also when somebody did go in the end.
 - **They also go when it may become a bandeja or a víbora**: nobody can tell that from the other side before the hit. It costs them nothing at level 0 (the one who plays it wins 65 in 100, and 66 before).
+
 - **A víbora across the court goes short and wide** (31 December, Jesse: "a bigger percentage needs to be a Vibora cross-court than it is right now"; `ANGLED`): a deep one goes right to whoever runs in from across the court, and Jesse wants somebody to run in. So it is the aim that gives way and not the runner.
 - **A small push by hand on top of that** (`CROSS`), like the bandeja before it: with the aim alone it was 28 in 100 at level 0 and 9 at level 2. It costs them nothing against the same pair without it (50.0 to 50.2 points in 100). Weaker players do it less often, because the shot takes skill.
 - **Not more than half of them**: with a bigger push it was 58 in 100 at level 0, and then everybody knows what comes.
@@ -1002,6 +1003,7 @@ One line each: what was chosen, and why.
 - **The best are nudged towards it** (`SHARP.flat`): a kick from there wins as much, and then they would go on choosing that. Jesse wants to see flat ones.
 - **On my screen it stands ready within 3 metres of the net**, where a kick home did. It wins 92 to 98 points in 100 there at level 0 and a kick home 99, and it is what Jesse wants to see there.
 - **A foot that is late in a sprint gets a fixed place to come down** (`LATE` in `feet.ts`): once in 30,000 steps it ran along with the body for more than a second and never touched the ground.
+- **A hand turns over along the forearm and bends apart from that** (`turnOver` in `pose.ts`): half a turn taken the shortest way can go through a wrist that is bent double, as it did once in 500 high fives. A limit on the wrist alone would have left the hand standing still halfway.
 - **At level 3 somebody also runs in for a smash from further back** (`Rules.Everywhere`), although it hardly ever comes home from there: Jesse wants to see "always at least one", and it costs them nothing. Not from level 5 on, because there it loses 2 points in 100.
 - **Four tests that count look at more points or leave more room** (somebody runs in for a smash, a low ball in the net, how often a backliner is at the net, what comes back after a bandeja): other points are played now, and over thousands of them all four are the same as before.
 - **The way to the benches goes to a place in front of the opening first** (`LANE` in `between.ts`) for whoever would otherwise come near the net: the shortest curve through the opening went along the net for more than a second, with the racket in it. Whoever fetches a ball that lies against the net still goes there.
@@ -1026,6 +1028,15 @@ One line each: what was chosen, and why.
 - **The ring stays what it was**: it shows where the shot goes when it goes well, and a second ring for the weak balls would make the screen fuller.
 - **The AI was not trained again**: the physics and what it sees are the same, and the one thing it could learn from these balls, taking more risks, made it lose when that was tried.
 
+## The spin of a boast (1 January)
+
+- **Only a smash with topspin uses it** (`LENT`, `Rules.Lent`), not a víbora, a bandeja or a rulo: Jesse asked for the kick, and a shot with slice would have to stop that spin first.
+- **Only after a boast off the back glass**, although a sliced volley or lob has a bit of the same spin: with that every smash in the game would be worth something else, and nobody asked for it.
+- **It costs nothing**, no speed and no accuracy: the spin is on the ball already, so there is no extra work in it.
+- **It shows in what the ball does at the glass** and not only in the number: a kick had all the topspin that the glass minds already, so without `KICK.lent` a third more of it did next to nothing.
+- **The words say it, and no new button**: with such a ball the line under the bar names the spin of their boast, also for a flat smash that leaves it unused.
+- **The weights of the AI were not trained again**: one ball in a hundred is another one, and new weights lost every time that they met the old ones. What they misjudged about it is one number (`SPUN`).
+
 ## The arenas of Premier Padel (1 January)
 
 - **Twelve new arenas follow Jesse's pictures, and fifteen are our own idea** (1 January, Jesse: "For all tournaments without a photo, just try to think of what it would probably look like"). For those we looked up where they are played: an ice rink in Bordeaux, the Plaza Mayor in Valladolid, a desert club near the pyramids for NewGiza. For Abu Dhabi, Durban and Riyadh we found no place, so they are made up entirely.
@@ -1037,15 +1048,6 @@ One line each: what was chosen, and why.
 - **A tournament in the career isn't played in these arenas by itself**: Jesse asked for the looks, and the tournaments of the career have names of their own.
 - **The slow test of balls around the court leaves out nineteen arenas** that differ from others only in colour. All of them passed it once.
 
-## The spin of a boast (1 January)
-
-- **Only a smash with topspin uses it** (`LENT`, `Rules.Lent`), not a víbora, a bandeja or a rulo: Jesse asked for the kick, and a shot with slice would have to stop that spin first.
-- **Only after a boast off the back glass**, although a sliced volley or lob has a bit of the same spin: with that every smash in the game would be worth something else, and nobody asked for it.
-- **It costs nothing**, no speed and no accuracy: the spin is on the ball already, so there is no extra work in it.
-- **It shows in what the ball does at the glass** and not only in the number: a kick had all the topspin that the glass minds already, so without `KICK.lent` a third more of it did next to nothing.
-- **The words say it, and no new button**: with such a ball the line under the bar names the spin of their boast, also for a flat smash that leaves it unused.
-- **The weights of the AI were not trained again**: one ball in a hundred is another one, and new weights lost every time that they met the old ones. What they misjudged about it is one number (`SPUN`).
-
 ## Scoring to choose (1 January)
 
 - **Golden point, star point or deuce, and a third set or a super tiebreak, are two choices in the settings** (Jesse, 1 January), with star point and a third set as the default, also for whoever had settings already. It is one choice for the whole game, a career too: everybody in a league plays by the same rules.
@@ -1056,3 +1058,12 @@ One line each: what was chosen, and why.
 - **That tournaments are harder to win stays as it is**: 11 in 100 for the average player against 18, still inside the target of 10 to 35. The likely reason is that luck counts for less in a longer match, while three matches have to be won in a row. Whoever wants it easier can choose the short scoring.
 - **"Star point" goes before "Break point" as the name of a point**, and so does "Golden point" now: that it decides the game is the special thing about it. What else it is stands in the line below. Set point and match point still go first.
 - **The points on the scoreboard turn yellow when this one decides the game**: at a star point the board says 40-40 for the third time, and during a point there are no words in the picture.
+
+- **The partner of whoever is lobbed stays at the net** (`Rules.Stays`, 1 January, Jesse: "he could stay at the net way more often than the players do now"): up to an overhead from 7.6 metres, which is a good lob but not a super deep one, and it wins as much as going back did.
+- **When the others stay back themselves that is 8.6 metres**: Jesse wants them to go back together "if the lob is really deep and the opponents are walking up", so both have to be true.
+- **They step in further than usual behind a really good overhead** (`STAYS.step`): Jesse asked for it, it can be seen, and it costs nothing.
+- **No repair for calling "up" right after the return**: the test of `Rules.Onward` asked for one, and with traits and somebody who always runs in for a smash it is worth 0.9 points in 100 or less at level 0 by itself.
+- **Behind a good lob of their own a pair stays at the net** (`Rules.Holds`, 1 January, Jesse: "there's no reason to step backwards. You want to be at the net, especially if you just did a successful lob"). Played on from the same moment both ways it makes no difference for the points, and going back and up again is what looks wrong.
+- **They still go back for three things**: a lob that is too short, a smash from within 5 metres and a ball so high that it can be hit down. Jesse names the fear of being punished as a reason, and in exactly those cases staying costs points.
+- **Good players don't walk off by mistake any more, weak ones do**: at level 0 it happened 12 times in 100 points and cannot be told from giving up the net for nothing. Losing your place is a part of being a beginner.
+- **Only a pair that is at the net already**: for one that comes from the back somebody still stays back for a smash, as Jesse asked (`DASH`).

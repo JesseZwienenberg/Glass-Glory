@@ -93,9 +93,9 @@ test('further back a kick is still the one to choose', () => {
 });
 
 test('is faster for everybody, but only flies back for who hits it hard enough from close enough', () => {
-  const back = (rating: number, from: number, to: number, rules: Rules = NOW): number => {
+  const back = (rating: number, from: number, to: number, rules: Rules = NOW, points = 400): number => {
     let [n, home] = [0, 0];
-    chances(rating, 400, from, to, rules, (r) => {
+    chances(rating, points, from, to, rules, (r) => {
       n++;
       const { backT, leftT } = perfectFlight(r, hard(r, { tx: 2.8 * (Math.sign(r.contacts[Kind.Overhead]!.x) || 1) }));
       if (Math.min(backT, leftT) < Infinity) home++;
@@ -105,7 +105,7 @@ test('is faster for everybody, but only flies back for who hits it hard enough f
   };
   expect(back(0, 0, 3)).toBeGreaterThan(0.8);
   expect(back(0, 0, 3, Rules.Crossed)).toBe(0);
-  expect(back(0, 7, 9)).toBe(0);
+  expect(back(0, 7, 9, NOW, 900)).toBe(0);
   expect(back(6, 0, 3)).toBeLessThan(0.1);
 });
 
