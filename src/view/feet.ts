@@ -18,6 +18,8 @@ export interface Foot extends P2 {
   k: number; left: number;
   /** Where it comes down. */
   to: P2;
+  /** In how many seconds one that stands leaves the floor, as far as is known. */
+  lifts: number;
   /** Seconds that it has stood, and that it has been off the floor. */
   rests: number;
   flown: number;
@@ -31,10 +33,12 @@ export interface Foot extends P2 {
 export interface Place extends P2 { yaw: number }
 /** The joint at the top of a leg, above the floor, and how far a flat foot can be from there before the leg is too short. */
 export interface Hip extends P2 { reach: number }
-/** Where a foot is in a take (`take.ts`), and where it comes down in how many seconds: `k` is -1 when it stands. */
-export interface Dancing extends Place { up: number; lift: number; k: number; land: P2; left: number; next?: Coming | undefined }
-/** Where a foot that stands comes down after its next step, if it leaves the floor soon. */
-export interface Coming extends P2 { left: number }
+/** Where the body needs a foot that comes down in so many seconds. */
+export type Down = (u: number) => P2;
+/** Where a foot is in a take (`take.ts`), and where it comes down in how many seconds: `k` is -1 when it stands, and then `down` is for a step of its own to where it is there. */
+export interface Dancing extends Place { up: number; lift: number; k: number; down: Down; left: number; lifts?: number; next?: Coming | undefined }
+/** The same for a foot that stands, and leaves the floor soon for its next step. */
+export interface Coming { down: Down; left: number }
 
 export interface Ground {
   /** The middle of the body, how fast it goes, and which way is to its left. */
@@ -94,8 +98,11 @@ const PIVOT = 0.95;
 const QUICK = [12, 3.5] as const;
 /** Metres that a foot can stay further behind when the heel comes up. */
 const TOES = 0.14;
+/** Seconds before a foot comes down in which it is above its place already, and only goes down: one that still goes on over the floor then slides into its stand. Less for whoever runs. */
+const DROPS = [0.045, 0.028] as const;
+const dropsIn = ({ vx, vz }: Pick<Ground, 'vx' | 'vz'>): number => mix(...DROPS, smooth((Math.hypot(vx, vz) - 1.5) / 2.5));
 /** Seconds before a foot comes down in which its place and moment are fixed. */
-const FIRM = 0.07;
+const FIRM = 0.11;
 /** Seconds that feet in a jump are ahead of the place where they would come down. */
 const LANDING = 0.14;
 
@@ -104,9 +111,11 @@ const TO_NET = 0.05;
 const SHOE = 0.25;
 
 const NONE: P2 = { x: 0, z: 0 };
+/** A place that goes along with the body. */
+const along = ({ x, z }: P2, { vx, vz }: Ground): Down => (u) => ({ x: x + vx * u, z: z + vz * u });
 
 /** A foot that stands there. */
-export const stand = (p: Place): Foot => ({ x: p.x, z: p.z, yaw: p.yaw, vx: 0, vz: 0, k: -1, left: Infinity, to: { x: p.x, z: p.z }, rests: 9, flown: 0, up: 0, lift: 0 });
+export const stand = (p: Place): Foot => ({ x: p.x, z: p.z, yaw: p.yaw, vx: 0, vz: 0, k: -1, left: Infinity, to: { x: p.x, z: p.z }, lifts: Infinity, rests: 9, flown: 0, up: 0, lift: 0 });
 
 /** As close to the net as this foot can come down with the toes the way they point, and no jump for one that is closer already. */
 function shortOfNet({ half, s }: Ground, z: number, yaw: number, now: number): number {
@@ -159,8 +168,9 @@ interface Now {
  * again in every picture from where the foot is and how fast it goes, so it never jumps or turns suddenly, whatever happens to the place. Says whether
  * it has come down.
  */
-function goes(f: Foot, to: P2, by: P2, left: number, { g, dt, most }: Now, hip: Hip): boolean {
+function goes(f: Foot, to: Down, left: number, { g, dt, most }: Now, hip: Hip): boolean {
   // In the last moments nothing changes any more, or it would never come down.
+  const drops = dropsIn(g);
   const firm = f.left < (f.flown > LONGEST ? LATE : FIRM);
   let T = Math.max(firm ? f.left : left, dt);
   let [dx, dz] = [f.to.x - f.x, f.to.z - f.z];
@@ -172,7 +182,7 @@ function goes(f: Foot, to: P2, by: P2, left: number, { g, dt, most }: Now, hip: 
       const fits = Math.min(1, (0.94 * hip.reach) / Math.max(0.01, Math.hypot(x - cx, z - cz)));
       return { x: cx + (x - cx) * fits, z: cz + (z - cz) * fits };
     };
-    let on = within({ x: to.x + by.x * (T - dt), z: to.z + by.z * (T - dt) }, 0);
+    let on = within(to(T - dt), 0);
     // And between two strokes it can stand there for a moment, however fast the body goes on.
     if (g.led) on = within(on, STAYS);
     const stop = shortOfWalls(g, { x: on.x, z: shortOfNet(g, on.z, f.yaw, f.z) }, f.yaw, f);
@@ -181,7 +191,7 @@ function goes(f: Foot, to: P2, by: P2, left: number, { g, dt, most }: Now, hip: 
     const v = far > 1e-4 ? (f.vx * dx + f.vz * dz) / far : 0;
     /** Seconds in which a leg can get it there, and stop it. */
     const takes = (m: number): number => (-m * v + Math.sqrt(m * m * v * v + 24 * HARDEST * far)) / (2 * HARDEST);
-    const need = Math.max((1.25 * far) / most, takes(2), takes(4));
+    const need = Math.max((1.25 * far) / most, takes(2), takes(4)) + (far > 0.01 ? drops : 0);
     if (need <= T * 1.02) break;
     T = need;
   }
@@ -191,11 +201,12 @@ function goes(f: Foot, to: P2, by: P2, left: number, { g, dt, most }: Now, hip: 
     f.z = f.to.z;
     return true;
   }
-  // A line that begins with the speed it has, and ends without any.
-  const q = dt / T;
+  // A line that begins with the speed it has, and ends without any, a moment before it is down.
+  const H = Math.max(T - drops, dt);
+  const q = dt / H;
   const next = (d: number, v: number): [number, number] => [
-    (q * (q - 1) ** 2) * T * v + q * q * (3 - 2 * q) * d,
-    (1 - q) * (1 - 3 * q) * v + (6 * q * (1 - q) * d) / T,
+    (q * (q - 1) ** 2) * H * v + q * q * (3 - 2 * q) * d,
+    (1 - q) * (1 - 3 * q) * v + (6 * q * (1 - q) * d) / H,
   ];
   const [[x, vx], [z, vz]] = [next(dx, f.vx), next(dz, f.vz)];
   const at = shortOfWalls(g, { x: f.x + x, z: shortOfNet(g, f.z + z, f.yaw, f.z) }, f.yaw, f);
@@ -203,11 +214,13 @@ function goes(f: Foot, to: P2, by: P2, left: number, { g, dt, most }: Now, hip: 
   f.z = at.z;
   f.vx = vx;
   f.vz = vz;
-  f.k += (1 - f.k) * q;
+  f.k += ((1 - f.k) * dt) / T;
   f.left = T - dt;
   return false;
 }
 
+/** How far a foot is aside in a picture, and how high. */
+interface Around extends P2 { up: number }
 /** Metres from one foot to the other that a leg needs beside it, and in front of it or behind it once they cross. How quickly a foot goes around the other one, how many seconds ahead it sees that one, and how long before it comes down it is back on its way. */
 const PASSES = { beside: 0.1, ahead: 0.17, quick: 36, sees: 0.05, lands: 0.07 } as const;
 /**
@@ -227,13 +240,15 @@ function past(at: P2, other: P2, i: number, { left, s }: Pick<Ground, 'left' | '
   return least < further ? { x: left.x * own * least, z: left.z * own * least } : { x: -left.z * goes * further, z: left.x * goes * further };
 }
 
-/** A foot on its way goes around the other one, and not through it. Where it comes down stays the same. Says how far aside each of them is in this picture. */
-export function goesAround(p: Puppet, feet: readonly [Foot, Foot], g: Pick<Ground, 's' | 'left'>): [P2, P2] {
+/** A foot on its way goes around the other one, and not through it. Where it comes down stays the same. Says how far aside each of them is in this picture, and how high it has to be for that. */
+export function goesAround(p: Puppet, feet: readonly [Foot, Foot], g: Pick<Ground, 's' | 'left' | 'vx' | 'vz'>): [Around, Around] {
+  const drops = dropsIn(g);
   return [0, 1].map((i) => {
     const [f, other, r] = [feet[i]!, feet[1 - i]!, p.rounds[i]!];
     if (f.k < 0 || !(p.dt > 0)) {
-      r.x = r.z = r.vx = r.vz = 0;
-      return NONE;
+      r.x = r.z = r.vx = r.vz = r.up = 0;
+      r.was.x = r.was.z = 0;
+      return { ...NONE, up: 0 };
     }
     const half = other.k < 0 ? 1 : 0.5;
     // A foot goes past in a moment: it goes aside for where the two are going to be.
@@ -247,19 +262,24 @@ export function goesAround(p: Puppet, feet: readonly [Foot, Foot], g: Pick<Groun
       r[k] = wants[k] * half + e * (away + by);
       r[v] = e * (r[v] - PASSES.quick * by);
     }
-    const much = smooth(f.left / PASSES.lands);
-    return { x: r.x * much, z: r.z * much };
-  }) as [P2, P2];
+    const much = smooth((f.left - drops) / PASSES.lands);
+    const to = { x: r.x * much, z: r.z * much };
+    const v = Math.hypot(to.x - r.was.x, to.z - r.was.z) / p.dt;
+    Object.assign(r.was, to);
+    r.up += (CLEAR.high * g.s * smooth(v / CLEAR.at) - r.up) * (1 - Math.exp(-PASSES.quick * p.dt));
+    return { ...to, up: r.up * clamp(f.left / drops, 0, 1) };
+  }) as [Around, Around];
 }
 
 export function moveFeet(p: Puppet, g: Ground): [Foot, Foot] {
   const { dt } = p;
   const { places } = g;
   // Whoever is seen for the first time stands the way they would have come down, or everybody would begin with a step.
-  const first = (i: 0 | 1): Place => (g.led && g.dance ? { ...(g.dance[i].k < 0 ? g.dance[i] : g.dance[i].land), yaw: g.dance[i].yaw } : places[i]);
+  const first = (i: 0 | 1): Place => (g.led && g.dance ? { ...(g.dance[i].k < 0 ? g.dance[i] : g.dance[i].down(g.dance[i].left)), yaw: g.dance[i].yaw } : places[i]);
   if (!p.feet) p.feet = [stand(first(0)), stand(first(1))];
   const { feet } = p;
   if (!(dt > 0)) return feet;
+  for (const f of feet) f.lifts = Infinity;
   const before = feet.map(({ up, lift: heel }) => ({ up, heel }));
   const v = Math.hypot(g.vx, g.vz);
   const now: Now = {
@@ -280,12 +300,12 @@ export function moveFeet(p: Puppet, g: Ground): [Foot, Foot] {
   });
   p.dancing = !!g.dance && (g.led || Math.hypot(g.drift.x, g.drift.z) < DRIFTS[p.dancing ? 1 : 0]);
   let run = false;
-  if (p.dancing) dances(feet, g.dance!, now, p.push);
+  if (p.dancing) dances(feet, g.dance!, now);
   else if (g.air) {
     // In the air they go along with the body, and get ready to land in their places.
     feet.forEach((f, i) => {
       const to = places[i]!;
-      goes(f, to, { x: g.vx, z: g.vz }, LANDING, now, g.hips[i]!);
+      goes(f, along(to, g), LANDING, now, g.hips[i]!);
       now.turn(f, to.yaw, 9);
       f.k = -1;
       f.left = Infinity;
@@ -306,7 +326,8 @@ export function moveFeet(p: Puppet, g: Ground): [Foot, Foot] {
       const to = places[i]!;
       now.turn(f, to.yaw, 15);
       f.up = Math.sin(Math.PI * f.k) * 0.05 * g.s;
-      if (goes(f, { x: to.x + g.vx * 0.12 - p.push.x * BRACE, z: to.z + g.vz * 0.12 - p.push.z * BRACE }, NONE, (1 - f.k) * STEP, now, g.hips[i]!)) land(f);
+      const on = { x: to.x + g.vx * 0.12 - p.push.x * BRACE, z: to.z + g.vz * 0.12 - p.push.z * BRACE };
+      if (goes(f, () => on, (1 - f.k) * STEP, now, g.hips[i]!)) land(f);
     });
     feet.forEach((f, i) => { if (now.short(i)) lift(f); });
     if (feet[0].k < 0 && feet[1].k < 0) {
@@ -331,6 +352,7 @@ export function moveFeet(p: Puppet, g: Ground): [Foot, Foot] {
     if (f.k >= 0) f.up = Math.max(f.up, CLEAR.high * g.s * smooth(Math.hypot(f.vx, f.vz) / CLEAR.at) * smooth(f.left / CLEAR.down));
     // In the last moments it only goes down, whatever another recording that has just begun says.
     if (f.k >= 0 && f.left < CLEAR.down) f.up = Math.min(f.up, had.up);
+    if (f.k >= 0 && f.left < dropsIn(g)) f.up = (had.up * f.left) / (f.left + dt);
     f.lift = had.heel + clamp(f.lift - had.heel, -QUICK[0] * dt, QUICK[0] * dt);
     // It leaves the floor slowly.
     f.up = had.up + clamp(f.up - had.up, -QUICK[1] * dt, Math.min(QUICK[1], 2.2 + 45 * had.up) * dt);
@@ -404,7 +426,7 @@ function runs(p: Puppet, v: number, now: Now): void {
     f.up = Math.max(0, g.gait.foot('up', on) - ground) * free * g.s;
     const heel = g.gait.foot('lift', on);
     f.lift = heel > 0 ? heel * free : heel * clamp(Math.abs(g.ahead), 0, 1);
-    if (goes(f, { x: g.x + at.x, z: g.z + at.z }, { x: g.vx, z: g.vz }, left, now, g.hips[i]!)) land(f);
+    if (goes(f, along({ x: g.x + at.x, z: g.z + at.z }, g), left, now, g.hips[i]!)) land(f);
   });
 }
 
@@ -413,8 +435,10 @@ const DRIFTS = [0.9, 1.4] as const;
 /** How far the toes of a foot in the air point away from where the hips go, at most, in radians. */
 const STRAIGHT = 0.35;
 /** Metres that a foot may stand from where it is in the take, before it makes a step of its own: less for somebody who plays well and has waited there for a while. */
-const ASIDE = 0.3;
-const NEAT = 0.12;
+const ASIDE = 0.38;
+/** The same in a stroke. */
+const STROKES = 0.3;
+const NEAT = 0.22;
 /** Seconds that such a step takes. */
 const HASTE = 0.18;
 /** Seconds that a foot can be off the floor between two strokes. */
@@ -425,15 +449,9 @@ const LONGEST = 0.6;
 const LATE = 0.2;
 /** Seconds before the end of a step in the take in which it doesn't begin any more. */
 const ENDS = 0.1;
-/** Seconds of drift that a foot comes down ahead of its place in the take, because it is going to stand there for a while. */
-const FORESEES = 0.12;
-/** The same as `BRACE`, for the part of it that isn't in the recording: nobody there had to brake as hard as in the game. */
-const BRACES = 0.025;
-/** The other way around for whoever sets off on a walk: they put that foot further to the front, for the speed that they are going to have. */
-const SETS_OFF = 0.04;
 
 /** The steps of a take. Who stands stays where they are, also when the body goes a little differently here. */
-function dances(feet: [Foot, Foot], dance: readonly [Dancing, Dancing], now: Now, push: P2): void {
+function dances(feet: [Foot, Foot], dance: readonly [Dancing, Dancing], now: Now): void {
   const { g, dt, turn, short } = now;
   const apart = ([a, b]: readonly [P2, P2]): number => Math.hypot(a.x - b.x, a.z - b.z);
   /** From 0 to 1: how much somebody who waits minds a foot that isn't quite right. Everybody does when their feet are too close together. */
@@ -444,8 +462,9 @@ function dances(feet: [Foot, Foot], dance: readonly [Dancing, Dancing], now: Now
     const flies = to.k >= 0 && (f.k >= 0 ? !g.led || f.flown < HANGS || to.left < HASTE : to.left > ENDS);
     if (f.k < 0) {
       const aside = Math.hypot(f.x - to.x, f.z - to.z);
-      if (!short(i) && (f.rests < STAYS || (!flies && (aside < mix(ASIDE, NEAT, minds * smooth((f.rests - RESTS) / RESTS)) * g.s || feet[1 - i]!.k >= 0)))) {
+      if (!short(i) && (f.rests < STAYS || (!flies && (aside < mix(g.led ? ASIDE : STROKES, NEAT, minds * smooth((f.rests - RESTS) / RESTS)) * g.s || feet[1 - i]!.k >= 0)))) {
         // It stands.
+        f.lifts = to.k < 0 ? (to.lifts ?? Infinity) : Infinity;
         f.vx = f.vz = 0;
         f.up *= Math.exp(-30 * dt);
         f.lift += (to.lift - f.lift) * (1 - Math.exp(-30 * dt));
@@ -460,12 +479,14 @@ function dances(feet: [Foot, Foot], dance: readonly [Dancing, Dancing], now: Now
     f.up = Math.max(to.up, flies ? 0 : 0.05 * g.s * Math.sin(Math.PI * f.k));
     // A foot that has to go a little before it does in the recording makes that step, and no small one of its own first.
     const early = !flies && to.k < 0 && g.led ? to.next : undefined;
-    const place = early ?? (flies ? to.land : to);
-    const brace = g.led && (flies || early) ? mix(BRACES, -SETS_OFF, g.calm) : 0;
+    const down = early?.down ?? to.down;
     const left = early ? early.left : flies ? to.left : (1 - f.k) * HASTE;
-    const on = { x: place.x + g.drift.x * FORESEES - push.x * brace, z: place.z + g.drift.z * FORESEES - push.z * brace };
     // Next to the foot that stands, or the legs would go through each other.
-    const beside = feet[1 - i]!.k < 0 ? past(on, feet[1 - i]!, i, g) : NONE;
-    if (goes(f, { x: on.x + beside.x, z: on.z + beside.z }, g.drift, g.led ? Math.min(left, Math.max(0, LONGEST - f.flown)) : left, now, g.hips[i]!)) land(f);
+    const beside = feet[1 - i]!.k < 0 ? past(down(left), feet[1 - i]!, i, g) : NONE;
+    const on: Down = (u) => {
+      const { x, z } = down(u);
+      return { x: x + beside.x, z: z + beside.z };
+    };
+    if (goes(f, on, g.led ? Math.min(left, Math.max(0, LONGEST - f.flown)) : left, now, g.hips[i]!)) land(f);
   });
 }

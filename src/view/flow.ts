@@ -69,7 +69,9 @@ const GOES = 0.6;
  * Whoever runs as hard as they can does that like the people who were recorded at full speed, and nobody was while they got going or in so small a place. So they make the
  * steps of those people, so many a second, and as long as this body needs them: at the least and at the most a part of what they were.
  */
-const SPRINTS = { from: 5, steps: 3.8, long: [0.25, 1.15] } as const;
+const SPRINTS = { from: 5, steps: [3, 3.8], at: [3, 4.5], long: [0.25, 1.15] } as const;
+/** Steps a second of somebody who runs like that at so many metres per second. As many as in a real sprint at a slower pace would be running on the spot. */
+const rhythm = (v: number): number => mix(...SPRINTS.steps, clamp((v - SPRINTS.at[0]) / (SPRINTS.at[1] - SPRINTS.at[0]), 0, 1));
 
 /** Somebody's way of waiting: how high the hips are, how far the back leans and how far the feet are apart. */
 export interface Habit { hip: number; pitch: number; wide: number }
@@ -310,7 +312,7 @@ export class Mover {
     const [rx, rz] = this.speed();
     const [is, then] = [Math.hypot(wish.v.x, wish.v.z), Math.hypot(rx, rz)];
     const moving = is > GOES && then > GOES;
-    const steps = this.sprints && all ? (SPRINTS.steps * all) / 2 / FINE : 0;
+    const steps = this.sprints && all ? (rhythm(is) * all) / 2 / FINE : 0;
     const rate = this.jump > 0 || !moving ? 1 : steps || clamp(is / then, ...PLAYS);
     this.long += ((steps ? clamp(is / (then * this.rate), ...SPRINTS.long) : 1) - this.long) * (1 - Math.exp(-14 * dt));
     this.rate += (rate - this.rate) * (1 - Math.exp(-10 * dt));
@@ -386,7 +388,8 @@ export class Mover {
         q[k + 1]! *= by;
       };
       PLACES.forEach((u, k) => full(2 * k, FULL * u));
-      const long = clamp(Math.hypot(v.x, v.z) / FULL, ...SPRINTS.long);
+      const is = Math.hypot(v.x, v.z);
+      const long = clamp((is / FULL) * (SPRINTS.steps[1] / rhythm(is)), ...SPRINTS.long);
       full(10, FULL);
       for (let k = FEET; k < FEET + 4; k++) q[k]! /= long;
     }
@@ -544,7 +547,7 @@ export class Mover {
       const goes = (to - t) / FINE / rate;
       if (goes > SOON || to - t > t - from || to >= moves().pieces[piece]!.long) return undefined;
       const [x, z] = standOf(piece, mirrored, i, to + 0.5);
-      return { ...seen(x - row[C.x]!, z - row[C.z]!), left: (stepOf(piece, mirrored, i, to + 0.5).to - t) / FINE / rate };
+      return { ...seen(x - row[C.x]!, z - row[C.z]!), lifts: Infinity, left: (stepOf(piece, mirrored, i, to + 0.5).to - t) / FINE / rate };
     };
     const foot = (i: 0 | 1): [Sole, Landing] => {
       const o = i ? C.footR : C.footL;
@@ -557,7 +560,7 @@ export class Mover {
           up: step.up ? Math.max(0, row[o + 2]!) * smooth(Math.min(t - step.from, step.to - t) / 3) : 0,
           k: step.up ? clamp((t - step.from) / Math.max(1, step.to - step.from), 0, 1) : -1,
         },
-        { ...seen(tx - row[C.x]!, tz - row[C.z]!), left: step.up ? (step.to - t) / FINE / rate : 0, next: step.up ? undefined : next(i, step) },
+        { ...seen(tx - row[C.x]!, tz - row[C.z]!), left: step.up ? (step.to - t) / FINE / rate : 0, lifts: step.up || step.to >= moves().pieces[piece]!.long ? Infinity : (step.to - t) / FINE / rate, next: step.up ? undefined : next(i, step) },
       ];
     };
     const [[left, leftTo], [right, rightTo]] = [foot(0), foot(1)];
