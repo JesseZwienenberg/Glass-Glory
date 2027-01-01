@@ -46,7 +46,11 @@ function statsIn(v: unknown): StatsByHand | undefined {
 function traitsIn(v: unknown): Trait[] | undefined {
   if (!Array.isArray(v)) return undefined;
   const out: Trait[] = [];
-  for (const t of TRAITS) if (v.includes(t) && out.length < MOST_TRAITS && out.every((x) => goTogether(x, t))) out.push(t);
+  // In their order: what describes somebody best comes first.
+  for (const x of v as unknown[]) {
+    const t = TRAITS.find((y) => y === x);
+    if (t && out.length < MOST_TRAITS && out.every((y) => goTogether(y, t))) out.push(t);
+  }
   return out;
 }
 

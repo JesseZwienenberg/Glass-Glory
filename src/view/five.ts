@@ -129,6 +129,8 @@ export interface Clap {
   back: number; falls: number;
   /** A small nod, when it is done. */
   nod: number;
+  /** How far the racket is out of the way, in the other hand: as long as the hand is busy, and until they have turned away from each other. */
+  away: number;
 }
 
 /**
@@ -138,8 +140,10 @@ export interface Clap {
 export function clapAt(u: number, first: boolean): Clap {
   const up = u + RAISES - (first ? 0 : FOLLOWS);
   const goes = clamp((u + SLAP.swings) / SLAP.swings, 0, 1);
+  const raised = smooth(up / SLAP.up);
   return {
-    much: smooth(up / SLAP.up) * (1 - smooth((u - SLAP.lasts) / SLAP.hangs)),
+    much: raised * (1 - smooth((u - SLAP.lasts) / SLAP.hangs)),
+    away: raised * (1 - smooth((u - SLAP.turns) / 0.3)),
     // Faster and faster, until the other hand stops it.
     meets: u < SLAP.lasts ? goes ** 1.7 : 1 - smooth((u - SLAP.lasts) / SLAP.leaves),
     back: (first ? 0.55 : 1) * smooth((u + SLAP.swings + 0.16) / 0.15),
@@ -148,8 +152,8 @@ export function clapAt(u: number, first: boolean): Clap {
     nod: smooth((u - 0.06) / 0.16) * (1 - smooth((u - 0.26) / 0.35)),
   };
 }
-/** Seconds: a hand goes up, swings to the other one, stays there, comes off it, and falls until it hangs. */
-const SLAP = { up: 0.34, swings: 0.14, lasts: 0.04, leaves: 0.11, hangs: 0.38 } as const;
+/** Seconds: a hand goes up, swings to the other one, stays there, comes off it, and falls until it hangs. And after so many they turn away from each other. */
+const SLAP = { up: 0.34, swings: 0.14, lasts: 0.04, leaves: 0.11, hangs: 0.38, turns: 0.5 } as const;
 
 /** How far somebody is `u` seconds after they knew it with their fist: how much of it is there, and how far the arm has been pulled down, both from 0 to 1. */
 export function fistAt(u: number): { much: number; pull: number } {
