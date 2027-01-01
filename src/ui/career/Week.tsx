@@ -65,7 +65,7 @@ export function Week({ c }: { c: Career }) {
         return { name: 'Scout', line: them ? `See what ${them.squad.name} can do, and what not. The line-up gets easier.` : 'Watch the best players of the pool before the tournament.', load: 0.02, button: them ? 'Go and watch them' : 'Go and watch' };
       case 'practise': {
         const m = mySquad(c).members.find((x) => x.player.id === plan.with)!;
-        return { name: 'Practise together', line: `You and ${m.player.name} get to know each other better. A light week.`, load: 0.08, button: `Practise with ${m.player.name.split(' ')[0]}` };
+        return { name: 'Practise together', line: `You and ${shownName(m.player)} get to know each other better. A light week.`, load: 0.08, button: `Practise with ${m.player.name.split(' ')[0]}` };
       }
       case 'special':
         return { name: special!.title, line: `${special!.text} ${special!.catch}`, load: special!.load, button: 'Do it' };

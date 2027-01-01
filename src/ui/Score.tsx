@@ -11,6 +11,9 @@ interface Props {
   slim?: boolean;
 }
 
+/** A name of so many letters always fits. */
+const SHORT = 8;
+
 /** The scoreboard, as on television: us on top, sets, games, points. */
 export function ScoreBoard({ score, server, names, me, slim }: Props) {
   const us = teamOf(me);
@@ -27,9 +30,12 @@ export function ScoreBoard({ score, server, names, me, slim }: Props) {
   }
   const row = (team: 0 | 1) => {
     const pair = names.slice(team * 2, team * 2 + 2);
+    // A long name makes room for a short one.
+    const gives = (name: string): number => (name.length > SHORT || pair.every((n) => n.length <= SHORT) ? 1 : 0);
+    const [first, second] = pair.map((name) => <i style={{ flexShrink: gives(name) }}>{name}</i>);
     return (
       <div class={team === us ? 'us' : 'them'}>
-        <span class={`who${live && Math.floor(server / 2) === team ? ' serving' : ''}`}><i>{pair[0]}</i>{' / '}<i>{pair[1]}</i></span>
+        <span class={`who${live && Math.floor(server / 2) === team ? ' serving' : ''}`}>{first}{' / '}{second}</span>
         {score.sets.map((s, i) => (
           <span key={i} class={s[team]! > s[1 - team]! ? 'set won' : 'set'}>{s[team]}</span>
         ))}
