@@ -1227,3 +1227,9 @@ Jesse asked why a flat smash slows down so much, and that it doesn't look realis
 - **Not as much as real glass does**: 9.5 m/s is the speed of one that flies home, and with more than that the hardest ones would land in the smasher's own back glass, which Jesse doesn't want.
 - **It stays lower for it**, so that a flat smash wins what it did: only faster it won 12 to 15 points in 100 less.
 - **On my screen a flat one within 3 metres only stands ready when it comes home above 2.6 metres**: a few more of them fly home now, and lower than that somebody who runs in has it.
+
+- **Behind a lob that goes over the others a pair that is up the court goes on to the net** (`Rules.Gains`, 1 January, Jesse, with a clip: "they successfully lob the opponents, yet they move back"): going back costs them 7 to 18 points in 100 there, and professionals don't do it.
+- **Up the court is up to the service line for both, or one of them at the net**: from further back Jesse wants walking up to take patience (30 December), so nothing changes for two who lob from the back glass.
+- **Behind a low ball they hold their ground instead of going on**: going on wins a bit more, but then the net changes hands more often again, and professionals mostly stay where they are.
+- **A lob that can be smashed from within 5.5 metres still sends one of them back**: that is the fear of getting punished that Jesse calls a good reason, and one runs in while the other one stays back, as they asked on 30 December.
+- **The same 5.5 metres for weak smashers**: for level 6 it was 3.5 at first, and then whoever stayed lost 4 points in 100.

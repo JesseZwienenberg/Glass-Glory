@@ -88,6 +88,14 @@ export const STAYS = { deep: 7.6, far: 8.6, comfort: 0.2, step: 1.6, own: 1.2 };
 export const HOLDS = { near: 4.9, smash: 5 };
 
 /**
+ * Nobody who is up the court gives ground behind a ball that the others can't punish (Jesse: "The team in white is already quite far up the court. [...] they successfully lob the opponents, yet they move back. This is extremely weird behavior").
+ * They can punish a lob that lands closer to the net than `SHORT_LOB`, a ball that they can hit above their head from at most `smash` metres from the net with this much `comfort`, or with `any` from at most `close`,
+ * and a ball that is no lob when they get to it within `near` metres of the net while it is still `high` or higher.
+ * Behind any other ball nobody goes further back than they are, when one of them is less than `up` metres from the net. Behind a lob they go on: two who are both that far up go to the net, and so do two of whom one is there already, because the other one joins them.
+ */
+export const GAINS = { up: 7, smash: 5.5, comfort: 0.5, close: 4.5, any: 0.2, near: 5, high: 1.05 };
+
+/**
  * Some run across to smash a lob that goes over their partner (Jesse: "run over to the right side of the court whenever the teammate gets lobbed to take the smash"): `Manner.hunts` is how
  * often. They set off this much `sooner` after every lob, and take the ball when it comes at least `over` metres on the side of the partner, they can be there with this much `comfort` and
  * no more than `scant` too little time to swing, and it is no further back than `far`, or `less` per bit that they are greener. Every other lob is for whoever has the best ball, as always.

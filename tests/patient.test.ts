@@ -206,7 +206,8 @@ describe('taking the net', () => {
   });
 
   test('takes a quarter less often at the top, and whoever serves gets only a little more out of it', () => {
-    expect(now.taken).toBeLessThan(0.78 * then.taken);
+    // Since `Rules.Gains` whoever is up the court already goes on behind a good lob instead of back, which makes it a few more.
+    expect(now.taken).toBeLessThan(0.83 * then.taken);
     expect(now.served).toBeGreaterThan(0.58);
     // Since `Rules.Moved` it is 0.69 to 0.7: whoever has to run at the back wins less.
     expect(now.served).toBeLessThan(0.72);
@@ -215,8 +216,8 @@ describe('taking the net', () => {
   test('has to wait after a ball that kept coming, and from far back it goes in two steps', () => {
     const drives = now.walks.filter((w) => (['ground', 'return', 'chiquita', 'volley'] as Shot[]).includes(w.shot));
     // From outside the court it only says something about a lob, see `OUT_OF_BREATH`.
-    // And who is at the net already stays there behind a low one, see `HOLDS`.
-    const hard = drives.filter((w) => w.pressed > PATIENT.pressed && w.pressed <= 1 && w.from > HOLDS.near);
+    // And who is at the net already stays there behind a low one, see `HOLDS`. They can hit it a step behind them.
+    const hard = drives.filter((w) => w.pressed > PATIENT.pressed && w.pressed <= 1 && w.from > HOLDS.near + 1);
     expect(hard.length).toBeGreaterThan(100);
     expect(hard.filter((w) => w.line === NET)).toEqual([]);
     const far = drives.filter((w) => w.shot === 'chiquita' && w.pressed <= PATIENT.pressed && w.from > PATIENT.near);
