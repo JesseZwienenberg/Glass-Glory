@@ -33,6 +33,10 @@ export interface Occasion {
   shot: Shot;
   /** Metres the hitter ran back for it. */
   back: number;
+  /** Metres that the path of the ball passes beside where they stood when it was hit. */
+  aside?: number;
+  /** Metres from there to the ball. */
+  away?: number;
   /** How much more often they feel like it than usual, see `FLOW` in `src/sim/rally.ts`. */
   daring?: number;
 }
@@ -40,17 +44,19 @@ export interface Occasion {
 const HANDS: ReadonlySet<Shot> = new Set<Shot>(['ground', 'chiquita', 'lob', 'volley', 'block', 'drop', 'bajada']);
 
 /** How often each one is tried, for somebody with all the flair in the world, on a ball that suits it. */
-const DARE = { under: 0.06, back: 0.13, blind: 0.05 } as const;
+const DARE = { under: 0.15, back: 0.13, blind: 0.05 } as const;
 type Dare = keyof typeof DARE;
+/** Under a leg is for a ball that comes to them, at most so many metres beside where they stood, and so many away from it: nobody runs for a ball and then lifts a leg (Jesse, 1 January). */
+const COMES = { beside: 1, away: 2 };
 
 /** The tricks that go with this ball. Between the legs is not one of them: those are shots of their own, see `Kind.Legs` and `Kind.Front`. */
-export function tricksFor({ contact: c, shot, back }: Occasion): Dare[] {
+export function tricksFor({ contact: c, shot, back, aside = 0, away = 0 }: Occasion): Dare[] {
   if (!HANDS.has(shot) || c.kind === Kind.Overhead || c.kind === Kind.High || c.kind === Kind.Serve || c.speed > 19) return [];
   const deep = Math.abs(c.y);
   // Whoever has to run back for it has other things to think of.
   if (c.slack < 0.25 || (back > 2 && deep > 5.5 && c.kind !== Kind.Volley)) return [];
   const out: Dare[] = [];
-  if (c.z > 0.3 && c.z < 0.62) out.push('under');
+  if (c.z > 0.3 && c.z < 0.62 && aside < COMES.beside && away < COMES.away) out.push('under');
   if (!c.forehand && c.z > 0.72 && c.z < 1.25) out.push('back');
   if (c.kind === Kind.Volley && c.z > 0.8 && c.z < 1.6 && deep < 5) out.push('blind');
   return out;
