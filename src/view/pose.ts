@@ -89,7 +89,7 @@ const SWERVES = 45;
  * At a hit the racket has to be on the ball, so there the leg makes room: metres between the ball and that leg, how far a knee goes to the side for that at most, in
  * radians, and how much further it may be to the outside than to the inside; how quickly, and how many seconds around the hit.
  */
-const YIELDS = { room: 0.17, most: 1, rather: 0.5, quick: 22, around: 0.22, follows: 22 } as const;
+const YIELDS = { room: 0.17, most: 1, rather: 0.5, quick: 22, around: 0.22, follows: 16 } as const;
 /** So far the hips can be down in a jump, and over how many metres more a foot doesn't come up as far any more as in a run, in metres: no further than `up` in the end. */
 const CROUCHED = { low: 0.14, more: 0.14, up: 0.1 } as const;
 /** Metres between the middle of one leg and that of the other, and how far a knee turns for that at the most, in radians. */
@@ -197,7 +197,7 @@ const NET_ROOM = 0.11;
  * radians from across, how far the hand leans to the face, half of how thick a racket and a hand are together, and how far the tips are from the palm. From how far to
  * one side of the face the arm has to come before the hand goes there, how fast it does, and how far it goes around the edge, and how quickly it follows all of that.
  */
-const CRADLE = { at: 0.14, further: 0.2, up: [0.35, 1.5], leans: 0.7, thick: 0.03, tips: 0.1, sure: 0.25, turns: 7, around: 0.22, follows: 22 } as const;
+const CRADLE = { at: 0.14, further: 0.2, up: [0.35, 1.5], leans: 0.7, thick: 0.03, tips: 0.1, sure: 0.25, turns: 7, around: 0.22, follows: 16 } as const;
 type Ease = (q: number) => number;
 /** From one pose to the next: into the ball the hand speeds up and the racket whips through after it, then both run out. The hand first, then the racket. */
 interface Pace { usual: Ease; hit: readonly [Ease, Ease]; out: readonly [Ease, Ease]; round?: number }
@@ -1511,11 +1511,9 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
       wrist.addScaledVector(out, -(CRADLE.thick + Math.sin(CRADLE.leans) * CRADLE.tips) * D.s).addScaledVector(fingers, -D.palm);
       return orient(M(), wrist, fingers.negate(), thumb);
     };
-    palm = lies(1);
-    const other = lies(-1);
-    const part = (1 - p.behind) / 2;
-    j.ankle.setFromMatrixPosition(palm).lerp(tmp.a.setFromMatrixPosition(other), part);
-    if (part > 0) palm.makeRotationFromQuaternion(tmp.q.setFromRotationMatrix(palm).slerp(tmp.r.setFromRotationMatrix(other), part));
+    const way = p.behind > 0 ? 1 : -1;
+    palm = lies(way);
+    j.ankle.setFromMatrixPosition(palm).lerp(tmp.a.setFromMatrixPosition(lies(way > 0 ? -1 : 1)), (1 - Math.abs(p.behind)) / 2);
     // From one side to the other it goes around the edge that is nearest to its shoulder.
     const around = comes.clone().addScaledVector(j.dir, -comes.dot(j.dir)).addScaledVector(face, -through);
     j.ankle.addScaledVector(around.normalize(), -CRADLE.around * D.s * (1 - p.behind ** 2));
@@ -1537,17 +1535,27 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
     const frame = M().makeBasis(side, j.dir, face).setPosition(j.fist);
     const seen = palm.setPosition(j.ankle).premultiply(frame.clone().invert());
     const [spot, turns] = [V().setFromMatrixPosition(seen), Q().setFromRotationMatrix(seen)];
-    const was = p.cradle;
+    // Halfway around the edge the hand turns with the arm alone, so there it may as well start for the other side.
+    const was = p.cradle && p.cradle.way !== way ? { ...p.cradle, turn: turns.toArray() as [number, number, number, number], spin: [0, 0, 0] } : p.cradle;
     if (was) {
       const went = (['x', 'y', 'z'] as const).map((i, k) => springs(was.at[k]!, was.by[k]!, spot[i], CRADLE.follows, p.dt));
       spot.set(went[0]![0], went[1]![0], went[2]![0]);
-      turns.copy(tmp.q.fromArray(was.turn).slerp(turns, 1 - Math.exp(-CRADLE.follows * p.dt)));
-      p.cradle = { at: [spot.x, spot.y, spot.z], by: [went[0]![1], went[1]![1], went[2]![1]], turn: [turns.x, turns.y, turns.z, turns.w] };
-    } else p.cradle = { at: [spot.x, spot.y, spot.z], by: [0, 0, 0], turn: [turns.x, turns.y, turns.z, turns.w] };
+      // The turn that is left goes the same way as the place: as an axis, as long as the angle.
+      const left = Q().fromArray(was.turn).multiply(tmp.q.copy(turns).invert());
+      if (left.w < 0) left.set(-left.x, -left.y, -left.z, -left.w);
+      const sine = Math.hypot(left.x, left.y, left.z);
+      const angle = sine > 1e-6 ? (2 * Math.atan2(sine, left.w)) / sine : 2;
+      const spun = ([left.x, left.y, left.z] as const).map((v, k) => springs(v * angle, was.spin[k]!, 0, CRADLE.follows, p.dt));
+      const off = V(spun[0]![0], spun[1]![0], spun[2]![0]);
+      const far = off.length();
+      if (far > 1e-6) turns.premultiply(tmp.q.setFromAxisAngle(off.divideScalar(far), far));
+      p.cradle = { way, at: [spot.x, spot.y, spot.z], by: [went[0]![1], went[1]![1], went[2]![1]], turn: [turns.x, turns.y, turns.z, turns.w], spin: [spun[0]![1], spun[1]![1], spun[2]![1]] };
+    } else p.cradle = { way, at: [spot.x, spot.y, spot.z], by: [0, 0, 0], turn: [turns.x, turns.y, turns.z, turns.w], spin: [0, 0, 0] };
     palm.makeRotationFromQuaternion(turns).setPosition(spot).premultiply(frame);
     j.ankle.setFromMatrixPosition(palm);
     much = smooth(hold);
     j.handL.lerp(j.ankle, much);
+    much *= smooth(Math.abs(p.behind));
   } else if (!tells) p.cradle = null;
   if (clap > 0) {
     // For a high five the palm turns to the other one. A hand that waits or falls goes on where the arm below the elbow goes, only a little further up.

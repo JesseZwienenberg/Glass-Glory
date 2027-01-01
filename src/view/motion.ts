@@ -605,8 +605,8 @@ export class Puppet {
   readonly holds: (N3 | null)[] = [null, null, null, null, null];
   /** On which side of the racket the free hand is, 1 for behind its face and -1 for in front of it, and 0 when that is not known yet. */
   behind = 0;
-  /** Where that hand is and how it is turned, seen from the racket, and how fast it goes there. */
-  cradle: { at: N3; by: N3; turn: [number, number, number, number] } | null = null;
+  /** Where that hand is and how it is turned, seen from the racket, and how fast both change. */
+  cradle: { way: 1 | -1; at: N3; by: N3; turn: [number, number, number, number]; spin: N3 } | null = null;
   /** How the free hand is turned in its wrist during a high five, as a quaternion. */
   palm: [number, number, number, number] | null = null;
   /** From 0 to 1: how far the racket is out of the way for a high five. */
