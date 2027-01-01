@@ -161,8 +161,21 @@ export const LEGS = {
  * And between the legs with the face to the net, for whoever likes to show off (`Legs.fronts`): a ball that comes at their feet, out of the air or right off the turf, between `low` and `high` metres up. They stand over it, `reach` metres
  * from it at the most, and the racket comes from behind them. So there has to be room, `net`, `glass` and `side` metres of it, it may not come faster than `fast` metres per second, it is no more than `past` metres behind where they
  * stood when it was hit, they need `time` seconds after they have read it, and they are there `stands` seconds before the ball: both feet have to come down. Nobody does it with a ball that they can play at ease: with another way that is better than `enough` there is none.
+ * Since `Rules.Astride` that is no longer what decides it: it is for a ball that comes straight at their legs, whatever else they could do with it. Its path is at most `aside` metres beside where they stood when it was hit, and beside where
+ * they are when they have read it, so there is no step to the side in it, and it is no more than `steps` metres away from there. It comes at them, at `comes` metres per second or more across the floor and not steeper than it goes forward, and
+ * after a bounce only while it still goes up.
  */
-export const FRONT = { reach: 0.5, low: 0.2, high: 0.52, net: 1.5, glass: 1, side: 0.5, past: 0.5, fast: 14, time: 0.3, stands: 0.1, worth: 0.5, enough: 0.45 };
+export const FRONT = {
+  reach: 0.5, low: 0.2, high: 0.52, net: 1.5, glass: 1, side: 0.5, past: 0.5, fast: 14, time: 0.3, stands: 0.1, worth: 0.5, enough: 0.45,
+  astride: { aside: 0.4, steps: 1, comes: 4 },
+};
+/** Whether the ball comes straight at the legs of somebody who stands there, at moment `i` of its flight. */
+function atLegs(f: Flight, i: number, { x, y }: Spot): boolean {
+  const { aside, steps, comes } = FRONT.astride;
+  const [dx, dy, vx, vy, vz] = [f.x[i]! - x, f.y[i]! - y, f.vx[i]!, f.vy[i]!, f.vz[i]!];
+  const along = Math.hypot(vx, vy);
+  return along > comes && Math.abs(vz) < along && (f.stage[i] === 0 || vz > 0) && Math.hypot(dx, dy) < steps && Math.abs(dx * vy - dy * vx) < aside * along;
+}
 /**
  * A ball that comes off the wire goes its own way, and nobody knows which way until it does. What it is off by then an arm corrects without
  * thinking, up to `blink` metres. For more they first have to see it, and for what is further than the racket reaches from where it should have come (`arm`)
@@ -688,6 +701,7 @@ const stopSlack = new Float64Array(KINDS);
 const lured: Body = { x: 0, y: 0, vx: 0, vy: 0, delay: 0, tx: 0, ty: 0, since: 0 };
 const waker: Body = { ...lured };
 const seer: Body = { ...lured };
+const planted: Body = { ...lured };
 const fooled: Body = { ...lured };
 const flinching: Body = { ...lured };
 
@@ -720,6 +734,9 @@ export function findContacts(
   thrown.score = 0;
   const dives = legs.dive > 0 && legs.dives > f.dare && fromStage === 0 && !body.out;
   const fronts = legs.fronts > 0 && fromStage === 0;
+  // Where they stand when it is hit, and where that leaves them when they have read it.
+  const stands = trail?.[0] ?? body;
+  if (fronts && legs.astride) setOff(stands, legs, stands.since + stands.delay, planted);
   // When and from where they would run out of the court.
   // Whoever is out there already, or on the way through the gate, has nothing to wait for.
   const doubts = f.leftT < Infinity && !own && !(f.ventures && (body.out || isOutside(body.tx)));
@@ -853,7 +870,8 @@ export function findContacts(
     }
     if (
       fronts && stage < 2 && !beyond && !after && z > FRONT.low && z < FRONT.high && depth > FRONT.net && depth < HALF_LENGTH - FRONT.glass && Math.abs(x) < HALF_WIDTH - FRONT.side &&
-      depth - body.y * back < FRONT.past && time > FRONT.time && Math.hypot(f.vx[i]!, f.vy[i]!, f.vz[i]!) < FRONT.fast
+      depth - body.y * back < FRONT.past && time > FRONT.time && Math.hypot(f.vx[i]!, f.vy[i]!, f.vz[i]!) < FRONT.fast &&
+      (!legs.astride || (atLegs(f, i, stands) && atLegs(f, i, planted)))
     ) {
       const late = Math.min(seen, f.t[i]! - (trail ? reachedAt(trail, body, legs, x, y, FRONT.reach) : timeToReach(body, legs, x, y, FRONT.reach)) - hold);
       const score = late <= FRONT.stands ? 0 : FRONT.worth * spare(Kind.Front, late);
@@ -951,7 +969,7 @@ export function findContacts(
   if (bestScore[Kind.Behind]! > 0 && bestScore.some((v, k) => k !== Kind.Behind && k !== Kind.Legs && v > BEHIND.enough)) bestScore[Kind.Behind] = 0;
   // Nobody shows off with a ball that they can play at ease.
   if (bestScore[Kind.Behind] === 0) bestScore[Kind.Legs] = 0;
-  if (bestScore[Kind.Front]! > 0 && bestScore.some((v, k) => k !== Kind.Front && v > FRONT.enough)) bestScore[Kind.Front] = 0;
+  if (!legs.astride && bestScore[Kind.Front]! > 0 && bestScore.some((v, k) => k !== Kind.Front && v > FRONT.enough)) bestScore[Kind.Front] = 0;
 
   let best = 0;
   const right = facing(team) * (leftHanded ? -1 : 1);

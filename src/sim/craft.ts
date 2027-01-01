@@ -219,9 +219,11 @@ export const Rules = {
   Measured: 93,
   /** And a pair at the net stays there when their own smash comes back off the glass, unless the others can hit it down: see `COMES_UP` in `rally.ts`. */
   Braves: 94,
+  /** Between the legs with the face to the net is only for a ball that comes straight at their legs: nobody runs or steps aside to get over one any more. See `FRONT.astride` in `contact.ts`. */
+  Astride: 98,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
-export const NOW: Rules = Rules.Braves;
+export const NOW: Rules = Rules.Astride;
 
 /** The average attribute of a level 8 and of the very best, a level 0. */
 const NOVICE = 41;
