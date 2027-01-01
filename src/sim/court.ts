@@ -8,9 +8,12 @@ export const SERVICE_LINE = 6.95;
 export const NET_CENTRE = 0.88;
 export const NET_POST = 0.92;
 
-/** Side glass is stepped: 3 m high in the last 2 m, 2 m high in the 2 m before that. */
+/** The last 4 m of a side wall are glass, 3 m high, as on the courts of today. Only the last 2 of those have a metre of wire on top. */
 export const SIDE_HIGH_FROM = 8;
 export const SIDE_GLASS_FROM = 6;
+const SIDE_GLASS = 3;
+/** On an older court the first pane was this high, with wire above it: see `Rules.Clear`. */
+const SIDE_GLASS_WAS = 2;
 
 export type Team = 0 | 1;
 
@@ -22,9 +25,9 @@ export const facing = (team: number): 1 | -1 => (team === 0 ? 1 : -1);
 export const netHeight = (x: number): number =>
   NET_CENTRE + (NET_POST - NET_CENTRE) * Math.min(1, Math.abs(x) / HALF_WIDTH);
 
-/** Height of the glass on a side wall at distance `depth` from the net. */
-export const sideGlassHeight = (depth: number): number =>
-  depth >= SIDE_HIGH_FROM ? 3 : depth >= SIDE_GLASS_FROM ? 2 : 0;
+/** Height of the glass on a side wall at distance `depth` from the net. Not `clear` is an older court, with wire on top of the first pane. */
+export const sideGlassHeight = (depth: number, clear = true): number =>
+  depth < SIDE_GLASS_FROM ? 0 : clear || depth >= SIDE_HIGH_FROM ? SIDE_GLASS : SIDE_GLASS_WAS;
 
 /** Height of the whole side wall, glass and mesh together. */
 export const sideFenceHeight = (depth: number): number => (depth >= SIDE_HIGH_FROM ? 4 : 3);

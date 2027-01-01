@@ -316,7 +316,7 @@ export function foreseeReply(
   if (spin > 0 && toSide > 0 && toSide < hop && toSide < toGlass) {
     const wireD = depth + ud * toSide;
     const wireZ = uz * toSide - 0.5 * G * toSide * toSide + BALL_RADIUS;
-    if (wireZ > sideGlassHeight(wireD) && wireZ < sideFenceHeight(wireD)) {
+    if (wireZ > sideGlassHeight(wireD, ph.clear) && wireZ < sideFenceHeight(wireD)) {
       const up = (uz - G * toSide) * HELD_UP;
       const fall = 0.9 * ((up + Math.sqrt(up * up + 2 * G * wireZ)) / G);
       const at = time + toSide + fall;

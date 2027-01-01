@@ -225,9 +225,11 @@ export const Rules = {
   Lofts: 97,
   /** Between the legs with the face to the net is only for a ball that comes straight at their legs: nobody runs or steps aside to get over one any more. See `FRONT.astride` in `contact.ts`. */
   Astride: 98,
+  /** The first pane of the side glass is glass to the top, as on the courts of today: see `sideGlassHeight` in `court.ts`. */
+  Clear: 102,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
-export const NOW: Rules = Rules.Astride;
+export const NOW: Rules = Rules.Clear;
 
 /** The average attribute of a level 8 and of the very best, a level 0. */
 const NOVICE = 41;
