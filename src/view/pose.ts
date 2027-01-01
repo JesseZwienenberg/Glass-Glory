@@ -704,8 +704,9 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
   const coil = (1 - carry) * WAITS.reduce((sum, w, i) => sum + COILED[w] * sets[i]!, 0);
   if (coil) key = { ...coiled(key, key.twist + coil, D, p.left), hips: (key.hips ?? 0) + HIPS_TOO * coil };
   /** What they do to pass the time, and how much of it is to be seen. */
-  const passes = p.acting > 0 && p.act ? smooth(p.acting) : 0;
-  const act = passes > 0 ? ACTS[p.act!.what].at(clamp(p.act!.u / ACTS[p.act!.what].long, 0, 1)) : null;
+  const told = a.acts && a.acts.much > 0 ? a.acts : null;
+  const passes = told ? smooth(told.much) : p.acting > 0 && p.act ? smooth(p.acting) : 0;
+  const act = told ? told.act : passes > 0 ? ACTS[p.act!.what].at(clamp(p.act!.u / ACTS[p.act!.what].long, 0, 1)) : null;
   const upright = act && bodyOf({ ...key, pitch: 0, low: 0, twist: 0 }, { ...key, twist: key.twist + (act.twist ?? 0) }, D, p.left);
   if (act && upright) key = mixKey(key, doing(key, act, upright), passes, passes, p.sidesOf('acts'));
   const stoop = a.does?.stoop ?? 0;

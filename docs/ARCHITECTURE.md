@@ -322,6 +322,28 @@ There are 32 places to play (`src/data/courts.ts`). Four are clubs: **Padelcasa*
 
 **The wind** is in every film (`film.wind`), as it blows for that point, because it turns when the players change ends. `windOf` (`src/match/wind.ts`) makes the word and the arrow under the score out of it; below 1.2 m/s there is nothing to say, because even a high lob drifts less than half a metre. The path and the spread during a decision already count with the wind, so the arrow explains and does not have to be worked out.
 
+## Before a match
+
+A clip of about 20 seconds (15 at a club) shows where it is and who plays, before the first point of a match or of "Watch a match". It is put together anew every time, and a tap anywhere, "Skip" or the back button goes straight to the match.
+
+| File | What it does |
+| --- | --- |
+| `src/match/intro.ts` | The script: `introFor` draws a list of `Take`s (what, how long, which of the `WAYS` to film it, from which side, a mood). Never the same order twice in a row. Pure and seeded |
+| `src/app/intro.ts` | `introduce(setup, looks, director, then)` shows one and goes on with `then`. The signal `intro` is the one that is on: `App` draws only `Intro.tsx` then. `endIntro` stops it without `then`, for whoever leaves |
+| `src/view/opening/opening.ts` | Films the takes: one method for each `Sight`, with cameras in metres and a pose for everybody. The director is in the mode `opening` |
+| `src/view/opening/sets.ts` | What is not on the court: the gold sign, the tunnel, the fans, and a grey wall for the portraits. Scenes of their own, with as many lamps as the hall, so that no shader has to be made again |
+| `src/view/opening/acts.ts`, `extras.ts` | What hands do (`Act`, through `Troupe.act`), and people without a racket: the umpire, the child with the ball, a fan |
+| `src/ui/Intro.tsx`, `intro.css` | The words over it. Classes start with `in-` |
+| `src/audio/intro.ts` | The low hits, the whoosh, the camera and the coin |
+
+- **At an arena of the tour** (`Court.tour`) it goes as on television: the gold sign, the arena with the name of the tournament, the board with both pairs, both pairs out of a lit tunnel, people who watch, and then the four of them at the net, the toss or a face. Every arena says its own name and lights the tunnel in its own colour (`Venue.accent`). The round on the board ("Semi final") is drawn: nothing depends on it. A match of a career has its own title there.
+- **Anywhere else** it is a "Friendly match": shorter, no crowd, no tunnel. They walk onto the court, warm up, or touch rackets over the net.
+- **The photo**: all four at the net beside the post, each pair on its own side with an arm around the partner. Whoever has the free hand on the side of the other one does that, so left-handers stand the other way around.
+- **Flags** come from `nation` of a professional. Nobody else has one: we don't know where they are from. Without a flag in the match the fans hold a banner with a name.
+- **No clip** for the first match that explains the game, a match that goes on after a break, a second try, a puzzle, and "Watch a match" at another level.
+- What a take needs is made one thing per picture during the first one, when there is little to see. The portraits are made on the canvas just before the board is shown.
+- **Look at it**: `?lab&intro` shows clips in the lab, and `lab.showsIntros.takes` says which takes. Without `&intro` a match in the lab starts at once.
+
 ## Showing off
 
 Some strokes are played under a leg, behind the back, without looking or after a full spin (`src/match/tricks.ts`). **A trick is only what a stroke looks like.** The engine, the panel, the light and the analysis never hear of it, and the ball does what it would have done anyway.
