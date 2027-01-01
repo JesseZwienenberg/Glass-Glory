@@ -1122,3 +1122,5 @@ One line each: what was chosen, and why.
 - **The older points and the puzzles are decided as they were**: the front tweener is the last in the list of shots, and the chance that computer players draw for every shot leaves it out (`MISJUDGED`).
 - **A dive that goes wrong seldom comes back weakly** (`KEPT.dives`): with the chance of any other miss 90 of 100 came back at level 0, more than after a long step, and then it is the easiest ball there is.
 - **No dive for a ball that is too far away to get to at the speed of a sprint** (`DIVES.runs`): one dive in ten was, and in the picture that player shot across the court at up to 10 metres per second. Now 8 is the most.
+- **A front tweener by hand is as good as the best other shot, not better** (`Rules.Seen`, from the test): it is for the show, and a button that is always right isn't a choice. The others read it sooner now, instead of it going out more often: a trick that fails is no fun.
+- **In a dive every shot says so on the list, none is "Safe" and no lesson comes first** (from the test): "Hard and deep" is not what comes of it, and what it costs is the news.

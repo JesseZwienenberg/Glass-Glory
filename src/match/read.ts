@@ -227,9 +227,10 @@ export function startChoice(r: Rally, contacts: readonly Contact[] = r.contacts)
   return safest ?? plain;
 }
 
-/** Whether a shot lands in often enough and is no gift to them. From outside the court that is always the lob, because nothing else gives me the time to come back in. */
+/** Whether a shot lands in often enough and is no gift to them. Nothing is safe in a dive. From outside the court that is always the lob, because nothing else gives me the time to come back in. */
 export function isSafe(r: Rally, ch: Choice): boolean {
   if (ch.contact === Kind.Outside) return ch.shot === 'lob';
+  if (r.contacts[ch.contact]!.dive > 0) return false;
   const { flight, chanceIn, weak } = previewShot(r, ch);
   return chanceIn - weak >= FAIRLY_SURE && !wantsEasier(r.contacts[ch.contact]!, ch) && !dangerOf(takenBy(r, ch, flight));
 }

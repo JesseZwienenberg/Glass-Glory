@@ -4,7 +4,8 @@ import { describe, expect, test } from 'vitest';
 import { bodyOf, dress } from '../src/data/cast.ts';
 import { hurrySays } from '../src/match/explain.ts';
 import { ballAt, newFilm, place, shoot, standsAgain, tryOf, type Film } from '../src/match/film.ts';
-import { describeContact, feelOf, plainTarget, shotsAt, waysOf, withSpot } from '../src/match/options.ts';
+import { describeContact, diveOnly, feelOf, plainTarget, shotsAt, waysOf, withSpot } from '../src/match/options.ts';
+import { isSafe } from '../src/match/read.ts';
 import { momentName, momentsOf } from '../src/match/replay.ts';
 import { DIVES, FRONT, Kind, type Contact } from '../src/sim/contact.ts';
 import { contextOf, playBy } from '../src/sim/context.ts';
@@ -13,7 +14,7 @@ import { CRAFT, NOW, Rules } from '../src/sim/craft.ts';
 import { makePlayer, mindOf, plainPlayer } from '../src/sim/players.ts';
 import { decide } from '../src/sim/policy.ts';
 import { Rally, newChoice, recoverDelay, type Choice } from '../src/sim/rally.ts';
-import { legalShots, paceOf, spreadFactor, strokeOf } from '../src/sim/shots.ts';
+import { SHOT_SPECS, legalShots, paceOf, spreadFactor, strokeOf } from '../src/sim/shots.ts';
 import { legsOf } from '../src/sim/movement.ts';
 import type { SimPlayer } from '../src/sim/types.ts';
 import { B } from '../src/view/figure.ts';
@@ -110,7 +111,11 @@ describe('a dive', () => {
       expect(feelOf(c)).toBe('In a dive');
       expect(hurrySays(r, ch)).toMatch(/dive/);
       expect(waysOf(r).length).toBe(1);
+      // The list says so as well, and never that it is safe.
+      expect(diveOnly(waysOf(r))).toBe(true);
+      expect(isSafe(r, { ...ch, contact: c.kind })).toBe(false);
     }
+    for (const { r } of fronted.slice(0, 12)) expect(diveOnly(waysOf(r))).toBe(false);
   });
 });
 
@@ -136,6 +141,17 @@ describe('a ball between the legs with the face to the net', () => {
       expect(fronts).toBe(showy);
       if (r.contacts[Kind.Front]!.ok) expect(showy).toBeGreaterThan(0);
     });
+  });
+
+  test('surprises the others less than a drop shot does, and did more in its first hours', () => {
+    const p = (k: number): SimPlayer => makePlayer({ id: `s-${k}`, rating: 0, traits: ['flair'] });
+    const ctx = contextOf([{ players: [p(0), p(1)], chemistry: 0.5, tactic: 'balanced' }, { players: [p(2), p(3)], chemistry: 0.5, tactic: 'balanced' }], mindOf);
+    const read = (shot: 'front' | 'drop' | 'ground'): number => ctx.seats[0]!.skills.read[SHOT_SPECS[shot].id]!;
+    const now = read('front');
+    expect(now).toBeLessThan(read('drop'));
+    expect(now).toBeGreaterThan(read('ground'));
+    playBy(ctx, Rules.Knows);
+    expect(read('front')).toBeGreaterThan(1.5 * now);
   });
 
   test('is one of my choices then', () => {

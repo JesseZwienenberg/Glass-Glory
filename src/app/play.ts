@@ -18,7 +18,7 @@ import { KNOWS_STYLE } from '../team/scouting.ts';
 import { riseOf, trace, type Film, type Rise } from '../match/film.ts';
 import { coachLine, describe, hurrySays, slowSays, weakSays } from '../match/explain.ts';
 import { FLAT, KICK, barOf, buttonOf, dialOf, isSmash, mostBar, punishes, smashTarget, turnBar, withBar } from '../match/smash.ts';
-import { asPlayedNow, clampTarget, dialsOn, fromFoot, onlyLob, plainChoice, plainTarget, powerOf, shotsAt, spinOf, usualPower, usualSpin, wayFor, waysOf, withPower, withSpin, type Chance, type Way, type When } from '../match/options.ts';
+import { asPlayedNow, clampTarget, dialsOn, diveOnly, fromFoot, onlyLob, plainChoice, plainTarget, powerOf, shotsAt, spinOf, usualPower, usualSpin, wayFor, waysOf, withPower, withSpin, type Chance, type Way, type When } from '../match/options.ts';
 import { inTheWay, under } from '../match/overhead.ts';
 import { blurFor, dangerOf, isSafe, lightOf, newField, newLight, remark, startChoice, takenBy, theirReach, traitsOf } from '../match/read.ts';
 import { ELSEWHERE, STANDS_OUT, STOPS, lessonFor, type Extra, type Lesson as Teaching, type Spot, type Stop } from '../match/lessons.ts';
@@ -843,7 +843,7 @@ export class Play {
       this.phase.value = 'shot';
       this.telling = null;
       // Why there is nothing to choose goes before what there is to learn.
-      const lesson = (this.practice && !this.quiz) || onlyLob(ways, choice.contact) ? null : this.teach(ways, choice, rest.some((c) => c.when !== 'outside'));
+      const lesson = (this.practice && !this.quiz) || onlyLob(ways, choice.contact) || diveOnly(ways) ? null : this.teach(ways, choice, rest.some((c) => c.when !== 'outside'));
       const later = this.shows('later') ? rest.map((c) => c.when) : [];
       const only = shotsAt(ways).length + later.length < 2;
       // The very first ball is about aiming, and a second try starts from the better shot.
