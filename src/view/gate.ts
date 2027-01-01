@@ -3,7 +3,7 @@
  * comes back in through there, and never through the wire. The engine has its own rules for the run itself, in `src/sim/movement.ts`.
  */
 import { GATE, HALF_LENGTH, HALF_WIDTH, netHeight, sideFenceHeight } from '../sim/court.ts';
-import { clamp, smooth, type P2 } from './space.ts';
+import { BENCH, clamp, smooth, type P2 } from './space.ts';
 
 /**
  * Whether the engine has somebody outside the fence. Where they are doesn't say that by itself: whoever brakes or turns beside the fence comes up to
@@ -32,6 +32,10 @@ function around(u: number, r: number, from: number): number {
 }
 /** How far from the line of the fence a body is at the least, this deep in its own half: between the post of the net and the end of the wire. Less than 0 is on the other side of it. */
 const least = (deep: number): number => Math.max(around(GATE - Math.abs(deep), BODY, GATE - MIDDLE - ASIDE), around(deep, POST, MIDDLE - ASIDE));
+/** And outside, where a bench stands against the glass: from how many metres before it they go around it, and the same behind it. */
+const PAST_BENCH = 2.4;
+const SEAT = BENCH.x + BENCH.wide / 2 + BODY - HALF_WIDTH;
+const pastBench = (deep: number): number => around(Math.abs(deep - BENCH.z) - BENCH.long / 2, SEAT, PAST_BENCH);
 
 /** How much more room somebody needs than the middle of a body does, in metres: beside the wire and the glass at the side, at the net and at the glass behind them. */
 export interface Room { side: number; net: number; back: number; /** How fast that grows, in metres per second. */ goes?: { side: number; net: number; back: number } }
@@ -79,7 +83,7 @@ export function clear(p: P2, out: boolean, end = Math.sign(p.z), room: Room = NO
   // In the gate there is no net any more.
   const net = NET + room.net * smooth((HALF_WIDTH - Math.abs(p.x)) / 0.5);
   const deep = out ? clamp(p.z * end, -FAR, FAR) : clamp(p.z * end - more(BACK - p.z * end, room.back, softly), net, BACK);
-  const wall = least(deep);
+  const wall = out ? Math.max(least(deep), pastBench(deep)) : least(deep);
   const is = (Math.abs(p.x) - HALF_WIDTH) * way;
   const off = is + more(is - wall, room.side * smooth((Math.abs(deep) - GATE) / 0.4), softly);
   return { x: Math.sign(p.x) * (HALF_WIDTH + off * way), z: end * deep };
