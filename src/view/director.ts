@@ -1516,14 +1516,15 @@ export class Director {
       this.aside = 0;
       return;
     }
-    const beside = this.beside(f);
+    // On television the camera stands still: it doesn't go along with anybody beside the court, and doesn't follow a ball.
+    const tv = this.from === 'tv';
+    const beside = tv ? 0 : this.beside(f);
     this.aside += ((beside !== 0 && this.shown !== 'eyes' && this.shown !== 'head' ? 1 : 0) - this.aside) * (this.cut ? 1 : 1 - Math.exp(-9 * dt));
     const turn = this.turns[this.shown];
     const above = this.from === 'above';
     const near = this.low ? this.lingers(f, this.nearby(f, ball, swung, dt)) : null;
     const still = this.frozen || this.hop;
-    const tv = this.from === 'tv';
-    const base: Shot & { across?: number } = near ?? (tv ? this.rig.tv(turn, beside)[still ? 'decide' : this.play.live ? 'live' : 'watch'] : this.rig.at(turn, beside)[above ? (still ? 'top' : 'flat') : still ? 'decide' : 'live']);
+    const base: Shot & { across?: number } = near ?? (tv ? this.rig.tv(turn)[still ? 'decide' : this.play.live ? 'live' : 'watch'] : this.rig.at(turn, beside)[above ? (still ? 'top' : 'flat') : still ? 'decide' : 'live']);
     goal.pos.copy(base.pos);
     goal.look.copy(base.look);
     goal.fov = base.fov;
@@ -1535,7 +1536,6 @@ export class Director {
       turned();
       return;
     }
-    // On television the camera doesn't follow the ball, also not when a high lob leaves the picture.
     if (!near && !tv) {
       // I have to see where I am, wherever the ball is. When they walk to the next point, all four count.
       const walk = this.parting(f);
