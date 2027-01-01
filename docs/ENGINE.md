@@ -714,7 +714,18 @@ A strong volley still wins: the first one 74 points in 100 (75), the second in a
 - **More accurate**: `sure` (12%) goes off the spread of every stroke, in `strainOf`, so computer players count with it and the ring on the floor is the real one. That ring is 8% smaller then, which nobody sees.
 - **More daring**: up to half as often again (`dares`) somebody dives for a ball that is too far, or has flair and hits one between their legs, or does one of the strokes that are only for show (`src/match/tricks.ts`). The strokes for show keep their limit of three in a match (`Restraint`).
 
-**Nothing says so** (Jesse: "This should in no way be visible"): no text, no sign and no sound. TABLE
+**Nothing says so** (Jesse: "This should in no way be visible"): no text, no sign and no sound. Points that are over within ten strokes end exactly as they did. Over 320 matches between equals per level (60 for the first row), without and with it:
+
+| | Level 0 | Level 3 | Level 6 |
+| --- | --- | --- | --- |
+| The same balls after twenty strokes: missed, in 100 | 2.50, 2.08 | 4.91, 4.10 | 8.91, 7.69 |
+| Dives in 1,000 strokes after twenty | 4.8, 6.0 | 4.4, 6.4 | 2.8, 4.5 |
+| Between the legs or for show, in 1,000 strokes after twenty | 1.2, 2.2 | 0.9, 1.5 | 0.9, 1.6 |
+| Points of twenty strokes or more with something special in them, in 100 | 37, 42 | 23, 25 | 7, 10 |
+| Strokes in a point | 10.1, 10.2 | 9.9, 9.9 | 9.5, 9.7 |
+| Points that get to fifty strokes, in 1,000 | 0.8, 0.8 | 2.1, 1.5 | 2.3, 3.1 |
+
+(Special is a dive, a ball between the legs, a stroke for show, a ball fetched outside or a smash caught at the net; `run.sh` and `same.sh` from `levels/checks/flow` on the project files.) A pair that is a level better wins as many points as before.
 
 **Qualities** (`qualities.ts`) are what makes two players of the same rating different: 19 numbers between -24 and 24, in points of an attribute, for the forehand and the backhand, balls before and after the glass, blocking hard balls (from 9 m/s at the racket, in full from 15: a bad blocker's ring is then almost twice as wide), legs, positional sense, and twelve shots apart. They follow from somebody's id and what they are known for, so nothing has to be stored; `SimPlayer.qualities` overrules that. Better at one thing is worse at another, weighed by what each is worth in points at their level (`WORTH` and `worthAt`: quick legs count for four times as much at level 0 as at 5, a serve most at 2), so a rating keeps meaning the same. Measure `WORTH` again after every change to what a stroke costs: with the old numbers two pairs of one level could be 6 points in 100 apart, because a hard ball had become hard to block and blocking still counted for little. Whoever is played by hand has none: they are what their training made of them. Opponents find out during a match (`Memory.known`), and the AI aims at what it has found. The screens show them together with the attributes, as stats from 0 to 100 (`src/data/stats.ts`).
 
