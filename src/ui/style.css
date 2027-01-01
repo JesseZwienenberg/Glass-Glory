@@ -613,7 +613,7 @@ button.known { width: 100%; text-align: left; line-height: 1.2; }
 .settings .note.bad { color: #ffb3a1; }
 .saves { padding: 12px 0 4px; border-top: 1px solid #1c2c4b; font-size: 20px; }
 .saves strong { display: block; margin-top: 4px; font-weight: 700; }
-.saves .ways { margin-top: 8px; }
+.saves .ways, .own-list .ways { margin-top: 8px; }
 .saves .yes { background: var(--accent); color: var(--on-accent); }
 .saves .note { font-size: 17px; text-align: left; }
 

@@ -1,5 +1,5 @@
 import type { ComponentChildren } from 'preact';
-import { useState } from 'preact/hooks';
+import { useRef, useState } from 'preact/hooks';
 import { DEUCES, THIRDS } from '../data/scoring.ts';
 import { TEMPOS, change, isCalm, settings, type Tempo } from '../app/settings.ts';
 import type { Play } from '../app/play.ts';
@@ -17,7 +17,8 @@ import { CourtButton, CourtSlip } from './Courts.tsx';
 import { Outfits } from './Outfits.tsx';
 import { PlayersSlip } from './Players.tsx';
 import { GROUP_NAMES } from '../app/find.ts';
-import { GROUP_PEOPLE, canShowNames } from '../app/people.ts';
+import { askPadel, post, readFrom } from '../app/fetchPeople.ts';
+import { GROUP_PEOPLE, canShowNames, forgetPeople } from '../app/people.ts';
 import { GROUPS, type Group } from '../players/known.ts';
 
 function Switch({ on, set, children }: { on: boolean; set: (v: boolean) => void; children: ComponentChildren }) {
@@ -78,13 +79,51 @@ function Scoring() {
   );
 }
 
+const POST: Record<typeof post.value, string> = {
+  idle: '',
+  waiting: 'Tap Send in the Padel app, then come back here. Did nothing arrive? Download the file there and open it here.',
+  got: 'Your players are on this phone now.',
+  nothing: 'There were no players in that. Nothing has changed.',
+  blocked: 'The browser did not open the Padel app. Allow pop-ups for this page, or open a file from that app here.',
+};
+
+/** Getting the people I know out of the Padel app, and taking them off this phone again. */
+function OwnList({ there }: { there: number }) {
+  const [sure, setSure] = useState(false);
+  const pick = useRef<HTMLInputElement>(null);
+  const read = async (from: HTMLInputElement): Promise<void> => {
+    const f = from.files?.[0];
+    if (f) await readFrom(f);
+    // Choosing the same file again has to count as a choice.
+    from.value = '';
+  };
+  const forget = (): void => {
+    if (sure) void forgetPeople().then(() => { post.value = 'idle'; });
+    setSure(!sure);
+  };
+  return (
+    <div class="own-list" role="group" aria-label="Your own list">
+      <div class="ways">
+        <button type="button" onClick={askPadel}>{there ? 'Update my players' : 'Get my players'}</button>
+        <button type="button" onClick={() => pick.current!.click()}>Open a file</button>
+      </div>
+      <p class="note" role="status">{POST[post.value]}</p>
+      {there > 0 && <div class="ways"><button type="button" onClick={forget}>{sure ? 'Sure? They leave this phone' : 'Remove my players'}</button></div>}
+      {sure && <p class="note">Whoever is already in a career stays there, by first name and letter.</p>}
+      {/* No filter on the kind of file: some Android file pickers then grey out our own. */}
+      <input ref={pick} type="file" hidden onChange={(e) => void read(e.currentTarget)} />
+    </div>
+  );
+}
+
 /** Which people there are to meet, and how much of a name there is to see. */
 function Groups() {
   const { groups, fullNames } = settings.value;
   const people = GROUP_PEOPLE.value;
+  const told = people.own.filter((k) => k.said).length;
   const lines: Record<Group, string> = {
     pros: `${people.pros.length} of the best in the world`,
-    own: people.own.length ? `${people.own.length.toLocaleString('en')} players from your own list` : 'Your list is not connected yet',
+    own: people.own.length ? `${people.own.length.toLocaleString('en')} players from your own list${told ? `, ${told.toLocaleString('en')} described by you` : ''}` : 'Your list is not on this phone yet',
     random: `${people.random.length} made-up players, from level 9 to 0`,
   };
   return (
@@ -95,6 +134,7 @@ function Groups() {
       ))}
       {canShowNames.value && <Switch on={fullNames} set={(on) => change({ fullNames: on })}>Full names<small>Without it: a first name and one letter</small></Switch>}
       <p class="note">You meet them in friendlies, when you watch a match, and as new people in a career. When a level has too few, you also play against the regulars of the club, who play at any level.</p>
+      <OwnList there={people.own.length} />
     </div>
   );
 }

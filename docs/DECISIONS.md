@@ -1138,6 +1138,11 @@ One line each: what was chosen, and why.
 - **No dive for a ball that is too far away to get to at the speed of a sprint** (`DIVES.runs`): one dive in ten was, and in the picture that player shot across the court at up to 10 metres per second. Now 8 is the most.
 - **A front tweener by hand is as good as the best other shot, not better** (`Rules.Seen`, from the test): it is for the show, and a button that is always right isn't a choice. The others read it sooner now, instead of it going out more often: a trick that fails is no fun.
 - **In a dive every shot says so on the list, none is "Safe" and no lesson comes first** (from the test): "Hard and deep" is not what comes of it, and what it costs is the news.
+- **No applause during a point, only a short shout** (1 January, Jesse: "they should not clap during the point"): every dive and trick was clapped for at the moment of the stroke, also when the rally went on. In a replay it is a shout as well, because there the ball is in play too.
+- **No server and no password for the people Jesse knows** (1 January, Jesse chose it): the Padel app is already online behind a Google sign-in that only lets Jesse in, so it hands the list to the game in the tab that opened it. A server of our own would be a second login to keep safe.
+- **What Jesse wrote about people travels as plain words, and the game makes sense of them** (`describe.ts`): when it learns to show glasses, nobody has to change the other app or send the list again.
+- **Whoever was described wears nothing on their head unless that was said, and isn't heavy either**: a cap or a belly that chance gave somebody would be wrong in the eyes of who knows them.
+- **Of two partners for one side, whoever wants it most gets it** (`insists`): Jesse's list has three strengths, always, strong and plain.
 
 ## The friendly match menu (1 January)
 

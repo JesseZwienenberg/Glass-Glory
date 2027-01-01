@@ -5,7 +5,7 @@ import type { Format } from '../sim/score.ts';
 import { attributesFor, makePlayer, plainPlayer, raised } from '../sim/players.ts';
 import { hashText } from '../sim/rng.ts';
 import { personFrom } from '../players/known.ts';
-import { playerOf, tieOf } from '../players/roster.ts';
+import { playerOf, standsLeft, tieOf } from '../players/roster.ts';
 import { styleFrom, type Trait } from '../sim/traits.ts';
 import type { SimPair, SimPlayer, Tactic } from '../sim/types.ts';
 
@@ -90,7 +90,7 @@ export interface Plan {
 }
 
 /**
- * Any four against each other. Everybody stands on the side where they play, and of two for the same side the one who was chosen first has it. The pair that I play in comes
+ * Any four against each other. Everybody stands on the side where they play, and of two for the same side whoever wants it most has it, or else the one who was chosen first is on the left. The pair that I play in comes
  * first in the match, and otherwise the one in front. `me` is the seat that I play from, and when I only watch the one of my own player: -1 when that one isn't there.
  */
 export function friendlyOf(four: readonly [Somebody, Somebody, Somebody, Somebody], { mine, tactic, seed, level, changed = {}, format, from }: Plan): { setup: MatchSetup; me: number } {
@@ -98,7 +98,8 @@ export function friendlyOf(four: readonly [Somebody, Somebody, Somebody, Somebod
   const pair = (at: number): { sim: SimPair; places: number[] } => {
     const [a, b] = [all[at]!, all[at + 1]!];
     // Of two for the same side my own player is always on the left.
-    const swap = a.player.side === b.player.side ? b.who === null : a.player.side === 'right';
+    const mineToo = a.player.side === b.player.side && !(a.who && b.who);
+    const swap = mineToo ? b.who === null : !standsLeft({ ...a.player, known: a.who?.known }, { ...b.player, known: b.who?.known });
     const [l, r] = swap ? [b, a] : [a, b];
     return { sim: { players: [l.player, r.player], chemistry: l.who && r.who ? tieOf(l.who, r.who) : MINE, tactic: 'balanced' }, places: [l.place, r.place] };
   };

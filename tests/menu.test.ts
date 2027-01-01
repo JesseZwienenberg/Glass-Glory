@@ -125,6 +125,12 @@ describe('the four', () => {
     expect(setup.pairs.map((p) => p.chemistry)).toEqual([0.9, 0.9]);
   });
 
+  test('give a side to whoever wants it most', () => {
+    mine.value = [own(1, { side: 'left' }), own(2, { side: 'left', insists: 2 })];
+    choose(['own-1', 'own-2', TAPIA, COELLO]);
+    expect(seatsOf(plannedFrom(-1, 4).setup).map((p) => p.id).slice(0, 2)).toEqual(['own-2', 'own-1']);
+  });
+
   test('can each be mine to play, and my pair always comes first', () => {
     choose([CHINGOTTO, GALAN, TAPIA, COELLO]);
     expect(placeOf(fourNow())).toBe(0);
