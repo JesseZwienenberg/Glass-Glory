@@ -62,3 +62,12 @@ Licence: Creative Commons Attribution 4.0 International (CC BY 4.0), https://cre
 What was changed: the light was taken out of the photos, they were laid on a head of the Microsoft Rocketbox avatar library (see above) that got the shape of his face,
 put together, mirrored in part, and given other colours. What came out of that (the pictures m-galan in the game and galan-skin.png in the source) has the licence
 CC BY-SA 4.0 as well. Neither the photographers nor Ale Galán have anything to do with this game.
+
+
+The skin of Francisco Guerrero: made from a photo on Wikimedia Commons
+
+"Francisco Guerrero photocall", by Calleja10, https://commons.wikimedia.org/wiki/File:Francisco_Guerrero_photocall.jpg
+Licence: Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0), https://creativecommons.org/licenses/by-sa/4.0/
+What was changed: the light was taken out of the photo, it was laid on a head of the Microsoft Rocketbox avatar library (see above) that got the shape of that face, mixed
+with skin of that library, mirrored in part, and given other colours. What came out of that (the pictures m-guerrero in the game and guerrero-skin.webp in the source) has
+the licence CC BY-SA 4.0 as well. Neither the photographer nor Francisco Guerrero has anything to do with this game.
