@@ -998,6 +998,7 @@ One line each: what was chosen, and why.
 - **A flat smash is a fifth faster, and not more** (1 January, Jesse: "smashes without topspin should go a lot faster"; `BULLET`). That is 200 km/h for the very best from right at the net. Measured smashes of good players are 105 to 135 km/h, so the game is faster than life already, and Jesse asks for what it looks like and what it does.
 - **What makes it win is the glass and not only the speed** (`RICOCHET`): a faster ball that still dropped down in front of the glass won hardly more. So a hard flat one comes off it a little lower than a kick, and still goes over whoever runs in. It is no faster than that off the glass, or it would fly into the smasher's own back glass, which Jesse said "should almost never happen" (31 December).
 - **Only from close to the net**, by how fast it still is when it gets there. So nobody has to be told where it works, and further back a kick is still the better one.
+- **After the point the turf holds it a bit more than a kick** (`HOLDS` in `film.ts`, only for the eye): it comes home a bit faster and deeper, and one in eight rolled on into the smasher's own back glass. Now that is one in 100.
 - **The best are nudged towards it** (`SHARP.flat`): a kick from there wins as much, and then they would go on choosing that. Jesse wants to see flat ones.
 - **On my screen it stands ready within 3 metres of the net**, where a kick home did. It wins 92 to 98 points in 100 there at level 0 and a kick home 99, and it is what Jesse wants to see there.
 - **A foot that is late in a sprint gets a fixed place to come down** (`LATE` in `feet.ts`): once in 30,000 steps it ran along with the body for more than a second and never touched the ground.
@@ -1025,15 +1026,6 @@ One line each: what was chosen, and why.
 - **The ring stays what it was**: it shows where the shot goes when it goes well, and a second ring for the weak balls would make the screen fuller.
 - **The AI was not trained again**: the physics and what it sees are the same, and the one thing it could learn from these balls, taking more risks, made it lose when that was tried.
 
-## The spin of a boast (1 January)
-
-- **Only a smash with topspin uses it** (`LENT`, `Rules.Lent`), not a víbora, a bandeja or a rulo: Jesse asked for the kick, and a shot with slice would have to stop that spin first.
-- **Only after a boast off the back glass**, although a sliced volley or lob has a bit of the same spin: with that every smash in the game would be worth something else, and nobody asked for it.
-- **It costs nothing**, no speed and no accuracy: the spin is on the ball already, so there is no extra work in it.
-- **It shows in what the ball does at the glass** and not only in the number: a kick had all the topspin that the glass minds already, so without `KICK.lent` a third more of it did next to nothing.
-- **The words say it, and no new button**: with such a ball the line under the bar names the spin of their boast, also for a flat smash that leaves it unused.
-- **The weights of the AI were not trained again**: one ball in a hundred is another one, and new weights lost every time that they met the old ones. What they misjudged about it is one number (`SPUN`).
-
 ## The dive and the front tweener (1 January)
 
 - **Only the two that Jesse picked** (1 January: "You can add front tweener and div"): a shot between the legs with the face to the net, and a dive. The other ideas of that list stay ideas.
@@ -1056,6 +1048,15 @@ One line each: what was chosen, and why.
 - **Only six arenas are in the open air**: Cancún, Italy, Mexico, NewGiza, Paris and Valladolid. Brussels has a tent, and that counts as a roof: no wind and no rain.
 - **A tournament in the career isn't played in these arenas by itself**: Jesse asked for the looks, and the tournaments of the career have names of their own.
 - **The slow test of balls around the court leaves out nineteen arenas** that differ from others only in colour. All of them passed it once.
+
+## The spin of a boast (1 January)
+
+- **Only a smash with topspin uses it** (`LENT`, `Rules.Lent`), not a víbora, a bandeja or a rulo: Jesse asked for the kick, and a shot with slice would have to stop that spin first.
+- **Only after a boast off the back glass**, although a sliced volley or lob has a bit of the same spin: with that every smash in the game would be worth something else, and nobody asked for it.
+- **It costs nothing**, no speed and no accuracy: the spin is on the ball already, so there is no extra work in it.
+- **It shows in what the ball does at the glass** and not only in the number: a kick had all the topspin that the glass minds already, so without `KICK.lent` a third more of it did next to nothing.
+- **The words say it, and no new button**: with such a ball the line under the bar names the spin of their boast, also for a flat smash that leaves it unused.
+- **The weights of the AI were not trained again**: one ball in a hundred is another one, and new weights lost every time that they met the old ones. What they misjudged about it is one number (`SPUN`).
 
 ## Scoring to choose (1 January)
 

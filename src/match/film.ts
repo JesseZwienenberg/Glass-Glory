@@ -655,6 +655,12 @@ const AT_NET = 1e-4;
 /** Metres past the middle of the wire, or before it, at which a ball just doesn't touch it. */
 const BESIDE_IT = BALL_RADIUS + 1e-4;
 
+/**
+ * A flat smash that comes home is a bit faster and lands a bit deeper than a kick, and one in eight rolled on into the smasher's own back glass, which Jesse said "should almost never happen". So the turf takes this many times as much of it as of a kick, and it lies
+ * still as far from there.
+ */
+const HOLDS = 1.15;
+
 /** What the ball does after it is dead. Only for the eye. `side`: on which side of the net it is, 1 or -1. */
 function roll(f: Flight, side: number, keys: number[], marks: Mark[]): void {
   const n = f.n - 1;
@@ -676,7 +682,7 @@ function roll(f: Flight, side: number, keys: number[], marks: Mark[]): void {
   else if (Math.abs(y) < AT_NET && !isOutside(x) && z < netHeight(x)) at[1] = side * BALL_RADIUS;
   const s = f.stage[n]!;
   // A smash comes home with all its topspin turned into backspin, so the first time that it is down the turf nearly stops it.
-  const then = after(at, v, f.endT, [BALL_RADIUS * f.wy[s]!, -BALL_RADIUS * f.wx[s]!], f.end === End.CameBack);
+  const then = after(at, v, f.endT, [BALL_RADIUS * f.wy[s]!, -BALL_RADIUS * f.wx[s]!], f.end === End.CameBack ? (f.driven ? HOLDS : 1) : 0);
   for (let i = 4; i < then.keys.length; i++) keys.push(then.keys[i]!);
   // What it touches as it dies is in there already.
   marks.push(...then.marks.filter((m) => m.t > f.endT + STEP));
