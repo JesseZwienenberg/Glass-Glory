@@ -27,6 +27,7 @@ import { buildHall, type Hall } from './hall.ts';
 import { STILL, TAPPED, offNet, type Dent } from './netting.ts';
 import { follow } from './follow.ts';
 import { Hands } from './hands.ts';
+import { Opening, type Cues, type Showing } from './opening/opening.ts';
 import { Orbit, type Scenery } from './orbit.ts';
 import { Overlay, type Layers } from './overlay.ts';
 import { Post } from './post.ts';
@@ -36,7 +37,8 @@ import { arrange, type Placed, type Rect, type Side } from './tags.ts';
 import { Troupe, tapOf } from './troupe.ts';
 import { INDOORS, type Evening } from './weather.ts';
 
-export type Mode = 'parade' | 'film';
+/** One pair poses, a point is played, or there is something to see before a match. */
+export type Mode = 'parade' | 'film' | 'opening';
 /** Where I look from. */
 /** From behind and high, from behind as low as on television, behind my head, from above, and through my own eyes. */
 export const VIEWS = ['behind', 'tv', 'head', 'above', 'eyes'] as const;
@@ -144,6 +146,8 @@ const STARTS = 0.16;
 /** Pixels that a thumb has to move on the stick before the camera goes along, and how far it pulls the middle of it along. */
 const DEAD = 9;
 const STICK = 52;
+/** Pixels that are drawn at most, unless one for each of the window is more: about those of a screen of 2560 by 1600. */
+const MOST_PIXELS = 4.1e6;
 /** Pixels from the right and the bottom of the screen to the middle of the stick when nobody touches it, and around that in which a thumb takes it. One that lands `beside` it can still swipe up or down. */
 const STICK_HOME = { x: 78, y: 92, near: 76, beside: 100 };
 /** Seconds that a swipe can still be seen after it has counted. */
@@ -241,7 +245,9 @@ export class Director {
   /** Nothing of the court can be seen, so nothing is drawn. */
   covered = false;
   /** Pixels that the interface covers at the top and bottom during a decision. */
-  insets = { top: 90, bottom: 240 };
+  insets = { top: 90, bottom: 240, left: 0 };
+  /** A wide window, and how many pixels on its left are a menu. */
+  private shape = { wide: false, column: 0 };
   /** What the interface shows over the court. */
   taken: readonly Rect[] = [];
   t = 0;
@@ -460,12 +466,46 @@ export class Director {
 
   /** Shows something else, through the dark: everybody is somewhere else then, and nobody should see them jump. `held`: until then the film stands still. */
   skip(then: () => void, held = false): void {
-    if (this.mode === 'film' && this.film && !this.covered) {
+    if (((this.mode === 'film' && this.film) || this.opening) && !this.covered) {
       this.leaving = then;
       this.held = held;
     } else then();
   }
   private held = false;
+
+  /** Films what comes before a match with whoever is on court, until something else starts. It comes out of the dark. */
+  open(showing: Showing, on: Cues): void {
+    this.closeOpening();
+    const { renderer, scene, camera, hall, troupe, post } = this;
+    this.mode = 'opening';
+    this.film = null;
+    this.onward = null;
+    this.leaving = null;
+    this.held = false;
+    this.part = null;
+    this.reel = [];
+    this.marks = null;
+    this.frozen = false;
+    this.paused = false;
+    this.calm = this.top = 0;
+    this.dark = 1;
+    this.raise(0);
+    this.setTags([]);
+    this.layers(null);
+    this.banner.classList.remove('on');
+    hall.turn(false);
+    this.trail.mesh.visible = this.trail.start.visible = this.flash.visible = this.ring.visible = this.aimed.visible = false;
+    this.overlay.update(0, camera.position);
+    const { ball } = hall;
+    ball.scale.setScalar(1);
+    this.opening = new Opening({ renderer, scene, camera, hall, troupe, post, still: this.still, aspect: () => camera.aspect }, showing, on);
+  }
+  private opening: Opening | null = null;
+  private closeOpening(): void {
+    this.opening?.close();
+    this.opening = null;
+    this.cut = true;
+  }
 
   /** Starts a film, or goes on with the same one after a decision. */
   roll(film: Film, o: PlayOptions = {}): void {
@@ -476,6 +516,7 @@ export class Director {
 
   private load(film: Film, o: PlayOptions): void {
     const same = this.film === film && this.mode === 'film' && o.from === undefined;
+    if (this.opening) this.closeOpening();
     const jumps = this.mode === 'film' && this.film !== null && this.onward !== film && !(o.freezeAt ?? null);
     this.hall.weather.wind(film.wind.x, -film.wind.y);
     this.play = { from: o.from ?? this.t, freezeAt: o.freezeAt ?? null, live: o.live ?? null, speed: o.speed ?? 1, drama: o.drama ?? false, tricks: o.tricks ?? true, linger: o.linger ?? 1.6, opens: o.opens ?? 0, mine: o.mine ?? false };
@@ -484,7 +525,7 @@ export class Director {
     this.mode = 'film';
     this.leaving = null;
     this.held = false;
-    this.raise(o.lift ?? 0);
+    this.raise(this.shape.wide ? 0 : o.lift ?? 0);
     this.told = { over: false, end: false };
     this.brief = false;
     this.once = false;
@@ -598,13 +639,14 @@ export class Director {
 
   /** One pair at the net, facing the camera. */
   parade(pair: 0 | 1, o: { mood?: number; lift?: number; solo?: boolean; near?: boolean } = {}): void {
+    if (this.opening) this.closeOpening();
     this.mode = 'parade';
     this.posing = { pair, mood: o.mood ?? 0, solo: o.solo ?? false, near: o.near ?? false };
     this.hall.turn(false);
     this.onward = null;
     this.leaving = null;
     this.dark = 0;
-    this.raise(o.lift ?? 0);
+    this.raise(this.shape.wide ? 0 : o.lift ?? 0);
     this.film = null;
     this.part = null;
     this.reel = [];
@@ -618,7 +660,7 @@ export class Director {
     this.layers(null);
   }
 
-  /** Moves the picture up by a share of the screen, away from what the interface covers. */
+  /** Moves the picture up by a share of the screen, away from what the interface covers. In a wide window films and parades don't ask for it: a menu beside the court covers nothing at the bottom. */
   raise(lift: number): void {
     if (lift === this.lift) return;
     this.lift = lift;
@@ -630,8 +672,32 @@ export class Director {
   private offset(): void {
     const w = this.width;
     const h = this.height;
-    if (this.lift) this.camera.setViewOffset(w, h, 0, this.lift * h, w, h);
+    const up = this.lift * h;
+    if (up || this.slid) this.camera.setViewOffset(w, h, -this.slid, up, w, h);
     else this.camera.clearViewOffset();
+  }
+
+  /** How far the picture has moved to the right, in pixels, out of the way of what stands on the left of a wide window. */
+  private slid = 0;
+  /** And how far the view of now asks for while I aim. */
+  private clears = 0;
+
+  private slide(dt: number): void {
+    const to = Math.max(this.shape.column / 2, this.mode === 'film' && this.frozen && this.showing ? this.clears : 0);
+    if (to === this.slid) return;
+    const now = this.cut || Math.abs(to - this.slid) < 0.5 ? to : mix(this.slid, to, 1 - Math.exp(-6 * dt));
+    this.slid = now;
+    this.offset();
+  }
+
+  /** The window is wide or not, and a menu takes so many pixels on the left of it. */
+  fitInto(wide: boolean, column: number): void {
+    if (wide === this.shape.wide && column === this.shape.column) return;
+    if (wide && !this.shape.wide) this.lift = 0;
+    this.shape = { wide, column };
+    this.slid = column / 2;
+    this.offset();
+    this.fitCamera();
   }
 
   /** Decision layers, or null to take them off. */
@@ -677,27 +743,30 @@ export class Director {
     this.touched = performance.now();
   }
 
-  setInsets(top: number, bottom: number, taken: readonly Rect[] = []): void {
+  setInsets(top: number, bottom: number, taken: readonly Rect[] = [], left = 0): void {
     this.taken = taken;
-    if (Math.abs(top - this.insets.top) < 2 && Math.abs(bottom - this.insets.bottom) < 2) return;
-    this.insets = { top, bottom };
+    if (Math.abs(top - this.insets.top) < 2 && Math.abs(bottom - this.insets.bottom) < 2 && Math.abs(left - this.insets.left) < 2) return;
+    this.insets = { top, bottom, left };
     this.fitCamera();
   }
 
   readonly resize = (): void => {
     const w = (this.width = Math.max(1, this.canvas.clientWidth));
     const h = (this.height = Math.max(1, this.canvas.clientHeight));
-    const ratio = Math.min(window.devicePixelRatio, [1, 1.5, 2][this.level]!);
+    // A large window on a sharp screen has many times the pixels of a phone.
+    const ratio = Math.min(window.devicePixelRatio, [1, 1.5, 2][this.level]!, Math.max(1, Math.sqrt(MOST_PIXELS / (w * h))));
     this.renderer.setPixelRatio(ratio);
     this.renderer.setSize(w, h, false);
     this.post.size(Math.floor(w * ratio), Math.floor(h * ratio));
     this.camera.aspect = w / h;
     this.offset();
     this.fitCamera();
+    // A new size empties the picture, and beside a menu the last one stays in sight.
+    if (this.covered && this.shape.wide) this.draw();
   };
 
   private fitCamera(): void {
-    this.rig = rigFor(this.width, this.height, this.insets.top, this.insets.bottom);
+    this.rig = rigFor(this.width, this.height, this.insets.top, this.insets.bottom, this.shape.wide ? { column: this.shape.column, left: this.insets.left } : null);
     this.touched = performance.now();
   }
 
@@ -1036,7 +1105,9 @@ export class Director {
     shared.uCalm.value = this.calm;
     this.hall.weather.update(dt, this.frozen ? 1 : 0, this.still);
     if (this.mode === 'parade') this.drawParade(dt);
+    else if (this.opening) this.opening.step(dt);
     else if (this.film) this.drawFilm(this.film, dt);
+    this.slide(dt);
     this.drawGuide(chase);
     this.drawFingers();
     this.drawTurner();
@@ -1112,7 +1183,7 @@ export class Director {
     this.turner.classList.toggle('on', on);
     if (!on) return;
     this.turner.classList.toggle('held', this.turning);
-    this.turner.style.transform = `translateY(${(this.height - this.insets.bottom).toFixed(1)}px)`;
+    this.turner.style.transform = `translate(${this.slid.toFixed(1)}px, ${(this.height - this.insets.bottom).toFixed(1)}px)`;
     (this.turner.firstElementChild as HTMLElement).style.transform = `translateX(${(this.way * this.turns[this.shown] * SLIDE).toFixed(1)}px)`;
   }
 
@@ -1133,7 +1204,7 @@ export class Director {
     this.chaser.update(this.camera, dt, 5, this.cut, this.still);
     this.hall.net(null);
     this.overlay.update(0, this.camera.position);
-    this.hall.update({ ball: eye, calm: 0, top: 0, camera: this.camera, glass: { age: 9, p: eye }, beside: 0, roams: false });
+    this.hall.update({ ball: eye, calm: 0, top: 0, camera: this.camera, glass: { age: 9, p: eye }, beside: 0, roams: false, crew: false });
   }
 
   private drawFilm(f: Film, dt: number): void {
@@ -1228,7 +1299,7 @@ export class Director {
     });
     this.hall.update({
       ball, calm: this.calm, top: this.top, camera: this.camera,
-      glass: { age: glass ? age - glass.t : 9, p: glass ? toScene(glass.x, glass.y, glass.z) : ball }, beside: this.aside, roams: this.roams,
+      glass: { age: glass ? age - glass.t : 9, p: glass ? toScene(glass.x, glass.y, glass.z) : ball }, beside: this.aside, roams: this.roams || filming !== null, crew: filming !== null,
     });
   }
 
@@ -1277,10 +1348,11 @@ export class Director {
     const near = this.low ? this.lingers(f, this.nearby(f, ball, swung, dt)) : null;
     const still = this.frozen || this.hop;
     const tv = this.from === 'tv';
-    const base = near ?? (tv ? this.rig.tv(turn, beside)[still ? 'decide' : this.play.live ? 'live' : 'watch'] : this.rig.at(turn, beside)[above ? (still ? 'top' : 'flat') : still ? 'decide' : 'live']);
+    const base: Shot & { across?: number } = near ?? (tv ? this.rig.tv(turn, beside)[still ? 'decide' : this.play.live ? 'live' : 'watch'] : this.rig.at(turn, beside)[above ? (still ? 'top' : 'flat') : still ? 'decide' : 'live']);
     goal.pos.copy(base.pos);
     goal.look.copy(base.look);
     goal.fov = base.fov;
+    this.clears = this.rig.aside(base.across);
     const turned = (): void => {
       if (this.looking) lookRound(goal, this.shown, this.troupe.at(this.me), this.gaze.x, this.gaze.y);
     };
@@ -1621,8 +1693,9 @@ export class Director {
 
   draw(): void {
     this.renderer.info.reset();
-    this.hall.light();
-    this.post.render(this.renderer, this.scene, this.camera, 0);
+    const scene = this.opening?.scene ?? this.scene;
+    if (scene === this.scene) this.hall.light();
+    this.post.render(this.renderer, scene, this.camera, 0);
   }
 
   // --- The loop --------------------------------------------------------------------------------
@@ -1664,8 +1737,8 @@ export class Director {
   /** Steps down when the phone cannot keep up. */
   private measure(now: number, resting: boolean): void {
     const f = this.fps;
-    // Neither a resting picture nor one that waits for my finger says what the phone can do.
-    if (resting || (this.frozen && now - this.touched < 400)) {
+    // Neither a resting picture nor one that waits for my finger says what the phone can do, and before a match things are still being made.
+    if (resting || this.opening || (this.frozen && now - this.touched < 400)) {
       f.frames = 0;
       f.since = now;
       return;

@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
-import { describe, expect, test } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import { measure } from '../src/audio/measure.ts';
 import { MURMUR_TIME, PEOPLE_RATE, TALKERS, applause, bodyFall, chorus, footstep, glassHit, hallEcho, highFive, meshHit, netHit, racketHit, talker, turfBounce } from '../src/audio/recipes.ts';
-import { crackOf, knee, nearness, panOf, powerOf } from '../src/audio/sound.ts';
+import { crackOf, crowd, knee, nearness, panOf, powerOf, thrill, wake } from '../src/audio/sound.ts';
 import { RACKET_KINDS } from '../src/data/rackets.ts';
 import { callFor } from '../src/match/call.ts';
 import { addPoint, newScore, type Score } from '../src/sim/score.ts';
@@ -113,5 +113,34 @@ describe('the score call', () => {
     expect(after('a'.repeat(24))).toBe('Game and set. One set to love.');
     expect(after('a'.repeat(24) + 'b'.repeat(24))).toBe('Game and set. One set all. Super tiebreak.');
     expect(after('a'.repeat(48))).toBe('Game, set and match.');
+  });
+});
+
+describe('the people who watch', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  test('a dive or a trick gets a shout, and only the end of a point gets applause', () => {
+    const begun: number[] = [];
+    const param = { value: 0, setTargetAtTime: () => {} };
+    const node = (): object => {
+      const n = { gain: param, frequency: param, Q: param, pan: param, playbackRate: param, buffer: null as { length: number } | null, connect: (to: unknown) => to, start: () => begun.push(n.buffer!.length) };
+      return n;
+    };
+    vi.stubGlobal('document', { hidden: false });
+    vi.stubGlobal('setTimeout', () => 0);
+    vi.stubGlobal('window', { setInterval: () => 0 });
+    vi.stubGlobal('AudioContext', class {
+      state = 'running'; currentTime = 0; sampleRate = 8000; destination = {};
+      createGain = node; createWaveShaper = node; createConvolver = node; createBiquadFilter = node; createStereoPanner = node; createBufferSource = node;
+      createBuffer = (_: number, length: number) => ({ length, copyToChannel: () => {} });
+    });
+    wake();
+    const [claps, shout] = [applause(1).length, chorus(true, 1).length];
+    thrill();
+    expect(begun).toEqual([shout]);
+    crowd(true, 1);
+    expect(begun).toEqual([shout, claps, shout]);
+    crowd(false, 1);
+    expect(begun).toEqual([shout, claps, shout, shout]);
   });
 });

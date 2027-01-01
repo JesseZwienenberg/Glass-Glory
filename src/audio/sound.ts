@@ -257,7 +257,12 @@ export function clap(x: number, y: number): void {
 
 // --- Around it ----------------------------------------------------------------------------------
 
-/** People clap for us, or sigh with us. */
+/** The ball is still in play and somebody does something special: a short shout, but nobody claps before the point is over. */
+export function thrill(): void {
+  if (ready() && on.crowd) put(chorusOf(true, turn('chorus', 2)), { gain: LOUD.voices * 0.8, x: 0 }, stand);
+}
+
+/** The point is over: people clap for us, or sigh with us. */
 export function crowd(good: boolean, size: number): void {
   if (!ready() || !on.crowd) return;
   if (good) put(clapsOf(turn('claps', 2)), { gain: LOUD.claps * size, x: 0 }, stand);

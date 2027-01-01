@@ -68,7 +68,7 @@ One line each: what was chosen, and why.
 - **The hall murmurs with synthesised voices and hushes during a rally**: a constant sound under everything tires the ears on a phone.
 - **The umpire is the phone's own English voice**: a voice made with Web Audio would sound like a robot. Without such a voice there is no umpire.
 - **Music only between matches**: during a match you listen to the ball.
-- **On a wide screen the game stays an upright column**: it is made for one hand, and a second layout would get half the care.
+- **On a wide screen the game stays an upright column**: it is made for one hand, and a second layout would get half the care. Replaced on 1 January, see "Landscape on a computer".
 - **The zones show comfort, not reach**: almost every ball can be reached somewhere, so "can they get there" says nothing. "Do they play it with ease" predicts what comes back.
 - **One dial for power instead of safe, normal and bold**: Jesse asked to choose the power. It is what risk already did (faster, lower, wilder), but now you see the speed, the target and their zones change while you slide. For a lob it is the height.
 - **Four views while time stands still**, from behind, just behind your head, from above and through your own eyes: aiming and choosing where to run ask for different views. In the two low views a finger moves the target slower, because one pixel up is metres away.
@@ -935,9 +935,29 @@ One line each: what was chosen, and why.
 - **Outside they are 12 in 100 faster and 20 in 100 sooner at speed** (`OUT_THERE`, Jesse: "You can make them a bit faster, I think, and see how it feels and what the effect is"). Six more of 100 smashes that leave the court are fetched then, 36 instead of 30, and a smash still wins 75 points in 100 at level 0 (76 before). At 20 in 100 that cost the smash twice as much, and Jesse wants it to be strong.
 - **And then 25 in 100 faster and 50 in 100 sooner at speed** (`Rules.Bolts`, Jesse: "Still feels like they're so slow to go out of the court"). 43 of 100 smashes that leave the court are fetched (35 before), and a smash wins 73.6 points in 100 at level 0 (74.6). Sending them off sooner did less for how it looks and cost the smash more: 52 fetched and another point in 100.
 - **Whoever doesn't get to a smash over the side sets off for it as soon as they see it hit** (`meets` in `film.ts`): two of three runs out are in vain, and those were the slow ones. They waited until the ball had been to the glass, because the ones who do get there have to, and that made 3.5 metres per second of it. Now 4.3, half a second sooner in the gate, and the point is the same.
-- **But never closer than 1.5 metres past the ball while it comes down**: whoever set off at once ran right past it in 37 of 100 of those runs, as if they let it go. So they set off as soon as they can without that, or stop further from it, and now it is 1 in 100 (2.5 before all this).
+- **But never closer than 1.5 metres past the ball while it comes down**: whoever set off at once ran right past it in 37 of 100 of those runs, as if they let it go. So they set off as soon as they can without that, or stop further from it, and now it is 0.5 in 100 (2.5 before all this).
+- **They are still running when the ball is dead** (`keepsOn` in `film.ts`, found by the tester): with the sooner start they stopped right beside the falling ball and watched it drop, in 19 of 126 runs on the drawn bodies (3 of 124 before). Running a little less hard all the way costs 0.1 metres per second in the gate, and now it is 1 of 131.
+- **At level 3 a run in vain stays a bit slower in the picture** (3.5 metres per second in the gate, 4.2 at level 0): smashes come down closer to the fence there and take longer (8.3 metres in 2.6 seconds, 9.9 in 2.3 at level 0). Whoever ran harder would be there in time, and then it would look strange that they don't play it.
+- **The engine doesn't make them any faster after this**: a kick that leaves the court won 85 to 88 points in 100 at level 0 before both steps and wins 73 to 78 now, and a smash has to stay strong. If it still looks slow, only the picture can change.
+- **Nobody is drawn faster than 7 metres per second on the way back in, unless they have a ball to hit there** (`runsBackIn` in `troupe.ts`, also found by the tester): a stroke outside takes the body a metre and a half further, and it flew back to where the engine has them at up to 8.6. Now it is a moment behind instead.
 - **They are up to 0.7 seconds early for a ball that they get, and never faster in the picture than their own legs are out there** (`EARLY`, `fastest` in `dash.ts`): a level 5 doesn't sprint like a level 0.
 - **Only on a way through the gate, and for everybody the same share**: on court the speed of every level was weighed many times, and nobody asked for another one there.
+
+## Landscape on a computer (1 January)
+
+- **A wide window shows a match in all of it** (Jesse: simulated matches on a PC should look "a bit more like it does on TV"; "Yes, build that"): the score stays in the corner with both pairs and the games, also during a rally, because there is room for it.
+- **The shape of the window decides, and not the device**: whoever makes the window small and upright gets the phone layout at once. A phone on its side is too low to count, and is asked to turn upright as before.
+- **What I choose from stands beside the court and not under it**: a wide window has no height to spare. The picture only moves aside as far as it has to.
+- **Menus are a column on the left, with the court next to them**: one rule for every screen, so a new one fits by itself. Text that runs across a whole monitor is hard to read.
+- **Watching a match starts from the low camera of a broadcast in a wide window, and playing does not**: that is what Jesse asked it for, and aiming is easier from higher up. Another view that is picked there is kept apart from the one on a phone.
+- **At most about four million pixels are drawn on a sharp, large screen**: more can hardly be seen and would cost the smooth picture.
+
+## The short replays from beside the court (1 January)
+
+- **Everything that is shown again because it was special is filmed from beside the court** (Jesse: "from a camera's perspective that is next to the court at the side"), tricks as well: the camera that walked around the player is gone. It holds for a match that I watch, my own matches and the analysis alike, because it is the same replay.
+- **The ball that decided an ordinary point keeps its camera on the court**: that only comes when somebody asks for it, and Jesse spoke of the cool moments.
+- **It stands right behind the fence and not further back**: from further back it would look through the glass of the courts next door at Padelcasa and Plaza Padel.
+- **It picks one of the two sides by itself**: from a fixed side somebody else is often in front of it, or a trick is hidden behind a back.
 
 ## A lower camera, as on television (1 January)
 
@@ -1134,6 +1154,19 @@ One line each: what was chosen, and why.
 - **No dive for a ball that is too far away to get to at the speed of a sprint** (`DIVES.runs`): one dive in ten was, and in the picture that player shot across the court at up to 10 metres per second. Now 8 is the most.
 - **A front tweener by hand is as good as the best other shot, not better** (`Rules.Seen`, from the test): it is for the show, and a button that is always right isn't a choice. The others read it sooner now, instead of it going out more often: a trick that fails is no fun.
 - **In a dive every shot says so on the list, none is "Safe" and no lesson comes first** (from the test): "Hard and deep" is not what comes of it, and what it costs is the news.
+- **Every arena of the tour gets the big clip before a match, not only Milano** (1 January, Jesse: "When the match is played on the Milano P1 court make sure it says that like you see in the clip"): all 28 are tournaments of the same tour, and each says its own name.
+- **At a club the clip is shorter and has no crowd, tunnel or sign** (Jesse: "make it a bit more casual as there are not a lot of fans").
+- **The photo of the four at the net comes in about half of the clips** (Jesse: "sometimes"): often enough to see it, and seldom enough to be glad of it.
+- **The round on the board is drawn** ("Quarter final"): a friendly has none, and the board of the example has one. A match of a career shows its own title.
+- **Flags only for the professionals**: of them it is known where they come from (entry lists of the tour), and of nobody else.
+- **No switch in the settings for the clips**: one tap skips them, and a switch is one more thing to find.
+- **No clip where a match doesn't begin**: after a break, for a second try or a puzzle. Nor before the first match ever, which has enough to explain.
+- **No applause during a point, only a short shout** (1 January, Jesse: "they should not clap during the point"): every dive and trick was clapped for at the moment of the stroke, also when the rally went on. In a replay it is a shout as well, because there the ball is in play too.
+- **A server stands side-on as soon as they are in place** and no longer looks straight at the net first: the wind-up turns them away from it again, and together that was most of the spin that Jesse saw. Whoever still has to catch the ball looks out for it first.
+- **No server and no password for the people Jesse knows** (1 January, Jesse chose it): the Padel app is already online behind a Google sign-in that only lets Jesse in, so it hands the list to the game in the tab that opened it. A server of our own would be a second login to keep safe.
+- **What Jesse wrote about people travels as plain words, and the game makes sense of them** (`describe.ts`): when it learns to show glasses, nobody has to change the other app or send the list again.
+- **Whoever was described wears nothing on their head unless that was said, and isn't heavy either**: a cap or a belly that chance gave somebody would be wrong in the eyes of who knows them.
+- **Of two partners for one side, whoever wants it most gets it** (`insists`): Jesse's list has three strengths, always, strong and plain.
 - **Even fewer misses by letting more of them come back weakly** (`Rules.Surer`, Jesse: "I would like the errors to be a bit lower still, especially at level 0"), also after a swing with everything in it: half of the misses that were left at level 0 were those. What comes back of one is faster and lower than a ball that is only pushed back, because it was hit hard.
 - **Most of it at level 0 and hardly any for beginners**: that is what Jesse asked, and for somebody at level 7.6 a miss is part of the level.
 - **Good players keep a difficult ball under control by giving it height** (`CALM`, Jesse: "Level 0 players should be way better accuracy on a bit difficult balls [...] It is just that the balls should be a bit higher over the net, so it can easily be punished"): this takes back "instead of the spread getting smaller" from `Rules.Kept`, but only for good players, and the height keeps the pressure worth something. From level 6 down everything is as it was, because there Jesse finds a big circle fine (26 December).

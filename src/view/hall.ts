@@ -32,6 +32,8 @@ export interface Frame {
   beside: number;
   /** The camera can be anywhere, also outside the court on any side of it. */
   roams: boolean;
+  /** The film crew has it, for a few seconds. */
+  crew: boolean;
 }
 
 /** A player in the scene, with shadows: `group.visible` hides everything at once. */
@@ -54,6 +56,8 @@ export interface Hall {
   readonly grade: Grade;
   /** What a ball meets around the court, in a film in which the pairs play at the other end or not: whatever can be seen now, and with `lamps` also the ones over the court. */
   around(swapped: boolean, lamps: boolean): Side;
+  /** The colour of the light of this place, for what belongs to it but stands somewhere else. */
+  readonly accent: string;
   /** By day the floor is light, and what shines needs more than its shine. */
   readonly day: boolean;
   readonly weather: Pick<Weather, 'wind' | 'update'>;
@@ -397,6 +401,9 @@ export function buildHall(scene: THREE.Scene, renderer: THREE.WebGLRenderer): Ha
     get grade() {
       return venue!.grade;
     },
+    get accent() {
+      return venue!.accent ?? venue!.around[0];
+    },
     around: (now, lamps) => venue!.solids.around(now, lamps ? unseen : venue!.heads.reduce((all, _, i) => all | lampBit(i), unseen)),
     get day() {
       return venue!.day ?? false;
@@ -415,7 +422,8 @@ export function buildHall(scene: THREE.Scene, renderer: THREE.WebGLRenderer): Ha
       scene.add(group);
       const dark = lamplight.add(f, group);
       const leave = (): void => {
-        scene.remove(group);
+        // It may be in another scene by now: see `opening`.
+        group.removeFromParent();
         dark();
         f.geometry.dispose();
         f.few.dispose();
@@ -486,7 +494,7 @@ export function buildHall(scene: THREE.Scene, renderer: THREE.WebGLRenderer): Ha
       });
       // A camera can stand behind the glass of the court next door. From there it is only a hint, so that nothing bounces off thin air.
       for (const s of venue!.screens ?? []) {
-        s.fade(givesWay(s.at, s.side > 0 !== swapped ? eye.x : -eye.x, eye.y));
+        s.fade(givesWay(s.at, s.side > 0 !== swapped ? eye.x : -eye.x, eye.y, f.crew));
       }
       // From inside the court the end behind us can be looked at, and stands in nobody's way.
       venue!.ends.forEach((end, i) => {

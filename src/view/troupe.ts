@@ -368,6 +368,9 @@ export class Troupe {
         return { x: by.x + to.x - late.x, z: by.z + to.z - late.z };
       };
       c.strolls = walk !== null && walk.turned(seat, t);
+      // Until they have the ball they look out for it.
+      c.starts = seat === serverOf(film) && t < (film.strokes[0]?.at ?? Infinity) && !(bring?.flight?.to === seat && t < bring.flight.there);
+      c.shoulder = (film.over ? film.next?.server : serverOf(film)) === seat ? shoulderOf(seat, left, bring) : 0;
       const strolling = walk === null ? 0 : walk === after ? smooth((t - after.begins(seat)) / 0.6) : 1 - smooth((t - walk.ends(seat) + 0.7) / 0.7);
       // For a high five the racket hangs down as well, and it stays down when the next film takes over.
       const carry = Math.max(strolling, five && mine ? smooth((t - five.glad) / 0.5) : 0);
@@ -389,7 +392,10 @@ export class Troupe {
         const free = Math.min(AT_MOST, Math.hypot(x - a.wish.x, z - a.wish.z) / dt + CATCHES * Math.hypot(x - a.goal.x, z - a.goal.z));
         // Right behind the gate their stroke wants them a metre further at once. There they set off like people do.
         const calm = atGate(a.goal);
-        const most = calm > 0 ? Math.min(free, mix(AT_MOST, RUNS, calm), Math.max(a.pace, SETS_OFF) + GAINS * dt) : free;
+        // And nobody flies back in to be where the engine has them, unless they have a ball to hit there.
+        const hit = swings.reduce((k, s) => Math.min(k, Math.abs(s.t - t)), Infinity);
+        const fastest = mix(AT_MOST, RUNS, Math.max(calm, runsBackIn(film, seat, left, t) * smooth((hit - HURRIES.from) / (HURRIES.to - HURRIES.from))));
+        const most = Math.min(free, fastest, calm > 0 ? Math.max(a.pace, SETS_OFF) + GAINS * dt : Infinity);
         Object.assign(a.wish, { x, z });
         const was = a.out;
         ({ x, z, out: a.out } = towards(a.goal, was, { x, z }, out, -looks(seat), most * dt, a.room));
@@ -397,7 +403,7 @@ export class Troupe {
         const step = { x: x - a.goal.x, z: z - a.goal.z };
         a.pace = Math.hypot(step.x, step.z) / dt;
         Object.assign(a.goal, { x, z });
-        rounds(a.corner, step, swings.reduce((k, s) => Math.min(k, Math.abs(s.t - t)), Infinity), mix(AT_MOST, RUNS, calm), dt);
+        rounds(a.corner, step, hit, fastest, dt);
         x += a.corner.x;
         z += a.corner.z;
         const k = 1 - Math.exp(-28 * dt);
@@ -415,7 +421,7 @@ export class Troupe {
       c.mood = film.over && !mine ? (after ? smooth((t - after.begins(seat)) / 0.9) : 0) - 1 : 0;
       c.endAt = film.over ? film.over.at + 0.35 : Infinity;
       c.ball = loose;
-      const does = bring && handling(bring, seat, t, c, { s: a.puppet.size, left, ball: loose });
+      const does = bring && handling(bring, seat, t, c, { s: a.puppet.size, left, ball: loose, turn: a.puppet.wound });
       a.stoop = cut ? (does?.stoop ?? 0) : a.stoop + clamp((does?.stoop ?? 0) - a.stoop, -BENDS * dt, BENDS * dt);
       a.way = does?.way ?? a.way;
       a.full = cut ? (does?.full ?? 0) : a.full + clamp((does?.full ?? 0) - a.full, -BENDS * dt, BENDS * dt);
@@ -427,6 +433,8 @@ export class Troupe {
       c.fatigue = film.tired?.[seat] ?? 0;
       c.idle = walk !== null && c.carry > 0.97 && !c.does;
       c.front = undefined;
+      c.acts = null;
+      c.joy = undefined;
       c.them = between(film, seat, t);
       c.five = five && mine && { glad: five.glad, fist: five.fists[seat % 2]!, from: five.from, at: five.at, turn: mine.turn, first: five.first === seat, ...this.partners(seat, five.hands, five.rise) };
       const flew = a.puppet.feet?.map((f) => f.k >= 0);
@@ -448,6 +456,15 @@ export class Troupe {
     const same = mine.puppet.left === puppet.left;
     // A left and a right hand can only meet with both palms to the front, and nobody does that at the height of the chest.
     return { hands: { x, y: mix(low, high, RISE.tall) + (same ? rise : Math.max(rise, RISE.mixed)), z }, same, mate: { x: cue.x, y: dims.eyeY, z: cue.z } };
+  }
+
+  /** One of them does something outside any film: what is not in `does` is as for somebody who stands there and waits. `starts`: they weren't there a moment ago. */
+  act(seat: number, does: Partial<Cue>, clock: number, real: number, starts: boolean): void {
+    this.film = null;
+    this.t = clock;
+    const { figure, puppet, cue } = this.actors[seat]!;
+    perform(figure, puppet, cue, does, clock, real, starts);
+    this.drape(figure, real, starts);
   }
 
   /** One pair at the net, facing the camera; the other pair is out of the picture. A pair that is glad about it gives a high five now and then. */
@@ -472,7 +489,7 @@ export class Troupe {
       const moving = !starts && real > 0;
       Object.assign(c, {
         t: clock, x, z, vx: moving ? (x - c.x) / real : 0, vz: moving ? (z - c.z) / real : 0, splits: [], mood: glad ? 0 : mood, endAt: 0.7,
-        ball: eye, keen: true, grab: null, does: null, strolls: false, small: 0, carry: 0, relaxed: true, skill: 0, fatigue: 0, idle: !near && !five && clock > 1, front: seat < 2 ? Math.PI : 0, path: undefined, swings: [],
+        ball: eye, keen: true, grab: null, does: null, strolls: false, small: 0, carry: 0, relaxed: true, skill: 0, fatigue: 0, acts: null, joy: undefined, out: false, idle: !near && !five && clock > 1, front: seat < 2 ? Math.PI : 0, path: undefined, swings: [],
         five: five && stop ? { from: at - 0.7, at, turn: stop.turn, first: seat % 2 === 0, ...this.partners(seat, five.hands, RISE.won) } : null,
       });
       if (starts) a.puppet.reset();
@@ -501,6 +518,20 @@ export class Troupe {
   }
 }
 
+/** Poses a body that no film says anything about. */
+export function perform(figure: Figure, puppet: Puppet, cue: Cue, does: Partial<Cue>, clock: number, real: number, starts: boolean): void {
+  Object.assign(cue, {
+    t: clock, vx: 0, vz: 0, splits: [], mood: 0, endAt: Infinity, keen: true, grab: null, does: null, strolls: false, small: 0, runs: 0, carry: 0, relaxed: true, skill: 0, fatigue: 0,
+    idle: false, front: undefined, path: undefined, swings: [], five: null, out: false, acts: null, joy: undefined, comes: null, astride: null, past: null, ...does,
+  } satisfies Partial<Cue>);
+  if (starts) puppet.reset();
+  const { turn } = puppet;
+  puppet.advance(cue, real, real);
+  // Whoever faces a camera also does that during a swing.
+  if (cue.swings.length && cue.front !== undefined) puppet.turn = turn;
+  poseFigure(figure, puppet, cue);
+}
+
 /** How many seconds before a stroke a body knows about it. */
 const AHEAD = 1.4;
 
@@ -517,6 +548,16 @@ interface Near extends Swing {
   missed?: boolean;
 }
 
+/**
+ * Over which shoulder the next server would rather turn around: where the ball comes from when somebody gives it to them, and otherwise the one of the racket. Then they turn
+ * back to the net the other way, and the wind-up of the serve doesn't go on in the same direction.
+ */
+function shoulderOf(seat: number, left: boolean, bring: Bring | null): number {
+  const from = bring?.flight?.to === seat ? wrap(bring.flight.yaw + Math.PI - baseYaw(seat)) : 0;
+  return Math.abs(from) > FROM_SIDE ? Math.sign(from) : left ? 1 : -1;
+}
+/** From this many radians on a ball comes from the side, and nobody can catch it turned to the other one. */
+const FROM_SIDE = 0.9;
 /** Who serves in the first point of a film. */
 const serverOf = (film: Film): number => film.strokes[0]?.hitter ?? film.pending?.hitter ?? -1;
 
@@ -1019,6 +1060,12 @@ const SETS_OFF = 3;
 const RUNS = 7;
 /** 1 there and 0 a few steps further. */
 const atGate = (p: P2): number => 1 - smooth((Math.max(Math.abs(Math.abs(p.x) - HALF_WIDTH), Math.abs(p.z) - 1) - 1) / 1.5);
+/** 1 while somebody comes back in through the gate and right after that, and 0 the rest of the time. */
+const runsBackIn = (film: Film, seat: number, left: boolean, t: number): number =>
+  wayOf(film, seat, left).dashes.reduce((k, d) => (d.gate === null || d.out ? k : Math.max(k, smooth((t - d.from) / 0.2) * (1 - smooth((t - d.to - CATCHES_UP) / 0.4)))), 0);
+/** Seconds after that run in which they still catch up, and seconds from their own stroke in which they may do so as fast as it takes. */
+const CATCHES_UP = 0.5;
+const HURRIES = { from: 0.5, to: 1 } as const;
 /** Metres past the line of the fence, where there is one, from which a walk leads to the other side of it. */
 const BRUSHES = 0.3;
 /** Seconds before a hit in which a body starts to go the way of the take, and does so; and seconds after it in which that ends. */

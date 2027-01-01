@@ -23,11 +23,11 @@ const HINT = 0.75;
 /** Somebody who runs beside our court: how far from the middle they get at the most, and where to look at them. In metres. */
 const RUNS = 7.4;
 const CHEST = 1;
-/** How far a wall fades that stands `at` this far from the middle, for a camera that is so far `aside` and so `high`. */
-export function givesWay(at: number, aside: number, high: number): number {
+/** How far a wall fades that stands `at` this far from the middle, for a camera that is so far `aside` and so `high`. For the few seconds of the film crew (`all`) it is gone. */
+export function givesWay(at: number, aside: number, high: number, all = false): number {
   // Where it looks through the wall at them, or over it.
   const over = CHEST + ((high - CHEST) * (at - RUNS)) / Math.max(0.1, aside - RUNS);
-  return HINT * smooth((aside - at) / 0.6 + 1) * smooth(BACK_FENCE + 0.5 - over);
+  return (all ? 1 : HINT) * smooth((aside - at) / 0.6 + 1) * smooth(BACK_FENCE + 0.5 - over);
 }
 
 export interface NextDoor {

@@ -9,6 +9,7 @@ import { asSeen } from '../match/review.ts';
 import { rewind } from '../match/session.ts';
 import type { Names } from '../match/story.ts';
 import type { Position } from '../puzzles/types.ts';
+import { wide } from '../app/shape.ts';
 import { play, theDirector } from '../app/state.ts';
 import type { Tag } from '../view/director.ts';
 import { toScene } from '../view/space.ts';
@@ -68,7 +69,8 @@ export function showMoment({ position, names, mine, best, fine, light }: Shown):
   tags.push({ at: toScene(best.tx, best.ty), text: fine ? 'Your choice' : 'Better', tone: 'target', size: 1 });
   if (!fine && !close) tags.push({ at: toScene(mine.tx, mine.ty), text: 'Your choice', tone: 'note', size: 0.4 });
   d.setTags(tags);
-  d.setInsets(84, 292);
+  if (wide.peek()) d.setInsets(24, 24);
+  else d.setInsets(84, 292);
   return {
     seen: asSeen(rally),
     leave: () => {
