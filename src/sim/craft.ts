@@ -167,7 +167,7 @@ export const Rules = {
    */
   Unaided: 66,
   /** A fast ball that clips the tape goes on nearly as fast and hardly hops up, and whoever has to hit any ball that went another way soon after that is not set for it yet. See `TAPE.fast` and `Contact.shaken`. */
-  Skips: 70,
+  Skips: 67,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
 export const NOW: Rules = Rules.Skips;
