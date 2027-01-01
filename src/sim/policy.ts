@@ -21,7 +21,6 @@ import {
   POWER_OF,
   SPINS,
   caught,
-  dropsFrom,
   entryOf,
   flightTime,
   gapOf,
@@ -50,6 +49,7 @@ import {
   SWEET,
   straightBack,
   strays,
+  strokeAt,
   strokeOf,
   type Idea,
   type RiskSpec,
@@ -275,7 +275,7 @@ function judge(ctx: PointContext, team: number, c: Contact, s: Stroke, kind: Con
     return arc.inChance * (EVEN + (BEST_CASE - dug * (BEST_CASE - DUG) - EVEN) * down);
   }
   const land = Math.abs(ty);
-  foreseeReply(seats, foes, team, startX(c, spec.name), c.y, c.z, arc, tx, land, s.top * s.spin, ctx.physics.holds ? Math.hypot(s.top, s.side) * s.spin : 0, spread.aim / AIM_SIGMA, ctx.physics);
+  foreseeReply(seats, foes, team, startX(c, spec.name), c.y, c.z, arc, tx, land, s.top * s.spin, ctx.physics.holds ? Math.hypot(s.top, s.side) * s.spin : 0, spread.aim / AIM_SIGMA, ctx.physics, s.lent);
 
   const p = arc.inChance;
   const q = p * reply.reach * (1 - reply.dropped);
@@ -338,9 +338,18 @@ function judge(ctx: PointContext, team: number, c: Contact, s: Stroke, kind: Con
   if (ctx.rules >= Rules.Rise) v += overheadExtra(ctx.rules >= Rules.Hammer ? OVERHEADS : ctx.rules >= Rules.Home ? OVERHEADS_CALM : ctx.rules >= Rules.Viper ? OVERHEADS_HUNG : ctx.rules >= Rules.Pinned ? OVERHEADS_SELDOM : ctx.rules >= Rules.Between ? OVERHEADS_FREE : OVERHEADS_BEFORE, seats, spec.name, kind, Math.abs(c.y), (1 - c.unready) * (HAMMERS.includes(spec.name) ? ON_IT.easy + (1 - ON_IT.easy) * between(SWEET / s.most, ON_IT.usual, 1) : 1), land, foes[reply.who === first ? 0 : 1]);
   if (ctx.rules >= Rules.Patient && FAMILIES[spec.family] === 'drive') v += q * (PRESSES.worth * pressedOf(reply.kind, z, depth, reply.speed, s.heavy, CRAFT.pressed) + (spec.name === 'volley' ? PRESSES.back * between(depth, PRESSES.from, PRESSES.to) : 0));
   if (ctx.rules >= Rules.Home && isLob(spec) && reply.kind === Kind.Overhead) v -= q * PUNISHED.costs * (1 - between(reply.depth, PUNISHED.short, PUNISHED.deep)) * Math.max(0, 1 - seats[reply.who]!.green / PUNISHED.green);
+  if (s.lent > 0) v += spunHome(s);
   if (!c.strewn || kind !== Kind.Outside) return v;
   return isLob(spec) ? v + p * (ALONG.at + ALONG.on * tx * Math.sign(c.x)) : v - THROUGH;
 }
+
+/**
+ * What a kick is `worth` more that flies home with the spin of a boast on it (`LENT` in `shots.ts`), in full with `all` rad/s of that. It goes so high over the net that nobody who runs in gets to it, and one over the side they still fetch: at level 0 the first wins
+ * 94 points in 100 and the second 65, and they thought that there was nothing between them.
+ */
+export const SPUN = { worth: 0.1, all: 90 };
+/** That for the option in `arc` and `reply`. */
+const spunHome = (s: Stroke): number => SPUN.worth * Math.min(1, s.lent / SPUN.all) * arc.inChance * reply.home;
 
 /**
  * And what a lob costs that somebody strong takes close enough to the net to smash it home or out, in full up to `short` metres from it and nothing from `deep` on. Nobody as `green` as this does that often.
@@ -549,7 +558,7 @@ function firstLook(r: Rally, ch: Choice): number {
   const team = teamOf(r.hitter);
   const c = r.contacts[ch.contact]!;
   foresee(r, team, c.t);
-  strokeOf(seat.skills, ch, stroke, dropsFrom(c));
+  strokeAt(seat.skills, ch, c, stroke);
   const ty = comesDown(c, stroke, ch.ty);
   weighArc(c, stroke, ch.tx, ty, strainOf(r, seat, ch.tx));
   return judge(r.ctx, team, c, stroke, ch.contact, ch.tx, ty);
@@ -592,6 +601,7 @@ function rather(r: Rally, c: Contact, spec: ShotSpec, power: number): number {
   if (c.kind === Kind.Overhead && HAMMERS.includes(spec.name)) by += SHARP.hammer * (nobodyBack ? FAKE.hammer : 1) * (1 + SHARP.full * power) * (1 - c.unready) * (1 - between(Math.abs(c.y), ON_IT.near, ON_IT.far));
   if (c.kind === Kind.Ground || c.kind === Kind.Glass || c.kind === Kind.High) by -= SHARP.leaves * easyOf(r);
   if (spec === SHOT_SPECS.volley && c.kind === Kind.Volley) by += SHARP.punch * power * easyOf(r);
+  if (stroke.lent > 0) by += spunHome(stroke);
   return by;
 }
 /** How easy the volley is that somebody at the net lets go by when they take this ball after the bounce, from 0 to 1. */
@@ -827,7 +837,6 @@ export function decide(r: Rally, out: Choice, habit: Habit | null = null): Choic
     const rush = k === Kind.Ground && depth > 6.8 && r.contacts[Kind.Glass]!.ok ? mind.rush : 0;
     const moment = rush - WAIT_AND_SEE * c.gamble + noise * 0.6 * rng.tri() + (manner ? fondOf(manner, c) : 0);
     const shots = legalShots(c, r.isReturn);
-    const soft = dropsFrom(c);
     for (let s = 0; s < shots.length; s++) {
       const spec = shots[s]!;
       if (habit?.shots && !habit.shots.includes(spec)) continue;
@@ -838,7 +847,7 @@ export function decide(r: Rally, out: Choice, habit: Habit | null = null): Choic
         const idea = ideas[n]!;
         // Whoever knows only one way to hit has one kind of volley.
         if (only !== undefined && n > 0) break;
-        strokeOf(seat.skills, only !== undefined ? { ...idea, power: only } : manner ? { ...idea, spin: spinOf(manner, idea.shot, idea.spin!) } : idea, stroke, soft);
+        strokeAt(seat.skills, only !== undefined ? { ...idea, power: only } : manner ? { ...idea, spin: spinOf(manner, idea.shot, idea.spin!) } : idea, c, stroke);
         const strain = strainOf(r, seat, 0);
         const taste = seat.taste[idea.as.id]! + shotNoise[idea.as.id]! + moment;
         const { targets } = idea;
@@ -933,7 +942,7 @@ export function decide(r: Rally, out: Choice, habit: Habit | null = null): Choic
     const weigh = (power: number, spin: number): number => {
       swing.power = power;
       swing.spin = spin;
-      strokeOf(seat.skills, swing, stroke, dropsFrom(c));
+      strokeAt(seat.skills, swing, c, stroke);
       const lands = comesDown(c, stroke, ty);
       weighArc(c, stroke, tx, lands, strain);
       const daring = power > from! ? mind.bold : power < from! ? -mind.bold * 0.5 : 0;

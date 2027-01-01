@@ -185,7 +185,8 @@ describe('running along', () => {
   });
 
   test('a point that is played again shows everybody where they were, also when somebody chose another way to take the ball', () => {
-    const at = (film: Film): unknown[] => film.strokes.map((x) => [x.at, x.hitter, x.shot, x.after.map((b) => [b.x, b.y, b.tx, b.ty])]);
+    const at = (film: Film): unknown[] => film.strokes.map((x) => [x.at, x.hitter, x.shot, // A save doesn't know -0.
+      x.after.map((b) => [b.x, b.y, b.tx, b.ty].map((v) => v + 0))]);
     let points = 0;
     for (const seed of [7, 8, 9]) {
       whole(seed, seed % 2, restless(seed, 0.5), undefined, (x) => {

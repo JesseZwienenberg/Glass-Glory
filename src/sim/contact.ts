@@ -380,6 +380,8 @@ export class Contact {
   /** How little pace it brings that a stroke can use, 0 to 1, and how much weaker the side is that they hit it on, 0 on the forehand: see `UNAIDED` in `shots.ts`; filled in by `gauge`. */
   dead = 0;
   weak = 0;
+  /** What goes off everything that they hit it harder than usual on the backhand, at the height of the hip: see `UNAIDED.backhand`. */
+  limp = 0;
   /** The chance that this ball never came: it has been to the wire of the fence, and that could have held it. */
   gamble = 0;
   /** Outside the court: when they set off for it, in seconds after the hit, and where across the court they expected it off the glass until then. */
@@ -409,6 +411,8 @@ export class Contact {
   stops = false;
   /** See `Flight.guarded`. */
   guarded = false;
+  /** Topspin that a boast already has for whoever kicks it back, in rad/s: see `LENT` in `shots.ts`. Nothing for any other ball. */
+  lent = 0;
   /** What makes this ball hard for this player; filled in by `gauge` in shots.ts. */
   trouble = 1;
   paceTrouble = 0;
@@ -489,6 +493,7 @@ export class Contact {
     this.loaded = o.loaded;
     this.dead = o.dead;
     this.weak = o.weak;
+    this.limp = o.limp;
     this.gamble = o.gamble;
     this.off = o.off;
     this.alongX = o.alongX;
@@ -505,6 +510,7 @@ export class Contact {
     this.braced = o.braced;
     this.stops = o.stops;
     this.guarded = o.guarded;
+    this.lent = o.lent;
     this.trouble = o.trouble;
     this.paceTrouble = o.paceTrouble;
     this.room = o.room;
@@ -989,6 +995,7 @@ export function findContacts(
     c.wx = f.wx[stage]!;
     c.wy = f.wy[stage]!;
     c.wz = f.wz[stage]!;
+    c.lent = f.boasted ? Math.max(0, c.wx * back) : 0;
     c.walls = stage > 1 ? stage - 1 : 0;
     c.bounced = stage > 0;
     c.served = fromStage > 0;

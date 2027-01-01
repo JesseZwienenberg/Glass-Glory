@@ -174,6 +174,12 @@ export const Rules = {
   Rushes: 69,
   /** An overhead that is no real chance to score is one to keep the net with, and most of all a víbora across the court: see `CROSS`. */
   Crossed: 70,
+  /** A ball that they would have missed more often comes back after all, but weakly: high over the net, or as a short lob. See `KEPT` in `weak.ts`. */
+  Kept: 71,
+  /** A ball that comes off somebody's own back glass already turns the way that a kick smash turns it, so a kick after a boast has a lot more topspin: see `LENT`. */
+  Lent: 72,
+  /** The turf takes some of the slice off a flat ball, so it is a little longer in play after the glass and somebody who has been passed can just get to it: see `WEARS`. And a harder swing gives a backhand less on a slow ball at the height of the hip: see `UNAIDED`. */
+  Wears: 74,
   /**
    * Somebody who sees that a ball is just too far for a last long step throws themselves at it now and then, and whoever has flair hits a low one between their legs with their face to the net:
    * see `DIVES` and `FRONT` in `contact.ts`.

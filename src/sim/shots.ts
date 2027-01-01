@@ -389,13 +389,17 @@ export interface Stroke {
   drive: number;
   /** How much of a soft ball it is, that has to come down at the feet of whoever is at the net, from 0 for a drive at the usual power to 1. */
   gentle: number;
+  /** How much of everything there is goes into the swing on top of the usual one, from 0 to 1. */
+  daring: number;
+  /** How much of `top` the ball had already, in rad/s as it leaves the racket: see `LENT`. */
+  lent: number;
   /** See `ShotSpec.rough`. */
   rough: readonly [number, number, number];
 }
 /** Every other stroke. */
 const FINE = [1, 1, 1] as const;
 
-export const newStroke = (): Stroke => ({ spec: SHOT_SPECS.ground, pace: 0, margin: 0, apex: 0, spread: 1, absorb: 1, top: 0, side: 0, spin: 1, pull: 0, read: 1, recovery: 0, dip: 0, wobble: 1, heavy: 0, hand: 0, most: Infinity, far: 0, through: 0, extra: 0, over: 0, cut: 0, drive: 0, gentle: 0, rough: FINE });
+export const newStroke = (): Stroke => ({ spec: SHOT_SPECS.ground, pace: 0, margin: 0, apex: 0, spread: 1, absorb: 1, top: 0, side: 0, spin: 1, pull: 0, read: 1, recovery: 0, dip: 0, wobble: 1, heavy: 0, hand: 0, most: Infinity, far: 0, through: 0, extra: 0, over: 0, cut: 0, drive: 0, gentle: 0, daring: 0, lent: 0, rough: FINE });
 
 /** What this swing becomes in these hands. `soft` says whether a drive with hardly any power is a drop shot, see `dropsFrom`. */
 export function strokeOf(k: Skills, ch: Swing, out: Stroke = newStroke(), soft = false): Stroke {
@@ -440,6 +444,26 @@ export function strokeOf(k: Skills, ch: Swing, out: Stroke = newStroke(), soft =
   out.heavy = Math.max(LIGHTEST, HEAVY * out.spin * (Math.hypot(out.top, out.side) - Math.hypot(d.top, d.side) * d.usual - d.least * (1 - d.usual)));
   if (ch.shot === 'sidewall') out.heavy += GRIPPED;
   if (ch.shot === 'smash' && more > 0 && k.rules >= Rules.Rolled) roll(k, ch, more / (1 - d.usual), out);
+  out.daring = Math.max(0, ch.power ?? POWER_OF[ch.risk]);
+  return out;
+}
+
+/**
+ * A boast gets its spin from the hitter's own back glass (Jesse: "after a backwall boost, a following kick smash should have a lot of added topspin because of the spin that is already on the ball"). The ball goes up that glass, so the glass turns it backwards,
+ * about 220 rad/s, and seen from the net that is just the way that a kick turns it: whoever brushes up the back of it doesn't have to stop that spin first. This `share` of it comes on top of what they give the ball themselves. A flat smash goes straight
+ * through it and gets none of it (`none`, its topspin in rad/s), and from the lightest kick on it is `all` of that.
+ */
+export const LENT = { share: 0.5, none: SPINS.smash.usual * SPINS.smash.top, all: SPINS.kick.least };
+
+/** What this swing becomes in these hands with this very ball: `strokeOf`, a drive that is so soft that it is a drop shot from here, and the spin that the ball has already. */
+export function strokeAt(k: Skills, ch: Swing, c: Contact, out: Stroke = newStroke()): Stroke {
+  strokeOf(k, ch, out, dropsFrom(c));
+  if (c.lent > 0 && smashed(ch.shot)) {
+    out.lent = LENT.share * c.lent * unit((out.top - LENT.none) / (LENT.all - LENT.none));
+    out.top += out.lent / out.spin;
+    out.pull = out.top * out.spin;
+    out.heavy += HEAVY * out.lent;
+  }
   return out;
 }
 
@@ -500,6 +524,8 @@ export function plainStroke(k: Skills, spec: ShotSpec, swing: RiskSpec, out: Str
   out.cut = 0;
   out.drive = 0;
   out.gentle = spec.name === 'chiquita' || spec.name === 'drop' ? 1 : 0;
+  out.daring = 0;
+  out.lent = 0;
   out.rough = spec.rough ?? FINE;
   return out;
 }
@@ -546,6 +572,7 @@ function punchOf(skills: Skills, power: number, nerve: number, out: Stroke): voi
   out.far = dialsOf(skills.rules).far.less.volley ?? 0;
   out.through = 0;
   out.gentle = 0;
+  out.lent = 0;
   out.over = 0;
   out.extra = Math.max(0, 1 - (skills.pace[SHOT_SPECS.volley.id]! * punches[2]!.pace) / out.pace);
   out.rough = FINE;
@@ -845,6 +872,7 @@ export function gauge(p: SimPlayer, c: Contact, rules: Rules = NOW): Contact {
   if (rules >= Rules.Hammer && c.kind === Kind.Overhead) c.loaded = (rules >= Rules.Returns ? LOADED.more : LOADED.before) * (Math.max(0, 1 - green / LOADED.green) * (1 - c.unready));
   if (rules >= Rules.Unaided && (c.kind === Kind.Ground || c.kind === Kind.Glass || c.kind === Kind.High)) {
     c.dead = deadOf(c);
+    c.limp = rules >= Rules.Wears ? UNAIDED.backhand[1] : UNAIDED.before;
     c.weak = c.forehand ? 0 : Math.min(UNAIDED.weak[1], Math.max(UNAIDED.weak[0], 1 + UNAIDED.gap * (gapOf(p, qualitiesOf(p, rules)) - UNAIDED.usual)));
   }
   if (c.flair) m *= signed(c, c.flair);
@@ -1057,7 +1085,7 @@ const HIGH_BACKHAND = 0.78;
  * less gives nothing, and one that comes at `to` gives back the share `gives` of the loss. Off the back glass it goes the same way as the stroke, so there it never gives anything.
  *
  * Every pair is what goes off the usual pace, and what goes off everything that they hit it harder than that. On the forehand there is a full swing in any ball, `forehand`, and for a bajada from `above` on, where it is hit down from
- * over the shoulder; `level` is what goes off that further down. On the backhand it depends on the height: `backhand` up to the first height of `hip`, `chest` from the second one up, where a one-handed arm has the least. There a
+ * over the shoulder; `level` is what goes off that further down. On the backhand it depends on the height: `backhand` up to the first height of `hip` (of a harder swing only `before` in points from before `Rules.Wears`), `chest` from the second one up, where a one-handed arm has the least. There a
  * bajada is a high drive with hardly more behind it, so `flat` of what it is faster than a drive is gone as well. A ball of `push` m/s takes no arm at all, so nothing goes off that, and the first of a pair counts in full from `swung`.
  *
  * Whoever has a bigger gap between the two sides than `usual` loses more, `gap` times as much for every point of it, and a player with a good backhand less, but never less or more than the two of `weak`. And a bit of what a harder
@@ -1066,7 +1094,7 @@ const HIGH_BACKHAND = 0.78;
 export const UNAIDED = {
   from: 5, to: 12, gives: 0.7,
   forehand: [0, 0.12], level: [0.08, 0.3], above: 1.9,
-  backhand: [0.05, 0.5], chest: [0.18, 0.75], hip: [0.85, 1.2], flat: 0.8, push: 9, swung: 18,
+  backhand: [0.05, 0.7], before: 0.5, chest: [0.18, 0.75], hip: [0.85, 1.2], flat: 0.8, push: 9, swung: 18,
   gap: 1.2, usual: 0.2, weak: [0.6, 1.3], most: 0.85,
 } as const;
 
@@ -1087,7 +1115,7 @@ export function lacking(c: Contact, shot: Shot, i: 0 | 1): number {
   if (c.dead === 0 || !swings(shot)) return 0;
   const { forehand, level, above, backhand, chest, hip, most } = UNAIDED;
   if (c.forehand) return c.dead * mix(forehand[i], level[i], shot === 'bajada' ? Math.min(1, Math.max(0, (above - c.z) / (above - BAJADA_FROM))) : 0);
-  return Math.min(most, c.dead * c.weak * mix(backhand[i], chest[i], Math.min(1, Math.max(0, (c.z - hip[0]) / (hip[1] - hip[0])))));
+  return Math.min(most, c.dead * c.weak * mix(i ? c.limp : backhand[0], chest[i], Math.min(1, Math.max(0, (c.z - hip[0]) / (hip[1] - hip[0])))));
 }
 /** Outside they come running, and hit it as they pass it. */
 const ON_THE_RUN = 0.75;
@@ -1261,6 +1289,7 @@ export function solveLaunch(ph: Physics, s: Stroke, c: Contact, time: number, tx
   l.x = c.x;
   l.y = c.y;
   l.z = c.z;
+  l.lent = s.lent;
   const dx = tx - c.x;
   const dy = ty - c.y;
   if (s.spec.name === 'boast') {

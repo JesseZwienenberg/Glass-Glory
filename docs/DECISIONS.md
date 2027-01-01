@@ -925,6 +925,13 @@ One line each: what was chosen, and why.
 - **They also step aside for a ball that flies on after the point** (found by the tester): letting it bounce off them would need the engine or a second way of the ball for every body, and stepping aside is what people do. A slow ball at their feet may touch a shoe.
 - **A low ball right beside the body may still end at their own knee** (5 of 1,570 balls): to repair that everybody would have to stand differently for every low ball.
 
+## A slice that is a tad weaker (1 January)
+
+- **The turf takes some of the slice off, instead of less slice on the racket** (`WEARS` in `physics.ts`; Jesse: "make it just a tad little weaker", because balls went past people who should "just barely be able to reach it"): with less slice from the racket the ball would also fly and bounce differently, and the dial would promise something that nobody gets. This way it stays as low and comes off the glass as fast as Jesse asked on 29 December, and only the time until it is down changes.
+- **55% of it**: 35% lets them reach 2 in 10 of the balls that nobody got to, and nobody would notice; with 70% it is 4 in 10, and Jesse asked for a tad.
+- **Only off a ball that comes in flat, whoever hit it and with what**: those are the ones that go past people, and a ball that slides over the turf is the one that loses its spin there. With the same for every ball a bandeja came off the glass 15 centimetres higher, and Jesse wants that one low.
+- **The backhand at the height of the hip goes along under the same number** (`UNAIDED.before`): a small repair after the test of `Rules.Unaided`, and a number of its own would have waited in the same line for nothing.
+
 ## Traits and stats (31 December)
 
 - **Traits have no price** (Jesse): what a trait is worth comes off everything somebody can do alike. A price on one thing would make every Wall bad in attack, and that is what Tame is for.
@@ -979,3 +986,23 @@ One line each: what was chosen, and why.
 - **Whoever dives lies there for a while, and the partner covers** (`CRAFT.dive.down`): in the picture it takes a second and a half to get up, and a player who is back at once would glide over the floor.
 - **A dive only gets a replay when the ball came back**: one that ends in the net is a lost point, and Jesse wants to see cool moments.
 - **The older points and the puzzles are decided as they were**: the front tweener is the last in the list of shots, and the chance that computer players draw for every shot leaves it out (`MISJUDGED`).
+
+## Fewer mistakes on difficult balls (1 January)
+
+- **A miss becomes a weak ball instead of the spread getting smaller** (`weak.ts`): with a smaller spread a difficult ball would come back as well as an easy one, and then pressure is worth nothing. This way it still loses the point, one ball later.
+- **It is decided on the ball that goes wrong, and not by another kind of error**: only that makes "half of the misses" a dial of its own, and leaves every ball that was good exactly where it was.
+- **Level 0 the most, level 8 half as much**: Jesse saw it most at level 0, and a beginner should miss. Per stroke it is still a third less at 7.6, because Jesse sees it there "a bit" too.
+- **An easy ball that goes wrong comes back less often than a difficult one** (4 and 7 in 10): there it is a mistake and not trouble. But it does happen, because Jesse asked for fewer mistakes as a whole.
+- **Computer players don't know about it when they choose**: with it they took more risks and lost to the same pair without it.
+- **"Safe" doesn't count weak balls, the chance to land in does**: a shot that comes back as a gift isn't a safe one.
+- **The ring stays what it was**: it shows where the shot goes when it goes well, and a second ring for the weak balls would make the screen fuller.
+- **The AI was not trained again**: the physics and what it sees are the same, and the one thing it could learn from these balls, taking more risks, made it lose when that was tried.
+
+## The spin of a boast (1 January)
+
+- **Only a smash with topspin uses it** (`LENT`, `Rules.Lent`), not a víbora, a bandeja or a rulo: Jesse asked for the kick, and a shot with slice would have to stop that spin first.
+- **Only after a boast off the back glass**, although a sliced volley or lob has a bit of the same spin: with that every smash in the game would be worth something else, and nobody asked for it.
+- **It costs nothing**, no speed and no accuracy: the spin is on the ball already, so there is no extra work in it.
+- **It shows in what the ball does at the glass** and not only in the number: a kick had all the topspin that the glass minds already, so without `KICK.lent` a third more of it did next to nothing.
+- **The words say it, and no new button**: with such a ball the line under the bar names the spin of their boast, also for a flat smash that leaves it unused.
+- **The weights of the AI were not trained again**: one ball in a hundred is another one, and new weights lost every time that they met the old ones. What they misjudged about it is one number (`SPUN`).

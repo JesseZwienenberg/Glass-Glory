@@ -6,7 +6,7 @@ import { seatOf, type Seat } from '../sim/context.ts';
 import { timeToReach } from '../sim/movement.ts';
 import { surpriseOf } from '../sim/preview.ts';
 import { strainOf, type Choice, type Rally } from '../sim/rally.ts';
-import { SHOT_SPECS, dropsFrom, gauge, legalShots, paceOf, spreadFactor, strokeOf } from '../sim/shots.ts';
+import { SHOT_SPECS, gauge, legalShots, paceOf, spreadFactor, strokeAt } from '../sim/shots.ts';
 import { powerOf, spinOf } from './options.ts';
 
 export interface AtWork {
@@ -58,7 +58,7 @@ function effectOf(r: Rally, s: Seat, ch: Choice, me: Seat): Effect {
   const time = serve ? 1 : c.slack + step + needs(me) - needs(s);
   c.slack = c.lunge > 0 ? 0 : Math.max(0, time);
   gauge(s.player, c, r.ctx.rules);
-  const stroke = strokeOf(s.skills, ch, undefined, dropsFrom(c));
+  const stroke = strokeAt(s.skills, ch, c);
   return {
     spread: spreadFactor(stroke, c, strainOf(r, s, ch.tx), ch.tx, ch.ty), pace: paceOf(stroke, c), spin: stroke.top || stroke.side ? stroke.spin : 1,
     read: stroke.read * surpriseOf(r, ch, s.flair?.habits ?? 1), recovery: stroke.recovery, loft: ch.shot === 'lob' ? (s.flair?.loft ?? 1) : 1,

@@ -11,7 +11,7 @@ import { BALL_RADIUS, End, Ev, Flight, NORMAL_CONDITIONS, TAPE, physicsOf, simul
 import { decide } from '../src/sim/policy.ts';
 import { newChoice } from '../src/sim/rally.ts';
 import { Rng, hash } from '../src/sim/rng.ts';
-import { FOOLED } from '../src/sim/shots.ts';
+import { FOOLED, intoNet } from '../src/sim/shots.ts';
 import { setupFor } from './helpers.ts';
 
 /**
@@ -171,7 +171,8 @@ describe('in a match', () => {
     let fell = 0;
     let won = 0;
     for (const { film, i, s } of clipped.flat()) {
-      if (i < film.strokes.length - 1) continue;
+      // Somebody who plays it into the net from the other side has lines of their own.
+      if (i < film.strokes.length - 1 || intoNet(s.contact, s.shot)) continue;
       const { shout, line } = endingOf(film, names);
       const finish = finishOf(film);
       // One from outside the court, hit against the other side of the net, isn't told as a ball that drops back.
