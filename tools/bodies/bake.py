@@ -364,21 +364,26 @@ def head_of(who, bones, shirt, joints, low=None):
     return whole
 
 
-def with_moods(folder, who, face, make):
-    """A head as `make` cuts it out of somebody, with the face that they have at rest, and in `moods` how far every corner goes for each mood."""
+def with_moods(folder, who, face, make, at=None):
+    """A head as `make` cuts it out of somebody, with the face that they have at rest, and in `moods` how far every corner goes for each mood.
+    `at` is where everything was before the head got another shape, when that isn't the same on both sides."""
+    at = who.pos if at is None else at
     ways = np.load(folder / f"{face['who']}-moods.npz")
     # Some expressions of the library go further on one side, and that makes a smirk of a smile: both sides get the middle of the two.
     # The lips touch: which way a corner looks tells the one from the other.
-    a, b, c = (who.pos[who.tri[:, i]] for i in range(3))
-    looks = np.zeros_like(who.pos)
+    a, b, c = (at[who.tri[:, i]] for i in range(3))
+    looks = np.zeros_like(at)
     for i in range(3):
         np.add.at(looks, who.tri[:, i], np.cross(b - a, c - a))
-    d, twin = cKDTree(np.hstack([who.pos, 0.1 * unit(looks)])).query(np.hstack([who.pos, 0.1 * unit(looks)]) * [-1, 1, 1, -1, 1, 1])
+    d, twin = cKDTree(np.hstack([at, 0.1 * unit(looks)])).query(np.hstack([at, 0.1 * unit(looks)]) * [-1, 1, 1, -1, 1, 1])
     even = lambda go: np.where(d[:, None] < 0.06, (go + go[twin] * [-1, 1, 1]) / 2, go)
     of = lambda mix: even(sum(much * ways[k] for k, much in mix.items()))
     rest = of({**REST, **face.get('rest', {})})
     # Whoever smiles more at rest has less to go: a full smile is as wide for everybody.
-    ways_ = [of(MOODS[k]) - (rest - of(REST) if k == 'joy' else 0) for k in MOODS]
+    ways_ = [of({**MOODS[k], **face.get(k, {})}) - (rest - of(REST) if k == 'joy' else 0) for k in MOODS]
+    if face.get('smile'):
+        # Somebody whose own smile was measured.
+        ways_[0] = even(face['smile'](rest, ways_[0]))
     bones = who.w.shape[1]
     # As if they were bones, so that they go along with every cut.
     who.w = np.concatenate([who.w, rest, *ways_], 1)

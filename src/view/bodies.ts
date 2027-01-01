@@ -5,6 +5,7 @@
  */
 import crowdUrl from './bodies/crowd.webp';
 import dataUrl from './bodies/bodies.bin?url';
+import proList from './bodies/pros/pros.json';
 import movesUrl from './bodies/moves.bin?url';
 import edgeUrl from './bodies/edge.webp';
 import foldsUrl from './bodies/folds.webp';
@@ -118,11 +119,105 @@ export async function picture(url: string): Promise<ImageBitmap> {
   return createImageBitmap(await r.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
 }
 
-const FACES = import.meta.glob<string>('./bodies/faces/*.webp', { eager: true, query: '?url', import: 'default' });
+const FACES = import.meta.glob<string>(['./bodies/faces/*.webp', './bodies/pros/*.webp', './bodies/pros/*.bin'], { eager: true, query: '?url', import: 'default' });
+const urlOf = (face: string, end: string): string => FACES[`./bodies/${isPro(face) ? 'pros' : 'faces'}/${face}${end}`]!;
 
+type Pictures = [ImageBitmap, ImageBitmap, ImageBitmap];
+/** Pictures of professionals that came in with their head, until they are used. */
+const early = new Map<string, Pictures>();
 /** The picture of a face, where its hair is, and its relief. They are fetched when somebody with that face comes on court. */
-export const facePictures = (face: string): Promise<[ImageBitmap, ImageBitmap, ImageBitmap]> =>
-  Promise.all([picture(FACES[`./bodies/faces/${face}.webp`]!), picture(FACES[`./bodies/faces/${face}-hair.webp`]!), picture(FACES[`./bodies/faces/${face}-folds.webp`]!)]);
+export async function facePictures(face: string): Promise<Pictures> {
+  const had = early.get(face);
+  early.delete(face);
+  return had ?? Promise.all([picture(urlOf(face, '.webp')), picture(urlOf(face, '-hair.webp')), picture(urlOf(face, '-folds.webp'))]);
+}
+
+/**
+ * The professionals each have a head of their own, that nobody else ever gets: `tools/bodies/likeness.py` makes them. Forty more heads would make the file with the bodies
+ * twice as large for everybody, so each is in a small file that is fetched when somebody needs it.
+ */
+export const PROS = proList as unknown as Readonly<Record<string, Face>>;
+export const isPro = (face: string): boolean => face in PROS;
+
+/** What is known about a face, also about one of a professional. */
+export const infoOf = (face: string): Face | undefined => bodies().faces[face] ?? PROS[face];
+
+/** A head in a file of its own. Its corners are counted from 0. */
+interface RawHead extends Record<'pos' | 'uv' | 'bone' | 'weight' | 'fade' | 'light' | 'weld', number> {
+  n: number; size: number; tri: [number, number]; few: [number, number]; moods: Record<Mood, { at: number; size: number }>;
+}
+/** The body of a man or a woman with only the head of this professional on it. */
+const heads = new Map<string, Baked>();
+
+function joined(body: Baked, face: string, file: ArrayBuffer): Baked {
+  const long = new DataView(file).getUint32(0, true);
+  const h = JSON.parse(new TextDecoder().decode(new Uint8Array(file, 4, long))) as RawHead;
+  const start = 4 + long;
+  const parts = Object.entries(body.parts).filter(([name]) => !name.startsWith('head-'));
+  const count = (k: 'tri' | 'few' | 'crowd'): number => Math.max(...parts.map(([, p]) => p[k][0] + p[k][1]));
+  // The heads are the last of the corners.
+  const first = Math.max(...parts.map(([, p]) => p.at + p.n));
+  const after = <T extends Uint8Array | Uint16Array | Int16Array>(own: T, more: T, each: number): T => {
+    const out = new (own.constructor as new (n: number) => T)(each * (first + h.n));
+    out.set(own.subarray(0, each * first));
+    out.set(more, each * first);
+    return out;
+  };
+  const u16 = (at: number, n: number): Uint16Array => new Uint16Array(file, start + at, n);
+  const u8 = (at: number, n: number): Uint8Array => new Uint8Array(file, start + at, n);
+  const triangles = (own: Uint16Array, n: number, [at, more]: [number, number]): Uint16Array => {
+    const out = new Uint16Array(n + more);
+    out.set(own.subarray(0, n));
+    out.set(u16(at, more).map((i) => i + first), n);
+    return out;
+  };
+  const way = ({ at, size }: { at: number; size: number }): Way => ({ from: first, n: h.n, at: new Int8Array(file, start + at, 3 * h.n), size });
+  const welds = 1 + body.weld.subarray(0, first).reduce((a, b) => Math.max(a, b), 0);
+  return {
+    ...body, n: first + h.n,
+    parts: { ...Object.fromEntries(parts), [`head-${face}`]: { stuff: STUFF.head, at: first, n: h.n, tri: [count('tri'), h.tri[1]], few: [count('few'), h.few[1]], crowd: [count('crowd'), 0] } },
+    moods: { joy: way(h.moods.joy), strain: way(h.moods.strain) },
+    pos: after(body.pos, new Int16Array(file, start + h.pos, 3 * h.n).map((v) => Math.round((v * h.size) / body.size)), 3),
+    uv: after(body.uv, u16(h.uv, 2 * h.n), 2), bone: after(body.bone, u8(h.bone, 4 * h.n), 4), weight: after(body.weight, u8(h.weight, 4 * h.n), 4),
+    fade: after(body.fade, u8(h.fade, h.n), 1), light: after(body.light, u8(h.light, h.n), 1), weld: after(body.weld, u16(h.weld, h.n).map((w) => w + welds), 1),
+    tri: triangles(body.tri, count('tri'), h.tri), few: triangles(body.few, count('few'), h.few),
+  };
+}
+
+/** Takes the contents of the file with the head of a professional: for the tests as well. */
+export async function useHead(face: string, packed: Blob): Promise<void> {
+  const file = await new Response(packed.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+  heads.set(face, joined(face[0] === 'w' ? bodies().woman : bodies().man, face, file));
+}
+
+/** Whether there is a head to put on a body: everybody's is, but that of a professional has to be fetched. */
+export const hasHead = (face: string): boolean => face in bodies().faces || heads.has(face);
+
+/** The body that has this head on it. */
+export const bodyWith = (face: string, woman: boolean): Baked => heads.get(face) ?? (woman ? bodies().woman : bodies().man);
+
+const coming = new Map<string, Promise<boolean>>();
+/** Fetches the heads that aren't there yet. True when at least one came in. */
+export async function fetchHeads(faces: readonly (string | undefined)[]): Promise<boolean> {
+  const missing = faces.filter((f): f is string => f !== undefined && isPro(f) && !heads.has(f));
+  const get = async (face: string): Promise<boolean> => {
+    // The pictures come along, or there would be somebody without a face for a moment.
+    const [r, seen] = await Promise.all([fetch(urlOf(face, '.bin')), facePictures(face).catch(() => null)]);
+    if (!r.ok) return false;
+    await useHead(face, await r.blob());
+    if (seen) early.set(face, seen);
+    return true;
+  };
+  const all = await Promise.all(missing.map((face) => {
+    const had = coming.get(face);
+    if (had) return had;
+    // Twice, because the connection may be gone for a moment. After that they keep the face that looks most like it.
+    const now = get(face).catch(() => get(face)).catch(() => false).finally(() => coming.delete(face));
+    coming.set(face, now);
+    return now;
+  }));
+  return all.some(Boolean);
+}
 
 /** Has to be done before anybody goes on court. */
 export async function loadBodies(): Promise<void> {

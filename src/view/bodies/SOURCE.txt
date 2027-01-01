@@ -1,8 +1,10 @@
 The players and the people who watch are made from the Microsoft Rocketbox avatar library, people who were photographed all around:
 https://github.com/microsoft/Microsoft-Rocketbox (commit 0943055db6ec570bcef9f2c8b41c9e5467c808f9).
 Licence: MIT, Copyright (c) 2020 Microsoft. The notice has to come along with every copy: it is in public/LICENSES.txt, which the site has too.
-Who was taken, and for which face, is in tools/bodies/people.py. How they walk, run and wait (src/view/gaits.ts) comes from the animations of
-the same library.
+Who was taken, and for which face, is in tools/bodies/people.py, and for the forty professionals in tools/bodies/likenesses.py.
+The face of Ale Galán (pros/m-galan.*) was made from photos as well; who took those, and their licence, is in public/LICENSES.txt. The shape of a few others (`made` in likenesses.py) was
+measured on photos too, but their skin is mixed out of the library, so nothing of a photo is in it. No photo was used for the rest.
+How they walk, run and wait (src/view/gaits.ts) comes from the animations of the same library.
 
 Changed: heads, arms, legs, hands and shoes of several people sewn to one man and one woman, a shirt with a collar of our own, wider shorts, the
 skirt is our own; a picture of where hair, beard and scalp are, so that hair can get another colour; clothes without a colour;
@@ -27,6 +29,8 @@ Make the files again:
      Only the hands again, around the handle and as a fist (4 seconds):  python3 tools/bodies/grip.py /tmp/bodies-raw
   4. With numpy and scipy:  python3 tools/bodies/moves.py <the folder 100STYLE> <the folder with vp0, vp1 and so on> /tmp/runs.npz
   5. How seven kinds of people walk and stand (src/view/manners.ts):  python3 tools/bodies/manners.py <the folder 100STYLE>
+  6. The heads of the professionals, with the same clone and folder as step 3:  python3 tools/bodies/likeness.py <the clone> /tmp/bodies-raw [names]
+     For these, run step 2 with the names in likenesses.py as well. Do it again after a change of the necks or collars in bake.py.
 
 bodies.bin           a man and a woman with everything they can wear, their bones, what makes somebody taller, heavier, older and so on, and all heads
                      with how far they go when they smile or try hard
@@ -39,5 +43,7 @@ stand.webp           sixteen people in their seats, from three sides, quiet and 
 faces/<name>.webp    the head of one person. Only the four on court are loaded
 faces/<name>-hair.webp    how much of it is hair, and of loose hair how much of it is there
 faces/<name>-folds.webp   its wrinkles and pores
+pros/<name>.*        the head of one professional: the same three pictures, and a small .bin with its shape. Only fetched when that person comes on court
+pros/pros.json       the colours of their skin and hair, and how the hair is worn
 
 None of the pictures is see-through, and none may be: many phones forget the colour of what is see-through (tests/faces.test.ts looks after that).
