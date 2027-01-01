@@ -246,8 +246,8 @@ const FUN: Record<Exclude<SwingKind, 'kick' | 'rulo'>, Swinging> = {
   tap: {
     prep: [
       // Down on the side of the arm: in front of them the net is too close for that.
-      { u: -0.38, r: [-0.34, 1.02, 0.14], d: [-0.8, 0.12, 0.1], l: [0.25, 1, 0.18], twist: -0.12, pitch: 0.1, low: 0.05 },
-      { u: -0.2, r: [-0.38, 0.95, 0.07], d: [-0.36, -0.82, -0.42], l: [0.27, 0.95, 0.12], twist: -0.22, pitch: 0.13, low: 0.05 },
+      { u: -0.46, r: [-0.34, 1.02, 0.14], d: [-0.8, 0.12, 0.1], l: [0.25, 1, 0.18], twist: -0.12, pitch: 0.1, low: 0.05 },
+      { u: -0.3, r: [-0.37, 0.93, 0.12], d: [-0.32, -0.92, -0.2], l: [0.27, 0.95, 0.12], twist: -0.16, pitch: 0.14, low: 0.05 },
     ],
     hit: { d: [-0.2, -0.88, 0.42], l: [0.28, 0.92, 0.04], twist: 0.12, pitch: 0.27, low: 0.06 },
     after: [],
@@ -343,11 +343,12 @@ export interface Swing {
   from?: number;
 }
 
-/** The net gives, so the racket goes on into it for a moment, and then falls back out of it to beside the leg. */
+/** The net gives, so the racket goes on into it, comes along with it when it swings back (`giveAt`), and then falls back out of it to beside the leg. */
 export const tapOn = (contact: Key): Key[] => [
-  { ...contact, u: 0.06, r: [contact.r[0], contact.r[1], contact.r[2] + 0.05] },
-  { ...contact, u: 0.22, r: [contact.r[0] - 0.04, contact.r[1] + 0.02, contact.r[2] - 0.2], d: [-0.25, -0.95, 0.12], twist: 0, pitch: 0.18, low: 0.05 },
-  ...[0.42, 1].map((u): Key => ({ ...contact, u, r: [-0.34, 0.86, 0.1], d: [-0.12, -0.97, 0.2], l: [0.27, 0.9, 0.06], twist: 0, pitch: 0.05, low: 0.02 })),
+  { ...contact, u: 0.06, r: [contact.r[0], contact.r[1], contact.r[2] + 0.07], pitch: contact.pitch + 0.07 },
+  { ...contact, u: 0.14, r: [contact.r[0], contact.r[1], contact.r[2] + 0.035], pitch: contact.pitch + 0.03 },
+  { ...contact, u: 0.34, r: [contact.r[0] - 0.04, contact.r[1] + 0.02, contact.r[2] - 0.2], d: [-0.25, -0.95, 0.12], twist: 0, pitch: 0.18, low: 0.05 },
+  ...[0.55, 1].map((u): Key => ({ ...contact, u, r: [-0.34, 0.86, 0.1], d: [-0.12, -0.97, 0.2], l: [0.27, 0.9, 0.06], twist: 0, pitch: 0.05, low: 0.02 })),
 ];
 /** Seconds after the tap until nothing of it is left: for 1 second the racket hangs beside the leg, and then it comes up again bit by bit. */
 export const TAP_LASTS = 1.5;
