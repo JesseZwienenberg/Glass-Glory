@@ -982,6 +982,9 @@ One line each: what was chosen, and why.
 - **"Safe" doesn't count weak balls, the chance to land in does**: a shot that comes back as a gift isn't a safe one.
 - **The ring stays what it was**: it shows where the shot goes when it goes well, and a second ring for the weak balls would make the screen fuller.
 - **The AI was not trained again**: the physics and what it sees are the same, and the one thing it could learn from these balls, taking more risks, made it lose when that was tried.
+
+## Runs out of the court (1 January)
+
 - **Whoever runs out for a smash sprints in the picture, whatever their speed is** (Jesse, 1 January: "at least they should look like they are running"): they go 3.3 metres per second on average and 4.4 at the most, which for real people is a jog, and the recording that fitted best was a jog too: upright, with the feet low. The speed is the engine's, so the look had to change: long steps, a body that leans forward 13 degrees, arms that pump.
 - **One recording for every sprint**: the only other one that is fast enough has hips that shake at 8 metres per second, which is a mistake in the recording.
 - **They are early for a ball that they get, and not for one that they don't**: running hard and then waiting for it is what people do, but somebody who stands beside a ball that drops dead looks like they gave up.
