@@ -8,11 +8,12 @@ import type { Director } from '../src/view/director.ts';
 import type { Cues, Showing } from '../src/view/opening/opening.ts';
 import './on-disk.ts';
 
-vi.hoisted(() => {
+const stopped = vi.hoisted((): number[] => {
   vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: () => {} }));
+  return [];
 });
 vi.mock('../src/audio/sound.ts', () => ({ setRackets: () => {}, crowd: () => {} }));
-vi.mock('../src/audio/intro.ts', () => ({ boom: () => {}, whoosh: () => {}, shutter: () => {}, chink: () => {} }));
+vi.mock('../src/audio/intro.ts', () => ({ boom: () => {}, whoosh: () => {}, shutter: () => {}, chink: () => {}, tune: () => ({ cut: () => true, stop: (time: number) => void stopped.push(time), done: () => {} }) }));
 const { endIntro, intro, introduce } = await import('../src/app/intro.ts');
 const { change } = await import('../src/app/settings.ts');
 
@@ -133,6 +134,17 @@ describe('before a match', () => {
     introduce(setup, [], director, then);
     asked!.on.end();
     expect(then).toHaveBeenCalledTimes(2);
+  });
+
+  test('the music fades when I skip it, and its last chord rings on when I watch it all', () => {
+    stopped.length = 0;
+    introduce(setup, [], director, then);
+    asked!.on.end();
+    expect(stopped).toEqual([]);
+    introduce(setup, [], director, then);
+    intro.value!.skip();
+    expect(stopped).toHaveLength(1);
+    expect(stopped[0]).toBeLessThan(0.5);
   });
 
   test('whoever leaves the match during it does not get the match', () => {
