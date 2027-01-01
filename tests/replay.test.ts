@@ -2,7 +2,7 @@
 import './on-disk.ts';
 import * as THREE from 'three';
 import { describe, expect, test, vi } from 'vitest';
-import { ballAt, comingUp, newFilm, place, shoot, type Film, type Stroke } from '../src/match/film.ts';
+import { ballAt, comingUp, newFilm, shoot, type Film, type Stroke } from '../src/match/film.ts';
 import { nicest, playedIn } from '../src/match/played.ts';
 import { momentName, momentsOf, rerunOf, type Moment, type Rerun } from '../src/match/replay.ts';
 import { Session, newSave } from '../src/match/session.ts';
@@ -10,7 +10,7 @@ import { buttonOf } from '../src/match/smash.ts';
 import { endingOf } from '../src/match/story.ts';
 import { TRICKS, type Trick } from '../src/match/tricks.ts';
 import { Kind } from '../src/sim/contact.ts';
-import { HALF_LENGTH, teamOf } from '../src/sim/court.ts';
+import { HALF_LENGTH, HALF_WIDTH, teamOf } from '../src/sim/court.ts';
 import { Match, type MatchSetup } from '../src/sim/match.ts';
 import { makePlayer } from '../src/sim/players.ts';
 import { decide } from '../src/sim/policy.ts';
@@ -22,6 +22,7 @@ import type { Director, Events, PlayOptions } from '../src/view/director.ts';
 import { fiveOf } from '../src/view/five.ts';
 import { follow } from '../src/view/follow.ts';
 import { Orbit } from '../src/view/orbit.ts';
+import { standsAt } from '../src/view/troupe.ts';
 import { playMatch, setupFor, stepOn } from './helpers.ts';
 
 // The match flow looks at the phone when it is loaded.
@@ -126,7 +127,6 @@ describe('how it is filmed', () => {
     }
     return clock;
   }
-  const spot = { x: 0, y: 0, vx: 0, vy: 0 };
   const seen = ({ pos, look, fov }: Shot, aspect: number, x: number, y: number, z: number): boolean => {
     const cam = new THREE.PerspectiveCamera(fov, aspect, 0.3, 100);
     cam.position.copy(pos);
@@ -173,8 +173,9 @@ describe('how it is filmed', () => {
               expect(Math.abs(shot.pos.z)).toBeLessThan(HALF_LENGTH);
               if (t < s.at) {
                 before++;
-                place(f, hitter, t, spot);
-                if (seen(shot, aspect, spot.x, spot.y, 1.1)) body++;
+                // As they are drawn: in the run to a ball outside that is not where the engine has them.
+                const { x, z } = standsAt(f, hitter, t);
+                if (seen(shot, aspect, x, -z, 1.1)) body++;
               } else if (s.moment.outside && t < next) {
                 after++;
                 const [, x, y, z] = ballAt(f, t);
@@ -186,6 +187,50 @@ describe('how it is filmed', () => {
         expect(body / before).toBeGreaterThan(0.97);
         expect(ball / after).toBeGreaterThan(0.97);
       }
+    }
+  });
+
+  test('the camera stands beside the court, at the side, and looks across it', () => {
+    for (const aspect of [0.46, 1.6]) {
+      const across: number[] = [];
+      for (const f of special) {
+        for (const s of scenesOf(f, momentsOf(f), aspect)) {
+          const { x, y } = f.strokes[s.moment.stroke]!.contact;
+          run(s, (_, shot) => {
+            expect(Math.abs(shot.pos.x)).toBeGreaterThan(HALF_WIDTH + 0.5);
+            // On the side where they ran out. For a ball on the court it stands in front of the courts next door, and not at the corners.
+            if (s.moment.outside) expect(Math.sign(shot.pos.x)).toBe(Math.sign(x));
+            else {
+              expect(Math.abs(shot.pos.x)).toBeLessThan(7.5);
+              expect(Math.abs(shot.pos.z)).toBeLessThan(7);
+            }
+          });
+          if (s.moment.outside) continue;
+          const shot: Shot = { pos: new THREE.Vector3(), look: new THREE.Vector3(), fov: 40 };
+          s.shoot(s.at, shot);
+          across.push(Math.abs(Math.atan2(shot.pos.z + y, shot.pos.x - x)));
+        }
+      }
+      // Within 50 degrees of straight across, mostly: close to the fence it has to stand further along to get them in the picture.
+      const turned = across.map((a) => Math.min(a, Math.PI - a));
+      expect(turned.filter((a) => a < 0.87).length / turned.length).toBeGreaterThan(0.7);
+    }
+  });
+
+  test('whoever shows off stays in the picture until the end', () => {
+    for (const still of [false, true]) {
+      let [all, body] = [0, 0];
+      for (const f of special) for (const s of scenesOf(f, momentsOf(f), 0.46, still)) {
+        const { hitter, trick } = f.strokes[s.moment.stroke]!;
+        if (!trick || s.moment.outside) continue;
+        run(s, (t, shot) => {
+          const { x, z } = standsAt(f, hitter, t);
+          all++;
+          if (seen(shot, 0.46, x, -z, 1)) body++;
+        });
+      }
+      expect(all).toBeGreaterThan(300);
+      expect(body / all).toBeGreaterThan(0.97);
     }
   });
 
@@ -243,8 +288,8 @@ describe('how it is filmed', () => {
             was = shot;
             if (t < s.at) {
               before++;
-              place(f, hitter, t, spot);
-              if (seen(shot, aspect, spot.x, spot.y, 1.1)) body++;
+              const { x, z } = standsAt(f, hitter, t);
+              if (seen(shot, aspect, x, -z, 1.1)) body++;
             } else if (t < next) {
               after++;
               const [, x, y, z] = ballAt(f, t);

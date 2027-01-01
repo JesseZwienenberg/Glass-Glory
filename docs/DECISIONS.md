@@ -1131,3 +1131,10 @@ One line each: what was chosen, and why.
 - **No dive for a ball that is too far away to get to at the speed of a sprint** (`DIVES.runs`): one dive in ten was, and in the picture that player shot across the court at up to 10 metres per second. Now 8 is the most.
 - **A front tweener by hand is as good as the best other shot, not better** (`Rules.Seen`, from the test): it is for the show, and a button that is always right isn't a choice. The others read it sooner now, instead of it going out more often: a trick that fails is no fun.
 - **In a dive every shot says so on the list, none is "Safe" and no lesson comes first** (from the test): "Hard and deep" is not what comes of it, and what it costs is the news.
+
+## The short replays from beside the court (1 January)
+
+- **Everything that is shown again because it was special is filmed from beside the court** (Jesse: "from a camera's perspective that is next to the court at the side"), tricks as well: the camera that walked around the player is gone. It holds for a match that I watch, my own matches and the analysis alike, because it is the same replay.
+- **The ball that decided an ordinary point keeps its camera on the court**: that only comes when somebody asks for it, and Jesse spoke of the cool moments.
+- **It stands right behind the fence and not further back**: from further back it would look through the glass of the courts next door at Padelcasa and Plaza Padel.
+- **It picks one of the two sides by itself**: from a fixed side somebody else is often in front of it, or a trick is hidden behind a back.
