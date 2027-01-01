@@ -385,13 +385,15 @@ export interface Stroke {
   drive: number;
   /** How much of a soft ball it is, that has to come down at the feet of whoever is at the net, from 0 for a drive at the usual power to 1. */
   gentle: number;
+  /** How much of everything there is goes into the swing on top of the usual one, from 0 to 1. */
+  daring: number;
   /** See `ShotSpec.rough`. */
   rough: readonly [number, number, number];
 }
 /** Every other stroke. */
 const FINE = [1, 1, 1] as const;
 
-export const newStroke = (): Stroke => ({ spec: SHOT_SPECS.ground, pace: 0, margin: 0, apex: 0, spread: 1, absorb: 1, top: 0, side: 0, spin: 1, pull: 0, read: 1, recovery: 0, dip: 0, wobble: 1, heavy: 0, hand: 0, most: Infinity, far: 0, through: 0, extra: 0, over: 0, cut: 0, drive: 0, gentle: 0, rough: FINE });
+export const newStroke = (): Stroke => ({ spec: SHOT_SPECS.ground, pace: 0, margin: 0, apex: 0, spread: 1, absorb: 1, top: 0, side: 0, spin: 1, pull: 0, read: 1, recovery: 0, dip: 0, wobble: 1, heavy: 0, hand: 0, most: Infinity, far: 0, through: 0, extra: 0, over: 0, cut: 0, drive: 0, gentle: 0, daring: 0, rough: FINE });
 
 /** What this swing becomes in these hands. `soft` says whether a drive with hardly any power is a drop shot, see `dropsFrom`. */
 export function strokeOf(k: Skills, ch: Swing, out: Stroke = newStroke(), soft = false): Stroke {
@@ -436,6 +438,7 @@ export function strokeOf(k: Skills, ch: Swing, out: Stroke = newStroke(), soft =
   out.heavy = Math.max(LIGHTEST, HEAVY * out.spin * (Math.hypot(out.top, out.side) - Math.hypot(d.top, d.side) * d.usual - d.least * (1 - d.usual)));
   if (ch.shot === 'sidewall') out.heavy += GRIPPED;
   if (ch.shot === 'smash' && more > 0 && k.rules >= Rules.Rolled) roll(k, ch, more / (1 - d.usual), out);
+  out.daring = Math.max(0, ch.power ?? POWER_OF[ch.risk]);
   return out;
 }
 
@@ -496,6 +499,7 @@ export function plainStroke(k: Skills, spec: ShotSpec, swing: RiskSpec, out: Str
   out.cut = 0;
   out.drive = 0;
   out.gentle = spec.name === 'chiquita' || spec.name === 'drop' ? 1 : 0;
+  out.daring = 0;
   out.rough = spec.rough ?? FINE;
   return out;
 }
