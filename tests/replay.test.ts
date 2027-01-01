@@ -8,7 +8,7 @@ import { momentName, momentsOf, rerunOf, type Moment, type Rerun } from '../src/
 import { Session, newSave } from '../src/match/session.ts';
 import { buttonOf } from '../src/match/smash.ts';
 import { endingOf } from '../src/match/story.ts';
-import type { Trick } from '../src/match/tricks.ts';
+import { TRICKS, type Trick } from '../src/match/tricks.ts';
 import { Kind } from '../src/sim/contact.ts';
 import { HALF_LENGTH, teamOf } from '../src/sim/court.ts';
 import { Match, type MatchSetup } from '../src/sim/match.ts';
@@ -59,11 +59,11 @@ describe('what is worth seeing again', () => {
   const stroke = (trick: Trick | null = null, kind: number = Kind.Glass, hitter = 0): Stroke => ({ hitter, trick, contact: { kind } } as unknown as Stroke);
   const film = (strokes: Stroke[], winner: 0 | 1 = 0): Film => ({ strokes, over: { winner } } as unknown as Film);
 
-  test('between the legs and behind the back, whenever it was, and nothing else that is merely nice', () => {
-    for (const trick of ['under', 'tweener', 'back'] as const) {
+  test('everything that is played to show off, whenever it was, and nothing that is merely nice', () => {
+    for (const trick of TRICKS) {
       expect(momentsOf(film([stroke(), stroke(trick), stroke(), stroke()]))).toEqual([{ stroke: 1, outside: false }]);
     }
-    expect(momentsOf(film([stroke(), stroke('blind'), stroke('spin'), stroke()]))).toEqual([]);
+    expect(momentsOf(film([stroke(), stroke(), stroke()]))).toEqual([]);
     expect(momentsOf(film([]))).toEqual([]);
   });
 
@@ -137,7 +137,7 @@ describe('how it is filmed', () => {
   };
 
   test('there is enough of both kinds here to say anything about it', () => {
-    const all = special.flatMap(momentsOf);
+    const all = special.flatMap((f) => momentsOf(f));
     expect(all.filter((m) => m.outside).length).toBeGreaterThan(10);
     expect(all.filter((m) => !m.outside).length).toBeGreaterThan(10);
   });
@@ -477,7 +477,7 @@ describe('in a match', () => {
     let due = 0;
     const on: Events = {};
     const director = {
-      on, untricked: true, me: 0, t: 0, target: null, marks: null, view: 'behind', flows: false,
+      on, daring: true, me: 0, t: 0, target: null, marks: null, view: 'behind', flows: false,
       roll: (f: Film, _: PlayOptions) => { film = f; }, approach: (_: Film, least: number) => least, skip: (go: () => void) => go(), layers: () => {}, wake: () => {}, setTags: () => {},
       replay: (f: Film, moments: Moment[]) => {
         // The one that has just been in the picture, and no other.
@@ -558,7 +558,7 @@ describe('in a match', () => {
       let own = 0;
       const runs: { film: Film; from: number }[] = [];
       const director = {
-        on, untricked: true, me: 0, t: 0, target: null, marks: null, view: 'behind', flows: false, roll: (f: Film) => { film = f; }, approach: (_: Film, least: number) => least,
+        on, daring: true, me: 0, t: 0, target: null, marks: null, view: 'behind', flows: false, roll: (f: Film) => { film = f; }, approach: (_: Film, least: number) => least,
         skip: (go: () => void) => go(), layers: () => {}, wake: () => {}, setTags: () => {}, replay: () => { own++; },
         rerun: (f: Film, { from }: Rerun) => {
           runs.push({ film: f, from });
@@ -637,7 +637,7 @@ describe('in a match', () => {
       const often = new Map<string, number>();
       let replays = false;
       const director = {
-        on, untricked: true, me: 0, target: null, marks: null, view: 'behind', flows: false, get t() { return t; },
+        on, daring: true, me: 0, target: null, marks: null, view: 'behind', flows: false, get t() { return t; },
         roll: (f: Film, now: PlayOptions) => {
           [film, o, t, frozen, over, replays] = [f, now, now.from ?? t, false, false, false];
         },
@@ -777,7 +777,7 @@ describe('in a match', () => {
       const on: Events = {};
       let replays = 0;
       const director = {
-        on, untricked: true, me: 0, t: 0, target: null, marks: null, view: 'behind', flows: false, roll: () => {}, approach: (_: Film, least: number) => least,
+        on, daring: true, me: 0, t: 0, target: null, marks: null, view: 'behind', flows: false, roll: () => {}, approach: (_: Film, least: number) => least,
         skip: (go: () => void) => go(), layers: () => {}, wake: () => {}, setTags: () => {}, replay: () => { replays++; },
       } as unknown as Director;
       const s = new Session(newSave(setupFor(seed, 0), 0));
