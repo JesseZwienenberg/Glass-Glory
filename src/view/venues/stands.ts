@@ -122,7 +122,7 @@ class Crowd {
 export function stands(place: Place, lit: Props, blocks: readonly Block[], look: { step: string; seat: string; stair: readonly [string, string] }): void {
   const rnd = dice(41);
   const crowds = new Map<End, Crowd>();
-  for (const b of blocks) {
+  for (const b of blocks) lit.whole(() => {
     const across = b.along === 'x';
     const part = across ? (b.side as End) : partOf(b.from, b.to);
     const crowd = crowds.get(part) ?? new Crowd();
@@ -138,7 +138,8 @@ export function stands(place: Place, lit: Props, blocks: readonly Block[], look:
     const [near, far] = b.light.map((c) => new THREE.Color(c)) as [THREE.Color, THREE.Color];
     for (let r = 0; r < b.rows; r++) {
       const [y, d] = [b.y + r * b.rise, r * b.deep];
-      put(b.from, b.to, d, d + b.deep, Math.max(0, y - b.rise - 0.06), y, look.step);
+      // Down to the floor, or from aside there would be nothing under them.
+      put(b.from, b.to, d, d + b.deep, 0, y, look.step);
       for (const s of b.stairs) {
         put(s - STAIRS / 2, s + STAIRS / 2, d - 0.02, d + b.deep / 2, y - b.rise / 2, y + 0.012, look.stair[0]);
         put(s - STAIRS / 2, s + STAIRS / 2, d + b.deep / 2, d + b.deep, y, y + b.rise / 2, look.stair[1]);
@@ -147,6 +148,8 @@ export function stands(place: Place, lit: Props, blocks: readonly Block[], look:
         const [s0, s1] = [edges[i]!, edges[i + 1]!];
         if (s1 - s0 < 1) continue;
         put(s0 + 0.05, s1 - 0.05, d + b.deep * 0.5, d + b.deep * 0.5 + 0.34, y + SEAT - 0.07, y + SEAT - 0.01, look.seat);
+        // What they stand on, behind the legs of whoever sits there.
+        put(s0 + 0.05, s1 - 0.05, d + b.deep * 0.5 + 0.22, d + b.deep * 0.5 + 0.3, y, y + SEAT - 0.07, look.seat);
         const n = Math.floor((s1 - s0 - 0.2) / APART);
         for (let k = 0; k < n; k++) {
           if (rnd() > (b.full ?? 0.96)) continue;
@@ -157,7 +160,7 @@ export function stands(place: Place, lit: Props, blocks: readonly Block[], look:
         }
       }
     }
-  }
+  });
   const m = material();
   for (const [part, crowd] of crowds) {
     const mesh = crowd.mesh(m);

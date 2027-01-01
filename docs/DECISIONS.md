@@ -1134,3 +1134,11 @@ One line each: what was chosen, and why.
 - **No dive for a ball that is too far away to get to at the speed of a sprint** (`DIVES.runs`): one dive in ten was, and in the picture that player shot across the court at up to 10 metres per second. Now 8 is the most.
 - **A front tweener by hand is as good as the best other shot, not better** (`Rules.Seen`, from the test): it is for the show, and a button that is always right isn't a choice. The others read it sooner now, instead of it going out more often: a trick that fails is no fun.
 - **In a dive every shot says so on the list, none is "Safe" and no lesson comes first** (from the test): "Hard and deep" is not what comes of it, and what it costs is the news.
+
+## Silly things around the courts (1 January)
+
+- **"All courts" is all 32, the four clubs too**: the fault behind the missing legs was in what every court is built with.
+- **A test watches over it from now on, instead of eyes alone** (`tests/stands-on.test.ts`): the legs were only gone from some cameras, so pictures missed it.
+- **Brussels got the roof of its tent**, white and only visible from below: it said "in a tent" under an open sky, and a camera from above still has to see the court.
+- **Screens hang on cables, or stand on posts in the open air**, and the guests in white robes got armchairs: our own idea, the photos don't show how it is done there.
+- **The courts next door are always drawn as a whole**, also when the camera stands beside them: half a cage looks worse than what it costs.

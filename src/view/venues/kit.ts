@@ -5,9 +5,11 @@ import { box, canvasTexture } from '../court.ts';
 import { glowTexture, world } from '../fx.ts';
 import { shaded } from '../lamplight.ts';
 import type { Stuff } from '../../match/loose.ts';
-import { END, Solids, lampBit, partOf } from '../solids.ts';
+import { END, Solids, endBit, lampBit, partOf, type End } from '../solids.ts';
 import { watchers, type Watcher } from '../watchers.ts';
 
+/** Where the lamps of a court next door belong that stands beside ours: with that court, although they hang a little past the end of ours. */
+const beyond = (z: number): number => (Math.abs(z) > 12 ? z : 0);
 /** How much light falls on a place, times its colour. */
 type Shade = (x: number, y: number, z: number) => number;
 
@@ -55,7 +57,7 @@ export class Place {
     for (const [shape] of parts) this.solids.add(shape, 'hard', undefined, lampBit(this.heads.length));
     o.add(...parts.map(([shape, material]) => onlyDirect(new THREE.Mesh(shape.translate(-x, -y, -z), material))));
     this.heads.push(o);
-    this.group.add(o);
+    this.put(o, beyond(z));
   }
 
   /** Somebody who sits on the last `head`, and comes and goes with it. */
@@ -73,7 +75,12 @@ export class Place {
 export class Props {
   private readonly parts: THREE.BufferGeometry[] = [];
   private readonly stuff: (Stuff | null)[] = [];
+  /** What belongs together, see `whole`: a number for every piece, and the part of the place it has to be in when that is known. */
+  private readonly of1: number[] = [];
+  private readonly fixed = new Map<number, End>();
   private is: Stuff | null = 'hard';
+  private one = 0;
+  private ones = 0;
 
   /** Everything that `build` puts in here is made of this, and not of wood, stone or steel. With null a ball goes right past it. */
   of(stuff: Stuff | null, build: () => void): this {
@@ -81,6 +88,22 @@ export class Props {
     this.is = stuff;
     build();
     this.is = was;
+    return this;
+  }
+
+  /**
+   * One thing of many pieces: a bench, a tree, a stand. All of it is in the same part of the place, or one half would be drawn without the other.
+   * That is the end in which the whole of it stands, and else the part beside the court, unless `part` says so.
+   */
+  whole(build: () => void, part?: End): this {
+    // What is already part of something larger stays with that.
+    if (this.one) build();
+    else {
+      this.one = ++this.ones;
+      if (part !== undefined) this.fixed.set(this.one, part);
+      build();
+      this.one = 0;
+    }
     return this;
   }
 
@@ -97,6 +120,7 @@ export class Props {
     g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
     this.parts.push(g);
     this.stuff.push(this.is);
+    this.of1.push(this.one || ++this.ones);
     return this;
   }
 
@@ -123,17 +147,21 @@ export class Props {
   }
 
   private build(to: Place, material: THREE.Material): void {
-    const parts = new Map<number, THREE.BufferGeometry[]>();
+    const reach = new Map<number, [number, number]>();
     this.parts.forEach((g, i) => {
-      const stuff = this.stuff[i]!;
-      if (stuff) to.solids.add(g, stuff);
-    });
-    for (const g of this.parts) {
       g.computeBoundingBox();
       const { min, max } = g.boundingBox!;
-      const at = partOf(min.z, max.z);
+      const [z0, z1] = reach.get(this.of1[i]!) ?? [Infinity, -Infinity];
+      reach.set(this.of1[i]!, [Math.min(z0, min.z), Math.max(z1, max.z)]);
+    });
+    const parts = new Map<End, THREE.BufferGeometry[]>();
+    this.parts.forEach((g, i) => {
+      const one = this.of1[i]!;
+      const at = this.fixed.get(one) ?? partOf(...reach.get(one)!);
+      const stuff = this.stuff[i]!;
+      if (stuff) to.solids.add(g, stuff, undefined, endBit(at));
       parts.set(at, [...(parts.get(at) ?? []), g]);
-    }
+    });
     for (const [at, all] of parts) to.put(onlyDirect(new THREE.Mesh(mergeGeometries(all), material)), at * 2 * END);
   }
 }
@@ -188,8 +216,10 @@ export function palm(lit: Props, x: number, z: number, tall: number, seed = 5, b
 
 /** A place to sit beside the court, for two: a plank on two blocks. */
 function bench(lit: Props, x: number, z: number, long: number, plank: string, blocks: string): void {
-  lit.box(x, 0.47, z, 0.48, 0.07, long, plank);
-  for (const s of [-1, 1]) lit.box(x, 0.22, z + s * (long / 2 - 0.2), 0.46, 0.44, 0.36, blocks);
+  lit.whole(() => {
+    lit.box(x, 0.47, z, 0.48, 0.07, long, plank);
+    for (const s of [-1, 1]) lit.box(x, 0.22, z + s * (long / 2 - 0.2), 0.46, 0.44, 0.36, blocks);
+  });
 }
 /** Where the benches of the players stand: near the corners, where next to nobody runs after a ball. The rest of the floor beside the court has to stay free. */
 export const BENCH = { x: 6.5, z: 8.1 } as const;
@@ -250,7 +280,7 @@ export function halos(to: Place, at: readonly (readonly [number, number, number]
     s.renderOrder = 11;
     const head = to.heads.find((h) => h.position.distanceToSquared(s.position.set(x, y, z)) < 1e-6);
     if (head) head.add(s.translateX(-x).translateY(-y).translateZ(-z));
-    else to.put(s);
+    else to.put(s, beyond(z));
     return { s, z };
   });
   return {

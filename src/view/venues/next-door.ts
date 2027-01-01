@@ -4,7 +4,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { canvasTexture, glassRects, lines, meshRects, netTape, onWall, panes, allSteel, wireTexture, type Rect, type Wall } from '../court.ts';
 import { world } from '../fx.ts';
 import { BACK_FENCE } from '../../sim/court.ts';
-import { partOf } from '../solids.ts';
+import { endBit, partOf, type End } from '../solids.ts';
 import { smooth } from '../space.ts';
 import { onlyDirect, type Place, type Props } from './kit.ts';
 
@@ -101,7 +101,7 @@ export function nextDoor(place: Place, lit: Props, glow: Props, courts: readonly
   const keep = (kind: keyof typeof parts, key: string, g: THREE.BufferGeometry): void => {
     parts[kind].set(key, [...(parts[kind].get(key) ?? []), g]);
     // What a camera may have to look through is always drawn.
-    place.solids.add(g, kind === 'steel' ? 'hard' : kind, undefined, key.startsWith('stay') ? undefined : 0);
+    place.solids.add(g, kind === 'steel' ? 'hard' : kind, undefined, key.startsWith('stay') ? endBit(Number(key.slice(5)) as End) : 0);
   };
 
   const closest = new Map<string, number>();
@@ -111,24 +111,25 @@ export function nextDoor(place: Place, lit: Props, glow: Props, courts: readonly
       const [across, along] = turned ? [pz - z, px - x] : [px - x, pz - z];
       return strength * (0.72 + 0.28 * Math.max(0, 1 - Math.hypot(across, (Math.abs(along) - 5) * 0.8) / 6));
     };
-    glow.add(there(new THREE.PlaneGeometry(10, 20, 6, 12).rotateX(-Math.PI / 2), -0.012), look.turf, pool);
-    glow.add(there(lines(0.09, 0)), '#dfe8f5', undefined, 0.75);
-    lit.of('net', () => lit.add(there(new THREE.BoxGeometry(10, 0.84, 0.02), 0.45), '#1b2436'));
-    glow.of('net', () => glow.add(there(netTape(0.08, 0.04)), '#e8edf5', undefined, 0.8));
+    // Everything of one court is in the same part of the place, or the half behind our own glass would be gone.
+    const half = turned ? 5 : 10;
+    const part = partOf(z - half, z + half);
+    glow.whole(() => glow.add(there(new THREE.PlaneGeometry(10, 20, 6, 12).rotateX(-Math.PI / 2), -0.012), look.turf, pool).add(there(lines(0.09, 0)), '#dfe8f5', undefined, 0.75), part);
+    lit.whole(() => lit.of('net', () => lit.add(there(new THREE.BoxGeometry(10, 0.84, 0.02), 0.45), '#1b2436')), part);
+    glow.whole(() => glow.of('net', () => glow.add(there(netTape(0.08, 0.04)), '#e8edf5', undefined, 0.8)), part);
 
     const side = x < 0 ? -1 : 1;
     // No camera stands behind the glass of our own court there.
     const free = (px: number, pz: number): boolean => px * side < FREE && Math.abs(pz) < 10;
     const [stay, go] = split(there(allSteel(0.08)), free);
-    if (stay) lit.add(stay, look.steel);
+    if (stay) lit.whole(() => lit.add(stay, look.steel), part);
     if (go) keep('steel', String(side), go);
     for (const [kind, rects] of [['glass', glassRects], ['wire', meshRects]] as const) {
       for (const g of sheets(rects, kind === 'glass')) {
         there(g).computeBoundingBox();
         const { min, max } = g.boundingBox!;
-        // What stays belongs to an end of the hall or to neither, like everything else.
         const gives = free((min.x + max.x) / 2, (min.z + max.z) / 2);
-        keep(kind, gives ? String(side) : `stay ${partOf(min.z, max.z)}`, g);
+        keep(kind, gives ? String(side) : `stay ${part}`, g);
         if (gives) closest.set(String(side), Math.min(closest.get(String(side)) ?? Infinity, Math.abs(min.x), Math.abs(max.x)));
       }
     }
