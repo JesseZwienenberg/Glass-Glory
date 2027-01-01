@@ -1,7 +1,6 @@
 /** A smash that is brought back (`Rules.Returns`): it comes down in front of the smasher and not in their own back glass, a master also does it from halfway up the court, and whoever has run in can jump for it. */
 import { describe, expect, test } from 'vitest';
 import { ballOn, newFilm, place, shoot, tryOf } from '../src/match/film.ts';
-import { BARELY } from '../src/match/tries.ts';
 import { Kind } from '../src/sim/contact.ts';
 import { contextOf, playBy } from '../src/sim/context.ts';
 import { HALF_LENGTH, facing, teamOf } from '../src/sim/court.ts';
@@ -147,7 +146,7 @@ test('in the picture the turf holds it on the smasher\'s side: it doesn\'t roll 
 });
 
 test('in the picture nobody puts an arm up for one that flies home over them: they jump for it, tap the net or look after it', () => {
-  let [jumped, stood, left] = [0, 0, 0];
+  let [jumped, stood, other] = [0, 0, 0];
   const spot = { x: 0, y: 0, vx: 0, vy: 0 };
   for (let seed = 1; seed <= 4000 && (jumped < 12 || stood < 12); seed++) {
     const r = new Rally(context(seed, 0, NOW)).start(seed, seed % 4, seed % 2 === 0);
@@ -166,17 +165,15 @@ test('in the picture nobody puts an arm up for one that flies home over them: th
       if (Math.abs(spot.y) > 1.6 || Math.hypot(spot.x - x, spot.y - y) > 1) continue;
       const tried = tryOf(film, film.strokes.length - 1, seat);
       if (z > 3.2 && z < 3.7) {
-        // One that they can't even get near isn't worth a jump.
-        if (tried?.how === 'tap' && tried.short > BARELY) continue;
-        // 2 in 220 were a hand too high where they would have met it: those are let go.
+        jumped++;
+        // 2 or 3 in 300 do something else.
         if (tried?.how !== 'jump') {
-          left++;
+          other++;
           continue;
         }
-        jumped++;
         // When it passes them, and not after it.
-        expect(tried!.u).toBeGreaterThan(back - 0.5);
-        expect(tried!.u).toBeLessThan(back + 0.02);
+        expect(tried.u).toBeGreaterThan(back - 0.5);
+        expect(tried.u).toBeLessThan(back + 0.02);
       } else if (z > 4) {
         stood++;
         expect(tried?.how).not.toBe('jump');
@@ -188,7 +185,7 @@ test('in the picture nobody puts an arm up for one that flies home over them: th
     }
   }
   expect(jumped).toBeGreaterThan(5);
-  expect(left).toBeLessThan(2);
+  expect(other).toBeLessThan(2);
   expect(stood).toBeGreaterThan(5);
 });
 
