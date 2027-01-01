@@ -46,7 +46,7 @@ const looks = (face: string, cm: number, girth: number, shoulders: number, manne
 const LOOKS: Readonly<Record<string, Partial<Body>>> = {
   'arturo-coello': looks('m-coello', 190, 1, 1.06, 'proud', { racketFace: '#2f6bff' }),
   'agustin-tapia': looks('m-tapia', 179, 0.96, 1.02, 'cool', { racketFace: '#ff5a36' }),
-  'alejandro-galan': looks('m-galan', 186, 0.93, 1.06, 'proud', { cap: '#f3f6fb', capBack: true, racketFace: '#e23b3b' }),
+  'alejandro-galan': looks('m-galan', 186, 0.93, 1.06, 'proud', { cap: '#f3f6fb', racketFace: '#e23b3b' }),
   'federico-chingotto': looks('m-chingotto', 170, 0.96, 1, 'lively', { racketFace: '#59e0ff' }),
   'juan-lebron': looks('m-lebron', 184, 1.02, 1.1, 'swagger', { cap: '#f3f6fb', racketFace: '#ff7a4f' }),
   'leandro-augsburger': looks('m-augsburger', 190, 1, 1.1, 'swagger', { racketFace: '#e6f23c' }),

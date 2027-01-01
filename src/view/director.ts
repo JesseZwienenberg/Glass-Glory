@@ -34,9 +34,12 @@ import { Post } from './post.ts';
 import { surround } from './solids.ts';
 import { clamp, mix, smooth, toScene, type P3 } from './space.ts';
 import { arrange, type Placed, type Rect, type Side } from './tags.ts';
+import type { Take } from './trailer.ts';
 import { Troupe, tapOf } from './troupe.ts';
 import { INDOORS, type Evening } from './weather.ts';
 
+/** How far down the picture the crown of whoever is looked at in a row is, as a share of its height, when it isn't raised. */
+export const CROWN = 0.33;
 /** One pair poses, a point is played, or there is something to see before a match. */
 export type Mode = 'parade' | 'film' | 'opening';
 /** Where I look from. */
@@ -217,6 +220,12 @@ const SLIDE = 38;
 /** Milliseconds after time has stopped in which a finger was still busy with the rally. */
 const BUSY = 350;
 
+/** Seconds on the clock in which the front page goes dark at the end of a moment, and how near something may come to its cameras, in metres. */
+const FADES = 0.22;
+const CLOSE_UP = 0.1;
+/** Seconds of film that everybody has been moving for when a take starts, so that hair, clothes and feet have settled. */
+const SETTLES = 0.7;
+
 const straight = (): Record<View, number> => ({ behind: 0, tv: 0, head: 0, above: 0, eyes: 0 });
 
 /** Where this ball has hit the net, for as long as the net still moves. */
@@ -272,8 +281,9 @@ export class Director {
   private readonly tagBox: HTMLElement;
   private readonly canvas: HTMLCanvasElement;
   /** Size of the picture in CSS pixels. */
-  private width = 1;
-  private height = 1;
+  /** Of the picture, in pixels of the page. */
+  width = 1;
+  height = 1;
   private tags: { tag: Tag; el: HTMLElement; side: Side | null }[] = [];
   private rig: Rig;
   private film: Film | null = null;
@@ -402,6 +412,12 @@ export class Director {
     this.listen(canvas);
   }
 
+  /** Somebody else in one seat, for a parade: in a match everybody comes on court together. */
+  replace(seat: number, look: Look, left: boolean): void {
+    this.troupe.replace(seat, look, left, (f) => this.hall.player(f));
+    this.names[seat] = look.name;
+  }
+
   cast(looks: readonly Look[], left: readonly boolean[]): void {
     this.troupe.cast(looks, left, (f) => this.hall.player(f));
     this.turns = straight();
@@ -475,6 +491,7 @@ export class Director {
 
   /** Films what comes before a match with whoever is on court, until something else starts. It comes out of the dark. */
   open(showing: Showing, on: Cues): void {
+    this.untone();
     this.closeOpening();
     const { renderer, scene, camera, hall, troupe, post } = this;
     this.mode = 'opening';
@@ -514,7 +531,54 @@ export class Director {
     this.plan(film);
   }
 
+  /**
+   * The highlights behind the front page: these takes of one point, once, with the look of a film. The next film or anything else that is shown ends that. `make` gets
+   * width by height of the picture.
+   */
+  trailer(film: Film, make: (aspect: number) => readonly Take[]): void {
+    this.load(film, { from: 0 });
+    this.takes = make(this.camera.aspect);
+    this.once = true;
+    this.watching = 'film';
+    this.view = 'behind';
+    this.tone();
+    const { from } = this.takes[0]!;
+    for (let t = Math.max(0, from - SETTLES); t < from; t += 0.05) {
+      const [, x, y, z] = ballAt(film, t);
+      this.troupe.update(film, t, 0.05, toScene(x, y, z));
+    }
+    this.begin([...this.takes]);
+  }
+
+  /** Nothing can be seen until something is shown. */
+  blackout(): void {
+    this.covered = true;
+    this.leaving = null;
+    this.dark = 1;
+    this.veil.style.opacity = '1';
+  }
+
+  /** The takes of the front page while they are shown, and how much of their look this phone had to give up: first what is out of focus, then all of it. */
+  private takes: readonly Take[] | null = null;
+  private plainer = 0;
+  private get take(): Take | null {
+    return this.takes?.find((q) => q === this.part) ?? null;
+  }
+
+  private tone(): void {
+    this.post.cinema(this.takes !== null && this.level > 0 && this.plainer < 2);
+    this.post.blurs = this.level > 1 && this.plainer < 1;
+  }
+
+  /** Everything else has the look of the game. */
+  private untone(): void {
+    if (!this.takes) return;
+    this.takes = null;
+    this.tone();
+  }
+
   private load(film: Film, o: PlayOptions): void {
+    this.untone();
     const same = this.film === film && this.mode === 'film' && o.from === undefined;
     if (this.opening) this.closeOpening();
     const jumps = this.mode === 'film' && this.film !== null && this.onward !== film && !(o.freezeAt ?? null);
@@ -619,7 +683,8 @@ export class Director {
     // When no time goes by in between it is a cut and no more. Otherwise it goes through the dark.
     if (!goesOn) {
       this.t = part.from;
-      this.dark = Math.max(this.dark, again ? BLINK : 1);
+      // In a trailer one picture simply follows the other.
+      if (first || !this.takes) this.dark = Math.max(this.dark, again ? BLINK : 1);
     }
     this.cut ||= !goesOn || this.watching === 'film';
     const rest = this.reel.slice(i + 1);
@@ -637,11 +702,13 @@ export class Director {
     return live ? live.pause : freezeAt;
   }
 
-  /** One pair at the net, facing the camera. */
-  parade(pair: 0 | 1, o: { mood?: number; lift?: number; solo?: boolean; near?: boolean } = {}): void {
+  /** One pair at the net, facing the camera, or `all` four: the second pair behind the first. */
+  parade(pair: 0 | 1, o: { mood?: number; lift?: number; solo?: boolean; near?: boolean; all?: boolean; row?: readonly (number | null)[] } = {}): void {
+    this.untone();
     if (this.opening) this.closeOpening();
     this.mode = 'parade';
-    this.posing = { pair, mood: o.mood ?? 0, solo: o.solo ?? false, near: o.near ?? false };
+    this.posing = { pair, mood: o.mood ?? 0, solo: o.solo ?? false, near: o.near ?? false, all: o.all ?? false, row: o.row ? [...o.row] : null, apart: this.shape.wide ? 0.85 : 0.43 };
+    this.goes = o.row ?? null;
     this.hall.turn(false);
     this.onward = null;
     this.leaving = null;
@@ -667,7 +734,68 @@ export class Director {
     this.offset();
   }
   private lift = 0;
-  private posing: { pair: 0 | 1; mood: number; solo: boolean; near: boolean } = { pair: 1, mood: 0, solo: false, near: false };
+  private posing: { pair: 0 | 1; mood: number; solo: boolean; near: boolean; all: boolean; row: (number | null)[] | null; apart: number } = { pair: 1, mood: 0, solo: false, near: false, all: false, row: null, apart: 0.43 };
+  /** Where everybody in the row is going. */
+  private goes: readonly (number | null)[] | null = null;
+  /** How far a finger has pulled the row aside, in places. */
+  pull = 0;
+
+  /** The row moves to other places. Whoever was not in it comes from the side, and somebody in the middle is there at once when nobody goes past. */
+  row(to: readonly (number | null)[]): void {
+    const now = this.posing.row;
+    if (!now) return;
+    const went = to.flatMap((at, i) => (at !== null && now[i] != null ? [now[i]! - at] : []))[0] ?? 0;
+    to.forEach((at, i) => { now[i] = at === null ? null : now[i] ?? (at ? 1.7 * at : went); });
+    this.goes = to;
+  }
+
+  /** Where somebody is on the screen, from the crown to the feet, in pixels. */
+  seenAt(seat: number): { x: number; top: number; feet: number } {
+    const at = this.troupe.at(seat);
+    const on = (y: number): THREE.Vector3 => new THREE.Vector3(at.x, y, at.z).project(this.camera);
+    const [high, low] = [on(this.troupe.top(seat)), on(0)];
+    return { x: ((high.x + 1) / 2) * this.width, top: ((1 - high.y) / 2) * this.height, feet: ((1 - low.y) / 2) * this.height };
+  }
+
+  /**
+   * A small picture of somebody's face, in the light of this court. It has to be there already: see `faceThere` and `fetchHeads`. The whole picture is drawn for it once, with nobody
+   * else in it, and right after that the next one of the court is drawn, so nobody sees that.
+   */
+  portrait(look: Look, left: boolean, ground: string, wide: number, tall: number): HTMLCanvasElement {
+    const one = new Troupe();
+    one.loose = false;
+    one.cast([look], [left], (f) => this.hall.player(f));
+    const eye = { x: 0.1, y: 1.75, z: 10 };
+    for (const t of [0, 0.5, 1]) one.parade(0, 0, t, t ? 0.5 : 0, eye, { solo: true, near: true });
+    const [own] = one.actors;
+    const away = this.scene.children.filter((x) => x !== own!.entry.group && x.visible && !(x instanceof THREE.Light));
+    for (const x of away) x.visible = false;
+    const was = (this.scene.background as THREE.Color).getHex();
+    (this.scene.background as THREE.Color).set(ground);
+    const { crownY, eyeY } = own!.figure.dims;
+    const camera = new THREE.PerspectiveCamera(20, this.width / this.height, 0.3, 30);
+    camera.layers.enable(1);
+    // The head fills the picture from a little above the crown to the collar.
+    const high = (crownY - eyeY) * 3.3;
+    const shown = Math.min(1, (this.width / this.height) * (tall / wide));
+    camera.position.set(0, eyeY + 0.02, 2.9 + high / shown / 2 / Math.tan(THREE.MathUtils.degToRad(10)));
+    camera.lookAt(0, crownY + 0.05 - high / 2, 2.9);
+    camera.updateMatrixWorld();
+    this.post.render(this.renderer, this.scene, camera, 0);
+    const out = document.createElement('canvas');
+    [out.width, out.height] = [wide, tall];
+    const from = this.renderer.domElement;
+    const h = from.height * shown;
+    const w = (h * wide) / tall;
+    const pen = out.getContext('2d')!;
+    pen.imageSmoothingQuality = 'high';
+    pen.drawImage(from, (from.width - w) / 2, (from.height - h) / 2, w, h, 0, 0, wide, tall);
+    for (const x of away) x.visible = true;
+    (this.scene.background as THREE.Color).setHex(was);
+    own!.entry.leave();
+    if (!this.covered) this.draw();
+    return out;
+  }
 
   private offset(): void {
     const w = this.width;
@@ -775,6 +903,7 @@ export class Director {
     this.hall.quality(level);
     this.post.soft = level > 0;
     this.troupe.loose = level > 0;
+    this.tone();
     this.resize();
   }
 
@@ -1015,7 +1144,7 @@ export class Director {
     if (this.paused) return;
     const before = this.t;
     const { filming } = this;
-    const pace = this.slowly ? SLOW : filming ? paceOf(filming, before) : 1;
+    const pace = this.take ? this.take.pace(before) : this.slowly ? SLOW : filming ? paceOf(filming, before) : 1;
     this.t += dt * pace;
     this.report(f, before, this.t, pace < 0.7);
     if (this.t < part.to) return;
@@ -1119,7 +1248,7 @@ export class Director {
   private dim(dt: number): void {
     const f = this.mode === 'film' ? this.film : null;
     const { part } = this;
-    const leaves = part ? (this.following > this.nth || this.once ? 0 : BLINK * smooth((this.t - part.to + DIP.skips) / DIP.skips))
+    const leaves = this.takes ? (this.finishes && part ? smooth((this.t - part.to) / FADES + 1) : 0) : part ? (this.following > this.nth || this.once ? 0 : BLINK * smooth((this.t - part.to + DIP.skips) / DIP.skips))
       : f?.next?.change && this.told.over && !this.brief ? smooth((this.t - closes(f, this.play.linger) + DIP.ends) / DIP.ends) : 0;
     this.dark = Math.max(leaves, this.dark + (this.leaving ? dt / DIP.skips : -dt / DIP.back));
     if (this.leaving && this.dark >= 1) {
@@ -1196,15 +1325,40 @@ export class Director {
     const pan = this.pan + (this.still ? 0 : Math.sin(this.clock * 0.35) * 0.5);
     const { goal } = this.chaser;
     // Near is for looking somebody in the face.
-    const { near, pair } = this.posing;
+    const { near, pair, all, row } = this.posing;
+    if (row) return this.drawRow(dt);
     const crown = this.troupe.actors[pair * 2]?.figure.dims.crownY ?? 1.8;
     goal.pos.set(pan * (near ? 0.6 : 1.6), near ? crown - 0.16 : 1.5, near ? 5.3 : 10.2);
     goal.look.set(pan * 0.2, near ? crown - 0.3 : 1.05, 2.5);
+    if (all) {
+      goal.pos.set(pan * 0.7, 2.8, 7);
+      goal.look.set(pan * 0.15, 1.1, 2);
+    }
     goal.fov = 40;
-    this.chaser.update(this.camera, dt, 5, this.cut, this.still);
+    this.standing(dt, eye, 5);
+  }
+
+  /** The camera of a parade gets to where it goes. */
+  private standing(dt: number, eye: { x: number; y: number; z: number }, quick: number): void {
+    this.chaser.update(this.camera, dt, quick, this.cut, this.still);
     this.hall.net(null);
     this.overlay.update(0, this.camera.position);
     this.hall.update({ ball: eye, calm: 0, top: 0, camera: this.camera, glass: { age: 9, p: eye }, beside: 0, roams: false, crew: false });
+  }
+
+  /** One of a row, from the chest up, and the ones next to them at the edges. */
+  private drawRow(dt: number): void {
+    const row = this.posing.row!;
+    const k = this.still || this.cut ? 1 : 1 - Math.exp(-(this.pull ? 30 : 11) * dt);
+    this.goes?.forEach((at, i) => { if (at !== null && row[i] !== null) row[i] = row[i]! + (at + this.pull - row[i]!) * k; });
+    const mid = this.goes?.indexOf(0) ?? -1;
+    const { crownY, eyeY } = this.troupe.actors[Math.max(0, mid)]!.figure.dims;
+    const { goal } = this.chaser;
+    goal.pos.set(0, eyeY, 5);
+    // Everybody has their crown at the same height: see `CROWN`.
+    goal.look.set(0, crownY - (0.5 - CROWN) * 2 * Math.tan(THREE.MathUtils.degToRad(16)) * 2.1, 2.9);
+    goal.fov = 32;
+    this.standing(dt, { x: 0, y: 1.7, z: 10 }, 9);
   }
 
   private drawFilm(f: Film, dt: number): void {
@@ -1293,7 +1447,9 @@ export class Director {
     this.aim(f, ball, dt);
     const k2 = this.filming ? 30 : this.roams ? 20 : this.turning ? 18 : this.looking && !this.frozen ? 14 : this.frozen ? 5 : this.low && this.mine ? (this.waits ? 11 : this.since < 0.6 ? 9 : 12) : this.since < 1.2 ? 9 : 6.5;
     this.chaser.level = this.roams;
-    this.chaser.update(this.camera, dt, k2, this.cut, this.still);
+    // A camera of a trailer knows exactly where it has to be.
+    this.chaser.update(this.camera, dt, k2, this.cut || this.takes !== null, this.still);
+    this.style();
     this.overlay.update(this.show, this.camera.position, {
       pulse: this.still ? 1 : 0.5 + 0.5 * Math.sin(this.clock * 3), dragging: this.dragging, close: this.close, dt,
     });
@@ -1301,6 +1457,21 @@ export class Director {
       ball, calm: this.calm, top: this.top, camera: this.camera,
       glass: { age: glass ? age - glass.t : 9, p: glass ? toScene(glass.x, glass.y, glass.z) : ball }, beside: this.aside, roams: this.roams || filming !== null, crew: filming !== null,
     });
+  }
+
+  /** What a camera of the front page does that no other one does: the horizon tilts, and something may come very close. */
+  private style(): void {
+    const { take, camera, post } = this;
+    if (!take) return;
+    const { roll, focus, aperture } = take.style(this.t);
+    camera.rotateZ(THREE.MathUtils.degToRad(roll));
+    camera.near = CLOSE_UP;
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
+    Object.assign(post.lens, { focus, aperture });
+    // Signs for somebody who plays.
+    this.ring.visible = false;
+    this.aimed.visible = false;
   }
 
   private drawTrail(s: Stroke | null, age: number, radius: number, dent: Dent | null): void {
@@ -1753,6 +1924,12 @@ export class Director {
     f.slow = rate < 46 ? f.slow + 1 : Math.max(0, f.slow - 1);
     if (f.slow < 3 || this.level === 0) return;
     f.slow = 0;
+    // The front page asks for more than a match, and says nothing about how well that goes.
+    if (this.takes && this.plainer < 2) {
+      this.plainer++;
+      this.tone();
+      return;
+    }
     this.setQuality(this.level - 1);
     this.on.quality?.(this.level);
   }

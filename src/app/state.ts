@@ -14,12 +14,14 @@ import { apart } from '../view/faces.ts';
 import { THEIRS, THEIRS_DARK, outfitOf, type Clothes, type OutfitId } from '../data/outfits.ts';
 import { kindOf, modelOf } from '../data/rackets.ts';
 import { setRackets } from '../audio/sound.ts';
-import { MY_USUAL, USUAL, friendly, ourPair, type Changes } from '../match/friendly.ts';
+import { MY_USUAL, USUAL, YOU, friendly, friendlyOf, mySelf, ourPair, simOf, type Changes, type Four } from '../match/friendly.ts';
 import { mySteps, type Judgement } from '../match/review.ts';
 import { Session, newSave, unpackChoice, type SessionSave } from '../match/session.ts';
 import { Director } from '../view/director.ts';
 import type { Look } from '../view/figure.ts';
-import { callThem, joins, looksBy, matePerson, outfitBy, rivalsBy, titleToKeep } from './people.ts';
+import { isRegular, pairId } from '../players/roster.ts';
+import { callThem, joins, knownBy, looksBy, matePerson, outfitBy, rivalsBy, titleToKeep } from './people.ts';
+import { arena, attract as highlights } from './front.ts';
 import { endIntro, introduce } from './intro.ts';
 import { Play } from './play.ts';
 import { remember } from './book.ts';
@@ -76,19 +78,22 @@ export const lost = signal(0);
 /** The second try that is going on, if any. */
 export const retry = signal<{ index: number } | null>(null);
 
-/** What was chosen last time on the match sheet. */
+/** What was chosen last time for a friendly. */
 export interface Pick {
-  /** One of `RIVALS`, or two people from the groups: `pairOf` in `src/players/roster.ts`. */
-  rivals: string;
-  /** Who plays next to me. */
-  mate: string;
+  /** Who plays: the pair in front first. Null is whoever played the last friendly. */
+  four: Four | null;
+  /** I play, and don't only watch. */
+  plays: boolean;
+  /** Who I am when my own player is not one of them. Without it that is the first one. */
+  as: string | null;
+  /** The plan of the pair in front, or of mine. */
   tactic: Tactic;
   level: number | null;
   /** What I am known for, and what the others are for whom something else was chosen. */
   traits: readonly Trait[] | null;
   changed: Changes;
 }
-export const pick = signal<Pick>({ rivals: 'bar', mate: PARTNER.id, tactic: 'balanced', level: null, traits: null, changed: {} });
+export const pick = signal<Pick>({ four: null, plays: true, as: null, tactic: 'balanced', level: null, traits: null, changed: {} });
 
 export const ME = 0;
 
@@ -99,20 +104,73 @@ export const setDirector = (d: Director): void => {
 };
 
 export const rivalsOf = (id: string): Rivals => rivalsBy(id) ?? RIVALS[0]!;
-export const mateOf = (id: string): Person => matePerson(id) ?? PARTNER;
 
-/** Whoever was chosen from a group that has been switched off since then makes place for somebody of the club. */
-export function onlyWhoJoins(): void {
-  const { rivals, mate } = pick.value;
-  const stays = rivalsOf(rivals).players.every((p) => joins(p.id));
-  if (!stays || !joins(mate)) pick.value = { ...pick.value, rivals: stays ? rivals : RIVALS[0]!.id, mate: joins(mate) ? mate : PARTNER.id };
+// ---- The four of a friendly ----------------------------------------------------------------
+
+const USUAL_FOUR: Four = [YOU, PARTNER.id, RIVALS[0]!.players[0].id, RIVALS[0]!.players[1].id];
+/** Somebody who can be on court now: me, the club, or somebody of a group that is on. */
+const canPlay = (id: string): boolean => id === YOU || joins(id);
+
+/** Who plays the next friendly. Whoever belongs to a group that has been switched off makes place for somebody of the club. */
+export function fourNow(): Four {
+  const last = (): string[] => saved.value?.save.setup.pairs.flatMap((p) => p.players.map((x) => x.id)) ?? [];
+  const four = pick.value.four ?? last();
+  const out: string[] = [];
+  for (let i = 0; i < 4; i++) {
+    const id = four[i];
+    const free = (x: string): boolean => !out.includes(x) && !four.slice(i + 1).includes(x);
+    out.push(id !== undefined && canPlay(id) && !out.includes(id) ? id : [...USUAL_FOUR.slice(i), ...USUAL_FOUR, ...RIVALS.flatMap((r) => r.players.map((x) => x.id))].find((x) => x !== YOU && free(x))!);
+  }
+  // Somebody has to be me when nothing was ever chosen.
+  return four.length ? out as unknown as Four : USUAL_FOUR;
 }
 
-export function showRivals(): void {
-  const r = rivalsOf(pick.value.rivals);
-  castFor(friendly(r, myTraits(), pick.value.tactic, 0, friendlyLevel(), {}, mateOf(pick.value.mate)), ME);
-  theDirector().parade(1, { lift: 0.2 });
-  theDirector().setTags(r.players.map((p, i) => ({ seat: 2 + i, text: p.name, tone: 'them' })));
+/** The place in the four that I play from, or would play from. */
+export function placeOf(four: Four): number {
+  const own = four.indexOf(YOU);
+  return own >= 0 ? own : Math.max(0, four.indexOf(pick.value.as ?? ''));
+}
+
+/** Puts somebody in a place. Whoever stands somewhere else already swaps places. My own pair is always the one in front, so everybody may change pairs: it says where they ended up. */
+export function putIn(four: Four, place: number, id: string): { four: Four; place: number } {
+  const next = [...four] as [string, string, string, string];
+  const was = four.indexOf(id);
+  if (was >= 0) next[was] = four[place]!;
+  next[place] = id;
+  return next.indexOf(YOU) > 1 ? { four: [next[2], next[3], next[0], next[1]], place: place ^ 2 } : { four: next, place };
+}
+
+/** These four play the next friendly. Whoever leaves is as they were. */
+export function choose(four: Four): void {
+  const { changed } = pick.value;
+  pick.value = { ...pick.value, four, changed: Object.fromEntries(Object.entries(changed).filter(([id]) => four.includes(id))) };
+}
+
+/** Somebody who can be chosen, as a player and as they look in front of or behind the net. */
+export function candidate(id: string, front: boolean): { player: SimPlayer; look: Look } {
+  const person = somebody(id);
+  const level = friendlyLevel();
+  const player = person ? simOf(person, level, pick.value.changed) : mySelf(myTraits(), level);
+  const always = outfitBy(id);
+  const clothes = front ? outfitOf(always ?? 'club') : always && always !== 'club' ? outfitOf(always) : THEIRS;
+  return { player, look: person ? { ...dress(person.name, { ...bodyOf(id, player.name, looksBy(id)), ...racketOf(player) }, front, clothes) } : dressMe('You', racketOf(player)) };
+}
+
+const somebody = (id: string): Person | null => (id === YOU ? null : matePerson(id) ?? PARTNER);
+
+/** The next friendly, seen from a place: 0 is from the pair in front, whoever plays in it, and -1 is for whoever only watches. */
+export function plannedFrom(from: number, seed: number, tactic: Tactic = 'balanced', level = friendlyLevel()): { setup: MatchSetup; me: number } {
+  const [a, b, c, d] = fourNow();
+  return friendlyOf([somebody(a), somebody(b), somebody(c), somebody(d)], { mine: myTraits(), tactic, seed, level, changed: pick.value.changed, format: settings.value.scoring, from });
+}
+
+const ownSeat = (s: MatchSetup): number => seatsOf(s).findIndex((p) => p.id === YOU);
+
+/** The four of the next friendly stand on court together. */
+export function showFour(): void {
+  const { setup } = plannedFrom(0, 0);
+  castFor(setup, ownSeat(setup));
+  theDirector().parade(0, { all: true, lift: 0.08 });
 }
 
 export const seatsOf = (s: MatchSetup): SimPlayer[] => s.pairs.flatMap((p) => p.players);
@@ -123,7 +181,7 @@ export const namesOf = (s: MatchSetup, me: number): string[] => {
   return seatsOf(s).map((p, i) => (i === me ? 'You' : names[p.id]!));
 };
 
-/** Somebody of a match, seen by me. */
+/** Somebody of a match, seen by me, or by whoever watches: then the first pair is "us". */
 export interface OnCourt {
   player: SimPlayer;
   name: string;
@@ -134,17 +192,22 @@ export function peopleOf(s: MatchSetup, me: number): OnCourt[] {
   const names = namesOf(s, me);
   return seatsOf(s).map((player, i) => ({ player, name: names[i]!, role: i === me ? 'me' : teamOf(i) === teamOf(me) ? 'us' : 'them' }));
 }
-/** The four of the friendly on the sheet. */
-export const onSheet = (): OnCourt[] =>
-  peopleOf(friendly(rivalsOf(pick.value.rivals), myTraits(), 'balanced', 0, friendlyLevel(), pick.value.changed, mateOf(pick.value.mate)), ME);
+/** The four of the next friendly, the pair in front first. */
+export function onSheet(): OnCourt[] {
+  const { setup } = plannedFrom(0, 0);
+  return peopleOf(setup, ownSeat(setup));
+}
 
-/** Works out my chances against the pair on the sheet. The plan is left out: that is mine to find out. */
+/** Somebody of the next friendly is as good as the level that was chosen: me, or one of the regulars of the club. */
+export const bendsTo = (ids: readonly string[]): boolean => ids.some((id) => id === YOU || isRegular(id));
+
+/** Works out the chances of the pair in front. The plan is left out: that is mine to find out. */
 export function askOdds(): void {
-  const { rivals, mate, changed } = pick.value;
-  const level = friendlyLevel();
+  const four = fourNow();
+  const level = bendsTo(four) ? friendlyLevel() : 0;
   const { scoring } = settings.value;
-  const setup = friendly(rivalsOf(rivals), myTraits(), 'balanced', hashText(rivals), level, changed, mateOf(mate), scoring);
-  void workOut([rivals, mate, level, scoring.deuce, scoring.third, ...seatsOf(setup).map((p) => p.traits)].join(' '), setup);
+  const { setup } = plannedFrom(0, hashText(four.join(' ')));
+  void workOut([...four, level, scoring.deuce, scoring.third, ...seatsOf(setup).map((p) => p.traits)].join(' '), setup);
 }
 
 /** Me, in what I chose or in the kit of my team. My name is on the shirt, if I have one. */
@@ -155,6 +218,8 @@ export const dressMe = (name: string, body: Partial<Body>, kit?: OutfitId | null
 /** Puts the people on court that are there now once more, for when I put on something else. */
 let again: () => void = () => {};
 export const recast = (): void => again();
+/** From now on somebody else decides who is there: see `spotlight.ts`. */
+export const letStand = (): void => { again = () => {}; };
 
 /** Some have a head in a file of its own, which is fetched the first time. Everybody goes on court once more when it is there, unless others are there by then. */
 function fetchFaces(looks: readonly Look[]): void {
@@ -164,6 +229,7 @@ function fetchFaces(looks: readonly Look[]): void {
 
 /** Only me, for a page where I stand alone. */
 export function castMe(name: string, body: Partial<Body>, leftHanded: boolean, kit?: OutfitId | null): void {
+  arena.value = null;
   again = () => {
     const me = dressMe(name, body, kit);
     theDirector().cast([me, me, me, me], [leftHanded, leftHanded, leftHanded, leftHanded]);
@@ -174,6 +240,8 @@ export function castMe(name: string, body: Partial<Body>, leftHanded: boolean, k
 
 /** Puts the right people on court. */
 export function castFor(s: MatchSetup, me: number, look: Partial<Body> = {}, kit?: OutfitId | null): void {
+  // The arena of the front page goes before anybody is shown, and not when the page changes: a clip may start before that.
+  arena.value = null;
   again = () => enter(s, me, look, kit);
   again();
   theDirector().evening(s.conditions);
@@ -181,32 +249,41 @@ export function castFor(s: MatchSetup, me: number, look: Partial<Body> = {}, kit
 
 const MIRROR = 'rival-mirror';
 
+/** The racket somebody plays with: of their own, or what suits them. */
+function racketOf(p: SimPlayer): Partial<Body> {
+  const model = p.racket && modelOf(p.racket.id);
+  return { shape: kindOf(p), ...(model ? { frame: model.frame } : {}) };
+}
+
 let onStage: readonly Look[] = [];
 /** What those who are on court now look like, seat by seat. */
 export const lastLooks = (): readonly Look[] => onStage;
 
 function enter(s: MatchSetup, me: number, look: Partial<Body>, kit?: OutfitId | null): void {
   const people = seatsOf(s);
-  const theirs = me >= 0 && outfitOf(kit ?? settings.value.outfit).light ? THEIRS_DARK : THEIRS;
+  // I can also play as somebody else, who looks like themselves and wears what the pair wears.
+  const own = me >= 0 && !knownBy(people[me]!.id) && !isRegular(people[me]!.id) ? me : -1;
+  const ours = (i: number): boolean => i < 2 === me < 2;
+  const theirs = own >= 0 && outfitOf(kit ?? settings.value.outfit).light ? THEIRS_DARK : THEIRS;
   // Whoever always wears the same also does against us, unless we are in it.
-  const mine = me >= 0 ? (kit ?? settings.value.outfit) : 'club';
-  const theirsOf = (id: string): Clothes => { const own = outfitBy(id); return own && own !== mine ? outfitOf(own) : theirs; };
+  const mine = own >= 0 ? (kit ?? settings.value.outfit) : 'club';
+  const theirsOf = (id: string): Clothes => { const always = outfitBy(id); return always && always !== mine ? outfitOf(always) : theirs; };
   const names = namesOf(s, me);
   const looks = people.map((p, i) => {
     const model = p.racket && modelOf(p.racket.id);
-    const racket = { shape: kindOf(p), ...(model ? { frame: model.frame } : {}) };
-    if (i === me) return dressMe(names[i]!, { ...racket, ...(model ? { racketFace: model.face } : {}), ...look }, kit, p.name);
+    const racket = racketOf(p);
+    if (i === own) return dressMe(names[i]!, { ...racket, ...(model ? { racketFace: model.face } : {}), ...look }, kit, p.name);
     const body = bodyOf(p.id, p.name, looksBy(p.id));
     // The Mirror looks like me, until you see the racket.
     const twin = p.id === MIRROR ? { ...meAs(look), racketFace: body.racketFace, headband: body.headband, cap: undefined } : {};
-    return dress(names[i]!, { ...body, ...twin, ...racket }, i < 2, i < 2 ? outfitOf(kit ?? outfitBy(p.id) ?? 'club') : theirsOf(p.id));
+    return dress(names[i]!, { ...body, ...twin, ...racket }, ours(i), ours(i) ? outfitOf(kit ?? outfitBy(p.id) ?? 'club') : theirsOf(p.id));
   });
   // I keep my own face. A face that was given to somebody comes next, and then my partner's. Whoever comes after them gets another one when it is taken.
-  const far = (i: number): number => (i === me ? 0 : looksBy(people[i]!.id).face ? 0.5 : i < 2 === me < 2 ? 1 : 2);
+  const far = (i: number): number => (i === own ? 0 : looksBy(people[i]!.id).face ? 0.5 : ours(i) ? 1 : 2);
   const order = people.map((_, i) => i).filter((i) => people[i]!.id !== MIRROR).sort((x, y) => far(x) - far(y));
-  const own = apart(looks, order);
-  onStage = own;
-  theDirector().cast(own.map((x, i) => (people[i]!.id === MIRROR && own[me] ? { ...x, face: own[me].face } : x)), people.map((p) => p.leftHanded));
+  const unlike = apart(looks, order);
+  onStage = unlike;
+  theDirector().cast(unlike.map((x, i) => (people[i]!.id === MIRROR && unlike[own] ? { ...x, face: unlike[own].face } : x)), people.map((p) => p.leftHanded));
   setRackets(looks.map((x) => x.shape!));
   fetchFaces(looks);
 }
@@ -303,16 +380,30 @@ function study(f: MatchFile, key: number): void {
   }
 }
 
+const anySeed = (): number => (Date.now() ^ (Math.random() * 0x7fffffff)) | 0;
+
+/** The match that was chosen, with me in it. */
 export function newMatch(): void {
-  const { rivals, mate, tactic, changed } = pick.value;
-  const f = fresh(rivals, myTraits(), tactic, (Date.now() ^ (Math.random() * 0x7fffffff)) | 0, friendlyLevel(), changed, mateOf(mate), settings.value.scoring);
+  const four = fourNow();
+  const { setup, me } = plannedFrom(placeOf(four), anySeed(), pick.value.tactic);
+  const [l, r] = setup.pairs[1].players;
+  const level = friendlyLevel();
+  const graded = level !== USUAL && bendsTo(four);
+  // As somebody else I am trying things out as well, so those mistakes are not for the puzzles: see `study`.
+  const f: MatchFile = {
+    title: (titleToKeep(pairId(l.id, r.id)) ?? RIVALS[0]!.title) + (graded ? `, level ${level}` : ''), ...(graded || !four.includes(YOU) ? { level } : {}),
+    save: newSave(setup, me), judgements: [],
+  };
   begin(schooled() ? f : { ...f, guided: true });
 }
+
+/** The same four, and nobody of them is mine to play. */
+export const simulated = (level: number): { setup: MatchSetup; me: number } => plannedFrom(-1, anySeed(), 'balanced', level);
 
 /** The trial evening as a friendly, for who wants the explanation again. All lessons are told once more. */
 export function playTrial(): void {
   forgetLessons();
-  const { setup, state } = trialMatch(ourPair(myTraits(), 'balanced'), 0, (Date.now() ^ (Math.random() * 0x7fffffff)) | 0);
+  const { setup, state } = trialMatch(ourPair(myTraits(), 'balanced'), 0, anySeed());
   begin({ title: TRIAL_PAIR.title, save: newSave(setup, 0, state), judgements: [], guided: true });
 }
 
@@ -345,7 +436,7 @@ export const saved = signal<MatchFile | null>(null);
 /** The level of the next friendly: what was chosen, or else that of the last one. */
 export const friendlyLevel = (): number => pick.value.level ?? saved.value?.level ?? USUAL;
 /** The same for what I am known for. */
-export const myTraits = (): readonly Trait[] => pick.value.traits ?? saved.value?.save.setup.pairs[0].players[ME]!.traits ?? MY_USUAL;
+export const myTraits = (): readonly Trait[] => pick.value.traits ?? (saved.value && seatsOf(saved.value.save.setup).find((p) => p.id === YOU)?.traits) ?? MY_USUAL;
 /** There is a match on the phone, but this version of the game cannot open it. */
 export const stuck = signal<Broken | null>(null);
 /** Something to say on the front page. */
@@ -379,24 +470,11 @@ export async function resume(): Promise<void> {
   }
 }
 
-/** Behind the front page two pairs just keep playing. */
+/** Behind the front page there is one highlight after the other, see `front.ts`. */
 export function attract(): void {
-  const d = theDirector();
-  const r = rivalsOf(pick.value.rivals);
-  const setup = friendly(r, MY_USUAL, 'balanced', (Date.now() / 1000) | 0);
-  castFor(setup, ME);
-  const s = new Session(newSave(setup, ME));
-  let films = s.watch();
-  const next = (): void => {
-    if (!films.length) films = s.watch();
-    const film = films.shift();
-    if (!film) return attract();
-    d.roll(film, { from: -d.approach(film, 0, true), speed: 0.9, linger: 1.4, lift: 0.13 });
-  };
-  d.on = { ...d.on, freeze: undefined, over: undefined, drag: undefined, end: next };
-  d.setTags([]);
-  d.view = 'behind';
-  next();
+  // Those people wear what they have on, whatever I choose for myself.
+  again = () => {};
+  highlights(theDirector(), () => screen.value === 'home');
 }
 
 /** Puts away the match of a host, which has its own copy. */
@@ -420,12 +498,14 @@ export function goHome(): void {
 }
 
 export function goSheet(): void {
+  endIntro();
   play.value?.stop();
   play.value = null;
   theDirector().on.end = undefined;
   theDirector().covered = false;
-  onlyWhoJoins();
-  showRivals();
+  const four = fourNow();
+  if (pick.value.four) pick.value = { ...pick.value, four };
+  showFour();
   screen.value = 'sheet';
 }
 

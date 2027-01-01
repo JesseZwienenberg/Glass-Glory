@@ -1012,6 +1012,14 @@ One line each: what was chosen, and why.
 - **Only after a bounce do the hips stay higher for a high ball, and not in a volley**: the filmed volleys cover every height, and there professionals do sit deep for a ball at the hip.
 - **The fingers are bent once, by a script, and not at every picture**: the bodies have no bones in their fingers, and the hand hardly changes its grip during a point.
 
+## A ball between the legs, built again (1 January)
+
+- **Both are a whole movement now, and the old poses are gone** (Jesse: "The tweener animation is really bad. The shots between the legs, I mean."): the arm did it alone, poked down within 75 ms and came back the same way, with the legs close together, and from close by the racket went through a thigh. Poses of an arm can't make a swing like that, because it lives from the legs, the back and the head.
+- **Made from what coaches write, not from film**: racket up early, over the ball, feet wider than the shoulders, a swing like a pendulum, contact low and slightly behind them. There is no film of it with a licence that we could measure.
+- **A hop with the back to the net, and two feet on the floor with the face to it**: whoever runs after a ball at 3 to 5 m/s can't stand still with their legs wide at the hit, and whoever waits for it can.
+- **With the face to the net the racket comes from behind the thigh on its own side**: from the front it can't swing forward through the legs. That is how it is played.
+- **Who gets to which ball and what it does is the same**: only `src/view` changed.
+
 ## The groups of players (31 December)
 
 - **Somebody from a group plays at their own level in a friendly**, and the regulars of the club still at the one that was chosen: a person with a rating who adapts to me would not be that person.
@@ -1054,6 +1062,16 @@ One line each: what was chosen, and why.
 - **Four tests that count look at more points or leave more room** (somebody runs in for a smash, a low ball in the net, how often a backliner is at the net, what comes back after a bandeja): other points are played now, and over thousands of them all four are the same as before.
 - **The way to the benches goes to a place in front of the opening first** (`LANE` in `between.ts`) for whoever would otherwise come near the net: the shortest curve through the opening went along the net for more than a second, with the racket in it. Whoever fetches a ball that lies against the net still goes there.
 - **A tap in the net is calm**: half as fast as the first try (4.5 m/s), and it stays in the net for a moment. A jab of two pictures looked like anger, and nobody sees it on a phone.
+
+## The front page as a trailer (1 January)
+
+- **The highlights are found while the page is open, and not stored**: a list of points would show something else after every change of the engine, and this way there is always something new.
+- **Only points that somebody wins or keeps alive with it**: a trick into the net is not a highlight.
+- **The cameras of the front page are only for the front page**: in a match Jesse wants a replay from beside the court, where you can see what happens. Here it only has to look good.
+- **Names on the back and bright shirts**: these are people to recognise, and the light comes from behind them as often as not.
+- **The real arenas of the tour, whatever court was chosen**: they are the places where these pairs play, and it shows what there is to choose from.
+- **The blur is given up before the quality of a match**: the front page asks for more than a match, and says nothing about how well that will go.
+- **A film as high as the menu leaves room for**: Jesse asked for more space for the menu, so the menu decides, and a small phone gets a smaller film instead of smaller buttons.
 
 ## The Spanish umpire and the commentator (1 January)
 
@@ -1100,6 +1118,14 @@ One line each: what was chosen, and why.
 - **Only six arenas are in the open air**: Cancún, Italy, Mexico, NewGiza, Paris and Valladolid. Brussels has a tent, and that counts as a roof: no wind and no rain.
 - **A tournament in the career isn't played in these arenas by itself**: Jesse asked for the looks, and the tournaments of the career have names of their own.
 - **The slow test of balls around the court leaves out nineteen arenas** that differ from others only in colour. All of them passed it once.
+
+## Silly things around the courts (1 January)
+
+- **"All courts" is all 32, the four clubs too**: the fault behind the missing legs was in what every court is built with.
+- **A test watches over it from now on, instead of eyes alone** (`tests/stands-on.test.ts`): the legs were only gone from some cameras, so pictures missed it.
+- **Brussels got the roof of its tent**, white and only visible from below: it said "in a tent" under an open sky, and a camera from above still has to see the court.
+- **Screens hang on cables, or stand on posts in the open air**, and the guests in white robes got armchairs: our own idea, the photos don't show how it is done there.
+- **The courts next door are always drawn as a whole**, also when the camera stands beside them: half a cage looks worse than what it costs.
 
 ## Scoring to choose (1 January)
 
@@ -1173,3 +1199,18 @@ One line each: what was chosen, and why.
 - **Who doesn't like the Australian formation goes back to their own side when there is time**, not at all costs: the pair is as strong as before, so it is a habit and no advantage.
 - **Somebody who always wears Padelcasa also does against me, unless I wear it**: two pairs in the same shirt can't be told apart.
 - **Three men with long hair have heads of their own instead of being in the file with all bodies**: nobody has to download them who never meets one.
+- **Everybody wears their cap backwards** (Jesse, 1 January: "in professional play they do it with the cap to the back"), the professionals and the people in the film at the start too: one way to make a cap, so there is nothing to choose.
+
+## The friendly match menu (1 January)
+
+Jesse asked for a menu like the team selection of FIFA, with a search, suggested partners and a way to simulate, and chose the design with one big player at a time.
+
+- **"Simulate" takes the place of "Watch a match"** on the front page: it is the same thing, and now with players to choose.
+- **Any of the four can be played by me**, not only my own player: in FIFA you are your team, and who chooses Galán wants to play as Galán.
+- **My own player needn't be in it**, but is when nothing has been chosen, so a first friendly is still one tap away.
+- **A suggestion is the first one in the row, not a choice made for you**: somebody else is one swipe away. The button with both names is for whoever wants the pair.
+- **The number of matches together is shown only when it is known.** The professionals have a partner and no count.
+- **Whoever is chosen twice swaps places**, instead of a message that it can't be done.
+- **A rematch follows a simulated match**, not the next pair: these four were chosen on purpose.
+- **No mistakes for the puzzle book when I play as somebody else**: a slip of Galán's stats says nothing about my own game.
+- **The small faces are one baked picture** (140 kB) and not drawn on the phone: a hundred faces would take seconds while somebody swipes.
