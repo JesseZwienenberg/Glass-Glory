@@ -56,9 +56,10 @@ export interface Legs {
 
 /**
  * On court people run to a ball with the next stroke in mind. Whoever runs out through the gate after a smash just runs (Jesse: "players that are moving outside of the court to retrieve a smash are
- * oftentimes not really running that fast [...] You can make them a bit faster"), so that is this much faster, and they are this much sooner at that speed.
+ * oftentimes not really running that fast [...] You can make them a bit faster"), so that is this much faster, and they are this much sooner at that speed. `was` is from before `Rules.Bolts`
+ * ("Still feels like they're so slow to go out of the court").
  */
-export const OUT_THERE = { speed: 1.12, start: 1.2 } as const;
+export const OUT_THERE = { speed: 1.25, start: 1.5, was: { speed: 1.12, start: 1.2 } } as const;
 
 /** `by` is the quality of their legs, see `qualities.ts`. */
 export function legsOf(a: Attributes, fatigue = 0, flair: Flair | null = null, rules: Rules = NOW, by = 0): Legs {
@@ -98,7 +99,10 @@ export function legsOf(a: Attributes, fatigue = 0, flair: Flair | null = null, r
     legs.acceleration = (legs.acceleration + ((start - 0.028) * quick + (own * start * by) / speed) * fresh) * (1 - slow.all.start - slow.start * green);
   }
   if (rules >= Rules.Steps) legs.nimble = nimbleOf(greenOf(a));
-  if (rules >= Rules.Sprints) [legs.sprint, legs.bursts] = [OUT_THERE.speed, OUT_THERE.start];
+  if (rules >= Rules.Sprints) {
+    const { speed, start } = rules >= Rules.Bolts ? OUT_THERE : OUT_THERE.was;
+    [legs.sprint, legs.bursts] = [speed, start];
+  }
   if (rules >= Rules.Stretch) legs.lunge = (LUNGE.best - (LUNGE.best - LUNGE.least) * Math.max(0, Math.min(1, greenOf(a)))) * (1 - LUNGE.tired * tired);
   if (rules >= Rules.Thrown) legs.dive = (LEAPS.best - (LEAPS.best - LEAPS.least) * Math.max(0, Math.min(1, greenOf(a)))) * (1 - LEAPS.tired * tired);
   if (own) {

@@ -203,9 +203,11 @@ export const Rules = {
   Knows: 84,
   /** The others see a front tweener coming a bit sooner, so it is no longer the best answer there is to a ball at the feet: see `FRONT_WAS` in `shots.ts`. */
   Seen: 85,
+  /** They run out of the court a lot faster still, see `OUT_THERE` in `movement.ts`. */
+  Bolts: 86,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
-export const NOW: Rules = Rules.Seen;
+export const NOW: Rules = Rules.Bolts;
 
 /** The average attribute of a level 8 and of the very best, a level 0. */
 const NOVICE = 41;

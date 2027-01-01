@@ -113,8 +113,8 @@ test('and whoever stays back for it runs there no faster than their legs go', ()
           const { legs } = ctx.seats[seat]!;
           for (let t = b.since; t < b.since + 2; t += 0.05) {
             const { vx, vy } = bodyAt(b, legs, t, spot);
-            // On their way back in from outside they run harder (`Rules.Sprints`).
-            if (Math.hypot(vx, vy) > legs.topSpeed * (b.out ? legs.sprint : 1) * 1.1) {
+            // On their way back in from outside they run harder (`Rules.Sprints`), and somebody who has just come through the gate still has that speed.
+            if (Math.hypot(vx, vy) > Math.max(legs.topSpeed * (b.out ? legs.sprint : 1) * 1.1, Math.min(Math.hypot(b.vx, b.vy), legs.topSpeed * legs.sprint) + 0.01)) {
               flies++;
               break;
             }

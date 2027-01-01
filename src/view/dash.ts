@@ -27,12 +27,12 @@ const PLACES = 48;
 /** How far from straight ahead somebody may go in the gate, in radians: any more and a shoulder is in the post or in the wire. */
 const ASKEW = 0.55;
 /** Metres per second per second that legs can push: to get going, to brake, and to the side in a curve. Nobody does more than this when there is time, and `HARDER` times as much when there isn't. */
-const LEGS = { starts: 5, brakes: 5, turns: 10 } as const;
+const LEGS = { starts: 5, brakes: 5, turns: 13 } as const;
 const HARDER = [1, 1.4, 2, 2.8, 4, 6, 10] as const;
 /** Nobody runs faster than this for it if they can help it, or slower than this, in metres per second: then they are early, and wait there. */
-const PACE = { most: 5.6, least: 1.3 } as const;
+const PACE = { most: 6.4, least: 1.3 } as const;
 /** Whoever runs after a ball would rather be there early: this part of the time, this many seconds at the most and at the least, as far as their legs can do that without more effort than this. */
-const EARLY = { part: 0.2, most: 0.55, least: 0.2, hard: 1.4 } as const;
+const EARLY = { part: 0.3, most: 0.7, least: 0.2, hard: 1.4 } as const;
 /** But not when they have to slow down by more than this in the gate, in metres per second, and get going again after it: that looks like somebody who hesitates. */
 const BRAKES = 0.6;
 /** By how much they do that on a way with these speeds. */
@@ -141,8 +141,8 @@ function takes(far: Float64Array, bend: Float64Array, first: number, last: numbe
   return all;
 }
 
-/** The run from `a` at `from` to `b` at `to`: the rest is as in `wayAround`. `hurries`: they run as hard as they can, and are there early if possible. */
-export function dash(a: Going, from: number, b: Going, to: number, end: number, side: number, out: boolean, hurries = false): Dash {
+/** The run from `a` at `from` to `b` at `to`: the rest is as in `wayAround`. `hurries`: they run as hard as they can, this many metres per second at the most, and are there early if possible. 0 for whoever doesn't. */
+export function dash(a: Going, from: number, b: Going, to: number, end: number, side: number, out: boolean, hurries = 0): Dash {
   const { places, through } = wayAround(a, b, end, side, out);
   const n = PLACES + 1;
   const [far, bend, v] = [new Float64Array(n), new Float64Array(n), new Float64Array(n)];
@@ -179,7 +179,7 @@ export function dash(a: Going, from: number, b: Going, to: number, end: number, 
     if (soon < time && h <= EARLY.hard) {
       takes(far, bend, first, last, quick, h, v);
       const most = Math.max(BRAKES, dips(v));
-      const fast = pace(soon, 0);
+      const fast = Math.min(hurries, pace(soon, 0));
       // Whoever is there early stands still for a moment before the ball comes.
       for (let k = 0; k < 6; k++) {
         const less = mix(fast, quick, k / 6);
@@ -239,11 +239,12 @@ export function dashesOf(film: Film, seat: number, stands: (t: number) => P2, hi
   const all: Dash[] = [];
   const end = -looks(seat);
   const spot: Spot = { x: 0, y: 0, vx: 0, vy: 0 };
+  const fastest = film.legs[seat]!.topSpeed * film.legs[seat]!.sprint;
   const is = (t: number): Going & { out: boolean } => {
     const s = place(film, seat, t, spot);
     return { x: s.x, z: -s.y, vx: s.vx, vz: -s.vy, out: beside(s) };
   };
-  const add = (from: number, latest: number, side: number, out: boolean, steered = false, hurries = false): void => {
+  const add = (from: number, latest: number, side: number, out: boolean, steered = false, hurries = 0): void => {
     const to = Math.min(latest, until);
     if (to - from < SHORTEST) return;
     const [a, b] = [is(from), is(to)];
@@ -323,7 +324,7 @@ export function dashesOf(film: Film, seat: number, stands: (t: number) => P2, hi
           if (hit - to < LOOKS) to = hit;
         }
         // Whoever runs out for a ball that they don't get is beside it when it drops, and not before.
-        add(later(from, crosses), to, Math.sign(gate.x), now, by.steered, !by.steered && (!now || to === hit));
+        add(later(from, crosses), to, Math.sign(gate.x), now, by.steered, !by.steered && (!now || to === hit) ? fastest : 0);
       }
     }
     // A smash that comes home: they go along with it to that side, and catch it at the net.
