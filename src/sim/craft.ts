@@ -188,6 +188,8 @@ export const Rules = {
   Bullet: 76,
   /** One of the pair also runs in for a smash from further back when good players below the very top hit it, as they did at level 0. See `RUSH`. */
   Everywhere: 77,
+  /** Whoever is known for standing still sees a ball coming sooner and gets further without a step, because that is how somebody who hardly runs is as good as the others. See `PLANTED`. */
+  Planted: 80,
   /** Computer players know what their boast and their flat smash are worth. A boast gives the others topspin for a kick, so somebody who has the ball in front of them plays fewer: see `SPOILS`. And a flat smash that is only nearly hard enough to fly home sits up for the others, so whoever can't hit it that hard plays a kick: see `SHARP.flat`. */
   Knows: 82,
 } as const;

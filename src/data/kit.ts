@@ -1,6 +1,7 @@
 /** What a player takes on court besides themselves: a racket and signatures. */
 import type { Conditions } from '../sim/physics.ts';
 import { strayOn } from '../sim/racket.ts';
+import type { Trait } from '../sim/traits.ts';
 import { ATTRIBUTES, type Attributes, type Racket, type Signature, type SimPlayer } from '../sim/types.ts';
 import { levelsOf } from './rackets.ts';
 import { IN_THE_WIND, WORTH } from './signatureWorth.ts';
@@ -72,8 +73,18 @@ const joined = <T extends object>(a: T, b: T): T =>
 
 /** The signature as the engine wants it, with its upside and its price this many times as strong. */
 export const signatureWith = (s: Sign, upside: number, price = 1): Signature => ({ id: s.id, ...joined(grown(s.gains, upside), price === 1 ? s.costs : grown(s.costs, price)) });
+/**
+ * Somebody who is known for a shot has most of what a signature about the same shot adds already, and plays that shot all the time, so it would count many times over: a Dropshot King won up to 5 points
+ * more in 100 with Vanishing Act, and anybody else half a point. This share of what it does is left for them, and then it is worth about as much as to others.
+ */
+const TWINS: Readonly<Record<string, readonly [Trait, number]>> = { vanish: ['dropshotKing', 0.4], low: ['chiquitaArtist', 0.25], fence: ['smasher', 0.5] };
+/** How much of this signature is new to somebody: 1 for nearly everybody. */
+export function newIn(s: Sign, { traits }: Pick<SimPlayer, 'traits'>): number {
+  const [trait, left] = TWINS[s.id] ?? [];
+  return trait && traits?.includes(trait) ? left! : 1;
+}
 /** The same in the hands of this player. */
-export const signatureFrom = (s: Sign, p: Pick<SimPlayer, 'attributes'>): Signature => signatureWith(s, fitOf(s, p));
+export const signatureFrom = (s: Sign, p: Pick<SimPlayer, 'attributes' | 'traits'>): Signature => signatureWith(s, round(fitOf(s, p) * newIn(s, p), 3));
 
 /** `strayOn` on an average evening. */
 const USUAL = 1;

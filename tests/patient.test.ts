@@ -113,8 +113,9 @@ describe('a ball that keeps coming', () => {
     expect(said(lob(8))).toContain('falls short');
     expect(said(soft(3.4))).toContain('comes up');
     for (const power of [-0.6, 0]) expect(said({ ...drive(7), power })).toBe('');
-    const c = Object.assign(new Contact(), r.contacts[Kind.Glass]!, { pinned: 0, moved: 0 });
-    expect(heightSays(c, previewShot(r, from(r, soft(3.4))))).toContain('low and fast');
+    // Some of the best keep it low even then.
+    const high = moments(0, 0.5, 2, 12).map((q) => heightSays(Object.assign(new Contact(), q.contacts[Kind.Glass]!, { pinned: 0, moved: 0 }), previewShot(q, from(q, soft(3.4)))));
+    expect(high.filter((line) => line.includes('low and fast')).length).toBeGreaterThan(4);
   });
 
   test('never has a shot ready, or marked as safe, that the line is about, and the line is not there for most returns', () => {

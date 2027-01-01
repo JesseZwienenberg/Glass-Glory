@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { MOST, fitOf, signatureFrom } from '../src/data/kit.ts';
+import { MOST, fitOf, newIn, signatureFrom } from '../src/data/kit.ts';
 import { SIGNS, WAYS, signOf } from '../src/data/signatures.ts';
 import { signsAtWork } from '../src/match/signs.ts';
 import { blurFor } from '../src/match/read.ts';
@@ -14,6 +14,7 @@ import { Rally, newChoice, strainOf, type Choice } from '../src/sim/rally.ts';
 import { Rng } from '../src/sim/rng.ts';
 import { flightTime, gauge, legalShots, perturb, solveLaunch, spreadFactor, spreadOf, strokeOf } from '../src/sim/shots.ts';
 import { flairOf, signaturesOn } from '../src/sim/signature.ts';
+import type { Trait } from '../src/sim/traits.ts';
 import { ATTRIBUTES, type Attributes, type Shot, type Signature, type SimPlayer } from '../src/sim/types.ts';
 import { setupFor } from './helpers.ts';
 
@@ -127,6 +128,17 @@ test('lean on something I can do: a strength makes the upside bigger, and the pr
   expect(usual).toEqual({ ...s.gains.ball, ...s.costs.ball });
   // Everything that somebody can do has something that leans on it.
   expect(new Set(SIGNS.map((x) => x.leansOn))).toEqual(new Set(ATTRIBUTES));
+});
+
+test('a signature about a shot that somebody is known for already adds less', () => {
+  const vanish = signOf('vanish')!;
+  const [anybody, king] = [[], ['dropshotKing']].map((traits) => signatureFrom(vanish, { ...EVEN, traits: traits as Trait[] })) as [Signature, Signature];
+  expect(king.shots!.drop!.spread!).toBeGreaterThan(anybody.shots!.drop!.spread!);
+  expect(king.shots!.drop!.spread!).toBeLessThan(1);
+  // What it costs stays the same, and somebody known for something else has nothing of it yet.
+  expect(king.read).toBe(anybody.read);
+  expect(newIn(vanish, { traits: ['quick', 'smasher'] })).toBe(1);
+  expect(newIn(vanish, {})).toBe(1);
 });
 
 describe('on court', () => {

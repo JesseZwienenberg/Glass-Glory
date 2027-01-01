@@ -21,6 +21,8 @@ export interface Flair {
   recovery: Float64Array;
   /** Added per shot: how far the average miss is too low, in standard deviations. */
   dip: Float64Array;
+  /** Added per shot: how much harder it is for the others to control. */
+  heavy: Float64Array;
   loft: number;
   dropFrom: number;
   ball: Record<BallMoment, number>;
@@ -45,7 +47,7 @@ export interface Flair {
 const ones = (): Float64Array => new Float64Array(SHOTS.length).fill(1);
 
 const plain = (): Flair => ({
-  spread: ones(), pace: ones(), spin: ones(), read: ones(), recovery: ones(), dip: new Float64Array(SHOTS.length),
+  spread: ones(), pace: ones(), spin: ones(), read: ones(), recovery: ones(), dip: new Float64Array(SHOTS.length), heavy: new Float64Array(SHOTS.length),
   loft: 1, dropFrom: 0,
   ball: { beforeGlass: 1, offGlass: 1, twoWalls: 1, fast: 1, hurried: 1, easy: 1 },
   net: { pace: 1, spread: 1 },
@@ -64,6 +66,7 @@ function roll(list: readonly Signature[]): Flair {
       f.read[id]! *= (s.read ?? 1) * (t.read ?? 1);
       f.recovery[id]! *= (s.recovery ?? 1) * (t.recovery ?? 1);
       f.dip[id]! += t.dip ?? 0;
+      f.heavy[id]! += t.heavy ?? 0;
     });
     f.loft *= s.loft ?? 1;
     f.dropFrom = Math.max(f.dropFrom, s.dropFrom ?? 0);

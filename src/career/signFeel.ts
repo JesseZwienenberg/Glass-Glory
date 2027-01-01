@@ -2,7 +2,7 @@
  * What a signature does in your own hands, in numbers that mean something on court. Every number
  * comes out of the engine's own functions, once with and once without the signature.
  */
-import { signatureFrom, withKit } from '../data/kit.ts';
+import { newIn, signatureFrom, withKit } from '../data/kit.ts';
 import { type Sign } from '../data/signatures.ts';
 import { Contact, Kind, type ContactKind } from '../sim/contact.ts';
 import { seatOf, type Seat } from '../sim/context.ts';
@@ -154,10 +154,14 @@ const LINES: Readonly<Record<string, readonly [Line, Line]>> = {
   foul: [lands('In wind and rain a drive', 'ground', DRIVE, { conditions: STORM }), lands('In a hall it', 'ground', DRIVE, { conditions: HALL })],
 };
 
+/** What it brings somebody who has the first thing already, as the trait that is like it. A Dropshot King plays a drop from there without it. */
+const KNOWN: Readonly<Record<string, Line>> = { vanish: seen('a drop', 'drop') };
+
 /** This signature on top of what I already have on court. */
 export function signFeel(sign: Sign, me: SimPlayer): SignFeel | null {
-  const lines = LINES[sign.id];
-  if (!lines) return null;
+  const usual = LINES[sign.id];
+  if (!usual) return null;
+  const lines = [(newIn(sign, me) < 1 && KNOWN[sign.id]) || usual[0], usual[1]];
   const others = (me.signatures ?? []).filter((s) => s.id !== sign.id);
   const without = withKit(me, { racket: me.racket, signatures: others });
   const having = withKit(me, { racket: me.racket, signatures: [...others, signatureFrom(sign, me)] });
