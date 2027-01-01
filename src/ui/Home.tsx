@@ -1,12 +1,11 @@
 import type { ComponentChildren, RefObject } from 'preact';
-import { useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { useLayoutEffect, useRef } from 'preact/hooks';
 import { goCareer, goCreate, goSlots, slots } from '../app/career.ts';
 import { book } from '../app/book.ts';
 import { caption } from '../app/front.ts';
 import { shownIn } from '../app/people.ts';
-import { watchMatch } from '../app/exhibition.ts';
 import { goPuzzles, today } from '../app/puzzles.ts';
-import { giveUp, goSheet, notice, resume, saved, seatsOf, settingsOpen, stuck } from '../app/state.ts';
+import { goSheet, notice, resume, saved, seatsOf, settingsOpen, stuck } from '../app/state.ts';
 import { unsaved } from '../app/store.ts';
 import { canInstall, install } from '../app/update.ts';
 import { scoreText } from '../sim/score.ts';
@@ -50,11 +49,9 @@ function useFilm(): RefObject<HTMLDivElement | null> {
 export function Home() {
   const front = useFilm();
   const m = saved.value;
-  const [sure, setSure] = useState(false);
   const s = m?.save.state.score;
   const over = s?.winner !== null && s?.winner !== undefined;
   const bad = stuck.value;
-  const running = (m && !over) || bad;
   const now = s ? [scoreText(s), over ? '' : `${s.games[0]}-${s.games[1]}`].filter(Boolean).join(' ') : '';
   const all = slots.value;
   const last = all.flatMap((x) => (x.state === 'ready' ? [x] : [])).sort((a, b) => b.card.at - a.card.at)[0];
@@ -76,10 +73,7 @@ export function Home() {
         ) : (
           <button type="button" class="play" onClick={() => (none ? goCreate(1) : goSlots())}>Start a career</button>
         )}
-        {/* A running match is only replaced after a second tap. */}
-        <Way line={sure ? 'Tap again to start a new one' : 'One match, no strings attached'} go={() => (running && !sure ? setSure(true) : bad ? void giveUp().then(goSheet) : goSheet())}>
-          {sure ? (bad ? 'Throw that match away?' : 'Leave the running match?') : 'Friendly match'}
-        </Way>
+        <Way line="Choose four players, play or simulate" go={goSheet}>Friendly match</Way>
         <Way line={book.value.days[today()] ? 'Today\'s is done, there are more' : 'Today\'s is waiting'} go={goPuzzles}>Puzzles</Way>
         <div class="others">
           {m && (
@@ -88,7 +82,6 @@ export function Home() {
               <small>{shownIn(m.title, seatsOf(m.save.setup))}, <span class="nowrap">{now}</span></small>
             </button>
           )}
-          <button type="button" class="quiet" onClick={watchMatch}>Watch a match</button>
           {!none && <button type="button" class="quiet" onClick={goSlots}>All careers</button>}
         </div>
         {canInstall() && <button type="button" class="quiet small" onClick={install}>Put the game on your home screen</button>}

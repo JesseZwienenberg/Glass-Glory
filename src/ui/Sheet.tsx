@@ -1,20 +1,21 @@
+/** Before a friendly: who plays, all four on court, and whether I play or only watch. A tap on somebody puts somebody else there: see `Spotlight.tsx`. */
 import type { ComponentChildren } from 'preact';
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { watchMatch } from '../app/exhibition.ts';
+import { letGo, odds } from '../app/odds.ts';
+import { settings } from '../app/settings.ts';
+import { askOdds, bendsTo, choose, fourNow, friendlyLevel, giveUp, goHome, newMatch, onSheet, pick, placeOf, saved, showFour, stuck, theDirector } from '../app/state.ts';
+import { courtOf } from '../data/courts.ts';
+import { TACTIC_TEXT } from '../data/shots.ts';
+import { FRIENDLY_LEVELS, USUAL, YOU, type Four } from '../match/friendly.ts';
 import type { Trait } from '../sim/traits.ts';
 import type { Tactic } from '../sim/types.ts';
-import { TACTIC_TEXT } from '../data/shots.ts';
-import { knownFor } from '../data/traits.ts';
-import { courtOf } from '../data/courts.ts';
-import { settings } from '../app/settings.ts';
-import { pairsFor } from '../app/people.ts';
-import { seated } from '../players/roster.ts';
-import { letGo, odds } from '../app/odds.ts';
-import { FRIENDLY_LEVELS, USUAL } from '../match/friendly.ts';
-import { ME, askOdds, friendlyLevel, goHome, mateOf, newMatch, onSheet, pick, rivalsOf, showRivals } from '../app/state.ts';
-import { Back, Next } from './icons.tsx';
+import { Slip } from './career/parts.tsx';
 import { CourtSlip } from './Courts.tsx';
+import { Back, Eye, Next, Pad } from './icons.tsx';
 import { NextOutfit } from './Outfits.tsx';
 import { PlayersSlip } from './Players.tsx';
+import { FaceOf, Spotlight, brief } from './Spotlight.tsx';
 
 const MY_TACTICS: Tactic[] = ['balanced', 'netEarly', 'lobFirst', 'playMiddle', 'slowDown', 'protectPartner'];
 
@@ -28,7 +29,7 @@ interface RowProps {
   next: () => void;
 }
 
-export function Row({ label, value, children, back, next }: RowProps) {
+function Row({ label, value, children, back, next }: RowProps) {
   return (
     <div class="row" role="group" aria-label={label}>
       <button type="button" class="tool" aria-label={`Previous: ${label}`} onClick={back}><Back /></button>
@@ -42,90 +43,132 @@ export function Row({ label, value, children, back, next }: RowProps) {
   );
 }
 
-/** The four who are going to play, and what they are known for. */
-function Players() {
-  const [open, setOpen] = useState(false);
+const gradeNow = (): (typeof FRIENDLY_LEVELS)[number] => FRIENDLY_LEVELS.find((l) => l.level === friendlyLevel()) ?? FRIENDLY_LEVELS.find((l) => l.level === USUAL)!;
+
+/** What most people leave as it is: the level, the plan, what everybody is known for, and my shirt. */
+function Details({ four, close, look }: { four: Four; close: () => void; look: () => void }) {
   const p = pick.value;
-  const people = onSheet();
-  const change = (id: string, traits: Trait[]): void => {
-    pick.value = id === people[ME]!.player.id ? { ...p, traits } : { ...p, changed: { ...p.changed, [id]: traits } };
-  };
-  const swap = (id: string, next: string): void => {
-    // Whoever comes in is themselves, and whoever leaves is as they were.
-    const { [id]: _, ...changed } = p.changed;
-    if (id === people[1]!.player.id) pick.value = { ...p, mate: next, changed };
-    else {
-      // Everybody stands on the side where they play.
-      const [a, b] = [people[2]!, people[3]!].map((x) => (x.player.id === id ? mateOf(next) : x.player));
-      pick.value = { ...p, rivals: seated(a!, b!), changed };
-    }
-    showRivals();
-  };
-  const others = people.filter((x) => x.role !== 'me');
+  const level = gradeNow();
+  const grade = (by: number) => () => { pick.value = { ...p, level: step(FRIENDLY_LEVELS, level, by).level }; };
+  const plan = (by: number) => () => { pick.value = { ...p, tactic: step(MY_TACTICS, p.tactic, by) }; };
+  const bend = onSheet().filter((x) => bendsTo([x.player.id]));
+  const names = bend.map((x) => x.name);
+  const plays = bend.length === 4 ? 'Everybody plays at' : names.length === 1 ? `${names[0]} ${names[0] === 'You' ? 'play' : 'plays'} at` : `${names.slice(0, -1).join(', ')} and ${names.at(-1)} play at`;
   return (
-    <>
-      <button type="button" class="row whole" onClick={() => setOpen(true)}>
-        <div>
-          <span class="label">You play as</span>
-          <strong>{knownFor(people[ME]!.player)}</strong>
-          <small>{others.map((x) => <span key={x.player.id}><b>{x.name}</b> {knownFor(x.player)}</span>)}</small>
-        </div>
-        <Next />
-      </button>
-      {open && (
-        <PlayersSlip people={people} change={change} swap={swap} close={() => setOpen(false)}
-          usual={Object.keys(p.changed).length ? () => { pick.value = { ...p, changed: {} }; } : undefined} />
-      )}
-    </>
+    <Slip title="Details" close={close}>
+      {bendsTo(four) && <Row label={plays} value={`Level ${level.level}`} back={grade(-1)} next={grade(1)}>{level.line}</Row>}
+      {p.plays && <Row label="Your plan" value={TACTIC_TEXT[p.tactic].name} back={plan(-1)} next={plan(1)}>{TACTIC_TEXT[p.tactic].line}</Row>}
+      <button type="button" class="row whole" onClick={look}><div><strong>Stats and traits</strong><small>What everybody is good at, and what they are known for</small></div><Next /></button>
+      {four.includes(YOU) && <NextOutfit class="where outfit" />}
+    </Slip>
   );
 }
 
-/** Before the match: against whom, at which level, as what kind of player, and with which plan. */
+/** The name of everybody where they stand. The whole body can be tapped. */
+function Names({ four, go }: { four: Four; go: (place: number) => void }) {
+  const box = useRef<HTMLDivElement>(null);
+  const people = onSheet();
+  useEffect(() => {
+    let frame = 0;
+    const follow = (): void => {
+      frame = requestAnimationFrame(follow);
+      const d = theDirector();
+      if (!box.current) return;
+      const at = people.map((_, seat) => d.seenAt(seat));
+      // What is at the bottom never covers a name.
+      const end = (box.current.parentElement!.querySelector('.chances')?.getBoundingClientRect().top ?? Infinity) - 8;
+      [...box.current.children].forEach((el, seat) => {
+        const { x, top, feet } = at[seat]!;
+        // Behind somebody else only the head and the shoulders are there to touch.
+        const low = seat < 2 ? Math.min(end, top + (feet - top) * 0.62) : at[seat - 2]!.top;
+        const wide = Math.max(96, (feet - top) * 0.42);
+        Object.assign((el as HTMLElement).style, { transform: `translate(${(x - wide / 2).toFixed(1)}px, ${(top - 34).toFixed(1)}px)`, width: `${wide.toFixed(0)}px`, height: `${Math.max(48, low - top + 34).toFixed(0)}px` });
+      });
+    };
+    follow();
+    return () => cancelAnimationFrame(frame);
+  }, [four]);
+  return (
+    <div class="on-court" ref={box}>
+      {people.map(({ player: { id }, name }, seat) => (
+        <button type="button" key={id} class={seat < 2 ? 'us' : 'them'} aria-label={`${name}: put somebody else there`} onClick={() => go(four.indexOf(id))}><span>{name}</span></button>
+      ))}
+    </div>
+  );
+}
+
+/** How likely it is that the pair in front wins, and so the other one. */
+function Chances() {
+  const now = odds.value;
+  const us = now && Math.round((now.low + now.high) / 2);
+  return (
+    <div class="chances" role="group" aria-label={us === null ? 'Working out the chances' : `${us}% to win for the pair in front`}>
+      <b>{us ?? '··'}<small>%</small></b>
+      <i style={{ '--us': `${us ?? 50}%` }} />
+      <b>{us === null ? '··' : 100 - us}<small>%</small></b>
+    </div>
+  );
+}
+
+/** In the order in which they stand on court, from the left. */
+const tidyUp = (): void => { if (pick.value.four) choose(onSheet().map((x) => x.player.id) as unknown as Four); };
+
+/** What stands in the way of a new match, for the second tap. */
+const inTheWay = (): string => (stuck.value ? 'Throw the old match away?' : saved.value && saved.value.save.state.score.winner === null ? 'Leave your running match?' : '');
+
 export function Sheet() {
+  const [place, setPlace] = useState<number | null>(null);
+  const [open, setOpen] = useState<'court' | 'details' | 'players' | null>(null);
+  const [sure, setSure] = useState(false);
   const p = pick.value;
-  const r = rivalsOf(p.rivals);
-  const level = FRIENDLY_LEVELS.find((l) => l.level === friendlyLevel()) ?? FRIENDLY_LEVELS.find((l) => l.level === USUAL)!;
-  const chance = odds.value;
-  const mate = mateOf(p.mate);
-  // The regulars go along with the level. Whoever comes from a group has their own.
-  const plays = mate.known ? 'You play at' : r.players.some((x) => x.known) ? `You and ${mate.name} play at` : 'Everybody plays at';
+  const four = fourNow();
   const court = courtOf(settings.value.court);
-  const [moving, setMoving] = useState(false);
-  useEffect(askOdds, [p.rivals, p.mate, p.traits, p.changed, level]);
+  const level = friendlyLevel();
+  const { scoring } = settings.value;
+  useEffect(askOdds, [four.join(), p.traits, p.changed, level, scoring]);
   useEffect(() => letGo, []);
-  const rival = (by: number): void => {
-    const pairs = pairsFor(level.level);
-    const at = pairs.indexOf(r.id);
-    // From somebody of another level the arrows lead back to who is near this one.
-    pick.value = { ...p, rivals: at < 0 ? pairs.at(by > 0 ? 0 : -1)! : step(pairs, r.id, by) };
-    showRivals();
+  if (place !== null) return <Spotlight key="spotlight" start={place} close={() => { tidyUp(); setPlace(null); showFour(); }} />;
+
+  const mine = placeOf(four);
+  const people = onSheet();
+  const change = (id: string, traits: Trait[]): void => { pick.value = id === YOU ? { ...p, traits } : { ...p, changed: { ...p.changed, [id]: traits } }; };
+  const start = (): void => {
+    if (!p.plays) watchMatch();
+    else if (inTheWay() && !sure) setSure(true);
+    else if (stuck.value) void giveUp().then(newMatch);
+    else newMatch();
   };
-  const grade = (by: number): void => {
-    const next = step(FRIENDLY_LEVELS, level, by).level;
-    const [from, to] = [pairsFor(level.level), pairsFor(next)];
-    // Who came by with the arrows makes place for somebody of the new level. Whoever was picked by name stays, and so do the regulars, who play at any level.
-    const moves = r.players.some((x) => x.known) && from.includes(r.id) && !to.includes(r.id);
-    pick.value = { ...p, level: next, ...(moves ? { rivals: to[Math.min(from.indexOf(r.id), to.length - 1)]! } : {}) };
-    if (moves) showRivals();
-  };
+  const plays = (on: boolean) => () => { pick.value = { ...p, plays: on }; setSure(false); };
   return (
     <div class="sheet">
-      <div class="top"><button type="button" class="tool" aria-label="Front page" onClick={goHome}><Back /></button>
-        <NextOutfit class="where" />
-        <button type="button" class="where" aria-haspopup="dialog" onClick={() => setMoving(true)}><span><small>Court</small>{court.name}</span><Next /></button>
+      <div class="top">
+        <button type="button" class="tool" aria-label="Front page" onClick={goHome}><Back /></button>
+        <h1>Friendly match<small>Tap a player to change them</small></h1>
+        <button type="button" class="where" aria-haspopup="dialog" onClick={() => setOpen('court')}><span><small>Court</small>{court.name}</span><Next /></button>
       </div>
+      <Names four={four} go={setPlace} />
       <div class="rows">
-        <Row label="Against" value={r.title} back={() => rival(-1)} next={() => rival(1)}>
-          {r.line}<em>{chance && `${chance.label}, ${chance.low} to ${chance.high}% to win`}</em>
-        </Row>
-        <Row label={plays} value={`Level ${level.level}`} back={() => grade(-1)} next={() => grade(1)}>{level.line}</Row>
-        <Players />
-        <Row label="The plan" value={TACTIC_TEXT[p.tactic].name} back={() => { pick.value = { ...p, tactic: step(MY_TACTICS, p.tactic, -1) }; }} next={() => { pick.value = { ...p, tactic: step(MY_TACTICS, p.tactic, 1) }; }}>
-          {TACTIC_TEXT[p.tactic].line}
-        </Row>
-        <button type="button" class="play" onClick={newMatch}>Walk on court</button>
+        <Chances />
+        <div class="ways two" role="group" aria-label="Play or simulate">
+          <button type="button" aria-pressed={p.plays} onClick={plays(true)}><Pad /><span><strong>Play</strong><small>{four.includes(YOU) ? 'As yourself' : `You are ${brief(four[mine]!)}`}</small></span></button>
+          <button type="button" aria-pressed={!p.plays} onClick={plays(false)}><Eye /><span><strong>Simulate</strong><small>You only watch</small></span></button>
+        </div>
+        {p.plays && !four.includes(YOU) && (
+          <div class="ways who" role="group" aria-label="Who you are">
+            {four.map((id, i) => <button type="button" key={id} class={i < 2 ? 'us' : 'them'} aria-pressed={i === mine} onClick={() => { pick.value = { ...p, as: id }; }}><FaceOf id={id} /><span>{brief(id)}</span></button>)}
+          </div>
+        )}
+        <button type="button" class="details" onClick={() => setOpen('details')}>
+          <span>Details<small>{[bendsTo(four) ? `Level ${level}` : '', p.plays ? TACTIC_TEXT[p.tactic].name : '', 'stats and traits'].filter(Boolean).join(', ').replace(/^s/, 'S')}</small></span><Next />
+        </button>
+        <button type="button" class="play" onClick={start}>{p.plays ? (sure && inTheWay() ? inTheWay() : 'Walk on court') : 'Simulate the match'}</button>
       </div>
-      {moving && <CourtSlip close={() => setMoving(false)} />}
+      {open === 'court' && <CourtSlip close={() => setOpen(null)} />}
+      {open === 'details' && <Details four={four} close={() => setOpen(null)} look={() => setOpen('players')} />}
+      {open === 'players' && (
+        <PlayersSlip people={people} change={change} close={() => setOpen(null)}
+          usual={Object.keys(p.changed).length ? () => { pick.value = { ...p, changed: {} }; } : undefined} />
+      )}
     </div>
   );
 }

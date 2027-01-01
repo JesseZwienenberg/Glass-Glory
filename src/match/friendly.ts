@@ -5,7 +5,7 @@ import type { Format } from '../sim/score.ts';
 import { attributesFor, makePlayer, plainPlayer, raised } from '../sim/players.ts';
 import { hashText } from '../sim/rng.ts';
 import { personFrom } from '../players/known.ts';
-import { playerOf } from '../players/roster.ts';
+import { playerOf, standsLeft, tieOf } from '../players/roster.ts';
 import { styleFrom, type Trait } from '../sim/traits.ts';
 import type { SimPair, SimPlayer, Tactic } from '../sim/types.ts';
 
@@ -51,19 +51,62 @@ export function simOf(p: Person, level: number, changed: Changes = {}): SimPlaye
   return p.form ? { ...made, attributes: raised(made.attributes, formAt(p.form, level)) } : made;
 }
 
+/** The id of my own player. */
+export const YOU = 'you';
 /** Me: right-handed, on the left, and exactly what my traits say, without the luck of the draw. */
 export function mySelf(traits: readonly Trait[], level: number): SimPlayer {
-  const base = plainPlayer('you', level);
+  const base = plainPlayer(YOU, level);
   const plays = { style: styleFrom(traits), traits };
-  return { ...base, name: 'You', ...plays, attributes: attributesFor(level, plays, hashText('you')), backhandGap: 0.2 };
+  return { ...base, name: 'You', ...plays, attributes: attributesFor(level, plays, hashText(YOU)), backhandGap: 0.2 };
 }
 
+/** I have not played with anybody that often yet. */
+const MINE = 0.45;
 export const ourPair = (mine: readonly Trait[], tactic: Tactic, level = USUAL, changed: Changes = {}, mate: Person = PARTNER): SimPair =>
-  ({ players: [mySelf(mine, level), simOf(mate, level, changed)], chemistry: 0.45, tactic });
+  ({ players: [mySelf(mine, level), simOf(mate, level, changed)], chemistry: MINE, tactic });
 
 export function friendly(rivals: Rivals, mine: readonly Trait[], tactic: Tactic, seed: number, level = USUAL, changed: Changes = {}, mate: Person = PARTNER, format?: Format): MatchSetup {
   const ours: SimPair = { ...ourPair(mine, tactic, level, changed, mate), target: 0 };
   const theirs: SimPair = { players: [simOf(rivals.players[0], level, changed), simOf(rivals.players[1], level, changed)], chemistry: rivals.chemistry, tactic: 'balanced' };
   // A coin toss decides who serves first.
   return { seed, pairs: [ours, theirs], serveOrder: seed % 2 ? [2, 0, 3, 1] : [0, 2, 1, 3], ...(format && { format }) };
+}
+
+/** Four ids, `YOU` for my own player: first the pair in front, and of both pairs in the order in which they were chosen. */
+export type Four = readonly [string, string, string, string];
+/** Somebody for a place, or null for me. */
+type Somebody = Person | null;
+
+export interface Plan {
+  mine: readonly Trait[];
+  /** Of the pair in front, or of mine when I play. */
+  tactic: Tactic;
+  seed: number;
+  level: number;
+  changed?: Changes;
+  format?: Format;
+  /** The place in the four that I play from, or -1 when I only watch. */
+  from: number;
+}
+
+/**
+ * Any four against each other. Everybody stands on the side where they play, and of two for the same side whoever wants it most has it, or else the one who was chosen first is on the left. The pair that I play in comes
+ * first in the match, and otherwise the one in front. `me` is the seat that I play from, and when I only watch the one of my own player: -1 when that one isn't there.
+ */
+export function friendlyOf(four: readonly [Somebody, Somebody, Somebody, Somebody], { mine, tactic, seed, level, changed = {}, format, from }: Plan): { setup: MatchSetup; me: number } {
+  const all = four.map((who, place) => ({ who, place, player: who ? simOf(who, level, changed) : mySelf(mine, level) }));
+  const pair = (at: number): { sim: SimPair; places: number[] } => {
+    const [a, b] = [all[at]!, all[at + 1]!];
+    // Of two for the same side my own player is always on the left.
+    const mineToo = a.player.side === b.player.side && !(a.who && b.who);
+    const swap = mineToo ? b.who === null : !standsLeft({ ...a.player, known: a.who?.known }, { ...b.player, known: b.who?.known });
+    const [l, r] = swap ? [b, a] : [a, b];
+    return { sim: { players: [l.player, r.player], chemistry: l.who && r.who ? tieOf(l.who, r.who) : MINE, tactic: 'balanced' }, places: [l.place, r.place] };
+  };
+  const own = from >= 0 ? from : four.indexOf(null);
+  const pairs = own > 1 ? [pair(2), pair(0)] as const : [pair(0), pair(2)] as const;
+  return {
+    setup: { seed, pairs: [{ ...pairs[0].sim, tactic, target: 0 }, pairs[1].sim], serveOrder: seed % 2 ? [2, 0, 3, 1] : [0, 2, 1, 3], ...(format && { format }) },
+    me: [...pairs[0].places, ...pairs[1].places].indexOf(own),
+  };
 }

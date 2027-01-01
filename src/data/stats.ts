@@ -116,3 +116,15 @@ export function extremes(p: SimPlayer, many = 3): { best: StatId[]; worst: StatI
 
 /** An attribute as it is shown. */
 export const attributeShown = (a: Attributes, k: Attribute): number => Math.round(shown(a[k]));
+
+/** What somebody is like in three numbers, for a quick look. */
+const THREE = {
+  attack: ['volley', 'smash', 'kick', 'vibora', 'bandeja', 'power'],
+  defence: ['lob', 'offGlass', 'smashDefence', 'blocking', 'reading', 'consistency'],
+  speed: ['speed', 'stamina'],
+} as const satisfies Record<string, readonly StatId[]>;
+export function threeOf(p: SimPlayer): Record<keyof typeof THREE, number> {
+  const all = statsOf(p);
+  const mean = (ids: readonly StatId[]): number => Math.round(ids.reduce((s, id) => s + all[id], 0) / ids.length);
+  return { attack: mean(THREE.attack), defence: mean(THREE.defence), speed: mean(THREE.speed) };
+}
