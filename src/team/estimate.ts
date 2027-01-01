@@ -43,7 +43,7 @@ const HEAD_START = 0.25 / FIT ** 2;
 
 /** Share of the points for the first pair, from the strength of the four players and what they bring. */
 export function firstIdea([ours, theirs]: readonly [SimPair, SimPair], conditions?: Conditions): number {
-  const one = (p: SimPlayer): number => trueLevel(p) - kitLevels(p, conditions);
+  const one = (p: SimPlayer): number => (p.strength ?? trueLevel(p)) - kitLevels(p, conditions);
   const level = (p: SimPair): number => (one(p.players[0]) + one(p.players[1])) / 2;
   return pointChance(level(theirs) - level(ours));
 }

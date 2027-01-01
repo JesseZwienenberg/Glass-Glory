@@ -2,7 +2,7 @@
 import { PARTNER, RIVALS, type Person, type Rivals } from '../data/cast.ts';
 import { hash, hashText } from '../sim/rng.ts';
 import type { SimPlayer } from '../sim/types.ts';
-import { calledOf, levelIn, nameIn, personFrom, type Known } from './known.ts';
+import { calledOf, strengthIn, nameIn, personFrom, type Known } from './known.ts';
 import type { Listing, PlayerSource, Vacancy } from './source.ts';
 
 const made = new WeakMap<Known, SimPlayer>();
@@ -26,7 +26,7 @@ export class Roster implements PlayerSource {
   private readonly byId: ReadonlyMap<string, Known>;
 
   constructor(people: readonly Known[]) {
-    this.people = [...people].sort((a, b) => levelIn(a) - levelIn(b));
+    this.people = [...people].sort((a, b) => strengthIn(a) - strengthIn(b));
     this.byId = new Map(this.people.map((k) => [k.id, k]));
   }
 
@@ -40,15 +40,15 @@ export class Roster implements PlayerSource {
     let from = 0;
     for (let to = people.length; from < to;) {
       const mid = (from + to) >> 1;
-      if (levelIn(people[mid]!) < place.rating - NEAR) from = mid + 1;
+      if (strengthIn(people[mid]!) < place.rating - NEAR) from = mid + 1;
       else to = mid;
     }
     let best: Known | null = null;
     let least = Infinity;
-    for (let i = from; i < people.length && levelIn(people[i]!) <= place.rating + NEAR; i++) {
+    for (let i = from; i < people.length && strengthIn(people[i]!) <= place.rating + NEAR; i++) {
       const k = people[i]!;
       if (taken.has(k.id) || (place.side && k.side && k.side !== place.side)) continue;
-      const off = Math.abs(levelIn(k) - place.rating) + (CHANCE * (hash(hashText(place.id), hashText(k.id), 61) >>> 0)) / 2 ** 32;
+      const off = Math.abs(strengthIn(k) - place.rating) + (CHANCE * (hash(hashText(place.id), hashText(k.id), 61) >>> 0)) / 2 ** 32;
       if (off < least) [best, least] = [k, off];
     }
     return best && { id: best.id, name: nameIn(best), rating: best.rating, known: best, ...(best.side ? { side: best.side } : {}), ...(best.club ? { club: best.club } : {}) };
