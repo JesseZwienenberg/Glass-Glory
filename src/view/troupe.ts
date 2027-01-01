@@ -560,7 +560,8 @@ function comingTo(film: Film, seat: number, left: boolean, t: number): Incoming 
     if (Math.hypot(x - me.x, -y - me.z) > BESIDE) seen ??= angles.at(-1)!;
   }
   // One that comes straight over their head has no side. They turn the way their stroke does. And right above them a ball has no direction: what counts is where it was before that.
-  const turns = contact.forehand === left ? 1 : -1;
+  // Outside the court they turn to the fence that it comes over.
+  const turns = Math.sign(yawFor(null, seat, toScene(contact.x, contact.y))) || (contact.forehand === left ? 1 : -1);
   if (seen !== null) {
     const off = (Math.abs(wrap(seen)) > BEHIND ? Math.PI * turns + wrap(seen - Math.PI) : wrap(seen)) - seen;
     if (Math.abs(off) > 0.01) angles.forEach((a, i) => (angles[i] = a + off));
@@ -1077,7 +1078,7 @@ function strokesNear(film: Film, t: number, seat = -1): Near[] {
     const lunge = lungeOf(film, c, s.hitter, at, s.at);
     out.push({
       hitter: s.hitter, t: s.at, kind, at, serve: s.shot === 'serve', again: k > 0,
-      trick: s.trick, goes: down && down.x < c.x ? -1 : 1, yaw: lunge ? turnedTo(lunge.to, s.hitter, kind) : yawFor(s.shot, s.hitter, at.x), since, lunge, take: lunge ? undefined : takeOf(film, s, s.hitter, kind, at, s.at, since, paceFor(s)),
+      trick: s.trick, goes: down && down.x < c.x ? -1 : 1, yaw: lunge ? turnedTo(lunge.to, s.hitter, kind) : yawFor(s.shot, s.hitter, at), since, lunge, take: lunge ? undefined : takeOf(film, s, s.hitter, kind, at, s.at, since, paceFor(s)),
       pace: paceFor(s), cut: cutFor(s), to: { x: s.path.keys[5]! - s.path.keys[1]!, z: s.path.keys[2]! - s.path.keys[6]! }, steered: steered.has(s), off: steeredFrom(s),
     });
     const near = out.at(-1)!;
@@ -1102,7 +1103,7 @@ function strokesNear(film: Film, t: number, seat = -1): Near[] {
     const spot3 = toScene(c.x, c.y, c.z);
     const lunge = lungeOf(film, c, p.hitter, spot3, at);
     out.push({
-      hitter: p.hitter, t: at, kind, at: spot3, serve, trick: null, goes: 1, since: serve ? 9 : c.t, lunge, yaw: lunge ? turnedTo(lunge.to, p.hitter, kind) : 0,
+      hitter: p.hitter, t: at, kind, at: spot3, serve, trick: null, goes: 1, since: serve ? 9 : c.t, lunge, yaw: lunge ? turnedTo(lunge.to, p.hitter, kind) : serve ? 0 : yawFor(null, p.hitter, spot3),
       take: lunge ? undefined : takeOf(film, p, p.hitter, kind, spot3, serve ? 0 : at, serve ? 9 : c.t), steered: p.steered ?? false,
     });
     const near = out.at(-1)!;

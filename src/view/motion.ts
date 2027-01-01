@@ -1,4 +1,5 @@
 /** What a body is doing: its swings as a few poses each, and where it turns and looks. `pose.ts` makes a body of it. */
+import { HALF_WIDTH } from '../sim/court.ts';
 import { Kind, type Contact } from '../sim/contact.ts';
 import { tapAim } from '../sim/shots.ts';
 import type { Shot } from '../sim/types.ts';
@@ -460,8 +461,17 @@ export function stanceFor(seat: number, left: boolean, s: Swing, skill: number):
 
 /** How far somebody turns to the glass beside them for a ball they play off it. */
 const INTO_GLASS = 0.6;
-/** Which way that is, for a ball at this place along the scene's x axis. */
-export const yawFor = (shot: Shot, seat: number, x: number): number => (shot === 'sidewall' ? INTO_GLASS * Math.sign(x) * looks(seat) : 0);
+/**
+ * From beside the court every ball goes back in over the fence or through the gate: whoever plays one is turned to the middle of the other half, so many metres
+ * behind the net, and not to the trees next to it. Further than `most` nobody turns for it, in radians.
+ */
+const BACK_IN = { deep: 2.5, most: 1.4 } as const;
+/** How far somebody is turned from the net at the hit, for a ball at this place in the scene: to the glass beside them, or to the court when they stand outside it. */
+export const yawFor = (shot: Shot | null, seat: number, { x, z }: P2): number => {
+  if (shot === 'sidewall') return INTO_GLASS * Math.sign(x) * looks(seat);
+  const out = Math.abs(x) > HALF_WIDTH ? smooth((Math.abs(x) - HALF_WIDTH) / 0.3) : 0;
+  return out && out * clamp(wrap(Math.atan2(-x, looks(seat) * BACK_IN.deep - z) - baseYaw(seat)), -BACK_IN.most, BACK_IN.most);
+};
 
 /** Everything the body needs to know about this moment. */
 export interface Cue {
