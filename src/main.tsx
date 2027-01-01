@@ -10,6 +10,7 @@ import { leavePuzzles, task } from './app/puzzles.ts';
 import { exhibition, leaveExhibition, watchMatch } from './app/exhibition.ts';
 import { career, goCareer, goSlots, leaveCareer, loadSlots, lookAtCareer, bench } from './app/career.ts';
 import { stayAwake } from './app/awake.ts';
+import { column, fills, watchShape, wide } from './app/shape.ts';
 import { callLet } from './app/let.ts';
 import { LAYER, watchBack } from './app/back.ts';
 import { guardTaps } from './app/taps.ts';
@@ -59,7 +60,7 @@ function App() {
   useBack(s === 'home' ? undefined : UP[s], LAYER.screen);
   return (
     <>
-      <main class="screen" key={s}>
+      <main class={fills.value ? 'screen' : 'screen menu'} key={s}>
         {s === 'home' && <Home />}
         {s === 'sheet' && <Sheet />}
         {s === 'match' && <MatchScreen />}
@@ -100,6 +101,7 @@ function lookAhead(starts: boolean, why: PointPlan['why']): void {
 }
 
 async function boot(): Promise<void> {
+  watchShape();
   const canvas = document.querySelector<HTMLCanvasElement>('#stage')!;
   const tags = document.querySelector<HTMLElement>('#tags')!;
   // Twice, because one lost file would mean no game at all.
@@ -123,6 +125,7 @@ async function boot(): Promise<void> {
     return;
   }
   setDirector(d);
+  effect(() => d.fitInto(wide.value, column.value));
   d.still = isCalm();
   d.fixed = settings.value.quality;
   d.level = settings.value.quality ?? settings.value.found ?? 2;

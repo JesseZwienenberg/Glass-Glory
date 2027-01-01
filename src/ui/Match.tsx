@@ -15,6 +15,7 @@ import { LOOKING, type Decision, type Held, type Hint, type Play } from '../app/
 import { playedFor } from '../match/story.ts';
 import { letCall } from '../app/let.ts';
 import { settings } from '../app/settings.ts';
+import { wide } from '../app/shape.ts';
 import { endRetry, goHome, host, play, retry, settingsOpen, theDirector } from '../app/state.ts';
 import { goPuzzles, weighing } from '../app/puzzles.ts';
 import { unsaved } from '../app/store.ts';
@@ -25,6 +26,9 @@ import { HelpButton } from './Help.tsx';
 import { ScoreBoard } from './Score.tsx';
 import { Cameras, Clockwork, Views } from './Cameras.tsx';
 import { Arrow, Back, Close, Down, Forward, Menu, Rewind, Sides, Up, Whistle } from './icons.tsx';
+
+/** Pixels above and below the court in a wide window while I aim. */
+export const AROUND = 24;
 
 export function MatchScreen() {
   const p = play.value;
@@ -52,6 +56,7 @@ function Court({ p }: { p: Play }) {
   const deciding = phase === 'shot' || phase === 'tell';
   const running = deciding || phase === 'live';
   const view = p.view();
+  const big = wide.value;
   const { me, names } = p.names;
   useBack(p.quiz ? goPuzzles : retry.value ? endRetry : undefined, LAYER.page);
 
@@ -76,13 +81,18 @@ function Court({ p }: { p: Play }) {
       const f = foot.current!.getBoundingClientRect();
       // Empty for a moment while one panel makes way for the next.
       if (f.height <= 60) return;
-      const taken = [breeze.current, warning.current, side.current].flatMap((el) => {
+      const taken = [big ? score.current : null, breeze.current, warning.current, side.current].flatMap((el) => {
         if (!el) return [];
         const r = el.getBoundingClientRect();
         return [{ x0: r.left - frame.left, y0: r.top - frame.top, x1: r.right - frame.left, y1: r.bottom - frame.top }];
       });
       // The list leaves as much room as what comes after it, so the court stays where it is when I pick a shot.
       if (!listed) panel.current = f.height;
+      // In a wide window all of it stands beside the court.
+      if (big) {
+        theDirector().setInsets(AROUND, AROUND, taken, f.right - frame.left);
+        return;
+      }
       theDirector().setInsets(score.current!.getBoundingClientRect().bottom - frame.top, Math.max(f.height, panel.current), taken);
     };
     measure();
@@ -91,7 +101,7 @@ function Court({ p }: { p: Play }) {
     watch.observe(foot.current);
     if (side.current) watch.observe(side.current);
     return () => watch.disconnect();
-  }, [deciding, phase, listed]);
+  }, [deciding, phase, listed, big]);
 
   const again = p.again.value;
   const ask = p.asks.value && <button type="button" class="see-again" onClick={() => p.askAgain()}><Rewind />Watch again</button>;
@@ -114,7 +124,7 @@ function Court({ p }: { p: Play }) {
         <div class="corner">
           <div ref={score}>
             {p.quiz ? <p class="quiz"><strong>{p.quiz.title}</strong><span>{p.quiz.about}</span></p>
-              : <ScoreBoard score={p.score.value} server={p.server.value} names={names} me={me} slim={running} />}
+              : <ScoreBoard score={p.score.value} server={p.server.value} names={names} me={me} slim={running && !big} />}
           </div>
           {wind && (deciding || phase === 'stakes') && (
             <p class="moment wind" ref={breeze} aria-label={`${wind.word}, ${wind.to}`}><span style={{ transform: `rotate(${Math.round(wind.angle)}deg)` }}><Arrow /></span>{phase === 'stakes' && wind.word}</p>

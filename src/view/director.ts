@@ -144,6 +144,8 @@ const STARTS = 0.16;
 /** Pixels that a thumb has to move on the stick before the camera goes along, and how far it pulls the middle of it along. */
 const DEAD = 9;
 const STICK = 52;
+/** Pixels that are drawn at most, unless one for each of the window is more: about those of a screen of 2560 by 1600. */
+const MOST_PIXELS = 4.1e6;
 /** Pixels from the right and the bottom of the screen to the middle of the stick when nobody touches it, and around that in which a thumb takes it. One that lands `beside` it can still swipe up or down. */
 const STICK_HOME = { x: 78, y: 92, near: 76, beside: 100 };
 /** Seconds that a swipe can still be seen after it has counted. */
@@ -241,7 +243,9 @@ export class Director {
   /** Nothing of the court can be seen, so nothing is drawn. */
   covered = false;
   /** Pixels that the interface covers at the top and bottom during a decision. */
-  insets = { top: 90, bottom: 240 };
+  insets = { top: 90, bottom: 240, left: 0 };
+  /** A wide window, and how many pixels on its left are a menu. */
+  private shape = { wide: false, column: 0 };
   /** What the interface shows over the court. */
   taken: readonly Rect[] = [];
   t = 0;
@@ -484,7 +488,7 @@ export class Director {
     this.mode = 'film';
     this.leaving = null;
     this.held = false;
-    this.raise(o.lift ?? 0);
+    this.raise(this.shape.wide ? 0 : o.lift ?? 0);
     this.told = { over: false, end: false };
     this.brief = false;
     this.once = false;
@@ -604,7 +608,7 @@ export class Director {
     this.onward = null;
     this.leaving = null;
     this.dark = 0;
-    this.raise(o.lift ?? 0);
+    this.raise(this.shape.wide ? 0 : o.lift ?? 0);
     this.film = null;
     this.part = null;
     this.reel = [];
@@ -618,7 +622,7 @@ export class Director {
     this.layers(null);
   }
 
-  /** Moves the picture up by a share of the screen, away from what the interface covers. */
+  /** Moves the picture up by a share of the screen, away from what the interface covers. In a wide window films and parades don't ask for it: a menu beside the court covers nothing at the bottom. */
   raise(lift: number): void {
     if (lift === this.lift) return;
     this.lift = lift;
@@ -630,8 +634,32 @@ export class Director {
   private offset(): void {
     const w = this.width;
     const h = this.height;
-    if (this.lift) this.camera.setViewOffset(w, h, 0, this.lift * h, w, h);
+    const up = this.lift * h;
+    if (up || this.slid) this.camera.setViewOffset(w, h, -this.slid, up, w, h);
     else this.camera.clearViewOffset();
+  }
+
+  /** How far the picture has moved to the right, in pixels, out of the way of what stands on the left of a wide window. */
+  private slid = 0;
+  /** And how far the view of now asks for while I aim. */
+  private clears = 0;
+
+  private slide(dt: number): void {
+    const to = Math.max(this.shape.column / 2, this.mode === 'film' && this.frozen && this.showing ? this.clears : 0);
+    if (to === this.slid) return;
+    const now = this.cut || Math.abs(to - this.slid) < 0.5 ? to : mix(this.slid, to, 1 - Math.exp(-6 * dt));
+    this.slid = now;
+    this.offset();
+  }
+
+  /** The window is wide or not, and a menu takes so many pixels on the left of it. */
+  fitInto(wide: boolean, column: number): void {
+    if (wide === this.shape.wide && column === this.shape.column) return;
+    if (wide && !this.shape.wide) this.lift = 0;
+    this.shape = { wide, column };
+    this.slid = column / 2;
+    this.offset();
+    this.fitCamera();
   }
 
   /** Decision layers, or null to take them off. */
@@ -677,27 +705,30 @@ export class Director {
     this.touched = performance.now();
   }
 
-  setInsets(top: number, bottom: number, taken: readonly Rect[] = []): void {
+  setInsets(top: number, bottom: number, taken: readonly Rect[] = [], left = 0): void {
     this.taken = taken;
-    if (Math.abs(top - this.insets.top) < 2 && Math.abs(bottom - this.insets.bottom) < 2) return;
-    this.insets = { top, bottom };
+    if (Math.abs(top - this.insets.top) < 2 && Math.abs(bottom - this.insets.bottom) < 2 && Math.abs(left - this.insets.left) < 2) return;
+    this.insets = { top, bottom, left };
     this.fitCamera();
   }
 
   readonly resize = (): void => {
     const w = (this.width = Math.max(1, this.canvas.clientWidth));
     const h = (this.height = Math.max(1, this.canvas.clientHeight));
-    const ratio = Math.min(window.devicePixelRatio, [1, 1.5, 2][this.level]!);
+    // A large window on a sharp screen has many times the pixels of a phone.
+    const ratio = Math.min(window.devicePixelRatio, [1, 1.5, 2][this.level]!, Math.max(1, Math.sqrt(MOST_PIXELS / (w * h))));
     this.renderer.setPixelRatio(ratio);
     this.renderer.setSize(w, h, false);
     this.post.size(Math.floor(w * ratio), Math.floor(h * ratio));
     this.camera.aspect = w / h;
     this.offset();
     this.fitCamera();
+    // A new size empties the picture, and beside a menu the last one stays in sight.
+    if (this.covered && this.shape.wide) this.draw();
   };
 
   private fitCamera(): void {
-    this.rig = rigFor(this.width, this.height, this.insets.top, this.insets.bottom);
+    this.rig = rigFor(this.width, this.height, this.insets.top, this.insets.bottom, this.shape.wide ? { column: this.shape.column, left: this.insets.left } : null);
     this.touched = performance.now();
   }
 
@@ -1037,6 +1068,7 @@ export class Director {
     this.hall.weather.update(dt, this.frozen ? 1 : 0, this.still);
     if (this.mode === 'parade') this.drawParade(dt);
     else if (this.film) this.drawFilm(this.film, dt);
+    this.slide(dt);
     this.drawGuide(chase);
     this.drawFingers();
     this.drawTurner();
@@ -1112,7 +1144,7 @@ export class Director {
     this.turner.classList.toggle('on', on);
     if (!on) return;
     this.turner.classList.toggle('held', this.turning);
-    this.turner.style.transform = `translateY(${(this.height - this.insets.bottom).toFixed(1)}px)`;
+    this.turner.style.transform = `translate(${this.slid.toFixed(1)}px, ${(this.height - this.insets.bottom).toFixed(1)}px)`;
     (this.turner.firstElementChild as HTMLElement).style.transform = `translateX(${(this.way * this.turns[this.shown] * SLIDE).toFixed(1)}px)`;
   }
 
@@ -1277,10 +1309,11 @@ export class Director {
     const near = this.low ? this.lingers(f, this.nearby(f, ball, swung, dt)) : null;
     const still = this.frozen || this.hop;
     const tv = this.from === 'tv';
-    const base = near ?? (tv ? this.rig.tv(turn, beside)[still ? 'decide' : this.play.live ? 'live' : 'watch'] : this.rig.at(turn, beside)[above ? (still ? 'top' : 'flat') : still ? 'decide' : 'live']);
+    const base: Shot & { across?: number } = near ?? (tv ? this.rig.tv(turn, beside)[still ? 'decide' : this.play.live ? 'live' : 'watch'] : this.rig.at(turn, beside)[above ? (still ? 'top' : 'flat') : still ? 'decide' : 'live']);
     goal.pos.copy(base.pos);
     goal.look.copy(base.look);
     goal.fov = base.fov;
+    this.clears = this.rig.aside(base.across);
     const turned = (): void => {
       if (this.looking) lookRound(goal, this.shown, this.troupe.at(this.me), this.gaze.x, this.gaze.y);
     };

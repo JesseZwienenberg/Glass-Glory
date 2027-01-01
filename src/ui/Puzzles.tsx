@@ -10,6 +10,7 @@ import type { Names } from '../match/story.ts';
 import { book } from '../app/book.ts';
 import { again, answer, answerOf, failed, goPuzzles, leavePuzzles, playDay, playMore, playOwn, revealed, showMe, showToday, task, today, type Answer, type Task } from '../app/puzzles.ts';
 import { shownIn } from '../app/people.ts';
+import { wide } from '../app/shape.ts';
 import { namesOf, play, seatsOf, theDirector } from '../app/state.ts';
 import { LAYER } from '../app/back.ts';
 import { useBack } from './back.ts';
@@ -45,7 +46,8 @@ function List() {
   useEffect(() => {
     const top = head.current!.getBoundingClientRect().bottom;
     const bottom = foot.current!.getBoundingClientRect().height;
-    theDirector().setInsets(top, bottom + 12);
+    if (wide.peek()) theDirector().setInsets(24, 24);
+    else theDirector().setInsets(top, bottom + 12);
     showToday();
     return () => {
       if (!play.value) theDirector().setTags([]);

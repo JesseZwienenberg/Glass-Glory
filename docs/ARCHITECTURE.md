@@ -90,6 +90,18 @@ Rules for the look: orange is us and the one main button of a screen, blue is th
 - **The back button** (`src/app/back.ts`): everything that can be left puts its way out on a pile with `useBack(go, layer)` (`src/ui/back.ts`), and the history of the browser gets as many steps as the pile is high. Back leaves the topmost thing; on the front page it closes the game. `Top` and `Slip` do this by themselves, and `UP` in `src/main.tsx` says it for each screen, so **a new screen needs a line in `UP`** and something new on top of a screen needs `useBack`. In a match back opens the menu, because a match is not left by accident. Chrome skips steps that were added without a touch in between, so pressing back many times in a row can close the game. Nothing gets lost by that.
 - **The screen stays on** (`src/app/awake.ts`) while a match is on court, until nobody has touched the phone for four minutes.
 
+## A wide window
+
+On a computer the game is in landscape (`src/app/shape.ts`). `wide` is true from 900 by 481 pixels and 5:4 on, and then the page has the class `wide`: its styles are the last block of `src/ui/style.css`. Without it nothing is different from a phone.
+
+- **A match fills the window**: the screens in `FILLS`, a puzzle on court and the bench. What I choose from stands on the left, and `MatchScreen` tells the director how far it goes (`setInsets`, `left`).
+- **Any other screen is a menu**: a column as wide as `--column` on the left (400 to 480 pixels), with the court next to it. A new screen does that by itself. One that wants the whole window goes into `FILLS` and makes its own layout with `.wide`.
+- **The picture moves aside, the camera does not** (`slide` in `director.ts`, with the view offset of Three.js): the middle of the court comes to the middle of what is free, without looking at it from the side. `rigFor` gets a `Wide` and fits the court into what is left; `Rig.aside` says how far it has to move. In a wide window `lift` of a film or a parade counts as nothing, because nothing covers the bottom.
+- A page that covers the court on a phone leaves the last picture standing beside it, and draws it once more when the window changes.
+- Watching has a view of its own there (`settings.wideView`), the low camera to begin with.
+
+`tests/shape.test.ts` checks in nine windows that the whole court is beside the panel and the menu. To look at it: any browser window, or a viewport of 1440 by 800.
+
 ## Learning the game
 
 - **The trial evening** (`src/career/trial.ts`) is the first match of somebody who has no career and has not learned to play yet (`schooled` in `settings.ts`): one super tiebreak against Cor and Hennie, my serve first. `career.trial` is there until it is played or skipped, `Trial.tsx` shows it, and nothing is booked. From the settings on the front page it can be played again as a friendly (`playTrial` in `state.ts`).
