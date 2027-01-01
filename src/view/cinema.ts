@@ -11,6 +11,7 @@ import type { Moment } from '../match/replay.ts';
 import type { Trick } from '../match/tricks.ts';
 import type { Shot } from './camera.ts';
 import { fiveOf } from './five.ts';
+import { SPIN } from './motion.ts';
 import { clamp, looks, mix, smooth, toScene, type P2, type P3 } from './space.ts';
 import { diveOf, standsAt } from './troupe.ts';
 
@@ -87,14 +88,16 @@ const BEFORE = 0.95;
 /** And after it, metres across the picture at the start and at the end (it comes closer all the time), how high the camera is then, and how high what it looks at. */
 interface Walks { after: number; across: readonly [number, number]; high: readonly [number, number]; look: readonly [number, number] }
 const USUAL: Walks = { after: 0.85, across: [2.9, 2.2], high: [1.6, 1.05], look: [1, 1] };
+/** Somebody who spins around starts that long before the hit. */
+const SPINS = SPIN.from + 0.5;
 const FOV = 56;
 
 /**
  * From where a trick is best seen, in degrees around the player: 0 is from the net, 180 from behind, and more is towards the side of
  * the free hand. The camera walks from the first to the second. Between the legs the ball comes out on the side of the net. Behind a
- * back there is only something to see from behind.
+ * back there is only something to see from behind, and eyes that look the other way are only seen from the front.
  */
-const ANGLES: Partial<Record<Trick, readonly [number, number]>> = { under: [-20, 45], tweener: [45, -10], front: [50, 5], back: [165, 215], dive: [-80, -45] };
+const ANGLES: Record<Trick, readonly [number, number]> = { under: [-20, 45], tweener: [45, -10], front: [50, 5], back: [165, 215], blind: [-25, 15], spin: [-20, 45], dive: [-80, -45] };
 /** In a dive they are long and low, and it is only over when they begin to get up. There 0 is where they throw themselves to. */
 const LONG: Walks = { after: 1.3, across: [3.9, 3], high: [1.25, 0.85], look: [0.9, 0.45] };
 
@@ -112,12 +115,12 @@ const LONG_ENOUGH = 4;
 function around(film: Film, s: Stroke, aspect: number, still: boolean): Omit<Scene, 'moment'> {
   const at = standing(film, s);
   const them = near(film, s);
-  const [a, b] = ANGLES[s.trick!] ?? ANGLES.under!;
+  const [a, b] = ANGLES[s.trick ?? 'under'];
   const side = film.left[s.hitter] ? -1 : 1;
   const dive = s.trick === 'dive' ? diveOf(film, s.contact, s.hitter, toScene(s.contact.x, s.contact.y, s.contact.z), s.at) : undefined;
   const turned = dive ? deg(Math.atan2(dive.to.x, dive.to.z)) : looks(s.hitter) > 0 ? 0 : 180;
   const { after, across, high, look } = dive ? LONG : USUAL;
-  const [start, end] = [s.at - BEFORE, s.at + after];
+  const [start, end] = [s.at - (s.trick === 'spin' ? SPINS : BEFORE), s.at + after];
   /** In a dive the racket is much further ahead of the hips than the feet are behind them. */
   const middle = (t: number): P2 => {
     const p = along(them, t);

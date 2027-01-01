@@ -80,9 +80,9 @@ export class Restraint {
   private film: unknown = null;
   private seen = 0;
 
-  /** There has not been one in this match. */
-  get none(): boolean {
-    return this.shown === 0;
+  /** There is room for one in a point that comes now. */
+  get room(): boolean {
+    return this.shown < MOST && this.since >= REST;
   }
 
   /** Another match. */
@@ -101,7 +101,8 @@ export class Restraint {
     }
     for (; this.seen < film.strokes.length; this.seen++) {
       const s = film.strokes[this.seen]!;
-      if (!s.trick) continue;
+      // A dive isn't for show, so it doesn't take the turn of something that is.
+      if (!s.trick || s.trick === 'dive') continue;
       // That one is not only for show.
       const real = REAL.has(s.trick);
       if (!real && (!matters || this.shown >= MOST || this.since <= REST)) s.trick = null;

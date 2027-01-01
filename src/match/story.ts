@@ -7,6 +7,7 @@ import { addPoint, cloneScore, gamesTotal, isGoldenPoint, pointsText, setsWon, t
 import type { Shot } from '../sim/types.ts';
 import { SHOT_TEXT, shotNoun } from '../data/shots.ts';
 import { clipOf, finishOf, offFence, type Film } from './film.ts';
+import { momentsOf, type Moment } from './replay.ts';
 import { TRICK_TEXT } from './tricks.ts';
 import type { QuickPoint } from './session.ts';
 import { WATCH, worthOf, type Worth } from './worth.ts';
@@ -53,7 +54,7 @@ const RECENT = 8;
 const NET_SHOTS: readonly Shot[] = ['volley', 'block', 'drop', 'bandeja', 'vibora', 'rulo', 'smash', 'kick', 'tapout', 'hook'];
 
 /**
- * What went on between two key points, in one line, and the best point of them if that is good enough to watch. `told`
+ * What went on between two key points, in one line, and the best point of them if that is good enough to watch. One with something in it that gets a replay always is. `told`
  * is what the earlier lines of this match were about: something new is worth more than the same again. `tricks`: whether
  * a trick is going to be seen.
  */
@@ -138,13 +139,27 @@ export function montageOf(points: readonly QuickPoint[], n: Names, told: readonl
   if (lost.length >= won.length * 2 && lost.length > 2) add('on top', 'They have the upper hand', 1.5);
 
   const worth = points.map((p) => worthOf(p.film, tricks));
-  const top = all.reduce((a, b) => (worth[b]!.value > worth[a]!.value ? b : a), 0);
+  // Something that gets a replay is what everybody would talk about, so that one is always shown.
+  const special = points.map((p) => momentsOf(p.film, tricks));
+  const value = all.map((i) => worth[i]!.value + (special[i]!.length ? SPECIAL : 0));
+  const top = all.reduce((a, b) => (value[b]! > value[a]! ? b : a), 0);
   const best = ideas.sort((a, b) => b.weight - a.weight)[0];
   const { line = '', about = '' } = best ?? {};
-  if (worth[top]!.value < WATCH) return { line, look: '', show: -1, from: 0, about: [about] };
+  if (value[top]! < WATCH) return { line, look: '', show: -1, from: 0, about: [about] };
   const see = `see ${worth[top]!.about}`;
-  return { line, look: watchLine(worth[top]!, told.filter((t) => t === see).length), show: top, from: worth[top]!.from, about: [about, see] };
+  return { line, look: watchLine(worth[top]!, told.filter((t) => t === see).length), show: top, from: fromWhere(worth[top]!.from, points[top]!.film, special[top]!), about: [about, see] };
 }
+
+/** More than any point is worth without it. */
+const SPECIAL = 20;
+/** Strokes before the end of a point from which something special is still seen on the way. What was longer ago only comes in the replay. */
+const AGO = 11;
+
+/** Where to come in: whatever is special about this point is part of it. */
+const fromWhere = (from: number, { strokes }: Film, special: readonly Moment[]): number => {
+  const first = special.find((m) => m.stroke > strokes.length - AGO);
+  return first ? Math.max(0, Math.min(from, first.stroke - 1)) : from;
+};
 
 /** What to look for in a point. Who wins it is for the last ball to tell, so there is never a name in it: too often that is the one of the winner. `again`: how often there was such a line before. */
 function watchLine({ about, saves }: Worth, again: number): string {

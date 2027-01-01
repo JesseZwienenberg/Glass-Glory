@@ -61,7 +61,7 @@ export interface Events {
   freeze?: () => void;
   /** The ball is dead. */
   over?: () => void;
-  /** The film has nothing more to show. A replay never says so: it starts over. */
+  /** The film has nothing more to show. A replay only says so when it runs `once`, and otherwise it starts over. */
   end?: () => void;
   /** The replay starts to show this, or null for what lies in between and comes by as it was. `last`: nothing special comes after it, and `end`: nothing at all. `first`: it starts here, or starts over. */
   again?: (m: Moment | null, last: boolean, end: boolean, first: boolean) => void;
@@ -322,6 +322,8 @@ export class Director {
   paused = false;
   /** The replay runs slowly from beginning to end. */
   slowly = false;
+  /** The replay comes by once and then it has ended. Until the next one starts. */
+  once = false;
   private readonly hands = new Hands({
     watching: () => this.part !== null,
     takes: () => {
@@ -476,6 +478,7 @@ export class Director {
     this.raise(o.lift ?? 0);
     this.told = { over: false, end: false };
     this.brief = false;
+    this.once = false;
     this.part = null;
     this.reel = [];
     this.paused = false;
@@ -493,9 +496,10 @@ export class Director {
     this.layers(null);
   }
 
-  /** Shows these moments of a film that is over again, slowly and from close by, over and over until something else comes. */
-  replay(film: Film, moments: readonly Moment[], lift = 0): void {
+  /** Shows these moments of a film that is over again, slowly and from close by, over and over until something else comes, or only `once`. */
+  replay(film: Film, moments: readonly Moment[], lift = 0, once = false): void {
     this.load(film, { from: 0, lift });
+    this.once = once;
     this.begin(widened(film, scenesOf(film, moments, this.camera.aspect, this.still)));
   }
 
@@ -549,6 +553,11 @@ export class Director {
     return partAfter(this.reel, this.nth, this.watching === 'film');
   }
 
+  /** This is the last part, and nothing comes after it. */
+  private get finishes(): boolean {
+    return this.once && this.following <= this.nth;
+  }
+
   private turnTo(i: number): void {
     const part = this.reel[i]!;
     const first = this.nth < 0 || i <= this.nth;
@@ -567,9 +576,9 @@ export class Director {
     this.on.again?.(part.shoot ? part.moment : part.of ?? null, !rest.some((s) => s.shoot), rest.length === 0, first);
   }
 
-  /** Nobody has shown off in this match yet. */
-  get untricked(): boolean {
-    return this.restraint.none;
+  /** There is room for a trick in the next point: they are kept rare. */
+  get daring(): boolean {
+    return this.restraint.room;
   }
 
   /** Film time at which time is going to stand still, or null. */
@@ -922,7 +931,7 @@ export class Director {
     }
   }
 
-  /** The clock of a replay. After the last part it starts over: whoever watches decides when it has been enough. */
+  /** The clock of a replay. After the last part it starts over, because whoever watches decides when it has been enough, unless nobody has to. */
   private repeat(f: Film, part: Scene | Plain, dt: number): void {
     if (this.paused) return;
     const before = this.t;
@@ -930,7 +939,12 @@ export class Director {
     const pace = this.slowly ? SLOW : filming ? paceOf(filming, before) : 1;
     this.t += dt * pace;
     this.report(f, before, this.t, pace < 0.7);
-    if (this.t >= part.to) this.turnTo(this.following);
+    if (this.t < part.to) return;
+    if (!this.finishes) this.turnTo(this.following);
+    else if (!this.told.end) {
+      this.told.end = true;
+      this.on.end?.();
+    }
   }
 
   /** Tricks are kept rare, again after every new stroke. */
@@ -1024,7 +1038,7 @@ export class Director {
   private dim(dt: number): void {
     const f = this.mode === 'film' ? this.film : null;
     const { part } = this;
-    const leaves = part ? (this.following > this.nth ? 0 : BLINK * smooth((this.t - part.to + DIP.skips) / DIP.skips))
+    const leaves = part ? (this.following > this.nth || this.once ? 0 : BLINK * smooth((this.t - part.to + DIP.skips) / DIP.skips))
       : f?.next?.change && this.told.over && !this.brief ? smooth((this.t - closes(f, this.play.linger) + DIP.ends) / DIP.ends) : 0;
     this.dark = Math.max(leaves, this.dark + (this.leaving ? dt / DIP.skips : -dt / DIP.back));
     if (this.leaving && this.dark >= 1) {

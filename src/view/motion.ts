@@ -617,6 +617,8 @@ export class Puppet {
   further = 0;
   /** How far the racket goes around the body and the legs, and how fast that changes. */
   readonly clear = { is: { x: 0, y: 0, z: 0 }, by: { x: 0, y: 0, z: 0 } };
+  /** How far the hand with the racket is held back from the net after a volley, in metres. */
+  stopped = 0;
   /** How far they are outside, as far as it goes for their hands: 0 on the court and 1 behind the fence. On the way through the gate it takes a moment (`CROSSES`). */
   beyond = 0;
   /** From 0 to 1: how far they slump because they lost the point. They get over it bit by bit, also when the next film takes over. */
