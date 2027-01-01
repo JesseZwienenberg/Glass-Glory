@@ -50,7 +50,7 @@ describe('a ball that goes wrong', () => {
     for (const level of [0, 3, 7]) {
       now.set(level, strokes(level, N, NOW));
       before.set(level, strokes(level, N, Rules.Tape));
-      first.set(level, strokes(level, N, Rules.Bolts));
+      first.set(level, strokes(level, N, Rules.Lively));
     }
   });
 

@@ -2,7 +2,7 @@ import { facing, teamOf } from './court.ts';
 import { CRAFT, NOW, Rules, greenOf } from './craft.ts';
 import { HANGS } from './contact.ts';
 import { PRACTICE, WONDER, leapOf, legsOf, type Legs } from './movement.ts';
-import { DOUBTS, HOLD, NORMAL_CONDITIONS, physicsOf, type Conditions, type Physics } from './physics.ts';
+import { DOUBTS, HOLD, NORMAL_CONDITIONS, TAPE, physicsOf, type Conditions, type Physics } from './physics.ts';
 import { flairIn } from './players.ts';
 import { qualitiesOf, qualityIn, type Qualities } from './qualities.ts';
 import { racketOn } from './racket.ts';
@@ -271,6 +271,7 @@ export function playBy(ctx: PointContext, rules: Rules): void {
   ctx.physics.gated = rules >= Rules.Onward;
   ctx.physics.clips = rules >= Rules.Tape;
   ctx.physics.skips = rules >= Rules.Skips;
+  ctx.physics.tape = rules >= Rules.Surer ? TAPE.to : TAPE.was;
   ctx.physics.lends = rules >= Rules.Lent;
   ctx.physics.wears = rules >= Rules.Wears;
   ctx.physics.drives = rules >= Rules.Bullet;

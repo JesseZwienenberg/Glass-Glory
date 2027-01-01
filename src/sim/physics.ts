@@ -136,6 +136,8 @@ export interface Physics {
   clips: boolean;
   /** A fast ball that clips it keeps most of its pace and hardly hops up, see `TAPE.fast`. */
   skips: boolean;
+  /** From how close above the edge a ball touches the tape, in metres, see `TAPE.to`. */
+  tape: number;
   /** The spin that a boast gets from the glass helps whoever smashes it with topspin, see `LENT` in `shots.ts`. False for points from before that: then a kick after a boast was like any other. */
   lends: boolean;
   /** The turf takes a share of the slice off a flat ball, see `WEARS`. False for points from before that: then a ball with a lot of it was down again before anybody who had been passed could turn around. */
@@ -196,6 +198,7 @@ export function physicsOf(c: Conditions): Physics {
     lands: true,
     clips: true,
     skips: true,
+    tape: TAPE.to,
     lends: true,
     wears: true,
     drives: true,
@@ -656,6 +659,7 @@ export const POST = 0.04 + BALL_RADIUS;
 /**
  * The tape of the net (Jesse: "sometimes the ball touches the top of the net and it falls just over the net. Either on the opponent's side or your own side"). A ball whose lowest point goes over it between `from`
  * and `to` metres above the edge touches it, and one that is lower than that is in the net. It is drawn two to three times as large as it is, so these are the balls that everybody sees touch it.
+ * `to` was `was` until `Rules.Surer`: since then difficult balls go higher over the net, and fewer of them came this close.
  * How deep it sits, from 0 (it only just skims the tape) to 1, and a little `luck`, say what is left of it. Of its speed over the net the tape leaves `(1 - deep) ** holds`, and at least `drop`, so one that sits deep has none left and
  * falls down right there. Up to `back` of those fall back on the side that they came from: none of the ones that sit less deep than `falls.from`, and all of that from `falls.to` on. Any ball hops up: `hop` for every m/s that it went, along `bend` with how deep it sits,
  * up to `most`, and less for one that sits deep (`dead`). What it was falling with is gone, up to the share `soft`. And it goes up to `aside` of its pace to either side. `spin` of its spin stays there with a ball that sits deep.
@@ -663,16 +667,16 @@ export const POST = 0.04 + BALL_RADIUS;
  * And by the time that it is down to the edge again it is `clear` metres beside the net, or it would lie on top of it, as large as it is drawn.
  */
 export const TAPE = {
-  from: -0.035, to: 0.04, luck: 0.12, holds: 1.7, drop: { from: 0.3, more: 0.8 }, back: 0.85, falls: { from: 0.25, to: 0.95 },
+  from: -0.035, to: 0.055, was: 0.04, luck: 0.12, holds: 1.7, drop: { from: 0.3, more: 0.8 }, back: 0.85, falls: { from: 0.25, to: 0.95 },
   hop: 0.34, bend: 0.72, most: 3.6, dead: 0.35, soft: 0.5, aside: 0.09, spin: 0.7, clear: 0.11,
   fast: { from: 10.5, to: 14, holds: 0.7, hop: 0.13, skims: 0.45, sits: 0.75 },
 };
 
 /** The ball in B touches the tape, `over` metres above the edge. Returns whether it goes on over the net. */
-function clip(out: Flight, t: number, over: number, rng: Rng, skips: boolean): boolean {
+function clip(out: Flight, t: number, over: number, rng: Rng, { skips, tape }: Physics): boolean {
   const [vx, vy, vz] = B as unknown as [number, number, number];
   const pace = Math.abs(vy);
-  const deep = 1 - (over - TAPE.from) / (TAPE.to - TAPE.from);
+  const deep = 1 - (over - TAPE.from) / (tape - TAPE.from);
   const [luck, side, turns, high, slow] = [rng.tri(), rng.next(), rng.tri(), rng.next(), rng.next()];
   const bite = Math.max(0, Math.min(1, deep + TAPE.luck * luck));
   const fast = skips ? ramp(pace, TAPE.fast.from, TAPE.fast.to) * (1 - ramp(bite, TAPE.fast.skims, TAPE.fast.sits)) : 0;
@@ -872,10 +876,10 @@ function touch(out: Flight, ph: Physics, hit: number, dir: number, t: number, rn
       return stage > 0 ? End.SecondBounce : End.Net;
     }
     if (ph.clips) {
-      if (over < TAPE.to && stage === 0 && !flags.passes) {
+      if (over < ph.tape && stage === 0 && !flags.passes) {
         mark(out, Ev.NetCord, t, x, 0, z);
         flags.cord = true;
-        if (!clip(out, t, over, rng, ph.skips)) {
+        if (!clip(out, t, over, rng, ph)) {
           P[1] = Math.sign(B[1]!) * 1e-6;
           return -1;
         }

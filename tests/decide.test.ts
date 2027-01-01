@@ -71,7 +71,8 @@ describe('the decision screen', () => {
         else expect(c).toEqual(plain);
       }
     }
-    expect(better).toBeLessThan(0.1 * fine);
+    // Over ten matches it is 4 in 100, and this is a match of 25 to 35 such balls.
+    expect(better).toBeLessThan(Math.max(5, 0.1 * fine));
     expect(sum / n).toBeGreaterThan(0.75);
     expect(other).toBeGreaterThan(0);
     // Over ten matches it is 1 in 190, and this is a match of 40 balls.
