@@ -21,6 +21,26 @@ const OVER = 24;
 const HEAD_TURN = 22;
 const rad = THREE.MathUtils.degToRad;
 
+const cornersOf = (box: Box): THREE.Vector3[] =>
+  [box.left ?? -box.x, box.right ?? box.x].flatMap((x) => [new THREE.Vector3(x, 0, box.z0), new THREE.Vector3(x, 0, box.z1), new THREE.Vector3(x, box.top ?? 0, box.z0)]);
+
+/** How much of the picture these places take, from -1 to 1: half their width, the middle of it, and the lowest and the highest one. */
+function extentOf(cam: THREE.PerspectiveCamera, places: readonly THREE.Vector3[]): { w: number; x: number; lo: number; hi: number } {
+  const p = new THREE.Vector3();
+  let left = 9;
+  let most = -9;
+  let lo = 9;
+  let hi = -9;
+  for (const c of places) {
+    p.copy(c).project(cam);
+    left = Math.min(left, p.x);
+    most = Math.max(most, p.x);
+    lo = Math.min(lo, p.y);
+    hi = Math.max(hi, p.y);
+  }
+  return { w: (most - left) / 2, x: (most + left) / 2, lo, hi };
+}
+
 /** Finds the camera that fits a piece of court into the free part of the screen, seen a little from the side. */
 function fit(aspect: number, elevation: number, fov: number, box: Box, free: Free, turn = 0): Shot & { wide: boolean } {
   const cam = new THREE.PerspectiveCamera(fov, aspect, 0.1, 500);
@@ -33,27 +53,15 @@ function fit(aspect: number, elevation: number, fov: number, box: Box, free: Fre
   const ahead = steep ? new THREE.Vector3(0, 0, -1) : new THREE.Vector3(-dir.x, 0, -dir.z).normalize();
   const right = new THREE.Vector3(-ahead.z, 0, ahead.x);
   const look = new THREE.Vector3(0, 0, (box.z0 + box.z1) / 2);
-  const corners = [box.left ?? -box.x, box.right ?? box.x].flatMap((x) => [new THREE.Vector3(x, 0, box.z0), new THREE.Vector3(x, 0, box.z1), new THREE.Vector3(x, box.top ?? 0, box.z0)]);
-  const p = new THREE.Vector3();
+  const corners = cornersOf(box);
   let dist = 30;
-  const place = (): { w: number; x: number; lo: number; hi: number } => {
+  const place = (): ReturnType<typeof extentOf> => {
     cam.position.copy(look).addScaledVector(dir, dist);
     cam.up.set(0, steep ? 0 : 1, steep ? -1 : 0);
     cam.lookAt(look);
     cam.updateMatrixWorld();
     cam.updateProjectionMatrix();
-    let left = 9;
-    let most = -9;
-    let lo = 9;
-    let hi = -9;
-    for (const c of corners) {
-      p.copy(c).project(cam);
-      left = Math.min(left, p.x);
-      most = Math.max(most, p.x);
-      lo = Math.min(lo, p.y);
-      hi = Math.max(hi, p.y);
-    }
-    return { w: (most - left) / 2, x: (most + left) / 2, lo, hi };
+    return extentOf(cam, corners);
   };
   const top = 1 - 2 * free.top;
   const bottom = -1 + 2 * free.bottom;
@@ -71,6 +79,46 @@ function fit(aspect: number, elevation: number, fov: number, box: Box, free: Fre
   return { pos: cam.position.clone(), look: look.clone(), fov, wide: m.w / (1 - 2 * free.side) >= ((m.hi - m.lo) / (top - bottom)) * 0.98 };
 }
 
+/**
+ * Where the main camera of a padel broadcast stands: how high, and how far from the net. Worked out from the lines of the court in
+ * pictures of two tournaments (Jesse, 1 January), which agree within two metres.
+ */
+export const TV = { high: 8, back: 27 };
+
+/** The camera of a broadcast stays where it is: it only turns, tilts and zooms until a piece of court fits into the free part of the screen. */
+function zoom(aspect: number, box: Box, free: Free, turn: number): Shot {
+  const cam = new THREE.PerspectiveCamera(30, aspect, 0.1, 500);
+  const around = rad(turn * AROUND);
+  cam.position.set(Math.sin(around) * TV.back, TV.high, Math.cos(around) * TV.back);
+  cam.rotation.order = 'YXZ';
+  const corners = cornersOf(box);
+  const top = 1 - 2 * free.top;
+  const bottom = -1 + 2 * free.bottom;
+  let half = Math.tan(rad(15));
+  let yaw = around;
+  let pitch = -Math.atan(TV.high / TV.back);
+  for (let i = 0; i < 40; i++) {
+    cam.rotation.set(pitch, yaw, 0);
+    cam.fov = 2 * THREE.MathUtils.radToDeg(Math.atan(half));
+    cam.updateProjectionMatrix();
+    cam.updateMatrixWorld();
+    const m = extentOf(cam, corners);
+    const need = Math.max(m.w / (1 - 2 * free.side), (m.hi - m.lo) / (top - bottom));
+    yaw -= m.x * half * aspect * 0.7;
+    pitch += ((m.hi + m.lo) / 2 - (top + bottom) / 2) * half * 0.7;
+    half *= 1 + (need - 1) * 0.7;
+  }
+  const look = new THREE.Vector3(0, 0, -1).applyEuler(new THREE.Euler(pitch, yaw, 0, 'YXZ')).multiplyScalar(TV.back).add(cam.position);
+  return { pos: cam.position.clone(), look, fov: 2 * THREE.MathUtils.radToDeg(Math.atan(half)) };
+}
+
+/** The camera of a broadcast: while I play, while I only watch, and while time stands still. */
+export interface Broadcast {
+  live: Shot;
+  watch: Shot;
+  decide: Shot;
+}
+
 export interface Shots {
   live: Shot;
   decide: Shot;
@@ -84,6 +132,8 @@ export interface Rig {
    * picture, in metres: more than 0 is on the right, and less on the left.
    */
   at: (turn: number, out?: number) => Shots;
+  /** And the camera of a broadcast, in the same way. */
+  tv: (turn: number, out?: number) => Broadcast;
   /** For the view through my own eyes: width by height, and the middle of the free part from -1 to 1. */
   aspect: number;
   middle: number;
@@ -125,10 +175,23 @@ export function rigFor(w: number, h: number, head: number, foot: number): Rig {
     flat: fit(aspect, 89.4, 14, wider(flat, out, LETS_GO), { top: Math.max(0.12, (head + 6) / h), bottom: THUMB - 0.05, side: 0.03 }, turn),
   });
   let last = { turn: 0, out: 0, shots: make(0, 0) };
+  const all = { x: 5.05, z0: -10, z1: 10, top: 3 };
+  const broadcast = (turn: number, out: number): Broadcast => ({
+    live: zoom(aspect, wider({ ...all, z1: 9.5 }, out, LETS_GO), { top: 0.08, bottom: THUMB, side: 0.01 }, turn),
+    // Nobody has a thumb on the court, so this is the picture as it is on television.
+    watch: zoom(aspect, wider(all, out, LETS_GO), { top: 0.09, bottom: 0.11, side: 0.015 }, turn),
+    decide: zoom(aspect, wider({ ...all, top: 1.8 }, out), { ...side, side: 0.015 }, turn),
+  });
+  // Only for who uses it.
+  let onTv: { turn: number; out: number; shots: Broadcast } | null = null;
   return {
     at: (turn, out = 0) => {
       if (turn !== last.turn || out !== last.out) last = { turn, out, shots: make(turn, out) };
       return last.shots;
+    },
+    tv: (turn, out = 0) => {
+      if (!onTv || turn !== onTv.turn || out !== onTv.out) onTv = { turn, out, shots: broadcast(turn, out) };
+      return onTv.shots;
     },
     aspect,
     middle: free.bottom - free.top,
@@ -256,6 +319,7 @@ function turned(shot: Shot, x: number, z: number, turn: number): Shot {
  */
 const LOOK: Record<View, { side: number; up: number; down: number }> = {
   behind: { side: 16, up: 8, down: 7 },
+  tv: { side: 16, up: 8, down: 5 },
   head: { side: 26, up: 9, down: 8 },
   above: { side: 12, up: 22, down: 0 },
   eyes: { side: 32, up: 11, down: 10 },
