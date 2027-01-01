@@ -82,12 +82,13 @@ const commented = (): boolean => settings.peek().sound && settings.peek().commen
 /** What is on court has happened already, and has been talked about. */
 const watchesAgain = (): boolean => [play.peek()?.phase.peek(), exhibition.peek()?.phase.peek()].some((phase) => phase === 'replay' || phase === 'encore');
 
-/** The umpire says what the score is, and after the last point the commentator has the last word. */
-function callScore(score: Score): void {
+/** The umpire says what the score is, and after the last point the commentator has the last word. `board` is what the screen says by the time that it is the umpire's turn: when that has gone on, the call is old. */
+function callScore(score: Score, board: () => Score | undefined): void {
+  const holds = (): boolean => (board() ?? score).played === score.played;
   const { sound, umpire, umpireIn } = settings.peek();
   if (sound && umpire) {
-    if (umpireIn === 'es') call(marcador(score));
-    else callOut(callFor(score));
+    if (umpireIn === 'es') call(marcador(score), holds);
+    else callOut(callFor(score), holds);
   }
   if (score.winner !== null && commented()) comment(commentator.around('over'));
 }
@@ -182,7 +183,7 @@ async function boot(): Promise<void> {
     if (phase === 'ending') crowd(e.shout.peek()?.good ?? false, 1);
     if (phase !== 'ending' && phase !== 'walk') return;
     const timer = setTimeout(() => {
-      if (phase === 'ending') callScore(e.score.peek());
+      if (phase === 'ending') callScore(e.score.peek(), () => exhibition.peek()?.score.peek());
       else lookAhead(e.score.peek().played === 0, e.why);
     }, phase === 'ending' ? 1100 : 150);
     return () => clearTimeout(timer);
@@ -215,7 +216,7 @@ async function boot(): Promise<void> {
       if (phase === 'montage') return;
       if (score.played !== called) {
         called = score.played;
-        callScore(score);
+        callScore(score, () => play.peek()?.score.peek());
       }
       if (phase === 'stakes' && !starts) lookAhead(false, p.session.plan?.why ?? 'swing');
     }, time);
