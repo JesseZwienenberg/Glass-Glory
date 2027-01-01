@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { describe, expect, test } from 'vitest';
 import { shared } from '../src/view/fx.ts';
-import { BENCH } from '../src/view/venues/kit.ts';
+import { BENCH } from '../src/view/space.ts';
 import { ahoy } from '../src/view/venues/ahoy.ts';
 import { SHEET } from '../src/view/venues/stands.ts';
 import './on-disk.ts';
