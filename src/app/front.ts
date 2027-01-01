@@ -112,6 +112,7 @@ export function attract(d: Director, stays: () => boolean): void {
   d.setTags([]);
   d.blackout();
   caption.value = null;
+  arena.value = null;
   const next = async (): Promise<void> => {
     const ready = await (coming ??= prepare());
     if (mine !== visit || !stays()) return;

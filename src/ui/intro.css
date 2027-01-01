@@ -1,0 +1,100 @@
+/* The words over the clip before a match. A wide window has the class `wide` on <html>. */
+.intro { position: absolute; inset: 0; overflow: hidden; pointer-events: auto; }
+.intro > :not(button) { pointer-events: none; }
+.intro-all { position: absolute; inset: 0; width: 100%; min-height: 0; background: none; }
+.intro-skip {
+  position: absolute; right: 12px; bottom: calc(14px + var(--safe-bottom)); z-index: 2; display: flex; align-items: center; gap: 6px; padding: 0 12px 0 18px;
+  background: rgb(6 14 30 / 0.66); color: var(--text); font-size: 20px; font-weight: 700;
+}
+.intro-skip .icon { width: 20px; height: 20px; }
+
+/* --- The sign of the tour --- */
+.in-ident { position: absolute; inset-inline: 0; top: 52%; display: grid; justify-items: center; gap: 10px; text-align: center; animation: intro-fade 0.5s 1.15s both; }
+.in-ident p { padding: 3px 16px 4px; background: #8e1a63; color: #fff; font: 500 min(30px, 7.4vw)/1.15 Georgia, 'Noto Serif', serif; text-transform: uppercase; letter-spacing: 0.02em; }
+.in-ident strong { color: #fff; font-size: min(46px, 11.2vw); font-weight: 800; line-height: 0.98; text-transform: uppercase; letter-spacing: 0.09em; }
+
+/* --- The tournament --- */
+.in-lower { position: absolute; left: 50%; bottom: 15%; width: min(330px, 82%); border: 1px solid rgb(255 255 255 / 0.55); transform: translateX(-50%); animation: intro-open 0.5s 0.35s cubic-bezier(0.2, 0.9, 0.3, 1) both; }
+.in-lower p { padding: 1px 8px 2px; background: linear-gradient(#fbfbfc, #cfd2d8); color: #15171c; font-size: 17px; font-weight: 800; text-align: center; text-transform: uppercase; letter-spacing: 0.05em; }
+.in-lower canvas { display: block; width: 100%; padding: 16px 34px; background: rgb(10 11 15 / 0.88); animation: intro-fade 0.4s 0.75s both; }
+
+/* --- Who plays --- */
+.in-board { position: absolute; inset: 0; display: grid; align-content: center; justify-items: center; gap: 12px; padding: 24px 0 64px; perspective: 900px; }
+.in-pair { position: relative; width: min(76%, 46vh); }
+.in-stack { position: relative; aspect-ratio: 1 / 0.72; transform-style: preserve-3d; }
+.in-pair0 .in-stack { --tilt: 9deg; --lean: -1.6deg; }
+.in-pair1 .in-stack { --tilt: -9deg; --lean: 1.6deg; }
+.in-board.flip .in-pair0 .in-stack { --tilt: -9deg; --lean: 1.6deg; }
+.in-board.flip .in-pair1 .in-stack { --tilt: 9deg; --lean: -1.6deg; }
+.in-board.in-way1 .in-pair1 .in-stack { --tilt: 9deg; }
+.in-board.in-way1.flip .in-pair1 .in-stack { --tilt: -9deg; }
+.in-stack { transform: rotateY(var(--tilt)) rotateZ(var(--lean)); animation: intro-turn 0.75s cubic-bezier(0.15, 0.85, 0.25, 1) both; }
+.in-pair1 .in-stack { animation-delay: 0.12s; }
+.in-stack i { position: absolute; inset: 0; border: 2px solid rgb(255 255 255 / 0.32); border-radius: 9px; background: rgb(255 255 255 / 0.04); }
+.in-stack i:nth-child(1) { transform: translateZ(-54px) translate(7px, -11px); }
+.in-stack i:nth-child(2) { transform: translateZ(-36px) translate(4.500px, -7px); }
+.in-stack i:nth-child(3) { transform: translateZ(-18px) translate(2px, -3.500px); }
+.in-picture { position: absolute; inset: 0; overflow: hidden; border: 3px solid #e9ebef; border-radius: 9px; background: #b6bac1; box-shadow: 0 12px 34px rgb(0 0 0 / 0.5); }
+.in-picture canvas { display: block; width: 100%; height: 100%; object-fit: cover; animation: intro-fade 0.45s 0.35s both; }
+/* A thin line between the two portraits. */
+.in-picture::after { position: absolute; inset: 0 auto 0 50%; width: 1px; background: rgb(255 255 255 / 0.5); content: ''; mix-blend-mode: overlay; }
+.in-middle { display: grid; justify-items: center; gap: 2px; min-width: 190px; padding: 6px 26px 8px; background: linear-gradient(90deg, transparent, rgb(8 9 13 / 0.9) 18%, rgb(8 9 13 / 0.9) 82%, transparent); color: #fff; animation: intro-open 0.5s 0.1s both; }
+.in-middle small { color: #d3d6de; font-size: 15px; font-weight: 700; line-height: 1.1; text-transform: uppercase; letter-spacing: 0.12em; }
+.in-middle em { max-width: 74vw; padding: 1px 12px 2px; border-radius: 4px; background: linear-gradient(#f0f1f4, #a9adb7); color: #14161b; font-size: 20px; font-style: italic; font-weight: 800; line-height: 1.15; text-align: center; text-transform: uppercase; }
+.in-middle strong { font-size: 50px; font-weight: 800; line-height: 0.95; letter-spacing: 0.02em; }
+
+.in-strap { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.in-strap li { display: flex; align-items: center; gap: 8px; width: fit-content; max-width: 100%; padding: 2px 14px 3px 9px; background: rgb(8 9 13 / 0.9); color: #fff; font-size: 25px; font-weight: 700; line-height: 1.12; text-transform: uppercase; letter-spacing: 0.03em; overflow-wrap: anywhere; animation: intro-slide 0.4s 0.5s cubic-bezier(0.2, 0.9, 0.3, 1) both; }
+.in-strap li:nth-child(2) { animation-delay: 0.62s; }
+.in-flag { flex: none; width: 27px; height: 18px; }
+.in-pair .in-strap { position: relative; margin-top: -12px; }
+/* One name a step further than the other, as on a staircase. */
+.in-pair .in-strap li:nth-child(2) { margin-left: 56px; }
+.in-pair1 .in-strap li { justify-self: end; flex-direction: row-reverse; padding: 2px 9px 3px 14px; }
+.in-pair1 .in-strap li:nth-child(2) { margin: 0 56px 0 0; }
+.intro > .in-strap { position: absolute; left: 0; bottom: calc(12% + var(--safe-bottom)); max-width: 80%; }
+.intro > .in-strap li { padding-left: 20px; }
+
+/* --- A photo --- */
+.in-photo { position: absolute; inset: 0; border: 12px solid #f7f7f4; border-bottom-width: 84px; box-shadow: inset 0 0 50px rgb(0 0 0 / 0.35); animation: intro-photo calc(var(--holds) + 0.3s) both; }
+.in-photo p { position: absolute; inset: auto 0 -62px 14px; color: #1b1e26; font-size: 32px; font-weight: 800; line-height: 1; text-transform: uppercase; letter-spacing: 0.04em; }
+.in-photo i { position: absolute; inset: -12px -12px -84px; background: #fff; animation: intro-flash 0.55s both; }
+
+/* --- At a club nothing shines: a card on the table, and a hand that wrote on it --- */
+.in-club { --hand: 'Segoe Print', 'Bradley Hand', 'Comic Sans MS', 'Coming Soon', cursive; }
+.in-note { position: absolute; left: 50%; bottom: 17%; padding: 12px 24px 15px; background: #fbf7ec; color: #23262f; text-align: center; box-shadow: 0 6px 22px rgb(0 0 0 / 0.4); transform: translateX(-50%) rotate(-2.4deg); animation: intro-drop 0.45s 0.4s cubic-bezier(0.3, 1.5, 0.5, 1) both; }
+.in-note strong { display: block; font-size: 40px; font-weight: 800; line-height: 1; white-space: nowrap; }
+.in-note p { margin-top: 3px; color: #6a5f4c; font-size: 22px; }
+.in-club .in-stack i { display: none; }
+.in-club .in-picture { border: 9px solid #fbf9f3; border-radius: 2px; }
+.in-club .in-stack { --tilt: 0deg !important; }
+.in-club .in-pair0 .in-stack { --lean: -2.6deg; }
+.in-club .in-pair1 .in-stack { --lean: 2.2deg; }
+.in-club .in-middle { min-width: 0; padding: 0 18px 2px; background: none; }
+.in-club .in-middle em { background: #fbf7ec; border-radius: 0; font-size: 24px; font-style: normal; text-transform: none; transform: rotate(-1.5deg); }
+.in-club .in-middle strong { font-size: 32px; text-transform: lowercase; text-shadow: 0 2px 10px #000; }
+.in-club .in-strap li { background: #fbf7ec; color: #23262f; text-transform: none; letter-spacing: 0; }
+.in-club .in-photo p { text-transform: none; }
+
+/* --- A wide window: names bottom left, the pairs beside each other --- */
+.wide .in-ident { top: 56%; }
+.wide .in-lower { left: 48px; bottom: 11%; width: 380px; transform: none; animation-name: intro-open-left; }
+.wide .in-note { left: 64px; bottom: 13%; transform: rotate(-2.4deg); animation-name: intro-drop-left; }
+.wide .in-board { grid-template-columns: minmax(0, 38%) auto minmax(0, 38%); align-items: center; justify-content: center; gap: 0 22px; padding-bottom: 40px; }
+.wide .in-pair { width: min(100%, 78vh); }
+.wide .in-middle em { max-width: 220px; }
+.wide .in-middle strong { font-size: 84px; }
+.wide .in-strap li { font-size: 30px; }
+.wide .intro > .in-strap { bottom: 10%; }
+.wide .intro > .in-strap li { padding-left: 48px; }
+
+@keyframes intro-fade { from { opacity: 0; } }
+@keyframes intro-open { from { opacity: 0; clip-path: inset(0 50%); } to { clip-path: inset(0 -20px); } }
+@keyframes intro-open-left { from { opacity: 0; clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
+@keyframes intro-turn { from { opacity: 0; transform: rotateY(calc(var(--tilt) * 8)) rotateZ(var(--lean)) scale(0.72); } }
+@keyframes intro-slide { from { opacity: 0; transform: translateX(-36px); } }
+@keyframes intro-drop { from { opacity: 0; transform: translateX(-50%) rotate(5deg) scale(1.35); } }
+@keyframes intro-drop-left { from { opacity: 0; transform: rotate(5deg) scale(1.35); } }
+@keyframes intro-photo { 0%, 78% { opacity: 1; transform: none; } 100% { opacity: 0; transform: scale(1.06); } }
+@keyframes intro-flash { from { opacity: 1; } to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .in-photo i { display: none; } }

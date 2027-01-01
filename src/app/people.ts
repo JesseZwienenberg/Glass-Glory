@@ -16,7 +16,7 @@ import { drop, get, put } from './store.ts';
 /** Where the list of people I know is kept. It is not a save: it never goes into a file, and it is gone after `forgetPeople`. */
 const KEY = 'people';
 
-/** The people I know, as the server gave them. Nobody, as long as there is no server: see `docs/REAL_PLAYERS.md`. */
+/** The people I know, as the Padel app sent them (`fetchPeople.ts`). Nobody, as long as that has not happened: see `docs/REAL_PLAYERS.md`. */
 export const mine = signal<readonly Known[]>([]);
 
 export const GROUP_PEOPLE = computed((): Readonly<Record<Group, readonly Known[]>> => ({ pros: PROFESSIONALS, own: mine.value, random: CROWD }));
@@ -32,7 +32,7 @@ export const knownBy = (id: string): Known | undefined => everybody.value.get(id
 
 // ---- Names ---------------------------------------------------------------------------------
 
-/** There are full names on this phone to choose for: the server only sends them to who may see them. */
+/** There are full names on this phone to choose for: only the list of the Padel app has them. */
 export const canShowNames = computed(() => mine.value.some(hasWholeName));
 const whole = computed(() => settings.value.fullNames && canShowNames.value);
 
@@ -85,12 +85,12 @@ export const folkForNew = (): Newcomer => newcomers(takingPart.peek());
 export async function loadPeople(): Promise<void> {
   mine.value = readPeople(await get(KEY));
 }
-/** What the server sent, for the next time as well. */
+/** What the Padel app sent, for the next time as well. */
 export async function keepPeople(list: unknown): Promise<void> {
   mine.value = readPeople(list);
   await put(KEY, mine.value);
 }
-/** After logging out nobody I know is left on the phone, except in careers, by first name and letter. */
+/** Afterwards nobody I know is left on the phone, except in careers, by first name and letter. */
 export async function forgetPeople(): Promise<void> {
   mine.value = [];
   await drop(KEY);

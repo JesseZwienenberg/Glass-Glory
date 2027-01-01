@@ -212,6 +212,11 @@ export class Post {
     (u.lift!.value as THREE.Color).set(g.lift);
   }
 
+  /** Turns the lights up or down: 1 is as the place has it. Until the next `grade`. */
+  light(much: number, { exposure }: Grade): void {
+    this.mix.uniforms.exposure!.value = exposure * much;
+  }
+
   size(w: number, h: number): void {
     this.target.setSize(w, h);
     this.small.forEach((t, i) => t.setSize(Math.max(1, Math.ceil(w / (i < 2 ? 4 : 12))), Math.max(1, Math.ceil(h / (i < 2 ? 4 : 12)))));
