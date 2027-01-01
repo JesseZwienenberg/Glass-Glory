@@ -552,6 +552,27 @@ At level 0 the pair at the net now wins 76 points in 100 when the same defender 
 
 On the screen the arrows over the net say "you have to run for it" or "you keep having to run", a lob or a chiquita on the run warns that it easily goes wrong, and the coach says so when a volley went to where somebody already stood and the better one didn't.
 
+**A ball that goes wrong often still comes back, but weakly** (Jesse, 1 January: "Players are making a bit too many mistakes. Especially at level 0. [...] I think in many of these occasions, the return ball should just be a bit worse and not against the glass. Like the ball should just be a bit high over the net so it can easily be punished. Or it be a short lob, and then a smash follows"; `src/sim/weak.ts`, `Rules.Kept`). At level 0 a miss ended 40 of 100 points, and most of those were balls on the run, low and fast ones and blocks, that floated straight into the glass. The spread of a stroke is what it was, and so is the ring. What changed is what happens to a ball that would have been a miss:
+
+- **How often it still comes back** (`KEPT` and `keptOf`). 7 in 10 times for a level 0 on a ball that is all of the trouble, 4 in 10 on an easy one, where a miss is a miss, and 0.45 less of that at level 8. Trouble is how many times wider the spread is than for this stroke on an easy ball. A swing with everything in it takes 0.6 of it away: whoever goes for it that hard can't hold back any more, so power still costs what it should. Never for a serve, a ball outside the court, a tap out or a ball that clipped the tape.
+- **What it becomes** (`WEAK` and `weakly`). A ball that hangs 0.7 to 1.8 metres above the net and comes down halfway their side, or from the back now and then a lob that falls 3 to 6 metres behind the net, about one in three of them. A lob is always such a lob, and an overhead a soft one in the middle of the court. It goes the way it was going, so somebody who missed to the left gives a weak ball to the left.
+- **Everybody sees it for what it is.** Both pairs go by the weak ball and not by what was meant: nobody walks up behind it, and one runs in when a smash is coming. `StrokeRecord.weak` says what it became, and in the picture a drive that turns into a short lob is hit like one.
+
+Computer players don't count with it when they choose. That was tried, with what such a ball really wins: it cost them 0.4 points in 100 at level 0 and 1.0 at level 6, because it made them take more risks. The analysis and the coach play points out, so they do know.
+
+| Friendlies between equals, before / now | Level 0 | Level 3 | Level 5.5 | Level 7.6 |
+| --- | --- | --- | --- | --- |
+| Points that end with a miss, in 100 | 40 / 24 | 63 / 46 | 78 / 67 | 82 / 74 |
+| Strokes that miss, in 100 | 5.7 / 3.1 | 9.8 / 5.7 | 13.5 / 8.5 | 15.7 / 10.5 |
+| Weak balls instead, in 100 points | 23 | 37 | 45 | 41 |
+| Whoever hits one wins the point | 18% | 30% | 38% | 41% |
+| Strokes in a point | 8.0 / 8.7 | 7.6 / 9.1 | 6.9 / 9.0 | 6.3 / 8.1 |
+| The server's pair wins | 70 / 70 | 66 / 66 | 66 / 64 | 63 / 62 |
+
+So the pressure pays as it did, one ball later: after a strong volley the pair at the net wins 78 points in 100 (78) and after the third in a row 81 (83), and it gets an easy smash or tap out 43 times in 100 then (35). One level better wins 59 to 65 points in 100 (59 to 64).
+
+On the screen the chance to land in counts these balls, and "Safe" doesn't. When there is nothing else to warn of, the panel says that it is a difficult ball that may come back high or short.
+
 **Qualities** (`qualities.ts`) are what makes two players of the same rating different: 19 numbers between -24 and 24, in points of an attribute, for the forehand and the backhand, balls before and after the glass, blocking hard balls (from 9 m/s at the racket, in full from 15: a bad blocker's ring is then almost twice as wide), legs, positional sense, and twelve shots apart. They follow from somebody's id and what they are known for, so nothing has to be stored; `SimPlayer.qualities` overrules that. Better at one thing is worse at another, weighed by what each is worth in points at their level (`WORTH` and `worthAt`: quick legs count for four times as much at level 0 as at 5, a serve most at 2), so a rating keeps meaning the same. Measure `WORTH` again after every change to what a stroke costs: with the old numbers two pairs of one level could be 6 points in 100 apart, because a hard ball had become hard to block and blocking still counted for little. Whoever is played by hand has none: they are what their training made of them. Opponents find out during a match (`Memory.known`), and the AI aims at what it has found. The screens show them together with the attributes, as stats from 0 to 100 (`src/data/stats.ts`).
 
 **Traits** (`traits.ts`; Jesse: "These traits should all make players play a certain way, and it goes beyond stats") are what somebody is known for, on top of their stats: 32 of them, and everybody who is made up has one to three (`traitsFor`, from their id). Whoever is made by hand can have up to six (`MOST_TRAITS`), as long as they go together (`goTogether`). A trait is no bargain with an upside and a price (Jesse: a wall "gets everything back", and "there are also players that are just really good in defense, that are fine in attack"): `wall` and `tame` are two traits, `tennisPlayer` and `glassShy` too, and somebody can have one or both. They can be good, bad, or neither. What each does is in `TRAIT_SPECS`, in three layers:
@@ -608,23 +629,33 @@ Computer players do this among themselves now as well: at level 0 six smashes in
 
 **The rulo** is the overhead for that fence: an easy swing with much topspin, short and across the court, which everybody sees coming. `SPINS.rulo.least` is the topspin that it has at 0 on its dial, because without any it is no rulo. Firm, full of spin and straight into the wire it is the ball that the fence does the most to, so that is what makes it a good one, and the fence decides which way it goes. Before `Rules.Rattle` it was meant to drop straight down, and going harder made it worse; now power helps, and costs accuracy as it does everywhere. On the same balls a rulo with the usual swing wins 50 points in 100 at level 0 and 53 at level 3 (47 and 49 before), and one at full power 54 and 53 (40 and 49 before). That is about what a víbora wins on them. The same rulo on every high ball wins a quarter to a third of the matches between equals, so it asks for the right moment.
 
-**The tape of the net.** Jesse: "sometimes the ball touches the top of the net and it falls just over the net. Either on the opponent's side or your own side. I feel like this should happen like 1 or 2% of the time" (`TAPE` and `clip` in `physics.ts`, `CLIPPED` and `offLine` in `contact.ts`, `FOOLED` in `shots.ts`, `Rules.Tape`). There was a clip before, but it was rare (0.6 in 100 balls at level 0, and 0.3 went over), it always took most of the pace off, and everybody knew at the hit where the ball would come down. Now:
+**The tape of the net.** Jesse: "sometimes the ball touches the top of the net and it falls just over the net. Either on the opponent's side or your own side. I feel like this should happen like 1 or 2% of the time" (`TAPE` and `clip` in `physics.ts`, `CLIPPED` and `offLine` in `contact.ts`, `FOOLED` in `shots.ts`, `Rules.Tape` and `Rules.Skips`). There was a clip before, but it was rare (0.6 in 100 balls at level 0, and 0.3 went over), it always took most of the pace off, and everybody knew at the hit where the ball would come down. Now:
 
 - *Which balls.* One that goes over the net with less than 4 centimetres to spare. Nobody can aim for it: the path on the screen is the one without luck, and that never touches the tape.
-- *What it does.* How deep it sits decides that, with some luck. Deep: nothing is left of its speed, it hops up and drops down right beside the net, on the side that it came from (up to 85 in 100 of the deepest) or on the other one. A skim: it keeps most of its speed and is thrown up, higher when it came fast, so it comes down later and elsewhere, or flies out.
+- *What it does.* How deep it sits decides that, with some luck. Deep: nothing is left of its speed, it hops up and drops down right beside the net, on the side that it came from (up to 85 in 100 of the deepest) or on the other one. A skim: it is thrown up and goes on, so it comes down later and elsewhere, or flies out. A slow one loses about half of its speed. A fast one (`TAPE.fast`, in full from 14 m/s) keeps most of it and goes up less.
 - *Nobody knows it before it does.* Until the tape they all go for where it should have come (`Rally.expect`, as for the fence). A racket that already waits for it corrects up to 12 centimetres without thinking, and up to half a metre with a reflex that easily goes wrong (`Contact.fooled`). For anything further they start again from where they are, once they have seen where it goes (`Contact.turnT`), and that takes longer when it hangs above the net.
+- *And then they are not set for it yet* (`Contact.shaken`): the first 0.9 seconds after they have seen where it goes, the stroke is less sure and comes back higher, most at first. Jesse: "making the opponent miss the ball or miss hit".
 - *For whoever steers* time never stands still before the ball has touched the tape.
 
 | Level | 0 | 3 | 7 |
 | --- | --- | --- | --- |
-| Balls that clip the tape, in 100 (before) | 1.2 (0.6) | 1.2 | 0.9 |
-| Of those: fall back, in 100 | 22 | 24 | 28 |
-| Drop within 3.5 m behind the net | 26 | 35 | 52 |
-| Go on further than that | 45 | 38 | 19 |
-| Fly out | 8 | 2 | 2 |
-| Whoever hit it wins the point, of the ones that land in | 62 | 61 | 61 |
+| Balls that clip the tape, in 100 (before) | 1.3 (0.6) | 1.1 | 0.7 |
+| Of those: fall back, in 100 | 22 | 33 | 28 |
+| Drop within 3.5 m behind the net | 18 | 30 | 46 |
+| Go on further than that | 53 | 36 | 25 |
+| Fly out | 7 | 2 | 1 |
+| Whoever hit it wins the point, of the ones that land in | 72 | 69 | 74 |
 
-All in all it wins the hitter 43 to 45 points in 100 at every level: luck now and then, and no way to play. Serving is worth what it was (68.7 points in 100 at level 0, 68.6 before), and so is the length of a rally. Of the serves about 1 in 100 is a let now, and up to 3 at level 3: the umpire says so, and "Let" stands on the screen (`callLet` in `src/app/let.ts`).
+The same low balls with and without the tape, by a coin for every stroke (about 5,000 at each level), in points in 100 that the hitter wins:
+
+| Level | 0 | 3 | 6 |
+| --- | --- | --- | --- |
+| All of them, also the ones that fall back or fly out: with the tape (without) | 51 (67) | 49 (64) | 48 (56) |
+| Over 14 m/s, 1 to 4 cm over the edge, and in | 77 (74) | 80 (74) | 79 (64) |
+| Of those: they get to it and lose the point at once | 17 (11) | 23 (16) | 24 (22) |
+| Slower than that | 68 (62) | 65 (62) | 67 (60) |
+
+So it is luck now and then, and no way to play. In `Rules.Tape` alone a fast one that clipped was a gift for the others at level 0 (72 instead of 77): the tape took half of its speed and threw it up. Serving is worth what it was (68.7 points in 100 at level 0 when it came, 68.6 before), and so is the length of a rally. Of the serves about 1 in 100 is a let now, and up to 3 at level 3: the umpire says so, and "Let" stands on the screen (`callLet` in `src/app/let.ts`).
 
 **Out of the court.** A ball that has bounced and leaves over the side fence, or through the gate beside the net (`GATE`: a metre on either side of it, `GATE_HEIGHT` high), is still in play until it bounces again or gets to the end of the free floor (`OUTER_WIDTH`, `OUTER_LENGTH`). Over the back it is over at once, as in the rules. `Flight.leftT` is the moment at which it leaves, and `touchOutside` in `physics.ts` has the rules out there: a ball that comes from outside has to get in over the fence or through a gate, and bounce on the half of the opponents first.
 
@@ -767,6 +798,7 @@ Set `r.history = []` before `start` to record every stroke (`StrokeRecord`): bod
 | `court`, `physics` | Dimensions, flight, spin, bounces, and every rule about where the ball may go |
 | `movement`, `contact` | How bodies run, and which balls they reach in time |
 | `shots` | The shots, and how skill, trouble, risk, nerves and tired legs become error |
+| `weak` | How often a ball that goes wrong still comes back, and what it is then |
 | `craft`, `qualities` | What a level does to arms and eyes, by which rules a point is played, and what makes people of the same level different |
 | `formation`, `rally` | Where pairs stand, and the point as a series of decisions |
 | `context` | Everything that stays the same during a point: players, plans, and what each pair has noticed about the other |
@@ -799,7 +831,7 @@ After a change to physics, movement, shots or formation: `npm run train` and `np
 | How often somebody shows off with a ball between the legs, and what comes of it | `DARES` in `policy.ts`, `LEGS` in `contact.ts` for which balls it is there, and the line `tweener` in `shots.ts`. Count with `legs.ts`, compare on the same ball with `same.ts` (both in `match/between-legs`) |
 | What the others do with a smash that flies back over the net | `WONDER` in `movement.ts` for how often they get there (0.1 second moves about 10 of 100 such points), `PRACTICE` for how much sooner the best do than the rest, `LEAP` and `HOOK` in `contact.ts` for which balls, the lines `tapout`, `touch` and `hook` in `shots.ts` for what they are worth. Compare on the same ball with `catch.ts` (`net-catch/checks`), and run `f.sh` from the outside checks: other smashes should win what they did |
 | How far the side fence throws a ball off, and what that is worth | `WIRE` in `physics.ts` (`tilt` for all balls, `spun` for the ones with much spin, `keeps` for how far they come off it) and `DEAD` for how often one drops; `STRAY` in `contact.ts` for how hard that is to play. After `spun` or `tilt`: `FROM` in `src/match/wire.ts` for the arrows. `fence.ts` from the levels checks says what the wire does to every shot, `rv.ts` compares a rulo on the same ball |
-| How often a ball clips the tape, and what it does then | `TAPE` in `physics.ts`: `to` for how often (a centimetre is about 0.2 in 100 balls), `back` and `falls` for how many fall back, `hop` and `most` for how high it jumps (more of it flies out). `CLIPPED` in `contact.ts` for how much it surprises them. Count with `clips.ts` from `tape/` in the levels checks |
+| How often a ball clips the tape, and what it does then | `TAPE` in `physics.ts`: `to` for how often (a centimetre is about 0.2 in 100 balls), `back` and `falls` for how many fall back, `hop` and `most` for how high it jumps (more of it flies out), and `fast` for the same for a fast ball. `settles` in `CLIPPED` and `shaken` and `up` in `FOOLED` for how hard it is to hit after that. `CLIPPED` in `contact.ts` for how much it surprises them. Count with `clips.ts` and `coin.sh` from `tape/` in the levels checks |
 | What the spin of a boast does for a kick | `LENT.share` in `shots.ts` for how much of it there is, `KICK.lent` in `physics.ts` for what it does at the glass (`up` decides whether whoever runs in still gets to it), `SPUN` in `policy.ts` for how much the AI likes it. `pick.ts` from `levels/checks/lent` plays the same balls with other numbers, `hand.ts` what stands ready for me |
 | What a boast off the side glass is worth, and how often it is played | The line `sidewall` in `shots.ts` (`spread`, `pace`) and `GRIPPED` for what it does to the answer; `sidewall` in `policyWeights.ts` for how often the AI thinks of it. `side.ts` from the levels checks compares it on the same ball |
 | How much time somebody needs | `REFLEX` in `contact.ts`: `all` for from when on it is an ordinary ball (0.02 seconds more takes about 1 point in 100 away from the net at level 0), `CRAFT.reflex` for how loose a block is. `PREPARED` for overheads. Look at the circles by time with `react.ts`, at who wins after a ball from close by with `ca.sh`, and by the distance it was hit from with `whence.ts` (`levels/checks/reflex` on the project files), and check that the first volley after a serve is left alone with `first.ts` |
@@ -815,6 +847,7 @@ After a change to physics, movement, shots or formation: `npm run train` and `np
 | How often a weak ball is tapped out, and what strong volleys in a row are worth | `HANGS` in `contact.ts` for which balls and `CLOSES` in `rally.ts` for how far they step in. `WORN` in `shots.ts` for the third in a row (`first` 0 makes it the second), `SHARP.punch` for how hard they volley. Count with `q.sh` and `taps.sh` from `levels/checks/tapout` on the project files, which tell the first, second, third and later strong volley apart |
 | How hard a slow ball can go back, and how much less that is on the backhand | `UNAIDED` in `shots.ts`: the pairs `backhand` and `chest` for what goes off a usual and off a harder swing, `flat` for a bajada, `gap` for how much of it is up to the player. Look at all levels with `tab.ts` and at real rallies with `pace.ts` and `side.py` from `levels/checks/bajada` on the project files; `cal.ts` says whether computer players still know what such a ball is worth |
 | What it costs to have to run for a ball, and how much the others look for that | `MOVED` in `shots.ts`: `from` and `to` for how far, `more` for the same one again, `up` for how high it comes back, `stands` for how easy a ball is that comes to them. Then `OPEN` in `policy.ts`: `fit.py` says what they overlook. Count with `both.sh` from `levels/checks/onrun` on the project files: the series into one corner, what every run in a row wins, and what a volley wins to every place |
+| How many balls are missed | `KEPT` in `weak.ts`: `hard` and `plain` for how often a ball that goes wrong still comes back, `green` for how much less at level 8, `swings` for how much a hard swing takes away. `WEAK` for how easy such a ball is: higher or shorter is worse for whoever hits it. Count with `err.sh` from `levels/checks/mistakes` on the project files |
 | How well good players choose | `SHARP` in `policy.ts` and `sharpnessOf` in `players.ts` for how that fades with the level; more minutes for `npm run train:insight` make it stronger. `SHARP.sidewall` keeps the boast off the own side glass rare. Compare with `mind.sh` and `step.sh` from the sharp checks (`levels/checks/sharp` on the project files) |
 | Whether the AI takes a ball out of the air | `IN_THE_AIR` in `policy.ts`, on top of what `npm run train` finds |
 | What a racket is worth | `STEP` and `MODELS` in `src/data/rackets.ts`; which shots power helps: `SWING` in `shots.ts` (it pays through volleys and the ball that leaves the court); what the evening does to it: `gripOn` and `strayOn` in `racket.ts`. Then `npm run calibrate:rackets` |

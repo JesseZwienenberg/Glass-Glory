@@ -36,7 +36,7 @@ function tight(rating: number, count: number): Rally[] {
   }
   return out;
 }
-const good = tight(0, 120);
+const good = tight(0, 400);
 const only = [SHOT_SPECS.sidewall];
 const mean = (v: readonly number[]): number => v.reduce((a, b) => a + b, 0) / v.length;
 
@@ -104,7 +104,7 @@ describe('a ball tight against the side glass', () => {
 
 describe('a side wall boast', () => {
   test('can be played whenever the ball is there, as the last way to hit it', () => {
-    expect(good.length).toBe(120);
+    expect(good.length).toBe(400);
     for (const r of good) {
       for (const k of KINDS) {
         const c = r.contacts[k]!;

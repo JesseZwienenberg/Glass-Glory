@@ -131,6 +131,8 @@ export interface Film {
   flair: number[];
   /** How far each of them still has to go: 0 for a master, 1 for a level 8. */
   green: number[];
+  /** The level that each of them plays at, 0 for the best there is. Only for how they look. */
+  levels?: number[];
   /** Whether a pair plays at level 0. */
   masters: [boolean, boolean];
   strokes: Stroke[];
@@ -180,6 +182,7 @@ export function newFilm(r: Rally, swapped = false): Film {
     tired: r.ctx.seats.map((s) => s.fatigue),
     flair: r.ctx.seats.map((s) => flairIn(s.player)),
     green: r.ctx.seats.map((s) => Math.max(0, Math.min(1, greenOf(s.player.attributes)))),
+    levels: r.ctx.seats.map(({ player }) => player.level ?? player.rating),
     masters: [together(r, 0), together(r, 2)],
     strokes: [],
     pending: null,
@@ -208,7 +211,8 @@ export function shoot(film: Film, r: Rally, ch: Choice, freeze: number | null = 
   const stroke: Stroke = {
     at,
     hitter: rec.hitter,
-    shot: rec.choice.shot,
+    // A drive that only just comes back as a short lob is hit like one.
+    shot: rec.weak ?? rec.choice.shot,
     risk: rec.choice.risk,
     contact: rec.contact,
     path: pathOf(rec, r.ctx.physics),

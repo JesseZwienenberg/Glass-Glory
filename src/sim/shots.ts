@@ -385,6 +385,8 @@ export interface Stroke {
   drive: number;
   /** How much of a soft ball it is, that has to come down at the feet of whoever is at the net, from 0 for a drive at the usual power to 1. */
   gentle: number;
+  /** How much of everything there is goes into the swing on top of the usual one, from 0 to 1. */
+  daring: number;
   /** How much of `top` the ball had already, in rad/s as it leaves the racket: see `LENT`. */
   lent: number;
   /** See `ShotSpec.rough`. */
@@ -393,7 +395,7 @@ export interface Stroke {
 /** Every other stroke. */
 const FINE = [1, 1, 1] as const;
 
-export const newStroke = (): Stroke => ({ spec: SHOT_SPECS.ground, pace: 0, margin: 0, apex: 0, spread: 1, absorb: 1, top: 0, side: 0, spin: 1, pull: 0, read: 1, recovery: 0, dip: 0, wobble: 1, heavy: 0, hand: 0, most: Infinity, far: 0, through: 0, extra: 0, over: 0, cut: 0, drive: 0, gentle: 0, lent: 0, rough: FINE });
+export const newStroke = (): Stroke => ({ spec: SHOT_SPECS.ground, pace: 0, margin: 0, apex: 0, spread: 1, absorb: 1, top: 0, side: 0, spin: 1, pull: 0, read: 1, recovery: 0, dip: 0, wobble: 1, heavy: 0, hand: 0, most: Infinity, far: 0, through: 0, extra: 0, over: 0, cut: 0, drive: 0, gentle: 0, daring: 0, lent: 0, rough: FINE });
 
 /** What this swing becomes in these hands. `soft` says whether a drive with hardly any power is a drop shot, see `dropsFrom`. */
 export function strokeOf(k: Skills, ch: Swing, out: Stroke = newStroke(), soft = false): Stroke {
@@ -438,6 +440,7 @@ export function strokeOf(k: Skills, ch: Swing, out: Stroke = newStroke(), soft =
   out.heavy = Math.max(LIGHTEST, HEAVY * out.spin * (Math.hypot(out.top, out.side) - Math.hypot(d.top, d.side) * d.usual - d.least * (1 - d.usual)));
   if (ch.shot === 'sidewall') out.heavy += GRIPPED;
   if (ch.shot === 'smash' && more > 0 && k.rules >= Rules.Rolled) roll(k, ch, more / (1 - d.usual), out);
+  out.daring = Math.max(0, ch.power ?? POWER_OF[ch.risk]);
   return out;
 }
 
@@ -517,6 +520,7 @@ export function plainStroke(k: Skills, spec: ShotSpec, swing: RiskSpec, out: Str
   out.cut = 0;
   out.drive = 0;
   out.gentle = spec.name === 'chiquita' || spec.name === 'drop' ? 1 : 0;
+  out.daring = 0;
   out.lent = 0;
   out.rough = spec.rough ?? FINE;
   return out;
@@ -814,6 +818,10 @@ export function gauge(p: SimPlayer, c: Contact, rules: Rules = NOW): Contact {
       c.rise = Math.max(c.rise, reflex.rise * rise.most * (1 + rise.more * green) * much * Math.exp(-rise.block * blocking));
     }
     if (c.fooled > 0) c.loose = Math.max(c.loose, FOOLED.least + (FOOLED.wide - FOOLED.least) * c.fooled);
+    if (c.shaken > 0) {
+      c.loose = Math.max(c.loose, FOOLED.shaken * c.shaken);
+      c.rise = Math.max(c.rise, FOOLED.up * c.shaken);
+    }
     if (c.kind !== Kind.Glass && c.kind !== Kind.Outside && !c.walls) c.stiff = Math.min(turn.most, Math.max(costs * c.hard, c.reflex));
     m *= 1 + scant * c.scant;
   }
@@ -920,8 +928,8 @@ const unit = (v: number): number => (v < 0 ? 0 : v > 1 ? 1 : v);
 /** For how much a run to such a ball counts: in full after the bounce, and out of the air as far as they are away from the net. */
 export const runsFor = (kind: ContactKind, depth: number): number =>
   kind === Kind.Ground || kind === Kind.Glass || kind === Kind.High ? 1 : kind === Kind.Volley ? MOVED.air * unit((depth - 4) / 1.6) : 0;
-/** The spread of a stroke at a ball that clipped the tape right in front of them: `least` for one that is hardly off its way, and `wide` for one that they just still get the edge of the racket on. */
-export const FOOLED = { least: 5, wide: 14 };
+/** The spread of a stroke at a ball that clipped the tape right in front of them: `least` for one that is hardly off its way, and `wide` for one that they just still get the edge of the racket on. `shaken` is for one that went another way altogether, and that they have to hit the moment they see where, and `up` is how many metres higher than they mean that one can go over the net. */
+export const FOOLED = { least: 5, wide: 14, shaken: 8, up: 1.6 };
 /** How much a last long step costs: what it asks of them at the least, up to all of it at the end of their reach. */
 export const lungeOf = (c: Contact): number => (c.lunge > 0 ? CRAFT.lunge.least + (1 - CRAFT.lunge.least) * c.lunge : 0);
 /** Outside nobody has a line to go by, and they come running. */
@@ -1020,8 +1028,8 @@ export interface Spread {
 export function spreadFactor(s: Stroke, c: Contact, strain: number, tx?: number, ty?: number): number {
   const f = s.spread * troubleFor(c, s) * strain;
   // Off their own glass there is no way that it came from.
-  if (s.spec.name === 'boast' || s.spec.name === 'sidewall') return c.lunge > 0 ? Math.hypot(f, c.loose * CRAFT.lunge.boast) : f;
-  if (c.stiff === 0) return c.lunge > 0 ? Math.hypot(f, c.loose * (s.spec.name === 'lob' ? CRAFT.lunge.lob : 1)) : f;
+  if (s.spec.name === 'boast' || s.spec.name === 'sidewall') return c.lunge > 0 || c.shaken > 0 ? Math.hypot(f, c.loose * CRAFT.lunge.boast) : f;
+  if (c.stiff === 0) return c.lunge > 0 || c.shaken > 0 ? Math.hypot(f, c.loose * (s.spec.name === 'lob' ? CRAFT.lunge.lob : 1)) : f;
   const turn = tx === undefined || ty === undefined ? 1 : turned(c, tx, ty);
   if (c.loose === 0) return f * turn;
   // Two things that go wrong apart from each other: what these hands do with a ball like this, and that they had no time to use them.

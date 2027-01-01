@@ -201,7 +201,8 @@ describe('in a match', () => {
     for (const film of films) {
       const [was, over] = [finishOf(film), { ...film.over! }];
       surround(film, solids.around(film.swapped), 0);
-      for (const s of film.strokes.slice(0, -1)) expect(s.path.then).toBeUndefined();
+      // Nor does anybody play a serve that has to be hit again.
+      film.strokes.slice(0, -1).forEach((s, i) => film.strokes[i + 1]!.shot === 'serve' || expect(s.path.then).toBeUndefined());
       const path = last(film);
       if (path.then) met++;
       path.then = meets(path, close);
