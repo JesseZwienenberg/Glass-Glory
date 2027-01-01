@@ -32,6 +32,8 @@ export interface Frame {
   beside: number;
   /** The camera can be anywhere, also outside the court on any side of it. */
   roams: boolean;
+  /** The film crew has it, for a few seconds. */
+  crew: boolean;
 }
 
 /** A player in the scene, with shadows: `group.visible` hides everything at once. */
@@ -492,7 +494,7 @@ export function buildHall(scene: THREE.Scene, renderer: THREE.WebGLRenderer): Ha
       });
       // A camera can stand behind the glass of the court next door. From there it is only a hint, so that nothing bounces off thin air.
       for (const s of venue!.screens ?? []) {
-        s.fade(givesWay(s.at, s.side > 0 !== swapped ? eye.x : -eye.x, eye.y));
+        s.fade(givesWay(s.at, s.side > 0 !== swapped ? eye.x : -eye.x, eye.y, f.crew));
       }
       // From inside the court the end behind us can be looked at, and stands in nobody's way.
       venue!.ends.forEach((end, i) => {
