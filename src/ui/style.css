@@ -740,6 +740,30 @@ button.known { width: 100%; text-align: left; line-height: 1.2; }
 /* The four of a friendly stand beside the menu, with their names on them, and whoever is looked at does too. */
 .wide .menu .on-court { inset: 0 auto 0 0; width: 100vw; pointer-events: none; }
 .wide .menu .on-court button { pointer-events: auto; }
+/* Who they are, in the room that the menu has left: as large as fits, two by two in a low window, and not at all where even that is too much. */
+.lineup { z-index: 2; flex: 1; min-height: 0; margin: 14px 12px 0; container-type: size; }
+.lineup > div { display: grid; grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 26px; height: 100%; max-height: 660px; }
+.lineup [role='group'] { display: grid; grid-auto-rows: minmax(0, 1fr); gap: 6px; }
+.lineup button { --tall: min(25cqh - 11px, 155px); display: flex; align-items: center; gap: 14px; min-width: 0; min-height: 0; padding: 0 12px 0 0; overflow: hidden; background: var(--panel); border-left: 5px solid var(--accent); text-align: left; }
+.lineup .them button { border-left-color: #5b8cff; }
+.lineup .face { width: calc(var(--tall) * 0.875); height: var(--tall); }
+.lineup span { flex: 1; min-width: 0; }
+.lineup :is(strong, small) { overflow: hidden; text-overflow: ellipsis; }
+.lineup strong { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; margin-bottom: 2px; font-size: 25px; font-weight: 800; line-height: 1.05; }
+.wide .ways.two small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+/* Their faces are right above it. */
+.wide .ways.who button { justify-content: center; padding: 0 4px; text-align: center; }
+.wide .ways.who .face { display: none; }
+.lineup small { display: block; white-space: nowrap; color: var(--soft); font-size: 17px; font-weight: 600; line-height: 1.2; }
+.lineup em { display: flex; flex: none; align-items: center; gap: 4px; font-size: 17px; font-style: normal; font-weight: 700; }
+@container (max-height: 420px) { .lineup > div { gap: 16px; } .lineup button { --tall: calc(25cqh - 7px); } .lineup .for { display: none; } .lineup strong { font-size: 22px; } }
+@container (max-height: 270px) {
+  .lineup > div { grid-template: minmax(0, 1fr) / repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .lineup button { --tall: min(50cqh - 3px, 72px); gap: 9px; padding-right: 6px; }
+  .lineup strong { font-size: 19px; }
+  .lineup em { display: none; }
+}
+@container (max-height: 100px) { .lineup > div { display: none; } }
 .wide .menu .spotlight { justify-content: flex-start; }
 .wide .menu .spotlight::before { display: none; }
 .wide .menu .spotlight .under { flex: 1; min-height: 0; padding-top: 10px; grid-template-rows: auto auto auto minmax(0, 1fr) auto; background: none; }
