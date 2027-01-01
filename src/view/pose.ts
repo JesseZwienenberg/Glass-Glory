@@ -12,7 +12,7 @@ import type { Grip } from './handing.ts';
 import type { Technique } from './pickup.ts';
 import { farTo, lungeSteps, lungeSwing, lungeWay } from './lunge.ts';
 import { ACTS, type Act } from './manner.ts';
-import { ABOVE, AWAY, COILED, WAITS, waitsFor, DOWN, OVER, CARRIED, CARRY, NECK, RAISED, READY, RELAXED, SET, SHORT, SLUMP, SPIN, SPLIT_FROM, SPLIT_TOP, SWINGS, TOGETHER, UP, JUMPS_UP, downTo, further, jumpsOn, meets, tapOn, TAP_LASTS, upTo, type Cue, type Key, type N3, type Puppet, type Waits, type Reaching, type Sides, type Swing, type SwingKind, type Swinging } from './motion.ts';
+import { ABOVE, AWAY, COILED, WAITS, waitsFor, DOWN, OVER, CARRIED, CARRY, NECK, RAISED, READY, RELAXED, SET, SHORT, SLUMP, SPIN, SPLIT_FROM, SPLIT_TOP, SWINGS, TOGETHER, UP, JUMPS_UP, downTo, further, jumpsOn, meets, springs, tapOn, TAP_LASTS, upTo, type Cue, type Key, type N3, type Puppet, type Waits, type Reaching, type Sides, type Swing, type SwingKind, type Swinging } from './motion.ts';
 import { clapAt, fistAt } from './five.ts';
 import { CHOPPED, chopFor, hurried, hurryFor, punchFor, punches, volleyOf } from './punch.ts';
 import { baseYaw, mix, smooth, wrap, type P2, type P3 } from './space.ts';
@@ -89,7 +89,7 @@ const SWERVES = 45;
  * At a hit the racket has to be on the ball, so there the leg makes room: metres between the ball and that leg, how far a knee goes to the side for that at most, in
  * radians, and how much further it may be to the outside than to the inside; how quickly, and how many seconds around the hit.
  */
-const YIELDS = { room: 0.17, most: 1, rather: 0.5, quick: 22, around: 0.22 } as const;
+const YIELDS = { room: 0.17, most: 1, rather: 0.5, quick: 22, around: 0.22, follows: 22 } as const;
 /** So far the hips can be down in a jump, and over how many metres more a foot doesn't come up as far any more as in a run, in metres: no further than `up` in the end. */
 const CROUCHED = { low: 0.14, more: 0.14, up: 0.1 } as const;
 /** Metres between the middle of one leg and that of the other, and how far a knee turns for that at the most, in radians. */
@@ -192,6 +192,12 @@ const JUMPED = 1;
 /** How far the tip of a racket is from the hand, in times the way to its middle, and metres that it stays away from the net before that. */
 const TIP = 1.75;
 const NET_ROOM = 0.11;
+/**
+ * The free hand on the racket: how far from the other one its palm is, in metres, with the fingers across and with the fingers up (`further`), how far up they point, in
+ * radians from across, how far the hand leans to the face, half of how thick a racket and a hand are together, and how far the tips are from the palm. From how far to
+ * one side of the face the arm has to come before the hand goes there, how fast it does, and how far it goes around the edge, and how quickly it follows all of that.
+ */
+const CRADLE = { at: 0.14, further: 0.2, up: [0.35, 1.5], leans: 0.7, thick: 0.03, tips: 0.1, sure: 0.25, turns: 7, around: 0.22, follows: 22 } as const;
 type Ease = (q: number) => number;
 /** From one pose to the next: into the ball the hand speeds up and the racket whips through after it, then both run out. The hand first, then the racket. */
 interface Pace { usual: Ease; hit: readonly [Ease, Ease]; out: readonly [Ease, Ease]; round?: number }
@@ -1485,12 +1491,64 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
     j.handL.lerp(tmp.b.copy(j.shL).addScaledVector(d.normalize(), (D.upper + D.fore) * 0.96), aim);
   }
   if (hold > 0.01) {
-    const throat = j.grip.copy(j.fist).addScaledVector(j.dir, 0.125 * D.s);
-    p.holds[4] = wristOf(throat, j.shL, j.pole, D.palm, j.ankle, [1.5, 2.1], p.holds[4]!);
-    palm = orient(M(), j.ankle, tmp.a.copy(j.ankle).sub(throat), j.dir);
+    // It lies against the face on the side where its arm comes from, on the fingers, with the palm a little off it.
+    const face = racket.clone().addScaledVector(j.dir, -racket.dot(j.dir)).normalize();
+    const side = V().crossVectors(j.dir, face);
+    const comes = j.fist.clone().addScaledVector(j.dir, CRADLE.at * D.s).sub(j.shL).addScaledVector(j.pole, -0.28).normalize();
+    const through = comes.dot(face);
+    if (p.behind === 0) p.behind = Math.sign(through) || 1;
+    const [is, to] = [p.behind, Math.abs(through) > CRADLE.sure ? Math.sign(through) : Math.sign(p.behind)];
+    p.behind = is + clamp(to - is, -CRADLE.turns * p.dt, CRADLE.turns * p.dt) || to * 1e-3;
+    const lies = (way: 1 | -1): THREE.Matrix4 => {
+      // The thumb is up, along the racket, when the arm comes from the side for that, and else the fingers are.
+      const up = mix(CRADLE.up[0], CRADLE.up[1], (1 - comes.dot(side) * way) / 2);
+      const out = face.clone().multiplyScalar(way);
+      const fingers = side.clone().multiplyScalar(way * Math.cos(up)).addScaledVector(j.dir, Math.sin(up));
+      const thumb = V().crossVectors(out, fingers);
+      const wrist = j.fist.clone().addScaledVector(j.dir, mix(CRADLE.at, CRADLE.further, Math.sin(up)) * D.s);
+      // The tips of the fingers are on the face.
+      fingers.multiplyScalar(Math.cos(CRADLE.leans)).addScaledVector(out, Math.sin(CRADLE.leans));
+      wrist.addScaledVector(out, -(CRADLE.thick + Math.sin(CRADLE.leans) * CRADLE.tips) * D.s).addScaledVector(fingers, -D.palm);
+      return orient(M(), wrist, fingers.negate(), thumb);
+    };
+    palm = lies(1);
+    const other = lies(-1);
+    const part = (1 - p.behind) / 2;
+    j.ankle.setFromMatrixPosition(palm).lerp(tmp.a.setFromMatrixPosition(other), part);
+    if (part > 0) palm.makeRotationFromQuaternion(tmp.q.setFromRotationMatrix(palm).slerp(tmp.r.setFromRotationMatrix(other), part));
+    // From one side to the other it goes around the edge that is nearest to its shoulder.
+    const around = comes.clone().addScaledVector(j.dir, -comes.dot(j.dir)).addScaledVector(face, -through);
+    j.ankle.addScaledVector(around.normalize(), -CRADLE.around * D.s * (1 - p.behind ** 2));
+    // The hand turns around the tips of its fingers as far as the wrist can't bend.
+    for (let i = 0; i < 2; i++) {
+      reach(j.shL, j.ankle, D.upper, D.fore, j.pole, j.elL);
+      const fingers = V().setFromMatrixColumn(palm, 1).negate();
+      const fore = V().subVectors(j.ankle, j.elL).normalize();
+      const long = D.palm + CRADLE.tips * D.s;
+      const bends = fingers.angleTo(fore);
+      const axis = V().crossVectors(fingers, fore);
+      if (bends <= WRIST.easy || axis.lengthSq() < 1e-8) break;
+      const back = bends - WRIST.easy - (WRIST.most - WRIST.easy) * Math.tanh((bends - WRIST.easy) / (WRIST.most - WRIST.easy));
+      const turn = M().makeRotationAxis(axis.normalize(), back);
+      j.ankle.addScaledVector(fingers, long).addScaledVector(fingers.applyMatrix4(turn), -long);
+      palm.premultiply(turn);
+    }
+    // Seen from the racket it never jumps, also when the racket goes off to a stroke.
+    const frame = M().makeBasis(side, j.dir, face).setPosition(j.fist);
+    const seen = palm.setPosition(j.ankle).premultiply(frame.clone().invert());
+    const [spot, turns] = [V().setFromMatrixPosition(seen), Q().setFromRotationMatrix(seen)];
+    const was = p.cradle;
+    if (was) {
+      const went = (['x', 'y', 'z'] as const).map((i, k) => springs(was.at[k]!, was.by[k]!, spot[i], CRADLE.follows, p.dt));
+      spot.set(went[0]![0], went[1]![0], went[2]![0]);
+      turns.copy(tmp.q.fromArray(was.turn).slerp(turns, 1 - Math.exp(-CRADLE.follows * p.dt)));
+      p.cradle = { at: [spot.x, spot.y, spot.z], by: [went[0]![1], went[1]![1], went[2]![1]], turn: [turns.x, turns.y, turns.z, turns.w] };
+    } else p.cradle = { at: [spot.x, spot.y, spot.z], by: [0, 0, 0], turn: [turns.x, turns.y, turns.z, turns.w] };
+    palm.makeRotationFromQuaternion(turns).setPosition(spot).premultiply(frame);
+    j.ankle.setFromMatrixPosition(palm);
     much = smooth(hold);
     j.handL.lerp(j.ankle, much);
-  }
+  } else if (!tells) p.cradle = null;
   if (clap > 0) {
     // For a high five the palm turns to the other one. A hand that waits or falls goes on where the arm below the elbow goes, only a little further up.
     reach(j.shL, j.ankle.copy(j.handL), D.upper, D.fore, j.pole, j.elL);

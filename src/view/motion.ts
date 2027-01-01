@@ -603,6 +603,10 @@ export class Puppet {
   private readonly heads = { yaw: 0, pitch: 0 };
   /** Where the elbows stick out, the free arm first, which way the face of the racket looks, and on which side of the handle both wrists are: none of that spins around in one picture. */
   readonly holds: (N3 | null)[] = [null, null, null, null, null];
+  /** On which side of the racket the free hand is, 1 for behind its face and -1 for in front of it, and 0 when that is not known yet. */
+  behind = 0;
+  /** Where that hand is and how it is turned, seen from the racket, and how fast it goes there. */
+  cradle: { at: N3; by: N3; turn: [number, number, number, number] } | null = null;
   /** How the free hand is turned in its wrist during a high five, as a quaternion. */
   palm: [number, number, number, number] | null = null;
   /** From 0 to 1: how far the racket is out of the way for a high five. */
@@ -737,6 +741,8 @@ export class Puppet {
     this.settle = 0;
     this.goes = [];
     this.holds.fill(null);
+    this.behind = 0;
+    this.cradle = null;
     this.palm = null;
     this.away = 0;
     this.sinks = 0;
@@ -1158,7 +1164,7 @@ export class Puppet {
 /** Radians a second: no head turns faster. */
 const TWISTS = 12;
 /** One picture of a spring that never goes too far, from `is` with speed `by` to `to`: where it is then, and how fast it goes. */
-function springs(is: number, by: number, to: number, quick: number, dt: number): [number, number] {
+export function springs(is: number, by: number, to: number, quick: number, dt: number): [number, number] {
   if (dt <= 0) return [is, by];
   const [y, off] = [quick * dt, is - to];
   const e = Math.exp(-y);

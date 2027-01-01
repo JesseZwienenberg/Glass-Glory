@@ -31,7 +31,7 @@ const LEFT = [false, true, false, true] as const;
 
 test('a racket stays in the same place in the hand, no wrist bends too far, and no foot goes through the other', () => {
   const troupe = cast([...LEFT]);
-  let [pictures, held, bent, most, feet, points] = [0, 0, 0, 0, 0, 0];
+  let [pictures, held, bent, most, feet, points, rests, through] = [0, 0, 0, 0, 0, 0, 0, 0];
   for (const film of films(0)) {
     if (film.strokes.length < 6) continue;
     if (++points > 12) break;
@@ -47,6 +47,14 @@ test('a racket stays in the same place in the hand, no wrist bends too far, and 
         most = Math.max(most, wrist);
         if (wrist > 62) bent++;
       }
+      // The free hand lies against the face of the racket: its palm is never in it.
+      const { puppet, figure: { dims } } = troupe.actors[seat]!;
+      if ((puppet.last?.hold ?? 0) === 1 && Math.abs(puppet.behind) === 1) {
+        rests++;
+        const free = B[`hand${LEFT[seat] ? 'R' : 'L'}`];
+        const palm = at(free).addScaledVector(axis(free, 1), -dims.palm);
+        if (Math.abs(palm.sub(at(B.racket)).dot(axis(B.racket, 2))) < 0.025) through++;
+      }
       const between = (u: number, v: number): number => at(B.footL).lerp(at(B.toeL), u).distanceTo(at(B.footR).lerp(at(B.toeR), v));
       if (Math.min(...[0, 0.5, 1].flatMap((u) => [0, 0.5, 1].map((v) => between(u, v)))) < 0.06) feet++;
     });
@@ -56,6 +64,8 @@ test('a racket stays in the same place in the hand, no wrist bends too far, and 
   expect(held / pictures).toBeLessThan(0.001);
   expect(most).toBeLessThan(74);
   expect(bent / pictures).toBeLessThan(0.003);
+  expect(rests).toBeGreaterThan(3000);
+  expect(through / rests).toBeLessThan(0.02);
   // It was 1.1%.
   expect(feet / pictures).toBeLessThan(0.008);
 });
