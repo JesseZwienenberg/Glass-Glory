@@ -2,11 +2,12 @@ import { standAt } from './contact.ts';
 import { sideOf } from './context.ts';
 import { HALF_WIDTH, SERVICE_LINE, facing, partnerOf, teamOf } from './court.ts';
 import { Rules } from './craft.ts';
+import { waitFor } from './formation.ts';
 import { brake, timeToReach, type Body } from './movement.ts';
 import { BALL_RADIUS, End, Ev, Flight, free, freeFlight, losesPoint, simulate, type Launch, type OwnGlass, type Physics, type ServeBox } from './physics.ts';
 import { advance, awaited, followDelay, readDelay, readiness, recoverDelay, strainOf, type Choice, type Rally } from './rally.ts';
 import { Rng } from './rng.ts';
-import { comesUp, dropsFrom, flightTime, floatOf, intoNet, newStroke, paceOf, perturb, raised, solveLaunch, spreadFactor, spreadOf, startX, strays, strokeOf, type Spread } from './shots.ts';
+import { SHOT_SPECS, comesUp, dropsFrom, flightTime, floatOf, intoNet, isLob, newStroke, paceOf, perturb, raised, solveLaunch, spreadFactor, spreadOf, startX, strays, strokeOf, type Spread } from './shots.ts';
 import { keptOf } from './weak.ts';
 
 /**
@@ -314,7 +315,7 @@ export function bodiesAfter(r: Rally, ch: Choice): Body[] {
   bodies.forEach((b, i) => {
     if (i === h) b.delay = recoverDelay(stroke, c);
     else if (i === partnerOf(h)) b.delay = followDelay(b, chemistry[team], r.ctx.seats[i]!.sense);
-    else b.delay = readDelay(r.ctx, i, b, h, awaited(r.ctx, c, b, read), surprise);
+    else b.delay = readDelay(r.ctx, i, b, h, awaited(r.ctx, c, b, read), surprise) * waitFor(r.ctx, i, isLob(SHOT_SPECS[ch.shot]));
     if (teamOf(i) !== team && r.ctx.rules >= Rules.Brake) brake(b);
   });
   return bodies;

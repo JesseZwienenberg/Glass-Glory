@@ -29,6 +29,7 @@ export const TRAIT_TEXT: Record<Trait, { name: string; line: string }> = {
   backliner: { name: 'Backline Player', line: 'Stays at the back, also when the partner goes to the net.' },
   poacher: { name: 'Poacher', line: 'Takes balls in the middle that were for the partner.' },
   escapeArtist: { name: 'Escape Artist', line: 'Runs out of the court after smashes that others let go.' },
+  lobHunter: { name: 'Lob Hunter', line: 'Runs across to smash the lobs that go over the partner.' },
   bodyHunter: { name: 'Body Hunter', line: 'Hits the ball right at you.' },
   middleMan: { name: 'Middle Man', line: 'Plays every ball between the two of you.' },
   targetFinder: { name: 'Target Finder', line: 'Finds the weaker one of a pair, and plays on them.' },
@@ -43,7 +44,7 @@ export const TRAIT_TEXT: Record<Trait, { name: string; line: string }> = {
 export const TRAIT_GROUPS: readonly { title: string; traits: readonly Trait[] }[] = [
   { title: 'Attack', traits: ['smasher', 'flatOverhead', 'hardHitter', 'aggressive', 'tapOutMerchant', 'dropshotKing', 'serviceMaster', 'tame'] },
   { title: 'From the back', traits: ['wall', 'glassWhisperer', 'glassShy', 'blocker', 'counterpuncher', 'boaster', 'lobber', 'chiquitaArtist', 'slicer', 'tennisPlayer'] },
-  { title: 'Legs and place', traits: ['quick', 'stationary', 'netRusher', 'backliner', 'poacher', 'escapeArtist'] },
+  { title: 'Legs and place', traits: ['quick', 'stationary', 'netRusher', 'backliner', 'poacher', 'escapeArtist', 'lobHunter'] },
   { title: 'Head', traits: ['targetFinder', 'middleMan', 'bodyHunter', 'flair', 'iceCold', 'choker', 'slowStarter', 'hothead'] },
 ];
 
@@ -56,7 +57,7 @@ export const MY_TRAITS: readonly Trait[] = TRAITS.filter((t) => !BY_CHOICE.has(t
 const TELLS: Readonly<Record<Trait, number>> = {
   smasher: 1, flatOverhead: 0.8, hardHitter: 0.8, aggressive: 0.6, tapOutMerchant: 0.7, dropshotKing: 0.9, serviceMaster: 0.6, tame: 0.8,
   wall: 1, glassWhisperer: 0.9, glassShy: 0.7, blocker: 0.8, counterpuncher: 0.7, boaster: 0.8, lobber: 1, chiquitaArtist: 0.8, slicer: 0.8, tennisPlayer: 0.8,
-  quick: 0.9, stationary: 1, netRusher: 0.8, backliner: 0.9, poacher: 0.6, escapeArtist: 0.8,
+  quick: 0.9, stationary: 1, netRusher: 0.8, backliner: 0.9, poacher: 0.6, escapeArtist: 0.8, lobHunter: 0.95,
   bodyHunter: 0.6, middleMan: 0.4, targetFinder: 0.4, flair: 1, iceCold: 0.5, choker: 0.5, slowStarter: 0.4, hothead: 0.5,
 };
 /** How much their own stats say in that, and how much the place in the list: whoever makes somebody by hand puts what is most like them first. */

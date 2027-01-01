@@ -933,6 +933,9 @@ One line each: what was chosen, and why.
 - **Traits have no price** (Jesse): what a trait is worth comes off everything somebody can do alike. A price on one thing would make every Wall bad in attack, and that is what Tame is for.
 - **Traits replace the eight styles on every screen**, and `style` stays inside, because plans, rackets and bots ask for a kind of player and because people from before have nothing else.
 - **Glass Shy is a trait of its own**, next to the 31 that Jesse approved: a Tennis Player who is bad after the glass is only one kind of tennis player, the same way as with Wall and Tame.
+- **Lob Hunter is a trait of its own and not a part of Poacher** (Jesse, 1 January): a Poacher takes balls in the middle, and this is about leaving your own side for a smash on the other one.
+- **A Lob Hunter only leaves for a ball that they can really smash** (`HUNTS`): running across for a bandeja from far back leaves half the court open for nothing. Waiting closer to the middle was tried as well and left out: it cost 2 points in 100 at level 0 and brought no more smashes.
+- **Random people get Lob Hunter by a draw of its own** (`HUNTERS` in `traits.ts`): in the list of the others it would have changed what many people who are there already are known for.
 - **Whoever is drawn has one or two traits, and now and then three** (`SECOND`, `THIRD`), **but anybody can have up to six** (`MOST_TRAITS`; Jesse, 1 January: "I want to allow more than 2 traits for the professional players and for any player at all, really"): with six for everybody nobody would stand out any more. Pairs in which somebody has 3, 5 or 6 of them win 48 to 52 points in 100 at levels 0, 2, 5 and 7.6, so what they are worth together is the sum of what each is worth.
 - **Short overviews show the two that describe somebody best** (`standouts` in `src/data/traits.ts`), worked out and not written down: how much others notice of a trait (`TELLS`), how far the stats of that player go along with it, and a bit the order in the list. So whoever gets another trait on the match sheet gets the right two as well.
 - **Whoever plays by hand can't choose traits that only choose for them** (Aggressive, Net Rusher, Stationary and six more): for them it would be a label that does nothing.
@@ -974,6 +977,14 @@ One line each: what was chosen, and why.
 - **Not more than half of them**: with a bigger push it was 58 in 100 at level 0, and then everybody knows what comes.
 - **What "not a point scoring opportunity" means is measured** (`chanceOf`): how often a hard kick from there ends the point at once. So a player who isn't ready, or who plays at level 3, has fewer of them.
 - **The víbora itself is not made stronger**: by hand it was the best answer to nearly everything until 29 December. Computer players only know a better place for it.
+
+## The Spanish umpire and the commentator (1 January)
+
+- **Spanish is recorded and not spoken by the phone**, as the English call is: many phones have no Spanish voice, and a phone's voice can't shout. Two made-up voices, recorded with an open model, sound the same on every phone and work offline.
+- **The call stays English until somebody chooses Spanish, and the commentary is on**: Jesse asked for the first as an option, and for the second "right now".
+- **The commentator names no players**: every line is a recording, and there are too many names for that. This is the simple first version.
+- **The commentator says only now and then what shot it is** (`OFTEN`), and never two things within 2.6 seconds: every ball would only be noise.
+- **The umpire waits until the commentator has finished**, and a new serve ends whatever still had to be said: the match never waits for a voice.
 
 ## Fewer mistakes on difficult balls (1 January)
 
