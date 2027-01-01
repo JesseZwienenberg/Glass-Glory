@@ -16,7 +16,7 @@ import { TAP_TEXT, ATTRIBUTE_TEXT, laterText, shotText, waitsText } from '../dat
 import { standouts, traitName } from '../data/traits.ts';
 import { KNOWS_STYLE } from '../team/scouting.ts';
 import { riseOf, trace, type Film, type Rise } from '../match/film.ts';
-import { coachLine, describe, hurrySays, slowSays } from '../match/explain.ts';
+import { coachLine, describe, hurrySays, slowSays, weakSays } from '../match/explain.ts';
 import { FLAT, KICK, barOf, buttonOf, dialOf, isSmash, mostBar, punishes, smashTarget, turnBar, withBar } from '../match/smash.ts';
 import { asPlayedNow, clampTarget, dialsOn, fromFoot, onlyLob, plainChoice, plainTarget, powerOf, shotsAt, spinOf, usualPower, usualSpin, wayFor, waysOf, withPower, withSpin, type Chance, type Way, type When } from '../match/options.ts';
 import { inTheWay, under } from '../match/overhead.ts';
@@ -104,9 +104,6 @@ const theirLight = newLight();
 const UNSEEN = 0.03;
 /** From here on the red on the net is put in words as well. */
 const LOW = [[0.25, 'Low over the net: it often ends up in it.'], [0.1, 'Low over the net: now and then it ends up in it.']] as const;
-/** From how often a ball only just comes back that is worth saying, when there is nothing else to say. */
-const WEAKLY = 0.12;
-const WEAK_TEXT = 'Difficult ball: when it goes wrong it mostly still comes back, but high or short.';
 /** Seconds after a hit that something new is told: long enough to see what it is about. */
 const SHOWN = 0.35;
 /** Seconds that the lines to where the two of us go stay on the floor. */
@@ -952,7 +949,7 @@ export class Play {
     const { flight } = p;
     // Whatever goes up from there is easy for the others, so that is not the news.
     const stretched = start.lunge > 0 ? hurrySays(r, choice) : '';
-    this.decision.value = { ...d, choice, chance: p.chanceIn, fenced: p.fence >= UNSEEN, warning: intoNet(start, choice.shot) && take ? waitsText(this.names.names[take.seat]!) : stretched || (danger ? `${this.names.names[take!.seat]} gets this one out of the air, at ease.` : hurrySays(r, choice) || slowSays(r, choice, p) || (LOW.find(([from]) => p.net >= from)?.[1] ?? (p.weak >= WEAKLY ? WEAK_TEXT : ''))), fence: choice.shot === 'tapout' ? (flight.leftT < Infinity ? TAP_TEXT.out : TAP_TEXT.stays) : fenceSays(r, choice, p, !this.quiz), high: heightSays(start, p), speed: p.speed, height: Math.max(...flight.z.subarray(0, flight.n)), up: riseOf(flight), foresee: light && dialsOn(choice.shot) ? remark(r, choice, take) : null, signs: signsAtWork(r, choice) };
+    this.decision.value = { ...d, choice, chance: p.chanceIn, fenced: p.fence >= UNSEEN, warning: intoNet(start, choice.shot) && take ? waitsText(this.names.names[take.seat]!) : stretched || (danger ? `${this.names.names[take!.seat]} gets this one out of the air, at ease.` : hurrySays(r, choice) || slowSays(r, choice, p) || (LOW.find(([from]) => p.net >= from)?.[1] ?? weakSays(choice, p))), fence: choice.shot === 'tapout' ? (flight.leftT < Infinity ? TAP_TEXT.out : TAP_TEXT.stays) : fenceSays(r, choice, p, !this.quiz), high: heightSays(start, p), speed: p.speed, height: Math.max(...flight.z.subarray(0, flight.n)), up: riseOf(flight), foresee: light && dialsOn(choice.shot) ? remark(r, choice, take) : null, signs: signsAtWork(r, choice) };
     this.showTags(choice, p);
   }
   private asked = '';
