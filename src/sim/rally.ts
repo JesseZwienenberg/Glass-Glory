@@ -30,6 +30,7 @@ import {
   MOVED,
 } from './shots.ts';
 import type { Risk, Shot } from './types.ts';
+import { keptOf, weakly } from './weak.ts';
 
 /** One decision: how to take the ball, what to play, where, how hard, and where to go next. */
 export interface Choice {
@@ -74,6 +75,8 @@ export interface StrokeRecord {
   /** Everybody at the moment of the hit, with where they are going. */
   bodies: Body[];
   end: EndKind;
+  /** What became of it when it would have been a miss and only just came back, see `weak.ts`: the same shot or a short lob. Null for every other ball. */
+  weak: Shot | null;
 }
 
 /** One of a pair whose ball is about to be smashed: where they would run to, and when they would be there. See `DASH`. */
@@ -257,6 +260,7 @@ const flight = new Flight();
 /** The same ball as they expect it: off a fence that does nothing out of the ordinary. */
 const expected = new Flight();
 const launch: Launch = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, wx: 0, wy: 0, wz: 0 };
+const missed: Launch = { ...launch };
 const spread: Spread = { speed: 0, lift: 0, aim: 0, spin: 0, dip: 0, most: Infinity };
 const stroke = newStroke();
 const spot: Spot = { x: 0, y: 0, vx: 0, vy: 0 };
@@ -661,9 +665,10 @@ export class Rally {
     const luck = c.rise > 0 || c.pressed > 0 ? rng.gauss() : 0;
     const ty = ch.ty + dir * strays(c, stroke, luck);
     const meantTo = flightTime(c, stroke, ch.tx, ty);
-    const time = luck ? raised(meantTo, c, stroke, ty, comesUp(c, stroke, luck)) : meantTo;
+    let time = luck ? raised(meantTo, c, stroke, ty, comesUp(c, stroke, luck)) : meantTo;
     solveLaunch(ctx.physics, stroke, c, time, ch.tx, ty, launch);
-    spreadOf(spreadFactor(stroke, c, strainOf(this, seat, ch.tx), ch.tx, ch.ty), spread, stroke);
+    const factor = spreadFactor(stroke, c, strainOf(this, seat, ch.tx), ch.tx, ch.ty);
+    spreadOf(factor, spread, stroke);
     perturb(launch, spread, rng.gauss(), rng.gauss(), rng.gauss(), rng.gauss());
 
     // 3. The flight.
@@ -671,12 +676,26 @@ export class Rally {
     rng.reseed(flightSeed);
     if (serving) serveBox.side = (-dir * (this.fromRight ? 1 : -1)) as 1 | -1;
     simulate(flight, ctx.physics, team, launch, rng, serving ? serveBox : null);
+    // What the others see of it: what was meant, or what became of it.
+    let sent = ch;
+    if (ctx.rules >= Rules.Kept && losesPoint(flight.end) && flight.clipT === Infinity && rng.reseed(hash(this.seed, this.strokes, 60)).next() < keptOf(c, stroke, factor, seat.green)) {
+      const weak = weakly(c, stroke, launch, ch.tx, dir, rng);
+      Object.assign(missed, launch);
+      solveLaunch(ctx.physics, stroke, c, weak.time, weak.tx, weak.ty, launch);
+      simulate(flight, ctx.physics, team, launch, rng.reseed(flightSeed), null);
+      if (losesPoint(flight.end)) simulate(flight, ctx.physics, team, Object.assign(launch, missed), rng.reseed(flightSeed), null);
+      else {
+        sent = { ...ch, shot: weak.shot, power: 0, tx: weak.tx, ty: weak.ty };
+        time = weak.time;
+        stroke.heavy = Math.min(0, stroke.heavy);
+      }
+    }
     const clipped = flight.clipT < Infinity;
     const thrown = clipped || (ctx.physics.astray && ctx.physics.rattles && flight.stray > 0);
     if (thrown) simulate(expected, ctx.physics, team, launch, rng.reseed(flightSeed), serving ? serveBox : null, true);
     this.strokes++;
     this.hits[h]!++;
-    if (this.history) this.remember(ch, c, flightSeed, serving ? serveBox.side : 0);
+    if (this.history) this.remember(ch, c, flightSeed, serving ? serveBox.side : 0, sent === ch ? null : sent.shot);
     this.ball = this.steerable >= 0 ? { launch: { ...launch }, seed: flightSeed, side: serving ? serveBox.side : 0, heavy: stroke.heavy } : null;
 
     if (serving) {
@@ -695,8 +714,8 @@ export class Rally {
       }
     }
     this.shots++;
-    if (!serving) this.lastSide[h] = sideOf(team, ch.tx);
-    this.incoming = ch.shot;
+    if (!serving) this.lastSide[h] = sideOf(team, sent.tx);
+    this.incoming = sent.shot;
     this.loose = this.contacts[ch.contact]!.lunge > 0;
     if (ctx.rules >= Rules.Tapped) this.worn[team] = Math.min(WORN.most, (this.worn[team] + 1) * inFull((scrambled(c) - WORN.from) / (WORN.to - WORN.from)));
     if (ctx.rules >= Rules.Moved) {
@@ -708,7 +727,7 @@ export class Rally {
       this.fromBack[team] = this.fromBack[team]! + 1;
       if (lob) this.lobsFromBack[team] = this.lobsFromBack[team]! + 1;
     }
-    this.lastZone[team] = losesPoint(flight.end) || serving ? -1 : zoneOf(team, ch.tx, lob);
+    this.lastZone[team] = losesPoint(flight.end) || serving ? -1 : zoneOf(team, sent.tx, isLob(SHOT_SPECS[sent.shot]));
     if (flight.end === End.Net || flight.end === End.OwnFloor) {
       // Until it touches the tape they go for it as for any other.
       if (clipped) {
@@ -726,10 +745,10 @@ export class Rally {
     // 4. The hitting pair recovers.
     rng.reseed(hash(this.seed, this.strokes, 4));
     bodies[h]!.delay = recoverDelay(stroke, c);
-    this.recoverTo(ch, c, team, dir, time);
+    this.recoverTo(sent, c, team, dir, time);
 
     // 5. The other pair reads the ball and decides whose it is.
-    this.receive(other, ch, c, thrown);
+    this.receive(other, sent, c, thrown);
 
     // 6. By now it is known how much time there is.
     if (ctx.rules >= Rules.Wish) this.settleIn(team);
@@ -1625,10 +1644,11 @@ export class Rally {
         then.tx = side * DASH.stays.x;
         then.ty = -dir * DASH.stays.y;
       } else if (runs.every(Boolean) && ctx.rules >= Rules.Onward) then.tx = spotX(ctx, i, NET, o.x, this.called[team].crossed);
-      // The time that they wanted to take was for the place that they thought of first.
-      if (ctx.rules >= Rules.Holds && then.over) {
-        then.over = 0;
-        calmly(then, ctx.seats[i]!.legs, o.t + (runs[k] ? RUSH.lands : 0) - then.since);
+      // A calm run was worked out for the way to the net. Before `Rules.Kept` whoever stayed back was at the glass in the same time, as fast as a car.
+      if (then.over && ctx.rules >= Rules.Kept) {
+        // And whoever has no time to be calm runs.
+        if (ctx.rules >= Rules.Holds) then.over = 0;
+        calmly(then, ctx.seats[i]!.legs, o.t + RUSH.lands - then.since);
       }
       this.later[i] = then;
     });
@@ -1691,7 +1711,7 @@ export class Rally {
     else this.finish(hitters, 'winner');
   }
 
-  private remember(ch: Choice, c: Contact, seed: number, serveSide: 1 | -1 | 0): void {
+  private remember(ch: Choice, c: Contact, seed: number, serveSide: 1 | -1 | 0, weak: Shot | null): void {
     const contact = new Contact();
     contact.copy(c);
     this.history!.push({
@@ -1704,6 +1724,7 @@ export class Rally {
       serveSide,
       bodies: this.bodies.map((b) => ({ ...b })),
       end: flight.end,
+      weak,
     });
   }
 }

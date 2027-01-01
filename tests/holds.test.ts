@@ -11,7 +11,7 @@ import { Rally, newChoice } from '../src/sim/rally.ts';
 import { SPINS, legalShots } from '../src/sim/shots.ts';
 
 /** The rules of the points from right before this. */
-const BEFORE = Rules.Crossed;
+const BEFORE = Rules.Kept;
 const LEVELS = [0, 3, 6];
 
 interface Behind {
@@ -103,9 +103,8 @@ describe.each(LEVELS)('a pair at the net, at level %s', (rating) => {
     expect(share(now.own.filter((l) => l.smash > HOLDS.smash), (l) => l.turns)).toBeLessThan(0.02);
   });
   test('and nobody who turns around after all has to run faster than they can', () => {
+    expect(now.fastest).toBeGreaterThan(0);
     expect(now.fastest).toBeLessThan(1);
-    // They took the time that they had for the way to the net also for the way to the back glass, and flew there at 50 kilometres an hour.
-    expect(before.fastest).toBeGreaterThan(1);
   });
 });
 
