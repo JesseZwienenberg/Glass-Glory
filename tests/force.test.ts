@@ -213,7 +213,7 @@ describe('a ball that comes high off the glass, back to the net', () => {
   test('is something that weaker players see less often, and that nobody does who wants to be at the net', () => {
     const share = (list: Rally[]): number => list.filter((r) => r.later.filter((b) => b).length === 2).length / list.length;
     expect(share(good)).toBeGreaterThan(0.7);
-    expect(share(backs(4))).toBeLessThan(share(good) - 0.2);
+    expect(share(backs(4, false, Rules.Gains))).toBeLessThan(share(good) - 0.2);
     expect(backs(0, true, NOW, 500)).toHaveLength(0);
   });
 
