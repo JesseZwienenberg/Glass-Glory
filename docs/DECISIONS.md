@@ -978,6 +978,7 @@ One line each: what was chosen, and why.
 - **It stands exactly where the camera of a broadcast stands, also on a tall phone**: closer by or higher would make the players bigger, but it would not look like television any more. So players are smaller here than in the usual view.
 - **It doesn't walk along with me or the ball**: the one on television doesn't either, and the whole court is in the picture anyway.
 - **It doesn't go up with a high lob either** (Jesse, later that day): on television the ball leaves the picture too. The ring on the floor says where it comes down.
+- **Nor to the side for a tap out** (Jesse, that evening: "just be stationary, like it is on TV"): on a tall phone somebody far outside the court is out of the picture for a moment. Zooming out only while I choose a shot would show more, but that is a move too, and at every choice from outside that we saw, I and the ball were in the picture.
 - **"Low" in a replay, because "TV" is the film crew there.** Its sign is a court on a screen.
 - **On a small phone "Replay" and "Coach" make way while the views are unfolded**: with five of them they would stand in front of "Other shot".
 

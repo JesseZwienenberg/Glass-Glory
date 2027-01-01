@@ -28,6 +28,8 @@ function films(seed: number, rating: number): Film[] {
 
 const OVERHEADS: readonly SwingKind[] = ['bandeja', 'vibora', 'overhead', 'kick', 'rulo'];
 const troupe = new Troupe();
+// Nothing here looks at clothes, and without them it is a good deal faster.
+troupe.loose = false;
 troupe.cast(['a', 'b', 'c', 'd'].map((id, i) => dress(id, bodyOf(id), i < 2)), [false, true, false, true], () => ({ group: new THREE.Group(), leave: () => {} }));
 
 interface Moment { kind: SwingKind; s: Stroke; f: Film; ball: THREE.Vector3; bone: (b: number) => THREE.Vector3; free: 'L' | 'R'; sweet: THREE.Vector3; dir: number }
@@ -71,11 +73,14 @@ describe('the strokes of good players', () => {
     for (const kind of Object.keys(PRO) as SwingKind[]) expect(meets(kind, 2.5, 0)).toEqual(meets(kind, 1, 0));
   });
 
-  test('put the racket on the ball, a low one too', () => {
+  /** Two tests instead of one where all of these together take minutes on a slow machine. */
+  const halves = [best.slice(0, best.length >> 1), best.slice(best.length >> 1)];
+
+  test.each([1, 2])('put the racket on the ball, a low one too (%i of 2)', (half) => {
     const off: number[] = [];
-    stopAt(best, Object.keys(PRO) as SwingKind[], ({ sweet, ball }) => off.push(sweet.distanceTo(ball)), 5);
+    stopAt(halves[half - 1]!, Object.keys(PRO) as SwingKind[], ({ sweet, ball }) => off.push(sweet.distanceTo(ball)), 5);
     off.sort((a, b) => a - b);
-    expect(off.length).toBeGreaterThan(900);
+    expect(off.length).toBeGreaterThan(450);
     expect(off[Math.floor(off.length * 0.95)]).toBeLessThan(0.01);
     expect(off.at(-1)).toBeLessThan(0.1);
   });
@@ -127,15 +132,16 @@ describe('the strokes of good players', () => {
     expect(mean(back)).toBeGreaterThan(0.4);
   });
 
-  const pointing = { wrong: [] as number[], side: [] as number[], up: [] as number[] };
+  const pointing = halves.map(() => ({ wrong: [] as number[], side: [] as number[], up: [] as number[] }));
   const ahead = new Map<SwingKind, number[]>(OVERHEADS.map((k) => [k, []]));
-  let played = false;
-  /** All overheads are played once, for both tests below: that takes minutes on a slow machine. */
-  const playOverheads = (): void => {
-    if (played) return;
-    played = true;
+  const played = [false, false];
+  /** The overheads of one half are played once, for everything below. */
+  const playOverheads = (half: number): void => {
+    if (played[half]) return;
+    played[half] = true;
+    const { wrong, side, up } = pointing[half]!;
     const spot = { x: 0, y: 0, vx: 0, vy: 0 };
-    stopAt(best, OVERHEADS, ({ kind, s, f, ball, bone, dir }) => {
+    stopAt(halves[half]!, OVERHEADS, ({ kind, s, f, ball, bone, dir }) => {
       // Whoever is still running back takes it where it comes.
       if (place(f, s.hitter, s.at, spot).vy * Math.sign(s.contact.y) < 1) ahead.get(kind)!.push((ball.z - bone(B.head).z) * dir);
     }, 1, {
@@ -146,18 +152,18 @@ describe('the strokes of good players', () => {
         // One that comes back off the glass is behind them.
         if ((ball.z - shoulder.z) * dir < 0) return;
         const hand = bone(free === 'L' ? B.handL : B.handR);
-        pointing.wrong.push(hand.clone().sub(shoulder).angleTo(ball.clone().sub(shoulder)));
-        pointing.up.push(hand.y - shoulder.y);
+        wrong.push(hand.clone().sub(shoulder).angleTo(ball.clone().sub(shoulder)));
+        up.push(hand.y - shoulder.y);
         const across = bone(B.armAL).sub(bone(B.armAR));
-        pointing.side.push(Math.abs(across.z) / Math.hypot(across.x, across.z));
+        side.push(Math.abs(across.z) / Math.hypot(across.x, across.z));
       },
     });
   };
 
-  test('point at a high ball with the free hand while it comes down, side-on', () => {
-    playOverheads();
-    const { wrong, side, up } = pointing;
-    expect(wrong.length).toBeGreaterThan(40);
+  test.each([1, 2])('point at a high ball with the free hand while it comes down, side-on (%i of 2)', (half) => {
+    playOverheads(half - 1);
+    const { wrong, side, up } = pointing[half - 1]!;
+    expect(wrong.length).toBeGreaterThan(20);
     // From 0.13 to 0.16 in any one match.
     expect(mean(wrong)).toBeLessThan(0.17);
     // A few of them have only just got there.
@@ -169,7 +175,7 @@ describe('the strokes of good players', () => {
   });
 
   test('meet a kick smash and a rulo a little behind the head, and the others next to it, as was measured from professionals', () => {
-    playOverheads();
+    halves.forEach((_, half) => playOverheads(half));
     for (const [kind, list] of ahead) {
       expect(list.length, kind).toBeGreaterThan(2);
       expect(mean(list), kind).toBeLessThan(kind === 'kick' || kind === 'rulo' ? -0.05 : 0.1);
