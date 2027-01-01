@@ -74,7 +74,8 @@ describe('whoever has run in for a smash', () => {
     expect(gets(smashes(0, 1500, Rules.Follow).filter((s) => !s.own))).toBeGreaterThan(gets(was) + 0.02);
     // Since `Rules.Eager` they run in more often, and get to as many of them in all.
     expect(gets(far)).toBeGreaterThan(0.03);
-    expect(gets(far)).toBeLessThan(0.2);
+    // And since `Rules.Sprints` they run faster out there: 22 in 100 over 6,000 points, and 15 without it.
+    expect(gets(far)).toBeLessThan(0.3);
     expect(share(far, (s) => s.got < 0)).toBeGreaterThan(0.6);
   });
 

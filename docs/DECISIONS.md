@@ -921,6 +921,7 @@ One line each: what was chosen, and why.
 - **How much somebody loses depends on their own backhand** (`gapOf`): the gap between the two sides was only in the accuracy, and a good backhand should show in the pace as well.
 - **Volleys keep the same pace on both sides**: they borrow it from a ball that comes at 14 m/s, and Jesse asked for more power in a volley, not less.
 - **A ball goes past a body, in the picture only** (Jesse, 31 December: "Players should make sure to avoid the ball with their body ... they should turn around the ball. They shouldn't make big movements"): who gets to which ball stays the same, so nothing had to be balanced again. A body that is really in the way of a ball in the engine would make every ball at the glass harder, and Jesse asked for a movement, not for a rule.
+- **A trunk doesn't change sides once it leans out of the way of a ball** (3 centimetres, `HEAVY` in `dodge.ts`), and it sets off and stops softly: it sometimes went from one side to the other a tenth of a second before the hit, and the hips jumped 5 centimetres in one picture. In 160 strokes from outside the court 5 had such a jump, now none, and the ball still doesn't go through anybody.
 - **They mostly stand differently instead of stepping aside**: turned around the ball by up to 50 degrees and up to 20 cm further from it. A step aside just before a hit is a big movement, and the racket would miss the ball.
 - **Between the legs happens about once in a match**: only for a low ball that goes nearly under them anyway, when they haven't come running and have half a second before and after it. More often it looks like a trick.
 - **The room is for the ball as it is drawn**, which is nearly twice as large as a real one: what you see has to be free.
@@ -930,6 +931,8 @@ One line each: what was chosen, and why.
 - **Whoever runs out for a smash sprints in the picture, whatever their speed is** (Jesse, 1 January: "at least they should look like they are running"): they go 3.3 metres per second on average and 4.4 at the most, which for real people is a jog, and the recording that fitted best was a jog too: upright, with the feet low. The speed is the engine's, so the look had to change: long steps, a body that leans forward 13 degrees, arms that pump.
 - **One recording for every sprint**: the only other one that is fast enough has hips that shake at 8 metres per second, which is a mistake in the recording.
 - **They are early for a ball that they get, and not for one that they don't**: running hard and then waiting for it is what people do, but somebody who stands beside a ball that drops dead looks like they gave up.
+- **Outside they are 12 in 100 faster and 20 in 100 sooner at speed** (`OUT_THERE`, Jesse: "You can make them a bit faster, I think, and see how it feels and what the effect is"). Six more of 100 smashes that leave the court are fetched then, 36 instead of 30, and a smash still wins 75 points in 100 at level 0 (76 before). At 20 in 100 that cost the smash twice as much, and Jesse wants it to be strong.
+- **Only on a way through the gate, and for everybody the same share**: on court the speed of every level was weighed many times, and nobody asked for another one there.
 
 ## A lower camera, as on television (1 January)
 
