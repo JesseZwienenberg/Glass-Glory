@@ -2,6 +2,7 @@
  * The team's data. Everything in this file is plain JSON, so a career can save it as it is.
  * Behaviour lives in the files next to this one; see `docs/TEAM.md` for who does what.
  */
+import type { Format } from '../sim/score.ts';
 import type { MatchState } from '../sim/match.ts';
 import type { Conditions } from '../sim/physics.ts';
 import type { Shot, Side, SimPlayer, Tactic } from '../sim/types.ts';
@@ -103,6 +104,8 @@ export interface MatchDay {
   requests: Request[];
   /** Tired legs at the start of the day per player id, 0 to 1. Nobody is tired when this is missing. */
   fatigue?: Record<string, number>;
+  /** How the matches are scored, see `MatchSetup.format`. */
+  format?: Format;
 }
 
 /** An instruction from the bench: from now on the pair plays another tactic. */
@@ -124,7 +127,7 @@ export interface MatchResult {
   ours: [string, string];
   theirs: [string, string];
   won: boolean;
-  /** Sets as [ours, theirs]; a third set is a super tiebreak in points. */
+  /** Sets as [ours, theirs]; a super tiebreak instead of a third set is in points, see `wasSuper`. */
   sets: [number, number][];
 }
 

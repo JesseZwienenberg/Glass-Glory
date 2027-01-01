@@ -1,5 +1,5 @@
 import type { Score } from '../sim/score.ts';
-import { pointsText } from '../sim/score.ts';
+import { deciderOf, pointsText } from '../sim/score.ts';
 import { teamOf } from '../sim/court.ts';
 
 interface Props {
@@ -19,11 +19,13 @@ export function ScoreBoard({ score, server, names, me, slim }: Props) {
   const us = teamOf(me);
   const points = pointsText(score);
   const live = score.winner === null;
+  // Three times 40-40 look the same, and only the last one decides the game.
+  const decides = live && deciderOf(score) ? ' decides' : '';
   if (slim && live) {
     const side = (team: 0 | 1) => <span class={`${team === us ? 'us' : 'them'}${Math.floor(server / 2) === team ? ' serving' : ''}`}>{points[team]}</span>;
     const them = us === 0 ? 1 : 0;
     return (
-      <div class="score slim" role="group" aria-label={`Score: ${points[us]} ${points[them]}, games ${score.games[us]} ${score.games[them]}`}>
+      <div class={`score slim${decides}`} role="group" aria-label={`Score: ${points[us]} ${points[them]}, games ${score.games[us]} ${score.games[them]}`}>
         {side(us)}{side(them)}{score.mode !== 'super' && <small>{score.games[us]}-{score.games[them]}</small>}
       </div>
     );
@@ -46,7 +48,7 @@ export function ScoreBoard({ score, server, names, me, slim }: Props) {
   };
   const columns = score.sets.length + (live ? (score.mode === 'super' ? 1 : 2) : 0);
   return (
-    <div class="score" role="group" aria-label="Score" style={{ gridTemplateColumns: `minmax(0, 1fr) repeat(${columns}, auto)` }}>
+    <div class={`score${decides}`} role="group" aria-label="Score" style={{ gridTemplateColumns: `minmax(0, 1fr) repeat(${columns}, auto)` }}>
       {row(us)}
       {row(us === 0 ? 1 : 0)}
     </div>
