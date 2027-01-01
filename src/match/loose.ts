@@ -136,18 +136,18 @@ export const inPlay = (path: Path, around: Around): number => Math.min(path.dead
 
 /**
  * What a ball does on and around the court once the point is over at `t`. `v` is how fast it got to where it is then, and `spin` the speed at which it would roll with the spin that
- * it has: what it slides faster than that the turf takes away. But a bounce never takes more of its speed than the turf takes of any other (`GIVES`), unless it `bites`.
+ * it has: what it slides faster than that the turf takes away. But a bounce never takes more of its speed than the turf takes of any other (`GIVES`), unless it `bites`: 1 is as hard as in the engine, 0 not at all.
  */
-export const after = (at: P, v: P, t: number, spin: readonly [number, number], bites: boolean): Tail => loose({ at, v, t, end: t + TAIL, spin, bites });
+export const after = (at: P, v: P, t: number, spin: readonly [number, number], bites: number): Tail => loose({ at, v, t, end: t + TAIL, spin, bites });
 
 type P = [number, number, number];
-interface Loose { at: P; v: P; t: number; end: number; met?: Meets; around?: Around; spin?: readonly [number, number]; bites?: boolean }
+interface Loose { at: P; v: P; t: number; end: number; met?: Meets; around?: Around; spin?: readonly [number, number]; bites?: number }
 
 /** How much of what it slides too fast one bounce takes off a ball at the most, and how much for every metre per second that the bounce gives it: the grip of turf on a dry evening, as in the engine. */
 const GRIPS = { most: 0.355, turf: 0.5 };
 
 /** A ball without a player: it has just `met` something at time `t`, or is about to, and bounces and rolls until it lies still. */
-function loose({ at, v, t, end, met, around, spin, bites = false }: Loose): Tail {
+function loose({ at, v, t, end, met, around, spin, bites = 0 }: Loose): Tail {
   const begins = t;
   const keys = [t, ...at];
   const marks: Mark[] = [];
@@ -174,7 +174,7 @@ function loose({ at, v, t, end, met, around, spin, bites = false }: Loose): Tail
       keeps = flat ? Math.max(0, 1 - (ROLLS * (lies ? dt : (away - into) / GRAVITY)) / Math.max(1e-6, pace)) : 1;
     } else if (flat && spin) {
       const [sx, sy] = [slide[0] - spin[0], slide[1] - spin[1]];
-      const k = Math.min(GRIPS.most, (GRIPS.turf * (away - into)) / Math.max(1e-6, Math.hypot(sx, sy)));
+      const k = Math.max(1, bites) * Math.min(GRIPS.most, (GRIPS.turf * (away - into)) / Math.max(1e-6, Math.hypot(sx, sy)));
       const left = Math.hypot(slide[0] - k * sx, slide[1] - k * sy);
       const least = bites ? 0 : along * pace;
       if (left > least) {

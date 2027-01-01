@@ -42,7 +42,7 @@ describe('after the point', () => {
   test('no bounce takes more than about a seventh of its speed along the floor', () => {
     let bounces = 0;
     for (const spin of [[0, 0], [12, 0], [-25, 0], [4, -9]] as const) for (const v of [[8, 1, -6], [3, -2, -4], [14, 3, -7]] as const) {
-      const keys = keysOf(after([-3, 5, BALL_RADIUS + 0.05], [...v], 0, spin, false).keys);
+      const keys = keysOf(after([-3, 5, BALL_RADIUS + 0.05], [...v], 0, spin, 0).keys);
       // Only until it meets the glass.
       const free = keys.slice(0, keys.findIndex(([, x, y]) => x > HALF_WIDTH - 0.3 || Math.abs(y) > HALF_LENGTH - 0.3));
       const down = free.flatMap(([, , , z], i) => (i > 0 && i < free.length - 1 && z < free[i - 1]![3] && z < free[i + 1]![3] ? [i] : []));
@@ -58,7 +58,7 @@ describe('after the point', () => {
   });
 
   test('one that comes down the fence or the glass still rolls on', () => {
-    const along = (x: number, v: readonly [number, number, number]): number => goes(keysOf(after([x, 5, 2.5], [...v], 0, [0, 0], false).keys));
+    const along = (x: number, v: readonly [number, number, number]): number => goes(keysOf(after([x, 5, 2.5], [...v], 0, [0, 0], 0).keys));
     // Down the fence it was half a metre, and off the back glass with slice 5.
     expect(along(HALF_WIDTH - BALL_RADIUS - 0.01, [0.3, 1.2, -1])).toBeGreaterThan(1.2);
     expect(along(HALF_WIDTH - BALL_RADIUS - 0.01, [3, -4, -2])).toBeGreaterThan(4);
