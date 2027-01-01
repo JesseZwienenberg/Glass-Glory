@@ -1490,7 +1490,7 @@ export class Director {
       return net ? { x: net.x, z: -net.y } : null;
     }
     if (!s || s.hitter < 2 || (f.over && this.t > f.over.at + 0.4)) return null;
-    const fence = s.path.marks.find((m) => m.on === 'mesh' && m.y < 0 && Math.abs(m.x) > HALF_WIDTH - 0.1);
+    const fence = s.path.marks.find((m) => m.on === 'mesh' && !m.thing && m.y < 0 && Math.abs(m.x) > HALF_WIDTH - 0.1);
     if (!fence) return null;
     const age = this.t - s.at;
     const [, x, y] = ballOn(s.path, Math.min(age + AHEAD, s.path.dead));
