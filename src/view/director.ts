@@ -163,9 +163,7 @@ const TURNING = 3.2;
 const BEHIND_ME = 1.6;
 /** Degrees per second: how fast a low camera swings after a ball into the side fence, at most. */
 const HEAD_SPEED = 220;
-/** The camera of a broadcast goes up with a high lob, and keeps the floor in the picture from so many degrees below the horizon. */
-const TV_FLOOR = 23;
-/** And how fast a low one turns to my partner after a point. */
+/** And how fast it turns to my partner after a point. */
 const LOOK_SPEED = 100;
 /** Degrees that the camera behind my head turns at the most to keep me in the picture when I am outside the court. */
 const OUTSIDE = 60;
@@ -518,6 +516,8 @@ export class Director {
     this.opening = new Opening({ renderer, scene, camera, hall, troupe, post, still: this.still, aspect: () => camera.aspect }, showing, on);
   }
   private opening: Opening | null = null;
+  /** Seconds that the last picture took longer than a step may be: a clip with music can't wait for a slow phone. */
+  private behind = 0;
   private closeOpening(): void {
     this.opening?.close();
     this.opening = null;
@@ -1234,7 +1234,7 @@ export class Director {
     shared.uCalm.value = this.calm;
     this.hall.weather.update(dt, this.frozen ? 1 : 0, this.still);
     if (this.mode === 'parade') this.drawParade(dt);
-    else if (this.opening) this.opening.step(dt);
+    else if (this.opening) this.opening.step(dt, this.behind);
     else if (this.film) this.drawFilm(this.film, dt);
     this.slide(dt);
     this.drawGuide(chase);
@@ -1531,9 +1531,8 @@ export class Director {
       turned();
       return;
     }
-    // On television the camera stays where it is, and only goes up with a high lob.
-    if (tv) lookUp(goal, ball, TV_FLOOR);
-    else if (!near) {
+    // On television the camera doesn't follow the ball, also not when a high lob leaves the picture.
+    if (!near && !tv) {
       // I have to see where I am, wherever the ball is. When they walk to the next point, all four count.
       const walk = this.parting(f);
       const middle = walk > 0 ? this.troupe.steps().reduce((sum, p) => sum + p.x / 4, 0) : 0;
@@ -1897,7 +1896,9 @@ export class Director {
     const posing = this.mode === 'parade';
     const resting = posing || ((this.frozen || this.paused) && now - this.touched > 1800);
     if (resting && now - this.lastDraw < (posing ? 30 : 90)) return;
-    const dt = Math.min(0.05, (now - this.previous) / 1000);
+    const real = (now - this.previous) / 1000;
+    const dt = Math.min(0.05, real);
+    this.behind = Math.min(0.5, real) - dt;
     this.previous = now;
     this.lastDraw = now;
     this.step(resting && !posing ? Math.min(0.1, dt * 2) : dt);

@@ -262,7 +262,7 @@ const flight = new Flight();
 const expected = new Flight();
 const launch: Launch = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, wx: 0, wy: 0, wz: 0 };
 const missed: Launch = { ...launch };
-const spread: Spread = { speed: 0, lift: 0, aim: 0, spin: 0, dip: 0, most: Infinity };
+const spread: Spread = { speed: 0, lift: 0, aim: 0, spin: 0, dip: 0, most: Infinity, tops: Infinity };
 const stroke = newStroke();
 const spot: Spot = { x: 0, y: 0, vx: 0, vy: 0 };
 const cover = { x: 0, y: 0 };
@@ -693,8 +693,8 @@ export class Rally {
     simulate(flight, ctx.physics, team, launch, rng, serving ? serveBox : null);
     // What the others see of it: what was meant, or what became of it.
     let sent = ch;
-    if (ctx.rules >= Rules.Kept && losesPoint(flight.end) && flight.clipT === Infinity && rng.reseed(hash(this.seed, this.strokes, 60)).next() < keptOf(c, stroke, factor, seat.green)) {
-      const weak = weakly(c, stroke, launch, ch.tx, dir, rng);
+    if (ctx.rules >= Rules.Kept && losesPoint(flight.end) && flight.clipT === Infinity && rng.reseed(hash(this.seed, this.strokes, 60)).next() < keptOf(c, stroke, factor, seat.green, ctx.rules)) {
+      const weak = weakly(c, stroke, launch, ch.tx, dir, rng, ctx.rules);
       Object.assign(missed, launch);
       solveLaunch(ctx.physics, stroke, c, weak.time, weak.tx, weak.ty, launch);
       simulate(flight, ctx.physics, team, launch, rng.reseed(flightSeed), null);

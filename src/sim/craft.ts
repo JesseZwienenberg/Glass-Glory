@@ -207,9 +207,11 @@ export const Rules = {
   Bolts: 86,
   /** A hard ball without topspin comes off the back glass faster the harder it goes in, as on a real court: see `LIVELY` in `physics.ts`. */
   Lively: 88,
+  /** And more of the balls that they would have missed come back, above all at level 0 and after a hard swing: see `KEPT` in `weak.ts`. */
+  Surer: 89,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
-export const NOW: Rules = Rules.Lively;
+export const NOW: Rules = Rules.Surer;
 
 /** The average attribute of a level 8 and of the very best, a level 0. */
 const NOVICE = 41;

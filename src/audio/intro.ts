@@ -106,6 +106,8 @@ export function chink(): void {
 // --- The music ----------------------------------------------------------------------------------
 
 const MUSIC = 0.62;
+/** A song of somebody's own comes as loud as it can be. */
+const SONG = 0.45;
 
 export interface Tune {
   /** This take starts. Says whether there is music under it. */
@@ -116,18 +118,77 @@ export interface Tune {
   done: () => void;
 }
 
-/**
- * Music for these takes. Every take is a recording of its own, made one after the other while the clip runs already, and starts together with its picture: so the music
- * can't run ahead of a phone that is slow. Nothing of it is ever in the way: whatever isn't ready in time comes in later, where it would have been by then.
- */
-export function tune(takes: readonly Take[], tour: boolean, seed: number): Tune {
+/** `own` is where a song of my own is, and plays instead of what the game writes. */
+export function tune(takes: readonly Take[], tour: boolean, seed: number, own: string | null = null): Tune {
   const out = pit();
   if (!out) return { cut: () => false, stop: () => {}, done: () => {} };
+  solo(true);
   const { ctx: c, to } = out;
+  if (!own) return written(c, to, takes, tour, seed);
+  let now = 0;
+  // A browser may refuse to play it. Then there is still ours.
+  let t = played(c, to, own, () => {
+    t = written(c, to, takes, tour, seed);
+    t.cut(now);
+  });
+  return { cut: (i) => t.cut((now = i)), stop: (time) => t.stop(time), done: () => t.done() };
+}
+
+/** A song from a file: from its start, and it fades when the clip is over. */
+function played(c: AudioContext, to: AudioNode, url: string, fails: () => void): Tune {
+  const a = new Audio(url);
+  const bus = c.createGain();
+  bus.gain.value = SONG;
+  c.createMediaElementSource(a).connect(bus).connect(to);
+  let [on, over] = [false, false];
+  const go = (): void => void a.play().catch(() => {
+    // It also says no when it has to stop before it could start.
+    if (over || document.hidden) return;
+    off();
+    fails();
+  });
+  /** The clip waits too while nobody can see it. */
+  const seen = (): void => {
+    if (document.hidden) a.pause();
+    else if (on) go();
+  };
+  const off = (): void => {
+    over = true;
+    document.removeEventListener('visibilitychange', seen);
+    a.pause();
+    bus.disconnect();
+  };
+  const fade = (time: number): void => {
+    if (over) return;
+    over = true;
+    bus.gain.setTargetAtTime(0, c.currentTime, time / 3);
+    setTimeout(off, 2000 * time);
+  };
+  document.addEventListener('visibilitychange', seen);
+  return {
+    cut() {
+      if (!on && !over) {
+        on = true;
+        go();
+      }
+      return true;
+    },
+    stop: fade,
+    done() {
+      fade(1.2);
+      solo(false);
+    },
+  };
+}
+
+/**
+ * Our own music for these takes. Every take is a recording of its own, made one after the other while the clip runs already, and starts together with its picture: so the music
+ * can't run ahead of a phone that is slow. Nothing of it is ever in the way: whatever isn't ready in time comes in later, where it would have been by then.
+ */
+function written(c: AudioContext, to: AudioNode, takes: readonly Take[], tour: boolean, seed: number): Tune {
   const bus = c.createGain();
   bus.gain.value = MUSIC;
   bus.connect(to);
-  solo(true);
   const ready: AudioBuffer[] = [];
   let [now, since, over] = [-1, 0, false];
   const play = (i: number): void => {
