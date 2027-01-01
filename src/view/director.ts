@@ -163,9 +163,7 @@ const TURNING = 3.2;
 const BEHIND_ME = 1.6;
 /** Degrees per second: how fast a low camera swings after a ball into the side fence, at most. */
 const HEAD_SPEED = 220;
-/** The camera of a broadcast goes up with a high lob, and keeps the floor in the picture from so many degrees below the horizon. */
-const TV_FLOOR = 23;
-/** And how fast a low one turns to my partner after a point. */
+/** And how fast it turns to my partner after a point. */
 const LOOK_SPEED = 100;
 /** Degrees that the camera behind my head turns at the most to keep me in the picture when I am outside the court. */
 const OUTSIDE = 60;
@@ -1533,9 +1531,8 @@ export class Director {
       turned();
       return;
     }
-    // On television the camera stays where it is, and only goes up with a high lob.
-    if (tv) lookUp(goal, ball, TV_FLOOR);
-    else if (!near) {
+    // On television the camera doesn't follow the ball, also not when a high lob leaves the picture.
+    if (!near && !tv) {
       // I have to see where I am, wherever the ball is. When they walk to the next point, all four count.
       const walk = this.parting(f);
       const middle = walk > 0 ? this.troupe.steps().reduce((sum, p) => sum + p.x / 4, 0) : 0;

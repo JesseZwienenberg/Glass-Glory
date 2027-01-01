@@ -26,7 +26,7 @@ import { endIntro, introduce } from './intro.ts';
 import { Play } from './play.ts';
 import { remember } from './book.ts';
 import { lab } from './lab.ts';
-import { forgetLessons, schooled, settings } from './settings.ts';
+import { change, forgetLessons, schooled, settings } from './settings.ts';
 import type { Topic } from '../content/help.ts';
 import { workOut } from './odds.ts';
 import { renew, type Broken } from '../save/file.ts';
@@ -114,7 +114,7 @@ const canPlay = (id: string): boolean => id === YOU || joins(id);
 /** Who plays the next friendly. Whoever belongs to a group that has been switched off makes place for somebody of the club. */
 export function fourNow(): Four {
   const last = (): string[] => saved.value?.save.setup.pairs.flatMap((p) => p.players.map((x) => x.id)) ?? [];
-  const four = pick.value.four ?? last();
+  const four = pick.value.four ?? settings.value.four ?? last();
   const out: string[] = [];
   for (let i = 0; i < 4; i++) {
     const id = four[i];
@@ -143,6 +143,7 @@ export function putIn(four: Four, place: number, id: string): { four: Four; plac
 /** These four play the next friendly. Whoever leaves is as they were. */
 export function choose(four: Four): void {
   const { changed } = pick.value;
+  change({ four });
   pick.value = { ...pick.value, four, changed: Object.fromEntries(Object.entries(changed).filter(([id]) => four.includes(id))) };
 }
 
