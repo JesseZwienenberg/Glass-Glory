@@ -9,19 +9,22 @@ const hertz = (note: number): number => 440 * 2 ** ((note - 69) / 12);
 
 /** How loud they are next to each other. */
 const LEVELS: Record<Voice, number> = {
-  strings: 0.3, brass: 0.17, choir: 0.1, bass: 0.15, pad: 0.07, bell: 0.13, drum: 0.42, kick: 0.36, clap: 0.6, hat: 0.24, impact: 0.44, riser: 0.3,
+  sub: 0.42, stab: 0.24, crack: 0.62, block: 0.34, brass: 0.14, choir: 0.075, pad: 0.07, tone: 0.11, drum: 0.36, kick: 0.32, clap: 0.95, hat: 0.62, crash: 0.26, impact: 0.34, riser: 0.32,
   guitar: 0.34, keys: 0.13, round: 0.2, shaker: 0.22, snap: 0.42, whistle: 0.1,
 };
 /** How much of it comes back from the hall. */
 const ROOM: Record<Voice, number> = {
-  strings: 0.3, brass: 0.4, choir: 0.6, bass: 0.03, pad: 0.4, bell: 0.7, drum: 0.3, kick: 0.05, clap: 0.35, hat: 0.1, impact: 0.45, riser: 0.4,
+  sub: 0.02, stab: 0.12, crack: 0.1, block: 0.25, brass: 0.4, choir: 0.6, pad: 0.4, tone: 0.5, drum: 0.3, kick: 0.05, clap: 0.3, hat: 0.08, crash: 0.4, impact: 0.45, riser: 0.4,
   guitar: 0.18, keys: 0.2, round: 0.03, shaker: 0.08, snap: 0.3, whistle: 0.4,
 };
 /** These make room for a large drum. */
-const YIELDS: ReadonlySet<Voice> = new Set(['strings', 'choir', 'bass', 'pad', 'brass']);
+const YIELDS: ReadonlySet<Voice> = new Set(['choir', 'pad', 'brass', 'crash']);
 
 /** So long it still rings after the take, at a cut and at the end. */
 const RINGS = { cut: 1.3, end: 2.2 };
+
+/** Flattens a wave, so that it gets edges. */
+const TEARS = Float32Array.from({ length: 1025 }, (_, i) => Math.tanh(3 * (i / 512 - 1)) * 0.95);
 
 let hissing: AudioBuffer | null = null;
 function hiss(): AudioBuffer {
@@ -80,8 +83,8 @@ export function perform(notes: readonly Note[], long: number, tour: boolean, las
   soft.connect(glue);
   for (const n of notes) {
     if (n.voice !== 'kick' && n.voice !== 'impact') continue;
-    soft.gain.setTargetAtTime(1 - 0.5 * n.loud, n.at, 0.006);
-    soft.gain.setTargetAtTime(1, n.at + 0.06, 0.09);
+    soft.gain.setTargetAtTime(1 - 0.7 * n.loud, n.at, 0.006);
+    soft.gain.setTargetAtTime(1, n.at + 0.08, 0.11);
   }
 
   /** One way in for every voice and place, as the whole section sits together. */
@@ -148,15 +151,55 @@ export function perform(notes: readonly Note[], long: number, tour: boolean, las
   };
 
   const voices: Record<Voice, (n: Note, to: AudioNode) => void> = {
-    // A whole section, short and with the bow close to the bridge.
-    strings(n, to) {
-      const { g, until } = shape(to, n, 0.012, 0.09, 0.45, 0.045);
-      const f = sift('lowpass', 900, 1, g);
-      f.frequency.setValueAtTime(2400 + 5600 * n.loud, n.at);
-      f.frequency.setTargetAtTime(2000, n.at + 0.01, 0.07);
-      for (const off of [-9, 8]) wave(n, until, 'sawtooth', hertz(n.pitch), f, off);
-      const bow = sift('bandpass', 3200, 0.8, scale(0.5, g));
-      air(n.at, n.at + 0.05, bow);
+    // So deep that a phone only plays what is torn off it: the overtones.
+    sub(n, to) {
+      const { g, until } = shape(to, n, 0.002, 0.55, 0.2, 0.05);
+      const tears = c.createWaveShaper();
+      tears.curve = TEARS;
+      const f = sift('lowpass', 900, 0.5, g);
+      f.frequency.setValueAtTime(3200, n.at);
+      f.frequency.setTargetAtTime(520, n.at, 0.12);
+      tears.connect(f);
+      const o = wave(n, until, 'sine', hertz(n.pitch) * 5, tears);
+      o.frequency.exponentialRampToValueAtTime(hertz(n.pitch), n.at + 0.07);
+    },
+    // A whole orchestra that is cut off at once.
+    stab(n, to) {
+      const { g, until } = shape(to, n, 0.002, 0.08, 0.6, 0.006);
+      const f = sift('lowpass', 2600, 0.9, g);
+      f.frequency.setValueAtTime(2500 + 4500 * n.loud, n.at);
+      f.frequency.setTargetAtTime(1500, n.at, 0.07);
+      for (const off of [-13, 11]) wave(n, until, 'sawtooth', hertz(n.pitch), f, off);
+      wave(n, until, 'sawtooth', hertz(n.pitch - 12), f);
+    },
+    crack(n, to) {
+      const { g, until } = shape(to, n, 0.001, 0.035, 0.28, 0.008);
+      air(n.at, until, sift('highpass', 700, 0.5, g));
+      const o = wave(n, until, 'triangle', 330, shape(to, { ...n, long: 0 }, 0.001, 1, 1, 0.03).g);
+      o.frequency.exponentialRampToValueAtTime(180, n.at + 0.04);
+    },
+    block(n, to) {
+      const { g, until } = shape(to, { ...n, long: 0.008 }, 0.001, 1, 1, 0.028);
+      wave(n, until, 'triangle', hertz(n.pitch), g);
+      wave(n, until, 'sine', hertz(n.pitch) * 2.63, scale(0.35, g));
+    },
+    // One tone that climbs a fourth, and beats faster and faster.
+    tone(n, to) {
+      const g = c.createGain();
+      const ends = n.at + n.long;
+      g.gain.setValueAtTime(0.25 * n.loud, n.at);
+      g.gain.linearRampToValueAtTime(n.loud, ends - 0.02);
+      g.gain.linearRampToValueAtTime(0, ends);
+      g.connect(to);
+      const f = sift('lowpass', 1500, 2, g);
+      f.frequency.setValueAtTime(900, n.at);
+      f.frequency.exponentialRampToValueAtTime(6000, ends);
+      for (const off of [-10, 9]) wave(n, ends, 'sawtooth', hertz(n.pitch), f, off).frequency.exponentialRampToValueAtTime(hertz(n.pitch + 5), ends);
+    },
+    crash(n, to) {
+      const { g, until } = shape(to, { ...n, long: 0 }, 0.002, 1, 1, 0.3 * n.long);
+      air(n.at, until, sift('highpass', 3000, 0.5, g));
+      air(n.at, until, sift('bandpass', 1100, 0.6, scale(0.5, g)));
     },
     // It opens up while it swells, as brass does.
     brass(n, to) {
@@ -174,23 +217,10 @@ export function perform(notes: readonly Note[], long: number, tour: boolean, las
         for (const off of [-14, 12]) wave(n, until, 'sawtooth', hertz(n.pitch), f, off);
       }
     },
-    bass(n, to) {
-      const { g, until } = shape(to, n, 0.008, 0.2, 0.6, 0.05);
-      const f = sift('lowpass', 500, 1.5, g);
-      f.frequency.setValueAtTime(1500, n.at);
-      f.frequency.setTargetAtTime(380, n.at, 0.06);
-      wave(n, until, 'sawtooth', hertz(n.pitch), f, 4);
-      wave(n, until, 'square', hertz(n.pitch), scale(0.5, f), -5);
-      wave(n, until, 'sine', hertz(n.pitch), scale(0.8, g));
-    },
     pad(n, to) {
       const { g, until } = shape(to, n, 0.3, 1, 1, 0.25);
       const f = sift('lowpass', 950, 0.5, g);
       for (const off of [-12, 11]) wave(n, until, 'sawtooth', hertz(n.pitch), f, off);
-    },
-    bell(n, to) {
-      const { g, until } = shape(to, { ...n, long: 0 }, 0.003, 1, 1, n.long * 0.35);
-      for (const [times, by] of [[1, 1], [2.76, 0.4], [5.4, 0.16]] as const) wave(n, until, 'sine', hertz(n.pitch) * times, scale(by, g));
     },
     // A skin as wide as a table: the larger, the lower and the longer.
     drum(n, to) {
@@ -212,16 +242,16 @@ export function perform(notes: readonly Note[], long: number, tour: boolean, las
     clap(n, to) {
       for (const [after, by] of [[0, 0.6], [0.011, 0.7], [0.023, 1]] as const) {
         const { g, until } = shape(to, { ...n, at: n.at + after, loud: n.loud * by, long: 0 }, 0.001, 1, 1, by === 1 ? 0.045 + 0.04 * n.pitch : 0.006);
-        air(n.at + after, until, sift('bandpass', 1500, 0.9, g));
+        air(n.at + after, until, sift('bandpass', 1700, 0.55, g));
       }
     },
     hat(n, to) {
       const { g, until } = shape(to, { ...n, long: 0 }, 0.001, 1, 1, 0.014 + 0.02 * n.pitch);
       air(n.at, until, sift('highpass', 7200, 0.7, g));
     },
-    // The cut itself: something very large comes down.
+    // The cut itself: something very large comes down. It is gone soon, or it would rub against the deep bass.
     impact(n, to) {
-      const { g, until } = shape(to, { ...n, long: 0.06 }, 0.003, 1, 1, 0.2 + 0.25 * n.pitch);
+      const { g, until } = shape(to, { ...n, long: 0.06 }, 0.003, 1, 1, 0.07 + 0.06 * n.pitch);
       const o = wave(n, until, 'sine', 120, g);
       o.frequency.exponentialRampToValueAtTime(40, n.at + 0.35);
       const dust = shape(to, { ...n, loud: n.loud * 0.5, long: 0 }, 0.002, 1, 1, 0.11 + 0.1 * n.pitch);

@@ -4,9 +4,8 @@
  */
 import { Rng } from '../sim/rng.ts';
 
-/** In seconds. Every take lasts a whole number of units, so that each cut falls on a beat of the music, see `src/audio/score.ts`. */
-export const BEAT = 0.42;
-export const UNIT = 2 * BEAT;
+/** In seconds. Every take lasts a whole number of units of two beats, so that each cut falls on a beat of the music, see `src/audio/score.ts`. */
+export const beatOf = (tour: boolean): number => (tour ? 0.4 : 0.42);
 
 /**
  * The gold sign of the tour · where it is played · who plays · a pair walks in, through a lit gate at the tour and straight onto the court at a club · the people who
@@ -57,7 +56,7 @@ function draw(tour: boolean, seed: number): Take[] {
   const rnd = (): number => dice.next();
   const one = <T>(from: readonly T[]): T => from[Math.floor(rnd() * from.length)]!;
   const take = (sight: Sight, units: number, o: Partial<Take> = {}): Take =>
-    ({ sight, long: Math.round(100 * units * UNIT) / 100, way: Math.floor(rnd() * WAYS[sight]), flip: rnd() < 0.5, mood: rnd(), ...o });
+    ({ sight, long: Math.round(200 * units * beatOf(tour)) / 100, way: Math.floor(rnd() * WAYS[sight]), flip: rnd() < 0.5, mood: rnd(), ...o });
   const first = one([0, 1] as const);
   const other = first ? 0 : 1;
   const face = (): Take => take('face', 2, { seat: Math.floor(rnd() * 4) });

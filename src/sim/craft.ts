@@ -207,7 +207,9 @@ export const Rules = {
   Bolts: 86,
   /** A hard ball without topspin comes off the back glass faster the harder it goes in, as on a real court: see `LIVELY` in `physics.ts`. */
   Lively: 88,
-  /** As professionals do on television: a pair at the net stands half a metre further from it, and an overhead from 5 metres or further is a bandeja or a víbora most of the time. See `FURTHER` in `formation.ts` and `CROSS` in `policy.ts`. */
+  /** And more of the balls that they would have missed come back, above all at level 0 and after a hard swing: see `KEPT` in `weak.ts`. */
+  Surer: 89,
+  /** As professionals do on television: a pair at the net stands half a metre further from it, and good players play a bandeja or a víbora from 6 metres and further. See `FURTHER` in `formation.ts` and `PATIENT` in `policy.ts`. */
   Measured: 93,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
