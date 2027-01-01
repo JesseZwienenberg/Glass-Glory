@@ -169,6 +169,11 @@ const DARING = { plain: 0.25, showy: 0.25, eager: 0.25, big: 0.35, tired: 0.5, g
 const daresTo = (legs: Seat['legs'], p: SimPlayer, fatigue: number, pressure: number, m: Manner | null): number =>
   (DARING.plain + DARING.showy * legs.showy + DARING.eager * Math.max(0, legs.eager) + DARING.big * pressure) *
   (1 - DARING.tired * fatigue) * (1 - DARING.green * Math.max(0, Math.min(1, greenOf(p.attributes)))) * (1 - DARING.rooted * (m?.rooted ?? 0));
+/**
+ * Somebody who stands still is there in time because they see the ball sooner (this share of the time anybody else needs) and reach further without a step (metres more). Until `Rules.Planted` better hands had
+ * to make up for everything that standing still costs, and at level 0 that made them the best there is at all the rest.
+ */
+const PLANTED = { reaction: 0.8, reach: 0.12 };
 /** The legs of a player, and what they dare to do with them. */
 const legsWith = (p: SimPlayer, fatigue: number, pressure: number, flair: Flair | null, rules: Rules, q: Qualities, m: Manner | null): Seat['legs'] => {
   const legs = legsOf(p.attributes, fatigue, flair, rules, q.legs);
@@ -182,6 +187,10 @@ const legsWith = (p: SimPlayer, fatigue: number, pressure: number, flair: Flair 
     legs.bold = m.runsOut;
     legs.taps *= 1 - SURE.sooner * m.taps;
     legs.nimble = Math.max(legs.nimble, m.nimble);
+    if (m.still && rules >= Rules.Planted) {
+      legs.reaction *= PLANTED.reaction;
+      legs.stretch += PLANTED.reach;
+    }
   }
   if (rules >= Rules.Thrown) {
     legs.fronts = legs.showy;

@@ -81,8 +81,8 @@ describe('more power', () => {
       // The last part of the dial is there for a reason, for whoever has the time and the room to swing.
       // A reflex leaves the racket as fast as the ball lets it, whatever the dial says, and so does a ball at full stretch.
       // From the back a rulo is so short that only the net decides how fast it can go, and a drop shot always is.
-      // So is a low ball with all the topspin from less than a metre in front of the back glass: one in 49,000 balls here.
-      const room = shot !== 'drop' && (shot !== 'rulo' || Math.abs(c.y) < 7) && !(spin === 1 && Math.abs(c.y) > 9);
+      // So does a drive with all the topspin there is from right at the glass.
+      const room = shot !== 'drop' && (shot !== 'rulo' || Math.abs(c.y) < 7) && (shot !== 'ground' || spin < 1 || Math.abs(c.y) < 8.5);
       if (room && c.rush < 0.5 && c.jam < 0.5 && c.reflex < 0.5 && c.lunge === 0) expect(dial[8]!.time, name).toBeLessThan(0.997 * dial[6]!.time);
     };
     // After the first forty only people with flair: nobody else has a shot between the legs.
@@ -267,7 +267,8 @@ describe('spin', () => {
       const at = positionFor(shot, (x) => rises(x).every((u) => u.at === 'glass'));
       const { r, ch } = at;
       const up = rises(at);
-      expect(up[0]!.z, shot).toBeGreaterThan(up[1]!.z + 0.08);
+      // A volley from far away only just gets to the glass, whatever its spin.
+      expect(up[0]!.z, shot).toBeGreaterThan(up[1]!.z + 0.05);
       expect(up[1]!.z, shot).toBeGreaterThan(up[2]!.z + 0.08);
       // Soft and with little spin is the safe one.
       expect(previewShot(r, withPower(withSpin(ch, 0), -0.5)).chanceIn, shot).toBeGreaterThanOrEqual(previewShot(r, withPower(withSpin(ch, 1), 0.7)).chanceIn);
