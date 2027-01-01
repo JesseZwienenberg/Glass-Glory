@@ -6,13 +6,13 @@
 import * as THREE from 'three';
 import { GATE, HALF_LENGTH, HALF_WIDTH, netHeight } from '../sim/court.ts';
 import { STRADDLES, astride, givesWay, straddles, type Parts } from './dodge.ts';
-import { moveFeet, type Coming, type Dancing, type Hip, type Place } from './feet.ts';
+import { goesAround, moveFeet, type Coming, type Dancing, type Hip, type Place } from './feet.ts';
 import { B, holds, inside, orient, other, type Dims, type Figure, type Joints } from './figure.ts';
 import type { Grip } from './handing.ts';
 import type { Technique } from './pickup.ts';
 import { farTo, lungeSteps, lungeSwing, lungeWay } from './lunge.ts';
 import { ACTS, type Act } from './manner.ts';
-import { ABOVE, AWAY, COILED, WAITS, waitsFor, DOWN, OVER, CARRIED, CARRY, NECK, RAISED, READY, RELAXED, SET, SHORT, SLUMP, SPIN, SPLIT_FROM, SPLIT_TOP, SWINGS, TOGETHER, UP, JUMPS_UP, downTo, further, jumpsOn, meets, tapOn, TAP_LASTS, upTo, type Cue, type Key, type N3, type Puppet, type Waits, type Reaching, type Sides, type Swing, type SwingKind, type Swinging } from './motion.ts';
+import { ABOVE, AWAY, COILED, WAITS, waitsFor, DOWN, OVER, CARRIED, CARRY, NECK, RAISED, READY, RELAXED, SET, SHORT, SLUMP, SPIN, SPLIT_FROM, SPLIT_TOP, SWINGS, TOGETHER, UP, JUMPS_UP, downTo, further, jumpsOn, meets, springs, tapOn, TAP_LASTS, upTo, type Cue, type Key, type N3, type Puppet, type Waits, type Reaching, type Sides, type Swing, type SwingKind, type Swinging } from './motion.ts';
 import { clapAt, fistAt } from './five.ts';
 import { CHOPPED, chopFor, hurried, hurryFor, punchFor, punches, volleyOf } from './punch.ts';
 import { baseYaw, mix, smooth, wrap, type P2, type P3 } from './space.ts';
@@ -71,6 +71,10 @@ function steady(was: N3 | null, to: THREE.Vector3, axis: THREE.Vector3, most: nu
   return to.normalize().toArray();
 }
 
+/** How far a racket is turned from the way back to the wrist, in radians: the fingers go around the handle at 122 degrees (`tools/bodies/grip.py`), and it hardly moves in them. */
+const HELD = [2.01, 2.25] as const;
+/** How far a wrist bends without any trouble, and how far at the most, in radians. Only so many seconds from the ball it is free to go further, bit by bit (`frees`). */
+const WRIST = { easy: 0.7, most: 1.05, ball: 0.12, frees: 0.09 } as const;
 /** Metres along the racket, from the hand, where its face is; and how much room the back and both legs need for it, to both sides and to the front or `up`. */
 const FACE = [0.16, 0.24, 0.32, 0.4] as const;
 /** How far a racket points down before it turns flat beside the leg, and how much further until it is. */
@@ -85,7 +89,11 @@ const SWERVES = 45;
  * At a hit the racket has to be on the ball, so there the leg makes room: metres between the ball and that leg, how far a knee goes to the side for that at most, in
  * radians, and how much further it may be to the outside than to the inside; how quickly, and how many seconds around the hit.
  */
-const YIELDS = { room: 0.17, most: 1, rather: 0.5, quick: 22, around: 0.22 } as const;
+const YIELDS = { room: 0.17, most: 1, rather: 0.5, quick: 22, around: 0.22, follows: 16 } as const;
+/** So far the hips can be down in a jump, and over how many metres more a foot doesn't come up as far any more as in a run, in metres: no further than `up` in the end. */
+const CROUCHED = { low: 0.14, more: 0.14, up: 0.1 } as const;
+/** Metres between the middle of one leg and that of the other, and how far a knee turns for that at the most, in radians. */
+const APART = { room: 0.105, most: 0.6 } as const;
 /** Of every metre that the trunk makes room, how much the hips do, and how many radians the back bends. */
 const SWAYS = { hips: 0.45, back: 1.6 } as const;
 /** So many seconds ahead a knee knows where a ball goes by. */
@@ -135,8 +143,22 @@ const BOW: N3 = [0.6, -0.8, -0.45];
 type Extra = 'kick' | 'wide' | 'hold' | 'aim' | 'side' | 'arch' | 'tilt' | 'heel' | 'flat' | 'taken' | 'hips';
 const EXTRAS: readonly Extra[] = ['kick', 'wide', 'hold', 'aim', 'side', 'arch', 'tilt', 'heel', 'flat', 'taken', 'hips'];
 const ELBOWS = [['elbow', ELBOW], ['bow', BOW]] as const;
-/** `s` for the hands, `d` for the racket, which follows later. With `of` the hands stay on the side where they were. */
+/** The same hands, elbows and racket, for shoulders that are turned so much further. */
+function turnedKey(k: Key, by: number): Key {
+  const [sin, cos] = [Math.sin(by), Math.cos(by)];
+  const at = ([x, y, z]: N3): N3 => [x * cos + z * sin, y, z * cos - x * sin];
+  return { ...k, r: at(k.r), l: at(k.l), d: at(k.d), ...(k.elbow ? { elbow: at(k.elbow) } : {}), ...(k.bow ? { bow: at(k.bow) } : {}) };
+}
+/**
+ * `s` for the hands, `d` for the racket, which follows later. With `of` the hands stay on the side where they were. And then they go along with the shoulders on
+ * the way from one pose to the other: between two that are turned far apart a hand would go through the back otherwise, while the chest is still on its way.
+ */
 function mixKey(a: Key, b: Key, s: number, d = s, of?: Sides): Key {
+  if (of && Math.abs(a.twist - b.twist) > 0.01) {
+    const twist = mix(a.twist, b.twist, s);
+    a = turnedKey(a, twist - a.twist);
+    b = turnedKey(b, twist - b.twist);
+  }
   const out: Key = {
     u: 0, r: arc(a.r, b.r, s, HEART, AROUND[0], of, 'r'), d: arc(a.d, b.d, d, ZERO, OUT, of, 'd'), l: arc(a.l, b.l, s, HEART, AROUND[1], of, 'l'), twist: mix(a.twist, b.twist, s), pitch: mix(a.pitch, b.pitch, s), low: mix(a.low, b.low, s),
   };
@@ -169,7 +191,13 @@ const AFTER = 0.5;
 const JUMPED = 1;
 /** How far the tip of a racket is from the hand, in times the way to its middle, and metres that it stays away from the net before that. */
 const TIP = 1.75;
-const NET_ROOM = 0.08;
+const NET_ROOM = 0.11;
+/**
+ * The free hand on the racket: how far from the other one its palm is, in metres, with the fingers across and with the fingers up (`further`), how far up they point, in
+ * radians from across, how far the hand leans to the face, half of how thick a racket and a hand are together, and how far the tips are from the palm. From how far to
+ * one side of the face the arm has to come before the hand goes there, how fast it does, and how far it goes around the edge, and how quickly it follows all of that.
+ */
+const CRADLE = { at: 0.14, further: 0.2, up: [0.35, 1.5], leans: 0.7, thick: 0.03, tips: 0.1, sure: 0.25, turns: 7, around: 0.22, follows: 16 } as const;
 type Ease = (q: number) => number;
 /** From one pose to the next: into the ball the hand speeds up and the racket whips through after it, then both run out. The hand first, then the racket. */
 interface Pace { usual: Ease; hit: readonly [Ease, Ease]; out: readonly [Ease, Ease]; round?: number }
@@ -187,6 +215,12 @@ const STOOP = 0.4;
 const FURTHER = 0.35;
 /** How low the hips get at most, as a part of how high they are for somebody who stands. For a ball that is lower still the back bends. */
 const LOWEST = 0.56;
+/**
+ * And how far they still come down after a bounce for a ball that is so many metres high (`from`: as deep as for any ball, `to`: this far). Measured from the
+ * professionals: nobody sits down for a ball at the chest. There is not a film of every height, and without this they sat as deep as on the film of a lower one.
+ */
+const HIGHER_BALL = { lowest: 0.78, from: 0.5, to: 1.15 } as const;
+const BOUNCED = new Set<SwingKind>(['fh', 'bh', 'lob', 'bhlob', 'dig', 'bhdig']);
 /** How far the hips come down at most for feet that stand far apart, in metres. */
 const SINKS = 0.12;
 /** How much somebody minds between two points that their feet don't stand like in the recording: nobody waits with their feet as far apart as in their last step. */
@@ -351,7 +385,7 @@ function keyOf(m: Moment, { s, hipY, shoulderY, upper, fore, fist, rest }: Dims,
   const [wrist, elbow] = arm('shoulderR', m.upR, m.foreR, ELBOW);
   // From the wrist to the middle of the hand that holds the racket: as much along the forearm as a wrist allows.
   const d = fk.d.set(...m.racket);
-  const angle = clamp(Math.acos(clamp(fk.fore.dot(d), -1, 1)), 0.39, 1.39);
+  const angle = clamp(Math.acos(clamp(fk.fore.dot(d), -1, 1)), Math.PI - HELD[1], Math.PI - HELD[0]);
   const side = fk.to.copy(fk.fore).addScaledVector(d, -fk.fore.dot(d)).normalize();
   wrist.addScaledVector(d, Math.cos(angle) * fist).addScaledVector(side, Math.sin(angle) * fist);
   return {
@@ -482,6 +516,16 @@ function flip(m: THREE.Matrix4): void {
 /** How far `q` turns around its own y axis. */
 const twistOf = (q: THREE.Quaternion): number => wrap(2 * Math.atan2(q.y, q.w));
 const TURN = V(0, 1, 0);
+/**
+ * Takes a hand, as its forearm sees it, this `share` of the way to how it is in `to`. It turns over along the forearm and bends apart from that: the shortest way for half a turn can be to fold it back onto the arm. Changes both.
+ */
+function turnOver(hand: THREE.Quaternion, to: THREE.Quaternion, share: number): void {
+  const [from, until] = [twistOf(hand), twistOf(to)];
+  hand.multiply(turn.setFromAxisAngle(TURN, -from));
+  to.multiply(turn.setFromAxisAngle(TURN, -until));
+  hand.slerp(to, share).multiply(turn.setFromAxisAngle(TURN, from + wrap(until - from) * share));
+}
+const turn = new THREE.Quaternion();
 /** How far the skin of an arm goes along with a turn of `r`. Half a turn to the left is half a turn to the right as well, so near there it goes back. */
 const skinOf = (r: number): number => r * (1 - smooth((Math.abs(r) - 2.3) / (Math.PI - 2.3)));
 
@@ -652,6 +696,8 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
   const missed = { much: 0, x: 0, z: 0 };
   /** How much further back the hand is because the ball is hit hard: the arm does that alone, the body doesn't go along. */
   const whips = V();
+  /** How much the ball is too high to sit down for. */
+  let tooHigh = 0;
   /** The hit before this one. */
   let earlier = -Infinity;
   for (const s of a.swings) {
@@ -836,6 +882,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
     // Without a ball nothing has to be exact.
     if (s.from === undefined) near = Math.max(near, Math.min(1, Math.max(0, 1.4 - Math.abs(u + 0.04) / 0.13)));
     if (above) overhead = busier;
+    if (BOUNCED.has(s.kind) && !lunge) tooHigh = Math.max(tooHigh, skill * busier * smooth((s.at.y / hs - HIGHER_BALL.from) / (HIGHER_BALL.to - HIGHER_BALL.from)));
     inSwing = Math.max(inSwing, busier);
     trained = skill;
     flows ||= heading !== '' && heading === p.heading;
@@ -908,6 +955,9 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
     const along = ([x, y, z]: N3): N3 => [x * c + z * s, y, z * c - x * s];
     Object.assign(key, { r: along(key.r), l: along(key.l), d: along(key.d) });
   }
+  // On the ball they are exactly where the stroke has them.
+  const holdsBack = p.shoulders * hand * (1 - slump) * a.swings.reduce((least, s) => Math.min(least, smooth(Math.abs(t - s.t) / 0.1)), 1);
+  if (Math.abs(holdsBack) > 1e-3) Object.assign(key, coiled(key, key.twist + holdsBack, D, p.left));
   const eyes = key.twist + clamp(wrap(looks - key.twist), -NECK, NECK);
   // A ball that comes by: they stretch, lean and jump for it, and fall just short.
   const grab = p.stretch * (1 - inSwing) * (1 - slump);
@@ -960,8 +1010,9 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
     - (g.hips[1]! * legs + idle[1]! * wait + mix(0.011, 0.02, a.skill) * lively * Math.abs(Math.sin(beat))) * D.s
     + (a.astride ? STRADDLES * D.s * astride(a.astride.u) : 0);
   const deepest = (1 - LOWEST) * D.hipY;
+  const sits = deepest * mix(1, (1 - HIGHER_BALL.lowest) / (1 - LOWEST), tooHigh);
   // Not suddenly: the last bit goes slower and slower.
-  const wished = wish < 0.7 * deepest ? wish : deepest * (0.7 + 0.3 * Math.tanh((wish / deepest - 0.7) / 0.3));
+  const wished = wish < 0.7 * sits ? wish : sits * (0.7 + 0.3 * Math.tanh((wish / sits - 0.7) / 0.3));
   /** Between two points people walk and stand with their legs nearly straight: how high the hips are only depends on their feet. */
   const strolls = smooth((carry - 0.3) / 0.7) * (1 - inSwing);
   const low = mix(wished, (STROLL.low + STROLL.tired * p.tired) * D.s, strolls) + stoops.low * stoop * D.s;
@@ -1344,16 +1395,22 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
     orient(tmp.m, elbow, j.up.subVectors(elbow, wrist), front);
     Qs.fore.setFromRotationMatrix(tmp.m);
     Qs.hand.copy(Qs.fore).multiply(l.hand);
-    if (turned) Qs.hand.slerp(tmp.q.setFromRotationMatrix(turned), much);
     // On its way up for a high five a hand turns over like a hand, also when that is half a turn.
     if (side > 0 && clap > 0) {
-      const now = Qs.d.copy(Qs.fore).invert().multiply(Qs.hand);
+      const now = Qs.d.copy(l.hand);
+      if (turned) turnOver(now, tmp.q.copy(Qs.fore).invert().multiply(tmp.r.setFromRotationMatrix(turned)), much);
       const was = p.palm ? tmp.q.fromArray(p.palm) : now;
       const [by, most] = [was.angleTo(now), CLAP.turns * p.dt];
-      if (by > most) now.copy(was.slerp(now, most / by));
+      if (by > most) {
+        turnOver(was, now, most / by);
+        now.copy(was);
+      }
       p.palm = [now.x, now.y, now.z, now.w];
       Qs.hand.copy(Qs.fore).multiply(now);
-    } else if (side > 0) p.palm = null;
+    } else {
+      if (turned) Qs.hand.slerp(tmp.q.setFromRotationMatrix(turned), much);
+      if (side > 0) p.palm = null;
+    }
     Qs.d.copy(Qs.fore).invert().multiply(Qs.hand).multiply(tmp.q.copy(l.hand).invert());
     const wind = skinOf(twistOf(Qs.d));
     set(F, tmp.m.makeRotationFromQuaternion(tmp.q.copy(Qs.fore).multiply(tmp.r.setFromAxisAngle(TURN, wind * 0.2))).setPosition(elbow));
@@ -1368,7 +1425,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
     if (pumpR > 0) j.pole.normalize().lerp(j.swayR, pumpR);
   }
   j.fist.copy(j.handR);
-  let wrist = wristOf(j.fist, j.shR, j.pole, D.fist, j.handR, [1.75, 2.75], p.holds[3]!);
+  let wrist = wristOf(j.fist, j.shR, j.pole, D.fist, j.handR, HELD, p.holds[3]!);
   // What the arm is still short of a ball, the whole body goes further: a hop for a high one, the knees for a low one.
   let spare = 0;
   for (let i = 0; i < 7 && missed.much > 0; i++) {
@@ -1397,7 +1454,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
     hop += Math.max(0, d.y);
     trunk();
     shoulderOf(-1, j.fist, j.shR);
-    wrist = wristOf(j.fist, j.shR, j.pole, D.fist, j.handR, [1.75, 2.75], p.holds[3]!);
+    wrist = wristOf(j.fist, j.shR, j.pole, D.fist, j.handR, HELD, p.holds[3]!);
   }
   if (asks) return went;
   p.holds[3] = wrist;
@@ -1418,15 +1475,29 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
     const side = Math.sign(taps.at.z);
     const tip = tmp.a.copy(j.handR).addScaledVector(j.dir, D.sweet * TIP);
     const room = (toWorld(tip.x, tip.z)[1] + a.z) * side;
-    // Bit by bit, or the hand jerks when it begins.
+    // Bit by bit, or the hand jerks when it begins, and not yet on their way in from outside the court, where they can be past the net.
     const by = NET_ROOM - room;
     const back = by > NET_ROOM ? by : by < -NET_ROOM ? 0 : (by + NET_ROOM) ** 2 / (4 * NET_ROOM);
-    const [x, z] = toLocal(0, side * back * smooth((taps.t - t - 0.03) / 0.12));
+    const [x, z] = toLocal(0, side * back * smooth((taps.t - t - 0.03) / 0.12) * smooth((0.9 - taps.t + t) / 0.3) * (1 - p.beyond));
     j.handR.x += x;
     j.handR.z += z;
   }
   p.holds[1] = steady(p.holds[1]!, j.pole, tmp.a.subVectors(j.handR, j.shR), most);
   reach(j.shR, j.handR, D.upper, D.fore, j.pole, j.elR);
+  {
+    // No wrist bends any further than it can: the racket turns back with the hand. Only on the ball it is as the stroke wants it.
+    const fore = tmp.a.subVectors(j.handR, j.elR).normalize();
+    const hand = tmp.b.copy(wanted).negate().normalize();
+    const bends = Math.acos(clamp(fore.dot(hand), -1, 1));
+    const much = bends - WRIST.easy;
+    const axis = tmp.d.crossVectors(hand, fore);
+    const hit = a.swings.reduce((least, s) => (s.from === undefined ? Math.min(least, Math.abs(t - s.t)) : least), 9);
+    const onBall = smooth((WRIST.ball - hit) / WRIST.frees);
+    if (much > 0 && axis.lengthSq() > 1e-8) {
+      const back = (much - (WRIST.most - WRIST.easy) * Math.tanh(much / (WRIST.most - WRIST.easy))) * (1 - onBall);
+      for (const v of [wanted, j.dir]) v.applyAxisAngle(axis.normalize(), back);
+    }
+  }
   j.fist.copy(j.handR).sub(wanted);
   const handle = orient(M(), j.handR, wanted, j.dir);
   arm(-1, j.shR, j.elR, j.handR, looseR, handle, 1);
@@ -1486,12 +1557,72 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
     j.handL.lerp(tmp.b.copy(j.shL).addScaledVector(d.normalize(), (D.upper + D.fore) * 0.96), aim);
   }
   if (hold > 0.01) {
-    const throat = j.grip.copy(j.fist).addScaledVector(j.dir, 0.125 * D.s);
-    p.holds[4] = wristOf(throat, j.shL, j.pole, D.palm, j.ankle, [1.5, 2.1], p.holds[4]!);
-    palm = orient(M(), j.ankle, tmp.a.copy(j.ankle).sub(throat), j.dir);
+    // It lies against the face on the side where its arm comes from, on the fingers, with the palm a little off it.
+    const face = racket.clone().addScaledVector(j.dir, -racket.dot(j.dir)).normalize();
+    const side = V().crossVectors(j.dir, face);
+    const comes = j.fist.clone().addScaledVector(j.dir, CRADLE.at * D.s).sub(j.shL).addScaledVector(j.pole, -0.28).normalize();
+    const through = comes.dot(face);
+    if (p.behind === 0) p.behind = Math.sign(through) || 1;
+    const [is, to] = [p.behind, Math.abs(through) > CRADLE.sure ? Math.sign(through) : Math.sign(p.behind)];
+    p.behind = is + clamp(to - is, -CRADLE.turns * p.dt, CRADLE.turns * p.dt) || to * 1e-3;
+    const lies = (way: 1 | -1): THREE.Matrix4 => {
+      // The thumb is up, along the racket, when the arm comes from the side for that, and else the fingers are.
+      const up = mix(CRADLE.up[0], CRADLE.up[1], (1 - comes.dot(side) * way) / 2);
+      const out = face.clone().multiplyScalar(way);
+      const fingers = side.clone().multiplyScalar(way * Math.cos(up)).addScaledVector(j.dir, Math.sin(up));
+      const thumb = V().crossVectors(out, fingers);
+      const wrist = j.fist.clone().addScaledVector(j.dir, mix(CRADLE.at, CRADLE.further, Math.sin(up)) * D.s);
+      // The tips of the fingers are on the face.
+      fingers.multiplyScalar(Math.cos(CRADLE.leans)).addScaledVector(out, Math.sin(CRADLE.leans));
+      wrist.addScaledVector(out, -(CRADLE.thick + Math.sin(CRADLE.leans) * CRADLE.tips) * D.s).addScaledVector(fingers, -D.palm);
+      return orient(M(), wrist, fingers.negate(), thumb);
+    };
+    const way = p.behind > 0 ? 1 : -1;
+    palm = lies(way);
+    j.ankle.setFromMatrixPosition(palm).lerp(tmp.a.setFromMatrixPosition(lies(way > 0 ? -1 : 1)), (1 - Math.abs(p.behind)) / 2);
+    // From one side to the other it goes around the edge that is nearest to its shoulder.
+    const around = comes.clone().addScaledVector(j.dir, -comes.dot(j.dir)).addScaledVector(face, -through);
+    j.ankle.addScaledVector(around.normalize(), -CRADLE.around * D.s * (1 - p.behind ** 2));
+    // The hand turns around the tips of its fingers as far as the wrist can't bend.
+    for (let i = 0; i < 2; i++) {
+      reach(j.shL, j.ankle, D.upper, D.fore, j.pole, j.elL);
+      const fingers = V().setFromMatrixColumn(palm, 1).negate();
+      const fore = V().subVectors(j.ankle, j.elL).normalize();
+      const long = D.palm + CRADLE.tips * D.s;
+      const bends = fingers.angleTo(fore);
+      const axis = V().crossVectors(fingers, fore);
+      if (bends <= WRIST.easy || axis.lengthSq() < 1e-8) break;
+      const back = bends - WRIST.easy - (WRIST.most - WRIST.easy) * Math.tanh((bends - WRIST.easy) / (WRIST.most - WRIST.easy));
+      const turn = M().makeRotationAxis(axis.normalize(), back);
+      j.ankle.addScaledVector(fingers, long).addScaledVector(fingers.applyMatrix4(turn), -long);
+      palm.premultiply(turn);
+    }
+    // Seen from the racket it never jumps, also when the racket goes off to a stroke.
+    const frame = M().makeBasis(side, j.dir, face).setPosition(j.fist);
+    const seen = palm.setPosition(j.ankle).premultiply(frame.clone().invert());
+    const [spot, turns] = [V().setFromMatrixPosition(seen), Q().setFromRotationMatrix(seen)];
+    // Halfway around the edge the hand turns with the arm alone, so there it may as well start for the other side.
+    const was = p.cradle && p.cradle.way !== way ? { ...p.cradle, turn: turns.toArray() as [number, number, number, number], spin: [0, 0, 0] } : p.cradle;
+    if (was) {
+      const went = (['x', 'y', 'z'] as const).map((i, k) => springs(was.at[k]!, was.by[k]!, spot[i], CRADLE.follows, p.dt));
+      spot.set(went[0]![0], went[1]![0], went[2]![0]);
+      // The turn that is left goes the same way as the place: as an axis, as long as the angle.
+      const left = Q().fromArray(was.turn).multiply(tmp.q.copy(turns).invert());
+      if (left.w < 0) left.set(-left.x, -left.y, -left.z, -left.w);
+      const sine = Math.hypot(left.x, left.y, left.z);
+      const angle = sine > 1e-6 ? (2 * Math.atan2(sine, left.w)) / sine : 2;
+      const spun = ([left.x, left.y, left.z] as const).map((v, k) => springs(v * angle, was.spin[k]!, 0, CRADLE.follows, p.dt));
+      const off = V(spun[0]![0], spun[1]![0], spun[2]![0]);
+      const far = off.length();
+      if (far > 1e-6) turns.premultiply(tmp.q.setFromAxisAngle(off.divideScalar(far), far));
+      p.cradle = { way, at: [spot.x, spot.y, spot.z], by: [went[0]![1], went[1]![1], went[2]![1]], turn: [turns.x, turns.y, turns.z, turns.w], spin: [spun[0]![1], spun[1]![1], spun[2]![1]] };
+    } else p.cradle = { way, at: [spot.x, spot.y, spot.z], by: [0, 0, 0], turn: [turns.x, turns.y, turns.z, turns.w], spin: [0, 0, 0] };
+    palm.makeRotationFromQuaternion(turns).setPosition(spot).premultiply(frame);
+    j.ankle.setFromMatrixPosition(palm);
     much = smooth(hold);
     j.handL.lerp(j.ankle, much);
-  }
+    much *= smooth(Math.abs(p.behind));
+  } else if (!tells) p.cradle = null;
   if (clap > 0) {
     // For a high five the palm turns to the other one. A hand that waits or falls goes on where the arm below the elbow goes, only a little further up.
     reach(j.shL, j.ankle.copy(j.handL), D.upper, D.fore, j.pole, j.elL);
@@ -1585,8 +1716,13 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
   if (reaches) drift.x = drift.z = 0;
   const [heelAt, ballAt] = [joint('ankleL', tmp.a).clone(), joint('ballL', tmp.b)];
   const feet = moveFeet(p, { ball: Math.hypot(ballAt.x - heelAt.x, ballAt.z - heelAt.z), dance: reaches ?? steps, led: flowing > 0.5 && !reaches, drift, x: a.x, z: a.z, vx: a.vx, vz: a.vz, left: { x: ex, z: ez }, places: [place(1), place(-1)], s: D.s, air, busy: near > 0.3 || a.keen, eager: a.relaxed ? 0 : carry > 0 ? SETTLES * carry : after > 0 ? 0 : a.skill, gait, ahead: p.course, calm: strolls, hips: [middleOf('hipL', 'ankleL'), middleOf('hipR', 'ankleR')], half: halfOf(a), out: a.out ?? false, low: smooth((low / deepest - 0.35) / 0.5) });
+  /** How high the feet are in a jump. They leave the floor when the legs have stretched, and not while the hips are still low. */
+  const jumps = Math.max(0, hop * 0.96 - Math.max(0, low - CROUCHED.low * D.s));
+  const crouched = smooth((low / D.s - CROUCHED.low) / CROUCHED.more);
+  const around = goesAround(p, feet, { s: D.s, left: { x: ex, z: ez } });
   const facing = Math.atan2(rot.pelvis.elements[8]!, rot.pelvis.elements[10]!);
-  feet.forEach((stands, i) => {
+  feet.forEach((went, i) => {
+    const stands = { ...went, x: went.x + around[i]!.x, z: went.z + around[i]!.z, up: Math.min(went.up, mix(went.up, CROUCHED.up * D.s, crouched)) };
     // The one on the side of the racket goes up with a ball between the two, and then back to where it stood.
     const by = i ? a.does?.foot : null;
     const foot = by ? {
@@ -1611,7 +1747,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
     if (foot.k >= 0 && !p.running && !steps) roll += 0.35 * Math.sin(Math.PI * Math.min(1, foot.k * 1.4));
     const ankleFor = (h: number): THREE.Vector3 => {
       const f = long * (1 - Math.cos(h)) + high * Math.sin(h);
-      return j.ankle.set(x + fs * f, bend.y + long * Math.sin(Math.max(0, h)) + high * Math.cos(h) + foot.up + hop * 0.96, z + fc * f);
+      return j.ankle.set(x + fs * f, bend.y + long * Math.sin(Math.max(0, h)) + high * Math.cos(h) + foot.up + jumps, z + fc * f);
     };
     // A leg that is too short lifts the heel, as long as that helps: for a foot far in front it doesn't.
     const reachable = (D.thigh + D.shin) * 0.992;
@@ -1641,7 +1777,8 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
       j.ankle.lerp(tmp.c.set(-0.16 * D.s, 0.5 * D.s, 0.5 * D.s), kick);
       j.pole.lerp(tmp.c.set(-0.15, 1, 0.5), kick);
     }
-    const swung = side < 0 ? (key.heel ?? 0) : 0;
+    // The heel goes up in the jump, and not while the knees still bend for it.
+    const swung = side < 0 ? (key.heel ?? 0) * smooth((0.24 - (D.hipY - hips.y) / D.s) / 0.14) : 0;
     if (swung > 0) {
       j.ankle.y += 0.3 * swung * D.s;
       j.ankle.z -= 0.34 * swung * D.s;
@@ -1663,6 +1800,24 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
         const turn = (1 - smooth(u / KNEES_SEE - 0.4)) * yields(hip, j.ankle, D.thigh, D.shin, j.pole, down, V(...local({ x: at.x - by.x, y: at.y, z: at.z - by.z })), YIELDS.room * D.s, side > 0 ? -1 : 1, opens.is);
         if (Math.abs(turn) > Math.abs(wants)) wants = turn;
       }
+      // And the two legs for each other, each of them half of it.
+      const other = p.limbs[1 - i];
+      if (other && kick === 0) {
+        const [line, at, on] = [new THREE.Line3(), V(), V()];
+        let [near, room]: [THREE.Vector3 | null, number] = [null, APART.room * D.s];
+        for (const [from, to] of [[0, 1], [1, 2]] as const) for (let u = 0.25; u < 0.8; u += 0.25) {
+          at.lerpVectors(other[from], other[to], u);
+          for (const [b, e] of [[hip, j.knee], [j.knee, j.ankle]] as const) {
+            const d = line.set(b, e).closestPointToPoint(at, true, on).distanceTo(at);
+            if (d < room) [near, room] = [at.clone(), d];
+          }
+        }
+        if (near) {
+          const turn = yields(hip, j.ankle, D.thigh, D.shin, j.pole, down, near, (room + APART.room * D.s) / 2, side > 0 ? -1 : 1, opens.is);
+          if (Math.abs(turn) > Math.abs(wants)) wants = clamp(turn, -APART.most, APART.most);
+        }
+      }
+      p.limbs[i] = [hip.clone(), j.knee.clone(), j.ankle.clone()];
       const e = Math.exp(-YIELDS.quick * p.dt);
       const off = opens.is - wants;
       const by = (opens.by + YIELDS.quick * off) * p.dt;

@@ -253,8 +253,10 @@ describe('on court', () => {
 
   test('a net rusher is at the net, a backline player is not, and somebody stationary hardly runs', () => {
     const near = (h: Habits): number => h.atNet / h.looks;
-    expect(near(habitsOf(['netRusher'], LEVEL))).toBeGreaterThan(near(plain) + 0.08);
-    expect(near(habitsOf(['backliner'], LEVEL))).toBeLessThan(near(plain) - 0.15);
+    // Somebody at the back is there 0.19 less: that takes more points than the rest to see.
+    const often = near(habitsOf([], LEVEL, 960));
+    expect(near(habitsOf(['netRusher'], LEVEL, 960))).toBeGreaterThan(often + 0.08);
+    expect(near(habitsOf(['backliner'], LEVEL, 960))).toBeLessThan(often - 0.15);
     expect(habitsOf(['stationary'], LEVEL).run).toBeLessThan(0.7 * plain.run);
   });
 
