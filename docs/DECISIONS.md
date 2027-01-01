@@ -913,6 +913,8 @@ One line each: what was chosen, and why.
 - **Between the legs happens about once in a match**: only for a low ball that goes nearly under them anyway, when they haven't come running and have half a second before and after it. More often it looks like a trick.
 - **The room is for the ball as it is drawn**, which is nearly twice as large as a real one: what you see has to be free.
 - **An arm may still be touched in the last 0.05 seconds before the hit**: then the racket is on its way to that ball.
+- **They also step aside for a ball that flies on after the point** (found by the tester): letting it bounce off them would need the engine or a second way of the ball for every body, and stepping aside is what people do. A slow ball at their feet may touch a shoe.
+- **A low ball right beside the body may still end at their own knee** (5 of 1,570 balls): to repair that everybody would have to stand differently for every low ball.
 
 ## Traits and stats (31 December)
 
@@ -938,7 +940,8 @@ One line each: what was chosen, and why.
 
 - **Somebody from a group plays at their own level in a friendly**, and the regulars of the club still at the one that was chosen: a person with a rating who adapts to me would not be that person.
 - **Careers and matches only store a first name and a letter of people Jesse knows.** The full name is looked up when it is drawn, so logging out takes it off every screen and no file ever holds it.
-- **The random players also fill up a level when they are switched off**: otherwise a level could have nobody to play against.
+- **The regulars of the club fill up a level that has too few people, and not the random players**: first it was the random ones, also when they were switched off, and then the switch did nothing in a friendly. The regulars play at any level.
+- **Two people with the same first name and letter get their rating behind it**, and not a second letter: one letter is what Jesse chose to show.
 - **Who isn't described gets one mild trait or none**: with the traits and the luck that a career hands out stats went from 17 to 80, and Jesse wants "not a huge variance".
 
 ## The spin of a boast (1 January)

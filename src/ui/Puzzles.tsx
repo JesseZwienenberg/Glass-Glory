@@ -9,7 +9,8 @@ import { unpackChoice } from '../match/session.ts';
 import type { Names } from '../match/story.ts';
 import { book } from '../app/book.ts';
 import { again, answer, answerOf, failed, goPuzzles, leavePuzzles, playDay, playMore, playOwn, revealed, showMe, showToday, task, today, type Answer, type Task } from '../app/puzzles.ts';
-import { namesOf, play, theDirector } from '../app/state.ts';
+import { shownIn } from '../app/people.ts';
+import { namesOf, play, seatsOf, theDirector } from '../app/state.ts';
 import { LAYER } from '../app/back.ts';
 import { useBack } from './back.ts';
 import { MatchScreen } from './Match.tsx';
@@ -121,7 +122,7 @@ function Verdict({ t, a }: { t: Task; a: Answer }) {
     <div class="moment-view">
       <div class="top">
         <button type="button" class="tool" aria-label="Back to the puzzles" onClick={goPuzzles}><Close /></button>
-        <p class="moment">{t.title}{t.mistake ? `, ${t.mistake.title}` : ''}</p>
+        <p class="moment">{t.title}{t.mistake ? `, ${shownIn(t.mistake.title, seatsOf(t.mistake.setup))}` : ''}</p>
       </div>
       <div class="card" role="status">
         <div class="title">

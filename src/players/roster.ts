@@ -2,7 +2,6 @@
 import { PARTNER, RIVALS, type Person, type Rivals } from '../data/cast.ts';
 import { hash, hashText } from '../sim/rng.ts';
 import type { SimPlayer } from '../sim/types.ts';
-import { CROWD } from './crowd.ts';
 import { calledOf, levelIn, nameIn, personFrom, type Known } from './known.ts';
 import type { Listing, PlayerSource, Vacancy } from './source.ts';
 
@@ -81,12 +80,16 @@ const STRANGERS = 0.5;
 
 const rankWords = (a: number, b: number): string => (a === b ? `Number ${a} of the world.` : `Numbers ${Math.min(a, b)} and ${Math.max(a, b)} of the world.`);
 
+/** "a 5.2", and "an 8.9". */
+const aRating = (rating: number): string => `${rating >= 7.95 && rating < 8.95 ? 'an' : 'a'} ${rating.toFixed(1)}`;
+
 function lineOf(a: Person, b: Person): string {
   const [x, y] = [a.known, b.known];
   const own = [x?.line, y?.line].filter(Boolean);
   if (own.length) return own.join(' ');
   if (x?.rank && y?.rank) return rankWords(x.rank, y.rank);
-  return [a, b].flatMap((p) => (p.known ? [`${p.name} is a ${p.known.rating.toFixed(1)}`] : [])).join(', ').replace(/, (.*) is a /, ', $1 a ') + (x || y ? '.' : '');
+  const said = [a, b].flatMap((p) => (p.known ? [[p.name, aRating(p.known.rating)] as const] : []));
+  return said.length ? `${said.map(([name, is], i) => `${name} ${i ? '' : 'is '}${is}`).join(', ')}.` : '';
 }
 
 /** The name of a pair, on the match sheet and in what it remembers. */
@@ -102,14 +105,12 @@ export function pairOf(id: string, all: Roster, whole = false): Rivals | null {
 }
 
 /** Who stands on the left. Two for the same side keep the order they have. */
-const seated = (a: Known, b: Known): string => {
-  const [x, y] = [playerOf(a), playerOf(b)];
-  return x.side === y.side || x.side === 'left' ? pairId(a.id, b.id) : pairId(b.id, a.id);
-};
+export const seated = (a: Pick<SimPlayer, 'id' | 'side'>, b: Pick<SimPlayer, 'id' | 'side'>): string =>
+  (a.side === b.side || a.side === 'left' ? pairId(a.id, b.id) : pairId(b.id, a.id));
 
 /** So many pairs of a group there are to choose from at a time. Professionals all have a partner of their own. */
 const PAIRS = 6;
-/** With fewer pairs than this, random players fill up. */
+/** With fewer pairs than this, the regulars of the club play as well. */
 const FEWEST = 3;
 
 function pairsIn(people: readonly Known[], seed: number): string[] {
@@ -119,7 +120,7 @@ function pairsIn(people: readonly Known[], seed: number): string[] {
   for (const k of people) {
     const mate = free.has(k.id) ? real(k) : undefined;
     if (!mate) continue;
-    out.push(seated(k, mate));
+    out.push(seated(playerOf(k), playerOf(mate)));
     free.delete(k.id);
     free.delete(mate.id);
   }
@@ -129,14 +130,14 @@ function pairsIn(people: readonly Known[], seed: number): string[] {
   while (out.length < most && rest.length > 1) {
     const a = rest.shift()!;
     const other = rest.findIndex((k) => playerOf(k).side !== playerOf(a).side);
-    out.push(seated(a, rest.splice(Math.max(0, other), 1)[0]!));
+    out.push(seated(playerOf(a), playerOf(rest.splice(Math.max(0, other), 1)[0]!)));
   }
   return out;
 }
 
 /**
- * The pairs you can play a friendly against at this level: the regulars of the club with the random players, and pairs from every group that is on. `on` holds everybody
- * who is on, and `random` says if the random ones are. A level that has too few gets them anyway.
+ * The pairs you can play a friendly against at this level: pairs from every group that is on, and the regulars of the club when the random players are on.
+ * `on` holds everybody who is on, and `random` says if the random ones are. A level that has too few gets the regulars anyway: they play at any level.
  */
 export function pairsAt(on: Roster, random: boolean, level: number, seed: number): string[] {
   const near = on.around(level);
@@ -146,6 +147,5 @@ export function pairsAt(on: Roster, random: boolean, level: number, seed: number
   };
   const others = [...of('pros'), ...of('own')];
   if (!random && others.length >= FEWEST) return others;
-  return [...RIVALS.map((r) => r.id), ...others, ...(random ? of('random') : pairsIn(FILL.around(level), seed))];
+  return [...RIVALS.map((r) => r.id), ...others, ...(random ? of('random') : [])];
 }
-const FILL = new Roster(CROWD);
