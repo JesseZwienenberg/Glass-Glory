@@ -211,6 +211,8 @@ export const Rules = {
   Surer: 89,
   /** When a smash is clearly going to be caught at the net, one of the two who hit it walks out through the gate already, for the tap out that is coming. See `VENTURE` in `formation.ts`. */
   Ventures: 90,
+  /** Nobody who is up the court gives ground behind a ball that the others can't punish, most of all behind a lob that has gone over them, also when they are not at the net yet: see `GAINS`. */
+  Gains: 91,
   /** In a long rally everybody gets into it: a little more accurate, and a little sooner in for something special. See `FLOW` in `rally.ts`. */
   Flow: 92,
 } as const;

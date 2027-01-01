@@ -1024,6 +1024,7 @@ One line each: what was chosen, and why.
 - **Both are a whole movement now, and the old poses are gone** (Jesse: "The tweener animation is really bad. The shots between the legs, I mean."): the arm did it alone, poked down within 75 ms and came back the same way, with the legs close together, and from close by the racket went through a thigh. Poses of an arm can't make a swing like that, because it lives from the legs, the back and the head.
 - **Made from what coaches write, not from film**: racket up early, over the ball, feet wider than the shoulders, a swing like a pendulum, contact low and slightly behind them. There is no film of it with a licence that we could measure.
 - **A hop with the back to the net, and two feet on the floor with the face to it**: whoever runs after a ball at 3 to 5 m/s can't stand still with their legs wide at the hit, and whoever waits for it can.
+- **They take about half a second to turn around afterwards** (a quarter of a second at first, which looked as if somebody spun them around): a guess, because there is no film to measure it on. Their own next ball came after 1.7 seconds at the earliest in 75 of these shots, so there is time for it.
 - **With the face to the net the racket comes from behind the thigh on its own side**: from the front it can't swing forward through the legs. That is how it is played.
 - **Who gets to which ball and what it does is the same**: only `src/view` changed.
 
@@ -1252,4 +1253,15 @@ Jesse asked why a flat smash slows down so much, and that it doesn't look realis
 - **The glass gives a hard flat ball about half more speed back, and a harder one comes off faster**: that it came off slower was our own rule, to keep a smash that doesn't fly home from being a gift, and it showed.
 - **Not as much as real glass does**: 9.5 m/s is the speed of one that flies home, and with more than that the hardest ones would land in the smasher's own back glass, which Jesse doesn't want.
 - **It stays lower for it**, so that a flat smash wins what it did: only faster it won 12 to 15 points in 100 less.
-- **On my screen a flat one within 3 metres only stands ready when it comes home above 2.6 metres**: a few more of them fly home now, and lower than that somebody who runs in has it.
+- **On my screen a flat one within 3 metres only stands ready when it comes home above 3.3 metres**, as with a kick (`FINISH.over`). It was 2.6 in the first version. Those between 2.6 and 3.3 win 61 to 87 points in 100 at levels 0 to 2, and the kick that stands there now 95 to 100.
+- **The screen says when a smash comes home low** ("It flies home, but low: whoever runs in can reach it"), from that same height down and only when somebody runs in. "Hit well, it flies home" stood there for every one that gets over the net: at level 0 a full one that comes home below 3 metres wins about 30 in 100 when somebody runs in, one above 3.3 metres 96, and one that nobody runs in for 80.
+- **The computer players keep the weights they had.** Trained again on the new glass (`npm run train`, `npm run train:overheads`), they win 50.3 points in 100 at level 0 and 50.4 at level 3 against those of now (±0.2, 117,000 points): too little to measure everything that hangs on those weights again.
+
+
+## Nobody who is up the court walks back behind a good ball (1 January)
+
+- **Behind a lob that goes over the others a pair that is up the court goes on to the net** (`Rules.Gains`, 1 January, Jesse, with a clip: "they successfully lob the opponents, yet they move back"): going back costs them 7 to 18 points in 100 there, and professionals don't do it.
+- **Up the court is up to the service line for both, or one of them at the net**: from further back Jesse wants walking up to take patience (30 December), so nothing changes for two who lob from the back glass.
+- **Behind a low ball they hold their ground instead of going on**: going on wins a bit more, but then the net changes hands more often again, and professionals mostly stay where they are.
+- **A lob that can be smashed from within 5.5 metres still sends one of them back**: that is the fear of getting punished that Jesse calls a good reason, and one runs in while the other one stays back, as they asked on 30 December.
+- **The same 5.5 metres for weak smashers**: for level 6 it was 3.5 at first, and then whoever stayed lost 4 points in 100.
