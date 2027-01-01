@@ -305,6 +305,11 @@ export class Session {
     return r.over || this.swinging ? -1 : r.hitter;
   }
 
+  /** Whether my partner comes over to my side to smash the lob that is in the air. */
+  get hunted(): boolean {
+    return this.taker === this.mate && (this.ahead ? this.before : this.rally!).hunting === this.mate;
+  }
+
   /** Who runs for a ball that is on its way out or that nobody gets, as long as they cannot see that at film time `t`, or -1. */
   chaser(t: number): number {
     const { over } = this.film!;

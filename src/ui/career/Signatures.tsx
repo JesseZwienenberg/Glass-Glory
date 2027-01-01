@@ -8,7 +8,7 @@ import { ON_COURT, isOnCourt, offerOf, signsOf, signsOnCourt, type SignOffer } f
 import type { Career } from '../../career/types.ts';
 import { SKILL_LABELS } from '../../content/skills.ts';
 import { attributeShown } from '../../data/stats.ts';
-import { fitOf } from '../../data/kit.ts';
+import { fitOf, newIn } from '../../data/kit.ts';
 import { WAY_NAMES, signOf, type Sign } from '../../data/signatures.ts';
 import { Next } from '../icons.tsx';
 import { Hint, Page, Slip, Top } from './parts.tsx';
@@ -32,6 +32,7 @@ function Card({ s, c, under }: { s: Sign; c: Career; under?: ComponentChildren }
         <strong>{s.name}</strong>
         <small>{WAY_NAMES[s.way]}</small>
         <span class={`leans ${tone}`}>Leans on {SKILL_LABELS[s.leansOn]} {attributeShown(player.attributes, s.leansOn)}{point && <>, <b>{point}</b></>}</span>
+        {newIn(s, player) < 1 && <span class="leans">You are known for this already, so it adds less.</span>}
         <span class="plus">{s.gain}{feel && <em>{told(feel.gain)}</em>}</span>
         <span class="minus">{s.price}{feel && <em>{told(feel.price)}</em>}</span>
         {under}
