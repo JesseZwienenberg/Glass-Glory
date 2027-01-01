@@ -34,7 +34,8 @@ export const DIVE_LASTS = 1.9;
 
 /** From 0 to 1: how high this ball is for a dive. */
 const highOf = (y: number): number => smooth((y - 0.2) / 0.65);
-const landsAt = (y: number): number => mix(LANDS[0], LANDS[1], highOf(y));
+/** How many seconds after the hit they land. */
+export const landsAt = (y: number): number => mix(LANDS[0], LANDS[1], highOf(y));
 
 /** How far the hips are from the ball along the way of the dive, `u` seconds after the hit: less than 0 is before it. */
 export function slides(y: number, u: number): number {

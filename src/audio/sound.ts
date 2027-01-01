@@ -7,12 +7,12 @@ import { RACKET_KINDS, type RacketKind } from '../data/rackets.ts';
 import type { Mark, Stroke } from '../match/film.ts';
 import { Music } from './music.ts';
 import {
-  MURMUR_TIME, PEOPLE_RATE, TALKERS, applause, chorus, footstep, glassHit, hallEcho, highFive, meshHit, netHit, racketHit, talker, turfBounce, type Sample,
+  MURMUR_TIME, PEOPLE_RATE, TALKERS, applause, bodyFall, chorus, footstep, glassHit, hallEcho, highFive, meshHit, netHit, racketHit, talker, turfBounce, type Sample,
 } from './recipes.ts';
 import { finish } from './synth.ts';
 
 /** Highest peaks, before `knee`. The racket is the loudest thing on court; all others are set against it. */
-export const LOUD = { racket: 1.15, turf: 0.5, glass: 0.88, mesh: 0.65, net: 0.75, step: 0.085, five: 0.3, claps: 0.34, voices: 0.12, murmur: 0.035 };
+export const LOUD = { racket: 1.15, turf: 0.5, glass: 0.88, mesh: 0.65, net: 0.75, step: 0.085, fall: 0.34, five: 0.3, claps: 0.34, voices: 0.12, murmur: 0.035 };
 
 /** How strong the hall answers. The recordings bring their own court along, so they need less. */
 const ECHO = 0.34;
@@ -139,6 +139,7 @@ const glassOf = (hard: boolean, n: number): AudioBuffer => take(`glass${hard}${n
 const meshOf = (n: number): AudioBuffer => take(`mesh${n}`, (r) => meshHit(r, 60 + n));
 const netOf = (n: number): AudioBuffer => take(`net${n}`, (r) => netHit(r, 80 + n));
 const stepOf = (n: number): AudioBuffer => take(`step${n}`, (r) => footstep(r, 100 + n));
+const fallOf = (n: number): AudioBuffer => take(`fall${n}`, (r) => bodyFall(r, 130 + n));
 const fiveOf = (n: number): AudioBuffer => take(`five${n}`, (r) => highFive(r, 110 + n));
 const clapsOf = (n: number): AudioBuffer => take(`claps${n}`, () => applause(120 + n), PEOPLE_RATE);
 const chorusOf = (good: boolean, n: number): AudioBuffer => take(`chorus${good}${n}`, () => chorus(good, 140 + n), PEOPLE_RATE);
@@ -147,7 +148,7 @@ const chorusOf = (good: boolean, n: number): AudioBuffer => take(`chorus${good}$
 function prepare(): void {
   const jobs: (() => void)[] = [];
   void load();
-  for (const n of [0, 1, 2]) jobs.push(() => turfOf(n), () => meshOf(n), () => stepOf(n), () => stepOf(n + 3), () => fiveOf(n), () => glassOf(true, n), () => glassOf(false, n), () => netOf(n));
+  for (const n of [0, 1, 2]) jobs.push(() => turfOf(n), () => meshOf(n), () => stepOf(n), () => stepOf(n + 3), () => fiveOf(n), () => fallOf(n), () => glassOf(true, n), () => glassOf(false, n), () => netOf(n));
   for (const n of [0, 1]) jobs.push(() => clapsOf(n), () => chorusOf(true, n), () => chorusOf(false, n));
   const hum = new Float32Array(MURMUR_TIME * PEOPLE_RATE);
   for (let who = 0; who < TALKERS; who++) jobs.push(() => talker(hum, who));
@@ -234,6 +235,11 @@ export function touch(m: Mark, slow: boolean): void {
 export function step(x: number, y: number, speed: number, slow: boolean): void {
   if (!ready()) return;
   put(stepOf(turn('step', 6)), { gain: LOUD.step * nearness(y) ** 2 * Math.min(1, 0.25 + speed / 6), x, slow, pitch: loose() });
+}
+
+/** Somebody who dived lands on the floor. */
+export function fall(x: number, y: number, slow: boolean): void {
+  if (ready()) put(fallOf(turn('fall', 3)), { gain: LOUD.fall * nearness(y), x, slow, pitch: loose() });
 }
 
 /** Two partners give each other a high five. */

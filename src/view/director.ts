@@ -17,6 +17,7 @@ import { Chaser, FAR, eyesAt, headAt, inSight, lobAt, lookAside, lookRound, look
 import { closes, outOf, pauseAfter, pauseTo } from './between.ts';
 import { knocks, shifted } from './bring.ts';
 import { SLOW, paceOf, partAfter, rerun, scenesOf, widened, type Plain, type Scene } from './cinema.ts';
+import { landsAt } from './dive.ts';
 import { LONG, doesFinger, overNet, pointed, swiped, tapped, type Spot, type Track } from './finger.ts';
 import { fiveOf } from './five.ts';
 import type { Look } from './figure.ts';
@@ -76,6 +77,8 @@ export interface Events {
   next?: (seat: number) => void;
   /** A running foot lands, with the speed of its owner. */
   step?: (x: number, y: number, speed: number, slow: boolean) => void;
+  /** Somebody who dived lands on the floor, in court coordinates. */
+  fall?: (x: number, y: number, slow: boolean) => void;
   /** The hands of two partners meet, in court coordinates. */
   clap?: (x: number, y: number) => void;
   /** Between two points somebody hits the ball to the server, from here and this fast. */
@@ -955,6 +958,11 @@ export class Director {
         this.on.hit?.(s, slow);
         if (s.trick && this.play.drama) this.on.trick?.(s);
         this.on.next?.(f.strokes[i + 1]?.hitter ?? f.pending?.hitter ?? -1);
+      }
+      const lands = s.contact.dive > 0 ? s.at + landsAt(s.contact.z) : Infinity;
+      if (a < lands && b >= lands) {
+        const { x, z } = this.troupe.at(s.hitter);
+        this.on.fall?.(x, -z, slow);
       }
       const until = f.strokes[i + 1]?.at ?? Infinity;
       for (const m of touchesOf(s.path)) {
