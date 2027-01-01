@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { GATE, HALF_LENGTH, HALF_WIDTH, netHeight } from '../sim/court.ts';
 import { STRADDLES, astride, givesWay, straddles, type Parts } from './dodge.ts';
-import { moveFeet, type Coming, type Dancing, type Hip, type Place } from './feet.ts';
+import { goesAround, moveFeet, type Coming, type Dancing, type Hip, type Place } from './feet.ts';
 import { B, holds, inside, orient, other, type Dims, type Figure, type Joints } from './figure.ts';
 import type { Grip } from './handing.ts';
 import type { Technique } from './pickup.ts';
@@ -90,6 +90,8 @@ const SWERVES = 45;
  * radians, and how much further it may be to the outside than to the inside; how quickly, and how many seconds around the hit.
  */
 const YIELDS = { room: 0.17, most: 1, rather: 0.5, quick: 22, around: 0.22 } as const;
+/** Metres between the middle of one leg and that of the other, and how far a knee turns for that at the most, in radians. */
+const APART = { room: 0.105, most: 0.6 } as const;
 /** Of every metre that the trunk makes room, how much the hips do, and how many radians the back bends. */
 const SWAYS = { hips: 0.45, back: 1.6 } as const;
 /** So many seconds ahead a knee knows where a ball goes by. */
@@ -1576,8 +1578,10 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
   if (reaches) drift.x = drift.z = 0;
   const [heelAt, ballAt] = [joint('ankleL', tmp.a).clone(), joint('ballL', tmp.b)];
   const feet = moveFeet(p, { ball: Math.hypot(ballAt.x - heelAt.x, ballAt.z - heelAt.z), dance: reaches ?? steps, led: flowing > 0.5 && !reaches, drift, x: a.x, z: a.z, vx: a.vx, vz: a.vz, left: { x: ex, z: ez }, places: [place(1), place(-1)], s: D.s, air, busy: near > 0.3 || a.keen, eager: a.relaxed ? 0 : carry > 0 ? SETTLES * carry : after > 0 ? 0 : a.skill, gait, ahead: p.course, calm: strolls, hips: [middleOf('hipL', 'ankleL'), middleOf('hipR', 'ankleR')], half: halfOf(a), out: a.out ?? false, low: smooth((low / deepest - 0.35) / 0.5) });
+  const around = goesAround(p, feet, { s: D.s, left: { x: ex, z: ez } });
   const facing = Math.atan2(rot.pelvis.elements[8]!, rot.pelvis.elements[10]!);
-  feet.forEach((stands, i) => {
+  feet.forEach((went, i) => {
+    const stands = { ...went, x: went.x + around[i]!.x, z: went.z + around[i]!.z };
     // The one on the side of the racket goes up with a ball between the two, and then back to where it stood.
     const by = i ? a.does?.foot : null;
     const foot = by ? {
@@ -1652,6 +1656,24 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
         const turn = (1 - smooth(u / KNEES_SEE - 0.4)) * yields(hip, j.ankle, D.thigh, D.shin, j.pole, down, V(...local({ x: at.x - by.x, y: at.y, z: at.z - by.z })), YIELDS.room * D.s, side > 0 ? -1 : 1, opens.is);
         if (Math.abs(turn) > Math.abs(wants)) wants = turn;
       }
+      // And the two legs for each other, each of them half of it.
+      const other = p.limbs[1 - i];
+      if (other && kick === 0) {
+        const [line, at, on] = [new THREE.Line3(), V(), V()];
+        let [near, room]: [THREE.Vector3 | null, number] = [null, APART.room * D.s];
+        for (const [from, to] of [[0, 1], [1, 2]] as const) for (let u = 0.25; u < 0.8; u += 0.25) {
+          at.lerpVectors(other[from], other[to], u);
+          for (const [b, e] of [[hip, j.knee], [j.knee, j.ankle]] as const) {
+            const d = line.set(b, e).closestPointToPoint(at, true, on).distanceTo(at);
+            if (d < room) [near, room] = [at.clone(), d];
+          }
+        }
+        if (near) {
+          const turn = yields(hip, j.ankle, D.thigh, D.shin, j.pole, down, near, (room + APART.room * D.s) / 2, side > 0 ? -1 : 1, opens.is);
+          if (Math.abs(turn) > Math.abs(wants)) wants = clamp(turn, -APART.most, APART.most);
+        }
+      }
+      p.limbs[i] = [hip.clone(), j.knee.clone(), j.ankle.clone()];
       const e = Math.exp(-YIELDS.quick * p.dt);
       const off = opens.is - wants;
       const by = (opens.by + YIELDS.quick * off) * p.dt;

@@ -1,4 +1,5 @@
 /** What a body is doing: its swings as a few poses each, and where it turns and looks. `pose.ts` makes a body of it. */
+import type * as THREE from 'three';
 import { HALF_WIDTH } from '../sim/court.ts';
 import { Kind, type Contact } from '../sim/contact.ts';
 import { tapAim } from '../sim/shots.ts';
@@ -624,6 +625,10 @@ export class Puppet {
   readonly knees: [N3, N3] = [[0.1, 0.5, 0.05], [-0.1, 0.5, 0.05]];
   /** How far a knee opens or closes to make room for a ball that they hit right there, in radians, and how fast that changes: the left one first. */
   readonly opens = [{ is: 0, by: 0 }, { is: 0, by: 0 }];
+  /** Hip, knee and ankle of both legs in the picture before, without what a knee opened. */
+  readonly limbs: [THREE.Vector3, THREE.Vector3, THREE.Vector3][] = [];
+  /** How far a foot goes aside to get past the other leg, in metres, and how fast that changes: the left one first. */
+  readonly rounds = [{ x: 0, z: 0, vx: 0, vz: 0 }, { x: 0, z: 0, vx: 0, vz: 0 }];
   /** How far the arms and the trunk are out of the way of a ball that goes by. */
   readonly aways = new Aways();
   /** How far the eyes look past where the head points. */
