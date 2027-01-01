@@ -276,7 +276,7 @@ function open(): void {
   clearTimeout(settles);
   exhibition.peek()?.stop();
   const { tactic, mate, changed } = pick.peek();
-  const setup = friendly(rivals, myTraits(), tactic, (Date.now() ^ (Math.random() * 0x7fffffff)) | 0, shownLevel(), changed, mateOf(mate));
+  const setup = friendly(rivals, myTraits(), tactic, (Date.now() ^ (Math.random() * 0x7fffffff)) | 0, shownLevel(), changed, mateOf(mate), settings.peek().scoring);
   const e = new Exhibition(setup, namesOf(setup, ME), theDirector(), () => {
     // Somebody else has a turn.
     const pairs = pairsFor(shownLevel());

@@ -3,7 +3,7 @@ import { Match, autoMatch, type MatchSetup, type MatchState } from '../sim/match
 import type { Conditions } from '../sim/physics.ts';
 import { ratingChange } from '../sim/rating.ts';
 import { Rng, hash, hashText } from '../sim/rng.ts';
-import type { Score } from '../sim/score.ts';
+import type { Format, Score } from '../sim/score.ts';
 import type { SimPair } from '../sim/types.ts';
 import { fieldedPair } from './comfort.ts';
 import { PERSONALITY_SPECS } from './content/personalities.ts';
@@ -26,6 +26,7 @@ export interface DayInput {
   fatigue?: Record<string, number>;
   /** Where somebody comes from who fills in for a day. */
   invent?: Newcomer;
+  format?: Format;
 }
 
 /** One person can be replaced for a day, so at least this many of our own have to turn up. */
@@ -74,6 +75,7 @@ export function createMatchDay(o: DayInput): MatchDay {
     theirAbsent,
     requests: makeRequests(us, me, absent, seed),
     ...(o.fatigue ? { fatigue: o.fatigue } : {}),
+    ...(o.format ? { format: o.format } : {}),
   };
 }
 
@@ -114,7 +116,7 @@ export function prepareMatch(day: MatchDay, lineUp: LineUp, match: number): Prep
     fieldedPair(day.them, aimed(theirs, lineUp[match]!, day.us)),
   ];
   const know = (id: string): number => day.knowledge[id] ?? 0;
-  const setup: MatchSetup = { seed, pairs, conditions: day.conditions, serveOrder: [...SERVE_ORDERS[seed & 1]!] };
+  const setup: MatchSetup = { seed, pairs, conditions: day.conditions, serveOrder: [...SERVE_ORDERS[seed & 1]!], ...(day.format && { format: day.format }) };
   if (day.fatigue) setup.fatigue = [lineUp[match]!.left, lineUp[match]!.right, theirs.left, theirs.right].map((id) => day.fatigue![id] ?? 0) as [number, number, number, number];
   return prepare(
     setup,
@@ -309,8 +311,8 @@ function moodChanges(day: MatchDay, lineUp: LineUp, matches: DayResult['matches'
 }
 
 /** A tie between two computer teams. `a` is the home team and comes back as `us`. */
-export function playFixture(a: Squad, b: Squad, seed: number, conditions: Conditions, invent?: Newcomer): Settled {
-  const open = createMatchDay({ seed, me: '', us: a, them: b, conditions, ...(invent ? { invent } : {}) });
+export function playFixture(a: Squad, b: Squad, seed: number, conditions: Conditions, invent?: Newcomer, format?: Format): Settled {
+  const open = createMatchDay({ seed, me: '', us: a, them: b, conditions, ...(invent ? { invent } : {}), ...(format && { format }) });
   const lineUp = captainsLineUp(open.us, hash(seed, 1), open.absent).map((p, i) => aimed(p, open.theirLineUp[i]!, open.them)) as LineUp;
   const day: MatchDay = { ...open, me: lineUp[0].left, requests: [] };
   const results = [0, 1, 2].map((i) => {

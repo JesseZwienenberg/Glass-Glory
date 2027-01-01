@@ -1,30 +1,35 @@
 import type { Team } from './court.ts';
-import { addPoint, cloneScore, type Score } from './score.ts';
+import { FIRST_FORMAT, addPoint, cloneScore, gameWon, newScore, type Format, type Score } from './score.ts';
 
 /**
  * Exact win probabilities from the score. `a` and `b` are the chances that team 0 wins a
- * point when team 0 serves and when team 1 serves.
+ * point when team 0 serves and when team 1 serves, and `format` has to be that of the scores it is asked about.
  */
 export class MatchModel {
   readonly a: number;
   readonly b: number;
+  readonly format: Format;
   private readonly memo = new Map<number, number>();
   private readonly superWin: [number, number];
   private readonly breakWin: [number, number];
   private readonly gameWin: [number, number];
 
-  constructor(a: number, b = a) {
+  constructor(a: number, b = a, format: Format = FIRST_FORMAT) {
     this.a = a;
     this.b = b;
+    this.format = format;
     this.gameWin = [this.game(a, 0, 0), this.game(b, 0, 0)];
     this.breakWin = [this.tiebreak(7, 0, 0, 0), this.tiebreak(7, 0, 0, 1)];
     this.superWin = [this.tiebreak(10, 0, 0, 0), this.tiebreak(10, 0, 0, 1)];
   }
 
-  /** Game with a golden point: first to four. */
+  /** Team 0 wins every point of this game with chance `p`. */
   private game(p: number, i: number, j: number): number {
-    if (i >= 4) return 1;
-    if (j >= 4) return 0;
+    const { deuce } = this.format;
+    if (gameWon(deuce, i, j)) return 1;
+    if (gameWon(deuce, j, i)) return 0;
+    // Without an end to it: two in a row, or back to deuce.
+    if (deuce === 'advantage' && i === j && i >= 3) return (p * p) / (p * p + (1 - p) * (1 - p));
     return p * this.game(p, i + 1, j) + (1 - p) * this.game(p, i, j + 1);
   }
 
@@ -53,7 +58,7 @@ export class MatchModel {
   private atGame(sa: number, sb: number, ga: number, gb: number, server: number): number {
     if (sa === 2) return 1;
     if (sb === 2) return 0;
-    if (sa === 1 && sb === 1) return this.superWin[server]!;
+    if (sa === 1 && sb === 1 && this.format.third === 'super') return this.superWin[server]!;
     const key = (((sa * 2 + sb) * 8 + ga) * 8 + gb) * 2 + server;
     const known = this.memo.get(key);
     if (known !== undefined) return known;
@@ -72,6 +77,11 @@ export class MatchModel {
     }
     this.memo.set(key, v);
     return v;
+  }
+
+  /** Chance that team 0 wins a match that has yet to start. */
+  get start(): number {
+    return this.win(newScore());
   }
 
   /** Chance that team 0 wins the match from any score. */
@@ -117,22 +127,11 @@ export function pointChanceFor(matchWin: number): number {
   let hi = 0.8;
   for (let k = 0; k < 40; k++) {
     const mid = (lo + hi) / 2;
-    if (new MatchModel(mid).win(START) < matchWin) lo = mid;
+    if (new MatchModel(mid).start < matchWin) lo = mid;
     else hi = mid;
   }
   return (lo + hi) / 2;
 }
-
-const START: Score = {
-  sets: [],
-  games: [0, 0],
-  points: [0, 0],
-  mode: 'game',
-  gameIndex: 0,
-  serveOrder: [0, 2, 1, 3],
-  winner: null,
-  played: 0,
-};
 
 /** Expected chance per point at a rating advantage `d`. Used for leverage, never for results. */
 export function pointChance(d: number): number {

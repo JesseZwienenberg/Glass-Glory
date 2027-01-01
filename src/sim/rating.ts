@@ -1,4 +1,5 @@
 /** The rating system. A lower rating means a stronger player. */
+import { gamesOf } from './score.ts';
 
 export type Pair = readonly [number, number];
 
@@ -15,12 +16,9 @@ export interface RatingChange {
   marginNeeded: number;
 }
 
-/** Sets from the winners' side. A third set is a super tiebreak and counts as one game. */
+/** Sets from the winners' side. A super tiebreak instead of a third set counts as one game. */
 export function gameMargin(sets: readonly (readonly [number, number])[]): number {
-  let margin = 0;
-  sets.forEach(([won, lost], i) => {
-    margin += i === 2 ? Math.sign(won - lost) : won - lost;
-  });
+  const margin = sets.map(gamesOf).reduce((n, [won, lost]) => n + won - lost, 0);
   return Math.max(0, margin);
 }
 

@@ -1,6 +1,7 @@
 /** Who plays in a friendly, and how good they are. */
 import { PARTNER, type Person, type Rivals } from '../data/cast.ts';
 import type { MatchSetup } from '../sim/match.ts';
+import type { Format } from '../sim/score.ts';
 import { attributesFor, makePlayer, plainPlayer, raised } from '../sim/players.ts';
 import { hashText } from '../sim/rng.ts';
 import { personFrom } from '../players/known.ts';
@@ -60,9 +61,9 @@ export function mySelf(traits: readonly Trait[], level: number): SimPlayer {
 export const ourPair = (mine: readonly Trait[], tactic: Tactic, level = USUAL, changed: Changes = {}, mate: Person = PARTNER): SimPair =>
   ({ players: [mySelf(mine, level), simOf(mate, level, changed)], chemistry: 0.45, tactic });
 
-export function friendly(rivals: Rivals, mine: readonly Trait[], tactic: Tactic, seed: number, level = USUAL, changed: Changes = {}, mate: Person = PARTNER): MatchSetup {
+export function friendly(rivals: Rivals, mine: readonly Trait[], tactic: Tactic, seed: number, level = USUAL, changed: Changes = {}, mate: Person = PARTNER, format?: Format): MatchSetup {
   const ours: SimPair = { ...ourPair(mine, tactic, level, changed, mate), target: 0 };
   const theirs: SimPair = { players: [simOf(rivals.players[0], level, changed), simOf(rivals.players[1], level, changed)], chemistry: rivals.chemistry, tactic: 'balanced' };
   // A coin toss decides who serves first.
-  return { seed, pairs: [ours, theirs], serveOrder: seed % 2 ? [2, 0, 3, 1] : [0, 2, 1, 3] };
+  return { seed, pairs: [ours, theirs], serveOrder: seed % 2 ? [2, 0, 3, 1] : [0, 2, 1, 3], ...(format && { format }) };
 }
