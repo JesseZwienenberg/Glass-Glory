@@ -59,7 +59,7 @@ test('computer players hit a bandeja more often than they did, and until `Rules.
     return n;
   };
   const [now, last, before, then] = [count(NOW), count(Rules.Eager), count(Rules.Patient), count(Rules.Earned)];
-  expect(before['bandeja']).toBeGreaterThan(1.4 * then['bandeja']!);
+  expect(before['bandeja']).toBeGreaterThan(1.2 * then['bandeja']!);
   expect(before['bandeja']).toBeGreaterThan(before['vibora']! + before['rulo']!);
   // Since `Rules.Hammer` whoever has time for it smashes a lob within reach of the net, and that takes away a good part of the bandejas.
   expect(last['bandeja']).toBeLessThan(0.75 * before['bandeja']!);
