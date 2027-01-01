@@ -211,4 +211,23 @@ describe('arms and the back', () => {
     expect(Math.max(...at)).toBeLessThan(0.01);
     at.forEach((y, i) => expect(Math.abs(y - (at[i - 1] ?? 0))).toBeLessThan(0.07));
   });
+
+  test('stay on the same side of it when it turns around at the glass', () => {
+    const passes = [V(0.1, 1.3, -0.15), V(0.1, 1.3, 0), V(0.1, 1.3, 0.15)];
+    const [there, back] = [givesWay(parts, passes, 1, 1, false), givesWay(parts, [...passes].reverse(), 1, 1, true)];
+    there.trunk.forEach((much, i) => expect(back.trunk[i]).toBeCloseTo(much, 5));
+    const aways = new Aways();
+    for (let n = 38; n <= 42; n++) aways.add(n, there, 0);
+    let was = V(0, 0, 0);
+    let most = 0;
+    for (let t = 0.7; t < 1.4; t += 1 / 60) {
+      aways.flies.set(0, 0, t < 1 ? 1 : -1);
+      aways.goOn(t, 1 / 60, 0.025);
+      const now = aways.of('trunk', t, 0.025, aways.flies, V(0, 0, 0));
+      expect(now.distanceTo(was)).toBeLessThan(0.05);
+      most = Math.max(most, now.length());
+      was = now;
+    }
+    expect(most).toBeGreaterThan(0.05);
+  });
 });
