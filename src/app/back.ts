@@ -1,7 +1,8 @@
 /**
  * The back button of the phone. Everything that can be left puts its way out on a pile, and the
  * browser gets as many steps in its history as the pile is high. So back always leaves the topmost
- * thing, and on the front page it closes the game, like in any other app.
+ * thing, and on the front page it closes the game, like in any other app. On a computer Escape does
+ * the same, except that it never leaves the page.
  */
 
 /** What lies on top of what. Two things of the same layer: the later one goes first. */
@@ -56,7 +57,12 @@ export class BackPile {
     const back = depth < this.depth;
     this.depth = depth;
     if (this.dropping) this.dropping = false;
-    else if (back) this.ways.reduce<(typeof this.ways)[number] | null>((top, w) => (top && top.layer > w.layer ? top : w), null)?.go();
+    else if (back) this.leave();
+  }
+
+  /** Leaves the topmost thing, if there is one. */
+  leave(): void {
+    this.ways.reduce<(typeof this.ways)[number] | null>((top, w) => (top && top.layer > w.layer ? top : w), null)?.go();
   }
 }
 
@@ -95,6 +101,11 @@ export function watchBack(): void {
   }, depthOf(history.state));
   addEventListener('popstate', (e) => {
     pile!.arrived(depthOf(e.state));
+    soon();
+  });
+  addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || e.repeat || e.defaultPrevented) return;
+    pile!.leave();
     soon();
   });
   soon();
