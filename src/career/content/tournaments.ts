@@ -120,7 +120,7 @@ export const OPPONENT_LINES = {
     'Two sets, no trouble worth telling.', 'They did what they had to do, and nothing more.',
   ],
   hard: [
-    'They needed three sets, and one of them is stretching a lot.', 'They came through a super tiebreak. Their legs will remember it.',
+    'They needed three sets, and one of them is stretching a lot.', 'They only got through at the very end. Their legs will remember it.',
     'It took them a third set. They are still talking about it.', 'They survived by a few points and have not sat down for long.',
   ],
   mates: [

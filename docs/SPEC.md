@@ -27,6 +27,7 @@ Use these to settle any conflict.
 ### Structure
 
 - Doubles, best of three sets with real padel scoring. Golden point at deuce, tiebreak at 6-6, and a super tiebreak to 10 (win by two) instead of a third set.
+  Since 1 January 2027 (Jesse) both can be chosen in the settings: golden point, star point or deuce, and a third set or a super tiebreak. Star point and a third set are the default. See `docs/ENGINE.md`, "Scoring".
 - A full match is about 120 points, far too many to play by hand. I play about 13 **key points** shot by shot. The engine plays the other points with all four players on AI, using my chosen tactic and my real attributes. I see those as a fast, lively montage: the score ticking, momentum, and short highlights of one or two rallies with a one-line reason ("They keep lobbing over Milan").
 - Choose key points live by leverage: P(win match | win this point) minus P(win match | lose this point), from an exact Markov model of the score. This selector gave a median of 13 key points at even strength in my own test, with a cap of 15:
 
