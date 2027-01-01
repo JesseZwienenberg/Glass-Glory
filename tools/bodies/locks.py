@@ -79,7 +79,7 @@ class Scalp:
 def grow(scalp, tufts, seed=11, steps=7):
     """
     `tufts` are kinds of locks: how many, from where (down and way, from and to), how far they go down and around, how wide, how far they stand out in the middle and at the
-    end, and how much they wave. Gives corners, places on the sheet (0 to 1), triangles and light.
+    end, and how much they wave. Locks that are `combed` back have their points at the root: the fine hairs of a hairline. Gives corners, places on the sheet (0 to 1), triangles and light.
     """
     rng = np.random.default_rng(seed)
     pos, uv, tri, light = [], [], [], []
@@ -114,7 +114,7 @@ def grow(scalp, tufts, seed=11, steps=7):
             for k in range(steps + 1):
                 for s in (-1, 1):
                     pos.append(p[k] + flat[k] * s * half[k])
-                    uv.append([cx + (0.5 + 0.485 * s) / ACROSS, cy + (0.012 + 0.976 * t[k]) / DOWN])
+                    uv.append([cx + (0.5 + 0.485 * s) / ACROSS, cy + (0.012 + 0.976 * (1 - t[k] if one.get('combed') else t[k])) / DOWN])
                     light.append(tone * (0.5 + 0.5 * min(1, t[k] * 1.6)))
             for k in range(steps):
                 q = base + 2 * k

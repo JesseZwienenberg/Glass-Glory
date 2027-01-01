@@ -4,7 +4,7 @@ far from the top, as in shape.py, and everything is drawn on both sides, never e
 """
 import numpy as np
 from PIL import Image, ImageDraw
-from scipy import ndimage
+from scipy import interpolate, ndimage
 
 SIDE = 1024
 """So much larger it is drawn, and then made smaller: a hair is thinner than a dot."""
@@ -39,7 +39,7 @@ class Sheet:
         return np.asarray(self.image.resize((SIDE, SIDE), Image.BOX), np.float32) / 255
 
 
-def brows(low, high, much=1.0, seed=5, count=460, fill=0.45):
+def brows(low, high, much=1.0, seed=5, count=460, fill=0.45, length=(9, 16), wide=0.8):
     """`low` and `high` are the lower and the upper edge of a brow, as points (from the middle, from the top)."""
     rng = np.random.default_rng(seed)
     sheet = Sheet()
@@ -49,19 +49,20 @@ def brows(low, high, much=1.0, seed=5, count=460, fill=0.45):
     for side in (-1, 1):
         d = (u - SIDE / 2) * side
         top, end = between(d, high), between(d, low)
-        inside = np.clip((v - top) / 7 + 0.1, 0, 1) * np.clip((end - v) / 4 + 0.2, 0, 1) * np.clip((d - x0) / 16, 0, 1) * np.clip((x1 - d) / 6, 0, 1)
+        inside = np.clip((v - top) / 9, 0, 1) * np.clip((end - v) / 6, 0, 1) * np.clip((d - x0) / 20, 0, 1) * np.clip((x1 - d) / 22, 0, 1)
         soft = np.maximum(soft, inside)
         for _ in range(count):
-            t = rng.random() ** 0.9
-            x = x0 + (x1 - x0) * t
+            t = rng.random()
+            x = x0 + (x1 - x0) * (0.97 * t - 0.02)
             a, b = between(x, high), between(x, low)
-            k = rng.random()
-            y = a + (b - a) * (0.08 + 0.92 * k)
-            # At the nose they stand up, further out they lie down, and those of the upper edge point down.
-            angle = -1.25 * max(0, 1 - t / 0.28) - 0.42 * (k - 0.25) + (0.5 if t > 0.7 else 0) * (1 - k) + 0.25 * max(0, t - 0.55) + rng.normal(0, 0.2)
-            length = rng.uniform(8, 14) * (1 - 0.35 * t)
-            sheet.hair(SIDE / 2 + side * x, y, angle if side > 0 else np.pi - angle, length, 1.05, 235 * rng.uniform(0.6, 1), 0.25 * side)
-    return np.clip(np.maximum(sheet.done(), fill * ndimage.gaussian_filter(soft, 1.6)) * much, 0, 0.96)
+            # Most of them in the middle, a few outside of it.
+            k = np.clip(rng.normal(0.56, 0.24), -0.05, 1.05)
+            y = a + (b - a) * k
+            # At the nose they stand up; further out they lie along the brow, and from both edges they go to the middle of it.
+            along = np.arctan2(between(x + 12, high) + between(x + 12, low) - a - b, 24) if x + 12 < x1 else 0.35
+            angle = along - 1.0 * max(0, 1 - t / 0.22) * (0.4 + 0.6 * (1 - k)) - 0.5 * (k - 0.5) * (1 if t < 0.75 else 0.3) + rng.normal(0, 0.14)
+            sheet.hair(SIDE / 2 + side * x, y, angle if side > 0 else np.pi - angle, rng.uniform(*length) * (1 - 0.3 * t), wide, 255 * rng.uniform(0.45, 1), 0.2 * side)
+    return np.clip(np.maximum(sheet.done(), fill * ndimage.gaussian_filter(soft, 2)) * much, 0, 0.96)
 
 
 def beard(edge, low=((0, 560), (90, 552), (140, 540), (190, 500), (214, 470)), seed=8, much=1.0, count=15000, bare=(), length=(2.5, 5), wide=0.6, fill=0.3, soft=40, lip=0.85, patchy=0.25):
@@ -125,3 +126,57 @@ def lashes(hole=(46, 98, 279, 301), much=1.0):
     upper = np.exp(-(((v - (mid - (mid - top) * curve)) / 2.0) ** 2)) * np.clip((1.12 - np.abs(t)) / 0.15, 0, 1) * (0.7 + 0.3 * np.clip(t, 0, 1))
     under = np.exp(-(((v - (mid + (low - mid) * curve)) / 1.6) ** 2)) * np.clip((1.05 - np.abs(t)) / 0.2, 0, 1) * (0.25 + 0.3 * np.clip(t, 0, 1))
     return np.clip(np.maximum(upper, under) * much, 0, 0.9)
+
+
+def lines(strokes, soft=0.8):
+    """Folds of the skin and dark corners, on both sides: from point to point (from the middle, from the top), each with how wide it is there, and how dark the whole line is."""
+    out = np.zeros((SIDE, SIDE), np.float32)
+    for points, dark in strokes:
+        p = np.array(points, float)
+        t = np.linspace(0, len(p) - 1, 60)
+        # Bent, not with corners.
+        x, y, w = (np.polyval(np.polyfit(np.arange(len(p)), p[:, c], min(3, len(p) - 1)), t) for c in range(3))
+        sheet = Sheet()
+        for side in (-1, 1):
+            for a, b, r in zip(x, y, w):
+                sheet.pen.ellipse([(SIDE / 2 + side * a - r / 2) * FINE, (b - r / 2) * FINE, (SIDE / 2 + side * a + r / 2) * FINE, (b + r / 2) * FINE], fill=255)
+        out = np.maximum(out, dark * ndimage.gaussian_filter(sheet.done(), soft))
+    return out
+
+
+def stubble(points, seed=8, count=9000, length=(3, 6), wide=0.55, fill=0.34, dark=1.0, patchy=0.15, full=0.9):
+    """
+    Short hair on a face that is thick in one place and thin in another: `points` say how thick (from the middle, from the top, 0 to 1), and in between it goes over slowly.
+    """
+    rng = np.random.default_rng(seed)
+    p = np.array(points, float)
+    p = np.concatenate([p, p * [-1, 1, 1]])
+    v, u = np.mgrid[0:SIDE:4, 0:SIDE:4] + 2.0
+    thick = interpolate.griddata(p[:, :2], p[:, 2], (u - SIDE / 2, v), 'linear', fill_value=0)
+    thick = ndimage.zoom(ndimage.gaussian_filter(thick, 1.2), 4, order=1).astype(np.float32)
+    # Not on the lips.
+    v, u = np.mgrid[0:SIDE, 0:SIDE] + 0.5
+    d = np.abs(u - SIDE / 2)
+    thick = thick * (1 - lips(soft=2.5))
+    noise = ndimage.gaussian_filter(rng.normal(size=thick.shape), 5) * 11
+    grown = np.clip(thick * (1 + patchy * noise), 0, 1)
+    sheet = Sheet()
+    ys, xs = np.nonzero(grown > 0.02)
+    pick = rng.choice(len(ys), size=count, p=grown[ys, xs] / grown[ys, xs].sum())
+    for i in pick:
+        x, y = xs[i] - SIDE / 2, ys[i]
+        s = np.sign(x) or 1
+        out = 0.9 * np.clip(abs(x) / 50, 0.1, 1) if y < 412 and abs(x) < 90 else 0.3 - 0.75 * np.clip((y - 500) / 60, 0, 1)
+        sheet.hair(xs[i], y, np.pi / 2 - s * out + rng.normal(0, 0.28), rng.uniform(*length), wide, 255 * rng.uniform(0.4, 1), rng.normal(0, 0.2))
+    cover = sheet.done() * (0.35 + 0.65 * grown)
+    return np.clip(1 - (1 - cover) * (1 - fill * ndimage.gaussian_filter(grown, 2.5)), 0, full) * dark, grown
+
+
+def lips(top=((0, 395), (12, 391), (30, 400), (51, 412)), low=((0, 433), (20, 431), (38, 423), (51, 413)), soft=1.2, much=1.0):
+    """Both lips, between their upper and their lower edge (from the middle, from the top)."""
+    v, u = np.mgrid[0:SIDE, 0:SIDE] + 0.5
+    d = np.abs(u - SIDE / 2)
+    bend = lambda p: interpolate.PchipInterpolator(*np.array(p, float).T, extrapolate=False)
+    a, b = (np.nan_to_num(bend(p)(d), nan=-99) for p in (top, low))
+    inside = ((v > a) & (v < b) & (a > 0)).astype(np.float32)
+    return ndimage.gaussian_filter(inside, soft) * much
