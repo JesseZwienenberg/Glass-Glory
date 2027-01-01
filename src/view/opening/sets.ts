@@ -293,7 +293,7 @@ export class Fans extends Scenery {
     const map = new THREE.CanvasTexture(canvas);
     map.colorSpace = THREE.SRGBColorSpace;
     this.cloth = this.add(new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map, side: THREE.DoubleSide, emissive: '#ffffff', emissiveMap: map, emissiveIntensity: 0.1 })));
-    this.cloth.position.set(0, 2 * STAND.rise + 0.86, STAND.z - 2 * STAND.deep + 0.42);
+    this.cloth.position.set(0, 2 * STAND.rise + 1.24, STAND.z - 2 * STAND.deep + 0.42);
   }
 
   update(t: number): void {
