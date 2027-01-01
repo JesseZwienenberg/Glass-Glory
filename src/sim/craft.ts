@@ -166,9 +166,11 @@ export const Rules = {
    * See `UNAIDED`.
    */
   Unaided: 66,
+  /** The turf takes some of the slice off a flat ball, so it is a little longer in play after the glass and somebody who has been passed can just get to it: see `WEARS`. */
+  Wears: 74,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
-export const NOW: Rules = Rules.Unaided;
+export const NOW: Rules = Rules.Wears;
 
 /** The average attribute of a level 8 and of the very best, a level 0. */
 const NOVICE = 41;

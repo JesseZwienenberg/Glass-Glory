@@ -2,7 +2,7 @@ import { ARM, EAGER, FOLLOWS, FLIES, HANGS, Kind, LEAP, MAX_HEIGHT, OVERHEAD_FRO
 import type { Seat } from './context.ts';
 import { HALF_WIDTH, OUTER_LENGTH, OUTER_WIDTH, facing, sideFenceHeight, sideGlassHeight } from './court.ts';
 import { alongWith, setOff, timeToReach, type Body } from './movement.ts';
-import { BALL_RADIUS, HELD_UP, KICK, WIRE, bites, climberOf, deadOf, glassAlong, glassBounceAt, glassLift, glassOn, glassShare, hardEnough, kicked, skimOf, slicerOf, type OffGlass, type Physics } from './physics.ts';
+import { BALL_RADIUS, HELD_UP, KICK, WIRE, bites, climberOf, deadOf, glassAlong, glassBounceAt, glassLift, glassOn, glassShare, hardEnough, kicked, skimOf, slicerOf, wornOf, type OffGlass, type Physics } from './physics.ts';
 
 const G = 9.81;
 
@@ -166,7 +166,8 @@ export function foreseeReply(
   const down = g * time - vz;
   const flat = Math.sqrt(vx * vx + vd * vd);
   const e = 0.77 * (1 - 0.0125 * (down < 20 ? down : 20));
-  const slip = flat * 0.92 - BALL_RADIUS * top;
+  const left = wornOf(ph, top, down / flat);
+  const slip = flat * 0.92 - BALL_RADIUS * left;
   const grip = Math.min(0.355, (0.5 * (1 + e) * down) / (Math.abs(slip) + 0.1));
   const keep = 0.92 - (grip * slip) / flat;
   const ux = vx * keep;
@@ -174,7 +175,7 @@ export function foreseeReply(
   const uz = (ph.climbs ? AIR : 1) * e * down;
   const hop = (2 * uz) / G;
   // The turf gives the ball topspin, and with that it climbs off the glass. Slice takes that away.
-  const roll = top + (grip * slip) / ROLLS;
+  const roll = left + (grip * slip) / ROLLS;
   // A ball with a lot of slice may bounce back.
   const toGlass = ud > 0 ? (9.93 - depth) / ud : Infinity;
   let climb = 0;

@@ -916,6 +916,12 @@ One line each: what was chosen, and why.
 - **They also step aside for a ball that flies on after the point** (found by the tester): letting it bounce off them would need the engine or a second way of the ball for every body, and stepping aside is what people do. A slow ball at their feet may touch a shoe.
 - **A low ball right beside the body may still end at their own knee** (5 of 1,570 balls): to repair that everybody would have to stand differently for every low ball.
 
+## A slice that is a tad weaker (1 January)
+
+- **The turf takes some of the slice off, instead of less slice on the racket** (`WEARS` in `physics.ts`; Jesse: "make it just a tad little weaker", because balls went past people who should "just barely be able to reach it"): with less slice from the racket the ball would also fly and bounce differently, and the dial would promise something that nobody gets. This way it stays as low and comes off the glass as fast as Jesse asked on 29 December, and only the time until it is down changes.
+- **45% of it**: 25% lets them reach 2 in 10 of the balls that nobody got to, and nobody would notice; with 70% it is more than 4 in 10, and a sliced volley is hardly better than a flat one.
+- **For every ball with slice, and not only for volleys**: a bandeja and a drive with slice go past people for the same reason, and one rule for the turf is easier to learn than one for each shot.
+
 ## Traits and stats (31 December)
 
 - **Traits have no price** (Jesse): what a trait is worth comes off everything somebody can do alike. A price on one thing would make every Wall bad in attack, and that is what Tame is for.
