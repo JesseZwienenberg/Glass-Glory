@@ -62,6 +62,19 @@ describe('a slow ball off the back glass, high on the backhand', () => {
       }
   });
 
+  test('gives little from the hip either since `Rules.Wears`, and nobody swings at it for nothing', () => {
+    const at = { ...OFF_GLASS, z: 0.7, forehand: false };
+    for (const level of LEVELS) {
+      const p = player(level);
+      const [was, now] = [kmh(p, 'ground', 1, at, Rules.Skips), kmh(p, 'ground', 1, at)];
+      expect(now, `${level}`).toBeLessThan(was);
+      // More power is still a bit more pace, and the usual swing did not change.
+      expect(now, `${level}`).toBeGreaterThan(kmh(p, 'ground', 0, at));
+      expect(kmh(p, 'ground', 0, at), `${level}`).toBe(kmh(p, 'ground', 0, at, Rules.Skips));
+    }
+    expect(kmh(player(0), 'ground', 1, at)).toBeLessThan(76);
+  });
+
   test('is harder for whoever has a weaker backhand', () => {
     const at = { ...OFF_GLASS, z: 1.3, forehand: false };
     expect(kmh(player(0, 0.4), 'bajada', 1, at)).toBeLessThan(kmh(player(0, 0.2), 'bajada', 1, at) - 3);
@@ -137,7 +150,8 @@ describe('the line under the power bar', () => {
     for (const shot of ['ground', 'bajada'] as const) expect(says(shot, 1, { z: 1.4, forehand: false }), shot).toBe(SOFT_TEXT.weak);
     expect(says('ground', 0, { z: 1.4, forehand: false })).toBe('');
     expect(says('ground', 1, { z: 1.4 })).toBe('');
-    expect(says('ground', 1, { z: 0.6, forehand: false })).toBe('');
+    // Since `Rules.Wears` at the height of the hip as well.
+    expect(says('ground', 1, { z: 0.6, forehand: false })).toBe(SOFT_TEXT.weak);
     expect(says('ground', 1, { ...AT_THEM, z: 1.4, forehand: false })).toBe('');
     expect(says('lob', 1, { z: 1.4, forehand: false })).toBe('');
   });

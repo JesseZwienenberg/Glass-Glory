@@ -63,7 +63,7 @@ function count(rating: number, rules: Rules, points: number): Count {
 describe('partners cover for each other', () => {
   for (const level of [0, 4])
     test(`they no longer both stand in one corner at level ${level}`, () => {
-      const [before, now] = [count(level, Rules.Patient, 900), count(level, NOW, 900)];
+      const [before, now] = [count(level, Rules.Patient, 2000), count(level, NOW, 2000)];
       expect(before.open).toBeGreaterThan(30);
       // Longer points have more of everything.
       const more = now.strokes / before.strokes;

@@ -182,9 +182,11 @@ export const Rules = {
   Holds: 73,
   /** A ball that comes off somebody's own back glass already turns the way that a kick smash turns it, so a kick after a boast has a lot more topspin: see `LENT`. */
   Lent: 74,
+  /** The turf takes some of the slice off a flat ball, so it is a little longer in play after the glass and somebody who has been passed can just get to it: see `WEARS`. And a harder swing gives a backhand less on a slow ball at the height of the hip: see `UNAIDED`. */
+  Wears: 75,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
-export const NOW: Rules = Rules.Lent;
+export const NOW: Rules = Rules.Wears;
 
 /** The average attribute of a level 8 and of the very best, a level 0. */
 const NOVICE = 41;

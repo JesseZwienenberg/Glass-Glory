@@ -939,6 +939,13 @@ One line each: what was chosen, and why.
 - **"Low" in a replay, because "TV" is the film crew there.** Its sign is a court on a screen.
 - **On a small phone "Replay" and "Coach" make way while the views are unfolded**: with five of them they would stand in front of "Other shot".
 
+## A slice that is a tad weaker (1 January)
+
+- **The turf takes some of the slice off, instead of less slice on the racket** (`WEARS` in `physics.ts`; Jesse: "make it just a tad little weaker", because balls went past people who should "just barely be able to reach it"): with less slice from the racket the ball would also fly and bounce differently, and the dial would promise something that nobody gets. This way it stays as low and comes off the glass as fast as Jesse asked on 29 December, and only the time until it is down changes.
+- **55% of it**: 35% lets them reach 2 in 10 of the balls that nobody got to, and nobody would notice; with 70% it is 4 in 10, and Jesse asked for a tad.
+- **Only off a ball that comes in flat, whoever hit it and with what**: those are the ones that go past people, and a ball that slides over the turf is the one that loses its spin there. With the same for every ball a bandeja came off the glass 15 centimetres higher, and Jesse wants that one low.
+- **The backhand at the height of the hip goes along under the same number** (`UNAIDED.before`): a small repair after the test of `Rules.Unaided`, and a number of its own would have waited in the same line for nothing.
+
 ## Traits and stats (31 December)
 
 - **Traits have no price** (Jesse): what a trait is worth comes off everything somebody can do alike. A price on one thing would make every Wall bad in attack, and that is what Tame is for.

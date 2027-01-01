@@ -136,6 +136,8 @@ export interface Physics {
   skips: boolean;
   /** The spin that a boast gets from the glass helps whoever smashes it with topspin, see `LENT` in `shots.ts`. False for points from before that: then a kick after a boast was like any other. */
   lends: boolean;
+  /** The turf takes a share of the slice off a flat ball, see `WEARS`. False for points from before that: then a ball with a lot of it was down again before anybody who had been passed could turn around. */
+  wears: boolean;
   windX: number;
   windY: number;
 }
@@ -188,6 +190,7 @@ export function physicsOf(c: Conditions): Physics {
     clips: true,
     skips: true,
     lends: true,
+    wears: true,
     settled: true,
     windX: c.indoor ? 0 : c.windX,
     windY: c.indoor ? 0 : c.windY,
@@ -520,6 +523,25 @@ function bounce(nx: number, ny: number, nz: number, e: number, mu: number, climb
   B[2] = vz;
 }
 
+/**
+ * Jesse: "make slice just a tad weaker", because balls that went past somebody were just out of reach for a boast off the back wall. The turf takes `share` off the backspin of a ball that comes in flat, because that one slides over it: falling less
+ * than `flat` metres for every metre along the court. From `steep` on it takes nothing, so a bandeja stays as low at the glass as it was. In the air nothing changes, and a volley skids as low and as fast as before, but it gets to the glass with a bit
+ * less slice, so the glass doesn't send it down as steeply and it is a little longer in play.
+ */
+export const WEARS = { share: 0.55, flat: 0.27, steep: 0.38 };
+/** What is left in the turf of this much topspin, for a ball that falls `fall` metres for every metre along the court: all of it, unless it is slice. */
+export const wornOf = (ph: Physics, top: number, fall: number): number => (ph.wears && top < 0 ? top * (1 - WEARS.share * (1 - ramp(fall, WEARS.flat, WEARS.steep))) : top);
+/** Takes that off the ball in B. */
+function wear(ph: Physics): void {
+  const [vx, vy] = [B[0]!, B[1]!];
+  const v = Math.sqrt(vx * vx + vy * vy);
+  if (v < 1e-6) return;
+  const top = (B[4]! * vx - B[3]! * vy) / v;
+  const less = wornOf(ph, top, Math.abs(B[2]!) / v) - top;
+  B[3] = B[3]! - (less * vy) / v;
+  B[4] = B[4]! + (less * vx) / v;
+}
+
 const turfBounceAt = (ph: Physics, vn: number): number => ph.turfBounce * (1 - 0.0125 * Math.min(20, Math.abs(vn)));
 /**
  * What the glass does with a hard ball, in m/s. A flat one that hits it faster than `hard` comes off `slows` slower for every m/s on top of that,
@@ -840,6 +862,7 @@ function touch(out: Flight, ph: Physics, hit: number, dir: number, t: number, rn
     out.wallX = x;
     out.bounceY = y;
     if (serve && (depth > SERVICE_LINE || x * serve.side < 0)) return End.Fault;
+    if (ph.wears) wear(ph);
     bounce(0, 0, 1, turfBounceAt(ph, B[2]!), ph.turfGrip);
     P[2] = BALL_RADIUS + 1e-7;
     flags.stage = 1;
