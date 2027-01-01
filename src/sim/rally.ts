@@ -438,6 +438,9 @@ export class Rally {
     this.surprise = 1;
     this.between = 0;
     this.doubt = 0;
+    this.front = -1;
+    // How somebody ran in the point before this one says nothing about this one.
+    if (this.ctx.rules >= Rules.Holds) for (const b of this.bodies) b.keeps = false;
     this.wish.fill(NaN);
     this.later.fill(null);
     for (const on of this.onward) on.length = 0;
