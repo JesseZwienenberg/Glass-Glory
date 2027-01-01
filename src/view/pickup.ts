@@ -61,7 +61,7 @@ const DOWN = 0.28;
  * What sticks out of somebody who bends down for it with their hand, seen from where they stand as in `LIES`: the end of the racket, and the head, with how wide those are, in metres.
  * With less room than this around a ball they don't turn to it as they come.
  */
-const STICKS_OUT = { racket: { x: -0.62, z: -0.32, wide: 0.12 }, head: { x: 0.27, z: 0.52, wide: 0.1 } } as const;
+const STICKS_OUT = { racket: { x: -0.62, z: -0.32, wide: 0.12 }, head: { x: 0.27, z: 0.52, wide: 0.05 } } as const;
 const AROUND = 1.1;
 /** What a centimetre in the glass counts for, in radians that they turn further, and in which steps they look. */
 const IN_GLASS = 0.3;

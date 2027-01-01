@@ -173,14 +173,17 @@ export function errandOf(film: Film, from: (seat: number) => P2 & { at: number; 
     // Whoever has only a step to go still has to turn around for it.
     return { seat, pickup: { ...how, yaw, left }, off, turned: start.at + Math.abs(wrap(yaw - start.yaw)) / TURNS + SWAYS, there: start.at + walks(Math.max(0, way - LIES.hand.ahead)) + TOUCHES.foot };
   };
-  const ball = rollsOf(film).find((b) => {
+  const found = rollsOf(film).find((b) => {
     if (b.rolls < STILL) return true;
     if (b.rolls > STOPS) return false;
     const { turned, there } = goesTo(b);
     return Math.max(turned, there) <= b.from;
   });
-  if (!ball || ball.from - over.at > PATIENCE) return null;
-  const { seat, pickup, off, turned } = goesTo(ball);
+  if (!found || found.from - over.at > PATIENCE) return null;
+  const { seat, pickup, off, turned } = goesTo(found);
+  // One that hardly rolls any more still does that while they turn to it.
+  const [, x, y] = ballAt(film, Math.max(found.from, turned));
+  const ball = { ...found, x, z: -y };
   const { yaw, left } = pickup;
   const { ahead, aside } = LIES[pickup.way];
   const side = left ? -aside : aside;

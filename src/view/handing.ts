@@ -2,6 +2,7 @@
  * What the bodies do with a ball that is brought to the server (`bring.ts`): they bend down for it and pick it up with the hand that holds no racket, throw it with that hand
  * from below, or drop it and hit it with the racket when that is far, and whoever serves next catches it. `pose.ts` makes a body of it.
  */
+import { HALF_LENGTH, HALF_WIDTH } from '../sim/court.ts';
 import { EARLY, knocks, liftOf, type Bring } from './bring.ts';
 import type { Swing } from './motion.ts';
 import { facesIt, footAt, racketAt, swingsInto, type Held, type Stepped, type Technique } from './pickup.ts';
@@ -72,6 +73,14 @@ function swung(u: number): number {
   return lets + (out - lets) * (1 - Math.exp((-speed * u) / (out - lets)));
 }
 
+/** Against the glass or the net a ball is taken from this side of it, or there is no room for the hand: how far the wrist goes that way, and from how many metres on. */
+const SIDEWAYS = { much: 0.9, from: 0.2 } as const;
+function fromWalls(ball: P2, wrist: P3): P3 {
+  const near = (room: number): number => SIDEWAYS.much * smooth(1 - room / SIDEWAYS.from);
+  const end = Math.sign(ball.z);
+  return { x: wrist.x - Math.sign(ball.x) * near(HALF_WIDTH - Math.abs(ball.x)), y: wrist.y, z: wrist.z + end * (near(Math.abs(ball.z)) - near(HALF_LENGTH - Math.abs(ball.z))) };
+}
+
 /** `me` is where somebody is and how fast they go, `s` how big they are, `left` whether they play with the left hand, and `ball` where the ball is. */
 export function handling(b: Bring, seat: number, t: number, me: P2 & { vx: number; vz: number }, { s, left, ball }: { s: number; left: boolean; ball: P3 }): Handling | null {
   const { flight } = b;
@@ -117,7 +126,7 @@ export function handling(b: Bring, seat: number, t: number, me: P2 & { vx: numbe
       const at = { ...b.caught, y: b.caught.y - 0.08 * smooth((t - b.takes) / SOFT) };
       const reaches = t < b.takes ? smooth((t - b.takes + 0.34) / 0.28) : picks;
       if (reaches > 0) out.grips.push({ at, much: reaches, wrist: seen(way, 0.15, -0.35, -0.9), thumb: seen(way, -0.8, 0.5, 0) });
-    } else if (picks > 0) out.grips.push({ at: { ...b.ball, y: FLOOR }, much: picks, wrist: seen(way, 0.05, 0.82, -0.56), thumb: seen(way, -0.7, 0, 0.7) });
+    } else if (picks > 0) out.grips.push({ at: { ...b.ball, y: FLOOR }, much: picks, wrist: fromWalls(b.ball, seen(way, 0.05, 0.82, -0.56)), thumb: seen(way, -0.7, 0, 0.7) });
     if (!flight || t < b.takes - (lift ? EARLY : 0)) return out;
     const { how: gives, goes, hit } = flight;
     const there = flight.yaw;
