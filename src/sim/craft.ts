@@ -166,6 +166,8 @@ export const Rules = {
    * See `UNAIDED`.
    */
   Unaided: 66,
+  /** A fast ball that clips the tape goes on nearly as fast and hardly hops up, and whoever has to hit any ball that went another way soon after that is not set for it yet. See `TAPE.fast` and `Contact.shaken`. */
+  Skips: 67,
   /**
    * Somebody who sees that a ball is just too far for a last long step throws themselves at it now and then, and whoever has flair hits a low one between their legs with their face to the net:
    * see `DIVES` and `FRONT` in `contact.ts`.

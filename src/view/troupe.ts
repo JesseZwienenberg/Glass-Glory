@@ -13,6 +13,7 @@ import { falls, hasIt, lies, through as flies, type Bring } from './bring.ts';
 import { RISE, fiveOf, meet, walked } from './five.ts';
 import { beside, clear, giveRoom, towards, type Room } from './gate.ts';
 import { handling, type Handling } from './handing.ts';
+import type { Technique } from './pickup.ts';
 import { dash, dashesOf, type Dash } from './dash.ts';
 import { asideAt, asidesFor, standsFor, type Aside, type Stands } from './dodge.ts';
 import { Course, rounds, settle } from './heft.ts';
@@ -48,8 +49,9 @@ interface Actor {
   room: Room;
   /** The body is outside the fence. The engine may have somebody on the other side a moment earlier. */
   out: boolean;
-  /** How far they are bent down to a ball, and how much their free hand is taken up by one, from 0 to 1. */
+  /** How far they are bent down to a ball and how they pick it up, and how much their free hand is taken up by one, from 0 to 1. */
   stoop: number;
+  way: Technique;
   full: number;
 }
 
@@ -121,7 +123,7 @@ export class Troupe {
         puppet,
         cue: { t: 0, x: 0, z: 0, vx: 0, vz: 0, swings: [], splits: [], mood: 0, endAt: Infinity, ball: { x: 0, y: 1, z: 0 }, keen: false, them: { x: 0, z: 0 }, relaxed: false, skill: 0 },
         entry: enter(figure),
-        was: { ...STILL }, course: null, shift: { ...STILL }, lunge: { ...STILL }, wish: { x: 0, z: 0 }, goal: { x: 0, z: 0 }, pace: 0, corner: { ...STILL }, room: { side: 0, net: 0, back: 0 }, out: false, stoop: 0, full: 0,
+        was: { ...STILL }, course: null, shift: { ...STILL }, lunge: { ...STILL }, wish: { x: 0, z: 0 }, goal: { x: 0, z: 0 }, pace: 0, corner: { ...STILL }, room: { side: 0, net: 0, back: 0 }, out: false, stoop: 0, way: 'hand', full: 0,
       });
     });
     this.film = null;
@@ -415,8 +417,9 @@ export class Troupe {
       c.ball = loose;
       const does = bring && handling(bring, seat, t, c, { s: a.puppet.size, left, ball: loose });
       a.stoop = cut ? (does?.stoop ?? 0) : a.stoop + clamp((does?.stoop ?? 0) - a.stoop, -BENDS * dt, BENDS * dt);
+      a.way = does?.way ?? a.way;
       a.full = cut ? (does?.full ?? 0) : a.full + clamp((does?.full ?? 0) - a.full, -BENDS * dt, BENDS * dt);
-      c.does = does || a.stoop > 0 || a.full > 0 ? { grips: [], ...does, stoop: a.stoop, full: a.full } satisfies Handling : null;
+      c.does = does || a.stoop > 0 || a.full > 0 ? { grips: [], way: a.way, ...does, stoop: a.stoop, full: a.full } satisfies Handling : null;
       if (does?.swing) c.swings = [...swings, does.swing];
       if (does?.front !== undefined) c.strolls = false;
       c.grab = by;

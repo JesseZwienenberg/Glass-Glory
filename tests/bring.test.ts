@@ -10,8 +10,9 @@ import { HALF_LENGTH, HALF_WIDTH, netHeight, teamOf } from '../src/sim/court.ts'
 import { Match } from '../src/sim/match.ts';
 import { isOutside } from '../src/sim/movement.ts';
 import { closes, pauseAfter, pauseTo } from '../src/view/between.ts';
-import { hasIt, liesAt, shifted, through, type Bring } from '../src/view/bring.ts';
+import { hasIt, knocks, lies, liesAt, liftOf, shifted, through, type Bring } from '../src/view/bring.ts';
 import { B } from '../src/view/figure.ts';
+import { footAt, wayFor } from '../src/view/pickup.ts';
 import { toScene, type P3 } from '../src/view/space.ts';
 import { Troupe } from '../src/view/troupe.ts';
 import './on-disk.ts';
@@ -106,8 +107,8 @@ describe('who brings the ball', () => {
       if (b) {
         expect(inside).toBe(true);
         expect(b.takes).toBeGreaterThanOrEqual(s.at + then.t);
-        // It lies still when they close their hand around it.
-        expect(apart(ballOf(f, b.takes), end)).toBeLessThan(0.06);
+        // It lies still when they touch it.
+        expect(apart(ballOf(f, b.touches), end)).toBeLessThan(0.06);
       } else if (inside) left++;
     }
     expect(bouncedBack.length).toBeGreaterThan(8);
@@ -153,6 +154,40 @@ describe('who brings the ball', () => {
   });
 });
 
+describe('how it is picked up', () => {
+  /** How often in each way, for a ball in the middle of the court or right at the glass. */
+  const shares = (level: number, ball = { x: 1, z: 5 }): Record<'hand' | 'foot' | 'tap', number> => {
+    const n = { hand: 0, foot: 0, tap: 0 };
+    for (let i = 0.5; i < 100; i++) n[wayFor(level, ball, [i / 100, 0]).way]++;
+    return n;
+  };
+
+  test('by hand below level 5, often with racket and foot from level 5 on, and mostly with the racket from level 2 on', () => {
+    for (const level of [8, 7, 6, 5.5]) expect(shares(level).hand).toBe(100);
+    for (const level of [5.4, 5, 4, 3, 2.5]) {
+      expect(shares(level).foot).toBeGreaterThan(50);
+      expect(shares(level).hand).toBeGreaterThan(20);
+    }
+    for (const level of [2.4, 2, 1, 0]) expect(shares(level).tap).toBeGreaterThan(70);
+  });
+
+  test('with a foot only where there is room for it, and by hand right against the glass or the net', () => {
+    for (const ball of [{ x: HALF_WIDTH - 0.3, z: 5 }, { x: 0, z: 0.3 }, { x: 0, z: 0.3 - HALF_LENGTH }]) {
+      expect(shares(4, ball).foot).toBe(0);
+      expect(shares(1, ball).tap).toBeGreaterThan(90);
+    }
+    for (const level of [4, 1]) expect(shares(level, { x: 0, z: HALF_LENGTH - 0.05 }).hand).toBe(100);
+  });
+
+  test('as their level says, in whole matches', () => {
+    const ways = matches.map((m) => m.flatMap((f) => (f.next && pauseAfter(f)?.bring?.pickup.way) || []));
+    const share = (i: number, way: string): number => ways[i]!.filter((w) => w === way).length / ways[i]!.length;
+    expect(share(0, 'foot')).toBeGreaterThan(0.4);
+    expect(share(1, 'tap')).toBeGreaterThan(0.65);
+    expect(share(2, 'hand')).toBe(1);
+  });
+});
+
 describe('in the picture', () => {
   const troupe = new Troupe();
   troupe.cast(['a', 'b', 'c', 'd'].map((id, i) => dress(id, bodyOf(id), i < 2)), LEFT, () => ({ group: new THREE.Group(), leave: () => {} }));
@@ -168,6 +203,29 @@ describe('in the picture', () => {
     const e = figure.bones[b]!.matrixWorld.elements;
     return { x: e[12]! - cue.x, y: e[13]!, z: e[14]! - cue.z };
   }));
+
+  /** Whoever doesn't use a hand has the racket on the ball when it is hit, and the racket and the side of a foot on both sides of it on the way up. */
+  const used = { hand: 0, foot: 0, tap: 0 };
+  const picks = (b: Bring, t: number): void => {
+    if (t >= b.takes && t - dt < b.takes) used[b.pickup.way]++;
+    const lift = liftOf(b);
+    if (!lift) return;
+    const { bones, dims } = troupe.actors[b.seat]!.figure;
+    const near = (when: number): boolean => t >= when && t - dt < when;
+    /** The ball as the racket sees it: across, along and away from its face. */
+    const { x, y, z } = lies(b, t);
+    const seen = new THREE.Vector3(x, Math.max(y, 0.06), z).applyMatrix4(bones[B.racket]!.matrixWorld.clone().invert());
+    const hit = b.pickup.way === 'tap' ? knocks(b).some(near) : near(b.touches) || near(b.touches + 0.15) || near(b.touches + 0.3);
+    if (hit) {
+      expect(Math.hypot(seen.x, seen.y - dims.sweet), `${b.pickup.way} at ${t}`).toBeLessThan(0.2);
+      expect(Math.abs(Math.abs(seen.z) - 0.08), `${b.pickup.way} at ${t}`).toBeLessThan(0.11);
+    }
+    const foot = footAt(lift, t);
+    if (!hit || !foot) return;
+    const ankle = new THREE.Vector3().setFromMatrixPosition(bones[LEFT[b.seat] ? B.footL : B.footR]!.matrixWorld);
+    expect(Math.hypot(ankle.x - x, ankle.z - z), 'the foot is beside the ball').toBeLessThan(0.16);
+    expect(Math.abs(ankle.y - y)).toBeLessThan(0.16);
+  };
 
   test('the ball goes from the floor to a hand and to the server, without a jump, and is there for the serve', () => {
     const seen = { toss: 0, send: 0, keep: 0 };
@@ -192,10 +250,11 @@ describe('in the picture', () => {
           if (speed > 9) quick++;
         });
         held = are;
+        picks(b, t);
         const [hit, there] = [b.flight?.hit ?? Infinity, b.flight?.there ?? Infinity];
         if (t > b.takes + 0.12 && t < (b.flight?.goes ?? Infinity)) expect(apart(at, palm(b.seat))).toBeLessThan(0.01);
         if (t > there) expect(apart(at, palm(b.flight!.to))).toBeLessThan(0.01);
-        if (t >= b.takes && t - dt < b.takes) expect(apart(ballOf(b.film, t + b.since), palm(b.seat)), 'the hand is at the ball').toBeLessThan(0.12);
+        if (t >= b.takes && t - dt < b.takes) expect(apart(lies(b, b.takes), palm(b.seat)), `the hand is at the ball, ${b.pickup.way}`).toBeLessThan(0.13);
         if (t >= hit && t - dt < hit && b.flight!.how === 'send') {
           const { figure } = troupe.actors[b.seat]!;
           const racket = new THREE.Vector3(0, figure.dims.sweet, 0).applyMatrix4(figure.bones[B.racket]!.matrixWorld);
@@ -218,7 +277,7 @@ describe('in the picture', () => {
       expect(apart(was!, palm(serve.hitter))).toBeLessThan(0.01);
       seen[bring.flight?.how ?? 'keep']++;
     });
-    for (const n of Object.values(seen)) expect(n).toBeGreaterThan(2);
+    for (const n of [...Object.values(seen), ...Object.values(used)]) expect(n).toBeGreaterThan(2);
     // Once in 800,000 times a hand that swings along with a jog makes two steps of one.
     expect(quick).toBeLessThan(3);
   });

@@ -11,6 +11,7 @@ import { BALL_RADIUS, End, Ev, Flight, NORMAL_CONDITIONS, TAPE, physicsOf, simul
 import { decide } from '../src/sim/policy.ts';
 import { newChoice } from '../src/sim/rally.ts';
 import { Rng, hash } from '../src/sim/rng.ts';
+import { FOOLED } from '../src/sim/shots.ts';
 import { setupFor } from './helpers.ts';
 
 /**
@@ -51,12 +52,24 @@ describe('a ball that touches the tape', () => {
     expect(share(low(0.032, 12), back)).toBe(0);
   });
 
-  test('hops up when it came fast, and comes down a lot later than it would have', () => {
-    const [slow, fast] = [7, 20].map((pace) => low(0.005, pace).filter((f) => !back(f))) as [Flight[], Flight[]];
+  test('hops up when it sits deep and came fast, and comes down a lot later than it would have', () => {
+    const [slow, fast] = [7, 20].map((pace) => low(-0.02, pace).filter((f) => !back(f))) as [Flight[], Flight[]];
     expect(middle(fast.map(top))).toBeGreaterThan(middle(slow.map(top)) + 0.15);
     const l: Launch = { x: 0, y: -0.4, z: netHeight(0) + BALL_RADIUS + 0.025, vx: 0.5, vy: 20, vz: -1, wx: -40, wy: 0, wz: 0 };
     const usual = simulate(new Flight(), ph, 0, l, new Rng(1), null, true);
     expect(middle(fast.filter((f) => f.bounced).map((f) => f.bounceT))).toBeGreaterThan(usual.bounceT + 0.25);
+  });
+
+  test('keeps most of its pace when it is fast and only skims the tape, so it is no gift for whoever gets it', () => {
+    const before = { ...ph, skips: false };
+    const goes = (pace: number, over: number, physics: typeof ph): number => middle(low(over, pace, TRIES, physics).filter((f) => !back(f)).map((f) => f.clipOn)) / pace;
+    expect(goes(18, 0.02, ph)).toBeGreaterThan(goes(18, 0.02, before) + 0.12);
+    expect(goes(18, 0.02, ph)).toBeGreaterThan(0.7);
+    const hops = (physics: typeof ph): number => middle(low(0.02, 18, TRIES, physics).map(top));
+    expect(hops(ph)).toBeLessThan(hops(before) - 0.1);
+    // A slow one is what it was, and so is one that sits deep.
+    expect(goes(8, 0.02, ph)).toBe(goes(8, 0.02, before));
+    expect(goes(18, -0.03, ph)).toBeCloseTo(goes(18, -0.03, before), 1);
   });
 
   test('is beside the net by the time that it is below the edge, as large as it is drawn', () => {
@@ -109,10 +122,12 @@ describe('in a match', () => {
       const often = list.length / strokes[k]!.length;
       expect(often).toBeGreaterThan(0.007);
       expect(often).toBeLessThan(0.02);
-      const fell = list.filter(({ s }) => s.end === End.OwnFloor).length / list.length;
-      expect(fell).toBeGreaterThan(0.08);
-      expect(fell).toBeLessThan(0.5);
     });
+    // All levels together: at one of them it is only about ten balls that fall back.
+    const all = clipped.flat();
+    const fell = all.filter(({ s }) => s.end === End.OwnFloor).length / all.length;
+    expect(fell).toBeGreaterThan(0.1);
+    expect(fell).toBeLessThan(0.4);
   });
 
   test('whoever plays it knew nothing of it before', () => {
@@ -131,6 +146,25 @@ describe('in a match', () => {
       if (Math.hypot(at.x - c.x, at.y - c.y) > 1.5) far++;
     }
     expect(far).toBeGreaterThan(5);
+  });
+
+  test('whoever has to hit it soon after they saw where it goes is not set for it, and that is over within a second', () => {
+    let [soon, seen] = [0, 0];
+    for (const { film, i, s } of clipped.flat()) {
+      const c = film.strokes[i + 1]?.contact;
+      if (!c || c.t - clipOf(s.path)! < 0) continue;
+      seen++;
+      if (c.shaken > 0.3) {
+        soon++;
+        expect(c.t - clipOf(s.path)!).toBeLessThan(1.3);
+        expect(c.loose).toBeGreaterThanOrEqual(FOOLED.shaken * c.shaken - 1e-9);
+        expect(c.fooled).toBe(0);
+      }
+      if (c.t - clipOf(s.path)! > 1.7) expect(c.shaken).toBe(0);
+    }
+    expect(soon).toBeGreaterThan(seen * 0.15);
+    // Any other ball has nothing to do with it.
+    for (const { film, i, s } of strokes.flat()) if (clipOf(s.path) === undefined) expect(film.strokes[i + 1]?.contact.shaken ?? 0).toBe(0);
   });
 
   test('what became of it is told, and not before everybody can see it', () => {
