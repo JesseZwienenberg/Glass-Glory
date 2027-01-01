@@ -378,12 +378,11 @@ function backwards(b: Builder, head: Head, c: THREE.Color, at: (a: number, up: n
   const band = (points: ((k: number) => THREE.Vector3)[], count: number): void => {
     const lines = points.map((f) => Array.from({ length: count }, (_, i) => vert(f(i / (count - 1)), 0.96)));
     b.skin(lines, false);
-    b.skin([lines[1]!, lines[0]!], false);
   };
   const edge = (k: number, off: number, more: number): THREE.Vector3 => { const a = g * Math.sin((k - 0.5) * Math.PI); return shell(a, arch(a) + off, more); };
   band([(k) => edge(k, -0.012, 0.006), (k) => edge(k, 0, 0.0125), (k) => edge(k, 0.05, 0.0125), (k) => edge(k, 0.062, 0.008)], 17);
   const strap = (k: number, up: number, more: number): THREE.Vector3 => at((k * 2 - 1) * (g + 0.1), up, more);
-  band([(k) => strap(k, -0.001, 0.002), (k) => strap(k, 0, 0.011), (k) => strap(k, 0.019, 0.012), (k) => strap(k, 0.02, 0.003)], 21);
+  band([(k) => strap(k, -0.005, -0.004), (k) => strap(k, -0.004, 0.011), (k) => strap(k, 0.019, 0.012), (k) => strap(k, 0.02, 0.003)], 21);
   for (const side of [1, -1]) {
     const brim = Array.from({ length: 5 }, (_, r) => Array.from({ length: 13 }, (_, i) => {
       const q = (i / 12) * 2 - 1;
