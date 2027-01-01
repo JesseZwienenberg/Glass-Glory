@@ -2,7 +2,7 @@
 import { signal } from '@preact/signals';
 import { shotText } from '../data/shots.ts';
 import type { Film } from '../match/film.ts';
-import { momentName, rerunOf } from '../match/replay.ts';
+import { momentName, rerunOf, type Moment } from '../match/replay.ts';
 import { endingOf, type Names } from '../match/story.ts';
 import type { Director, Watch } from '../view/director.ts';
 import { change, settings } from './settings.ts';
@@ -48,6 +48,14 @@ export function freshEyes(d: Director): void {
 
 /** How far the picture of a replay is raised, as a share of the screen: the words and the button to leave it are at the bottom. */
 export const RAISED = 0.05;
+
+/** Shows what was special about a point again, and nothing else. It goes on over and over until whoever watches leaves, or comes by only `once`: then the director says when it has ended. */
+export function showMoments(d: Director, film: Film, moments: readonly Moment[], { names }: Names, say: (a: Again) => void, once = false): void {
+  d.on.again = (m) => {
+    if (m) say({ what: momentName(film, m), who: names[film.strokes[m.stroke]!.hitter]! });
+  };
+  d.replay(film, moments, RAISED, once);
+}
 
 /** Starts it. `whole`: from the serve and not only the end. `say` gets the words. It goes on over and over, until whoever watches leaves. */
 export function showAgain(d: Director, film: Film, names: Names, whole: boolean, say: (a: Again) => void): void {

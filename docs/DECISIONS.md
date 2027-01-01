@@ -687,6 +687,8 @@ One line each: what was chosen, and why.
 - **A volley with a lot of slice: the ball stays as it is, the stroke changes** (Jesse, 31 December: one stayed very low off the glass, and "the animation does not look like it is super heavily sliced"). At 65 km/h with nearly all the slice there is it comes off the glass 0.3 m high, and without slice 0.75 m: a real one does that too. But the racket came down through that ball at 2.4 metres per second, and now and then it even came up from below.
 - **How much of a chop it is comes out of the spin of the ball** (`cutFor`), not out of the slice that was asked for: a volley at full power gets much less of that, and what you see has to be what the ball does.
 - **At most what professionals reach (6 to 8 metres per second), also when the ball asks for 11**: none of the filmed volleys came down faster, so more would not look like a volley any more.
+- **A little slower than that is better than a hand that jerks**: for a high ball the hand went from standing still to 14 metres per second in one picture. Now it takes as long as the way down is, and the racket still comes down at 5 to 6.
+- **The racket stops before the net and doesn't go around it**: with the head lifted over the tape after every volley from close by, a chop would end up high.
 - **A volley is taken above the net when there is time for it** (Jesse: a full volley by a level 0 player came out soft): the fault was the moment and not the arm. Making a volley from below the net faster would have sent it out, as on a real court.
 - **Only close to the net**: from 3.5 metres and further the same rule sent players forward for balls that they hit better a little later, and the pair at the net won 1 point in 100 less.
 - **Earlier only when it is not a reflex, and never later**: the first version had a hard, low drive taken half a metre further forward, or at the knees, and both doubled the circle of a good volley, while Jesse wants a good player to handle those.
@@ -954,6 +956,10 @@ One line each: what was chosen, and why.
 - **When nobody goes after a ball that left the court, the other pair stops too.** They ran on inside along the fence until it was down, and then the winners would have been glad while somebody still seemed to chase it.
 - **The tap goes into the net and not on top of it, once, and then they walk back** (Jesse, 1 January: "players should just tap in the net with a racket and not on it, and do it just once and then walk back to their starting position"). It was two pats on the tape, and then they stood there for a second and a half. Only whoever taps leaves early: their partner still looks after the ball, as before.
 - **The net gives when a racket is tapped into it**, as much as for a slow ball: from behind the court that shows better than the racket, which their own body hides.
+- **In a match that only is watched a special moment comes by once more by itself, once** (Jesse, 1 January: "in simulated matches, I want to see short replays"): in a match of your own it goes on until you press a button, but here nobody is playing and the match has to go on by itself. Whoever wants to look longer taps "Replay" or turns the camera.
+- **A shot without looking and a full spin get a replay too, in every match** (Jesse: "or any cool flair things"): together with the others that is still no more than a handful, because tricks are kept rare.
+- **Of the points that play themselves one with a special moment is always the one that is shown**: at level 0 two out of three of them never got on screen, because another point of the same stretch was longer.
+- **No replay by itself for a por tres**: at level 0 there are more than ten in a match, and Jesse took the cameras for winners out because they made the game slow.
 - **Two who both run in are overlooked twice in ten times and one still six times** (`EYES.two`, 31 December, after the test of `Rules.Eager`): Jesse called both running in "dangerous against a fake smash", and it was the best thing that a pair could do. Seeing one runner more often would mean that nobody ever gets to a smash outside, and those are the best points to watch.
 - **The fake is a bandeja or a víbora behind them, and only there does a master not prefer the smash** (`FAKE.hammer`): with somebody left at the back a ball to smash is still one to smash.
 - **Somebody of level 3 runs in more often only behind a really short lob** (`SOONER.obvious`): Jesse says "especially when the lob is really short". It hardly changes who wins there (the smasher 75 in 100 with a runner and 79 without), and for other balls a weaker player may overlook it.
@@ -965,6 +971,20 @@ One line each: what was chosen, and why.
 - **Not more than half of them**: with a bigger push it was 58 in 100 at level 0, and then everybody knows what comes.
 - **What "not a point scoring opportunity" means is measured** (`chanceOf`): how often a hard kick from there ends the point at once. So a player who isn't ready, or who plays at level 3, has fewer of them.
 - **The víbora itself is not made stronger**: by hand it was the best answer to nearly everything until 29 December. Computer players only know a better place for it.
+
+## Fewer mistakes on difficult balls (1 January)
+
+- **A miss becomes a weak ball instead of the spread getting smaller** (`weak.ts`): with a smaller spread a difficult ball would come back as well as an easy one, and then pressure is worth nothing. This way it still loses the point, one ball later.
+- **It is decided on the ball that goes wrong, and not by another kind of error**: only that makes "half of the misses" a dial of its own, and leaves every ball that was good exactly where it was.
+- **Level 0 the most, level 8 half as much**: Jesse saw it most at level 0, and a beginner should miss. Per stroke it is still a third less at 7.6, because Jesse sees it there "a bit" too.
+- **An easy ball that goes wrong comes back less often than a difficult one** (4 and 7 in 10): there it is a mistake and not trouble. But it does happen, because Jesse asked for fewer mistakes as a whole.
+- **Computer players don't know about it when they choose**: with it they took more risks and lost to the same pair without it.
+- **"Safe" doesn't count weak balls, the chance to land in does**: a shot that comes back as a gift isn't a safe one.
+- **The ring stays what it was**: it shows where the shot goes when it goes well, and a second ring for the weak balls would make the screen fuller.
+- **The AI was not trained again**: the physics and what it sees are the same, and the one thing it could learn from these balls, taking more risks, made it lose when that was tried.
+
+## Scoring to choose (1 January)
+
 - **Golden point, star point or deuce, and a third set or a super tiebreak, are two choices in the settings** (Jesse, 1 January), with star point and a third set as the default, also for whoever had settings already. It is one choice for the whole game, a career too: everybody in a league plays by the same rules.
 - **The third choice at 40-40 is called "Deuce"**, because that is what Jesse calls it. The line below it says that it is about advantage.
 - **What has started keeps its own scoring**: a running match, a match day with a confirmed line-up, the puzzles and every old analysis. Otherwise a score that was golden point yesterday could be a deuce today.

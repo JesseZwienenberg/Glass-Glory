@@ -12,7 +12,7 @@ export type Wild = 0 | 1 | 2 | 3;
 const FROM = [3.5, 5.5, 8];
 
 /** Counted over the balls that go in, also the ones that don't get to the fence: the ring already says how many of them there are. */
-export const wildOf = (p: ShotPreview): Wild => FROM.filter((v) => p.chanceIn > 0 && p.into / p.chanceIn >= v).length as Wild;
+export const wildOf = (p: ShotPreview): Wild => FROM.filter((v) => p.chanceIn > p.weak && p.into / (p.chanceIn - p.weak) >= v).length as Wild;
 
 /** Where a perfect one gets to the fence. */
 export function wireSpot(f: Flight): { x: number; y: number; z: number } | null {

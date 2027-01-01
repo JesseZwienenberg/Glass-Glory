@@ -1,23 +1,25 @@
 /**
  * A match that I only watch: the four of a friendly, with the computer in my place as well. Every point comes by from the serve to
- * the last ball, at the speed and from the view that I play with, and one match follows the other until I leave. Nothing is saved.
+ * the last ball, at the speed and from the view that I play with, and one match follows the other until I leave. Something special comes
+ * by once more by itself (Jesse, 1 January), and only once, because nobody is there to press a button. Nothing is saved.
  */
 import { batch, signal } from '@preact/signals';
 import { RIVALS, type Rivals } from '../data/cast.ts';
 import { playPoint } from '../match/auto.ts';
 import type { Film } from '../match/film.ts';
 import { friendly } from '../match/friendly.ts';
+import { momentsOf } from '../match/replay.ts';
 import { endingOf, stakesOf, type Names } from '../match/story.ts';
 import { Match, type MatchSetup } from '../sim/match.ts';
 import { cloneScore, currentServer, type Score } from '../sim/score.ts';
 import type { Director } from '../view/director.ts';
-import { freshEyes, showAgain, type Again } from './again.ts';
+import { freshEyes, showAgain, showMoments, watchWith, type Again } from './again.ts';
 import { pairsFor } from './people.ts';
 import { TEMPOS, settings } from './settings.ts';
 import { ME, castFor, friendlyLevel, goHome, mateOf, myTraits, namesOf, onlyWhoJoins, pick, rivalsOf, screen, theDirector } from './state.ts';
 
-/** They walk to their places, the ball is in play, the point is over, or it is shown once more because I asked for that. */
-export type Stage = 'walk' | 'live' | 'ending' | 'replay';
+/** They walk to their places, the ball is in play, the point is over, something special in it comes by once more, or I look at it again for as long as I want. */
+export type Stage = 'walk' | 'live' | 'ending' | 'encore' | 'replay';
 
 /** Seconds to stay after a point, and after the last one of a match: long enough to read who has won. */
 const LINGER = 1.5;
@@ -165,6 +167,7 @@ export class Exhibition {
       this.caption.value = `${line}.${film.next?.change ? ' You change ends.' : last ? ' The next match starts by itself.' : ''}`;
       this.phase.value = 'ending';
     });
+    this.director.brief = momentsOf(film).length > 0;
   }
 
   /** From now on the score may tell who has won this point. */
@@ -178,9 +181,38 @@ export class Exhibition {
   }
 
   private goOn(): void {
+    if (this.phase.peek() === 'ending' && momentsOf(this.film!).length) {
+      this.encore();
+      return;
+    }
     if (this.match.over) this.done();
     else if (this.director.flows) this.point(true);
     else this.cut(() => this.point(false));
+  }
+
+  /** What was special about this point comes by once more, and then the match goes on. */
+  private encore(): void {
+    this.cut(() => {
+      const { director } = this;
+      const film = this.film!;
+      freshEyes(director);
+      director.on.takes = () => this.stay();
+      showMoments(director, film, momentsOf(film), this.names, (a) => { this.again.value = { ...a, more: this.phase.peek() === 'replay' }; }, true);
+      this.phase.value = 'encore';
+      this.rest(this.paused.peek());
+    });
+  }
+
+  /** Whoever turns the camera of that wants to have a good look: then it is as if I had asked for it. */
+  private stay(): void {
+    watchWith(this.director, { who: 'free', tip: false });
+    if (this.phase.peek() !== 'encore') return;
+    this.director.once = false;
+    this.then = () => this.goOn();
+    batch(() => {
+      this.again.value = { ...this.again.peek(), more: true };
+      this.phase.value = 'replay';
+    });
   }
 
   /** Stands still, or goes on. */
@@ -226,7 +258,8 @@ export class Exhibition {
   askAgain(): void {
     if (!this.seen || !this.asks.peek() || this.phase.peek() === 'replay') return;
     const { t } = this.director;
-    const back = this.phase.peek() === 'ending' ? () => this.goOn() : () => this.cut(() => {
+    const ended = this.phase.peek() === 'ending' || this.phase.peek() === 'encore';
+    const back = ended ? () => this.goOn() : () => this.cut(() => {
       if (t <= 0) {
         this.walk(false);
         return;

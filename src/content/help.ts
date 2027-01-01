@@ -74,7 +74,7 @@ export const HELP: Record<Topic, Help> = {
   match: {
     title: 'How it works',
     entries: [
-      { part: 'court', name: 'Yellow ring', sign: 'ring', text: 'Nine out of ten balls land inside. It grows with power, a hard ball or tired legs.' },
+      { part: 'court', name: 'Yellow ring', sign: 'ring', text: 'Nine out of ten good balls land inside. It grows with power, a hard ball or tired legs.' },
       { part: 'court', name: 'Red stripes', sign: 'out', text: 'What is out. In the ring: too far, or for a serve on into the side fence. On the net: there it may stay in the net, and the brighter, the more often.' },
       { part: 'court', name: 'Yellow arrows on the fence', sign: 'wild', text: 'The fence sends your ball left or right, up or down, and nobody knows which. The more arrows, the further. Now and then it drops straight down.' },
       { part: 'court', needs: 'danger', name: 'Crossed circle', sign: 'cut', text: 'There they get your ball out of the air, at ease. Try another spot or another shot until it is gone.' },
@@ -103,6 +103,7 @@ export const HELP: Record<Topic, Help> = {
       { part: 'match', name: 'The round stick', text: 'Put your thumb on "Look" and move it to turn the camera a little during the rally. Let go and it swings back.' },
       { part: 'match', name: 'When time stands still', text: 'Only when you can hit the ball, and when you serve. The rest of the rally runs on.' },
       { part: 'match', name: 'No time to swing', text: 'A ball from close by can only be blocked, by them and by you. Straight back is safest, another corner is hard. A bandeja or víbora needs time, and a ball that drops.' },
+      { part: 'match', name: 'A difficult ball', text: 'When it goes wrong it is not always out. Often you only just get it back, high over the net or as a short lob, and they can punish that. The same goes for them.' },
       { part: 'match', name: 'Your ball or not', text: 'Whoever can take it best plays it. You both run for your own balls by yourselves.' },
       { part: 'match', needs: 'them', name: 'What they are like', text: 'The menu says what the others are known for, good or bad, as far as you know. Keep the ball away from a "Huge smash".' },
       { part: 'match', name: 'Showing off', text: 'Whoever has very soft hands sometimes plays one through the legs or behind the back, you too. It is only for show: the ball does what you chose.' },
