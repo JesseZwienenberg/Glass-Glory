@@ -71,7 +71,8 @@ describe('a point that is clearly over before the ball is dead', () => {
     for (const level of LEVELS) {
       const share = reels.get(level)!.filter((f) => f.over!.early !== undefined).length / POINTS;
       expect(share, `level ${level}`).toBeGreaterThan(0.01);
-      expect(share, `level ${level}`).toBeLessThan(level < 2 ? 0.45 : 0.25);
+      // Since `Rules.Kept` more points at the lowest levels end with a smash on a weak ball: 53 in 100 at level 0, and 41 before.
+      expect(share, `level ${level}`).toBeLessThan(level < 2 ? 0.65 : 0.25);
     }
     expect(won.length).toBeGreaterThan(30);
     expect(out.length).toBeGreaterThan(15);

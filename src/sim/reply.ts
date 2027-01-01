@@ -128,7 +128,7 @@ const runner: Body = { x: 0, y: 0, vx: 0, vy: 0, delay: 0, tx: 0, ty: 0, since: 
 
 /**
  * Fills `reply` for a shot by `team` from (cx, cy, cz) along `arc` to a landing point at (tx, depth).
- * `top` is topspin in rad/s and `spin` all of it, `loose` is the size of the hitter's spread (see `spreadFactor`), `foes` are the opponents at the moment of the hit. With `ph.outside` they may
+ * `top` is topspin in rad/s and `spin` all of it, `loose` is the size of the hitter's spread (see `spreadFactor`), `lent` how much of `top` came with the ball (`LENT` in `shots.ts`), `foes` are the opponents at the moment of the hit. With `ph.outside` they may
  * run after a ball that leaves over the side.
  */
 export function foreseeReply(
@@ -145,6 +145,7 @@ export function foreseeReply(
   spin: number,
   loose: number,
   ph: Physics,
+  lent = 0,
 ): void {
   const dir = facing(team);
   const first = team === 0 ? 2 : 0;
@@ -213,8 +214,8 @@ export function foreseeReply(
         goes.up = rise;
         const outwards = at < 0 ? -aside : aside;
         // It is one of two things, and on paper the more likely one.
-        flies = climber * hardEnough(ph, ud - HEAVY.drag, outwards, at, HEAVY.room + HEAVY.loose * loose);
-        kicked(ph, climber, flies >= 0.5 ? 1 : 0, ud - HEAVY.drag, outwards, at, goes);
+        flies = climber * hardEnough(ph, ud - HEAVY.drag, outwards, at, HEAVY.room + HEAVY.loose * loose, lent);
+        kicked(ph, climber, flies >= 0.5 ? 1 : 0, ud - HEAVY.drag, outwards, at, goes, lent);
         if (ux !== 0) across = goes.along / ux;
         off = (0.94 * goes.back) / ud;
         rise = goes.up;

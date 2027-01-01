@@ -18,7 +18,7 @@ const LEVELS = [0, 2, 4, 6, 7.6];
 const BAR = Array.from({ length: 21 }, (_, i) => i / 20);
 const smash = (o: Partial<Choice> = {}): Choice => ({ contact: Kind.Overhead, shot: 'smash', risk: 'normal', power: 0, spin: SPINS.smash.usual, tx: 0, ty: 5, px: NaN, py: NaN, ...o });
 
-/** Balls that can be smashed, with the time for a kick or without. */
+/** Balls that can be smashed, with the time for a kick or without. Those with the spin of a boast on them, which makes a kick of everybody a better one, have their own tests: `lent.test.ts`. */
 function* smashes(level: number, rallies: number, kick: boolean, rules?: Rules): Generator<{ r: Rally; at: Choice['contact'] }> {
   for (let seed = 1; seed <= rallies; seed++) {
     const p = (k: number) => makePlayer({ id: `s${seed}-${k}`, rating: level });
@@ -28,7 +28,7 @@ function* smashes(level: number, rallies: number, kick: boolean, rules?: Rules):
     while (!r.over) {
       for (const c of r.contacts) {
         const shots = c.ok ? legalShots(c, r.isReturn).map((s) => s.name) : [];
-        if (shots.includes('smash') && shots.includes('kick') === kick) yield { r, at: c.kind };
+        if (shots.includes('smash') && shots.includes('kick') === kick && !c.lent) yield { r, at: c.kind };
       }
       r.play(decide(r, newChoice()));
     }
@@ -218,7 +218,8 @@ test('says that a kick can also come home, to strong players close to the net wh
   // From around the service line it does for some of them since `Rules.Returns`, and it was 5 in 100.
   expect(share(0, 6.5, 9)).toBeLessThan(0.5);
   expect(share(2, 6.5, 9)).toBeLessThan(0.1);
-  expect(share(5, 1.5, 9)).toBeLessThan(0.03);
+  // A few more of theirs are really close to the net since `Rules.Kept`: 3 in 100.
+  expect(share(5, 1.5, 9)).toBeLessThan(0.05);
   expect(smashSays(KICK, 1, 1, 'could')).toContain('home hard through the middle');
   expect(smashSays(KICK, 1, 0.2, 'could')).toContain('too little spin yet');
   expect(smashSays(KICK, 1, 1, 'does')).toContain('It flies home');
