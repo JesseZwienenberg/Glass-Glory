@@ -89,7 +89,8 @@ describe('a smash that is brought back', () => {
   });
 
   test('takes a master: from halfway up the court it stays out of reach for a level 3, and for a level 5 from anywhere', () => {
-    expect(share(between(smashes(3, 300), 5, 7), (s) => s.home)).toBeLessThan(0.12);
+    // 9 in 100 over 4,000 points.
+    expect(share(between(smashes(3, 1000), 5, 7), (s) => s.home)).toBeLessThan(0.12);
     expect(share(between(smashes(5, 300), 2, 7), (s) => s.home)).toBeLessThan(0.06);
   });
 
@@ -182,8 +183,9 @@ test('in the picture nobody puts an arm up for one that flies home over them: th
 test('when both have run in for one that comes home, one goes for it and the other stops beside them', () => {
   let both = 0;
   const [a, b] = [{ x: 0, y: 0, vx: 0, vy: 0 }, { x: 0, y: 0, vx: 0, vy: 0 }];
+  // Since `Rules.Rushes` only one of them runs in.
   for (let seed = 1; seed <= 4000 && both < 8; seed++) {
-    const r = new Rally(context(seed, 0, NOW)).start(seed, seed % 4, seed % 2 === 0);
+    const r = new Rally(context(seed, 0, Rules.Fakes)).start(seed, seed % 4, seed % 2 === 0);
     r.history = [];
     const film = newFilm(r);
     while (!r.over) shoot(film, r, { ...decide(r, newChoice()) });

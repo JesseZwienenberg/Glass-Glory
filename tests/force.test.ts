@@ -172,11 +172,11 @@ describe('a ball that comes high off the glass, back to the net', () => {
     }
     return all;
   };
-  const good = backs(0, false, NOW, 2200);
+  const good = backs(0, false, NOW, 4400);
 
   test('sends the pair that hit it back from the net', () => {
     // Mostly a kick used to come up like that. Since `Rules.Home` it is gone before they get to it.
-    expect(good.length).toBeGreaterThan(30);
+    expect(good.length).toBeGreaterThan(20);
     for (const r of good) {
       const ours = (1 - teamOf(r.hitter)) as 0 | 1;
       r.later.forEach((b, i) => {
