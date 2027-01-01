@@ -94,9 +94,9 @@ function listed(list: readonly Pro[], woman: boolean): Known[] {
 
 const MEN: readonly Pro[] = [
   { id: 'arturo-coello', points: 19720, fit: -5, first: 'Arturo', last: 'Coello', side: 'right', leftHanded: true, partner: 'agustin-tapia', traits: ['smasher', 'poacher', 'hardHitter', 'tapOutMerchant', 'iceCold'],
-    line: 'Left arm, long reach, and the whole middle is his.', stats: { smash: 97, kick: 96, volley: 95, power: 96, chiquita: 88, speed: 95 } },
+    line: 'Left arm, long reach, and the whole middle is his.', stats: { smash: 97, kick: 96, volley: 95, power: 96, reading: 98, blocking: 97, speed: 97, chiquita: 88 } },
   { id: 'agustin-tapia', points: 19720, fit: -4.93, first: 'Agustín', last: 'Tapia', side: 'left', leftHanded: false, partner: 'arturo-coello', traits: ['flair', 'glassWhisperer', 'dropshotKing', 'smasher', 'escapeArtist'],
-    line: 'They call him the Mozart of Catamarca, and he improvises.', stats: { touch: 98, vibora: 96, bajada: 94, drop: 94, smash: 92, backhand: 92, volley: 90, speed: 90, reading: 90, return: 89, lob: 88, blocking: 86, forehand: 86, beforeGlass: 86, composure: 86, serve: 85, stamina: 83, bandeja: 85 } },
+    line: 'They call him the Mozart of Catamarca, and he improvises.', stats: { touch: 98, vibora: 96, bajada: 94, drop: 94, smash: 92, backhand: 92, volley: 92, speed: 92, reading: 92, return: 92, lob: 92, blocking: 91, forehand: 91, beforeGlass: 91, composure: 91, serve: 90, stamina: 88, bandeja: 90 } },
   { id: 'alejandro-galan', points: 12580, fit: 0.59, first: 'Alejandro', last: 'Galán', side: 'left', leftHanded: false, partner: 'federico-chingotto', traits: ['smasher', 'quick', 'flair', 'lobHunter', 'aggressive'],
     line: 'An athlete who can finish a point from anywhere.', stats: { stamina: 96, smash: 95, vibora: 94, volley: 92, speed: 87, bajada: 81, backhand: 77, bandeja: 76, touch: 76, forehand: 76, offGlass: 75, lob: 75, serve: 74, return: 74, rulo: 74, beforeGlass: 72, chiquita: 71, drop: 71 } },
   { id: 'federico-chingotto', points: 12580, fit: -5, first: 'Federico', last: 'Chingotto', side: 'right', leftHanded: false, partner: 'alejandro-galan', traits: ['wall', 'quick', 'lobber', 'chiquitaArtist', 'escapeArtist'],
@@ -105,7 +105,7 @@ const MEN: readonly Pro[] = [
     line: 'The Wolf turns your best lob into his attack.', stats: { bajada: 95, volley: 94, smash: 94, power: 93, blocking: 92, lob: 84 } },
   { id: 'leandro-augsburger', points: 9430, fit: -3.17, first: 'Leandro', last: 'Augsburger', side: 'left', leftHanded: false, partner: 'juan-lebron', traits: ['smasher', 'lobHunter', 'hardHitter', 'aggressive', 'tapOutMerchant'],
     line: 'Perhaps the hardest smash there is.', stats: { smash: 98, kick: 97, power: 97, choice: 78, return: 82 } },
-  { id: 'franco-stupaczuk', points: 5800, fit: -1.1, first: 'Franco', last: 'Stupaczuk', side: 'left', leftHanded: false, partner: 'jon-sanz', traits: ['escapeArtist', 'counterpuncher', 'quick', 'flair'],
+  { id: 'franco-stupaczuk', points: 5800, fit: -0.8, first: 'Franco', last: 'Stupaczuk', side: 'left', leftHanded: false, partner: 'jon-sanz', traits: ['escapeArtist', 'counterpuncher', 'quick', 'flair'],
     line: 'Runs for everything, and answers with a rulo.', stats: { stamina: 95, rulo: 94, smashDefence: 92, vibora: 90, blocking: 82, bajada: 78, smash: 78, forehand: 77, backhand: 76 } },
   { id: 'miguel-yanguas', points: 4860, fit: 0.34, first: 'Mike', last: 'Yanguas', side: 'right', leftHanded: false, traits: ['counterpuncher', 'poacher', 'tapOutMerchant'],
     line: 'Nearly two metres of patience, until you give him one at the net.', stats: { volley: 91, consistency: 90, stamina: 91, blocking: 90, smashDefence: 76, drop: 74, forehand: 75 } },
