@@ -107,7 +107,7 @@ describe('a smash that nobody gets to', () => {
   const l = {} as Launch;
   const v = {} as Launch;
   const f = new Flight();
-  const wide: Spread = { speed: 0, lift: 0, aim: 0, spin: 0, dip: 0, most: Infinity };
+  const wide: Spread = { speed: 0, lift: 0, aim: 0, spin: 0, dip: 0, most: Infinity, tops: Infinity };
   const DIR = facing(0);
   /**
    * The share of tries that come back over the net and that leave over the side, each hit in the best way there is for it, from this
@@ -223,7 +223,8 @@ describe('a hard ball that is not left for the glass', () => {
       const p = average(level);
       const more = (shot: Shot): number => wide(p, shot, 0, hard) / wide(p, shot, 0, soft);
       // Whoever sees it coming all the way guides it back a good deal better: see `CRAFT.seen`.
-      expect(more('volley'), `${level}`).toBeGreaterThan(1.3);
+      // And since `Rules.Surer` a level 0 gives it height instead, see `CALM`.
+      expect(more('volley'), `${level}`).toBeGreaterThan(level ? 1.3 : 1.2);
       expect(more('lob'), `${level}`).toBeGreaterThan(1.4 * more('volley'));
     }
   });
