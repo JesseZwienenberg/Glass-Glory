@@ -662,6 +662,8 @@ export class Puppet {
   sinking = 0;
   /** For every ball that is close: how much further than by themselves the hips go to it at the hit, and how the back bends. */
   goes: Reaching[] = [];
+  /** How much further they went for the ball at the last hit than they had seen coming. */
+  readonly short = { x: 0, y: 0, z: 0 };
   /** Swing the pose was heading for, so a change of plan blends instead of jumping. */
   heading = '';
   from: Key | null = null;
@@ -742,6 +744,7 @@ export class Puppet {
     this.last = null;
     this.settle = 0;
     this.goes = [];
+    Object.assign(this.short, { x: 0, y: 0, z: 0 });
     this.holds.fill(null);
     this.behind = 0;
     this.cradle = null;

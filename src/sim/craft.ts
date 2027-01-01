@@ -192,9 +192,11 @@ export const Rules = {
   Planted: 80,
   /** A víbora across the court goes to another spot every time: see `VARIED`. */
   Varied: 81,
+  /** Whoever runs out of the court after a ball runs harder than anywhere on it: see `OUT_THERE` in `movement.ts`. */
+  Sprints: 82,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
-export const NOW: Rules = Rules.Varied;
+export const NOW: Rules = Rules.Sprints;
 
 /** The average attribute of a level 8 and of the very best, a level 0. */
 const NOVICE = 41;
