@@ -84,25 +84,34 @@ export function plunge(d: Dive, at: P3, hit: number, start: Going, from: number)
 export interface Plunging {
   /** From 0 to 1: how much of the body does this, and of the legs. And how much the racket is at the ball. */
   much: number; legs: number; hits: number;
-  hips: number;
+  /** At the hit the arm and the racket are one line to the ball. Otherwise the racket points to it as in `d`. */
+  straight: boolean;
+  /** From 0 to 1: how much all of this still lies along that way, and doesn't turn along with the body yet. */
+  stays: number;
+  hips: number; aside: number;
   /** How far the hips are ahead of where they go (`slides`), because this body is shorter or longer than that from the racket to the hips. */
   ahead: number;
   /** How much further than at the hit they are. */
   goes: number;
   /** How far the hips and the chest lean over, how far the body rolls around its own length to the side of the free hand, and how far the head does. */
   pelvis: number; chest: number; rolls: number; nods: number;
-  /** The hand with the racket, which way that points and how flat it lies, and the free hand. */
-  r: P3; d: P3; flat: number; l: P3;
+  /** How far the hips and the chest turn to the side of the free hand, and how far both lean to that of the racket. */
+  turns: readonly [number, number]; tilt: number;
+  /** The hand with the racket, which way that points, which way its face does and how much that matters, and the free hand. And which way the elbows point. */
+  r: P3; d: P3; face: P3; flat: number; l: P3; elbow: P3; bow: P3;
   /** The ankles, how far the heels are up, and how high the knees point: the one on the side of the free hand first. */
   feet: [Ankle, Ankle];
+  /** Where the middle of the racket is at the hit when nothing is off, and which way the racket points then, if it isn't `straight`. */
+  ball?: P3; hit?: P3;
 }
-interface Ankle extends P3 { roll: number; knee: number }
+/** `out`: how far the knee and the toes point to the side. */
+export interface Ankle extends P3 { roll: number; knee: number; out: number }
 
 /**
  * `u`, hips, pelvis, chest, rolls, nods, hand with the racket (3), racket (3), flat, free hand (3), then for both legs the ankle (3), how far its heel is up and how high the knee points. From the sixth one on they
  * are on the floor, and hands and feet stay where they are when the hips go on: there `z` counts from where the hips were when they lay still.
  */
-type Frame = readonly number[];
+export type Frame = readonly number[];
 const ON_FLOOR = 0.56;
 function framesFor(y: number): Frame[] {
   const high = highOf(y);
@@ -131,7 +140,7 @@ const SWEET = 0.27;
 const LIES = 0.16;
 
 /** One number at `u`, without going past the one before or after it. */
-function along(f: readonly Frame[], i: number, n: number, u: number): number {
+export function along(f: readonly Frame[], i: number, n: number, u: number): number {
   const slope = (k: number): number => (f[k + 1]![n]! - f[k]![n]!) / (f[k + 1]![0]! - f[k]![0]!);
   const at = (k: number): number => {
     if (k <= 0 || k >= f.length - 1) return 0;
@@ -159,7 +168,7 @@ export function plunging({ room }: Dive, y: number, u: number, far: number, { s,
   const v = (n: number): number => along(f, i, n, u);
   const moved = smooth((u - ON_FLOOR) / 0.05) * (far / s + FAR.lies);
   const at = (n: number): P3 => ({ x: v(n) * s, y: v(n + 1) * s, z: (v(n + 2) - moved) * s });
-  const foot = (n: number): Ankle => ({ ...at(n), roll: v(n + 3), knee: v(n + 4) });
+  const foot = (n: number): Ankle => ({ ...at(n), roll: v(n + 3), knee: v(n + 4), out: 0 });
   const off = landsAt(y / s) - FLIES;
   const shoulder = back * Math.cos(f[2]![3]!) + f[2]![1]! * s;
   const longer = Math.sqrt(Math.max(0.1, arm ** 2 - (y - shoulder) ** 2)) + back - FAR.hits;
@@ -173,7 +182,7 @@ export function plunging({ room }: Dive, y: number, u: number, far: number, { s,
   r.x -= 0.5 * pulls;
   return {
     much: smooth((u - SEEN.from) / (off - SEEN.from)) * (1 - smooth((u - 1.34) / (SEEN.to - 1.34))), legs: smooth((u - off + 0.12) / 0.21) * (1 - smooth((u - 1.24) / 0.2)),
-    hits: smooth(1.5 - Math.abs(u) / 0.05), hips: v(1) * s, ahead, goes: slides(y, u) + FAR.hits, pelvis: v(2), chest: v(3), rolls: v(4), nods: v(5), r, d, flat: v(12), l: at(13), feet: [foot(16), foot(21)],
+    hits: smooth(1.5 - Math.abs(u) / 0.05), straight: true, stays: 1 - smooth((u - 1.2) / 0.15), hips: v(1) * s, aside: 0, ahead, goes: slides(y, u) + FAR.hits, pelvis: v(2), chest: v(3), rolls: v(4), nods: v(5), turns: [0, 0], tilt: 0, r, d, face: { x: 0, y: 1, z: 0 }, flat: v(12), l: at(13), elbow: { x: -1, y: 0.35, z: -0.35 }, bow: { x: 1, y: 0.35, z: -0.35 }, feet: [foot(16), foot(21)],
   };
 }
 

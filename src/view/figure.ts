@@ -39,7 +39,7 @@ export interface Look {
   face?: string | undefined;
   /** Which of the two bodies. Without it the rest of the look decides. */
   woman?: boolean | undefined;
-  beard?: boolean; headband?: string | undefined; cap?: string | undefined; /** Worn backwards. */ capBack?: boolean | undefined; skirt?: boolean;
+  beard?: boolean; headband?: string | undefined; /** Worn with the peak to the back, by everybody. */ cap?: string | undefined; skirt?: boolean;
   /** Without a colour it is that of the hair. */
   facial?: Facial | undefined; facialColor?: string | undefined; glasses?: Glasses | undefined; /** Where there is one. */ tattoo?: 'neck' | undefined;
   shirt: string; trim: string; shorts: string; socks: string; shoes: string; collar?: string;
@@ -294,16 +294,16 @@ class Head {
 }
 
 
-/** The plane of a headband or the edge of a cap: higher in front than at the back. */
+/** The plane of a headband: higher in front than at the back. */
 const TILT = 0.13;
 
 /** Puts a headband or a cap on a head. The result pushes hair under it. */
-function headwear(b: Builder, head: Head, color: string, cap: boolean, back: boolean, eyeY: number): (p: THREE.Vector3, loose: boolean) => void {
+function headwear(b: Builder, head: Head, color: string, cap: boolean, eyeY: number): (p: THREE.Vector3, loose: boolean) => void {
   const c = new THREE.Color(color);
   const m = head.middle;
   const n = 32;
   const base = eyeY - m.y + (cap ? 0.052 : 0.05);
-  const plane = (d: THREE.Vector3): number => (back ? base - 0.004 + 0.24 * (d.z - 0.09) : base + TILT * (d.z - 0.09));
+  const plane = (d: THREE.Vector3): number => (cap ? base - 0.004 + 0.24 * (d.z - 0.09) : base + TILT * (d.z - 0.09));
   const at = (a: number, up: number, more: number): THREE.Vector3 => {
     // From the middle of the head to a place `up` above the plane.
     const d = V(Math.sin(a), 0, Math.cos(a));
@@ -326,50 +326,18 @@ function headwear(b: Builder, head: Head, color: string, cap: boolean, back: boo
       if (far > most) p.copy(m).addScaledVector(d, most / far);
     };
   }
-  if (back) return backwards(b, head, c, at, plane);
-  const rows: number[][] = [];
-  const top = 9;
-  for (let r = 0; r <= top; r++) {
-    const e = (r / top) * (Math.PI / 2);
-    rows.push(Array.from({ length: n }, (_, i) => {
-      const a = (i / n) * Math.PI * 2;
-      const low = at(a, 0, 0).sub(m).normalize();
-      const d = low.lerp(V(0, 1, -0.12).normalize(), Math.sin(e) ** 1.15).normalize();
-      const p = d.clone().multiplyScalar(head.far(d) + 0.009 + 0.006 * Math.sin(2 * e)).add(m);
-      return b.vert(p.x, p.y, p.z, c, B.head, 0.85);
-    }));
-  }
-  b.skin(rows);
-  // The brim: a curved plate in front, a top and an under side.
-  for (const side of [1, -1]) {
-    const brim: number[][] = [];
-    for (let r = 0; r <= 4; r++) {
-      brim.push(Array.from({ length: 13 }, (_, i) => {
-        const q = (i / 12) * 2 - 1;
-        const p = at(q * 0.88, 0.005, 0.0085);
-        const out = (r / 4) * 0.075 * Math.sqrt(Math.max(0, 1 - Math.abs(q) ** 2.6));
-        return b.vert(p.x * (1 + out * 0.6), p.y - out * 0.22 - Math.abs(q) ** 2 * out * 0.35 - (side < 0 ? 0.003 : 0), p.z + out, c, B.head, 0.85);
-      }));
-    }
-    b.skin(side > 0 ? brim : brim.reverse(), false);
-  }
-  return (p) => {
-    const d = p.clone().sub(m);
-    const above = clamp((d.y - plane(d) + 0.012) / 0.02, 0, 1);
-    if (above <= 0) return;
-    const far = d.length();
-    const most = head.far(d.clone().normalize()) + 0.002;
-    if (far > most) p.copy(m).addScaledVector(d, (far + (most - far) * above) / far);
-  };
+  return backwards(b, head, c, at, plane);
 }
 
 /** Half of the opening above the strap of a cap, around the head and up. */
 const GAP = { wide: 0.43, high: 0.5 };
+/** The peak of a cap: half of how far it goes around the head, how long it is and how much it falls on its way out. */
+const PEAK = { wide: 0.88, long: 0.072, falls: 0.62 };
 
 /** A cap worn backwards: the strap over the forehead with an opening above it where hair comes out, and the brim in the neck. */
 function backwards(b: Builder, head: Head, c: THREE.Color, at: (a: number, up: number, more: number) => THREE.Vector3, plane: (d: THREE.Vector3) => number): (p: THREE.Vector3, loose: boolean) => void {
   const m = head.middle;
-  const n = 48, top = 9;
+  const n = 44, top = 9;
   const shell = (a: number, up: number, more: number): THREE.Vector3 => {
     const e = Math.max(0, up);
     const d = at(a, 0, 0).sub(m).normalize().lerp(V(0, 1, -0.12).normalize(), Math.sin(e) ** 1.15).normalize();
@@ -394,9 +362,9 @@ function backwards(b: Builder, head: Head, c: THREE.Color, at: (a: number, up: n
   for (const side of [1, -1]) {
     const brim = Array.from({ length: 5 }, (_, r) => Array.from({ length: 13 }, (_, i) => {
       const q = (i / 12) * 2 - 1;
-      const p = at(Math.PI + q * 0.88, 0.004, 0.009);
-      const out = (r / 4) * 0.072 * Math.sqrt(Math.max(0, 1 - Math.abs(q) ** 2.6));
-      return b.vert(p.x * (1 + out * 0.6), p.y - out * 0.62 - q * q * out * 0.35 - (side < 0 ? 0.003 : 0), p.z - out, c, B.head, 0.85);
+      const p = at(Math.PI + q * PEAK.wide, 0.004, 0.009);
+      const out = (r / 4) * PEAK.long * Math.sqrt(Math.max(0, 1 - Math.abs(q) ** 2.6));
+      return b.vert(p.x * (1 + out * 0.6), p.y - out * PEAK.falls - q * q * out * 0.35 - (side < 0 ? 0.003 : 0), p.z - out, c, B.head, 0.85);
     }));
     b.skin(side > 0 ? brim : brim.reverse(), false);
   }
@@ -409,6 +377,28 @@ function backwards(b: Builder, head: Head, c: THREE.Color, at: (a: number, up: n
     const most = skull + (off > 0.008 && open > 0 ? 0.002 + 0.016 * Math.min(1, 2 * open) : loose && off <= 0.006 ? -0.014 : 0.002);
     const much = loose ? 1 : clamp((off + 0.03) / 0.024, 0, 1);
     if (far > most && much > 0) p.copy(m).addScaledVector(d, (far + (most - far) * much) / far);
+    // A ponytail or thick hair goes down under the peak instead of through it: nothing above it sticks out further, and nothing is between the peak and the cap.
+    const q = (Math.abs(a) - Math.PI) / PEAK.wide, side = Math.sign(a) || 1;
+    if (q < -1.05) return;
+    const rim = at(side * (Math.PI + Math.max(-1, q) * PEAK.wide), 0.004, 0.009);
+    const across = Math.hypot(p.x - m.x, p.z - m.z), start = Math.hypot(rim.x - m.x, rim.z - m.z);
+    const long = PEAK.long * Math.sqrt(Math.max(0, 1 - Math.abs(q) ** 2.6));
+    const under = (out: number): number => rim.y - out * PEAK.falls - q * q * out * 0.35 - 0.012;
+    const edge = under(long);
+    let out = across - start;
+    if (out <= 0) {
+      // What stuck out from under the cap starts below the peak too, or the hair in between would cross it.
+      if (far > skull + 0.012 && p.y > rim.y - 0.014) p.y = rim.y - 0.014;
+      return;
+    }
+    const room = long * 0.65 + Math.max(0, edge - p.y) * 0.8;
+    if (out > room) {
+      const k = (start + room) / across;
+      p.x = m.x + (p.x - m.x) * k;
+      p.z = m.z + (p.z - m.z) * k;
+      out = room;
+    }
+    p.y = Math.min(p.y, under(Math.min(out, long)));
   };
 }
 
@@ -511,7 +501,7 @@ export function buildFigure(look: Look, left = false): Figure {
   extra.racket(RACKET, look.racket, look.racketFace, look.shape ?? 'allround');
   const head = names.at(-1)!;
   if (look.cap || look.headband) {
-    const press = headwear(extra, new Head(skull(), eyeY, rest.crown!.y), (look.cap ?? look.headband)!, look.cap !== undefined, !!look.capBack, eyeY);
+    const press = headwear(extra, new Head(skull(), eyeY, rest.crown!.y), (look.cap ?? look.headband)!, look.cap !== undefined, eyeY);
     const [a, b] = range(head);
     for (let i = a; i < b; i++) {
       if (from.fade[src[i]!] === EYE) continue;

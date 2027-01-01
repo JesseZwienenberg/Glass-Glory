@@ -6,8 +6,8 @@
 import * as THREE from 'three';
 import { GATE, HALF_LENGTH, HALF_WIDTH, netHeight } from '../sim/court.ts';
 import { diveSteps, plunging } from './dive.ts';
-import { OVER_IT, STRADDLES, astride, givesWay, straddles, type Parts } from './dodge.ts';
-import { goesAround, moveFeet, type Coming, type Dancing, type Hip, type Place } from './feet.ts';
+import { STRADDLES, astride, givesWay, straddles, type Parts } from './dodge.ts';
+import { goesAround, moveFeet, stand, type Coming, type Foot, type Dancing, type Hip, type Place } from './feet.ts';
 import { B, holds, inside, orient, other, type Dims, type Figure, type Joints } from './figure.ts';
 import type { Grip } from './handing.ts';
 import type { Technique } from './pickup.ts';
@@ -17,10 +17,11 @@ import { ABOVE, AWAY, COILED, WAITS, waitsFor, DOWN, OVER, CARRIED, CARRY, NECK,
 import { clapAt, fistAt } from './five.ts';
 import { CHOPPED, chopFor, hurried, hurryFor, punchFor, punches, volleyOf } from './punch.ts';
 import { TAPPED, giveAt } from './netting.ts';
-import { baseYaw, mix, smooth, wrap, type P2, type P3 } from './space.ts';
+import { baseYaw, looks as looksTo, mix, smooth, wrap, type P2, type P3 } from './space.ts';
 import { ALERT, BOTH, PRO, SERVER, dip } from './strokes.ts';
 import { LASTS, goingOf, momentOf, muchOf, paceOf, startOf, type Going, type Landing, type Moment } from './take.ts';
 import { TAKES } from './takes.ts';
+import { SWEET, TOES_OUT, between, goesBetween, type Between } from './tweener.ts';
 
 const V = (x = 0, y = 0, z = 0): THREE.Vector3 => new THREE.Vector3(x, y, z);
 const M = (): THREE.Matrix4 => new THREE.Matrix4();
@@ -303,6 +304,8 @@ const SPARES = 0.7;
 const LEVEL = 0.6;
 /** How high a knee and an elbow are that are on the floor, in metres for somebody of 1.8 m. */
 const KNEELS = 0.055;
+/** And an ankle of a foot that has just left it. */
+const IN_AIR = 0.115;
 const LEANS = 0.04;
 /** Keeps a knee or an elbow between `from` and `to` out of the floor, `least` metres up: it goes out to its own side as far as it has to. Changes `pole` and `mid` when that is so. */
 function offFloor(from: THREE.Vector3, to: THREE.Vector3, upper: number, lower: number, pole: THREE.Vector3, mid: THREE.Vector3, least: number, side: number): boolean {
@@ -740,8 +743,8 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
   /** The hit before this one. */
   let earlier = -Infinity;
   for (const s of a.swings) {
-    // What a dive looks like is all in `dive.ts`.
-    if (s.dive) continue;
+    // What a dive looks like is all in `dive.ts`, and a ball between their own legs in `tweener.ts`.
+    if (s.dive || goesBetween(s)) continue;
     const u = t - s.t;
     const name = `${s.kind}${s.t.toFixed(2)}`;
     // In a quick exchange the next stroke waits until this one is through the ball.
@@ -1115,22 +1118,29 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
   rot.spine.makeRotationFromQuaternion(tmp.q.setFromRotationMatrix(rot.pelvis).slerp(tmp.r.setFromRotationMatrix(rot.chest), 0.5));
 
   // Whoever throws themselves at a ball does nothing else. All of that lies along the way of the dive, however the body was turned for it.
-  const thrown = a.swings.find((s) => s.dive && Math.abs(t - s.t) < 2);
-  const [wayX, wayZ] = thrown ? toLocal(thrown.dive!.to.x, thrown.dive!.to.z) : [0, 1];
-  const plunge = thrown ? plunging(thrown.dive!, thrown.at.y, t - thrown.t, (a.x - thrown.at.x) * thrown.dive!.to.x + (a.z - thrown.at.z) * thrown.dive!.to.z, { s: D.s, arm: (D.upper + D.fore) * 0.985 + D.fist + D.sweet, back: D.shoulderY - D.hipY }) : null;
+  // The same for whoever hits it between their own legs, along the way that they face then.
+  const whole = a.swings.reduce<Swing | undefined>((near, s) => ((s.dive || goesBetween(s)) && Math.abs(t - s.t) < Math.abs(t - (near?.t ?? t + 2)) ? s : near), undefined);
+  const [thrown, through] = whole?.dive ? [whole, undefined] : [undefined, whole];
+  const faced = through && { x: 0, z: looksTo(p.seat) * (AWAY.has(through.kind) ? -1 : 1) };
+  const [wayX, wayZ] = thrown ? toLocal(thrown.dive!.to.x, thrown.dive!.to.z) : faced ? toLocal(faced.x, faced.z) : [0, 1];
+  /** Where they stand for it, and something in the scene as seen along that way: to the side of the free hand, and ahead. */
+  const stood = through && stanceFor(p.seat, p.left, through, a.skill);
+  const alongIt = (x: number, z: number): P2 => ({ x: faced!.z * hand * x, z: faced!.z * z });
+  const plunge = thrown ? plunging(thrown.dive!, thrown.at.y, t - thrown.t, (a.x - thrown.at.x) * thrown.dive!.to.x + (a.z - thrown.at.z) * thrown.dive!.to.z, { s: D.s, arm: (D.upper + D.fore) * 0.985 + D.fist + D.sweet, back: D.shoulderY - D.hipY })
+    : through ? between(through.kind as Between, through.at.y, t - through.t, through.since ?? 9, alongIt(a.x - stood!.x, a.z - stood!.z), alongIt(a.vx, a.vz), D.s) : null;
   const flies = plunge?.much ?? 0;
   /** From there to the body. Once they are up it turns along with them, and only the feet stay where they are. */
   const lies = Math.atan2(wayX, wayZ);
-  const lying = M().makeRotationY(lies * (thrown ? 1 - smooth((t - thrown.t - 1.2) / 0.15) : 1));
+  const lying = M().makeRotationY(lies * (plunge?.stays ?? 1));
   const onFloor = M().makeRotationY(lies);
   const thereAt = (at: P3, out: THREE.Vector3): THREE.Vector3 => out.set(at.x, at.y, at.z).applyMatrix4(lying);
   if (plunge && flies > 0) {
-    for (const [r, over, rolls] of [[rot.pelvis, plunge.pelvis, 0.4 * plunge.rolls], [rot.chest, plunge.chest, plunge.rolls]] as const) {
-      const to = tmp.q.setFromRotationMatrix(tmp.m.copy(lying).multiply(M().makeRotationX(over)).multiply(M().makeRotationY(rolls)));
+    for (const [r, over, rolls, turns, tilts] of [[rot.pelvis, plunge.pelvis, 0.4 * plunge.rolls, plunge.turns[0], 0.5 * plunge.tilt], [rot.chest, plunge.chest, plunge.rolls, plunge.turns[1], plunge.tilt]] as const) {
+      const to = tmp.q.setFromRotationMatrix(tmp.m.copy(lying).multiply(M().makeRotationFromEuler(euler.set(over, turns, tilts, 'YXZ'))).multiply(M().makeRotationY(rolls)));
       r.makeRotationFromQuaternion(tmp.r.setFromRotationMatrix(r).slerp(to, flies));
     }
     rot.spine.makeRotationFromQuaternion(tmp.q.setFromRotationMatrix(rot.pelvis).slerp(tmp.r.setFromRotationMatrix(rot.chest), 0.5));
-    j.hips.lerp(tmp.a.set(0, plunge.hips, plunge.ahead).applyMatrix4(lying), flies);
+    j.hips.lerp(tmp.a.set(plunge.aside, plunge.hips, plunge.ahead).applyMatrix4(lying), flies);
   }
 
   const set = (bone: number, m: THREE.Matrix4): void => {
@@ -1277,9 +1287,44 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
   if (plunge && flies > 0) {
     j.handR.lerp(thereAt(plunge.r, tmp.a), flies);
     j.handL.lerp(thereAt(plunge.l, tmp.a), flies);
-    tmp.q.setFromUnitVectors(j.dir.normalize(), thereAt(plunge.d, tmp.a).normalize());
-    j.dir.applyQuaternion(tmp.r.identity().slerp(tmp.q, flies));
-    if (plunge.hits > 0) {
+    // For a ball between the legs the racket sets off from where it is when they begin, whatever it would do in the run: that can flip over.
+    if (through && t < through.t) {
+      if (p.setsOff?.t !== through.t) {
+        const [wx, wz] = toWorld(j.dir.x, j.dir.z);
+        p.setsOff = { t: through.t, d: { x: wx, y: j.dir.y, z: wz } };
+      }
+      const { x, y, z } = p.setsOff.d;
+      const [lx, lz] = toLocal(x, z);
+      j.dir.set(lx, y, lz);
+    }
+    const [is, goes] = [j.dir.normalize().clone(), thereAt(plunge.d, V()).normalize()];
+    /** From one way to another, as far as `flies`. */
+    const turned = (from: THREE.Vector3, to: THREE.Vector3): THREE.Vector3 => from.clone().applyQuaternion(tmp.r.identity().slerp(tmp.q.setFromUnitVectors(from, to), flies));
+    // When that is nearly all the way around, the racket goes by way of the front, on its own side.
+    const by = V().addVectors(is, goes);
+    const far = plunge.straight ? 0 : smooth((1 - by.length()) / 0.8);
+    if (far > 0 && flies < 1) {
+      by.addScaledVector(tmp.a.set(-0.6, 0, 0.8).applyMatrix4(lying), far).normalize();
+      j.dir.copy(turned(turned(is, by), turned(by, goes)));
+    } else j.dir.copy(turned(is, goes));
+    if (!plunge.straight) {
+      if (plunge.hits > 0) {
+        // The ball is never quite where it usually is.
+        const [x, z] = toLocal(through!.at.x - a.x + a.vx * (t - through!.t), through!.at.z - a.z + a.vz * (t - through!.t));
+        j.handR.addScaledVector(tmp.b.set(x, through!.at.y, z).sub(thereAt(plunge.ball!, tmp.a)).addScaledVector(thereAt(plunge.hit!, tmp.a).normalize(), SWEET * D.s - D.sweet), plunge.hits * flies);
+      }
+      // What the arm is short the back bends further for, and then the knees.
+      const arm = (D.upper + D.fore) * 0.985 + D.fist * 0.7;
+      for (let i = 0; i < 6; i++) {
+        shoulderOf(-1, j.handR, j.shR);
+        const d = tmp.b.subVectors(j.handR, j.shR);
+        const short = (d.length() - arm) * flies;
+        if (short < 0.002) break;
+        hips.addScaledVector(d.normalize(), short * 0.6);
+        bow(V().crossVectors(V().subVectors(j.shR, waist), d).normalize().multiplyScalar(short));
+        trunk();
+      }
+    } else if (plunge.hits > 0) {
       // At the hit arm and racket are one line from the shoulder to the ball, and what they are short the whole body flies further.
       const ball = V(...local(thrown!.at)).add(tmp.a.set(0, 0, plunge.goes).applyMatrix4(lying));
       const arm = (D.upper + D.fore) * 0.985 + D.fist;
@@ -1441,7 +1486,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
   const keeps = (h: THREE.Vector3, grip: THREE.Vector3): void => {
     const { is, by } = p.kept;
     const wants = { x: 0, z: 0 };
-    if (a.does && !a.out) {
+    if ((a.does || (through && plunge)) && !a.out) {
       /** How much further away it has to be from what is `far` away. */
       const back = (far: number): number => (far < KEEPS.from ? KEEPS.from * Math.exp(far / KEEPS.from - 1) - far : 0);
       for (const u of RACKET) {
@@ -1518,7 +1563,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
     j.pole.set(...(key.elbow ?? ELBOW)).add(tmp.a.set(0, 0.75 * over, -0.2 * over)).applyMatrix4(tmp.m.copy(rot.chest));
     if (pumpR > 0) j.pole.normalize().lerp(j.swayR, pumpR);
   }
-  if (flies > 0) j.pole.normalize().lerp(tmp.a.set(-1, 0.35, -0.35).applyMatrix4(lying), flies);
+  if (flies > 0) j.pole.normalize().lerp(thereAt(plunge!.elbow, tmp.a), flies);
   j.fist.copy(j.handR);
   let wrist = wristOf(j.fist, j.shR, j.pole, D.fist, j.handR, HELD, p.holds[3]!);
   // What they went further a moment ago goes away bit by bit, also right after the hit.
@@ -1628,7 +1673,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
   if (act?.face) j.front.lerp(tmp.a.set(...act.face).applyMatrix4(rot.chest), passes);
   if (act?.roll) j.front.applyAxisAngle(j.dir, act.roll);
   if (key.flat) j.front.lerp(tmp.a.set(0, 1, 0), key.flat);
-  if (plunge && flies > 0) j.front.lerp(tmp.a.set(0, 1, 0), plunge.flat * flies);
+  if (plunge && flies > 0) j.front.lerp(thereAt(plunge.face, tmp.a), plunge.flat * flies);
   if (lifts && scoops > 0) {
     const [x, z] = toLocal(lifts.face.x, lifts.face.z);
     const face = tmp.a.set(x, lifts.face.y, z);
@@ -1673,7 +1718,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
   if (fist > 0) j.pole.normalize().lerp(FIST.elbow, fist);
   if (clap > 0) j.pole.normalize().lerp(CLAP.elbow, clap);
   if (pumpL > 0) j.pole.normalize().lerp(j.swayL, pumpL);
-  if (flies > 0) j.pole.normalize().lerp(tmp.a.set(1, 0.35, -0.35).applyMatrix4(lying), flies);
+  if (flies > 0) j.pole.normalize().lerp(thereAt(plunge!.bow, tmp.a), flies);
   const aim = key.aim ?? 0;
   if (aim > 0.01 && flies === 0) {
     // The free hand points at the ball, as long as that is in front of them or above.
@@ -1853,12 +1898,17 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
   }
   // A last long step to a ball has steps of its own.
   const far = a.swings.find((s) => s.lunge && Math.abs(t - s.t) < 0.7 && t >= (s.from ?? -Infinity));
-  // And so has a ball that they hit between their legs, with the face to the net.
-  const over = a.swings.find((s) => s.kind === 'front' && Math.abs(t - s.t) < 0.7);
   const falls = thrown ? diveSteps(thrown.dive!, thrown.at, t - thrown.t, D.s) : null;
   const reaches = falls ?? (far ? lungeSteps(far.lunge!, far.at, t - far.t, D.s, yaw, { x: ex, z: ez })
-    : over ? straddles({ at: stanceFor(p.seat, p.left, over, a.skill), way: { x: 0, z: 1 } }, t - over.t, D.s, yaw, { x: ex, z: ez }, OVER_IT) : a.astride ? straddles(a.astride.legs, a.astride.u, D.s, yaw, { x: ex, z: ez }) : null);
+    : a.astride ? straddles(a.astride.legs, a.astride.u, D.s, yaw, { x: ex, z: ez }) : null);
   if (reaches) drift.x = drift.z = 0;
+  // With a ball between their legs the feet are where `tweener.ts` has them, and when it lets go of them they go on from there.
+  if (through && plunge && plunge.legs > 0.99) p.feet = plunge.feet.map((leg, i) => {
+    const at = tmp.a.set(leg.x, leg.y, leg.z).applyMatrix4(onFloor);
+    const [x, z] = toWorld(at.x, at.z);
+    const place = { x: a.x + x, z: a.z + z, yaw: yaw + hand * (lies + (i ? -1 : 1) * leg.out * TOES_OUT) };
+    return { ...stand(place), k: leg.y > IN_AIR * D.s ? 0.5 : -1 };
+  }) as [Foot, Foot];
   const [heelAt, ballAt] = [joint('ankleL', tmp.a).clone(), joint('ballL', tmp.b)];
   const feet = moveFeet(p, { ball: Math.hypot(ballAt.x - heelAt.x, ballAt.z - heelAt.z), dance: reaches ?? steps, led: flowing > 0.5 && !reaches, drift, x: a.x, z: a.z, vx: a.vx, vz: a.vz, left: { x: ex, z: ez }, places: [place(1), place(-1)], s: D.s, air, busy: near > 0.3 || a.keen, eager: a.relaxed ? 0 : carry > 0 ? SETTLES * carry : after > 0 ? 0 : a.skill, gait, ahead: p.course, calm: strolls, hips: [middleOf('hipL', 'ankleL'), middleOf('hipR', 'ankleR')], half: halfOf(a), out: a.out ?? false, low: smooth((low / deepest - 0.35) / 0.5) });
   /** How high the feet are in a jump. They leave the floor when the legs have stretched, and not while the hips are still low. */
@@ -1924,12 +1974,14 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
     const shows = V();
     if (leg && trails > 0) {
       j.ankle.lerp(tmp.a.set(leg.x, leg.y, leg.z).applyMatrix4(onFloor), trails);
-      shows.set(0, Math.sin(leg.knee), Math.cos(leg.knee)).applyMatrix4(onFloor);
+      // A foot on its way there is off the floor.
+      if (through && t < through.t) j.ankle.y += 4 * trails * (1 - trails) * STEPS_UP * D.s;
+      shows.set(side * leg.out, Math.sin(leg.knee), Math.cos(leg.knee)).normalize().applyMatrix4(onFloor);
       j.pole.normalize().lerp(shows, trails).normalize();
       roll = mix(roll, leg.roll, trails);
       // No toes in the floor.
       j.ankle.y = Math.max(j.ankle.y, high * Math.cos(roll) + long * Math.sin(Math.min(roll, 2.4)) + 0.02);
-      way = mix(way, Math.atan2(wayX, wayZ), trails);
+      way += wrap(Math.atan2(wayX, wayZ) + side * leg.out * TOES_OUT - way) * trails;
       [fs, fc] = [Math.sin(way), Math.cos(way)];
     }
     if (kick > 0) {
