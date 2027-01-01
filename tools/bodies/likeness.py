@@ -22,6 +22,7 @@ import bake
 import draw
 import locks
 import pictures
+import teeth
 from bake import BONES, EYE, LOOSE, MOUTH, Part, Somebody, faces_out, smooth01, unit
 from likenesses import LIKENESSES
 from people import MOODS, picture
@@ -195,12 +196,35 @@ def smile(folder, who, one):
     return go
 
 
-def jaws(uv):
-    """Which places on the picture of a head are the upper teeth, and which the lower: two bows in the left bottom corner."""
-    u, row = uv[..., 0] * HEAD, uv[..., 1] * HEAD
-    t = (row - 831.8) / 61
-    on = np.abs(row - 831.8) < 84
-    return on & (u < 143) & (u > np.where(np.abs(t) > 1.1, 86, 103.5 - 28 * t ** 2)), on & (u < np.minimum(64, 39 + 25 * t ** 2))
+def bite(part, eyes, white):
+    """Takes the teeth of the library out of a head, and puts a row of their own behind the lips, where a big smile shows them."""
+    u, row = part.uv[part.tri].mean(1).T * HEAD
+    tongue = (u > 39) & (np.abs(row - 831.8) < 32) & (u < 100)
+    part.tri = part.tri[~((u < 145) & (np.abs(row - 831.8) < 84)) | tongue]
+    u, row = part.uv.T * HEAD
+    at = part.pos - eyes + part.moods[:, :3]
+    lip = (part.fade != MOUTH) & (np.abs(row - SEAM) < 9) & (np.abs(u - 512) < 52)
+    # The corners of the mouth belong to both lips.
+    edge = lambda k: at[lip & (k | (np.abs(u - 512) > 44))]
+    pos, uv, tri, light = teeth.grow(edge(row < SEAM), edge(row > SEAM))
+    # The inside of the mouth makes room for them: what hangs from the upper lip goes up behind it, and what hangs from the lower one goes down.
+    inside = part.fade == MOUTH
+    _, same = np.unique(part.pos.round(3), axis=0, return_inverse=True)
+    same = same.ravel()
+    to = np.zeros(same.max() + 1)
+    to[same[lip]] = np.where(row[lip] < SEAM, 1, -1)
+    fixed = to != 0
+    ends = same[part.tri[inside[part.tri].any(1)]]
+    a, b = np.concatenate([ends[:, [0, 1]], ends[:, [1, 2]], ends[:, [2, 0]], ends[:, [1, 0]], ends[:, [2, 1]], ends[:, [0, 2]]]).T
+    for _ in range(60):
+        mean = np.bincount(a, to[b], minlength=len(to)) / np.maximum(1, np.bincount(a, minlength=len(to)))
+        to = np.where(fixed, to, mean)
+    part.pos[:, 1] += np.where(inside & ~fixed[same], 0.14 * np.sign(to[same]) * np.minimum(1, np.abs(to[same]) * 4), 0)
+    w = np.zeros((len(pos), part.w.shape[1]))
+    w[:, BONES.index('head')] = 1
+    whole = bake.join(part, Part('head', pos + eyes, uv, w, tri, np.full(len(pos), float(MOUTH))))
+    whole.moods = np.concatenate([part.moods, np.zeros((len(pos), part.moods.shape[1]))])
+    return whole, light
 
 
 def like_hair(lin, skin, hair):
@@ -304,20 +328,10 @@ class Maker:
             q = k & ~ball
             go = (moved(new[q], m['src'], m['goal'], m['soft']) - new[q]) * np.clip((new[q, 1:2] + 2.4) / 0.6, 0, 1)
             # Teeth go along in one piece, a little further back.
-            above, below = jaws(uv)
-            teeth = above | below if one.get('grin') else (uv[:, 0] < 0.17) & (np.abs(uv[:, 1] - 0.82) < 0.05)
+            teeth = (uv[:, 0] < 0.17) & (np.abs(uv[:, 1] - 0.82) < 0.05)
             tooth = (mine & (np.bincount(t.ravel(), ~teeth, minlength=n) == 0))[q]
             go[tooth] = go[tooth].mean(0) * [0, 1, 1] - [0, 0, 0.012]
-            go[tooth, 0] += one.get('teeth', 0) * new[q][tooth, 0]
             new[q] += go
-            if one.get('grin'):
-                # Teeth as somebody shows them: the upper ones reach from the upper lip down to the lower one, and the lower ones are behind it.
-                longer, lower, high_ = one['grin']
-                own = np.bincount(t.ravel(), above, minlength=n)[q] > 0
-                for v in np.nonzero(own)[0]:
-                    row = p[q][own & (np.abs(np.abs(p[q][:, 0]) - abs(p[q][v, 0])) < 0.05), 1]
-                    new[np.nonzero(q)[0][v], 1] += high_ * (1 + 1.6 * np.exp(-((p[q][v, 0] / 0.17) ** 4))) if p[q][v, 1] > (row.min() + row.max()) / 2 else -longer
-                new[q] -= (np.bincount(t.ravel(), below, minlength=n)[q] > 0)[:, None] * [0, lower, 0.04]
             if one.get('slit'):
                 # Eyes that are open further to both sides than those of the library: only the lids go, over the eyeball.
                 px, py, pz = new[q].T
@@ -443,20 +457,6 @@ class Maker:
             own = np.asarray(Image.open(MEASURED / f"{one['skinned']}-skin.png").convert('RGBA'), np.float32)
             k = own[..., 3:] / 255 * on[..., None]
             head = np.exp(np.log(np.maximum(head, 2e-3)) * (1 - k) + np.log(np.maximum(linear(own[..., :3]), 2e-3)) * k)
-        if one.get('white'):
-            # Teeth that are as light at the sides as in the middle.
-            v, u = np.mgrid[0:HEAD, 0:HEAD] + 0.5
-            t = (v - 831.8) / 75
-            low, high_ = 124 - 24 * t ** 2, 140 - 17.5 * t ** 2
-            lum = head @ GREY
-            front = (u > low) & (u < high_) & (np.abs(t) < 1.05)
-            row = np.array([np.quantile(a[k], 0.75) if k.any() else 0 for a, k in zip(lum, front)])
-            row = ndimage.gaussian_filter1d(row, 4)[:, None]
-            there = smooth(u - low, -3, 0) * smooth(high_ - u, -3, 0) * smooth(1.08 - np.abs(t), 0, 0.06)
-            goal = want(one['white'])
-            shape = np.clip(lum / np.maximum(1e-3, row), 0, 1.15)
-            k = (there * smooth(shape, 0.2, 0.55))[..., None]
-            head = head * (1 - k) + shape[..., None] * goal * (1 - 0.45 * np.clip(np.abs(t), 0, 1) ** 2)[..., None] * k
         # What was drawn by hand goes over the skin: how much of every dot it covers, in the colour of the hair or another one.
         for how, tint, more in one.get('drawn', ()):
             cover = getattr(draw, how)(**more)
@@ -553,6 +553,14 @@ def main(library, folder, names):
             own = Image.open(MEASURED / f"{one['skinned']}-skin.png").getchannel('A').resize((HEAD // 2, HEAD // 2), Image.LANCZOS)
             k = np.asarray(own, np.float32)[..., None] / 255 * 0.65
             bump_[:, :HEAD // 2] = (bump_[:, :HEAD // 2] * (1 - k) + np.array([128, 128, 255]) * k).round().astype(np.uint8)
+        bitten = None
+        if one.get('teeth'):
+            part, bitten = bite(part, eyes, one['teeth'])
+            own = teeth.sheet([int(one['teeth'][i:i + 2], 16) for i in (1, 3, 5)])
+            on = own[..., 3] > 0
+            picture_[:, :HEAD][on] = np.dstack([own[..., :3].round().astype(np.uint8), np.zeros(on.shape, np.uint8)])[on]
+            bump_[:, :HEAD // 2][on[::2, ::2]] = (128, 128, 255)
+            bitten = (len(part.pos) - len(bitten), bitten)
         more = None
         if one.get('locks') and wide == 1:
             # Locks of their own, with their pictures next to that of the head.
@@ -575,6 +583,8 @@ def main(library, folder, names):
         light = lit(part, parts['shirt'], joints, np.asarray(Image.open(OUT / f'{key}-hair.webp').convert('L'), np.float32) / 255)
         if more is not None:
             light[-len(more):] = np.clip(0.35 + 0.65 * more, 0, 1)
+        if bitten:
+            light[bitten[0]:bitten[0] + len(bitten[1])] = bitten[1]
         write(OUT / f'{key}.bin', part, light, joints, wide)
         print(key, len(part.pos), 'corners', len(part.tri), 'triangles', *(f.stat().st_size for f in sorted(OUT.glob(f'{key}[.-]*'))), flush=True)
     # Several of these can run at the same time, each with their own names.
