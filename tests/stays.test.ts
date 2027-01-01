@@ -4,7 +4,7 @@ import { Contact, Kind } from '../src/sim/contact.ts';
 import { contextOf, playBy, type PointContext } from '../src/sim/context.ts';
 import { partnerOf, teamOf } from '../src/sim/court.ts';
 import { NOW, Rules } from '../src/sim/craft.ts';
-import { MID_DEPTH, NET, STAYS } from '../src/sim/formation.ts';
+import { FURTHER, MID_DEPTH, NET, STAYS } from '../src/sim/formation.ts';
 import { bodyAt } from '../src/sim/movement.ts';
 import { makePlayer, mindOf } from '../src/sim/players.ts';
 import { decide } from '../src/sim/policy.ts';
@@ -82,8 +82,9 @@ describe.each(LEVELS)('a pair at the net of which one is lobbed, at level %s', (
   });
   test('and is still there when the others play the next ball', () => {
     const next = (all: Lobbed[]): number[] => usual(all).flatMap((l) => l.then ?? []);
-    expect(mean(next(now))).toBeLessThan(3.6);
-    expect(mean(next(now))).toBeLessThan(mean(next(before)) - 0.4);
+    // At the net everybody stands `FURTHER` from it since `Rules.Measured`, also those who stay.
+    expect(mean(next(now))).toBeLessThan(3.6 + FURTHER);
+    expect(mean(next(now))).toBeLessThan(mean(next(before)) - 0.4 + FURTHER);
   });
 });
 

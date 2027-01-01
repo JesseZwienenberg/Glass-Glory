@@ -1097,6 +1097,9 @@ One line each: what was chosen, and why.
 - **The same camera and the same reader of bodies for the game as for the video**: a body at the far end comes out 17 cm too short that way, in both. Comparing the video with the bones of the game would have made every professional a dwarf.
 - **The recordings stay, and the way of waiting goes on top** (`RALLIES`): nobody in a free collection of movements plays at the net of a padel court, and lean, width and height were all that was different.
 - **As much as they do by level**: a beginner who stands like a professional would look wrong, and it was professionals who were measured.
+- **A smash stays what it is up to 6 metres from the net, although it is rarer there on television** (`PATIENT`, `Rules.Measured`): Jesse wants bad lobs punished and rallies more spectacular than on television, so only what nearly nobody does there, a smash from 6 metres and further, went out. And not all of it: every smash less is a ball less that somebody runs out of the court for. Taking it out from 5 metres on was tried: then there were half as many smashes, and more volleys instead.
+- **Not for weaker players**: nobody measured those, and a smash from far back does win them points.
+- **Half a metre further from the net and not the whole difference of 0.8** (`FURTHER`): with 0.8 they lose 1 or 2 points in 100, probably because a low ball gets down to their feet there.
 - **How often somebody misses doesn't come from this video**: it has only the best rallies, and Jesse wants more spectacular ones than on television anyway (one miss in 15 rallies is fine where television has one in 5).
 
 ## The Spanish umpire and the commentator (1 January)

@@ -83,11 +83,11 @@ describe('how real a chance to score is', () => {
 describe.each([0, 1, 3])('an overhead that is no real chance at level %s', (rating) => {
   const now = overheads(rating, 700);
   const before = overheads(rating, 700, Rules.Rushes);
-  test('is a víbora across the court about two times in five', () => {
+  test('is a víbora across the court two or three times in five', () => {
     expect(calm(now).length).toBeGreaterThan(200);
-    // Over 1,500 to 2,200 of them 45, 40 and 39 in 100.
+    // Over 1,500 to 2,200 of them 45, 40 and 39 in 100, and 65, 57 and 39 since good players leave the smash out there (`Rules.Measured`).
     expect(share(calm(now), crossed)).toBeGreaterThan(0.22);
-    expect(share(calm(now), crossed)).toBeLessThan(0.58);
+    expect(share(calm(now), crossed)).toBeLessThan(0.78);
     expect(share(calm(before), crossed)).toBeLessThan(0.1);
   });
   test('from both sides of the court', () => {

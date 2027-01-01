@@ -66,11 +66,12 @@ describe('a smash off a slow ball at level 0', () => {
   test('brings only one of them, also when it comes from behind the service line', () => {
     expect(share(now, (s) => s.ran === 2)).toBeLessThan(0.02);
     const far = (all: Smash[]): Smash[] => all.filter((s) => s.from > 6.8);
-    // Over 7,200 points about 40 in 900, and one of them runs in for 47 in 100 of those (20 before).
-    expect(far(now).length).toBeGreaterThan(14);
+    // Over 7,200 points about 40 in 900, and one of them runs in for 47 in 100 of those (20 before). Since `Rules.Measured` computer players of level 0 hardly smash from there, so this is with the rules before that.
+    const were = slow(smashes(0, 900, Rules.Gains));
+    expect(far(were).length).toBeGreaterThan(14);
     // Since `Rules.Gains` both of them are at the net already more often, and then nobody has to.
     const met = (s: Smash): boolean => s.ran === 1 || s.there < 4.5;
-    expect(share(far(now), met)).toBeGreaterThan(share(far(before), met) + 0.05);
+    expect(share(far(were), met)).toBeGreaterThan(share(far(before), met) + 0.05);
   });
 
   test('wins as much as it did', () => {
