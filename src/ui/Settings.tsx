@@ -3,7 +3,7 @@ import { useRef, useState } from 'preact/hooks';
 import { DEUCES, THIRDS } from '../data/scoring.ts';
 import { TEMPOS, change, isCalm, settings, type Tempo } from '../app/settings.ts';
 import type { Play } from '../app/play.ts';
-import { ME, file, giveUp, helpOpen, host, peopleOf, play, playTrial, saved, screen, settingsOpen, stuck, theDirector, type OnCourt } from '../app/state.ts';
+import { file, giveUp, helpOpen, host, peopleOf, play, playTrial, saved, screen, settingsOpen, stuck, theDirector, type OnCourt } from '../app/state.ts';
 import { exhibition } from '../app/exhibition.ts';
 import { knownFor } from '../data/traits.ts';
 import { unsaved } from '../app/store.ts';
@@ -16,7 +16,7 @@ import { Close } from './icons.tsx';
 import { CourtButton, CourtSlip } from './Courts.tsx';
 import { Outfits } from './Outfits.tsx';
 import { PlayersSlip } from './Players.tsx';
-import { GROUP_NAMES } from './Picker.tsx';
+import { GROUP_NAMES } from '../app/find.ts';
 import { askPadel, post, readFrom } from '../app/fetchPeople.ts';
 import { GROUP_PEOPLE, canShowNames, forgetPeople } from '../app/people.ts';
 import { GROUPS, type Group } from '../players/known.ts';
@@ -152,7 +152,7 @@ function Known({ p }: { p: Play }) {
 
 /** Everybody of a match in which nobody has secrets: a friendly that I play or watch. */
 function onCourt(): OnCourt[] | null {
-  if (screen.value === 'watch') return exhibition.value && peopleOf(exhibition.value.setup, ME);
+  if (screen.value === 'watch') return exhibition.value && peopleOf(exhibition.value.setup, exhibition.value.names.me);
   const f = file.value;
   return screen.value === 'match' && f && !host.value ? peopleOf(f.save.setup, f.save.me) : null;
 }
