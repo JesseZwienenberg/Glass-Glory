@@ -87,12 +87,13 @@ function personIn(v: unknown): Known | null {
   const first = text(v.first, 30);
   const rating = between(v.rating, LEVELS.best, LEVELS.worst);
   if (!first || rating === undefined) return null;
-  const woman = flag(v.woman);
+  // Jesse: whoever nothing is known about is a man, and right-handed.
+  const woman = flag(v.woman) ?? false;
   const said = saidIn(v.said);
   return {
     id: v.id, group: 'own', first, last: text(v.last, 50) ?? '', rating,
     ...tidy({
-      level: between(v.level, LEVELS.best, LEVELS.worst), woman, leftHanded: flag(v.leftHanded), side: v.side === 'left' || v.side === 'right' ? v.side : undefined,
+      level: between(v.level, LEVELS.best, LEVELS.worst), woman, leftHanded: flag(v.leftHanded) ?? false, side: v.side === 'left' || v.side === 'right' ? v.side : undefined,
       club: text(v.club, 60), line: text(v.line, 120), partner: typeof v.partner === 'string' && ID.test(v.partner) ? v.partner : undefined,
       mates: matesIn(v.mates, v.id), traits: traitsIn(v.traits), stats: statsIn(v.stats), body: bodyIn(v.body),
       twoHanded: flag(v.twoHanded), formation: v.formation === 'normal' ? 'normal' : undefined, outfit: OUTFITS.find((o) => o.id === v.outfit)?.id,

@@ -1,5 +1,6 @@
 /** Which of the faces in `bodies.ts` somebody has. Whoever has none of their own gets the one that fits the rest of their look best, always the same. */
 import * as THREE from 'three';
+import { NOT_WHITE } from '../data/faces.ts';
 import { hashText } from '../sim/rng.ts';
 import { bodies, hasHead, infoOf, type Face } from './bodies.ts';
 import { isWoman, seedOf, type Build, type Look } from './figure.ts';
@@ -14,7 +15,7 @@ const NEAR: Record<Face['hair'], Partial<Record<Face['hair'], number>>> = {
 };
 
 /** What somebody should look like. */
-interface Wish { hair: Face['hair']; beard: boolean; old: boolean; skin: readonly number[]; color: readonly number[] }
+interface Wish { hair: Face['hair']; beard: boolean; old: boolean; skin: readonly number[]; color: readonly number[]; white?: boolean | undefined }
 
 /** Grey hair is for faces that go with it. */
 const isGrey = ([r, g, b]: readonly number[]): boolean => Math.max(r!, g!, b!) - Math.min(r!, g!, b!) < 0.03 && g! > 0.15;
@@ -23,7 +24,7 @@ const isGrey = ([r, g, b]: readonly number[]): boolean => Math.max(r!, g!, b!) -
 function wishOf(l: Build): Wish {
   const f = l.face ? infoOf(l.face) : undefined;
   const color = l.hairColor ? light(l.hairColor) : (f?.hair_ ?? light('#3b2417'));
-  return { hair: f?.hair ?? l.hair, beard: l.facial ? false : f ? !!f.beard : !!l.beard, old: f ? !!f.old : isGrey(color), skin: l.skin ? light(l.skin) : (f?.skin ?? light('#d99f78')), color };
+  return { hair: f?.hair ?? l.hair, beard: l.facial ? false : f ? !!f.beard : !!l.beard, old: f ? !!f.old : isGrey(color), skin: l.skin ? light(l.skin) : (f?.skin ?? light('#d99f78')), color, white: l.face && !l.skin && /^[mw]\d/.test(l.face) ? !NOT_WHITE.includes(l.face) : undefined };
 }
 
 /** How much a face is unlike a wish. */
@@ -33,6 +34,8 @@ function unlike(name: string, f: Face, w: Wish, seed: number): number {
     + 1.5 * Math.abs(Math.log(lum(w.skin) / lum(f.skin)))
     + (shaven ? 0 : (w.old ? (f.old ? 0 : 1.6) : f.old ? 1.1 : 0) + (w.old ? 0 : 0.3 * Math.abs(Math.log(lum(w.color) / lum(f.hair_)))))
     + (w.beard === !!f.beard ? 0 : w.beard ? 1 : 1.4)
+    // Whoever has to give up their own face because somebody else on court has it stays white, or not.
+    + (w.white === undefined || w.white === !NOT_WHITE.includes(name) ? 0 : 3)
     // Two that fit as well as each other: chance decides, the same way every time.
     + 0.9 * ((hashText(`${name}${seed}`) >>> 8) % 101) / 100;
 }
