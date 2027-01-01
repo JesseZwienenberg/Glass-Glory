@@ -530,8 +530,8 @@ export class Session {
   get agreed(): Readonly<Omit<Called, 'covers'>> {
     const { line, crossed, waits, covers } = this.now?.called[teamOf(this.me)] ?? AS_USUAL;
     const last = this.calls.findLast((what) => what !== 'swap');
-    // That we cover for each other for a moment is not something that we agreed on.
-    return { line: last ? (last === 'up' ? NET : BACK) : line, crossed: crossed !== covers >= 0, waits: waits !== (this.calls.filter((what) => what === 'swap').length % 2 === 1) };
+    // That we cover for each other for a moment is not something that we agreed on. But a swap that waits is about the sides that we have at that moment, see `Rally.change`.
+    return { line: last ? (last === 'up' ? NET : BACK) : line, crossed: crossed !== (covers >= 0 && !waits), waits: waits !== (this.calls.filter((what) => what === 'swap').length % 2 === 1) };
   }
 
   /** The rally as it is while this ball flies: what the others are going to do with it is only known in the film. */
