@@ -79,8 +79,8 @@ function servers(seed: number, level: number): Turned[] {
   return out;
 }
 
-describe.each([['level 0', 1, 0], ['level 4', 2, 4]])('a server of %s', (_, seed, level) => {
-  const all = servers(seed, level);
+describe.each([['level 0', [1, 7, 8], 0], ['level 4', [2], 4]] as const)('a server of %s', (_, seeds, level) => {
+  const all = seeds.flatMap((seed) => servers(seed, level));
 
   test('does not spin around right before the serve', () => {
     expect(all.length).toBeGreaterThan(20);
@@ -90,6 +90,7 @@ describe.each([['level 0', 1, 0], ['level 4', 2, 4]])('a server of %s', (_, seed
   });
 
   test('hardly ever turns all the way around between two points', () => {
+    // Over twelve matches at level 0 it is 4 to 6 in 100, and in one of them it can be 5 of 32.
     expect(all.filter((x) => x.all > 6.5).length / all.length).toBeLessThan(0.09);
   });
 });

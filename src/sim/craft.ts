@@ -213,9 +213,11 @@ export const Rules = {
   Ventures: 90,
   /** Nobody who is up the court gives ground behind a ball that the others can't punish, most of all behind a lob that has gone over them, also when they are not at the net yet: see `GAINS`. */
   Gains: 91,
+  /** In a long rally everybody gets into it: a little more accurate, and a little sooner in for something special. See `FLOW` in `rally.ts`. */
+  Flow: 92,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
-export const NOW: Rules = Rules.Gains;
+export const NOW: Rules = Rules.Flow;
 
 /** The average attribute of a level 8 and of the very best, a level 0. */
 const NOVICE = 41;

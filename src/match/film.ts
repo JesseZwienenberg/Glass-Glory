@@ -11,7 +11,7 @@ import { AFTER, FOOTWORK, JOG, alongWith, bodyAt, isOutside, jog, outerX, outerY
 import { BALL_RADIUS, DOUBTS, End, Ev, Flight, POST, STEP, losesPoint, simulate, type EndKind, type Physics } from '../sim/physics.ts';
 import type { Match } from '../sim/match.ts';
 import { intoNet } from '../sim/shots.ts';
-import type { Choice, Rally, Reason, StrokeRecord } from '../sim/rally.ts';
+import { daringIn, type Choice, type Rally, type Reason, type StrokeRecord } from '../sim/rally.ts';
 import { flairIn } from '../sim/players.ts';
 import { Rng } from '../sim/rng.ts';
 import { currentServer, endsSwapped, type Score } from '../sim/score.ts';
@@ -209,6 +209,7 @@ export function shoot(film: Film, r: Rally, ch: Choice, freeze: number | null = 
   const at = last ? last.at + (serve ? REGROUP : wait) : TOSS;
   let thaw: Thaw | null = null;
   if (freeze !== null && last && !serve && film.pending) thaw = thawAt(film, r.hitter, Math.min(freeze - last.at, wait));
+  const daring = daringIn(r);
   r.play(ch);
   const rec = r.history.at(-1)!;
   const stroke: Stroke = {
@@ -231,7 +232,7 @@ export function shoot(film: Film, r: Rally, ch: Choice, freeze: number | null = 
   // Between the legs and a dive are for real, and not only what it looks like.
   const real = realTrick(stroke.shot, stroke.contact);
   if (real) stroke.trick = real;
-  else if (!film.strokes.some((s) => s.trick)) stroke.trick = showOff(film, r, stroke);
+  else if (!film.strokes.some((s) => s.trick)) stroke.trick = showOff(film, r, stroke, daring);
   film.strokes.push(stroke);
   film.pending = null;
   if (r.over) finish(film, r, stroke);
@@ -249,12 +250,12 @@ export const waits = (r: Rally): Turn[] => r.later.flatMap((b, seat) => {
 const forget = (s: Stroke, seat: number, at: number): Turn[] => (s.turns = s.turns.filter((q) => q.seat !== seat || q.body.since <= at));
 
 /** Once in a point, somebody with flair may feel like it. A mistake with a trick is only funny on the other side. */
-function showOff(film: Film, r: Rally, s: Stroke): Trick | null {
+function showOff(film: Film, r: Rally, s: Stroke, daring: number): Trick | null {
   const won = r.over && r.winner === teamOf(s.hitter);
   if (r.over && !won && teamOf(s.hitter) === 0) return null;
   const was = film.strokes.at(-1)?.after[s.hitter];
   const back = was ? Math.abs(s.contact.y) - Math.abs(was.y) : 0;
-  return trickFor(film.flair[s.hitter]!, { contact: s.contact, shot: s.shot, back }, won);
+  return trickFor(film.flair[s.hitter]!, { contact: s.contact, shot: s.shot, back, daring }, won);
 }
 
 /** The last stroke once more, because somebody on the other side ran somewhere else. The ball itself does not change. */
