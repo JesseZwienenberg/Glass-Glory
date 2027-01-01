@@ -222,7 +222,8 @@ describe('on the screen', () => {
 
   test('my own player goes there too', () => {
     let [asked, there] = [0, 0];
-    for (let seed = 1; seed <= 120 && asked < 15; seed++) {
+    // With five of them one that goes elsewhere more is a failure: over sixty it is 58 and more.
+    for (let seed = 1; seed <= 400 && asked < 15; seed++) {
       const s = new Session(newSave(setupFor(seed, 0), 0));
       for (;;) {
         s.skip();
@@ -251,7 +252,6 @@ describe('on the screen', () => {
         s.finish();
       }
     }
-    // 58 to 60 of 60 are there. With only five of them two could be just too late by chance.
     expect(asked).toBeGreaterThan(14);
     expect(there / asked).toBeGreaterThan(0.7);
   });
