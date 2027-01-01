@@ -939,6 +939,13 @@ One line each: what was chosen, and why.
 - **"Low" in a replay, because "TV" is the film crew there.** Its sign is a court on a screen.
 - **On a small phone "Replay" and "Coach" make way while the views are unfolded**: with five of them they would stand in front of "Other shot".
 
+## A slice that is a tad weaker (1 January)
+
+- **The turf takes some of the slice off, instead of less slice on the racket** (`WEARS` in `physics.ts`; Jesse: "make it just a tad little weaker", because balls went past people who should "just barely be able to reach it"): with less slice from the racket the ball would also fly and bounce differently, and the dial would promise something that nobody gets. This way it stays as low and comes off the glass as fast as Jesse asked on 29 December, and only the time until it is down changes.
+- **55% of it**: 35% lets them reach 2 in 10 of the balls that nobody got to, and nobody would notice; with 70% it is 4 in 10, and Jesse asked for a tad.
+- **Only off a ball that comes in flat, whoever hit it and with what**: those are the ones that go past people, and a ball that slides over the turf is the one that loses its spin there. With the same for every ball a bandeja came off the glass 15 centimetres higher, and Jesse wants that one low.
+- **The backhand at the height of the hip goes along under the same number** (`UNAIDED.before`): a small repair after the test of `Rules.Unaided`, and a number of its own would have waited in the same line for nothing.
+
 ## Traits and stats (31 December)
 
 - **Traits have no price** (Jesse): what a trait is worth comes off everything somebody can do alike. A price on one thing would make every Wall bad in attack, and that is what Tame is for.
@@ -970,6 +977,7 @@ One line each: what was chosen, and why.
 - **The head may turn up to 83 degrees out there** (it was 60): they have to look back at the ball, as people do, and turning the whole body further took the shoulder away from the court.
 - **The racket is fixed in the hand**: with a wrist that is free to go anywhere each pose was easy to make, but the handle came out of the fingers. It costs nothing at the hit, because the arm takes up the difference.
 - **The free hand touches the racket with its fingertips and doesn't close around the throat**: for that its fingers would have to bend by themselves, and real players do both.
+- **Only after a bounce do the hips stay higher for a high ball, and not in a volley**: the filmed volleys cover every height, and there professionals do sit deep for a ball at the hip.
 - **The fingers are bent once, by a script, and not at every picture**: the bodies have no bones in their fingers, and the hand hardly changes its grip during a point.
 
 ## The groups of players (31 December)
@@ -1020,6 +1028,15 @@ One line each: what was chosen, and why.
 - **"Safe" doesn't count weak balls, the chance to land in does**: a shot that comes back as a gift isn't a safe one.
 - **The ring stays what it was**: it shows where the shot goes when it goes well, and a second ring for the weak balls would make the screen fuller.
 - **The AI was not trained again**: the physics and what it sees are the same, and the one thing it could learn from these balls, taking more risks, made it lose when that was tried.
+
+## The spin of a boast (1 January)
+
+- **Only a smash with topspin uses it** (`LENT`, `Rules.Lent`), not a víbora, a bandeja or a rulo: Jesse asked for the kick, and a shot with slice would have to stop that spin first.
+- **Only after a boast off the back glass**, although a sliced volley or lob has a bit of the same spin: with that every smash in the game would be worth something else, and nobody asked for it.
+- **It costs nothing**, no speed and no accuracy: the spin is on the ball already, so there is no extra work in it.
+- **It shows in what the ball does at the glass** and not only in the number: a kick had all the topspin that the glass minds already, so without `KICK.lent` a third more of it did next to nothing.
+- **The words say it, and no new button**: with such a ball the line under the bar names the spin of their boast, also for a flat smash that leaves it unused.
+- **The weights of the AI were not trained again**: one ball in a hundred is another one, and new weights lost every time that they met the old ones. What they misjudged about it is one number (`SPUN`).
 
 ## The arenas of Premier Padel (1 January)
 
