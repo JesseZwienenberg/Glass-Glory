@@ -198,7 +198,7 @@ export function diveSteps(d: Dive, at: P3, u: number, s: number): [Dancing, Danc
   const foot = (n: number): Dancing => {
     const [x, z] = [near[i]![n]! * s, near[i]![n + 2]! * s - FAR.lies];
     const place = { x: at.x + d.to.x * z + free.x * x, z: at.z + d.to.z * z + free.z * x };
-    return { ...place, yaw, up: 0, lift: near[i]![n + 3]!, k: -1, left: Infinity, land: place };
+    return { ...place, yaw, up: 0, lift: near[i]![n + 3]!, k: -1, left: Infinity, down: () => place };
   };
   return [foot(16), foot(21)];
 }

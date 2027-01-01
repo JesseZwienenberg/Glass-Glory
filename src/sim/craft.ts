@@ -221,9 +221,11 @@ export const Rules = {
   Braves: 94,
   /** Nobody waits for the glass any more with a smash that nobody can be at the net for: whoever is at the back tries to block it before that, see `LAST_BLOCK` in `contact.ts`. */
   Blocks: 96,
+  /** And good players at the back send the ball up when both of the others are at the net, unless it is one that is hard to lob: see `LOFTS` in `policy.ts`. */
+  Lofts: 97,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
-export const NOW: Rules = Rules.Blocks;
+export const NOW: Rules = Rules.Lofts;
 
 /** The average attribute of a level 8 and of the very best, a level 0. */
 const NOVICE = 41;
