@@ -124,7 +124,7 @@ describe('a pair at the net', () => {
     let [n, corner, again, row, last] = [0, 0, 0, 0, NaN];
     let who = -1;
     let before: Rally | null = null;
-    balls(0, 700, (r, ch) => {
+    balls(0, 1400, (r, ch) => {
       const c = r.contacts[ch.contact]!;
       if (ch.shot === 'serve') [row, last, who, before] = [0, NaN, -1, null];
       else if (besieged(r, c)) {
@@ -144,6 +144,7 @@ describe('a pair at the net', () => {
 
   test('makes the same defender run instead of volleying into the same corner', () => {
     const [was, now] = [follow(Rules.Tapped), follow(NOW)];
+    // Over 14,000 points 3.1 in 100 before and 0.9 now (0.8 by the rules of 94 and 96).
     expect(now.corner).toBeLessThan(was.corner / 2);
     expect(now.again).toBeGreaterThan(was.again * 1.3);
   });

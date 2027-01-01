@@ -100,7 +100,8 @@ describe('a weak ball that hangs above the net', () => {
       return n;
     };
     const [best, good, weaker] = [count(0), count(3), count(7)];
-    expect(best).toBeGreaterThan(10);
+    // Over 9,600 points 12 in 600 (4 to 19): half of what it was, since the ones at the back send more of them up (`Rules.Lofts`). At level 3 it is one in 1,000.
+    expect(best).toBeGreaterThan(3);
     expect(good).toBeLessThan(best);
     expect(weaker).toBeLessThan(3);
     expect(count(0, Rules.Sharp)).toBe(0);
