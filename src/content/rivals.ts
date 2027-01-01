@@ -5,7 +5,7 @@ import type { RivalId, RivalSpec } from '../story/types.ts';
  * What they say before a match is chosen by what happened between you:
  * - `first`: you have never played each other
  * - `lost`, `won`: seen from them, the last match
- * - `close`: the last one went to a super tiebreak
+ * - `close`: the last one went to a super tiebreak; `third`: to a whole third set (without words for that: `close`)
  * - `beatenOften`, `winsOften`: three or more apart, again seen from them
  * - `longAgo`: more than a year; `friend`, `grudge`: they like you, or they do not
  */
@@ -19,6 +19,7 @@ export const RIVALS: Record<RivalId, RivalSpec> = {
       lost: ['"I read back what went wrong. It was four pages. Good evening."', '"You beat me last time. I have underlined it."'],
       won: ['"Last time went well. For the notebook, I mean."', '"I would not change anything, if I were you. That helps me."'],
       close: ['"Last time it was two points. I know which two."', '"I have dreamt about that tiebreak. You were in it. You netted it."', '"Ten points. I have drawn all of them. Number seven is not nice for you."'],
+      third: ['"Three sets, last time. I have read back all three. The last one twice."', '"Our third set is eleven pages. You are on every one of them."'],
       beatenOften: ['"It is {won}-{lost} for you. I am running out of notebook, not of ideas."', '"{won}-{lost}. My mother asks who you are. I say: a chapter."'],
       winsOften: ['"{lost}-{won}. I could show you the graph, but it is not a nice graph."', '"You still look at the ball too late. I am only saying it because I like to win fairly."'],
       longAgo: ['"I had to go back two notebooks to find you."', '"It has been a while. Your page has gone yellow."'],
@@ -83,6 +84,7 @@ export const RIVALS: Record<RivalId, RivalSpec> = {
       lost: ['"In tennis I would have won that."', '"The glass was on your side. I mean that literally."'],
       won: ['"You see? Just hit through it."', '"I hardly touched the glass last time. That is the secret."'],
       close: ['"A match to ten points is not a set. I have written to somebody about it."', '"In tennis we would still be playing. I would like that. I would be ahead by now."'],
+      third: ['"A whole third set. Somebody must have read my letter."', '"Three sets, the way it should be. In tennis we call that a warm-up."'],
       beatenOften: ['"I am on my fifth racket because of you."', '"The rackets are afraid of you. I have asked them."'],
       winsOften: ['"I am starting to like this sport."', '"In tennis people would shake my hand and find another sport."'],
       longAgo: ['"Since we last met I have learned to wait for the ball. It is horrible."', '"It has been so long that I have other rackets now. Six of them."'],
@@ -106,6 +108,7 @@ export const RIVALS: Record<RivalId, RivalSpec> = {
       lost: ['"Thank you for last time. I learned such a lot. I have fixed most of it."', '"You were so good last time. Is your knee better?"'],
       won: ['"I am sorry about last time. I had an exam, so I had to be quick."', '"Would you like the side with less running? I do not mind."'],
       close: ['"My teacher let me write an essay about our tiebreak. I got an eight."', '"I was really nervous in that tiebreak. You were too, right? You were holding my racket."'],
+      third: ['"My teacher let me write an essay about our third set. I got an eight."', '"I was really nervous in that third set. You were too, right? You were holding my racket."'],
       beatenOften: ['"I have you as my background picture. For motivation."', '"My friends ask why I keep playing against you. I say: you only get this from older people."'],
       winsOften: ['"You must not give up. That is what I tell everybody."', '"Shall we just enjoy it? I always tell my grandfather that too."'],
       longAgo: ['"I was only little when we last played. A year ago."', '"You still play! That is so good for you."'],
@@ -120,6 +123,7 @@ export const RIVALS: Record<RivalId, RivalSpec> = {
       words: {
         won: ['"I am sorry about last time. I had a train to catch, so I had to be quick."', '"Would you like the side with less running? I do not mind."'],
         close: ['"I used our tiebreak for my statistics course. You were lucky. Significantly."', '"I was really nervous in that tiebreak. You were too, right? You were holding my racket."'],
+        third: ['"I used our third set for my statistics course. You were lucky. Significantly."', '"I was really nervous in that third set. You were too, right? You were holding my racket."'],
         longAgo: ['"I still had braces when we last played. You have not changed at all. Hardly."', '"You still play! That is so good for you."'],
       },
       works: ['Has put {what} into her timetable, between two lectures.', 'Skipped a party for {what}. All students do that, she says. They do not.', 'Is writing a paper about {what}. The field work is going well.'],
@@ -143,6 +147,7 @@ export const RIVALS: Record<RivalId, RivalSpec> = {
       lost: ['"I was not myself last time. That is the problem with us, right?"', '"Last time I beat myself. You were standing in the way."'],
       won: ['"Last time everything went in. I do not know why either."', '"I had one of those evenings. You know them. I hope that you do not have one now."'],
       close: ['"I looked at you in that tiebreak and thought: now comes the mistake. Then I made it. Or was it you?"', '"The barman could not tell who was winning. Neither could I. Neither could you."'],
+      third: ['"I looked at you in that third set and thought: now comes the mistake. Then I made it. Or was it you?"', '"Three sets, and the barman still could not tell us apart."'],
       beatenOften: ['"It is annoying to lose to somebody who makes the same faces."'],
       winsOften: ['"It is strange. I know everything that you are going to do. I would do it too."'],
       longAgo: ['"I had almost forgotten what I look like."', '"I kept thinking that I saw you. It was always a window."'],

@@ -3,7 +3,7 @@ import { Kind } from '../sim/contact.ts';
 import { partnerOf, teamOf, type Team } from '../sim/court.ts';
 import type { PointPlan } from '../sim/match.ts';
 import { intoNet } from '../sim/shots.ts';
-import { addPoint, cloneScore, gamesTotal, isGoldenPoint, pointsText, setsWon, type Score } from '../sim/score.ts';
+import { addPoint, cloneScore, deciderOf, deuceOf, gamesTotal, pointsText, type Score } from '../sim/score.ts';
 import type { Shot } from '../sim/types.ts';
 import { SHOT_TEXT, shotNoun } from '../data/shots.ts';
 import { clipOf, finishOf, offFence, type Film } from './film.ts';
@@ -272,23 +272,32 @@ export function stakesOf(plan: PointPlan, score: Score, server: number, me: numb
     : plan.why === 'setPoint' ? (ahead === null ? 'Set point, both ways' : mine(ahead) ? 'Set point' : 'Set point against you')
     : plan.why === 'breakPoint' ? (mine(receiver) ? 'Break point' : 'Break point against you')
     : plan.why === 'goldenPoint' ? 'Golden point'
+    : plan.why === 'starPoint' ? 'Star point'
     : plan.why === 'superTiebreak' ? 'Super tiebreak'
     : plan.why === 'tiebreak' ? 'Tiebreak'
     : standing(score, us, mine(teamOf(server) as Team));
-  const golden = isGoldenPoint(score) && score.mode === 'game' ? 'Golden point, s' : 'S';
-  return { title, swing: `${golden}wings the match by ${Math.max(1, Math.round(plan.leverage * 100))}%` };
+  // What else it is, when the title only tells half of it.
+  const decider = deciderOf(score);
+  const also = !decider ? '' : plan.why === 'goldenPoint' || plan.why === 'starPoint' ? (mine(receiver) ? 'Break point' : 'Break point against you') : DECIDER_NAMES[decider];
+  return { title, swing: `${also ? `${also}, s` : 'S'}wings the match by ${Math.max(1, Math.round(plan.leverage * 100))}%` };
 }
+const DECIDER_NAMES = { golden: 'Golden point', star: 'Star point' } as const;
 
 /** A point without a name of its own: the score says why it matters. */
 function standing(s: Score, us: Team, serving: boolean): string {
   const own = s.points[us];
   const opp = s.points[(1 - us) as Team];
-  if (own === 3) return 'Game point';
-  if (opp === 3) return 'Game point against you';
+  const deuce = deuceOf(s);
+  if (deuce) return `${deuce === 1 ? 'Deuce' : deuce === 2 ? 'Second deuce' : 'Deuce again'} on ${serving ? 'your' : 'their'} serve`;
+  const wins = (t: Team): boolean => addPoint(cloneScore(s), t).gameIndex > s.gameIndex;
+  if (wins(us)) return 'Game point';
+  if (wins((1 - us) as Team)) return 'Game point against you';
   const text = pointsText(s);
   if (own + opp === 0) return serving ? 'Your service game' : 'Their service game';
   return `${own === opp ? `${text[us]} all` : `${text[us]}-${text[1 - us]}`} on ${serving ? 'your' : 'their'} serve`;
 }
+
+const NTH = ['first', 'second', 'third'] as const;
 
 /** When it happened, for looking back: "Break point, 3-4 in the first set". */
 export function whenOf(plan: PointPlan, s: Score, server: number, me: number): string {
@@ -296,21 +305,15 @@ export function whenOf(plan: PointPlan, s: Score, server: number, me: number): s
   const them = (1 - us) as Team;
   const { title } = stakesOf(plan, s, server, me);
   if (s.mode === 'super') return `${title}, ${s.points[us]}-${s.points[them]}`;
-  return `${title}, ${s.games[us]}-${s.games[them]} in the ${s.sets.length ? 'second' : 'first'} set`;
+  return `${title}, ${s.games[us]}-${s.games[them]} in the ${NTH[s.sets.length]} set`;
 }
 
 /** Which team can close out the set or match with this point; null when both can. */
 function leaderIn(why: PointPlan['why'], s: Score, receiver: Team): Team | null {
   if (why !== 'matchPoint' && why !== 'setPoint') return receiver;
   const near = (t: Team): boolean => {
-    const own = s.points[t];
-    const opp = s.points[(1 - t) as Team];
-    if (s.mode === 'super') return own >= 9 && own > opp;
-    if (s.mode === 'tiebreak') return own >= 6 && own > opp;
-    const g = s.games[t];
-    const h = s.games[(1 - t) as Team];
-    const set = own === 3 && ((g >= 5 && g - h >= 1) || (g === 6 && h === 5));
-    return set && (why === 'setPoint' || setsWon(s, t) === 1);
+    const next = addPoint(cloneScore(s), t);
+    return why === 'matchPoint' ? next.winner === t : next.sets.length > s.sets.length;
   };
   const a = near(0);
   const b = near(1);

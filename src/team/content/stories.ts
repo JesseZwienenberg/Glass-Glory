@@ -1,4 +1,5 @@
 /** The words for what `facts.ts` finds. */
+import { wasSuper } from '../../sim/score.ts';
 import type { Finding } from '../facts.ts';
 import type { PointFact } from '../types.ts';
 
@@ -98,9 +99,11 @@ export function headlineText(won: boolean, sets: readonly (readonly [number, num
   const lostFirst = sets[0]![won ? 0 : 1] < sets[0]![won ? 1 : 0];
   if (sets.length === 3) {
     const [a, b] = sets[2]!;
-    const close = Math.abs(a - b) === 2;
-    if (won) return lostFirst ? 'Back from a set down' : close ? 'Stolen at the very end' : 'Won in the super tiebreak';
-    return lostFirst ? 'A set up, and still lost' : close ? 'Two points short' : 'Lost in the super tiebreak';
+    const short = wasSuper([a, b]);
+    const last = short ? 'super tiebreak' : 'third set';
+    const close = short ? Math.abs(a - b) === 2 : Math.max(a, b) === 7;
+    if (won) return lostFirst ? 'Back from a set down' : close ? 'Stolen at the very end' : `Won in the ${last}`;
+    return lostFirst ? 'A set up, and still lost' : close ? (short ? 'Two points short' : 'One game short') : `Lost in the ${last}`;
   }
   if (margin >= 8) return won ? 'Home before the coffee was cold' : 'A long walk to the changing room';
   if (margin <= 4) return won ? 'Close, but ours' : 'Close, but theirs';

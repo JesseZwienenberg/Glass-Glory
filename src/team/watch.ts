@@ -19,7 +19,7 @@ export interface CallOption {
 }
 
 export interface Moment {
-  why: 'slipping' | 'set' | 'closing';
+  why: 'slipping' | 'set' | 'closing' | 'third';
   line: string;
   score: Score;
   options: CallOption[];
@@ -103,6 +103,7 @@ export class BenchMatch {
     let why: Moment['why'];
     if (newSet && s.sets.length === 1) why = 'set';
     else if (s.mode === 'super') why = 'closing';
+    else if (newSet && s.sets.length === 2) why = 'third';
     else if (s.mode === 'game' && game >= 5 && ago - this.match.winChance >= SLIP) why = 'slipping';
     else return null;
     return { why, line: MOMENT_LINES[why], score: cloneScore(s), options: optionsFor(this.facts, this.names, this.current()) };
