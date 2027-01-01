@@ -270,7 +270,6 @@ describe('in the picture', () => {
   test('a ball between the legs goes between two feet that stand wide, and the racket comes from behind them', () => {
     const list = strokes.filter(({ s, i }) => s.shot === 'front' && i > 0).slice(0, 30);
     expect(list.length).toBeGreaterThan(6);
-    let narrow = 0;
     for (const { film, s } of list) {
       const ball = toScene(s.contact.x, s.contact.y, s.contact.z);
       const net = facing(teamOf(s.hitter));
@@ -282,8 +281,7 @@ describe('in the picture', () => {
         const wide = Math.hypot(dx, dz);
         const along = ((ball.x - l.x) * dx + (ball.z - l.z) * dz) / wide;
         const beside = ((ball.x - l.x) * dz - (ball.z - l.z) * dx) / wide;
-        expect(wide).toBeGreaterThan(0.4);
-        if (wide < 0.55) narrow++;
+        expect(wide).toBeGreaterThan(0.55);
         expect(Math.min(along, wide - along)).toBeGreaterThan(0.12);
         expect(Math.abs(beside)).toBeLessThan(0.35);
         expect(sweet(s.hitter).distanceTo(at.set(ball.x, ball.y, ball.z))).toBeLessThan(0.05);
@@ -292,8 +290,6 @@ describe('in the picture', () => {
         expect(hips.y).toBeGreaterThan(ball.y);
       });
     }
-    // It is 1 in 150 or so.
-    expect(narrow).toBeLessThan(2);
   });
 });
 

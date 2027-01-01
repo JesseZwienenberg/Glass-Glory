@@ -947,6 +947,8 @@ One line each: what was chosen, and why.
 
 - **A wide window shows a match in all of it** (Jesse: simulated matches on a PC should look "a bit more like it does on TV"; "Yes, build that"): the score stays in the corner with both pairs and the games, also during a rally, because there is room for it.
 - **The shape of the window decides, and not the device**: whoever makes the window small and upright gets the phone layout at once. A phone on its side is too low to count, and is asked to turn upright as before.
+- **With a mouse a window may be lower** (400 pixels and not 480): a laptop with the page at 150 % was asked to turn its phone upright. A phone on its side still is.
+- **Escape goes back, like the back button of a phone**: everybody tries that first on a computer. In a match it opens the menu, and on the front page it does nothing.
 - **What I choose from stands beside the court and not under it**: a wide window has no height to spare. The picture only moves aside as far as it has to.
 - **Menus are a column on the left, with the court next to them**: one rule for every screen, so a new one fits by itself. Text that runs across a whole monitor is hard to read.
 - **Watching a match starts from the low camera of a broadcast in a wide window, and playing does not**: that is what Jesse asked it for, and aiming is easier from higher up. Another view that is picked there is kept apart from the one on a phone.
@@ -1012,6 +1014,14 @@ One line each: what was chosen, and why.
 - **Only after a bounce do the hips stay higher for a high ball, and not in a volley**: the filmed volleys cover every height, and there professionals do sit deep for a ball at the hip.
 - **The fingers are bent once, by a script, and not at every picture**: the bodies have no bones in their fingers, and the hand hardly changes its grip during a point.
 
+## A ball between the legs, built again (1 January)
+
+- **Both are a whole movement now, and the old poses are gone** (Jesse: "The tweener animation is really bad. The shots between the legs, I mean."): the arm did it alone, poked down within 75 ms and came back the same way, with the legs close together, and from close by the racket went through a thigh. Poses of an arm can't make a swing like that, because it lives from the legs, the back and the head.
+- **Made from what coaches write, not from film**: racket up early, over the ball, feet wider than the shoulders, a swing like a pendulum, contact low and slightly behind them. There is no film of it with a licence that we could measure.
+- **A hop with the back to the net, and two feet on the floor with the face to it**: whoever runs after a ball at 3 to 5 m/s can't stand still with their legs wide at the hit, and whoever waits for it can.
+- **With the face to the net the racket comes from behind the thigh on its own side**: from the front it can't swing forward through the legs. That is how it is played.
+- **Who gets to which ball and what it does is the same**: only `src/view` changed.
+
 ## The groups of players (31 December)
 
 - **Somebody from a group plays at their own level in a friendly**, and the regulars of the club still at the one that was chosen: a person with a rating who adapts to me would not be that person.
@@ -1054,6 +1064,16 @@ One line each: what was chosen, and why.
 - **Four tests that count look at more points or leave more room** (somebody runs in for a smash, a low ball in the net, how often a backliner is at the net, what comes back after a bandeja): other points are played now, and over thousands of them all four are the same as before.
 - **The way to the benches goes to a place in front of the opening first** (`LANE` in `between.ts`) for whoever would otherwise come near the net: the shortest curve through the opening went along the net for more than a second, with the racket in it. Whoever fetches a ball that lies against the net still goes there.
 - **A tap in the net is calm**: half as fast as the first try (4.5 m/s), and it stays in the net for a moment. A jab of two pictures looked like anger, and nobody sees it on a phone.
+
+## The front page as a trailer (1 January)
+
+- **The highlights are found while the page is open, and not stored**: a list of points would show something else after every change of the engine, and this way there is always something new.
+- **Only points that somebody wins or keeps alive with it**: a trick into the net is not a highlight.
+- **The cameras of the front page are only for the front page**: in a match Jesse wants a replay from beside the court, where you can see what happens. Here it only has to look good.
+- **Names on the back and bright shirts**: these are people to recognise, and the light comes from behind them as often as not.
+- **The real arenas of the tour, whatever court was chosen**: they are the places where these pairs play, and it shows what there is to choose from.
+- **The blur is given up before the quality of a match**: the front page asks for more than a match, and says nothing about how well that will go.
+- **A film as high as the menu leaves room for**: Jesse asked for more space for the menu, so the menu decides, and a small phone gets a smaller film instead of smaller buttons.
 
 ## The Spanish umpire and the commentator (1 January)
 

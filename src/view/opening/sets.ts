@@ -237,7 +237,7 @@ function disc(c: CanvasRenderingContext2D, x: number, y: number, r: number, colo
 }
 
 /** Where the front row sits, and the first floor of it. */
-export const STAND = { z: -30, rise: 0.42, deep: 0.82 } as const;
+export const STAND = { z: -30, rise: 0.42, deep: 0.82, rows: 7 } as const;
 
 export class Fans extends Scenery {
   private readonly cloth: THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial>;
@@ -248,19 +248,19 @@ export class Fans extends Scenery {
     super(accent.clone().multiplyScalar(0.035), [{ at: [2, 7, 8], color: glow, strength: 1.9 }, { at: [-7, 4, 1], color: accent, strength: 2.2 }, { at: [6, 5, -6], color: '#ffffff', strength: 0.9 }], [glow, '#201c30', 0.85], [5, 17]);
     const rnd = dice(seed % 1000 + 5);
     const spots: Watcher[] = [];
-    for (let row = 0; row < 4; row++) for (let i = 0; i < 6; i++) {
-      const x = (i - 2.5) * 0.58 + (row % 2 ? 0.29 : 0) + 0.1 * (rnd() - 0.5);
+    for (let row = 0; row < STAND.rows; row++) for (let i = 0; i < 12; i++) {
+      const x = (i - 5.5) * 0.58 + (row % 2 ? 0.29 : 0) + 0.1 * (rnd() - 0.5);
       // Whoever holds the flag stands behind it.
       const holds = row === 2 && Math.abs(x) < 0.75;
       spots.push({ x, y: row * STAND.rise, z: STAND.z - row * STAND.deep, turn: 0.35 * (rnd() - 0.5), ...(holds || (row > 1 && rnd() < 0.35) ? {} : { seat: 0.44 }) });
     }
     this.add(watchers(spots, ['#dfe3ec', '#3d4560', '#c8543c', '#e8c35a', '#5a7fae', '#f4f4f2', '#2a2e3a'], rnd, 0.3));
-    this.add(new THREE.Mesh(mergeGeometries([0, 1, 2, 3].map((r) => new THREE.BoxGeometry(9, STAND.rise, STAND.deep).translate(0, (r - 0.5) * STAND.rise, STAND.z - r * STAND.deep - 0.1)))!, new THREE.MeshLambertMaterial({ color: '#2a2838' })));
+    this.add(new THREE.Mesh(mergeGeometries(Array.from({ length: STAND.rows }, (_, r) => new THREE.BoxGeometry(9, STAND.rise, STAND.deep).translate(0, (r - 0.5) * STAND.rise, STAND.z - r * STAND.deep - 0.1)))!, new THREE.MeshLambertMaterial({ color: '#2a2838' })));
     // A board in front of them hides what nobody needs to see of people on a stand.
-    this.add(new THREE.Mesh(new THREE.BoxGeometry(9, 0.9, 0.08).translate(0, 0.12, STAND.z + 0.62), new THREE.MeshLambertMaterial({ color: '#0b0c12' })));
+    this.add(new THREE.Mesh(new THREE.BoxGeometry(9, 3.4, 0.08).translate(0, -1.13, STAND.z + 0.78), new THREE.MeshLambertMaterial({ color: '#0b0c12' })));
     for (const x of [-2.6, 0, 2.6]) {
       const m = sign(1.9, 0.42, (c, w, h) => brand(c, x ? 'title:PREMIER PADEL' : `event:${event}`, w / 2, h / 2, w, h * 0.9), 0.95, 512);
-      m.position.set(x, 0.27, STAND.z + 0.67);
+      m.position.set(x, 0.27, STAND.z + 0.83);
       this.add(m);
     }
     // Lamps and phones far away, out of focus.
@@ -268,7 +268,7 @@ export class Fans extends Scenery {
     for (let i = 0; i < 76; i++) {
       const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: blur, color: i % 3 ? accent : glow, transparent: true, opacity: 0.16 + 0.3 * rnd(), depthWrite: false, fog: false, blending: THREE.AdditiveBlending }));
       // Behind them, and on both sides for who is seen from there.
-      if (i < 22) s.position.set((rnd() - 0.5) * 11, 1.8 + 5 * rnd(), STAND.z - 7 - 3 * rnd());
+      if (i < 22) s.position.set((rnd() - 0.5) * 11, 3.2 + 5 * rnd(), STAND.z - 8 - 3 * rnd());
       else s.position.set((i % 2 ? 1 : -1) * (6.5 + 2 * rnd()), 0.3 + 4.2 * rnd(), STAND.z - 0.5 + 6.5 * rnd());
       s.scale.setScalar((i < 22 ? 0.35 : 0.5) + 0.6 * rnd());
       this.add(s);
@@ -293,7 +293,7 @@ export class Fans extends Scenery {
     const map = new THREE.CanvasTexture(canvas);
     map.colorSpace = THREE.SRGBColorSpace;
     this.cloth = this.add(new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map, side: THREE.DoubleSide, emissive: '#ffffff', emissiveMap: map, emissiveIntensity: 0.1 })));
-    this.cloth.position.set(0, 2 * STAND.rise + 0.86, STAND.z - 2 * STAND.deep + 0.42);
+    this.cloth.position.set(0, 2 * STAND.rise + 1.24, STAND.z - 2 * STAND.deep + 0.42);
   }
 
   update(t: number): void {
