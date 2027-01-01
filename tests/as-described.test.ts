@@ -10,7 +10,7 @@ import { Session, newSave } from '../src/match/session.ts';
 import { contextOf } from '../src/sim/context.ts';
 import { makePlayer, mindOf } from '../src/sim/players.ts';
 import { Rally } from '../src/sim/rally.ts';
-import { B, FACIAL, buildFigure, type Look } from '../src/view/figure.ts';
+import { B, FACIAL, ON_ARM, SLEEVE, buildFigure, type Look } from '../src/view/figure.ts';
 import { GLASSES } from '../src/view/glasses.ts';
 import { swingOf } from '../src/view/motion.ts';
 import { Troupe } from '../src/view/troupe.ts';
@@ -99,4 +99,33 @@ describe('on a face', () => {
     expect(optionsOf(facial, { figure: 'man' }).map((o) => o.id)).toEqual(['none', ...FACIAL]);
     expect(complete({ figure: 'woman', facial: 'goatee' }).facial).toBe('none');
   });
+});
+
+test('a sleeve is on the arm with the racket, from the wrist to above the elbow, and takes the place of the wristband', () => {
+  for (const face of ['m01', 'w01']) for (const left of [false, true]) {
+    const own = { ...dress('x', bodyOf('x', '', { face, woman: face[0] === 'w' }), true), name: '' };
+    const [bare, worn] = [buildFigure(own, left), buildFigure({ ...own, sleeve: '#ff0000' }, left)];
+    expect(worn.geometry.index!.count).toBeLessThan(bare.geometry.index!.count);
+    const [pos, print, col, stuff] = (['position', 'print', 'color', 'stuff'] as const).map((k) => worn.geometry.getAttribute(k)) as [THREE.BufferAttribute, THREE.BufferAttribute, THREE.BufferAttribute, THREE.BufferAttribute];
+    const { rest } = worn.dims;
+    const S = left ? 'L' : 'R';
+    let [on, hand] = [0, 0];
+    for (let i = 0; i < pos.count; i++) {
+      if (print.getX(i) !== ON_ARM) continue;
+      expect(Math.sign(pos.getX(i))).toBe(Math.sign(rest[`elbow${S}`]!.x));
+      const up = print.getY(i);
+      if (up < 0) hand++;
+      const red = col.getX(i) === 1 && col.getY(i) === 0;
+      expect(red).toBe(up >= Math.fround(SLEEVE[0]) && up <= Math.fround(SLEEVE[1]));
+      // Cloth doesn't let the light through like skin does.
+      expect(stuff.getW(i)).toBe(red ? 0 : 1);
+      if (!red) continue;
+      on++;
+      const at = new THREE.Vector3().fromBufferAttribute(pos, i);
+      expect(Math.min(at.distanceTo(rest[`wrist${S}`]!), at.distanceTo(rest[`elbow${S}`]!))).toBeLessThan(0.25);
+    }
+    expect(on).toBeGreaterThan(60);
+    expect(hand).toBeGreaterThan(60);
+    expect(bare.geometry.getAttribute('print').array.includes(ON_ARM)).toBe(false);
+  }
 });

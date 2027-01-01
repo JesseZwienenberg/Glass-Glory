@@ -2,7 +2,7 @@
 import 'fake-indexeddb/auto';
 import { beforeEach, expect, test, vi } from 'vitest';
 import { MOST, forgetSong, keepSong, loadSong, song } from '../src/app/song.ts';
-import { getEntry, put } from '../src/app/store.ts';
+import { getEntry, put, unsaved } from '../src/app/store.ts';
 import { backup } from '../src/save/backup.ts';
 
 let good = true;
@@ -53,4 +53,39 @@ test('it is not in the file with my saves, which I may give to somebody else', a
   const file = await backup();
   expect(file).toContain('puzzles');
   expect(file).not.toContain('song');
+});
+
+test('the last one that I picked counts, also when an earlier one takes longer', async () => {
+  const slow = fileOf('Slow.mp3');
+  const bytes = slow.arrayBuffer.bind(slow);
+  slow.arrayBuffer = () => new Promise((done) => setTimeout(() => done(bytes()), 60));
+  const first = keepSong(slow);
+  await new Promise((done) => setTimeout(done, 20));
+  expect(await keepSong(fileOf('Quick.mp3'))).toBe('kept');
+  expect(await first).toBe('passed');
+  expect(song.value!.name).toBe('Quick');
+});
+
+test('a phone without room for it says nothing about my career, and has the old song the next time', async () => {
+  await keepSong(fileOf('One.mp3'));
+  const puts = vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(() => { throw new DOMException('full', 'QuotaExceededError'); });
+  expect(await keepSong(fileOf('Two.mp3'))).toBe('refused');
+  expect(unsaved.value).toBe(false);
+  expect(song.value!.name).toBe('Two');
+  puts.mockRestore();
+  vi.resetModules();
+  const again = await import('../src/app/song.ts');
+  await again.loadSong();
+  expect(again.song.value!.name).toBe('One');
+});
+
+test('a film without sound is no music', async () => {
+  let sounds = false;
+  vi.stubGlobal('OfflineAudioContext', class {
+    decodeAudioData = (): Promise<void> => (sounds ? Promise.resolve() : Promise.reject(new Error('no sound')));
+  });
+  const film = new File([new Uint8Array(8)], 'Film.mp4', { type: 'video/mp4' });
+  expect(await keepSong(film)).toBe('strange');
+  sounds = true;
+  expect(await keepSong(film)).toBe('kept');
 });

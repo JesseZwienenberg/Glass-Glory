@@ -16,7 +16,7 @@ const any = <T,>(list: readonly T[]): T => list[Math.floor(Math.random() * list.
 const NEAR = ['face', 'hairColor', 'skin', 'facial', 'glasses', 'tattoo', 'extra'];
 
 /** How often the first choice comes: hair and skin are mostly as they are on the picture of a face, which looks best, and most people have nothing special. */
-const USUAL: Readonly<Record<string, number>> = { hairColor: 0.6, skin: 0.6, facial: 0.6, glasses: 0.8, tattoo: 0.85, backhand: 0.8 };
+const USUAL: Readonly<Record<string, number>> = { hairColor: 0.6, skin: 0.6, facial: 0.6, glasses: 0.8, tattoo: 0.85, sleeve: 0.85, backhand: 0.8 };
 export const surprise = (): Looks => PARTS.reduce<Looks>((l, p) => ({ ...l, [p.key]: (Math.random() < (USUAL[p.key] ?? 0) ? optionsOf(p, l)[0]! : any(optionsOf(p, l))).id }), {});
 
 /** A button for every part: each tap gives the next choice. */
