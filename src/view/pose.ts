@@ -1420,7 +1420,8 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
       }
     }
     p.holds[6] = way.toArray();
-    if (far < 2 * least) h.copy(shoulder).addScaledVector(way, Math.max(far, least));
+    // But not at the hit itself: there it is where the ball is.
+    if (far < 2 * least) h.copy(shoulder).addScaledVector(way, Math.max(far, mix(far, least, giving)));
   };
   /** How much the racket hangs down. Then it is flat beside the leg, as a hand holds it: with its face to the front it would go through that leg at every step. */
   const flat = smooth((-j.dir.y - HANGS_FLAT.from) / HANGS_FLAT.more) * (1 - inSwing);
