@@ -16,6 +16,7 @@ from PIL import Image
 from scipy.spatial import cKDTree
 
 import pictures
+from grip import close_hand, packed, turn, unit
 from people import FACES, MAN, MOODS, REST, WOMAN
 
 OUT = Path(__file__).resolve().parents[2] / 'src/view/bodies'
@@ -42,20 +43,9 @@ STUFF = ['skin', 'sock', 'shirt', 'shorts', 'shoe', 'head']
 LOOSE, EYE, MOUTH = 255, 250, 240
 
 
-def unit(v):
-    return v / np.maximum(1e-9, np.linalg.norm(v, axis=-1, keepdims=True))
-
-
 def smooth01(x):
     x = np.clip(x, 0, 1)
     return x * x * (3 - 2 * x)
-
-
-def turn(p, about, axis, angle):
-    """Turns points around an axis."""
-    q = p - about
-    c, s = np.cos(angle), np.sin(angle)
-    return about + q * c + np.cross(axis, q) * s + axis * (q @ axis)[..., None] * (1 - c)
 
 
 class Somebody:
@@ -288,41 +278,6 @@ def outside(part, others, margin, where=None, rounds=4):
             move = np.where((np.linalg.norm(near, axis=1) > np.linalg.norm(move, axis=1))[:, None], 0.5 * near + 0.5 * move, move)
         part.pos = part.pos + move[same]
     return np.linalg.norm(part.pos - start, axis=1).max()
-
-
-def close_hand(who, part, side, curls, thumb):
-    """Where the corners of a part go when this hand closes around a handle."""
-    j = lambda n: who.bones[f'{side} {n}']
-    find = cKDTree(who.pos)
-    of = find.query(part.pos)[1]
-    raw = who.raw[of]
-    wrist = j('Hand')
-    palm = unit(np.cross(j('Finger1') - wrist, j('Finger4') - wrist)) * (-1 if side == 'L' else 1)
-    out = part.pos.copy()
-    for f in range(5):
-        bones = [f'Finger{f}', f'Finger{f}1', f'Finger{f}2']
-        heads = [j(b) for b in bones]
-        heads.append(heads[2] + (heads[2] - heads[1]) * 0.8)
-        now, frames = heads[:], []
-        for k in range(3):
-            along = unit(now[k + 1] - now[k])
-            if f:
-                axis, angle = unit(np.cross(along, palm)), curls[k] * (0.9 + 0.05 * f)
-            elif k == 0:
-                # The thumb comes in front of the palm, and then bends around the grip.
-                axis, angle = unit(j('Finger2') - wrist) * (1 if side == 'L' else -1), thumb[0]
-            else:
-                axis, angle = unit(np.cross(along, unit(palm * 0.45 + unit(j('Finger4') - j('Finger1'))))), thumb[k]
-            frames.append((now[k].copy(), axis, angle))
-            now = now[:k + 1] + [turn(h, now[k], axis, angle) for h in now[k + 1:]]
-        for k, b in enumerate(bones):
-            w = raw[:, who.groups.index(f'{side} {b}')]
-            hit = w > 0
-            q = part.pos[hit]
-            for about, axis, angle in frames[:k + 1]:
-                q = turn(q, about, axis, angle)
-            out[hit] += (q - part.pos[hit]) * w[hit][:, None]
-    return out
 
 
 def head_of(who, bones, shirt, joints, low=None):
@@ -664,8 +619,7 @@ def dress(folder, sex):
     end = along(parts['shirt'].pos[np.abs(parts['shirt'].pos[:, 0]) > 2.2]).max()
     parts['arms'] = parts['arms'].cut(along(parts['arms'].pos) - end + 1.1)
 
-    fist = ((1.05, 1.25, 0.8), (0.75, 0.35, 0.65))
-    grips = {s: close_hand(top, parts['arms'], s, *fist) - parts['arms'].pos for s in 'LR'}
+    grips = {k: {s: close_hand(top, parts['arms'].pos, s, k == 'grips') - parts['arms'].pos for s in 'LR'} for k in ('grips', 'fists')}
     return parts, joints, grips, get
 
 
@@ -830,15 +784,12 @@ def main(library, folder):
         four = np.take_along_axis(w, order, 1)
         four = np.round(four / four.sum(1, keepdims=True) * 255)
         four[:, 0] += 255 - four.sum(1)
-        body = {'n': n, 'parts': ranges, 'joints': {k: np.round(v, 4).tolist() for k, v in joints.items()}, 'grips': {}}
+        body = {'n': n, 'parts': ranges, 'joints': {k: np.round(v, 4).tolist() for k, v in joints.items()}}
         size = np.abs(pos).max()
         body['pos'] = [put(np.round(pos / size * 32767), '<i2'), float(size)]
         first = ranges['arms']['at']
-        for s, d in grips.items():
-            m = np.abs(d).max()
-            hit = np.nonzero(np.abs(d).max(1) > m / 254)[0]
-            a, b = int(hit.min()), int(hit.max()) + 1
-            body['grips'][s] = {'from': first + a, 'n': b - a, 'at': put(np.round(d[a:b] / m * 127), 'i1'), 'size': float(m)}
+        for k, both in grips.items():
+            body[k] = {s: packed(d, first, lambda a: put(a, 'i1')) for s, d in both.items()}
         # The heads are the last parts, and only they have moods.
         start = min(r['at'] for k, r in ranges.items() if k.startswith('head-'))
         body['moods'] = {}
