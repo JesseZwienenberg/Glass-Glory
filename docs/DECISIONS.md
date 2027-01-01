@@ -1257,6 +1257,7 @@ Jesse asked for a menu like the team selection of FIFA, with a search, suggested
 - **The small faces are one baked picture** (140 kB) and not drawn on the phone: a hundred faces would take seconds while somebody swipes.
 - **Chances show after 50 matches of the computer** (from the test): before that the number jumped up to 20 points and looked as certain as the last one.
 - **My own pair is complete after one choice** (from the test): two taps on the same big button put somebody else in my place.
+- **On a computer the four are buttons in the menu as well** (Jesse: "the left side is so empty here"): with a mouse you look for what to press in the menu, and not on court. A phone has no room for it and stays as it was.
 - **A last name is found although only its letter is shown** (from the test): in a list of hundreds with the same first name there is no other way, and it gives nothing away to whoever doesn't know the name.
 
 ## A smash keeps its speed off the glass (1 January)
@@ -1272,6 +1273,7 @@ Jesse asked why a flat smash slows down so much, and that it doesn't look realis
 - **A tattoo around the whole neck is one piece of flowers and leaves with dark between them** (Jesse, 1 January: "so his entire neck is covered"): from the other side of the court it has to read as covered, and loose drawings don't.
 - **A tattoo is only around the whole neck when that was said**: "neck tattoo" stays the small ones on both sides.
 - **The compression sleeve is black when nobody says a colour**, and so are those of Tapia and Augsburger: a black one is sold with Tapia's name on it. It ends above the elbow, like the ones players wear against injuries. It is only a look.
+- **Whoever Jesse described without a skin colour or a nationality is white** (Jesse, 1 January). People of their database who aren't described stay a mix, like everybody who is made up: about them nothing was said.
 
 ## Nobody who is up the court walks back behind a good ball (1 January)
 

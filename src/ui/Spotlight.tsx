@@ -31,6 +31,12 @@ const inWords = (id: string): string => (id === YOU ? 'you' : calledIn(id));
 /** On a button the letter of a last name only takes room: the whole name is right above it. */
 export const brief = (id: string): string => calledIn(id).replace(/ \p{L}\.$/u, '');
 
+/** How good somebody from a group is, in the words of that group. */
+export function standingOf(id: string): string | undefined {
+  const known = knownBy(id);
+  return known && (known.rank ? `World No. ${known.rank}` : `Rating ${known.rating.toFixed(1)}`);
+}
+
 /** Who there is to see: whoever belongs with the partner first. `now` is who stands there, when I came for that one. */
 function listFor(tab: Tab, query: string, four: Four, place: number, now: string | undefined): { list: string[]; all: number } {
   const mate = four[place ^ 1]!;
@@ -222,11 +228,10 @@ export function Spotlight({ start, close }: { start: number; close: () => void }
   };
 
   const player = id === undefined ? null : candidate(id, ours).player;
-  const known = id === undefined ? undefined : knownBy(id);
   const three = player && threeOf(player);
   const played = id === undefined ? undefined : usual.find((m) => m.id === id);
   const most = played !== undefined && played.id === usual[0]!.id;
-  const level = known ? (known.rank ? `World No. ${known.rank}` : `Rating ${known.rating.toFixed(1)}`) : 'Any level';
+  const level = (id !== undefined && standingOf(id)) || 'Any level';
   return (
     <div class={`spotlight${searching ? ' searching' : ''}${room}`} style={{ '--kb': `${under}px` }}>
       <div class="pull" {...drag} />
