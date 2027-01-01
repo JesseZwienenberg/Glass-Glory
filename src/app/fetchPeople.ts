@@ -7,8 +7,8 @@ import { unpackFile, unpackPeople, type Receipt } from '../players/parcel.ts';
 import type { Known } from '../players/known.ts';
 import { keepPeople } from './people.ts';
 
-/** Where the Padel app is. Only messages from this address count. */
-export const PADEL = 'https://padel-163321637486.europe-west4.run.app';
+/** Where the Padel app is. Only messages from this address count. `VITE_PADEL` is for trying it with one that runs on this computer. */
+export const PADEL: string = (import.meta.env.VITE_PADEL as string | undefined) ?? 'https://padel-163321637486.europe-west4.run.app';
 
 /** How it went, for the settings. */
 export const post = signal<'idle' | 'waiting' | 'got' | 'nothing' | 'blocked'>('idle');
