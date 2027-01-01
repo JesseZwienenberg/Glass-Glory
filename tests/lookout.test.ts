@@ -252,7 +252,7 @@ describe('on the screen', () => {
         s.finish();
       }
     }
-    expect(asked).toBeGreaterThan(4);
+    expect(asked).toBeGreaterThan(14);
     expect(there / asked).toBeGreaterThan(0.7);
   });
 });
