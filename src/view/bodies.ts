@@ -8,6 +8,7 @@ import dataUrl from './bodies/bodies.bin?url';
 import proList from './bodies/pros/pros.json';
 import movesUrl from './bodies/moves.bin?url';
 import edgeUrl from './bodies/edge.webp';
+import marksUrl from './bodies/marks.webp';
 import foldsUrl from './bodies/folds.webp';
 import skinUrl from './bodies/bodies.webp';
 import { choices } from './flow.ts';
@@ -118,6 +119,9 @@ export async function picture(url: string): Promise<ImageBitmap> {
   if (!r.ok) throw new Error(`${url}: ${r.status}`);
   return createImageBitmap(await r.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
 }
+
+/** Facial hair and tattoos: see `tools/bodies/marks.py`. */
+export const marksPicture = (): Promise<ImageBitmap> => picture(marksUrl);
 
 const FACES = import.meta.glob<string>(['./bodies/faces/*.webp', './bodies/pros/*.webp', './bodies/pros/*.bin'], { eager: true, query: '?url', import: 'default' });
 const urlOf = (face: string, end: string): string => FACES[`./bodies/${isPro(face) ? 'pros' : 'faces'}/${face}${end}`]!;

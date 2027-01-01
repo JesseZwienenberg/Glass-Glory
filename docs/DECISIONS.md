@@ -1167,6 +1167,12 @@ One line each: what was chosen, and why.
 - **What Jesse wrote about people travels as plain words, and the game makes sense of them** (`describe.ts`): when it learns to show glasses, nobody has to change the other app or send the list again.
 - **Whoever was described wears nothing on their head unless that was said, and isn't heavy either**: a cap or a belly that chance gave somebody would be wrong in the eyes of who knows them.
 - **Of two partners for one side, whoever wants it most gets it** (`insists`): Jesse's list has three strengths, always, strong and plain.
+- **Only what Jesse's list asks for** (1 January): clear and sports glasses, tattoos in the neck only, and three kinds of facial hair. More kinds can follow when somebody has them.
+- **Glasses, moustaches and tattoos never come by chance**: on somebody Jesse knows they would be wrong, and the faces of people who are made up stay as careers know them.
+- **A backhand with two hands changes nothing about the ball**: Jesse said how people play it, not that it is better or worse. What is good or bad about a backhand is in the stats.
+- **Who doesn't like the Australian formation goes back to their own side when there is time**, not at all costs: the pair is as strong as before, so it is a habit and no advantage.
+- **Somebody who always wears Padelcasa also does against me, unless I wear it**: two pairs in the same shirt can't be told apart.
+- **Three men with long hair have heads of their own instead of being in the file with all bodies**: nobody has to download them who never meets one.
 
 ## The friendly match menu (1 January)
 

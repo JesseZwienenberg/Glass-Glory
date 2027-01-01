@@ -1,8 +1,8 @@
 /** What the players are made of for the light: skin, cloth with folds, seams and prints, and faces with their hair. */
 import * as THREE from 'three';
-import { facePictures, infoOf, paint } from './bodies.ts';
-import { dyeOf, skinOf, tintOf } from './faces.ts';
-import type { Figure } from './figure.ts';
+import { facePictures, infoOf, marksPicture, paint } from './bodies.ts';
+import { dyeOf, facialColorOf, skinOf, tintOf } from './faces.ts';
+import { FACIAL, type Figure } from './figure.ts';
 import { world } from './fx.ts';
 import { printTexture } from './print.ts';
 
@@ -100,6 +100,40 @@ function tidy(): void {
   }
 }
 
+/** Facial hair and tattoos, which go over any face. Fetched when the first one who has any comes on court, and until then there is nothing on it. */
+const marks: { map: THREE.Texture | null; asked: boolean } = { map: null, asked: false };
+function bringMarks(): void {
+  if (marks.asked || !paint()) return;
+  marks.asked = true;
+  void marksPicture().catch(() => marksPicture()).then((image) => {
+    marks.map = texture(image, 'number');
+    for (const l of listeners) l('');
+  }, () => { marks.asked = false; });
+}
+
+/**
+ * Where that is on the picture of a face, in dots of the 1024 x 1024 that all of them share, and how `tools/bodies/marks.py` has laid it out: two parts next to each other
+ * and three below each other, each 512 x 256.
+ */
+const MARKS = /* glsl */ `
+  #define PART(at, x, y) texture2D(uMarks, (clamp(at, 0.01, 0.99) + vec2(x, y)) / vec2(2.0, 3.0)).r
+  #define WITHIN(at) (step(0.01, at.x) * step(at.x, 0.99) * step(0.01, at.y) * step(at.y, 0.99))
+  vec2 dots = vec2(vMapUv.x * uWide, vMapUv.y) * 1024.0;
+  vec2 jaw = (dots - vec2(256.0, 316.0)) / vec2(512.0, 256.0);
+  // Both sides of the neck lie next to each other.
+  vec2 neck = (vec2(abs(dots.x - 512.0) + 512.0, dots.y) - vec2(612.0, 476.0)) / 256.0;
+  // Where the skin goes on under the collar the picture is a few streaks.
+  float ink = uInk * (1.0 - smoothstep(0.35, 0.7, vStuff.z)) * WITHIN(neck) * PART(vec2((clamp(neck.x, 0.01, 0.99) + step(512.0, dots.x)) * 0.5, neck.y), 0.0, 2.0);
+  vec3 covers = uFacial * vec3(PART(jaw, 0.0, 0.0), PART(jaw, 1.0, 0.0), PART(jaw, 0.0, 1.0));
+  // A little skin between dark hairs already makes them brown.
+  float grows = smoothstep(0.05, 1.0, 1.0 - (1.0 - covers.x) * (1.0 - covers.y) * (1.0 - covers.z)) * WITHIN(jaw);
+  if (!eye && !loose) {
+    diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.05, 0.08, 0.11) + vec3(0.004, 0.006, 0.009), 0.92 * ink);
+    diffuseColor.rgb = mix(diffuseColor.rgb, uFacialColor * (0.45 + 1.1 * PART(jaw, 1.0, 1.0)), 0.94 * grows);
+    hair = max(hair, grows);
+  }
+`;
+
 const VERTEX = /* glsl */ `
   attribute vec4 stuff; attribute vec2 print; varying vec4 vStuff; varying vec2 vPrint;
 `;
@@ -142,9 +176,30 @@ function also<T extends THREE.Material>(m: T, key: string, change: (s: THREE.Web
 }
 
 /** Skin and clothes in the first place, the head in the second. */
-export interface Wardrobe { body: THREE.MeshStandardMaterial; head: THREE.MeshStandardMaterial; dispose(): void }
+export interface Wardrobe {
+  body: THREE.MeshStandardMaterial; head: THREE.MeshStandardMaterial;
+  /** What somebody with glasses looks through. */
+  lens: THREE.MeshStandardMaterial | null;
+  dispose(): void;
+}
 
-export function wardrobe({ look, face, mood, moves }: Pick<Figure, 'look' | 'face' | 'mood' | 'moves'>): Wardrobe {
+/** How much of what is behind it a lens takes away, and its colour. Where it shines it is there all the way. */
+const LENSES = { clear: { opacity: 0.07, color: '#dfe8ee' }, sport: { opacity: 0.44, color: '#1c232b' } } as const;
+function lensOf(kind: keyof typeof LENSES): THREE.MeshStandardMaterial {
+  const m = world(new THREE.MeshStandardMaterial({ ...LENSES[kind], transparent: true, depthWrite: false, roughness: 0.12, envMapIntensity: 0.9 }), { still: true });
+  const first = m.onBeforeCompile;
+  m.onBeforeCompile = (s, r) => {
+    first.call(m, s, r);
+    s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `
+      float shines = clamp(max(totalSpecular.r, max(totalSpecular.g, totalSpecular.b)), 0.0, 1.0);
+      diffuseColor.a = max(diffuseColor.a, 0.8 * shines);
+      #include <opaque_fragment>`);
+  };
+  m.customProgramCacheKey = () => 'lens';
+  return m;
+}
+
+export function wardrobe({ look, face, mood, moves, lenses }: Pick<Figure, 'look' | 'face' | 'mood' | 'moves' | 'lenses'>): Wardrobe {
   const t = textures();
   const print = look.print ? printTexture(look) : null;
   const uniforms = { uEdge: { value: t.edge }, uPrint: { value: print ?? t.blank }, uTrim: { value: new THREE.Color(look.trim) }, uCollar: { value: new THREE.Color(look.collar ?? look.shirt) }, uMood: { value: mood }, uMoves: { value: moves } };
@@ -188,7 +243,15 @@ export function wardrobe({ look, face, mood, moves }: Pick<Figure, 'look' | 'fac
     uHairs: { value: new THREE.Vector3(...known.hair_).dot(new THREE.Vector3(0.2126, 0.7152, 0.0722)) },
   };
   // Next to the picture of a face is one of how much of it is hair, and of loose hair how much of it is there.
-  const head = also(world(new THREE.MeshStandardMaterial({ map: p.map, normalMap: p.folds, normalScale: new THREE.Vector2(0.55, 0.55), alphaTest: 0.45, alphaToCoverage: true, ...common }), { still: true }), 'head', (s) => {
+  const marked = !!look.facial || !!look.tattoo;
+  if (marked) bringMarks();
+  const facial = look.facial ? FACIAL.indexOf(look.facial) : -1;
+  const over = {
+    uMarks: { value: marks.map ?? t.blank }, uWide: { value: known.wide }, uInk: { value: look.tattoo ? 1 : 0 },
+    uFacial: { value: new THREE.Vector3(...[0, 1, 2].map((i) => (facial >= i ? 1 : 0))) }, uFacialColor: { value: facialColorOf(known, look) },
+  };
+  const head = also(world(new THREE.MeshStandardMaterial({ map: p.map, normalMap: p.folds, normalScale: new THREE.Vector2(0.55, 0.55), alphaTest: 0.45, alphaToCoverage: true, ...common }), { still: true }), marked ? 'marked' : 'head', (s) => {
+    if (marked) Object.assign(s.uniforms, over);
     Object.assign(s.uniforms, own);
     s.vertexShader = `attribute vec4 joyGo, joyTurn, strainGo, strainTurn; uniform vec3 uMood, uMoves;\n${s.vertexShader}`
       .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal = normalize(objectNormal + 2.0 * (uMood.x * joyTurn.xyz + uMood.y * strainTurn.xyz));')
@@ -196,7 +259,8 @@ export function wardrobe({ look, face, mood, moves }: Pick<Figure, 'look' | 'fac
       // It gets light in a mouth that opens.
       .replace('vPrint = print;', 'vPrint = print;\nvStuff.x = min(1.0, vStuff.x + 0.7 * joyGo.w * smoothstep(0.1, 0.9, uMood.x + uMood.y));');
     s.fragmentShader = `varying vec4 vStuff; varying vec2 vPrint;
-      uniform sampler2D uHair; uniform vec3 uTint, uSkin, uDye; uniform float uMuch, uHairs;\n${s.fragmentShader}`
+      uniform sampler2D uHair; uniform vec3 uTint, uSkin, uDye; uniform float uMuch, uHairs;
+      ${marked ? 'uniform sampler2D uMarks; uniform vec3 uFacial, uFacialColor; uniform float uWide, uInk;' : ''}\n${s.fragmentShader}`
       // From a few metres the small versions of the picture mix the iris with the white around it, and everybody has pale grey eyes: eyes take a larger one.
       .replace('#include <map_fragment>', 'diffuseColor *= texture2D(map, vMapUv, vStuff.z > 0.96 && vStuff.z < 0.99 ? -1.0 : 0.0);')
       .replace('#include <color_fragment>', /* glsl */ `
@@ -207,6 +271,7 @@ export function wardrobe({ look, face, mood, moves }: Pick<Figure, 'look' | 'fac
         vec3 dyed = uDye * pow(clamp(dot(seen, vec3(0.2126, 0.7152, 0.0722)) / uHairs, 0.25, 1.5), 0.65);
         diffuseColor.rgb = eye ? seen : mix(seen * uTint, mix(seen, dyed, uMuch), hair);
         diffuseColor.rgb = mix(diffuseColor.rgb, uSkin, eye || loose ? 0.0 : clamp(vStuff.z / ${(200 / 255).toFixed(4)}, 0.0, 1.0));
+        ${marked ? MARKS : ''}
         if (!eye) {${PALE.replace('0.85', '0.85 + 0.07 * hair')}}
         diffuseColor.a = loose ? there : 1.0;`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(vStuff.y + 0.08, 0.72, hair);')
@@ -220,15 +285,18 @@ export function wardrobe({ look, face, mood, moves }: Pick<Figure, 'look' | 'fac
         .replace('gets), 0.6)', 'gets), eye && vStuff.z < 0.96 ? 1.0 : 0.6)'));
   });
   const arrived = (name: string): void => {
+    over.uMarks.value = marks.map ?? t.blank;
     if (name !== face) return;
     head.map = p.map;
     own.uHair.value = p.hair;
     head.normalMap = p.folds;
   };
   listeners.add(arrived);
+  const lens = lenses ? lensOf(look.glasses!) : null;
   return {
-    body, head,
+    body, head, lens,
     dispose() {
+      lens?.dispose();
       listeners.delete(arrived);
       body.dispose();
       head.dispose();

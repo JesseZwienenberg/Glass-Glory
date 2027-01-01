@@ -11,7 +11,7 @@ import type { SimPlayer, Tactic } from '../sim/types.ts';
 import { PARTNER, RIVALS, TRIAL_PAIR, bodyOf, dress, meAs, type Body, type Person, type Rivals } from '../data/cast.ts';
 import { fetchHeads } from '../view/bodies.ts';
 import { apart } from '../view/faces.ts';
-import { THEIRS, THEIRS_DARK, outfitOf, type OutfitId } from '../data/outfits.ts';
+import { THEIRS, THEIRS_DARK, outfitOf, type Clothes, type OutfitId } from '../data/outfits.ts';
 import { kindOf, modelOf } from '../data/rackets.ts';
 import { setRackets } from '../audio/sound.ts';
 import { MY_USUAL, USUAL, YOU, friendly, friendlyOf, mySelf, ourPair, simOf, type Changes, type Four } from '../match/friendly.ts';
@@ -20,7 +20,7 @@ import { Session, newSave, unpackChoice, type SessionSave } from '../match/sessi
 import { Director } from '../view/director.ts';
 import type { Look } from '../view/figure.ts';
 import { isRegular, pairId } from '../players/roster.ts';
-import { callThem, joins, knownBy, looksBy, matePerson, rivalsBy, titleToKeep } from './people.ts';
+import { callThem, joins, knownBy, looksBy, matePerson, outfitBy, rivalsBy, titleToKeep } from './people.ts';
 import { endIntro, introduce } from './intro.ts';
 import { Play } from './play.ts';
 import { remember } from './book.ts';
@@ -150,7 +150,8 @@ export function candidate(id: string, front: boolean): { player: SimPlayer; look
   const person = somebody(id);
   const level = friendlyLevel();
   const player = person ? simOf(person, level, pick.value.changed) : mySelf(myTraits(), level);
-  const clothes = front ? outfitOf('club') : THEIRS;
+  const always = outfitBy(id);
+  const clothes = front ? outfitOf(always ?? 'club') : always && always !== 'club' ? outfitOf(always) : THEIRS;
   return { player, look: person ? { ...dress(person.name, { ...bodyOf(id, player.name, looksBy(id)), ...racketOf(player) }, front, clothes) } : dressMe('You', racketOf(player)) };
 }
 
@@ -219,11 +220,18 @@ export const recast = (): void => again();
 /** From now on somebody else decides who is there: see `spotlight.ts`. */
 export const letStand = (): void => { again = () => {}; };
 
+/** Some have a head in a file of its own, which is fetched the first time. Everybody goes on court once more when it is there, unless others are there by then. */
+function fetchFaces(looks: readonly Look[]): void {
+  const now = again;
+  void fetchHeads(looks.map((x) => x.face)).then((came) => { if (came && again === now) again(); });
+}
+
 /** Only me, for a page where I stand alone. */
 export function castMe(name: string, body: Partial<Body>, leftHanded: boolean, kit?: OutfitId | null): void {
   again = () => {
     const me = dressMe(name, body, kit);
     theDirector().cast([me, me, me, me], [leftHanded, leftHanded, leftHanded, leftHanded]);
+    fetchFaces([me]);
   };
   again();
 }
@@ -253,6 +261,9 @@ function enter(s: MatchSetup, me: number, look: Partial<Body>, kit?: OutfitId | 
   const own = me >= 0 && !knownBy(people[me]!.id) && !isRegular(people[me]!.id) ? me : -1;
   const ours = (i: number): boolean => i < 2 === me < 2;
   const theirs = own >= 0 && outfitOf(kit ?? settings.value.outfit).light ? THEIRS_DARK : THEIRS;
+  // Whoever always wears the same also does against us, unless we are in it.
+  const mine = own >= 0 ? (kit ?? settings.value.outfit) : 'club';
+  const theirsOf = (id: string): Clothes => { const always = outfitBy(id); return always && always !== mine ? outfitOf(always) : theirs; };
   const names = namesOf(s, me);
   const looks = people.map((p, i) => {
     const model = p.racket && modelOf(p.racket.id);
@@ -261,7 +272,7 @@ function enter(s: MatchSetup, me: number, look: Partial<Body>, kit?: OutfitId | 
     const body = bodyOf(p.id, p.name, looksBy(p.id));
     // The Mirror looks like me, until you see the racket.
     const twin = p.id === MIRROR ? { ...meAs(look), racketFace: body.racketFace, headband: body.headband, cap: undefined } : {};
-    return dress(names[i]!, { ...body, ...twin, ...racket }, ours(i), ours(i) ? outfitOf(kit ?? 'club') : theirs);
+    return dress(names[i]!, { ...body, ...twin, ...racket }, ours(i), ours(i) ? outfitOf(kit ?? outfitBy(p.id) ?? 'club') : theirsOf(p.id));
   });
   // I keep my own face. A face that was given to somebody comes next, and then my partner's. Whoever comes after them gets another one when it is taken.
   const far = (i: number): number => (i === own ? 0 : looksBy(people[i]!.id).face ? 0.5 : ours(i) ? 1 : 2);
@@ -270,9 +281,7 @@ function enter(s: MatchSetup, me: number, look: Partial<Body>, kit?: OutfitId | 
   onStage = unlike;
   theDirector().cast(unlike.map((x, i) => (people[i]!.id === MIRROR && unlike[own] ? { ...x, face: unlike[own].face } : x)), people.map((p) => p.leftHanded));
   setRackets(looks.map((x) => x.shape!));
-  // A professional has a face of their own, which is fetched the first time. Everybody goes on court once more when it is there, unless others are there by then.
-  const now = again;
-  void fetchHeads(looks.map((x) => x.face)).then((came) => { if (came && again === now) again(); });
+  fetchFaces(looks);
 }
 
 /** The match this window has let go of, because it went on in another one. Never saved again. */

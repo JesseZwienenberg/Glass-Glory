@@ -5,7 +5,7 @@ import { castMe, theDirector } from '../../app/state.ts';
 import { meIn } from '../../career/clubs.ts';
 import type { Career } from '../../career/types.ts';
 import { meAs } from '../../data/cast.ts';
-import { PARTS, bodyFrom, choose, complete, optionsOf, type Looks } from '../../data/looks.ts';
+import { PARTS, bodyFrom, choose, complete, optionsOf, partsFor, type Looks } from '../../data/looks.ts';
 import { faceOf } from '../../view/faces.ts';
 import { isWoman } from '../../view/figure.ts';
 import { NextOutfit } from '../Outfits.tsx';
@@ -13,17 +13,18 @@ import { Page, Top } from './parts.tsx';
 
 const any = <T,>(list: readonly T[]): T => list[Math.floor(Math.random() * list.length)]!;
 /** What is best seen from nearby. */
-const NEAR = ['face', 'hairColor', 'skin', 'extra'];
+const NEAR = ['face', 'hairColor', 'skin', 'facial', 'glasses', 'tattoo', 'extra'];
 
-/** Hair and skin are mostly as they are on the picture of a face: that looks best. */
-export const surprise = (): Looks => PARTS.reduce<Looks>((l, p) => ({ ...l, [p.key]: optionsOf(p, l)[0]!.id === 'own' && Math.random() < 0.6 ? 'own' : any(optionsOf(p, l)).id }), {});
+/** How often the first choice comes: hair and skin are mostly as they are on the picture of a face, which looks best, and most people have nothing special. */
+const USUAL: Readonly<Record<string, number>> = { hairColor: 0.6, skin: 0.6, facial: 0.6, glasses: 0.8, tattoo: 0.85, backhand: 0.8 };
+export const surprise = (): Looks => PARTS.reduce<Looks>((l, p) => ({ ...l, [p.key]: (Math.random() < (USUAL[p.key] ?? 0) ? optionsOf(p, l)[0]! : any(optionsOf(p, l))).id }), {});
 
 /** A button for every part: each tap gives the next choice. */
 export function Parts({ look, set }: { look: Looks; set: (look: Looks, near: boolean) => void }) {
   return (
     <>
       <div class="parts">
-        {PARTS.map((p) => {
+        {partsFor(look).map((p) => {
           const can = optionsOf(p, look);
           const at = Math.max(0, can.findIndex((o) => o.id === look[p.key]));
           return (
