@@ -136,8 +136,10 @@ function car(place: Place, lit: Props, glow: Props, x: number, z: number, turn: 
 }
 
 /** The ring of stands above the first one: the wall under it, and above it a gallery with its bars, warm in the dark. */
-export function gallery(lit: Props, glow: Props, warm: readonly [string, string], strength = 0.42): void {
-  for (const s of [-1, 1]) {
+export function gallery(lit: Props, glow: Props, warm: readonly [string, string], strength = 0.42, ends = false): void {
+  // Together with the ring that it carries: that is one, or its ends are blocks of their own.
+  const one = (build: () => void): void => { ends ? build() : lit.whole(() => glow.whole(build)); };
+  one(() => { for (const s of [-1, 1]) {
     lit.box(s * 21.2, 2.1, 0, 0.5, 4.2, 16.8, '#0c0b14');
     lit.box(s * 28.5, 9.45, 0, 0.3, 1.5, 16.8, '#0b0a18');
     for (const z of [-16.4, 16.4]) lit.box(s * 21.2, 2.1, z, 0.5, 4.2, 15.2, '#0c0b14').box(s * 28.5, 9.45, z, 0.3, 1.5, 15.2, '#0b0a18');
@@ -145,7 +147,7 @@ export function gallery(lit: Props, glow: Props, warm: readonly [string, string]
       if (Math.abs(Math.abs(z) - 8.5) < 1.6) continue;
       glow.add(new THREE.PlaneGeometry(2.9, 0.7).rotateY((-s * Math.PI) / 2).translate(s * 28.45, 8.35, z), warm[Math.abs(z) % 3 === 1 ? 1 : 0], undefined, strength);
     }
-  }
+  } });
 }
 
 /** A picture that hangs or stands at both ends, in memory once. */
@@ -156,6 +158,11 @@ export function atBothEnds(place: Place, one: THREE.Mesh, x: number, y: number, 
     if (side > 0) m.rotation.y = Math.PI;
     place.solid(m, stuff);
   }
+}
+
+/** What such a picture hangs on, `w` metres wide and with its top at `y`: two cables up to the steel under the roof, or to whatever is `to` metres high. */
+export function cables(lit: Props, x: number, w: number, y: number, to = 16.4): void {
+  for (const e of [-1, 1]) for (const s of [-1, 1]) lit.of(null, () => lit.bar([e * -x + s * w * 0.42, y - 0.1, e * 25], [e * -x + s * w * 0.42, to, e * (to > 16 ? 25.9 : 25)], 0.035, '#1c1d24'));
 }
 
 /** The steel of the hall above, which is hardly there, with rows of small lamps. High cameras look down past it. */
@@ -191,7 +198,15 @@ export function arena(a: Arena): Venue {
   for (const b of a.stands) {
     if (b.y > 2) continue;
     const [long, at] = [b.to - b.from, b.side * (b.at - 0.15)];
-    for (const y of [b.y + 0.5, b.y + 0.9]) b.along === 'x' ? lit.box((b.from + b.to) / 2, y, at, long, 0.035, 0.035, '#30323c') : lit.box(at, y, (b.from + b.to) / 2, 0.035, 0.035, long, '#30323c');
+    lit.whole(() => {
+      for (const y of [b.y + 0.5, b.y + 0.9]) b.along === 'x' ? lit.box((b.from + b.to) / 2, y, at, long, 0.035, 0.035, '#30323c') : lit.box(at, y, (b.from + b.to) / 2, 0.035, 0.035, long, '#30323c');
+      // On posts, some two metres apart.
+      const n = Math.round(long / 2);
+      for (let i = 0; i <= n; i++) {
+        const s = b.from + 0.02 + ((long - 0.04) * i) / n;
+        lit.box(b.along === 'x' ? s : at, (b.y + 0.92) / 2, b.along === 'x' ? at : s, 0.045, b.y + 0.92, 0.045, '#30323c');
+      }
+    });
   }
   // Where everybody comes in: dark, with a light on the stairs.
   for (const s of [-1, 1]) for (const e of [-1, 1]) {
@@ -244,6 +259,7 @@ export function arena(a: Arena): Venue {
   }
   const [chair, arm] = [a.chairs[0], new THREE.Color(a.chairs[0]).multiplyScalar(0.66)];
   for (const z of [-3.6, 3.6]) {
+    lit.box(-12.38, 0.065, z, 0.72, 0.13, 2.5, '#0c0d11');
     lit.of('cloth', () => lit.box(-12.35, 0.3, z, 0.85, 0.34, 2.6, chair).box(-12.72, 0.66, z, 0.2, 0.62, 2.6, chair).box(-12.35, 0.5, z - 1.25, 0.8, 0.24, 0.16, arm).box(-12.35, 0.5, z + 1.25, 0.8, 0.24, 0.16, arm));
     lit.box(-12.3, 0.27, z + Math.sign(z) * 1.85, 0.5, 0.54, 0.5, '#15171d');
   }
@@ -293,8 +309,8 @@ export function arena(a: Arena): Venue {
 
   // Everybody who works here.
   people(place, [
-    { x: -7.1, y: 0, z: -12.9, turn: 0.4 }, { x: 7.6, y: 0, z: -12.9, turn: -0.3 }, { x: 11.65, y: 0, z: -12.75, turn: -0.7 }, { x: 7.1, y: 0, z: 12.9, turn: Math.PI + 0.4 }, { x: -11.65, y: 0, z: 12.75, turn: Math.PI - 0.7 },
-    { x: -12.35, y: 0, z: -3.1, turn: 1.4, seat: 0.46 }, { x: -12.35, y: 0, z: 3.9, turn: 1.7, seat: 0.46 },
+    { x: -7.1, y: 0, z: -12.9, turn: 0.4 }, { x: 7.6, y: 0, z: -12.9, turn: -0.3 }, { x: 11.75, y: 0, z: -12.85, turn: -0.7 }, { x: 7.1, y: 0, z: 12.9, turn: Math.PI + 0.4 }, { x: -11.75, y: 0, z: 12.85, turn: Math.PI - 0.7 },
+    { x: -12.17, y: 0, z: -3.1, turn: 1.4, seat: 0.46 }, { x: -12.17, y: 0, z: 3.9, turn: 1.7, seat: 0.46 },
   ], ['#15171c', '#1d2230', '#4b4f5a', '#20304a'], { long: 1, seed: 6 });
 
   const roof = outside ? null : roofOf(place, light.pins ?? `rgb(${light.haze})`);

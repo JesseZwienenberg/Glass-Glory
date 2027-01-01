@@ -482,6 +482,12 @@ export function buildHall(scene: THREE.Scene, renderer: THREE.WebGLRenderer): Ha
       // The lamps closest to a high camera would hang in front of whoever runs there.
       const lit = Math.max(1e-3, 1 - f.beside);
       unseen = 0;
+      // From inside the court the end behind us can be looked at, and stands in nobody's way.
+      venue!.ends.forEach((end, i) => {
+        const ours = (i === 1) !== swapped;
+        end.visible = (ours ? eye.z : -eye.z) < BEHIND && !(ours && venue!.flat && f.top > 0);
+        if (!end.visible) unseen |= endBit(i ? 1 : -1);
+      });
       venue!.heads.forEach((h, i) => {
         const { y } = h.position;
         const [x, z] = swapped ? [-h.position.x, -h.position.z] : [h.position.x, h.position.z];
@@ -490,18 +496,12 @@ export function buildHall(scene: THREE.Scene, renderer: THREE.WebGLRenderer): Ha
         const near = Math.max(smooth((ours - 2.5) / 1.5), smooth((eye.y - y + 1) / 1.5) * smooth((ours + 2) / 2));
         const seen = f.roams ? 1 - Math.max(near, covers(eye, x, y, z)) : z > 0 ? lit : 1;
         h.scale.setScalar(Math.max(1e-3, seen));
-        if (seen < 0.5) unseen |= lampBit(i);
+        if (seen < 0.5 || !h.parent!.visible) unseen |= lampBit(i);
       });
       // A camera can stand behind the glass of the court next door. From there it is only a hint, so that nothing bounces off thin air.
       for (const s of venue!.screens ?? []) {
         s.fade(givesWay(s.at, s.side > 0 !== swapped ? eye.x : -eye.x, eye.y, f.crew));
       }
-      // From inside the court the end behind us can be looked at, and stands in nobody's way.
-      venue!.ends.forEach((end, i) => {
-        const ours = (i === 1) !== swapped;
-        end.visible = (ours ? eye.z : -eye.z) < BEHIND && !(ours && venue!.flat && f.top > 0);
-        if (!end.visible) unseen |= endBit(i ? 1 : -1);
-      });
     },
     light: lamplight.draw,
     quality(level) {
