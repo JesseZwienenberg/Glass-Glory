@@ -302,6 +302,8 @@ const OPENS = 0.45;
 const HAS = { stop: 0.4, go: 0.7 } as const;
 /** How much of the turn that is still to come somebody makes before a foot comes down. */
 const SPARES = 0.7;
+/** Metres that a hand stays away from the middle of the hips on its way to a ball between the legs. */
+const AROUND_HIPS = 0.34;
 /** How far a leg goes down for every metre that it is long when its knee begins to go under it. */
 const LEVEL = 0.6;
 /** How high a knee and an elbow are that are on the floor, in metres for somebody of 1.8 m. */
@@ -1295,7 +1297,13 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
     p.further = clamp(p.further + short * (1 - Math.exp(-FURTHER_DOWN.quick * p.dt)), 0, 0.5);
   } else p.further = 0;
   if (plunge && flies > 0) {
-    j.handR.lerp(thereAt(plunge.r, tmp.a), flies);
+    thereAt(plunge.r, tmp.a);
+    /** Whoever still runs another way has the racket on the other side of the hips: that hand goes around them on its way, and not through them. */
+    const wide = through ? Math.min(AROUND_HIPS * D.s, ...[j.handR, tmp.a].map((h) => Math.hypot(h.x - hips.x, h.z - hips.z))) : 0;
+    j.handR.lerp(tmp.a, flies);
+    const [hx, hz] = [j.handR.x - hips.x, j.handR.z - hips.z];
+    const close_ = Math.max(1e-4, Math.hypot(hx, hz));
+    if (close_ < wide) j.handR.set(hips.x + (hx / close_) * wide, j.handR.y, hips.z + (hz / close_) * wide);
     j.handL.lerp(thereAt(plunge.l, tmp.a), flies);
     // For a ball between the legs the racket sets off from where it is when they begin, whatever it would do in the run: that can flip over.
     if (through && t < through.t) {
