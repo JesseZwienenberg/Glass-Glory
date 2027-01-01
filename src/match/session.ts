@@ -308,7 +308,7 @@ export class Session {
   /** Who runs for a ball that is on its way out or that nobody gets, as long as they cannot see that at film time `t`, or -1. */
   chaser(t: number): number {
     const { over } = this.film!;
-    return over && over.chaser >= 0 && this.moment().kind === 'done' && t < overFor(this.film!, over.chaser) ? over.chaser : -1;
+    return over && over.chaser >= 0 && this.moment().kind === 'done' && t < (over.gone ?? overFor(this.film!, over.chaser)) ? over.chaser : -1;
   }
 
   /** The ways to take this ball that I let go by. */

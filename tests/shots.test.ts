@@ -23,7 +23,7 @@ const context = (rating: number, seed: number, style?: Style): ReturnType<typeof
 
 /** For every option in many positions: what it was meant to do and what it does without error. */
 const seen = new Map<Shot, { miss: number[]; net: number; n: number; time: number[]; bounceBack: number[] }>();
-for (let seed = 1; seed <= 1700; seed++) {
+for (let seed = 1; seed <= 2600; seed++) {
   // After the first sixty only people with flair: nobody else has a shot between the legs.
   const r = new Rally(context(seed > 160 ? 0 : 1.5 + (seed % 7), seed, seed > 60 && seed <= 160 ? 'magician' : undefined)).start(seed, seed % 4, seed % 2 === 0);
   while (!r.over) {

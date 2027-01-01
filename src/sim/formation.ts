@@ -44,9 +44,16 @@ export const LOOKOUT = { sees: 0.55, waits: { x: 3.5, y: 1.2 }, covers: { x: -1,
 export const DASH = { sees: 0.35, runs: { x: 1.1, y: 1.7 }, stays: { x: 1.7, y: 7.9 }, sooner: 0.35, both: 0.12, near: 6.1, less: 5.4, comfort: 0.5, before: 1.35, ahead: 0.15, lands: 0.6, past: 6, further: 6.7, fewer: 7 };
 /**
  * What of that counts since `Rules.Eager` (Jesse: "Especially when the lob is really short, and an opponent has a good smash, then at least one of them should go"). Whoever is still `past` metres from the net when it is hit goes as well, if they are on the way by then,
- * they are there `lands` seconds after the hit, and for a smash from less than `near` metres a `comfort` that is a bit worse will do.
+ * they are there `lands` seconds after the hit, and for a smash from less than `near` metres a `comfort` that is a bit worse will do. Weaker players don't always think of it, but since `Rules.Fakes` a lob that will be smashed from less than `short` metres
+ * is so `obvious` that it takes away that share of the times that they don't.
  */
-export const SOONER = { past: 7, lands: 0.45, near: 5.5, comfort: 0.4 };
+export const SOONER = { past: 7, lands: 0.45, near: 5.5, comfort: 0.4, short: 4, obvious: 0.6 };
+/**
+ * Since `Rules.Rushes` one of them always goes when there is time for it (Jesse: "I see so often lining someone up for a smash and the other two are just in the back. Especially when the lob is quite slow. Always at least one of the players should walk up. Preferably just one").
+ * That is for a ball that takes `slow` seconds or more to come down to whoever can smash it, up to `further` metres from the net (`fewer` closer for a level 8), with a `comfort` from here on, and it is so `obvious` that hardly anybody overlooks it.
+ * They don't wait until the last moment to run either: they set off as soon as they see it, at a pace that brings them there `lands` seconds after the hit. `both` is how often they both go.
+ */
+export const RUSH = { slow: 1, further: 8.6, fewer: 11, comfort: 0.1, obvious: 0.85, lands: 0.2, both: 0, up: 5 };
 /** How close to the net a smash has to be hit for that, by somebody as `green` as this. */
 export const dashedAt = (rules: Rules, green: number): number => (rules >= Rules.Hammer ? DASH.further - DASH.fewer * green : DASH.near - DASH.less * green);
 
