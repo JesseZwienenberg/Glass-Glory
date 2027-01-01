@@ -10,9 +10,8 @@ import type { Moment } from '../match/replay.ts';
 import type { Trick } from '../match/tricks.ts';
 import type { Shot } from './camera.ts';
 import { fiveOf } from './five.ts';
-import { BENCH } from './venues/kit.ts';
 import { SPIN } from './motion.ts';
-import { clamp, looks, mix, smooth, toScene, type P2, type P3 } from './space.ts';
+import { BENCH, clamp, looks, mix, smooth, toScene, type P2, type P3 } from './space.ts';
 import { diveOf, standsAt } from './troupe.ts';
 
 export type Camera = (t: number, out: Shot) => void;
@@ -77,9 +76,9 @@ const LONG: Act = { before: 0.95, after: 1.3, across: [3.9, 3.1], look: [0.9, 0.
 /**
  * From where a trick is best seen, in degrees around the player: 0 is from the net, 180 from behind, and more is towards the side of
  * the free hand. Between the legs the ball comes out on the side of the net. Behind a back there is only something to see from behind,
- * and eyes that look the other way are only seen from the front. In a dive 0 is where they throw themselves to, and both sides are as good.
+ * and eyes that look the other way are only seen from the front. Halfway to the side, because that is where the camera stands. In a dive 0 is where they throw themselves to, and both sides are as good.
  */
-const ANGLES: Record<Trick, number> = { under: 15, tweener: 20, front: 30, back: 190, blind: -5, spin: 15, dive: 65 };
+const ANGLES: Record<Trick, number> = { under: 45, tweener: 50, front: 55, back: 215, blind: 30, spin: 45, dive: 70 };
 
 // --- A camera that follows -----------------------------------------------------------------------
 
@@ -88,8 +87,9 @@ const RUN = 1.4;
 const GOES = [0.8, 2] as const;
 /** The same before a ball on the court. */
 const RUN_IN = 0.9;
-/** Metres that fit across the picture where the ball is hit. */
+/** Metres that fit across the picture where the ball is hit: with some of the court for a ball from outside. */
 const WIDE = 3.1;
+const WIDE_OUT = 3.6;
 /** Part of the picture in which whatever counts stays: to either side, down and up. The score is at the top, the words are at the bottom. */
 const ASIDE = 0.55;
 const DOWN = 0.3;
@@ -126,8 +126,8 @@ const unwound = (yaw: number, was: number): number => yaw - Math.round((yaw - wa
 
 /** How high a camera stands beside the court and on it. How far from a ball that is hit outside, and how far from the middle there is floor to stand on. */
 const HEIGHT = 1.7;
-const OFF = 5;
-const FLOOR = [HALF_WIDTH + 0.9, 10.6] as const;
+const OFF = [5, 6.4] as const;
+const FLOOR = [HALF_WIDTH + 0.9, 11.2] as const;
 /** For a ball on the court it stands that far from it, when it is on the court itself. */
 const OFF_IN = [4.6, 6.5, 8.5] as const;
 /** And beside the court that far from the middle, in front of the glass of the courts next door, and up to so far from the net: past that there are benches. */
@@ -137,6 +137,8 @@ const ALONG = 6.5;
 const BEST = 7;
 const NEAREST = 4.4;
 const ACROSS = 30;
+/** The same when they are beside the court themselves: there is less room behind them. */
+const ACROSS_OUT = 45;
 /** How wide it can get for a ball that goes up, in degrees, and which part of the picture is between that ball and whoever hit it. */
 const WIDEST = 76;
 const BOTH = 0.62;
@@ -187,7 +189,7 @@ function follow(film: Film, s: Stroke, aspect: number, { outside, plain }: Momen
   // The best place has nobody in the way, has to turn the least and is not where the ball flies. A trick also has a side from which there is the most to see.
   let eye: P3 = { x: side * 8, y: HEIGHT, z: hit.z };
   let least = Infinity;
-  const places = beside ? AISLES : outside ? ring(hit, [OFF], (x) => side * clamp(x * side, ...FLOOR)) : ring(hit, OFF_IN, (x) => clamp(x, WALL - HALF_WIDTH, HALF_WIDTH - WALL));
+  const places = beside ? AISLES : outside ? ring(hit, OFF, (x) => side * clamp(x * side, ...FLOOR)) : ring(hit, OFF_IN, (x) => clamp(x, WALL - HALF_WIDTH, HALF_WIDTH - WALL));
   const middle = body(at);
   const turned = dive ? Math.atan2(dive.to.x, dive.to.z) : looks(hitter) > 0 ? 0 : Math.PI;
   for (const p of places) {
@@ -203,7 +205,8 @@ function follow(film: Film, s: Stroke, aspect: number, { outside, plain }: Momen
     }
     bad += deg(hi - lo) / 40;
     const [dx, dz] = [p.x - hit.x, p.z - hit.z];
-    if (beside) bad += Math.abs(Math.hypot(dx, dz) - BEST) / 5 + Math.max(0, deg(Math.atan2(Math.abs(dz), Math.abs(dx))) - ACROSS) / 25;
+    if (beside) bad += Math.abs(Math.hypot(dx, dz) - BEST) / 5;
+    if (!plain) bad += Math.max(0, deg(Math.atan2(Math.abs(dz), outside ? side * dx : Math.abs(dx))) - (outside ? ACROSS_OUT : ACROSS)) / 25;
     if (act) {
       const from = deg(unwound(Math.atan2(p.x - middle.x, p.z - middle.z) - turned, 0)) * (film.left[hitter] ? -1 : 1);
       const miss = (to: number): number => Math.abs(from - to - Math.round((from - to) / 360) * 360);
@@ -220,7 +223,7 @@ function follow(film: Film, s: Stroke, aspect: number, { outside, plain }: Momen
   // Calmly: it only turns as far as it has to, first after the player and then after the ball.
   const { away } = aimAt(eye, hit);
   const fovFor = (across: number): number => clamp(deg(2 * Math.atan(across / 2 / away / Math.min(1.1, aspect))), beside ? 18 : 34, 64);
-  const [wide, tight] = (act?.across ?? [WIDE, WIDE]).map(fovFor) as [number, number];
+  const [wide, tight] = (act?.across ?? (outside ? [WIDE_OUT, WIDE_OUT] : [WIDE, WIDE])).map(fovFor) as [number, number];
   let half = Math.tan(rad(tight / 2));
   const room = Math.atan(half * aspect * ASIDE);
   const hold = (look: Aim, p: P3, wide = room): void => {
