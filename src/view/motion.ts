@@ -1356,9 +1356,6 @@ const habitOf = (skill: number, calm: number, { waits }: Manner, tired: number):
   return { hip: of('hip', 0.025), pitch: of('pitch', 0.06), wide: of('wide', -0.05) };
 };
 
-/** The full turn before a stroke: how long before the ball it starts, and how long it takes. */
-export const SPIN = { from: 1.02, time: 0.62 };
-
 /** Metres covered by a left and a right step at speed v. On the way to a ball they are shorter and quicker than those of somebody who goes for a walk. */
 export const strideFor = (v: number, strolls = false): number => (strolls ? 0.75 + 0.5 * v : 0.72 + 0.4 * v);
 /** Steps to the side and backwards are this much shorter. Longer ones to the side would cross. */
