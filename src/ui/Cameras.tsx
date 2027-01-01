@@ -4,23 +4,23 @@ import { pickCamera, watchWith, watching } from '../app/again.ts';
 import { change } from '../app/settings.ts';
 import { theDirector } from '../app/state.ts';
 import { VIEWS, type View, type Watch } from '../view/director.ts';
-import { Deep, Eye, Flat, Free, Go, Head, Pause, Reel } from './icons.tsx';
+import { Deep, Eye, Flat, Free, Go, Head, Pause, Reel, Screen } from './icons.tsx';
 
-export const VIEW_NAMES: Record<View, string> = { behind: 'From behind', head: 'Behind your head', above: 'From above', eyes: 'Through your own eyes' };
-export const VIEW_ICONS = { behind: Deep, head: Head, above: Flat, eyes: Eye };
+export const VIEW_NAMES: Record<View, string> = { behind: 'From behind', tv: 'From behind, low as on TV', head: 'Behind your head', above: 'From above', eyes: 'Through your own eyes' };
+export const VIEW_ICONS = { behind: Deep, tv: Screen, head: Head, above: Flat, eyes: Eye };
 
 const ALL: readonly Watch[] = ['film', ...VIEWS, 'free'];
 const NAMES: Record<Watch, string> = { film: 'TV cameras', ...VIEW_NAMES, free: 'Free camera' };
-const SHORT: Record<Watch, string> = { film: 'TV', behind: 'Behind', head: 'Head', above: 'Above', eyes: 'Eyes', free: 'Free' };
+const SHORT: Record<Watch, string> = { film: 'TV', behind: 'Behind', tv: 'Low', head: 'Head', above: 'Above', eyes: 'Eyes', free: 'Free' };
 const ICONS = { film: Reel, ...VIEW_ICONS, free: Free };
 
-/** Where I look from in a rally: all four next to each other, or only the one of now until I tap it. They fold up again when I pick one, and in every new `phase` if there is one. */
+/** Where I look from in a rally: all of them next to each other, or only the one of now until I tap it. They fold up again when I pick one, and in every new `phase` if there is one. */
 export function Views({ view, all = false, phase }: { view: View; all?: boolean; phase?: string }) {
   const [unfolded, unfold] = useState(false);
   useEffect(() => unfold(false), [phase, view]);
   const open = unfolded || all;
   return (
-    <div class="views" role="group" aria-label="Where you look from">
+    <div class={open ? 'views open' : 'views'} role="group" aria-label="Where you look from">
       {(open ? VIEWS : [view]).map((v) => {
         const Icon = VIEW_ICONS[v];
         if (!open) return <button type="button" key="fold" class="tool" aria-expanded={false} aria-label={`${VIEW_NAMES[v]}. Change the view`} onClick={() => unfold(true)}><Icon /></button>;

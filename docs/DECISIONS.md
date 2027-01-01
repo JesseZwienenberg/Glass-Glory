@@ -931,6 +931,14 @@ One line each: what was chosen, and why.
 - **One recording for every sprint**: the only other one that is fast enough has hips that shake at 8 metres per second, which is a mistake in the recording.
 - **They are early for a ball that they get, and not for one that they don't**: running hard and then waiting for it is what people do, but somebody who stands beside a ball that drops dead looks like they gave up.
 
+## A lower camera, as on television (1 January)
+
+- **It is a view of its own, and the usual one stays the first**: Jesse wants to keep that camera and have this one beside it.
+- **It stands exactly where the camera of a broadcast stands, also on a tall phone**: closer by or higher would make the players bigger, but it would not look like television any more. So players are smaller here than in the usual view.
+- **It doesn't walk along with me or the ball**: the one on television doesn't either, and the whole court is in the picture anyway.
+- **"Low" in a replay, because "TV" is the film crew there.** Its sign is a court on a screen.
+- **On a small phone "Replay" and "Coach" make way while the views are unfolded**: with five of them they would stand in front of "Other shot".
+
 ## Traits and stats (31 December)
 
 - **Traits have no price** (Jesse): what a trait is worth comes off everything somebody can do alike. A price on one thing would make every Wall bad in attack, and that is what Tame is for.
