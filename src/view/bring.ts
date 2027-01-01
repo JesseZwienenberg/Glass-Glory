@@ -7,6 +7,7 @@ import { ballAt, place, type Film } from '../match/film.ts';
 import { HALF_LENGTH, HALF_WIDTH, facing, netHeight } from '../sim/court.ts';
 import type { Spot } from '../sim/movement.ts';
 import { clear } from './gate.ts';
+import { LIES, caughtAt, hitsOf, lasts, rises, wayFor, type Lift, type Pickup } from './pickup.ts';
 import { clamp, toScene, wrap, type P2, type P3 } from './space.ts';
 
 /** What somebody has to do on their way to the next point. Times are in seconds of the film, or of the walk it belongs to. */
@@ -18,7 +19,8 @@ export interface Errand {
   ball: P2;
   /** From when on it lies still, and they have had the time to turn to it. */
   rests: number;
-  /** Where they stand to pick it up. */
+  /** How they pick it up, and where they stand for it. */
+  pickup: Pickup;
   stand: P2;
   /** How fast they go there, in m/s, once they are on their way: the next film doesn't change that. */
   pace?: number;
@@ -31,10 +33,13 @@ type How = 'toss' | 'send';
 
 /** The same with the moments at which everything happens. */
 export interface Bring extends Errand {
-  /** They are at the ball, their hand closes around it, and they walk on. */
+  /** They are at the ball, they touch it first, their hand closes around it, and they walk on. */
   arrives: number;
+  touches: number;
   takes: number;
   leaves: number;
+  /** Where the hand gets it when it doesn't lie on the floor any more by then. */
+  caught: P3 | null;
   flight: Flight | null;
 }
 /** The way through the air. */
@@ -52,15 +57,14 @@ export interface Flight {
   yaw: number;
 }
 
-/** How far in front of them somebody picks up a ball, and to the side of the free hand, in metres. */
-const AHEAD = 0.4;
-const ASIDE = 0.14;
-/** Seconds from when they are there until they have it, and until they go on with it. */
-const TAKES = 0.12;
-const RISES = 0.28;
-/** Seconds between that and letting it go at the least, how long they need to look up, and how fast they turn around, in radians per second. */
-const READY = 0.55;
-const LOOKS_UP = 0.25;
+/** Seconds from when they are there until they touch it, and from when they have it in their hand until they go on with it: whoever has it from the racket or the foot stands up already. */
+const TOUCHES = { hand: 0.12, tap: 0.08, foot: 0.18 } as const;
+const RISES = { hand: 0.28, tap: -0.06, foot: 0 } as const;
+/** So many seconds before it is in their hand, while it comes up, they begin to turn around already. */
+export const EARLY = 0.13;
+/** Seconds between that and letting it go at the least, for a throw and for a hit, how long they need to look up, and how fast they turn around, in radians per second. */
+const READY = { hand: { toss: 0.55, send: 0.55 }, tap: { toss: 0.5, send: 0.34 }, foot: { toss: 0.5, send: 0.34 } } as const;
+const LOOKS_UP = { hand: 0.25, tap: 0.12 - EARLY, foot: 0.12 - EARLY } as const;
 const TURNS = 4.6;
 /** And how many more it takes to start with that and to stop. */
 const SWAYS = 0.3;
@@ -132,28 +136,40 @@ export function errandOf(film: Film, from: (seat: number) => P2 & { at: number; 
   const start = from(seat);
   const way = Math.hypot(ball.x - start.x, ball.z - start.z);
   const yaw = way > 0.15 ? Math.atan2(ball.x - start.x, ball.z - start.z) : ball.z > 0 ? Math.PI : 0;
-  const side = film.left[seat] ? -ASIDE : ASIDE;
+  const left = film.left[seat]!;
+  const pickup = { ...wayFor(film.levels?.[seat] ?? 8, ball, [lot(ball, 1), lot(ball, 2)]), yaw, left };
+  const { ahead, aside } = LIES[pickup.way];
+  const side = left ? -aside : aside;
   const [sin, cos] = [Math.sin(yaw), Math.cos(yaw)];
-  const stand = clear({ x: ball.x - side * cos - AHEAD * sin, z: ball.z + side * sin - AHEAD * cos }, false, Math.sign(ball.z));
+  const stand = clear({ x: ball.x - side * cos - ahead * sin, z: ball.z + side * sin - ahead * cos }, false, Math.sign(ball.z));
   // Whoever has only a step to go still has to turn around for it.
   const turned = start.at + Math.abs(wrap(yaw - start.yaw)) / TURNS + SWAYS;
   const { server, places } = next;
   const gives = seat !== server && !next.change;
   const [dx, dz] = [places[server]!.x - stand.x, -places[server]!.y - stand.z];
   return {
-    seat, film, since: 0, ball: { x: ball.x, z: ball.z }, rests: Math.max(ball.from, turned), stand, turn: gives ? Math.abs(wrap(Math.atan2(dx, dz) - yaw)) / TURNS : 0,
+    seat, film, since: 0, ball: { x: ball.x, z: ball.z }, rests: Math.max(ball.from, turned), pickup, stand, turn: gives ? Math.abs(wrap(Math.atan2(dx, dz) - yaw)) / TURNS : 0,
     gives: gives ? { to: server, how: Math.hypot(dx, dz) > FAR ? 'send' : 'toss', soonest: from(server).at + 0.4 } : null,
   };
 }
 
+/** A number from 0 to 1 that belongs to a ball that lies there: it looks as if it was drawn, and every camera sees the same. */
+function lot({ x, z }: P2, n: number): number {
+  const v = Math.sin(x * 127.1 + z * 311.7 + n * 74.7) * 43758.5453;
+  return v - Math.floor(v);
+}
+
 /** When everything happens for somebody who gets to the ball at `arrives`. */
-function times(e: Errand, arrives: number): { takes: number; goes: number; hit: number; leaves: number } {
-  const takes = Math.max(arrives + TAKES, e.rests);
-  const leaves = takes + RISES;
-  if (!e.gives) return { takes, goes: Infinity, hit: Infinity, leaves };
-  const falls = e.gives.how === 'send' ? FALLS : 0;
-  const goes = Math.max(takes + Math.max(READY, LOOKS_UP + e.turn), e.gives.soonest - falls);
-  return { takes, goes, hit: goes + falls, leaves };
+function times(e: Errand, arrives: number): { touches: number; takes: number; goes: number; hit: number; leaves: number } {
+  const { way } = e.pickup;
+  const touches = Math.max(arrives + TOUCHES[way], e.rests);
+  const takes = touches + lasts(e.pickup);
+  const leaves = takes + RISES[way];
+  if (!e.gives) return { touches, takes, goes: Infinity, hit: Infinity, leaves };
+  const { how, soonest } = e.gives;
+  const falls = how === 'send' ? FALLS : 0;
+  const goes = Math.max(takes + Math.max(READY[way][how], LOOKS_UP[way] + e.turn), soonest - falls);
+  return { touches, takes, goes, hit: goes + falls, leaves };
 }
 /** When they walk on from there, and when they have nothing more to do with it. */
 export const leavesAt = (e: Errand, arrives: number): number => times(e, arrives).leaves;
@@ -164,8 +180,8 @@ export const doneAt = (e: Errand, arrives: number): number => {
 
 /** All of it, once it is known where everybody walks: `at` is where somebody is at a moment. */
 export function bringOf(e: Errand, arrives: number, at: (seat: number, t: number) => P2): Bring {
-  const { takes, leaves, ...soon } = times(e, arrives);
-  const bring: Bring = { ...e, arrives, takes, leaves, flight: null };
+  const { touches, takes, leaves, ...soon } = times(e, arrives);
+  const bring: Bring = { ...e, arrives, touches, takes, leaves, caught: caughtAt(e.pickup, e.stand), flight: null };
   if (!e.gives) return bring;
   // Whoever has their partner right in front of them waits until they have walked on.
   for (let late = 0; late < WAITS.most; late += WAITS.step) {
@@ -230,10 +246,21 @@ export function through(f: Flight, from: P3, t: number): P3 {
   return { x: from.x + (f.at.x - from.x) * k, y: from.y + (f.at.y - from.y) * k + 4.905 * long * long * k * (1 - k), z: from.z + (f.at.z - from.z) * k };
 }
 
-/** Where it is as long as nobody has it. */
-export const lies = (e: Errand, t: number): P3 => {
-  const [, x, y, z] = ballAt(e.film, t + e.since);
+/** Where it is as long as nobody has it in their hand. */
+export const lies = (b: Bring, t: number): P3 => {
+  const lift = t > b.touches && liftOf(b);
+  return lift ? rises(lift, t) : onFloor(b, t);
+};
+const onFloor = (b: Bring, t: number): P3 => {
+  const [, x, y, z] = ballAt(b.film, t + b.since);
   return toScene(x, y, z);
+};
+/** How racket and foot take it up, or null for somebody who does it by hand. */
+export const liftOf = (b: Bring): Lift | null => b.caught && { pickup: b.pickup, ball: onFloor(b, b.touches), caught: b.caught, takes: b.takes };
+/** The moments at which a racket hits it where it lies. */
+export const knocks = (b: Bring): number[] => {
+  const lift = liftOf(b);
+  return lift ? hitsOf(lift) : [];
 };
 
 /** Where it is on its way from the hand that let it fall at `from` to the racket. */
@@ -245,7 +272,7 @@ export function falls(f: Flight, from: P3, t: number): P3 {
 
 /** The same on another clock. */
 export const shifted = (b: Bring, by: number): Bring => ({
-  ...b, since: b.since - by, rests: b.rests + by, gives: b.gives && { ...b.gives, soonest: b.gives.soonest + by }, arrives: b.arrives + by, takes: b.takes + by, leaves: b.leaves + by,
+  ...b, since: b.since - by, rests: b.rests + by, gives: b.gives && { ...b.gives, soonest: b.gives.soonest + by }, arrives: b.arrives + by, touches: b.touches + by, takes: b.takes + by, leaves: b.leaves + by,
   flight: b.flight && { ...b.flight, goes: b.flight.goes + by, hit: b.flight.hit + by, there: b.flight.there + by },
 });
 

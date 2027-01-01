@@ -132,6 +132,8 @@ export interface Physics {
   lands: boolean;
   /** What the tape of the net does with a ball that touches it, see `TAPE`, and nobody knows that beforehand. False for points from before that: then it was rarer, took most of the pace off, and everybody saw it coming. */
   clips: boolean;
+  /** A fast ball that clips it keeps most of its pace and hardly hops up, see `TAPE.fast`. */
+  skips: boolean;
   windX: number;
   windY: number;
 }
@@ -182,6 +184,7 @@ export function physicsOf(c: Conditions): Physics {
     gated: true,
     lands: true,
     clips: true,
+    skips: true,
     settled: true,
     windX: c.indoor ? 0 : c.windX,
     windY: c.indoor ? 0 : c.windY,
@@ -382,6 +385,8 @@ export class Flight {
   clip = 0;
   /** And how fast it still went over the net after that: below 0 when it fell back on their own side. */
   clipOn = 0;
+  /** In a point with `Physics.skips`: such a ball also takes them by surprise when they have seen where it goes. */
+  skips = false;
   /** It was hit from outside the court, in a point with `Physics.guards`. */
   guarded = false;
 }
@@ -564,24 +569,28 @@ export const POST = 0.04 + BALL_RADIUS;
  * How deep it sits, from 0 (it only just skims the tape) to 1, and a little `luck`, say what is left of it. Of its speed over the net the tape leaves `(1 - deep) ** holds`, and at least `drop`, so one that sits deep has none left and
  * falls down right there. Up to `back` of those fall back on the side that they came from: none of the ones that sit less deep than `falls.from`, and all of that from `falls.to` on. Any ball hops up: `hop` for every m/s that it went, along `bend` with how deep it sits,
  * up to `most`, and less for one that sits deep (`dead`). What it was falling with is gone, up to the share `soft`. And it goes up to `aside` of its pace to either side. `spin` of its spin stays there with a ball that sits deep.
+ * A `fast` ball, one of more than `to` m/s, keeps more of its speed (`holds`) and goes up less (`hop`), and one up to `from` m/s doesn't. That is for one that only skims the tape: in full up to `skims` deep, and not at all from `sits` on. With half its pace gone and a hop it was an easier ball for them than without the tape (Jesse: "making the opponent miss the ball or miss hit").
  * And by the time that it is down to the edge again it is `clear` metres beside the net, or it would lie on top of it, as large as it is drawn.
  */
 export const TAPE = {
   from: -0.035, to: 0.04, luck: 0.12, holds: 1.7, drop: { from: 0.3, more: 0.8 }, back: 0.85, falls: { from: 0.25, to: 0.95 },
   hop: 0.34, bend: 0.72, most: 3.6, dead: 0.35, soft: 0.5, aside: 0.09, spin: 0.7, clear: 0.11,
+  fast: { from: 10.5, to: 14, holds: 0.7, hop: 0.13, skims: 0.45, sits: 0.75 },
 };
 
 /** The ball in B touches the tape, `over` metres above the edge. Returns whether it goes on over the net. */
-function clip(out: Flight, t: number, over: number, rng: Rng): boolean {
+function clip(out: Flight, t: number, over: number, rng: Rng, skips: boolean): boolean {
   const [vx, vy, vz] = B as unknown as [number, number, number];
   const pace = Math.abs(vy);
   const deep = 1 - (over - TAPE.from) / (TAPE.to - TAPE.from);
   const [luck, side, turns, high, slow] = [rng.tri(), rng.next(), rng.tri(), rng.next(), rng.next()];
   const bite = Math.max(0, Math.min(1, deep + TAPE.luck * luck));
+  const fast = skips ? ramp(pace, TAPE.fast.from, TAPE.fast.to) * (1 - ramp(bite, TAPE.fast.skims, TAPE.fast.sits)) : 0;
+  const [holds, hop] = [TAPE.holds + (TAPE.fast.holds - TAPE.holds) * fast, TAPE.hop + (TAPE.fast.hop - TAPE.hop) * fast];
   const back = side < TAPE.back * ramp(deep, TAPE.falls.from, TAPE.falls.to);
-  const keeps = (1 - bite) ** TAPE.holds;
+  const keeps = (1 - bite) ** holds;
   B[0] = vx * keeps + turns * TAPE.aside * pace * Math.sqrt(bite);
-  B[2] = vz * (1 - bite) * (vz < 0 ? TAPE.soft : 1) + Math.min(TAPE.most, TAPE.hop * pace * bite ** TAPE.bend) * (1 - TAPE.dead * bite) * (0.7 + 0.6 * high);
+  B[2] = vz * (1 - bite) * (vz < 0 ? TAPE.soft : 1) + Math.min(TAPE.most, hop * pace * bite ** TAPE.bend) * (1 - TAPE.dead * bite) * (0.7 + 0.6 * high);
   const up = Math.max(0, over + BALL_RADIUS);
   const drop = Math.max(TAPE.drop.from + TAPE.drop.more * slow, (TAPE.clear * GRAVITY) / (B[2]! + Math.sqrt(B[2]! ** 2 + 2 * GRAVITY * up) + 1e-6));
   B[1] = Math.sign(vy) * (back ? -drop : Math.max(drop, pace * keeps));
@@ -775,7 +784,7 @@ function touch(out: Flight, ph: Physics, hit: number, dir: number, t: number, rn
       if (over < TAPE.to && stage === 0 && !flags.passes) {
         mark(out, Ev.NetCord, t, x, 0, z);
         flags.cord = true;
-        if (!clip(out, t, over, rng)) {
+        if (!clip(out, t, over, rng, ph.skips)) {
           P[1] = Math.sign(B[1]!) * 1e-6;
           return -1;
         }
@@ -966,6 +975,7 @@ export function simulate(out: Flight, ph: Physics, team: number, l: Launch, rng:
   out.strayY = 0;
   out.into = 0;
   out.clipT = Infinity;
+  out.skips = ph.skips;
   out.clip = 0;
   out.guarded = ph.guards && flags.outside;
   B[3] = wx;
