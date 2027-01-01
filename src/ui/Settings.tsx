@@ -121,7 +121,8 @@ const HEARD: Record<Answer, string> = {
   kept: '',
   large: `That file is too large. It can be ${MOST} MB.`,
   strange: 'This browser can’t play that file. Try an MP3.',
-  refused: 'This browser doesn’t keep it, so you have to pick it again next time.',
+  refused: 'There is no room to keep this one. It plays until you close the game.',
+  passed: '',
 };
 
 /** Another song under the clip before a match at the tour. */
@@ -131,7 +132,10 @@ function OwnSong() {
   const read = async (from: HTMLInputElement): Promise<void> => {
     const f = from.files?.[0];
     from.value = '';
-    if (f) setHeard(await keepSong(f));
+    if (!f) return;
+    const answer = await keepSong(f);
+    // Whatever I picked after it has the last word.
+    if (answer !== 'passed') setHeard(answer);
   };
   const there = song.value;
   return (
