@@ -30,8 +30,12 @@ const SETTLES = 50;
 const ROUNDS = 4;
 /** Metres that it stays off a leg. */
 const OFF = 0.012;
-/** Where a point can go, seen from the hips: this much to the sides for every metre away from the middle, not nearer to that than this part of the waist, and up this much for every metre beyond the waist. Or a skirt that flew up in a dive would stay there, in a knot. */
-const KEEPS = { aside: 0.45, near: 0.6, up: 0.9 } as const;
+/** Where a point can go, seen from the hips: this much to the sides for every metre away from the middle, and not nearer to that than this part of the waist. Or a skirt that flew up in a dive would stay there, in a knot. */
+const KEEPS = { aside: 0.45, near: 0.6 } as const;
+/** How far it stands off at the most, in radians from straight down along the body, beyond the thigh that is up the furthest. A skirt whose legs are straight doesn't open like an umbrella, also not in a dive. */
+const OPENS = 0.55;
+/** How much rather a thigh pushes cloth to the side where that belongs than straight away from itself: or it slides off to the inside of a leg that is far in front, and that leg is bare. */
+const OWN_SIDE = 0.8;
 /** Arm or racket less than this many metres above the hem go under it, and lift it. */
 const LIFTS = 0.1;
 /** From how many metres under its top it is free, and over how many metres it gets that. */
@@ -83,7 +87,7 @@ export function cutOf(pos: ArrayLike<number>, skirt: { from: number; to: number 
 }
 
 /** A leg, or a part of one: from here to there, and how thick it is at both ends. An arm pushes a skirt to the body, and doesn't pick it up unless it comes from under it. A ball flies up in front of it, so that makes it swing back. */
-export interface Limb { from: THREE.Vector3; to: THREE.Vector3; thick: number; thin: number; arm?: boolean; ball?: boolean }
+export interface Limb { from: THREE.Vector3; to: THREE.Vector3; thick: number; thin: number; arm?: boolean; ball?: boolean; thigh?: boolean }
 /** A racket: where the hand has it, which way it points and which way it looks. */
 export interface Paddle { at: THREE.Vector3; dir: THREE.Vector3; face: THREE.Vector3 }
 
@@ -112,6 +116,12 @@ export class Skirt {
   private readonly ways: { sin: number; cos: number; wide: number }[];
   /** How far every point is from the one above it in the cloth. */
   private readonly long: number[];
+  /** And how far down the cloth from the waist. */
+  private readonly down: number[];
+  /** For every thigh, which way the cloth of every column lies on it: as around a leg that hangs straight down, turned along with that leg. */
+  private readonly sides: THREE.Vector3[][] = [];
+  /** Radians from straight down that every column may stand off now. */
+  private readonly open = Array.from({ length: COLS }, () => 0);
   private readonly limbs: Limb[] = [];
   private readonly had: Limb[] = [];
   /** The racket in the picture before, a moment ago and now. */
@@ -123,6 +133,7 @@ export class Skirt {
     const copies = (): THREE.Vector3[] => points.map((q) => q.clone());
     [this.p, this.v, this.rigid, this.was] = [copies(), copies(), copies(), copies()];
     this.long = points.map((q, i) => (i < COLS ? 0 : q.distanceTo(points[i - COLS]!)));
+    this.down = points.map((_, i) => this.long.reduce((sum, far, k) => (k <= i && k % COLS === i % COLS ? sum + far : sum), 0));
     this.ways = points.slice(0, COLS).map(({ x, z }) => {
       const wide = Math.hypot(x, z - cut.middle);
       return { sin: x / wide, cos: (z - cut.middle) / wide, wide };
@@ -158,6 +169,21 @@ export class Skirt {
       was[i]!.copy(rigid[i]!);
       p[i]!.copy(rigid[i]!);
       v[i]!.set(0, 0, 0);
+    });
+    this.open.fill(OPENS);
+    straight.set(0, -1, 0).transformDirection(hipsNow);
+    limbs.forEach((l, i) => {
+      if (!l.thigh) return;
+      axis.subVectors(l.to, l.from).normalize();
+      const up = axis.angleTo(straight);
+      goes.copy(axis).transformDirection(inverse).setY(0).normalize();
+      turns.setFromUnitVectors(straight, axis);
+      const own = (this.sides[i] ??= this.ways.map(() => V()));
+      this.ways.forEach(({ sin, cos }, col) => {
+        own[col]!.set(sin, 0, cos).transformDirection(hipsNow).applyQuaternion(turns);
+        // Only on the side where that thigh is.
+        this.open[col] = Math.min(Math.PI, Math.max(this.open[col]!, OPENS + up * smooth((sin * goes.x + cos * goes.z + 0.3) / 0.8)));
+      });
     });
     limbs.forEach((l, i) => {
       if (fresh || !had[i]) had[i] = { ...l, from: l.from.clone(), to: l.to.clone() };
@@ -211,7 +237,7 @@ export class Skirt {
         p[b]!.addScaledVector(push, a < COLS ? -1 : -0.5);
         if (a >= COLS) p[a]!.addScaledVector(push, 0.5);
       }
-      for (let i = COLS; i < p.length; i++) this.out(p[i]!, start[i]!, i % COLS);
+      for (let i = COLS; i < p.length; i++) this.out(p[i]!, start[i]!, i);
     }
     // Whatever pulls at it: it is never much longer than it is.
     for (let i = COLS; i < p.length; i++) {
@@ -227,13 +253,14 @@ export class Skirt {
   }
 
   /** Takes a point out of whatever it is in, on the side of the body where it belongs. `from` is where it was a moment ago. */
-  private out(q: THREE.Vector3, from: THREE.Vector3, own: number): void {
+  private out(q: THREE.Vector3, from: THREE.Vector3, i: number): void {
+    const own = i % COLS;
     const { cut, limbs, rackets: [, last, now] } = this;
     near.copy(q).applyMatrix4(inverse);
     const { sin, cos, wide } = this.ways[own]!;
     const away = Math.max(KEEPS.near * wide, near.x * sin + (near.z - cut.middle) * cos);
     const aside = clamp(near.x * cos - (near.z - cut.middle) * sin, -KEEPS.aside * away, KEEPS.aside * away);
-    near.set(away * sin + aside * cos, Math.min(near.y, cut.top + KEEPS.up * Math.max(0, away - wide)), cut.middle + away * cos - aside * sin);
+    near.set(away * sin + aside * cos, Math.min(near.y, cut.top - Math.cos(this.open[own]!) * this.down[i]!), cut.middle + away * cos - aside * sin);
     q.copy(near).applyMatrix4(hipsNow);
     // The body itself, around the hips.
     const low = smooth((near.y - cut.hips + 0.12) / 0.06);
@@ -245,7 +272,7 @@ export class Skirt {
       const more = mix(cut.body[col]!, cut.body[(col + 1) % COLS]!, turn - Math.floor(turn)) + OFF - far;
       if (more > 0 && far > 1e-4) q.addScaledVector(push.set(x, 0, z).transformDirection(hipsNow), more * low);
     }
-    for (const l of limbs) {
+    for (const [k, l] of limbs.entries()) {
       axis.subVectors(l.to, l.from);
       const all = axis.lengthSq();
       near.subVectors(q, l.from);
@@ -260,7 +287,11 @@ export class Skirt {
         outward.set(sin, 0, cos).transformDirection(hipsNow);
         q.addScaledVector(outward, Math.min(0, -near.dot(outward) - thick));
       } else if (l.arm && nearby.copy(axis).multiplyScalar(down).add(l.from).applyMatrix4(inverse).y > cut.hem + LIFTS) q.addScaledVector(outward.set(sin, 0, cos).transformDirection(hipsNow), far - thick);
-      else q.addScaledVector(near, (thick - far) / far);
+      else if (l.thigh) {
+        outward.copy(near).divideScalar(thick).addScaledVector(this.sides[k]![own]!, OWN_SIDE).normalize();
+        const along = near.dot(outward);
+        q.addScaledVector(outward, -along + Math.sqrt(along * along - far * far + thick * thick));
+      } else q.addScaledVector(near, (thick - far) / far);
     }
     if (near.subVectors(q, now.at).lengthSq() > 0.25) return this.floor(q);
     const [along, off] = [near.dot(now.dir), near.dot(now.face)];
@@ -344,4 +375,6 @@ export const shapeOf = ({ middle, top, hem, points }: Cut): THREE.Vector4 => {
 
 const [there, goes, push, near, axis, outward, nearby] = Array.from({ length: 7 }, () => V()) as [THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3];
 const start = Array.from({ length: COLS * (ROWS + 1) }, () => V());
+const straight = V();
+const turns = new THREE.Quaternion();
 const [inverse, hipsNow] = [new THREE.Matrix4(), new THREE.Matrix4()];
