@@ -121,6 +121,11 @@ function backDepth(ctx: PointContext, team: number): number {
   return BACK_DEPTH - Math.max(0, Math.min(WAITS.most, WAITS.closer * (green - WAITS.from)));
 }
 
+/**
+ * Metres that everybody stands further from the net there since `Rules.Measured`. In the 18 best rallies of 2026 that were measured, professionals at the net stand 3.4 metres from it in the middle one of all moments, and here that was 2.6.
+ * With half a metre more they win as much as before, and with 0.8 they lose 1 or 2 points in 100.
+ */
+export const FURTHER = 0.5;
 /** How far from the net a player should stand on a line, given where across the court the next ball will come from. */
 export function lineDepth(ctx: PointContext, seat: number, line: Line, ballX = 0, crossed = false): number {
   if (line === BACK) return ctx.rules >= Rules.Opened ? backDepth(ctx, teamOf(seat)) : BACK_DEPTH;
@@ -128,7 +133,7 @@ export function lineDepth(ctx: PointContext, seat: number, line: Line, ballX = 0
   const team = teamOf(seat);
   // Against lobbers a step back, so the ball over the head is still a bandeja.
   const wary = (ctx.memory[team].lobRate - 0.35) * 2.6;
-  const depth = Math.max(2.3, Math.min(4.4, ctx.seats[seat]!.mind.netDepth + wary));
+  const depth = Math.max(2.3, Math.min(4.4, ctx.seats[seat]!.mind.netDepth + wary + (ctx.rules >= Rules.Measured ? FURTHER : 0)));
   const far = ctx.rules >= Rules.Together && homeOf(ctx, seat, crossed) * ballX < 0;
   return far ? depth + TOGETHER.behind * Math.max(0, Math.abs(ballX) - TOGETHER.from) : depth;
 }

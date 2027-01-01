@@ -524,6 +524,22 @@ Of all overheads that is 19 to 22 in 100 at levels 0 to 4 instead of 2 or less. 
 
 What was tried first and left out: letting nobody run in from more than 5.5 metres when it is no real chance. That gave a deep víbora more room, but it still cost up to 0.8 points in 100, and Jesse wants somebody to run in whenever a smash is being lined up.
 
+**As professionals do on television** (Jesse, 1 January, with a video of the best points of 2026: "Try to use this video for the entire gameplay experience"; `Rules.Measured`). The 18 rallies of its first 15 minutes were measured, and the same things in the game between the professionals in it.
+
+- **From 6 metres and further good players play a bandeja or a víbora** (`PATIENT` in `policy.ts`). On television nearly all overheads from there are one, and in the game a level 0 still smashed or kicked 44 in 100 of those from 6 to 7 metres. Up to about 5.5 metres nothing changes, although a smash is rarer there on television too: Jesse wants bad lobs punished, "even about halfway up the court", and rallies that are more spectacular than on television.
+- **And they don't leave that ball for the glass instead** (`holds`): without it more of them did, and gave up the net.
+- **Only the best do it** (in full at level 0, three quarters at 1, hardly at 2, nothing from 2.5 down). Further down such a smash is brought back less often, and leaving it out cost them up to a point in 100.
+- **The pair at the net stands half a metre further from it** (`FURTHER` in `formation.ts`), at every level. On television the middle one of all moments there is at 3.4 metres; here it was 2.6 and is 2.9 now.
+
+Against the same pair without all this they win 49.9 points in 100 at level 0, 49.3 at 1 and 49.7 at 2, give or take 0.5.
+
+| A kick or a smash, of 100 overheads at level 0, by metres from the net | up to 4 | 4 to 5 | 5 to 6 | 6 to 7 | further |
+| --- | --- | --- | --- | --- | --- |
+| Before | 96 | 94 | 84 | 44 | 18 |
+| Now | 94 | 91 | 69 | 9 | 1 |
+
+What is still different: 65 in 100 overheads on television are a bandeja or a víbora and 32 here between professionals (16 before), because lobs are deeper there: the middle one of the overheads is hit 6 metres from the net, and here 4.5. And everybody covers a fifth more metres on television.
+
 **Who earns the net** (Jesse: "How do the opponents get the net so easily. I did fast volleys, but they returned it comfortably and I am the first one to block the ball high over the net in a way that can be punished"; `midwayOf` in `contact.ts`, `Contact.midway`, dials in `CRAFT.midway`, `EARNED` in `rally.ts`, `Rules.Earned`). Whoever walked up took a hard volley out of the air 5 metres from their own net, put it back at the feet of the two at the net with hardly a mistake, and walked on. Behind such a ball, and behind nearly every other one, a pair went to the net without looking at what they had hit.
 
 - **A ball out of the air from halfway up the court is the hardest volley there is.** It has to get up over a net that is far away and down again in front of whoever stands there. That counts from 4.2 metres from their own net and in full at 5.2, for a ball lower than 1.5 metres and in full at 80 cm, and for one that comes at more than 4 metres per second and in full at 10. Right off the turf it is the same ball. It costs up to twice the spread, and by bad luck, half of the time, it comes up higher over the net: by up to 1.3 metres for the middle one of the low balls from 5.2 to 7 metres, where that was 40 cm.

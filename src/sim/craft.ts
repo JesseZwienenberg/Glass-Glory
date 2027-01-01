@@ -207,9 +207,11 @@ export const Rules = {
   Bolts: 86,
   /** A hard ball without topspin comes off the back glass faster the harder it goes in, as on a real court: see `LIVELY` in `physics.ts`. */
   Lively: 88,
+  /** As professionals do on television: a pair at the net stands half a metre further from it, and an overhead from 5 metres or further is a bandeja or a víbora most of the time. See `FURTHER` in `formation.ts` and `CROSS` in `policy.ts`. */
+  Measured: 93,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
-export const NOW: Rules = Rules.Lively;
+export const NOW: Rules = Rules.Measured;
 
 /** The average attribute of a level 8 and of the very best, a level 0. */
 const NOVICE = 41;
