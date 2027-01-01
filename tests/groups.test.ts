@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import { newCareer } from '../src/career/create.ts';
 import { callNames } from '../src/career/people.ts';
 import { ME } from '../src/career/types.ts';
@@ -11,8 +11,12 @@ import { CROWD } from '../src/players/crowd.ts';
 import { calledOf, hasWholeName, letterOf, nameIn, personFrom, type Known } from '../src/players/known.ts';
 import { readPeople } from '../src/players/list.ts';
 import { newcomers } from '../src/players/people.ts';
-import { Roster, pairId, pairOf, pairsAt, playerOf } from '../src/players/roster.ts';
+import { Roster, pairId, pairOf, pairsAt, playerOf, seated } from '../src/players/roster.ts';
 import { trueLevel } from '../src/team/squad.ts';
+
+vi.stubGlobal('matchMedia', () => ({ matches: false }));
+const { callThem, mine, rivalsBy, shownIn, titleToKeep } = await import('../src/app/people.ts');
+const { settings } = await import('../src/app/settings.ts');
 
 /** People as they could come from the server. All of them are made up here. */
 const FIRSTS = ['Testa', 'Testo', 'Probea', 'Probeo', 'Voorbeelda', 'Voorbeeldo'];
@@ -123,10 +127,11 @@ describe('friendlies against people of the groups', () => {
     }
   });
 
-  test('random players fill up a level that has too few, and only then come without being asked', () => {
-    const few = new Roster(list(3, 4.9, 5.1));
-    expect(pairsAt(few, false, 5, 1).some((id) => id.startsWith('rnd-'))).toBe(true);
-    expect(pairsAt(new Roster([]), false, 2, 1).length).toBeGreaterThan(5);
+  test('the regulars of the club fill up a level that has too few, and random players only come when they are on', () => {
+    const few = pairsAt(new Roster(list(3, 4.9, 5.1)), false, 5, 1);
+    expect(few).toHaveLength(RIVALS.length + 1);
+    expect(few.some((id) => id.startsWith('rnd-'))).toBe(false);
+    expect(pairsAt(new Roster([]), false, 2, 1)).toEqual(RIVALS.map((r) => r.id));
     const many = pairsAt(new Roster(list(300)), false, 5, 1);
     expect(many.every((id) => id.startsWith('own-'))).toBe(true);
   });
@@ -173,6 +178,38 @@ describe('friendlies against people of the groups', () => {
     const pair = (from: number, rating: number) => ({ players: [0, 1].map((i) => personFrom({ ...CROWD[from + i]!, rating, side: i ? 'right' : 'left' })) as [ReturnType<typeof personFrom>, ReturnType<typeof personFrom>], chemistry: 0.5, tactic: 'balanced' as const });
     const { won, played } = tryOut({ seed: 3, pairs: [pair(0, 8), pair(2, 9)], serveOrder: [0, 2, 1, 3] }, 0, 20);
     expect(won / played).toBeGreaterThan(0.51);
+  });
+
+  test('whoever takes the place of somebody else stands on their own side', () => {
+    const [left, right] = (['left', 'right'] as const).map((side) => ({ id: `own-${side}`, side }));
+    expect([seated(left!, right!), seated(right!, left!)]).toEqual(['own-left+own-right', 'own-left+own-right']);
+    expect(seated({ id: 'a', side: 'right' }, { id: 'b', side: 'right' })).toBe('a+b');
+  });
+
+  test('say how good they are', () => {
+    const two = [8.9, 8].map((rating, i): Known => ({ id: `own-${i}`, group: 'own', first: `Testa${i}`, last: '', rating }));
+    expect(pairOf('own-0+own-1', new Roster(two))!.line).toBe('Testa0 is an 8.9, Testa1 an 8.0.');
+    expect(pairOf('own-1+own-2', new Roster([two[1]!, { ...two[0]!, id: 'own-2', first: 'Testo', rating: 0.3 }]))!.line).toBe('Testa1 is an 8.0, Testo a 0.3.');
+  });
+});
+
+describe('the names of people I know', () => {
+  const two = [6.1, 6.4].map((rating, i): Known => ({ id: `own-${i}`, group: 'own', first: 'Testa', last: ['Probeer', 'Proef'][i]!, rating }));
+
+  test('are never kept in full, also not when they are shown that way', () => {
+    mine.value = two;
+    settings.value = { ...settings.value, fullNames: true };
+    expect(rivalsBy('own-0+own-1')!.title).toBe('Testa Probeer & Testa Proef');
+    const kept = titleToKeep('own-0+own-1')!;
+    expect(kept).toBe('Testa P. & Testa P.');
+    expect(JSON.stringify(friendly(rivalsBy('own-0+own-1')!, [], 'balanced', 1, 6))).not.toMatch(/Probeer|Proef/);
+    expect(shownIn('Testa P. & Milan, level 6', [{ id: 'own-1', name: 'Testa P.' }, { id: 'milan', name: 'Milan' }])).toBe('Testa Proef & Milan, level 6');
+  });
+
+  test('stay apart when the first name and the letter are the same', () => {
+    mine.value = two;
+    settings.value = { ...settings.value, fullNames: false };
+    expect(callThem([...two.map((k) => ({ id: k.id, name: nameIn(k) })), { id: 'x', name: 'Milan Sluis' }])).toEqual({ 'own-0': 'Testa P. 6.1', 'own-1': 'Testa P. 6.4', x: 'Milan' });
   });
 });
 

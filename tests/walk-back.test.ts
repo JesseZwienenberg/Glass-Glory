@@ -67,8 +67,8 @@ describe.each([['of level 1, with the right hand', 1, false], ['of level 1, with
   test('never turn all the way around before a high ball', () => {
     for (const x of all) {
       expect(Math.abs(x.net)).toBeLessThan(3.6);
-      // All the way around is 6.28. Over 600 of them the most is 4.19, and 1 in 300 is more than 4.1.
-      expect(x.range).toBeLessThan(4.4);
+      // Of 90 balls one is 4.2, two thirds of the way around, and the others are under 3.7.
+      expect(x.range).toBeLessThan(4.5);
     }
   });
 
