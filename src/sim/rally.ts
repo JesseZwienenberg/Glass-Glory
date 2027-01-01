@@ -1619,6 +1619,8 @@ export class Rally {
         then.tx = side * DASH.stays.x;
         then.ty = -dir * DASH.stays.y;
       } else if (runs.every(Boolean) && ctx.rules >= Rules.Onward) then.tx = spotX(ctx, i, NET, o.x, this.called[team].crossed);
+      // A calm run was worked out for the way to the net. Before `Rules.Kept` whoever stayed back was at the glass in the same time, as fast as a car.
+      if (then.over && ctx.rules >= Rules.Kept) calmly(then, ctx.seats[i]!.legs, o.t + RUSH.lands - then.since);
       this.later[i] = then;
     });
   }
