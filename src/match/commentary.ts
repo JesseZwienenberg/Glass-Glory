@@ -1,0 +1,149 @@
+/**
+ * The commentator: what somebody at the side of the court would shout at what is happening. In Spanish, and every line is a recording.
+ * During a rally it only looks at balls that have been hit, never at how the point ends, because the film knows that before the ball is dead.
+ */
+import { Kind } from '../sim/contact.ts';
+import type { PointPlan } from '../sim/match.ts';
+import type { Shot } from '../sim/types.ts';
+import { clipOf, finishOf, type Film, type Finish, type Stroke } from './film.ts';
+
+/** While the ball is in play: short, or the next ball is there already. */
+const RALLY = {
+  smash: ['¡Remata!', '¡Ahí va el remate!', '¡Le pega con todo!'],
+  vibora: ['¡Víbora!', '¡La víbora!'],
+  bandeja: ['Bandeja.', 'Deja la bandeja.'],
+  rulo: ['¡El rulo!'],
+  lob: ['Globo.', '¡Buen globo!', 'Arriba, el globo.'],
+  bajada: ['¡Bajada!', '¡Bajada de pared!'],
+  drop: ['¡Dejada!'],
+  chiquita: ['Chiquita.'],
+  boast: ['¡Contrapared!'],
+  outside: ['¡Desde fuera de la pista!', '¡La saca desde fuera!'],
+  legs: ['¡Por debajo de las piernas!'],
+  long: ['¡Siguen, siguen!', '¡Qué intercambio!', '¡Vaya punto!', '¡Nadie afloja!'],
+} as const;
+type Word = keyof typeof RALLY;
+
+/** When the ball is dead. */
+const END = {
+  porTres: ['¡Por tres! ¡Se va de la pista!', '¡La saca por tres! ¡Qué bestia!', '¡Por tres, señores!'],
+  porCuatro: ['¡Por cuatro! ¡Madre mía!', '¡La saca por cuatro!'],
+  home: ['¡Se la trae a su campo! ¡Espectacular!', '¡Vuelve a su campo! ¡Qué remate!'],
+  out: ['¡Fuera de la pista! ¡Imposible!', '¡Se escapa por el lateral!'],
+  fence: ['¡Muere en la valla! ¡Qué suerte!', '¡Cae muerta en la reja!'],
+  tape: ['¡Toca la cinta y cae! ¡Qué suerte!', '¡Con la ayuda de la cinta!'],
+  outside: ['¡Desde fuera! ¡Qué barbaridad!', '¡Gana el punto desde fuera! ¡Increíble!'],
+  trick: ['¡Pura magia!', '¡Qué fantasía!'],
+  epic: ['¡Puntazo! ¡Qué punto acabamos de ver!', '¡Qué maravilla de punto!', '¡En pie todo el mundo!'],
+  smash: ['¡Qué remate!', '¡Remate ganador!', '¡Imparable!'],
+  vibora: ['¡Qué víbora!', '¡Cómo muerde esa víbora!'],
+  bandeja: ['¡Qué bandeja!'],
+  volley: ['¡Qué volea!', '¡Volea ganadora!', '¡Define en la red!'],
+  drop: ['¡Qué dejada! ¡Qué mano!', '¡Dejada perfecta!'],
+  lob: ['¡Qué globo! ¡No llegan!', '¡Globo perfecto!'],
+  winner: ['¡Punto!', '¡Qué golpe!', '¡Ahí no llega nadie!', '¡Golazo! Digo... ¡puntazo!', '¡Encuentra el hueco!'],
+  net: ['A la red.', '¡Se queda en la red!', 'No pasa. A la red.'],
+  long: ['Larga. Se va fuera.', '¡Fuera!', 'Se le va larga.'],
+  wide: ['Se le va fuera.', '¡Fuera! Se abre demasiado.'],
+  double: ['¡Doble falta!', 'Doble falta. Qué regalo.'],
+  nobody: ['¡Nadie va a por ella!', '¡Mía, tuya... y de nadie!'],
+  cage: ['¡A la valla!', 'No consigue devolverla.'],
+} as const;
+type Close = keyof typeof END;
+
+/** Around the points. */
+const AROUND = {
+  start: ['¡Bienvenidos! ¡Arranca el partido!', '¡Todo listo! ¡Empezamos!'],
+  matchPoint: ['¡Bola de partido!', '¡Atención! ¡Bola de partido!'],
+  setPoint: ['¡Bola de set!', '¡Atención! ¡Bola de set!'],
+  breakPoint: ['¡Bola de break!', 'Ojo, bola de break.'],
+  over: ['¡Se acabó! ¡Qué partidazo!', '¡Final del partido! ¡Enhorabuena a los ganadores!'],
+} as const;
+type Moment = keyof typeof AROUND;
+
+/** Everything there has to be a recording of. */
+export const COMMENTATOR: readonly string[] = [RALLY, END, AROUND].flatMap((part) => Object.values(part).flat());
+
+const WORDS: Partial<Record<Shot, Word>> = {
+  smash: 'smash', kick: 'smash', vibora: 'vibora', bandeja: 'bandeja', rulo: 'rulo', lob: 'lob', bajada: 'bajada', drop: 'drop', chiquita: 'chiquita', tweener: 'legs', boast: 'boast',
+};
+/** Out of a hundred balls like this, so many get a word. What happens all the time would only be noise. */
+const OFTEN: Record<Word, number> = { smash: 75, vibora: 50, bandeja: 30, rulo: 90, lob: 30, bajada: 50, drop: 80, chiquita: 30, boast: 70, outside: 100, legs: 100, long: 60 };
+/** Seconds of the rally without a word after the last one. */
+const QUIET = 2.6;
+/** Strokes after which it is a long rally, and again every so many. */
+const LONG = 12;
+const AGAIN = 7;
+/** Strokes that make any winner a point to talk about. */
+const EPIC = 16;
+
+const ENDS: Partial<Record<Finish, Close>> = {
+  porTres: 'porTres', porCuatro: 'porCuatro', cameBack: 'home', overSide: 'out', byGate: 'out', dropped: 'fence', theirNet: 'winner',
+  net: 'net', long: 'long', wide: 'wide', doubleFault: 'double', confusion: 'nobody', cage: 'cage',
+};
+const WINNERS: Partial<Record<Shot, Close>> = { smash: 'smash', kick: 'smash', vibora: 'vibora', bandeja: 'bandeja', volley: 'volley', block: 'volley', drop: 'drop', lob: 'lob' };
+
+function closeOf(film: Film): Close {
+  const finish = finishOf(film);
+  const s = film.strokes.at(-1)!;
+  if (finish !== 'winner') return ENDS[finish] ?? 'winner';
+  if (s.trick) return 'trick';
+  if (s.contact.kind === Kind.Outside) return 'outside';
+  if (clipOf(s.path) !== undefined) return 'tape';
+  if (film.strokes.length >= EPIC) return 'epic';
+  return WINNERS[s.shot] ?? 'winner';
+}
+
+export class Commentator {
+  private readonly last = new Map<string, string>();
+  private readonly chance: () => number;
+  private strokes = 0;
+  /** Film time before which there is nothing more to say about this rally. */
+  private quiet = -Infinity;
+  private before = -Infinity;
+
+  /** `chance` gives a number from 0 to 1, as `Math.random` does. */
+  constructor(chance: () => number = Math.random) {
+    this.chance = chance;
+  }
+
+  /** One of these, but not the one from last time. */
+  private pick(what: string, lines: readonly string[]): string {
+    const others = lines.length > 1 ? lines.filter((l) => l !== this.last.get(what)) : lines;
+    const line = others[Math.floor(this.chance() * others.length)]!;
+    this.last.set(what, line);
+    return line;
+  }
+
+  /** Somebody hits the ball. Null when that is not worth a word. */
+  hit({ shot, contact, at }: Pick<Stroke, 'shot' | 'contact' | 'at'>): string | null {
+    // Another point, or the same one from earlier on.
+    if (shot === 'serve' || at < this.before) {
+      this.strokes = 0;
+      this.quiet = -Infinity;
+    }
+    this.before = at;
+    const n = ++this.strokes;
+    if (at < this.quiet) return null;
+    const long = n >= LONG && (n - LONG) % AGAIN === 0;
+    const word: Word | undefined = contact.kind === Kind.Outside ? 'outside' : long ? 'long' : WORDS[shot];
+    if (!word || this.chance() * 100 >= OFTEN[word]) return null;
+    this.quiet = at + QUIET;
+    return this.pick(word, RALLY[word]);
+  }
+
+  /** The ball is dead. */
+  end(film: Film): string {
+    const close = closeOf(film);
+    return this.pick(close, END[close]);
+  }
+
+  /** What the next point is about, when there is something to shout about that. */
+  stakes(why: PointPlan['why']): string | null {
+    return why === 'matchPoint' || why === 'setPoint' || why === 'breakPoint' ? this.around(why) : null;
+  }
+
+  around(what: Moment): string {
+    return this.pick(what, AROUND[what]);
+  }
+}

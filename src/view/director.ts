@@ -60,6 +60,8 @@ export interface Events {
   freeze?: () => void;
   /** The ball is dead. */
   over?: () => void;
+  /** The same moment, for whoever only listens: how that point went. Not in a replay. */
+  point?: (f: Film) => void;
   /** The film has nothing more to show. A replay only says so when it runs `once`, and otherwise it starts over. */
   end?: () => void;
   /** The replay starts to show this, or null for what lies in between and comes by as it was. `last`: nothing special comes after it, and `end`: nothing at all. `first`: it starts here, or starts over. */
@@ -925,6 +927,7 @@ export class Director {
     if (!f.over) return;
     if (!this.told.over && this.t >= f.over.at) {
       this.told.over = true;
+      this.on.point?.(f);
       this.on.over?.();
     }
     // Nobody is cut off halfway a high five.
