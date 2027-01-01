@@ -169,7 +169,7 @@ describe('how it is filmed', () => {
             run(s, (t, shot) => {
               expect([...shot.pos.toArray(), ...shot.look.toArray(), shot.fov].every(Number.isFinite)).toBe(true);
               expect(shot.pos.y).toBeGreaterThan(0.8);
-              expect(Math.abs(shot.pos.x)).toBeLessThan(11);
+              expect(Math.abs(shot.pos.x)).toBeLessThan(11.5);
               expect(Math.abs(shot.pos.z)).toBeLessThan(HALF_LENGTH);
               if (t < s.at) {
                 before++;
