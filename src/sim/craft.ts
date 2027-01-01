@@ -182,6 +182,8 @@ export const Rules = {
   Wears: 74,
   /** A smash without topspin is a lot faster, and a hard one from close to the net also flies back off the glass. The best choose it there. See `BULLET` and `RICOCHET`. */
   Bullet: 76,
+  /** One of the pair also runs in for a smash from further back when good players below the very top hit it, as they did at level 0. See `RUSH`. */
+  Everywhere: 77,
   /**
    * Somebody who sees that a ball is just too far for a last long step throws themselves at it now and then, and whoever has flair hits a low one between their legs with their face to the net:
    * see `DIVES` and `FRONT` in `contact.ts`.

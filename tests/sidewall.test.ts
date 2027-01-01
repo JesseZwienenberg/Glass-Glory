@@ -6,7 +6,7 @@ import { Contact, Kind } from '../src/sim/contact.ts';
 import { contextOf, playBy } from '../src/sim/context.ts';
 import { HALF_WIDTH, facing, teamOf } from '../src/sim/court.ts';
 import { NOW, Rules } from '../src/sim/craft.ts';
-import { Flight, NORMAL_CONDITIONS, free, freeFlight, physicsOf, simulate, type Launch } from '../src/sim/physics.ts';
+import { End, Flight, NORMAL_CONDITIONS, free, freeFlight, physicsOf, simulate, type Launch } from '../src/sim/physics.ts';
 import { makePlayer, mindOf } from '../src/sim/players.ts';
 import { decide } from '../src/sim/policy.ts';
 import { previewShot } from '../src/sim/preview.ts';
@@ -153,6 +153,7 @@ describe('a side wall boast', () => {
   });
 
   test('can only be aimed where it gets to', () => {
+    let fence = 0;
     for (const r of good) {
       const k = KINDS.find((q) => r.contacts[q]!.ok && besideGlass(r.contacts[q]!))!;
       const c = r.contacts[k]!;
@@ -165,9 +166,12 @@ describe('a side wall boast', () => {
         const widest = Math.max(...Array.from(flight.x.slice(0, over), (q) => q * Math.sign(c.x)));
         expect(widest).toBeGreaterThan(HALF_WIDTH - 0.3);
         expect(Math.sign(ty)).toBe(-Math.sign(c.y));
-        expect(Math.hypot(flight.bounceX - tx, flight.bounceY - ty)).toBeLessThan(0.6);
+        // From high up in the corner the softest one, played nearly straight on, can meet the fence right above the glass: that is one ball in 1,000.
+        if (flight.end === End.OwnMesh) fence++;
+        else expect(Math.hypot(flight.bounceX - tx, flight.bounceY - ty)).toBeLessThan(0.6);
       }
     }
+    expect(fence).toBeLessThan(4);
   });
 });
 

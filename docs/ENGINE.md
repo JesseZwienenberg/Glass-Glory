@@ -237,7 +237,9 @@ At level 0, smashes off a ball that was in the air for 1.3 seconds or more, befo
 | A smash that is caught at the net, in 100 points | 5.7 | 6.7 |
 | A smash over the side that is fetched outside, in 100 points | 4.1 | 5.5 |
 
-What is left are fast balls that are smashed within a second, where it is too late to go. At level 3 nobody goes for 28 of 100, because from further than 4.5 metres such a smash doesn't come home. Count with `cen.sh` from `levels/checks/eager` on the project files.
+What is left are fast balls that are smashed within a second, where it is too late to go. Count with `cen.sh` from `levels/checks/eager` on the project files.
+
+At level 3 that wasn't enough: nobody went for a smash from further than 4.5 metres, because from there it hardly ever comes home, and both stood at the back for one slow lob in six. Since `Rules.Everywhere` somebody goes there too (`good`, `rushedAt`): both still further than 5.5 metres from the net at the hit, for smashes from 4 metres and further back, went from 20 to 9 in 100 at level 3 and from 31 to 19 at level 4. Against the same pair without it that wins 50.2 points in 100 at level 3 and 49.2 at level 4 (±0.5), and at level 5 it would lose 1.8, so from there on (`from`, `to`) everything is as it was: a smash of theirs doesn't come home, and whoever stays back alone has the whole court.
 
 **A smash without topspin goes a lot faster, and from really close to the net it flies back** (Jesse, 1 January: "smashes without topspin should go a lot faster. So this should especially be effective when very close to the net. The ball doesn't necessarily go very high, but it will go a lot faster. High-level players should do flat smashes when really close to the net. They can still go high"; `Rules.Bullet`). The hardest flat smash of a level 0 was as fast as a kick (138 km/h on average, over all distances), and from close to the net it ended the point at once 1 in 8 times: it went into the back glass at 22 m/s and dropped down in front of it at 6.
 
