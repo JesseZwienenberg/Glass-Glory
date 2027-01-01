@@ -347,14 +347,16 @@ const notOver = (v: number, most: number): number => most - 0.12 * Math.log1p(Ma
 /**
  * A moment of a recording as a pose of this body. Nobody in the recordings has a racket. So whoever stands or goes slowly carries it as in `ready`, in front
  * of the chest and along with it, and the faster they run, the more the arms do what the arms in the recording did. `hangs`: from 0 to 1, how much the racket hangs down.
- * `holds`: how much each hand, the one with the racket first, keeps it where it is instead.
+ * `holds`: how much each hand, the one with the racket first, keeps it where it is instead. `sprints`: how much they run as hard as they can.
  */
-function carried(m: Moment, D: Dims, left: boolean, ready: Key, speed: number, hangs: number, holds: readonly [number, number]): Key {
+function carried(m: Moment, D: Dims, left: boolean, ready: Key, speed: number, hangs: number, holds: readonly [number, number], sprints: number): Key {
   const key = keyOf(m, D, left);
   const hs = D.shoulderY / 1.42;
   const { is, was, along } = bodyOf(ready, key, D, left);
   const arm = ([from, more]: readonly [number, number]): number => Math.max(hangs * 0.75, smooth((speed - from) / more));
-  const [racket, free] = [arm(SWINGS_ALONG.racket) * (1 - holds[0]), arm(SWINGS_ALONG.free) * (1 - holds[1])];
+  const [racket, free] = [Math.max(sprints, arm(SWINGS_ALONG.racket)) * (1 - holds[0]), Math.max(sprints, arm(SWINGS_ALONG.free)) * (1 - holds[1])];
+  /** How much of the swing of that arm there is in the racket arm: whoever runs as hard as they can needs both. */
+  const pumps = 0.08 + mix(0.62, 0.9, sprints) * racket;
   const lerp = (a: N3, b: N3, k: number): N3 => [mix(a[0], b[0], k), mix(a[1], b[1], k), mix(a[2], b[2], k)];
   const [r, l] = [along(ready.r), along(ready.l)];
   const still = fk.to.set(...ready.d).normalize().applyQuaternion(was.back).applyQuaternion(is.turn).toArray();
@@ -368,7 +370,7 @@ function carried(m: Moment, D: Dims, left: boolean, ready: Key, speed: number, h
   // Nor does an elbow go into the body while the arm hangs: whoever was recorded may have had their arms crossed.
   const outside = ([x, y, z]: N3, side: 1 | -1): N3 => [mix(x, side * -notOver(-side * x, -BESIDE.elbow), hangs), y, z];
   return {
-    ...key, r: lerp(r, key.r, 0.08 + 0.62 * racket), l: lerp(l, key.l, free), d: lerp(still, runs, 0.08 + 0.62 * racket), hold: (ready.hold ?? 0) * (1 - free), aim: ready.aim ?? 0,
+    ...key, r: lerp(r, key.r, pumps), l: lerp(l, key.l, free), d: lerp(still, runs, pumps), hold: (ready.hold ?? 0) * (1 - free), aim: ready.aim ?? 0,
     elbow: outside(lerp(ready.elbow ?? ELBOW, key.elbow ?? ELBOW, racket), -1), bow: outside(lerp(ready.bow ?? BOW, key.bow ?? BOW, free), 1),
   };
 }
@@ -584,7 +586,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
   const usual: Omit<Key, 'u'> = a.relaxed ? (held > 0 ? { ...holds, low: RELAXED.low, pitch: RELAXED.pitch } : RELAXED) : p.serves > 0 ? mixKey(alert, { u: 0, ...SERVER }, smooth(p.serves)) : alert;
   const carry = Math.max(a.carry ?? 0, five ? smooth((t - (five.glad ?? five.from)) / 0.5) * (a.relaxed ? smooth((five.at + TOGETHER + 0.5 - t) / 0.5) : 1) : 0);
   /** How much the racket is ready already for a ball that is still far away. In a sprint nobody runs like that. */
-  const sets = WAITS.map((k) => smooth(p.sets[k]) * mix(0.85, 1, a.skill) * (1 - 0.45 * smooth((p.pace - 3.8) / 2)));
+  const sets = WAITS.map((k) => smooth(p.sets[k]) * mix(0.85, 1, a.skill) * (1 - Math.max(0.45 * smooth((p.pace - 3.8) / 2), 0.85 * smooth(p.sprinting))));
   const up = Math.max(...sets);
   const setFor = (k: Waits): Key => mixKey({ u: 0, ...SET[k][0] }, { u: 0, ...SET[k][1] }, smooth((p.meets - 0.7) / 0.9));
   const waits = WAITS.reduce<Key>((k, w, i) => (sets[i]! > 0 ? mixKey(k, setFor(w), sets[i]!) : k), { u: 0, ...usual });
@@ -593,7 +595,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
   /** How much of the body goes along with a recording, and how much by the rules below. */
   const flowing = p.flow ? smooth(p.flowing) : 0;
   const rules = 1 - flowing;
-  if (p.flow && flowing > 0) key = mixKey(key, carried(p.flow.moment, D, p.left, key, p.pace, carry * (1 - held), [Math.max(0.85 * carry * held, up), Math.max(p.carries === 'across' ? carry * held : 0, 0.7 * up)]), flowing);
+  if (p.flow && flowing > 0) key = mixKey(key, carried(p.flow.moment, D, p.left, key, p.pace, carry * (1 - held), [Math.max(0.85 * carry * held, up), Math.max(p.carries === 'across' ? carry * held : 0, 0.7 * up)], smooth(p.sprinting)), flowing);
   const coil = (1 - carry) * WAITS.reduce((sum, w, i) => sum + COILED[w] * sets[i]!, 0);
   if (coil) key = { ...coiled(key, key.twist + coil, D, p.left), hips: (key.hips ?? 0) + HIPS_TOO * coil };
   /** What they do to pass the time, and how much of it is to be seen. */

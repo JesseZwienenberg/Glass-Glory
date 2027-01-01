@@ -658,6 +658,9 @@ export class Puppet {
   readonly mover: Mover;
   flow: Flow | null = null;
   flowing = 0;
+  /** They run as hard as they can, and how much of that there is to see, from 0 to 1. */
+  private sprints = false;
+  sprinting = 0;
   /** The hit of the other pair for which they make the split step of a recording. */
   leapt = -Infinity;
   /** How big they are, seen from somebody of 1.8 m. */
@@ -830,6 +833,8 @@ export class Puppet {
     const calm = c.strolls ? 1 : (c.carry ?? 0);
     // It has to begin before the rules would begin with theirs.
     const next = calm > 0 || c.skill < SPLITS ? undefined : c.splits.find((s) => c.t < s + SPLIT_FROM && c.t > s + SPLIT_FROM - 0.1);
+    this.sprints = this.dashes(c);
+    this.sprinting = this.fresh ? Number(this.sprints) : clamp(this.sprinting + (this.sprints ? dt : -dt) / SPRINT.takes, 0, 1);
     const by = this.mover.step(dt, {
       v: seen(c.vx, c.vz),
       at: (u) => {
@@ -845,15 +850,27 @@ export class Puppet {
         const [at, go] = [seen(f.x - c.x, f.z - c.z), seen(f.vx - c.vx, f.vz - c.vz)];
         return { ...at, vx: go.x, vz: go.z };
       }),
-      habit: habitOf(c.skill, calm, this.manner, this.tired), whose: this.manner.whose.reduce((all, name) => all | whoIs(name), 0), calm, split: next === undefined || this.leapt === next ? null : next + SPLIT_TOP - c.t,
+      habit: habitOf(c.skill, calm, this.manner, this.tired), whose: this.manner.whose.reduce((all, name) => all | whoIs(name), 0), calm, split: next === undefined || this.leapt === next ? null : next + SPLIT_TOP - c.t, sprints: this.sprints,
     });
     if (next !== undefined && this.mover.splits) this.leapt = next;
     this.flow = this.asThey(this.mover.flow(), calm, Math.hypot(c.vx, c.vz) / this.size, dt);
     return by * hand;
   }
 
+  /** Whether they run as hard as they can: after a smash or through the gate, or anywhere when they go that fast, and in the direction that they look. */
+  private dashes(c: Cue): boolean {
+    if (c.strolls || (c.carry ?? 0) > 0 || !c.path) return false;
+    const { x, z } = c.path(SPRINT.ahead);
+    const [v, soon] = [Math.hypot(c.vx, c.vz), Math.hypot(x, z) / SPRINT.ahead];
+    const way = Math.abs(wrap(Math.atan2(x, z) - baseYaw(this.seat) - this.turn));
+    const { from: [slow, fast], most } = this.sprints ? SPRINT.stops : SPRINT.starts;
+    const from = (c.runs ?? 0) > 0.5 ? slow : fast;
+    return v > from && soon > from && way < most;
+  }
+
   /** The recording, as they would do it: on a walk everybody has their own way. */
   private asThey({ moment, going }: Flow, calm: number, v: number, dt: number): Flow {
+    if (this.sprinting > 0) moment = { ...moment, pitch: moment.pitch + SPRINT.leans * smooth(this.sprinting) };
     if (calm <= 0.01) return { moment, going };
     wayOf(this.manner.walks, this.tired, this.mover.round, smooth((v - 0.25) / 0.7), this.wayTo);
     const soon = this.fresh ? 1 : 1 - Math.exp(-12 * dt);
@@ -1146,6 +1163,11 @@ const NOTICES_LATER = 0.1;
 /** For a ball that bounces first: at most so long before the hit, but always so long before it touches the glass. */
 const LONGEST = 1.4;
 const BEFORE_GLASS = 0.6;
+/**
+ * Whoever runs as hard as they can (`SPRINTS` in `flow.ts`): metres per second `from` which they do and below which they stop, now and so many seconds `ahead`, on a run
+ * after a smash or through the gate and on any other one, with how far the way may be from where they look at the `most`, in radians. `takes`: seconds until all of it is there, `leans`: how far they lean forward, in radians, for which the people who were recorded at one pace had no reason.
+ */
+const SPRINT = { starts: { from: [2, 4], most: 0.7 }, stops: { from: [1.5, 3], most: 1.1 }, ahead: 0.3, takes: 0.25, leans: 0.28 } as const;
 /** Seconds after which the way of a run says over which shoulder they turn to go there. */
 const FURTHER = 0.7;
 /** Radians: further than this somebody turns the other way around, behind the back. */
