@@ -23,6 +23,9 @@ describe('looks in words', () => {
     expect(face('Short grey hair', false)).toMatchObject({ hair: 'crop', old: true });
     expect(of({ looks: '38 years old, short grey hair' }, false).body).toMatchObject({ hairColor: '#8d8a86' });
     expect(face('38 years old, short grey hair', false)!.old).toBeFalsy();
+    expect(of({ looks: 'Tall guy' }).body).toMatchObject({ cap: undefined, headband: undefined });
+    expect(['m08', 'm09', 'm10']).toContain(of({ looks: 'Man, brown skin' }).body!.face);
+    for (let i = 0; i < 40; i++) expect(['m08', 'm09', 'm10']).not.toContain(of({ looks: 'Short brown hair' }, false, `own-${i}`).body!.face);
     expect(of({ looks: 'Wears a cap' }).body).toMatchObject({ cap: '#f3f6fb' });
     expect(of({ looks: 'Woman, does not wear dresses' }).body).toMatchObject({ skirt: false });
   });

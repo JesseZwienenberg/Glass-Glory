@@ -61,12 +61,17 @@ const HAIR_COLORS: Words<string> = [
   [/black hair/, '#1d1512'], [/dark brown hair/, '#2f1d13'], [/light brown hair/, '#8a6a48'], [/brown hair/, '#5a3a22'], [/dark(er)? blond/, '#94744a'], [/blond/, '#c3a06a'],
   [/(red|ginger) hair/, '#9a4a24'], [/gr[ea]y hair/, '#8d8a86'], [/white hair/, '#cfccc6'],
 ];
-/** Where somebody is from says something about skin and hair, when nothing else was said about those. */
-const FROM: Words<{ skin: string; hair: string }> = [
-  [/indonesian/, { skin: '#b5835c', hair: '#1d1512' }], [/chinese/, { skin: '#dcae88', hair: '#1d1512' }], [/egyptian/, { skin: '#b98a62', hair: '#1d1512' }],
-  [/turkish/, { skin: '#cfa27c', hair: '#2f1d13' }], [/spanish|portuguese/, { skin: '#d3a580', hair: '#2f1d13' }],
+/** Where somebody is from says something about skin and hair, when nothing else was said about those, and which of the faces come nearest. */
+const FROM: Words<{ skin: string; hair: string; faces: string }> = [
+  [/indonesian/, { skin: '#b5835c', hair: '#1d1512', faces: 'm12 m09 w04 w08' }], [/chinese/, { skin: '#dcae88', hair: '#1d1512', faces: 'm12 w11 w04 w03' }],
+  [/egyptian/, { skin: '#b98a62', hair: '#1d1512', faces: 'm01 m09 w10 w08' }], [/turkish/, { skin: '#cfa27c', hair: '#2f1d13', faces: 'm01 m13 w10 w03' }],
+  [/spanish|portuguese/, { skin: '#d3a580', hair: '#2f1d13', faces: 'm01 m13 m11 w10 w03' }],
 ];
 const SKINS: Words<string> = [[/(dark|black) skin/, '#6b452e'], [/brown skin/, '#8f6242'], [/(light|pale) skin/, '#ecc3a3']];
+/** The faces that go with a brown skin. Nobody else gets one: that would have been said. */
+const BROWN = 'm08 m09 m10 w05 w08';
+/** The one whose hair is going. */
+const THIN = 'm14';
 /** For a man. A woman is a hand shorter, whatever is said. */
 const HEIGHTS: Words<number> = [[/very tall/, 2.18], [/(pretty|quite|rather) tall/, 2.05], [/\btall/, 2.11], [/very (short|small) (guy|man|woman)/, 1.7], [/(pretty|quite|rather) (short|small)/, 1.83], [/\b(short|small)\b(?! \w+ \w+ hair| \w+ hair| hair)/, 1.77]];
 const SHORTER = 0.14;
@@ -83,20 +88,24 @@ function bodyIn(text: string, id: string, woman: boolean | undefined): Partial<B
   const height = first(text, HEIGHTS);
   // Nobody has to say that somebody is not fat.
   const [girth, belly] = first(text, SIZES) ?? [0.88 + 0.12 * chance(71), 0.2 * chance(72)];
-  const out: Partial<Body> = { girth, belly };
+  // Or that somebody wears nothing on their head.
+  const out: Partial<Body> = { girth, belly, cap: undefined, headband: undefined };
   if (height) out.height = height - (woman ? SHORTER : 0);
   if (skin) out.skin = skin;
-  if (/\b(wears|with) a cap\b/.test(text)) Object.assign(out, { cap: '#f3f6fb', headband: undefined });
-  if (/head ?band/.test(text)) Object.assign(out, { headband: '#ffffff', cap: undefined });
+  if (/\b(wears|with) a cap\b/.test(text)) out.cap = '#f3f6fb';
+  if (/head ?band/.test(text)) out.headband = '#ffffff';
   if (/(not|never) wears? (a )?(dress|skirt)/.test(text)) out.skirt = false;
 
   // A face only when something was said about it, and only when it is known whose: otherwise the one that is drawn is as good.
-  const about = /hair|bald|beard|goatee|ponytail/.test(text) || old || from;
+  const about = /hair|bald|beard|goatee|ponytail|skin/.test(text) || old || from;
   if (!about || woman === undefined) return out;
   const bald = /\bbald\b/.test(text);
   const hair = bald ? 'bald' : /curly|curls/.test(text) ? 'curls' : /ponytail/.test(text) ? (woman ? 'ponytail' : 'curls') : /\bbun\b/.test(text) ? 'bun' : /\blong\b[^,]*hair/.test(text) ? 'curls' : /\bshort\b[^,]*hair/.test(text) || !woman ? 'crop' : undefined;
   const beard = /beard|goatee/.test(text);
-  const fits = (f: (typeof FACES)[number]): number => (hair && f.hair !== hair ? 4 : 0) + (!!f.beard === beard ? 0 : 2) + (!!f.old === old ? 0 : 1);
+  const brown = /(brown|dark|black) skin/.test(text);
+  const fits = ({ id: face, ...f }: (typeof FACES)[number]): number =>
+    (hair && f.hair !== hair ? 4 : 0) + (!!f.beard === beard ? 0 : 2) + (!!f.old === old ? 0 : 1)
+    + (from ? (from.faces.includes(face) ? 0 : 1.5) : BROWN.includes(face) === brown ? 0 : 3) + (face === THIN && !/thin/.test(text) ? 1.2 : 0);
   const all = FACES.filter((f) => (f.id[0] === 'w') === woman);
   const least = Math.min(...all.map(fits));
   const best = all.filter((f) => fits(f) === least);
