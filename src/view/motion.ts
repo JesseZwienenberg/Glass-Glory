@@ -13,7 +13,7 @@ import { DOWN_FOR, divesFrom, type Dive } from './dive.ts';
 import { lungesFrom, type Lunge } from './lunge.ts';
 import { ACTS, BREATH, HANDS, KINDS, OFTEN, PAUSE, WAY, chanceOf, habitFor, looksTired, walksLike, wayOf, type Carries, type Habit as Does, type Manner } from './manner.ts';
 import { baseYaw, clamp, looks, mix, smooth, wrap, type P2, type P3 } from './space.ts';
-import { HIGH, LOW, PRO } from './strokes.ts';
+import { BOTH, HIGH, LOW, PRO } from './strokes.ts';
 import { Mien } from './mien.ts';
 import { LASTS, muchOf, startOf, type Landing } from './take.ts';
 import { TAKES } from './takes.ts';
@@ -27,6 +27,8 @@ export interface Key {
   kick?: number; wide?: number;
   /** How much the free hand holds the racket at its throat, from 0 to 1. */
   hold?: number;
+  /** How far that hand has gone down from there to the handle, next to the other one, from 0 to 1. */
+  grips?: number;
   /** How much the free hand points at the ball, wherever that is, from 0 to 1. */
   aim?: number;
   /** How much more the hips and the feet turn along with the shoulders than they do by themselves, from 0 to 1. */
@@ -347,6 +349,8 @@ export interface Swing {
   /** The take that goes with it, for people who play well, and how many seconds the ball is on its way. */
   take?: number | undefined;
   since?: number;
+  /** With both hands on the racket: see `BOTH` in `strokes.ts`. */
+  both?: boolean;
   /** They come out through the gate for it, and turn around there. */
   calmly?: boolean;
   /** How fast the racket has to go for the ball to go as fast as it does, in metres per second, and which way it goes in the scene. Not known yet for a stroke that still has to be chosen. */
@@ -453,7 +457,8 @@ const OFFSET: Record<SwingKind, P2> = {
 export const AWAY: ReadonlySet<SwingKind> = new Set<SwingKind>(['boast', 'bhboast', 'tweener']);
 
 /** Where somebody with this much technique likes to meet a ball at this height. */
-export function meets(kind: SwingKind, y: number, skill: number, take?: number): P2 {
+export function meets(kind: SwingKind, y: number, skill: number, take?: number, both = false): P2 {
+  if (both) return BOTH[kind]!.at[0];
   const fun = OFFSET[kind];
   if (take !== undefined) {
     const [x, , z] = TAKES[take]!.at;
@@ -480,7 +485,7 @@ export function further({ x, z }: P2, far = 0): P2 {
 export function stanceFor(seat: number, left: boolean, s: Swing, skill: number): P2 {
   if (s.dive) return divesFrom(s.dive, s.at);
   if (s.lunge) return lungesFrom(s.lunge, s.at);
-  const o = further(meets(s.kind, s.at.y, skill, s.take), s.far);
+  const o = further(meets(s.kind, s.at.y, skill, s.take, s.both), s.far);
   const x = o.x * (left ? -1 : 1);
   if (s.yaw) {
     const [sin, cos] = [Math.sin(baseYaw(seat) + s.yaw), Math.cos(baseYaw(seat) + s.yaw)];
@@ -625,7 +630,7 @@ export class Puppet {
   private faced = 0;
   private readonly heads = { yaw: 0, pitch: 0 };
   /** Where the elbows stick out, the free arm first, which way the face of the racket looks, and on which side of the handle both wrists are: none of that spins around in one picture. */
-  readonly holds: (N3 | null)[] = [null, null, null, null, null];
+  readonly holds: (N3 | null)[] = [null, null, null, null, null, null];
   /** On which side of the racket the free hand is, 1 for behind its face and -1 for in front of it, and 0 when that is not known yet. */
   behind = 0;
   /** Where that hand is and how it is turned, seen from the racket, and how fast both change. */

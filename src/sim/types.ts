@@ -161,6 +161,8 @@ export interface SimPlayer {
   style: Style;
   side: Side;
   leftHanded: boolean;
+  /** Plays the backhand with both hands on the racket. Only how it looks: the ball does the same. */
+  twoHanded?: boolean;
   /** Extra spread on the backhand: 0.05 is no problem at all, 0.5 is an open secret. */
   backhandGap: number;
   /** What they are better and worse at than their attributes say, see `qualities.ts`. When it is missing it follows from who they are. */
