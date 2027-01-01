@@ -180,6 +180,16 @@ function swingAt(kind: SwingKind, y: number): Swinging {
   return { prep: usual.prep.map((k, i) => both(k, other.prep[i]!)), hit: both({ ...usual.hit, u: 0, r: ZERO }, { ...other.hit, u: 0, r: ZERO }), after: usual.after.map((k, i) => both(k, other.after[i]!)) };
 }
 
+/**
+ * A volley right at the net ends early: there is no room to swing on, so the racket comes up again in front of them, above the tape. How many seconds after the ball that
+ * begins, how long it takes, how long the shoulders take to turn back, and how long before the end they are on their way to how they usually stand ready. Within how many
+ * metres of the net it is all of that, and from how many none; and the same for how high the ball is.
+ */
+const CUT_SHORT = { from: 0.02, time: 0.2, turns: 0.4, ends: 0.35, near: 0.6, far: 1.3, low: 1.6, high: 2.1 } as const;
+/** How they stand then: the racket up beside the head, with the other hand before the chest. */
+const HELD_UP: typeof READY = { r: [-0.32, 1.06, 0.4], d: [0, 0.97, 0.24], l: [0.14, 1.1, 0.38], twist: 0, pitch: 0.12, low: 0.12 };
+const cutShort = (y: number, net: number): number => smooth((CUT_SHORT.far - net) / (CUT_SHORT.far - CUT_SHORT.near)) * smooth((CUT_SHORT.high - y) / (CUT_SHORT.high - CUT_SHORT.low));
+
 /** When whoever had the racket ready begins to swing, in seconds from the hit, and how long it takes until all of that is the stroke. */
 const GOES_OFF: Record<Waits, { from: number; time: number }> = { high: { from: -0.42, time: 0.22 }, fh: { from: -0.52, time: 0.27 }, bh: { from: -0.52, time: 0.27 } };
 /** How much of the turn of the shoulders there is in the hips. */
@@ -261,7 +271,7 @@ const GIVES = 0.25;
 const BEFORE_NET = 0.18;
 const RACKET = [0, 0.15, 0.3, 0.4, 0.47] as const;
 /** How fast it lets go of that again, in metres per second. */
-const LETS_GO = 1;
+const LETS_GO = 2;
 const THICK = 0.055;
 /** How near a hand gets to its own shoulder, as a part of the arm. */
 const FOLDS = 0.36;
@@ -851,6 +861,16 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
       key = mixKey(key, hits(u), much, much, p.sidesOf(`punch ${name}`));
       whip.set(...key.r).sub(tmp.a.set(...own.r));
       busier = Math.max(busier, much * smooth((0.75 - u) / 0.3));
+    }
+    const early = VOLLEYS.has(s.kind) && !lunge && !a.out ? cutShort(s.at.y / hs, Math.abs(s.at.z)) * smooth((u - CUT_SHORT.from) / CUT_SHORT.time) * smooth((last - u) / CUT_SHORT.ends) : 0;
+    if (early > 0) {
+      // Before the chest, wherever that is for somebody who bends over to a low ball and still has to turn back to the front, and with the racket up.
+      const turned = 1 - smooth((u - CUT_SHORT.from) / CUT_SHORT.turns);
+      const to: Key = { ...key, twist: key.twist * turned, hips: (key.hips ?? 0) * turned };
+      const { r, l } = armsOf({ ...HELD_UP, u: 0 }, chestOf({ ...HELD_UP, u: 0 }, D, p.left), chestOf({ ...to, pitch: key.pitch + bend, low: key.low + extraLow }, D, p.left), D);
+      key = mixKey(key, { ...to, r: [r[0], HELD_UP.r[1], r[2]], l, d: HELD_UP.d, hold: 0 }, early, early, p.sidesOf(`early ${name}`));
+      hipTwist = mix(hipTwist, hipTwist * turned, early);
+      chestTwist = mix(chestTwist, chestTwist * turned, early);
     }
     if (over < 1) {
       key = mixKey(before.key, key, over, over, p.sidesOf(`next ${name}`));
