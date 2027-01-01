@@ -143,8 +143,8 @@ const ZERO: N3 = [0, 0, 0];
 const ELBOW: N3 = [-0.6, -0.8, -0.45];
 /** The same for the free arm. */
 const BOW: N3 = [0.6, -0.8, -0.45];
-type Extra = 'kick' | 'wide' | 'hold' | 'grips' | 'aim' | 'side' | 'arch' | 'tilt' | 'heel' | 'flat' | 'taken' | 'hips';
-const EXTRAS: readonly Extra[] = ['kick', 'wide', 'hold', 'grips', 'aim', 'side', 'arch', 'tilt', 'heel', 'flat', 'taken', 'hips'];
+type Extra = 'wide' | 'hold' | 'grips' | 'aim' | 'side' | 'arch' | 'tilt' | 'heel' | 'flat' | 'taken' | 'hips';
+const EXTRAS: readonly Extra[] = ['wide', 'hold', 'grips', 'aim', 'side', 'arch', 'tilt', 'heel', 'flat', 'taken', 'hips'];
 const ELBOWS = [['elbow', ELBOW], ['bow', BOW]] as const;
 /** The same hands, elbows and racket, for shoulders that are turned so much further. */
 function turnedKey(k: Key, by: number): Key {
@@ -1935,7 +1935,6 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
     const [heel, bend] = [joint(ankleN, tmp.a).clone(), joint(ballN, tmp.b).clone()];
     const long = Math.hypot(bend.x - heel.x, bend.z - heel.z);
     const high = heel.y - bend.y;
-    const kick = side < 0 ? (key.kick ?? 0) : 0;
     const flying = air ? Math.min(0.75, hop * 2.6) : 0;
     /** How far the heel is up: the foot rolls off over its ball at the end of a step, and comes down on the heel. */
     let roll = flying + 0.1 * inSwing * (1 - run) * (1 - taken) + 0.2 * toesUp + foot.lift + 0.2 * lively * Math.max(0, side * Math.sin(beat));
@@ -1984,10 +1983,6 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
       way += wrap(Math.atan2(wayX, wayZ) + side * leg.out * TOES_OUT - way) * trails;
       [fs, fc] = [Math.sin(way), Math.cos(way)];
     }
-    if (kick > 0) {
-      j.ankle.lerp(tmp.c.set(-0.16 * D.s, 0.5 * D.s, 0.5 * D.s), kick);
-      j.pole.lerp(tmp.c.set(-0.15, 1, 0.5), kick);
-    }
     // The heel goes up in the jump, and not while the knees still bend for it.
     const swung = side < 0 ? (key.heel ?? 0) * smooth((0.24 - (D.hipY - hips.y) / D.s) / 0.14) : 0;
     if (swung > 0) {
@@ -2002,10 +1997,10 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
     const down = V().subVectors(j.ankle, hip).normalize();
     {
       const s = a.swings.reduce<Swing | null>((near, o) => (o.trick || (near && Math.abs(t - near.t) < Math.abs(t - o.t)) ? near : o), null);
-      const much = s && kick === 0 && trails === 0 ? 1 - smooth(Math.abs(t - s.t) / YIELDS.around - 0.5) : 0;
+      const much = s && trails === 0 ? 1 - smooth(Math.abs(t - s.t) / YIELDS.around - 0.5) : 0;
       let wants = much > 0 ? much * yields(hip, j.ankle, D.thigh, D.shin, j.pole, down, V(...local(s!.at)), YIELDS.room * D.s, side > 0 ? -1 : 1, opens.is) : 0;
       // The same for a ball that goes by, from a moment before it is there.
-      for (let u = 0; u < KNEES_SEE && a.past && a.path && kick === 0 && trails === 0; u += KNEES_SEE / 6) {
+      for (let u = 0; u < KNEES_SEE && a.past && a.path && trails === 0; u += KNEES_SEE / 6) {
         const at = a.past(u);
         if (!at || at.y > 1.1 * D.s || Math.hypot(at.x - a.x, at.z - a.z) > 0.8 + LOOKS.runs * u) continue;
         const by = a.path(u);
@@ -2015,7 +2010,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
       }
       // And the two legs for each other, each of them half of it.
       const other = p.limbs[1 - i];
-      if (other && kick === 0) {
+      if (other) {
         const [line, at, on] = [new THREE.Line3(), V(), V()];
         let [near, room]: [THREE.Vector3 | null, number] = [null, APART.room * D.s];
         for (const [from, to] of [[0, 1], [1, 2]] as const) for (let u = 0.25; u < 0.8; u += 0.25) {
@@ -2039,7 +2034,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
       if (Math.abs(opens.is) + Math.abs(opens.by) < 1e-4) opens.is = opens.by = 0;
       if (opens.is) reach(hip, j.ankle, D.thigh, D.shin, j.pole.applyAxisAngle(down, opens.is), j.knee);
     }
-    const kneeAhead = (): THREE.Vector3 => (trails > 0 ? j.front.set(Math.sin(knee), 0, Math.cos(knee)).lerp(shows, trails) : kick > 0 ? j.front.set(j.pole.x, 0, j.pole.z) : j.front.set(Math.sin(knee), 0, Math.cos(knee))).applyAxisAngle(down, opens.is);
+    const kneeAhead = (): THREE.Vector3 => (trails > 0 ? j.front.set(Math.sin(knee), 0, Math.cos(knee)).lerp(shows, trails) : j.front.set(Math.sin(knee), 0, Math.cos(knee))).applyAxisAngle(down, opens.is);
     ahead(hip, j.knee, kneeAhead());
     // The arm takes a moment to go around a leg, and a knee comes up fast: so it goes around where the knee is going.
     const [seen, going] = [p.kneed[i]!, p.dt > 1e-4 ? KNEES_IN / p.dt : 0];

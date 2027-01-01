@@ -9,12 +9,14 @@ import { decide } from '../src/sim/policy.ts';
 import { Rally, newChoice } from '../src/sim/rally.ts';
 import type { SimPlayer } from '../src/sim/types.ts';
 import { B } from '../src/view/figure.ts';
+import { COLS, ROWS } from '../src/view/skirt.ts';
 import { Troupe } from '../src/view/troupe.ts';
+import { tricksFor } from '../src/match/tricks.ts';
 import './on-disk.ts';
 
 const LEFT: Film['left'] = [false, true, false, true];
-/** Strokes of this kind in points between computer players who all dare. */
-function strokes(shot: 'tweener' | 'front', most: number): { film: Film; i: number }[] {
+/** Strokes of this kind in points between computer players who all dare. Under a leg is only a trick: then it is every ball that suits it. */
+function strokes(shot: 'tweener' | 'front' | 'under', most: number): { film: Film; i: number }[] {
   const out: { film: Film; i: number }[] = [];
   for (let seed = 1; out.length < most && seed < 1500; seed++) {
     const p = (k: number): SimPlayer => makePlayer({ id: `b${seed}-${k}`, rating: seed % 2 ? 0 : 4, traits: ['flair'] });
@@ -23,16 +25,32 @@ function strokes(shot: 'tweener' | 'front', most: number): { film: Film; i: numb
     const film = newFilm(r);
     film.left = LEFT;
     while (!r.over) shoot(film, r, decide(r, newChoice()));
-    film.strokes.forEach((s, i) => s.shot === shot && out.push({ film, i }));
+    film.strokes.forEach((s, i) => {
+      if (shot === 'under' ? s.trick || out.at(-1)?.film === film || !tricksFor({ contact: s.contact, shot: s.shot, back: 0 }).includes('under') : s.shot !== shot) return;
+      if (shot === 'under') s.trick = shot;
+      out.push({ film, i });
+    });
   }
   return out.slice(0, most);
 }
 
-interface Seen { u: number; size: number; racket: THREE.Vector3; dir: THREE.Vector3; hips: THREE.Vector3; head: THREE.Vector3; sweet: THREE.Vector3; ball: THREE.Vector3; feet: [THREE.Vector3, THREE.Vector3]; gap: number; ahead: number; yaw: number }
+interface Seen { u: number; size: number; racket: THREE.Vector3; dir: THREE.Vector3; hips: THREE.Vector3; head: THREE.Vector3; sweet: THREE.Vector3; ball: THREE.Vector3; feet: [THREE.Vector3, THREE.Vector3]; gap: number; ahead: number; yaw: number;
+  /** If the ball or the racket goes through a skirt, and how far that hangs down, as a part of how long it is. */
+  ball_: boolean; racket_: boolean; long: number }
+/** If a straight line from here to there goes through this cloth. */
+function cuts(cloth: readonly THREE.Vector3[], from: THREE.Vector3, to: THREE.Vector3): boolean {
+  const ray = new THREE.Ray(from, to.clone().sub(from).normalize());
+  for (let row = 0; row < ROWS; row++) for (let col = 0; col < COLS; col++) {
+    const [a, b, c, d] = [[row, col], [row, (col + 1) % COLS], [row + 1, col], [row + 1, (col + 1) % COLS]].map(([r, q]) => cloth[r! * COLS + q!]!) as [THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3];
+    for (const [p, q, r] of [[a, b, c], [b, c, d]] as const) if ((ray.intersectTriangle(p, q, r, false, hit)?.distanceTo(from) ?? 9) < from.distanceTo(to)) return true;
+  }
+  return false;
+}
+const hit = new THREE.Vector3();
 /** Looks at whoever hits it in every picture, and at how far the racket and the hand are from both legs, without what is around the bones. */
-function watch({ film, i }: { film: Film; i: number }, away: boolean): Seen[] {
+function watch({ film, i }: { film: Film; i: number }, away: boolean, skirt = false): Seen[] {
   const troupe = new Troupe();
-  troupe.cast(['a', 'b', 'c', 'd'].map((id, k) => dress(id, bodyOf(id), k < 2)), LEFT, () => ({ group: new THREE.Group(), leave() {} }));
+  troupe.cast(['a', 'b', 'c', 'd'].map((id, k) => (skirt ? { ...dress(id, { ...bodyOf(id), face: 'w04', woman: true }, k < 2), skirt } : dress(id, bodyOf(id), k < 2))), LEFT, () => ({ group: new THREE.Group(), leave() {} }));
   const s = film.strokes[i]!;
   /** Which way they face, along the court. */
   const faces = (s.hitter < 2 ? -1 : 1) * (away ? -1 : 1);
@@ -51,11 +69,45 @@ function watch({ film, i }: { film: Film; i: number }, away: boolean): Seen[] {
     const points = [[0, 0], [0, 0.08], [0, 0.15], ...[0, 1, 2, 3, 4, 5, 6, 7].map((n) => [0.115 * Math.cos((n * Math.PI) / 4), 0.27 + 0.125 * Math.sin((n * Math.PI) / 4)])].map(([w, h]) => racket.clone().addScaledVector(dir, h! * size).addScaledVector(side, w! * size));
     const bones = [[B.thighL, B.shinL, 0.075], [B.shinL, B.footL, 0.05], [B.thighR, B.shinR, 0.075], [B.shinR, B.footR, 0.05]] as const;
     const gap = Math.min(...bones.flatMap(([from, to, thick]) => points.map((p) => new THREE.Line3(at(from), at(to)).closestPointToPoint(p, true, new THREE.Vector3()).distanceTo(p) - thick * size)));
+    const ball = new THREE.Vector3(x, z, -y);
+    const cloth = f.drape.skirt?.places;
+    const through = { ball_: !!cloth && !!out.length && cuts(cloth, out.at(-1)!.ball, ball), racket_: !!cloth && cuts(cloth, racket.clone().addScaledVector(dir, 0.05), racket.clone().addScaledVector(dir, 0.39 * size)) };
+    const long = cloth ? Math.max(...Array.from({ length: COLS }, (_, c) => cloth[c]!.y - cloth[ROWS * COLS + c]!.y)) / (f.drape.skirt!.cut.top - f.drape.skirt!.cut.hem) : 0;
     const sweet = racket.clone().addScaledVector(dir, f.dims.sweet);
-    out.push({ u: k / 60, size, racket, dir, hips: at(B.pelvis), head: at(B.head), sweet, ball: new THREE.Vector3(x, z, -y), feet: [at(B.footL), at(B.footR)], gap, ahead: (sweet.z - at(B.pelvis).z) * faces, yaw: Math.atan2(...([8, 10].map((n) => f.bones[B.pelvis]!.matrixWorld.elements[n]!) as [number, number])) });
+    out.push({ u: k / 60, size, racket, dir, hips: at(B.pelvis), head: at(B.head), sweet, ball, ...through, long, feet: [at(B.footL), at(B.footR)], gap, ahead: (sweet.z - at(B.pelvis).z) * faces, yaw: Math.atan2(...([8, 10].map((n) => f.bones[B.pelvis]!.matrixWorld.elements[n]!) as [number, number])) });
   }
   return out;
 }
+
+/** One foot stands, and the other leg is over the racket. */
+describe('a ball under the leg', () => {
+  const seen = strokes('under', 14).map((s) => watch(s, false));
+  test('the racket hits it under a thigh that is up, and goes around that leg', () => {
+    expect(seen.length).toBe(14);
+    for (const film of seen) {
+      const s = film.find((q) => Math.abs(q.u) < 0.001)!;
+      expect(s.sweet.distanceTo(s.ball)).toBeLessThan(0.02);
+      const [low, high] = [...s.feet].sort((a, b) => a.y - b.y) as [THREE.Vector3, THREE.Vector3];
+      expect(low.y).toBeLessThan(0.14 * s.size);
+      expect(high.y).toBeGreaterThan(0.35 * s.size);
+      expect(s.sweet.y).toBeLessThan(s.hips.y - 0.1);
+      const near = film.filter((q) => Math.abs(q.u) < 0.45);
+      expect(Math.min(...near.map((q) => q.gap))).toBeGreaterThan(-0.03);
+      for (const q of near) for (const h of [0.15, 0.39]) expect(q.racket.y + q.dir.y * h * q.size).toBeGreaterThan(0.01);
+    }
+  });
+});
+
+describe('in a skirt', () => {
+  test.each([['tweener', true], ['front', false], ['under', false]] as const)('%s: the ball and the racket go under it, and it is never longer than it was made', (shot, away) => {
+    const films = strokes(shot, 10).map((s) => watch(s, away, true));
+    const near = films.flatMap((film) => film.filter((s) => Math.abs(s.u) < 0.35));
+    // In 1 or 2 of 10 it is a ball that goes up so steeply, or comes in so high, that it just meets the hem. Before it was cloth of its own it hung down to the shins between wide legs.
+    expect(films.filter((film) => film.some((s) => s.ball_ && Math.abs(s.u) < 0.1)).length).toBeLessThan(3);
+    expect(near.filter((s) => s.racket_).length / near.length).toBeLessThan(0.04);
+    expect(Math.max(...films.flat().map((s) => s.long))).toBeLessThan(1.15);
+  });
+});
 
 describe.each([['with the back to the net', 'tweener'], ['with the face to the net', 'front']] as const)('a ball between the legs %s', (_, shot) => {
   const seen = strokes(shot, 14).map((s) => watch(s, shot === 'tweener'));

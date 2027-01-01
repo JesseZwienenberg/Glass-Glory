@@ -24,8 +24,8 @@ export type N3 = [number, number, number];
 /** Hands in metres for a 1.8 m player (x = left, y = up, z = forward). */
 export interface Key {
   u: number; r: N3; d: N3; l: N3; twist: number; pitch: number; low: number;
-  /** For tricks: how high the leg on the racket side is lifted (0 to 1), and how much wider the feet are, in metres. */
-  kick?: number; wide?: number;
+  /** For tricks: how much wider the feet are, in metres. */
+  wide?: number;
   /** How much the free hand holds the racket at its throat, from 0 to 1. */
   hold?: number;
   /** How far that hand has gone down from there to the handle, next to the other one, from 0 to 1. */
@@ -168,15 +168,6 @@ const FUN: Record<Exclude<SwingKind, 'kick' | 'rulo' | Between>, Swinging> = {
     hit: { d: [0.82, -0.3, 0.4], l: [0.1, 1.05, -0.45], twist: 0.55, pitch: 0.32, low: 0.28 },
     after: [{ u: 0.26, r: [-0.25, 1.6, 0.5], d: [-0.15, 0.95, 0.2], l: [0.4, 0.95, -0.3], twist: -0.15, pitch: 0.1, low: 0.12 }],
   },
-  // Under the lifted leg: around it from the outside, bent over deep.
-  under: {
-    prep: [
-      { u: -0.44, r: [-0.6, 1.0, 0.1], d: [-0.6, -0.1, 0.5], l: [0.5, 1.2, 0.15], twist: -0.5, pitch: 0.35, low: 0.1, kick: 0.25 },
-      { u: -0.14, r: [-0.5, 0.72, 0.02], d: [-0.2, -0.8, 0.3], l: [0.62, 1.25, 0.0], twist: -0.35, pitch: 0.7, low: 0.12, kick: 1 },
-    ],
-    hit: { d: [0.8, -0.42, 0.35], l: [0.66, 1.3, -0.1], twist: -0.2, pitch: 0.85, low: 0.14, kick: 1 },
-    after: [{ u: 0.16, r: [-0.2, 0.75, 0.5], d: [0.75, 0.1, 0.6], l: [0.6, 1.2, 0.0], twist: 0.1, pitch: 0.55, low: 0.12, kick: 0.8 }],
-  },
   // Right behind the net, with the back of the hand: from behind the head over the ball, and down. For a ball that goes out on the side of the racket: see `across`.
   tapout: {
     prep: [
@@ -266,7 +257,7 @@ const FUN: Record<Exclude<SwingKind, 'kick' | 'rulo' | Between>, Swinging> = {
 };
 /** For them a kick smash is one like any other, and a rulo a kind of víbora. */
 /** Between their own legs they do something else altogether: see `tweener.ts`. */
-export const SWINGS: Record<SwingKind, Swinging> = { ...FUN, kick: FUN.overhead, rulo: FUN.vibora, tweener: FUN.dig, front: FUN.dig };
+export const SWINGS: Record<SwingKind, Swinging> = { ...FUN, kick: FUN.overhead, rulo: FUN.vibora, tweener: FUN.dig, front: FUN.dig, under: FUN.dig };
 
 /** A block of a ball above the head: there is no time to get under it for an overhead, so arm and racket go straight up to it. `at` is where the ball is then, as in `OFFSET`. */
 export const UP: Partial<Record<SwingKind, Swinging & { at: P2 }>> = {
@@ -415,9 +406,9 @@ const OFFSET: Record<SwingKind, P2> = {
   serve: { x: -0.6, z: 0.36 },
   boast: { x: -0.72, z: 0.42 },
   bhboast: { x: 0.68, z: 0.42 },
-  under: { x: -0.1, z: 0.2 },
   tweener: MEETS.tweener,
   front: MEETS.front,
+  under: MEETS.under,
   back: { x: 0.44, z: -0.12 },
   tapout: { x: 0.14, z: 0.5 },
   fhtap: { x: -0.2, z: 0.46 },
