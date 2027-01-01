@@ -6,6 +6,7 @@ import { Kind } from '../sim/contact.ts';
 import type { PointPlan } from '../sim/match.ts';
 import type { Shot } from '../sim/types.ts';
 import { clipOf, finishOf, type Film, type Finish, type Stroke } from './film.ts';
+import { worthOf } from './worth.ts';
 
 /** While the ball is in play: short, or the next ball is there already. */
 const RALLY = {
@@ -35,7 +36,8 @@ const END = {
   tape: ['¡Toca la cinta y cae! ¡Qué suerte!', '¡Con la ayuda de la cinta!'],
   outside: ['¡Desde fuera! ¡Qué barbaridad!', '¡Gana el punto desde fuera! ¡Increíble!'],
   trick: ['¡Pura magia!', '¡Qué fantasía!'],
-  epic: ['¡Puntazo! ¡Qué punto acabamos de ver!', '¡Qué maravilla de punto!', '¡En pie todo el mundo!'],
+  epic: ['¡Qué puntazo!', '¡Pero qué puntazo!', '¡Qué puntazo, señores!', '¡Puntazo! ¡Qué punto acabamos de ver!', '¡Qué maravilla de punto!', '¡En pie todo el mundo!'],
+  mercy: ['¡Sin piedad!', '¡No tiene piedad!', '¡No perdona!'],
   smash: ['¡Qué remate!', '¡Remate ganador!', '¡Imparable!', '¡Menudo cañonazo!', '¡Eso no hay quien lo pare!'],
   vibora: ['¡Qué víbora!', '¡Cómo muerde esa víbora!'],
   bandeja: ['¡Qué bandeja!'],
@@ -44,8 +46,8 @@ const END = {
   lob: ['¡Qué globo! ¡No llegan!', '¡Globo perfecto!'],
   winner: ['¡Punto!', '¡Qué golpe!', '¡Ahí no llega nadie!', '¡Golazo! Digo... ¡puntazo!', '¡Encuentra el hueco!'],
   net: ['A la red.', '¡Se queda en la red!', 'No pasa. A la red.'],
-  long: ['Larga. Se va fuera.', '¡Fuera!', 'Se le va larga.'],
-  wide: ['Se le va fuera.', '¡Fuera! Se abre demasiado.'],
+  long: ['¡Se marcha!', '¡Se marcha larga!', 'Larga. Se va fuera.', '¡Fuera!', 'Se le va larga.'],
+  wide: ['¡Se marcha!', '¡Se marcha fuera!', 'Se le va fuera.', '¡Fuera! Se abre demasiado.'],
   double: ['¡Doble falta!', 'Doble falta. Qué regalo.'],
   nobody: ['¡Nadie va a por ella!', '¡Mía, tuya... y de nadie!'],
   cage: ['¡A la valla!', 'No consigue devolverla.'],
@@ -75,8 +77,14 @@ const QUIET = 2.6;
 /** Strokes after which it is a long rally, and again every so many. */
 const LONG = 12;
 const AGAIN = 7;
-/** Strokes that make any winner a point to talk about. */
-const EPIC = 16;
+/** What commentators say all the time (Jesse, 1 January). Half the time it is this one, when it has not just been said. */
+const FAVOURITES: ReadonlySet<string> = new Set(['¡Se marcha!', '¡Qué puntazo!', '¡Sin piedad!']);
+const FAVOURITE = 0.5;
+/** From here on what came before the last ball was so good that the point is what to talk about, see `Worth.rally`. One in eight points at level 0, one in ten at level 3 and one in twenty at 7.5. */
+const EPIC = 4.3;
+/** Metres per second off the racket from which a smash that nobody gets is hit without mercy, and how often somebody says so. */
+const HARD = 120 / 3.6;
+const MERCY = 0.5;
 
 const ENDS: Partial<Record<Finish, Close>> = {
   porTres: 'porTres', porCuatro: 'porCuatro', cameBack: 'home', overSide: 'out', byGate: 'out', dropped: 'fence', theirNet: 'winner',
@@ -84,19 +92,28 @@ const ENDS: Partial<Record<Finish, Close>> = {
 };
 const WINNERS: Partial<Record<Shot, Close>> = { smash: 'smash', kick: 'smash', vibora: 'vibora', bandeja: 'bandeja', volley: 'volley', block: 'volley', drop: 'drop', lob: 'lob' };
 
-function closeOf(film: Film): Close {
+/** Ends that are somebody's mistake. */
+const GIVEN: ReadonlySet<Finish> = new Set<Finish>(['net', 'long', 'wide', 'doubleFault', 'confusion', 'cage']);
+/** And those with which a smash is gone for good. */
+const AWAY: ReadonlySet<Finish> = new Set<Finish>(['winner', 'porTres', 'porCuatro', 'overSide', 'byGate']);
+
+function closeOf(film: Film, chance: () => number): Close {
   const finish = finishOf(film);
   const s = film.strokes.at(-1)!;
+  if (!GIVEN.has(finish) && worthOf(film, true).rally >= EPIC) return 'epic';
+  if (AWAY.has(finish) && WORDS[s.shot] === 'smash' && s.speed >= HARD && clipOf(s.path) === undefined && chance() < MERCY) return 'mercy';
   if (finish !== 'winner') return ENDS[finish] ?? 'winner';
   if (s.trick) return 'trick';
   if (s.contact.kind === Kind.Outside) return 'outside';
   if (clipOf(s.path) !== undefined) return 'tape';
-  if (film.strokes.length >= EPIC) return 'epic';
   return WINNERS[s.shot] ?? 'winner';
 }
 
 export class Commentator {
   private readonly last = new Map<string, string>();
+  /** The last line of all, and the last one about the end of a point. */
+  private latest = '';
+  private closing = '';
   private readonly chance: () => number;
   private strokes = 0;
   /** Film time before which there is nothing more to say about this rally. */
@@ -112,9 +129,11 @@ export class Commentator {
 
   /** One of these, but not the one from last time. */
   private pick(what: string, lines: readonly string[]): string {
-    const others = lines.length > 1 ? lines.filter((l) => l !== this.last.get(what)) : lines;
-    const line = others[Math.floor(this.chance() * others.length)]!;
+    const others = lines.length > 1 ? lines.filter((l) => l !== this.last.get(what) && l !== this.latest && l !== this.closing) : lines;
+    const favourite = others.find((l) => FAVOURITES.has(l));
+    const line = favourite && this.chance() < FAVOURITE ? favourite : others[Math.floor(this.chance() * others.length)]!;
     this.last.set(what, line);
+    this.latest = line;
     return line;
   }
 
@@ -137,12 +156,13 @@ export class Commentator {
 
   /** The ball is dead. */
   end(film: Film): string {
-    const is = closeOf(film);
+    const is = closeOf(film, this.chance);
     // There is only one line for a bandeja, and nobody says the same twice in a row.
     const close = is === this.ended && END[is].length < 2 ? 'winner' : is;
     this.ended = close;
     // A long rally and a long ball are not the same thing to talk about.
-    return this.pick(`end ${close}`, END[close]);
+    this.closing = this.pick(`end ${close}`, END[close]);
+    return this.closing;
   }
 
   /** What the next point is about, when there is something to shout about that. */

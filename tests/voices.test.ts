@@ -5,6 +5,9 @@ import { CLIPS } from '../src/audio/voices/clips.ts';
 import { COMMENTATOR, Commentator } from '../src/match/commentary.ts';
 import { UMPIRE, marcador } from '../src/match/marcador.ts';
 import { addPoint, newScore, type Format, type Score } from '../src/sim/score.ts';
+import { teamOf } from '../src/sim/court.ts';
+import type { Film } from '../src/match/film.ts';
+import { worthOf } from '../src/match/worth.ts';
 import { films } from './helpers.ts';
 
 const after = (points: string, format?: Format): string => marcador([...points].reduce<Score>((s, p) => addPoint(s, p === 'a' ? 0 : 1), newScore(undefined, format))).join(' ');
@@ -97,6 +100,40 @@ describe('the commentator', () => {
     }
     expect(words / strokes).toBeGreaterThan(0.05);
     expect(words / strokes).toBeLessThan(0.3);
+  });
+});
+
+describe('what commentators say all the time', () => {
+  const said = new Map<string, Film[]>();
+  const c = new Commentator();
+  let n = 0;
+  for (const film of films(0)) {
+    const line = c.end(film);
+    said.set(line, [...(said.get(line) ?? []), film]);
+    if (++n === 400) break;
+  }
+
+  test('¡Se marcha! is for a ball that goes out, and for nothing else', () => {
+    expect(said.get('¡Se marcha!')!.length).toBeGreaterThan(5);
+    for (const film of said.get('¡Se marcha!')!) expect(film.over!.reason).toBe('out');
+  });
+
+  test('¡Qué puntazo! is for a point with something in it, and never for a mistake', () => {
+    expect(said.get('¡Qué puntazo!')!.length).toBeGreaterThan(5);
+    for (const film of said.get('¡Qué puntazo!')!) {
+      expect(worthOf(film, true).rally).toBeGreaterThan(4);
+      expect(film.over!.winner).toBe(teamOf(film.strokes.at(-1)!.hitter));
+    }
+  });
+
+  test('¡Sin piedad! is for a smash at full speed that nobody gets', () => {
+    expect(said.get('¡Sin piedad!')!.length).toBeGreaterThan(3);
+    for (const film of said.get('¡Sin piedad!')!) {
+      const s = film.strokes.at(-1)!;
+      expect(['smash', 'kick']).toContain(s.shot);
+      expect(s.speed * 3.6).toBeGreaterThan(119);
+      expect(film.over!.winner).toBe(teamOf(s.hitter));
+    }
   });
 });
 
