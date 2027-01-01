@@ -1,5 +1,6 @@
 /** A ball that goes wrong often still comes back, but weakly (`Rules.Kept`): high over the net, or as a short lob. */
 import { beforeAll, describe, expect, test } from 'vitest';
+import { weakSays } from '../src/match/explain.ts';
 import { newFilm, shoot } from '../src/match/film.ts';
 import { Kind } from '../src/sim/contact.ts';
 import { HALF_LENGTH, HALF_WIDTH, facing, netHeight, teamOf } from '../src/sim/court.ts';
@@ -151,6 +152,42 @@ describe('how often it comes back', () => {
     expect(Math.abs(off / seen)).toBeLessThan(0.02);
     expect(Math.abs(weak - played) / seen).toBeLessThan(0.015);
     expect(weak / seen).toBeGreaterThan(0.01);
+  });
+
+  test('is what the sentence under the shot says', () => {
+    const says = { mostly: 0, harder: 0, either: 0 };
+    for (const level of [0, 3, 6]) {
+      const m = new Match(setupFor(level + 3, level));
+      for (let g = 0; g < 16; g++) {
+        const r = m.startPoint();
+        const ch = newChoice();
+        while (!r.over) {
+          decide(r, ch);
+          if (ch.shot !== 'serve') for (const power of [-0.5, 0, 0.5, 1]) {
+            const hit = { ...ch, power, tx: 4.6 * Math.sign(ch.tx || 1) };
+            const p = previewShot(r, hit);
+            const text = weakSays(hit, p);
+            if (!text) expect(p.weak).toBeLessThan(0.12);
+            else if (/mostly still comes back/.test(text)) {
+              expect(p.weak).toBeGreaterThan(1 - p.chanceIn);
+              says.mostly++;
+            } else {
+              expect(p.weak).toBeLessThanOrEqual(1 - p.chanceIn);
+              if (/mostly a miss/.test(text)) {
+                // And the softer one that it speaks of does save more of them.
+                const saved = ({ weak, chanceIn }: typeof p): number => weak / (weak + 1 - chanceIn);
+                expect(saved(previewShot(r, { ...hit, power: 0 }))).toBeGreaterThan(saved(p) - 0.05);
+                says.harder++;
+              } else says.either++;
+            }
+          }
+          r.play(ch);
+        }
+        m.finishPoint();
+      }
+    }
+    // 366, 259 and 106.
+    for (const n of Object.values(says)) expect(n).toBeGreaterThan(30);
   });
 
   test('a drive that becomes a short lob looks like one', () => {
