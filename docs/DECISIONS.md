@@ -1145,3 +1145,5 @@ One line each: what was chosen, and why.
 - **The ball that decided an ordinary point keeps its camera on the court**: that only comes when somebody asks for it, and Jesse spoke of the cool moments.
 - **It stands right behind the fence and not further back**: from further back it would look through the glass of the courts next door at Padelcasa and Plaza Padel.
 - **It picks one of the two sides by itself**: from a fixed side somebody else is often in front of it, or a trick is hidden behind a back.
+
+- **No applause during a point, only a short shout** (1 January, Jesse: "they should not clap during the point"): every dive and trick was clapped for at the moment of the stroke, also when the rally went on. In a replay it is a shout as well, because there the ball is in play too.
