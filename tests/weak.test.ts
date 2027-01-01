@@ -84,7 +84,8 @@ describe('a ball that goes wrong', () => {
       simulate(flight, r.ctx.physics, team, rec.launch, new Rng(rec.seed), null);
       expect(losesPoint(flight.end)).toBe(false);
       expect(Math.abs(flight.bounceX)).toBeLessThan(HALF_WIDTH);
-      expect(flight.bounceY * facing(team)).toBeGreaterThan(1);
+      // One that clips the tape can come down right behind the net.
+      expect(flight.bounceY * facing(team)).toBeGreaterThan(flight.clipT < flight.bounceT ? 0 : 1);
       expect(flight.bounceY * facing(team)).toBeLessThan(HALF_LENGTH);
       const at = flight.y.findIndex((y, i) => i > 0 && y * facing(team) >= 0);
       heights.push(flight.z[at]! - netHeight(flight.x[at]!));

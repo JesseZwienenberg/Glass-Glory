@@ -1,4 +1,5 @@
 /** One decision, back on court with time standing still: what was chosen, and what was better. */
+import { effect } from '@preact/signals';
 import { Kind } from '../sim/contact.ts';
 import { SERVICE_LINE, facing, teamOf } from '../sim/court.ts';
 import { fenceEdge, perfectFlight, previewShot } from '../sim/preview.ts';
@@ -69,11 +70,12 @@ export function showMoment({ position, names, mine, best, fine, light }: Shown):
   tags.push({ at: toScene(best.tx, best.ty), text: fine ? 'Your choice' : 'Better', tone: 'target', size: 1 });
   if (!fine && !close) tags.push({ at: toScene(mine.tx, mine.ty), text: 'Your choice', tone: 'note', size: 0.4 });
   d.setTags(tags);
-  if (wide.peek()) d.setInsets(24, 24);
-  else d.setInsets(84, 292);
+  // A phone may be turned while this is on the screen.
+  const still = effect(() => (wide.value ? d.setInsets(24, 24) : d.setInsets(84, 292)));
   return {
     seen: asSeen(rally),
     leave: () => {
+      still();
       // A second try has already taken over the court.
       if (play.value) return;
       d.layers(null);

@@ -63,6 +63,10 @@ describe('when they show off', () => {
     expect(tricksFor(o({}))).toEqual(['under']);
     // Running back for it, between the legs is a shot of its own.
     expect(tricksFor(o({}, { back: 3 }))).toEqual([]);
+    // Nobody runs for a ball to take it from under a leg.
+    expect(tricksFor(o({}, { aside: 0.7, away: 0.8 }))).toEqual(['under']);
+    expect(tricksFor(o({}, { aside: 1.4, away: 1.5 }))).toEqual([]);
+    expect(tricksFor(o({}, { aside: 0.2, away: 3 }))).toEqual([]);
     expect(tricksFor(o({ forehand: false, z: 1 }))).toContain('back');
     expect(tricksFor(o({ kind: Kind.Volley, y: -2.5, z: 1.2 }, { shot: 'volley' }))).toEqual(['blind']);
     // Too fast, in a hurry, or a ball for a real swing.

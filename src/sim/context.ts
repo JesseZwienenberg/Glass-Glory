@@ -194,6 +194,7 @@ const legsWith = (p: SimPlayer, fatigue: number, pressure: number, flair: Flair 
   }
   if (rules >= Rules.Thrown) {
     legs.fronts = legs.showy;
+    legs.astride = rules >= Rules.Astride;
     legs.dives = daresTo(legs, p, fatigue, pressure, m);
   }
   return legs;

@@ -601,6 +601,18 @@ function crossing(r: Rally, c: Contact, s: Stroke, tx: number): number {
   return holds + worth * quiet * between(-tx * Math.sign(c.x), 0, CROSS.wide);
 }
 
+/**
+ * How much more good players like a lob from the back with both of the others at the net, since `Rules.Lofts`, for one with all of a master's eye (`Mind.sharp`). `from` and `deep`: from how many metres behind the net it
+ * counts, and from where in full. `up` and `away`: how close to the net the one furthest from it has to be, and where it counts no more. `pressed`: nothing of it is left for a ball that keeps coming (`Contact.pressed`), because
+ * strong volleys have to stay hard to lob.
+ */
+export const LOFTS = { by: 0.08, from: 5, deep: 6.5, up: 4.5, away: 6, pressed: [0.5, 1] };
+function lofts(r: Rally, c: Contact, s: Stroke): number {
+  if (r.ctx.rules < Rules.Lofts || !isLob(s.spec) || r.isReturn || (c.kind !== Kind.Ground && c.kind !== Kind.Glass && c.kind !== Kind.High)) return 0;
+  const there = 1 - between(Math.max(Math.abs(foes[0].y), Math.abs(foes[1].y)), LOFTS.up, LOFTS.away);
+  return LOFTS.by * r.ctx.seats[r.hitter]!.mind.sharp * between(Math.abs(c.y), LOFTS.from, LOFTS.deep) * there * (1 - between(c.pressed, LOFTS.pressed[0]!, LOFTS.pressed[1]!));
+}
+
 /** The AI's own estimate for one option: the chance to win the point with it. */
 export function estimate(r: Rally, ch: Choice): number {
   const v = firstLook(r, ch);
@@ -690,6 +702,14 @@ export function estimateTwice(r: Rally, ch: Choice): number {
   return openness(r) + first + eye * (lookAgain(stroke, power, ch.tx, comesDown(c, stroke, ch.ty), first) + rather(r, c, stroke.spec, power) - first);
 }
 
+/** The same, with what makes a good player choose a calm overhead from far back (`CROSS`, `PATIENT`) and a lob from the back (`LOFTS`), for what stands ready on the screen. */
+export const estimateCalmly = (r: Rally, ch: Choice): number => estimateTwice(r, ch) + crossing(r, r.contacts[ch.contact]!, stroke, ch.tx) + lofts(r, r.contacts[ch.contact]!, stroke);
+/** Where a víbora across the court goes that somebody plays from `c`, see `VARIED`. */
+export const acrossFrom = (r: Rally, c: Contact): [x: number, y: number] => [
+  -(Math.sign(c.x) || 1) * (VARIED.wide - VARIED.inside * Math.max(0, r.ctx.seats[r.hitter]!.green)),
+  VARIED.deep * facing(teamOf(r.hitter)),
+];
+
 const shotNoise = new Float64Array(SHOTS.length);
 /** How many shots that is drawn for. The front tweener is the last one and isn't weighed against any other, and with a draw for it everybody would decide differently in every older point. */
 const MISJUDGED = SHOTS.indexOf('front');
@@ -774,9 +794,9 @@ const { safe: SAFE, normal: NORMAL, bold: BOLD } = RISK_SPECS;
  */
 const showsOff = (r: Rally, { legs }: Seat): number =>
   r.contacts[Kind.Legs]!.ok && (hash(r.seed, r.strokes, 7) >>> 0) / 2 ** 32 < DARES.back * legs.showy * daringIn(r) ? Kind.Legs
-    : r.contacts[Kind.Front]!.ok && (hash(r.seed, r.strokes, 50) >>> 0) / 2 ** 32 < DARES.front * legs.fronts * daringIn(r) ? Kind.Front : -1;
-/** How often somebody with all the flair in the world does. A ball at the feet is a lot less rare than one to run after. */
-const DARES = { back: 0.5, front: 0.16 };
+    : r.contacts[Kind.Front]!.ok && (hash(r.seed, r.strokes, 50) >>> 0) / 2 ** 32 < (legs.astride ? DARES.astride : DARES.front) * legs.fronts * daringIn(r) ? Kind.Front : -1;
+/** How often somebody with all the flair in the world does. A ball at the feet is a lot less rare than one to run after, and one that comes straight at their legs is rarer than one that they can get over (`front`, until `Rules.Astride`). */
+const DARES = { back: 0.5, front: 0.16, astride: 0.33 };
 
 /** Shots that somebody really hits, so that hitting them harder says something. */
 const DRIVEN: ReadonlySet<Shot> = new Set<Shot>(['ground', 'return', 'bajada', 'volley', 'bandeja', 'vibora', 'smash', 'kick']);
@@ -887,7 +907,7 @@ export function decide(r: Rally, out: Choice, habit: Habit | null = null): Choic
   let extra = 0;
   const seen = (c: Contact, k: ContactKind, power: number, tx: number, ty: number): number => {
     const raw = judge(ctx, team, c, stroke, k, tx, ty);
-    const open = openness(r) + crossing(r, c, stroke, tx);
+    const open = openness(r) + crossing(r, c, stroke, tx) + lofts(r, c, stroke);
     const first = raw + open;
     if (manner) extra = wants(manner, hot, c, k, stroke.spec.name, power, tx, ty, weak);
     if (first > brightest) brightest = first;

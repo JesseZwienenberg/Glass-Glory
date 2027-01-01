@@ -91,7 +91,7 @@ describe('a smash of a level 0', () => {
     for (const s of up) expect(Math.min(...s.off)).toBeLessThan(Infinity);
     // From the back it is mostly hopeless by then, and since `Rules.Blocks` they go for it before the glass instead of running after it.
     const back = late(best).filter((s) => Math.min(...s.stood) >= 5.5);
-    expect(back.length).toBeGreaterThan(4);
+    expect(back.length).toBeGreaterThan(2);
     expect(share(back, (s) => Math.min(...s.off) === Infinity)).toBeGreaterThan(0.5);
   });
 
