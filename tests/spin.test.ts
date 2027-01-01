@@ -118,7 +118,9 @@ describe('everything I have', () => {
         const c = r.contacts[Kind.Overhead]!;
         if (c.ok && Math.abs(c.y) < 6) {
           const [tx, ty] = plainTarget(r, c.kind, shot);
-          sum += previewShot(r, { contact: c.kind, shot, risk: 'normal', power, spin, tx, ty, px: NaN, py: NaN }).chanceIn;
+          const p = previewShot(r, { contact: c.kind, shot, risk: 'normal', power, spin, tx, ty, px: NaN, py: NaN });
+          // One that only just comes back didn't go well either.
+          sum += p.chanceIn - p.weak;
           n++;
         }
         r.play(decide(r, newChoice()));
