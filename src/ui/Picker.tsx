@@ -58,7 +58,7 @@ function choicesIn(tab: Tab, query: string, not: ReadonlySet<string>, level: num
   const all = index.value[tab].filter(({ k, find }) => words.every((w) => find.includes(w)) && !not.has(k.id));
   const near = firstOf(all, MOST, ({ k }) => (tab === 'pros' ? (k.rank ?? 999) : Math.abs(k.rating - level)));
   return {
-    list: near.map(({ k, name }) => ({ id: k.id, name, player: playerOf(k), rating: k.rank ? `No. ${k.rank}` : k.rating.toFixed(1), ...(k.club ? { club: k.club } : {}) })),
+    list: near.map(({ k, name }) => ({ id: k.id, name, player: playerOf(k), rating: k.rank ? `${k.woman ? 'Women' : 'Men'} No. ${k.rank}` : k.rating.toFixed(1), ...(k.club ? { club: k.club } : {}) })),
     more: all.length - near.length,
   };
 }

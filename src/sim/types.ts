@@ -155,6 +155,8 @@ export interface SimPlayer {
   rating: number;
   /** True strength on the rating scale, for somebody whose rating lags behind. Nobody else sees it. */
   level?: number;
+  /** How good they turn out to be, when `level` says something else: for guesses before a match. The engine doesn't look at it. */
+  strength?: number;
   attributes: Attributes;
   style: Style;
   side: Side;

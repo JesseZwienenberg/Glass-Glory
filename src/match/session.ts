@@ -9,6 +9,7 @@ import { Match, type MatchSetup, type MatchState, type PointPlan } from '../sim/
 import { decide } from '../sim/policy.ts';
 import { Rally, newChoice, type Choice, type Reason } from '../sim/rally.ts';
 import { addPoint, cloneScore, currentServer, type Score } from '../sim/score.ts';
+import { SHOT_SPECS, isLob } from '../sim/shots.ts';
 import type { Shot } from '../sim/types.ts';
 import { call, claim, clipOf, comingUp, expect, headed, newFilm, overFor, shoot, shootAgain, steer, turn, waits, wander, type Film, type Stroke } from './film.ts';
 import { realTrick } from './tricks.ts';
@@ -105,6 +106,8 @@ const SERVE = 1.15;
 const FIRST_SERVE = 0.3;
 /** Seconds of time that it makes no sense to go on for. */
 const BLINK = 0.03;
+/** Metres over the middle from which a ball is on my side. */
+const MY_SIDE = 0.5;
 /** Metres. Closer than this is the same place. */
 const SAME = 0.05;
 const round = (v: number, by: number): number => Math.round(v * by) / by;
@@ -306,9 +309,11 @@ export class Session {
     return r.over || this.swinging ? -1 : r.hitter;
   }
 
-  /** Whether my partner comes over to my side to smash the lob that is in the air. */
-  get hunted(): boolean {
-    return this.taker === this.mate && (this.ahead ? this.before : this.rally!).hunting === this.mate;
+  /** Whether my partner comes over to my side for the lob that is in the air. */
+  get comesOver(): boolean {
+    if (!this.ahead || this.taker !== this.mate) return false;
+    const [lob, theirs] = this.film!.strokes.slice(-2);
+    return !!theirs && isLob(SHOT_SPECS[lob!.shot]) && -this.before.belongs * theirs.contact.x >= MY_SIDE;
   }
 
   /** Who runs for a ball that is on its way out or that nobody gets, as long as they cannot see that at film time `t`, or -1. */

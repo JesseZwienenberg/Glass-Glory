@@ -4,6 +4,7 @@ import { MY_TRAITS, TRAIT_GROUPS, TRAIT_TEXT, byTelling, knownFor, standouts, ta
 import { PARTNER, RIVALS, TRIAL_PAIR } from '../src/data/cast.ts';
 import { RIVALS as STORY } from '../src/content/rivals.ts';
 import { friendly, mySelf } from '../src/match/friendly.ts';
+import type { Stroke } from '../src/match/film.ts';
 import { plainChoice } from '../src/match/options.ts';
 import { Session, newSave } from '../src/match/session.ts';
 import { withTraits } from '../src/career/older.ts';
@@ -369,32 +370,43 @@ describe('a lob hunter', () => {
     expect(goesFor(seat([]), 0, ball({}), false, 0)).toBe(false);
   });
 
-  test('is told about on the screen when they come over to my side for a lob', () => {
-    const heard = (seed: number, traits: Trait[]): number => {
+  test('is told about on the screen whenever they come over to my side for a lob', () => {
+    /** Lobs that my partner takes on the side where I stand, and how many of those and of all others the screen says something about. */
+    const heard = (seed: number, traits: Trait[]): [number, number, number] => {
       const setup = setupFor(seed, 0, true);
       const [me, mate] = setup.pairs[0].players;
       const s = new Session(newSave({ ...setup, pairs: [{ ...setup.pairs[0], players: [me, makePlayer({ id: mate.id, rating: 0, side: 'right', traits })] }, setup.pairs[1]] }, 0));
       const balls = new Set<number>();
-      for (let point = 0; point < 40; point++) {
-        s.skip();
-        if (s.over) break;
+      let [over, told, other] = [0, 0, 0];
+      for (let point = 0; point < 60 && !s.over; point++) {
         s.begin();
+        balls.clear();
         for (let { kind } = s.moment(); kind !== 'done'; { kind } = s.moment()) {
           if (kind === 'shot') s.play({ ...plainChoice(s.rally!), px: NaN, py: NaN });
           else s.tick(s.due);
-          if (!s.hunted || balls.has(s.since)) continue;
+          if (s.taker !== s.mate || balls.has(s.since) || s.film!.strokes.length < 2) continue;
           balls.add(s.since);
-          expect(s.taker).toBe(s.mate);
-          // Nearly always it is a smash, but once they are there they can still let it bounce.
-          expect(['lob', 'boast', 'sidewall', 'tweener']).toContain(s.film!.strokes.at(-2)!.shot);
+          const [lob, theirs] = s.film!.strokes.slice(-2) as [Stroke, Stroke];
+          const [mine, his] = [s.me, s.mate].map((i) => lob.before[i]!.x) as [number, number];
+          const { x } = theirs.contact;
+          const overMe = ['lob', 'boast', 'tweener'].includes(lob.shot) && Math.abs(x) > 1 && mine * his < 0 && x * mine > 0;
+          if (overMe) over++;
+          if (s.comesOver) overMe ? told++ : other++;
         }
         s.finish();
       }
-      return balls.size;
+      return [over, told, other];
     };
-    // About once in every match, because only the points that matter are played by hand.
-    expect([1, 2, 3, 4, 5].reduce((n, seed) => n + heard(seed, ['lobHunter']), 0)).toBeGreaterThan(2);
-    expect(heard(4, [])).toBe(0);
+    const sum = (traits: Trait[], seeds: number[]): number[] => seeds.map((seed) => heard(seed, traits)).reduce<number[]>((n, h) => n.map((v, i) => v + h[i]!), [0, 0, 0]);
+    const [over, told, other] = sum(['lobHunter'], [1, 2, 3, 4]) as [number, number, number];
+    expect(over).toBeGreaterThan(10);
+    // It was 3 in 4 of them: the others were for my partner anyway, because I was further away.
+    expect(told / over).toBeGreaterThan(0.9);
+    // And nothing about all the others, apart from a few that come down close to the middle or that I have just walked away from.
+    expect(other).toBeLessThan(over / 2);
+    // Without the trait it is about 1 in 100 points.
+    const [, once, now] = sum([], [1, 2]) as [number, number, number];
+    expect(once + now).toBeLessThan(over / 4);
   });
 
   test('leaves the lobs of somebody else who does that alone', () => {
