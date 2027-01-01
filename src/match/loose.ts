@@ -50,6 +50,8 @@ const TAIL = 12;
 const STAYS = 0.35;
 /** From this fast on (m/s) it can be heard. */
 const HEARD = 1;
+/** How loud that is: as loud as in play, but never louder than a ball this many times as fast as it goes into what it touches. */
+const LOUD = 2;
 /** How often a ball can touch something in one step. */
 const TOUCHES = 5;
 /** How steep something may be that a ball still lies on: the upward part of the way it faces. */
@@ -159,7 +161,8 @@ function loose({ at, v, t, end, met, around, spin, bites = false }: Loose): Tail
     }
     const into = v[0] * nx + v[1] * ny + v[2] * nz;
     const { back, along, on } = GIVES[stuff];
-    const speed = Math.hypot(...v);
+    // One that hardly leaves the floor is hardly heard, however fast it goes along it.
+    const speed = Math.min(Math.hypot(...v), LOUD * -into);
     const slide = v.map((q, i) => q - into * [nx, ny, nz][i]!) as P;
     const pace = Math.hypot(...slide);
     const lies = -into < STAYS;

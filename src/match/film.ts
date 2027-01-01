@@ -8,7 +8,7 @@ import { greenOf } from '../sim/craft.ts';
 import { coverSpot, homeOf, type Shout } from '../sim/formation.ts';
 import { GATE_HEIGHT, HALF_LENGTH, HALF_WIDTH, NET_POST, facing, netHeight, pastFence, sideFenceHeight, teamOf, type Team } from '../sim/court.ts';
 import { AFTER, FOOTWORK, JOG, alongWith, bodyAt, isOutside, jog, outerX, outerY, setOff, throughGate, timeToReach, type Body, type Legs, type Spot } from '../sim/movement.ts';
-import { BALL_RADIUS, DOUBTS, End, Ev, Flight, POST, losesPoint, simulate, type EndKind, type Physics } from '../sim/physics.ts';
+import { BALL_RADIUS, DOUBTS, End, Ev, Flight, POST, STEP, losesPoint, simulate, type EndKind, type Physics } from '../sim/physics.ts';
 import type { Match } from '../sim/match.ts';
 import { intoNet } from '../sim/shots.ts';
 import type { Choice, Rally, Reason, StrokeRecord } from '../sim/rally.ts';
@@ -658,7 +658,8 @@ function roll(f: Flight, side: number, keys: number[], marks: Mark[]): void {
   // A smash comes home with all its topspin turned into backspin, so the first time that it is down the turf nearly stops it.
   const then = after(at, v, f.endT, [BALL_RADIUS * f.wy[s]!, -BALL_RADIUS * f.wx[s]!], f.end === End.CameBack);
   for (let i = 4; i < then.keys.length; i++) keys.push(then.keys[i]!);
-  marks.push(...then.marks);
+  // What it touches as it dies is in there already.
+  marks.push(...then.marks.filter((m) => m.t > f.endT + STEP));
 }
 
 const point: [number, number, number, number] = [0, 0, 0, 0];
