@@ -149,8 +149,7 @@ describe('the walk after a point', () => {
         walks++;
         for (let t = from; t < from + 6; t += 1 / 30) {
           walk.at(seat, t, at);
-          // One in 2,000 comes 3 cm nearer, around their partner.
-          if (Math.abs(at.x) < 3.8) expect(Math.abs(at.z)).toBeGreaterThan(0.55);
+          if (Math.abs(at.x) < 3.8) expect(Math.abs(at.z)).toBeGreaterThan(0.6);
         }
       }
     }
