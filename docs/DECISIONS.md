@@ -1037,6 +1037,8 @@ One line each: what was chosen, and why.
 - **The commentator names no players**: every line is a recording, and there are too many names for that. This is the simple first version.
 - **The commentator says only now and then what shot it is** (`OFTEN`), and never two things within 2.6 seconds: every ball would only be noise.
 - **The umpire waits until the commentator has finished**, and a new serve ends whatever still had to be said: the match never waits for a voice.
+- **A call that had to wait is only said when that score is still on the board**: in a match with points that play themselves the board sometimes goes on first.
+- **The commentator never says that a lob is good when it is hit**: at level 0 one in four of those was smashed away at once. Smashes get a word half the time and have the most lines, because there are about 50 in a match at level 0.
 
 ## Fewer mistakes on difficult balls (1 January)
 
