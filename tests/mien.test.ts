@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { describe, expect, test } from 'vitest';
 import { YOU, bodyOf, dress } from '../src/data/cast.ts';
 import { FACES } from '../src/data/faces.ts';
-import { MOODS } from '../src/view/bodies.ts';
+import { MOODS, MOUTH } from '../src/view/bodies.ts';
 import { B, buildFigure } from '../src/view/figure.ts';
 import { Mien } from '../src/view/mien.ts';
 import type { Cue } from '../src/view/motion.ts';
@@ -50,6 +50,20 @@ describe('every face', () => {
     }
   });
 
+  test('has a mouth only where the mouth is', () => {
+    // Some hair lies right beside the teeth on the picture, and what is in a mouth doesn't show: there was a hole at the back of the curls of w05.
+    for (const { id } of FACES) {
+      const { geometry: g, skeleton } = buildFigure(dress('A', { ...YOU, face: id, woman: id[0] === 'w' }, true), false);
+      const [pos, stuff] = [g.getAttribute('position'), g.getAttribute('stuff')];
+      const eyes = new THREE.Vector3().setFromMatrixPosition(skeleton.boneInverses[B.eyeL]!.clone().invert());
+      const inside = Array.from({ length: pos.count }, (_, i) => i).filter((i) => Math.round(stuff.getZ(i) * 255) === MOUTH);
+      expect(inside.length, id).toBeGreaterThan(50);
+      for (const i of inside) {
+        expect(Math.abs(pos.getX(i)), id).toBeLessThan(0.06);
+        expect(eyes.z - pos.getZ(i), id).toBeLessThan(0.09);
+      }
+    }
+  });
 
   test('smiles as far to the left as to the right, and with the eyes', () => {
     for (const { id } of FACES) {

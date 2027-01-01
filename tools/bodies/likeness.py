@@ -549,7 +549,7 @@ def main(library, folder, names):
         where = bake.paint(flat, (HEAD, HEAD), flat.pos - eyes, over=4)
         x, y = where[..., 0], where[..., 1]
         row, col = np.mgrid[0:HEAD, 0:HEAD] / HEAD
-        what = np.where(np.isnan(x), 0, np.where((row > 0.6) & (y > -1.2) & (col < 0.35), 4, np.where((row > 0.6) & ((y > -1.2) | (where[..., 2] < -1.3)), 2, 1)))
+        what = np.where(np.isnan(x), 0, np.where((row > 0.6) & (col < 0.35) & bake.at_mouth(where), 4, np.where((row > 0.6) & ((y > -1.2) | (where[..., 2] < -1.3)), 2, 1)))
         iris = np.hypot(row - pictures.IRIS[1] / 1000, col - pictures.IRIS[0] / 1000) < 0.036
         spots = (np.nan_to_num(where, nan=9), what)
         photo = make.face_photo(one, (spots[0], np.where(iris, 3, what)))
@@ -620,7 +620,7 @@ def write(path, part, light, joints, wide):
     """One head, in the same measures as bodies.bin."""
     uv = part.uv[part.tri].mean(1) * [wide, 1]
     at = part.pos[part.tri].mean(1)
-    solid = part.tri[(part.fade[part.tri].max(1) <= 200) & ~((uv[:, 0] < 0.36) & (uv[:, 1] > 0.6) & (at[:, 2] > -0.5 + joints['head'][2]) & (at[:, 1] > joints['head'][1]))]
+    solid = part.tri[(part.fade[part.tri].max(1) <= 200) & ~((uv[:, 0] < 0.36) & (uv[:, 1] > 0.6) & (at[:, 2] > -0.5 + joints['head'][2]) & (at[:, 1] > joints['head'][1]) & (np.abs(at[:, 0]) < 0.5))]
     few = Part(part.stuff, part.pos, part.uv, part.w, solid).simplify(bake.FEW['head'], 1.0)
     _, weld = np.unique(part.pos.round(3), axis=0, return_inverse=True)
     weld = weld.ravel()

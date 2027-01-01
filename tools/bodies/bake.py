@@ -280,6 +280,11 @@ def outside(part, others, margin, where=None, rounds=4):
     return np.linalg.norm(part.pos - start, axis=1).max()
 
 
+def at_mouth(off):
+    """What can be in a mouth, by where it is from the middle between the eyes. Some hair has its place on the picture right beside that of the teeth."""
+    return (np.abs(off[..., 0]) < 0.5) & (off[..., 1] > -1.2) & (off[..., 2] > -0.7)
+
+
 def head_of(who, bones, shirt, joints, low=None):
     """The head of somebody with the hair and the eyes, and a rim of skin that goes on under the collar. `low` is where the neck ends at the latest."""
     main = who.of == who.stuff.index('head')
@@ -340,17 +345,16 @@ def head_of(who, bones, shirt, joints, low=None):
     skin = skin.unstack(np.concatenate(rows), np.concatenate([skin.tri, np.array(more)]))
     # The teeth, and what is around them. Nothing of it shows until the lips part.
     u, v = skin.uv.T * [[wide], [1]]
-    inside = (u < 0.17) & (v > 0.695)
+    eyes = take(who, 'head', tris[eye], sheet)
+    eyes.fade[:] = EYE
+    inside = (u < 0.17) & (v > 0.695) & at_mouth(skin.pos - eyes.pos.mean(0))
     skin.fade[inside] = MOUTH
     # Where the lips meet there is a dark line on the photo, and it would go along with both of them when they part: they take the picture from
     # a little above and below it.
     d, twin = cKDTree(skin.pos[inside]).query(skin.pos)
     lip = ~inside & (d < 1e-4)
     skin.uv[lip, 1] += np.where(u[inside][twin[lip]] < 0.07, -0.004, 0.004)
-    parts.append(skin)
-    eyes = take(who, 'head', tris[eye], sheet)
-    eyes.fade[:] = EYE
-    parts.append(eyes)
+    parts += [skin, eyes]
     if has_loose:
         loose = take(who, 'head', np.nonzero(who.of == who.stuff.index('opacity'))[0], lambda uv: np.stack([(1 + uv[:, 0] * 0.5) / wide, 1 - uv[:, 1]], 1))
         loose.fade[:] = LOOSE
@@ -716,7 +720,7 @@ def main(library, folder):
                 where = paint(flat, (pictures.HEAD, pictures.HEAD), flat.pos - eyes, over=4)
                 x, y = where[..., 0], where[..., 1]
                 row, col = np.mgrid[0:pictures.HEAD, 0:pictures.HEAD] / pictures.HEAD
-                what = np.where(np.isnan(x), 0, np.where((row > 0.6) & (y > -1.2) & (col < 0.35), 4, np.where((row > 0.6) & ((y > -1.2) | (where[..., 2] < -1.3)), 2, 1)))
+                what = np.where(np.isnan(x), 0, np.where((row > 0.6) & (col < 0.35) & at_mouth(where), 4, np.where((row > 0.6) & ((y > -1.2) | (where[..., 2] < -1.3)), 2, 1)))
                 picture, bump, more = pictures.head(library, key, (np.nan_to_num(where, nan=9), what))
                 info.update(more)
                 pictures.save(picture, OUT / f'faces/{key}.webp', OUT / f'faces/{key}-hair.webp', 72, 70)
@@ -759,7 +763,7 @@ def main(library, folder):
             solid = part.tri
             if is_head:
                 uv = part.uv[part.tri].mean(1) * [1.5 if head['faces'][name[5:]]['wide'] > 1 else 1, 1]
-                solid = part.tri[(part.fade[part.tri].max(1) <= 200) & ~((uv[:, 0] < 0.36) & (uv[:, 1] > 0.6) & (part.pos[part.tri].mean(1)[:, 2] > -0.5 + joints['head'][2]) & (part.pos[part.tri].mean(1)[:, 1] > joints['head'][1]))]
+                solid = part.tri[(part.fade[part.tri].max(1) <= 200) & ~((uv[:, 0] < 0.36) & (uv[:, 1] > 0.6) & (part.pos[part.tri].mean(1)[:, 2] > -0.5 + joints['head'][2]) & (part.pos[part.tri].mean(1)[:, 1] > joints['head'][1]) & (np.abs(part.pos[part.tri].mean(1)[:, 0]) < 0.5))]
             less = lambda t, to, edges=False: Part(part.stuff, part.pos, part.uv, part.w, t).simplify(to, 1.0, edges) if to else np.zeros((0, 3), int)
             tiny = less(solid, FEW.get(kind, 0))
             if name == 'arms':
