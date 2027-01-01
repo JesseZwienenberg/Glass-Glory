@@ -61,7 +61,7 @@ function runsOut(f: Film): number {
       return Math.hypot(x - side * HALF_WIDTH, y + facing(teamOf(seat)) * 0.5);
     };
     let runs = 0;
-    for (let t = s.at + s.path.out!.t + 0.4; t < at; t += 0.02) if (place(f, seat, t, spot).out || far(t) - far(t + 0.02) > 0.05) runs += 0.02;
+    for (let t = s.at + s.path.out!.t + 0.3; t < at; t += 0.02) if (place(f, seat, t, spot).out || far(t) - far(t + 0.02) > 0.05) runs += 0.02;
     return runs;
   }));
 }
@@ -127,7 +127,11 @@ describe('a point that is clearly over before the ball is dead', () => {
       const s = f.strokes.at(-1)!;
       expect(fiveOf(f)!.glad).toBeLessThan(s.at + s.path.out!.t + 0.25);
       expect(runsOut(f)).toBeLessThan(0.1);
-      for (const seat of [0, 1, 2, 3]) expect(place(f, seat, f.over!.at, spot).out ?? false).toBe(false);
+      for (const seat of [0, 1, 2, 3].filter((k) => teamOf(k) !== f.over!.winner)) {
+        expect(place(f, seat, f.over!.at, spot).out ?? false).toBe(false);
+        // With room for the racket before the glass beside them.
+        expect(Math.abs(spot.x)).toBeLessThan(HALF_WIDTH - 0.8);
+      }
     }
     // And nobody is glad while one of the others still runs out for it.
     for (const f of chased) expect(runsOut(f)).toBeGreaterThan(0.1);
