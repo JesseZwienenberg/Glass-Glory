@@ -166,9 +166,11 @@ export const Rules = {
    * See `UNAIDED`.
    */
   Unaided: 66,
+  /** A fast ball that clips the tape goes on nearly as fast and hardly hops up, and whoever has to hit any ball that went another way soon after that is not set for it yet. See `TAPE.fast` and `Contact.shaken`. */
+  Skips: 67,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
-export const NOW: Rules = Rules.Unaided;
+export const NOW: Rules = Rules.Skips;
 
 /** The average attribute of a level 8 and of the very best, a level 0. */
 const NOVICE = 41;
