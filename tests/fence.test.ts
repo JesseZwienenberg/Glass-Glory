@@ -337,7 +337,7 @@ describe('the side fence', () => {
         expect(says.length, says).toBeLessThan(100);
         if (wildOf(p) === 3) {
           often++;
-          expect(p.into / p.chanceIn).toBeGreaterThan(8);
+          expect(p.into / (p.chanceIn - p.weak)).toBeGreaterThan(8);
         }
         const help = follow.findIndex(([about]) => about.test(says));
         // A puzzle doesn't get any, and what the fence does to the ball is the same line.

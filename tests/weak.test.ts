@@ -1,0 +1,179 @@
+/** A ball that goes wrong often still comes back, but weakly (`Rules.Kept`): high over the net, or as a short lob. */
+import { beforeAll, describe, expect, test } from 'vitest';
+import { newFilm, shoot } from '../src/match/film.ts';
+import { Kind } from '../src/sim/contact.ts';
+import { HALF_LENGTH, HALF_WIDTH, facing, netHeight, teamOf } from '../src/sim/court.ts';
+import { Rules } from '../src/sim/craft.ts';
+import { Match } from '../src/sim/match.ts';
+import { Flight, losesPoint, simulate } from '../src/sim/physics.ts';
+import { decide } from '../src/sim/policy.ts';
+import { previewShot } from '../src/sim/preview.ts';
+import { Rally, newChoice, type Choice, type StrokeRecord } from '../src/sim/rally.ts';
+import { Rng, hash } from '../src/sim/rng.ts';
+import { newStroke, strokeOf } from '../src/sim/shots.ts';
+import { KEPT, keptOf } from '../src/sim/weak.ts';
+import { setupFor } from './helpers.ts';
+
+interface Hit {
+  rec: StrokeRecord;
+  r: Rally;
+  missed: boolean;
+  won: boolean;
+}
+/** Every stroke but the serves of `n` points between equals. */
+function strokes(rating: number, n: number, rules: Rules): Hit[] {
+  const out: Hit[] = [];
+  const ch = newChoice();
+  for (let [g, seed] = [0, 1]; g < n; seed++) {
+    const m = new Match(setupFor(seed, rating));
+    for (; !m.over && g < n; g++) {
+      const r = m.startPoint({ ...m.plan(), rules });
+      r.history = [];
+      while (!r.over) r.play(decide(r, ch));
+      r.history.forEach((rec, k) => {
+        if (rec.choice.shot !== 'serve') out.push({ rec, r, missed: losesPoint(rec.end) && k === r.history!.length - 1, won: r.winner === teamOf(rec.hitter) });
+      });
+      m.finishPoint();
+    }
+  }
+  return out;
+}
+const share = <T>(list: readonly T[], is: (v: T) => boolean): number => list.filter(is).length / list.length;
+
+describe('a ball that goes wrong', () => {
+  const N = 700;
+  const now = new Map<number, Hit[]>();
+  const before = new Map<number, Hit[]>();
+  beforeAll(() => {
+    for (const level of [0, 3, 7]) {
+      now.set(level, strokes(level, N, Rules.Kept));
+      before.set(level, strokes(level, N, Rules.Tape));
+    }
+  });
+
+  test('is a miss a lot less often than before, most of all at level 0', () => {
+    const left = [0, 3, 7].map((l) => share(now.get(l)!, (h) => h.missed) / share(before.get(l)!, (h) => h.missed));
+    expect(left[0]).toBeLessThan(0.68);
+    expect(left[1]).toBeLessThan(0.75);
+    expect(left[2]).toBeLessThan(0.85);
+    // But they do still miss.
+    for (const v of left) expect(v).toBeGreaterThan(0.2);
+    expect(before.get(0)!.some((h) => h.rec.weak)).toBe(false);
+  });
+
+  test('comes back high over the net or as a short lob, and lands in', () => {
+    const flight = new Flight();
+    const heights: number[] = [];
+    let lobs = 0;
+    for (const { rec, r } of [0, 3, 7].flatMap((l) => now.get(l)!.filter((h) => h.rec.weak))) {
+      const team = teamOf(rec.hitter);
+      simulate(flight, r.ctx.physics, team, rec.launch, new Rng(rec.seed), null);
+      expect(losesPoint(flight.end)).toBe(false);
+      expect(Math.abs(flight.bounceX)).toBeLessThan(HALF_WIDTH);
+      expect(flight.bounceY * facing(team)).toBeGreaterThan(1);
+      expect(flight.bounceY * facing(team)).toBeLessThan(HALF_LENGTH);
+      const at = flight.y.findIndex((y, i) => i > 0 && y * facing(team) >= 0);
+      heights.push(flight.z[at]! - netHeight(flight.x[at]!));
+      if (rec.weak === 'lob') lobs++;
+    }
+    expect(heights.length).toBeGreaterThan(300);
+    heights.sort((a, b) => a - b);
+    expect(heights[Math.floor(heights.length / 10)]).toBeGreaterThan(0.45);
+    expect(heights[Math.floor(heights.length / 2)]).toBeGreaterThan(0.9);
+    expect(lobs / heights.length).toBeGreaterThan(0.2);
+    expect(lobs / heights.length).toBeLessThan(0.55);
+  });
+
+  test('is punished: at level 0 they lose the point three times out of four or more', () => {
+    const weak = (level: number): Hit[] => now.get(level)!.filter((h) => h.rec.weak);
+    expect(share(weak(0), (h) => h.won)).toBeLessThan(0.27);
+    expect(share(weak(3), (h) => h.won)).toBeLessThan(0.42);
+    // And no more than half of them where nobody hits that hard.
+    expect(share(weak(7), (h) => h.won)).toBeLessThan(0.53);
+  });
+});
+
+describe('how often it comes back', () => {
+  test('goes by the trouble that the ball gives, by the swing and by the level', () => {
+    const m = new Match(setupFor(3, 0));
+    const r = m.startPoint();
+    r.play(decide(r, newChoice()));
+    const c = r.contacts.find((k) => k.ok && k.kind !== Kind.Serve)!;
+    const { skills } = r.ctx.seats[r.hitter]!;
+    const drive = (power: number) => strokeOf(skills, { shot: 'ground', risk: 'normal', power, spin: 0 }, newStroke());
+    const usual = drive(0);
+    const kept = (f: number, s = usual, green = 0): number => keptOf(c, s, f * s.spread, green);
+    expect(kept(1)).toBeCloseTo(KEPT.plain, 5);
+    expect(kept(4)).toBeCloseTo(KEPT.hard, 5);
+    expect(kept(1.6)).toBeGreaterThan(kept(1.2));
+    expect(kept(4, drive(1))).toBeLessThan(0.5 * kept(4));
+    expect(kept(4, drive(-0.5))).toBeCloseTo(kept(4), 5);
+    expect(kept(4, usual, 1)).toBeLessThan(0.7 * kept(4));
+    c.kind = Kind.Outside;
+    expect(kept(4)).toBe(0);
+  });
+
+  test('is what the screen promises', () => {
+    let [seen, off, weak, played] = [0, 0, 0, 0];
+    for (const level of [0, 5]) {
+      const m = new Match(setupFor(level + 2, level));
+      for (let g = 0; g < 14; g++) {
+        const r = m.startPoint();
+        const ch: Choice = newChoice();
+        for (let k = 0; !r.over; k++) {
+          decide(r, ch);
+          if (k > 1 && ch.shot !== 'serve') {
+            const p = previewShot(r, ch);
+            expect(p.weak).toBeLessThanOrEqual(p.chanceIn);
+            const T = 150;
+            let [good, only] = [0, 0];
+            for (let q = 0; q < T; q++) {
+              const again = new Rally(r.ctx).copyFrom(r);
+              again.seed = hash(r.seed, 77, q);
+              again.history = [];
+              again.play(ch);
+              const rec = again.history[0]!;
+              if (!losesPoint(rec.end)) good++;
+              if (rec.weak) only++;
+            }
+            seen++;
+            off += p.chanceIn - good / T;
+            weak += p.weak;
+            played += only / T;
+          }
+          r.play(ch);
+        }
+        m.finishPoint();
+      }
+    }
+    expect(seen).toBeGreaterThan(80);
+    expect(Math.abs(off / seen)).toBeLessThan(0.02);
+    expect(Math.abs(weak - played) / seen).toBeLessThan(0.015);
+    expect(weak / seen).toBeGreaterThan(0.01);
+  });
+
+  test('a drive that becomes a short lob looks like one', () => {
+    const ch = newChoice();
+    let found = 0;
+    for (let seed = 1; seed < 40 && found < 5; seed++) {
+      const m = new Match(setupFor(seed, 5));
+      for (let g = 0; g < 40 && !m.over && found < 5; g++) {
+        const r = m.startPoint();
+        r.history = [];
+        const film = newFilm(r);
+        while (!r.over) {
+          const s = shoot(film, r, decide(r, ch));
+          const rec = r.history.at(-1)!;
+          if (!rec.weak) expect(s.shot).toBe(rec.choice.shot);
+          else if (rec.weak !== rec.choice.shot) {
+            expect(s.shot).toBe('lob');
+            expect(r.incoming).toBe('lob');
+            found++;
+          }
+        }
+        m.finishPoint();
+      }
+    }
+    expect(found).toBe(5);
+  });
+});

@@ -161,9 +161,11 @@ export const Rules = {
   Eager: 64,
   /** A ball that is very low over the net clips the tape: it hops on another way than it was hit, or it drops down on either side, and nobody knows that before it does. See `TAPE`. */
   Tape: 65,
+  /** A ball that they would have missed more often comes back after all, but weakly: high over the net, or as a short lob. See `KEPT` in `weak.ts`. */
+  Kept: 71,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
-export const NOW: Rules = Rules.Tape;
+export const NOW: Rules = Rules.Kept;
 
 /** The average attribute of a level 8 and of the very best, a level 0. */
 const NOVICE = 41;

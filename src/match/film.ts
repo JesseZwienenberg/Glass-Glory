@@ -208,7 +208,8 @@ export function shoot(film: Film, r: Rally, ch: Choice, freeze: number | null = 
   const stroke: Stroke = {
     at,
     hitter: rec.hitter,
-    shot: rec.choice.shot,
+    // A drive that only just comes back as a short lob is hit like one.
+    shot: rec.weak ?? rec.choice.shot,
     risk: rec.choice.risk,
     contact: rec.contact,
     path: pathOf(rec, r.ctx.physics),
