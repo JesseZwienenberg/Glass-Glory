@@ -121,6 +121,19 @@ test('everybody has a body that fits: the look decides which one, and how tall a
   for (const hair of ['crop', 'ponytail', 'bald', 'curls', 'bun'] as const) for (const extra of [{}, { cap: '#ffffff' }, { headband: '#ffffff' }, { skirt: true }]) size({ ...plain, hair, ...extra });
 });
 
+test('a cap is worn with the peak to the back', () => {
+  const ends = (cap: string | undefined): [number, number] => {
+    const { geometry, dims } = buildFigure({ ...dress('A', bodyOf('someone'), true), hair: 'bald', beard: false, height: 1.8, headband: undefined, cap });
+    const pos = geometry.getAttribute('position');
+    const z: number[] = [];
+    for (let i = 0; i < pos.count; i++) if (pos.getY(i) > dims.crownY - 0.15) z.push(pos.getZ(i));
+    return [Math.min(...z), Math.max(...z)];
+  };
+  const [without, cap] = [ends(undefined), ends('#ffffff')];
+  expect(without[0] - cap[0]).toBeGreaterThan(0.05);
+  expect(cap[1] - without[1]).toBeLessThan(0.02);
+});
+
 test('the bones in the file are the ones that the game moves', () => {
   expect(bodies().bones).toEqual(Object.keys(B));
 });
