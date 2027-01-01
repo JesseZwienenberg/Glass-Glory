@@ -965,3 +965,11 @@ One line each: what was chosen, and why.
 - **Not more than half of them**: with a bigger push it was 58 in 100 at level 0, and then everybody knows what comes.
 - **What "not a point scoring opportunity" means is measured** (`chanceOf`): how often a hard kick from there ends the point at once. So a player who isn't ready, or who plays at level 3, has fewer of them.
 - **The víbora itself is not made stronger**: by hand it was the best answer to nearly everything until 29 December. Computer players only know a better place for it.
+- **Only the two that Jesse picked** (1 January: "You can add front tweener and div"): a shot between the legs with the face to the net, and a dive. The other ideas of that list stay ideas.
+- **A dive is a last resort and not a choice**: it is there when nothing else reaches the ball, for one such ball in three at level 0. With every one of them there would be about ten in a match, and then it is nothing special any more.
+- **Anybody can dive, and only who has flair hits a ball between the legs**: a dive says how much somebody wants the ball, and a front tweener is for the show.
+- **A front tweener only for a ball that nobody can play at ease anyway** (`FRONT.enough`): otherwise Flair costs points, and a trait is worth as much as any other.
+- **Nobody counts on a dive**: the light, the second look and the others see it as a ball out of reach, because whether somebody goes for it can't be known beforehand.
+- **Whoever dives lies there for a while, and the partner covers** (`CRAFT.dive.down`): in the picture it takes a second and a half to get up, and a player who is back at once would glide over the floor.
+- **A dive only gets a replay when the ball came back**: one that ends in the net is a lost point, and Jesse wants to see cool moments.
+- **The older points and the puzzles are decided as they were**: the front tweener is the last in the list of shots, and the chance that computer players draw for every shot leaves it out (`MISJUDGED`).
