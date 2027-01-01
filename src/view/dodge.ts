@@ -271,7 +271,7 @@ const PASSED = 0.15;
 /** How quickly they change their mind. */
 const LEARNS = 28;
 /** A trunk is heavy: it sets off and stops softly, this quickly, and once it is `leans` metres aside it doesn't go over to the other side any more. That would take longer than the ball does, and the hips would jump. */
-const HEAVY = { quick: 19, leans: 0.03 } as const;
+const HEAVY = { quick: 32, leans: 0.03 } as const;
 
 /** Brings every number of `is` to where it has to be, without a jolt. `by`: how fast each of them goes now. */
 function heavily(is: number[], by: number[], to: (i: number) => number, dt: number): void {
