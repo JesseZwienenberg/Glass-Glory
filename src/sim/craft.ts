@@ -215,9 +215,11 @@ export const Rules = {
   Gains: 91,
   /** In a long rally everybody gets into it: a little more accurate, and a little sooner in for something special. See `FLOW` in `rally.ts`. */
   Flow: 92,
+  /** As professionals do on television: a pair at the net stands half a metre further from it, and good players play a bandeja or a víbora from 6 metres and further. See `FURTHER` in `formation.ts` and `PATIENT` in `policy.ts`. */
+  Measured: 93,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
-export const NOW: Rules = Rules.Flow;
+export const NOW: Rules = Rules.Measured;
 
 /** The average attribute of a level 8 and of the very best, a level 0. */
 const NOVICE = 41;

@@ -36,6 +36,11 @@ function stage(seed = 3, level = 2, me?: number) {
   e.start(enter);
   /** The film runs up to the last ball, and then on to its end. */
   const dies = (): void => { director.on.next!(1); director.t = 5; director.on.over!(); };
+  /** On to the next point, also when something special from this one comes by once more first. */
+  const ends = (): void => {
+    director.on.end!();
+    if (e.phase.value === 'encore') director.on.end!();
+  };
   /** One point after the other, until something special has happened in one and it has just ended. */
   const until = (wanted: boolean): Film => {
     for (let n = 0; n < 400; n++) {
@@ -48,7 +53,7 @@ function stage(seed = 3, level = 2, me?: number) {
     }
     throw new Error('never');
   };
-  return { e, director, shown, reruns, encores, done, enter, dies, until };
+  return { e, director, shown, reruns, encores, done, enter, dies, ends, until };
 }
 
 describe('a match that plays itself', () => {
@@ -114,7 +119,7 @@ describe('a match that plays itself', () => {
 
   test('does not lose the next point when I only want to skip the walk to it', () => {
     s.dies();
-    s.director.on.end!();
+    s.ends();
     const { film } = s.shown.at(-1)!;
     expect(s.shown.length).toBe(2);
     s.e.skip();
@@ -128,7 +133,7 @@ describe('a match that plays itself', () => {
 
   test('does not make the serve come later when they are nearly there', () => {
     s.dies();
-    s.director.on.end!();
+    s.ends();
     s.e.pause();
     s.director.t = -0.2;
     s.e.skip();
@@ -174,7 +179,7 @@ describe('a match that plays itself', () => {
     expect(s.reruns).toEqual([]);
     const first = s.shown[0]!.film;
     s.dies();
-    s.director.on.end!();
+    s.ends();
     s.director.on.next!(1);
     s.director.t = 4;
     s.e.askAgain();

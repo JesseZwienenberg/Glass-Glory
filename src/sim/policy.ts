@@ -568,8 +568,14 @@ function openness(r: Rally): number {
 /**
  * What somebody would rather do with an overhead that is no real chance to score (Jesse: "a bigger percentage needs to be a víbora cross-court"): a víbora across the court is `worth` more, in full when it lands `wide` metres on the other side, and a smash
  * or a kick `big` less. In full when there is no chance at all, and nothing from a chance of `real` on (see `chanceOf`). It takes skill, so it is less for whoever is greener and nothing for somebody as green as `green`.
+ * Since `Rules.Measured` that counts a lot more for good players (`PATIENT`): professionals on television play two in three of all their overheads as a bandeja or a víbora, and from 6 metres or further nearly all of them.
  */
 export const CROSS = { worth: 0.1, greener: 0.2, wide: 3, spin: 0.3, big: 0.06, real: 0.4, near: 6.6, far: 9, from: 0.3, green: 0.8 };
+/**
+ * A smash or a kick is up to `big` less and a bandeja or a víbora up to `holds` more, or they would leave the ball for the glass and the net to the others. From a chance of `real` on, about 6 metres from the net, nothing changes: a bad lob has to be
+ * punished. In full for whoever is at most as green as `from` (a level 0 and the professionals), and not for `to` and greener (a level 2.5): a smash from far back is brought back less often there, so leaving it out costs them up to a point in 100. More than this (`big` 0.45) costs the best a point as well, and a third of the balls that are saved from outside the court.
+ */
+export const PATIENT = { big: 0.25, holds: 0.05, real: 0.5, from: 0, to: 0.2 };
 /**
  * Where a víbora goes that has to get past somebody who runs in, in metres from the middle and from the net. From 7 metres they stand right in the way of one that goes deep into the corner, so that one wins 35 points in 100 then. This one goes by
  * on the other side of them and into the fence, and wins 57.
@@ -584,11 +590,15 @@ function crossing(r: Rally, c: Contact, s: Stroke, tx: number): number {
   if (r.ctx.rules < Rules.Crossed || c.kind !== Kind.Overhead) return 0;
   const { green } = r.ctx.seats[r.hitter]!;
   const shot = s.spec.name;
-  const quiet = Math.max(0, 1 - chanceOf(c, green) / CROSS.real) * (1 - between(green, CROSS.from, CROSS.green));
-  if (HAMMERS.includes(shot)) return -CROSS.big * quiet;
-  if (shot !== 'vibora') return 0;
+  const chance = chanceOf(c, green);
+  const quiet = Math.max(0, 1 - chance / CROSS.real) * (1 - between(green, CROSS.from, CROSS.green));
+  const patient = r.ctx.rules >= Rules.Measured ? 1 - between(green, PATIENT.from, PATIENT.to) : 0;
+  const calm = patient * Math.max(0, 1 - chance / PATIENT.real);
+  if (HAMMERS.includes(shot)) return -Math.max(CROSS.big * quiet, PATIENT.big * calm);
+  const holds = PATIENT.holds * calm;
+  if (shot !== 'vibora') return shot === 'bandeja' ? holds : 0;
   const worth = (CROSS.worth + CROSS.greener * Math.max(0, green)) * (1 + CROSS.spin * s.heavy) * (1 - between(Math.abs(c.y), CROSS.near, CROSS.far));
-  return worth * quiet * between(-tx * Math.sign(c.x), 0, CROSS.wide);
+  return holds + worth * quiet * between(-tx * Math.sign(c.x), 0, CROSS.wide);
 }
 
 /** The AI's own estimate for one option: the chance to win the point with it. */

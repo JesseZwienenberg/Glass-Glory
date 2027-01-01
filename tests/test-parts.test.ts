@@ -14,7 +14,7 @@ test('every test file is in exactly one part, whatever order the files are found
   }
 });
 
-test('the three parts take about as long', () => {
-  const seconds = partsOf(names, 3).map((part) => part.reduce((sum, name) => sum + secondsOf(name), 0));
+test('the four parts take about as long', () => {
+  const seconds = partsOf(names, 4).map((part) => part.reduce((sum, name) => sum + secondsOf(name), 0));
   expect(Math.max(...seconds)).toBeLessThan(1.1 * Math.min(...seconds));
 });

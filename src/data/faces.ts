@@ -37,11 +37,8 @@ export const faceInfo = (id: string | undefined): FaceInfo | undefined => (id ==
 const of = (all: readonly FaceInfo[], woman: boolean): readonly FaceInfo[] => all.filter((f) => (f.id[0] === 'w') === woman);
 /** What somebody who is made up can get. */
 export const facesOf = (woman: boolean): readonly FaceInfo[] => of(FACES, woman);
-/** Jesse: whoever is described without a skin or a country is white. They never get one of these faces. */
-export const NOT_WHITE = 'm08 m09 m10 w04 w05 w08 w11';
-export const whiteFacesOf = (woman: boolean): readonly FaceInfo[] => facesOf(woman).filter((f) => !NOT_WHITE.includes(f.id));
-/** The skin of somebody white of whom nobody knows if it is a man or a woman. Their face is drawn in `bodyOf`, which goes by this. */
-export const WHITE = '#e3b291';
+/** Nobody who is white gets one of these faces, also not when somebody else on court has their own. */
+export const NOT_WHITE: readonly string[] = ['m08', 'm09', 'm10', 'w04', 'w05', 'w08', 'w11'];
 /** What can be given to somebody, or chosen. */
 export const CHOICE: readonly FaceInfo[] = [...FACES, ...LONG_HAIR];
 export const choiceOf = (woman: boolean): readonly FaceInfo[] => of(CHOICE, woman);

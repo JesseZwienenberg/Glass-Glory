@@ -4,7 +4,7 @@
  * The examples here and in the tests are made up: what was really written is only in the Padel app and on the phone (`docs/REAL_PLAYERS.md`).
  */
 import type { Body } from '../data/cast.ts';
-import { CHOICE, NOT_WHITE, WHITE, faceInfo, whiteFacesOf, type FaceInfo } from '../data/faces.ts';
+import { CHOICE, NOT_WHITE, faceInfo, type FaceInfo } from '../data/faces.ts';
 import { STATS } from '../data/stats.ts';
 import { TRAIT_TEXT } from '../data/traits.ts';
 import { hash, hashText } from '../sim/rng.ts';
@@ -94,6 +94,7 @@ const SHORTER = 0.14;
 const SIZES: Words<readonly [number, number]> = [[/very fat/, [1.4, 1]], [/pretty fat/, [1.27, 0.85]], [/\bfat\b/, [1.34, 1]], [/pretty chubby/, [1.23, 0.7]], [/chubby/, [1.17, 0.55]], [/\b(thin|slim|skinny)\b/, [0.84, 0]]];
 
 function bodyIn(text: string, id: string, woman: boolean | undefined): Partial<Body> {
+  if (!text) return {};
   const chance = (k: number): number => (hash(hashText(id), k) >>> 0) / 2 ** 32;
   const age = Number(/\b([1-9]\d)\b/.exec(text)?.[1] ?? NaN);
   const from = first(text, FROM);
@@ -103,13 +104,8 @@ function bodyIn(text: string, id: string, woman: boolean | undefined): Partial<B
   const color = first(rest, HAIR_COLORS);
   const old = age >= 50 || (!(age < 50) && /(gr[ea]y|white) hair/.test(text));
   const skin = first(text, SKINS) ?? from?.skin;
+  /** Jesse: whoever is described without a skin or a country is white. */
   const white = !skin || /(light|pale) skin/.test(text);
-  /** One of the faces that are for everybody, when nothing was said that asks for another one. */
-  const anyFace = (): string => {
-    const all = whiteFacesOf(woman!).filter((f) => !(f.old && age < 50));
-    return all[Math.floor(chance(73) * all.length)]!.id;
-  };
-  if (!text) return woman === undefined ? { skin: WHITE } : { face: anyFace() };
   const height = first(rest, HEIGHTS);
   // Nobody has to say that somebody is not fat.
   const [girth, belly] = first(text, SIZES) ?? [0.88 + 0.12 * chance(71), 0.2 * chance(72)];
@@ -132,10 +128,9 @@ function bodyIn(text: string, id: string, woman: boolean | undefined): Partial<B
   if (/head ?band/.test(text)) out.headband = '#ffffff';
   if (/(not|never) wears? (a )?(dress|skirt)/.test(text)) out.skirt = false;
 
-  // Only when it is known whose face it is.
+  // A face only when something was said about it, and only when it is known whose: otherwise it is a plain one, see `plain.ts`.
   const about = /hair|bald|beard|goatee|mo?usta|ponytail|skin/.test(text) || old || from;
-  if (woman === undefined) return white && !skin ? { ...out, skin: WHITE } : out;
-  if (!about) return { ...out, face: anyFace() };
+  if (!about || woman === undefined) return out;
   const bald = /\bbald\b/.test(text);
   const hair = bald ? 'bald' : /curly|curls/.test(text) ? 'curls' : /ponytail/.test(text) ? 'ponytail' : /\bbun\b/.test(text) ? 'bun' : /\blong\b[^,]*hair/.test(text) ? 'curls' : /\bshort\b[^,]*hair/.test(text) || !woman ? 'crop' : undefined;
   const beard = grows.length > 0 && !facial;
@@ -167,7 +162,7 @@ export function described(said: Said, k: { id: string; rating: number; woman?: b
   // Wherever it was written.
   const all = [looks, ...extra].join(', ');
   const sleeve = sleeveIn(all);
-  const body = { ...(Object.values(said).some((v) => v?.trim()) ? bodyIn(looks, k.id, woman) : {}), ...(sleeve ? { sleeve } : {}) };
+  const body = { ...bodyIn(looks, k.id, woman), ...(sleeve ? { sleeve } : {}) };
   const both = /(two|double|2)[- ]?hand(ed|s)?\b[^,]*backhand|backhand[^,]*(two|double|2|both)[- ]?hand/.test(all);
   const usualPlace = /(\bnon?\b|\bnot\b|\bnever\b|n't|\bdislikes\b|\bhates\b)[^,]*australian|\b(normal|regular|standard)\b[^,]*formation/.test(all);
   return {

@@ -200,8 +200,8 @@ describe('how often it comes back', () => {
         m.finishPoint();
       }
     }
-    // 366, 259 and 106.
-    for (const n of Object.values(says)) expect(n).toBeGreaterThan(30);
+    // The rarest of them 106 times at first, and 25 since `Rules.Measured`.
+    for (const n of Object.values(says)) expect(n).toBeGreaterThan(12);
   });
 
   test('a drive that becomes a short lob looks like one', () => {
