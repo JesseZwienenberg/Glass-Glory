@@ -11,7 +11,8 @@ import { bringOf, doneAt, errandOf, leavesAt, liesAt, type Bring, type Errand } 
 import { pastPost } from './dash.ts';
 import { fiveOf } from './five.ts';
 import { clear } from './gate.ts';
-import { baseYaw, clamp, looks, smooth, type P2 } from './space.ts';
+import { chanceOf } from './manner.ts';
+import { baseYaw, clamp, looks, mix, smooth, type P2 } from './space.ts';
 
 export interface Step extends P2 { vx: number; vz: number }
 
@@ -218,7 +219,9 @@ function stride(p: Step & { at: number }, t: number, w: Way, mate: Step): void {
   const speed = Math.hypot(p.vx, p.vz);
   // At this pace they would only turn around in the opening beside the net, or outside it.
   const runsOut = !tight && p.vx * p.x > 0 && Math.abs(to.x) < FENCE[0] && Math.abs(p.x) + p.vx ** 2 / (2 * STARTS) > FENCE[0];
-  const most = (speed > goes + 0.2 || runsOut || (halts && speed > pace) ? BRAKES : Math.max(w.halt ? SETS_OFF : STARTS, tight ? POST.turns * smooth((speed - 0.7) / 0.7) : 0)) * TICK;
+  // Or only in the net: whoever was sprinting to it when the point ended.
+  const runsIn = p.vz * p.z < 0 && Math.abs(p.x) < FENCE[0] && Math.abs(p.z) - p.vz ** 2 / (2 * STARTS) < LANE.near && Math.abs(to.z) > OPENING;
+  const most = (speed > goes + 0.2 || runsOut || runsIn || (halts && speed > pace) ? BRAKES : Math.max(w.halt ? SETS_OFF : STARTS, tight ? POST.turns * smooth((speed - 0.7) / 0.7) : 0)) * TICK;
   const k = by > most ? most / by : 1;
   p.vx += (vx - p.vx) * k;
   p.vz += (vz - p.vz) * k;
@@ -268,16 +271,28 @@ const PASSES = 1.2;
 const PARTS = 0.3;
 const LOST = 0.75;
 /** And after somebody has tapped the net for a ball that was too good. They have given the point away with that, so they don't wait until the ball is dead (Jesse: "do it just once and then walk back to their starting position"). */
-const TAPPED = 0.4;
+const TAPPED = [0.35, 0.55] as const;
 function gaveUp(film: Film, seat: number): number | null {
   const tried = tryOf(film, film.strokes.length - 1, seat);
-  return tried?.how === 'tap' ? film.strokes.at(-1)!.at + tried.u + TAPPED : null;
+  if (tried?.how !== 'tap') return null;
+  const t = film.strokes.at(-1)!.at + tried.u;
+  return t + mix(...TAPPED, chanceOf('tap', Math.round(t * 1000), seat));
 }
 
 /** The way out: through the opening beside the net, on the side where the benches are, and to a place in front of the bench. */
 const EXIT = { x: 5.4, z: 0.6 } as const;
 /** And where somebody is well inside again. */
 const INSIDE = { x: 3.6, z: 1.4 } as const;
+/** From there or from beside the net the shortest curve through the opening goes along the net, and the racket through it. So then they walk to this place in front of the opening first. This near to the net is too near for that. */
+const LANE = { x: 3.9, z: 1.15, near: 0.85, pace: 1.5 } as const;
+/** The way to the `bench` for whoever is on the court. */
+function toBench(at: P2 & Partial<Step>, bench: P2, end: number): P2[] {
+  const side = Math.sign(bench.x);
+  const way = pastPost(at, bench, end, true);
+  const lane = { x: side * LANE.x, z: end * LANE.z };
+  const along = way.some((p) => p.x * side < LANE.x && Math.abs(p.z) < LANE.near) && at.x * side < LANE.x - 0.3;
+  return along ? [lane, ...pastPost({ ...lane, vx: side * LANE.pace, vz: 0 }, bench, end, true)] : way;
+}
 /** Between these the fence is beside them, and this far from the net there is an opening in it. */
 const FENCE = [HALF_WIDTH - 0.35, HALF_WIDTH + 0.35] as const;
 const OPENING = 0.9;
@@ -358,7 +373,7 @@ export function pauseAfter(film: Film): Pause | null {
     const beside = out && next.change && start.x * side > 0 && !fetches;
     const end = facing(teamOf(seat));
     const comes = out && !beside;
-    const on = (at: Step | P2): P2[] => (!next.change ? [{ x: to.x, z: -to.y }] : beside ? [bench] : pastPost(at, bench, end, true));
+    const on = (at: Step | P2): P2[] => (!next.change ? [{ x: to.x, z: -to.y }] : beside ? [bench] : toBench(at, bench, end));
     const door = onSide(seat, side, EXIT);
     const pace = (at: P2, on: readonly P2[]): number => (next.change ? clamp((beside ? wayOf(at, on) : wayOf(at, [door])) / OUT, ...PACE) : paceFor(wayOf(at, on)));
     if (fetches) return fetching(errand!, start, from, comes ? pastPost(start, errand!.stand, end, false).slice(0, -1) : rounds(seat), on(errand!.stand), next.change ? pace : homeFor(1));
