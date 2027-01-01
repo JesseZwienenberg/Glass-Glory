@@ -176,10 +176,14 @@ export const Rules = {
   Crossed: 70,
   /** A ball that they would have missed more often comes back after all, but weakly: high over the net, or as a short lob. See `KEPT` in `weak.ts`. */
   Kept: 71,
+  /** When one of a pair at the net is lobbed, the other one stays there as long as the lob isn't very deep, and goes along only when it is or when the ball is left for the glass: see `STAYS`. */
+  Stays: 72,
+  /** A pair that is at the net only leaves it for a reason: a short lob or a high ball of their own, a smash from close by, or a ball that gets behind them. Not behind a good lob any more: see `HOLDS`. */
+  Holds: 73,
   /** A ball that comes off somebody's own back glass already turns the way that a kick smash turns it, so a kick after a boast has a lot more topspin: see `LENT`. */
-  Lent: 72,
+  Lent: 74,
   /** The turf takes some of the slice off a flat ball, so it is a little longer in play after the glass and somebody who has been passed can just get to it: see `WEARS`. And a harder swing gives a backhand less on a slow ball at the height of the hip: see `UNAIDED`. */
-  Wears: 74,
+  Wears: 75,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
 export const NOW: Rules = Rules.Wears;

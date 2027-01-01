@@ -117,7 +117,8 @@ describe('what it counts for', () => {
 test('a match played by hand goes on where it was, also halfway a third set', () => {
   const seen = new Set<string>();
   let longest = 0;
-  for (let seed = 21; seed <= 24; seed++) {
+  // Not every four matches have a key point at advantage in them.
+  for (let seed = 21; seed <= 24 || (seen.size < 3 && seed <= 36); seed++) {
     let s = new Session(newSave({ ...setupFor(seed), format: USUAL_FORMAT }, 0));
     for (;;) {
       s.skip();
