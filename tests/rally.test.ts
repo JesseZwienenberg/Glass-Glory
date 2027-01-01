@@ -372,12 +372,12 @@ describe('a rally', () => {
       next.play(ch);
       if (next.over || next.shots === r.shots) continue;
       seen++;
-      // Or on the way there, when they can't be there before the others hit (see `FOOTWORK`), and nobody stops on the spot.
-      const goes = (seat: number, x: number): boolean => Math.abs(next.bodies[seat]!.tx - x) < Math.abs(next.bodies[seat]!.x - x) + 0.5 + 0.1 * Math.abs(next.bodies[seat]!.vx);
+      // Or on the way there, when they can't be there before the others hit (see `FOOTWORK`), and nobody stops on the spot: with less than a second, whoever runs is a quarter of a second further by then.
+      const goes = (seat: number, x: number): boolean => Math.abs(next.bodies[seat]!.tx - x) < Math.abs(next.bodies[seat]!.x - x) + 0.5 + 0.25 * Math.abs(next.bodies[seat]!.vx);
       expect(goes(mate, -2)).toBe(true);
       expect(next.wish[2 * mate]).toBeNaN();
-      // Whoever has lunged for it takes a while to be on their feet again.
-      expect(goes(r.hitter, 1.5) || ch.shot === 'lob' || ch.shot === 'boast' || r.contacts[ch.contact]!.lunge > 0).toBe(true);
+      // Whoever has lunged for it takes a while to be on their feet again. And nobody stays at the net behind a ball that came off the racket as a short lob.
+      expect(goes(r.hitter, 1.5) || next.incoming === 'lob' || ch.shot === 'boast' || r.contacts[ch.contact]!.lunge > 0).toBe(true);
     }
     expect(seen).toBeGreaterThan(20);
   });
