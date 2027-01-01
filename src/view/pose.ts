@@ -135,8 +135,22 @@ const BOW: N3 = [0.6, -0.8, -0.45];
 type Extra = 'kick' | 'wide' | 'hold' | 'aim' | 'side' | 'arch' | 'tilt' | 'heel' | 'flat' | 'taken' | 'hips';
 const EXTRAS: readonly Extra[] = ['kick', 'wide', 'hold', 'aim', 'side', 'arch', 'tilt', 'heel', 'flat', 'taken', 'hips'];
 const ELBOWS = [['elbow', ELBOW], ['bow', BOW]] as const;
-/** `s` for the hands, `d` for the racket, which follows later. With `of` the hands stay on the side where they were. */
+/** The same hands, elbows and racket, for shoulders that are turned so much further. */
+function turnedKey(k: Key, by: number): Key {
+  const [sin, cos] = [Math.sin(by), Math.cos(by)];
+  const at = ([x, y, z]: N3): N3 => [x * cos + z * sin, y, z * cos - x * sin];
+  return { ...k, r: at(k.r), l: at(k.l), d: at(k.d), ...(k.elbow ? { elbow: at(k.elbow) } : {}), ...(k.bow ? { bow: at(k.bow) } : {}) };
+}
+/**
+ * `s` for the hands, `d` for the racket, which follows later. With `of` the hands stay on the side where they were. And then they go along with the shoulders on
+ * the way from one pose to the other: between two that are turned far apart a hand would go through the back otherwise, while the chest is still on its way.
+ */
 function mixKey(a: Key, b: Key, s: number, d = s, of?: Sides): Key {
+  if (of && Math.abs(a.twist - b.twist) > 0.01) {
+    const twist = mix(a.twist, b.twist, s);
+    a = turnedKey(a, twist - a.twist);
+    b = turnedKey(b, twist - b.twist);
+  }
   const out: Key = {
     u: 0, r: arc(a.r, b.r, s, HEART, AROUND[0], of, 'r'), d: arc(a.d, b.d, d, ZERO, OUT, of, 'd'), l: arc(a.l, b.l, s, HEART, AROUND[1], of, 'l'), twist: mix(a.twist, b.twist, s), pitch: mix(a.pitch, b.pitch, s), low: mix(a.low, b.low, s),
   };
