@@ -634,7 +634,7 @@ function foresee(f: Figure, p: Puppet, a: Cue): void {
     let going = p.goes.find((g) => Math.abs(g.t - s.t) < 0.1);
     const is = [s.kind, s.take, s.t, s.at.x, s.at.y, s.at.z, s.stands.x, s.stands.z, p.aways.leans(s.t, LOOKS.every)].map((x) => (typeof x === 'number' ? x.toFixed(2) : x)).join();
     if (!going || (going.for !== is && a.t < s.t)) {
-      const then: Puppet = Object.assign(Object.create(Object.getPrototypeOf(p) as object) as Puppet, p, { dt: 0, turn: p.want - p.after, sides: [new Map(), new Map()] satisfies Puppet['sides'] });
+      const then: Puppet = Object.assign(Object.create(Object.getPrototypeOf(p) as object) as Puppet, p, { dt: 0, turn: p.want - p.after, free: 0, sways: { x: 0, z: 0 }, sides: [new Map(), new Map()] satisfies Puppet['sides'] });
       const to = pose(f, then, { ...a, t: s.t, ...s.stands }, true);
       going ??= { t: s.t, for: is, hips: { ...to.hips }, back: { ...to.back }, to };
       Object.assign(going, { t: s.t, for: is, to });

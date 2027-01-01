@@ -27,7 +27,7 @@ describe('the hips', () => {
     const b = new Balance();
     const [left, right] = feet();
     const at: number[] = [];
-    for (let t = 0; t < 1.4; t += DT) {
+    for (let t = 0; t < 3.5; t += DT) {
       // The right foot goes up after 0.5 seconds, and is down again 0.3 seconds later.
       Object.assign(right, t < 0.5 ? { k: -1, lifts: 0.5 - t } : t < 0.8 ? { k: (t - 0.5) / 0.3, left: 0.8 - t } : { k: -1, lifts: Infinity, left: Infinity });
       b.step(DT, { ...still, feet: [left, right] });
@@ -35,7 +35,7 @@ describe('the hips', () => {
     }
     expect(at[Math.round(0.5 / DT)]).toBeGreaterThan(0.01);
     expect(Math.max(...at.map(Math.abs))).toBeLessThan(0.131);
-    expect(Math.abs(at.at(-1)!)).toBeLessThan(0.02);
+    expect(Math.abs(at.at(-1)!)).toBeLessThan(0.005);
   });
 
   test('are exactly where the stroke wants them on the ball', () => {
