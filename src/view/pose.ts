@@ -1404,8 +1404,9 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
   for (let i = 0; i < 7 && missed.much > 0; i++) {
     const d = tmp.a.copy(j.handR).sub(whips).sub(j.shR);
     const far = d.length() - (D.upper + D.fore) * 0.998;
-    // Only at the ball it has to be exact, and they don't jump there.
-    if (i === 0) spare = Math.max(0, far) * (1 - smooth(missed.much));
+    // Only at the ball it has to be exact. For a low one the hips set off for it earlier, so that they don't jolt; a jump goes up fast enough by itself.
+    const late = 0.5 * overhead;
+    if (i === 0) spare = Math.max(0, far) * (1 - smooth((missed.much - late) / (1 - late)));
     const short = far - spare;
     if (short < 0.002) break;
     d.setLength(Math.min(short, FURTHER * D.s));
