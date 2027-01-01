@@ -62,7 +62,7 @@ const HAIR_COLORS: Words<string> = [
   [/(red|ginger) hair/, '#9a4a24'], [/gr[ea]y hair/, '#8d8a86'], [/white hair/, '#cfccc6'],
 ];
 /** What grows on a face. */
-const BEARD = /beard|goatee|mou?sta(?:ch|sh)/;
+const BEARD = /beard|goatee|mo?usta(?:ch|sh)/;
 /** Where one remark about somebody ends and the next one starts: "short brown hair and a small red beard". */
 const REMARKS = /[,;.]|\band\b|\bwith\b|\bbut\b|(?<=\bhair\b)/;
 /** A beard that isn't said to be small is the full one that some faces have. */
@@ -89,10 +89,12 @@ function bodyIn(text: string, id: string, woman: boolean | undefined): Partial<B
   const age = Number(/\b([1-9]\d)\b/.exec(text)?.[1] ?? NaN);
   const from = first(text, FROM);
   const remarks = text.split(REMARKS);
-  const color = first(remarks.filter((r) => !BEARD.test(r)).join(','), HAIR_COLORS);
+  /** Without what is said about a beard: a small one makes nobody small. */
+  const rest = remarks.filter((r) => !BEARD.test(r)).join(',');
+  const color = first(rest, HAIR_COLORS);
   const old = age >= 50 || (!(age < 50) && /(gr[ea]y|white) hair/.test(text));
   const skin = first(text, SKINS) ?? from?.skin;
-  const height = first(text, HEIGHTS);
+  const height = first(rest, HEIGHTS);
   // Nobody has to say that somebody is not fat.
   const [girth, belly] = first(text, SIZES) ?? [0.88 + 0.12 * chance(71), 0.2 * chance(72)];
   // Or that somebody wears nothing on their head.
@@ -100,7 +102,7 @@ function bodyIn(text: string, id: string, woman: boolean | undefined): Partial<B
   // What grows on the face has a colour of its own, which says nothing about the hair.
   const grows = remarks.filter((r) => BEARD.test(r));
   const has = (r: RegExp): boolean => grows.some((g) => r.test(g));
-  const facial = has(/goatee/) ? 'goatee' : has(/beard/) ? (has(SMALL) || has(/mou?sta/) ? 'beard' : undefined) : grows.length ? 'moustache' : undefined;
+  const facial = has(/goatee/) ? 'goatee' : has(/beard/) ? (has(SMALL) || has(/mo?usta/) ? 'beard' : undefined) : grows.length ? 'moustache' : undefined;
   const dyed = first(grows.map((g) => g.replace(BEARD, 'hair')).join(','), HAIR_COLORS);
   if (facial) out.facial = facial;
   if (dyed) out.facialColor = dyed;
@@ -114,7 +116,7 @@ function bodyIn(text: string, id: string, woman: boolean | undefined): Partial<B
   if (/(not|never) wears? (a )?(dress|skirt)/.test(text)) out.skirt = false;
 
   // A face only when something was said about it, and only when it is known whose: otherwise the one that is drawn is as good.
-  const about = /hair|bald|beard|goatee|mou?sta|ponytail|skin/.test(text) || old || from;
+  const about = /hair|bald|beard|goatee|mo?usta|ponytail|skin/.test(text) || old || from;
   if (!about || woman === undefined) return out;
   const bald = /\bbald\b/.test(text);
   const hair = bald ? 'bald' : /curly|curls/.test(text) ? 'curls' : /ponytail/.test(text) ? 'ponytail' : /\bbun\b/.test(text) ? 'bun' : /\blong\b[^,]*hair/.test(text) ? 'curls' : /\bshort\b[^,]*hair/.test(text) || !woman ? 'crop' : undefined;
@@ -158,6 +160,6 @@ export function described(said: Said, k: { id: string; rating: number; woman?: b
     ...(Object.keys(body).length ? { body } : {}),
     ...(both ? { twoHanded: true } : {}),
     ...(usualPlace ? { formation: 'normal' } : {}),
-    ...(/wear[^,]*padelcasa|padelcasa[^,]*(cloth|shirt|outfit|kit|gear)/.test(all) ? { outfit: 'padelcasa' } : {}),
+    ...(/wear[^,]*padel ?casa|padel ?casa[^,]*(cloth|shirt|outfit|kit|gear)/.test(all) ? { outfit: 'padelcasa' } : {}),
   };
 }

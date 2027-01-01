@@ -36,6 +36,11 @@ describe('looks in words', () => {
     expect(grows('Short black hair, mustache with goatee')).toEqual(['goatee', undefined, '#1d1512']);
     expect(grows('Short light brown hair and a small red beard')).toEqual(['beard', '#9a4a24', '#8a6a48']);
     expect(grows('Short hair, grey goatee')).toEqual(['goatee', '#8d8a86', undefined]);
+    // That of a goatee has a moustache in it.
+    expect(grows('Bald, goatee and a mustache')[0]).toBe('goatee');
+    expect(grows('Grey hair, mustache')[0]).toBe('moustache');
+    for (const looks of ['Small beard', 'Short blond beard, glasses', 'Bald with a small moustache']) expect(of({ looks }, false).body).not.toHaveProperty('height');
+    expect(of({ looks: 'Small guy, small beard' }).body).toMatchObject({ height: 1.77, facial: 'beard' });
     // A full beard is that of a face, and then nothing grows on top of it.
     expect(grows('Short hair, light brown beard')[0]).toBeUndefined();
     expect(face('Short hair, beard', false)!.beard).toBe(true);
@@ -81,7 +86,7 @@ test('a backhand with two hands, a formation and a shirt, wherever they were wri
   for (const other of ['Double-handed backhand', 'Always plays a two handed backhand', 'Backhand with both hands']) expect(of({ other })).toEqual({ twoHanded: true });
   for (const other of ['Likes the non-Australian formation when serving', 'Never plays Australian', 'Prefers the normal formation']) expect(of({ other })).toEqual({ formation: 'normal' });
   for (const other of ['Likes the Australian formation', 'Likes to lob', 'Plays at Padelcasa']) expect(of({ other })).toEqual({});
-  expect(of({ looks: 'Always wears Padelcasa clothes' })).toMatchObject({ outfit: 'padelcasa' });
+  for (const looks of ['Always wears Padelcasa clothes', 'Padel Casa clothing']) expect(of({ looks })).toMatchObject({ outfit: 'padelcasa' });
   const [k] = readPeople([{ id: 'own-x', first: 'Testa', last: 'Probeer', rating: 5, said: { other: 'Double-handed backhand, never Australian formation', looks: 'Guy, goatee, glasses' } }]) as [Known];
   expect(readPeople([k])).toEqual([k]);
   expect(personFrom(k)).toMatchObject({ twoHanded: true, formation: 'normal' });
