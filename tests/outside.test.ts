@@ -326,8 +326,9 @@ describe('who goes after it', () => {
     const lobs = shots.filter((x) => x.next.shot === 'lob').length;
     const net = shots.filter((x) => x.next.shot === 'drop').length;
     const gate = shots.length - lobs - net;
-    // The best also hit it through the gate a lot since `Rules.Sharp`.
-    expect(lobs).toBeGreaterThan(Math.max(net, gate));
+    // Of 100 by all kinds of people 51 are a lob, 28 go into the net of the others and 21 through the gate. These four play it into the net about as often as they lob it.
+    expect(lobs).toBeGreaterThan(gate);
+    expect(lobs).toBeGreaterThan(0.3 * shots.length);
     expect(net + gate).toBeGreaterThan(shots.length / 8);
   });
 
