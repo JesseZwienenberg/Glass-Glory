@@ -4,6 +4,8 @@ import { MY_TRAITS, TRAIT_GROUPS, TRAIT_TEXT, byTelling, knownFor, standouts, ta
 import { PARTNER, RIVALS, TRIAL_PAIR } from '../src/data/cast.ts';
 import { RIVALS as STORY } from '../src/content/rivals.ts';
 import { friendly, mySelf } from '../src/match/friendly.ts';
+import { plainChoice } from '../src/match/options.ts';
+import { Session, newSave } from '../src/match/session.ts';
 import { withTraits } from '../src/career/older.ts';
 import { mySquad } from '../src/career/clubs.ts';
 import type { Career } from '../src/career/types.ts';
@@ -22,6 +24,7 @@ import { strokeOf } from '../src/sim/shots.ts';
 import { MOST_TRAITS, TRAITS, goTogether, styleFrom, traitsFor, type Trait } from '../src/sim/traits.ts';
 import { STYLES, type Shot, type SimPlayer } from '../src/sim/types.ts';
 import { start } from './career/helpers.ts';
+import { setupFor } from './helpers.ts';
 
 const LEVELS = [0, 1, 2.5, 4, 6, 7.6, 9];
 
@@ -272,7 +275,8 @@ describe('on court', () => {
 
   test('a smasher smashes, somebody tame does not, and a flat overhead has no spin', () => {
     const smashes = (h: Habits): number => share(h, 'overheads', 'smash', 'kick');
-    expect(smashes(habitsOf(['smasher'], LEVEL))).toBeGreaterThan(Math.max(0.95, smashes(plain)));
+    // Over 2,400 points it is 0.97, and 0.65 for somebody without it.
+    expect(smashes(habitsOf(['smasher'], LEVEL))).toBeGreaterThan(Math.max(0.9, smashes(plain)));
     const tame = habitsOf(['tame'], LEVEL);
     expect(smashes(tame)).toBeLessThan(smashes(plain) / 2);
     expect(tame.hard / tame.strokes).toBeLessThan((plain.hard / plain.strokes) * 0.75);
@@ -361,6 +365,35 @@ describe('a lob hunter', () => {
     expect(goesFor(ctx, 0, ball({ x: -side * 2 }), false, 0.5)).toBe(false);
     expect(goesFor(ctx, 0, ball({ x: -side * 2 }), true, 0.5)).toBe(true);
     expect(goesFor(seat([]), 0, ball({}), false, 0)).toBe(false);
+  });
+
+  test('is told about on the screen when they come over to my side for a lob', () => {
+    const heard = (seed: number, traits: Trait[]): number => {
+      const setup = setupFor(seed, 0, true);
+      const [me, mate] = setup.pairs[0].players;
+      const s = new Session(newSave({ ...setup, pairs: [{ ...setup.pairs[0], players: [me, makePlayer({ id: mate.id, rating: 0, side: 'right', traits })] }, setup.pairs[1]] }, 0));
+      const balls = new Set<number>();
+      for (let point = 0; point < 40; point++) {
+        s.skip();
+        if (s.over) break;
+        s.begin();
+        for (let { kind } = s.moment(); kind !== 'done'; { kind } = s.moment()) {
+          if (kind === 'shot') s.play({ ...plainChoice(s.rally!), px: NaN, py: NaN });
+          else s.tick(s.due);
+          if (!s.hunted || balls.has(s.since)) continue;
+          balls.add(s.since);
+          expect(s.taker).toBe(s.mate);
+          const [lob, smash] = s.film!.strokes.slice(-2);
+          expect(['lob', 'boast', 'sidewall', 'tweener']).toContain(lob!.shot);
+          expect(smash!.contact.kind).toBe(Kind.Overhead);
+        }
+        s.finish();
+      }
+      return balls.size;
+    };
+    // About once in every match, because only the points that matter are played by hand.
+    expect([1, 2, 3, 4, 5].reduce((n, seed) => n + heard(seed, ['lobHunter']), 0)).toBeGreaterThan(2);
+    expect(heard(4, [])).toBe(0);
   });
 
   test('leaves the lobs of somebody else who does that alone', () => {

@@ -230,21 +230,21 @@ export function between(row: Rungs, rating: number, most = 1.2): number {
   return row[up - 1]! + (row[up]! - row[up - 1]!) * Math.max(0, Math.min(most, (rating - low) / (high - low)));
 }
 /**
- * What everybody with this trait has less of everything there, in attribute points, so that a rating means the same for them: about 0.4 of a point won out of a hundred each. Below 0 they get
+ * What everybody with this trait has less of everything there, in attribute points, so that a rating means the same for them. To a pair of which one has it, one of these is worth about 1 point won out of a hundred at levels 0 and 7, and 2 at levels 2 to 5. Below 0 they get
  * more. Measured with `tools/traits.ts` over people who have them in the combinations that there are.
  */
 export const TRAIT_WORTH: Readonly<Record<Trait, Rungs>> = {
-  smasher: [-1.3, -0.3, -0.9, -0.1], flatOverhead: [-0.8, -0.5, 0.3, 0.3], hardHitter: [-1.4, -1.2, -1.9, -1.7],
-  aggressive: [-1, -0.8, -1.6, -2.2], tapOutMerchant: [-0.8, 0.2, 0.1, 0.1], dropshotKing: [-0.7, 0.4, 1.7, 1.7],
-  serviceMaster: [0.9, 0.6, 0.4, 1.8], tame: [-4, -3, -1.9, -0.8], wall: [0.8, 0.2, 1.5, 1.9],
-  glassWhisperer: [0.3, 0.2, 0.7, 0.4], glassShy: [0.9, 0.2, -0.7, -0.5], blocker: [-2.4, -0.3, -0.6, -0.4],
-  counterpuncher: [-1.5, -1, -1.1, -0.5], boaster: [-0.8, 0.2, 0.4, 0.5], lobber: [-0.9, -0.7, 0.4, 0.6],
-  chiquitaArtist: [-4.7, 0.3, -0.3, -1.4], slicer: [-3.6, -1.3, -1.8, -2.6], tennisPlayer: [-1.7, -0.4, -1, -1.1],
-  quick: [1.7, 1, 2.1, 2.4], stationary: [-5, -4, -2.2, -0.5], netRusher: [-0.3, 0.6, -0.2, 0.5],
-  backliner: [-5, -6.2, -4.4, -3.5], poacher: [-0.8, 0.3, -0.1, -0.4], escapeArtist: [1.3, 1.1, 1.2, 0.2], lobHunter: [-0.5, 0.1, -0.4, 0.3],
-  bodyHunter: [-4.3, -1.9, -1.7, -1.3], middleMan: [-0.6, 0, -0.8, -0.1], targetFinder: [-2.3, -0.8, -0.9, -0.3],
-  flair: [0.1, 0.3, 0, -0.1], iceCold: [0.4, 0.5, 0.2, 0.5], choker: [-0.5, 0.2, -0.4, 0.2],
-  slowStarter: [-0.5, -0.3, -1, -0.6], hothead: [0.1, -0.1, -0.5, -0.3],
+  smasher: [-1.3, 0, -0.9, -0.1], flatOverhead: [-0.8, -0.2, -0.5, 0.3], hardHitter: [-1.4, -0.6, -1.9, -1.7],
+  aggressive: [-0.3, -0.3, -1.6, -1.6], tapOutMerchant: [-1.5, -0.2, -0.3, 0.8], dropshotKing: [-1.5, 0.4, 2.5, 3.9],
+  serviceMaster: [-0.2, 0, -0.2, 0.9], tame: [-4, -4.2, -2.5, -0.8], wall: [-0.1, -0.1, 1.5, 2.8],
+  glassWhisperer: [-0.7, -0.2, 0.7, 0.4], glassShy: [-1.4, 0.2, -0.4, -0.5], blocker: [-1.4, -0.8, -1, -0.4],
+  counterpuncher: [-1.5, -1, -1.1, -0.5], boaster: [-0.8, -0.6, 0.4, 1], lobber: [-0.9, -1, -0.3, 0.6],
+  chiquitaArtist: [-4.7, -0.9, -0.3, -0.1], slicer: [-6.7, -2, -1.8, -2.6], tennisPlayer: [-1.7, -0.1, -1.5, -1.1],
+  quick: [1.7, 1.5, 2.1, 3.9], stationary: [-5.9, -4, -2.6, -1.1], netRusher: [-0.3, 0.6, -0.2, 0.5],
+  backliner: [-5, -6.6, -4.1, -3], poacher: [-0.8, 0.3, -0.5, 0.2], escapeArtist: [2, 1.1, 0.6, 1.5], lobHunter: [-0.5, 0.1, -0.4, 0.3],
+  bodyHunter: [-4.3, -1.5, -1.7, -1.3], middleMan: [-2.4, -0.6, -0.8, -0.1], targetFinder: [-2.3, -0.8, -0.9, -0.3],
+  flair: [0.1, 0.6, 0, -0.1], iceCold: [0.4, 0, -0.6, 0.5], choker: [-0.5, 0.2, 0, 1],
+  slowStarter: [0.2, -0.3, -0.2, 0.8], hothead: [0.1, -0.1, -0.5, 0.7],
 };
 
 /**
