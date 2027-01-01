@@ -80,7 +80,7 @@ const commentator = new Commentator();
 /** Whether somebody comments on what is on court now. A second try and a puzzle are for thinking. */
 const commented = (): boolean => settings.peek().sound && settings.peek().commentary && onCourt.peek() && !play.peek()?.practice;
 /** What is on court has happened already, and has been talked about. */
-const watchesAgain = (): boolean => play.peek()?.phase.peek() === 'replay' || exhibition.peek()?.phase.peek() === 'replay';
+const watchesAgain = (): boolean => [play.peek()?.phase.peek(), exhibition.peek()?.phase.peek()].some((phase) => phase === 'replay' || phase === 'encore');
 
 /** The umpire says what the score is, and after the last point the commentator has the last word. */
 function callScore(score: Score): void {
@@ -128,9 +128,9 @@ async function boot(): Promise<void> {
   Object.assign(d.on, {
     hit: (s: Stroke, slow: boolean) => {
       racket(s, slow);
-      if (!onCourt.peek()) return;
+      if (!onCourt.peek() || watchesAgain()) return;
       if (s.shot === 'serve') onward();
-      const word = commented() && !watchesAgain() ? commentator.hit(s) : null;
+      const word = commented() ? commentator.hit(s) : null;
       if (word) remark(word);
     },
     point: (f: Film) => commented() && exclaim(commentator.end(f)),
