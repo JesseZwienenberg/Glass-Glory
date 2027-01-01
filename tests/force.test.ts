@@ -1,5 +1,5 @@
 /** What a hard ball is worth on both sides of the net (`Rules.Force`): smashes, volleys, slice, drives, and who stays at the net. */
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import { hurrySays } from '../src/match/explain.ts';
 import { Session, newSave } from '../src/match/session.ts';
 import { Contact, KINDS, Kind, findContacts } from '../src/sim/contact.ts';
@@ -7,6 +7,7 @@ import { contextOf, playBy, type PointContext } from '../src/sim/context.ts';
 import { facing, teamOf } from '../src/sim/court.ts';
 import { NOW, Rules } from '../src/sim/craft.ts';
 import { DASH, NET } from '../src/sim/formation.ts';
+import { Match } from '../src/sim/match.ts';
 import { isOutside, type Body } from '../src/sim/movement.ts';
 import { Flight, simulate, type Launch } from '../src/sim/physics.ts';
 import { makePlayer, mindOf } from '../src/sim/players.ts';
@@ -178,7 +179,18 @@ describe('a ball that comes high off the glass, back to the net', () => {
     }
     return all;
   };
-  const good = backs(0, false, NOW, 4400);
+  const good = backs(0, false, Rules.Gains, 2200);
+
+  test('is one that the others can hit down: behind a lower one they stay since `Rules.Braves`', () => {
+    /** How high the ball is that the others take. */
+    const height = (r: Rally): number => r.contacts.filter((c) => c.ok).reduce((a, b) => (b.comfort > a.comfort ? b : a)).z;
+    const low = (list: Rally[]): number => list.filter((r) => height(r) < 1).length;
+    expect(low(good)).toBeGreaterThan(0.6 * good.length);
+    const now = backs(3, false, NOW, 1800);
+    expect(now.length).toBeGreaterThan(3);
+    expect(low(now)).toBe(0);
+    expect(backs(0, false, NOW, 1000).length).toBeLessThan(5);
+  });
 
   test('sends the pair that hit it back from the net', () => {
     // Mostly a kick used to come up like that. Since `Rules.Home` it is gone before they get to it.
@@ -217,6 +229,11 @@ describe('a ball that comes high off the glass, back to the net', () => {
     }
     expect(seen).toBeGreaterThan(20);
     let ran = 0;
+    // By the rules of before `Rules.Braves`, because now it takes hundreds of points to find one.
+    const { plan } = Match.prototype;
+    const older = vi.spyOn(Match.prototype, 'plan').mockImplementation(function (this: Match) {
+      return { ...plan.call(this), rules: Rules.Gains };
+    });
     // It is a rare ball: one is enough when the others take too long to find.
     for (let seed = 1; ran < (seed < 12 ? 3 : 1); seed++) {
       const s = new Session(newSave(setupFor(seed, 0, true), 0));
@@ -231,6 +248,7 @@ describe('a ball that comes high off the glass, back to the net', () => {
         }
       }
     }
+    older.mockRestore();
     expect(ran).toBeGreaterThan(0);
   });
 });

@@ -324,8 +324,9 @@ function heightAt(f: Flight, depth: number, dir: number): number {
 /**
  * A ball that comes off the glass and is hit at less than `near` metres from the net and more than `high` metres up is one that a pair at the net has to run back
  * for: they see that `sees` seconds after it came off the glass, and it takes `time` seconds to make any difference.
+ * Since `Rules.Braves` only when it is at least `down` metres up, so that the others can hit it down. Behind a lower one they stay.
  */
-const COMES_UP = { near: 4.5, high: 0.55, sees: 0.2, time: 0.5 };
+const COMES_UP = { near: 4.5, high: 0.55, down: 1.05, sees: 0.2, time: 0.5 };
 const pass = [newBody(), newBody()] as const;
 const spots = [{ x: 0, y: 0, vx: 0, vy: 0 }, { x: 0, y: 0, vx: 0, vy: 0 }] as const;
 const ready = new Float64Array(3);
@@ -1850,7 +1851,7 @@ export class Rally {
   private fallBack(team: Team, o: Contact): void {
     const { bodies, ctx } = this;
     const at = flight.wallT + COMES_UP.sees;
-    if (o.walls === 0 || o.kind === Kind.Leap || o.kind === Kind.Over || Math.abs(o.y) > COMES_UP.near || o.z < COMES_UP.high || o.t - at < COMES_UP.time || this.called[team].line === NET || this.line === BACK) return;
+    if (o.walls === 0 || o.kind === Kind.Leap || o.kind === Kind.Over || Math.abs(o.y) > COMES_UP.near || o.z < (ctx.rules >= Rules.Braves ? COMES_UP.down : COMES_UP.high) || o.t - at < COMES_UP.time || this.called[team].line === NET || this.line === BACK) return;
     for (const i of [team * 2, team * 2 + 1]) {
       const { alert, legs } = ctx.seats[i]!;
       const b = bodies[i]!;
