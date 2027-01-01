@@ -34,9 +34,13 @@ const collect = (rules: Rules | null, seeds: number): Rally[] => {
     const ctx = context(seed);
     if (rules !== null) playBy(ctx, rules);
     const r = new Rally(ctx).start(seed, seed % 4, seed % 2 === 0);
+    // Somebody can be out there for a tap out before it is hit, and then it comes down elsewhere: see `venture.test.ts`.
+    let tapped = false;
     while (!r.over) {
-      if (r.contacts[Kind.Outside]!.ok) all.push(new Rally(r.ctx).copyFrom(r));
-      r.play(decide(r, newChoice()));
+      if (r.contacts[Kind.Outside]!.ok && !tapped) all.push(new Rally(r.ctx).copyFrom(r));
+      const choice = decide(r, newChoice());
+      tapped = choice.shot === 'tapout';
+      r.play(choice);
     }
   }
   return all;

@@ -25,7 +25,7 @@ const either = (rng: Rng): number => (rng.next() < 0.5 ? -1 : 1);
 type Place = readonly [number, number, number];
 type Wall = 'fence' | 'glass' | 'net' | 'back';
 
-/** What a straight line from `a` to `b` goes through, in the measures of the picture: across, up, and along the court. */
+/** What a straight line from `a` to `b` goes through, in the measures of the picture: across, up, and along the court. A ball that rolls out right past the post of the gate touches the wire first, and is a few millimetres further in the middle of it. */
 function through(a: Place, b: Place): Wall[] {
   const found: Wall[] = [];
   const where = (axis: 0 | 2, at: number): Place | null => {
@@ -37,7 +37,7 @@ function through(a: Place, b: Place): Wall[] {
   for (const side of [-HALF_WIDTH, HALF_WIDTH]) {
     const p = where(0, side);
     const deep = p ? Math.abs(p[2]) : Infinity;
-    if (p && deep < HALF_LENGTH && p[1] < sideFenceHeight(deep) && !(deep < GATE && p[1] < GATE_HEIGHT)) found.push(deep < 6 ? 'fence' : 'glass');
+    if (p && deep < HALF_LENGTH && p[1] < sideFenceHeight(deep) && !(deep < GATE + 0.01 && p[1] < GATE_HEIGHT)) found.push(deep < 6 ? 'fence' : 'glass');
   }
   const net = where(2, 0);
   if (net && Math.abs(net[0]) < HALF_WIDTH && net[1] < netHeight(net[0])) found.push('net');

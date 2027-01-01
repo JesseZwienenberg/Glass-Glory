@@ -33,6 +33,16 @@ const widthOf = (ctx: PointContext, line: Line): number => (line !== NET ? 1 : c
 export const LOOKOUT = { sees: 0.55, waits: { x: 3.5, y: 1.2 }, covers: { x: -1, y: 5 } };
 
 /**
+ * Their own smash comes off the glass and somebody is ready at the net to catch it (Jesse: "one of the players of Team A can choose to
+ * preemptively walk outside of the court to try and still play back the tap out"). `sees` seconds after it has been to the glass that is
+ * obvious, and whoever of the two is at the gate on that side first goes out through it, to `x` metres from the middle and `y` from the net.
+ * They only go when they are through it `gate` seconds after the ball is tapped at the latest. The other one covers the whole court, from
+ * `covers`. `often` is how often somebody thinks of it, for every bit that they are alert, and `seen` how often whoever jumps for the ball
+ * notices that somebody is out there, also for every bit.
+ */
+export const VENTURE = { sees: 0.05, x: 8.2, y: 5.2, gate: 0.1, covers: { x: -0.8, y: 4.5 }, often: 0.9, seen: 0.5 };
+
+/**
  * A short lob is about to be smashed, and everybody sees it `sees` seconds after it was hit (Jesse: "one of them is already running to the net, the other one stays back"). Hit hard enough that ball is back over the net, or out over the
  * side, a second after the glass, so whoever waits for it at the back never gets it. One of the pair runs to the net before it is hit: `runs` is where to, on their own side of the court, and from there they catch it at the net or go
  * out through the gate after it. That is whoever is across from the smasher, where most of them leave, unless their partner is there `sooner` seconds earlier. The other one stays back, `stays`, for a block or for a smash that isn't one.
