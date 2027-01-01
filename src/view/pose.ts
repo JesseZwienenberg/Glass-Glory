@@ -243,6 +243,8 @@ const OUT_OF_THE_WAY: Pick<Key, 'r' | 'd' | 'elbow'> = { r: [-0.42, 0.95, -0.12]
 const STEPS_UP = 0.05;
 /** How close an ankle gets to the hip at the most, as a part of how long the leg is. */
 const HEEL = 0.3;
+/** And how far it stays under the hip, as a part of the same. */
+const UNDER = 0.22;
 /** How much closer a heel has to bring a leg that is too short to the floor to come up for it, in metres for every radian. */
 const HELPS = 0.05;
 /** How far somebody leans into speeding up and braking, in radians for every metre per second per second. */
@@ -1627,6 +1629,8 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
     // No knee bends so far that the heel is in the hip.
     const [folded, aside] = [HEEL * (D.thigh + D.shin), Math.hypot(j.ankle.x - hip.x, j.ankle.z - hip.z)];
     if (aside < folded) j.ankle.y = Math.min(j.ankle.y, hip.y - Math.sqrt(folded * folded - aside * aside));
+    // And no heel comes up as high as the hip behind somebody who sinks down out of a sprint: that knee would not know whether to go over or under it.
+    j.ankle.y = Math.min(j.ankle.y, hip.y - UNDER * (D.thigh + D.shin));
     // A knee goes the way of the toes, but not further from the way of the hips than it can.
     const knee = facing + clamp(wrap(way - facing), -0.9, 0.9) * 0.6;
     const ahead = (from: THREE.Vector3, to: THREE.Vector3, out: THREE.Vector3): THREE.Vector3 => {
