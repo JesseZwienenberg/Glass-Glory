@@ -9,7 +9,7 @@ import { FRIENDLY_LEVELS } from '../match/friendly.ts';
 import { useBack } from './back.ts';
 import { Cameras, Views } from './Cameras.tsx';
 import { Back, Forward, Go, Menu, Next, Pause, Rewind } from './icons.tsx';
-import { Replay } from './Match.tsx';
+import { Replay, Words } from './Match.tsx';
 import { ScoreBoard } from './Score.tsx';
 
 export function WatchScreen() {
@@ -63,6 +63,7 @@ function Court({ e }: { e: Exhibition }) {
           <p class="line">{e.caption.value}</p>
         </div>
       )}
+      {phase === 'encore' && <div class="lower replay encore" role="status"><Words again={e.again.value} /></div>}
       {replays ? (
         <Replay again={e.again.value} whole={() => e.fromStart()}>
           <div class="go"><button type="button" class="play" onClick={() => e.leaveReplay()}>{over ? 'Next match' : 'Back to the match'}</button></div>

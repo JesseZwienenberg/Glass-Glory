@@ -11,6 +11,7 @@ import type { Moment } from '../match/replay.ts';
 import type { Trick } from '../match/tricks.ts';
 import type { Shot } from './camera.ts';
 import { fiveOf } from './five.ts';
+import { SPIN } from './motion.ts';
 import { clamp, looks, mix, smooth, toScene, type P2, type P3 } from './space.ts';
 import { standsAt } from './troupe.ts';
 
@@ -85,6 +86,8 @@ function hides(film: Film, except: number, eye: P3, p: P3, t: number): boolean {
 /** Seconds of film before and after the hit. */
 const BEFORE = 0.95;
 const AFTER = 0.85;
+/** Somebody who spins around starts that long before the hit. */
+const SPINS = SPIN.from + 0.5;
 /** Metres across the picture at the start and at the end: it comes closer all the time. */
 const ACROSS = [2.9, 2.2] as const;
 const FOV = 56;
@@ -94,9 +97,9 @@ const HIGH = [1.6, 1.05] as const;
 /**
  * From where a trick is best seen, in degrees around the player: 0 is from the net, 180 from behind, and more is towards the side of
  * the free hand. The camera walks from the first to the second. Between the legs the ball comes out on the side of the net. Behind a
- * back there is only something to see from behind.
+ * back there is only something to see from behind, and eyes that look the other way are only seen from the front.
  */
-const ANGLES: Partial<Record<Trick, readonly [number, number]>> = { under: [-20, 45], tweener: [45, -10], back: [165, 215] };
+const ANGLES: Record<Trick, readonly [number, number]> = { under: [-20, 45], tweener: [45, -10], back: [165, 215], blind: [-25, 15], spin: [-20, 45] };
 
 /** How far to stand back so that this many metres fit across the screen. */
 const awayFor = (across: number, aspect: number): number => Math.max(3.4, across / (2 * Math.tan(rad(FOV / 2)) * Math.min(1.1, aspect)));
@@ -110,10 +113,10 @@ const CLOSE = 2.8;
 function around(film: Film, s: Stroke, aspect: number, still: boolean): Omit<Scene, 'moment'> {
   const at = standing(film, s);
   const them = near(film, s);
-  const [a, b] = ANGLES[s.trick!] ?? ANGLES.under!;
+  const [a, b] = ANGLES[s.trick ?? 'under'];
   const side = film.left[s.hitter] ? -1 : 1;
   const turned = looks(s.hitter) > 0 ? 0 : 180;
-  const [start, end] = [s.at - BEFORE, s.at + AFTER];
+  const [start, end] = [s.at - (s.trick === 'spin' ? SPINS : BEFORE), s.at + AFTER];
   const stand = (t: number, more: number, out: Shot): void => {
     const k = still ? 0.55 : clamp((t - start) / (end - start), 0, 1);
     const angle = rad(mix(a, b, k) * side + turned + more);

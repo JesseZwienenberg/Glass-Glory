@@ -28,7 +28,7 @@ function decisions(seed: number, at: (p: Play, on: Events, layers: () => Layers)
   let layers: Layers | null = null;
   const on: Events = {};
   const director = {
-    on, untricked: false, me: 0, t: 0, target: null, marks: null, view: 'behind', approach: (_: unknown, least: number) => least,
+    on, daring: false, me: 0, t: 0, target: null, marks: null, view: 'behind', approach: (_: unknown, least: number) => least,
     flows: false,
     // The picture takes a moment to go dark, and the clock runs on for that long.
     skip: (then: () => void) => {

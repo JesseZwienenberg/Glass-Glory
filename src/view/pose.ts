@@ -4,7 +4,7 @@
  * and the bones on the way out.
  */
 import * as THREE from 'three';
-import { GATE, HALF_LENGTH, HALF_WIDTH } from '../sim/court.ts';
+import { GATE, HALF_LENGTH, HALF_WIDTH, netHeight } from '../sim/court.ts';
 import { STRADDLES, astride, givesWay, straddles, type Parts } from './dodge.ts';
 import { moveFeet, type Coming, type Dancing, type Hip, type Place } from './feet.ts';
 import { B, holds, inside, orient, other, type Dims, type Figure, type Joints } from './figure.ts';
@@ -14,7 +14,7 @@ import { farTo, lungeSteps, lungeSwing, lungeWay } from './lunge.ts';
 import { ACTS, type Act } from './manner.ts';
 import { ABOVE, AWAY, COILED, WAITS, waitsFor, DOWN, OVER, CARRIED, CARRY, NECK, RAISED, READY, RELAXED, SET, SHORT, SLUMP, SPIN, SPLIT_FROM, SPLIT_TOP, SWINGS, TOGETHER, UP, JUMPS_UP, downTo, further, jumpsOn, meets, tapOn, TAP_LASTS, upTo, type Cue, type Key, type N3, type Puppet, type Waits, type Reaching, type Sides, type Swing, type SwingKind, type Swinging } from './motion.ts';
 import { clapAt, fistAt } from './five.ts';
-import { chopFor, hurried, hurryFor, punchFor, punches, volleyOf } from './punch.ts';
+import { CHOPPED, chopFor, hurried, hurryFor, punchFor, punches, volleyOf } from './punch.ts';
 import { baseYaw, mix, smooth, wrap, type P2, type P3 } from './space.ts';
 import { ALERT, PRO, SERVER, dip } from './strokes.ts';
 import { LASTS, goingOf, momentOf, muchOf, paceOf, startOf, type Going, type Landing, type Moment } from './take.ts';
@@ -227,6 +227,11 @@ const HELPS = 0.05;
 const LEAN = 0.03;
 /** From how many metres before the glass a hand slows down, and how far from it a hand stays: a little more than an arm needs by itself (`LIMB` in gate.ts). */
 const GIVES = 0.25;
+/** The same for the net, and where on the racket that counts, from the hand. */
+const BEFORE_NET = 0.18;
+const RACKET = [0, 0.15, 0.3, 0.4, 0.47] as const;
+/** How fast it lets go of that again, in metres per second. */
+const LETS_GO = 1;
 const THICK = 0.055;
 /** How near a hand gets to its own shoulder, as a part of the arm. */
 const FOLDS = 0.36;
@@ -249,6 +254,9 @@ const DANCES = 0.35;
 /** How far the arms go along with a chest that opens up to what they look at. */
 const ARMS_ALONG = 0.5;
 
+const VOLLEYS: ReadonlySet<SwingKind> = new Set(['vol', 'bhvol', 'block', 'bhblock']);
+/** A volley with hardly any time for it. */
+const BLOCKS: ReadonlySet<SwingKind> = new Set(['block', 'bhblock']);
 /** Strokes with a full swing, that go faster through a ball that is hit harder. */
 const DRIVES: ReadonlySet<SwingKind> = new Set(['fh', 'bh', 'dig', 'bhdig']);
 
@@ -658,15 +666,15 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
     const since = s.since ?? 9;
     /** How hard this ball is hit: a volley becomes a punch, and a drive goes faster through the ball. */
     const has = take ? paceOf(take) : 1.5;
-    const volleys = s.pace && s.to && !lunge && (s.kind === 'vol' || s.kind === 'bhvol');
-    const punch = volleys ? punchFor(s.pace!, has, since) : 0;
-    /** And with how much slice: then the racket comes down through it. */
-    const chop = volleys ? chopFor(s.cut ?? 0, s.at.y / hs, Math.abs(s.at.z)) : 0;
+    const volleys = s.pace && s.to && !lunge && VOLLEYS.has(s.kind);
+    const punch = volleys && !BLOCKS.has(s.kind) ? punchFor(s.pace!, has, since) : 0;
+    /** And with how much slice: then the racket comes down through it. Also with hardly any time for it, when it is as short as a block. */
+    const chop = volleys ? chopFor(s.cut ?? 0, s.at.y / hs, Math.abs(s.at.z)) * (BLOCKS.has(s.kind) ? 0.8 : 1) : 0;
     const hurry = s.pace && take && DRIVES.has(s.kind) ? hurryFor(s.pace) : 1;
     /** Up to a ball that they don't get. */
     const jumps = s.from !== undefined && !lunge && s.kind !== 'tap';
     const first = jumps ? JUMPS_UP - BEFORE : take ? startOf(since) : Math.min(...both.map((x) => x.prep[0]!.u - BEFORE));
-    const last = s.kind === 'tap' ? TAP_LASTS : jumps ? JUMPED : Math.max(...both.map((x) => x.after.at(-1)!.u + AFTER), take ? LASTS : 0);
+    const last = s.kind === 'tap' ? TAP_LASTS : jumps ? JUMPED : Math.max(...both.map((x) => x.after.at(-1)!.u + AFTER), take ? LASTS : 0, chop > 0 ? CHOPPED + AFTER : 0);
     if (u < first || u > last || t < (s.from ?? -Infinity)) continue;
     // It takes over bit by bit from the one before it, and for a take from how somebody stands ready. And for a ball that they didn't see coming from how they are then.
     const start = Math.max(free, s.t + first, s.from ?? -Infinity);
@@ -803,7 +811,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
     }
     if (punch > 0 || chop > 0) {
       const [x, z] = toLocal(s.to!.x, s.to!.z);
-      const spec = volleyOf(contact, s.kind === 'vol' ? 1 : -1, { x, z }, punch, chop);
+      const spec = volleyOf(contact, s.kind === 'vol' || s.kind === 'block' ? 1 : -1, { x, z }, punch, chop);
       const [own, much] = [key, Math.max(punch, chop) * punches(u, since)];
       const hits = (when: number): Key => during(spec, spec.hit as Key, own, when, PUNCHING);
       hipTwist += much * (hits(u + 0.05).twist - key.twist);
@@ -1260,6 +1268,24 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
     h.x = lx;
     h.z = lz;
   };
+  /** After a volley from close by, the racket stops before the net and doesn't swing on through it. `grip`: from the hand to the wrist. Above the tape it may go on. */
+  const stops = (h: THREE.Vector3, grip: THREE.Vector3): void => {
+    const much = (1 - after) * a.swings.reduce((most, s) => (VOLLEYS.has(s.kind) && t > s.t ? Math.max(most, smooth((t - s.t) / 0.07) * smooth((1.1 - t + s.t) / 0.4)) : most), 0);
+    if ((much === 0 && p.stopped === 0) || a.out) return;
+    const own = Math.sign(a.z);
+    let most = 0;
+    for (const u of RACKET) {
+      const at = tmp.a.copy(h).sub(grip).addScaledVector(j.dir, u * D.s);
+      const [x, z] = toWorld(at.x, at.z);
+      const far = own * (z + a.z);
+      if (far < BEFORE_NET) most = Math.max(most, smooth((netHeight(x + a.x) + 0.1 - at.y) / 0.1) * (BEFORE_NET * Math.exp(far / BEFORE_NET - 1) - far));
+    }
+    // When the racket comes up above the tape the arm goes on, but it doesn't jump there.
+    p.stopped = Math.max(most * much, p.stopped - LETS_GO * p.dt, 0);
+    const [x, z] = toLocal(0, own * p.stopped);
+    h.x += x;
+    h.z += z;
+  };
   const Qs = { fore: Q(), hand: Q(), arm: Q(), d: Q() };
   /** Puts an arm and its hand in place. A turn of the hand is spread over the forearm, and one of the elbow over the upper arm. */
   const arm = (side: 1 | -1, shoulder: THREE.Vector3, elbow: THREE.Vector3, wrist: THREE.Vector3, l: Loose, turned: THREE.Matrix4 | null, much: number): void => {
@@ -1343,6 +1369,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
     j.handR.add(aways('r', tmp.a).multiplyScalar(smooth((hit - 0.012) / 0.05)));
   }
   gives(j.handR);
+  stops(j.handR, wanted);
   // Whoever taps the net has often just turned around to it, right in front of it: until then the racket stays on their side, and the arm bends for that.
   const taps = a.swings.find((s) => s.kind === 'tap' && t < s.t);
   if (taps) {
