@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { describe, expect, test } from 'vitest';
 import { bodyOf, dress } from '../src/data/cast.ts';
-import { comingUp, newFilm, shoot, type Film } from '../src/match/film.ts';
+import { ballAt, comingUp, newFilm, shoot, type Film } from '../src/match/film.ts';
 import { GATE, HALF_WIDTH } from '../src/sim/court.ts';
 import { Match } from '../src/sim/match.ts';
 import { decide } from '../src/sim/policy.ts';
@@ -96,16 +96,26 @@ test('nobody stops in the gate, not after a smash, not on the way back in and no
   const dips: number[] = [];
   /** How far forward somebody leans who runs out, in metres, and how high their feet come. */
   const [leans, lifts]: [number[], number[]] = [[], []];
+  /** How close whoever runs out for a smash in vain comes to it while it drops, in metres. */
+  const beside: number[] = [];
   const at = (seat: number, bone: number): THREE.Vector3 => new THREE.Vector3().setFromMatrixPosition(troupe.actors[seat]!.figure.bones[bone]!.matrixWorld);
   for (const film of films) {
     const first = film.strokes.find((x) => x.path.out && x.path.smashed);
     const ways: { p: P2; v: number }[][] = [[], [], [], []];
     let was: Step[] | null = null;
+    const last = film.strokes.at(-1)!;
+    const chaser = last.path.out && last.path.smashed ? film.over!.chaser : -1;
+    let [near, left] = [Infinity, false];
     for (let t = (first?.at ?? film.over!.at) - 0.5; t < closes(film, 1.5); t += dt) {
       troupe.update(film, t, dt, ball);
       const now = troupe.steps();
       if (was) now.forEach((p, i) => ways[i]!.push({ p: { x: p.x, z: p.z }, v: apart(p, was![i]!) / dt }));
       was = now;
+      if (chaser >= 0 && t > last.at && t < film.over!.at) {
+        const [, x, y, z] = ballAt(film, t);
+        left ||= Math.abs(now[chaser]!.x) > HALF_WIDTH;
+        if (z < 1.8 && Math.abs(x) > HALF_WIDTH) near = Math.min(near, Math.hypot(now[chaser]!.x - x, now[chaser]!.z + y));
+      }
       if (t < film.over!.at) troupe.actors.forEach(({ cue }, i) => {
         const v = Math.hypot(cue.vx, cue.vz);
         if (!film.strokes.some((x) => x.path.out) || (cue.runs ?? 0) < 1 || v < 3) return;
@@ -114,6 +124,7 @@ test('nobody stops in the gate, not after a smash, not on the way back in and no
         lifts.push(Math.max(at(i, B.footL).y, at(i, B.footR).y));
       });
     }
+    if (left && near < Infinity) beside.push(near);
     for (const way of ways) way.forEach(({ p }, i) => {
       if (i < 30 || i > way.length - 20 || Math.abs(p.x) > HALF_WIDTH === Math.abs(way[i - 1]!.p.x) > HALF_WIDTH) return;
       dips.push(dip(way.slice(i - 24, i + 24).map((s) => s.v)));
@@ -130,4 +141,7 @@ test('nobody stops in the gate, not after a smash, not on the way back in and no
   expect(leans[Math.floor(leans.length * 0.5)]).toBeGreaterThan(0.1);
   expect(lifts[Math.floor(lifts.length * 0.5)]).toBeGreaterThan(0.4);
   expect(lifts[Math.floor(lifts.length * 0.9)]).toBeGreaterThan(0.53);
+  // Nobody stands beside a ball that they let drop. It was 8 of these 48, and 1 of 131 in other points.
+  expect(beside.length).toBeGreaterThan(15);
+  expect(beside.filter((d) => d < 1.2).length).toBeLessThan(beside.length * 0.08);
 });
