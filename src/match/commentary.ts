@@ -135,7 +135,8 @@ export class Commentator {
   /** The ball is dead. */
   end(film: Film): string {
     const close = closeOf(film);
-    return this.pick(close, END[close]);
+    // A long rally and a long ball are not the same thing to talk about.
+    return this.pick(`end ${close}`, END[close]);
   }
 
   /** What the next point is about, when there is something to shout about that. */
