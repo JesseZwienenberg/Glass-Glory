@@ -184,9 +184,11 @@ export const Rules = {
   Lent: 74,
   /** The turf takes some of the slice off a flat ball, so it is a little longer in play after the glass and somebody who has been passed can just get to it: see `WEARS`. And a harder swing gives a backhand less on a slow ball at the height of the hip: see `UNAIDED`. */
   Wears: 75,
+  /** Computer players know what their boast and their flat smash are worth: a boast gives the others topspin for a kick, so somebody who has the ball in front of them plays fewer: see `SPOILS`. */
+  Knows: 82,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
-export const NOW: Rules = Rules.Wears;
+export const NOW: Rules = Rules.Knows;
 
 /** The average attribute of a level 8 and of the very best, a level 0. */
 const NOVICE = 41;

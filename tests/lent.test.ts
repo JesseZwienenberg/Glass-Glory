@@ -105,6 +105,29 @@ describe('a kick after a boast', () => {
     expect(kicks(balls)).toBeGreaterThan(kicks(balls.map(plain)));
   });
 
+  test('is a reason not to boast a ball that is still in front of you, and none for whoever has been passed', () => {
+    const boasts = { front: [0, 0], passed: [0, 0] };
+    let other = 0;
+    for (let seed = 1; seed <= 400; seed++) {
+      const p = (k: number) => makePlayer({ id: `s${seed}-${k}`, rating: 2 });
+      const ctx = contextOf([{ players: [p(0), p(1)], chemistry: 0.5, tactic: 'balanced' }, { players: [p(2), p(3)], chemistry: 0.5, tactic: 'balanced' }], mindOf);
+      const r = new Rally(ctx).start(seed, seed % 4, seed % 2 === 0);
+      while (!r.over) {
+        const [then, now] = [Rules.Wears, NOW].map((rules) => {
+          playBy(ctx, rules);
+          return { ...decide(r, newChoice()) };
+        }) as [Choice, Choice];
+        [then, now].forEach((c, k) => c.shot === 'boast' && boasts[c.contact === Kind.Behind ? 'passed' : 'front'][k as 0 | 1]!++);
+        if (then.shot !== 'boast' && now.shot === 'boast') other++;
+        r.play(then);
+      }
+    }
+    expect(boasts.front[0]).toBeGreaterThan(15);
+    expect(boasts.front[1]).toBeLessThan(0.4 * boasts.front[0]!);
+    expect(boasts.passed[1]).toBeGreaterThanOrEqual(boasts.passed[0]!);
+    expect(other).toBe(0);
+  });
+
   test('says so on the screen, in one short line', () => {
     for (const bar of [0, FLAT, 0.3, 0.6, 0.7, USUAL, 1])
       for (const home of [null, 'does', 'out', 'could'] as const) {

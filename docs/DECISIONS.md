@@ -1036,6 +1036,8 @@ One line each: what was chosen, and why.
 - **It shows in what the ball does at the glass** and not only in the number: a kick had all the topspin that the glass minds already, so without `KICK.lent` a third more of it did next to nothing.
 - **The words say it, and no new button**: with such a ball the line under the bar names the spin of their boast, also for a flat smash that leaves it unused.
 - **The weights of the AI were not trained again**: one ball in a hundred is another one, and new weights lost every time that they met the old ones. What they misjudged about it is one number (`SPUN`).
+- **They boast less when the ball is still in front of them, and not less when they have been passed** (`SPOILS`, `Rules.Knows`): a fresh test found that a boast at levels 1 to 4 now wins less than the other shots there are. A save off the own back glass would win a bit more as something else too, but Jesse asked for those saves (29 December and 1 January), so they stay.
+- **"Hit well, ..." in the lines about a smash that flies home or out**: they come from a ball that is hit just right, and of those shots 92 in 100 leave the court at level 0 but 48 at level 4.
 
 ## The arenas of Premier Padel (1 January)
 
