@@ -203,9 +203,9 @@ describe('the list', () => {
 });
 
 test('says that a kick can also come home, to strong players close to the net who have time for it', () => {
-  const share = (level: number, near: number, far: number): number => {
+  const share = (level: number, near: number, far: number, points = 300): number => {
     let [n, home] = [0, 0];
-    for (const { r, at } of smashes(level, 300, true)) {
+    for (const { r, at } of smashes(level, points, true)) {
       const c = r.contacts[at]!;
       if (Math.abs(c.y) < near || Math.abs(c.y) > far || c.unready > 0.3 || c.walls > 0) continue;
       n++;
@@ -218,7 +218,8 @@ test('says that a kick can also come home, to strong players close to the net wh
   // From around the service line it does for some of them since `Rules.Returns`, and it was 5 in 100.
   expect(share(0, 6.5, 9)).toBeLessThan(0.5);
   expect(share(2, 6.5, 9)).toBeLessThan(0.1);
-  expect(share(5, 1.5, 9)).toBeLessThan(0.03);
+  // In 1,600 points it is 2 in 100.
+  expect(share(5, 1.5, 9, 900)).toBeLessThan(0.035);
   expect(smashSays(KICK, 1, 1, 'could')).toContain('home hard through the middle');
   expect(smashSays(KICK, 1, 0.2, 'could')).toContain('too little spin yet');
   expect(smashSays(KICK, 1, 1, 'does')).toContain('It flies home');
