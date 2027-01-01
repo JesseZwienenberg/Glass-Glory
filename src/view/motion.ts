@@ -240,10 +240,14 @@ const FUN: Record<Exclude<SwingKind, 'kick' | 'rulo'>, Swinging> = {
       { u: 0.3, r: [0.04, 1.52, 0.52], d: [0.02, 0.25, 0.95], l: [0.4, 1.15, -0.1], twist: 0.35, pitch: 0.2, low: 0.02 },
     ],
   },
-  // No stroke at all: the ball is too good, and the racket comes down on the tape of the net. What comes after it follows from where that is: `tapsOn`.
+  // No stroke at all: the ball is too good. The racket drops beside the leg and swings into the net like a pendulum, with its face. What comes after it follows from where that is: `tapOn`.
   tap: {
-    prep: [{ u: -0.2, r: [-0.24, 1.2, 0.34], d: [0.02, 0.62, 0.8], l: [0.24, 0.92, 0.16], twist: -0.05, pitch: 0.1, low: 0.05, flat: 0.7 }],
-    hit: { d: [0.1, -0.1, 0.99], l: [0.26, 0.88, 0.1], twist: 0.08, pitch: 0.16, low: 0.06, flat: 1 },
+    prep: [
+      // Down on the side of the arm: in front of them the net is too close for that.
+      { u: -0.38, r: [-0.34, 1.02, 0.14], d: [-0.8, 0.12, 0.1], l: [0.25, 1, 0.18], twist: -0.12, pitch: 0.1, low: 0.05 },
+      { u: -0.2, r: [-0.38, 0.95, 0.07], d: [-0.36, -0.82, -0.42], l: [0.27, 0.95, 0.12], twist: -0.22, pitch: 0.13, low: 0.05 },
+    ],
+    hit: { d: [-0.2, -0.88, 0.42], l: [0.28, 0.92, 0.04], twist: 0.12, pitch: 0.27, low: 0.06 },
     after: [],
   },
   // On the wrong side, so the arm goes around the back instead of across the body.
@@ -337,14 +341,14 @@ export interface Swing {
   from?: number;
 }
 
-/** After the first tap at `contact` the racket comes well up again, or nobody sees it from behind the court, and down for a second one. There it stays for a moment. */
-export const tapsOn = (contact: Key): Key[] => [
-  { ...contact, u: SECOND * 0.5, r: [contact.r[0], contact.r[1] + 0.2, contact.r[2] - 0.06], d: [contact.d[0], contact.d[1] + 0.75, contact.d[2]] },
-  { ...contact, u: SECOND },
-  { ...contact, u: SECOND + 0.2, r: [contact.r[0], contact.r[1] + 0.04, contact.r[2] - 0.03] },
+/** The net gives, so the racket goes on into it for a moment, and then falls back out of it to beside the leg. */
+export const tapOn = (contact: Key): Key[] => [
+  { ...contact, u: 0.06, r: [contact.r[0], contact.r[1], contact.r[2] + 0.05] },
+  { ...contact, u: 0.22, r: [contact.r[0] - 0.04, contact.r[1] + 0.02, contact.r[2] - 0.2], d: [-0.25, -0.95, 0.12], twist: 0, pitch: 0.18, low: 0.05 },
+  ...[0.42, 1].map((u): Key => ({ ...contact, u, r: [-0.34, 0.86, 0.1], d: [-0.12, -0.97, 0.2], l: [0.27, 0.9, 0.06], twist: 0, pitch: 0.05, low: 0.02 })),
 ];
-/** Seconds between the two. */
-export const SECOND = 0.36;
+/** Seconds after the tap until nothing of it is left: for 1 second the racket hangs beside the leg, and then it comes up again bit by bit. */
+export const TAP_LASTS = 1.5;
 
 /** Seconds from the top at which an arm goes up in a jump for a ball that they don't get. The arm is up before they are at the top, and still up there when they come down again. It is made of the block of a high ball. */
 export const JUMPS_UP = -0.28;
@@ -414,7 +418,7 @@ const OFFSET: Record<SwingKind, P2> = {
   touch: { x: 0.02, z: 0.52 },
   hook: { x: -0.26, z: 0.84 },
   bhhook: { x: 0.2, z: 0.84 },
-  tap: { x: -0.16, z: 0.78 },
+  tap: { x: -0.27, z: 0.6 },
 };
 /** Played with the back to the net. */
 export const AWAY: ReadonlySet<SwingKind> = new Set<SwingKind>(['boast', 'bhboast', 'tweener']);

@@ -4,7 +4,7 @@
  * A walk is worked out once, step by step, so that nobody walks through somebody else. Only looks: the engine starts every point
  * with everybody in place.
  */
-import { place, type Film, type Next, type Path } from '../match/film.ts';
+import { place, tryOf, type Film, type Next, type Path } from '../match/film.ts';
 import { HALF_WIDTH, facing, teamOf } from '../sim/court.ts';
 import { isOutside, type Spot } from '../sim/movement.ts';
 import { bringOf, doneAt, errandOf, leavesAt, liesAt, type Bring, type Errand } from './bring.ts';
@@ -259,6 +259,12 @@ const AROUND = 1;
 /** Seconds after the hands have met, and after the end of the point for the pair that lost it, before somebody walks off. */
 const PARTS = 0.3;
 const LOST = 0.75;
+/** And after somebody has tapped the net for a ball that was too good. They have given the point away with that, so they don't wait until the ball is dead (Jesse: "do it just once and then walk back to their starting position"). */
+const TAPPED = 0.4;
+function gaveUp(film: Film, seat: number): number | null {
+  const tried = tryOf(film, film.strokes.length - 1, seat);
+  return tried?.how === 'tap' ? film.strokes.at(-1)!.at + tried.u + TAPPED : null;
+}
 
 /** The way out: through the opening beside the net, on the side where the benches are, and to a place in front of the bench. */
 const EXIT = { x: 5.4, z: 0.6 } as const;
@@ -298,7 +304,8 @@ export function pauseAfter(film: Film): Pause | null {
   const five = fiveOf(film)!;
   const side = outOf(film);
   const wins = (seat: number): boolean => over.winner === teamOf(seat);
-  const ready = (seat: number): number => (wins(seat) ? five.at + PARTS : over.at + LOST);
+  const gave = [0, 1, 2, 3].map((seat) => gaveUp(film, seat));
+  const ready = (seat: number): number => (wins(seat) ? five.at + PARTS : (gave[seat] ?? over.at + LOST));
   const startOf = (seat: number, at: number): Step & { out: boolean } => {
     const mine = five.pair[seat % 2]!;
     if (wins(seat)) return { x: mine.x, z: mine.z, vx: 0, vz: 0, out: false };
@@ -319,7 +326,7 @@ export function pauseAfter(film: Film): Pause | null {
   const walk = new Walk([0, 1, 2, 3].map((seat): Way => {
     const first = nearest.includes(seat);
     const fetches = seat === errand?.seat;
-    const from = ready(seat) + (fetches && wins(seat) ? -0.15 : first || fetches ? 0 : 0.25);
+    const from = ready(seat) + (fetches && wins(seat) ? -0.15 : first || fetches || gave[seat] !== null ? 0 : 0.25);
     const { out, ...start } = startOf(seat, from);
     const to = next.places[seat]!;
     const bench = onSide(seat, side, BENCH[first ? 1 : 0]!);

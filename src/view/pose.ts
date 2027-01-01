@@ -11,7 +11,7 @@ import { B, holds, inside, orient, other, type Dims, type Figure, type Joints } 
 import type { Grip } from './handing.ts';
 import { farTo, lungeSteps, lungeSwing, lungeWay } from './lunge.ts';
 import { ACTS, type Act } from './manner.ts';
-import { ABOVE, AWAY, COILED, WAITS, waitsFor, DOWN, OVER, CARRIED, CARRY, NECK, RAISED, READY, RELAXED, SET, SHORT, SLUMP, SPIN, SPLIT_FROM, SPLIT_TOP, SWINGS, TOGETHER, UP, JUMPS_UP, downTo, further, jumpsOn, meets, tapsOn, upTo, type Cue, type Key, type N3, type Puppet, type Waits, type Reaching, type Sides, type Swing, type SwingKind, type Swinging } from './motion.ts';
+import { ABOVE, AWAY, COILED, WAITS, waitsFor, DOWN, OVER, CARRIED, CARRY, NECK, RAISED, READY, RELAXED, SET, SHORT, SLUMP, SPIN, SPLIT_FROM, SPLIT_TOP, SWINGS, TOGETHER, UP, JUMPS_UP, downTo, further, jumpsOn, meets, tapOn, TAP_LASTS, upTo, type Cue, type Key, type N3, type Puppet, type Waits, type Reaching, type Sides, type Swing, type SwingKind, type Swinging } from './motion.ts';
 import { clapAt, fistAt } from './five.ts';
 import { chopFor, hurried, hurryFor, punchFor, punches, volleyOf } from './punch.ts';
 import { baseYaw, mix, smooth, wrap, type P2 } from './space.ts';
@@ -160,8 +160,11 @@ const HIPS_TOO = 0.35;
 /** Seconds from standing ready into a stroke, and back out of it. */
 const BEFORE = 0.34;
 const AFTER = 0.5;
-/** Seconds after a jump for a ball that they don't get, or a tap on the net, until nothing of it is left. */
-const TAPPED = 1;
+/** Seconds after a jump for a ball that they don't get until nothing of it is left. */
+const JUMPED = 1;
+/** How far the tip of a racket is from the hand, in times the way to its middle, and metres that it stays away from the net before that. */
+const TIP = 1.75;
+const NET_ROOM = 0.08;
 type Ease = (q: number) => number;
 /** From one pose to the next: into the ball the hand speeds up and the racket whips through after it, then both run out. The hand first, then the racket. */
 interface Pace { usual: Ease; hit: readonly [Ease, Ease]; out: readonly [Ease, Ease]; round?: number }
@@ -646,7 +649,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
     /** Up to a ball that they don't get. */
     const jumps = s.from !== undefined && !lunge && s.kind !== 'tap';
     const first = jumps ? JUMPS_UP - BEFORE : take ? startOf(since) : Math.min(...both.map((x) => x.prep[0]!.u - BEFORE));
-    const last = s.kind === 'tap' || jumps ? TAPPED : Math.max(...both.map((x) => x.after.at(-1)!.u + AFTER), take ? LASTS : 0);
+    const last = s.kind === 'tap' ? TAP_LASTS : jumps ? JUMPED : Math.max(...both.map((x) => x.after.at(-1)!.u + AFTER), take ? LASTS : 0);
     if (u < first || u > last || t < (s.from ?? -Infinity)) continue;
     // It takes over bit by bit from the one before it, and for a take from how somebody stands ready. And for a ball that they didn't see coming from how they are then.
     const start = Math.max(free, s.t + first, s.from ?? -Infinity);
@@ -749,7 +752,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
       const much = muchOf(when, since, s.calmly);
       return mixKey(from, waiting(key, when), much, much, p.sidesOf(`take ${name}`));
     };
-    const all = s.kind === 'tap' ? { ...fun, after: tapsOn(contact) } : jumps ? jumpsOn(contact, fun) : fun;
+    const all = s.kind === 'tap' ? { ...fun, after: tapOn(contact) } : jumps ? jumpsOn(contact, fun) : fun;
     const at = (when: number): Key => {
       const key = during(all, contact, from, when, HALTING);
       return pro ? mixKey(key, during(pro, contact, from, when, FLOWING), skill) : key;
@@ -1289,6 +1292,19 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
     j.handR.add(aways('r', tmp.a).multiplyScalar(smooth((hit - 0.012) / 0.05)));
   }
   gives(j.handR);
+  // Whoever taps the net has often just turned around to it, right in front of it: until then the racket stays on their side, and the arm bends for that.
+  const taps = a.swings.find((s) => s.kind === 'tap' && t < s.t);
+  if (taps) {
+    const side = Math.sign(taps.at.z);
+    const tip = tmp.a.copy(j.handR).addScaledVector(j.dir, D.sweet * TIP);
+    const room = (toWorld(tip.x, tip.z)[1] + a.z) * side;
+    // Bit by bit, or the hand jerks when it begins.
+    const by = NET_ROOM - room;
+    const back = by > NET_ROOM ? by : by < -NET_ROOM ? 0 : (by + NET_ROOM) ** 2 / (4 * NET_ROOM);
+    const [x, z] = toLocal(0, side * back * smooth((taps.t - t - 0.03) / 0.12));
+    j.handR.x += x;
+    j.handR.z += z;
+  }
   p.holds[1] = steady(p.holds[1]!, j.pole, tmp.a.subVectors(j.handR, j.shR), most);
   reach(j.shR, j.handR, D.upper, D.fore, j.pole, j.elR);
   j.fist.copy(j.handR).sub(wanted);

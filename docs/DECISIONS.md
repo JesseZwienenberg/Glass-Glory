@@ -809,7 +809,7 @@ One line each: what was chosen, and why.
 - **Trying is only in the picture**: who gets a ball and who wins the point stays as it was, so nothing had to be balanced again.
 - **Beside them they reach, above them they jump**: a jump for a ball that flies past at the side looked like somebody who doesn't look where it goes.
 - **For a ball that their partner still plays they only put the arm out, and are back sooner**: two people who are both down for one ball leave the court open, and no pair does that.
-- **The tap on the net comes a quarter of a second after the ball has flown over them** (Jesse: "they should just do this as the ball is flying over them already"): before that it looks as if they gave up too early, and later as if they hit the net out of anger.
+- **The tap on the net comes a third of a second after the ball has flown over them** (Jesse: "they should just do this as the ball is flying over them already"): before that it looks as if they gave up too early, and later as if they hit the net out of anger.
 - **Only when both partners play at level 0** (Jesse: "only at level 0"): how good somebody is differs a little from player to player, so with one of them alone a tap turned up in matches at level 1 as well.
 - **At the other levels they look after a smash that is far too high**: the arm that used to go up for some of those is gone, because Jesse only wants a try for a ball that is barely out of reach.
 - **A ball that flies out is only tried for until it touches something**: it is dead then, and nobody throws themselves at a dead ball. Whoever has had time to look (0.7 seconds) and still stands there lets it go: reaching for it after a second of waiting looked as if they had forgotten to take a step.
@@ -930,3 +930,5 @@ One line each: what was chosen, and why.
 - **Careers and matches only store a first name and a letter of people Jesse knows.** The full name is looked up when it is drawn, so logging out takes it off every screen and no file ever holds it.
 - **The random players also fill up a level when they are switched off**: otherwise a level could have nobody to play against.
 - **Who isn't described gets one mild trait or none**: with the traits and the luck that a career hands out stats went from 17 to 80, and Jesse wants "not a huge variance".
+- **The tap goes into the net and not on top of it, once, and then they walk back** (Jesse, 1 January: "players should just tap in the net with a racket and not on it, and do it just once and then walk back to their starting position"). It was two pats on the tape, and then they stood there for a second and a half. Only whoever taps leaves early: their partner still looks after the ball, as before.
+- **The net gives when a racket is tapped into it**, as much as for a slow ball: from behind the court that shows better than the racket, which their own body hides.
