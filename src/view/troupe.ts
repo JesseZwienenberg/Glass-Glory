@@ -702,7 +702,7 @@ export function passing(film: Film, seat: number, t: number, me: P2): { at: P3; 
 }
 
 /** Beside the court they stand on the other side of the ball than in the engine, facing it: how far that is at the most, in metres, and from how long before the hit they go there, in seconds. And how far from the middle of the court they stand at the most: the wall of a court next door can be at 7.5. For a ball that is there too they have to go `past` it. */
-const OUTSIDE = { most: 1.8, sets: 1, ends: 7.15, past: 0.4 } as const;
+const OUTSIDE = { most: 1.8, sets: 1, ends: 7.15, past: 0.6 } as const;
 /** Where somebody stands on the floor. The engine keeps the body near the ball; the swing decides on which side of it. */
 function wanted(film: Film, seat: number, left: boolean, swings: readonly Near[], t: number): P2 {
   place(film, seat, t, spot);
