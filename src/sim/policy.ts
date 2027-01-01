@@ -34,6 +34,7 @@ import {
   homeward,
   outOver,
   overSide,
+  paceOf,
   plainStroke,
   raised,
   movedOf,
@@ -571,7 +572,7 @@ function firstLook(r: Rally, ch: Choice): number {
  * would do: a boast off the own side glass is for when there is nothing better (`sidewall`), and a high ball that they have the time for close to the net is one to smash (`hammer`, up to where `ON_IT` says), and hard (`full`),
  * and an easy volley at the net is not one to let go by for the glass (`leaves`).
  */
-export const SHARP = { noise: 0.015, sight: 0.95, look: 1, within: 0.12, sidewall: 0.05, hammer: 0.08, full: 1, leaves: 0.06, punch: 0.08, flat: { by: 0.06, near: 2.8, far: 3.8 } };
+export const SHARP = { noise: 0.015, sight: 0.95, look: 1, within: 0.12, sidewall: 0.05, hammer: 0.08, full: 1, leaves: 0.06, punch: 0.08, flat: { by: 0.06, near: 2.8, far: 3.8, half: 0.35, slow: [33.5, 37.5], fast: [42, 45] } };
 const mateSpot: Spot = { x: 0, y: 0, vx: 0, vy: 0 };
 /** Has `insight.ts` look at a ball, after `foresee` for the same moment. */
 function watch(r: Rally, c: Contact): void {
@@ -604,7 +605,11 @@ function flatFor(r: Rally, c: Contact): number {
 function rather(r: Rally, c: Contact, spec: ShotSpec, power: number): number {
   let by = spec === SHOT_SPECS.sidewall ? -SHARP.sidewall : 0;
   if (c.kind === Kind.Overhead && HAMMERS.includes(spec.name)) by += SHARP.hammer * (nobodyBack ? FAKE.hammer : 1) * (1 + SHARP.full * power) * (1 - c.unready) * (1 - between(Math.abs(c.y), ON_IT.near, ON_IT.far));
-  if (spec === SHOT_SPECS.smash) by += SHARP.flat.by * (2 * Math.min(1, power) - 1) * flatFor(r, c);
+  if (spec === SHOT_SPECS.smash) {
+    const fast = r.ctx.rules >= Rules.Knows && c.kind === Kind.Overhead ? between(paceOf(stroke, c), SHARP.flat.fast[0]!, SHARP.flat.fast[1]!) : 1;
+    by += SHARP.flat.by * (2 * Math.min(1, power) - 1) * flatFor(r, c) * fast;
+    if (fast < 1) by -= SHARP.flat.half * (1 - fast) * between(paceOf(stroke, c), SHARP.flat.slow[0]!, SHARP.flat.slow[1]!);
+  }
   if (c.kind === Kind.Ground || c.kind === Kind.Glass || c.kind === Kind.High) by -= SHARP.leaves * easyOf(r);
   if (spec === SHOT_SPECS.volley && c.kind === Kind.Volley) by += SHARP.punch * power * easyOf(r);
   if (stroke.lent > 0) by += spunHome(stroke);

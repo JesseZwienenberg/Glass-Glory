@@ -188,9 +188,11 @@ export const Rules = {
   Bullet: 76,
   /** One of the pair also runs in for a smash from further back when good players below the very top hit it, as they did at level 0. See `RUSH`. */
   Everywhere: 77,
+  /** Computer players know what some of their own shots are worth: a flat smash that is only nearly hard enough to fly home sits up for the others, so whoever can't hit it that hard plays a kick. See `SHARP.flat`. */
+  Knows: 82,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
-export const NOW: Rules = Rules.Everywhere;
+export const NOW: Rules = Rules.Knows;
 
 /** The average attribute of a level 8 and of the very best, a level 0. */
 const NOVICE = 41;

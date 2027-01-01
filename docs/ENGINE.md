@@ -271,6 +271,17 @@ Level 0, smashes with time for them from within 3 metres of the net, before (`Ru
 
 Level 3 hits them at 156 km/h there (120 before), and half of them fly home or out, and level 6 at 119 (89 before) and none. A smash wins 61 and 57 points in 100 there, 1 and 3 more than before, and the pair that serves wins as much as it did (1 in 100 of difference at the most).
 
+**Whoever can't hit it hard enough plays a kick** (1 January, from the test of the flat smashes; `Rules.Knows`, `SHARP.flat` in `policy.ts`). From level 1 to 4 computer players hit it flat where a kick won more, on the same ball: 79 against 89 in 100 at level 2. It goes by how hard they hit it, and not by their level. A flat one of 38 to 42 m/s off the racket is only just hard enough to come off the glass, too low to fly over anybody and too high to drop dead: it wins 16 in 100 less than a kick. Slower than 34 it drops down as it always did, and from 45 on it is the better one. In their heads those looked nearly the same. Now they like it less the more it is like that (`half`, in full between the second of `slow` and the first of `fast`), and the liking for a flat one (`by`) is only for one that is hard enough.
+
+| Within 3 m, with time | Flat, before / now | That flat one wins, before / now | The best kick on those balls, before / now |
+| --- | --- | --- | --- |
+| Level 1 | 72 / 65 | 91 / 93 | 94 / 94 |
+| Level 2 | 63 / 36 | 79 / 92 | 89 / 92 |
+| Level 3 | 40 / 17 | 70 / 86 | 81 / 90 |
+| Level 4 | 37 / 11 | 70 / 75 | 70 / 72 |
+
+At level 0 nearly all of them are hard enough, so nothing changes there. All smashes together win 72 in 100 points at level 2 (70 before) and 68 at level 3 (67).
+
 **A smash that is brought back comes down in front of the smasher, and a master also does it from halfway up the court** (Jesse, 31 December, after watching level 0 computer players: "if they're standing at the net, they easily bring it back and it even hits their own back [glass], which should almost never happen. But when they smash from half court, yeah, it does not even get close to coming back. [...] if they have a lot of time and they stand half court, they should be able to bring it back. And [...] if the opponent runs fast enough to the net and jumps, [...] they should maybe be able to reach it"; `Rules.Returns`). Both were true: every smash that was hard enough left the glass at the same 12 m/s, so from within 4 metres of the net half of them flew straight into the smasher's own back glass, and from 6 metres one in ten came home.
 
 - **How far it comes depends on how hard it goes in** (`KICK.home` in `physics.ts`; `KICK_BEFORE` for older points). It takes a little less to bring it home (`from`), it comes off slower (`back`, 9 m/s) and higher (`up`), and every m/s above `usual` adds to both (`harder`). So the one from right at the net flies over whoever has run in and comes down halfway the smasher's own side, and the one from halfway up the court comes lower and shorter. It is back over the net 1.8 to 2 seconds after the hit, and that is still too soon for anybody at the back (`FLIES`).
