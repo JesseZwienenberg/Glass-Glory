@@ -1020,6 +1020,7 @@ One line each: what was chosen, and why.
 - **Both are a whole movement now, and the old poses are gone** (Jesse: "The tweener animation is really bad. The shots between the legs, I mean."): the arm did it alone, poked down within 75 ms and came back the same way, with the legs close together, and from close by the racket went through a thigh. Poses of an arm can't make a swing like that, because it lives from the legs, the back and the head.
 - **Made from what coaches write, not from film**: racket up early, over the ball, feet wider than the shoulders, a swing like a pendulum, contact low and slightly behind them. There is no film of it with a licence that we could measure.
 - **A hop with the back to the net, and two feet on the floor with the face to it**: whoever runs after a ball at 3 to 5 m/s can't stand still with their legs wide at the hit, and whoever waits for it can.
+- **They take about half a second to turn around afterwards** (a quarter of a second at first, which looked as if somebody spun them around): a guess, because there is no film to measure it on. Their own next ball came after 1.7 seconds at the earliest in 75 of these shots, so there is time for it.
 - **With the face to the net the racket comes from behind the thigh on its own side**: from the front it can't swing forward through the legs. That is how it is played.
 - **Who gets to which ball and what it does is the same**: only `src/view` changed.
 

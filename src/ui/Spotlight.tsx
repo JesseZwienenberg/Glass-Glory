@@ -121,7 +121,7 @@ export function Spotlight({ start, close }: { start: number; close: () => void }
   const under = useRoom(searching);
   // What a keyboard leaves decides what is there besides the face and the button.
   const left = theDirector().height - under;
-  const room = !searching || wide.value || left >= 540 ? '' : left >= 420 ? ' tight' : ' tight tiny';
+  const room = !searching || wide.value || left >= 620 ? '' : left >= 420 ? ' tight' : ' tight tiny';
   const field = useRef<HTMLInputElement>(null);
   // Right after the tap, or a phone keeps its keyboard away.
   useLayoutEffect(() => { if (searching) field.current!.focus(); }, [searching]);

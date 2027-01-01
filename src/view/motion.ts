@@ -17,7 +17,7 @@ import { BOTH, HIGH, LOW, PRO } from './strokes.ts';
 import { Mien } from './mien.ts';
 import { LASTS, muchOf, startOf, type Landing } from './take.ts';
 import { TAKES } from './takes.ts';
-import { MEETS, type Between } from './tweener.ts';
+import { MEETS, TURNS_BACK, type Between } from './tweener.ts';
 
 export type SwingKind = 'fh' | 'bh' | 'lob' | 'bhlob' | 'dig' | 'bhdig' | 'vol' | 'bhvol' | 'bandeja' | 'vibora' | 'rulo' | 'overhead' | 'kick' | 'serve' | 'boast' | 'bhboast' | 'under' | 'tweener' | 'front' | 'back' | 'tapout' | 'fhtap' | 'touch' | 'hook' | 'bhhook' | 'block' | 'bhblock' | 'feed' | 'tap';
 export type N3 = [number, number, number];
@@ -1125,8 +1125,8 @@ export class Puppet {
       turn = mix(turn, Math.abs(square) > Math.PI / 2 ? wrap(square + Math.PI) : square, astride(c.astride.u));
     }
     const led = this.follows(c, dt, rests ? turn : null);
-    // Whoever has just got up from the floor doesn't spin around.
-    const spins = SPINS_AT * c.swings.reduce((k, s) => (s.dive && c.t > s.t ? k * mix(RISES, 1, smooth((c.t - s.t - DOWN_FOR) / 0.6)) : k), 1);
+    // Whoever has just got up from the floor doesn't spin around, and neither does whoever stands wide after a ball between the legs.
+    const spins = SPINS_AT * c.swings.reduce((k, s) => (s.dive && c.t > s.t ? k * mix(RISES, 1, smooth((c.t - s.t - DOWN_FOR) / 0.6)) : s.kind === 'tweener' && c.t > s.t ? k * mix(TURNS_BACK.much, 1, smooth((c.t - s.t - TURNS_BACK.until) / 0.6)) : k), 1);
     this.spare = 0;
     if (this.fresh) this.turn = rests ? this.turn + turn : this.want;
     else if (led !== null) {

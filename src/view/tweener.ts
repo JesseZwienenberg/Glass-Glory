@@ -14,12 +14,14 @@ export const goesBetween = (s: { kind: string }): boolean => s.kind === 'tweener
 const SEEN = { tweener: { from: -0.62, to: 0.86 }, front: { from: -0.52, to: 0.72 } } as const;
 /** Seconds from which to which the legs do this: the first two for when they begin, and the last two for when they are free again. On the floor from `lands` on. */
 const LEGS = { tweener: { from: -0.27, all: -0.12, lands: 0.15, goes: 0.32, to: 0.44 }, front: { from: -0.27, all: -0.14, lands: -0.1, goes: 0.3, to: 0.42 } } as const;
-/** Until when they keep the way they face at the hit, and how long it takes to let go of that. */
-const TURNS = { tweener: 0.34, front: 0.4, time: 0.16 } as const;
+/** From when on they turn along with the body again, and how long it takes to get there. It is over when that begins to turn around, or they would have to catch up with it. */
+const TURNS = { tweener: 0.18, front: 0.4, time: 0.16 } as const;
 /** How far beyond the place of the hit the middle between the feet is when they land, for somebody who was running. */
 const ON = { tweener: 0.26, front: 0 } as const;
 /** How much later than the other foot the one on the side of the racket comes down. */
 const LATER = 0.03;
+/** How much of the way back to above their feet they go, of what the body drifted aside since those stand. */
+const OVER = 0.5;
 /** Seconds around the hit in which the hand goes to where the ball is, and not to where it usually is. */
 const AIMS = 0.2;
 /** Metres from the hand to the middle of the racket. */
@@ -35,17 +37,18 @@ const highOf = (y: number): number => clamp((y - 0.18) / 0.42, 0, 1);
 function framesFor(kind: Between, y: number): Frame[] {
   const h = highOf(y);
   if (kind === 'tweener') {
-    const [hips, air] = [mix(0.74, 0.97, h), mix(0.1, 0.27, h)];
+    const [hips, air] = [mix(0.645, 0.97, h), mix(0.1, 0.27, h)];
     return [
       [-0.62, 0.87, 0, 0.1, 0.2, 0, 0, 0, 0.2, -0.32, 1.12, 0.3, 0.6, 0.1, -0.8, -0.6, -0.1, 0.3, 1.1, 0.25, 0.2, 0.1, 0.2, 0.3, 0.2, 0.2, -0.2, 0.1, -0.2, 0.5, 0.2, 0.2],
       [-0.42, 0.84, 0, 0.15, 0.28, -0.1, -0.3, 0, 0.45, -0.34, 1.42, 0.16, -0.25, -0.15, -0.8, -0.6, -0.1, 0.36, 1.16, 0.32, 0.2, 0.1, 0.2, 0.3, 0.2, 0.2, -0.2, 0.1, -0.2, 0.5, 0.2, 0.2],
-      [-0.26, 0.78, -0.02, 0.25, 0.45, -0.1, -0.32, 0, 0.8, -0.32, 1.54, 0.22, -0.2, -0.15, -0.9, -0.5, 0, 0.5, 1.2, 0.3, 0.24, 0.1, 0.16, 0.2, 0.2, 0.3, -0.24, 0.12, -0.3, 0.9, 0.1, 0.3],
-      [-0.15, 0.84, -0.04, 0.38, 0.72, 0, -0.1, 0.04, 1.05, -0.27, 1.28, 0.56, 0.95, -0.1, -1, -0.2, 0, 0.58, 1.2, 0.14, 0.36, 0.14, 0.16, 0.5, 0.25, 0.6, -0.34, 0.2, -0.26, 1.1, 0.1, 0.6],
-      [-0.07, hips - 0.02, -0.07, 0.5, 0.95, 0.04, 0.06, 0.06, 1.2, -0.13, 0.9, 0.5, 2.35, -0.04, -1, 0.1, 0.1, 0.62, 1.16, 0, 0.43, air, 0.14, 0.55, 0.3, 0.75, -0.42, air + 0.04, -0.16, 0.9, 0.2, 0.75],
-      [0, hips, -0.09, 0.58, 1.06, 0.05, 0.14, 0.06, 1.3, -0.02, y + 0.2, 0.12, 3.8, 0, -1, 0.15, 0.2, 0.64, 1.1, -0.1, 0.46, air + 0.01, 0.12, 0.5, 0.35, 0.8, -0.45, air + 0.03, -0.1, 0.75, 0.25, 0.8],
-      [0.07, mix(0.72, 0.9, h), -0.1, 0.6, 1.1, 0.05, 0.18, 0.05, 1.35, 0.03, mix(0.47, 0.66, h), -0.04, 4.75, 0.02, -1, 0.15, 0.3, 0.64, 1.02, -0.12, 0.47, mix(0.09, 0.19, h), 0.12, 0.3, 0.35, 0.8, -0.46, mix(0.1, 0.22, h), -0.08, 0.5, 0.3, 0.8],
-      [0.16, mix(0.67, 0.75, h), -0.11, 0.6, 1.08, 0.04, 0.16, 0.04, 1.25, 0.03, mix(0.47, 0.56, h), -0.07, 5.05, 0.02, -1, 0.15, 0.3, 0.62, 0.95, -0.06, 0.47, 0.09, 0.12, 0, 0.35, 0.75, -0.46, 0.105, -0.08, 0.1, 0.35, 0.75],
+      [-0.26, mix(0.76, 0.79, h), -0.02, 0.25, 0.45, -0.1, -0.32, 0, 0.8, -0.32, 1.54, 0.22, -0.2, -0.15, -0.9, -0.5, 0, 0.5, 1.2, 0.3, 0.24, 0.1, 0.16, 0.2, 0.2, 0.3, -0.24, 0.12, -0.3, 0.9, 0.1, 0.3],
+      [-0.15, mix(0.785, 0.87, h), -0.04, 0.38, 0.72, 0, -0.1, 0.04, 1.05, -0.27, 1.28, 0.56, 0.95, -0.1, -1, -0.2, 0, 0.58, 1.2, 0.14, 0.36, 0.14, 0.16, 0.5, 0.25, 0.6, -0.34, 0.2, -0.26, 1.1, 0.1, 0.6],
+      [-0.07, mix(0.715, 0.95, h), -0.07, mix(0.62, 0.5, h), mix(1.14, 0.95, h), 0.04, 0.06, 0.06, 1.2, -0.13, 0.9, 0.5, 2.35, -0.04, -1, 0.1, 0.1, 0.62, 1.16, 0, 0.43, air, 0.14, 0.55, 0.3, 0.75, -0.42, air + 0.04, -0.16, 0.9, 0.2, 0.75],
+      [0, hips, -0.09, mix(0.76, 0.58, h), mix(1.3, 1.06, h), 0.05, 0.14, 0.06, 1.3, -0.02, y + 0.2, 0.12, 3.8, 0, -1, 0.15, 0.2, 0.64, 1.1, -0.1, 0.46, air + 0.01, 0.12, 0.5, 0.35, 0.8, -0.45, air + 0.03, -0.1, 0.75, 0.25, 0.8],
+      [0.07, mix(0.625, 0.9, h), -0.1, mix(0.74, 0.6, h), mix(1.28, 1.1, h), 0.05, 0.18, 0.05, 1.35, 0.03, mix(0.47, 0.66, h), -0.04, 4.75, 0.02, -1, 0.15, 0.3, 0.64, 1.02, -0.12, 0.47, mix(0.09, 0.19, h), 0.12, 0.3, 0.35, 0.8, -0.46, mix(0.1, 0.22, h), -0.08, 0.5, 0.3, 0.8],
+      [0.16, mix(0.63, 0.75, h), -0.11, 0.6, 1.08, 0.04, 0.16, 0.04, 1.25, 0.03, mix(0.47, 0.56, h), -0.07, 5.05, 0.02, -1, 0.15, 0.3, 0.62, 0.95, -0.06, 0.47, 0.09, 0.12, 0, 0.35, 0.75, -0.46, 0.105, -0.08, 0.1, 0.35, 0.75],
       [0.29, 0.68, -0.1, 0.52, 0.94, 0.02, 0.08, 0.04, 0.9, -0.02, 0.5, 0.1, 4, 0, -1, 0.1, 0.1, 0.55, 0.92, 0.1, 0.47, 0.09, 0.12, 0, 0.35, 0.7, -0.46, 0.09, -0.08, 0.1, 0.35, 0.7],
+      [0.36, 0.71, -0.08, 0.44, 0.8, 0.01, 0.02, 0.03, 0.7, 0.02, 0.66, 0.34, 2.7, 0, -1, 0, 0.05, 0.48, 0.93, 0.17, 0.47, 0.09, 0.12, 0, 0.35, 0.65, -0.46, 0.09, -0.08, 0.1, 0.35, 0.65],
       [0.43, 0.76, -0.06, 0.34, 0.64, 0, -0.04, 0.02, 0.5, -0.17, 0.74, 0.36, 2.3, 0.05, -0.9, -0.2, 0, 0.42, 0.95, 0.24, 0.47, 0.09, 0.12, 0, 0.35, 0.6, -0.46, 0.09, -0.08, 0.1, 0.35, 0.6],
       [0.62, 0.85, 0, 0.14, 0.3, 0, 0, 0, 0.2, -0.32, 1, 0.24, 0.75, 0.1, -0.8, -0.6, -0.1, 0.3, 1.02, 0.28, 0.47, 0.09, 0.12, 0, 0.35, 0.6, -0.46, 0.09, -0.08, 0.1, 0.35, 0.6],
       [0.86, 0.87, 0, 0.1, 0.2, 0, 0, 0, 0.1, -0.3, 1.05, 0.34, 0.7, 0.1, -0.8, -0.6, -0.1, 0.28, 1.05, 0.28, 0.47, 0.09, 0.12, 0, 0.35, 0.6, -0.46, 0.09, -0.08, 0.1, 0.35, 0.6],
@@ -86,6 +89,8 @@ export function between(kind: Between, y: number, u: number, since: number, off:
   const hits = smooth(1.15 - Math.abs(u) / AIMS);
   /** When they don't quite get to where they should be for it, the whole body leans over there. */
   const [x, z] = [(goes.x * u - off.x) * hits, (goes.z * u - off.z) * hits];
+  /** Once the feet stand while the body still drifts aside, hips and racket stay above them, or the racket comes back through a leg. */
+  const over = kind === 'tweener' ? -OVER * clamp(off.x, -0.6, 0.6) * smooth((u - 0.1) / 0.16) * (1 - smooth((u - 0.38) / 0.24)) : 0;
   const at = (n: number): P3 => ({ x: v(n) * s + x, y: v(n + 1) * s, z: v(n + 2) * s + z });
   const legs = LEGS[kind];
   const foot = (n: number, late: number): Ankle => {
@@ -101,8 +106,8 @@ export function between(kind: Between, y: number, u: number, since: number, off:
     much: smooth((u - first) / Math.min(0.2, 0.5 * -first)) * (1 - smooth((u - to + 0.3) / 0.3)),
     legs: smooth((u - Math.max(legs.from, first)) / (legs.all - Math.max(legs.from, first))) * (1 - smooth((u - legs.goes) / (legs.to - legs.goes))),
     hits, straight: false, stays: 1 - smooth((u - TURNS[kind]) / TURNS.time),
-    hips: v(1) * s, aside: x, ahead: v(2) * s + z, goes: 0, pelvis: v(3), chest: v(4), rolls: 0, turns: [v(5), v(6)], tilt: v(7), nods: v(8),
-    r: at(9), d, face, flat: 1, elbow: { x: v(14), y: v(15), z: v(16) }, l: at(17), bow: { x: 1, y: -0.3, z: -0.4 }, feet: [foot(20, 0), foot(26, kind === 'tweener' ? LATER : 0)],
+    hips: v(1) * s, aside: x + over, ahead: v(2) * s + z, goes: 0, pelvis: v(3), chest: v(4), rolls: 0, turns: [v(5), v(6)], tilt: v(7), nods: v(8),
+    r: { ...at(9), x: at(9).x + over }, d, face, flat: 1, elbow: { x: v(14), y: v(15), z: v(16) }, l: at(17), bow: { x: 1, y: -0.3, z: -0.4 }, feet: [foot(20, 0), foot(26, kind === 'tweener' ? LATER : 0)],
     ball: { x: r.x + by.x * SWEET * s + x, y: r.y + by.y * SWEET * s, z: r.z + by.z * SWEET * s + z }, hit: by,
   };
 }
@@ -111,5 +116,5 @@ export function between(kind: Between, y: number, u: number, since: number, off:
 export const TOES_OUT = 0.45;
 /** How far somebody has the ball beside and ahead of the hips at the hit. */
 export const MEETS: Readonly<Record<Between, P2>> = { tweener: { x: 0, z: -0.12 }, front: { x: 0, z: -0.08 } };
-/** Seconds after the hit until which they don't turn. */
-export const SQUARE_FOR = { tweener: 0.35, front: 0.35 } as const;
+/** How fast they turn back to the net after one with their back to it, as a part of how fast anybody turns, and for how many seconds after the hit. */
+export const TURNS_BACK = { much: 0.5, until: 1 } as const;

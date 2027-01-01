@@ -28,7 +28,7 @@ function strokes(shot: 'tweener' | 'front', most: number): { film: Film; i: numb
   return out.slice(0, most);
 }
 
-interface Seen { u: number; size: number; racket: THREE.Vector3; dir: THREE.Vector3; hips: THREE.Vector3; head: THREE.Vector3; sweet: THREE.Vector3; ball: THREE.Vector3; feet: [THREE.Vector3, THREE.Vector3]; gap: number; ahead: number }
+interface Seen { u: number; size: number; racket: THREE.Vector3; dir: THREE.Vector3; hips: THREE.Vector3; head: THREE.Vector3; sweet: THREE.Vector3; ball: THREE.Vector3; feet: [THREE.Vector3, THREE.Vector3]; gap: number; ahead: number; yaw: number }
 /** Looks at whoever hits it in every picture, and at how far the racket and the hand are from both legs, without what is around the bones. */
 function watch({ film, i }: { film: Film; i: number }, away: boolean): Seen[] {
   const troupe = new Troupe();
@@ -52,7 +52,7 @@ function watch({ film, i }: { film: Film; i: number }, away: boolean): Seen[] {
     const bones = [[B.thighL, B.shinL, 0.075], [B.shinL, B.footL, 0.05], [B.thighR, B.shinR, 0.075], [B.shinR, B.footR, 0.05]] as const;
     const gap = Math.min(...bones.flatMap(([from, to, thick]) => points.map((p) => new THREE.Line3(at(from), at(to)).closestPointToPoint(p, true, new THREE.Vector3()).distanceTo(p) - thick * size)));
     const sweet = racket.clone().addScaledVector(dir, f.dims.sweet);
-    out.push({ u: k / 60, size, racket, dir, hips: at(B.pelvis), head: at(B.head), sweet, ball: new THREE.Vector3(x, z, -y), feet: [at(B.footL), at(B.footR)], gap, ahead: (sweet.z - at(B.pelvis).z) * faces });
+    out.push({ u: k / 60, size, racket, dir, hips: at(B.pelvis), head: at(B.head), sweet, ball: new THREE.Vector3(x, z, -y), feet: [at(B.footL), at(B.footR)], gap, ahead: (sweet.z - at(B.pelvis).z) * faces, yaw: Math.atan2(...([8, 10].map((n) => f.bones[B.pelvis]!.matrixWorld.elements[n]!) as [number, number])) });
   }
   return out;
 }
@@ -97,5 +97,21 @@ describe.each([['with the back to the net', 'tweener'], ['with the face to the n
     for (const s of seen.flat()) {
       for (const h of [0.15, 0.39]) expect(s.racket.y + s.dir.y * h * s.size).toBeGreaterThan(0.01);
     }
+  });
+
+  test('for a low ball the hips come down in one go, and afterwards nobody spins around', () => {
+    let low = 0;
+    for (const film of seen) {
+      const steps = film.slice(1).map((s, i) => ({ u: s.u, down: (film[i]!.hips.y - s.hips.y) / s.size, turns: Math.abs(Math.atan2(Math.sin(s.yaw - film[i]!.yaw), Math.cos(s.yaw - film[i]!.yaw))) * 60 }));
+      // Half as fast as anybody can, which is 11 radians per second, and a bit for hips that move on top of it.
+      for (const s of steps) if (s.u > 0.05) expect(s.turns, `${s.u}`).toBeLessThan(9);
+      if (shot !== 'tweener' || at(film, 0).ball.y > 0.3 * at(film, 0).size) continue;
+      low++;
+      for (const s of steps) {
+        if (s.u > -0.11 && s.u < 0.001) expect(s.down, `${s.u}`).toBeGreaterThan(0.005);
+        expect(s.down, `${s.u}`).toBeLessThan(0.035);
+      }
+    }
+    if (shot === 'tweener') expect(low).toBeGreaterThan(5);
   });
 });
