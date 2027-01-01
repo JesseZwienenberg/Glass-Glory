@@ -148,8 +148,8 @@ export interface Rig {
   aside: (across?: number) => number;
 }
 
-/** A wide window: `column` pixels on the left are a menu, and while I aim the interface takes `left` of them. */
-export interface Wide { column: number; left: number }
+/** A wide window: `column` pixels on the left are a menu, and while I aim the interface takes `left` of them, and `right` on the other side. */
+export interface Wide { column: number; left: number; right?: number }
 
 /** While the rally runs a thumb rests at the bottom of the screen, as a share of its height. Nobody should have to run underneath it. */
 const THUMB = 0.3;
@@ -172,9 +172,10 @@ function widest(aspect: number, box: Box, free: Free): number {
 export function rigFor(w: number, h: number, head: number, foot: number, wide: Wide | null = null): Rig {
   const aspect = w / h;
   const left = Math.max(wide?.left ?? 0, wide?.column ?? 0);
+  const right = wide?.right ?? 0;
   // The picture moves aside by half of what is taken, so either side gives up as much.
   const menu = (wide?.column ?? 0) / 2 / w;
-  const panel = left / 2 / w;
+  const panel = (left + right) / 2 / w;
   // Who plays with a mouse has no thumb on the court.
   const thumb = wide ? 0.06 : THUMB;
   const free = { top: (head + 16) / h, bottom: (foot + 6) / h };
@@ -211,11 +212,12 @@ export function rigFor(w: number, h: number, head: number, foot: number, wide: W
       if (!onTv || turn !== onTv.turn) onTv = { turn, shots: broadcast(turn) };
       return onTv.shots;
     },
-    aspect: (w - left) / h,
+    aspect: (w - left - right) / h,
     middle: free.bottom - free.top,
     low: 2 * free.bottom - 1,
     high: 1 - 2 * free.top,
-    aside: (across) => clamp(across === undefined ? left : left + EDGE - (w * (1 - across)) / 2, 0, left / 2),
+    // With something on either side it goes right in between.
+    aside: (across) => (right ? Math.max(0, (left - right) / 2) : clamp(across === undefined ? left : left + EDGE - (w * (1 - across)) / 2, 0, left / 2)),
   };
 }
 
