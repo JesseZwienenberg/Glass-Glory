@@ -1,7 +1,4 @@
 /** Which test files run in which part when the tests are split over several machines (by `test-plan.ts`, or `vitest run --shard=1/4`), and in which order. */
-import { relative, sep } from 'node:path';
-import { BaseSequencer, type TestSpecification } from 'vitest/node';
-
 /**
  * Seconds that the slowest files take at GitHub (1 January, the mean of eleven runs, with two or three of them next to each other), by their name in `tests`.
  * It only decides which part they go to, so it needn't be exact: a file that is missing here still runs, and counts as `OTHER`.
@@ -97,21 +94,4 @@ export function partsOf(names: readonly string[], count: number): string[][] {
     part.seconds += secondsOf(name);
   }
   return parts.map((p) => p.names);
-}
-
-export class Parts extends BaseSequencer {
-  private name(file: TestSpecification): string {
-    return relative(this.ctx.config.root, file.moduleId).split(sep).join('/').replace(/^tests\/|\.test\.ts$/g, '');
-  }
-
-  override async shard(files: TestSpecification[]): Promise<TestSpecification[]> {
-    const { index, count } = this.ctx.config.shard!;
-    const mine = new Set(partsOf(files.map((f) => this.name(f)), count)[index - 1]);
-    return files.filter((f) => mine.has(this.name(f)));
-  }
-
-  /** The slowest first: one that starts last keeps the whole part waiting. */
-  override async sort(files: TestSpecification[]): Promise<TestSpecification[]> {
-    return (await super.sort(files)).sort((a, b) => secondsOf(this.name(b)) - secondsOf(this.name(a)));
-  }
 }
