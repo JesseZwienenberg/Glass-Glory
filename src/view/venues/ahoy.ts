@@ -1,8 +1,8 @@
 /** Rotterdam Ahoy as it is for the P2: a bright blue court on a blue floor in a dark arena, with full stands on all sides, boards of light and a car. After photos of the tournament. */
 import * as THREE from 'three';
-import { arena, atBothEnds, gallery } from './arena.ts';
+import { arena, atBothEnds, cables, gallery } from './arena.ts';
 import { brand, type Brand } from './brands.ts';
-import { sign, type Place } from './kit.ts';
+import { sign, type Place, type Props } from './kit.ts';
 import type { Block } from './stands.ts';
 import type { Venue } from './venue.ts';
 
@@ -18,7 +18,7 @@ const beside = ([-1, 1] as const).flatMap((side): Block[] => [
   ]),
 ]);
 
-function hangs(place: Place): void {
+function hangs(place: Place, lit: Props): void {
   // Names around the ring above, and large ones over the ends.
   const ribbon: readonly Brand[] = [EVENT, 'decathlon', EVENT, 'decathlon'];
   const [short, middle] = [15.2, 16.8].map((long) => sign(long, 1.05, (c, w, h) => {
@@ -76,6 +76,7 @@ function hangs(place: Place): void {
       brand(c, EVENT, cw * 0.76, ch * 0.5, cw * 0.36, ch * 0.2, 'rgba(236,232,255,.85)');
     }, 0.62, 512);
     atBothEnds(place, one, x, 10.4, 25, 'cloth');
+    cables(lit, x, w, 13.1);
   };
   cloth(-10.1, 3.8, ['decathlon', 'ey']);
   cloth(-5.8, 3.8, ['cupra', 'qatar', 'heineken', 'audemars']);
@@ -111,9 +112,9 @@ export const ahoy = (): Venue => arena({
   gates: '#1b2f9c',
   glass: '#a9cdf5',
   more({ place, lit, glow }) {
-    gallery(lit, glow, ['#ffb566', '#c8321e']);
+    gallery(lit, glow, ['#ffb566', '#c8321e'], 0.42, true);
     // Behind the last rows at both ends: a wall that is hardly there.
     for (const e of [-1, 1]) lit.box(0, 3.5, e * 24.2, 60, 7, 0.4, '#0b0912').box(0, 6.6, e * 23.9, 46, 0.06, 0.06, '#2c2a3a');
-    hangs(place);
+    hangs(place, lit);
   },
 });

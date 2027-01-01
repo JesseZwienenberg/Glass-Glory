@@ -7,7 +7,7 @@ import { LEVELS } from '../sim/levels.ts';
 import { MOST_TRAITS, TRAITS, goTogether, type Trait } from '../sim/traits.ts';
 import type { StatsByHand } from './byHand.ts';
 import { described, type Said } from './describe.ts';
-import type { Known } from './known.ts';
+import type { Known, Mate } from './known.ts';
 
 type Loose = Record<string, unknown>;
 const isObject = (v: unknown): v is Loose => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -59,6 +59,20 @@ function traitsIn(v: unknown): Trait[] | undefined {
   return out;
 }
 
+/** So many of the people somebody has played with are kept. */
+const MATES = 12;
+/** The most matches first. Nobody plays with themselves, and nobody comes twice. */
+function matesIn(v: unknown, self: string): Mate[] | undefined {
+  if (!Array.isArray(v)) return undefined;
+  const most = new Map<string, number>();
+  for (const x of v as unknown[]) {
+    if (!isObject(x) || typeof x.id !== 'string' || !ID.test(x.id) || x.id === self) continue;
+    const times = Math.round(between(x.times, 0, 1e6) ?? 0);
+    if (times > 0) most.set(x.id, Math.max(times, most.get(x.id) ?? 0));
+  }
+  return [...most].map(([id, times]) => ({ id, times })).sort((a, b) => b.times - a.times).slice(0, MATES);
+}
+
 /** Without what is not there: a field that is `undefined` would hide what is drawn. */
 const tidy = (o: Loose): Loose => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined));
 
@@ -80,7 +94,7 @@ function personIn(v: unknown): Known | null {
     ...tidy({
       level: between(v.level, LEVELS.best, LEVELS.worst), woman, leftHanded: flag(v.leftHanded), side: v.side === 'left' || v.side === 'right' ? v.side : undefined,
       club: text(v.club, 60), line: text(v.line, 120), partner: typeof v.partner === 'string' && ID.test(v.partner) ? v.partner : undefined,
-      traits: traitsIn(v.traits), stats: statsIn(v.stats), body: bodyIn(v.body),
+      mates: matesIn(v.mates, v.id), traits: traitsIn(v.traits), stats: statsIn(v.stats), body: bodyIn(v.body),
       twoHanded: flag(v.twoHanded), formation: v.formation === 'normal' ? 'normal' : undefined, outfit: OUTFITS.find((o) => o.id === v.outfit)?.id,
       // Read again every time: the game may have learnt new words since.
       said, ...(said ? described(said, { id: v.id, rating, woman }) : {}),

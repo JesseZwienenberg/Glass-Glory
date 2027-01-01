@@ -91,16 +91,6 @@
 .player-card .who small { flex: none; }
 .player-card .who svg { flex: none; }
 .player-card small { color: var(--soft); font-size: 16px; }
-/* Somebody else on court: a long list, so every line is as low as a thumb allows. */
-.picker { display: grid; gap: 3px; }
-.picker :is(.ways, input) { margin-bottom: 5px; }
-.slip .picker input { min-height: 48px; font-size: 20px; }
-.picker .ways [aria-pressed='true'] { background: var(--text); color: #0b1a38; }
-.pick { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 54px; padding: 6px 12px; background: var(--raised); font-size: 20px; line-height: 1.1; text-align: left; }
-.pick span { flex: 1; min-width: 0; }
-.pick strong, .pick small { display: block; }
-.pick small { color: var(--soft); font-size: 16px; }
-.pick svg { flex: none; }
 .trait-choice { display: grid; gap: 3px; margin-top: 6px; }
 .trait-choice button { width: 100%; padding: 8px 12px 9px; background: var(--raised); text-align: left; line-height: 1.15; }
 .trait-choice strong { display: block; font-size: 20px; }

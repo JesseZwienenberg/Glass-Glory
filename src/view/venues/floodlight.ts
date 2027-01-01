@@ -35,9 +35,11 @@ export function floodlight(): Venue {
 
   // Stand, crowd, boards and the lit bar behind them.
   const stepMat = world(new THREE.MeshStandardMaterial({ color: '#0e1930', roughness: 0.9 }));
-  // Every row has a bench on its step.
+  // Every row has a bench on its step, on legs.
   const step = (r: number): number => 0.245 + r * 0.5;
-  place.solid(new THREE.Mesh(mergeGeometries([0, 1, 2, 3].flatMap((r) => [box(0, 0.12 + r * 0.25, -13.2 - r * 0.95, 19, 0.25 + r * 0.5, 0.95), box(0, step(r) + 0.4, -13.46 - r * 0.95, 18.6, 0.05, 0.3)])), stepMat), 'hard', -13);
+  place.solid(new THREE.Mesh(mergeGeometries([0, 1, 2, 3].flatMap((r) => [
+    box(0, 0.12 + r * 0.25, -13.2 - r * 0.95, 19, 0.25 + r * 0.5, 0.95), box(0, step(r) + 0.4, -13.46 - r * 0.95, 18.6, 0.05, 0.3),
+    ...[-9, -6.75, -4.5, -2.25, 0, 2.25, 4.5, 6.75, 9].map((x) => box(x, step(r) + 0.18, -13.46 - r * 0.95, 0.07, 0.4, 0.24))])), stepMat), 'hard', -13);
   const coats = ['#24385f', '#1b2a4a', '#3a4d78', '#5b2b2b', '#6f7f9f', '#2c4a63', '#a34a34', '#cfd7e6'];
   people(place, seats().map(({ x, row, turn }) => ({ x, y: step(row), z: -13.44 - row * 0.95, turn, seat: 0.425 })), coats);
   const board = canvasTexture(2048, 128, (c) => {
@@ -100,6 +102,8 @@ export function floodlight(): Venue {
   // The other end: a terrace with high tables and a few steps to sit on, under the scoreboard on the wall of the changing rooms.
   const lit = new Props();
   const glow = new Props();
+  // The wall under the windows of the bar, which a high camera sees behind the stand.
+  lit.box(0, 0.85, -20.1, 30, 1.7, 0.2, '#081226');
   lit.box(0, 4, 19, 34, 8, 0.3, '#0f1d38', (_x, y) => 1.25 - 0.09 * y).box(0, 8.1, 18.9, 34.4, 0.24, 0.7, '#1b2f57');
   for (const x of [-13.5, -10.5, 10.5, 13.5]) {
     glow.add(new THREE.PlaneGeometry(1.7, 2.7).rotateY(Math.PI).translate(x, 1.36, 18.82), '#ffbf74', (_x, y) => 0.45 + 0.2 * y, 0.95);

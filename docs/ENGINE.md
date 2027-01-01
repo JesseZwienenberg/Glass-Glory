@@ -678,7 +678,7 @@ Computer players don't count with it when they choose. That was tried, with what
 | Strokes in a point | 8.0 / 8.7 / 9.8 | 7.6 / 8.8 / 9.7 | 6.9 / 8.8 / 9.7 | 6.3 / 7.9 / 8.3 |
 | The server's pair wins | 70 / 69 / 68 | 66 / 66 / 65 | 66 / 66 / 64 | 63 / 62 / 62 |
 
-So the pressure pays as it did, one ball later: after a strong volley the pair at the net wins 78 points in 100 (78) and after the third in a row 81 (83), and it gets an easy smash or tap out 43 times in 100 then (35). One level better wins 59 to 65 points in 100 (59 to 64). By `Rules.Surer` that is 61 to 67, and 53 points in 100 at level 0 end with a smash out of the court or home (48).
+So the pressure pays as it did, one ball later: after a strong volley the pair at the net wins 78 points in 100 (78) and after the third in a row 81 (83), and it gets an easy smash or tap out 43 times in 100 then (35). One level better wins 59 to 65 points in 100 (59 to 64). By `Rules.Surer` that is 62 to 67, and 53 points in 100 at level 0 end with a smash out of the court or home (48).
 
 On the screen the chance to land in counts these balls, and "Safe" doesn't. When there is nothing else to warn of, the panel says that it is a difficult ball that may come back high or short, or only high for a volley.
 
@@ -698,7 +698,7 @@ On the screen the chance to land in counts these balls, and "Safe" doesn't. When
 
 In that third row it was mostly a lob that made the ring so big: when the others could volley the plain volley at ease, `startChoice` in `src/match/read.ts` put a lob ready, also where that could land anywhere. Now a lob out of the air only stands ready when its ring is small enough (`ANYWHERE`).
 
-A strong volley still wins: the first one 74 points in 100 (75), the second in a row 76 (78), the third 77 to 79 (79) and later ones 80 (84). With what stands ready whole points by hand are won 43 in 100 times at level 0 (43), and going for it still doesn't pay: a hard ball from the back hit at the line with everything in it wins 18 points in 100 and a safe one 27, off the glass that is 19 and 25, and for a volley 38 and 47.
+A strong volley still wins: the first one 74 points in 100 (75), the second in a row 76 (78), the third 77 to 79 (79) and later ones 80 (84). With what stands ready whole points by hand are won 43 in 100 times at level 0 (43), and going for it still doesn't pay: a hard ball from the back hit at the line with everything in it wins 19 points in 100 and a safe one 28, off the glass that is 15 and 23, and for a volley 35 and 47.
 
 **A volley stays a volley** (Jesse: "they were kind of looking like lobs instead of volleys. Like that should not happen. A volley should not become a lob. It should maybe go a bit higher over the net, but not like a lob"; `CALM.volley`, `Contact.tops`), at every level. Being late, a low ball and bad luck each added height, and a miss could become a short lob as well, so at level 0 4 in 100 volleys went up higher than 3.3 metres, one even to 9. Now a volley goes at most a metre higher over the net than it was meant, none is meant to get above 2.7 metres, or above 0.8 over the racket for one that is hit up there (one that goes wrong can get 0.4 higher, and a soft one goes a bit faster when it would get too high), and one that would have been a miss comes back as a volley.
 
