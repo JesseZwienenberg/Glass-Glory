@@ -3,7 +3,7 @@
  *
  *   node tools/pros.ts --sheet [name]            every stat of everybody (or of one of them); what was set by hand has a *
  *   node tools/pros.ts <points> [part]           points between professionals, mixed with people of a known level without anything special, one line per four people
- *   node tools/pros.ts --fit <files...>          at which level somebody plays, at which they should, and the new `fit`
+ *   node tools/pros.ts --fit <files...>          how many points in a hundred somebody is better than they should be, and the new `fit`. Do it two or three times
  *   node tools/pros.ts --pairs <matches> [part] [name]   whole matches between the pairs that really play together, or only those of the pair with this name in it
  *
  * 120,000 points say it to about a point in a hundred, and take ten minutes on two cores. Whole matches between the pairs say more
@@ -22,6 +22,10 @@ import { Rng, hash } from '../src/sim/rng.ts';
 import type { SimPair, SimPlayer } from '../src/sim/types.ts';
 
 const EACH = 40;
+/** So many points in a hundred a level is worth, below 0 and above it. */
+const STEP = { below: 2.5, above: 6 };
+/** Further than this it changes nothing any more. */
+const LIMIT = 5;
 /** How many of the four are somebody of a known level, and between which levels. */
 const PLAIN = 0.4;
 const [LOW, HIGH] = [-1.7, 0.2];
@@ -128,17 +132,12 @@ function fit(files: string[]): void {
   const [one, two] = [out[0]!, out[1]!];
   const worth = (level: number): number => one * level + two * level * level;
   console.log(`somebody of level -1 wins ${worth(-1).toFixed(1)} points more out of a hundred than one of level 0, one of level -1.35 ${worth(-1.35).toFixed(1)}`);
-  /** The level at which somebody without anything special is as strong. */
-  const levelOf = (strength: number): number => {
-    let best = 0;
-    for (let l = -3; l <= 1.5; l += 0.01) if (Math.abs(worth(l) - strength) < Math.abs(worth(best) - strength)) best = l;
-    return best;
-  };
   for (const [i, k] of PROFESSIONALS.entries()) {
-    const now = levelOf(out[i + 3]!);
-    const goal = goalOf(k);
-    const more = Math.round(100 * ((PRO_FITS[k.id] ?? 0) + goal - now)) / 100;
-    console.log(`#${k.rank} ${k.id.slice(4).padEnd(20)} should ${goal.toFixed(2)} plays ${now.toFixed(2)} (${(out[i + 3]! - worth(goal)).toFixed(1)} points, ${seen[i + 3]! * EACH} played)  fit: ${more}`);
+    // A step in points and not in levels: far below 0 a level is worth next to nothing, and a measurement that is off by a point would say anything there.
+    const over = out[i + 3]! - worth(goalOf(k));
+    const step = over / (k.level! + over / STEP.below > 0 ? STEP.above : STEP.below);
+    const more = Math.round(100 * Math.max(-LIMIT, Math.min(LIMIT, (PRO_FITS[k.id] ?? 0) + step))) / 100;
+    console.log(`#${k.rank} ${k.id.slice(4).padEnd(20)} ${over.toFixed(1)} points too good (${seen[i + 3]! * EACH} played)  fit: ${more}`);
   }
 }
 
