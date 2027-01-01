@@ -115,7 +115,8 @@ describe.each(places)('$id', ({ venue }) => {
         expect(sees(things, new THREE.Vector3(ax, az, -ay), new THREE.Vector3(bx, bz, -by))).toBeNull();
       }
     }
-    expect(hits).toBeGreaterThan(15);
+    // So that there was something to look at. In the open air, without benches beside the court, three out of four balls meet nothing.
+    expect(hits).toBeGreaterThan(10);
   });
 
   test('is the same place after a change of ends, turned around', () => {

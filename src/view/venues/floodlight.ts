@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { box, canvasTexture, seats } from '../court.ts';
 import { world } from '../fx.ts';
-import { benches, fairyLights, floor, halos, lettering, onlyDirect, palm, people, Place, Props, sign, steps, turfTexture } from './kit.ts';
+import { fairyLights, floor, halos, lettering, onlyDirect, palm, people, Place, Props, sign, steps, turfTexture } from './kit.ts';
 import { nextDoor } from './next-door.ts';
 import type { Watcher } from '../watchers.ts';
 import type { Venue } from './venue.ts';
@@ -126,8 +126,6 @@ export function floodlight(): Venue {
   palm(lit, 9.4, 13.2, 2.1, 5);
   palm(lit, 0.3, 14.6, 2, 9);
   palm(lit, -9.6, 13, 2.2, 15);
-  // Benches for the players, where the net is.
-  benches(lit, '#2a4377', '#0d1830');
   // Neighbouring courts, glowing further off.
   const screens = nextDoor(place, lit, glow, [-17, 17].map((x) => ({ x, z: -3, strength: 1 })), { turf: '#10378f', steel: '#16213a', wire: '#33415f', glass: '#a9cbff' });
   lit.lit(place);
