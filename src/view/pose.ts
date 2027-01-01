@@ -71,6 +71,10 @@ function steady(was: N3 | null, to: THREE.Vector3, axis: THREE.Vector3, most: nu
   return to.normalize().toArray();
 }
 
+/** How far a racket is turned from the way back to the wrist, in radians: the fingers go around the handle at 122 degrees (`tools/bodies/grip.py`), and it hardly moves in them. */
+const HELD = [2.01, 2.25] as const;
+/** How far a wrist bends without any trouble, and how far at the most, in radians. */
+const WRIST = { easy: 0.7, most: 1.05 } as const;
 /** Metres along the racket, from the hand, where its face is; and how much room the back and both legs need for it, to both sides and to the front or `up`. */
 const FACE = [0.16, 0.24, 0.32, 0.4] as const;
 /** How far a racket points down before it turns flat beside the leg, and how much further until it is. */
@@ -361,7 +365,7 @@ function keyOf(m: Moment, { s, hipY, shoulderY, upper, fore, fist, rest }: Dims,
   const [wrist, elbow] = arm('shoulderR', m.upR, m.foreR, ELBOW);
   // From the wrist to the middle of the hand that holds the racket: as much along the forearm as a wrist allows.
   const d = fk.d.set(...m.racket);
-  const angle = clamp(Math.acos(clamp(fk.fore.dot(d), -1, 1)), 0.39, 1.39);
+  const angle = clamp(Math.acos(clamp(fk.fore.dot(d), -1, 1)), Math.PI - HELD[1], Math.PI - HELD[0]);
   const side = fk.to.copy(fk.fore).addScaledVector(d, -fk.fore.dot(d)).normalize();
   wrist.addScaledVector(d, Math.cos(angle) * fist).addScaledVector(side, Math.sin(angle) * fist);
   return {
@@ -1344,7 +1348,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
     if (pumpR > 0) j.pole.normalize().lerp(j.swayR, pumpR);
   }
   j.fist.copy(j.handR);
-  let wrist = wristOf(j.fist, j.shR, j.pole, D.fist, j.handR, [1.75, 2.75], p.holds[3]!);
+  let wrist = wristOf(j.fist, j.shR, j.pole, D.fist, j.handR, HELD, p.holds[3]!);
   // What the arm is still short of a ball, the whole body goes further: a hop for a high one, the knees for a low one.
   let spare = 0;
   for (let i = 0; i < 7 && missed.much > 0; i++) {
@@ -1373,7 +1377,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
     hop += Math.max(0, d.y);
     trunk();
     shoulderOf(-1, j.fist, j.shR);
-    wrist = wristOf(j.fist, j.shR, j.pole, D.fist, j.handR, [1.75, 2.75], p.holds[3]!);
+    wrist = wristOf(j.fist, j.shR, j.pole, D.fist, j.handR, HELD, p.holds[3]!);
   }
   if (asks) return went;
   p.holds[3] = wrist;
@@ -1402,6 +1406,18 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
   }
   p.holds[1] = steady(p.holds[1]!, j.pole, tmp.a.subVectors(j.handR, j.shR), most);
   reach(j.shR, j.handR, D.upper, D.fore, j.pole, j.elR);
+  {
+    // No wrist bends any further than it can: the racket turns back with the hand. Only on the ball it is as the stroke wants it.
+    const fore = tmp.a.subVectors(j.handR, j.elR).normalize();
+    const hand = tmp.b.copy(wanted).negate().normalize();
+    const bends = Math.acos(clamp(fore.dot(hand), -1, 1));
+    const much = bends - WRIST.easy;
+    const axis = tmp.d.crossVectors(hand, fore);
+    if (much > 0 && axis.lengthSq() > 1e-8) {
+      const back = (much - (WRIST.most - WRIST.easy) * Math.tanh(much / (WRIST.most - WRIST.easy))) * (1 - near);
+      for (const v of [wanted, j.dir]) v.applyAxisAngle(axis.normalize(), back);
+    }
+  }
   j.fist.copy(j.handR).sub(wanted);
   const handle = orient(M(), j.handR, wanted, j.dir);
   arm(-1, j.shR, j.elR, j.handR, looseR, handle, 1);
