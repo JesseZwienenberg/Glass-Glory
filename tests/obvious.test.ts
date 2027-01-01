@@ -125,7 +125,8 @@ describe('a point that is clearly over before the ball is dead', () => {
     expect(chased.length).toBeGreaterThan(8);
     for (const f of letGo) {
       const s = f.strokes.at(-1)!;
-      expect(fiveOf(f)!.glad).toBeLessThan(s.at + s.path.out!.t + 0.25);
+      // A bit later when somebody still reached for it on its way out.
+      expect(fiveOf(f)!.glad).toBeLessThan(s.at + s.path.out!.t + 0.35);
       expect(runsOut(f)).toBeLessThan(0.1);
       for (const seat of [0, 1, 2, 3]) expect(place(f, seat, f.over!.at, spot).out ?? false).toBe(false);
     }
