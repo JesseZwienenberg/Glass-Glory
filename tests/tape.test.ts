@@ -120,7 +120,8 @@ describe('in a match', () => {
   test('one or two in a hundred balls do it, and most of those go over', () => {
     clipped.forEach((list, k) => {
       const often = list.length / strokes[k]!.length;
-      expect(often).toBeGreaterThan(0.007);
+      // It is 0.8 to 0.9 in a hundred, and with about forty of them chance alone makes it 0.6 to 1.1.
+      expect(often).toBeGreaterThan(0.005);
       expect(often).toBeLessThan(0.02);
     });
     // All levels together: at one of them it is only about ten balls that fall back.
