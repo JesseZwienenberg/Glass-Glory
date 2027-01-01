@@ -21,6 +21,7 @@ export const SHOT_TEXT: Record<Shot, { name: string; note: string; verb: string 
   rulo: { name: 'Rulo', note: 'Spins into the side fence', verb: 'hit a rulo' },
   sidewall: { name: 'Side wall boast', note: 'Off your own side glass', verb: 'played it off the side glass' },
   tweener: { name: 'Between the legs', note: 'With flair, for a ball past you', verb: 'hit it between the legs' },
+  front: { name: 'Front tweener', note: 'With flair, for a ball at your feet', verb: 'hit it between the legs' },
   tapout: { name: 'Tap out', note: 'Straight down, and out over the side', verb: 'tapped it out' },
   touch: { name: 'Just touch it', note: 'You barely reach it: hope it lands in', verb: 'only just touched it' },
   hook: { name: 'Into their net', note: 'Let it pass the net and reach over', verb: 'reached over the net' },
@@ -47,7 +48,7 @@ export const HARD_OR_DROP = 'Hard, or soft as a drop shot';
 /** When one of them stands ready for a ball into their net. */
 export const waitsText = (name: string): string => `${name} waits for it at the net.`;
 /** For the ones that are not called after what they are. */
-const NOUNS: Partial<Record<Shot, string>> = { touch: 'touch', hook: 'reach over the net' };
+const NOUNS: Partial<Record<Shot, string>> = { touch: 'touch', hook: 'reach over the net', tweener: 'shot between the legs' };
 /** The same in the middle of a sentence. */
 export const shotNoun = (shot: Shot, contact: ContactKind): string => (contact === Kind.Outside && OUTSIDE_TEXT[shot]?.noun) || NOUNS[shot] || SHOT_TEXT[shot].name.toLowerCase();
 
@@ -69,6 +70,7 @@ export const DROP_TEXT = 'Hardly any: with slice and aimed short it is a drop sh
 /** What more power does when something keeps the ball soft all the same. */
 export const SOFT_TEXT = {
   reach: 'At full stretch it stays soft.',
+  dive: 'In a dive it stays soft.',
   hurry: 'Without the time to swing it stays soft.',
   /** From so low that the net decides how fast it can go. */
   low: 'Below the net it has to go up first, so it stays soft.',

@@ -29,6 +29,7 @@ export const PRESSED = 0.5;
 export const RAN = 0.35;
 /** What makes this ball hard to keep low, the worst first. */
 function whyOf(c: Contact): string {
+  if (c.dive > 0) return 'you only get to it with a dive';
   if (c.lunge > 0) return 'you only just get under it';
   if (c.reflex > 0.5) return 'there is no time to swing';
   if (c.pinned > PINNED) return 'it is low, right at your glass';

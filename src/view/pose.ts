@@ -5,16 +5,18 @@
  */
 import * as THREE from 'three';
 import { GATE, HALF_LENGTH, HALF_WIDTH, netHeight } from '../sim/court.ts';
-import { STRADDLES, astride, givesWay, straddles, type Parts } from './dodge.ts';
+import { diveSteps, plunging } from './dive.ts';
+import { OVER_IT, STRADDLES, astride, givesWay, straddles, type Parts } from './dodge.ts';
 import { goesAround, moveFeet, type Coming, type Dancing, type Hip, type Place } from './feet.ts';
 import { B, holds, inside, orient, other, type Dims, type Figure, type Joints } from './figure.ts';
 import type { Grip } from './handing.ts';
 import type { Technique } from './pickup.ts';
 import { farTo, lungeSteps, lungeSwing, lungeWay } from './lunge.ts';
 import { ACTS, type Act } from './manner.ts';
-import { ABOVE, AWAY, COILED, WAITS, waitsFor, DOWN, OVER, CARRIED, CARRY, NECK, RAISED, READY, RELAXED, SET, SHORT, SLUMP, SPIN, SPLIT_FROM, SPLIT_TOP, SWINGS, TOGETHER, UP, JUMPS_UP, downTo, further, jumpsOn, meets, springs, tapOn, TAP_LASTS, upTo, type Cue, type Key, type N3, type Puppet, type Waits, type Reaching, type Sides, type Swing, type SwingKind, type Swinging } from './motion.ts';
+import { ABOVE, AWAY, COILED, WAITS, waitsFor, DOWN, OVER, CARRIED, CARRY, NECK, RAISED, READY, RELAXED, SET, SHORT, SLUMP, SPIN, SPLIT_FROM, SPLIT_TOP, SWINGS, TOGETHER, UP, JUMPS_UP, downTo, further, jumpsOn, meets, springs, stanceFor, tapOn, TAP_LASTS, upTo, type Cue, type Key, type N3, type Puppet, type Waits, type Reaching, type Sides, type Swing, type SwingKind, type Swinging } from './motion.ts';
 import { clapAt, fistAt } from './five.ts';
 import { CHOPPED, chopFor, hurried, hurryFor, punchFor, punches, volleyOf } from './punch.ts';
+import { TAPPED, giveAt } from './netting.ts';
 import { baseYaw, mix, smooth, wrap, type P2, type P3 } from './space.ts';
 import { ALERT, PRO, SERVER, dip } from './strokes.ts';
 import { LASTS, goingOf, momentOf, muchOf, paceOf, startOf, type Going, type Landing, type Moment } from './take.ts';
@@ -202,6 +204,9 @@ const JUMPED = 1;
 /** How far the tip of a racket is from the hand, in times the way to its middle, and metres that it stays away from the net before that. */
 const TIP = 1.75;
 const NET_ROOM = 0.11;
+/** Seconds after that tap until the racket is surely out of the net, and metres between the net and the middle of a racket that lies against it. */
+const OUT_OF_NET = 0.5;
+const IN_FRONT = 0.065;
 /**
  * The free hand on the racket: how far from the other one its palm is, in metres, with the fingers across and with the fingers up (`further`), how far up they point, in
  * radians from across, how far the hand leans to the face, half of how thick a racket and a hand are together, and how far the tips are from the palm. From how far to
@@ -291,6 +296,23 @@ const HAS = { stop: 0.4, go: 0.7 } as const;
 const SPARES = 0.7;
 /** How far a leg goes down for every metre that it is long when its knee begins to go under it. */
 const LEVEL = 0.6;
+/** How high a knee and an elbow are that are on the floor, in metres for somebody of 1.8 m. */
+const KNEELS = 0.055;
+const LEANS = 0.04;
+/** Keeps a knee or an elbow between `from` and `to` out of the floor, `least` metres up: it goes out to its own side as far as it has to. Changes `pole` and `mid` when that is so. */
+function offFloor(from: THREE.Vector3, to: THREE.Vector3, upper: number, lower: number, pole: THREE.Vector3, mid: THREE.Vector3, least: number, side: number): boolean {
+  if (mid.y >= least) return false;
+  const d = new THREE.Vector3().subVectors(to, from).normalize();
+  const off = new THREE.Vector3().subVectors(mid, from);
+  const k = off.dot(d);
+  off.addScaledVector(d, -k);
+  const up = new THREE.Vector3(0, 1, 0).addScaledVector(d, -d.y).normalize();
+  const c = clamp((least - from.y - k * d.y) / Math.max(0.01, off.length() * up.y), -1, 1);
+  pole.crossVectors(up, d);
+  pole.multiplyScalar((pole.x < 0 ? -side : side) * Math.sqrt(1 - c * c)).addScaledVector(up, c);
+  reach(from, to, upper, lower, pole, mid);
+  return true;
+}
 /** How far the upper lids hang, and how far they turn to close the eyes. */
 const LIDS = 0.06;
 const SHUT = 0.55;
@@ -577,7 +599,7 @@ const FADES = 25;
 function foresee(f: Figure, p: Puppet, a: Cue): void {
   p.goes = p.goes.filter((g) => Math.abs(a.t - g.t) < GOES && a.swings.some((s) => Math.abs(s.t - g.t) < 0.1));
   for (const s of a.swings) {
-    if (!s.stands || Math.abs(a.t - s.t) > GOES) continue;
+    if (!s.stands || s.dive || Math.abs(a.t - s.t) > GOES) continue;
     let going = p.goes.find((g) => Math.abs(g.t - s.t) < 0.1);
     const is = [s.kind, s.take, s.t, s.at.x, s.at.y, s.at.z, s.stands.x, s.stands.z, p.aways.leans(s.t, LOOKS.every)].map((x) => (typeof x === 'number' ? x.toFixed(2) : x)).join();
     if (!going || (going.for !== is && a.t < s.t)) {
@@ -712,6 +734,8 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
   /** The hit before this one. */
   let earlier = -Infinity;
   for (const s of a.swings) {
+    // What a dive looks like is all in `dive.ts`.
+    if (s.dive) continue;
     const u = t - s.t;
     const name = `${s.kind}${s.t.toFixed(2)}`;
     // In a quick exchange the next stroke waits until this one is through the ball.
@@ -1084,6 +1108,25 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
   ));
   rot.spine.makeRotationFromQuaternion(tmp.q.setFromRotationMatrix(rot.pelvis).slerp(tmp.r.setFromRotationMatrix(rot.chest), 0.5));
 
+  // Whoever throws themselves at a ball does nothing else. All of that lies along the way of the dive, however the body was turned for it.
+  const thrown = a.swings.find((s) => s.dive && Math.abs(t - s.t) < 2);
+  const [wayX, wayZ] = thrown ? toLocal(thrown.dive!.to.x, thrown.dive!.to.z) : [0, 1];
+  const plunge = thrown ? plunging(thrown.dive!, thrown.at.y, t - thrown.t, (a.x - thrown.at.x) * thrown.dive!.to.x + (a.z - thrown.at.z) * thrown.dive!.to.z, { s: D.s, arm: (D.upper + D.fore) * 0.985 + D.fist + D.sweet, back: D.shoulderY - D.hipY }) : null;
+  const flies = plunge?.much ?? 0;
+  /** From there to the body. Once they are up it turns along with them, and only the feet stay where they are. */
+  const lies = Math.atan2(wayX, wayZ);
+  const lying = M().makeRotationY(lies * (thrown ? 1 - smooth((t - thrown.t - 1.2) / 0.15) : 1));
+  const onFloor = M().makeRotationY(lies);
+  const thereAt = (at: P3, out: THREE.Vector3): THREE.Vector3 => out.set(at.x, at.y, at.z).applyMatrix4(lying);
+  if (plunge && flies > 0) {
+    for (const [r, over, rolls] of [[rot.pelvis, plunge.pelvis, 0.4 * plunge.rolls], [rot.chest, plunge.chest, plunge.rolls]] as const) {
+      const to = tmp.q.setFromRotationMatrix(tmp.m.copy(lying).multiply(M().makeRotationX(over)).multiply(M().makeRotationY(rolls)));
+      r.makeRotationFromQuaternion(tmp.r.setFromRotationMatrix(r).slerp(to, flies));
+    }
+    rot.spine.makeRotationFromQuaternion(tmp.q.setFromRotationMatrix(rot.pelvis).slerp(tmp.r.setFromRotationMatrix(rot.chest), 0.5));
+    j.hips.lerp(tmp.a.set(0, plunge.hips, plunge.ahead).applyMatrix4(lying), flies);
+  }
+
   const set = (bone: number, m: THREE.Matrix4): void => {
     if (p.left) flip(m);
     f.bones[p.left ? other(bone) : bone]!.matrixWorld.multiplyMatrices(rot.root, m);
@@ -1109,9 +1152,9 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
     const [lx, lz] = toLocal(x, z);
     return p.aways.of(part, t, LOOKS.every, tmp.c.set(lx, y, lz), out);
   };
-  if (!asks) {
+  if (!asks && flies < 1) {
     for (const g of p.goes) {
-      const k = smooth(1 - Math.abs(t - g.t) / GOES);
+      const k = smooth(1 - Math.abs(t - g.t) / GOES) * (1 - flies);
       hips.add(tmp.a.copy(g.hips as THREE.Vector3).multiplyScalar(k));
       hop += Math.max(0, g.hips.y * k);
       bow(tmp.b.copy(g.back as THREE.Vector3).multiplyScalar(k));
@@ -1225,6 +1268,30 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
     const short = scoops * (hand.distanceTo(shoulder) - (D.upper + D.fore) * 0.985 - D.fist * 0.7) + (1 - scoops) * (scoops > 0 ? 0 : hand.distanceTo(shoulder) - (D.upper + D.fore) * 0.985);
     p.further = clamp(p.further + short * (1 - Math.exp(-FURTHER_DOWN.quick * p.dt)), 0, 0.5);
   } else p.further = 0;
+  if (plunge && flies > 0) {
+    j.handR.lerp(thereAt(plunge.r, tmp.a), flies);
+    j.handL.lerp(thereAt(plunge.l, tmp.a), flies);
+    tmp.q.setFromUnitVectors(j.dir.normalize(), thereAt(plunge.d, tmp.a).normalize());
+    j.dir.applyQuaternion(tmp.r.identity().slerp(tmp.q, flies));
+    if (plunge.hits > 0) {
+      // At the hit arm and racket are one line from the shoulder to the ball, and what they are short the whole body flies further.
+      const ball = V(...local(thrown!.at)).add(tmp.a.set(0, 0, plunge.goes).applyMatrix4(lying));
+      const arm = (D.upper + D.fore) * 0.985 + D.fist;
+      for (let i = 0; i < 5; i++) {
+        shoulderOf(-1, ball, j.shR);
+        const d = tmp.b.subVectors(ball, j.shR);
+        const short = d.length() - arm - D.sweet;
+        d.normalize();
+        if (i === 4) {
+          j.dir.lerp(d, plunge.hits).normalize();
+          j.handR.lerp(tmp.a.copy(ball).addScaledVector(j.dir, -D.sweet), plunge.hits);
+        } else if (short > 0.001) {
+          hips.addScaledVector(d, short * plunge.hits);
+          trunk();
+        }
+      }
+    }
+  }
   shoulderOf(-1, j.handR, j.shR);
   if (grab > 0.01) {
     const d = tmp.c.set(gx, p.to.y, gz).sub(j.shR);
@@ -1279,7 +1346,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
   /** On its way from one side to the other the racket goes around in front of the body and over the legs, and not through them. */
   const clears = (h: THREE.Vector3): void => {
     // Between or behind the legs it has to go for some tricks.
-    const free = a.swings.reduce((least, s) => (s.trick ? Math.min(least, smooth(Math.abs(t - s.t) - 0.5)) : least), giving);
+    const free = (1 - flies) * a.swings.reduce((least, s) => (s.trick ? Math.min(least, smooth(Math.abs(t - s.t) - 0.5)) : least), giving);
     const [moved, front] = [V(), V(0, 0, 1).applyMatrix4(rot.pelvis).setY(0).normalize()];
     for (const [i, { wide, deep, up }] of ROOM.entries()) {
       const [from, to] = i ? [joint(i > 1 ? 'hipR' : 'hipL', V()).sub(middle).applyMatrix4(rot.pelvis).add(hips), V(...p.knees[i - 1]!)] : [hips, chestAt];
@@ -1445,6 +1512,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
     j.pole.set(...(key.elbow ?? ELBOW)).add(tmp.a.set(0, 0.75 * over, -0.2 * over)).applyMatrix4(tmp.m.copy(rot.chest));
     if (pumpR > 0) j.pole.normalize().lerp(j.swayR, pumpR);
   }
+  if (flies > 0) j.pole.normalize().lerp(tmp.a.set(-1, 0.35, -0.35).applyMatrix4(lying), flies);
   j.fist.copy(j.handR);
   let wrist = wristOf(j.fist, j.shR, j.pole, D.fist, j.handR, HELD, p.holds[3]!);
   // What they went further a moment ago goes away bit by bit, also right after the hit.
@@ -1514,8 +1582,25 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
     j.handR.x += x;
     j.handR.z += z;
   }
+  // And after it they don't push it on through the net when they come running: no further than that gives.
+  const tapped = a.swings.find((s) => s.kind === 'tap' && t >= s.t && t < s.t + OUT_OF_NET);
+  if (tapped) {
+    const side = Math.sign(tapped.at.z);
+    const dent = { x: tapped.at.x, y: tapped.at.y, speed: TAPPED, side, age: t - tapped.t };
+    let back = 0;
+    for (const far of [1, TIP]) {
+      const p = tmp.a.copy(j.handR).addScaledVector(j.dir, D.sweet * far);
+      const [x, z] = toWorld(p.x, p.z);
+      back = Math.max(back, IN_FRONT + (giveAt(dent, x + a.x, p.y) - z - a.z) * side);
+    }
+    const [x, z] = toLocal(0, side * back * smooth((t - tapped.t) / 0.05) * (1 - smooth((t - tapped.t - OUT_OF_NET + 0.1) / 0.1)));
+    j.handR.x += x;
+    j.handR.z += z;
+  }
+  if (flies > 0) j.handR.y = Math.max(j.handR.y, LEANS * D.s + Math.max(0, wanted.y));
   p.holds[1] = steady(p.holds[1]!, j.pole, tmp.a.subVectors(j.handR, j.shR), most);
   reach(j.shR, j.handR, D.upper, D.fore, j.pole, j.elR);
+  if (flies > 0) offFloor(j.shR, j.handR, D.upper, D.fore, j.pole, j.elR, LEANS * D.s, -1);
   {
     // No wrist bends any further than it can: the racket turns back with the hand. Only on the ball it is as the stroke wants it.
     const fore = tmp.a.subVectors(j.handR, j.elR).normalize();
@@ -1537,6 +1622,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
   if (act?.face) j.front.lerp(tmp.a.set(...act.face).applyMatrix4(rot.chest), passes);
   if (act?.roll) j.front.applyAxisAngle(j.dir, act.roll);
   if (key.flat) j.front.lerp(tmp.a.set(0, 1, 0), key.flat);
+  if (plunge && flies > 0) j.front.lerp(tmp.a.set(0, 1, 0), plunge.flat * flies);
   if (lifts && scoops > 0) {
     const [x, z] = toLocal(lifts.face.x, lifts.face.z);
     const face = tmp.a.set(x, lifts.face.y, z);
@@ -1559,6 +1645,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
   rot.head.makeRotationFromEuler(euler.set(
     p.nod * (1 - slump) + CLAP.nods * slap.nod + stoops.nod * stoop + Math.max(slump * 0.5, HANGS_HEAD * p.tired * carry) + mien.sway.pitch + (act?.nod ?? 0) * passes, ly + mien.sway.yaw + (act?.look ?? 0) * passes, mien.sway.roll - (act?.tilt ?? 0) * passes, 'YXZ',
   ));
+  if (plunge && flies > 0) rot.head.makeRotationFromQuaternion(tmp.q.setFromRotationMatrix(rot.head).slerp(tmp.r.setFromRotationMatrix(tmp.m.copy(lying).multiply(M().makeRotationX(plunge.nods))), flies));
   rot.neck.makeRotationFromQuaternion(tmp.q.setFromRotationMatrix(rot.chest).slerp(tmp.r.setFromRotationMatrix(rot.head), 0.5));
   put(B.neck, neck, rot.neck);
   put(B.head, next('head', 'neck', rot.neck, neck, head), rot.head);
@@ -1580,15 +1667,17 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
   if (fist > 0) j.pole.normalize().lerp(FIST.elbow, fist);
   if (clap > 0) j.pole.normalize().lerp(CLAP.elbow, clap);
   if (pumpL > 0) j.pole.normalize().lerp(j.swayL, pumpL);
+  if (flies > 0) j.pole.normalize().lerp(tmp.a.set(1, 0.35, -0.35).applyMatrix4(lying), flies);
   const aim = key.aim ?? 0;
-  if (aim > 0.01) {
+  if (aim > 0.01 && flies === 0) {
     // The free hand points at the ball, as long as that is in front of them or above.
     const [bx, bz] = toLocal(a.ball.x - a.x, a.ball.z - a.z);
     const d = tmp.a.set(bx, a.ball.y, Math.max(0.05, bz)).sub(j.shL);
     d.y = Math.max(d.y, 0.35 * Math.hypot(d.x, d.z));
     j.handL.lerp(tmp.b.copy(j.shL).addScaledVector(d.normalize(), (D.upper + D.fore) * 0.96), aim);
   }
-  if (hold > 0.01) {
+  const helps = hold * (1 - flies);
+  if (helps > 0.01) {
     // It lies against the face on the side where its arm comes from, on the fingers, with the palm a little off it.
     const face = racket.clone().addScaledVector(j.dir, -racket.dot(j.dir)).normalize();
     const side = V().crossVectors(j.dir, face);
@@ -1651,7 +1740,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
     } else p.cradle = { way, at: [spot.x, spot.y, spot.z], by: [0, 0, 0], turn: [turns.x, turns.y, turns.z, turns.w], spin: [0, 0, 0] };
     palm.makeRotationFromQuaternion(turns).setPosition(spot).premultiply(frame);
     j.ankle.setFromMatrixPosition(palm);
-    much = smooth(hold);
+    much = smooth(helps);
     j.handL.lerp(j.ankle, much);
     much *= smooth(Math.abs(p.behind));
   } else if (!tells) p.cradle = null;
@@ -1690,10 +1779,12 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
     if (g.much > 0.001) [palm, much] = [holds, Math.max(much, g.much)];
   }
   unfolds(j.handL, j.shL, 1);
-  if (!tells) j.handL.add(aways('l', tmp.a).multiplyScalar(1 - smooth(hold)));
+  if (!tells) j.handL.add(aways('l', tmp.a).multiplyScalar(1 - smooth(helps)));
   gives(j.handL);
+  if (flies > 0) j.handL.y = Math.max(j.handL.y, LEANS * D.s);
   p.holds[0] = steady(p.holds[0]!, j.pole, tmp.a.subVectors(j.handL, j.shL), most);
   reach(j.shL, j.handL, D.upper, D.fore, j.pole, j.elL);
+  if (flies > 0) offFloor(j.shL, j.handL, D.upper, D.fore, j.pole, j.elL, LEANS * D.s, 1);
   if (tells) {
     const face = racket.addScaledVector(j.dir, -racket.dot(j.dir)).normalize();
     tells({ r: [j.shR, j.elR, j.handR], l: [j.shL, j.elL, j.handL], racket: { at: j.fist.clone().addScaledVector(j.dir, 0.27 * D.s), face }, back: [waist, neck, tmp.a.subVectors(head, neck).setLength(0.1 * D.s).add(head).clone()] }, local);
@@ -1744,7 +1835,11 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
   }
   // A last long step to a ball has steps of its own.
   const far = a.swings.find((s) => s.lunge && Math.abs(t - s.t) < 0.7 && t >= (s.from ?? -Infinity));
-  const reaches = far ? lungeSteps(far.lunge!, far.at, t - far.t, D.s, yaw, { x: ex, z: ez }) : a.astride ? straddles(a.astride.legs, a.astride.u, D.s, yaw, { x: ex, z: ez }) : null;
+  // And so has a ball that they hit between their legs, with the face to the net.
+  const over = a.swings.find((s) => s.kind === 'front' && Math.abs(t - s.t) < 0.7);
+  const falls = thrown ? diveSteps(thrown.dive!, thrown.at, t - thrown.t, D.s) : null;
+  const reaches = falls ?? (far ? lungeSteps(far.lunge!, far.at, t - far.t, D.s, yaw, { x: ex, z: ez })
+    : over ? straddles({ at: stanceFor(p.seat, p.left, over, a.skill), way: { x: 0, z: 1 } }, t - over.t, D.s, yaw, { x: ex, z: ez }, OVER_IT) : a.astride ? straddles(a.astride.legs, a.astride.u, D.s, yaw, { x: ex, z: ez }) : null);
   if (reaches) drift.x = drift.z = 0;
   const [heelAt, ballAt] = [joint('ankleL', tmp.a).clone(), joint('ballL', tmp.b)];
   const feet = moveFeet(p, { ball: Math.hypot(ballAt.x - heelAt.x, ballAt.z - heelAt.z), dance: reaches ?? steps, led: flowing > 0.5 && !reaches, drift, x: a.x, z: a.z, vx: a.vx, vz: a.vz, left: { x: ex, z: ez }, places: [place(1), place(-1)], s: D.s, air, busy: near > 0.3 || a.keen, eager: a.relaxed ? 0 : carry > 0 ? SETTLES * carry : after > 0 ? 0 : a.skill, gait, ahead: p.course, calm: strolls, hips: [middleOf('hipL', 'ankleL'), middleOf('hipR', 'ankleR')], half: halfOf(a), out: a.out ?? false, low: smooth((low / deepest - 0.35) / 0.5) });
@@ -1765,8 +1860,8 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
     const [hipN, ankleN, ballN] = i ? ['hipR', 'ankleR', 'ballR'] : ['hipL', 'ankleL', 'ballL'];
     const [thigh, shin, sole, toe] = i ? [B.thighR, B.shinR, B.footR, B.toeR] : [B.thighL, B.shinL, B.footL, B.toeL];
     const [x, z] = toLocal(foot.x - a.x, foot.z - a.z);
-    const way = wrap(foot.yaw - yaw) * hand;
-    const [fs, fc] = [Math.sin(way), Math.cos(way)];
+    let way = wrap(foot.yaw - yaw) * hand;
+    let [fs, fc] = [Math.sin(way), Math.cos(way)];
     const hip = joint(hipN, j.hip).sub(middle).applyMatrix4(rot.pelvis).add(hips);
     // From the ankle to the ball of the foot.
     const [heel, bend] = [joint(ankleN, tmp.a).clone(), joint(ballN, tmp.b).clone()];
@@ -1805,6 +1900,20 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
       return out;
     };
     ahead(hip, j.ankle, j.pole.set(Math.sin(knee), 0.1, Math.cos(knee)));
+    /** In a dive they trail behind, and lie on the floor after it. */
+    const leg = plunge?.feet[i];
+    const trails = plunge?.legs ?? 0;
+    const shows = V();
+    if (leg && trails > 0) {
+      j.ankle.lerp(tmp.a.set(leg.x, leg.y, leg.z).applyMatrix4(onFloor), trails);
+      shows.set(0, Math.sin(leg.knee), Math.cos(leg.knee)).applyMatrix4(onFloor);
+      j.pole.normalize().lerp(shows, trails).normalize();
+      roll = mix(roll, leg.roll, trails);
+      // No toes in the floor.
+      j.ankle.y = Math.max(j.ankle.y, high * Math.cos(roll) + long * Math.sin(Math.min(roll, 2.4)) + 0.02);
+      way = mix(way, Math.atan2(wayX, wayZ), trails);
+      [fs, fc] = [Math.sin(way), Math.cos(way)];
+    }
     if (kick > 0) {
       j.ankle.lerp(tmp.c.set(-0.16 * D.s, 0.5 * D.s, 0.5 * D.s), kick);
       j.pole.lerp(tmp.c.set(-0.15, 1, 0.5), kick);
@@ -1817,14 +1926,16 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
       roll += 0.8 * swung;
     }
     reach(hip, j.ankle, D.thigh, D.shin, j.pole, j.knee);
+    // And no knee.
+    if (trails > 0 && offFloor(hip, j.ankle, D.thigh, D.shin, j.pole, j.knee, KNEELS * D.s, side)) shows.copy(j.pole);
     const opens = p.opens[i]!;
     const down = V().subVectors(j.ankle, hip).normalize();
     {
       const s = a.swings.reduce<Swing | null>((near, o) => (o.trick || (near && Math.abs(t - near.t) < Math.abs(t - o.t)) ? near : o), null);
-      const much = s && kick === 0 ? 1 - smooth(Math.abs(t - s.t) / YIELDS.around - 0.5) : 0;
+      const much = s && kick === 0 && trails === 0 ? 1 - smooth(Math.abs(t - s.t) / YIELDS.around - 0.5) : 0;
       let wants = much > 0 ? much * yields(hip, j.ankle, D.thigh, D.shin, j.pole, down, V(...local(s!.at)), YIELDS.room * D.s, side > 0 ? -1 : 1, opens.is) : 0;
       // The same for a ball that goes by, from a moment before it is there.
-      for (let u = 0; u < KNEES_SEE && a.past && a.path && kick === 0; u += KNEES_SEE / 6) {
+      for (let u = 0; u < KNEES_SEE && a.past && a.path && kick === 0 && trails === 0; u += KNEES_SEE / 6) {
         const at = a.past(u);
         if (!at || at.y > 1.1 * D.s || Math.hypot(at.x - a.x, at.z - a.z) > 0.8 + LOOKS.runs * u) continue;
         const by = a.path(u);
@@ -1858,7 +1969,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
       if (Math.abs(opens.is) + Math.abs(opens.by) < 1e-4) opens.is = opens.by = 0;
       if (opens.is) reach(hip, j.ankle, D.thigh, D.shin, j.pole.applyAxisAngle(down, opens.is), j.knee);
     }
-    const kneeAhead = (): THREE.Vector3 => (kick > 0 ? j.front.set(j.pole.x, 0, j.pole.z) : j.front.set(Math.sin(knee), 0, Math.cos(knee))).applyAxisAngle(down, opens.is);
+    const kneeAhead = (): THREE.Vector3 => (trails > 0 ? j.front.set(Math.sin(knee), 0, Math.cos(knee)).lerp(shows, trails) : kick > 0 ? j.front.set(j.pole.x, 0, j.pole.z) : j.front.set(Math.sin(knee), 0, Math.cos(knee))).applyAxisAngle(down, opens.is);
     ahead(hip, j.knee, kneeAhead());
     // The arm takes a moment to go around a leg, and a knee comes up fast: so it goes around where the knee is going.
     const [seen, going] = [p.kneed[i]!, p.dt > 1e-4 ? KNEES_IN / p.dt : 0];
@@ -1876,7 +1987,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
     set(sole, orient(tmp.m, j.ankle, j.up, j.front));
     j.ball.copy(j.ankle).addScaledVector(j.up, -high).addScaledVector(j.front.normalize(), long);
     // On the floor the toes stay flat while the heel comes up.
-    const flat = clamp(roll, 0, 0.8) * (foot.k < 0 && !air ? 1 : 0.35);
+    const flat = trails > 0 ? mix(clamp(roll, 0, 1.2), 0.2, smooth((roll - 1.6) / 0.5)) : clamp(roll, 0, 0.8) * (foot.k < 0 && !air ? 1 : 0.35);
     const [ts, tc] = [Math.sin(roll - flat), Math.cos(roll - flat)];
     set(toe, orient(tmp.m, j.ball, j.up.set(fs * ts, tc, fc * ts), j.front.set(fs * tc, -ts, fc * tc)));
   });

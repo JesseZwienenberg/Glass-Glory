@@ -14,7 +14,7 @@ import { callLet } from './app/let.ts';
 import { LAYER, watchBack } from './app/back.ts';
 import { guardTaps } from './app/taps.ts';
 import { stayFresh } from './app/update.ts';
-import { clap, crowd, knock, mood, racket, scene, setSound, sleep, step, touch, wake } from './audio/sound.ts';
+import { clap, crowd, fall, knock, mood, racket, scene, setSound, sleep, step, touch, wake } from './audio/sound.ts';
 import { call, callOut, comment, exclaim, hush, invite, onward, remark } from './audio/talk.ts';
 import { warmUp } from './audio/voice.ts';
 import { callFor } from './match/call.ts';
@@ -32,7 +32,7 @@ import { Review } from './ui/Review.tsx';
 import { Settings } from './ui/Settings.tsx';
 import { Sheet } from './ui/Sheet.tsx';
 import { WatchScreen } from './ui/Watch.tsx';
-import { loadBodies } from './view/bodies.ts';
+import { fetchHeads, loadBodies } from './view/bodies.ts';
 import { Director } from './view/director.ts';
 import type { Play } from './app/play.ts';
 import type { Film, Stroke } from './match/film.ts';
@@ -146,6 +146,7 @@ async function boot(): Promise<void> {
     },
     trick: () => onCourt.peek() && crowd(true, 0.6),
     step: (x: number, y: number, speed: number, slow: boolean) => onCourt.peek() && step(x, y, speed, slow),
+    fall: (x: number, y: number, slow: boolean) => onCourt.peek() && fall(x, y, slow),
     clap: (x: number, y: number) => onCourt.peek() && clap(x, y),
     feed: (seat: number, x: number, y: number, speed: number) => onCourt.peek() && knock(seat, x, y, speed),
     quality: (level: number) => change({ found: level }),
@@ -245,7 +246,7 @@ async function boot(): Promise<void> {
   const ask = new URLSearchParams(location.search);
   if (ask.has('lab')) {
     d.setQuality(Number(ask.get('quality') ?? 2));
-    Object.assign(window, { lab: { director: d, play, begin, fresh, screen, judgements, career, goCareer, book, task, exhibition, watchMatch } });
+    Object.assign(window, { lab: { director: d, fetchHeads, play, begin, fresh, screen, judgements, career, goCareer, book, task, exhibition, watchMatch } });
   } else d.start();
   document.body.dataset.ready = '1';
 }

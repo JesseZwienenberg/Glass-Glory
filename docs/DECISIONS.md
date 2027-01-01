@@ -1090,3 +1090,31 @@ One line each: what was chosen, and why.
 - **They still go back for three things**: a lob that is too short, a smash from within 5 metres and a ball so high that it can be hit down. Jesse names the fear of being punished as a reason, and in exactly those cases staying costs points.
 - **Good players don't walk off by mistake any more, weak ones do**: at level 0 it happened 12 times in 100 points and cannot be told from giving up the net for nothing. Losing your place is a part of being a beginner.
 - **Only a pair that is at the net already**: for one that comes from the back somebody still stays back for a smash, as Jesse asked (`DASH`).
+
+## The forty professionals (31 December)
+
+- **The ranking is the one of the International Padel Federation of 28 December 2026** (padelfip.com), points included. Hand, side, height and partner are from the same place; one pair is listed with two players for the right.
+- **Everybody shows a 0, and the scale goes on below it** (`PRO_LEVELS`): the points of the ranking decide how far, on a logarithmic scale, so the gaps are the largest at the top. Number 1 is at -1.35 and beats the last pairs of the twenty more than 8 times in 10; one step further down adds hardly anything, because several dials of the engine stop there. Men and women are on the same scale.
+- **`fit` makes the results right, not the stats**: no combination of traits and stats is worth exactly the same, so everybody has a small correction, measured with `tools/pros.ts` in about 800,000 points and 4,000 matches between the real pairs. What is written about somebody decides the stats and traits, and `fit` that they win as often as their points say.
+- **Below level 0 a bold habit gets weaker too** (`HABIT.best` in `src/sim/traits.ts`): going up after everything, or going for the winner, is part of who somebody is, but the numbers 1 to 5 lost up to 3 points in 100 by it, and better stats can't win that back up there. From level -1 a third of it is left, so they still play like themselves.
+- **Likenesses made from the library, first without photos, and photos are allowed now** (Jesse, 1 January: "Can you remove the rule that says nothing made from a photo can be in the game?"): looking at portraits and writing down in words what somebody looks like gave faces that were only somewhat similar. A picture from the internet still belongs to a photographer, so only photos with a free licence go into the game, with the name of who took them.
+- **Galán's head is measured and made from photos, not mixed and not drawn** (Jesse wants everybody to say "that is Ale Galán"): mixed it was "somewhat similar", drawn hair by hair it did "not look like Ale Galan at all", and with the shape and the skin of real photos "the resemblance of the face is really good" (1 January). The other 39 get theirs in the same way, except for the skin.
+- **The skin of the others is mixed out of the library, not taken from a photo**: a skin from a photo needs a good one with a free licence, and only a few of them have that. So the shape is measured on public photos, and the skin, the brows and the beard are a mixture of the library's own heads, steered by programs that compare faces until they take it for the player. Nothing of a photo is in it. Di Nenno, Guerrero, Lebrón and Josemaría are the first.
+- **Nobody among the forty has a trait that costs them more than they can win back**: whoever slices every single ball, as a Slicer does, lost 4 to 5 points in 100 at level 0 even with the best stats there are. Icardo and Guinart, who play calm and deep, are Ice-cold and a Target Finder instead; the others keep it, because it costs them less.
+- **His teeth are a row of our own**: the library has one set of teeth far behind the lips, and his smile opens wider than that was made for, so there was a dark gap above them.
+- **Three to five traits for a professional** (Jesse: "I want to allow more than 2 trades for the professional players"), the most telling first, because lists only show the two that stand out.
+- **Their own head is fetched when they come on court**: in the file with all bodies it would cost everybody 1.6 MB before the first match.
+- **Until a head is in, somebody who looks like them stands there**: better than an empty face, and it is over in a moment.
+
+## The dive and the front tweener (1 January)
+
+- **Only the two that Jesse picked** (1 January: "You can add front tweener and div"): a shot between the legs with the face to the net, and a dive. The other ideas of that list stay ideas.
+- **A dive is a last resort and not a choice**: it is there when nothing else reaches the ball, for one such ball in four at level 0. With every one of them there would be more than ten in a match, and then it is nothing special any more.
+- **Anybody can dive, and only who has flair hits a ball between the legs**: a dive says how much somebody wants the ball, and a front tweener is for the show.
+- **A front tweener only for a ball that nobody can play at ease anyway** (`FRONT.enough`): otherwise Flair costs points, and a trait is worth as much as any other.
+- **Nobody counts on a dive**: the light, the second look and the others see it as a ball out of reach, because whether somebody goes for it can't be known beforehand.
+- **Whoever dives lies there for a while, and the partner covers** (`CRAFT.dive.down`): in the picture it takes a second and a half to get up, and a player who is back at once would glide over the floor.
+- **A dive only gets a replay when the ball came back**: one that ends in the net is a lost point, and Jesse wants to see cool moments.
+- **The older points and the puzzles are decided as they were**: the front tweener is the last in the list of shots, and the chance that computer players draw for every shot leaves it out (`MISJUDGED`).
+- **A dive that goes wrong seldom comes back weakly** (`KEPT.dives`): with the chance of any other miss 90 of 100 came back at level 0, more than after a long step, and then it is the easiest ball there is.
+- **No dive for a ball that is too far away to get to at the speed of a sprint** (`DIVES.runs`): one dive in ten was, and in the picture that player shot across the court at up to 10 metres per second. Now 8 is the most.

@@ -432,7 +432,8 @@ describe('running along', () => {
         play(...choice);
         const film = s.film!;
         const hit = film.strokes.at(-1)!;
-        if (hit.shot === 'serve') return;
+        // Somebody who throws themselves at it does fly the last metres: see `dive.ts`.
+        if (hit.shot === 'serve' || hit.contact.dive > 0) return;
         balls++;
         let was = { ...place(film, s.me, from - 0.4, spot) };
         for (let t = from - 0.4 + FRAME; t < hit.at; t += FRAME) {

@@ -49,3 +49,16 @@ The voices of the Spanish umpire and the commentator: made with Qwen3-TTS, https
 
 Copyright Alibaba Cloud. Licence: Apache License 2.0, https://www.apache.org/licenses/LICENSE-2.0
 The model itself is not part of this game. The voices were designed from a description, and are not those of real people.
+
+
+The face of Ale Galán: made from photos on Wikimedia Commons
+
+"25th Laureus World Sports Awards - Red Carpet - Alejandro Galán - 240422 192225" and, for how he smiles, "... 192229", both by Barcex
+https://commons.wikimedia.org/wiki/File:25th_Laureus_World_Sports_Awards_-_Red_Carpet_-_Alejandro_Gal%C3%A1n_-_240422_192225.jpg
+https://commons.wikimedia.org/wiki/File:25th_Laureus_World_Sports_Awards_-_Red_Carpet_-_Alejandro_Gal%C3%A1n_-_240422_192229.jpg
+Licence: Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0), https://creativecommons.org/licenses/by-sa/4.0/
+"Ale Galan", by Andreaa380, https://commons.wikimedia.org/wiki/File:Ale_Galan.jpg
+Licence: Creative Commons Attribution 4.0 International (CC BY 4.0), https://creativecommons.org/licenses/by/4.0/
+What was changed: the light was taken out of the photos, they were laid on a head of the Microsoft Rocketbox avatar library (see above) that got the shape of his face,
+put together, mirrored in part, and given other colours. What came out of that (the pictures m-galan in the game and galan-skin.png in the source) has the licence
+CC BY-SA 4.0 as well. Neither the photographers nor Ale Galán have anything to do with this game.
