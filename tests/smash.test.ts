@@ -6,7 +6,7 @@ import { startChoice } from '../src/match/read.ts';
 import { FLIES, Kind } from '../src/sim/contact.ts';
 import { contextOf, playBy } from '../src/sim/context.ts';
 import { teamOf } from '../src/sim/court.ts';
-import { Rules } from '../src/sim/craft.ts';
+import { NOW, Rules } from '../src/sim/craft.ts';
 import { makePlayer, mindOf, plainPlayer } from '../src/sim/players.ts';
 import { decide } from '../src/sim/policy.ts';
 import { previewShot } from '../src/sim/preview.ts';
@@ -229,7 +229,8 @@ test('says that a kick can also come home, to strong players close to the net wh
 test('stands ready as the one that wins the point: home, out over the side where nobody runs in, or hard and flat', () => {
   const seen = { home: 0, out: 0, flat: 0, none: 0 };
   let [started, says, loose] = [0, 0, 0];
-  for (const { r, at } of smashes(0, 300, true)) {
+  // Flat is for when both run in, and since `Rules.Rushes` only one of them does.
+  for (const rules of [NOW, Rules.Fakes]) for (const { r, at } of smashes(0, 300, true, rules)) {
     const far = Math.abs(r.contacts[at]!.y);
     const runs = runnersOf(r);
     const c = punishes(r, at);

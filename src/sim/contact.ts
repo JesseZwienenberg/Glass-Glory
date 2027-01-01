@@ -261,6 +261,15 @@ export const scantOf = (time: number, down: number, drops: boolean): number =>
     1 - share((time - PREPARED.least) / ((drops ? DROPS.time : PREPARED.all) - PREPARED.least)),
     0.6 * (1 - share((down - PREPARED.falls) / ((drops ? DROPS.falls : PREPARED.well) - PREPARED.falls))),
   );
+/**
+ * How real a chance to score an overhead is, from 0 to 1, for somebody as `green` as this (0 for a level 0 and 1 for a level 8). It is how often a hard smash with topspin ends the point at once: in full up to `near` metres from the net and never from
+ * `far` on, both closer for whoever is greener, and less for whoever isn't ready for it.
+ */
+export const CHANCE = { near: 3.5, far: 7.5, nearer: 4, less: 4.8, unready: 0.7 };
+export const chanceOf = (c: Pick<Contact, 'y' | 'unready'>, green: number): number => {
+  const [near, far] = [CHANCE.near - CHANCE.nearer * green, CHANCE.far - CHANCE.less * green];
+  return (1 - CHANCE.unready * c.unready) * (1 - share((Math.abs(c.y) - near) / (far - near)));
+};
 /** Whether there is an overhead at all. */
 export const ripe = (time: number, down: number): boolean => time >= PREPARED.least && down >= PREPARED.falls;
 
