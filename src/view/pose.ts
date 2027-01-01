@@ -1411,8 +1411,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
   };
   /** Nor does the hand with the racket go right through it when it comes from behind or from below. */
   const passesBy = (h: THREE.Vector3, shoulder: THREE.Vector3): void => {
-    // But on the ball it is where the stroke wants it.
-    const least = (1 - near) * GOES_AROUND.least * (D.upper + D.fore);
+    const least = GOES_AROUND.least * (D.upper + D.fore);
     const way = tmp.a.subVectors(h, shoulder);
     const far = way.length();
     way.normalize();
