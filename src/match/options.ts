@@ -5,7 +5,7 @@ import { Rules } from '../sim/craft.ts';
 import { SHORT_LOB, heldLine, lineAfter, lineDepth, spotX } from '../sim/formation.ts';
 import { outerX, outerY } from '../sim/movement.ts';
 import type { Choice, Rally } from '../sim/rally.ts';
-import { LIFT_DEEP, OVER_SIDE, POWER_OF, SERVE_TARGETS, SHOT_SPECS, SPINS, STRAIGHT, caught, caughtAim, clampSpin, dropsFrom, flightTime, gateAim, hookAim, intoNet, isLob, legalShots, meant, netAim, netOpen, outOver, overSide, riskAt, sideAim, straightBack, strokeOf, turnOf } from '../sim/shots.ts';
+import { LIFT_DEEP, OVER_SIDE, POWER_OF, SERVE_TARGETS, SHOT_SPECS, SPINS, STRAIGHT, caught, caughtAim, clampSpin, flightTime, gateAim, hookAim, intoNet, isLob, legalShots, meant, netAim, netOpen, outOver, overSide, riskAt, sideAim, straightBack, strokeAt, turnOf } from '../sim/shots.ts';
 import type { Shot } from '../sim/types.ts';
 import { PRESSED } from './height.ts';
 
@@ -174,6 +174,10 @@ function runsTo(r: Rally, side: number): boolean {
   return runs.length === 1 && runs[0] === side;
 }
 
+/** Within so many metres of the net a flat smash is the one that flies back over everybody, see `RICOCHET`, for whoever has the time for it. */
+const CLOSE = { far: 3, time: 0.3 };
+const FLAT_TO = SHOT_SPECS.smash.targets[1]!;
+export const fliesFlat = (r: Rally, contact: ContactKind): boolean => r.ctx.physics.drives && Math.abs(r.contacts[contact]!.y) < CLOSE.far && r.contacts[contact]!.unready < CLOSE.time;
 /** Deep through the middle, or a little to where it came from when it comes hard: never silly, seldom the best. */
 export function plainTarget(r: Rally, contact: ContactKind, shot: Shot): [number, number] {
   const dir = facing(teamOf(r.hitter));
@@ -198,6 +202,8 @@ export function plainTarget(r: Rally, contact: ContactKind, shot: Shot): [number
     const [tx, deep] = outOver(x, runsTo(r, far) ? (-far as 1 | -1) : far);
     return [tx, deep * dir];
   }
+  // A flat smash from really close to the net goes down the side that I am on: through the middle it comes to whoever runs in for it.
+  if (shot === 'smash' && fliesFlat(r, contact)) return [FLAT_TO[0] * (Math.sign(r.contacts[contact]!.x) || 1), FLAT_TO[1] * dir];
   // A ball that comes too hard or too soon to do much with goes back towards where it came from, but the circle is too big for the side of the court.
   const c = r.contacts[contact]!;
   if (c.stiff > STRAIGHT.from && STRAIGHT.shots.includes(shot)) return [leaning(c, dir), LEANS.deep * dir];
@@ -209,7 +215,7 @@ export function plainTarget(r: Rally, contact: ContactKind, shot: Shot): [number
 
 export function flightTimeOf(r: Rally, ch: Choice): number {
   const seat = r.ctx.seats[r.hitter]!;
-  return flightTime(r.contacts[ch.contact]!, strokeOf(seat.skills, ch, undefined, dropsFrom(r.contacts[ch.contact]!)), ch.tx, ch.ty);
+  return flightTime(r.contacts[ch.contact]!, strokeAt(seat.skills, ch, r.contacts[ch.contact]!), ch.tx, ch.ty);
 }
 
 /** Where one of the hitting pair goes after this shot: where most players would, or where they have been called to. */

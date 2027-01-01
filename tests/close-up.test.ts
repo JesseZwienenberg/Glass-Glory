@@ -62,6 +62,7 @@ test('a racket stays in the same place in the hand, no wrist bends too far, and 
   expect(pictures).toBeGreaterThan(20000);
   // It was wrong in a quarter of the pictures, with wrists that bent 150 degrees.
   expect(held / pictures).toBeLessThan(0.001);
+  // Further than that only within a tenth of a second from the ball: it was 99 in other points, mostly in a jump at the net.
   expect(most).toBeLessThan(74);
   expect(bent / pictures).toBeLessThan(0.003);
   expect(rests).toBeGreaterThan(3000);
@@ -74,7 +75,7 @@ test('whoever plays a ball from outside the court has it in front of them and lo
   const troupe = cast([...LEFT]);
   const out: string[] = [];
   const pushes: number[] = [];
-  let [hits, seen, n, faced] = [0, 0, 0, 0];
+  let [hits, seen, n, faced, lowest] = [0, 0, 0, 0, 9];
   for (const film of films(0)) {
     const s = film.strokes.find((q) => Math.abs(ballAt(film, q.at)[1]) > HALF_WIDTH + 0.5);
     if (!s) continue;
@@ -87,6 +88,7 @@ test('whoever plays a ball from outside the court has it in front of them and lo
       const ball = new THREE.Vector3(x, z, -y);
       n++;
       went.push(at(B.pelvis).setY(0));
+      if (s.contact.z > 1.1) lowest = Math.min(lowest, at(B.pelvis).y / troupe.actors[seat]!.figure.dims.hipY);
       if (axis(B.head, 2).angleTo(ball.clone().sub(at(B.head))) * DEG < 60) seen++;
       if (axis(B.pelvis, 2).setY(0).angleTo(ball.clone().sub(at(B.pelvis)).setY(0)) * DEG < 90) faced++;
       if (Math.abs(t - s.at) < 0.02) best = axis(B.pelvis, 2).setY(0).normalize().dot(ball.sub(at(B.pelvis)).setY(0));
@@ -96,6 +98,9 @@ test('whoever plays a ball from outside the court has it in front of them and lo
   }
   expect(hits).toBeGreaterThan(20);
   expect(out).toEqual([]);
+  // Nobody sits down for a ball at the chest: it was 0.61.
+  expect(lowest).toBeGreaterThan(0.7);
+  expect(lowest).toBeLessThan(1);
   expect(seen / n).toBeGreaterThan(0.95);
   expect(faced / n).toBeGreaterThan(0.95);
   // And nothing pushes the body aside on the way: it was 62 metres per second squared, now and then 240.
