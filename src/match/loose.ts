@@ -196,6 +196,7 @@ function loose({ at, v, t, end, met, around, spin, bites = false }: Loose): Tail
     [v[0], v[1], v[2]] = [v[0] * slower, v[1] * slower, v[2] * slower - GRAVITY * STEP];
     let left = STEP;
     let touched = false;
+    let lies = false;
     for (let i = 0; i < TOUCHES && left > 1e-6; i++) {
       const to = at.map((q, k) => q + v[k]! * left) as P;
       const own = court(...at, ...to);
@@ -214,11 +215,13 @@ function loose({ at, v, t, end, met, around, spin, bites = false }: Loose): Tail
       // It hasn't fallen any further yet than to here, or it would never stop bouncing.
       const falls = GRAVITY * left;
       v[2] += falls;
-      if (!off(m, left)) v[2] -= falls;
+      lies = off(m, left);
+      if (!lies) v[2] -= falls;
     }
     // In a corner it has nowhere to go for the rest of this step.
     t += left;
-    const rests = Math.hypot(...v) < 0.02 && Math.hypot(at[0] - was[0]!, at[1] - was[1]!, at[2] - was[2]!) < 1e-3;
+    // At the top of a little hop it hardly moves either.
+    const rests = lies && Math.hypot(...v) < 0.02 && Math.hypot(at[0] - was[0]!, at[1] - was[1]!, at[2] - was[2]!) < 1e-3;
     if (rests || touched || n % SELDOM === 0 || at[2] > BALL_RADIUS + 1e-3) keys.push(t, ...at);
     if (rests) break;
   }
