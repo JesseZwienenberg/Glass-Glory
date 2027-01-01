@@ -415,6 +415,8 @@ export class Flight {
   guarded = false;
   /** How much somebody has to feel like it to dive for this ball, 0 to 1. Only the rally knows: whoever looks ahead sees nobody dive. */
   dare = 1;
+  /** It is a smash, and nobody of the pair that it goes to can be at the net in time when it comes back or leaves. Only the rally knows, as with `dare`: see `LAST_BLOCK`. */
+  alone = false;
   /** It came off the hitter's own back glass, in a point with `Physics.lends`. */
   boasted = false;
 }
@@ -1085,6 +1087,7 @@ export function simulate(out: Flight, ph: Physics, team: number, l: Launch, rng:
   out.clip = 0;
   out.guarded = ph.guards && flags.outside;
   out.dare = 1;
+  out.alone = false;
   out.boasted = false;
   B[3] = wx;
   B[4] = wy;

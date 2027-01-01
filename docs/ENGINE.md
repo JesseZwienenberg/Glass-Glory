@@ -330,6 +330,28 @@ At level 0, in 100 points, before and after:
 
 At the levels below that a kick is worth what it was as well (59 to 60 at 2 to 4). Since `Rules.Home` there are 5 such blocks in 100 points and not 18, because a kick is past them sooner. In the picture such a block has the racket down at the knees from the start (`DOWN` in `src/view/motion.ts`).
 
+**A smash that nobody can be at the net for is blocked before the glass** (Jesse, 1 January: "instead of letting the ball go to the glass and running after it, knowing they will never reach it, they can choose to make a last-ditch effort to block the smash. This should happen a bit more often"; `Rules.Blocks`). With both of a pair further than 5.5 metres from the net, nobody got to 42 in 100 smashes that stayed in at level 0, and 24 were blocked. After the others somebody ran forward in the picture, 6.5 metres on average when it flew home, for a ball that was gone long before that. Two things changed:
+
+- **Who is up for it** (`upFor` in `rally.ts`, `UP_FOR`): somebody within `near` (4 m) of the net when it is hit, or on the way there and able to be `at` (1.5 m) from it at least `spare` (0.6 s) before the ball is over the net again or over the fence. With less than that they got 1 in 100 in a jump. When nobody is, the ball is `Flight.alone`. Whoever looks ahead (`rollout.ts`, `read.ts`) doesn't know that, as with a dive.
+- **What they do about it then** (`LAST_BLOCK` in `contact.ts`): on top of what `BRACE` allows they also block one from 0.25 metres up (`low`, and `turf` right off the turf, where a kick needed 0.45 and 0.22 seconds to spare), and with their last long step at full stretch. It stays a block and nothing else, only for when there is no better way. With somebody up for it nothing changes, because letting it go to the glass is a fair choice then (Jesse: "hope that the player that is standing close to the net will reach it when they jump").
+
+A racket that only just gets there saves less: since these rules a block that goes wrong comes back weakly (`KEPT`) only `blocks` (0.1) times as often when it has no time to spare, and as often as ever with `calmly` (0.5 s).
+
+In the picture (`letsGo` in `src/match/film.ts`) nobody at the back runs forward any more when they can't even be there at a sprint by the time that the ball is over the net or the fence. The one who is nearest to it goes for it before the glass, and with two out of three they reach for it and just miss (`stabs` in `src/match/tries.ts`), and the other one stays. With a partner at the net they let it go, as before. Whoever was on the way already runs on, and so does somebody who could just make it.
+
+Smashes that stayed in, in 100, by where the others are when it is hit (23,000 to 43,000 points for each, before / now):
+
+| | Blocked before the glass | Nobody gets there | Points won by the smasher |
+| --- | --- | --- | --- |
+| Level 0, both at the back (7 in 100 points) | 24 / 51 | 42 / 12 | 81 / 76 |
+| Level 0, and one of them on the way to the net (12) | 7 / 31 | 60 / 37 | 83 / 79 |
+| Level 0, one of them 4 to 5.5 metres from the net (14) | 4 / 17 | 55 / 43 | 80 / 77 |
+| Level 0, one of them within 4 metres (41) | 3 / 3 | 50 / 50 | 78 / 77 |
+| Level 3, both at the back (8) | 8 / 18 | 12 / 4 | 64 / 65 |
+| Level 5.5, both at the back (35) | 2 / 4 | 3 / 2 | 61 / 61 |
+
+Of those blocks 67 in 100 come back at level 0, and 15 in 100 win the point. All smashes together win 77.5 points in 100 at level 0 (79.4), 68.1 at level 3 (68.2) and 59.6 at level 5.5 (60.3). Caught in a jump or brought back from outside the court: as often as before. Nobody who only starts to run after the hit gets to it at the net, as before (`levels/checks/eager/far.ts`, 0 of 8,600). Count with `cen.sh` from `levels/checks/lastditch` on the project files.
+
 **Between the legs** (`Kind.Legs`, dials in `LEGS` in `contact.ts`, `Rules.Legs`). Somebody with flair (`flairIn` in `players.ts`, kept as `Legs.showy`) who runs back after a ball that has passed them can also hit it between their legs: the back to the net, and straight back over it instead of off the glass. It is a shot of its own, `tweener`, and the only one for that way of taking the ball. It is only there when the boast is, for a ball between `low` and `high` (0.18 to 0.62 m) that is at least `past` (0.7 m) behind them, with `glass` (1 m) and `side` (0.4 m) of room to the walls, and they stand over it, so they reach less far than for a boast (`reach`). Closer to the glass a racket or a hand went through it on the screen. And only for a ball that is slower than `fast` (12 m/s) by then: a chase takes 1.7 s and leaves a ball of 6 m/s, and what is faster is a smash that bounces at the feet of somebody who hardly has to move. Until `Rules.Passed` that was one in twelve. Five in six players have no flair at all, and for them nothing changes.
 
 - **Who does it when**: `showsOff` in `policy.ts` decides, from the seed and the number of the stroke, so the same ball always gets the same answer: at most one time in two (`DARES`), times their flair. What they expect to win does not come into it. With one magician on court it happens 2.6 times in a match at level 0, 1.8 at 2, 1.2 at 4 and 0.6 at 7.4.
