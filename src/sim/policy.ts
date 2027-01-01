@@ -1,11 +1,12 @@
 import { sideOf, zoneOf, type PointContext, type Seat } from './context.ts';
 import { Contact, FRESH, KINDS, Kind, chanceOf, jamOf, pinnedOf, pressedOf, ranFor, roomScore, rushOf, awaits, type ContactKind } from './contact.ts';
 import { GATE, GATE_HEIGHT, HALF_LENGTH, HALF_WIDTH, facing, SIDE_GLASS_FROM, netHeight, sideFenceHeight, teamOf } from './court.ts';
-import { FOOTWORK, lightOf, bodyAt, timeToReach, type Body, type Spot } from './movement.ts';
+import { FOOTWORK, isOutside, lightOf, bodyAt, outerX, outerY, timeToReach, type Body, type Spot } from './movement.ts';
 import { OVERHEADS, OVERHEADS_CALM, OVERHEADS_HUNG, OVERHEADS_BEFORE, OVERHEADS_FREE, OVERHEADS_SELDOM, type Overheads, type Worth } from './overheadWeights.ts';
 import { WEIGHTS } from './policyWeights.ts';
 import { CAUGHT, awaited, readiness, strainOf, type Choice, type Rally } from './rally.ts';
 import { CRAFT, Rules } from './craft.ts';
+import { VENTURE } from './formation.ts';
 import { POST } from './physics.ts';
 import { qualitiesOf } from './qualities.ts';
 import { insight, lookAtBall, lookAtOption } from './insight.ts';
@@ -50,6 +51,7 @@ import {
   STRAIGHT,
   SWEET,
   straightBack,
+  tapAim,
   strays,
   strokeAt,
   strokeOf,
@@ -153,7 +155,7 @@ let down = 1;
  * And for one that goes back over the net by itself. Reaching over it after the ball, the net itself is all there is to hit, and nobody gets it back from
  * there. A tap out is worth as much as its chance to leave over the side, and that hangs on how steep it goes down. A touch is a ball like any other.
  */
-function estimateCaught(c: Contact, shot: Shot, tx: number, ty: number, time: number, s: Spread): number {
+function estimateCaught(c: Contact, shot: Shot, tx: number, ty: number, time: number, s: Spread, seats: readonly Seat[]): number {
   if (shot === 'hook') {
     const dist = Math.hypot(tx - c.x, ty - c.y, c.z - netSpot(c));
     Object.assign(arc, { g: G, time, vx: (tx - c.x) / time, vy: (ty - c.y) / time, vz: (netSpot(c) - c.z) / time });
@@ -163,7 +165,10 @@ function estimateCaught(c: Contact, shot: Shot, tx: number, ty: number, time: nu
   }
   const good = estimateIn(c, tx, ty, time, s);
   const { out, stays } = c.kind === Kind.Tap ? HANGING : TAPS;
-  down = shot === 'tapout' ? stays + (out - stays) * leaves(tx, ty, s) : TOUCH_WORTH;
+  if (shot === 'tapout') {
+    const over = leaves(tx, ty, s);
+    down = stays + (out * (1 - FETCHED.worth * fetched(seats, tx, ty)) - stays) * over;
+  } else down = venturer < 0 ? TOUCH_WORTH : FETCHED.touch;
   return good;
 }
 /** The chance that the ball in `arc` bounces out over the side fence: how high it is when it gets there. */
@@ -182,6 +187,27 @@ const TAPS = { out: 0.8, stays: 0.28, loose: 0.1, spread: 12 };
 const HANGING = { out: 0.97, stays: 0.5 };
 const TOUCH_WORTH = 0.37;
 const CAUGHT_IN_NET = 0.95;
+/**
+ * Once somebody has walked out of the court for the tap that is coming (`VENTURE`), one to that side is worth less: `worth` of it is gone when they are sure to get to it. They are when they can be there `late` seconds before it is `low` metres from the floor, give or take `by`.
+ * A `touch` is worth more than usual then, because there is only one left on court.
+ */
+export const FETCHED = { worth: 0.3, late: 0.55, by: 0.25, touch: 0.45, low: 1 };
+/** Who of the others is out of the court already, or on the way there, when whoever decides hits the ball, as an index in `foes`. -1 when that is nobody, or when they don't see it. */
+let venturer = -1;
+const goer: Body = { x: 0, y: 0, vx: 0, vy: 0, delay: 0, tx: 0, ty: 0, since: 0 };
+/** The chance that they get to the tap in `arc`, that comes down at (tx, ty) and leaves over the side. */
+function fetched(seats: readonly Seat[], tx: number, ty: number): number {
+  if (venturer < 0) return 0;
+  const { legs } = seats[(ty > 0 ? 2 : 0) + venturer]!;
+  const fall = G * arc.time - arc.vz;
+  const up = LIVELY * 0.77 * (1 - 0.0125 * Math.min(20, fall)) * fall;
+  const lasts = (up + Math.sqrt(Math.max(0, up * up - 2 * G * FETCHED.low))) / G;
+  Object.assign(goer, foes[venturer as 0 | 1]);
+  goer.delay = legs.reaction;
+  const x = outerX(tx + arc.vx * 0.9 * lasts);
+  const y = outerY(ty + arc.vy * 0.9 * lasts);
+  return cdf((arc.time + lasts - FETCHED.late - timeToReach(goer, legs, x, y, legs.stretch)) / FETCHED.by);
+}
 
 /** Chance that a stroke clears the net and stays in, from the same spread the stroke will get. `top` is topspin in rad/s, `from` where it seems to come from across the court: see `startX`. */
 export function estimateIn(c: Contact, tx: number, ty: number, time: number, s: Spread, top = 0, from = c.x): number {
@@ -475,9 +501,10 @@ export const FAKE = { calm: 0.06, hammer: 0 };
 let nobodyBack = false;
 
 /** Puts the opponents where the hitter will see them at the moment of contact, or where they thought that they would be (`missed`). */
-function foresee(r: Rally, team: number, t: number, missed = false): void {
+function foresee(r: Rally, team: number, t: number, missed = false, blind = false): void {
   lobbed = isLob(SHOT_SPECS[r.incoming]) ? 1 : r.loose && r.ctx.rules >= Rules.Punish ? LOOSE.lob : 0;
   nobodyBack = !missed && bothRun(r, team);
+  venturer = -1;
   const first = team === 0 ? 2 : 0;
   for (let k = 0; k < 2; k++) {
     const i = first + k;
@@ -492,6 +519,7 @@ function foresee(r: Rally, team: number, t: number, missed = false): void {
     f.tx = b.tx;
     f.ty = b.ty;
     f.out = spot.out ?? false;
+    if (!blind && !missed && r.ctx.rules >= Rules.Ventures && (f.out || isOutside(f.tx))) venturer = k;
     f.light = f.out ? 0 : lightOf(legs, Math.hypot(f.vx, f.vy));
   }
   readiness(r.aims, r.hitter, foes[0], foes[1], ready, r.ctx.seats[r.hitter]!.flair?.habits);
@@ -510,10 +538,10 @@ const MEAN_RISE = 0.4;
 const comesDown = (c: Contact, s: Stroke, ty: number): number => (c.pressed === 0 ? ty : ty + Math.sign(ty) * strays(c, s, MEAN_RISE));
 
 /** Fills `arc` for a stroke, chance to land in included. */
-function weighArc(c: Contact, s: Stroke, tx: number, ty: number, strain: number): void {
+function weighArc(c: Contact, s: Stroke, tx: number, ty: number, strain: number, seats: readonly Seat[]): void {
   spreadOf(spreadFactor(s, c, strain, tx, ty), spread, s);
   const time = raised(flightTime(c, s, tx, ty), c, s, ty, comesUp(c, s, MEAN_RISE));
-  if (caught(c)) estimateCaught(c, s.spec.name, tx, ty, time, spread);
+  if (caught(c)) estimateCaught(c, s.spec.name, tx, ty, time, spread, seats);
   else if (intoNet(c, s.spec.name)) estimateNet(c, tx, ty, time, spread);
   else {
     estimateIn(c, tx, ty, time, spread, s.top * s.spin, startX(c, s.spec.name));
@@ -576,7 +604,7 @@ function firstLook(r: Rally, ch: Choice): number {
   foresee(r, team, c.t);
   strokeAt(seat.skills, ch, c, stroke);
   const ty = comesDown(c, stroke, ch.ty);
-  weighArc(c, stroke, ch.tx, ty, strainOf(r, seat, ch.tx));
+  weighArc(c, stroke, ch.tx, ty, strainOf(r, seat, ch.tx), r.ctx.seats);
   return judge(r.ctx, team, c, stroke, ch.contact, ch.tx, ty);
 }
 
@@ -835,6 +863,8 @@ export function decide(r: Rally, out: Choice, habit: Habit | null = null): Choic
 
   const showing = habit ? -1 : showsOff(r, seat);
   const missed = missesThem(r, team);
+  // Whoever jumps for a ball doesn't always see that one of the others is on the way out for it.
+  const blind = ctx.rules >= Rules.Ventures && (hash(r.seed, r.strokes, 18) >>> 0) / 2 ** 32 >= seat.alert * VENTURE.seen;
   /** How much they go by what they see at a second look, and how good the best option looked at the first. */
   const deep = sharp * SHARP.look;
   const within = SHARP.within * (1 + 2 * sharp) / 3;
@@ -859,7 +889,7 @@ export function decide(r: Rally, out: Choice, habit: Habit | null = null): Choic
   for (let k = 0; k < KINDS; k++) {
     const c = r.contacts[k]!;
     if (!c.ok || (showing < 0 ? k === Kind.Legs || k === Kind.Front : k !== showing)) continue;
-    foresee(r, team, c.t, missed && k === Kind.Overhead);
+    foresee(r, team, c.t, missed && k === Kind.Overhead, blind);
     if (deep > 0) watch(r, c);
     const depth = Math.abs(c.y);
     // Beginners hit the ball as soon as they can, also when the glass would give them time.
@@ -896,13 +926,16 @@ export function decide(r: Rally, out: Choice, habit: Habit | null = null): Choic
         const inside = ctx.rules >= Rules.Moved && idea.as.name === 'volley' && Math.min(Math.abs(foes[0].y), Math.abs(foes[1].y)) > AT_NET ? 1 : 0;
         // And a víbora goes short to the other side, where nobody who runs in is in its way.
         const angle = ctx.rules >= Rules.Crossed && idea.as.name === 'vibora' ? 1 : 0;
-        const known = spots + outs + gap + straight + inside;
+        // And a tap out goes to the other side, when somebody is waiting for it on this one.
+        const away = idea.as.name === 'tapout' && venturer >= 0 ? 1 : 0;
+        const known = spots + outs + gap + straight + inside + away;
         for (let i = 0; i < known + mid + angle; i++) {
           const middle = mid === 1 && i === known;
           const sharply = angle === 1 && i === known + mid;
           const inGap = gap === 1 && i === spots + outs;
           const back = straight === 1 && i === spots + outs + gap;
           const past = inside === 1 && i === spots + outs + gap + straight;
+          const far = away === 1 && i === known - 1;
           const sight = inGap ? sees * (1 - between(depth, GAP.from, GAP.to)) : sees;
           // There is only one thing to do with a ball that flies back, and nobody overlooks that.
           if (!caught(c) && rng.next() > sight) continue;
@@ -910,10 +943,10 @@ export function decide(r: Rally, out: Choice, habit: Habit | null = null): Choic
           if (at && Math.abs(at.y) > AT_NET) continue;
           const side = i === spots ? 1 : -1;
           const over = i < spots || i >= spots + outs ? null : i === spots + 2 ? ([homeward(c.x), HOMEWARD] as const) : outs === 3 ? outOver(c.x, side) : ([overSide(c.x, side), OVER_SIDE] as const);
-          const tx = sharply ? -angled.x * (Math.sign(c.x) || 1) : middle ? (foes[0].x + foes[1].x) / 2 : back ? straightBack(c, STRAIGHT.deep) : past ? insideOf(r, team) : inGap ? (foes[0].x + foes[1].x) / 2 : over ? over[0] : at ? at.x : targets[i]![0] * facing(team);
-          const ty = sharply ? angled.y * facing(team) : middle ? facing(team) * (Math.max(Math.abs(foes[0].y), Math.abs(foes[1].y)) < AT_NET ? Math.abs(foes[0].y + foes[1].y) / 2 + FEET : MIDDLE_DEEP) : back ? STRAIGHT.deep * facing(team) : past ? INSIDE.deep * facing(team) : inGap ? (foes[0].y + foes[1].y) / 2 + FEET * facing(team) : over ? over[1] * facing(team) : at ? at.y + FEET * facing(team) : (targets[i]![1] + (targets[i]![1] > 8 ? deeper : 0)) * facing(team);
+          const tx = far ? tapAim(c, -1)[0] : sharply ? -angled.x * (Math.sign(c.x) || 1) : middle ? (foes[0].x + foes[1].x) / 2 : back ? straightBack(c, STRAIGHT.deep) : past ? insideOf(r, team) : inGap ? (foes[0].x + foes[1].x) / 2 : over ? over[0] : at ? at.x : targets[i]![0] * facing(team);
+          const ty = far ? tapAim(c)[1] : sharply ? angled.y * facing(team) : middle ? facing(team) * (Math.max(Math.abs(foes[0].y), Math.abs(foes[1].y)) < AT_NET ? Math.abs(foes[0].y + foes[1].y) / 2 + FEET : MIDDLE_DEEP) : back ? STRAIGHT.deep * facing(team) : past ? INSIDE.deep * facing(team) : inGap ? (foes[0].y + foes[1].y) / 2 + FEET * facing(team) : over ? over[1] * facing(team) : at ? at.y + FEET * facing(team) : (targets[i]![1] + (targets[i]![1] > 8 ? deeper : 0)) * facing(team);
           const lands = comesDown(c, stroke, ty);
-          weighArc(c, stroke, tx, lands, groove ? strainOf(r, seat, tx) : strain);
+          weighArc(c, stroke, tx, lands, groove ? strainOf(r, seat, tx) : strain, ctx.seats);
           let own =
             taste +
             noise * 0.45 * rng.tri() +
@@ -974,7 +1007,7 @@ export function decide(r: Rally, out: Choice, habit: Habit | null = null): Choic
       swing.spin = spin;
       strokeAt(seat.skills, swing, c, stroke);
       const lands = comesDown(c, stroke, ty);
-      weighArc(c, stroke, tx, lands, strain);
+      weighArc(c, stroke, tx, lands, strain, ctx.seats);
       const daring = power > from! ? mind.bold : power < from! ? -mind.bold * 0.5 : 0;
       return weighed(c, k, power, tx, lands) + topNoise[i]! + daring + noise * 0.35 * rng.tri();
     };
@@ -1061,7 +1094,7 @@ function decideServe(r: Rally, seat: Seat, team: number, out: Choice, only?: Ris
     for (let i = 0; i < SERVE_TARGETS.length; i++) {
       const tx = SERVE_TARGETS[i]![0] * side;
       const ty = SERVE_TARGETS[i]![1] * facing(team);
-      weighArc(c, stroke, tx, ty, strain);
+      weighArc(c, stroke, tx, ty, strain, ctx.seats);
       // The box ends at the service line and at the centre line, not at the glass.
       const p =
         arc.inChance *

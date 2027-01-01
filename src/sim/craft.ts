@@ -205,9 +205,11 @@ export const Rules = {
   Seen: 85,
   /** They run out of the court a lot faster still, see `OUT_THERE` in `movement.ts`. */
   Bolts: 86,
+  /** When a smash is clearly going to be caught at the net, one of the two who hit it walks out through the gate already, for the tap out that is coming. See `VENTURE` in `formation.ts`. */
+  Ventures: 90,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
-export const NOW: Rules = Rules.Bolts;
+export const NOW: Rules = Rules.Ventures;
 
 /** The average attribute of a level 8 and of the very best, a level 0. */
 const NOVICE = 41;

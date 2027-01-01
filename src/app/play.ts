@@ -9,10 +9,11 @@ import { fenceEdge, previewShot, type ShotPreview } from '../sim/preview.ts';
 import { BACK, type Shout } from '../sim/formation.ts';
 import type { Choice } from '../sim/rally.ts';
 import { addPoint, cloneScore, currentServer, type Score } from '../sim/score.ts';
+import { isOutside } from '../sim/movement.ts';
 import { flewBack, intoNet } from '../sim/shots.ts';
 import type { Shot } from '../sim/types.ts';
 import { shotLine } from '../content/help.ts';
-import { TAP_TEXT, ATTRIBUTE_TEXT, laterText, shotText, waitsText } from '../data/shots.ts';
+import { TAP_TEXT, ATTRIBUTE_TEXT, laterText, outThereText, shotText, waitsText } from '../data/shots.ts';
 import { standouts, traitName } from '../data/traits.ts';
 import { KNOWS_STYLE } from '../team/scouting.ts';
 import { riseOf, trace, type Film, type Rise } from '../match/film.ts';
@@ -676,8 +677,8 @@ export class Play {
     const post = s.guards(this.director.t);
     const spot = out ? { x: out.x, y: out.y, r: BESIDE, t: out.t } : post ? { x: post.x, y: post.y, r: BESIDE, t: stroke!.at - s.since } : net ? inTheWay(net, s.me) : above && stroke ? under(s.rally!, stroke, s.me, this.director.t - s.since) : null;
     if (this.seen !== s.since) this.calling = false;
-    if (spot && !this.stand && !this.calling) this.calling = early(out ? 'runOut' : net || post ? 'toNet' : 'stand', 6);
-    this.stand = spot && { ...spot, at: s.since + spot.t, to: out ? 'out' : net || post ? 'net' : 'under' };
+    if (spot && !this.stand && !this.calling) this.calling = early(out || post?.out ? 'runOut' : net || post ? 'toNet' : 'stand', 6);
+    this.stand = spot && { ...spot, at: s.since + spot.t, to: out || post?.out ? 'out' : net || post ? 'net' : 'under' };
     if (this.seen !== s.since) {
       this.seen = s.since;
       this.hooks.changed();
@@ -949,7 +950,7 @@ export class Play {
     const { flight } = p;
     // Whatever goes up from there is easy for the others, so that is not the news.
     const stretched = start.lunge > 0 ? hurrySays(r, choice) : '';
-    this.decision.value = { ...d, choice, chance: p.chanceIn, fenced: p.fence >= UNSEEN, warning: intoNet(start, choice.shot) && take ? waitsText(this.names.names[take.seat]!) : stretched || (danger ? `${this.names.names[take!.seat]} gets this one out of the air, at ease.` : hurrySays(r, choice) || slowSays(r, choice, p) || (LOW.find(([from]) => p.net >= from)?.[1] ?? weakSays(choice, p))), fence: choice.shot === 'tapout' ? (flight.leftT < Infinity ? TAP_TEXT.out : TAP_TEXT.stays) : fenceSays(r, choice, p, !this.quiz), high: heightSays(start, p), speed: p.speed, height: Math.max(...flight.z.subarray(0, flight.n)), up: riseOf(flight), foresee: light && dialsOn(choice.shot) ? remark(r, choice, take) : null, signs: signsAtWork(r, choice) };
+    this.decision.value = { ...d, choice, chance: p.chanceIn, fenced: p.fence >= UNSEEN, warning: intoNet(start, choice.shot) && take ? waitsText(this.names.names[take.seat]!) : choice.shot === 'tapout' && take && isOutside(take.contact.x) ? outThereText(this.names.names[take.seat]!) : stretched || (danger ? `${this.names.names[take!.seat]} gets this one out of the air, at ease.` : hurrySays(r, choice) || slowSays(r, choice, p) || (LOW.find(([from]) => p.net >= from)?.[1] ?? weakSays(choice, p))), fence: choice.shot === 'tapout' ? (flight.leftT < Infinity ? TAP_TEXT.out : TAP_TEXT.stays) : fenceSays(r, choice, p, !this.quiz), high: heightSays(start, p), speed: p.speed, height: Math.max(...flight.z.subarray(0, flight.n)), up: riseOf(flight), foresee: light && dialsOn(choice.shot) ? remark(r, choice, take) : null, signs: signsAtWork(r, choice) };
     this.showTags(choice, p);
   }
   private asked = '';

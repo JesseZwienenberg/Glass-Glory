@@ -126,6 +126,8 @@ export interface Physics {
   follows: boolean;
   /** Everybody sets off for a smash when it is hit, see `EAGER` in `contact.ts`. False for points from before that: then nobody at the back moved before it was off the glass. */
   eager: boolean;
+  /** Somebody who is outside the court already when a ball is hit runs for it as soon as they have read it, see `VENTURE` in `formation.ts`. False for points from before that. */
+  ventures: boolean;
   /** Whoever is still outside the court only gets to a ball inside through the gate, also with a last long step. False for points from before that: then that step went straight through the fence. */
   gated: boolean;
   /** A smash that flies home comes down in front of the smasher, see `KICK`. False for points from before that: then it flew on into their own back glass, see `KICK_BEFORE`. */
@@ -187,6 +189,7 @@ export function physicsOf(c: Conditions): Physics {
     prompt: true,
     follows: true,
     eager: true,
+    ventures: true,
     gated: true,
     lands: true,
     clips: true,
@@ -370,6 +373,8 @@ export class Flight {
   follows = true;
   /** A smash, in a point with `Physics.eager`. */
   eager = false;
+  /** See `Physics.ventures`. */
+  ventures = false;
   /** A flat smash that went into the back glass so hard that it flies back, see `RICOCHET`. */
   driven = false;
   /** `Physics.gated` of the point it was hit in. */
@@ -1030,6 +1035,7 @@ export function simulate(out: Flight, ph: Physics, team: number, l: Launch, rng:
   out.gated = ph.gated;
   out.kick = ph.homes && flags.climber > 0;
   out.smashed = out.kick || (ph.homes && top >= 0 && z > KICK.flat.high && Math.sqrt(vx * vx + vy * vy) > KICK.flat.fast);
+  out.ventures = ph.ventures;
   out.eager = ph.eager && out.smashed && z > KICK.flat.high && top >= 0;
   out.driven = false;
   flags.flat = ph.drives && out.eager && !flags.outside;
