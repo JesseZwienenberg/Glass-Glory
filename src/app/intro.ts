@@ -1,6 +1,6 @@
 /** The clip before a match: what is in it, where it is now, and how to leave it. `src/match/intro.ts` puts it together, and the director films it. */
 import { signal, type ReadonlySignal } from '@preact/signals';
-import { boom, chink, shutter, whoosh } from '../audio/intro.ts';
+import { boom, chink, shutter, tune, whoosh } from '../audio/intro.ts';
 import { crowd } from '../audio/sound.ts';
 import { courtFor, courtOf } from '../data/courts.ts';
 import { introFor, nameOf, roundFor, type Take } from '../match/intro.ts';
@@ -66,15 +66,19 @@ export function introduce(setup: MatchSetup, looks: readonly Look[], director: D
   /** Somebody in the stands came for one of them: with a flag, if there is one, and otherwise with a name on a banner. "You" is no name. */
   const order = [0, 1, 2, 3].map((i) => (i + seed) % 4);
   const fan = order.find((i) => nations[i]) ?? order.find((i) => names[i] !== 'You')!;
+  const music = tune(takes, tour, seed);
   let gone = false;
   const ends = (): boolean => {
     if (gone) return false;
     gone = true;
+    music.done();
     intro.value = null;
     leave = () => {};
     return true;
   };
-  leave = () => void ends();
+  leave = () => {
+    if (ends()) music.stop(0.2);
+  };
   const goOn = (): void => {
     if (gone) return;
     director.skip(() => {
@@ -83,7 +87,11 @@ export function introduce(setup: MatchSetup, looks: readonly Look[], director: D
   };
   intro.value = {
     tour, place: court.name, badge: title ?? (tour ? roundFor(seed) : 'Friendly match'), kind: women === 0 ? 'Men’s' : women === looks.length ? 'Women’s' : 'Mixed',
-    names, nations, takes, at, portraits, flashes, walkers, skip: goOn,
+    names, nations, takes, at, portraits, flashes, walkers,
+    skip: () => {
+      music.stop(0.4);
+      goOn();
+    },
   };
   director.open({ takes, tour, event: court.name.toUpperCase(), flag: nations[fan] ?? null, cheers: names[fan]!.toUpperCase() }, {
     take: (i, seats) => {
@@ -91,9 +99,11 @@ export function introduce(setup: MatchSetup, looks: readonly Look[], director: D
       walkers.value = seats;
       at.value = i;
       const { sight } = takes[i]!;
+      // The music has a drum of its own for every cut.
+      const played = music.cut(i);
       if (!tour) return;
       if (sight === 'sign') whoosh(1.1);
-      else boom(sight === 'board' ? 1 : 0.6);
+      else if (!played) boom(sight === 'board' ? 1 : 0.6);
       if (sight === 'board') whoosh(0.5);
       if (sight === 'walk') crowd(true, 1);
       if (sight === 'fans' || sight === 'photo') crowd(true, 0.7);
