@@ -67,6 +67,16 @@ const BEARD = /beard|goatee|mo?usta(?:ch|sh)/;
 const REMARKS = /[,;.]|\band\b|\bwith\b|\bbut\b|(?<=\bhair\b)/;
 /** A beard that isn't said to be small is the full one that some faces have. */
 const SMALL = /small|short|light(?! brown)|little|trimmed|thin/;
+/** A tattoo that is everywhere on the neck. */
+const WHOLE = /\b(full(y)?|whole|entire(ly)?|complete(ly)?|around|all over|covered|covers|covering)\b/;
+/** A compression sleeve has a colour, and is black when nobody says which. Sleeves of a shirt are no such thing, and a sleeve can also be a tattoo. */
+const NO_SLEEVE = /tattoo|(long|short)[- ]sleeve|\b(no|not|without|never)\b/;
+const SLEEVES: Words<string> = [[/white/, '#eef0f3'], [/dark blue|navy/, '#1a2440'], [/blue/, '#2456b8'], [/red/, '#b3262e'], [/green/, '#1f7a45'], [/yellow/, '#e3c93a'], [/orange/, '#dd6a24'], [/pink/, '#d9659a'], [/purple/, '#5f3a99'], [/gr[ea]y/, '#7d8288'], [/./, '#15171c']];
+function sleeveIn(text: string): string | undefined {
+  const on = text.split(/[,;.]|\band\b|\bbut\b/).find((r) => /\bsleeve\b/.test(r) && !NO_SLEEVE.test(r));
+  return on === undefined ? undefined : first(/((?:\w+ ){0,3})sleeve/.exec(on)![1] || on, SLEEVES);
+}
+
 /** Where somebody is from says something about skin and hair, when nothing else was said about those, and which of the faces come nearest. */
 const FROM: Words<{ skin: string; hair: string; faces: string }> = [
   [/indonesian/, { skin: '#b5835c', hair: '#1d1512', faces: 'm12 m09 w04 w08' }], [/chinese/, { skin: '#dcae88', hair: '#1d1512', faces: 'm12 w11 w04 w03' }],
@@ -107,8 +117,9 @@ function bodyIn(text: string, id: string, woman: boolean | undefined): Partial<B
   if (facial) out.facial = facial;
   if (dyed) out.facialColor = dyed;
   if (/glasses|goggles/.test(text) && !/\b(no|without|not wear|never wears?)\b[^,]*(glasses|goggles)/.test(text)) out.glasses = /sports?\b[^,]*(glasses|goggles)/.test(text) ? 'sport' : 'clear';
-  // The neck is the only place for one so far.
-  if (/tattoo[^,]*neck|neck[^,]*tattoo/.test(text)) out.tattoo = 'neck';
+  // The neck is the only place for one so far. All around it has to be said.
+  const inked = text.split(/[,;.]|\band\b/).find((r) => /tattoo[^,]*neck|neck[^,]*tattoo/.test(r)) ?? (/tattoo[^,]*neck|neck[^,]*tattoo/.test(text) ? 'neck' : '');
+  if (inked) out.tattoo = WHOLE.test(inked) ? 'whole neck' : 'neck';
   if (height) out.height = height - (woman ? SHORTER : 0);
   if (skin) out.skin = skin;
   if (/\b(wears|with) a cap\b/.test(text)) out.cap = '#f3f6fb';
@@ -146,9 +157,10 @@ export function described(said: Said, k: { id: string; rating: number; woman?: b
   const traits = traitsIn(parts(said.traits));
   const stats = statsIn(extra, k.rating);
   const hand = /\b(left|right)[- ]handed/.exec(plain(said.other ?? ''))?.[1];
-  const body = bodyIn(looks, k.id, woman);
   // Wherever it was written.
   const all = [looks, ...extra].join(', ');
+  const sleeve = sleeveIn(all);
+  const body = { ...bodyIn(looks, k.id, woman), ...(sleeve ? { sleeve } : {}) };
   const both = /(two|double|2)[- ]?hand(ed|s)?\b[^,]*backhand|backhand[^,]*(two|double|2|both)[- ]?hand/.test(all);
   const usualPlace = /(\bnon?\b|\bnot\b|\bnever\b|n't|\bdislikes\b|\bhates\b)[^,]*australian|\b(normal|regular|standard)\b[^,]*formation/.test(all);
   return {

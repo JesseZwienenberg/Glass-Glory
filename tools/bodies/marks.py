@@ -1,5 +1,5 @@
 """
-Draws what goes over any face: facial hair, hair by hair, and a tattoo in the neck. `python3 tools/bodies/marks.py` writes `src/view/bodies/marks.webp`. Needs numpy and
+Draws what goes over any face: facial hair, hair by hair, a tattoo in the neck, and one all around it. `python3 tools/bodies/marks.py` writes `src/view/bodies/marks.webp`. Needs numpy and
 Pillow, and takes a few seconds. Everything is drawn here, so there is no licence to keep.
 
 All heads share one layout (see `pictures.py`), so one drawing fits everybody, and the shape of a head bends it along. The picture is grey, because a colour would be kept at
@@ -7,7 +7,7 @@ half the sharpness. It has six parts of 512 x 256, and `MARKS` in `src/view/skin
 
     moustache | goatee                         how much of the skin they cover, at `FACE` in the layout
     cheeks    | how light every hair is
-    the neck  | nothing                        ink, on the left half the one side and on the right half the other, both at `NECK`
+    the neck  | the whole neck                 ink: on the left half the one side and on the right half the other, both at `NECK`; and all around, at `ROUND`
 """
 import numpy as np
 from PIL import Image, ImageDraw
@@ -16,6 +16,9 @@ OUT = 'src/view/bodies/marks.webp'
 # In dots of the 1024 x 1024 with the face.
 FACE = (256, 316)
 NECK = (612, 476)
+# The whole way around, from behind to behind, and from where the hair ends to under the collar. It goes on a little past both ends, so that they meet without a line.
+ROUND = (0, 400, 1024, 340)
+PAST = 0.02
 W, H = 512, 256
 BIG = 4
 rng = np.random.default_rng(7)
@@ -172,11 +175,73 @@ def neck():
     return small(im)
 
 
+def jawline(x):
+    """How high the ink goes, `x` from the middle: under the jaw, under the ears, and behind to where the hair begins."""
+    return line(x, [(0, 548), (60, 543), (110, 528), (150, 505), (185, 476), (210, 452), (235, 440), (300, 432), (512, 428)])
+
+
+def whole():
+    """All around the neck: flowers and leaves close together, with the dark between them that makes them one piece. A dot is as wide as it is high here."""
+    im = Image.new('L', (W * BIG, H * BIG))
+    wide, high = W * (1 - 2 * PAST) * BIG, H * (1 - 2 * PAST) * BIG
+    px = lambda u: (PAST * W * BIG) + (u - ROUND[0]) / ROUND[2] * wide
+    py = lambda v: (PAST * H * BIG) + (v - ROUND[1]) / ROUND[3] * high
+    k = BIG
+    # Between the flowers: dark, with waves of skin.
+    yy, xx = np.mgrid[0:H * BIG, 0:W * BIG]
+    turn = 2 * np.pi * (xx - PAST * W * BIG) / wide
+    waves = np.sin(yy / (5.5 * k) + 3.2 * np.sin(5 * turn) + 1.4 * np.sin(11 * turn + 1) + 0.6 * np.sin(yy / (9 * k)))
+    im = Image.fromarray((226 - 120 * smooth((waves - 0.72) / 0.2)).astype(np.uint8))
+    d = ImageDraw.Draw(im)
+    around = lambda f: [f(x) for x in (-wide, 0, wide)]
+
+    def leaf(x, y, long, a):
+        c, s_ = np.cos(a), np.sin(a)
+        to = lambda t, o: (x + long * (t * c - o * s_), y + long * (t * s_ + o * c))
+        edge = lambda q: curve([to(0, 0), to(0.3, 0.2 * q), to(0.62, 0.22 * q), to(1, 0), to(0.62, -0.22 * q), to(0.3, -0.2 * q)], 10)
+        d.polygon(edge(1.28), fill=252)
+        d.polygon(edge(1), fill=62)
+        # One half lies in the shade.
+        d.polygon(curve([to(0, 0), to(0.3, 0.2), to(0.62, 0.22), to(1, 0), to(0.6, 0.02), to(0.3, 0.02)], 10), fill=165)
+        stroke(d, [to(0, 0), to(0.5, 0.015), to(1, 0)], 1.7 * k, 250)
+        for t in (0.24, 0.42, 0.6, 0.76):
+            for q in (1, -1):
+                stroke(d, [to(t, 0), to(t + 0.1, 0.15 * q * (1.1 - 0.5 * t))], 1.1 * k, 245)
+
+    def flower(x, y, r, a):
+        for count, far, big in ((6, 0.62, 0.46), (5, 0.42, 0.37), (4, 0.24, 0.27), (3, 0.1, 0.18)):
+            a += 0.6
+            for i in range(count):
+                b = a + i * 2 * np.pi / count
+                # Every petal is light at its edge and dark where the next one lies on it.
+                for w, ink in ((1, 252), (0.9, 38), (0.72, 78), (0.56, 128), (0.4, 185), (0.24, 228)):
+                    q = r * big * w
+                    o = r * (far - big * (1 - w) * 0.85)
+                    px_, py_ = x + np.cos(b) * o, y + np.sin(b) * o
+                    d.ellipse([px_ - q, py_ - q, px_ + q, py_ + q], fill=ink)
+        stroke(d, [(x + r * 0.016 * i * np.cos(t), y + r * 0.016 * i * np.sin(t)) for i, t in enumerate(np.linspace(a, a + 8, 10))], r * 0.05, 250)
+
+    # Where they are, in dots of the head, how large, and which way around. The largest one is on the throat.
+    flowers = [(512, 622, 37, 0.1), (322, 560, 31, 0.9), (702, 562, 31, 0.3), (170, 500, 26, 0.5), (856, 498, 26, 1.1), (1022, 500, 29, 0.2), (420, 700, 21, 0.4), (610, 702, 21, 0.9), (90, 585, 20, 0.7), (935, 588, 20, 0.1), (245, 636, 20, 0.2), (782, 640, 20, 0.6)]
+    flowers = [(u, v, 1.35 * r, a) for u, v, r, a in flowers]
+    for u, v, r, a in flowers:
+        for t in (a + 0.3, a + 2.2, a + 4.1, a + 5.2):
+            around(lambda o: leaf(px(u) + o + 0.62 * r * k * np.cos(t), py(v) + 0.62 * r * k * np.sin(t), r * k * 1.02, t))
+    for u, v, r, a in flowers:
+        around(lambda o: flower(px(u) + o, py(v), r * k * 0.86, a))
+    ink = small(im)
+    # The edge is a little uneven, as if flowers end there.
+    u = np.abs((np.arange(W) + 0.5 - PAST * W) / (W * (1 - 2 * PAST)) * ROUND[2] - 512)
+    v = ((np.arange(H) + 0.5 - PAST * H) / (H * (1 - 2 * PAST)) * ROUND[3] + ROUND[1])[:, None]
+    top = jawline(u) + 3 * np.sin(u / 11) + 2 * np.sin(u / 5.3)
+    return ink * smooth((v - top) / 5)
+
+
 def main():
     parts = [hairs(0, moustache, 1900, 11, 0.45), hairs(1, goatee, 3000, 11, 0.45), hairs(2, cheeks, 8000, 9, 0.3)]
     areas = [m + 1e-4 for _, _, m in parts]
     light = sum(t * m for (_, t, _), m in zip(parts, areas)) / sum(areas)
-    grey = np.block([[parts[0][0], parts[1][0]], [parts[2][0], light], [neck(), np.zeros((H, W))]])
+    grey = np.block([[parts[0][0], parts[1][0]], [parts[2][0], light], [neck(), whole()]])
     Image.fromarray((np.clip(grey, 0, 1) * 255 + 0.5).astype(np.uint8)).convert('RGB').save(OUT, quality=84, method=6)
 
 
