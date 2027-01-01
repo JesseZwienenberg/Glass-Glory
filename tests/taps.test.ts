@@ -24,6 +24,6 @@ test('whoever taps again because the picture is still dark does not press what c
   // Somewhere else, or after a good look, it is meant.
   expect(strayed(skip, tap(1000, 'Play', 500), 600)).toBe(false);
   expect(strayed(skip, tap(1600, 'Next point'), 600)).toBe(false);
-  // What ended by itself has no tap to go with it.
-  expect(strayed(skip, tap(20600, 'Next point'), 20000)).toBe(false);
+  // However long a slow phone takes, nobody has seen it yet.
+  expect(strayed(skip, tap(4100, 'Next point'), 4000)).toBe(true);
 });

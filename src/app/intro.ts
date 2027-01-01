@@ -11,7 +11,6 @@ import type { Portrait } from '../view/opening/opening.ts';
 import { isWoman, type Look } from '../view/figure.ts';
 import { callThem, knownBy } from './people.ts';
 import { settings } from './settings.ts';
-import { cameOut } from './taps.ts';
 
 export interface Clip {
   /** On an arena of the tour, and not at a club. */
@@ -73,7 +72,6 @@ export function introduce(setup: MatchSetup, looks: readonly Look[], director: D
     gone = true;
     intro.value = null;
     leave = () => {};
-    cameOut();
     return true;
   };
   leave = () => void ends();

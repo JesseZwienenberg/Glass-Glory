@@ -8,19 +8,19 @@ const NEAR = 40;
 
 export interface Tap { at: number; x: number; y: number; on: unknown }
 
-/** Something that goes dark first makes people tap again: for so long after the tap, and after what comes next is there. */
-const DARK = 2500;
+/** Whoever taps something away that goes dark first may tap again. What comes out of the dark has to be seen for so long before that counts. */
 const LOOKS = 900;
 let cut = -Infinity;
-/** What a tap put an end to through the dark is over now. */
+/** What could be tapped away is over. What comes next counts as seen from its first picture on, which takes a slow phone a while. */
 export const cameOut = (): void => {
-  cut = performance.now();
+  cut = Infinity;
+  requestAnimationFrame(() => setTimeout(() => { cut = performance.now(); }));
 };
 
 /** Whether this tap was meant for what was here before. `out`: when something came out of the dark. */
 export const strayed = (last: Tap | null, now: Tap, out = -Infinity): boolean =>
   last !== null && now.on !== last.on && Math.hypot(now.x - last.x, now.y - last.y) < NEAR
-  && (now.at - last.at < QUICK || (out > last.at && now.at - last.at < DARK && now.at - out < LOOKS));
+  && (now.at - last.at < QUICK || (out > last.at && now.at - out < LOOKS));
 
 /** Milliseconds in which nobody can have seen what has just come up. */
 const RISING = 350;
