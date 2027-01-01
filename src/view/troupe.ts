@@ -5,7 +5,7 @@ import { HALF_LENGTH, HALF_WIDTH, teamOf } from '../sim/court.ts';
 import { isOutside, type Spot } from '../sim/movement.ts';
 import type { Shot } from '../sim/types.ts';
 import { REGROUP, ballAt, ballOn, overFor, place, shuffles, standsAgain, strokeAt, tryOf, type Film, type Path, type Stroke } from '../match/film.ts';
-import type { Try } from '../match/tries.ts';
+import { dice, type Try } from '../match/tries.ts';
 import { B, buildFigure, type Figure, type Look } from './figure.ts';
 import type { Entry } from './hall.ts';
 import { pauseAfter, type Step, type Walk } from './between.ts';
@@ -14,7 +14,7 @@ import { RISE, fiveOf, meet, walked } from './five.ts';
 import { beside, clear, giveRoom, towards, type Room } from './gate.ts';
 import { handling, type Handling } from './handing.ts';
 import type { Technique } from './pickup.ts';
-import { dash, dashesOf, type Dash } from './dash.ts';
+import { TAPS_FROM, dash, dashesOf, type Dash } from './dash.ts';
 import { asideAt, asidesFor, standsFor, type Aside, type Stands } from './dodge.ts';
 import { Course, rounds, settle } from './heft.ts';
 import { DIVE_LASTS, divesFrom, plunge, type Dive, type Going } from './dive.ts';
@@ -54,6 +54,8 @@ interface Actor {
   stoop: number;
   way: Technique;
   full: number;
+  /** The tap in the net that they turned to, how far they are turned for it, where along the net it is, and since when they know that. */
+  taps: { t: number; yaw: number; x: number; since: number } | null;
 }
 
 /** How much of a professional there is in the strokes of somebody. */
@@ -141,7 +143,7 @@ export class Troupe {
       puppet,
       cue: { t: 0, x: 0, z: 0, vx: 0, vz: 0, swings: [], splits: [], mood: 0, endAt: Infinity, ball: { x: 0, y: 1, z: 0 }, keen: false, them: { x: 0, z: 0 }, relaxed: false, skill: 0 },
       entry: enter(figure),
-      was: { ...STILL }, course: null, shift: { ...STILL }, lunge: { ...STILL }, wish: { x: 0, z: 0 }, goal: { x: 0, z: 0 }, pace: 0, corner: { ...STILL }, room: { side: 0, net: 0, back: 0 }, out: false, stoop: 0, way: 'hand', full: 0,
+      was: { ...STILL }, course: null, shift: { ...STILL }, lunge: { ...STILL }, wish: { x: 0, z: 0 }, goal: { x: 0, z: 0 }, pace: 0, corner: { ...STILL }, room: { side: 0, net: 0, back: 0 }, out: false, stoop: 0, way: 'hand', full: 0, taps: null,
     };
   }
 
@@ -153,6 +155,13 @@ export class Troupe {
   at(seat: number): THREE.Vector3 {
     const { cue } = this.actors[seat]!;
     return new THREE.Vector3(cue.x, 0, cue.z);
+  }
+
+  /** The racket that somebody taps into the net in this film, where they really do that. */
+  tapped(film: Film): Tapped | null {
+    const tap = tapOf(film);
+    const taps = tap && this.actors[tap.seat]!.taps;
+    return taps?.t === tap?.t && taps ? { ...tap!, at: { ...tap!.at, x: taps.x } } : tap;
   }
 
   /** Where everybody stands when this film starts, seat by seat. The server stands where the ball is going to be hit. */
@@ -287,6 +296,7 @@ export class Troupe {
       if (cut) {
         Object.assign(shift, STILL);
         Object.assign(a.lunge, STILL);
+        a.taps = null;
       } else {
         // While I run, the film may change for the moment we are in. Nobody jumps because of that, and nobody turns on the spot.
         const course = courseOf(film, seat, left);
@@ -299,6 +309,7 @@ export class Troupe {
         }
         settle(shift, swings.reduce((k, s) => (s.t > t ? Math.min(k, s.t - t) : k), Infinity), dt);
       }
+      const taps = swings.find((s) => s.kind === 'tap');
       const p = standing(film, seat, left, t);
       const here = { ...p };
       for (const s of swings) {
@@ -390,7 +401,22 @@ export class Troupe {
       c.shoulder = (film.over ? film.next?.server : serverOf(film)) === seat ? shoulderOf(seat, left, bring) : 0;
       const strolling = walk === null ? 0 : walk === after ? smooth((t - after.begins(seat)) / 0.6) : 1 - smooth((t - walk.ends(seat) + 0.7) / 0.7);
       // For a high five the racket hangs down as well, and it stays down when the next film takes over.
-      const carry = Math.max(strolling, five && mine ? smooth((t - five.glad) / 0.5) : 0);
+      // And so it does for whoever has given up a ball: they stand there as they do between two points, and look after it.
+      const gives = taps && t < taps.t + 0.3 ? smooth((t - Math.max(taps.t - GIVES_UP.before, taps.from!)) / GIVES_UP.time) * (1 - smooth((Math.hypot(c.vx, c.vz) - GIVES_UP.stands) / GIVES_UP.stands)) : 0;
+      // And they turn beside the net on the side where they were looking already.
+      if (taps && a.taps?.t !== taps.t && (gives > 0.5 || t > taps.t - TURNED_BY)) {
+        const side = !cut && Math.abs(a.puppet.wound) > SURELY ? a.puppet.wound : !cut && t < taps.t - TURNED_BY ? (c.ball.x - c.x) * looks(seat) : taps.yaw!;
+        a.taps = { t: taps.t, since: cut ? -Infinity : t, ...besideNet(seat, left, side > 0 ? 1 : -1, taps.taps!) };
+      }
+      if (taps && a.taps?.t === taps.t) {
+        taps.yaw = a.taps.yaw;
+        taps.at.x = a.taps.x;
+        // The arm doesn't begin before they know on which side it is going to be.
+        taps.from = Math.max(taps.from!, a.taps.since);
+        // After it they rather turn away from the net than past it.
+        c.shoulder = Math.sign(a.taps.yaw);
+      } else if (taps) taps.from = Infinity;
+      const carry = Math.max(strolling, five && mine ? smooth((t - five.glad) / 0.5) : 0, gives);
       // Whoever had only just set off when the next film took over goes on from there.
       c.carry = cut ? carry : clamp(carry, (c.carry ?? 0) - LOWERS * dt, (c.carry ?? 0) + LOWERS * dt);
       if (cut) {
@@ -449,7 +475,7 @@ export class Troupe {
       c.relaxed = false;
       c.fatigue = film.tired?.[seat] ?? 0;
       c.idle = walk !== null && c.carry > 0.97 && !c.does;
-      c.front = undefined;
+      c.front = taps && gives > 0.5 ? taps.yaw : undefined;
       c.acts = null;
       // Nobody beams about a ball that the tape won for them.
       c.joy = five?.sorry && mine && t > five.glad && t < five.at ? SHEEPISH : undefined;
@@ -568,6 +594,8 @@ interface Near extends Swing {
   off?: number | undefined;
   /** They don't get this one: see `tries.ts`. */
   missed?: boolean;
+  /** Where along the net somebody stands who taps it, and how many metres short of the ball they were. */
+  taps?: { x: number; short: number };
 }
 
 /**
@@ -885,7 +913,10 @@ function wayOf(film: Film, seat: number, left: boolean): Way {
   if (p && p.hitter === seat && p.contact.kind !== Kind.Serve) hits.push((film.strokes.at(-1)?.at ?? 0) + p.contact.t);
   film.strokes.forEach((s, i) => {
     const tried = tryOf(film, i, seat);
-    if (tried) hits.push(s.at + tried.u);
+    if (!tried) return;
+    hits.push(s.at + tried.u);
+    // Whoever taps the net stands there by then.
+    if (tried.how === 'tap') hits.push(s.at + tried.u - TAPS_FROM);
   });
   hits.sort((a, b) => a - b);
   const stands = (t: number): P2 => free(led(film, seat, left, strokesNear(film, t, seat), t), t);
@@ -1274,8 +1305,9 @@ const GETS_DOWN = 0.6;
 const TIGHT = 0.8;
 /** Metres beside them in which a ball is right over their head, and the arm goes straight up. */
 const OVERHEAD = 0.35;
-/** The racket that somebody taps into the net for a ball that was too good: when, on which side of the net, and where. */
-export function tapOf(film: Film): { t: number; seat: number; at: P3 } | null {
+/** The racket that somebody taps into the net for a ball that was too good: when, on which side of the net, and where. That last one can still be a little further along the net: `Troupe.tapped`. */
+export interface Tapped { t: number; seat: number; at: P3 }
+export function tapOf(film: Film): Tapped | null {
   const k = film.strokes.length - 1;
   for (let seat = 0; film.over && seat < 4; seat++) {
     const tried = tryOf(film, k, seat);
@@ -1286,14 +1318,38 @@ export function tapOf(film: Film): { t: number; seat: number; at: P3 } | null {
   return null;
 }
 
+/**
+ * How far from the net somebody is turned who taps it, and where along it they do that. Nobody faces it for that: they have looked back at the ball that comes off the glass behind
+ * them, over the shoulder on one `side` or the other, and that is how they still stand, one further around than the other. With the net beside the racket that is further than with
+ * the racket in front of them.
+ */
+function besideNet(seat: number, left: boolean, side: 1 | -1, { x, short }: { x: number; short: number }): { yaw: number; x: number } {
+  const { least, most } = BESIDE_NET[(side > 0) !== left ? 'open' : 'across'];
+  const yaw = side * mix(least, most, (1 + dice(short, 43)) / 2);
+  return { yaw, x: x - stanceFor(seat, left, { t: 0, kind: 'tap', at: { x: 0, y: 1, z: 0 }, yaw }, 0).x };
+}
+/** From so many seconds before it they stand like that, when they go no faster than this by then, in metres per second. */
+const GIVES_UP = { before: 1.3, time: 0.4, stands: 1.6 } as const;
+/** When they did that, in seconds before the tap, and how far they are turned at least when they surely did. At the last moment they stay as they are. */
+const LOOKED_BACK = 0.7;
+const SURELY = 0.5;
+const TURNED_BY = 0.5;
+/** How far they are turned then, in radians. */
+const BESIDE_NET = { open: { least: 1, most: 1.7 }, across: { least: 0.9, most: 1.35 } } as const;
+
 /** What somebody does for a ball that they only just don't get, as a swing at the place where the racket gets. */
-function missedBy(film: Film, s: Stroke, seat: number, { how, u, at, much, ball, knows }: Try): Near {
+function missedBy(film: Film, s: Stroke, seat: number, { how, u, at, much, ball, knows, short }: Try): Near {
   const left = film.left[seat] ?? false;
   const t = s.at + u;
   const usual = { hitter: seat, t, serve: false, missed: true, trick: null, since: u, from: s.at + knows + SURPRISED };
   if (how === 'tap') {
-    const x = at.x + stanceFor(seat, left, { t, kind: 'tap', at: { x: 0, y: 1, z: 0 } }, 0).x * -1;
-    return { ...usual, kind: 'tap', at: { x, y: at.z, z: AT_NET * looks(seat) * -1 } };
+    const [, x] = ballOn(s.path, u - LOOKED_BACK);
+    const side = (x - place(film, seat, t - LOOKED_BACK, spot).x) * looks(seat) > 0 ? 1 : -1;
+    // They know it when it comes off the glass.
+    const glass = s.path.marks.find((m) => m.on === 'glass' || m.on === 'mesh')?.t ?? 0;
+    const taps = { x: at.x, short };
+    const beside = besideNet(seat, left, side, taps);
+    return { ...usual, from: s.at + glass + SURPRISED, kind: 'tap', at: { x: beside.x, y: at.z, z: AT_NET * looks(seat) * -1 }, yaw: beside.yaw, taps };
   }
   const racket = onRacketSide(film, seat, left, t, ball.x);
   const [x, z] = [at.x - spot.x, spot.y - at.y];
