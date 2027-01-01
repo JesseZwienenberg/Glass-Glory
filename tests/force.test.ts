@@ -184,8 +184,8 @@ describe('a ball that comes high off the glass, back to the net', () => {
         expect(teamOf(i)).toBe(ours);
         expect(Math.abs(b.ty)).toBeGreaterThan(5);
         expect(Math.sign(b.ty)).toBe(-facing(ours));
-        // Not before they can see it, and long enough before it is hit.
-        expect(b.since).toBeGreaterThan(0.45);
+        // Not before they can see it, and long enough before it is hit. The fastest flat smash is at the glass in a quarter of a second.
+        expect(b.since).toBeGreaterThan(0.38);
         expect(Math.max(...r.contacts.flatMap((c) => (c.ok ? [c.t] : [])))).toBeGreaterThan(b.since);
       });
     }

@@ -1,6 +1,6 @@
 /** One smash with one bar of topspin, from flat to a kick that leaves over the side. */
 import { describe, expect, test } from 'vitest';
-import { listed, plainTarget, runnersOf, shotsAt, spinOf, waysOf } from '../src/match/options.ts';
+import { fliesFlat, listed, plainTarget, runnersOf, shotsAt, spinOf, waysOf } from '../src/match/options.ts';
 import { FINISH, FLAT, KICK, barOf, buttonOf, climbOf, comesHome, homeOf, mostBar, overNetOf, punishes, smashNote, smashSays, smashTarget, turnBar, withBar } from '../src/match/smash.ts';
 import { startChoice } from '../src/match/read.ts';
 import { FLIES, Kind } from '../src/sim/contact.ts';
@@ -11,7 +11,7 @@ import { makePlayer, mindOf, plainPlayer } from '../src/sim/players.ts';
 import { decide } from '../src/sim/policy.ts';
 import { previewShot } from '../src/sim/preview.ts';
 import { Rally, newChoice, type Choice } from '../src/sim/rally.ts';
-import { SPINS, allIdeasFor, SHOT_SPECS, legalShots, skillsOf, strokeOf, type Stroke } from '../src/sim/shots.ts';
+import { BULLET, SPINS, allIdeasFor, SHOT_SPECS, legalShots, skillsOf, strokeOf, type Stroke } from '../src/sim/shots.ts';
 import type { Shot } from '../src/sim/types.ts';
 
 const LEVELS = [0, 2, 4, 6, 7.6];
@@ -61,7 +61,7 @@ describe('the bar of a smash', () => {
         for (const v of BAR) {
           const now = at(withBar(smash(), v));
           if (last) {
-            expect(Math.abs(now.pace / last.pace - 1), `speed at ${v} for ${level}`).toBeLessThan(0.075);
+            expect(Math.abs(now.pace / last.pace - 1), `speed at ${v} for ${level}`).toBeLessThan(0.1);
             // Only a wild kick by somebody who has hardly any spin gets dear quickly.
             if (level < 6) expect(Math.abs(now.spread / last.spread - 1), `circle at ${v} for ${level}`).toBeLessThan(0.35);
             expect(now.top).toBeGreaterThanOrEqual(last.top);
@@ -111,7 +111,7 @@ describe('the bar of a smash', () => {
     expect(seen).toBeGreaterThan(20);
   });
 
-  test('leaves over the side for the very best with a full kick from close to the net, and never flat', () => {
+  test('leaves over the side for the very best with a full kick from close to the net, and a lot less often flat', () => {
     const over = [0, 0, 0];
     for (const { r, at } of smashes(0, 360, true)) {
       // Without the time to get under it nobody has the pace for that.
@@ -123,7 +123,8 @@ describe('the bar of a smash', () => {
       }
     }
     expect(over[2]).toBeGreaterThan(10);
-    expect(over[0]).toBe(0);
+    // A hard one that gets to the glass near the corner can.
+    expect(over[0]! / over[2]!).toBeLessThan(0.45);
     expect(over[1]! / over[2]!).toBeGreaterThan(0.7);
   });
 });
@@ -230,6 +231,7 @@ test('stands ready as the one that wins the point: home, out over the side where
   const seen = { home: 0, out: 0, flat: 0, none: 0 };
   let [started, says, loose] = [0, 0, 0];
   // Flat is for when both run in, and since `Rules.Rushes` only one of them does.
+  let fast = 0;
   for (const rules of [NOW, Rules.Fakes]) for (const { r, at } of smashes(0, 300, true, rules)) {
     const far = Math.abs(r.contacts[at]!.y);
     const runs = runnersOf(r);
@@ -248,7 +250,14 @@ test('stands ready as the one that wins the point: home, out over the side where
       started++;
       expect(start).toMatchObject({ shot: c.shot, power: c.power, tx: c.tx, ty: c.ty });
     }
-    if (homeOf(r, c) === 'does' && c.power === 1) {
+    if (c.shot === 'smash' && fliesFlat(r, at)) {
+      // Really close to the net it is flat and as fast as I can, down the side that I am on, and it flies back.
+      fast++;
+      expect(rules).toBe(NOW);
+      expect([barOf(c), c.power]).toEqual([FLAT, 1]);
+      expect(Math.sign(c.tx)).toBe(Math.sign(r.contacts[at]!.x) || 1);
+      expect(['does', 'out']).toContain(homeOf(r, c));
+    } else if (homeOf(r, c) === 'does' && c.power === 1) {
       seen.home++;
       expect(barOf(c)).toBeCloseTo(KICK, 6);
       expect(runs.length === 0 || overNetOf(r, at) >= FINISH.over).toBe(true);
@@ -269,6 +278,7 @@ test('stands ready as the one that wins the point: home, out over the side where
   expect(loose).toBeLessThan(0.02 * (seen.home + seen.out + seen.flat));
   expect(seen.home).toBeGreaterThan(20);
   expect(seen.out).toBeGreaterThan(40);
+  expect(fast).toBeGreaterThan(4);
   expect(says / seen.out).toBeGreaterThan(0.8);
   expect(seen.flat).toBeGreaterThan(0);
   expect(seen.none).toBeGreaterThan(20);
@@ -301,10 +311,13 @@ describe('halfway from flat to a kick', () => {
     const at = (power: number, bar: number, rules?: Rules): number => strokeOf(skillsOf(plainPlayer('x', 0).attributes, undefined, null, false, rules), withBar(smash({ power }), bar)).pace;
     for (const power of [-1, 0, 1]) {
       expect(at(power, 0.43)).toBeLessThan(0.95 * at(power, FLAT));
-      expect(at(power, 0.43)).toBeGreaterThan(0.8 * at(power, FLAT));
+      expect(at(power, 0.43)).toBeGreaterThan(0.75 * at(power, FLAT));
     }
     expect(at(0, 0.43, Rules.Rolled)).toBeGreaterThan(at(0, FLAT, Rules.Rolled));
-    for (const bar of [FLAT, 0.6, KICK]) expect(at(0.5, bar)).toBe(at(0.5, bar, Rules.Rolled));
+    for (const bar of [0.6, KICK]) expect(at(0.5, bar)).toBe(at(0.5, bar, Rules.Rolled));
+    expect(at(0.5, FLAT, Rules.Rushes)).toBe(at(0.5, FLAT, Rules.Rolled));
+    // Jesse: "smashes without topspin should go a lot faster".
+    for (const power of [0, 1]) expect(at(power, FLAT) / at(power, FLAT, Rules.Rushes)).toBeCloseTo(BULLET.faster, 2);
   });
 });
 
@@ -315,6 +328,6 @@ describe('points from before that', () => {
     expect(before.pace).toBeLessThan(0.75 * strokeOf(k(Rules.Ready), smash({ shot: 'kick', spin: 0 })).pace);
     expect(before.pace).toBeLessThan(0.75 * strokeOf(k(), smash({ spin: 1 })).pace);
     // A kick, and a smash that is flat or as usual, are what they were.
-    for (const c of [smash({ shot: 'kick', spin: 0.1 }), smash({ shot: 'kick', spin: 1, power: 1 }), smash(), smash({ spin: 0, power: 0.5 })]) expect({ ...strokeOf(k(), c) }).toEqual({ ...strokeOf(k(Rules.Ready), c) });
+    for (const c of [smash({ shot: 'kick', spin: 0.1 }), smash({ shot: 'kick', spin: 1, power: 1 }), smash(), smash({ spin: 0, power: 0.5 })]) expect({ ...strokeOf(k(c.shot === 'kick' ? undefined : Rules.Rushes), c) }).toEqual({ ...strokeOf(k(Rules.Ready), c) });
   });
 });
