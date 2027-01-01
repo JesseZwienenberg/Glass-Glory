@@ -2,6 +2,8 @@
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { bench, benchOf, bookMates, keepCalls, now, teamKit, watching } from '../../app/career.ts';
 import { filmOf, stakesFor } from '../../app/highlights.ts';
+import { settings } from '../../app/settings.ts';
+import { wide } from '../../app/shape.ts';
 import { castFor, namesOf, settingsOpen, theDirector } from '../../app/state.ts';
 import { currentServer } from '../../sim/score.ts';
 import { LAYER } from '../../app/back.ts';
@@ -40,7 +42,7 @@ export function Bench({ match }: { match: number }) {
   useEffect(() => {
     castFor(b.prepared.setup, -1, {}, teamKit(now()));
     const d = theDirector();
-    d.view = 'behind';
+    d.view = wide.peek() ? settings.peek().wideView : 'behind';
     return () => {
       d.on = { ...d.on, end: undefined, over: undefined };
       d.setTags([]);
